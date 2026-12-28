@@ -42,8 +42,8 @@ msgstr "no system files (IO.SYS/MSDOS.SYS or IBMBIO.COM/IBMDOS.COM)"
 msgid "COMMAND.COM fehlt auf der Quelle"
 msgstr "COMMAND.COM missing on source"
 
-msgid "%DOSBOX% nicht gesetzt"
-msgstr "%DOSBOX% is not set"
+msgid "%MDOS% nicht gesetzt"
+msgstr "%MDOS% is not set"
 
 msgid "Name: NAME.IMG mit höchstens 8 Zeichen, nicht FREEDOS.IMG"
 msgstr "Name: NAME.IMG with at most 8 characters, not FREEDOS.IMG"

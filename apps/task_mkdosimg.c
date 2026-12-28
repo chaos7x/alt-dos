@@ -253,10 +253,9 @@ void main(void)
             scopy(tools, from, sizeof(tools));
     }
 
-    /* Ziel: \DOS\MDOS des Startlaufwerks (aus %DOSBOX%) */
-    if (FAPI_FAILED(DosGetEnv("DOSBOX", mdos, sizeof(mdos))) || slen(mdos) < 3)
-        die("%DOSBOX% nicht gesetzt");
-    *(base_name(mdos) - 1) = 0;             /* "X:\DOS\MDOS"           */
+    /* Ziel: \DOS\MDOS des Startlaufwerks (%MDOS%) */
+    if (FAPI_FAILED(DosGetEnv("MDOS", mdos, sizeof(mdos))) || slen(mdos) < 3)
+        die("%MDOS% nicht gesetzt");
     if (!iname[0])
         scopy(iname, pcdos ? "PCDOS.IMG" : "MSDOS.IMG", sizeof(iname));
     for (i = 0; iname[i]; i++)

@@ -1673,10 +1673,20 @@ static void cmd_attribs(void)
     report("Setzen der Attribute");
 }
 
-/* Programm starten (ANSI-Befehlszeile) */
+/* Programm starten (ANSI-Befehlszeile); nennt sie einen Pfad, wird wie beim
+   Datei-Manager von Windows das Verzeichnis des Programms das aktuelle
+   (Setups rufen SETUP\XYZ.EXE relativ dazu auf, 27.12.2026) */
 static void run(const char *cmd)
 {
-    if (GuiWinExec(cmd, SW_SHOWNORMAL) < 32)
+    static char rdir[FAPI_PATHLEN];
+    WORD k, e = 0;
+    for (k = 0; cmd[k] && cmd[k] != ' ' && k < sizeof(rdir) - 1; k++) {
+        rdir[k] = cmd[k];
+        if (cmd[k] == '\\')                      /* Stamm behaelt den \   */
+            e = !k || rdir[k - 1] == ':' ? k + 1 : k;
+    }
+    rdir[e] = 0;
+    if (GuiExecDir(cmd, SW_SHOWNORMAL, rdir) < 32)
         err("Das Programm lie\xDF sich nicht starten.");
     else if (minrun)
         GuiShowWindow(hmain, SW_MINIMIZE);

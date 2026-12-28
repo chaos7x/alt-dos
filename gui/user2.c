@@ -9,6 +9,33 @@
 #include "gui.h"
 #include "../include/guiproto.h"
 
+/* HTASK ist wie unter Windows der Selektor der Task-Tabelle (TDB, th_out in
+   thelp.c); innen rechnen wir mit Task + 1. Nimmt beides, 0 bleibt 0,
+   Unbekanntes wird FFFFh */
+WORD __far tdb_sel[NWT + 1];
+WORD th_in(WORD h)
+{
+    WORD i;
+    if (h <= NWT + 1)
+        return h;
+    for (i = 0; i <= NWT; i++)
+        if (tdb_sel[i] && (tdb_sel[i] | 7) == (h | 7))
+            return i + 1;
+    return 0xFFFF;
+}
+WORD task_nr(WORD h)                    /* nur eine laufende Task, sonst 0 */
+{
+    h = th_in(h);
+    return h && h <= NWT && wt[h - 1].used ? h : 0;
+}
+
+/* Task + 1 zum Fenster; GetWindowTask selbst: thelp.c */
+WORD win_task(HWND h)
+{
+    struct wnd FAR *w = wptr(h);
+    return w && w->task >= 0 ? w->task + 1 : 0;
+}
+
 /* Fenstertabelle vergroessern: Fenster, Texte und Fensterbytes stehen in
    drei Segmenten, die in Schritten wachsen (bis 6.6 fest 96 Fenster fuer
    alle Programme, danach fehlten Knoepfe). SEG_REALLOC laesst den
@@ -93,15 +120,31 @@ short cl_grow(WORD s, short n, WORD sz)
     return n + CSTEP;
 }
 
+#pragma aux sel_lim = "xor ax, ax" "lsl ax, bx" __parm [__bx] __value [__ax];
+unsigned sel_lim(unsigned sel);         /* 0 = nicht lesbar              */
+/* lpszMenuName einer neuen Klasse: Windows kopiert den Namen schon bei
+   RegisterClass. Visual C++ 1.5 baut ihn auf dem Stapel - bis zum
+   CreateWindow stand dort etwas anderes, das Fenster hatte kein Menue */
+LPCSTR cls_menu(LPCSTR src, LPSTR dst, WORD n)
+{
+    WORD i, lim;
+    if (!SELOF(src) || !(lim = sel_lim(SELOF(src))) || OFFOF(src) > lim)
+        return src;
+    for (i = 0; i < n && i <= lim - OFFOF(src); i++)
+        if (!(dst[i] = src[i]))
+            return dst;
+    return src;                                 /* laenger: wie bisher   */
+}
+
 /* Darf ein Fenster die Systempalette im Vordergrund realisieren? Wie
    Windows nur im aktiven Programm (sonst nehmen sich zwei Programme die
    Plaetze in einer Endlosschleife aus WM_PALETTECHANGED gegenseitig weg:
    Excel und PowerPoint); ohne Fenster oder ohne aktives Programm ja */
 HWND API GetActiveWindow(void);
-WORD API GetWindowTask(HWND h);
+WORD  win_task(HWND h);
 short user_palfg(HWND h)
 {
-    WORD a = GetWindowTask(GetActiveWindow()), t = GetWindowTask(h);
+    WORD a = win_task(GetActiveWindow()), t = win_task(h);
     return !a || !t || a == t;
 }
 
@@ -1438,9 +1481,59 @@ BOOL API EnumWindows(void FAR *f, DWORD lp)
             break;
     return 1;
 }
+/* DefWindowProc: Menue per Tastatur wie Windows 3.1 (R_MSG Taste.*):
+   Alt+Zeichen wird WM_SYSCOMMAND/SC_KEYMENU, auch ohne eigenes Menue - der
+   Editor von Delphi 1.0 reicht es an sein Hauptfenster weiter. F10 und Alt
+   allein wirken erst beim Loslassen und am Hauptfenster. */
+void def_key(HWND h, WORD m, WORD wp, DWORD lp)
+{
+    static WORD __far solo;             /* gedrueckt und nichts dazwischen */
+    struct wnd FAR *w = wptr(h);
+    WORD s = solo;
+    solo = 0;
+    if (!w)
+        return;
+    if (m == 0x0106) {                          /* WM_SYSCHAR            */
+        if (!(lp & 0x20000000UL) || !wp || wp == 9 || wp == 27)
+            return;
+        if (wp == ' ' && (w->style & WS_CHILD))
+            send_msg(w->parent, m, wp, lp);
+        else
+            send_msg(h, 0x0112, 0xF100, wp);
+    } else if (m == 0x0104 && (wp == 0x12 || wp == 0x79))
+        solo = wp;
+    else if ((m & 1) && wp == s && s) {         /* WM_KEYUP, WM_SYSKEYUP */
+        while ((w->style & WS_CHILD) && wptr(w->parent)) {
+            h = w->parent;
+            w = wptr(h);
+        }
+        send_msg(h, 0x0112, 0xF100, 0);
+    }
+}
+DWORD mm_ticks(void);                   /* 100 Hz, mmsystem.c             */
+void API GetCursorPos(POINT FAR *p);
+/* Nachricht an eine Task ohne Fenster (hwnd 0), wie PostAppMessage */
+BOOL API PostAppMessage(WORD task, WORD m, WORD wp, DWORD lp)
+{
+    struct wtask *k;
+    if (!(task = task_nr(task)))
+        return 0;
+    k = &wt[task - 1];
+    if ((WORD)(k->qt + 1) % NQ == k->qh)
+        return 0;
+    TQ(k)[k->qt].hwnd = 0;
+    TQ(k)[k->qt].message = m;
+    TQ(k)[k->qt].wParam = wp;
+    TQ(k)[k->qt].lParam = lp;
+    TQ(k)[k->qt].time = mm_ticks() * 10;
+    GetCursorPos(&TQ(k)[k->qt].pt);
+    k->qt = (k->qt + 1) % NQ;
+    return 1;
+}
 BOOL API EnumTaskWindows(WORD task, void FAR *f, DWORD lp)
 {
     short i, n = en_top(en_list);
+    task = th_in(task);
     for (i = 0; i < n; i++) {
         struct wnd FAR *w = wptr(en_list[i]);
         if (w && w->task + 1 == (short)task && !en_call(f, en_list[i], lp))

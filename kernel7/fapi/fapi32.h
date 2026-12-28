@@ -119,6 +119,10 @@ unsigned DosRmDir(const char *name);
 unsigned DosMove(const char *from, const char *to);
 unsigned DosSetFInfo(const char *name, const struct fapi_finfo *fi);
 unsigned DosFindEntry(struct fapi_dirent *e, unsigned n, const char *dir);
+unsigned DosFindFirst(const char *dir, unsigned *h, struct fapi_dirent *e);      /* nur FAPI32 */
+unsigned DosFindNext(unsigned h, struct fapi_dirent *e);
+unsigned DosFindClose(unsigned h);
+unsigned DosQPathInfo(const char *name, struct fapi_dirent *e);         /* ohne Namen */
 unsigned DosChDir(const char *name);
 unsigned DosQCurDirD(unsigned d, char *buf);
 unsigned DosQCurDir(char *buf);

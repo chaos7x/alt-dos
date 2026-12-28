@@ -225,14 +225,48 @@ hd_check:
 ; und meldet bis zu ihrem Ende (64h <- FFh) kein USB-Ereignis mehr (UHCI
 ; Design Guide 1.1, 5.2.1, PSS). Das Award-BIOS des P3B-F laesst sie offen:
 ; INT 16h sah dann keine Taste. FFh ist fuer den 8042 ein Leerbefehl.
+;
+; Kam in dieser Zeit schon ein USB-Ereignis (Taste, Maus, SCSI-BIOS braucht
+; lange), steht die Meldung noch an, und der Chip loest beim Ende der Folge
+; keinen neuen SMI aus - auch dann schweigt die Tastatur. Deshalb danach bei
+; jedem UHCI-Controller USBSMIEN (C0h Bit 4) einmal aus und wieder an, wenn
+; das BIOS es gesetzt hat: das meldet das Ereignis neu, das BIOS holt es ab.
 kbc_ff:
         xor     cx, cx
 .w:     in      al, 0x64                ; Eingangspuffer leer? (begrenzt)
         test    al, 2
         loopnz  .w
-        jnz     .r
+        jnz     .pci
         mov     al, 0xFF
         out     0x64, al
+.pci:   mov     ax, 0xB101              ; PCI-BIOS? Dann ist es kein 286
+        int     0x1A
+        jc      .r
+        cmp     dx, 'PC'
+        jne     .r
+cpu 386
+        xor     si, si
+.dev:   mov     ecx, 0x0C0300           ; naechster UHCI-Controller -> BX
+        mov     ax, 0xB103
+        int     0x1A
+        jc      .r
+        mov     di, 0xC0                ; LEGSUP
+        mov     ax, 0xB108
+        int     0x1A
+        jc      .nx
+        test    cl, 0x10
+        jz      .nx
+        push    cx
+        and     cl, ~0x10
+        mov     ax, 0xB10B
+        int     0x1A
+        pop     cx
+        mov     ax, 0xB10B
+        int     0x1A
+.nx:    inc     si
+        cmp     si, 8
+        jb      .dev
+cpu 286
 .r:     ret
 
 ; ---- einen Block (2048 Byte) lesen: DX:AX = Block, ES:BX = Ziel ----------

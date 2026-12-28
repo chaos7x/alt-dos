@@ -143,6 +143,29 @@ def zu(n):
     v.sieht(r'C:\\>[^\n]*\n(.*\n)*.*Alt\+Esc', 'Text nach dem Ende')
 zu(2)
 
+# die Fensterbibliothek (gui/): Dialog, Fenster im Fenster, Thread
+v.type('display ctltest')
+v.keys('ret')
+time.sleep(1.5)
+v.da()
+v.keys('ctrl-n', 'f2')
+time.sleep(.6)
+b = Bild()
+ok(all(b.finde(x) for x in ('Bedienelemente', 'Schwarz', 'Häkchen')), 'CTLTEST: Dialog')
+neu_gleich('CTLTEST: Dialog')
+v.type('Neuer Name')
+v.keys('ret')
+time.sleep(.4)
+ok(Bild().finde('Neuer Name'), 'CTLTEST: Text aus dem Dialog')
+v.keys('alt-d', 't')
+time.sleep(2)
+ok(Bild().finde('Thread 20'), 'CTLTEST: Nebenthread')
+v.keys('alt-f', 'u')
+time.sleep(.7)
+ok(Bild().finde('Fenster 2'), 'CTLTEST: zweites Fenster')
+neu_gleich('CTLTEST: untereinander')
+zu(1)
+
 # viele Fenster durcheinander, zum Teil ausserhalb und verdeckt
 klein = '' if v.uefi else '800x600 '
 v.cmd('display ' + klein + 'wintest wintest term wintest clock', 'WINTEST Bild')

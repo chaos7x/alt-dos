@@ -1,0 +1,519 @@
+# Texte, Menue und Dialoge von WINFILE, daraus macht ../mkres.py die Datei wfres.c
+#
+# Aufbau und Masse nach res.rc und winfile.dlg:
+# Copyright (c) Microsoft Corporation. All rights reserved.
+# Licensed under the MIT License (LICENSES/winfile-MIT.txt).
+# Deutsche Texte und dieses Format: AT-DOS.
+#
+# Dialoge: DIALOG Nummer Breite Hoehe "Titel", dann je Zeile
+#   ART "Text" ID x y Breite Hoehe [weitere Stile]     (Dialogeinheiten)
+
+BITMAP BITMAPS wbbitmap.bmp
+BITMAP IDB_TOOLBAR toolbar.bmp
+ICON APPICON winfile.ico
+ICON TREEICON wftree.ico
+ICON DIRICON wfdir.ico
+ICON TREEDIRICON wftrdir.ico
+
+MENU FRAMEMENU
+POPUP "&Datei"
+  ITEM IDM_OPEN "Ö&ffnen\tEnter"
+  ITEM IDM_MOVE "&Verschieben...\tF7"
+  ITEM IDM_COPY "&Kopieren...\tF8"
+  ITEM IDM_COPYTOCLIPBOARD "In die &Zwischenablage...\tF9"
+  ITEM IDM_DELETE "&Löschen...\tEntf"
+  ITEM IDM_RENAME "&Umbenennen..."
+  ITEM IDM_ATTRIBS "Ei&genschaften...\tAlt+Enter"
+  -
+  ITEM IDM_RUN "&Ausführen..."
+  -
+  ITEM IDM_MAKEDIR "Verzeichnis &erstellen..."
+  ITEM IDM_SEARCH "&Suchen..."
+  ITEM IDM_SELECT "Dateien aus&wählen..."
+  -
+  ITEM IDM_EXIT "&Beenden"
+POPUP "Da&tenträger"
+  ITEM IDM_LABEL "Datenträger &benennen..."
+  -
+  ITEM IDM_FORMAT "Datenträger &formatieren..."
+  -
+  ITEM IDM_DRIVESMORE "&Laufwerk auswählen..."
+POPUP "&Verzeichnis"
+  ITEM IDM_EXPONE "&Nächste Ebene einblenden\t+"
+  ITEM IDM_EXPSUB "&Zweig einblenden\t*"
+  ITEM IDM_EXPALL "&Alle Ebenen einblenden\tStrg+*"
+  ITEM IDM_COLLAPSE "Zweig a&usblenden\t-"
+  -
+  ITEM IDM_ADDPLUSES "&Verzweigungen kennzeichnen"
+POPUP "&Ansicht"
+  ITEM IDM_BOTH "&Struktur und Verzeichnis"
+  ITEM IDM_TREEONLY "Nu&r Struktur"
+  ITEM IDM_DIRONLY "Nur &Verzeichnis"
+  -
+  ITEM IDM_SPLIT "&Teilen"
+  -
+  ITEM IDM_VNAME "&Name"
+  ITEM IDM_VDETAILS "&Alle Dateiangaben" CHECKED
+  ITEM IDM_VOTHER "&Bestimmte Dateiangaben..."
+  -
+  ITEM IDM_BYNAME "Nach Na&me"
+  ITEM IDM_BYTYPE "Nach T&yp"
+  ITEM IDM_BYSIZE "Nach &Größe"
+  ITEM IDM_BYDATE "Nach &Datum"
+  -
+  ITEM IDM_VINCLUDE "Angaben ausw&ählen..."
+POPUP "&Optionen"
+  ITEM IDM_CONFIRM "&Bestätigen..."
+  ITEM IDM_FONT "Schrift&art..."
+  -
+  ITEM IDM_TOOLBAR "&Werkzeugleiste"
+  ITEM IDM_DRIVEBAR "&Laufwerkleiste"
+  ITEM IDM_STATUSBAR "&Statuszeile"
+  -
+  ITEM IDM_MINONRUN "S&ymbol nach Programmstart"
+  ITEM IDM_SAVESETTINGS "&Einstellungen beim Beenden speichern"
+POPUP "&Fenster"
+  ITEM IDM_NEWWINDOW "Neues &Fenster"
+  ITEM IDM_CASCADE "Ü&berlappend\tUmschalt+F5"
+  ITEM IDM_TILEHORIZONTALLY "&Untereinander"
+  ITEM IDM_TILE "&Nebeneinander\tUmschalt+F4"
+  ITEM IDM_ARRANGE "Symbole &anordnen"
+  ITEM IDM_REFRESH "A&ktualisieren\tF5"
+POPUP "&Hilfe"
+  ITEM IDM_ABOUT "&Info..."
+
+ACCEL VK_ESCAPE IDM_ESCAPE V
+ACCEL VK_RETURN IDM_OPEN V
+ACCEL VK_RETURN IDM_OPEN V SHIFT
+ACCEL VK_F7 IDM_MOVE V
+ACCEL VK_F8 IDM_COPY V
+ACCEL VK_F9 IDM_COPYTOCLIPBOARD V
+ACCEL VK_DELETE IDM_DELETE V
+ACCEL VK_DELETE IDM_DELETE V CTRL
+ACCEL VK_F5 IDM_CASCADE V SHIFT
+ACCEL VK_F4 IDM_TILE V SHIFT
+ACCEL VK_F5 IDM_REFRESH V
+ACCEL '+' IDM_EXPONE
+ACCEL '*' IDM_EXPSUB
+ACCEL VK_MULTIPLY IDM_EXPALL V CTRL
+ACCEL '-' IDM_COLLAPSE
+ACCEL VK_RETURN IDM_ATTRIBS V ALT
+ACCEL VK_F2 IDM_DRIVELISTJUMP V
+
+DIALOG SEARCHPROGDLG 184 65 "Suche läuft"
+  TEXT "Suchen nach:" IDD_TEXT 5 5 60 10
+  TEXT "" IDD_NAME 70 5 110 10
+  TEXT "Beginnen in:" IDD_TEXT 5 15 60 10
+  TEXT "" IDD_PATH 70 15 110 10
+  TEXT "Verzeichnisse:" IDD_TEXT 5 25 60 10
+  TEXT "" IDD_TIME 70 25 110 10
+  TEXT "Gefunden:" IDD_TEXT 5 35 60 10
+  TEXT "" IDD_FOUND 70 35 110 10
+  BUTTON "&Ausblenden" IDD_HIDE 41 48 48 14
+  BUTTON "Abbrechen" IDCANCEL 95 48 48 14
+
+DIALOG DRIVEDLG 207 82 "Laufwerk auswählen"
+  TEXT "&Laufwerke:" IDD_DRIVE1 5 5 60 10
+  LIST "" IDD_DRIVE 5 16 140 60 LBS_SORT
+  OK "OK" IDOK 153 6 48 14
+  BUTTON "Abbrechen" IDCANCEL 153 23 48 14
+
+DIALOG RUNDLG 216 61 "Ausführen"
+  TEXT "" IDD_DIR 3 6 156 10
+  TEXT "&Befehlszeile:" IDD_TEXT 3 18 80 10 WS_GROUP
+  EDIT "" IDD_NAME 3 29 150 12
+  CHECK "Als &Symbol" IDD_LOAD 3 45 90 12
+  OK "OK" IDOK 163 6 48 14
+  BUTTON "Abbrechen" IDCANCEL 163 23 48 14
+
+DIALOG SELECTDLG 126 62 "Dateien auswählen"
+  TEXT "&Datei(en):" IDD_TEXT 5 16 60 10
+  EDIT "" IDD_NAME 5 29 60 12
+  OK "&Auswählen" IDOK 70 6 52 14
+  BUTTON "A&bwählen" IDYES 70 23 52 14
+  BUTTON "Schließen" IDCANCEL 70 40 52 14
+
+DIALOG CONFIRMREPLACE 250 95 "Ersetzen bestätigen"
+  ASK 32515 IDD_TEXT 3 12 18 18
+  TEXT "" IDD_STATUS 27 3 215 10
+  TEXT "Datei ersetzen:" IDD_TEXT 27 12 55 10
+  TEXT "" IDD_TO 83 12 162 10
+  TEXT "" IDD_DATE1 83 22 162 10
+  TEXT "durch die Datei:" IDD_TEXT 27 34 55 10
+  TEXT "" IDD_FROM 83 34 162 10
+  TEXT "" IDD_DATE2 83 44 162 10
+  TEXT "" IDD_OTHER 27 54 218 10
+  OK "&Ja" IDYES 27 73 45 14
+  BUTTON "Ja, &alle" IDD_YESALL 78 73 45 14
+  BUTTON "&Nein" IDNO 129 73 45 14
+  BUTTON "Abbrechen" IDCANCEL 180 73 48 14
+
+DIALOG CONFIRMDELETE 250 62 "Löschen bestätigen"
+  ASK 32515 IDD_TEXT 3 12 18 18
+  TEXT "" IDD_STATUS 27 3 215 10
+  TEXT "Datei löschen:" IDD_TEXT 27 18 55 10
+  TEXT "" IDD_FROM 83 18 162 10
+  TEXT "" IDD_OTHER 27 28 218 10
+  OK "&Ja" IDYES 27 42 45 14
+  BUTTON "Ja, &alle" IDD_YESALL 78 42 45 14
+  BUTTON "&Nein" IDNO 129 42 45 14
+  BUTTON "Abbrechen" IDCANCEL 180 42 48 14
+
+DIALOG CONFIRMNOACCESS 250 72 "Zugriff verweigert"
+  ASK 32515 IDD_TEXT 3 12 18 18
+  TEXT "" IDD_STATUS 27 3 215 10
+  TEXT "Kein Zugriff auf:" IDD_TYPE 27 12 55 10
+  TEXT "" IDD_FROM 83 12 162 10
+  TEXT "Die Datei ist geschützt oder wird gerade benutzt." IDD_TEXT 27 25 218 10
+  TEXT "Soll sie ausgelassen werden?" IDD_TEXT 27 35 218 10
+  OK "&Ja" IDYES 27 52 45 14
+  BUTTON "Ja, &alle" IDD_YESALL 78 52 45 14
+  BUTTON "&Nein" IDNO 129 52 45 14
+  BUTTON "Abbrechen" IDCANCEL 180 52 48 14
+
+DIALOG CONFIRMNOACCESSDEST 250 62 "Zugriff verweigert"
+  ASK 32515 IDD_TEXT 3 12 18 18
+  TEXT "" IDD_STATUS 27 3 215 10
+  TEXT "Ziel gesperrt:" IDD_TYPE 27 13 55 10
+  TEXT "" IDD_FROM 83 13 162 10
+  TEXT "Soll die Datei ausgelassen werden?" IDD_TEXT 27 25 218 10
+  OK "&Ja" IDYES 27 42 45 14
+  BUTTON "Ja, &alle" IDD_YESALL 78 42 45 14
+  BUTTON "&Nein" IDNO 129 42 45 14
+  BUTTON "Abbrechen" IDCANCEL 180 42 48 14
+
+DIALOG CONFIRMRMDIR 250 62 "Löschen bestätigen"
+  ASK 32515 IDD_TEXT 3 12 18 18
+  TEXT "" IDD_STATUS 27 3 215 10
+  TEXT "Verzeichnis löschen:" IDD_TEXT 27 18 72 10
+  TEXT "" IDD_FROM 100 18 145 10
+  TEXT "" IDD_OTHER 27 28 218 10
+  OK "&Ja" IDYES 27 42 45 14
+  BUTTON "Ja, &alle" IDD_YESALL 78 42 45 14
+  BUTTON "&Nein" IDNO 129 42 45 14
+  BUTTON "Abbrechen" IDCANCEL 180 42 48 14
+
+DIALOG CONFIRMMOVE 250 62 "Verschieben bestätigen"
+  ASK 32515 IDD_TEXT 3 12 18 18
+  TEXT "" IDD_STATUS 27 3 215 10
+  TEXT "Verschieben:" IDD_TEXT 27 18 55 10
+  TEXT "" IDD_FROM 83 18 162 10
+  TEXT "" IDD_OTHER 27 28 218 10
+  OK "&Ja" IDYES 27 42 45 14
+  BUTTON "Ja, &alle" IDD_YESALL 78 42 45 14
+  BUTTON "&Nein" IDNO 129 42 45 14
+  BUTTON "Abbrechen" IDCANCEL 180 42 48 14
+
+DIALOG CONFIRMRENAME 250 62 "Umbenennen bestätigen"
+  ASK 32515 IDD_TEXT 3 12 18 18
+  TEXT "" IDD_STATUS 27 3 215 10
+  TEXT "Umbenennen:" IDD_TEXT 27 18 55 10
+  TEXT "" IDD_FROM 83 18 162 10
+  TEXT "" IDD_OTHER 27 28 218 10
+  OK "&Ja" IDYES 27 42 45 14
+  BUTTON "Ja, &alle" IDD_YESALL 78 42 45 14
+  BUTTON "&Nein" IDNO 129 42 45 14
+  BUTTON "Abbrechen" IDCANCEL 180 42 48 14
+
+DIALOG SEARCHDLG 274 50 "Suchen"
+  TEXT "&Suchen nach:" IDD_TEXT 5 6 50 12
+  EDIT "" IDD_NAME 57 5 156 12
+  TEXT "&Beginnen in:" IDD_TEXT 5 21 50 12
+  EDIT "" IDD_DIR 57 20 156 12
+  CHECK "&Alle Unterverzeichnisse durchsuchen" IDD_SEARCHALL 57 34 150 12
+  OK "OK" IDOK 220 5 48 14
+  BUTTON "Abbrechen" IDCANCEL 220 22 48 14
+
+DIALOG MOVECOPYDLG 240 64 "Verschieben"
+  TEXT "" IDD_DIR 3 6 182 10
+  TEXT "&Nach:" IDD_TEXT 3 33 32 10
+  EDIT "" IDD_TO 37 32 142 12
+  TEXT "" IDD_STATUS 3 49 50 10
+  TEXT "" IDD_NAME 55 49 130 10
+  OK "OK" IDOK 187 6 48 14
+  BUTTON "Abbrechen" IDCANCEL 187 23 48 14
+  TEXT "&Von:" IDD_TEXT 3 19 32 10
+  EDIT "" IDD_FROM 37 18 142 12
+
+DIALOG DELETEDLG 254 50 "Löschen"
+  TEXT "" IDD_DIR 3 5 193 10
+  TEXT "&Löschen:" IDD_TEXT 3 20 37 10
+  EDIT "" IDD_FROM 42 19 153 12
+  TEXT "" IDD_STATUS 3 35 45 10
+  TEXT "" IDD_NAME 50 35 145 10
+  OK "OK" IDOK 201 6 48 14
+  BUTTON "Abbrechen" IDCANCEL 201 23 48 14
+
+DIALOG MULTIPLEATTRIBSDLG 218 72 "Eigenschaften"
+  TEXT "%d Dateien ausgewählt" IDD_TEXT1 5 5 144 10
+  TEXT "Zusammen %s Byte" IDD_TEXT2 5 16 144 10
+  GROUP "Attribute" IDD_TEXT 5 29 148 38
+  CHECK "&Schreibgeschützt" IDD_READONLY 10 40 76 12 WS_GROUP
+  CHECK "&Versteckt" IDD_HIDDEN 90 40 58 12
+  CHECK "&Archiv" IDD_ARCHIVE 10 52 76 12
+  CHECK "S&ystem" IDD_SYSTEM 90 52 58 12
+  OK "OK" IDOK 162 6 50 14
+  BUTTON "Abbrechen" IDCANCEL 162 23 50 14
+
+DIALOG ATTRIBSDLG 259 100 "Eigenschaften von %s"
+  TEXT "Dateiname:" IDD_NAMELABEL 5 5 65 10
+  READ "" IDD_NAME 72 5 126 10
+  TEXT "Pfad:" IDD_TEXT 5 17 65 10
+  READ "" IDD_DIR 72 17 126 10
+  TEXT "Letzte Änderung:" IDD_TEXT 5 29 65 10
+  TEXT "" IDD_DATE 72 29 126 10
+  TEXT "Größe:" IDD_SIZELABEL 5 41 65 10
+  TEXT "" IDD_SIZE 72 41 126 10
+  GROUP "Attribute" IDD_TEXT 5 56 148 38
+  CHECK "&Schreibgeschützt" IDD_READONLY 10 67 76 12 WS_GROUP
+  CHECK "&Versteckt" IDD_HIDDEN 90 67 58 12
+  CHECK "&Archiv" IDD_ARCHIVE 10 79 76 12
+  CHECK "S&ystem" IDD_SYSTEM 90 79 58 12
+  OK "OK" IDOK 204 6 50 14 WS_GROUP
+  BUTTON "Abbrechen" IDCANCEL 204 23 50 14
+
+DIALOG ATTRIBSDLGDIR 259 100 "Eigenschaften von %s"
+  TEXT "Verzeichnis:" IDD_NAMELABEL 5 5 65 10
+  READ "" IDD_NAME 72 5 126 10
+  TEXT "Pfad:" IDD_TEXT 5 17 65 10
+  READ "" IDD_DIR 72 17 126 10
+  TEXT "Letzte Änderung:" IDD_TEXT 5 29 65 10
+  TEXT "" IDD_DATE 72 29 126 10
+  TEXT "Größe:" IDD_SIZELABEL 5 41 65 10
+  TEXT "" IDD_SIZE 72 41 126 10
+  GROUP "Attribute" IDD_TEXT 5 56 148 38
+  CHECK "&Schreibgeschützt" IDD_READONLY 10 67 76 12 WS_GROUP
+  CHECK "&Versteckt" IDD_HIDDEN 90 67 58 12
+  CHECK "&Archiv" IDD_ARCHIVE 10 79 76 12
+  CHECK "S&ystem" IDD_SYSTEM 90 79 58 12
+  OK "OK" IDOK 204 6 50 14 WS_GROUP
+  BUTTON "Abbrechen" IDCANCEL 204 23 50 14
+
+DIALOG MAKEDIRDLG 208 60 "Verzeichnis erstellen"
+  TEXT "" IDD_DIR 3 6 150 10
+  TEXT "&Name:" IDD_TEXT 3 23 25 10
+  EDIT "" IDD_NAME 30 22 118 12
+  TEXT "" IDD_STATUS 3 46 150 10
+  OK "OK" IDOK 155 6 48 14
+  BUTTON "Abbrechen" IDCANCEL 155 23 48 14
+
+DIALOG DISKLABELDLG 168 46 "Datenträger benennen"
+  TEXT "&Bezeichnung:" IDD_TEXT 5 12 60 10
+  EDIT "" IDD_NAME 5 24 100 12
+  OK "OK" IDOK 115 6 48 14
+  BUTTON "Abbrechen" IDCANCEL 115 23 48 14
+
+DIALOG FORMATDLG 192 66 "Datenträger formatieren"
+  TEXT "&Laufwerk:" IDD_TEXT 5 7 48 10
+  COMBO "" IDD_DRIVE 55 5 75 60
+  GROUP "Optionen" 102 5 22 125 40
+  TEXT "&Bezeichnung:" IDD_TEXT 11 34 46 10
+  EDIT "" IDD_NAME 60 32 63 12
+  CHECK "&Schnell formatieren" IDD_VERIFY 11 46 110 12
+  OK "OK" IDOK 139 6 48 14
+  BUTTON "Abbrechen" IDCANCEL 139 23 48 14
+
+DIALOG OTHERDLG 182 69 "Bestimmte Dateiangaben"
+  GROUP "Angaben" IDD_TEXT 4 4 121 60
+  CHECK "&Größe" IDD_SIZE 11 15 105 12
+  CHECK "&Datum der Änderung" IDD_DATE 11 27 105 12
+  CHECK "&Uhrzeit der Änderung" IDD_TIME 11 39 105 12
+  CHECK "Datei&attribute" IDD_FLAGS 11 51 105 12
+  OK "OK" IDOK 130 6 48 14
+  BUTTON "Abbrechen" IDCANCEL 130 23 48 14
+
+DIALOG INCLUDEDLG 184 102 "Angaben auswählen"
+  TEXT "&Name:" IDD_TEXT 5 8 25 10
+  EDIT "" IDD_NAME 34 6 85 12
+  GROUP "Dateityp" IDD_TEXT 5 20 114 62
+  CHECK "&Verzeichnisse" IDD_DIR 10 31 100 12
+  CHECK "&Programme" IDD_PROGRAMS 10 43 100 12
+  CHECK "&Dokumente" IDD_DOCS 10 55 100 12
+  CHECK "&Andere Dateien" IDD_OTHER 10 67 100 12
+  CHECK "Versteckte/&Systemdateien zeigen" IDD_SHOWHIDDEN 5 85 130 12
+  OK "OK" IDOK 130 6 48 14
+  BUTTON "Abbrechen" IDCANCEL 130 23 48 14
+
+DIALOG CONFIRMDLG 232 92 "Bestätigen"
+  GROUP "Nachfragen beim" IDD_TEXT 5 3 168 85
+  CHECK "&Löschen von Dateien" IDD_DELETE 10 15 158 12
+  CHECK "Löschen von &Verzeichnissen" IDD_SUBDEL 10 27 158 12
+  CHECK "&Ersetzen von Dateien" IDD_REPLACE 10 39 158 12
+  CHECK "Ziehen mit der &Maus" IDD_MOUSE 10 51 158 12
+  CHECK "&Umgang mit Datenträgern" IDD_CONFIG 10 63 158 12
+  CHECK "Ändern &geschützter Dateien" IDD_READONLY 10 75 158 12
+  OK "OK" IDOK 179 6 48 14
+  BUTTON "Abbrechen" IDCANCEL 179 23 48 14
+
+DIALOG DMSTATUSDLG 250 46 "Verschieben"
+  TEXT "" IDD_STATUS 5 5 55 10
+  TEXT "" IDD_NAME 62 5 184 10
+  TEXT "Nach:" IDD_TOSTATUS 5 15 55 10
+  TEXT "" IDD_TONAME 62 15 184 10
+  OK "Abbrechen" IDCANCEL 197 28 48 14
+
+DIALOG COPYTOCLIPBOARDDLG 254 42 "In die Zwischenablage kopieren"
+  TEXT "" IDD_DIR 3 5 193 10
+  TEXT "&Datei kopieren:" IDD_TEXT 3 20 60 10
+  EDIT "" IDD_FROM 65 19 130 12
+  OK "OK" IDOK 201 6 48 14
+  BUTTON "Abbrechen" IDCANCEL 201 23 48 14
+
+DIALOG FONTDLG 188 78 "Schriftart"
+  TEXT "&Schrift:" IDD_TEXT 5 5 60 10
+  LIST "" IDD_NAME 5 16 120 30
+  CHECK "&Kleinbuchstaben bei 8.3-Namen" IDD_LOWERCASE 5 50 125 12
+  CHECK "Kleinbuchstaben auf &allen Laufwerken" IDD_LOWERCASEALL 5 62 145 12
+  OK "OK" IDOK 135 6 48 14
+  BUTTON "Abbrechen" IDCANCEL 135 23 48 14
+
+STR IDS_ATTRIBERR "Die Attribute können nicht geändert werden.  "
+STR IDS_MAKEDIRERR "Das Verzeichnis kann nicht erstellt werden.  "
+STR IDS_LABELDISKERR "Der Datenträger kann nicht benannt werden.\n\nEr darf weder schreibgeschützt noch ein Netzlaufwerk sein, und die Bezeichnung muss gültig sein."
+STR IDS_SEARCHNOMATCHES "Es wurden keine passenden Dateien gefunden."
+STR IDS_SEARCHREFRESH "Der Inhalt dieses Laufwerks hat sich geändert. Soll die Suche wiederholt werden?"
+STR IDS_LABELACCESSDENIED "Diese Festplatte darf nicht geändert werden."
+STR IDS_EXECERRTITLE "Programm kann nicht gestartet werden"
+STR IDS_UNKNOWNMSG "Unerwarteter Fehler: %d."
+STR IDS_BADPATHMSG "Der angegebene Pfad ist ungültig."
+STR IDS_MOUSECONFIRM "Mausaktion bestätigen"
+STR IDS_COPYMOUSECONFIRM "Sollen die ausgewählten Dateien oder Verzeichnisse nach %s kopiert werden?"
+STR IDS_MOVEMOUSECONFIRM "Sollen die ausgewählten Dateien oder Verzeichnisse nach %s verschoben werden?"
+STR IDS_EXECMOUSECONFIRM "Soll %s mit der Datei %s gestartet werden?"
+STR IDS_WINFILE "Datei-Manager"
+STR IDS_SEARCHTITLE "Suchergebnis: "
+STR IDS_READING "Verzeichnis wird gelesen..."
+STR IDS_OOMTITLE "Datei-Manager: zu wenig Speicher"
+STR IDS_OOMREADINGDIRMSG "Das Verzeichnis konnte nicht ganz gelesen werden. Es wird nur ein Teil angezeigt."
+STR IDS_CURDIRIS "Aktuelles Verzeichnis: %s"
+STR IDS_COPY "Kopieren"
+STR IDS_RENAME "Umbenennen"
+STR IDS_CREATINGMSG "Erstellen:"
+STR IDS_REMOVINGDIRMSG "Entfernen:"
+STR IDS_COPYINGMSG "Kopieren:"
+STR IDS_RENAMINGMSG "Umbenennen:"
+STR IDS_MOVINGMSG "Verschieben:"
+STR IDS_DELETINGMSG "Löschen:"
+STR IDS_DRIVENOTREADY "In Laufwerk %c liegt kein Datenträger.\n\nLegen Sie einen ein und versuchen Sie es noch einmal."
+STR IDS_UNFORMATTED "Der Datenträger in Laufwerk %c ist nicht formatiert.\n\nSoll er jetzt formatiert werden?"
+STR IDS_STATUSMSG "Insgesamt %d Datei(en) (%s)"
+STR IDS_STATUSMSG2 "%d Datei(en) ausgewählt (%s)"
+STR IDS_DRIVEFREE "%c: %s frei,  %s insgesamt"
+STR IDS_TREEABORT "Die Verzeichnisstruktur ist unvollständig"
+STR IDS_DIRSREAD "Gelesene Verzeichnisse: %d "
+STR IDS_SEARCHMSG "%d Datei(en) gefunden"
+STR IDS_BYTES "%ld Byte"
+STR IDS_SBYTES "%s Byte"
+STR IDS_SELECTEDFILES "den ausgewählten Dateien"
+STR IDS_COPYERROR+FUNC_COPY "Fehler beim Kopieren"
+STR IDS_COPYERROR+FUNC_MOVE "Fehler beim Verschieben"
+STR IDS_COPYERROR+FUNC_DELETE "Fehler beim Löschen"
+STR IDS_COPYERROR+FUNC_RENAME "Fehler beim Umbenennen"
+STR IDS_COPYERROR+FUNC_SETDRIVE "Fehler beim Laufwerkwechsel"
+STR IDS_COPYERROR+FUNC_EXPAND "Fehler beim Lesen des Verzeichnisses"
+STR IDS_COPYERROR+FUNC_LABEL "Fehler beim Benennen"
+STR IDS_VERBS+FUNC_COPY "%s kann nicht kopiert werden: %s"
+STR IDS_VERBS+FUNC_MOVE "%s kann nicht verschoben werden: %s"
+STR IDS_VERBS+FUNC_DELETE "%s kann nicht gelöscht werden: %s"
+STR IDS_VERBS+FUNC_RENAME "%s kann nicht umbenannt werden: %s"
+STR IDS_ACTIONS+1 "Das Verzeichnis %s kann nicht erstellt werden: %s"
+STR IDS_ACTIONS+2 "Das Verzeichnis %s kann nicht entfernt werden: %s"
+STR IDS_REPLACING "%s kann nicht erstellt oder ersetzt werden: %s"
+STR IDS_DESTFULL "Der Zieldatenträger ist voll. Legen Sie einen anderen ein, um fortzufahren."
+STR IDS_WRITEPROTECTFILE "Das ist eine System-, versteckte oder schreibgeschützte Datei."
+STR IDS_NOCOPYTOCLIP "In die Zwischenablage passt nur eine Datei.\n\nWählen Sie eine einzelne Datei aus."
+STR IDS_COPYINGTITLE "Kopieren"
+STR IDS_ANDCLOSE "&Schließen"
+STR IDS_PATHNOTTHERE "Das Verzeichnis %s gibt es nicht.\n\nSoll es erstellt werden?"
+STR IDS_STATUSMSGSINGLE "%s, "
+STR IDS_DIRNAMELABEL "&Verzeichnis:"
+STR IDS_DRIVENOTAVAILABLE "Das Netzlaufwerk ist nicht erreichbar."
+STR IDS_DRIVE_COMPRESSED " - KOMPRIMIERT"
+STR IDS_DRAG_COPYING "Dateien nach %s kopieren"
+STR IDS_DRAG_MOVING "Dateien nach %s verschieben"
+STR IDS_DRAG_EXECUTING "Dateien mit %s öffnen"
+STR IDS_ORDERB "%s Byte"
+STR IDS_ORDERKB "%s KB"
+STR IDS_ORDERMB "%s MB"
+STR IDS_ORDERGB "%s GB"
+STR IDS_ORDERTB "%s TB"
+STR IDS_NOFILES "Keine Dateien gefunden."
+STR IDS_NOACCESSDIR "Kein Zugriff auf dieses Verzeichnis."
+STR IDS_COPYMOVENOTCOMPLETED "Nicht vollständig ausgeführt"
+STR IDS_DIRREMAINS "Es konnten nicht alle Dateien und Verzeichnisse bearbeitet werden."
+STR IDS_TOOMANYWINDOWS "Es sind zu viele Fenster offen.\n\nSchließen Sie eines und versuchen Sie es noch einmal."
+STR IDS_ALLFILES "\"Ja, alle\" gilt auch für alle weiteren dieser Art."
+STR IDS_SEARCHING "Suche läuft..."
+STR IDS_INITUPDATEFAIL "Der Datei-Manager kann nicht starten: zu wenig Speicher.  "
+STR IDS_INITUPDATEFAILTITLE "Datei-Manager"
+
+STR IDS_SUGGESTBEGIN+1 "Quelle und Ziel sind dieselben."
+STR IDS_SUGGESTBEGIN+2 "Wählen Sie nur eine Datei zum Umbenennen aus oder benutzen Sie Platzhalter (zum Beispiel *.TXT)."
+STR IDS_SUGGESTBEGIN+3 "Beim Umbenennen bleibt die Datei in ihrem Verzeichnis.\nBenutzen Sie stattdessen den Befehl Verschieben."
+STR IDS_SUGGESTBEGIN+4 "Das Hauptverzeichnis lässt sich nicht umbenennen."
+STR IDS_SUGGESTBEGIN+5 "Das Ziel liegt in dem Verzeichnis, das kopiert oder verschoben werden soll."
+STR IDS_SUGGESTBEGIN+6 "Die Datei wird gerade benutzt."
+STR IDS_SUGGESTBEGIN+7 "Geben Sie als Ziel nur eine Datei oder ein Verzeichnis an, für mehrere Dateien mit Platzhaltern (zum Beispiel *.TXT)."
+STR IDS_SUGGESTBEGIN+8 "Eine Datei oder ein Verzeichnis mit diesem Namen gibt es hier schon."
+STR IDS_SUGGESTBEGIN+9 "Prüfen Sie Pfad und Dateinamen."
+STR IDS_SUGGESTBEGIN+10 "Prüfen Sie den Pfad."
+STR IDS_SUGGESTBEGIN+11 "Beenden Sie andere Programme und versuchen Sie es noch einmal."
+STR IDS_SUGGESTBEGIN+13 "Heben Sie den Schreibschutz auf oder nehmen Sie einen anderen Datenträger."
+STR IDS_SUGGESTBEGIN+15 "Löschen Sie nicht mehr benötigte Dateien und versuchen Sie es noch einmal."
+STR IDS_SUGGESTBEGIN+17 "Das Verzeichnis gibt es schon."
+STR IDS_SUGGESTBEGIN+18 "Es gibt schon eine Datei mit diesem Namen."
+
+STR MH_POPUP+0 "Befehle für Dateien"
+STR MH_POPUP+1 "Befehle für Datenträger"
+STR MH_POPUP+2 "Befehle für die Verzeichnisstruktur"
+STR MH_POPUP+3 "Legt fest, was angezeigt wird"
+STR MH_POPUP+4 "Einstellungen"
+STR MH_POPUP+5 "Ordnet die Fenster an"
+STR MH_POPUP+6 "Angaben zum Datei-Manager"
+STR MH_MYITEMS+IDM_OPEN "Öffnet das ausgewählte Element"
+STR MH_MYITEMS+IDM_MOVE "Verschiebt Dateien und Verzeichnisse"
+STR MH_MYITEMS+IDM_COPY "Kopiert Dateien und Verzeichnisse"
+STR MH_MYITEMS+IDM_COPYTOCLIPBOARD "Kopiert eine Textdatei in die Zwischenablage"
+STR MH_MYITEMS+IDM_DELETE "Löscht Dateien und Verzeichnisse"
+STR MH_MYITEMS+IDM_RENAME "Benennt eine Datei oder ein Verzeichnis um"
+STR MH_MYITEMS+IDM_ATTRIBS "Zeigt Eigenschaften und ändert Attribute"
+STR MH_MYITEMS+IDM_RUN "Startet ein Programm oder öffnet eine Datei"
+STR MH_MYITEMS+IDM_MAKEDIR "Erstellt ein Verzeichnis"
+STR MH_MYITEMS+IDM_SEARCH "Sucht Dateien und Verzeichnisse"
+STR MH_MYITEMS+IDM_SELECT "Wählt Dateien und Verzeichnisse aus"
+STR MH_MYITEMS+IDM_EXIT "Beendet den Datei-Manager"
+STR MH_MYITEMS+IDM_LABEL "Gibt einem Datenträger eine Bezeichnung"
+STR MH_MYITEMS+IDM_FORMAT "Formatiert einen Datenträger"
+STR MH_MYITEMS+IDM_DRIVESMORE "Wechselt das Laufwerk"
+STR MH_MYITEMS+IDM_EXPONE "Zeigt die nächste Ebene eines Verzeichnisses"
+STR MH_MYITEMS+IDM_EXPSUB "Zeigt alle Ebenen eines Verzeichnisses"
+STR MH_MYITEMS+IDM_EXPALL "Zeigt alle Ebenen aller Verzeichnisse"
+STR MH_MYITEMS+IDM_COLLAPSE "Blendet die Ebenen darunter aus"
+STR MH_MYITEMS+IDM_ADDPLUSES "Kennzeichnet Verzeichnisse mit Unterverzeichnissen"
+STR MH_MYITEMS+IDM_BOTH "Zeigt die Struktur und den Inhalt des Verzeichnisses"
+STR MH_MYITEMS+IDM_TREEONLY "Zeigt nur die Verzeichnisstruktur"
+STR MH_MYITEMS+IDM_DIRONLY "Zeigt nur den Inhalt des Verzeichnisses"
+STR MH_MYITEMS+IDM_SPLIT "Verschiebt die Teilung des Fensters"
+STR MH_MYITEMS+IDM_VNAME "Zeigt nur die Namen"
+STR MH_MYITEMS+IDM_VDETAILS "Zeigt alle Angaben zu den Dateien"
+STR MH_MYITEMS+IDM_VOTHER "Zeigt bestimmte Angaben zu den Dateien"
+STR MH_MYITEMS+IDM_BYNAME "Sortiert nach Namen"
+STR MH_MYITEMS+IDM_BYTYPE "Sortiert nach der Endung"
+STR MH_MYITEMS+IDM_BYSIZE "Sortiert nach der Größe"
+STR MH_MYITEMS+IDM_BYDATE "Sortiert nach dem Datum"
+STR MH_MYITEMS+IDM_VINCLUDE "Zeigt nur Dateien bestimmter Art"
+STR MH_MYITEMS+IDM_CONFIRM "Legt fest, wann nachgefragt wird"
+STR MH_MYITEMS+IDM_FONT "Ändert die Schrift im Datei-Manager"
+STR MH_MYITEMS+IDM_TOOLBAR "Zeigt oder verbirgt die Werkzeugleiste"
+STR MH_MYITEMS+IDM_DRIVEBAR "Zeigt oder verbirgt die Laufwerkleiste"
+STR MH_MYITEMS+IDM_STATUSBAR "Zeigt oder verbirgt die Statuszeile"
+STR MH_MYITEMS+IDM_MINONRUN "Verkleinert zum Symbol, wenn ein Programm startet"
+STR MH_MYITEMS+IDM_SAVESETTINGS "Speichert die Einstellungen beim Beenden"
+STR MH_MYITEMS+IDM_NEWWINDOW "Öffnet ein neues Fenster"
+STR MH_MYITEMS+IDM_CASCADE "Ordnet die Fenster überlappend an"
+STR MH_MYITEMS+IDM_TILEHORIZONTALLY "Ordnet die Fenster untereinander an"
+STR MH_MYITEMS+IDM_TILE "Ordnet die Fenster nebeneinander an"
+STR MH_MYITEMS+IDM_ARRANGE "Ordnet die Symbole an"
+STR MH_MYITEMS+IDM_REFRESH "Liest das Verzeichnis neu ein"
+STR MH_MYITEMS+IDM_CHILDSTART "Wechselt zu diesem Fenster"
+STR MH_MYITEMS+IDM_ABOUT "Angaben zum Datei-Manager"

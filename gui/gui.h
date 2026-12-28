@@ -195,6 +195,7 @@ void ole_task_end(int t);       /* ole2.c: Klassen und Querrufe der Task */
 extern BYTE fx_wait;           /* WinExec wartet auf das erste Fenster (FX) */
 extern BYTE fx_show;           /* WinExec: Anzeige + 1 fuer das naechste FX-Programm */
 int  task_start(LPCSTR path, LPCSTR args, WORD show);
+void atom_mod_free(WORD own);                   /* lokale Atome eines Moduls weg */
 void user_mod_free(WORD hinst);                 /* Klassen eines Moduls weg */   /* -> 0 ok */
 void task_exit(int t, WORD code);
 void task_mark(int t);          /* Programm von t samt Threads: WT_DEAD */
@@ -221,6 +222,13 @@ void th_drop_task(int t);
 void th_drop_sel(WORD sel);
 void th_set_parent(int t, int p);
 WORD th_parent(int t);
+extern WORD __far tdb_sel[];            /* Selektoren der Task-Tabellen   */
+WORD th_in(WORD h);                     /* HTASK -> Task + 1 (user2.c)     */
+WORD task_nr(WORD h);                   /* wie th_in, 0 = keine laufende  */
+WORD th_out(WORD n);                    /* Task + 1 -> HTASK (thelp.c)    */
+/* wie th_out, auch ohne WIN16.DLL (Multimedia); n = laufende Task + 1 */
+#define th_sel(n) (tdb_sel[(n) - 1] ? tdb_sel[(n) - 1] : (WORD)(n))
+WORD win_task(HWND h);                  /* Fenster -> Task + 1            */
 /* print.c: Drucker (docs/GUI-WIN16.md "Drucken") */
 short prn_caps(HDC h, short i);              /* GetDeviceCaps, 8000h = kein Drucker */
 void  prn_del(HDC h);                        /* DeleteDC */
@@ -269,6 +277,9 @@ struct w16mod {
                                    Windows (NE-Kopf im Speicher), hModule */
     WORD  pmdb;                 /* sonst: Moduldatenbank erst bei Bedarf
                                    (GlobalLock(hModule), w16_pmdb)     */
+    BYTE  ole;                  /* importiert OLE 2 (GetModuleHandle)   */
+    WORD  expver;               /* verlangte Windows-Version (NE 3Eh)   */
+    BYTE  nolib;                /* LibEntry steht noch aus (task_libs)  */
 };
 extern struct w16mod FAR *wm;   /* NMOD Plaetze in eigenem Segment */
 int   w16_init(void);
@@ -303,6 +314,7 @@ void FAR *w16_entry(int m, WORD ord);
 int w16_const(int m, WORD ord, WORD FAR *val);
 WORD  w16_ord_byname(int m, LPCSTR name);
 extern BYTE w16_lazy;                            /* LOADONCALL an      */
+void  seg_here(WORD s);             /* k16x.c: Codesegment laden, wenn P = 0 */
 int   np_load(WORD sel, WORD ip, WORD cs);    /* #NP (gcrt np_entry) */
 extern BYTE w16_on, w32_on;             /* WIN16.DLL, WIN32S.DLL geladen  */
 int   w16_need(void);                   /* laden, 0 = geht nicht          */
@@ -604,6 +616,7 @@ WORD  menu_freep(void);          /* menu.c                                */
 WORD  icon_freep(void);          /* icon.c                                */
 WORD  gdi_freep(void);           /* gdi.c                                 */
 WORD  icon_dib(const BYTE FAR *bi);     /* Symbol aus einem Icon-DIB      */
+LPCSTR cls_menu(LPCSTR src, LPSTR dst, WORD n); /* Menuename der Klasse kopiert */
 short cl_grow(WORD s, short n, WORD sz);    /* Klassentabelle: neue Zahl, 0 */
 #define HW(i)    ((HWND)(0x4000u + ((i) << 2)))
 #define WI(h)    ((((WORD)(h)) - 0x4000u) >> 2)

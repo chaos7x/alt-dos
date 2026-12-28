@@ -8129,6 +8129,7 @@ static DWORD __far bm_bits8(struct bmp FAR *b, DWORD n, BYTE FAR *d, int put)
     return k;
 }
 #pragma code_seg("GDI2_TEXT")
+static DWORD bm_bits4(struct bmp FAR *b, DWORD n, BYTE FAR *d, int put);
 HBITMAP API CreateBitmap(short w, short h, BYTE planes, BYTE bpp, const void FAR *bits)
 {
     BYTE np = (BYTE)(planes * bpp == 1 ? 1 : NPC);
@@ -8138,7 +8139,11 @@ HBITMAP API CreateBitmap(short w, short h, BYTE planes, BYTE bpp, const void FAR
         if (planes == 1 && bpp >= 8 && bpp == np) {     /* wie der Schirm */
             bmgen++;
             bm_bits8(b, 0x7FFFFFFFUL, (BYTE FAR *)bits, 1);
-        } else
+        } else if (planes == 4 && bpp == 1 && np == 4 && !ISBAND(b))
+            bm_bits4(b, 0x7FFFFFFFUL, (BYTE FAR *)bits, 1);     /* Ebenen,
+                       wie GetBitmapBits sie liefert (R_GDI BmBits.neu):
+                       Visual Basic 4.0 macht so aus Bildern Symbole    */
+        else
             bm_setbits(b, (BYTE)(planes * bpp), bits);
     }
     return o;

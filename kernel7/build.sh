@@ -55,6 +55,7 @@ sym() { python3 mksym.py $B/sym_$1.c "${@:2}"; }     # Name, fenster|text, Symbo
 sym term fenster DOS
 sym clock fenster CLOCK
 sym wintest fenster FENSTER
+sym ctltest fenster FENSTER
 sym progman fenster PROGMAN GRUPPE STANDARD FENSTER DOS
 sym edit text NOTEPAD
 sym taskman text TASKMGR
@@ -85,12 +86,29 @@ fapi() {                                        # Name, Schalter, Quellen
         -Wl,-z,max-page-size=4096 -Wl,-z,noexecstack -T prog/prog.ld "$@" \
         $B/libfapi32.a -lgcc -o $B/$n.elf
     python3 ../tools/cpucheck.py $B/$n.elf
+    cp $B/$n.elf $B/$n.sym                      # mit Namen, fuer den Debugger
     ${P}strip -s $B/$n.elf
 }
+# Fenster der FAPI32 (gui/): dieselbe Schnittstelle wie apps/atgui.h
+L=
+for f in core draw menu ctl list mdi dlg misc; do
+    ${P}gcc $FF -include fapi32.h -Ifapi -Iprog -Igui -c gui/$f.c -o $B/fapi/gui_$f.o
+    L="$L $B/fapi/gui_$f.o"
+done
+for f in dsp run; do
+    ${P}gcc $FF -Ifapi -Iprog -c prog/$f.c -o $B/fapi/gui_$f.o
+    L="$L $B/fapi/gui_$f.o"
+done
+rm -f $B/libgui32.a
+${P}ar rcs $B/libgui32.a $L
 fapi hallo "-include fapi32.h" prog/hallo.c
+fapi ctltest "-include fapi32.h -Igui" prog/ctltest.c -L$B -lgui32
 fapi progman "-include atver.h -I$B" prog/progman.c prog/run.c prog/uifile.c prog/ui.c prog/dsp.c
 fapi notepad "-include atver.h -I$B" prog/notepad.c prog/uifile.c prog/ui.c prog/dsp.c
-fapi winfile "-include atver.h -I$B" prog/winfile.c prog/run.c prog/uifile.c prog/ui.c prog/dsp.c
+WFWARN="-Wno-all -Wno-extra"           # nicht unser Stil, Typfehler meldet GCC trotzdem
+# Datei-Manager von Microsoft (MIT), siehe winfile/README.md
+python3 mkres.py winfile/wfres.rc winfile.h $B/wfres.c
+fapi winfile "-include fapi32.h -Igui -Iwinfile -fcommon -funsigned-char $WFWARN" winfile/*.c $B/wfres.c -L$B -lgui32
 ALT="-include fapi32.h -include atver.h -I. -I$B -funsigned-char -Wno-all -Wno-extra"
 fapi cmd "$ALT" ../apps/task_cmd.c fapi/policy.c
 # Bootsektoren der 6.x, fuer die Abbilder unten und als C-Feld fuer SYS
@@ -220,7 +238,7 @@ mcopy $B/dhcp.elf c:DOS/DHCP.EXE
 awk '/^##/ || /^-----BEGIN/ {i=1} i {print} /^-----END/ || /^##/ {i=0}' ../certs/cacert.pem | \
     mcopy - c:DOS/SYSTEM/CACERT.PEM
 sed 's/$/\r/' GUI.CMD | mcopy - c:DOS/GUI.CMD
-for t in $TOOLS display progman winfile notepad term clock wintest; do
+for t in $TOOLS display progman winfile notepad term clock wintest ctltest; do
     mcopy $B/$t.elf c:DOS/$(echo $t | tr a-z A-Z).EXE
 done
 if [ -f $EFI ]; then                    # dieselbe Platte startet auch ohne BIOS
@@ -234,7 +252,7 @@ CD=$B/atdos7-cd.iso
 rm -rf $CD $B/cd $B/efi.img
 mkdir $B/cd
 mcopy -s -n c:/ $B/cd/
-rm $B/cd/HALLO.EXE $B/cd/PTEST.EXE $B/cd/DOS/WINTEST.EXE
+rm $B/cd/{HALLO,PTEST,DOS/WINTEST,DOS/CTLTEST}.EXE
 if [ -f $EFI ]; then
     mformat -i $B/efi.img -C -f 720 ::
     mmd -i $B/efi.img ::EFI ::EFI/BOOT

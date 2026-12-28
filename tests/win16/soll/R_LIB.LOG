@@ -1,0 +1,23 @@
+# R_LIB, Windows 3.10, DOS 6.22, WinFlags 0C29
+KERNEL.LibMain.direkt.SS.wie.Programm ja
+KERNEL.LibMain.direkt.Task.wie.Programm ja
+KERNEL.LibMain.direkt.PDB.wie.Programm ja
+KERNEL.LibMain.direkt.Reihenfolge 2
+KERNEL.LibMain.direkt.DS=hInstance 1
+KERNEL.LibMain.direkt.Halde 1024
+KERNEL.LibMain.direkt.Befehlszeile 0
+KERNEL.LibMain.ueber.DLL.SS.wie.Programm ja
+KERNEL.LibMain.ueber.DLL.Task.wie.Programm ja
+KERNEL.LibMain.ueber.DLL.PDB.wie.Programm ja
+KERNEL.LibMain.ueber.DLL.Reihenfolge 1
+KERNEL.LibMain.ueber.DLL.DS=hInstance 1
+KERNEL.LibMain.ueber.DLL.Halde 1024
+KERNEL.LibMain.ueber.DLL.Befehlszeile 0
+KERNEL.LibMain.0.LoadLibrary.Fehler ja
+KERNEL.LibMain.0.LoadLibrary 0
+KERNEL.LibMain.0.LibMain.lief ja
+KERNEL.LibMain.0.WinExec 32
+KERNEL.LibMain.0.Programm.LibMain.lief ja
+KERNEL.LibMain.0.Programm.lief nein
+KERNEL.LibMain.0.Modul.danach nein
+# Ende

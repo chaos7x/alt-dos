@@ -492,7 +492,8 @@ Dafür neu bzw. behoben:
   geht, Objekte anlegen/laden meldet OLE_ERROR_GENERIC, die
   Zwischenablage hat nie ein Objekt. Registrierungsdatenbank in SHELL
   (RegOpenKey & Co.) leer (ERROR_BADKEY).
-- KERNEL: Atome (eine Tabelle für lokale und globale, C000h + Platz),
+- KERNEL: Atome (eine Tabelle für lokale und globale, C000h + Platz; seit
+  27.12.2026 mit Besitzer und bis 2048, „Visual C++ 1.5“),
   GetTempFileName/GetTempDrive (%TEMP%), GetInstanceData,
   **LocalHandleDelta** (KERNEL.310 – Write holt sie per GetProcAddress
   und ruft sie ungeprüft: vorher #GP bei Aufruf nach 0000:0000),
@@ -6086,7 +6087,8 @@ in QEMU (16 MB, 640×480×16) neben Windows 3.11. Ursachen:
   ungeprüft.
 
 Bleibt: maximierte Hauptfenster zeigen ihren Rahmen (Entwurf); Alt allein
-öffnet in StarOffice das Menü nicht (F10 geht); in WordPerfect kleine
+öffnete in StarOffice das Menü nicht (Ursache behoben, „Delphi 1.0“, dort
+nicht nachgeprüft); in WordPerfect kleine
 Unterschiede in Dialogen (Text im Setup rechts abgeschnitten, Einzug des
 Eingabefelds in Kombinationsfeldern, Schriftname in der Statuszeile).
 
@@ -6376,3 +6378,170 @@ angeforderten Byte hinaus bis 8, zerstörte so den nächsten Kopf und blieb
 beim Bauen der Bibliotheken stehen. Jetzt `lh_fixed` in `gui/krnl.c`;
 `LocalSize(100)` ist wie unter Windows 100. Geprüft mit dem Setup und der
 Win16-Testreihe (0 ungeklärt, QEMU). Steckt auch in 6.7.1.
+
+## Visual C++ 1.5 (6.8, 27.12.2026)
+
+Prüfstein aus dem Paket des Nutzers (Professional, CD): Setup „Typical“,
+Visual Workbench, App Studio, AppWizard und ClassWizard; Übersetzen mit CL
+und NMAKE in der DOS-Box (`docs/DOSBOX.md` „DOSXNT“). Ein mit AppWizard
+erzeugtes MFC-Programm wird gebaut und läuft samt Seitenansicht. Behoben:
+
+- **Strukturen der Nachrichten liegen auf dem Stapel** des Aufrufers, wie
+  in Windows: CREATESTRUCT, das Rechteck von WM_NCCALCSIZE, MINMAXINFO,
+  WINDOWPOS, MEASUREITEM, DRAWITEM, DELETEITEM. Die Visual Workbench nimmt
+  aus `lParam` nur den Offset und liest über DS (= SS); mit unseren festen
+  Puffern gab es #GP beim ersten Editorfenster. **Regel**: Was ein Programm
+  über `lParam` bekommt, ist eine lokale Variable (Zugriff wegen `-zu`
+  immer `FAR`), nie `static`. Damit entfallen auch die Puffer je
+  Verschachtelungstiefe (`csv[]`).
+- **Menüname einer Klasse** (`cls_menu`, `gui/user2.c`): `RegisterClass`
+  kopiert ihn. Die Workbench baut ihn auf dem Stapel, bis `CreateWindow`
+  stand dort etwas anderes und das Fenster hatte kein Menü.
+- **Atome** (`gui/krnl.c`): 128 Plätze für alle waren zu wenig, ein Projekt
+  legt einige hundert an, und bei `AddAtom` = 0 stürzte die Workbench ab.
+  Jetzt 2048, das Namenssegment wächst; lokale Atome gehören der DGROUP
+  des Rufers und verschwinden mit dem Modul (`atom_mod_free`).
+- **`wsprintf`**: Genauigkeit bei Zahlen (`%.4d`, `%.8lX`) heißt
+  Mindestzahl der Ziffern.
+- **MDI-Kinder**: Breite und Höhe je für sich Vorgabe, auch bei 0.
+- **Listen** ohne `LBS_NOINTEGRALHEIGHT` schrumpfen auf ganze Zeilen
+  (WM_SIZE); im ClassWizard lief sonst Text in die Listen.
+- **Kind-Dialoge** behalten die unteren 16 Stilbits (MFC merkt dort
+  `CBRS_TOP`); die Knopfleiste der Seitenansicht fehlte.
+- **Fenster mit eigenem Rahmen** (WM_NCCALCSIZE, `nc_own`): unser Rahmen
+  zeichnet nicht mehr in den Arbeitsbereich (Werkzeugleiste von App
+  Studio).
+
+Geprüft in QEMU, Win16-Testreihe 0 ungeklärt (16 Farben). Mit 256 Farben
+weichen nur `R_GDI` und ein Bild in `R_MF` ab (Sollwerte für 16 Farben)
+und `R_MSG` um WM_QUERYNEWPALETTE; `R_PAL8` 0 ungeklärt. Kein Fehler von
+AT-DOS: AppWizard zeigt im Projektnamen anfangs `*.*`; `CL /AL` braucht
+`LLIBC7.LIB`, die „Typical“ nicht einrichtet.
+
+## WordStar für Windows 2.0 (6.8, 27.12.2026)
+
+Prüfstein aus den Disketten des Nutzers: Setup, Schreiben mit Umlauten,
+fett und kursiv, Schrift und Größe, Grafikrahmen mit BMP, Speichern,
+Öffnen, Drucken (PCL), Hilfe, Beenden mit Rückfrage. Verglichen mit
+Windows 3.11. Behoben:
+
+- **Rückgabe von Haken** (`gui/u16x.c`): Bei WH_KEYBOARD und WH_CBT zählt
+  nur AX. Der Tastaturhaken von WordStar liefert BOOL und lässt in DX
+  Reste stehen; wir prüften DX:AX, damit galt jede Taste als verworfen und
+  man konnte nichts tippen.
+- **INT 21h 5Ah und 5Bh** (`dos_int1`, `gui/krnl.c`): 5Ah (Datei mit
+  eigenem Namen) fehlte. Der Setup-Baukasten von Microsoft sperrt in so
+  einer Datei einen Bereich und meldete deshalb, SHARE fehle. 5Bh legt nur
+  noch neu an (Fehler 80, wenn es die Datei gibt), vorher überschrieb es.
+- **Dateidialog mit Platzhalter** (`fd_ok`, `gui/commdlg.c`): Nach OK auf
+  `*.wsd` bleibt das Muster stehen und ist markiert. WordStar schickt das
+  beim Öffnen selbst, der getippte Name landete sonst davor.
+- **WM_NCPAINT ohne Rand** (`nc_paint`, `gui/user.c`): Auch ein Fenster
+  ohne Rand, aber mit Titel bekommt die Nachricht. Die Grafikleiste
+  zeichnet darin Rahmen und Titel selbst.
+- Atome: siehe „Visual C++ 1.5“ (WordStar: „Can't create directory for
+  temporary files“).
+
+Kein Fehler von AT-DOS: Ein eingefügtes Bild erscheint erst, wenn man den
+Rahmen verlässt, unter Windows 3.11 ebenso. Nur Optik: Die Statuszeile
+schneidet „Page 1 of 1“ ab, unsere Systemschrift ist etwas breiter.
+
+Geprüft in QEMU (alles oben; das Setup nach der letzten Änderung bis
+Diskette 2, Win16-Testreihe mit 16 Farben 0 ungeklärt) und in 86Box
+(386DX/40, 4 MB: Start, Schreiben, Speichern).
+
+## Visual Basic 4.0 (6.8, 27.12.2026)
+
+Prüfstein aus dem Paket des Nutzers (Professional, CD), 16-Bit-Fassung
+`SETUP\SETUP16.EXE`: Setup „Complete“, Entwicklungsumgebung, Formular mit
+Code, Start in der Umgebung, übersetzte EXE, alle 36 Beispiele, eigene
+Steuerelemente (VBX und 16-Bit-OCX), OLE-Automatisierung zwischen zwei
+VB-Programmen, Jet/DAO (VISDATA mit SQL auf BIBLIO.MDB). Behoben:
+
+- **Task-Handles sind Selektoren** (`th_out` in `gui/thelp.c`, `th_in` in
+  `gui/user2.c`): Unter Windows ist ein HTASK der Selektor der Task-Tabelle
+  (TDB). Microsofts COMPOBJ liest darin, bei uns war er eine kleine Zahl
+  und das gab #GP. Jetzt liegt je Task ein Abbild der TDB bereit, mit den
+  Feldern, die Windows 3.11 zeigt (Kennung „TD“ bei FAh, Name bei F2h,
+  Module 1Ch/1Eh, PSP 60h). **Regel**: innen Task + 1, nach außen `th_out`,
+  von außen `th_in` (nimmt beides; `task_nr`: nur laufende). `mmio.c` und
+  `mci.c` liegen in GUI.EXE und nehmen `th_sel`. `GetCurrentTask` liefert nie 0, auch nicht
+  in LibEntry einer importierten DLL (OC25.DLL stürzte daran ab).
+- **OLE erst geladen, wenn es jemand benutzt** (`ole_loaded`,
+  `gui/krnl.c`): `GetModuleHandle("OLE2")` ist 0, solange kein laufendes
+  Modul es importiert oder geladen hat. Das Setup verweigerte sonst die
+  Arbeit („OLE 2.0 DLL's running“).
+- **WinExec mit Teilpfad** (`we_rel`): „SETUP\SETUP16.EXE“ wird auch neben
+  dem Aufrufer gesucht. Programm-Manager und Datei-Manager starten ein
+  Programm ohne eigenes Arbeitsverzeichnis in seinem Verzeichnis.
+- **Kombinationsfeld** (`gui/combo.c`): Es meldet sich eine neue Auswahl
+  selbst als WM_COMMAND mit LBN_SELCHANGE, wie Windows; die Umgebung
+  wartete beim Start endlos darauf. Links, Rechts, Pos1 und Ende gehören
+  dem Eingabefeld.
+- **Stapelzugabe** (`gui/w16ldr.c`) nur für Programme mit kleinem Stapel.
+  Übersetzte VB-Programme bringen 40.000 Byte mit, kamen mit der Zugabe
+  über 64 KB und stürzten ab.
+- **WM_SYSCHAR** geht immer als SC_KEYMENU weiter, auch ohne eigenes Menü:
+  Alt+F aus einem Formular öffnet das Menü des Hauptfensters.
+- **SetMenu** schickt die Lagemeldungen wie Windows, und die Kinder rücken
+  mit der Arbeitsfläche (`win_move`). Formulare mit Menü standen eine
+  Menüzeile zu hoch.
+- **Lesen über 64 KB** (`f_rwx`): `_lread`, `_lwrite` und INT 21h 3Fh/40h
+  laufen über die Grenze eines Selektors, wenn der Block weitergeht. ATM
+  meldete sonst „Too many files“.
+- **CreateBitmap mit 4 Ebenen** liest die Bits ebenenweise wie
+  `GetBitmapBits`; die Flaggen in ATM hatten falsche Farben.
+
+Kein Fehler von AT-DOS, unter Windows 3.11 ebenso: schwarzes Codefenster,
+„Can't find project or library“ (THINGTST, DLGTEST) und Fehler 429
+(GRAVTEST ohne laufendes GRAVITY). BIBLIO erwartet `C:\VB` als
+aktuelles Verzeichnis. Offen, nur Optik: In WINSEEK bricht „Search
+Criteria:“ um, unsere Systemschrift ist etwas breiter.
+
+Die 32-Bit-Fassung läuft in der 6.8 nicht: `docs/WIN32S.md` „Visual Basic
+4.0 (32 Bit)“.
+
+Geprüft in QEMU; Win16-Testreihe (16 Farben) 0 ungeklärt, auch in Bochs,
+das anders als QEMU Nullselektoren und Zugriffsrechte streng prüft;
+Win32-Reihe wie zuvor. Kein Lauf in 86Box, reine Programmlogik.
+
+## Delphi 1.0 (6.8, 27.12.2026)
+
+Prüfstein aus dem Paket des Nutzers (deutsch, 16 Disketten). Setup,
+Umgebung, Übersetzen, Start mit F9, Debugger (Haltepunkt, Einzelschritt,
+Auswerten, Aufruf-Stack, Zurücksetzen) laufen, dazu Beispiele samt Paradox-
+Tabelle über die BDE (FISHFACT). Das übersetzte Programm ist Byte für Byte
+dasselbe wie unter Windows 3.11. Ursachen, jeweils neben Windows gemessen:
+
+- **LibEntry in der neuen Task** (`task_libs` in `gui/krnl.c`, gerufen aus
+  `tstart`): Der Startcode fest eingebundener DLLs läuft unter Windows auf
+  dem Stapel des neuen Programms, bei uns lief er beim Laden auf dem des
+  Aufrufers. Die Skriptmaschine des Setups merkt sich dort SS und übersprang
+  danach alle Auswahldialoge. Scheitert LibEntry, endet das Programm wie
+  unter Windows ohne Meldung; `LoadLibrary` liefert dann 0. Eine DLL, deren
+  LibEntry nie lief, bekommt kein WEP (`nolib`). Reihe `R_LIB`.
+- **Moduldatenbank über TOOLHELP** (`gui/thelp.c`): `GlobalHandleToSel(
+  hModule)` gab einen toten Selektor, der Debugger las 0 Segmente und lief
+  65.535-mal. `GLOBALENTRY.wData` nennt jetzt die Segmentnummer, sonst
+  erkannte Delphi seinen eigenen Haltepunkt nicht.
+- **Stapelablauf** (`StackTraceCSIPFirst`, `StackTraceNext`) nachgebildet.
+  `StackTraceFirst` für eine wartende Task liefert weiter nichts: ihr Stapel
+  endet bei uns im Code der Oberfläche.
+- **PM_NOYIELD** (`PeekMessage`): Der Debugger fragt so nach seiner
+  Nachricht, während das Programm im Haltepunkt steht. Wir gaben trotzdem
+  ab, das Programm lief weiter, und Delphi meldete „Division durch Null“.
+  Jetzt kommt nur die Hauptschleife dran (Eingabe) und danach gleich wieder
+  dieselbe Task (`dy_next`), höchstens achtmal hintereinander.
+- **SP beim Start gerade** (`gui/w16ldr.c`): Bei ungerader Datengröße war
+  auch der Stapelzeiger ungerade. Bit 0 im gesicherten BP heißt aber
+  „ferner Aufruf“; „Auswerten“ (Strg+F7) stürzte damit ab.
+- **Menü per Tastatur** (`def_key` in `gui/user2.c`): `DefWindowProc` macht
+  aus Alt+Zeichen, F10 und Alt allein WM_SYSCOMMAND/SC_KEYMENU, auch ohne
+  eigenes Menü und erst beim Loslassen (F10, Alt). Alt allein erreichte
+  die Programme vorher nicht (auch StarOffice). R_MSG `USER.Taste.*`.
+- Das Segment mit dem Einsprung liegt beim Start im Speicher, auch bei
+  LOADONCALL (`seg_here`): Delphi setzt dort seinen ersten Haltepunkt.
+
+Bekannt: `ModuleFirst`/`ModuleNext` nennen die eingebauten Module (KERNEL,
+USER, GDI …) nicht. Mit eingeschalteter Spur (`GUITRACE`) schreibt F10 die
+Fensterliste, statt das Menü zu öffnen.

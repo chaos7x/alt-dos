@@ -1,0 +1,194 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later WITH eCos-exception-2.0
+ * AT-DOS 7.x - Fenster der FAPI32, innen */
+#ifndef GI_H
+#define GI_H
+#include "../fapi/lib.h"
+#include "../prog/dsp.h"
+#include "atgui.h"
+
+#define BARH    19              /* Menueleiste */
+#define SBW     17              /* Bildlaufleiste */
+#define CAPH    19              /* Titel eines Fensters im Fenster */
+#define FRW     4               /* dessen Rahmen */
+
+#define C_FACE  0xC0C0C0
+#define C_WHITE 0xFFFFFF
+#define C_BLACK 0x000000
+#define C_DARK  0x808080
+
+struct rc { int x0, y0, x1, y1; };      /* x1, y1 gehoeren nicht mehr dazu */
+#define EMPTY(r) ((r).x0 >= (r).x1 || (r).y0 >= (r).y1)
+static inline int cut(struct rc *a, const struct rc *b)
+{
+    if (b->x0 > a->x0) a->x0 = b->x0;
+    if (b->y0 > a->y0) a->y0 = b->y0;
+    if (b->x1 < a->x1) a->x1 = b->x1;
+    if (b->y1 < a->y1) a->y1 = b->y1;
+    return !EMPTY(*a);
+}
+#define NRGN    40
+struct rgn { int n; struct rc r[NRGN]; };
+void rgn_sub(struct rgn *g, const struct rc *r);
+
+struct cls {
+    struct cls *next;
+    char name[32];
+    GUIPROC proc;
+    unsigned style, cbwnd;
+    HBRUSH bg;
+    HICON icon;
+};
+struct sb { int lo, hi, pos, on; };
+struct thr;
+struct wnd {
+    HWND h;
+    struct wnd *parent, *owner, *child, *next;  /* child: oberstes zuerst */
+    struct cls *cls;
+    struct thr *thr;
+    GUIPROC proc;
+    DWORD style, ex;
+    char *text;
+    int x, y, w, h_;            /* im Inhalt des Elternfensters bzw. Bildschirm */
+    struct rc c;                /* Inhalt, ab der eigenen Ecke */
+    struct rc rest;             /* Lage vor Symbol oder Vollbild */
+    uint8_t sized;                      /* DE_SIZE war da, DE_PLACE folgt */
+    unsigned id;                /* Kind: Nummer, sonst Menue */
+    long *extra;
+    void *data;                 /* der eingebauten Klassen */
+    struct rc upd;              /* neu zu zeichnen, im Inhalt; leer = nichts */
+    uint8_t erase, nc, noredraw, wid;   /* wid: Fenster beim Dienst, 0 = keins */
+    uint8_t dead, active, mini, deskopen;
+    struct sb sb[2];            /* SB_HORZ, SB_VERT */
+    HFONT font;
+    HWND notify;                /* bekommt die Meldungen statt des Elternfensters */
+    unsigned extra0;            /* STATIC: Symbol */
+    uint8_t popup;              /* Fenster ohne Rahmen (DW_POPUP) */
+    HWND focus;                 /* zuletzt, je Hauptfenster */
+    HMENU sysm;
+    struct dlg *dlg;
+    HWND mdi_active;            /* MDI-Rahmenflaeche: vorderes Kind */
+    HMENU mdi_menu;
+    unsigned mdi_first;
+};
+struct dlg { GUIPROC proc; int ended, rc; long result; unsigned def; HFONT font; };
+
+struct qmsg { MSG m; int ch; };
+#define NQ      128
+struct thr {
+    struct thr *next;
+    struct qmsg q[NQ];
+    unsigned qr, qn;
+    int32_t ev;                 /* weckt ihn */
+    int wake;                   /* ein anderer hat ihm etwas zu zeichnen gegeben */
+    int quit, qcode, ch, ch_sys;
+};
+extern struct thr *me;          /* wer gerade laeuft */
+void post(struct wnd *w, unsigned m, unsigned wp, DWORD lp, int ch);
+int  pump(unsigned ms);         /* Ereignisse holen, 0 = Frist um */
+uint32_t ms_now(void);
+
+struct wnd *W(HWND h);
+extern struct wnd *desk;        /* seine Kinder sind die Hauptfenster */
+extern HWND h_focus, h_capture, h_active;
+extern int m_x, m_y;            /* Zeiger auf dem Bildschirm */
+extern unsigned m_buttons, m_keys;      /* 1, 2, 4; NKM_* */
+struct wnd *top_of(struct wnd *w);
+void origin(struct wnd *w, int *x, int *y);     /* Ecke des Fensters im Inhalt
+                                                 * des Dienst-Fensters */
+int  shown(struct wnd *w);      /* mit allen Eltern sichtbar */
+void visible(struct wnd *w, struct rgn *g, int client);
+void inval(struct wnd *w, const struct rc *r, int erase);       /* r im Inhalt, 0 = alles */
+void inval_all(struct wnd *w);  /* samt Rand und Kindern */
+void expose(struct wnd *w, struct rc r);        /* r ab der Ecke des Fensters */
+void frame_calc(struct wnd *w);
+void place(struct wnd *w, int x, int y, int cx, int cy);
+long send(HWND h, unsigned m, unsigned wp, DWORD lp);
+void raise_child(struct wnd *w);
+void set_focus(struct wnd *w);
+void top_open(struct wnd *w);
+void top_shut(struct wnd *w);
+void nc_paint(struct wnd *w);
+int  nc_mouse(struct wnd *w, int x, int y, unsigned msg);       /* ab der Ecke */
+void activate(struct wnd *w);
+
+/* DC */
+struct bmp { int w, h; uint32_t *px; };
+struct dc {
+    int used;
+    struct wnd *w;
+    int ox, oy;
+    struct rgn g;
+    uint32_t fg, bg;            /* RRGGBB */
+    int opaque, cx, cy;
+    HGDIOBJ brush, pen, font, bm;
+};
+struct dc *DCP(HDC h);
+void clip_to(uint8_t wid, const struct rc *r);  /* 0 = ueberall */
+void clip_forget(uint8_t wid);
+HDC  dc_new(struct wnd *w, int client, const struct rc *lim);
+void dc_free(HDC h);
+void d_fill(struct dc *d, int x, int y, int w, int h, uint32_t c);
+void d_edge(struct dc *d, int x, int y, int w, int h, uint32_t c);
+void d_box(struct dc *d, int x, int y, int w, int h, int sunk);
+void d_text(struct dc *d, int x, int y, const char *s, int n, unsigned font,
+            uint32_t fg, uint32_t bg);
+void d_mono(struct dc *d, int x, int y, int w, int h, const uint8_t *b, int stride,
+            uint32_t fg);
+void d_amp(struct dc *d, int x, int y, const char *s, unsigned font, uint32_t fg);
+void d_sb(struct dc *d, int x, int y, int len, int across, const struct sb *s);
+int  amp_w(const char *s, unsigned font);
+int  text_w(const char *s, int n, unsigned font);
+unsigned font_df(HFONT f);      /* DF_*; 0 = Schrift der Dialoge */
+int  font_h(unsigned df);
+int  brush_rgb(HBRUSH b, uint32_t *c);  /* 0 = durchsichtig */
+uint32_t sysrgb(int i);
+#define SWAPC(c) (((c) & 0xFF) << 16 | ((c) & 0xFF00) | ((c) >> 16 & 0xFF))
+#define UF      (look->bold ? DF_BOLD : DF_UI)
+
+/* Bildlaufleiste bedienen: bis losgelassen. bar: SB_HORZ, SB_VERT, SB_CTL */
+void sb_track(struct wnd *w, struct sb *s, int bar, int x, int y, int len, int across,
+              int mx, int my);
+
+/* Menues */
+struct mitem { unsigned fl, id; HMENU sub; char *text; };
+struct menu { int used, n, max; struct mitem *it; };
+struct menu *M(HMENU h);
+void menubar_paint(struct wnd *w, struct dc *d);
+int  menubar_mouse(struct wnd *w, int x, int y);
+int  menubar_key(struct wnd *w, int letter);    /* 0 = Alt allein */
+unsigned menu_popup(struct wnd *w, HMENU m, int x, int y, int key);
+int  amp_letter(const char *s);
+int  upc(int c);
+
+extern HWND drop_open;          /* offene Aufklappliste */
+uint32_t ctl_ground(struct wnd *w, HDC h, unsigned type);
+void ctl_say(struct wnd *w, int code);
+void list_init(void);
+void mdi_init(void);
+void dlg_defs(struct wnd *w, struct wnd *focus);        /* wer den Rand hat */
+long dlg_proc(HWND h, WORD m, WORD wp, DWORD lp);
+int  dlg_unit(void);            /* Breite von vier waagerechten Einheiten */
+void ctl_init(void);            /* eingebaute Klassen */
+void menu_event(const struct de *e);
+extern uint8_t pop_wid;         /* offenes Klappmenue */
+struct wnd *by_wid(unsigned id);
+uint8_t new_wid(void);
+void wid_free(uint8_t id);
+char *dup(const char *s);
+int  s_len(const char *s);
+int  s_icmp(const char *a, const char *b);
+void s_cpy(char *d, const char *s, int max);
+
+/* MDI */
+int  mdi_child(const struct wnd *w);
+void mdi_arrange_size(struct wnd *client);
+struct wnd *mdi_max(struct wnd *frame); /* Kind als Vollbild oder 0 */
+void mdi_activate(struct wnd *c, struct wnd *k);
+void mdi_menu_fix(HMENU m);     /* Fensterliste, ehe m aufklappt */
+void mdi_gone(struct wnd *w);   /* wird gleich aufgeloest */
+void mdi_look(struct wnd *frame);       /* Titel des vorderen Kinds neu */
+void mdi_retitle(struct wnd *frame);
+#define ICONW 80
+#define ICONH 66
+int  mdi_sys(struct wnd *k, unsigned cmd);
+#endif

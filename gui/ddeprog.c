@@ -29,8 +29,9 @@
 #define WM_DDE_EXECUTE   0x03E8
 #define PM_RELOAD        0x0450         /* an die Shell: neu einlesen    */
 
-#define NGRP    8                       /* wie task_progman.c            */
-#define NITEM   24
+#define NGRP    20                      /* wie task_progman.c            */
+#define NITEM   50
+#define NAMELEN 40                      /* Gruppenname mit 0             */
 
 WORD  API GlobalAddAtom(LPCSTR s);
 WORD  API GlobalGetAtomName(WORD a, LPSTR buf, short n);
@@ -210,11 +211,12 @@ static void defaults(void)
     }
 }
 
-static void cmd_create(LPCSTR name)
+static void cmd_create(LPSTR name)
 {
     short n;
     if (!*name)
         return;
+    name[NAMELEN - 1] = 0;
     if (!grp_count())
         defaults();
     dd_cur = grp_find(name);
@@ -224,7 +226,7 @@ static void cmd_create(LPCSTR name)
     if (n >= NGRP)
         return;
     /* Lage gestaffelt, Zustand normal (wie die Shell beim Anlegen) */
-    fstrncpy(LINE, name, 24);
+    fstrncpy(LINE, name, NAMELEN);
     {
         LPSTR p = LINE + fstrlen(LINE);
         *p++ = '|'; numstr(p, 30 + n * 20); p += fstrlen(p);
@@ -402,10 +404,12 @@ static BYTE execute(LPCSTR p)
         if (is(c, "CREATEGROUP"))
             cmd_create(ARG(0));
         else if (is(c, "SHOWGROUP")) {
-            short gi = grp_find(ARG(0));
+            short gi;
+            ARG(0)[NAMELEN - 1] = 0;
+            gi = grp_find(ARG(0));
             if (gi >= 0) dd_cur = gi;
         } else if (is(c, "DELETEGROUP"))
-            cmd_delgrp(ARG(0));
+            ARG(0)[NAMELEN - 1] = 0, cmd_delgrp(ARG(0));
         else if (is(c, "ADDITEM"))
             cmd_additem(na);
         else if (is(c, "REPLACEITEM") || is(c, "DELETEITEM")) {
