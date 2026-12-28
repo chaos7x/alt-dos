@@ -1954,6 +1954,15 @@ auf 5.x je Liste ein eigenes Segment, erst messen. C-Code ohne
 (298) offen – MSD: Übersicht schneidet bei serieller Maus und Busmaus die
 Tastenzahl ab (main 141a3b8d, apps/task_msd.c; hier an der Stelle mit
 `sum[4]`). Nur gelesen.
+(299) offen – Objekt-Manager und Funde dabei (main 8289affa;
+`docs/GUI-WIN16.md` dort „OLE 1“). Fehler auch auf 5.x: Zeitgeber eines
+zerstörten Fensters oder beendeten Programms (`q_purge`, `tm_task_end`,
+gui/user2.c), eingebautes OLE 2 mit leerem Objekt beim zweiten Öffnen
+(`loaded`, gui/oledh.c, `ps_save`/`ps_done`; Datenverlust),
+Aktivierungsnachrichten bei gefiltertem Warten (`act_flush`,
+gui/user2.c). Nicht nötig: IsBadReadPtr mit 32-Bit-Grenze (auf dem 286
+endet jedes Segment bei 64 KB). OLE 1 im `PACKAGER.EXE` ist eine neue
+Funktion und kommt nur mit dem Programm selbst.
 
 **Fehlerbehebungen aus 6.8 sind bis (292) = main ed91b7df übernommen**
 (27.12.2026). Was darüber „offen“ heißt, sind neue Funktionen oder Tempo
