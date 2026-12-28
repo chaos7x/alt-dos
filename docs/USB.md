@@ -10,7 +10,7 @@ und Massenspeicher in einem (`docs/TREIBER.md` „USB-Sticks“).
 | Datei | OS/2-Gegenstück | Aufgabe |
 |---|---|---|
 | `USBD.SYS` | USBD.SYS | USB-Kern: Ein-/Ausstecken an Root-Hub und Hubs, Adressen, Deskriptoren, Umschaltbits, Zuteilung an Klassentreiber; bedient Hubs selbst |
-| `UHCI.SYS` | USBUHCD.SYS | Host-Treiber UHCI (Intel PIIX3/PIIX4/ICH, VIA) |
+| `UHCI.SYS` | USBUHCD.SYS | Host-Treiber UHCI (Intel PIIX3/PIIX4/ICH, VIA auch als PCI-Karte VT83C572) |
 | `OHCI.SYS` | USBOHCD.SYS | Host-Treiber OHCI (SiS, ALi, OPTi, NEC, Apple) |
 | `EHCI.SYS` | USBEHCD.SYS | Host-Treiber USB 2.0, gibt Full/Low-Speed an den Begleiter (UHCI/OHCI) ab |
 | `USBSTOR.SYS` | USBMSD.ADD | Sticks und Platten (Bulk-Only, SCSI), bis 4 Einheiten |
@@ -228,6 +228,19 @@ sauber, Start danach mit USB-Tastatur.
   Umschalt-/AltGr-Zeichen, Mauszeiger bewegt sich; PCI-Karte OPTi
   82C861 (OHCI, IRQ 11) mit dem Stick (148 Dateien, fsck sauber, alle
   gleich) neben Tastatur/Maus an der UHCI. 86Box hat kein EHCI.
+- PCI-Karten am 486 (28.12.2026, Wunsch des Nutzers für 6.9): VIA VT83C572
+  (UHCI, 1106:3038) und OPTi 82C861 (OHCI, 1045:C861) laufen mit
+  `UHCI.SYS`/`OHCI.SYS` ohne Änderung. 86Box PVI-486SP3C, 486DX2-66,
+  16 MB, Millennium II, AHA-2940U, Karte auf IRQ 10, Treiber der 6.8:
+  `SETUP /HW` auf dem eingerichteten System trägt die Treiber ein, nach dem
+  Wechsel von der VIA zur OPTi ersetzt es `UHCI.SYS` durch `OHCI.SYS`.
+  An beiden Karten Stick (FAT32, 12 Dateien gelesen, 62 geschrieben, alle
+  gleich, `fsck.fat` sauber), USB-Tastatur und USB-Maus (Oberfläche). Die
+  VIA auch im P3B-F neben der PIIX4-UHCI: Stick an der Karte (alle Dateien
+  gleich), Tastatur und Maus am Board. Das BIOS des 486 kennt keine
+  USB-Tastatur: hängt nur eine solche am Rechner, dort vorher mit einer
+  PS/2-Tastatur „Halt On: All, But Keyboard“ einstellen, sonst bleibt es
+  bei „Keyboard error“ stehen.
 - SETUP und geteilter IRQ (25.12.2026): QEMU (Setup-CD mit UHCI, mit
   OHCI+EHCI und ohne USB; Start danach mit 18 Treibern, Stick kopiert,
   Dateien gleich); 86Box P3B-F mit AHA-2940U, Trio3D/2X, SB16 und
