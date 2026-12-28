@@ -1,0 +1,231 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+
+@thema NOTEPAD Notizen
+@stichwort Texteditor; Uhrzeit einfügen
+Notizen bearbeitet einfache Texte ohne Schriften, zum Beispiel .TXT, .CMD und .INI. Eine Datei darf bis 60 KB groß sein. Größere zeigt das Programm nur bis dorthin und schützt sie vor dem Speichern.
+
+== Tasten
+Strg+Z :: letzte Änderung zurücknehmen
+Strg+X, Strg+C, Strg+V :: ausschneiden, kopieren, einfügen
+F3 :: weitersuchen
+F5 :: Uhrzeit und Datum einfügen
+
+== Umlaute sehen falsch aus?
+Dateien aus der Befehlszeile und von DOS-Programmen benutzen den Zeichensatz DOS, Dateien von Windows-Programmen den Zeichensatz Windows. Im Menü „Optionen“ schalten Sie um.
+
+„Datei/Drucken“ druckt mit dem Dateinamen oben und der Seitenzahl unten.
+
+@thema WRITE Schreibprogramm
+@stichwort Textverarbeitung; Briefe schreiben; WRI-Dateien
+Das Schreibprogramm eignet sich für Briefe und andere Texte mit Schriften und Bildern. Es liest und schreibt Dateien von Write (.WRI) und reinen Text.
+
+* [[WR_ZEICHEN|Schrift und Absätze]]
+* [[WR_SEITE|Seiten, Kopfzeile und Drucken]]
+* [[WR_BILD|Bilder]]
+
+== Tasten
+Strg+S :: speichern
+Strg+Z :: letzte Änderung zurücknehmen
+Strg+A :: alles markieren
+F3 :: weitersuchen
+F4 :: zu einer Seite gehen
+Strg+Eingabe :: neue Seite beginnen
+
+Ein Text hat Platz für etwa 64.000 Zeichen und 40 Bilder.
+
+@thema WR_ZEICHEN Schrift und Absätze
+@stichwort Fett; Kursiv; Unterstrichen; Schriftart wählen; Ausrichtung; Zeilenabstand; Einzug; Tabulator; Lineal
+== Zeichen
+Markieren Sie den Text und wählen Sie im Menü „Zeichen“. Ohne Markierung gilt die Wahl für das, was Sie danach tippen.
+
+Strg+F :: fett
+Strg+K :: kursiv
+Strg+U :: unterstrichen
+F5 :: wieder normal
+
+== Absätze
+Das Menü „Absatz“ stellt Ausrichtung, Zeilenabstand und Einzüge ein. Es wirkt auf den Absatz mit der Schreibmarke oder auf alle markierten.
+
+== Lineal
+„Dokument/Lineal“ blendet das Lineal ein. Dort ziehen Sie Einzüge und Tabulatoren mit der Maus. Genaue Werte nimmt „Dokument/Tabulatoren“ an, auch Dezimaltabulatoren für Zahlen.
+
+@thema WR_SEITE Seiten, Kopfzeile und Drucken
+@stichwort Kopfzeile; Fußzeile; Seitenzahl; Seitenränder; Seitenumbruch; Drucken, Text
+Das Menü „Dokument“ öffnet die Kopf- und die Fußzeile. Schreiben Sie dort &p, wo die Seitenzahl stehen soll. „Seite einrichten“ stellt die Ränder und die erste Seitenzahl ein.
+
+„Datei/Seitenumbruch“ teilt den Text in Seiten ein. Danach findet „Suchen/Gehe zu Seite“ (F4) die Seite.
+
+@thema WR_BILD Bilder im Text
+@stichwort Bilder einfügen; Bildgröße
+Kopieren Sie das Bild in einem anderen Programm, zum Beispiel in [[PBRUSH|Paintbrush]], und fügen Sie es mit Strg+V ein.
+
+Klicken Sie das Bild an, um es zu markieren. „Bearbeiten/Bildgröße“ ändert die Größe und den Abstand vom Rand.
+
+Eingebettete Objekte aus Windows-Programmen werden angezeigt und bleiben erhalten, lassen sich hier aber nicht bearbeiten.
+
+@thema PBRUSH Paintbrush
+@stichwort Malen; Bilder bearbeiten; BMP-Dateien; Farben, malen; Zeichnen
+Paintbrush malt Bilder und ändert vorhandene (.BMP). Links stehen die Werkzeuge, unten die Farben.
+
+Die linke Maustaste malt mit der Vordergrundfarbe, die rechte mit der Hintergrundfarbe. Ebenso wählen Sie die beiden Farben in der Farbleiste.
+
+* [[PB_WERKZEUG|Die Werkzeuge]]
+* [[PB_BILD|Bild drehen, spiegeln, vergrößern]]
+
+== Tasten
+Strg+Z :: zurücknehmen
+Strg+X, Strg+C, Strg+V :: Auswahl ausschneiden, kopieren, einfügen
+Entf :: Auswahl löschen
+Strg+A :: ganzes Bild markieren
+
+@thema PB_WERKZEUG Die Werkzeuge
+@stichwort Pinsel; Radiergummi; Sprühdose; Füllen; Text im Bild; Kurve; Vieleck; Lupe
+Auswahl, freie Auswahl :: einen Teil des Bilds markieren. Die Markierung lässt sich verschieben.
+Radiergummi :: mit der Hintergrundfarbe überdecken
+Füllen :: eine Fläche gleicher Farbe färben
+Farbe aufnehmen :: Farbe aus dem Bild holen
+Lupe :: vergrößert ansehen
+Stift, Pinsel, Sprühdose :: frei malen
+Text :: Feld aufziehen und schreiben. Die Schrift wählen Sie unter „Optionen/Schriftart“.
+Linie, Kurve :: Bei der Kurve erst die Linie ziehen, dann biegen.
+Rechteck, Ellipse :: aufziehen, ebenso das abgerundete Rechteck
+Vieleck :: Ecken nacheinander anklicken, Doppelklick schließt es
+
+Unter „Optionen“ stellen Sie die Linienstärke ein und ob Formen gefüllt werden.
+
+@thema PB_BILD Bild drehen, spiegeln, vergrößern
+@stichwort Bild drehen; Bild spiegeln; Bildgröße ändern; Zoom
+Das Menü „Bild“ ändert die Größe, dreht um 90, 180 oder 270 Grad, spiegelt und kehrt die Farben um.
+
+Die Größe ändern Sie auch, indem Sie den Rand des Bilds ziehen.
+
+„Ansicht“ vergrößert auf das Zwei-, Vier- oder Achtfache. Ab dem Vierfachen hilft ein Raster beim Treffen einzelner Punkte.
+
+@thema CARDFILE Kartei
+@stichwort Adressen; Karteikarten; CRD-Dateien
+Die Kartei sammelt Adressen und Notizen auf Karten. Jede Karte hat oben ein Stichwort, danach ist die Kartei sortiert.
+
+F7 :: neue Karte
+F6 :: Stichwort der Karte ändern
+Strg+N, Strg+O, Strg+S :: neue Kartei, öffnen, speichern
+
+Ein Klick auf ein Stichwort holt die Karte nach vorn. „Suchen“ findet Text auf den Karten. „Datei/Zusammenführen“ fügt eine andere Kartei hinzu.
+
+Die Kartei liest Dateien von Windows 3.1 (.CRD), aber keine Karten mit Bildern.
+
+@thema CALENDAR Kalender
+@stichwort Termine; Wecker; Erinnerung; Monatsansicht; CAL-Dateien
+Der Kalender zeigt einen Tag mit seinen Uhrzeiten oder einen ganzen Monat. Schreiben Sie den Termin in die Zeile mit der Uhrzeit. Unten ist Platz für eine Notiz zum Tag.
+
+F8, F9 :: Tag, Monat
+F4 :: zu einem Datum gehen
+Strg+Bild auf, Strg+Bild ab :: ein Tag oder Monat zurück, vor
+F5 :: Wecker für diese Uhrzeit ein- und ausschalten
+F6 :: Tag markieren, zum Beispiel für Geburtstage
+F7 :: Uhrzeit außer der Reihe einfügen
+
+== Wecker
+Der Wecker meldet sich nur, solange der Kalender läuft, auch als Symbol. Unter „Wecker/Einstellungen“ stellen Sie bis zu 10 Minuten Vorwarnzeit und den Signalton ein.
+
+== Tageseinteilung
+„Optionen/Tageseinstellungen“ legt fest, ob die Zeilen 15, 30 oder 60 Minuten auseinander liegen und wann der Tag beginnt.
+
+Dateien von Windows 3.1 (.CAL) liest der Kalender auch.
+
+@thema CALC Rechner
+@stichwort Taschenrechner; Wissenschaftlich; Hexadezimal; Winkelfunktionen
+Der Rechner beachtet Punkt vor Strich und Klammern. Wer lieber Schritt für Schritt rechnet, schaltet das im Menü „Ansicht“ ab.
+
+== Tasten
+Eingabe, = :: Ergebnis
+Esc, Entf :: alles löschen, letzte Zahl löschen
+F9 :: Vorzeichen
+@ :: Wurzel
+R :: Kehrwert
+^ :: Potenz
+Strg+M, Strg+R :: in den Speicher legen, abrufen
+Strg+P, Strg+L :: zum Speicher addieren, Speicher löschen
+Strg+C, Strg+V :: Zahl kopieren, einfügen
+
+== Wissenschaftlich
+„Ansicht/Wissenschaftlich“ zeigt Winkelfunktionen (Grad, Bogenmaß, Neugrad), Logarithmen und Fakultät. Mit Hex, Okt und Bin rechnen Sie in anderen Zahlensystemen, dort mit 32 Bit und ganzen Zahlen.
+
+@thema CLOCK Uhr
+@stichwort Uhrzeit; Datum
+Die Uhr zeigt Zeiger, Uhrzeit und Datum. Verkleinern Sie das Fenster oder ziehen Sie es größer, das Zifferblatt passt sich an.
+
+Die Uhr stellen Sie in der [[CONTROL|Systemsteuerung]] unter „Datum/Uhrzeit“.
+
+@thema CHARMAP Zeichentabelle
+@stichwort Sonderzeichen; Alt+Nummer
+Die Zeichentabelle hilft bei Zeichen, die nicht auf der Tastatur stehen.
+
+* Wählen Sie oben die Schriftart.
+* Halten Sie die Maustaste auf einem Zeichen, um es groß zu sehen.
+* Ein Doppelklick oder „Auswählen“ übernimmt es in die Zeichenfolge.
+* „Kopieren“ legt die Zeichenfolge in die Zwischenablage. Fügen Sie sie im anderen Programm mit Strg+V ein und wählen Sie dort dieselbe Schrift.
+
+Unten steht, wie Sie das Zeichen direkt tippen. „Alt+0228“ heißt: Alt halten und auf dem Ziffernblock 0228 eingeben.
+
+@thema CLIPBRD Ablage-Betrachter
+@stichwort Zwischenablage, ansehen; CLP-Dateien
+Der Ablage-Betrachter zeigt, was gerade in der Zwischenablage liegt: Text, Bilder oder Farbpaletten.
+
+Unter „Anzeige“ wählen Sie das Format, falls es mehrere gibt. Graue Formate kann er nicht darstellen, andere Programme aber vielleicht.
+
+„Datei/Speichern unter“ sichert den Inhalt als .CLP, „Datei/Öffnen“ holt ihn zurück. Entf leert die Zwischenablage.
+
+@thema PACKAGER Objekt-Manager
+@stichwort Paket; Datei in Dokument einfügen; OLE
+Der Objekt-Manager packt eine Datei oder einen Befehl als Symbol in ein Dokument, zum Beispiel in einen Text von Word.
+
+* „Datei/Importieren“ holt die Datei. Statt einer Datei nimmt „Bearbeiten/Befehlszeile“ einen Befehl.
+* „Beschriftung“ und „Symbol einfügen“ ändern das Aussehen.
+* „Bearbeiten/Paket kopieren“ legt das Paket in die Zwischenablage.
+* Im Zielprogramm fügen Sie es mit „Einfügen“ ein.
+
+Ein Doppelklick auf das Symbol im Dokument öffnet die Datei. Vor dem Start eines Programms kommt eine Rückfrage. Bestätigen Sie nur, wenn Sie wissen, woher das Dokument stammt.
+
+Das Zielprogramm muss OLE können. Das Schreibprogramm und die Kartei können das nicht.
+
+@thema RECORDER Makrorecorder
+@stichwort Makro; Tasten aufzeichnen; Automatisieren
+Der Makrorecorder zeichnet Tasten und Maus auf und spielt sie auf ein Tastenkürzel wieder ab.
+
+== Aufzeichnen
+* Wählen Sie „Makro/Aufzeichnen“, geben Sie einen Namen oder ein Tastenkürzel ein und drücken Sie „Starten“.
+* Führen Sie die Schritte aus.
+* Beenden Sie mit Strg+Untbr oder einem Klick auf das Symbol des Recorders und wählen Sie „Makro speichern“.
+
+Benutzen Sie besser Tasten als die Maus: Fenster liegen nicht immer an derselben Stelle.
+
+== Abspielen
+Drücken Sie das Tastenkürzel oder wählen Sie das Makro und die Eingabetaste. Strg+Untbr bricht ab. Der Recorder muss laufen, darf aber ein Symbol sein.
+
+== Gut zu wissen
+Tasten in Textfenstern und DOS-Programmen zeichnet er nicht auf. Dateien des Recorders von Windows (.REC) liest er nicht. Schreiben Sie keine Kennwörter in Makros.
+
+@thema TERMINAL Terminal
+@stichwort SSH; Telnet; Modem; Serielle Schnittstelle; COM-Anschluss; XMODEM; Datei übertragen; TRM-Dateien
+Terminal verbindet mit einem anderen Rechner: im Netz über SSH (verschlüsselt) oder Telnet, oder über einen seriellen Anschluss (COM1 bis COM4), etwa mit einem Modem oder Gerät.
+
+== Verbinden
+Beim Start und mit „Datei/Verbindung“ wählen Sie die Art der Verbindung.
+* SSH oder Telnet: Rechner (Name oder Adresse) und bei SSH den Benutzer eingeben, dann „Verbinden“. Das Kennwort fragt Terminal im Fenster ab; beim Tippen bleibt es unsichtbar.
+* Ist der Rechner neu, zeigt SSH seinen Fingerabdruck. Mit J merken Sie ihn sich. Warnt SSH später vor einem geänderten Schlüssel, fragen Sie den Betreiber, bevor Sie weitermachen.
+* Tragen Sie einen Namen ein und klicken auf „Speichern“, steht die Verbindung künftig in der Liste. Ein Doppelklick verbindet. Kennwörter speichert Terminal nicht.
+* Ist die Verbindung getrennt, verbindet die Eingabetaste neu.
+
+Telnet überträgt alles lesbar, auch das Kennwort. Nehmen Sie im Internet SSH.
+
+== Serieller Anschluss
+* „Einstellungen/Datenübertragung“: Anschluss, Geschwindigkeit, Datenbits, Parität und Protokoll. Beide Seiten müssen gleich eingestellt sein.
+* „Einstellungen/Terminal“: Zeichensatz, Zeilenlänge und Echo. Sehen Sie nicht, was Sie tippen, schalten Sie das Echo ein. Sehen Sie alles doppelt, schalten Sie es aus.
+* Für ein Modem zusätzlich „Telefonnummer“ und bei Bedarf „Modem-Befehle“, dann „Telefon/Wählen“.
+
+„Datei/Speichern“ sichert alles in der gespeicherten Verbindung oder als .TRM.
+
+== Dateien übertragen
+„Übertragung/Datei senden“ und „Datei empfangen“ arbeiten mit XMODEM und brauchen einen seriellen Anschluss. Starten Sie zuerst die Gegenseite. „Text senden“ und „Text empfangen“ übertragen ohne Prüfung und ohne Umwandlung: Umlaute stehen in der Datei so, wie die Gegenstelle sie schickt, bei SSH meist als UTF-8.
+
+Mit der Bildlaufleiste sehen Sie die letzten 250 Zeilen.

@@ -18,6 +18,15 @@
  *   Byte 1: Yueberl Xueberl Yvorz Xvorz 1 M R L   Byte 2: dx   Byte 3: dy
  * dy ist bei PS/2 positiv nach oben, der Kernel will es nach unten.
  *
+ * Mausrad (6.8): Eine PS/2-Maus nach Art der IntelliMouse schaltet um, wenn
+ * die Abtastrate nacheinander auf 200, 100 und 80 gestellt wird, und nennt
+ * danach die Kennung 03h statt 00h; andere Maeuse merken nichts davon. Das
+ * Paket hat dann ein viertes Byte: Rasten des Rads, -8..7, > 0 zum Benutzer
+ * hin. Faellt die Maus zurueck (Schlaf), faellt das auf: Das erste Byte
+ * eines Pakets (Bit 3 gesetzt, oben 00) ist als viertes unmoeglich. Seriell
+ * meldet sich so eine Maus mit "MZ" und schickt immer vier Byte: im letzten
+ * Bit 0-3 das Rad, Bit 4 die mittlere Taste. /NOWHEEL laesst das weg.
+ *
  * Erkennung, erst lesen: Ein UART (8250/16450/16550) hat im Interrupt-
  * Identifikationsregister (Basis+2) die Bits 4-5 und im Modem-Steuer-
  * register (Basis+4) die Bits 5-7 immer 0; ein freier Port liefert FFh.
@@ -74,6 +83,8 @@ static unsigned base, irq;              /* base 0 und irq 12: PS/2      */
 static unsigned char bus;               /* 1 InPort, 2 Logitech         */
 static unsigned char nbtn;
 static unsigned char pk[4], pn;         /* Paket im Aufbau              */
+static unsigned char wheel;             /* Rad: Pakete zu vier Byte     */
+static unsigned char nowheel;           /* /NOWHEEL                     */
 static unsigned char btn;               /* Tasten zuletzt (MOU_*)       */
 static char line[128];
 
@@ -121,6 +132,26 @@ static int aux_cmd(unsigned char c)
     return kbc_read(30) == 0xFA ? 0 : -1;
 }
 
+/* Rad einschalten (s. oben) -> 1 = die Maus hat eins */
+static int ps2_wheel(void)
+{
+    static const unsigned char seq[] = { 200, 100, 80 };
+    unsigned i;
+    int id;
+
+    if (nowheel)
+        return 0;
+    for (i = 0; i < sizeof(seq); i++)
+        if (aux_cmd(0xF3) || aux_cmd(seq[i]))
+            return 0;
+    if (aux_cmd(0xF2))
+        return 0;
+    id = kbc_read(10);
+    aux_cmd(0xF3);                      /* Rate wie nach F6h            */
+    aux_cmd(100);
+    return id == 3 || id == 4;
+}
+
 #pragma code_seg("ITEXT", "ICODE")   /* nur beim Start */
 static unsigned ps2_probe(void)
 {
@@ -144,7 +175,7 @@ static unsigned ps2_probe(void)
         return 0;
     }
     kbc_read(10);                       /* Kennung 00h                  */
-    if (aux_cmd(0xF6) || aux_cmd(0xF4)) {
+    if (aux_cmd(0xF6) || (wheel = (unsigned char)ps2_wheel(), aux_cmd(0xF4))) {
         kbc_cmd(0xA7);
         return 0;
     }
@@ -160,22 +191,34 @@ static unsigned ps2_probe(void)
 static void ps2_irq(void)
 {
     unsigned char st, c;
-    int dx, dy;
+    int dx, dy, w;
 
     while (((st = inp(KBC_STAT)) & (KS_OBF | KS_AUX)) == (KS_OBF | KS_AUX)) {
         c = inp(KBC_DATA);
         if (pn == 0 && !(c & 0x08))
             continue;                   /* Bit 3 im ersten Byte immer 1 */
+        w = 0;
+        if (pn == 3 && (c & 0xC8) == 0x08) {
+            wheel = 0;                  /* Maus sendet wieder drei Byte */
+            pk[0] = c;                  /* (das letzte Paket faellt weg) */
+            pn = 1;
+            continue;
+        }
         pk[pn++] = c;
-        if (pn < 3)
+        if (pn < (wheel ? 4 : 3))
             continue;
         pn = 0;
-        if (pk[0] & 0xC0)               /* Ueberlauf: Paket verwerfen   */
+        if (wheel)                      /* unteres Halbbyte mit Vorzeichen */
+            w = (signed char)(pk[3] << 4) >> 4;
+        if (pk[0] & 0xC0) {             /* Ueberlauf: Bewegung verwerfen */
+            if (w)
+                devhlp(DH_MOUEVENT2, 0, btn | (w << 8), 0);
             continue;
+        }
         dx = pk[1] - ((pk[0] & 0x10) ? 256 : 0);
         dy = pk[2] - ((pk[0] & 0x20) ? 256 : 0);
         btn = (unsigned char)(pk[0] & 0x07);    /* L R M = MOU_*        */
-        devhlp(DH_MOUEVENT, (unsigned)-dy, btn, (unsigned)dx);
+        devhlp(DH_MOUEVENT2, (unsigned)-dy, btn | (w << 8), (unsigned)dx);
     }
 }
 
@@ -198,6 +241,7 @@ static int looks_like_uart(unsigned b)
    Schluss, sobald eine Maus geantwortet hat. -> Port-Index, Tasten in *nb;
    -1 = keine. Ports ohne Maus bekommen DTR/RTS wieder weg. */
 static unsigned probe_nb;                /* Tasten der gefundenen Maus   */
+static unsigned char probe_wh;           /* ... hat ein Rad ("MZ")       */
 static unsigned char com_seen;           /* Bit i: an COM i+1 ist ein UART */
 
 #pragma code_seg("ITEXT", "ICODE")   /* nur beim Start */
@@ -244,8 +288,10 @@ static int probe_all(unsigned m)
                 got[i] = 1;
                 if (!hit)
                     hit = ticks() - start + 1;
-            } else if (got[i] && c == '3')
-                three[i] = 1;
+            } else if (got[i] == 1 && !three[i] && (c == '3' || c == 'Z'))
+                three[i] = c;           /* direkt nach dem M            */
+            else if (got[i])
+                got[i] = 2;             /* PnP-Kennung: nicht mehr       */
         }
     }
     for (i = 0; i < 2; i++)
@@ -253,6 +299,7 @@ static int probe_all(unsigned m)
             if (r < 0 && got[i]) {
                 r = (int)i;
                 probe_nb = three[i] ? 3 : 2;
+                probe_wh = (unsigned char)(three[i] == 'Z');
             } else
                 outp(MCR(com_port[i]), 0x00);
         }
@@ -431,6 +478,16 @@ static void mou_irq(unsigned n)
         }
         if (pn == 0)
             continue;                   /* noch nicht synchron          */
+        if (pn == 3 && wheel) {         /* Rad und mittlere Taste       */
+            b = (unsigned char)((btn & ~MOU_MIDDLE) | ((c & 0x10) ? MOU_MIDDLE : 0));
+            dx = (signed char)(c << 4) >> 4;
+            if (b != btn || dx) {
+                btn = b;
+                devhlp(DH_MOUEVENT2, 0, btn | (dx << 8), 0);
+            }
+            pn = 0;
+            continue;
+        }
         if (pn == 3) {                  /* Logitech: mittlere Taste     */
             b = (unsigned char)((btn & ~MOU_MIDDLE) | ((c & 0x20) ? MOU_MIDDLE : 0));
             if (b != btn) {
@@ -462,6 +519,8 @@ static void init(void)
     char *p;
 
     r->units = 0;
+    wheel = 0;
+    nowheel = (unsigned char)has_opt(r->args, "/NOWHEEL");
     if (has_opt(r->args, "/COM1"))
         only = 0;
     else if (has_opt(r->args, "/COM2"))
@@ -480,7 +539,8 @@ static void init(void)
         nbtn = (unsigned char)ps2_probe();
         if (nbtn && set_irq(12, mou_irq) == 0) {
             devhlp(DH_KBDLOCK, 0, 2, 0);    /* Tastatur frei, AUX an    */
-            dputs("  PS/2-Maus am Tastaturcontroller, IRQ 12\n");
+            dputs(wheel ? "  PS/2-Maus mit Rad, IRQ 12\n" :
+                          "  PS/2-Maus am Tastaturcontroller, IRQ 12\n");
             devhlp(DH_MOUREG, 0, nbtn, 0);
             irq = 12;
             r->status = DRV_OK;
@@ -497,6 +557,7 @@ static void init(void)
         i = probe_all(only < 0 ? 3 : 1u << only);
         if (i >= 0) {
             nbtn = (unsigned char)probe_nb;
+            wheel = (unsigned char)(probe_wh && !nowheel);
             base = com_port[i];
             irq = com_irq[i];
         }
@@ -540,7 +601,7 @@ static void init(void)
         r->status = DRV_ERR_NODEV;
         return;
     }
-    p = scat(line, nbtn == 3 ? "  Serielle Maus (Logitech, 3 Tasten) an COM" :
+    p = scat(line, wheel ? "  Serielle Maus mit Rad an COM" : nbtn == 3 ? "  Serielle Maus (Logitech, 3 Tasten) an COM" :
                                "  Serielle Maus (Microsoft, 2 Tasten) an COM");
     *p++ = (char)('1' + i);
     p = scat(p, ", IRQ ");

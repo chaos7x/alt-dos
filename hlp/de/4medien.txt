@@ -1,0 +1,33 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+
+@thema MEDIA Medienwiedergabe
+@stichwort Video; AVI-Dateien; MIDI-Dateien; Musik abspielen
+Die Medienwiedergabe spielt Videos (.AVI), Klänge (.WAV), MIDI-Dateien (.MID, .RMI) und Audio-CDs. Videos erscheinen in einem eigenen Fenster.
+
+„Datei/Öffnen“ wählt eine Datei, „Datei/Audio-CD“ die CD. Mit der Leiste springen Sie an eine Stelle. „Wiederholen“ beginnt am Ende von vorn.
+
+Videos gehen in den Formaten RLE, Video 1 und Cinepak.
+
+Hören Sie nichts, prüfen Sie die Lautstärke in der [[CONTROL|Systemsteuerung]] unter „Klang“. Fehlt der Treiber der Soundkarte, sucht ihn SETUP /HW in der Befehlszeile.
+
+@thema CDPLAYER CD-Spieler
+@stichwort Audio-CD; Musik-CD
+Der CD-Spieler zeigt die Spuren der eingelegten CD. Ein Doppelklick spielt eine Spur, die Knöpfe darunter steuern Wiedergabe, Pause, Stopp, vorige und nächste Spur und den Auswurf.
+
+Der Ton kommt direkt vom Laufwerk. Bleibt es still, obwohl die Zeit läuft, fehlt meist das Audiokabel zwischen Laufwerk und Soundkarte.
+
+@thema SOUNDREC Klangrecorder
+@stichwort Aufnahme; Mikrofon; WAV-Dateien; Systemklänge aufnehmen
+Der Klangrecorder nimmt Klänge auf, spielt und schneidet sie.
+
+Leertaste :: Wiedergabe, Stopp
+A :: Aufnahme
+W, S :: Wiedergabe, Stopp
+Pos1, Ende :: an den Anfang, ans Ende
+Pfeile :: eine halbe Sekunde zurück, vor
+
+Eine Aufnahme beginnt an der Stelle, die der Regler zeigt, und ersetzt alles dahinter.
+
+„Bearbeiten“ löscht vor oder nach der Stelle. „Effekte“ macht lauter und leiser oder kehrt den Klang um.
+
+Ein Klang darf bis 512 KB groß sein. Das sind bei neuen Aufnahmen etwa 47 Sekunden.

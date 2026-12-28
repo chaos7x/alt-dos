@@ -10,6 +10,7 @@
 #define CARDFILE_H
 
 #include <windows.h>
+#include "../athelp16.h"
 
 /* Идентификаторы меню (соответствуют оригиналу) */
 #define IDM_NEW        10

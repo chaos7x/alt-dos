@@ -192,13 +192,20 @@ ALINK="option quiet format dos option nodefaultlibs \
 # Werkzeuge mit gemeinsamer Hilfsbibliothek (apps/util.c)
 ARCAPPS="gzip gunzip tar zip unzip"
 LZHAPPS="unarj unzoo unlha lha arj zoo"        # ARJ/ZOO/LHA (lzh.c, lzhenc.c)
-GUIAPPS="gtest progman winfile notepad clock calc sysinfo conhost control colors taskmgr printman winhelp regedit soundrec cdplayer media atsaver ctlsys ctldesk cliptest"                # Programme der Oberflaeche (5.6, atgui.o, mkfx --gui)
+ACCAPPS="charmap sol terminal calendar recorder write"                       # Zubehoer mit acc.o (5.8, aus 6.8)
+HELPAPPS="progman winfile notepad clock calc sysinfo control taskmgr printman winhelp charmap sol terminal calendar recorder write soundrec cdplayer media cfgedit"      # mit Hilfe (guihelp.o)
+GUIAPPS="gtest progman winfile notepad clock calc sysinfo conhost control colors taskmgr printman winhelp regedit charmap sol terminal calendar recorder write soundrec cdplayer media atsaver ctlsys ctldesk cfgedit cliptest"                # Programme der Oberflaeche (5.6, atgui.o, mkfx --gui)
 UTILAPPS="$ARCAPPS $LZHAPPS 7zdec 7za cat attrib move deltree tree label choice sort fc xcopy format sys edit mode mousetst graphics fputest fpt fdisk cfdisk diskcopy subst join ansi fm diskcomp comp replace expand compress cut head tail wc uniq tr strings md5sum sha1sum hexdump xxd dmesg fragtest semtest shrtest nptest ipctest os2ntest play mixer undel scandisk msd print defrag taskman rbox convert eject aweload cdplay devload loop packdisk mkdosimg ping ipconfig nslookup nc netstat firewall wget ftp telnet ssh sftp scp sntp smbcli net net1 kinit klist kdestroy domjoin logon gpupdate hostname regsrv reg setup diff patch where du df touch tee xargs seq sleep timeout base64 sha256sum sed hexedit whois dig free uname at ps kill pstree top uptime share tracert arp route curl backup restore $GUIAPPS corefont"
 wcc $CFLAGS -fo=$B/util.o apps/util.c
 # Programme der Oberflaeche: eigene Schnittstelle zu GUI.EXE (docs/GUI-NATIV.md)
 python3 tools/mknative.py gui/native.txt gui $B
 wcc $CFLAGS -fo=$B/atgui.o apps/atgui.c
 wcc $CFLAGS -fo=$B/guiclip.o apps/guiclip.c    # Zwischenablage, nur wo gebraucht (cliptest)
+wcc $CFLAGS -fo=$B/guifont.o apps/guifont.c    # Schriftliste, Schriftdialog (charmap, write)
+wcc $CFLAGS -fo=$B/guihelp.o apps/guihelp.c    # Hilfe: F1, Menue "Inhalt" (HELPAPPS)
+wcc $CFLAGS -fo=$B/guijrn.o apps/guijrn.c      # Eingaben aufzeichnen/abspielen (recorder)
+wcc $CFLAGS -fo=$B/acc.o apps/acc.c            # Zubehoer: Datum, Drucken
+nasm -f obj sdk/lmath.asm -o $B/lmath.o        # long * und / fuer das Zubehoer
 wcc $CFLAGS -fo=$B/lzx.o apps/lzx.c          # LZX (Cabinet, COREFONT)
 wcc $CFLAGS -fo=$B/flate.o apps/flate.c      # Deflate, CRC-32 (Packprogramme)
 wcc $CFLAGS -fo=$B/partlib.o apps/partlib.c  # Partitionstabellen (FDISK, CFDISK)
@@ -213,7 +220,7 @@ wcc $CFLAGS -DCR_ASM286 -fo=$B/pki.o apps/pki.c            # RSA, ECDSA (Hostsch
 wcc $CFLAGS -fo=$B/ed25519.o apps/ed25519.c    # Ed25519-Pruefung (SSH)
 wcc $CFLAGS -DSSH_MAXDATA=6144 -fo=$B/ssh.o apps/ssh.c            # SSH-2-Client (SSH, SFTP, SCP)
 wcc $CFLAGS -fo=$B/sftpc.o apps/sftpc.c        # SFTP-Kunde (SFTP, SCP)
-wcc $CFLAGS -fo=$B/wtstub.o apps/wtstub.c      # SSH ohne Fenster von TERMINAL (nur main)
+wcc $CFLAGS -fo=$B/wterm.o apps/wterm.c        # SSH/TELNET hinter dem Fenster von TERMINAL
 wcc $CFLAGS -fo=$B/smb3c.o apps/smb3c.c        # AES-CMAC/CCM, KDF (SMB 3)
 wcc $CFLAGS -fo=$B/rnd.o apps/rnd.c            # Zufall (FAPI_RANDOM gehasht)
 wcc $CFLAGS -fo=$B/krbcrypt.o apps/krbcrypt.c  # SHA-1, PBKDF2, AES-CTS (Kerberos)
@@ -237,12 +244,14 @@ nasm -f obj apps/fpt.asm -o $B/fpt.o          # x87-Pruefolge fuer FPT.EXE
 # Reihenfolge = Nummer fuer ExtractIcon. Keine .ICO-Dateien mehr.
 rm -rf $B/icons
 python3 tools/mkicons.py $B/icons
+python3 tools/mkcards.py $B/icons/cards.h     # Karten (SOL)
 icons_of() {
     case $1 in
         progman) N="PROGMAN GRUPPE STANDARD FENSTER DOS" ;;    # 0-4
         control) N="CONTROL CPFARBE CPANZ CPMAUS CPTAST CPZEIT CPLAND CPKLANG CPSCHR CPDRUCK" ;;
         printman) N="CPDRUCK" ;;
-        winfile|notepad|clock|calc|sysinfo|soundrec|cdplayer|media) N=$(echo $1 | tr a-z A-Z) ;;
+        cfgedit) N="CFGEDIT" ;;
+        winfile|notepad|clock|calc|sysinfo|charmap|sol|terminal|calendar|recorder|write|soundrec|cdplayer|media) N=$(echo $1 | tr a-z A-Z) ;;
         *) N="" ;;
     esac
     R=""
@@ -264,7 +273,7 @@ for t in cmd keyb a b c mem more find grep less chkdsk ufat uhpfs $UTILAPPS; do
     case " $GUIAPPS " in *" $t "*) U="$U file $B/atgui.o" ;; esac
     [ $t = corefont ] && U="$U file $B/crypto.o file $B/lzx.o"
     case " ssh sftp scp " in *" $t "*) U="$U file $B/ssh.o file $B/ed25519.o file $B/pki.o file $B/sha512.o file $B/rnd.o file $B/crypto_a.o file $B/crypt286.o" ;; esac
-    [ $t = ssh ] && U="$U file $B/wtstub.o"
+    case " ssh telnet " in *" $t "*) U="$U file $B/wterm.o" ;; esac
     case " sftp scp " in *" $t "*) U="$U file $B/sftpc.o" ;; esac
     [ $t = curl ] && U="$U file $B/tlsstub.o"          # kein TLS auf dem 286
     [ $t = smbcli ] && U="$U file $B/smb3c.o file $B/sha512.o file $B/krb5.o file $B/krbcrypt.o file $B/rnd.o file $B/crypto.o file $B/arcutil.o"
@@ -275,7 +284,11 @@ for t in cmd keyb a b c mem more find grep less chkdsk ufat uhpfs $UTILAPPS; do
     [ $t = gpupdate ] && U="$U file $B/regcli_s.o"   # Puffer im eigenen Segment (DGROUP voll)
     case " cmd taskman taskmgr sntp " in *" $t "*) U="$U file $B/polcli.o" ;; esac
     [ $t = winhelp ] && U="$U file $B/hlpfile.o"      # Hilfedateien (docs/WINHELP.md)
-    [ $t = cliptest ] && U="$U file $B/guiclip.o"     # Zwischenablage (apps/guiclip.c)
+    case " cliptest charmap terminal calendar write " in *" $t "*) U="$U file $B/guiclip.o" ;; esac       # Zwischenablage (apps/guiclip.c)
+    case " charmap write " in *" $t "*) U="$U file $B/guifont.o" ;; esac
+    [ $t = recorder ] && U="$U file $B/guijrn.o"
+    case " $HELPAPPS " in *" $t "*) U="$U file $B/guihelp.o" ;; esac
+    case " $ACCAPPS " in *" $t "*) U="$U file $B/acc.o file $B/lmath.o" ;; esac      # Zubehoer (acc.h)
     case " lha arj zoo " in *" $t "*) U="$U file $B/lzhenc.o" ;; esac
     [ $t = 7zdec ] && U="$U file $B/lzma.o file $B/bcj.o file $B/arcutil.o"   # 7z (lzma.c)
     [ $t = 7za ] && U="$U file $B/lzmaenc.o file $B/bcj.o file $B/arcutil.o"  # 7z-Packer
@@ -310,7 +323,8 @@ icons_of() {
         progman) N="PROGMAN GRUPPE STANDARD FENSTER DOS" ;;    # 0-4
         control) N="CONTROL CPFARBE CPANZ CPMAUS CPTAST CPZEIT CPLAND CPKLANG CPSCHR CPDRUCK CPDESK CPPORT CPSYS CPNETZ CPCURSOR CPKONSOL CPDIENST" ;;
         printman) N="CPDRUCK" ;;
-        winfile|notepad|clock|calc|sysinfo|taskmgr|winhelp|soundrec|cdplayer|media) N=$(echo $1 | tr a-z A-Z) ;;
+        cfgedit) N="CFGEDIT" ;;
+        winfile|notepad|clock|calc|sysinfo|taskmgr|winhelp|charmap|sol|terminal|calendar|recorder|write|soundrec|cdplayer|media) N=$(echo $1 | tr a-z A-Z) ;;
         *) N="" ;;
     esac
     R=""
@@ -384,7 +398,7 @@ wcc $GCFLAGS -fo=$B/gui_gnatab.o $B/gnatab.c
 # Wine"): Modell large mit -zc -zt0 -zdp - Texte im Code, Daten in eigenen
 # Segmenten, nichts in DGROUP (dort sind nur noch wenige Bytes frei)
 GXFLAGS="-q -ml -zc -zt0 -zdp -zu -2 -s -zl -zls -zp1 -d0 -ox -wx -we -i=$B"
-GXFILES="print pal clipbd avi desk about"
+GXFILES="print pal clipbd avi desk about wheel journal"
 for f in $GXFILES; do
     wcc $GXFLAGS -fo=$B/gui_$f.o gui/$f.c
 done
@@ -469,14 +483,14 @@ python3 tools/w16imp.py $B/clipw16.o $B/w16crt.o > $B/clipw16.lnk
 wlink option quiet format windows name $B/clipw16.exe \
       option stack=8192, heapsize=4096 option nodefaultlibs \
       file $B/w16crt.o,$B/clipw16.o @$B/clipw16.lnk
-# Win16-Zubehoer aus osFree (osfree/README.md: Kartei und
-# Reversi, BSD-3-Clause; auf main dazu Minesweeper, Paintbrush), ohne die
+# Win16-Zubehoer aus osFree (osfree/README.md: Kartei, Reversi,
+# Minesweeper, Paintbrush; BSD-3-Clause bzw. LGPL-2.1+), ohne die
 # Watcom-Bibliotheken: osfree/w16libc.c + w16math.asm (eigener Code)
 wcc -q -bt=windows -zW -ms -s -zl -zls -2 -os -wx -i=$WATCOM/h/win \
     -fo=$B/w16libc.o osfree/w16libc.c
 nasm -f obj -o $B/w16math.o osfree/w16math.asm
 osf_app() {     # osf_app NAME VERZ "EXPORTE" [CFLAGS]
-    osf_n=$1; osf_d=osfree/$2; osf_cf=$4; osf_objs=""
+    osf_n=$1; osf_d=$2; [ -d $osf_d ] || osf_d=osfree/$2; osf_cf=$4; osf_objs=""
     for osf_f in $osf_d/*.c; do
         osf_o=$B/osf_$(basename $osf_f .c).o
         wcc -q -bt=windows -zW -ms -s -zl -zls -2 -os $osf_cf -i=$WATCOM/h/win -i=$osf_d -fo=$osf_o $osf_f
@@ -497,6 +511,12 @@ osf_app() {     # osf_app NAME VERZ "EXPORTE" [CFLAGS]
 }
 osf_app cardfile cardfile "WNDPROC SEARCHDLGPROC ADDDLGPROC INDEXDLGPROC ABOUTDLGPROC"
 osf_app reversi reversi "WNDPROC DPPRODINFO DPEVE"
+osf_app winmine winmine "MAINPROC CUSTOMDLGPROC CONGRATSDLGPROC TIMESDLGPROC"
+osf_app pbrush pbrush "MAINWNDPROC CANVASWNDPROC PALETTEWNDPROC TOOLBOXWNDPROC SIZEDLGPROC" -DSTRICT
+# Ablage-Betrachter: eigenes Win16-Programm (Metadateien, Bilder)
+osf_app clipbrd gui/clipbrd "WNDPROC"
+# Objekt-Manager: OLE-2- und OLE-1-Server fuer Pakete
+osf_app packager gui/packager "WNDPROC INPUTPROC ICONPROC DDEPROC"
 # OS/2-1.x-Schicht (docs/OS2-1X.md): DLLs wie bei OS/2 1.x, ein NE-Modul
 # je DLL mit eigenen Daten je Prozess (manyautodata = MULTIPLEDATA);
 # fehlende Funktionen als Stummel aus tools/os2stubs.py
@@ -639,6 +659,8 @@ SYSFILES="$B/HW.LST HW.LST  $B/ifs_hpfs.ifs HPFS.IFS  $B/task_uhpfs.exe UHPFS.EX
        $B/ifs_iso9660.ifs ISO9660.IFS  $B/task_ufat.exe UFAT.EXE
        $B/US.KBL US.KBL  $B/GB.KBL GB.KBL  $B/FR.KBL FR.KBL  $B/SP.KBL SP.KBL  $B/IT.KBL IT.KBL
        $B/DK.KBL DK.KBL  $B/NO.KBL NO.KBL  $B/SV.KBL SV.KBL  $B/PL.KBL PL.KBL"
+# Hilfe zu den Programmen (hlp/, docs/WINHELP.md "Eigene Hilfe")
+python3 tools/mkhlp.py $B/atdosde.hlp "Hilfe zu AT-DOS" include/athelp.h hlp/de/*.txt || exit 1
 python3 tools/mkaudio.py $B                # Klangbeispiele fuer PLAY
 nasm -f bin apps/rbtest.asm -o $B/rbtest.com  # Test der Kompatibilitaetsbox (5.1)
 nasm -f bin apps/rbgfx.asm -o $B/rbgfx.com
@@ -743,6 +765,9 @@ add_extra "gwbasic/GWBASIC.EXE GWBASIC.EXE  gwbasic/LICENSE GWBASIC.LIC" "DOS/MD
 add_extra "$O2DLLS" "DOS/SYSTEM/"
 # SSH, SFTP und SCP (Rueckport von main, 27.12.2026): letzte Diskette, dort ist Platz
 add_extra "$B/task_ssh.exe SSH.EXE  $B/task_sftp.exe SFTP.EXE  $B/task_scp.exe SCP.EXE" "DOS/"
+# Zubehoer aus 6.8 (28.12.2026, Wunsch des Nutzers) mit der Hilfe dazu
+add_extra "$B/task_write.exe WRITE.EXE  $B/pbrush.exe PBRUSH.EXE  $B/task_charmap.exe CHARMAP.EXE  $B/task_terminal.exe TERMINAL.EXE  $B/task_calendar.exe CALENDAR.EXE  $B/task_recorder.exe RECORDER.EXE  $B/clipbrd.exe CLIPBRD.EXE  $B/packager.exe PACKAGER.EXE
+       $B/task_cfgedit.exe CFGEDIT.EXE  $B/task_sol.exe SOL.EXE  $B/winmine.exe WINMINE.EXE  $B/atdosde.hlp ATDOSDE.HLP" "DOS/"
 TARGET="-i $IMG" TO="::" copy_files
 # Diskette 1 laedt HPFS.IFS: HPFS-Partitionen bekommen beim Start von
 # Diskette ihre Buchstaben in Plattenreihenfolge (wie main 6.6,

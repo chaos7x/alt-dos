@@ -33,10 +33,12 @@
  */
 #include "fapi.h"
 #include "atgui.h"
+#include "../include/athelp.h"
 #include "../include/guiproto.h"
 
-#define NGRP    8
-#define NITEM   24
+#define NGRP    20                      /* auch in gui/ddeprog.c         */
+#define NITEM   50                      /* wie Windows 3.1               */
+#define NPOOL   192                     /* Eintraege aller Gruppen       */
 #define CW      100                     /* Zelle eines Symbols            */
 #define CH      76                      /* Platz fuer drei Titelzeilen   */
 
@@ -57,8 +59,7 @@
 #define ID_NEBEN    111
 #define ID_ANORD    112
 #define ID_INFO     120
-#define ID_HINHALT  121                 /* Hilfe (es gibt keine: grau)    */
-#define ID_HSUCHEN  122
+#define ID_HSUCHEN  122                 /* Hilfe                          */
 #define ID_HBENUTZ  123
 #define ID_HLERN    124
 #define ID_CLIENT   1
@@ -75,22 +76,27 @@ struct item {
     HICON hi;
 };
 struct grp {
-    char  name[40];                     /* mit 24 fand DDE lange Namen nie */
+    char  name[40];
     HWND  h;
     short n, sel;
     short x, y, cx, cy, st;
     short sy;                           /* Bildlauf: Pixel nach unten     */
-    struct item it[NITEM];
+    BYTE  ix[NITEM];                    /* Eintraege: Plaetze in pool    */
 };
 static struct grp g[NGRP];
+static struct item pool[NPOOL];
+#define IT(gi, k) pool[g[gi].ix[k]]
 static short ng;
 static HWND hframe, hclient;
 static HBRUSH hsel;
 static HFONT hfnt;                      /* kleine Schrift der Beschriftung */
+static HGDIOBJ hsysf;                   /* zum Abwaehlen von hfnt         */
+static BYTE chw[256];                   /* Zeichenbreiten von hfnt        */
+static short chh = 13;                  /* Zeilenhoehe von hfnt           */
 static HMENU hwinmenu;
 static char windir[80];
 static const char INI[] = "ATPROG.INI";
-static char line[200], tmp[200];
+static char line[240], tmp[200];
 static BYTE tpl[1100];
 /* Optionen wie der Programm-Manager von Windows 3.1, [Settings] der INI:
    SaveSettings, AutoArrange, MinOnRun, Window (links oben rechts unten
@@ -287,7 +293,7 @@ static void save_grp(short gi)
     secname(sec, gi);
     GuiWriteProfile(INI, sec, 0, 0);            /* Abschnitt neu        */
     for (i = 0; i < p->n; i++) {
-        struct item *it = &p->it[i];
+        struct item *it = &IT(gi, i);
         num(key, i + 1);
         scpy(line, it->title, sizeof(line));
         scat(line, "|"); scat(line, it->cmd);
@@ -341,12 +347,33 @@ static void save_list(void)
     }
 }
 
+/* freier Platz fuer den naechsten Eintrag der Gruppe, 0 = voll; er gehoert
+   ihr erst, wenn der Rufer n erhoeht */
+static struct item *it_slot(short gi)
+{
+    static BYTE used[NPOOL];
+    short i, k;
+    if (g[gi].n >= NITEM)
+        return 0;
+    for (i = 0; i < NPOOL; i++)
+        used[i] = 0;
+    for (i = 0; i < ng; i++)
+        for (k = 0; k < g[i].n; k++)
+            used[g[i].ix[k]] = 1;
+    for (i = 0; i < NPOOL; i++)
+        if (!used[i]) {
+            g[gi].ix[g[gi].n] = (BYTE)i;
+            return &pool[i];
+        }
+    return 0;
+}
+
 static void add_item(short gi, const char *t, const char *c, const char *ic, short idx)
 {
-    struct item *it;
-    if (g[gi].n >= NITEM)
+    struct item *it = it_slot(gi);
+    if (!it)
         return;
-    it = &g[gi].it[g[gi].n++];
+    g[gi].n++;
     scpy(it->title, t, sizeof(it->title));
     scpy(it->cmd, c, sizeof(it->cmd));
     scpy(it->icon, ic, sizeof(it->icon));
@@ -387,9 +414,9 @@ static void def_item(short gi, const char *t, const char *c, const char *ic, sho
     if (gi < 0)
         return;
     for (k = 0; k < g[gi].n; k++)
-        if (same_cmd(g[gi].it[k].cmd, c))
+        if (same_cmd(IT(gi, k).cmd, c))
             return;
-    if (g[gi].n >= NITEM) {
+    if (!it_slot(gi)) {
         imp_full = 1;
         return;
     }
@@ -409,23 +436,34 @@ static void defaults(void)
     def_item(gi, "DOS-Box", "COMMAND.COM", "PROGMAN.EXE", 4);
     def_item(gi, "Systemsteuerung", "CONTROL.EXE", "", 0);
     def_item(gi, "Druck-Manager", "PRINTMAN.EXE", "", 0);
-    gi = def_grp("Zubeh\xF6r", 60, 160, 360, 160, 0);
+    def_item(gi, "Ablage", "CLIPBRD.EXE", "", 0);
+    gi = def_grp("Zubeh\xF6r", 8, 176, 620, 190, 0);
     def_item(gi, "Uhr", "CLOCK.EXE", "", 0);
     def_item(gi, "Rechner", "CALC.EXE", "", 0);
     def_item(gi, "Klangrecorder", "SOUNDREC.EXE", "", 0);
     def_item(gi, "CD-Spieler", "CDPLAYER.EXE", "", 0);
     def_item(gi, "Medienwiedergabe", "MEDIA.EXE", "", 0);
     def_item(gi, "Kartei", "CARDFILE.EXE", "", 0);      /* osFree */
-    /* wie Windows NT 3.51 (Wunsch des Nutzers, 25.12.2026; bis dahin lag
-       Systeminfo in der Hauptgruppe; Festplatten- und Geraete-Manager
-       gibt es nur auf main) */
+    def_item(gi, "Schreibprogramm", "WRITE.EXE", "", 0);
+    def_item(gi, "Paintbrush", "PBRUSH.EXE", "", 0);
+    def_item(gi, "Zeichentabelle", "CHARMAP.EXE", "", 0);
+    def_item(gi, "Terminal", "TERMINAL.EXE", "", 0);
+    def_item(gi, "Kalender", "CALENDAR.EXE", "", 0);
+    def_item(gi, "Makrorecorder", "RECORDER.EXE", "", 0);
+    def_item(gi, "Objekt-Manager", "PACKAGER.EXE", "", 0);
+    /* wie Windows NT 3.51 (Wunsch des Nutzers, 25.12.2026; bis dahin lagen
+       Systeminfo in der Hauptgruppe; Festplatten-, Geraete-Manager und
+       PIF-Editor gibt es nur auf main) */
     gi = def_grp("Verwaltung", 85, 205, 430, 130, 1);
+    def_item(gi, "CONFIG.SYS", "CFGEDIT.EXE", "", 0);
     def_item(gi, "Task-Manager", "TASKMGR.EXE", "", 0);
     def_item(gi, "Diagnose", "SYSINFO.EXE", "", 0);
     /* Autostart leer wie Windows 3.1 */
     def_grp("Autostart", 110, 250, 300, 110, 1);
-    gi = def_grp("Spiele", 160, 200, 240, 110, 1);
+    gi = def_grp("Spiele", 160, 200, 260, 110, 1);
+    def_item(gi, "Solit\xE4r", "SOL.EXE", "", 0);
     def_item(gi, "Reversi", "REVERSI.EXE", "", 0);
+    def_item(gi, "Minesweeper", "WINMINE.EXE", "", 0);
     for (gi = 0; gi < ng; gi++)
         save_grp(gi);
 }
@@ -529,8 +567,11 @@ static void load(void)
         field(s, f, sizeof(f)); g[i].st = atoi_(f);
         secname(sec, i);
         g[i].n = 0;
+        ng++;
         for (k = 0; k < NITEM; k++) {
-            struct item *it = &g[i].it[k];
+            struct item *it = it_slot(i);
+            if (!it)
+                break;
             num(key, k + 1);
             if (!GuiGetProfile(INI, sec, key, "", line, sizeof(line)))
                 break;
@@ -549,7 +590,6 @@ static void load(void)
             it->hi = 0;
             g[i].n++;
         }
-        ng++;
     }
     if (!ng) {
         defaults();
@@ -739,24 +779,51 @@ static void inv_item(HWND h, short i)
     GuiInvalidateRect(h, &r, 1);
 }
 
+/* Breite eines Titelstuecks aus der Tabelle: GuiGetTextExtent wartet auf
+   die Oberflaeche und leert dabei jedesmal das Buendel - auf dem 486DX-33
+   sah man die Gruppe dadurch Symbol fuer Symbol entstehen (vom Nutzer
+   gemeldet, 25.12.2026) */
+static short text_w(const char *s, short n)
+{
+    short w = 0;
+    while (n-- > 0)
+        w += chw[(BYTE)*s++];
+    return w;
+}
+static void load_widths(void)
+{
+    TEXTMETRIC tm;
+    short *w = (short *)tpl, i;
+    HDC dc = GuiGetDC(0);
+    HGDIOBJ of = hfnt ? GuiSelectObject(dc, hfnt) : 0;
+    GuiGetTextMetrics(dc, &tm);
+    GuiGetCharWidth(dc, 0, 255, w);
+    if (of)
+        GuiSelectObject(dc, of);
+    GuiReleaseDC(0, dc);
+    for (i = 0; i < 256; i++)
+        chw[i] = (BYTE)w[i];
+    chh = tm.tmHeight;
+}
+
 /* Titel in Zeilen fuer die Breite wmax nach tmp: an Leerzeichen, sonst
    hinter einem Bindestrich, sonst an der Zeichengrenze - wie Windows 3.1
    die Symboltitel umbricht ("Medien-Wiedergabe", vom Nutzer gemeldet,
    17.12.2026: wurde abgeschnitten) */
-static void wrap_title(HDC dc, const char *s, short wmax)
+static void wrap_title(const char *s, short wmax)
 {
     short n = slen(s), a = 0, o = 0, e, best;
     while (a < n && o < (short)sizeof(tmp) - 2) {
         best = -1;
         for (e = a + 1; e <= n; e++)
             if (e == n || s[e] == ' ' || s[e - 1] == '-') {
-                if ((short)LOWORD(GuiGetTextExtent(dc, s + a, e - a)) > wmax)
+                if (text_w(s + a, e - a) > wmax)
                     break;
                 best = e;
             }
         if (best < 0)                           /* kein Umbruch passt */
             for (best = a + 1; best < n &&
-                 (short)LOWORD(GuiGetTextExtent(dc, s + a, best + 1 - a)) <= wmax; best++)
+                 text_w(s + a, best + 1 - a) <= wmax; best++)
                 ;
         while (a < best && o < (short)sizeof(tmp) - 2)
             tmp[o++] = s[a++];
@@ -768,19 +835,33 @@ static void wrap_title(HDC dc, const char *s, short wmax)
     tmp[o] = 0;
 }
 
+/* Alles, was auf eine Antwort der Oberflaeche wartet (Fokus, Farbe, Symbole
+   von der Platte), steht vor GuiBeginPaint - danach nur noch Aufrufe im
+   Buendel: der Hintergrund und die Symbole erscheinen zusammen */
 static void grp_paint(HWND h, short gi)
 {
     PAINTSTRUCT ps;
-    HDC dc = GuiBeginPaint(h, &ps);
+    HDC dc;
     struct grp *p = &g[gi];
-    short i, c = cols_of(h);            /* Spalten, Fokus, Farbe einmal: */
-    HWND foc = GuiGetFocus();           /* jeder Aufruf mit Ergebnis     */
-    DWORD hl = GuiGetSysColor(COLOR_HIGHLIGHTTEXT);     /* leert das Buendel */
+    short i, c;
+    HWND foc = GuiGetFocus();
+    DWORD hl = GuiGetSysColor(COLOR_HIGHLIGHTTEXT);
     RECT r, t;
-    HGDIOBJ of = hfnt ? GuiSelectObject(dc, hfnt) : 0;
+    GuiGetClientRect(h, &r);
+    c = r.right / CW;
+    if (c < 1)
+        c = 1;
+    for (i = 0; i < p->n; i++) {
+        cell_c(c, i, &t, p->sy);
+        if (!IT(gi, i).hi && t.bottom > 0 && t.top < r.bottom)
+            IT(gi, i).hi = icon_for(&IT(gi, i));
+    }
+    dc = GuiBeginPaint(h, &ps);
+    if (hfnt)
+        GuiSelectObjectB(dc, hfnt);
     GuiSetBkMode(dc, TRANSPARENT);
-    for (i = 0; p && i < p->n; i++) {
-        struct item *it = &p->it[i];
+    for (i = 0; i < p->n; i++) {
+        struct item *it = &IT(gi, i);
         cell_c(c, i, &r, p->sy);
         if (r.right <= ps.rcPaint.left || r.left >= ps.rcPaint.right ||
             r.bottom <= ps.rcPaint.top || r.top >= ps.rcPaint.bottom)
@@ -790,14 +871,15 @@ static void grp_paint(HWND h, short gi)
         GuiDrawIcon(dc, r.left + (CW - 32) / 2, r.top + 2, it->hi);
         t.left = r.left + 2; t.right = r.right - 2;
         t.top = r.top + 36; t.bottom = r.bottom;
-        wrap_title(dc, it->title, t.right - t.left);
+        wrap_title(it->title, t.right - t.left);
         if (i == p->sel && foc == h) {
             RECT m;
-            short tw = 0, a = 0, e, w;          /* breiteste Zeile        */
+            short tw = 0, a = 0, e, w, nl = 0;  /* breiteste Zeile, Zeilen */
             for (e = 0; ; e++)
                 if (!tmp[e] || tmp[e] == '\n') {
-                    w = LOWORD(GuiGetTextExtent(dc, tmp + a, e - a));
+                    w = text_w(tmp + a, e - a);
                     if (w > tw) tw = w;
+                    nl++;
                     if (!tmp[e]) break;
                     a = e + 1;
                 }
@@ -806,22 +888,17 @@ static void grp_paint(HWND h, short gi)
             m.left = r.left + (CW - tw) / 2 - 2;
             m.right = m.left + tw + 4;
             if (m.left < t.left) { m.left = t.left; m.right = t.right; }
-            m.top = t.top;
-            {                           /* so hoch wie der Text (2 Zeilen) */
-                RECT c;
-                c.left = t.left; c.right = t.right; c.top = 0; c.bottom = 0;
-                m.bottom = t.top + GuiDrawText(dc, tmp, -1, &c,
-                                               DT_CENTER | DT_NOPREFIX | 0x0400);
-                if (m.bottom < t.top + 16) m.bottom = t.top + 18;
-            }
+            m.top = t.top;              /* so hoch wie der Text          */
+            m.bottom = t.top + nl * chh;
+            if (m.bottom < t.top + 16) m.bottom = t.top + 18;
             GuiFillRect(dc, &m, hsel);
             GuiSetTextColor(dc, hl);
         } else
             GuiSetTextColor(dc, RGB(0, 0, 0));
         GuiDrawTextB(dc, tmp, -1, &t, DT_CENTER | DT_NOPREFIX);
     }
-    if (of)
-        GuiSelectObject(dc, of);
+    if (hfnt)
+        GuiSelectObjectB(dc, hsysf);
     GuiEndPaint(h, &ps);
 }
 
@@ -837,6 +914,7 @@ static short hit(HWND h, short gi, short x, short y)
     return i;
 }
 
+static HMENU hitem, hfree;              /* rechte Taste: Symbol, daneben  */
 static long grpproc(HWND h, WORD m, WORD wp, DWORD lp)
 {
     short gi = grp_of(h), i;
@@ -850,6 +928,7 @@ static long grpproc(HWND h, WORD m, WORD wp, DWORD lp)
     case WM_KILLFOCUS:
         inv_item(h, g[gi].sel);
         break;
+    case WM_RBUTTONDOWN:
     case WM_LBUTTONDOWN:
     case WM_LBUTTONDBLCLK:
         i = hit(h, gi, (short)LOWORD(lp), (short)HIWORD(lp));
@@ -859,8 +938,18 @@ static long grpproc(HWND h, WORD m, WORD wp, DWORD lp)
             inv_item(h, i);
         }
         if (m == WM_LBUTTONDBLCLK && i >= 0)
-            start(&g[gi].it[i]);
+            start(&IT(gi, i));
         break;
+    case WM_CONTEXTMENU: {              /* Symbol bzw. freie Flaeche      */
+        POINT p;
+        p.x = LOWORD(lp);
+        p.y = HIWORD(lp);
+        GuiScreenToClient(h, &p);
+        if (!r_nofile)
+            GuiTrackPopupMenu(hit(h, gi, p.x, p.y) >= 0 ? hitem : hfree, 2,
+                              LOWORD(lp), HIWORD(lp), hframe);
+        return 0;
+    }
     case WM_KEYDOWN: {
         short c = cols_of(h), s = g[gi].sel, n = g[gi].n;
         if ((wp == VK_F6 || wp == VK_TAB) && GuiGetKeyState(VK_CONTROL) < 0) {
@@ -884,7 +973,7 @@ static long grpproc(HWND h, WORD m, WORD wp, DWORD lp)
         else if (wp == VK_HOME) s = 0;
         else if (wp == VK_END) s = n - 1;
         else if (wp == VK_RETURN) {
-            if (s >= 0) start(&g[gi].it[s]);
+            if (s >= 0) start(&IT(gi, s));
             return 0;
         } else if (wp == VK_DELETE) {
             GuiPostMessage(hframe, WM_COMMAND, ID_LOESCHEN, 0);
@@ -1385,8 +1474,8 @@ static void hk_all(void)
     GuiSetHotKey(hframe, 0xFFFF, 0);
     for (i = 0; i < ng; i++)
         for (k = 0; k < g[i].n; k++)
-            if (g[i].it[k].hot)
-                GuiSetHotKey(hframe, (WORD)(i * NITEM + k + 1), g[i].it[k].hot);
+            if (IT(i, k).hot)
+                GuiSetHotKey(hframe, (WORD)(i * NITEM + k + 1), IT(i, k).hot);
 }
 
 static short denied(void)
@@ -1434,7 +1523,7 @@ static void cmd_neu(void)
         GuiMessageBox(hframe, "Bitte zuerst eine Gruppe ausw\xE4hlen.", "Programme", MB_OK);
         return;
     }
-    if (g[gi].n >= NITEM) {
+    if (!it_slot(gi)) {
         GuiMessageBox(hframe, "Die Gruppe ist voll.", "Programme", MB_OK);
         return;
     }
@@ -1445,7 +1534,7 @@ static void cmd_neu(void)
     if (dlg_item("Neues Programm") != IDOK || !d2[0])
         return;
     add_item(gi, "", "", "", 0);
-    dlg_to(&g[gi].it[g[gi].n - 1]);
+    dlg_to(&IT(gi, g[gi].n - 1));
     g[gi].sel = g[gi].n - 1;
     save_grp(gi);
     grp_inval(gi);
@@ -1472,7 +1561,7 @@ static void cmd_eigen(void)
         }
         return;
     }
-    it = &g[gi].it[s];
+    it = &IT(gi, s);
     dlg_from(it);
     if (dlg_item("Programmeigenschaften") != IDOK || !d2[0] || r_edit >= 4)
         return;
@@ -1499,14 +1588,14 @@ static void cmd_loeschen(void)
     }
     if (s >= 0 && s < g[gi].n) {
         scpy(tmp, "Programm \"", sizeof(tmp));
-        scat(tmp, g[gi].it[s].title);
+        scat(tmp, IT(gi, s).title);
         scat(tmp, "\" l\xF6schen?");
         if (GuiMessageBox(hframe, tmp, "L\xF6schen", MB_YESNO | MB_ICONQUESTION) != IDYES)
             return;
-        if (g[gi].it[s].hi)
-            GuiDestroyIcon(g[gi].it[s].hi);
+        if (IT(gi, s).hi)
+            GuiDestroyIcon(IT(gi, s).hi);
         for (i = s; i < g[gi].n - 1; i++)
-            bcpy(&g[gi].it[i], &g[gi].it[i + 1], sizeof(struct item));
+            g[gi].ix[i] = g[gi].ix[i + 1];
         g[gi].n--;
         if (g[gi].sel >= g[gi].n)
             g[gi].sel = g[gi].n - 1;
@@ -1547,7 +1636,7 @@ static void cmd_movecopy(short copy)
     DlgBegin(&d, tpl, sizeof(tpl), WS_POPUP | WS_CAPTION | WS_SYSMENU, 50, 50, 220, 84,
              copy ? "Programm kopieren" : "Programm verschieben");
     scpy(tmp, copy ? "Programm kopieren: " : "Programm verschieben: ", sizeof(tmp));
-    scat(tmp, g[gi].it[s].title);
+    scat(tmp, IT(gi, s).title);
     DlgItem(&d, 8, 6, 204, 10, 0xFFFF, SS_LEFT, "STATIC", tmp);
     scpy(line, "Aus Gruppe: ", sizeof(line));
     scat(line, g[gi].name);
@@ -1565,21 +1654,21 @@ static void cmd_movecopy(short copy)
     dcomb = -1;
     if (to < 0 || to >= ng || (to == gi && !copy))
         return;
-    if (g[to].n >= NITEM) {
+    if (!it_slot(to)) {
         GuiMessageBox(hframe, "Die Gruppe ist voll.", "Programme", MB_OK);
         return;
     }
-    bcpy(&g[to].it[g[to].n], &g[gi].it[s], sizeof(struct item));
-    g[to].it[g[to].n].hi = 0;
+    bcpy(&IT(to, g[to].n), &IT(gi, s), sizeof(struct item));
+    IT(to, g[to].n).hi = 0;
     g[to].n++;
     save_grp(to);
     grp_inval(to);
     if (!copy) {
         short i;
-        if (g[gi].it[s].hi)
-            GuiDestroyIcon(g[gi].it[s].hi);
+        if (IT(gi, s).hi)
+            GuiDestroyIcon(IT(gi, s).hi);
         for (i = s; i < g[gi].n - 1; i++)
-            bcpy(&g[gi].it[i], &g[gi].it[i + 1], sizeof(struct item));
+            g[gi].ix[i] = g[gi].ix[i + 1];
         g[gi].n--;
         if (g[gi].sel >= g[gi].n)
             g[gi].sel = g[gi].n - 1;
@@ -1655,9 +1744,9 @@ static void reload(void)
     short i, k;
     for (i = 0; i < ng; i++) {
         for (k = 0; k < g[i].n; k++)
-            if (g[i].it[k].hi) {
-                GuiDestroyIcon(g[i].it[k].hi);
-                g[i].it[k].hi = 0;
+            if (IT(i, k).hi) {
+                GuiDestroyIcon(IT(i, k).hi);
+                IT(i, k).hi = 0;
             }
         if (g[i].h)
             GuiSendMessage(hclient, WM_MDIDESTROY, g[i].h, 0);
@@ -1816,12 +1905,15 @@ static short imp_grp(const char *path)
     }
     for (i = 0; i < 64; i++)
         map[i] = 0xFF;
-    for (i = 0; i < n && g[gi].n < NITEM; i++) {
+    for (i = 0; i < n; i++) {
         struct item *it;
         BYTE w[2];
         if (!grd(34 + 2 * i, w, 2) || !(off = gw16(w, 0)) || !grd(off, id, 24))
             continue;
-        it = &g[gi].it[g[gi].n];
+        if ((it = it_slot(gi)) == 0) {
+            imp_full = 1;
+            break;
+        }
         grd_str(gw16(id, 18), it->title, sizeof(it->title));
         grd_str(gw16(id, 20), it->cmd, sizeof(it->cmd));
         grd_str(gw16(id, 22), it->icon, sizeof(it->icon));
@@ -1836,7 +1928,7 @@ static short imp_grp(const char *path)
         it->hi = 0;
         if (!neu) {                             /* zusammenfuehren: gleiche */
             for (k = 0; k < (WORD)g[gi].n; k++)  /* Befehlszeile nicht doppelt */
-                if (same_cmd(g[gi].it[k].cmd, it->cmd))
+                if (same_cmd(IT(gi, k).cmd, it->cmd))
                     break;
             if (k < (WORD)g[gi].n)
                 continue;
@@ -1857,7 +1949,7 @@ static short imp_grp(const char *path)
         if (i == 0xFFFF || cb < 6)
             break;
         n = gw16(t, 2);
-        it = n < 64 && map[n] != 0xFF ? &g[gi].it[map[n]] : 0;
+        it = n < 64 && map[n] != 0xFF ? &IT(gi, map[n)] : 0;
         if (it && i == 0x8101)
             grd_str(off + 6, it->dir, sizeof(it->dir));
         else if (it && i == 0x8102 && cb >= 8 && grd(off + 6, t + 6, 2))
@@ -1945,7 +2037,7 @@ static void cmd_import(void)
     num(line + slen(line), imp_i);
     scat(line, " Programm(e).");
     if (ng >= NGRP)
-        scat(line, "\nWeitere Gruppen passen nicht (h\xF6" "chstens 8).");
+        scat(line, "\nWeitere Gruppen passen nicht (h\xF6" "chstens 20).");
     GuiMessageBox(hframe, line, "Programme", MB_OK | MB_ICONINFORMATION);
 }
 
@@ -1976,7 +2068,7 @@ static void cmd_stdgrp(void)
         num(line + slen(line), imp_i);
         scat(line, " Programm(e).");
         if (imp_full)
-            scat(line, "\nF\xFCr den Rest ist kein Platz (8 Gruppen zu 24 Programmen).");
+            scat(line, "\nF\xFCr den Rest ist kein Platz (20 Gruppen, 192 Programme).");
     }
     GuiMessageBox(hframe, line, "Programme", MB_OK | MB_ICONINFORMATION);
 }
@@ -1996,12 +2088,15 @@ static void autostart(void)
     short gi, k;
     char nm[40];
     GuiGetProfile(INI, "Settings", "Startup", "Autostart", nm, sizeof(nm));
-    if ((gi = find_grp(nm)) < 0 || GuiGetKeyState(VK_SHIFT) < 0)
+    /* angelegt vielleicht unter einer anderen Sprache (LANG=) */
+    if ((gi = find_grp(nm)) < 0 && (gi = find_grp("AUTOSTART")) < 0)
+        gi = find_grp("STARTUP");
+    if (gi < 0 || GuiGetKeyState(VK_SHIFT) < 0)
         return;
     for (k = 0; k < g[gi].n; k++) {
         BYTE m = o_minrun;
         o_minrun = 0;                   /* Shell bleibt offen            */
-        start(&g[gi].it[k]);
+        start(&IT(gi, k));
         o_minrun = m;
     }
 }
@@ -2016,7 +2111,7 @@ static void hotkey(WORD id)
     char mn[9];
     if (!id || gi >= ng || k >= g[gi].n)
         return;
-    it = &g[gi].it[k];
+    it = &IT(gi, k);
     for (i = 0; it->cmd[i] && it->cmd[i] != ' '; i++)
         if (it->cmd[i] == '\\' || it->cmd[i] == ':')
             b = i + 1;
@@ -2048,13 +2143,17 @@ static long frameproc(HWND h, WORD m, WORD wp, DWORD lp)
     case WM_CREATE:
         hclient = GuiCreateMDIClient(h, hwinmenu, ID_FIRST, ID_CLIENT);
         return 0;
+    case WM_CONTEXTMENU:                /* zwischen den Gruppen           */
+        if (wp == hclient)
+            GuiTrackPopupMenu(hwinmenu, 2, LOWORD(lp), HIWORD(lp), h);
+        return 0;
     case WM_COMMAND:
         switch (wp) {
         case ID_NEU: cmd_neu(); return 0;
         case ID_OEFFNEN:
             gi = active_grp();
             if (gi >= 0 && g[gi].sel >= 0 && g[gi].sel < g[gi].n)
-                start(&g[gi].it[g[gi].sel]);
+                start(&IT(gi, g[gi].sel));
             return 0;
         case ID_EIGEN: cmd_eigen(); return 0;
         case ID_LOESCHEN: cmd_loeschen(); return 0;
@@ -2092,6 +2191,10 @@ static long frameproc(HWND h, WORD m, WORD wp, DWORD lp)
         case ID_UEBER: GuiSendMessage(hclient, WM_MDICASCADE, 0, 0); return 0;
         case ID_NEBEN: GuiSendMessage(hclient, WM_MDITILE, 0, 0); return 0;
         case ID_ANORD: GuiSendMessage(hclient, WM_MDIICONARRANGE, 0, 0); return 0;
+        case ID_HSUCHEN:
+            GuiWinHelp(h, "ATDOSDE.HLP", HELP_PARTIALKEY, 0);
+            return 0;
+        case ID_HBENUTZ: GuiHelp(h, HLP_WINHELP); return 0;
         case ID_INFO:
             GuiAbout(h, "Programm-Manager",
                      "Doppelklick oder Eingabe startet ein Programm,\n"
@@ -2170,12 +2273,14 @@ void main(void)
         lf.lfWeight = 400;
         scpy(lf.lfFaceName, "MS Sans Serif", sizeof(lf.lfFaceName));
         hfnt = GuiCreateFontIndirect(&lf);
+        hsysf = GuiGetStockObject(SYSTEM_FONT);
+        load_widths();
     }
     /* Symbole fuer den minimierten Zustand wie beim Programm-Manager von
        Windows 3.1: Gruppen als Fenster mit kleinen Programmsymbolen
        (Symbol 1 aus PROGMAN.EXE), der Rahmen mit Symbol 0 - vorher das leere
        Fenster IDI_APPLICATION (vom Nutzer gemeldet, 17.12.2026) */
-    GuiRegisterClass("Programme", frameproc, 0, GuiGetStockObject(LTGRAY_BRUSH),
+    GuiRegisterClass("PROGRAMME", frameproc, 0, GuiGetStockObject(LTGRAY_BRUSH),
                      own_icon(0), 0);
     GuiRegisterClass("PGruppe", grpproc, CS_DBLCLKS | CS_HREDRAW | CS_VREDRAW,
                      GuiGetStockObject(WHITE_BRUSH), own_icon(1), 0);
@@ -2197,7 +2302,20 @@ void main(void)
     GuiAppendMenu(m1, MF_SEPARATOR, 0, 0);
     GuiAppendMenu(m1, MF_STRING | (r_noclose ? MF_GRAYED : 0), ID_ENDE,
                   "Oberfl\xE4" "che &beenden...");
+    hitem = GuiCreatePopupMenu();               /* Kontextmenues          */
+    GuiAppendMenu(hitem, MF_STRING, ID_OEFFNEN, "\xD6&ffnen\tEingabetaste");
+    GuiAppendMenu(hitem, MF_SEPARATOR, 0, 0);
+    GuiAppendMenu(hitem, MF_STRING, ID_VERSCH, "&Verschieben...\tF7");
+    GuiAppendMenu(hitem, MF_STRING, ID_KOPIE, "&Kopieren...\tF8");
+    GuiAppendMenu(hitem, MF_STRING, ID_LOESCHEN, "&L\xF6schen\tEntf");
+    GuiAppendMenu(hitem, MF_SEPARATOR, 0, 0);
+    GuiAppendMenu(hitem, MF_STRING, ID_EIGEN, "&Eigenschaften...\tAlt+Eingabetaste");
+    hfree = GuiCreatePopupMenu();
+    GuiAppendMenu(hfree, MF_STRING, ID_NEU, "&Neu...");
+    GuiAppendMenu(hfree, MF_STRING | (r_norun ? MF_GRAYED : 0), ID_AUSF, "&Ausf\xFChren...");
     if (r_edit >= 2) {                          /* [Restrictions] EditLevel */
+        GuiEnableMenuItem(hitem, ID_VERSCH, MF_GRAYED);
+        GuiEnableMenuItem(hitem, ID_KOPIE, MF_GRAYED);
         GuiEnableMenuItem(m1, ID_VERSCH, MF_GRAYED);
         GuiEnableMenuItem(m1, ID_KOPIE, MF_GRAYED);
     }
@@ -2211,11 +2329,11 @@ void main(void)
     GuiAppendMenu(hwinmenu, MF_STRING, ID_UEBER, "\xDC" "ber&lappend\tUmschalt+F5");
     GuiAppendMenu(hwinmenu, MF_STRING, ID_NEBEN, "&Nebeneinander\tUmschalt+F4");
     GuiAppendMenu(hwinmenu, MF_STRING, ID_ANORD, "&Symbole anordnen");
-    m3 = GuiCreatePopupMenu();                  /* keine Hilfedateien:  */
-    GuiAppendMenu(m3, MF_STRING | MF_GRAYED, ID_HINHALT, "&Inhalt");    /* grau */
-    GuiAppendMenu(m3, MF_STRING | MF_GRAYED, ID_HSUCHEN, "&Suchen...");
+    m3 = GuiCreatePopupMenu();
+    GuiHelpMenu(m3, HLP_PROGMAN, 1);
+    GuiAppendMenu(m3, MF_STRING, ID_HSUCHEN, "&Suchen...");
     GuiAppendMenu(m3, MF_SEPARATOR, 0, 0);
-    GuiAppendMenu(m3, MF_STRING | MF_GRAYED, ID_HBENUTZ, "&Hilfe benutzen");
+    GuiAppendMenu(m3, MF_STRING, ID_HBENUTZ, "&Hilfe benutzen");
     GuiAppendMenu(m3, MF_STRING | MF_GRAYED, ID_HLERN, "&Lernprogramm");
     GuiAppendMenu(m3, MF_SEPARATOR, 0, 0);
     GuiAppendMenu(m3, MF_STRING, ID_INFO, "Inf&o...");
@@ -2240,7 +2358,7 @@ void main(void)
             v[3] = GuiGetSystemMetrics(SM_CYSCREEN);
             v[4] = 1;
         }
-        hframe = GuiCreateWindow(0, "Programme", "Programme",
+        hframe = GuiCreateWindow(0, "PROGRAMME", "Programme",
                                  WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN,
                                  v[0], v[1], v[2] - v[0], v[3] - v[1], 0, mb, 0);
         GuiGetProfile(INI, "Settings", "Order", "", line, sizeof(line));

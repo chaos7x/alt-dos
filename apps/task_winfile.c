@@ -23,6 +23,7 @@
 #include "util.h"
 #include "mnt.h"
 #include "atgui.h"
+#include "../include/athelp.h"
 
 /* ---- Groessen ------------------------------------------------------------- */
 #define NNODE   600             /* Ordner im Baum je Fenster            */
@@ -273,7 +274,7 @@ static short ext_is(const char *n, const char *list)
     return 0;
 }
 static const char progs[] = "EXE COM BAT CMD PIF";
-static const char docs[] = "TXT INI CFG LOG MAC C H ASM INC BAS PAS MD LST ME DOC SYS WRI WAV MID AVI CRD HLP";
+static const char docs[] = "TXT INI CFG LOG MAC C H ASM INC BAS PAS MD LST ME DOC SYS WRI WAV MID AVI CRD CLP TRM CAL REC HLP";
 
 /* Zuordnung: WIN.INI [Extensions] (Programm ^.ext), sonst eingebaut */
 static int assoc(const char *file, char *cmd, WORD n)
@@ -297,6 +298,11 @@ static int assoc(const char *file, char *cmd, WORD n)
     if (ext_is(file, docs)) {
         scopy(cmd, ext_is(file, "WAV MID AVI") ? "MEDIA.EXE" :
                    ext_is(file, "CRD") ? "CARDFILE.EXE" :
+                   ext_is(file, "CLP") ? "CLIPBRD.EXE" :
+                   ext_is(file, "TRM") ? "TERMINAL.EXE" :
+                   ext_is(file, "CAL") ? "CALENDAR.EXE" :
+                   ext_is(file, "REC") ? "RECORDER.EXE" :
+                   ext_is(file, "WRI") ? "WRITE.EXE" :
                    ext_is(file, "HLP") ? "WINHELP.EXE" : "NOTEPAD.EXE", n);
         return 1;
     }
@@ -1684,10 +1690,20 @@ static void cmd_attribs(void)
     report("Setzen der Attribute");
 }
 
-/* Programm starten (ANSI-Befehlszeile) */
+/* Programm starten (ANSI-Befehlszeile); nennt sie einen Pfad, wird wie beim
+   Datei-Manager von Windows das Verzeichnis des Programms das aktuelle
+   (Setups rufen SETUP\XYZ.EXE relativ dazu auf, 27.12.2026) */
 static void run(const char *cmd)
 {
-    if (GuiWinExec(cmd, SW_SHOWNORMAL) < 32)
+    static char rdir[FAPI_PATHLEN];
+    WORD k, e = 0;
+    for (k = 0; cmd[k] && cmd[k] != ' ' && k < sizeof(rdir) - 1; k++) {
+        rdir[k] = cmd[k];
+        if (cmd[k] == '\\')                      /* Stamm behaelt den \   */
+            e = !k || rdir[k - 1] == ':' ? k + 1 : k;
+    }
+    rdir[e] = 0;
+    if (GuiExecDir(cmd, SW_SHOWNORMAL, rdir) < 32)
         err("Das Programm lie\xDF sich nicht starten.");
     else if (minrun)
         GuiShowWindow(hmain, SW_MINIMIZE);
@@ -2233,6 +2249,8 @@ static void drag_move(void)
     drop_at(p, &tw, &ti);
     if (tw == dsrc && !dfrom_tree && ti == -1)   /* eigene Liste: nichts */
         tw = 0, ti = -1000;
+    if ((tw || ti == -1000) && GuiDropFiles(0, 0))   /* fremdes Fenster davor */
+        tw = 0, ti = -1000;
     drop_mark(tw, ti);
 }
 static void drag_end(void)
@@ -2257,6 +2275,8 @@ static void drag_end(void)
         sln = slen(sl) + 1;
         slc = 1;
     } else if (!get_sel())
+        goto out;
+    if (GuiDropFiles(sl, sln))                  /* anderes Programm      */
         goto out;
     if (!tw && ti <= -100 && ti > -1000) {      /* Laufwerk: dessen Ordner */
         short d = -100 - ti, c = DosQCurDisk();
@@ -3343,6 +3363,8 @@ static void make_menus(void)
     GuiAppendMenu(hmenu, MF_POPUP, m, "&Fenster");
     hwin = m;
     m = GuiCreatePopupMenu();
+    GuiHelpMenu(m, HLP_WINFILE, 1);
+    ap(m, 0, 0);
     ap(m, IDM_ABOUT, "&\xDC" "ber Dateien");
     GuiAppendMenu(hmenu, MF_POPUP, m, "&Hilfe");
     ctxmenu = GuiCreatePopupMenu();             /* Kontextmenue (Schinagl) */

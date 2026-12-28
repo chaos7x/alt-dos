@@ -10,10 +10,13 @@
  * schickt ganze Zeilen (wie das Unix-telnet ohne Optionen, z. B. an
  * einen SMTP- oder POP3-Port). Die Ausgabe geht durch die eingebaute
  * ANSI-Auswertung der Konsole. Strg+] beendet die Verbindung.
+ * -W Pipe Zeilen (nur fuer TERMINAL.EXE): Ein- und Ausgabe ueber die Named
+ * Pipe des Fensters (wterm.h); es wertet die Steuerfolgen selbst aus.
  * ERRORLEVEL: 0 ok, 1 keine Verbindung, 2 Aufruf.
  */
 #include "fapi.h"
 #include "util.h"
+#include "wterm.h"
 #define NET_RESOLVE_FN
 #include "net.h"
 
@@ -37,9 +40,20 @@ static unsigned char ad[16];
 static unsigned h, srv_echo, loc_echo, bs = 0x7F, nl, sbl;
 static unsigned char st, opt;           /* Zustand des Empfangsautomaten */
 
-static void out(const char *s)
+static void out(const char *s)          /* eigener Text                   */
 {
-    VioWrtTTY(s, slen(s));
+    if (wt_h)
+        wt_text(s, slen(s));
+    else
+        VioWrtTTY(s, slen(s));
+}
+
+static void outn(const void *s, unsigned n)     /* wie er kommt          */
+{
+    if (wt_h)
+        wt_data(s, n);
+    else
+        VioWrtTTY((const char *)s, n);
 }
 
 static void die(const char *m, unsigned rc)
@@ -83,7 +97,7 @@ static void tx3(unsigned char cmd, unsigned char o)
 static void naws(void)
 {
     unsigned char b[9];
-    unsigned rows = VioGetRows();
+    unsigned rows = wt_h ? wt_rows : VioGetRows();
     b[0] = IAC; b[1] = SB; b[2] = O_NAWS;
     b[3] = 0; b[4] = 80;
     b[5] = (unsigned char)(rows >> 8); b[6] = (unsigned char)rows;
@@ -134,8 +148,9 @@ static void negotiate(unsigned char cmd, unsigned char o)
 static void subneg(void)
 {
     static const unsigned char tt[] = { IAC, SB, O_TTYPE, 0, 'A', 'N', 'S', 'I', IAC, SE };
+    static const unsigned char tw[] = { IAC, SB, O_TTYPE, 0, 'X', 'T', 'E', 'R', 'M', IAC, SE };
     if (sbl >= 2 && sbuf[0] == O_TTYPE && sbuf[1] == 1)   /* SEND        */
-        tx(tt, sizeof(tt));
+        tx(wt_h ? tw : tt, wt_h ? sizeof(tw) : sizeof(tt));
 }
 
 /* Empfangenes auswerten, Text nach ob -> Bildschirm */
@@ -167,7 +182,7 @@ static void rx(unsigned n)
             break;
         case 2:
             if (o) {
-                VioWrtTTY((char *)ob, o);
+                outn(ob, o);
                 o = 0;
             }
             negotiate(opt, c);
@@ -192,8 +207,10 @@ static void rx(unsigned n)
         }
     }
     if (o)
-        VioWrtTTY((char *)ob, o);
+        outn(ob, o);
 }
+
+static void typed(unsigned char ch);
 
 static void key(unsigned c)
 {
@@ -227,6 +244,13 @@ static void key(unsigned c)
         DosClose(h);
         DosExit(0);
     }
+    typed(ch);
+}
+
+static void typed(unsigned char ch)     /* ein Zeichen senden             */
+{
+    unsigned char b[2];
+    unsigned n;
     if (!srv_echo || loc_echo) {        /* Zeilenbetrieb                 */
         if (ch == '\r') {
             out("\r\n");
@@ -234,8 +258,11 @@ static void key(unsigned c)
             line[nl++] = '\n';
             tx(line, nl);
             nl = 0;
-        } else if (ch == '\b') {
+        } else if (ch == '\b' || (wt_h && ch == 0x7F)) {
             if (nl) {
+                if (wt_h)               /* UTF-8: ganzes Zeichen          */
+                    while (nl > 1 && (line[nl - 1] & 0xC0) == 0x80)
+                        nl--;
                 nl--;
                 out("\b \b");
             }
@@ -244,7 +271,7 @@ static void key(unsigned c)
                 return;
             line[nl++] = ch;
             if (ch >= ' ')
-                VioWrtTTY((char *)line + nl - 1, 1);
+                outn(line + nl - 1, 1);
             else if (ch == 3 || ch == 4 || ch == 26) {   /* sofort senden */
                 tx(line, nl);
                 nl = 0;
@@ -255,7 +282,7 @@ static void key(unsigned c)
     if (ch == '\r') {
         b[0] = '\r'; b[1] = 0;
         n = 2;
-    } else if (ch == '\b') {
+    } else if (ch == '\b' && !wt_h) {
         b[0] = (unsigned char)bs;
         n = 1;
     } else if (ch == IAC) {
@@ -266,6 +293,29 @@ static void key(unsigned c)
         n = 1;
     }
     tx(b, n);
+}
+
+static void window(void)                /* Tasten aus dem Fenster         */
+{
+    static unsigned char b[128];
+    unsigned i, k;
+    int n = wt_read(b, sizeof(b));
+    if (n < 0) {                        /* Fenster zu                     */
+        DosClose(h);
+        DosExit(0);
+    }
+    for (i = 0; i < (unsigned)n; i++) {
+        if (b[i] == 27 && i + 1 < (unsigned)n && (b[i + 1] == '[' || b[i + 1] == 'O')) {
+            for (k = i + 2; k < (unsigned)n && b[k] < 0x40; k++)
+                ;
+            if (k < (unsigned)n) {      /* Pfeiltaste u. a.: am Stueck    */
+                tx(b + i, k - i + 1);
+                i = k;
+                continue;
+            }
+        }
+        typed(b[i]);
+    }
 }
 
 void main(void)
@@ -279,7 +329,16 @@ void main(void)
         else if (*a == '-' && a[1] == '6' && a[2] <= ' ') net_fam = AF_INET6;
         else if (*a == '-' && (a[1] | 32) == 'b' && a[2] <= ' ') bs = 8;
         else if (*a == '-' && (a[1] | 32) == 'e' && a[2] <= ' ') loc_echo = 1;
-        else if (*a == '-' || *a == '/')
+        else if (*a == '-' && a[1] == 'W' && a[2] <= ' ') {
+            a = next_word(a);
+            word(a, host, sizeof(host));
+            a = next_word(a);
+            for (k = 0; *a >= '0' && *a <= '9'; a++)
+                k = k * 10 + (*a - '0');
+            if (wt_open(host, k))
+                DosExit(2);
+            host[0] = 0;
+        } else if (*a == '-' || *a == '/')
             die("TELNET [-4|-6] [-b] [-e] Rechner [Port]   (Strg+] beendet)", 2);
         else if (!host[0])
             word(a, host, sizeof(host));
@@ -320,7 +379,7 @@ void main(void)
     if (r)
         die(r == FAPI_ERR_TIMEOUT ? "Keine Antwort (Zeit\x81" "berschreitung)." :
             r == FAPI_ERR_RESET ? "Verbindung abgelehnt." : "Verbinden fehlgeschlagen.", 1);
-    out("Verbunden. Strg+] beendet.\r\n");
+    out(wt_h ? "Verbunden.\r\n" : "Verbunden. Strg+] beendet.\r\n");
     if (port == 23) {                   /* wie das Unix-telnet: anbieten */
         tx3(DO, O_SGA);
         rem[O_SGA] = 1;
@@ -337,6 +396,10 @@ void main(void)
             rx(r);
         else if (r != FAPI_ERR_TIMEOUT && r != FAPI_ERR_AGAIN)
             die("\r\n[Verbindung abgebrochen]", 0);
+        if (wt_h) {
+            window();
+            continue;
+        }
         while ((c = KbdPeek()) != 0)
             key(KbdCharIn());
     }

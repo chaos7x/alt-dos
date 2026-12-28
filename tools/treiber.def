@@ -42,7 +42,8 @@ BASEDEV=IDE.SYS
 REM Trantor T130B (NCR 53C400). /P:350|340|250|240 Port, /PIO ohne Block
 BASEDEV=NCR5380.SYS
 @treiber MOUSE.SYS MAUS AN
-REM Maus: sucht PS/2, seriell, Bus. /PS2 /COM1 /COM2 /BUS legt fest
+REM Maus: sucht PS/2, seriell, Bus. /PS2 /COM1 /COM2 /BUS legt fest,
+REM /NOWHEEL = ohne Mausrad
 DEVICE=MOUSE.SYS
 @treiber W32.SYS GRAFIK ISA
 REM Tseng ET4000/W32(i/p): 2D-Einheit und Zeiger der Oberflaeche (256 Farben)

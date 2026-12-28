@@ -59,6 +59,7 @@ static short cfg_load(void)
     return 1;
 }
 
+#ifndef CFG_NO_LINE                     /* CFGEDIT erkennt Zeilen selbst  */
 /* Beginnt die Zeile ab i mit dem Schluesselwort? Leerzeichen in key steht
    fuer beliebig viele ("SET LANG"). -> Stelle hinter dem "=", sonst 0 */
 static WORD cfg_kw(WORD i, WORD e, const char *key)
@@ -79,6 +80,7 @@ static WORD cfg_kw(WORD i, WORD e, const char *key)
         i++;
     return i < e && b[i] == '=' ? i + 1 : 0;
 }
+#endif
 static WORD cfg_eol(WORD i)
 {
     char __far *b = CFGB;
@@ -197,6 +199,7 @@ static void cfg_put(const char *key, const char *t)
 }
 #endif
 
+#ifndef CFG_NO_LINE
 static short cfg_save(void)             /* CFG_*, gibt den Puffer frei    */
 {
     short r = CFG_OK;
@@ -211,4 +214,5 @@ static short cfg_save(void)             /* CFG_*, gibt den Puffer frei    */
     cfg_free();
     return r;
 }
+#endif
 #endif

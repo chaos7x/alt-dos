@@ -246,6 +246,7 @@ static void draw(void)
         }
     }
     show_status(0);
+    VioSetCurPos(0xFF, 0);              /* keine Marke: das Mausrad blaettert */
 }
 
 static unsigned max_top(void)

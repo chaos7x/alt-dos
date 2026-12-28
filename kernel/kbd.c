@@ -261,6 +261,12 @@ void kbd_irq(unsigned sc)
     }
     if (!rel && code != 0x38)
         alt_only = 0;               /* Alt nicht mehr allein gedrueckt  */
+    if ((e0 && code == 0x37) || (alt && code == 0x54)) {    /* Druck     */
+        e0 = 0;
+        if (!rel)
+            vio_prt_key(alt ? KEY_ALTPRTSC : KEY_PRTSC);
+        return;
+    }
     if (e0) {                       /* erweiterte Tasten                */
         e0 = 0;
         if (code == 0x38) altgr = !rel;
@@ -269,6 +275,8 @@ void kbd_irq(unsigned sc)
         else if (code == 0x35 && !rel && !alt) put('/' | (0x35 << 8));  /* / */
         else if (code == 0x53 && !rel && ctrl && (alt || altgr))
             cad();                          /* Strg+Alt+Entf (Entf-Taste)       */
+        else if (code == 0x46 && !rel && ctrl)
+            vio_prt_key(KEY_BREAK);         /* Strg+Untbr                      */
         else if (!rel && code >= 0x47 && code <= 0x53)
             put(0xE0 | (code << 8));        /* graue Pfeile, Bild, Pos1, Ende,
                                                Einfg, Entf: wie das AT-BIOS  */

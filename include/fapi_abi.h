@@ -531,6 +531,15 @@ struct fapi_muxsem {
                                        (nur NP_MSG)                       */
 #define NPIPE_CALL          6       /* CX = Name, DX = struct fapi_npcall:
                                        oeffnen, TRANSACT, schliessen      */
+#define NPIPE_STATE         7       /* (6.8/5.8) CX = Handle, DX = struct
+                                       fapi_npstate: Betriebsart setzen und
+                                       Zustand abfragen. 5.x kennt nur
+                                       NPM_NOWAIT; ms, flags und name
+                                       bleiben unbenutzt                  */
+#define NPM_NOWAIT          1       /* diese Seite wartet nie: Lesen und
+                                       CONNECT -> FAPI_ERR_AGAIN, Schreiben
+                                       nimmt nur, was passt               */
+#define NPX_MODE            1       /* mask: mode setzen                  */
 #define NP_MSG              1       /* Nachrichtenbetrieb: jedes Schreiben
                                        (bis 2046 Byte) ist eine Nachricht,
                                        ein Lesen liefert hoechstens eine  */
@@ -549,6 +558,19 @@ struct fapi_nptrans {
     unsigned short wbuf, wn;        /* Nachricht                          */
     unsigned short rbuf, rn;        /* Puffer fuer die Antwort            */
     unsigned short got;             /* -> Laenge der Antwort              */
+};
+struct fapi_npstate {                   /* Aufbau wie 6.8                    */
+    unsigned short mask;            /* NPX_*                              */
+    unsigned short mode;            /* NPM_* dieser Seite                 */
+    unsigned long  ms;
+    unsigned short side;            /* -> 0 Diener, 1 Kunde               */
+    unsigned short flags;
+    unsigned short inst;
+    unsigned short state;           /* -> NPS_*                           */
+    unsigned short rest;            /* -> Rest der angelesenen Nachricht  */
+    unsigned short bufsize;         /* -> Puffer je Richtung in Byte      */
+    unsigned short name;
+    unsigned short data;            /* -> Byte zum Lesen                  */
 };
 struct fapi_npcall {
     unsigned long  ms;              /* Frist, bis eine Instanz lauscht    */
@@ -1299,7 +1321,9 @@ struct fapi_label {
 struct fapi_mouevent {
     unsigned char  buttons;         /* MOU_* gedrueckt                  */
     unsigned char  row, col;        /* Zelle, row FFh = ausserhalb      */
-    unsigned char  rsv;
+    signed char    wheel;           /* 6.8: Rasten des Mausrads seit dem
+                                       letzten Ereignis, > 0 nach unten;
+                                       davor immer 0                    */
     unsigned short x, y;            /* nur mit MOU_XY                   */
 };
 struct fapi_mouevtime {             /* mit MOU_TIME (6.6)               */
@@ -1564,8 +1588,9 @@ struct fapi_xcpt_info {
 #define VW_FONT             4       /* 8x16-Zeichensatz der Codepage, 4096
                                        Byte nach DX (CX egal)             */
 #define VW_MOUSE            5       /* Maus im Fenster: CX = Sitzung |
-                                       Tasten (MOU_*) << 8, DX = Zeile << 8 |
-                                       Spalte                             */
+                                       (Tasten (MOU_*) | Rasten des Rads << 3)
+                                       << 8 (6.8/5.8; Rasten -15..15, > 0
+                                       nach unten), DX = Zeile << 8 | Spalte */
 #define VW_LINES            6       /* 6.8/5.8: mehr Zeilen, DX = 43 oder 50;
                                        der Inhalt bleibt. FAPI_ERROR ohne
                                        VGA und wenn es weniger wuerden     */
@@ -1768,6 +1793,14 @@ struct fapi_gdir {
 };
 #define KEY_TASKMGR         0x01FF
 #define KEY_CTRLALTDEL      0x02FF
+/* Druck und Alt+Druck in der Oberflaeche (6.8/5.8): Bildschirm bzw. aktives
+   Fenster als Bild in die Zwischenablage; nur an GUI.EXE im Vordergrund,
+   sonst tut die Taste nichts */
+#define KEY_PRTSC           0x03FF
+#define KEY_ALTPRTSC        0x04FF
+/* Strg+Untbr (Strg+Pause) in der Oberflaeche (6.8/5.8): bricht Aufzeichnen
+   und Abspielen des Makrorecorders ab, sonst VK_CANCEL an das aktive Fenster */
+#define KEY_BREAK           0x05FF
 #define EXEC_WINDOW         4       /* eigene Sitzung im Fenster (5.7): nicht
                                        nach vorn, Tasten ueber FAPI_VIOWIN;
                                        Ergebnis 8000h | Sitzung          */

@@ -10,6 +10,7 @@
  */
 #include "fapi.h"
 #include "atgui.h"
+#include "../include/athelp.h"
 
 static HWND hmain;
 static WORD fdate, ftime;               /* zuletzt gelesene FAT-Zeit    */
@@ -75,11 +76,11 @@ static short cbw, cbh;
 
 static void paint(HWND h)
 {
-    static const char *wt[] = { "Sonntag", "Montag", "Dienstag", "Mittwoch",
-                                "Donnerstag", "Freitag", "Samstag" };
-    static const char *mo[] = { "Januar", "Februar", "M\xE4rz", "April", "Mai", "Juni",
-                                "Juli", "August", "September", "Oktober", "November",
-                                "Dezember" };
+    static const char *wt[] = { "Sonntag", "Montag", "Dienstag", "Mittwoch\0",
+                                "Donnerstag", "Freitag", "Samstag\0" };
+    static const char *mo[] = { ". Januar", ". Februar", ". M\xE4rz", ". April", ". Mai", ". Juni",
+                                ". Juli", ". August", ". September", ". Oktober", ". November",
+                                ". Dezember" };
     PAINTSTRUCT ps;
     HDC dc = GuiBeginPaint(h, &ps), md;
     HBITMAP bm, ob;
@@ -143,7 +144,6 @@ static void paint(HWND h)
         t[k++] = ','; t[k++] = ' ';
         if (d >= 10) t[k++] = (char)('0' + d / 10);
         t[k++] = (char)('0' + d % 10);
-        t[k++] = '.'; t[k++] = ' ';
         s = mo[m - 1];
         while (*s) t[k++] = *s++;
         t[k++] = ' ';
@@ -201,10 +201,11 @@ void main(void)
     }
     lastt = DosQTicks();
     tick();
-    GuiRegisterClass("Uhr", mainproc, CS_HREDRAW | CS_VREDRAW, 0, 0, 0);
-    hmain = GuiCreateWindow(0, "Uhr", "Uhr", WS_OVERLAPPEDWINDOW, 400, 40, 220, 250, 0, 0, 0);
+    GuiRegisterClass("Uhr\0\0", mainproc, CS_HREDRAW | CS_VREDRAW, 0, 0, 0);
+    hmain = GuiCreateWindow(0, "Uhr\0\0", "Uhr\0\0", WS_OVERLAPPEDWINDOW, 390, 40, 248, 270, 0, 0, 0);
     GuiShowWindow(hmain, SW_SHOWNORMAL);
     GuiUpdateWindow(hmain);
+    GuiHelpKey(HLP_CLOCK);
     GuiRun();
     GuiTerm();
     DosExit(0);

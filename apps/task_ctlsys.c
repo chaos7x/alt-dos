@@ -401,6 +401,12 @@ static long d_sys(HWND h, WORD m, WORD wp, DWORD lp)
         case 50:
             GuiWinExec("SYSINFO.EXE", SW_SHOWNORMAL);
             return 1;
+        case 52:                        /* zwei Bearbeiter zugleich: nein */
+            if (GuiWinExec("CFGEDIT.EXE", SW_SHOWNORMAL) < 32)
+                warn(h, "CFGEDIT.EXE fehlt (Setup-Diskette 5).", 0);
+            else
+                GuiEndDialog(h, IDCANCEL);
+            return 1;
         case IDOK:
             if (!sys_take(h))
                 return 1;
@@ -470,9 +476,10 @@ static void a_sys(void)
     LBL(8, 180, 222, "Programme ohne \xDC" "bersetzung bleiben deutsch.");
     y = 194;
 #endif
-    DlgItem(&d, 8, y, 60, 14, 50, BS_PUSHBUTTON | WS_TABSTOP, "BUTTON", "Sys&teminfo...");
-    DlgItem(&d, 120, y, 50, 14, IDOK, BS_DEFPUSHBUTTON | WS_TABSTOP, "BUTTON", "OK");
-    DlgItem(&d, 178, y, 50, 14, IDCANCEL, BS_PUSHBUTTON | WS_TABSTOP, "BUTTON", "Abbrechen");
+    DlgItem(&d, 6, y, 52, 14, 50, BS_PUSHBUTTON | WS_TABSTOP, "BUTTON", "Sys&teminfo...");
+    DlgItem(&d, 62, y, 60, 14, 52, BS_PUSHBUTTON | WS_TABSTOP, "BUTTON", "CON&FIG.SYS...");
+    DlgItem(&d, 138, y, 42, 14, IDOK, BS_DEFPUSHBUTTON | WS_TABSTOP, "BUTTON", "OK");
+    DlgItem(&d, 184, y, 46, 14, IDCANCEL, BS_PUSHBUTTON | WS_TABSTOP, "BUTTON", "Abbrechen");
     if (GuiDialogBox(tpl, d.n, 0, d_sys, 0) != IDOK) {
         cfg_free();
         return;

@@ -6036,6 +6036,9 @@ unsigned devhlp_dispatch(unsigned fn, unsigned dsel, unsigned bx, unsigned cx)
         vio_mou_reg(bx);
         return 0;
     case DH_MOUEVENT:
+        bx &= 0xFF;                     /* Rad nur mit DH_MOUEVENT2      */
+        /* fallthrough */
+    case DH_MOUEVENT2:
         vio_mou_event(bx, (int)cx, (int)devhlp_dx);
         return 0;
     case DH_KBDLOCK:

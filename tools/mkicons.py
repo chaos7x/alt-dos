@@ -264,6 +264,26 @@ def i_cpdienst():
     return p
 
 
+def i_cpmidi():
+    """MIDI-Mapper: fuenfpolige DIN-Buchse, darunter eine Note"""
+    p = Pic()
+
+    def kreis(cx, cy, r, c):
+        for y in range(-r, r + 1):
+            for x in range(-r, r + 1):
+                if x * x + y * y <= r * r + r // 2:
+                    p.px(cx + x, cy + y, c)
+
+    kreis(15, 15, 13, BLK)
+    kreis(15, 15, 12, LGRY)
+    kreis(15, 15, 9, BLK)
+    kreis(15, 15, 8, DGRY)
+    p.rect(14, 5, 17, 9, BLK, BLK)              # Fuehrungsnase
+    for x, y in ((9, 15), (11, 19), (15, 21), (19, 19), (21, 15)):
+        p.rect(x - 1, y - 1, x + 2, y + 2, YEL, BLK)
+    return p
+
+
 def i_cpcursor():
     """Cursor: grosser Pfeil, dahinter Sanduhr und Fadenkreuz"""
     p = Pic()
@@ -444,6 +464,78 @@ def i_cpdruck():
     return p
 
 
+def i_diskman():
+    """Festplatten-Manager: Laufwerk, davor der Balken mit Partitionen"""
+    p = Pic()
+    p.rect(3, 4, 28, 17, LGRY, BLK)             # Laufwerk
+    p.hline(4, 27, 5, WHT)
+    p.circle(12, 11, 4, WHT, DGRY)              # Platte
+    p.circle(12, 11, 1, DGRY, DGRY)
+    p.line(17, 8, 22, 13, BLK)                  # Arm
+    p.rect(24, 13, 25, 14, GRN)                 # Lampe
+    p.rect(1, 20, 30, 28, WHT, BLK)             # Balken
+    p.rect(2, 21, 11, 27, BLU)
+    p.vline(12, 20, 28, BLK)
+    p.rect(13, 21, 20, 27, GRN)
+    p.vline(21, 20, 28, BLK)
+    p.rect(22, 21, 25, 27, MAG)
+    p.vline(26, 20, 28, BLK)
+    return p
+
+
+def i_devmgr():
+    """Geraete-Manager: Rechner, davor eine Steckkarte"""
+    p = Pic()
+    p.rect(2, 2, 22, 17, LGRY, BLK)             # Bildschirm
+    p.hline(3, 21, 3, WHT)
+    p.rect(5, 5, 19, 14, DBLU, DGRY)
+    p.hline(7, 10, 7, CYN)
+    p.rect(1, 20, 24, 27, LGRY, BLK)            # Gehaeuse
+    p.hline(2, 23, 21, WHT)
+    p.rect(3, 24, 4, 25, GRN)
+    p.rect(11, 12, 30, 26, DGRN, BLK)           # Karte
+    p.rect(14, 15, 19, 19, BLK, DGRY)
+    p.rect(23, 15, 27, 18, BLK, DGRY)
+    p.hline(14, 27, 22, GRN)
+    for x in range(14, 29, 2):                  # Kontakte
+        p.vline(x, 27, 29, YEL)
+        p.vline(x + 1, 27, 29, DYEL)
+    return p
+
+
+def i_cfgedit():
+    """CONFIG.SYS bearbeiten: Blatt mit Kaestchen, davor ein Stift"""
+    p = Pic()
+    p.rect(4, 2, 24, 29, WHT, BLK)
+    for i, y in enumerate((5, 11, 17, 23)):     # Zeilen mit Kaestchen
+        p.rect(6, y, 10, y + 4, WHT, BLK)
+        if i != 2:
+            p.line(7, y + 2, 8, y + 3, RED)
+            p.line(8, y + 3, 11, y, RED)
+        p.hline(13, 21 if i % 2 else 19, y + 2, DGRY if i == 2 else DBLU)
+    for i in range(12):                         # Stift
+        p.line(29 - i, 13 + i, 31 - i, 15 + i, BLK if i in (0, 11) else YEL)
+    p.rect(17, 25, 18, 26, BLK)
+    return p
+
+
+def i_pifedit():
+    """PIF-Editor: DOS-Fenster, davor ein Karteireiter mit Einstellungen"""
+    p = Pic()
+    window(p, 1, 2, 26, 21)
+    p.rect(2, 8, 25, 20, BLK)
+    p.line(5, 11, 7, 13, WHT)                   # Eingabezeichen
+    p.line(7, 13, 5, 15, WHT)
+    p.hline(9, 13, 16, WHT)
+    p.rect(13, 13, 30, 30, WHT, BLK)            # Blatt mit Kaestchen
+    for y in (16, 21, 26):
+        p.rect(15, y - 1, 18, y + 2, WHT, BLK)
+        p.hline(20, 27 if y != 21 else 25, y + 1, DBLU)
+    p.line(16, 17, 19, 14, RED)
+    p.line(16, 27, 19, 24, RED)
+    return p
+
+
 def i_taskmgr():
     """Task-Manager: Fenster mit Auslastungskurve"""
     p = Pic()
@@ -529,6 +621,30 @@ def i_reversi():
     return p
 
 
+def i_winmine():
+    """Mine mit Zuendern auf einem erhabenen Feld"""
+    p = Pic()
+    p.rect(1, 1, 30, 30, LGRY, BLK)
+    for i in (2, 3):
+        p.hline(i, 31 - i, i, WHT)
+        p.vline(i, i, 31 - i, WHT)
+        p.hline(i, 31 - i, 31 - i, DGRY)
+        p.vline(31 - i, i, 31 - i, DGRY)
+    for d in (15, 16):                          # Zuender gerade ...
+        p.vline(d, 6, 25, BLK)
+        p.hline(6, 25, d, BLK)
+    for d in (0, 1):                            # ... und schraeg
+        p.line(8 + d, 8, 23, 23 - d, BLK)
+        p.line(8, 8 + d, 23 - d, 23, BLK)
+        p.line(23 - d, 8, 8, 23 - d, BLK)
+        p.line(23, 8 + d, 8 + d, 23, BLK)
+    p.circle(15.5, 15.5, 7.2, BLK, BLK)
+    p.rect(12, 12, 14, 14, WHT)
+    p.px(14, 14, LGRY)
+    p.rect(15, 6, 16, 7, RED)                   # Zuenderkappe
+    return p
+
+
 def i_cardfile():
     """Karteikarten hintereinander, vorn eine mit Reiter und Zeilen"""
     p = Pic()
@@ -560,7 +676,144 @@ def i_winhelp():
     return p
 
 
+def i_charmap():
+    """Zeichentabelle: Gitter mit Zeichen, eins vergroessert"""
+    p = Pic()
+    p.rect(1, 3, 30, 28, WHT, BLK)
+    for x in (8, 15, 22):
+        p.vline(x, 3, 28, DGRY)
+    for y in (9, 15, 21):
+        p.hline(1, 30, y, DGRY)
+    for x, y in ((3, 5), (25, 5), (3, 23), (25, 17), (10, 23), (25, 23), (3, 11)):
+        p.rect(x, y, x + 2, y + 2, DBLU)
+    p.rect(10, 8, 24, 24, DGRY)                 # Lupe mit Alpha
+    p.rect(8, 6, 22, 22, YEL, BLK)
+    for d in (0, 1):
+        p.line(11 + d, 10, 18 + d, 18, BLK)
+        p.line(19 - d, 10, 12 - d, 17, BLK)
+    p.hline(11, 14, 9, BLK)
+    p.hline(11, 14, 18, BLK)
+    p.vline(10, 10, 17, BLK)
+    p.vline(11, 10, 17, BLK)
+    p.vline(19, 17, 19, BLK)
+    return p
+
+
+def i_clipbrd():
+    """Klemmbrett mit Blatt"""
+    p = Pic()
+    p.rect(6, 5, 27, 31, DGRY)                  # Schatten
+    p.rect(4, 3, 25, 30, DYEL, BLK)
+    p.rect(7, 7, 22, 27, WHT, BLK)
+    p.rect(10, 1, 19, 5, LGRY, BLK)             # Klemme
+    p.rect(13, 0, 16, 2, LGRY, BLK)
+    p.hline(11, 18, 2, WHT)
+    for y in (11, 14, 17, 20, 23):
+        p.hline(9, 20 if y != 23 else 15, y, DBLU)
+    return p
+
+
+def i_sol():
+    """Solitaer: drei Karten im Faecher"""
+    p = Pic()
+    for x, y, c in ((2, 8, BLK), (8, 5, RED), (14, 2, BLK)):
+        p.rect(x + 1, y + 1, x + 16, y + 22, DGRY)
+        p.rect(x, y, x + 15, y + 21, WHT, BLK)
+        p.rect(x + 2, y + 2, x + 3, y + 5, c)
+    for i, w in enumerate((0, 1, 2, 3, 4, 5, 5, 4)):    # Pik
+        p.hline(22 - w, 22 + w, 7 + i, BLK)
+    p.hline(20, 21, 14, BLK)
+    p.vline(22, 14, 17, BLK)
+    p.hline(20, 24, 18, BLK)
+    return p
+
+
+def i_terminal():
+    """Terminal: Bildschirm mit Eingabezeichen, davor ein Telefon"""
+    p = Pic()
+    p.rect(1, 1, 24, 18, LGRY, BLK)
+    p.rect(3, 3, 22, 16, BLK)
+    for y, w in ((5, 12), (7, 8), (9, 15), (11, 5)):
+        p.hline(5, 5 + w, y, GRN)
+    p.rect(12, 11, 14, 12, GRN)
+    p.rect(12, 24, 29, 30, RED, BLK)            # Telefon
+    p.rect(15, 22, 26, 25, RED, BLK)
+    for x in (17, 20, 23):
+        for y in (26, 28):
+            p.rect(x, y, x + 1, y, WHT)
+    p.rect(9, 18, 31, 21, RED, BLK)             # Hoerer
+    p.rect(9, 20, 13, 23, RED, BLK)
+    p.rect(27, 20, 31, 23, RED, BLK)
+    return p
+
+
+def i_calendar():
+    """Kalender: Abreissblatt mit Ringen"""
+    p = Pic()
+    p.rect(4, 5, 27, 29, WHT, BLK)
+    p.rect(5, 6, 26, 11, RED)
+    for x in (9, 15, 21):
+        p.rect(x, 2, x + 1, 7, DGRY, None)
+    for y in range(14, 28, 4):
+        for x in range(7, 25, 5):
+            p.rect(x, y, x + 2, y + 1, DGRY)
+    p.rect(16, 17, 20, 20, YEL, RED)
+    p.hline(6, 28, 30, DGRY)
+    return p
+
+
+def i_recorder():
+    """Makrorecorder: Kassette mit Aufnahmepunkt"""
+    p = Pic()
+    p.rect(2, 7, 29, 26, DBLU, BLK)
+    p.rect(5, 9, 26, 19, WHT, BLK)
+    p.hline(7, 24, 11, RED)
+    p.rect(8, 13, 23, 17, LGRY, BLK)
+    for x in (11.5, 19.5):
+        p.circle(x, 15, 2.2, WHT, BLK)
+    p.rect(8, 21, 23, 26, DGRY, BLK)
+    p.circle(24.5, 24.5, 5.2, RED, BLK)
+    p.px(23, 22, WHT)
+    return p
+
+
+def i_packager():
+    """Objekt-Manager: offener Karton mit Blatt"""
+    p = Pic()
+    p.rect(10, 2, 21, 16, WHT, BLK)
+    for y in (5, 8, 11):
+        p.hline(12, 19, y, BLU)
+    p.rect(4, 14, 27, 29, DYEL, BLK)
+    p.rect(1, 11, 9, 15, YEL, BLK)
+    p.rect(22, 11, 30, 15, YEL, BLK)
+    p.rect(14, 17, 17, 22, YEL)
+    p.rect(7, 24, 15, 27, WHT, BLK)
+    return p
+
+
+def i_write():
+    """Schreibprogramm: beschriebenes Blatt mit Fueller"""
+    p = Pic()
+    p.rect(5, 3, 24, 31, DGRY)                  # Schatten
+    p.rect(3, 1, 22, 29, WHT, BLK)
+    p.rect(6, 4, 11, 9, DBLU)                   # Initiale
+    for y, x, w in ((5, 13, 6), (8, 13, 6), (12, 6, 13), (15, 6, 13),
+                    (18, 6, 11), (21, 6, 8), (24, 6, 6)):
+        p.hline(x, x + w, y, DGRY)
+    for i in range(14):                         # Fueller, Spitze unten links
+        for d, c in ((0, BLK), (1, RED), (2, RED), (3, BLK)):
+            p.line(15 + i + d, 25 - i, 16 + i + d, 25 - i, c)
+    p.line(12, 29, 16, 25, BLK)
+    p.line(13, 29, 18, 26, YEL)
+    p.line(12, 29, 14, 27, BLK)
+    return p
+
+
 ICONS = {
+    'SOL': i_sol, 'WRITE': i_write, 'TERMINAL': i_terminal, 'CALENDAR': i_calendar,
+    'RECORDER': i_recorder,
+    'CLIPBRD': i_clipbrd, 'PACKAGER': i_packager,
+    'CHARMAP': i_charmap,
     'PROGMAN': i_programme, 'GRUPPE': i_gruppe, 'WINFILE': i_dateien,
     'NOTEPAD': i_notizen, 'CLOCK': i_uhr, 'CALC': i_rechner,
     'SYSINFO': i_sysinfo, 'FENSTER': i_fenster, 'DOS': i_dos,
@@ -568,11 +821,12 @@ ICONS = {
     'CPMAUS': i_cpmaus, 'CPTAST': i_cptast, 'CPZEIT': i_cpzeit,
     'CPLAND': i_cpland, 'CPKLANG': i_cpklang, 'CPSCHR': i_cpschr,
     'CPDESK': i_cpdesk, 'CPPORT': i_cpport, 'CPSYS': i_cpsys, 'CPNETZ': i_cpnetz, 'CPCURSOR': i_cpcursor,
-    'CPKONSOL': i_cpkonsol, 'CPDIENST': i_cpdienst,
+    'CPKONSOL': i_cpkonsol, 'CPDIENST': i_cpdienst, 'CPMIDI': i_cpmidi,
     'CPANZ': i_cpanz, 'CPDRUCK': i_cpdruck, 'SOUNDREC': i_soundrec,
     'CDPLAYER': i_cdplayer, 'MEDIA': i_media,
-    'TASKMGR': i_taskmgr, 'WINHELP': i_winhelp,
-    'REVERSI': i_reversi, 'CARDFILE': i_cardfile,
+    'DISKMAN': i_diskman, 'DEVMGR': i_devmgr, 'CFGEDIT': i_cfgedit, 'PIFEDIT': i_pifedit, 'TASKMGR': i_taskmgr,
+    'WINHELP': i_winhelp,
+    'REVERSI': i_reversi, 'WINMINE': i_winmine, 'CARDFILE': i_cardfile,
 }
 
 
@@ -597,6 +851,443 @@ def ico(p):
     ent = struct.pack('<BBBBHHII', 32, 32, 16, 0, 1, 4, len(data), 22)
     return hdr + ent + data
 
+
+
+# ---- kleine Symbole 16x16 des Geraete-Managers (DEVMGR.EXE) ----------------
+# Als Text gezeichnet, '.' = durchsichtig; mkicons.py schreibt sie als 4-Bit-
+# Bilder in devicons.h. Reihenfolge = Nummern IC_* in apps/task_devmgr.c.
+KEY = 'KrgybmclDRGYBMCW'                    # Farben 0-15, D = dunkelgrau
+DEVICONS = [
+    # andere Geraete
+    """................
+....KKKKKK......
+...KYYYYYYK.....
+..KYYYYYYYYK....
+..KYYKKKKYYK....
+..KYYK..KYYK....
+...KK..KYYYK....
+......KYYYK.....
+.....KYYYK......
+.....KYYK.......
+.....KYYK.......
+.....KKKK.......
+.....KYYK.......
+.....KYYK.......
+.....KKKK.......
+................""",
+    # Anschluesse
+    """................
+.............DD.
+............DD..
+...........DD...
+......KKKKDD....
+.....KllllK.....
+....KlWWllK.....
+...KlWWlllK.....
+..KKllllllK.....
+.KyKKllllK......
+.KYyKKKKK.......
+..KYyK.KYK......
+...KYK.KyK......
+....K...K.......
+................
+................""",
+    # Ton
+    """................
+.......K........
+......KK....B...
+.....KYK.B...B..
+....KYYK..B..B..
+.KKKYYYK..B...B.
+.KyKYYYK...B..B.
+.KyKYYYK...B..B.
+.KyKYYYK...B..B.
+.KyKYYYK...B..B.
+.KKKYYYK..B...B.
+....KYYK..B..B..
+.....KYK.B...B..
+......KK....B...
+.......K........
+................""",
+    # CD-ROM
+    """................
+.....DDDDD......
+...DDlWWllDD....
+..DllWWWlllCD...
+..DlllWWllCCD...
+.DlllllDDDCCllD.
+.DlllllD.DlllDD.
+.DGGlllDDDllllD.
+..DGGllWWWlllD..
+..DGlllWWWWllD..
+.KKKDDlWWWDDKKK.
+.KllllDDDDllllK.
+.KlDDDDDDDDllGK.
+.KllllllllllllK.
+.KKKKKKKKKKKKKK.
+................""",
+    # Computer
+    """................
+..DDDDDDDDDDD...
+..DWWWWWWWWWK...
+..DWbbbbbbblK...
+..DWbCbbbbblK...
+..DWbbbbbbblK...
+..DWbbbbbbblK...
+..DWbbbbbbblK...
+..DWlllllllGK...
+..KKKKKKKKKKK...
+.....DllK.......
+.DDDDDDDDDDDDD..
+.DWWWWWWWWWWWK..
+.DlllllllKKKlK..
+.KKKKKKKKKKKKK..
+................""",
+    # Eingabegeraete (HID)
+    """................
+......KKK.......
+.....KRRRK......
+.....KRRRK......
+......KKK.......
+.......K........
+.......K........
+.......K........
+.......K........
+..KKKKKKKKKKK...
+.KllllllllllDK..
+.KlKKlllllRRDK..
+.KlKKlllllRRDK..
+.KllllllllllDK..
+..KKKKKKKKKKK...
+................""",
+    # Diskettencontroller
+    """................
+.KKKKKKKKKKKKKK.
+.KgggggggggggGK.
+.KgKKKKggKKKggK.
+.KgKDDKggKDKggK.
+.KgKKKKggKKKggK.
+.KgggggggggggGK.
+.KKKKKKKKKKKKKK.
+....KyKyKyK.....
+...KKKKKKKKKK...
+...KBlllllWBK...
+...KBlllllWBK...
+...KBBBBBBBBK...
+...KBBWWWWBBK...
+...KBBWKWWBBK...
+...KKKKKKKKKK...""",
+    # Diskettenlaufwerk
+    """................
+................
+................
+..DDDDDDDDDDDD..
+.DWWWWWWWWWWWDK.
+.DllllllllllDDK.
+.DllllllllllDDK.
+.DKKKKKKKKKKDDK.
+.DlDDKKKKDDlDDK.
+.DllllllllllDDK.
+.DlGllllllDDDDK.
+.DDDDDDDDDDDDK..
+..KKKKKKKKKKK...
+................
+................
+................""",
+    # Grafikkarte
+    """................
+.DDDDDDDDDDD....
+.DWWWWWWWWWK....
+.DWbbbbbbblK....
+.DWbRRbYYblK....
+.DWbRRbYYblK....
+.DWbbbbbbblK....
+.DWbGGbCCblK....
+.DWbbbKKKKKKKKK.
+.DllllKgggggggK.
+.KKKKKKgKKKgKgK.
+.....lKgKDKgKgK.
+...DDDKgKKKgggK.
+...KKKKgggggggK.
+......KKYKYKYKK.
+................""",
+    # IDE-Controller
+    """................
+.DDDDDDDDDDDD...
+.DWWWWWWWWWWDK..
+.DllllllllllDK..
+.DlGllllDDDlDK..
+.DDDDDDDDDDDDK..
+..KKKKKKKKKKKK..
+......lWl.......
+......lWl.......
+.KKKKKlWlKKKKKK.
+.KggggKKKgggggK.
+.KgKKKggggKKKgK.
+.KgKDKggggKDKgK.
+.KgKKKggggKKKgK.
+.KKYKYKYKYKYKKK.
+................""",
+    # Laufwerk
+    """................
+................
+................
+................
+...DDDDDDDDDDD..
+..DWWWWWWWWWDDK.
+.DWWWWWWWWWDDDK.
+.DDDDDDDDDDDDDK.
+.DlllllllllDDDK.
+.DlGllDDDDlDDK..
+.DlllllllllDK...
+.DDDDDDDDDDK....
+..KKKKKKKKK.....
+................
+................
+................""",
+    # Maus
+    """................
+..KK............
+.K..K...........
+.K...K..........
+..K...KKKK......
+...K.KWWlWK.....
+....KWWKllWK....
+...KWWWKlllWK...
+...KWKKKKlllDK..
+...KWWWWlKllDK..
+....KWWWWlllDK..
+.....KWWWWllDK..
+......KWWWlDK...
+.......KKDDK....
+.........KK.....
+................""",
+    # Netzwerkkarte
+    """................
+......DDDDDDDD..
+......DWWWWWWK..
+......DWCCCClK..
+......DWCCCClK..
+......DWlllllK..
+......KKKKKKKK..
+.........DK.....
+.KKKKKKKKKKKKKK.
+.KgggggggggggGK.
+.KgKKKKggKKKggK.
+.KgKDDKggKDKggK.
+.KgKKKKggKKKggK.
+.KgggggggggggGK.
+.KKKYKYKYKYKKKK.
+................""",
+    # Treiber ohne Hardware
+    """................
+.......KK.......
+......KWlK......
+.....KWllDK.....
+....KWllllDK....
+...KWllllllDK...
+..KWllllllllDK..
+.KWllllllllllDK.
+.KDllllllllllDK.
+..KDllllllllDK..
+...KDllllllDK...
+....KDllllDK....
+.....KDllDK.....
+......KDDK......
+.......KK.......
+................""",
+    # PCMCIA
+    """................
+................
+...KKKKKKKKKKK..
+..KWWWWWWWWWWDK.
+..KWlllllllllDK.
+..KWlKKKKKKllDK.
+..KWlKCCCCKllDK.
+..KWlKKKKKKllDK.
+..KWlllllllllDK.
+..KWlDDDDDDllDK.
+..KWlllllllllDK.
+..KyKyKyKyKyKyK.
+..KyKyKyKyKyKyK.
+..KKKKKKKKKKKKK.
+................
+................""",
+    # SCSI
+    """................
+.......K........
+......KyK.......
+.....KyKyK......
+....KyK.KyK.....
+...KyK...KyK....
+..KyK.....KyK...
+.KyK..KKKKKKyK..
+.KyK..KyyyyyyyK.
+..KyK.KKKKKKyK..
+...KyK...KyK....
+....KyK.KyK.....
+.....KyKyK......
+......KyK.......
+.......K........
+................""",
+    # Systemgeraete
+    """................
+.DDDDDDDDDD.....
+.DWWWWWWWWK.....
+.DWbbbbbblK.....
+.DWbCbbbblK.....
+.DWbbbbbblK.....
+.DWbbbbKKKKKKK..
+.DlllllKyyyyyK..
+.KKKKK.lKyKKKyK.
+...DDDKyyKDKyyK.
+.DDDDDlKyKKKyKl.
+.DWWWWKyyyyyyyK.
+.DllllKKKKKKKKK.
+.KKKKKKlKlKlKl..
+................
+................""",
+    # Tastatur
+    """................
+.....DD.........
+.......DD.......
+.........D......
+.........D......
+.KKKKKKKKKKKKKK.
+.KWWWWWWWWWWWDK.
+.KWKlKlKlKlKlDK.
+.KWlllllllllDDK.
+.KWlKlKlKlKlKDK.
+.KWlllllllllDDK.
+.KWKlKKKKKlKlDK.
+.KDDDDDDDDDDDDK.
+.KKKKKKKKKKKKKK.
+................
+................""",
+    # USB
+    """................
+.......K........
+......KKK.......
+.......K........
+.......K...KKK..
+..KK...K...KKK..
+.KKKK..K...KKK..
+..KK...K....K...
+...K...K...KK...
+...KK..K..KK....
+....KK.K.KK.....
+.....KKKKK......
+......KKK.......
+......KKK.......
+.......K........
+................""",
+    # Ressourcen (Baustein)
+    """................
+................
+...l.l.l.l.l....
+...D.D.D.D.D....
+..KKKKKKKKKKKK..
+..KDDDDDDDDDDK..
+..KDWDDDDDDDDK..
+..KDDDDDDDDDDK..
+..KDDDDDDDDDDK..
+..KDDDDDDDDDDK..
+..KKKKKKKKKKKK..
+...l.l.l.l.l....
+...D.D.D.D.D....
+................
+................
+................""",
+    # Knopf Eigenschaften
+    """................
+..KKKKKKKKK.....
+..KWWWWWWWKK....
+..KWKKKKWWKWK...
+..KWWWWWWWKKKK..
+..KWKKKKKKWWWK..
+..KWWWWWWWWWWK..
+..KWKKKKKKKKWK..
+..KWWWWWWWWWWK..
+..KWKKKKKKKKWK..
+..KWWWWWWWWWWK..
+..KWKKKKKKWWWK..
+..KWWWWWWWWWWK..
+..KKKKKKKKKKKK..
+................
+................""",
+    # Knopf neu suchen
+    """................
+.DDDDDDDDDD.....
+.DWWWWWWWWK.....
+.DWbbbbbblK.....
+.DWbCbKKKKK.....
+.DWbbKCCWCCK....
+.DWbKCCWCCCCK...
+.DllKCWCCCCCK...
+.KKKKCCCCCCCK...
+...DKCCCCCCCK...
+.DDDDKCCCCCKK...
+.DWWWWKKKKKyyK..
+.DlllllllKKyyyK.
+.KKKKKKKKK.KyyK.
+............KK..
+................""",
+    # Knopf Hilfe
+    """................
+.....KKKKKK.....
+....KBBBBBBK....
+...KBBKKKBBBK...
+...KBBK.KBBBK...
+....KK..KBBBK...
+.......KBBBK....
+......KBBBK.....
+.....KBBBK......
+.....KBBK.......
+.....KKKK.......
+.....KBBK.......
+.....KBBK.......
+.....KKKK.......
+................
+................""",
+    # Ausrufezeichen (ueber dem Symbol)
+    """................
+................
+................
+................
+................
+................
+....KKK.........
+...KYYYK........
+..KYYKYYK.......
+..KYYKYYK.......
+..KYYKYYK.......
+..KYYYYYK.......
+..KYYKYYK.......
+...KYYYK........
+....KKK.........
+................""",
+]
+
+
+def devicons(path):
+    """16x16, 4 Bit je Punkt, unten zuerst (DIB); dazu die Maske"""
+    out = ['/* von tools/mkicons.py erzeugt */',
+           '#define NDEVICON %d' % len(DEVICONS),
+           'static const BYTE devicon[NDEVICON][128] = {']
+    mask = []
+    for n, art in enumerate(DEVICONS):
+        rows = art.split('\n')
+        if len(rows) != 16 or any(len(r) != 16 for r in rows):
+            sys.exit('mkicons.py: Symbol %d ist nicht 16x16' % n)
+        b, m = [], []
+        for r in reversed(rows):
+            v = [0 if c == '.' else KEY.index(c) for c in r]
+            b += [v[x] << 4 | v[x + 1] for x in range(0, 16, 2)]
+            m.append(sum(1 << (15 - x) for x, c in enumerate(r) if c == '.'))
+        out.append('{' + ','.join(map(str, b)) + '},')
+        mask.append('{' + ','.join('0x%04X' % x for x in m) + '},')
+    out += ['};', 'static const WORD deviconm[NDEVICON][16] = {'] + mask + ['};', '']
+    open(path, 'w').write('\n'.join(out))
 
 
 # ---- Zeichen von AT-DOS fuers Info-Fenster (gui/about.c), 64x64 ------------
@@ -660,6 +1351,7 @@ def main():
     os.makedirs(out, exist_ok=True)
     for name, f in ICONS.items():
         open(os.path.join(out, name + '.ICO'), 'wb').write(ico(f()))
+    devicons(os.path.join(out, 'devicons.h'))
     logo(os.path.join(out, 'atlogo.h'))
 
 

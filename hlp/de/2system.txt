@@ -1,0 +1,168 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+
+@thema PROGMAN Programme
+@stichwort Programm-Manager; Programme starten; Gruppen; Symbole; Ausführen; Herunterfahren
+„Programme“ ist das erste Fenster der Oberfläche. Seine Gruppen enthalten Symbole für Programme. Ein Doppelklick startet das Programm, mit der Tastatur wählen die Pfeiltasten und die Eingabetaste startet.
+
+* [[PM_NEU|Programme und Gruppen anlegen]]
+* [[PM_OPT|Autostart und Einstellungen]]
+
+== Tasten
+Eingabe :: Programm starten
+Strg+F6, Strg+Tab :: nächste Gruppe
+F7, F8 :: Programm in eine andere Gruppe verschieben, kopieren
+Entf :: Programm oder Gruppe aus der Liste nehmen. Die Datei bleibt.
+Alt+Eingabe :: Eigenschaften
+Umschalt+F5, Umschalt+F4 :: Gruppen überlappend, nebeneinander
+
+== Ein Programm ohne Symbol starten
+„Datei/Ausführen“ nimmt eine Befehlszeile, auch mit Pfad und Parametern. „Durchsuchen“ hilft beim Finden. Textprogramme öffnen sich in einem [[CONHOST|eigenen Fenster]].
+
+== Beenden
+„Datei/Oberfläche beenden“ schließt alle Programme und kehrt zur Befehlszeile zurück.
+
+@thema PM_NEU Programme und Gruppen anlegen
+@stichwort Eigenschaften, Programm; Tastenkombination; Arbeitsverzeichnis; GRP-Dateien
+„Datei/Neu“ legt eine Gruppe oder ein Programm an. Zu einem Programm gehören:
+
+Beschreibung :: Text unter dem Symbol
+Befehlszeile :: Programm mit Parametern, auch ein Dokument mit zugeordnetem Programm
+Arbeitsverzeichnis :: Verzeichnis, in dem das Programm startet
+Tastenkombination :: startet das Programm oder holt es nach vorn
+Als Symbol :: das Programm beginnt verkleinert
+Anderes Symbol :: Symbol aus einem Programm oder einer .ICO-Datei
+
+Mit Alt+Eingabe ändern Sie diese Angaben später.
+
+Gruppen von Windows 3.x lassen sich übernehmen: aus .GRP-Dateien oder aus einer PROGMAN.INI.
+
+@thema PM_OPT Autostart und Einstellungen
+@stichwort Autostart; Einstellungen speichern
+Programme in der Gruppe „Autostart“ starten zusammen mit der Oberfläche. Halten Sie dabei die Umschalttaste, bleiben sie dieses Mal aus.
+
+== Menü „Optionen“
+Symbol nach Programmstart :: das Fenster „Programme“ wird zum Symbol, sobald Sie etwas starten
+Einstellungen beim Beenden speichern :: merkt sich Lage und Größe der Fenster
+
+Halten Sie Umschalt und wählen „Datei/Oberfläche beenden“, wird die Lage sofort gespeichert, ohne zu beenden.
+
+@thema WINFILE Dateien
+@stichwort Datei-Manager; Verzeichnisse; Laufwerke; Ordner
+Links steht der Verzeichnisbaum, rechts der Inhalt des gewählten Verzeichnisses, oben die Laufwerke. Ein Klick auf ein Laufwerk wechselt dorthin, ein Doppelklick öffnet dafür ein neues Fenster.
+
+* [[WF_KOPIE|Kopieren, verschieben, löschen]]
+* [[WF_ANSICHT|Ansicht, Suchen und Auswahl]]
+* [[WF_DISK|Datenträger formatieren und benennen]]
+
+Ein Doppelklick auf eine Datei öffnet sie mit dem zugeordneten Programm. Welches das ist, legen Sie mit „Datei/Zuordnen“ fest.
+
+== Tasten
+Eingabe :: öffnen
+F2 :: umbenennen
+F5 :: Anzeige auffrischen
+F12 :: Datei im Editor öffnen
+Rücktaste :: übergeordnetes Verzeichnis
+Strg+Laufwerksbuchstabe :: Laufwerk wechseln
+Strg+G :: in ein Verzeichnis gehen
+Strg+K :: Befehlszeile in diesem Verzeichnis
+Umschalt+Strg+N :: Verzeichnis anlegen
+
+@thema WF_KOPIE Kopieren, verschieben, löschen
+@stichwort Kopieren, Dateien; Verschieben, Dateien; Löschen, Dateien; Ziehen und Ablegen
+Am einfachsten geht es mit der Maus: Ziehen Sie die markierten Dateien auf ein Verzeichnis, in ein anderes Fenster, auf ein Laufwerk oder auf ein Programm, das Dateien öffnet, etwa Notizen.
+
+Ohne Taste :: auf demselben Laufwerk verschieben, auf ein anderes kopieren
+Mit Strg :: immer kopieren
+Mit Alt oder Umschalt :: immer verschieben
+
+Mit der Tastatur: F7 verschiebt, F8 kopiert, Entf löscht. Strg+C, Strg+X und Strg+V gehen auch mit Dateien.
+
+Gelöschte Dateien sind weg, es gibt keinen Papierkorb. Welche Rückfragen kommen, stellen Sie unter „Optionen/Bestätigen“ ein.
+
+@thema WF_ANSICHT Ansicht, Suchen und Auswahl
+@stichwort Suchen, Dateien; Sortieren; Auswählen, Dateien
+Im Menü „Ansicht“ wählen Sie, ob nur Namen oder alle Angaben erscheinen, und die Reihenfolge nach Name, Typ, Größe oder Datum.
+
+== Mehrere Dateien auswählen
+Umschalt+Klick :: alles bis hierher
+Strg+Klick :: eine Datei dazu oder weg
+Strg+/ :: alles
+Strg+\ :: nichts
+
+„Datei/Dateien auswählen“ nimmt ein Muster wie *.TXT.
+
+== Suchen
+„Datei/Suchen“ (Strg+F) durchsucht ein Verzeichnis, auf Wunsch mit allen darunter. Die Funde stehen in einem eigenen Fenster und lassen sich dort wie andere Dateien öffnen und kopieren.
+
+@thema WF_DISK Datenträger formatieren und benennen
+@stichwort Formatieren, Diskette; Diskette kopieren; Datenträger benennen
+Das Menü „Datenträger“ kopiert, benennt und formatiert Disketten.
+
+Formatieren löscht alles auf dem Datenträger. Festplatten teilen Sie in der Befehlszeile mit CFDISK ein.
+
+@thema CONTROL Systemsteuerung
+@stichwort Einstellungen; Farben; Bildschirmschoner; Maus, einstellen; Drucker einrichten; Schriftarten, installieren; Netzwerk, einstellen; Auflösung
+Jedes Symbol öffnet einen Bereich. Die meisten Änderungen gelten sofort.
+
+== Aussehen
+Farben :: Farbschema oder einzelne Farben
+Anzeige :: Auflösung und Farbtiefe
+Desktop :: Hintergrundbild, Muster, Bildschirmschoner
+Cursor :: Mauszeiger
+Schriftarten :: Schriften ansehen, hinzufügen, entfernen
+
+== Eingabe und Land
+Maus :: Geschwindigkeit, Doppelklick, Tasten vertauschen
+Tastatur :: Verzögerung und Wiederholrate
+Datum/Uhrzeit :: Uhr des Rechners
+Ländereinst. :: Schreibweise von Datum, Zahlen und Währung
+
+== Geräte
+Drucker :: Standarddrucker und Anschluss
+Anschlüsse :: serielle Anschlüsse COM1 bis COM4
+Klang :: Lautstärke und Systemklänge
+
+== System
+System :: Angaben zum Rechner und zum Start
+Netzwerk :: Adresse, Rechnername, Anmeldung
+Konsole :: Schriftfarbe und Fenster der Textprogramme
+Dienste :: Programme, die beim Start im Hintergrund laufen
+
+Das Land und Einträge der CONFIG.SYS gelten erst nach einem Neustart. Module von Windows (.CPL) im Verzeichnis \DOS\SYSTEM erscheinen als weitere Symbole.
+
+@thema PRINTMAN Druck-Manager
+@stichwort Drucken, anhalten; Druckauftrag löschen; Warteschlange
+Der Druck-Manager zeigt für jeden Anschluss den Drucker und die wartenden Aufträge.
+
+Anhalten, Fortsetzen :: den Anschluss der markierten Zeile
+Löschen :: den markierten Auftrag
+
+Gedruckt wird auch, wenn der Druck-Manager nicht läuft. Welcher Drucker der Standard ist, stellen Sie in der [[CONTROL|Systemsteuerung]] ein.
+
+@thema TASKMGR Task-Manager
+@stichwort Programm hängt; Prozesse; Auslastung; Priorität
+Strg+Umschalt+Esc öffnet den Task-Manager aus jedem Programm der Oberfläche.
+
+Anwendungen :: Programme mit Fenster. „Keine Rückmeldung“ heißt: Das Programm hängt. „Task beenden“ schließt es, nicht gespeicherte Arbeit geht dabei verloren.
+Prozesse :: alles, was läuft, mit Rechenzeit und Speicher. Die rechte Maustaste ändert die Priorität.
+Leistung :: Auslastung von Prozessor und Speicher
+
+„Echtzeit“ kann den Rechner für andere Programme blockieren. Beenden Sie nur Prozesse, die Sie kennen.
+
+== Tasten
+Strg+Tab :: nächste Karte
+Eingabe :: zum Programm wechseln
+Entf :: beenden
+F5 :: auffrischen
+
+@thema CONHOST Befehlszeile und DOS-Programme
+@stichwort Befehlszeile; DOS-Programme; Vollbild; CMD; Konsole
+Textprogramme laufen in einem Fenster. Alt+Eingabe schaltet auf das ganze Bild und zurück.
+
+DOS-Programme laufen auf diesem Rechner immer im ganzen Bild, in der DOS-Box. Ihre Einstellungen stehen in der Datei DOSBOX.INI im Verzeichnis \DOS\MDOS.
+
+EXIT schließt die Befehlszeile und ihr Fenster, Strg+D in einer leeren Zeile ebenso. Schließen Sie das Fenster mit der Maus, wird das Programm darin beendet.
+
+HELP zeigt in der Befehlszeile die Befehle, HELP und ein Name die Hilfe zu einem Befehl.
+
+Markieren und Kopieren aus dem Fenster geht noch nicht.

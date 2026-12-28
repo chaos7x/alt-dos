@@ -1293,6 +1293,7 @@ static void run_app(const char *cmd)            /* Bereich als eigenes Programm 
 }
 
 #include "ctl_cpl.c"                    /* fremde Module (.CPL)           */
+#include "../include/athelp.h"
 
 static void open_app(short i)
 {
@@ -1527,7 +1528,9 @@ void main(void)
     GuiAppendMenu(mset, 0, ID_ENDE, "&Beenden");
     GuiAppendMenu(mb, MF_POPUP, mset, "&Einstellungen");
     m2 = GuiCreatePopupMenu();
-    GuiAppendMenu(m2, 0, ID_INFO, "&Info...");
+    GuiHelpMenu(m2, HLP_CONTROL, 1);
+    GuiAppendMenu(m2, MF_SEPARATOR, 0, 0);
+    GuiAppendMenu(m2, 0, ID_INFO, "I&nfo...");
     GuiAppendMenu(mb, MF_POPUP, m2, "&Hilfe");
     GuiRegisterClass("Systemsteuerung", mainproc, CS_DBLCLKS, 0, 0, 0);
     hmain = GuiCreateWindow(0, "Systemsteuerung", "Systemsteuerung",

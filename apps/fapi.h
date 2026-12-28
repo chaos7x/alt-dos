@@ -190,6 +190,7 @@ unsigned short fapi_call(unsigned short fn, unsigned short a1,
 #define DosPeekNmPipe(h, p)  fapi_call(FAPI_NPIPE, NPIPE_PEEK, (h), (unsigned short)(p))
 #define DosWaitNmPipe(nm, pms) fapi_call(FAPI_NPIPE, NPIPE_WAIT, (unsigned short)(nm), (unsigned short)(pms))
 #define DosTransactNmPipe(h, t) fapi_call(FAPI_NPIPE, NPIPE_TRANSACT, (h), (unsigned short)(t))
+#define DosQNmPipeState(h, s) fapi_call(FAPI_NPIPE, NPIPE_STATE, (h), (unsigned short)(s))
 #define DosCallNmPipe(nm, c) fapi_call(FAPI_NPIPE, NPIPE_CALL, (unsigned short)(nm), (unsigned short)(c))
 #define MouOpen()           F2(FAPI_MOUOPEN, 0, 0)
 #define DosClipPut(sel, off, n) fapi_call(FAPI_CLIPPUT, (sel), (unsigned short)(off), (n))

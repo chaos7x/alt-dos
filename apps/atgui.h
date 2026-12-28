@@ -99,6 +99,12 @@ typedef struct { POINT ptReserved, ptMaxSize, ptMaxPosition, ptMinTrackSize,
 #define WM_LBUTTONDBLCLK 0x0203
 #define WM_RBUTTONDOWN 0x0204
 #define WM_RBUTTONUP 0x0205
+#define WM_RBUTTONDBLCLK 0x0206
+#define WM_MBUTTONDOWN 0x0207
+#define WM_MBUTTONUP 0x0208
+#define WM_MOUSEWHEEL 0x020A            /* wp = 120 je Raste, > 0 hoch    */
+#define WM_CONTEXTMENU 0x007B           /* rechte Taste: wp = Fenster, lp =
+                                           Bildschirmpunkt                */
 #define WM_MDICREATE 0x0220
 #define WM_MDIDESTROY 0x0221
 #define WM_MDIACTIVATE 0x0222
@@ -168,14 +174,18 @@ typedef struct { POINT ptReserved, ptMaxSize, ptMaxPosition, ptMinTrackSize,
 #define LBS_OWNERDRAWFIXED 0x0010L
 #define LBS_HASSTRINGS 0x0040L
 #define LBS_EXTENDEDSEL 0x0800L
+#define LBS_USETABSTOPS 0x0080L
 #define LBS_STANDARD 0x00A00003L
+#define DS_3DLOOK 0x0004L          /* grauer Dialog: Felder vertieft */
 #define CBS_DROPDOWN 0x0002L
 #define CBS_DROPDOWNLIST 0x0003L
+#define CBS_AUTOHSCROLL 0x0040L
 #define BN_CLICKED 0
 #define EN_CHANGE 0x0300
 #define LBN_SELCHANGE 1
 #define LBN_DBLCLK 2
 #define LBN_SETFOCUS 4
+#define LB_SETTABSTOPS (WM_USER + 19)
 #define LB_GETTOPINDEX (WM_USER + 15)
 #define LB_SETTOPINDEX (WM_USER + 24)
 #define LB_FINDSTRING (WM_USER + 16)
@@ -185,6 +195,7 @@ typedef struct { POINT ptReserved, ptMaxSize, ptMaxPosition, ptMinTrackSize,
 #define CBN_DBLCLK 2
 #define CBN_CLOSEUP 8
 #define CBN_SELCHANGE 1
+#define CBN_EDITCHANGE 5
 #define BM_GETCHECK (WM_USER + 0)
 #define BM_SETCHECK (WM_USER + 1)
 #define EM_GETSEL (WM_USER + 0)
@@ -213,6 +224,7 @@ typedef struct { POINT ptReserved, ptMaxSize, ptMaxPosition, ptMinTrackSize,
 #define LB_GETCOUNT (WM_USER + 12)
 #define LB_SETITEMDATA (WM_USER + 27)
 #define LB_GETITEMDATA (WM_USER + 26)
+#define CB_LIMITTEXT (WM_USER + 1)
 #define CB_ADDSTRING (WM_USER + 3)
 #define CB_GETCURSEL (WM_USER + 7)
 #define CB_RESETCONTENT (WM_USER + 11)
@@ -349,6 +361,7 @@ typedef struct { POINT ptReserved, ptMaxSize, ptMaxPosition, ptMinTrackSize,
 #define SB_THUMBTRACK 5
 #define SB_TOP 6
 #define SB_BOTTOM 7
+#define SB_ENDSCROLL 8
 #define VK_ADD 0x6B
 #define VK_SUBTRACT 0x6D
 #define VK_BACK 0x08
@@ -564,6 +577,7 @@ void  GuiCheckMenuItem(HMENU m, WORD id, WORD fl);
 void  GuiEnableMenuItem(HMENU m, WORD id, WORD fl);
 void  GuiDrawMenuBar(HWND h);
 BOOL  GuiTrackPopupMenu(HMENU m, WORD fl, short x, short y, HWND h);
+BOOL  GuiContextMenu(HWND h, short pos, DWORD lp);  /* Untermenue pos der Leiste */
 
 /* ---- Symbole, Zeiger ------------------------------------------------- */
 HCURSOR GuiLoadCursor(WORD id);
@@ -580,6 +594,34 @@ WORD  GuiExecDir(const char *cmd, WORD show, const char *dir);
 #ifndef WM_HOTKEY
 #define WM_HOTKEY 0x0312
 #endif
+
+/* ---- Eingaben aufzeichnen und abspielen (6.8, Makrorecorder) ----------
+   Aufgezeichnet wird, was Maus und Tastatur an die Fenster der Oberflaeche
+   schicken, ausser an das eigene Programm. Beides meldet sich mit
+   WM_JOURNAL (wp = JN_*) beim Fenster h. */
+typedef struct {
+    WORD  msg;                          /* WM_MOUSEMOVE..WM_MBUTTONUP, WM_KEYDOWN */
+    WORD  pl, ph;                       /* Maus: Stelle auf dem Bildschirm */
+    DWORD t;                            /* ms: Zeitpunkt; Abspielen: Pause davor */
+    WORD  k;                            /* Taste wie KbdCharIn; Maus: Tasten */
+    WORD  sh;                           /* KBDSHIFT_*, GJE_REL            */
+    HWND  top;                          /* Hauptfenster                   */
+    short ox, oy;                       /* dessen linke obere Ecke        */
+} GUIJOURNAL;
+#define GJE_REL    0x8000               /* Abspielen: pl/ph ab der Ecke von top */
+#define WM_JOURNAL 0x0313
+#define JN_DATA    1                    /* Aufgezeichnetes abholen        */
+#define JN_STOP    2                    /* Strg+Untbr beim Aufzeichnen    */
+#define JN_EMPTY   3                    /* alles abgespielt: mehr geben oder aufhoeren */
+#define JN_BREAK   4                    /* Strg+Untbr: abgebrochen        */
+BOOL  GuiJournalRecord(HWND h);         /* beginnen; 0 = beenden          */
+WORD  GuiJournalRead(GUIJOURNAL *ev, WORD n);           /* -> Anzahl      */
+/* n Ereignisse anhaengen (bis 128 warten) -> angenommen; n = 0: aufhoeren */
+WORD  GuiJournalPlay(HWND h, const GUIJOURNAL *ev, WORD n);
+/* Fenster beschreiben (Programm, Klasse, Titel, je mit 0; n ab 60, 124
+   reichen) -> Laenge; so ein Fenster suchen und nach vorn holen -> Fenster */
+WORD  GuiJournalWindow(HWND h, char *b, WORD n);
+HWND  GuiJournalFind(const char *b, WORD n);
 void  GuiDrawIcon(HDC dc, short x, short y, HICON i);
 void  GuiDestroyIcon(HICON i);
 
@@ -626,6 +668,14 @@ WORD  GuiGetTextPart(HWND h, WORD off, char *buf, WORD n);
 BOOL  GuiTaskInfo(WORD i, void *g);     /* struct gtask (guiproto.h) */
 BOOL  GuiEndTask(WORD i, BOOL hart);
 void  GuiGetCharWidth(HDC dc, WORD first, WORD last, short *buf);
+/* Dateien aus dem Datei-Manager annehmen: GuiDropAccept einmal nach dem
+   Anlegen, dann holt GuiDropGet zu WM_DROPFILES (wParam) die Namen
+   (Codepage, je mit 0, am Ende eine 0) -> Zahl. GuiDropFiles legt n Byte
+   solcher Namen auf das Fenster unter dem Zeiger, n = 0 fragt nur -> 1 */
+#define WM_DROPFILES 0x0233
+void  GuiDropAccept(HWND h, BOOL on);
+BOOL  GuiDropFiles(const char *names, WORD n);
+WORD  GuiDropGet(WORD hdrop, char *buf, WORD n);
 BOOL  GuiHelpReq(void *buf, WORD n);      /* @INTERN Auftrag von WinHelp() */
 short GuiSetDIBitsToDevice(HDC dc, short x, short y, short w, short h, short xs, short ys,
                            WORD start, WORD n, const void __far *bits, WORD nbits,
@@ -671,6 +721,33 @@ WORD  GuiRegisterClipboardFormat(const char *name);
 HWND  GuiGetClipboardOwner(void);
 HWND  GuiSetClipboardViewer(HWND h);            /* -> naechster der Kette */
 BOOL  GuiChangeClipboardChain(HWND h, HWND next);
+
+/* ---- Schriften (guifont.c, mit einbinden) ------------------------------ */
+/* alle Schriftfamilien: je Familie ein Byte Art (GFL_*, nie 0), Name, 0; am
+   Ende eine 0 -> Anzahl. 4 KB reichen fuer gut 200 Schriften */
+#define GFL_TRUETYPE 0x01               /* frei skalierbar                */
+#define GFL_SYMBOL   0x02
+#define GFL_FIXED    0x04               /* feste Breite                   */
+#define GFL_OEM      0x08               /* Codepage der DOS-Programme     */
+WORD  GuiFontList(char *buf, WORD n);
+/* Schriftdialog: lf Vorgabe und Ergebnis (Hoehe negativ, 96 je Zoll) -> 1 = OK.
+   color (oder 0): mit Unterstreichen, Durchstreichen und Farbe */
+BOOL  GuiChooseFont(HWND owner, LOGFONT *lf, DWORD *color);
+
+/* ---- Hilfe (guihelp.c, mit einbinden) ---------------------------------- */
+#define HELP_CONTEXT  0x0001            /* data = Nummer des Themas       */
+#define HELP_QUIT     0x0002            /* Hilfe wird nicht mehr gebraucht */
+#define HELP_CONTENTS 0x0003
+#define HELP_PARTIALKEY 0x0105          /* Stichwortliste, data 0         */
+/* Hilfedatei (.HLP) in WINHELP.EXE zeigen, wie WinHelp() von Windows */
+BOOL  GuiWinHelp(HWND h, const char *file, WORD cmd, DWORD data);
+/* Programme von AT-DOS: Themen aus include/athelp.h. GuiHelpMenu haengt
+   "Inhalt" an das Menue, mit f1 gilt auch die Taste; GuiHelpKey nur F1.
+   Ein Knopf mit GUI_IDHELP oeffnet dasselbe Thema */
+#define GUI_IDHELP    0x7FF1
+BOOL  GuiHelp(HWND h, WORD topic);              /* @INTERN */
+void  GuiHelpMenu(HMENU m, WORD topic, BOOL f1); /* @INTERN */
+void  GuiHelpKey(WORD topic);                   /* @INTERN */
 
 /* Text abfragen: buf ist Vorgabe und Ergebnis (ANSI), 1 = OK */
 BOOL  GuiInputBox(HWND owner, const char *title, const char *label, char *buf, short n);

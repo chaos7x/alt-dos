@@ -22,6 +22,7 @@
 #include "util.h"
 #include "../include/guiproto.h"
 #include "polcli.h"
+#include "../include/athelp.h"
 
 #define NP      96                      /* Plaetze im Kernel (NTASK)      */
 #define NA      24                      /* Tasks der Oberflaeche          */
@@ -1068,7 +1069,9 @@ static HMENU make_menu(void)
     mspeed = m;
     GuiAppendMenu(bar, MF_POPUP, m, "&Ansicht");
     m = GuiCreatePopupMenu();
-    GuiAppendMenu(m, MF_STRING, ID_INFO, "&Info...");
+    GuiHelpMenu(m, HLP_TASKMGR, 1);
+    GuiAppendMenu(m, MF_SEPARATOR, 0, 0);
+    GuiAppendMenu(m, MF_STRING, ID_INFO, "I&nfo...");
     GuiAppendMenu(bar, MF_POPUP, m, "&Hilfe");
     return bar;
 }

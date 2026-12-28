@@ -16,6 +16,7 @@
 #include "fapi.h"
 #include "util.h"
 #include "atgui.h"
+#include "../include/athelp.h"
 #include "hlpfile.h"
 
 #define WM_HLPREQ   (WM_USER + 0x0700)
@@ -2475,6 +2476,7 @@ static struct view *vof(HWND h)
     return &vw[V_TXT];
 }
 
+static HMENU hctx;                      /* rechte Taste                   */
 static long viewproc(HWND h, WORD m, WORD wp, DWORD lp)
 {
     struct view *v = vof(h);
@@ -2546,6 +2548,12 @@ static long viewproc(HWND h, WORD m, WORD wp, DWORD lp)
             return 0;
         }
         key_nav(v, wp);
+        return 0;
+    case WM_CONTEXTMENU:
+        if (v != &vw[V_POP]) {
+            GuiEnableMenuItem(hctx, ID_ZURUECK, GuiIsWindowEnabled(hbtn[2]) ? MF_ENABLED : MF_GRAYED);
+            GuiTrackPopupMenu(hctx, 2, LOWORD(lp), HIWORD(lp), hmain);
+        }
         return 0;
     case WM_KILLFOCUS:
         if (v == &vw[V_POP])
@@ -2820,21 +2828,11 @@ static long mainproc(HWND h, WORD m, WORD wp, DWORD lp)
         case ID_NEXT:
             if (next_off != HLP_NONE && next_off != 0xFFFF) show_off(next_off, 1);
             return 0;
-        case ID_HHILFE: {
-            static char f[128];
-            GuiGetWindowsDirectory(f, sizeof(f));
-            scat(f, "\\WINHELP.HLP", sizeof(f));
-            if (exists_ansi(f) || exists_ansi("WINHELP.HLP")) {
+        case ID_HHILFE:                         /* unsere eigene, F1      */
+            if (hlp_isopen())
                 push_back();
-                if (open_file(exists_ansi(f) ? f : "WINHELP.HLP", 0))
-                    show_contents(0);
-            } else
-                GuiMessageBox(h, "Die Hilfe zur Hilfe (WINHELP.HLP) ist nicht installiert.\n"
-                              "Sie liegt Windows 3.1 bei; kopieren Sie sie in das Verzeichnis "
-                              "der Oberfl\xE4" "che, um sie hier zu lesen.", "Hilfe",
-                              MB_OK | MB_ICONINFORMATION);
+            GuiHelp(h, HLP_WINHELP);
             return 0;
-        }
         case ID_INFO:
             GuiMessageBox(h, "Hilfe - zeigt Hilfedateien von Windows 3.x (.HLP)\n\n"
                           "Teil der AT-DOS-Oberfl\xE4" "che.",
@@ -2918,6 +2916,11 @@ void main(void)
     GuiAppendMenu(m1, MF_STRING, ID_ENDE, "&Beenden");
     m2 = GuiCreatePopupMenu();
     GuiAppendMenu(m2, MF_STRING, ID_KOPIEREN, "&Kopieren\tStrg+C");
+    hctx = GuiCreatePopupMenu();
+    GuiAppendMenu(hctx, MF_STRING, ID_ZURUECK, "&Zur\xFC" "ck");
+    GuiAppendMenu(hctx, MF_SEPARATOR, 0, 0);
+    GuiAppendMenu(hctx, MF_STRING, ID_KOPIEREN, "&Kopieren\tStrg+C");
+    GuiAppendMenu(hctx, MF_STRING, ID_DRUCKEN, "Thema &drucken");
     m4 = GuiCreatePopupMenu();
     GuiAppendMenu(m4, MF_STRING, ID_HHILFE, "Hilfe &benutzen");
     GuiAppendMenu(m4, MF_SEPARATOR, 0, 0);

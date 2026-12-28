@@ -9,6 +9,8 @@
  *   F5 Kopieren  F6 Verschieben/Umbenennen  F7 Verzeichnis  F8 Loeschen
  *   Alt+F1/F2  Laufwerk links/rechts    Strg+O Bildschirm der Sitzung
  *   Strg+R     neu einlesen             F10/Esc (leere Zeile) Ende
+ *   F9, Alt    Menueleiste (6.8)        Strg+F3-F7  sortieren
+ *   Strg+U     Fenster tauschen
  *   Alt+.      versteckte und System-Dateien zeigen an/aus (ab Werk an,
  *              wie mc)
  *
@@ -16,6 +18,10 @@
  * Verzeichnis des aktiven Fensters (CD wechselt das Fenster). Maus: Klick
  * waehlt, zweiter Klick oeffnet, rechte Taste markiert, Klick auf die
  * Tastenleiste loest die Taste aus. Lange Namen (FX_FLAG_LONGNAMES).
+ *
+ * Eingehaengte Laufwerke (MOUNT=, JOIN): Loeschen und Verschieben lassen
+ * sie stehen, Kopieren fragt. Links (ext2/ext3): Kopieren legt den Link
+ * neu an, Loeschen entfernt nur ihn.
  */
 #include <i86.h>
 #include "fapi.h"
@@ -23,6 +29,16 @@
 #include "mnt.h"
 #define CTRY_MIN
 #include "country.h"
+#ifndef LNKC_SYM                        /* 5.x: kein Dateisystem mit Links */
+#define LNKC_HARD 1
+#define LNKC_SYM  2
+#define DIRA_LINK 0
+static unsigned lnk_err = FAPI_ERROR;   /* Variable: sonst W201 (-we)      */
+#define DosLinkCaps(d)    lnk_err
+#define DosReadLink(f, p) lnk_err
+#define DosSymLink(z, n)  lnk_err
+#define DosHardLink(a, n) lnk_err
+#endif
 
 #define A_PANEL     0x1B            /* hellcyan auf blau               */
 #define A_DIR       0x1F            /* Verzeichnisse weiss             */
@@ -34,7 +50,12 @@
 #define A_KEYTXT    0x30
 #define A_CMD       0x07
 #define A_DLG       0x70
+#define A_DLGHOT    0x74            /* Kennbuchstabe im Dialog, rot    */
 #define A_FIELD     0x07
+#define A_BAR       0x30            /* Menueleiste und Menues          */
+#define A_BARSEL    0x0F
+#define A_HOT       0x3E            /* Kennbuchstabe                   */
+#define A_HOTSEL    0x0E
 
 #define K_UP        0x48
 #define K_DOWN      0x50
@@ -58,6 +79,10 @@
 #define NENT        350
 #define POOL        8000
 
+#define E_MNT       0x80            /* ent.attr: hier ist ein Laufwerk eingehaengt */
+
+enum { S_NAME, S_EXT, S_TIME, S_SIZE, S_NONE };     /* Sortierung (Strg+F3-F7) */
+
 struct ent {
     unsigned       off;             /* Name im Pool                    */
     unsigned char  attr, mark;
@@ -69,7 +94,7 @@ struct panel {
     char          dir[FAPI_PATHLEN];    /* "C:\DOS", Stamm "C:\"        */
     struct ent    e[NENT];
     char          pool[POOL];
-    unsigned      n, pool_n, cur, top, nmark;
+    unsigned      n, pool_n, cur, top, nmark, sort;
     unsigned long mbytes;
 };
 
@@ -88,7 +113,9 @@ static unsigned char mprev;
 static volatile int shut_req;
 
 #define NAME(p, i)  ((p)->pool + (p)->e[i].off)
-#define PROWS()     (R - 7)         /* Eintragszeilen je Fenster        */
+#define PTOP        1               /* Fenster unter der Menueleiste    */
+#define PROWS()     (R - 7 - PTOP)  /* Eintragszeilen je Fenster        */
+#define DOTDOT(s)   ((s)[0] == '.' && (s)[1] == '.' && !(s)[2])
 
 /* ---- Bildschirm: logischer Puffer wie in EDIT ------------------------ */
 static void put(int r, int c, const char *s, unsigned char a, int w)
@@ -152,11 +179,18 @@ static void fmt2(unsigned v, char *o)
 }
 
 /* ---- Tasten und Maus ------------------------------------------------- */
+static int mdrag;                       /* auch Bewegung mit gedrueckter Taste */
+static int wheel_n;                     /* Mausrad: Zeilen, die noch fehlen */
 static unsigned getkey(void)
 {
     unsigned k;
     show();
     for (;;) {
+        if (wheel_n) {                  /* je Zeile ein Pfeil           */
+            k = wheel_n < 0 ? K_UP << 8 : K_DOWN << 8;
+            wheel_n += wheel_n < 0 ? 1 : -1;
+            return k;
+        }
         if (shut_req)
             DosExit(0);                 /* nichts zu sichern            */
         if (!mouse || KbdPeek()) {
@@ -166,7 +200,8 @@ static unsigned getkey(void)
             continue;
         }
         if (MouReadEvent(&mev, 0) == 0) {
-            if (mev.buttons != mprev)
+            wheel_n += mev.wheel * 3;
+            if (mev.buttons != mprev || (mdrag && (mev.buttons & MOU_LEFT)))
                 return K_MOUSE;
             continue;
         }
@@ -181,19 +216,47 @@ static void on_signal(unsigned sig)
 }
 
 /* ---- Verzeichnis einlesen -------------------------------------------- */
+static const char *ext_of(const char *s)
+{
+    const char *e = "";
+    for (; *s; s++)
+        if (*s == '.')
+            e = s + 1;
+    return e;
+}
+
+static int txt_cmp(const char *x, const char *y)
+{
+    while (*x && up(*x) == up(*y))
+        x++, y++;
+    return (int)(unsigned char)up(*x) - (int)(unsigned char)up(*y);
+}
+
 static int ent_less(struct panel *p, unsigned a, unsigned b)
 {
     const char *x = NAME(p, a), *y = NAME(p, b);
+    const struct ent *u = &p->e[a], *v = &p->e[b];
+    int c;
     unsigned da = (p->e[a].attr & 0x10) != 0, db = (p->e[b].attr & 0x10) != 0;
-    if (x[0] == '.' && x[1] == '.' && !x[2])
+    if (DOTDOT(x))
         return 1;
-    if (y[0] == '.' && y[1] == '.' && !y[2])
+    if (DOTDOT(y))
         return 0;
+    if (p->sort == S_NONE)              /* Reihenfolge des Verzeichnisses */
+        return u->off < v->off;
     if (da != db)
         return da > db;
-    while (*x && up(*x) == up(*y))
-        x++, y++;
-    return (unsigned char)up(*x) < (unsigned char)up(*y);
+    if (p->sort == S_EXT && (c = txt_cmp(ext_of(x), ext_of(y))) != 0)
+        return c < 0;
+    if (p->sort == S_TIME) {            /* neueste zuerst               */
+        if (u->date != v->date)
+            return u->date > v->date;
+        if (u->time != v->time)
+            return u->time > v->time;
+    }
+    if (p->sort == S_SIZE && u->size != v->size)
+        return u->size > v->size;       /* groesste zuerst              */
+    return txt_cmp(x, y) < 0;
 }
 
 static void ent_swap(struct panel *p, unsigned a, unsigned b)
@@ -224,11 +287,44 @@ static void ent_add(struct panel *p, const char *name, struct fapi_dirent *d)
     e->time = d ? d->time : 0;
 }
 
+static void sort_panel(struct panel *p)
+{
+    unsigned i, j, gap;
+    for (gap = p->n / 2; gap; gap /= 2)         /* Shellsort            */
+        for (i = gap; i < p->n; i++)
+            for (j = i; j >= gap && ent_less(p, j, j - gap); j -= gap)
+                ent_swap(p, j, j - gap);
+}
+
+/* ---- eingehaengte Laufwerke (MOUNT=, JOIN), mnt.c ---- */
+static char mpath[FAPI_PATHLEN];
+
+/* Eintraege kennzeichnen, an denen ein Laufwerk haengt */
+static void mark_mounts(struct panel *p)
+{
+    static char rp[FAPI_PATHLEN];
+    unsigned i, k, n;
+    real_path(p->dir, rp);
+    n = slen(rp);
+    if (n && rp[n - 1] == '\\')
+        n--;
+    for (i = 0; i < NMNT; i++) {
+        if (DosQJoin(i, mpath) || slen(mpath) <= n || mpath[n] != '\\')
+            continue;
+        for (k = 0; k < n && up(mpath[k]) == up(rp[k]); k++)
+            ;
+        if (k == n)
+            for (k = 0; k < p->n; k++)
+                if (same(NAME(p, k), mpath + n + 1))
+                    p->e[k].attr |= E_MNT;
+    }
+}
+
 /* einlesen; keep: Name, auf den der Balken soll (0 = Position halten) */
 static void read_panel(struct panel *p, const char *keep)
 {
     static struct fapi_dirent d;
-    unsigned i, j, gap, old = p->cur;
+    unsigned i, old = p->cur;
 
     p->n = p->pool_n = p->nmark = 0;
     p->mbytes = 0;
@@ -241,10 +337,8 @@ static void read_panel(struct panel *p, const char *keep)
             continue;
         ent_add(p, d.name, &d);
     }
-    for (gap = p->n / 2; gap; gap /= 2)         /* Shellsort            */
-        for (i = gap; i < p->n; i++)
-            for (j = i; j >= gap && ent_less(p, j, j - gap); j -= gap)
-                ent_swap(p, j, j - gap);
+    mark_mounts(p);
+    sort_panel(p);
     p->cur = old < p->n ? old : (p->n ? p->n - 1 : 0);
     if (keep && keep[0])
         for (i = 0; i < p->n; i++)
@@ -295,8 +389,10 @@ static void frame_line(int r, int x, char l, char m, char j, char rr, unsigned c
     put(r, x, line, a, 40);
 }
 
-/* Name in die 13er-Spalte: 8.3 als "NAME     EXT", lang gekuerzt */
-static void name_col(char *o, const char *nm, int isdir)
+/* Name in die 13er-Spalte: 8.3 als "NAME     EXT", lang gekuerzt.
+   Versteckt oder System: Raster zwischen Name und Endung wie im Norton
+   Commander, bei langen Namen dahinter */
+static void name_col(char *o, const char *nm, int hid)
 {
     unsigned i, l = slen(nm), dot = 0xFFFF;
     for (i = 0; i < 13; i++)
@@ -305,14 +401,18 @@ static void name_col(char *o, const char *nm, int isdir)
     for (i = 0; i < l; i++)
         if (nm[i] == '.')
             dot = i;
-    (void)isdir;
     if (nm[0] == '.' || l > 12 || (dot == 0xFFFF ? l > 8 : (dot > 8 || l - dot - 1 > 3))) {
-        for (i = 0; i < l && i < 13; i++)
+        unsigned w = hid ? 12 : 13;
+        for (i = 0; i < l && i < w; i++)
             o[i] = nm[i];
-        if (l > 13)
-            o[12] = '\xAF';
+        if (l > w)
+            o[w - 1] = '\xAF';
+        if (hid)
+            o[12] = '\xB0';
         return;
     }
+    if (hid)
+        o[8] = '\xB0';
     for (i = 0; i < l && i < (dot == 0xFFFF ? l : dot); i++)
         o[i] = nm[i];
     if (dot != 0xFFFF)
@@ -352,6 +452,20 @@ static void date_time(const struct ent *e, char *d, char *t)
     t[3] = nb[0]; t[4] = nb[1]; t[5] = 0;
 }
 
+/* Spalte Groesse: Zahl oder was der Eintrag ist */
+static void size_col(struct panel *p, unsigned i, char *o)
+{
+    unsigned char a = p->e[i].attr;
+    if (a & E_MNT)
+        scopy(o, "\x10LAUFW\x11", 16);
+    else if (a & DIRA_LINK)
+        scopy(o, "\x10LINK\x11", 16);
+    else if (a & 0x10)
+        scopy(o, DOTDOT(NAME(p, i)) ? "\x10HOCH\x11" : "\x10VERZ\x11", 16);
+    else
+        plain_num(p->e[i].size, o);
+}
+
 static void draw_panel(int k)
 {
     struct panel *p = &pn[k];
@@ -367,7 +481,7 @@ static void draw_panel(int k)
         p->top = p->cur - rows + 1;
     /* oben: Rahmen mit Pfad in der Mitte */
     k437 = cp437();
-    frame_line(0, x, '\xC9', '\xCD', k437 ? '\xD1' : '\xCB', '\xBB', A_PANEL);
+    frame_line(PTOP, x, '\xC9', '\xCD', k437 ? '\xD1' : '\xCB', '\xBB', A_PANEL);
     n = slen(p->dir);
     if (n > 34) {
         scopy(tmp, "...", sizeof(tmp));
@@ -375,18 +489,22 @@ static void draw_panel(int k)
     } else
         scopy(tmp, p->dir, sizeof(tmp));
     n = slen(tmp);
-    putch(0, x + 20 - (int)n / 2 - 1, ' ', k == act ? A_CUR : A_PANEL);
-    put(0, x + 20 - (int)n / 2, tmp, k == act ? A_CUR : A_PANEL, (int)n);
-    putch(0, x + 20 - (int)n / 2 + (int)n, ' ', k == act ? A_CUR : A_PANEL);
+    putch(PTOP, x + 20 - (int)n / 2 - 1, ' ', k == act ? A_CUR : A_PANEL);
+    put(PTOP, x + 20 - (int)n / 2, tmp, k == act ? A_CUR : A_PANEL, (int)n);
+    putch(PTOP, x + 20 - (int)n / 2 + (int)n, ' ', k == act ? A_CUR : A_PANEL);
     /* Spaltenkoepfe */
-    frame_line(1, x, '\xBA', ' ', '\xB3', '\xBA', A_PANEL);
-    put(1, x + 5, "Name", A_HEAD, 4);
-    put(1, x + 17, "Gr\x94\xE1" "e", A_HEAD, 5);
-    put(1, x + 26, "Datum", A_HEAD, 5);
-    put(1, x + 35, "Zeit", A_HEAD, 4);
+    frame_line(PTOP + 1, x, '\xBA', ' ', '\xB3', '\xBA', A_PANEL);
+    put(PTOP + 1, x + 5, "Name", A_HEAD, 4);
+    put(PTOP + 1, x + 17, "Gr\x94\xE1" "e", A_HEAD, 5);
+    put(PTOP + 1, x + 26, "Datum", A_HEAD, 5);
+    put(PTOP + 1, x + 35, "Zeit", A_HEAD, 4);
+    if (p->sort != S_NONE) {            /* Pfeil an der Sortierung       */
+        static const unsigned char sc[4] = { 4, 10, 25, 16 };
+        putch(PTOP + 1, x + sc[p->sort], '\x19', A_HEAD);
+    }
     for (r = 0; r < (int)rows; r++) {
         idx = p->top + r;
-        frame_line(2 + r, x, '\xBA', ' ', '\xB3', '\xBA', A_PANEL);
+        frame_line(PTOP + 2 + r, x, '\xBA', ' ', '\xB3', '\xBA', A_PANEL);
         if (idx >= p->n)
             continue;
         e = &p->e[idx];
@@ -394,34 +512,31 @@ static void draw_panel(int k)
         as = A_PANEL;                   /* Striche bleiben cyan          */
         if (k == act && idx == p->cur)
             a = as = e->mark ? A_CURMARK : A_CUR;
-        name_col(nm13, NAME(p, idx), (e->attr & 0x10) != 0);
-        put(2 + r, x + 1, nm13, a, 13);
-        if (e->attr & 0x10)
-            scopy(nb, NAME(p, idx)[0] == '.' ? "\x10HOCH\x11" : "\x10VERZ\x11", sizeof(nb));
-        else
-            plain_num(e->size, nb);
+        name_col(nm13, NAME(p, idx), (e->attr & 0x06) && !DOTDOT(NAME(p, idx)));
+        put(PTOP + 2 + r, x + 1, nm13, a, 13);
+        size_col(p, idx, nb);
         n = slen(nb);
         for (i = 0; i < 9; i++)
             line[i] = ' ';
         for (i = 0; i < (int)n && i < 9; i++)
             line[9 - n + i] = nb[i];
         line[9] = 0;
-        putch(2 + r, x + C_S1, '\xB3', as);
-        put(2 + r, x + C_S1 + 1, line, a, 9);
-        putch(2 + r, x + C_S2, '\xB3', as);
+        putch(PTOP + 2 + r, x + C_S1, '\xB3', as);
+        put(PTOP + 2 + r, x + C_S1 + 1, line, a, 9);
+        putch(PTOP + 2 + r, x + C_S2, '\xB3', as);
         if (e->date) {
             date_time(e, db, tb);
-            put(2 + r, x + C_S2 + 1, db, a, 8);
-            putch(2 + r, x + C_S3, '\xB3', as);
-            put(2 + r, x + C_S3 + 1, tb, a, 5);
+            put(PTOP + 2 + r, x + C_S2 + 1, db, a, 8);
+            putch(PTOP + 2 + r, x + C_S3, '\xB3', as);
+            put(PTOP + 2 + r, x + C_S3 + 1, tb, a, 5);
         } else {
-            put(2 + r, x + C_S2 + 1, "", a, 8);
-            putch(2 + r, x + C_S3, '\xB3', as);
-            put(2 + r, x + C_S3 + 1, "", a, 5);
+            put(PTOP + 2 + r, x + C_S2 + 1, "", a, 8);
+            putch(PTOP + 2 + r, x + C_S3, '\xB3', as);
+            put(PTOP + 2 + r, x + C_S3 + 1, "", a, 5);
         }
     }
     /* Trennlinie und Kurzanzeige */
-    frame_line(2 + rows, x, k437 ? '\xC7' : '\xCC', '\xC4', '\xC1',
+    frame_line(PTOP + 2 + rows, x, k437 ? '\xC7' : '\xCC', '\xC4', '\xC1',
                k437 ? '\xB6' : '\xB9', A_PANEL);
     for (i = 0; i < 38; i++)
         line[i] = ' ';
@@ -434,36 +549,47 @@ static void draw_panel(int k)
         scat(line, nb, sizeof(line));
         scat(line, p->nmark == 1 ? " markierten Datei" : " markierten Dateien", sizeof(line));
         n = slen(line);
-        frame_line(3 + rows, x, '\xBA', ' ', 0, '\xBA', A_PANEL);
-        put(3 + rows, x + 1 + (n < 38 ? (38 - (int)n) / 2 : 0), line, A_MARK, (int)n);
+        frame_line(PTOP + 3 + rows, x, '\xBA', ' ', 0, '\xBA', A_PANEL);
+        put(PTOP + 3 + rows, x + 1 + (n < 38 ? (38 - (int)n) / 2 : 0), line, A_MARK, (int)n);
     } else {
-        frame_line(3 + rows, x, '\xBA', ' ', 0, '\xBA', A_PANEL);
+        frame_line(PTOP + 3 + rows, x, '\xBA', ' ', 0, '\xBA', A_PANEL);
         if (p->n) {
             e = &p->e[p->cur];
             for (i = 0; NAME(p, p->cur)[i] && i < 18; i++)
                 line[i] = NAME(p, p->cur)[i];
             if (slen(NAME(p, p->cur)) > 18)
                 line[17] = '\xAF';
-            if (e->attr & 0x10)
-                scopy(nb, NAME(p, p->cur)[0] == '.' ? "\x10HOCH\x11" : "\x10VERZ\x11", sizeof(nb));
-            else
-                plain_num(e->size, nb);
+            size_col(p, p->cur, nb);
             n = slen(nb);
+            if (e->attr & DIRA_LINK) {  /* wohin er zeigt                */
+                join(tmp2, p->dir, NAME(p, p->cur), sizeof(tmp2));
+                if (DosReadLink(tmp2, mpath) == 0) {
+                    scopy(line, NAME(p, p->cur), 24);
+                    scat(line, " \x1A ", sizeof(line));
+                    n = slen(line);
+                    scopy(line + n, mpath, 39 - n);
+                    if (slen(mpath) > 38 - n)
+                        line[37] = '\xAF';
+                    put(PTOP + 3 + rows, x + 1, line, A_PANEL, 38);
+                    goto unten;
+                }
+            }
             for (i = 0; i < (int)n && i < 9; i++)
                 line[18 + 9 - n + i] = nb[i];
-            put(3 + rows, x + 1, line, A_PANEL, 27);
+            put(PTOP + 3 + rows, x + 1, line, A_PANEL, 27);
             if (e->date) {
                 date_time(e, db, tb);
-                put(3 + rows, x + 29, db, A_PANEL, 8);
+                put(PTOP + 3 + rows, x + 29, db, A_PANEL, 8);
             }
         }
     }
-    frame_line(4 + rows, x, '\xC8', '\xCD', 0, '\xBC', A_PANEL);
+unten:
+    frame_line(PTOP + 4 + rows, x, '\xC8', '\xCD', 0, '\xBC', A_PANEL);
 }
 
 static const char *const fkey[10] = {
     "Hilfe", "", "Zeigen", "Bearb.", "Kopie", "UmbVer", "MkDir",
-    "L\x94sch.", "", "Ende" };
+    "L\x94sch.", "Men\x81", "Ende" };
 
 static void draw_cmd(void)
 {
@@ -483,10 +609,13 @@ static void draw_cmd(void)
     VioSetCurPos(R - 2, (int)(n - off < 80 ? n - off : 79));
 }
 
+static void draw_bar(int active);
+
 static void draw_all(void)
 {
     int i;
     static char nb[3];
+    draw_bar(-1);
     draw_panel(0);
     draw_panel(1);
     for (i = 0; i < 10; i++) {          /* Ziffer weiss auf schwarz,     */
@@ -591,7 +720,7 @@ static int button_hit(void)
 /* Meldung mit Ja/Nein; -> 1 ja, 0 nein; ok_only: nur OK */
 static int ask(const char *title, const char *l1, const char *l2, int ok_only)
 {
-    static const char *const yn[2] = { "Ja", "Nein" };
+    static const char *const yn[2] = { "Ja\0", "Nein" };
     static const char *const ok[1] = { "OK" };
     unsigned k;
     int r = (int)R / 2 - 3, b;
@@ -783,17 +912,19 @@ static void set_mark(struct panel *p, unsigned i, int m)
 {
     struct ent *e = &p->e[i];
     const char *nm = NAME(p, i);
-    if (nm[0] == '.' && nm[1] == '.' && !nm[2])
+    if (DOTDOT(nm))
         return;
     if (e->mark == (unsigned char)m)
         return;
     e->mark = (unsigned char)m;
     if (m) {
         p->nmark++;
-        p->mbytes += e->size;
+        if (!(e->attr & DIRA_LINK))
+            p->mbytes += e->size;
     } else {
         p->nmark--;
-        p->mbytes -= e->size;
+        if (!(e->attr & DIRA_LINK))
+            p->mbytes -= e->size;
     }
 }
 
@@ -812,7 +943,7 @@ static int confirm_over(const char *dst)
         return 1;
     DosClose(h);
     {
-        static const char *const ja[4] = { "Ja", "Nein", "Alle", "Abbrechen" };
+        static const char *const ja[4] = { "Ja\0", "Nein", "Alle", "Abbrechen" };
         int r = (int)R / 2 - 3, b;
         unsigned k;
         box(r, 7, "Datei existiert");
@@ -856,9 +987,36 @@ static void dst_of(const char *src, char *o)
     }
 }
 
+static int skip_mnt;                    /* eingehaengte Laufwerke auslassen */
+
+/* symbolischer Link: am Ziel mit demselben Text neu anlegen; kann das
+   Dateisystem dort keine, den Inhalt der Datei kopieren */
+static void copy_link(const char *src, const char *dst)
+{
+    static char t[FAPI_PATHLEN], f[FAPI_PATHLEN];
+    progress("Kopieren", src);
+    if (!(DosLinkCaps(dst) & LNKC_SYM) || DosReadLink(src, t)) {
+        if (is_dir(src))
+            op_err++;                   /* nicht den ganzen Baum dahinter */
+        else if (confirm_over(dst) && copy_file(src, dst) && !op_abort)
+            op_err++;
+        return;
+    }
+    if (!confirm_over(dst))
+        return;
+    f[0] = 0;
+    if (t[0] == '\\') {                 /* ab Stamm: auf das Ziellaufwerk */
+        scopy(f, dst, 3);
+        f[2] = 0;
+    }
+    scat(f, t, sizeof(f));
+    DosDelete(dst);
+    if (DosSymLink(f, dst))
+        op_err++;
+}
+
 static int copy_visit(char *path, struct fapi_dirent *e, int what, int depth)
 {
-    (void)e;
     (void)depth;
     if (op_abort || abort_check())
         return WT_STOP;
@@ -867,7 +1025,11 @@ static int copy_visit(char *path, struct fapi_dirent *e, int what, int depth)
     dst_of(path, tmp2);
     if (what == WT_DIR) {
         DosMkDir(tmp2);
-        return WT_DESCEND;
+        return skip_mnt && mounted(path) == 1 ? 0 : WT_DESCEND;
+    }
+    if (e->attr & DIRA_LINK) {
+        copy_link(path, tmp2);
+        return op_abort ? WT_STOP : 0;
     }
     progress("Kopieren", path);
     if (confirm_over(tmp2) && copy_file(path, tmp2) && !op_abort)
@@ -881,15 +1043,11 @@ static int del_visit(char *path, struct fapi_dirent *e, int what, int depth)
     (void)depth;
     if (op_abort || abort_check())
         return WT_STOP;
-    if (what == WT_DIR) {
-        if (mounted(path) != 1)
-            return WT_DESCEND;
-        op_err++;                       /* Laufwerk (MOUNT=, JOIN) bleibt */
-        return 0;
-    }
+    if (what == WT_DIR)
+        return WT_DESCEND;
     if (what == WT_FILE) {
         progress("L\x94schen", path);
-        if (e->attr & 0x07) {
+        if ((e->attr & 0x07) && !(e->attr & DIRA_LINK)) {
             fi.mask = 1;
             fi.attr = 0;
             DosSetFInfo(path, &fi);
@@ -900,8 +1058,6 @@ static int del_visit(char *path, struct fapi_dirent *e, int what, int depth)
         }
         return WT_REMOVED;
     }
-    if (mounted(path))
-        return 0;
     if (FAPI_FAILED(DosRmDir(path))) {
         op_err++;
         return 0;
@@ -959,7 +1115,7 @@ static unsigned nsel(void)
     if (!p->n)
         return 0;
     nm = NAME(p, p->cur);
-    return (nm[0] == '.' && nm[1] == '.' && !nm[2]) ? 0 : 1;
+    return DOTDOT(nm) ? 0 : 1;
 }
 
 static int sel_item(unsigned i)
@@ -1019,11 +1175,25 @@ static void do_copy_move(int move)
             scopy(dst, target, sizeof(dst));
         if (same(src, dst))
             continue;
-        if (move && (p->e[i].attr & 0x10) && mnt_keep(src))
-            continue;
+        skip_mnt = 0;
+        if (p->e[i].attr & 0x10) {
+            if (move) {
+                if (mnt_keep(src))
+                    continue;
+            } else if (mounted(src)) {
+                skip_mnt = !ask("Kopieren", src,
+                                "Eingeh\x84ngtes Laufwerk mitkopieren?", 0);
+                draw_all();
+                if (skip_mnt && mounted(src) == 1)
+                    continue;
+            }
+        }
         if (move && up(src[0]) == up(dst[0]) && DosMove(src, dst) == 0)
             continue;                   /* gleiches Laufwerk: umhaengen */
-        copy_tree(src, (p->e[i].attr & 0x10) != 0, dst);
+        if (p->e[i].attr & DIRA_LINK)
+            copy_link(src, dst);
+        else
+            copy_tree(src, (p->e[i].attr & 0x10) != 0, dst);
         if (move && op_err == 0 && !op_abort)   /* Quelle nur weg, wenn  */
             remove_tree(src, (p->e[i].attr & 0x10) != 0);   /* alles kam */
         if (abort_check())
@@ -1100,6 +1270,181 @@ static void do_mkdir(void)
     draw_all();
 }
 
+/* DOS-Attribute der Auswahl setzen und loeschen. Auf ext2/ext3 gibt es
+   nur Schreibschutz (Rechte); woran man sie erkennt: DosLinkCaps */
+#define NATTR   4
+static char hot_char(const char *s);
+static void out_hot(int r, int c, const char *s, unsigned char a, unsigned char ah);
+static void do_attr(void)
+{
+    static const char *const nm[NATTR] = {
+        "&Schreibgesch\x81tzt", "&Archiv\0", "&Versteckt", "S&ystem" };
+    static const unsigned char bit[NATTR] = { 0x01, 0x20, 0x02, 0x04 };
+    static const char *const oc[2] = { "OK", "Abbrechen" };
+    static const char mark[] = " x?";           /* aus, an, unveraendert */
+    static unsigned char st[NATTR], mix[NATTR];
+    static char src[FAPI_PATHLEN], keep[FAPI_PATHLEN], nb[12];
+    static struct fapi_finfo fi;
+    struct panel *p = &pn[act];
+    unsigned n = 0, i, k, set = 0, clr = 0, all = 0xFF, any = 0;
+    int j, cnt, sel = 0, b, r;
+    unsigned char c, sc;
+
+    if (!nsel())
+        return;
+    for (i = 0; i < p->n; i++)
+        if (sel_item(i) && !(p->e[i].attr & DIRA_LINK)) {
+            all &= p->e[i].attr;
+            any |= p->e[i].attr;
+            scopy(line, NAME(p, i), sizeof(line));
+            n++;
+        }
+    if (!n) {
+        ask("Hinweis", "Links haben keine eigenen Attribute.", "", 1);
+        return;
+    }
+    k = DosLinkCaps(p->dir);
+    cnt = !FAPI_FAILED(k) && k ? 1 : NATTR;
+    for (j = 0; j < cnt; j++) {
+        mix[j] = (any & bit[j]) && !(all & bit[j]);
+        st[j] = (unsigned char)(mix[j] ? 2 : (all & bit[j]) != 0);
+    }
+    if (n > 1) {
+        fmt_num(n, nb);
+        scopy(line, nb, sizeof(line));
+        scat(line, " Eintr\x84ge", sizeof(line));
+    }
+    r = (int)R / 2 - 5;
+    box(r, cnt + 7, "Dateiattribute");
+    put(r + 2, 12, line, A_DLG, 56);
+    buttons(r + cnt + 5, oc, 2);
+    for (;;) {
+        for (j = 0; j < cnt; j++) {
+            putch(r + 4 + j, 14, '[', A_DLG);
+            putch(r + 4 + j, 15, mark[st[j]], A_DLG);
+            putch(r + 4 + j, 16, ']', A_DLG);
+            put(r + 4 + j, 18, "", j == sel ? A_BSEL : A_DLG, 20);
+            out_hot(r + 4 + j, 18, nm[j], j == sel ? A_BSEL : A_DLG,
+                    j == sel ? A_BSEL : A_DLGHOT);
+        }
+        VioSetCurPos(r + 4 + sel, 15);
+        k = getkey();
+        c = (unsigned char)k;
+        sc = (unsigned char)(k >> 8);
+        j = -1;
+        if (k == K_MOUSE) {
+            if ((mev.buttons & MOU_LEFT) && !(mprev & MOU_LEFT) &&
+                mev.row >= (unsigned char)(r + 4) &&
+                mev.row < (unsigned char)(r + 4 + cnt) && mev.col >= 14 && mev.col < 38)
+                j = mev.row - (r + 4);
+            if ((b = button_hit()) == 1)
+                return;
+            if (b == 0)
+                break;
+        } else if (c == 27)
+            return;
+        else if (KEY_EXT(c, sc) && sc == K_UP)
+            sel = (sel + cnt - 1) % cnt;
+        else if (KEY_EXT(c, sc) && sc == K_DOWN)
+            sel = (sel + 1) % cnt;
+        else if (c == ' ')
+            j = sel;
+        else if ((b = btn_key(k)) == 1)
+            return;
+        else if (b == 0)
+            break;
+        else if (b == -1 && c > ' ')
+            for (i = 0; i < (unsigned)cnt; i++)
+                if (up((char)c) == hot_char(nm[i]))
+                    j = (int)i;
+        if (j >= 0) {
+            sel = j;
+            st[j] = (unsigned char)((st[j] + 1) % (mix[j] ? 3 : 2));
+        }
+    }
+    for (j = 0; j < cnt; j++)
+        if (st[j] == 1)
+            set |= bit[j];
+        else if (st[j] == 0)
+            clr |= bit[j];
+    op_err = 0;
+    for (i = 0; i < p->n; i++)
+        if (sel_item(i) && !(p->e[i].attr & DIRA_LINK)) {
+            k = p->e[i].attr & 0x27;
+            fi.mask = 1;
+            fi.attr = (unsigned short)((k & ~clr) | set);
+            if (fi.attr == k)
+                continue;
+            join(src, p->dir, NAME(p, i), sizeof(src));
+            if (FAPI_FAILED(DosSetFInfo(src, &fi)))
+                op_err++;
+        }
+    scopy(keep, NAME(p, p->cur), sizeof(keep));
+    read_panel(p, keep);
+    read_panel(&pn[!act], 0);
+    draw_all();
+    if (op_err)
+        ask("Hinweis", "Nicht alle Attribute lie\xE1" "en sich \x84ndern.", "", 1);
+}
+
+/* Weg von der Datei neu zu src, wie ihn ein Link braucht */
+static void rel_path(const char *neu, const char *src, char *o)
+{
+    unsigned i, k = 0;
+    for (i = 0; neu[i] && up(neu[i]) == up(src[i]); i++)
+        if (neu[i] == '\\')
+            k = i + 1;
+    o[0] = 0;
+    for (i = k; neu[i]; i++)
+        if (neu[i] == '\\')
+            scat(o, "..\\", FAPI_PATHLEN);
+    scat(o, src + k, FAPI_PATHLEN);
+}
+
+static void do_link(int sym)
+{
+    static char src[FAPI_PATHLEN], neu[FAPI_PATHLEN], ziel[FAPI_PATHLEN];
+    struct panel *p = &pn[act];
+    unsigned e;
+    const char *nm;
+
+    if (!p->n || DOTDOT(nm = NAME(p, p->cur)))
+        return;
+    cur_path(src);
+    tmp2[0] = 0;                        /* Vorgabe: im anderen Fenster   */
+    if (up(pn[0].dir[0]) == up(pn[1].dir[0]) && !same(pn[0].dir, pn[1].dir))
+        join(tmp2, pn[!act].dir, nm, sizeof(tmp2));
+    if (!input(sym ? "Symbolischer Link" : "Link", "Name des neuen Links:", tmp2, sizeof(tmp2)) || !tmp2[0])
+        return;
+    if (tmp2[1] != ':' && tmp2[0] != '\\')
+        join(neu, p->dir, tmp2, sizeof(neu));
+    else
+        abs_path(tmp2, neu);
+    if (is_dir(neu)) {
+        join(tmp2, neu, nm, sizeof(tmp2));
+        scopy(neu, tmp2, sizeof(neu));
+    }
+    if (up(neu[0]) != up(src[0])) {
+        ask("Fehler", "Ein Link geht nur innerhalb eines Laufwerks.", "", 1);
+        return;
+    }
+    if (sym) {
+        rel_path(neu, src, ziel);
+        draw_all();
+        if (!input("Symbolischer Link", "Zeigt auf:", ziel, sizeof(ziel)) || !ziel[0])
+            return;
+        e = DosSymLink(ziel, neu);
+    } else
+        e = DosHardLink(src, neu);
+    read_panel(&pn[0], 0);
+    read_panel(&pn[1], 0);
+    draw_all();
+    if (e)
+        ask("Fehler", e == FAPI_ERR_EXIST ? "Den Namen gibt es schon:" :
+                      e == FAPI_ERR_DENIED ? "Verzeichnisse nur mit symbolischem Link:" :
+                      "Link kann nicht angelegt werden:", neu, 1);
+}
+
 static void do_drive(int k)
 {
     static char d[4];
@@ -1142,15 +1487,16 @@ static void open_cur(void)
     if (!p->n)
         return;
     nm = NAME(p, p->cur);
-    if (p->e[p->cur].attr & 0x10) {
-        if (nm[0] == '.' && nm[1] == '.' && !nm[2]) {   /* hoch       */
+    cur_path(tmp);
+    if ((p->e[p->cur].attr & 0x10) ||   /* auch Link auf ein Verzeichnis */
+        ((p->e[p->cur].attr & DIRA_LINK) && is_dir(tmp))) {
+        if (DOTDOT(nm)) {               /* hoch                          */
             n = slen(p->dir);
             while (n > 3 && p->dir[n - 1] != '\\')
                 n--;
             scopy(old, p->dir + n, sizeof(old));
             p->dir[n > 3 ? n - 1 : 3] = 0;
         } else {
-            join(tmp, p->dir, nm, sizeof(tmp));
             scopy(p->dir, tmp, sizeof(p->dir));
             old[0] = 0;
         }
@@ -1251,7 +1597,7 @@ static unsigned long vlast_page(void)
 {
     unsigned long t = vhex ? (vsize ? (vsize - 1) & ~15UL : 0) : vsize;
     unsigned i;
-    for (i = 0; i < PROWS() + 5 - (vhex ? 1 : 0) && t; i++)
+    for (i = 0; i < R - 2 - (vhex ? 1 : 0) && t; i++)
         t = vprev(t);
     return t;
 }
@@ -1583,21 +1929,25 @@ static void help(void)
         "Tab           anderes Fenster",
         "Eingabe       Verzeichnis \x94" "ffnen, Programm starten,",
         "              sonst die Befehlszeile ausf\x81hren",
-        "Einfg         markieren      Grau + - *  alle/keine/umkehren",
-        "F3 / F4       Ansehen (Betrachter, F1 dort) / Bearbeiten (EDIT)",
+        "Einfg         markieren, Grau + - * alle/keine/umkehren",
+        "F3 / F4       Anzeigen (dort F1) / Bearbeiten (EDIT)",
         "F5 / F6       Kopieren / Verschieben oder Umbenennen",
-        "F7 / F8       Verzeichnis anlegen / L\x94schen (auch Entf)",
+        "F7 / F8       Verzeichnis anlegen / L\x94schen (Entf)",
         "Alt+F1/F2     Laufwerk links / rechts",
         "Strg+O        Bildschirm der Sitzung zeigen",
-        "Strg+R        neu einlesen   Strg+Eingabe  Name in die Befehlszeile",
-        "Alt+.         versteckte und System-Dateien zeigen an/aus",
+        "Strg+R        neu einlesen",
+        "Strg+Eingabe  Name in die Befehlszeile",
+        "Strg+U        Fenster tauschen",
+        "Strg+F3-F7    sortieren: Name, Erw., Zeit, Gr\x94\xE1" "e, keine",
+        "Alt+.         versteckte/System-Dateien (\xB0) an/aus",
+        "F9, Alt       Men\x81leiste",
         "F10           Ende (Esc leert die Befehlszeile)",
-        "Maus: Klick w\x84hlt, zweiter Klick \x94" "ffnet, rechts markiert,",
+        "Maus: Klick w\x84hlt, noch einmal \x94" "ffnet, rechts markiert,",
         "      Klick auf die Tastenleiste l\x94st die Taste aus.",
         0 };
-    box(r, 17, "Hilfe");
+    box(r, 21, "Hilfe");
     for (i = 0; h[i]; i++)
-        put(r + 2 + i, 13, h[i], A_DLG, 54);
+        put(r + 2 + i, 12, h[i], A_DLG, 56);
     VioSetCurPos(0xFF, 0);
     getkey();
     if (mprev != mev.buttons)
@@ -1631,6 +1981,385 @@ static void exec_cmdline(void)
     draw_all();
 }
 
+/* ---- Menueleiste (6.8), Bedienung wie in EDIT ------------------------ */
+#define NMENU   5
+enum { C_NONE, C_DRIVE, C_READ, C_SORT, C_SORTEND = C_SORT + S_NONE,
+       C_HELP, C_VIEW, C_EDIT, C_COPY, C_MOVE, C_MKDIR, C_DEL, C_LINK,
+       C_SYMLINK, C_ALL, C_NOMARK, C_INV, C_QUIT, C_OTHER, C_SWAP, C_SCREEN,
+       C_NAME, C_HID, C_ATTR };
+
+struct item { const char *text, *key; int cmd; };   /* text 0 = Strich   */
+
+static const struct item m_side[] = {
+    { "&Laufwerk...", "Alt+F1", C_DRIVE },
+    { "Neu &einlesen", "Strg+R", C_READ },
+    { 0, 0, 0 },
+    { "Nach &Name", "Strg+F3", C_SORT + S_NAME },
+    { "Nach E&rweiterung", "Strg+F4", C_SORT + S_EXT },
+    { "Nach &Zeit", "Strg+F5", C_SORT + S_TIME },
+    { "Nach &Gr\x94\xE1" "e", "Strg+F6", C_SORT + S_SIZE },
+    { "&Unsortiert", "Strg+F7", C_SORT + S_NONE },
+    { 0, 0, -1 } };
+static const struct item m_file[] = {
+    { "&Hilfe", "F1", C_HELP },
+    { "An&zeigen", "F3", C_VIEW },
+    { "&Bearbeiten", "F4", C_EDIT },
+    { "&Kopieren...", "F5", C_COPY },
+    { "&Umbenennen/Verschieben...", "F6", C_MOVE },
+    { "&Verzeichnis anlegen...", "F7", C_MKDIR },
+    { "&L\x94schen...", "F8", C_DEL },
+    { "Attribu&te...\0", "", C_ATTR },
+    { "L&ink anlegen...", "", C_LINK },
+    { "&Symbolischer Link...", "", C_SYMLINK },
+    { 0, 0, 0 },
+    { "&Alle Dateien markieren", "Grau +", C_ALL },
+    { "&Markierung aufheben", "Grau -", C_NOMARK },
+    { "Markierung umkeh&ren", "Grau *", C_INV },
+    { 0, 0, 0 },
+    { "B&eenden", "F10", C_QUIT },
+    { 0, 0, -1 } };
+static const struct item m_cmd[] = {
+    { "&Anderes Fenster", "Tab", C_OTHER },
+    { "Fenster &tauschen", "Strg+U", C_SWAP },
+    { "&Bildschirm der Sitzung", "Strg+O", C_SCREEN },
+    { "&Name in die Befehlszeile", "Strg+Eingabe", C_NAME },
+    { 0, 0, -1 } };
+static const struct item m_opt[] = {
+    { "&Versteckte Dateien zeigen", "Alt+.", C_HID },
+    { 0, 0, -1 } };
+
+static const char *const mtitle[NMENU] = {
+    "&Links", "&Dateien", "&Befehle", "&Optionen", "&Rechts" };
+static const struct item *const mitems[NMENU] = {
+    m_side, m_file, m_cmd, m_opt, m_side };
+
+static const struct item *vis[16];      /* sichtbare Zeilen des Menues   */
+static int nvis, mx, mw;
+
+static unsigned hot_len(const char *s)
+{
+    unsigned n = 0;
+    for (; *s; s++)
+        if (*s != '&')
+            n++;
+    return n;
+}
+
+static char hot_char(const char *s)
+{
+    for (; *s; s++)
+        if (*s == '&')
+            return up(s[1]);
+    return 0;
+}
+
+static void out_hot(int r, int c, const char *s, unsigned char a, unsigned char ah)
+{
+    for (; *s; s++)
+        if (*s == '&' && s[1])
+            putch(r, c++, *++s, ah);
+        else
+            putch(r, c++, *s, a);
+}
+
+static int menu_col(int m)              /* erste Spalte des Titels       */
+{
+    int c = 2, i;
+    for (i = 0; i < m; i++)
+        c += (int)hot_len(mtitle[i]) + 5;
+    return c;
+}
+
+static unsigned bar_hit(unsigned c)     /* Menue unter Spalte c, NMENU = keins */
+{
+    unsigned m, x;
+    for (m = 0; m < NMENU; m++) {
+        x = (unsigned)menu_col((int)m);
+        if (c + 1 >= x && c <= x + hot_len(mtitle[m]))
+            break;
+    }
+    return m;
+}
+
+/* Alt+Buchstabe des Menues m? Buchstabe aus dem Titel (Sprache, LANG=) */
+static int alt_menu(int m, unsigned sc)
+{
+    static const char keys[] = "QWERTZUIOP\0\0\0\0ASDFGHJKL\0\0\0\0\0YXCVBNM";
+    return sc >= 0x10 && sc < 0x10 + sizeof(keys) - 1 && keys[sc - 0x10] &&
+           keys[sc - 0x10] == hot_char(mtitle[m]);
+}
+
+static void draw_bar(int active)
+{
+    int m, c, n;
+    put(0, 0, "", A_BAR, 80);
+    for (m = 0; m < NMENU; m++) {
+        c = menu_col(m);
+        n = (int)hot_len(mtitle[m]);
+        if (m == active)
+            put(0, c - 1, "", A_BARSEL, n + 2);
+        out_hot(0, c, mtitle[m], m == active ? A_BARSEL : A_BAR,
+                m == active ? A_HOTSEL : A_HOT);
+    }
+}
+
+/* Zeilen des Menues m, die es hier gibt: Links nur, wo das Dateisystem
+   welche anlegen kann (ext2/ext3) */
+static void menu_items(int m)
+{
+    const struct item *it;
+    unsigned caps = m == 1 ? DosLinkCaps(pn[act].dir) : 0;
+    if (FAPI_FAILED(caps))
+        caps = 0;
+    for (nvis = 0, it = mitems[m]; it->cmd >= 0; it++)
+        if (!(it->cmd == C_LINK && !(caps & LNKC_HARD)) &&
+            !(it->cmd == C_SYMLINK && !(caps & LNKC_SYM)))
+            vis[nvis++] = it;
+}
+
+static const char *item_key(int m, const struct item *it)
+{
+    return m == 4 && it->cmd == C_DRIVE ? "Alt+F2" : it->key;
+}
+
+static void menu_line(int r, char l, char m, char e)
+{
+    int i;
+    putch(r, mx, l, A_BAR);
+    for (i = 1; i <= mw + 2; i++)
+        putch(r, mx + i, m, A_BAR);
+    putch(r, mx + mw + 3, e, A_BAR);
+}
+
+static void draw_menu(int m, int sel)
+{
+    int i, k, kw = 0, on;
+    unsigned char a, ah;
+    mw = 0;
+    for (i = 0; i < nvis; i++)
+        if (vis[i]->text) {
+            if ((k = (int)hot_len(vis[i]->text)) > mw)
+                mw = k;
+            if ((k = (int)slen(item_key(m, vis[i]))) > kw)
+                kw = k;
+        }
+    mw += kw + 3;
+    mx = menu_col(m) - 2;
+    if (mx + mw + 4 > 80)
+        mx = 80 - (mw + 4);
+    menu_line(1, '\xDA', '\xC4', '\xBF');
+    for (i = 0; i < nvis; i++) {
+        if (!vis[i]->text) {
+            menu_line(2 + i, '\xC3', '\xC4', '\xB4');
+            continue;
+        }
+        menu_line(2 + i, '\xB3', ' ', '\xB3');
+        a = i == sel ? A_BARSEL : A_BAR;
+        ah = i == sel ? A_HOTSEL : A_HOT;
+        put(2 + i, mx + 1, "", a, mw + 2);
+        on = vis[i]->cmd == C_HID ? show_hid :
+             (m == 0 || m == 4) && vis[i]->cmd == C_SORT + (int)pn[m == 4].sort;
+        if (on)
+            putch(2 + i, mx + 1, '\x07', a);
+        out_hot(2 + i, mx + 2, vis[i]->text, a, ah);
+        k = (int)slen(item_key(m, vis[i]));
+        put(2 + i, mx + 2 + mw - k, item_key(m, vis[i]), a, k);
+    }
+    menu_line(2 + nvis, '\xC0', '\xC4', '\xD9');
+}
+
+static void swap_panels(void)
+{
+    unsigned char t, *a = (unsigned char *)&pn[0], *b = (unsigned char *)&pn[1];
+    unsigned i;
+    for (i = 0; i < sizeof(struct panel); i++) {
+        t = a[i];
+        a[i] = b[i];
+        b[i] = t;
+    }
+    act = !act;
+}
+
+static void do_cmd(int cmd, int side)
+{
+    struct panel *p = &pn[act];
+    unsigned i;
+
+    if (cmd >= C_SORT && cmd <= C_SORTEND) {
+        p = &pn[side];
+        p->sort = (unsigned)(cmd - C_SORT);
+        if (p->n)
+            i = p->e[p->cur].off;       /* Balken bleibt auf dem Namen   */
+        sort_panel(p);
+        for (cmd = 0; cmd < (int)p->n; cmd++)
+            if (p->e[cmd].off == i)
+                p->cur = (unsigned)cmd;
+        draw_all();
+        return;
+    }
+    switch (cmd) {
+    case C_DRIVE:   do_drive(side); return;
+    case C_READ:    read_panel(&pn[side], 0); break;
+    case C_HELP:    help(); return;
+    case C_VIEW:    view_edit(0); return;
+    case C_EDIT:    view_edit(1); return;
+    case C_COPY:    do_copy_move(0); return;
+    case C_MOVE:    do_copy_move(1); return;
+    case C_MKDIR:   do_mkdir(); return;
+    case C_DEL:     do_delete(); return;
+    case C_ATTR:    do_attr(); break;
+    case C_LINK:    do_link(0); break;
+    case C_SYMLINK: do_link(1); break;
+    case C_QUIT:    quit = 1; return;
+    case C_OTHER:   act = !act; break;
+    case C_SWAP:    swap_panels(); break;
+    case C_ALL:
+    case C_NOMARK:
+    case C_INV:
+        for (i = 0; i < p->n; i++)
+            if (cmd == C_NOMARK || !(p->e[i].attr & 0x10))
+                set_mark(p, i, cmd == C_ALL ? 1 : cmd == C_NOMARK ? 0 : !p->e[i].mark);
+        break;
+    case C_SCREEN:
+        VioSetMode(0);
+        getkey();
+        screen_back();
+        return;
+    case C_NAME:
+        if (!p->n)
+            break;
+        quote(tmp, NAME(p, p->cur), sizeof(tmp));
+        scat(tmp, " ", sizeof(tmp));
+        if (cmdn + slen(tmp) < sizeof(cmdl) - 1) {
+            scat(cmdl, tmp, sizeof(cmdl));
+            cmdn = slen(cmdl);
+        }
+        break;
+    case C_HID:
+        show_hid = !show_hid;
+        read_panel(&pn[0], 0);
+        read_panel(&pn[1], 0);
+        break;
+    }
+    draw_all();
+}
+
+/* Menue m bedienen (-1: das des aktiven Fensters), open: aufgeklappt */
+static void menu(int m, int open)
+{
+    int sel = 0, i, shown = -1, cmd = C_NONE, press, rel;
+    unsigned k, mm;
+    unsigned char c, sc;
+
+    if (m < 0)
+        m = act ? NMENU - 1 : 0;
+    menu_items(m);
+    mdrag = 1;
+    for (;;) {
+        if (shown != (open ? m : -1)) {
+            draw_all();                 /* anderes Menue: Reste weg      */
+            menu_items(m);
+            shown = open ? m : -1;
+        }
+        draw_bar(m);
+        VioSetCurPos(0xFF, 0);
+        if (open)
+            draw_menu(m, sel);
+        k = getkey();
+        if (k == K_MOUSE) {
+            press = (mev.buttons & MOU_LEFT) && !(mprev & MOU_LEFT);
+            rel = !(mev.buttons & MOU_LEFT) && (mprev & MOU_LEFT);
+            mprev = mev.buttons;
+            if (mev.row == 0) {
+                mm = bar_hit(mev.col);
+                if (mm < NMENU && (mev.buttons & MOU_LEFT) && ((int)mm != m || !open)) {
+                    m = (int)mm;
+                    sel = 0;
+                    open = 1;
+                } else if (press)       /* daneben oder noch einmal: zu  */
+                    break;
+                continue;
+            }
+            if (open && mev.row >= 2 && (int)mev.row < 2 + nvis &&
+                (int)mev.col >= mx && (int)mev.col <= mx + mw + 3) {
+                i = mev.row - 2;
+                if (vis[i]->text) {
+                    sel = i;
+                    if (rel) {
+                        cmd = vis[i]->cmd;
+                        break;
+                    }
+                }
+                continue;
+            }
+            if (press)
+                break;
+            continue;
+        }
+        c = (unsigned char)k;
+        sc = (unsigned char)(k >> 8);
+        if (k == KEY_ALT || c == 27 || (c == 0 && (sc == K_F10 || sc == K_F1 + 8)))
+            break;
+        if KEY_EXT(c, sc) {
+            switch (sc) {
+            case K_LEFT:  m = (m + NMENU - 1) % NMENU; sel = 0; break;
+            case K_RIGHT: m = (m + 1) % NMENU; sel = 0; break;
+            case K_DOWN:
+            case K_UP:
+                if (!open) {
+                    open = 1;
+                    menu_items(m);
+                    sel = sc == K_UP ? nvis - 1 : 0;
+                    break;
+                }
+                do
+                    sel = (sel + (sc == K_UP ? nvis - 1 : 1)) % nvis;
+                while (!vis[sel]->text);
+                break;
+            case K_HOME:  sel = 0; break;
+            case K_END:   sel = nvis - 1; break;
+            default:
+                for (i = 0; i < NMENU; i++)
+                    if (alt_menu(i, sc)) {
+                        m = i;
+                        sel = 0;
+                        open = 1;
+                    }
+            }
+            continue;
+        }
+        if (c == 13) {
+            if (open) {
+                cmd = vis[sel]->cmd;
+                break;
+            }
+            open = 1;
+            sel = 0;
+            continue;
+        }
+        c = (unsigned char)up((char)c);
+        if (open) {
+            for (i = 0; i < nvis; i++)
+                if (vis[i]->text && (unsigned char)hot_char(vis[i]->text) == c) {
+                    cmd = vis[i]->cmd;
+                    break;
+                }
+            if (cmd != C_NONE)
+                break;
+        } else
+            for (i = 0; i < NMENU; i++)
+                if ((unsigned char)hot_char(mtitle[i]) == c) {
+                    m = i;
+                    sel = 0;
+                    open = 1;
+                }
+    }
+    mdrag = 0;
+    draw_all();                         /* Menue weg vor dem Befehl      */
+    if (cmd != C_NONE)
+        do_cmd(cmd, m == NMENU - 1);
+}
+
 static void mouse_event(void)
 {
     static unsigned last_r, last_c;
@@ -1652,14 +2381,20 @@ static void mouse_event(void)
         case 5: do_copy_move(1); break;
         case 6: do_mkdir(); break;
         case 7: do_delete(); break;
+        case 8: menu(-1, 1); break;
         case 9: quit = 1; break;
         }
         return;
     }
-    if (r >= 2 && r < 2 + rows) {
+    if (r == 0) {                       /* Menueleiste                */
+        if (press && (k = bar_hit(c)) < NMENU)
+            menu((int)k, 1);
+        return;
+    }
+    if (r >= PTOP + 2 && r < PTOP + 2 + rows) {
         k = c >= 40;
         p = &pn[k];
-        idx = p->top + r - 2;
+        idx = p->top + r - PTOP - 2;
         if (idx >= p->n)
             return;
         if (rpress) {
@@ -1691,15 +2426,27 @@ static void key(unsigned k)
         return;
     }
     if ((c == '.' || (c == 0 && sc == 0x34)) && (KbdShift() & KBDSHIFT_ALT)) {
-        show_hid = !show_hid;           /* Alt+.: wie mc               */
-        read_panel(&pn[0], 0);
-        read_panel(&pn[1], 0);
-        draw_all();
+        do_cmd(C_HID, act);             /* Alt+.: wie mc               */
         return;
     }
+    if (k == KEY_ALT) {                 /* Alt allein: Menueleiste     */
+        menu(-1, 0);
+        return;
+    }
+    if (c == 0 && (KbdShift() & KBDSHIFT_ALT))
+        for (i = 0; i < NMENU; i++)
+            if (alt_menu(i, sc)) {      /* Alt+Buchstabe               */
+                menu((int)i, 1);
+                return;
+            }
     if (KEY_EXT(c, sc) && (sc == K_F1 || sc == K_F1 + 1) &&
         (KbdShift() & KBDSHIFT_ALT)) {  /* Alt+F1/F2 (Treiber: Scancode) */
         do_drive(sc == K_F1 + 1);
+        return;
+    }
+    if (KEY_EXT(c, sc) && sc >= K_F1 + 2 && sc <= K_F1 + 6 &&
+        (KbdShift() & KBDSHIFT_CTRL)) { /* Strg+F3-F7: sortieren       */
+        do_cmd(C_SORT + sc - K_F1 - 2, act);
         return;
     }
     if KEY_EXT(c, sc) {
@@ -1725,6 +2472,7 @@ static void key(unsigned k)
         case K_F1 + 5: do_copy_move(1); return;
         case K_F1 + 6: do_mkdir(); return;
         case K_F1 + 7: do_delete(); return;
+        case K_F1 + 8: menu(-1, 1); return;
         case K_F10:   quit = 1; return;
         case K_ALTF1: do_drive(0); return;
         case K_ALTF2: do_drive(1); return;
@@ -1739,10 +2487,7 @@ static void key(unsigned k)
     }
     if (sc == K_GPLUS || sc == K_GMINUS || sc == K_GSTAR) {
         if (!cmdn) {                    /* Grautasten: Gruppen         */
-            for (i = 0; i < p->n; i++)
-                if (!(p->e[i].attr & 0x10))
-                    set_mark(p, i, sc == K_GPLUS ? 1 : sc == K_GMINUS ? 0 : !p->e[i].mark);
-            draw_all();
+            do_cmd(sc == K_GPLUS ? C_ALL : sc == K_GMINUS ? C_NOMARK : C_INV, act);
             return;
         }
     }
@@ -1754,13 +2499,7 @@ static void key(unsigned k)
         return;
     }
     if (c == 10 && p->n) {              /* Strg+Eingabe: Name einfuegen */
-        quote(tmp, NAME(p, p->cur), sizeof(tmp));
-        scat(tmp, " ", sizeof(tmp));
-        if (cmdn + slen(tmp) < sizeof(cmdl) - 1) {
-            scat(cmdl, tmp, sizeof(cmdl));
-            cmdn = slen(cmdl);
-        }
-        draw_cmd();
+        do_cmd(C_NAME, act);
         return;
     }
     if (c == 27) {
@@ -1773,15 +2512,16 @@ static void key(unsigned k)
         return;
     }
     if (c == 15) {                      /* Strg+O: Sitzung zeigen      */
-        VioSetMode(0);
-        getkey();
-        screen_back();
+        do_cmd(C_SCREEN, act);
+        return;
+    }
+    if (c == 21) {                      /* Strg+U: Fenster tauschen    */
+        do_cmd(C_SWAP, act);
         return;
     }
     if (c == 18) {                      /* Strg+R: neu einlesen        */
-        read_panel(&pn[0], 0);
-        read_panel(&pn[1], 0);
-        draw_all();
+        do_cmd(C_READ, 0);
+        do_cmd(C_READ, 1);
         return;
     }
     if (c == 8) {

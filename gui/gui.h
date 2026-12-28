@@ -462,6 +462,17 @@ void desk_init(void);
 void desk_poll(void);
 void desk_paint(HDC dc, struct clip FAR *c, BYTE col);
 void desk_saver(void);
+/* Rad, rechte und mittlere Taste (wheel.c, GXFLAGS: fern) */
+extern BYTE FAR whl_on;                 /* Rasten offen: wheel_pump rufen */
+extern BYTE FAR whl_ln;                 /* Zeilen je Raste, 0 = aus       */
+void wheel_init(void);
+void wheel_event(short x, short y, short n);
+void wheel_pump(void);
+void btn_event(HWND h, BYTE down, BYTE up, WORD kf, DWORD lp, short x, short y, DWORD now, int dbl);
+LONG mouse_def(HWND h, WORD m, WORD wp, DWORD lp);
+int  edit_menu(HWND h, DWORD lp, int ro);      /* 0 = keins (Win16-Programm)     */
+int   sys_key(WORD k);                  /* Tasten vom Kernel (clipbd.c)   */
+void click_mark(HWND h, WORD m, DWORD lp);              /* user.c         */
 void com_ini(WORD n, WORD FAR *div, BYTE FAR *lcr);
 extern HWND ct_h;                                /* Fenster der Schreibmarke */
 void caret_paint(int fertig);

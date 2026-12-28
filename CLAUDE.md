@@ -1583,7 +1583,7 @@ Sitzung; 286-tauglich, `docs/GUI-NATIV.md` „Alt+Tab“ dort. Die CR2-Korrektur
 Zerstören, `ExtTextOut` mit verkehrtem Rechteck (dazu `dev_rect` aus
 02e7ef07), Querrufe halten den Stellvertreter; `docs/GUI-WIN16.md` auf main
 „Einbetten und überdeckte Kinder“.
-(243) offen – `CFGEDIT.EXE` (main 5b8fb7ab): CONFIG.SYS im eigenen Fenster
+(243) erledigt 28.12.2026 (5.8) – `CFGEDIT.EXE` (main 5b8fb7ab): CONFIG.SYS im eigenen Fenster
 bearbeiten, dazu Knopf in CTLSYS „System“ und Eintrag in der Gruppe
 „Verwaltung“ (task_progman.c, ddeprog.c); reiner C-Code, 286-tauglich.
 Schlüsselwörter in `is_rem()` und Diskette hier prüfen; nicht für 5.7.
@@ -1621,7 +1621,7 @@ WIN16.DLL und den OS/2-DLLs (main 7c856032, 26.12.2026):
 328ef74a stecken auch zwei Fehler, die 5.x ebenso hat: `GetDIBits` über
 64 KB und `_lwrite` hinter dem Dateiende; diese beiden sind erledigt
 (26.12.2026, auch 5.7.1). Alles 286-Code.
-(251) offen – Zubehör (main c0d664e2, 8dcbfc18, 26.12.2026): Paintbrush neu
+(251) erledigt 28.12.2026 (5.8) – Zubehör (main c0d664e2, 8dcbfc18, 26.12.2026): Paintbrush neu
 (`osfree/pbrush`, `osfree/w16math.asm` mit `__I4D`/`__U4D`), Notizen mit
 Drucken und Uhrzeit/Datum, Rechner mit wissenschaftlicher Ansicht; reiner
 C-Code, 286-tauglich.
@@ -1660,12 +1660,12 @@ Menüs und Listen“. Nicht mitnehmen: Win32-Abschnitte in `gui/gdi.c` (ds_*).
 2dbe8892, 26.12.2026): `paint` in `gui/edit.c` hält BeginPaint-Struktur und
 Farben statisch, nach etwa zehn offenen Notizen sind alle 64 DCs vergeben
 und die Oberfläche scheint zu stehen; auf den Stapel legen (Menüs ebenso).
-(258) offen, `menu_abort` erledigt (26.12.2026, auch 5.7.1) – Aufzeichnen/Abspielen, Makrorecorder, OLE-Reste (main 9b56cb76,
+(258) erledigt 28.12.2026 (5.8) ohne `WH_JOURNALRECORD` und OLE-Reste, `menu_abort` erledigt (26.12.2026, auch 5.7.1) – Aufzeichnen/Abspielen, Makrorecorder, OLE-Reste (main 9b56cb76,
 b4213227, 3247bbd0, 260b6f7e, 26.12.2026): `gui/journal.c`, `KEY_BREAK`,
 `GuiJournal*`, `menu_abort`, 64 Tastenkürzel, `apps/guijrn.c`,
 `apps/task_recorder.c`; `gui/olemon.c`, `olerpc.c`, `oledh.c` (IEnumMoniker,
 IParseDisplayName, statische Objekte). 286-tauglich.
-(259) offen – Objekt-Manager (main c88525f1, 26.12.2026): `gui/packager/`
+(259) erledigt 28.12.2026 (5.8) – Objekt-Manager (main c88525f1, 26.12.2026): `gui/packager/`
 (`osf_app`, `own_ne` in SYS), `gui/oleicon.c`, `pk_seed` in `gui/reg.c`,
 `has_server`/`ole_pic_from` in `gui/oledh.c`, `oleclip.c`. 286-tauglich.
 (260) offen, erledigt sind 8d6152d5, 8d332a8f und 6cbfcbe9 (`kernel/comirq.c`
@@ -1684,7 +1684,7 @@ Symbolnummer in CONTROL), Dekoder `gui/vdec.c`, IC*, `gui/idrv.c`,
 MCIWnd. Alles 286-Code; auf `5.x` ohne WIN16.DLL in GUI.EXE einhängen und
 DGROUP vergleichen (`docs/MULTIMEDIA.md` Stufe 5–7 auf `main`).
 Auf 5.x ist nur `timeGetTime` mit 32 Bit.
-(262) offen, WINHELP erledigt 27.12.2026 (5.8) – Hilfe zu den eigenen Programmen (main 0fbc642f, 26.12.2026):
+(262) erledigt 28.12.2026 (5.8, nur deutsch: `hlp/de`, `tools/mkhlp.py`; bei neuen Tasten/Menüs nachziehen), WINHELP 27.12.2026 – Hilfe zu den eigenen Programmen (main 0fbc642f, 26.12.2026):
 `hlp/`, `tools/mkhlp.py`, `include/athelp.h`, `apps/guihelp.c` (Haken in
 atgui.c), `AtHelp()` in `osfree/w16libc.c`, `WinHelp` hinten in
 `gui/native.txt`; alles 286-tauglich, Themen und `HELPAPPS` auf die
@@ -1709,7 +1709,7 @@ CONTROL „Klang“; das Hilfethema erst mit (262). 286-tauglich gedacht, mit
 (main 0783c6d4, 26.12.2026): `include/cpuname.h` braucht 32-Bit-Register
 (CPUID), alles hinter `#ifdef CPU386`; die Quellen lassen sich unverändert
 übernehmen, hier bleibt „286“ bzw. „386 oder neuer“.
-(266) offen – Mausrad und rechte Maustaste (main eaf30099 Kernel, Treiber,
+(266) erledigt 28.12.2026 (5.8) – Mausrad und rechte Maustaste (main eaf30099 Kernel, Treiber,
 Textprogramme; 94e04c77 Oberfläche, 26.12.2026): `DH_MOUEVENT2` (52), Feld
 `wheel` in `fapi_mouevent`, MOUSE.SYS (PS/2, seriell „MZ“), USBHID.SYS und
 VMOUSE.SYS nur, wo es sie auf 5.x gibt; `gui/wheel.c` und Kontextmenüs der
@@ -1723,7 +1723,7 @@ dort `docs/VERSIONEN.md` „Betatest der 6.8“): Kalender, Terminal,
 Makrorecorder, MCIWnd, Klangbank und das Mausrad kommen mit ihren eigenen
 Rückports (gleich den Stand von `main` nehmen); schon jetzt betroffen ist
 nur „&Info...“ im Hilfe-Menü, falls dort auch „&Inhalt“ steht.
-(269) offen, Gruppenrahmen und Farben der Steuerelemente erledigt 27.12.2026 (5.8) – PIF-Editor und PIF-Dateien (main 3d308f72 Kernel/BOXSHELL,
+(269) offen (Druck-Taste erledigt 28.12.2026), Gruppenrahmen und Farben der Steuerelemente erledigt 27.12.2026 (5.8) – PIF-Editor und PIF-Dateien (main 3d308f72 Kernel/BOXSHELL,
 1039603e GUI, a7c82374 Programme, 27.12.2026, dort `docs/DOSBOX.md`
 „PIF-Dateien und PIFEDIT“): 1039603e (Titel von Gruppenrahmen) lässt sich
 einzeln übernehmen. PIFEDIT/`pif.c` sind 286-tauglich gedacht, mit `-2`
@@ -1832,7 +1832,7 @@ frei sind; feste Selektoren in kern.h, start.asm, build.sh.
 Mit CIRRUS, SB16, NE2000, TCPIP, HPFS, zwei Loop-Laufwerken, REGSRV,
 PRINT, GUI und DOS-Box sind 25 von 40 belegt (QEMU, GDT ausgelesen);
 `NKSEG` bleibt.
-(282) offen – Dateimanager FM mit Menüleiste, Raster für versteckte
+(282) FM erledigt 28.12.2026 (5.8, `task_fm.c` wie main, Links über Ersatzmakros abgeschaltet), Links offen – Dateimanager FM mit Menüleiste, Raster für versteckte
 Dateien, Sortierung, Schutz eingehängter Laufwerke (main 042b7c1d,
 `apps/task_fm.c`, 286-tauglich) und Links auf ext2/ext3 (main 83137e9b:
 `ifs/ext.c` `walk_at`/`do_link`, `IFSM_LINK`, `FAPI_LINK`, `lnk_fapi` und
@@ -1847,7 +1847,7 @@ Verzeichnis eines anderen Laufwerks blieb verstellt), DELTREE nennt den
 Grund, wenn etwas stehen bleibt. Ohne die Teile mit `DosReadLink`. Dazu FM
 „Attribute…“ (neu, `do_attr`). 286-tauglich, auf 5.x nicht gebaut; steckt
 auch in 5.7.1.
-„Attribute…“ in FM bleibt offen (neue Funktion).
+„Attribute…“ in FM erledigt 28.12.2026 (5.8).
 (284) offen – LSOF, offene Dateien und aktuelle Verzeichnisse je Programm
 (main 30b20e3d): `apps/task_lsof.c`, `kernel/oflist.c` (`of_list`),
 `DosProc(PROC_FILES)` = 6 mit `struct fapi_ofile`, `np_nameof` in npipe.c,

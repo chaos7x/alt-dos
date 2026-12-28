@@ -163,7 +163,9 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
         return 0;
     }
 
-    case WM_SETFOCUS:               /* nach Dialogen: Getipptes gehoert auf die Karte */
+    /* wie Windows 3.1: Getipptes landet auf der Karte, auch gleich nach
+       'Karte hinzufuegen' */
+    case WM_SETFOCUS:
         SetFocus(topcard ? hEdit : hListBox);
         return 0;
 
@@ -258,6 +260,10 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
             ShowWindow(hFindDlg, SW_SHOW);
             break;
 
+        case AT_IDHELP:
+            AtHelp(hwnd, HLP_CARDFILE);
+            break;
+
         case IDM_ABOUT:
             DialogBox(hInst, "ABOUTDLG", hwnd, AboutDlgProc);
             break;
@@ -312,7 +318,7 @@ void GotoCard(int offset)
         MoveTopCard(offset);
     }
     LoadCardToEdit(topcard);
-    SetFocus(hEdit);
+    SetFocus(hEdit);            /* nach Klick auf die Pfeile weitertippen */
 }
 
 void GotoCardByLetter(char c)

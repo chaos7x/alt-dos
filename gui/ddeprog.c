@@ -29,8 +29,8 @@
 #define WM_DDE_EXECUTE   0x03E8
 #define PM_RELOAD        0x0450         /* an die Shell: neu einlesen    */
 
-#define NGRP    8                       /* wie task_progman.c            */
-#define NITEM   24
+#define NGRP    20                      /* wie task_progman.c            */
+#define NITEM   50
 #define NAMELEN 40                      /* Gruppenname mit 0             */
 
 WORD  API GlobalAddAtom(LPCSTR s);
@@ -174,17 +174,23 @@ static const char __far *const __far dflt[] = {
     "Dateien|WINFILE.EXE||0", "Notizen|NOTEPAD.EXE||0",
     "Befehlszeile|CMD.EXE|PROGMAN.EXE|3", "DOS-Box|COMMAND.COM|PROGMAN.EXE|4",
     "Systemsteuerung|CONTROL.EXE||0",
-    "Druck-Manager|PRINTMAN.EXE||0", 0,
-    "Zubeh\xF6r|60|160|360|160|0",
+    "Druck-Manager|PRINTMAN.EXE||0",
+    "Ablage|CLIPBRD.EXE||0", 0,
+    "Zubeh\xF6r|8|176|620|190|0",
     "Uhr|CLOCK.EXE||0", "Rechner|CALC.EXE||0",
     "Klangrecorder|SOUNDREC.EXE||0",
     "CD-Spieler|CDPLAYER.EXE||0", "Medienwiedergabe|MEDIA.EXE||0",
-    "Kartei|CARDFILE.EXE||0", 0,
+    "Kartei|CARDFILE.EXE||0", "Schreibprogramm|WRITE.EXE||0",
+    "Paintbrush|PBRUSH.EXE||0",
+    "Zeichentabelle|CHARMAP.EXE||0",
+    "Terminal|TERMINAL.EXE||0", "Kalender|CALENDAR.EXE||0",
+    "Makrorecorder|RECORDER.EXE||0", "Objekt-Manager|PACKAGER.EXE||0", 0,
     "Verwaltung|85|205|430|130|1",
+    "CONFIG.SYS|CFGEDIT.EXE||0",
     "Task-Manager|TASKMGR.EXE||0", "Diagnose|SYSINFO.EXE||0", 0,
     "Autostart|110|250|300|110|1", 0,
-    "Spiele|160|200|240|110|1",
-    "Reversi|REVERSI.EXE||0", 0, 0
+    "Spiele|160|200|260|110|1", "Solit\xE4r|SOL.EXE||0",
+    "Reversi|REVERSI.EXE||0", "Minesweeper|WINMINE.EXE||0", 0, 0
 };
 static void defaults(void)
 {

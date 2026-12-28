@@ -592,6 +592,51 @@ short API EnumFonts(HDC h, LPCSTR face, DWORD proc, DWORD data)
     }
     return r;
 }
+/* Namen aller Schriftfamilien fuer eigene Programme (GuiFontList): je Familie
+   ein Byte Art (80h, Bit 0 TrueType/Type 1, Bit 1 Symbolschrift, Bit 2 feste
+   Breite, Bit 3 Zeichensatz OEM), der Name und 0; am Ende noch eine 0. Was
+   nicht mehr in n Byte passt, fehlt. Ergebnis: Anzahl */
+WORD API GnFontList(LPSTR b, WORD n)
+{
+    WORD i, k, o = 0, cnt = 0, nt = tt_nface(), nf = sizeof(fonts) / sizeof(fonts[0]);
+    LPCSTR s;
+    BYTE st, a;
+    for (i = 0; ; i++) {                /* Dateien, eingebaute, Ersatznamen */
+        if (i >= nt && i < nt + nf) {
+            k = i - nt;
+            if (k == EF_SYM)                    /* ohne Datei keine Symbole */
+                continue;
+            s = fonts[k].n;
+            a = (BYTE)(0x80 | (fonts[k].pf & 1 ? 4 : 0) | (fonts[k].cs == 0xFF ? 8 : 0));
+        } else {
+            if (i < nt) {
+                s = tt_facename(i);
+                st = tt_facestyle(i);
+            } else if ((s = tt_alias(i - nt - nf, &st)) == 0)
+                break;
+            a = (BYTE)(0x80 | (st & 0x40 ? 0 : 1) | (st & 0x20 ? 2 : 0) | (st & 0x10 ? 4 : 0));
+        }
+        if (!s[0])
+            continue;
+        for (k = 0; k < o && fstricmp(b + k + 1, s); k++)   /* jede einmal */
+            while (b[k])
+                k++;
+        if (k < o)
+            continue;
+        k = 0;
+        while (s[k])
+            k++;
+        if (k + 3 > n - o)
+            break;
+        b[o] = (char)a;
+        fstrncpy(b + o + 1, s, k + 1);
+        o += k + 2;
+        cnt++;
+    }
+    if (n)
+        b[o] = 0;
+    return cnt;
+}
 /* EnumFontFamilies (GDI.330): gleiche Rueckrufe, je Familie */
 short API EnumFontFamilies(HDC h, LPCSTR fam, DWORD proc, DWORD data)
 {

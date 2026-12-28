@@ -316,6 +316,7 @@ extern volatile unsigned char kbd_switch_req, kbd_break_req, kbd_tm_req;
 extern unsigned short kbd_buf[KBD_NBUF];
 extern unsigned char  kbd_head, kbd_tail;
 extern volatile unsigned gk_cad;        /* Strg+Alt+Entf ungelesen: Takte bis zum Neustart */
+void __far vio_prt_key(unsigned k);     /* vio.c: Druck, Strg+Untbr an die GUI */
 int  __far vio_gui_key(unsigned k);     /* vio.c: Strg+Umschalt+Esc/Strg+Alt+Entf an die GUI */
 
 /* 5.6: IPC aus 6.5 (KTEXT3) */

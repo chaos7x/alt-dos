@@ -49,7 +49,7 @@ struct knp {
     unsigned char used, state, msg, gen;    /* gen: Kunde                 */
     unsigned char srv, cl;                  /* Seite haelt ihr Ende       */
     signed char   cltask;                   /* CALL ohne Handle: Task     */
-    unsigned char rsv;
+    unsigned char nowait;                   /* Bit je Seite: NPM_NOWAIT   */
     struct ring   r[2];                     /* 0: zum Diener, 1: zum Kunden */
     char          name[FAPI_PATHLEN];
 };
@@ -135,6 +135,7 @@ static void np_reset(int i)
     p->r[1].head = p->r[1].cnt = p->r[1].rem = 0;
     p->cl = 0;
     p->cltask = -1;
+    p->nowait &= 1;
     p->gen++;
 }
 
@@ -288,6 +289,8 @@ static unsigned np_write(unsigned first, unsigned side, unsigned usel, unsigned 
                 return n;
             continue;
         }
+        if (p->nowait & (1 << side))
+            return done;
         if ((r = nap(EV_NP(i), &left)) != 0)
             return done ? done : r;
     }
@@ -344,6 +347,8 @@ static unsigned np_read(unsigned first, unsigned side, unsigned usel, unsigned o
             *ml = 0;
         if (peek || !n || !(side ? p->srv : p->cl))
             return 0;                   /* Gegenseite zu: Dateiende       */
+        if (p->nowait & (1 << side))
+            return FAPI_ERR_AGAIN;
         if ((r = nap(EV_NP(i), &left)) != 0)
             return r;
     }
@@ -425,6 +430,7 @@ unsigned __far np_fapi(unsigned usel, unsigned a1, unsigned a2, unsigned a3)
             return FAPI_ERR_FULL;
         p->used = 1;
         p->state = NPS_DISC;
+        p->nowait = 0;
         p->msg = (unsigned char)(a3 & NP_MSG);
         p->srv = 1;
         np_reset(i);
@@ -477,6 +483,8 @@ unsigned __far np_fapi(unsigned usel, unsigned a1, unsigned a2, unsigned a3)
                 p->state = NPS_LISTEN;
                 kf_proc_run(EV_NPW);
             }
+            if (p->nowait & 1)
+                return FAPI_ERR_AGAIN;
             if ((r = nap(EV_NP(i), &left)) != 0)
                 return r;
         }
@@ -504,6 +512,24 @@ unsigned __far np_fapi(unsigned usel, unsigned a1, unsigned a2, unsigned a3)
         k->got = r;
         k->avail = P(i)->r[side ? 1 : 0].cnt;
         k->msg = P(i)->msg ? ml : 0;
+        return 0;
+    }
+
+    case NPIPE_STATE: {                 /* a3 = struct fapi_npstate (6.8) */
+        struct fapi_npstate __far *s = (struct fapi_npstate __far *)MK_FP(usel, a3);
+        if (!kf_user_ok(usel, a3, sizeof(*s), 1))
+            return FAPI_ERROR;
+        j = 1 << side;
+        if (s->mask & NPX_MODE) {
+            p->nowait = (unsigned char)(s->mode & NPM_NOWAIT ? p->nowait | j : p->nowait & ~j);
+            wake(i);
+        }
+        s->mode = p->nowait & j ? NPM_NOWAIT : 0;
+        s->side = side;
+        s->state = p->state == NPS_CONN && !(side ? p->srv : p->cl) ? NPS_CLOSING : p->state;
+        s->rest = p->msg ? p->r[side ? 1 : 0].rem : 0;
+        s->bufsize = NPBUF;
+        s->data = p->r[side ? 1 : 0].cnt;
         return 0;
     }
 

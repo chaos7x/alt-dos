@@ -14,6 +14,7 @@
 #include <stdlib.h>
 #include <ctype.h>
 #include <stdio.h>
+#include "athelp16.h"
 
 void *malloc(size_t n)
 {
@@ -213,4 +214,15 @@ int sscanf(const char *s, const char *fmt, ...)
     }
     va_end(ap);
     return cnt;
+}
+
+/* Hilfe: eine Datei je Sprache, SET LANG=EN wie bei den Programmen des Systems */
+void AtHelp(HWND h, WORD topic)
+{
+    LPSTR p = GetDOSEnvironment();
+    BOOL en = FALSE;
+    for (; *p; p += lstrlen(p) + 1)
+        if (p[0] == 'L' && p[1] == 'A' && p[2] == 'N' && p[3] == 'G' && p[4] == '=')
+            en = (p[5] | 32) == 'e' && (p[6] | 32) == 'n';
+    WinHelp(h, en ? "ATDOSEN.HLP" : "ATDOSDE.HLP", HELP_CONTEXT, topic);
 }

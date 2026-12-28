@@ -205,3 +205,20 @@ RegisterClipboardFormat
 GnCmdIcon
 # Info-Fenster mit Speicher und Systemressourcen (24.12.2026)
 ShellAbout
+# @FEST 38393DB4 (6.7/5.7 freigegeben: alles darueber behaelt Nummer und Worte)
+# Schriften fuer Zeichentabelle und Schreibprogramm (26.12.2026)
+GnFontList
+ChooseFont
+# Makrorecorder RECORDER.EXE (26.12.2026)
+GnJrnRec
+GnJrnRead
+GnJrnPlay
+GnJrnWin
+GnJrnFind
+# Hilfe (26.12.2026)
+WinHelp
+# Dateien auf Fenster ziehen (27.12.2026)
+GnDropAccept
+GnDropFiles
+GnDropGet
+# @FEST 54A7764B (6.8 freigegeben: alles darueber behaelt Nummer und Worte)

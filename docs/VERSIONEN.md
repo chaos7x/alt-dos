@@ -1588,6 +1588,37 @@ Text `docs/releases/5.8.md`. Die Freigabe als `v5.8` gibt nur der Nutzer.
 
 Neu in 5.8:
 
+- **Zubehör wie in der 6.8** (28.12.2026, Wunsch des Nutzers; Merkliste
+  (243), (251), (258), (259), (262), (266), aus (269) die Druck-Taste):
+  - *Neu:* Schreibprogramm (WRITE), Paintbrush (PBRUSH, aus osFree),
+    Zeichentabelle (CHARMAP), Terminal (COM1–COM4, SSH, Telnet), Kalender,
+    Makrorecorder, Objekt-Manager (PACKAGER), Ablage (CLIPBRD), Solitär,
+    Minesweeper und CONFIG.SYS-Editor (CFGEDIT), alle auf Diskette 5.
+  - *Erneuert:* Rechner mit wissenschaftlicher Ansicht, Notizen mit Drucken
+    und Uhrzeit/Datum, Uhr, CD-Spieler, Medienwiedergabe, Hilfe,
+    Dateimanager und Programm-Manager; Hilfe zu jedem Programm mit F1
+    (`ATDOSDE.HLP`, `hlp/de`).
+  - *Unterbau:* Mausrad (PS/2 und seriell, `MOUSE.SYS /NOWHEEL` schaltet es
+    ab) und Kontextmenüs mit der rechten Maustaste, auch in FM, LESS, EDIT und
+    REGEDIT; Druck und Alt+Druck legen ein Bild in die Zwischenablage;
+    Strg+Untbr; Aufzeichnen und Abspielen von Eingaben (`gui/journal.c`, ohne
+    `WH_JOURNALRECORD` für Win16-Programme); Named Pipes ohne Warten
+    (`DosQNmPipeState`, `NPM_NOWAIT`).
+  - *Nicht dabei:* Festplatten-Manager und Geräte-Manager (GPT, PCI, USB),
+    PIF-Editor, MIDI-Mapper und Klangbank, englische Hilfe.
+  - Geprüft in QEMU (8 MB): alle Programme gestartet und bedient, SSH und
+    Telnet gegen einen Linux-Rechner, Drucken auf LPT1, Makro aufgezeichnet
+    und abgespielt; Win16-Testreihe (16 Farben, 16 MB) gleich mit dem Stand
+    vorher; Einrichten von fünf Disketten, `fsck.fat` sauber. 86Box mr286,
+    256 Farben: alle neuen Programme starten mit 4 MB, serielle Radmaus und
+    Kontextmenü mit 16 MB. Das Terminal ist auf dem 286 nur gestartet, nicht
+    verbunden.
+- **Dateimanager FM wie in der 6.8** (28.12.2026, Wunsch des Nutzers;
+  Merkliste (282), (283)): Menüleiste (F9, Alt), Sortierung nach Name,
+  Erweiterung, Zeit und Größe, Raster bei versteckten und System-Dateien,
+  Dateiattribute, Fenster tauschen. Links (ext2/ext3) entfallen, 5.x hat kein
+  Dateisystem damit. Geprüft in QEMU (Menüs, Verzeichnis anlegen, Kopieren,
+  Löschen, Attribute) und 86Box mr286 (16 MB, im Fenster der Oberfläche).
 - **MSD wie in der 6.8** (28.12.2026, Wunsch des Nutzers; Merkliste (290)):
   14 Knöpfe mit Schatten, Menüleiste, Netzwerk, Geräte, Oberfläche und
   Programme, in der DOS-Box Speicherkarte und Grafikkarte. Gleiche Quelle wie

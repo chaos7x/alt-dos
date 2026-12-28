@@ -576,7 +576,7 @@ static unsigned mou_event(unsigned off, unsigned flags)
                 ev.buttons = (unsigned char)(r.bx & 7);
                 ev.row = (unsigned char)(y >> 3);
                 ev.col = (unsigned char)(x >> 3);
-                ev.rsv = 0;
+                ev.wheel = 0;
                 ev.x = x;
                 ev.y = y;
                 to_app(off, &ev, (flags & MOU_XY) ? 8 : 4);

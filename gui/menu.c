@@ -1255,6 +1255,10 @@ BOOL API TrackPopupMenu(HMENU hm, WORD fl, short x, short y, short r, HWND h, co
     WORD c;
     short cx, cy;
     (void)r;
+    if (cur_task >= 0 && px_is(cur_task)) {     /* wie bei der Leiste: das */
+        send_msg(h, WM_INITMENU, hm, 0);        /* Programm sperrt Punkte */
+        send_msg(h, WM_INITMENUPOPUP, hm, 0);
+    }
     if (fl & (TPM_CENTERALIGN | TPM_RIGHTALIGN)) {
         pop_size(hm, &cx, &cy);
         x -= (fl & TPM_RIGHTALIGN) ? cx : cx / 2;

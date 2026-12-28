@@ -13,6 +13,7 @@
  * holt nach vorn, Doppelklick auf das Systemfeld und Alt+F4 schliessen.
  */
 #include "gui.h"
+#include "journal.h"
 /* Merker, die WIN16.DLL setzt und die Oberflaeche bei jeder Nachricht
    liest (Haken u16x.c, OLE oleip.c/olerpc.c) */
 WORD __far hk_cwp;                      /* WH_CALLWNDPROC-Haken angemeldet */
@@ -2200,7 +2201,7 @@ BOOL user_get_msg(MSG FAR *m, HWND filt, WORD lo, WORD hi, int remove, int wait)
                 kmsg_lp = m->lParam;
             else if (m->message >= 0x0200 && m->message <= 0x0209) {
                 /* Maus: Umschalttasten jetzt (Ziehen mit Strg/Umschalt) */
-                WORD sh = fapi_call(NKD_KBDSHIFT, 0, 0, 0);
+                WORD sh = kb_shift(0);
                 kmsg_lp = (sh & KBDSHIFT_SHIFT ? 0x02000000UL : 0) |
                           (sh & KBDSHIFT_CTRL ? 0x04000000UL : 0) |
                           (sh & KBDSHIFT_ALT ? 0x20000000UL : 0);
@@ -2256,7 +2257,7 @@ static HWND last_click_h;
 static POINT last_click_pt;
 static DWORD ldown_t;                   /* Zeit des letzten Druecks links */
 static WORD dbl_t = 50;                 /* Doppelklick in Takten (10 ms) */
-static BYTE mswap;                      /* SwapMouseButton               */
+BYTE mswap;                             /* SwapMouseButton               */
 static BYTE keystate[256];
 
 /* Statics und Gruppenrahmen sind wie unter Windows durchlaessig
@@ -2267,9 +2268,10 @@ static BYTE keystate[256];
    anderes Steuerelement liegt ("Verzeichnis aendern..." im Rahmen
    "Verzeichnis:" war sonst nur ueber die Tastatur erreichbar). */
 /* Klick fuer click_notify vormerken (nur Fenster von Win16-Tasks) */
-static void click_mark(struct wnd FAR *w, HWND h, WORD m, DWORD lp)
+void click_mark(HWND h, WORD m, DWORD lp)
 {
-    if (task_win(w) < 0 || px_is_inst(w->hinst))
+    struct wnd FAR *w = wptr(h);
+    if (!w || task_win(w) < 0 || px_is_inst(w->hinst))
         return;
     mc_h = h;
     mc_m = m;
@@ -2709,7 +2711,7 @@ static void drag_go(struct wnd FAR *w)
 }
 static RECT __far dg0;                  /* Lage beim Anfassen            */
 static BYTE __far dg_neu;               /* ausgefuellt: Schritt steht an */
-static void mouse_event(short x, short y, BYTE btn)
+void mouse_event(short x, short y, BYTE btn)
 {
     HWND h;
     struct wnd FAR *w;
@@ -2724,7 +2726,7 @@ static void mouse_event(short x, short y, BYTE btn)
     if (down & 1)                               /* Systemfeld: Doppelklick */
         ldown_t = mev_t ? mev_t : ticks();      /* (sys_menu)             */
     if (down && moddn)                          /* Umschalt/Strg los?    */
-        mod_sync(focus ? focus : active, fapi_call(NKD_KBDSHIFT, 0, 0, 0));
+        mod_sync(focus ? focus : active, kb_shift(0));
     mpos.x = x; mpos.y = y;
     if (moved)
         gdi_cursor(x, y);
@@ -2886,7 +2888,7 @@ static void mouse_event(short x, short y, BYTE btn)
         }
         return;
     }
-    if (ht == HTSYSMENU && (down & 1)) {
+    if ((ht == HTSYSMENU || ht == HTCAPTION) && (down & 3)) {   /* rechts:    */
         last_click = mev_t ? mev_t : ticks();
         last_click_h = h;
         last_click_pt.x = x; last_click_pt.y = y;
@@ -2907,37 +2909,22 @@ static void mouse_event(short x, short y, BYTE btn)
                 && dbl_near(now, x, y)) {
                 last_click_h = 0;
                 post_msg(h, WM_LBUTTONDBLCLK, kf, lp);
-                click_mark(w, h, WM_LBUTTONDBLCLK, lp);
+                click_mark(h, WM_LBUTTONDBLCLK, lp);
             } else {
                 last_click = now;
                 last_click_h = h;
                 last_click_pt.x = x; last_click_pt.y = y;
                 post_msg(h, WM_LBUTTONDOWN, kf, lp);
-                click_mark(w, h, WM_LBUTTONDOWN, lp);
+                click_mark(h, WM_LBUTTONDOWN, lp);
             }
         }
         if (up & 1)
             post_msg(h, WM_LBUTTONUP, kf, lp);
-        if (down & 2) {
-            post_msg(h, WM_RBUTTONDOWN, kf, lp);
-            click_mark(w, h, WM_RBUTTONDOWN, lp);
-        }
-        if (up & 2)
-            post_msg(h, WM_RBUTTONUP, kf, lp);
+        if ((down | up) & 6)                    /* rechts, Mitte: wheel.c */
+            btn_event(h, down, up, kf, lp, x, y, mev_t ? mev_t : ticks(),
+                      w->cls && (cl[w->cls - 1].style & 0x0008));
     }
 }
-
-static const BYTE scvk[0x59] = {
-    0, 0x1B, 0,0,0,0,0,0,0,0,0,0,0,0, 0x08, 0x09,
-    0,0,0,0,0,0,0,0,0,0,0,0, 0x0D, 0x11, 0,0,
-    0,0,0,0,0,0,0,0,0,0, 0x10, 0,0,0,0,0,
-    0,0,0,0,0,0, 0x10, 0x6A, 0x12, 0x20, 0x14, 0x70,0x71,0x72,0x73,0x74,
-    0x75,0x76,0x77,0x78,0x79, 0x90, 0x91, 0x24, 0x26, 0x21, 0x6D, 0x25, 0x0C, 0x27, 0x6B, 0x23,
-    0x28, 0x22, 0x2D, 0x2E, 0,0,0, 0x7A, 0x7B
-};
-
-/* Alt+Buchstabe liefert die Tastatur nur als Scancode (deutsche Lage) */
-static const char altkey[0x23] = "qwertzuiop\0\0\0\0asdfghjkl\0\0\0\0\0yxcvbnm";
 
 /* Umschalt/Strg als eigene Tasten wie Windows (VK_SHIFT 10h, VK_CONTROL
    11h): Word 6 merkt sich den Zustand daraus - ohne sie markierte
@@ -3015,7 +3002,8 @@ void taskmgr_key(void);                 /* user2.c */
    Umschaltzustand ab (cs_poll). Alt+Esc bleibt der Sitzungswechsel des
    Kernels (vom Nutzer gemeldet: Alt+Tab ging nicht, 17.12.2026) */
 #define NCS 24
-static BYTE cs_on, cs_n, cs_i;
+BYTE cs_on;
+static BYTE cs_n, cs_i;
 static BYTE cs_lst[NCS];
 static DWORD cs_t;
 static RECT cs_r;
@@ -3062,7 +3050,7 @@ static void cs_poll(void)
 {
     HWND h;
     struct wnd FAR *w;
-    if (fapi_call(NKD_KBDSHIFT, 0, 0, 0) & KBDSHIFT_ALT) {
+    if (kb_shift(0) & KBDSHIFT_ALT) {
         if (ticks() - cs_t >= 20)       /* von Programmen uebermalt?     */
             cs_draw(0);
         return;
@@ -3136,21 +3124,15 @@ static int hotkey_hit(BYTE vk, WORD sh)
     return 0;
 }
 
-static void key_event(WORD k)
+void key_event(WORD k)
 {
-    BYTE ch = (BYTE)k, scn = k >> 8, vk = 0;
+    BYTE ch = (BYTE)k, scn = k >> 8, vk;
     DWORD lp;
-    WORD sh = fapi_call(NKD_KBDSHIFT, 1, 0, 0);   /* beim Druecken */
+    WORD sh = kb_shift(1);   /* beim Druecken */
     HWND h = focus ? focus : active;
     int ext = KEY_EXT(ch, scn);
-    if (k == KEY_TASKMGR) {
-        taskmgr_key();
-        return;
-    }
-    if (k == KEY_CTRLALTDEL) {          /* Dialog wie NT (TASKMGR /C)    */
-        cad_key();
-        return;
-    }
+    if (ch == 0xFF && sys_key(k))       /* Strg+Umschalt+Esc, Strg+Alt+  */
+        return;                         /* Entf, Druck (clipbd.c)        */
     if (scn == 0x0F && (sh & KBDSHIFT_ALT) && !(sh & KBDSHIFT_CTRL)) {
         cs_step((sh & KBDSHIFT_SHIFT) != 0);    /* Alt+Tab, Alt+Umschalt+Tab */
         return;
@@ -3162,32 +3144,7 @@ static void key_event(WORD k)
                                            "Wechseln zu", hier TASKMGR)  */
         return;
     }
-    if (ch >= 'a' && ch <= 'z' && !ext)
-        vk = ch - 32;
-    else if ((ch >= 'A' && ch <= 'Z') || (ch >= '0' && ch <= '9'))
-        vk = ext ? 0 : ch;
-    if (!vk && (sh & KBDSHIFT_CTRL) && ch < ' ' && scn >= 0x10 && scn < 0x10 + sizeof(altkey)
-        && altkey[scn - 0x10])
-        vk = altkey[scn - 0x10] - 32;           /* Strg+Buchstabe: VK wie Windows */
-    if (scn == 0x53 && ch && !ext)
-        vk = 0x6E;                              /* Ziffernblock , = VK_DECIMAL */
-    if (!vk && scn < sizeof(scvk))
-        vk = scvk[scn];
-    if (!vk) {                                  /* Satzzeichen: VK_OEM_* nach
-                                                   deutscher Lage, nie ASCII
-                                                   ('.' = 2Eh waere VK_DELETE) */
-        static const BYTE oem[][2] = {
-            { 0x0C, 0xDB }, { 0x0D, 0xDD }, { 0x1A, 0xBA }, { 0x1B, 0xBB },
-            { 0x27, 0xC0 }, { 0x28, 0xDE }, { 0x29, 0xDC }, { 0x2B, 0xBF },
-            { 0x33, 0xBC }, { 0x34, 0xBE }, { 0x35, 0xBD }, { 0x56, 0xE2 }
-        };
-        WORD i;
-        for (i = 0; i < sizeof(oem) / 2; i++)
-            if (oem[i][0] == scn)
-                vk = oem[i][1];
-        if (!vk && ch < ' ')
-            vk = ch;
-    }
+    vk = k == KEY_ALT ? 0x12 : key_vk(k, sh);
     if (hotkey_hit(vk, sh))
         return;
     if (w16_trace && scn == 0x58) {             /* F12: Spur ins GUI.LOG */
@@ -3404,7 +3361,7 @@ static BYTE mou_now(POINT FAR *p)
 {
     BYTE b = mbtn;
     short x = mpos.x, y = mpos.y;
-    if (!MouReadEvent(&ev, MOU_XY | MOU_TIME | MOU_PEEK)) {
+    if (!(jnl_on & J_PLAY) && !MouReadEvent(&ev, MOU_XY | MOU_TIME | MOU_PEEK)) {
         b = ev.e.buttons;
         if (mswap)
             b = (b & ~3) | ((b & 1) << 1) | ((b & 2) >> 1);
@@ -3420,12 +3377,20 @@ void user_input(void)
     short n = 0;
     if (cs_on)
         cs_poll();
+    if (jnl_on & J_PLAY)                /* Makrorecorder spielt ab       */
+        jnl_play();
     while (n++ < 32 && MouReadEvent(&ev, MOU_XY | MOU_TIME) == 0) {
         dsk_in = 1;                             /* Bildschirmschoner     */
         mev_t = ev_ticks(ev.time);              /* Zeit des Eintreffens  */
+        if (jnl_on)
+            jnl_mouse(ev.e.x, ev.e.y, ev.e.buttons);
         mouse_event(ev.e.x, ev.e.y, ev.e.buttons);
+        if (ev.e.wheel)
+            wheel_event(ev.e.x, ev.e.y, ev.e.wheel);
         mev_t = 0;
     }
+    if (whl_on)
+        wheel_pump();
     if (dg_neu) {                       /* ausgefuellt ziehen: je Runde   */
         struct wnd FAR *w = wptr(drag); /* ein Schritt                    */
         dg_neu = 0;
@@ -3447,7 +3412,8 @@ void user_input(void)
             break;
         k = KbdCharIn();
         dsk_in = 1;
-        key_event(k);
+        if (!jnl_on || !jnl_key(k))
+            key_event(k);
     }
 }
 
@@ -4704,6 +4670,7 @@ BOOL API SwapMouseButton(BOOL on) { BOOL o = mswap; mswap = on != 0; return o; }
 
 /* Punkte des Systemmenues; upd = nur Grau-Stand der vorhandenen setzen */
 BOOL API EnableMenuItem(HMENU h, WORD id, WORD fl);
+#pragma code_seg("acq_TEXT")            /* user_TEXT ist voll           */
 static void sys_fill(struct wnd FAR *w, HMENU m, int upd)
 {
     /* MDI-Menue (Strg+F4, Naechstes) nur fuer Kinder eines MDICLIENT; andere
@@ -4771,7 +4738,11 @@ static void sys_menu(HWND h, int mouse)
         x = box.left;
         y = box.bottom;
     }
-    c = menu_popup(h, m, x, y, mouse ? &box : 0, mouse);
+    if (mouse & 0x4000) {                       /* rechte Taste im Titel  */
+        x = mpos.x;                             /* (menu.c MP_TRACK)      */
+        y = mpos.y;
+    }
+    c = menu_popup(h, m, x, y, mouse == 1 ? &box : 0, mouse);
     if (m != w->sysm)
         DestroyMenu(m);
     if (c == 0xFFFF)                            /* zweiter Klick aufs Feld */
@@ -4897,6 +4868,7 @@ static void kbd_track(HWND h, int sz)
     if (wptr(h))
         send_msg(h, 0x0232, 0, 0);      /* WM_EXITSIZEMOVE               */
 }
+#pragma code_seg("user_TEXT")
 
 DWORD API SetBkColor(HDC h, DWORD c);
 DWORD API SetTextColor(HDC h, DWORD c);
@@ -4986,8 +4958,8 @@ LONG API DefWindowProc(HWND h, WORD m, WORD wp, DWORD lp)
             desk_saver();
         else if ((wp & 0xFFF0) == SC_MOUSEMENU) {
             short ht = hittest(w, LOWORD(lp), HIWORD(lp));
-            if (ht == HTSYSMENU || (ht == HTCAPTION && (w->style & WS_MINIMIZE)))
-                sys_menu(h, 1);
+            if (ht == HTSYSMENU || ht == HTCAPTION)     /* Titel: rechte Taste */
+                sys_menu(h, ht == HTSYSMENU || (w->style & WS_MINIMIZE) ? 1 : 0x4002);
             else
                 menu_track(h, menu_bar_hit(w, LOWORD(lp), HIWORD(lp)), 0);
         } else if ((wp & 0xFFF0) == SC_KEYMENU && LOWORD(lp) == ' ')
@@ -5042,6 +5014,8 @@ LONG API DefWindowProc(HWND h, WORD m, WORD wp, DWORD lp)
         return fstrlen((LPSTR)lp);
     case WM_GETTEXTLENGTH:
         return fstrlen(w_text(w));
+    case WM_RBUTTONUP: case 0x007B: case 0x020A:    /* Menue, Rad: wheel.c  */
+        return mouse_def(h, m, wp, lp);
     }
     return 0;
 }
@@ -5602,7 +5576,7 @@ static BYTE mkey_sync(void)
    sichern) wirkte nicht (vom Nutzer erwartet, 18.12.2026) */
 void kmsg_sync(void)
 {
-    WORD sh = fapi_call(NKD_KBDSHIFT, 0, 0, 0);
+    WORD sh = kb_shift(0);
     kmsg_lp = (sh & KBDSHIFT_SHIFT ? 0x02000000UL : 0) |
               (sh & KBDSHIFT_CTRL ? 0x04000000UL : 0) |
               (sh & KBDSHIFT_ALT ? 0x20000000UL : 0);
@@ -5612,7 +5586,7 @@ short API GetKeyState(short vk)
     WORD sh;
     if (ks_own && ks_own == cur_task + 1)
         return ks_get(vk);
-    sh = fapi_call(NKD_KBDSHIFT, 0, 0, 0);
+    sh = kb_shift(0);
     if (vk == 0x10) return (kmsg_lp & 0x02000000UL) ? 0x8000 : 0;
     if (vk == 0x11) return (kmsg_lp & 0x04000000UL) ? 0x8000 : 0;
     if (vk == 0x12) return (kmsg_lp & 0x20000000UL) ? 0x8000 : 0;

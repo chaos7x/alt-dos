@@ -78,7 +78,7 @@ CAT und `\DOS\LINUX.MAC`. 5.2 steht im Zweig `5.2` (`v5.2`), 5.1 in `5.1`,
   Systemsteuerung (seit 5.7 mit Hintergrundbild, Bildschirmschoner und
   eigenen Farbschemata; seit 5.8 Domänenbeitritt, Schriftmuster, Cursor,
   Konsole, Dienste, Schoner mit Kennwort), Diagnose (5.8), Task-Manager, Druck-Manager, Hilfe (WINHELP),
-  Registrierungs-Editor, Kartei und Reversi (5.7, aus osFree), OLE 2, der Win16-Teil liegt in `WIN16.DLL` und wird erst mit dem ersten Windows-Programm geladen (5.8), ein
+  Registrierungs-Editor, Kartei und Reversi (5.7, aus osFree), seit 5.8 auch Schreibprogramm, Paintbrush, Zeichentabelle, Terminal (seriell, SSH, Telnet), Kalender, Makrorecorder, Objekt-Manager, Ablage, Solitär, Minesweeper und CONFIG.SYS-Editor, Hilfe mit F1, Mausrad und Kontextmenüs, OLE 2, der Win16-Teil liegt in `WIN16.DLL` und wird erst mit dem ersten Windows-Programm geladen (5.8), ein
   abstürzendes Win16-Programm reißt die Oberfläche nicht mit; Windows-
   Verzeichnis `\DOS`, freie Schriften in `\DOS\FONTS`. Das Symbol „DOS-Box“ startet die
   Kompatibilitätsbox in eigener Sitzung oder holt die laufende nach vorn
@@ -568,7 +568,8 @@ CAT und `\DOS\LINUX.MAC`. 5.2 steht im Zweig `5.2` (`v5.2`), 5.1 in `5.1`,
 - Absturzprotokoll: eine Kernel-Panik schreibt Meldung, Task und die
   letzten Kernelmeldungen auf die Startplatte; der nächste Start hängt sie
   an `\DOS\SYSTEM\PANIC.LOG` und nennt sie unter den Startmeldungen
-- `FM [Verz1 [Verz2]]`, der AT-DOS-Dateimanager: zwei Verzeichnisfenster
+- `FM [Verz1 [Verz2]]`, der AT-DOS-Dateimanager (5.8: Menüleiste mit F9 oder
+  Alt, Sortierung, Attribute): zwei Verzeichnisfenster
   nebeneinander (Tab wechselt), Einfg/Grau + - * markieren, F3 Ansehen
   im eigenen Betrachter nach dem Vorbild von mcview (beliebig große
   Dateien, F2 Umbruch, F4 Hex, F5 Gehe zu Zeile/Offset, F7 Suchen mit
@@ -842,8 +843,8 @@ selbst nur 8.3 kennt.
 | 108 | DosCreateQueue/DosOpenQueue/DosCloseQueue/DosWriteQueue/DosReadQueue/DosPeekQueue/DosPurgeQueue/DosQueryQueue | Warteschlangen (5.6 aus 6.5, wie OS/2 1.x): BX = 0 anlegen (DX = `\QUEUES\name`, `order` FIFO/LIFO/PRIORITY), 1 öffnen, 2 schließen (der Besitzer löscht sie), 3 schreiben (`request`, `len`, `data` als Fernzeiger, `prty` 0–15), 4 lesen (`elem` 0 = erster, sonst der von PEEK gezeigte; `ms` warten, 0 = nicht, FFFFFFFFh = ewig), 5 ansehen, 6 leeren, 7 Zahl der Einträge; CX = `struct fapi_queue`. Lesen und Leeren nur der Besitzer, höchstens 16 Schlangen zu 64 Einträgen |
 | 109 | DosSetPrty/DosGetPrty | Prioritäten (5.6 aus 6.5, wie OS/2 1.x): BX = 0 setzen (CX = `struct fapi_prty`: Bereich Prozess/Prozessbaum/Thread, Klasse 1 Leerlauf, 2 normal, 3 zeitkritisch, 0 = bleibt, Stufe ± 31, Kennung FFFFh = eigener Thread), 1 abfragen -> Klasse << 8 \| Stufe. DOS-Boxen bleiben normal |
 | 110 | DosTimerAsync/DosTimerStart/DosTimerStop | Zeitgeber (5.6 aus 6.5, wie OS/2 1.x): BX = 0 einmal, 1 regelmäßig, 2 anhalten; CX = `struct fapi_timer` (`ms`, `sem` = Systemsemaphore aus DosCreateSem, `ht` Kennung zurück). Bei Ablauf wird die Semaphore freigegeben; höchstens 16 Zeitgeber, sie enden mit dem Prozess |
-| 111 | VioWin (5.7) (intern) | Textsitzung im Fenster der GUI: BX = 0 `VW_INFO` (DX = `struct fapi_viowin`: Zeilen, Cursor, Grafik, Fokus, Vollbild, Task, Titel), 1 `VW_GETBUF` -> Selektor auf den Textpuffer, 2 `VW_FOCUS` (CX = Sitzung \| 8000h: Tasten an die Sitzung, ohne: zurück), 3 `VW_FULL` Vollbild, 4 `VW_FONT` (4096 Byte 8x16-Zeichensatz der Codepage nach DX), 5 `VW_MOUSE` (Maus im Fenster: CX = Sitzung \| Tasten << 8, DX = Zeile << 8 \| Spalte), 6 `VW_LINES` (5.8: DX = 43 oder 50 Zeilen, der Inhalt bleibt). Die Sitzung startet DosExecPgm mit `EXEC_WINDOW` (4, -> 8000h \| Sitzung); nur ihr Wirt darf sie bedienen |
-| 106 | DosMakeNmPipe/DosConnectNmPipe/DosDisConnectNmPipe/DosPeekNmPipe/DosWaitNmPipe/DosTransactNmPipe/DosCallNmPipe | Named Pipes (5.6 aus 6.5, wie OS/2 1.x): BX = 0 Instanz anlegen (CX = `\PIPE\name`, DX = 1 Nachrichtenbetrieb) -> Handle, 1 auf einen Kunden warten (DX = Frist in ms, 0 = ewig), 2 Kunden abhängen, 3 nachsehen (DX = `struct fapi_nppeek`: Daten, Füllstand, Zustand), 4 warten, bis eine Instanz lauscht (DX = Zeiger auf Frist in ms), 5 Nachricht hin und Antwort zurück (DX = `struct fapi_nptrans`), 6 dasselbe mit Öffnen und Schließen (CX = Name, DX = `struct fapi_npcall`). Der Kunde öffnet den Namen mit DosOpen; Lesen, Schreiben, Schließen wie bei Dateien. 8 Instanzen, 2 KB je Richtung |
+| 111 | VioWin (5.7) (intern) | Textsitzung im Fenster der GUI: BX = 0 `VW_INFO` (DX = `struct fapi_viowin`: Zeilen, Cursor, Grafik, Fokus, Vollbild, Task, Titel), 1 `VW_GETBUF` -> Selektor auf den Textpuffer, 2 `VW_FOCUS` (CX = Sitzung \| 8000h: Tasten an die Sitzung, ohne: zurück), 3 `VW_FULL` Vollbild, 4 `VW_FONT` (4096 Byte 8x16-Zeichensatz der Codepage nach DX), 5 `VW_MOUSE` (Maus im Fenster: CX = Sitzung \| (Tasten \| Rasten des Rads << 3) << 8, DX = Zeile << 8 \| Spalte), 6 `VW_LINES` (5.8: DX = 43 oder 50 Zeilen, der Inhalt bleibt). Die Sitzung startet DosExecPgm mit `EXEC_WINDOW` (4, -> 8000h \| Sitzung); nur ihr Wirt darf sie bedienen |
+| 106 | DosMakeNmPipe/DosConnectNmPipe/DosDisConnectNmPipe/DosPeekNmPipe/DosWaitNmPipe/DosTransactNmPipe/DosCallNmPipe | Named Pipes (5.6 aus 6.5, wie OS/2 1.x): BX = 0 Instanz anlegen (CX = `\PIPE\name`, DX = 1 Nachrichtenbetrieb) -> Handle, 1 auf einen Kunden warten (DX = Frist in ms, 0 = ewig), 2 Kunden abhängen, 3 nachsehen (DX = `struct fapi_nppeek`: Daten, Füllstand, Zustand), 4 warten, bis eine Instanz lauscht (DX = Zeiger auf Frist in ms), 5 Nachricht hin und Antwort zurück (DX = `struct fapi_nptrans`), 6 dasselbe mit Öffnen und Schließen (CX = Name, DX = `struct fapi_npcall`), 7 `DosQNmPipeState` (5.8, DX = `struct fapi_npstate`: Zustand abfragen, `NPM_NOWAIT` = diese Seite wartet nie). Der Kunde öffnet den Namen mit DosOpen; Lesen, Schreiben, Schließen wie bei Dateien. 8 Instanzen, 2 KB je Richtung |
 | 107 | DosExitThread | Threads: auf 5.x nur 1 (Task beenden), 2 (eigene Nummer = Task) und 3 (Zustand); Anlegen meldet FAPI_ERROR – ein Thread je Task (5.6) |
 
 Handles 0, 1, 2 sind Standardeingabe, -ausgabe und -fehler (Vorgabe:
@@ -910,7 +911,7 @@ zunächst den Trantor T130B (Ports 350h/340h/250h/240h, `/P:340` legt fest),
 Byte für Byte per PIO.
 `MOUSE.SYS` sucht eine PS/2-Maus (IRQ 12), dann eine serielle (Microsoft,
 Logitech mit dritter Taste) an COM1/COM2, zuletzt die Busmaus (Microsoft InPort an 23Ch/238h, Logitech an 23Ch; IRQ wird gesucht, `/IRQ:n` legt ihn fest) (`/PS2`, `/COM1`, `/COM2`, `/BUS` legt fest) und meldet ihre Bewegungen
-dem Kernel; Programme lesen sie über MouOpen/MouReadEvent, der Zeiger ist
+und seit 5.8 das Mausrad (PS/2 und seriell, `/NOWHEEL` schaltet es ab) dem Kernel; Programme lesen sie über MouOpen/MouReadEvent, der Zeiger ist
 eine invertierte Textzelle (`\DEMO\MOUSETST.EXE` zeigt die Ereignisse).
 In Sitzungen ohne eigenes Mausprogramm arbeitet die Maus wie gpm unter
 Linux: linke Taste ziehen markiert Text, rechte oder mittlere Taste fügt

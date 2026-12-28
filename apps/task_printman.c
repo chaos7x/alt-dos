@@ -19,6 +19,7 @@
 #include "atgui.h"
 #include "util.h"
 #include "printq.h"
+#include "../include/athelp.h"
 
 #define ID_LIST   100
 #define ID_HOLD   101
@@ -383,6 +384,7 @@ void main(void)
     GuiSetTimer(hmain, 1, 1000);
     GuiShowWindow(hmain, SW_SHOWNORMAL);
     GuiUpdateWindow(hmain);
+    GuiHelpKey(HLP_PRINTMAN);
     GuiRun();
     GuiTerm();
     DosExit(0);
