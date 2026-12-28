@@ -1991,7 +1991,7 @@ Platzhaltern, CHKDSK trägt „sauber“ erst nach `all_written` ein
 gui/krnl.c `no_dir`, nur GUI, ohne (303) übernehmbar): INT 21h 4300h/4Eh
 auf einen leeren Stamm melden 3 statt 2/18. Fehlerbehebung, steckt auch
 auf `5.x`.
-(306) offen – Eingabeaufforderungen beginnen in C:\ (main 227a7d48,
+(306) offen – Eingabeaufforderungen beginnen in C:\ (main 227a7d41,
 apps/task_progman.c `is_shell`/`start_dir`, 286-tauglich): `start_dir`
 fehlt hier noch, sonst nur `it->dir` durch den Stamm des Startlaufwerks
 ersetzen, wenn es leer ist und `is_shell` zutrifft.
