@@ -35,6 +35,15 @@ static int done(void *arg)
     return k->fin;
 }
 
+/* Nach einem Reset des Busses brauchen die Geraete eine Sekunde */
+static void settle(struct card *k)
+{
+    if (!k->c.brst)
+        return;
+    k->c.brst = 0;
+    thread_sleep(1000);
+}
+
 static int run(struct sdev *d, const struct dmaseg *s, unsigned ns, int dir,
                uint32_t ms)
 {
@@ -47,10 +56,12 @@ static int run(struct sdev *d, const struct dmaseg *s, unsigned ns, int dir,
     nc_go(&k->c, &k->q);
     if (irqwait(&k->w, done, k, ms)) {
         f = hal_irq_save();
-        nc_reset(&k->c);
+        nc_busreset(&k->c);             /* das Ziel haengt vielleicht noch dran */
         hal_irq_restore(f);
+        settle(k);
         return -1;
     }
+    settle(k);
     return scsi_result(&k->q, d);
 }
 

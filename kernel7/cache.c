@@ -320,6 +320,22 @@ static struct cpage *page_new_wb(struct vnode *vn, uint32_t idx)
     return p;
 }
 
+/* page_new_wb hat vielleicht geschrieben und dabei die FAT gelesen, womoeglich
+ * genau diese Seite. Sie ein zweites Mal anzulegen hiesse: Faellt spaeter die
+ * neue aus dem Cache, gilt wieder der alte Inhalt, und Dateien verlieren ihr
+ * Ende. 1 = es gibt sie schon, p ist wieder frei. */
+static int raced(struct vnode *vn, uint32_t idx, struct cpage *p,
+                 struct cpage **out)
+{
+    struct cpage *q = hold(vn, idx);
+    if (!q)
+        return 0;
+    page_free(p->phys);
+    kfree(p);
+    *out = q;
+    return 1;
+}
+
 int cache_zero(struct vnode *vn, uint32_t idx, struct cpage **out)
 {
     struct cpage *p = hold(vn, idx);
@@ -331,6 +347,8 @@ int cache_zero(struct vnode *vn, uint32_t idx, struct cpage **out)
     p = page_new_wb(vn, idx);
     if (!p)
         return NK_E_NOMEM;
+    if (raced(vn, idx, p, out))
+        return 0;
     memset(hal_p2v(p->phys), 0, PAGE_SIZE);
     f = hal_irq_save();
     insert(p);
@@ -400,6 +418,53 @@ int cache_forget(struct volume *v)
     return r;
 }
 
+uint32_t cache_lost;                    /* verlorene Seiten << 8 | Buchstabe */
+
+/* Ein Stueck aus n Seiten liess sich nicht schreiben, sie stehen jetzt am Ende
+ * der Liste. Der Treiber hat schon wiederholt, also einzeln: verloren geht
+ * nur, was wirklich nicht auf die Platte will, das Dateisystem bleibt
+ * benutzbar. Erst wenn drei Seiten nacheinander scheitern, ist es das
+ * Laufwerk und nicht der Sektor. */
+static int flush_single(struct volume *v, uint32_t n)
+{
+    int r = 0;
+    if ((v->dev->release && v->dev->changed) || v->dev->kind == BK_SERVED) {
+        cache_discard(v);
+        return NK_E_IO;
+    }
+    while (n-- && !list_empty(&v->dirty)) {
+        struct cpage *p;
+        void *pg;
+        uint32_t f = hal_irq_save();
+        p = list_entry(v->dirty.prev, struct cpage, lru);
+        p->refs++;
+        cache_clean(p, 255);
+        hal_irq_restore(f);
+        pg = hal_p2v(p->phys);
+        r = v->fs->write(p->vn, p->idx, 1, &pg);
+        if (r && r != NK_E_IO) {
+            cache_dirty(p, 255);
+            cache_put(p);
+            return r;
+        }
+        cache_put(p);
+        if (!r) {
+            v->badrun = 0;
+            continue;
+        }
+        if (!v->lost)
+            kprintf("%c: Daten konnten nicht geschrieben werden und gingen verloren.\n",
+                    v->letter);
+        v->lost++;
+        cache_lost = (cache_lost & ~255UL) + 256 + (uint8_t)v->letter;
+        if (++v->badrun == 3) {
+            cache_discard(v);
+            return NK_E_IO;
+        }
+    }
+    return 0;
+}
+
 /* Ein zusammenhaengendes Stueck schreiben */
 static int flush_run(struct volume *v)
 {
@@ -429,7 +494,7 @@ static int flush_run(struct volume *v)
         cache_put(run[i]);
     }
     if (r == NK_E_IO)
-        cache_discard(v);
+        r = flush_single(v, n);
     return r;
 }
 
@@ -461,6 +526,8 @@ void cache_discard(struct volume *v)
         kprintf("%c: %s, die letzten Änderungen sind verloren.\n", v->letter,
                 v->dev->release && v->dev->changed ? "Abgezogen" :
                 "Schreiben gescheitert. Das Laufwerk nimmt nichts mehr an");
+    if (!v->failed)
+        cache_lost = (cache_lost & ~255UL) + 256 + (uint8_t)v->letter;
     v->failed = 1;
     f = hal_irq_save();
     while (!list_empty(&v->dirty))
@@ -513,6 +580,13 @@ static int load(struct vnode *vn, uint32_t idx, struct cpage **out)
     n = i;
     if (!n)
         return NK_E_NOMEM;
+    if (raced(vn, idx, p[0], out)) {
+        while (n > 1) {
+            page_free(p[--n]->phys);
+            kfree(p[n]);
+        }
+        return 0;
+    }
     r = vn->vol->fs->read(vn, idx, n, v);
     if (r && n > 1) {                   /* gelesen werden muss nur die erste */
         while (n > 1) {

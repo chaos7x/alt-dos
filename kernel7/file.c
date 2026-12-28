@@ -64,7 +64,8 @@ static int media(struct volume *v)
         v->fs->unmount(v);
         v->locked = VL_FREE;
     }
-    v->failed = 0;
+    v->failed = v->badrun = 0;
+    v->lost = v->told = 0;
     v->sectors = (uint32_t)b->sectors;
     v->spt = b->spt;
     v->heads = b->heads;
@@ -87,7 +88,8 @@ int vol_enter(struct volume *v)
         cache_forget(v);
         *v->type = *v->label = 0;
         v->serial = 0;
-        v->dirty_mount = 0;
+        v->dirty_mount = v->badrun = 0;
+        v->lost = v->told = 0;          /* CHKDSK oder FORMAT war dran */
         r = v->fs->mount(v);
         if (!r)
             v->locked = 0;
@@ -792,6 +794,11 @@ int vol_sync(struct volume *v)
         if (w && (!v || v == w)) {
             mutex_lock(&w->lock);
             k = w->locked ? w->dev->flush(w->dev) : w->fs->commit(w);
+            if (w->lost != w->told) {   /* auch, was der Schreib-Thread verlor */
+                w->told = w->lost;
+                if (!k)
+                    k = NK_E_IO;
+            }
             mutex_unlock(&w->lock);
             if (!r)
                 r = k;

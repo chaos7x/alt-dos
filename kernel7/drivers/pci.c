@@ -1,29 +1,55 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later
  * AT-DOS 7.x - PCI: Geraete finden und einrichten
  *
- * Konfigurationsmechanismus 1 (CF8h/CFCh); den zweiten, nur auf den
- * ersten PCI-Boards von 1992/93, braucht keins der Geraete hier. Erkennung
- * wie in der 6.x (kernel/bus.c), neu geschrieben. Diese Datei gibt es nur beim
- * Start (kernel.ld, .late): danach darf niemand mehr hinein. */
+ * Konfigurationsmechanismus 1 (CF8h/CFCh), auf den ersten PCI-Boards von
+ * 1992/93 der zweite: CF8h Schluessel und Funktion, CFAh Bus, Register von
+ * Geraet d bei C000h + d * 100h. Auf solchen Boards sitzt oft der RZ1000
+ * (idepci.c). Erkennung wie in der 6.x (kernel/bus.c), neu geschrieben. Diese
+ * Datei gibt es nur beim Start (kernel.ld, .late): danach darf niemand mehr
+ * hinein. */
 #include "pci.h"
 #include "hal_io.h"
 
 uint16_t pci_irqs;
 
+static uint8_t mech;                    /* 0 = kein PCI */
+
+/* Port der Daten; ab hier bis zum Zugriff keine Interrupts */
+static uint16_t reach(uint32_t loc, unsigned reg)
+{
+    if (mech == 1) {
+        outl(0xCF8, 0x80000000UL | loc << 8 | (reg & 0xFC));
+        return 0xCFC;
+    }
+    outb(0xCF8, (uint8_t)(0xF0 | (loc & 7) << 1));
+    outb(0xCFA, (uint8_t)(loc >> 8));
+    return (uint16_t)(0xC000 | (loc >> 3 & 15) << 8 | (reg & 0xFC));
+}
+
+#define NOT_M2(loc) (mech == 2 && loc & 0x80)   /* nur 16 Geraete je Bus */
+
 uint32_t pci_read(uint32_t loc, unsigned reg)
 {
-    uint32_t f = hal_irq_save(), v;     /* Adresse und Daten gehoeren */
-    outl(0xCF8, 0x80000000UL | loc << 8 | (reg & 0xFC));    /* zusammen */
-    v = inl(0xCFC);
+    uint32_t f, v;
+    if (NOT_M2(loc))
+        return 0xFFFFFFFFUL;
+    f = hal_irq_save();
+    v = inl(reach(loc, reg));
+    if (mech == 2)
+        outb(0xCF8, 0);
     hal_irq_restore(f);
     return v;
 }
 
 void pci_write(uint32_t loc, unsigned reg, uint32_t v)
 {
-    uint32_t f = hal_irq_save();
-    outl(0xCF8, 0x80000000UL | loc << 8 | (reg & 0xFC));
-    outl(0xCFC, v);
+    uint32_t f;
+    if (NOT_M2(loc))
+        return;
+    f = hal_irq_save();
+    outl(reach(loc, reg), v);
+    if (mech == 2)
+        outb(0xCF8, 0);
     hal_irq_restore(f);
 }
 
@@ -133,6 +159,25 @@ static int sound(uint32_t loc, uint32_t id)
     return 0;
 }
 
+/* Intel 440BX/GX mit eingeschaltetem ECC: was er nicht berichtigen kann,
+ * soll er sofort als NMI melden (ERRCMD -> SERR# -> Port 61h). cpu.c haelt
+ * dann an. Register: Datenblatt 82443BX, 50h Bit 8:7 Betriebsart (1 = nur
+ * erkennen), 80h und 91h Merker (1 schreiben loescht), 90h ERRCMD. */
+static void ecc_arm(uint32_t loc, uint32_t id)
+{
+    uint32_t mode = pci_read(loc, 0x50) >> 7 & 3, v;
+    if ((id != 0x71908086 && id != 0x71928086 && id != 0x71A08086 && id != 0x71A28086) ||
+        !mode || mech != 1)
+        return;
+    pci_write(loc, 0x80, pci_read(loc, 0x80) | 3);      /* Reste vom BIOS */
+    v = pci_read(loc, 0x90) | 0x1100;
+    pci_write(loc, 0x90, v | (mode == 1 ? 3 : 2));
+    pci_write(loc, PCI_CMD, (pci_read(loc, PCI_CMD) & 0xFFFF) | 0x100);
+    ecc_loc = loc;
+    outb(0x61, inb(0x61) & 0x0B);       /* Bit 2 = 0: SERR# durchlassen */
+    kprintf("ECC-Speicher (440BX/GX): haelt bei nicht berichtigbaren Fehlern an\n");
+}
+
 /* ein Geraet: gibt es einen Treiber dafuer? */
 static int offer(uint32_t loc, uint32_t id)
 {
@@ -190,21 +235,38 @@ static int offer(uint32_t loc, uint32_t id)
     return 0;
 }
 
+/* Ein ISA-Rechner liefert FFh, eine PCI-Bruecke Bits 0 und 1 immer als 0.
+ * Erst danach wird geschrieben. Den zweiten Weg nur, wenn der erste nicht da
+ * ist, und erst, wenn sich beide Register als 0 lesen. */
+int pci_there(void)
+{
+    uint32_t v, id;
+    if (mech)
+        return 1;
+    v = inl(0xCF8);
+    if (!(v & 3)) {
+        outl(0xCF8, 0x80000000UL);
+        id = inl(0xCF8);
+        outl(0xCF8, v);
+        if (id == 0x80000000UL)
+            return mech = 1;
+    }
+    if (inb(0xCF8) || inb(0xCFA))
+        return 0;
+    mech = 2;
+    id = pci_read(0, PCI_ID);
+    if (!(id & 0xFFFF) || (id & 0xFFFF) == 0xFFFF || id >> 16 == 0xFFFF)
+        mech = 0;
+    return mech;
+}
+
 int pci_init(void)
 {
     uint32_t todo[8] = { 1 }, bus, loc, id, v;
     unsigned dev, fn;
     int used = 0;
 
-    /* Ein ISA-Rechner liefert FFh, eine PCI-Bruecke Bits 0 und 1 immer
-     * als 0. Erst danach wird geschrieben. */
-    v = inl(0xCF8);
-    if (v & 3)
-        return 0;
-    outl(0xCF8, 0x80000000UL);
-    id = inl(0xCF8);
-    outl(0xCF8, v);
-    if (id != 0x80000000UL)
+    if (!pci_there())
         return 0;
     /* Busse hinter einer Bruecke haben immer die hoehere Nummer */
     for (bus = 0; bus < 256; bus++) {
@@ -225,6 +287,8 @@ int pci_init(void)
                     if (b > bus)
                         todo[b >> 5] |= 1UL << (b & 31);
                 } else if (!(v & 0x7F)) {
+                    if (!loc)
+                        ecc_arm(loc, id);
                     used |= offer(loc, id);
                     v = v << 16 | (pci_read(loc, PCI_IRQ) & 0xFFFF);
                     if (v & 0xFF00 && (v & 0xFF) < 16)

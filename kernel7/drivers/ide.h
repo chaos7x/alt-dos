@@ -33,7 +33,7 @@ struct chan {
     uint32_t *prd;                      /* Tabelle, liegt in einer Seite */
     struct unit *u[2];                  /* Platten */
     struct waitobj ev;
-    struct mutex lock;
+    struct mutex *lock, own;            /* CMD 640: beide Kanaele teilen eine */
     struct irqh h;
 };
 extern struct chan ide_chan[2];
@@ -52,6 +52,8 @@ struct unit {
     uint16_t id63, id88;                /* DMA-Arten aus IDENTIFY */
 };
 
+int ide_quirks(void);                   /* [T] beim Start; 1 = nie beide Kanaele
+                                         * zugleich (CMD 640) */
 int ide_setdma(struct unit *u, uint8_t mode);   /* [T] 1 = angenommen */
 
 #endif

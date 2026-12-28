@@ -39,6 +39,8 @@ struct netif {
                                          * sobald einer frei ist */
     void (*send)(struct netif *n, uint32_t len);    /* ihn abschicken */
     uint32_t (*link)(struct netif *n);  /* NKNF_* | Mbit/s << 8 */
+    void (*restart)(struct netif *n);   /* 0 oder: steht der Sender, neu aufsetzen */
+    uint32_t full;                      /* net_ms, seit kein Sendepuffer frei ist */
 
     uint32_t rx_ok, tx_ok, rx_err, tx_err, rx_drop;
     uint32_t ip, mask, gw;              /* Bytefolge des Rechners, 0 = keine */
@@ -50,6 +52,7 @@ struct netif {
 };
 extern struct netif *netifs[NNETIF];
 
+uint8_t *net_txbuf(struct netif *n);    /* n->txbuf mit Aufsicht */
 int  netif_add(struct netif *n);        /* [T] beim Start; -1 = zu viele */
 void net_kick(struct netif *n);         /* [I] */
 void eth_in(struct netif *n, uint8_t *f, uint32_t len);     /* aus poll */

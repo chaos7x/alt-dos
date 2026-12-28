@@ -68,3 +68,57 @@ void ide_probe_pci(uint32_t loc)
         }
     }
 }
+
+static void set8(uint32_t loc, unsigned reg, uint8_t off, uint8_t on)
+{
+    unsigned k = (reg & 3) * 8;
+    uint32_t v = pci_read(loc, reg);
+    pci_write(loc, reg, (v & ~((uint32_t)off << k)) | (uint32_t)on << k);
+}
+
+/* Bekannte Fehler in Chips, vor dem ersten Lesen (wie IDE.SYS der 6.x; die
+ * Stellen nennt auch Linux). Die Chips sitzen auf dem Board, also an Bus 0. */
+int ide_quirks(void)
+{
+    uint32_t loc, id, nb = 0, sb = 0;
+    unsigned dev, fn;
+    int one = 0;
+
+    if (!pci_there())
+        return 0;
+    for (dev = 0; dev < 32; dev++)
+        for (fn = 0; fn < 8; fn++) {
+            loc = dev << 3 | fn;
+            id = pci_read(loc, PCI_ID);
+            switch (id) {
+            case 0x10001042: case 0x10011042:   /* PC-Tech RZ1000: Voraus- */
+                set8(loc, 0x41, 0x20, 0);       /* lesen verfaelscht Daten */
+                kprintf("IDE: RZ1000, Vorauslesen abgeschaltet\n");
+                break;
+            case 0x06401095:            /* ein Puffer fuer beide Kanaele */
+                set8(loc, 0x51, 0, 0xC0);
+                set8(loc, 0x57, 0, 0x0C);
+                one = 1;
+                kprintf("IDE: CMD 640, ohne Vorauslesen, ein Kanal zur Zeit\n");
+                break;
+            /* VIA 686A/B und 8231 verlieren Daten, wenn diese Nordbruecken
+             * die CPU zu lange warten lassen */
+            case 0x06861106:
+                sb |= (pci_read(loc, PCI_CLASS) & 0xFF) - 0x40 < 3;
+                break;
+            case 0x82311106:
+                sb |= (pci_read(loc, PCI_CLASS) & 0xFF) - 0x10 < 3;
+                break;
+            case 0x03051106: case 0x83911106: case 0x31121106:
+                nb = loc + 1;
+                break;
+            }
+            if (!fn && (id == 0xFFFFFFFFUL || !(pci_read(loc, 0x0C) >> 16 & 0x80)))
+                break;
+        }
+    if (nb && sb) {
+        set8(nb - 1, 0x76, 0x20, 0x10);
+        kprintf("IDE: VIA 686/8231, Busvergabe der Nordbrücke berichtigt\n");
+    }
+    return one;
+}

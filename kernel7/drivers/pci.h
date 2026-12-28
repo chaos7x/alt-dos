@@ -15,6 +15,8 @@
 #define PCI_CAPS    0x34
 #define PCI_IRQ     0x3C
 
+extern uint32_t ecc_loc;                /* cpu.c: Bruecke, die Speicherfehler meldet */
+int      pci_there(void);               /* 0 = ISA-Rechner */
 uint32_t pci_read(uint32_t loc, unsigned reg);
 void     pci_write(uint32_t loc, unsigned reg, uint32_t v);
 /* naechster Eintrag der Faehigkeiten hinter at (0 = erster), 0 = Ende */

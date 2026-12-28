@@ -258,6 +258,7 @@ struct nk_volinfo {
 #define NKV_FLOPPY      32  /* Diskettenlaufwerk */
 #define NKV_CD          64
 #define NKV_SERVED     128  /* ein Programm bedient es (NK_FS_ATTACH) */
+#define NKV_LOST       256  /* Schreibfehler, einzelne Daten gingen verloren */
 
 /* Einsprung eines Programms: _start(args, env, env_len), beides auf seinem
  * Stapel, args endet mit 0. env reicht der Kernel durch, ohne hineinzusehen.
@@ -312,6 +313,7 @@ struct nk_sysinfo {
     uint32_t table_pages;   /* Seitentabellen des Kernels ... */
     uint32_t space_pages;   /* ... und der Prozesse */
     uint32_t low_kb;        /* RAM unter 1 MB, vergibt der Kernel nicht */
+    uint32_t lost;          /* Schreibfehler: Zaehler << 8 | letztes Laufwerk */
 };
 
 /* NK_PROC_OPEN: Handle auf einen beliebigen laufenden Prozess, als haette man

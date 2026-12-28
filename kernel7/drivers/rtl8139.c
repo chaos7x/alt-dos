@@ -66,6 +66,28 @@ static uint32_t link(struct netif *n)
     return (l >> 8) * 10UL << 8 | (l & 3);
 }
 
+/* Karte und Ringe von vorn. 0 = laeuft */
+static int up(struct card *k)
+{
+    unsigned i;
+    rtl_reset(&k->c);
+    for (i = 0; i < 100 && !rtl_ready(&k->c); i++)
+        thread_sleep(1);
+    if (i == 100)
+        return -1;
+    rtl_start(&k->c);
+    return 0;
+}
+
+static void restart(struct netif *n)
+{
+    struct card *k = (struct card *)n;
+    rtl_stop(&k->c);
+    k->full = 0;
+    if (!up(k))
+        unmask(k);
+}
+
 void rtl_probe(uint32_t loc)
 {
     unsigned line = pci_enable(loc), i;
@@ -88,16 +110,13 @@ void rtl_probe(uint32_t loc)
     k->c.mem = hal_p2v(p);
     k->c.phys = p;
     memset(k->c.mar, 0xFF, 8);
-    rtl_reset(&k->c);
-    for (i = 0; i < 100 && !rtl_ready(&k->c); i++)
-        thread_sleep(1);
-    if (i == 100) {
+    if (up(k)) {
         kprintf("RTL8139: antwortet nicht\n");
         return;                         /* Puffer bleiben: DMA ungewiss */
     }
     for (i = 0; i < 6; i++)
         k->n.mac[i] = rtl_mac(&k->c, i);
-    rtl_start(&k->c);
+    k->n.restart = restart;
     memcpy(k->n.name, "RTL8139", 8);
     k->n.irq = (uint8_t)line;
     k->n.io = io ? (uint16_t)bar : 0;

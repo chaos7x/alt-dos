@@ -152,7 +152,7 @@ unsigned DosAppend(const char *n)
     return h;
 }
 
-/* ab dem ersten Schreibfehler nimmt der Kernel auf dem Laufwerk nichts mehr an */
+/* Schreibfehler: der naechste, der sichert, erfaehrt es */
 static unsigned wr_err(int32_t r) { return r == NK_E_IO ? FAPI_ERR_WRITE : lib_err(r); }
 
 unsigned DosClose(unsigned h)
@@ -358,7 +358,7 @@ unsigned DosBufReset(unsigned h)
     if (h != BUFR_COUNT)
         return wr_err(r);
     for (d = 0; d < 26; d++)            /* Laufwerke, auf denen etwas verloren ging */
-        n += !nk2(NK_VOLINFO, 'A' + d, &v) && (v.flags & NKV_FAILED);
+        n += !nk2(NK_VOLINFO, 'A' + d, &v) && (v.flags & (NKV_FAILED | NKV_LOST));
     return n;
 }
 

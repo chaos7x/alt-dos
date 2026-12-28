@@ -46,6 +46,8 @@ static int run(struct sdev *s, const struct dmaseg *seg, unsigned ns, int dir,
     unsigned i;
     int r, got = 0;
 
+    if (ms > 15000)                     /* wer hinter einem Hub mittendrin */
+        ms = 15000;                     /* abgezogen wird, meldet sich erst so */
     if (!k->d || k->d->gone) {
         k->h.dead = 1;
         return -1;

@@ -475,6 +475,7 @@ static int32_t sys_sysinfo(const uint32_t *a)
     s.table_pages = hal_table_pages() - 2;      /* zwei sind in .bss */
     s.space_pages = hal_as_pages();
     s.low_kb = pmem_low_kb();
+    s.lost = cache_lost;
     return copy_out(a[0], &s, sizeof s);
 }
 
@@ -847,7 +848,8 @@ static int32_t sys_volinfo(const uint32_t *a)
     }
     if (r)
         return r;
-    i.flags |= (v->failed ? NKV_FAILED : 0) | (v->dev->ro ? NKV_READONLY : 0) |
+    i.flags |= (v->failed ? NKV_FAILED : 0) | (v->lost ? NKV_LOST : 0) |
+               (v->dev->ro ? NKV_READONLY : 0) |
                (v->dev->kind == BK_FLOPPY ? NKV_FLOPPY :
                 v->dev->kind == BK_SERVED ? NKV_SERVED : v->dev->kind ? NKV_CD : 0);
     i.start_lo = (uint32_t)v->start;

@@ -8,8 +8,8 @@
       Bau TEST=CRASH; schaltet mittendrin aus: was als gesichert gemeldet
       war, muss da sein, das Dateisystem darf hoechstens Reste enthalten
   writetest.py defekt  abbild.img plattenverzeichnis [qemu-Schalter]
-      Bau TEST=WRITE; auf D: ist ein Sektor nicht beschreibbar: D: nimmt
-      danach nichts mehr an, die anderen Laufwerke laufen weiter
+      Bau TEST=WRITE; auf D: ist ein Sektor nicht beschreibbar: nur seine
+      Seite geht verloren, das wird gemeldet, D: bleibt benutzbar
 
   Vor den qemu-Schaltern -bus=ide|blk|blk-alt|scsi|single|ahci|ncr|nvme: woran
   die Platten haengen (Vorgabe ide)"""
@@ -112,8 +112,9 @@ for lauf in range(laeufe):
             print(t[-1500:])
     if art == 'defekt':
         rest_ok = not re.search(r'FEHLER [CEF]:', t)
-        if t.count('D: Schreiben gescheitert') != 1 or not rest_ok or \
-                'TEST WRITE: Ende' not in t or 'FEHLER D:' not in t:
+        if t.count('D: Daten konnten nicht geschrieben werden') != 1 or \
+                'nimmt nichts mehr an' in t or not rest_ok or \
+                'TEST WRITE: Ende' not in t:
             fehler('defekter Sektor:\n' + t[-3000:])
     p0, l0, d0 = teile(T + '/d0.img')
     p1, l1, d1 = teile(T + '/d1.img')

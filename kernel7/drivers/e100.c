@@ -8,6 +8,7 @@
 struct card {
     struct netif n;                     /* muss vorn stehen */
     struct e100 c;
+    uint8_t old;                        /* Empfaenger kann sich festfahren */
     struct irqh h;
 };
 
@@ -49,15 +50,36 @@ static uint32_t link(struct netif *n)
     struct card *k = (struct card *)n;
     uint16_t l = e100_link(&k->c);
     e1_reap(&k->c);
+    if (k->old)
+        e100_mcast(&k->c);
     n->tx_ok = k->c.tx_ok;
     n->tx_err = k->c.tx_err;
     n->rx_err = k->c.rx_err;
     return (l >> 8) * 10UL << 8 | (l & 3);
 }
 
+static uint8_t up(struct card *k)       /* Karte und Ringe von vorn */
+{
+    unsigned i;
+    uint8_t r;
+    e100_reset(&k->c);
+    thread_sleep(1);
+    for (i = 0; (r = e100_step(&k->c)) == E100_WAIT && i < 1000; i++)
+        thread_sleep(1);
+    return r;
+}
+
+static void restart(struct netif *n)
+{
+    struct card *k = (struct card *)n;
+    e100_stop(&k->c);
+    if (up(k) == E100_OK && n->irq)
+        e100_unmask(&k->c);
+}
+
 void e100_probe(uint32_t loc)
 {
-    unsigned line = pci_enable(loc), i;
+    unsigned line = pci_enable(loc);
     uint32_t p;
     int io;
     uint64_t bar = pci_bar(loc, 1, &io);        /* 1: Ports, 0: Speicher */
@@ -80,10 +102,7 @@ void e100_probe(uint32_t loc)
     }
     k->c.mem = hal_p2v(p);
     k->c.phys = p;
-    e100_reset(&k->c);
-    thread_sleep(1);
-    for (i = 0; (r = e100_step(&k->c)) == E100_WAIT && i < 1000; i++)
-        thread_sleep(1);
+    r = up(k);
     if (r != E100_OK) {
         kprintf("PRO/100: %s\n", r == E100_NOMAC ? "keine Adresse im EEPROM"
                                                  : "nimmt keine Befehle an");
@@ -99,6 +118,8 @@ void e100_probe(uint32_t loc)
     k->n.txbuf = txbuf;
     k->n.send = send;
     k->n.link = link;
+    k->n.restart = restart;
+    k->old = (pci_read(loc, PCI_CLASS) & 0xFF) < 4;     /* 82557 */
     if (line) {
         k->h.fn = irq;
         k->h.arg = k;

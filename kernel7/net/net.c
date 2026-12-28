@@ -119,6 +119,25 @@ static struct netif lo = {
     .send = lo_send, .poll = lo_poll, .ip = 0x7F000001UL,
 };
 
+/* Eine Karte, die drei Sekunden lang keinen Puffer frei bekommt, sendet nicht
+ * mehr (Unterlauf, abgebrochen): neu aufsetzen, sonst steht das Netz bis zum
+ * Neustart */
+uint8_t *net_txbuf(struct netif *n)
+{
+    uint8_t *f = n->txbuf(n);
+    if (f || !n->restart || !(n->link(n) & NKNF_LINK))  /* ohne Kabel normal */
+        n->full = 0;
+    else if (!n->full)
+        n->full = net_ms | 1;
+    else if (net_ms - n->full > 3000) {
+        kprintf("%s: Karte sendet nicht mehr, Neustart\n", n->name);
+        n->restart(n);
+        n->full = 0;
+        f = n->txbuf(n);
+    }
+    return f;
+}
+
 /* --- Ethernet und ARP --------------------------------------------------- */
 
 static void eth_send(struct netif *n, uint8_t *f, const uint8_t *to,
@@ -173,7 +192,7 @@ static struct arp *arp_new(struct netif *n, uint32_t ip)
 static void arp_packet(struct netif *n, const uint8_t *to, uint16_t op,
                        uint32_t src, const uint8_t *tmac, uint32_t tip)
 {
-    uint8_t *f = n->txbuf(n);
+    uint8_t *f = net_txbuf(n);
     if (!f)
         return;
     S32(f + 14, 0x00010800UL);
@@ -205,7 +224,7 @@ static void arp_learn(struct arp *a, const uint8_t *mac)
     if (!w)
         return;
     a->wait = 0;
-    f = a->n->txbuf(a->n);
+    f = net_txbuf(a->n);
     if (f) {
         memcpy(f + ETH_HDR, w, a->wlen);
         eth_send(a->n, f, mac, 0x0800, ETH_HDR + a->wlen);
@@ -303,7 +322,7 @@ int ip_route(const struct ipaddr *to, struct netif *only, struct route *r)
 
 uint8_t *ip_buf(const struct route *r)
 {
-    uint8_t *f = r->n->txbuf(r->n);
+    uint8_t *f = net_txbuf(r->n);
     return f ? f + ETH_HDR + 20 : 0;
 }
 
@@ -311,7 +330,7 @@ void ip_send(const struct route *r, uint8_t proto, uint32_t len, uint8_t ttl)
 {
     static uint16_t id;
     struct netif *n = r->n;
-    uint8_t *f = n->txbuf(n), *h = f + ETH_HDR; /* derselbe wie bei ip_buf */
+    uint8_t *f = net_txbuf(n), *h = f + ETH_HDR; /* derselbe wie bei ip_buf */
     struct arp *a;
 
     len += 20;

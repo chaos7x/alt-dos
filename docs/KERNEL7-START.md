@@ -415,6 +415,42 @@ gescheitert. Ebenso brach er ab, wenn ein Laufwerk weniger schickte als
 angefordert. Beides ist behoben. Die 6.x hat denselben Kern, dort fiel es
 nicht auf, weil sie das Ergebnis des Befehls nicht ansieht.
 
+## Wenn Hardware nicht antwortet
+
+Abgleich mit der Fehlerbehandlung von Linux 6.12 (Auftrag des Nutzers, 28.12.2026;
+nur gelesen, eigener Code). Ziel: Ein hängendes Gerät kostet Zeit, keine Daten.
+
+- **Fristen:** Platten haben 30 s je Befehl, denn so lange kann ein Laufwerk an
+  einem schwachen Sektor lesen. USB-Sticks 15 s, damit Abziehen schnell auffällt.
+- **IDE:** Nach Ablauf der Frist setzt der Treiber den Kanal zurück, stellt CHS-
+  Geometrie und Übertragungsart neu ein und wiederholt den Befehl. Hängen zwei
+  Laufwerke am Kanal, gilt das für beide. DMA zählt nur als gelungen, wenn die
+  Karte alles übertragen hat.
+- **AHCI** setzt den Port per COMRESET zurück, der **NCR** den Bus, danach eine
+  Sekunde Ruhe für die Laufwerke. BUSY und Unit Attention werden wiederholt,
+  Sense Key 1 (selbst berichtigt) gilt als gelungen.
+- **Schreibpuffer leeren:** Ein FLUSH, das nicht zurückkommt, wird bis zu dreimal
+  versucht. Vorher legte ein einziges das Laufwerk für Änderungen still. Meldet
+  die Platte dabei einen Schreibfehler, wird nicht wiederholt, das gilt als Verlust.
+- **NVMe:** Sechs Karten, die nach dem Abschalten eine Pause brauchen, bekommen
+  2,3 s.
+- **Netz:** Nimmt eine Karte bei gestecktem Kabel 3 s lang nichts mehr zum Senden
+  an, startet der Kernel sie neu, mit Meldung. TCP schickt das Verlorene nach.
+- **Bekannte Fehler von IDE-Chips** (`ide_quirks` in `idepci.c`): Beim RZ1000 wird
+  das Vorauslesen abgeschaltet, beim CMD 640 ebenso, und seine Kanäle arbeiten
+  nacheinander. Mit VIA 686 und 8231 bekommt die Nordbrücke die Einstellung gegen Datenfehler bei viel
+  PCI-Verkehr. Die Boards mit RZ1000 sprechen PCI oft nur nach dem alten
+  Verfahren (Mechanismus 2), das kennt `pci.c` jetzt auch.
+- **Speicherfehler:** Ist beim Intel 440BX/GX ECC eingeschaltet, meldet der
+  Chipsatz nicht berichtigbare Fehler sofort als NMI, und der Kernel hält mit
+  Adresse an, ohne den Cache zu schreiben. SERR# und IOCHK# (Port 61h) halten
+  ebenso an. Ein NMI ohne erkennbare Ursache (Taster, VM) stört nicht mehr.
+  Berichtigte Fehler zählt die 7.x noch nicht, das kann `ECC.SYS` der 6.x.
+
+**Grenzen:** Ein USB-Stick wird nicht über den Port zurückgesetzt. Die Pause für NVMe
+und die Einstellung für VIA sind mangels Emulation ungeprüft. Prüfung am Ende
+dieses Dokuments.
+
 ## Schreiben
 
 - **Zuerst in den Cache:** Was ein Programm schreibt, sehen alle sofort,
@@ -443,9 +479,16 @@ nicht auf, weil sie das Ergebnis des Befehls nicht ansieht.
   AUTOCHK (nächster Abschnitt); bis dahin bleibt es dabei.
 - **Strg+Alt+Entf** sichert erst und startet dann neu; beim zweiten Mal
   sofort.
-- **Schreibfehler:** Lässt sich etwas trotz vier Versuchen nicht schreiben,
-  nimmt das Laufwerk bis zum Neustart nichts mehr an, mit Meldung. Lesen geht
-  weiter, die anderen Laufwerke auch.
+- **Schreibfehler** (28.12.2026): Lässt sich ein Stück trotz aller Versuche
+  nicht schreiben, versucht es der Kernel Seite für Seite. Verloren geht nur
+  die Seite (4 KB) mit dem kaputten Sektor, das Laufwerk bleibt benutzbar. Der
+  Verlust wird gemeldet: auf der Konsole, im Programm-Manager als Fenster
+  („Schreibfehler“, höchstens einmal je Minute), beim nächsten Sichern
+  (`NK_SYNC`, `DosBufReset`) als Fehler, in `NK_VOLINFO` (`NKV_LOST`) und
+  `NK_SYSINFO` (`lost`). Das Laufwerk gilt danach nicht als sauber, bis CHKDSK
+  /F es geprüft hat. Scheitern drei Seiten nacheinander, die FAT oder ein
+  Verzeichnis, oder ist der Stick abgezogen, nimmt das Laufwerk wie bisher bis
+  zum Neustart nichts mehr an. Lesen geht weiter, die anderen Laufwerke auch.
 - **Schutz:** Offene Dateien lassen sich nicht löschen, laufende Programme
   nicht ändern (`NK_E_BUSY`), Dateien mit Schreibschutz weder noch
   (`NK_E_DENIED`). Namen mit Punkt oder Leerzeichen am Ende lehnt der
@@ -2098,6 +2141,19 @@ CD mit drei Spuren ohne Lücke und mit richtigen Tönen auf beiden Seiten, `CDPL
 mit Klangerzeuger, echte Hardware. Ganze Reihe `test.sh`: 134 von 136 gut; in den beiden
 anderen war im Programm-Manager der Titel „Zubehör“ verdeckt, danach beide wiederholt und gut.
 Die 6.x aus denselben Quellen: `PLAY` spielt in QEMU dieselben Töne wie vorher.
+
+Fehlerbehandlung der Hardware (28.12.2026): Ein Testbau schickte jeden 97. Befehl nicht ab und
+ließ die Frist ablaufen, bei IDE dazu jedes 9. FLUSH, beim NCR auch BUSY und Unit Attention.
+`writetest.py` mit NCR, AHCI, IDE am PCI-Bus und am ISA-Bus: je 160 bis 212 Hänger, alle
+Dateien stimmen. 86Box mit CMD 640 (p54sp4) und RZ1000 (plato), mit und ohne diese Hänger:
+0 Fehler, `fsck.fat` aller Laufwerke sauber. Netzkarten, deren Sender nach je 400
+(RTL8139) bzw. 150 Paketen (PRO/100) stehen bleibt: Neustart nach 3 s, 6 MB über WGET gleich. Dabei gefunden: Das hängende FLUSH (oben)
+und Boards mit PCI nur nach Mechanismus 2. Defekter Sektor in QEMU: Meldung auf
+der Konsole und als Fenster im Programm-Manager. Speicherfehler: 86Box (P3B-F, dafür geändert,
+damit es Mehrbitfehler meldet) hält beim Kopieren mit Adresse an; NMI ohne Ursache in
+QEMU läuft weiter. Nicht geprüft: echte Hardware.
+Ganze Reihe `test.sh`: 133 von 133; die Auswertung des NMI kam danach, dafür Ausnahmen
+und CMD auf dem 486 wiederholt.
 
 ## Nächste Schritte (Vorschlag)
 

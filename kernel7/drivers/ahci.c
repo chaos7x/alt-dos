@@ -23,6 +23,7 @@
 #define PTFD    0x20
 #define PSIG    0x24
 #define PSSTS   0x28
+#define PSCTL   0x2C
 #define PSERR   0x30
 #define PCI_    0x38                    /* Auftraege, die laufen */
 
@@ -176,6 +177,18 @@ static int command(struct port *t, uint8_t cmd, uint64_t lba, uint32_t n,
     if (!r && !((rd(t->r, PIS) | t->got) & IS_ERR) && !(rd(t->r, PTFD) & 0x21))
         return 0;
     port_stop(t->r);                    /* beendet auch ein haengendes DMA */
+    if (r || rd(t->r, PCMD) & (C_CR | C_FR) || rd(t->r, PTFD) & 0x88) {
+        /* reicht nicht: Leitung neu aufbauen, wie Aus- und Einstecken */
+        uint32_t c = rd(t->r, PSCTL) & ~15UL;
+        wr(t->r, PSCTL, c | 1);         /* COMRESET, mindestens 1 ms */
+        thread_sleep(5);
+        wr(t->r, PSCTL, c);
+        for (i = 0; i < 100 && (rd(t->r, PSSTS) & 15) != 3; i++)
+            thread_sleep(10);
+        wr(t->r, PSERR, 0xFFFFFFFFUL);
+        for (i = 0; i < 1000 && rd(t->r, PTFD) & 0x80; i++)
+            thread_sleep(10);           /* die Platte faengt von vorn an */
+    }
     port_run(t->r);
     return -1;
 }
@@ -187,7 +200,7 @@ static int go(struct dmadev *m, int op, uint64_t lba, uint32_t n,
     static const uint8_t cmd[2][3] = { { 0xC8, 0xCA, 0xE7 },
                                        { 0x25, 0x35, 0xEA } };
     return command(t, cmd[t->l48][op], lba, n, s, ns, op == D_WRITE,
-                   op == D_FLUSH ? 30000 : 10000, 0);
+                   30000, 0);
 }
 
 static int ahci_packet(struct cdrom *c, const uint8_t *cdb,

@@ -52,6 +52,7 @@ struct nvme {
     uint8_t *page[4];
     uint32_t to;                        /* ms, bis sie bereit sein muss */
     uint8_t dead, cached;
+    uint8_t slow;                       /* nach dem Abschalten 2,3 s Ruhe */
     uint8_t shift;                      /* Abstand der Klingeln */
 };
 
@@ -176,6 +177,8 @@ static int bring_up(struct nvme *n)
     if (rd(n, CC) & 1 && !(rd(n, CSTS) & ST_FAIL))
         ready(n, ST_RDY, n->to);        /* sonst darf man sie nicht abschalten */
     wr(n, CC, rd(n, CC) & ~1UL);
+    if (n->slow)                        /* vorher nicht einmal nachsehen */
+        thread_sleep(2300);
     if (ready(n, 0, n->to))
         return -1;
     f = hal_irq_save();
@@ -328,6 +331,11 @@ void nvme_probe(uint32_t loc)
     if (io || !bar || !(n = kmalloc(sizeof *n)))
         return;
     memset(n, 0, sizeof *n);            /* bleibt: der IRQ zeigt darauf */
+    k = pci_read(loc, PCI_ID);          /* diese Karten stolpern sonst (die Liste
+                                         * fuehrt Linux): Seagate Nytro, HGST/WD
+                                         * SN200, Memblaze, Samsung PM1725 */
+    n->slow = k == 0x01001BB1 || k == 0x00031C58 || k == 0x00231C58 ||
+              k == 0x05401C5F || k == 0xA821144D || k == 0xA822144D;
     irq = pci_enable(loc);
     n->r = hal_map_io(bar, 0x2000);
     if (!n->r) {

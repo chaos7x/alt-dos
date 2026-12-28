@@ -116,6 +116,8 @@ struct volume {
     uint8_t busy;                       /* der Schreib-Thread ist dran */
     uint8_t flushing;
     uint8_t failed;                     /* Schreibfehler: nichts mehr */
+    uint8_t badrun;                     /* Seiten nacheinander gescheitert */
+    uint32_t lost, told;                /* verlorene Seiten, davon gemeldet */
     uint32_t total_kb;                  /* fuer Daten */
     char type[8];                       /* "FAT16"; "" = nicht formatiert */
     char label[12];                     /* CP437 */
@@ -209,6 +211,7 @@ void cache_drop(struct vnode *vn, uint32_t from);       /* Seiten vergessen */
 int  cache_zero(struct vnode *vn, uint32_t idx, struct cpage **out);
                                         /* statt lesen: Nullen */
 int  cache_relief(void);                /* [T] 1 = etwas wurde frei */
+extern uint32_t cache_lost;             /* insgesamt << 8 | letzter Buchstabe */
 uint32_t cache_ndirty(void);
 uint32_t cache_limit(void);             /* mehr darf nicht warten */
 int  cache_reclaim(void);               /* fuer page_alloc; 1 = eine frei */

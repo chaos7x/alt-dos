@@ -29,10 +29,16 @@ static int cmd(struct sdev *d, const struct dmaseg *s, unsigned ns, int dir,
 {
     struct dmaseg a = { hal_v2p(d->buf), 18 };
     uint8_t old[sizeof d->cdb];
+    uint64_t end = hal_clock() + hal_ms(30000);
     int r;
 
     d->key = d->asc = 0;
-    r = d->h->run(d, s, ns, dir, ms);
+    /* BUSY ist kein Fehler: das Geraet will nur spaeter gefragt werden */
+    while ((r = d->h->run(d, s, ns, dir, ms)) == 3) {
+        if (hal_clock() > end)
+            return -1;
+        thread_sleep(100);
+    }
     if (r != 2)
         return r;
     memcpy(old, d->cdb, sizeof old);    /* der Rufer wiederholt vielleicht */
@@ -96,6 +102,7 @@ static int go(struct dmadev *m, int op, uint64_t lba, uint32_t n,
               const struct dmaseg *s, unsigned ns)
 {
     struct sdev *d = &((struct sdisk *)m)->d;
+    uint64_t end = hal_clock() + hal_ms(30000);
     int r, dir = op == D_READ ? S_IN : op == D_WRITE ? S_OUT : S_NONE;
 
     if (op == D_FLUSH && d->noflush)
@@ -110,13 +117,21 @@ static int go(struct dmadev *m, int op, uint64_t lba, uint32_t n,
         be32(d->cdb + 2, (uint32_t)lba);
         d->cdb[8] = (uint8_t)n;         /* maxsec 128 */
     }
-    r = scsi_cmd(d, s, ns, dir, 15000);
+    r = scsi_cmd(d, s, ns, dir, 30000);
     if (d->h->dead || (r == 1 && d->h->put &&
                        (d->asc == 0x28 || d->asc == 0x3A))) {
         m->b.changed = 1;               /* andere oder keine Karte im Leser */
         d->h->lost(d->h);
-    } else if (r == 1 && d->key == 6)   /* Rueckmeldung nach einem Reset */
-        r = scsi_cmd(d, s, ns, dir, 15000);
+    } else
+        /* 6: Rueckmeldung nach einem Reset, 2/04h: laeuft erst noch an */
+        while (r == 1 && (d->key == 6 || (d->key == 2 && d->asc == 4)) &&
+               hal_clock() < end) {
+            if (d->key == 2)
+                thread_sleep(100);
+            r = scsi_cmd(d, s, ns, dir, 30000);
+        }
+    if (r == 1 && d->key == 1)          /* hat das Geraet selbst berichtigt */
+        r = 0;
     if (op == D_FLUSH && r == 1 && d->key == 5) {
         d->noflush = 1;                 /* kennt den Befehl nicht */
         r = 0;

@@ -103,9 +103,13 @@ static int dma_write(struct blkdev *b, uint64_t lba, uint32_t n,
 static int dma_flush(struct blkdev *b)
 {
     struct dmadev *d = (struct dmadev *)b;
-    int r;
+    int r, tries = 0;
     mutex_lock(d->lock);
-    r = d->go(d, D_FLUSH, 0, 0, 0, 0);
+    /* Keine Antwort: noch einmal. Meldet die Platte selbst einen Fehler, ist
+     * etwas verloren, und ein zweites Mal hiesse es vielleicht "gut" */
+    while ((r = d->go(d, D_FLUSH, 0, 0, 0, 0)) != 0 && d->err == 0xFF &&
+           !b->changed && ++tries < 3)
+        ;
     mutex_unlock(d->lock);
     return r ? NK_E_IO : 0;
 }

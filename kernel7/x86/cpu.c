@@ -192,11 +192,46 @@ const char *hal_trap_name(uint32_t vec)
                                                       : "Unbekannte Ausnahme";
 }
 
+/* NMI: nicht zu berichtigender Speicherfehler, PCI- oder ISA-Karte. pci.c
+ * hat beim 440BX/GX eingeschaltet, dass er solche Fehler meldet. Angehalten
+ * wird, ohne den Cache zu schreiben: was darin steht, kann falsch sein.
+ * Kommt der NMI von keinem der drei (Taster, VM), laeuft alles weiter. */
+uint32_t ecc_loc = ~0UL;                /* Host-Bruecke mit ECC */
+
+static const char *nmi_cause(uint32_t *addr)
+{
+    uint32_t old, st;
+    unsigned p = inb(0x61);
+    *addr = 0;
+    if (ecc_loc != ~0UL) {
+        old = inl(0xCF8);               /* unterbrochen wird auch pci.c */
+        outl(0xCF8, 0x80000000UL | ecc_loc << 8 | 0x90);
+        st = inl(0xCFC) >> 8;
+        outl(0xCF8, 0x80000000UL | ecc_loc << 8 | 0x80);
+        *addr = inl(0xCFC) & 0xFFFFF000UL;
+        outl(0xCF8, old);
+        if (st & 0x11)
+            return "Speicherfehler (ECC), Speicherriegel tauschen. Adresse";
+        *addr = 0;
+    }
+    if (p == 0xFF || !(p & 0xC0))
+        return 0;
+    return p & 0x80 ? "Speicher- oder PCI-Fehler (SERR)"
+                    : "Fehler auf einer ISA-Karte (IOCHK)";
+}
+
 static void __noreturn trap_stop(const struct trapframe *f, uint32_t esp)
 {
+    uint32_t addr;
+    const char *why = f->vec == 2 ? nmi_cause(&addr) : 0;
+
     cons_panic();
     kprintf("\n*** %s (Ausnahme %u, Fehlercode %04x) im Thread \"%s\"\n",
             hal_trap_name(f->vec), (unsigned)f->vec, (unsigned)f->err, current->name);
+    if (why && addr)
+        kprintf("    %s %08x\n", why, (unsigned)addr);
+    else if (why)
+        kprintf("    %s\n", why);
     if (f->vec == 14)
         kprintf("    %s auf Adresse %08x, Seite %s\n",
                 f->err & 2 ? "Schreiben" : "Lesen", (unsigned)read_cr2(),
@@ -241,7 +276,10 @@ static int page_fault(struct trapframe *f)
 void trap_dispatch(struct trapframe *f)
 {
     int user = (f->cs & 3) != 0, r;
+    uint32_t addr;
 
+    if (f->vec == 2 && !nmi_cause(&addr))
+        return;
     if (f->vec == NK_VECTOR) {
         hal_irq_enable();
         {

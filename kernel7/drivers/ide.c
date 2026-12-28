@@ -108,6 +108,19 @@ static void set_multi(struct unit *u)
         u->multi = 1;                   /* -1 trifft hier ebenso zu */
 }
 
+/* Ohne LBA zaehlt die Platte nach der Geometrie, die das BIOS eingestellt hat.
+ * Ein Reset kann sie vergessen: dann traefe jeder Sektor daneben. */
+static void set_geo(struct unit *u)
+{
+    if (u->lba)
+        return;
+    outb((uint16_t)(u->c->base + R_DRIVE), (uint8_t)(u->sel | (u->heads - 1)));
+    outb((uint16_t)(u->c->base + R_COUNT), (uint8_t)u->spt);
+    outb((uint16_t)(u->c->base + R_CMD), 0x91);
+    settle(u->c);
+    wait_status(u->c, 0, 1000, 0);
+}
+
 /* Der letzte Sektor, den 28 Bit erreichen, zaehlt schon zu den hohen: manche
  * Platten lehnen ihn mit den alten Befehlen ab */
 #define FAR_LBA 0x0FFFFFFFUL
@@ -198,13 +211,14 @@ static uint32_t dma_xfer(struct unit *u, uint64_t lba, uint32_t n,
     s = issue(u, lba, k, write, 1);
     if (s >= 0) {
         outb((uint16_t)(bm + BM_CMD), dir | 1);
-        s = wait_status(c, W_DMA, 10000, 1);
+        s = wait_status(c, W_DMA, 30000, 1);
     }
-    outb((uint16_t)(bm + BM_CMD), dir);
-    b = inb((uint16_t)(bm + BM_STATUS));
+    b = inb((uint16_t)(bm + BM_STATUS));        /* vor dem Anhalten: danach */
+    outb((uint16_t)(bm + BM_CMD), dir);         /* ist BMS_BUSY immer weg */
     outb((uint16_t)(bm + BM_STATUS), (b & BMS_KEEP) | BMS_ERR | BMS_IRQ);
     __asm__ volatile("" : : : "memory");
-    if (s >= 0 && !(s & (ST_ERR | ST_DF | ST_DRQ)) && !(b & BMS_ERR)) {
+    if (s >= 0 && !(s & (ST_ERR | ST_DF | ST_DRQ)) &&
+        !(b & (BMS_ERR | BMS_BUSY))) {  /* BUSY: zu wenig uebertragen */
         if (u->dmabad)
             u->dmabad--;
         return k;
@@ -230,9 +244,10 @@ static void reset(struct unit *u)       /* beide Laufwerke des Kanals */
     thread_sleep(2);
     outb(c->ctl, 0);
     thread_sleep(5);
-    wait_status(c, 0, 10000, 0);
+    wait_status(c, 0, 30000, 0);        /* so lange darf sie anlaufen */
     for (i = 0; i < 2; i++)
         if (c->u[i] && pick(c->u[i], 0) >= 0) {
+            set_geo(c->u[i]);
             set_multi(c->u[i]);
             if (c->u[i]->dma)
                 ide_setdma(c->u[i], c->u[i]->dma);
@@ -249,7 +264,7 @@ static int ide_read(struct blkdev *b, uint64_t lba, uint32_t n,
 
     if (lba >= b->sectors || n > b->sectors - lba)
         return NK_E_IO;
-    mutex_lock(&c->lock);
+    mutex_lock(c->lock);
     while (n && !r) {
         uint32_t want = n < 256 ? n : 256, done = 0;
         int s;
@@ -264,7 +279,7 @@ static int ide_read(struct blkdev *b, uint64_t lba, uint32_t n,
             s = issue(u, lba, want, 0, 0);
         while (s >= 0 && done < want) {
             uint32_t k = want - done < u->multi ? want - done : u->multi;
-            s = wait_status(c, ST_DRQ, 10000, 1);
+            s = wait_status(c, ST_DRQ, 30000, 1);
             if (s < 0 || s & (ST_ERR | ST_DF) || !(s & ST_DRQ)) {
                 s = -1;
                 break;
@@ -290,7 +305,7 @@ static int ide_read(struct blkdev *b, uint64_t lba, uint32_t n,
             r = NK_E_IO;
         }
     }
-    mutex_unlock(&c->lock);
+    mutex_unlock(c->lock);
     return r;
 }
 
@@ -304,7 +319,7 @@ static int ide_write(struct blkdev *b, uint64_t lba, uint32_t n,
 
     if (lba >= b->sectors || n > b->sectors - lba)
         return NK_E_IO;
-    mutex_lock(&c->lock);
+    mutex_lock(c->lock);
     while (n && !r) {
         uint32_t want = n < 256 ? n : 256, done = 0, i, k;
         int s;
@@ -317,7 +332,7 @@ static int ide_write(struct blkdev *b, uint64_t lba, uint32_t n,
             /* fuer den ersten Block meldet sich die Platte ohne Interrupt */
             s = issue(u, lba, want, 1, 0);
             if (s >= 0)
-                s = wait_status(c, ST_DRQ, 10000, 0);
+                s = wait_status(c, ST_DRQ, 30000, 0);
         }
         while (s >= 0 && done < want) {
             if (s & (ST_ERR | ST_DF) || !(s & ST_DRQ)) {
@@ -330,7 +345,7 @@ static int ide_write(struct blkdev *b, uint64_t lba, uint32_t n,
                 outsw(c->base, (char *)pg[i >> 3] + (i & 7) * 512, 256);
             settle(c);
             /* erst mit diesem Status ist der Block angekommen */
-            s = wait_status(c, done + k < want ? ST_DRQ : 0, 10000, 1);
+            s = wait_status(c, done + k < want ? ST_DRQ : 0, 30000, 1);
             if (s < 0 || s & (ST_ERR | ST_DF))
                 s = -1;
             else
@@ -353,7 +368,7 @@ static int ide_write(struct blkdev *b, uint64_t lba, uint32_t n,
             r = NK_E_IO;
         }
     }
-    mutex_unlock(&c->lock);
+    mutex_unlock(c->lock);
     return r;
 }
 
@@ -363,29 +378,31 @@ static int ide_flush(struct blkdev *b)
 {
     struct unit *u = (struct unit *)b;
     struct chan *c = u->c;
-    int s, r = 0;
+    int s = -1, r = 0, tries;
 
     if (u->noflush)
         return 0;
-    mutex_lock(&c->lock);
-    if (pick(u, 0) < 0)
-        r = NK_E_IO;
-    else {
-        event_reset(&c->ev);
-        outb((uint16_t)(c->base + R_CMD), u->lba > 1 ? 0xEA : 0xE7);
-        settle(c);
-        s = wait_status(c, 0, 30000, 1);
-        if (s < 0) {
-            reset(u);
-            r = NK_E_IO;
-        } else if (s & (ST_ERR | ST_DF)) {
-            if (inb((uint16_t)(c->base + R_ERROR)) & 4)
-                u->noflush = 1;         /* ABRT */
-            else
-                r = NK_E_IO;
+    mutex_lock(c->lock);
+    /* antwortet sie nicht, noch einmal; einen gemeldeten Fehler nicht (dma.c) */
+    for (tries = 0; s < 0 && tries < 3; tries++) {
+        if (pick(u, 0) >= 0) {
+            event_reset(&c->ev);
+            outb((uint16_t)(c->base + R_CMD), u->lba > 1 ? 0xEA : 0xE7);
+            settle(c);
+            s = wait_status(c, 0, 30000, 1);
         }
+        if (s < 0)
+            reset(u);
     }
-    mutex_unlock(&c->lock);
+    if (s < 0)
+        r = NK_E_IO;
+    else if (s & (ST_ERR | ST_DF)) {
+        if (inb((uint16_t)(c->base + R_ERROR)) & 4)
+            u->noflush = 1;             /* ABRT */
+        else
+            r = NK_E_IO;
+    }
+    mutex_unlock(c->lock);
     return r;
 }
 
@@ -489,7 +506,7 @@ static void probe_cd(struct chan *c, unsigned dev, uint16_t *id)
     memset(d, 0, sizeof *d);
     d->u.c = c;
     d->u.sel = (uint8_t)(0xA0 | dev << 4);
-    d->cd.m.lock = &c->lock;
+    d->cd.m.lock = c->lock;
     d->cd.m.maxsec = 128;
     d->cd.m.maxseg = DMA_SEGS;
     d->cd.packet = ide_packet;
@@ -592,14 +609,17 @@ void ide_init(void)
 {
     uint32_t page = page_alloc();
     unsigned i;
+    int one;
 
     if (page == NOPAGE)
         return;
+    one = ide_quirks();
     for (i = 0; i < 2; i++) {
         struct chan *c = &ide_chan[i];
         uint8_t s = inb(c->ctl);        /* erst lesen */
         event_init(&c->ev, WO_AUTO, 0);
-        mutex_init(&c->lock);
+        mutex_init(&c->own);
+        c->lock = one ? &ide_chan[0].own : &c->own;
         if (s == 0xFF || s == 0x7F)
             continue;
         outb(c->ctl, 2);                /* bei der Suche ohne Interrupt */

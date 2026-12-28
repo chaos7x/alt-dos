@@ -1927,6 +1927,28 @@ static void windows_groups(void)
         added("Alles aus diesen Gruppen ist schon da.");
 }
 
+/* Beim verzoegerten Schreiben ist kein Programm mehr da, das den Fehler melden
+ * koennte. Der Kernel zaehlt mit; alle paar Sekunden ein Aufruf */
+#define LOST_MS 5000
+static void lost_check(void)
+{
+    static uint32_t seen, ruhe;         /* nach einer Meldung eine Minute */
+    static char t[] = "Laufwerk ?: Daten konnten nicht geschrieben werden und\ngingen "
+        "verloren.\n\nPr\x81" "fen Sie das Laufwerk mit CHKDSK /F und speichern Sie\n"
+        "zuletzt gesicherte Dateien neu.";
+    struct nk_sysinfo s;
+    if (ruhe) {
+        ruhe--;
+        return;
+    }
+    if (nk1(NK_SYSINFO, &s) || s.lost == seen)
+        return;
+    seen = s.lost;
+    ruhe = 60000 / LOST_MS;
+    t[9] = (char)(s.lost & 255);
+    ui_message(&me, "Schreibfehler", t, UM_OK);
+}
+
 static void command(struct ui_win *u, unsigned id)
 {
     int i = cur(), t = i >= 0 ? g[i].sel : -1;
@@ -2202,7 +2224,11 @@ void main(void)
                         open_item(i, t);
             continue;
         }
-        if (!ui_next(&e, leaving ? 15000 : NK_FOREVER)) {
+        if (!ui_next(&e, leaving ? 15000 : LOST_MS)) {
+            if (!leaving) {
+                lost_check();
+                continue;
+            }
             leaving = ui_message(&me, "Oberfl\x84" "che beenden",
                 "Ein Programm ist noch offen.\nTrotzdem beenden? Was darin nicht "
                 "gespeichert ist, geht verloren.", UM_YESNO) == UI_YES ? leaving : 0;

@@ -370,10 +370,13 @@ static int fat_extend(struct vnode *vn, uint32_t size)
         c = vn->pos_c;
     }
     for (; i + 1 < need; i++, c = t) {
+        f->err = 0;
         t = next(v, c);
         if (t)
             continue;
-        r = alloc(v, &t);
+        r = f->err;                     /* nicht lesbar ist nicht das Ende */
+        if (!r)
+            r = alloc(v, &t);
         if (!r) {
             if (!neu) {
                 neu = t;
@@ -568,8 +571,8 @@ static void fat_clean(struct volume *v)
     struct fat *f = FAT(v);
     uint8_t *s;
 
-    if (!f->marked || v->failed || fat_commit(v))
-        return;
+    if (!f->marked || v->failed || fat_commit(v) || v->lost)
+        return;                         /* lost: CHKDSK soll nachsehen */
     if (f->info && (s = sector_w(v, f->info)) != 0) {
         wr32(s + 488, f->nfree);
         wr32(s + 492, f->hint);

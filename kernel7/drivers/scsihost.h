@@ -35,7 +35,8 @@ struct shost {
     uint8_t dead;                       /* abgezogen */
     uint8_t empty;                      /* scsi_look: da fehlt nur das Medium */
     /* [T] d->cdb ausfuehren, d->lock gehalten. 0; 1 = CHECK CONDITION, key
-     * und asc gesetzt; 2 = ebenso, der Sense ist noch zu holen; -1 = kein
+     * und asc gesetzt; 2 = ebenso, der Sense ist noch zu holen; 3 = gerade
+     * beschaeftigt (BUSY, QUEUE FULL); -1 = kein
      * Geraet, Frist um oder anderer Fehler */
     int (*run)(struct sdev *d, const struct dmaseg *s, unsigned ns, int dir,
                uint32_t ms);
@@ -78,6 +79,8 @@ static void scsi_fill(struct scsi_req *q, const struct sdev *d,
 /* Ergebnis des Kerns -> Ergebnis von run */
 static int scsi_result(const struct scsi_req *q, struct sdev *d)
 {
+    if (q->rc == SCSI_BUSY)
+        return 3;
     if (q->rc != SCSI_CHECK)
         return q->rc == SCSI_OK ? 0 : -1;
     if (!q->sensed)
