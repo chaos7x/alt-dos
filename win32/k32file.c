@@ -205,13 +205,17 @@ static struct hnd *fh(HANDLE h) { return h_get(h, H_FILE); }
 
 K32 BOOL WINAPI ReadFile(HANDLE h, LPVOID p, DWORD n, LPDWORD done, LPOVERLAPPED ov)
 {
-    struct hnd *f = fh(h);
+    struct hnd *f = h_get(h, 0);
     u32 k, r = 0;
     (void)ov;
     if (done)
         *done = 0;
     if (!f)
         return FALSE;
+    if (f->type == H_PIPE)
+        return pipe_read(h, p, n, done);
+    if (f->type != H_FILE)
+        return fail(ERROR_INVALID_HANDLE);
     while (n) {
         k = n > W32E_IOSZ ? W32E_IOSZ : n;
         if (!dos(0x3F00, f->v, k, P0))
@@ -229,13 +233,17 @@ K32 BOOL WINAPI ReadFile(HANDLE h, LPVOID p, DWORD n, LPDWORD done, LPOVERLAPPED
 }
 K32 BOOL WINAPI WriteFile(HANDLE h, LPCVOID p, DWORD n, LPDWORD done, LPOVERLAPPED ov)
 {
-    struct hnd *f = fh(h);
+    struct hnd *f = h_get(h, 0);
     u32 k, r = 0;
     (void)ov;
     if (done)
         *done = 0;
     if (!f)
         return FALSE;
+    if (f->type == H_PIPE)
+        return pipe_write(h, p, n, done);
+    if (f->type != H_FILE)
+        return fail(ERROR_INVALID_HANDLE);
     while (n) {
         k = n > W32E_IOSZ ? W32E_IOSZ : n;
         mcpy(IOBUF, (const u8 *)p + r, k);
@@ -304,8 +312,10 @@ K32 DWORD WINAPI GetFileSize(HANDLE h, LPDWORD hi)
 }
 K32 DWORD WINAPI GetFileType(HANDLE h)
 {
-    struct hnd *f = fh(h);
-    if (!f)
+    struct hnd *f = h_get(h, 0);
+    if (f && f->type == H_PIPE)
+        return FILE_TYPE_PIPE;
+    if (!(f = fh(h)))
         return FILE_TYPE_UNKNOWN;
     return dos(0x4400, f->v, 0, 0) && (REGS->dx & 0x80) ? FILE_TYPE_CHAR : FILE_TYPE_DISK;
 }

@@ -28,6 +28,16 @@ HANDLE h_new(int type, u32 v)
     err(ERROR_TOO_MANY_OPEN_FILES);
     return 0;
 }
+HANDLE h_put(HANDLE h, int type)
+{
+    u32 i = ((u32)h >> 2) - 4;
+    if (((u32)h & 3) || i >= NHND || hnd[i].type)
+        return 0;
+    mset(&hnd[i], 0, sizeof(hnd[i]));
+    hnd[i].type = (u8)type;
+    hnd[i].refs = 1;
+    return h;
+}
 struct hnd *h_get(HANDLE h, int type)
 {
     u32 i = ((u32)h >> 2) - 4;
@@ -49,6 +59,8 @@ K32 BOOL WINAPI CloseHandle(HANDLE h)
         return FALSE;
     if (p->type == H_FILE)
         file_close(p);
+    else if (p->type == H_PIPE)
+        pipe_close(p);
     else if (p->type == H_FIND)
         HeapFree(heap0, 0, p->p);
     else if (p->type == H_MAP)
@@ -64,7 +76,7 @@ K32 BOOL WINAPI DuplicateHandle(HANDLE sp, HANDLE h, HANDLE dp, LPHANDLE out, DW
 {
     struct hnd *p, *q;
     HANDLE n;
-    (void)sp; (void)dp; (void)acc; (void)inh;
+    (void)sp; (void)dp; (void)acc;
     if (h == GetCurrentThread()) {      /* daraus wird ein echter Griff   */
         if (!(n = h_new(H_THREAD, THR->id)))
             return FALSE;
@@ -83,7 +95,10 @@ K32 BOOL WINAPI DuplicateHandle(HANDLE sp, HANDLE h, HANDLE dp, LPHANDLE out, DW
         return FALSE;
     if (p->type == H_FIND)
         return fail(ERROR_INVALID_HANDLE);
-    if (p->type == H_FILE) {
+    if (p->type == H_PIPE) {
+        if (!(n = pipe_dup(p)))
+            return FALSE;
+    } else if (p->type == H_FILE) {
         if (!dos(0x4500, p->v, 0, 0) || !(n = h_new(H_FILE, REGS->ax)))
             return FALSE;
         q = h_get(n, 0);
@@ -100,6 +115,7 @@ K32 BOOL WINAPI DuplicateHandle(HANDLE sp, HANDLE h, HANDLE dp, LPHANDLE out, DW
             obj_ref(p->p);
         else if (p->type == H_THREAD && p->p)
             ((struct thr *)p->p)->refs++;
+        q->fl = inh ? q->fl | FL_INH : q->fl & ~FL_INH;
     }
     if (out)
         *out = n;
@@ -180,20 +196,34 @@ K32 VOID WINAPI ExitProcess(UINT rc)
 }
 K32 BOOL WINAPI TerminateProcess(HANDLE h, UINT rc)
 {
+    struct hnd *p;
     if (h == GetCurrentProcess())
         SysExit(rc);
+    if (!(p = h_get(h, H_PROC)))
+        return FALSE;
+    if (SysPipe(W32P_KILL, LOWORD(p->v), HIWORD(p->v) != 0))
+        return TRUE;
     return fail(ERROR_ACCESS_DENIED);
+}
+/* Strg+C an ein Textprogramm (grp aus CreateProcess): es wird beendet, denn
+   eine Konsole, an der es das Zeichen lesen koennte, hat es nicht */
+K32 BOOL WINAPI GenerateConsoleCtrlEvent(DWORD ev, DWORD grp)
+{
+    (void)ev;
+    return HIWORD(grp) && SysPipe(W32P_KILL, LOWORD(grp), 1) || fail(ERROR_INVALID_PARAMETER);
 }
 K32 BOOL WINAPI GetExitCodeProcess(HANDLE h, LPDWORD rc)
 {
     struct hnd *p;
-    *rc = STILL_ACTIVE;
-    if (h == GetCurrentProcess())
+    if (h == GetCurrentProcess()) {
+        *rc = STILL_ACTIVE;
         return TRUE;
+    }
     if (!(p = h_get(h, H_PROC)))
         return FALSE;
-    if (!SysAlive(p->v))
-        *rc = 0;
+    *rc = proc_rc(p->v);
+    if (*rc == STILL_ACTIVE)            /* wird gern in Schleifen gefragt */
+        SysThr(W32T_WAIT, 0, 0);
     return TRUE;
 }
 /* Programm vorn in einer Befehlszeile: Laenge ohne Anfuehrungszeichen, *rest
@@ -228,8 +258,9 @@ static u32 prog_word(const char *c, const char **rest)
     *rest = c + first;
     return first;
 }
-/* starten: langer Name des Programms als 8.3, die Argumente bleiben */
-static u32 prog_run(char *prog, const char *arg, u32 show)
+/* Befehlszeile nach IOBUF: langer Name des Programms als 8.3, die Argumente
+   bleiben */
+static void prog_line(char *prog, const char *arg)
 {
     char s[MAX_PATH], *o = IOBUF;
     u32 n;
@@ -247,6 +278,10 @@ static u32 prog_run(char *prog, const char *arg, u32 show)
     if (*arg && *arg != ' ')
         o[n++] = ' ';
     scpy(o + n, arg, 400 - n);
+}
+static u32 prog_run(char *prog, const char *arg, u32 show)
+{
+    prog_line(prog, arg);
     return SysExec(show);
 }
 K32 UINT WINAPI WinExec(LPCSTR cmd, UINT show)
@@ -263,9 +298,10 @@ K32 BOOL WINAPI CreateProcessA(LPCSTR app, LPSTR cmd, LPSECURITY_ATTRIBUTES pa, 
 {
     char b[MAX_PATH + 1], old[MAX_PATH];
     const char *a = cmd ? cmd : "";
+    HANDLE h[3];
     u32 r;
     BOOL cd = FALSE;
-    (void)pa; (void)ta; (void)inh; (void)fl; (void)ev;
+    (void)pa; (void)ta;
     if (app) {
         scpy(b, app, sizeof(b));
         prog_word(a, &a);               /* erstes Wort ist das Programm   */
@@ -275,7 +311,16 @@ K32 BOOL WINAPI CreateProcessA(LPCSTR app, LPSTR cmd, LPSECURITY_ATTRIBUTES pa, 
     }
     if (dir && *dir && GetCurrentDirectoryA(sizeof(old), old))
         cd = SetCurrentDirectoryA(dir);
-    r = prog_run(b, a, si && (si->dwFlags & STARTF_USESHOWWINDOW) ? si->wShowWindow : SW_SHOWNORMAL);
+    if (si && (si->dwFlags & STARTF_USESTDHANDLES)) {
+        h[0] = si->hStdInput;
+        h[1] = si->hStdOutput;
+        h[2] = si->hStdError;
+    } else
+        mcpy(h, std_h, sizeof(h));
+    prog_line(b, a);
+    r = pipe_run(h, ev && !(fl & CREATE_UNICODE_ENVIRONMENT) ? (const char *)ev : env, inh);
+    if (!r)                             /* nichts umgeleitet, Fenster     */
+        r = prog_run(b, a, si && (si->dwFlags & STARTF_USESHOWWINDOW) ? si->wShowWindow : SW_SHOWNORMAL);
     if (cd)
         SetCurrentDirectoryA(old);
     if (r < 32)
@@ -828,11 +873,6 @@ K32 BOOL WINAPI DeviceIoControl(HANDLE h, DWORD c, LPVOID in, DWORD ni, LPVOID o
     (void)h; (void)c; (void)in; (void)ni; (void)o; (void)no; (void)r; (void)ov;
     return fail(ERROR_NOT_SUPPORTED);
 }
-K32 BOOL WINAPI CreatePipe(PHANDLE r, PHANDLE w, LPSECURITY_ATTRIBUTES sa, DWORD n)
-{
-    (void)r; (void)w; (void)sa; (void)n;
-    return fail(ERROR_CALL_NOT_IMPLEMENTED);
-}
 K32 HANDLE WINAPI FindFirstChangeNotificationA(LPCSTR p, BOOL sub, DWORD f)
 {
     (void)p; (void)sub; (void)f;
@@ -911,13 +951,28 @@ void misc_init(void)
     const char *p = SPATH;
     char *q;
     BOOL quote = FALSE;
-    n = SysEnv();
+    if (!(k = n = SysPipe(W32P_INH, 3, 0)))
+        n = SysEnv();
     if (!(env = HeapAlloc(heap0, 0, n)))
         SysFail("Zu wenig Speicher.");
     mcpy(env, IOBUF, n);
+    if (k) {                            /* vererbte Griffe behalten ihre
+                                           Nummer: das Kind bekommt sie in
+                                           der Befehlszeile (pipe_run)    */
+        for (q = env; *q; q += slen(q) + 1)
+            ;
+        for (q++; q + 8 <= env + n; q += 8) {
+            u16 r[4];
+            mcpy(r, q, 8);
+            obj_take(r);
+        }
+        for (k = 0; k < 3; k++)
+            std_h[k] = pipe_inh(k);
+    }
     nls_init();                         /* Codepage, dann umsetzen        */
-    for (q = env; *q; q += slen(q) + 1)
-        o2a(q);
+    if (!k)
+        for (q = env; *q; q += slen(q) + 1)
+            o2a(q);
     GetWindowsDirectoryA(win_dir, sizeof(win_dir));
     GetSystemDirectoryA(sys_dir, sizeof(sys_dir));
     k = slen(p);

@@ -497,7 +497,7 @@ Wiederaufnahme“ (`docs/TREIBER.md` „APM-Schlaf“).
   WING32 in `win32/wing/`, OLE32 & Co. in `win32/ole/` (setzt nur um, Tabellen in `olemarsh.c` und
   `include/w32ole.h`), WSOCK32 in `win32/sock/` (über `gui/wsock.c`), VERSION
   in `win32/ver/`, RICHED32 in `win32/rich/`, selten Gebrauchtes in `win32/gdi/` (`W32GDI.DLL`,
-  Eingänge in `win32/k32lazy.c`); danach W32KTEST, W32ATEST, W32GTEST, W32TTEST (Threads, auch in 86Box), W32UTEST, W32CTEST, W32VTEST, W32LTEST, W32OTEST, W32RTEST und
+  Eingänge in `win32/k32lazy.c`); danach W32KTEST, W32ATEST, W32GTEST, W32TTEST (Threads, auch in 86Box), W32UTEST, W32CTEST, W32VTEST, W32LTEST, W32OTEST, W32RTEST, W32PTEST (Pipes, Textprogramme, `gui/w32pipe.c`, `win32/k32pipe.c`; `soll-p.txt`) und
   W32NTEST (Gegenstelle `tests/win32/gegen.py`) gegen `tests/win32/soll*.txt`
   (W32CTEST in 86Box nur mit `fpu_softfloat = 1`).
   Wer Stil, Lage oder Ende eines Fensters ändert, erhöht `win_gen` bzw.

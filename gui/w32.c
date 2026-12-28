@@ -404,6 +404,7 @@ void w32_end(int t)
     gx_path(0, 3, &n);                          /* offene Pfade           */
     w32_ole_end(t);
     w32_obj_end(t);
+    w32_pipe_end(t);
     w32_free((struct w32env FAR *)MKFP(wt[t].hinst, 0));
 }
 
@@ -664,7 +665,7 @@ static DWORD __far __cdecl s_Env(void)
     return o + 1;
 }
 /* laeuft die von WinExec gestartete Task noch? */
-static DWORD __far __cdecl s_Alive(DWORD h)
+DWORD __far __cdecl w32_alive(DWORD h)
 {
     WORD t;
     for (t = 0; t < NWT; t++)
@@ -702,7 +703,7 @@ const struct w32imp __far w32_sys[] = {
     F("SysInfo", s_Info, 0),
     F("SysEnv", s_Env, 0),
     F("SysDriveType", s_DriveType, 1),
-    F("SysAlive", s_Alive, 1),
+    F("SysAlive", w32_alive, 1),
     F("SysVer", s_Ver, 0),
     F("SysEnt", w32_Ent, 1),
     F("SysCurDir", w32_CurDir, 1),
@@ -715,6 +716,7 @@ const struct w32imp __far w32_sys[] = {
     F("SysLog", s_Log, 1),
     F("SysThr", w32_Thr, 3),
     F("SysObj", w32_Obj, 3),
+    F("SysPipe", w32_Pipe, 3),
     F("SysUtReg", w32_UtReg, 1),
     F("SysUtCall", w32_UtCall, 1),
     F("SysUtFree", w32_UtFree, 1),

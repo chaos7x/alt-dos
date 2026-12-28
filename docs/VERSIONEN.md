@@ -201,7 +201,11 @@ gibt er selbst):
   auf dem Stapel, Menüname einer Klasse, Atomtabelle, Genauigkeit in
   `wsprintf`, Vorgabegröße von MDI-Kindern, Listen auf ganze Zeilen,
   Stilbits von Kind-Dialogen, eigener Rahmen, mehr als 8 Programmgruppen,
-  DPMI 000Dh.
+  DPMI 000Dh, dazu im Kernel: Schloss ein Programm eine von
+  mehreren `DosDup`-Kopien eines Pipe-Endes, galt das ganze Ende als zu.
+  Programmpfade mit `/` meldete `GetModuleFileName` ungewandelt.
+  Nur 6.8: „Build“ in der Oberfläche (`docs/WIN32S.md` „Pipes und
+  Textprogramme“).
 - WordStar 7.0D für DOS und WordStar für Windows 2.0 (27.12.2026,
   Disketten des Nutzers, nur `main`): Die DOS-Fassung lief ohne Änderung
   (`docs/DOSBOX.md`), in der Windows-Fassung ließ sich nichts tippen

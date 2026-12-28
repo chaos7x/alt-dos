@@ -981,6 +981,47 @@ geprüft, in 86Box nicht abgehört. Im allerersten Lauf stürzte das Setup
 einmal ab (IS20INST, #GP bei 027F:0003); fünf weitere Läufe gingen durch,
 die Ursache ist offen.
 
+## Pipes und Textprogramme (28.12.2026)
+
+Anlass: „Build“ in der Visual Workbench 1.5 (Entscheidung des Nutzers,
+27.12.2026: noch in die 6.8). Die Kette dahinter: MSVC.EXE (Win16) startet
+WINTEE32.EXE (Win32 mit Fenster), das startet NTSPAWN.EXE (Win32-
+Textprogramm), das wiederum `CMD.EXE /c CL ...`; die Ausgabe kommt über
+eine Pipe zurück. Dafür kam dazu:
+
+- **Pipes** (`win32/k32pipe.c`, `gui/w32pipe.c`): `CreatePipe`,
+  `PeekNamedPipe`, `ReadFile`/`WriteFile` darauf, `STARTF_USESTDHANDLES`.
+  Der 32-Bit-Teil fragt über `SysPipe` (`W32P_*`, `include/w32sys.h`).
+- **Textprogramme** aus `CreateProcess`: FX- und DOS-Programme laufen über
+  einen Kindprozess der Oberfläche mit umgelenkter Ausgabe (`kid_run`);
+  `CMD.EXE /C <DOS-Programm>` startet das Programm unmittelbar, damit es
+  die übergebene Umgebung (`INCLUDE`, `LIB`) bekommt. Win32-Textprogramme
+  laufen als Task ohne Fenster (`con_run`).
+- **Vererbte Handles**: Dateien, Pipes, Ereignisse, Semaphore und Mutexe
+  mit `bInheritHandle` behalten im Kind ihre Nummer (NTSPAWN bekommt die
+  Nummer eines Ereignisses in der Befehlszeile).
+- `GetExitCodeProcess`, `TerminateProcess`, `GenerateConsoleCtrlEvent`
+  („Stop Build“ beendet das Kind).
+- **Warten hält das Objekt**: Schließt ein anderer Thread das Handle,
+  während jemand darauf wartet, gilt das Warten weiter (`wait` in
+  `win32/k32thr.c`), wie unter NT.
+- **WM_COPYDATA** zwischen Win16 und Win32 übersetzt den Zeiger in beide
+  Richtungen (`gui/w32msg.c`). Mehr als 65.504 Byte sieht nur ein Fenster
+  desselben Programms.
+- `GetWinFlags` meldet `WF_WINNT` (4000h) nur an MSVC.EXE: ohne das Bit
+  nimmt die Workbench den Weg über einen virtuellen Gerätetreiber (VxD),
+  den AT-DOS nicht hat.
+
+Grenzen: keine Konsolenfunktionen (`ReadConsoleInput` und Verwandte), keine
+benannten Pipes, keine Win32-Textprogramme von der Eingabeaufforderung.
+
+Geprüft: `tests/win32/w32ptest.c` (Kind `w32pcon.c`) gegen
+`tests/win32/soll-p.txt`; die Sollwerte
+stammen aus dem eigenen, von Hand durchgesehenen Lauf, nicht aus Wine. In
+QEMU und in 86Box auf dem 386DX/40 mit 8 MB gleich, dort auch „Rebuild All“
+eines MFC-Programms in der Workbench. Übrige Win32-Prüfprogramme (ohne
+W32NTEST) und Win16-Testreihe (16 Farben) in QEMU 0 ungeklärt.
+
 ## Beispiele aus Visual C++ 4.1 (27.12.2026)
 
 Auftrag des Nutzers: die Beispiele, die Visual C++ 4.1 für Win32s

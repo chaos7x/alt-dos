@@ -6413,6 +6413,14 @@ erzeugtes MFC-Programm wird gebaut und läuft samt Seitenansicht. Behoben:
   zeichnet nicht mehr in den Arbeitsbereich (Werkzeugleiste von App
   Studio).
 
+**Build in der Oberfläche** (28.12.2026): „Build“, „Rebuild All“, „Stop
+Build“ und der Sprung zur Fehlerstelle mit F4 gehen, das Übersetzen läuft
+in der DOS-Box und meldet seine Ausgabe ins Fenster „Output“. Einzelheiten
+`docs/WIN32S.md` „Pipes und Textprogramme“. Dazu: Ein Programmpfad mit
+Schrägstrichen (`GUI C:/MSVC/BIN/MSVC.EXE`, WinExec) wird auf `\` umgesetzt.
+`GetModuleFileName` meldete ihn sonst mit `/`, und die Workbench fand ihr
+eigenes Verzeichnis nicht (Include-Dateien fehlten beim Übersetzen).
+
 Geprüft in QEMU, Win16-Testreihe 0 ungeklärt (16 Farben). Mit 256 Farben
 weichen nur `R_GDI` und ein Bild in `R_MF` ab (Sollwerte für 16 Farben)
 und `R_MSG` um WM_QUERYNEWPALETTE; `R_PAL8` 0 ungeklärt. Kein Fehler von
