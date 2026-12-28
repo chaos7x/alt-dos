@@ -463,6 +463,32 @@ static BYTE mnem(LPCSTR s)                        /* Buchstabe nach '&'    */
     return 0;
 }
 
+/* Eintrag zum Buchstaben u (gross, OEM oder ANSI): erst die Buchstaben
+   hinter '&', dann bei Eintraegen ohne '&' der erste sichtbare (Windows
+   3.1, R_MSG "USER.MenuBuchstabe"; "&&Komma" hoert auf '&') */
+static short mletter(struct menu FAR *m, BYTE u)
+{
+    short k, p;
+    for (p = 0; p < 2; p++)
+        for (k = 0; k < m->n; k++) {
+            LPCSTR t = m->it[k].text;
+            BYTE c;
+            if (m->it[k].flags & (MF_BITMAP | MF_OWNERDRAW | MF_SEPARATOR))
+                continue;
+            c = mnem(t);
+            if (p) {
+                if (c)
+                    continue;
+                while (*t && (BYTE)*t <= ' ')
+                    t++;
+                c = UPL((BYTE)*t);
+            }
+            if (c && (c == u || ansi2oem(c) == u))
+                return k;
+        }
+    return -1;
+}
+
 /* Lage der Leiste und eines Eintrags (Bildschirm) */
 void menu_bar_rect(struct wnd FAR *w, RECT FAR *r)
 {
@@ -972,20 +998,34 @@ static int sub_open(HWND own)
     return lv_open(own, sm, x, y);
 }
 
+static BYTE bar_told;                          /* Eintrag mt_cur der Leiste
+                                                   ist schon gemeldet      */
+/* nur markieren, ohne aufzuklappen */
+static void bar_sel(struct wnd FAR *w, short k)
+{
+    mt_cur = k;
+    w->need_ncpaint = 1, w->ncsub = 0, pend_any = 1;
+    bar_told = 1;
+    msel(HW(w - ww), w->menu, k);
+}
 static void pop_open(struct wnd FAR *w, short k)
 {
+    BYTE told = bar_told && !pop && k == mt_cur;
     struct menu FAR *m = mptr(w->menu);
     short x0;
     RECT r;
     pop_close();
     mt_cur = k;
+    bar_told = 1;
     w->need_ncpaint = 1, w->ncsub = 0, pend_any = 1;
     if (!m || k < 0 || k >= m->n || !(m->it[k].flags & MF_POPUP) ||
         (m->it[k].flags & MF_GRAYED)) {
-        msel(HW(w - ww), w->menu, k);
+        if (!told)
+            msel(HW(w - ww), w->menu, k);
         return;
     }
-    msel(HW(w - ww), w->menu, k);
+    if (!told)
+        msel(HW(w - ww), w->menu, k);
     if (!(m = mptr(w->menu)) || k >= m->n)
         return;
     send_msg(HW(w - ww), WM_INITMENUPOPUP, m->it[k].id, MAKELONG(k, 0));
@@ -1114,16 +1154,23 @@ static int lv_key(HWND own, BYTE ch, BYTE sc, WORD FAR *cmd)
         short k;
         BYTE u = (BYTE)(ch >= 'a' && ch <= 'z' ? ch - 32 : ch);
         if (u == 0x84) u = 0x8E; else if (u == 0x94) u = 0x99; else if (u == 0x81) u = 0x9A;
-        for (k = 0; k < pm->n; k++)
-            if (ansi2oem(mnem(pm->it[k].text)) == u || mnem(pm->it[k].text) == u)
-                break;
-        if (k == pm->n || (pm->it[k].flags & (MF_GRAYED | MF_DISABLED))) {
+        k = mletter(pm, u);
+        if (k < 0) {                            /* das Programm fragen   */
+            LONG r = send_msg(own, 0x0120, ch, MAKELONG(MF_POPUP, pm_[l]));
+            if (l >= nlv || !(pm = mptr(pm_[l])) || HIWORD(r) == 1)
+                return -1;
+            if (HIWORD(r) == 2 && LOWORD(r) < pm->n)
+                k = LOWORD(r);
+        }
+        if (k < 0 || (pm->it[k].flags & (MF_GRAYED | MF_DISABLED))) {
             MessageBeep_c();
             return 1;
         }
-        ps_[l] = k;
-        InvalidateRect(pw_[l], 0, 0);
-        msel(own, pm_[l], k);
+        if (ps_[l] != k) {
+            ps_[l] = k;
+            InvalidateRect(pw_[l], 0, 0);
+            msel(own, pm_[l], k);
+        }
         if (l >= nlv || !(pm = mptr(pm_[l])) || k >= pm->n)
             return 1;
         if (pm->it[k].flags & MF_POPUP) {
@@ -1171,12 +1218,11 @@ void menu_track(HWND h, short bar, int bykey)
     mt_sys = 0;
     mt_cur = bar < 0 ? 0 : bar;
     gen = ++mt_gen;
+    bar_told = 0;
     if (bar >= 0)
         pop_open(w, bar);
-    else {
-        w->need_ncpaint = 1, w->ncsub = 0, pend_any = 1;
-        msel(h, w->menu, mt_cur);
-    }
+    else
+        bar_sel(w, mt_cur);
     if (bykey && pop)
         pop_move(1);
     if (bykey && bar >= 0 && bar < m->n && !(m->it[bar].flags & (MF_POPUP | MF_GRAYED))) {
@@ -1240,13 +1286,27 @@ void menu_track(HWND h, short bar, int bykey)
                     break;
                 continue;
             }
-            if (sc == 0x01)                     /* Esc                   */
-                break;
+            /* wie Windows 3.1 (R_MSG "USER.MenuLeiste"): Esc schliesst erst
+               das Klappmenue, dann die Leiste; ohne Klappmenue wandert mit
+               links/rechts nur die Markierung */
+            if (sc == 0x01) {                   /* Esc                   */
+                if (!pop)
+                    break;
+                pop_close();
+                bar_sel(w, mt_cur);
+                continue;
+            }
             if (sc == 0x4B || sc == 0x4D) {     /* links/rechts          */
                 short n = m->n, k = (mt_cur + (sc == 0x4D ? 1 : n - 1)) % n;
-                int was = pop != 0;
+                if (!pop) {
+                    bar_sel(w, k);
+                    continue;
+                }
+                pop_close();
+                bar_sel(w, mt_cur);
+                if (!mt_on || !wptr(h) || !(m = mptr(w->menu)) || k >= m->n)
+                    break;
                 pop_open(w, k);
-                if (!was && !pop) w->need_ncpaint = 1, w->ncsub = 0, pend_any = 1;
                 if (pop) pop_move(1);
                 continue;
             }
@@ -1265,10 +1325,8 @@ void menu_track(HWND h, short bar, int bykey)
                 short k;
                 BYTE u = (BYTE)(ch >= 'a' && ch <= 'z' ? ch - 32 : ch);
                 if (u == 0x84) u = 0x8E; else if (u == 0x94) u = 0x99; else if (u == 0x81) u = 0x9A;
-                for (k = 0; k < m->n; k++)
-                    if (ansi2oem(mnem(m->it[k].text)) == u || mnem(m->it[k].text) == u)
-                        break;
-                if (k == m->n) {
+                k = mletter(m, u);
+                if (k < 0) {
                     MessageBeep_c();
                     continue;
                 }
@@ -1459,12 +1517,7 @@ BOOL API TrackPopupMenu(HMENU hm, WORD fl, short x, short y, short r, HWND h, co
 short menu_mnemonic(HMENU h, BYTE ch)
 {
     struct menu FAR *m = mptr(h);
-    short k;
-    BYTE u = UPL(ch);
-    for (k = 0; m && k < m->n; k++)
-        if (mnem(m->it[k].text) == u)
-            return k;
-    return -1;
+    return m ? mletter(m, UPL(ch)) : -1;
 }
 
 /* ---- Tastenkuerzel ------------------------------------------------- */

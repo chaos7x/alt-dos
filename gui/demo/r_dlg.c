@@ -658,6 +658,68 @@ static void t_haken(void)
     FreeProcInstance(f);
 }
 
+/* Text eines Elements als Nummer (FFh, Wort) in der Vorlage: was eine
+   fremde Klasse in WM_CREATE sieht (Bildfeld im Setup von Delphi 1.0) */
+LRESULT CALLBACK __export NrProc(HWND h, UINT m, WPARAM w, LPARAM l)
+{
+    if (m == WM_NCCREATE || m == WM_CREATE) {
+        const BYTE FAR *n = (const BYTE FAR *)((CREATESTRUCT FAR *)l)->lpszName;
+        char k[16], t[24];
+        wsprintf(k, "Nummer.%s", (LPSTR)(m == WM_CREATE ? "Create" : "NC"));
+        if (!SELECTOROF(n))
+            wsprintf(t, "0:%u", OFFSETOF(n));
+        else
+            wsprintf(t, "%02X %02X %02X", n[0], n[0] ? n[1] : 0, n[0] ? n[2] : 0);
+        lg_str(k, t);
+        n = (const BYTE FAR *)((CREATESTRUCT FAR *)l)->lpCreateParams;
+        wsprintf(k, "Daten.%s", (LPSTR)(m == WM_CREATE ? "Create" : "NC"));
+        if (!SELECTOROF(n))
+            wsprintf(t, "0:%u", OFFSETOF(n));
+        else
+            wsprintf(t, "%02X %02X %02X", n[0], n[1], n[2]);
+        lg_str(k, t);
+    }
+    return DefWindowProc(h, m, w, l);
+}
+static void t_nummer(void)
+{
+    WNDCLASS wc;
+    HWND h;
+    int i, n;
+    wc.style = 0; wc.cbClsExtra = wc.cbWndExtra = 0; wc.hIcon = 0; wc.hCursor = 0;
+    wc.hbrBackground = 0; wc.lpszMenuName = 0;
+    wc.lpfnWndProc = NrProc;
+    wc.hInstance = inst;
+    wc.lpszClassName = "R_Nr";
+    RegisterClass(&wc);
+    t_begin(WS_POPUP | WS_CAPTION, 0, 0, 200, 60, "Nummer");
+    tw(5); tw(5); tw(20); tw(20); tw(101);
+    tdw(WS_CHILD | WS_VISIBLE);
+    ts("R_Nr");
+    tb[tn++] = 0xFF; tw(0x1234);
+    tb[tn++] = 0;
+    tb[tcnt]++;
+    tw(30); tw(5); tw(20); tw(20); tw(102);     /* dasselbe mit Zusatzdaten */
+    tdw(WS_CHILD | WS_VISIBLE);
+    ts("R_Nr"); ts("T");
+    tb[tn++] = 5; tb[tn++] = 0xA1; tb[tn++] = 0xB2; tb[tn++] = 0xC3; tb[tn++] = 0xD4; tb[tn++] = 0xE5;
+    tb[tcnt]++;
+    D = CreateDialogIndirect(inst, (LPCSTR)tb, P, (DLGPROC)dproc);
+    h = GetDlgItem(D, 101);
+    lg_num("Nummer.Laenge", GetWindowTextLength(h));
+    n = GetWindowText(h, b, 20);
+    lg_num("Nummer.Text", n);
+    for (i = 0; i < 3; i++) {
+        char k[16];
+        wsprintf(k, "Nummer.Text.%d", i);
+        lg_hex(k, i < n ? (BYTE)b[i] : 0);
+    }
+    if (D)
+        DestroyWindow(D);
+    D = 0;
+    UnregisterClass("R_Nr", inst);
+}
+
 int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
 {
     WNDCLASS wc;
@@ -683,6 +745,7 @@ int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
     t_lage();
     t_kind();
     t_haken();
+    t_nummer();
     FreeProcInstance(dproc);
     FreeProcInstance(eproc);
     DestroyWindow(P);

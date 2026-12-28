@@ -1398,6 +1398,143 @@ static void t_keym(HINSTANCE hi)
     hw[0] = hw[1] = hw[2] = 0;
 }
 
+/* Buchstaben im Menue: Eintraege ohne '&' hoeren auf den ersten Buchstaben
+   (Delphi 1.0, Beispiel DDECLI: "File" ohne Unterstreichung, Alt+F) */
+static char mbs[200];
+static UINT mbk;                                /* Taste fuer das Klappmenue */
+void __far keybd_event(UINT ax, UINT bx);
+#pragma aux (regcall) keybd_event
+LRESULT CALLBACK __export MBuchProc(HWND h, UINT m, WPARAM w, LPARAM l)
+{
+    if (m == WM_TIMER && mbk) {                 /* das Menue ist offen */
+        UINT k = mbk;
+        mbk = 0;
+        KillTimer(h, 1);
+        keybd_event(LOBYTE(k), HIBYTE(k));
+        keybd_event(0x8000 | LOBYTE(k), HIBYTE(k));
+    }
+    if (m == WM_COMMAND)
+        wsprintf(mbs + lstrlen(mbs), " B%u", w);
+    if (m == WM_MENUCHAR) {
+        wsprintf(mbs + lstrlen(mbs), " Z%X/%X", w, LOWORD(l));
+        return MAKELONG(0, 1);                  /* schliessen */
+    }
+    if (m == WM_MENUSELECT && LOWORD(l) != 0xFFFF && !(LOWORD(l) & MF_POPUP))
+        wsprintf(mbs + lstrlen(mbs), " W%u", w);
+    return DefWindowProc(h, m, w, l);
+}
+static void t_buch(HINSTANCE hi)
+{
+    static const char z[] = "deibgskx&";
+    static const BYTE sc[] = { 0x20, 0x12, 0x17, 0x30, 0x22, 0x1F, 0x25, 0x2D };
+    static WNDCLASS c;
+    HMENU mb, pu;
+    HWND h;
+    char k[40];
+    int i, j;
+    c.lpfnWndProc = MBuchProc;
+    c.hInstance = hi;
+    c.lpszClassName = "R_MBuch";
+    RegisterClass(&c);
+    lg_group("USER.MenuBuchstabe");
+    mb = CreateMenu();
+    pu = CreatePopupMenu();
+    for (j = 0; j < 2; j++) {
+        HMENU q = j ? pu : mb;
+        int b = j ? 20 : 0;
+        AppendMenu(q, MF_STRING, b + 1, "&Datei");
+        AppendMenu(q, MF_STRING, b + 2, "Extras");
+        AppendMenu(q, MF_STRING, b + 3, "Info");
+        AppendMenu(q, MF_STRING, b + 4, "B&ild");
+        AppendMenu(q, MF_STRING, b + 5, "gross");
+        AppendMenu(q, MF_STRING, b + 6, "  Spalte");
+        AppendMenu(q, MF_STRING, b + 7, "&&Komma");
+    }
+    AppendMenu(mb, MF_POPUP, (UINT)pu, "&Popup");
+    h = CreateWindow("R_MBuch", "M", WS_OVERLAPPEDWINDOW | WS_VISIBLE, 10, 10, 500, 100, 0, mb, hi, NULL);
+    SetFocus(h);
+    pump();
+    for (j = 0; j < 2; j++)
+        for (i = 0; z[i]; i++) {
+            mbs[0] = 0;
+            if (j) {
+                if (z[i] == '&')
+                    break;
+                mbk = (z[i] - 32) | (sc[i] << 8);
+                SetTimer(h, 1, 200, NULL);
+            }
+            SendMessage(h, WM_SYSCOMMAND, SC_KEYMENU, j ? 'p' : z[i]);
+            pump();
+            wsprintf(k, "%s.%c", (LPSTR)(j ? "Klapp" : "Leiste"), z[i] == '&' ? 'U' : z[i]);
+            lg_raw(k, mbs[0] ? mbs + 1 : "-");
+        }
+    DestroyWindow(h);
+}
+
+/* Menueleiste mit Alt und Pfeiltasten: ohne offenes Klappmenue wandert nur
+   die Markierung; Esc im Klappmenue kehrt zur Leiste zurueck */
+static const UINT __far mlk[] = {               /* Scancode << 8 | Taste */
+    0x4D00 | VK_RIGHT, 0x5000 | VK_DOWN, 0x0100 | VK_ESCAPE, 0x4D00 | VK_RIGHT,
+    0x4B00 | VK_LEFT, 0x4B00 | VK_LEFT, 0x1C00 | VK_RETURN, 0x4D00 | VK_RIGHT,
+    0x0100 | VK_ESCAPE, 0x4800 | VK_UP, 0x0100 | VK_ESCAPE, 0x0100 | VK_ESCAPE, 0 };
+static int mli;
+LRESULT CALLBACK __export MLeistProc(HWND h, UINT m, WPARAM w, LPARAM l)
+{
+    static const char __far na[] = "RDERLLNREUEE";
+    if (m == WM_TIMER) {
+        UINT k = mlk[mli];
+        if (!k) {
+            KillTimer(h, 1);
+            return 0;
+        }
+        wsprintf(mbs + lstrlen(mbs), " %c:", na[mli++]);
+        keybd_event(LOBYTE(k), HIBYTE(k));
+        keybd_event(0x8000 | LOBYTE(k), HIBYTE(k));
+        return 0;
+    }
+    if (m == WM_MENUSELECT) {
+        if (LOWORD(l) == 0xFFFF)
+            lstrcat(mbs, "x");
+        else
+            wsprintf(mbs + lstrlen(mbs), "%s%c", (LPSTR)(LOWORD(l) & MF_POPUP ? "P" : "W"),
+                     LOWORD(l) & MF_POPUP ? '0' + GetMenuItemCount((HMENU)w) : '0' + (int)w);
+    }
+    if (m == WM_INITMENUPOPUP)
+        lstrcat(mbs, "I");
+    return DefWindowProc(h, m, w, l);
+}
+static void t_leist(HINSTANCE hi)
+{
+    static WNDCLASS c;
+    HMENU mb;
+    HWND h;
+    int i, j;
+    c.lpfnWndProc = MLeistProc;
+    c.hInstance = hi;
+    c.lpszClassName = "R_MLeist";
+    RegisterClass(&c);
+    lg_group("USER.MenuLeiste");
+    mb = CreateMenu();
+    for (i = 1; i < 4; i++) {                   /* P1 bis P3: 1 bis 3 Zeilen */
+        HMENU pu = CreatePopupMenu();
+        for (j = 0; j < i; j++)
+            AppendMenu(pu, MF_STRING, i * 2 + j, "Eintrag");
+        AppendMenu(mb, MF_POPUP, (UINT)pu, "&Menue");
+    }
+    h = CreateWindow("R_MLeist", "M", WS_OVERLAPPEDWINDOW | WS_VISIBLE, 10, 10, 400, 100, 0, mb, hi, NULL);
+    SetFocus(h);
+    pump();
+    mli = 0;
+    mbs[0] = 0;
+    SetTimer(h, 1, 150, NULL);
+    SendMessage(h, WM_SYSCOMMAND, SC_KEYMENU, 0);
+    KillTimer(h, 1);
+    pump();
+    wsprintf(mbs + lstrlen(mbs), " Ende%d", mli);
+    lg_raw("Tasten", mbs);
+    DestroyWindow(h);
+}
+
 /* Fenster, die kleiner sind als ihr Rahmen: Arbeitsbereich nach
    WM_NCCALCSIZE, WM_SIZE und GetClientRect. Der Objektinspektor von
    Delphi 1.0 legt seine Liste mit 0 x 0 an und merkt sich daraus die
@@ -1654,6 +1791,8 @@ int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
     t_ncact(hi);
     t_vb(hi);
     t_keym(hi);
+    t_buch(hi);
+    t_leist(hi);
     t_null(hi);
     lg_close();
     return 0;

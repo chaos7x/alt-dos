@@ -26,4 +26,5 @@ KERNEL.GetProcAddress.Nummer.11.Luecke 0
 KERNEL.GetProcAddress.Nummer.40.dahinter 0
 KERNEL.Resource.Griff.bleibt ja
 KERNEL.Resource.Inhalt 101
+USER.Klasse.Speicherblock 1D
 # Ende

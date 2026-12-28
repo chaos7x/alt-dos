@@ -658,6 +658,28 @@ static void extents(HDC d)
     SetRect(&r, 0, 0, 100, 0);
     n = DrawText(d, "Ab", -1, &r, DT_CALCRECT | DT_EXTERNALLEADING);
     lg_num("calc.el", n);
+    {   /* Umbruch: '&' vor einem Buchstaben zaehlt nicht zur Breite
+           (Delphi 1.0, Beispiel DDECLI: "&DDE Data:") */
+        static const LPCSTR z[] = { "&Ab Cd", "Ab &Cd", "A&&b Cd", "Ab Cd&", "Ab Cd &Ef" };
+        static char k[24];
+        int i, j, vor;
+        for (i = 0; i < 5; i++)
+            for (j = 0; j < 2; j++) {
+                int b;
+                lstrcpy(v, "");
+                vor = -1;
+                for (b = 19; b < 90; b++) {     /* Breiten, an denen sich */
+                    SetRect(&r, 0, 0, b, 0);    /* der Umbruch aendert    */
+                    n = DrawText(d, z[i], -1, &r, DT_CALCRECT | DT_WORDBREAK |
+                                 (j ? DT_NOPREFIX : 0));
+                    if (n * 100 + r.right != vor)
+                        wsprintf(v + lstrlen(v), " %d:%d/%d", b, n, r.right);
+                    vor = n * 100 + r.right;
+                }
+                wsprintf(k, "calc.und%d.%d", i, j);
+                lg_raw(k, v + 1);
+            }
+    }
     SelectObject(d, o);
     DeleteObject(f);
     /* Abbildungsmodus: Ausmass in logischen Einheiten */

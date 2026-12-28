@@ -523,7 +523,7 @@ WORD API GetExePtr(WORD h)
     if ((m = task_nr(h)) != 0)                  /* Task-Handle            */
         return wt[m - 1].hmod;
     m = mod_of_inst(h);
-    return m >= 0 ? m + HM1 : 0;
+    return m >= 0 ? m + HM1 : own_mod(h);
 }
 /* erwartete Windows-Version aus dem NE-Kopf (wir lesen ihn nicht nach:
    alle Programme der Zeit bekommen 3.10) */
@@ -574,7 +574,11 @@ WORD API DiagOutput(LPCSTR s) { OutputDebugString(s); return 0; }
 void API DebugFillBuffer(LPSTR b, WORD n) { fmemset(b, 0xF9, n); }
 BOOL API GetWinDebugInfo(LPVOID p, WORD f) { (void)p; (void)f; return 0; }
 BOOL API SetWinDebugInfo(LPVOID p) { (void)p; return 0; }
-void API FarSetOwner(WORD h, WORD owner) { (void)owner; own_set(h, 0); }
+void API FarSetOwner(WORD h, WORD owner)
+{
+    WORD m = GetExePtr(owner);
+    own_set(h, IS_HMOD(m) ? (BYTE)(OWN_MOD + m - HM1) : 0);
+}
 WORD API FarGetOwner(WORD h) { (void)h; return cur_task >= 0 ? wt[cur_task].hmod : 0; }
 
 /* GetCodeInfo(lpProc, SEGINFO): Lage eines Codesegments */

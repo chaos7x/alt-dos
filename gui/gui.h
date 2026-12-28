@@ -121,7 +121,7 @@ void  glogfs(LPCSTR s, LPCSTR t);                /* fern: s + t */
 WORD  seg_new(WORD bytes);                       /* DosAllocSeg, 0 = Fehler */
 void  seg_del(WORD sel);
 extern WORD gui_ds;
-WORD win_flags(void);                    /* GetWinFlags/__WINFLAGS (k16x.c) */
+WORD win_flags(void);                    /* GetWinFlags/__WINFLAGS (main.c) */
 extern WORD gcs_lo, gcs_hi;                     /* Codeselektoren der GUI */
 #define gui_code(s) (((s) | 7) >= gcs_lo && ((s) | 7) <= gcs_hi)
 
@@ -297,6 +297,7 @@ void  lib_wep(int m);               /* krnl.c: WEP einer DLL rufen          */
 #define OWN_MOD 0x40
 void  own_set(WORD sel, BYTE o);     /* main.c */
 BYTE  own_get(WORD sel);
+WORD  own_mod(WORD h);                         /* Besitzer: Modul (main.c) */
 extern WORD __far ownt_n;            /* so viele Selektoren sind erfasst      */
 void  bm_keepfree(void);            /* gdi.c */
 void  own_free(BYTE o);             /* alle Bloecke von o freigeben         */

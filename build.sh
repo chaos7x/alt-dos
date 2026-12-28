@@ -1237,6 +1237,13 @@ for t in r_lib r_libx; do
           file $B/w16crt.o,$B/$t.o,$B/w16log.o @$B/$t.lnk
 done
 wrc -q -bt=windows -i=$WATCOM/h/win -fo=$B/r_lib.res gui/demo/r_lib.rc $B/r_lib.exe
+# R_WAIT: startet sich selbst als zweites Programm
+wcc -q -bt=windows -zW -ms -s -zl -zls -2 -ox -wx -we -wcd=303 -i=$WATCOM/h/win \
+    -fo=$B/r_wait.o gui/demo/r_wait.c
+python3 tools/w16imp.py $B/r_wait.o $B/w16log.o $B/w16crt.o > $B/r_wait.lnk
+wlink option quiet format windows name $B/r_wait.exe \
+      option stack=8192, heapsize=4096 option nodefaultlibs \
+      file $B/w16crt.o,$B/r_wait.o,$B/w16log.o @$B/r_wait.lnk
 # R_USER hat zwei Symbole als Ressource (USER.Icon)
 wrc -q -bt=windows -r -i=$B/icons -i=$WATCOM/h/win -fo=$B/r_user.res gui/demo/r_user.rc
 wrc -q -bt=windows $B/r_user.res $B/r_user.exe
@@ -1262,7 +1269,7 @@ MTOOLS_SKIP_CHECK=1 mcopy -i $B/w16ref.img $B/r_pal.exe ::R_PAL.EXE
 MTOOLS_SKIP_CHECK=1 mcopy -i $B/w16ref.img $B/r_ipc.exe ::R_IPC.EXE
 MTOOLS_SKIP_CHECK=1 mcopy -i $B/w16ref.img $B/r_gap.exe ::R_GAP.EXE
 MTOOLS_SKIP_CHECK=1 mcopy -i $B/w16ref.img $B/r_cls2.exe ::R_CLS2.EXE
-for t in r_lib.exe r_libx.exe r_lib1.dll r_lib2.dll r_lib3.dll; do
+for t in r_wait.exe r_lib.exe r_libx.exe r_lib1.dll r_lib2.dll r_lib3.dll; do
     MTOOLS_SKIP_CHECK=1 mcopy -i $B/w16ref.img $B/$t ::$(echo $t | tr a-z A-Z)
 done
 MTOOLS_SKIP_CHECK=1 mcopy -i $B/w16ref.img $B/r_stg.exe ::R_STG.EXE

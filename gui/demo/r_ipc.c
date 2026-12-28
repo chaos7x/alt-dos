@@ -746,6 +746,189 @@ static void t_ddeml(void)
     q_clr();
 }
 
+/* ---- DDEML: Angaben zur Verbindung (CONVINFO) und warme/heisse Verbindung.
+   Delphi 1.0 nimmt das Format seiner Abfrage aus CONVINFO.wFmt. ---- */
+static HDDEDATA adv_rc;
+static HCONV adv_srv;                           /* zuletzt beim Server */
+
+static LPSTR ci_hsz(HSZ h)
+{
+    return h == 0 ? "0" : DdeCmpStringHandles(h, hSvc) == 0 ? "Dienst" :
+           DdeCmpStringHandles(h, hTop) == 0 ? "Thema" :
+           DdeCmpStringHandles(h, hItem) == 0 ? "Posten" : "?";
+}
+
+static void ci_log(LPCSTR was, HCONV hc, DWORD xid)
+{
+    static CONVINFO ci;
+    static char k[40], nam[20];
+    static int nr;
+    WORD n;
+    wsprintf(nam, "%s%d", was, nr++);           /* Namen eindeutig        */
+    was = nam;
+    for (n = 0; n < sizeof(ci); n++)
+        ((BYTE *)&ci)[n] = 0;
+    ci.cb = sizeof(ci);
+    n = DdeQueryConvInfo(hc, xid, &ci);
+    wsprintf(k, "%s.Laenge", was);
+    lg_num(k, n);
+    wsprintf(s, "%s/%s/%s/%s", ci_hsz(ci.hszSvcPartner), ci_hsz(ci.hszServiceReq),
+             ci_hsz(ci.hszTopic), ci_hsz(ci.hszItem));
+    wsprintf(k, "%s.Namen", was);
+    lg_str(k, s);
+    wsprintf(s, "%X/%X/%X/%X/%X", ci.wFmt, ci.wType, ci.wStatus, ci.wConvst,
+             ci.wLastError);
+    wsprintf(k, "%s.Werte", was);
+    lg_str(k, s);
+    wsprintf(s, "%s %s %u/%X/%X/%d/%lX/%lX", (LPSTR)(ci.hConvPartner ? "ja" : "nein"),
+             (LPSTR)(ci.hConvList ? "ja" : "nein"), ci.ConvCtxt.cb, ci.ConvCtxt.wFlags,
+             ci.ConvCtxt.wCountryID, ci.ConvCtxt.iCodePage, ci.ConvCtxt.dwLangID,
+             ci.ConvCtxt.dwSecurity);
+    wsprintf(k, "%s.Rest", was);
+    lg_str(k, s);
+}
+
+/* nach einem Auftrag stehen Format, Art und Posten unter Windows auf Resten seines
+   Speichers: nur Format, Merker, Zustand und Fehler vergleichen */
+static void ci_kurz(LPCSTR was, HCONV hc)
+{
+    static CONVINFO ci;
+    ci.cb = sizeof(ci);
+    if (!DdeQueryConvInfo(hc, QID_SYNC, &ci)) {
+        lg_str(was, "ungueltig");
+        return;
+    }
+    wsprintf(s, "%X/%X/%X", ci.wStatus, ci.wConvst, ci.wLastError);
+    lg_str(was, s);
+}
+
+HDDEDATA CALLBACK __export AdvCb(UINT type, UINT fmt, HCONV hc, HSZ h1, HSZ h2,
+                                 HDDEDATA hd, DWORD d1, DWORD d2)
+{
+    (void)h1; (void)h2; (void)d2;
+    if (type == XTYP_REGISTER || type == XTYP_UNREGISTER)
+        return 0;
+    wsprintf(s, "T%X/%X", type, fmt);
+    if (type == XTYP_ADVREQ)
+        wsprintf(s + lstrlen(s), "/%u", LOWORD(d1));
+    if (type == XTYP_ADVDATA)
+        wsprintf(s + lstrlen(s), "/%s", (LPSTR)(hd ? "Daten" : "leer"));
+    q_add(s);
+    switch (type) {
+    case XTYP_CONNECT:
+        return (HDDEDATA)1;
+    case XTYP_CONNECT_CONFIRM:
+        adv_srv = hc;
+        ci_log("Bestaetigt", hc, QID_SYNC);
+        return 0;
+    case XTYP_ADVSTART:
+        ci_log("AdvStart", hc, QID_SYNC);
+        return adv_rc;
+    case XTYP_REQUEST:
+    case XTYP_ADVREQ:
+        return DdeCreateDataHandle(idS, (LPBYTE)"Wert", 5, 0, hItem, fmt, 0);
+    case XTYP_ADVDATA:
+        return (HDDEDATA)DDE_FACK;
+    }
+    return 0;
+}
+
+static void adv_one(HCONV c, LPCSTR was, UINT fmt, UINT type)
+{
+    static char k[40];
+    DWORD res = 0;
+    HDDEDATA d = DdeClientTransaction(NULL, 0, c, hItem, fmt, type, 3000, &res);
+    wsprintf(k, "%s", was);
+    lg_yes(k, d != 0);
+    wsprintf(k, "%s.Fehler", was);
+    lg_hex(k, DdeGetLastError(idC));
+    wsprintf(k, "%s.Folge", was);
+    q_log(k);
+}
+
+static void t_advise(void)
+{
+    PFNCALLBACK cb = (PFNCALLBACK)MakeProcInstance((FARPROC)AdvCb, inst);
+    HCONV c, c2;
+    lg_group("IPC.DDEML.Info");
+    q_clr();
+    idS = idC = 0;
+    DdeInitialize(&idS, cb, APPCLASS_STANDARD, 0);
+    DdeInitialize(&idC, cb, APPCLASS_STANDARD, 0);
+    hSvc = DdeCreateStringHandle(idS, "R_IpcAdv", CP_WINANSI);
+    hTop = DdeCreateStringHandle(idS, "Thema", CP_WINANSI);
+    hItem = DdeCreateStringHandle(idS, "Posten", CP_WINANSI);
+    DdeNameService(idS, hSvc, 0, DNS_REGISTER);
+    pump();
+    c = DdeConnect(idC, hSvc, hTop, NULL);
+    lg_yes("Connect", c != 0);
+    if (c) {
+        ci_log("Kunde", c, QID_SYNC);
+        adv_rc = 0;
+        adv_one(c, "Nein", CF_TEXT, XTYP_ADVSTART);
+        adv_rc = (HDDEDATA)1;
+        adv_one(c, "Warm0", 0, XTYP_ADVSTART | XTYPF_NODATA);
+        adv_one(c, "Warm", CF_TEXT, XTYP_ADVSTART | XTYPF_NODATA);
+        ci_kurz("Kunde.Warm", c);
+        lg_yes("PostAdvise", DdePostAdvise(idS, hTop, hItem));
+        pump();
+        q_log("PostAdvise.Folge");
+        adv_one(c, "Stopp", CF_TEXT, XTYP_ADVSTOP);
+        adv_one(c, "Heiss", CF_TEXT, XTYP_ADVSTART);
+        lg_yes("PostAdvise2", DdePostAdvise(idS, hTop, hItem));
+        pump();
+        q_log("PostAdvise2.Folge");
+        adv_one(c, "Stopp2", CF_TEXT, XTYP_ADVSTOP);
+        adv_one(c, "Abfrage", CF_TEXT, XTYP_REQUEST);
+        ci_kurz("Kunde.Abfrage", c);
+        adv_one(c, "Abfrage0", 0, XTYP_REQUEST);
+        adv_one(c, "Senden0", 0, XTYP_POKE);
+        adv_one(c, "Stopp0", 0, XTYP_ADVSTOP);
+        /* zwei Verbindungen auf denselben Posten: Zaehler von XTYP_ADVREQ,
+           warme zaehlen mit? */
+        c2 = DdeConnect(idC, hSvc, hTop, NULL);
+        adv_one(c, "Zwei.Heiss", CF_TEXT, XTYP_ADVSTART);
+        adv_one(c2, "Zwei.Warm", CF_TEXT, XTYP_ADVSTART | XTYPF_NODATA);
+        adv_one(c2, "Zwei.Heiss2", CF_OEMTEXT, XTYP_ADVSTART);
+        ci_kurz("Zwei.Kunde", c2);
+        lg_yes("PostAdvise3", DdePostAdvise(idS, hTop, hItem));
+        pump();
+        q_log("PostAdvise3.Folge");
+        DdeDisconnect(c2);
+        pump();
+        q_log("Zwei.Ende");
+        /* der Server legt auf (Delphi 1.0, DDESRVR schliessen) */
+        lg_yes("Server.Ende", DdeDisconnect(adv_srv));
+        lg_hex("Server.Ende.Fehler", DdeGetLastError(idS));
+        lg_hex("Server.Ende.FehlerK", DdeGetLastError(idC));
+        pump();
+        q_log("Server.Ende.Folge");
+        DdeDisconnect(c);
+        pump();
+        q_clr();
+        c = DdeConnect(idC, hSvc, hTop, NULL);
+        lg_yes("Server.Ende2.Verbunden", c != 0);
+        adv_one(c, "Server.Ende2.Heiss", CF_TEXT, XTYP_ADVSTART);
+        lg_yes("Server.Ende2", DdeDisconnect(adv_srv));
+        pump();
+        q_log("Server.Ende2.Folge");
+        ci_kurz("Server.Ende2.Kunde", c);
+        adv_one(c, "Server.Ende2.Abfrage", CF_TEXT, XTYP_REQUEST);
+        lg_yes("Kunde.Ende2", DdeDisconnect(c));
+        lg_hex("Kunde.Ende2.Fehler", DdeGetLastError(idC));
+        pump();
+        q_log("Kunde.Ende2.Folge");
+    }
+    DdeNameService(idS, hSvc, 0, DNS_UNREGISTER);
+    pump();
+    DdeFreeStringHandle(idS, hSvc);
+    DdeFreeStringHandle(idS, hTop);
+    DdeFreeStringHandle(idS, hItem);
+    DdeUninitialize(idC);
+    DdeUninitialize(idS);
+    q_clr();
+}
+
 /* ---- OLE 1.0 Server (OLESVR): Anmelden nur fuer registrierte Klassen.
    SRVRDEMO (SDK) endet unter Windows sofort, solange ServerDemo nicht in
    der Registrierungsdatenbank steht. Aufruf ueber GetProcAddress, damit
@@ -942,6 +1125,7 @@ int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
     t_hook();
     t_dde();
     t_ddeml();
+    t_advise();
     t_ole1();
     t_reg();
     lg_close();

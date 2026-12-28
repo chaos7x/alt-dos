@@ -3310,6 +3310,14 @@ void rg_keybd(void)
         keystate[vk] = 0x80;
     if (!h)
         return;
+    if (vk >= 'A' && vk <= 'Z')
+        ch = keystate[0x10] & 0x80 ? vk : vk + 32;
+    else if ((vk >= '0' && vk <= '9') || vk == ' ' || vk == 8 || vk == 9 ||
+             vk == 13 || vk == 27)
+        ch = vk;
+    if (!up && vk != 0x10 && vk != 0x11 && vk != 0x12 &&
+        menu_input_key(ch | (WORD)scn << 8))
+        return;                         /* Menue offen (R_MSG MenuBuchstabe) */
     if ((keystate[0x12] & 0x80) && vk != 0x12)
         lp |= 0x20000000UL;             /* Alt gedrueckt                 */
     m = keystate[0x12] & 0x80 ? (up ? 0x0105 : WM_SYSKEYDOWN)
@@ -3325,11 +3333,6 @@ void rg_keybd(void)
     }
     if (up || (keystate[0x12] & 0x80))
         return;
-    if (vk >= 'A' && vk <= 'Z')
-        ch = keystate[0x10] & 0x80 ? vk : vk + 32;
-    else if ((vk >= '0' && vk <= '9') || vk == ' ' || vk == 8 || vk == 9 ||
-             vk == 13 || vk == 27)
-        ch = vk;
     if (keystate[0x11] & 0x80) {
         if (vk >= 'A' && vk <= 'Z')
             ch = vk - 'A' + 1;          /* Strg+Buchstabe                */
@@ -3690,9 +3693,12 @@ static short find_class(LPCSTR nm, WORD hinst)
        Task - Delphi gibt mehrzeiligen Eingabefeldern (TMemo) einen eigenen
        GlobalAlloc-Block als Datensegment und reicht ihn CreateWindowEx als
        hInstance; die Klasse TMemo hat es mit HInstance angelegt (Setup von
-       PM16) */
-    if (hinst && cur_task >= 0 && mod_of_inst(hinst) < 0 && !px_is_inst(hinst))
-        hinst = wt[cur_task].hinst;
+       PM16). Steckt TMemo in einer DLL (Formular in der Entwicklungs-
+       umgebung), gehoert der Block ihr und damit auch die Klasse */
+    if (hinst && cur_task >= 0 && mod_of_inst(hinst) < 0 && !px_is_inst(hinst)) {
+        WORD o = own_mod(hinst);
+        hinst = o ? o : wt[cur_task].hinst;
+    }
     /* wie Windows 3.1 (R_USER "Class2", zweites Modul R_CLS2): erst die
        lokalen Klassen des eigenen Moduls, dann globale (CS_GLOBALCLASS)
        und die Systemklassen. Lokale Klassen anderer Module findet man
@@ -4702,12 +4708,20 @@ short API DrawText(HDC dc, LPCSTR s, short n, LPRECT r, WORD fmt)
         else if (fmt & 8) y = r->bottom - lh;
     }
     do {
-        short len = 0, br = -1, k, ul, w, x, spc = 0;
+        short len = 0, br = -1, k, ul, w, x, spc = 0, amp = 0;
+        BYTE esc = 0;
         if (single)
             len = n;
         else {
             while (len < n && s[len] != '\r' && s[len] != '\n') {
-                if (wrap && len && dt_ext(dc, s, len + 1, tw) > maxw) {
+                /* '&' vor einem Buchstaben ist nicht zu sehen und zaehlt
+                   nicht mit (R_TXT "calc.und*") */
+                if (wrap && s[len] == '&' && !(fmt & 0x800) && !esc) {
+                    amp += LOWORD(GetTextExtent(dc, "&", 1));
+                    esc = 1;
+                } else
+                    esc = 0;
+                if (wrap && len && dt_ext(dc, s, len + 1, tw) - amp > maxw) {
                     if (s[len] == ' ') {        /* passt nicht: naechste */
                         spc = LOWORD(GetTextExtent(dc, " ", 1));
                         break;                  /* Zeile beginnt damit   */

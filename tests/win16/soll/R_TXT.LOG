@@ -214,6 +214,16 @@ TXT.Ausmass.calc.tab 10
 TXT.Ausmass.calc.tab.r 0,0,66,10
 TXT.Ausmass.calc.np.r 0,0,69,10
 TXT.Ausmass.calc.el 11
+TXT.Ausmass.calc.und0.0 19:20/13 23:10/23
+TXT.Ausmass.calc.und0.1 19:20/13 26:10/26
+TXT.Ausmass.calc.und1.0 19:20/13 23:10/23
+TXT.Ausmass.calc.und1.1 19:20/16 26:10/26
+TXT.Ausmass.calc.und2.0 19:20/13 26:10/26
+TXT.Ausmass.calc.und2.1 19:20/16 29:10/29
+TXT.Ausmass.calc.und3.0 19:20/13 23:10/23
+TXT.Ausmass.calc.und3.1 19:20/16 26:10/26
+TXT.Ausmass.calc.und4.0 19:30/16 23:20/26 38:10/38
+TXT.Ausmass.calc.und4.1 19:30/16 23:20/26 41:10/41
 TXT.Ausmass.aniso.AbCd 40/30
 TXT.Ausmass.aniso.tm h30 av14
 TXT.Enum.RTProp.1 lf10/7/400 tm10/7/400 typ1 pf22

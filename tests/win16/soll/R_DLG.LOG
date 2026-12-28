@@ -201,4 +201,17 @@ USER.Dlg.Seq.Kind.echt.Alt.q.1 P.INITMENU
 USER.Dlg.Seq.Kind.echt.Alt.q.Fokus 102
 USER.Dlg.Haken.0.Klasse 8002
 USER.Dlg.Haken.0.Daten ja
+USER.Dlg.Nummer.NC "FF 34 12"
+USER.Dlg.Daten.NC "1E 00 05"
+USER.Dlg.Nummer.Create "FF 34 12"
+USER.Dlg.Daten.Create "1E 00 05"
+USER.Dlg.Nummer.NC "54 00 05"
+USER.Dlg.Daten.NC "A1 B2 C3"
+USER.Dlg.Nummer.Create "54 00 05"
+USER.Dlg.Daten.Create "A1 B2 C3"
+USER.Dlg.Nummer.Laenge 3
+USER.Dlg.Nummer.Text 3
+USER.Dlg.Nummer.Text.0 FF
+USER.Dlg.Nummer.Text.1 34
+USER.Dlg.Nummer.Text.2 12
 # Ende

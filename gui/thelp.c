@@ -523,17 +523,11 @@ void th_loadseg(int m, int s)
    bekommt dafuer auf ihrem gesicherten Stapel einen zweiten Rahmen von tsw
    mit der neuen Adresse; "die alte Stelle" ist der Schluss von tsw: wer
    dorthin springt, nimmt den Rahmen darunter und macht weiter, wo die Task
-   stand. th_halt: hat zu dieser Task umgeschaltet und steht, bis jemand
-   zurueckschaltet - sonst liefe das angehaltene Programm gleich weiter. */
+   stand. Wer umschaltet, laeuft weiter, sobald die andere Task abgibt
+   (R_WAIT "TaskSwitch"): Der Rueckruf des Debuggers meldet erst danach den
+   Halt und wartet selbst auf die Oberflaeche. */
 extern void __far __cdecl tsw_zur(void);
-static BYTE __far th_halt[NWT];
-void th_wake(WORD t)
-{
-    if (t && t <= NWT && th_halt[t - 1]) {
-        th_halt[t - 1] = 0;
-        wt[t - 1].waiting = 0;
-    }
-}
+extern BYTE __far dy_next;              /* krnl.c DirectedYield          */
 static struct wtask *th_other(WORD t)
 {
     t = th_in(t);
@@ -571,13 +565,9 @@ BOOL API TaskSwitch(WORD t, DWORD csip)
         return 0;
     TaskSetCSIP(t, HIWORD(csip), LOWORD(csip));
     q->waiting = 0;
-    th_wake(task_nr(t));
-    th_halt[me] = (BYTE)task_nr(t);
-    do {
-        wt[me].waiting = 1;             /* keine Rechenzeit im Halt      */
-        task_yield_to_main();
-    } while (th_halt[me]);
-    wt[me].waiting = 0;
+    dy_next = (BYTE)task_nr(t);         /* kommt gleich dran, wie bei    */
+    wt[me].waiting = 0;                 /* DirectedYield                 */
+    task_yield_to_main();
     return 1;
 }
 
@@ -689,9 +679,6 @@ void th_drop_task(int t)
         if (nfy[i].task == t + 1)
             nfy[i].task = 0;
     InterruptUnRegister(t + 1);
-    for (i = 0; i < NWT; i++)           /* der Debugger endet: weiter     */
-        if (i == t || th_halt[i] == (BYTE)(t + 1))
-            th_wake(i + 1);
 }
 
 /* TerminateApp: Task beenden (0 = die eigene) */

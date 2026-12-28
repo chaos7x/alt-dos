@@ -104,19 +104,20 @@ Begründung in `tests/win16/abweich.txt`.
 |---|---|---:|---:|---:|
 | R_KRNL | Atome, Speicher, Profile, Dateien, Module, TOOLHELP | 251 | 2 | 0 |
 | R_USER | Fenster, Klassen, Tastatur, Menüs, Symbole | 337 | 9 | 0 |
-| R_MSG | Nachrichtenfolgen (Fokus, Capture, MDI, Fensterlage) | 386 | 26 | 0 |
+| R_MSG | Nachrichtenfolgen (Fokus, Capture, MDI, Fensterlage) | 404 | 26 | 0 |
 | R_CTL | Standardsteuerelemente | 553 | 35 | 0 |
-| R_DLG | Dialog-Manager | 192 | 1 | 0 |
+| R_DLG | Dialog-Manager | 201 | 1 | 0 |
 | R_GDI | Zeichnen pixelgenau | 3.060 | 8 | 0 |
-| R_TXT | Text und Schriften | 596 | 12 | 0 |
+| R_TXT | Text und Schriften | 606 | 12 | 0 |
 | R_MF | Metadateien | 312 | 1 | 0 |
 | R_PRN | Drucker-DCs | 129 | 3 | 0 |
 | R_PAL | Paletten (16 Farben) | 144 | 1 | 0 |
-| R_IPC | Zwischenablage, Haken, DDE, DDEML, Registrierung | 212 | 1 | 0 |
+| R_IPC | Zwischenablage, Haken, DDE, DDEML, Registrierung | 323 | 1 | 0 |
 | R_DISP | OLE-Automatisierung | 1.446 | 8 | 0 |
 | R_GAP | Restliche Lücken (mit Arial, 27.12.2026) | 353 | 22 | 0 |
-| R_LIB | Startcode und Ende von DLLs (LibEntry, WEP), Nummern, Ressourcen | 27 | 0 | 0 |
-| **Summe** | | **7.998** | **129** | **0** |
+| R_LIB | Startcode und Ende von DLLs (LibEntry, WEP), Nummern, Ressourcen, Klassen | 28 | 0 | 0 |
+| R_WAIT | Was WaitMessage weckt, TaskSwitch | 14 | 0 | 0 |
+| **Summe** | | **8.161** | **129** | **0** |
 
 Die letzten 20 ungeklärten Werte (Ellipsen mit breitem Stift) sind seit
 24.12.2026 erledigt (Abschnitte „Ringe“ und „Bögen“ unter „Stand Stufe 4“).
@@ -2115,3 +2116,12 @@ beim Anlegen fragt WM_NCCALCSIZE in Bildkoordinaten) und R_CTL
 `USER.Ctl.ListRand.*` (Listenfelder wachsen beim Anlegen ringsum um einen
 Punkt). Dabei half ein kleines Mithörprogramm mit WH_CALLWNDPROC, das unter
 Windows und AT-DOS dieselben Nachrichten eines fremden Fensters aufschreibt.
+
+Vierter Durchgang (28.12.2026): R_IPC `IPC.DDEML.Info.*` (CONVINFO auf beiden
+Seiten, heiße und warme Verbindungen, Auflegen durch Server und Kunden), R_MSG
+`USER.MenuBuchstabe.*` und `USER.MenuLeiste.Tasten` (Tasten über `keybd_event`),
+R_TXT `TXT.Ausmass.calc.*` (Umbruch mit `&`), R_DLG `USER.Dlg.Nummer` und
+`USER.Dlg.Daten`, R_LIB `USER.Klasse.Speicherblock`. Neue Reihe `R_WAIT`:
+startet sich selbst ein zweites Mal und zählt, was dessen `WaitMessage`
+zurückkehren lässt (Nachrichten ja; `PostEvent`, `DirectedYield`,
+`SendMessage` und `TaskSwitch` nein) und dass `TaskSwitch` zurückkehrt.

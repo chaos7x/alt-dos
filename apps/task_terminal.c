@@ -598,7 +598,7 @@ static BYTE pump_tx(void)
     if (FLOW == 2 && (FAPI_FAILED(DosComCtl(cf.port, &c, 0)) || !(c.msr & 0x10)))
         return 0;
     /* langsame Leitung: kleine Stuecke, damit das Fenster lebt */
-    r = NET ? sizeof(b) : cf.baud < 4 ? 4 : cf.baud < 6 ? 16 : sizeof(b);
+    r = net ? sizeof(b) : cf.baud < 4 ? 4 : cf.baud < 6 ? 16 : sizeof(b);
     for (n = 0; n < r && n < txn; n++)
         b[n] = tx[(txi + n) % sizeof(tx)];
     r = DosWrite(com, b, n);
@@ -914,7 +914,7 @@ static void show(const BYTE *b, WORD n)
         }
         if (!c || c == 0x7F)
             continue;
-        if (cf.bits == 7 && !NET)
+        if (cf.bits == 7 && !net)
             c &= 0x7F;
         esc = vt_st;                    /* Steuerfolgen und eigene Texte  */
         vt_byte(c);                     /* gehoeren nicht in die Datei    */
@@ -989,11 +989,11 @@ static void second(void)                /* Leitungen fuer die Statuszeile */
     static struct fapi_comcfg c;
     static WORD ot;
     BYTE m;
-    if (NET && tmode == T_TRECV && ot != (WORD)tbytes) {
+    if (net && tmode == T_TRECV && ot != (WORD)tbytes) {
         ot = (WORD)tbytes;
         status(0);
     }
-    if (!com || NET || FAPI_FAILED(DosComCtl(cf.port, &c, 0)))
+    if (!com || net || FAPI_FAILED(DosComCtl(cf.port, &c, 0)))
         return;
     m = c.msr & 0xA0;
     if (m != (msr & 0xA0) || (tmode == T_TRECV && ot != (WORD)tbytes)) {
