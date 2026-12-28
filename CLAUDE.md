@@ -2037,6 +2037,10 @@ stellt wieder her); Rechtsklick aufs Symbol öffnet das Systemmenü
 maximierten MDI-Kindes in der Menüleiste schließt es (Word 6): der Rahmen
 bekommt WM_NCLBUTTONDBLCLK mit HTMENU (main 360d36db, gui/menu.c `bar_dbl`,
 `menu_ncdbl`, `menu_again` gleich; R_MSG MDI5/MDI6 wie Windows 3.11).
+(315) offen – MSD (6.9): alle Laufwerke mit Doppelpunkt samt SUBST, ROM in
+der Speicherkarte hellgrau (main d0caa96f, apps/task_msd.c, übersetzt mit
+`-2`). CPU ab 486, PCI ohne Host-Brücke auf Platz 0 und 387 in der DOS-Box
+(main ac046707, 2c2c3b3f) hängen an V86 bzw. `CPU386` und entfallen hier.
 **Fehlerbehebungen aus 6.8 sind bis (306) übernommen** (28.12.2026; bis
 (292) = main ed91b7df am 27.12.2026). Was darüber „offen“ heißt, sind neue Funktionen oder Tempo
 und kommt nur auf Wort des Nutzers; beim nächsten Durchgang ab (307)
