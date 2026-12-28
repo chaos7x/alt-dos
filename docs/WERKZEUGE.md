@@ -861,7 +861,9 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   Der Platz von MSD selbst zählt als frei. Geprüft in QEMU mit ATDOSCM:
   „Frei“ auf das Byte wie MEM, dazu XMS, UMB und EMS wie dort, Bericht.
   Ebenso ohne EMS-Rahmen, mit DOS=LOW ohne UMB und EMS, mit FreeDOS-Kern.
-  ROM blau statt weiß (vom Nutzer auf dem P3B-F gemeldet: zu grell),
+  ROM nie weiß (vom Nutzer auf dem P3B-F gemeldet: zu grell), erst blau,
+  seit 6.9 auf seinen Wunsch ein helleres Grau (Raster `C_ROM`, heller
+  als das Fenster);
   darunter XMS-Treiber, größter XMS-Block, A20 und DPMI. Werte dort wie
   MSD von Microsoft; dieses zeigt Shadow-RAM hinter Karten-BIOS als RAM –
   wir nennen ROM, was die ROM-Kennung trägt, und schreiben zum
@@ -877,6 +879,9 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   erscheinen dort ebenso als USB. QEMU: Hub, Tastatur, Maus, Stick; ohne
   USB-Treiber unverändert. 86Box P3B-F: USB-Maus, Stick und die Matrox
   Millennium II AGP (Bus 1).
+  Laufwerke auf der Übersicht (28.12.2026, 6.9, Wunsch des Nutzers) mit
+  Doppelpunkt wie im Vorbild, aber alle, auch SUBST: bis 8 mit Lücke, bis
+  18 ohne (6 je Zeile, ab 13 dritte Zeile), darüber nur die Buchstaben.
   UNDELETE (in QEMU geprüft): Verteiler `task_undel.c` -> `UFAT X:
   /UNDELETE \Pfad\Muster [/LIST] [/ALL]` (`apps/ufat_undel.c`), ohne
   Löschschutz wie MS-DOS 5: Startcluster frei -> Startcluster + nächste
