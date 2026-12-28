@@ -11,6 +11,7 @@ mkdir -p "$D"
 (cd "$D/kernel" && git submodule update --init --depth 1 &&
  git apply "$OLDPWD/freedos/patches/fcb-search.patch" &&
  rm -f kernel/exeflat.rsp && make all COMPILER=owlinux XCPU=386 XFAT=32 XUPX=)
+(cd "$D/freecom" && git apply "$OLDPWD/freedos/patches/freecom-strg-d.patch")
 (cd "$D/freecom" && LNG=german ./build.sh wc)
 cp "$D/kernel/bin/kernel.sys" freedos/KERNEL.SYS
 cp "$D/kernel/boot/fat12com.bin" freedos/fat12com.bin
