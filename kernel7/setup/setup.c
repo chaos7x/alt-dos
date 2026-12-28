@@ -119,7 +119,7 @@ static char divide(unsigned n)
         pt[0].size = size;
         pt[0].boot = 0x80;
         pt[0].type = fat_type(size >= 512UL << 11 ? FS_FAT32 : FS_FAT, size, start + size);
-        bad = write_mbr() || (g.state != GPT_NONE && gpt_kill(&g)) || DosBufReset();
+        bad = write_mbr() || (g.state != GPT_NONE && gpt_kill(&g)) || DosBufReset(BUFR_ALL);
     }
     close_disk();
     if (!bad && size && !DosRescanDisk(n)) {
@@ -202,7 +202,7 @@ void main(void)
     fmt[18] = sys[18] = d;
     run(fmt);
     run(sys);
-    if (DosBufReset())
+    if (DosBufReset(BUFR_ALL))
         stop(1, "Fehler beim Schreiben.\n");
     puts("\nFertig. ");
     name(pick);

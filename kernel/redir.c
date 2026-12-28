@@ -293,7 +293,9 @@ static int op(struct v86_frame *f, int t, unsigned fn)
         rq.flags = *(unsigned char *)&f->ebx ? DEM_F_UNLOCK : 0;
         return dem(t, DEM_LOCK);
     }
-    case 0x07:                                  /* COMMIT                */
+    case 0x07:                                  /* COMMIT: ES:DI = SFT   */
+        rq.handle = sft2dh(r16(bp(t, es, di + 0x0B)));
+        return dem(t, DEM_FLUSH);
     case 0x0B:                                  /* (FreeDOS: 0Ah + BL)   */
     case 0x1D: case 0x22:                       /* alle zu, Prozessende  */
         return 0;

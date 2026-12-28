@@ -56,6 +56,7 @@ static void move_one(const char *f, const char *t)
     if (up(f[0]) == up(t[0])) {
         r = DosMove(f, t);
     } else {
+        copy_sync = 1;                  /* erst dann darf die Quelle weg */
         r = copy_file(f, t) ? FAPI_ERROR : DosDelete(f);
     }
     if (FAPI_FAILED(r)) {

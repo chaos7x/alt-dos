@@ -21,6 +21,7 @@
 #undef FAPI_ERR_FIRST
 #undef FAPI_ERROR
 #undef FAPI_ERR_WP
+#undef FAPI_ERR_WRITE
 #undef FAPI_ERR_FULL
 #undef FAPI_ERR_EXIST
 #undef FAPI_ERR_DENIED
@@ -68,6 +69,7 @@
 #define FAPI_ERR_ARG        FAPI_ERR(87)    /* INVALID_PARAMETER        */
 #define FAPI_ERR_INTR       FAPI_ERR(95)    /* INTERRUPT                */
 #define FAPI_ERR_PIPE       FAPI_ERR(109)   /* BROKEN_PIPE              */
+#define FAPI_ERR_WRITE      FAPI_ERR(29)    /* WRITE_FAULT: etwas ging verloren */
 #define FAPI_ERR_FULL       FAPI_ERR(112)   /* DISK_FULL                */
 #define FAPI_ERR_FORMAT     FAPI_ERR(193)   /* BAD_EXE_FORMAT           */
 #define FAPI_ERR_NOENV      FAPI_ERR(203)   /* ENVVAR_NOT_FOUND         */
@@ -108,7 +110,7 @@ unsigned DosRead(unsigned h, void *buf, unsigned n);
 unsigned DosWrite(unsigned h, const void *buf, unsigned n);
 unsigned DosSeek(unsigned h, unsigned long *pos);
 unsigned DosNewSize(unsigned h, unsigned long *size);
-unsigned DosBufReset(void);                 /* alles sichern            */
+unsigned DosBufReset(unsigned h);           /* sichern: Handle, BUFR_*  */
 unsigned DosDup(unsigned h);                /* gemeinsame Stelle (OS/2) */
 unsigned DosDup2(unsigned h, unsigned std); /* h FFFFh = Konsole        */
 unsigned DosPipe(unsigned *hh);

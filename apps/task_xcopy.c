@@ -251,7 +251,12 @@ void main(void)
         }
     }
     puts("Quelldateien werden gelesen...\r\n\r\n");
-    walk_tree(src, visit);
+    c = DosBufReset(BUFR_COUNT);        /* der Kernel schreibt verzoegert: */
+    walk_tree(src, visit);              /* am Ende erst auf die Platte   */
+    if (DosBufReset(BUFR_COUNT) != c) {
+        puts("Schreibfehler: Kopien sind unvollst\x84ndig.\r\n");
+        errors++;
+    }
     put_num(copied, 0, 0);
     puts(" Datei(en) kopiert\r\n");
     if (errors)

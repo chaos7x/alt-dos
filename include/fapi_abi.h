@@ -1963,6 +1963,10 @@ struct fapi_fsinfo {
 #define FAPI_ERR_NOCON      0xFFF3  /* losgeloest (DETACH): keine Konsole */
 #define FAPI_ERR_LOCKED     0xFFF2  /* Bereich von anderem gesperrt (6.3) */
 #define FAPI_ERR_INTR       0xFFF1  /* Warten abgebrochen: Signal steht an (6.5) */
+#define FAPI_ERR_WRITE      0xFFF0  /* Schreibfehler: Daten sind nicht auf dem
+                                       Datentraeger (6.8). Der Kernel schreibt
+                                       verzoegert - die Meldung kann ein
+                                       frueheres DosWrite meinen         */
 #define FAPI_ERR_FIRST      0xFFF0
 
 #include "fapiver.h"                /* FAPI_VERSION                     */
@@ -2153,6 +2157,22 @@ struct fapi_fhinfo {
                                        anlegen laesst                    */
 #define LNKC_HARD           1
 #define LNKC_SYM            2
+#define FAPI_BUFRESET       0x77    /* Geschriebenes auf den Datentraeger (6.8,
+                                       wie DosBufReset): BX = Handle oder
+                                       BUFR_ALL = alle Dateien des Programms;
+                                       kehrt zurueck, wenn die Platte alles
+                                       hat -> 0, FAPI_ERR_WRITE (etwas ging
+                                       seit dem Oeffnen oder der letzten
+                                       Meldung verloren), FAPI_ERROR (kein
+                                       Handle)                           */
+#define BUFR_ALL            0xFFFF
+#define BUFR_COUNT          0xFFFE  /* alles schreiben -> Zaehler aller Schreib-
+                                       fehler (0-7FFFh, mit Umlauf): vorher und
+                                       nachher fragen, wenn die Dateien schon
+                                       geschlossen sind (XCOPY)          */
+#define BUFR_LAST           0xFFFD  /* nichts schreiben -> Laufwerk + 1 des
+                                       letzten Schreibfehlers und vergessen,
+                                       0 = keiner (Meldung der Oberflaeche) */
 #define FAPI_CWAIT          0x75    /* auf ein Kind warten (wie DosCWait):
                                        BX = struct fapi_cwait, CX = CW_* ->
                                        0, FAPI_ERR_AGAIN (CW_NOWAIT, Kind

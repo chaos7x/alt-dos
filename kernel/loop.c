@@ -25,6 +25,7 @@
 #include "ifs.h"
 #include "../include/fapi_abi.h"
 #include "k2.h"
+#include "task.h"
 
 #define LH_EXT  32                      /* Bereiche ab hier              */
 #define LMAXEXT ((0x10000UL - LH_EXT) / 8)
@@ -1090,8 +1091,19 @@ void __far loop_sync_all(void)
             ;
         if (d->dirty && !d->busy &&
             (x == NDRIVE || !vk_owner[x] || vk_owner[x] == current + 1))
-            dbl_call(i, 0, 2);
+            if (dbl_call(i, 0, 2))
+                werr_lost(LH(i)->dev, WERR_ALL);
     }
+}
+
+/* auf Laufwerk d gingen Daten verloren: vielleicht aus einer der Dateien,
+   die als Loop-Laufwerk eingehaengt sind */
+void __far loop_werr(int d)
+{
+    int i;
+    for (i = 0; i < NLOOP; i++)
+        if (loop_sel[i] && files[LH(i)->fk].f.drive == d)
+            werr_lost(LH(i)->dev, WERR_ALL);
 }
 
 /* Block lba des Loop-Geraets nach DMABUF (Offset 0); 0 = ok */

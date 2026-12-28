@@ -152,6 +152,9 @@ unsigned DosAppend(const char *n)
     return h;
 }
 
+/* ab dem ersten Schreibfehler nimmt der Kernel auf dem Laufwerk nichts mehr an */
+static unsigned wr_err(int32_t r) { return r == NK_E_IO ? FAPI_ERR_WRITE : lib_err(r); }
+
 unsigned DosClose(unsigned h)
 {
     unsigned i;
@@ -162,7 +165,7 @@ unsigned DosClose(unsigned h)
         lib_dev_close(h);
     if (h < sizeof kind)
         kind[h] = 0;
-    return lib_err(nk1(NK_CLOSE, h));
+    return wr_err(nk1(NK_CLOSE, h));
 }
 
 /* Eine Zeile von der Tastatur, wie DOS mit CR LF; Rest beim naechsten Mal */
@@ -309,7 +312,7 @@ unsigned DosWrite(unsigned h, const void *buf, unsigned n)
         return drive_io(NK_WRITE, h, buf, n);
     if (kind_of(h) >= LIBH_COM && lib_dev_write)
         return lib_dev_write(h, buf, n);
-    return lib_err(nk_write((int32_t)h, buf, n));
+    return wr_err(nk_write((int32_t)h, buf, n));
 }
 
 unsigned DosSeek(unsigned h, unsigned long *pos)
@@ -344,7 +347,20 @@ unsigned DosNewSize(unsigned h, unsigned long *size)
     i.size_lo = *size;
     return lib_err(nk3(NK_SETINFO, h, &i, NKI_SIZE));
 }
-unsigned DosBufReset(void) { return lib_err(nk1(NK_SYNC, -1)); }
+unsigned DosBufReset(unsigned h)
+{
+    struct nk_volinfo v;
+    unsigned d, n = 0;
+    int32_t r;
+    if (h == BUFR_LAST)
+        return 0;
+    r = nk1(NK_SYNC, h == BUFR_ALL || h == BUFR_COUNT ? -1 : (int32_t)h);
+    if (h != BUFR_COUNT)
+        return wr_err(r);
+    for (d = 0; d < 26; d++)            /* Laufwerke, auf denen etwas verloren ging */
+        n += !nk2(NK_VOLINFO, 'A' + d, &v) && (v.flags & NKV_FAILED);
+    return n;
+}
 
 unsigned DosDup(unsigned h) { return lib_err(nk2(NK_DUP, h, -1)); }
 unsigned DosDup2(unsigned h, unsigned std)

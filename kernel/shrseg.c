@@ -260,6 +260,7 @@ unsigned __far of_dup(int k)
     }
     far_copy(FP_SEG(files), FP_OFF(&files[n].f), FP_SEG(files), FP_OFF(&files[k].f),
              sizeof(struct ifs_file) + 4 + IFS_PATHLEN);
+    files[n].werr = files[k].werr;
     files[n].kind = files[k].kind;
     if (files[k].kind == OF_FILE)
         files[k].pipe = 1;                  /* Merker fuer of_sync       */

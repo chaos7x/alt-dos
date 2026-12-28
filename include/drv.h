@@ -29,7 +29,12 @@ struct drv_header {
 #define DRV_READ        1           /* count Bloecke lesen (512, CD 2048 Bytes) */
 #define DRV_WRITE       2           /* einen Block schreiben (nur 512); mit
                                        DRV_CNT_WMULTI count Bloecke */
-#define DRV_FLUSH       3           /* Schreib-Cache der Geraete leeren  */
+#define DRV_FLUSH       3           /* Schreib-Cache aller Geraete leeren.
+                                       Ab 6.8 zaehlt das Ergebnis: DRV_ERR_IO
+                                       = Daten sind vielleicht nicht auf der
+                                       Platte, lba = Bitmaske der Einheiten
+                                       (0 = keine Angabe). Kennt die Platte
+                                       den Befehl nicht: DRV_OK          */
 #define DRV_AUDIO       4           /* Audio: ES:BX = struct aud_req     */
 #define DRV_MEDIA       5           /* Wechselplatte: Medium da? -> status OK
                                        oder NOTREADY, count = 1 gewechselt
@@ -182,7 +187,12 @@ struct drv_req {
                                        docs/EXT-SCHREIBEN.md); BX = 1 nur
                                        vergessen, welcher Sektor im DMA-
                                        Puffer steht (das Modul hat ihn
-                                       selbst beschrieben) -> AX = 0     */
+                                       selbst beschrieben) -> AX = 0;
+                                       ab 6.8 BX = 2 | Geraet << 8, DX:CX =
+                                       erster Sektor der Partition: ging dort
+                                       seit der letzten Frage beim verzoeger-
+                                       ten Schreiben etwas verloren? -> AX =
+                                       1 ja (aeltere Kernel: immer 0)    */
 #define DH_GFXMODE      41          /* 6.6, Grafiktreiber: BX = Tabelle
                                        struct gfx_xmode (DS des Treibers),
                                        CX = Anzahl (bis GFX_NXMODE): eigene
@@ -243,7 +253,7 @@ struct drv_req {
                                        aus der Interruptroutine           */
 #define DHV_KERNEL      0
 #define DHV_DDI         1
-#define DRV_VERSION     0x0106      /* dieser Kopfdatei: Haupt << 8 | Neben.
+#define DRV_VERSION     0x0107      /* dieser Kopfdatei: Haupt << 8 | Neben.
                                        Neben steigt mit jedem neuen DRV_*,
                                        DH_* oder Feld, Haupt nur bei einem
                                        Bruch (docs/DDI.md)                */

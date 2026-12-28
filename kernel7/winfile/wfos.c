@@ -220,7 +220,6 @@ BOOL SetFileAttributes(const char *name, DWORD a)
     return fs_out(DosSetFInfo(name, &fi));
 }
 BOOL DeleteFile(const char *name) { fs_in(); return fs_out(DosDelete(name)); }
-BOOL MoveFile(const char *from, const char *to) { fs_in(); return fs_out(DosMove(from, to)); }
 BOOL RemoveDirectory(const char *name) { fs_in(); return fs_out(DosRmDir(name)); }
 BOOL CreateDirectory(const char *name, void *sec)
 {
@@ -237,6 +236,7 @@ BOOL CreateDirectoryEx(const char *like, const char *name, void *sec)
     (void)like;
     return CreateDirectory(name, sec);
 }
+static BOOL sure;
 /* Gibt es das Ziel schon, entsteht die Kopie daneben und tritt erst fertig an
  * seine Stelle: ein Abbruch oder eine volle Platte kostet die alte Datei nicht. */
 BOOL CopyFile(const char *from, const char *to, BOOL keep)
@@ -291,6 +291,9 @@ BOOL CopyFile(const char *from, const char *to, BOOL keep)
     fs_in();
     DosClose(a);
     if (!FAPI_FAILED(b)) {
+        /* geschrieben wird verzoegert: erst fragen, dann Altes loeschen */
+        if (!r && (sure || neu != to))
+            r = DosBufReset(b);
         n = DosClose(b);
         r = r ? r : FAPI_FAILED(n) ? n : 0;
         if (r)
@@ -311,6 +314,24 @@ BOOL CopyFile(const char *from, const char *to, BOOL keep)
     }
     GuiFree(buf);
     return fs_out(r);
+}
+/* wie bei NT auch auf ein anderes Laufwerk; Verzeichnisse zerlegt der Aufrufer */
+BOOL MoveFile(const char *from, const char *to)
+{
+    BOOL r;
+    fs_in();
+    if (fs_out(DosMove(from, to)))
+        return TRUE;
+    if (last != ERROR_NOT_SAME_DEVICE)
+        return FALSE;
+    if (GetFileAttributes(from) & ATTR_DIR) {
+        last = ERROR_NOT_SAME_DEVICE;
+        return FALSE;
+    }
+    sure = TRUE;                        /* erst auf der Platte, dann die Quelle weg */
+    r = CopyFile(from, to, TRUE);
+    sure = FALSE;
+    return r && DeleteFile(from);
 }
 BOOL SetCurrentDirectory(const char *name)
 {

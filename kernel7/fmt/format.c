@@ -27,7 +27,7 @@ int fmt_write(uint32_t sec, uint32_t n, const void *buf)
     unsigned long at = sec;
     return DosSeek(hd, &at) || at != sec || DosWrite(hd, buf, n * 512) != n * 512;
 }
-int  fmt_sync(void) { return DosBufReset() != 0; }
+int  fmt_sync(void) { return DosBufReset(BUFR_ALL) != 0; }
 void fmt_progress(unsigned p)
 {
     putc('\r');

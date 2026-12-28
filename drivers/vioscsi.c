@@ -496,19 +496,10 @@ static void eject(void)
     chg[u] = 1;
 }
 
-static void flush(void)
-{
-    unsigned u, i;
-    for (u = 0; u < nunits; u++) {
-        if (bsz[u] != 512)
-            continue;
-        for (i = 0; i < 12; i++)
-            cdb[i] = 0;
-        cdb[0] = 0x35;                  /* SYNCHRONIZE CACHE(10)         */
-        run(cu[u], tg[u], ln[u], 10, 0, 0, 0, 1000);
-    }
-    REQ->status = DRV_OK;
-}
+#define SYNC_RUN(u)   run(cu[u], tg[u], ln[u], 10, 0, 0, 0, 3000)
+#define SYNC_CHECK    R_CHECK
+#define SYNC_SENSE(u) sk
+#include "scsisync.h"
 
 void strategy(void)
 {
@@ -531,7 +522,7 @@ void strategy(void)
         xfer(1);
         break;
     case DRV_FLUSH:
-        flush();
+        sync_units(r);
         break;
     case DRV_MEDIA:
         media();

@@ -27,7 +27,7 @@ int chk_write(uint32_t sec, const void *buf)
     unsigned long at = sec;
     return DosSeek(hd, &at) || at != sec || DosWrite(hd, buf, 512) != 512;
 }
-int  chk_sync(void) { return DosBufReset() != 0; }
+int  chk_sync(void) { return DosBufReset(BUFR_ALL) != 0; }
 void chk_out(const char *s) { puts(s); }
 void *chk_mem(uint32_t n)
 {

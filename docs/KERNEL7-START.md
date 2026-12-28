@@ -2007,6 +2007,12 @@ Ereignis eingerichtet hatte. Es ist jetzt von Anfang an gültig; danach vier Lä
 mit 2 und 32 MB), Datei-Manager, Klänge der Oberfläche und CMD auf dem 486 wiederholt. Die
 übrigen Prüfungen der Reihe liefen mit dem Stand davor.
 
+**Schreibfehler** (28.12.2026, Neuerung der 6.8): `DosWrite`, `DosClose` und `DosBufReset`
+melden `FAPI_ERR_WRITE`, `COPY` und `XCOPY` fragen am Ende nach; `COPY` löscht die Kopie, die
+nicht ankam. Geprüft mit einem defekten Sektor in QEMU. Dabei gefunden: Der Datei-Manager
+konnte Dateien nicht auf ein anderes Laufwerk verschieben. Jetzt kopiert er, wartet, bis die
+Kopie auf der Platte ist, und löscht dann die Quelle (`filetest.py` prüft es).
+
 ## Nächste Schritte (Vorschlag)
 
 1. Weitere Programme der Oberfläche der 6.x (SYSINFO, Medienwiedergabe). Drucker an

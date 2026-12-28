@@ -69,9 +69,6 @@ msgstr " at  xxxx:xxxx, address xxxxxxxxh"
 msgid "\nProgramm abgebrochen.\n"
 msgstr "\nProgram aborted.\n"
 
-msgid "\n■ Cache: Schreibfehler, Daten verloren!\n"
-msgstr "\n■ Cache: write error, data lost!\n"
-
 msgid ": nicht gefunden\n"
 msgstr ": not found\n"
 

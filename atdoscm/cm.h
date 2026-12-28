@@ -175,12 +175,13 @@ void psp_jcopy(u16 n, u16 c);
 void set_dpb(u16 bs, u16 bo, u16 ds, u16 dof);
 void close_all(u16 psp);
 int  hnd_sft(unsigned h);
+unsigned dos_commit(int s);             /* SFT s, -1 = alles -> DOS-Fehler */
 unsigned h_read(unsigned h, u16 seg, u16 off, unsigned n, unsigned *err);
 unsigned h_write(unsigned h, u16 seg, u16 off, unsigned n, unsigned *err);
 void file_fn(struct frame __far *f);
 void datetime_fn(struct frame __far *f);
 int  open_path(const char *path, unsigned mode, unsigned act, unsigned attr, unsigned *res);
-void sft_close(int s);
+unsigned sft_close(int s);
 
 /* fcb.c */
 void fcb_fn(struct frame __far *f);

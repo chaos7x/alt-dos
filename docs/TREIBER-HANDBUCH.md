@@ -655,6 +655,10 @@ Nummern 3, 34 und 40 · nur Dateisysteme · Auftrag; `DH_BLKWRITE` und
   Platten (Schranke für ein Journal). 1 teilt nur mit, dass das Modul
   den Puffer selbst neu beschrieben hat; ohne diesen Aufruf hält
   `DH_BLKREAD` desselben Blocks den Puffer für aktuell.
+- `devhlp(DH_BLKSYNC, start_hoch, 2 | geraet << 8, start_tief)` ab 6.8:
+  ging auf der Partition, die beim Sektor `start` beginnt, seit der letzten
+  Frage etwas verloren? 1 = ja, 0 = nein (ältere Kernel: immer 0). Ein
+  Journal fragt nach jeder Schranke und schreibt bei 1 keinen Commit.
 
 ### DH_CDDA
 
@@ -759,7 +763,12 @@ Block.
 **`DRV_FLUSH` (3):** Schreib-Cache aller Einheiten leeren. Er kommt
 nur, wenn seit dem letzten Mal geschrieben wurde. Kennt die Platte den
 Befehl nicht, `DRV_OK` melden und darauf achten, dass das Fehlerbit den
-nächsten Befehl nicht stört.
+nächsten Befehl nicht stört. Ab 6.8 zählt das Ergebnis: `DRV_ERR_IO`
+heißt, dass Daten vielleicht nicht auf der Platte sind, `lba` nennt dann die
+betroffenen Einheiten als Bitmaske (0 = keine Angabe, der Kernel nimmt alle
+beschriebenen). Er meldet es den Programmen, die dort gerade schreiben, und
+lässt das Laufwerk als nicht sauber stehen. SCSI-Treiber nehmen
+`drivers/scsisync.h`.
 
 **`DRV_MEDIA` (5):** nur für Wechselplatten, höchstens alle zwei
 Sekunden. `DRV_OK` oder `DRV_ERR_NOTREADY`, `count` = 1 bei einem Wechsel

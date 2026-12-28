@@ -25,10 +25,15 @@ viel = {f'D{i:02}.DAT': os.urandom(1000 + 777 * i) for i in range(12)}
 def fuellen(name):
     global hd
     hd = name
+    global disk
+    disk = os.path.dirname(name) + '/a.img'
+    subprocess.run(['mformat', '-C', '-i', disk, '-f', '1440', '::'], check=True)
+    opt.extend(['-drive', f'file={disk},format=raw,if=floppy'])
     mt('mmd', '::T', '::T/BAUM', '::T/BAUM/TIEF', '::T/ZIEL')
     mt('mcopy', '-', '::T/GROSS.BIN', ein=gross)
     mt('mcopy', '-', '::T/ALT.TXT', ein=b'neuer Stand\r\n')
     mt('mcopy', '-', '::T/ZIEL/ALT.TXT', ein=b'alter Stand\r\n')
+    mt('mcopy', '-', '::T/WEG.TXT', ein=b'auf die Diskette\r\n')
     mt('mcopy', '-', '::T/FEST.TXT', ein=b'gesch\x81tzt\r\n')
     mt('mattrib', '+r', '::T/FEST.TXT')
     mt('mcopy', '-', '::T/UTF.TXT', ein='Größe: Käse\nzweite Zeile\n'.encode())
@@ -186,6 +191,13 @@ v.type('neu')
 v.keys('ret')
 b = weg('Umgetauft.txt')
 b = weg('Verschieben', 1)
+v.klick(*liste('WEG.TXT'))             # auf ein anderes Laufwerk
+v.keys('f7')
+bild('Verschieben', 1)
+v.type('a:\\')
+v.keys('ret')
+weg('WEG.TXT', sek=15)
+weg('Verschieben', 1)
 v.klick(*liste('BAUM'))
 v.keys('delete')
 bild('Löschen', 1)
@@ -272,6 +284,8 @@ ok(lies('ZIEL/KOPIE.BIN') == gross and lies('GROSS.BIN') == gross, 'Kopie, 1 MB'
 ok(lies('ZIEL/ALT.TXT') == b'neuer Stand\r\n', 'ersetzte Datei')
 ok(lies('NEU/UMGETA~1.TXT') == b'neuer Stand\r\n' or
    lies('Neu/Umgetauft.txt') == b'neuer Stand\r\n', 'umbenannt und verschoben')
+d = subprocess.run(['mtype', '-i', disk, '::WEG.TXT'], capture_output=True).stdout
+ok(d == b'auf die Diskette\r\n' and not lies('WEG.TXT'), f'auf die Diskette verschoben: {d}')
 ok(lies('UTF.TXT') == 'Größe: Käse\nzweite Zeile\ndritte Zeile\nGröße: Käse'.encode(),
    f'UTF.TXT: {lies("UTF.TXT")}')
 ok(lies('NEU/ZWEI.TXT') == 'Größe: Käse'.encode('cp437'), f'ZWEI.TXT: {lies("NEU/ZWEI.TXT")}')

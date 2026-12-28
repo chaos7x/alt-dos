@@ -467,14 +467,19 @@ static void xfer(struct drv_req __far *r, int write)
     r->status = DRV_ERR_IO;
 }
 
-static void flush_all(void)
+static unsigned flush_all(void)          /* -> Einheiten mit Fehler       */
 {
-    unsigned n;
+    unsigned n, k, bad = 0;
     for (n = 0; n < NUNIT; n++)
         if (un[n].dev && !un[n].fresh) {
             cdb_clr(0x35);              /* SYNCHRONIZE CACHE (darf fehlen) */
-            scsi(&un[n], 10, 0, 0, 0);
+            if (scsi(&un[n], 10, 0, 0, 0) == 1) {
+                k = sense(&un[n]) >> 8; /* Medium, Geraet, Abbruch; ohne  */
+                if (k == 3 || k == 4 || k == 0x0B)  /* Antwort: manche     */
+                    bad |= 1U << n;     /* Sticks vertragen ihn nicht     */
+            }
         }
+    return bad;
 }
 
 void strategy(void)
@@ -501,8 +506,8 @@ void strategy(void)
         media(r);
         break;
     case DRV_FLUSH:
-        flush_all();
-        r->status = DRV_OK;
+        r->lba = flush_all();           /* welche Einheiten (drv.h)       */
+        r->status = r->lba ? DRV_ERR_IO : DRV_OK;
         break;
     case DRV_EJECT:                     /* Stick darf raus                */
         n = r->unit;

@@ -55,10 +55,18 @@ struct volume {
     unsigned char  in_use;              /* Sauber-Bit auf der Platte geloescht */
     unsigned long  nfree;               /* freie Cluster (FAT)              */
     unsigned char  vfat;                /* lange Namen als VFAT schreiben   */
+    unsigned char  werr;                /* werr.c: zaehlt verlorene Schreib-
+                                           vorgaenge (Umlauf)               */
+    unsigned char  wbad;                /* ... seit dem Einhaengen einer: nicht
+                                           sauber abmelden (ifs_clean)      */
+    unsigned char  wsync;               /* ... seit der letzten Abfrage der
+                                           Schranke (DH_BLKSYNC BX = 2)     */
 };
 /* Original-Schreibung des letzten Pfadteils beim Anlegen/Umbenennen
    (Pfade kommen kanonisch gross); "" = keine. Setzt der Kernel. */
 extern char ifs_orig[];
+#define IFS_WERR     (-8)               /* verzoegert Geschriebenes ging
+                                           verloren (nur Kernel, werr.c)    */
 extern unsigned char ifs_share;         /* UFSOP_OPEN mask (fat.c)        */
 extern unsigned char lfn_cfg;           /* LONGNAMES= 0 AUTO, 1 VFAT, 2 EA  */
 
@@ -117,6 +125,17 @@ void __far mount_mods(void);           /* blkmnt.c */
 extern int floppy_lazy;
 
 void __far ifs_mark(int d);             /* fat.c: vor dem Schreiben */
+/* werr.c: Schreibfehler, die erst nach dem DosWrite auffallen */
+#define WERR_ALL     0xFFFFFFFFUL       /* irgendwo auf dem Geraet          */
+void __far werr_lost(int dev, unsigned long lba);
+void __far werr_bad(int dev, unsigned long lba);
+void __far werr_flush(unsigned devs, unsigned long units);
+int __far werr_sync(int dev, unsigned long start);
+void __far werr_rel(int d, int wrote);
+void __far of_wsee(unsigned k);
+int __far of_werr(unsigned k, int t);
+unsigned __far buf_reset(unsigned h);
+void __far loop_werr(int d);            /* loop.c                           */
 unsigned __far lnk_fapi(unsigned usel, unsigned op, unsigned p1, unsigned p2);  /* modfs.c */
 int __far mod_same(int d, const char *canon, int wr);
 int __far ifs_mount(int drive, int blk, unsigned long start, struct ifs_driver *drv);

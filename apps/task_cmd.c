@@ -1767,6 +1767,8 @@ static void exec_error(unsigned r)
 }
 
 /* ---- Dateien schreiben ------------------------------------------------- */
+static const char m_werr[] = "Schreibfehler: Daten sind nicht auf dem Datentr\x84ger.\n";
+
 static void file_error(unsigned r)
 {
     switch (r) {
@@ -1779,6 +1781,7 @@ static void file_error(unsigned r)
     case FAPI_ERR_NOFS: puts("Der Datentr\x84ger ist nicht formatiert (FORMAT).\n"); break;
 #endif
     case FAPI_ERR_NOTREADY: puts("Laufwerk oder Ger\x84t nicht bereit (keine Diskette oder CD, Drucker aus?).\n"); break;
+    case FAPI_ERR_WRITE:  puts(m_werr); break;
     default:              puts("Datei oder Pfad nicht gefunden.\n");
     }
 }
@@ -2007,6 +2010,8 @@ static int copy_one(const char *src, const char *dst)
     }
     DosClose(hs);
     w = DosClose(hd);
+    if (w == FAPI_ERR_WRITE && !FAPI_FAILED(n))
+        file_error(w);
     if (FAPI_FAILED(n) || FAPI_FAILED(w)) {
         DosDelete(dst);                         /* halbe Datei weg      */
         return -1;
@@ -2334,7 +2339,7 @@ static void cmd_copy(char *arg)
     static char src[FAPI_PATHLEN], dst[FAPI_PATHLEN], from[FAPI_PATHLEN],
                 to[FAPI_PATHLEN], sdir[FAPI_PATHLEN];
     char *pat;
-    unsigned n, count = 0, dl;
+    unsigned n, count = 0, dl, werr;
     int r;
 
     {                                           /* "A + B" -> "A+B"     */
@@ -2402,8 +2407,15 @@ static void cmd_copy(char *arg)
     }
     for (n = 0; src[n] && src[n] != '+'; n++)
         ;
+    /* Platten beschreibt der Kernel verzoegert: am Ende alles schreiben und
+       nachsehen, ob etwas verloren ging */
+    werr = DosBufReset(BUFR_COUNT);
     if (src[n]) {                               /* Verketten            */
         copy_concat(src, dst);
+        if (DosBufReset(BUFR_COUNT) != werr) {
+            file_error(FAPI_ERR_WRITE);
+            errorlevel = 1;
+        }
         return;
     }
     pat = base_name(src);
@@ -2441,6 +2453,14 @@ static void cmd_copy(char *arg)
             join(to, "", 0, dst);
         if (copy_one(src, to) == 0)
             count = 1;
+    }
+    if (DosBufReset(BUFR_COUNT) != werr) {
+        if (count == 1) {                       /* nur eine: sie ist es  */
+            DosDelete(to);
+            count = 0;
+        }
+        file_error(FAPI_ERR_WRITE);
+        errorlevel = 1;
     }
     put_numx(count, 8, 0);
     puts(" Datei(en) kopiert\n");

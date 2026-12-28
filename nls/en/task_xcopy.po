@@ -87,3 +87,6 @@ msgstr "Reading source files...\r\n\r\n"
 
 msgid " Datei(en) kopiert\r\n"
 msgstr " file(s) copied\r\n"
+
+msgid "Schreibfehler: Kopien sind unvollständig.\r\n"
+msgstr "Write error: copies are incomplete.\r\n"

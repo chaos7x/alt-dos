@@ -583,28 +583,38 @@ int open_path(const char *path, unsigned mode, unsigned act, unsigned attr, unsi
     return s;
 }
 
-void sft_close(int s)
+unsigned sft_close(int s)
 {
     struct sft *f = &sftab[s];
     if (!f->refs)
-        return;
+        return 0;
     if (IS_NET(s)) {                    /* Redirector zaehlt selbst      */
         rdr_close(f);
-        return;
+        return 0;
     }
     if (--f->refs)
-        return;
+        return 0;
     if (IS_DEV(s)) {
         if (f->hnd == DV_EXT && (sft_dattr(s) & 0x0800))
             ext_io(f, 14, 0, 0, 0, 0);
-        return;
+        return 0;
     }
     q.handle = f->hnd;
     q.mode = f->mode;
     q.flags = (f->flags & 0x4000) ? DEM_F_TIME : 0;
     q.time = f->time;
     q.date = f->date;
-    dem(DEM_CLOSE);
+    return dem(DEM_CLOSE);              /* 1Dh: Schreibfehler            */
+}
+
+/* Geschriebenes auf die Platte (68h, 0Dh; der Kernel schreibt verzoegert):
+   SFT s, -1 = alles. Geraete und Netzlaufwerke haben nichts ausstehen */
+unsigned dos_commit(int s)
+{
+    if (s >= 0 && (IS_DEV(s) || IS_NET(s)))
+        return 0;
+    q.handle = s < 0 ? DEM_NOHANDLE : sftab[s].hnd;
+    return dem(DEM_FLUSH);
 }
 
 /* Handles eines neuen PSP: vom Elternteil erben (ohne Bit 7 im Modus),
@@ -1569,7 +1579,8 @@ void file_fn(struct frame __far *f)
             return;
         }
         jft(cur_psp())[f->bx] = 0xFF;
-        sft_close(s);
+        if (sft_close(s) == 0x1D)       /* Handle ist zu, Daten verloren */
+            set_err(f, 0x1D);
         return;
     case 0x3F:
         n = h_read(f->bx, f->ds, f->dx, f->cx, &e);

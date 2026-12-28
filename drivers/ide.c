@@ -53,6 +53,7 @@
 #define ST_DRDY     0x40
 #define ST_DRQ      0x08
 #define ST_ERR      0x01
+#define ST_DF       0x20                /* Geraetefehler                  */
 
 #define NUNIT       8                   /* = DRV_MAXUNITS                  */
 #define NCHAN       8                   /* Sperrgruppen 0-7                */
@@ -64,6 +65,7 @@ struct unit {
     unsigned char  chs;
     unsigned char  atapi;               /* CD-ROM: Paketbefehle            */
     unsigned char  old;                 /* WD1003: kein IDENTIFY, kein FLUSH */
+    unsigned char  fls;                 /* kennt FLUSH CACHE (IDENTIFY)    */
     unsigned char  lba48;               /* Platte ueber 128 GB (EXT-Befehle) */
     unsigned char  udma;                /* UDMA-Modi 0-2 der Platte (Bitmaske) */
     unsigned char  mode;                /* eingestellt: 0 keiner, 1-3 MWDMA 0-2,
@@ -678,6 +680,7 @@ atapi:
             u->dma = 2;                     /* ginge, mit /DMA einstellen */
     }
     bios = 0;
+    u->fls = (id[83] & 0xD000) == 0x5000;
     n = id[60] | ((unsigned long)id[61] << 16);     /* LBA-Sektoren */
     if ((id[83] & 0x4400) == 0x4400 && (id[49] & 0x0200)) {   /* LBA48 */
         unsigned long n48 = id[100] | ((unsigned long)id[101] << 16);
@@ -1310,18 +1313,24 @@ static void flush(void)
 {
     struct drv_req __far *r = REQ;
     int i;
+    unsigned bad = 0;
     for (i = 0; i < nunit; i++) {
         if (unit[i].atapi || unit[i].old)
             continue;
+        if (unit[i].fls)                /* bis das Gegenteil feststeht   */
+            bad |= 1U << i;
         outp(unit[i].base + R_DRIVE, (unsigned char)(0xA0 | unit[i].sel));
         settle(unit[i].ctl);
         if (wait_idle(unit[i].base, 300))
             continue;
         outp(unit[i].base + R_CMD, 0xE7);
         settle(unit[i].ctl);
-        wait_idle(unit[i].base, 3000);      /* ERR danach: kennt FLUSH nicht */
+        if (wait_idle(unit[i].base, 3000) == 0 &&
+            !(inp(unit[i].base + R_STATUS) & (ST_ERR | ST_DF)))
+            bad &= ~(1U << i);
     }
-    r->status = DRV_OK;
+    r->lba = bad;                       /* welche Einheiten (drv.h)      */
+    r->status = bad ? DRV_ERR_IO : DRV_OK;
 }
 
 /* Energieverwaltung (6.6, APM): vor dem Schlaf Kanaele still und die
