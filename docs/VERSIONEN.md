@@ -230,6 +230,16 @@ gibt er selbst):
   Fensterprogramm (auch Borland C++ 4.52), Klasse über den Besitzer eines Speicherblocks (Formulare
   mit TMemo), DDEML (CONVINFO, Absturz des Servers beim Schließen), Menüs per
   Tastatur, `&` beim Umbruch, Dialogtexte als Nummer.
+  Nach dem letzten Testlauf (28.12.2026, Entscheidung des Nutzers: „Noch in
+  die 6.8 einbauen“): Der Objekt-Manager spricht auch OLE 1 über DDE,
+  „Objekt einfügen“, Paket geht damit auch mit den OLE-DLLs von Microsoft aus
+  dem Delphi-Setup (`docs/GUI-WIN16.md` „OLE 1“). Dabei behoben, am
+  Quelltext auch in 6.7.1 enthalten (Kandidaten für 6.7.2): Zeitgeber
+  blieben nach dem Ende ihres Fensters übrig und trafen das nächste mit
+  derselben Nummer; ein neu eingefügtes Objekt war mit dem eingebauten OLE 2
+  beim zweiten Öffnen leer (Datenverlust); `IsBadReadPtr` & Co. hielten
+  Blöcke über 64 KB für ungültig; der gerade gezeigte OLE-Server lag hinter
+  dem Container.
 - Westwood Monopoly (Win32s, WinG; 27.12.2026, CD des Nutzers, nur
   `main`): Setup, Partie und Netzspiel laufen (`docs/WIN32S.md` „Westwood
   Monopoly“). Am Quelltext auch in 6.7.1 enthalten, also Kandidaten für

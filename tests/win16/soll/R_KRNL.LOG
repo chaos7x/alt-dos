@@ -255,3 +255,11 @@ TOOLHELP.Stapel.ohneCALL "=0:1/0 f1 m0 s0 =8:35/0 f0 m0 s0 "
 TOOLHELP.Stapel.gemischt "=0:1/0 f0 m0 s0 =8:13/0 f0 m0 s0 =16:25/0 f0 m0 s0 =24:25/0 f0 m0 s0 "
 TOOLHELP.Stapel.Schleife "=0:1/0 f0 m0 s0 "
 TOOLHELP.Stapel.Code "=0:fff/0 f0 m1 s2 "
+KERNEL.Gross.Alloc ja
+KERNEL.Gross.IsBadHugeReadPtr nein
+KERNEL.Gross.IsBadHugeWritePtr nein
+KERNEL.Gross.IsBadHugeReadPtr.Rest nein
+KERNEL.Gross.IsBadHugeReadPtr.zuviel ja
+KERNEL.Gross.IsBadReadPtr nein
+KERNEL.Gross.IsBadWritePtr nein
+KERNEL.Gross.IsBadStringPtr nein

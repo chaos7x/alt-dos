@@ -129,8 +129,11 @@ static int ole_native(void)
         int path_find(LPCSTR name, LPSTR out, WORD n);
         ole_nat = (signed char)(w16_byname(k_compobj) >= 0
                                 || path_find(k_compdll, 0, 0));
-        if (ole_nat)
+        if (ole_nat) {
+            void reg_ole1(void);
             glogfs(k_olenat, k_compdll);
+            reg_ole1();                 /* Package ueber OLE 1 (reg.c)    */
+        }
     }
     return ole_nat;
 }

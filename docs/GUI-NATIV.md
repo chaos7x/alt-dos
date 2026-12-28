@@ -583,8 +583,10 @@ Gemeinsame Hilfen (Datum, Zahlen, graue Dialoge, Drucken) in `apps/acc.c`
   einfügen“, „Paket“ bzw. „Aus Datei“. Doppelklick öffnet die Datei mit
   ihrem Programm; was dort gespeichert wird, steht danach im Dokument.
   Programme und Befehle startet er nur nach einer Nachfrage, denn das
-  Dokument kann von Fremden stammen. Er spricht nur OLE 2, Pakete aus
-  OLE-1-Dokumenten (Write, Kartei von Windows) liest er nicht. Technik:
+  Dokument kann von Fremden stammen. Er spricht OLE 2 und, für
+  Programme mit den OLE-DLLs von Microsoft, OLE 1 (28.12.2026). Pakete in
+  Dokumenten von Write und Kartei gehen nicht, die beiden kennen bei uns
+  keine Objekte. Technik:
   `docs/GUI-WIN16.md` „Objekt-Manager“. Setup-Diskette 7.
 - **Schreibprogramm** `WRITE.EXE` (`apps/task_write.c`): Text mit Schriften,
   fett, kursiv, unterstrichen, hoch- und tiefgestellt, Ausrichtung,

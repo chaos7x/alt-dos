@@ -1739,10 +1739,12 @@ long send_msg(HWND h, WORD m, WORD wp, DWORD lp)
     return s_ans[t][d].done ? (long)s_ans[t][d].res : 0;
 }
 
+void act_flush(int t);                  /* user2.c                       */
 /* warten (OLE-Querruf, olerpc.c): gesendete Nachrichten bearbeiten oder
    abgeben */
 void user_sent_wait(int t)
 {
+    act_flush(t);
     if (wt[t].sent == 1)
         process_sent(t);
     else
@@ -2172,6 +2174,8 @@ BOOL user_get_msg(MSG FAR *m, HWND filt, WORD lo, WORD hi, int remove, int wait)
             proc_sent(t);
         else
             process_sent(t);
+        if ((lo || hi) && k->qh != k->qt)
+            act_flush(t);
         if (sc_h || mm_req || mv_req)           /* Ziehen fertig: ohne */
             cur_pending(t);                     /* weitere Mausbewegung */
         if (k->rt != k->qt || (capture && k->qh != k->qt))

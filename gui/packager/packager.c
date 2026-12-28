@@ -12,11 +12,14 @@
  * 1 bearbeiten, IPersistFile fuer OleCreateFromFile (gui/oledh.c). Die
  * Klasse traegt gui/reg.c in die Registrierung ein.
  *
+ * Dazu OLE-1-Server ueber DDE ("-Embedding"): So sprechen die OLE-2-DLLs
+ * von Microsoft (Delphi 1.0, Office) die Klasse Package immer an, siehe
+ * "OLE 1" weiter unten.
+ *
  * Daten im Strom "\1Ole10Native" ([MS-OLEDS] OLENativeStream), darin der
- * Aufbau, wie ihn Pakete von Windows nach verbreiteter Beschreibung haben
- * (noch nicht mit einem echten verglichen): Laenge, Wort 2, Beschriftung, Symboldatei,
- * Nummer des Symbols, Art (3 Datei, 1 Befehl), dann Name und Inhalt der
- * Datei bzw. die Befehlszeile.
+ * Aufbau wie bei Windows 3.11 (Format Native, dort mitgelesen): Laenge,
+ * Wort 2, Beschriftung, Symboldatei, Nummer des Symbols, Art (3 Datei,
+ * 1 Befehl), dann Name und Inhalt der Datei bzw. die Befehlszeile.
  *
  * Win16-Programm, kleines Modell ohne Watcom-Bibliotheken
  * (osfree/w16libc.c).
@@ -24,6 +27,7 @@
 #include <windows.h>
 #include "../../osfree/athelp16.h"
 #include <commdlg.h>
+#include <dde.h>
 #include <shellapi.h>
 #include <string.h>
 
@@ -67,9 +71,10 @@ static const char s_native[] = "\1Ole10Native";
 #define ID_ICON   13
 #define ID_RUN    14
 #define ID_INFO   20
-#define WM_DOVERB (WM_USER + 1)         /* wParam 0 aktivieren, 1 zeigen  */
+#define WM_DOVERB (WM_USER + 1)         /* Inhalt aktivieren              */
 #define WM_ENDSRV (WM_USER + 2)
 #define T_WATCH   1
+#define T_END     2                     /* Ende ohne Antwort des Kunden   */
 
 #define PK_NONE 0
 #define PK_CMD  1
@@ -83,6 +88,7 @@ static const char s_native[] = "\1Ole10Native";
 long FAR PASCAL WndProc(HWND h, UINT m, WPARAM wp, LPARAM lp);
 BOOL FAR PASCAL InputProc(HWND h, UINT m, WPARAM wp, LPARAM lp);
 BOOL FAR PASCAL IconProc(HWND h, UINT m, WPARAM wp, LPARAM lp);
+long FAR PASCAL DdeProc(HWND h, UINT m, WPARAM wp, LPARAM lp);
 
 HINSTANCE g_inst;
 HWND g_wnd, g_bi, g_bf;
@@ -262,12 +268,20 @@ static void FreePict(HGLOBAL h)
 }
 
 /* ---- Speichern und Laden ---- */
+static void Edit(void);
 static DWORD s_err;
+static LPSTR s_mem;                     /* st = 0: Speicher statt Strom   */
+static DWORD s_pos;
 static void Put(PU st, const void FAR *p, WORD n)
 {
     DWORD got = 0;
     if (s_err || !n)
         return;
+    if (!st) {
+        hmemcpy(At(s_mem, s_pos), p, n);
+        s_pos += n;
+        return;
+    }
     s_err = M(st, 4)(st, p, (DWORD)n, (DWORD FAR *)&got);
     if (!s_err && got != n)
         s_err = E_FAIL;
@@ -276,22 +290,23 @@ static void PutD(PU st, DWORD d) { Put(st, (void FAR *)&d, 4); }
 static void PutW(PU st, WORD d) { Put(st, (void FAR *)&d, 2); }
 static void PutZ(PU st, LPCSTR s) { Put(st, s, lstrlen(s) + 1); }
 
-static DWORD SaveTo(PU stg)
+/* Laenge des Pakets ohne das Laengenfeld davor */
+static DWORD BodySize(void)
 {
-    PU st = 0;
     LPCSTR ic = g_ifile[0] ? g_ifile : g_src;
-    LPSTR p;
-    DWORD n, o, r;
-    WORD k;
-    if ((r = M(stg, 3)(stg, (LPCSTR)s_native, 0x1012L, 0L, 0L, (PU FAR *)&st)) != 0)
-        return r;
-    s_err = 0;
-    n = 2 + lstrlen(g_label) + 1 + lstrlen(ic) + 1 + 4;
+    DWORD n = 2 + lstrlen(g_label) + 1 + lstrlen(ic) + 1 + 4;
     if (g_type == PK_FILE)
         n += 4 + lstrlen(g_src) + 1 + 4 + g_len;
     else if (g_type == PK_CMD)
         n += 4 + lstrlen(g_cmd) + 1;
-    PutD(st, n);
+    return n;
+}
+static void PutBody(PU st)
+{
+    LPCSTR ic = g_ifile[0] ? g_ifile : g_src;
+    LPSTR p;
+    DWORD o;
+    WORD k;
     PutW(st, 2);
     PutZ(st, g_label);
     PutZ(st, ic);
@@ -311,6 +326,16 @@ static DWORD SaveTo(PU stg)
         PutD(st, lstrlen(g_cmd) + 1);
         PutZ(st, g_cmd);
     }
+}
+static DWORD SaveTo(PU stg)
+{
+    PU st = 0;
+    DWORD r;
+    if ((r = M(stg, 3)(stg, (LPCSTR)s_native, 0x1012L, 0L, 0L, (PU FAR *)&st)) != 0)
+        return r;
+    s_err = 0;
+    PutD(st, BodySize());
+    PutBody(st);
     M(st, 2)(st);
     return s_err;
 }
@@ -323,6 +348,12 @@ static void Get(PU st, void FAR *p, WORD n)
         return;
     if (n > s_left) {
         s_err = E_FAIL;
+        return;
+    }
+    if (!st) {
+        hmemcpy(p, At(s_mem, s_pos), n);
+        s_pos += n;
+        s_left -= n;
         return;
     }
     s_err = M(st, 3)(st, p, (DWORD)n, (DWORD FAR *)&got);
@@ -359,18 +390,11 @@ static void GetN(PU st, LPSTR s, WORD n)        /* Laenge davor           */
     s[i] = 0;
 }
 
-static DWORD LoadFrom(PU stg)
+static DWORD GetBody(PU st)
 {
-    PU st = 0;
-    DWORD r, o;
+    DWORD o;
     LPSTR p;
     WORD k, ty, ix;
-    Clear();
-    if ((r = M(stg, 4)(stg, (LPCSTR)s_native, 0L, 0x10L, 0L, (PU FAR *)&st)) != 0)
-        return r;
-    s_err = 0;
-    s_left = 4;
-    s_left = GetD(st);
     if (GetW(st) != 2)
         s_err = E_FAIL;
     GetZ(st, g_label, sizeof(g_label));
@@ -393,11 +417,10 @@ static DWORD LoadFrom(PU stg)
             lstrcpy(g_src, g_ifile);
     } else if (!s_err && ty == PK_CMD)
         GetN(st, g_cmd, sizeof(g_cmd));
-    M(st, 2)(st);
-    r = s_err;
-    if (r) {
+    if (s_err) {
+        o = s_err;
         Clear();
-        return r;
+        return o;
     }
     g_type = ty;
     g_iidx = ix;
@@ -406,6 +429,20 @@ static DWORD LoadFrom(PU stg)
     NewIcon();
     g_dirty = FALSE;
     return 0;
+}
+static DWORD LoadFrom(PU stg)
+{
+    PU st = 0;
+    DWORD r;
+    Clear();
+    if ((r = M(stg, 4)(stg, (LPCSTR)s_native, 0L, 0x10L, 0L, (PU FAR *)&st)) != 0)
+        return r;
+    s_err = 0;
+    s_left = 4;
+    s_left = GetD(st);
+    r = GetBody(st);
+    M(st, 2)(st);
+    return r;
 }
 
 /* ---- das Objekt ---- */
@@ -461,9 +498,352 @@ static DWORD METH release(PU t)
 static DWORD METH notimpl(PU t) { (void)t; return E_NOTIMPL; }
 static DWORD METH ok0(PU t) { (void)t; return 0; }
 
-/* Aenderung an den Container: speichern lassen, Bild neu holen */
-static void SaveObject(void)
+/* ---- OLE 1 (DDE) ------------------------------------------------------
+   Ablauf unter Windows 3.11 mitgelesen (OLE2.DLL und PACKAGER.EXE dort,
+   docs/GUI-WIN16.md "OLE 1"): Der Kunde startet "PACKAGER.EXE -Embedding"
+   und spricht erst mit dem Dienst "Package", Thema "OLEsystem"
+   ([StdNewDocument("Package","Name")] oder [StdEditDocument("Name")]),
+   dann mit dem Thema "Name": Inhalt per WM_DDE_POKE, Bild per
+   WM_DDE_REQUEST, [StdDoVerbItem("",Verb,...)] bzw. [StdShowItem("")].
+   Geaendertes geht an die Anmeldungen (WM_DDE_ADVISE) auf "/Save" und
+   "/Close". Steht eine Datei hinter -Embedding, ist sie das Thema.
+   Ein Dokument je Programm, der naechste Kunde startet ein weiteres. */
+#define A_SNAT 1                        /* angemeldet: /Save Native ...   */
+#define A_SPIC 2
+#define A_CNAT 4                        /* /Close Native ...              */
+#define A_CPIC 8
+#define O1_GONE 0x8000                  /* TERMINATE geschickt            */
+static HWND o1_wnd, o1_sys, o1_cli;     /* wir, die beiden Kunden         */
+static WORD o1_adv;
+static char o1_doc[PATHLEN];            /* Thema, "" = noch kein Dokument */
+static int cf_native;
+
+/* Block fuer WM_DDE_DATA; bei cf_native das Paket, sonst das Bild */
+static HGLOBAL DdeData(int fmt, BOOL req)
 {
+    HGLOBAL h, m = 0;
+    DDEDATA FAR *d;
+    HMETAFILE mf;
+    METAFILEPICT FAR *mp;
+    if (fmt == CF_METAFILEPICT) {
+        if (!(m = Pict()))
+            return 0;
+        /* die Metadatei gehoert ab jetzt dem System, nicht diesem Programm */
+        mp = (METAFILEPICT FAR *)GlobalLock(m);
+        if ((mf = SetMetaFileBitsBetter(GetMetaFileBits(mp->hMF))) != 0)
+            mp->hMF = mf;
+        GlobalUnlock(m);
+        GlobalReAlloc(m, 0, GMEM_MODIFY | GMEM_MOVEABLE | GMEM_DDESHARE);
+    }
+    h = GlobalAlloc(GMEM_MOVEABLE | GMEM_DDESHARE | GMEM_ZEROINIT, m ? 6L : BodySize() + 4);
+    d = h ? (DDEDATA FAR *)GlobalLock(h) : 0;
+    if (!d) {
+        if (h)
+            GlobalFree(h);
+        if (m)
+            FreePict(m);
+        return 0;
+    }
+    d->fRelease = 1;
+    d->fResponse = req;
+    d->cfFormat = fmt;
+    if (m)
+        *(HGLOBAL FAR *)d->Value = m;
+    else {
+        s_err = 0;
+        s_mem = (LPSTR)d;
+        s_pos = 4;
+        PutBody(0);
+    }
+    GlobalUnlock(h);
+    return h;
+}
+static void DropData(HGLOBAL h)
+{
+    DDEDATA FAR *d = (DDEDATA FAR *)GlobalLock(h);
+    HGLOBAL m = d->cfFormat == CF_METAFILEPICT ? *(HGLOBAL FAR *)d->Value : 0;
+    GlobalUnlock(h);
+    GlobalFree(h);
+    if (m)
+        FreePict(m);
+}
+static void DdeSend(LPCSTR item, int fmt)
+{
+    HGLOBAL h = DdeData(fmt, FALSE);
+    ATOM a;
+    if (!h)
+        return;
+    a = GlobalAddAtom(item);
+    if (!PostMessage(o1_cli, WM_DDE_DATA, (WPARAM)o1_wnd, MAKELPARAM(h, a))) {
+        GlobalDeleteAtom(a);
+        DropData(h);
+    }
+}
+/* Geaendertes an den Kunden; end: das Paket wird geschlossen */
+static void DdeUpdate(BOOL end)
+{
+    if (!o1_cli || (o1_adv & O1_GONE))
+        return;
+    if (end && (o1_adv & (A_CNAT | A_CPIC))) {
+        if (o1_adv & A_CNAT)
+            DdeSend("/Close", cf_native);
+        if (o1_adv & A_CPIC)
+            DdeSend("/Close", CF_METAFILEPICT);
+        return;
+    }
+    if (o1_adv & A_SNAT)
+        DdeSend("/Save", cf_native);
+    if (o1_adv & A_SPIC)
+        DdeSend("/Save", CF_METAFILEPICT);
+}
+static void DdeDrop(void)
+{
+    if (o1_cli && !(o1_adv & O1_GONE)) {
+        o1_adv |= O1_GONE;
+        if (!PostMessage(o1_cli, WM_DDE_TERMINATE, (WPARAM)o1_wnd, 0L))
+            o1_cli = 0;
+    }
+}
+/* Programmende: erst, wenn der Kunde TERMINATE beantwortet und damit alle
+   Daten abgeholt hat - mit dem Programm verschwinden seine Bloecke */
+static void Quit(void)
+{
+    if (o1_cli && !IsWindow(o1_cli))
+        o1_cli = 0;
+    if (o1_cli) {
+        ShowWindow(g_wnd, SW_HIDE);
+        SetTimer(g_wnd, T_END, 10000, NULL);
+        return;
+    }
+    DestroyWindow(g_wnd);
+}
+
+/* Befehl [Name("a","b",...)] zerlegen: name und Parameter ohne "" */
+static WORD CmdPart(LPSTR FAR *pp, LPSTR out, WORD n)
+{
+    LPSTR p = *pp;
+    WORD i = 0;
+    BOOL q = FALSE;
+    while (*p == ' ' || *p == ',' || *p == '(' || *p == '[')
+        p++;
+    if (*p == '"') {
+        q = TRUE;
+        p++;
+    }
+    for (; *p; p++) {
+        if (q ? *p == '"' : *p == ',' || *p == '(' || *p == ')' || *p == ']')
+            break;
+        if (i < n - 1)
+            out[i++] = *p;
+    }
+    if (q && *p)
+        p++;
+    out[i] = 0;
+    *pp = p;
+    return i;
+}
+static BOOL Execute(LPSTR p, BOOL sys)
+{
+    static char w[PATHLEN];
+    CmdPart(&p, w, sizeof(w));
+    if (sys) {
+        BOOL neu = !lstrcmpi(w, "StdNewDocument"), tpl = !lstrcmpi(w, "StdNewFromTemplate");
+        if (!lstrcmpi(w, "StdExit"))
+            return TRUE;                        /* Ende mit TERMINATE     */
+        if (o1_doc[0])
+            return FALSE;
+        if (neu || tpl) {
+            CmdPart(&p, w, sizeof(w));
+            if (lstrcmpi(w, "Package"))
+                return FALSE;
+        } else if (lstrcmpi(w, "StdEditDocument"))
+            return FALSE;                       /* StdOpenDocument: keine
+                                                   Verknuepfungen         */
+        if (!CmdPart(&p, w, sizeof(w)))
+            return FALSE;
+        if (tpl) {
+            CmdPart(&p, g_line, PATHLEN);
+            if (!Import(g_line))
+                return FALSE;
+        } else
+            Clear();
+        lstrcpy(o1_doc, w);
+        g_dirty = neu || tpl;
+        return TRUE;
+    }
+    if (!lstrcmpi(w, "StdDoVerbItem")) {
+        CmdPart(&p, w, sizeof(w));              /* Gegenstand: das Paket  */
+        CmdPart(&p, w, sizeof(w));
+        /* zeigen vor der Antwort, sonst holt der Kunde sich danach nach
+           vorn; starten danach, es kann eine Rueckfrage kommen */
+        if (w[0] != '0')
+            Edit();
+        else
+            PostMessage(g_wnd, WM_DOVERB, 0, 0);
+        return TRUE;
+    }
+    if (!lstrcmpi(w, "StdShowItem")) {
+        Edit();
+        return TRUE;
+    }
+    return !lstrcmpi(w, "StdCloseDocument") || !lstrcmpi(w, "StdExit");
+}
+/* StdHostNames: zwei Abstaende, dahinter Programm und Dokument */
+static void HostNames(LPSTR p, DWORD n)
+{
+    WORD o;
+    if (n < 6)
+        return;
+    o = ((WORD FAR *)p)[1];
+    if ((DWORD)o + 4 >= n || !p[o + 4])
+        o = *(WORD FAR *)p;
+    if ((DWORD)o + 4 >= n)
+        return;
+    lstrcpyn(g_path, p + o + 4, 80);
+    wsprintf(g_line, T("Objekt-Manager - Paket in %s", "Object Packager - Package in %s"), (LPSTR)g_path);
+    SetWindowText(g_wnd, g_line);
+}
+static BOOL Poke(HGLOBAL h, LPCSTR item)
+{
+    DDEPOKE FAR *d = h ? (DDEPOKE FAR *)GlobalLock(h) : 0;
+    DWORD n;
+    BOOL ok = FALSE, rel;
+    if (!d)
+        return FALSE;
+    n = GlobalSize(h);
+    rel = d->fRelease;
+    if (!lstrcmpi(item, "StdHostNames")) {
+        HostNames((LPSTR)d->Value, n > 4 ? n - 4 : 0);
+        ok = TRUE;
+    } else if (!item[0] && d->cfFormat == cf_native && n > 4) {
+        Clear();
+        s_mem = (LPSTR)d;
+        s_pos = 4;
+        s_left = n - 4;
+        s_err = 0;
+        ok = !GetBody(0);
+        InvalidateRect(g_wnd, NULL, TRUE);
+    } else                      /* Zielgeraet, Farben, Groesse: egal      */
+        ok = !lstrcmpi(item, "StdTargetDevice") || !lstrcmpi(item, "StdDocDimensions") ||
+             !lstrcmpi(item, "StdColorScheme");
+    GlobalUnlock(h);
+    if (ok && rel)
+        GlobalFree(h);
+    return ok;
+}
+static void ItemName(ATOM a, LPSTR s)
+{
+    s[0] = 0;
+    if (a)
+        GlobalGetAtomName(a, s, 40);
+}
+/* Anmeldung: welche Bits? 0 = kennen wir nicht */
+static WORD AdvBits(LPCSTR item, int fmt)
+{
+    WORD b = !lstrcmpi(item, "/Save") ? A_SNAT | A_SPIC : !lstrcmpi(item, "/Close") ? A_CNAT | A_CPIC : 0;
+    return fmt == cf_native ? b & (A_SNAT | A_CNAT) : fmt == CF_METAFILEPICT ? b & (A_SPIC | A_CPIC) : 0;
+}
+static void Ack(HWND to, BOOL ok, WORD what)
+{
+    PostMessage(to, WM_DDE_ACK, (WPARAM)o1_wnd, MAKELPARAM(ok ? 0x8000 : 0, what));
+}
+
+long FAR PASCAL DdeProc(HWND h, UINT m, WPARAM wp, LPARAM lp)
+{
+    static char item[PATHLEN];
+    HWND from = (HWND)wp;
+    WORD lo = LOWORD(lp), hi = HIWORD(lp);
+    HGLOBAL g;
+    LPSTR p;
+    BOOL ok;
+    if (m == WM_DDE_INITIATE) {
+        item[0] = 0;
+        if (!lo || !hi || from == h || !GlobalGetAtomName(lo, item, 40) || lstrcmpi(item, "Package"))
+            return 0;
+        GlobalGetAtomName(hi, item, sizeof(item));
+        if (!o1_doc[0] && !ob.refs && !o1_sys &&
+            (!lstrcmpi(item, "OLEsystem") || !lstrcmpi(item, "System")))
+            o1_sys = from;
+        else if (o1_doc[0] && !o1_cli && !lstrcmpi(item, o1_doc)) {
+            o1_cli = from;
+            o1_adv = 0;
+        } else
+            return 0;
+        SendMessage(from, WM_DDE_ACK, (WPARAM)h, MAKELPARAM(GlobalAddAtom("Package"), GlobalAddAtom(item)));
+        return 0;
+    }
+    if (m < WM_DDE_FIRST || m > WM_DDE_LAST)
+        return DefWindowProc(h, m, wp, lp);
+    if (!from || (from != o1_sys && from != o1_cli))
+        return 0;
+    switch (m) {
+    case WM_DDE_TERMINATE:
+        if (from == o1_sys) {
+            o1_sys = 0;
+            PostMessage(from, m, (WPARAM)h, 0L);
+            if (!o1_doc[0])                     /* nichts bestellt        */
+                PostMessage(g_wnd, WM_ENDSRV, 0, 0);
+            return 0;
+        }
+        if (!(o1_adv & O1_GONE))
+            PostMessage(from, m, (WPARAM)h, 0L);
+        o1_cli = 0;
+        o1_adv = 0;
+        PostMessage(g_wnd, WM_ENDSRV, 0, 0);
+        return 0;
+    case WM_DDE_EXECUTE:
+        p = hi ? GlobalLock(hi) : 0;
+        ok = p && Execute(p, from == o1_sys);
+        if (p)
+            GlobalUnlock(hi);
+        Ack(from, ok, hi);
+        return 0;
+    case WM_DDE_POKE:
+        ItemName(hi, item);
+        Ack(from, from == o1_cli && Poke(lo, item), hi);
+        return 0;
+    case WM_DDE_ADVISE: {
+        DDEADVISE FAR *d = lo ? (DDEADVISE FAR *)GlobalLock(lo) : 0;
+        WORD b = 0;
+        ItemName(hi, item);
+        if (d) {
+            if (from == o1_cli)
+                b = AdvBits(item, d->cfFormat);
+            GlobalUnlock(lo);
+        }
+        o1_adv |= b;
+        if (b)
+            GlobalFree(lo);
+        Ack(from, b != 0, hi);
+        return 0;
+    }
+    case WM_DDE_UNADVISE:
+        ItemName(hi, item);
+        if (from == o1_cli)
+            o1_adv &= ~(lo ? AdvBits(item, lo) : AdvBits(item, cf_native) | AdvBits(item, CF_METAFILEPICT));
+        Ack(from, TRUE, hi);
+        return 0;
+    case WM_DDE_REQUEST:
+        ItemName(hi, item);
+        g = from == o1_cli && !item[0] && (lo == cf_native || lo == CF_METAFILEPICT) ? DdeData(lo, TRUE) : 0;
+        if (!g)
+            Ack(from, FALSE, hi);
+        else if (!PostMessage(from, WM_DDE_DATA, (WPARAM)h, MAKELPARAM(g, hi)))
+            DropData(g);
+        return 0;
+    case WM_DDE_ACK:                            /* wir verlangen keine    */
+        if (hi)
+            GlobalDeleteAtom(hi);
+        return 0;
+    }
+    return 0;
+}
+
+/* Aenderung an den Container: speichern lassen, Bild neu holen */
+static BOOL HasClient(void) { return ob.site || (o1_cli && !(o1_adv & O1_GONE)); }
+static void SaveObject(BOOL end)
+{
+    DdeUpdate(end);
     if (ob.site)
         M(ob.site, 3)(ob.site);
     g_dirty = FALSE;
@@ -473,6 +853,7 @@ static void SaveObject(void)
 static void DropRefs(void)
 {
     PU s;
+    DdeDrop();
     if ((s = ob.sink) != 0) {
         ob.sink = 0;
         M(s, 7)(s);                             /* OnClose                */
@@ -516,12 +897,13 @@ static DWORD METH oo_close(PU t, DWORD how)
 {
     (void)t;
     if (how != 1 && g_dirty)                    /* nicht OLECLOSE_NOSAVE  */
-        SaveObject();
+        SaveObject(TRUE);
     DropRefs();
     PostMessage(g_wnd, WM_ENDSRV, 0, 0);
     return 0;
 }
-/* starten erst, wenn der Aufruf des Containers zurueck ist */
+/* zeigen gleich, sonst holt sich der Container nach dem Aufruf wieder nach
+   vorn; starten erst, wenn der Aufruf zurueck ist */
 static DWORD METH oo_doverb(PU t, long verb, void FAR *msg, PU act, long li, WORD hwnd, void FAR *rc)
 {
     (void)t; (void)msg; (void)act; (void)li; (void)hwnd; (void)rc;
@@ -531,7 +913,10 @@ static DWORD METH oo_doverb(PU t, long verb, void FAR *msg, PU act, long li, WOR
     }
     if (verb < -2 || verb > 1)
         return verb < 0 ? E_NOTIMPL : 0x00040180UL;     /* S_INVALIDVERB  */
-    PostMessage(g_wnd, WM_DOVERB, verb ? 1 : 0, 0);
+    if (verb)
+        Edit();
+    else
+        PostMessage(g_wnd, WM_DOVERB, 0, 0);
     return 0;
 }
 static DWORD METH oo_userclsid(PU t, BYTE FAR *c) { (void)t; _fmemcpy(c, clsid, 16); return 0; }
@@ -761,7 +1146,7 @@ static void Watch(BOOL last)
         g_dirty = TRUE;
         InvalidateRect(g_wnd, NULL, TRUE);
         if (g_embed)
-            SaveObject();
+            SaveObject(last);
     }
     g_seen = s;
 }
@@ -1101,14 +1486,14 @@ static void Paint(HWND h)
 static BOOL Leave(void)
 {
     int r;
-    if (g_embed && g_dirty && ob.site) {
+    if (g_embed && g_dirty && HasClient()) {
         r = Box(T("Das Paket wurde ge\xE4ndert.\n\nIm Dokument aktualisieren?",
                   "The package has been changed.\n\nUpdate it in the document?"),
                 MB_YESNOCANCEL | MB_ICONQUESTION);
         if (r == IDCANCEL)
             return FALSE;
         if (r == IDYES)
-            SaveObject();
+            SaveObject(TRUE);
     }
     return TRUE;
 }
@@ -1122,7 +1507,7 @@ static void Command(HWND h, WORD id)
         Changed();
         break;
     case ID_UPDATE:
-        SaveObject();
+        SaveObject(FALSE);
         break;
     case ID_IMPORT:
         g_path[0] = 0;
@@ -1211,7 +1596,7 @@ long FAR PASCAL WndProc(HWND h, UINT m, WPARAM wp, LPARAM lp)
     case WM_INITMENUPOPUP: {
         UINT any = g_type ? MF_ENABLED : MF_GRAYED;
         HMENU p = (HMENU)wp;
-        EnableMenuItem(p, ID_UPDATE, ob.site ? MF_ENABLED : MF_GRAYED);
+        EnableMenuItem(p, ID_UPDATE, HasClient() ? MF_ENABLED : MF_GRAYED);
         EnableMenuItem(p, ID_EXPORT, g_type == PK_FILE ? MF_ENABLED : MF_GRAYED);
         EnableMenuItem(p, ID_COPY, any);
         EnableMenuItem(p, ID_LABEL, any);
@@ -1225,12 +1610,13 @@ long FAR PASCAL WndProc(HWND h, UINT m, WPARAM wp, LPARAM lp)
         Command(h, wp);
         return 0;
     case WM_DOVERB:
-        if (wp)
-            Edit();
-        else
-            Activate();
+        Activate();
         return 0;
     case WM_TIMER:
+        if (wp == T_END) {                      /* Kunde schweigt         */
+            DestroyWindow(h);
+            return 0;
+        }
         Watch(FALSE);
         if (g_run && !GetModuleUsage(g_run)) {  /* Programm beendet       */
             EndRun();
@@ -1251,14 +1637,14 @@ long FAR PASCAL WndProc(HWND h, UINT m, WPARAM wp, LPARAM lp)
                 return 0;
             DropRefs();
         }
-        DestroyWindow(h);
+        Quit();
         return 0;
     case WM_ENDSRV:
-        if (!g_embed || (IsWindowVisible(h) && ob.site))
+        if (!g_embed || (IsWindowVisible(h) && HasClient()))
             return 0;
         EndRun();
         DropRefs();
-        DestroyWindow(h);
+        Quit();
         return 0;
     case WM_DESTROY:
         EndRun();
@@ -1274,7 +1660,7 @@ int PASCAL WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmd, int show)
     MSG msg;
     HMENU mb, p;
     HWND h;
-    LPSTR s;
+    LPSTR s, file = 0;
     g_inst = inst;
     g_en = IsEnglish();
     memset(&wc, 0, sizeof(wc));
@@ -1286,9 +1672,20 @@ int PASCAL WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmd, int show)
     wc.lpszClassName = "PackagerWndClass";
     if (!prev && !RegisterClass(&wc))
         return 1;
+    wc.lpfnWndProc = (WNDPROC)DdeProc;
+    wc.lpszClassName = "PackagerDdeClass";
+    if (!prev && !RegisterClass(&wc))
+        return 1;
     for (s = cmd; *s; s++)                      /* "/Embedding", "-Embedding" */
-        if ((*s == '/' || *s == '-') && (s[1] | 32) == 'e' && (s[2] | 32) == 'm')
+        if ((*s == '/' || *s == '-') && (s[1] | 32) == 'e' && (s[2] | 32) == 'm') {
             g_embed = TRUE;
+            while (*s && *s != ' ')
+                s++;
+            while (*s == ' ')
+                s++;
+            file = s;                         /* OLE 1: verpacken       */
+            break;
+        }
     mb = CreateMenu();
     p = CreatePopupMenu();
     if (!g_embed)
@@ -1332,9 +1729,15 @@ int PASCAL WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmd, int show)
     cf_desc = fes[1].cf = RegisterClipboardFormat("Object Descriptor");
     Clear();
     OleInitialize(0);
-    if (g_embed)                                /* LOCAL_SERVER, SINGLEUSE */
+    if (g_embed) {                              /* LOCAL_SERVER, SINGLEUSE */
         CoRegisterClassObject(clsid, (PU)&cf, 4L, 0L, (DWORD FAR *)&regno);
-    else {
+        cf_native = RegisterClipboardFormat("Native");
+        if (*file && lstrlen(file) < PATHLEN && Import(file)) {
+            lstrcpy(o1_doc, file);
+            g_dirty = TRUE;
+        }
+        o1_wnd = CreateWindow("PackagerDdeClass", "", WS_POPUP, 0, 0, 0, 0, NULL, NULL, inst, NULL);
+    } else {
         ob.refs = 1;
         ShowWindow(h, show);
         UpdateWindow(h);
