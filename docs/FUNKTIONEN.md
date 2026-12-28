@@ -3173,6 +3173,14 @@ Den Startsektor liest die CD per LBA und, wenn dort nichts Startfähiges
 steht, noch einmal per CHS: dasselbe BIOS liefert bei Tabellen mit 16
 Köpfen per LBA nur Nullen, die Frage fiel aus und Setup begann nach jedem
 Neustart von vorn (24.12.2026, 86Box P3B-F: Update von 6.6.2 über CD).
+Der Startblock verlässt sich nicht auf die Laufwerksnummer vom BIOS
+(28.12.2026, vom Nutzer gemeldet): das BIOS des Adaptec AHA-1542CF (2.11)
+startet CDs ohne Emulation, übergibt in DL aber 06h, obwohl die CD 80h bzw.
+hinter einer Platte 81h ist. Nach der Taste kam „Lesefehler auf der CD“.
+`cd_find` prüft DL an der Kennung `CD001` in Block 16 und sucht die CD
+sonst ab 80h. Geprüft: QEMU (leer, mit startfähiger Platte), 86Box AHA-1542CF
+(`asus386` 386DX/40 mit leerer Platte; `gw286ct` mit der 5.8, startfähige,
+leere und keine Platte) und P3B-F mit ATAPI-CD, je bis SETUP.
 Am Ende zählt SETUP von CD 5 Sekunden herunter und startet dann von
 selbst neu (EINGABE sofort, F3 Eingabeaufforderung; seit 24.12.2026, vom
 Nutzer gemeldet – vorher wartete die Seite trotz des Textes endlos auf
@@ -3189,8 +3197,9 @@ CHKDSK sauber; Taste gedrückt -> Setup von CD über dem eingerichteten
 System.
 
 **Diskette 1 + Setup-CD** (25.12.2026, Wunsch des Nutzers): der Adaptec
-AHA-154x und die meisten Rechner der 286/386/486-Zeit starten nicht von
-CD. SETUP von Diskette 1 fragt deshalb nach der Begrüßung, ob es von den
+AHA-154xC und die meisten Rechner der 286/386/486-Zeit starten nicht von
+CD (der AHA-1542CF kann es, siehe oben). SETUP von Diskette 1 fragt
+deshalb nach der Begrüßung, ob es von den
 Disketten oder von der Setup-CD einrichten soll (`ask_medium` in
 `apps/task_setup.c`; nach der PCI-Erkennung, damit auch CDs an
 nachgeladenen Controllern dabei sind). Liegt die passende CD schon im
