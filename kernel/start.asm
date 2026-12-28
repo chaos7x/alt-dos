@@ -770,10 +770,10 @@ exc_common:
         je      .r3f
         cmp     al, 2
         je      .tov86
-        pop     gs
+.ps0:   pop     gs                      ; #GP hier: .k1 setzt 0 ein
         pop     fs
         pop     es
-        pop     ds
+.ps1:   pop     ds
         popad
         add     sp, 6
         iretd
@@ -794,7 +794,19 @@ exc_common:
         pop     bp
         add     sp, 6
         iretd
-.k1:                                    ; Ring 0: Seitenfehler auf eine
+.k1:    cmp     word [bp+2], 13         ; Ruecksprung ins DPMI-Programm mit
+        jne     .k2                     ; einem Selektor, den es freigegeben
+        cmp     word [bp+12], KCODE     ; oder unladbar gemacht hat (CodeView
+        jne     .k2                     ; 4: INT 21h 2Fh nennt den alten DTA):
+        cmp     word [bp+8], .ps0       ; das Register wird 0 statt Panik
+        jb      .k2
+        cmp     word [bp+8], .ps1
+        ja      .k2
+        mov     word [bp+20], 0         ; Wort, das POP gerade laden wollte
+        pop     bp
+        add     sp, 6
+        iretd
+.k2:                                    ; Ring 0: Seitenfehler auf eine
                                         ; ausgelagerte Seite einer Box
         cmp     word [bp+2], 14         ; (Kernel greift fuer sie ueber
         je      .kx                     ; VWIN/RWIN zu) oder #NP auf
