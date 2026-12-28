@@ -215,6 +215,11 @@ gibt er selbst):
   Kandidaten für 6.7.2: Startcode von DLLs in der neuen Task, TOOLHELP
   (Moduldatenbank, Segmentnummer, Stapelablauf), PM_NOYIELD, ungerader
   Stapelzeiger, Menü mit Alt allein und F10 aus Fenstern ohne Menü.
+- Westwood Monopoly (Win32s, WinG; 27.12.2026, CD des Nutzers, nur
+  `main`): Setup, Partie und Netzspiel laufen (`docs/WIN32S.md` „Westwood
+  Monopoly“). Am Quelltext auch in 6.7.1 enthalten, also Kandidaten für
+  6.7.2: Zeitgeber über 65.526 ms, Reihenfolge der Zeitgeber, FD_READ,
+  halbe Sätze bei `send`, GetDriveType für CDs, DIB-Abschnitte.
 - Visual Basic 4.0, 16 Bit (27.12.2026, CD des Nutzers, nur `main`):
   Setup, Entwicklungsumgebung, übersetzte Programme, alle 36 Beispiele,
   OLE-Automatisierung und Datenbank laufen (`docs/GUI-WIN16.md` „Visual

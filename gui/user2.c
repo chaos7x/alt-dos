@@ -852,7 +852,8 @@ BOOL API KillTimer(HWND h, WORD id)
 }
 
 /* ---- KERNEL --------------------------------------------------------- */
-WORD API GetDriveType(WORD d)
+/* wie GetDriveType von Win32: 5 = CD-ROM (w32.c) */
+WORD drive_type(WORD d)
 {
     static struct fapi_fsinfo fi;
     WORD r;
@@ -866,9 +867,18 @@ WORD API GetDriveType(WORD d)
         return 0;
     if (fi.flags & FSI_REMOTE)
         return 4;                               /* DRIVE_REMOTE          */
+    if (fi.bsize == 2048)
+        return 5;                               /* DRIVE_CDROM           */
     if (d < 2 || (fi.flags & FSI_REMDISK))
         return 2;                               /* DRIVE_REMOVABLE       */
-    return 3;                                   /* DRIVE_FIXED (auch CD) */
+    return 3;                                   /* DRIVE_FIXED           */
+}
+/* Windows 3.1 kennt keine CDs: MSCDEX meldet sie als Netzlaufwerk, ob es
+   eine CD ist, sagt INT 2Fh AX=150Bh (krnl.c) */
+WORD API GetDriveType(WORD d)
+{
+    WORD r = drive_type(d);
+    return r == 5 ? 4 : r;
 }
 /* Task t in Sleep, WaitFor... (w32thr.c)? 0 schlaeft oder steht, 1 bereit,
    2 schlaeft nicht, 3 wartet auch auf Nachrichten */

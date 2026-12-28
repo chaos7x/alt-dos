@@ -117,7 +117,9 @@ static HFONT mk_font(BYTE *a)
 {
     static const char __far bek[] = "System\0Fixedsys\0Terminal\0";
     const char __far *t = bek, __far *n = "Arial";
-    if (a[18] && tt_find((LPCSTR)(a + 18), 0) < 0) {
+    /* ohne Namen, aber mit Familie: ebenso (Monopoly will auf der Besitzkarte
+       eine schmale Swiss, mit "System" lief der Text ueber den Rand) */
+    if ((a[18] || a[17] & 0xF0) && tt_find((LPCSTR)(a + 18), 0) < 0) {
         while (*t && fstricmp(t, (LPCSTR)(a + 18)))
             while (*t++)
                 ;

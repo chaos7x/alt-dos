@@ -241,7 +241,10 @@ static int gp_priv(struct gpfr FAR *f)
         if (!(op & 2)) {                /* IN AX bzw. IN AL               */
             if (op & 1)
                 REG(f, R_AX) = 0xFFFF;
-            else
+            else if (port == 0x3DA || port == 0x3BA) {
+                static BYTE vs;         /* VGA-Status: Ruecklauf wechselt, */
+                *(BYTE FAR *)&REG(f, R_AX) = vs ^= 9;   /* sonst wartet    */
+            } else                      /* das Programm ewig darauf        */
                 *(BYTE FAR *)&REG(f, R_AX) = 0xFF;
         }
         f->ip += len;

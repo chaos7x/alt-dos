@@ -21,6 +21,7 @@ int  dos_call(WORD FAR *rg);
 
 WORD API GetSystemDirectory(LPSTR buf, WORD n);
 WORD API GetDriveType(WORD d);
+WORD drive_type(WORD d);                /* user2.c: 5 = CD-ROM */
 DWORD free_kb(void);
 extern char __far xc_msg[200];
 extern char fbuf[264];
@@ -462,6 +463,43 @@ static void go_on(struct w32env FAR *e, const struct fapi_xcpt_info FAR *i, DWOR
     w32_go(&r);
 }
 
+/* Befehle, die Windows 3.1 und 95 einem Programm erlauben (NT nicht), wie
+   gp_priv in w16gp.c: CLI/STI ohne Wirkung, Ports wie ein leerer Steckplatz.
+   3DAh/3BAh (VGA-Status) wechselt mit jedem Lesen, sonst endet das uebliche
+   Warten auf den Strahlruecklauf nie. -> 1 = erledigt, EIP dahinter        */
+static int priv(struct fapi_xcpt_info FAR *i, const BYTE FAR *b)
+{
+    WORD k = 0, n = 4, port;
+    BYTE c = b[0];
+    DWORD v = 0xFFFFFFFFUL;
+    if (c == 0x66) {
+        n = 2;
+        c = b[++k];
+    }
+    k++;
+    if (c != 0xFA && c != 0xFB) {
+        if ((c & 0xF4) != 0xE4)
+            return 0;
+        port = c & 8 ? LOWORD(i->edx) : b[k++];
+        if (!(c & 1))
+            n = 1;
+        if (!(c & 2)) {                         /* IN                     */
+            if (port == 0x3DA || port == 0x3BA) {
+                static BYTE __far st;
+                v = st ^= 9;
+            }
+            if (n == 1)
+                i->eax = i->eax & ~0xFFUL | (BYTE)v;
+            else if (n == 2)
+                i->eax = MAKELONG((WORD)v, HIWORD(i->eax));
+            else
+                i->eax = v;
+        }
+    }
+    i->eip += k;
+    return 1;
+}
+
 /* Ausnahme in der laufenden Task, einem 32-Bit-Programm (gui_xcpt, eigener
    Stapel). Stapel vergroessern oder die Ausnahmebehandlung des Programms
    rufen: kehrt nicht zurueck. -> 0 im 16-Bit-Teil, 1 im 32-Bit-Teil,
@@ -512,8 +550,11 @@ int w32_xcpt(struct fapi_xcpt_info FAR *i)
         i->eip++;                       /* wie nach dem Befehl            */
     }
     if (i->vec == 13 && !i->err) {      /* Befehl nur fuer Ring 0?        */
-        BYTE c;
-        w32_cpy(e->dsel, i->eip, &c, 1, 0);
+        BYTE b[3], c;
+        w32_cpy(e->dsel, i->eip, b, 3, 0);
+        if (priv(i, b))
+            go_on(e, i, i->cs, i->eip, esp);
+        c = b[0];
         if (c == 0xF4 || c == 0xFA || c == 0xFB || (c & 0xFC) == 0x6C || (c & 0xF4) == 0xE4)
             f.r.code = 0xC0000096UL;
     }
@@ -604,7 +645,7 @@ static DWORD __far __cdecl s_Ver(void)
     static const char __far key[] = "HKEY_LOCAL_MACHINE\\SOFTWARE\\AT-DOS\\Windows-Version";
     return RegGetDword(key, MKFP(wt[cur_task].hinst, W32E_IO), 0xFFFFFFFFUL);
 }
-static DWORD __far __cdecl s_DriveType(DWORD d) { return GetDriveType(LOWORD(d)); }
+static DWORD __far __cdecl s_DriveType(DWORD d) { return drive_type(LOWORD(d)); }
 static DWORD __far __cdecl s_Env(void)
 {
     char FAR *p = MKFP(wt[cur_task].hinst, W32E_IO);

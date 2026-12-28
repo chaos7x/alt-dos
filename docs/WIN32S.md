@@ -945,6 +945,42 @@ C in 86Box ohne Argumente. Win16-Testreihe in QEMU: 0 ungeklärt.
 - Programme, die `VB40032.DLL` brauchen, liegen ohne diese Datei vor und sind
   nicht geprüft.
 
+## Westwood Monopoly (27.12.2026)
+
+Prüfstein aus dem Paket des Nutzers (CD von 1995, Win32s und WinG, 256
+Farben, Videos, Musik, Netzspiel); nur unter /tmp getestet. Es läuft:
+Setup, Vorspann, Partie gegen den Computer (Würfeln, Kaufen, Tauschen),
+Speichern und Laden, Hilfe, Beenden zur Oberfläche, und eine Partie
+zwischen zwei AT-DOS-Rechnern über TCP/IP.
+
+- **Setup** erkennt die CD jetzt (`GetDriveType` = 5) und legt seine Gruppe
+  im Programm-Manager an. Es ersetzt unsere `WING32.DLL` durch die von
+  Microsoft, wenn man das nicht abwählt; das Spiel läuft mit beiden. An
+  Win32s rührt es nicht.
+- **Ein-/Ausgabe im Programm** (`priv` in `gui/w32.c`): CLI, STI, IN und
+  OUT in 32-Bit-Code gaben Ausnahme C0000096. Unter Win32s sind sie
+  erlaubt; das Spiel wartet am VGA-Status auf den Bildrücklauf.
+- **Schrift ohne Namen** (`mk_font` in `gui/w32gdi.c`): Steht nur die
+  Familie in LOGFONT, kommt Arial, Times New Roman oder Courier New statt
+  „System“ (Besitzkarten).
+- Zeitgeber, Sockets, DIB-Abschnitte: `docs/GUI-WIN16.md` „Westwood
+  Monopoly“, weil sie auch Win16-Programme treffen.
+- **Netzspiel**: Der einladende Rechner wartet auf TCP 4850 (Anfrage) und
+  4851 (Partie). Die Firewall ist ab Werk zu, dort also die Regel
+  `ALLOW GUI.EXE TCP 4850-4859 FROM LOCAL` in
+  `\DOS\SYSTEM\FIREWALL.INI` eintragen (der Kernel kennt nur GUI.EXE,
+  nicht das einzelne Programm darin). Geprüft mit zwei Rechnern; welche
+  Ports weitere Mitspieler belegen, ist nicht gemessen.
+
+Neue Werte: `dib.wechsel` in W32GTEST (GDI und Programm abwechselnd in
+einer Zeile), `timer.lang` in W32UTEST (65.535 ms), Sollwerte aus Wine 9.0.
+
+Geprüft in QEMU (16 MB, Cirrus) und in 86Box (486DX 33 MHz, 32 MB,
+Millennium II, AHA-2940U, AWE32). Der Klang ist in QEMU als Aufnahme
+geprüft, in 86Box nicht abgehört. Im allerersten Lauf stürzte das Setup
+einmal ab (IS20INST, #GP bei 027F:0003); fünf weitere Läufe gingen durch,
+die Ursache ist offen.
+
 ## Beispiele aus Visual C++ 4.1 (27.12.2026)
 
 Auftrag des Nutzers: die Beispiele, die Visual C++ 4.1 für Win32s
