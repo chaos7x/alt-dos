@@ -2049,6 +2049,12 @@ bekommt WM_NCLBUTTONDBLCLK mit HTMENU (main 360d36db, gui/menu.c `bar_dbl`,
 der Speicherkarte hellgrau (main d0caa96f, apps/task_msd.c, übersetzt mit
 `-2`). CPU ab 486, PCI ohne Host-Brücke auf Platz 0 und 387 in der DOS-Box
 (main ac046707, 2c2c3b3f) hängen an V86 bzw. `CPU386` und entfallen hier.
+(316) offen – main 77a512ca: *Fehlerbehebung* in SETUP: `/HW` und das
+Aktualisieren behielten innerhalb der Marken nur die erste Zeile eines
+Treibers (zweite AIC7XXX-/IDE-Zeile weg) und warfen Treiber weg, die HW.LST
+nicht kennt (`wr_own`, `n_mig` in apps/task_setup.c). *Neue Funktion*:
+`NEWHW.EXE` bietet neue PCI-Karten beim Start an (task_newhw.c, `newhw()` in
+task_cmd.c, `SETUP /HW /NEU`), nur auf Wort des Nutzers.
 **Fehlerbehebungen aus 6.8 sind bis (306) übernommen** (28.12.2026; bis
 (292) = main ed91b7df am 27.12.2026). Was darüber „offen“ heißt, sind neue Funktionen oder Tempo
 und kommt nur auf Wort des Nutzers; beim nächsten Durchgang ab (307)
