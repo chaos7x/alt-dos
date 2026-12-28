@@ -344,7 +344,12 @@ eigener Code, nichts übernommen.
   Als Symbol` (alte Zeilen gelten weiter). Gestartet wird über
   `GuiExecDir` (neu, `GnExecDir` in gui/krnl.c: wechselt wie Windows
   vorher ins Arbeitsverzeichnis, dann WinExec; „Als Symbol“ =
-  SW_SHOWMINIMIZED).
+  SW_SHOWMINIMIZED). Ohne eingetragenes Arbeitsverzeichnis beginnen
+  Eingabeaufforderungen (`CMD`, `COMMAND.COM`, `COMMAND4.COM`) im Stamm
+  des Startlaufwerks (`is_shell` in task_progman.c, 28.12.2026, vom
+  Nutzer gemeldet: nach dem Start von Office standen beide in
+  `C:\WIN16APP\MSOFFICE`, dem Verzeichnis des zuletzt gestarteten
+  Programms); QEMU, vorher/nachher.
 - **Ausführen** wie Windows 3.1 (Wunsch des Nutzers, 24.12.2026):
   Befehlszeile, „Als Symbol“, Durchsuchen… (Öffnen-Dialog, das Ergebnis
   steht danach in der Befehlszeile); OK ist grau, solange die Zeile leer
