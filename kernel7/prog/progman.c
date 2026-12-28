@@ -521,6 +521,7 @@ static void defaults(void)
     def_item(q, "Befehlszeile", "CMD.EXE", "TERM.EXE", 0);
     def_item(q, "Datei-Manager", "WINFILE.EXE", "", 0);
     def_item(q, "Editor", "NOTEPAD.EXE", "", 0);
+    def_item(q, "Druck-Manager", "PRINTMAN.EXE", "", 0);
     def_item(q, "Task-Manager", "TASKMGR.EXE", "", 0);
     def_item(q, "Systemsteuerung", "CONTROL.EXE", "", 0);
 }

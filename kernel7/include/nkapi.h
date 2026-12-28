@@ -99,6 +99,10 @@
                              * Bildschirm, siehe struct nk_view */
 #define NKC_VIEW         3  /* NKO_CONSOLE: eine fuer NKO_VIEW */
 #define NKO_SERIAL       9  /* serieller Anschluss ab 0, siehe NK_SERIAL */
+#define NKO_PARALLEL    10  /* Druckeranschluss ab 0 (LPT1 bis LPT3), nur schreiben:
+                             * wartet, bis alles draussen ist; an der Stelle
+                             * NK_TRY nimmt er, was der Drucker ohne Pause
+                             * annimmt, auch 0. NK_E_BUSY = schon offen */
 
 /* NK_PIPE: Lesen wartet auf das erste Byte und liefert, was da ist; 0 =
  * niemand schreibt mehr. Schreiben wartet, bis alles untergebracht ist;
@@ -145,6 +149,9 @@
      * dort sektorweise. Mit NKF_WRITE darf sie nur einer offen haben, ihre
      * Laufwerke bleiben benutzbar; in deren Bereich schreibt sie nur, solange
      * dort nichts eingehaengt ist, sonst NK_E_BUSY. */
+#define NKF_ALONE        0x80   /* wer schreibt, hat die Datei allein: NK_E_BUSY, wenn
+     * schon jemand schreibt, mit NKF_WRITE auch, wenn sie jemand liest. Gilt nur
+     * unter denen, die es angeben (alle Programme der FAPI) */
 
 /* NK_DISKSCAN liest die Partitionen neu ein: unveraenderte und verlaengerte
  * behalten Laufwerk und offene Dateien, geloeschte verlieren es, neue bekommen
@@ -215,6 +222,7 @@ struct nk_fileinfo {
 #define NKH_NULL         3
 #define NKH_VOLUME       4
 #define NKH_SERIAL       5
+#define NKH_PARALLEL     6
 struct nk_dirent {          /* NK_READDIR; am Ende NK_E_NOTFOUND */
     struct nk_fileinfo i;
     uint32_t name_len;

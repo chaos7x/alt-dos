@@ -68,7 +68,8 @@ sym write fenster WRITE
 sym terminal fenster TERMINAL
 sym calendar fenster CALENDAR
 sym taskmgr fenster TASKMGR
-sym control fenster CONTROL CPFARBE CPMAUS CPTAST CPZEIT CPLAND CPSCHR CPDESK CPPORT
+sym control fenster CONTROL CPFARBE CPMAUS CPTAST CPZEIT CPLAND CPSCHR CPDESK CPPORT CPDRUCK
+sym printman fenster CPDRUCK
 sym ctldesk fenster CPDESK CPSCHR
 sym atsaver fenster CPDESK
 sym mem text SYSINFO
@@ -101,13 +102,27 @@ fapi() {                                        # Name, Schalter, Quellen
 }
 # Fenster der FAPI32 (gui/): dieselbe Schnittstelle wie apps/atgui.h
 L=
-for f in core draw bitmap menu ctl list mdi dlg misc setting filedlg font fontdlg; do
+for f in base core print draw bitmap menu ctl list mdi dlg misc setting filedlg font fontdlg; do
     ${P}gcc $FF -include fapi32.h -Ifapi -Iprog -Igui -c gui/$f.c -o $B/fapi/gui_$f.o
     L="$L $B/fapi/gui_$f.o"
 done
 for f in dsp run; do
     ${P}gcc $FF -Ifapi -Iprog -c prog/$f.c -o $B/fapi/gui_$f.o
     L="$L $B/fapi/gui_$f.o"
+done
+# Drucken: Einstellungen und Seitendatei fuer die Programme, die Module (pdr/) nur
+# fuer PRINT. Was sie koennen, fragt mkprn beim Bauen
+mkdir -p $B/print
+for m in pcl ps dotmatrx; do
+    PD="-include print/pdr32.h -DPDIENTRY=pdi_$(echo $m | sed 's/matrx//') -funsigned-char -w"
+    gcc $PD -c ../pdr/$m.c -o $B/print/h_$m.o
+    ${P}gcc $FF $PD -c ../pdr/$m.c -o $B/print/$m.o
+done
+gcc -include print/pdr32.h print/mkprn.c $B/print/h_*.o -o $B/print/mkprn
+$B/print/mkprn > $B/print/prntab.c
+for f in print/set print/page $B/print/prntab; do
+    ${P}gcc $FF -include fapi32.h -Ifapi -Iprog -Igui -Iprint -c $f.c -o $B/fapi/prn_$(basename $f).o
+    L="$L $B/fapi/prn_$(basename $f).o"
 done
 # Hinting der TrueType-Schriften: derselbe Text wie in der 6.x
 ${P}gcc $FF -include fapi32.h -Ifapi -Iprog -Igui -funsigned-char -Wno-all -Wno-extra -c ../gui/ttint.c -o $B/fapi/gui_ttint.o
@@ -116,18 +131,21 @@ rm -f $B/libgui32.a
 ${P}ar rcs $B/libgui32.a $L
 fapi hallo "-include fapi32.h" prog/hallo.c
 fapi ctltest "-include fapi32.h -Igui" prog/ctltest.c -L$B -lgui32
+fapi prntest "-include fapi32.h -Igui" prog/prntest.c -L$B -lgui32
 fapi progman "-include atver.h -I$B" prog/progman.c prog/run.c prog/uifile.c prog/ui.c prog/dsp.c
-fapi notepad "-include atver.h -I$B" prog/notepad.c prog/uifile.c prog/ui.c prog/dsp.c
+fapi notepad "-include atver.h -I$B" prog/notepad.c prog/uifile.c prog/ui.c prog/dsp.c -L$B -lgui32
 WFWARN="-Wno-all -Wno-extra"           # nicht unser Stil, Typfehler meldet GCC trotzdem
 # Datei-Manager von Microsoft (MIT), siehe winfile/README.md
 python3 mkres.py winfile/wfres.rc winfile.h $B/wfres.c
 fapi winfile "-include fapi32.h -Igui -Iwinfile -fcommon -funsigned-char $WFWARN" winfile/*.c $B/wfres.c -L$B -lgui32
 ALT="-include fapi32.h -include atver.h -I. -I$B -funsigned-char -Wno-all -Wno-extra"
+fapi print "$ALT -Igui -Wl,-u,lib_com_open" ../apps/task_print.c print/render.c ../apps/util.c $B/print/pcl.o $B/print/ps.o \
+    $B/print/dotmatrx.o -L$B -lgui32
 # Programme der 6.x mit Fenster; ihre Texte sind ANSI. Der Pfad ../build der Quellen
 # fuehrt nach $B/build
 mkdir -p $B/build/icons $B/inc
 python3 ../tools/mkcards.py $B/build/icons/cards.h
-WINAPPS="calc sol charmap calendar taskmgr write terminal control ctldesk atsaver"
+WINAPPS="calc sol charmap calendar taskmgr write terminal control printman ctldesk atsaver"
 for t in $WINAPPS; do
     case $t in calc) u=;; *) u="../apps/acc.c ../apps/util.c";; esac
     case $t in taskmgr) u="$u fapi/policy.c";; esac
@@ -194,7 +212,7 @@ cc7() {                                         # Quellen -> Objekte, Namen in R
     done
 }
 cc7 main selftest testsched cons fb print pmem kmem timer sched wait kobj pipe port vm proc syscall \
-    cache blk fat iso9660 ufs file utf random drivers/kbd drivers/floppy drivers/ide drivers/dma drivers/serial \
+    cache blk fat iso9660 ufs file utf random drivers/kbd drivers/floppy drivers/ide drivers/dma drivers/serial drivers/parport \
     x86/cpu x86/acpi x86/irq x86/paging x86/user
 O="$O$R"
 grp() { local n=$1; shift; cc7 "$@"; ${P}ld -r $R -o $B/grp_$n.o; O="$O $B/grp_$n.o"; }
@@ -265,7 +283,7 @@ mcopy $B/dhcp.elf c:DOS/DHCP.EXE
 awk '/^##/ || /^-----BEGIN/ {i=1} i {print} /^-----END/ || /^##/ {i=0}' ../certs/cacert.pem | \
     mcopy - c:DOS/SYSTEM/CACERT.PEM
 sed 's/$/\r/' GUI.CMD | mcopy - c:DOS/GUI.CMD
-for t in $TOOLS display progman winfile notepad term clock $WINAPPS wintest ctltest; do
+for t in $TOOLS display progman winfile notepad term clock print $WINAPPS wintest ctltest prntest; do
     mcopy $B/$t.elf c:DOS/$(echo $t | tr a-z A-Z).EXE
 done
 mren c:DOS/ATSAVER.EXE c:DOS/ATSAVER.SCR
@@ -282,7 +300,7 @@ CD=$B/atdos7-cd.iso
 rm -rf $CD $B/cd $B/efi.img
 mkdir $B/cd
 mcopy -s -n c:/ $B/cd/
-rm $B/cd/{HALLO,PTEST,DOS/WINTEST,DOS/CTLTEST}.EXE
+rm $B/cd/{HALLO,PTEST,DOS/WINTEST,DOS/CTLTEST,DOS/PRNTEST}.EXE
 if [ -f $EFI ]; then
     mformat -i $B/efi.img -C -f 720 ::
     mmd -i $B/efi.img ::EFI ::EFI/BOOT

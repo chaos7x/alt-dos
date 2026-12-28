@@ -64,9 +64,24 @@ static void pq_init(void)
     pq_sysfile(spdir, "SPOOL\\");
 }
 
+/* Schreibt gerade ein anderer daran (FAPI_ERR_INUSE), kurz warten: sonst saehe
+   die Schlange leer aus und der laufende Druck braeche ab, oder ein Auftrag
+   ginge verloren */
+static unsigned open_q(int create)
+{
+    unsigned h, i;
+    for (i = 0; i < 100; i++) {
+        h = create ? DosCreate(qpath) : DosOpen(qpath);
+        if (h != FAPI_ERR_INUSE)
+            break;
+        DosSleep(20);
+    }
+    return h;
+}
+
 static unsigned read_q(void)
 {
-    unsigned h = DosOpen(qpath), n = 0;
+    unsigned h = open_q(0), n = 0;
     if (!FAPI_FAILED(h)) {
         n = DosRead(h, q, QMAX);
         if (FAPI_FAILED(n))
@@ -79,12 +94,13 @@ static unsigned read_q(void)
 
 static void write_q(unsigned n)
 {
-    unsigned h;
+    unsigned h, i;
     if (!n) {
-        DosDelete(qpath);
+        for (i = 0; i < 100 && DosDelete(qpath) == FAPI_ERR_INUSE; i++)
+            DosSleep(20);
         return;
     }
-    h = DosCreate(qpath);
+    h = open_q(1);
     if (!FAPI_FAILED(h)) {
         DosWrite(h, q, n);
         DosClose(h);

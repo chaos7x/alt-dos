@@ -64,6 +64,10 @@ void kobj_put(struct kobj *k)
         serial_close(k);
         return;
     }
+    if (last && k->kind == KO_PARALLEL) {
+        parport_close(k);
+        return;
+    }
     if (last && k->kind == KO_FILE)
         file_close(((struct file *)k)->vn, ((struct file *)k)->flags);
     if (last)

@@ -106,6 +106,7 @@ Befehlszeile. Neues nur hinten.
 | `drivers/vnet.c`, `rtl8139.c`, `e100.c` | Netzkarten: VirtIO, Realtek RTL8139, Intel PRO/100 |
 | `../drivers/chip/` | Kartenkerne, gemeinsam mit 5.x und 6.x |
 | `fapi/` | FAPI32: `fapi32.h` und die Bibliothek `libfapi32.a` |
+| `print/`, `drivers/parport.c`, `include/page.h` | Drucken: Einstellungen, Seitendatei, Bild daraus; LPT1 bis LPT3 (siehe „Drucken“) |
 | `gui/`, `mkres.py` | Fenster für Programme der FAPI32 (`Gui...` wie in der 6.x), Bibliothek `libgui32.a` |
 | `winfile/` | Datei-Manager von Microsoft (MIT) |
 | `fmt/` | `FORMAT.EXE` mit dem Formatierkern für FAT (`mkfat.c`); `host.c` macht daraus ein Programm für den Baurechner |
@@ -1176,8 +1177,7 @@ als drei Sekunden. Vom Tastendruck bis zum fertigen Bild, 86Box, 1024×768 mit 1
 | Editor: Buchstabe | 0,04 s | 0,02 s |
 | Editor: einfügen | 0,08 s | 0,06 s |
 
-**Grenzen:** keine festen Zuordnungen von Endungen, kein Umbruch und kein Drucken
-im Editor.
+**Grenzen:** keine festen Zuordnungen von Endungen, kein Umbruch im Editor.
 
 ## Rechner, Solitär, Zeichentabelle, Kalender, Task-Manager
 
@@ -1208,8 +1208,8 @@ Davon ist die Fensterbibliothek in jedem Programm einzeln enthalten; gemeinsam b
 können sie sie erst mit ladbaren Bibliotheken. Auf dem 486DX/33 (86Box) braucht der
 Task-Manager 5 % der Rechenzeit, wenn er jede Sekunde neu liest.
 
-**Grenzen:** keine Hilfe und kein Drucken (beides fehlt der 7.x noch; die Menüpunkte
-melden es oder tun nichts). Die Uhr und der Editor bleiben die eigenen der 7.x, sie
+**Grenzen:** keine Hilfe (sie fehlt der 7.x noch; die Menüpunkte melden es oder tun
+nichts). Die Uhr und der Editor bleiben die eigenen der 7.x, sie
 brauchen weniger Speicher. `SYSINFO` wartet auf Kernelabfragen für Treiber und Geräte.
 
 ## Schreibprogramm, Terminal, Schriften
@@ -1253,7 +1253,7 @@ Der Programm-Manager führt beide in „Zubehör“; Datei/Ausführen und der Da
 Leitung. Dabei fiel ein Hänger auf, den QEMU nicht zeigt: Wer nachlegte, während der
 Baustein noch sendete, wartete auf einen Interrupt, der nicht eingeschaltet war.
 
-**Grenzen:** kein Drucken und keine Hilfe; ein Dokument kann höchstens 240 Zeichen-
+**Grenzen:** keine Hilfe; ein Dokument kann höchstens 240 Zeichen-
 und 100 Absatzformate haben (wie in der 6.x). Keine USB-Adapter für COM5 aufwärts und
 keine PCI-Karten mit seriellen Anschlüssen. Ob ein Anschluss mit einem Modem an echter
 Hardware geht, ist nicht geprüft.
@@ -1298,10 +1298,52 @@ Hardware geht, ist nicht geprüft.
 | Desktop, Schriftarten | 164 bis 176 |
 | Dienst (vorher 68 bis 72) | 80 bis 84 |
 
-**Grenzen:** Die Seiten Anzeige, Klang, Drucker, Cursor, System, Netzwerk, Konsole, Dienste,
+**Grenzen:** Die Seiten Anzeige, Klang, Cursor, System, Netzwerk, Konsole, Dienste,
 Geräte und MIDI der 6.x fehlen, ebenso Module (`.CPL`); im Desktop der Abstand der Symbole
 und das Raster. Hintergrundbilder nur als ungepacktes BMP mit 1, 4, 8 oder 24 Bit. Das Kennwort
 des Schoners schützt nur die Oberfläche: Mit `Alt+Esc` kommt man in die Textsitzungen.
+
+## Drucken
+
+28.12.2026: Schreibprogramm, Editor, Terminal und Kalender drucken. Druckmodule (`pdr/`),
+Warteschlange (`PRINT.EXE`), Druck-Manager und die Seite „Drucker“ der Systemsteuerung
+kommen aus denselben Quellen wie in der 6.x; sieben Drucker sind dabei (Laser, Farbe,
+PostScript, Epson und IBM mit 24 und 9 Nadeln).
+
+Der Weg einer Seite:
+
+1. **Das Programm rastert nicht.** Es schreibt in eine *Seitendatei* (`include/page.h`), was
+   wo auf dem Blatt steht: Text mit Schrift, Flächen, Linien, Bilder. Das tut die
+   Bibliothek: `GuiCreateDC`, `GuiStartDoc` und so weiter wie in der 6.x, für reinen Text
+   `prn_text` (`print/page.c`). Die Datei liegt in `\DOS\SYSTEM\SPOOL`.
+2. **`PRINT.EXE` druckt im Hintergrund.** Es macht aus der Seitendatei Streifen von 128 Zeilen
+   (`print/render.c`), gibt sie dem Druckmodul und schickt dessen Ausgabe an den
+   Anschluss. Farben werden gerastert, Querseiten gedreht, wo der Drucker es nicht kann.
+3. **Der Anschluss ist nur ein Name.** `LPT1` bis `LPT3` öffnet `DosCreate` als `NKO_PARALLEL`
+   (`drivers/parport.c`), `FILE:` schreibt nach `\DOS\DRUCK.PRN`.
+
+**Für später:** Ein Drucker an USB oder im Netz ist ein weiterer Name neben LPT1. Zu ändern
+sind dann die Liste der Anschlüsse in der Systemsteuerung und die Stelle, die den Namen öffnet
+(`lib_com_open`); Programme, Seitendatei und Druckmodule bleiben, wie sie sind.
+
+- **Einstellungen** stehen wie in der 6.x in der WIN.INI (Drucker, Anschluss, Papier, Lage,
+  Auflösung, Farbe). Die Liste der Drucker entsteht beim Bauen aus den Modulen
+  (`print/mkprn.c`).
+- **Fehlt der Anschluss,** sagt es das Programm gleich beim Drucken. Nimmt der Drucker
+  nichts an (aus, kein Papier), wartet PRINT, und der Druck-Manager zeigt
+  „[Drucker antwortet nicht]“.
+- **Dateien gehören dem, der schreibt:** Zwei Programme konnten dieselbe Datei zugleich zum
+  Schreiben öffnen; dadurch druckten zwei PRINT gleichzeitig. `NKF_ALONE` bei `NK_OPEN`
+  weist das jetzt ab, FAPI32 setzt es immer (Regel der 6.x). Dazu wartet `apps/printq.h`
+  kurz, wenn ein anderer gerade an der Warteschlange schreibt, statt sie für leer zu
+  halten; das gilt auch für die 16-Bit-Fassung.
+- **Kosten:** nichts, solange nicht gedruckt wird. PRINT belegt rund 70 KB, wenn der Drucker
+  angehalten ist, und rund 270 KB, während es eine Seite berechnet, dann wieder nichts
+  (gemessen mit 4 MB). Seitendatei: wenige KB, Bilder in ihrer eigenen Größe.
+
+**Grenzen:** kein Drucken aus der Textoberfläche außer mit `PRINT` und `COPY … LPT1`; kein
+Auswahldialog je Auftrag, es gilt der Standarddrucker. Ohne Interrupt: PRINT fragt den Drucker
+ab und schläft dazwischen. Keine EPP-/ECP-Betriebsarten, keine Rückmeldung vom Drucker.
 
 ## Fenster für Programme der FAPI32
 
@@ -1331,7 +1373,7 @@ zu werden. Benutzt wird es über `gui/atgui.h` und `libgui32.a`.
   gezeichnet wurde: Der Dienst hat kein Bild, das er zurückholen könnte.
 - **Schriften:** ohne weiteres Zutun die des Dienstes; TrueType in jeder Größe über
   `GuiFontList` und `GuiChooseFont` (oben, „Schreibprogramm, Terminal, Schriften“).
-- **Nicht dabei:** Rahmen mit XOR, andere Mauszeiger als der Pfeil, Drucken, Hilfe.
+- **Nicht dabei:** Rahmen mit XOR, andere Mauszeiger als der Pfeil, Hilfe.
 - `CTLTEST` zeigt alle Bedienelemente und dient der Prüfung.
 
 ## Kosten
@@ -1834,8 +1876,17 @@ Dabei gefunden: Der Prüfkern ohne Plattentreiber (`TEST=PROC`) stürzte etwa ei
 40 Läufen ab, weil ein Zufallsaufruf eine nie angelegte Sperre traf (`MUTEX_INIT`); der
 ausgelieferte Kernel legt sie beim Start an. Danach 100 Läufe ohne Fehler.
 
+**Drucken** (28.12.2026): `printtest.py` druckt eine Prüfseite auf allen sieben Druckern,
+hoch und quer, liest PCL, PostScript (Ghostscript) und die Nadeldaten zurück und vergleicht
+Lage und Farben; dann zwei Aufträge aus dem Editor, einen davon im Druck-Manager gelöscht,
+beim anderen jede Zeile gezählt. QEMU: 486 mit 4 MB, 32 MB, UEFI. Von Hand dazu
+Schreibprogramm (vier Seiten mit Bildern), Terminal, Kalender, `FILE:` und ein Rechner ohne
+Druckeranschluss. 86Box: 486SP3C mit Epson-Nadeldrucker und P3B-F mit PostScript-Drucker,
+beide Seiten wie in QEMU. Nicht geprüft: echte Hardware und echte Drucker.
+
 ## Nächste Schritte (Vorschlag)
 
-1. Weitere Programme der Oberfläche der 6.x (Klang, SYSINFO), Hilfe, Drucken.
+1. Weitere Programme der Oberfläche der 6.x (Klang, SYSINFO), Hilfe. Drucker an
+   USB (`USBPRINT`) und im Netz (Port 9100, LPR) nach der 6.9.
 2. Weitere Grafikkarten; Sektoren zu 4 KB.
 3. CFDISK, für Platten, die andere Systeme mit GPT angelegt haben.

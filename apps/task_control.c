@@ -32,7 +32,7 @@
 #include "country.h"
 
 #ifdef FAPI32                           /* 7.x: was es dort schon gibt    */
-#define NAPP    8
+#define NAPP    9
 #elif defined(CPU386)
 #define NAPP    18
 #else
@@ -57,7 +57,7 @@ static BYTE tpl[2200];
 #ifdef FAPI32
 static const char *const app_name[NAPP] = {
     "Farben", "Maus", "Tastatur", "Datum/Uhrzeit", "L\xE4ndereinst.", "Schriftarten",
-    "Desktop", "Anschl\xFCsse" };
+    "Desktop", "Anschl\xFCsse", "Drucker" };
 static const char *const app_info[NAPP] = {
     "\xC4ndert die Farben, speichert eigene Schemata.",
     "Stellt Geschwindigkeit und Tasten der Maus ein.",
@@ -66,7 +66,8 @@ static const char *const app_info[NAPP] = {
     "L\xE4ndereinstellungen: Datum, Zeit, Zahlen, W\xE4hrung.",
     "Zeigt, l\xE4" "dt und entfernt Schriftarten.",
     "Hintergrundbild, Muster, Bildschirmschoner.",
-    "Stellt die seriellen Anschl\xFCsse ein." };
+    "Stellt die seriellen Anschl\xFCsse ein.",
+    "W\xE4hlt Standarddrucker, Anschluss und Papier." };
 #else
 static const char *const app_name[NAPP] = {
     "Farben", "Anzeige", "Maus\0", "Tastatur", "Datum/Uhrzeit",
@@ -742,7 +743,7 @@ static void a_klang(void)
 
 #endif
 #include "ctl_win.c"                     /* Farben, Land, Anschluesse */
-#ifndef FAPI32                          /* noch keine Modi, keine Drucker */
+#ifndef FAPI32                          /* noch keine Modi                */
 
 /* ---- Anzeige ------------------------------------------------------------ */
 /* Aufloesung und Farbtiefe wie "Eigenschaften von Anzeige" bei Windows 98:
@@ -1197,22 +1198,32 @@ static void a_anz(void)
     GuiDialogBox(tpl, d.n, hmain, d_anz, 0);
 }
 
+#endif
 /* ---- Drucker ----------------------------------------------------------- */
 /* wie "Drucker" der Systemsteuerung von Windows 3.1, fuer die eingebauten
    Drucker der GUI: Standarddrucker und Anschluss je Drucker */
+#ifdef FAPI32                           /* die Liste kommt aus den Modulen */
+#include "../kernel7/print/prn.h"
+#define NPRN        ((short)prn_ndev)
+#define prn_name(i) prn_devs[i].name
+#define MAXPRN 16
+#else
 #define NPRN 7
-static const char *const prn_name[NPRN] = { "AT-DOS Laserdrucker", "AT-DOS Farbdrucker",
+#define MAXPRN NPRN
+#define prn_name(i) prn_nm[i]
+static const char *const prn_nm[NPRN] = { "AT-DOS Laserdrucker", "AT-DOS Farbdrucker",
                                             "AT-DOS PostScript-Drucker",
                                             "AT-DOS Epson 24 Nadeln", "AT-DOS Epson 9 Nadeln",
                                             "AT-DOS IBM 24 Nadeln", "AT-DOS IBM 9 Nadeln" };
+#endif
 #define NPORT 6
 static const char *const prn_ports[NPORT] = { "LPT1:", "LPT2:", "LPT3:", "COM1:", "COM2:", "FILE:" };
-static char pr_port[NPRN][8];
+static char pr_port[MAXPRN][8];
 static short pr_def, pr_spool;
 
 static void pr_text(short i)
 {
-    scpy(line, prn_name[i], sizeof(line));
+    scpy(line, prn_name(i), sizeof(line));
     scat(line, " an ");
     scat(line, pr_port[i]);
 }
@@ -1229,6 +1240,66 @@ static void pr_selport(HWND h, short i)
             upc(pr_port[i][2]) == prn_ports[k][2] && pr_port[i][3] == prn_ports[k][3])
             GuiSendDlgItemMessage(h, 12, CB_SETCURSEL, k, 0);
 }
+#ifdef FAPI32
+/* Papier, Lage, Aufloesung: [Name,LPT1] in WIN.INI, wie in der 6.x der Dialog des
+   Treibers */
+static struct prn_set pr_s;
+static long d_einr(HWND h, WORD m, WORD wp, DWORD lp)
+{
+    unsigned i, id;
+    char *p;
+    if (m == WM_INITDIALOG) {
+        for (i = 0; (p = (char *)prn_paper(pr_s.d, i, &id)) != 0; i++) {
+            GuiSendMessageStr(GuiGetDlgItem(h, 20), CB_ADDSTRING, 0, p);
+            if (id == pr_s.paper)
+                GuiSendDlgItemMessage(h, 20, CB_SETCURSEL, i, 0);
+        }
+        for (i = 0; pr_s.d->res[i]; i++) {
+            num(line, pr_s.d->res[i]);
+            scat(line, " Punkte je Zoll");
+            GuiSendMessageStr(GuiGetDlgItem(h, 21), CB_ADDSTRING, 0, line);
+            if (pr_s.d->res[i] == pr_s.dpi)
+                GuiSendDlgItemMessage(h, 21, CB_SETCURSEL, i, 0);
+        }
+        GuiCheckDlgButton(h, 21 + pr_s.orient, 1);
+        GuiCheckDlgButton(h, 24, pr_s.color);
+        GuiEnableWindow(GuiGetDlgItem(h, 24), (pr_s.d->caps & PDC_COLOROPT) != 0);
+        return 1;
+    }
+    (void)lp;
+    if (m != WM_COMMAND || (wp != IDOK && wp != IDCANCEL))
+        return 0;
+    if (wp == IDOK) {
+        prn_paper(pr_s.d, (unsigned)GuiSendDlgItemMessage(h, 20, CB_GETCURSEL, 0, 0), &pr_s.paper);
+        pr_s.dpi = pr_s.d->res[GuiSendDlgItemMessage(h, 21, CB_GETCURSEL, 0, 0)];
+        pr_s.orient = GuiIsDlgButtonChecked(h, 23) ? 2 : 1;
+        pr_s.color = GuiIsDlgButtonChecked(h, 24) != 0;
+        prn_geom(&pr_s);
+        prn_save(&pr_s);
+    }
+    GuiEndDialog(h, wp);
+    return 1;
+}
+static void a_einr(HWND h, short i)
+{
+    static BYTE t[900];                 /* tpl gehoert dem Dialog davor   */
+    struct dlgb d;
+    prn_load(&pr_s, prn_name(i));
+    scpy(pr_s.port, pr_port[i], sizeof(pr_s.port));
+    prn_opts(&pr_s);
+    DlgBegin(&d, t, sizeof(t), WS_POPUP | WS_CAPTION | WS_SYSMENU, -1, -1, 190, 118, prn_name(i));
+    DlgItem(&d, 8, 10, 50, 10, 0xFFFF, SS_LEFT, "STATIC", "&Papier:");
+    DlgItem(&d, 60, 8, 122, 60, 20, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP, "COMBOBOX", "");
+    DlgItem(&d, 8, 28, 50, 10, 0xFFFF, SS_LEFT, "STATIC", "&Aufl\xF6sung:");
+    DlgItem(&d, 60, 26, 122, 60, 21, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP, "COMBOBOX", "");
+    DlgItem(&d, 8, 46, 50, 10, 0xFFFF, SS_LEFT, "STATIC", "Lage:");
+    DlgItem(&d, 60, 45, 60, 12, 22, BS_AUTORADIOBUTTON | WS_TABSTOP | WS_GROUP, "BUTTON", "&Hochformat");
+    DlgItem(&d, 122, 45, 60, 12, 23, BS_AUTORADIOBUTTON, "BUTTON", "&Querformat");
+    DlgItem(&d, 60, 64, 100, 12, 24, BS_AUTOCHECKBOX | WS_TABSTOP | WS_GROUP, "BUTTON", "&Farbig drucken");
+    okcancel(&d, 94, 190);
+    GuiDialogBox(t, d.n, h, d_einr, 0);
+}
+#endif
 static long d_druck(HWND h, WORD m, WORD wp, DWORD lp)
 {
     short i, k;
@@ -1242,7 +1313,9 @@ static long d_druck(HWND h, WORD m, WORD wp, DWORD lp)
         GuiSendDlgItemMessage(h, 11, LB_SETCURSEL, pr_def, 0);
         pr_selport(h, pr_def);
         pr_showdef(h);
+#ifndef FAPI32
         GuiCheckDlgButton(h, 14, pr_spool);
+#endif
         return 1;
     }
     if (m != WM_COMMAND)
@@ -1270,6 +1343,12 @@ static long d_druck(HWND h, WORD m, WORD wp, DWORD lp)
         pr_showdef(h);
         return 1;
     }
+#ifdef FAPI32
+    if (wp == 14 && i >= 0) {
+        a_einr(h, i);
+        return 1;
+    }
+#endif
     if (wp == IDOK || wp == IDCANCEL) {
         if (wp == IDOK)
             pr_spool = GuiIsDlgButtonChecked(h, 14) != 0;
@@ -1286,13 +1365,13 @@ static void a_druck(void)
                   tmp, sizeof(tmp));
     pr_def = 0;
     for (i = 0; i < NPRN; i++) {
-        for (k = 0; prn_name[i][k] && upc(prn_name[i][k]) == upc(tmp[k]); k++)
+        for (k = 0; prn_name(i)[k] && upc(prn_name(i)[k]) == upc(tmp[k]); k++)
             ;
-        if (!prn_name[i][k] && tmp[k] == ',')
+        if (!prn_name(i)[k] && tmp[k] == ',')
             pr_def = i;
     }
     for (i = 0; i < NPRN; i++) {                /* "ATPCL,LPT1:"          */
-        GuiGetProfile("WIN.INI", "devices", prn_name[i], "ATPCL,LPT1:", tmp, sizeof(tmp));
+        GuiGetProfile("WIN.INI", "devices", prn_name(i), "ATPCL,LPT1:", tmp, sizeof(tmp));
         for (k = 0; tmp[k] && tmp[k] != ','; k++)
             ;
         scpy(pr_port[i], tmp[k] && tmp[k + 1] ? tmp + k + 1 : "LPT1:", sizeof(pr_port[i]));
@@ -1311,26 +1390,31 @@ static void a_druck(void)
             "COMBOBOX", "");
     DlgItem(&d, 124, 105, 88, 14, 13, BS_PUSHBUTTON | WS_TABSTOP, "BUTTON",
             "Als &Standarddrucker");
+#ifdef FAPI32                           /* die 7.x druckt immer nebenher  */
+    DlgItem(&d, 124, 123, 88, 14, 14, BS_PUSHBUTTON | WS_TABSTOP, "BUTTON", "&Einrichten...");
+#else
     DlgItem(&d, 8, 126, 204, 12, 14, BS_AUTOCHECKBOX | WS_TABSTOP, "BUTTON",
             "&Druck-Manager verwenden (Spooler)");
+#endif
     okcancel(&d, 150, 220);
     if (GuiDialogBox(tpl, d.n, hmain, d_druck, 0) != IDOK)
         return;
     for (i = 0; i < NPRN; i++) {
         scpy(line, "ATPCL,", sizeof(line));
         scat(line, pr_port[i]);
-        GuiWriteProfile("WIN.INI", "devices", prn_name[i], line);
+        GuiWriteProfile("WIN.INI", "devices", prn_name(i), line);
         scat(line, ",15,45");
-        GuiWriteProfile("WIN.INI", "PrinterPorts", prn_name[i], line);
+        GuiWriteProfile("WIN.INI", "PrinterPorts", prn_name(i), line);
     }
-    scpy(line, prn_name[pr_def], sizeof(line));
+    scpy(line, prn_name(pr_def), sizeof(line));
     scat(line, ",ATPCL,");
     scat(line, pr_port[pr_def]);
     GuiWriteProfile("WIN.INI", "windows", "device", line);
+#ifndef FAPI32
     GuiWriteProfile("WIN.INI", "windows", "Spooler", pr_spool ? "yes" : "no");
+#endif
 }
 
-#endif
 /* ---- Hauptfenster ------------------------------------------------------- */
 static void run_app(const char *cmd)            /* Bereich als eigenes Programm */
 {
@@ -1350,7 +1434,7 @@ static const struct { char name[2], info[2]; HICON ico; } cx[1];
 static void open_app(short i)
 {
     static void (*const f[NAPP])(void) = { a_farben, a_maus, a_tast, a_zeit, a_land, 0, 0,
-                                           a_port };
+                                           a_port, a_druck };
     if (f[i])
         f[i]();
     else
@@ -1608,6 +1692,13 @@ void main(void)
     GuiShowWindow(hmain, SW_SHOWNORMAL);
     GuiUpdateWindow(hmain);
     cpl_show(hmain);
+#ifdef FAPI32                           /* CONTROL DRUCKER, aus dem Editor */
+    DosGetArgs(line);
+    for (i = 0; line[i] == ' '; i++)
+        ;
+    if (upc(line[i]) == 'D' && upc(line[i + 1]) == 'R')
+        GuiPostMessage(hmain, WM_COMMAND, ID_ITEM + 8, 0);
+#endif
     GuiRun();
     GuiTerm();
     DosExit(0);

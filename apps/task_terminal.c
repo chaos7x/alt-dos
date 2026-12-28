@@ -61,6 +61,7 @@ static void hist_add(void);
 #define ID_CONN  60
 #define ID_RECON 61
 #define ID_DISC  62
+#define ID_PRINT 63
 #define INI "TERMINAL.INI"
 
 /* ---- Einstellungen ------------------------------------------------------- */
@@ -1641,6 +1642,41 @@ static void copy(void)
     DosFreeSeg(seg);
 }
 
+#ifdef FAPI32                           /* 7.x: Auswahl oder alles drucken */
+#include "../kernel7/print/prn.h"
+static short pr_y, pr_e;
+static int pr_next(char *b, int max)
+{
+    VTCELL __far *p;
+    short x, n;
+    if (pr_y > pr_e)
+        return -1;
+    p = lineptr(pr_y++);
+    for (n = 80; n && ((BYTE)p[n - 1] == ' ' || !(BYTE)p[n - 1]); n--)
+        ;
+    n = n < max ? n : max;
+    for (x = 0; x < n; x++)
+        b[x] = (BYTE)p[x] ? (char)p[x] : ' ';
+    return n;
+}
+static void print(void)
+{
+    VTCELL __far *p;
+    short x;
+    pr_y = sel ? (sy0 < sy1 ? sy0 : sy1) : 0;
+    pr_e = sel ? (sy0 < sy1 ? sy1 : sy0) : total() - 1;
+    for (; pr_e > pr_y; pr_e--) {       /* leere am Ende nicht            */
+        p = lineptr(pr_e);
+        for (x = 0; x < 80 && ((BYTE)p[x] == ' ' || !(BYTE)p[x]); x++)
+            ;
+        if (x < 80)
+            break;
+    }
+    if (!prn_text(NET && cf.host[0] ? cf.host : "Terminal", 0, pr_next))
+        err("Drucken geht nicht: Kein Drucker am Anschluss oder kein Platz auf der Platte.");
+}
+#endif
+
 static BYTE to_line(BYTE a)             /* ANSI-Zeichen -> Gegenseite, in vt_kb */
 {
     static char s[2], o[2];
@@ -1847,6 +1883,9 @@ static void command(WORD id)
         break;
     case ID_SAVE: save_file(0); break;
     case ID_SAVEAS: save_file(1); break;
+#ifdef FAPI32
+    case ID_PRINT: print(); break;
+#endif
     case ID_EXIT: GuiPostMessage(hmain, WM_CLOSE, 0, 0); break;
     case ID_COPY: copy(); break;
     case ID_PASTE: bottom(); paste(); break;
@@ -2075,6 +2114,9 @@ void main(void)
     MI(m, ID_OPEN, "&\xD6" "ffnen...");
     MI(m, ID_SAVE, "&Speichern");
     MI(m, ID_SAVEAS, "Speichern unte&r...");
+#ifdef FAPI32
+    MI(m, ID_PRINT, "&Drucken");
+#endif
     MS(m);
     MI(m, ID_EXIT, "&Beenden");
     m = medit = popup(mb, "&Bearbeiten");

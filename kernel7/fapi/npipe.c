@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later WITH eCos-exception-2.0
- * AT-DOS 7.x - FAPI32: Named Pipes und serielle Anschluesse
+ * AT-DOS 7.x - FAPI32: Named Pipes und Anschluesse
  *
  * Eine Named Pipe ist ein Dienst des Kernels (NK_PORT) unter ihrem Namen; mit
  * dem Kunden kommen zwei Pipes. Fuer das Programm bleibt es ein Handle: beim
@@ -22,7 +22,7 @@ static struct np {
     uint8_t len;
     char name[NK_PORTNAME];
 } np[NNP];
-static struct { unsigned h; uint8_t retry; } com[NCOM];
+static struct { unsigned h; uint8_t retry; } com[NCOM + 1];     /* zuletzt: Drucker */
 
 static struct np *np_of(unsigned h)
 {
@@ -225,12 +225,37 @@ int32_t DosWaitHandle(unsigned h)
     return p && p->r >= 0 ? p->r : (int32_t)h;
 }
 
+/* --- LPTn, PRN = LPT1 --- */
+
+static int lib_lpt(const char *name, unsigned *h)
+{
+    unsigned c = (unsigned)lib_up(name[0]) << 16 | (unsigned)lib_up(name[1]) << 8;
+    unsigned at = 3, n = 0;
+    int32_t r;
+    if (!name[0] || !name[1])
+        return 0;
+    c |= (unsigned)lib_up(name[2]);
+    if (c == ('L' << 16 | 'P' << 8 | 'T') && name[3] >= '1' && name[3] <= '9')
+        n = (unsigned)(name[at++] - '1');
+    else if (c != ('P' << 16 | 'R' << 8 | 'N'))
+        return 0;
+    if (name[at] && (name[at] != ':' || name[at + 1]))
+        return 0;
+    r = nk2(NK_CREATE, NKO_PARALLEL, n);
+    *h = r == NK_E_NOTFOUND ? FAPI_ERR_NODRIVE : lib_made(r, LIBH_COM);
+    if (r >= 0)
+        com[NCOM].h = *h;
+    return 1;
+}
+
 /* --- COMn --- */
 
 int lib_com_open(const char *name, unsigned *h)
 {
     unsigned i = 3, n;
     int32_t r;
+    if (lib_lpt(name, h))
+        return 1;
     if (lib_up(name[0]) != 'C' || lib_up(name[1]) != 'O' ||
         lib_up(name[2]) != 'M' || name[3] < '1' || name[3] > '9' ||
         (name[4] && (name[4] != ':' || name[5])))
@@ -291,7 +316,7 @@ static unsigned com_io(unsigned h, const void *buf, unsigned n, int out)
 {
     unsigned i, done = 0, t = 0;
     int32_t r;
-    for (i = 0; i < NCOM - 1 && com[i].h != h; i++)
+    for (i = 0; i < NCOM && com[i].h != h; i++)
         ;
     for (;;) {
         if (!out && !(com[i].retry & 2)) {
@@ -333,7 +358,7 @@ void lib_dev_close(unsigned h)
         np_drop(p);
         p->h = 0;
     }
-    for (i = 0; i < NCOM; i++)
+    for (i = 0; i <= NCOM; i++)
         if (com[i].h == h)
             com[i].h = 0;
 }

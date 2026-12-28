@@ -48,11 +48,18 @@ static char line[200], dv[8], fl[FAPI_PATHLEN], ti[64], tmp[FAPI_PATHLEN];
 static struct fapi_dirent de;
 
 /* eingebaute Drucker der Oberflaeche (print.c) */
+#ifdef FAPI32                           /* die Liste kommt aus den Modulen */
+#include "../kernel7/print/prn.h"
+#define NPRN        ((short)prn_ndev)
+#define prn_name(i) prn_devs[i].name
+#else
 #define NPRN 7
-static const char *const prn_name[NPRN] = { "AT-DOS Laserdrucker", "AT-DOS Farbdrucker",
+#define prn_name(i) prn_nm[i]
+static const char *const prn_nm[NPRN] = { "AT-DOS Laserdrucker", "AT-DOS Farbdrucker",
                                          "AT-DOS PostScript-Drucker",
                                          "AT-DOS Epson 24 Nadeln", "AT-DOS Epson 9 Nadeln",
                                          "AT-DOS IBM 24 Nadeln", "AT-DOS IBM 9 Nadeln" };
+#endif
 
 static short port_no(const char *d)
 {
@@ -96,6 +103,21 @@ static int on_port(const char *v, short p)
     return !ports[p][j] && (v[j] == ':' || !v[j]);
 }
 
+/* Standarddrucker: "Name,Treiber,LPT1:" */
+static void default_of(char *pv, unsigned max)
+{
+    GuiGetProfile("WIN.INI", "windows", "device", "", pv, max);
+#ifdef FAPI32                           /* es gibt immer einen            */
+    if (!pv[0]) {
+        struct prn_set s;
+        prn_load(&s, 0);
+        scopy(pv, s.d->name, max);
+        scat(pv, ",ATPCL,", max);
+        scat(pv, s.port, max);
+    }
+#endif
+}
+
 /* Kopfzeile: "AT-DOS PostScript-Drucker an LPT1: (Standard)  [Druckt]".
  * Wie der Druck-Manager von Windows 3.1 zuerst der Standarddrucker
  * ([windows] device=Name,Treiber,Anschluss), wenn er an diesem Anschluss
@@ -105,7 +127,7 @@ static void head_text(short p, short state)
     static char pv[80];
     short i, k, n;
     line[0] = 0;
-    GuiGetProfile("WIN.INI", "windows", "device", "", pv, sizeof(pv));
+    default_of(pv, sizeof(pv));
     for (k = 0, n = 0; pv[k] && n < 2; k++)
         if (pv[k] == ',')
             n++;
@@ -119,11 +141,11 @@ static void head_text(short p, short state)
         scat(line, ":  (Standard)", sizeof(line));
     }
     for (i = 0; i < NPRN && !line[0]; i++) {
-        GuiGetProfile("WIN.INI", "devices", prn_name[i], "", pv, sizeof(pv));
+        GuiGetProfile("WIN.INI", "devices", prn_name(i), "", pv, sizeof(pv));
         for (k = 0; pv[k] && pv[k] != ','; k++)
             ;
         if (pv[k] == ',' && on_port(pv + k + 1, p)) {
-            scopy(line, prn_name[i], sizeof(line));
+            scopy(line, prn_name(i), sizeof(line));
             scat(line, " an ", sizeof(line));
             scat(line, ports[p], sizeof(line));
             scat(line, ":", sizeof(line));
@@ -134,13 +156,14 @@ static void head_text(short p, short state)
         scat(line, ports[p], sizeof(line));
         scat(line, ":", sizeof(line));
     }
-    scat(line, state == 1 ? "  [Druckt]" : state == 2 ? "  [Angehalten]" : "  [Bereit]",
+    scat(line, state == 1 ? "  [Druckt]" : state == 3 ? "  [Drucker antwortet nicht]" : state == 2 ? "  [Angehalten]" : "  [Bereit]",
          sizeof(line));
 }
 
 /* laufender Auftrag laut PRINT.STA: Zeile und Bytes */
 static unsigned long sta_done;
 static const char *sta_line;
+static char sta_stuck;                  /* 7.x: PRINT wartet auf den Drucker */
 static void read_sta(void)
 {
     unsigned h = DosOpen(spath), n = 0, i;
@@ -159,6 +182,7 @@ static void read_sta(void)
         i++;
     if (sta[i] && !FAPI_FAILED(h))
         sta_line = sta + i;
+    sta_stuck = n > 3 && sta[n - 1] == '!' && sta[n - 2] == '\n';
 }
 
 /* ist diese Zeile der Schlange (q + s) die laufende? */
@@ -199,7 +223,7 @@ static void def_port(void)
 {
     static char pv[80];
     short k, n, j;
-    GuiGetProfile("WIN.INI", "windows", "device", "", pv, sizeof(pv));
+    default_of(pv, sizeof(pv));
     for (k = 0, n = 0; pv[k] && n < 2; k++)
         if (pv[k] == ',')
             n++;
@@ -279,7 +303,7 @@ static void rebuild(void)
             nrow++;
         }
         cnt[p] = n;
-        head_text(p, pq_held(ports[p]) ? 2 : run[p] ? 1 : 0);
+        head_text(p, pq_held(ports[p]) ? 2 : run[p] ? sta_stuck ? 3 : 1 : 0);
         GuiSendMessage(hlist, LB_DELETESTRING, hrow, 0);
         GuiSendMessageStr(hlist, LB_INSERTSTRING, hrow, line);
     }

@@ -158,6 +158,7 @@ HDC dc_new(struct wnd *w, int client, const struct rc *lim)
     d = &dcs[i];
     d->used = 1;
     d->w = w;
+    d->prn = 0;
     d->g.n = 0;
     d->ox = d->oy = 0;
     if (w && w != desk) {
@@ -194,6 +195,8 @@ HDC dc_new(struct wnd *w, int client, const struct rc *lim)
 void dc_free(HDC h)
 {
     struct dc *d = DCP(h);
+    if (d && d->prn)
+        prn_free(d);
     if (d)
         d->used = 0;
 }
@@ -246,6 +249,10 @@ void d_fill(struct dc *d, int x, int y, int w, int h, uint32_t c)
     uint8_t id;
     if (w <= 0 || h <= 0)
         return;
+    if (d->prn) {
+        prn_fill(d, x, y, w, h, c);
+        return;
+    }
     if (m) {
         if (d->g.n && cut(&b, &d->g.r[0]))
             b_fill(m, &b, c);
@@ -289,6 +296,11 @@ unsigned font_df(HFONT f)
         return tt_use(o->tt);
     return !o || o->type != O_FONT ? UF : o->df == DF_FIXED + 4 ? DF_FIXED : o->df;
 }
+static unsigned dc_df(struct dc *d)     /* Schrift des DC; der Drucker hat nur skalierbare */
+{
+    unsigned f = font_df(d->font);
+    return d->prn && f < FT ? prn_font(d) : f;
+}
 int text_w(const char *s, int n, unsigned font)
 {
     int w = 0;
@@ -312,6 +324,10 @@ void d_text(struct dc *d, int x, int y, const char *s, int n, unsigned font, uin
     uint8_t id;
     if (n < 0)
         n = s_len(s);
+    if (d->prn) {
+        prn_text_out(d, x, y, s, n, font, fg, bg);
+        return;
+    }
     if (font >= FT) {
         tt_text(d, x, y, s, n, font, fg, bg);
         return;
@@ -340,7 +356,9 @@ void d_mono(struct dc *d, int x, int y, int w, int h, const uint8_t *p, int stri
     struct rc r = { x + d->ox, y + d->oy, x + d->ox + w, y + d->oy + h };
     int i;
     uint8_t id;
-    if (mem(d)) {
+    if (d->prn)
+        prn_mono(d, x, y, w, h, p, stride, fg);
+    else if (mem(d)) {
         if (d->g.n)
             b_mono(mem(d), x + d->ox, y + d->oy, w, h, &d->g.r[0], p, stride, fg);
     } else
@@ -421,7 +439,7 @@ void GuiInvertRect(HDC dc, const RECT *r)
     struct rc q;
     int i;
     uint8_t id;
-    if (!d)
+    if (!d || d->prn)                   /* Papier laesst sich nicht umkehren */
         return;
     q = (struct rc){ r->left + d->ox, r->top + d->oy, r->right + d->ox, r->bottom + d->oy };
     if (mem(d)) {
@@ -458,7 +476,7 @@ void GuiTextOut(HDC dc, int x, int y, const char *s, int n)
 {
     struct dc *d = DCP(dc);
     if (d)
-        d_text(d, x, y, s, n, font_df(d->font), d->fg, d->opaque ? d->bg : DC_NONE);
+        d_text(d, x, y, s, n, dc_df(d), d->fg, d->opaque ? d->bg : DC_NONE);
 }
 void GuiExtTextOut(HDC dc, int x, int y, WORD fl, const RECT *r, const char *s, int n)
 {
@@ -481,18 +499,18 @@ void GuiExtTextOut(HDC dc, int x, int y, WORD fl, const RECT *r, const char *s, 
         }
         d->g.n = k;
     }
-    d_text(d, x, y, s, n, font_df(d->font), d->fg,
+    d_text(d, x, y, s, n, dc_df(d), d->fg,
            fl & ETO_OPAQUE || !d->opaque ? DC_NONE : d->bg);
     d->g = g;
 }
 DWORD GuiGetTextExtent(HDC dc, const char *s, int n)
 {
-    unsigned f = DCP(dc) ? font_df(DCP(dc)->font) : UF;
+    unsigned f = DCP(dc) ? dc_df(DCP(dc)) : UF;
     return MAKELONG(text_w(s, n, f), font_h(f));
 }
 void GuiGetTextMetrics(HDC dc, TEXTMETRIC *tm)
 {
-    unsigned f = DCP(dc) ? font_df(DCP(dc)->font) : UF;
+    unsigned f = DCP(dc) ? dc_df(DCP(dc)) : UF;
     int i, w = 0, m = 0;
     memset(tm, 0, sizeof *tm);
     tm->tmFirstChar = 32;
@@ -518,7 +536,7 @@ void GuiGetTextMetrics(HDC dc, TEXTMETRIC *tm)
 }
 void GuiGetCharWidth(HDC dc, WORD a, WORD b, int *p)
 {
-    unsigned f = DCP(dc) ? font_df(DCP(dc)->font) : UF;
+    unsigned f = DCP(dc) ? dc_df(DCP(dc)) : UF;
     if (f >= FT) {
         for (; a <= b; a++) {
             char c = (char)a;
@@ -556,7 +574,7 @@ static int line_of(const char *s, int n, int w, unsigned f, int wrap, int *next)
 int GuiDrawText(HDC dc, const char *s, int n, RECT *r, WORD fmt)
 {
     struct dc *d = DCP(dc);
-    unsigned f = d ? font_df(d->font) : UF;
+    unsigned f = d ? dc_df(d) : UF;
     int h = font_h(f), y = r->top, w = r->right - r->left, k, nx, best = 0;
     if (n < 0)
         n = s_len(s);
@@ -680,6 +698,10 @@ void d_pic(struct dc *d, int x, int y, int w, int h, const uint8_t *px, int stri
     uint8_t id;
     if (w <= 0 || h <= 0)
         return;
+    if (d->prn) {
+        prn_pic(d, x, y, w, h, px, stride, pal);
+        return;
+    }
     if (mem(d)) {
         if (d->g.n)
             b_pic(mem(d), &r, &d->g.r[0], px, stride, pal);
@@ -698,6 +720,10 @@ int d_true(struct dc *d, int x, int y, int w, int h, const uint32_t *px)
     struct rc r = { x + d->ox, y + d->oy, x + d->ox + w, y + d->oy + h };
     int i;
     uint8_t id;
+    if (d->prn) {
+        prn_rgb(d, x, y, w, h, px);
+        return 1;
+    }
     if (mem(d))
         return 0;
     for (i = 0; i < d->g.n; i++) {
@@ -723,7 +749,8 @@ void GuiBitBlt(HDC dc, int x, int y, int w, int h, HDC src, int sx, int sy, DWOR
 }
 int GuiGetDeviceCaps(HDC dc, int i)
 {
-    (void)dc;
+    if (DCP(dc) && DCP(dc)->prn)
+        return prn_caps(DCP(dc), i);
     return i == HORZRES ? GuiGetSystemMetrics(SM_CXSCREEN) : i == VERTRES
            ? GuiGetSystemMetrics(SM_CYSCREEN) : i == BITSPIXEL ? 24 : i == PLANES ? 1
            : i == NUMCOLORS ? -1 : i == LOGPIXELSX || i == LOGPIXELSY ? 96 : 0;
@@ -736,7 +763,7 @@ void GuiDrawIcon(HDC dc, int x, int y, HICON h)
     struct rc r;
     int i;
     uint8_t id;
-    if (!d || !s)
+    if (!d || !s || d->prn)
         return;
     if (mem(d)) {
         if (d->g.n)

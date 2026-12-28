@@ -137,9 +137,11 @@ static inline uint8_t CHAR_IN(char c)
 char *own(const char *s);       /* Text dieser Bibliothek, wie ihn das Programm hat;
                                  * gilt bis zum vierten Aufruf danach */
 char *plain(const char *s);     /* Text des Programms in CP437, ebenso */
+struct prn;
 struct dc {
     int used;
     struct wnd *w;
+    struct prn *prn;            /* Drucker (print.c), sonst 0 */
     int ox, oy;
     struct rgn g;
     uint32_t fg, bg;            /* RRGGBB */
@@ -178,10 +180,13 @@ uint32_t sysrgb(int i);
  * durchgestrichen; sie gilt bis zum naechsten tt_use */
 #define FT      16
 #define DF_OEM  15              /* DF_FIXED, Text in CP437 (OEM_FIXED_FONT) */
-struct ttspec { uint16_t face, ppem; uint8_t bold, ital, line; };
+struct ttspec { uint16_t face, ppem; uint8_t bold, ital, line, mul; }; /* mul: so oft vergroessert */
 #define WEAK    __attribute__((weak))
 int  tt_spec(const LOGFONT *lf, struct ttspec *s) WEAK;     /* 0 = Schrift des Dienstes */
 const char *tt_face(const struct ttspec *s) WEAK;   /* Name der Familie */
+unsigned tt_style(const struct ttspec *s) WEAK;     /* 1 fett, 2 kursiv, echt oder nachgebildet */
+void tt_get(unsigned f, struct ttspec *s) WEAK;     /* zurueck von der Nummer */
+extern int tt_ansi WEAK;        /* Zeichensatz: -1 wie das Programm, 0 CP437, 1 ANSI */
 unsigned tt_use(const struct ttspec *s) WEAK;
 int  tt_width(unsigned f, const char *s, int n) WEAK;
 int  tt_height(unsigned f) WEAK;
@@ -189,6 +194,20 @@ int  tt_ascent(unsigned f) WEAK;
 void tt_metrics(unsigned f, TEXTMETRIC *tm) WEAK;
 void tt_text(struct dc *d, int x, int y, const char *s, int n, unsigned f, uint32_t fg,
              uint32_t bg) WEAK;
+
+/* Drucker (print.c), nur da, wenn das Programm GuiCreateDC ruft */
+void prn_free(struct dc *d) WEAK;
+int  prn_caps(struct dc *d, int i) WEAK;
+unsigned prn_font(struct dc *d) WEAK;   /* statt der Schriften des Dienstes */
+void prn_fill(struct dc *d, int x, int y, int w, int h, uint32_t c) WEAK;
+void prn_text_out(struct dc *d, int x, int y, const char *s, int n, unsigned f, uint32_t fg,
+                  uint32_t bg) WEAK;
+void prn_mono(struct dc *d, int x, int y, int w, int h, const uint8_t *b, int stride,
+              uint32_t fg) WEAK;
+void prn_pic(struct dc *d, int x, int y, int w, int h, const uint8_t *px, int stride,
+             const uint32_t *pal) WEAK;
+void prn_size(struct dc *d, int w, int h) WEAK; /* Bilder danach so gross, 0 = 1:1 */
+void prn_rgb(struct dc *d, int x, int y, int w, int h, const uint32_t *px) WEAK;
 
 /* Bildlaufleiste bedienen: bis losgelassen. bar: SB_HORZ, SB_VERT, SB_CTL */
 void sb_track(struct wnd *w, struct sb *s, int bar, int x, int y, int len, int across,

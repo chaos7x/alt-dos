@@ -94,6 +94,10 @@ static int32_t sys_write(const uint32_t *a)
         r = serial_write(k, a[1], a[2], a[3] == NK_TRY && a[4] == NK_TRY);
         kobj_put(k);
         return r;
+    } else if (k->kind == KO_PARALLEL) {
+        r = parport_write(k, a[1], a[2], a[3] == NK_TRY && a[4] == NK_TRY);
+        kobj_put(k);
+        return r;
     } else if (k->kind == KO_VIEW) {
         r = write_view(k, a[1], a[2]);
         kobj_put(k);
@@ -157,9 +161,9 @@ static int32_t sys_create(const uint32_t *a)
         struct kobj *k = disp_there ? disp_open(&r) : 0;
         return k ? give(k) : disp_there ? r : NK_E_NOTFOUND;
     }
-    if (a[0] == NKO_SERIAL) {
+    if (a[0] == NKO_SERIAL || a[0] == NKO_PARALLEL) {
         int32_t r;
-        struct kobj *k = serial_open(a[1], &r);
+        struct kobj *k = (a[0] == NKO_SERIAL ? serial_open : parport_open)(a[1], &r);
         return k ? give(k) : r;
     }
     if (a[0] == NKO_BREAK) {
@@ -487,7 +491,7 @@ static int32_t sys_open(const uint32_t *a)
     char *path;
     int32_t r;
 
-    if (a[2] & ~0x7FUL || (a[2] & NKF_VOLUME &&
+    if (a[2] & ~0xFFUL || (a[2] & NKF_VOLUME &&
                            a[2] & ~(uint32_t)(NKF_VOLUME | NKF_WRITE)) || (a[2] & (NKF_TRUNC | NKF_APPEND) &&
                            !(a[2] & NKF_WRITE)) ||
         (a[2] & NKF_DIR && a[2] & NKF_WRITE))
@@ -696,10 +700,12 @@ static int32_t sys_fileinfo(const uint32_t *a)
     else
         i.kind = kind == KO_CONSOLE ? NKH_CONSOLE : kind == KO_NULL ? NKH_NULL
                         : kind == KO_SERIAL ? NKH_SERIAL
+                        : kind == KO_PARALLEL ? NKH_PARALLEL
                                                                    : NKH_PIPE;
     kobj_put(k);
     if (kind != KO_FILE && kind != KO_CONSOLE && kind != KO_NULL &&
-        kind != KO_PIPER && kind != KO_PIPEW && kind != KO_SERIAL)
+        kind != KO_PIPER && kind != KO_PIPEW && kind != KO_SERIAL &&
+        kind != KO_PARALLEL)
         return NK_E_HANDLE;
     return copy_out(a[1], &i, sizeof i);
 }

@@ -29,6 +29,15 @@
 #include "fapi.h"
 #include "util.h"
 #include "printq.h"
+#ifdef FAPI32                           /* 7.x: Seitendateien der Programme */
+#include "../kernel7/print/render.h"
+#define FROM_WINDOW pq_spooled(file)    /* die Meldung zeigt der Druck-Manager */
+#else
+#define FROM_WINDOW 0
+#define src_open(h)       ((void)0)
+#define src_read(h, b, n) DosRead(h, b, n)
+#define src_done(n)       (n)
+#endif
 
 static char args[FAPI_ARGLEN];
 static char head[FAPI_PATHLEN + 80], full[FAPI_PATHLEN], tmp[FAPI_PATHLEN];
@@ -92,7 +101,11 @@ static int in_queue(const char *line)
     return 0;
 }
 
-/* Fortschritt fuer den Druck-Manager: "Bytes\r\nZeile" */
+/* Fortschritt fuer den Druck-Manager: "Bytes\r\nZeile", in der 7.x dahinter
+   "\r\n!", solange der Drucker nichts nimmt */
+#ifdef FAPI32
+static char stuck;
+#endif
 static void status(const char *line, unsigned long done)
 {
     static char sb[FAPI_PATHLEN + 96];
@@ -102,6 +115,10 @@ static void status(const char *line, unsigned long done)
     sb[k++] = '\r';
     sb[k++] = '\n';
     scopy(sb + k, line, sizeof(sb) - k);
+#ifdef FAPI32
+    if (stuck)
+        scat(sb, "\r\n!", sizeof(sb));
+#endif
     h = DosCreate(spath);
     if (!FAPI_FAILED(h)) {
         DosWrite(h, sb, slen(sb));
@@ -148,12 +165,19 @@ static void worker(void)
             remove_lines(file, 0);      /* Kopf entfernen                */
             continue;
         }
+#ifdef FAPI32                           /* FILE: wie in der 6.x           */
+        pq_sysfile(tmp, "");
+        scat(tmp, "..\\DRUCK.PRN", sizeof(tmp));
+        hd = DosCreate(same(dev, "FILE") ? tmp : dev);
+#else
         hd = DosCreate(dev);
+#endif
         abort = 0;
         done = 0;
         chunk = 0;
         status(line, 0);
-        while (!FAPI_FAILED(hd) && (n = DosRead(hs, buf, sizeof(buf))) != 0 && !FAPI_FAILED(n)) {
+        src_open(hs);
+        while (!FAPI_FAILED(hd) && (n = src_read(hs, buf, sizeof(buf))) != 0 && !FAPI_FAILED(n)) {
             off = 0;                    /* Drucker nimmt nur einen Teil  */
             while (off < n) {           /* (aus, Papier): Rest spaeter,  */
                 w = DosWrite(hd, buf + off, n - off);   /* nicht von vorn */
@@ -161,12 +185,17 @@ static void worker(void)
                     off += w;
                     continue;
                 }
-                if (!warned) {
+                if (!warned && !(FROM_WINDOW)) {
                     puts("\r\nPRINT: Fehler auf Drucker ");
                     puts(dev);
                     puts(" (aus, offline, kein Papier?) - neuer Versuch alle 5 s.\r\n");
                     warned = 1;
                 }
+#ifdef FAPI32                           /* fuer den Druck-Manager         */
+                stuck = 1;
+                status(line, src_done(done));
+                stuck = 0;
+#endif
                 DosSleep(5000);
                 if (!in_queue(line)) {
                     abort = 1;
@@ -178,7 +207,7 @@ static void worker(void)
             warned = 0;
             done += n;
             if (!(++chunk & 7))
-                status(line, done);
+                status(line, src_done(done));
             while (in_queue(line) && pq_held(dev))
                 DosSleep(500);          /* Druck-Manager: angehalten     */
             if (!in_queue(line)) {
@@ -186,6 +215,11 @@ static void worker(void)
                 break;
             }
         }
+#ifdef FAPI32
+        while (abort && (n = src_abort(buf, sizeof(buf))) != 0)
+            if (DosWrite(hd, buf, n) != n)
+                break;                  /* der Drucker ist aus            */
+#endif
         DosClose(hs);
         if (abort == 1 || FAPI_FAILED(hd)) {
             if (!FAPI_FAILED(hd)) {
@@ -431,6 +465,10 @@ void main(void)
              "drucke im Vordergrund.\r\n");
         worker();
     }
+#ifdef FAPI32
+    if (last && !cancel && pq_spooled(full))
+        return;                         /* aus einem Fenster: der Druck-Manager zeigt sie */
+#endif
     show_queue();
     (void)any;
 }

@@ -195,7 +195,17 @@ else:
 ende('Schreibprogramm - brief.wri')
 
 # Task-Manager: wechseln, schliessen, ein Programm, das haengt
-start('clock "wintest haengt" taskmgr', 'Task-Manager')
+v.type('display clock "wintest haengt" taskmgr')
+v.keys('ret')
+bild('Prüfbild', sek=10)
+for _ in range(3):                      # alle drei starten zugleich; er soll oben liegen
+    time.sleep(1)
+    b = Bild(v)
+    if b.finde('Task-Manager', 1, TITEL[:1]):
+        break
+    v.keys('alt-tab')
+v.da(b)
+v.beiseite()
 b = bild('Prüfbild')
 x, y = b.fenster('Task-Manager')
 def zeile(was):

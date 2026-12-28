@@ -124,7 +124,7 @@ static unsigned open(const char *name, uint32_t fl)
     p = lib_path(name, 0, &n);
     if (!p)
         return n;
-    h = nk3(NK_OPEN, p, n, fl);
+    h = nk3(NK_OPEN, p, n, fl | NKF_ALONE);
     if (h < 0)
         return file_err(h);
     if (!(fl & NKF_WRITE)) {
@@ -368,7 +368,7 @@ unsigned DosQHandType(unsigned h)
     unsigned k = kind_of(h);
     return FAPI_FAILED(k) ? k : k == NKH_CONSOLE ? HT_CONSOLE :
            k == NKH_PIPE || k == LIBH_NMPIPE ? HT_PIPE :
-           k == LIBH_COM || k == NKH_SERIAL ? HT_DEVICE :
+           k == LIBH_COM || k == NKH_SERIAL || k == NKH_PARALLEL ? HT_DEVICE :
            k == NKH_VOLUME ? HT_DRIVE : k == NKH_NULL ? HT_DEVICE : HT_FILE;
 }
 

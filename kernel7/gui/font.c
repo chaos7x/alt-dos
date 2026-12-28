@@ -20,6 +20,7 @@
 #define NFACE   240
 #define NSLOT   16
 #define FC_STEP 16
+#define EMMAX   200                     /* Breite und Hoehe eines Zeichens unter 256 */
 
 struct face {
     char fam[32];
@@ -34,7 +35,7 @@ static unsigned nfc, cfc, scanned;
 
 struct glyph { uint32_t at; int16_t xo, yo; uint8_t w, h, adv, ok; };  /* ok: 1 Breite, 2 Bild */
 struct slot {
-    uint8_t used, bold, ital, hinted, wide;     /* wide: Breiten aus ATwd in ti_hdmx */
+    uint8_t used, bold, ital, mul, hinted, wide;     /* wide: Breiten aus ATwd in ti_hdmx */
     uint16_t face, ppem;
     uint32_t stamp;
     int asc, desc, avgw, maxw, intl;
@@ -275,6 +276,7 @@ void GuiFontRescan(void)
     scanned = 0;
 }
 const char *tt_face(const struct ttspec *s) { return fc[s->face].fam; }
+unsigned tt_style(const struct ttspec *s) { return fc[s->face].style | s->bold | (unsigned)s->ital << 1; }
 WORD GuiFontList(char *b, WORD n)
 {
     static const char base[] = "\x04" "Terminal\0\x40" "Helv\0";
@@ -357,13 +359,14 @@ static int map_load(const struct face *f)
     n = so ? rd16(so + 2) : 0;
     return n >= 16 && n <= sizeof w->map && f_rd(so, w->map, n);
 }
+int tt_ansi = -1;
 static unsigned unicode(unsigned c)
 {
     static const uint16_t a[32] = {
         0x20AC, 0, 0x201A, 0x0192, 0x201E, 0x2026, 0x2020, 0x2021, 0x02C6, 0x2030, 0x0160, 0x2039,
         0x0152, 0, 0x017D, 0, 0, 0x2018, 0x2019, 0x201C, 0x201D, 0x2022, 0x2013, 0x2014, 0x02DC,
         0x2122, 0x0161, 0x203A, 0x0153, 0, 0x017E, 0x0178 };
-    return !IS_ANSI ? cp437_uni((uint8_t)c) : c >= 128 && c < 160 ? a[c - 128] : c;
+    return !(tt_ansi < 0 ? IS_ANSI : tt_ansi) ? cp437_uni((uint8_t)c) : c >= 128 && c < 160 ? a[c - 128] : c;
 }
 /* Hoehen je Groesse aus VDMX oder unserer ATht nach w->buf: je 6 Byte Groesse, oben,
  * unten (negativ); Ergebnis: Anzahl */
@@ -974,20 +977,20 @@ int tt_width(unsigned f, const char *s, int n)
     int x = 0;
     while (n-- > 0)
         x += adv(f, (uint8_t)*s++);
-    return x;
+    return x * S(f)->mul;
 }
-int tt_height(unsigned f) { return S(f)->asc + S(f)->desc; }
-int tt_ascent(unsigned f) { return S(f)->asc; }
+int tt_height(unsigned f) { return (S(f)->asc + S(f)->desc) * S(f)->mul; }
+int tt_ascent(unsigned f) { return S(f)->asc * S(f)->mul; }
 void tt_metrics(unsigned f, TEXTMETRIC *tm)
 {
     const struct slot *r = S(f);
     const struct face *c = &fc[r->face];
-    tm->tmHeight = r->asc + r->desc;
-    tm->tmAscent = r->asc;
-    tm->tmDescent = r->desc;
-    tm->tmInternalLeading = r->intl;
-    tm->tmAveCharWidth = r->avgw;
-    tm->tmMaxCharWidth = r->maxw;
+    tm->tmHeight = (r->asc + r->desc) * r->mul;
+    tm->tmAscent = r->asc * r->mul;
+    tm->tmDescent = r->desc * r->mul;
+    tm->tmInternalLeading = r->intl * r->mul;
+    tm->tmAveCharWidth = r->avgw * r->mul;
+    tm->tmMaxCharWidth = r->maxw * r->mul;
     tm->tmWeight = r->bold || c->style & 1 ? FW_BOLD : FW_NORMAL;
     tm->tmItalic = r->ital || c->style & 2;
     tm->tmUnderlined = (f - FT) & 1;
@@ -1007,7 +1010,10 @@ int tt_spec(const LOGFONT *lf, struct ttspec *s)
     if (!w && !(w = GuiAlloc(sizeof *w)))
         return 0;
     h = !h ? 13 : h < 0 ? -h : (int)em_of((unsigned)f, h);
-    s->ppem = (uint16_t)(h < 4 ? 4 : h > 200 ? 200 : h);
+    /* groesser als EMMAX: kleiner rastern und beim Schreiben vergroessern */
+    h = h < 4 ? 4 : h > 8 * EMMAX ? 8 * EMMAX : h;
+    s->mul = (uint8_t)((h + EMMAX - 1) / EMMAX);
+    s->ppem = (uint16_t)((h + s->mul - 1) / s->mul);
     s->face = (uint16_t)f;
     style &= ~(unsigned)fc[f].style;
     s->bold = style & 1;
@@ -1023,7 +1029,7 @@ unsigned tt_use(const struct ttspec *s)         /* DF_* oder ab FT */
     for (i = 0; i < NSLOT; i++) {
         r = sl[i];
         if (r && r->used && r->face == s->face && r->ppem == s->ppem && r->bold == s->bold &&
-            r->ital == s->ital) {
+            r->ital == s->ital && r->mul == s->mul) {
             r->stamp = ++clk;
             return FT + (i << 2) + s->line;
         }
@@ -1041,6 +1047,7 @@ unsigned tt_use(const struct ttspec *s)         /* DF_* oder ab FT */
     r->ppem = s->ppem;
     r->bold = s->bold;
     r->ital = s->ital;
+    r->mul = s->mul;
     if (!f_open(s->face))
         return DF_UI;
     r->asc = scale(r, f->ya);
@@ -1065,20 +1072,43 @@ unsigned tt_use(const struct ttspec *s)         /* DF_* oder ab FT */
     return FT + (old << 2) + s->line;
 }
 
+void tt_get(unsigned f, struct ttspec *s)
+{
+    const struct slot *r = S(f);
+    *s = (struct ttspec){ r->face, r->ppem, r->bold, r->ital, (uint8_t)((f - FT) & 3), r->mul };
+}
+
 /* --- Schreiben --------------------------------------------------------------------------- */
 
 #define STRIP   256                     /* Punkte je Stueck */
 static uint8_t *strip;
 static unsigned strip_n;
+/* Spalten lo bis hi, Zeilen t bis b von strip, jeder Punkt m mal m gross */
+static void enlarged(struct dc *d, int x, int y, int lo, int hi, int t, int b, int pitch, int m,
+                     uint32_t fg)
+{
+    for (; t < b; t++) {
+        const uint8_t *q = strip + t * pitch;
+        int i, k;
+        for (i = lo; i < hi; i = k) {
+            for (; i < hi && !(q[i >> 3] & 0x80 >> (i & 7)); i++)
+                ;
+            for (k = i; k < hi && q[k >> 3] & 0x80 >> (k & 7); k++)
+                ;
+            if (k > i)
+                d_fill(d, x + i * m, y + t * m, (k - i) * m, m, fg);
+        }
+    }
+}
 void tt_text(struct dc *d, int x, int y, const char *s, int n, unsigned f, uint32_t fg, uint32_t bg)
 {
     const struct slot *r = S(f);
-    int h = r->asc + r->desc, end = x + (n > 0 ? tt_width(f, s, n) : 0), from = x;
+    int m = r->mul, h = r->asc + r->desc, end = x + (n > 0 ? tt_width(f, s, n) : 0), from = x;
     unsigned need;
     if (n <= 0)
         return;
     if (bg != DC_NONE)
-        d_fill(d, x, y, end - x, h, bg);
+        d_fill(d, x, y, end - x, h * m, bg);
     /* ein Rand oben und unten fuer Zeichen, die ueber die Zelle ragen, links und
      * rechts fuer kursive */
     need = (STRIP + 512) / 8 * (unsigned)(h + 64);
@@ -1120,12 +1150,14 @@ void tt_text(struct dc *d, int x, int y, const char *s, int n, unsigned f, uint3
         t = t < 0 ? 0 : t;
         b = b > h + 64 ? h + 64 : b;
         lo &= ~7;
-        if (hi > lo && b > t)
+        if (m > 1)
+            enlarged(d, x - left * m, y - up * m, lo, hi, t, b, pitch, m, fg);
+        else if (hi > lo && b > t)
             d_mono(d, x + lo - left, y + t - up, hi - lo, b - t, strip + t * pitch + (lo >> 3), pitch, fg);
-        x += at;
+        x += at * m;
     }
     if ((f - FT) & 1)
-        d_fill(d, from, y + r->asc + 1 + r->ppem / 24, end - from, 1 + r->ppem / 24, fg);
+        d_fill(d, from, y + (r->asc + 1 + r->ppem / 24) * m, end - from, (1 + r->ppem / 24) * m, fg);
     if ((f - FT) & 2)
-        d_fill(d, from, y + r->asc - r->ppem * 5 / 16, end - from, 1 + r->ppem / 24, fg);
+        d_fill(d, from, y + (r->asc - r->ppem * 5 / 16) * m, end - from, (1 + r->ppem / 24) * m, fg);
 }

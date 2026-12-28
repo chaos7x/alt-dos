@@ -80,6 +80,9 @@ void     serial_close(struct kobj *k);
 int32_t  serial_read(struct kobj *k, uint32_t buf, uint32_t len, int nowait);
 int32_t  serial_write(struct kobj *k, uint32_t buf, uint32_t len, int nowait);
 int32_t  serial_ctl(struct kobj *k, uint32_t p, uint32_t set);
+struct kobj *parport_open(uint32_t n, int32_t *err);    /* drivers/parport.c */
+void     parport_close(struct kobj *k);
+int32_t  parport_write(struct kobj *k, uint32_t buf, uint32_t len, int nowait);
 
 /* pipe.c */
 int     pipe_new(struct kobj **r, struct kobj **w);

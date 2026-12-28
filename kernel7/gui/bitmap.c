@@ -254,6 +254,12 @@ int GuiStretchDIBits(HDC dc, int xd, int yd, int wd, int hd, int xs, int ys, int
     if (!t || wd <= 0 || hd <= 0 || wd > 4096 || hd > 4096 || ws <= 0 || hs <= 0 || !dib_head(bi, &d) ||
         xs < 0 || ys < 0 || xs + ws > d.w || ys + hs > d.h)
         return 0;
+    if (t->prn && ws * hs < wd * hd) {  /* PRINT vergroessert, das spart die Datei */
+        prn_size(t, wd, hd);
+        x = GuiStretchDIBits(dc, xd, yd, ws, hs, xs, ys, ws, hs, bits, nbits, bi, nbi, rop);
+        prn_size(t, 0, 0);
+        return x;
+    }
     b = GuiAlloc(sizeof *b + (unsigned)(wd * hd));
     if (!b)
         return 0;

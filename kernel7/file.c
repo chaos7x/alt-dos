@@ -472,6 +472,8 @@ static int allowed(struct vnode *vn, uint32_t flags)
     /* ein laufendes Programm aendert niemand, und umgekehrt */
     if ((flags & NKF_WRITE && vn->execs) || (flags & F_EXEC && vn->writers))
         return NK_E_BUSY;
+    if (flags & NKF_ALONE && !dir && (flags & NKF_WRITE ? vn->opens : vn->writers))
+        return NK_E_BUSY;
     return 0;
 }
 

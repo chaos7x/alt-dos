@@ -13,6 +13,7 @@
 #include "fapi32.h"
 #include "ui.h"
 #include "uifile.h"
+#include "../print/prn.h"
 
 uint16_t cp437_uni(uint8_t c);          /* utf.c */
 uint8_t uni_cp437(uint16_t u);
@@ -685,6 +686,28 @@ static void paste(void)
     DosFreeMem(a);
 }
 
+static int out;                         /* Drucken: naechste Zeile, NONE = fertig */
+static int out_line(char *b, int max)
+{
+    int i, e, n = 0;
+    if (out == NONE)
+        return -1;
+    e = line_end(out);
+    for (i = out; i < e && n < max; i++)
+        if (at(i) != '\r')
+            b[n++] = at(i);
+    out = i < e ? i : line_next(out);   /* ueberlange Zeilen in Stuecken */
+    if (out == len && len && at(len - 1) == '\n')
+        out = NONE;                     /* hinter dem letzten Zeilenende steht nichts */
+    return n;
+}
+static void print(void)
+{
+    out = 0;
+    if (!prn_text(*file ? file : "Unbenannt", 0, out_line))
+        complain("Drucken geht nicht. Ist der Drucker angeschlossen und auf der\nPlatte noch Platz?", "");
+}
+
 static int upper(char c)
 {
     uint8_t u = (uint8_t)c;
@@ -756,10 +779,11 @@ static void now(void)
 /* --- Menue ------------------------------------------------------------------------------- */
 
 enum { M_NEW = 1, M_OPEN, M_SAVE, M_SAVEAS, M_END, M_UNDO, M_CUT, M_COPY, M_PASTE, M_DEL,
-       M_ALL, M_TIME, M_FIND, M_NEXT, M_INFO, M_SET };
+       M_ALL, M_TIME, M_FIND, M_NEXT, M_INFO, M_PRINT, M_PRSET, M_SET };
 static struct ui_item file_m[] = {
     { "&Neu", M_NEW, 0 }, { "&\x99" "ffnen...\tStrg+O", M_OPEN, 0 },
     { "&Speichern\tStrg+S", M_SAVE, 0 }, { "Speichern &unter...", M_SAVEAS, 0 }, { 0, 0, 0 },
+    { "&Drucken\tStrg+P", M_PRINT, 0 }, { "Drucker &einrichten...", M_PRSET, 0 }, { 0, 0, 0 },
     { "&Beenden\tAlt+F4", M_END, 0 },
 }, edit_m[] = {
     { "&R\x81" "ckg\x84ngig\tStrg+Z", M_UNDO, 0 }, { 0, 0, 0 },
@@ -774,7 +798,7 @@ static struct ui_item file_m[] = {
     { "&Info...", M_INFO, 0 },
 };
 static struct ui_menu menu[] = {
-    { "&Datei", file_m, 6 }, { "&Bearbeiten", edit_m, 9 }, { "&Suchen", find_m, 2 },
+    { "&Datei", file_m, 9 }, { "&Bearbeiten", edit_m, 9 }, { "&Suchen", find_m, 2 },
     { "&Zeichensatz", set_m, 3 }, { "&Hilfe", help_m, 1 },
 };
 static void menus(void)
@@ -804,6 +828,11 @@ static void command(struct ui_win *u, unsigned id)
         break;
     case M_SAVE: save(); break;
     case M_SAVEAS: save_as(); break;
+    case M_PRINT: print(); break;
+    case M_PRSET:
+        if (FAPI_FAILED(DosExecPgm("C:\\DOS\\CONTROL.EXE DRUCKER", EXEC_DETACH)))
+            complain("Die Systemsteuerung startet nicht.", "");
+        break;
     case M_END:
         if (may_go())
             DosExit(0);
@@ -874,7 +903,7 @@ static void key(const struct de *e)
     if (ctrl && !(e->mods & NKM_ALTGR)) {
         static const struct { uint8_t c, id; } t[] = { { 26, M_UNDO }, { 24, M_CUT },
             { 3, M_COPY }, { 22, M_PASTE }, { 1, M_ALL }, { 15, M_OPEN }, { 19, M_SAVE },
-            { 6, M_FIND } };
+            { 6, M_FIND }, { 16, M_PRINT } };
         unsigned i;
         if (e->w == NKK_BREAK)
             c = 3;
