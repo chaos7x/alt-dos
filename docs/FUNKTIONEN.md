@@ -10,7 +10,7 @@ Zweige (Stand 28.12.2026): `main` = Weiterarbeit der 386-Linie an 6.9 (was
 davon nicht im Release `v6.8.1` steckt, nennt
 [VERSIONEN.md](VERSIONEN.md)). `6.0` bis `6.8` = freigegebene Fassungen
 (neueste: `v6.8.1`; ein Push baut das jeweilige Release). `5.x` =
-Weiterarbeit der 286-Linie an 5.8 (freigegeben: `5.0` bis `5.7`).
+Weiterarbeit der 286-Linie (freigegeben: `5.0` bis `5.8`, neueste: `v5.8`).
 
 ## Was läuft
 

@@ -67,6 +67,10 @@ bestätigt, in 86Box nicht geprüft. Nicht nachgestellt: Gerätefehler (DF).
 Drucken auf eine Netzwerkfreigabe ist nicht mit einem echten Drucker
 getestet, am Testserver (Samba) schlug es wie mit der 6.8 fehl.
 
+AT-DOS 5.8 freigegeben (Entscheidung des Nutzers, 28.12.2026: „Beide
+freigeben“): Zweig `5.8`, Release `v5.8` (`--latest=false`), Einzelheiten in
+`docs/VERSIONEN.md` auf `5.x`.
+
 AT-DOS 6.8 ist fertig (Entscheidung des Nutzers, 28.12.2026: „Ja, jetzt
 freigeben“): Zweig `6.8` = Stand der Freigabe, ein Push dorthin baut per CI
 das Release `v6.8` (neueste); `v6.7.1` seitdem mit `--latest=false`. Eine

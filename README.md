@@ -7,9 +7,8 @@ startet sogar Programme für Windows 3.1.**
 
 Aktuelle Version: **6.8.1** (fertig, zum Herunterladen,
 [was neu ist](docs/releases/6.8.md),
-[Korrekturen in 6.8.1](docs/releases/6.8.1.md)), für den 286 **5.7.1**
-([was neu ist](https://github.com/chaos7x/alt-dos/releases/tag/v5.7),
-[Korrekturen in 5.7.1](https://github.com/chaos7x/alt-dos/releases/tag/v5.7.1)).
+[Korrekturen in 6.8.1](docs/releases/6.8.1.md)), für den 286 **5.8**
+([was neu ist](https://github.com/chaos7x/alt-dos/releases/tag/v5.8)).
 Geprüft ist AT-DOS in den Emulatoren 86Box und QEMU. Auf echten Rechnern
 bitte nur mit einer Datensicherung.
 
@@ -130,7 +129,7 @@ heraus, was der 386 kann.
 
 Fertige Abbilder (Disketten und Festplatte) liegen unter
 [Releases](https://github.com/chaos7x/alt-dos/releases): **v6.8.1** ist die
-fertige Version, **v5.7.1** die für den 286 und **latest** der neueste
+fertige Version, **v5.8** die für den 286 und **latest** der neueste
 Zwischenstand der nächsten Version (kann Fehler enthalten).
 
 Was im Release liegt:
@@ -191,7 +190,7 @@ Welche nachgebildeten Maschinen genau getestet werden, steht in
 
 | Version | Für | Stand |
 |---|---|---|
-| 5.x | 286 | eigene Linie für den 286, aktuell **5.7**: schnellere Oberfläche, Textprogramme im Fenster und für OS/2 1.x |
+| 5.x | 286 | eigene Linie für den 286, aktuell **5.8**: das Zubehör der 6.8 (Schreibprogramm, Paintbrush, Terminal …), Mausrad, Hilfe mit F1, Dateien über SSH kopieren, Windows-Programme starten mit wenig Speicher schneller |
 | 6.0 – 6.4 | 386 | fertig: Multitasking, DOS-Boxen, Netzwerk |
 | 6.5 / 6.5.1 | 386 | fertig: grafische Oberfläche, Windows-3.1-Programme |
 | 6.6 / 6.6.1 / 6.6.2 | 386 | fertig: schnellere Oberfläche, HPFS, USB, mehr Windows-Programme |

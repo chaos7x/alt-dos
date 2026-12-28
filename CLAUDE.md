@@ -70,7 +70,8 @@ dorthin nur Fehlerbehebungen (per `cherry-pick -x` von `main`, bei Bedarf
 6.6.3); alles Neue nur auf `main` für 6.8. Rückport nach 5.x weiter wie
 bisher; 5.6 ist mit freigegeben (`v5.6`, Zweig `5.6`), seit
 24.12.2026 auch 5.6.1 und 5.6.2 (`v5.6.1`, `v5.6.2`, derselbe Zweig),
-seit 26.12.2026 die 5.7 (`v5.7`, Zweig `5.7`, `--latest=false`).
+seit 26.12.2026 die 5.7 (`v5.7`, Zweig `5.7`, `--latest=false`), seit
+28.12.2026 die 5.8 (`v5.8`, Zweig `5.8`, ebenso, eingefroren).
 
 **6.7 ist fertig** (Entscheidung des Nutzers, 26.12.2026: „Beide
 freigeben“): Zweig `6.7` = Stand der Freigabe, **eingefroren**.
