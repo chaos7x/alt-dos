@@ -33,10 +33,10 @@ struct dmadev {
     uint8_t maxseg;                     /* hoechstens DMA_SEGS */
     uint8_t err;                        /* fuer die Meldung */
     /* 0 oder -1. n Sektoren in ns Stuecken, bei D_FLUSH beides 0 */
-    int (*go)(struct dmadev *d, int op, uint32_t lba, uint32_t n,
+    int (*go)(struct dmadev *d, int op, uint64_t lba, uint32_t n,
               const struct dmaseg *s, unsigned ns);
 };
-/* Sektoren (mehr als 2 TB: nur die ersten), melden, eintragen */
+/* melden, eintragen */
 void dma_add(struct dmadev *d, uint64_t sectors, const char *what);
 
 /* CD-Laufwerk: Pakete nach SCSI (MMC), der Treiber bringt sie hin */

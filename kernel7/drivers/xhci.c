@@ -53,7 +53,7 @@ enum { T_NORMAL = 1, T_SETUP, T_DATA, T_STATUS, T_LINK = 6, T_ENABLE = 9,
 #define NEV     64
 /* Seite eines Geraets */
 #define O_RING  2048
-#define NRING   32
+#define NRING   24
 
 struct ring {
     uint8_t *m;

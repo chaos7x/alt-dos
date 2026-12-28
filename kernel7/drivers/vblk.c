@@ -17,7 +17,7 @@ struct vblk {
 
 struct head { uint32_t type, prio, lba, lba_hi; uint8_t status; };
 
-static int go(struct dmadev *m, int op, uint32_t lba, uint32_t n,
+static int go(struct dmadev *m, int op, uint64_t lba, uint32_t n,
               const struct dmaseg *s, unsigned ns)
 {
     struct vblk *k = (struct vblk *)m;
@@ -29,7 +29,8 @@ static int go(struct dmadev *m, int op, uint32_t lba, uint32_t n,
     if (op == D_FLUSH && !k->flush)
         return 0;                       /* der Wirt schreibt sofort durch */
     h->type = op == D_READ ? 0 : op == D_WRITE ? 1 : 4;
-    h->lba = lba;
+    h->lba = (uint32_t)lba;
+    h->lba_hi = (uint32_t)(lba >> 32);
     h->status = 0xFF;
     b[0].phys = k->q.extra_phys;
     b[0].len = 16;

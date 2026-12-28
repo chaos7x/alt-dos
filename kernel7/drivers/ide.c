@@ -4,8 +4,10 @@
  * PIO mit Interrupt: waehrend die Platte sucht, laufen andere Threads. Nach
  * jedem Wecken zaehlt trotzdem der Status; bleibt der Interrupt dreimal aus,
  * obwohl das Geraet fertig ist, fragt der Kanal nur noch ab. Verfahren und
- * Erkennung wie IDE.SYS der 6.x (drivers/ide.c), neu geschrieben. LBA28 oder
- * CHS mit der Geometrie, die das BIOS eingestellt hat. DMA kommt spaeter. */
+ * Erkennung wie IDE.SYS der 6.x (drivers/ide.c), neu geschrieben. LBA oder
+ * CHS mit der Geometrie, die das BIOS eingestellt hat; Nummern mit 48 Bit nur
+ * fuer Sektoren hinter 128 GB, davor genuegen die kuerzeren Befehle. DMA kommt
+ * spaeter. */
 #include "dma.h"
 #include "hal_io.h"
 
@@ -39,7 +41,7 @@ struct unit {
     struct blkdev b;
     struct chan *c;
     uint8_t sel;                        /* A0h oder B0h */
-    uint8_t lba;
+    uint8_t lba;                        /* 2: auch mit 48 Bit */
     uint8_t multi;                      /* Sektoren je Interrupt */
     uint8_t noflush;                    /* kennt FLUSH CACHE nicht */
     uint16_t cyls, heads, spt;
@@ -114,12 +116,24 @@ static void set_multi(struct unit *u)
         u->multi = 1;                   /* -1 trifft hier ebenso zu */
 }
 
-static int issue(struct unit *u, uint32_t lba, uint32_t n, uint8_t cmd)
+/* Der letzte Sektor, den 28 Bit erreichen, zaehlt schon zu den hohen: manche
+ * Platten lehnen ihn mit den alten Befehlen ab */
+#define FAR_LBA 0x0FFFFFFFUL
+
+static int issue(struct unit *u, uint64_t at, uint32_t n, int write)
 {
     uint16_t p = u->c->base;
-    uint32_t head, sect, cyl;
+    uint32_t head, sect, cyl, lba = (uint32_t)at;
+    int far = u->lba > 1 && at + n > FAR_LBA;
+    uint8_t cmd = write ? (u->multi > 1 ? 0xC5 : 0x30)
+                        : (u->multi > 1 ? 0xC4 : 0x20);
 
-    if (u->lba) {
+    if (far) {
+        cmd = write ? (u->multi > 1 ? 0x39 : 0x34) : (u->multi > 1 ? 0x29 : 0x24);
+        sect = lba & 255;
+        cyl = lba >> 8 & 0xFFFF;
+        head = 0x40;
+    } else if (u->lba) {
         sect = lba & 255;
         cyl = lba >> 8 & 0xFFFF;
         head = 0x40 | (lba >> 24 & 15);
@@ -132,6 +146,12 @@ static int issue(struct unit *u, uint32_t lba, uint32_t n, uint8_t cmd)
     if (pick(u, (uint8_t)head) < 0)
         return -1;
     event_reset(&u->c->ev);
+    if (far) {                          /* jedes Register zweimal, oben zuerst */
+        outb((uint16_t)(p + R_COUNT), (uint8_t)(n >> 8));
+        outb((uint16_t)(p + R_SECT), (uint8_t)(lba >> 24));
+        outb((uint16_t)(p + R_CYL_LO), (uint8_t)(at >> 32));
+        outb((uint16_t)(p + R_CYL_HI), (uint8_t)(at >> 40));
+    }
     outb((uint16_t)(p + R_COUNT), (uint8_t)n);
     outb((uint16_t)(p + R_SECT), (uint8_t)sect);
     outb((uint16_t)(p + R_CYL_LO), (uint8_t)cyl);
@@ -151,7 +171,7 @@ static void reset(struct unit *u)       /* beide Laufwerke des Kanals */
     wait_status(c, 0, 10000, 0);
 }
 
-static int ide_read(struct blkdev *b, uint32_t lba, uint32_t n,
+static int ide_read(struct blkdev *b, uint64_t lba, uint32_t n,
                     void *const *pg, uint32_t sec)
 {
     struct unit *u = (struct unit *)b;
@@ -164,7 +184,7 @@ static int ide_read(struct blkdev *b, uint32_t lba, uint32_t n,
     mutex_lock(&c->lock);
     while (n && !r) {
         uint32_t want = n < 256 ? n : 256, done = 0;
-        int s = issue(u, lba, want, u->multi > 1 ? 0xC4 : 0x20);
+        int s = issue(u, lba, want, 0);
 
         while (s >= 0 && done < want) {
             uint32_t k = want - done < u->multi ? want - done : u->multi;
@@ -187,8 +207,8 @@ static int ide_read(struct blkdev *b, uint32_t lba, uint32_t n,
             pick(u, 0);
             set_multi(u);
         } else {
-            kprintf("%s: ab Sektor %u nicht lesbar (Status %02x, Fehler %02x)\n",
-                    b->name, (unsigned)lba, inb(c->ctl),
+            kprintf("%s: ab Sektor %llu nicht lesbar (Status %02x, Fehler %02x)\n",
+                    b->name, lba, inb(c->ctl),
                     inb((uint16_t)(c->base + R_ERROR)));
             r = NK_E_IO;
         }
@@ -197,7 +217,7 @@ static int ide_read(struct blkdev *b, uint32_t lba, uint32_t n,
     return r;
 }
 
-static int ide_write(struct blkdev *b, uint32_t lba, uint32_t n,
+static int ide_write(struct blkdev *b, uint64_t lba, uint32_t n,
                      void *const *pg, uint32_t sec)
 {
     struct unit *u = (struct unit *)b;
@@ -210,7 +230,7 @@ static int ide_write(struct blkdev *b, uint32_t lba, uint32_t n,
     mutex_lock(&c->lock);
     while (n && !r) {
         uint32_t want = n < 256 ? n : 256, done = 0, i, k;
-        int s = issue(u, lba, want, u->multi > 1 ? 0xC5 : 0x30);
+        int s = issue(u, lba, want, 1);
 
         /* fuer den ersten Block meldet sich die Platte ohne Interrupt */
         if (s >= 0)
@@ -242,8 +262,8 @@ static int ide_write(struct blkdev *b, uint32_t lba, uint32_t n,
             pick(u, 0);
             set_multi(u);
         } else {
-            kprintf("%s: ab Sektor %u nicht beschreibbar (Status %02x, "
-                    "Fehler %02x)\n", b->name, (unsigned)lba, inb(c->ctl),
+            kprintf("%s: ab Sektor %llu nicht beschreibbar (Status %02x, "
+                    "Fehler %02x)\n", b->name, lba, inb(c->ctl),
                     inb((uint16_t)(c->base + R_ERROR)));
             r = NK_E_IO;
         }
@@ -267,7 +287,7 @@ static int ide_flush(struct blkdev *b)
         r = NK_E_IO;
     else {
         event_reset(&c->ev);
-        outb((uint16_t)(c->base + R_CMD), 0xE7);
+        outb((uint16_t)(c->base + R_CMD), u->lba > 1 ? 0xEA : 0xE7);
         settle(c);
         s = wait_status(c, 0, 30000, 1);
         if (s < 0) {
@@ -399,7 +419,7 @@ static void probe(struct chan *c, unsigned dev, uint16_t *id)
     struct unit *u;
     uint16_t p = c->base;
     char model[41];
-    uint32_t n;
+    uint64_t n;
     int s;
 
     outb((uint16_t)(p + R_DRIVE), (uint8_t)(0xA0 | dev << 4));
@@ -440,6 +460,18 @@ static void probe(struct chan *c, unsigned dev, uint16_t *id)
     if (id[49] & 0x200) {
         u->lba = 1;
         n = id[60] | (uint32_t)id[61] << 16;
+        /* 83: gilt (14/15 = 01) und kann Nummern mit 48 Bit */
+        if ((id[83] & 0xC400) == 0x4400) {
+            uint64_t m = id[100] | (uint32_t)id[101] << 16 |
+                         (uint64_t)id[102] << 32 | (uint64_t)id[103] << 48;
+            if (m >= n) {
+                n = m;
+                u->lba = 2;
+            }
+        }
+        /* 106: Sektoren groesser als 512 Byte */
+        if ((id[106] & 0xD000) == 0x5000)
+            n = 0;
     } else {
         n = (uint32_t)u->cyls * u->heads * u->spt;
         if (!n || u->heads > 16)
@@ -462,7 +494,7 @@ static void probe(struct chan *c, unsigned dev, uint16_t *id)
     ksnprintf(u->b.name, sizeof u->b.name, "IDE %u", (c == chan + 1) * 2 + dev);
     model_of(model, id);
     kprintf("%s: %s, %u MB, %s, %u Sektoren je Interrupt\n", u->b.name, model,
-            (unsigned)(n >> 11), u->lba ? "LBA" : "CHS", u->multi);
+            (unsigned)(n >> 11), u->lba > 1 ? "LBA48" : u->lba ? "LBA" : "CHS", u->multi);
     blk_add(&u->b);
 }
 

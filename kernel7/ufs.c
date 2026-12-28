@@ -886,7 +886,7 @@ static const struct fs_ops ufs_ops = {
     .open = ufs_open, .setinfo = ufs_setinfo,
 };
 
-static int dev_io(struct blkdev *b, uint32_t lba, uint32_t n, void *const *pg,
+static int dev_io(struct blkdev *b, uint64_t lba, uint32_t n, void *const *pg,
                   uint32_t sec)
 {
     (void)b;

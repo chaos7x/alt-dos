@@ -18,7 +18,7 @@ static void put(struct out *o, char c)
 int kvsnprintf(char *buf, size_t size, const char *fmt, va_list ap)
 {
     struct out o = { buf, buf + (size ? size - 1 : 0), 0 };
-    char tmp[12];
+    char tmp[24];
 
     for (; *fmt; fmt++) {
         int left = 0, neg = 0;
@@ -26,6 +26,7 @@ int kvsnprintf(char *buf, size_t size, const char *fmt, va_list ap)
         char pad = ' ';
         const char *s;
         unsigned v;
+        unsigned long long w;
 
         if (*fmt != '%') {
             put(&o, *fmt);
@@ -63,6 +64,15 @@ int kvsnprintf(char *buf, size_t size, const char *fmt, va_list ap)
             } while (v);
             if (neg)
                 tmp[sizeof tmp - 1 - len++] = '-';
+            s = tmp + sizeof tmp - len;
+            break;
+        case 'l':                       /* nur %llu: Sektornummern */
+            fmt += 2;
+            w = va_arg(ap, unsigned long long);
+            len = 0;
+            do
+                tmp[sizeof tmp - 1 - len++] = (char)('0' + w % 10);
+            while (w /= 10);
             s = tmp + sizeof tmp - len;
             break;
         case 0:

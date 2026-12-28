@@ -15,7 +15,7 @@ static uint8_t early;                   /* erste Durchgaenge */
 
 static const struct usbclass usb_hub;
 static const struct usbclass *const classes[] = {
-    &usb_hub, &usb_kbd, &usb_stor, &usb_mouse, &usb_tablet
+    &usb_hub, &usb_kbd, &usb_stor, &usb_mouse
 };
 
 /* --- Auftraege ---------------------------------------------------------- */
@@ -179,6 +179,8 @@ static void parse(struct usbdev *d, const uint8_t *p, unsigned len)
             if (!e->mps)
                 i->nep--;
             d->nep = (uint8_t)(i->ep + i->nep);
+        } else if (b[1] == 0x21 && b[0] >= 9 && i && b[6] == 0x22) {
+            i->hidlen = (uint16_t)(b[7] | b[8] << 8);
         } else if (b[1] == 0x30 && b[0] >= 6 && e)
             e->burst = b[2] & 15;       /* SuperSpeed */
     }
@@ -241,11 +243,12 @@ static int enumerate(struct usbdev *d, uint8_t *b)
         return -1;
     if (usb_ctl(d, 0, 9, (uint16_t)a, 0, 0, 0) < 0)
         return -1;
-    for (i = 0; i < d->nif; i++)
-        if (d->iface[i].c->attach(d, &d->iface[i]))
+    for (i = 0; i < d->nif; i++) {
+        r = d->iface[i].c->attach(d, &d->iface[i]);
+        if (r)
             d->iface[i].c = 0;
-        else
-            n++;
+        n += r >= 0;
+    }
     return n ? 0 : -1;
 }
 

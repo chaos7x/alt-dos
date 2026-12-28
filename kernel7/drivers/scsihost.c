@@ -92,7 +92,7 @@ static uint32_t get32(const uint8_t *p)
            p[3];
 }
 
-static int go(struct dmadev *m, int op, uint32_t lba, uint32_t n,
+static int go(struct dmadev *m, int op, uint64_t lba, uint32_t n,
               const struct dmaseg *s, unsigned ns)
 {
     struct sdev *d = &((struct sdisk *)m)->d;
@@ -101,8 +101,15 @@ static int go(struct dmadev *m, int op, uint32_t lba, uint32_t n,
     if (op == D_FLUSH && d->noflush)
         return 0;
     scsi_cdb(d, op == D_READ ? 0x28 : op == D_WRITE ? 0x2A : 0x35);
-    be32(d->cdb + 2, lba);
-    d->cdb[8] = (uint8_t)n;             /* maxsec 128 */
+    if ((lba + n) >> 32) {              /* dieselben mit 16 Byte */
+        d->cdb[0] = op == D_READ ? 0x88 : 0x8A;
+        be32(d->cdb + 2, (uint32_t)(lba >> 32));
+        be32(d->cdb + 6, (uint32_t)lba);
+        d->cdb[13] = (uint8_t)n;
+    } else {
+        be32(d->cdb + 2, (uint32_t)lba);
+        d->cdb[8] = (uint8_t)n;         /* maxsec 128 */
+    }
     r = scsi_cmd(d, s, ns, dir, 15000);
     if (d->h->dead || (r == 1 && d->h->put &&
                        (d->asc == 0x28 || d->asc == 0x3A))) {
@@ -187,8 +194,19 @@ static struct blkdev *add_disk(struct sdev *d, uint8_t *buf, const char *what)
         kprintf("SCSI %u:%u: %s, nicht bereit\n", d->t, d->l, what);
         return 0;
     }
-    n = (uint64_t)get32(buf) + 1;       /* ab 2 TB genau dies */
+    n = (uint64_t)get32(buf) + 1;
     bs = get32(buf + 4);
+    if (n >> 32) {                      /* 2 TB oder mehr */
+        scsi_cdb(d, 0x9E);              /* READ CAPACITY(16) */
+        d->cdb[1] = 0x10;
+        d->cdb[13] = 32;
+        s.len = 32;
+        if (d->h->cdb16 && !scsi_cmd(d, &s, 1, S_IN, 5000)) {
+            n = ((uint64_t)get32(buf) << 32 | get32(buf + 4)) + 1;
+            bs = get32(buf + 8);
+        } else
+            n--;                        /* so weit reichen 10 Byte */
+    }
     if (bs != 512) {
         kprintf("SCSI %u:%u: %s, %u Byte je Sektor gehen noch nicht\n", d->t,
                 d->l, what, (unsigned)bs);

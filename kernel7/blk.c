@@ -1,11 +1,12 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later
- * AT-DOS 7.x - Platten, Partitionen (MBR) und Laufwerksbuchstaben
+ * AT-DOS 7.x - Platten, Partitionen (MBR und GPT) und Laufwerksbuchstaben
  *
  * Buchstaben vorerst wie bei DOS: erst die primaeren Partitionen aller
  * Platten, dann die logischen. Die feste Tabelle im System
  * (docs/KERNEL-7X.md, "Laufwerksbuchstaben") kommt spaeter. */
 #include "fs.h"
 #include "nkapi.h"
+#include "../include/gpt.h"
 #include "drivers/pci.h"
 
 #define MAXDISK 8
@@ -24,6 +25,7 @@ static struct mutex disk_lock;          /* Partitionen; vor volume.lock */
 static struct volume *lost;             /* aus volumes[] entfernt */
 static volatile int pending;
 uint8_t quiet;
+void (*blk_bye)(void);
 struct boot_geo boot_geo[4];
 static uint8_t geo[MAXDISK];            /* Platz in boot_geo, 4 = keiner */
 
@@ -47,9 +49,10 @@ static int is_fat(uint8_t t)
     return t == 1 || t == 4 || t == 6 || t == 0x0B || t == 0x0C || t == 0x0E;
 }
 
-/* Partition, Sektoren ab Plattenanfang */
+/* Partition, Sektoren ab Plattenanfang. GPT: type sagt nur die Art (GT_*) */
 struct part {
-    uint32_t start, sectors;
+    uint64_t start;
+    uint32_t sectors;
     uint8_t type, spt;                  /* spt, heads: aus ihrem Ende */
     uint16_t heads;
 };
@@ -145,6 +148,12 @@ static struct volume *mount(struct blkdev *b, const struct part *p)
     v->heads = p->heads;
     v->spt = p->spt;
     r = v->fs->mount(v);
+    /* Die EFI-Systempartition gehoert der Firmware und den Ladern, wie bei NT
+     * ohne Buchstaben - ausser, AT-DOS wohnt dort oder es ist ein Stick */
+    if (!r && p->type == GT_EFI && !b->release && v->serial != boot_serial) {
+        v->fs->unmount(v);
+        r = NK_E_NOTFOUND;
+    }
     /* eine leere FAT-Partition bekommt auch einen Buchstaben, fuer FORMAT;
      * eine mit fremdem Dateisystem nicht */
     if (r == NK_E_FORMAT && is_fat(p->type)) {
@@ -173,6 +182,81 @@ static int table(struct blkdev *b, uint32_t lba, struct work *w)
     return r ? r : w->sec[510] == 0x55 && w->sec[511] == 0xAA;
 }
 
+/* CRC-32 (Polynom EDB88320h) in Halbbyte-Schritten */
+static uint32_t crc(uint32_t c, const uint8_t *p, uint32_t n)
+{
+    static const uint32_t t[16] = {
+        0x00000000, 0x1DB71064, 0x3B6E20C8, 0x26D930AC,
+        0x76DC4190, 0x6B6B51F4, 0x4DB26158, 0x5005713C,
+        0xEDB88320, 0xF00F9344, 0xD6D6A3E8, 0xCB61B38C,
+        0x9B64C2B0, 0x86D3D2D4, 0xA00AE278, 0xBDBDF21C
+    };
+    while (n--) {
+        c ^= *p++;
+        c = t[c & 15] ^ c >> 4;
+        c = t[c & 15] ^ c >> 4;
+    }
+    return c;
+}
+
+static uint64_t rd64(const uint8_t *p)
+{
+    return rd32(p) | (uint64_t)rd32(p + 4) << 32;
+}
+
+/* GUID-Tabelle, deren Kopf in Sektor lba steht: ihre Partitionen ab Platz n
+ * nach w->p. Neue Anzahl oder -1: Kopf oder Eintraege passen nicht zu ihren
+ * Pruefsummen (Regeln wie kernel/gpt.c) */
+static int gpt(struct blkdev *b, struct work *w, uint32_t n, uint64_t lba)
+{
+    static const uint8_t kind[GPT_NKIND][17] = { GPT_KINDS };
+    static const uint8_t none[16];
+    uint8_t *s = w->sec;
+    uint32_t want, num, es, i, k, c = ~0UL;
+    uint64_t at, start, end;
+    void *pg = w;
+
+    if (lba >= b->sectors || b->read(b, lba, 1, &pg, 0) ||
+        memcmp(s, "EFI PART", 8))
+        return -1;
+    k = rd32(s + GH_SIZE);
+    want = rd32(s + GH_CRC);
+    memset(s + GH_CRC, 0, 4);
+    if (k < 92 || k > 512 || ~crc(~0UL, s, k) != want || rd64(s + GH_MY) != lba)
+        return -1;
+    at = rd64(s + GH_ENT);
+    num = rd32(s + GH_NUM);
+    es = rd32(s + GH_ESIZE);
+    want = rd32(s + GH_ECRC);
+    if (!num || num > 1024 || (es != 128 && es != 256 && es != 512) ||
+        at >= b->sectors || num * es / 512 > b->sectors - at)
+        return -1;
+    for (i = 0; i < num; i++) {
+        const uint8_t *e = s + i * es % 512;
+        struct part *p = &w->p[n];
+        if (e == s && b->read(b, at + i * es / 512, 1, &pg, 0))
+            return -1;
+        c = crc(c, e, es);
+        if (n == NPART || !memcmp(e, none, 16))
+            continue;
+        start = rd64(e + GE_START);
+        end = rd64(e + GE_END);
+        if (start < 2 || end < start || end >= b->sectors)
+            continue;
+        p->type = GT_OTHER;
+        for (k = 0; k < GPT_NKIND; k++)
+            if (!memcmp(e, kind[k] + 1, 16))
+                p->type = kind[k][0];
+        end -= start;
+        p->start = start;
+        p->sectors = end >> 32 || !~(uint32_t)end ? ~0UL : (uint32_t)end + 1;
+        p->heads = 255;
+        p->spt = 63;
+        n++;
+    }
+    return ~c == want ? (int)n : -1;
+}
+
 /* Partitionen ab Platz n nach w->p: die primaeren oder die logischen. Neue
  * Anzahl oder NK_E_IO */
 static int scan(struct blkdev *b, struct work *w, uint32_t n, int log)
@@ -183,6 +267,18 @@ static int scan(struct blkdev *b, struct work *w, uint32_t n, int log)
 
     if (r <= 0)
         return r ? r : (int)n;
+    for (i = 0; i < 4; i++)             /* auch neben anderen, wie Linux */
+        if (t[i * 16 + 4] == GPT_PROT) {
+            if (log)
+                return (int)n;
+            if ((r = gpt(b, w, n, 1)) >= 0 ||
+                (r = gpt(b, w, n, b->sectors - 1)) >= 0)
+                return r;
+            kprintf("%s: GUID-Tabelle beschädigt\n", b->name);
+            if (table(b, 0, w) != 1)
+                return (int)n;
+            break;
+        }
     for (k = i = 0; i < 4; i++, t += 16)
         if (is_ext(t[4]))
             ext[k++] = rd32(t + 8);
@@ -212,7 +308,7 @@ static int parts(struct blkdev *b, struct work *w)
     if (!n || (b->release && (s[0] == 0xEB || s[0] == 0xE9) && !s[11] &&
                s[12] == 2 && s[13] && s[16] - 1U < 2 && s[21] >= 0xF0)) {
         w->p[0].start = 0;
-        w->p[0].sectors = b->sectors;
+        w->p[0].sectors = b->sectors >> 32 ? ~0UL : (uint32_t)b->sectors;
         w->p[0].type = 0x0C;
         w->p[0].spt = 63;
         w->p[0].heads = 255;
@@ -236,7 +332,7 @@ static void show(const struct volume *v)
 
 /* --- Kommen und Gehen (USB) --------------------------------------------- */
 
-static int gone_io(struct blkdev *b, uint32_t lba, uint32_t n, void *const *pg,
+static int gone_io(struct blkdev *b, uint64_t lba, uint32_t n, void *const *pg,
                    uint32_t sec)
 {
     (void)b, (void)lba, (void)n, (void)pg, (void)sec;
@@ -421,11 +517,12 @@ static void geometry(void)
 {
     uint32_t i, k, used = 0;
     for (i = 0; i < ndisk; i++) {
-        uint32_t best = 4, min = ~0UL;
+        uint32_t best = 4;
+        uint64_t min = ~0ULL;
         for (k = 0; k < 4; k++) {
             const struct boot_geo *g = &boot_geo[k];
             uint32_t cyl = (g->last_head + 1UL) * g->spt, cap = cyl * g->cyls;
-            uint32_t rest = disk[i]->sectors - cap;
+            uint64_t rest = disk[i]->sectors - cap;
             if (!cyl || used >> k & 1 || cap > disk[i]->sectors ||
                 (rest > cyl * 4 && g->cyls < 1023) || rest >= min)
                 continue;
@@ -455,7 +552,8 @@ int blk_info(uint32_t nr, struct nk_diskinfo *d)
         memcpy(d->name, nodev.name, sizeof d->name);
         return 0;
     }
-    d->sectors_lo = disk[nr]->sectors;
+    d->sectors_lo = (uint32_t)disk[nr]->sectors;
+    d->sectors_hi = (uint32_t)(disk[nr]->sectors >> 32);
     memcpy(d->name, disk[nr]->name, sizeof d->name);
     d->flags = disk[nr]->ro ? NKDF_READONLY : 0;
     for (i = 0; i < 26; i++) {
@@ -494,7 +592,6 @@ int blk_open(const char *name, uint32_t len, uint32_t flags, struct vnode **out)
     if (!d && (d = kmalloc(sizeof *d)) != 0) {
         memset(d, 0, sizeof *d);
         d->dev = disk[n];
-        d->sectors = disk[n]->sectors;
         d->meta = vnode_get(d, &meta);
         if (d->meta) {
             whole[n] = d;               /* bleibt, solange es b gibt */
@@ -584,12 +681,13 @@ int blk_rescan(struct volume *d)
 /* Was kein Geraet gefunden hat, gibt seinen Speicher her */
 static void pci_drivers(int used)
 {
-    extern char __ahci_start[], __virtio_start[], __scsi_start[], __x54x_start[],
-        __ncr_start[], __aic_start[], __net_start[], __usb_start[],
+    extern char __ahci_start[], __nvme_start[], __virtio_start[],
+        __scsi_start[], __x54x_start[], __ncr_start[], __aic_start[], __net_start[], __usb_start[],
         __uhci_start[], __ohci_start[], __ehci_start[], __xhci_start[],
         __xhci_end[], __disp_start[], __disp_end[];
     static const struct { int bit; const char *lo, *hi; } grp[] = {
-        { PU_AHCI, __ahci_start, __virtio_start },
+        { PU_AHCI, __ahci_start, __nvme_start },
+        { PU_NVME, __nvme_start, __virtio_start },
         { PU_VIRTIO, __virtio_start, __scsi_start },
         { PU_SCSI, __scsi_start, __x54x_start },
         { PU_X54X, __x54x_start, __ncr_start },

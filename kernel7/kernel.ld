@@ -40,6 +40,10 @@ SECTIONS
     .ahci : AT(ADDR(.ahci) - KBASE) { *grp_ahci.o(.text .text.*) } :text
     .ahcid : AT(ADDR(.ahcid) - KBASE) { *grp_ahci.o(.rodata .rodata.*) } :text
     . = ALIGN(4096);
+    __nvme_start = .;
+    .nvme : AT(ADDR(.nvme) - KBASE) { *grp_nvme.o(.text .text.*) } :text
+    .nvmed : AT(ADDR(.nvmed) - KBASE) { *grp_nvme.o(.rodata .rodata.*) } :text
+    . = ALIGN(4096);
     __virtio_start = .;
     .virtio : AT(ADDR(.virtio) - KBASE) { *grp_virtio.o(.text .text.*) } :text
     .virtiod : AT(ADDR(.virtiod) - KBASE) { *grp_virtio.o(.rodata .rodata.*) } :text

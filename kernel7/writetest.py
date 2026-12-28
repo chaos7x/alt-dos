@@ -11,7 +11,7 @@
       Bau TEST=WRITE; auf D: ist ein Sektor nicht beschreibbar: D: nimmt
       danach nichts mehr an, die anderen Laufwerke laufen weiter
 
-  Vor den qemu-Schaltern -bus=ide|blk|blk-alt|scsi|single|ahci|ncr: woran
+  Vor den qemu-Schaltern -bus=ide|blk|blk-alt|scsi|single|ahci|ncr|nvme: woran
   die Platten haengen (Vorgabe ide)"""
 import os, random, re, shutil, struct, subprocess, sys, tempfile, time, zlib
 from qemutty import anschluss

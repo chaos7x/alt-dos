@@ -25,6 +25,8 @@ for v in "" "-DCRYPT_C32 fapi/crypt32.c"; do
         ../apps/crypto.c $v && $T/kryptest >$T/krypt${v:+32} || exit 1
 done
 cmp $T/krypt $T/krypt32 || exit 1
+gcc -O1 -g -Wall -Wextra -Werror -fsanitize=address,undefined -fno-sanitize-recover=undefined \
+    -o $T/hidhost drivers/hidtest.c drivers/hidrep.c && $T/hidhost || exit 1
 export CHKHOST=$T/chkhost
 python3 mkdisk.py $T/bDISK/atdos7-hd.img $T/p >/dev/null || exit 1
 cmp -s $T/bDISK/wtest.elf $T/bWRITE/wtest.elf || { echo "WTEST ungleich"; exit 1; }
@@ -138,7 +140,7 @@ py "Befehlszeile, defekte Sektoren"     shelltest.py $T/b $T/p -cpu 486 -m 8
 py "Schreiben, 486, 2 MB, fsck.fat"     writetest.py voll $W $T/p -cpu 486 -m 2
 py "Schreiben, Pentium II, 256 MB"      writetest.py voll $W $T/p -cpu pentium2 -m 256
 py "Schreiben, defekter Sektor"         writetest.py defekt $W $T/p -cpu 486 -m 8
-for b in blk scsi ahci ncr; do
+for b in blk scsi ahci ncr nvme; do
     py "Schreiben, $b, fsck.fat"            writetest.py voll $W $T/p -bus=$b -m 64
     py "Schreiben, $b, defekter Sektor"     writetest.py defekt $W $T/p -bus=$b -m 16
     py "Lesen, $b, defekte Sektoren"        shelltest.py $T/b $T/p -bus=$b -m 16
@@ -156,6 +158,11 @@ py "FORMAT, LABEL, SYS, 486, 2 MB"      fmtboot.py $T/b -cpu 486 -m 2
 py "FORMAT, LABEL, SYS, UEFI"           fmtboot.py $T/b -uefi -m 128
 py "FORMAT, LABEL, SYS, AHCI"           fmtboot.py $T/b -bus=ahci -m 64
 py "FORMAT, LABEL, SYS, NCR 53C8xx"      fmtboot.py $T/b -bus=ncr -m 16
+py "FORMAT, LABEL, SYS, NVMe"           fmtboot.py $T/b -bus=nvme -m 64
+py "NVMe, UEFI, q35, CMD und Werkzeuge" cmdtest.py $T/b -uefi -bus=nvme -M q35 -m 128
+py "Platte ueber 128 GB, IDE, 486"      bigtest.py $T/b -cpu 486 -m 4
+py "Platte ueber 2 TB, GPT, NVMe"       bigtest.py $T/b -gpt -bus=nvme -m 64
+py "Platte ueber 2 TB, GPT, AHCI"       bigtest.py $T/b -gpt -bus=ahci -m 64
 py "SETUP, FDISK, 486"                  setuptest.py $T/b -cpu 486 -m 4
 py "SETUP, FDISK, UEFI"                 setuptest.py $T/b -uefi -m 128
 py "SETUP, FDISK, AHCI"                 setuptest.py $T/b -bus=ahci -m 64

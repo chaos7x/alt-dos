@@ -39,7 +39,7 @@ int irqwait(struct irqwait *w, int (*done)(void *), void *arg, uint32_t ms)
     return 0;
 }
 
-static int xfer(struct blkdev *b, int op, uint32_t lba, uint32_t n,
+static int xfer(struct blkdev *b, int op, uint64_t lba, uint32_t n,
                 void *const *pg, uint32_t sec)
 {
     struct dmadev *d = (struct dmadev *)b;
@@ -75,8 +75,8 @@ static int xfer(struct blkdev *b, int op, uint32_t lba, uint32_t n,
         if (r && b->changed)            /* anderer oder kein Datentraeger */
             r = NK_E_IO;
         else if (r) {
-            kprintf("%s: ab Sektor %u nicht %s (Fehler %02x)\n", b->name,
-                    (unsigned)lba, op == D_READ ? "lesbar" : "beschreibbar",
+            kprintf("%s: ab Sektor %llu nicht %s (Fehler %02x)\n", b->name,
+                    lba, op == D_READ ? "lesbar" : "beschreibbar",
                     d->err);
             r = NK_E_IO;
         }
@@ -88,13 +88,13 @@ static int xfer(struct blkdev *b, int op, uint32_t lba, uint32_t n,
     return r;
 }
 
-static int dma_read(struct blkdev *b, uint32_t lba, uint32_t n,
+static int dma_read(struct blkdev *b, uint64_t lba, uint32_t n,
                     void *const *pg, uint32_t sec)
 {
     return xfer(b, D_READ, lba, n, pg, sec);
 }
 
-static int dma_write(struct blkdev *b, uint32_t lba, uint32_t n,
+static int dma_write(struct blkdev *b, uint64_t lba, uint32_t n,
                      void *const *pg, uint32_t sec)
 {
     return xfer(b, D_WRITE, lba, n, pg, sec);
@@ -144,10 +144,10 @@ static int packet(struct cdrom *c, const uint8_t *cdb, const struct dmaseg *s,
     return r;
 }
 
-static int cd_go(struct dmadev *d, int op, uint32_t lba, uint32_t n,
+static int cd_go(struct dmadev *d, int op, uint64_t lba, uint32_t n,
                  const struct dmaseg *s, unsigned ns)
 {
-    uint32_t at = lba >> 2;
+    uint32_t at = (uint32_t)(lba >> 2);
     uint8_t cdb[12] = { 0x28, 0, (uint8_t)(at >> 24), (uint8_t)(at >> 16),
                         (uint8_t)(at >> 8), (uint8_t)at, 0, 0, (uint8_t)(n >> 2) };
     if (op != D_READ)
@@ -218,13 +218,12 @@ void cd_add(struct cdrom *c, const char *what)
 void dma_add(struct dmadev *d, uint64_t sectors, const char *what)
 {
     setup(d);
-    d->b.sectors = sectors >> 32 ? 0xFFFFFFFFUL : (uint32_t)sectors;
+    d->b.sectors = sectors;
     if (d->b.release) {
         blk_plug(&d->b, what);
         return;
     }
-    kprintf("%s: %s, %u MB%s%s\n", d->b.name, what,
-            (unsigned)(sectors >> 11), d->b.ro ? ", nur lesbar" : "",
-            sectors >> 32 ? ", davon 2 TB nutzbar" : "");
+    kprintf("%s: %s, %u MB%s\n", d->b.name, what,
+            (unsigned)(sectors >> 11), d->b.ro ? ", nur lesbar" : "");
     blk_add(&d->b);
 }

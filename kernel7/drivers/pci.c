@@ -140,6 +140,9 @@ static int offer(uint32_t loc, uint32_t id)
     case 0x010601:
         ahci_probe(loc);
         return PU_AHCI;
+    case 0x010802:
+        nvme_probe(loc);
+        return PU_NVME;
     case 0x0C0300:
         uhci_probe(loc);
         return PU_USB | PU_SCSI | PU_UHCI;

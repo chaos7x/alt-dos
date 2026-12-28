@@ -65,7 +65,7 @@ static int media(struct volume *v)
         v->locked = VL_FREE;
     }
     v->failed = 0;
-    v->sectors = b->sectors;
+    v->sectors = (uint32_t)b->sectors;
     v->spt = b->spt;
     v->heads = b->heads;
     return 0;
@@ -194,7 +194,7 @@ static int read_sectors(struct volume *v, uint32_t buf, uint32_t n,
 /* Laufwerke unter [sec, sec + n) sperren; 0 oder NK_E_BUSY, dann ist keins
  * gesperrt. held fasst eins je Sektor. */
 _Static_assert(PAGE_SIZE / 512 == 8, "held");
-static int claim(const struct blkdev *b, uint32_t sec, uint32_t n,
+static int claim(const struct blkdev *b, uint64_t sec, uint32_t n,
                  struct volume **held, uint32_t *nheld)
 {
     uint32_t i;
@@ -225,7 +225,7 @@ static int32_t disk_io(struct volume *d, uint32_t buf, uint32_t len,
                        uint64_t pos, int write)
 {
     struct blkdev *b = d->dev;
-    uint64_t end = (uint64_t)b->sectors << 9;
+    uint64_t end = b->sectors << 9;
     uint32_t done = 0, page;
     int r = 0;
 
@@ -239,7 +239,7 @@ static int32_t disk_io(struct volume *d, uint32_t buf, uint32_t len,
     while (!r && done < len && !current->proc->dying) {
         struct volume *held[8];
         uint32_t n = len - done < PAGE_SIZE ? len - done : PAGE_SIZE, k;
-        uint32_t sec = (uint32_t)((pos + done) >> 9);
+        uint64_t sec = (pos + done) >> 9;
         void *pg = hal_p2v(page);
         if (write) {
             r = copy_in(pg, buf + done, n);
@@ -858,6 +858,8 @@ static void writer(void *arg)
         ufs_reap();
         open = r != WAIT_TIMEOUT;
         if (rebooting && r == WAIT_TIMEOUT) {
+            if (blk_bye)
+                blk_bye();
             if (!halt_only)
                 hal_reboot();
             hal_poweroff();             /* kehrt nur zurueck, wenn der */

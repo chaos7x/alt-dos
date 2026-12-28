@@ -126,7 +126,7 @@ static int done(void *arg)
 }
 
 /* cdb: Paket fuer ein CD-Laufwerk, sonst 0 */
-static int command(struct port *t, uint8_t cmd, uint32_t lba, uint32_t n,
+static int command(struct port *t, uint8_t cmd, uint64_t lba, uint32_t n,
                    const struct dmaseg *s, unsigned ns, int write, uint32_t ms,
                    const uint8_t *cdb)
 {
@@ -143,9 +143,11 @@ static int command(struct port *t, uint8_t cmd, uint32_t lba, uint32_t n,
     f[5] = (uint8_t)(lba >> 8);
     f[6] = (uint8_t)(lba >> 16);
     f[7] = 0x40;
-    if (t->l48)
+    if (t->l48) {
         f[8] = (uint8_t)(lba >> 24);
-    else
+        f[9] = (uint8_t)(lba >> 32);
+        f[10] = (uint8_t)(lba >> 40);
+    } else
         f[7] |= lba >> 24 & 15;
     f[12] = (uint8_t)n;
     f[13] = (uint8_t)(n >> 8);
@@ -178,7 +180,7 @@ static int command(struct port *t, uint8_t cmd, uint32_t lba, uint32_t n,
     return -1;
 }
 
-static int go(struct dmadev *m, int op, uint32_t lba, uint32_t n,
+static int go(struct dmadev *m, int op, uint64_t lba, uint32_t n,
               const struct dmaseg *s, unsigned ns)
 {
     struct port *t = (struct port *)m;

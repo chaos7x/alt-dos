@@ -24,6 +24,7 @@ enum { S_NONE, S_IN, S_OUT };           /* wie SCSI_NONE ... der Kerne */
 struct shost {
     struct mutex lock;
     uint8_t maxseg;                     /* hoechstens DMA_SEGS */
+    uint8_t cdb16;                      /* nimmt auch Befehle zu 16 Byte */
     uint8_t parallel;                   /* je Geraet ein Befehl, nicht je Karte */
     uint16_t maxsec;
     /* USB: Geraete kommen und gehen. put gibt h frei, sobald refs 0 ist, lost
@@ -55,7 +56,7 @@ void scsi_scan(struct shost *h, unsigned n, unsigned self);
 
 static inline unsigned scsi_len(uint8_t op)     /* Laenge des Befehls */
 {
-    return op < 0x20 ? 6 : op >= 0xA0 && op < 0xC0 ? 12 : 10;
+    return op < 0x20 ? 6 : op < 0x80 || op >= 0xC0 ? 10 : op < 0xA0 ? 16 : 12;
 }
 
 #ifdef CHIP_SCSI_H                      /* Auftrag fuer einen Kartenkern */

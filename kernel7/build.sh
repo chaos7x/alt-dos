@@ -154,13 +154,14 @@ cc7 main selftest testsched cons fb print pmem kmem timer sched wait kobj pipe p
 O="$O$R"
 grp() { local n=$1; shift; cc7 "$@"; ${P}ld -r $R -o $B/grp_$n.o; O="$O $B/grp_$n.o"; }
 grp ahci drivers/ahci
+grp nvme drivers/nvme
 grp virtio drivers/virtio drivers/vblk drivers/vscsi
 grp scsi drivers/scsihost
 grp x54x drivers/x54x
 grp ncr drivers/ncr8xx
 grp aic drivers/aic7xxx
 grp net net/net net/sock net/tcp drivers/vnet drivers/rtl8139 drivers/e100
-grp usb drivers/usb drivers/usbkbd drivers/usbmouse drivers/usbstor
+grp usb drivers/usb drivers/usbkbd drivers/usbmouse drivers/hidrep drivers/usbstor
 for h in uhci ohci ehci xhci; do grp $h drivers/$h; done
 grp disp display drivers/mouse x86/vga
 grp late config drivers/pci

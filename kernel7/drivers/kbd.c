@@ -16,12 +16,17 @@ enum { LSHIFT = 1, RSHIFT = 2, CTRL = 4, RCTRL = 8, ALT = 16, ALTGR = 32,
 
 static uint8_t mods = NUM, e0, skip, leds, alt_only;
 static uint8_t out[4], nout;            /* an die Tastatur, je ein ACK */
-static uint8_t waiting;
+static uint8_t waiting, tries;
+static void again(struct timer *t);
+static struct timer lost = { .fn = again };
 void (*kbd_ledhook)(void);              /* USB: dort auch */
 
 static void send(void)                  /* naechstes Byte, ohne zu warten */
 {
-    if (waiting || !nout || (inb(0x64) & 2))
+    if (waiting || !nout)
+        return;
+    timer_set(&lost, hal_clock() + hal_ms(300));
+    if (inb(0x64) & 2)
         return;
     waiting = 1;
     outb(0x60, out[0]);
@@ -37,6 +42,18 @@ static void set_leds(void)
     out[nout++] = 0xED;
     out[nout++] = leds;
     send();
+}
+
+/* Keine Antwort: solange das BIOS eine USB-Tastatur oder -Maus am 8042
+ * vorspielt, faengt es sie ab (P3B-F). Die Tastatur wartet dann auf das zweite
+ * Byte und meldet keine Taste mehr - also von vorn, bis usb.c uebernommen hat */
+static void again(struct timer *t)
+{
+    (void)t;
+    waiting = 0;
+    nout = 0;
+    if (++tries < 20)
+        set_leds();
 }
 
 static void modifier(uint8_t bit, int up)
@@ -188,8 +205,10 @@ void kbd_irq(void *arg)                 /* auch IRQ 12 */
     }
     if (waiting && (sc == 0xFA || sc == 0xFE)) {
         waiting = 0;                    /* FEh "nochmal": dann eben nicht */
+        tries = 0;
         nout--;
         memmove(out, out + 1, nout);
+        timer_cancel(&lost);
         send();
         return;
     }

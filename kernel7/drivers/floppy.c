@@ -258,12 +258,13 @@ static int track(struct drive *d, uint32_t trk, uint32_t a, uint32_t e, int writ
     return -1;
 }
 
-static int io(struct drive *d, uint32_t lba, uint32_t n, void *const *pg,
+static int io(struct drive *d, uint64_t at, uint32_t n, void *const *pg,
               uint32_t sec, int write)
 {
+    uint32_t lba = (uint32_t)at;
     int r = 0;
 
-    if (lba >= d->b.sectors || n > d->b.sectors - lba)
+    if (at >= d->b.sectors || n > d->b.sectors - at)
         return NK_E_IO;
     mutex_lock(&lock);
     busy = 1;
@@ -330,13 +331,13 @@ static int io(struct drive *d, uint32_t lba, uint32_t n, void *const *pg,
     return r;
 }
 
-static int fd_read(struct blkdev *b, uint32_t lba, uint32_t n, void *const *pg,
+static int fd_read(struct blkdev *b, uint64_t lba, uint32_t n, void *const *pg,
                    uint32_t sec)
 {
     return io((struct drive *)b, lba, n, pg, sec, 0);
 }
 
-static int fd_write(struct blkdev *b, uint32_t lba, uint32_t n, void *const *pg,
+static int fd_write(struct blkdev *b, uint64_t lba, uint32_t n, void *const *pg,
                     uint32_t sec)
 {
     return b->ro ? NK_E_DENIED : io((struct drive *)b, lba, n, pg, sec, 1);

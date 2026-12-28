@@ -79,7 +79,9 @@ static int run(struct sdev *s, const struct dmaseg *seg, unsigned ns, int dir,
     if (c[12])
         return 2;
     /* INQUIRY und dergleichen darf kuerzer ausfallen, Sektoren nicht */
-    return (s->cdb[0] == 0x28 || s->cdb[0] == 0x2A) && got != (int)len ? -1 : 0;
+    /* READ und WRITE, (10) und (16) */
+    return ((s->cdb[0] & 0xFD) == 0x28 || (s->cdb[0] & 0xFD) == 0x88) &&
+           got != (int)len ? -1 : 0;
 fehler:
     if (!k->d->gone)
         recover(k);
@@ -164,6 +166,7 @@ static int stor_attach(struct usbdev *d, struct usbif *f)
     k->h.maxseg = DMA_SEGS;
     k->h.parallel = 1;                  /* Sperren macht scsi_cmd */
     k->h.maxsec = 128;
+    k->h.cdb16 = 1;
     k->h.run = run;
     k->h.put = put;
     k->h.lost = wake;

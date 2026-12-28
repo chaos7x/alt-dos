@@ -15,7 +15,7 @@ einem eigenen Zweig unter `kernel7/`; `main`, `build.sh` und der
 die im 16-Bit-Bau dasselbe bedeuten („FAPI32 und CMD“).
 
 **Es ist ein Versuch, keine Zusage für den endgültigen Aufbau.** Noch
-nicht vorhanden: DMA für IDE und GPT im Kernel. Eine kleine Befehlszeile kommt mit dem Kernel
+nicht vorhanden: DMA für IDE. Eine kleine Befehlszeile kommt mit dem Kernel
 (`progs.asm`), damit auch eine Diskette ohne Platte bedienbar ist; startet
 `C:\CMD.EXE`, wird ihr Speicher frei.
 
@@ -87,18 +87,19 @@ Befehlszeile. Neues nur hinten.
 | `syscall.c`, `include/nkapi.h` | Kernelaufrufe der nativen API |
 | `cache.c`, `include/fs.h` | gemeinsamer Seiten-Cache |
 | `file.c` | Pfade, Dateien ändern, verzögertes Sichern |
-| `blk.c`, `fat.c`, `utf.c` | Partitionen und Buchstaben, FAT, Zeichen (UTF-8, CP437) |
+| `blk.c`, `fat.c`, `utf.c` | Partitionen (MBR, GPT) und Buchstaben, FAT, Zeichen (UTF-8, CP437) |
 | `drivers/ide.c`, `drivers/kbd.c` | IDE-Platten, Tastatur; Ports nur über `x86/hal_io.h` |
 | `drivers/floppy.c` | Diskettenlaufwerke A: und B: |
 | `iso9660.c` | Dateisystem der CDs mit langen Namen (Joliet, Rock Ridge) |
 | `drivers/pci.c` | PCI absuchen und dem passenden Treiber geben |
 | `drivers/dma.c` | gemeinsamer Teil der Platten mit DMA: Aufträge zerlegen, wiederholen, auf den Interrupt warten; dazu der gemeinsame Teil aller CD-Laufwerke |
-| `drivers/virtio.c`, `vblk.c`, `vscsi.c`, `ahci.c` | VirtIO über PCI, Platten an virtio-blk, virtio-scsi und AHCI |
+| `drivers/virtio.c`, `vblk.c`, `vscsi.c`, `ahci.c`, `nvme.c` | VirtIO über PCI, Platten an virtio-blk, virtio-scsi, AHCI und NVMe |
 | `drivers/scsihost.c` | gemeinsamer Teil aller SCSI-Controller: Geräte suchen, Platten und CDs anmelden, Befehle, Sense |
 | `drivers/x54x.c`, `ncr8xx.c`, `aic7xxx.c` | Hüllen um die Kartenkerne für BusLogic und AHA-154x, NCR 53C8xx, AIC-7xxx |
 | `drivers/usb.c`, `usb.h` | USB-Kern: Aufträge, Geräte anmelden, Hubs, Ein- und Abstecken |
 | `drivers/uhci.c`, `ohci.c`, `ehci.c`, `xhci.c` | USB-Controller, je einer frei, wenn es ihn nicht gibt |
 | `drivers/usbkbd.c`, `usbstor.c` | USB-Tastaturen; Sticks, Platten, CD-Laufwerke und Kartenleser |
+| `drivers/usbmouse.c`, `hidrep.c` | USB-Mäuse und Zeigegeräte; die Beschreibung ihrer Berichte lesen (`hidtest.c` prüft es auf dem Baurechner) |
 | `display.c`, `port.c`, `display/` | Grafikkarte, Dienste, Anzeigedienst (siehe „Grafik, Fenster und Maus“) |
 | `pipe.c` | Pipes |
 | `net/` | Netz: Karten, ARP, IPv4, ICMP (`net.c`), Sockets und UDP (`sock.c`), TCP (`tcp.c`), Schnittstellen in `net.h` |
@@ -266,14 +267,22 @@ und das muss nicht der Verursacher sein.
   Seiten des Caches, Daten werden beim Schreiben kopiert. Lässt sich eine
   Seite nicht lesen, endet nur dieses Programm (`NK_FAULT_IO`).
 - **IDE:** beide üblichen Kanäle, je zwei Platten, PIO mit mehreren
-  Sektoren je Interrupt, LBA28 oder CHS. Während die Platte arbeitet, laufen
+  Sektoren je Interrupt, LBA oder CHS. Hinter 128 GB nimmt der Treiber die
+  Befehle mit 48-Bit-Nummern, davor die kürzeren. Während die Platte arbeitet, laufen
   andere Threads. Bleibt der Interrupt aus, wird nur noch abgefragt
   (Verfahren aus `IDE.SYS` der 6.x, neu geschrieben). Bei Fehlern Reset und
-  bis zu vier Versuche. Der Reihe nach gelesene Dateien holt der Cache acht
+  bis zu vier Versuche. Platten mit Sektoren über 512 Byte meldet er und lässt
+  sie aus. Der Reihe nach gelesene Dateien holt der Cache acht
   Seiten voraus.
 - **VirtIO und AHCI:** eigener Abschnitt „Platten am PCI-Bus“.
 - **FAT12/16/32** mit langen Namen, lesend und schreibend (nächster
   Abschnitt). Beschädigte Strukturen ergeben `NK_E_IO`.
+- **GPT:** Steht im ersten Sektor der Hinweis auf eine GUID-Tabelle, gelten
+  deren Partitionen. Kopf und Einträge müssen zu ihren Prüfsummen passen, sonst
+  zählt die Kopie am Plattenende (Regeln wie in der 6.x, `kernel/gpt.c`). Die
+  EFI-Systempartition bekommt keinen Buchstaben, außer AT-DOS startet von ihr
+  oder sie liegt auf einem Stick. Eine Datenpartition ohne Dateisystem bekommt
+  auch keinen: ob sie leer ist oder NTFS enthält, sagt GPT nicht.
 - **Buchstaben** vorerst wie bei DOS: erst die primären Partitionen aller
   Platten, dann die logischen, ab C:. Das Laufwerk, von dem gestartet wurde,
   ist immer C:, gleich an welchem Controller es hängt; der Lader nennt dafür
@@ -296,7 +305,7 @@ und das muss nicht der Verursacher sein.
   Das wird ein FAPI32-Programm. Namen mit Zeichen außerhalb der CP437
   zeigt sie mit `?` und kann sie nicht öffnen.
 
-Bewusst noch offen: DMA und LBA48 bei IDE, GPT, ATAPI, Wechselmedien;
+Bewusst noch offen: DMA bei IDE;
 während ein Laufwerk liest, warten andere Leser desselben Laufwerks, wenn
 ihre Seite nicht im Cache liegt.
 Wem Tasten und Strg+C gehören, steht unter „Sitzungen und Konsolendienst“.
@@ -305,7 +314,7 @@ Wem Tasten und Strg+C gehören, steht unter „Sitzungen und Konsolendienst“.
 
 Beim Start sucht der Kernel einmal alle PCI-Busse ab und gibt jedes bekannte
 Gerät seinem Treiber; einzustellen ist nichts. Gefunden werden Platten an
-**virtio-blk**, an **virtio-scsi**, an **AHCI** (SATA) und an den
+**virtio-blk**, an **virtio-scsi**, an **AHCI** (SATA), an **NVMe** und an den
 SCSI-Controllern der Zeit („SCSI-Controller“). IDE bleibt daneben, für den
 486 und den P3B-F.
 
@@ -326,6 +335,13 @@ SCSI-Controllern der Zeit („SCSI-Controller“). IDE bleibt daneben, für den
   unabhängig von den anderen.
 - **AHCI:** eine Seite je Port mit Platte, LBA48. Die Übergabe vom BIOS
   (BOHC) ist nach der Spezifikation geschrieben, QEMU hat sie nicht: ungeprüft.
+- **NVMe** (28.12.2026, Auftrag des Nutzers): nach der Spezifikation 1.4, neu
+  geschrieben. Ein Schlangenpaar für die Verwaltung, eins für Daten, zusammen
+  vier Seiten je Karte; bis zu acht Namensräume, jeder ist eine Platte „NVMe n“.
+  Den Schreibpuffer leert der Kernel, wenn die Karte einen hat, und vor dem
+  Ausschalten meldet er sie ab (`blk_bye`), sonst zählt sie einen Stromausfall.
+  Antwortet sie 30 s nicht, setzt der Treiber sie zurück und wiederholt den
+  Auftrag; hilft das nicht, meldet er sie ab.
 - **Register über 4 GB:** OVMF legt die von VirtIO gern dorthin. Der Kernel
   erreicht sie mit 4-MB-Seiten und PSE-36 bis 1 TB (40 Adressbits). Liegen sie
   noch höher (`-cpu host` mit 46 Bit), hilft bei VirtIO die alte Fassung; fehlt
@@ -334,9 +350,14 @@ SCSI-Controllern der Zeit („SCSI-Controller“). IDE bleibt daneben, für den
   nichts, sind sie gleich wieder frei; die Suche selbst wird mit dem
   Startcode frei.
 
-Grenzen: nur Sektoren zu 512 Byte (sonst Meldung), Platten bis 2 TB (Nummern
-mit 32 Bit; für NVMe kommen 64), kein Umstecken der Platten im
-Betrieb. Eine nur lesbare Platte lehnt Schreiben ab.
+**Große Platten:** Sektornummern haben im ganzen Kernel 64 Bit (`struct blkdev`,
+`struct volume`), nur innerhalb eines Laufwerks bleiben es 32, mehr kann FAT
+nicht. AHCI, VirtIO und NVMe rechnen selbst so, SCSI-Platten ab 2 TB bekommen
+an virtio-scsi und USB die Befehle mit 16 Byte. Die alten SCSI-Karten enden bei
+2 TB, ihre Kerne kennen nur kurze Befehle.
+
+Grenzen: nur Sektoren zu 512 Byte (sonst Meldung; bei NVMe häufig 4 KB, wenn
+jemand die Platte umgestellt hat), kein Umstecken der Platten im Betrieb. Eine nur lesbare Platte lehnt Schreiben ab.
 
 ## SCSI-Controller
 
@@ -704,8 +725,8 @@ eine zweite.
 - **Aus der 6.x übernommen:** Beim Vergleich mit den Fehlerlisten der 6.x fiel
   auf, dass die 7.x NumLock beim Start immer einschaltete. Jetzt gilt der
   Zustand des BIOS (0040:0017); über UEFI bleibt NumLock an.
-- **Grenzen:** Eine IDE-Platte über 128 GB nutzt die 7.x nur bis dorthin (LBA48
-  fehlt im Treiber). GPT hängt der Kernel nicht ein. Wechselplatten am SCSI
+- **Grenzen:** Platten mit GPT liest der Kernel, ändern können FDISK und SETUP
+  sie nicht, und mit einem MBR erreichen sie nur die ersten 2 TB. Wechselplatten am SCSI
   (ZIP) kennt er noch nicht.
 
 **Kosten:** `ATDOS.SYS` wächst um 4,1 KB auf 124,3 KB. Eine geöffnete ganze
@@ -880,6 +901,17 @@ CONFIG.SYS ist nichts einzutragen, der Kernel findet sie bei jedem Start.
   Belegung, Strg+Alt+Entf und die Systemtasten unverändert. Wiederholung (nach
   500 ms, 30 je Sekunde) macht der Kernel, die Leuchten stellt der USB-Thread.
   Der Start wartet höchstens 2 s auf USB, damit F5 und F8 schon gehen.
+- **Mäuse** (28.12.2026, Auftrag des Nutzers): Der Treiber liest die
+  Beschreibung, die jede Maus mitbringt, statt sich auf das Boot-Protokoll zu
+  verlassen. Damit gehen das Rad, Wege über 8 Bit, Mäuse ohne Boot-Protokoll,
+  Funkempfänger (mehrere Berichte in einem Gerät) und Zeiger, die Stellen
+  melden (`usb-tablet`, das Proxmox einbaut). Ist die Beschreibung unbrauchbar,
+  bleibt das Boot-Protokoll. Joysticks und Zusatztasten lässt er liegen; Tasten
+  über drei und das waagerechte Rad auch.
+- **PS/2-Tastatur neben einer USB-Maus:** Solange das BIOS seine Nachbildung für
+  USB-Geräte am 8042 betreibt, fing sie am P3B-F die Antwort der Tastatur auf
+  den ersten Befehl für die Leuchten ab, und die Tastatur blieb stumm. Der
+  Kernel wiederholt ihn jetzt, bis er beantwortet wird (`kbd.c`).
 - **Sticks** bekommen beim Stecken den ersten freien Buchstaben ab C:, beim
   Abziehen wird er frei (wie in der 6.x gewünscht). Mit und ohne
   Partitionstabelle, FAT12/16/32. Der Rest ist das SCSI der anderen
@@ -930,7 +962,7 @@ her.
 
 **Grenzen:** Keine USB-Diskettenlaufwerke,
 kein UAS (solche Platten können fast alle auch das alte Protokoll), nur 512 Byte
-je Sektor, keine Sticks mit GPT, exFAT oder NTFS. Low- und Full-Speed-Geräte
+je Sektor, keine Sticks mit exFAT oder NTFS. Low- und Full-Speed-Geräte
 hinter einem USB-2.0-Hub am EHCI und SuperSpeed-Hubs sind nach Spezifikation
 gebaut, aber ungeprüft: weder QEMU noch 86Box hat solche Hubs. Ebenso
 ungeprüft ist echte Hardware.
@@ -1148,6 +1180,11 @@ darunter:
 | Vorräte für Prozesse, Handles und Bereiche nach dem ersten Programm | 12 KB | 12 KB |
 | **zusammen belegt** | **120 KB** | **100 KB** |
 
+- **NVMe, GPT, große Platten, USB-Mäuse** (28.12.2026): `ATDOS.SYS` wächst um
+  12,2 KB auf 238 KB. Im Speicher kosten GPT und die 64-Bit-Nummern überall
+  8 KB. Mit einer NVMe-Karte sind es 24 KB mehr (ein AHCI-Controller 8), ohne
+  bleibt vom Treiber nichts. Die Beschreibung der Mäuse zu lesen braucht 4 KB,
+  nur mit USB-Controller (gemessen in QEMU mit `MEM`).
 - **SCSI-Controller:** `ATDOS.SYS` hat 177,2 KB (vorher 160,9), weil jede Karte
   in eigenen Seiten liegt. Ohne SCSI-Karte bleibt davon nichts im Speicher.
   Mit Karte sind es 8 KB Code (AIC 12) und bis 8 KB für ihre Befehlsblöcke, am
@@ -1558,7 +1595,21 @@ Millennium und Pentium II mit Millennium II, beide Programme, Aussehen, Ausschal
 gefunden: Feste Fenster ließen sich im neuen Aussehen nicht am Titel ziehen
 (gelesen wurde hinter einer Tabelle). Nicht geprüft: echte Hardware.
 
+Treiber für USB-Mäuse, NVMe und große Platten (28.12.2026): `kernel7/bigtest.py` legt ein
+Laufwerk quer über die Grenze von 128 GB (IDE, 300 GB) bzw. hinter 2 TB (GPT,
+3 TB, an NVMe, AHCI, virtio-blk und virtio-scsi), kopiert 30 MB, vergleicht und lässt
+`fsck.fat` nachsehen; bei GPT mit beschädigter vorderer Tabelle. NVMe dazu mit den
+Prüfungen der anderen Platten: Schreiben, defekte Sektoren, FORMAT und SYS mit Start
+von der neuen Platte, CMD unter UEFI. Mit einem Kernel, der jeden sechzigsten Auftrag
+nicht abschickt, kam die Karte jedes Mal wieder, und alle Dateien stimmten.
+`drivers/hidtest.c` prüft das Lesen der Mausbeschreibungen mit fünf Bauarten und 400.000
+verfälschten; `filetest.py` rollt mit dem Rad. In 86Box: P3B-F mit 128-GB-Platte, 12 MB
+hin und zurück, mit den kurzen Befehlen und (Kernel mit herabgesetzter Grenze) mit denen
+für 48 Bit; 486SP3C dasselbe mit den kurzen; USB-Maus am P3B-F: Zeigen, Klicken,
+Doppelklick. Größer als 128 GB kann 86Box keine Platte, NVMe hat es nicht, das Rad
+kam unter Xvfb nicht an. Nicht geprüft: echte Hardware.
+
 ## Nächste Schritte (Vorschlag)
 
-1. NVMe; weitere Grafikkarten.
-2. GPT im Kernel und CFDISK, für Platten, die andere Systeme mit GPT angelegt haben.
+1. Weitere Grafikkarten; Sektoren zu 4 KB.
+2. CFDISK, für Platten, die andere Systeme mit GPT angelegt haben.

@@ -266,14 +266,14 @@ unsigned DosDiskInfo(unsigned n, struct fapi_diskinfo *di)
     if (r)
         return r == NK_E_NOTFOUND ? FAPI_ERR_NODRIVE : lib_err(r);
     memset(di, 0, sizeof *di);
-    di->sectors = d.sectors_lo;
+    di->sectors = d.sectors_hi ? 0xFFFFFFFFUL : d.sectors_lo;  /* bis 2 TB */
     di->bsize = 512;
     memcpy(di->driver, d.name, sizeof d.name);
     di->nvol = (unsigned char)d.volumes;
     di->heads = d.heads;
     di->spt = d.spt;
     cyl = (unsigned)d.heads * d.spt;
-    if (cyl && d.cyls < 1024) {
+    if (cyl && d.cyls < 1024 && !d.sectors_hi) {
         cyl = d.sectors_lo / cyl - d.cyls;
         di->rsv = (unsigned char)(cyl > 255 ? 255 : cyl);
     }

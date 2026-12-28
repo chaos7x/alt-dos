@@ -25,6 +25,7 @@ uint64_t pci_bar(uint32_t loc, unsigned n, int *io);
 unsigned pci_enable(uint32_t loc);
 
 void ahci_probe(uint32_t loc);          /* [T] */
+void nvme_probe(uint32_t loc);
 void vblk_probe(uint32_t loc);
 void vscsi_probe(uint32_t loc);
 void bl_probe(uint32_t loc);
@@ -57,5 +58,6 @@ void usb_start(void);                   /* [T] nach pci_init */
 #define PU_EHCI     1024
 #define PU_XHCI     2048
 #define PU_DISP     4096
+#define PU_NVME     8192
 
 #endif

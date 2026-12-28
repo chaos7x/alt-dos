@@ -190,6 +190,11 @@ class Oberflaeche(Maschine):
         self.s.sendall(f'mouse_button {n}\n'.encode())
         time.sleep(warte)
 
+    def rad(self, n):
+        """n Rasten, 1 = nach oben"""
+        self.s.sendall(f'mouse_move 0 0 {n}\n'.encode())
+        time.sleep(.05)
+
     def klick(self, x, y, mal=1, warte=.3):
         self.hin(x, y)
         for i in (1, 0) * mal:

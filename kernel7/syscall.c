@@ -675,10 +675,11 @@ static int32_t sys_fileinfo(const uint32_t *a)
         fill_info(&i, &((struct file *)k)->vn->n);
         i.pos_lo = ((struct file *)k)->pos;
         if (((struct file *)k)->flags & NKF_VOLUME) {
-            uint32_t n = ((struct file *)k)->vn->vol->sectors;
+            const struct volume *v = ((struct file *)k)->vn->vol;
+            uint64_t n = v->fs ? v->sectors : v->dev->sectors;
             i.kind = NKH_VOLUME;
-            i.size_lo = n << 9;
-            i.size_hi = n >> 23;
+            i.size_lo = (uint32_t)n << 9;
+            i.size_hi = (uint32_t)(n >> 23);
         }
     }
     else
@@ -819,7 +820,8 @@ static int32_t sys_volinfo(const uint32_t *a)
     i.flags |= (v->failed ? NKV_FAILED : 0) | (v->dev->ro ? NKV_READONLY : 0) |
                (v->dev->kind == BK_FLOPPY ? NKV_FLOPPY :
                 v->dev->kind == BK_SERVED ? NKV_SERVED : v->dev->kind ? NKV_CD : 0);
-    i.start_lo = v->start;
+    i.start_lo = (uint32_t)v->start;
+    i.start_hi = (uint32_t)(v->start >> 32);
     i.sectors_lo = v->sectors;
     i.type = v->ptype;
     i.spt = v->spt;

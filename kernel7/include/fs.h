@@ -22,12 +22,12 @@
 struct blkdev {
     /* n Sektoren ab lba; Sektor i liegt in Seite pg[(sec + i) / 8]. [T]
      * 0 oder NK_E_IO */
-    int (*read)(struct blkdev *b, uint32_t lba, uint32_t n,
+    int (*read)(struct blkdev *b, uint64_t lba, uint32_t n,
                 void *const *pg, uint32_t sec);
-    int (*write)(struct blkdev *b, uint32_t lba, uint32_t n,
+    int (*write)(struct blkdev *b, uint64_t lba, uint32_t n,
                  void *const *pg, uint32_t sec);
     int (*flush)(struct blkdev *b);     /* bis hier alles auf dem Medium */
-    uint32_t sectors;                   /* zu 512 Byte */
+    uint64_t sectors;                   /* zu 512 Byte */
     char name[12];
     uint8_t ro;                         /* nimmt nichts an */
     uint8_t kind;                       /* BK_* */
@@ -104,7 +104,9 @@ struct fs_ops {
 struct volume {
     struct mutex lock;
     struct blkdev *dev;
-    uint32_t start, sectors;            /* Lage auf der Platte */
+    uint64_t start;                     /* Lage auf der Platte */
+    uint32_t sectors;                   /* hoechstens 2 TB, mehr kann FAT nicht;
+                                         * bei ganzen Platten gilt dev->sectors */
     const struct fs_ops *fs;
     void *priv;
     struct vnode *meta;                 /* das Laufwerk roh, als Cache */
@@ -143,6 +145,7 @@ void blk_tidy(void);                    /* [T] ab und zu: Reste aufraeumen */
 /* [I] +1/-1: da kommt vielleicht noch eine Platte, etwa die, von der gestartet
  * wurde */
 void blk_pending(int d);
+extern void (*blk_bye)(void);           /* [T] vor dem Ausschalten, 0 = nichts */
 extern uint8_t quiet;                   /* der Start ist vorbei: keine Meldungen
                                          * mehr zwischen die der Programme */
 extern struct boot_geo boot_geo[4];

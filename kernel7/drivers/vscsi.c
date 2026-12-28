@@ -100,6 +100,7 @@ void vscsi_probe(uint32_t loc)
     memset(c, 0, sizeof *c);            /* bleibt: der IRQ zeigt darauf */
     c->h.maxseg = DMA_SEGS;
     c->h.maxsec = 128;
+    c->h.cdb16 = 1;
     c->h.run = run;
     shost_init(&c->h);
     if (virtio_open(&c->d, loc, &f))

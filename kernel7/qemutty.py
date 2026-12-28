@@ -16,7 +16,7 @@ M = {' ': 'spc', '.': 'dot', ':': 'shift-dot', '\\': 'alt_r-minus',
 
 
 def anschluss(opt):
-    """-bus=ide|blk|blk-alt|scsi|single|ahci|ncr aus den Schaltern nehmen. Ergebnis:
+    """-bus=ide|blk|blk-alt|scsi|single|ahci|ncr|nvme aus den Schaltern nehmen. Ergebnis:
     Funktion Plattennummer -> (Teil fuer -drive, weitere Schalter)"""
     bus = 'ide'
     for x in [x for x in opt if x.startswith('-bus=')]:
@@ -33,6 +33,8 @@ def anschluss(opt):
              'single': [f'virtio-scsi-pci,id=s{i}', f'scsi-hd,drive=p{i},bus=s{i}.0'],
              'ncr': ['lsi53c895a,id=s'] * (not i) +
              [f'scsi-hd,drive=p{i},bus=s.0,scsi-id={i}'],
+             # SeaBIOS sucht sie nebeneinander: ohne bootindex mal diese vorn, mal jene
+             'nvme': [f'nvme,serial=k{i},drive=p{i},bootindex={i}'],
              'ahci': ['ahci,id=sata'] * (not i) + [f'ide-hd,drive=p{i},bus=sata.{i}'],
              }[bus]
         return (f'if=none,id=p{i}' if d else f'if=ide,index={i}',
