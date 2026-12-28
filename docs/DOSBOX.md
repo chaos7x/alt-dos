@@ -2052,6 +2052,12 @@ ins Register und wiederholt den Befehl. Das greift für jeden Weg, auch wenn
 ein Programm einen geladenen Selektor unladbar macht. Geprüft in QEMU und in
 86Box (386DX/40, 8 MB).
 
+**INT 21h/51h und 62h im Protected Mode** gaben seit dem 27.12.2026 (auch
+6.8 und 6.8.1) einen falschen PSP-Selektor: `DP_PSPSEL` stand fest auf
+Platz 4, seit die ersten 16 Deskriptoren frei bleiben, liegt die PSP auf
+Platz 19. Borlands RTM (BPC, BP, BCC) brach damit ab. `DP_PSPSEL` rechnet
+jetzt mit `LDT_RES`.
+
 ## INS/OUTS im Protected Mode, FreeDOS-Programme (6.8, 27.12.2026)
 
 Beim Durchprobieren der Programme von FreeDOS 1.4 in der Box fielen drei
