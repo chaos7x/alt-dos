@@ -3,6 +3,8 @@
 ;
 ; Das BIOS laedt die ersten 4 virtuellen Sektoren (2 KB, Boot-Katalog der
 ; CD, tools/mkiso.py) nach 0000:7C00, DL = Laufwerk der CD (meist E0h).
+; Das BIOS des Adaptec AHA-1542CF (2.11) uebergibt in DL aber 06h, die CD
+; ist dort 80h bzw. hinter den Platten 81h - cd_find prueft DL und sucht.
 ; Ohne Diskettenabbild: der Kernel liest die CD spaeter mit IDE.SYS (oder
 ; einem SCSI-/AHCI-Treiber) und ISO9660.IFS, so wie Windows NT/2000.
 ;
@@ -62,6 +64,42 @@ start:
         rep     movsw
         jmp     0:reloc
 
+; ---- Laufwerk der CD pruefen ([drive] aus DL), sonst ab 80h suchen --------
+; Steht hier, weil hinten im Startblock kaum noch Platz ist. Zwei Versuche
+; mit DL: der erste Zugriff nach einem Wechsel darf scheitern.
+cd_find:
+        mov     dl, [drive]
+        call    cd_try
+        je      .r
+        call    cd_try
+        je      .r
+        mov     dl, 0x80
+.n:     call    cd_try
+        je      .ok
+        inc     dl
+        jnz     .n
+        ret                             ; nichts gefunden: readblk meldet es
+.ok:    mov     [drive], dl
+.r:     ret
+
+; Block 16 von Laufwerk DL -> ZF = 1: ISO 9660 ("CD001"); erhaelt DL
+; (eine Platte liefert hier 512 Byte aus Sektor 16, die Kennung fehlt)
+cd_try: push    dx
+        mov     word [DIRBUF + 1], 0
+        mov     word [dap + 2], 1
+        mov     word [dap + 4], DIRBUF
+        mov     word [dap + 6], 0
+        mov     word [dap + 8], 16
+        mov     word [dap + 10], 0
+        mov     si, dap
+        mov     ah, 0x42
+        int     0x13
+        pop     dx
+        cmp     word [DIRBUF + 1], 'CD'
+        jne     .r
+        cmp     word [DIRBUF + 3], '00'
+.r:     ret
+
         times 0x200-($-$$) db 0
 
 ; ---- B200h: Tabelle des Micro-FSD -----------------------------------------
@@ -72,6 +110,7 @@ start:
 reloc:
         mov     [drive], dl
         call    hd_check
+        call    cd_find                 ; DL kann falsch sein (AHA-1542CF)
         mov     si, msg_load
         call    puts
         mov     ax, 16                  ; Datentraegerbeschreibungen ab 16
