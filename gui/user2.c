@@ -9,6 +9,28 @@
 #include "gui.h"
 #include "../include/guiproto.h"
 
+/* HTASK ist wie unter Windows der Selektor der Task-Tabelle (TDB, th_out in
+   thelp.c); innen rechnen wir mit Task + 1. Nimmt beides, 0 bleibt 0,
+   Unbekanntes wird FFFFh */
+WORD __far tdb_sel[NWT + 1];
+WORD th_in(WORD h)
+{
+    WORD i;
+    if (h <= NWT + 1)
+        return h;
+    for (i = 0; i <= NWT; i++)
+        if (tdb_sel[i] && (tdb_sel[i] | 7) == (h | 7))
+            return i + 1;
+    return 0xFFFF;
+}
+
+/* Task + 1 zum Fenster; GetWindowTask selbst: thelp.c */
+WORD win_task(HWND h)
+{
+    struct wnd FAR *w = wptr(h);
+    return w && w->task >= 0 ? w->task + 1 : 0;
+}
+
 /* Fenstertabelle vergroessern: Fenster, Texte und Fensterbytes stehen in
    drei Segmenten, die in Schritten wachsen (bis 6.6 fest 96 Fenster fuer
    alle Programme, danach fehlten Knoepfe). SEG_REALLOC laesst den
@@ -113,10 +135,10 @@ LPCSTR cls_menu(LPCSTR src, LPSTR dst, WORD n)
    Plaetze in einer Endlosschleife aus WM_PALETTECHANGED gegenseitig weg:
    Excel und PowerPoint); ohne Fenster oder ohne aktives Programm ja */
 HWND API GetActiveWindow(void);
-WORD API GetWindowTask(HWND h);
+WORD  win_task(HWND h);
 short user_palfg(HWND h)
 {
-    WORD a = GetWindowTask(GetActiveWindow()), t = GetWindowTask(h);
+    WORD a = win_task(GetActiveWindow()), t = win_task(h);
     return !a || !t || a == t;
 }
 
@@ -801,8 +823,50 @@ WORD API AnsiUpperBuff(LPSTR s, WORD n)
     return i;
 }
 
+/* ---- Zeitgeber (faellig: timer_due in user.c) ------------------------ */
+DWORD mm_ticks(void);                   /* 100 Hz, mmsystem.c             */
+WORD API SetTimer(HWND h, WORD id, WORD ms, DWORD proc)
+{
+    short i, f = -1;
+    for (i = 0; i < NTIM; i++) {
+        if (utm[i].ms && utm[i].h == h && utm[i].id == id) { f = i; break; }
+        if (!utm[i].ms && f < 0) f = i;
+    }
+    if (f < 0) return 0;
+    if (ms < 10) ms = 10;
+    utm[f].h = h; utm[f].id = h ? id : (WORD)(f + 1); utm[f].ms = ms;
+    utm[f].task = cur_task; utm[f].proc = proc;
+    utm[f].due = mm_ticks() + TM_STEP(ms);
+    if (f >= tm_hi)
+        tm_hi = f + 1;
+    return utm[f].id ? utm[f].id : 1;
+}
+BOOL API KillTimer(HWND h, WORD id)
+{
+    short i;
+    for (i = 0; i < NTIM; i++)
+        if (utm[i].ms && utm[i].h == h && utm[i].id == id) {
+            utm[i].ms = 0;
+            while (tm_hi && !utm[tm_hi - 1].ms)
+                tm_hi--;
+            return 1;
+        }
+    return 0;
+}
+
+/* Programm endet: seine Zeitgeber gehen mit, der Platz der Task wird neu
+   vergeben */
+void tm_task_end(int t)
+{
+    short i;
+    for (i = 0; i < NTIM; i++)
+        if (utm[i].task == t)
+            utm[i].ms = 0;
+}
+
 /* ---- KERNEL --------------------------------------------------------- */
-WORD API GetDriveType(WORD d)
+/* wie GetDriveType von Win32: 5 = CD-ROM (w32.c) */
+WORD drive_type(WORD d)
 {
     static struct fapi_fsinfo fi;
     WORD r;
@@ -816,9 +880,18 @@ WORD API GetDriveType(WORD d)
         return 0;
     if (fi.flags & FSI_REMOTE)
         return 4;                               /* DRIVE_REMOTE          */
+    if (fi.bsize == 2048)
+        return 5;                               /* DRIVE_CDROM           */
     if (d < 2 || (fi.flags & FSI_REMDISK))
         return 2;                               /* DRIVE_REMOVABLE       */
-    return 3;                                   /* DRIVE_FIXED (auch CD) */
+    return 3;                                   /* DRIVE_FIXED           */
+}
+/* Windows 3.1 kennt keine CDs: MSCDEX meldet sie als Netzlaufwerk, ob es
+   eine CD ist, sagt INT 2Fh AX=150Bh (krnl.c) */
+WORD API GetDriveType(WORD d)
+{
+    WORD r = drive_type(d);
+    return r == 5 ? 4 : r;
 }
 WORD API GetNumTasks(void)
 {
@@ -1450,6 +1523,7 @@ BOOL API EnumWindows(void FAR *f, DWORD lp)
 BOOL API EnumTaskWindows(WORD task, void FAR *f, DWORD lp)
 {
     short i, n = en_top(en_list);
+    task = th_in(task);
     for (i = 0; i < n; i++) {
         struct wnd FAR *w = wptr(en_list[i]);
         if (w && w->task + 1 == (short)task && !en_call(f, en_list[i], lp))
@@ -1974,13 +2048,18 @@ BOOL API IntersectRect(LPRECT d, const RECT FAR *a, const RECT FAR *b)
 /* Fenster geht: seine wartenden Nachrichten verfallen (Windows raeumt die
    Schlange beim Zerstoeren). Die Platznummer - und damit der Griff - wird
    gleich wieder vergeben: Firm Plan 32 schloss den naechsten Dialog mit dem
-   CM_RELEASE des vorigen (26.12.2026). Griff 1 verwirft user_get_msg */
+   CM_RELEASE des vorigen (26.12.2026). Griff 1 verwirft user_get_msg.
+   Ebenso seine Zeitgeber: der des beendeten Objekt-Managers traf den
+   naechsten und schloss ihn mitten in der Arbeit */
 void q_purge(HWND h)
 {
     struct wnd FAR *w = wptr(h);
     int t = w ? w->task : -1;
     struct wtask *k;
     WORD i;
+    for (i = 0; h && i < NTIM; i++)
+        if (utm[i].h == h)
+            utm[i].ms = 0;
     if (t < 0 || !wt[t].used)
         return;
     k = &wt[t];
@@ -2113,4 +2192,34 @@ short API DrawText(HDC dc, LPCSTR s, short n, LPRECT r, WORD fmt)
         r->bottom = r->top + total;
     }
     return total;
+}
+/* WM_ACTIVATE & Co. schickt Windows an ein anderes Programm sofort, hier
+   liegen sie in dessen Schlange (act_msg in user.c). Wartet es mit einem
+   Filter oder in einem OLE-Aufruf, bekaeme es sie erst danach: Delphi hielt
+   sein Formular fuer aktiv, gab nach "Objekt einfuegen" dem neuen Objekt
+   den Fokus und deckte damit den Server zu, der sich gerade gezeigt hatte
+   (Objekt-Manager, unter Windows 3.11 mitgelesen). Zustellen wie gesendet;
+   Veraltetes entfaellt wie in user_get_msg */
+void act_flush(int t)
+{
+    struct wtask *k = &wt[t];
+    WORD i = k->qh, j;
+    while (i != k->qt) {
+        MSG FAR *q = &TQ(k)[i];
+        WORD m = q->message, wp = q->wParam;
+        HWND h = q->hwnd;
+        DWORD lp = q->lParam;
+        /* WM_ACTIVATE, WM_SETFOCUS, WM_KILLFOCUS, WM_ACTIVATEAPP, WM_NCACTIVATE */
+        if (m != 0x0006 && m != 0x0007 && m != 0x0008 && m != 0x001C && m != 0x0086) {
+            i = (i + 1) % NQ;
+            continue;
+        }
+        for (j = i; j != k->qh; j = (j + NQ - 1) % NQ)
+            TQ(k)[j] = TQ(k)[(j + NQ - 1) % NQ];
+        k->qh = (k->qh + 1) % NQ;
+        if (wptr(h) && !(m == 0x0006 && (wp ? h != GetActiveWindow() : h == GetActiveWindow())) &&
+            !(m == 0x0007 && h != GetFocus()))
+            send_msg(h, m, wp, lp);
+        i = k->qh;
+    }
 }

@@ -298,7 +298,7 @@ nasm -f bin tools/stub.asm -o $B/stub.bin
 BINDAPPS="$ARCAPPS $LZHAPPS 7zdec 7za cat more find grep less sort fc comp cut head tail wc uniq tr strings md5sum sha1sum hexdump xxd expand compress edit fm tree attrib graphics mousetst fputest xcopy move deltree choice replace label msd"
 # Programme, die lange Namen sauber verarbeiten (FX_FLAG_LONGNAMES); alle
 # anderen bekommen bei der Dateisuche nur 8.3-Namen (wie OS/2 1.2)
-LFNAPPS="$ARCAPPS $LZHAPPS 7zdec 7za cat cmd attrib tree deltree grep print xcopy move join edit fm comp replace expand compress cut head tail wc uniq tr strings md5sum sha1sum hexdump xxd packdisk wget ftp smbcli sftp scp diff patch where du touch tee sed hexedit base64 sha256sum curl backup restore setup"
+LFNAPPS="$ARCAPPS $LZHAPPS 7zdec 7za cat cmd attrib tree deltree grep print xcopy move join edit fm comp replace expand compress cut head tail wc uniq tr strings md5sum sha1sum hexdump xxd packdisk wget ftp smbcli sftp scp diff patch where du touch tee sed hexedit base64 sha256sum curl backup restore setup sys"
 # Symbole der eigenen GUI-Programme (eigene Zeichnungen, tools/mkicons.py)
 # stecken seit 17.12.2026 im Programm selbst (Ressourcenteil im FX-Format,
 # include/fx.h, mkfx --res; Wunsch des Nutzers, wie main 0dbbc38):
@@ -780,8 +780,13 @@ done
 used_kb() { mdu -s -i "$1" :: | awk '{print int($2 / 2)}'; }
 KBS=$(used_kb $IMG)
 for n in $(seq 2 $NFD); do KBS="$KBS $(used_kb $B/dos5-$n.img)"; done
+# zweite Zeile (5.8): Version und Zahl der Dateien samt SETUP.ID - SETUP lehnt
+# Disketten anderer Versionen ab und merkt, wenn ein Verzeichnis nicht ganz
+# lesbar war
 for n in $(seq 1 $NFD); do
-    printf 'ATDOS %s %s\r\n' $n "$KBS" > $B/setup$n.id
+    [ $n = 1 ] && I=$IMG || I=$B/dos5-$n.img
+    printf 'ATDOS %s %s\r\nV%s %s\r\n' $n "$KBS" "$(head -1 VERSION | tr -d ' \r')" \
+        $(($(mdir -/ -a -b -i $I :: | grep -vc '/$') + 1)) > $B/setup$n.id
     if [ $n = 1 ]; then mcopy -o -i $IMG $B/setup1.id ::SETUP.ID
     else mcopy -o -i $B/dos5-$n.img $B/setup$n.id ::SETUP.ID; fi
 done

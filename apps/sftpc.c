@@ -381,6 +381,14 @@ void sf_tick(void)
     tlast = t;
 }
 
+/* Geschriebenes auf die Platte und schliessen: != 0 = etwas ging verloren
+   (der Kernel schreibt verzoegert) */
+int sf_lclose(unsigned h)
+{
+    int bad = FAPI_FAILED(DosBufReset(h));
+    return DosClose(h) || bad;
+}
+
 void sf_time(unsigned long n)
 {
     unsigned long t;
@@ -462,9 +470,12 @@ void sf_get(const char *rem, const char *loc)
         off += n;
         sf_tick();
     }
-    DosClose(h);
     fclose_r(0);
-    if (!sf_quiet)
+    if (sf_lclose(h)) {
+        out(loc);
+        out(": Schreibfehler, die Datei ist unvollst\x84ndig.\r\n");
+        sf_failed = 1;
+    } else if (!sf_quiet)
         sf_time(off);
 }
 

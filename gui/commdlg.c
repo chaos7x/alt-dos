@@ -742,9 +742,22 @@ static int fd_ok(HWND d)
     GetDlgItemText(d, ID_NAME, fd.buf, sizeof(fd.buf));
     if (!fd.buf[0])
         return 0;
+    if (fd.buf[1] == ':') {                     /* a:\*.txt, Laufwerk leer */
+        h = DosOpen(fd.buf);
+        if (h == NK_E_NOTREADY) {
+            MessageBox(d, "Laufwerk nicht bereit.", "Laufwerke", 0x30);
+            return 0;
+        }
+        if (!NK_FAILED(h))
+            DosClose(h);
+    }
     if (has_wild(fd.buf)) {
         fstrncpy(fd.pat, fd.buf, sizeof(fd.pat));
         fd_fill(d);
+        /* wie Windows: das Muster bleibt stehen und ist markiert. WordStar
+           fuer Windows setzt beim Oeffnen "*.wsd" und schickt IDOK, der
+           getippte Name landete sonst davor (27.12.2026) */
+        SendDlgItemMessage(d, ID_NAME, 0x0401, 0, MAKELONG(0, 0x7FFF));
         return 0;
     }
     AnsiToOem(fd.buf, fd.buf);

@@ -201,6 +201,10 @@ void th_drop_task(int t);
 void th_drop_sel(WORD sel);
 void th_set_parent(int t, int p);
 WORD th_parent(int t);
+extern WORD __far tdb_sel[];            /* Selektoren der Task-Tabellen   */
+WORD th_in(WORD h);                     /* HTASK -> Task + 1 (user2.c)     */
+WORD th_out(WORD n);                    /* Task + 1 -> HTASK (thelp.c)    */
+WORD win_task(HWND h);                  /* Fenster -> Task + 1            */
 /* print.c: Drucker (docs/GUI-WIN16.md "Drucken") */
 short prn_caps(HDC h, short i);              /* GetDeviceCaps, 8000h = kein Drucker */
 void  prn_del(HDC h);                        /* DeleteDC */
@@ -249,6 +253,8 @@ struct w16mod {
                                    Windows (NE-Kopf im Speicher), hModule */
     WORD  pmdb;                 /* sonst: Moduldatenbank erst bei Bedarf
                                    (GlobalLock(hModule), w16_pmdb)     */
+    BYTE  ole;                  /* importiert OLE 2 (GetModuleHandle)   */
+    WORD  expver;               /* verlangte Windows-Version (NE 3Eh)   */
 };
 extern struct w16mod FAR *wm;   /* NMOD Plaetze in eigenem Segment */
 int   w16_init(void);
@@ -468,6 +474,12 @@ int  dlg_dwlproc(HWND h, int set, DWORD FAR *v);   /* DWL_DLGPROC (dlg.c) */
 HDC  dc_own(HWND h, int paint, WORD cc);    /* CS_OWNDC/CS_CLASSDC */
 void dc_cls_drop(WORD cc);
 void dc_own_drop(HWND h);
+/* Plaetze der eingebauten Fensterarten freigeben, wenn das Programm ohne
+   WM_DESTROY endet (user_task_end) */
+void mdi_gone(HWND h);
+void dlg_gone(HWND h);
+void ed_gone(HWND h);
+void cb_gone(HWND h);
 
 /* ---- MDI (mdi.c) ---- */
 LONG WPROC mdi_client_proc(HWND h, WORD m, WORD wp, DWORD lp);
@@ -673,6 +685,13 @@ void  mm_beep(WORD type);
 void  mm_sysnd(LPCSTR key, int sync);
 int   path_find(LPCSTR name, LPSTR out, WORD n);
 int   timer_due_peek(int t);
+#define NTIM 32                         /* wie Windows 3.1                */
+struct utimer { HWND h; WORD id, ms; int task; DWORD due; DWORD proc; };
+extern struct utimer __far utm[NTIM];
+/* ms -> Takte zu 10 ms, aufgerundet. Nicht (ms + 9) / 10: das laeuft ab
+   65.527 ms ueber, der Zeitgeber war dann immer faellig (Monopoly, 65.535) */
+#define TM_STEP(ms) ((ms) / 10 + ((ms) % 10 != 0))
+extern short tm_hi;
 BOOL  API ShowWindow(HWND h, short cmd);
 BOOL  API ExtTextOut(HDC h, short x, short y, WORD opt, LPRECT r, LPCSTR s, WORD n, short FAR *dx);
 short API SetROP2(HDC h, short r);

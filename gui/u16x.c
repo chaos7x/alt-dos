@@ -1151,7 +1151,7 @@ DWORD API SetWindowsHookEx(short id, DWORD proc, WORD hinst, WORD task)
         ;
     if (i < NHK && proc) {
         hk[i].id = id;
-        hk[i].task = task;
+        hk[i].task = th_in(task);
         hk[i].own = (WORD)(cur_task + 1);
         hk[i].proc = proc;
         hk[i].h = ++hk_seq;
@@ -1193,9 +1193,11 @@ BOOL API UnhookWindowsHookEx(DWORD hh)
    beim Anlegen ihrer Dialoge gerufen (vermutete Ursache der
    Schutzverletzung in Systemsteuerung > Klang nach Systeminfo, vom
    Nutzer gemeldet 17.12.2026; hier nicht nachgestellt). */
+void tm_task_end(int t);                /* user2.c                       */
 void hook_task_end(int t)
 {
     short i;
+    tm_task_end(t);
     for (i = 0; i < NHK; i++)
         if (hk[i].h && (hk[i].task == (WORD)(t + 1) || hk[i].own == (WORD)(t + 1)))
             hk_drop(i);
@@ -1283,7 +1285,7 @@ BOOL hook_cbt_create(HWND h, void FAR *cs)
         return 0;
     cbt_cw.lpcs = (DWORD)cs;
     cbt_cw.after = 0;
-    return hk_call(i, HCBT_CREATEWND, h, (DWORD)(void FAR *)&cbt_cw) != 0;
+    return (WORD)hk_call(i, HCBT_CREATEWND, h, (DWORD)(void FAR *)&cbt_cw) != 0;
 }
 
 /* GetMessage/PeekMessage: WH_KEYBOARD fuer WM_KEYDOWN..WM_SYSKEYUP,
@@ -1309,7 +1311,9 @@ BOOL hook_kbd(MSG FAR *msg, BOOL rem)
     for (m = 0; m < 8; m++)
         if (ak_time[m] && ak_time[m] == msg->time)
             return 0;
-    return hk_call(i, rem ? 0 : 3, msg->wParam, msg->lParam) != 0 && rem;
+    /* nur AX zaehlt: der Haken von WordStar fuer Windows liefert BOOL und
+       laesst in DX Reste stehen - sonst galt jede Taste als verworfen */
+    return (WORD)hk_call(i, rem ? 0 : 3, msg->wParam, msg->lParam) != 0 && rem;
 }
 
 /* GetMessage/PeekMessage: WH_GETMESSAGE, lParam = MSG des Programms
@@ -1327,7 +1331,7 @@ void hook_getmsg(MSG FAR *m, BOOL rem)
 BOOL hook_cbt(short code, WORD wp, DWORD lp)
 {
     short i = hk_find(WH_CBT, 0);
-    return i >= 0 && hk_call(i, code, wp, lp) != 0;
+    return i >= 0 && (WORD)hk_call(i, code, wp, lp) != 0;  /* nur AX   */
 }
 
 /* WH_JOURNALPLAYBACK (Lernprogramme: Microsoft CBT in Excel 5): hat die
@@ -1343,7 +1347,7 @@ BOOL hook_cbt(short code, WORD wp, DWORD lp)
 #define HCBT_QS 2
 #define WM_QUEUESYNC 0x0023
 DWORD API GetTickCount(void);
-WORD API GetWindowTask(HWND h);
+WORD  win_task(HWND h);
 void API GetCursorPos(POINT FAR *p);
 extern WORD rg_ss, rg_sp;
 void rg_keybd(void);
@@ -1353,7 +1357,7 @@ void rg_mouse(void);
 BOOL hook_jr_due(int t)
 {
     HWND a = GetActiveWindow();
-    return (!a || GetWindowTask(a) == (WORD)(t + 1)) &&
+    return (!a || win_task(a) == (WORD)(t + 1)) &&
            (long)(GetTickCount() - jr_due) >= 0;
 }
 

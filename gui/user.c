@@ -772,7 +772,10 @@ static void nc_paint(struct wnd FAR *w)
         act = (w->sized & NCA_ON) != 0;
     if (!w->visible || !b && (w->style & WS_CAPTION) != WS_CAPTION &&
         !(w->style & (WS_VSCROLL | WS_HSCROLL))) {
-        if (w->visible && nc_own(w))
+        /* ohne Rand, aber mit Titel: Windows schickt WM_NCPAINT immer -
+           die Grafikleiste von WordStar fuer Windows zeichnet dann Rahmen
+           und Titel in den Arbeitsbereich (27.12.2026) */
+        if (w->visible && (w_text(w)[0] || nc_own(w)))
             nc_post(w);
         return;
     }
@@ -1134,7 +1137,7 @@ static HWND wm_still;                   /* Kind, dessen Bits win_scroll  */
 static void win_move(struct wnd FAR *w, short x, short y, short cx, short cy)
 {
     RECT old = w->wr;
-    short dx, dy, sz;
+    short dx, dy, sz, cl0, ct0;
     HWND h = HW(w - ww);
     struct wnd FAR *p;
     win_gen++;                                  /* Lage/Sichtbarkeit: DCs neu */
@@ -1153,6 +1156,7 @@ static void win_move(struct wnd FAR *w, short x, short y, short cx, short cy)
         !size_kind && !wm_force)
         return;
     sz = cx != w->wr.right - w->wr.left || cy != w->wr.bottom - w->wr.top || size_kind;
+    cl0 = w->cr.left, ct0 = w->cr.top;
     rset(&w->wr, x, y, x + cx, y + cy);
     if (sz || wm_force)                 /* wm_force: nur neu fragen, das */
         calc_client(w);                 /* Bild darf geschoben werden     */
@@ -1160,7 +1164,10 @@ static void win_move(struct wnd FAR *w, short x, short y, short cx, short cy)
         w->cr.left += dx; w->cr.right += dx; w->cr.top += dy; w->cr.bottom += dy;
         win_gen++;
     }
-    children_move(w, dx, dy);
+    /* Kinder haengen an der Arbeitsflaeche: rueckt ein Menue oder Rahmen
+       sie, gehen sie mit (SetMenu nach dem Anlegen der Kinder: Formulare
+       von Visual Basic 4.0, R_MSG "USER.Vb.SetMenu") */
+    children_move(w, w->cr.left - cl0, w->cr.top - ct0);
     if (h == wm_still)
         wm_still = 0;
     else if (w->visible && (sz || !move_bits(w, &old))) {
@@ -1587,9 +1594,17 @@ void user_task_end(int t)
     short i;
     for (i = 0; i < ww_top; i++)
         if (ww[i].used && ww[i].task == t) {
+            HWND h = HW(i);
             if (ww[i].visible)
                 expose(&ww[i].wr);
+            mdi_gone(h);                /* ohne WM_DESTROY: was sonst die */
+            dlg_gone(h);                /* Fensterprozedur freigibt       */
+            cb_gone(h);
+            ed_gone(h);
+            w_settext(&ww[i], 0);
+            prop_drop(h);
             ww[i].used = 0, cw_gen++;
+            dc_own_drop(h);
         }
     for (i = 0; i < cl_n; i++)
         if (cl[i].used && !cl[i].internal && task_of_inst(cl[i].hinst) == t)
@@ -1702,10 +1717,12 @@ long send_msg(HWND h, WORD m, WORD wp, DWORD lp)
     return s_ans[t][d].done ? (long)s_ans[t][d].res : 0;
 }
 
+void act_flush(int t);                  /* user2.c                       */
 /* warten (OLE-Querruf, olerpc.c): gesendete Nachrichten bearbeiten oder
    abgeben */
 void user_sent_wait(int t)
 {
+    act_flush(t);
     if (wt[t].sent == 1)
         process_sent(t);
     else
@@ -1793,6 +1810,7 @@ BOOL post_msg(HWND h, WORD m, WORD wp, DWORD lp)
 BOOL API PostAppMessage(WORD task, WORD m, WORD wp, DWORD lp)
 {
     struct wtask *k;
+    task = th_in(task);
     if (!task || task > NWT || !wt[task - 1].used)
         return 0;
     k = &wt[task - 1];
@@ -1809,31 +1827,34 @@ BOOL API PostAppMessage(WORD task, WORD m, WORD wp, DWORD lp)
 }
 
 /* Zeitgeber */
-#define NTIM 32                         /* wie Windows 3.1                */
-static struct { HWND h; WORD id, ms; int task; DWORD due; DWORD proc; } __far tm[NTIM];
-static short tm_hi;                     /* hoechster belegter Platz + 1    */
+struct utimer __far utm[NTIM];          /* Set-/KillTimer in user2.c      */
+short tm_hi;                            /* hoechster belegter Platz + 1    */
 
 static int msg_ok(HWND filt, WORD lo, WORD hi, HWND h, WORD msg);
 /* nur ansehen (PM_NOREMOVE) laesst den Zeitgeber faellig: SPlot sieht erst
    nach und holt dann mit GetMessage - so ging jeder Kurzhinweis verloren */
 static int timer_due(int t, HWND filt, int remove, MSG FAR *out)
 {
-    short i;
+    short i, k = -1;
     DWORD now;
     if (!tm_hi)
         return 0;
     now = ticks();
+    /* wer am laengsten faellig ist: sonst verdraengt ein schneller
+       Zeitgeber die hinter ihm */
     for (i = 0; i < tm_hi; i++)
-        if (tm[i].ms && tm[i].task == t && (long)(now - tm[i].due) >= 0 &&
-            msg_ok(filt, 0, 0, tm[i].h, 0)) {
-            if (remove)
-                tm[i].due = now + (tm[i].ms + 9) / 10;
-            out->hwnd = tm[i].h; out->message = WM_TIMER;
-            out->wParam = tm[i].id; out->lParam = tm[i].proc;
-            out->time = now * 10; out->pt = mpos;
-            return 1;
-        }
-    return 0;
+        if (utm[i].ms && utm[i].task == t && (long)(now - utm[i].due) >= 0 &&
+            (k < 0 || (long)(utm[k].due - utm[i].due) > 0) &&
+            msg_ok(filt, 0, 0, utm[i].h, 0))
+            k = i;
+    if (k < 0)
+        return 0;
+    if (remove)
+        utm[k].due = now + TM_STEP(utm[k].ms);
+    out->hwnd = utm[k].h; out->message = WM_TIMER;
+    out->wParam = utm[k].id; out->lParam = utm[k].proc;
+    out->time = now * 10; out->pt = mpos;
+    return 1;
 }
 
 static struct wnd FAR *paint_win(int t)
@@ -1893,12 +1914,12 @@ int timer_due_peek(int t)
     DWORD now = 0;
     BYTE got = 0;
     for (i = 0; i < tm_hi; i++)
-        if (tm[i].ms && tm[i].task == t) {
+        if (utm[i].ms && utm[i].task == t) {
             if (!got) {                 /* Stand vom Anfang der Runde     */
                 now = mm_tick0();
                 got = 1;
             }
-            if ((long)(now - tm[i].due) >= 0)
+            if ((long)(now - utm[i].due) >= 0)
                 return 1;
         }
     return 0;
@@ -2140,6 +2161,8 @@ BOOL user_get_msg(MSG FAR *m, HWND filt, WORD lo, WORD hi, int remove, int wait)
             proc_sent(t);
         else
             process_sent(t);
+        if ((lo || hi) && k->qh != k->qt)
+            act_flush(t);
         if (sc_h || mm_req || mv_req)           /* Ziehen fertig: ohne */
             cur_pending(t);                     /* weitere Mausbewegung */
         if (k->rt != k->qt || (capture && k->qh != k->qt))
@@ -4674,7 +4697,7 @@ short API ChangeDisplay(WORD bits, WORD cx, WORD cy)
     expose(&all);
     return r;
 }
-void API SetDoubleClickTime(WORD ms) { dbl_t = ms ? (ms + 9) / 10 : 50; }
+void API SetDoubleClickTime(WORD ms) { dbl_t = ms ? TM_STEP(ms) : 50; }
 WORD API GetDoubleClickTime(void) { return dbl_t * 10; }
 BOOL API SwapMouseButton(BOOL on) { BOOL o = mswap; mswap = on != 0; return o; }
 /* GetSystemMetrics: desk.c */
@@ -4986,8 +5009,9 @@ LONG API DefWindowProc(HWND h, WORD m, WORD wp, DWORD lp)
     case WM_SYSCHAR:
         if (w->style & WS_CHILD)
             return send_msg(GetParent(h), m, wp, lp);
-        if (w->menu || wp == ' ')
-            send_msg(h, WM_SYSCOMMAND, SC_KEYMENU, wp);
+        /* auch ohne eigenes Menue (R_MSG "USER.Vb.SysChar"): die Formulare von
+           Visual Basic 4.0 geben es an das Hauptfenster weiter */
+        send_msg(h, WM_SYSCOMMAND, SC_KEYMENU, wp);
         return 0;
     case WM_ERASEBKGND: {
         struct wcls FAR *c = w->cls ? &cl[w->cls - 1] : 0;
@@ -5250,11 +5274,6 @@ BOOL API GetClassInfo(WORD hinst, LPCSTR nm, void FAR *wcp)
     *(LPCSTR FAR *)(p + 22) = SELOF(nm) ? nm : (LPCSTR)cl[i].name;
     return 1;
 }
-WORD API GetWindowTask(HWND h)
-{
-    struct wnd FAR *w = wptr(h);
-    return w && w->task >= 0 ? w->task + 1 : 0;
-}
 /* PostQuitMessage, WaitMessage, GetQueueStatus: user2.c (Platz) */
 void MessageBeep_c(void) { fapi_call(NKD_BEEP, 880, 80, 0); }
 void API MessageBeep(WORD t) { mm_beep(t); }
@@ -5427,10 +5446,8 @@ BOOL API SetMenu(HWND h, HMENU m)
     if (!w || (w->style & WS_CHILD))
         return 0;
     w->menu = m;
-    calc_client(w);
-    w->need_ncpaint = 1, w->ncsub = 0, pend_any = 1;
-    invalidate(w, 0, 1);
-    return 1;
+    wpos_geo(h, 0, 0, 0, 0, 0x37, 0);           /* SWP_FRAMECHANGED, wie  */
+    return 1;                                   /* Windows samt WM_SIZE   */
 }
 void API DrawMenuBar(HWND h) { struct wnd FAR *w = wptr(h); if (w) w->need_ncpaint = 1, w->ncsub = 0, pend_any = 1; }
 
@@ -5625,34 +5642,6 @@ short API GetAsyncKeyState(short vk)
     return GetKeyState(vk);
 }
 
-WORD API SetTimer(HWND h, WORD id, WORD ms, DWORD proc)
-{
-    short i, f = -1;
-    for (i = 0; i < NTIM; i++) {
-        if (tm[i].ms && tm[i].h == h && tm[i].id == id) { f = i; break; }
-        if (!tm[i].ms && f < 0) f = i;
-    }
-    if (f < 0) return 0;
-    if (ms < 10) ms = 10;
-    tm[f].h = h; tm[f].id = h ? id : (WORD)(f + 1); tm[f].ms = ms;
-    tm[f].task = cur_task; tm[f].proc = proc;
-    tm[f].due = ticks() + (ms + 9) / 10;
-    if (f >= tm_hi)
-        tm_hi = f + 1;
-    return tm[f].id ? tm[f].id : 1;
-}
-BOOL API KillTimer(HWND h, WORD id)
-{
-    short i;
-    for (i = 0; i < NTIM; i++)
-        if (tm[i].ms && tm[i].h == h && tm[i].id == id) {
-            tm[i].ms = 0;
-            while (tm_hi && !tm[tm_hi - 1].ms)
-                tm_hi--;
-            return 1;
-        }
-    return 0;
-}
 DWORD API GetTickCount(void) { return ticks() * 10; }
 DWORD API GetCurrentTime(void) { return ticks() * 10; }
 

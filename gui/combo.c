@@ -119,14 +119,19 @@ static void sel_to_field(struct cb *c, int all)
     InvalidateRect(c->h, 0, 0);
 }
 
-static void set_sel(struct cb *c, struct wnd FAR *w, short s, int tell)
+/* wie Windows (R_MSG "USER.Vb.Combo"): die Liste meldet LBN_SELCHANGE an
+   das Kombinationsfeld, dieses gibt es weiter. Visual Basic 4.0 merkt sich
+   daraus das Fenster der Liste und drehte sich sonst endlos */
+static void sel_note(struct cb *c)
+{
+    send_msg(c->h, WM_COMMAND, ID_LB, MAKELONG(c->lb, 1));
+}
+static void set_sel(struct cb *c, short s)
 {
     if (s == cursel(c))
         return;
     send_msg(c->lb, 0x0407, s, 0);              /* LB_SETCURSEL           */
-    sel_to_field(c, 1);
-    if (tell)
-        notify(w, CBN_SELCHANGE);
+    sel_note(c);
 }
 
 /* Text des Feldes in der Liste suchen (wie Windows 3.1 beim Aufklappen:
@@ -364,6 +369,7 @@ LONG WPROC combo_proc(HWND h, WORD m, WORD wp, DWORD lp)
             return -1;
         }
         wptr(c->lb)->task = w->task;
+        wptr(c->lb)->id = ID_LB;                /* auch die Klappliste    */
         if (c->kind != 1) {                     /* Feld so hoch wie Text  */
             w->wr.bottom = w->wr.top + FLD_H;
             w->cr.bottom = w->cr.top + FLD_H;
@@ -533,6 +539,8 @@ LONG WPROC combo_proc(HWND h, WORD m, WORD wp, DWORD lp)
             drop(c, w, 0);
             return 0;
         }
+        if (c->ed && (wp == 0x25 || wp == 0x27 || wp == 0x24 || wp == 0x23))
+            return 0;                           /* gehoert dem Feld (R_MSG Vb) */
         switch (wp) {
         case 0x26: case 0x25: s = s > 0 ? s - 1 : 0; break;
         case 0x28: case 0x27: s = s + 1 < n ? s + 1 : n - 1; break;
@@ -543,17 +551,15 @@ LONG WPROC combo_proc(HWND h, WORD m, WORD wp, DWORD lp)
         default: return 0;
         }
         if (n)
-            set_sel(c, w, s, 1);
+            set_sel(c, s);
         return 0;
     }
     case WM_CHAR:
         if (c->kind == 3 && (BYTE)wp >= ' ') {
-            short o = cursel(c);
             send_msg(c->lb, WM_CHAR, wp, 0);    /* Anfangsbuchstabe       */
-            if (cursel(c) != o) {
-                sel_to_field(c, 1);
-                notify(w, CBN_SELCHANGE);
-            }
+            cbuf[0] = (char)wp, cbuf[1] = 0;    /* gemeldet, sobald einer */
+            if ((short)send_msg(c->lb, 0x0410, (WORD)-1, (DWORD)(void FAR *)cbuf) >= 0)
+                sel_note(c);                    /* passt, auch derselbe   */
         }
         return 0;
     case 0x002B:                                /* WM_DRAWITEM der Liste  */
@@ -569,7 +575,7 @@ LONG WPROC combo_proc(HWND h, WORD m, WORD wp, DWORD lp)
         return send_msg(w->parent, m, w->id, lp);
     }
     case WM_COMMAND:                            /* vom Feld oder der Liste */
-        if (wp == ID_ED) {
+        if (c->ed && (HWND)LOWORD(lp) == c->ed) {
             if (HIWORD(lp) == 0x0300) notify(w, CBN_EDITCHANGE);
             if (HIWORD(lp) == 0x0400) notify(w, CBN_EDITUPDATE);
             if (HIWORD(lp) == 0x0100) {         /* EN_SETFOCUS            */
@@ -582,7 +588,7 @@ LONG WPROC combo_proc(HWND h, WORD m, WORD wp, DWORD lp)
                 notify(w, CBN_SELCHANGE);
                 close_drop(c, w);
             }
-        } else if (wp == ID_LB && c->kind == 1) {
+        } else if (!c->drop && (HWND)LOWORD(lp) == c->lb) {
             if (HIWORD(lp) == 1) { sel_to_field(c, 1); notify(w, CBN_SELCHANGE); }
             if (HIWORD(lp) == 2) notify(w, CBN_DBLCLK);
         }
@@ -672,4 +678,11 @@ LONG WPROC combo_proc(HWND h, WORD m, WORD wp, DWORD lp)
     case 0x0417: return c->drop != 0;                                         /* GETDROPPEDSTATE */
     }
     return DefWindowProc(h, m, wp, lp);
+}
+/* Programm hart beendet */
+void cb_gone(HWND h)
+{
+    struct cb FAR *c = cbp(h);
+    if (c)
+        c->h = 0;
 }

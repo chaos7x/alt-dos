@@ -1905,13 +1905,13 @@ Linien gedacht. Kein SSH-Server auf dem 286 (Entscheidung des Nutzers).
 CREATESTRUCT, MINMAXINFO, DRAWITEMSTRUCT usw. auf dem Stapel, Menüname
 kopiert, ganze Zeilen in Listen. Ohne die selbst gezeichneten Menüs.
 main 2b50fb92 (DPMI) betrifft 5.x nicht.
-(293) offen – Funde mit WordStar für Windows 2.0 (main 5a9a669e):
+(293) erledigt 28.12.2026 (5.8) – Funde mit WordStar für Windows 2.0 (main 5a9a669e):
 `hook_kbd`/`hook_cbt*` in gui/u16x.c werten nur AX aus (sonst lässt sich in
 WordStar nichts tippen), INT 21h 5Ah neu und 5Bh ohne Überschreiben
 (`dos_int1`, gui/krnl.c), Muster im Dateidialog markiert (`fd_ok`,
 gui/commdlg.c), WM_NCPAINT ohne Rand (`nc_paint`, gui/user.c). Die Stellen
 stehen auf 5.x genauso, 286-Code.
-(294) offen – Funde mit Visual Basic 4.0, 16 Bit (main 0afdba19;
+(294) erledigt 28.12.2026 (5.8) – Funde mit Visual Basic 4.0, 16 Bit (main 0afdba19;
 `docs/GUI-WIN16.md` dort „Visual Basic 4.0“): Task-Handles sind Selektoren
 der TDB (`th_out`/`th_in`/`win_task`, gui/thelp.c, user2.c und alle Rufer),
 `GetCurrentTask` nie 0, `GetModuleHandle("OLE2")` erst nach Gebrauch,
@@ -1920,7 +1920,7 @@ der TDB (`th_out`/`th_in`/`win_task`, gui/thelp.c, user2.c und alle Rufer),
 WM_SYSCHAR und `SetMenu`/`win_move` (gui/user.c), `CreateBitmap` mit vier
 Ebenen (gui/gdi.c), Startverzeichnis in PROGMAN und WINFILE. Reiner C-Code
 ohne 386-Befehle; Platz in den Codesegmenten prüfen, auf 5.x nicht gebaut.
-(295) offen – Funde mit Westwood Monopoly (main 31f07295 bis 849d219f;
+(295) erledigt 28.12.2026 (5.8) – Funde mit Westwood Monopoly (main 31f07295 bis 849d219f;
 `docs/GUI-WIN16.md` dort „Westwood Monopoly“). Am Quelltext geprüft, auf
 5.x genauso enthalten: Zeitgeber über 65.526 ms feuern dauernd (`TM_STEP`
 in gui/user.c, mmsystem.c, `SetDoubleClickTime`), der niedrigste Zeitgeber
@@ -1929,7 +1929,7 @@ verdrängt die anderen (`timer_due`), FD_READ erst aus der Hauptschleife
 (`TX_LOW`, net/tcp.h und sock.h), DIB-Abschnitte immer ganz abgeglichen
 (`ds_in`, gui/gdi.c), GetDriveType für CDs 3 statt 4 (gui/user2.c). Reiner
 C-Code ohne 386-Befehle, auf 5.x nicht gebaut. Der Win32s-Teil bleibt weg.
-(296) offen – weitere Funde mit Visual C++ 1.5 (main 2c8096fb, 7e0118c7,
+(296) erledigt 28.12.2026 (5.8) – weitere Funde mit Visual C++ 1.5 (main 2c8096fb, 7e0118c7,
 28552aeb, 35d14ed3). Am Quelltext geprüft, auf 5.x genauso enthalten: Endet
 ein Programm hart, bleiben die Plätze seiner MDI-Clients, Dialoge, Listen,
 Kombinations- und Textfelder belegt (`user_task_end` in gui/user.c, neu
@@ -1954,10 +1954,10 @@ Umbruch. Der Debugger braucht dazu `TaskSwitch` aus Borland C++ 4.52,
 auf 5.x noch nicht vorhanden (gleich die Fassung ohne `th_halt` nehmen). Mehr Listen (64 statt 16) kosten
 auf 5.x je Liste ein eigenes Segment, erst messen. C-Code ohne
 386-Befehle, auf 5.x nicht gebaut.
-(298) offen – MSD: Übersicht schneidet bei serieller Maus und Busmaus die
-Tastenzahl ab (main 141a3b8d, apps/task_msd.c; hier an der Stelle mit
-`sum[4]`). Nur gelesen.
-(299) offen – Objekt-Manager und Funde dabei (main 8289affa;
+(298) betrifft 5.x nicht – MSD: Übersicht schneidet bei serieller Maus und Busmaus die
+Tastenzahl ab (main 141a3b8d, apps/task_msd.c). Die Übersicht von 5.x nennt
+nur die Tastenzahl ohne Anschluss, das passt ins Feld (am Quelltext geprüft).
+(299) Fehler erledigt 28.12.2026 (5.8), OLE 1 offen – Objekt-Manager und Funde dabei (main 8289affa;
 `docs/GUI-WIN16.md` dort „OLE 1“). Fehler auch auf 5.x: Zeitgeber eines
 zerstörten Fensters oder beendeten Programms (`q_purge`, `tm_task_end`,
 gui/user2.c), eingebautes OLE 2 mit leerem Objekt beim zweiten Öffnen
@@ -1966,17 +1966,17 @@ Aktivierungsnachrichten bei gefiltertem Warten (`act_flush`,
 gui/user2.c). Nicht nötig: IsBadReadPtr mit 32-Bit-Grenze (auf dem 286
 endet jedes Segment bei 64 KB). OLE 1 im `PACKAGER.EXE` ist eine neue
 Funktion und kommt nur mit dem Programm selbst.
-(300) offen – Diskettenabfrage im SETUP (main 1e1b5f69): `apps/task_setup.c`,
+(300) erledigt 28.12.2026 (5.8) – Diskettenabfrage im SETUP (main 1e1b5f69): `apps/task_setup.c`,
 `walk_tree` in apps/util.c (Lesefehler im Verzeichnis galt als Ende, Dateien
 fehlten ohne Meldung), zweite Zeile in SETUP.ID (build.sh), Kernel: beim
 Start von Diskette `floppy_lazy |= 1` und `vol[0].present = 1`, `fd_ok`
 in gui/commdlg.c. Fehlerbehebung; auf 5.x weder gelesen noch gebaut.
-(301) offen – Kontextmenü (main 6b1da718, gui/menu.c `pop_at`,
+(301) erledigt 28.12.2026 (5.8) – Kontextmenü (main 6b1da718, gui/menu.c `pop_at`,
 `menu_popup`): Rechtsklick weit unten wählte beim Loslassen den Eintrag
 unter dem Zeiger (Visual Basic 4.0: „Delete“). Fehlerbehebung; `MP_TRACK`
 gibt es hier genauso. Die Druckwarteschlange (main 648239d1) ist schon
 übernommen (8224498b).
-(302) offen – `SYS /A` (main 0531f0a6): `sys` gehört in `LFNAPPS` (build.sh),
+(302) erledigt 28.12.2026 (5.8) – `SYS /A` (main 0531f0a6): `sys` gehört in `LFNAPPS` (build.sh),
 sonst kommt `SHA256SUM.EXE` als `SHA256~1.EXE` an. Die fehlende Hilfe und
 die DLLs betreffen 5.x nicht (kein Filter `own_ne`, keine ATDOSxx.HLP; am
 Quelltext geprüft).
@@ -1994,7 +1994,7 @@ Platzhaltern, CHKDSK trägt „sauber“ erst nach `all_written` ein
 gui/krnl.c `no_dir`, nur GUI, ohne (303) übernehmbar): INT 21h 4300h/4Eh
 auf einen leeren Stamm melden 3 statt 2/18. Fehlerbehebung, steckt auch
 auf `5.x`.
-(306) offen – Eingabeaufforderungen beginnen in C:\ (main 227a7d41,
+(306) erledigt 28.12.2026 (5.8) – Eingabeaufforderungen beginnen in C:\ (main 227a7d41,
 apps/task_progman.c `is_shell`/`start_dir`, 286-tauglich): `start_dir`
 fehlt hier noch, sonst nur `it->dir` durch den Stamm des Startlaufwerks
 ersetzen, wenn es leer ist und `is_shell` zutrifft.

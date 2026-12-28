@@ -1598,6 +1598,33 @@ Neu in 5.8:
   4 MB (IDE ohne FLUSH CACHE): Kopieren und Verschieben ohne Fehlmeldung,
   Kopien gleich, CHKDSK sauber. Die SCSI-Treiber sind nur übersetzt. Kernel
   +1,5 KB.
+- **Weitere Fehlerbehebungen aus der 6.8** (28.12.2026, Merkliste 293–302
+  und 306, ohne neue Funktionen):
+  - *Setup:* erkennt fehlende und falsche Disketten, Disketten einer anderen
+    Version und unvollständig gelesene Verzeichnisse (zweite Zeile in
+    `SETUP.ID`); nach einem leeren Laufwerk liest A: die nächste Diskette
+    wieder. `SYS /A` behält lange Namen (`SHA256SUM.EXE`).
+  - *Oberfläche:* Rechtsklick weit unten wählt beim Loslassen keinen Eintrag
+    mehr, Eingabeaufforderungen beginnen in `C:\`, WINFILE startet Programme
+    in ihrem Verzeichnis.
+  - *OLE:* Ein zum zweiten Mal geöffnetes Objekt des eingebauten OLE 2 kam
+    leer (Datenverlust); Zeitgeber beendeter Programme und Fenster enden mit
+    ihnen; Aktivierung kommt auch bei gefiltertem Warten an.
+  - *Win16:* Funde mit WordStar 2.0 (Haken, INT 21h 5Ah/5Bh), Visual Basic
+    4.0 (Task-Handles sind Selektoren, `_lread` über 64 KB, Programme neben
+    dem Aufrufer), Westwood Monopoly (Zeitgeber über 65 s, FD_READ, DIB-
+    Abschnitte nur in den gezeichneten Zeilen) und Visual C++ 1.5 (Plätze hart
+    beendeter Programme, Pfade mit `/`).
+  - *Kommandozeile:* `%NAME%` an der Eingabezeile, kopierte Pipes bleiben
+    offen, bis das letzte Handle schließt. SFTP und SCP melden beim Holen
+    einen Schreibfehler.
+  - Geprüft in QEMU: Einrichten von fünf Disketten samt leerem Laufwerk und
+    falscher Diskette (Dateien bytegleich, `fsck.fat` sauber), `SYS /A`,
+    Win16-Testreihe (16 Farben, 16 MB) in allen Protokollen gleich mit dem
+    Stand vorher. 86Box mr286 mit 16 und 4 MB, 256 Farben: Oberfläche,
+    Programm-Manager, R_USER, R_CTL und R_DLG gleich mit dem Stand vorher,
+    gleiche Zeiten, bei 16 MB 3 KB weniger frei. Mit den genannten
+    Fremdprogrammen auf 5.x nicht nachgestellt, die Funde stammen von `main`.
 - **Fehlerbehebungen aus der 6.8** (27.12.2026, Entscheidung des Nutzers:
   nur Fehler, keine neuen Funktionen; Merkliste bis (292), main bis
   ed91b7df). Die meisten stecken auch in 5.7.1.

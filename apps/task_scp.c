@@ -679,8 +679,10 @@ next:   c = rd();
                 bad = 1;
             }
         }
-        if (!FAPI_FAILED(h))
-            DosClose(h);
+        if (!FAPI_FAILED(h) && sf_lclose(h) && !bad) {
+            err(loc, "Schreibfehler, die Datei ist unvollst\x84ndig.");
+            bad = 1;
+        }
         if (!ack() && !bad && !sf_quiet)
             sf_time(sf_size);
     }

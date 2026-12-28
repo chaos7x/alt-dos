@@ -687,6 +687,35 @@ short API GetModuleFileName(WORD hinst, LPSTR buf, short n)
     return fstrlen(buf);
 }
 
+/* Die eingebauten OLE-2-Module gelten wie unter Windows erst als geladen,
+   wenn ein laufendes Modul sie importiert oder eine Task sie mit
+   LoadLibrary geholt hat: Das Setup von Visual Basic 4.0 fragt nach OLE2
+   und verweigert sonst die Installation ("you have program running which
+   will prohibit VB4 from installing", 27.12.2026) */
+static WORD __far ole_ti[NWT];          /* hInstance der Task, die lud    */
+static BYTE __far ole_tn[NWT];          /* wie oft                        */
+static int ole_loaded(void)
+{
+    int i;
+    for (i = 0; i < NMOD; i++)
+        if (wm[i].used && wm[i].ole)
+            return 1;
+    for (i = 0; i < NWT; i++)
+        if (wt[i].used && ole_tn[i] && ole_ti[i] == wt[i].hinst)
+            return 1;
+    return 0;
+}
+static void ole_ref(int d)
+{
+    if (cur_task < 0)
+        return;
+    if (ole_ti[cur_task] != wt[cur_task].hinst) {
+        ole_ti[cur_task] = wt[cur_task].hinst;
+        ole_tn[cur_task] = 0;
+    }
+    if (d > 0 ? ole_tn[cur_task] < 255 : ole_tn[cur_task] > 0)
+        ole_tn[cur_task] += (BYTE)d;
+}
 WORD API GetModuleHandle(LPCSTR name)
 {
     int m;
@@ -703,6 +732,8 @@ WORD API GetModuleHandle(LPCSTR name)
         if (!fstricmp(name, k_tim))
             m = exp_builtin(k_mm);
     }
+    if (m && exp_olemod(name) && !ole_loaded())
+        m = 0;
     if (m)
         return 0x100 + m - 1;
     {   /* wie Windows (Regeln nachgelesen in Wine GetModuleHandle16): auch
@@ -752,7 +783,7 @@ WORD API GetModuleHandle(LPCSTR name)
                Benutzung" (Lotus 1-2-3 5.0 wollte C:\DOS\SYSTEM\OLE2.DLL
                installieren und meldete sonst "in use by another
                application") */
-            if (m && (p == name || m <= 4))
+            if (m && (p == name || m <= 4) && (!exp_olemod(bn) || ole_loaded()))
                 return 0x100 + m - 1;
         }
     }
@@ -908,7 +939,11 @@ DWORD API GetCurrentTask(void)
     WORD k = 0;
     while (k < NWT && !wt[k].used)
         k++;
-    return MAKELONG(cur_task + 1, k < NWT ? k + 1 : 0);
+    /* LibEntry einer DLL, die ein Programm importiert, laeuft hier noch ohne
+       Task, unter Windows in der des Aufrufers (Programm-Manager). Nie 0:
+       OC25.DLL (MFC 2.5, Visual Basic 4.0) haelt 0 fuer "schon bekannt",
+       nimmt einen Nullzeiger und stuerzte ab (27.12.2026) */
+    return MAKELONG(th_out(cur_task >= 0 ? cur_task + 1 : NWT + 1), th_out(k < NWT ? k + 1 : 0));
 }
 BOOL API Yield(void)
 {
@@ -1994,10 +2029,36 @@ WORD API _lclose(WORD h)
 }
 /* DX = Offset des Puffers wie unter Windows (dort bleibt es vom INT 21h
    stehen): der Linker in Borland C++ 3.1 rechnet damit sein Pufferende aus */
+/* Liegt hinter dem Selektor noch eine Kachel desselben grossen Blocks? */
+static int g_more(WORD sel)
+{
+    int i;
+    sel |= 7;
+    for (i = 0; hg_n && i < NHUGE; i++)
+        if (hg_sel[i] && sel >= hg_sel[i] &&
+            sel < hg_sel[i] + (WORD)((hg_size[i] - 1) >> 16) * 8)
+            return 1;
+    return 0;
+}
+/* Lesen und Schreiben ueber die 64-KB-Grenze eines grossen Blocks: unter
+   Windows reicht der erste Selektor ueber den ganzen Block, _lread und
+   INT 21h 3Fh/40h laufen durch (R_KRNL "File.64K"). Visual Basic 4.0 liest
+   so Ressourcendateien und meldete sonst "Too many files" */
+static WORD f_rwx(WORD fn, WORD h, void FAR *p, WORD n)
+{
+    WORD k = (WORD)(0 - OFFOF(p)), a, b;
+    if (!k || n <= k || !g_more(SELOF(p)))
+        return f_rw(fn, h, p, n);
+    a = f_rw(fn, h, p, k);
+    if (a != k)
+        return a;
+    b = f_rw(fn, h, MKFP(SELOF(p) + 8, 0), n - k);
+    return b == 0xFFFF ? a : a + b;
+}
 static WORD l_rw(WORD fn, WORD h, void FAR *p, WORD n)
 {
     WORD r, es = es_get();
-    r = f_rw(fn, h, p, n);
+    r = f_rwx(fn, h, p, n);
     es_set(es);
     return r;
 }
@@ -2032,7 +2093,7 @@ void f_mkdir(LPCSTR p)
 void full_path(LPCSTR n, LPSTR out, WORD max)
 {
     WORD k = 0;
-    if (n[0] && n[1] == ':' && n[2] == '\\') {
+    if (n[0] && n[1] == ':' && (n[2] == '\\' || n[2] == '/')) {
         fstrncpy(out, n, max);
     } else {
         cd_sync();
@@ -2043,18 +2104,18 @@ void full_path(LPCSTR n, LPSTR out, WORD max)
             n += 2;
         } else
             DosQCurDir(of_cur);
-        if (n[0] == '\\')
+        if (n[0] == '\\' || n[0] == '/')
             of_cur[2] = 0;
         fstrncpy(out, of_cur, max);
         k = fstrlen(out);
-        if (n[0] && n[0] != '\\' && k > 3 && k < max - 1) {
+        if (n[0] && of_cur[2] && k > 3 && k < max - 1) {
             out[k++] = '\\';
             out[k] = 0;
         }
         fstrncpy(out + k, n, max - k);
     }
     for (k = 0; out[k]; k++)
-        out[k] = up(out[k]);
+        out[k] = out[k] == '/' ? '\\' : up(out[k]);
 }
 
 static void mod_base(LPCSTR p, char *buf, short n);
@@ -2714,7 +2775,35 @@ static void dos_int1(void FAR *rv)
         ok(r);
         return;
     }
-    case 0x3C: case 0x5B:
+    case 0x5A: {                                /* Datei mit eigenem Namen */
+        /* DS:DX = Verzeichnis, der Name kommt dahinter. Microsofts Setup-
+           Baukasten legt so eine Probedatei an und sperrt darin einen
+           Bereich - ohne 5Ah meldete WordStar fuer Windows, SHARE fehle */
+        LPSTR p = MKFP(r->ds, r->dx);
+        WORD l = fstrlen(p), k, i, v;
+        if (l && p[l - 1] != '\\' && p[l - 1] != ':')
+            p[l++] = '\\';
+        if (l > sizeof(fbuf) - 9) { err(r, 3); return; }
+        x = NK_E_EXIST;
+        for (k = 0; k < 100; k++) {
+            v = (WORD)DosQTicks() + k * 7919u;
+            for (i = 0; i < 8; i++, v = (v >> 4) | (v << 12))
+                p[l + i] = (char)('A' + (v & 15));
+            p[l + 8] = 0;
+            fstrncpy(fbuf, p, sizeof(fbuf));
+            if (f_ent())
+                continue;
+            x = f_create(p);
+            break;
+        }
+        if (NK_FAILED(x)) err(r, derr(x)); else { r->ax = x; ok(r); fsc(0x3C00, fbuf); }
+        return;
+    }
+    case 0x5B:                                  /* nur neu anlegen       */
+        fstrncpy(fbuf, MKFP(r->ds, r->dx), sizeof(fbuf));
+        if (f_ent()) { err(r, 80); return; }
+        /* weiter */
+    case 0x3C:
         x = f_create(MKFP(r->ds, r->dx));
         if (NK_FAILED(x)) err(r, derr(x)); else { r->ax = x; ok(r); fsc(0x3C00, fbuf); }
         return;
@@ -2857,7 +2946,7 @@ static void dos_int1(void FAR *rv)
         ok(r);
         return;
     case 0x3F: case 0x40:
-        x = f_rw(ah == 0x3F ? NK_READ : NK_WRITE, r->bx, MKFP(r->ds, r->dx), r->cx);
+        x = f_rwx(ah == 0x3F ? NK_READ : NK_WRITE, r->bx, MKFP(r->ds, r->dx), r->cx);
         if (x == 0xFFFF) err(r, 5); else { r->ax = x; ok(r); }
         return;
     case 0x41:
@@ -3212,8 +3301,11 @@ WORD API LoadLibrary(LPCSTR name)
     if (exp_olemod(b))          /* neu nachsehen: Das Setup von Access 2.0  */
         exp_rescan();           /* hat Microsofts OLE 2 gerade erst kopiert */
     m = exp_builtin(b);
-    if (m)
+    if (m) {
+        if (exp_olemod(b))
+            ole_ref(1);
         return 0x100 + m - 1;
+    }
     m = w16_byname(b);
     if (m < 0 && path_find(name, ll_path, sizeof(ll_path))) {
         full_path(ll_path, fbuf, 128);
@@ -3253,8 +3345,11 @@ WORD w16_lib_load(LPCSTR name) { return LoadLibrary(name); }
 /* Freigeben: WEP rufen und das Modul loswerden, wenn keiner es mehr hat */
 void API FreeLibrary(WORD h)
 {
-    if (IS_BMOD(h))
+    if (IS_BMOD(h)) {
+        if (exp_olemod(exp_modname(h - 0xFF)))
+            ole_ref(-1);
         return;
+    }
     lib_release(mod_of_inst(h));
 }
 
@@ -3272,11 +3367,12 @@ BOOL API TaskFindHandle(WORD FAR *te, WORD task)
 {
     struct wtask *k;
     WORD i;
+    task = th_in(task);
     if (!task || task > NWT || !wt[task - 1].used)
         return 0;
     k = &wt[task - 1];
-    te[2] = task;
-    te[3] = th_parent(task - 1);                /* hTaskParent           */
+    te[2] = th_out(task);
+    te[3] = th_out(th_parent(task - 1));               /* hTaskParent           */
     te[4] = k->hinst;
     te[5] = k->hmod;
     te[6] = k->ss;
@@ -3291,7 +3387,7 @@ BOOL API TaskFindHandle(WORD FAR *te, WORD task)
     te[19] = 0;                                 /* hNext                 */
     for (i = task; i < NWT; i++)
         if (wt[i].used) {
-            te[19] = i + 1;
+            te[19] = th_out(i + 1);
             break;
         }
     return 1;
@@ -3372,6 +3468,29 @@ static int we_regedit(LPCSTR a)
     return i;
 }
 
+/* "SETUP\SETUP16.EXE" gibt es im aktuellen Verzeichnis nicht: neben dem
+   Aufrufer nachsehen. Unter Windows wechselt der Programm-Manager vor dem
+   Start dorthin; "GUI D:\SETUP.EXE" aus der Befehlszeile laesst das
+   Verzeichnis stehen (Hauptsetup von Visual Basic 4.0, 27.12.2026) */
+static void we_rel(void)
+{
+    LPCSTR p;
+    WORD i, k = 0;
+    if (cur_task < 0 || !wt[cur_task].hmod || path_find(we_path, 0, 0))
+        return;
+    p = wm[wt[cur_task].hmod - HM1].path;
+    for (i = 0; p[i] && i < sizeof(fbuf) - 1; i++) {
+        fbuf[i] = p[i];
+        if (p[i] == '\\')
+            k = i + 1;
+    }
+    if (!k || k + fstrlen(we_path) >= sizeof(we_path))
+        return;
+    fstrncpy(fbuf + k, we_path, sizeof(fbuf) - k);
+    if (path_find(fbuf, 0, 0))
+        fstrncpy(we_path, fbuf, sizeof(we_path));
+}
+
 WORD API WinExec(LPCSTR cmd, WORD show)
 {
     LPCSTR a;
@@ -3381,8 +3500,11 @@ WORD API WinExec(LPCSTR cmd, WORD show)
         cmd++;
     for (a = cmd; *a && *a != ' ' && i < FAPI_PATHLEN - 5; a++) {
         if (*a == '.') dot = 1;
-        if (*a == '\\') dot = 0;
-        we_path[i++] = *a;
+        we_path[i] = *a;
+        if (*a == '/')                  /* GetModuleFileName meldet immer
+                                           \, Programme suchen es darin  */
+            we_path[i] = '\\';
+        if (we_path[i++] == '\\') dot = 0;
     }
     if (!dot) {
         we_path[i++] = '.'; we_path[i++] = 'E'; we_path[i++] = 'X'; we_path[i++] = 'E';
@@ -3402,7 +3524,8 @@ WORD API WinExec(LPCSTR cmd, WORD show)
            Windows voll machen - sonst startete nichts, ohne Meldung */
         full_path(we_path, fbuf, sizeof(fbuf));
         fstrncpy(we_path, fbuf, sizeof(we_path));
-    }
+    } else if (we_path[0] != '\\' && !fstrchr_s(we_path, ':'))
+        we_rel();
     if (we_regedit(a))
         return HI_NONE;
     /* wie Windows: Erfolg = hInstance der neuen Task (> 32) - das Setup
@@ -3835,18 +3958,32 @@ DWORD API LongPtrAdd(DWORD p, DWORD n)
 #pragma aux verw_ = 0xB8 0x01 0x00 0x0F 0x00 0xEB 0x74 0x02 0x31 0xC0 __parm [__bx] __value [__ax];
 unsigned verr_(unsigned sel);   /* 1 = lesbar                          */
 unsigned verw_(unsigned sel);   /* 1 = beschreibbar                    */
+/* volle Grenze: das erste Segment eines grossen Blocks reicht ueber 64 KB,
+   LSL mit 16 Bit liefert davon nur die untere Haelfte - Microsofts OLE nahm
+   so kein Paket ueber 64 KB an (28.12.2026) */
+#ifdef CPU386
+#pragma aux lsl32_ = 0x66 0x31 0xC0         /* xor eax,eax             */ \
+                     0x66 0x0F 0x03 0xC3    /* lsl eax,ebx             */ \
+                     0x66 0x8B 0xD0         /* mov edx,eax             */ \
+                     0x66 0xC1 0xEA 0x10    /* shr edx,16              */ \
+                     __parm [__bx] __value [__dx __ax];
+unsigned long lsl32_(unsigned sel);
+#else
+#define lsl32_(s) ((DWORD)lsl_(s))
+#endif
 static BOOL bad_rng(WORD sel, WORD off, DWORD cb, int wr)
 {
     for (;;) {
         DWORD room;
         if (!sel || !(wr ? verw_(sel) : verr_(sel)))
             return 1;
-        room = (DWORD)lsl_(sel) + 1 - off;
-        if ((DWORD)lsl_(sel) < off)
+        room = lsl32_(sel);
+        if (room < off)
             return 1;
-        if (cb <= room)
+        room -= off;
+        if (cb - 1 <= room)
             return 0;
-        cb -= room;
+        cb -= room + 1;
         sel += 8;
         off = 0;
     }
@@ -3879,11 +4016,12 @@ BOOL API IsBadCodePtr(void FAR *p)
 }
 BOOL API IsBadStringPtr(const void FAR *p, WORD cb)
 {
-    WORD sel = SELOF(p), off = OFFOF(p), lim;
+    WORD sel = SELOF(p), off = OFFOF(p);
+    DWORD lim;
     const char FAR *s = p;
     if (!cb)
         return 0;
-    if (!sel || !verr_(sel) || (lim = lsl_(sel)) < off)
+    if (!sel || !verr_(sel) || (lim = lsl32_(sel)) < off)
         return 1;
     while (cb--) {
         if (!*s)
@@ -3941,7 +4079,7 @@ DWORD API _hread(WORD h, void FAR *p, DWORD n) { return h_rw(NK_READ, h, p, n); 
 DWORD API _hwrite(WORD h, const void FAR *p, DWORD n) { return h_rw(NK_WRITE, h, (void FAR *)p, n); }
 
 WORD API GetCurrentPDB(void) { return cur_task >= 0 ? wt[cur_task].psp : 0; }
-BOOL API IsTask(WORD t) { return t && t <= NWT && wt[t - 1].used; }
+BOOL API IsTask(WORD t) { t = th_in(t); return t && t <= NWT && wt[t - 1].used; }
 void API DirectedYield(WORD t) { (void)t; task_yield_to_main(); }
 /* NetBIOS gibt es nicht: Register-Schnittstelle, AX unveraendert */
 /* LoadModule(Name, LOADPARAMS): Befehlszeile mit Laengenbyte -> WinExec */

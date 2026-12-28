@@ -275,7 +275,7 @@ int walk_tree(char *path, walk_fn fn)
     unsigned n = 0, l;
 
     for (;;) {
-        if (DosFindEntry(&e, n, path) == FAPI_ERROR) {
+        if (FAPI_FAILED(DosFindEntry(&e, n, path))) {  /* auch NOTREADY */
             r = fn(path, 0, WT_LEAVE, depth);
             if (r & WT_STOP)
                 return 1;

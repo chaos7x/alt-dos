@@ -643,11 +643,13 @@ static void fix_prologs(struct w16mod FAR *w, int only)
    STRESS.EXE (Modul "stress2") importiert aus STRESS.DLL (Modul STRESS),
    DBWIN.EXE (DBWINEXE) aus DBWIN.DLL (SDK 3.1) */
 static char __far dep_mod[9];
+static BYTE __far dep_ole;              /* ... importiert OLE 2          */
 static WORD dep_scan(LPCSTR path)
 {
     WORD sel, n, i, o, l, k, t0, tl, ts = 0;
     BYTE FAR *d;
     dep_mod[0] = 0;
+    dep_ole = 0;
     sel = seg_new(DS_NAMES + 1 + DS_MAX * 13);
     if (!sel)
         return 0;
@@ -687,6 +689,8 @@ static WORD dep_scan(LPCSTR path)
         for (j = 0; j < l && j < 8 && o + 1 + j < tl; j++)
             q[j] = *(char FAR *)MKFP(ts, o + 1 + j);
         q[j] = 0;
+        if (j && exp_olemod(q))
+            dep_ole = 1;
         if (!j || exp_builtin(q))
             continue;
         fstrncpy(q + j, ".DLL", 5);
@@ -1581,7 +1585,7 @@ int w16_load(LPCSTR path0)
     struct w16mod FAR *w;
     WORD sh, o, len, min, sz, i;
     WORD dsel = (exp_rescan(), dep_scan(path0));   /* echtes OLE 2 da? */
-    BYTE dl[NDEP];
+    BYTE dl[NDEP], ole = dep_ole;
     int nd = 0;
     LPCSTR path = dsel ? (LPCSTR)MKFP(dsel, 0) : path0;
     BYTE top = 0;                       /* eigener Platz in ld_name       */
@@ -1658,6 +1662,7 @@ int w16_load(LPCSTR path0)
     for (i = 0; i < (WORD)nd; i++)
         w->dep[i] = dl[i];
     w->ndep = (BYTE)nd;
+    w->ole = ole;
     nd = 0;
     fstrncpy(lpath, path, sizeof(lpath));
     lh = DosOpen(lpath);
@@ -1680,6 +1685,7 @@ int w16_load(LPCSTR path0)
     w->autodata = W(nh + 0x0E);
     w->heap = W(nh + 0x10);
     w->stack = W(nh + 0x12);
+    w->expver = W(nh + 0x3E);
     w->entip = W(nh + 0x14);
     w->entcs = W(nh + 0x16);
     w->sp = W(nh + 0x18);
@@ -1725,8 +1731,11 @@ int w16_load(LPCSTR path0)
                Hoechstens die Haelfte des freien Platzes: die Halde muss
                wie unter Windows bis 64 KB wachsen koennen (WordPerfect 6.0
                WPINST: 44 KB Daten + 12 KB Stapel, Halde 512 Byte - mit
-               dem ganzen Rest als Stapel scheiterte LocalAlloc beim Start) */
-            if (!(w->flags & 0x8000u) && w->stack) {
+               dem ganzen Rest als Stapel scheiterte LocalAlloc beim Start).
+               Wer selbst reichlich mitbringt, bekommt nichts dazu: die
+               Laufzeit von Visual Basic 4.0 (40.000 Byte) schiebt noch ihre
+               eigenen Daten davor und kam mit der Zugabe ueber 64 KB */
+            if (!(w->flags & 0x8000u) && w->stack && w->stack < 3 * STK_EXTRA) {
                 unsigned long room = 0x10000UL - sz32 - w->stack
                                      - (w->heap ? w->heap : 1024);
                 if ((long)room > 0)

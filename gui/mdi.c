@@ -747,3 +747,12 @@ LONG API TranslateMDISysAccel(HWND client, const MSG FAR *msg)
         send_msg(client, WM_MDINEXT, a, GetKeyState(0x10) < 0);
     return 1;
 }
+/* Programm hart beendet: sonst hielte der Platz den Client, und dessen
+   Griff wird wieder vergeben - WM_MDIGETACTIVE des naechsten Programms
+   meldete ein fremdes Kind (Debugger von Visual C++ 1.5, Stop Debugging) */
+void mdi_gone(HWND h)
+{
+    struct mdi *m = mdp(h);
+    if (m)
+        m->client = 0;
+}

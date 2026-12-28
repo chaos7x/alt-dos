@@ -48,7 +48,7 @@
 
 static char args[FAPI_ARGLEN], path[FAPI_PATHLEN], to[FAPI_PATHLEN], cs[FAPI_PATHLEN];
 static char cs2[FAPI_PATHLEN];
-static char ln[81], nb[12], idb[64];
+static char ln[81], nb[12], idb[96];
 static unsigned char buf[16896];
 static struct fapi_fsinfo fi;
 static struct fapi_finfo ff;
@@ -68,6 +68,8 @@ static unsigned char swap_on;
 static char swap_line[] = "SWAPPATH=C:\\SWAP 2048\r\n";
 #define SWAP_DIG     17                 /* Stelle der Zahl in swap_line   */
 static unsigned ndisk;                  /* Disketten laut SETUP.ID       */
+static unsigned id_files;               /* Dateien laut SETUP.ID         */
+static char id_ver[10];                 /* Version laut SETUP.ID ("6.8") */
 static int quit_rc = 3;
 static int want_hpfs;                   /* F4: danach in HPFS umwandeln  */
 static int tgt_hpfs;                    /* Ziel ist schon HPFS           */
@@ -92,8 +94,10 @@ static void at(int r, int c, const char *t)
     VioWrtStrAtt(r, c, t, A_BG);
 }
 
+static const char *bar_t = "";           /* steht gerade in der Leiste   */
 static void bar(const char *t)          /* Tastenleiste unten           */
 {
+    bar_t = t;
     fill((int)rows - 1, A_BAR);
     VioWrtStrAtt((int)rows - 1, 1, t, A_BAR);
 }
@@ -157,10 +161,30 @@ static unsigned key(void)
     return (unsigned char)up((char)k);
 }
 
+static int part_done;                   /* 1 = Kopieren laeuft noch      */
 static void leave(void)
 {
     VioSetMode(0);
+    if (part_done)
+        puts("Setup wurde abgebrochen, AT-DOS ist noch nicht vollst\x84ndig eingerichtet.\r\n"
+             "Rufen Sie SETUP erneut auf, um es nachzuholen.\r\n");
     DosExit(quit_rc);
+}
+
+/* F3: solange erst ein Teil der Dateien kopiert ist, fragt die Leiste nach
+   (der Bildschirm darueber bleibt stehen). 1 = beenden */
+static int ask_quit(void)
+{
+    const char *old = bar_t;
+    unsigned k;
+    if (!part_done)
+        return 1;
+    bar("Setup wirklich beenden? AT-DOS ist dann unvollst\x84ndig.  J=Ja  N=Nein");
+    do
+        k = key();
+    while (k != 'J' && k != 'Y' && k != 'N' && k != 27);
+    bar(old);
+    return k == 'J' || k == 'Y';
 }
 
 /* Warten auf EINGABE; F3 beendet Setup */
@@ -168,7 +192,7 @@ static void wait_enter(void)
 {
     unsigned k;
     while ((k = key()) != 13)
-        if (k == K_F3)
+        if (k == K_F3 && ask_quit())
             leave();
 }
 
@@ -226,14 +250,19 @@ static unsigned long num(char **pp)
     return v;
 }
 
-/* SETUP.ID der Diskette in src lesen -> Nummer der Diskette, 0 = keine */
+/* SETUP.ID der Diskette in src lesen -> Nummer der Diskette, 0 = keine.
+   Eigener Pfadpuffer: copy_disk ruft es mitten in walk_tree(path) */
 static unsigned disk_id(void)
 {
-    unsigned h, n;
+    static char ip[24];
+    unsigned h, n, i;
     char *p;
-    mk(path, src, sub);
-    scat(path, "SETUP.ID", sizeof(path));
-    h = DosOpen(path);
+    id_files = 0;
+    id_ver[0] = 0;
+    mk(ip, src, "");
+    scat(ip, sub, sizeof(ip));
+    scat(ip, "SETUP.ID", sizeof(ip));
+    h = DosOpen(ip);
     if (FAPI_FAILED(h))
         return 0;
     n = DosRead(h, idb, sizeof(idb) - 1);
@@ -252,6 +281,14 @@ static unsigned disk_id(void)
         if (!kbs[ndisk])
             break;
         kb_all += kbs[ndisk++];
+    }
+    while (*p && *p != 'V')             /* zweite Zeile (6.8): "V6.8 63" */
+        p++;
+    if (*p) {
+        for (i = 0, p++; *p > ' ' && i < sizeof(id_ver) - 1; i++)
+            id_ver[i] = *p++;
+        id_ver[i] = 0;
+        id_files = (unsigned)num(&p);
     }
     return n;
 }
@@ -1251,11 +1288,50 @@ static void progress(const char *file)
 /* root: 1 = Dateien im Stamm auslassen (die schreiben SYS/write_config),
    skip_sys: \DOS\SYSTEM hat SYS schon kopiert */
 static unsigned skip_root, skip_sys;
+static unsigned cur_disk, n_files;      /* Diskette, darauf gefundene Dateien */
+#define NLOST 9
+static char lost[NLOST][44];            /* ausgelassene Dateien          */
+static unsigned n_lost, m_lost;         /* Zahl davon, nicht gefundene   */
+
+static void copy_page(void)
+{
+    static char t[3];
+    screen("F3=Setup beenden");
+    at(5, 4, on_cd ? "Setup kopiert die Dateien von der CD, Teil" :
+                     "Setup kopiert die Dateien von Diskette");
+    t[0] = (char)('0' + cur_disk);
+    t[1] = '.';
+    t[2] = 0;
+    at(5, on_cd ? 47 : 43, t);
+}
+
+/* Zwischen den Bloecken von copy_file: F3 wirkt sofort; andere Tasten
+   verfallen, sonst beantworteten sie die naechste Frage */
+static int copy_key(void)
+{
+    while (KbdPeek())
+        if (key() == K_F3 && ask_quit())
+            return 1;
+    return 0;
+}
+
+/* Liegt noch die Diskette im Laufwerk, von der kopiert wird? Sonst anfordern */
+static void same_disk(void)
+{
+    if (!on_cd && (disk_id() != cur_disk || !same(id_ver, ATDOS_VER)))
+        insert_disk(cur_disk);
+}
+
+static int no_media(void)               /* 1 = Quelllaufwerk leer        */
+{
+    static struct fapi_fsinfo mi;
+    return !FAPI_FAILED(DosQFSInfo(src, &mi)) && (mi.flags & FSI_NOMEDIA);
+}
 
 static int visit(char *p, struct fapi_dirent *e, int what, int depth)
 {
     const char *rel = p + 3 + slen(sub);    /* hinter "A:\" (CD: "A:\DISKn\") */
-    unsigned k;
+    unsigned k = 0;
     if (what == WT_LEAVE)
         return 0;
     if (on_cd && what == WT_DIR && depth == 0 && !sub[0] && pre(e->name, "DISK"))
@@ -1270,6 +1346,7 @@ static int visit(char *p, struct fapi_dirent *e, int what, int depth)
             DosMkDir(to);
         return WT_DESCEND;
     }
+    n_files++;                          /* auch die uebersprungenen      */
     if (depth == 0 && skip_root)
         return 0;
     if (depth == 0 && same(e->name, "SETUP.ID"))
@@ -1278,46 +1355,92 @@ static int visit(char *p, struct fapi_dirent *e, int what, int depth)
         return 0;
     progress(rel);
     for (;;) {
+        int r;
         ff.mask = 1;                    /* altes schreibgeschuetztes Ziel */
         ff.attr = 0;
         DosSetFInfo(to, &ff);
-        if (copy_file(p, to) == 0)
+        r = copy_file(p, to);
+        if (r == 0)
             break;
+        if (r == -8)                    /* F3 (copy_key)                 */
+            leave();
         screen("EINGABE=Wiederholen  ESC=\x9A" "berspringen  F3=Setup beenden");
         at(5, 4, "Fehler beim Kopieren von");
         at(6, 6, p);
-        at(8, 4, "Ist die Diskette eingelegt und das Ziel nicht voll?");
+        at(8, 4, r == -7 ? "Das Ziellaufwerk ist voll." :
+                 r != -1 && r != -3 ? "Das Ziellaufwerk l\x84\xE1t sich nicht beschreiben." :
+                 no_media() ? (on_cd ? "Im Laufwerk liegt keine CD." :
+                                       "Im Laufwerk liegt keine Diskette.") :
+                              "Die Datei l\x84\xE1t sich nicht lesen.");
         k = key();
-        while (k != 13 && k != 27 && k != K_F3)
+        while (k != 13 && k != 27 && (k != K_F3 || !ask_quit()))
             k = key();
         if (k == K_F3)
             leave();
-        screen("F3=Setup beenden");
-        if (k == 27)
+        same_disk();
+        copy_page();
+        if (k == 27) {
+            if (n_lost < NLOST)
+                scopy(lost[n_lost], rel, sizeof(lost[0]));
+            n_lost++;
             break;
+        }
+        progress(rel);
     }
-    ff.mask = 3;
-    ff.attr = e->attr & 0x06;
-    ff.date = e->date;
-    ff.time = e->time;
-    DosSetFInfo(to, &ff);
+    if (k != 27) {
+        ff.mask = 3;
+        ff.attr = e->attr & 0x06;
+        ff.date = e->date;
+        ff.time = e->time;
+        DosSetFInfo(to, &ff);
+    }
     done_b += e->size;
+    if (copy_key())
+        leave();
     return 0;
 }
 
 static void copy_disk(unsigned n)       /* Diskette n (1: Stamm und      */
 {                                       /* \DOS\SYSTEM hat SYS schon)    */
-    static char t[3];
+    unsigned want, k, lost0 = n_lost;
+    unsigned long done0 = done_b;
     skip_root = skip_sys = n == 1;
-    mk(path, src, sub);
-    screen("F3=Setup beenden");
-    at(5, 4, on_cd ? "Setup kopiert die Dateien von der CD, Teil" :
-                     "Setup kopiert die Dateien von Diskette");
-    t[0] = (char)('0' + n);
-    t[1] = '.';
-    t[2] = 0;
-    at(5, on_cd ? 47 : 43, t);
-    walk_tree(path, visit);
+    cur_disk = n;
+    disk_id();
+    want = id_files;
+    for (;;) {
+        n_files = 0;
+        mk(path, src, sub);
+        copy_page();
+        copy_abort = copy_key;
+        walk_tree(path, visit);
+        copy_abort = 0;
+        /* DosFindEntry meldet einen Lesefehler im Verzeichnis wie dessen
+           Ende: die Zahl der Dateien zeigt, ob alles da war (28.12.2026,
+           vorher fehlten sie still) */
+        if (n_files >= want)
+            break;
+        screen("EINGABE=Wiederholen  ESC=Ohne sie weiter  F3=Setup beenden");
+        at(5, 4, on_cd ? "Die Setup-CD ist nicht vollst\x84ndig lesbar." :
+                         "Die Diskette ist nicht vollst\x84ndig lesbar.");
+        at(7, 4, "Dateien darauf:");
+        at(7, 24, ns(want));
+        at(8, 4, "davon gefunden:");
+        at(8, 24, ns(n_files));
+        at(10, 4, "Wiederholen kopiert sie noch einmal von vorn.");
+        k = key();
+        while (k != 13 && k != 27 && (k != K_F3 || !ask_quit()))
+            k = key();
+        if (k == K_F3)
+            leave();
+        if (k == 27) {
+            m_lost += want - n_files;
+            break;
+        }
+        same_disk();
+        n_lost = lost0;
+        done_b = done0;
+    }
     sub[0] = 0;
 }
 
@@ -1464,7 +1587,11 @@ static void old_names(void)
 
 static void insert_disk(unsigned n)
 {
-    static char t[4];
+    static const char w_num[] = "Im Laufwerk liegt die Setup-Diskette";
+    static const char w_ver[] = "Diese Setup-Diskette geh\x94rt zu einer anderen Version:";
+    static char t[4], dn[3] = "A:", is[2];
+    const char *why = 0;
+    unsigned got = 0;
     t[0] = (char)('0' + n);
     t[1] = 0;
     if (on_cd) {                        /* CD: \DISKn, kein Wechsel     */
@@ -1483,14 +1610,24 @@ static void insert_disk(unsigned n)
         at(7, 8, "AT-DOS 5 Setup-Diskette");
         at(7, 32, t);
         at(9, 4, "in Laufwerk");
-        mk(path, src, "");
-        path[2] = 0;
-        at(9, 16, path);
+        dn[0] = (char)('A' + src);
+        at(9, 16, dn);
         at(9, 19, "ein und dr\x81" "cken Sie die EINGABETASTE.");
+        if (why)
+            VioWrtStrAtt(12, 4, why, A_HI);
+        if (why == w_num) {
+            is[0] = (char)('0' + got);
+            VioWrtStrAtt(12, 5 + slen(why), is, A_HI);
+        }
+        if (why == w_ver && id_ver[0])
+            VioWrtStrAtt(12, 5 + slen(why), id_ver, A_HI);
         wait_enter();
-        if (disk_id() == n)
+        got = disk_id();
+        if (got == n && same(id_ver, ATDOS_VER))
             return;
-        quit_rc = 1;
+        why = no_media() ? "Im Laufwerk liegt keine Diskette." :
+              !got ? "Das ist keine Setup-Diskette von AT-DOS, oder sie ist nicht lesbar." :
+              !same(id_ver, ATDOS_VER) ? w_ver : w_num;
     }
 }
 
@@ -1657,6 +1794,27 @@ static void ask_medium(void)
             src = fd;
         }
     }
+}
+
+/* Am Ende: was beim Kopieren uebersprungen wurde */
+static void lost_page(void)
+{
+    unsigned i;
+    screen("EINGABE=Weiter");
+    at(4, 4, "Diese Dateien fehlen, weil sie sich nicht kopieren lie\xE1" "en:");
+    for (i = 0; i < n_lost && i < NLOST; i++)
+        at(6 + i, 6, lost[i]);
+    if (n_lost > NLOST) {
+        at(6 + i, 6, "weitere:");
+        at(6 + i++, 15, ns(n_lost - NLOST));
+    }
+    if (m_lost) {
+        at(6 + i, 6, "nicht gefundene Dateien:");
+        at(6 + i++, 31, ns(m_lost));
+    }
+    at(7 + i, 4, "Rufen Sie SETUP mit guten Disketten erneut auf, um sie nachzuholen.");
+    while (key() != 13)
+        ;
 }
 
 void main(void)
@@ -1840,11 +1998,13 @@ void main(void)
     }
     total_b = kb_all << 10;
     done_b = 0;
+    part_done = 1;                      /* ab hier fragt F3 nach         */
     copy_disk(1);
     for (k = 2, nd = ndisk; k <= nd; k++) {   /* disk_id setzt ndisk neu */
         insert_disk(k);
         copy_disk(k);
     }
+    part_done = 0;
     if (update) {
         old_icons();                    /* Symbole stecken im Programm   */
         old_names();
@@ -1882,9 +2042,12 @@ void main(void)
             msg("Die Umwandlung in HPFS ist fehlgeschlagen - AT-DOS bleibt auf FAT.");
     }
 
-    quit_rc = 0;
+    if (n_lost || m_lost)
+        lost_page();
+    quit_rc = n_lost || m_lost ? 1 : 0;
     screen("EINGABE=Neu starten  F3=Zur Eingabeaufforderung");
-    at(5, 4, "AT-DOS ist eingerichtet.");
+    at(5, 4, n_lost || m_lost ? "AT-DOS ist eingerichtet, aber nicht vollst\x84ndig."
+                              : "AT-DOS ist eingerichtet.");
     if (late_found) {
         at(10, 4, "Nach dem Kopieren erkannt und in CONFIG.SYS eingetragen:");
         hw_names();

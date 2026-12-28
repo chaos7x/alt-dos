@@ -1687,7 +1687,7 @@ WORD API timeSetEvent(WORD delay, WORD res, DWORD proc, DWORD user, WORD fl)
         return 0;
     te[i].fn = proc;
     te[i].user = user;
-    te[i].per = delay < 10 ? 1 : (delay + 9) / 10;
+    te[i].per = delay < 10 ? 1 : TM_STEP(delay);
     te[i].due = mm_qticks() + te[i].per;
     te[i].rep = (fl & TIME_PERIODIC) != 0;
     te[i].t = (BYTE)cur_task;

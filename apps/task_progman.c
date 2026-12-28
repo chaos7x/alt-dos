@@ -638,6 +638,51 @@ static void grp_inval(short gi)
     GuiInvalidateRect(g[gi].h, 0, 1);
 }
 
+/* Arbeitsverzeichnis: das eingetragene, sonst wie der Programm-Manager von
+   Windows das des Programms, wenn die Befehlszeile einen Pfad nennt - das
+   Hauptsetup von Visual Basic 4.0 (Ausfuehren: D:\SETUP.EXE) ruft
+   SETUP\SETUP16.EXE relativ dazu auf (27.12.2026).
+   Eine Eingabeaufforderung beginnt im Stamm des Startlaufwerks: ohne
+   Verzeichnis bliebe das des zuletzt gestarteten Programms stehen, nach
+   Office also C:\WIN16APP\MSOFFICE (vom Nutzer gemeldet, 28.12.2026) */
+static short is_shell(const char *cmd)
+{
+    char n[14];
+    short i, k = 0;
+    for (i = 0; cmd[i] && cmd[i] != ' '; i++) {
+        if (cmd[i] == '\\' || cmd[i] == ':')
+            k = 0;
+        else if (k < sizeof(n) - 1)
+            n[k++] = cmd[i];
+    }
+    n[k] = 0;
+    return ieq(n, "CMD.EXE") || ieq(n, "CMD") || ieq(n, "COMMAND.COM") ||
+           ieq(n, "COMMAND") || ieq(n, "COMMAND4.COM");
+}
+static const char *start_dir(struct item *it)
+{
+    static char d[80];
+    short k, e = -1;
+    if (it->dir[0])
+        return it->dir;
+    if (is_shell(it->cmd)) {
+        if (FAPI_FAILED(DosGetEnv("COMSPEC", d, sizeof(d))) || !d[0] || d[1] != ':')
+            d[0] = 'C';
+        scpy(d + 1, ":\\", sizeof(d) - 1);
+        return d;
+    }
+    for (k = 0; it->cmd[k] && it->cmd[k] != ' ' && k < sizeof(d) - 1; k++) {
+        d[k] = it->cmd[k];
+        if (d[k] == '\\')
+            e = k;
+    }
+    if (e < 0)
+        return "";
+    if (!e || d[e - 1] == ':')                  /* Stamm: "\", "D:\"    */
+        e++;
+    d[e] = 0;
+    return d;
+}
 static void start(struct item *it)
 {
     WORD r;
@@ -668,7 +713,7 @@ static void start(struct item *it)
     } else
         scpy(line, it->cmd, sizeof(line));
     GuiSetCursor(GuiLoadCursor(IDC_WAIT));
-    r = GuiExecDir(line, it->minr ? SW_SHOWMINIMIZED : SW_SHOWNORMAL, it->dir);
+    r = GuiExecDir(line, it->minr ? SW_SHOWMINIMIZED : SW_SHOWNORMAL, start_dir(it));
     if (r == 31)                                /* Dokument, kein Programm */
         GuiMessageBox(hframe, "Diesem Dateityp ist keine Anwendung zugeordnet.\n"
                       "In \"Dateien\" legt Datei/Zuordnen eine fest.", it->cmd,

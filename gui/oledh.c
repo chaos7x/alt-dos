@@ -1035,6 +1035,8 @@ static HRES APIC ps_save(PUNK t, PUNK stg, BOOL same)
         r = fwd(d->srvps, 7, 3, ARGS(stg));
         if (r & 0x80000000UL)
             return r;
+        if (same || stg == d->stg)              /* jetzt mit Inhalt: der  */
+            d->loaded = 1;                      /* naechste Server laedt  */
     } else if (!same && d->stg && stg && d->stg != stg) {
         w[2] = w[3] = 0;                        /* alles kopieren          */
         w[4] = w[5] = w[6] = w[7] = 0;
@@ -1048,8 +1050,10 @@ static HRES APIC ps_save(PUNK t, PUNK stg, BOOL same)
 static HRES APIC ps_done(PUNK t, PUNK stg)
 {
     DH d = DOF(t, O_PS);
-    if (stg)
+    if (stg) {
         keep_stg(d, stg);
+        d->loaded = 1;
+    }
     if (running(d) && d->srvps)
         return fwd(d->srvps, 8, 2, ARGS(stg));
     return S_OK;
