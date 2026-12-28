@@ -3181,6 +3181,11 @@ hinter einer Platte 81h ist. Nach der Taste kam „Lesefehler auf der CD“.
 sonst ab 80h. Geprüft: QEMU (leer, mit startfähiger Platte), 86Box AHA-1542CF
 (`asus386` 386DX/40 mit leerer Platte; `gw286ct` mit der 5.8, startfähige,
 leere und keine Platte) und P3B-F mit ATAPI-CD, je bis SETUP.
+Mit zwei Platten am AHA-1542CF meldet das Karten-BIOS die CD zwar, gibt ihr
+in Vorgabe aber keine Laufwerksnummer („INSERTED AS“ fehlt) und startet
+ohne Rückfrage die Platte: in SCSISelect (Strg+A) unter „Advanced
+Configuration Options“ „BIOS Support for More Than 2 Drives“ auf „Enabled“
+stellen, dann ist die CD 82h (28.12.2026, 86Box `mr286` 16 MB, bis SETUP).
 Am Ende zählt SETUP von CD 5 Sekunden herunter und startet dann von
 selbst neu (EINGABE sofort, F3 Eingabeaufforderung; seit 24.12.2026, vom
 Nutzer gemeldet – vorher wartete die Seite trotz des Textes endlos auf

@@ -23,6 +23,31 @@ Zweignamen, nicht an `VERSION` – `v6.7` gibt es erst mit eigenem Zweig und
 Freigabe, `test-6.6` kommt nur aus `6.6`. Seit 24.12.2026 auch GPT-Platten
 samt Start auf BIOS-PCs (`docs/WERKZEUGE.md` „GPT“).
 
+AT-DOS 6.8.1 zur Prüfung (Auftrag des Nutzers, 28.12.2026: „mach auch eine
+6.8.1 daraus“): Zweig `6.8` = 6.8 plus Fehlerbehebungen von `main`, keine
+neuen Funktionen: 14a5d404 Setup-CD am AHA-1542CF, 3f7d1c05 RTL8139 (ohne
+die Sendeüberwachung der 6.9); nur in Teilen 52866041 (`dma_xfer` liest den
+Busmaster-Status vor dem Anhalten, DF beim Schreiben ist ein Fehler),
+458355eb (`NET USE /RESTORE` für Drucker), b4799ff4 (SSH mit umgeleiteter
+Eingabe, Anführungszeichen) und 9bb6fbd3 (SFTP meldet Schreibfehler). Anlass
+war 9cd64cea: Der Klick auf ein Programm als Symbol traf die unsichtbaren
+Kindfenster darunter (Word 6), und das Systemmenü nach dem Rechtsklick
+schloss sich sofort wieder. Nicht enthalten: das Zurücksetzen hängender
+Laufwerke und Karten, die Mengenprüfung bei SCSI und USB-Sticks, SSHD, SCP,
+neue Werkzeuge und Treiber (6.9). Ein Push auf `6.8` baut per CI nur die
+Testfassung `test-6.8.1` (Vorabversion); `v6.8` bleibt unverändert und die
+neueste. Freigabe erst auf Wort des Nutzers. Text: `docs/releases/6.8.1.md`.
+Geprüft: QEMU neben der 6.8 (jede fünfte DMA absichtlich um einen Sektor
+verkürzt: 6.8 startet nicht einmal, 6.8.1 kopiert `\DOS` fehlerfrei; SSH,
+SFTP und Netzdrucker gegen OpenSSH und Samba, SFTP dazu mit einem
+Schreibfehler auf der Zielplatte) und 86Box (386DX/40 mit AHA-1542CF:
+Setup-CD bis SETUP; P3B-F: UDMA 2, 371 Dateien gleich, RTL8139C+ mit DHCP
+und PING). Am AHA-1542CF mit zwei Platten braucht der CD-Start in SCSISelect
+„BIOS Support for More Than 2 Drives“ = Enabled (vom Nutzer auf dem 286 mit
+der 5.8 bestätigt, `docs/FUNKTIONEN.md` „Setup-CD“). Symbole: Word 6 auf
+`main`, NOTEPAD mit Rechtsklick neben der 6.8 (QEMU), Win16-Testreihe 16 und
+256 Farben wie bei der 6.8. Nicht nachgestellt: Gerätefehler (DF).
+
 AT-DOS 6.8 ist fertig (Entscheidung des Nutzers, 28.12.2026: „Ja, jetzt
 freigeben“): Zweig `6.8` = Stand der Freigabe, ein Push dorthin baut per CI
 das Release `v6.8` (neueste); `v6.7.1` seitdem mit `--latest=false`. Eine
