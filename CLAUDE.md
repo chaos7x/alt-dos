@@ -1889,7 +1889,8 @@ nicht; beim Übernehmen von SETVER, MKDOSIMG oder CMD aus main beachten.
 `-2` ohne Warnung (USB und Treibertexte hinter `#ifdef DRVL_DDI`); dazu
 `apps/pcinames.h`, `nls/en/task_msd.po`. Prüfen: PROC_INFO/NET_IFINFO auf
 5.x, `WIN16.DLL`-Zeile (dort steckt Win16 in GUI.EXE), Platz auf den
-Disketten.
+Disketten. Dazu die Speicherkarte in der DOS-Box (main ed63e667, `dos_mem`;
+übersetzt ebenso mit `-2`, auch ohne EMS/UMB der Box brauchbar).
 (291) erledigt 27.12.2026 (nur 5.8) – SSH, SFTP und neu SCP (`docs/VERSIONEN.md`
 „SSH, SFTP und SCP“). Eigen auf 5.x: `apps/crypt286.asm` mit der Weiche
 `CR_ASM286` in `crypto.c`/`pki.c`, `SSH_MAXDATA` 6144, `apps/wtstub.c`.
