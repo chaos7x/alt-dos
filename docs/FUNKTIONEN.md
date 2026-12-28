@@ -1887,6 +1887,11 @@ Weiterarbeit der 286-Linie an 5.8 (freigegeben: `5.0` bis `5.7`).
   `\DOS\GUI` und `\DEMO` – vollständige Installation. Was Win16-Programme
   in `\DOS` und `\DOS\SYSTEM` abgelegt haben (DLL, DRV, TTF, FON, HLP …
   und Programme mit NE-/PE-Kopf), nimmt SYS nicht mit (seit 14.12.2026).
+  Eigene Dateien dieser Art stehen in `own_ne` (`apps/task_sys.c`),
+  `tools/syscheck.py` prüft das beim Bauen (28.12.2026: die Hilfe der
+  Oberfläche, `W32GDI.DLL`, `WING32.DLL`, `MONCALLS.DLL` und
+  `NAMPIPES.DLL` fehlten auf dem Ziel, `SHA256SUM.EXE` hieß dort
+  `SHA256~1.EXE`).
   `ATSYS` (unter MS-DOS) kopiert dieselben Verzeichnisse (ohne diesen
   Filter); Systemdateien (z. B. eine
   dorthin gelegte `SWAPPER.DAT`) lassen beide aus. Disketten nur leer (`FORMAT A: /S`). Der

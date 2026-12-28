@@ -395,6 +395,10 @@ gibt er selbst):
   speichern, nichts verloren. Fund dabei, nicht vom Umbau: ein Rechtsklick
   auf ein Steuerelement weit unten löschte es in Visual Basic
   (Kontextmenü, `docs/GUI-WIN16.md`). Steckt laut Quelltext auch in 6.7.1.
+  `SYS /A` (28.12.2026, zuerst auf dem 7.x-Zweig bemerkt) ließ die Hilfe
+  der Oberfläche und vier DLLs für Win32s und OS/2 zurück und verkürzte
+  `SHA256SUM.EXE`; in QEMU nachgestellt und behoben
+  (`docs/FUNKTIONEN.md` „SYS“). Nur `main`.
 - Beispiele aus Visual C++ 4.1 (27.12.2026, Auftrag des Nutzers, nur
   `main`): 188 Programme für Win32s gebaut und gestartet, auch mit MFC;
   Funde behoben (`docs/WIN32S.md` „Beispiele aus Visual C++ 4.1“). Drei
