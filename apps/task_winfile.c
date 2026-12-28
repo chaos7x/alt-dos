@@ -1283,6 +1283,19 @@ static int del_visit(char *p, struct fapi_dirent *x, int what, int depth)
     }
     return WT_REMOVED;
 }
+/* der Kernel schreibt verzoegert: beim Verschieben jede Datei erst auf die
+   Platte, dann die Quelle loeschen; am Ende nach Schreibfehlern fragen */
+static WORD werr0;
+static void copy_start(int move)
+{
+    copy_sync = move;
+    werr0 = DosBufReset(BUFR_COUNT);
+}
+static void copy_end(void)
+{
+    if (DosBufReset(BUFR_COUNT) != werr0)
+        op_err++;
+}
 static void copy_tree(const char *src, int isdir, const char *dst)
 {
     static char sp[FAPI_PATHLEN];
@@ -1374,6 +1387,7 @@ static void do_xfer(int move, const char *dst)
     op_err = op_n = op_mnt = 0;
     replace_all = 0;
     busy(1);
+    copy_start(move);
     for (k = 0; k < slc; k++, p = sl_next(p)) {
         int isdir = is_dir(p);
         WORD n = slen(p);
@@ -1403,6 +1417,7 @@ static void do_xfer(int move, const char *dst)
         if (move && !op_err)
             remove_tree(from, isdir);
     }
+    copy_end();
     busy(0);
     parent_of(sl, from);
     dirty(from);
@@ -1510,6 +1525,7 @@ static void cmd_xfer(int move)
         op_err = op_n = op_mnt = 0;
         replace_all = 0;
         busy(1);
+        copy_start(move);
         isdir = is_dir(sl);
         if (move && isdir && mounted(sl))
             op_mnt++;                           /* Laufwerk haengt daran */
@@ -1518,6 +1534,7 @@ static void cmd_xfer(int move)
             if (move && !op_err)
                 remove_tree(sl, isdir);
         }
+        copy_end();
         busy(0);
         parent_of(sl, par);
         dirty(par);

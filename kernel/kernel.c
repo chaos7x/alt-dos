@@ -265,7 +265,7 @@ void panic(const char *msg)
    keine Plattenoperation laeuft (shutdown). Gibt kein Programm ab, startet
    IRQ 0 nach 5 s trotzdem neu; ein zweiter Druck startet sofort neu. */
 volatile unsigned reboot_count;
-static int boot_session;
+int boot_session;
 static unsigned char going_down;    /* system_down laeuft: Strg+Alt+Entf
                                        startet dann sofort neu */
 
@@ -2913,6 +2913,7 @@ static unsigned ifs_err(int rc)
     case IFS_FULL:   return FAPI_ERR_FULL;
     case IFS_EXIST:  return FAPI_ERR_EXIST;
     case IFS_DENIED: return FAPI_ERR_DENIED;
+    case IFS_WERR:   return FAPI_ERR_WRITE;
     }
     return FAPI_ERROR;
 }
@@ -2979,7 +2980,7 @@ static void of_release(int k)
         if (o->pipe) {                  /* Sperre aufheben, neu einlesen */
             unsigned char was = vol[o->f.drive].in_use;
             vol[o->f.drive].locked = 0;
-            blk_flush();
+            werr_rel(o->f.drive, o->f.fsdata != 0);     /* blk_flush      */
             vol_reset(o->f.drive);
             if (was)                    /* Sauber-Bit ist geloescht: beim */
                 vol[o->f.drive].in_use = 1; /* Herunterfahren wieder setzen */
@@ -3092,6 +3093,7 @@ static int dasd_rw(int k, unsigned sel, unsigned off, unsigned len, int write)
     while (done < len && lba < total) {
         if (write) {
             far_copy(DMABUF, 0, sel, off + done, bs);
+            o->f.fsdata = 1;            /* fuer werr_rel               */
             if (blk_write(dev, start + lba))
                 return done ? (int)done : -1;
         } else {
@@ -3121,6 +3123,7 @@ static int h2e(unsigned h)
         return -1;
     return (int)h;
 }
+int __far kf_h2e(unsigned h) { return h2e(h); }     /* werr.c         */
 
 /* Sockets (net.c): Eintrag fuer Socket id anlegen -> Handle, Handle ->
    id (FFFFh = kein Socket des laufenden Programms) */
@@ -3700,6 +3703,7 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
             files[k].f.flags |= IFS_F_WRITE;
         }
         far_copy(FP_SEG(files), FP_OFF(files[k].path), KDATA, (unsigned)canon, IFS_PATHLEN);
+        of_wsee(k);
         return k + HBASE;
 
     case FAPI_CREATE:
@@ -3729,6 +3733,7 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
             return ifs_err(t);
         }
         far_copy(FP_SEG(files), FP_OFF(files[k].path), KDATA, (unsigned)canon, IFS_PATHLEN);
+        of_wsee(k);
         return k + HBASE;
 
     case FAPI_WRITE:
@@ -3748,8 +3753,8 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
         case OF_PRD:
             return FAPI_ERROR;
         case OF_DASD:
-            t = dasd_rw(k, usel, a2, a3, 1);
-            return t < 0 ? FAPI_ERROR : (unsigned)t;
+            t = of_werr(k, dasd_rw(k, usel, a2, a3, 1));
+            return t < 0 ? ifs_err(t) : (unsigned)t;
         case OF_NUL:
             return a3;
         case OF_LPT:
@@ -3765,6 +3770,8 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
         }
         t = ifs_write(&files[k].f, files[k].pos, usel, a2, a3);
         of_sync(k);
+        if (t >= 0)
+            t = of_werr(k, t);          /* verzoegert: jetzt melden      */
         if (t < 0)
             return ifs_err(t);
         files[k].pos += t;
@@ -4033,7 +4040,7 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
         files[k].owner = -1;
         t = 0;
         if (files[k].refs == 1 && files[k].kind == OF_FILE) {
-            t = ifs_close(&files[k].f);         /* Fehler melden koennen */
+            t = of_werr(k, ifs_close(&files[k].f)); /* Fehler melden koennen */
             files[k].kind = OF_CON + 1;         /* nicht noch einmal     */
         }
         of_release(k);
@@ -4186,8 +4193,10 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
         files[k].pipe = (unsigned char)(a2 == DRV_OPEN_LOCK);
         if (a2 == DRV_OPEN_LOCK)
             vol[a1].locked = 1;
+        files[k].f.fsdata = 0;                  /* noch nichts geschrieben */
         if (IS_FLOPPY(vol[a1].blk) || IS_REM(vol[a1].blk))
             blk_media(vol[a1].blk);             /* gewechselt? neu lesen */
+        of_wsee(k);
         return k + HBASE;
 
     case FAPI_DISKINFO: {                       /* fuer FDISK            */
@@ -4246,6 +4255,8 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
     case FAPI_NPIPE:
         return np_fapi(usel, a1, a2, a3);
     case FAPI_QUEUE: case FAPI_PRTY: case FAPI_TIMER:
+    case FAPI_BUFRESET:                         /* werr.c                 */
+        return buf_reset(a1);
     case FAPI_CWAIT:                            /* DosCWait (ipc7.c)      */
         return ipc7_fapi(fn, usel, a1, a2, a3);
     case FAPI_THREAD:                           /* 5.x: ein Thread je Task */
@@ -4329,6 +4340,7 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
         files[k].f.drive = (unsigned char)dev;
         files[k].f.attr = DASD_DISK;
         files[k].f.flags = (unsigned char)(lb ? DASD_LBA : 0);
+        of_wsee(k);
         files[k].pipe = (unsigned char)(a2 == DRV_OPEN_LOCK);
         if (a2 == DRV_OPEN_LOCK)
             for (d = 0; d < NDRIVE; d++)
@@ -5009,7 +5021,7 @@ static struct {
     char          name[13];
 } drv[NDRV];
 static struct drv_req req;
-static int boot_session;
+int boot_session;
 
 static const char *drv_name(int d)
 {
@@ -5348,7 +5360,7 @@ static void bc_wb(unsigned i)
                 break;
         }
         if (req.status != DRV_OK) {
-            vio_kputs(boot_session, "\n\xFE Cache: Schreibfehler, Daten verloren!\n");
+            werr_lost(dev, e->lba + s);
             e->valid &= ~(1 << s);
         }
         for (j = 0; j < k; j++) {
@@ -5804,6 +5816,8 @@ int blk_write(int dev, unsigned long lba)
         req.buf_off = 0;
         drv_request(b->drv);
         rc = req.status == DRV_OK ? 0 : req.status == DRV_ERR_WP ? -2 : -1;
+        if (rc == -1)
+            werr_bad(dev, lba);         /* der Rufer erfaehrt es selbst  */
         if (req.status == DRV_ERR_CHANGED || req.status == DRV_ERR_NOTREADY)
             blk_chg[dev] = 1;
         if (!rc)
@@ -5826,10 +5840,12 @@ int blk_write(int dev, unsigned long lba)
     return 0;
 }
 
-/* Schreib-Caches der Platten leeren (FLUSH CACHE / SYNCHRONIZE CACHE) */
+/* Schreib-Caches der Platten leeren (FLUSH CACHE / SYNCHRONIZE CACHE).
+   Was dabei verloren geht, merkt werr.c je Laufwerk */
 void blk_flush(void)
 {
     int dev, d;
+    unsigned m;
     loop_sync_all();                    /* gepackte Cluster der Loops    */
     bc_flush();                         /* verzoegerte Daten zuerst      */
     fd_sync();                          /* Spurpuffer der Diskette       */
@@ -5837,12 +5853,17 @@ void blk_flush(void)
         if (!blk_dirty[dev] || IS_FLOPPY(dev))
             continue;
         d = blk[dev].drv;
-        for (; dev < nblk; dev++)       /* je Treiber einmal          */
-            if (blk[dev].drv == d)
+        for (m = 0; dev < nblk; dev++)  /* je Treiber einmal          */
+            if (blk[dev].drv == d && blk_dirty[dev]) {
                 blk_dirty[dev] = 0;
+                m |= 1U << dev;
+            }
         req.cmd = DRV_FLUSH;
         req.status = DRV_ERR_IO;
+        req.lba = 0;
         drv_request(d);
+        if (req.status == DRV_ERR_IO)
+            werr_flush(m, req.lba);
         dev = 0;                        /* von vorn: naechster Treiber */
     }
 }

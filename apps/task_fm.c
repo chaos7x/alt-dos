@@ -972,7 +972,7 @@ static void do_copy_move(int move)
 {
     static char target[FAPI_PATHLEN], src[FAPI_PATHLEN], dst[FAPI_PATHLEN], nb[12];
     struct panel *p = &pn[act];
-    unsigned n = nsel(), i;
+    unsigned n = nsel(), i, werr;
     int todir;
 
     if (!n)
@@ -1007,6 +1007,8 @@ static void do_copy_move(int move)
     op_all = 0;
     op_abort = 0;
     copy_abort = abort_check;
+    copy_sync = move;                   /* Quelle erst weg, wenn die     */
+    werr = DosBufReset(BUFR_COUNT);     /* Kopie auf der Platte ist      */
     for (i = 0; i < p->n && !op_abort; i++) {
         if (!sel_item(i))
             continue;
@@ -1028,6 +1030,8 @@ static void do_copy_move(int move)
             break;
     }
     copy_abort = 0;
+    if (DosBufReset(BUFR_COUNT) != werr)
+        op_err++;
     read_panel(&pn[0], 0);
     read_panel(&pn[1], 0);
     draw_all();

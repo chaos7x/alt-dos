@@ -69,6 +69,7 @@
 #define NK_WRITE            FAPI_WRITE
 #define NK_SEEK             FAPI_SEEK
 #define NK_CLOSE            FAPI_CLOSE
+#define NK_BUFRESET         FAPI_BUFRESET
 #define NK_DUP              FAPI_DUP
 #define NK_DUP2             FAPI_DUP2
 #define NK_QHANDTYPE        FAPI_QHANDTYPE
@@ -160,6 +161,7 @@
 #define NK_E_RESET          FAPI_ERR_RESET
 #define NK_E_NOCON          FAPI_ERR_NOCON
 #define NK_E_LOCKED         FAPI_ERR_LOCKED
+#define NK_E_WRITE          FAPI_ERR_WRITE
 #define NK_E_INTR           FAPI_ERR_INTR
 #define NK_E_FIRST          FAPI_ERR_FIRST  /* alle Fehler sind >= dies  */
 #define NK_FAILED(r)        ((unsigned short)(r) >= NK_E_FIRST)

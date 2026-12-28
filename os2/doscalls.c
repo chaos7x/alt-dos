@@ -189,7 +189,12 @@ USHORT API DOSERROR(USHORT f)          { (void)f; return NO_ERROR; }
 USHORT API DOSHOLDSIGNAL(USHORT f)     { (void)f; return NO_ERROR; }
 USHORT API DOSSETMAXFH(USHORT n)       { (void)n; return NO_ERROR; }
 USHORT API DOSSETVERIFY(USHORT f)      { (void)f; return NO_ERROR; }
-USHORT API DOSBUFRESET(USHORT h)       { (void)h; return NO_ERROR; }
+/* FFFFh = alle Dateien des Programms, wie BUFR_ALL */
+USHORT API DOSBUFRESET(USHORT h)
+{
+    unsigned r = F(NK_BUFRESET, h, 0, 0);
+    return NK_FAILED(r) ? os2_err(r, ERROR_INVALID_HANDLE) : NO_ERROR;
+}
 
 USHORT API DOSQVERIFY(PUSHORT f)
 {
@@ -498,7 +503,8 @@ static struct fapi_finfo fi;
 USHORT API DOSCLOSE(USHORT h)
 {
     hnew(h);
-    return F(NK_CLOSE, h, 0, 0) ? ERROR_INVALID_HANDLE : NO_ERROR;
+    h = F(NK_CLOSE, h, 0, 0);
+    return h ? os2_err(h, ERROR_INVALID_HANDLE) : NO_ERROR;
 }
 
 /* Lesen/Schreiben in Stuecken bis 7FFFh (FAPI-Grenze) */

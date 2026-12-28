@@ -43,10 +43,17 @@ struct volume {
     unsigned char  in_use;              /* Sauber-Bit auf der Platte geloescht */
     unsigned       nfree;               /* freie Cluster (FAT)              */
     unsigned char  vfat;                /* lange Namen als VFAT schreiben   */
+    unsigned char  werr;                /* werr.c: Stand der verlorenen Schreib-
+                                           vorgaenge (Bit 7: gelesen)       */
+    unsigned char  wbad;                /* ... seit dem Einhaengen einer: nicht
+                                           sauber abmelden (ifs_clean); 2 =
+                                           waehrend der Laufwerkssperre     */
 };
 /* Original-Schreibung des letzten Pfadteils beim Anlegen/Umbenennen
    (Pfade kommen kanonisch gross); "" = keine. Setzt der Kernel. */
 extern char ifs_orig[];
+#define IFS_WERR     (-8)               /* verzoegert Geschriebenes ging
+                                           verloren (nur Kernel, werr.c)    */
 extern unsigned char lfn_cfg;           /* LONGNAMES= 0 AUTO, 1 VFAT, 2 EA  */
 
 struct ifs_driver {
@@ -114,6 +121,16 @@ const char * __far cfg_drvpath(const char *v);   /* blkmnt.c: CONFIG.SYS */
 int __far cfg_hpfs_mod(int ses, unsigned sel, int size, char *buf);
 void __far list_drives(int fd_ok, int ses);
 const char * __far fd_name(unsigned blocks);
+/* werr.c: Schreibfehler, die erst nach dem DosWrite auffallen */
+#define WERR_ALL     0xFFFFFFFFUL       /* irgendwo auf dem Geraet          */
+void __far werr_lost(int dev, unsigned long lba);
+void __far werr_bad(int dev, unsigned long lba);
+void __far werr_flush(unsigned devs, unsigned long units);
+void __far werr_rel(int d, int wrote);
+void __far of_wsee(unsigned k);
+int __far of_werr(unsigned k, int t);
+unsigned __far buf_reset(unsigned h);
+void __far loop_werr(int d);            /* loop.c                           */
 void __far vol_move(int from, int to);
 /* Namensgedaechtnis (fat.c, Unicode Stufe 1): CP437-Name <- UCS-2 */
 void __far uni_note_ext(unsigned sel, unsigned name, unsigned ucs, unsigned len);

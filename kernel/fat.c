@@ -1657,6 +1657,7 @@ static int revalidate(int d)
     }
     if (IS_REM(b)) {
         vol[d].used = 0;
+        vol[d].wbad = 0;                /* galt dem Medium davor        */
         if (rem_locate(d) || fat_mount(d))
             return IFS_ERR;
         vol[d].used = 1;
@@ -2648,6 +2649,8 @@ void __far ifs_clean(int d)
 {
     unsigned val;
 
+    if (vol[d].wbad)                    /* Daten verloren: CHKDSK soll   */
+        return;                         /* beim naechsten Start pruefen  */
     if (vol[d].used && vol[d].in_use && !vol[d].locked && vol[d].drv == &mod_driver) {
         mod_state(d, 0);                /* Modul (HPFS) meldet sauber ab */
         vol[d].in_use = 0;

@@ -1980,17 +1980,17 @@ gibt es hier genauso. Die Druckwarteschlange (main 648239d1) ist schon
 sonst kommt `SHA256SUM.EXE` als `SHA256~1.EXE` an. Die fehlende Hilfe und
 die DLLs betreffen 5.x nicht (kein Filter `own_ne`, keine ATDOSxx.HLP; am
 Quelltext geprüft).
-(303) offen – Schreibfehler (main a15cf415): Geht beim verzögerten
+(303) erledigt 28.12.2026 (5.8) – Schreibfehler (main a15cf415): Geht beim verzögerten
 Schreiben etwas verloren, erfährt es das Programm (`kernel/werr.c`,
 `DosBufReset` 77h, `FAPI_ERR_WRITE`, `DRV_FLUSH` mit Ergebnis,
 `DH_BLKSYNC` BX = 2, `drivers/scsisync.h`, COPY/XCOPY/MOVE/FM/WINFILE).
 Fehlerbehebung für Datenverlust; der Cache von 5.x verwirft ebenso
 (`bc_wb`). `docs/KERNEL.md` „Schreibfehler“ auf `main`.
-(304) offen – Nachprüfung dazu (main 824b1dd8), nur zusammen mit (303):
+(304) erledigt 28.12.2026 (5.8) – Nachprüfung dazu (main 824b1dd8), nur zusammen mit (303):
 Zähler mit Bit „gelesen“ und `wbad` 2 in `kernel/werr.c`, COPY mit
 Platzhaltern, CHKDSK trägt „sauber“ erst nach `all_written` ein
 (`U*.EXE`), VIOBLK 30 s, HPFS-Bezeichnung im CHKDSK.
-(305) offen – Word speichert nicht auf eine leere Diskette (main 824b1dd8,
+(305) erledigt 28.12.2026 (5.8) – Word speichert nicht auf eine leere Diskette (main 824b1dd8,
 gui/krnl.c `no_dir`, nur GUI, ohne (303) übernehmbar): INT 21h 4300h/4Eh
 auf einen leeren Stamm melden 3 statt 2/18. Fehlerbehebung, steckt auch
 auf `5.x`.

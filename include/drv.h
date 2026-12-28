@@ -28,7 +28,12 @@ struct drv_header {
 #define DRV_INIT        0           /* Geraet suchen, Einheiten melden  */
 #define DRV_READ        1           /* count Bloecke lesen (512, CD 2048 Bytes) */
 #define DRV_WRITE       2           /* einen Block schreiben (nur 512)  */
-#define DRV_FLUSH       3           /* Schreib-Cache der Geraete leeren  */
+#define DRV_FLUSH       3           /* Schreib-Cache aller Geraete leeren.
+                                       Ab 5.8 zaehlt das Ergebnis: DRV_ERR_IO
+                                       = Daten sind vielleicht nicht auf der
+                                       Platte, lba = Bitmaske der Einheiten
+                                       (0 = keine Angabe). Kennt die Platte
+                                       den Befehl nicht: DRV_OK          */
 #define DRV_AUDIO       4           /* Audio: ES:BX = struct aud_req     */
 #define DRV_MEDIA       5           /* Wechselplatte: Medium da? -> status OK
                                        oder NOTREADY, count = 1 gewechselt

@@ -43,3 +43,30 @@ CLAUDE.md nur noch mit Regeln und Verweisen). Text unverändert.
   nur beim ersten Mal aus (IGNNE nach dem Schreiben auf F0h) – Eigenheit
   von QEMU, nicht des Kernels. Auf dem 286 dauern 300.000 Schritte
   einige Minuten.
+
+## Schreibfehler bis zum Programm (5.8, 28.12.2026, aus 6.8)
+
+Festplatten schreibt der Kernel verzögert, `DosWrite` meldet Erfolg, sobald
+die Daten im Cache liegen. Scheiterte das Schreiben danach, verwarf `bc_wb`
+den Block, das Programm erfuhr nichts: COPY meldete „1 Datei(en) kopiert“,
+MOVE löschte die Quelle, und das Laufwerk bekam beim Herunterfahren sein
+Sauber-Bit. Jetzt führt `kernel/werr.c` (KTEXT3) Buch:
+
+- `vol[].werr` zählt je Laufwerk, was verloren ging, `files[].werr` ist der
+  Stand, den das Programm kennt. Weichen sie ab, meldet das nächste
+  `DosWrite`, `DosClose` oder `DosBufReset` einmal `FAPI_ERR_WRITE` (FFF0h,
+  OS/2 und DOS: 29) – jeder zum Schreiben offenen Datei des Laufwerks.
+- `DosBufReset` (77h) schreibt alles und leert den Schreib-Cache der
+  Platten; `BUFR_COUNT` für Programme, die schon geschlossen haben (XCOPY,
+  COPY mit Platzhaltern, FM, WINFILE), `BUFR_LAST` für die Meldung der
+  Oberfläche. MOVE, FM und WINFILE löschen die Quelle erst, wenn die Kopie
+  auf der Platte ist (`copy_sync` in util.c).
+- `vol[].wbad`: kein Sauber-Bit mehr, bis CHKDSK /F oder FORMAT das Laufwerk
+  mit Sperre beschrieben hat und alles ankam. CHKDSK (`UFAT`, `UHPFS`) trägt
+  „sauber“ erst nach `all_written` ein, sonst ERRORLEVEL 3.
+- `DRV_FLUSH` liefert ein echtes Ergebnis (`lba` = Einheiten), SCSI über
+  `drivers/scsisync.h`. „Befehl unbekannt“ ist kein Fehler.
+
+Anders als auf `main`: kein `DH_BLKSYNC` (5.x hat kein ext), alles läuft
+unter `klock`. Disketten schreibt der Kernel nach jedem Aufruf, der Fehler
+kommt direkt aus `DosWrite`.

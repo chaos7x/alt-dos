@@ -1585,6 +1585,19 @@ auf 5.8 (`FAPI_VERSION` 0550h), der Zweig `5.7` ist eingefroren.
 
 Neu in 5.8:
 
+- **Schreibfehler erreichen das Programm** (28.12.2026, aus 6.8,
+  `docs/KERNEL.md` „Schreibfehler“): Geht beim verzögerten Schreiben etwas
+  verloren, melden es COPY, XCOPY, MOVE, FM, WINFILE, die OS/2-Schicht,
+  Win16 und die Oberfläche; MOVE löscht die Quelle erst, wenn die Kopie auf
+  der Platte ist, CHKDSK trägt nicht mehr fälschlich „sauber“ ein. Dazu:
+  Word speichert wieder auf eine leere Diskette (INT 21h 4300h/4Eh auf
+  einen leeren Stamm).
+  Geprüft: QEMU mit künstlichen Schreibfehlern (`blkdebug`, FAT16 an IDE)
+  auf allen und auf einzelnen Sektoren, im Vergleich mit dem alten Stand
+  (dort meldete COPY Erfolg und MOVE löschte die Quelle); 86Box mr286 mit
+  4 MB (IDE ohne FLUSH CACHE): Kopieren und Verschieben ohne Fehlmeldung,
+  Kopien gleich, CHKDSK sauber. Die SCSI-Treiber sind nur übersetzt. Kernel
+  +1,5 KB.
 - **Fehlerbehebungen aus der 6.8** (27.12.2026, Entscheidung des Nutzers:
   nur Fehler, keine neuen Funktionen; Merkliste bis (292), main bis
   ed91b7df). Die meisten stecken auch in 5.7.1.
