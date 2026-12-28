@@ -20,6 +20,7 @@ static const char __far *ip_parse(const char __far *a, unsigned char __far *ip);
 /* ---- Pufferbloecke ---------------------------------------------------- */
 #define NBLK    16
 #define BLK     4096u
+#define TX_LOW  1024u                   /* so viel Platz meldet SEL_WRITE  */
 static unsigned psel;
 static unsigned blk_used;
 #define BP(k)   ((unsigned char __far *)MK_FP(psel, (unsigned)(k) * BLK))
@@ -975,7 +976,7 @@ static unsigned char sk_ready(int i)
     }
     if (s->ru || s->rxfin || (s->flags & SF_NORD))
         r |= SEL_READ;
-    if ((s->st == TS_EST || s->st == TS_CLOSEWT) && s->tq < BLK && !(s->flags & SF_NOWR))
+    if ((s->st == TS_EST || s->st == TS_CLOSEWT) && s->tq <= BLK - TX_LOW && !(s->flags & SF_NOWR))
         r |= SEL_WRITE;
     if (s->err || (s->st == TS_CLOSED && s->rport))
         r |= SEL_ERR | SEL_READ;

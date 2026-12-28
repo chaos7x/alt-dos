@@ -592,6 +592,7 @@ short API ws_connect(WORD s, const BYTE FAR *a, short len)
     return 0;
 }
 
+static void ws_one(struct wsock FAR *w);
 /* senden/empfangen in Stuecken ueber wx.buf */
 static short xfer(WORD s, BYTE FAR *b, short n, short fl, const BYTE FAR *to,
                   BYTE FAR *from, short FAR *flen, BYTE send)
@@ -629,7 +630,7 @@ static short xfer(WORD s, BYTE FAR *b, short n, short fl, const BYTE FAR *to,
                 WOFF(io), sizeof(wx.io));
         if (r == NK_E_AGAIN) {
             if (send)
-                w->fl &= ~WF_WRSENT;
+                w->fl &= ~WF_WRSENT, w->last &= ~SEL_WRITE;
             else
                 w->last &= ~SEL_READ;           /* FD_READ neu melden   */
             if (done)
@@ -655,6 +656,10 @@ static short xfer(WORD s, BYTE FAR *b, short n, short fl, const BYTE FAR *to,
             fmemcpy(b, (void FAR *)wx.buf, r);
             if (from)
                 sa_out(from, flen);
+            /* liegt noch mehr da, folgt FD_READ sofort (Windows): wer je
+               Nachricht ein Stueck liest, kaeme sonst nie nach (Monopoly) */
+            if (w->aev & FD_READ)
+                ws_one(w);
             return (short)r;                    /* Empfang: was da ist  */
         }
         done += r;
@@ -1394,6 +1399,67 @@ short API WSAAsyncSelect(WORD s, HWND h, WORD m, long ev)
 
 #define WSAMAKESELECTREPLY(ev, err)  ((DWORD)(err) << 16 | (ev))
 
+/* WSAAsyncSelect: was an diesem Socket neu ist, als Nachricht einreihen */
+static void ws_one(struct wsock FAR *w)
+{
+    BYTE r, nw;
+    WORD ev;
+    if (!w->h || !w->aev || !w->ahwnd)
+        return;
+    if (!IsWindow(w->ahwnd)) {
+        w->aev = 0;
+        return;
+    }
+    r = ready(w->h, SEL_READ | SEL_WRITE);
+    nw = (BYTE)(r & ~w->last);              /* neu bereit           */
+    w->last = r;
+    ev = 0;
+    if (w->fl & WF_CONN) {                  /* connect fertig?      */
+        if (r & SEL_ERR) {
+            w->fl &= ~WF_CONN;
+            if (w->aev & FD_CONNECT)
+                PostMessage(w->ahwnd, w->amsg, w->h,
+                            WSAMAKESELECTREPLY(FD_CONNECT, WSAECONNREFUSED));
+            return;
+        }
+        if (r & SEL_WRITE) {
+            w->fl &= ~WF_CONN;
+            w->fl |= WF_WRSENT;
+            ev |= FD_CONNECT | FD_WRITE;
+        }
+    } else if ((nw & SEL_WRITE) && !(w->fl & (WF_WRSENT | WF_LISTEN))) {
+        w->fl |= WF_WRSENT;
+        ev |= FD_WRITE;
+    }
+    if (nw & SEL_READ) {
+        if (w->fl & WF_LISTEN)
+            ev |= FD_ACCEPT;
+        else {
+            /* Daten oder Ende? Ende: RECV liefert 0 */
+            WORD k;
+            wx.io.h = w->h;
+            wx.io.buf = WOFF(buf);
+            wx.io.len = 1;
+            wx.io.flags = MSG_PEEK;
+            wx.io.timeout = 0;
+            k = net(NET_RECV, WOFF(io), sizeof(wx.io));
+            if (k == 0 || (r & SEL_ERR)) {
+                if (!(w->fl & WF_CLOSED)) {
+                    w->fl |= WF_CLOSED;
+                    ev |= FD_CLOSE;
+                }
+            } else
+                ev |= FD_READ;
+        }
+    }
+    for (ev &= w->aev; ev; ev &= ev - 1) {  /* je Ereignis eine Nachricht */
+        WORD b = ev & (WORD)(~ev + 1);
+        PostMessage(w->ahwnd, w->amsg, w->h,
+                    WSAMAKESELECTREPLY(b, b == FD_CLOSE && (r & SEL_ERR) ?
+                                       WSAECONNRESET : 0));
+    }
+}
+
 /* Hauptschleife: Async-Antworten und WSAAsyncSelect melden */
 void ws_poll(void)
 {
@@ -1404,65 +1470,8 @@ void ws_poll(void)
             PostMessage(as[i].hwnd, as[i].msg, as[i].id,
                         (DWORD)as[i].err << 16 | as[i].len);
         }
-    for (i = 0; i < NWS; i++) {
-        struct wsock *w = &ws[i];
-        BYTE r, nw;
-        WORD ev;
-        if (!w->h || !w->aev || !w->ahwnd)
-            continue;
-        if (!IsWindow(w->ahwnd)) {
-            w->aev = 0;
-            continue;
-        }
-        r = ready(w->h, SEL_READ | SEL_WRITE);
-        nw = (BYTE)(r & ~w->last);              /* neu bereit           */
-        w->last = r;
-        ev = 0;
-        if (w->fl & WF_CONN) {                  /* connect fertig?      */
-            if (r & SEL_ERR) {
-                w->fl &= ~WF_CONN;
-                if (w->aev & FD_CONNECT)
-                    PostMessage(w->ahwnd, w->amsg, w->h,
-                                WSAMAKESELECTREPLY(FD_CONNECT, WSAECONNREFUSED));
-                continue;
-            }
-            if (r & SEL_WRITE) {
-                w->fl &= ~WF_CONN;
-                w->fl |= WF_WRSENT;
-                ev |= FD_CONNECT | FD_WRITE;
-            }
-        } else if ((nw & SEL_WRITE) && !(w->fl & (WF_WRSENT | WF_LISTEN))) {
-            w->fl |= WF_WRSENT;
-            ev |= FD_WRITE;
-        }
-        if (nw & SEL_READ) {
-            if (w->fl & WF_LISTEN)
-                ev |= FD_ACCEPT;
-            else {
-                /* Daten oder Ende? Ende: RECV liefert 0 */
-                WORD k;
-                wx.io.h = w->h;
-                wx.io.buf = WOFF(buf);
-                wx.io.len = 1;
-                wx.io.flags = MSG_PEEK;
-                wx.io.timeout = 0;
-                k = net(NET_RECV, WOFF(io), sizeof(wx.io));
-                if (k == 0 || (r & SEL_ERR)) {
-                    if (!(w->fl & WF_CLOSED)) {
-                        w->fl |= WF_CLOSED;
-                        ev |= FD_CLOSE;
-                    }
-                } else
-                    ev |= FD_READ;
-            }
-        }
-        for (ev &= w->aev; ev; ev &= ev - 1) {  /* je Ereignis eine Nachricht */
-            WORD b = ev & (WORD)(~ev + 1);
-            PostMessage(w->ahwnd, w->amsg, w->h,
-                        WSAMAKESELECTREPLY(b, b == FD_CLOSE && (r & SEL_ERR) ?
-                                           WSAECONNRESET : 0));
-        }
-    }
+    for (i = 0; i < NWS; i++)
+        ws_one((struct wsock FAR *)&ws[i]);
 }
 
 /* Erweiterung von Windows NT (WSARecvEx): wie recv */
