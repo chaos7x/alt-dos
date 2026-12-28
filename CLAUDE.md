@@ -911,6 +911,9 @@ ELF und Subsystem-Formate seit 17.12.2026 ebenda. Offen bzw. vorgemerkt:
   Korrekturen dort auf alle drei Zweige übernehmen.
   Umgebaut: RTL8139, NE2000, E100, BUSLOGIC, AHA154X, NCR8XX, AIC7XXX –
   neue PCI-/ISA-Karten gleich als Kern und Hülle anlegen.
+  Seit 28.12.2026 auch USB (`chip/uhci.h`, `ohci.h`, `ehci.h`, `hid.h`, `bot.h`,
+  gemeinsame Hülle `drivers/usbhost.h`); es folgen Ton, übrige Netzkarten,
+  zuletzt IDE mit ATAPI (nur 6.9 und 7.x).
   Der Vorladebereich beginnt bei 79000h (`PRE_HI`), `ATDOS.SYS`
   höchstens 416 KB. Für 6.8 (Wunsch des Nutzers, 26.12.2026):
   `BUSLOGIC.SYS` (BT-958 & Co., vor AHA154X.SYS) und `QLOGIC.SYS`
@@ -1037,8 +1040,8 @@ ELF und Subsystem-Formate seit 17.12.2026 ebenda. Offen bzw. vorgemerkt:
   `include/comddi.h`, `kernel/comreg.c`, 23.12.2026), Drucker `USBPRINT.SYS`
   als LPT1–3 über die Drucker-DDI 1.0 (`DH_LPTREG`, `include/lptddi.h`,
   `kernel/lptreg.c`, 6.9, 28.12.2026; Netzwerkdrucker `LPR.EXE`,
-  `docs/NETZWERK.md`); offen Split
-  hinter USB-2.0-Hubs, exFAT-Bezeichnung setzen und BMAP.
+  `docs/NETZWERK.md`); Split hinter
+  USB-2.0-Hubs seit 6.9 (ungeprüft, kein Emulator hat einen); offen exFAT-Bezeichnung setzen und BMAP.
 - **Dateisysteme**: Codepage je Sitzung erledigt (11.12.2026,
   `docs/DATEISYSTEME.md`), ext2/3/4 nur lesend und exFAT lesend als
   `EXT.IFS`/`EXFAT.IFS` erledigt (11.12.2026), ext2 schreibend

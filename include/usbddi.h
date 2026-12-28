@@ -100,8 +100,10 @@ struct usb_req {
     unsigned char  speed;           /* USB_*                              */
     unsigned short mps;             /* Paketgroesse des Endpunkts         */
     unsigned char  toggle;          /* Datenumschaltbit, <- danach        */
-    unsigned char  tt_hub, tt_port; /* EHCI: Hub mit Transaction Translator
-                                       (0 = keiner; spaeter, Split)       */
+    unsigned char  tt_hub, tt_port; /* seit 6.9 von USBD fuer EHCI: Adresse
+                                       des USB-2.0-Hubs, ueber dessen Umsetzer
+                                       es geht (0 = keiner), sein Anschluss
+                                       (ab 0)                             */
     unsigned char  hcres;
     unsigned short hc[4];           /* frei fuer den Host-Treiber         */
 };

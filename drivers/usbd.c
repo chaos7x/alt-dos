@@ -174,7 +174,15 @@ static unsigned xfer(struct usb_req __far *r)
     r->addr = d->addr;
     r->speed = d->speed;
     r->mps = ep_mps(d, r->ep);
+    /* Full/Low-Speed hinter einem USB-2.0-Hub: ueber dessen Umsetzer      */
     r->tt_hub = r->tt_port = 0;
+    if (d->speed != USB_HIGH)
+        for (st = s; dv[st].hub; st = dv[st].hub)
+            if (dv[dv[st].hub].speed == USB_HIGH) {
+                r->tt_hub = dv[dv[st].hub].addr;
+                r->tt_port = dv[st].port;
+                break;
+            }
     if (!r->mps)
         return r->status = US_BAD;
     in = (r->ep & 0x80) != 0;
@@ -584,13 +592,6 @@ static unsigned enum_dev(unsigned pi, unsigned speed, unsigned parent, unsigned 
         ;
     if (s == NDEV || a == 128) {
         scat(line, "  USB: zu viele Ger\x84te\n");
-        say();
-        return 0;
-    }
-    if (parent && dv[parent].speed == USB_HIGH && speed != USB_HIGH) {
-        p = scat(line, "  USB: Full/Low-Speed hinter USB-2.0-Hub (Split) nicht unterst\x81tzt, ");
-        p = pname(p, pi);
-        scat(p, "\n");
         say();
         return 0;
     }

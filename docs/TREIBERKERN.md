@@ -1,9 +1,11 @@
 # Ein Kartenkern für 5.x, 6.x und 7.x
 
-Stand 27.12.2026: **Umbau freigegeben** (Entscheidung des Nutzers:
-„Netzkarten und Controller“, IDE bleibt je Linie eigen). Fertig: die
+Stand 28.12.2026: **Umbau freigegeben** (Entscheidungen des Nutzers,
+27.12.2026: „Netzkarten und Controller“; 28.12.2026: „Netz, USB und Ton“ und
+IDE samt ATAPI „als Letztes“, 6.9 und 7.x so weit wie möglich gemeinsam). Fertig: die
 Netzkarten RTL8139, NE2000 und PRO/100 und die Controller BusLogic,
-AHA-154x, NCR 53C8xx und AIC-7xxx, siehe „Stand“. Anlass: der Nutzer möchte eine
+AHA-154x, NCR 53C8xx und AIC-7xxx, seit 28.12.2026 auf der 6.9 auch USB,
+siehe „Stand“. Anlass: der Nutzer möchte eine
 Treiberschnittstelle für alle drei Linien und ist bereit, 5.x und 6.x
 dafür zu ändern, solange der Weg von 7.x zurück nach 6.x und 5.x offen
 bleibt. Die Schnittstellen selbst beschreibt `docs/DDI.md`.
@@ -18,7 +20,7 @@ bleibt. Die Schnittstellen selbst beschreibt `docs/DDI.md`.
   `include/net.h`) **bleibt, wie sie ist**. Vorhandene Treiber laufen
   weiter, umgebaut wird je Karte und nur im Inneren.
 - Umgebaut wird Karte für Karte, jede mit Vergleich zur vorigen Fassung.
-  IDE bleibt getrennt.
+  IDE kommt zuletzt.
 
 ## Stand
 
@@ -31,6 +33,8 @@ bleibt. Die Schnittstellen selbst beschreibt `docs/DDI.md`.
 | Adaptec AHA-154x | `chip/aha154x.h` | 6.x, 5.x (dieselbe Datei) | 86Box 386DX/40 (1542C), 286 mit 5.x (1542B, neben IDE) |
 | NCR/Symbios 53C8xx | `chip/ncr8xx.h` | 6.x | QEMU (53C895A), 86Box P3B-F (53C875) |
 | Adaptec AIC-7xxx | `chip/aic7xxx.h` | 6.x | 86Box P3B-F (AHA-2944UW, zwei Platten zugleich) |
+| USB: UHCI, OHCI, EHCI | `chip/uhci.h`, `ohci.h`, `ehci.h`, `usb.h` | 6.9 (`usbhost.h`) | QEMU (alle drei), 86Box P3B-F (PIIX4, VIA VT83C572, OPTi 82C861; EHCI gibt es dort nicht), 28.12.2026 |
+| USB-Tastatur und -Maus, Sticks | `chip/hid.h`, `chip/bot.h` | 6.9 | wie oben, dazu `tests/chip/hidtest.c` bei jedem Bau |
 
 Prüfung der Netzkarten: DHCP, PING, 3 MB laden, dann 3 MB senden und
 zugleich 2 MB laden, MD5 aller Dateien gleich; bei RTL8139 und NE2000
@@ -154,8 +158,36 @@ sie ist (Cache, Wiederholungen, Wechselplatten).
   selbst; das blockweise Lesen und Schreiben eines Ports (`hw_ins16` ...)
   gibt es schon, umgebaut sind sie nicht.
 
-**IDE bleibt getrennt.** 6.x und 7.x haben je einen eigenen Treiber.
-Zusammenlegen spart wenig und gefährdet Daten auf allen drei Linien.
+**IDE samt ATAPI kommt als Letztes** (Entscheidung des Nutzers, 28.12.2026,
+bis dahin „bleibt getrennt“): ein Kern für 6.9 und 7.x, nach USB, Ton und
+Netz, mit Vergleich alt gegen neu und Schreibtests, bevor er auf `main`
+kommt. Die 5.x behält ihren eigenen Treiber.
+
+### USB: der Auftrag ist der Schnitt
+
+`chip/usb.h` beschreibt einen Auftrag (`struct usb_xfer`: Gerät, Endpunkt,
+Umschaltbit, Liste von Speicherstücken, bei Geräten hinter einem
+USB-2.0-Hub dessen Umsetzer) und die Namen, die alle drei Kerne haben:
+
+| Aufruf | Bedeutung |
+|---|---|
+| `xx_go(c, x)` | starten; 1 = der Controller ist noch nicht so weit, gleich noch einmal |
+| `xx_done(c)` | fertig? `c->prog` ändert sich, solange Pakete durchgehen (Fristen ab dem letzten Paket) |
+| `xx_halt`, `xx_still` | Frist abgelaufen: anhalten und warten, bis das laufende Paket durch ist |
+| `xx_end(c)` | auswerten; 1 = das nächste Stück läuft schon |
+| `xx_ion`, `xx_inext`, `xx_iarm`, `xx_ioff` | Daueraufträge (Tastatur, Maus, Hubs) |
+| `xx_port`, `xx_prst`, `xx_poff`, `xx_pclr` | Anschlüsse des Root-Hubs |
+
+Gewartet wird auch hier nur in der Hülle. In der 6.x teilen sich die drei
+Host-Treiber `drivers/usbhost.h`; in `uhci.c`, `ohci.c` und `ehci.c` steht nur
+noch Suchen, Einrichten und der Anschluss-Reset.
+
+Zwei Fallen aus dem Umbau: UHCI braucht je Paket einen Eintrag, und was der
+Treiber zwischen zwei Aufträgen rechnet, muss in einen Rahmen (1 ms) passen,
+sonst kostet jeder Auftrag einen Rahmen mehr (gemessen: 20 % beim Lesen).
+Und die Async-Liste von EHCI dauernd laufen zu lassen, ist auf Karten
+richtig, QEMU sieht aber erst nach Millisekunden wieder hinein; die Klingel
+(IAAD) weckt es sofort, verlangt aber, dass jemand sie quittiert.
 
 ## Größe
 
@@ -168,8 +200,16 @@ Zusammenlegen spart wenig und gefährdet Daten auf allen drei Linien.
 | AHA154X.SYS | 4.364 Byte | 5.192 Byte |
 | NCR8XX.SYS | 5.107 Byte | 5.672 Byte |
 | AIC7XXX.SYS | 8.096 Byte | 8.158 Byte |
+| UHCI.SYS (mit Startcode) | 7.253 Byte | 9.085 Byte |
+| OHCI.SYS (mit Startcode) | 8.810 Byte | 10.552 Byte |
+| EHCI.SYS (mit Startcode) | 9.685 Byte | 13.387 Byte |
+| USBHID.SYS (mit Startcode) | 4.577 Byte | 6.582 Byte |
+| USBSTOR.SYS (mit Startcode) | 4.852 Byte | 4.988 Byte |
 
-Kein Treiber braucht dadurch eine Speicherseite (4 KB) mehr. Bei `E100.SYS`
+Von den Netz- und Plattentreibern braucht dadurch keiner eine Speicherseite
+(4 KB) mehr. Bei USB ist der Zuwachs das, was dazukam: Listen aus mehreren
+Stücken, der Umsetzer in USB-2.0-Hubs, das volle Lesen der
+Berichtsbeschreibung. Bei `E100.SYS`
 und `AHA154X.SYS` ist der Zuwachs vor allem das Neueinrichten nach dem
 Schlaf bzw. nach einer abgelaufenen Frist. Bei der RTL8139 kostet der Zugriff über die Struktur 219 Byte; beide
 Fassungen passen in eine Speicherseite. Dafür meldet sich die Karte nicht
@@ -196,7 +236,9 @@ der Rahmen geht direkt vom Stapel in die Karte.
    ISA. Danach PCnet, 3C509 und WD8003, der Rest bei Bedarf.
 3. **Platten:** zuerst BusLogic als Probe des Schnitts, dann AHA-154x (auch
    5.x), NCR 53C8xx und AIC-7xxx, erledigt (alle Linien).
-4. **Ton und Grafik** erst, wenn die 7.x dort anfängt.
+4. **USB**, dann **Ton**, dann die übrigen Netzkarten, zuletzt **IDE mit
+   ATAPI** (6.9 und 7.x, 28.12.2026). USB ist auf der 6.9 erledigt. Grafik
+   hat einen eigenen Umbau (`docs/DDI.md`).
 
 Regeln dabei:
 
