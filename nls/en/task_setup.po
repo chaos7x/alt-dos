@@ -247,9 +247,6 @@ msgstr "ENTER=Retry  ESC=Skip  F3=Quit Setup"
 msgid "Fehler beim Kopieren von"
 msgstr "Error copying"
 
-msgid "Ist die Diskette eingelegt und das Ziel nicht voll?"
-msgstr "Is the diskette inserted and the target not full?"
-
 msgid "Setup kopiert die Dateien von der CD, Teil"
 msgstr "Setup copies the files from the CD, part"
 
@@ -568,3 +565,73 @@ msgstr "The selected add-on programs are added too."
 
 msgid "Nicht alle Zusatz-Programme ließen sich einrichten."
 msgstr "Some add-on programs could not be installed."
+
+msgid ""
+"Setup wurde abgebrochen, AT-DOS ist noch nicht vollständig eingerichtet.\r\n"
+"Rufen Sie SETUP erneut auf, um es nachzuholen.\r\n"
+msgstr ""
+"Setup was cancelled, AT-DOS is not completely installed yet.\r\n"
+"Run SETUP again to complete it.\r\n"
+
+msgid "Setup wirklich beenden? AT-DOS ist dann unvollständig.  J=Ja  N=Nein"
+msgstr "Really quit Setup? AT-DOS will be incomplete.  Y=Yes  N=No"
+
+msgid "Das Ziellaufwerk ist voll."
+msgstr "The target drive is full."
+
+msgid "Das Ziellaufwerk läßt sich nicht beschreiben."
+msgstr "The target drive cannot be written to."
+
+msgid "Im Laufwerk liegt keine CD."
+msgstr "No CD in the drive."
+
+msgid "Im Laufwerk liegt keine Diskette."
+msgstr "There is no diskette in drive."
+
+msgid "Die Datei läßt sich nicht lesen."
+msgstr "The file cannot be read."
+
+msgid "EINGABE=Wiederholen  ESC=Ohne sie weiter  F3=Setup beenden"
+msgstr "ENTER=Retry  ESC=Go on without them  F3=Quit Setup"
+
+msgid "Die Setup-CD ist nicht vollständig lesbar."
+msgstr "The Setup CD is not fully readable."
+
+msgid "Die Diskette ist nicht vollständig lesbar."
+msgstr "The diskette is not fully readable."
+
+msgid "Dateien darauf:"
+msgstr "Files on it:"
+
+msgid "davon gefunden:"
+msgstr "of these found:"
+
+msgid "Wiederholen kopiert sie noch einmal von vorn."
+msgstr "Retry copies it again from the start."
+
+msgid "Im Laufwerk liegt die Setup-Diskette"
+msgstr "The drive contains Setup diskette"
+
+msgid "Diese Setup-Diskette gehört zu einer anderen Version:"
+msgstr "This Setup diskette belongs to another version:"
+
+msgid "Das ist keine Setup-Diskette von AT-DOS, oder sie ist nicht lesbar."
+msgstr "This is not an AT-DOS Setup diskette, or it is not readable."
+
+msgid "AT-DOS ist eingerichtet, aber nicht vollständig."
+msgstr "AT-DOS is installed, but not completely."
+
+msgid "EINGABE=Weiter"
+msgstr "ENTER=Continue"
+
+msgid "Diese Dateien fehlen, weil sie sich nicht kopieren ließen:"
+msgstr "These files are missing because they could not be copied:"
+
+msgid "weitere:"
+msgstr "more:"
+
+msgid "nicht gefundene Dateien:"
+msgstr "files not found:"
+
+msgid "Rufen Sie SETUP mit guten Disketten erneut auf, um sie nachzuholen."
+msgstr "Run SETUP again with good diskettes to add them."

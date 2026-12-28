@@ -941,6 +941,16 @@ FX-Programmen):
   TPM_RIGHTALIGN, TPM_RIGHTBUTTON (Loslassen rechts wählt), ein Klick im
   übergebenen Rechteck schließt nicht. QEMU mit Office 4.3c (öffnen,
   Punkt wählen, daneben klicken), RUNALL zeilengleich.
+- **Rechtsklick löschte ein Objekt** (28.12.2026, Betatest, Visual Basic
+  4.0): Passt ein Kontextmenü unten nicht, rückt es nach oben, der Zeiger
+  steht dann auf einem Eintrag, und das Loslassen der rechten Taste wählte
+  ihn, bei einem Steuerelement in Visual Basic „Delete“. Gemessen unter
+  Windows 3.11: der linke Rahmen gehört zu keinem Eintrag, und passt das
+  Menü rechts nicht, klappt es nach links vom Zeiger auf (vorher an den
+  Bildschirmrand geschoben). Beides jetzt ebenso. Bewusste Abweichung:
+  das erste Loslassen am Aufrufpunkt wählt nie etwas; Windows wählt dort,
+  wenn das Menü nach links klappt. QEMU (eigenes Prüfprogramm neben
+  Windows 3.11, Visual Basic 4.0, Notizen), RUNALL 0 ungeklärt.
 - **Mauszeiger mit Formen** (`gui/cursor.c`): vorher gab es nur den Pfeil,
   LoadCursor lieferte immer 5001h. Jetzt ist ein Zeiger ein Segment (Kennung
   `CU`, Hotspot, Zeilen, je 32 Zeilen UND-/XOR-Maske); eingebaut sind die
@@ -6526,6 +6536,9 @@ Windows 3.11. Behoben:
 - **Dateidialog mit Platzhalter** (`fd_ok`, `gui/commdlg.c`): Nach OK auf
   `*.wsd` bleibt das Muster stehen und ist markiert. WordStar schickt das
   beim Öffnen selbst, der getippte Name landete sonst davor.
+  Zeigt das Muster auf ein leeres Laufwerk (`a:\*.txt`), kommt seit
+  28.12.2026 „Laufwerk nicht bereit.“ und der Dialog bleibt, wo er war;
+  vorher geschah nichts (QEMU, Notizen).
 - **WM_NCPAINT ohne Rand** (`nc_paint`, `gui/user.c`): Auch ein Fenster
   ohne Rand, aber mit Titel bekommt die Nachricht. Die Grafikleiste
   zeichnet darin Rahmen und Titel selbst.

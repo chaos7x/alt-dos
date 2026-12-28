@@ -300,6 +300,7 @@ if [ -f $EFI ]; then                    # dieselbe Platte startet auch ohne BIOS
     mmd c:EFI c:EFI/BOOT
     mcopy $EFI c:EFI/BOOT/BOOTX64.EFI
 fi
+python3 ../tools/syscheck.py $HD                # nimmt SYS /A alles Eigene mit?
 
 # Setup-CD: dieselben Dateien ohne die Pruefprogramme, Start ueber cdboot.asm
 # der 6.x oder UEFI (dafuer ein kleines FAT-Abbild mit Lader und Kernel)

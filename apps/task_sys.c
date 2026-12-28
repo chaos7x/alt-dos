@@ -146,14 +146,16 @@ static int cp(const char *name, int only_new, unsigned attr)
    eine der Endungen unten, oder ein Programm mit NE-/PE-Kopf (unsere
    Programme und Treiber sind FX) - ausser den eigenen in own_ne, die /A
    mitnimmt (ohne /A keine davon: GUI.EXE und WIN16.DLL gehoeren
-   zusammen). Neue eigene NE-Dateien dort eintragen, ebenso die eigene Hilfe. */
+   zusammen). Neue eigene NE-Dateien und solche mit einer der Endungen
+   dort eintragen (tools/syscheck.py prueft es beim Bauen). */
 static const char fr_ext[] = "DLLDRVTTFFOTFONTTCOTF386VBXOCXCPLHLPOLBTLBCNTGRP";
 static unsigned char fr_hd[64];
 static const char own_ne[] =
     "GUI.EXE\0WIN16.DLL\0WIN32S.DLL\0KERNEL32.DLL\0CRTDLL.DLL\0COMCTL32.DLL\0OLE32.DLL\0OLEAUT32.DLL\0OLEDLG.DLL\0WSOCK32.DLL\0VERSION.DLL\0RICHED32.DLL\0CPLRUN.EXE\0"
     "CARDFILE.EXE\0REVERSI.EXE\0WINMINE.EXE\0PBRUSH.EXE\0CLIPBRD.EXE\0PACKAGER.EXE\0DOSCALLS.DLL\0VIOCALLS.DLL\0KBDCALLS.DLL\0MOUCALLS.DLL\0"
     "NLS.DLL\0MSG.DLL\0QUECALLS.DLL\0SESMGR.DLL\0NETAPI.DLL\0"
-    "ATDOSDE.HLP\0ATDOSEN.HLP\0";
+    "MONCALLS.DLL\0NAMPIPES.DLL\0W32GDI.DLL\0WING32.DLL\0"
+    "ATDOSDE.HLP\0ATDOSEN.HLP\0";         /* Hilfe der Oberflaeche */
 
 static int foreign(const char *path, const char *n)
 {

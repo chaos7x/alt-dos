@@ -240,6 +240,11 @@ gibt er selbst):
   beim zweiten Öffnen leer (Datenverlust); `IsBadReadPtr` & Co. hielten
   Blöcke über 64 KB für ungültig; der gerade gezeigte OLE-Server lag hinter
   dem Container.
+- Diskettenabfrage im SETUP (28.12.2026, Entscheidung des Nutzers: „Alles
+  in die 6.8“): nennt den Grund, prüft die Version, listet Fehlendes am
+  Ende auf, F3 mit Rückfrage; Kernel hängt A: beim Start von Diskette
+  nach einem Zugriff ohne Diskette wieder ein (`docs/FUNKTIONEN.md`
+  „Bauen“; steckt auch in 6.7.1, Kandidat für 6.7.2).
 - Westwood Monopoly (Win32s, WinG; 27.12.2026, CD des Nutzers, nur
   `main`): Setup, Partie und Netzspiel laufen (`docs/WIN32S.md` „Westwood
   Monopoly“). Am Quelltext auch in 6.7.1 enthalten, also Kandidaten für
@@ -384,6 +389,20 @@ gibt er selbst):
   eingereihte Aufträge gingen verloren (Belastungstest in QEMU: 3 von 24
   kamen an, jetzt alle; `docs/WERKZEUGE.md` „PRINT“). Steckt laut
   Quelltext auch in 6.7.1.
+  Nachprüfung nach dem OLE-Umbau (28.12.2026): Excel-Tabelle und Diagramm
+  in Word 6 (QEMU, 86Box 386DX/40), Diagramm in PowerPoint 4, Zeitgeber
+  und Pakete in Visual Basic 4.0: einfügen, ändern, zweimal öffnen,
+  speichern, nichts verloren. Fund dabei, nicht vom Umbau: ein Rechtsklick
+  auf ein Steuerelement weit unten löschte es in Visual Basic
+  (Kontextmenü, `docs/GUI-WIN16.md`). Steckt laut Quelltext auch in 6.7.1.
+  `SYS /A` (28.12.2026, zuerst auf dem 7.x-Zweig bemerkt) ließ die Hilfe
+  der Oberfläche und vier DLLs für Win32s und OS/2 zurück und verkürzte
+  `SHA256SUM.EXE`; in QEMU nachgestellt und behoben
+  (`docs/FUNKTIONEN.md` „SYS“). Nur `main`.
+  Danach in 86Box neu eingerichtet: 386DX/40 von den sieben Disketten
+  (leeres Laufwerk und falsche Diskette gemeldet, A: danach wieder
+  lesbar), P3B-F von der Setup-CD. Beide starten von der Platte samt
+  Oberfläche, die kopierten Dateien sind bytegleich mit den Disketten.
 - Beispiele aus Visual C++ 4.1 (27.12.2026, Auftrag des Nutzers, nur
   `main`): 188 Programme für Win32s gebaut und gestartet, auch mit MFC;
   Funde behoben (`docs/WIN32S.md` „Beispiele aus Visual C++ 4.1“). Drei

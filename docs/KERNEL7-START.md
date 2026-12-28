@@ -1930,6 +1930,12 @@ Ende hinaus.
 Ganze Reihe `test.sh`: 124 Prüfungen, davon fünf erst nach zwei Korrekturen gut:
 `DosAppend` schrieb nach `DosSeek` weiter am Ende (die Druckwarteschlange der 6.x liest und
 schreibt mit demselben Handle), und `SYS /A` ließ die eigenen Hilfedateien als fremd liegen.
+`tools/syscheck.py` prüft das seitdem auch hier beim Bauen.
+
+**Kontextmenü unten am Bildschirm** (28.12.2026, Fund der 6.8): Das Menü rückt dort nach oben
+unter den Zeiger. Im Task-Manager, der es schon beim Drücken öffnet, wählte das Loslassen
+gleich „Prozess beenden“. Das erste Loslassen am Aufrufpunkt wählt jetzt nichts
+(`gui/menu.c`); `apptest.py` prüft es und schlägt mit dem alten Stand an.
 
 ## Nächste Schritte (Vorschlag)
 

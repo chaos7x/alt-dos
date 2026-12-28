@@ -240,6 +240,7 @@ static struct {
     HMENU m;
     int bar;                            /* Platz in der Leiste, -1 = frei */
     int x, y, wd, h, keys, sel, done, press, held, to, key;
+    int px, py, first;                  /* Aufrufpunkt; Taste seit dem Aufruf unten */
     unsigned id;
 } r;
 uint8_t pop_wid;
@@ -484,6 +485,15 @@ void menu_event(const struct de *e)
         in = e->win == pop_wid;
         r.held = m_buttons = e->buttons;
         k = item_hit(in ? e->x : e->x - r.x, in ? e->y : e->y - r.y);
+        if (r.first) {                  /* unten am Bildschirm liegt das Menue unter dem Zeiger: */
+            int dx = (in ? e->x + r.x : e->x) - r.px, dy = (in ? e->y + r.y : e->y) - r.py;
+            if (dx < -2 || dx > 2 || dy < -2 || dy > 2)
+                r.first = 0;            /* gezogen */
+            else if (!r.held) {         /* das erste Loslassen dort waehlt nichts */
+                r.first = 0;
+                return;
+            }
+        }
         i = in || r.bar < 0 ? -1 : bar_hit(e->x, e->y);
         if (r.held && !held) {
             if (k < 0 && (i < 0 || i == r.bar)) {
@@ -561,6 +571,7 @@ static unsigned run(void)
     r.to = -1;
     r.press = !r.key;
     r.held = (int)m_buttons;
+    r.first = r.bar < 0 && r.held;
     while (!r.done && W(h)) {
         others();
         if (r.done || !W(h))
@@ -590,6 +601,8 @@ unsigned menu_popup(struct wnd *w, HMENU m, int x, int y, int key)
     r.w = w;
     r.bar = -1;
     r.key = key;
+    r.px = x;
+    r.py = y;
     show(m, x, y);
     return run();
 }
