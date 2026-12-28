@@ -1686,6 +1686,9 @@ Neu in 5.8:
   - *OS/2-Schicht:* Aufrufe ändern nur AX, CX und BP beim Programmstart,
     gepackte Segmente, Dateizeiger hinter dem Dateiende, DosFindFirst2 und
     DosQPathInfo Stufe 2, `longjmp` aus dem Strg+C-Handler.
+  - *Setup-CD am AHA-1542CF* (28.12.2026, vom Nutzer gemeldet): das BIOS der
+    Karte nennt dem Startblock die falsche Laufwerksnummer, er sucht die CD
+    jetzt selbst (86Box, 286 mit 4 MB: startfähige, leere und keine Platte).
   - *Sonst:* Taste an der Abfrage der Setup-CD (USB-Tastatur), IDE-Meldung
     ohne Laufwerk, Fristen beim Aufnehmen mit SB16, `FAPI_SEEK` im
     DOS-Stub.

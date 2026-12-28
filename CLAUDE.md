@@ -2020,6 +2020,9 @@ COMMAND.COM der DOS-Box (main 2ff03b6, `freedos/COMMAND.COM` samt
 (310) entfällt – Paketverlust im RTL8139-Kern (main 3f7d1c05): die
 Karte gibt es auf 5.x nicht (kein PCI). DD und TCPDUMP (main, neue
 Funktionen) sind laut ihrem Autor 286-tauglich, SSHKEY braucht 386-Code.
+(311) erledigt 28.12.2026 (5.8) – Setup-CD startet am AHA-1542CF (main
+14a5d404): das BIOS der Karte übergibt in DL 06h statt 80h/81h, `cd_find` in
+cdboot.asm sucht die CD (86Box `gw286ct`, 4 MB, bis SETUP).
 **Fehlerbehebungen aus 6.8 sind bis (306) übernommen** (28.12.2026; bis
 (292) = main ed91b7df am 27.12.2026). Was darüber „offen“ heißt, sind neue Funktionen oder Tempo
 und kommt nur auf Wort des Nutzers; beim nächsten Durchgang ab (307)
