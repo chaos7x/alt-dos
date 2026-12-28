@@ -75,7 +75,7 @@ struct item {
     HICON hi;
 };
 struct grp {
-    char  name[24];
+    char  name[40];                     /* mit 24 fand DDE lange Namen nie */
     HWND  h;
     short n, sel;
     short x, y, cx, cy, st;
@@ -1994,7 +1994,7 @@ static BYTE restr(const char *key)
 static void autostart(void)
 {
     short gi, k;
-    char nm[24];
+    char nm[40];
     GuiGetProfile(INI, "Settings", "Startup", "Autostart", nm, sizeof(nm));
     if ((gi = find_grp(nm)) < 0 || GuiGetKeyState(VK_SHIFT) < 0)
         return;

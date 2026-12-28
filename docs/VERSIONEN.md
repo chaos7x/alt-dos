@@ -1629,6 +1629,18 @@ Neu in 5.8:
     Alt beim Loslassen), Listenfelder und kleine Fenster, Dialogtexte als
     Nummer, DDEML (Absturz beim Schließen, CONVINFO), TOOLHELP, 64 statt 16
     Listen. Der Debugger von Delphi fehlt (neue Funktion).
+  - *Programm-Manager:* Gruppen dürfen 39 statt 23 Zeichen lange Namen haben,
+    auch über DDE. Vorher legte das Setup von Visual Basic 4 dreimal dieselbe,
+    abgeschnittene Gruppe an.
+  - *Programmprüfung* (28.12.2026, 16 MB, 256 Farben): In QEMU laufen Word 6
+    (auf leere Diskette speichern), WordStar 2.0 (Setup, Speichern, Öffnen),
+    Visual Basic 4 (16 Bit: Setup, EXE, Jet, OLE-Automatisierung) und Delphi
+    1.0 (Setup, Übersetzen, BDE). In Delphi scheitert F9 mit integriertem
+    Debugger; ohne ihn (Optionen, Umgebung) läuft es. Monopoly braucht Win32s
+    und startet auf 5.x nicht. In 86Box auf dem 286 (mr286) laufen Word,
+    WordStar, Visual Basic und eine damit erzeugte EXE; Delphi und das damit
+    übersetzte FISHFACT brechen mit Ausnahme 6 ab (bei Delphi in dessen
+    COMPLIB), sie brauchen einen 386.
   - *Kommandozeile:* `%NAME%` an der Eingabezeile, kopierte Pipes bleiben
     offen, bis das letzte Handle schließt. SFTP und SCP melden beim Holen
     einen Schreibfehler.

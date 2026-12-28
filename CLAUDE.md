@@ -2017,6 +2017,9 @@ COMMAND.COM der DOS-Box (main 2ff03b6, `freedos/COMMAND.COM` samt
   Nummer (`LPT1:` statt `LPT:`), `NET USE /RESTORE` stellt sie wieder her; die
   neuen Druckfunktionen (USBPRINT, LPR.EXE, Drucker-DDI) nicht übernommen.
 
+(310) entfällt – Paketverlust im RTL8139-Kern (main 3f7d1c05): die
+Karte gibt es auf 5.x nicht (kein PCI). DD und TCPDUMP (main, neue
+Funktionen) sind laut ihrem Autor 286-tauglich, SSHKEY braucht 386-Code.
 **Fehlerbehebungen aus 6.8 sind bis (306) übernommen** (28.12.2026; bis
 (292) = main ed91b7df am 27.12.2026). Was darüber „offen“ heißt, sind neue Funktionen oder Tempo
 und kommt nur auf Wort des Nutzers; beim nächsten Durchgang ab (307)
