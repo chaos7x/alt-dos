@@ -6526,6 +6526,9 @@ Windows 3.11. Behoben:
 - **Dateidialog mit Platzhalter** (`fd_ok`, `gui/commdlg.c`): Nach OK auf
   `*.wsd` bleibt das Muster stehen und ist markiert. WordStar schickt das
   beim Öffnen selbst, der getippte Name landete sonst davor.
+  Zeigt das Muster auf ein leeres Laufwerk (`a:\*.txt`), kommt seit
+  28.12.2026 „Laufwerk nicht bereit.“ und der Dialog bleibt, wo er war;
+  vorher geschah nichts (QEMU, Notizen).
 - **WM_NCPAINT ohne Rand** (`nc_paint`, `gui/user.c`): Auch ein Fenster
   ohne Rand, aber mit Titel bekommt die Nachricht. Die Grafikleiste
   zeichnet darin Rahmen und Titel selbst.

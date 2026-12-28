@@ -240,6 +240,11 @@ gibt er selbst):
   beim zweiten Öffnen leer (Datenverlust); `IsBadReadPtr` & Co. hielten
   Blöcke über 64 KB für ungültig; der gerade gezeigte OLE-Server lag hinter
   dem Container.
+- Diskettenabfrage im SETUP (28.12.2026, Entscheidung des Nutzers: „Alles
+  in die 6.8“): nennt den Grund, prüft die Version, listet Fehlendes am
+  Ende auf, F3 mit Rückfrage; Kernel hängt A: beim Start von Diskette
+  nach einem Zugriff ohne Diskette wieder ein (`docs/FUNKTIONEN.md`
+  „Bauen“; steckt auch in 6.7.1, Kandidat für 6.7.2).
 - Westwood Monopoly (Win32s, WinG; 27.12.2026, CD des Nutzers, nur
   `main`): Setup, Partie und Netzspiel laufen (`docs/WIN32S.md` „Westwood
   Monopoly“). Am Quelltext auch in 6.7.1 enthalten, also Kandidaten für

@@ -8461,6 +8461,11 @@ void __far kmain(void)
         ks_i(s0, ks_17);
         ks_i(s0, fd_name(fd_size(0)));
         ks_i(s0, vol[0].fat16 ? (const char __far *)ks_31 : (const char __far *)ks_32);
+        /* wie beim Start von Platte: hat DosQFSInfo das leere Laufwerk
+           ausgehaengt, haengt der naechste Zugriff die neue Diskette ein
+           (bis 28.12.2026 blieb A: danach "Datei nicht gefunden") */
+        floppy_lazy |= 1;
+        vol[0].present = 1;
         config_sys();
     } else {
         /* Start von Festplatte: A: erst beim ersten Zugriff einhaengen */

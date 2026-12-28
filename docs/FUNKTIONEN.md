@@ -3075,7 +3075,9 @@ maßgeblich sind die Listen in build.sh):
 | 7 `atdos-fd7.img` | seit 26.12.2026 (6.8, die anderen waren voll): Zubehör der Oberfläche – WRITE, RECORDER, CALENDAR, TERMINAL, CHARMAP, SOL, CLIPBRD, PACKAGER, CTLMIDI, CTLAWE, die Hilfe ATDOSDE.HLP/ATDOSEN.HLP; dazu DISKMAN und DEVMGR |
 
 Alle tragen im Stamm `SETUP.ID` (Nummer, belegte KB je Diskette –
-so viele Zahlen, wie es Disketten gibt; SETUP fragt sie der Reihe nach ab). Startet man von Diskette 1, ruft `AUTOEXEC.CMD`
+so viele Zahlen, wie es Disketten gibt; SETUP fragt sie der Reihe nach ab;
+seit 28.12.2026 in der zweiten Zeile `V`, Version und Zahl der Dateien,
+z. B. `V6.8 63`). Startet man von Diskette 1, ruft `AUTOEXEC.CMD`
 **SETUP** auf (F3 = Eingabeaufforderung):
 
 1. Ziellaufwerk suchen (bei mehreren wählen); fehlt eine Partition, startet
@@ -3115,6 +3117,20 @@ so viele Zahlen, wie es Disketten gibt; SETUP fragt sie der Reihe nach ab). Star
    Dazu `AUTOEXEC.CMD` (ohne den SETUP-Aufruf); danach `SYS`.
 3. Diskette 1 kopieren, die Disketten 2 bis 7 der Reihe nach anfordern
    und kopieren (Fortschrittsbalken, Fehler: Wiederholen/Überspringen), Diskette 1 zurück, Neustart.
+   Seit 28.12.2026 (vom Nutzer angestoßen) lässt SETUP dabei nichts mehr
+   still aus: Passt die Diskette nicht, nennt die Abfrage den Grund (keine
+   Diskette, keine Setup-Diskette oder nicht lesbar, falsche Nummer, andere
+   Version). Ein Kopierfehler nennt ihn ebenso; nach Wiederholen oder
+   Überspringen fragt SETUP wieder nach der richtigen Diskette, falls sie
+   nicht mehr im Laufwerk liegt. Nach jeder Diskette vergleicht es die Zahl der gefundenen
+   Dateien mit `SETUP.ID` (unlesbares Verzeichnis: Wiederholen oder ohne
+   den Rest weiter). Was fehlt, steht am Ende als Liste, und die letzte
+   Seite sagt „nicht vollständig“. F3 wirkt auch mitten im Kopieren
+   sofort und fragt nach (J/N). Beim Start von Diskette blieb A: nach
+   einem Zugriff ohne Diskette bis zum Neustart ausgehängt („Datei nicht
+   gefunden“ trotz eingelegter Diskette) – der Kernel hängt sie jetzt beim
+   nächsten Zugriff ein. Geprüft in QEMU (sieben Disketten, Setup-CD) und
+   in 86Box (386DX/40, Diskette mit defektem Sektor im Verzeichnis).
 
 **Setup-CD** (seit 21.12.2026, Wunsch des Nutzers: „wie NT/2000“):
 `build/atdos-cd.iso` enthält im Stamm Diskette 1 und in `\DISK2` bis
