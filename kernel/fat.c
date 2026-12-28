@@ -1799,6 +1799,7 @@ static int revalidate(int d)
     if (IS_REM(b)) {
         int k;
         vol[d].used = 0;
+        vol[d].wbad = 0;                /* galt dem Medium davor        */
         vol[d].drv = &fat_driver;
         k = rem_locate(d);
         if (k == 1 && vol[d].start && mod_reprobe(d) == 0) {

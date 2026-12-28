@@ -123,3 +123,6 @@ msgstr "Error writing the FAT.\n"
 
 msgid "Keine Fehler gefunden.\n"
 msgstr "No errors found.\n"
+
+msgid "Schreibfehler, nicht alles wurde korrigiert.\n"
+msgstr "Write error, not everything was corrected.\n"

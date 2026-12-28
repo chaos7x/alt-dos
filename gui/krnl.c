@@ -1688,7 +1688,20 @@ static int wm_rec(const char *p, const char FAR *n)
 }
 
 /* Eintrag einer Datei (fbuf) ueber DosFindEntry suchen -> fd_e */
-static BYTE f_nodir;                    /* f_ent: Verzeichnis leer/fehlt */
+static BYTE f_nodir;                    /* f_ent: Verzeichnis fehlt      */
+static unsigned long fr_dir;
+/* Erster Eintrag von dir fehlt: gibt es das Verzeichnis nicht (1)? Jedes
+   hat "." - nur der Stamm darf leer sein. Mit Fehler 3 statt 2 speicherte
+   Word nichts auf eine leere Diskette, ohne Meldung (28.12.2026) */
+static int no_dir(char *dir)
+{
+    char *p = dir[0] && dir[1] == ':' ? dir + 2 : dir;
+    if (*p == '\\')
+        p++;
+    if (*p)
+        return 1;
+    return NK_FAILED(DosFreeSpace(p > dir + 1 ? up(dir[0]) - 'A' : DosQCurDisk(), &fr_dir));
+}
 static int f_ent(void)
 {
     static char dir[260];
@@ -1714,7 +1727,7 @@ static int f_ent(void)
     for (i = 0; ; i++) {
         x = fapi_call(NK_FINDENTRY, (WORD)&fd_e, i, dir[0] ? (WORD)dir : 0);
         if (NK_FAILED(x)) {
-            f_nodir = i == 0;
+            f_nodir = i == 0 && no_dir(dir);
             return 0;
         }
         if (wmatch(b, fd_e.name))
@@ -2517,7 +2530,7 @@ static void find(struct iregs FAR *r, int first)
                 ok(r);
                 return;
             }
-            err(r, x == NK_E_NOTREADY ? 21 : first && n == 1 ? 3 : 18);
+            err(r, x == NK_E_NOTREADY ? 21 : first && n == 1 && no_dir(dir) ? 3 : 18);
             return;
         }
         if ((fd_e.attr & 0x16) & ~(at & 0x16))

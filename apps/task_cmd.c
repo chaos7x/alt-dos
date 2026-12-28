@@ -1886,6 +1886,8 @@ static int file_stamp(const char *path, unsigned short *date, unsigned short *ti
 static int copy_data(unsigned hs, unsigned hd);
 static int exists(const char *p);
 static unsigned char cp_ask, cp_all, cp_verify, cp_asrc, cp_adst;
+static unsigned char cp_sync;           /* erst fertig, wenn die Kopie auf der
+                                           Platte ist                       */
 
 /* eine Datei kopieren, Datum/Uhrzeit wie die Quelle (MS-DOS);
    0 = ok, 1 = uebersprungen (Rueckfrage), -1 = Fehler */
@@ -1953,7 +1955,10 @@ static int copy_one(const char *src, const char *dst)
         DosWrite(hd, cbuf, 1);
     }
     DosClose(hs);
+    k = cp_sync && n != FAPI_ERROR ? DosBufReset(hd) : 0;
     w = DosClose(hd);
+    if (k == FAPI_ERR_WRITE)
+        w = k;
     if (w == FAPI_ERR_WRITE && n != FAPI_ERROR)
         file_error(w);
     if (n == FAPI_ERROR || FAPI_FAILED(w)) {
@@ -2393,15 +2398,14 @@ static void cmd_copy(char *arg)
             join(to, dst, slen(dst), pat);
         else
             join(to, "", 0, dst);
-        if (copy_one(src, to) == 0)
+        cp_sync = 1;                            /* nur eine: fehlt etwas, */
+        if (copy_one(src, to) == 0)             /* loescht copy_one sie   */
             count = 1;
+        cp_sync = 0;
     }
     if (DosBufReset(BUFR_COUNT) != werr) {
-        if (count == 1) {                       /* nur eine: sie ist es  */
-            DosDelete(to);
-            count = 0;
-        }
-        file_error(FAPI_ERR_WRITE);
+        if (count)                              /* 0: schon gemeldet      */
+            file_error(FAPI_ERR_WRITE);
         errorlevel = 1;
     }
     put_numx(count, 8, 0);

@@ -80,8 +80,9 @@ static int req(unsigned u, unsigned t, unsigned long l, unsigned long buf, unsig
             proc_block(EV(u), 2);       /* kehrt mit STI zurueck         */
         else
             sti();
-        if ((unsigned)(ticks() - t0) > 1000)
-            return 1;                   /* Frist: 10 s                   */
+        if ((unsigned)(ticks() - t0) > (t == T_FLUSH ? 3000 : 1000))
+            return 1;                   /* Frist: 10 s, FLUSH 30 s (fsync
+                                           des Wirts)                    */
     }
     vq_get(v, &ln);
     return h[16] != 0;

@@ -123,13 +123,26 @@ static int rd_secs(unsigned long lba, void *buf, unsigned n)
     return DosRead(hd, buf, n << 9) == (n << 9) ? 0 : -1;
 }
 
+/* Kam alles Geschriebene auf der Platte an? Der Kernel schreibt verzoegert,
+   ein Fehler zeigt sich erst hier. Vorher nie "sauber" eintragen */
+static int wlost;                       /* Schreiben misslungen          */
+static int all_written(void)
+{
+    if (DosBufReset(hd) == FAPI_ERR_WRITE)
+        wlost = 1;
+    return !wlost;
+}
+
 static int wr_sec(unsigned long lba, void *buf)
 {
     static unsigned long pos;
     pos = lba;
     if (DosSeek(hd, &pos))
         return -1;
-    return DosWrite(hd, buf, 512) == 512 ? 0 : -1;
+    if (DosWrite(hd, buf, 512) == 512)
+        return 0;
+    wlost = 1;
+    return -1;
 }
 
 static int load_dsec(unsigned long lba)
@@ -929,15 +942,16 @@ void main(void)
     if (surface)
         surface_scan();
     count_free();
-    if (fix)
+    fat_flush();
+    if (fix && !ferr && all_written())
         mark_clean();
-    else
-        fat_flush();
-    if (ferr)
+    if (fix && !all_written())
+        puts("Schreibfehler, nicht alles wurde korrigiert.\n");
+    else if (ferr)
         puts("Fehler beim Schreiben der FAT.\n");
     if (errors == 0)
         puts("Keine Fehler gefunden.\n");
     summary();
     DosClose(hd);
-    DosExit(errors == 0 ? 0 : fix ? 1 : 3);
+    DosExit(wlost ? 3 : errors == 0 ? 0 : fix ? 1 : 3);
 }

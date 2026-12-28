@@ -410,6 +410,17 @@ gibt er selbst):
   nächsten Start geprüft, ext3 schreibt keinen halben Stand fest, und alle
   Plattentreiber werten das Leeren des Schreib-Cache aus. Steckt in allen
   Vorversionen; `docs/KERNEL.md` „Schreibfehler“.
+  Unabhängige Nachprüfung (28.12.2026): COPY mit Platzhaltern löschte nach
+  einem Fehler die zuletzt genannte Datei statt der beschädigten, bei genau
+  256 verlorenen Sektoren blieb der Fehler unbemerkt, CHKDSK /F trug
+  „sauber“ ein, obwohl die Korrektur nicht auf die Platte kam; alles
+  behoben, CHKDSK auch in allen Vorversionen betroffen.
+  CHKDSK nannte bei HPFS nur das erste Wort der Bezeichnung.
+  Word speicherte nichts auf eine leere Diskette oder Platte und meldete
+  auch nichts (Fund dabei, steckt laut Quelltext seit 6.6 in allen
+  Fassungen, Kandidat für 6.7.2): INT 21h 4300h und 4Eh meldeten für einen
+  leeren Stamm „Pfad nicht gefunden“ (3) statt „Datei nicht gefunden“
+  (2 bzw. 18), `docs/GUI-WIN16.md`.
 - Beispiele aus Visual C++ 4.1 (27.12.2026, Auftrag des Nutzers, nur
   `main`): 188 Programme für Win32s gebaut und gestartet, auch mit MFC;
   Funde behoben (`docs/WIN32S.md` „Beispiele aus Visual C++ 4.1“). Drei

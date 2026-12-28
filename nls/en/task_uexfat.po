@@ -162,3 +162,6 @@ msgstr "/F is turned off in this edition (exFAT read-only), checking only.\n"
 
 msgid "/BOOT ist in dieser Fassung abgeschaltet (exFAT nur lesend).\n"
 msgstr "/BOOT is turned off in this edition (exFAT read-only).\n"
+
+msgid "Schreibfehler, nicht alles wurde korrigiert.\n"
+msgstr "Write error, not everything was corrected.\n"
