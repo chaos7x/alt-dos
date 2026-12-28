@@ -401,11 +401,45 @@ static void rom_str(unsigned seg, unsigned len, char *out, unsigned max)
     out[i] = 0;
 }
 
+#ifdef CPU386
+/* 1 = ab 486: laesst sich AC (Bit 18) umschalten? Der Stub unterscheidet
+   nur bis zum 386. In der Box bildet der Monitor PUSHFD/POPFD dafuer nach */
+static short is486(void)
+{
+    short r = 0;
+    __asm {
+        .386
+        pushad
+        pushfd
+        pop     eax
+        mov     ecx, eax
+        xor     eax, 40000h
+        push    eax
+        popfd
+        pushfd
+        pop     eax
+        push    ecx
+        popfd
+        xor     eax, ecx
+        test    eax, 40000h
+        jz      alt
+        mov     r, 1
+    alt:
+        popad
+    }
+    return r;
+}
+#endif
+
 static unsigned sysinfo(void)
 {
     unsigned rc = DosSysInfo(&si);
     if (rc || si.kernel_kb)
         return rc;
+#ifdef CPU386
+    if (si.cpu == 3 && is486())
+        si.cpu = 4;
+#endif
     pci_ok = 0;
     rom_str(0xF000, 0xFFFF, si.bios_name, sizeof(si.bios_name));
     rom_str(0xC000, 0x0800, si.vbios_name, sizeof(si.vbios_name));

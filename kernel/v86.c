@@ -2240,7 +2240,9 @@ static void pci_svc(struct v86_frame *f)
     svc_cf = 1;
     switch (AL) {
     case 0x01:                                  /* da?                   */
-        if (pci_read(0, 0) == 0xFFFFFFFFUL) {
+        /* die Host-Bruecke steht nicht immer auf Platz 0 (SiS 85C496:
+           Platz 5) - dann entscheidet die Klasse 06h (Bruecken) */
+        if (pci_read(0, 0) == 0xFFFFFFFFUL && pci_findclass(0x06FF, 0) == 0xFFFF) {
             AH = 0x81;
             return;
         }

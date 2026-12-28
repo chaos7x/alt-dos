@@ -882,6 +882,12 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   Laufwerke auf der Übersicht (28.12.2026, 6.9, Wunsch des Nutzers) mit
   Doppelpunkt wie im Vorbild, aber alle, auch SUBST: bis 8 mit Lücke, bis
   18 ohne (6 je Zeile, ab 13 dritte Zeile), darüber nur die Buchstaben.
+  CPU und PCI in der Box auf dem 486 (28.12.2026, 6.9, vom Nutzer gemeldet:
+  „80386“ und keine Karte): `is486` fragt das AC-Bit selbst, weil der Stub
+  nur bis zum 386 unterscheidet; das PCI-BIOS der Box (`pci_svc`) meldete
+  „kein PCI“, wenn auf Platz 0 nichts steckt – beim SiS 85C496 sitzt die
+  Host-Brücke auf Platz 5. 86Box: `486sp3c` mit Matrox Millennium II,
+  `asus386` (bleibt 80386, kein PCI); QEMU: Pentium III.
   UNDELETE (in QEMU geprüft): Verteiler `task_undel.c` -> `UFAT X:
   /UNDELETE \Pfad\Muster [/LIST] [/ALL]` (`apps/ufat_undel.c`), ohne
   Löschschutz wie MS-DOS 5: Startcluster frei -> Startcluster + nächste
