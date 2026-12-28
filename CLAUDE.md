@@ -1977,6 +1977,12 @@ gibt es hier genauso. Die Druckwarteschlange (main 648239d1) ist schon
 sonst kommt `SHA256SUM.EXE` als `SHA256~1.EXE` an. Die fehlende Hilfe und
 die DLLs betreffen 5.x nicht (kein Filter `own_ne`, keine ATDOSxx.HLP; am
 Quelltext geprüft).
+(303) offen – Schreibfehler (main a15cf415): Geht beim verzögerten
+Schreiben etwas verloren, erfährt es das Programm (`kernel/werr.c`,
+`DosBufReset` 77h, `FAPI_ERR_WRITE`, `DRV_FLUSH` mit Ergebnis,
+`DH_BLKSYNC` BX = 2, `drivers/scsisync.h`, COPY/XCOPY/MOVE/FM/WINFILE).
+Fehlerbehebung für Datenverlust; der Cache von 5.x verwirft ebenso
+(`bc_wb`). `docs/KERNEL.md` „Schreibfehler“ auf `main`.
 
 **Fehlerbehebungen aus 6.8 sind bis (292) = main ed91b7df übernommen**
 (27.12.2026). Was darüber „offen“ heißt, sind neue Funktionen oder Tempo
