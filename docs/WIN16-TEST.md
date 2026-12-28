@@ -102,7 +102,7 @@ Begründung in `tests/win16/abweich.txt`.
 
 | Messreihe | Inhalt | gleich | frei/gewollt | ungeklärt |
 |---|---|---:|---:|---:|
-| R_KRNL | Atome, Speicher, Profile, Dateien, Module, TOOLHELP | 251 | 2 | 0 |
+| R_KRNL | Atome, Speicher, Profile, Dateien, Module, TOOLHELP | 259 | 2 | 0 |
 | R_USER | Fenster, Klassen, Tastatur, Menüs, Symbole | 337 | 9 | 0 |
 | R_MSG | Nachrichtenfolgen (Fokus, Capture, MDI, Fensterlage) | 404 | 26 | 0 |
 | R_CTL | Standardsteuerelemente | 553 | 35 | 0 |
@@ -116,8 +116,8 @@ Begründung in `tests/win16/abweich.txt`.
 | R_DISP | OLE-Automatisierung | 1.446 | 8 | 0 |
 | R_GAP | Restliche Lücken (mit Arial, 27.12.2026) | 353 | 22 | 0 |
 | R_LIB | Startcode und Ende von DLLs (LibEntry, WEP), Nummern, Ressourcen, Klassen | 28 | 0 | 0 |
-| R_WAIT | Was WaitMessage weckt, TaskSwitch | 14 | 0 | 0 |
-| **Summe** | | **8.161** | **129** | **0** |
+| R_WAIT | Was WaitMessage weckt, TaskSwitch, Fokus neben einem aktiven fremden Programm, Zeitgeber | 52 | 0 | 0 |
+| **Summe** | | **8.207** | **129** | **0** |
 
 Die letzten 20 ungeklärten Werte (Ellipsen mit breitem Stift) sind seit
 24.12.2026 erledigt (Abschnitte „Ringe“ und „Bögen“ unter „Stand Stufe 4“).
@@ -2125,3 +2125,9 @@ R_TXT `TXT.Ausmass.calc.*` (Umbruch mit `&`), R_DLG `USER.Dlg.Nummer` und
 startet sich selbst ein zweites Mal und zählt, was dessen `WaitMessage`
 zurückkehren lässt (Nachrichten ja; `PostEvent`, `DirectedYield`,
 `SendMessage` und `TaskSwitch` nein) und dass `TaskSwitch` zurückkehrt.
+
+Fünfter Durchgang (28.12.2026, OLE 1 im Objekt-Manager): R_WAIT `USER.Fremd.*`
+(wer oben liegt, aktiv ist und den Fokus hat, wenn ein Programm neben einem
+aktiven fremden SetFocus, SetActiveWindow, BringWindowToTop oder ShowWindow
+ruft) und `USER.Timer.*` (ein Zeitgeber geht mit seinem Fenster), R_KRNL
+`KERNEL.Gross.*` (Zeigerprüfungen in einem Block über 64 KB).

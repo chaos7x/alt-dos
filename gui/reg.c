@@ -981,8 +981,11 @@ static int sub_bad(LPCSTR s)
 }
 /* Klasse des Objekt-Managers (gui/packager/): Dialoge "Objekt einfuegen"
    lesen die Registrierung selbst, daher steht sie dort. Eingetragen beim
-   ersten Zugriff, wenn sie fehlt; eigene Eintraege bleiben. Ohne
-   protocol\StdFileEditing: der Objekt-Manager spricht nur OLE 2 */
+   ersten Zugriff, wenn sie fehlt; eigene Eintraege bleiben.
+   protocol\StdFileEditing (OLE 1 ueber DDE) erst, wenn die OLE-2-DLLs von
+   Microsoft da sind (exports.c ole_native): die sprechen Package nur so an.
+   Mit dem eingebauten OLE bliebe es ohne Wirkung, Write & Co. boeten aber
+   ein Paket an, das ihr OLECLI nicht anlegen kann */
 LONG API RegSetValue(DWORD key, LPCSTR sub, DWORD type, LPCSTR val, DWORD n);
 LONG API RegQueryValue(DWORD key, LPCSTR sub, LPSTR val, LONG FAR *n);
 #define PKG_ID "{0003000C-0000-0000-C000-000000000046}"
@@ -1003,12 +1006,33 @@ static const char __far pk_c4[] = "CLSID\\" PKG_ID "\\Verb\\0";
 static const char __far pk_c5[] = "CLSID\\" PKG_ID "\\Verb\\1";
 static const char __far pk_c6[] = "CLSID\\" PKG_ID "\\Insertable";
 static void pk_set(LPCSTR k, LPCSTR v) { RegSetValue(1UL, k, REG_SZ, v, 0); }
-static BYTE pk_done;
+static const char __far pk_o0[] = "Package\\protocol\\StdFileEditing\\server";
+static const char __far pk_o1[] = "Package\\protocol\\StdFileEditing\\verb\\0";
+static const char __far pk_o2[] = "Package\\protocol\\StdFileEditing\\verb\\1";
+static const char __far pk_o3[] = "CLSID\\" PKG_ID "\\Ole1Class";
+static const char __far pk_v0o[] = "&Inhalt aktivieren";
+static const char __far pk_v1o[] = "&Paket bearbeiten";
+static BYTE pk_done;                    /* Eintraege geprueft */
+static BYTE pk_ole1;
+void reg_ole1(void)
+{
+    if (!pk_ole1)
+        pk_done = 0;
+    pk_ole1 = 1;
+}
 static void pk_seed(void)
 {
     char b[4];
     LONG n = sizeof(b);
     pk_done = 1;
+    b[0] = 0;
+    if (pk_ole1 && (RegQueryValue(1UL, pk_o0, b, &n) || !b[0])) {
+        pk_set(pk_o0, pk_exe);
+        pk_set(pk_o1, pk_v0o);
+        pk_set(pk_o2, pk_v1o);
+        pk_set(pk_o3, pk_k0);
+    }
+    n = sizeof(b);
     b[0] = 0;
     if (!RegQueryValue(1UL, pk_c2, b, &n) && b[0])
         return;

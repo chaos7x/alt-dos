@@ -230,6 +230,16 @@ gibt er selbst):
   Fensterprogramm (auch Borland C++ 4.52), Klasse über den Besitzer eines Speicherblocks (Formulare
   mit TMemo), DDEML (CONVINFO, Absturz des Servers beim Schließen), Menüs per
   Tastatur, `&` beim Umbruch, Dialogtexte als Nummer.
+  Nach dem letzten Testlauf (28.12.2026, Entscheidung des Nutzers: „Noch in
+  die 6.8 einbauen“): Der Objekt-Manager spricht auch OLE 1 über DDE,
+  „Objekt einfügen“, Paket geht damit auch mit den OLE-DLLs von Microsoft aus
+  dem Delphi-Setup (`docs/GUI-WIN16.md` „OLE 1“). Dabei behoben, am
+  Quelltext auch in 6.7.1 enthalten (Kandidaten für 6.7.2): Zeitgeber
+  blieben nach dem Ende ihres Fensters übrig und trafen das nächste mit
+  derselben Nummer; ein neu eingefügtes Objekt war mit dem eingebauten OLE 2
+  beim zweiten Öffnen leer (Datenverlust); `IsBadReadPtr` & Co. hielten
+  Blöcke über 64 KB für ungültig; der gerade gezeigte OLE-Server lag hinter
+  dem Container.
 - Westwood Monopoly (Win32s, WinG; 27.12.2026, CD des Nutzers, nur
   `main`): Setup, Partie und Netzspiel laufen (`docs/WIN32S.md` „Westwood
   Monopoly“). Am Quelltext auch in 6.7.1 enthalten, also Kandidaten für
@@ -368,6 +378,12 @@ gibt er selbst):
   einmal 86Box P3B-F), der einmalige Absturz kam nicht wieder. Einziger
   Fund: MSD schnitt bei serieller Maus und Busmaus die Tastenzahl ab
   (serielle Maus in QEMU geprüft, Busmaus nur gelesen).
+  Druckwarteschlange (28.12.2026, zuerst auf dem 7.x-Zweig gefunden):
+  Während ein Programm die Schlange schrieb, galt sie für andere als leer.
+  Ein laufender Druck brach ab und begann von vorn, gleichzeitig
+  eingereihte Aufträge gingen verloren (Belastungstest in QEMU: 3 von 24
+  kamen an, jetzt alle; `docs/WERKZEUGE.md` „PRINT“). Steckt laut
+  Quelltext auch in 6.7.1.
 - Beispiele aus Visual C++ 4.1 (27.12.2026, Auftrag des Nutzers, nur
   `main`): 188 Programme für Win32s gebaut und gestartet, auch mit MFC;
   Funde behoben (`docs/WIN32S.md` „Beispiele aus Visual C++ 4.1“). Drei

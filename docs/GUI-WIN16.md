@@ -4975,8 +4975,9 @@ Klasse `Package` `{0003000C-0000-0000-C000-000000000046}`; Bedienung in
 
 - **Anmeldung**: `gui/reg.c` (`pk_seed`) trägt die Klasse beim ersten Zugriff
   auf die Registrierung ein, wenn ihr `LocalServer` fehlt. Damit steht
-  „Paket“ in den Dialogen „Objekt einfügen“. Kein `StdFileEditing`, er
-  spricht nur OLE 2.
+  „Paket“ in den Dialogen „Objekt einfügen“. Liegen die OLE-DLLs von
+  Microsoft auf der Platte, kommt `Package\protocol\StdFileEditing` dazu
+  (`reg_ole1`, siehe „OLE 1“).
 - **OleCreateFromFile** (`gui/oledh.c`): hat die Datei keinen OLE-Server,
   wird sie ein Paket (`IPersistFile::Load` liest sie ein).
 - **Daten** im Strom `\1Ole10Native`: Länge, 2, Beschriftung, Symboldatei,
@@ -5000,6 +5001,59 @@ Laden, über die Zwischenablage (200.001 Byte, danach bytegleich
 herausgespeichert), Befehlszeile, Datei ohne Programm, englisch. Nicht
 geprüft: Office als Container und ein Vergleich mit Paketen, die Windows
 selbst gespeichert hat. Ziehen von Dateien auf das Fenster geht nicht.
+
+### OLE 1 (28.12.2026, 6.8, Entscheidung des Nutzers)
+
+Die OLE-2-DLLs von Microsoft (das Setup von Delphi 1.0 bringt sie mit)
+sprechen die Klasse `Package` nie über OLE 2 an, sondern über das Protokoll
+von OLE 1, `StdFileEditing` über DDE. Den Ablauf hat ein kleines
+Mithörprogramm unter Windows 3.11 am dortigen Objekt-Manager
+aufgezeichnet, `PACKAGER.EXE` bildet ihn nach (`DdeProc`, unsichtbares
+Fenster `PackagerDdeClass`, nur mit `-Embedding`):
+
+1. Start mit `-Embedding`, der Kunde ruft INITIATE `Package`/`OLEsystem`.
+2. EXECUTE `[StdNewDocument("Package","Name")]` oder
+   `[StdEditDocument("Name")]`, dann TERMINATE.
+3. INITIATE `Package`/`Name`. Der Kunde schickt beim Bearbeiten die Daten mit
+   POKE `Native`, abonniert `/Save` und `/Close` je für `Native` und
+   CF_METAFILEPICT und nennt mit POKE `StdHostNames` Programm und Dokument.
+4. EXECUTE `[StdShowItem("")]` oder `[StdDoVerbItem("",n,TRUE,FALSE)]`.
+5. Geändertes geht als DATA `/Save` (Aktualisieren) oder `/Close` (Beenden)
+   zurück, danach TERMINATE. Schließt der Container zuerst, kommt
+   `[StdCloseDocument]`.
+
+„Von Datei erstellen“ startet `-Embedding DATEI`, der Dateiname ist das
+Thema, der Kunde holt Bild und Daten mit REQUEST. `Native` ist der Inhalt
+von `\1Ole10Native` ohne das Längenfeld. Das Programm endet erst, wenn der
+Kunde TERMINATE beantwortet hat (höchstens 10 s), sonst verschwänden die
+Blöcke mit den Daten. Verknüpfungen (`StdOpenDocument`) lehnt es ab.
+
+Dabei gefunden, alle vier unabhängig vom Objekt-Manager:
+
+- **Aktivieren fremder Fenster**: WM_ACTIVATE, WM_ACTIVATEAPP und
+  WM_NCACTIVATE an ein anderes Programm schickt Windows sofort, wir legen sie
+  in dessen Schlange. Wartete es gerade mit einem Nachrichtenfilter oder in
+  einem OLE-Aufruf, hielt es sich noch für aktiv, gab dem neuen Objekt den
+  Fokus und deckte den Server zu. `act_flush` (`gui/user2.c`) stellt sie
+  dort jetzt gleich zu. R_WAIT `USER.Fremd.*`.
+- **Zeitgeber** bleiben nicht länger übrig, wenn ihr Fenster oder Programm
+  endet. Der des alten Objekt-Managers traf vorher das nächste Fenster mit
+  derselben Nummer und schloss es. R_WAIT `USER.Timer.*`.
+- **Eingebautes OLE 2**: Ein neu eingefügtes, dann geändertes und
+  geschlossenes Objekt war beim nächsten Öffnen leer, wenn der Container es
+  dazwischen nicht neu lud: `run` rief wieder `InitNew` statt `Load`
+  (`gui/oledh.c`, `loaded`).
+- **IsBadReadPtr & Co.** lasen von der Segmentgrenze nur 16 Bit, Blöcke über
+  64 KB galten als ungültig, Microsofts OLE lehnte größere Pakete ab.
+  R_KRNL `KERNEL.Gross.*`.
+
+Geprüft in QEMU mit OLE2DEMO aus Delphi, je mit den Microsoft-DLLs und mit dem
+eingebauten OLE 2: einfügen, importieren, aktivieren und in den Notizen
+ändern, bearbeiten, „Von Datei erstellen“ mit 303.872 Byte, speichern,
+öffnen, bytegleich herausgespeichert; mit den Microsoft-DLLs auch zwei Pakete
+gleichzeitig und Container schließen bei offenem Objekt-Manager. R_OLE liefert
+vor und nach der Änderung dieselben 474 Zeilen, Win16-Testreihe 0 ungeklärt,
+Win32-Reihen A, G, K, L, O, R, T, U unverändert.
 
 ## Funde aus den Beispielen von Visual C++ (27.12.2026, 6.8)
 
@@ -6652,10 +6706,6 @@ Vierter Durchgang, DDE-Beispiel, OLE und Debugger mit Formular
 
 Bekannte Unterschiede:
 
-- „Objekt einfügen“, Paket: läuft mit dem eingebauten OLE 2. Mit den DLLs
-  von Microsoft, die das Setup von Delphi installiert, kommt „Fehler beim
-  Erzeugen von OLE-Objekt“: Sie sprechen die Klasse Package über OLE 1 an
-  (DDE, `protocol\StdFileEditing`), unser PACKAGER.EXE kann nur OLE 2.
 - Hält das Programm in einer Menüfunktion an, bleibt das Bild des
   Klappmenüs stehen, bis es weiterläuft. Unter Windows verschwindet es.
 - Ein leeres mehrzeiliges Eingabefeld mit WS_VSCROLL zeigt unter Windows den

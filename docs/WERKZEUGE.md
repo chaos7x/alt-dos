@@ -813,6 +813,12 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   Aufruf selbst („drucke im Vordergrund“). In QEMU geprüft: PRINT.EXE
   außerhalb von `\DOS` (Start von `\DOS\PRINT.EXE /WORK` scheitert),
   Ausgabe gleich, Schlange danach leer.
+  Mehrere Programme zugleich (28.12.2026): Wer die Schlange ändert, öffnet
+  sie allein (`pq_open` mit `wr`) und liest und schreibt mit demselben
+  Handle; alle anderen warten bis zu 5 s, statt sie bei
+  `FAPI_ERR_INUSE` für leer zu halten. Eine leere Schlange bleibt als
+  Datei mit 0 Byte stehen (Löschen nach dem Schließen träfe einen gerade
+  eingereihten Auftrag). Dasselbe gilt für `PRINT.HLD`.
   MSD (in QEMU geprüft): FAPI 49h DosSysInfo – start.asm fragt im Real
   Mode 286/386 (FLAGS Bit 12–15), Koprozessor (FNINIT/FNSTSW; 287 oder
   387-Kern wie 287XL über +inf = -inf nach FNINIT, nur beim 287 gleich), INT 11h,

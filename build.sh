@@ -1151,8 +1151,8 @@ osf_app winmine winmine "MAINPROC CUSTOMDLGPROC CONGRATSDLGPROC TIMESDLGPROC"
 osf_app pbrush pbrush "MAINWNDPROC CANVASWNDPROC PALETTEWNDPROC TOOLBOXWNDPROC SIZEDLGPROC" -DSTRICT
 # Ablage-Betrachter: eigenes Win16-Programm (Metadateien, Bilder)
 osf_app clipbrd gui/clipbrd "WNDPROC"
-# Objekt-Manager: OLE-2-Server fuer Pakete
-osf_app packager gui/packager "WNDPROC INPUTPROC ICONPROC"
+# Objekt-Manager: OLE-2- und OLE-1-Server fuer Pakete
+osf_app packager gui/packager "WNDPROC INPUTPROC ICONPROC DDEPROC"
 # OS/2-1.x-Schicht (docs/OS2-1X.md): DLLs wie bei OS/2 1.x, ein NE-Modul
 # je DLL mit eigenen Daten je Prozess (manyautodata = MULTIPLEDATA);
 # fehlende Funktionen als Stummel aus tools/os2stubs.py

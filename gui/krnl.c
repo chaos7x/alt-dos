@@ -4091,18 +4091,32 @@ DWORD API LongPtrAdd(DWORD p, DWORD n)
 #pragma aux verw_ = 0xB8 0x01 0x00 0x0F 0x00 0xEB 0x74 0x02 0x31 0xC0 __parm [__bx] __value [__ax];
 unsigned verr_(unsigned sel);   /* 1 = lesbar                          */
 unsigned verw_(unsigned sel);   /* 1 = beschreibbar                    */
+/* volle Grenze: das erste Segment eines grossen Blocks reicht ueber 64 KB,
+   LSL mit 16 Bit liefert davon nur die untere Haelfte - Microsofts OLE nahm
+   so kein Paket ueber 64 KB an (28.12.2026) */
+#ifdef CPU386
+#pragma aux lsl32_ = 0x66 0x31 0xC0         /* xor eax,eax             */ \
+                     0x66 0x0F 0x03 0xC3    /* lsl eax,ebx             */ \
+                     0x66 0x8B 0xD0         /* mov edx,eax             */ \
+                     0x66 0xC1 0xEA 0x10    /* shr edx,16              */ \
+                     __parm [__bx] __value [__dx __ax];
+unsigned long lsl32_(unsigned sel);
+#else
+#define lsl32_(s) ((DWORD)lsl_(s))
+#endif
 static BOOL bad_rng(WORD sel, WORD off, DWORD cb, int wr)
 {
     for (;;) {
         DWORD room;
         if (!sel || !(wr ? verw_(sel) : verr_(sel)))
             return 1;
-        room = (DWORD)lsl_(sel) + 1 - off;
-        if ((DWORD)lsl_(sel) < off)
+        room = lsl32_(sel);
+        if (room < off)
             return 1;
-        if (cb <= room)
+        room -= off;
+        if (cb - 1 <= room)
             return 0;
-        cb -= room;
+        cb -= room + 1;
         sel += 8;
         off = 0;
     }
@@ -4135,11 +4149,12 @@ BOOL API IsBadCodePtr(void FAR *p)
 }
 BOOL API IsBadStringPtr(const void FAR *p, WORD cb)
 {
-    WORD sel = SELOF(p), off = OFFOF(p), lim;
+    WORD sel = SELOF(p), off = OFFOF(p);
+    DWORD lim;
     const char FAR *s = p;
     if (!cb)
         return 0;
-    if (!sel || !verr_(sel) || (lim = lsl_(sel)) < off)
+    if (!sel || !verr_(sel) || (lim = lsl32_(sel)) < off)
         return 1;
     while (cb--) {
         if (!*s)

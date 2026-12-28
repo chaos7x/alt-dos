@@ -1235,9 +1235,11 @@ BOOL API UnhookWindowsHookEx(DWORD hh)
    beim Anlegen ihrer Dialoge gerufen (vermutete Ursache der
    Schutzverletzung in Systemsteuerung > Klang nach Systeminfo, vom
    Nutzer gemeldet 17.12.2026; hier nicht nachgestellt). */
+void tm_task_end(int t);                /* user2.c                       */
 void hook_task_end(int t)
 {
     short i;
+    tm_task_end(t);
     for (i = 0; i < NHK; i++)
         if (hk[i].h && (hk[i].task == (WORD)(t + 1) || hk[i].own == (WORD)(t + 1)))
             hk_drop(i);

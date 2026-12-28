@@ -186,7 +186,7 @@ Object Packager puts a file or a command into a document as an icon, for example
 
 Double-click the icon in the document to open the file. You are asked before a program starts. Say yes only if you know where the document came from.
 
-The other program must support OLE 2. Write and Cardfile do not.
+The other program must support OLE. Write and Cardfile do not.
 
 @thema RECORDER Recorder
 @stichwort Macro; Recording keys; Automation

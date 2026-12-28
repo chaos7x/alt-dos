@@ -992,6 +992,26 @@ static void t_dbg(void)
     FreeSelector(al);
 }
 
+/* Zeigerpruefungen in einem Block ueber 64 KB */
+static void t_gross(void)
+{
+    HGLOBAL h = GlobalAlloc(GMEM_MOVEABLE | GMEM_ZEROINIT, 70000UL);
+    char FAR *p = h ? GlobalLock(h) : 0;
+    lg_group("KERNEL.Gross");
+    lg_yes("Alloc", p != 0);
+    if (!p)
+        return;
+    lg_yes("IsBadHugeReadPtr", IsBadHugeReadPtr(p, 70000UL));
+    lg_yes("IsBadHugeWritePtr", IsBadHugeWritePtr(p, 70000UL));
+    lg_yes("IsBadHugeReadPtr.Rest", IsBadHugeReadPtr(p + 0x8000U, 70000UL - 0x8000U));
+    lg_yes("IsBadHugeReadPtr.zuviel", IsBadHugeReadPtr(p, 200000UL));
+    lg_yes("IsBadReadPtr", IsBadReadPtr(p + 0x5000, 100));
+    lg_yes("IsBadWritePtr", IsBadWritePtr(p + 0xF000U, 100));
+    lg_yes("IsBadStringPtr", IsBadStringPtr(p + 0x5000, 100));
+    GlobalUnlock(h);
+    GlobalFree(h);
+}
+
 int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
 {
     lg_open(hi, "R_KRNL");
@@ -1008,6 +1028,7 @@ int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
     t_tdb(hi);
     t_tool(hi);
     t_dbg();
+    t_gross();
     lg_close();
     return 0;
 }

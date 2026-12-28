@@ -335,7 +335,7 @@ Weiterarbeit der 286-Linie an 5.8 (freigegeben: `5.0` bis `5.7`).
   Kalender (`CALENDAR.EXE`, Termine, Wecker, liest und schreibt `.CAL`),
   Makrorecorder (`RECORDER.EXE`, Tasten und Maus aufzeichnen und auf ein
   Tastenkürzel abspielen), Objekt-Manager (`PACKAGER.EXE`, eine Datei oder
-  einen Befehl als Symbol in ein Dokument einfügen, OLE 2),
+  einen Befehl als Symbol in ein Dokument einfügen, OLE 2 und OLE 1),
   Schreibprogramm (`WRITE.EXE`, Schriften, Absätze, Bilder, Kopf-/Fußzeile,
   Drucken, liest und schreibt `.WRI`)
 - Serieller Empfang mit Puffer (6.8, 26.12.2026): COM1–COM4 sammeln über den

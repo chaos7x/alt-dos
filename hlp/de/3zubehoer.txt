@@ -186,7 +186,7 @@ Der Objekt-Manager packt eine Datei oder einen Befehl als Symbol in ein Dokument
 
 Ein Doppelklick auf das Symbol im Dokument öffnet die Datei. Vor dem Start eines Programms kommt eine Rückfrage. Bestätigen Sie nur, wenn Sie wissen, woher das Dokument stammt.
 
-Das Zielprogramm muss OLE 2 können. Das Schreibprogramm und die Kartei können das nicht.
+Das Zielprogramm muss OLE können. Das Schreibprogramm und die Kartei können das nicht.
 
 @thema RECORDER Makrorecorder
 @stichwort Makro; Tasten aufzeichnen; Automatisieren

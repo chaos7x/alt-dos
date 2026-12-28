@@ -44,7 +44,7 @@ static char head[FAPI_PATHLEN + 80], full[FAPI_PATHLEN], tmp[FAPI_PATHLEN];
 static char dev[8] = "PRN", title[64];
 static unsigned char buf[2048];
 
-/* erste Zeile der Schlange nach head; 0 = leer */
+/* erste Zeile der Schlange nach head; 0 = leer (nicht zu lesen: 1) */
 static int first(void)
 {
     unsigned i;
@@ -52,18 +52,18 @@ static int first(void)
     for (i = 0; q[i] && q[i] != '\r' && q[i] != '\n' && i < sizeof(head) - 1; i++)
         head[i] = q[i];
     head[i] = 0;
-    return i != 0;
+    return i != 0 || q_busy;
 }
 
 /* erste Zeile eines Geraets, das nicht angehalten ist, nach head;
-   1 = gefunden, 0 = Schlange leer, 2 = nur angehaltene */
+   1 = gefunden, 0 = Schlange leer, 2 = nur angehaltene oder nicht zu lesen */
 static int pick(void)
 {
     static char d[8];
     unsigned i = 0, k;
     read_q();
     if (!q[0])
-        return 0;
+        return q_busy ? 2 : 0;
     while (q[i]) {
         for (k = 0; q[i + k] && q[i + k] != ' ' && q[i + k] != '\r' && q[i + k] != '\n'; k++)
             if (k < 7)
@@ -98,7 +98,7 @@ static int in_queue(const char *line)
         if (q[i])
             i++;
     }
-    return 0;
+    return q_busy;                      /* im Zweifel weiterdrucken       */
 }
 
 /* Fortschritt fuer den Druck-Manager: "Bytes\r\nZeile", in der 7.x dahinter
@@ -238,8 +238,8 @@ static void worker(void)
             continue;
         }
         DosClose(hd);
-        if (in_queue(line))
-            remove_lines(file, 0);      /* fertig (Spooldatei weg)       */
+        while (in_queue(line) && !remove_lines(file, 0))
+            DosSleep(500);              /* fertig (Spooldatei weg)       */
     }
 }
 
@@ -295,18 +295,22 @@ static int start_worker(void)
 
 static void enqueue(const char *path)
 {
-    unsigned n = read_q(), h;
-    if (n + slen(path) + slen(title) + 10 > QMAX) {
-        puts("Die Druckwarteschlange ist voll.\r\n");
-        return;
-    }
-    h = DosOpen((char *)path);
+    unsigned n, h = DosOpen((char *)path);
     if (FAPI_FAILED(h)) {
         puts(path);
         puts(": Datei nicht gefunden.\r\n");
         return;
     }
     DosClose(h);
+    h = pq_open(qpath, 1);              /* allein, bis der Auftrag steht  */
+    n = load_q(h);
+    if (FAPI_FAILED(h) || n + slen(path) + slen(title) + 10 > QMAX) {
+        if (!FAPI_FAILED(h))
+            DosClose(h);
+        puts(FAPI_FAILED(h) ? "Die Druckwarteschlange l\x84\xE1t sich nicht schreiben.\r\n"
+                            : "Die Druckwarteschlange ist voll.\r\n");
+        return;
+    }
     scopy(q + n, dev, QMAX + 1 - n);
     scat(q + n, " ", QMAX + 1 - n);
     scat(q + n, path, QMAX + 1 - n);
@@ -315,7 +319,7 @@ static void enqueue(const char *path)
         scat(q + n, title, QMAX + 1 - n);
     }
     scat(q + n, "\r\n", QMAX + 1 - n);
-    write_q(slen(q));
+    pq_store(h, q, slen(q));
 }
 
 /* eine Angabe (auch * und ?) einreihen oder entfernen */
