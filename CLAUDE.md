@@ -45,15 +45,16 @@ im selben Commit wie der Code nachziehen; gepusht wird direkt auf `main`.
 09.12.2026 – andere Sitzungen arbeiten parallel, z. B. an Netztreibern),
 vor dem Push noch einmal; gilt ebenso für `5.x`.
 
-## Aktueller Stand: AT-DOS 6.8 fertig (Zweig `6.8`, Release `v6.8`)
+## Aktueller Stand: AT-DOS 6.8.1 fertig (Zweig `6.8`, Release `v6.8.1`)
 
 **6.8 ist fertig** (Entscheidung des Nutzers, 28.12.2026: „Ja, jetzt
-freigeben“): Zweig `6.8` = Stand der Freigabe, **eingefroren**. Seit
-28.12.2026 steht dort **6.8.1 zur Prüfung**: ein Push baut nur die
-Testfassung `test-6.8.1`, `v6.8` bleibt unverändert die neueste, Freigabe
-erst auf Wort des Nutzers. Korrekturen erst auf `main`, dann per
+freigeben“): Zweig `6.8` = Stand der Freigabe, **eingefroren**.
+**6.8.1 ist freigegeben** (Entscheidung des Nutzers, 28.12.2026): ein Push
+auf `6.8` baut das Release `v6.8.1` (neueste) neu, `v6.8` bleibt stehen.
+Korrekturen daher auf `main` sammeln und erst auf Wort des Nutzers als
+6.8.2 mit Testfassung per
 `cherry-pick -x` auf `6.8`. Geprüft nur in 86Box und QEMU, das steht so im
-Release-Text (`docs/releases/6.8.md`).
+Release-Text (`docs/releases/6.8.md`, `6.8.1.md`).
 
 AT-DOS 6.6 ist fertig (Entscheidung des Nutzers, 23.12.2026: „Beide
 freigeben“): Zweig `6.6` = Stand der Freigabe, ein Push dorthin baut per
