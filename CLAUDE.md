@@ -1973,6 +1973,10 @@ in gui/commdlg.c. Fehlerbehebung; auf 5.x weder gelesen noch gebaut.
 unter dem Zeiger (Visual Basic 4.0: „Delete“). Fehlerbehebung; `MP_TRACK`
 gibt es hier genauso. Die Druckwarteschlange (main 648239d1) ist schon
 übernommen (8224498b).
+(302) offen – `SYS /A` (main 0531f0a6): `sys` gehört in `LFNAPPS` (build.sh),
+sonst kommt `SHA256SUM.EXE` als `SHA256~1.EXE` an. Die fehlende Hilfe und
+die DLLs betreffen 5.x nicht (kein Filter `own_ne`, keine ATDOSxx.HLP; am
+Quelltext geprüft).
 
 **Fehlerbehebungen aus 6.8 sind bis (292) = main ed91b7df übernommen**
 (27.12.2026). Was darüber „offen“ heißt, sind neue Funktionen oder Tempo
