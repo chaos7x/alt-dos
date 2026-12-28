@@ -2,7 +2,7 @@
 /*
  * ATTRIB.EXE - Dateiattribute anzeigen und aendern, wie MS-DOS:
  *
- *   ATTRIB [+R|-R] [+A|-A] [+S|-S] [+H|-H] [[Laufwerk:][Pfad]Datei] [/S]
+ *   ATTRIB [+R|-R] [+A|-A] [+S|-S] [+H|-H] [[Laufwerk:][Pfad]Datei] [/S] [/D]
  */
 #include "fapi.h"
 #include "util.h"
@@ -72,12 +72,15 @@ void main(void)
                 clr_m |= m;
         } else if (a[0] == '/' && up(a[1]) == 'S') {
             recurse = 1;
+        } else if (a[0] == '/' && up(a[1]) == 'D') {
+            show_dir = 1;               /* Verzeichnisse mit auflisten    */
         } else if (a[0] == '/' && a[1] == '?') {
             puts("Zeigt oder \x84ndert Dateiattribute.\r\n\r\n"
-                 "ATTRIB [+R|-R] [+A|-A] [+S|-S] [+H|-H] [[Laufwerk:][Pfad]Datei] [/S]\r\n\r\n"
+                 "ATTRIB [+R|-R] [+A|-A] [+S|-S] [+H|-H] [[Laufwerk:][Pfad]Datei] [/S] [/D]\r\n\r\n"
                  "  +  Attribut setzen     -  Attribut l\x94schen\r\n"
                  "  R  Schreibgesch\x81tzt   A  Archiv   S  System   H  Versteckt\r\n"
-                 "  /S auch in allen Unterverzeichnissen\r\n");
+                 "  /S auch in allen Unterverzeichnissen\r\n"
+                 "  /D auch Verzeichnisse auflisten\r\n");
             return;
         } else {
             word(a, spec, sizeof(spec));
