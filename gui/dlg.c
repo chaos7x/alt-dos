@@ -2739,3 +2739,16 @@ LONG WPROC listbox_proc(HWND h, WORD m, WORD wp, DWORD lp)
     }
     return DefWindowProc(h, m, wp, lp);
 }
+/* Programm hart beendet: Platz als Dialog bzw. Liste frei */
+void dlg_gone(HWND h)
+{
+    struct dlg *d = dptr_(h);
+    struct lb FAR *l = lbp(h);
+    if (d)
+        dlg_sf[d - dt] = 0, d->h = 0;
+    if (l) {
+        if (l->seg)
+            seg_del(l->seg);
+        l->seg = 0, l->h = 0;
+    }
+}

@@ -204,6 +204,10 @@ gibt er selbst):
   DPMI 000Dh, dazu im Kernel: Schloss ein Programm eine von
   mehreren `DosDup`-Kopien eines Pipe-Endes, galt das ganze Ende als zu.
   Programmpfade mit `/` meldete `GetModuleFileName` ungewandelt.
+  **Kernel-Panik** durch ein DPMI-Programm, das mit einem freigegebenen
+  Selektor weiterläuft (CodeView 4, `docs/DOSBOX.md`). Plätze von MDI-
+  Clients, Dialogen, Listen und Textfeldern blieben nach einem harten
+  Programmende belegt.
   Nur 6.8: „Build“ in der Oberfläche (`docs/WIN32S.md` „Pipes und
   Textprogramme“).
 - WordStar 7.0D für DOS und WordStar für Windows 2.0 (27.12.2026,

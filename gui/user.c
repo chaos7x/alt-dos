@@ -1612,9 +1612,17 @@ void user_task_end(int t)
     short i;
     for (i = 0; i < ww_top; i++)
         if (ww[i].used && ww[i].task == t) {
+            HWND h = HW(i);
             if (ww[i].visible)
                 expose(&ww[i].wr);
+            mdi_gone(h);                /* ohne WM_DESTROY: was sonst die */
+            dlg_gone(h);                /* Fensterprozedur freigibt       */
+            cb_gone(h);
+            ed_gone(h);
+            w_settext(&ww[i], 0);
+            prop_drop(h);
             ww[i].used = 0, cw_gen++;
+            dc_own_drop(h);
         }
     for (i = 0; i < cl_n; i++)
         if (cl[i].used && !cl[i].internal && task_of_inst(cl[i].hinst) == t)

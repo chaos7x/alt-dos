@@ -684,3 +684,10 @@ LONG WPROC combo_proc(HWND h, WORD m, WORD wp, DWORD lp)
     }
     return DefWindowProc(h, m, wp, lp);
 }
+/* Programm hart beendet */
+void cb_gone(HWND h)
+{
+    struct cb FAR *c = cbp(h);
+    if (c)
+        c->h = 0;
+}

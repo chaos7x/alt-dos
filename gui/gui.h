@@ -522,6 +522,12 @@ void dc_cls_drop(WORD cc);
 int  dlg_w32far(HWND h, int t);     /* Dialog eines anderen Win32-Programms */
 int  w32_task(int t);               /* krnl.c                               */
 void dc_own_drop(HWND h);
+/* Plaetze der eingebauten Fensterarten freigeben, wenn das Programm ohne
+   WM_DESTROY endet (user_task_end) */
+void mdi_gone(HWND h);
+void dlg_gone(HWND h);
+void ed_gone(HWND h);
+void cb_gone(HWND h);
 
 /* ---- MDI (mdi.c) ---- */
 LONG WPROC mdi_client_proc(HWND h, WORD m, WORD wp, DWORD lp);

@@ -6421,6 +6421,18 @@ Schrägstrichen (`GUI C:/MSVC/BIN/MSVC.EXE`, WinExec) wird auf `\` umgesetzt.
 `GetModuleFileName` meldete ihn sonst mit `/`, und die Workbench fand ihr
 eigenes Verzeichnis nicht (Include-Dateien fehlten beim Übersetzen).
 
+**Debugger** (28.12.2026): Haltepunkte, Einzelschritt, Aufrufliste, lokale
+Variablen, Register und „Stop Debugging“ gehen. Behoben: Endete ein Programm
+hart (Stop Debugging, Task-Manager, Absturz), blieben die Plätze seiner
+MDI-Clients, Dialoge, Listen, Kombinations- und Textfelder belegt; weil
+Fenstergriffe wieder vergeben werden, meldete WM_MDIGETACTIVE dem nächsten
+Programm ein fremdes Kind (Assertion der MFC). `user_task_end` ruft jetzt
+`mdi_gone`, `dlg_gone`, `cb_gone` und `ed_gone`; neue eingebaute
+Fensterarten mit eigener Tabelle dort ergänzen. CodeView für DOS (CV.EXE)
+läuft in der Box (`docs/DOSBOX.md` „DOSXNT“). **CodeView für Windows
+(CVW.EXE) geht nicht**: Es verlangt den VxD CVW1.386, fremde VxDs lädt
+AT-DOS nicht.
+
 Geprüft in QEMU, Win16-Testreihe 0 ungeklärt (16 Farben). Mit 256 Farben
 weichen nur `R_GDI` und ein Bild in `R_MF` ab (Sollwerte für 16 Farben)
 und `R_MSG` um WM_QUERYNEWPALETTE; `R_PAL8` 0 ungeklärt. Kein Fehler von
