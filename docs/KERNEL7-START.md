@@ -106,6 +106,8 @@ Befehlszeile. Neues nur hinten.
 | `drivers/vnet.c`, `rtl8139.c`, `e100.c` | Netzkarten: VirtIO, Realtek RTL8139, Intel PRO/100 |
 | `../drivers/chip/` | Kartenkerne, gemeinsam mit 5.x und 6.x |
 | `fapi/` | FAPI32: `fapi32.h` und die Bibliothek `libfapi32.a` |
+| `gui/`, `mkres.py` | Fenster für Programme der FAPI32 (`Gui...` wie in der 6.x), Bibliothek `libgui32.a` |
+| `winfile/` | Datei-Manager von Microsoft (MIT) |
 | `fmt/` | `FORMAT.EXE` mit dem Formatierkern für FAT (`mkfat.c`); `host.c` macht daraus ein Programm für den Baurechner |
 | `chk/` | Prüfkern für FAT mit `CHKDSK.EXE` und `AUTOCHK.EXE`; `host.c` macht daraus ein Programm für den Baurechner |
 | `config.c`, `CONFIG.SYS`, `AUTOEXEC.CMD` | CONFIG.SYS lesen, AUTOCHK starten (danach freigegeben); Startdateien des Plattenabbilds |
@@ -1087,27 +1089,29 @@ CMD selbst ausführt, brauchen `CMD /C` davor.
 Auftrag des Nutzers, 27.12.2026. Beide liegen in der Hauptgruppe und laufen auch
 allein (`WINFILE [VERZEICHNIS]`, `NOTEPAD [DATEI]`).
 
-**`WINFILE.EXE`**: oben die Laufwerke, links der Baum, rechts der Inhalt, als
-Namen in Spalten oder mit allen Angaben.
+**`WINFILE.EXE`** ist der Datei-Manager von Microsoft (Auftrag des Nutzers,
+27.12.2026: „den winfile von ms auf fapi bauen“), aus dem MIT-Quelltext von Windows
+NT 4.0, deutsch und als Programm der FAPI32, ohne Win32. Herkunft, Änderungen und was
+fehlt: `kernel7/winfile/README.md`. Er ersetzt die eigene Fassung vom selben Tag.
 
 | Bedienung | |
 |---|---|
+| Doppelklick auf ein Laufwerk, Fenster/Neues Fenster | mehrere Verzeichnisse in einem Programm, nebeneinander, überlappend oder als Symbol |
 | Doppelklick, Eingabe | Verzeichnis öffnen, Programm starten, alles andere im Editor |
-| Ziehen auf ein Verzeichnis oder Laufwerk | verschieben auf demselben Laufwerk, sonst kopieren; `Strg` kopiert, `Umschalt` verschiebt immer |
-| `F7`, `F8`, `Entf`, `F2`, `Alt+Eingabe` | verschieben, kopieren, löschen, umbenennen, Eigenschaften |
-| `Strg`- und `Umschalt`-Klick, Leertaste, `Strg+A` | mehrere auswählen |
-| `+`, `-`, `*`, Pfeile im Baum | Zweige ein- und ausblenden |
-| `Tab`, `F5`, Rücktaste, Buchstabe | andere Seite, neu lesen, eine Ebene höher, zum nächsten Namen |
-| Neues Fenster | ein zweiter Datei-Manager, jeder zeigt ein Verzeichnis |
+| Ziehen auf Verzeichnis, Laufwerk oder ein anderes Fenster | verschieben auf demselben Laufwerk, sonst kopieren; `Strg` kopiert, `Umschalt` verschiebt immer |
+| `F7`, `F8`, `Entf`, `Alt+Eingabe` | verschieben, kopieren, löschen, Eigenschaften; umbenennen im Menü Datei |
+| `F9` | Datei in die Zwischenablage |
+| `Strg`- und `Umschalt`-Klick, Datei/Dateien auswählen | mehrere auswählen |
+| `+`, `-`, `*`, `Strg+*` im Baum | Zweige ein- und ausblenden |
+| `Tab`, `F5` | andere Seite, neu lesen |
+| Datei/Suchen | findet Dateien in allen Verzeichnissen darunter, das Ergebnis ist ein Fenster wie die anderen |
+| Datenträger | bezeichnen, formatieren (`FORMAT` in einem Textfenster) |
 
+- Gelesen, gesucht und kopiert wird in eigenen Threads: Das Programm bleibt
+  bedienbar, während eine Diskette anläuft. „Abbrechen“ wirkt nach der laufenden Datei.
 - **Ersetzt wird erst, wenn die Kopie fertig ist:** Sie entsteht unter anderem Namen
-  und tritt dann an die Stelle der alten Datei. Vorher wird gefragt, ebenso vor dem
-  Löschen geschützter Dateien.
-- **Beim Verschieben auf ein anderes Laufwerk** fällt jede Datei erst weg, wenn ihre
-  Kopie steht. Datum und Attribute gehen mit.
-- Dauert etwas länger als eine halbe Sekunde, erscheint ein Fenster mit Abbrechen.
-  Ein Fehler nennt den Grund und fragt, ob es mit dem Rest weitergehen soll.
-- Ansicht, Sortierung und Teiler stehen in `C:\DOS\WINFILE.INI`.
+  und tritt dann an die Stelle der alten Datei.
+- Fenster, Ansicht, Schrift und Leisten stehen in `C:\DOS\WINFILE.INI`.
 
 **`NOTEPAD.EXE`**: Texte bis 1 MB. Den Zeichensatz (DOS, Windows, UTF-8) und die
 Zeilenenden erkennt er beim Öffnen und behält sie beim Speichern bei. Steht etwas
@@ -1116,19 +1120,42 @@ verlorengeht. `Strg+Z/X/C/V`, Suchen mit `Strg+F` und `F3`, Uhrzeit mit `F5`,
 rechte Maustaste. Gespeichert wird erst neu, dann getauscht.
 
 Programme finden und starten beide Manager mit derselben Datei (`prog/run.c`);
-`WINFILE` und `NOTEPAD` sind Programme der FAPI32 mit Fenstern aus `prog/ui.c`.
+`NOTEPAD` ist ein Programm der FAPI32 mit Fenstern aus `prog/ui.c`.
 
-**Kosten:** je 80 KB, eine große Datei oder ein großes Verzeichnis kommt dazu. Vom
-Tastendruck bis zum fertigen Bild, 86Box, 1024×768 mit 16 Bit:
+**Kosten:** Der Editor braucht 80 KB, eine große Datei kommt dazu. Der Datei-Manager
+braucht 368 KB (196 KB Code, 68 KB Daten, 104 KB für Fenster, Texte und Threads),
+die eigene Fassung kam mit 80 KB aus; das ist der Preis des Originals. Er läuft mit
+4 MB. 44 Dateien mit zusammen 1 MB kopiert er in 86Box auf dem 486DX/33 in weniger
+als drei Sekunden. Vom Tastendruck bis zum fertigen Bild, 86Box, 1024×768 mit 16 Bit:
 
 | | 486DX/33, Millennium | Pentium II/233, Millennium II |
 |---|---|---|
-| Datei-Manager: Seite blättern | 0,08 s | 0,04 s |
 | Editor: Buchstabe | 0,04 s | 0,02 s |
 | Editor: einfügen | 0,08 s | 0,06 s |
 
-**Grenzen:** keine Suche nach Dateien, kein Formatieren und Bezeichnen aus dem Menü,
-keine festen Zuordnungen von Endungen, kein Umbruch und kein Drucken im Editor.
+**Grenzen:** keine festen Zuordnungen von Endungen, kein Umbruch und kein Drucken
+im Editor.
+
+## Fenster für Programme der FAPI32
+
+`kernel7/gui/` (27.12.2026) gibt Programmen der 7.x dieselben Aufrufe `Gui...` wie die
+Oberfläche der 6.x (`apps/atgui.h`, `docs/GUI-REFERENZ.md`): Fenster, Menüs, Dialoge,
+Schaltflächen, Textfelder, Listen, Auswahlfelder, Bildlaufleisten und Fenster im
+Fenster. So können die Programme der Oberfläche der 6.x folgen, ohne neu geschrieben
+zu werden. Benutzt wird es über `gui/atgui.h` und `libgui32.a`.
+
+- **Alles liegt im Programm selbst.** Der Anzeigedienst kennt nur das Hauptfenster
+  und die Dialoge; was darin liegt, verwaltet die Bibliothek. Für kein Fenster gibt es
+  ein Bild im Speicher, neu gezeichnet wird nur, was sich geändert hat.
+- **Threads:** Von den Threads eines Programms arbeitet immer nur einer an den
+  Fenstern. Wer länger rechnet oder auf eine Platte wartet, gibt mit `GuiLeave` und
+  `GuiEnter` ab. Wer nach `GuiLeave` fragt, wer er ist (`GuiSelf`), bekommt die
+  Kennung eines anderen; vorher merken.
+- **Texte, Menüs, Dialoge und Symbole** macht `mkres.py` aus einer Textdatei
+  (Beispiel `winfile/wfres.rc`).
+- **Nicht dabei:** Umkehren von Bildpunkten (`InvertRect`, Rahmen mit XOR), andere
+  Mauszeiger als der Pfeil, mehr als drei Schriften, Drucken.
+- `CTLTEST` zeigt alle Bedienelemente und dient der Prüfung.
 
 ## Kosten
 
@@ -1557,6 +1584,16 @@ Programme und den Programm-Manager: neu gezeichnet immer dasselbe Bild. 86Box: 4
 Millennium und Pentium II mit Millennium II, beide Programme, Aussehen, Ausschalten. Dabei
 gefunden: Feste Fenster ließen sich im neuen Aussehen nicht am Titel ziehen
 (gelesen wurde hinter einer Tabelle). Nicht geprüft: echte Hardware.
+
+Datei-Manager von Microsoft und Fensterschnittstelle (28.12.2026): `filetest.py`
+bedient jetzt das Original und vergleicht danach die Platte wie zuvor, `guitest.py`
+prüft dazu `CTLTEST`. QEMU mit 4, 8 und 32 MB, 486 und UEFI, beide Aussehen, dazu
+Formatieren einer Diskette, Lesen einer CD, 75 MB kopieren und abbrechen, sechs Läufe
+mit zusammen über 700 zufälligen Klicks und Tasten. 86Box: 486 mit Millennium und
+Pentium II mit Millennium II, 44 Dateien kopiert und verglichen. Dabei gefunden: Ein
+Dialog, den ein anderer Thread schloss, wartete auf die nächste Mausbewegung, und das
+Kopieren hielt die Fenster fest, sobald ein zweiter Thread lief. Nicht geprüft: echte
+Hardware.
 
 ## Nächste Schritte (Vorschlag)
 

@@ -486,11 +486,25 @@ void lib_find_end(void)
     f_h = -1;
 }
 
+static void entry(struct fapi_dirent *e, const struct nk_dirent *d)
+{
+    unsigned k, t;
+    lib_cp437(e->name, sizeof e->name, d->name, d->name_len);
+    for (k = 0; e->name[k]; k++)        /* fehlt in CP437: wie 6.x; '?' */
+        if (e->name[k] == '?')          /* waere ein Platzhalter */
+            e->name[k] = '_';
+    e->attr = (unsigned char)d->i.attr;
+    e->size = d->i.size_lo;
+    t = lib_fat(d->i.mtime);
+    e->date = (unsigned short)(t >> 16);
+    e->time = (unsigned short)t;
+}
+
 unsigned DosFindEntry(struct fapi_dirent *e, unsigned nr, const char *dir)
 {
     static struct nk_dirent d;
     static char name[NK_PATHMAX];
-    unsigned n, k, t;
+    unsigned n, k;
     char *p = lib_path(dir && *dir ? dir : ".", 0, &n);
     int32_t r;
 
@@ -518,17 +532,54 @@ unsigned DosFindEntry(struct fapi_dirent *e, unsigned nr, const char *dir)
                    r == NK_E_HANDLE ? FAPI_ERR_NOPATH : lib_err(r);
         }
     } while (f_next++ < nr);
-    lib_cp437(e->name, sizeof e->name, d.name, d.name_len);
-    for (k = 0; e->name[k]; k++)        /* fehlt in CP437: wie 6.x; '?' */
-        if (e->name[k] == '?')          /* waere ein Platzhalter */
-            e->name[k] = '_';
-    e->attr = (unsigned char)d.i.attr;
-    e->size = d.i.size_lo;
-    t = lib_fat(d.i.mtime);
-    e->date = (unsigned short)(t >> 16);
-    e->time = (unsigned short)t;
+    entry(e, &d);
     return 0;
 }
+
+/* Dasselbe mit eigenem Handle, fuer mehrere Verzeichnisse zugleich. Solange es
+ * offen ist, laesst sich das Verzeichnis nicht loeschen oder umbenennen. */
+unsigned DosFindFirst(const char *dir, unsigned *h, struct fapi_dirent *e)
+{
+    unsigned n, r;
+    char *p = lib_path(dir && *dir ? dir : ".", 0, &n);
+    int32_t f;
+    if (!p)
+        return n;
+    f = nk3(NK_OPEN, p, n, 0);
+    if (f < 0)
+        return f == NK_E_NOTFOUND ? FAPI_ERR_NOPATH : file_err(f);
+    r = DosFindNext((unsigned)f, e);
+    if (r)
+        nk1(NK_CLOSE, f);
+    else
+        *h = (unsigned)f;
+    return r;
+}
+unsigned DosFindNext(unsigned h, struct fapi_dirent *e)
+{
+    struct nk_dirent d;
+    int32_t r = nk2(NK_READDIR, h, &d);
+    if (r)
+        return r == NK_E_NOTFOUND ? FAPI_ERR_NOMORE :
+               r == NK_E_HANDLE ? FAPI_ERR_NOPATH : lib_err(r);
+    entry(e, &d);
+    return 0;
+}
+/* Angaben zu einem Pfad, wie DosFindNext; name bleibt leer */
+unsigned DosQPathInfo(const char *name, struct fapi_dirent *e)
+{
+    struct nk_dirent d;
+    unsigned n, r;
+    char *p;
+    r = info(name, &p, &n, &d.i);
+    if (r)
+        return r;
+    d.name[0] = 0;
+    d.name_len = 0;
+    entry(e, &d);
+    return 0;
+}
+unsigned DosFindClose(unsigned h) { return lib_err(nk1(NK_CLOSE, h)); }
 
 unsigned DosChDir(const char *name)
 {

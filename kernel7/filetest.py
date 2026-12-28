@@ -58,7 +58,7 @@ def liste(was):
     v.beiseite()
     b = bild(was)
     for x, y in b.suche(was):
-        if x > 240:
+        if x > 295:
             return x + 8, y + 8
     ok(0, f'"{was}" fehlt in der Liste')
     return 300, 300
@@ -69,8 +69,8 @@ def baum(was):
     return x + 8, y + 8
 
 
-def weg(was, fett=None):
-    for _ in range(25):
+def weg(was, fett=None, sek=5):
+    for _ in range(sek * 5):
         b = Bild(v)
         if not (b.finde(was, 1, TITEL) if fett else b.finde(was)):
             return b
@@ -91,7 +91,7 @@ def neu_gleich(was):
 
 
 def pfad(p):
-    return bild(f'Datei-Manager - {p} [AT-DOS7]', 1)
+    return bild(f'{p}*.* - [AT-DOS7]', 1)
 
 
 v.cmd('start cmd', '>')
@@ -109,7 +109,7 @@ neu_gleich('Stamm')
 # mit der Maus hinein, "Alle Angaben", mit den Tasten im Baum
 v.klick(*liste('T'), 2)
 v.beiseite()
-b = pfad('C:\\T')
+b = pfad('C:\\T\\')
 ok(all(b.finde(x) for x in ('BAUM', 'ZIEL', 'GROSS.BIN', 'FEST.TXT')), 'Inhalt von T')
 v.keys('alt-a', 'a')
 b = bild('1.048.576')
@@ -122,15 +122,15 @@ bild('Kopieren', 1)
 v.type('ziel\\kopie.bin')
 v.keys('ret')
 weg('Kopieren', 1)
-b = pfad('C:\\T')
+b = pfad('C:\\T\\')
 v.klick(*liste('ALT.TXT'))
 v.keys('f8')
 bild('Kopieren', 1)
 v.type('ziel')
 v.keys('ret')
-bild('Diese Datei gibt es dort schon. Ersetzen?')
+bild('Ersetzen bestätigen', 1)
 v.keys('ret')
-weg('Ersetzen?')
+weg('Ersetzen bestätigen', 1)
 
 # einen Baum mit der Maus in ein anderes Verzeichnis ziehen, mit Strg: Kopie
 b = weg('Kopieren', 1)
@@ -140,23 +140,28 @@ v.klick(*a, warte=.6)
 v.s.sendall(b'sendkey ctrl 1500\n')
 v.ziehe(*a, *z)
 time.sleep(1.2)
-b = bild('kopieren nach')
+bild('Mausaktion bestätigen', 1)
 v.keys('ret')
-weg('kopieren nach')
+weg('Mausaktion bestätigen', 1)
 time.sleep(1)
+weg('Kopieren', 1)
 neu_gleich('Kopierter Baum')
 
 # geschuetzte Datei loeschen: erst nein, dann ja
-b = pfad('C:\\T')
-for k in 'n', 'ret':
+b = pfad('C:\\T\\')
+for k in 'n', 'j':
     v.klick(*liste('FEST.TXT'))
     v.keys('delete')
-    bild('Diese Datei löschen?')
+    bild('Löschen', 1)
     v.keys('ret')
-    bild('Diese Datei ist geschützt. Trotzdem löschen?')
+    bild('Das ist eine System-, versteckte oder schreibgeschützte Datei.')
     v.beiseite()
     v.keys(k)
-    b = weg('Diese Datei ist geschützt. Trotzdem löschen?')
+    b = weg('Löschen bestätigen', 1)
+    if k == 'n':
+        bild('Nicht vollständig ausgeführt', 1)
+        v.keys('ret')
+    b = weg('Löschen', 1)
     time.sleep(.5)
     b = Bild(v)
     ok(bool(b.finde('FEST.TXT')) == (k == 'n'), f'geschuetzte Datei, {k}')
@@ -164,12 +169,12 @@ for k in 'n', 'ret':
 # umbenennen, anlegen, verschieben, einen Baum loeschen
 v.klick(*liste('ALT.TXT'))
 v.beiseite()
-v.keys('f2')
+v.keys('alt-d', 'u')
 bild('Umbenennen', 1)
 v.type('Umgetauft.txt')
 v.keys('ret')
 bild('Umgetauft.txt')
-v.keys('alt-d', 'r')
+v.keys('alt-d', 'e')
 bild('Verzeichnis erstellen', 1)
 v.type('Neu')
 v.keys('ret')
@@ -183,9 +188,13 @@ b = weg('Umgetauft.txt')
 b = weg('Verschieben', 1)
 v.klick(*liste('BAUM'))
 v.keys('delete')
-bild('Das Verzeichnis mit allem, was darin ist, löschen?')
+bild('Löschen', 1)
 v.keys('ret')
-weg('BAUM')
+bild('Verzeichnis löschen:')            # beides fuer alle
+v.keys('a')
+bild('Datei löschen:')
+v.keys('a')
+weg('BAUM', sek=15)
 neu_gleich('nach dem Loeschen')
 
 # Eigenschaften: versteckt, dann ist es weg
@@ -215,13 +224,9 @@ v.keys('alt-f4')
 bild('Speichern?')
 v.keys('ret')
 weg('Editor - UTF.TXT', 1)
-v.keys('alt-d', 'n')
-time.sleep(1)
-v.keys('alt-f4')
-time.sleep(.5)
 
 # die Zwischenablage ueberlebt das Programm; Laufwerksleiste
-b = pfad('C:\\T')
+b = pfad('C:\\T\\')
 v.keys('alt-d', 'a')
 bild('Ausführen', 1)
 v.type('notepad')
