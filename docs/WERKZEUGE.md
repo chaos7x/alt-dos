@@ -162,6 +162,11 @@ CLAUDE.md nur noch mit Regeln und Verweisen). Text unverändert.
   (offen gehalten -> DosCreate meldet INUSE); prüft vor jedem 2-KB-Stück,
   ob seine Zeile noch vorne steht (/T, /C). util `same()` vergleicht nur
   das erste Wort – für ganze Zeilen eigener Vergleich.
+  Mehrere Programme zugleich (28.12.2026, main 648239d1): Wer die Schlange
+  ändert, öffnet sie allein (`pq_open` in `apps/printq.h`) und liest und
+  schreibt mit demselben Handle; die anderen warten, statt sie bei
+  `FAPI_ERR_INUSE` für leer zu halten (vorher brach ein laufender Druck
+  ab, Aufträge gingen verloren). In QEMU geprüft.
   Drucker nicht bereit (aus, Papierende): bis 14.12.2026 begann der
   Hintergrund-Task nach 5 s den ganzen Auftrag von vorn – schon
   Gedrucktes kam doppelt. Jetzt schickt er nach 5 s nur den Rest des

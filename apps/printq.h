@@ -64,31 +64,59 @@ static void pq_init(void)
     pq_sysfile(spdir, "SPOOL\\");
 }
 
-static unsigned read_q(void)
+/* Schreibt gerade ein anderes Programm an der Datei (FAPI_ERR_INUSE), kurz
+   warten: sonst saehe die Schlange leer aus, der laufende Druck braeche ab
+   oder ein Auftrag ginge verloren. wr: allein oeffnen, anlegen, wenn sie
+   fehlt - Lesen und Schreiben mit demselben Handle, dazwischen kommt keiner */
+static unsigned pq_open(const char *path, int wr)
 {
-    unsigned h = DosOpen(qpath), n = 0;
+    unsigned h, i;
+    for (i = 0; ; i++) {
+        h = wr ? DosAppend(path) : DosOpen(path);
+        if (h != FAPI_ERR_INUSE || i == 250)
+            return h;
+        DosSleep(20);
+    }
+}
+
+/* Inhalt ersetzen, schliessen */
+static void pq_store(unsigned h, const char *b, unsigned n)
+{
+    static unsigned long pos;
+    pos = 0;
+    DosSeek(h, &pos);
+    if (n)
+        DosWrite(h, b, n);
+    pos = n;
+    DosNewSize(h, &pos);
+    DosClose(h);
+}
+
+static char q_busy;                     /* Schlange war nicht zu lesen    */
+
+/* Schlange aus dem offenen Handle nach q */
+static unsigned load_q(unsigned h)
+{
+    unsigned n = 0;
+    static unsigned long pos;
+    q_busy = h == FAPI_ERR_INUSE;
     if (!FAPI_FAILED(h)) {
+        pos = 0;
+        DosSeek(h, &pos);
         n = DosRead(h, q, QMAX);
         if (FAPI_FAILED(n))
             n = 0;
-        DosClose(h);
     }
     q[n] = 0;
     return n;
 }
 
-static void write_q(unsigned n)
+static unsigned read_q(void)
 {
-    unsigned h;
-    if (!n) {
-        DosDelete(qpath);
-        return;
-    }
-    h = DosCreate(qpath);
-    if (!FAPI_FAILED(h)) {
-        DosWrite(h, q, n);
+    unsigned h = pq_open(qpath, 0), n = load_q(h);
+    if (!FAPI_FAILED(h))
         DosClose(h);
-    }
+    return n;
 }
 
 /* Zeile zerlegen: Geraet (bis 7 Zeichen), Pfad, Titel (ohne Zeilenende) */
@@ -127,7 +155,7 @@ static int pq_spooled(const char *file)
 /* Geraet angehalten? */
 static int pq_held(const char *dev)
 {
-    unsigned h = DosOpen(hpath), n = 0, i, k;
+    unsigned h = pq_open(hpath, 0), n = 0, i, k;
     if (!FAPI_FAILED(h)) {
         n = DosRead(h, pq_hld, sizeof(pq_hld) - 1);
         if (FAPI_FAILED(n))
@@ -176,15 +204,9 @@ static void pq_hold(const char *dev, int on)
         for (k = 0; dev[k] && o < sizeof(nb) - 2; k++)
             nb[o++] = up(dev[k]);
     nb[o] = 0;
-    if (!o) {
-        DosDelete(hpath);
-        return;
-    }
-    h = DosCreate(hpath);
-    if (!FAPI_FAILED(h)) {
-        DosWrite(h, nb, o);
-        DosClose(h);
-    }
+    h = pq_open(hpath, 1);
+    if (!FAPI_FAILED(h))
+        pq_store(h, nb, o);
 }
 
 /* Zeilen mit diesem Pfad (gross geschrieben) entfernen, all: alle;
@@ -193,9 +215,11 @@ static void pq_hold(const char *dev, int on)
 static unsigned remove_lines(const char *path, int all)
 {
     static char dv[8], fl[FAPI_PATHLEN];
-    unsigned i = 0, o = 0, s, n = 0, k;
+    unsigned i = 0, o = 0, s, n = 0, k, h = pq_open(qpath, 1);
     char *l;
-    read_q();
+    load_q(h);
+    if (FAPI_FAILED(h))
+        return 0;
     while (q[i]) {
         s = i;
         while (q[i] && q[i] != '\n')
@@ -221,7 +245,7 @@ static unsigned remove_lines(const char *path, int all)
             q[o++] = q[s++];
     }
     q[o] = 0;
-    write_q(o);
+    pq_store(h, q, o);
     return n;
 }
 
