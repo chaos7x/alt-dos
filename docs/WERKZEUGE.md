@@ -887,7 +887,9 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   nur bis zum 386 unterscheidet; das PCI-BIOS der Box (`pci_svc`) meldete
   „kein PCI“, wenn auf Platz 0 nichts steckt – beim SiS 85C496 sitzt die
   Host-Brücke auf Platz 5. 86Box: `486sp3c` mit Matrox Millennium II,
-  `asus386` (bleibt 80386, kein PCI); QEMU: Pentium III.
+  `asus386` (bleibt 80386, kein PCI); QEMU: Pentium III. Den Koprozessor
+  sucht MSD dort mit FNINIT/FNSTSW, wenn INT 11h keinen nennt (AMI-BIOS
+  des `asus386`; geprüft dort mit und ohne 387).
   UNDELETE (in QEMU geprüft): Verteiler `task_undel.c` -> `UFAT X:
   /UNDELETE \Pfad\Muster [/LIST] [/ALL]` (`apps/ufat_undel.c`), ohne
   Löschschutz wie MS-DOS 5: Startcluster frei -> Startcluster + nächste

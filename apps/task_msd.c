@@ -431,6 +431,14 @@ static short is486(void)
 }
 #endif
 
+/* 1 = Koprozessor antwortet (FNINIT/FNSTSW wie die Programme der Zeit):
+   manches BIOS (AMI 386, 1991) traegt ihn nicht in INT 11h ein */
+static unsigned fpu_sw;
+short b_fpu(void);
+#pragma aux b_fpu = "mov word ptr fpu_sw,5A5Ah" "db 0DBh,0E3h" \
+    "db 0DDh,3Eh" "dw offset fpu_sw" "mov ax,fpu_sw" "or al,al" \
+    "mov ax,0" "jnz f1" "inc ax" "f1:" __value [__ax] __modify [];
+
 static unsigned sysinfo(void)
 {
     unsigned rc = DosSysInfo(&si);
@@ -439,6 +447,8 @@ static unsigned sysinfo(void)
 #ifdef CPU386
     if (si.cpu == 3 && is486())
         si.cpu = 4;
+    if (!si.fpu && b_fpu())
+        si.fpu = 2;
 #endif
     pci_ok = 0;
     rom_str(0xF000, 0xFFFF, si.bios_name, sizeof(si.bios_name));
