@@ -310,6 +310,17 @@ static void attrs(unsigned a, unsigned long size, unsigned date, unsigned time)
     p32(t);
 }
 
+/* wie is_dir, aber "nicht bereit" (A: ohne Diskette, CD-Laufwerk leer) ist
+   kein Verzeichnis */
+static int isdir(const char *p)
+{
+    static struct fapi_dirent e;
+    unsigned r = DosFindEntry(&e, 0, p);
+    if (!FAPI_FAILED(r))
+        return 1;
+    return r == FAPI_ERROR && is_dir(p);
+}
+
 /* Angaben zu p nach de; 0 = da. Dateien ueber ein Handle, das spart die
    Suche im Verzeichnis */
 static int look(char *p, int link)
@@ -323,7 +334,7 @@ static int look(char *p, int link)
     de.size = 0;
     if (!p[0] || !p[3]) {
         de.attr = 0x10;
-        return p[0] && FAPI_FAILED(DosFindEntry(&de, 0, p)) && !is_dir(p) ? -1 :
+        return p[0] && !isdir(p) ? -1 :
                (de.attr = 0x10, de.size = 0, de.date = 0, 0);
     }
     if (!link) {
@@ -345,13 +356,13 @@ static int look(char *p, int link)
     n = (unsigned)(b - dir);
     b = p + n;
     dir[n > 3 ? n - 1 : n] = 0;
-    for (n = 0; DosFindEntry(&de, n, dir) != FAPI_ERROR; n++)
+    for (n = 0; !FAPI_FAILED(DosFindEntry(&de, n, dir)); n++)
         if (!(de.attr & 8) && same(de.name, b))
             return 0;
     de.attr = 0x10;                     /* 8.3-Name eines langen Namens   */
     de.size = 0;
     de.date = 0;
-    return is_dir(p) ? 0 : -1;
+    return isdir(p) ? 0 : -1;
 }
 
 static int is_file(char *p)
@@ -408,8 +419,14 @@ static unsigned closeh(struct sh *s)
 {
     static struct fapi_finfo fi;
     unsigned r = S_OK;
-    if (s->used == 1 && DosClose(s->h))
-        r = S_FAIL;                     /* z. B. Platte voll              */
+    if (s->used == 1) {
+        /* der Kernel schreibt verzoegert: "ok" erst, wenn alles auf der
+           Platte ist - die Gegenseite loescht danach vielleicht ihre Datei */
+        if (s->wr && FAPI_FAILED(DosBufReset(s->h)))
+            r = S_FAIL;
+        if (DosClose(s->h))
+            r = S_FAIL;                 /* z. B. Platte voll              */
+    }
     if (s->used == 1 && s->tset) {
         fi.mask = 2;
         fi.date = s->date;
@@ -546,7 +563,7 @@ static int do_stat(unsigned long id, int link)
     if (bad || path(p, n, pa) || look(pa, link))
         return status(id, S_NOFILE);
     begin(P_ATTRS, id);
-    if (de.attr & DIRA_LINK && is_dir(pa))
+    if (de.attr & DIRA_LINK && isdir(pa))
         de.attr |= 0x10;                /* Link auf ein Verzeichnis       */
     attrs(de.attr, de.size, de.date, de.time);
     return flush();
@@ -694,14 +711,14 @@ static int do_readdir(unsigned long id)
             n++;
             continue;
         }
-        if (DosFindEntry(&de, s->n, pa) == FAPI_ERROR)
+        if (FAPI_FAILED(DosFindEntry(&de, s->n, pa)))
             break;
         s->n++;
         if (de.attr & 8)
             continue;
         if (de.attr & DIRA_LINK) {
             join(pb, pa, de.name, sizeof(pb));
-            if (is_dir(pb))
+            if (isdir(pb))
                 de.attr |= 0x10;
         }
         entry(de.name, de.attr, de.size, de.date, de.time);
@@ -751,7 +768,7 @@ static int do_path(unsigned long id, unsigned t)
     }
     if (t == P_OPENDIR) {
         struct sh *s;
-        if (pa[0] && !is_dir(pa))
+        if (pa[0] && !isdir(pa))
             return status(id, S_NOFILE);
         if (!(s = newh(2, pa)))
             return status(id, S_FAIL);
@@ -779,7 +796,7 @@ static int do_path(unsigned long id, unsigned t)
     if (t == P_REMOVE && !look(pa, 1) && (de.attr & (0x10 | DIRA_LINK)) == 0x10)
         return status(id, S_FAIL);      /* Verzeichnis: dafuer gibt es RMDIR */
     r = t == P_REMOVE ? DosDelete(pa) : t == P_MKDIR ? DosMkDir(pa) : DosRmDir(pa);
-    if (r == FAPI_ERROR && t == P_MKDIR && is_dir(pa))
+    if (r == FAPI_ERROR && t == P_MKDIR && isdir(pa))
         r = FAPI_ERR_EXIST;
     return status(id, r == FAPI_ERR_EXIST ? S_FAIL : st_of(r));
 }

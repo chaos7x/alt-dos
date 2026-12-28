@@ -87,3 +87,6 @@ msgstr "Out of memory.\r\n"
 
 msgid "Kein SFTP auf dem Server, altes Verfahren.\r\n"
 msgstr "No SFTP on the server, old protocol.\r\n"
+
+msgid "Schreibfehler, die Datei ist unvollständig."
+msgstr "Write error, the file is incomplete."
