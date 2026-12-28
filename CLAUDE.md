@@ -1936,6 +1936,21 @@ gui/main.c; aus 7e0118c7 nur dieser Teil, der Rest ist Win32s); eine mit
 `FAPI_DUP` kopierte Pipe schließt schon mit der ersten Kopie (kernel.c,
 `of_twin`); CMD ersetzt `%NAME%` an der Eingabezeile nicht (`expand` in
 apps/task_cmd.c). Reiner C-Code ohne 386-Befehle, auf 5.x nicht gebaut.
+(297) offen – Funde mit Delphi 1.0 (main a6f9943b, be3174a6, 61e233de,
+71e5b19c; `docs/GUI-WIN16.md` dort „Delphi 1.0“). LibEntry fest
+eingebundener DLLs in der neuen Task (`task_libs`, gui/krnl.c), gerader
+Stapelzeiger und `seg_here`, unbelegte Nummern in `ent_lookup`
+(gui/w16ldr.c; Absturz von ODBC), TOOLHELP (`GlobalHandleToSel`,
+`GLOBALENTRY.wData`, Stapelablauf, gui/thelp.c), PM_NOYIELD, `def_key`
+(gui/user2.c), Lage und Rand der Listenfelder, Atom 8002h für CTL3D,
+Dialogtexte als Nummer und Zusatzdaten (gui/dlg.c), `rs_tab`,
+`EnumChildWindows` für den Desktop, INT 21h mit `/`, Klasse über den
+Besitzer eines Speicherblocks (`own_mod`), DDEML (gui/ddeml.c: Absturz des
+Servers beim Schließen, CONVINFO), Menüs per Tastatur (gui/menu.c), `&` beim
+Umbruch. Der Debugger braucht dazu `TaskSwitch` und `th_halt` aus Borland
+C++ 4.52, auf 5.x noch nicht vorhanden. Mehr Listen (64 statt 16) kosten
+auf 5.x je Liste ein eigenes Segment, erst messen. C-Code ohne
+386-Befehle, auf 5.x nicht gebaut.
 
 **Fehlerbehebungen aus 6.8 sind bis (292) = main ed91b7df übernommen**
 (27.12.2026). Was darüber „offen“ heißt, sind neue Funktionen oder Tempo
