@@ -600,6 +600,28 @@ Nummern 38, 37 und 41 · ab 6.6 · Auftrag
   sehen sie als Modus `GFX_XMODE` + i. Der Kernel schaltet den Grundmodus
   ein, der Treiber stellt bei `DRV_GFX` um.
 
+### DH_GFXMAP
+
+Nummer 55 · ab 6.9 (`DRV_VERSION` 010Ah), **vorläufig** · nicht auf 5.x ·
+Auftrag
+
+- `devhlp(DH_GFXMAP, 0, sel, platz)`: blendet dem aufrufenden Programm die
+  Register ein, die der Treiber mit `DH_PHYSMAP` als `sel` bekommen hat
+  (`platz` 0 oder 1). Ergebnis ist ein Selektor für Ring 3, 0 = geht gerade
+  nicht: Sitzung hinten, kein VESA-Modus oder einer, dessen Bild der Kernel
+  sichert.
+- `devhlp(DH_GFXMAP, 0, 0, 0)`: nimmt beide zurück, vor `DH_PHYSFREE` und
+  beim Entladen.
+
+Sobald die Sitzung den Vordergrund verlässt oder die Karte umgestellt wird,
+legt der Kernel den Selektor auf unbenutzten Speicher mit der Grenze FFFFh.
+Dort bleibt er, bis der Treiber `DH_GFXMAP` wieder ruft. Ein Programm, das
+mitten in einer Folge von Registern unterbrochen wurde, schreibt den Rest so
+ins Leere. Der Treiber wartet in `DRV_GFX`, bis die Einheit frei ist, und
+bringt ein angefangenes Bild selbst zu Ende. Eigene Buszugriffe der Karte
+(Bus-Master) schaltet er vorher ab, sonst könnte das Programm über die Karte
+fremden Speicher lesen.
+
 ### DH_NETREG, DH_NETRX, DH_NETRXDONE
 
 Nummern 23, 25 und 26 · `DH_NETREG` Auftrag, die anderen mit gesperrten
@@ -869,6 +891,7 @@ mit `DRV_ERR_CMD` ab, dann zeichnet die CPU.
 | `DDI_ROWS` (10) | Zeilen verdoppeln (gestreckte Bilder); Hilfe `ddi_rows_do()` |
 | `DDI_SYNC` (11) | warten, bis die Einheit fertig ist |
 | `DDI_LIST` (12) | mehrere Flächen (`struct ddi_lfill`), einfarbige (`struct ddi_lmono`, Text) und farbige Bitmaps (`struct ddi_lcolor`) am Stück; Fähigkeit `DDIC_LIST`; ohne `DDIC_SYNC` muss bei der Rückkehr alles gezeichnet sein. Falsche Angabe: den Rest verwerfen und `DRV_ERR_CMD` melden, die Oberfläche zeichnet dann alles neu |
+| `DDI_MAP` (13) | ab 6.9, **vorläufig**: Register für das Modul in Ring 3 einblenden (`struct ddi_map`, `DH_GFXMAP`) und dessen Dateinamen nennen; Fähigkeit `DDIC_MAP`. Danach bis zum nächsten `DDI_SETUP` selbst nicht mehr zeichnen. Aufbau des Moduls: `gdr.h`, Vorbild `gdr/mga.c` |
 
 Die Strukturen (`ddi_info`, `ddi_setup`, …) stehen in `fapi_abi.h`. Vor
 jedem Auftrag prüfen, ob das Bild noch der Oberfläche gehört: liefert

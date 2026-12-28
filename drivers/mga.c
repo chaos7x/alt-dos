@@ -1,7 +1,11 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 /*
  * MGA.SYS - 2D-Einheit der Matrox Millennium, Mystique und Millennium II
- * fuer die Oberflaeche - AT-DOS 6.6, braucht einen 386
+ * fuer die Oberflaeche - AT-DOS 6.6, braucht einen 386. Seit 6.9 der
+ * Ring-0-Teil eines zweiteiligen Treibers: Karte finden, Register
+ * einblenden, Takt und eigener Modus; zeichnen kann statt seiner das Modul
+ * MGA.GDR in Ring 3 (gdr/mga.c, DDI_MAP). Beide zeichnen ueber den Karten-
+ * kern chip/mga.h, den auch die 7.x benutzt (docs/TREIBERKERN.md).
  *
  * CONFIG.SYS:  DEVICE=MGA.SYS [/R:nn]
  *   /R:nn  Bildwiederholrate in Hz (50-160) fuer die VESA-Modi im
@@ -17,7 +21,7 @@
  * bisher); der Treiber nimmt der Oberflaeche nur das Fuellen von
  * Rechtecken und das Kopieren von Bereichen auf dem Bildschirm ab
  * (Fenster verschieben, Rollen). Die Oberflaeche ruft ihn ueber
- * DosDevIOCtl (MGA_* in include/fapi_abi.h); jede Operation stellt den
+ * DosDevIOCtl (DDI_* in include/fapi_abi.h); jede Operation stellt den
  * Zustand der Einheit vollstaendig ein (nach einem Sitzungswechsel hat
  * das BIOS oder Windows in der DOS-Box alles umgestellt). Gewartet wird
  * am Ende nur, solange der Aufrufer nicht DDI_SYNC benutzt (ab Grafik-
@@ -43,80 +47,23 @@
  */
 #include "drvlib.h"
 #include "../include/fapi_abi.h"
-#define DDI_ROWS_OWN                    /* eigene Fassung, s. rows()     */
+#define DDI_ROWS_OWN                    /* eigene Fassung in mga2d.h     */
 #include "gfxddi.h"
 #include "drvinfo.h"
-
-unsigned long mrd(void __far *p);
-#pragma aux mrd = "push ecx" "mov ecx,es:[bx]" "mov ax,cx" "shr ecx,16" \
-    "mov dx,cx" "pop ecx" \
-    __parm [__es __bx] __value [__dx __ax] __modify __exact [__ax __dx];
-void mwr(void __far *p, unsigned lo, unsigned hi);
-#pragma aux mwr = "push ecx" "mov cx,dx" "shl ecx,16" "mov cx,ax" \
-    "mov es:[bx],ecx" "pop ecx" \
-    __parm [__es __bx] [__ax] [__dx] __modify __exact [];
-unsigned long mul16(unsigned a, unsigned b);
-#pragma aux mul16 = "mul dx" __parm [__ax] [__dx] __value [__dx __ax] \
-    __modify __exact [__ax __dx];
-
-#define DWGCTL      0x1C00
-#define MACCESS     0x1C04
-#define PLNWT       0x1C1C
-#define BCOL        0x1C20
-#define FCOL        0x1C24
-#define SGN         0x1C58
-#define AR0         0x1C60
-#define AR3         0x1C6C
-#define AR5         0x1C74
-#define CXBNDRY     0x1C80
-#define FXBNDRY     0x1C84
-#define YDSTLEN     0x1C88
-#define PITCH       0x1C8C
-#define YDSTORG     0x1C94
-#define YTOP        0x1C98
-#define YBOT        0x1C9C
-#define EXEC        0x0100
-#define FIFOSTATUS 0x1E10                /* Bit 0-6: freie Plaetze       */
-#define STATUS      0x1E14
-#define OPMODE      0x1E54               /* Bit 2-3 = 1: Fenster 0-1BFFh
-                                           nimmt ILOAD-Daten             */
-#define CRTCEXT_I   0x1FDE
-#define CRTCEXT_D   0x1FDF
-
-/* DWGCTL */
-#define OP_TRAP     0x00000004UL
-#define OP_BITBLT   0x00000008UL
-#define OP_ILOAD    0x00000009UL
-#define AT_RSTR     0x00000010UL        /* mit Rasteroperation            */
-#define BOP_XOR     0x00060000UL
-#define BLT_BFCOL   0x04000000UL        /* volle Farbe                   */
-#define BLT_BMONOWF 0x08000000UL        /* 1 Bit je Punkt, Byte zuerst links */
-#define D_TRANSC    0x40000000UL
-#define D_SOLID     0x00000800UL
-#define D_ARZERO    0x00001000UL
-#define D_SGNZERO   0x00002000UL
-#define D_SHFTZERO  0x00004000UL
-#define BOP_COPY    0x000C0000UL
-#define BLT_BFCOL   0x04000000UL
-
-#define SGN_LEFT    1                   /* von rechts nach links          */
-#define SGN_UP      4                   /* von unten nach oben            */
+#include "mga2d.h"
 
 static unsigned mm;                     /* Selektor der Register          */
 static unsigned dev, rev;
 static unsigned g_loc = 0xFFFF;         /* PCI-Ort (DRV_INFO)              */
-static unsigned scr_w, scr_h, pp;       /* Bild, Punkte je Zeile          */
-static unsigned long macc;              /* MACCESS fuer den Modus         */
-static unsigned char ready;             /* MGA_SETUP angenommen           */
-static unsigned char nowait;            /* Aufrufer wartet mit DDI_SYNC   */
-static unsigned char pend;              /* Auftraege laufen vielleicht noch */
-static unsigned char ilw;               /* OPMODE nimmt ILOAD-Daten      */
+static struct m2d g;                    /* Karte und 2D-Einheit           */
+static unsigned char ready;             /* DDI_SETUP angenommen           */
+static unsigned char ring3;             /* das Modul zeichnet (DDI_MAP)   */
 static char line[100];
-static unsigned char iob[sizeof(struct mga_cursor)];   /* Programm (Kopie) */
+static unsigned char iob[sizeof(struct ddi_cursor)];   /* Programm (Kopie) */
 
 /* Zeiger in Hardware: TVP3026 (Millennium, Millennium II) hat 1 KB
    Zeiger-RAM, die Mystique liest ihn aus dem Bildspeicher (hier das
-   letzte KB, mem_kb aus MGA_SETUP). Beide 64 x 64, je Zeile eine UND-
+   letzte KB, mem_kb aus DDI_SETUP). Beide 64 x 64, je Zeile eine UND-
    und eine XOR-Ebene, Betrieb "XGA" wie Windows: UND 0 -> XOR waehlt
    Farbe 1 (weiss) oder 0 (schwarz), UND 1 -> XOR 1 kehrt um, 0 ist
    durchsichtig. Form und Stelle merkt sich der Treiber auch, solange
@@ -130,74 +77,27 @@ static unsigned char front;             /* sie steht vorn                 */
 static unsigned cvr;                    /* Mystique: Seite im Bildspeicher */
 static unsigned long fb_ph, cvr_ph;     /* Bildspeicher, eingeblendete Seite */
 static unsigned long c_addr;            /* Mystique: Stelle des Zeigers   */
-#define TVP (dev != 0x051A)
+#define TVP (g.k.tvp)
 
-#define W(r, v) do { unsigned long v_ = (v); \
-    mwr(MK_FP(mm, (r)), (unsigned)v_, (unsigned)(v_ >> 16)); } while (0)
-
-/* Einheit frei? -> 0, 1 = haengt (dann aus) */
-static int idle(void)
+/* nach 4096 Abfragen: Frist 1 s (mga2d.h). Bis 6.8 waren es 200 ms - eine
+   volle Liste mit Flaechen ueber das ganze Bild dauert auf der Millennium
+   laenger, danach zeichnete die Karte gar nicht mehr */
+static int m2_late(struct m2d *d, uint16_t n)
 {
-    unsigned n, t0;
-    pend = 0;
-    for (n = 0; n < 4000; n++)
-        if (!((unsigned)(mrd(MK_FP(mm, STATUS)) >> 16) & 1))
-            return 0;
-    t0 = ticks();
-    while ((unsigned)(mrd(MK_FP(mm, STATUS)) >> 16) & 1)
-        if ((unsigned)(ticks() - t0) > 20) {
-            ready = 0;
-            return 1;
-        }
-    return 0;
+    static unsigned t0;
+    (void)d;
+    if (!n)
+        t0 = ticks();
+    return (unsigned)(ticks() - t0) > 100;
 }
-
-/* n Plaetze in der Warteschlange (Millennium 32) frei? Haengt die
-   Einheit, merkt es idle() */
-static unsigned slots;                  /* sicher freie Plaetze: Zustand
-                                           nur lesen, wenn sie weg sind  */
-static void room(unsigned n)
+static int idle(void)                   /* haengt die Einheit, dann aus   */
 {
-    unsigned t = 0;
-    while (slots < n && t++ < 4000)
-        slots = (unsigned)mrd(MK_FP(mm, FIFOSTATUS)) & 0x7F;
-    slots = slots < n ? 0 : slots - n;
+    if (!m2_idle(&g))
+        return 0;
+    ready = 0;
+    return 1;
 }
-
-/* Auftrag abgeschickt: warten, wenn der Aufrufer DDI_SYNC nicht kennt */
-static unsigned done(void)
-{
-    if (nowait) {
-        pend = 1;
-        return DRV_OK;
-    }
-    return idle() ? DRV_ERR_IO : DRV_OK;
-}
-
-/* steht die Karte im MGA-Modus (hohe Aufloesung des BIOS)? Index
-   sichern - eine DOS-Box kann zwischen ihren beiden Zugriffen stehen */
-static int mga_mode(void)
-{
-    unsigned char __far *i = MK_FP(mm, CRTCEXT_I);
-    unsigned char o = *i, v;
-    *i = 3;
-    v = *(unsigned char __far *)MK_FP(mm, CRTCEXT_D);
-    *i = o;
-    return (v & 0x80) != 0;
-}
-
-/* Zustand der Einheit fuer den Modus der Oberflaeche */
-static void state(void)
-{
-    room(16);                           /* reicht fuer den ganzen Auftrag */
-    W(MACCESS, macc);
-    W(PITCH, pp);
-    W(YDSTORG, 0);
-    W(PLNWT, 0xFFFFFFFFUL);
-    W(CXBNDRY, (unsigned long)(scr_w - 1) << 16);
-    W(YTOP, 0);
-    W(YBOT, mul16(scr_h - 1, pp));
-}
+#define mga_mode() mga_hires(&g.k)
 
 #define DAC(r) (*(unsigned char __far *)MK_FP(mm, 0x3C00 + (r)))
 static void xw(unsigned i, unsigned char v)    /* indirektes Register   */
@@ -218,65 +118,14 @@ static void cur_off(void)
 
 static void cur_pos(void)
 {
-    short x, y;
-    if (c_x == -32768 || !c_have) {
+    if (c_x == -32768 || !c_have)
         cur_off();
-        return;
-    }
-    x = c_x - c_hx + 64;                /* Stelle der rechten unteren     */
-    y = c_y - c_hy + 64;                /* Ecke eines 64er-Feldes         */
-    if (x < 0) x = 0;
-    if (y < 0) y = 0;
-    if (TVP) {
-        DAC(0x0C) = (unsigned char)x;
-        DAC(0x0D) = (unsigned char)(x >> 8);
-        DAC(0x0E) = (unsigned char)y;
-        DAC(0x0F) = (unsigned char)(y >> 8);
-        DAC(0x09) = 2;                  /* XGA                            */
-    } else {
-        W(0x3C0C, ((unsigned long)y << 16) | (unsigned)x);
-        xw(0x06, 2);
-    }
+    else
+        mga_curpos(&g.k, c_x - c_hx, c_y - c_hy, 1);
 }
-
-/* Form in die Hardware: oben links 32 x 32 aus dem Programm, der Rest
-   durchsichtig (UND 1, XOR 0) */
-static unsigned char cbyte(int plane, unsigned r, unsigned b)
+static uint8_t __far *cur_mem(void)     /* Mystique: Zeigerbild           */
 {
-    if (r >= 32 || b >= 4)
-        return plane ? 0xFF : 0;
-    return plane ? c_and[r * 4 + b] : c_xor[r * 4 + b];
-}
-static void cur_load(void)
-{
-    unsigned i, r, b;
-    if (TVP) {
-        DAC(0x09) = 0;
-        for (i = 0; i < 4; i++) {       /* 4 x 256 Byte: XOR, dann UND    */
-            xw(0x06, (unsigned char)(0x80 | (i << 2)));
-            DAC(0) = 0;
-            for (b = 0; b < 256; b++) {
-                unsigned k = (i << 8) + b;
-                DAC(0x0B) = cbyte(k >= 512, (k & 511) >> 3, k & 7);
-            }
-        }
-        xw(0x06, 0x80);                 /* Steuerung ueber Register 09h   */
-        DAC(0x04) = 1;                  /* Zeigerfarben 1 (schwarz) und   */
-        DAC(0x05) = 0; DAC(0x05) = 0; DAC(0x05) = 0;        /* 2 (weiss)  */
-        DAC(0x05) = 0xFF; DAC(0x05) = 0xFF; DAC(0x05) = 0xFF;
-    } else {
-        unsigned char __far *v = MK_FP(cvr, (unsigned)(c_addr - cvr_ph + fb_ph) & 0xFFF);
-        xw(0x06, 0);
-        for (r = 0; r < 64; r++)        /* je Zeile 8 Byte XOR, 8 UND;    */
-            for (b = 0; b < 8; b++) {   /* Punkt 0 = Bit 63 des Quadworts */
-                v[r * 16 + 7 - b] = cbyte(0, r, b);
-                v[r * 16 + 15 - b] = cbyte(1, r, b);
-            }
-        xw(0x04, (unsigned char)(c_addr >> 10));
-        xw(0x05, (unsigned char)(c_addr >> 18));
-        xw(0x08, 0); xw(0x09, 0); xw(0x0A, 0);              /* schwarz    */
-        xw(0x0C, 0xFF); xw(0x0D, 0xFF); xw(0x0E, 0xFF);     /* weiss      */
-    }
+    return MK_FP(cvr, (unsigned)(c_addr - cvr_ph + fb_ph) & 0xFFF);
 }
 
 /* Zeiger herstellen, wenn die Oberflaeche vorn im MGA-Modus steht */
@@ -284,38 +133,29 @@ static void cur_show(void)
 {
     if (!c_ok || !front || !c_have || !mga_mode())
         return;
-    if (pend)                           /* Mystique: Bild im Bildspeicher */
+    if (g.pend)                         /* Mystique: Bild im Bildspeicher */
         idle();
-    cur_load();
+    mga_cursor(&g.k, c_and, c_xor, cur_mem(), c_addr);
     cur_pos();
 }
 
 static unsigned setup(void)
 {
-    struct mga_setup *s = (struct mga_setup *)iob;
-    unsigned b = s->bpp == 8 ? 1 : s->bpp == 32 ? 4 : 2;
-    ready = 0;
-    nowait = 0;
-    ilw = 0;
-    slots = 0;
-    if (pend)
+    struct ddi_setup *s = (struct ddi_setup *)iob;
+    if (g.pend || ring3)
         idle();
-    if ((s->bpp != 8 && s->bpp != 15 && s->bpp != 16 && s->bpp != 32) ||
-        !s->w || !s->h || s->pitch % b)
+    ready = 0;
+    ring3 = 0;
+    g.nowait = 0;
+    g.win = 0;
+    g.slots = 0;
+    if (!mga_adopt(&g.k, s->w, s->h, s->pitch, (uint8_t)s->bpp))
         return DRV_ERR_CMD;
-    pp = s->pitch / b;
-    if ((pp & 31) || pp > 4096 || s->w > pp || s->w > 4096 || s->h > 4096)
-        return DRV_ERR_CMD;             /* PITCH: Vielfaches von 32       */
-    scr_w = s->w;
-    scr_h = s->h;
-    macc = (s->bpp == 8 ? 0UL : s->bpp == 32 ? 2UL : 1UL) | 0x40000000UL;  /* NODITHER */
-    if (s->bpp == 15)
-        macc |= 0x80000000UL;           /* DIT555                         */
     owner = (unsigned char)devhlp(DH_GFXFG, 0, 1, 0);  /* auch von hinten */
     front = devhlp(DH_GFXFG, 0, 0, 0) == owner && owner;
     c_ok = TVP;
     if (!TVP && s->mem_kb >= 64 && fb_ph &&
-        mul16(s->pitch, s->h) + 1024 <= ((unsigned long)s->mem_kb << 10)) {
+        hw_mul16(s->pitch, s->h) + 1024 <= ((unsigned long)s->mem_kb << 10)) {
         c_addr = ((unsigned long)s->mem_kb << 10) - 1024;
         if (!cvr || cvr_ph != ((fb_ph + c_addr) & ~0xFFFUL)) {
             if (!cvr) {                 /* einmal einblenden (Plaetze sind
@@ -332,249 +172,74 @@ static unsigned setup(void)
     return DRV_OK;
 }
 
-/* Punktwert ueber das ganze Doppelwort */
-static unsigned long col(unsigned long c)
+/* DDI_MAP: ab jetzt zeichnet MGA.GDR in Ring 3 ueber dieselben Register.
+   Die Einheit ist dann frei und die Karte im Modus der Oberflaeche. Ist die
+   Sitzung hinten, stimmt die Antwort bis auf regs = 0; DRV_ERR_CMD: hier
+   geht es nie */
+static unsigned map(void)
 {
-    if ((macc & 3) == 1)
-        return (c & 0xFFFFUL) | (c << 16);
-    if (!(macc & 3)) {
-        c &= 0xFF;
-        c |= c << 8;
-        c |= c << 16;
-    }
-    return c;
-}
-/* n Doppelworte in das Datenfenster (ILOAD) */
-void dout(const void __far *s, void __far *d, unsigned n);
-#pragma aux dout = "push ds" "mov ds,dx" 0xF3 0x66 0xA5 "pop ds" \
-    __parm [__dx __si] [__es __di] [__cx] __modify __exact [__si __di __cx];
-
-/* DDI_LIST: Flaechen und einfarbige Bitmaps am Stueck, der Zustand der
-   Einheit nur einmal. Die Bitmaps gehen als Bits ueber den Bus, Farben
-   setzt die Karte ein (ILOAD mit BMONOWF, Doppelwort je Zeile). */
-static void list(struct drv_ioc __far *q)
-{
-    const unsigned char __far *u = MK_FP(q->sel, q->off);
-    unsigned n = q->len, o = 0, clip = 0;
-    unsigned long ctl = 0, k;
-
-    q->status = DRV_ERR_CMD;
-    state();
-    while (o < n) {
-        if (u[o] == DDIL_FILL && n - o >= sizeof(struct ddi_lfill)) {
-            const struct ddi_lfill __far *f = (const struct ddi_lfill __far *)(u + o);
-            if (!f->w || !f->h || f->x >= scr_w || f->y >= scr_h ||
-                f->w > scr_w - f->x || f->h > scr_h - f->y)
-                break;
-            room(8);
-            if (clip) {
-                W(CXBNDRY, (unsigned long)(scr_w - 1) << 16);
-                W(YTOP, 0);
-                W(YBOT, mul16(scr_h - 1, pp));
-                clip = 0;
-            }
-            k = f->fl ? OP_TRAP | D_SOLID | D_ARZERO | D_SGNZERO | D_SHFTZERO | AT_RSTR | BOP_XOR :
-                        OP_TRAP | D_SOLID | D_ARZERO | D_SGNZERO | D_SHFTZERO | BOP_COPY;
-            if (k != ctl) {
-                ctl = k;
-                W(DWGCTL, k);
-            }
-            W(FCOL, col(f->c));
-            W(FXBNDRY, ((unsigned long)(f->x + f->w) << 16) | f->x);
-            W(YDSTLEN + EXEC, ((unsigned long)f->y << 16) | f->h);
-            o += sizeof(struct ddi_lfill);
-        } else if (u[o] == DDIL_MONO && n - o >= sizeof(struct ddi_lmono)) {
-            const struct ddi_lmono __far *m = (const struct ddi_lmono __far *)(u + o);
-            unsigned dw = (m->w + 31) >> 5, l;
-            o += sizeof(struct ddi_lmono);
-            if (!m->w || !m->h || m->w > 2048 || m->h > 1024 ||
-                m->x >= scr_w || m->y >= scr_h || m->w > scr_w - m->x || m->h > scr_h - m->y ||
-                m->cx0 >= m->cx1 || m->cy0 >= m->cy1 || m->cx1 > scr_w || m->cy1 > scr_h ||
-                mul16(dw, m->h) > 1792 || (n - o) >> 2 < (l = dw * m->h))
-                break;
-            if (!ilw) {                 /* einmal je Modus, Einheit frei */
-                idle();
-                *(unsigned __far *)MK_FP(mm, OPMODE) = 4;
-                ilw = 1;
-            }
-            room(14);
-            k = OP_ILOAD | D_SGNZERO | D_SHFTZERO | BOP_COPY | BLT_BMONOWF;
-            if (m->fl & 1)
-                k |= D_TRANSC;
-            if (k != ctl) {
-                ctl = k;
-                W(DWGCTL, k);
-            }
-            W(FCOL, col(m->fg));
-            W(BCOL, col(m->bg));
-            W(CXBNDRY, ((unsigned long)(m->cx1 - 1) << 16) | m->cx0);
-            W(YTOP, mul16(m->cy0, pp));
-            W(YBOT, mul16(m->cy1 - 1, pp));
-            clip = 1;
-            W(AR5, 0);
-            W(AR0, m->w - 1);
-            W(AR3, 0);
-            W(FXBNDRY, ((unsigned long)(m->x + m->w - 1) << 16) | m->x);
-            W(YDSTLEN + EXEC, ((unsigned long)m->y << 16) | m->h);
-            dout(u + o, MK_FP(mm, 0), l);
-            slots = 0;
-            o += l << 2;
-        } else if (u[o] == DDIL_COLOR && n - o >= sizeof(struct ddi_lcolor)) {
-            const struct ddi_lcolor __far *m = (const struct ddi_lcolor __far *)(u + o);
-            unsigned dw, l;
-            o += sizeof(struct ddi_lcolor);
-            if (!m->w || !m->h || m->x >= scr_w || m->y >= scr_h ||
-                m->w > scr_w - m->x || m->h > scr_h - m->y)
-                break;
-            dw = ((m->w << (unsigned)(macc & 3)) + 3) >> 2;
-            if (mul16(dw, m->h) > 1792 || (n - o) >> 2 < (l = dw * m->h))
-                break;
-            if (!ilw) {
-                idle();
-                *(unsigned __far *)MK_FP(mm, OPMODE) = 4;
-                ilw = 1;
-            }
-            room(9);
-            if (clip) {
-                W(CXBNDRY, (unsigned long)(scr_w - 1) << 16);
-                W(YTOP, 0);
-                W(YBOT, mul16(scr_h - 1, pp));
-                clip = 0;
-            }
-            k = OP_ILOAD | D_SGNZERO | D_SHFTZERO | BOP_COPY | BLT_BFCOL;
-            if (k != ctl) {
-                ctl = k;
-                W(DWGCTL, k);
-            }
-            W(AR5, 0);
-            W(AR0, m->w - 1);
-            W(AR3, 0);
-            W(FXBNDRY, ((unsigned long)(m->x + m->w - 1) << 16) | m->x);
-            W(YDSTLEN + EXEC, ((unsigned long)m->y << 16) | m->h);
-            dout(u + o, MK_FP(mm, 0), l);
-            slots = 0;
-            o += l << 2;
-        } else
-            break;
-    }
-    if (o >= n)
-        q->status = done();
-}
-
-static unsigned fill(void)
-{
-    struct mga_fill *f = (struct mga_fill *)iob;
-    unsigned long c = f->c;
-    if (!f->w || !f->h || f->x >= scr_w || f->y >= scr_h ||
-        f->w > scr_w - f->x || f->h > scr_h - f->y)
+    struct ddi_map *m = (struct ddi_map *)iob;
+    unsigned i, r = DRV_ERR_NOTREADY;
+    if (!ready || !owner)
         return DRV_ERR_CMD;
-    if (macc & 3) {                     /* 16 Bit: Wort doppelt          */
-        if ((macc & 3) == 1)
-            c = (c & 0xFFFFUL) | (c << 16);
-    } else {                            /* 8 Bit: Byte viermal           */
-        c &= 0xFF;
-        c |= c << 8;
-        c |= c << 16;
+    m->regs = 0;
+    m->size = sizeof(struct ddi_map);
+    m->dev = dev;
+    m->rev = rev;
+    m->regs_max = MGA_REGS - 1;
+    m->curs = 0;
+    m->curs_off = c_ok && !TVP ? FP_OFF(cur_mem()) : 0;
+    m->curs_at = c_addr;
+    m->curs_ok = c_ok;
+    for (i = 0; i < 14; i++)
+        m->module[i] = i < 7 ? "MGA.GDR"[i] : 0;
+    if (devhlp(DH_GFXFG, 0, 0, 0) == owner && mga_mode() && !idle()) {
+        m->regs = devhlp(DH_GFXMAP, 0, mm, 0);
+        if (c_ok && !TVP)
+            m->curs = devhlp(DH_GFXMAP, 0, cvr, 1);
+        if (!m->regs || (c_ok && !TVP && !m->curs))
+            return DRV_ERR_CMD;
+        r = DRV_OK;
     }
-#ifdef MGA_TEST
-    c = ~c;                             /* Pruefbau: Flaechen der Einheit sichtbar */
-#endif
-    state();
-    W(DWGCTL, OP_TRAP | D_SOLID | D_ARZERO | D_SGNZERO | D_SHFTZERO | BOP_COPY);
-    W(FCOL, c);
-    W(FXBNDRY, ((unsigned long)(f->x + f->w) << 16) | f->x);
-    W(YDSTLEN + EXEC, ((unsigned long)f->y << 16) | f->h);
-    return done();
-}
-
-static unsigned copy(void)
-{
-    struct mga_copy *k = (struct mga_copy *)iob;
-    unsigned w = k->w, h = k->h, sy = k->sy, dy = k->dy, sg = 0;
-    unsigned long start, end;
-    if (!w || !h || k->sx >= scr_w || k->dx >= scr_w || sy >= scr_h || dy >= scr_h ||
-        w > scr_w - k->sx || w > scr_w - k->dx || h > scr_h - sy || h > scr_h - dy)
-        return DRV_ERR_CMD;
-    if (sy < dy) {                      /* nach unten: von unten          */
-        sg |= SGN_UP;
-        sy += h - 1;
-        dy += h - 1;
-    } else if (sy == dy && k->sx < k->dx)
-        sg |= SGN_LEFT;                 /* nach rechts in der Zeile       */
-    w--;
-    start = end = mul16(sy, pp) + k->sx;
-    if (sg & SGN_LEFT)
-        start += w;
-    else
-        end += w;
-    state();
-    W(DWGCTL, OP_BITBLT | D_SHFTZERO | BLT_BFCOL | BOP_COPY);
-    W(SGN, sg);
-    W(AR5, (sg & SGN_UP) ? 0UL - pp : (unsigned long)pp);
-    W(AR0, end);
-    W(AR3, start);
-    W(FXBNDRY, ((unsigned long)(k->dx + w) << 16) | k->dx);
-    W(YDSTLEN + EXEC, ((unsigned long)dy << 16) | h);
-    return done();
-}
-
-/* DDI_ROWS: je Zeile ein Auftrag, aber ohne zwischendurch auf die Einheit
-   zu warten (sie arbeitet der Reihe nach) - nur Platz in der Warteschlange
-   muss sein. Mit copy() je Zeile wartete die CPU laenger, als sie zum
-   Kopieren ueber den Bus gebraucht haette (86Box, P3B-F) */
-static void rows(struct drv_ioc __far *q)
-{
-    const struct ddi_rows __far *r = MK_FP(q->sel, q->off);
-    unsigned x, y, w, h, i, n = q->len;
-    unsigned long a;
-
-    q->status = DRV_ERR_CMD;
-    if (n < 9)
-        return;
-    x = r->x; y = r->y; w = r->w; h = r->h;
-    if (!w || x >= scr_w || w > scr_w - x || y >= scr_h || h > scr_h - y || h > ((n - 8) << 3))
-        return;
-    state();
-    W(DWGCTL, OP_BITBLT | D_SHFTZERO | BLT_BFCOL | BOP_COPY);
-    W(SGN, 0);
-    W(AR5, pp);
-    W(FXBNDRY, ((unsigned long)(x + w - 1) << 16) | x);
-    a = mul16(y, pp) + x;
-    for (i = 1; i < h; i++, a += pp) {
-        if (!(r->bits[i >> 3] & (1 << (i & 7))))
-            continue;
-        room(3);
-        W(AR0, a + w - 1);
-        W(AR3, a);
-        W(YDSTLEN + EXEC, ((unsigned long)(y + i) << 16) | 1);
-    }
-    q->status = done();
+    ring3 = 1;
+    return r;
 }
 
 static void ioctl(struct drv_ioc __far *q)
 {
     unsigned char __far *u = MK_FP(q->sel, q->off);
     unsigned n = q->len > sizeof(iob) ? sizeof(iob) : q->len, i;
+    static const unsigned char err[3] = { DRV_OK, DRV_ERR_CMD, DRV_ERR_IO };
 
     for (i = 0; i < n; i++)
         iob[i] = u[i];
     switch (q->fn) {
     case DDI_INFO:                      /* Zeiger: vor SETUP "vielleicht" */
         ddi_info_put(q, dev, rev, DDIC_FILL | DDIC_COPY | DDIC_ROWS | DDIC_XMODE |
-                     DDIC_SYNC | DDIC_LIST |
+                     DDIC_SYNC | DDIC_LIST | DDIC_MAP |
                      (!ready || c_ok ? DDIC_CURSOR : 0),
                      DDIB_8 | DDIB_15 | DDIB_16 | DDIB_32, 0x102B, "MGA.SYS");
         return;
-    case MGA_SETUP:
-        q->status = n < sizeof(struct mga_setup) ? DRV_ERR_CMD : setup();
+    case DDI_SETUP:
+        q->status = n < sizeof(struct ddi_setup) ? DRV_ERR_CMD : setup();
+        return;
+    case DDI_MAP:
+        if (n < sizeof(struct ddi_map)) {
+            q->status = DRV_ERR_CMD;
+            return;
+        }
+        q->status = map();
+        if (q->status != DRV_ERR_CMD)
+            for (i = 0; i < sizeof(struct ddi_map); i++)
+                u[i] = iob[i];
         return;
     case DDI_SYNC:
-        nowait = 1;
-        q->status = pend && idle() ? DRV_ERR_IO : DRV_OK;
+        g.nowait = 1;
+        q->status = g.pend && idle() ? DRV_ERR_IO : DRV_OK;
         return;
-    case MGA_CURSOR: {
-        struct mga_cursor *c = (struct mga_cursor *)iob;
-        if (n < sizeof(struct mga_cursor) || !ready || !c_ok) {
+    case DDI_CURSOR: {
+        struct ddi_cursor *c = (struct ddi_cursor *)iob;
+        if (n < sizeof(struct ddi_cursor) || !ready || !c_ok) {
             q->status = DRV_ERR_CMD;
             return;
         }
@@ -590,9 +255,9 @@ static void ioctl(struct drv_ioc __far *q)
         q->status = DRV_OK;
         return;
     }
-    case MGA_CURPOS: {
-        struct mga_curpos *c = (struct mga_curpos *)iob;
-        if (n < sizeof(struct mga_curpos) || !c_ok) {
+    case DDI_CURPOS: {
+        struct ddi_curpos *c = (struct ddi_curpos *)iob;
+        if (n < sizeof(struct ddi_curpos) || !c_ok) {
             q->status = DRV_ERR_CMD;
             return;
         }
@@ -603,24 +268,30 @@ static void ioctl(struct drv_ioc __far *q)
         q->status = DRV_OK;
         return;
     }
-    case MGA_FILL:
-    case MGA_COPY:
+    case DDI_FILL:
+    case DDI_COPY:
     case DDI_ROWS:
     case DDI_LIST:
-        if (q->fn < DDI_ROWS && n < (q->fn == MGA_FILL ? sizeof(struct mga_fill) : sizeof(struct mga_copy))) {
+        if (ring3) {                    /* nicht zwei Zeichner            */
+            q->status = DRV_ERR_NOTREADY;
+            return;
+        }
+        if (q->fn < DDI_ROWS && n < (q->fn == DDI_FILL ? sizeof(struct ddi_fill) : sizeof(struct ddi_copy))) {
             q->status = DRV_ERR_CMD;
             return;
         }
-        if (!ready || !devhlp(DH_GFXFG, 0, 0, 0) || !mga_mode() || (!pend && idle())) {
+        if (!ready || !devhlp(DH_GFXFG, 0, 0, 0) || !mga_mode() || (!g.pend && idle())) {
             q->status = DRV_ERR_NOTREADY;   /* Sitzung hinten, Textmodus */
             return;
         }
-        if (q->fn == DDI_ROWS)
-            rows(q);
-        else if (q->fn == DDI_LIST)
-            list(q);
-        else
-            q->status = q->fn == MGA_FILL ? fill() : copy();
+        g.st = 0;                       /* Zustand jedes Mal ganz         */
+        i = q->fn == DDI_ROWS ? m2_rows(&g, (struct ddi_rows __far *)u, q->len) :
+            q->fn == DDI_LIST ? m2_list(&g, u, q->len) :
+            q->fn == DDI_FILL ? m2_fill(&g, (struct ddi_fill __far *)iob) :
+                                m2_copy(&g, (struct ddi_copy __far *)iob);
+        if (i == M2_IO)
+            ready = 0;
+        q->status = err[i];
         return;
     }
     q->status = DRV_ERR_CMD;
@@ -1013,14 +684,18 @@ static void init(void)
         return;
     }
     v = pci_rd(loc, 0x04);
-    if (!(v & 2))
-        pci_wr(loc, 0x04, (unsigned)v | 0x0002, 2);    /* Speicher an     */
+    /* Speicher an, eigene Buszugriffe aus: die Register sind mit DDI_MAP auch
+       in Ring 3 zu sehen, und AT-DOS laesst die Karte nie selbst lesen */
+    if ((v & 6) != 2)
+        pci_wr(loc, 0x04, ((unsigned)v & ~4u) | 2, 2);
     mm = devhlp(DH_PHYSMAP, (unsigned)(ph >> 16), 0x4000, (unsigned)ph);
     if (!mm) {
         dputs("  MGA.SYS: kein Platz zum Einblenden der Register\n");
         return;
     }
-    if (mrd(MK_FP(mm, STATUS)) == 0xFFFFFFFFUL) {  /* lesen, bevor wir     */
+    g.k.regs = MK_FP(mm, 0);
+    mga_id(&g.k, dev, (uint8_t)rev);
+    if (hm_rd32(g.k.regs, MG_STATUS) == 0xFFFFFFFFUL) {  /* lesen, bevor wir     */
         dputs("  MGA.SYS: Register antworten nicht\n");   /* schreiben     */
         return;
     }
@@ -1064,16 +739,16 @@ void strategy(void)
         ioctl((struct drv_ioc __far *)r);
         break;
     case DRV_SUSPEND:                   /* Zustand stellt jede Operation  */
-        if (pend)                       /* selbst ein                     */
+        if (g.pend || ring3)            /* selbst ein                     */
             idle();
     case DRV_RESUME:
         r->status = DRV_OK;
         break;
     case DRV_GFX:                       /* Sitzungswechsel (Kernel)       */
-        ilw = 0;
-        slots = 0;
-        if (pend)
-            idle();
+        g.win = 0;
+        g.slots = 0;
+        if (g.pend || ring3)            /* Ring 3: wer weiss, was laeuft  */
+            m2_idle(&g);
         if (r->unit && ((unsigned)r->lba & 0x3FFC) == GFX_XMODE)
             xm_set((unsigned)r->blocks[1]);     /* eigener Modus           */
         if (r->unit)                    /* VESA-Modus vorn: Rate          */
@@ -1090,10 +765,11 @@ void strategy(void)
         r->status = DRV_OK;
         break;
     case DRV_DEINIT:
-        if (pend)
+        if (g.pend || ring3)
             idle();
         if (c_ok)
             cur_off();
+        devhlp(DH_GFXMAP, 0, 0, 0);
         devhlp(DH_GFXREG, 0, 0, 0);
         ready = 0;
         r->status = DRV_OK;

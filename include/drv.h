@@ -264,7 +264,19 @@ struct drv_req {
                                        zu schreiben. Findet der Treiber den
                                        Fehler selbst (Nachlauf), loest er
                                        INT 2 aus. -> AX = 0, 1 = belegt   */
-#define DRV_VERSION     0x0109      /* dieser Kopfdatei: Haupt << 8 | Neben.
+#define DH_GFXMAP       55          /* 6.9 (DDI 1.10, vorlaeufig), Grafik-
+                                       treiber: Selektor BX von DH_PHYSMAP
+                                       (Register, kein Bus-Master!) fuer den
+                                       Aufrufer einblenden, CX = Platz (0, 1)
+                                       -> AX = Selektor seiner LDT, 0 = geht
+                                       nicht (Sitzung hinten, kein VESA-Modus,
+                                       Bild wird gesichert). Verlaesst die
+                                       Sitzung den Vordergrund, legt der Kernel
+                                       den Selektor auf unbenutzten Speicher
+                                       mit Grenze FFFFh - bis zum naechsten
+                                       DH_GFXMAP. BX = 0: beide zurueck, vor
+                                       DH_PHYSFREE                        */
+#define DRV_VERSION     0x010A      /* dieser Kopfdatei: Haupt << 8 | Neben.
                                        Neben steigt mit jedem neuen DRV_*,
                                        DH_* oder Feld, Haupt nur bei einem
                                        Bruch (docs/DDI.md)                */

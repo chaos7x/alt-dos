@@ -1089,7 +1089,9 @@ Weiterarbeit der 286-Linie (freigegeben: `5.0` bis `5.8`, neueste: `v5.8`).
   selbst, ohne Kopie des Bildes im Speicher (`SET GUIKARTE=0`: wie
   bisher); eigener Modus 1152×864 in 8, 15, 16 und 32 Bit, den
   das BIOS der Karten nicht kennt (Zeitgebung und Takt stellt der
-  Treiber, 75 Hz). Einzelheiten in `docs/TREIBER.md`
+  Treiber, 75 Hz). Einzelheiten in `docs/TREIBER.md`. In 6.9 zeichnet
+  auf Wunsch (`SET GUIRING3=1`) das Modul `MGA.GDR` in Ring 3 ohne
+  Kernelaufruf (`docs/DDI.md` „Zweiteilige Grafiktreiber“)
 - Tseng ET4000/W32, W32i, W32p (6.6): `DEVICE=W32.SYS` gibt der GUI den
   Beschleuniger der Karte (Rechtecke füllen, Bereiche kopieren) in 256
   Farben, High und True Color und in 256 Farben den Mauszeiger als

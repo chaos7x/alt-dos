@@ -819,8 +819,9 @@ ELF und Subsystem-Formate seit 17.12.2026 ebenda. Offen bzw. vorgemerkt:
   Latches, 09.12.2026, `docs/GUI-NATIV.md`); Win16 als eigener Prozess
   zurückgestellt (Nutzer, 09.12.2026; seit 22.12.2026 als abschaltbarer
   Versuch in Version 6.99 vorgemerkt, Beginn erst nach der Freigabe von 6.6,
-  seit 27.12.2026 dazu der geteilte Grafiktreiber Ring 0/Ring 3,
-  `docs/FAHRPLAN.md` Schritt 5), stattdessen Absturzschutz wie
+  `docs/FAHRPLAN.md` Schritt 5; der geteilte Grafiktreiber Ring 0/Ring 3 ist
+  seit 28.12.2026 in 6.9: `MGA.SYS` + `MGA.GDR`, `gdr/`, `gui/gdr.c`,
+  `SET GUIRING3=1`, `docs/DDI.md` „Zweiteilige Grafiktreiber“, vorläufig), stattdessen Absturzschutz wie
   Windows 3.1 (`SEG_XCPTHND`, `docs/GUI-WIN16.md`);
   Rechenkerne mit 32-Bit-Code erledigt (Kryptographie, SHA-512, AES-GCM,
   CRC-32, LZMA, 09./10.12.2026, Regel oben).
