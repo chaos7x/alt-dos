@@ -79,6 +79,7 @@ extern unsigned char bios_fdpt[32];
 #include "v86int.h"
 #include "../include/fapi_abi.h"
 #include "../include/vdd.h"
+#include "../include/usbddi.h"
 
 /* Je Falle gebraucht - direkt statt ueber Fern-Thunks (gleiches DS):
    auf dem 486 trappt jedes CLI/STI einer Box, tausende Male je Sekunde */
@@ -2971,6 +2972,20 @@ static void svc(int n, struct v86_frame *f, int t)
             for (i = 0; i <= n2; i++)           /* ES:DI, AX = Laenge    */
                 wr8((unsigned)f->r.es, DI + i, pf_buf[i]);
             AX = n2;
+        } else if (AH == 0x33) {                /* USB-Geraet BX (MSD):   */
+            static struct fapi_devioctl uq;     /* struct usb_item nach   */
+            static struct usb_item ui;          /* ES:DI, AX = 0; sonst   */
+            static const char un[] = "USBD.SYS";    /* AX = FAPI_ERR_*    */
+            for (i = 0; i < sizeof(un); i++)
+                uq.name[i] = un[i];
+            uq.fn = UQ_LIST;                    /* fest: eine Box erreicht */
+            uq.len = sizeof(ui);                /* so keinen anderen Treiber */
+            uq.buf = (unsigned)&ui;
+            ui.index = BX;
+            AX = kf_box_fapi(FAPI_DEVIOCTL, KDATA, (unsigned)&uq, 0, 0);
+            if (!AX)
+                for (i = 0; i < sizeof(ui); i++)
+                    wr8((unsigned)f->r.es, DI + i, ((unsigned char *)&ui)[i]);
         } else if (AH == 0x18)                  /* Hilfen an (BL Bits 0-2) */
             box_hk[t] = (unsigned char)((~BX & 15) | (BX & (HK_ADLIB | HK_HWT)) |
                                         (BX & 64 ? 0 : HK_NOSHR));

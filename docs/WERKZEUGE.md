@@ -856,6 +856,11 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   hinter Brücken aus Register 19h, weil B101h nur Bus 0 nennt – dort sitzt
   AGP), dazu BIOS-Texte aus dem ROM und VESA (4F00h) statt „Modi (FAPI)“.
   Nur MSD, an der Box nichts geändert. QEMU: Cirrus auf Bus 0 und 1.
+  USB-Geräte in der Box (28.12.2026, 6.9, vom Nutzer gemeldet): MSD fragt
+  den Monitor über INT E0h 33h (`docs/DOSBOX.md`), Maus und Tastatur
+  erscheinen dort ebenso als USB. QEMU: Hub, Tastatur, Maus, Stick; ohne
+  USB-Treiber unverändert. 86Box P3B-F: USB-Maus, Stick und die Matrox
+  Millennium II AGP (Bus 1).
   UNDELETE (in QEMU geprüft): Verteiler `task_undel.c` -> `UFAT X:
   /UNDELETE \Pfad\Muster [/LIST] [/ALL]` (`apps/ufat_undel.c`), ohne
   Löschschutz wie MS-DOS 5: Startcluster frei -> Startcluster + nächste

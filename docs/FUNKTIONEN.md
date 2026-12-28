@@ -1587,7 +1587,8 @@ Weiterarbeit der 286-Linie an 5.8 (freigegeben: `5.0` bis `5.7`).
   Datei; Prozessor mit Namen, Familie und Modell aus CPUID (6.8); in der
   DOS-Box zeigt „Speicher“ die Karte A000–FFFF (ROM, RAM, EMS-Rahmen,
   UMBs) mit konventionellem Speicher, XMS, UMB, EMS und DPMI, dazu
-  Grafikkarte, PCI-Geräte und VESA über das PCI-/Video-BIOS (28.12.2026)
+  Grafikkarte, PCI-Geräte und VESA über das PCI-/Video-BIOS (28.12.2026),
+  ab 6.9 auch USB-Geräte
 - `TASKMAN [/L | /K Nummer|Name]` Taskmanager: zeigt Programme und
   DOS-Boxen (Sitzung, Zustand, Größe, Befehlszeile), Entf bzw. `/K`
   beendet einen Task samt allem, was er gestartet hat – z. B. eine
