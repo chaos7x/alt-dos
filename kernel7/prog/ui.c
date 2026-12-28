@@ -920,12 +920,20 @@ static void enter(struct dialog *d)
         if (d->c[i].type == UT_BUTTON && d->c[i].flags & UF_DEFAULT)
             pressed(d, &d->c[i]);
 }
+const struct de *ui_key;
 static void dlg_key(struct dialog *d, const struct de *e)
 {
     struct ui_ctl *c = d->focus >= 0 ? &d->c[d->focus] : 0;
     int k = UI_CODE(e), i;
     if (!UI_DOWN(e))
         return;
+    if (c && c->flags & UF_KEYS && (e->mods & NKM_CTRL || (!(e->mods & NKM_ALT) &&
+        k != UK_ESC && k != UK_TAB && k != UK_ENTER))) {
+        ui_key = e;
+        say(d, c, UI_CHANGED);
+        ctl_paint(d, c);
+        return;
+    }
     /* ohne Alt nur, wo Buchstaben sonst nichts bedeuten */
     if ((e->mods & NKM_ALT && k != 0x38) ||
         (UI_CHAR(e) > 32 && (!c || (c->type != UT_EDIT && c->type != UT_LIST)))) {

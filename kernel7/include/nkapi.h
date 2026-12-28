@@ -552,7 +552,8 @@ struct nk_input {
  * Mal geaendert hat: struct nk_view und dahinter je gesetztem Bit in rows eine
  * Zeile; der Puffer muss NK_VIEWMAX fassen. NK_WAIT(v): bis sich etwas aendert.
  * NK_WRITE(v): Tasten, uint16_t wie NK_READ einer Konsole, dazu NKK_BREAK fuer
- * Strg+C. Mit dem letzten Handle auf v enden alle Programme darin. */
+ * Strg+C; ist der Vorrat voll, sind es weniger Byte als verlangt. Mit dem
+ * letzten Handle auf v enden alle Programme darin. */
 struct nk_view {
     uint32_t rows;              /* Bit 0 = oben */
     uint8_t  row, col;

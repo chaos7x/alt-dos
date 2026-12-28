@@ -145,6 +145,11 @@ void dsp_icon(uint8_t win, int x, int y, const struct symbol *s)
 void dsp_state(uint8_t win, uint32_t ds) { *(uint32_t *)rec(DM_STATE, win, 4) = ds; }
 void dsp_end(uint8_t win, uint32_t force) { *(uint32_t *)rec(DM_END, win, 4) = force; }
 void dsp_stay(uint8_t win) { rec(DM_STAY, win, 0); }
+void dsp_keys(uint8_t win, const struct dm_key *k, unsigned n)
+{
+    n = n > NHOT ? NHOT : n;
+    memcpy(rec(DM_KEYS, win, n * sizeof *k), k, n * sizeof *k);
+}
 void dsp_look(uint32_t n) { *(uint32_t *)rec(DM_LOOK, 0, 4) = n; }
 
 static int all(int32_t h, void *b, uint32_t n)  /* genau n Byte lesen */

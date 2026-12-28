@@ -83,6 +83,18 @@ struct dm {
 #define DM_SET      25
 #define DM_ASK      26
 
+/* Tasten, die dieses Fenster immer bekommt, wer auch gerade vorn ist: n mal struct
+ * dm_key (hoechstens NHOT), ersetzt die vorigen des Fensters. Alt+Tab, Alt+F4 und
+ * Alt+Leertaste bleiben beim Dienst, ein Fenster mit DW_SCREEN geht vor. Wollen
+ * zwei Fenster dieselbe Taste, gewinnt das erste. Dann kommt DE_HOT */
+#define DM_KEYS     27
+#define NHOT        64          /* fuer alle zusammen */
+struct dm_key {
+    uint8_t code;               /* wie h bei DE_KEY */
+    uint8_t mods;               /* genau diese von Umschalt, Strg, Alt, AltGr */
+    uint16_t id;
+};
+
 struct dm_open {
     uint16_t w, h;              /* Inhalt */
     uint32_t ground;            /* Grundfarbe oder DC_ROLE + Nummer */
@@ -212,6 +224,7 @@ struct de {
 #define DE_COLOR    12          /* Farbe win ist jetzt w | h << 16 (DC_NONE: wie im
                                  * Aussehen); vor DE_SCREEN und DE_LOOK */
 #define DE_CLICKS   13          /* w: Doppelklick in ms. Beide verarbeitet dsp_event */
+#define DE_HOT      14          /* w: id aus struct dm_key, einmal je Druck */
 #define DE_END      9           /* w: 0 = niemand mehr da, 1 = einer will bleiben */
 
 #endif

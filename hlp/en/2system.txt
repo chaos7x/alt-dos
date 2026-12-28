@@ -74,16 +74,24 @@ With the mouse, drag an icon to another group. Hold Ctrl to copy it.
 “File/Exit” closes all programs. You choose whether to return to the command line, switch the computer off or restart it.
 
 @thema PM_NEU Adding programs and groups
-@stichwort Properties, program; Working directory; Standard groups
+@stichwort Properties, program; Shortcut key; Working directory; Standard groups; GRP files
 “File/New” adds a group or a program. A program has:
 
 Description :: text below the icon
 Command line :: program and parameters, or a document
 Working directory :: directory in which the program starts
+Shortcut key :: starts the program or brings it to the front
 Change icon :: icon from a program
 
 Press Alt+Enter to change these later.
 
+== Shortcut key
+Click the box and press the keys, for example Ctrl+Alt+R. A single letter becomes Ctrl+Alt and that letter, Del removes the shortcut. It works in all windows while Program Manager is running: the program starts, or comes to the front if it is already running.
+
+== Groups from Windows 3.x
+“File/Import Windows Groups” reads a PROGMAN.INI with all its groups, or a single .GRP file. Items you already have are not added twice.
+
+== Supplied groups
 If something from the supplied groups is missing, “File/Restore Standard Groups” brings it back. Your own entries stay.
 
 @thema PM_OPT StartUp and settings
@@ -306,12 +314,20 @@ At the command line HELP lists the commands, and HELP with a name explains one c
 Marking and copying text from the window is not possible yet.
 @nur 7
 @thema CONHOST Command line
-@stichwort Text programs; CMD; Console; Session
+@stichwort Text programs; CMD; Console; Session; Copying, from text programs; Pasting, into text programs
 Text programs run in a window. When a program has finished, its window stays until you press a key.
 
 EXIT closes the command line and its window. If a program is still running in it, you are asked before the window closes.
 
 At the command line HELP lists the commands, and HELP with a name explains one command.
 
-DOS and Windows programs do not run in this version yet. Marking and copying text from the window is not possible yet either.
+DOS and Windows programs do not run in this version yet.
+
+== Copying and pasting
+Drag the mouse over the text. Double-click to take one word.
+Enter, Ctrl+C :: copy, while text is marked
+Ctrl+Shift+V :: paste, as if you had typed it. Esc stops it.
+Right mouse button :: menu with Copy, Paste and Mark all
+
+With nothing marked, Ctrl+C stops the program as usual.
 @alle

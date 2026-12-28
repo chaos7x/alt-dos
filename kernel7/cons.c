@@ -532,14 +532,15 @@ uint32_t cons_nr(const struct console *c) { return c ? c->nr : 0; }
 
 /* --- Tasten ------------------------------------------------------------- */
 
-static void key_to(struct console *c, uint16_t k)
+static int key_to(struct console *c, uint16_t k)
 {
     uint8_t n = (uint8_t)((c->head + 1) % RING);
     if (n == c->tail)
-        return;                         /* voll: Taste verfaellt */
+        return 0;                       /* voll: Taste verfaellt */
     c->ring[c->head] = k;
     c->head = n;
     event_set(&c->ready);
+    return 1;
 }
 void cons_key(uint16_t k) { key_to(front, k); }     /* [I] an die vorn */
 
@@ -810,13 +811,15 @@ void cons_view_row(struct kobj *k, unsigned r, uint16_t *d)
         memcpy(d, c->act->cell + r * COLS, COLS * 2);
     hal_irq_restore(f);
 }
-void cons_view_key(struct kobj *k, uint16_t key)
+int cons_view_key(struct kobj *k, uint16_t key)         /* 0 = kein Platz */
 {
     struct console *c = ((struct view *)k)->c;
     uint32_t f = hal_irq_save();
+    int r = 1;
     if (key == NKK_BREAK)
         break_to(c);
     else
-        key_to(c, key);
+        r = key_to(c, key);
     hal_irq_restore(f);
+    return r;
 }

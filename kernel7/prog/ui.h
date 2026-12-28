@@ -108,6 +108,9 @@ enum { UT_LABEL, UT_BUTTON, UT_CHECK, UT_RADIO, UT_EDIT, UT_LIST, UT_ICON, UT_GR
 #define UF_END      2           /* BUTTON: beendet den Dialog mit id */
 #define UF_GRAY     4
 #define UF_FIXED    8           /* EDIT: nur ansehen */
+#define UF_KEYS     16          /* EDIT: Strg+Taste, Zeichen und F-Tasten nicht eintragen,
+                                 * hook liest ui_key und setzt text */
+extern const struct de *ui_key;
 #define UI_OK       1
 #define UI_CANCEL   2
 #define UI_YES      3

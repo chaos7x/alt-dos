@@ -139,6 +139,22 @@ int run_about(const char *path, unsigned nr, struct symbol *s, uint32_t *flags)
     return r;
 }
 
+static int foreign(const char *path)    /* DOS, Windows, OS/2 */
+{
+    unsigned h;
+    char m[2] = { 0, 0 };
+    if (ends(path, ".COM") || ends(path, ".BAT") || ends(path, ".PIF"))
+        return 1;
+    if (!ends(path, ".EXE") && !ends(path, ".SCR"))
+        return 0;
+    h = DosOpen(path);
+    if (FAPI_FAILED(h))
+        return 0;
+    DosRead(h, m, 2);
+    DosClose(h);
+    return m[0] == 'M' && m[1] == 'Z';
+}
+
 /* Programme mit Fenster laufen selbst, andere in einem Textfenster */
 int run_start(struct ui_win *me, const char *who, const char *title, const char *cmd,
               const char *dir, int small)
@@ -150,6 +166,11 @@ int run_start(struct ui_win *me, const char *who, const char *title, const char 
     unsigned r, disk = DosQCurDisk();
     if (!run_find(cmd, dir, p, sizeof p)) {
         complain(me, who, "Nicht gefunden: ", w);
+        return 0;
+    }
+    if (foreign(p)) {
+        complain(me, who, "Dieses Programm ist f\x81r DOS oder Windows. Das l\x84uft in der 7.x "
+                 "noch nicht:\n", p);
         return 0;
     }
     if (ends(p, ".EXE") || ends(p, ".CMD") || ends(p, ".SCR"))

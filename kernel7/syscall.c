@@ -60,7 +60,8 @@ static int32_t write_view(struct kobj *k, uint32_t buf, uint32_t len)
     for (done = 0; done + 2 <= len && !ME->dying; done += 2) {
         if (copy_in(&key, buf + done, 2))
             return NK_E_PTR;
-        cons_view_key(k, key);
+        if (!cons_view_key(k, key))
+            break;
     }
     return (int32_t)done;
 }

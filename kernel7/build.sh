@@ -133,7 +133,7 @@ ${P}ar rcs $B/libgui32.a $L
 fapi hallo "-include fapi32.h" prog/hallo.c
 fapi ctltest "-include fapi32.h -Igui" prog/ctltest.c -L$B -lgui32
 fapi prntest "-include fapi32.h -Igui" prog/prntest.c -L$B -lgui32
-fapi progman "-include atver.h -I$B" prog/progman.c prog/run.c prog/uifile.c prog/ui.c prog/dsp.c -L$B -lgui32
+fapi progman "-include atver.h -I$B" prog/progman.c prog/grpfile.c prog/run.c prog/uifile.c prog/ui.c prog/dsp.c -L$B -lgui32
 fapi notepad "-include atver.h -I$B" prog/notepad.c prog/uifile.c prog/ui.c prog/dsp.c -L$B -lgui32
 WFWARN="-Wno-all -Wno-extra"           # nicht unser Stil, Typfehler meldet GCC trotzdem
 # Datei-Manager von Microsoft (MIT), siehe winfile/README.md

@@ -83,6 +83,8 @@ static int quiet(void);
 static struct win *order[NWIN];         /* 0 = oben */
 static unsigned nwin;
 static uint32_t last_key;
+static struct { struct win *w; struct dm_key k; } hot[NHOT];     /* DM_KEYS */
+static unsigned nhot;
 static int32_t port, kid[NKID];
 static unsigned nkid;
 static uint8_t had;                     /* es war schon jemand da */
@@ -1036,6 +1038,20 @@ static void zoom(struct win *w)
 static struct win *drag;                /* Fenster, das die Maus haelt */
 static struct win *sys;                 /* offenes Systemmenue, owner: wessen */
 static struct win *moving;              /* wird mit den Pfeilen bewegt */
+/* DM_KEYS: Tasten, die ein Fenster auch hinten bekommt */
+static void hot_set(struct win *w, const struct dm_key *k, unsigned n)
+{
+    unsigned i, m = 0;
+    for (i = 0; i < nhot; i++)
+        if (hot[i].w != w)
+            hot[m++] = hot[i];
+    for (i = 0; i < n && m < NHOT; i++, m++) {
+        hot[m].w = w;
+        hot[m].k = k[i];
+    }
+    nhot = m;
+}
+
 static void shut(struct win *w)
 {
     struct rect f = w->f;
@@ -1050,6 +1066,7 @@ static void shut(struct win *w)
         ;
     for (nwin--; i < nwin; i++)
         order[i] = order[i + 1];
+    hot_set(w, 0, 0);
     w->c = 0;
     if (drag == w)
         drag = 0;
@@ -1645,6 +1662,11 @@ static int order_one(struct client *c, const struct dm *m)
         }
         return 1;
     }
+    case DM_KEYS:
+        if (n % sizeof(struct dm_key) || n > NHOT * sizeof(struct dm_key))
+            return 0;
+        hot_set(w, b, n / sizeof(struct dm_key));
+        return 1;
     case DM_STATE:
         if (n < 4)
             return 0;
@@ -2108,6 +2130,30 @@ static void next(void)                  /* Alt+Tab: je weiter, desto laenger */
     raise(r[f ? tabs : 0]);
 }
 
+/* gehoert die Taste einem Fenster, das sie immer will? Einmal je Druck */
+static int hot_key(const struct nk_input *e)
+{
+    static uint8_t down;
+    const uint8_t which = NKM_SHIFT | NKM_CTRL | NKM_ALT | NKM_ALTGR;
+    uint8_t code = e->k.code & 0x7F;
+    unsigned i;
+    if (down && code == down) {
+        if (e->k.up)
+            down = 0;
+        return 1;
+    }
+    if (e->k.up || (e->mods & NKM_ALT && (code == 0x3E || code == 0x39) &&
+                    !(e->mods & NKM_CTRL)))
+        return 0;
+    for (i = 0; i < nhot; i++)
+        if (hot[i].k.code == code && hot[i].k.mods == (e->mods & which)) {
+            down = code;
+            tell(hot[i].w, DE_HOT, 0, 0, hot[i].k.id, 0, 0, 0);
+            return 1;
+        }
+    return 0;
+}
+
 static void key(const struct nk_input *e)
 {
     uint8_t code = e->k.code & 0x7F;
@@ -2136,7 +2182,7 @@ static void key(const struct nk_input *e)
         moving_key(e);
         return;
     }
-    if (!focus)
+    if (hot_key(e) || !focus)
         return;
     if (e->mods & NKM_ALT && code == 0x3E) {
         if (!e->k.up)

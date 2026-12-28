@@ -1036,7 +1036,10 @@ der Anzeigedienst `DISPLAY.EXE` in Ring 3:
   Text kommt. Sie belegt nur so viel, wie darin steht.
 - **Textprogramme im Fenster** (`TERM`): Der Kernel führt ihren Bildschirm wie bei
   jeder Sitzung, `TERM` malt nur, was sich geändert hat. CMD, EDIT und alle
-  anderen laufen darin unverändert.
+  anderen laufen darin unverändert. Mit der Maus markiert man ein Rechteck, ein
+  Doppelklick nimmt ein Wort; Eingabe oder `Strg+C` kopiert, `Strg+Umschalt+V` fügt ein,
+  die rechte Taste zeigt beides als Menü. Eingefügt wird, so schnell das Programm liest
+  (die Konsole nimmt 63 Tasten im Voraus), was man dabei tippt, kommt dahinter.
 - **Fensterliste** (`DM_TASKS`, `DM_TASK`): alle Hauptfenster mit Titel, Zustand und
   Nummer des Programms, für jeden Task-Manager. Die Nummer nennt `NK_ACCEPT`.
 - **Absturz:** Endet der Dienst unerwartet oder hält der Kernel mit einer
@@ -1070,8 +1073,8 @@ zusammen, 86Box, 1024×768 mit 16 Bit:
 
 Gemessen ist, bis alles bei der Karte ist, nicht, bis sie fertig gezeichnet hat.
 
-**Grenzen:** Der Dienst selbst hat zwei Schriften in je einer Größe, die Zwischenablage kennt nur Text
-und `TERM` nutzt sie noch nicht; `include/display.h` ist nicht festgeschrieben.
+**Grenzen:** Der Dienst selbst hat zwei Schriften in je einer Größe, die Zwischenablage kennt nur
+Text; `include/display.h` ist nicht festgeschrieben.
 Der Bildspeicher wird gepuffert beschrieben, wo die CPU das über PAT kann
 (ab Pentium III), auf älteren ungepuffert; die MTRR nutzt der Kernel nicht. Der
 Matrox macht das nichts aus, sie zeichnet selbst.
@@ -1098,6 +1101,19 @@ Programm-Manager der 6.x.
   einen Abschnitt `.atdos` (`struct dsp_about`: Symbol und Kennzeichen, erzeugt von
   `mksym.py`). Alle anderen startet er in einem Textfenster, das nach dem Ende
   stehen bleibt, bis man die Ausgabe gelesen hat.
+- **Tastenkombinationen** (28.12.2026) wirken in allen Fenstern: Das Programm startet
+  oder kommt nach vorn. Eingestellt werden sie unter „Eigenschaften“ durch Drücken;
+  doppelte meldet der Dialog. Ein Programm hinterlegt seine Tasten einmal beim Dienst
+  (`DM_KEYS`) und schläft, bis eine davon kommt (`DE_HOT`). AltGr gilt nicht als
+  Strg+Alt, `AltGr+Q` bleibt also ein @. Format wie in der 6.x und in `.GRP`.
+- **Gruppen aus Windows 3.x** (28.12.2026): aus einer `PROGMAN.INI` oder einzelnen
+  `.GRP`-Dateien (`prog/grpfile.c`), mit Verzeichnis, Tasten und „Als Symbol“. Liegt
+  beim ersten Start eine `C:\DOS\PROGMAN.INI` da, geht das von selbst. Was schon da ist,
+  kommt nicht doppelt; beschädigte Dateien liefern, was lesbar ist.
+- **DOS- und Windows-Programme** erkennt er am Kopf der Datei und sagt, dass sie in der
+  7.x noch nicht laufen (`prog/run.c`, auch im Datei-Manager).
+- **Einschränkungen** wie in Windows 3.1: `[Restrictions]` in `ATPROG.INI` oder
+  `PROGMAN.INI` mit `NoRun`, `NoClose`, `NoSaveSettings`, `NoFileMenu`, `EditLevel`.
 - **Nichts geht still verloren:** Ein Textfenster, in dem unter CMD noch ein Programm
   läuft, fragt vor dem Schließen. Vor dem Beenden bittet der Dienst alle Programme,
   sich zu schließen, und jedes darf widersprechen.
@@ -1124,10 +1140,14 @@ Platz für kleine Programme. Vom Tastendruck bis zum fertigen Bild, 86Box,
 
 Der größte Teil davon ist die Übertragung der Taste in den Emulator.
 
-**Grenzen:** Tastenkombinationen für Programme werden aus der Datei übernommen,
-wirken aber noch nicht. Gruppendateien von Windows 3.1 (`.GRP`) und die
-Einschränkungen (`[Restrictions]`) der 6.x fehlen. Befehle, die CMD selbst
-ausführt, brauchen `CMD /C` davor.
+Stand 28.12.2026 (`MEM /C` auf beiden Maschinen gleich): Dienst 100 KB, Programm-Manager
+144, Textfenster 52. Tastenkombinationen, Windows-Gruppen und Einschränkungen kosten
+davon rund 9 KB im Programm-Manager und unter 1 KB im Dienst, Kopieren und Einfügen
+5 KB je Textfenster. Eingelesene Dateien werden sofort wieder frei. Wartende
+Tastenkombinationen kosten keine Rechenzeit.
+
+**Grenzen:** Die Symbolbilder in `.GRP`-Dateien werden nicht übernommen, das Symbol
+kommt aus dem Programm. Befehle, die CMD selbst ausführt, brauchen `CMD /C` davor.
 
 ## Datei-Manager und Editor
 
@@ -2012,6 +2032,17 @@ melden `FAPI_ERR_WRITE`, `COPY` und `XCOPY` fragen am Ende nach; `COPY` löscht 
 nicht ankam. Geprüft mit einem defekten Sektor in QEMU. Dabei gefunden: Der Datei-Manager
 konnte Dateien nicht auf ein anderes Laufwerk verschieben. Jetzt kopiert er, wartet, bis die
 Kopie auf der Platte ist, und löscht dann die Quelle (`filetest.py` prüft es).
+
+Tastenkombinationen, Windows-Gruppen, Textfenster (28.12.2026): `kernel7/grptest.py`
+übernimmt eine `PROGMAN.INI` mit Gruppen (auch einer beschädigten), drückt Tastenkombinationen,
+stellt eine im Dialog ein, kopiert und fügt mit Maus, Tasten und Menü ein, trägt 18 Zeilen auf
+einmal in eine Datei und vergleicht sie, prüft Einschränkungen und nach dem Ausschalten
+`ATPROG.INI`. Auf dem 486 mit 4 MB und USB-Maus und unter UEFI; `test.sh` 134 von 134.
+86Box: 486 mit Millennium und Pentium II mit Millennium II, Übernahme beim ersten Start,
+Tastenkombination aus einem Textfenster heraus, Markieren mit der Maus, Einfügen. Dabei
+gefunden: Eine Taste, die man während des Einfügens drückte, geriet mitten in den Text
+oder ging verloren. Nicht geprüft: Gruppendateien aus einem echten Windows 3.x (die
+Prüfung erzeugt ihre eigenen), echte Hardware.
 
 ## Nächste Schritte (Vorschlag)
 

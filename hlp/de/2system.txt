@@ -74,16 +74,24 @@ Mit der Maus ziehen Sie ein Symbol in eine andere Gruppe, mit Strg wird es kopie
 „Datei/Beenden“ schließt alle Programme. Sie wählen, ob Sie zur Befehlszeile zurückkehren, den Rechner ausschalten oder neu starten.
 
 @thema PM_NEU Programme und Gruppen anlegen
-@stichwort Eigenschaften, Programm; Arbeitsverzeichnis; Standardgruppen
+@stichwort Eigenschaften, Programm; Tastenkombination; Arbeitsverzeichnis; Standardgruppen; GRP-Dateien
 „Datei/Neu“ legt eine Gruppe oder ein Programm an. Zu einem Programm gehören:
 
 Beschreibung :: Text unter dem Symbol
 Befehlszeile :: Programm mit Parametern oder ein Dokument
 Arbeitsverzeichnis :: Verzeichnis, in dem das Programm startet
+Tastenkombination :: startet das Programm oder holt es nach vorn
 Anderes Symbol :: Symbol aus einem Programm
 
 Mit Alt+Eingabe ändern Sie diese Angaben später.
 
+== Tastenkombination
+Klicken Sie in das Feld und drücken Sie die Tasten, zum Beispiel Strg+Alt+R. Ein einzelner Buchstabe wird zu Strg+Alt und diesem Buchstaben, Entf nimmt die Kombination weg. Sie gilt in allen Fenstern, solange der Programm-Manager läuft: Das Programm startet oder kommt nach vorn, wenn es schon läuft.
+
+== Gruppen aus Windows 3.x
+„Datei/Windows-Gruppen übernehmen“ liest eine PROGMAN.INI mit allen Gruppen darin oder eine einzelne .GRP-Datei. Was schon da ist, kommt nicht doppelt.
+
+== Mitgelieferte Gruppen
 Fehlt etwas aus den mitgelieferten Gruppen, holt „Datei/Standardgruppen wiederherstellen“ es zurück. Ihre eigenen Einträge bleiben.
 
 @thema PM_OPT Autostart und Einstellungen
@@ -306,12 +314,20 @@ HELP zeigt in der Befehlszeile die Befehle, HELP und ein Name die Hilfe zu einem
 Markieren und Kopieren aus dem Fenster geht noch nicht.
 @nur 7
 @thema CONHOST Befehlszeile
-@stichwort Textprogramme; CMD; Konsole; Sitzung
+@stichwort Textprogramme; CMD; Konsole; Sitzung; Kopieren, aus Textprogrammen; Einfügen, in Textprogramme
 Textprogramme laufen in einem Fenster. Ist ein Programm fertig, bleibt sein Fenster stehen, bis Sie eine Taste drücken.
 
 EXIT schließt die Befehlszeile und ihr Fenster. Läuft darin noch ein Programm, kommt vor dem Schließen eine Rückfrage.
 
 HELP zeigt in der Befehlszeile die Befehle, HELP und ein Name die Hilfe zu einem Befehl.
 
-DOS- und Windows-Programme laufen in dieser Fassung noch nicht. Markieren und Kopieren aus dem Fenster geht auch noch nicht.
+DOS- und Windows-Programme laufen in dieser Fassung noch nicht.
+
+== Kopieren und Einfügen
+Ziehen Sie mit der Maus über den Text, ein Doppelklick nimmt ein Wort.
+Eingabe, Strg+C :: kopieren, solange etwas markiert ist
+Strg+Umschalt+V :: einfügen, als hätten Sie es getippt. Esc bricht ab.
+Rechte Maustaste :: Menü mit Kopieren, Einfügen und Alles markieren
+
+Ohne Markierung bricht Strg+C wie gewohnt das Programm ab.
 @alle

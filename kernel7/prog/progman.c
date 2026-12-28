@@ -7,6 +7,8 @@
  *   [Gruppe n]  1=Titel|Befehl|Symboldatei|Nummer|Verzeichnis|Taste|Als Symbol
  *   [Settings]  Window=, SaveSettings=, MinOnRun=, Startup=, Order=,
  *               Look= (Platz in look.h)
+ *   [Restrictions] NoRun=, NoClose=, NoSaveSettings=, NoFileMenu=, EditLevel=
+ *               wie Windows 3.1; fehlt etwas, gilt \DOS\PROGMAN.INI
  * Andere Abschnitte bleiben, wie sie sind.
  *
  * Fenster in Fenstern kennt der Anzeigedienst nicht: die Gruppen zeichnet und
@@ -15,6 +17,7 @@
 #include "ui.h"
 #include "uifile.h"
 #include "run.h"
+#include "grpfile.h"
 #include "../gui/help.h"
 #include "sounds.h"
 
@@ -22,8 +25,8 @@ int memcmp(const void *a, const void *b, size_t n);
 uint16_t cp437_uni(uint8_t c);          /* utf.c */
 uint8_t uni_cp437(uint16_t u);
 
-#define NGRP    16
-#define NITEM   48
+#define NGRP    20                      /* wie in der 6.x */
+#define NITEM   50
 #define CW      100                     /* Platz eines Symbols */
 #define CH      76
 #define EDGE    4                       /* Rand einer Gruppe */
@@ -34,10 +37,11 @@ uint8_t uni_cp437(uint16_t u);
 
 struct item {
     char title[40], cmd[128], icon[80], dir[80];
-    uint16_t hot;                       /* nur gemerkt */
+    uint16_t hot;                       /* 100h Umschalt, 200h Strg, 400h Alt + Taste */
     uint8_t idx, small;
     uint8_t known;                      /* sym ist gesucht */
     const struct symbol *sym;
+    uint32_t proc;                      /* zuletzt gestartet, 0 = nie */
 };
 struct group {
     char name[32];
@@ -58,8 +62,10 @@ static unsigned nrest;
 static int frame_x = 40, frame_y = 30, frame_w = 700, frame_h = 480, frame_st = DS_NORMAL,
            placed;
 static int leaving;                     /* 1 + Auswahl im Dialog Beenden */
+static uint8_t no_run, no_close, no_save, no_file, level;       /* [Restrictions] */
 
 static const char INI[] = "C:\\DOS\\ATPROG.INI", NEW[] = "C:\\DOS\\ATPROG.NEW";
+static const char WIN_INI[] = "C:\\DOS\\PROGMAN.INI";     /* von Windows */
 static const char ME_TITLE[] = "Programm-Manager";
 
 /* --- Hilfen ------------------------------------------------------------------ */
@@ -167,10 +173,25 @@ static const struct symbol *sym(struct item *t)
     return t->sym;
 }
 
-static void start(const char *title, const char *cmd, const char *dir, int small)
+static uint32_t newest(void)            /* mein juengstes Programm */
 {
-    if (run_start(&me, ME_TITLE, title, cmd, dir, small) && small_run)
+    struct nk_procstat p;
+    uint32_t id, self = 0, r = 0;
+    for (id = 0; !nk2(NK_PROC_NEXT, id, &p); id = p.id)
+        if (p.flags & NKQ_SELF)
+            self = p.id;
+        else if (self && p.parent == self)
+            r = p.id;
+    return r;
+}
+/* liefert die Nummer des Programms, 0 = ging nicht */
+static uint32_t start(const char *title, const char *cmd, const char *dir, int small)
+{
+    if (!run_start(&me, ME_TITLE, title, cmd, dir, small))
+        return 0;
+    if (small_run)
         dsp_state(ME, DS_SYMBOL);
+    return newest();
 }
 
 /* --- ATPROG.INI ---------------------------------------------------------------- */
@@ -192,11 +213,13 @@ static void put_num(const char *a, int v)
     put(a);
     put(b);
 }
+static void keys(void);
 static int save(void)
 {
     unsigned a = DosAllocMem(OUT_MAX), h, bad = 1, i;
     int k, t;
     char b[12];
+    keys();
     if (FAPI_FAILED(a))
         return 0;
     out = (char *)a;
@@ -341,27 +364,75 @@ static void order(const char *s)        /* Order=: von hinten nach vorn */
         z[0] = k;
     }
 }
-static int load(void)
+/* ganze Datei, 0 = geht nicht; DosFreeMem gibt sie frei */
+static char *slurp(const char *path, unsigned *size)
 {
-    static char line[600], ord[80];
-    unsigned h = DosOpen(INI), a, i, k, n = 0;
-    unsigned long size = 0;
-    char *t;
-    enum { OTHER, SET, LIST, ITEMS } in = OTHER;
-    struct group *q = 0;
-    int keep = 0;
+    unsigned h = DosOpen(path), a, n;
+    *size = 0;
     if (FAPI_FAILED(h))
         return 0;
     a = DosAllocMem(OUT_MAX);
-    if (FAPI_FAILED(a)) {
-        DosClose(h);
-        return 0;
-    }
-    t = (char *)a;
-    while (size < OUT_MAX && (n = DosRead(h, t + size, OUT_MAX - (unsigned)size)) != 0 &&
-           !FAPI_FAILED(n))
-        size += n;
+    if (!FAPI_FAILED(a))
+        while (*size < OUT_MAX && (n = DosRead(h, (char *)a + *size, OUT_MAX - *size)) != 0 &&
+               !FAPI_FAILED(n))
+            *size += n;
     DosClose(h);
+    return FAPI_FAILED(a) ? 0 : (char *)a;
+}
+/* Wert aus einer INI-Datei nach d; 0 = steht nicht darin */
+static int ini_get(const char *t, unsigned size, const char *part, const char *name,
+                   char *d, unsigned max)
+{
+    char line[160];
+    unsigned i = 0, k, in = 0, m = ui_len(name);
+    while (i < size) {
+        for (k = 0; i < size && t[i] != '\n'; i++)
+            if (t[i] != '\r' && k + 1 < sizeof line)
+                line[k++] = (uint8_t)t[i] < 128 ? t[i] : (char)(uni_cp437((uint8_t)t[i]) ?: '?');
+        i++;
+        while (k && line[k - 1] == ' ')
+            k--;
+        line[k] = 0;
+        if (*line == '[')
+            in = (unsigned)equal(line, part);
+        else if (in && k > m && line[m] == '=') {
+            line[m] = 0;
+            if (equal(line, name)) {
+                for (k = m + 1; line[k] == ' '; k++)
+                    ;
+                ui_copy(d, line + k, max);
+                return 1;
+            }
+        }
+    }
+    return 0;
+}
+static void restrictions(void)
+{
+    static const char *const name[] = { "NoRun", "NoClose", "NoSaveSettings", "NoFileMenu",
+                                        "EditLevel" };
+    static uint8_t *const to[] = { &no_run, &no_close, &no_save, &no_file, &level };
+    unsigned n, i;
+    char *t = slurp(WIN_INI, &n), b[8];
+    for (i = 0; i < sizeof to / sizeof *to; i++)
+        if ((nrest && ini_get(rest, nrest, "[Restrictions]", name[i], b, sizeof b)) ||
+            (t && ini_get(t, n, "[Restrictions]", name[i], b, sizeof b))) {
+            int v = value(b);
+            *to[i] = (uint8_t)(v < 0 ? 0 : v > 9 ? 9 : v);
+        }
+    if (t)
+        DosFreeMem((unsigned)t);
+}
+static int load(void)
+{
+    static char line[600], ord[80];
+    unsigned i, k, size;
+    char *t = slurp(INI, &size);
+    enum { OTHER, SET, LIST, ITEMS } in = OTHER;
+    struct group *q = 0;
+    int keep = 0;
+    if (!t)
+        return 0;
     for (i = 0; i < size; ) {
         unsigned from = i;
         const char *s;
@@ -461,11 +532,12 @@ static int load(void)
             p->small = v != 0;
         }
     }
-    DosFreeMem(a);
+    DosFreeMem((unsigned)t);
     order(ord);
     return ng > 0;
 }
 
+static int new_g, new_i, full;          /* so viel kam dazu; war kein Platz */
 /* Grundausstattung; was schon da ist, bleibt */
 static struct group *def_group(const char *name, int x, int y, int w, int h, int st)
 {
@@ -481,7 +553,9 @@ static struct group *def_group(const char *name, int x, int y, int w, int h, int
         q->w = w;
         q->h = h;
         q->st = st;
-    }
+        new_g++;
+    } else
+        full = 1;
     return q;
 }
 static void def_item(struct group *q, const char *title, const char *cmd,
@@ -493,8 +567,11 @@ static void def_item(struct group *q, const char *title, const char *cmd,
         if (equal(q->it[i].cmd, cmd))
             return;
     p = q ? new_item(q) : 0;
-    if (!p)
+    if (!p) {
+        full = 1;
         return;
+    }
+    new_i++;
     ui_copy(p->title, title, sizeof p->title);
     ui_copy(p->cmd, cmd, sizeof p->cmd);
     ui_copy(p->icon, icon, sizeof p->icon);
@@ -503,6 +580,7 @@ static void def_item(struct group *q, const char *title, const char *cmd,
 static void defaults(void)
 {
     struct group *q;
+    new_g = new_i = full = 0;
     def_group("Autostart", 30, 250, 320, 130, 1);
     q = def_group("Verwaltung", 60, 90, 420, 210, 1);
     def_item(q, "Partitionen", "FDISK.EXE", "", 0);
@@ -526,6 +604,126 @@ static void defaults(void)
     def_item(q, "Druck-Manager", "PRINTMAN.EXE", "", 0);
     def_item(q, "Task-Manager", "TASKMGR.EXE", "", 0);
     def_item(q, "Systemsteuerung", "CONTROL.EXE", "", 0);
+}
+
+/* --- Gruppen von Windows 3.x -------------------------------------------------------- */
+
+static int exists(const char *p)
+{
+    unsigned h = DosOpen(p);
+    if (FAPI_FAILED(h))
+        return 0;
+    DosClose(h);
+    return 1;
+}
+/* "WRITE.EXE brief.wri" ohne Pfad: liegt die Datei im Verzeichnis der Quelle, dem von
+ * Windows, kommt es davor. Sonst faende sie hier niemand */
+static void with_dir(char *s, unsigned max, const char *dir)
+{
+    char w[128], p[260];
+    const char *args = run_word(s, w, sizeof w);
+    unsigned i;
+    for (i = 0; w[i] && w[i] != '\\' && w[i] != ':'; i++)
+        ;
+    if (!*w || w[i] || equal(dir, "C:\\DOS\\"))
+        return;
+    ui_copy(p, dir, sizeof p);
+    ui_add(p, w, sizeof p);
+    if (ui_len(p) + 1 + ui_len(args) >= max || !exists(p))
+        return;
+    if (*args) {
+        ui_add(p, " ", sizeof p);
+        ui_add(p, args, sizeof p);
+    }
+    ui_copy(s, p, max);
+}
+/* gleicher Befehl, der Pfad zaehlt nicht */
+static int same_cmd(const char *a, const char *b)
+{
+    char v[128], w[128];
+    const char *x = run_word(a, v, sizeof v), *y = run_word(b, w, sizeof w);
+    unsigned i, k = 0, m = 0;
+    for (i = 0; v[i]; i++)
+        k = v[i] == '\\' || v[i] == ':' ? i + 1 : k;
+    for (i = 0; w[i]; i++)
+        m = w[i] == '\\' || w[i] == ':' ? i + 1 : m;
+    return equal(v + k, w + m) && equal(x, y);
+}
+static int take_grp(const char *path, const char *dir)
+{
+    unsigned size, a = DosAllocMem(sizeof(struct grp_file)), i;
+    struct grp_file *f = (struct grp_file *)a;
+    char *t = FAPI_FAILED(a) ? 0 : slurp(path, &size);
+    struct group *q = 0;
+    int k, ok = t && grp_read((const uint8_t *)t, size, f);
+    for (k = 0; ok && k < ng && !q; k++)
+        if (equal(g[k].name, f->name))
+            q = &g[k];
+    if (ok && !q) {
+        q = new_group(f->name);
+        if (q) {
+            q->st = f->symbol;
+            new_g++;
+        } else
+            full = 1;
+    }
+    for (i = 0; ok && q && i < f->n; i++) {
+        struct grp_item *o = &f->it[i];
+        struct item *p;
+        with_dir(o->cmd, sizeof o->cmd, dir);
+        with_dir(o->icon, sizeof o->icon, dir);
+        for (k = 0; k < q->n && !same_cmd(q->it[k].cmd, o->cmd); k++)
+            ;
+        if (k < q->n)
+            continue;
+        p = new_item(q);
+        if (!p) {
+            full = 1;
+            break;
+        }
+        ui_copy(p->title, *o->title ? o->title : o->cmd, sizeof p->title);
+        ui_copy(p->cmd, o->cmd, sizeof p->cmd);
+        ui_copy(p->icon, o->icon, sizeof p->icon);
+        ui_copy(p->dir, o->dir, sizeof p->dir);
+        p->hot = o->hot;
+        p->idx = o->idx;
+        p->small = o->small;
+        new_i++;
+    }
+    if (t)
+        DosFreeMem((unsigned)t);
+    if (!FAPI_FAILED(a))
+        DosFreeMem(a);
+    return ok;
+}
+/* eine .GRP oder alle aus [Groups] einer PROGMAN.INI; Zahl der gelesenen */
+static int take(const char *path)
+{
+    char dir[260], p[260], key[16], file[128], *t;
+    unsigned i, at = 0, size;
+    int n = 0;
+    new_g = new_i = full = 0;
+    for (i = 0; path[i]; i++)
+        at = path[i] == '\\' || path[i] == ':' ? i + 1 : at;
+    ui_copy(dir, path, at + 1 < sizeof dir ? at + 1 : sizeof dir);
+    if (ends(path, ".GRP"))
+        return take_grp(path, dir);
+    t = slurp(path, &size);
+    if (!t)
+        return 0;
+    for (i = 1; i <= 40; i++) {
+        ui_copy(key, "Group", sizeof key);
+        number(key + 5, (int)i);
+        if (!ini_get(t, size, "[Groups]", key, file, sizeof file) || !*file)
+            continue;
+        *p = 0;
+        if (file[1] != ':' && *file != '\\')
+            ui_copy(p, dir, sizeof p);
+        ui_add(p, file, sizeof p);
+        n += take_grp(p, dir);
+    }
+    DosFreeMem((unsigned)t);
+    return n;
 }
 
 /* --- Zeichnen ------------------------------------------------------------------- */
@@ -982,8 +1180,115 @@ static int transfer(int from, int t, int to, int copy)
 static void open_item(int i, int t)
 {
     struct item *p = &g[i].it[t];
-    if (t >= 0 && t < g[i].n)
-        start(p->title, p->cmd, p->dir, p->small);
+    uint32_t id;
+    if (t < 0 || t >= g[i].n)
+        return;
+    id = start(p->title, p->cmd, p->dir, p->small);
+    if (id)
+        p->proc = id;
+}
+
+/* --- Tastenkombinationen ------------------------------------------------------------- */
+
+/* Tasten von Windows (A bis Z, 0 bis 9, 70h = F1) und ihre Nummern; Y und Z wie auf
+ * der deutschen Tastatur, eine andere Belegung hat der Kernel noch nicht */
+static const char rows[] = "1234567890\0\0\0\0QWERTZUIOP\0\0\0\0ASDFGHJKL\0\0\0\0\0YXCVBNM";
+static unsigned code_of(unsigned vk)
+{
+    unsigned i;
+    if (vk >= 0x70 && vk < 0x7A)
+        return 0x3B + vk - 0x70;
+    if (vk == 0x7A || vk == 0x7B)
+        return 0x57 + vk - 0x7A;
+    for (i = 0; vk && i < sizeof rows - 1; i++)
+        if ((uint8_t)rows[i] == vk)
+            return i + 2;
+    return 0;
+}
+static unsigned vk_of(unsigned code)
+{
+    if (code >= 0x3B && code < 0x45)
+        return 0x70 + code - 0x3B;
+    if (code == 0x57 || code == 0x58)
+        return 0x7A + code - 0x57;
+    return code >= 2 && code < 1 + sizeof rows ? (uint8_t)rows[code - 2] : 0;
+}
+static void hot_text(unsigned k, char *d, unsigned max)
+{
+    char b[4] = { (char)k, 0, 0, 0 };
+    ui_copy(d, code_of(k & 0xFF) ? "" : "Keine", max);
+    if (*d)
+        return;
+    if (k & 0x200)
+        ui_add(d, "Strg+", max);
+    if (k & 0x400)
+        ui_add(d, "Alt+", max);
+    if (k & 0x100)
+        ui_add(d, "Umschalt+", max);
+    if ((uint8_t)k >= 0x70) {
+        *b = 'F';
+        number(b + 1, (uint8_t)k - 0x6F);
+    }
+    ui_add(d, b, max);
+}
+static void keys(void)                  /* dem Dienst sagen, welche es gibt */
+{
+    struct dm_key k[NHOT];
+    unsigned n = 0;
+    int i, t;
+    for (i = 0; i < ng; i++)
+        for (t = 0; t < g[i].n && n < NHOT; t++) {
+            unsigned h = g[i].it[t].hot;
+            if (!(h & 0x600) || !code_of(h & 0xFF))
+                continue;
+            k[n].code = (uint8_t)code_of(h & 0xFF);
+            k[n].mods = (uint8_t)((h & 0x100 ? NKM_SHIFT : 0) | (h & 0x200 ? NKM_CTRL : 0) |
+                                  (h & 0x400 ? NKM_ALT : 0));
+            k[n++].id = (uint16_t)(i * NITEM + t);
+        }
+    dsp_keys(ME, k, n);
+}
+/* laeuft das Programm schon? Das zuletzt von hier gestartete, sonst eins, das so
+ * heisst (nur ohne Argumente: NOTEPAD mit einer anderen Datei ist nicht gemeint) */
+static int bring(const struct item *p)
+{
+    static struct dm_task t[32];
+    unsigned n = dsp_tasks(t, sizeof t / sizeof *t), i, k, b = 0;
+    char w[128];
+    struct nk_procstat s;
+    uint32_t id;
+    for (i = 0; i < n; i++)
+        if (p->proc && t[i].proc == p->proc) {
+            dsp_task(t[i].key, DS_FRONT);
+            return 1;
+        }
+    if (*run_word(p->cmd, w, sizeof w))
+        return 0;
+    for (k = 0; w[k]; k++)
+        b = w[k] == '\\' || w[k] == ':' ? k + 1 : b;
+    for (k = b; w[k] && w[k] != '.'; k++)
+        ;
+    w[k] = 0;
+    for (id = 0; !nk2(NK_PROC_NEXT, id, &s); id = s.id) {
+        char name[sizeof s.name + 1];
+        memcpy(name, s.name, sizeof s.name);
+        name[sizeof s.name] = 0;
+        for (k = 0; name[k] && name[k] != '.'; k++)
+            ;
+        name[k] = 0;
+        for (i = 0; i < n && equal(name, w + b); i++)
+            if (t[i].proc == s.id) {
+                dsp_task(t[i].key, DS_FRONT);
+                return 1;
+            }
+    }
+    return 0;
+}
+static void hot(unsigned id)
+{
+    int i = (int)(id / NITEM), t = (int)(id % NITEM);
+    if (i < ng && t < g[i].n && !leaving && !bring(&g[i].it[t]))
+        open_item(i, t);
 }
 
 static void next_group(void)
@@ -1124,8 +1429,9 @@ static void mouse(struct de *e)
 static int cur(void) { return ng ? z[0] : -1; }
 static int has_item(void) { return ng && g[z[0]].st != 1 && g[z[0]].n; }
 
-static char f_title[40], f_cmd[128], f_dir[80], f_icon[80], f_name[32];
-static unsigned f_nr;
+static char f_title[40], f_cmd[128], f_dir[80], f_icon[80], f_name[32], f_keys[32];
+static unsigned f_nr, f_hot;
+static const struct item *f_item;       /* wird bearbeitet, 0 = neu */
 
 #define OKCANCEL(px, py) \
     { .type = UT_BUTTON, .flags = UF_DEFAULT | UF_END, .id = UI_OK, .x = px, .y = py, \
@@ -1191,15 +1497,43 @@ static struct ui_ctl item_c[] = {
     LABEL(12, 76, 120, "&Arbeitsverzeichnis:"),
     { .type = UT_EDIT, .id = 12, .x = 138, .y = 72, .w = 210, .h = 23, .text = f_dir,
       .n = sizeof f_dir },
-    { .type = UT_CHECK, .id = 13, .x = 138, .y = 106, .w = 180, .h = 16,
+    { .type = UT_CHECK, .id = 13, .x = 138, .y = 136, .w = 180, .h = 16,
       .text = "Als &Symbol starten" },
-    { .type = UT_ICON, .id = 14, .x = 40, .y = 104, .w = 32, .h = 32 },
+    { .type = UT_ICON, .id = 14, .x = 40, .y = 134, .w = 32, .h = 32 },
     OKCANCEL(364, 12),
     { .type = UT_BUTTON, .id = 15, .x = 364, .y = 76, .w = 110, .h = 26,
       .text = "D&urchsuchen..." },
     { .type = UT_BUTTON, .id = 16, .x = 364, .y = 108, .w = 110, .h = 26,
       .text = "A&nderes Symbol..." },
+    LABEL(12, 106, 120, "&Tastenkombination:"),
+    { .type = UT_EDIT, .flags = UF_KEYS, .id = 17, .x = 138, .y = 102, .w = 210, .h = 23,
+      .text = f_keys, .n = sizeof f_keys },
 };
+static void press_keys(const struct de *e)
+{
+    unsigned k = UI_CODE(e), vk = vk_of(e->h & 0x7F);
+    if (!UI_DOWN(e))
+        return;
+    if (k == UK_BACK || k == UK_DEL)
+        f_hot = 0;
+    else if (vk) {                      /* Strg+Umschalt oder mit Alt, wie bei Windows */
+        f_hot = vk | (e->mods & NKM_SHIFT ? 0x100 : 0) | 0x200;
+        if (e->mods & NKM_ALT || (e->mods & (NKM_CTRL | NKM_SHIFT)) != (NKM_CTRL | NKM_SHIFT))
+            f_hot |= 0x400;
+    }
+    hot_text(f_hot, f_keys, sizeof f_keys);
+    item_c[13].caret = 0;
+    item_c[13].all = 1;
+}
+static const struct item *taken(void)   /* wer dieselbe Taste hat */
+{
+    int i, t;
+    for (i = 0; f_hot && i < ng; i++)
+        for (t = 0; t < g[i].n; t++)
+            if (g[i].it[t].hot == f_hot && &g[i].it[t] != f_item)
+                return &g[i].it[t];
+    return 0;
+}
 static int item_hook(struct ui_ctl *c, unsigned what)
 {
     if (c->id == 15) {
@@ -1223,6 +1557,12 @@ static int item_hook(struct ui_ctl *c, unsigned what)
     } else if (c->id == UI_OK && !*f_cmd) {
         complain("Bitte eine Befehlszeile angeben.", "");
         return -1;
+    } else if (c->id == UI_OK && taken()) {
+        complain("Diese Tastenkombination hat schon: ", taken()->title);
+        return -1;
+    } else if (c->id == 17) {
+        press_keys(ui_key);
+        return 0;
     } else if (!(what & UI_CHANGED) || c->id == 10 || c->id == 13)
         return 0;
     item_c[7].sym = icon_of(f_cmd, f_icon, f_nr, f_dir);
@@ -1240,10 +1580,24 @@ static void edit_item(struct item *p, int i)    /* p = 0: neu in Gruppe i */
     ui_copy(f_dir, q->dir, sizeof f_dir);
     ui_copy(f_icon, q->icon, sizeof f_icon);
     f_nr = q->idx;
+    f_item = p;
+    f_hot = q->hot;
+    hot_text(f_hot, f_keys, sizeof f_keys);
     item_c[6].value = q->small;
     item_c[7].sym = icon_of(f_cmd, f_icon, f_nr, f_dir);
-    if (ui_dialog(&me, p ? "Programmeigenschaften" : "Neues Programm", 486, 148, item_c,
-                  sizeof item_c / sizeof *item_c, item_hook) != UI_OK)
+    for (k = 0; k < sizeof item_c / sizeof *item_c; k++) {      /* EditLevel */
+        struct ui_ctl *c = &item_c[k];
+        int fixed = level >= 4 ? c->id != UI_CANCEL : level == 3 && (c->id == 11 || c->id == 15);
+        if (c->type != UT_LABEL && c->type != UT_ICON)
+            c->flags = (uint8_t)((c->flags & ~(UF_GRAY | UF_FIXED)) |
+                                 (!fixed ? 0 : c->type == UT_EDIT && c->id != 17 ? UF_FIXED
+                                  : UF_GRAY));
+    }
+    dsp_keys(ME, 0, 0);                 /* sonst startet, was man eintragen will */
+    k = (unsigned)ui_dialog(&me, p ? "Programmeigenschaften" : "Neues Programm", 486, 178,
+                            item_c, sizeof item_c / sizeof *item_c, item_hook);
+    keys();
+    if (k != UI_OK)
         return;
     if (!p && !(p = new_item(&g[i]))) {
         complain("Diese Gruppe ist voll: ", g[i].name);
@@ -1266,6 +1620,7 @@ static void edit_item(struct item *p, int i)    /* p = 0: neu in Gruppe i */
     ui_copy(p->icon, f_icon, sizeof p->icon);
     p->idx = (uint8_t)f_nr;
     p->small = item_c[6].value != 0;
+    p->hot = (uint16_t)f_hot;
     p->known = 0;
     g[i].sel = (int)(p - g[i].it);
     redo(i);
@@ -1373,6 +1728,8 @@ static void remember(void)              /* Lage des eigenen Fensters */
 static void leave(void)
 {
     unsigned k;
+    if (no_close)
+        return;
     if (ui_dialog(&me, "Oberfl\x84" "che beenden", 378, 94, end_c,
                   sizeof end_c / sizeof *end_c, 0) != UI_OK)
         return;
@@ -1383,7 +1740,7 @@ static void leave(void)
 }
 static void ended(void)
 {
-    if (save_end) {
+    if (save_end && !no_save) {
         remember();
         if (!save() && leaving > 1 &&
             ui_message(&me, ME_TITLE, "Trotzdem ausschalten?", UM_YESNO) != UI_YES) {
@@ -1400,12 +1757,13 @@ static void ended(void)
 /* --- Menue ------------------------------------------------------------------------------ */
 
 enum { M_NEW = 1, M_OPEN, M_MOVE, M_COPY, M_DEL, M_PROP, M_RUN, M_DEF, M_END, M_SMALL, M_SAVE,
-       M_NOW, M_CASC, M_TILE, M_INFO, M_HELP, M_HFIND, M_HUSE, M_LOOK = 80, M_GROUP = 100 };
+       M_NOW, M_WIN, M_CASC, M_TILE, M_INFO, M_HELP, M_HFIND, M_HUSE, M_LOOK = 80, M_GROUP = 100 };
 static struct ui_item file_m[] = {
     { "&Neu...", M_NEW, 0 }, { "&\x99" "ffnen\tEingabe", M_OPEN, 0 },
     { "&Verschieben...\tF7", M_MOVE, 0 }, { "&Kopieren...\tF8", M_COPY, 0 },
     { "&L\x94schen\tEntf", M_DEL, 0 }, { "&Eigenschaften...\tAlt+Eingabe", M_PROP, 0 },
     { 0, 0, 0 }, { "&Ausf\x81hren...", M_RUN, 0 },
+    { "&Windows-Gruppen \x81" "bernehmen...", M_WIN, 0 },
     { "&Standardgruppen wiederherstellen", M_DEF, 0 },
     { 0, 0, 0 }, { "&Beenden...\tAlt+F4", M_END, 0 },
 }, opt_m[4 + NLOOK] = {
@@ -1426,17 +1784,35 @@ static struct ui_menu menu[] = {
     { "&Fenster", win_m, 3 },
     { "&Hilfe", help_m, sizeof help_m / sizeof *help_m },
 };
+static int locked(unsigned id)          /* [Restrictions] */
+{
+    switch (id) {
+    case M_NEW:
+    case M_MOVE:
+    case M_COPY: return level >= 2;
+    case M_DEL: return level >= (has_item() ? 2 : 1);
+    case M_PROP: return !has_item() && level;
+    case M_WIN:
+    case M_DEF: return level >= 1;
+    case M_RUN: return no_run;
+    case M_END: return no_close;
+    case M_SAVE:
+    case M_NOW: return no_save;
+    }
+    return 0;
+}
 static void menus(void)                 /* an den Zustand anpassen */
 {
     static char t[NGRP][40], l[NLOOK][32];
     static const struct look looks[NLOOK] = LOOK_TABLE;
     int i, it = has_item();
-    static const uint8_t need_item[] = { 2, 3 };
-    for (i = 0; i < 2; i++)
-        file_m[need_item[i]].flags = it ? 0 : UI_GRAY;
-    file_m[1].flags = file_m[4].flags = file_m[5].flags = ng ? 0 : UI_GRAY;
+    unsigned k;
+    for (k = 0; k < sizeof file_m / sizeof *file_m; k++)
+        file_m[k].flags = locked(file_m[k].id) || ((k == 2 || k == 3) && !it) ||
+                          ((k == 1 || k == 4 || k == 5) && !ng) ? UI_GRAY : 0;
     opt_m[0].flags = small_run ? UI_CHECK : 0;
-    opt_m[1].flags = save_end ? UI_CHECK : 0;
+    opt_m[1].flags = no_save ? UI_GRAY : save_end ? UI_CHECK : 0;
+    opt_m[2].flags = no_save ? UI_GRAY : 0;
     for (i = 0; i < NLOOK; i++) {
         ui_copy(l[i], "Aussehen & : ", sizeof l[i]);
         l[i][10] = (char)('1' + i);
@@ -1515,18 +1891,54 @@ static void info(void)
     ui_message(&me, "Info", t, UM_OK);
 }
 
+static void added(const char *none)     /* new_g, new_i melden */
+{
+    char t[200], b[12];
+    all();
+    save();
+    ui_copy(t, "Dazugekommen: ", sizeof t);
+    number(b, new_g);
+    ui_add(t, b, sizeof t);
+    ui_add(t, " Gruppen, ", sizeof t);
+    number(b, new_i);
+    ui_add(t, b, sizeof t);
+    ui_add(t, " Programme.", sizeof t);
+    if (!new_g && !new_i)
+        ui_copy(t, none, sizeof t);
+    if (full)
+        ui_add(t, "\nMehr passt nicht: 20 Gruppen, in jeder 50 Programme.", sizeof t);
+    ui_message(&me, ME_TITLE, t, UM_OK);
+}
+static void windows_groups(void)
+{
+    char p[260];
+    if (!ui_file(&me, "Windows-Gruppen \x81" "bernehmen", ".INI.GRP", p, sizeof p))
+        return;
+    if (!take(p))
+        complain("Darin sind keine Gruppen: ", p);
+    else
+        added("Alles aus diesen Gruppen ist schon da.");
+}
+
 static void command(struct ui_win *u, unsigned id)
 {
     int i = cur(), t = i >= 0 ? g[i].sel : -1;
     char b[128];
     (void)u;
+    if (locked(id)) {
+        complain("Diese Funktion ist vom Systemverwalter gesperrt.", "");
+        return;
+    }
     switch (id) {
     case M_NEW:
-        if (!ng) {
+        if (!ng && !level) {
             edit_group(-1);
             break;
         }
-        if (ui_dialog(&me, "Neu", 318, 82, new_c, sizeof new_c / sizeof *new_c, 0) == UI_OK) {
+        new_c[0].flags = level ? UF_GRAY : 0;
+        new_c[0].value = 0;
+        new_c[1].value = 1;
+        if (ng && ui_dialog(&me, "Neu", 318, 82, new_c, sizeof new_c / sizeof *new_c, 0) == UI_OK) {
             if (new_c[0].value)
                 edit_group(-1);
             else
@@ -1586,8 +1998,10 @@ static void command(struct ui_win *u, unsigned id)
         break;
     case M_DEF:
         defaults();
-        all();
-        save();
+        added("Die Standardgruppen sind vollst\x84ndig.");
+        break;
+    case M_WIN:
+        windows_groups();
         break;
     case M_END:
         leave();
@@ -1713,6 +2127,9 @@ static void event(struct ui_win *u, struct de *e)
         mouse(e);
         menus();
         break;
+    case DE_HOT:
+        hot(e->w);
+        break;
     case DE_CLOSE:
         leave();
         break;
@@ -1727,14 +2144,16 @@ static void event(struct ui_win *u, struct de *e)
 void main(void)
 {
     struct de e;
-    int i, t, first = 1;
+    int i, t, first = 1, fresh = 0;
 
     dsp_start();
     ui_next(&e, NK_FOREVER);            /* DE_SCREEN */
-    if (!load()) {
+    if (!load()) {                      /* das erste Mal */
+        fresh = 1;
         defaults();
-        save();
+        take(WIN_INI);
     }
+    restrictions();
     if (!placed) {
         frame_w = e.w * 7 / 8;
         frame_h = e.h * 3 / 4;
@@ -1748,8 +2167,8 @@ void main(void)
     me.id = ME;
     me.w = (frame_w > e.w ? e.w : frame_w) - 8;
     me.h = (frame_h > e.h ? e.h : frame_h) - 28;
-    me.menu = menu;
-    me.nmenu = sizeof menu / sizeof *menu;
+    me.menu = menu + (no_file != 0);
+    me.nmenu = sizeof menu / sizeof *menu - (no_file != 0);
     me.paint = expose;
     me.command = command;
     me.event = event;
@@ -1758,6 +2177,10 @@ void main(void)
         dsp_look((uint32_t)want_look);
     ui_open(&me, DC_ROLE + 12, DW_SIZEABLE | DW_PLACE | (frame_st == DS_BIG ? DW_BIG : 0),
             ME_TITLE, frame_x, frame_y, 0);
+    if (fresh)
+        save();
+    else
+        keys();
     for (;;) {
         if (first) {
             if (ui_next(&e, 200)) {
