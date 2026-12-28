@@ -307,7 +307,7 @@ Textprogramme und DOS-Programme laufen in einem Fenster. Alt+Eingabe schaltet au
 
 DOS-Programme mit Grafik, zum Beispiel Spiele, laufen nur im ganzen Bild. Sie schalten von selbst um.
 
-EXIT schließt die Befehlszeile und ihr Fenster. Schließen Sie das Fenster mit der Maus, wird das Programm darin beendet.
+EXIT schließt die Befehlszeile und ihr Fenster, Strg+D in einer leeren Zeile ebenso. Schließen Sie das Fenster mit der Maus, wird das Programm darin beendet.
 
 HELP zeigt in der Befehlszeile die Befehle, HELP und ein Name die Hilfe zu einem Befehl. Einstellungen für alle DOS-Programme stehen in der Datei DOSBOX.INI, die für ein einzelnes macht der [[PIFEDIT|PIF-Editor]].
 

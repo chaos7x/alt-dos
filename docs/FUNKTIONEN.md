@@ -1261,6 +1261,10 @@ Weiterarbeit der 286-Linie an 5.8 (freigegeben: `5.0` bis `5.7`).
   `DosFreeSpaceKB`, SMBCLI meldet die KB des Servers
 - CMD: Strg+C an der Eingabezeile verwirft sie wie bei COMMAND.COM (`^C`,
   neue Eingabeaufforderung) – vorher geschah nichts (6.3)
+- CMD: Strg+D in leerer Eingabezeile beendet den Befehlsinterpreter wie
+  `EXIT` (wie die Shells unter Linux); steht schon etwas in der Zeile,
+  geschieht nichts, die erste Shell (`/P`) bleibt (6.8); ebenso
+  `COMMAND.COM` (FreeCOM) in der DOS-Box, die sich damit schließt
 - `KINIT [Name[@REALM]] [/KDC:Adresse]`, `KINIT /R`, `KLIST`, `KDESTROY` (6.3):
   Anmeldung an einer Domäne (Active Directory, Samba-AD, MIT) mit
   Kerberos v5, aes256-cts-hmac-sha1-96 (rc4-hmac als Rückfall für
@@ -1580,7 +1584,10 @@ Weiterarbeit der 286-Linie an 5.8 (freigegeben: `5.0` bis `5.7`).
   Buchstaben, Pfeile, Maus mit Rad. Grafikkarte mit Namen (PCI-Kennung,
   sonst Video-BIOS), Maus und Tastatur an USB mit `USBHID.SYS`, USB-Geräte
   aus `USBD.SYS`; `/S` als Bericht auf die Standardausgabe oder in die
-  Datei; Prozessor mit Namen, Familie und Modell aus CPUID (6.8)
+  Datei; Prozessor mit Namen, Familie und Modell aus CPUID (6.8); in der
+  DOS-Box zeigt „Speicher“ die Karte A000–FFFF (ROM, RAM, EMS-Rahmen,
+  UMBs) mit konventionellem Speicher, XMS, UMB, EMS und DPMI, dazu
+  Grafikkarte, PCI-Geräte und VESA über das PCI-/Video-BIOS (28.12.2026)
 - `TASKMAN [/L | /K Nummer|Name]` Taskmanager: zeigt Programme und
   DOS-Boxen (Sitzung, Zustand, Größe, Befehlszeile), Entf bzw. `/K`
   beendet einen Task samt allem, was er gestartet hat – z. B. eine

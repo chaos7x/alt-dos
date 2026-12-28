@@ -12,7 +12,9 @@
  * ausgabe bzw. in die Datei.
  * Angaben kommen nur ueber das FAPI: DosSysInfo (Prozessor, BIOS,
  * Anschluesse, IRQs), DosMemInfo, DosQFSInfo, DosDiskInfo, DosBusInfo,
- * DosDrvInfo, DosNet, DosProc, USBD.SYS (UQ_LIST), MouOpen.
+ * DosDrvInfo, DosNet, DosProc, USBD.SYS (UQ_LIST), MouOpen. Ausnahme:
+ * gebunden unter DOS (DOS-Box) fragt "Speicher" DOS, XMS und EMS selbst,
+ * PCI-Geraete nennt das PCI-BIOS (INT 1Ah), Texte stehen im ROM, VESA INT 10h.
  */
 #include "../build/version.h"
 #include "fapi.h"
@@ -266,6 +268,155 @@ static const char *find_kw(const struct kw *t, const char *s)
     return 0;
 }
 
+/* ---- Unter DOS (DOS-Box): was der Stub nicht liefert ------------------- */
+#define NPCI    32
+static struct fapi_pcidev pcis[NPCI];
+static unsigned npci, pci_ok;           /* pci_ok: Liste ist gelesen      */
+
+unsigned b_pci(void);                   /* PCI-BIOS da? 1 = ja            */
+#pragma aux b_pci = "xor dx,dx" "mov ax,0B101h" "int 1Ah" "mov al,0" "jc q1" \
+    "or ah,ah" "jnz q1" "cmp dx,4350h" "jne q1" "mov al,1" "q1:" "mov ah,0" \
+    __value [__ax] __modify [__bx __cx __dx __si __di __es];
+unsigned b_cfg(unsigned loc, unsigned reg);     /* Wort lesen             */
+#pragma aux b_cfg = "mov ax,0B109h" "int 1Ah" "jnc r1" "mov cx,0FFFFh" "r1:" \
+    __parm [__bx] [__di] __value [__cx] __modify [__ax __dx __si __es];
+unsigned b_vesa(void __far *p);         /* 4Fh = ja                       */
+#pragma aux b_vesa = "mov ax,4F00h" "int 10h" \
+    __parm [__es __di] __value [__ax] __modify [__bx __cx __dx __si];
+
+/* Alle Busse absuchen: das PCI-BIOS der Box nennt nur Bus 0 als letzten,
+   die AGP-Karte sitzt hinter einer Bruecke - deren Bus dazunehmen */
+static void pci_scan(void)
+{
+    struct fapi_pcidev *p;
+    unsigned bus, last = 0, d, fn, loc, v, multi;
+
+    npci = 0;
+    pci_ok = 1;
+    if (!b_pci())
+        return;
+    for (bus = 0; bus <= last; bus++)
+        for (d = 0; d < 32; d++)
+            for (fn = multi = 0; fn < (multi ? 8 : 1); fn++) {
+                loc = bus << 8 | d << 3 | fn;
+                v = b_cfg(loc, 0);
+                if (!v || v == 0xFFFF)
+                    continue;
+                if (npci >= NPCI)
+                    return;
+                p = &pcis[npci++];
+                p->loc = loc;
+                p->vendor = v;
+                p->device = b_cfg(loc, 2);
+                p->progif = (unsigned char)(b_cfg(loc, 8) >> 8);
+                v = b_cfg(loc, 10);
+                p->sub = (unsigned char)v;
+                p->cls = (unsigned char)(v >> 8);
+                p->irq = (unsigned char)b_cfg(loc, 0x3C);
+                v = b_cfg(loc, 14);
+                if (!fn)
+                    multi = v & 0x80;
+                if ((v & 0x7F) == 1 && (v = b_cfg(loc, 0x18) >> 8) > last && v < 16)
+                    last = v;
+            }
+}
+
+/* i-tes PCI-Geraet nach pd, 0 = ok */
+static unsigned pci_dev(unsigned i)
+{
+    if (si.kernel_kb)
+        return DosBusInfo(BUS_PCI, i, &pd);
+    if (!pci_ok)
+        pci_scan();
+    if (i >= npci)
+        return 1;
+    pd.loc = pcis[i].loc;
+    pd.vendor = pcis[i].vendor;
+    pd.device = pcis[i].device;
+    pd.cls = pcis[i].cls;
+    pd.sub = pcis[i].sub;
+    pd.progif = pcis[i].progif;
+    pd.irq = pcis[i].irq;
+    return 0;
+}
+
+/* Text im ROM wie der Kernel (rom_str in kernel/k2misc.c): der laengste
+   mit "BIOS", "(C)" oder "Copyright", sonst ueberwiegend Buchstaben */
+static void rom_str(unsigned seg, unsigned len, char *out, unsigned max)
+{
+    unsigned char __far *p = MK_FP(seg, 0);
+    unsigned i, s = 0, n = 0, al = 0, best = 0, bs = 0, c, kw = 0, pc = 0, bkw = 0, sp = 0, ks = 0;
+    for (i = 0; i <= len - 1; i++) {
+        c = i < len - 1 ? p[i] : 0;
+        if (c >= 0x20 && c < 0x7F) {
+            if (!n)
+                s = i, al = 0, kw = 0, pc = 0, sp = 0;
+            n++;
+            if ((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9'))
+                al++;
+            if (c == '%')
+                pc = 1;
+            if (c == ' ')
+                sp = 1, al++;
+            if (n >= 4 && p[i - 3] == 'B' && p[i - 2] == 'I' && p[i - 1] == 'O' && c == 'S' &&
+                kw < 1)
+                kw = 1;                     /* "BIOS" zaehlt weniger als  */
+            if (n >= 4 && ((p[i - 2] == '(' && (p[i - 1] | 0x20) == 'c' && c == ')') ||
+                           (p[i - 3] == 'r' && p[i - 2] == 'i' && p[i - 1] == 'g' && c == 'h'))) {
+                if (kw < 2)                 /* ab hier zeigen: davor steht */
+                    ks = c == ')' ? i - 2 : (i - 7 >= s ? i - 7 : s);  /* oft Muell */
+                kw = 2;                     /* "(C)" / "Copyright"        */
+            }
+            continue;
+        }
+        /* Zeichensalat aussortieren: mindestens 8 Zeichen, ein Leerzeichen,
+           zu drei Vierteln Buchstaben/Ziffern/Leerzeichen */
+        if (n >= 8 && sp && al * 4 >= n * 3 && !pc && (kw > bkw || (kw == bkw && n > best))) {
+            best = n, bs = s, bkw = kw;
+            if (kw == 2 && ks > s) {        /* "(C)"/"Copyright" voran   */
+                best -= ks - s;
+                bs = ks;
+            }
+        }
+        n = 0;
+    }
+    if (best >= max)
+        best = max - 1;
+    for (i = 0; i < best; i++)
+        out[i] = p[bs + i];
+    out[i] = 0;
+}
+
+static unsigned sysinfo(void)
+{
+    unsigned rc = DosSysInfo(&si);
+    if (rc || si.kernel_kb)
+        return rc;
+    pci_ok = 0;
+    rom_str(0xF000, 0xFFFF, si.bios_name, sizeof(si.bios_name));
+    rom_str(0xC000, 0x0800, si.vbios_name, sizeof(si.vbios_name));
+    return 0;
+}
+
+/* "2.0, 8192 KB" bzw. "nicht vorhanden" */
+static void vesa_line(void)
+{
+    static unsigned char b[512];        /* ohne "VBE2": 256 Byte          */
+    static char v[24];
+    v[0] = 0;
+    if (b_vesa((void __far *)b) == 0x004F && b[0] == 'V' && b[1] == 'E') {
+        apn(v, b[5]);
+        ap(v, ".");
+        apn(v, b[4]);
+        if (b[18] | b[19]) {
+            ap(v, ", ");
+            apn(v, (unsigned long)(b[18] | (unsigned)b[19] << 8) << 6);
+            ap(v, " KB");
+        }
+    }
+    line("VESA-BIOS:", v[0] ? v : "nicht vorhanden");
+}
+
 /* Name eines PCI-Geraets: Hersteller, Baustein, Art; ohne kind nur, wenn
    der Baustein bekannt ist, mit Art */
 static void pci_text(char *d, const struct fapi_pcidev *p, int kind)
@@ -302,7 +453,7 @@ static const char *card(const char **v)
     const char *c;
     n[0] = 0;
     *v = 0;
-    for (i = 0; DosBusInfo(BUS_PCI, i, &pd) == 0; i++)
+    for (i = 0; pci_dev(i) == 0; i++)
         if (pd.cls == 3 || (pd.cls == 0 && pd.sub == 1)) {
             *v = pci_vendor(pd.vendor);
             c = pci_chip(pd.vendor, pd.device, &cls);
@@ -519,7 +670,7 @@ static void net_page(void)
     if (i)
         return;
     line("Netzwerk:", "nicht eingerichtet");
-    for (i = 0; DosBusInfo(BUS_PCI, i, &pd) == 0; i++)
+    for (i = 0; pci_dev(i) == 0; i++)
         if (pd.cls == 2) {
             v[0] = 0;
             pci_text(v, &pd, 1);
@@ -527,6 +678,271 @@ static void net_page(void)
         }
     if (si.kernel_kb)
         line("Kartentreiber und TCPIP.SYS stehen in der CONFIG.SYS (SETUP /HW).", 0);
+}
+
+/* ---- Speicherkarte unter DOS (DOS-Box, MS-DOS) -------------------------
+   Nur im gebundenen Programm (Real Mode/V86, Stub): Kette der Speicher-
+   bloecke, XMS und EMS wie jedes DOS-Programm selbst fragen; gelesen wird
+   nur, geschrieben nichts. */
+#define MAPC    11                      /* Spalte der Karte in der Zeile  */
+#define MAPR    34                      /* ... der Werte                  */
+#define MAPV    12                      /* Wert in seiner Spalte          */
+#define M_RAM   '\xB1'
+#define M_ROM   '\xDB'
+#define M_NONE  '\xFA'
+static char mapc[384];                  /* A000-FFFF, je 1 KB             */
+static unsigned mapon;                  /* lines[] ist die Karte          */
+static void (__far *xmsfn)(void);
+
+unsigned d_psp(void);
+#pragma aux d_psp = "mov ah,62h" "int 21h" __value [__bx] __modify [__ax __cx __dx __es];
+unsigned d_mcb(void);                   /* erster Speicherblock           */
+#pragma aux d_mcb = "mov ah,52h" "int 21h" "mov ax,es:[bx-2]" \
+    __value [__ax] __modify [__bx __cx __dx __es];
+unsigned d_link(void);                  /* UMBs in der Kette? 0FFh = Fehler */
+#pragma aux d_link = "mov ax,5802h" "int 21h" "mov ah,0" "jnc d1" "mov al,0FFh" "d1:" \
+    __value [__ax] __modify [__bx __cx __dx __es];
+void d_setlink(unsigned on);
+#pragma aux d_setlink = "mov ax,5803h" "int 21h" __parm [__bx] __modify [__ax __bx __cx __dx __es];
+unsigned d_high(void);                  /* DOS in der HMA? (Bit 12)       */
+#pragma aux d_high = "xor dx,dx" "mov ax,3306h" "int 21h" "and dx,1000h" \
+    __value [__dx] __modify [__ax __bx __cx __es];
+unsigned x_there(void);
+#pragma aux x_there = "mov ax,4300h" "int 2Fh" "xor ah,ah" \
+    __value [__ax] __modify [__bx __cx __dx __si __di __es];
+void __far *x_entry(void);
+#pragma aux x_entry = "mov ax,4310h" "int 2Fh" "mov dx,es" "mov ax,bx" \
+    __value [__dx __ax] __modify [__bx __cx __si __di __es];
+unsigned long x_call(unsigned fn);      /* DX:AX                          */
+#pragma aux x_call = "call dword ptr xmsfn" \
+    __parm [__ax] __value [__dx __ax] __modify [__bx __cx __si __di __es];
+unsigned x_drv(void);                   /* Version des XMS-Treibers (BCD) */
+#pragma aux x_drv = "mov ah,0" "call dword ptr xmsfn" \
+    __value [__bx] __modify [__ax __cx __dx __si __di __es];
+unsigned dpmi_ver(void);                /* 0 = kein DPMI, sonst Haupt/Neben */
+#pragma aux dpmi_ver = "mov ax,1687h" "int 2Fh" "or ax,ax" "jz p1" "xor dx,dx" "p1:" \
+    __value [__dx] __modify [__ax __bx __cx __si __di __es];
+unsigned long e_call(unsigned fn);      /* DX = BX (Ergebnis), AX         */
+#pragma aux e_call = "int 67h" "xchg dx,bx" \
+    __parm [__ax] __value [__dx __ax] __modify [__bx __cx __si __di __es];
+unsigned long e_pages(void);            /* DX = insgesamt, AX = frei      */
+#pragma aux e_pages = "mov ah,42h" "int 67h" "mov ax,bx" \
+    __value [__dx __ax] __modify [__bx __cx __si __di __es];
+
+/* Bereich in Paragraphen eintragen (angefangene KB zaehlen mit) */
+static void mark(unsigned seg, unsigned n, char c)
+{
+    unsigned i, e = seg + n - 1;
+    if (!n)
+        return;
+    if (e < seg)
+        e = 0xFFFF;
+    for (i = seg < 0xA000 ? 0 : (seg - 0xA000) >> 6; e >= 0xA000 && i <= (e - 0xA000) >> 6; i++)
+        mapc[i] = c;
+}
+
+/* C000-EFFF: ROMs an 55AA erkennen, lauter FFh ist unbelegt */
+static void scan_rom(void)
+{
+    unsigned s, i, n;
+    unsigned __far *p;
+
+    mark(0xA000, 0x2000, M_RAM);        /* Bildspeicher                   */
+    mark(0xF000, 0x1000, M_ROM);
+    for (s = 0xC000; s < 0xF000; s += 0x40) {
+        p = MK_FP(s, 0);
+        for (i = 0; i < 512 && p[i] == 0xFFFF; i++)
+            ;
+        mark(s, 0x40, i < 512 ? M_RAM : M_NONE);
+    }
+    for (s = 0xC000; s < 0xF000; s += 0x80) {
+        p = MK_FP(s, 0);
+        n = *(unsigned char __far *)MK_FP(s, 2);
+        if (p[0] == 0xAA55 && n) {
+            mark(s, n << 5 > 0xF000 - s ? 0xF000 - s : n << 5, M_ROM);
+            while (n > 4)               /* hinter dem ROM weiter          */
+                n -= 4, s += 0x80;
+        }
+    }
+}
+
+static char *mapkb(char *s, unsigned long kb)
+{
+    s[0] = 0;
+    apn(s, kb);
+    ap(s, " KB");
+    return s;
+}
+
+/* Wert rechts neben die Karte, Zeile r ab 0 */
+static void mapv(unsigned r, const char *a, const char *b)
+{
+    char *l = lines[1 + r];
+    unsigned n = slen(l);
+    while (n < MAPR)
+        l[n++] = ' ';
+    l[n] = 0;
+    ap(l, a);
+    if (b) {
+        for (n = slen(l); n < MAPR + MAPV; n++)
+            l[n] = ' ';
+        l[n] = 0;
+        ap(l, b);
+    }
+}
+
+/* "3.01": Haupt- und zweistellige Nebenversion */
+static char *ver2(char *s, unsigned h, unsigned n)
+{
+    s[0] = 0;
+    apn(s, h);
+    ap(s, n < 10 ? ".0" : ".");
+    apn(s, n);
+    return s;
+}
+
+static void dos_mem(void)
+{
+    static char v[40];
+    unsigned m, psp, link, own, siz, i, s, run = 0, conv = 0, umb = 0, ufree = 0, ubig = 0;
+    unsigned long d;
+    unsigned char sig;
+    unsigned __far *q;
+    char *l;
+
+    scan_rom();
+    psp = d_psp();
+    link = d_link();
+    if (link == 0)
+        d_setlink(1);
+    m = d_mcb();
+    for (i = 0; i < 1000; i++) {
+        sig = *(unsigned char __far *)MK_FP(m, 0);
+        if (sig != 'M' && sig != 'Z')
+            break;
+        q = MK_FP(m, 1);
+        own = q[0];
+        siz = q[1];
+        q = MK_FP(m, 8);
+        if (m < 0x9FFF) {               /* eigener Platz zaehlt als frei  */
+            run = own == 0 || own == psp ? run ? run + siz + 1 : siz : 0;
+            if (run > conv)
+                conv = run;
+        } else if (own != 8 || q[0] != ('S' | 'C' << 8)) {
+            if (own)                    /* "SC": ROM u. a. dazwischen     */
+                mark(m + 1, siz, 'U');  /* ohne Kopf, der sonst ein KB    */
+            else                        /* des freien Nachbarn faerbt     */
+                mark(m, siz + 1, 'F');
+            umb += siz + 1;
+            if (!own) {
+                ufree += siz;
+                if (siz > ubig)
+                    ubig = siz;
+            }
+        }
+        if (sig == 'Z' || m + siz + 1 <= m)
+            break;
+        m += siz + 1;
+    }
+    if (link == 0)
+        d_setlink(0);
+
+    line("RAM \xB1\xB1  ROM \xDB\xDB  EMS PP  UMB belegt UU  UMB frei FF  unbelegt \xFA\xFA", 0);
+    mapon = 1;
+    for (i = 0; i < 24; i++) {          /* oben FC00                      */
+        l = line("", 0);
+        s = 0xFC00 - (i << 10);
+        if (i == 0)
+            ap(l, "1024K");
+        else if ((i & 3) == 3) {
+            ap(l, " ");
+            apn(l, 1024 - 16 * (i + 1));
+            ap(l, "K");
+        } else
+            ap(l, "     ");
+        ap(l, " ");
+        v[0] = 0;
+        aphex(v, s);
+        ap(l, v + slen(v) - 4);
+    }
+
+    mapv(0, "Konventionell", 0);
+    mapv(1, "  Gesamt:", mapkb(v, si.conv_kb));
+    mapkb(v, conv >> 6);
+    ap(v, " (");
+    apn(v, (unsigned long)conv << 4);
+    ap(v, ")");
+    mapv(2, "  Frei:", v);
+
+    if (x_there() == 0x80) {
+        xmsfn = (void (__far *)(void))x_entry();
+        i = (unsigned)x_call(0);
+        scopy(v, "Erweitert (XMS ", sizeof(v));
+        apn(v, i >> 8);
+        ap(v, ".");
+        apn(v, (i >> 4) & 15);
+        ap(v, ")");
+        mapv(4, v, 0);
+        d = x_call(0x0800);             /* AX groesster Block, DX Summe   */
+        mapv(6, "  Frei:", mapkb(v, d >> 16));
+        mapv(7, "  HMA:", d_high() ? "von DOS belegt" : "frei");
+        mapv(17, "XMS-Treiber", 0);
+        i = x_drv();
+        mapv(18, "  Version:", ver2(v, i >> 8, ((i >> 4) & 15) * 10 + (i & 15)));
+        mapv(19, "  Gr\x94\xE1ter:", mapkb(v, d & 0xFFFF));
+        mapv(20, "  A20:", (unsigned)x_call(0x0700) ? "an" : "aus");
+    } else
+        mapv(4, "Erweitert (kein XMS)", 0);
+    mapv(5, "  Gesamt:", mapkb(v, ext_kb()));
+
+    mapv(8, "Oberer Speicher (UMB)", 0);
+    mapv(9, "  Gesamt:", mapkb(v, umb >> 6));
+    mapv(10, "  Frei:", mapkb(v, ufree >> 6));
+    mapv(11, "  Gr\x94\xE1ter:", mapkb(v, ubig >> 6));
+
+    q = MK_FP(*(unsigned __far *)MK_FP(0, 0x67 * 4 + 2), 10);
+    if (q[0] == ('E' | 'M' << 8) && q[1] == ('M' | 'X' << 8) && q[2] == ('X' | 'X' << 8) &&
+        q[3] == ('X' | '0' << 8) && !((unsigned)e_call(0x4000) & 0xFF00)) {
+        i = (unsigned)e_call(0x4600);
+        scopy(v, "EMS (LIM ", sizeof(v));
+        apn(v, (i >> 4) & 15);
+        ap(v, ".");
+        apn(v, i & 15);
+        ap(v, ")");
+        mapv(12, v, 0);
+        d = e_call(0x4100);             /* Segment des Rahmens            */
+        if ((unsigned)d & 0xFF00)
+            mapv(13, "  Rahmen:", "keiner");
+        else {
+            i = (unsigned)(d >> 16);
+            mark(i, 0x1000, 'P');
+            v[0] = 0;
+            aphex(v, i);
+            ap(v, "h");
+            mapv(13, "  Rahmen:", v);
+        }
+        d = e_pages();
+        mapv(14, "  Gesamt:", mapkb(v, (d >> 16) << 4));
+        mapv(15, "  Frei:", mapkb(v, (d & 0xFFFF) << 4));
+    } else
+        mapv(12, "EMS nicht vorhanden", 0);
+
+    i = dpmi_ver();
+    mapv(21, i ? "DPMI" : "DPMI nicht vorhanden", 0);
+    if (i)
+        mapv(22, "  Version:", ver2(v, i >> 8, i & 0xFF));
+
+    for (i = 0; i < 24; i++) {          /* zuletzt: der Rahmen ist drin   */
+        l = lines[1 + i];
+        mapv(i, "", 0);                 /* auffuellen                     */
+        s = 23 - i;
+        for (m = 0; m < 16; m++)
+            l[MAPC + m] = mapc[(s << 4) + m];
+        v[0] = 0;
+        aphex(v, 0xA3FF + (s << 10));
+        for (m = 0; m < 4; m++)
+            l[MAPC + 17 + m] = v[slen(v) - 4 + m];
+    }
 }
 
 static void detail(unsigned k)
@@ -539,7 +955,11 @@ static void detail(unsigned k)
     struct drv_info *x;
 #endif
 
-    nl = 0;
+    nl = mapon = 0;
+    if (k == P_MEM && !si.kernel_kb) {  /* gebunden unter DOS (Stub)      */
+        dos_mem();
+        return;
+    }
     switch (k) {
     case P_CPU:
         l = line("Prozessor:", CPUN ? CPUN : si.cpu >= 4 ? "80486 oder neuer" :
@@ -576,7 +996,7 @@ static void detail(unsigned k)
         apn(v, si.uptime_s / 60);
         ap(v, " min");
         line("Laufzeit:", v);
-        line("Bus:", DosBusInfo(BUS_PCI, 0, &pd) ? "ISA (AT)" : "ISA und PCI");
+        line("Bus:", pci_dev(0) ? "ISA (AT)" : "ISA und PCI");
         break;
     case P_MEM:
         v[0] = 0;
@@ -595,10 +1015,6 @@ static void detail(unsigned k)
         apn(v, mi.total_kb32 ? mi.free_kb32 : mi.free_kb);
         ap(v, " KB");
         line("Frei:", v);
-        if (!si.kernel_kb) {            /* gebunden unter DOS (Stub)     */
-            line("EMS/XMS:", "vom DOS (HIMEM/EMM386, DOS-Box)");
-            break;
-        }
         v[0] = 0;
         apn(v, si.kernel_kb);
         ap(v, " KB");
@@ -632,6 +1048,10 @@ static void detail(unsigned k)
         v[0] = 0;
         apn(v, R);
         line("Textzeilen:", v);
+        if (!si.kernel_kb) {
+            vesa_line();
+            break;
+        }
         line("Modi (FAPI):", si.vga ? "Text 25/43/50, 13h, 12h, Mode X" : "Text 25");
         break;
     case P_OS:
@@ -741,7 +1161,7 @@ static void detail(unsigned k)
         break;
     case P_DEV:
         usb_lines();
-        for (i = 0; DosBusInfo(BUS_PCI, i, &pd) == 0 && nl < NL; i++) {
+        for (i = 0; pci_dev(i) == 0 && nl < NL; i++) {
             if (!i)
                 line("PCI/AGP:", 0);
             v[0] = 0;
@@ -999,7 +1419,7 @@ static void summary(void)
     }
     sm(P_MOU, 1, usb_hid(1) ? "USB-Tastatur" : "AT-Tastatur");
 
-    for (n = 0; DosBusInfo(BUS_PCI, n, &pd) == 0; n++)
+    for (n = 0; pci_dev(n) == 0; n++)
         ;
     if (n) {
         smn(P_DEV, 0, n);
@@ -1072,7 +1492,7 @@ static void summary(void)
 
 static void collect(void)
 {
-    DosSysInfo(&si);
+    sysinfo();
     DosMemInfo(&mi);
     summary();
 }
@@ -1090,6 +1510,8 @@ static void collect(void)
 #define A_HOTS  0x0C
 #define A_OK    0x1F                    /* Knopf im Fenster               */
 #define A_SHAD  0x08                    /* Schatten eines Fensters        */
+#define A_MAP   0x07                    /* Speicherkarte                  */
+#define A_ROM   0x01                    /* ... ROM: gedaempft, nie weiss  */
 
 /* F5: ohne Farben */
 static unsigned at(unsigned a)
@@ -1103,6 +1525,7 @@ static unsigned at(unsigned a)
     case A_KEY:  return 0x7F;
     case A_SEL:  return 0x70;
     case A_HOTS: return 0x0F;
+    case A_ROM:  return 0x08;
     }
     return a;
 }
@@ -1497,6 +1920,25 @@ static void push(unsigned r, unsigned c, const char *s, int on)
     fillc(r + 1, c + 1, '\xDF', A_BAR, 10);
 }
 
+/* Karte hellgrau auf schwarz, ROM in A_ROM; die Muster der Legende ebenso */
+static void map_put(unsigned r, unsigned c, const char *s, unsigned w)
+{
+    for (; w; w--, c++, s++)
+        put(r, c, s, *s == M_ROM ? A_ROM : A_MAP, 1);
+}
+
+static void map_color(unsigned r, unsigned c, unsigned n)
+{
+    const char *l = lines[n];
+    unsigned i;
+    if (n)
+        map_put(r, c + MAPC, l + MAPC, 16);
+    else
+        for (i = 1; l[i]; i++)
+            if (l[i] == l[i + 1] && l[i - 1] == ' ' && l[i] != ' ')
+                map_put(r, c + i, l + i, 2);
+}
+
 /* zeigt lines[] in einem Fenster, rollt bei Bedarf -> 1 OK/Ja, 0 Nein/ESC */
 static int window(const char *title, int mode, char *fld, unsigned max)
 {
@@ -1505,12 +1947,16 @@ static int window(const char *title, int mode, char *fld, unsigned max)
         "Eingabe oder ESC schlie\xE1t das Fenster",
         "J oder N",
         "Namen eingeben, Eingabe best\x84tigt, ESC bricht ab" };
-    unsigned ns = nl, h, top, first = 0, i, k, sc, n, pos, view, btn = 0, b1, b2;
+    unsigned ns = nl, h, top, first = 0, i, k, sc, n, pos, view, btn = 0, b1, b2, t0;
     char c;
 
     h = mode == M_FLD ? 9 : 7;          /* Rahmen, Leerzeilen, Knopf      */
-    if (ns > R - 3 - h)
-        ns = R - 3 - h;
+    t0 = 2;
+    if (mapon)                          /* Karte: C000-FFFF auf einmal    */
+        h = 6, t0 = 1;
+    n = mapon ? R - 2 : R - 3;
+    if (ns > n - h)
+        ns = n - h;
     h += ns;
     top = (R - h) / 2;
     b1 = mode == M_YN ? 28 : 35;
@@ -1524,14 +1970,17 @@ static int window(const char *title, int mode, char *fld, unsigned max)
         n = slen(title);
         put(top, 39 - n / 2, "", A_BAR, n + 2);
         put(top, 40 - n / 2, title, A_BAR, n);
-        for (i = 0; i < ns; i++)
-            put(top + 2 + i, BX + 2, lines[first + i], A_BAR, LW);
+        for (i = 0; i < ns; i++) {
+            put(top + t0 + i, BX + 2, lines[first + i], A_BAR, LW);
+            if (mapon)
+                map_color(top + t0 + i, BX + 2, first + i);
+        }
         if (nl > ns) {                  /* Rollbalken im Rahmen           */
-            fillc(top + 2, BX + BB - 1, '\x1E', A_BAR, 1);
+            fillc(top + t0, BX + BB - 1, '\x1E', A_BAR, 1);
             for (i = 1; i + 1 < ns; i++)
-                fillc(top + 2 + i, BX + BB - 1, '\xB0', A_BAR, 1);
-            fillc(top + 1 + ns, BX + BB - 1, '\x1F', A_BAR, 1);
-            fillc(top + 3 + first * (ns - 3) / (nl - ns), BX + BB - 1, '\xDB', A_BAR, 1);
+                fillc(top + t0 + i, BX + BB - 1, '\xB0', A_BAR, 1);
+            fillc(top + t0 + ns - 1, BX + BB - 1, '\x1F', A_BAR, 1);
+            fillc(top + t0 + 1 + first * (ns - 3) / (nl - ns), BX + BB - 1, '\xDB', A_BAR, 1);
         }
         push(top + h - 3, b1, lab[mode == M_YN], btn == 0);
         if (mode == M_YN)
@@ -1545,6 +1994,8 @@ static int window(const char *title, int mode, char *fld, unsigned max)
         }
         if (first == 0)
             for (i = 0; i < h; i++) {   /* nur dunkler, geht mehrfach     */
+                if (top + 1 + i >= R - 1)
+                    break;              /* Statuszeile                    */
                 shade(top + 1 + i, BX + BB, 2);
                 if (i == h - 1)
                     shade(top + h, BX + 2, BB);
@@ -1557,8 +2008,8 @@ static int window(const char *title, int mode, char *fld, unsigned max)
                 k = 13, btn = 0;
             else if (mode == M_YN && mev.row == top + h - 3 && mev.col >= b2 && mev.col < b2 + 10)
                 k = 13, btn = 1;
-            else if (nl > ns && mev.col == BX + BB - 1 && mev.row >= top + 2 && mev.row < top + 2 + ns) {
-                i = mev.row - top - 2;  /* Pfeile zeilen-, sonst seitenweise */
+            else if (nl > ns && mev.col == BX + BB - 1 && mev.row >= top + t0 && mev.row < top + t0 + ns) {
+                i = mev.row - top - t0;  /* Pfeile zeilen-, sonst seitenweise */
                 k = (i == 0 ? K_UP : i == ns - 1 ? K_DOWN : i <= ns / 2 ? K_PGUP : K_PGDN) << 8;
             } else if (mode == M_OK && (mev.row < top || mev.row >= top + h ||
                        mev.col < BX || mev.col >= BX + BB))
@@ -1775,6 +2226,7 @@ static void open_page(unsigned k)
     draw_main();
     detail(k);
     window(bare(bname[k]), M_OK, 0, 0);
+    mapon = 0;
 }
 
 static void key(unsigned k)
@@ -1847,7 +2299,7 @@ void main(void)
              "  /S  Bericht auf die Standardausgabe bzw. in die Datei\r\n");
         return;
     }
-    if (DosSysInfo(&si)) {
+    if (sysinfo()) {
         puts("DosSysInfo fehlt im Kernel.\r\n");
         DosExit(1);
     }

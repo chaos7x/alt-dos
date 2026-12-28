@@ -4,7 +4,7 @@ FreeDOS fuer die DOS-Boxen von AT-DOS 6.0
 KERNEL.SYS, COUNTRY.SYS, COMMAND.COM, MEM.EXE, MEM.DE und fat12com.bin stammen aus dem FreeDOS-Projekt
 und stehen unter der GNU General Public License, Version 2 oder spaeter
 (siehe COPYING). Sie wurden aus dem Quelltext gebaut, unveraendert bis auf
-eine Korrektur im Kern (unten):
+je eine Aenderung im Kern, in FreeCOM und in MEM (unten):
 
   KERNEL.SYS    FreeDOS-Kern, https://github.com/FDOS/kernel, Stand d6791ad
                 (Submodul country 7f83e04), Open Watcom, 386, FAT32, ohne UPX:
@@ -18,6 +18,9 @@ eine Korrektur im Kern (unten):
                   nasm -o country.sys country.asm
   COMMAND.COM   FreeCOM, https://github.com/FDOS/freecom, Stand d52ba90,
                 deutsch:  LNG=german ./build.sh wc
+                mit patches/freecom-strg-d.patch (AT-DOS, 28.12.2026:
+                Strg+D in leerer Eingabezeile wirkt wie EXIT, wie in
+                CMD.EXE und unter Linux)
   MEM.EXE       FreeDOS MEM 1.11, https://github.com/FDOS/mem, Stand 2b2c833,
                 Open Watcom, 8086, ohne UPX:
                   wcl -bt=dos -ms -0 -oahls -s -j mem.c prf.c kitten.c
