@@ -36,6 +36,7 @@ Plattentreiber deshalb zuerst mit einer zweiten Platte ausprobieren.
 | Grafikkarte mit 2D-Einheit | grafik | fapi_abi.h (Grafik-DDI) | sys |
 | Soundkarte, Maus, Tastatur | treiber | drv.h | sys |
 | serielle Anschlüsse | treiber | comddi.h | sys |
+| Druckeranschlüsse | treiber | lptddi.h | sys |
 | USB-Gerät | treiber | usbddi.h, usblib.h | sys, CPU = -3 |
 | Dateisystem | dateisys | ifsmod.h | ifs |
 | Drucker | drucker | pdi.h | pdr |
@@ -627,6 +628,18 @@ Nummer 49 · ab 6.7 · Auftrag und Nachlauf
 
 Siehe „Serielle Anschlüsse“.
 
+### DH_LPTREG
+
+Nummer 53 · ab 6.9 · Auftrag und Nachlauf
+
+- `devhlp(DH_LPTREG, 0, reg, 0)`: meldet einen Drucker an (`struct
+  lpt_reg`). `want` = 0 nimmt den ersten Namen ohne Parallelanschluss,
+  1 bis 3 genau diesen. Ergebnis 0 = LPT1 bis 2 = LPT3, FFFFh = kein
+  Platz.
+- `devhlp(DH_LPTREG, 0, 0, anschluss)`: meldet ihn ab.
+
+Siehe „Druckeranschlüsse“.
+
 ### DH_VDDREG, DH_VDDSVC
 
 Nummern 32 und 33 · Auftrag
@@ -921,6 +934,28 @@ ganz anders aussieht. Kommt der Aufruf, während der Treiber schon in
 einem anderen schläft, `CS_BUSY` melden.
 
 DOS-Boxen sehen diese Anschlüsse nicht, weil es keine Ports gibt.
+
+## Druckeranschlüsse
+
+Parallelanschlüsse bedient der Kernel. Ein Treiber mit eigenen Druckern
+(USB) meldet jeden mit `DH_LPTREG` an, Header `lptddi.h`. Der Einsprung
+`io_off` bekommt eine `struct lpt_io`:
+
+| Befehl | Aufgabe |
+|---|---|
+| `LM_WRITE` (1) | nehmen, was gerade geht, höchstens `len` Byte ab `sel:off`, `count` setzen |
+| `LM_STAT` (2) | `stat` setzen: Bit 3 kein Fehler, 4 angewählt, 5 kein Papier, 7 nimmt Daten |
+| `LM_CLOSE` (3) | ein Programm ist fertig: Gesammeltes hinausgeben |
+
+Ergebnis `LS_OK`, `LS_BAD` (unbekannter Befehl), `LS_BUSY` (gleich
+nochmal), `LS_GONE` (abgezogen) oder `LS_OFFLINE` (Papier fehlt, Fehler
+am Gerät: der Kernel gibt gleich auf). Gewartet wird im Kernel: 0 Bytes
+sind keine Störung, erst nach 30 s ohne Fortschritt meldet er dem Programm
+einen Fehler. Was der Treiber mit `count` annimmt, muss er auch drucken;
+er darf es puffern.
+
+DOS-Boxen drucken über diese Anschlüsse wie über einen Parallelanschluss,
+wenn der Drucker beim Start der Box schon da ist.
 
 ## USB
 

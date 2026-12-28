@@ -1031,7 +1031,10 @@ ELF und Subsystem-Formate seit 17.12.2026 ebenda. Offen bzw. vorgemerkt:
   `DH_IDCREG`/`DH_ATTACHDD`, Nachlauf `DH_POLL`, `DH_KBDEVENT`; neue
   USB-Treiber nur über `include/usbddi.h`, `docs/USB.md`), USB-seriell
   `USBSER.SYS` (FTDI) als COM5–9 über die Seriell-DDI 1.0 (`DH_COMREG`,
-  `include/comddi.h`, `kernel/comreg.c`, 23.12.2026); offen Split
+  `include/comddi.h`, `kernel/comreg.c`, 23.12.2026), Drucker `USBPRINT.SYS`
+  als LPT1–3 über die Drucker-DDI 1.0 (`DH_LPTREG`, `include/lptddi.h`,
+  `kernel/lptreg.c`, 6.9, 28.12.2026; Netzwerkdrucker `LPR.EXE`,
+  `docs/NETZWERK.md`); offen Split
   hinter USB-2.0-Hubs, exFAT-Bezeichnung setzen und BMAP.
 - **Dateisysteme**: Codepage je Sitzung erledigt (11.12.2026,
   `docs/DATEISYSTEME.md`), ext2/3/4 nur lesend und exFAT lesend als
@@ -1183,7 +1186,7 @@ Was zu einer späteren Version gehört, nicht vorziehen, sondern nachfragen.
 | `docs/DDI.md` | Treiberschnittstellen je Klasse (Grafik-DDI `DISPLAY$`, Platte, Netz, Druck-DDI `*.PDR`, IFS-DDI 1.0): Regeln, Grundsatz „in 6.x festzurren“, Stand, Reihenfolge |
 | `docs/TREIBERKERN.md` | Kartenkerne für 5.x, 6.x und 7.x gemeinsam (Umbau freigegeben 27.12.2026): Kern `drivers/chip/`, Hülle je Linie, `hw.h`, Schnitt für Netz und SCSI, Stufen und Stand |
 | `docs/TREIBER.md` | VGA/VESA, Maus, IDE, SCSI, AHCI, VirtIO, Ton, Busdienste, APM/ACPI, DEVLOAD |
-| `docs/USB.md` | USB 6.7: USB-DDI 1.0 (USBD, UHCI/OHCI/EHCI, USBSTOR, USBHID, USBSER), IDC zwischen Treibern, Grenzen, Prüfung |
+| `docs/USB.md` | USB 6.7: USB-DDI 1.0 (USBD, UHCI/OHCI/EHCI, USBSTOR, USBHID, USBSER, USBPRINT), IDC zwischen Treibern, Grenzen, Prüfung |
 | `docs/WERKZEUGE.md` | CMD, EDIT, FM, DISKMAN, DEVMGR (Geräte-Manager), CFGEDIT (CONFIG.SYS im Fenster), Packprogramme, Textwerkzeuge, BACKUP, AT, MEM, Stub |
 | `docs/CMD-FREECOM.md` | Befehle aus FreeCOM |
 | `docs/NETZWERK.md` | TCP/IP, IPv6, Firewall, WGET/FTP, TLS, SSH, SMB, Domäne |

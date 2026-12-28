@@ -136,6 +136,10 @@ REM DEVICE=USBHID.SYS
 @treiber USBSER.SYS USB HAND
 REM USB-seriell-Adapter (FTDI) als COM5 aufwaerts, nach dem Host-Treiber
 REM DEVICE=USBSER.SYS
+@treiber USBPRINT.SYS USB USB
+REM USB-Drucker (PCL, PostScript) als LPT1-3, nach dem Host-Treiber: erster
+REM Name ohne Parallelanschluss, /LPT1 (/LPT2, /LPT3) = genau dieser
+REM DEVICE=USBPRINT.SYS
 @treiber MGA.SYS GRAFIK PCI 102B:0519,102B:051A,102B:051B,102B:051F
 REM Matrox Millennium/Mystique/II: 2D-Einheit und Zeiger der Oberflaeche,
 REM Modus 1152x864. /R:75 = Bildwiederholrate in Hz (50-160)

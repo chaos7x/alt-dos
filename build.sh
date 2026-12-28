@@ -191,8 +191,8 @@ K4MODS="loop vio net vdd ufs panic cdra cfgboot biosdisk vesa progkind env oflis
 # Speicher (docs/BOXCODE-BEDARF.md); Erreichbarkeit wie KTEXT4
 K6MODS="redir dem dosx boxld vddbox"
 # KTEXT5: fuenftes Codesegment (KCODE5): IPC und NE-Lader (6.5), wie KTEXT4
-K5MODS="sem shrseg npipe ipc7 neload segpg modfs audio joy nbq vmem nls comreg comirq gpt"
-for m in kernel mem floppy fat vio kbd preload vgagfx bus pnp paging v86 redir dem dosx k2misc vesa loop swap blkmnt segpg net vdd ufs sem shrseg npipe ipc7 panic procfs procsys cdra cfgboot biosdisk env oflist klog werr neload apm modfs audio boxld progkind vddbox joy nbq vmem nls comreg comirq gpt boxcode k2thunk; do
+K5MODS="sem shrseg npipe ipc7 neload segpg modfs audio joy nbq vmem nls comreg comirq gpt lptreg"
+for m in kernel mem floppy fat vio kbd preload vgagfx bus pnp paging v86 redir dem dosx k2misc vesa loop swap blkmnt segpg net vdd ufs sem shrseg npipe ipc7 panic procfs procsys cdra cfgboot biosdisk env oflist klog werr neload apm modfs audio boxld progkind vddbox joy nbq vmem nls comreg comirq gpt lptreg boxcode k2thunk; do
     S=""
     case " $K2MODS " in *" $m "*) S="-nt=KTEXT2" ;; esac
     case " $K3MODS " in *" $m "*) S="-nt=KTEXT3" ;; esac
@@ -431,7 +431,7 @@ HELPAPPS="pifedit progman winfile notepad clock calc sysinfo control taskmgr pri
 GUIAPPS="gtest progman winfile notepad clock calc sysinfo conhost control colors taskmgr printman winhelp regedit pifedit charmap sol terminal calendar recorder write soundrec cdplayer media atsaver ctlsys ctldesk ctlmidi ctlawe diskman devmgr cfgedit cliptest"        # Programme der Oberflaeche (atgui.o, mkfx --gui)
 XZAPPS="xz unxz xzcat"                          # xz-Format (lzma.c, lzmaenc.c)
 TXTAPPS="split cmp paste comm nl fold tac column stat watch file iconv"  # kleine Textwerkzeuge (targ.h)
-UTILAPPS="$ARCAPPS $BZAPPS $XZAPPS $TXTAPPS lspci $LZHAPPS cliptest 7zdec 7za attrib move deltree tree label choice sort fc xcopy format sys edit mode mousetst graphics fputest fpt busy joytest fdisk cfdisk diskcopy subst join ansi fm diskcomp comp replace expand compress cut head tail wc uniq tr cat strings md5sum sha1sum hexdump xxd dmesg fragtest swptest semtest shrtest nptest thrtest ipctest os2ntest nbftest $GUIAPPS play mixer undel ugrow scandisk msd print at backup restore defrag setver vesa vdemo taskman convert aweload eject cdplay devload loop packdisk setup addons ping ipconfig nslookup dig nc netstat firewall mkdosimg wget ftp telnet sntp netbios smbcli net kinit klist kdestroy ssh sftp scp domjoin logon gpupdate hostname net1 sshd sshsrv sshuser sshdom ps kill pstree top diff patch tracert arp route whois curl where du df touch tee xargs seq sleep share timeout uptime free lsof power uname base64 sha256sum sed hexedit corefont regsrv reg qemuga"
+UTILAPPS="$ARCAPPS $BZAPPS $XZAPPS $TXTAPPS lspci $LZHAPPS cliptest 7zdec 7za attrib move deltree tree label choice sort fc xcopy format sys edit mode mousetst graphics fputest fpt busy joytest fdisk cfdisk diskcopy subst join ansi fm diskcomp comp replace expand compress cut head tail wc uniq tr cat strings md5sum sha1sum hexdump xxd dmesg fragtest swptest semtest shrtest nptest thrtest ipctest os2ntest nbftest $GUIAPPS play mixer undel ugrow scandisk msd print at backup restore defrag setver vesa vdemo taskman convert aweload eject cdplay devload loop packdisk setup addons ping ipconfig nslookup dig nc netstat firewall mkdosimg wget ftp lpr telnet sntp netbios smbcli net kinit klist kdestroy ssh sftp scp domjoin logon gpupdate hostname net1 sshd sshsrv sshuser sshdom ps kill pstree top diff patch tracert arp route whois curl where du df touch tee xargs seq sleep share timeout uptime free lsof power uname base64 sha256sum sed hexedit corefont regsrv reg qemuga"
 wcc $CFLAGS -fo=$B/util.o apps/util.c
 # Programme der Oberflaeche: eigene Schnittstelle zu GUI.EXE (docs/GUI-NATIV.md)
 python3 tools/mknative.py gui/native.txt gui $B
@@ -668,7 +668,7 @@ nasm -f bin -DCOM apps/fpt.asm -o $B/fptv86.com
 BINDAPPS="split cmp paste comm nl fold tac column iconv file semtest share $ARCAPPS $BZAPPS $XZAPPS $LZHAPPS 7zdec 7za setver hostname dig nslookup more find grep less sort fc comp cut head tail wc uniq tr cat strings md5sum sha1sum hexdump xxd expand compress edit fm tree attrib graphics xcopy move deltree choice replace label msd"
 # Programme, die lange Namen sauber verarbeiten (FX_FLAG_LONGNAMES); alle
 # anderen bekommen bei der Dateisuche nur 8.3-Namen (wie OS/2 1.2)
-LFNAPPS="$TXTAPPS $ARCAPPS $BZAPPS $XZAPPS $LZHAPPS 7zdec 7za diff patch cmd attrib tree deltree grep print backup restore xcopy move join edit fm comp replace expand compress cut head tail wc uniq tr cat strings md5sum sha1sum hexdump xxd packdisk wget curl ftp smbcli sftp scp where du touch tee sed hexedit base64 sha256sum setup addons lsof sys sshsrv"
+LFNAPPS="$TXTAPPS $ARCAPPS $BZAPPS $XZAPPS $LZHAPPS 7zdec 7za diff patch cmd attrib tree deltree grep print backup restore xcopy move join edit fm comp replace expand compress cut head tail wc uniq tr cat strings md5sum sha1sum hexdump xxd packdisk wget curl ftp lpr smbcli sftp scp where du touch tee sed hexedit base64 sha256sum setup addons lsof sys sshsrv"
 wcc $CFLAGS -fo=$B/polcli.o apps/polcli.c    # Richtlinien lesen (CMD, TASKMAN, TASKMGR, SNTP)
 # Symbole der eigenen GUI-Programme (eigene Zeichnungen, tools/mkicons.py)
 # stecken seit 17.12.2026 im Programm selbst (Ressourcenteil im FX-Format,
@@ -726,7 +726,7 @@ for t in drivers/chip/*.h; do
 done
 rm -f $B/chip.c $B/chip.o
 nasm -f obj -DCPU386 drivers/dcrt0.asm -o $B/dcrt0.o
-for t in aha154x ahci aic7xxx aic6360 aha1740 am53c974 buslogic qlogic wd33c93 ide mouse ncr5380 ncr8xx rtl8139 pcnet e1000 e100 tulip rhine epic dp83815 wss pas16 ess gus sb16 vcom vsb vems vega vmouse vne2000 vnetbios vioblk vioscsi vioser viorng vioball vionet usbd ehci uhci ohci usbstor usbhid usbser mga w32 cirrus s3virge mach64 emu387 pcmcia ecc; do
+for t in aha154x ahci aic7xxx aic6360 aha1740 am53c974 buslogic qlogic wd33c93 ide mouse ncr5380 ncr8xx rtl8139 pcnet e1000 e100 tulip rhine epic dp83815 wss pas16 ess gus sb16 vcom vsb vems vega vmouse vne2000 vnetbios vioblk vioscsi vioser viorng vioball vionet usbd ehci uhci ohci usbstor usbhid usbser usbprint mga w32 cirrus s3virge mach64 emu387 pcmcia ecc; do
     wcc $KCFLAGS -zu -fo=$B/drv_$t.o drivers/$t.c
     python3 tools/initcheck.py -q --near-ok --roots init_ --seg ITEXT $B/drv_$t.o || exit 1
     wlink $LINK name $B/drv_$t.bin option map=$B/drv_$t.map \
@@ -1392,7 +1392,7 @@ HDSYS6="$B/win16.dll WIN16.DLL  $B/win32s.dll WIN32S.DLL  $B/kernel32.dll KERNEL
 # kam die CA-Liste CACERT.PEM (TLS, MPL-2.0) hierher; seit 17.12.2026
 # abends auch EXT.IFS auf Diskette 1 (SETUP bietet ext ohne
 # Diskettenwechsel an, Entscheidung des Nutzers), dafuer FC.EXE hierher
-HDSYS5="$B/net_tcpip.sys TCPIP.SYS  $B/drv_usbd.sys USBD.SYS  $B/drv_ehci.sys EHCI.SYS  $B/drv_uhci.sys UHCI.SYS  $B/drv_ohci.sys OHCI.SYS  $B/drv_usbstor.sys USBSTOR.SYS  $B/drv_usbhid.sys USBHID.SYS  $B/drv_usbser.sys USBSER.SYS  $B/drv_wd33c93.sys WD33C93.SYS  $B/task_net1.exe NET1.EXE  $B/task_uextcv.exe UEXTCV.EXE  $B/task_regsrv.exe REGSRV.EXE  $B/ifs_exfat.ifs EXFAT.IFS  $B/task_uexfat.exe UEXFAT.EXE  $B/drv_w32.sys W32.SYS  $B/drv_cirrus.sys CIRRUS.SYS  $B/drv_s3virge.sys S3VIRGE.SYS  $B/drv_mach64.sys MACH64.SYS  $B/drv_emu387.sys EMU387.SYS  $B/drv_pcmcia.sys PCMCIA.SYS  $B/drv_ecc.sys ECC.SYS  $B/drv_vne2000.sys VNE2000.SYS  $B/drv_vnetbios.sys VNETBIOS.SYS  $B/cacert.pem CACERT.PEM$O2DLLS"
+HDSYS5="$B/net_tcpip.sys TCPIP.SYS  $B/drv_usbd.sys USBD.SYS  $B/drv_ehci.sys EHCI.SYS  $B/drv_uhci.sys UHCI.SYS  $B/drv_ohci.sys OHCI.SYS  $B/drv_usbstor.sys USBSTOR.SYS  $B/drv_usbhid.sys USBHID.SYS  $B/drv_usbser.sys USBSER.SYS  $B/drv_usbprint.sys USBPRINT.SYS  $B/drv_wd33c93.sys WD33C93.SYS  $B/task_net1.exe NET1.EXE  $B/task_uextcv.exe UEXTCV.EXE  $B/task_regsrv.exe REGSRV.EXE  $B/ifs_exfat.ifs EXFAT.IFS  $B/task_uexfat.exe UEXFAT.EXE  $B/drv_w32.sys W32.SYS  $B/drv_cirrus.sys CIRRUS.SYS  $B/drv_s3virge.sys S3VIRGE.SYS  $B/drv_mach64.sys MACH64.SYS  $B/drv_emu387.sys EMU387.SYS  $B/drv_pcmcia.sys PCMCIA.SYS  $B/drv_ecc.sys ECC.SYS  $B/drv_vne2000.sys VNE2000.SYS  $B/drv_vnetbios.sys VNETBIOS.SYS  $B/cacert.pem CACERT.PEM$O2DLLS"
 # Startcode fuer exFAT (SYS ueber UEXFAT /BOOT) nur im Bau mit EXFAT_RW:
 # ein Startlaufwerk muss beschreibbar sein (docs/EXFAT-BOOT.md, 17.12.2026)
 [ -n "$XFRW" ] && HDSYS5="$HDSYS5  $B/exfatboot.bin EXFATBOO.BIN"
@@ -1431,7 +1431,7 @@ HDDOS6="$B/task_gpupdate.exe GPUPDATE.EXE  $B/task_backup.exe BACKUP.EXE  $B/tas
 # RECORDER waren die Disketten 1 bis 6 voll; DISKMAN und DEVMGR von 6
 # Diskette 7, \DOS\SYSTEM: OS/2-1.x-Schicht, seit 27.12.2026 dort Neues
 HDSYS7="$B/boxcode.bin BOXCODE.BIN  $B/procfs.bin PROCFS.BIN  $B/oso001.msg OSO001.MSG  $B/oso001en.msg OSO001EN.MSG"
-HDDOS7="$B/task_msd.exe MSD.EXE  $B/task_scp.exe SCP.EXE  $B/task_xz.exe XZ.EXE  $B/task_unxz.exe UNXZ.EXE  $B/task_xzcat.exe XZCAT.EXE  $B/task_split.exe SPLIT.EXE
+HDDOS7="$B/task_msd.exe MSD.EXE  $B/task_scp.exe SCP.EXE  $B/task_lpr.exe LPR.EXE  $B/task_xz.exe XZ.EXE  $B/task_unxz.exe UNXZ.EXE  $B/task_xzcat.exe XZCAT.EXE  $B/task_split.exe SPLIT.EXE
        $B/task_cmp.exe CMP.EXE  $B/task_paste.exe PASTE.EXE  $B/task_comm.exe COMM.EXE  $B/task_nl.exe NL.EXE
        $B/task_fold.exe FOLD.EXE  $B/task_tac.exe TAC.EXE  $B/task_column.exe COLUMN.EXE  $B/task_stat.exe STAT.EXE
        $B/task_watch.exe WATCH.EXE  $B/task_file.exe FILE.EXE  $B/task_iconv.exe ICONV.EXE  $B/task_lspci.exe LSPCI.EXE

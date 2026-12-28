@@ -15,6 +15,7 @@
 #include "../../drivers/drvinfo.h"
 #include "../../drivers/netlib.h"
 #include "../../include/comddi.h"
+#include "../../include/lptddi.h"
 #include "../../include/fapi_abi.h"
 
 #define IRQNR   5
@@ -25,6 +26,7 @@ static unsigned zahl, fehler;
 static unsigned long phys;
 static unsigned dma, kseg, com, laeufe;
 static struct com_reg creg;
+static struct lpt_reg lreg;
 static struct idc_ent ent;
 static char idc[8] = { 'D', 'R', 'V', 'T', 'E', 'S', 'T', '$' };
 static char keiner[8] = { 'G', 'I', 'B', 'T', 'N', 'I', 'C', 'H' };
@@ -86,6 +88,13 @@ static void anmelden(void)
     creg.io_off = fent(0, io);
     com = devhlp(DH_COMREG, 0, (unsigned)&creg, 0);
     soll("COMREG", com, 4);             /* COM5, wenn sonst keiner da ist */
+    lreg.version = LPT_DDI_VER;         /* LPT3: dort ist selten ein Port   */
+    lreg.size = sizeof(lreg);
+    lreg.io_off = fent(0, io);
+    lreg.want = 3;
+    soll("LPTREG", devhlp(DH_LPTREG, 0, (unsigned)&lreg, 0), 2);
+    soll("LPTREG belegt", devhlp(DH_LPTREG, 0, (unsigned)&lreg, 0), 0xFFFF);
+    devhlp(DH_LPTREG, 0, 0, 2);
 
     dma = devhlp(DH_DMABUF, 0, 6000, (unsigned)&phys);
     soll("DMABUF", dma != 0, 1);

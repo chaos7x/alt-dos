@@ -16,6 +16,7 @@ und Massenspeicher in einem (`docs/TREIBER.md` „USB-Sticks“).
 | `USBSTOR.SYS` | USBMSD.ADD | Sticks und Platten (Bulk-Only, SCSI), bis 4 Einheiten |
 | `USBHID.SYS` | USBHID.SYS + USBKBD/USBMOUSE | Tastatur im Boot-Protokoll, Maus mit Rad |
 | `USBSER.SYS` | USBCOM.SYS | USB-seriell-Adapter mit FTDI-Chip als COM5 aufwärts, bis 4 (23.12.2026) |
+| `USBPRINT.SYS` | USBPRT.SYS | USB-Drucker (Druckerklasse) als LPT1–LPT3, bis 2 (6.9, 28.12.2026) |
 
     DEVICE=USBD.SYS
     DEVICE=EHCI.SYS          (vor den Begleitern)
@@ -23,6 +24,7 @@ und Massenspeicher in einem (`docs/TREIBER.md` „USB-Sticks“).
     DEVICE=USBSTOR.SYS
     DEVICE=USBHID.SYS
     DEVICE=USBSER.SYS
+    DEVICE=USBPRINT.SYS
 
 Alle Host-Treiber kennen `/NOIRQ` (Abfragebetrieb). Wer bisher nur
 `DEVICE=UHCI.SYS` hatte, braucht `USBD.SYS` davor und `USBSTOR.SYS`
@@ -138,6 +140,31 @@ Wiederholrate. Maus über die vorhandenen `DH_MOUREG`/`DH_MOUEVENT`.
   Bytes, beim Schreiben „nicht bereit“. Nicht in der DOS-Box (die kennt
   nur Ports, COM1–4).
 
+- **USBPRINT** (6.9, 28.12.2026, erster Treiber der Drucker-DDI,
+  `docs/DDI.md` „Druckeranschlüsse“): Geräte der Klasse 7/1 mit Protokoll
+  1 oder 2 (nur Senden, Senden und Empfangen); 1284.4 und IPP über USB
+  nicht. Der Drucker wird der erste LPT ohne Parallelanschluss und ohne
+  Umleitung, mit `/LPT1` bis `/LPT3` genau dieser (geht dann einem
+  Parallelanschluss vor). Alles, was auf LPTn druckt, kommt an: `COPY`,
+  PRINT, die Oberfläche und INT 17h in der DOS-Box. **Der Drucker muss
+  PCL, PostScript oder reinen Text verstehen** – die Kennung (`CMD:`)
+  steht in DMESG, fehlt beides, warnt der Treiber. Reine
+  Windows-Drucker (GDI) gehen nicht.
+  Puffer 4 KB je Drucker. Die Aufträge beginnen mit einem Paket und
+  wachsen, solange der Drucker schnell genug abnimmt; nimmt er nichts
+  (Papier, rechnet), bleibt der Rest stehen und der Nachlauf fragt zweimal
+  je Sekunde mit einem Paket nach. Nach 30 s ohne Fortschritt meldet der
+  Kernel dem Programm „nicht bereit“; „kein Papier“ (GET_PORT_STATUS)
+  steht in DMESG. Bis zu 4 KB des abgebrochenen Auftrags druckt er noch.
+- **Frist und Zählung** (6.9, 28.12.2026): Die Frist eines Massenauftrags
+  gilt an UHCI und OHCI ab dem letzten fertigen Paket, nicht ab Beginn.
+  Läuft sie ab, hält der Host-Treiber die Schlange an, lässt das laufende
+  Paket ausklingen und meldet in `actual` genau, was angekommen ist (EHCI
+  aus dem Overlay des QH) – sonst käme der Rest eines Drucks doppelt.
+  In einer VM mit durchgereichtem Drucker bleibt ein Rest Unschärfe,
+  wenn er mitten in einem großen Auftrag stockt (der Emulator schickt
+  Pakete im Voraus).
+
 - Merker je Hub-Anschluss (`C_PORT_*`): USBD löscht alle fünf. Bis
   24.12.2026 blieben `C_PORT_ENABLE` und `C_PORT_SUSPEND` stehen, wenn
   sich sonst nichts geändert hatte; der Hub meldete sich dann bei jeder
@@ -160,7 +187,7 @@ Wiederholrate. Maus über die vorhandenen `DH_MOUREG`/`DH_MOUEVENT`.
   `tt_hub`/`tt_port` sind in `usb_req` vorgesehen): USBD meldet
   „Full/Low-Speed hinter USB-2.0-Hub (Split) nicht unterstützt“.
 - Isochrone Übertragungen (USB-Audio, Kameras), Sondertasten
-  der Tastatur, Drucker, USB-seriell mit anderen Chips
+  der Tastatur, USB-seriell mit anderen Chips
   (CP210x, CH340, PL2303, CDC-ACM).
 - Abfrageabstände der Interrupt-Endpunkte: nur 1 ms (zwei Plätze, UHCI
   und OHCI) oder fest (UHCI 8 ms, OHCI 4 ms, EHCI 8 ms).
@@ -246,6 +273,19 @@ sauber, Start danach mit USB-Tastatur.
   Dateien gleich); 86Box P3B-F mit AHA-2940U, Trio3D/2X, SB16 und
   RTL8139 am selben IRQ wie die UHCI: `SETUP /HW`, danach 18 Treiber und
   Module geladen, Stick kopiert (Dateien gleich), PING, DOS-Box, GUI.
+- USB-Drucker (28.12.2026): nur in QEMU, dort als nachgebildeter Drucker
+  über `usb-redir` (`tools/usbprn.py`, 86Box hat keinen USB-Drucker); **an
+  einem echten Drucker noch nicht gelaufen**. UHCI, OHCI und EHCI:
+  60.014 Byte mit gedrosseltem Drucker und zwei Störungen mitten im
+  Auftrag gleich, „kein Papier“, Abbruch nach der Frist, Abziehen und
+  Wiederstecken; UHCI dazu PRINT, `MODE LPT1` und `COPY` in der DOS-Box.
+  QEMU 8.2 selbst bricht am OHCI gelegentlich mit
+  `usb_cancel_packet: Assertion` ab, wenn ein Auftrag im selben Moment
+  fertig wird, in dem er abläuft (Fehler im Emulator).
+- Host-Treiber mit Frist ab dem letzten Paket (28.12.2026): Stick an UHCI,
+  OHCI und EHCI in QEMU und an PIIX4-UHCI und OPTi-OHCI in 86Box (P3B-F,
+  32 MB): je 193 Programme vom Stick und auf ihn kopiert, alle gleich,
+  `fsck.fat` sauber.
 - USB-seriell (23.12.2026): nur in QEMU (`usb-serial`), 86Box hat keinen
   solchen Adapter, an echter Hardware noch nicht gelaufen. UHCI und OHCI:
   20.000 zufällige Bytes in beide Richtungen gleich (`COPY /B`), MODE mit

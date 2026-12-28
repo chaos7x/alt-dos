@@ -19,6 +19,7 @@
 #include "gpt.h"
 #include "../include/drv.h"
 #include "../include/comddi.h"
+#include "../include/lptddi.h"
 #include "../include/net.h"
 #include "../include/vdd.h"
 
@@ -2873,6 +2874,8 @@ static void of_release(int k)
         np_close((unsigned)o->f.first, o->pipe);
     else if (o->kind == OF_LPT && ufs_lpt(o->f.drive))
         ufs_lpt_close(o->f.drive, k + 1);   /* Netzdrucker: Auftrag zu   */
+    else if (o->kind == OF_LPT && lptx_ok(o->f.drive))
+        lptx_close(o->f.drive);             /* USB-Drucker (lptreg.c)    */
     o->refs = 0;
 }
 
@@ -3117,7 +3120,7 @@ static unsigned dev_open(int dn)
     if (dn >= 20) {                         /* COM5-9 (comreg.c)         */
         if (!comx_ok(dn - 16))
             return FAPI_ERROR;
-    } else if (dn < 9 && !bios_ports[3 + dn] && !ufs_lpt(dn - 1))
+    } else if (dn < 9 && !bios_ports[3 + dn] && !ufs_lpt(dn - 1) && !lptx_ok(dn - 1))
         return FAPI_ERROR;                  /* kein solcher Anschluss    */
     k = of_alloc();
     if (k < 0)
@@ -3148,6 +3151,10 @@ static int lpt_write(int k, unsigned sel, unsigned off, unsigned len)
 
     if (ufs_lpt(files[k].f.drive))          /* NET USE LPTn: an den Dienst */
         return ufs_lpt_write(files[k].f.drive, k + 1, sel, off, len);
+    if (lptx_ok(files[k].f.drive))          /* Treiber (lptreg.c)        */
+        return lptx_write(files[k].f.drive, sel, off, len, lpt_retry[files[k].f.drive]);
+    if (!base)                              /* abgezogen bzw. NET USE /D */
+        return -1;
     for (i = 0; i < len; i++) {
         t0 = get_ticks();
         for (n = 0; !((st = inb(base + 1)) & 0x80); n++)
@@ -3935,13 +3942,13 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
         cf = MK_FP(usel, a2);
         if (!lpt)
             return n > 3 ? comx_ctl(n, usel, a2, a3) : comi_ctl(n, usel, a2, a3);
-        base = bios_ports[4 + n];
-        if (!base)
+        base = lptx_ok(n) ? 0 : bios_ports[4 + n];
+        if (!base && !lptx_ok(n))
             return FAPI_ERROR;
         if (a3)
             lpt_retry[n] = cf->retry;
         cf->retry = lpt_retry[n];
-        cf->lsr = (unsigned char)inb(base + 1);     /* Druckerstatus      */
+        cf->lsr = (unsigned char)(base ? inb(base + 1) : lptx_stat(n));     /* Druckerstatus */
         cf->msr = 0;
         cf->base = base;
         return 0;
@@ -6654,6 +6661,8 @@ unsigned devhlp_dispatch(unsigned fn, unsigned dsel, unsigned bx, unsigned cx)
     }
     if (fn == DH_COMREG)                        /* 6.7: COM5-9 (comreg.c) */
         return comx_reg(drv_of(dsel), dsel, bx, cx);
+    if (fn == DH_LPTREG)                        /* 6.9: LPT1-3 (lptreg.c) */
+        return lptx_reg(drv_of(dsel), dsel, bx, cx);
     if ((fn >= DH_NETREG && fn <= DH_NETKICK) ||    /* Netzwerk (net.c),    */
         fn == DH_NETTAP || fn == DH_IDCREG || fn == DH_ATTACHDD || fn == DH_POLL)  /* IDC, Nachlauf */
         return net_devhlp(fn, drv_of(dsel), dsel, bx, cx);
@@ -6702,6 +6711,7 @@ static void drv_drop(int d)
         aud_reset();
     net_drop(d);
     comx_drop(d);
+    lptx_drop(d);
     vdd_drop(d);
     if (mou_drv == d) {
         vio_mou_unreg();

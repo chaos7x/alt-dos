@@ -84,6 +84,7 @@ Treiber darf mit jeder `-zp`-Einstellung gebaut werden.
 | Maus | `DH_MOUREG`/`DH_MOUEVENT`, mit Rad `DH_MOUEVENT2` (52) | einheitlich (MOUSE.SYS: PS/2, seriell, Bus; USBHID.SYS) | Maus-DDI 1.0 festgeschrieben (17.12.2026), 1.1 mit Mausrad (26.12.2026) |
 | Tastatur | im Kernel (`kernel/kbd.c`), `DH_KBDEVENT` (47) | **umgesetzt 21.12.2026** (USBHID.SYS) | siehe unten |
 | Seriell | COM1–4 im Kernel (16550), COM5–9 über `DH_COMREG` (49), `include/comddi.h` | **umgesetzt 23.12.2026** (USBSER.SYS) | Seriell-DDI 1.0, siehe unten |
+| Druckeranschluss | LPT1–3 im Kernel (Parallelanschluss), Treiber über `DH_LPTREG` (53), `include/lptddi.h` | **umgesetzt 28.12.2026** (USBPRINT.SYS) | Drucker-DDI 1.0, siehe unten |
 | USB | USB-DDI 1.0, `include/usbddi.h`, IDC (`DH_IDCREG`/`DH_ATTACHDD`) | **umgesetzt 21.12.2026** (USBD, UHCI/OHCI/EHCI, USBSTOR, USBHID, USBSER) | `docs/USB.md` |
 | Box-Module | `include/vdd.h` (`DH_VDDREG`/`DH_VDDSVC`, `VDD_VERSION` 1) | einheitlich (VCOM, VSB, VEMS, VMOUSE, VNETBIOS …) | Version 1, beschrieben in `docs/VDD.md` |
 | Dateisysteme | `include/ifsmod.h` (`IFS_CLASS_*`, `IFSM_*`) | einheitlich (HPFS, EXT, EXFAT, ISO9660) | IFS-DDI 1.0 festgeschrieben (18.12.2026, unten) |
@@ -411,6 +412,23 @@ mit `OpenComm`. Nur Ports gibt es keine (`fapi_comcfg.base` = 0), deshalb
 bleiben die DOS-Boxen bei COM1–4. Erster Abnehmer und Vorlage
 `USBSER.SYS`. VIOSER spricht Programme weiter über `DRV_IOCTL` an.
 
+### Druckeranschlüsse – Drucker-DDI 1.0 (6.9, 28.12.2026)
+
+LPT1–3 am Parallelanschluss bedient der Kernel selbst. Treiber mit eigenen
+Druckeranschlüssen (USB) melden jeden mit `DH_LPTREG` (53,
+`include/lptddi.h`) an: BX = `struct lpt_reg` (Einsprung `io_off`, eigene
+Nummer `unit`, `want` 0 = nächster freier LPT, 1–3 = genau dieser),
+Rückgabe ist der Anschluss (0 = LPT1, FFFFh = kein Platz); BX = 0 mit CX =
+Anschluss meldet ab. Der Kernel (`kernel/lptreg.c`) ruft den Einsprung mit
+`struct lpt_io` aus einer Aufgabe: `LM_WRITE` (nehmen, was gerade geht),
+`LM_STAT` (Statusbyte wie am Port 379h) und `LM_CLOSE` (Auftrag zu Ende,
+Gesammeltes hinaus). Gewartet wird nur im Kernel, mit denselben Fristen
+wie am Parallelanschluss. Reihenfolge je LPTn: Netzdrucker (`NET USE`),
+fest gewünschter Treiber, Parallelanschluss, sonstiger Treiber. DOS-Boxen
+bekommen für solche Drucker einen Port im BIOS-Datenbereich, INT 17h geht
+damit wie sonst. Erster Abnehmer und Vorlage `USBPRINT.SYS`. Was gedruckt
+wird, macht weiter die Druck-DDI (`*.PDR`).
+
 **USB – USB-DDI 1.0 (festgeschrieben 21.12.2026).** Aufgeteilt wie bei
 OS/2: Host-Treiber je Controller (`UHCI.SYS`, `OHCI.SYS`, `EHCI.SYS`),
 der USB-Kern `USBD.SYS` (Anmelden, Hubs, Zuteilung) und Klassentreiber
@@ -546,6 +564,10 @@ Seriell-DDI (23.12.2026): `include/comddi.h`, `kernel/comreg.c`
 (286-Code), Weichen in kernel.c
 (`dev_name`, `dev_open`, `com_io`, `FAPI_COMCTL`, `devhlp_dispatch`),
 MODE, `gui/u16x.c` `NCOMM`. `USBSER.SYS` nur mit dem USB-Rückport.
+
+Drucker-DDI (28.12.2026): `include/lptddi.h`, `kernel/lptreg.c`
+(286-Code), Weichen in kernel.c (`dev_open`, `lpt_write`, `of_release`,
+`FAPI_COMCTL`, `devhlp_dispatch`); `USBPRINT.SYS` nur mit dem USB-Rückport.
 
 `DRV_INFO`: `include/drv.h`, `drivers/drvinfo.h`, die neun
 Plattentreiber, `kernel/apm.c` (`drv_info_load`/`drv_info_user`),

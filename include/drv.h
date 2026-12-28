@@ -253,7 +253,7 @@ struct drv_req {
                                        aus der Interruptroutine           */
 #define DHV_KERNEL      0
 #define DHV_DDI         1
-#define DRV_VERSION     0x0107      /* dieser Kopfdatei: Haupt << 8 | Neben.
+#define DRV_VERSION     0x0108      /* dieser Kopfdatei: Haupt << 8 | Neben.
                                        Neben steigt mit jedem neuen DRV_*,
                                        DH_* oder Feld, Haupt nur bei einem
                                        Bruch (docs/DDI.md)                */
@@ -464,6 +464,7 @@ struct drv_info {
 #define DRVC_AUDIO      4
 #define DRVC_INPUT      5
 #define DRVC_SERIAL     6           /* serielle Anschluesse (6.7)         */
+#define DRVC_PRINTER    7           /* Drucker (6.9)                      */
 #define DRVB_OTHER      0
 #define DRVB_ISA        1
 #define DRVB_PCI        2           /* auch VirtIO                      */

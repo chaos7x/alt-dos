@@ -722,9 +722,10 @@ Weiterarbeit der 286-Linie an 5.8 (freigegeben: `5.0` bis `5.7`).
   (`IFS=EXFAT.IFS`). Seit 6.7 (21.12.2026) aufgeteilt wie bei OS/2:
   `USBD.SYS` (USB-Kern, Hubs), Host-Treiber `UHCI.SYS`, `OHCI.SYS`,
   `EHCI.SYS` (USB 2.0, langsame Geräte an den Begleiter), Klassentreiber
-  `USBSTOR.SYS` (Sticks), `USBHID.SYS` (USB-Tastatur und -Maus) und
+  `USBSTOR.SYS` (Sticks), `USBHID.SYS` (USB-Tastatur und -Maus),
   `USBSER.SYS` (USB-seriell-Adapter mit FTDI-Chip als COM5 aufwärts,
-  23.12.2026);
+  23.12.2026) und `USBPRINT.SYS` (USB-Drucker mit PCL oder PostScript als
+  LPT1–3, 6.9, 28.12.2026);
   Einzelheiten in `docs/USB.md` und `docs/TREIBER.md`
 - PC-Cards (17.12.2026, **ungetestet, nur nach Datenblatt** – kein
   Emulator hat einen PCMCIA-Controller): `BASEDEV=PCMCIA.SYS` vor
@@ -1222,6 +1223,14 @@ Weiterarbeit der 286-Linie an 5.8 (freigegeben: `5.0` bis `5.7`).
   SMBCLI als Druckauftrag an den Server. Ein Auftrag endet beim Schließen
   des Handles, bei DOS-Programmen (die LPTn offen halten) nach 15 s ohne
   Daten. `NET USE` zeigt die Umleitung, `NET USE LPT1 /D` hebt sie auf.
+- Netzwerkdrucker über TCP/IP (6.9, 28.12.2026, `LPR.EXE`, Diskette 7):
+  `NET USE LPT2: tcp://Rechner` (Port 9100, roh), `lpr://Rechner/Schlange`
+  (LPD, Port 515) oder `ipp://Rechner/ipp/print` (IPP, Port 631,
+  unverschlüsselt) leitet den Anschluss für alle Programme und DOS-Boxen
+  um, gemerkt wie jede andere Verbindung. Einzelne Dateien druckt `LPR
+  Ziel Datei …` (auch `LPR -S Rechner -P Schlange Datei`), `LPR -Q Ziel`
+  zeigt die Warteschlange. Der Drucker muss die Daten verstehen (PCL,
+  PostScript, Text). `docs/NETZWERK.md` „Netzwerkdrucker über TCP/IP“
 - `NET USE … /PERSISTENT:YES|NO` (6.3) merkt Verbindungen wie Windows für
   Workgroups/NT (Vorgabe ja, allein gesetzt nur die Vorgabe) in
   `\DOS\SYSTEM\NETUSE.LST` – ohne Kennwort, seit 6.6 von REGSRV in

@@ -430,6 +430,13 @@ void __far comx_drop(int d);
 int __far comx_ok(unsigned n);
 int __far comx_io(unsigned n, unsigned sel, unsigned off, unsigned len, int write);
 unsigned __far comx_ctl(unsigned n, unsigned sel, unsigned off, int set);
+/* lptreg.c (KTEXT5): LPT1-3 von Treibern (include/lptddi.h), n = 0..2 */
+unsigned __far lptx_reg(int d, unsigned dsel, unsigned bx, unsigned port);
+void __far lptx_drop(int d);
+int __far lptx_ok(unsigned n);
+int __far lptx_write(unsigned n, unsigned sel, unsigned off, unsigned len, int forever);
+void __far lptx_close(unsigned n);
+unsigned __far lptx_stat(unsigned n);
 unsigned __far comi_open(unsigned n);  /* COM1-4: comirq.c              */
 void __far comi_close(unsigned n);
 int __far comi_io(unsigned n, unsigned sel, unsigned off, unsigned len, int write);

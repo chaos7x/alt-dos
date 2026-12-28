@@ -802,7 +802,7 @@ static void p_dd(void)
         S(di.kind == 2 ? "Dateisystem" : !r ? (di.name[0] == 'V' ? "DOS-Box" : "System") : dd.cls == DRVC_DISK ? "Laufwerke" :
           dd.cls == DRVC_NET ? "Netzwerk" : dd.cls == DRVC_DISPLAY ? "Grafik" :
           dd.cls == DRVC_AUDIO ? "Klang" : dd.cls == DRVC_INPUT ? "Eingabe" :
-          dd.cls == DRVC_SERIAL ? "Anschl\xFCsse" : "System");
+          dd.cls == DRVC_SERIAL || dd.cls == DRVC_PRINTER ? "Anschl\xFCsse" : "System");
         T();
         if (r)
             O(dd.desc);

@@ -421,6 +421,9 @@ msgstr "Keyboard (USBHID.SYS)"
 msgid "Maus (USBHID.SYS)\000"
 msgstr "Mouse (USBHID.SYS)"
 
+msgid "Drucker (USBPRINT.SYS)"
+msgstr "Printer (USBPRINT.SYS)"
+
 msgid "Seriell-Adapter (USBSER.SYS)"
 msgstr "Serial adapter (USBSER.SYS)"
 

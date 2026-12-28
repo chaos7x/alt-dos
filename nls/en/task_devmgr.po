@@ -525,3 +525,6 @@ msgstr "HID mouse"
 
 msgid "Wechselplatte (kein Medium)"
 msgstr "Removable disk (no medium)"
+
+msgid "USB-Drucker"
+msgstr "USB printer"

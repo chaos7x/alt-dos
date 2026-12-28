@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# drivers/usbprint.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "  USB-Drucker "
+msgstr "  USB printer "
+
+msgid ": kein Papier\n"
+msgstr ": no paper\n"
+
+msgid ": Drucker meldet einen Fehler\n"
+msgstr ": printer reports an error\n"
+
+msgid "  USB-Drucker: LPT1 bis LPT3 sind belegt\n"
+msgstr "  USB printer: LPT1 to LPT3 are in use\n"
+
+msgid "  Der Drucker nennt weder PCL noch PostScript (GDI-Drucker?)\n"
+msgstr "  This printer offers neither PCL nor PostScript (GDI only?)\n"
+
+msgid "  USBPRINT.SYS: USBD.SYS fehlt (DEVICE=USBD.SYS davor)\n"
+msgstr "  USBPRINT.SYS: needs USBD.SYS (DEVICE=USBD.SYS first)\n"
+
+msgid "  USBPRINT.SYS: kein Speicher\n"
+msgstr "  USBPRINT.SYS: no memory\n"
+
+msgid "  USB-Drucker (USBPRINT.SYS) als LPT1 bis LPT3\n"
+msgstr "  USB printers (USBPRINT.SYS) as LPT1 to LPT3\n"
+
+msgid "USB-Drucker"
+msgstr "USB printer"

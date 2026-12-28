@@ -87,6 +87,9 @@ REM USB sticks and disks (FAT, exFAT with EXFAT.IFS), after the host driver
 REM USB keyboard and USB wheel mouse, after the host driver
 @treiber USBSER.SYS
 REM USB serial adapters (FTDI) as COM5 and up, after the host driver
+@treiber USBPRINT.SYS
+REM USB printers (PCL, PostScript) as LPT1-3, after the host driver: first
+REM name without a parallel port, /LPT1 (/LPT2, /LPT3) = exactly this one
 @treiber MGA.SYS
 REM Matrox Millennium/Mystique/II: 2D engine and pointer of the GUI,
 REM mode 1152x864. /R:75 = refresh rate in Hz (50-160)

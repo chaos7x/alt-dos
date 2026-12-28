@@ -1827,6 +1827,33 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   Box in einem Auftrag (Ende nach 15 s), DIR > PRN, NET USE /D. Erstes
   Codesegment danach 65.471 Byte (49 frei!).
 
+- **Netzwerkdrucker über TCP/IP** (6.9, Wunsch des Nutzers, 27.12.2026):
+  `NET USE LPTn: tcp://…|lpr://…|ipp://…` startet `LPR --serve LPTn: Ziel`
+  losgelöst; der Dienst meldet sich über denselben Platz `UFS_LPT` + n wie
+  SMBCLI, der Kernel blieb unverändert. Der Drucker darf beim Verbinden aus
+  sein, nur sein Name muss sich auflösen lassen. Ein Auftrag endet beim
+  Schließen bzw. nach 15 s ohne Daten (DOS-Programme); einzelne Zeichen
+  aus der Box werden gesammelt. **tcp** und **ipp** senden gleich weiter:
+  ist der Drucker aus, bekommt das Programm „nicht bereit“, PRINT versucht
+  es alle 5 s neu. **lpr** (RFC 1179) muss die Länge vorher nennen: der
+  Auftrag liegt bis zum Ende in `\DOS\SYSTEM\SPOOL\LPRn.TMP`, das Programm
+  ist sofort fertig, und der Dienst versucht es alle 15 s, bis er
+  angenommen ist – auch nach einem Neustart. Bei roh über 9100 gibt es keine
+  Bestätigung, erst LPD und IPP sagen, ob der Auftrag angenommen ist. IPP
+  ohne TLS und Anmeldung, mit `application/octet-stream` (der Drucker
+  erkennt die Sprache selbst). IPv6-Adressen in `[ ]`, nicht für ipp. Der
+  Dienst antwortet dem Kernel immer in unter 30 s (`TMO` in ufs.c), sonst
+  käme Gedrucktes doppelt. Kein mDNS, die Drucker im Netz sucht er nicht.
+  Dabei behoben: `NETUSE.LST` merkte sich Netzdrucker (auch
+  `\\Rechner\Drucker`) als „LPT:“ ohne Nummer, `NET USE /RESTORE` stellte
+  sie deshalb nie wieder her (auch in 6.8 und auf `5.x`).
+  Geprüft in QEMU (RTL8139) gegen nachgebildete Druckserver für alle drei
+  Wege: 60.000 Byte gleich mit LPR und COPY, PRINT, DOS-Box, falsche
+  Schlange, Server aus und wieder an (PRINT und lpr drucken nach, lpr auch
+  nach einem Neustart mit `NET USE /RESTORE`),
+  `/DELETE`. An einem echten Drucker noch nicht gelaufen. Reine
+  Programmlogik, deshalb nicht in 86Box.
+
 - TRACERT/ARP/ROUTE/WHOIS/CURL (Wunsch des Nutzers, 23.11.2026; Setup-
   Diskette 3): TRACERT über NET_PING mit ttl_out (Typ 11 = Router),
   PTR über dnsq.h (`DQ_MIN` lässt die Teile für DIG weg), ARP über neues

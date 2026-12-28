@@ -530,6 +530,7 @@ static void usb_lines(void)
         ap(v, u->cls == 9 ? "Hub" : u->cls == 8 ? "Massenspeicher (USBSTOR.SYS)" :
               u->cls == 3 && u->sub == 1 && u->proto == 1 ? "Tastatur (USBHID.SYS)" :
               u->cls == 3 && u->sub == 1 && u->proto == 2 ? "Maus (USBHID.SYS)\0" :
+              u->cls == 7 ? "Drucker (USBPRINT.SYS)" :
               u->owned ? "Seriell-Adapter (USBSER.SYS)" : "Ger\x84t");
         if (!u->owned)
             ap(v, ", ohne Treiber");

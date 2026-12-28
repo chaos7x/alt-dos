@@ -364,7 +364,8 @@ static unsigned char drv_cat(short k)
     case DRVC_DISPLAY: return C_DISP;
     case DRVC_AUDIO: return C_AUDIO;
     case DRVC_INPUT: return C_MOUSE;
-    case DRVC_SERIAL: return C_PORT;
+    case DRVC_SERIAL:
+    case DRVC_PRINTER: return C_PORT;
     }
     return x->bus == DRVB_PCI ? C_SYS : x->bus == DRVB_ISA ? C_PCM :
            C_NPNP;
@@ -386,7 +387,8 @@ static void usb_devs(void)
         if (DosDevIOCtl(&io))
             return;
         k = !u.owned ? -1 : find_drv(u.cls == 3 ? "USBHID.SYS" : u.cls == 8 ? "USBSTOR.SYS" :
-                                     u.cls == 9 ? "USBD.SYS" : "USBSER.SYS");
+                                     u.cls == 9 ? "USBD.SYS" :
+                                     u.cls == 7 ? "USBPRINT.SYS" : "USBSER.SYS");
         line[0] = 0;
         if (u.cls == 9)
             add(line, "USB-Hub");
@@ -396,6 +398,8 @@ static void usb_devs(void)
             add(line, "USB-Tastatur");
         else if (u.cls == 3 && u.sub == 1 && u.proto == 2)
             add(line, "USB-Maus ");  /* Leerzeichen: Platz fuer "USB mouse" */
+        else if (u.cls == 7)
+            add(line, "USB-Drucker");
         else if (k >= 0)
             add(line, "USB-Seriell-Adapter");
         else {

@@ -86,6 +86,15 @@ static void ask_pass(void)
     out("\r\n");
 }
 
+/* Netzwerkdrucker ueber TCP/IP (LPR.EXE): tcp://, lpr://, ipp:// */
+static int is_url(const char *s)
+{
+    unsigned k;
+    for (k = 0; s[k] && s[k] != ':'; k++)
+        ;
+    return k == 3 && s[4] == '/' && s[5] == '/' && s[6];
+}
+
 static void cat(char *d, const char *s, unsigned max)
 {
     unsigned n = slen(d);
@@ -273,7 +282,8 @@ static void lst_save(unsigned skip, const char *add)
     DosWrite(h, persist ? "PERSISTENT=YES\r\n" : "PERSISTENT=NO\r\n",
              persist ? 16 : 15);
     for (i = 0; (l = lst_line(i, &n)) != 0; i++)
-        if (n > 2 && ldrv(l) != skip) {
+        /* "LPT: ..." ohne Nummer schrieb NET bis 6.8, wertlos */
+        if (n > 2 && ldrv(l) != skip && ldrv(l) != 0xFFFF) {
             DosWrite(h, l, n);
             DosWrite(h, "\r\n", 2);
         }
@@ -320,9 +330,11 @@ static void list(void)
         drv_out(d);
         out(d >= UFS_LPT ? "     " : "       ");
         if (e) {
-            for (i = 3; i < k && e[i] != ' '; i++)
+            j = d >= UFS_LPT ? 6 : 3;   /* "LPT1: ", "X: "              */
+            for (i = j; i < k && e[i] != ' '; i++)
                 ;
-            DosWrite(STDOUT, e + 3, i - 3);
+            DosWrite(STDOUT, e + j, i - j);
+            j = d >= UFS_LPT ? d - UFS_LPT + 26 : d;
         } else
             out(rg.name);
         out("\r\n");
@@ -338,7 +350,7 @@ static void remember(unsigned drive)
     if (drive >= UFS_LPT) {
         ub[0] = 'L'; ub[1] = 'P'; ub[2] = 'T';
         ub[3] = (char)('1' + drive - UFS_LPT);
-        o = 2;
+        o = 3;
     } else
         ub[0] = (char)('A' + drive);
     ub[1 + o] = ':';
@@ -382,7 +394,9 @@ static const char *connect(unsigned drive)
         return drive >= UFS_LPT ? "Der Drucker ist schon umgeleitet." :
                                   "Das Laufwerk ist schon verbunden.";
     }
-    kerb = !user[0] && !havepw && !star && !unc_numeric() && have_tickets();
+    if (is_url(unc) && drive < UFS_LPT)
+        return "tcp:, lpr: und ipp: gibt es nur f\x81r LPT1 bis LPT3.";
+    kerb = !is_url(unc) && !user[0] && !havepw && !star && !unc_numeric() && have_tickets();
     if (star || (user[0] && !havepw))
         ask_pass();
 
@@ -409,6 +423,23 @@ static const char *connect(unsigned drive)
     DosClose(h);
     for (n = 0; n < sizeof(pass); n++)
         pass[n] = 0;
+
+    if (is_url(unc)) {                  /* Netzwerkdrucker: LPR.EXE       */
+        prog_path(cl, "LPR.EXE", sizeof(cl));
+        cat(cl, " --serve LPT", sizeof(cl));
+        n = slen(cl);
+        cl[n] = (char)('1' + drive - UFS_LPT);
+        cl[n + 1] = 0;
+        cat(cl, ": ", sizeof(cl));
+        cat(cl, unc, sizeof(cl));
+        cat(cl, " -E ", sizeof(cl));
+        cat(cl, pwf, sizeof(cl));
+        if (DosExecPgm(cl, EXEC_DETACH)) {
+            DosDelete(pwf);
+            return "LPR.EXE nicht gefunden (\\DOS, PATH).";
+        }
+        goto wait;
+    }
 
     /* SMBCLI losgeloest starten: Laufwerk von COMSPEC, \DOS\SMBCLI.EXE */
     prog_path(cl, "SMBCLI.EXE", sizeof(cl));
@@ -443,6 +474,7 @@ static const char *connect(unsigned drive)
         return "SMBCLI.EXE nicht gefunden (\\DOS, PATH).";
     }
 
+wait:
     /* warten: Laufwerk da (Datei leer) oder Meldung "!..." */
     for (t = 0; t < 600; t++) {
         DosSleep(100);
@@ -525,7 +557,7 @@ static void net_use(char *a)
             drive = ldrv(w);
             if (drive < 2 || (drive > 25 && drive < UFS_LPT))
                 fail("Ung\x81ltiges Laufwerk (C: bis Z:, LPT1 bis LPT3).");
-        } else if (w[0] == '\\' && w[1] == '\\')
+        } else if ((w[0] == '\\' && w[1] == '\\') || (!unc[0] && is_url(w)))
             scopy(unc, w, sizeof(unc));
         else if (w[0] == '/' && (up(w[1]) == 'D') && (!w[2] || same(w, "/DELETE")))
             del = 1;
@@ -699,7 +731,7 @@ static const char *const hlp[] = {
     "HELPMSG", "NET HELPMSG Nummer\r\n\r\nErkl\x84rt eine Windows- bzw. LAN-Manager-Fehlernummer (z. B. 53, 86, 2250).\r\n",
     "STATISTICS", "NET STATISTICS [WORKSTATION]\r\n\r\nZeigt die Z\x84hler der Netzkarten und die verbundenen Netzlaufwerke.\r\n",
     "TIME", "NET TIME [\\\\Rechner | /DOMAIN[:Name]] [/SET [/Y]]\r\n\r\nZeigt die Uhrzeit eines SMB-Servers (ohne Anmeldung) und stellt mit\r\n/SET die eigene Uhr danach. Ohne Rechner: der Anmeldeserver (LOGON).\r\nZeitzone aus TZ wie bei SNTP.\r\n",
-    "USE", "NET USE [X: [\\\\Rechner\\Freigabe [Kennwort|*] [/USER:[Dom\x84ne\\]Name]] | X: /DELETE]\r\n        [/PERSISTENT:YES|NO] [/NOSIGN]\r\nNET USE /RESTORE\r\n\r\nVerbindet Netzlaufwerke (SMB 2/3) und zeigt sie an. /NOSIGN: nur SMB 2.x,\r\nsigniert nur, wenn der Server es verlangt (schneller auf dem 286).\r\nStatt X: auch LPT1 bis LPT3: Drucker auf eine Druckfreigabe umleiten\r\n(Auftrag endet beim Schlie\xE1" "en, bei DOS-Programmen nach 15 s Ruhe).\r\n",
+    "USE", "NET USE [X: [\\\\Rechner\\Freigabe [Kennwort|*] [/USER:[Dom\x84ne\\]Name]] | X: /DELETE]\r\n        [/PERSISTENT:YES|NO] [/NOSIGN]\r\nNET USE /RESTORE\r\n\r\nVerbindet Netzlaufwerke (SMB 2/3) und zeigt sie an. /NOSIGN: nur SMB 2.x,\r\nsigniert nur, wenn der Server es verlangt (schneller auf dem 286).\r\nStatt X: auch LPT1 bis LPT3: Drucker auf eine Druckfreigabe umleiten\r\noder auf einen Netzwerkdrucker: tcp://Rechner (Port 9100),\r\nlpr://Rechner/Schlange, ipp://Rechner/ipp/print\r\n(Auftrag endet beim Schlie\xE1" "en, bei DOS-Programmen nach 15 s Ruhe).\r\n",
     "USER", "NET USER [Name] /DOMAIN\r\n\r\nListet die Benutzer der Dom\x84ne bzw. zeigt ein Konto (LDAP).\r\nAT-DOS hat keine lokalen Konten.\r\n",
     "VIEW", "NET VIEW \\\\Rechner [/ALL] [/USER:[Dom\x84ne\\]Name]\r\n\r\nListet die Freigaben eines Servers (mit /ALL auch die versteckten).\r\nAngemeldet wird mit Kerberos (LOGON/KINIT), mit /USER: per Kennwort,\r\nsonst als Gast.\r\n",
     0

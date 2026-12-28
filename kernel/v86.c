@@ -784,6 +784,14 @@ unsigned long __far v86_create(int t, unsigned kb)
     tk = rtc_ticks();
     scratch2_map(0x400, 0xFF);
     far_copy(SCRATCH, 0x400, SCRATCH2, 0, 0x100);
+    for (i = 0; i < 3; i++)                 /* USB- und Netzdrucker ohne  */
+        if (!*(unsigned __far *)MK_FP(SCRATCH, 0x408 + 2 * i) &&    /* Parallelanschluss: */
+            (ufs_lpt(i) || lptx_ok(i))) {   /* uebliche Adresse, VCOM.SYS */
+            *(unsigned __far *)MK_FP(SCRATCH, 0x408 + 2 * i) =      /* bildet sie nach  */
+                i == 0 ? 0x378 : i == 1 ? 0x278 : 0x3BC;
+            if (*(unsigned __far *)MK_FP(SCRATCH, 0x410) < 0xC000U)
+                *(unsigned __far *)MK_FP(SCRATCH, 0x410) += 0x4000;
+        }
     *(unsigned __far *)MK_FP(SCRATCH, 0x413) = kb;
     *(unsigned char __far *)MK_FP(SCRATCH, 0x449) = 3;
     *(unsigned __far *)MK_FP(SCRATCH, 0x44A) = COLS;
