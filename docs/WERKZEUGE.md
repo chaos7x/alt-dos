@@ -820,7 +820,15 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   in F000 und C000:0000–07FF den Namen (`rom_str`: „(C)“/„Copyright“ vor
   „BIOS“ vor dem längsten Text, mit Leerzeichen, ohne '%'). 386 und 486
   unterscheiden ginge nur mit 32-Bit-Befehlen – Anzeige „80386 oder neuer“.
-  `MSD /S` Bericht, sonst Vollbild mit Knöpfen.
+  `MSD /S` Bericht, sonst Vollbild mit Knöpfen. Seit 27.12.2026 (6.8,
+  Wunsch des Nutzers: „etwas aufhübschen“) aufgebaut wie das Vorbild,
+  eigener Code: Knöpfe aus halben Blöcken (DCh/DFh) mit Schatten, Bild im
+  logischen Puffer (`VioGetBuf`), Menüleiste wie in FM. Namen der
+  PCI-Geräte aus `apps/pcinames.h` (vorher „VGA, Copyright (C)“ aus dem
+  BIOS-Text). Hat MOUSE.SYS keine Belegung, aber USBHID.SYS eine Maus,
+  steht dort „USB“ statt „Anschluss unbekannt“. Auf Diskette 7 (vorher 5).
+  Geprüft in QEMU: deutsch, englisch, 25 und 50 Zeilen, PS/2- und
+  USB-Maus/-Tastatur, RTL8139 mit TCPIP, Bericht, DOS-Box.
   UNDELETE (in QEMU geprüft): Verteiler `task_undel.c` -> `UFAT X:
   /UNDELETE \Pfad\Muster [/LIST] [/ALL]` (`apps/ufat_undel.c`), ohne
   Löschschutz wie MS-DOS 5: Startcluster frei -> Startcluster + nächste

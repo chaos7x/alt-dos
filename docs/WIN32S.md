@@ -1461,6 +1461,14 @@ Mit W2 gibt es das erste vorzeigbare Ergebnis, mit W3 ist Win32s
 brauchbar. **W4 würde ich erst nach W3 entscheiden**, OLE ist der größte
 Einzelposten.
 
+## Visual Basic 4.0 (32 Bit): Prüfstein für 7.x
+
+Angeschaut 27.12.2026, nichts geändert. `SETUP.EXE` lehnt ab („not intended
+to be used with your version of Windows“), auch mit der Einstellung
+„Windows 95“ je Programm. Von Hand kopiert, fehlen `VB32.EXE` in OLEAUT32
+die Ordinalzahlen 160, 165 und 166. Die 16-Bit-Fassung läuft
+(`docs/GUI-WIN16.md` „Visual Basic 4.0“).
+
 ## Prüfsteine
 
 | Programm | Warum | Quelle |

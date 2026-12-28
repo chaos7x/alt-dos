@@ -208,7 +208,8 @@ Weiterarbeit der 286-Linie an 5.8 (freigegeben: `5.0` bis `5.7`).
   an Blue Zones und Stielen ausgerichtet, Kursiv/Fett nachgebildet);
   Programme aus Borland-Werkzeugen/Delphi 1 (iterierte Datensegmente,
   Code aus eigenen Blöcken über PrestoChangoSelector) – die freie Shell
-  Calmira II startet mit Taskleiste und Startmenü; GetWinFlags meldet
+  Calmira II startet mit Taskleiste und Startmenü; Delphi 1.0
+  selbst läuft samt Debugger und Datenbank (6.8); GetWinFlags meldet
   den erweiterten Modus mit der echten CPU (Paint Shop Pro 3.11 verlangt
   einen 386, WordPerfect 6.0 den erweiterten Modus); Fensterprozeduren
   der eingebauten Klassen lassen sich direkt aufrufen (WordPerfect 6.0); Ressourcen mit
@@ -1565,12 +1566,17 @@ Weiterarbeit der 286-Linie an 5.8 (freigegeben: `5.0` bis `5.7`).
   Dateien in Lücken weiter vorn schieben; je Datei erst kopieren, dann neue
   Kette, dann Verzeichniseintrag, dann alte Kette frei (Absturz kostet
   nichts); Verzeichnisse bleiben an ihrem Platz
-- `MSD [/S]` Systemdiagnose wie MSD von MS-DOS 6: Knöpfe mit Kurzangabe
-  (Computer, Speicher, Video, Betriebssystem, Maus, Laufwerke, LPT, COM,
-  IRQ-Status mit Besitzer, Treiber mit Ports/DMA; PCI-Geräte auf der
-  Computer-Seite), Einzelheiten im Fenster, Bedienung mit Buchstaben,
-  Pfeilen oder Maus; `/S` als Bericht auf die Standardausgabe; Prozessor
-  mit Namen, Familie und Modell aus CPUID (6.8)
+- `MSD [/S [Datei]]` Systemdiagnose wie MSD von MS-DOS 6, seit 27.12.2026
+  (6.8) auch im Aussehen: 14 Knöpfe mit Schatten und je zwei Zeilen
+  Kurzangabe (Computer, Speicher, Video, Netzwerk, Betriebssystem,
+  Maus/Tastatur, andere Geräte; Laufwerke, LPT, COM, Oberfläche,
+  IRQ-Status mit Besitzer, Programme, Treiber mit Ports/DMA), Einzelheiten
+  im rollenden Fenster, Menüleiste (Bericht speichern, AUTOEXEC.CMD und
+  CONFIG.SYS ansehen, MEM, DMESG, neu einlesen, Schwarzweiß mit F5);
+  Buchstaben, Pfeile, Maus mit Rad. Grafikkarte mit Namen (PCI-Kennung,
+  sonst Video-BIOS), Maus und Tastatur an USB mit `USBHID.SYS`, USB-Geräte
+  aus `USBD.SYS`; `/S` als Bericht auf die Standardausgabe oder in die
+  Datei; Prozessor mit Namen, Familie und Modell aus CPUID (6.8)
 - `TASKMAN [/L | /K Nummer|Name]` Taskmanager: zeigt Programme und
   DOS-Boxen (Sitzung, Zustand, Größe, Befehlszeile), Entf bzw. `/K`
   beendet einen Task samt allem, was er gestartet hat – z. B. eine
@@ -3193,8 +3199,8 @@ Platz auf Diskette 1 (17.12.2026, Entscheidung des Nutzers: das Kern-OS
 bleibt auf Diskette 1, Zusatzwerkzeuge wandern): die Netzprogramme
 (`PING`, `IPCONFIG`, `NETSTAT`, `WGET`, `FTP`, `SNTP`, `SMBCLI`) samt
 `TCPIP.SYS` sowie `FM`, `LESS`, `MSD`, `PLAY` und `MIXER` liegen auf
-Diskette 5; die Netzkartentreiber bleiben für die Erkennung auf
-Diskette 1. Danach 257 KB frei auf 1, 399 KB auf 5. Geprüft in QEMU:
+Diskette 5 (`MSD` seit 27.12.2026 auf Diskette 7); die Netzkartentreiber
+bleiben für die Erkennung auf Diskette 1. Danach 257 KB frei auf 1, 399 KB auf 5. Geprüft in QEMU:
 SETUP mit allen fünf Disketten auf eine leere FAT16-Platte (E1000 und
 TCPIP erkannt), Start von der Platte, `IPCONFIG` mit Adresse. Messung
 für später (Packen mit `lzh.c` brächte auf 1 rund 190 KB, über alle

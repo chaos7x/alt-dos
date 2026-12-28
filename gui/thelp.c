@@ -39,18 +39,28 @@ struct gentry {
 #define GT_TASK     4
 #define GT_MODULE   6
 
-WORD API GlobalHandleToSel(WORD h) { return h ? (h | 7) : 0; }
+/* Modul-Handle: Selektor der Moduldatenbank, wie unter Windows. Der Debugger
+   von Delphi 1.0 liest dort die Zahl der Segmente (27.12.2026) */
+WORD API GlobalHandleToSel(WORD h)
+{
+    if (IS_HMOD(h) && wm[h - HM1].used)
+        return w16_pmdb(h - HM1);
+    return h ? (h | 7) : 0;
+}
 
-/* Besitzer (Modul) eines Selektors: Segment eines Moduls oder Autodata */
+/* Besitzer (Modul) eines Selektors: Segment eines Moduls oder Autodata.
+   ow_seg: Nummer des Segments (GLOBALENTRY.wData), 0 = keines */
+static WORD __far ow_seg;
 static WORD owner_of(WORD sel, WORD FAR *type)
 {
     short m;
     WORD s;
     *type = GT_DATA;
+    ow_seg = 0;
     for (m = 0; m < NMOD; m++) {
         if (!wm[m].used || !wm[m].seg_sel)
             continue;
-        if ((wm[m].seg_sel | 7) == sel) {
+        if ((wm[m].seg_sel | 7) == sel || (wm[m].pmdb | 7) == sel) {
             *type = GT_MODULE;
             return m + HM1;
         }
@@ -58,11 +68,12 @@ static WORD owner_of(WORD sel, WORD FAR *type)
             if ((wm[m].seg[s].sel | 7) == sel) {
                 *type = s + 1 == wm[m].autodata ? GT_DGROUP :
                         (lar_t(sel) & 0x0800) ? GT_CODE : GT_DATA;
+                ow_seg = s + 1;
                 return m + HM1;
             }
     }
     for (m = 0; m < NWT; m++)
-        if (wt[m].used && (wt[m].psp | 7) == sel) {
+        if (wt[m].used && ((wt[m].psp | 7) == sel || (tdb_sel[m] | 7) == sel)) {
             *type = GT_TASK;
             return wt[m].hmod;
         }
@@ -86,8 +97,8 @@ static BOOL fill(struct gentry FAR *e, WORD sel)
     e->plock = 0;
     e->flags = 0;
     e->heap = 0;
-    e->data = 0;
     e->owner = owner_of(sel, (WORD FAR *)&e->type);
+    e->data = ow_seg;
     if (e->type == GT_DGROUP && *(WORD FAR *)MKFP(sel, 6) &&
         e->bsize > 16)
         e->heap = 1;
@@ -124,7 +135,9 @@ BOOL API GlobalEntryHandle(struct gentry FAR *e, WORD h)
 {
     if (!e || e->size < sizeof(*e) || !h)
         return 0;
-    if (!fill(e, h | 7))
+    if (IS_HMOD(h) && wm[h - HM1].used)         /* Moduldatenbank        */
+        h = w16_pmdb(h - HM1);
+    if (!h || !fill(e, h | 7))
         return 0;
     e->next = (h >> 3) + 1;
     return 1;
@@ -285,8 +298,8 @@ static BOOL tfill(struct tentry FAR *e, WORD t)
 {
     for (; t < NWT; t++)
         if (wt[t].used && wt[t].state != WT_DEAD && !wt_main[t]) {
-            e->h = t + 1;
-            e->parent = tparent[t];
+            e->h = th_out(t + 1);
+            e->parent = th_out(tparent[t]);
             e->inst = wt[t].hinst;
             e->mod = wt[t].hmod;
             e->ss = wt[t].ss;
@@ -295,7 +308,7 @@ static BOOL tfill(struct tentry FAR *e, WORD t)
             e->smin = 0;
             e->sbot = 0;
             e->events = wt[t].qh != wt[t].qt;
-            e->queue = t + 1;
+            e->queue = e->h;
             fstrncpy(e->name, wt[t].name, sizeof(e->name));
             e->psp = 0x100;
             e->next = t + 1;
@@ -331,11 +344,58 @@ BOOL API ClassNext(struct centry FAR *e)
 BOOL API TaskFirst(struct tentry FAR *e) { return e && tfill(e, 0); }
 BOOL API TaskNext(struct tentry FAR *e) { return e && tfill(e, e->next); }
 
-/* Stapelablauf gibt es nicht (keine BP-Ketten ueber Tasks) */
+/* Stapelablauf (STACKTRACEENTRY), gemessen unter Windows 3.11 (R_KRNL
+   TOOLHELP.Stapel): die erste Stelle immer, auch ohne Rahmen; danach die
+   BP-Kette aufwaerts bis BP = 0. Bit 0 im gesicherten BP (inc bp) wird nur
+   abgeschnitten, fern gilt, wenn ueber IP ein Codeselektor liegt. wFlags
+   setzt erst StackTraceNext. Fuer eine wartende Task gibt es weiter
+   nichts: ihr Stapel endet im Code der Oberflaeche. */
+struct kette {
+    DWORD size;
+    WORD  task, ss, bp, cs, ip, mod, seg, flags;
+};
+static void sk_cs(struct kette FAR *e, WORD cs, WORD ip)
+{
+    WORD ty;
+    e->cs = cs;
+    e->ip = ip;
+    e->mod = owner_of(cs | 7, (WORD FAR *)&ty);
+    e->seg = ow_seg;
+}
 BOOL API StackTraceFirst(BYTE FAR *e, WORD t) { (void)e; (void)t; return 0; }
-BOOL API StackTraceCSIPFirst(BYTE FAR *e, WORD ss, WORD cs, WORD ip, WORD bp)
-{ (void)e; (void)ss; (void)cs; (void)ip; (void)bp; return 0; }
-BOOL API StackTraceNext(BYTE FAR *e) { (void)e; return 0; }
+BOOL API StackTraceCSIPFirst(struct kette FAR *e, WORD ss, WORD cs, WORD ip, WORD bp)
+{
+    if (!e || e->size < sizeof(*e))
+        return 0;
+    e->task = th_out((WORD)(cur_task + 1));
+    e->ss = ss;
+    e->bp = bp;
+    sk_cs(e, cs, ip);
+    return 1;
+}
+BOOL API StackTraceNext(struct kette FAR *e)
+{
+    WORD FAR *f;
+    WORD lim, bp;
+    if (!e || e->size < sizeof(*e) || !e->bp || !(lar_t(e->ss) & 0x8000))
+        return 0;
+    lim = lsl_(e->ss);
+    if (lim < 5 || e->bp > lim - 5)
+        return 0;
+    f = MKFP(e->ss, e->bp);
+    bp = f[0] & ~1u;
+    if (bp <= e->bp)
+        return 0;
+    if ((lar_t(f[2]) & 0x9800) == 0x9800 && f[1] <= lsl_(f[2])) {
+        e->flags = 0;                           /* FRAME_FAR             */
+        sk_cs(e, f[2], f[1]);
+    } else {
+        e->flags = 1;                           /* FRAME_NEAR            */
+        sk_cs(e, e->cs, f[1]);
+    }
+    e->bp = bp;
+    return 1;
+}
 
 /* SYSHEAPINFO: freier Anteil von USER/GDI */
 BOOL API SystemHeapInfo(BYTE FAR *si)
@@ -386,7 +446,7 @@ BOOL API NotifyRegister(WORD t, DWORD cb, WORD fl)
 {
     short i, f = -1;
     (void)fl;
-    if (!t)
+    if (!(t = th_in(t)))
         t = cur_task + 1;
     if (!cb || !t)
         return 0;
@@ -406,7 +466,7 @@ BOOL API NotifyRegister(WORD t, DWORD cb, WORD fl)
 BOOL API NotifyUnRegister(WORD t)
 {
     short i;
-    if (!t)
+    if (!(t = th_in(t)))
         t = cur_task + 1;
     for (i = 0; i < NNFY; i++)
         if (nfy[i].task == t) {
@@ -476,6 +536,7 @@ void th_wake(WORD t)
 }
 static struct wtask *th_other(WORD t)
 {
+    t = th_in(t);
     if (!t || t > NWT || !wt[t - 1].used || (int)t - 1 == cur_task ||
         wt[t - 1].state == WT_DEAD)
         return 0;
@@ -510,8 +571,8 @@ BOOL API TaskSwitch(WORD t, DWORD csip)
         return 0;
     TaskSetCSIP(t, HIWORD(csip), LOWORD(csip));
     q->waiting = 0;
-    th_wake(t);
-    th_halt[me] = (BYTE)t;
+    th_wake(task_nr(t));
+    th_halt[me] = (BYTE)task_nr(t);
     do {
         wt[me].waiting = 1;             /* keine Rechenzeit im Halt      */
         task_yield_to_main();
@@ -531,7 +592,7 @@ static WORD __far ir_task[NIRCB];
 BOOL API InterruptUnRegister(WORD t)
 {
     short i;
-    if (!t)
+    if (!(t = th_in(t)))
         t = cur_task + 1;
     for (i = 0; i < NIRCB; i++)
         if (ir_cb[i] && ir_task[i] == t) {
@@ -543,7 +604,7 @@ BOOL API InterruptUnRegister(WORD t)
 BOOL API InterruptRegister(WORD t, DWORD cb)
 {
     short i;
-    if (!t)
+    if (!(t = th_in(t)))
         t = cur_task + 1;
     if (!cb || !t)
         return 0;
@@ -574,6 +635,50 @@ void th_drop_sel(WORD sel)
 void th_set_parent(int t, int p) { tparent[t] = (BYTE)(p + 1); }
 WORD th_parent(int t) { return tparent[t]; }
 
+/* Task + 1 (NWT + 1 = keine Task, s. GetCurrentTask) -> HTASK: Selektor
+   eines Abbilds der Task-Tabelle (TDB) von Windows 3.1; Abstaende auf
+   Windows 3.11 gemessen (R_KRNL "Tdb"), Zeiger auf Schlange und Eltern nach
+   Wine. COMPOBJ.DLL aus OLE 2.02 liest darin, sobald zwei Programme sie
+   benutzen (Visual Basic 4.0: REGOCX16 im Setup). Kleine Zahlen als Handle
+   gehen nicht: 1 bis 3 sind Nullselektoren, und die CPU macht daraus bei
+   jeder Rueckkehr aus dem Kernel 0 (nur Bochs zeigte das, QEMU liest dann
+   ab Adresse 0) */
+WORD th_out(WORD n)
+{
+    WORD FAR *d;
+    WORD t = n - 1, i;
+    if (!n || t > NWT || (t < NWT && !wt[t].used))
+        return 0;
+    if (!tdb_sel[t] && (tdb_sel[t] = seg_new(0x200)) == 0)
+        return n;
+    d = MKFP(tdb_sel[t], 0);
+    d[0xFA / 2] = 0x4454;                       /* "TD"                   */
+    if (t == NWT)
+        return tdb_sel[t];
+    for (i = t + 1; i < NWT && !(wt[i].used && tdb_sel[i]); i++)
+        ;
+    d[0] = i < NWT ? tdb_sel[i] : 0;            /* naechste Task          */
+    d[0x02 / 2] = wt[t].sp;
+    d[0x04 / 2] = wt[t].ss;
+    d[0x62 / 2] = wt[t].dta_o;
+    d[0x64 / 2] = wt[t].dta_s;
+    if (d[0x60 / 2] == wt[t].psp && d[0x1C / 2] == wt[t].hinst && d[0x1E / 2] == wt[t].hmod)
+        return tdb_sel[t];                      /* dieselbe Task          */
+    d[0x1A / 2] = wt[t].hmod ? wm[wt[t].hmod - HM1].expver : 0x30A;
+    d[0x1C / 2] = wt[t].hinst;
+    d[0x1E / 2] = wt[t].hmod;
+    d[0x20 / 2] = tdb_sel[t];                   /* Schlange = Task        */
+    d[0x22 / 2] = tparent[t] && tparent[t] <= NWT ? tdb_sel[tparent[t] - 1] : 0;
+    d[0x60 / 2] = wt[t].psp;
+    fmemset(d + 0xF2 / 2, 0, 8);
+    for (i = 0; i < 8 && wt[t].name[i]; i++)
+        ((char FAR *)d)[0xF2 + i] = wt[t].name[i];
+    if (wt[t].psp)
+        fmemcpy(d + 0x100 / 2, MKFP(wt[t].psp, 0), 0x100);
+    return tdb_sel[t];
+}
+WORD API GetWindowTask(HWND h) { return th_out(win_task(h)); }
+
 /* Task weg: ihre Anmeldung auch */
 void th_drop_task(int t)
 {
@@ -592,7 +697,7 @@ void th_drop_task(int t)
 /* TerminateApp: Task beenden (0 = die eigene) */
 void API TerminateApp(WORD h, WORD fl)
 {
-    int t = h ? h - 1 : cur_task;
+    int t = h ? th_in(h) - 1 : cur_task;
     (void)fl;
     if (t < 0 || t >= NWT || !wt[t].used)
         return;

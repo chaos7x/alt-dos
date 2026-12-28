@@ -4850,6 +4850,11 @@ static const unsigned dp_fixseg[] = {
     0x0000, 0x0040, 0xA000, 0xB000, 0xB800, 0xC000, 0xD000, 0xE000, 0xF000
 };
 
+/* DPMI 0.9: die ersten 16 Deskriptoren gehoeren den Programmen, die einen
+   bestimmten Platz brauchen (000Dh) - DOSXNT von Visual C++ 1.5 (Phar Lap
+   TNT) will feste Selektoren, sonst "err 10093". Wir vergeben sie nie */
+#define LDT_RES  16
+
 static int ldt_alloc(int t, unsigned n)
 {
     unsigned i, k, lim = LDTN(t), first = 0xFFFF;
@@ -4859,7 +4864,7 @@ static int ldt_alloc(int t, unsigned n)
         bm = (unsigned char __far *)MK_FP(SCRATCH2, 0);
     } else
         bm = (unsigned char __far *)dp_lmap[t];
-    for (i = lm_hint[t] ? lm_hint[t] : 1; i + n <= lim; ) {
+    for (i = lm_hint[t] > LDT_RES ? lm_hint[t] : LDT_RES; i + n <= lim; ) {
         if (!(i & 7) && bm[i >> 3] == 0xFF) {
             i += 8;
             continue;
@@ -5970,6 +5975,14 @@ static unsigned dp31(struct v86_frame *f, int t)
         }
         return 0;
     }
+    case 0x000D:                                /* bestimmten anlegen    */
+        if (!(BX & 4) || IDX(BX) >= LDT_RES)
+            DERR(0x8022);
+        if (lm_get(t, IDX(BX)))
+            DERR(0x8011);
+        lm_set(t, IDX(BX), 1);
+        ldesc(t, IDX(BX), 0, 0, 0xF2, 0);
+        return 0;
     case 0x0100: case 0x0101:                   /* DOS-Speicher          */
         k = AX;
         if (k == 0x101 && (!sel_ok(t, DX) || !DX))

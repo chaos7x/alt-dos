@@ -102,20 +102,21 @@ Begründung in `tests/win16/abweich.txt`.
 
 | Messreihe | Inhalt | gleich | frei/gewollt | ungeklärt |
 |---|---|---:|---:|---:|
-| R_KRNL | Atome, Speicher, Profile, Dateien, Module, TOOLHELP | 210 | 3 | 0 |
+| R_KRNL | Atome, Speicher, Profile, Dateien, Module, TOOLHELP | 250 | 2 | 0 |
 | R_USER | Fenster, Klassen, Tastatur, Menüs, Symbole | 335 | 9 | 0 |
-| R_MSG | Nachrichtenfolgen (Fokus, Capture, MDI, Fensterlage) | 309 | 24 | 0 |
+| R_MSG | Nachrichtenfolgen (Fokus, Capture, MDI, Fensterlage) | 356 | 26 | 0 |
 | R_CTL | Standardsteuerelemente | 519 | 33 | 0 |
 | R_DLG | Dialog-Manager | 190 | 1 | 0 |
-| R_GDI | Zeichnen pixelgenau | 3.059 | 8 | 0 |
-| R_TXT | Text und Schriften | 594 | 0 | 0 |
+| R_GDI | Zeichnen pixelgenau | 3.060 | 8 | 0 |
+| R_TXT | Text und Schriften | 596 | 12 | 0 |
 | R_MF | Metadateien | 312 | 1 | 0 |
 | R_PRN | Drucker-DCs | 129 | 3 | 0 |
 | R_PAL | Paletten (16 Farben) | 144 | 1 | 0 |
 | R_IPC | Zwischenablage, Haken, DDE, DDEML, Registrierung | 212 | 1 | 0 |
 | R_DISP | OLE-Automatisierung | 1.446 | 8 | 0 |
 | R_GAP | Restliche Lücken (mit Arial, 27.12.2026) | 353 | 22 | 0 |
-| **Summe** | | **7.812** | **114** | **0** |
+| R_LIB | Startcode und Ende von DLLs (LibEntry, WEP) | 21 | 0 | 0 |
+| **Summe** | | **7.923** | **127** | **0** |
 
 Die letzten 20 ungeklärten Werte (Ellipsen mit breitem Stift) sind seit
 24.12.2026 erledigt (Abschnitte „Ringe“ und „Bögen“ unter „Stand Stufe 4“).
@@ -1997,6 +1998,20 @@ und `USER.NcAct.*` (lParam von WM_NCACTIVATE); R_CTL
 (Bestandsschriften, Breiten gewollt anders, `abweich.txt`). Ursachen in
 `docs/GUI-WIN16.md` „StarOffice 4.0 und WordPerfect 6.0“.
 
+### Funde aus Visual Basic 4.0 (27.12.2026, 6.8)
+
+Neue Fälle, Sollwerte aus Windows 3.11: R_KRNL `KERNEL.Tdb.*` (Task-Handle
+als Selektor der TDB), `GetModuleHandle` für OLE2/COMPOBJ und `File.64K.*`
+(Lesen über die Selektorgrenze); R_MSG `USER.Vb.*` (Kombinationsfeld,
+WM_SYSCHAR ohne Menü, SetMenu); R_GDI `BmBits.neu.Punkte`. Gewollt anders:
+WM_SIZE nach `SetMenu` an ein nie gezeigtes Fenster (`abweich.txt`).
+Ursachen in `docs/GUI-WIN16.md` „Visual Basic 4.0“.
+
+Die Reihe läuft auch in Bochs (Paket der Distribution, Abbild als Platte,
+`w16ref.img` als Diskette). Das lohnt sich bei allem, was mit Selektoren
+arbeitet: QEMU liest über einen Nullselektor ab Adresse 0, Bochs meldet
+wie die echte CPU #GP.
+
 ## Lücken bis zur 6.8 (27.12.2026, Wunsch des Nutzers)
 
 Vorgehen: Importe der vorhandenen Programme (`w16cov.py --ne`) gegen die
@@ -2083,3 +2098,13 @@ Sollwert von Windows: der Objekt-Manager dort spricht OLE 1.
 - Sollwerte von Windows 3.1 (vorhandene Kopie: WfW 3.11 deutsch, s. o.).
 - Soll-Protokolle kommen ins Repo (`tests/win16/soll/`).
 - Begonnen wird mit Stufe 1 und 2.
+
+### Funde aus Delphi 1.0 (27.12.2026, 6.8)
+
+Neue Reihe `R_LIB` (mit `R_LIBX.EXE`, `R_LIBD.DLL`): Task, Stapel und
+Reihenfolge beim Startcode fest eingebundener und mit `LoadLibrary` geladener
+DLLs, auch wenn er scheitert. Neue Fälle: R_KRNL `TOOLHELP.HandleToSel.*`,
+`GlobalEntry*` und `Stapel.*` (die BP-Kette muss auf dem eigenen Stapel
+liegen, anderes lehnt Windows ab); R_MSG `USER.Taste.*` (Alt+Zeichen, F10,
+Alt allein in Fenstern mit und ohne Menü und im Kindfenster). Ursachen in
+`docs/GUI-WIN16.md` „Delphi 1.0“.

@@ -251,6 +251,25 @@ static void t_file(void)
     lg_num("_lread.eof", _lread(f, b, 4));
     lg_num("_lwrite.ro", _lwrite(f, "x", 1));
     _lclose(f);
+    {                                           /* ueber die 64-KB-Grenze */
+        HGLOBAL g = GlobalAlloc(GMEM_MOVEABLE | GMEM_ZEROINIT, 0x20000L);
+        BYTE FAR *q = (BYTE FAR *)GlobalLock(g);
+        BYTE FAR *q2 = (BYTE FAR *)MAKELP(HIWORD((DWORD)q) + 8, 0);
+        HFILE f2 = _lopen(fn, OF_READWRITE);
+        lg_num("64K.lesen", _lread(f2, (LPSTR)MAKELP(HIWORD((DWORD)q), 0xFFFA), 10));
+        lg_hex("64K.vor", *(DWORD FAR *)MAKELP(HIWORD((DWORD)q), 0xFFFA));
+        lg_hex("64K.nach", *(DWORD FAR *)q2);
+        q2[0] = 'Z';
+        _llseek(f2, 0, 0);
+        lg_num("64K.schreiben", _lwrite(f2, (LPSTR)MAKELP(HIWORD((DWORD)q), 0xFFFA), 10));
+        _llseek(f2, 4, 0);
+        n = _lread(f2, b, 6);
+        b[n > 0 ? n : 0] = 0;
+        lg_str("64K.datei", b);
+        _lclose(f2);
+        GlobalUnlock(g);
+        GlobalFree(g);
+    }
     lg_num("_lopen.fehlt", _lopen("Z:\\NIX\\NIX.DAT", OF_READ));
     f = OpenFile(fn, &of, OF_EXIST);
     lg_yes("OpenFile.exist", f != HFILE_ERROR);
@@ -543,6 +562,9 @@ static void t_mod(HINSTANCE hi)
     lg_yes("GetModuleHandle.KERNEL", k != 0);
     lg_yes("GetModuleHandle.kernel", GetModuleHandle("kernel") == k);
     lg_num("GetModuleHandle.fehlt", GetModuleHandle("R_NIXDA"));
+    /* OLE 2 ist noch nicht geladen (Setup von Visual Basic 4.0) */
+    lg_num("GetModuleHandle.OLE2", GetModuleHandle("OLE2"));
+    lg_num("GetModuleHandle.COMPOBJ", GetModuleHandle("COMPOBJ"));
     lg_yes("GetProcAddress.name", GetProcAddress(k, "GETVERSION") != 0);
     lg_yes("GetProcAddress.klein", GetProcAddress(k, "GetVersion") != 0);
     lg_yes("GetProcAddress.ord", GetProcAddress(k, MAKEINTRESOURCE(3)) ==
@@ -841,6 +863,134 @@ static void t_tool(HINSTANCE hi)
     FreeProcInstance(f);
 }
 
+/* HTASK ist unter Windows der Selektor der Task-Tabelle (TDB); COMPOBJ.DLL
+   liest darin. Erst laden und lesen, dann aus dem Speicher (LES) */
+static void t_tdb(HINSTANCE hi)
+{
+    static struct { WORD off, sel; } pt;
+    WORD t = (WORD)GetCurrentTask(), a = 0, d = 0, i;
+    BYTE FAR *p;
+    char n[9];
+    lg_group("KERNEL.Tdb");
+    _asm {
+        push es
+        mov ax, t
+        mov es, ax
+        mov ax, es:[0FAh]
+        mov a, ax
+        pop es
+    }
+    lg_hex("Kennung", a);
+    pt.sel = t;
+    _asm {
+        push es
+        push bx
+        les bx, dword ptr pt
+        mov ax, es:[bx + 60h]
+        mov d, ax
+        pop bx
+        pop es
+    }
+    lg_yes("PDB", d == GetCurrentPDB());
+    p = (BYTE FAR *)MAKELP(t, 0);
+    a = *(WORD FAR *)(p + 0x1C);
+    lg_yes("Instanz", (a | 1) == ((WORD)hi | 1));
+    a = *(WORD FAR *)(p + 0x1E);
+    lg_yes("Modul", a == (WORD)GetModuleHandle("R_KRNL"));
+    lg_hex("Version", *(WORD FAR *)(p + 0x1A));
+    for (i = 0; i < 8; i++)
+        n[i] = p[0xF2 + i];
+    n[8] = 0;
+    lg_str("Name", n);
+    lg_hex("PSP", *(WORD FAR *)(p + 0x100));
+}
+
+/* Was ein Debugger fragt (Delphi 1.0): Art und Nummer eines Segments, Zahl
+   der Segmente in der Moduldatenbank, Stapelablauf. Die Kette liegt in
+   sk_st, die Ruecksprungstellen dahinter in sk_co: nah 0013h, fern 0025h,
+   0035h ohne CALL davor */
+static WORD NEAR *sk_st;                 /* auf dem Stapel: anderes lehnt TOOLHELP ab */
+static BYTE sk_co[64];
+static void sk_fr(int i, int next, int odd, WORD ip, WORD cs)
+{
+    sk_st[i] = next < 0 ? 0 : (WORD)(void NEAR *)&sk_st[next] | odd;
+    sk_st[i + 1] = ip;
+    sk_st[i + 2] = cs;
+}
+static void sk_lauf(LPCSTR k, WORD cs, WORD ip, int bp)
+{
+    static STACKTRACEENTRY e;
+    static char t[200], x[40];
+    int n = 0, r;
+    WORD co = (WORD)(void NEAR *)sk_co, st = (WORD)(void NEAR *)sk_st;
+    e.dwSize = sizeof(e);
+    t[0] = 0;
+    r = StackTraceCSIPFirst(&e, SELECTOROF((LPSTR)sk_co), cs, ip,
+                            bp < 0 ? 0 : (WORD)(void NEAR *)&sk_st[bp]);
+    while (r && n++ < 6) {
+        wsprintf(x, "%c%d:%x/%d f%d m%d s%d ", e.wCS == cs ? '=' : '?',
+                 e.wBP ? (int)(e.wBP - st) / 2 : -1,
+                 e.wIP >= co && e.wIP < co + 64 ? e.wIP - co : 0xFFF,
+                 e.wBP & 1, e.wFlags, e.hModule == GetModuleHandle("R_KRNL"),
+                 e.wSegment);
+        lstrcat(t, x);
+        r = StackTraceNext(&e);
+    }
+    lg_str(k, t);
+}
+static void t_dbg(void)
+{
+    static GLOBALENTRY g;
+    HMODULE h = GetModuleHandle("R_KRNL");
+    WORD cs = HIWORD((DWORD)(FARPROC)t_dbg), ds = SELECTOROF((LPSTR)sk_co), w = 0;
+    WORD al = AllocDStoCSAlias(ds), co = (WORD)(void NEAR *)sk_co, s, st[64];
+    sk_st = (WORD NEAR *)st;
+    lg_group("TOOLHELP");
+    s = GlobalHandleToSel(h);
+    lg_num("HandleToSel.Modul", MemoryRead(s, 0, &w, 2));
+    lg_hex("HandleToSel.Kennung", w);
+    MemoryRead(s, 0x1C, &w, 2);
+    lg_num("HandleToSel.Segmente", w);
+    g.dwSize = sizeof(g);
+    lg_yes("GlobalEntryHandle.CS", GlobalEntryHandle(&g, (HGLOBAL)GlobalHandle(cs)));
+    lg_num("GlobalEntryHandle.CS.Art", g.wType);
+    lg_num("GlobalEntryHandle.CS.Nummer", g.wData);
+    lg_yes("GlobalEntryHandle.CS.Besitzer", g.hOwner == h);
+    lg_yes("GlobalEntryHandle.CS.Selektor", GlobalEntryHandle(&g, (HGLOBAL)cs) && g.wData == 1);
+    lg_yes("GlobalEntryHandle.DS", GlobalEntryHandle(&g, (HGLOBAL)GlobalHandle(ds)));
+    lg_num("GlobalEntryHandle.DS.Art", g.wType);
+    lg_num("GlobalEntryHandle.DS.Nummer", g.wData);
+    lg_yes("GlobalEntryHandle.Modul", GlobalEntryHandle(&g, (HGLOBAL)h));
+    lg_num("GlobalEntryHandle.Modul.Art", g.wType);
+    lg_num("GlobalEntryHandle.Modul.Nummer", g.wData);
+    lg_yes("GlobalEntryModule.2", GlobalEntryModule(&g, h, 2));
+    lg_num("GlobalEntryModule.2.Nummer", g.wData);
+    sk_co[0x10] = 0xE8;                         /* CALL nah              */
+    sk_co[0x20] = 0x9A;                         /* CALL fern             */
+    sk_lauf("Stapel.ohneBP", al, co + 1, -1);
+    sk_fr(0, -1, 0, 0, 0);
+    sk_lauf("Stapel.Ende", al, co + 1, 0);
+    sk_fr(0, 8, 1, co + 0x25, al);
+    sk_fr(8, -1, 0, 0, 0);
+    sk_lauf("Stapel.fern.ungerade", al, co + 1, 0);
+    sk_fr(0, 8, 0, co + 0x25, al);
+    sk_lauf("Stapel.fern.gerade", al, co + 1, 0);
+    sk_fr(0, 8, 0, co + 0x13, 0x1234);
+    sk_lauf("Stapel.nah", al, co + 1, 0);
+    sk_fr(0, 8, 0, co + 0x35, al);
+    sk_lauf("Stapel.ohneCALL", al, co + 1, 0);
+    sk_fr(0, 8, 0, co + 0x13, al);
+    sk_fr(8, 16, 1, co + 0x25, al);
+    sk_fr(16, 24, 0, co + 0x25, al);
+    sk_fr(24, -1, 0, 0, 0);
+    sk_lauf("Stapel.gemischt", al, co + 1, 0);
+    sk_fr(0, 0, 0, co + 0x13, al);              /* Schleife              */
+    sk_lauf("Stapel.Schleife", al, co + 1, 0);
+    sk_fr(0, -1, 0, 0, 0);
+    sk_lauf("Stapel.Code", cs, 0x10, 0);
+    FreeSelector(al);
+}
+
 int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
 {
     lg_open(hi, "R_KRNL");
@@ -854,7 +1004,9 @@ int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
     t_misc();
     t_fpemu();
     t_bios();
+    t_tdb(hi);
     t_tool(hi);
+    t_dbg();
     lg_close();
     return 0;
 }

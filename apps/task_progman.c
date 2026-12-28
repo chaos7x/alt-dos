@@ -36,8 +36,9 @@
 #include "../include/athelp.h"
 #include "../include/guiproto.h"
 
-#define NGRP    8
-#define NITEM   24
+#define NGRP    20                      /* auch in gui/ddeprog.c         */
+#define NITEM   50                      /* wie Windows 3.1               */
+#define NPOOL   192                     /* Eintraege aller Gruppen       */
 #define CW      100                     /* Zelle eines Symbols            */
 #define CH      76                      /* Platz fuer drei Titelzeilen   */
 
@@ -75,14 +76,16 @@ struct item {
     HICON hi;
 };
 struct grp {
-    char  name[24];
+    char  name[40];
     HWND  h;
     short n, sel;
     short x, y, cx, cy, st;
     short sy;                           /* Bildlauf: Pixel nach unten     */
-    struct item it[NITEM];
+    BYTE  ix[NITEM];                    /* Eintraege: Plaetze in pool    */
 };
 static struct grp g[NGRP];
+static struct item pool[NPOOL];
+#define IT(gi, k) pool[g[gi].ix[k]]
 static short ng;
 static HWND hframe, hclient;
 static HBRUSH hsel;
@@ -93,7 +96,7 @@ static short chh = 13;                  /* Zeilenhoehe von hfnt           */
 static HMENU hwinmenu;
 static char windir[80];
 static const char INI[] = "ATPROG.INI";
-static char line[200], tmp[200];
+static char line[240], tmp[200];
 static BYTE tpl[1100];
 /* Optionen wie der Programm-Manager von Windows 3.1, [Settings] der INI:
    SaveSettings, AutoArrange, MinOnRun, Window (links oben rechts unten
@@ -290,7 +293,7 @@ static void save_grp(short gi)
     secname(sec, gi);
     GuiWriteProfile(INI, sec, 0, 0);            /* Abschnitt neu        */
     for (i = 0; i < p->n; i++) {
-        struct item *it = &p->it[i];
+        struct item *it = &IT(gi, i);
         num(key, i + 1);
         scpy(line, it->title, sizeof(line));
         scat(line, "|"); scat(line, it->cmd);
@@ -344,12 +347,33 @@ static void save_list(void)
     }
 }
 
+/* freier Platz fuer den naechsten Eintrag der Gruppe, 0 = voll; er gehoert
+   ihr erst, wenn der Rufer n erhoeht */
+static struct item *it_slot(short gi)
+{
+    static BYTE used[NPOOL];
+    short i, k;
+    if (g[gi].n >= NITEM)
+        return 0;
+    for (i = 0; i < NPOOL; i++)
+        used[i] = 0;
+    for (i = 0; i < ng; i++)
+        for (k = 0; k < g[i].n; k++)
+            used[g[i].ix[k]] = 1;
+    for (i = 0; i < NPOOL; i++)
+        if (!used[i]) {
+            g[gi].ix[g[gi].n] = (BYTE)i;
+            return &pool[i];
+        }
+    return 0;
+}
+
 static void add_item(short gi, const char *t, const char *c, const char *ic, short idx)
 {
-    struct item *it;
-    if (g[gi].n >= NITEM)
+    struct item *it = it_slot(gi);
+    if (!it)
         return;
-    it = &g[gi].it[g[gi].n++];
+    g[gi].n++;
     scpy(it->title, t, sizeof(it->title));
     scpy(it->cmd, c, sizeof(it->cmd));
     scpy(it->icon, ic, sizeof(it->icon));
@@ -390,9 +414,9 @@ static void def_item(short gi, const char *t, const char *c, const char *ic, sho
     if (gi < 0)
         return;
     for (k = 0; k < g[gi].n; k++)
-        if (same_cmd(g[gi].it[k].cmd, c))
+        if (same_cmd(IT(gi, k).cmd, c))
             return;
-    if (g[gi].n >= NITEM) {
+    if (!it_slot(gi)) {
         imp_full = 1;
         return;
     }
@@ -545,8 +569,11 @@ static void load(void)
         field(s, f, sizeof(f)); g[i].st = atoi_(f);
         secname(sec, i);
         g[i].n = 0;
+        ng++;
         for (k = 0; k < NITEM; k++) {
-            struct item *it = &g[i].it[k];
+            struct item *it = it_slot(i);
+            if (!it)
+                break;
             num(key, k + 1);
             if (!GuiGetProfile(INI, sec, key, "", line, sizeof(line)))
                 break;
@@ -565,7 +592,6 @@ static void load(void)
             it->hi = 0;
             g[i].n++;
         }
-        ng++;
     }
     if (!ng) {
         defaults();
@@ -654,6 +680,28 @@ static void grp_inval(short gi)
     GuiInvalidateRect(g[gi].h, 0, 1);
 }
 
+/* Arbeitsverzeichnis: das eingetragene, sonst wie der Programm-Manager von
+   Windows das des Programms, wenn die Befehlszeile einen Pfad nennt - das
+   Hauptsetup von Visual Basic 4.0 (Ausfuehren: D:\SETUP.EXE) ruft
+   SETUP\SETUP16.EXE relativ dazu auf (27.12.2026) */
+static const char *start_dir(struct item *it)
+{
+    static char d[80];
+    short k, e = -1;
+    if (it->dir[0])
+        return it->dir;
+    for (k = 0; it->cmd[k] && it->cmd[k] != ' ' && k < sizeof(d) - 1; k++) {
+        d[k] = it->cmd[k];
+        if (d[k] == '\\')
+            e = k;
+    }
+    if (e < 0)
+        return "";
+    if (!e || d[e - 1] == ':')                  /* Stamm: "\", "D:\"    */
+        e++;
+    d[e] = 0;
+    return d;
+}
 static void start(struct item *it)
 {
     WORD r;
@@ -684,7 +732,7 @@ static void start(struct item *it)
     } else
         scpy(line, it->cmd, sizeof(line));
     GuiSetCursor(GuiLoadCursor(IDC_WAIT));
-    r = GuiExecDir(line, it->minr ? SW_SHOWMINIMIZED : SW_SHOWNORMAL, it->dir);
+    r = GuiExecDir(line, it->minr ? SW_SHOWMINIMIZED : SW_SHOWNORMAL, start_dir(it));
     if (r == 31)                                /* Dokument, kein Programm */
         GuiMessageBox(hframe, "Diesem Dateityp ist keine Anwendung zugeordnet.\n"
                       "In \"Dateien\" legt Datei/Zuordnen eine fest.", it->cmd,
@@ -784,15 +832,15 @@ static void grp_paint(HWND h, short gi)
         c = 1;
     for (i = 0; i < p->n; i++) {
         cell_c(c, i, &t, p->sy);
-        if (!p->it[i].hi && t.bottom > 0 && t.top < r.bottom)
-            p->it[i].hi = icon_for(&p->it[i]);
+        if (!IT(gi, i).hi && t.bottom > 0 && t.top < r.bottom)
+            IT(gi, i).hi = icon_for(&IT(gi, i));
     }
     dc = GuiBeginPaint(h, &ps);
     if (hfnt)
         GuiSelectObjectB(dc, hfnt);
     GuiSetBkMode(dc, TRANSPARENT);
     for (i = 0; i < p->n; i++) {
-        struct item *it = &p->it[i];
+        struct item *it = &IT(gi, i);
         cell_c(c, i, &r, p->sy);
         if (r.right <= ps.rcPaint.left || r.left >= ps.rcPaint.right ||
             r.bottom <= ps.rcPaint.top || r.top >= ps.rcPaint.bottom)
@@ -869,7 +917,7 @@ static long grpproc(HWND h, WORD m, WORD wp, DWORD lp)
             inv_item(h, i);
         }
         if (m == WM_LBUTTONDBLCLK && i >= 0)
-            start(&g[gi].it[i]);
+            start(&IT(gi, i));
         break;
     case WM_CONTEXTMENU: {              /* Symbol bzw. freie Flaeche      */
         POINT p;
@@ -904,7 +952,7 @@ static long grpproc(HWND h, WORD m, WORD wp, DWORD lp)
         else if (wp == VK_HOME) s = 0;
         else if (wp == VK_END) s = n - 1;
         else if (wp == VK_RETURN) {
-            if (s >= 0) start(&g[gi].it[s]);
+            if (s >= 0) start(&IT(gi, s));
             return 0;
         } else if (wp == VK_DELETE) {
             GuiPostMessage(hframe, WM_COMMAND, ID_LOESCHEN, 0);
@@ -1469,8 +1517,8 @@ static void hk_all(void)
     GuiSetHotKey(hframe, 0xFFFF, 0);
     for (i = 0; i < ng; i++)
         for (k = 0; k < g[i].n; k++)
-            if (g[i].it[k].hot)
-                GuiSetHotKey(hframe, (WORD)(i * NITEM + k + 1), g[i].it[k].hot);
+            if (IT(i, k).hot)
+                GuiSetHotKey(hframe, (WORD)(i * NITEM + k + 1), IT(i, k).hot);
 }
 
 static short denied(void)
@@ -1518,7 +1566,7 @@ static void cmd_neu(void)
         GuiMessageBox(hframe, "Bitte zuerst eine Gruppe ausw\xE4hlen.", "Programme", MB_OK);
         return;
     }
-    if (g[gi].n >= NITEM) {
+    if (!it_slot(gi)) {
         GuiMessageBox(hframe, "Die Gruppe ist voll.", "Programme", MB_OK);
         return;
     }
@@ -1529,7 +1577,7 @@ static void cmd_neu(void)
     if (dlg_item("Neues Programm") != IDOK || !d2[0])
         return;
     add_item(gi, "", "", "", 0);
-    dlg_to(&g[gi].it[g[gi].n - 1]);
+    dlg_to(&IT(gi, g[gi].n - 1));
     g[gi].sel = g[gi].n - 1;
     save_grp(gi);
     grp_inval(gi);
@@ -1556,7 +1604,7 @@ static void cmd_eigen(void)
         }
         return;
     }
-    it = &g[gi].it[s];
+    it = &IT(gi, s);
     dlg_from(it);
     if (dlg_item("Programmeigenschaften") != IDOK || !d2[0] || r_edit >= 4)
         return;
@@ -1583,14 +1631,14 @@ static void cmd_loeschen(void)
     }
     if (s >= 0 && s < g[gi].n) {
         scpy(tmp, "Programm \"", sizeof(tmp));
-        scat(tmp, g[gi].it[s].title);
+        scat(tmp, IT(gi, s).title);
         scat(tmp, "\" l\xF6schen?");
         if (GuiMessageBox(hframe, tmp, "L\xF6schen", MB_YESNO | MB_ICONQUESTION) != IDYES)
             return;
-        if (g[gi].it[s].hi)
-            GuiDestroyIcon(g[gi].it[s].hi);
+        if (IT(gi, s).hi)
+            GuiDestroyIcon(IT(gi, s).hi);
         for (i = s; i < g[gi].n - 1; i++)
-            bcpy(&g[gi].it[i], &g[gi].it[i + 1], sizeof(struct item));
+            g[gi].ix[i] = g[gi].ix[i + 1];
         g[gi].n--;
         if (g[gi].sel >= g[gi].n)
             g[gi].sel = g[gi].n - 1;
@@ -1631,7 +1679,7 @@ static void cmd_movecopy(short copy)
     DlgBegin(&d, tpl, sizeof(tpl), WS_POPUP | WS_CAPTION | WS_SYSMENU, 50, 50, 220, 84,
              copy ? "Programm kopieren" : "Programm verschieben");
     scpy(tmp, copy ? "Programm kopieren: " : "Programm verschieben: ", sizeof(tmp));
-    scat(tmp, g[gi].it[s].title);
+    scat(tmp, IT(gi, s).title);
     DlgItem(&d, 8, 6, 204, 10, 0xFFFF, SS_LEFT, "STATIC", tmp);
     scpy(line, "Aus Gruppe: ", sizeof(line));
     scat(line, g[gi].name);
@@ -1649,21 +1697,21 @@ static void cmd_movecopy(short copy)
     dcomb = -1;
     if (to < 0 || to >= ng || (to == gi && !copy))
         return;
-    if (g[to].n >= NITEM) {
+    if (!it_slot(to)) {
         GuiMessageBox(hframe, "Die Gruppe ist voll.", "Programme", MB_OK);
         return;
     }
-    bcpy(&g[to].it[g[to].n], &g[gi].it[s], sizeof(struct item));
-    g[to].it[g[to].n].hi = 0;
+    bcpy(&IT(to, g[to].n), &IT(gi, s), sizeof(struct item));
+    IT(to, g[to].n).hi = 0;
     g[to].n++;
     save_grp(to);
     grp_inval(to);
     if (!copy) {
         short i;
-        if (g[gi].it[s].hi)
-            GuiDestroyIcon(g[gi].it[s].hi);
+        if (IT(gi, s).hi)
+            GuiDestroyIcon(IT(gi, s).hi);
         for (i = s; i < g[gi].n - 1; i++)
-            bcpy(&g[gi].it[i], &g[gi].it[i + 1], sizeof(struct item));
+            g[gi].ix[i] = g[gi].ix[i + 1];
         g[gi].n--;
         if (g[gi].sel >= g[gi].n)
             g[gi].sel = g[gi].n - 1;
@@ -1739,9 +1787,9 @@ static void reload(void)
     short i, k;
     for (i = 0; i < ng; i++) {
         for (k = 0; k < g[i].n; k++)
-            if (g[i].it[k].hi) {
-                GuiDestroyIcon(g[i].it[k].hi);
-                g[i].it[k].hi = 0;
+            if (IT(i, k).hi) {
+                GuiDestroyIcon(IT(i, k).hi);
+                IT(i, k).hi = 0;
             }
         if (g[i].h)
             GuiSendMessage(hclient, WM_MDIDESTROY, g[i].h, 0);
@@ -1900,12 +1948,15 @@ static short imp_grp(const char *path)
     }
     for (i = 0; i < 64; i++)
         map[i] = 0xFF;
-    for (i = 0; i < n && g[gi].n < NITEM; i++) {
+    for (i = 0; i < n; i++) {
         struct item *it;
         BYTE w[2];
         if (!grd(34 + 2 * i, w, 2) || !(off = gw16(w, 0)) || !grd(off, id, 24))
             continue;
-        it = &g[gi].it[g[gi].n];
+        if ((it = it_slot(gi)) == 0) {
+            imp_full = 1;
+            break;
+        }
         grd_str(gw16(id, 18), it->title, sizeof(it->title));
         grd_str(gw16(id, 20), it->cmd, sizeof(it->cmd));
         grd_str(gw16(id, 22), it->icon, sizeof(it->icon));
@@ -1920,7 +1971,7 @@ static short imp_grp(const char *path)
         it->hi = 0;
         if (!neu) {                             /* zusammenfuehren: gleiche */
             for (k = 0; k < (WORD)g[gi].n; k++)  /* Befehlszeile nicht doppelt */
-                if (same_cmd(g[gi].it[k].cmd, it->cmd))
+                if (same_cmd(IT(gi, k).cmd, it->cmd))
                     break;
             if (k < (WORD)g[gi].n)
                 continue;
@@ -1941,7 +1992,7 @@ static short imp_grp(const char *path)
         if (i == 0xFFFF || cb < 6)
             break;
         n = gw16(t, 2);
-        it = n < 64 && map[n] != 0xFF ? &g[gi].it[map[n]] : 0;
+        it = n < 64 && map[n] != 0xFF ? &IT(gi, map[n)] : 0;
         if (it && i == 0x8101)
             grd_str(off + 6, it->dir, sizeof(it->dir));
         else if (it && i == 0x8102 && cb >= 8 && grd(off + 6, t + 6, 2))
@@ -2029,7 +2080,7 @@ static void cmd_import(void)
     num(line + slen(line), imp_i);
     scat(line, " Programm(e).");
     if (ng >= NGRP)
-        scat(line, "\nWeitere Gruppen passen nicht (h\xF6" "chstens 8).");
+        scat(line, "\nWeitere Gruppen passen nicht (h\xF6" "chstens 20).");
     GuiMessageBox(hframe, line, "Programme", MB_OK | MB_ICONINFORMATION);
 }
 
@@ -2060,7 +2111,7 @@ static void cmd_stdgrp(void)
         num(line + slen(line), imp_i);
         scat(line, " Programm(e).");
         if (imp_full)
-            scat(line, "\nF\xFCr den Rest ist kein Platz (8 Gruppen zu 24 Programmen).");
+            scat(line, "\nF\xFCr den Rest ist kein Platz (20 Gruppen, 192 Programme).");
     }
     GuiMessageBox(hframe, line, "Programme", MB_OK | MB_ICONINFORMATION);
 }
@@ -2078,7 +2129,7 @@ static BYTE restr(const char *key)
 static void autostart(void)
 {
     short gi, k;
-    char nm[24];
+    char nm[40];
     GuiGetProfile(INI, "Settings", "Startup", "Autostart", nm, sizeof(nm));
     /* angelegt vielleicht unter einer anderen Sprache (LANG=) */
     if ((gi = find_grp(nm)) < 0 && (gi = find_grp("AUTOSTART")) < 0)
@@ -2088,7 +2139,7 @@ static void autostart(void)
     for (k = 0; k < g[gi].n; k++) {
         BYTE m = o_minrun;
         o_minrun = 0;                   /* Shell bleibt offen            */
-        start(&g[gi].it[k]);
+        start(&IT(gi, k));
         o_minrun = m;
     }
 }
@@ -2103,7 +2154,7 @@ static void hotkey(WORD id)
     char mn[9];
     if (!id || gi >= ng || k >= g[gi].n)
         return;
-    it = &g[gi].it[k];
+    it = &IT(gi, k);
     for (i = 0; it->cmd[i] && it->cmd[i] != ' '; i++)
         if (it->cmd[i] == '\\' || it->cmd[i] == ':')
             b = i + 1;
@@ -2145,7 +2196,7 @@ static long frameproc(HWND h, WORD m, WORD wp, DWORD lp)
         case ID_OEFFNEN:
             gi = active_grp();
             if (gi >= 0 && g[gi].sel >= 0 && g[gi].sel < g[gi].n)
-                start(&g[gi].it[g[gi].sel]);
+                start(&IT(gi, g[gi].sel));
             return 0;
         case ID_EIGEN: cmd_eigen(); return 0;
         case ID_LOESCHEN: cmd_loeschen(); return 0;

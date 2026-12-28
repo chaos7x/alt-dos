@@ -58,6 +58,9 @@ in `\DOS\SYSTEM\BOXCODE.BIN` und wird erst mit der ersten Box geladen,
 keine Funktion entfällt (27.12.2026, `docs/BOXCODE-BEDARF.md`).
 Der Dateimanager FM hat eine Menüleiste, und auf ext2/ext3 folgt AT-DOS Links
 und legt sie an (27.12.2026, `docs/WERKZEUGE.md`, `docs/EXT-SCHREIBEN.md`).
+Die Umgebungsvariable `DOSBOX` heißt jetzt `MDOS` und nennt nur noch den Ordner
+der DOS-Box (`X:\DOS\MDOS`; eigene Stapeldateien mit `%DOSBOX%` anpassen,
+27.12.2026, `docs/DOSBOX.md`).
 
 AT-DOS 6.7.1 freigegeben (Entscheidungen des Nutzers, 26.12.2026: „Ja, auch
 5.7.1“, Freigabe 27.12.2026): Zweig `6.7` = 6.7 plus Fehlerbehebungen von `main`, keine neuen
@@ -191,6 +194,36 @@ gibt er selbst):
   Mode). Dabei behoben: `LocalAlloc` ließ feste Blöcke bis zu zwei Byte
   kürzer als Windows 3.1, das Setup von C/C++ 7.0 blieb deshalb stehen
   (steckt auch in 6.7.1, Kandidat für 6.7.2).
+- Visual C++ 1.5 (27.12.2026, CD des Nutzers, nur `main`): Setup,
+  Visual Workbench, App Studio, AppWizard und CL/NMAKE in der DOS-Box
+  laufen (`docs/GUI-WIN16.md` „Visual C++ 1.5“). Dabei behoben und auch in
+  6.7.1 enthalten, also Kandidaten für 6.7.2: Strukturen der Nachrichten
+  auf dem Stapel, Menüname einer Klasse, Atomtabelle, Genauigkeit in
+  `wsprintf`, Vorgabegröße von MDI-Kindern, Listen auf ganze Zeilen,
+  Stilbits von Kind-Dialogen, eigener Rahmen, mehr als 8 Programmgruppen,
+  DPMI 000Dh.
+- WordStar 7.0D für DOS und WordStar für Windows 2.0 (27.12.2026,
+  Disketten des Nutzers, nur `main`): Die DOS-Fassung lief ohne Änderung
+  (`docs/DOSBOX.md`), in der Windows-Fassung ließ sich nichts tippen
+  (`docs/GUI-WIN16.md` „WordStar für Windows 2.0“). Behoben und auch in
+  6.7.1 enthalten, also Kandidaten für 6.7.2: Rückgabe von Tastatur- und
+  CBT-Haken, INT 21h 5Ah/5Bh aus Win16-Programmen, markiertes Muster im
+  Dateidialog, WM_NCPAINT für Fenster ohne Rand.
+- Delphi 1.0 (27.12.2026, Disketten des Nutzers, nur `main`): Setup,
+  Umgebung, Übersetzen, Debugger und Beispiele laufen (`docs/GUI-WIN16.md`
+  „Delphi 1.0“). Behoben und am Quelltext auch in 6.7.1 enthalten, also
+  Kandidaten für 6.7.2: Startcode von DLLs in der neuen Task, TOOLHELP
+  (Moduldatenbank, Segmentnummer, Stapelablauf), PM_NOYIELD, ungerader
+  Stapelzeiger, Menü mit Alt allein und F10 aus Fenstern ohne Menü.
+- Visual Basic 4.0, 16 Bit (27.12.2026, CD des Nutzers, nur `main`):
+  Setup, Entwicklungsumgebung, übersetzte Programme, alle 36 Beispiele,
+  OLE-Automatisierung und Datenbank laufen (`docs/GUI-WIN16.md` „Visual
+  Basic 4.0“). Behoben und am Quelltext auch in 6.7.1 enthalten, also
+  Kandidaten für 6.7.2: Task-Handles als Selektoren, `GetCurrentTask`
+  liefert 0, `GetModuleHandle` für OLE, Suche neben dem Aufrufer in
+  WinExec, Startverzeichnis aus Programm- und Datei-Manager, Meldung des
+  Kombinationsfelds, Stapelzugabe, WM_SYSCHAR ohne Menü, `SetMenu`, Lesen
+  über 64 KB, `CreateBitmap` mit vier Ebenen.
 - Terminal meldete beim ersten SSH-Versuch „Es sind zu viele Verbindungen
   offen“ (vom Nutzer gemeldet, 27.12.2026): die 40 Plätze für
   Kernelsegmente waren belegt, die Named Pipe bekam keinen mehr. Mit
@@ -209,6 +242,11 @@ gibt er selbst):
   stehen bleibt (`docs/WERKZEUGE.md`; steckt auch in 6.7.1, Kandidat für
   6.7.2: `apps/mnt.c`, DELTREE, CMD, WINFILE, PACKDISK, FM, `is_dir` in
   util.c, `in_use` in kernel.c – ohne die Teile mit `DosReadLink`).
+- SSH und SFTP (27.12.2026): `DosQTicks` läuft nach 655 s um; fiel das in
+  eine Wartezeit, trennte der Kunde zu früh mit „Keine Antwort vom
+  Server“, und SFTP zeigte falsche Zeiten und KB/s (`apps/ssh.c`,
+  `apps/task_sftp.c`; steckt auch in 6.7.1, Kandidat für 6.7.2; auf `5.x`
+  ae0799b6).
 - Betatest der 6.8 (27.12.2026, Auftrag des Nutzers: „etwas Beta-Tester
   spielen“ und dabei den Code durchsehen, nur `main`): Der Kalender verlor
   die offenen Termine, wenn man eine Datei öffnete, die kein Kalender ist,

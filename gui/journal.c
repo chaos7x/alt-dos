@@ -28,7 +28,7 @@ BOOL  API BringWindowToTop(HWND h);
 HWND  API GetCapture(void);
 HWND  API WindowFromPoint(POINT p);
 void  API GetCursorPos(POINT FAR *p);
-WORD  API GetWindowTask(HWND h);
+WORD  win_task(HWND h);
 short API GetClassName(HWND h, LPSTR s, short n);
 WORD  user_wtext(HWND h, LPSTR b, WORD n);
 
@@ -119,7 +119,7 @@ WORD kb_shift(WORD was)
 }
 static int own_win(HWND h, HWND rec)    /* Fenster des Recorders selbst?  */
 {
-    return h && rec && GetWindowTask(h) == GetWindowTask(rec);
+    return h && rec && win_task(h) == win_task(rec);
 }
 /* Hauptfenster zu einem getroffenen Fenster; Menues und Aufklapplisten
    (ohne Titel, nicht aktiv) zaehlen zum aktiven Fenster */
@@ -133,7 +133,7 @@ static HWND top_win(HWND h)
     }
     a = GetActiveWindow();
     if (w && a && h != a && (w->style & 0x00C00000UL) != 0x00C00000UL &&
-        (w->internal || GetWindowTask(h) == GetWindowTask(a)))
+        (w->internal || win_task(h) == win_task(a)))
         return a;
     return w ? h : 0;
 }
@@ -312,7 +312,7 @@ void jnl_hook_set(int on)               /* erster/letzter Haken           */
 static int idle(void)                   /* aktives Programm wartet        */
 {
     HWND a = GetActiveWindow();
-    int t = a ? (int)GetWindowTask(a) - 1 : -1;
+    int t = a ? (int)win_task(a) - 1 : -1;
     return t < 0 || !wt[t].used ||
            (wt[t].waiting && !px_waiting(t) && !user_task_has_work(t));
 }

@@ -149,7 +149,7 @@ next:   cmp     byte [owncm], 0
         mov     [tail], al
         mov     dx, t_comspec
 
-.run:   mov     ax, cs                  ; Umgebung mit DOSBOX=
+.run:   mov     ax, cs                  ; Umgebung mit MDOS=
         mov     bx, envbuf
         mov     cl, 4
         shr     bx, cl
@@ -805,7 +805,7 @@ goto_cwd:
         int     21h
 .ret:   ret
 
-; ---- Umgebung: eigene + DOSBOX=X:\DOS\MDOS\FREEDOS.IMG ------------------
+; ---- Umgebung: eigene + MDOS=X:\DOS\MDOS --------------------------------
 ; (wie unter AT-DOS; SETVER und spaeter andere Werkzeuge finden darueber
 ; das Startlaufwerk)
 build_env:
@@ -855,7 +855,7 @@ build_env:
         jnz     .e2
         jmp     .e1
 .e3:    pop     ds
-        mov     si, t_dosbox
+        mov     si, t_mdos
 .e4:    lodsb
         stosb
         test    al, al
@@ -1696,7 +1696,7 @@ cbuf:   times   CSZ db 0
 ENVSZ     equ 1024
 RDSZ      equ ENVSZ
 SVSZ      equ 768
-t_dosbox  db "DOSBOX=X:\DOS\MDOS\FREEDOS.IMG", 0
+t_mdos    db "MDOS=X:\DOS\MDOS", 0
 t_setver  db "X:\DOS\MDOS\SETVER.LST", 0
 dmask     dd 0
 mine      times 26 db 0         ; von BOXSHELL eingehaengte Laufwerke
@@ -1761,7 +1761,7 @@ a4409     dw 08C2h                      ; 4409h: MS-DOS 08C2h, PC DOS 48C2h
 t_prompt  db "PROMPT=$P$G", 0
 t_path2   db "PATH="
           times 60 db 0
-drvpos    dw t_dosbox+7, t_setver, t_path+5, t_path+17, t_comspec, t_cmd+1
+drvpos    dw t_mdos+5, t_setver, t_path+5, t_path+17, t_comspec, t_cmd+1
           dw t_autoexec, t_ini, t_nls+8, t_kbox+3, t_bpath+1, 0
 pblock    dw 0                          ; Umgebung erben
 pb_tail   dw tail, 0

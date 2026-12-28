@@ -364,7 +364,15 @@ static int list(const char *dir, int lng, const char *pat, void (*fn)(const char
 
 /* ---- Uebertragen -------------------------------------------------------- */
 /* "n Byte in s,z s (r KB/s)" - ohne 32-Bit-Division */
-static unsigned long t0;
+static unsigned long tsum;              /* 10 ms                          */
+static unsigned tlast;                  /* laeuft nach 655 s um           */
+static void tick(void)                  /* je Stueck, sonst fehlen 655 s  */
+{
+    unsigned t = DosQTicks();
+    tsum += (unsigned)(t - tlast);
+    tlast = t;
+}
+
 static unsigned long udv(unsigned long n, unsigned long d)
 {
     unsigned long q = 0, r = 0;
@@ -383,7 +391,9 @@ static unsigned long udv(unsigned long n, unsigned long d)
 
 static void done(unsigned long n)
 {
-    unsigned long t = (unsigned long)DosQTicks() - t0;     /* 10 ms      */
+    unsigned long t;
+    tick();
+    t = tsum;
     outn(n);
     out(" Byte in ");
     outn(udv(t, 100));
@@ -426,7 +436,8 @@ static void do_get(const char *rem, const char *loc)
     out(" -> ");
     out(loc);
     out("\r\n");
-    t0 = DosQTicks();
+    tlast = DosQTicks();
+    tsum = 0;
     for (;;) {
         q = head(FX_READ);
         q = ssh_putstr(q, hnd, hlen);
@@ -452,6 +463,7 @@ static void do_get(const char *rem, const char *loc)
             break;
         }
         off += n;
+        tick();
     }
     DosClose(h);
     fclose_r();
@@ -485,7 +497,8 @@ static void do_put(const char *loc, const char *rem)
     out(path);
     out("\r\n");
     hd = 4 + 1 + 4 + 4 + hlen + 8 + 4;
-    t0 = DosQTicks();
+    tlast = DosQTicks();
+    tsum = 0;
     for (;;) {
         n = DosRead(h, ob + hd, WCHUNK);
         if (FAPI_FAILED(n)) {
@@ -503,6 +516,7 @@ static void do_put(const char *loc, const char *rem)
         if (xmit(hd + n) || status(reply(), path))
             break;
         off += n;
+        tick();
     }
     DosClose(h);
     fclose_r();

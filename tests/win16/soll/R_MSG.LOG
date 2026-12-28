@@ -362,4 +362,53 @@ USER.Seq.Kakt.8.danach Fokus=0 Capture=0 Aktiv=P
 USER.NcAct.SetActive.X "Y(0) X,0 X(1) Y,0"
 USER.NcAct.SetFocus.Y "X(0) Y,0 Y(1) X,0"
 USER.NcAct.Destroy.Y "Y(0) X,0 X(1) Y,0"
+USER.Vb.Combo0.ab "K:COMMAND(1000/1/Liste) E:COMMAND(300/1/Feld)"
+USER.Vb.Combo0.ende "K:COMMAND(1000/1/Liste) E:COMMAND(300/1/Feld)"
+USER.Vb.Combo0.e "K:COMMAND(1000/1/Liste) E:COMMAND(300/1/Feld)"
+USER.Vb.Combo0.e.gleich "K:COMMAND(1000/1/Liste) E:COMMAND(300/1/Feld)"
+USER.Vb.Combo1.ab "K:COMMAND(1000/1/Liste) E:COMMAND(300/1/Feld)"
+USER.Vb.Combo1.ende "-"
+USER.Vb.SysChar.f "E:SYSCOMMAND(F100/66)"
+USER.Vb.SysChar.leer "E:SYSCOMMAND(F100/20)"
+USER.Vb.SetMenuWeg.an "46 83 47 03 05"
+USER.Vb.SetMenuWeg.an.Kind 1E000A
+USER.Vb.SetMenuWeg.ab "46 83 47 03 05"
+USER.Vb.SetMenuWeg.ab.Kind 1E000A
+USER.Vb.SetMenuDa.an "46 83 47 03 05"
+USER.Vb.SetMenuDa.an.Kind 1E000A
+USER.Vb.SetMenuDa.ab "46 83 47 03 05"
+USER.Vb.SetMenuDa.ab.Kind 1E000A
 # Ende
+USER.Taste.O.Alt.x P:SYSCOMMAND(F100,78)
+USER.Taste.O.Alt.leer P:SYSCOMMAND(F100,20)
+USER.Taste.O.Alt.esc -
+USER.Taste.O.Alt.tab -
+USER.Taste.O.ohneAlt.x -
+USER.Taste.O.F10.ab -
+USER.Taste.O.F10.auf P:SYSCOMMAND(F100,0)
+USER.Taste.O.Alt.ab -
+USER.Taste.O.Alt.auf P:SYSCOMMAND(F100,0)
+USER.Taste.O.Alt.ab2 -
+USER.Taste.O.Alt.auf2 P:SYSCOMMAND(F100,0)
+USER.Taste.M.Alt.x A:SYSCOMMAND(F100,78)
+USER.Taste.M.Alt.leer A:SYSCOMMAND(F100,20)
+USER.Taste.M.Alt.esc -
+USER.Taste.M.Alt.tab -
+USER.Taste.M.ohneAlt.x -
+USER.Taste.M.F10.ab -
+USER.Taste.M.F10.auf A:SYSCOMMAND(F100,0)
+USER.Taste.M.Alt.ab -
+USER.Taste.M.Alt.auf A:SYSCOMMAND(F100,0)
+USER.Taste.M.Alt.ab2 -
+USER.Taste.M.Alt.auf2 A:SYSCOMMAND(F100,0)
+USER.Taste.K.Alt.x B:SYSCOMMAND(F100,78)
+USER.Taste.K.Alt.leer P:SYSCOMMAND(F100,20)
+USER.Taste.K.Alt.esc -
+USER.Taste.K.Alt.tab -
+USER.Taste.K.ohneAlt.x -
+USER.Taste.K.F10.ab -
+USER.Taste.K.F10.auf P:SYSCOMMAND(F100,0)
+USER.Taste.K.Alt.ab -
+USER.Taste.K.Alt.auf P:SYSCOMMAND(F100,0)
+USER.Taste.K.Alt.ab2 -
+USER.Taste.K.Alt.auf2 P:SYSCOMMAND(F100,0)

@@ -1,6 +1,9 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # apps/task_msd.c, Englisch (docs/MEHRSPRACHIG.md)
 
+msgid "CSVNBMALPOFQRT"
+msgstr "CMVNOUHDLPIQGR"
+
 msgid "Computer..."
 msgstr "Computer..."
 
@@ -11,10 +14,7 @@ msgid "Video..."
 msgstr "Video..."
 
 msgid "Betriebssystem..."
-msgstr "Operating system"
-
-msgid "Maus..."
-msgstr "Mouse"
+msgstr "OS Version..."
 
 msgid "Laufwerke..."
 msgstr "Drives..."
@@ -31,9 +31,6 @@ msgstr "IRQ status..."
 msgid "Treiber..."
 msgstr "Drivers..."
 
-msgid "CSVBMLPOQT"
-msgstr "CMVOUDLPQR"
-
 msgid "Intel"
 msgstr "Intel"
 
@@ -42,9 +39,6 @@ msgstr "NCR/Symbios"
 
 msgid "Cirrus"
 msgstr "Cirrus"
-
-msgid "nVidia"
-msgstr "nVidia"
 
 msgid "Matrox"
 msgstr "Matrox"
@@ -72,12 +66,6 @@ msgstr "Ensoniq"
 
 msgid "Creative"
 msgstr "Creative"
-
-msgid "Bochs/QEMU"
-msgstr "Bochs/QEMU"
-
-msgid "virtio"
-msgstr "virtio"
 
 msgid "VirtualBox"
 msgstr "VirtualBox"
@@ -253,9 +241,6 @@ msgstr "Text 25"
 msgid "Betriebssystem:"
 msgstr "Operating sys.:"
 
-msgid "AT-DOS (alternative Zeitlinie)"
-msgstr "AT-DOS (alternate timeline)"
-
 msgid "FAPI-Version:"
 msgstr "FAPI version:"
 
@@ -274,23 +259,11 @@ msgstr "Mice:"
 msgid "keine (DEVICE=MOUSE.SYS in der CONFIG.SYS?)"
 msgstr "none (DEVICE=MOUSE.SYS in CONFIG.SYS?)"
 
-msgid "Tasten:"
-msgstr "Keys:"
-
-msgid "Treiber:"
-msgstr "Driver:"
-
-msgid "PS/2 (Tastaturcontroller)"
-msgstr "PS/2 (keyboard control)"
-
 msgid "seriell an COM"
 msgstr "serial on COM"
 
 msgid "Busmaus an "
 msgstr "Bus mouse "
-
-msgid "Anschluss:"
-msgstr "Port:"
 
 msgid "Diskette "
 msgstr "Floppy "
@@ -388,33 +361,426 @@ msgstr " Keys"
 msgid "keine"
 msgstr "none"
 
-msgid " freigegeben"
-msgstr " enabled"
-
 msgid "MSD - AT-DOS Systemdiagnose"
 msgstr "MSD - AT-DOS Diagnostics"
 
-msgid "Buchstabe, Pfeile + Eingabe oder Maus wählen  -  ESC oder F3 beendet"
-msgstr "Letter, arrows + Enter or mouse select  -  ESC or F3 quits"
-
 msgid "MSD - AT-DOS Systemdiagnose\r\n"
 msgstr "MSD - AT-DOS Diagnostics\r\n"
-
-msgid ""
-"Zeigt Angaben über den Rechner und das System.\r\n"
-"\r\n"
-"MSD [/S]\r\n"
-"\r\n"
-"  /S  Bericht auf die Standardausgabe\r\n"
-msgstr ""
-"Shows information about the computer and the system.\r\n"
-"\r\n"
-"MSD [/S]\r\n"
-"\r\n"
-"  /S  Report to standard output\r\n"
 
 msgid "DosSysInfo fehlt im Kernel.\r\n"
 msgstr "DosSysInfo not in kernel.\r\n"
 
 msgid "80386 oder neuer"
 msgstr "80386 or newer"
+
+msgid "Netzwerk..."
+msgstr "Network..."
+
+msgid "Maus/Tastatur...\000"
+msgstr "Mouse/keyboard..."
+
+msgid "Andere Geräte..."
+msgstr "Other devices..."
+
+msgid "Oberfläche..."
+msgstr "Interface..."
+
+msgid "Programme..."
+msgstr "Programs..."
+
+msgid "ATI TECH"
+msgstr "ATI TECH"
+
+msgid "ATI MACH"
+msgstr "ATI MACH"
+
+msgid "Paradise"
+msgstr "Paradise"
+
+msgid "WESTERN DIG"
+msgstr "WESTERN DIG"
+
+msgid "Western Digital"
+msgstr "Western Digital"
+
+msgid "OAK TECH"
+msgstr "OAK TECH"
+
+msgid "VIDEO SEVEN"
+msgstr "VIDEO SEVEN"
+
+msgid "Video Seven"
+msgstr "Video Seven"
+
+msgid "Headland"
+msgstr "Headland"
+
+msgid "Massenspeicher (USBSTOR.SYS)"
+msgstr "Mass storage (USBSTOR.SYS)"
+
+msgid "Tastatur (USBHID.SYS)"
+msgstr "Keyboard (USBHID.SYS)"
+
+msgid "Maus (USBHID.SYS)\000"
+msgstr "Mouse (USBHID.SYS)"
+
+msgid "Seriell-Adapter (USBSER.SYS)"
+msgstr "Serial adapter (USBSER.SYS)"
+
+msgid "Gerät"
+msgstr "Dev."
+
+msgid ", ohne Treiber"
+msgstr ", no driver"
+
+msgid "Rechnername:"
+msgstr "Host name:"
+
+msgid "(keiner)"
+msgstr "(none)"
+
+msgid "Domäne:"
+msgstr "Domain:"
+
+msgid "Netzwerkkarte:"
+msgstr "Network card:"
+
+msgid "Verbindung:"
+msgstr "Link:"
+
+msgid "getrennt"
+msgstr "down"
+
+msgid " Mbit/s"
+msgstr " Mbit/s"
+
+msgid "besteht"
+msgstr "up"
+
+msgid ", vollduplex"
+msgstr ", full dupl."
+
+msgid "Physische Adresse:"
+msgstr "Physical address:"
+
+msgid " (fest)"
+msgstr " (set)"
+
+msgid "IPv4-Adresse:"
+msgstr "IPv4 address:"
+
+msgid "IPv6-Adresse:"
+msgstr "IPv6 address:"
+
+msgid "(noch keine)"
+msgstr "(none yet)"
+
+msgid "Gateway:"
+msgstr "Gateway:"
+
+msgid "DNS-Server:"
+msgstr "DNS server:"
+
+msgid "DHCP-Server:"
+msgstr "DHCP server:"
+
+msgid "Netzwerk:"
+msgstr "Network:"
+
+msgid "nicht eingerichtet"
+msgstr "not set up"
+
+msgid "Kartentreiber und TCPIP.SYS stehen in der CONFIG.SYS (SETUP /HW)."
+msgstr "Card driver and TCPIP.SYS belong in CONFIG.SYS (SETUP /HW)."
+
+msgid "Grafikstandard:"
+msgstr "Video standard:"
+
+msgid "Grafiktreiber:"
+msgstr "Video driver:"
+
+msgid " (alternative Zeitlinie)"
+msgstr " (alternate timeline)"
+
+msgid "Stand:"
+msgstr "Build:"
+
+msgid "Build "
+msgstr "Build "
+
+msgid "DOS oder DOS-Box"
+msgstr "DOS or DOS box"
+
+msgid "Maustasten:"
+msgstr "Buttons:"
+
+msgid "Maus:\000"
+msgstr "Mouse:"
+
+msgid ", Treiber MOUSE.SYS"
+msgstr ", driver MOUSE.SYS"
+
+msgid "USB, Treiber USBHID.SYS"
+msgstr "USB, driver USBHID.SYS"
+
+msgid "Anschluss unbekannt"
+msgstr "port unknown"
+
+msgid "Treiber des DOS (INT 33h)"
+msgstr "DOS driver (INT 33h)"
+
+msgid "Tastatur:"
+msgstr "Keyboard:"
+
+msgid "Keine PCI-, ISA-PnP- oder USB-Geräte gefunden."
+msgstr "No PCI, ISA PnP or USB devices found."
+
+msgid "läuft in Sitzung "
+msgstr "runs in session "
+
+msgid "Oberfläche:"
+msgstr "Interface:"
+
+msgid "installiert, läuft nicht (Start mit GUI)"
+msgstr "installed, not running (start with GUI)"
+
+msgid "nicht installiert"
+msgstr "not installed"
+
+msgid "Windows 3.10 (Win16):"
+msgstr "Windows 3.10 (Win16):"
+
+msgid "Name"
+msgstr "Name"
+
+msgid "Sitzung    Größe  Aufruf"
+msgstr "Session     Size  Params"
+
+msgid "unter DOS nicht feststellbar"
+msgstr "not available under DOS"
+
+msgid "Segment "
+msgstr "Segment "
+
+msgid "Award"
+msgstr "Award"
+
+msgid "AMERICAN MEGA"
+msgstr "AMERICAN MEGA"
+
+msgid "Phoenix"
+msgstr "Phoenix"
+
+msgid "Quadtel"
+msgstr "Quadtel"
+
+msgid "Compaq"
+msgstr "Compaq"
+
+msgid "K frei"
+msgstr "K free"
+
+msgid ", getrennt"
+msgstr ", down"
+
+msgid "keine Adresse"
+msgstr "no address"
+
+msgid "kein Netzwerk"
+msgstr "no network"
+
+msgid "keine Maus"
+msgstr "no mouse"
+
+msgid "USB-Tastatur"
+msgstr "USB keyboard"
+
+msgid "AT-Tastatur"
+msgstr "AT keyboard"
+
+msgid "aktiv"
+msgstr "on"
+
+msgid "nicht aktiv"
+msgstr "not running"
+
+msgid " belegt"
+msgstr " used"
+
+msgid " aktiv"
+msgstr " run"
+
+msgid " geladen"
+msgstr " loaded"
+
+msgid " Tasten\000"
+msgstr " buttons"
+
+msgid "&Bericht speichern..."
+msgstr "&Save report..."
+
+msgid "&AUTOEXEC.CMD ansehen"
+msgstr "View &AUTOEXEC.CMD"
+
+msgid "&CONFIG.SYS ansehen"
+msgstr "View &CONFIG.SYS"
+
+msgid "B&eenden"
+msgstr "E&xit"
+
+msgid "&Speicherbelegung (MEM)"
+msgstr "&Memory usage (MEM)"
+
+msgid "&Kernelmeldungen (DMESG)"
+msgstr "&Kernel messages (DMESG)"
+
+msgid "&Neu einlesen"
+msgstr "&Refresh"
+
+msgid "Strg+R"
+msgstr "Ctrl+R"
+
+msgid "Sch&warzweiß"
+msgstr "Mo&nochrome"
+
+msgid "&Tasten"
+msgstr "&Keys"
+
+msgid "&Info über MSD..."
+msgstr "&About MSD..."
+
+msgid "&Datei"
+msgstr "&File"
+
+msgid "&Werkzeuge"
+msgstr "&Utilities"
+
+msgid "&Hilfe"
+msgstr "&Help"
+
+msgid "ALT Menü, Buchstabe oder Pfeile + Eingabe Einzelheiten, F3 beendet MSD"
+msgstr "ALT for menu, letter or arrows + Enter for details, F3 quits MSD"
+
+msgid "Pfeile und Eingabe wählen, ESC schließt das Menü"
+msgstr "Arrows and Enter select, ESC closes the menu"
+
+msgid "Nein"
+msgstr "No"
+
+msgid "Ja\000"
+msgstr "Yes"
+
+msgid "Eingabe oder ESC schließt das Fenster"
+msgstr "Enter or ESC closes the window"
+
+msgid "J oder N"
+msgstr "Y or N"
+
+msgid "Namen eingeben, Eingabe bestätigt, ESC bricht ab"
+msgstr "Type a name, Enter confirms, ESC cancels"
+
+msgid "Pfeile, Bild auf/ab oder Mausrad rollen, Eingabe oder ESC schließt"
+msgstr "Arrows, PgUp/PgDn or mouse wheel scroll, Enter or ESC closes"
+
+msgid "Alle Angaben in eine Textdatei schreiben:"
+msgstr "Write all information to a text file:"
+
+msgid "Bericht speichern"
+msgstr "Save report"
+
+msgid "BERICHT.TXT"
+msgstr "REPORT.TXT"
+
+msgid "Die Datei gibt es schon. Ersetzen?"
+msgstr "The file already exists. Replace?"
+
+msgid "Der Bericht ist gespeichert."
+msgstr "The report has been saved."
+
+msgid "Die Datei läßt sich nicht schreiben."
+msgstr "The file cannot be written."
+
+msgid "Die Datei läßt sich nicht schreiben.\r\n"
+msgstr "The file cannot be written.\r\n"
+
+msgid "Bildschirmpuffer nicht verfügbar.\r\n"
+msgstr "Screen buffer not available.\r\n"
+
+msgid "Der Befehl ließ sich nicht starten:"
+msgstr "The command could not be started:"
+
+msgid "Die Datei gibt es nicht:"
+msgstr "File not found:"
+
+msgid "MEM /C | LESS"
+msgstr "MEM /C | LESS"
+
+msgid "DMESG | LESS"
+msgstr "DMESG | LESS"
+
+msgid "Buchstabe"
+msgstr "Letter"
+
+msgid "öffnet den Knopf mit dem roten Buchstaben"
+msgstr "opens the button with that red letter"
+
+msgid "Pfeile, Eingabe"
+msgstr "Arrows, Enter"
+
+msgid "Knopf wählen und öffnen"
+msgstr "select and open button"
+
+msgid "Maus\000"
+msgstr "Mouse"
+
+msgid "Klick auf einen Knopf, Mausrad rollt im Fenster"
+msgstr "click a button, wheel scrolls in the window"
+
+msgid "Menüleiste"
+msgstr "menu bar"
+
+msgid "Schwarzweiß an/aus"
+msgstr "monochrome on/off"
+
+msgid "Angaben neu einlesen"
+msgstr "refresh all"
+
+msgid "Ende"
+msgstr "exit"
+
+msgid "MSD /S [Datei]"
+msgstr "MSD /S [file]"
+
+msgid "Bericht ohne Oberfläche (Ausgabe umleitbar)"
+msgstr "report without screen (can be redirected)"
+
+msgid "Tasten"
+msgstr "Keys"
+
+msgid "Info"
+msgstr "Info"
+
+msgid "MSD - Systemdiagnose, Teil von AT-DOS "
+msgstr "MSD - Diagnostics, part of AT-DOS "
+
+msgid "Freie Software unter der GNU GPL, Version 2 oder neuer"
+msgstr "Free software under the GNU GPL, version 2 or later"
+
+msgid ""
+"Zeigt Angaben über den Rechner und das System.\r\n"
+"\r\n"
+"MSD [/S [Datei]]\r\n"
+"\r\n"
+"  /S  Bericht auf die Standardausgabe bzw. in die Datei\r\n"
+msgstr ""
+"Shows information about computer and system.\r\n"
+"\r\n"
+"MSD [/S [file]]\r\n"
+"\r\n"
+"  /S  Report to standard output or to the file\r\n"
+
+msgid "DOS-Box-Modul"
+msgstr "DOS box mod."
+
+msgid "installiert"
+msgstr "installed"

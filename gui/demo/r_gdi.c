@@ -1657,6 +1657,16 @@ static void bmbits(void)
     v[16] = 0;
     lg_raw("Set.Punkte", v);
     SelectObject(q, ob);
+    {                                   /* CreateBitmap mit diesen Bytes */
+        HBITMAP b3 = CreateBitmap(bo.bmWidth, bo.bmHeight, bo.bmPlanes, bo.bmBitsPixel, buf);
+        ob = SelectObject(q, b3);
+        for (i = 0; i < 16; i++)
+            v[i] = c16(GetPixel(q, i & 7, i >> 3));
+        v[16] = 0;
+        lg_raw("neu.Punkte", v);
+        SelectObject(q, ob);
+        DeleteObject(b3);
+    }
     DeleteObject(b2);
     DeleteObject(b);
     DeleteDC(q);
