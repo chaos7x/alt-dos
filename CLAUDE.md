@@ -1968,6 +1968,11 @@ Funktion und kommt nur mit dem Programm selbst.
 fehlten ohne Meldung), zweite Zeile in SETUP.ID (build.sh), Kernel: beim
 Start von Diskette `floppy_lazy |= 1` und `vol[0].present = 1`, `fd_ok`
 in gui/commdlg.c. Fehlerbehebung; auf 5.x weder gelesen noch gebaut.
+(301) offen – Kontextmenü (main 6b1da718, gui/menu.c `pop_at`,
+`menu_popup`): Rechtsklick weit unten wählte beim Loslassen den Eintrag
+unter dem Zeiger (Visual Basic 4.0: „Delete“). Fehlerbehebung; `MP_TRACK`
+gibt es hier genauso. Die Druckwarteschlange (main 648239d1) ist schon
+übernommen (8224498b).
 
 **Fehlerbehebungen aus 6.8 sind bis (292) = main ed91b7df übernommen**
 (27.12.2026). Was darüber „offen“ heißt, sind neue Funktionen oder Tempo
