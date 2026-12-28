@@ -48,9 +48,10 @@ vor dem Push noch einmal; gilt ebenso für `5.x`.
 ## Aktueller Stand: AT-DOS 6.8 fertig (Zweig `6.8`, Release `v6.8`), Weiterarbeit auf `main` (6.9, Titel/VER seit 28.12.2026 „6.9“, `FAPI_VERSION` 065Ah)
 
 **6.8 ist fertig** (Entscheidung des Nutzers, 28.12.2026: „Ja, jetzt
-freigeben“): Zweig `6.8` = Stand der Freigabe, **eingefroren**, ein Push
-dorthin baut das Release `v6.8` (neueste) neu. Korrekturen daher auf `main`
-sammeln und erst auf Wort des Nutzers als 6.8.1 mit Testfassung per
+freigeben“): Zweig `6.8` = Stand der Freigabe, **eingefroren**. Seit
+28.12.2026 steht dort **6.8.1 zur Prüfung** (`docs/VERSIONEN.md`): ein Push
+baut nur die Testfassung `test-6.8.1`, `v6.8` bleibt unverändert die
+neueste, Freigabe erst auf Wort des Nutzers. Korrekturen erst auf `main`, dann per
 `cherry-pick -x` auf `6.8`. Geprüft nur in 86Box und QEMU, das steht so im
 Release-Text (`docs/releases/6.8.md`).
 

@@ -343,7 +343,8 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   mehr am Stück; fehlende Stücke = Blöcke mit dev -2. mem.c ruft bei
   Platzmangel `mem_reclaim` (= `bc_reclaim`: saubere Stücke von hinten
   freigeben, nur Tabellen, keine Plattenzugriffe – mem_alloc kommt auch
-  ohne Kernelsperre), `bc_regrow` holt sie in `sleep_ticks` zurück (alle
+  ohne Kernelsperre), `bc_regrow` holt sie in `sleep_ticks` zurück (seit 28.12.2026 auch
+  aus der ruhenden Oberfläche ohne verzögerte Daten, `bc_short`) (alle
   5 s, 256 KB bleiben frei; `bc_growing` verhindert Rückruf in sich
   selbst). MEM zeigt die aktuelle Größe. In QEMU geprüft (3 MB, CACHE=
   1536, TASKB: Cache 1.536 -> 1.472 KB, danach wieder 1.536; XCOPY,

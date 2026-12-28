@@ -40,7 +40,8 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   RAM <= 16 MB und Start von Platte X:\SWAP (Entscheidung des Nutzers:
   eigenes Verzeichnis – nicht im Stamm, nicht in \DOS\SYSTEM, das SYS/
   ATSYS ganz kopieren und das später schreibgeschützt werden soll;
-  angelegt, wenn es fehlt), 2×RAM, 2–8 MB, `OFF`; SYS und ATSYS lassen
+  angelegt, wenn es fehlt, dann seit 6.9 versteckt+System; ein
+  vorhandenes bleibt, wie es ist), 2×RAM, 2–8 MB, `OFF`; SYS und ATSYS lassen
   Systemdateien aus den Unterverzeichnissen weg (falls jemand SWAPPATH
   doch dorthin legt). Nach dem Anlegen schließt swap_boot die Datei
   einmal und öffnet sie neu – sonst stand bis zum Herunterfahren 0 Byte

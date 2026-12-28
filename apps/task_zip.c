@@ -147,6 +147,8 @@ static void add_file(const char *path, const char *name, struct fapi_dirent *d, 
 
     if (!isdir && same(path, arcfull) && slen(path) == slen(arcfull))
         return;                         /* das Archiv selbst             */
+    if (!isdir && is_swapfile(d))
+        return;
     if (!isdir) {
         hin = DosOpen(path);
         if (FAPI_FAILED(hin)) {

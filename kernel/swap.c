@@ -614,8 +614,8 @@ void __far swap_boot(const char __far *spec, int sys, char *msg, char *sw_path)
     sz = kb << 10;
     if (j) {                            /* Verzeichnis anlegen, wenn noetig */
         sw_path[j] = 0;
-        if (!ifs_isdir(d, sw_path))
-            ifs_mkdir(d, sw_path);
+        if (!ifs_isdir(d, sw_path) && !ifs_mkdir(d, sw_path))
+            ifs_setinfo(d, sw_path, 1, ATTR_HIDDEN | ATTR_SYSTEM, 0, 0);    /* neu */
         sw_path[j] = '\\';
     }
     f = kf_kopen(d, sw_path, 0);

@@ -602,7 +602,10 @@ Weiterarbeit der 286-Linie an 5.8 (freigegeben: `5.0` bis `5.7`).
   Auslagerungsdatei `SWAPPER.DAT` für die DOS-Boxen; ohne Angabe auf
   Rechnern bis 16 MB in `\SWAP` des Startlaufwerks (eigenes Verzeichnis:
   nicht im Stamm, nicht bei den Systemdateien), doppelte
-  RAM-Größe, 2–8 MB; `SWAPPATH=OFF` schaltet ab. Den Code der DOS-Box
+  RAM-Größe, 2–8 MB; `SWAPPATH=OFF` schaltet ab. Legt der Kernel das
+  Verzeichnis selbst an, ist es seit 6.9 versteckt und System; BACKUP, ZIP,
+  TAR, LHA und 7ZA lassen `SWAPPER.DAT` weg (`is_swapfile` in
+  `apps/util.h`). Den Code der DOS-Box
   (98 KB) lädt der Kernel seit 27.12.2026 erst mit der ersten Box aus
   `\DOS\SYSTEM\BOXCODE.BIN` (Diskette 7, gehört zur `ATDOS.SYS` aus
   demselben Bau); `BOXCODE=RESIDENT` lädt ihn gleich beim Start
@@ -3233,6 +3236,11 @@ hinter einer Platte 81h ist. Nach der Taste kam „Lesefehler auf der CD“.
 sonst ab 80h. Geprüft: QEMU (leer, mit startfähiger Platte), 86Box AHA-1542CF
 (`asus386` 386DX/40 mit leerer Platte; `gw286ct` mit der 5.8, startfähige,
 leere und keine Platte) und P3B-F mit ATAPI-CD, je bis SETUP.
+Mit zwei Platten am AHA-1542CF meldet das Karten-BIOS die CD zwar, gibt ihr
+in Vorgabe aber keine Laufwerksnummer („INSERTED AS“ fehlt) und startet
+ohne Rückfrage die Platte: in SCSISelect (Strg+A) unter „Advanced
+Configuration Options“ „BIOS Support for More Than 2 Drives“ auf „Enabled“
+stellen, dann ist die CD 82h (28.12.2026, 86Box `mr286` 16 MB, bis SETUP).
 Am Ende zählt SETUP von CD 5 Sekunden herunter und startet dann von
 selbst neu (EINGABE sofort, F3 Eingabeaufforderung; seit 24.12.2026, vom
 Nutzer gemeldet – vorher wartete die Seite trotz des Textes endlos auf
