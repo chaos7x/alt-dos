@@ -9,7 +9,7 @@
 #include "w16log.h"
 
 static const char *const tests[] = { "R_KRNL.EXE", "R_USER.EXE", "R_MSG.EXE", "R_CTL.EXE", "R_DLG.EXE", "R_GDI.EXE", "R_TXT.EXE", "R_MF.EXE", "R_PRN.EXE", "R_PAL.EXE", "R_IPC.EXE", "R_DISP.EXE", "R_GAP.EXE",
-    "R_LIB.EXE" };
+    "R_LIB.EXE", "R_WAIT.EXE" };
 
 static void wait_end(HINSTANCE h)
 {

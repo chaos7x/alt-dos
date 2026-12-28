@@ -116,7 +116,8 @@ Begründung in `tests/win16/abweich.txt`.
 | R_DISP | OLE-Automatisierung | 1.446 | 8 | 0 |
 | R_GAP | Restliche Lücken (mit Arial, 27.12.2026) | 353 | 22 | 0 |
 | R_LIB | Startcode und Ende von DLLs (LibEntry, WEP), Nummern, Ressourcen, Klassen | 28 | 0 | 0 |
-| **Summe** | | **8.147** | **129** | **0** |
+| R_WAIT | Was WaitMessage weckt, TaskSwitch | 14 | 0 | 0 |
+| **Summe** | | **8.161** | **129** | **0** |
 
 Die letzten 20 ungeklärten Werte (Ellipsen mit breitem Stift) sind seit
 24.12.2026 erledigt (Abschnitte „Ringe“ und „Bögen“ unter „Stand Stufe 4“).
@@ -2120,4 +2121,7 @@ Vierter Durchgang (28.12.2026): R_IPC `IPC.DDEML.Info.*` (CONVINFO auf beiden
 Seiten, heiße und warme Verbindungen, Auflegen durch Server und Kunden), R_MSG
 `USER.MenuBuchstabe.*` und `USER.MenuLeiste.Tasten` (Tasten über `keybd_event`),
 R_TXT `TXT.Ausmass.calc.*` (Umbruch mit `&`), R_DLG `USER.Dlg.Nummer` und
-`USER.Dlg.Daten`, R_LIB `USER.Klasse.Speicherblock`.
+`USER.Dlg.Daten`, R_LIB `USER.Klasse.Speicherblock`. Neue Reihe `R_WAIT`:
+startet sich selbst ein zweites Mal und zählt, was dessen `WaitMessage`
+zurückkehren lässt (Nachrichten ja; `PostEvent`, `DirectedYield`,
+`SendMessage` und `TaskSwitch` nein) und dass `TaskSwitch` zurückkehrt.

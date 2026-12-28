@@ -166,9 +166,6 @@ void glogs(const char *s, LPCSTR t)
     glog(lbuf);
 }
 
-BYTE __far th_halt[NWT];                /* thelp.c TaskSwitch; hier, weil
-                                           PostAppMessage es braucht     */
-
 /* Besitzer der Bloecke, die ein Programm anlegt (GlobalAlloc, LoadResource):
    Windows gibt beim Ende einer Task frei, was sie nicht selbst freigegeben
    hat (GlobalFreeAll), beim Entladen eines Moduls dessen Ressourcen und

@@ -4202,12 +4202,9 @@ BOOL API IsTask(WORD t) { t = th_in(t); return t && t <= NWT && wt[t - 1].used; 
    naechsten Platz - der Debugger in Borland C++ 4.52 haelt so das Programm
    an, bis die Oberflaeche ihre Haltepunkte gesetzt hat */
 BYTE __far dy_next;                     /* Task + 1 (main.c)             */
-void th_wake(WORD t);
 void API DirectedYield(WORD t)
 {
     t = task_nr(t);
-    if (w16_on)
-        th_wake(t);
     if (t && (int)t - 1 != cur_task)
         dy_next = (BYTE)t;
     task_yield_to_main();

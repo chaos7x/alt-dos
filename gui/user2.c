@@ -1554,7 +1554,6 @@ void def_key(HWND h, WORD m, WORD wp, DWORD lp)
 DWORD mm_ticks(void);                   /* 100 Hz, mmsystem.c             */
 void API GetCursorPos(POINT FAR *p);
 /* Nachricht an eine Task ohne Fenster (hwnd 0), wie PostAppMessage */
-extern BYTE __far th_halt[NWT];             /* main.c, s. TaskSwitch      */
 BOOL API PostAppMessage(WORD task, WORD m, WORD wp, DWORD lp)
 {
     struct wtask *k;
@@ -1570,13 +1569,6 @@ BOOL API PostAppMessage(WORD task, WORD m, WORD wp, DWORD lp)
     TQ(k)[k->qt].time = mm_ticks() * 10;
     GetCursorPos(&TQ(k)[k->qt].pt);
     k->qt = (k->qt + 1) % NQ;
-    /* steht die Task in TaskSwitch (Debugger), weckt sie die Nachricht wie
-       jedes Ereignis: So holt Delphi 1.0 ein angehaltenes Programm in seinen
-       Rueckruf zurueck, der dann den Halt meldet */
-    if (th_halt[task - 1]) {
-        th_halt[task - 1] = 0;
-        k->waiting = 0;
-    }
     return 1;
 }
 BOOL API EnumTaskWindows(WORD task, void FAR *f, DWORD lp)

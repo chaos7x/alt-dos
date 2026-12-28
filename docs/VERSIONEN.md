@@ -227,7 +227,7 @@ gibt er selbst):
   weiße Dialoge bei CTL3D, `GetProcAddress` mit unbelegter Nummer (Absturz
   von ReportSmith/ODBC), Griffe aus `FindResource`, `EnumChildWindows` für
   den Desktop, INT 21h mit `/` im Pfad, Haltepunkte im laufenden
-  Fensterprogramm, Klasse über den Besitzer eines Speicherblocks (Formulare
+  Fensterprogramm (auch Borland C++ 4.52), Klasse über den Besitzer eines Speicherblocks (Formulare
   mit TMemo), DDEML (CONVINFO, Absturz des Servers beim Schließen), Menüs per
   Tastatur, `&` beim Umbruch, Dialogtexte als Nummer.
 - Westwood Monopoly (Win32s, WinG; 27.12.2026, CD des Nutzers, nur

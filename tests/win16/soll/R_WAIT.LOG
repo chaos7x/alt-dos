@@ -1,0 +1,16 @@
+# R_WAIT, Windows 3.10, DOS 6.22, WinFlags 0C29
+USER.WaitMessage.Start ja
+USER.WaitMessage.Fenster ja
+USER.WaitMessage.Ruhe 0
+USER.WaitMessage.DirectedYield 0
+USER.WaitMessage.PostEvent 0
+USER.WaitMessage.PostAppMessage 1
+USER.WaitMessage.PostMessage 1
+USER.WaitMessage.SendMessage 0
+USER.WaitMessage.TaskSwitch.Ergebnis ja
+USER.WaitMessage.TaskSwitch 0
+USER.WaitMessage.TaskSwitch.Rueckruf 1
+USER.WaitMessage.TaskSwitch2.Ergebnis ja
+USER.WaitMessage.TaskSwitch2 0
+USER.WaitMessage.TaskSwitch2.Rueckruf 2
+# Ende

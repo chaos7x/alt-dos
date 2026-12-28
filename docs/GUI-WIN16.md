@@ -6152,9 +6152,9 @@ bringt sein eigenes Win32s mit.
   Kernel hineinläuft, löscht dort nur TF.
 - **`TaskGetCSIP`, `TaskSetCSIP`, `TaskSwitch`** (thelp.c): Der Debugger
   schaltet aus dem angehaltenen Programm zu sich um. Die Zieltask bekommt
-  einen zweiten Rahmen von `tsw`; wer umschaltet, steht bis zum
-  Zurückschalten oder bis zu einem `PostAppMessage` an ihn (`th_halt`)
-  ohne Rechenzeit.
+  einen zweiten Rahmen von `tsw`; wer umschaltet, läuft weiter, sobald
+  sie abgibt (bis zum 28.12.2026 stand er bis zum Zurückschalten, siehe
+  „Delphi 1.0“).
 - **Meldungen `NFY_LOADSEG` und `NFY_FREESEG`**, Segmentnummer ab 1, auch
   beim Nachladen bei Bedarf. Erst danach setzt der Debugger seine
   Haltepunkte, das Laden überschriebe sie sonst. Die Sperre gegen Meldungen
@@ -6622,11 +6622,13 @@ Dritter Durchgang, die mitgelieferten Werkzeuge (28.12.2026):
 Vierter Durchgang, DDE-Beispiel, OLE und Debugger mit Formular
 (28.12.2026):
 
-- **Haltepunkt im laufenden Fensterprogramm** (`PostAppMessage`, `th_halt`):
-  Eine Task, die in `TaskSwitch` steht, wacht jetzt auch durch eine
-  Nachricht auf. Delphi holt das angehaltene Programm so in seinen Rückruf
-  zurück, der dann erst den Halt meldet. Vorher stand das Programm, und die
-  Oberfläche zeigte weiter „Läuft“.
+- **Haltepunkt im laufenden Fensterprogramm** (`TaskSwitch` in
+  `gui/thelp.c`): Wer umschaltet, läuft unter Windows weiter, sobald die
+  andere Task abgibt, wie bei `DirectedYield`. Bei uns stand er, bis jemand
+  zurückschaltete. Der Rückruf des Debuggers meldet den Halt aber erst
+  danach: Das Programm stand, und die Oberfläche zeigte weiter „Läuft“.
+  Derselbe Fehler steckte im Debugger von Borland C++ 4.52 (Haltepunkt
+  hinter einem Knopf). Neue Reihe `R_WAIT`.
 - **Formulare mit TMemo** (`find_class`, `own_mod`, `GetExePtr`): Als
   hInstance steht dort ein Speicherblock, Windows sucht die Klasse beim
   Besitzer des Blocks. Bei uns: „Fehler beim Erzeugen eines Fensters“.
@@ -6661,9 +6663,8 @@ Bekannte Unterschiede:
   Rechteck, das schmaler ist als ein Wort, eine andere Breite.
 
 Geprüft in QEMU (Win16-Testreihe; Win32-Reihe A, G, K, L, O, R, T, U), reine
-Programmlogik. Der Debugger von Borland C++ 4.52 benutzt denselben Weg über
-`TaskSwitch`; nach der Änderung an `PostAppMessage` wurde er nicht erneut
-geprüft.
+Programmlogik. Der Debugger von Borland C++ 4.52 wurde mit dem Beispiel
+SOUNDER gegengeprüft, auch unter Windows 3.11.
 
 ## Westwood Monopoly: Funde in der gemeinsamen Schicht (6.8, 27.12.2026)
 
