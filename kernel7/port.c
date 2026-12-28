@@ -12,6 +12,7 @@ struct port {
     struct list all;
     uint32_t len, n;
     struct kobj *end[QUEUE][2];
+    uint32_t who[QUEUE];                /* Nummer des Programms */
     char name[NK_PORTNAME];
 };
 static struct list ports = LIST_INIT(ports);
@@ -59,8 +60,8 @@ struct kobj *port_new(uint32_t name, uint32_t len, int32_t *err)
     return &p->k;
 }
 
-/* e[0] Lesen, e[1] Schreiben */
-int32_t port_connect(uint32_t name, uint32_t len, struct kobj **e)
+/* e[0] Lesen, e[1] Schreiben; who: Nummer des Programms, das sich verbindet */
+int32_t port_connect(uint32_t name, uint32_t len, struct kobj **e, uint32_t who)
 {
     char b[NK_PORTNAME];
     struct kobj *s[2];
@@ -88,6 +89,7 @@ int32_t port_connect(uint32_t name, uint32_t len, struct kobj **e)
     else if (p->n == QUEUE)
         r = NK_E_BUSY;
     else {
+        p->who[p->n] = who;
         p->end[p->n][0] = s[0];
         p->end[p->n++][1] = s[1];
         event_set(&p->ev);
@@ -102,7 +104,7 @@ int32_t port_connect(uint32_t name, uint32_t len, struct kobj **e)
     return r;
 }
 
-int32_t port_accept(struct kobj *k, struct kobj **e)
+int32_t port_accept(struct kobj *k, struct kobj **e)     /* dessen Nummer */
 {
     struct port *p = (struct port *)k;
     uint32_t f = hal_irq_save();
@@ -110,8 +112,9 @@ int32_t port_accept(struct kobj *k, struct kobj **e)
     if (p->n) {
         e[0] = p->end[0][0];
         e[1] = p->end[0][1];
+        r = (int32_t)p->who[0];
         memmove(p->end, p->end + 1, --p->n * sizeof *p->end);
-        r = 0;
+        memmove(p->who, p->who + 1, p->n * sizeof *p->who);
     }
     if (!p->n)
         event_reset(&p->ev);

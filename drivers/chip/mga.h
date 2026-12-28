@@ -53,10 +53,12 @@
 #define MG_TRAP     0x00000004UL
 #define MG_BITBLT   0x00000008UL
 #define MG_ILOAD    0x00000009UL
+#define MG_RSTR     0x00000010UL        /* Bild lesen und verknuepfen     */
 #define MG_SOLID    0x00000800UL
 #define MG_ARZERO   0x00001000UL
 #define MG_SGNZERO  0x00002000UL
 #define MG_SHFTZERO 0x00004000UL
+#define MG_NOT      0x00050000UL        /* nicht Bild                     */
 #define MG_COPY     0x000C0000UL
 #define MG_BFCOL    0x04000000UL
 #define MG_BMONOWF  0x08000000UL
@@ -444,6 +446,16 @@ static void mga_fill(struct mga *k, uint16_t x, uint16_t y, uint16_t w,
     mga_noclip(k);
     mga_ctl(k, MG_TRAP | MG_SOLID | MG_ARZERO | MG_SGNZERO | MG_SHFTZERO | MG_COPY);
     hm_wr32(k->regs, MG_FCOL, mga_col(k, c));
+    hm_wr32(k->regs, MG_FXBNDRY, ((uint32_t)(x + w) << 16) | x);
+    hm_wr32(k->regs, MG_YDSTLEN + MG_GO, ((uint32_t)y << 16) | h);
+}
+
+/* jeder Punkt wird sein Gegenteil, zweimal gibt das alte Bild */
+static void mga_invert(struct mga *k, uint16_t x, uint16_t y, uint16_t w,
+                       uint16_t h)
+{
+    mga_noclip(k);
+    mga_ctl(k, MG_TRAP | MG_RSTR | MG_SOLID | MG_ARZERO | MG_SGNZERO | MG_SHFTZERO | MG_NOT);
     hm_wr32(k->regs, MG_FXBNDRY, ((uint32_t)(x + w) << 16) | x);
     hm_wr32(k->regs, MG_YDSTLEN + MG_GO, ((uint32_t)y << 16) | h);
 }

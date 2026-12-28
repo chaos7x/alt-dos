@@ -15,6 +15,7 @@ struct card {
     int (*begin)(int w, int h, int bits);
     void (*end)(void);                  /* zurueck, danach NKDI_TEXT */
     void (*fill)(const struct rect *r, uint32_t c);
+    void (*invert)(const struct rect *r);
     /* 0: gibt es nicht oder es waere langsamer als neu zeichnen */
     void (*copy)(int sx, int sy, const struct rect *d);
     /* Bild ab x, y; stride Byte je Zeile, clip ist der sichtbare Teil. Hinter

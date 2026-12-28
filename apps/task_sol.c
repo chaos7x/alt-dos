@@ -56,7 +56,7 @@ static struct state un[NUNDO];
 static BYTE nun, uhead;
 
 static HWND hmain;
-static WORD scene[2];
+static unsigned scene[2];              /* 7.x: Adressen                  */
 static BYTE cimg[CH][CB];               /* zuletzt gezeichnete Karte      */
 static BYTE cimg_c = 0xFF;
 static BYTE tmp[8192];
@@ -74,7 +74,7 @@ static struct {
     struct {                            /* BITMAPINFOHEADER               */
         DWORD biSize;
         long biWidth, biHeight;
-        WORD biPlanes, biBitCount;
+        unsigned short biPlanes, biBitCount;
         DWORD biCompression, biSizeImage;
         long biXPelsPerMeter, biYPelsPerMeter;
         DWORD biClrUsed, biClrImportant;
@@ -85,7 +85,11 @@ static struct {
 /* ---- Bild ------------------------------------------------------------------ */
 static BYTE __far *row(short y)
 {
+#ifdef FAPI32
+    return (BYTE *)scene[y >= SEGR] + (y >= SEGR ? y - SEGR : y) * SB;
+#else
     return (BYTE __far *)(((DWORD)scene[y >= SEGR] << 16) | (WORD)((WORD)(y >= SEGR ? y - SEGR : y) * SB));
+#endif
 }
 
 static void bi_init(void)
@@ -155,7 +159,7 @@ static void px(short x, short y, BYTE c)
 }
 
 /* 1-Bit-Zeichen, auf Wunsch um 180 Grad gedreht (Punktspiegelung der Karte) */
-static void mono(const WORD *g, short w, short h, short x, short y, BYTE c, BYTE rot)
+static void mono(const unsigned short *g, short w, short h, short x, short y, BYTE c, BYTE rot)
 {
     short i, j;
     WORD v;

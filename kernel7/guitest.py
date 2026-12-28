@@ -9,7 +9,7 @@ gezeichnetes Bild genauso aussieht."""
 import random, re, sys, time, zlib
 from guitty import Bild as Bild_, Oberflaeche
 
-BILD = 0xa3e4d10a                                # Pruefsumme von WINTEST
+BILD = 0x8c8ca022                                # Pruefsumme von WINTEST
 build, *opt = sys.argv[1:]
 v = Oberflaeche(build, opt)
 ok, hin, taste, ziehe = v.ok, v.hin, v.taste, v.ziehe

@@ -199,7 +199,22 @@
 #define MDITILE_HORIZONTAL 1
 #define NULL_ERASE      0
 
+/* Quellen der 6.x: -DGUI_ANSI, dann sind alle Texte ANSI (CP1252). Bildschirm, Titel,
+ * Tasten, Ablage und INI-Dateien setzt die Bibliothek um, GuiOemToAnsi und GuiAnsiToOem
+ * arbeiten wie in der 6.x */
+#ifdef GUI_ANSI
+__attribute__((weak)) const char gui_ansi = 1;
+#endif
+
+/* Zwischenablage der FAPI: hier die der Oberflaeche */
+#undef DosClipPut
+#undef DosClipGet
+#define DosClipPut(s, p, n) (GuiSetClipboardData(CF_OEMTEXT, (p), (n)) ? 0 : FAPI_ERROR)
+unsigned gui_clip_get(char *p, unsigned n);     /* Laenge des Ganzen oder Fehler */
+#define DosClipGet(s, p, n) gui_clip_get((p), (n))
+
 /* --- nur FAPI32 --- */
+void  GuiTaskSwitch(WORD i);              /* Fenster i aus GuiTaskInfo nach vorn */
 /* Speicher; 0 = keiner mehr. Kleine Stuecke, grosse Bloecke nimmt DosAllocMem */
 void *GuiAlloc(unsigned n);             /* mit Nullen */
 void *GuiRealloc(void *p, unsigned n);

@@ -54,6 +54,29 @@ struct dm {
 #define DM_PUT      16          /* struct dm_put und Inhalt */
 #define DM_GET      17          /* uint32_t: ab welcher Stelle */
 
+/* Bild mit hoechstens 256 Farben: struct dm_runs, n Byte Daten, auf 4 aufgefuellt
+ * die Farben 00RRGGBBh. Daten: k < 80h: k + 1 Punkte folgen einzeln, sonst
+ * k - 7Eh mal der Punkt dahinter; ein Lauf geht ueber das Zeilenende weiter */
+#define DM_RUNS     18
+#define DM_INVERT   19          /* struct dm_clip: jeder Punkt wird sein Gegenteil. Nur
+                                 * in dem, was man gerade ganz neu gezeichnet hat */
+/* Bild der Schrift: uint32_t Stelle, uint32_t DF_*; Antwort wie bei DM_GET. DF_UI und
+ * DF_BOLD: 256 mal DF_UI_H Worte, Bit 15 links; DF_FIXED: 256 mal 16 Byte */
+#define DM_FONT     20
+
+/* Lage und Groesse aendern: struct dm_clip, x, y wie DE_PLACE (x = DI_OWN: bleibt),
+ * w, h der Inhalt (0: bleibt). Der Dienst haelt es am Bildschirm; danach kommen
+ * DE_SIZE und DE_PLACE wie nach dem Ziehen. Symbol und Vollbild merken es sich */
+#define DM_PLACE    21
+
+/* Alle Fenster ohne owner, fuer einen Task-Manager. Antwort wie bei DM_GET, Rumpf
+ * uint32_t Stelle; Inhalt struct dm_task, das vorderste zuerst. Ab Stelle 0 wird die
+ * Liste neu aufgestellt und jedes Programm gefragt, ob es noch antwortet */
+#define DM_TASKS    22
+#define DM_TASK     23          /* uint32_t key, uint32_t: DS_* wie DM_STATE oder ... */
+#define DT_CLOSE    16          /* ... das Fenster bekommt DE_CLOSE */
+#define DM_PONG     24          /* Antwort auf DE_PING, macht dsp_event selbst */
+
 struct dm_open {
     uint16_t w, h;              /* Inhalt */
     uint32_t ground;            /* Grundfarbe */
@@ -96,6 +119,12 @@ struct dm_image {
     int16_t x, y;
     uint16_t w, h;
 };
+struct dm_runs {
+    int16_t x, y;
+    uint16_t w, h;              /* w hoechstens RUNS_W */
+    uint16_t n, colors;
+};
+#define RUNS_W      512
 struct dm_copy {
     int16_t sx, sy, dx, dy;
     uint16_t w, h;
@@ -123,6 +152,13 @@ struct dm_icon {
     struct symbol s;
 };
 #define DI_OWN      (-32768)
+struct dm_task {
+    uint32_t key;               /* des Fensters, wird nicht wiederverwendet */
+    uint32_t proc;              /* Nummer des Programms (nk_procstat.id) */
+    uint32_t state;             /* DS_NORMAL, DS_SYMBOL, DS_BIG, dazu DT_HUNG */
+    char title[48];
+};
+#define DT_HUNG     0x100       /* antwortet seit 5 s nicht */
 /* DM_STATE, und so meldet es DE_PLACE */
 #define DS_NORMAL   0
 #define DS_SYMBOL   1
@@ -149,6 +185,7 @@ struct de {
 #define DE_CLOSE    6           /* der Benutzer moechte es schliessen */
 #define DE_FOCUS    7           /* w: 1 = bekommt jetzt die Tasten */
 #define DE_PLACE    8           /* x, y wie bei DM_OPEN, w: DS_*, h: 0 */
+#define DE_PING     11          /* bitte DM_PONG; sieht das Programm nicht */
 #define DE_LOOK     10          /* x: neues Aussehen, danach DE_EXPOSE */
 #define DE_END      9           /* w: 0 = niemand mehr da, 1 = einer will bleiben */
 

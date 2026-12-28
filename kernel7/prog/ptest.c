@@ -656,7 +656,7 @@ static void test_fenster(void)          /* NKO_VIEW und NK_PORT */
          nk2(NK_PORT, "", 0) == NK_E_ARG && nk2(NK_ACCEPT, p, g) == NK_E_TIMEOUT &&
          nk_wait1(p, 0) == NK_E_TIMEOUT && nk3(NK_CONNECT, "PTEST.A", 7, h) == 0 &&
          nk_write(h[1], "vorab", 5) == 5 && nk_wait1(p, 0) == 0 &&
-         nk2(NK_ACCEPT, p, g) == 0 && nk_wait1(p, 0) == NK_E_TIMEOUT &&
+         nk2(NK_ACCEPT, p, g) > 0 && nk_wait1(p, 0) == NK_E_TIMEOUT &&
          nk5(NK_READ, NK_U(g[0]), NK_U(b), 99, NK_POS, NK_POS) == 5;
     /* ohne Warten: alles oder nichts */
     ok &= nk5(NK_WRITE, NK_U(g[1]), NK_U(voll), 3000, NK_TRY, NK_TRY) == 3000 &&

@@ -254,6 +254,139 @@ void dsp_image(uint8_t win, int x, int y, unsigned w, unsigned h,
             memcpy(p, px, w * 4);
     }
 }
+int dsp_font(unsigned font, void *d)
+{
+    struct { struct dm m; uint32_t at, font; } q = { { sizeof q, DM_FONT, 0 }, 0, font };
+    struct dm_data a;
+    uint32_t max = font == DF_FIXED ? 256 * 16 : 256 * DF_UI_H * 2;
+    int32_t h[2];
+    if (!line_open(h))
+        return 0;
+    while (q.at < max && nk_write(h[1], &q, sizeof q) == sizeof q && all(h[0], &a, sizeof a) &&
+           a.n && a.n <= max - q.at && all(h[0], (uint8_t *)d + q.at, a.n))
+        q.at += a.n;
+    nk1(NK_CLOSE, h[0]);
+    nk1(NK_CLOSE, h[1]);
+    return q.at == max;
+}
+unsigned dsp_tasks(struct dm_task *t, unsigned max)
+{
+    struct { struct dm m; uint32_t at; } q = { { sizeof q, DM_TASKS, 0 }, 0 };
+    struct dm_data a;
+    int32_t h[2];
+    uint32_t room = max * sizeof *t;
+    if (!line_open(h))
+        return 0;
+    while (q.at < room && nk_write(h[1], &q, sizeof q) == sizeof q &&
+           all(h[0], &a, sizeof a) && a.n) {
+        char c[DM_PIECE];
+        if (a.n > sizeof c || !all(h[0], c, a.n))
+            break;
+        memcpy((char *)t + q.at, c, a.n < room - q.at ? a.n : room - q.at);
+        q.at += a.n;
+        if (q.at >= a.total)
+            break;
+    }
+    nk1(NK_CLOSE, h[0]);
+    nk1(NK_CLOSE, h[1]);
+    return (q.at < room ? q.at : room) / sizeof *t;
+}
+void dsp_task(uint32_t key, uint32_t what)
+{
+    uint32_t *o = rec(DM_TASK, 0, 8);
+    o[0] = key;
+    o[1] = what;
+}
+void dsp_place(uint8_t win, int x, int y, unsigned w, unsigned h)
+{
+    struct dm_clip *o = rec(DM_PLACE, win, sizeof *o);
+    *o = (struct dm_clip){ (int16_t)x, (int16_t)y, (uint16_t)w, (uint16_t)h };
+}
+void dsp_invert(uint8_t win, int x, int y, unsigned w, unsigned h)
+{
+    struct dm_clip *o = rec(DM_INVERT, win, sizeof *o);
+    *o = (struct dm_clip){ (int16_t)x, (int16_t)y, (uint16_t)w, (uint16_t)h };
+}
+void dsp_runs(uint8_t win, int x, int y, unsigned w, unsigned h,
+              const uint8_t *px, unsigned stride, const uint32_t *pal)
+{
+    static uint8_t name[256];           /* Farbe -> Nummer im Satz + 1 */
+    static uint8_t d[DM_MAX];
+    static uint32_t col[256];
+    const unsigned max = DM_MAX - sizeof(struct dm) - sizeof(struct dm_runs) - 4;
+    for (; w > RUNS_W; w -= RUNS_W, px += RUNS_W, x += RUNS_W)
+        dsp_runs(win, x, y, RUNS_W, h, px, stride, pal);
+    while (h && w) {
+        struct dm_runs *o;
+        unsigned n = 0, nc = 0, rows = 0, k, last = ~0U, lit = ~0U;
+        memset(name, 0, sizeof name);
+        /* last: Stelle des offenen Laufs, lit: der offenen Einzelpunkte */
+        for (; rows < h; rows++, px += stride) {
+            unsigned fresh = 0;
+            /* genau zaehlen nur, wenn es knapp werden kann */
+            if (n + w + w / 64 + 4 + (nc + (w < 256 ? w : 256)) * 4 > max || nc + w > 255) {
+                uint8_t seen[32];
+                memset(seen, 0, sizeof seen);
+                for (k = 0; k < w; k++)
+                    if (!name[px[k]] && !(seen[px[k] >> 3] >> (px[k] & 7) & 1)) {
+                        seen[px[k] >> 3] |= (uint8_t)(1 << (px[k] & 7));
+                        fresh++;
+                    }
+                if (n + w + w / 64 + 4 + (nc + fresh) * 4 > max || nc + fresh > 255)
+                    break;
+            }
+            for (k = 0; k < w;) {
+                unsigned c = px[k], r = 1, i;
+                while (k + r < w && px[k + r] == c)
+                    r++;
+                if (!name[c]) {
+                    col[nc] = pal[c];
+                    name[c] = (uint8_t)++nc;
+                }
+                i = name[c] - 1U;
+                k += r;
+                if (last != ~0U && d[last + 1] == i)
+                    while (r && d[last] < 0xFF)
+                        d[last]++, r--;
+                while (r) {
+                    if (r > 2 || (r == 2 && lit == ~0U)) {
+                        unsigned t = r > 129 ? 129 : r;
+                        last = n;
+                        d[n++] = (uint8_t)(t + 0x7E);
+                        d[n++] = (uint8_t)i;
+                        lit = ~0U;
+                        r -= t;
+                    } else {
+                        if (lit == ~0U || d[lit] == 0x7F) {
+                            lit = n;
+                            d[n++] = 0xFF;
+                        }
+                        d[lit]++;
+                        d[n++] = (uint8_t)i;
+                        last = ~0U;
+                        r--;
+                    }
+                }
+            }
+        }
+        if (!rows) {                    /* eine Zeile mit zu vielen Farben: teilen */
+            dsp_runs(win, x, y, w / 2, 1, px, stride, pal);
+            dsp_runs(win, x + (int)(w / 2), y, w - w / 2, 1, px + w / 2, stride, pal);
+            px += stride;
+            y++;
+            h--;
+            continue;
+        }
+        k = (n + 3) & ~3U;
+        o = rec(DM_RUNS, win, sizeof *o + k + nc * 4);
+        *o = (struct dm_runs){ (int16_t)x, (int16_t)y, (uint16_t)w, (uint16_t)rows, (uint16_t)n,
+                               (uint16_t)nc };
+        memcpy(o + 1, d, n);
+        memcpy((uint8_t *)(o + 1) + k, col, nc * 4);
+        y += (int)rows;
+        h -= rows;
+    }
+}
 void dsp_copy(uint8_t win, int sx, int sy, int dx, int dy, unsigned w, unsigned h)
 {
     struct dm_copy *o = rec(DM_COPY, win, sizeof *o);
@@ -266,6 +399,7 @@ int dsp_more(void) { return evi != evn; }
 int dsp_event(struct de *e, uint32_t ms)
 {
     int32_t n;
+again:
     if (evi == evn) {
         dsp_flush();
         n = nk_wait1(dsp_in, ms);
@@ -287,6 +421,11 @@ int dsp_event(struct de *e, uint32_t ms)
         evi = 0;
     }
     *e = ev[evi++];
+    if (e->type == DE_PING) {           /* gleich hinaus, das Programm rechnet vielleicht */
+        rec(DM_PONG, 0, 0);
+        dsp_flush();
+        goto again;
+    }
     if ((e->type == DE_SCREEN || e->type == DE_LOOK) && (uint16_t)e->x < NLOOK)
         look = &looks[e->x];
     return 1;

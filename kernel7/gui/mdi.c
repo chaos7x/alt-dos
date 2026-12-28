@@ -43,7 +43,7 @@ void mdi_retitle(struct wnd *f)
         n += s_len(t + n);
         s_cpy(t + n, "]", 2);
     }
-    dsp_title(f->wid, t);
+    dsp_title(f->wid, plain(t));
 }
 /* Systemmenue des Kinds in der Leiste des Rahmens: ein Eintrag ohne Text */
 static void bar_fix(struct wnd *c)

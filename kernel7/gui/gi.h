@@ -112,7 +112,35 @@ int  nc_mouse(struct wnd *w, int x, int y, unsigned msg);       /* ab der Ecke *
 void activate(struct wnd *w);
 
 /* DC */
-struct bmp { int w, h; uint32_t *px; };
+struct bmp { int w, h, n; uint32_t pal[256]; uint8_t px[]; };   /* pal: 00RRGGBB, n belegt */
+HBITMAP bmp_new(int w, int h);
+struct bmp *bmp_of(HBITMAP h);
+/* Zeichnen in ein Bild (bitmap.c); r, lim im Bild, was hinausragt, faellt weg */
+void b_fill(struct bmp *m, const struct rc *r, uint32_t c);
+void b_invert(struct bmp *m, const struct rc *r);
+void b_text(struct bmp *m, const struct rc *at, const struct rc *lim, const char *s,
+            uint32_t fg, uint32_t bg, unsigned font);
+void b_mono(struct bmp *m, int x, int y, int w, int h, const struct rc *lim,
+            const uint8_t *p, int stride, uint32_t fg);
+void b_icon(struct bmp *m, int x, int y, const struct rc *lim, const struct symbol *s);
+void b_pic(struct bmp *m, const struct rc *at, const struct rc *lim, const uint8_t *px,
+           int stride, const uint32_t *pal);
+
+/* Texte eines Programms der 6.x sind ANSI (GUI_ANSI in atgui.h), sonst CP437 */
+extern const char gui_ansi __attribute__((weak));
+extern const uint8_t ansi_oem[128], oem_ansi[128];
+#define IS_ANSI     (&gui_ansi != 0)
+static inline uint8_t GLYPH(char c)
+{
+    return (uint8_t)c > 127 && IS_ANSI ? ansi_oem[(uint8_t)c - 128] : (uint8_t)c;
+}
+static inline uint8_t CHAR_IN(char c)
+{
+    return (uint8_t)c > 127 && IS_ANSI ? oem_ansi[(uint8_t)c - 128] : (uint8_t)c;
+}
+char *own(const char *s);       /* Text dieser Bibliothek, wie ihn das Programm hat;
+                                 * gilt bis zum vierten Aufruf danach */
+char *plain(const char *s);     /* Text des Programms in CP437, ebenso */
 struct dc {
     int used;
     struct wnd *w;
@@ -135,12 +163,15 @@ void d_text(struct dc *d, int x, int y, const char *s, int n, unsigned font,
 void d_mono(struct dc *d, int x, int y, int w, int h, const uint8_t *b, int stride,
             uint32_t fg);
 void d_amp(struct dc *d, int x, int y, const char *s, unsigned font, uint32_t fg);
+void d_pic(struct dc *d, int x, int y, int w, int h, const uint8_t *px, int stride,
+           const uint32_t *pal);
 void d_sb(struct dc *d, int x, int y, int len, int across, const struct sb *s);
 int  amp_w(const char *s, unsigned font);
 int  text_w(const char *s, int n, unsigned font);
 unsigned font_df(HFONT f);      /* DF_*; 0 = Schrift der Dialoge */
 int  font_h(unsigned df);
 int  brush_rgb(HBRUSH b, uint32_t *c);  /* 0 = durchsichtig */
+int  pen_rgb(HPEN b, uint32_t *c);
 uint32_t sysrgb(int i);
 #define SWAPC(c) (((c) & 0xFF) << 16 | ((c) & 0xFF00) | ((c) >> 16 & 0xFF))
 #define UF      (look->bold ? DF_BOLD : DF_UI)
@@ -168,6 +199,8 @@ void mdi_init(void);
 void dlg_defs(struct wnd *w, struct wnd *focus);        /* wer den Rand hat */
 long dlg_proc(HWND h, WORD m, WORD wp, DWORD lp);
 int  dlg_unit(void);            /* Breite von vier waagerechten Einheiten */
+HWND dlg_shell(const char *title, int w, int h, HWND owner, GUIPROC proc);  /* leerer Dialog */
+int  dlg_modal(HWND d, HWND owner, DWORD param);        /* bis GuiEndDialog */
 void ctl_init(void);            /* eingebaute Klassen */
 void menu_event(const struct de *e);
 extern uint8_t pop_wid;         /* offenes Klappmenue */

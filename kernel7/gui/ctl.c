@@ -46,7 +46,7 @@ long GuiDefWindowProc(HWND h, WORD m, WORD wp, DWORD lp)
         GuiFree(w->text);
         w->text = dup(GUI_PTR(lp));
         if (w->wid)
-            dsp_title(w->wid, w->text ? w->text : "");
+            dsp_title(w->wid, w->text ? plain(w->text) : "");
         else if (w->c.y0 >= CAPH || w->mini)
             w->nc = 1;
         return 1;

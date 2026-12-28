@@ -911,7 +911,7 @@ static int32_t sys_port(const uint32_t *a)
 static int32_t sys_connect(const uint32_t *a)
 {
     struct kobj *e[2];
-    int32_t r = port_connect(a[0], a[1], e);
+    int32_t r = port_connect(a[0], a[1], e, ME->id);
     return r ? r : give_two(e, a[2]);
 }
 
@@ -924,7 +924,11 @@ static int32_t sys_accept(const uint32_t *a)
         r = port_accept(k, e);
         kobj_put(k);
     }
-    return r ? r : give_two(e, a[1]);
+    if (r > 0) {
+        int32_t g = give_two(e, a[1]);
+        r = g ? g : r;
+    }
+    return r;
 }
 
 static int32_t sys_display(const uint32_t *a)

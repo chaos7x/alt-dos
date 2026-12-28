@@ -18,7 +18,12 @@
 #include "../include/athelp.h"
 #include "acc.h"
 
+#ifdef FAPI32
+#define MK_FP(s, o) ((void *)((s) + (o)))
+#else
 #define MK_FP(s, o) ((void __far *)(((unsigned long)(s) << 16) | (unsigned)(o)))
+#endif
+typedef unsigned short W16;             /* in Datei und Ablage; WORD hat in der 7.x 32 Bit */
 
 #define ID_NEW   1
 #define ID_OPEN  2
@@ -56,7 +61,7 @@
 #define F_SPEC   2
 
 struct ap { WORD t; BYTE fl; char s[TXT + 1]; };
-struct rec { WORD len, day, marks, cbn; };      /* + Notiz + Termine      */
+struct rec { W16 len, day, marks, cbn; };      /* + Notiz + Termine      */
 
 static struct ap ap[NAP];
 static short nap, cur, top, vis;
@@ -73,7 +78,7 @@ static WORD al_day, al_min;             /* bis hierhin geweckt            */
 static BYTE tpl[900];
 
 /* Kopf der Datei hinter der Kennung */
-static struct { WORD early, sound, iv, miniv, h24, start; } cf = { 0, 1, 2, 60, 1, 480 };
+static struct { W16 early, sound, iv, miniv, h24, start; } cf = { 0, 1, 2, 60, 1, 480 };
 static const BYTE magic[8] = { 0xB5, 0xA2, 0xB0, 0xB3, 0xB3, 0xB0, 0xA2, 0xB5 };
 static const WORD mbit[5] = { 128, 256, 512, 1024, 2048 };
 
@@ -252,7 +257,7 @@ static void get_day(void)
         note[i] = 0;
         e = o + r->len;
         for (o += sizeof(struct rec) + r->cbn; o < e && st[o] > 4; o += st[o])
-            add(*(WORD __far *)(st + o + 2), st[o + 1], (const char __far *)st + o + 4);
+            add(*(W16 __far *)(st + o + 2), st[o + 1], (const char __far *)st + o + 4);
     }
     for (t = 0; t < 1440; t += step())
         add(t, 0, "");
@@ -285,7 +290,7 @@ static void put_day(void)
             k = slen(ap[i].s);
             *p++ = (BYTE)(k + 5);
             *p++ = ap[i].fl;
-            *(WORD __far *)p = ap[i].t;
+            *(W16 __far *)p = ap[i].t;
             p += 2;
             for (k = 0; (*p++ = ap[i].s[k]) != 0; k++)
                 ;
@@ -631,7 +636,7 @@ again:
         if (!has(o, d + next)) continue;
         e = o + REC(o)->len;
         for (o += sizeof(struct rec) + REC(o)->cbn; o < e && st[o] > 4; o += st[o]) {
-            t = *(WORD __far *)(st + o + 2);
+            t = *(W16 __far *)(st + o + 2);
             if (!(st[o + 1] & F_ALARM) || t >= 1440) continue;
             if (next) {
                 if (t > m + cf.early - 1440 || t > 15 || (rungn & (1 << t))) continue;
@@ -676,7 +681,8 @@ static void fpad(WORD h, WORD n)
 
 static BOOL write_cal(void)
 {
-    WORD h, o, n = 0, blk, d[6], e, i, k;
+    WORD h, o, blk, e, i, k;
+    W16 n = 0, d[6];
     struct rec __far *r;
     GuiAnsiToOem(file, ofile);
     h = DosCreate(ofile);
@@ -729,7 +735,7 @@ static BOOL rd(WORD h, unsigned long pos, void *p, WORD n)
 static WORD read_cal(const char *f)
 {
     static BYTE hd[64];
-    static WORD d[6], q[5];
+    static W16 d[6], q[5];
     WORD h, i, j, n, o, k, m, r = 0;
     unsigned long pos;
     struct rec __far *p;
@@ -741,7 +747,7 @@ static WORD read_cal(const char *f)
         if (hd[i] != magic[i]) r = 2;
     if (!r) {
         stn = 0;
-        n = *(WORD *)(hd + 8);
+        n = *(W16 *)(hd + 8);
         for (i = 0; i < sizeof(cf); i++) ((BYTE *)&cf)[i] = hd[10 + i];
         if (cf.iv > 2) cf.iv = 2;
         if (cf.start >= 1440) cf.start = 480;

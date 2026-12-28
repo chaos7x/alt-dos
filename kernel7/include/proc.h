@@ -72,7 +72,7 @@ extern uint8_t disp_there;              /* display.c ist noch im Speicher */
 
 /* port.c */
 struct kobj *port_new(uint32_t name, uint32_t len, int32_t *err);
-int32_t  port_connect(uint32_t name, uint32_t len, struct kobj **e);
+int32_t  port_connect(uint32_t name, uint32_t len, struct kobj **e, uint32_t who);
 int32_t  port_accept(struct kobj *k, struct kobj **e);
 void     port_close(struct kobj *k);
 

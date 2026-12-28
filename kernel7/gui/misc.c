@@ -3,7 +3,47 @@
 #include "gi.h"
 #include "../prog/run.h"
 
-/* --- INI-Dateien (C:\DOS, CP437) --------------------------------------------------------- */
+/* --- Zeichensatz: Programme der 6.x rechnen mit ANSI (CP1252), alles andere mit CP437 ------- */
+
+const uint8_t ansi_oem[128] = {
+    63, 63, 39, 159, 34, 46, 63, 63, 94, 63, 83, 60, 79, 63, 63, 63, 63, 39, 39, 34, 34, 249, 45,
+    45, 63, 63, 115, 62, 111, 63, 63, 89, 255, 173, 155, 156, 42, 157, 124, 63, 34, 99, 166, 174,
+    170, 45, 114, 45, 248, 241, 253, 51, 39, 230, 63, 250, 44, 49, 167, 175, 172, 171, 51, 168, 65,
+    65, 65, 65, 142, 143, 146, 128, 69, 144, 69, 69, 73, 73, 73, 73, 68, 165, 79, 79, 79, 79, 153,
+    120, 79, 85, 85, 85, 154, 89, 80, 225, 133, 160, 131, 97, 132, 134, 145, 135, 138, 130, 136,
+    137, 141, 161, 140, 139, 100, 164, 149, 162, 147, 111, 148, 246, 111, 151, 163, 150, 129, 121,
+    112, 152 };
+const uint8_t oem_ansi[128] = {
+    199, 252, 233, 226, 228, 224, 229, 231, 234, 235, 232, 239, 238, 236, 196, 197, 201, 230, 198,
+    244, 246, 242, 251, 249, 255, 214, 220, 162, 163, 165, 80, 131, 225, 237, 243, 250, 241, 209,
+    170, 186, 191, 63, 172, 189, 188, 161, 171, 187, 35, 35, 35, 124, 43, 63, 63, 63, 63, 43, 124,
+    43, 43, 63, 63, 43, 43, 43, 43, 43, 45, 43, 63, 63, 43, 43, 43, 43, 43, 61, 43, 63, 63, 63, 63,
+    63, 63, 63, 63, 63, 63, 43, 43, 35, 35, 35, 35, 35, 63, 223, 63, 63, 63, 63, 181, 63, 63, 63,
+    63, 63, 63, 63, 63, 63, 63, 177, 62, 60, 63, 63, 247, 126, 176, 183, 183, 118, 110, 178, 183,
+    160 };
+void GuiOemToAnsi(const char *s, char *d)
+{
+    for (; (*d = (char)CHAR_IN(*s)) != 0; s++, d++)
+        ;
+}
+void GuiAnsiToOem(const char *s, char *d)
+{
+    for (; (*d = (char)GLYPH(*s)) != 0; s++, d++)
+        ;
+}
+static char *turn(const char *s, void (*f)(const char *, char *))
+{
+    static char b[4][512];
+    static unsigned n;
+    char *d = b[n++ & 3];
+    s_cpy(d, s, sizeof b[0]);
+    f(d, d);
+    return d;
+}
+char *own(const char *s) { return IS_ANSI && s ? turn(s, GuiOemToAnsi) : (char *)s; }
+char *plain(const char *s) { return IS_ANSI && s ? turn(s, GuiAnsiToOem) : (char *)s; }
+
+/* --- INI-Dateien (C:\\DOS, CP437) --------------------------------------------------------- */
 
 WORD GuiGetWindowsDirectory(char *buf, WORD n)
 {
@@ -52,6 +92,9 @@ static char *ini_read(const char *file, int more, int *len)
     }
     DosClose(h);
     b[*len] = 0;
+    if (IS_ANSI)
+        for (n = 0; n < (unsigned)*len; n++)
+            b[n] = (char)CHAR_IN(b[n]);
     return b;
 }
 static int same(const char *a, int n, const char *b)    /* ohne Gross und klein */
@@ -224,6 +267,8 @@ BOOL GuiWriteProfile(const char *file, const char *sec, const char *key, const c
         ini_name(p, file, sizeof p);
         h = DosCreate(p);
         if (!FAPI_FAILED(h)) {
+            for (e = 0; IS_ANSI && e < o; e++)
+                t[e] = (char)GLYPH(t[e]);
             n = DosWrite(h, t, (unsigned)o);
             DosClose(h);
         } else
@@ -247,12 +292,48 @@ BOOL GuiSetClipboardData(WORD fmt, const void *p, WORD n)
         return 0;
     for (k = 0; k < n && s[k]; k++)
         ;
+    if (IS_ANSI && fmt == CF_TEXT) {    /* die Ablage hat CP437 */
+        char *t = GuiAlloc(k + 1);
+        BOOL r;
+        unsigned i;
+        if (!t)
+            return 0;
+        for (i = 0; i < k; i++)
+            t[i] = (char)GLYPH(s[i]);
+        r = dsp_put_text(t, k);
+        GuiFree(t);
+        return r;
+    }
     return dsp_put_text(s, k);
 }
 DWORD GuiGetClipboardSize(WORD fmt)
 {
     uint32_t n = fmt == CF_TEXT || fmt == CF_OEMTEXT ? dsp_get_text(0, 0) : 0;
     return n ? n + 1 : 0;
+}
+WORD GuiGetClipboardData(WORD fmt, DWORD off, void *buf, WORD n)
+{
+    uint32_t have = GuiGetClipboardSize(fmt), k;
+    char *t = have ? GuiAlloc(have) : 0;
+    if (!t)
+        return 0;
+    have = dsp_get_text(t, have - 1) + 1;
+    if (IS_ANSI && fmt == CF_TEXT)
+        GuiOemToAnsi(t, t);
+    k = off < have ? have - off : 0;
+    k = k > n ? n : k;
+    memcpy(buf, t + off, k);
+    GuiFree(t);
+    return k;
+}
+unsigned gui_clip_get(char *p, unsigned n)
+{
+    unsigned k = GuiGetClipboardSize(CF_OEMTEXT);
+    if (!k)
+        return FAPI_ERROR;
+    if (p)
+        GuiGetClipboardData(CF_OEMTEXT, 0, p, n);
+    return k - 1;
 }
 BOOL GuiIsClipboardFormatAvailable(WORD fmt) { return GuiGetClipboardSize(fmt) != 0; }
 
@@ -269,7 +350,7 @@ void ui_add(char *d, const char *s, unsigned max)
 int ui_message(struct ui_win *o, const char *title, const char *text, int kind)
 {
     (void)kind;
-    GuiMessageBox(h_active, text, title, MB_OK | MB_ICONEXCLAMATION);
+    GuiMessageBox(h_active, own(text), own(title), MB_OK | MB_ICONEXCLAMATION);
     (void)o;
     return UI_OK;
 }
@@ -277,6 +358,8 @@ WORD GuiExecDir(const char *cmd, WORD show, const char *dir)
 {
     struct ui_win u;
     char t[64];
+    cmd = plain(cmd);
+    dir = plain(dir);
     memset(&u, 0, sizeof u);
     u.id = W(h_active) ? top_of(W(h_active))->wid : 0;
     run_word(cmd, t, sizeof t);
@@ -286,8 +369,94 @@ WORD GuiExecDir(const char *cmd, WORD show, const char *dir)
 }
 WORD GuiWinExec(const char *cmd, WORD show) { return GuiExecDir(cmd, show, ""); }
 void GuiMessageBeep(WORD type) { (void)type; }
+/* --- Fenster aller Programme (Task-Manager) --------------------------------------------------- */
+
+/* Aufbau wie in der 6.x (include/guiproto.h); main ist nur die Nummer der Zeile + 1 */
+struct gtask {
+    uint8_t used, kind, hung, rsv;
+    uint16_t pid, main;
+    char name[9];
+    uint8_t rsv2;
+    char title[48];
+};
+#define NTASKS 24
+static struct dm_task *tasks;
+static unsigned ntasks;
+
+/* i = 0 holt die Liste neu; das vorderste Fenster ist das erste */
+BOOL GuiTaskInfo(WORD i, void *p)
+{
+    struct gtask *g = p;
+    struct nk_procstat ps;
+    unsigned k;
+    if (!tasks && !(tasks = GuiAlloc(NTASKS * sizeof *tasks)))
+        return 0;
+    if (!i)
+        ntasks = dsp_tasks(tasks, NTASKS);
+    if (i >= NTASKS)
+        return 0;
+    memset(g, 0, sizeof *g);
+    if (i >= ntasks)
+        return 1;
+    g->used = 1;
+    g->kind = 1;
+    g->hung = (tasks[i].state & DT_HUNG) != 0;
+    g->pid = (uint16_t)tasks[i].proc;
+    g->main = (uint16_t)(i + 1);
+    if (!nk2(NK_PROC_NEXT, tasks[i].proc - 1, &ps) && ps.id == tasks[i].proc)
+        for (k = 0; k < 8 && ps.name[k] && ps.name[k] != '.'; k++)
+            g->name[k] = (char)upc((uint8_t)ps.name[k]);
+    for (k = 0; k < sizeof g->title - 1 && tasks[i].title[k]; k++)
+        g->title[k] = (char)CHAR_IN(tasks[i].title[k]);
+    return 1;
+}
+/* hart: das Programm beenden, sonst wie ueber das Systemmenue schliessen */
+BOOL GuiEndTask(WORD i, BOOL hart)
+{
+    int32_t h, r;
+    if (i >= ntasks)
+        return 0;
+    if (!hart) {
+        dsp_task(tasks[i].key, DT_CLOSE);
+        return 1;
+    }
+    h = nk1(NK_PROC_OPEN, tasks[i].proc);
+    if (h < 0)
+        return 0;
+    r = nk2(NK_PROC_KILL, h, 255);
+    nk1(NK_CLOSE, h);
+    return !r;
+}
+void GuiTaskSwitch(WORD i)
+{
+    if (i < ntasks)
+        dsp_task(tasks[i].key, DS_FRONT);
+}
 BOOL GuiExitWindows(void)
 {
     dsp_end(0, 0);
     return 1;
 }
+
+/* --- Hilfe: WINHELP gibt es in der 7.x noch nicht ----------------------------------------- */
+
+BOOL GuiWinHelp(HWND h, const char *file, WORD cmd, DWORD data)
+{
+    (void)h, (void)file, (void)cmd, (void)data;
+    return 0;
+}
+BOOL GuiHelp(HWND h, WORD t) { return GuiWinHelp(h, "", HELP_CONTEXT, t); }
+void GuiHelpMenu(HMENU m, WORD t, BOOL f1) { (void)m, (void)t, (void)f1; }
+void GuiHelpKey(WORD t) { (void)t; }
+
+/* --- Drucker: noch keiner ------------------------------------------------------------------ */
+
+HDC GuiCreateDC(const char *drv, const char *dev, const char *port)
+{
+    (void)drv, (void)dev, (void)port;
+    return 0;
+}
+int GuiStartDoc(HDC dc, const char *title) { (void)dc, (void)title; return -1; }
+int GuiStartPage(HDC dc) { (void)dc; return -1; }
+int GuiEndPage(HDC dc) { (void)dc; return -1; }
+int GuiEndDoc(HDC dc) { (void)dc; return -1; }

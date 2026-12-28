@@ -61,6 +61,11 @@ sym edit text NOTEPAD
 sym taskman text TASKMGR
 sym notepad fenster NOTEPAD
 sym winfile fenster WINFILE
+sym calc fenster CALC
+sym sol fenster SOL
+sym charmap fenster CHARMAP
+sym calendar fenster CALENDAR
+sym taskmgr fenster TASKMGR
 sym mem text SYSINFO
 sym ipconfig text CPNETZ
 sym fdisk text DISKMAN
@@ -91,7 +96,7 @@ fapi() {                                        # Name, Schalter, Quellen
 }
 # Fenster der FAPI32 (gui/): dieselbe Schnittstelle wie apps/atgui.h
 L=
-for f in core draw menu ctl list mdi dlg misc; do
+for f in core draw bitmap menu ctl list mdi dlg misc filedlg; do
     ${P}gcc $FF -include fapi32.h -Ifapi -Iprog -Igui -c gui/$f.c -o $B/fapi/gui_$f.o
     L="$L $B/fapi/gui_$f.o"
 done
@@ -110,6 +115,16 @@ WFWARN="-Wno-all -Wno-extra"           # nicht unser Stil, Typfehler meldet GCC 
 python3 mkres.py winfile/wfres.rc winfile.h $B/wfres.c
 fapi winfile "-include fapi32.h -Igui -Iwinfile -fcommon -funsigned-char $WFWARN" winfile/*.c $B/wfres.c -L$B -lgui32
 ALT="-include fapi32.h -include atver.h -I. -I$B -funsigned-char -Wno-all -Wno-extra"
+# Programme der 6.x mit Fenster; ihre Texte sind ANSI. Der Pfad ../build der Quellen
+# fuehrt nach $B/build
+mkdir -p $B/build/icons $B/inc
+python3 ../tools/mkcards.py $B/build/icons/cards.h
+WINAPPS="calc sol charmap calendar taskmgr"
+for t in $WINAPPS; do
+    case $t in calc) u=;; *) u="../apps/acc.c ../apps/util.c";; esac
+    case $t in taskmgr) u="$u fapi/policy.c";; esac
+    fapi $t "$ALT -Igui -I$B/inc -DGUI_ANSI -include atgui.h" ../apps/task_$t.c $u -L$B -lgui32
+done
 fapi cmd "$ALT" ../apps/task_cmd.c fapi/policy.c
 # Bootsektoren der 6.x, fuer die Abbilder unten und als C-Feld fuer SYS
 sed -n 's/^#define \(G[HEA]_[A-Z]*\) *\([0-9A-Fa-fx]*\).*/\1 equ \2/p' ../include/gpt.h > $B/gptoff.inc
@@ -238,7 +253,7 @@ mcopy $B/dhcp.elf c:DOS/DHCP.EXE
 awk '/^##/ || /^-----BEGIN/ {i=1} i {print} /^-----END/ || /^##/ {i=0}' ../certs/cacert.pem | \
     mcopy - c:DOS/SYSTEM/CACERT.PEM
 sed 's/$/\r/' GUI.CMD | mcopy - c:DOS/GUI.CMD
-for t in $TOOLS display progman winfile notepad term clock wintest ctltest; do
+for t in $TOOLS display progman winfile notepad term clock $WINAPPS wintest ctltest; do
     mcopy $B/$t.elf c:DOS/$(echo $t | tr a-z A-Z).EXE
 done
 if [ -f $EFI ]; then                    # dieselbe Platte startet auch ohne BIOS

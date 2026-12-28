@@ -68,7 +68,7 @@ def start(T, extra):
          '-drive', f'file={abbild},if=floppy,format=raw,snapshot=on']
     for i in (0, 1):
         drive, dev = ort(i)
-        a += dev
+        a += [x.partition(',bootindex')[0] for x in dev]        # geht -boot a vor
         if i and art == 'defekt':
             a += ['-drive', f'{drive},driver=raw,file.driver=blkdebug,'
                   f'file.image.driver=file,file.image.filename={T}/d1.img,'

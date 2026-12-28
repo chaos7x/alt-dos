@@ -142,7 +142,7 @@ void GuiEndDialog(HWND h, int r)
 
 /* --- Anlegen ---------------------------------------------------------------------- */
 
-static HWND shell(const char *title, int w, int h, HWND owner, GUIPROC proc)
+HWND dlg_shell(const char *title, int w, int h, HWND owner, GUIPROC proc)
 {
     static int ready;
     HWND d;
@@ -211,7 +211,7 @@ static HWND build(const void *tpl, HWND owner, GUIPROC proc)
         p += 2;
         str(&p);
     }
-    d = shell(title, w, h, owner, proc);
+    d = dlg_shell(title, w, h, owner, proc);
     if (!d)
         return 0;
     W(d)->style |= style & WS_VISIBLE;
@@ -237,7 +237,7 @@ static HWND build(const void *tpl, HWND owner, GUIPROC proc)
     }
     return d;
 }
-static int modal(HWND d, HWND owner, DWORD param)
+int dlg_modal(HWND d, HWND owner, DWORD param)
 {
     struct wnd *o = W(owner) ? top_of(W(owner)) : 0, *w = W(d);
     HWND oh = o ? o->h : 0, was = h_focus;
@@ -277,7 +277,7 @@ static int modal(HWND d, HWND owner, DWORD param)
 int GuiDialogBox(const void *tpl, WORD len, HWND owner, GUIPROC proc, DWORD param)
 {
     (void)len;
-    return modal(build(tpl, owner, proc), owner, param);
+    return dlg_modal(build(tpl, owner, proc), owner, param);
 }
 HWND GuiCreateDialog(const void *tpl, HWND owner, GUIPROC proc, DWORD param)
 {
@@ -455,7 +455,7 @@ int GuiMessageBox(HWND owner, const char *text, const char *cap, WORD type)
     if (w < (int)n * (bw + 10) + 30)
         w = (int)n * (bw + 10) + 30;
     h = r.bottom < 32 && ic ? 32 : r.bottom;
-    d = shell(cap ? cap : "Fehler", w, h + 74, owner, msg_proc);
+    d = dlg_shell(cap ? cap : "Fehler", w, h + 74, owner, msg_proc);
     if (!d)
         return 0;
     if (ic) {
@@ -471,7 +471,7 @@ int GuiMessageBox(HWND owner, const char *text, const char *cap, WORD type)
     W(d)->dlg->def = b[k][def < n ? def : 0].id;
     if (def)
         W(d)->focus = GuiGetDlgItem(d, b[k][def < n ? def : 0].id);
-    return modal(d, owner, 0);
+    return dlg_modal(d, owner, 0);
 }
 int GuiAbout(HWND owner, const char *app, const char *text, HICON i)
 {
@@ -503,7 +503,7 @@ static long in_proc(HWND h, WORD m, WORD wp, DWORD lp)
 }
 BOOL GuiInputBox(HWND owner, const char *title, const char *label, char *buf, int n)
 {
-    HWND d = shell(title, 340, 104, owner, in_proc);
+    HWND d = dlg_shell(title, 340, 104, owner, in_proc);
     if (!d)
         return 0;
     in_buf = buf;
@@ -512,7 +512,7 @@ BOOL GuiInputBox(HWND owner, const char *title, const char *label, char *buf, in
     GuiCreateChild("EDIT", buf, WS_VISIBLE | WS_BORDER | WS_TABSTOP | ES_AUTOHSCROLL, 14, 32, 312, 22, d, 100);
     GuiCreateChild("BUTTON", "OK", BS_DEFPUSHBUTTON | WS_VISIBLE | WS_TABSTOP, 74, 66, 92, 26, d, IDOK);
     GuiCreateChild("BUTTON", "Abbrechen", WS_VISIBLE | WS_TABSTOP, 174, 66, 92, 26, d, IDCANCEL);
-    return modal(d, owner, 0) == 1;
+    return dlg_modal(d, owner, 0) == 1;
 }
 
 /* --- Vorlagen im Programm bauen -------------------------------------------------------------- */

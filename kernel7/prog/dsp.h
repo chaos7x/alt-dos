@@ -56,6 +56,19 @@ void dsp_mono(uint8_t win, int x, int y, unsigned w, unsigned h,
               const uint8_t *bits, unsigned stride, uint32_t fg, uint32_t bg);
 void dsp_image(uint8_t win, int x, int y, unsigned w, unsigned h,
                const uint32_t *px, unsigned stride);
+/* Bild mit einer Farbtafel, je Punkt ein Byte: viel weniger als dsp_image */
+void dsp_runs(uint8_t win, int x, int y, unsigned w, unsigned h,
+              const uint8_t *px, unsigned stride, const uint32_t *pal);
+/* x = DI_OWN: bleibt dort; w, h: Inhalt, 0 = bleibt so gross */
+void dsp_place(uint8_t win, int x, int y, unsigned w, unsigned h);
+/* nur in dem, was gerade ganz neu gezeichnet wurde */
+void dsp_invert(uint8_t win, int x, int y, unsigned w, unsigned h);
+/* Bild der Schrift holen, um selbst Text in ein Bild zu setzen: 256 mal DF_UI_H
+ * Worte, bei DF_FIXED 256 mal 16 Byte. 0 = ging nicht */
+int dsp_font(unsigned font, void *d);
+/* Fenster aller Programme: Zahl, hoechstens max. dsp_task: DS_* oder DT_CLOSE */
+unsigned dsp_tasks(struct dm_task *t, unsigned max);
+void dsp_task(uint32_t key, uint32_t what);
 void dsp_copy(uint8_t win, int sx, int sy, int dx, int dy, unsigned w, unsigned h);
 void dsp_sized(uint8_t win);
 void dsp_flush(void);

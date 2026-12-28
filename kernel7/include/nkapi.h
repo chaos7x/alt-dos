@@ -73,7 +73,7 @@
 #define NK_DISPLAY      52  /* Anzeige, NKDI_*, Argumente       siehe unten */
 #define NK_PORT         53  /* Name, Laenge                     Handle      */
 #define NK_CONNECT      54  /* Name, Laenge, int32_t[2]         0           */
-#define NK_ACCEPT       55  /* Port, int32_t[2]                 0           */
+#define NK_ACCEPT       55  /* Port, int32_t[2]                 Programm    */
 #define NK_NCALLS       56
 
 /* NK_CREATE */
@@ -377,7 +377,8 @@ struct nk_session {
  * wird. NK_CONNECT verbindet: zwei Pipes, [0] zum Lesen, [1] zum Schreiben;
  * NK_E_NOTFOUND = den Dienst gibt es nicht. Der Dienst wartet auf sein Handle
  * und holt seine Enden mit NK_ACCEPT (NK_E_TIMEOUT: niemand da). Was der
- * Rufer schon hineinschreibt, bevor er dran ist, geht nicht verloren. */
+ * Rufer schon hineinschreibt, bevor er dran ist, geht nicht verloren. Das
+ * Ergebnis ist die Nummer des Programms (wie nk_procstat.id). */
 #define NK_PORTNAME      32
 #define NK_TRY           0xFFFFFFFEUL
 

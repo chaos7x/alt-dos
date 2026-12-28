@@ -31,6 +31,15 @@ static void sw_fill(const struct rect *r, uint32_t c)
         __asm__ volatile("rep stosl" : "+D"(p), "+c"(n) : "a"(c) : "memory");
     }
 }
+static void sw_invert(const struct rect *r)
+{
+    int y, x;
+    for (y = r->y0; y < r->y1; y++) {
+        uint32_t *p = at(r->x0, y);
+        for (x = r->x0; x < r->x1; x++, p++)
+            *p = ~*p;
+    }
+}
 static void sw_copy(int sx, int sy, const struct rect *r)
 {
     int n = r->y1 - r->y0, i;
@@ -108,7 +117,7 @@ static int linear_begin(int w, int h, int bits)
 static void linear_end(void) { }
 
 const struct card card_linear = {
-    "Bild der Firmware", linear_begin, linear_end, sw_fill, sw_copy, sw_mono,
+    "Bild der Firmware", linear_begin, linear_end, sw_fill, sw_invert, sw_copy, sw_mono,
     sw_image, sw_idle, 0, 0, sw_save, sw_put
 };
 
@@ -162,7 +171,7 @@ static int bochs_begin(int w, int h, int bits)
 static void bochs_end(void) { dispi(4, 0); }
 
 const struct card card_bochs = {
-    "Standard-VGA (Bochs)", bochs_begin, bochs_end, sw_fill, sw_copy, sw_mono,
+    "Standard-VGA (Bochs)", bochs_begin, bochs_end, sw_fill, sw_invert, sw_copy, sw_mono,
     sw_image, sw_idle, 0, 0, sw_save, sw_put
 };
 
@@ -292,6 +301,12 @@ static void hw_fill(const struct rect *r, uint32_t c)
         mga_fill(&k, (uint16_t)r->x0, (uint16_t)r->y0,
                  (uint16_t)(r->x1 - r->x0), (uint16_t)(r->y1 - r->y0), col(c));
 }
+static void hw_invert(const struct rect *r)
+{
+    if (room())
+        mga_invert(&k, (uint16_t)r->x0, (uint16_t)r->y0,
+                   (uint16_t)(r->x1 - r->x0), (uint16_t)(r->y1 - r->y0));
+}
 static void hw_copy(int sx, int sy, const struct rect *r)
 {
     if (room())
@@ -383,6 +398,6 @@ static void hw_curpos(int x, int y, int on)
 }
 
 const struct card card_mga = {
-    "Matrox", mga_open, mga_end, hw_fill, hw_copy, hw_mono, hw_image, mga_idle,
+    "Matrox", mga_open, mga_end, hw_fill, hw_invert, hw_copy, hw_mono, hw_image, mga_idle,
     hw_cursor, hw_curpos, 0, 0
 };

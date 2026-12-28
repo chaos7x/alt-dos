@@ -508,14 +508,19 @@ static void defaults(void)
     def_item(q, "Laufwerk C: pr\x81" "fen", "CHKDSK.EXE C:", "FDISK.EXE", 0);
     def_item(q, "CONFIG.SYS", "NOTEPAD.EXE C:\\CONFIG.SYS", "", 0);
     def_item(q, "Netzwerk", "IPCONFIG.EXE", "", 0);
-    q = def_group("Zubeh\x94r", 250, 210, 420, 170, 0);
+    q = def_group("Zubeh\x94r", 250, 210, 420, 180, 0);
     def_item(q, "Uhr", "CLOCK.EXE", "", 0);
+    def_item(q, "Kalender", "CALENDAR.EXE", "", 0);
+    def_item(q, "Rechner", "CALC.EXE", "", 0);
+    def_item(q, "Zeichentabelle", "CHARMAP.EXE", "", 0);
     def_item(q, "Speicher", "MEM.EXE", "", 0);
+    q = def_group("Spiele", 190, 170, 420, 130, 1);
+    def_item(q, "Solit\x84r", "SOL.EXE", "", 0);
     q = def_group("Hauptgruppe", 12, 12, 420, 180, 0);
     def_item(q, "Befehlszeile", "CMD.EXE", "TERM.EXE", 0);
     def_item(q, "Datei-Manager", "WINFILE.EXE", "", 0);
     def_item(q, "Editor", "NOTEPAD.EXE", "", 0);
-    def_item(q, "Task-Manager", "TASKMAN.EXE", "", 0);
+    def_item(q, "Task-Manager", "TASKMGR.EXE", "", 0);
 }
 
 /* --- Zeichnen ------------------------------------------------------------------- */
@@ -551,6 +556,7 @@ static int columns(int i, struct ui_scroll *s)
     c = c < 1 ? 1 : c;
     rows = (g[i].n + c - 1) / c;
     s->max = 0;
+    s->across = 0;
     if (rows * CH > h) {
         c = (w - UI_SB) / CW;
         c = c < 1 ? 1 : c;

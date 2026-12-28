@@ -116,7 +116,7 @@ char *acc_sdate(char *p, WORD day)
 
 void acc_now(WORD *day, WORD *min)
 {
-    static WORD dt[2];
+    static unsigned short dt[2];        /* WORD hat in der 7.x 32 Bit     */
     DosGetDateTime(dt);
     *day = acc_days(1980 + (dt[0] >> 9), (dt[0] >> 5) & 15, dt[0] & 31);
     *min = (dt[1] >> 11) * 60 + ((dt[1] >> 5) & 63);

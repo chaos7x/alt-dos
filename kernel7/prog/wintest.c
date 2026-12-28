@@ -4,6 +4,7 @@
  *
  *   WINTEST         das Bild; K zeichnet es noch einmal, zum Teil mit DM_COPY
  *   WINTEST TEMPO   misst, Ergebnis im Fenster und am Debugport
+ *   WINTEST HAENGT  das Bild, dann antwortet es nicht mehr (apptest.py)
  *   WINTEST FALSCH  schickt Unsinn: der Dienst muss es ueberstehen */
 #include "dsp.h"
 
@@ -16,6 +17,27 @@ static void small(int x, int y, unsigned n)     /* alle Lagen in einem Byte */
     for (i = 0; i < n; i++)
         dsp_mono(1, x + (int)i * 25, y, 17 + i, 40, mo, 8, 0x000080,
                  i & 1 ? DC_NONE : 0xC0FFFF);
+}
+
+/* Bild mit Farbtafel (Laeufe und einzelne Punkte), davon ein Stueck umgekehrt */
+static void colors(void)
+{
+    static uint8_t p[96 * 40];
+    static uint32_t pal[256];
+    unsigned x, y;
+    for (x = 0; x < 256; x++)
+        pal[x] = x * 0x030507 & 0xFFFFFF;
+    for (y = 0; y < 40; y++)
+        for (x = 0; x < 96; x++)
+            p[y * 96 + x] = (uint8_t)(x < 40 ? y * 6 : x < 70 ? x * y : x & 4 ? 9 : 200);
+    dsp_runs(1, 203, 140, 96, 40, p, 96, pal);
+    dsp_runs(1, 440, 140, 96, 40, p, 96, pal);          /* ragt hinaus */
+    dsp_runs(1, 310, 150, 55, 23, p + 5 * 96 + 21, 96, pal);
+    dsp_text(1, 210, 190, "Umgekehrt \x84\x94\x81", 0x800000, 0xFFFFC0);
+    dsp_invert(1, 211, 147, 77, 21);
+    dsp_invert(1, 207, 192, 93, 11);
+    dsp_invert(1, 301, 185, 3, 9);
+    dsp_invert(1, 450, 170, 90, 30);
 }
 
 /* copy: denselben Rest mit DM_COPY. Nicht als Antwort auf DE_EXPOSE, denn was
@@ -45,6 +67,7 @@ static void picture(int copy)
     for (i = 0; i < sizeof mo; i++)
         mo[i] = (uint8_t)(i * 37 ^ i >> 3);
     small(200, 90, 9);
+    colors();
     dsp_mono(1, -13, 230, 64, 60, mo, 8, 0, 0xFFFFFF);
     if (copy) {
         dsp_copy(1, 10, 90, 60, 230, 128, 64);
@@ -150,7 +173,9 @@ static void wrong(void)
             }
             if (k & 1) {                /* Laenge richtig, Inhalt Unsinn */
                 m->len = (uint16_t)((8 + (r >> 20) % 290) & ~3U);
-                m->op = (uint8_t)(1 + (r >> 8) % DM_STAY);
+                m->op = (uint8_t)(1 + (r >> 8) % DM_PONG);
+                if (m->op == DM_LOOK)   /* gilt fuer alle */
+                    m->op = DM_RUNS;
                 m->win = (uint8_t)(1 + (r >> 24) % 3);
                 b[m->len - 1] = 0;
                 if (m->op == DM_OPEN) { /* sonst meist abgelehnt */
@@ -188,6 +213,11 @@ void _start(const char *args)
     picture(0);
     if (*args == 'T' || *args == 't')
         speed();
+    if (*args == 'H' || *args == 'h') {
+        dsp_flush();
+        for (;;)
+            ;
+    }
     while (dsp_event(&e, NK_FOREVER)) {
         if (e.type == DE_CLOSE)
             nk_exit(0);

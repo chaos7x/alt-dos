@@ -179,7 +179,7 @@ bild('Zurück zur Textoberfläche')
 v.keys('ret')
 v.wait('>', 'Ende der Oberflaeche')
 time.sleep(.5)
-v.cmd('type c:\\dos\\atprog.ini', r'5=Eigene\|(.|\n)*Editor\|NOTEPAD.EXE(.|\n)*>')
+v.cmd('type c:\\dos\\atprog.ini', r'6=Eigene\|(.|\n)*Editor\|NOTEPAD.EXE(.|\n)*>')
 b = gui()
 ok(b.fenster('Programm-Manager') and b.finde('Eigene', 1, TITEL), 'gemerkte Gruppen')
 

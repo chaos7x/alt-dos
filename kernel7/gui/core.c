@@ -134,7 +134,7 @@ char *dup(const char *s)
         s_cpy(d, s, (int)n);
     return d;
 }
-int upc(int c) { return (uint8_t)lib_up((char)c); }
+int upc(int c) { return CHAR_IN(lib_up((char)GLYPH(c))); }
 int s_icmp(const char *a, const char *b)
 {
     while (*a && upc(*a) == upc(*b))
@@ -984,8 +984,19 @@ void GuiMoveWindow(HWND h, int x, int y, int cx, int cy, BOOL repaint)
     int nr;
     if (!w)
         return;
-    if (is_top(w) && w->wid)            /* Hauptfenster schiebt nur der Benutzer */
-        return;
+    if (is_top(w) && !w->popup) {       /* Groesse mit Rahmen, verwaltet wird der Inhalt */
+        int f = w->style & (WS_CAPTION | WS_THICKFRAME) ? FRW : 0;
+        cx -= 2 * f;
+        cy -= 2 * f + (f ? GuiGetSystemMetrics(SM_CYCAPTION) : 0);
+        if (w->wid && (cx > 0 && cy > 0)) {
+            dsp_place(w->wid, x == w->x && y == w->y ? DI_OWN : x, y, (unsigned)cx, (unsigned)cy);
+            if (w->style & (WS_MINIMIZE | WS_MAXIMIZE)) {
+                w->rest = (struct rc){ x, y, cx, cy };
+                return;
+            }
+        }
+    } else if (is_top(w) && w->wid)
+        return;                         /* Klappfenster bleiben, wo sie aufgingen */
     nr = w->noredraw;
     if (!repaint)
         w->noredraw = 1;
@@ -1016,6 +1027,15 @@ void GuiSetWindowPos(HWND h, HWND after, int x, int y, int cx, int cy, WORD fl)
         return;
     if (!(fl & SWP_NOZORDER) && !after)
         raise_child(w);
+    if (fl & SWP_NOSIZE && is_top(w) && !w->popup) {    /* mit Rahmen */
+        RECT r;
+        GuiGetWindowRect(h, &r);
+        cx = r.right - r.left;
+        cy = r.bottom - r.top;
+        fl &= ~(WORD)SWP_NOSIZE;
+        if (fl & SWP_NOMOVE)
+            fl |= SWP_NOSIZE;
+    }
     if (!(fl & SWP_NOMOVE) || !(fl & SWP_NOSIZE))
         GuiMoveWindow(h, fl & SWP_NOMOVE ? w->x : x, fl & SWP_NOMOVE ? w->y : y,
                       fl & SWP_NOSIZE ? w->w : cx, fl & SWP_NOSIZE ? w->h_ : cy,
@@ -1069,7 +1089,7 @@ void top_open(struct wnd *w)
         f |= DW_SYMBOL;
     if (w->style & WS_MAXIMIZE)
         f |= DW_BIG;
-    dsp_open_at(w->wid, (unsigned)w->w, (unsigned)w->h_, c, f, w->text ? w->text : "",
+    dsp_open_at(w->wid, (unsigned)w->w, (unsigned)w->h_, c, f, w->text ? plain(w->text) : "",
                 w->x, w->y, o ? o->wid : 0);
 }
 void top_shut(struct wnd *w)
@@ -1650,7 +1670,7 @@ static void key(struct wnd *t, struct de *e)
     if (up)
         post(w, sys ? WM_SYSKEYUP : WM_KEYUP, vk, lp, 0);
     else {
-        int ch = e->w && e->w < 0x100 ? e->w : 0;
+        int ch = e->w && e->w < 0x100 ? CHAR_IN(e->w) : 0;
         if (!ch && sys && vk > 32 && vk < 0x60)
             ch = (int)vk;
         if (!ch && e->mods & NKM_CTRL && vk >= 'A' && vk <= 'Z')
@@ -1663,6 +1683,7 @@ static void key(struct wnd *t, struct de *e)
 static void event(struct de *e)
 {
     struct wnd *w;
+    int same;
     if (e->type == DE_SCREEN) {
         scr_w = e->w;
         scr_h = e->h;
@@ -1686,12 +1707,14 @@ static void event(struct de *e)
         if (!(w->style & (WS_MINIMIZE | WS_MAXIMIZE)))
             w->rest = (struct rc){ w->x, w->y, w->w, w->h_ };
         w->sized = 1;
+        same = w->w == e->w && w->h_ == e->h;   /* selbst bestellt (dsp_place) */
         w->w = e->w;
         w->h_ = e->h;
         frame_calc(w);
         dsp_sized(w->wid);
         w->nc = 1;
-        send(w->h, WM_SIZE, size_wp(w), size_lp(w));
+        if (!same)
+            send(w->h, WM_SIZE, size_wp(w), size_lp(w));
         if (W(w->h) == w && w->cls->style & (CS_HREDRAW | CS_VREDRAW))
             inval(w, 0, 1);
         break;
@@ -1770,8 +1793,6 @@ void GuiTerm(void)
 DWORD GuiProc(GUIPROC f) { return (DWORD)(uintptr_t)f; }
 WORD GuiInstance(void) { return 1; }
 void GuiFlush(void) { dsp_flush(); }
-void GuiOemToAnsi(const char *s, char *d) { if (s != d) s_cpy(d, s, 0x7FFFFFFF); }
-void GuiAnsiToOem(const char *s, char *d) { GuiOemToAnsi(s, d); }
 
 /* --- Angaben ---------------------------------------------------------------------------- */
 

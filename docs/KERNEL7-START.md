@@ -1025,6 +1025,8 @@ der Anzeigedienst `DISPLAY.EXE` in Ring 3:
 - **Textprogramme im Fenster** (`TERM`): Der Kernel führt ihren Bildschirm wie bei
   jeder Sitzung, `TERM` malt nur, was sich geändert hat. CMD, EDIT und alle
   anderen laufen darin unverändert.
+- **Fensterliste** (`DM_TASKS`, `DM_TASK`): alle Hauptfenster mit Titel, Zustand und
+  Nummer des Programms, für jeden Task-Manager. Die Nummer nennt `NK_ACCEPT`.
 - **Absturz:** Endet der Dienst unerwartet oder hält der Kernel mit einer
   Meldung an, erscheint der Text im stehenden Grafikbild. Ein neuer Start von
   `GUI` und dessen Ende stellen auch den Textmodus wieder her. Der Zeiger der
@@ -1057,8 +1059,7 @@ zusammen, 86Box, 1024×768 mit 16 Bit:
 Gemessen ist, bis alles bei der Karte ist, nicht, bis sie fertig gezeichnet hat.
 
 **Grenzen:** Zwei Schriften in je einer Größe, die Zwischenablage kennt nur Text
-und `TERM` nutzt sie noch nicht, noch keine
-FAPI32-Schnittstelle für Fenster; `include/display.h` ist nicht festgeschrieben.
+und `TERM` nutzt sie noch nicht; `include/display.h` ist nicht festgeschrieben.
 Der Bildspeicher wird gepuffert beschrieben, wo die CPU das über PAT kann
 (ab Pentium III), auf älteren ungepuffert; die MTRR nutzt der Kernel nicht. Der
 Matrox macht das nichts aus, sie zeichnet selbst.
@@ -1168,6 +1169,39 @@ als drei Sekunden. Vom Tastendruck bis zum fertigen Bild, 86Box, 1024×768 mit 1
 **Grenzen:** keine festen Zuordnungen von Endungen, kein Umbruch und kein Drucken
 im Editor.
 
+## Rechner, Solitär, Zeichentabelle, Kalender, Task-Manager
+
+28.12.2026: die ersten Programme der Oberfläche der 6.x unter der 7.x, übersetzt aus
+denselben Quellen (`apps/task_calc.c`, `task_sol.c`, `task_charmap.c`,
+`task_calendar.c`, `task_taskmgr.c`; Abweichungen unter `#ifdef FAPI32`). Der
+Programm-Manager führt sie in „Zubehör“, „Spiele“ und „Hauptgruppe“; eine vorhandene
+`ATPROG.INI` bekommt sie über Datei/Standardgruppen. Bedienung wie in der 6.x
+(`docs/GUI-NATIV.md`).
+
+- **Kalender** haben das Format der 6.x (und von Windows 3.1), Texte darin sind ANSI.
+- **`TASKMGR`** zeigt die Fenster aller Programme, die Prozesse und die Leistung. Ein
+  Programm, das seit 5 s nicht antwortet, steht dort mit „Keine Rückmeldung“ und lässt
+  sich sofort beenden. Dafür fragt der Anzeigedienst nach, aber nur, solange der
+  Task-Manager die Liste holt; im Leerlauf kostet es nichts. `Strg+Umschalt+Esc` öffnet
+  weiter `TASKMAN` in einer eigenen Sitzung: Der kommt auch dran, wenn die Oberfläche
+  selbst steht. Prioritäten lassen sich in der 7.x noch nicht ändern.
+
+| Speicher (KB), Code und Daten | |
+|---|---|
+| Rechner | 164 |
+| Solitär (mit den Bildern der Karten) | 292 |
+| Zeichentabelle | 128 |
+| Kalender | 160 |
+| Task-Manager | 156 |
+
+Davon ist die Fensterbibliothek in jedem Programm einzeln enthalten; gemeinsam benutzen
+können sie sie erst mit ladbaren Bibliotheken. Auf dem 486DX/33 (86Box) braucht der
+Task-Manager 5 % der Rechenzeit, wenn er jede Sekunde neu liest.
+
+**Grenzen:** keine Hilfe und kein Drucken (beides fehlt der 7.x noch; die Menüpunkte
+melden es oder tun nichts). Die Uhr und der Editor bleiben die eigenen der 7.x, sie
+brauchen weniger Speicher. `SYSINFO` wartet auf Kernelabfragen für Treiber und Geräte.
+
 ## Fenster für Programme der FAPI32
 
 `kernel7/gui/` (27.12.2026) gibt Programmen der 7.x dieselben Aufrufe `Gui...` wie die
@@ -1185,8 +1219,17 @@ zu werden. Benutzt wird es über `gui/atgui.h` und `libgui32.a`.
   Kennung eines anderen; vorher merken.
 - **Texte, Menüs, Dialoge und Symbole** macht `mkres.py` aus einer Textdatei
   (Beispiel `winfile/wfres.rc`).
-- **Nicht dabei:** Umkehren von Bildpunkten (`InvertRect`, Rahmen mit XOR), andere
-  Mauszeiger als der Pfeil, mehr als drei Schriften, Drucken.
+- **Quellen der 6.x** werden mit `-DGUI_ANSI` übersetzt: Ihre Texte sind ANSI, die
+  Bibliothek setzt an den Rändern um (Zeichnen, Titel, Tasten, Zwischenablage,
+  INI-Dateien). `short` und `WORD` in den Aufrufen haben 32 Bit; in Dateiaufbauten
+  deshalb `unsigned short` schreiben.
+- **Bilder** (`gui/bitmap.c`) belegen ein Byte je Punkt mit höchstens 256 Farben. Zum
+  Dienst gehen sie gepackt (`DM_RUNS`), Text und Formen lassen sich hineinzeichnen.
+- **Öffnen und Speichern:** `GuiFileDialog` (`gui/filedlg.c`), Aufteilung wie Windows 3.1.
+- **Umkehren** (`GuiInvertRect`, `DM_INVERT`) wirkt nur in dem, was gerade ganz neu
+  gezeichnet wurde: Der Dienst hat kein Bild, das er zurückholen könnte.
+- **Nicht dabei:** Rahmen mit XOR, andere Mauszeiger als der Pfeil, mehr als drei
+  Schriften, Drucken, Hilfe.
 - `CTLTEST` zeigt alle Bedienelemente und dient der Prüfung.
 
 ## Kosten
@@ -1632,6 +1675,18 @@ Dialog, den ein anderer Thread schloss, wartete auf die nächste Mausbewegung, u
 Kopieren hielt die Fenster fest, sobald ein zweiter Thread lief. Nicht geprüft: echte
 Hardware.
 
+Programme der 6.x (28.12.2026): `kernel7/apptest.py` rechnet, deckt Karten auf und nimmt
+zurück, kopiert Zeichen, sichert und öffnet einen Kalender mit Umlauten und beendet im
+Task-Manager ein Programm, das hängt; auf dem 486 mit 4 MB und USB-Maus und unter UEFI.
+Vier Läufe mit zusammen über 400 zufälligen Klicks und Tasten auf alle fünf: neu gezeichnet
+dasselbe Bild, bis auf Uhr, Spielzeit und CPU-Anzeige.
+86Box: 486 mit Millennium und Pentium II mit Millennium II, das Prüfbild samt Umkehren und
+gepackten Bildern gleich wie in QEMU bis auf die Rundung auf 16 Bit. Dabei gefunden: Ein
+Fenster, das vor dem Öffnen seine Größe änderte, wurde um den Rahmen zu groß, und der
+Programm-Manager zeichnete den Rollbalken einer Gruppe manchmal quer. Die Schreibprüfung
+der NVMe-Platten startete von der falschen Platte (`writetest.py`). Nicht geprüft: echte
+Hardware.
+
 Treiber für USB-Mäuse, NVMe und große Platten (28.12.2026): `kernel7/bigtest.py` legt ein
 Laufwerk quer über die Grenze von 128 GB (IDE, 300 GB) bzw. hinter 2 TB (GPT,
 3 TB, an NVMe, AHCI, virtio-blk und virtio-scsi), kopiert 30 MB, vergleicht und lässt
@@ -1648,5 +1703,6 @@ kam unter Xvfb nicht an. Nicht geprüft: echte Hardware.
 
 ## Nächste Schritte (Vorschlag)
 
-1. Weitere Grafikkarten; Sektoren zu 4 KB.
-2. CFDISK, für Platten, die andere Systeme mit GPT angelegt haben.
+1. Weitere Programme der Oberfläche der 6.x (Write, Terminal, Systemsteuerung), Hilfe.
+2. Weitere Grafikkarten; Sektoren zu 4 KB.
+3. CFDISK, für Platten, die andere Systeme mit GPT angelegt haben.

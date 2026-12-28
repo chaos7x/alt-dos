@@ -213,9 +213,9 @@ HMENU GuiGetSystemMenu(HWND h)
         GuiAppendMenu(m, 0, SC_MINIMIZE, "S&ymbol");
         GuiAppendMenu(m, 0, SC_MAXIMIZE, "Vo&llbild");
         GuiAppendMenu(m, MF_SEPARATOR, 0, 0);
-        GuiAppendMenu(m, 0, SC_CLOSE, "&Schließen\tStrg+F4");
+        GuiAppendMenu(m, 0, SC_CLOSE, own("&Schließen\tStrg+F4"));
         GuiAppendMenu(m, MF_SEPARATOR, 0, 0);
-        GuiAppendMenu(m, 0, SC_NEXTWINDOW, "&Nächstes\tStrg+F6");
+        GuiAppendMenu(m, 0, SC_NEXTWINDOW, own("&Nächstes\tStrg+F6"));
     }
     return w->sysm;
 }
@@ -525,7 +525,7 @@ void menu_event(const struct de *e)
             if (r.sel >= 0)
                 choose(r.sel);
         } else {
-            c = e->w && e->w < 0x100 ? upc(e->w) : 0;
+            c = e->w && e->w < 0x100 ? upc(CHAR_IN(e->w)) : 0;
             for (i = 0; c && m && i < m->n; i++)
                 if (amp_letter(m->it[i].text) == c) {
                     choose(i);

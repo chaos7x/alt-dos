@@ -107,24 +107,29 @@ HFONT GuiCreateFontIndirect(const LOGFONT *lf)
         O(h)->df = fixed ? DF_FIXED + 4 : lf->lfWeight > 550 ? DF_BOLD : DF_UI;
     return h;
 }
-static HBITMAP bmp_new(int w, int h)
+HBITMAP bmp_new(int w, int h)
 {
     HGDIOBJ o;
     struct bmp *b;
     if (w <= 0 || h <= 0 || w > 4096 || h > 4096)
         return 0;
     o = obj_new(O_BMP);
-    b = o ? GuiAlloc(sizeof *b) : 0;
-    if (b && (b->px = GuiAlloc((unsigned)w * (unsigned)h * 4)) != 0) {
+    b = o ? GuiAlloc(sizeof *b + (unsigned)w * (unsigned)h) : 0;
+    if (b) {
         b->w = w;
         b->h = h;
+        b->n = 1;                       /* pal[0] = schwarz */
         O(o)->b = b;
         return o;
     }
-    GuiFree(b);
     if (o)
         O(o)->type = O_FREE;
     return 0;
+}
+struct bmp *bmp_of(HBITMAP h)
+{
+    struct obj *o = O(h);
+    return o && o->type == O_BMP ? o->b : 0;
 }
 HBITMAP GuiCreateCompatibleBitmap(HDC dc, int w, int h) { (void)dc; return bmp_new(w, h); }
 BOOL GuiBitmapSize(HBITMAP h, int *w, int *y)
@@ -141,67 +146,10 @@ void GuiDeleteObject(HGDIOBJ h)
     struct obj *o = O(h);
     if (!o || o->stock || !o->type)
         return;
-    if (o->type == O_BMP) {
-        GuiFree(o->b->px);
+    if (o->type == O_BMP)
         GuiFree(o->b);
-    }
     o->type = O_FREE;
 }
-static uint32_t le32(const uint8_t *p) { return p[0] | p[1] << 8 | p[2] << 16 | (uint32_t)p[3] << 24; }
-HBITMAP GuiLoadDIB(const void *dib, const DWORD *map, unsigned n)
-{
-    const uint8_t *p = dib, *pal, *q;
-    int w, h, bits, x, y, stride;
-    unsigned used, i;
-    uint32_t col[256];
-    HBITMAP bm;
-    struct bmp *b;
-    if (p[0] == 'B' && p[1] == 'M')
-        p += 14;
-    if (le32(p) < 40 || le32(p + 16))
-        return 0;
-    w = (int)le32(p + 4);
-    h = (int)le32(p + 8);
-    bits = p[14];
-    used = le32(p + 32);
-    if (bits != 1 && bits != 4 && bits != 8 && bits != 24)
-        return 0;
-    if (bits < 24 && (!used || used > 256))
-        used = 1U << bits;
-    if (bits == 24)
-        used = 0;
-    pal = p + le32(p);
-    for (i = 0; i < used; i++)
-        col[i] = pal[i * 4] | (uint32_t)pal[i * 4 + 1] << 8 | (uint32_t)pal[i * 4 + 2] << 16;
-    for (i = 0; i < used; i++) {
-        unsigned k;
-        for (k = 0; k < n; k++)
-            if (col[i] == SWAPC(map[2 * k])) {
-                col[i] = SWAPC(map[2 * k + 1]);
-                break;
-            }
-    }
-    bm = bmp_new(w, h);
-    if (!bm)
-        return 0;
-    b = O(bm)->b;
-    q = pal + used * 4;
-    stride = ((w * bits + 31) >> 5) * 4;
-    for (y = 0; y < h; y++, q += stride)
-        for (x = 0; x < w; x++) {
-            uint32_t c;
-            if (bits == 24)
-                c = q[x * 3] | (uint32_t)q[x * 3 + 1] << 8 | (uint32_t)q[x * 3 + 2] << 16;
-            else {
-                unsigned v = bits == 8 ? q[x] : bits == 4 ? q[x / 2] >> (x & 1 ? 0 : 4) & 15
-                                              : q[x / 8] >> (7 - (x & 7)) & 1;
-                c = col[v];
-            }
-            b->px[(h - 1 - y) * w + x] = c;
-        }
-    return bm;
-}
-
 /* --- DC ----------------------------------------------------------------------------- */
 
 #define NDC     16
@@ -240,6 +188,9 @@ HDC dc_new(struct wnd *w, int client, const struct rc *lim)
             }
             d->g.n = n;
         }
+    } else if (!w) {                    /* Bild im Speicher: der Ausschnitt ist alles */
+        d->g.n = 1;
+        d->g.r[0] = (struct rc){ -0x8000, -0x8000, 0x8000, 0x8000 };
     }
     d->fg = C_BLACK;
     d->bg = C_WHITE;
@@ -307,12 +258,8 @@ void d_fill(struct dc *d, int x, int y, int w, int h, uint32_t c)
     if (w <= 0 || h <= 0)
         return;
     if (m) {
-        struct rc a = { 0, 0, m->w, m->h };
-        int k;
-        if (cut(&b, &a))
-            for (i = b.y0; i < b.y1; i++)
-                for (k = b.x0; k < b.x1; k++)
-                    m->px[i * m->w + k] = c;
+        if (d->g.n && cut(&b, &d->g.r[0]))
+            b_fill(m, &b, c);
         return;
     }
     for (i = 0; i < d->g.n; i++) {
@@ -336,6 +283,14 @@ void d_box(struct dc *d, int x, int y, int w, int h, int sunk)
     d_fill(d, x, y + h - 1, w, 1, b);
     d_fill(d, x + w - 1, y, 1, h, b);
 }
+int pen_rgb(HPEN h, uint32_t *c)
+{
+    struct obj *o = O(h);
+    if (!o || o->none)
+        return 0;
+    *c = o->c;
+    return 1;
+}
 int font_h(unsigned df) { return df == DF_FIXED ? 16 : DF_UI_H; }
 unsigned font_df(HFONT f)
 {
@@ -350,7 +305,7 @@ int text_w(const char *s, int n, unsigned font)
     if (font == DF_FIXED)
         return n * 8;
     while (n--)
-        w += ui_width[font - 1][(uint8_t)*s++];
+        w += ui_width[font - 1][GLYPH(*s++)];
     return w;
 }
 void d_text(struct dc *d, int x, int y, const char *s, int n, unsigned font, uint32_t fg,
@@ -362,17 +317,17 @@ void d_text(struct dc *d, int x, int y, const char *s, int n, unsigned font, uin
     uint8_t id;
     if (n < 0)
         n = s_len(s);
-    if (mem(d))
-        return;
     while (n > 0) {
         int k = n < 256 ? n : 256;
-        memcpy(b, s, (unsigned)k);
-        b[k] = 0;
-        for (i = 0; i < k; i++)
-            if (!b[i])
-                b[i] = ' ';
         r = (struct rc){ x + d->ox, y + d->oy, 0, y + d->oy + font_h(font) };
-        r.x1 = r.x0 + text_w(b, k, font);
+        r.x1 = r.x0 + text_w(s, k, font);
+        for (i = 0; i < k; i++)
+            if (!(b[i] = (char)GLYPH(s[i])))
+                b[i] = ' ';
+        b[k] = 0;
+        if (mem(d) && d->g.n)
+            b_text(mem(d), &r, &d->g.r[0], b, fg, bg, font);
+        else
         for (i = 0; i < d->g.n; i++)
             if (part(d, i, &r, &id))
                 dsp_label(id, r.x0, r.y0, b, fg, bg, font);
@@ -386,7 +341,10 @@ void d_mono(struct dc *d, int x, int y, int w, int h, const uint8_t *p, int stri
     struct rc r = { x + d->ox, y + d->oy, x + d->ox + w, y + d->oy + h };
     int i;
     uint8_t id;
-    if (!mem(d))
+    if (mem(d)) {
+        if (d->g.n)
+            b_mono(mem(d), x + d->ox, y + d->oy, w, h, &d->g.r[0], p, stride, fg);
+    } else
         for (i = 0; i < d->g.n; i++)
             if (part(d, i, &r, &id))
                 dsp_mono(id, r.x0, r.y0, (unsigned)w, (unsigned)h, p, (unsigned)stride, fg, DC_NONE);
@@ -460,9 +418,20 @@ void GuiFrameRect(HDC dc, const RECT *r, HBRUSH b)
 }
 void GuiInvertRect(HDC dc, const RECT *r)
 {
-    /* der Dienst kennt kein Umkehren: grau wie der Schieber beim Teilen */
-    if (DCP(dc))
-        d_fill(DCP(dc), r->left, r->top, r->right - r->left, r->bottom - r->top, C_DARK);
+    struct dc *d = DCP(dc);
+    struct rc q;
+    int i;
+    uint8_t id;
+    if (!d)
+        return;
+    q = (struct rc){ r->left + d->ox, r->top + d->oy, r->right + d->ox, r->bottom + d->oy };
+    if (mem(d)) {
+        if (d->g.n && cut(&q, &d->g.r[0]))
+            b_invert(mem(d), &q);
+    } else
+        for (i = 0; i < d->g.n; i++)
+            if (part(d, i, &q, &id))
+                dsp_invert(id, q.x0, q.y0, (unsigned)(q.x1 - q.x0), (unsigned)(q.y1 - q.y0));
 }
 void GuiDrawFocusRect(HDC dc, const RECT *r)
 {
@@ -548,7 +517,7 @@ void GuiGetCharWidth(HDC dc, WORD a, WORD b, int *p)
 {
     unsigned f = DCP(dc) ? font_df(DCP(dc)->font) : UF;
     for (; a <= b; a++)
-        *p++ = f == DF_FIXED ? 8 : ui_width[f - 1][a & 255];
+        *p++ = f == DF_FIXED ? 8 : ui_width[f - 1][GLYPH(a)];
 }
 /* eine Zeile ab s: Zeichen darin, *next = Anfang der naechsten */
 static int line_of(const char *s, int n, int w, unsigned f, int wrap, int *next)
@@ -684,45 +653,39 @@ void GuiPatBlt(HDC dc, int x, int y, int w, int h, DWORD rop)
         return;
     if (rop == WHITENESS)
         c = C_WHITE;
-    else if (rop == DSTINVERT || rop == PATINVERT)
-        c = C_DARK;
+    else if (rop == DSTINVERT || rop == PATINVERT) {
+        RECT r = { x, y, x + w, y + h };
+        GuiInvertRect(dc, &r);
+        return;
+    }
     else if (rop != BLACKNESS && !brush_rgb(d->brush, &c))
         return;
     d_fill(d, x, y, w, h, c);
 }
-/* kleine Bilder mit wenigen Farben gehen als Masken: ein Sechstel der Menge */
-static int few(struct dc *d, int x, int y, int w, int h, const uint32_t *p, int stride)
+void d_pic(struct dc *d, int x, int y, int w, int h, const uint8_t *px, int stride,
+           const uint32_t *pal)
 {
-    static uint8_t m[6][32 * 4];
-    uint32_t c[6];
-    int n = 0, i, k, a;
-    if (w > 32 || h > 32)
-        return 0;
-    for (i = 0; i < h; i++)
-        for (k = 0; k < w; k++) {
-            uint32_t v = p[i * stride + k];
-            for (a = 0; a < n && c[a] != v; a++)
-                ;
-            if (a == n) {
-                if (n == 6)
-                    return 0;
-                c[n] = v;
-                memset(m[n++], 0, sizeof m[0]);
-            }
-            m[a][i * 4 + k / 8] |= (uint8_t)(0x80 >> (k & 7));
-        }
-    d_fill(d, x, y, w, h, c[0]);        /* die erste Farbe ist meistens der Grund */
-    for (a = 1; a < n; a++)
-        d_mono(d, x, y, w, h, m[a], 4, c[a]);
-    return 1;
+    struct rc r = { x + d->ox, y + d->oy, x + d->ox + w, y + d->oy + h };
+    int i;
+    uint8_t id;
+    if (w <= 0 || h <= 0)
+        return;
+    if (mem(d)) {
+        if (d->g.n)
+            b_pic(mem(d), &r, &d->g.r[0], px, stride, pal);
+        return;
+    }
+    for (i = 0; i < d->g.n; i++) {
+        struct rc q = d->g.r[i];
+        if (cut(&q, &r) && part(d, i, &r, &id)) /* nur die Zeilen, die man sieht */
+            dsp_runs(id, r.x0, q.y0, (unsigned)w, (unsigned)(q.y1 - q.y0),
+                     px + (q.y0 - r.y0) * stride, (unsigned)stride, pal);
+    }
 }
 void GuiBitBlt(HDC dc, int x, int y, int w, int h, HDC src, int sx, int sy, DWORD rop)
 {
     struct dc *d = DCP(dc), *s = DCP(src);
-    struct bmp *m = s ? mem(s) : 0, *t;
-    struct rc r;
-    int i;
-    uint8_t id;
+    struct bmp *m = s ? mem(s) : 0;
     (void)rop;                          /* nur SRCCOPY */
     if (!d || !m)
         return;
@@ -730,24 +693,7 @@ void GuiBitBlt(HDC dc, int x, int y, int w, int h, HDC src, int sx, int sy, DWOR
     if (sy < 0) { h += sy; y -= sy; sy = 0; }
     w = sx + w > m->w ? m->w - sx : w;
     h = sy + h > m->h ? m->h - sy : h;
-    if (w <= 0 || h <= 0)
-        return;
-    t = mem(d);
-    if (t) {
-        int k;
-        for (i = 0; i < h; i++)
-            for (k = 0; k < w; k++)
-                if (x + k >= 0 && x + k < t->w && y + i >= 0 && y + i < t->h)
-                    t->px[(y + i) * t->w + x + k] = m->px[(sy + i) * m->w + sx + k];
-        return;
-    }
-    if (few(d, x, y, w, h, m->px + sy * m->w + sx, m->w))
-        return;
-    r = (struct rc){ x + d->ox, y + d->oy, x + d->ox + w, y + d->oy + h };
-    for (i = 0; i < d->g.n; i++)
-        if (part(d, i, &r, &id))
-            dsp_image(id, r.x0, r.y0, (unsigned)w, (unsigned)h, m->px + sy * m->w + sx,
-                      (unsigned)m->w);
+    d_pic(d, x, y, w, h, m->px + sy * m->w + sx, m->w, m->pal);
 }
 int GuiGetDeviceCaps(HDC dc, int i)
 {
@@ -764,12 +710,32 @@ void GuiDrawIcon(HDC dc, int x, int y, HICON h)
     struct rc r;
     int i;
     uint8_t id;
-    if (!d || !s || mem(d))
+    if (!d || !s)
         return;
+    if (mem(d)) {
+        if (d->g.n)
+            b_icon(mem(d), x + d->ox, y + d->oy, &d->g.r[0], s);
+        return;
+    }
     r = (struct rc){ x + d->ox, y + d->oy, x + d->ox + 32, y + d->oy + 32 };
     for (i = 0; i < d->g.n; i++)
         if (part(d, i, &r, &id))
             dsp_icon(id, r.x0, r.y0, s);
+}
+/* nur die eigenen Symbole, die im Programm stecken */
+HICON GuiExtractIcon(const char *file, WORD i)
+{
+    (void)file;
+    return &dsp_about ? (HICON)(uintptr_t)&dsp_about.sym[i] : 0;
+}
+/* Arten der Schrift: es gibt eine mit fester Breite und die der Oberflaeche */
+WORD GuiFontList(char *b, WORD n)
+{
+    static const char t[] = "\x04" "Terminal\0\x40" "Helv\0";
+    if (n < sizeof t)
+        return 0;
+    memcpy(b, t, sizeof t);
+    return 2;
 }
 HICON GuiLoadIcon(WORD id) { (void)id; return 0; }
 void GuiDestroyIcon(HICON i) { (void)i; }

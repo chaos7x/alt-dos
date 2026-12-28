@@ -43,6 +43,12 @@
 #define ID_INFO     130
 #define ID_PRTY     140                 /* 141..143 Klasse                */
 
+#ifdef FAPI32
+#define PID(t)  DosProcId(t)            /* dort nicht der Platz           */
+#else
+#define PID(t)  (t)
+#endif
+
 static HWND hmain, hlist, hbtn[3];
 static short tab;                       /* 0 Anwendungen, 1 Prozesse, 2 Leistung */
 static short cw_, ch_;                  /* Client                         */
@@ -67,9 +73,15 @@ struct col { const char *h; short x, w; BYTE right; };
 static const struct col cola[] = {
     { "Task", 4, 246, 0 }, { "Status", 254, 150, 0 }, { 0, 0, 0, 0 } };
 static const struct col colp[] = {
+#ifdef FAPI32                           /* Nummern bis 32 Bit, keine Prioritaet */
+    { "Name", 4, 110, 0 }, { "PID", 118, 44, 1 }, { "Art\0", 172, 48, 0 },
+    { "Sitz.", 224, 40, 1 }, { "CPU", 270, 40, 1 }, { "Speicher", 316, 76, 1 },
+    { 0, 0, 0, 0 } };
+#else
     { "Name", 4, 92, 0 }, { "PID", 98, 32, 1 }, { "Art\0", 140, 48, 0 },
     { "Sitz.", 190, 40, 1 }, { "CPU", 234, 36, 1 }, { "Speicher", 274, 72, 1 },
     { "Priorit\xE4t", 352, 70, 0 }, { 0, 0, 0, 0 } };
+#endif
 
 /* ---- Messwerte -------------------------------------------------------- */
 static struct fapi_proc3 p3;
@@ -182,9 +194,14 @@ static int eqs(const char *a, const char *b)
     return *a == *b;
 }
 
+#ifdef FAPI32                           /* heisst das Programm wie dieses? */
+static int s_same(const char *n) { return eqs(n, "TASKMGR"); }
+#endif
+
 static char *cs(struct row *r, short j) { return j ? r->c[j] : r->c0; }
 static void set(struct row *r, short c, const char *s) { scopy(cs(r, c), s, c ? CW : 48); }
 
+#ifndef FAPI32
 static const char *prty_name(WORD p)
 {
     switch (p >> 8) {
@@ -193,6 +210,7 @@ static const char *prty_name(WORD p)
     }
     return "Normal";
 }
+#endif
 
 static void build_proc(void)
 {
@@ -201,8 +219,10 @@ static void build_proc(void)
     nrow = 0;
     for (t = 0; t < NP; t++) {
         struct row *r;
+#ifndef FAPI32
         struct fapi_prty pp;
         WORD k;
+#endif
         if (FAPI_FAILED(DosProc(PROC_INFO3, t, &p3)))
             break;
         if (!p3.p2.p.state || p3.p2.p.kind == 3)
@@ -211,17 +231,19 @@ static void build_proc(void)
         r->key = t;
         r->prot = (p3.p2.p.flags & PROC_PROT) != 0;
         set(r, 0, p3.p2.p.name);
-        b[0] = 0; catnum(b, t); set(r, 1, b);
+        b[0] = 0; catnum(b, PID(t)); set(r, 1, b);
         set(r, 2, p3.p2.p.kind == 1 ? "DOS-Box" : p3.p2.p.kind == 2 ? "geparkt" : "FAPI");
-        b[0] = 0; catnum(b, p3.p2.p.session + 1); set(r, 3, b);
+        b[0] = 0; catnum(b, (BYTE)(p3.p2.p.session + 1)); set(r, 3, b[0] == '0' ? "-" : b);
         b[0] = 0; catnum(b, pct[t]); scat(b, " %", sizeof(b)); set(r, 4, b);
         b[0] = 0;
         catnum(b, p3.p2.p.kind == 0 ? p3.code_kb + p3.data_kb + p3.alloc_kb : p3.p2.p.kb);
         scat(b, " KB", sizeof(b));
         set(r, 5, b);
+#ifndef FAPI32
         pp.scope = PRTYS_PROCESS; pp.cls = 0; pp.delta = 0; pp.rsv = 0; pp.id = t;
         k = (WORD)DosGetPrty(&pp);
         set(r, 6, p3.p2.p.kind ? "Normal" : FAPI_FAILED(k) ? "-" : prty_name(k));
+#endif
     }
 }
 
@@ -807,10 +829,12 @@ static long listproc(HWND h, WORD m, WORD wp, DWORD lp)
         if (m == WM_RBUTTONDOWN && tab == 1 && sel >= 0) {
             HMENU pm = GuiCreatePopupMenu();
             POINT p;
+#ifndef FAPI32
             GuiAppendMenu(pm, MF_STRING, ID_PRTY + PRTYC_IDLE, "Priorit\xE4t &Leerlauf");
             GuiAppendMenu(pm, MF_STRING, ID_PRTY + PRTYC_REGULAR, "Priorit\xE4t &Normal");
             GuiAppendMenu(pm, MF_STRING, ID_PRTY + PRTYC_TIMECRITICAL, "Priorit\xE4t &Echtzeit");
             GuiAppendMenu(pm, MF_SEPARATOR, 0, 0);
+#endif
             GuiAppendMenu(pm, MF_STRING, ID_END, "Prozess &beenden");
             p.x = (short)lp; p.y = y;
             GuiClientToScreen(h, &p);
@@ -904,6 +928,7 @@ static void do_cmd(WORD id)
         refresh(1);
         return;
     }
+#ifndef FAPI32
     if (id > ID_PRTY && id <= ID_PRTY + 3 && tab == 1 && sel >= 0) {
         struct fapi_prty pp;
         pp.scope = PRTYS_PROCESS; pp.cls = (BYTE)(id - ID_PRTY); pp.delta = 0;
@@ -914,6 +939,7 @@ static void do_cmd(WORD id)
         refresh(0);
         return;
     }
+#endif
     if (sel < 0 || sel >= nrow)
         return;
     if (tab == 0) {
@@ -921,11 +947,16 @@ static void do_cmd(WORD id)
         if (!g->used)
             return;
         if (id == ID_SWITCH) {
+#ifdef FAPI32
+            GuiTaskSwitch(rw[sel].key);
+            if (!s_same(g->name))       /* nicht er selbst                */
+#else
             if (GuiIsIconic(g->main))
                 GuiOpenIcon(g->main);
             GuiSetActiveWindow(g->main);
             GuiBringWindowToTop(g->main);
             if (g->main != hmain)       /* wie "Bei Verwendung minimieren" */
+#endif
                 GuiShowWindow(hmain, SW_MINIMIZE);
             return;
         }
@@ -1076,6 +1107,7 @@ static HMENU make_menu(void)
     return bar;
 }
 
+#ifndef FAPI32
 static HWND find_cls(const char *c)
 {
     HWND w;
@@ -1191,18 +1223,34 @@ static void quit_main(void)
         }
 }
 
+#endif
+
 void main(void)
 {
     short i;
     static const char *bt[3] = { "Task &beenden", "&Wechseln zu", "&Neuer Task..." };
     static const WORD bid[3] = { ID_END, ID_SWITCH, ID_NEW };
+#ifndef FAPI32
     static char arg[FAPI_ARGLEN];
     short mode = 0;
+#endif
+#ifdef FAPI32
+    static struct gtask g;
+#else
     HWND old = 0;
+#endif
     if (!GuiInit("TASKMGR")) {
         puts("TASKMGR l\x84uft nur in der Oberfl\x84" "che (GUI), sonst TASKMAN.\r\n");
         DosExit(1);
     }
+#ifdef FAPI32
+    for (i = 0; GuiTaskInfo(i, &g); i++)        /* schon offen: nach vorn */
+        if (g.used && s_same(g.name)) {
+            GuiTaskSwitch(i);
+            GuiTerm();
+            DosExit(0);
+        }
+#else
     DosGetArgs(arg);
     for (i = 0; arg[i]; i++)
         if (arg[i] == '/' && (arg[i + 1] | 0x20) == 'c')
@@ -1240,6 +1288,7 @@ void main(void)
         GuiTerm();
         DosExit(0);
     }
+#endif
     sample();
     gdi_init();
     GuiRegisterClass("TaskMgr", mainproc, 0, GuiGetStockObject(LTGRAY_BRUSH), 0, 0);

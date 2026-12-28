@@ -35,6 +35,9 @@ struct client {
     uint8_t *buf;                       /* BUFSIZE, bleibt fuer den naechsten */
     uint8_t slow;                       /* Pipe war voll: es fehlt noch etwas */
     uint8_t small;                      /* erstes Fenster als Symbol (DS_NEXT) */
+    uint8_t asked;                      /* DE_PING: 1 geschickt, 2 passte nicht */
+    uint32_t proc;                      /* Nummer des Programms */
+    uint64_t since;                     /* seit wann gefragt */
 };
 struct win {
     struct client *c;                   /* 0 = frei */
@@ -44,7 +47,7 @@ struct win {
     struct rect clip;                   /* DM_CLIP im Inhalt, leer = alles */
     struct win *owner;                  /* DW_POPUP, DW_MODAL */
     struct rect need;                   /* noch zu meldendes DE_EXPOSE */
-    uint32_t ground;
+    uint32_t ground, key;               /* key: struct dm_task */
     uint8_t id, flags, big;
     uint8_t sizing;                     /* DE_SIZE ist unbeantwortet */
     uint8_t resize;                     /* DE_SIZE ist noch zu schicken */
@@ -78,6 +81,7 @@ static struct client *ending;           /* hat DM_END geschickt */
 static uint8_t small_next;              /* DS_NEXT */
 static struct win *order[NWIN];         /* 0 = oben */
 static unsigned nwin;
+static uint32_t last_key;
 static int32_t port, kid[NKID];
 static unsigned nkid;
 static uint8_t had;                     /* es war schon jemand da */
@@ -419,6 +423,73 @@ static void image(int x, int y, int w, int h, const uint32_t *p32)
         if (cut(&p, &on->vis[i])) {
             clear_of(&p);
             card->image(x, y, p32, (unsigned)w, &p);
+        }
+    }
+}
+/* 0 = Daten falsch */
+static int runs(int x, int y, const struct dm_runs *o, uint32_t have)
+{
+    static uint32_t px[RUNS_W + 2];
+    const uint8_t *p = (const uint8_t *)(o + 1), *e = p + o->n;
+    const uint32_t *col = (const uint32_t *)(p + ((o->n + 3U) & ~3U));
+    uint32_t c = 0, left = 0, n = o->w, at = 0, lit = 0, i, rows = 0;
+    int row;
+    if (!n || n > RUNS_W || have < ((o->n + 3U) & ~3U) + o->colors * 4U)
+        return 0;
+    for (row = 0; row < o->h; row++, at = 0) {
+        while (at < n) {
+            if (!left) {
+                if (p >= e)
+                    return 0;
+                lit = *p < 0x80;
+                left = lit ? *p + 1U : *p - 0x7EU;
+                p++;
+                if (!lit) {
+                    if (p >= e || *p >= o->colors)
+                        return 0;
+                    c = col[*p++];
+                    /* ganze Zeilen in einer Farbe gehen als Flaeche */
+                    if (!at && (rows = left / n) != 0) {
+                        if (rows > (uint32_t)(o->h - row))
+                            rows = (uint32_t)(o->h - row);
+                        fill(x, y + row, (int)n, (int)rows, c);
+                        left -= rows * n;
+                        row += (int)rows;
+                        if (row >= o->h)
+                            return 1;
+                        continue;
+                    }
+                }
+            }
+            i = left < n - at ? left : n - at;
+            left -= i;
+            if (lit) {
+                if ((uint32_t)(e - p) < i)
+                    return 0;
+                for (; i; i--, p++) {
+                    if (*p >= o->colors)
+                        return 0;
+                    px[at++] = col[*p];
+                }
+            } else
+                for (; i; i--)
+                    px[at++] = c;
+        }
+        image(x, y + row, (int)n, 1, px);
+    }
+    return 1;
+}
+static void invert(int x, int y, int w, int h)
+{
+    struct rect r = { (int16_t)x, (int16_t)y, (int16_t)(x + w), (int16_t)(y + h) };
+    unsigned i;
+    if (!shown || !cut(&r, &lim))
+        return;
+    for (i = 0; i < on->nvis; i++) {
+        struct rect p = r;
+        if (cut(&p, &on->vis[i])) {
+            clear_of(&p);
+            card->invert(&p);
         }
     }
 }
@@ -849,6 +920,33 @@ static void size(struct win *w, const struct rect *f)
     damage_less(&old, &w->f);
 }
 
+static struct rect full(void);
+/* das Programm will es */
+static void put_win(struct win *w, const struct dm_clip *o)
+{
+    struct rect *f = w->mini ? &w->was : w->big ? &w->old : &w->f, n = *f;
+    int e = edge(w->flags), b = n.x1 - n.x0, h = n.y1 - n.y0, x = n.x0, y = n.y0;
+    if (w->flags & DW_POPUP)
+        return;
+    if (o->w && o->h && o->w <= 4096 && o->h <= 4096) {
+        b = o->w + 2 * e;
+        h = o->h + 2 * e + BAR;
+    }
+    if (o->x != DI_OWN) {
+        x = o->x;
+        y = o->y;
+    }
+    x = x + b > W ? W - b : x;
+    y = y + h > H ? H - h : y;
+    x = x < 0 ? 0 : x;
+    y = y < 0 ? 0 : y;
+    n = (struct rect){ (int16_t)x, (int16_t)y, (int16_t)(x + b), (int16_t)(y + h) };
+    w->moved = 1;
+    if (f == &w->f)
+        size(w, &n);
+    else
+        *f = n;
+}
 static struct rect full(void)           /* der flache Rahmen liegt ausserhalb */
 {
     int e = look->nt ? EDGE : 0;
@@ -986,6 +1084,7 @@ static int open_win(struct client *c, uint8_t id, const struct dm_open *o,
     w->flags = (uint8_t)o->flags;
     w->owner = own;
     w->ground = o->ground & 0xFFFFFF;
+    w->key = ++last_key;
     w->moved = 1;
     w->relook = !own;                   /* kann sich seit DE_SCREEN geaendert haben */
     w->f = (struct rect){ (int16_t)x, (int16_t)y, (int16_t)(x + b),
@@ -1185,18 +1284,62 @@ static int put_clip(const struct dm_put *o, uint32_t have)      /* have: Byte da
     }
     return 1;
 }
-static int get_clip(struct client *c, uint32_t at)
+static int answer(struct client *c, uint32_t at, const void *p, uint32_t len, uint32_t count)
 {
     static struct { struct dm_data d; uint8_t b[DM_PIECE]; } a;
-    a.d.count = clip_count;
-    a.d.total = clip_len;
-    a.d.n = at < clip_len ? clip_len - at : 0;
+    a.d.count = count;
+    a.d.total = len;
+    a.d.n = at < len ? len - at : 0;
     if (a.d.n > DM_PIECE)
         a.d.n = DM_PIECE;
-    memcpy(a.b, clip + at, a.d.n);
+    memcpy(a.b, (const uint8_t *)p + at, a.d.n);
     /* wer fragt, ohne die Antworten abzuholen, fliegt hinaus */
     return nk5(NK_WRITE, NK_U(c->wr), NK_U(&a), sizeof a.d + a.d.n, NK_TRY, NK_TRY) !=
            NK_E_FULL;
+}
+
+/* --- Liste fuer einen Task-Manager --------------------------------------------- */
+
+static int task_list(struct client *c, uint32_t at)
+{
+    static struct dm_task t[NWIN];
+    static unsigned n;
+    unsigned i;
+    uint64_t now;
+    if (at)
+        return answer(c, at, t, n * sizeof *t, 0);
+    nk1(NK_CLOCK, &now);
+    for (i = n = 0; i < nwin; i++) {
+        struct win *w = order[i];
+        struct client *k = w->c;
+        if (w->owner || k == &self)
+            continue;
+        if (k->asked != 1) {
+            if (!k->asked)
+                k->since = now;
+            k->asked = tell(w, DE_PING, 0, 0, 0, 0, 0, 0) ? 1 : 2;
+        }
+        t[n].key = w->key;
+        t[n].proc = k->proc;
+        t[n].state = (w->mini ? DS_SYMBOL : w->big ? DS_BIG : DS_NORMAL) |
+                     (now - k->since > 5000000 ? DT_HUNG : 0);
+        memcpy(t[n++].title, w->title, sizeof w->title);
+    }
+    return answer(c, 0, t, n * sizeof *t, 0);
+}
+static void task_do(uint32_t key, uint32_t what)
+{
+    unsigned i;
+    for (i = 0; i < nwin && (order[i]->key != key || order[i]->owner); i++)
+        ;
+    if (i == nwin)
+        return;
+    if (what != DT_CLOSE)
+        state(order[i], what);
+    else if (modal(order[i]))           /* erst muss der Dialog weg */
+        raise(order[i]);
+    else
+        tell(order[i], DE_CLOSE, 0, 0, 0, 0, 0, 0);
 }
 
 /* 0 = Satz falsch */
@@ -1216,7 +1359,27 @@ static int order_one(struct client *c, const struct dm *m)
     if (m->op == DM_PUT)
         return n >= sizeof(struct dm_put) && put_clip(b, n - sizeof(struct dm_put));
     if (m->op == DM_GET)
-        return n >= 4 && get_clip(c, *(const uint32_t *)b);
+        return n >= 4 && answer(c, *(const uint32_t *)b, clip, clip_len, clip_count);
+    if (m->op == DM_FONT) {
+        const uint32_t *q = b;
+        if (n < 8 || q[1] > DF_BOLD)
+            return 0;
+        return q[1] == DF_FIXED ? answer(c, *q, font, 256 * 16, 0)
+               : answer(c, *q, ui_glyph + (q[1] == DF_BOLD ? 256 * DF_UI_H : 0),
+                        256 * DF_UI_H * 2, 0);
+    }
+    if (m->op == DM_TASKS)
+        return n >= 4 && task_list(c, *(const uint32_t *)b);
+    if (m->op == DM_TASK) {
+        if (n < 8)
+            return 0;
+        task_do(((const uint32_t *)b)[0], ((const uint32_t *)b)[1]);
+        return 1;
+    }
+    if (m->op == DM_PONG) {
+        c->asked = 0;
+        return 1;
+    }
     if (m->op == DM_LOOK) {
         if (n < 4)
             return 0;
@@ -1283,6 +1446,26 @@ static int order_one(struct client *c, const struct dm *m)
             return 0;
         into(w, &l);
         image(r.x0 + o->x, r.y0 + o->y, o->w, o->h, (const uint32_t *)(o + 1));
+        return 1;
+    }
+    case DM_PLACE:
+        if (n < sizeof(struct dm_clip))
+            return 0;
+        if (!drag)                      /* der Benutzer hat Vorrang */
+            put_win(w, b);
+        return 1;
+    case DM_RUNS:
+        if (n < sizeof(struct dm_runs))
+            return 0;
+        into(w, &l);
+        return runs(r.x0 + ((const struct dm_runs *)b)->x, r.y0 + ((const struct dm_runs *)b)->y,
+                    b, n - sizeof(struct dm_runs));
+    case DM_INVERT: {
+        const struct dm_clip *o = b;
+        if (n < sizeof *o)
+            return 0;
+        into(w, &l);
+        invert(r.x0 + o->x, r.y0 + o->y, o->w > 8192 ? 8192 : o->w, o->h > 8192 ? 8192 : o->h);
         return 1;
     }
     case DM_COPY:
@@ -1364,11 +1547,12 @@ static void serve(struct client *c)
 
 static void welcome(void)
 {
-    int32_t h[2], m;
+    int32_t h[2], m, who;
     struct client *c;
     struct de e = { .type = DE_SCREEN, .x = (int16_t)(look - looks), .w = (uint16_t)W,
                     .h = (uint16_t)H };
-    if (nk2(NK_ACCEPT, port, h))
+    who = nk2(NK_ACCEPT, port, h);
+    if (who < 0)
         return;
     for (c = cli; c < cli + NCLI && c->wr >= 0; c++)
         ;
@@ -1384,6 +1568,8 @@ static void welcome(void)
     c->rd = h[0];
     c->wr = h[1];
     c->have = 0;
+    c->proc = (uint32_t)who;
+    c->asked = 0;
     c->small = small_next;
     small_next = 0;
     had = 1;
