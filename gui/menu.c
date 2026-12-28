@@ -748,9 +748,11 @@ static short pop_at(short l, short x, short y)  /* Eintrag an der Stelle */
         return -1;
     x -= w->cr.left;
     y -= w->cr.top;
+    if (x < 0)                                  /* linker Rahmen: nichts, */
+        return -1;                              /* wie Windows 3.1        */
     for (k = 0; k < m->n; k++) {
         RECT FAR *r = pop_rc(l, k);
-        /* seitlich bis an den Rand wie bisher */
+        /* rechts bis an den Rand wie Windows */
         if (r && y >= r->top && y < r->bottom && (x >= r->left || r->left == 1) &&
             (x < r->right || r->right + 1 >= w->cr.right - w->cr.left))
             return (m->it[k].flags & MF_SEPARATOR) ? -1 : k;
@@ -1412,7 +1414,10 @@ void menu_task_end(int t)
    MP_TRACK | TPM_* (TrackPopupMenu): nichts markiert, Tasten nach ihrem
    Stand jetzt - der Office-Manager ruft schon bei WM_LBUTTONDOWN, die
    noch gedrueckte Taste galt als Klick daneben und schloss das Menue
-   sofort wieder */
+   sofort wieder. Passt es rechts nicht, klappt es wie unter Windows 3.1
+   nach links vom Punkt auf. Das erste Loslassen am Aufrufpunkt waehlt
+   nie: unten am Bildschirm rueckt das Menue nach oben unter den Zeiger,
+   ein Rechtsklick in Visual Basic 4.0 traf so "Delete" */
 #define MP_TRACK        0x4000
 #define TPM_RIGHTBUTTON 0x0002
 #define TPM_CENTERALIGN 0x0004
@@ -1423,10 +1428,17 @@ WORD menu_popup(HWND h, HMENU hm, short x, short y, const RECT FAR *box, int mou
     struct menu FAR *m = mptr(hm);
     WORD cmd = 0, gen;
     BYTE lbtn = (mouse & MP_TRACK) ? mbtn : mouse ? 1 : 0, idle = 0;
+    BYTE hold = (mouse & MP_TRACK) ? lbtn : 0;  /* seit dem Aufruf unten  */
+    short px = x, py = y, cx, cy;
     int lk;
     if (!m || !m->n || mt_on || !wptr(h))
         return 0;
     pop_close();
+    if ((mouse & MP_TRACK) && !(mouse & (TPM_CENTERALIGN | TPM_RIGHTALIGN))) {
+        pop_lay(h, hm, &cx, &cy, 0);
+        if (x + cx > SCR_W && x + 1 >= cx)
+            x += 1 - cx;
+    }
     if (!lv_open(h, hm, x, y))
         return 0;
     mt_on = 1;
@@ -1452,6 +1464,10 @@ WORD menu_popup(HWND h, HMENU hm, short x, short y, const RECT FAR *box, int mou
             short mx = LOWORD(msg.lParam), my = HIWORD(msg.lParam);
             BYTE btn = (BYTE)msg.wParam, dn = btn & ~lbtn, up = lbtn & ~btn;
             lbtn = btn;
+            if (hold && (mx < px - 2 || mx > px + 2 || my < py - 2 || my > py + 2))
+                hold = 0;                       /* gezogen                */
+            if (up & hold)
+                up = hold = 0;
             if (mouse & TPM_RIGHTBUTTON)        /* auch rechts waehlt    */
                 up |= up >> 1;
             if (lv_mouse(h, mx, my, up, &cmd)) {
@@ -1505,7 +1521,8 @@ BOOL API TrackPopupMenu(HMENU hm, WORD fl, short x, short y, short r, HWND h, co
         pop_lay(h, hm, &cx, &cy, 0);
         x -= (fl & TPM_RIGHTALIGN) ? cx : cx / 2;
     }
-    c = menu_popup(h, hm, x, y, rc, MP_TRACK | (fl & TPM_RIGHTBUTTON));
+    c = menu_popup(h, hm, x, y, rc, MP_TRACK |
+                   (fl & (TPM_RIGHTBUTTON | TPM_CENTERALIGN | TPM_RIGHTALIGN)));
     if (c && c != 0xFFFF) {
         kmsg_sync();
         post_msg(h, WM_COMMAND, c, 0);

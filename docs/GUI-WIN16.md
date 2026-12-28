@@ -941,6 +941,16 @@ FX-Programmen):
   TPM_RIGHTALIGN, TPM_RIGHTBUTTON (Loslassen rechts wählt), ein Klick im
   übergebenen Rechteck schließt nicht. QEMU mit Office 4.3c (öffnen,
   Punkt wählen, daneben klicken), RUNALL zeilengleich.
+- **Rechtsklick löschte ein Objekt** (28.12.2026, Betatest, Visual Basic
+  4.0): Passt ein Kontextmenü unten nicht, rückt es nach oben, der Zeiger
+  steht dann auf einem Eintrag, und das Loslassen der rechten Taste wählte
+  ihn, bei einem Steuerelement in Visual Basic „Delete“. Gemessen unter
+  Windows 3.11: der linke Rahmen gehört zu keinem Eintrag, und passt das
+  Menü rechts nicht, klappt es nach links vom Zeiger auf (vorher an den
+  Bildschirmrand geschoben). Beides jetzt ebenso. Bewusste Abweichung:
+  das erste Loslassen am Aufrufpunkt wählt nie etwas; Windows wählt dort,
+  wenn das Menü nach links klappt. QEMU (eigenes Prüfprogramm neben
+  Windows 3.11, Visual Basic 4.0, Notizen), RUNALL 0 ungeklärt.
 - **Mauszeiger mit Formen** (`gui/cursor.c`): vorher gab es nur den Pfeil,
   LoadCursor lieferte immer 5001h. Jetzt ist ein Zeiger ein Segment (Kennung
   `CU`, Hotspot, Zeilen, je 32 Zeilen UND-/XOR-Maske); eingebaut sind die

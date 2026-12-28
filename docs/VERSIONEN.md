@@ -389,6 +389,12 @@ gibt er selbst):
   eingereihte Aufträge gingen verloren (Belastungstest in QEMU: 3 von 24
   kamen an, jetzt alle; `docs/WERKZEUGE.md` „PRINT“). Steckt laut
   Quelltext auch in 6.7.1.
+  Nachprüfung nach dem OLE-Umbau (28.12.2026): Excel-Tabelle und Diagramm
+  in Word 6 (QEMU, 86Box 386DX/40), Diagramm in PowerPoint 4, Zeitgeber
+  und Pakete in Visual Basic 4.0: einfügen, ändern, zweimal öffnen,
+  speichern, nichts verloren. Fund dabei, nicht vom Umbau: ein Rechtsklick
+  auf ein Steuerelement weit unten löschte es in Visual Basic
+  (Kontextmenü, `docs/GUI-WIN16.md`). Steckt laut Quelltext auch in 6.7.1.
 - Beispiele aus Visual C++ 4.1 (27.12.2026, Auftrag des Nutzers, nur
   `main`): 188 Programme für Win32s gebaut und gestartet, auch mit MFC;
   Funde behoben (`docs/WIN32S.md` „Beispiele aus Visual C++ 4.1“). Drei
