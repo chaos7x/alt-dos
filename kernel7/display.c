@@ -60,6 +60,7 @@ void disp_probe(uint32_t loc)
         card.bar[n].base = base & ~15UL;
         card.bar[n].size = 0 - (v & ~15UL);
     }
+    dev_use("DISPLAY");
     pci_write(loc, PCI_CMD, cmd);
     hal_irq_restore(f);
 }

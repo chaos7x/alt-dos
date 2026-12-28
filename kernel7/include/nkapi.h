@@ -79,7 +79,8 @@
                              * Rate, 5-6 Verzoegerung), -1 = nur fragen  bisher */
 #define NK_SOUND        58  /* Handle, NKS_*, zwei Argumente    siehe unten */
 #define NK_CD           59  /* Buchstabe, NKCD_*, zwei Argumente 0           */
-#define NK_NCALLS       60
+#define NK_DEV_NEXT     60  /* Nummer, struct nk_devinfo *      0           */
+#define NK_NCALLS       61
 
 /* NK_CREATE */
 #define NKO_EVENT        0  /* bleibt gesetzt bis NK_RESET */
@@ -511,6 +512,57 @@ struct nk_cdstate {
 #define NKCD_DONE        3  /* bis zum Ende gespielt */
 #define NKCD_FAILED      4
 #define NKCD_DIGITAL     1  /* der Kernel spielt, nicht das Laufwerk */
+
+/* --- Geraete ----------------------------------------------------------------
+ * NK_DEV_NEXT: das Geraet mit der naechsten Nummer nach der angegebenen, 0 = das
+ * erste; NK_E_NOTFOUND = keins mehr. Nummern steigen und werden nicht
+ * wiederverwendet; was an USB steckt, kommt und geht. driver = "" heisst: niemand
+ * bedient es. Die Angaben sind nur zur Auskunft, Zugriff gibt keine davon. */
+#define NK_DEVNAME       64
+struct nk_devinfo {
+    uint32_t id, parent;    /* parent: daran haengt es, 0 = am Rechner */
+    uint8_t  bus, cls;      /* NKDB_*, NKDC_* */
+    uint8_t  irq;           /* 0 = keiner */
+    uint8_t  dma;           /* ISA-Kanal, FFh = keiner */
+    uint16_t loc;           /* PCI: Bus << 8 | Geraet << 3 | Funktion; USB: Anschluss
+                             * ab 1 << 8 | Tempo (0 full, 1 low, 2 high, 3 super) */
+    uint16_t vendor, device;    /* PCI, USB; NKDC_FIRMWARE: device = Modellbyte */
+    uint8_t  ports;         /* Bit n: res[n] sind Ports, sonst Speicher */
+    uint8_t  rsv;
+    uint8_t  type[4];       /* PCI, USB: Klasse, Unterklasse, Schnittstelle, Revision;
+                             * Laufwerke: 0 Platte, 1 Diskette, 2 CD;
+                             * Prozessor: 1 = mit FPU */
+    uint32_t res[6];        /* Adressen, 0 = unbenutzt; Speicher nur unter 4 GB */
+    uint32_t len0;          /* Laenge von res[0], 0 = unbekannt */
+    uint32_t volumes;       /* NKDC_DRIVE: Laufwerke darauf, Bit 0 = A: */
+    char driver[16];        /* des Kernels */
+    char unit[12];          /* Laufwerke: wie nk_diskinfo.name; BIOS: Datum */
+    char name[NK_DEVNAME];  /* wie es sich selbst nennt, UTF-8, oder "" */
+};
+#define NKDV_CPU         1  /* diese Nummern sind fest */
+#define NKDV_BIOS        2
+#define NKDV_VBIOS       3
+#define NKDV_FIRST       4
+#define NKDB_NONE        0
+#define NKDB_ISA         1  /* auch, was fest auf dem Board sitzt */
+#define NKDB_PCI         2
+#define NKDB_USB         3
+#define NKDC_OTHER       0
+#define NKDC_DISK        1  /* Controller; NKDC_DRIVE: was daran haengt */
+#define NKDC_NET         2
+#define NKDC_DISPLAY     3
+#define NKDC_SOUND       4
+#define NKDC_KEYBOARD    5
+#define NKDC_MOUSE       6
+#define NKDC_SERIAL      7
+#define NKDC_PARALLEL    8
+#define NKDC_USB         9  /* Controller */
+#define NKDC_BRIDGE     10
+#define NKDC_DRIVE      11
+#define NKDC_FLOPPY     12  /* Controller */
+#define NKDC_CPU        13
+#define NKDC_FIRMWARE   14
+#define NKDC_HUB        15
 
 /* --- Anzeige ---------------------------------------------------------------
  * NK_CREATE(NKO_DISPLAY) gibt die Grafikkarte einem Programm, dem

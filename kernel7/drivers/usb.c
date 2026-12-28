@@ -132,6 +132,7 @@ static void detach(struct usbdev *d)
         h->ops->close(d);
     h->addrs[d->addr >> 5] &= ~(1UL << (d->addr & 31));
     mutex_unlock(&h->lock);
+    dev_drop(d->dev);
     kfree(d);
 }
 
@@ -194,6 +195,39 @@ static int describe(struct usbdev *d, uint8_t type, uint8_t *b, unsigned len)
     return r < 0 ? r : r >= 2 && b[1] == type ? r : UE_FAIL;
 }
 
+/* Eintrag im Verzeichnis, noch ohne Treiber. b: Geraetebeschreibung */
+static void note(struct usbdev *d, const uint8_t *b)
+{
+    struct dev t;
+    uint8_t *q = kmalloc(255);
+    char name[48];
+    unsigned i, n = 0;
+    int r = 0;
+
+    memset(&t, 0, sizeof t);
+    t.up = d->up ? d->up->dev : d->hc->dev;
+    t.bus = NKDB_USB;
+    t.dma = 0xFF;
+    t.loc = (uint16_t)((d->port + 1) << 8 | d->speed);
+    t.vendor = (uint16_t)d->id;
+    t.device = (uint16_t)(d->id >> 16);
+    memcpy(t.type, b + 4, 3);
+    /* wie es sich nennt, in seiner ersten Sprache */
+    if (q && b[15] && usb_ctl(d, 0x80, 6, 0x300, 0, q, 4) >= 4)
+        r = usb_ctl(d, 0x80, 6, (uint16_t)(0x300 | b[15]), (uint16_t)(q[2] | q[3] << 8), q, 255);
+    if (r > 2 && q[1] == 3)
+        for (i = 2; i + 1 < (unsigned)r && i + 1 < q[0] && n < sizeof name - 4; i += 2) {
+            unsigned c = q[i] | (unsigned)q[i + 1] << 8;
+            if (c >= ' ' && (c < 0xD800 || c > 0xDFFF))
+                n += utf8_put(name + n, c);
+        }
+    while (n && name[n - 1] == ' ')
+        n--;
+    name[n] = 0;
+    kfree(q);
+    d->dev = dev_add(&t, name);
+}
+
 /* Frisch zurueckgesetztes Geraet in Betrieb nehmen; 0 oder -1 */
 static int enumerate(struct usbdev *d, uint8_t *b)
 {
@@ -227,6 +261,7 @@ static int enumerate(struct usbdev *d, uint8_t *b)
         return -1;
     d->id = b[8] | (uint32_t)b[9] << 8 | (uint32_t)b[10] << 16 |
             (uint32_t)b[11] << 24;
+    note(d, b);
     if (describe(d, 2, b, 9) < 9)
         return -1;
     len = b[2] | (unsigned)b[3] << 8;
@@ -244,9 +279,20 @@ static int enumerate(struct usbdev *d, uint8_t *b)
     if (usb_ctl(d, 0, 9, (uint16_t)a, 0, 0, 0) < 0)
         return -1;
     for (i = 0; i < d->nif; i++) {
-        r = d->iface[i].c->attach(d, &d->iface[i]);
+        const struct usbclass *c = d->iface[i].c;
+        struct dev *k = d->dev;
+        if (k && !k->type[0]) {         /* sagt nur die Schnittstelle */
+            k->type[0] = c->cls;
+            k->type[1] = d->iface[i].sub;
+            k->type[2] = d->iface[i].proto;
+        }
+        r = c->attach(d, &d->iface[i]);
         if (r)
             d->iface[i].c = 0;
+        else if (k && !k->drv[0]) {
+            k->cls = c->dev;
+            ksnprintf(k->drv, sizeof k->drv, "%s", c->drv);
+        }
         n += r >= 0;
     }
     return n ? 0 : -1;
@@ -502,7 +548,7 @@ static void hub_detach(struct usbdev *d, struct usbif *f)
 }
 
 static const struct usbclass usb_hub = {
-    9, 0xFF, 0xFF, UT_INTR, 1, 0, hub_attach, hub_detach
+    9, 0xFF, 0xFF, UT_INTR, 1, NKDC_HUB, 0, "USBHUB", hub_attach, hub_detach
 };
 
 /* --- Betrieb ------------------------------------------------------------ */
@@ -544,6 +590,7 @@ void usb_add(struct usbhc *h, unsigned irqnr)
 {
     struct usbhc **p = &hcs;
     mutex_init(&h->lock);
+    h->dev = current->dev;
     if (h->root.n > HUB_PORTS)
         h->root.n = HUB_PORTS;
     irqwait_init(&h->w, irqnr, irq, h);

@@ -585,6 +585,7 @@ static void probe(struct chan *c, unsigned dev, uint16_t *id)
              !memcmp(model, "VMware ", 7);
     kprintf("%s: %s, %u MB, %s, %u Sektoren je Interrupt\n", u->b.name, model,
             (unsigned)(n >> 11), u->lba > 1 ? "LBA48" : u->lba ? "LBA" : "CHS", u->multi);
+    u->b.dev = dev_disk(&u->b, model);
     blk_add(&u->b);
 }
 
@@ -602,6 +603,7 @@ void ide_init(void)
         mutex_init(&c->lock);
         if (s == 0xFF || s == 0x7F)
             continue;
+        current->dev = dev_isa(NKDC_DISK, "IDE", "", c->base, 8, c->irq, 0xFF);
         outb(c->ctl, 2);                /* bei der Suche ohne Interrupt */
         probe(c, 0, hal_p2v(page));
         probe(c, 1, hal_p2v(page));
@@ -611,5 +613,6 @@ void ide_init(void)
         hal_irq_attach(c->irq, &c->h);
         outb(c->ctl, 0);
     }
+    current->dev = 0;
     page_free(page);
 }

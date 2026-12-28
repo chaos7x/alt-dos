@@ -11,6 +11,7 @@
  * Bit 7); die mit 360 KB koennen das nicht. */
 #include "fs.h"
 #include "nkapi.h"
+#include "dev.h"
 #include "hal_io.h"
 
 #define DOR     0x3F2                   /* Motoren, Auswahl, Reset */
@@ -444,6 +445,7 @@ void floppy_init(void)
     off.fn = motor_off;
     irqh.fn = irq;
     hal_irq_attach(6, &irqh);
+    current->dev = dev_isa(NKDC_FLOPPY, "FLOPPY", "", 0x3F0, 8, 6, 2);
     for (i = 0; i < 2; i++, t = (uint8_t)(t << 4)) {
         struct drive *d = &drv[i];
         d->type = t >> 4 == 6 ? 5 : t >> 4;
@@ -457,6 +459,9 @@ void floppy_init(void)
         d->b.kind = BK_FLOPPY;
         d->b.changed = 1;
         ksnprintf(d->b.name, sizeof d->b.name, "%s", names[d->type]);
+        d->b.dev = dev_disk(&d->b, "");
+        if (d->b.dev)
+            d->b.dev->device = d->type; /* wie im CMOS */
         blk_add(&d->b);
     }
 }

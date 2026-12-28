@@ -91,6 +91,7 @@ Befehlszeile. Neues nur hinten.
 | `drivers/floppy.c` | Diskettenlaufwerke A: und B: |
 | `iso9660.c` | Dateisystem der CDs mit langen Namen (Joliet, Rock Ridge) |
 | `drivers/pci.c` | PCI absuchen und dem passenden Treiber geben |
+| `dev.c`, `include/dev.h` | Verzeichnis der Geräte und ihrer Treiber (`NK_DEV_NEXT`) |
 | `drivers/dma.c` | gemeinsamer Teil der Platten mit DMA: Aufträge zerlegen, wiederholen, auf den Interrupt warten; dazu der gemeinsame Teil aller CD-Laufwerke |
 | `drivers/virtio.c`, `vblk.c`, `vscsi.c`, `ahci.c`, `nvme.c` | VirtIO über PCI, Platten an virtio-blk, virtio-scsi, AHCI und NVMe |
 | `drivers/scsihost.c` | gemeinsamer Teil aller SCSI-Controller: Geräte suchen, Platten und CDs anmelden, Befehle, Sense |
@@ -1231,7 +1232,7 @@ können sie sie erst mit ladbaren Bibliotheken. Auf dem 486DX/33 (86Box) braucht
 Task-Manager 5 % der Rechenzeit, wenn er jede Sekunde neu liest.
 
 **Grenzen:** Die Uhr und der Editor bleiben die eigenen der 7.x, sie
-brauchen weniger Speicher. `SYSINFO` wartet auf Kernelabfragen für Treiber und Geräte.
+brauchen weniger Speicher.
 
 ## Schreibprogramm, Terminal, Schriften
 
@@ -1492,6 +1493,34 @@ die Bibliothek immer den Zeitgeber, der am längsten wartet.
 
 **Grenzen:** keine Aufnahme, kein `notify`, keine Fensterbefehle (`window`, `put`) in MCI, eine
 Video-Datei höchstens 2 GB. MIDI braucht eine Sound Blaster, AdLib oder MPU-401.
+
+## Diagnose: Geräte und Treiber
+
+28.12.2026, Auftrag des Nutzers. `SYSINFO` („Diagnose“ in der Hauptgruppe) ist das Programm
+der 6.x, übersetzt aus `apps/task_sysinfo.c`. Neu ist die Seite **Geräte**: ein Baum aus
+Prozessor, BIOS, PCI-Karten, USB-Geräten, Laufwerken und dem, was fest auf der Platine sitzt,
+jeweils mit Treiber, IRQ und Anschluss (`kernel7/prog/sysdev.c`). Ein USB-Stick erscheint beim
+Einstecken von selbst. Steht als Treiber „keiner“, bedient AT-DOS das Gerät nicht. „Bericht“
+schreibt alle elf Seiten in eine Textdatei. In der Befehlszeile zeigt `LSPCI`, mit `-k` samt
+Treibern, die Karten am PCI-Bus.
+
+- **Verzeichnis im Kernel** (`dev.c`): Die PCI-Suche, die ISA-Suche und der USB-Kern tragen jedes
+  Gerät ein, auch solche ohne Treiber. Der Treiber meldet sich mit `dev_use("NAME")`, sobald er
+  das Gerät wirklich bedient, nicht schon, wenn die Kennung passt. Platten und CDs hängen sich
+  beim Anmelden selbst an den Controller, dessen Treiber gerade anläuft. Neue Treiber brauchen
+  dafür genau eine Zeile. Die Namen sind die Dateinamen der 6.x ohne `.SYS`.
+- **Native API:** `NK_DEV_NEXT` liefert das Gerät nach der angegebenen Nummer
+  (`struct nk_devinfo`), neutral und ohne Texte für Menschen. Daraus macht die FAPI32
+  `DosDevInfo` und die Aufrufe der 6.x (`DosSysInfo`, `DosBusInfo`, `DosDrvInfo`,
+  `DosDrvDdi`), so dass `SYSINFO` und `LSPCI` fast unverändert laufen.
+- **BIOS-Name:** Das ROM durchsucht der Kernel erst, wenn jemand fragt; `SYSINFO` tut es einmal.
+- **Kosten:** 96 bis 128 Byte je Gerät, zusammen meist unter 3 KB. `SYSINFO` belegt
+  252 KB (Code und Daten). Offen auf der Seite „Geräte“ liest es alle 2 s neu und braucht
+  dafür auf dem 486DX/33 (86Box) 1,4 % der Rechenzeit, als Symbol nichts.
+
+**Grenzen:** Ändern lässt sich nichts, Treiber lassen sich nicht im Betrieb laden oder
+entfernen; der Geräte-Manager der 6.x (`DEVMGR`) fehlt. Aus der seriellen Leitung und dem
+Druckeranschluss werden nur die Anschlüsse gezeigt, nicht, was daran hängt.
 
 ## Fenster für Programme der FAPI32
 
@@ -2099,9 +2128,17 @@ mit Klangerzeuger, echte Hardware. Ganze Reihe `test.sh`: 134 von 136 gut; in de
 anderen war im Programm-Manager der Titel „Zubehör“ verdeckt, danach beide wiederholt und gut.
 Die 6.x aus denselben Quellen: `PLAY` spielt in QEMU dieselben Töne wie vorher.
 
+Diagnose (28.12.2026): `kernel7/devtest.py` schlägt die Seiten auf, vergleicht Geräte und
+Treiber, steckt viermal einen USB-Stick ein und ab, speichert den Bericht und liest ihn von der
+Platte; einmal auf einem 486 mit 4 MB (NCR 53C895A, RTL8139, UHCI, SB16, CD), einmal unter UEFI
+(AHCI, NVMe, xHCI, VirtIO-Netz, AC'97). 86Box: 486DX/33 mit Millennium und SB16, Pentium II
+(P3B-F) mit Millennium II und ES1371. Dabei gefunden: `GuiDrawText` ließ Text über den Rand
+des Rechtecks laufen; jetzt schneidet es ab wie die 6.x. Nicht geprüft: echte Hardware.
+Ganze Reihe `test.sh`: 138 von 138 gut.
+
 ## Nächste Schritte (Vorschlag)
 
-1. Weitere Programme der Oberfläche der 6.x (SYSINFO). Drucker an
+1. Weitere Programme der Oberfläche der 6.x (DEVMGR, SOUNDREC). Drucker an
    USB (`USBPRINT`) und im Netz (Port 9100, LPR) nach der 6.9.
 2. Weitere Grafikkarten; Sektoren zu 4 KB.
 3. CFDISK, für Platten, die andere Systeme mit GPT angelegt haben.

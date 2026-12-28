@@ -457,6 +457,7 @@ void ehci_probe(uint32_t loc)
     if (le(r, 4) & 0x10)
         for (i = 0; i < e->h.root.n; i++)
             sl(e->r, PORT(i), le(e->r, PORT(i)) | P_POWER);
+    dev_use("EHCI");
     usb_add(&e->h, irq);
     sl(e->r, STS, 0x3F);
     sl(e->r, INTR, 0x17);               /* fertig, Fehler, Anschluss */

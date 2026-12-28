@@ -42,6 +42,7 @@ struct blkdev {
      * solchen Platten heisst changed: fuer immer weg. */
     void (*release)(struct blkdev *b);
     uint16_t vols;                      /* struct volume, die darauf zeigen */
+    struct dev *dev;                    /* Eintrag im Verzeichnis (dev.h) */
 };
 #define BK_DISK   0
 #define BK_FLOPPY 1
@@ -159,6 +160,7 @@ int  blk_open(const char *name, uint32_t len, uint32_t flags, struct vnode **out
 /* [T] Partitionen neu einlesen, d von blk_open; 0 oder NK_E_* */
 int  blk_rescan(struct volume *d);
 uint32_t blk_nr(const struct blkdev *b);        /* ~0 = keine Festplatte */
+uint32_t blk_vols(const struct dev *d); /* [T] Laufwerke darauf, Bit 0 = A: */
 
 /* --- cache.c ------------------------------------------------------------ */
 

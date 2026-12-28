@@ -25,6 +25,15 @@ struct cpuname {
 /* Blatt leaf -> r = EAX, EBX, ECX, EDX; 0 = kein CPUID */
 static short cpu_leaf(unsigned long leaf, unsigned long *r)
 {
+#ifdef __GNUC__                         /* 7.x, 32 Bit                    */
+    unsigned long a, b;
+    __asm__("pushfl; popl %0; movl %0, %1; xorl $0x200000, %0; pushl %0; popfl;"
+            "pushfl; popl %0; pushl %1; popfl" : "=&r"(a), "=&r"(b) : : "cc");
+    if (!((a ^ b) & 0x200000UL))
+        return 0;
+    __asm__(".byte 0x0F, 0xA2" : "=a"(r[0]), "=b"(r[1]), "=c"(r[2]), "=d"(r[3]) : "a"(leaf), "c"(0));
+    return 1;
+#else
     unsigned long q[4];
     short ok = 0, i;
     q[0] = leaf;
@@ -57,6 +66,7 @@ static short cpu_leaf(unsigned long leaf, unsigned long *r)
     for (i = 0; i < 4; i++)
         r[i] = q[i];
     return ok;
+#endif
 }
 
 /* Name nach Hersteller, Familie und Modell, wenn der Prozessor selbst

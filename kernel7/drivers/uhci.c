@@ -301,6 +301,7 @@ void uhci_probe(uint32_t loc)
     }
     u->h.ops = &ops;
     u->h.root.n = (uint8_t)i;
+    dev_use("UHCI");
     usb_add(&u->h, irq);
     pci_write(loc, 0xC0, 0x2000);       /* INTx an die Leitung */
     outw(u->io + INTR, 0x0D);           /* fertig, kurz, Fehler */

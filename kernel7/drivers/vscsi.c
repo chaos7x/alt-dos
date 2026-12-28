@@ -121,6 +121,7 @@ void vscsi_probe(uint32_t loc)
     d = (struct sdev *)(buf + PAGE_SIZE / 2);
     memset(d, 0, sizeof *d);
     d->h = &c->h;
+    dev_use("VIOSCSI");
     kprintf("VirtIO-SCSI (PCI %02x:%02x)%s\n", (unsigned)(loc >> 8),
             (unsigned)(loc >> 3 & 31), c->d.com ? ", 1.0" : "");
     for (n = 0; n <= maxt && n < MAXT; n++) {

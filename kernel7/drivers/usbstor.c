@@ -114,6 +114,7 @@ static void stick_thread(void *arg)
     uint32_t page = page_alloc();
     unsigned n = 1, i, leer, first = 1;
 
+    current->dev = d->dev;              /* daran haengen seine Laufwerke */
     if (page == NOPAGE) {
         blk_pending(-1);
         return;
@@ -197,5 +198,5 @@ static void stor_detach(struct usbdev *d, struct usbif *f)
 }
 
 const struct usbclass usb_stor = {
-    8, 0xFF, 0x50, UT_BULK, 2, 0, stor_attach, stor_detach
+    8, 0xFF, 0x50, UT_BULK, 2, NKDC_DISK, 0, "USBSTOR", stor_attach, stor_detach
 };

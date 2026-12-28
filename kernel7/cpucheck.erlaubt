@@ -6,3 +6,4 @@ hal_cycles  rdtsc  # nur, wenn CPUID TSC meldet
 hal_cycles_us  rdtsc  # ebenso
 hal_irq_init  rdtsc  # ebenso
 hal_random  rdrand  # nur, wenn CPUID RDRAND meldet
+cpu_leaf*  cpuid  # SYSINFO: nur, wenn sich das ID-Bit umschalten laesst

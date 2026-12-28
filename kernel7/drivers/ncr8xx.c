@@ -78,6 +78,7 @@ void ncr_probe(uint32_t loc)
     k->h.run = run;
     shost_init(&k->h);
     irqwait_init(&k->w, line, irq, k);  /* bleibt fuer immer */
+    dev_use("NCR8XX");
     kprintf("NCR 53C8xx (PCI %02x:%02x), Port %xh, IRQ %u\n",
             (unsigned)(loc >> 8), (unsigned)(loc >> 3 & 31), (unsigned)bar,
             line);

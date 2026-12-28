@@ -177,6 +177,12 @@ int sb_init(int midi_ok)
     (void)n;
     snd_card(&me);
     if (me.caps & NKSC_PCM)
+        dev_isa(NKDC_SOUND, "SB", me.name, sb.io, 16, sb.irq, sb.dma16 ? sb.dma16 : sb.dma8);
+    if (opl)
+        dev_isa(NKDC_SOUND, "SB", opl == 3 ? "OPL3" : "OPL2", 0x388, 4, 0, 0xFF);
+    if (mpu)
+        dev_isa(NKDC_SOUND, "SB", "MPU-401", mpu, 2, 0, 0xFF);
+    if (me.caps & NKSC_PCM)
         kprintf("  Port %xh, IRQ %u, DMA %u%s\n", (unsigned)sb.io, sb.irq,
                 sb.dma16 ? sb.dma16 : sb.dma8, opl == 3 ? ", OPL3" : opl ? ", OPL2" : "");
     return 1;

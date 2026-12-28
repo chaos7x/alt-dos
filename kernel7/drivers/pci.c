@@ -133,6 +133,63 @@ static int sound(uint32_t loc, uint32_t id)
     return 0;
 }
 
+/* Eintrag im Verzeichnis (dev.c); nur gelesen, die Laenge der Bereiche bleibt offen */
+static struct dev *note(uint32_t loc, uint32_t id, unsigned head)
+{
+    static const uint8_t cls[] = {
+        NKDC_OTHER, NKDC_DISK, NKDC_NET, NKDC_DISPLAY, NKDC_SOUND, NKDC_OTHER,
+        NKDC_BRIDGE, NKDC_OTHER
+    };
+    uint32_t c = pci_read(loc, PCI_CLASS), irq = pci_read(loc, PCI_IRQ) & 0xFFFF;
+    struct dev d;
+    unsigned i;
+
+    memset(&d, 0, sizeof d);
+    d.bus = NKDB_PCI;
+    d.loc = (uint16_t)loc;
+    d.vendor = (uint16_t)id;
+    d.device = (uint16_t)(id >> 16);
+    for (i = 0; i < 4; i++)
+        d.type[i] = (uint8_t)(c >> (24 - i * 8));
+    d.cls = c >> 16 == 0x0C03 ? NKDC_USB : d.type[0] < sizeof cls ? cls[d.type[0]] : NKDC_OTHER;
+    d.irq = irq >> 8 && (irq & 0xFF) < 16 ? (uint8_t)irq : 0;
+    d.dma = 0xFF;
+    for (i = 0; !head && i < 6; i++) {
+        int io;
+        uint64_t a = pci_bar(loc, i, &io);
+        d.ports |= (uint8_t)(io << i);
+        d.res[i] = a >> 32 ? 0 : (uint32_t)a;
+        if ((pci_read(loc, PCI_BAR(i)) & 7) == 4)       /* 64 Bit: zwei Plaetze */
+            i++;
+    }
+    return dev_add(&d, "");
+}
+
+void isa_ports(void)
+{
+    static const uint16_t com[4] = { 0x3F8, 0x2F8, 0x3E8, 0x2E8 };
+    unsigned i;
+    char n[8];
+    /* Wo welche sitzen, hat das BIOS gesucht. Ohne eines nur an den ersten Plaetzen:
+     * an 2E8h sitzen auch Grafikkarten */
+    for (i = 0; i < 2 && !boot_bios; i++)
+        if (serial_there(com[i]))
+            bios_port[i] = com[i];
+    if (!boot_bios && parport_there(0x378))
+        bios_port[4] = 0x378;
+    for (i = 0; i < 4; i++) {
+        ksnprintf(n, sizeof n, "COM%u", i + 1);
+        if (bios_port[i])
+            dev_isa(NKDC_SERIAL, bios_port[i] == com[i] ? "SERIAL" : 0, n, bios_port[i], 8,
+                    i & 1 ? 3 : 4, 0xFF);
+    }
+    for (i = 0; i < 3; i++) {
+        ksnprintf(n, sizeof n, "LPT%u", i + 1);
+        if (bios_port[4 + i])
+            dev_isa(NKDC_PARALLEL, "PARPORT", n, bios_port[4 + i], 3, 0, 0xFF);
+    }
+}
+
 /* ein Geraet: gibt es einen Treiber dafuer? */
 static int offer(uint32_t loc, uint32_t id)
 {
@@ -220,6 +277,7 @@ int pci_init(void)
                     continue;
                 }
                 v = pci_read(loc, 0x0C) >> 16 & 0xFF;   /* Art des Kopfs */
+                current->dev = note(loc, id, v & 0x7F);
                 if ((v & 0x7F) == 1) {
                     uint32_t b = pci_read(loc, 0x18) >> 8 & 0xFF;
                     if (b > bus)
@@ -231,6 +289,7 @@ int pci_init(void)
                         pci_irqs |= (uint16_t)(1U << (v & 0xFF));
                     v >>= 16;
                 }
+                current->dev = 0;
                 if (!fn && !(v & 0x80))
                     break;
             }

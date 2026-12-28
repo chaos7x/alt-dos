@@ -177,6 +177,54 @@ unsigned DosSetCp(unsigned cp);
 
 unsigned DosRandom(void *buf, unsigned n);
 
+/* --- Geraete und Treiber (fapi/devinfo.c) ---
+   Die Treiber der 7.x stecken im Kernel: DosDrvInfo zaehlt die, die etwas bedienen,
+   unter dem Namen ihrer 6.x-Datei ohne ".SYS". DosBusInfo kennt BUS_PCI und BUS_RES.
+   Der erste Aufruf mit Platz 0 liest die Liste neu. */
+struct fapi_sysinfo;
+struct fapi_drvinfo;
+struct drv_info;                            /* ../include/drv.h */
+unsigned DosSysInfo(struct fapi_sysinfo *s);
+unsigned DosBusInfo(unsigned what, unsigned i, void *buf);
+unsigned DosDrvInfo(unsigned i, struct fapi_drvinfo *d);
+unsigned DosDrvDdi(unsigned i, struct drv_info *d);
+/* nur FAPI32: alles, was im Rechner steckt, auch was niemand bedient */
+struct fapi_devinfo {
+    unsigned id, parent;                    /* parent: daran haengt es, 0 = am Rechner */
+    unsigned char bus, cls;                 /* DEVB_*, DEVC_* */
+    unsigned char irq, dma;                 /* 0, FFh = keiner */
+    unsigned short loc, vendor, device;     /* PCI: wie fapi_pcidev; USB: Anschluss << 8 | Tempo */
+    unsigned char ports;                    /* Bit n: res[n] sind Ports, sonst Speicher */
+    unsigned char rsv;
+    unsigned char type[4];                  /* Klasse, Unterklasse, Schnittstelle, Revision */
+    unsigned long res[6], len0;             /* Adressen; Laenge der ersten, 0 = unbekannt */
+    unsigned long drives;                   /* Bit n = Laufwerk 'A' + n */
+    char driver[16];                        /* "" = keiner */
+    char unit[12];                          /* Laufwerke: "IDE 0" */
+    char name[64];                          /* wie es sich selbst nennt, oder "" */
+};
+#define DEVB_NONE           0
+#define DEVB_ISA            1
+#define DEVB_PCI            2
+#define DEVB_USB            3
+#define DEVC_OTHER          0
+#define DEVC_DISK           1               /* Controller */
+#define DEVC_NET            2
+#define DEVC_DISPLAY        3
+#define DEVC_SOUND          4
+#define DEVC_KEYBOARD       5
+#define DEVC_MOUSE          6
+#define DEVC_SERIAL         7
+#define DEVC_PARALLEL       8
+#define DEVC_USB            9               /* Controller */
+#define DEVC_BRIDGE         10
+#define DEVC_DRIVE          11
+#define DEVC_FLOPPY         12              /* Controller */
+#define DEVC_CPU            13
+#define DEVC_FIRMWARE       14
+#define DEVC_HUB            15
+unsigned DosDevInfo(unsigned i, struct fapi_devinfo *d);
+
 /* --- Netz (fapi/net.c) ---
    Wie in der 6.x, NET_* mit denselben Strukturen; fapi_sockio.buf ist eine
    flache Adresse, len und timeout bleiben 16 Bit. Es fehlen noch LISTEN,
@@ -236,6 +284,7 @@ void     puts(const char *s);
    ihren Weg fuer "gibt es nicht" gehen */
 static inline unsigned fapi32_no(void) { return FAPI_ERR_NOSUPPORT; }
 #define DosReadLink(p, b)   ((void)(p), (void)(b), fapi32_no())
+#define DosDevIOCtl(p)      ((void)(p), fapi32_no())
 #define DosQSubst(d, b)     ((void)(d), (void)(b), fapi32_no())
 #define DosQJoin(d, b)      ((void)(d), (void)(b), fapi32_no())
 #define DosLoop(w, a, b)    fapi32_no()

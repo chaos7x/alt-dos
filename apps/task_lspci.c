@@ -146,6 +146,20 @@ static int read_ids(const char *name)
     return 1;
 }
 
+#ifdef FAPI32
+/* 7.x: der Kernel weiss, wer ein Geraet bedient */
+static void read_hwlst(void)
+{
+    static struct fapi_devinfo d;
+    unsigned i, j;
+    for (i = 0; !DosDevInfo(i, &d); i++)
+        for (j = 0; j < np; j++)
+            if (d.bus == DEVB_PCI && d.driver[0] && d.loc == pt[j].loc) {
+                scopy(dv[j][0], d.driver, 13);
+                ld[j][0] = 1;
+            }
+}
+#else
 /* ---- HW.LST: "DATEI KLASSE ERKENNUNG vvvv:dddd,Kccss[pp],..." -------------- */
 static int drv_loaded(const char *n)
 {
@@ -212,6 +226,7 @@ static void read_hwlst(void)
         }
     DosClose(h);
 }
+#endif
 
 static void drivers(unsigned i)
 {

@@ -77,6 +77,7 @@ void vblk_probe(uint32_t loc)
     k->m.go = go;
     k->m.b.ro = (f & F_RO) != 0;
     ksnprintf(k->m.b.name, sizeof k->m.b.name, "VirtIO %u", count++);
+    dev_use("VIOBLK");
     dma_add(&k->m, virtio_cfg(&k->d, 0, 4) |
                    (uint64_t)virtio_cfg(&k->d, 4, 4) << 32,
             k->d.com ? "virtio-blk 1.0" : "virtio-blk");

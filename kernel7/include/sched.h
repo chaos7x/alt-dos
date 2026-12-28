@@ -130,6 +130,7 @@ struct thread {
     const char *name;
     void (*fn)(void *);
     void *arg;
+    struct dev *dev;                    /* dessen Treiber er gerade startet (dev.h) */
 };
 
 extern struct thread *current;

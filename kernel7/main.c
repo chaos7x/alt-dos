@@ -6,6 +6,7 @@
  * CMD.EXE von C:, ersatzweise die Befehlszeile prog/shell.c. */
 #include "proc.h"
 #include "fs.h"
+#include "dev.h"
 
 extern char __text[], __init_start[], __init_end[], __end[];
 
@@ -102,8 +103,11 @@ static __init const char *start(uint32_t magic, uint32_t bi_phys)
     boot_cd = (bi->flags & BOOT_F_CD) != 0;
     if (BI_HAS(bi, bios))
         memcpy(boot_geo, bi->bios, sizeof boot_geo);
-    if (bi->flags & BOOT_F_BIOS)        /* NumLock wie im BIOS eingestellt */
-        kbd_locks(*(volatile uint8_t *)hal_p2v(0x417));
+    if (bi->flags & BOOT_F_BIOS) {
+        boot_bios = 1;
+        memcpy(bios_port, hal_p2v(0x400), sizeof bios_port);
+        kbd_locks(*(volatile uint8_t *)hal_p2v(0x417));     /* NumLock wie im BIOS */
+    }
     return bi->cmd_off ? (const char *)bi + bi->cmd_off : 0;
 }
 

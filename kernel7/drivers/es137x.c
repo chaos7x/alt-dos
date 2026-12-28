@@ -85,5 +85,6 @@ void es_probe(uint32_t loc)
         h.fn = irq;
         hal_irq_attach(line, &h);
     }
+    dev_use("ES137X");
     snd_card(&me);
 }

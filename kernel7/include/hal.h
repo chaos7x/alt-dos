@@ -67,6 +67,7 @@ void        hal_enter_user(uint32_t ip, uint32_t sp) __attribute__((noreturn));
 int         hal_ucopy(void *d, const void *s, uint32_t n);  /* 0 = gut */
 void        hal_fpu_drop(void *fpu);
 const char *hal_trap_name(uint32_t vec);
+extern uint8_t hal_fpu;                 /* der Prozessor hat eine */
 
 /* Interrupts und Uhr */
 void        hal_irq_init(void);         /* Steuerung und Zeitgeber an */

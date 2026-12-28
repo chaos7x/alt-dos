@@ -104,5 +104,6 @@ void hda_probe(uint32_t loc)
         h.fn = irq;
         hal_irq_attach(line, &h);
     }
+    dev_use("HDA");
     snd_card(&me);
 }

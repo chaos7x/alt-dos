@@ -76,11 +76,13 @@ int32_t  port_connect(uint32_t name, uint32_t len, struct kobj **e, uint32_t who
 int32_t  port_accept(struct kobj *k, struct kobj **e);
 void     port_close(struct kobj *k);
 struct kobj *serial_open(uint32_t n, int32_t *err);     /* drivers/serial.c */
+int  serial_there(uint16_t port);
 void     serial_close(struct kobj *k);
 int32_t  serial_read(struct kobj *k, uint32_t buf, uint32_t len, int nowait);
 int32_t  serial_write(struct kobj *k, uint32_t buf, uint32_t len, int nowait);
 int32_t  serial_ctl(struct kobj *k, uint32_t p, uint32_t set);
 struct kobj *parport_open(uint32_t n, int32_t *err);    /* drivers/parport.c */
+int  parport_there(uint16_t port);
 void     parport_close(struct kobj *k);
 int32_t  parport_write(struct kobj *k, uint32_t buf, uint32_t len, int nowait);
 

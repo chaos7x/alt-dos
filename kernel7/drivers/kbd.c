@@ -7,6 +7,7 @@
  * Interrupt an); geaendert werden nur die Leuchten. */
 #include "proc.h"
 #include "fs.h"
+#include "dev.h"
 #include "hal_io.h"
 #include "kbd_gr.h"
 #include "mouse.h"
@@ -261,6 +262,7 @@ void kbd_init(void)
     for (i = 0; i < 16 && (inb(0x64) & 1); i++)
         inb(0x60);                      /* Reste vom BIOS */
     hal_irq_attach(1, &h);
+    dev_isa(NKDC_KEYBOARD, "KBD", "", 0x60, 1, 1, 0xFF);
     i = hal_irq_save();
     set_leds();
     set_rate();

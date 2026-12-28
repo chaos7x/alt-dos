@@ -99,6 +99,7 @@ static void begin(struct card *k, unsigned line, const char *what)
         hal_irq_attach(line, &k->irq);
         k->a.irq_on = 1;
     }
+    dev_use("AIC7XXX");
     kprintf("Adaptec AIC-%s%s, Port %xh, IRQ %u\n", what,
             k->a.wide ? ", Wide" : "", (unsigned)k->a.io, line);
     scsi_scan(&k->h, k->a.wide ? 16 : 8, k->a.host);
@@ -152,7 +153,9 @@ int aic_eisa(void)
         if (line && inb(line < 8 ? 0x4D0 : 0x4D1) >> (line & 7) & 1)
             k->a.hcb |= AX_IRQMS;       /* Leitung nach Pegel */
         used = 1;
+        current->dev = dev_isa(NKDC_DISK, 0, "Adaptec AIC-7770 (EISA)", k->a.io, 256, line, 0xFF);
         begin(k, line, "7770 (EISA)");
+        current->dev = 0;
     }
     return (int)used;
 }

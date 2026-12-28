@@ -78,6 +78,8 @@ static __init void do_cpuid(uint32_t fn, uint32_t r[4])
                      : "a"(fn), "c"(0));
 }
 
+uint8_t hal_fpu;
+
 /* FPU: ohne Koprozessor bleibt das Statuswort, wie es war */
 static __init int have_fpu(void)
 {
@@ -92,7 +94,7 @@ static __init int have_fpu(void)
 
 static __init void identify(void)
 {
-    int fpu = have_fpu();
+    int fpu = hal_fpu = (uint8_t)have_fpu();
     uint32_t r[4], v[4] = { 0, 0, 0, 0 };
     unsigned family, model;
 
