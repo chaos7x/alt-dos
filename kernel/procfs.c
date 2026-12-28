@@ -8,7 +8,8 @@
  * es ab. SET PROCFS=C:\PROC (6.6) haengt es ohne Buchstaben auf dem
  * verdeckten Platz VOL_HID als Verzeichnis ein (JOIN, kmain legt es an).
  *
- * Nur lesend. Aufbau und Namen nach Linux (23.12.2026, eigener Code): im
+ * Nur lesend bis auf die Stellwerte unter \\SYS mit einer Schreibfunktion
+ * (ents[].w, seit 6.9: \\SYS\\VM\\SWAPPINESS). Aufbau und Namen nach Linux (23.12.2026, eigener Code): im
  * Stamm der Zustand des Systems, je Prozess ein Verzeichnis mit seiner
  * Nummer (wie PS), \\SELF fuer den Aufrufer, \\NET fuer das Netz. Eine
  * Datei wird erst beim Lesen erzeugt, und zwar immer nur das Fenster, das
@@ -1120,6 +1121,8 @@ static const struct pent KS ents[] = {
     { "SOCKETS",     D_NET, 0, n_sockets },
     { "FS",          D_SYS, D_SFS, 0 },
     { "KERNEL",      D_SYS, D_SKERN, 0 },
+    { "VM",          D_SYS, D_SVM, 0 },
+    { "SWAPPINESS",  D_SVM, 0, g_swappy, w_swappy },
     { "FILE-MAX",    D_SFS, 0, g_filemax },
     { "FILE-NR",     D_SFS, 0, g_filenr },
     { "DOMAINNAME",  D_SKERN, 0, g_domain },
@@ -1286,9 +1289,51 @@ static int __far p_open(int d, const char *path, struct ifs_file __far *f)
     f->drive = (unsigned char)d;
     f->first = n;
     f->size = size;
-    f->attr = ATTR_RO;
+    f->attr = ENT((unsigned)n)->w ? 0 : ATTR_RO;
     f->fsdata = K->ser;
     return 0;
+}
+
+/* Stellwert zum Schreiben oeffnen ("ECHO 30 > P:\\SYS\\VM\\SWAPPINESS");
+   neue Dateien gibt es nicht */
+static int __far p_create(int d, const char *path, struct ifs_file __far *f)
+{
+    unsigned long n = find(path);
+    if (n == NONODE || ISDIR(n) || !ENT((unsigned)n)->w)
+        return IFS_WP;
+    if (p_open(d, path, f))
+        return IFS_ERR;
+    f->size = 0;
+    f->flags |= IFS_F_WRITE;
+    return 0;
+}
+
+/* Eine Zahl je Schreibvorgang, wie bei Linux; danach nur noch Leerraum
+   (ECHO schreibt das Zeilenende womoeglich einzeln) */
+static int __far p_write(struct ifs_file __far *f, unsigned long pos,
+                         unsigned sel, unsigned off, unsigned len)
+{
+    int (*w)(unsigned) = ENT((unsigned)f->first)->w;
+    const char __far *q = MK_FP(sel, off);
+    unsigned i = 0, k;
+    unsigned v = 0;
+    int r;
+    (void)pos;
+    if (!w)
+        return IFS_WP;
+    while (i < len && (q[i] == ' ' || q[i] == '\t'))
+        i++;
+    for (k = i; i < len && q[i] >= '0' && q[i] <= '9' && i - k < 4; i++)
+        v = v * 10 + (unsigned)(q[i] - '0');
+    k = i - k;                          /* Ziffern                        */
+    while (i < len && (q[i] == ' ' || q[i] == '\t' || q[i] == '\r' || q[i] == '\n' ||
+                       q[i] == 0x1A))
+        i++;
+    if (i < len)
+        return IFS_DENIED;              /* keine Zahl                     */
+    if (k && (r = w(v)) != 0)
+        return r;
+    return (int)len;
 }
 
 /* aus einem Ring sel (sz Byte) ab st */
@@ -1381,7 +1426,7 @@ static int __far p_readdir(int d, const char *dir, unsigned n, struct ifs_dirent
     (void)d;
     if (node == NONODE || !ISDIR(node))
         return -1;
-    e->attr = ATTR_RO;
+    e->attr = ATTR_RO;                  /* Stellwerte unten: ohne          */
     for (i = 0; i < NENT; i++) {
         if (ENT(i)->dir != dn || (isring(i, 'P') && !prof_buf))
             continue;                   /* PROFILE nur mit SET PROFILE=   */
@@ -1392,6 +1437,8 @@ static int __far p_readdir(int d, const char *dir, unsigned n, struct ifs_dirent
         fname(e, ENT(i)->n);
         if (ENT(i)->sub)
             e->attr = ATTR_DIR;
+        else if (ENT(i)->w)
+            e->attr = 0;
     } else if (dn == D_ROOT) {
         e->attr = ATTR_DIR;
         if (n < 2)
@@ -1456,6 +1503,6 @@ static int __far p_namepath(int d, const char *path, char *out, int shortn)
 }
 
 struct ifs_driver pfs_driver = {
-    "PROCFS", p_mount, p_open, p_read, p_readdir, p_isdir, 0, 0, 0, 0, 0, 0,
+    "PROCFS", p_mount, p_open, p_read, p_readdir, p_isdir, p_create, p_write, 0, 0, 0, 0,
     0, p_space, 0, p_label, p_namepath, 0
 };

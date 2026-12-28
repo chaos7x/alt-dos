@@ -951,6 +951,13 @@ Weiterarbeit der 286-Linie an 5.8 (freigegeben: `5.0` bis `5.7`).
 - Auslagerung auf Vorrat (6.7): im Leerlauf schreibt der Kernel kalte,
   geänderte Seiten schon in die Auslagerungsdatei; wird der Speicher knapp,
   sind sie ohne Warten frei (`docs/SPEICHER.md`)
+- `SWAPPINESS=0–100` in der CONFIG.SYS (6.9, wie `vm.swappiness` von Linux,
+  Wunsch des Nutzers): so viel Prozent seiner Höchstgröße steht dem
+  Platten-Cache bei knappem Speicher zu; bis dahin werden kalte Seiten
+  von Programmen und DOS-Boxen vor ihm ausgelagert. Vorgabe 0: der Cache
+  gibt zuerst ab, wie bisher. Im Betrieb über PROCFS:
+  `ECHO 30 > P:\SYS\VM\SWAPPINESS`. Braucht die Auslagerungsdatei
+  (`docs/SPEICHER.md` „SWAPPINESS“)
 - DOS-Boxen bei vollem Speicher (6.6.1): der Kernel lagert dafür auch
   Programme aus, statt den Start abzulehnen oder die Box abzubrechen; dabei
   behoben: nach einem gescheiterten Box-Start konnten andere Programme
@@ -1774,7 +1781,8 @@ Weiterarbeit der 286-Linie an 5.8 (freigegeben: `5.0` bis `5.7`).
   direkt über den Plattentreiber beschrieben wird – wie das Absturzabbild
   von NT)
 - PROCFS-Laufwerk (23.11.2026, Vorbild `/proc` von Linux): der
-  Zustand des Kernels als Textdateien, nur lesend, jede Datei beim
+  Zustand des Kernels als Textdateien, nur lesend (bis auf Stellwerte,
+  seit 6.9 `SYS\VM\SWAPPINESS`), jede Datei beim
   Öffnen frisch erzeugt. Gedacht für Fehlersuche und Stapeldateien
   (`TYPE P:LOCKS` aus einer zweiten Sitzung, wenn etwas hängt; `COPY P:*.*
   A:\` für eine Fehlermeldung). Seit 6.7 nach dem Aufbau von Linux, seit
@@ -1788,7 +1796,7 @@ Weiterarbeit der 286-Linie an 5.8 (freigegeben: `5.0` bis `5.7`).
   - System: `VERSION`, `CMDLINE`, `UPTIME`, `DEVICES`, `FILESYSTEMS`,
     `MOUNTS`, `PARTITIONS`, `SWAPS`, `MODULES` (Treiber, bis 6.7 die DLLs),
     `SYS\KERNEL\*` (`HOSTNAME`, `OSTYPE`, `PID_MAX` …), `SYS\FS\FILE-NR`,
-    `FILE-MAX`, `SYSVIPC\SHM|SEM|MSG`, `DMESG`, `KMSG` (mit `<Stufe>`)
+    `FILE-MAX`, `SYS\VM\SWAPPINESS` (6.9, beschreibbar), `SYSVIPC\SHM|SEM|MSG`, `DMESG`, `KMSG` (mit `<Stufe>`)
   - Last: `LOADAVG`, `STAT` (letzte Zahl der Prozessorzeile: DOS-Boxen;
     dazu `btime`, `processes`), `VMSTAT`, `MEMINFO`, `BUDDYINFO`, `DISKSTATS`
   - je Prozess ein Verzeichnis mit seiner Nummer, dazu `SELF` für den

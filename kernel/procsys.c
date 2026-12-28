@@ -659,6 +659,14 @@ void g_ostype(void) { P0("AT-DOS\n"); }
 void g_osrel(void)  { P0(ATDOS_VER "\n"); }
 void g_osver(void)  { P0("#" ATDOS_BUILD " " ATDOS_DATE "\n"); }
 void g_pidmax(void) { PF("%u\n", ntask); }
+void g_swappy(void) { PF("%u\n", swappiness); }
+int w_swappy(unsigned v)                 /* segpg.c sa_soft                */
+{
+    if (v > 100)
+        return IFS_DENIED;
+    swappiness = (unsigned char)v;
+    return 0;
+}
 void g_filemax(void) { PF("%u\n", nfiles); }
 void g_shmmni(void) { PF("%u\n", NSHR); }
 void g_msgmni(void) { PF("%u\n", NQUE); }

@@ -82,7 +82,7 @@ static short keych(char c)
 static short is_rem(WORD i, WORD z)
 {
     static const char *const kw[] = { "DEVICE", "DEVICEHIGH", "BASEDEV", "IFS", "RUN", "SET",
-        "FILES", "BUFFERS", "CACHE", "SWAPPATH", "BOXCODE", "LOOP", "LONGNAMES", "AUTOCHECK",
+        "FILES", "BUFFERS", "CACHE", "SWAPPATH", "SWAPPINESS", "BOXCODE", "LOOP", "LONGNAMES", "AUTOCHECK",
         "MOUNT", "COUNTRY", "CODEPAGE", "PROTSHELL", "SHELL", "TASKS", "DOS", "RMSIZE",
         "EMS_FRAME_LOCATION", "DOSSTART", "BOUND", "LIBPATH", "PNP", "APM", "ACPI", 0 };
     char __far *b = CFGB;

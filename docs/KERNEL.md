@@ -226,6 +226,12 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   Schreibfehler zentral aus `drv_request` (höchstens 10 in 5 s, danach
   nur ihre Zahl) und APM-Schlaf. Diese Zeilen sind englisch wie bei Linux
   und werden nicht übersetzt.
+- PROCFS beschreibbar (28.12.2026, 6.9): Stellwerte unter `\SYS` haben in
+  `ents[]` eine zweite Funktion `w` (eine Zahl, 0 oder `IFS_DENIED`).
+  `p_create`/`p_write` nehmen nur solche Dateien an, alles andere bleibt
+  schreibgeschützt; neuer Stellwert = Zeile in `ents[]` + `g_`/`w_` in
+  procsys.c. Erster: `SYS\VM\SWAPPINESS` (`docs/SPEICHER.md`). `ECHO` meldet
+  einen abgelehnten Wert nicht, der alte bleibt dann stehen.
 - PROCFS ohne Buchstaben (Frage des Nutzers, 12.12.2026: Buchstaben sind
   knapp): `SET PROCFS=C:\PROC` legt PROCFS auf den verdeckten Platz
   `VOL_HID` hinter Z: (ifs.h: `NVOL` = `NDRIVE` + 1; `vol[]`,

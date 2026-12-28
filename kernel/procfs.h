@@ -36,11 +36,13 @@ extern unsigned di_sel;                 /* apm.c: struct drv_info je Treiber */
 
 /* Eintrag: Verzeichnis dir, darin Name n; sub != 0 ist ein Verzeichnis,
    sonst erzeugt f(t) den Inhalt (t = Prozess bzw. Thread oder -1;
-   wer kein t braucht, ist f(void)) */
+   wer kein t braucht, ist f(void)); w != 0: beschreibbar mit einer Zahl
+   (P:\\SYS), -> 0 oder IFS_DENIED (ungueltiger Wert) */
 struct pent {
     char          n[14];
     unsigned char dir, sub;
     void        (*f)();
+    int         (*w)(unsigned v);
 };
 enum { D_NONE, D_ROOT, D_PID, D_NET, D_SYS, D_SKERN, D_SFS, D_SVM, D_IPC, D_BUS,
        D_BPCI, D_BUSB, D_BINP, D_TTY, D_TTYDRV, D_DRIVER, D_ASOUND, D_TASK, D_TID };
@@ -72,6 +74,8 @@ void g_cmdline(void), g_apm(void), g_buddy(void), g_mtrr(void), g_fb(void);
 void g_serial(void), g_rtc(void), g_cards(void), g_shm(void), g_sem(void);
 void g_msg(void), g_pipes(void), g_ostype(void), g_osrel(void), g_osver(void);
 void g_host(void), g_domain(void), g_pidmax(void), g_filenr(void);
+void g_swappy(void);
+int  w_swappy(unsigned v);
 void g_filemax(void), g_shmmni(void), g_msgmni(void), g_shmmax(void);
 void n_dev(void), n_inet(void), n_inet6(void), n_tcp(void), n_tcp6(void);
 void n_udp(void), n_udp6(void), n_sockets(void), n_arp(void), n_ndisc(void);

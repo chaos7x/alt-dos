@@ -585,16 +585,18 @@ static int unpark(void)
 
 /* Speicher am Stueck; reicht er nicht: geparkte Boxen, Seiten der Boxen
    umziehen, Seiten der Programme und der Boxen auslagern */
-static pg_t mem_get(unsigned n)
+static pg_t mem_getx(unsigned n, int low)
 {
     pg_t u;
     unsigned k = 0;
-    while ((u = mem_alloc(n)) == 0 &&
+    sa_soft(n);                         /* SWAPPINESS=                   */
+    while ((u = low ? mem_alloc_low(n) : mem_alloc(n)) == 0 &&
            (unpark() || swap_make_run(n) ||
             (k++ < 16 && (sa_out(n + 16) || swap_out(n + 16)))))
         ;
     return u;
 }
+static pg_t mem_get(unsigned n) { return mem_getx(n, 0); }
 
 int __far kf_ldt_grow(int p);                   /* shrseg.c */
 pg_t __far kf_mem_get(unsigned n);
@@ -642,16 +644,7 @@ pg_t __far kf_mem_get(unsigned n) { return mem_get(n); }
 /* wie mem_get, aber unter 16 MB (DMABUF + Kontext je Task): ohne
    Kontextablage muesste der Task die Kernelsperre ueber jeden Treiber-
    auftrag halten (Lock-Abbau Teil 1) */
-static pg_t mem_get_low(unsigned n)
-{
-    pg_t u;
-    unsigned k = 0;
-    while ((u = mem_alloc_low(n)) == 0 &&
-           (unpark() || swap_make_run(n) ||
-            (k++ < 16 && (sa_out(n + 16) || swap_out(n + 16)))))
-        ;
-    return u;
-}
+static pg_t mem_get_low(unsigned n) { return mem_getx(n, 1); }
 
 static unsigned seg_alloc(int t, unsigned size)          /* size 0 = 64 KB */
 {
@@ -5565,7 +5558,8 @@ unsigned              bc_esel[BC_NSEG], bc_hoff;
    zaehlt nur die angelegten Eintraege, bc_nmax die fuer die Hoechst-
    groesse. Vorher lagen bei viel RAM gleich 228 KB Eintraege fuer 32 MB
    da, auch wenn der Cache erst 1 MB gross war. */
-static unsigned       bc_nmax, bc_nseg;
+unsigned              bc_nmax;          /* auch segpg.c (sa_soft)       */
+static unsigned       bc_nseg;
 unsigned              bc_nch, bc_present;     /* Seiten: alle / da   */
 static unsigned       bc_growing;
 #define BC_PG(c)    (BCE((c) << 1)->pg)
@@ -5584,8 +5578,8 @@ static struct bce __far *bc_e(unsigned i)
 static void bc_unlink(unsigned i);
 static pg_t bc_reclaim(unsigned pages);
 
-/* eine fehlende Seite holen; 0 = ok */
-static int bc_chunk_get(unsigned c)
+/* eine fehlende Seite holen; 0 = ok (auch segpg.c sa_grow) */
+int __far bc_chunk_get(unsigned c)
 {
     pg_t u;
     bc_growing = 1;                     /* kein bc_reclaim waehrenddessen */
@@ -7567,6 +7561,7 @@ static const char __based(__segname("IDATA")) ks_51[] = "CODEPAGE";
 static const char __based(__segname("IDATA")) ks_52[] = "LOOP";
 static const char __based(__segname("IDATA")) ks_53[] = "RUN";
 static const char __based(__segname("IDATA")) ks_54[] = "SWAPPATH";
+static const char __based(__segname("IDATA")) ks_swn[] = "SWAPPINESS";
 static const char __based(__segname("IDATA")) ks_55[] = "LONGNAMES";
 static const char __based(__segname("IDATA")) ks_bxc[] = "BOXCODE";
 static const char __based(__segname("IDATA")) ks_56[] = "\\AUTOCHK.LST";
@@ -8237,6 +8232,11 @@ static void config_sys(void)
         } else if (kw(line, ks_54)) {     /* wie OS/2: Ort, KB       */
             line[8] = '=';
             env_set(-1, line);
+        } else if (kw(line, ks_swn)) {   /* 0-100, segpg.c sa_soft     */
+            unsigned n = 0;
+            for (i = 0; v[i] >= '0' && v[i] <= '9' && n <= 100; i++)
+                n = n * 10 + (unsigned)(v[i] - '0');
+            swappiness = (unsigned char)(n > 100 ? 100 : n);
         } else if (kw(line, ks_mnt)) {   /* MOUNT=Bez.,Pfad -> MOUNTn= */
             static unsigned char nmnt;  /* in der Systemumgebung; kmain */
             unsigned j = 0;             /* haengt sie ein (mount_cfg)  */
