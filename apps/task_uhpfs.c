@@ -190,6 +190,16 @@ static int rd_secs(unsigned long lba, void *buf, unsigned k)
     return DosRead(hd, buf, k << 9) == (k << 9) ? 0 : -1;
 }
 
+/* Kam alles Geschriebene auf der Platte an? Der Kernel schreibt verzoegert,
+   ein Fehler zeigt sich erst hier. Vorher nie "sauber" eintragen */
+static int wlost;                       /* Schreiben misslungen          */
+static int all_written(void)
+{
+    if (DosBufReset(hd) == FAPI_ERR_WRITE)
+        wlost = 1;
+    return !wlost;
+}
+
 static int wr_secs(unsigned long lba, void *buf, unsigned k)
 {
     static unsigned long pos;
@@ -198,7 +208,10 @@ static int wr_secs(unsigned long lba, void *buf, unsigned k)
     pos = lba;
     if (DosSeek(hd, &pos))
         return -1;
-    return DosWrite(hd, buf, k << 9) == (k << 9) ? 0 : -1;
+    if (DosWrite(hd, buf, k << 9) == (k << 9))
+        return 0;
+    wlost = 1;
+    return -1;
 }
 
 static int load_dn(unsigned long d)
@@ -898,13 +911,15 @@ static void cline(unsigned long secs, const char *t1, unsigned long cnt, const c
 static void summary(void)
 {
     static unsigned char boot[64];
-    unsigned i;
+    unsigned i, k;
     kb_units = n >= 0x800000UL;
     if (rd_secs(0, pb, 1) == 0) {
         for (i = 0; i < 64; i++)
             boot[i] = pb[i];
         puts("Datentr\x84ger ");
-        for (i = 0; i < 11 && boot[43 + i] != ' '; i++)
+        for (k = 11; k && boot[42 + k] == ' '; k--)
+            ;                           /* Leerzeichen darin gehoeren dazu */
+        for (i = 0; i < k; i++)
             putc((char)boot[43 + i]);
         puts(", Seriennummer ");
         put_hex4(rd16(boot + 41));
@@ -1047,7 +1062,7 @@ static int do_check(void)
     }
     if (broken)
         puts("Schwere Fehler: die Bitmaps wurden nicht ver\x84ndert.\n");
-    if (fix && !broken && !left) {      /* sauber: Kennung, Datum        */
+    if (fix && !broken && !left && all_written()) {  /* sauber: Kennung, Datum */
         if (rd_secs(17, sp, 1) == 0) {
             sp[8] &= (unsigned char)~1;
             wr_secs(17, sp, 1);
@@ -1057,11 +1072,13 @@ static int do_check(void)
             wr_secs(16, sb, 1);
         }
     }
+    if (fix && !all_written())
+        puts("Schreibfehler, nicht alles wurde korrigiert.\n");
     if (errors == 0)
         puts("Keine Fehler gefunden.\n");
     summary();
     DosClose(hd);
-    return errors == 0 ? 0 : (fix && !broken && !left) ? 1 : 3;
+    return wlost ? 3 : errors == 0 ? 0 : (fix && !broken && !left) ? 1 : 3;
 }
 
 #include "uhpfs_fmt.c"

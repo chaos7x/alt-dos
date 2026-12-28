@@ -6435,6 +6435,17 @@ StarOffice-Setup und Start des Programms, PageMaker mit leerer Seite,
 Win16-Testreihe 0 ungeklärt. Das Lotus-Setup fragt am Ende nach
 `C:\AUTOEXEC.BAT`; fehlt die Datei, „No“ wählen.
 
+## Word speicherte nicht auf leere Datenträger (6.8, 28.12.2026)
+
+„Speichern unter“ nach `A:\NEU.DOC` auf eine frisch formatierte Diskette tat
+nichts, ohne Meldung; nach C: ging es. Word fragt mit INT 21h 4300h, ob es
+die Datei gibt, und erwartet Fehler 2. `f_ent` (krnl.c) schloss aber aus
+„kein erster Eintrag“ auf ein fehlendes Verzeichnis und meldete 3 – jedes
+Unterverzeichnis hat „.“, nur der Stamm darf leer sein. Dasselbe in 4Eh
+(3 statt 18). Beide fragen jetzt `no_dir`; ist das Laufwerk nicht lesbar,
+bleibt es bei 3. DOS-Box, OS/2 und Win32s waren nicht betroffen. QEMU: Word
+speichert auf leere Diskette und Platte, RUNALL 0 ungeklärt.
+
 ## Feste LocalAlloc-Blöcke wie Windows 3.1 (6.8, 27.12.2026)
 
 Windows 3.1 rundet die Länge eines festen Blocks (`LMEM_FIXED`) auf 4 auf,

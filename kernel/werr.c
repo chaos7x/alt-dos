@@ -30,6 +30,21 @@ void __far of_sync(int k);              /* shrseg.c                          */
 extern int boot_session, current;
 
 static unsigned char dev_werr[NBLK];    /* wie vol[].werr, fuers ganze Geraet */
+
+/* Zaehler in 8 Bit: weitergezaehlt wird nur, wenn seit dem letzten Fehler
+   jemand den Stand gelesen hat (Bit 7, wie ERRSEQ_SEEN in Linux). Sonst
+   liefe er bei 256 verlorenen Sektoren einmal um, und wer danach fragt,
+   saehe keinen Unterschied */
+#define SEEN 0x80
+static void bump(unsigned char *p)
+{
+    if (*p & SEEN)
+        *p = (unsigned char)((*p + 1) & 0x7F);
+}
+static unsigned char look(unsigned char *p)
+{
+    return *p |= SEEN;
+}
 static unsigned      werr_n;            /* alle (BUFR_COUNT)                 */
 static unsigned char werr_drv;          /* letztes Laufwerk + 1 (BUFR_LAST)  */
 
@@ -49,13 +64,14 @@ void __far werr_lost(int dev, unsigned long lba)
     static unsigned long last_t;
     int d, i, first = 0;
 
-    dev_werr[dev]++;
+    bump(&dev_werr[dev]);
     werr_n = (werr_n + 1) & 0x7FFF;
     for (d = 0; d < NVOL; d++) {
         if (!in_vol(d, dev, lba))
             continue;
-        vol[d].werr++;
-        vol[d].wbad = vol[d].wsync = 1;
+        bump(&vol[d].werr);
+        vol[d].wbad = vol[d].locked ? 2 : 1;
+        vol[d].wsync = 1;
         if (!first)
             first = d + 1;
         loop_werr(d);
@@ -82,7 +98,7 @@ void __far werr_bad(int dev, unsigned long lba)
     int d;
     for (d = 0; d < NVOL; d++)
         if (in_vol(d, dev, lba))
-            vol[d].wbad = 1;
+            vol[d].wbad = vol[d].locked ? 2 : 1;
 }
 
 /* DRV_FLUSH misslungen: was die Platte schon angenommen hatte, ist
@@ -110,13 +126,16 @@ int __far werr_sync(int dev, unsigned long start)
 }
 
 /* Sperre von Laufwerk d (CHKDSK, FORMAT) endet: alles schreiben. Hat das
-   Werkzeug geschrieben und kam alles an, zaehlt das Alte nicht mehr */
+   Werkzeug geschrieben und kam alles an, auch was waehrend der Sperre
+   schon verzoegert hinausging (wbad 2), zaehlt das Alte nicht mehr */
 void __far werr_rel(int d, int wrote)
 {
-    unsigned char c = vol[d].werr;
+    unsigned char c = look(&vol[d].werr);
     kf_blk_flush();
-    if (wrote && c == vol[d].werr)
+    if (wrote && c == vol[d].werr && vol[d].wbad != 2)
         vol[d].wbad = 0;
+    else if (vol[d].wbad)
+        vol[d].wbad = 1;
 }
 
 static unsigned char *wcount(unsigned k)
@@ -128,7 +147,7 @@ static unsigned char *wcount(unsigned k)
 /* Eintrag k ist gerade geoeffnet: was vorher verloren ging, meint ihn nicht */
 void __far of_wsee(unsigned k)
 {
-    files[k].werr = *wcount(k);
+    files[k].werr = look(wcount(k));
 }
 
 /* Ergebnis t eines Aufrufs mit Eintrag k: gibt es fuer ihn einen neuen
@@ -138,7 +157,7 @@ int __far of_werr(unsigned k, int t)
     unsigned char c;
     if (t < 0 || (files[k].kind == OF_FILE && !(files[k].f.flags & IFS_F_WRITE)))
         return t;
-    c = *wcount(k);
+    c = look(wcount(k));
     if (c == files[k].werr)
         return t;
     files[k].werr = c;

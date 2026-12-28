@@ -233,3 +233,6 @@ msgstr "No errors found.\n"
 
 msgid "Aufruf: UEXTCV Laufwerk: /CONVERT [/FS:EXT3] | /TO16 | /TO32 [/NOEA]\n"
 msgstr "Usage: UEXTCV drive: /CONVERT [/FS:EXT3] | /TO16 | /TO32 [/NOEA]\n"
+
+msgid "Schreibfehler, nicht alles wurde korrigiert.\n"
+msgstr "Write error, not everything was corrected.\n"

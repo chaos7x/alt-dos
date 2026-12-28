@@ -55,10 +55,11 @@ struct volume {
     unsigned char  in_use;              /* Sauber-Bit auf der Platte geloescht */
     unsigned long  nfree;               /* freie Cluster (FAT)              */
     unsigned char  vfat;                /* lange Namen als VFAT schreiben   */
-    unsigned char  werr;                /* werr.c: zaehlt verlorene Schreib-
-                                           vorgaenge (Umlauf)               */
+    unsigned char  werr;                /* werr.c: Stand der verlorenen Schreib-
+                                           vorgaenge (Bit 7: gelesen)       */
     unsigned char  wbad;                /* ... seit dem Einhaengen einer: nicht
-                                           sauber abmelden (ifs_clean)      */
+                                           sauber abmelden (ifs_clean); 2 =
+                                           waehrend der Laufwerkssperre     */
     unsigned char  wsync;               /* ... seit der letzten Abfrage der
                                            Schranke (DH_BLKSYNC BX = 2)     */
 };

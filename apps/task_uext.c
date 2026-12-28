@@ -248,6 +248,16 @@ static int rd_secs(unsigned long lba, void *buf, unsigned k)
     return DosRead(hd, buf, k << 9) == (k << 9) ? 0 : -1;
 }
 
+/* Kam alles Geschriebene auf der Platte an? Der Kernel schreibt verzoegert,
+   ein Fehler zeigt sich erst hier. Vorher nie "sauber" eintragen */
+static int wlost;                       /* Schreiben misslungen          */
+static int all_written(void)
+{
+    if (DosBufReset(hd) == FAPI_ERR_WRITE)
+        wlost = 1;
+    return !wlost;
+}
+
 static int wr_secs(unsigned long lba, void *buf, unsigned k)
 {
     static unsigned long pos;
@@ -257,7 +267,7 @@ static int wr_secs(unsigned long lba, void *buf, unsigned k)
     if (DosSeek(hd, &pos))
         return -1;
     if (DosWrite(hd, buf, k << 9) != (k << 9)) {
-        left = 1;
+        left = wlost = 1;
         return -1;
     }
     return 0;
@@ -1982,18 +1992,20 @@ static int do_check(void)
         pass5();
     if (broken)
         puts("Schwere Fehler: Bitmaps und Z\x84hler wurden nicht ver\x84ndert.\n");
-    if (fix && !broken && !left) {
+    if (fix && !broken && !left && all_written()) {
         st = (st & ~2u) | 1;                    /* sauber, ohne Fehler   */
         wr16(sb + 58, st);
         wr32(sb + 64, now);                     /* s_lastcheck           */
         wr16(sb + 52, 0);                       /* s_mnt_count           */
         wr_secs(2, sb, 2);
     }
+    if (fix && !all_written())
+        puts("Schreibfehler, nicht alles wurde korrigiert.\n");
     if (errors == 0)
         puts("Keine Fehler gefunden.\n");
     summary();
     DosClose(hd);
-    return errors == 0 ? 0 : (fix && !broken && !left) ? 1 : 3;
+    return wlost ? 3 : errors == 0 ? 0 : (fix && !broken && !left) ? 1 : 3;
 }
 
 #endif

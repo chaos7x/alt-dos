@@ -122,13 +122,26 @@ static int rd_secs(unsigned long lba, void *buf, unsigned n)
     return DosRead(hd, buf, n << 9) == (n << 9) ? 0 : -1;
 }
 
+/* Kam alles Geschriebene auf der Platte an? Der Kernel schreibt verzoegert,
+   ein Fehler zeigt sich erst hier. Vorher nie "sauber" eintragen */
+static int wlost;                       /* Schreiben misslungen          */
+static int all_written(void)
+{
+    if (DosBufReset(hd) == FAPI_ERR_WRITE)
+        wlost = 1;
+    return !wlost;
+}
+
 static int wr_sec(unsigned long lba, void *buf)
 {
     static unsigned long pos;
     pos = lba << 9;
     if (DosSeek(hd, &pos))
         return -1;
-    return DosWrite(hd, buf, 512) == 512 ? 0 : -1;
+    if (DosWrite(hd, buf, 512) == 512)
+        return 0;
+    wlost = 1;
+    return -1;
 }
 
 static int load_dsec(unsigned long lba)
@@ -995,19 +1008,23 @@ void main(void)
     check_lfn();                        /* lange Namen (VFAT, EA DATA. SF) */
     if (surface)
         surface_scan();
-    if (fix && fat16) {                 /* geprueft: wieder "sauber"   */
-        unsigned char __far *p1 = fatb(2);
-        if (!(p1[1] & 0x80)) {
-            p1[1] |= 0x80;
-            fdirty[0] |= 1;
-            fat_changed = 1;
-        }
-    }
     if (fix && (fat_changed || fats_differ))
         write_fat();
+    if (fix && all_written() && fat16) {    /* geprueft: wieder "sauber" */
+        unsigned char __far *p1 = fatb(2);
+        if (!(p1[1] & 0x80)) {
+            unsigned f;
+            p1[1] |= 0x80;
+            fcopy((unsigned char __far *)sec, fatb(0), 512);
+            for (f = 0; f < nfats; f++)
+                wr_sec(fat_lba + fbase(f), sec);
+        }
+    }
+    if (fix && !all_written())
+        puts("Schreibfehler, nicht alles wurde korrigiert.\n");
     if (errors == 0)
         puts("Keine Fehler gefunden.\n");
     summary(boot);
     DosClose(hd);                       /* gibt die Sperre frei         */
-    DosExit(errors == 0 ? 0 : fix ? 1 : 3);     /* wie CHKDSK von NT */
+    DosExit(wlost ? 3 : errors == 0 ? 0 : fix ? 1 : 3);     /* wie CHKDSK von NT */
 }

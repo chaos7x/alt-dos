@@ -714,16 +714,24 @@ macht es `kernel/werr.c` (KTEXT4):
   meldet das nächste `DosWrite`, `DosClose` oder `DosBufReset` einmal
   `FAPI_ERR_WRITE` (FFF0h, OS/2 und DOS: 29). Der Kernel weiß nicht, zu
   welcher Datei ein Sektor gehört, also erfährt es jede zum Schreiben
-  offene Datei des Laufwerks.
+  offene Datei des Laufwerks. Der Zähler hat 7 Bit und läuft nur weiter,
+  wenn seit dem letzten Fehler jemand den Stand gelesen hat (Bit 7, wie
+  `ERRSEQ_SEEN`): sonst hob er sich bei genau 256 verlorenen Sektoren
+  auf, und das Programm erfuhr nichts.
 - `DosBufReset` (77h) schreibt alles und lässt die Platten ihren
   Schreib-Cache leeren. `BUFR_COUNT` liefert einen Zähler für Programme, die
-  ihre Dateien schon geschlossen haben: COPY, XCOPY, FM und WINFILE fragen
-  vorher und nachher. MOVE, FM und WINFILE löschen beim Verschieben auf ein
+  ihre Dateien schon geschlossen haben: XCOPY, FM, WINFILE und COPY mit
+  Platzhaltern fragen vorher und nachher. COPY einer einzelnen Datei prüft
+  das eigene Handle und löscht bei einem Fehler nur die eigene halbe Kopie. MOVE, FM und WINFILE löschen beim Verschieben auf ein
   anderes Laufwerk die Quelle erst, wenn die Kopie auf der Platte ist.
 - `vol[].wbad`: Das Laufwerk bekommt beim Herunterfahren kein Sauber-Bit
   mehr, der nächste Start prüft es (AUTOCHECK). Ein Werkzeug, das mit
   Laufwerkssperre geschrieben hat (CHKDSK /F, FORMAT), löscht den Merker,
-  wenn dabei alles ankam.
+  wenn dabei alles ankam (Wert 2 = Verlust während der Sperre, bleibt); ein
+  Diskettenwechsel löscht ihn auch. CHKDSK trägt „sauber“ erst ein, wenn
+  `DosBufReset` alles Übrige als geschrieben meldet, sonst steht
+  „Schreibfehler, nicht alles wurde korrigiert.“ und ERRORLEVEL 3
+  (`all_written` in den `U*.EXE`).
 - `DRV_FLUSH` mit `DRV_ERR_IO` zählt für alle Laufwerke der Einheiten in
   `lba` (0 = alle beschriebenen). Alle Plattentreiber werten den Befehl aus,
   SCSI über `drivers/scsisync.h` (Sense; „Befehl unbekannt“ und „kein
@@ -735,8 +743,8 @@ macht es `kernel/werr.c` (KTEXT4):
 - Die Oberfläche fragt jede Sekunde mit `BUFR_LAST` und zeigt eine Meldung
   (danach höchstens eine je Minute). Die Kernelzeile nennt das Laufwerk und
   kommt höchstens einmal je Sekunde.
-- DOS-Box: INT 21h 3Eh, 68h, 6Ah und 5D01h melden Fehler 1Dh, 0Dh schreibt
-  alles. OS/2: `DosBufReset` ist echt. Win16: 3Eh und `_lclose` melden ihn;
+- DOS-Box: INT 21h 3Eh, 68h und 6Ah melden Fehler 1Dh, 0Dh und 5D01h
+  schreiben alles und melden nichts. OS/2: `DosBufReset` ist echt. Win16: 3Eh und `_lclose` melden ihn;
   68h bleibt dort ohne Schreiben (Access ruft es nach jedem Satz).
 
 Grenzen: Bei Wechselplatten schreibt der Kernel sofort, der Fehler kommt
@@ -756,3 +764,18 @@ AHA-2944UW, NCR 53C875, BT-958D, AM53C974; 386DX/40 4 MB mit AHA-154xC (192
 Programme auf zwei Platten kopiert, alle gleich, fsck sauber). 86Box kann
 keine Schreibfehler erzeugen, die Fehlerwege der dort geprüften Karten ohne
 Gegenstück in QEMU sind nur gelesen.
+
+Unabhängig nachgeprüft (28.12.2026, Betatest): Dabei kamen der Zähler,
+COPY, CHKDSK und die Frist von `VIOBLK.SYS` beim Leeren des Schreib-Cache
+(10 s, jetzt 30 s wie die anderen) dazu. QEMU: zwei Kopien und eine DOS-Box
+gleichzeitig (alles gleich), Platte mit 15 s langem Leeren an IDE und VirtIO
+ohne Fehlmeldung, CHKDSK /F mit Schreibfehler auf FAT16, FAT32 und ext2
+(nicht sauber) und ohne (sauber), HPFS
+nur ohne, exFAT (`EXFAT_RW`) mit und ohne, Word und Excel auf eine defekte
+Platte (Meldung der Oberfläche). 86Box: Einrichten von sieben Disketten (386DX/40, AHA-154xC) und
+von der CD (P3B-F, AHA-2944UW), schreibgeschützte und beim Schreiben
+entnommene Diskette. 386SX mit 2 MB: gleich viel Speicher frei; 20 einzelne
+COPY 0,9 statt 0,6 s, XCOPY von `\DOS\SYSTEM` 11,2 statt 10,8 s.
+Dazu in 86Box QLogic ISP1040, T130B (NCR 53C400), AHA-1520A und WD33C93
+(P3B-F) und AHA-1740 (EISA-Board 54TDP): zwei Kopien von `\DOS` gleichzeitig
+auf eine zweite Platte, keine Fehlmeldung, Inhalt gleich, fsck sauber.
