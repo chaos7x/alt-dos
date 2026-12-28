@@ -1582,6 +1582,9 @@ Fehlerbehebungen auf `5.x` und per `cherry-pick -x` auf `5.7`. Text:
 
 5.8 (seit 25.12.2026 auf `5.x`, Entscheidung des Nutzers): `VERSION` steht
 auf 5.8 (`FAPI_VERSION` 0550h), der Zweig `5.7` ist eingefroren.
+Zur Prüfung seit 28.12.2026 (Wunsch des Nutzers): Zweig `5.8`, ein Push
+dorthin baut per CI die Testfassung `test-5.8` (Vorabversion, nicht neueste),
+Text `docs/releases/5.8.md`. Die Freigabe als `v5.8` gibt nur der Nutzer.
 
 Neu in 5.8:
 
