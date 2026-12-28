@@ -1,50 +1,28 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later
  * AT-DOS 7.x - IDE-Platten und CD-Laufwerke an den beiden ueblichen Kanaelen
  *
- * PIO mit Interrupt: waehrend die Platte sucht, laufen andere Threads. Nach
+ * Am PCI holt sich der Controller die Daten selbst (DMA, Einrichtung in
+ * idepci.c), sonst PIO mit Interrupt: waehrend die Platte sucht, laufen andere Threads. Nach
  * jedem Wecken zaehlt trotzdem der Status; bleibt der Interrupt dreimal aus,
  * obwohl das Geraet fertig ist, fragt der Kanal nur noch ab. Verfahren und
  * Erkennung wie IDE.SYS der 6.x (drivers/ide.c), neu geschrieben. LBA oder
  * CHS mit der Geometrie, die das BIOS eingestellt hat; Nummern mit 48 Bit nur
- * fuer Sektoren hinter 128 GB, davor genuegen die kuerzeren Befehle. DMA kommt
- * spaeter. */
-#include "dma.h"
+ * fuer Sektoren hinter 128 GB, davor genuegen die kuerzeren Befehle.
+ *
+ * Scheitert ein Auftrag mit DMA, laeuft er mit PIO noch einmal; das findet auch
+ * den kaputten Sektor. Geht es mit PIO und haeuft sich, bleibt das Laufwerk
+ * dabei. */
+#include "ide.h"
 #include "hal_io.h"
-
-#define R_ERROR   1
-#define R_COUNT   2
-#define R_SECT    3
-#define R_CYL_LO  4
-#define R_CYL_HI  5
-#define R_DRIVE   6
-#define R_STATUS  7                     /* lesen quittiert den Interrupt */
-#define R_CMD     7
 
 #define ST_BSY    0x80
 #define ST_DF     0x20
 #define ST_DRQ    0x08
 #define ST_ERR    0x01
 
-struct chan {
-    uint16_t base, ctl;                 /* ctl: Status ohne Quittung */
-    uint8_t irq, poll, miss;
-    struct waitobj ev;
-    struct mutex lock;
-    struct irqh h;
-};
-static struct chan chan[2] = {
+struct chan ide_chan[2] = {
     { .base = 0x1F0, .ctl = 0x3F6, .irq = 14 },
     { .base = 0x170, .ctl = 0x376, .irq = 15 },
-};
-
-struct unit {
-    struct blkdev b;
-    struct chan *c;
-    uint8_t sel;                        /* A0h oder B0h */
-    uint8_t lba;                        /* 2: auch mit 48 Bit */
-    uint8_t multi;                      /* Sektoren je Interrupt */
-    uint8_t noflush;                    /* kennt FLUSH CACHE nicht */
-    uint16_t cyls, heads, spt;
 };
 
 struct cdunit {
@@ -66,6 +44,24 @@ static void settle(struct chan *c)      /* 400 ns, bis der Status gilt */
         inb(c->ctl);
 }
 
+#define W_DMA 0xFF                      /* Auftrag mit DMA ist zu Ende */
+
+/* Status, wenn das Erwartete da ist, sonst -1. Bei DMA zaehlt der Merker des
+ * Controllers: der kommt erst, wenn auch das letzte Byte im Speicher ist */
+static int ready(struct chan *c, uint8_t want)
+{
+    uint8_t s;
+
+    if (want == W_DMA) {
+        uint8_t b = inb((uint16_t)(c->bm + BM_STATUS));
+        s = inb(c->ctl);
+        return !(s & ST_BSY) &&
+               (b & BMS_IRQ || (!(b & BMS_BUSY) && !(s & ST_DRQ))) ? s : -1;
+    }
+    s = inb(c->ctl);
+    return !(s & ST_BSY) && (!want || s & (want | ST_ERR | ST_DF)) ? s : -1;
+}
+
 /* Bis BSY weg ist und (want) DRQ oder ein Fehler da. Status oder -1 */
 static int wait_status(struct chan *c, uint8_t want, uint32_t ms, int irq)
 {
@@ -73,22 +69,18 @@ static int wait_status(struct chan *c, uint8_t want, uint32_t ms, int irq)
     unsigned spin = 0;
 
     for (;;) {
-        uint8_t s = inb(c->ctl);
-        if (!(s & ST_BSY) && (!want || s & (want | ST_ERR | ST_DF)))
+        int s = ready(c, want);
+        if (s >= 0)
             return s;
         if (hal_clock() > end)
             return -1;
         if (irq && !c->poll) {
             if (wait_one(&c->ev, 20) != WAIT_TIMEOUT)
                 c->miss = 0;
-            else {
-                s = inb(c->ctl);
-                if (!(s & ST_BSY) && (!want || s & (want | ST_ERR)) &&
-                    ++c->miss == 3) {
-                    c->poll = 1;
-                    kprintf("IDE: IRQ %u bleibt aus, Abfrage statt "
-                            "Interrupt\n", c->irq);
-                }
+            else if (ready(c, want) >= 0 && ++c->miss == 3) {
+                c->poll = 1;
+                kprintf("IDE: IRQ %u bleibt aus, Abfrage statt Interrupt\n",
+                        c->irq);
             }
         } else if (++spin > 100)
             thread_sleep(1);
@@ -120,16 +112,19 @@ static void set_multi(struct unit *u)
  * Platten lehnen ihn mit den alten Befehlen ab */
 #define FAR_LBA 0x0FFFFFFFUL
 
-static int issue(struct unit *u, uint64_t at, uint32_t n, int write)
+static int issue(struct unit *u, uint64_t at, uint32_t n, int write, int dma)
 {
     uint16_t p = u->c->base;
     uint32_t head, sect, cyl, lba = (uint32_t)at;
     int far = u->lba > 1 && at + n > FAR_LBA;
-    uint8_t cmd = write ? (u->multi > 1 ? 0xC5 : 0x30)
-                        : (u->multi > 1 ? 0xC4 : 0x20);
+    /* einzeln, mehrere je Interrupt, DMA; lesen und schreiben, dann 48 Bit */
+    static const uint8_t cmds[3][4] = {
+        { 0x20, 0x30, 0x24, 0x34 }, { 0xC4, 0xC5, 0x29, 0x39 },
+        { 0xC8, 0xCA, 0x25, 0x35 }
+    };
+    uint8_t cmd = cmds[dma ? 2 : u->multi > 1][far * 2 + write];
 
     if (far) {
-        cmd = write ? (u->multi > 1 ? 0x39 : 0x34) : (u->multi > 1 ? 0x29 : 0x24);
         sect = lba & 255;
         cyl = lba >> 8 & 0xFFFF;
         head = 0x40;
@@ -161,14 +156,87 @@ static int issue(struct unit *u, uint64_t at, uint32_t n, int write)
     return 0;
 }
 
+int ide_setdma(struct unit *u, uint8_t mode)
+{
+    struct chan *c = u->c;
+    int s;
+
+    if (pick(u, 0) < 0)
+        return 0;
+    outb((uint16_t)(c->base + R_ERROR), 3);     /* SET FEATURES: Betriebsart */
+    outb((uint16_t)(c->base + R_COUNT), mode);
+    outb((uint16_t)(c->base + R_CMD), 0xEF);
+    settle(c);
+    s = wait_status(c, 0, 1000, 0);
+    return s >= 0 && !(s & (ST_ERR | ST_DF));
+}
+
+/* So viele der n Sektoren, wie in die Tabelle passen. Wie viele es waren, 0 =
+ * mit PIO noch einmal */
+static uint32_t dma_xfer(struct unit *u, uint64_t lba, uint32_t n,
+                         void *const *pg, uint32_t sec, int write)
+{
+    struct chan *c = u->c;
+    uint16_t bm = c->bm;
+    uint8_t dir = write ? 0 : 8, b;
+    uint32_t i, k = 0, o, m;
+    int s;
+
+    for (i = 0; k < n && i < IDE_PRDS; i++) {
+        o = (sec + k) & 7;
+        m = n - k < 8 - o ? n - k : 8 - o;
+        c->prd[i * 2] = hal_v2p(pg[(sec + k) >> 3]) + o * 512;
+        c->prd[i * 2 + 1] = m * 512;
+        k += m;
+    }
+    c->prd[i * 2 - 1] |= 0x80000000UL;          /* Ende */
+    __asm__ volatile("" : : : "memory");
+    outb((uint16_t)(bm + BM_CMD), dir);
+    outl((uint16_t)(bm + BM_TABLE), hal_v2p(c->prd));
+    b = inb((uint16_t)(bm + BM_STATUS)) & BMS_KEEP;
+    outb((uint16_t)(bm + BM_STATUS), b | BMS_ERR | BMS_IRQ);
+    s = issue(u, lba, k, write, 1);
+    if (s >= 0) {
+        outb((uint16_t)(bm + BM_CMD), dir | 1);
+        s = wait_status(c, W_DMA, 10000, 1);
+    }
+    outb((uint16_t)(bm + BM_CMD), dir);
+    b = inb((uint16_t)(bm + BM_STATUS));
+    outb((uint16_t)(bm + BM_STATUS), (b & BMS_KEEP) | BMS_ERR | BMS_IRQ);
+    __asm__ volatile("" : : : "memory");
+    if (s >= 0 && !(s & (ST_ERR | ST_DF | ST_DRQ)) && !(b & BMS_ERR)) {
+        if (u->dmabad)
+            u->dmabad--;
+        return k;
+    }
+    return 0;
+}
+
+/* Ein Auftrag ging mit DMA nicht und mit PIO schon: am Sektor liegt es nicht */
+static void dma_blame(struct unit *u)
+{
+    u->dmabad += 64;
+    if (u->dmabad < 192)
+        return;
+    u->dma = 0;
+    kprintf("%s: DMA scheitert, weiter mit PIO\n", u->b.name);
+}
+
 static void reset(struct unit *u)       /* beide Laufwerke des Kanals */
 {
     struct chan *c = u->c;
+    unsigned i;
     outb(c->ctl, 4);
     thread_sleep(2);
     outb(c->ctl, 0);
     thread_sleep(5);
     wait_status(c, 0, 10000, 0);
+    for (i = 0; i < 2; i++)
+        if (c->u[i] && pick(c->u[i], 0) >= 0) {
+            set_multi(c->u[i]);
+            if (c->u[i]->dma)
+                ide_setdma(c->u[i], c->u[i]->dma);
+        }
 }
 
 static int ide_read(struct blkdev *b, uint64_t lba, uint32_t n,
@@ -177,15 +245,23 @@ static int ide_read(struct blkdev *b, uint64_t lba, uint32_t n,
     struct unit *u = (struct unit *)b;
     struct chan *c = u->c;
     unsigned tries = 0;
-    int r = 0;
+    int r = 0, pio = 0;                 /* pio: nur fuer diesen Auftrag */
 
     if (lba >= b->sectors || n > b->sectors - lba)
         return NK_E_IO;
     mutex_lock(&c->lock);
     while (n && !r) {
         uint32_t want = n < 256 ? n : 256, done = 0;
-        int s = issue(u, lba, want, 0);
+        int s;
 
+        if (u->dma && !pio) {
+            done = dma_xfer(u, lba, want, pg, sec, 0);
+            sec += done;
+            want = done;
+            pio = !done;
+            s = done ? 0 : -1;
+        } else
+            s = issue(u, lba, want, 0, 0);
         while (s >= 0 && done < want) {
             uint32_t k = want - done < u->multi ? want - done : u->multi;
             s = wait_status(c, ST_DRQ, 10000, 1);
@@ -200,13 +276,14 @@ static int ide_read(struct blkdev *b, uint64_t lba, uint32_t n,
         }
         lba += done;
         n -= done;
-        if (s >= 0)
+        if (s >= 0) {
+            if (pio && u->dma)
+                dma_blame(u);
             tries = 0;
-        else if (++tries < 4) {         /* ab dem kaputten Sektor nochmal */
+            pio = 0;
+        } else if (++tries < 4)           /* ab dem kaputten Sektor nochmal */
             reset(u);
-            pick(u, 0);
-            set_multi(u);
-        } else {
+        else {
             kprintf("%s: ab Sektor %llu nicht lesbar (Status %02x, Fehler %02x)\n",
                     b->name, lba, inb(c->ctl),
                     inb((uint16_t)(c->base + R_ERROR)));
@@ -223,18 +300,25 @@ static int ide_write(struct blkdev *b, uint64_t lba, uint32_t n,
     struct unit *u = (struct unit *)b;
     struct chan *c = u->c;
     unsigned tries = 0;
-    int r = 0;
+    int r = 0, pio = 0;                 /* pio: nur fuer diesen Auftrag */
 
     if (lba >= b->sectors || n > b->sectors - lba)
         return NK_E_IO;
     mutex_lock(&c->lock);
     while (n && !r) {
         uint32_t want = n < 256 ? n : 256, done = 0, i, k;
-        int s = issue(u, lba, want, 1);
+        int s;
 
-        /* fuer den ersten Block meldet sich die Platte ohne Interrupt */
-        if (s >= 0)
-            s = wait_status(c, ST_DRQ, 10000, 0);
+        if (u->dma && !pio) {
+            done = want = dma_xfer(u, lba, want, pg, sec, 1);
+            pio = !done;
+            s = done ? 0 : -1;
+        } else {
+            /* fuer den ersten Block meldet sich die Platte ohne Interrupt */
+            s = issue(u, lba, want, 1, 0);
+            if (s >= 0)
+                s = wait_status(c, ST_DRQ, 10000, 0);
+        }
         while (s >= 0 && done < want) {
             if (s & (ST_ERR | ST_DF) || !(s & ST_DRQ)) {
                 s = -1;
@@ -255,13 +339,14 @@ static int ide_write(struct blkdev *b, uint64_t lba, uint32_t n,
         lba += done;
         sec += done;
         n -= done;
-        if (s >= 0)
+        if (s >= 0) {
+            if (pio && u->dma)
+                dma_blame(u);
             tries = 0;
-        else if (++tries < 4) {
+            pio = 0;
+        } else if (++tries < 4)
             reset(u);
-            pick(u, 0);
-            set_multi(u);
-        } else {
+        else {
             kprintf("%s: ab Sektor %llu nicht beschreibbar (Status %02x, "
                     "Fehler %02x)\n", b->name, lba, inb(c->ctl),
                     inb((uint16_t)(c->base + R_ERROR)));
@@ -409,7 +494,7 @@ static void probe_cd(struct chan *c, unsigned dev, uint16_t *id)
     d->cd.m.maxseg = DMA_SEGS;
     d->cd.packet = ide_packet;
     ksnprintf(d->cd.m.b.name, sizeof d->cd.m.b.name, "CD IDE %u",
-              (c == chan + 1) * 2 + dev);
+              (c == ide_chan + 1) * 2 + dev);
     model_of(model, id);
     cd_add(&d->cd, model);
 }
@@ -487,12 +572,17 @@ static void probe(struct chan *c, unsigned dev, uint16_t *id)
     if (!u->multi || u->multi & (u->multi - 1))
         u->multi = 1;
     set_multi(u);
+    u->id63 = id[49] & 0x100 && id[53] & 2 ? id[63] : 0;
+    u->id88 = id[49] & 0x100 && id[53] & 4 ? id[88] : 0;
+    c->u[dev] = u;
     u->b.read = ide_read;
     u->b.write = ide_write;
     u->b.flush = ide_flush;
     u->b.sectors = n;
-    ksnprintf(u->b.name, sizeof u->b.name, "IDE %u", (c == chan + 1) * 2 + dev);
+    ksnprintf(u->b.name, sizeof u->b.name, "IDE %u", (c == ide_chan + 1) * 2 + dev);
     model_of(model, id);
+    u->emu = !memcmp(model, "QEMU ", 5) || !memcmp(model, "VBOX ", 5) ||
+             !memcmp(model, "VMware ", 7);
     kprintf("%s: %s, %u MB, %s, %u Sektoren je Interrupt\n", u->b.name, model,
             (unsigned)(n >> 11), u->lba > 1 ? "LBA48" : u->lba ? "LBA" : "CHS", u->multi);
     blk_add(&u->b);
@@ -506,7 +596,7 @@ void ide_init(void)
     if (page == NOPAGE)
         return;
     for (i = 0; i < 2; i++) {
-        struct chan *c = &chan[i];
+        struct chan *c = &ide_chan[i];
         uint8_t s = inb(c->ctl);        /* erst lesen */
         event_init(&c->ev, WO_AUTO, 0);
         mutex_init(&c->lock);

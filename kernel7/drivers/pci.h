@@ -24,6 +24,7 @@ uint64_t pci_bar(uint32_t loc, unsigned n, int *io);
 /* Speicher, Ports, Busmaster und INTx an, MSI aus. Leitung oder 0 */
 unsigned pci_enable(uint32_t loc);
 
+void ide_probe_pci(uint32_t loc);       /* [T] nach ide_init */
 void ahci_probe(uint32_t loc);          /* [T] */
 void nvme_probe(uint32_t loc);
 void vblk_probe(uint32_t loc);

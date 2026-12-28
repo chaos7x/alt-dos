@@ -14,8 +14,7 @@ einem eigenen Zweig unter `kernel7/`; `main`, `build.sh` und der
 16-Bit-Kernel sind unberührt; in `apps/` änderten sich nur wenige Zeilen,
 die im 16-Bit-Bau dasselbe bedeuten („FAPI32 und CMD“).
 
-**Es ist ein Versuch, keine Zusage für den endgültigen Aufbau.** Noch
-nicht vorhanden: DMA für IDE. Eine kleine Befehlszeile kommt mit dem Kernel
+**Es ist ein Versuch, keine Zusage für den endgültigen Aufbau.** Eine kleine Befehlszeile kommt mit dem Kernel
 (`progs.asm`), damit auch eine Diskette ohne Platte bedienbar ist; startet
 `C:\CMD.EXE`, wird ihr Speicher frei.
 
@@ -88,7 +87,7 @@ Befehlszeile. Neues nur hinten.
 | `cache.c`, `include/fs.h` | gemeinsamer Seiten-Cache |
 | `file.c` | Pfade, Dateien ändern, verzögertes Sichern |
 | `blk.c`, `fat.c`, `utf.c` | Partitionen (MBR, GPT) und Buchstaben, FAT, Zeichen (UTF-8, CP437) |
-| `drivers/ide.c`, `drivers/kbd.c` | IDE-Platten, Tastatur; Ports nur über `x86/hal_io.h` |
+| `drivers/ide.c`, `idepci.c`, `drivers/kbd.c` | IDE-Platten, ihre DMA am PCI (nur beim Start), Tastatur; Ports nur über `x86/hal_io.h` |
 | `drivers/floppy.c` | Diskettenlaufwerke A: und B: |
 | `iso9660.c` | Dateisystem der CDs mit langen Namen (Joliet, Rock Ridge) |
 | `drivers/pci.c` | PCI absuchen und dem passenden Treiber geben |
@@ -268,14 +267,26 @@ und das muss nicht der Verursacher sein.
   Datei gelesen, alles andere beim ersten Zugriff. Code zeigt direkt auf die
   Seiten des Caches, Daten werden beim Schreiben kopiert. Lässt sich eine
   Seite nicht lesen, endet nur dieses Programm (`NK_FAULT_IO`).
-- **IDE:** beide üblichen Kanäle, je zwei Platten, PIO mit mehreren
+- **IDE:** beide üblichen Kanäle, je zwei Platten, am PCI mit DMA
+  (nächster Punkt), sonst PIO mit mehreren
   Sektoren je Interrupt, LBA oder CHS. Hinter 128 GB nimmt der Treiber die
   Befehle mit 48-Bit-Nummern, davor die kürzeren. Während die Platte arbeitet, laufen
   andere Threads. Bleibt der Interrupt aus, wird nur noch abgefragt
   (Verfahren aus `IDE.SYS` der 6.x, neu geschrieben). Bei Fehlern Reset und
-  bis zu vier Versuche. Platten mit Sektoren über 512 Byte meldet er und lässt
-  sie aus. Der Reihe nach gelesene Dateien holt der Cache acht
+  bis zu vier Versuche. Platten mit Sektoren über 512 Byte lässt er
+  aus. Der Reihe nach gelesene Dateien holt der Cache acht
   Seiten voraus.
+- **DMA für IDE** (28.12.2026): Der Controller holt und bringt die Daten selbst
+  (SFF-8038i, wie PIIX3/4), der Prozessor richtet nur den Auftrag ein, bis zu
+  128 KB. Benutzt wird DMA nur, wenn das BIOS sie für dieses Laufwerk
+  eingestellt hat; das steht im Status des Busmasters. Selbst stellt der
+  Kernel keinen Takt ein. Bei Platten von QEMU, VirtualBox und VMware genügt,
+  was die Platte meldet, denn dort gibt es keinen Takt und SeaBIOS setzt den
+  Merker nicht. Scheitert ein Auftrag, läuft er mit PIO noch einmal. Geht es
+  dann, zählt das gegen die DMA, und ab dem dritten Mal kurz hintereinander
+  bleibt das Laufwerk bei PIO (Meldung im Protokoll). Ausgeschlossen sind CMD
+  640 bis 646 (eigene Zeitregister) und Kanäle an anderen Ports. CDs an IDE
+  bleiben bei PIO.
 - **VirtIO und AHCI:** eigener Abschnitt „Platten am PCI-Bus“.
 - **FAT12/16/32** mit langen Namen, lesend und schreibend (nächster
   Abschnitt). Beschädigte Strukturen ergeben `NK_E_IO`.
@@ -307,8 +318,7 @@ und das muss nicht der Verursacher sein.
   Das wird ein FAPI32-Programm. Namen mit Zeichen außerhalb der CP437
   zeigt sie mit `?` und kann sie nicht öffnen.
 
-Bewusst noch offen: DMA bei IDE;
-während ein Laufwerk liest, warten andere Leser desselben Laufwerks, wenn
+Bewusst noch offen: Während ein Laufwerk liest, warten andere Leser desselben Laufwerks, wenn
 ihre Seite nicht im Cache liegt.
 Wem Tasten und Strg+C gehören, steht unter „Sitzungen und Konsolendienst“.
 
@@ -1255,6 +1265,11 @@ darunter:
   8 KB. Mit einer NVMe-Karte sind es 24 KB mehr (ein AHCI-Controller 8), ohne
   bleibt vom Treiber nichts. Die Beschreibung der Mäuse zu lesen braucht 4 KB,
   nur mit USB-Controller (gemessen in QEMU mit `MEM`).
+- **DMA für IDE** (28.12.2026): 1 KB Code mehr im Kernel und 512 Byte
+  Tabellen, wenn es sie gibt. Rechenzeit am P3B-F in 86Box (Pentium II 233,
+  Platte von 1998), je sieben Dateien zu 12 MB: schreiben 1 statt 5 s, lesen
+  1 statt 4 s (`PS -ef`, volle Sekunden). Die Dauer sinkt nur von 27 auf 25 s,
+  da bremst die Platte.
 - **SCSI-Controller:** `ATDOS.SYS` hat 177,2 KB (vorher 160,9), weil jede Karte
   in eigenen Seiten liegt. Ohne SCSI-Karte bleibt davon nichts im Speicher.
   Mit Karte sind es 8 KB Code (AIC 12) und bis 8 KB für ihre Befehlsblöcke, am
@@ -1700,6 +1715,14 @@ hin und zurück, mit den kurzen Befehlen und (Kernel mit herabgesetzter Grenze) 
 für 48 Bit; 486SP3C dasselbe mit den kurzen; USB-Maus am P3B-F: Zeigen, Klicken,
 Doppelklick. Größer als 128 GB kann 86Box keine Platte, NVMe hat es nicht, das Rad
 kam unter Xvfb nicht an. Nicht geprüft: echte Hardware.
+
+DMA für IDE (28.12.2026): `test.sh` prüft die IDE-Platten in QEMU jetzt mit DMA und
+zweimal ohne (`-M isapc`), auch mit defekten Sektoren. Mit einem Kernel, der jeden
+vierzigsten Auftrag nicht startet, und einem, der keinen startet, stimmten in
+`bigtest.py` alle Dateien; der zweite wechselte nach drei Ausfällen auf PIO. In 86Box:
+P3B-F mit UDMA 2 (vom BIOS eingestellt), 96 MB geschrieben, gelesen, verglichen,
+CHKDSK und `fsck.fat` ohne Fehler; 486SP3C ohne DMA dasselbe kleiner. Nicht geprüft:
+echte Hardware, Multiword-DMA, ein Controller, dessen BIOS keine DMA einstellt.
 
 ## Nächste Schritte (Vorschlag)
 

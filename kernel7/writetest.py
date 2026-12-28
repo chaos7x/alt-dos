@@ -64,7 +64,7 @@ def start(T, extra):
     log = T + '/log'
     open(log, 'w').close()
     a = ['qemu-system-i386', '-display', 'none', '-net', 'none', '-no-reboot',
-         '-debugcon', 'file:' + log, '-boot', 'a',
+         '-debugcon', 'file:' + log, '-boot', 'a', '-global', 'isa-fdc.bootindexA=0',
          '-drive', f'file={abbild},if=floppy,format=raw,snapshot=on']
     for i in (0, 1):
         drive, dev = ort(i)
