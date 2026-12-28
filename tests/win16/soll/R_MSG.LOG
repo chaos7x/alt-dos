@@ -1,5 +1,6 @@
 # R_MSG, Windows 3.10, DOS 6.22, WinFlags 0C29
 # Soll: Windows fuer Workgroups 3.11 deutsch, erweiterter Modus, MS-DOS 6.22, QEMU 386 16 MB, 12.12.2026
+# MDI5, MDI6: Windows 3.11 deutsch, erweiterter Modus, QEMU 16 MB, 28.12.2026
 USER.Seq.CreateWindow.P.1 ?:GETMINMAXINFO ?:NCCREATE ?:NCCALCSIZE ?:CREATE ?:SHOWWINDOW(1) ?:0009 ?:WPCHANGING(43) ?:ACTIVATEAPP(1)
 USER.Seq.CreateWindow.P.2 ?:NCACTIVATE(1) ?:GETTEXT ?:ACTIVATE(1) ?:SETFOCUS(0) ?:GETTEXT ?:WPCHANGED(1847) ?:SIZE ?:MOVE
 USER.Seq.CreateWindow.P.danach Fokus=P Capture=0 Aktiv=P
@@ -189,6 +190,26 @@ USER.Seq.MDI3.zerstoert.erster.Popup nein
 USER.Seq.MDI3.zerstoert.letzter.ID B
 USER.Seq.MDI3.zerstoert.letzter 0
 USER.Seq.MDI3.zerstoert.Rahmentitel "MDI"
+USER.Seq.MDI5.normal.Folge K:SYSCOMMAND(F060) K:CLOSE(0)
+USER.Seq.MDI5.normal.Kind.weg ja
+USER.Seq.MDI5.normal.Rahmen.da ja
+USER.Seq.MDI5.max.Folge K:SYSCOMMAND(F060) K:CLOSE(0)
+USER.Seq.MDI5.max.Kind.weg ja
+USER.Seq.MDI5.max.Rahmen.da ja
+USER.Seq.MDI5.normal.schnell.Folge K:SYSCOMMAND(F060) K:CLOSE(0)
+USER.Seq.MDI5.normal.schnell.Kind.weg ja
+USER.Seq.MDI5.normal.schnell.Rahmen.da ja
+USER.Seq.MDI5.max.schnell.Folge K:SYSCOMMAND(F060) K:CLOSE(0)
+USER.Seq.MDI5.max.schnell.Kind.weg ja
+USER.Seq.MDI5.max.schnell.Rahmen.da ja
+USER.Seq.MDI5.normal.langsam.Folge -
+USER.Seq.MDI5.normal.langsam.Kind.weg nein
+USER.Seq.MDI5.normal.langsam.Rahmen.da ja
+USER.Seq.MDI5.max.langsam.Folge -
+USER.Seq.MDI5.max.langsam.Kind.weg nein
+USER.Seq.MDI5.max.langsam.Rahmen.da ja
+USER.Seq.MDI6.eigenes.Doppelklick 1
+USER.Seq.MDI6.eigenes.langsam.Doppelklick 0
 USER.Seq.MDI4.alle.da ja
 USER.Seq.MDI4.alle.Stil 44800000
 USER.Seq.MDI4.alle.aktiv nein
