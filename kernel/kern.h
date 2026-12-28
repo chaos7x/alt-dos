@@ -495,7 +495,10 @@ extern unsigned long lazy_pg;           /* so reservierte Seiten          */
 #define VM_NPG      0x2000U
 unsigned long __far vm_room(void);      /* Seiten: RAM + Datei - zugesagt  */
 int __far vm_res(int t, unsigned long lp, unsigned n, unsigned long fl);
+unsigned __far swap_outr(unsigned n, unsigned rounds);
 unsigned __far swap_out(unsigned n);    /* n Seiten hinaus -> geschafft */
+extern unsigned char swappiness;        /* 0-100, segpg.c sa_soft     */
+void __far sa_soft(unsigned n);        /* vor einer Anforderung       */
 unsigned __far swap_make_run(unsigned n);   /* n Seiten am Stueck freiraeumen */
 int __far swap_run_alloc(unsigned k);        /* k Plaetze am Stueck -> erster */
 void __far swap_run_free(unsigned s, unsigned k);

@@ -26,6 +26,8 @@
 #include "kern.h"
 #include "../include/fapi_abi.h"
 #include "ifs.h"
+#include "mem.h"
+#include "bcache.h"
 #include "k2.h"
 #include "task.h"
 
@@ -365,10 +367,77 @@ void __far sa_desc(struct desc __far *d, unsigned long lp, unsigned limit,
 
 static void sa_drop(unsigned long e, unsigned long lp);
 
+/* ---- SWAPPINESS= (6.9, wie vm.swappiness von Linux; auch P:\\SYS\\VM) ----
+   Fehlt Speicher, gibt sonst zuerst der Platten-Cache alles bis auf seinen
+   Boden ab (kernel.c bc_reclaim), erst dann wird ausgelagert - das ist der
+   Wert 0. Mit 1 bis 100 stehen dem Cache so viel Prozent seiner Hoechst-
+   groesse (CACHE=) zu: ist er nicht groesser, gehen vor ihm kalte Seiten
+   der Programme und Boxen hinaus (sa_soft), und im Leerlauf holt er sich
+   seinen Anteil von ihnen zurueck, solange er Fehlgriffe hat (sa_grow).
+   Kalt heisst: seit der letzten Runde der Uhr nicht angefasst. Findet sich
+   nichts Kaltes, gibt der Cache ab wie bisher - so verdraengt er nie, womit
+   gerade gearbeitet wird, und keine Anforderung scheitert daran. */
+unsigned char swappiness;
+extern unsigned bc_nmax, bc_present, bc_nch;    /* kernel.c: Bloecke (2 je
+                                                   Seite); Seiten        */
+extern unsigned long bc_miss;
+int __far bc_chunk_get(unsigned c);
+static unsigned long gr_next, gr_miss;
+#define SA_GROW   64u                   /* Seiten je Schritt             */
+
+static struct bce __far *bc_e(unsigned i)
+{
+    return (struct bce __far *)MK_FP(bc_esel[i >> 12], (i & (BC_PER - 1)) * sizeof(struct bce));
+}
+
+static unsigned sa_share(void)          /* Anteil in Seiten (<= 8192)    */
+{
+    return (bc_nmax >> 1) / 25 * swappiness / 4;
+}
+
+/* zu wenig frei fuer n Seiten, und der Cache soll nichts mehr hergeben? */
+static int sa_tight(unsigned n)
+{
+    return swappiness && (mem_free_kb() >> 2) < n && bc_present <= sa_share();
+}
+
+static unsigned sa_outr(unsigned n, unsigned rounds);
+
+/* vor einer Anforderung von n Seiten; kann schlafen */
+void __far sa_soft(unsigned n)
+{
+    if (sa_tight(n) && !sa_outr(n + 8, 1))
+        swap_outr(n + 8, 1);
+}
+
+/* im Leerlauf (sa_idle): der Cache ist unter seinem Anteil und las seit
+   dem letzten Mal von der Platte - kalte Seiten hinaus, ihm geben */
+static void sa_grow(void)
+{
+    unsigned c, n = sa_share(), miss = (unsigned)(bc_miss - gr_miss);
+    gr_next = get_ticks() + 18;
+    if (bc_present >= n || miss < 8)
+        return;
+    gr_miss = bc_miss;
+    n -= bc_present;
+    if (n > SA_GROW)
+        n = SA_GROW;
+    if ((mem_free_kb() >> 2) < n + 8 && !sa_outr(n, 1))
+        swap_outr(n, 1);
+    for (c = 0; c < bc_nch && n && (mem_free_kb() >> 2) > 8; c++)
+        if (!BCE(c << 1)->pg) {
+            if (bc_chunk_get(c))
+                break;
+            n--;
+        }
+}
+
 /* eine freie Seite (fuer den Programmbereich: auch ueber 2 GB) */
 static pg_t sa_page(void)
 {
-    pg_t p = mem_alloc_hi(1);
+    pg_t p;
+    sa_soft(1);
+    p = mem_alloc_hi(1);
     if (!p)
         p = kf_mem_get(1);
     return p;
@@ -606,7 +675,7 @@ static int sa_in(unsigned long lp)
                     mem_ram_kb() >= SA_RA_MIN; m++) {
             unsigned long e2 = sa_pte(lp + m, &pt);
             if (!(e2 & PTE_SWP) || (e2 & PTE_P) || (unsigned)(e2 >> 12) != s + m ||
-                !(f[m] = mem_alloc_hi(1)))
+                sa_tight(1) || !(f[m] = mem_alloc_hi(1)))
                 break;
         }
         if (swap_run_io(s, f, m, 0)) {
@@ -835,7 +904,9 @@ static unsigned sa_disc(unsigned long lp0)
 /* billige Vorpruefung fuer den Leerlauf (kernel.c idle_write) */
 int __far sa_due(void)
 {
-    return sa_sel && ps_sel && sa_res && (long)(get_ticks() - SV->next) >= 0;
+    return sa_sel && ps_sel && sa_res &&
+           ((long)(get_ticks() - SV->next) >= 0 ||
+            (swappiness && (long)(get_ticks() - gr_next) >= 0));
 }
 
 /* weniger als 1/8 des Speichers (512 KB bis 4 MB) verfuegbar? */
@@ -865,6 +936,10 @@ void __far sa_idle(void)
 
     if (!sa_due() || current < 0)
         return;
+    if (swappiness && (long)(get_ticks() - gr_next) >= 0) {
+        sa_grow();
+        return;                         /* Vorrat beim naechsten Mal     */
+    }
     v = SV;
     if (!sa_want()) {
         v->next = get_ticks() + SA_VLONG;
@@ -985,8 +1060,8 @@ void __far sa_vinfo(unsigned long *out, unsigned long *runs)
 }
 
 /* n Seiten des Programmbereichs auslagern (Uhr ueber das Zugriffsbit);
-   -> ausgelagert */
-unsigned __far sa_out(unsigned n)
+   -> ausgelagert. rounds = 1: nur, was seit der letzten Runde kalt blieb */
+static unsigned sa_outr(unsigned n, unsigned rounds)
 {
     unsigned done = 0, s;
     unsigned long lp, e, look;
@@ -1008,7 +1083,7 @@ unsigned __far sa_out(unsigned n)
         return 0;
     }
     win_save(w);
-    for (look = 0; look < 2UL * 16 * SA_SLOTS && done < n; look++) {
+    for (look = 0; look < rounds * (16UL * SA_SLOTS) && done < n; look++) {
         s = sa_hand;
         if (!(SA_BM(s) & (1 << (s & 7)))) {         /* freier Platz: weiter */
             sa_hand = (s + 1) & (SA_SLOTS - 1);
@@ -1103,6 +1178,7 @@ unsigned __far sa_out(unsigned n)
     kf_klock_leave();
     return done;
 }
+unsigned __far sa_out(unsigned n) { return sa_outr(n, 2); }
 
 /* ---- Fenster fuer Win32-Programme (Win32s, Probe W0) ---------------------
    k Plaetze am Stueck, nur vorgemerkt: keine Seite, keine Zusage, keine

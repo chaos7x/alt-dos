@@ -231,8 +231,9 @@ static int page_out(int t, unsigned long lp, unsigned long pt, unsigned long e)
 }
 
 /* n Seiten der Boxen auslagern (Uhr-Verfahren ueber das Zugriffsbit);
-   -> ausgelagerte Seiten. Nur aus Zusammenhaengen, die schlafen duerfen. */
-unsigned __far swap_out(unsigned n)
+   -> ausgelagerte Seiten. Nur aus Zusammenhaengen, die schlafen duerfen.
+   rounds = 1: nur Seiten, die seit der letzten Runde niemand anfasste    */
+unsigned __far swap_outr(unsigned n, unsigned rounds)
 {
     struct swhdr __far *h;
     unsigned done = 0, look = 0, i;
@@ -254,7 +255,7 @@ unsigned __far swap_out(unsigned n)
        zaehlt - daher drei Runden. Mit zweien fand sich nichts, wenn er
        hinter allen belegten Seiten stand (XMS-Kopie nach einem Programm
        mit viel EMS: Seitenfehler im Kernel)                             */
-    for (i = 0; i < 3 * NBOX && done < n; ) {
+    for (i = 0; i < rounds * NBOX && done < n; ) {
         t = h->ct;
         if (t >= NBOX || !pd_box[t]) {
             h->ct = (t + 1) % NBOX;
@@ -293,6 +294,7 @@ unsigned __far swap_out(unsigned n)
     kf_klock_leave();
     return done;
 }
+unsigned __far swap_out(unsigned n) { return swap_outr(n, 3); }
 
 /* ---- Bereich am Stueck freiraeumen (Teil 2, Schritt 2: wie MOVE) -------
    Programmsegmente brauchen bis 16 Seiten am Stueck; ausgelagerte oder
@@ -405,6 +407,7 @@ pg_t __far box_page(int lo)
 {
     pg_t p;
     unsigned k = 0;
+    sa_soft(1);                         /* SWAPPINESS=                   */
     while ((p = lo ? mem_alloc(1) : mem_alloc_hi(1)) == 0 && k++ < 16 &&
            (sa_out(8) || swap_out(8)))
         ;

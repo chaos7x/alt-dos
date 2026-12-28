@@ -18,6 +18,11 @@ REM CACHE=512,5,4096
 REM SWAPPATH=X:\dir kb  swap file SWAPPER.DAT for DOS boxes; if omitted,
 REM   up to 16 MB RAM X:\SWAP, 2x RAM (2-8 MB); OFF = none
 REM SWAPPATH=C:\SWAP 4096
+REM SWAPPINESS=n  0-100: percentage of its maximum size the disk cache
+REM   keeps before making room for programs - their cold pages are swapped
+REM   out first. 0 (default): the cache gives way first.
+REM   While running: PROCFS, SYS\VM\SWAPPINESS. Example:
+REM SWAPPINESS=30
 REM BOXCODE=RESIDENT  load the DOS box code (100 KB, BOXCODE.BIN) at startup
 REM   and keep it; otherwise it is loaded with the first DOS box
 REM LOOP=[X:,]file[,/RO]  image (ISO, IMG, VHD) as a drive, up to 8 lines

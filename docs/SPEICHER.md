@@ -451,6 +451,30 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   geschriebenen Seiten wird umsonst geschrieben. Kein Kontingent je
   Prozess (GUI und alle Win16-Programme sind ein Prozess) – das volle
   Verfahren ist ein Thema für 7.x. Kein Rückport (5.x lagert Segmente aus).
+  SWAPPINESS (28.12.2026, nur 6.9, Wunsch des Nutzers; Vorbild
+  `vm.swappiness` von Linux): Regler 0–100 zwischen Platten-Cache und
+  Programmen, `SWAPPINESS=n` in der CONFIG.SYS (auch ohne PROCFS) und im
+  Betrieb `P:\SYS\VM\SWAPPINESS`. 0 (Vorgabe) ist das bisherige
+  Verhalten: `bc_reclaim` nimmt den Cache bis auf 64 KB, erst dann lagert
+  `mem_get` aus. Mit n > 0 stehen dem Cache n Prozent seiner Höchstgröße
+  zu (`sa_share`; bei 4 MB und 30 rund 550 KB): (1) `sa_soft` vor jeder
+  Anforderung, die schlafen darf (`mem_get`, `sa_page`, `box_page`), lagert
+  dann zuerst kalte Seiten aus; (2) `sa_grow` holt dem Cache im Leerlauf
+  seinen Anteil zurück, höchstens 256 KB je Sekunde und nur, wenn er
+  seitdem Fehlgriffe hatte; (3) das Vorauslesen nimmt ihm nichts weg. Kalt
+  heißt: seit der letzten Runde der Uhr nicht angefasst (`sa_outr`/
+  `swap_outr` mit einer Runde). Findet sich nichts Kaltes, gibt der Cache
+  ab wie bisher – keine Anforderung scheitert am Regler. Anders als bei
+  Linux geht die Skala bis 100 und beginnt ab Werk bei 0.
+  Gemessen in 86Box (386DX/40, 4 MB, AHA-154xC; im Hintergrund ruht ein
+  Programm mit 2,5 MB): 486 KB Dateien wiederholt lesen, dazwischen je
+  2,5 s Pause, 2,0 s mit 0, 1,1 s mit 30 und mit 60. Dagegen braucht ein
+  Programm, das selbst mehr Speicher anfasst, als da ist (SWPTEST 44 2),
+  6,8 s mit 0, 9,6 s mit 30 und 10,9 s mit 60. Es hilft also neben
+  ruhenden Programmen und kostet, wenn eines allein den Speicher füllt –
+  deshalb bleibt die Vorgabe 0. Geprüft: Daten des ruhenden Programms und
+  SWPTEST fehlerfrei, DOS-Box (COPY, FC gleich) und Oberfläche mit 60 in
+  QEMU und 86Box, mit 100 in QEMU. Kein Rückport (5.x lagert Segmente aus).
   Boxen bei vollem Speicher (23.12.2026, Funde beim Prüfen; alle Fehler
   schon in 6.6): (1) Scheiterte `v86_create` mittendrin an Speicher, gab
   `v86_destroy` den Eintrag F0h frei, der da noch auf das BIOS-ROM zeigte –

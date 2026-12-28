@@ -18,6 +18,11 @@ REM CACHE=512,5,4096
 REM SWAPPATH=X:\Verz kb  Auslagerungsdatei SWAPPER.DAT fuer DOS-Boxen;
 REM   ohne Angabe bis 16 MB RAM X:\SWAP, 2x RAM (2-8 MB); OFF = keine
 REM SWAPPATH=C:\SWAP 4096
+REM SWAPPINESS=n  0-100: so viel Prozent seiner Hoechstgroesse behaelt der
+REM   Platten-Cache, bevor er Programmen Platz macht - vorher werden ihre
+REM   kalten Seiten ausgelagert. 0 (Vorgabe): der Cache gibt zuerst ab.
+REM   Im Betrieb: PROCFS, SYS\VM\SWAPPINESS. Beispiel:
+REM SWAPPINESS=30
 REM BOXCODE=RESIDENT  DOS-Box-Code (100 KB, BOXCODE.BIN) beim Start laden
 REM   und behalten; sonst kommt er mit der ersten DOS-Box
 REM LOOP=[X:,]Datei[,/RO]  Abbild (ISO, IMG, VHD) als Laufwerk, bis 8 Zeilen

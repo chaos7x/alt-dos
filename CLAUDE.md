@@ -1172,7 +1172,7 @@ Was zu einer späteren Version gehört, nicht vorziehen, sondern nachfragen.
 | `docs/FUNKTIONEN.md` | Technische Gesamtliste (früher im README): Was läuft, Programmformat, FAPI-Tabelle, Treiber, Bauen, Start von Platte |
 | `docs/VERSIONEN.md` | Freigaben 5.x–6.6, Meilensteine, Plan 6.0, Setup-Disketten |
 | `docs/KERNEL.md` | Codesegmente, Zeitscheibe/präemptiv, Panik/PROCFS, RUN=, F8, 287, Programme als 386-Code |
-| `docs/SPEICHER.md` | Paging, Speicher bis 4 GB, Auslagerung, Programmbereich, 2-MB-Sparen |
+| `docs/SPEICHER.md` | Paging, Speicher bis 4 GB, Auslagerung, Programmbereich, 2-MB-Sparen, `SWAPPINESS=` (6.9) |
 | `docs/SPEICHERKARTE.md` | Speicherkarte physisch/linear |
 | `docs/BIGLOCK.md` | Sperren, Kontext je Task, Phase 6, Lock-Abbau |
 | `docs/FAPI-IPC.md` | IPC wie OS/2, Threads, mehr Tasks |
