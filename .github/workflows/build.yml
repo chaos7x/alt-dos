@@ -63,11 +63,11 @@ jobs:
           gh release delete v5.x --yes --cleanup-tag 2>/dev/null || true
           gh release create v5.x build/dos5*.img build/atdos-hd.zip build/atdos-vhd.zip build/atdos-cd.iso \
             --target "$GITHUB_SHA" --prerelease \
-            --title "AT-DOS 5.8 in Arbeit (Zweig 5.x), Build $BNO" \
-            --notes "Weiterarbeit an 5.8 (Zweig 5.x). Fertig ist 5.7.1 im Release v5.7.1 (Zweig 5.7), 5.7 steht in v5.7, 5.6.2 steht in v5.6.2, 5.6.1 steht in v5.6.1, 5.6 in v5.6. Setup-Disketten: dos5.img (startfaehig, SETUP), dos5-2.img ff. Fertige Platte: atdos-hd.zip (63 MB, 130/16/63) oder atdos-vhd.zip (dynamische VHD, 600 MB, 1219/16/63). 5.5 steht in v5.5, 5.4 in v5.4, 5.3.2 in v5.3.2, 5.3.1 in v5.3.1, 5.3 in v5.3, 5.2 in v5.2, 5.1 in v5.1, 5.0 in v5.0."
+            --title "AT-DOS 5.x, Stand nach der 5.8 (Zweig 5.x), Build $BNO" \
+            --notes "Laufender Stand der 286-Linie (Zweig 5.x). Fertig ist 5.8 im Release v5.8 (Zweig 5.8), 5.7.1 steht in v5.7.1, 5.7 steht in v5.7, 5.6.2 steht in v5.6.2, 5.6.1 steht in v5.6.1, 5.6 in v5.6. Setup-Disketten: dos5.img (startfaehig, SETUP), dos5-2.img ff. Fertige Platte: atdos-hd.zip (63 MB, 130/16/63) oder atdos-vhd.zip (dynamische VHD, 600 MB, 1219/16/63). 5.5 steht in v5.5, 5.4 in v5.4, 5.3.2 in v5.3.2, 5.3.1 in v5.3.1, 5.3 in v5.3, 5.2 in v5.2, 5.1 in v5.1, 5.0 in v5.0."
 
-      - name: Testfassung "test-5.8" veroeffentlichen (Zweig 5.8)
-        # Mit der Freigabe wird daraus v5.8 (--latest=false, loescht test-5.8).
+      - name: Release "v5.8" veroeffentlichen (Zweig 5.8)
+        # Freigabe 28.12.2026; v5.7.1 bleibt daneben stehen, neueste ist die 6.x-Linie.
         # Text in docs/releases/5.8.md
         if: github.ref == 'refs/heads/5.8' && github.event_name != 'pull_request'
         env:
@@ -75,11 +75,12 @@ jobs:
         run: |
           (cd build && zip -q atdos-hd.zip atdos-hd.img && zip -q atdos-vhd.zip atdos-hd600.vhd)
           BNO=$(sed -n 's/^#define ATDOS_BUILD "\(.*\)"/\1/p' build/version.h)
-          gh release delete test-5.8 --yes --cleanup-tag 2>/dev/null || true
-          gh release create test-5.8 build/dos5*.img build/atdos-hd.zip build/atdos-vhd.zip build/atdos-cd.iso \
-            --target "$GITHUB_SHA" --prerelease --latest=false \
-            --title "AT-DOS 5.8 zur Pruefung, Build $BNO" \
+          gh release delete v5.8 --yes --cleanup-tag 2>/dev/null || true
+          gh release create v5.8 build/dos5*.img build/atdos-hd.zip build/atdos-vhd.zip build/atdos-cd.iso \
+            --target "$GITHUB_SHA" --latest=false \
+            --title "AT-DOS 5.8, Build $BNO" \
             --notes-file docs/releases/5.8.md
+          gh release delete test-5.8 --yes --cleanup-tag 2>/dev/null || true
 
       - name: Release "v5.7.1" veroeffentlichen (Zweig 5.7)
         # Freigabe 27.12.2026; v5.7 bleibt daneben stehen, neueste ist die 6.x-Linie.

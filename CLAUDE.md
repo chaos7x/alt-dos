@@ -27,7 +27,7 @@ Versionsnummer nur in der Datei `VERSION` (seit 14.12.2026, wie main;
 build.sh erzeugt `build/atver.h`/`atver.inc`) – Versionstexte nie fest
 schreiben.
 
-## Aktueller Stand: AT-DOS 5.7.1 fertig (Zweig `5.7`, Release `v5.7.1`), Weiterarbeit auf `5.x` (5.8, Titel/VER seit 25.12.2026 „5.8“, `FAPI_VERSION` 0550h)
+## Aktueller Stand: AT-DOS 5.8 fertig (Zweig `5.8`, Release `v5.8`), Weiterarbeit auf `5.x` (`VERSION` dort noch 5.8, Titel/VER seit 25.12.2026 „5.8“, `FAPI_VERSION` 0550h)
 
 AT-DOS 5.6 ist fertig (Entscheidung des Nutzers, 23.12.2026: „Beide
 freigeben“): Release `v5.6`, bleibt unverändert stehen, Text in
@@ -49,7 +49,15 @@ freigeben“): Zweig `5.7`, Release `v5.7`, Text in `docs/releases/5.7.md`.
 auf `5.7` baut das Release `v5.7.1` (`--latest=false`), `v5.7` bleibt stehen.
 Auf `5.7` nur noch Fehlerbehebungen, erst auf `5.x`, dann per
 `cherry-pick -x`; erst sammeln, dann als 5.7.2 mit Testfassung. Neues nur
-auf `5.x` (5.8).
+auf `5.x`.
+
+**5.8 ist freigegeben** (Entscheidung des Nutzers, 28.12.2026: „Beide
+freigeben“, zusammen mit der 6.8.1): Zweig `5.8` = Stand der Freigabe,
+**eingefroren**. Ein Push dorthin baut per CI das Release `v5.8`
+(`--latest=false`, neueste bleibt die 6.x-Linie), Text in
+`docs/releases/5.8.md`. Korrekturen erst auf `5.x` sammeln, dann auf Wort des
+Nutzers per `cherry-pick -x` als 5.8.1 mit Testfassung. Ob und wann auf `5.x`
+eine 5.9 beginnt, entscheidet der Nutzer; bis dahin bleibt `VERSION` 5.8.
 
 **`WIN16.DLL`** (5.8, 25.12.2026, wie 6.8 auf main; `docs/VERSIONEN.md`
 „5.8“): die Win16-Schicht liegt neben GUI.EXE und kommt erst mit dem ersten

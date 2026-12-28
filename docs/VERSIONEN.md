@@ -4,6 +4,16 @@
 Aus CLAUDE.md von `5.x` hierher verschoben (08.12.2026, Wunsch des Nutzers:
 CLAUDE.md nur noch mit Regeln und Verweisen). Text unverändert.
 
+AT-DOS 5.8 freigegeben (Entscheidung des Nutzers, 28.12.2026: „Beide
+freigeben“, zusammen mit der 6.8.1): Zweig `5.8`, Quellen wie `test-5.8`
+Build 240.789 (070611aa), danach nur CI und Doku. Ein Push dorthin baut per
+CI das Release `v5.8` (`--latest=false`), `test-5.8` entfällt; `v5.7` und
+`v5.7.1` bleiben stehen. Text: `docs/releases/5.8.md`, Inhalt und Prüfungen
+unter „Neu in 5.8“ weiter unten. Nur in QEMU geprüft: der Doppelklick auf das
+Systemfeld eines maximierten Dokuments (070611aa); der Nutzer meldete danach
+„word schließt jetzt“. Office auf dem 286: 16 MB empfohlen (Einschätzung des
+Nutzers), mit 4 MB startet Word 6, bleibt aber zäh.
+
 AT-DOS 5.7.1 freigegeben (Entscheidungen des Nutzers, 26.12.2026: „Ja, auch
 5.7.1“, Freigabe 27.12.2026): Zweig `5.7` = 5.7 plus Fehlerbehebungen, keine neuen Funktionen.
 Textfelder geben den richtigen Zeichenplatz frei (nach etwa zehn offenen
@@ -1582,9 +1592,8 @@ Fehlerbehebungen auf `5.x` und per `cherry-pick -x` auf `5.7`. Text:
 
 5.8 (seit 25.12.2026 auf `5.x`, Entscheidung des Nutzers): `VERSION` steht
 auf 5.8 (`FAPI_VERSION` 0550h), der Zweig `5.7` ist eingefroren.
-Zur Prüfung seit 28.12.2026 (Wunsch des Nutzers): Zweig `5.8`, ein Push
-dorthin baut per CI die Testfassung `test-5.8` (Vorabversion, nicht neueste),
-Text `docs/releases/5.8.md`. Die Freigabe als `v5.8` gibt nur der Nutzer.
+Am 28.12.2026 zuerst als Testfassung `test-5.8`, am selben Tag als `v5.8`
+freigegeben (Zweig `5.8`, siehe oben), Text `docs/releases/5.8.md`.
 
 Neu in 5.8:
 
