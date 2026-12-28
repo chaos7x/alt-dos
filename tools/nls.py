@@ -428,6 +428,9 @@ def drivers(build, langs, files):
                 open(out, 'wb').write(l)
                 lists[f].append((lang.upper(), out))
                 size += len(l)
+        # steht nur in der lesenden Fassung von EXFAT.IFS (Bau ohne EXFAT_RW)
+        if os.environ.get('EXFAT_RW') == '1':
+            hit.add(b' (nur lesend)')
         bad += ['%s: in keinem Treiber: %s' % (src[a], po_enc(a)) for a in order if a not in hit]
         print('  %s: Treiber und Module, %d Texte, %d Byte' % (lang, len(hit), size))
         rest = [po_enc(s) for g in ('drivers', 'net', 'ifs') for p in sorted(os.listdir(g))

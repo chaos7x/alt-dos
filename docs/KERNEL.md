@@ -771,8 +771,11 @@ COPY, CHKDSK und die Frist von `VIOBLK.SYS` beim Leeren des Schreib-Cache
 gleichzeitig (alles gleich), Platte mit 15 s langem Leeren an IDE und VirtIO
 ohne Fehlmeldung, CHKDSK /F mit Schreibfehler auf FAT16, FAT32 und ext2
 (nicht sauber) und ohne (sauber), HPFS
-nur ohne, exFAT nur gelesen, Word auf eine defekte Platte (Meldung der
-Oberfläche). 86Box: Einrichten von sieben Disketten (386DX/40, AHA-154xC) und
+nur ohne, exFAT (`EXFAT_RW`) mit und ohne, Word und Excel auf eine defekte
+Platte (Meldung der Oberfläche). 86Box: Einrichten von sieben Disketten (386DX/40, AHA-154xC) und
 von der CD (P3B-F, AHA-2944UW), schreibgeschützte und beim Schreiben
 entnommene Diskette. 386SX mit 2 MB: gleich viel Speicher frei; 20 einzelne
 COPY 0,9 statt 0,6 s, XCOPY von `\DOS\SYSTEM` 11,2 statt 10,8 s.
+Dazu in 86Box QLogic ISP1040, T130B (NCR 53C400), AHA-1520A und WD33C93
+(P3B-F) und AHA-1740 (EISA-Board 54TDP): zwei Kopien von `\DOS` gleichzeitig
+auf eine zweite Platte, keine Fehlmeldung, Inhalt gleich, fsck sauber.

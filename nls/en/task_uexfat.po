@@ -82,7 +82,7 @@ msgstr "Alloc. bitmap missing\n"
 msgid "Belegungs-Bitmap nicht lesbar.\n"
 msgstr "Allocation bitmap unreadable.\n"
 
-msgid " verlorenen Clustern"
+msgid " verlorene Cluster"
 msgstr " lost clusters"
 
 msgid " gefunden.\n"

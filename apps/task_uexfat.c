@@ -802,7 +802,7 @@ static void check_bitmap(void)
     if (lost) {
         problem();
         put_num(lost, 0);
-        puts(" verlorenen Clustern");
+        puts(" verlorene Cluster");
         puts(fix && !broken ? " freigegeben.\n" : " gefunden.\n");
     }
     if (miss) {
