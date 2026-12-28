@@ -3400,11 +3400,16 @@ dieselben 21 Programme und das ReelMagic-Paket (`docs/REELMAGIC.md`) auch auf
 Das Auswahlmenü ist `\ZUSATZ\ADDONS.EXE` (`apps/task_addons.c`), nur auf der
 CD; SETUP ruft es auf:
 
-- **Neu einrichten oder aktualisieren:** vor „Setup ist bereit“ kommt eine
-  Liste zum Ankreuzen (nach Gruppen, Größe je Programm, benötigter und freier
-  Platz; nichts vorgewählt). `ADDONS X: /PICK` legt die Auswahl als
-  `X:\ADDONS.SEL` ab, nach den Dateien von AT-DOS kopiert `ADDONS X: /COPY`
-  und löscht sie. Bis dahin ist keine weitere Eingabe nötig.
+- **Neu einrichten oder aktualisieren:** die Seite „Setup ist bereit“ hat
+  zwei Punkte, „AT-DOS einrichten“ (vorgewählt) und „Zusatz-Tools
+  installieren ...“ (6.9, Wunsch des Nutzers, 28.12.2026; in 6.8 kam die
+  Liste immer; `ready_menu` in `apps/task_setup.c`). Erst der zweite öffnet
+  die Liste zum Ankreuzen (nach Gruppen, Größe je Programm, benötigter und
+  freier Platz; nichts vorgewählt) und kehrt danach auf die Seite zurück.
+  `ADDONS X: /PICK` legt die Auswahl als `X:\ADDONS.SEL` ab (beim nächsten
+  Öffnen wieder angekreuzt), nach den Dateien von AT-DOS kopiert
+  `ADDONS X: /COPY` und löscht sie. Von den Setup-Disketten gibt es den Punkt
+  nicht, sie enthalten keine Zusatz-Tools.
 - **AT-DOS ist schon auf der Platte:** nach der Begrüßung fragt SETUP erst,
   was geschehen soll: AT-DOS einrichten oder aktualisieren, nur
   Zusatz-Programme, Computer neu starten (`cd_menu`).
@@ -3416,6 +3421,8 @@ Ziel ist `\ZUSATZ\NAME`, bei ReelMagic wie mit dessen `INSTALL` `\RMAGIC`,
 nehmen den Packet-Treiber NE2000 mit. Was schon da ist, hat einen Haken, wird
 aber nicht vorgewählt (Spielstände und Einstellungen würden überschrieben);
 nur ReelMagic ist dann vorgewählt, weil der Treiber zum Kernel passen muss.
+Beim Aktualisieren merkt SETUP es deshalb auch ohne Besuch der Liste vor
+(`ADDONS X: /KEEP`) und sagt das auf der Seite „Setup ist bereit“.
 
 Gebaut wird `\ZUSATZ` von `tools/mkzusatz.py --setup`: Programme, Quelltexte
 (`\ZUSATZ\QUELLEN`), `LIESMICH.TXT`/`README.TXT` und die Liste `ADDONS.LST`
@@ -3431,6 +3438,9 @@ Pakete), Inhalte gegen die CD verglichen, `fsck.fat` und `hpfsck.py` sauber,
 NetHack von der Platte; nachträglich über das Menü; Aktualisieren mit
 Umwandlung in HPFS; Diskette 1 mit CD; zu wenig Platz; CD ohne die
 FreeDOS-Programme. Reine Programmlogik, daher ohne 86Box.
+Der Punkt „Zusatz-Tools installieren ...“ (6.9) in QEMU: neu mit und ohne
+Auswahl, deutsch und englisch, Aktualisieren mit vorhandenem ReelMagic,
+Diskette 1 (Seite wie bisher, ohne den Punkt).
 
 ## Start von Festplatte
 

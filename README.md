@@ -146,7 +146,8 @@ Was im Release liegt:
   Adaptec AHA-154x), ab 6.7 Diskette 1 starten und dort die CD wählen.
   Ab 6.8 bietet das Setup von der CD auch freie Zusatz-Programme zum
   Ankreuzen an: Spiele wie NetHack, Webbrowser, Assembler, die Nachbildung
-  der MPEG-Karte ReelMagic und mehr.
+  der MPEG-Karte ReelMagic und mehr. Ab 6.9 liegt die Liste hinter dem
+  Punkt „Zusatz-Tools installieren“.
 
 ### Mit QEMU (am schnellsten)
 

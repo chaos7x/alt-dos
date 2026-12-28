@@ -5,7 +5,10 @@
  *
  *   ADDONS [Ziel:]             auswaehlen und kopieren
  *   ADDONS Ziel: /PICK [/NEED=kb]   nur auswaehlen (SETUP, vor dem
- *                              Einrichten); Auswahl nach Ziel:\ADDONS.SEL
+ *                              Einrichten); Auswahl nach Ziel:\ADDONS.SEL,
+ *                              beim naechsten Aufruf wieder angekreuzt
+ *   ADDONS Ziel: /KEEP         ohne Fragen: nur vorhandenes ReelMagic
+ *                              vormerken (SETUP beim Aktualisieren)
  *   ADDONS Ziel: /COPY         das dort Ausgewaehlte kopieren
  *   /CD=X:                     Laufwerk der CD (sonst gesucht)
  *
@@ -77,7 +80,7 @@ static void screen(const char *keys)
     int r;
     for (r = 0; r < (int)rows; r++)
         line(r, "", A_BG);
-    at(1, 1, "AT-DOS 6 Setup - Zusatz-Programme");
+    at(1, 1, "AT-DOS 6 Setup - Zusatz-Tools");
     for (r = 0; r < 78; r++)
         ln[r] = (char)0xCD;
     ln[78] = 0;
@@ -355,7 +358,7 @@ static unsigned pick(void)
     unsigned long s;
     int all;
     screen("LEERTASTE=Ausw\x84hlen  A=Alle  EINGABE=Weiter  ESC=Ohne  F3=Beenden");
-    at(4, 4, "Welche Zusatz-Programme sollen auf die Festplatte?");
+    at(4, 4, "Welche Zusatz-Tools sollen auf die Festplatte?");
     at(5, 4, "Sie sind frei und laufen in der DOS-Box. \xFB = schon eingerichtet.");
     at(6, 4, "Sp\x84ter nachholen: \\ZUSATZ\\ADDONS auf der Setup-CD aufrufen.");
     vis = rows - TOP - 4;
@@ -453,7 +456,7 @@ static void progress(const char *file)
 static void copy_screen(void)
 {
     screen("F3=Beenden");
-    at(5, 4, "Die Zusatz-Programme werden kopiert.");
+    at(5, 4, "Die Zusatz-Tools werden kopiert.");
 }
 
 static void copy_one(const char *from)  /* nach to; fragt bei Fehlern   */
@@ -689,7 +692,7 @@ static void find_dst(void)
         return;
     if (n > 1) {
         screen("EINGABE=Weiter  F3=Beenden");
-        at(5, 4, "Auf welches Laufwerk sollen die Zusatz-Programme?");
+        at(5, 4, "Auf welches Laufwerk sollen die Zusatz-Tools?");
         do {
             for (i = 0; i < n && i < rows - 10; i++) {
                 t[0] = (char)('A' + dr[i]);
@@ -713,13 +716,13 @@ void main(void)
 {
     char *a;
     unsigned k;
-    int mode = 0;                       /* 1 = /PICK, 2 = /COPY         */
+    int mode = 0;                       /* 1 = /PICK, 2 = /COPY, 3 = /KEEP */
     struct item *e;
 
     DosGetArgs(args);
     for (a = skip(args); *a; a = skip(next_word(a))) {
         if (a[0] == '/' && a[1] == '?') {
-            puts("Richtet Zusatz-Programme von der Setup-CD ein (Auswahlmen\x81).\r\n\r\n"
+            puts("Richtet Zusatz-Tools von der Setup-CD ein (Auswahlmen\x81).\r\n\r\n"
                  "ADDONS [Ziel:]\r\n\r\n"
                  "  Ziel  Laufwerk mit AT-DOS (Vorgabe: wird gesucht)\r\n");
             return;
@@ -728,6 +731,8 @@ void main(void)
             mode = 1;
         else if (pre(a, "/COPY"))
             mode = 2;
+        else if (pre(a, "/KEEP"))
+            mode = 3;
         else if (pre(a, "/NEED="))
             need_kb = num(a + 6);
         else if (pre(a, "/CD="))
@@ -745,7 +750,7 @@ void main(void)
     if (!FAPI_FAILED(k) && k >= 25)
         rows = k;
     if (cd >= 26 || read_list()) {
-        msg("Auf der CD sind keine Zusatz-Programme (\\ZUSATZ\\ADDONS.LST fehlt).");
+        msg("Auf der CD sind keine Zusatz-Tools (\\ZUSATZ\\ADDONS.LST fehlt).");
         leave(1);
     }
     if (dst == 0xFFFF)
@@ -755,11 +760,16 @@ void main(void)
         leave(1);
     }
     look_target();
-    if (mode == 2)
+    mk(path, dst, "ADDONS.SEL");
+    if (mode == 2 || (mode == 1 && exists(path)))
         load_sel();
-    else if (!pick())
+    if (mode == 3) {
+        sum(&k);
+        if (!k)
+            leave(2);
+    } else if (mode != 2 && !pick())
         leave(2);
-    if (mode == 1) {
+    if (mode & 1) {
         if (save_sel()) {
             msg("Die Auswahl konnte nicht gespeichert werden.");
             leave(1);
@@ -770,7 +780,7 @@ void main(void)
     if (!in_setup) {
         screen("EINGABE=Weiter");
         at(5, 4, failed ? "Fertig, aber nicht alles lie\xE1 sich einrichten."
-                        : "Die Zusatz-Programme sind eingerichtet.");
+                        : "Die Zusatz-Tools sind eingerichtet.");
         if (in_zusatz)
             at(7, 4, "Sie liegen in \\ZUSATZ; was wozu da ist, steht dort in LIESMICH.TXT.");
         e = find("RMAGIC");

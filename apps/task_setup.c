@@ -30,8 +30,10 @@
  * und an den meisten 386/486 startet keine CD): Setup fragt, ob es von den
  * Disketten oder von der Setup-CD kopieren soll (ask_medium).
  * Zusatz-Programme (6.8, 27.12.2026, Wunsch des Nutzers: Auswahlmenue rund
- * um SETUP): liegt auf der CD \ZUSATZ\ADDONS.EXE, fragt es vor dem
- * Einrichten nach der Auswahl (/PICK) und kopiert am Ende (/COPY). Ist auf
+ * um SETUP): liegt auf der CD \ZUSATZ\ADDONS.EXE, steht auf der Seite
+ * "Setup ist bereit" der Punkt "Zusatz-Tools installieren ..." (6.9,
+ * Wunsch des Nutzers, 28.12.2026: Liste nur auf Wunsch, ready_menu); er
+ * ruft die Auswahl (/PICK), kopiert wird am Ende (/COPY). Ist auf
  * der Platte schon ein AT-DOS, kommt vorher ein Menue: einrichten, nur
  * Zusatz-Programme, neu starten (cd_menu).
  * SETUP /HW laeuft auf dem eingerichteten System (nach einem Kartentausch):
@@ -160,7 +162,8 @@ static unsigned key(void)
 }
 
 /* Auswahl der Zusatz-Programme (task_addons.c) nach Abbruch weg */
-static int addons;                      /* 1 = etwas ausgewaehlt        */
+static int addons;                      /* 1 = ausgewaehlt, 2 = nur das
+                                           vorhandene ReelMagic auffrischen */
 static int part_done;                   /* 1 = Kopieren laeuft noch      */
 static void leave(void)
 {
@@ -335,6 +338,12 @@ static unsigned run(const char *name, const char *a)
     return 0;
 }
 
+static int has_addons(void)             /* nur die Setup-CD hat sie     */
+{
+    mk(path, src, "ZUSATZ\\ADDONS.EXE");
+    return on_cd && exists(path);
+}
+
 /* \ZUSATZ\ADDONS.EXE der CD mit Argumenten; -> ERRORLEVEL, 0xFFFF = fehlt */
 static unsigned run_addons(const char *a)
 {
@@ -374,12 +383,11 @@ static void cd_menu(void)
 {
     static const char *const m_txt[3] = {
         "AT-DOS einrichten oder aktualisieren",
-        "Nur Zusatz-Programme einrichten",
+        "Nur Zusatz-Tools installieren ...",
         "Computer neu starten"
     };
     unsigned d, i, k, sel = 0;
-    mk(path, src, "ZUSATZ\\ADDONS.EXE");
-    if (!on_cd || !exists(path))
+    if (!has_addons())
         return;
     for (d = 2; d < 26; d++) {
         mk(path, d, "ATDOS.SYS");
@@ -411,6 +419,38 @@ static void cd_menu(void)
         }
         sel = run_addons("") ? 1 : 2;   /* danach meist Neustart        */
     }
+}
+
+/* "Setup ist bereit": von der Setup-CD aus zwei Punkte, vorgewaehlt ist
+   das Einrichten - die Zusatz-Tools sieht nur, wer sie aufruft.
+   1 = einrichten, 0 = Auswahl war offen, Seite neu zeichnen */
+static int ready_menu(void)
+{
+    unsigned k, sel = 0;
+    if (!has_addons()) {
+        wait_enter();
+        return 1;
+    }
+    for (;;) {
+        VioWrtStrAtt(19, 6, "AT-DOS einrichten", sel ? A_BG : A_BAR);
+        VioWrtStrAtt(20, 6, "Zusatz-Tools installieren ...", sel ? A_BAR : A_BG);
+        k = key();
+        if (k == K_F3)
+            leave();
+        if (k == K_UP)
+            sel = 0;
+        if (k == K_DOWN)
+            sel = 1;
+        if (k == 13)
+            break;
+    }
+    if (!sel)
+        return 1;
+    k = addons_for(" /PICK /NEED=", update ? 1024 : kb_all + 64);
+    if (k == 3)                         /* F3 dort                      */
+        leave();
+    addons = k == 0;
+    return 0;
 }
 
 /* MBR ohne Startcode (21.12.2026, Entscheidung des Nutzers: mit
@@ -2621,38 +2661,40 @@ void main(void)
             ;
         leave();
     }
-    k = addons_for(" /PICK /NEED=", update ? 1024 : kb_all + 64);
-    if (k == 3)                         /* F3 dort                      */
-        leave();
-    addons = k == 0;
-    screen("EINGABE=Einrichten  F3=Setup beenden");
-    at(5, 4, "Setup ist bereit:");
-    mk(path, dst, "");
-    path[2] = 0;
-    at(7, 6, "Ziellaufwerk:");
-    at(7, 21, path);
-    at(7, 24, "(");
-    at(7, 25, fi.fsname);
-    at(7, 25 + slen(fi.fsname), ",");
-    at(7, 27 + slen(fi.fsname), ns(fr >> 10));
-    at(7, 27 + slen(fi.fsname) + slen(nb), " MB frei)");
-    at(8, 6, update ? "Vorhandenes AT-DOS wird aktualisiert: in CONFIG.SYS bleibt alles"
-                    : "AT-DOS wird neu eingerichtet.");
-    if (update)
-        at(9, 6, "Eigene, nur die Treiber werden neu (alte Fassung CONFIG.BAK).");
-    at(11, 4, "CONFIG.SYS bekommt nur die Treiber, die ein Ger\x84t gefunden haben");
-    at(12, 4, "(alle mit Erkl\x84rung in \\DOS\\CONFIG.TXT). Erkannt:");
-    show_list(13);
-    if (bad_note[0]) {
-        at(21, 4, "Beim letzten Lauf hing");
-        at(21, 27, bad_note);
-        at(21, 28 + slen(bad_note), "- diesmal ausgelassen.");
-    }
-    if (want_hpfs)                      /* Auswahl: danach umwandeln    */
-        at(17, 4, "Danach wandelt Setup das Laufwerk in HPFS um (CONVERT).");
-    if (addons)
-        at(18, 4, "Dazu kommen die ausgew\x84hlten Zusatz-Programme.");
-    wait_enter();
+    /* ReelMagic auf der Platte: der Treiber muss zum neuen Kernel passen */
+    if (update && has_addons())
+        addons = addons_for(" /KEEP", 0) ? 0 : 2;
+    do {
+        screen(has_addons() ? "EINGABE=Weiter  F3=Setup beenden"
+                            : "EINGABE=Einrichten  F3=Setup beenden");
+        at(5, 4, "Setup ist bereit:");
+        mk(path, dst, "");
+        path[2] = 0;
+        at(7, 6, "Ziellaufwerk:");
+        at(7, 21, path);
+        at(7, 24, "(");
+        at(7, 25, fi.fsname);
+        at(7, 25 + slen(fi.fsname), ",");
+        at(7, 27 + slen(fi.fsname), ns(fr >> 10));
+        at(7, 27 + slen(fi.fsname) + slen(nb), " MB frei)");
+        at(8, 6, update ? "Vorhandenes AT-DOS wird aktualisiert: in CONFIG.SYS bleibt alles"
+                        : "AT-DOS wird neu eingerichtet.");
+        if (update)
+            at(9, 6, "Eigene, nur die Treiber werden neu (alte Fassung CONFIG.BAK).");
+        at(11, 4, "CONFIG.SYS bekommt nur die Treiber, die ein Ger\x84t gefunden haben");
+        at(12, 4, "(alle mit Erkl\x84rung in \\DOS\\CONFIG.TXT). Erkannt:");
+        show_list(13);
+        if (bad_note[0]) {
+            at(21, 4, "Beim letzten Lauf hing");
+            at(21, 27, bad_note);
+            at(21, 28 + slen(bad_note), "- diesmal ausgelassen.");
+        }
+        if (want_hpfs)                  /* Auswahl: danach umwandeln    */
+            at(17, 4, "Danach wandelt Setup das Laufwerk in HPFS um (CONVERT).");
+        if (addons)
+            at(18, 4, addons == 2 ? "ReelMagic ist schon da und wird mit aktualisiert."
+                                  : "Dazu kommen die ausgew\x84hlten Zusatz-Tools.");
+    } while (!ready_menu());
     mbr_check();
 
     quit_rc = 1;
@@ -2699,7 +2741,7 @@ void main(void)
     if (addons) {                       /* nach der letzten CONFIG.SYS  */
         addons = 0;
         if (addons_for(" /COPY", 0))
-            msg("Nicht alle Zusatz-Programme lie\xE1" "en sich einrichten.");
+            msg("Nicht alle Zusatz-Tools lie\xE1" "en sich einrichten.");
     }
     if (want_hpfs) {                    /* CONVERT vom Ziel aus: Werkzeuge */
         static char cv[FAPI_ARGLEN];    /* und CONFIG.SYS des Ziels     */
