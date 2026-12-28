@@ -986,6 +986,11 @@ static void summary(void)
         sm(P_MOU, 0, "keine Maus");
     else {
         if (*p || usb_hid(2)) {
+            /* kurz, sonst schneidet das Feld " Tasten" ab: "COM1" */
+            if (*p && p[slen(p) - 1] == 'h')
+                p = "Busmaus\0\0";
+            else if (slen(p) > 4)
+                p += slen(p) - 4;
             sm(P_MOU, 0, *p ? p : "USB");
             sm(P_MOU, 0, ", ");
         }
