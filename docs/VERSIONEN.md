@@ -1614,7 +1614,11 @@ Neu in 5.8:
     4.0 (Task-Handles sind Selektoren, `_lread` über 64 KB, Programme neben
     dem Aufrufer), Westwood Monopoly (Zeitgeber über 65 s, FD_READ, DIB-
     Abschnitte nur in den gezeichneten Zeilen) und Visual C++ 1.5 (Plätze hart
-    beendeter Programme, Pfade mit `/`).
+    beendeter Programme, Pfade mit `/`). Delphi 1.0: Startcode fest
+    eingebundener DLLs läuft in der neuen Task, Menüs per Tastatur (F10 und
+    Alt beim Loslassen), Listenfelder und kleine Fenster, Dialogtexte als
+    Nummer, DDEML (Absturz beim Schließen, CONVINFO), TOOLHELP, 64 statt 16
+    Listen. Der Debugger von Delphi fehlt (neue Funktion).
   - *Kommandozeile:* `%NAME%` an der Eingabezeile, kopierte Pipes bleiben
     offen, bis das letzte Handle schließt. SFTP und SCP melden beim Holen
     einen Schreibfehler.
@@ -1623,7 +1627,9 @@ Neu in 5.8:
     Win16-Testreihe (16 Farben, 16 MB) in allen Protokollen gleich mit dem
     Stand vorher. 86Box mr286 mit 16 und 4 MB, 256 Farben: Oberfläche,
     Programm-Manager, R_USER, R_CTL und R_DLG gleich mit dem Stand vorher,
-    gleiche Zeiten, bei 16 MB 3 KB weniger frei. Mit den genannten
+    gleiche Zeiten, bei 16 MB 3 KB weniger frei. Die Prüfprogramme der 6.8
+    (QEMU, 16 Farben, Sollwerte aus Windows 3.11) weichen nur noch in 276
+    statt 476 Werten ab, fast alle in R_GDI (Funktionen der 6.8). Mit den genannten
     Fremdprogrammen auf 5.x nicht nachgestellt, die Funde stammen von `main`.
 - **Fehlerbehebungen aus der 6.8** (27.12.2026, Entscheidung des Nutzers:
   nur Fehler, keine neuen Funktionen; Merkliste bis (292), main bis

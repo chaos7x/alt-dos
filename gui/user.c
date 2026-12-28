@@ -191,11 +191,16 @@ static void nc_calc(struct wnd FAR *w, RECT FAR *r)
         r->top += CAPH;
     if (w->menu && !(w->style & WS_CHILD))
         r->top += MENUH;
-    if (w->style & WS_VSCROLL)
+    /* zu klein fuer den Rahmen (R_MSG USER.Klein): Windows laesst die
+       Breite negativ werden, nur die Hoehe nicht. Delphi 1.0 legt die Liste
+       im Objektinspektor mit 0 x 0 an und teilt danach die Spalten */
+    if ((w->style & WS_VSCROLL) && r->right > r->left)
         r->right -= SBW;
-    if (w->style & WS_HSCROLL)
+    if ((w->style & WS_HSCROLL) && r->bottom - r->top > SBW)
         r->bottom -= SBW;
-    if (r->right < r->left) r->right = r->left;
+    if (r->right < r->left && ((w->style & WS_THICKFRAME) ||
+        gui_code(SELOF((void FAR *)w->proc))))
+        r->right = r->left;                     /* eigene Fenster: wie bisher */
     if (r->bottom < r->top) r->bottom = r->top;
 }
 /* Arbeitsbereich neu: Fenster mit eigener Prozedur des Programms fragen
@@ -203,13 +208,16 @@ static void nc_calc(struct wnd FAR *w, RECT FAR *r)
    fensters), DefWindowProc rechnet nach dem Stil. PowerPoint 4 nimmt den
    Rahmen seiner angedockten Symbolleisten so weg - ohne die Frage
    schrumpften Leiste und Halter gegenseitig, bis der Stapel ueberlief */
+static BYTE cc_scr;                     /* beim Anlegen: Bildkoordinaten */
 static void calc_client(struct wnd FAR *w)
 {
     HWND h = HW(w - ww);
     struct wnd FAR *p;
+    BYTE scr = cc_scr;
     short ox, oy;
     RECT ncq;                           /* auf dem Stapel wie Windows    */
     win_gen++;
+    cc_scr = 0;
     /* eigene Prozedur der GUI, oder aus der Hauptschleife (Ziehen mit der
        Maus, cur_task < 0): dort stellte send_msg die Frage nur in die
        Warteschlange und lieferte 0 - der Arbeitsbereich blieb das ganze
@@ -221,7 +229,7 @@ static void calc_client(struct wnd FAR *w)
         nc_calc(w, &w->cr);
         return;
     }
-    p = (w->style & WS_CHILD) ? wptr(w->parent) : 0;
+    p = (w->style & WS_CHILD) && !scr ? wptr(w->parent) : 0;
     ox = p ? p->cr.left : 0;
     oy = p ? p->cr.top : 0;
     ncq = w->wr;
@@ -1806,26 +1814,6 @@ BOOL post_msg(HWND h, WORD m, WORD wp, DWORD lp)
     return 1;
 }
 
-/* Nachricht an eine Task ohne Fenster (hwnd 0), wie PostAppMessage */
-BOOL API PostAppMessage(WORD task, WORD m, WORD wp, DWORD lp)
-{
-    struct wtask *k;
-    task = th_in(task);
-    if (!task || task > NWT || !wt[task - 1].used)
-        return 0;
-    k = &wt[task - 1];
-    if ((WORD)(k->qt + 1) % NQ == k->qh)
-        return 0;
-    TQ(k)[k->qt].hwnd = 0;
-    TQ(k)[k->qt].message = m;
-    TQ(k)[k->qt].wParam = wp;
-    TQ(k)[k->qt].lParam = lp;
-    TQ(k)[k->qt].time = ticks() * 10;
-    TQ(k)[k->qt].pt = mpos;
-    k->qt = (k->qt + 1) % NQ;
-    return 1;
-}
-
 /* Zeitgeber */
 struct utimer __far utm[NTIM];          /* Set-/KillTimer in user2.c      */
 short tm_hi;                            /* hoechster belegter Platz + 1    */
@@ -2153,6 +2141,7 @@ BOOL user_get_msg(MSG FAR *m, HWND filt, WORD lo, WORD hi, int remove, int wait)
         k->burst = 0;
         task_yield_to_main();
     }
+    remove &= 1;
     for (;;) {
         mm_task(t);
         /* PeekMessage mit Filter (Maus-/Tastenabfrage waehrend der Arbeit):
@@ -3255,7 +3244,11 @@ static void key_event(WORD k)
     if (sh & KBDSHIFT_CTRL) lp |= 0x04000000UL;
     if (sh & KBDSHIFT_ALT) lp |= 0x20000000UL;      /* wie Windows       */
     if (ext) lp |= 0x01000000UL;
+    if (k == KEY_ALT)
+        vk = 0x12;
     keystate[vk] = 0x80;
+    if (vk == 0x12)
+        sh |= KBDSHIFT_ALT;             /* Alt allein: Menue             */
     post_msg(h, (sh & KBDSHIFT_ALT) || vk == 0x79 ? WM_SYSKEYDOWN : WM_KEYDOWN, vk, lp);
     if ((sh & KBDSHIFT_ALT) && ch <= ' ' && scn >= 0x10 && scn <= 0x32)
         ch = scn == 0x1A ? 0xFC : scn == 0x27 ? 0xF6 : scn == 0x28 ? 0xE4  /* ue oe ae */
@@ -3327,6 +3320,14 @@ void rg_keybd(void)
         keystate[vk] = 0x80;
     if (!h)
         return;
+    if (vk >= 'A' && vk <= 'Z')
+        ch = keystate[0x10] & 0x80 ? vk : vk + 32;
+    else if ((vk >= '0' && vk <= '9') || vk == ' ' || vk == 8 || vk == 9 ||
+             vk == 13 || vk == 27)
+        ch = vk;
+    if (!up && vk != 0x10 && vk != 0x11 && vk != 0x12 &&
+        menu_input_key(ch | (WORD)scn << 8))
+        return;                         /* Menue offen (R_MSG MenuBuchstabe) */
     if ((keystate[0x12] & 0x80) && vk != 0x12)
         lp |= 0x20000000UL;             /* Alt gedrueckt                 */
     m = keystate[0x12] & 0x80 ? (up ? 0x0105 : WM_SYSKEYDOWN)
@@ -3342,11 +3343,6 @@ void rg_keybd(void)
     }
     if (up || (keystate[0x12] & 0x80))
         return;
-    if (vk >= 'A' && vk <= 'Z')
-        ch = keystate[0x10] & 0x80 ? vk : vk + 32;
-    else if ((vk >= '0' && vk <= '9') || vk == ' ' || vk == 8 || vk == 9 ||
-             vk == 13 || vk == 27)
-        ch = vk;
     if (keystate[0x11] & 0x80) {
         if (vk >= 'A' && vk <= 'Z')
             ch = vk - 'A' + 1;          /* Strg+Buchstabe                */
@@ -3686,9 +3682,12 @@ static short find_class(LPCSTR nm, WORD hinst)
        Task - Delphi gibt mehrzeiligen Eingabefeldern (TMemo) einen eigenen
        GlobalAlloc-Block als Datensegment und reicht ihn CreateWindowEx als
        hInstance; die Klasse TMemo hat es mit HInstance angelegt (Setup von
-       PM16) */
-    if (hinst && cur_task >= 0 && mod_of_inst(hinst) < 0 && !px_is_inst(hinst))
-        hinst = wt[cur_task].hinst;
+       PM16). Steckt TMemo in einer DLL (Formular in der Entwicklungs-
+       umgebung), gehoert der Block ihr und damit auch die Klasse */
+    if (hinst && cur_task >= 0 && mod_of_inst(hinst) < 0 && !px_is_inst(hinst)) {
+        WORD o = own_mod(hinst);
+        hinst = o ? o : wt[cur_task].hinst;
+    }
     /* wie Windows 3.1 (R_USER "Class2", zweites Modul R_CLS2): erst die
        lokalen Klassen des eigenen Moduls, dann globale (CS_GLOBALCLASS)
        und die Systemklassen. Lokale Klassen anderer Module findet man
@@ -3874,6 +3873,7 @@ static HWND cw_body(struct crs FAR *cs, DWORD ex, LPCSTR cname, LPCSTR title,
     }
     if ((w = wptr(h)) == 0)
         return 0;
+    cc_scr = 1;                                 /* gemessen: USER.Klein   */
     calc_client(w);
     if ((w = wptr(h)) == 0)
         return 0;
@@ -4903,6 +4903,8 @@ DWORD API SetTextColor(HDC h, DWORD c);
 HGDIOBJ API GetStockObject(short i);
 WORD API WinExec(LPCSTR cmd, WORD show);
 static void vis_sync(struct wnd FAR *w);
+HGDIOBJ API GetStockObject(short i);
+void def_key(HWND h, WORD m, WORD wp, DWORD lp);        /* user2.c      */
 LONG API DefWindowProc(HWND h, WORD m, WORD wp, DWORD lp)
 {
     struct wnd FAR *w = wptr(h);
@@ -4966,6 +4968,8 @@ LONG API DefWindowProc(HWND h, WORD m, WORD wp, DWORD lp)
             return 0;                           /* (win16test window.c)  */
         if (hook_cbt(8, wp, lp))                /* HCBT_SYSCOMMAND       */
             return 0;
+        if ((wp & 0xFFF0) == SC_KEYMENU && (w = top_of(w)) != 0)
+            h = HW(w - ww);             /* Kind: Menue des Hauptfensters */
         if ((wp & 0xFFF0) == SC_MOVE || (wp & 0xFFF0) == SC_SIZE)
             kbd_track(h, (wp & 0xFFF0) == SC_SIZE);
         else if ((wp & 0xFFF0) == SC_CLOSE)
@@ -5006,12 +5010,9 @@ LONG API DefWindowProc(HWND h, WORD m, WORD wp, DWORD lp)
                 menu_track(h, k, 1);
         }
         return 0;
-    case WM_SYSCHAR:
-        if (w->style & WS_CHILD)
-            return send_msg(GetParent(h), m, wp, lp);
-        /* auch ohne eigenes Menue (R_MSG "USER.Vb.SysChar"): die Formulare von
-           Visual Basic 4.0 geben es an das Hauptfenster weiter */
-        send_msg(h, WM_SYSCOMMAND, SC_KEYMENU, wp);
+    case WM_SYSCHAR: case WM_KEYDOWN: case WM_KEYUP: case 0x0105:
+    case WM_SYSKEYDOWN:                 /* Menue per Tastatur (user2.c)  */
+        def_key(h, m, wp, lp);
         return 0;
     case WM_ERASEBKGND: {
         struct wcls FAR *c = w->cls ? &cl[w->cls - 1] : 0;
@@ -5041,13 +5042,6 @@ LONG API DefWindowProc(HWND h, WORD m, WORD wp, DWORD lp)
         return fstrlen((LPSTR)lp);
     case WM_GETTEXTLENGTH:
         return fstrlen(w_text(w));
-    case WM_SYSKEYDOWN:
-        if (wp == 0x79) {                       /* F10                  */
-            struct wnd FAR *t = top_of(w);
-            if (t && t->menu)
-                send_msg(HW(t - ww), WM_SYSCOMMAND, SC_KEYMENU, 0);
-        }
-        return 0;
     }
     return 0;
 }

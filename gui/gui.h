@@ -84,6 +84,7 @@ int  px_waiting(int t);
 int  px_ready(int t);
 void px_reap(int t);
 int  px_is(int t);
+int  cls_is(HWND h, LPCSTR s);
 WORD px_icon(int t);
 int  px_is_inst(WORD hinst);
 int  fx_kind(LPCSTR path);
@@ -117,7 +118,7 @@ void  glogfs(LPCSTR s, LPCSTR t);                /* fern: s + t */
 WORD  seg_new(WORD bytes);                       /* DosAllocSeg, 0 = Fehler */
 void  seg_del(WORD sel);
 extern WORD gui_ds;
-WORD win_flags(void);                    /* GetWinFlags/__WINFLAGS (k16x.c) */
+WORD win_flags(void);                    /* GetWinFlags/__WINFLAGS (main.c) */
 extern WORD gcs_lo, gcs_hi;                     /* Codeselektoren der GUI */
 #define gui_code(s) (((s) | 7) >= gcs_lo && ((s) | 7) <= gcs_hi)
 
@@ -203,7 +204,10 @@ void th_set_parent(int t, int p);
 WORD th_parent(int t);
 extern WORD __far tdb_sel[];            /* Selektoren der Task-Tabellen   */
 WORD th_in(WORD h);                     /* HTASK -> Task + 1 (user2.c)     */
+WORD task_nr(WORD h);                   /* wie th_in, 0 = keine laufende  */
 WORD th_out(WORD n);                    /* Task + 1 -> HTASK (thelp.c)    */
+/* wie th_out, auch ohne WIN16.DLL (Multimedia); n = laufende Task + 1 */
+#define th_sel(n) (tdb_sel[(n) - 1] ? tdb_sel[(n) - 1] : (WORD)(n))
 WORD win_task(HWND h);                  /* Fenster -> Task + 1            */
 /* print.c: Drucker (docs/GUI-WIN16.md "Drucken") */
 short prn_caps(HDC h, short i);              /* GetDeviceCaps, 8000h = kein Drucker */
@@ -255,6 +259,7 @@ struct w16mod {
                                    (GlobalLock(hModule), w16_pmdb)     */
     BYTE  ole;                  /* importiert OLE 2 (GetModuleHandle)   */
     WORD  expver;               /* verlangte Windows-Version (NE 3Eh)   */
+    BYTE  nolib;                /* LibEntry steht noch aus (task_libs)  */
 };
 extern struct w16mod FAR *wm;   /* NMOD Plaetze in eigenem Segment */
 int   w16_init(void);
@@ -271,6 +276,7 @@ void  lib_wep(int m);               /* krnl.c: WEP einer DLL rufen          */
 #define OWN_MOD 0x40
 void  own_set(WORD sel, BYTE o);     /* main.c */
 BYTE  own_get(WORD sel);
+WORD  own_mod(WORD h);                         /* Besitzer: Modul (main.c) */
 extern WORD __far ownt_n;            /* so viele Selektoren sind erfasst      */
 void  bm_keepfree(void);            /* gdi.c */
 void  own_free(BYTE o);             /* alle Bloecke von o freigeben         */
@@ -289,6 +295,7 @@ void FAR *w16_entry(int m, WORD ord);
 int w16_const(int m, WORD ord, WORD FAR *val);
 WORD  w16_ord_byname(int m, LPCSTR name);
 extern BYTE w16_lazy;                            /* LOADONCALL an      */
+void  seg_here(WORD s);             /* k16x.c: Codesegment laden, wenn P = 0 */
 int   np_load(WORD sel, WORD ip, WORD cs);    /* #NP (gcrt np_entry) */
 extern BYTE w16_on;                     /* WIN16.DLL ist geladen          */
 int   w16_need(void);                   /* laden, 0 = geht nicht          */

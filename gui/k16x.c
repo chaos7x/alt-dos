@@ -177,9 +177,34 @@ WORD API FreeSelector(WORD s)
         return s;
     return NK_FAILED(fapi_call(NK_FREESEG, s, 0, 0)) ? s : 0;
 }
+/* Codesegment eines Moduls, das noch nicht geladen (LOADONCALL) oder ver-
+   worfen ist (P = 0), vor dem Alias holen: der Alias waere sonst auch
+   P = 0, und np_load kennt ihn nicht. Der Debugger von Delphi 1.0 setzt
+   so gleich beim Start Haltepunkte in Segmente, die noch nicht liefen.
+   Selbstlader (0800h) holen ihre Segmente selbst und rufen dabei hierher */
+void seg_here(WORD s)
+{
+    int m, i;
+    struct w16mod FAR *w;
+    if (lar_k(s) & 0x8000u)
+        return;
+    for (m = 0; m < NMOD; m++) {
+        w = &wm[m];
+        if (!w->used || !w->seg_sel || (w->flags & 0x0800))
+            continue;
+        for (i = 0; i < w->nseg; i++)
+            if ((w->seg[i].sel | 7) == (s | 7) && w->seg[i].fpos &&
+                !(w->seg[i].flags & 1)) {
+                np_load(s, 0, 0);
+                return;
+            }
+    }
+}
 WORD API AllocCStoDSAlias(WORD s)
 {
-    WORD n = fapi_call(NK_SEGCTL, SEG_ALIAS, s, 0);
+    WORD n;
+    seg_here(s);
+    n = fapi_call(NK_SEGCTL, SEG_ALIAS, s, 0);
     return NK_FAILED(n) ? 0 : n;
 }
 WORD API AllocDStoCSAlias(WORD s)
@@ -394,10 +419,10 @@ WORD API GetExePtr(WORD h)
         return h;
     if (IS_HMOD(h) && wm[h - HM1].used)
         return h;
-    if (h && h <= NWT && wt[h - 1].used)        /* Task-Handle            */
-        return wt[h - 1].hmod;
+    if ((m = task_nr(h)) != 0)                  /* Task-Handle            */
+        return wt[m - 1].hmod;
     m = mod_of_inst(h);
-    return m >= 0 ? m + HM1 : 0;
+    return m >= 0 ? m + HM1 : own_mod(h);
 }
 /* erwartete Windows-Version aus dem NE-Kopf (wir lesen ihn nicht nach:
    alle Programme der Zeit bekommen 3.10) */
@@ -448,7 +473,11 @@ WORD API DiagOutput(LPCSTR s) { OutputDebugString(s); return 0; }
 void API DebugFillBuffer(LPSTR b, WORD n) { fmemset(b, 0xF9, n); }
 BOOL API GetWinDebugInfo(LPVOID p, WORD f) { (void)p; (void)f; return 0; }
 BOOL API SetWinDebugInfo(LPVOID p) { (void)p; return 0; }
-void API FarSetOwner(WORD h, WORD owner) { (void)owner; own_set(h, 0); }
+void API FarSetOwner(WORD h, WORD owner)
+{
+    WORD m = GetExePtr(owner);
+    own_set(h, IS_HMOD(m) ? (BYTE)(OWN_MOD + m - HM1) : 0);
+}
 WORD API FarGetOwner(WORD h) { (void)h; return cur_task >= 0 ? wt[cur_task].hmod : 0; }
 
 /* GetCodeInfo(lpProc, SEGINFO): Lage eines Codesegments */

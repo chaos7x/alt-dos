@@ -1147,11 +1147,13 @@ DWORD API SetWindowsHookEx(short id, DWORD proc, WORD hinst, WORD task)
 {
     short i;
     (void)hinst;
+    if (task && !(task = task_nr(task)))
+        return 0;
     for (i = 0; i < NHK && hk[i].h; i++)
         ;
     if (i < NHK && proc) {
         hk[i].id = id;
-        hk[i].task = th_in(task);
+        hk[i].task = task;
         hk[i].own = (WORD)(cur_task + 1);
         hk[i].proc = proc;
         hk[i].h = ++hk_seq;

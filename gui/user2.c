@@ -23,6 +23,17 @@ WORD th_in(WORD h)
             return i + 1;
     return 0xFFFF;
 }
+short API GetClassName(HWND h, LPSTR s, short n);
+int cls_is(HWND h, LPCSTR s)
+{
+    char c[16];
+    return GetClassName(h, c, sizeof(c)) && !fstricmp(c, s);
+}
+WORD task_nr(WORD h)                    /* nur eine laufende Task, sonst 0 */
+{
+    h = th_in(h);
+    return h && h <= NWT && wt[h - 1].used ? h : 0;
+}
 
 /* Task + 1 zum Fenster; GetWindowTask selbst: thelp.c */
 WORD win_task(HWND h)
@@ -1520,6 +1531,55 @@ BOOL API EnumWindows(void FAR *f, DWORD lp)
             break;
     return 1;
 }
+/* DefWindowProc: Menue per Tastatur wie Windows 3.1 (R_MSG Taste.*):
+   Alt+Zeichen wird WM_SYSCOMMAND/SC_KEYMENU, auch ohne eigenes Menue - der
+   Editor von Delphi 1.0 reicht es an sein Hauptfenster weiter. F10 und Alt
+   allein wirken erst beim Loslassen und am Hauptfenster. */
+void def_key(HWND h, WORD m, WORD wp, DWORD lp)
+{
+    static WORD __far solo;             /* gedrueckt und nichts dazwischen */
+    struct wnd FAR *w = wptr(h);
+    WORD s = solo;
+    solo = 0;
+    if (!w)
+        return;
+    if (m == 0x0106) {                          /* WM_SYSCHAR            */
+        if (!(lp & 0x20000000UL) || !wp || wp == 9 || wp == 27)
+            return;
+        if (wp == ' ' && (w->style & WS_CHILD))
+            send_msg(w->parent, m, wp, lp);
+        else
+            send_msg(h, 0x0112, 0xF100, wp);
+    } else if (m == 0x0104 && (wp == 0x12 || wp == 0x79))
+        solo = wp;
+    else if ((m & 1) && wp == s && s) {         /* WM_KEYUP, WM_SYSKEYUP */
+        while ((w->style & WS_CHILD) && wptr(w->parent)) {
+            h = w->parent;
+            w = wptr(h);
+        }
+        send_msg(h, 0x0112, 0xF100, 0);
+    }
+}
+DWORD mm_ticks(void);                   /* 100 Hz, mmsystem.c             */
+void API GetCursorPos(POINT FAR *p);
+/* Nachricht an eine Task ohne Fenster (hwnd 0), wie PostAppMessage */
+BOOL API PostAppMessage(WORD task, WORD m, WORD wp, DWORD lp)
+{
+    struct wtask *k;
+    if (!(task = task_nr(task)))
+        return 0;
+    k = &wt[task - 1];
+    if ((WORD)(k->qt + 1) % NQ == k->qh)
+        return 0;
+    TQ(k)[k->qt].hwnd = 0;
+    TQ(k)[k->qt].message = m;
+    TQ(k)[k->qt].wParam = wp;
+    TQ(k)[k->qt].lParam = lp;
+    TQ(k)[k->qt].time = mm_ticks() * 10;
+    GetCursorPos(&TQ(k)[k->qt].pt);
+    k->qt = (k->qt + 1) % NQ;
+    return 1;
+}
 BOOL API EnumTaskWindows(WORD task, void FAR *f, DWORD lp)
 {
     short i, n = en_top(en_list);
@@ -1536,8 +1596,11 @@ BOOL API EnumChildWindows(HWND par, void FAR *f, DWORD lp)
     short i, n = 0;
     HWND h, k;
     /* wie Windows samt Enkeln, jedes vor seinen Geschwistern darunter
-       (R_USER "USER.Enum.Child") */
-    for (h = wptr(par) ? sib(par, 0, 1) : 0; h && n < NWMAX; h = k) {
+       (R_USER "USER.Enum.Child"); Desktop: alle Fenster (WinSight) */
+    BOOL ok = wptr(par) || (par && par == desktop);
+    if (par == desktop)
+        par = 0;
+    for (h = ok ? sib(par, 0, 1) : 0; h && n < NWMAX; h = k) {
         en_list[n++] = h;
         if ((k = sib(h, 0, 1)) != 0)
             continue;
@@ -2147,12 +2210,20 @@ short API DrawText(HDC dc, LPCSTR s, short n, LPRECT r, WORD fmt)
         else if (fmt & 8) y = r->bottom - lh;
     }
     do {
-        short len = 0, br = -1, k, ul, w, x, spc = 0;
+        short len = 0, br = -1, k, ul, w, x, spc = 0, amp = 0;
+        BYTE esc = 0;
         if (single)
             len = n;
         else {
             while (len < n && s[len] != '\r' && s[len] != '\n') {
-                if (wrap && len && dt_ext(dc, s, len + 1, tw) > maxw) {
+                /* '&' vor einem Buchstaben ist nicht zu sehen und zaehlt
+                   nicht mit (R_TXT "calc.und*") */
+                if (wrap && s[len] == '&' && !(fmt & 0x800) && !esc) {
+                    amp += LOWORD(GetTextExtent(dc, "&", 1));
+                    esc = 1;
+                } else
+                    esc = 0;
+                if (wrap && len && dt_ext(dc, s, len + 1, tw) - amp > maxw) {
                     if (s[len] == ' ') {        /* passt nicht: naechste */
                         spc = LOWORD(GetTextExtent(dc, " ", 1));
                         break;                  /* Zeile beginnt damit   */

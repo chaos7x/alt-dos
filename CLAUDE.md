@@ -1939,7 +1939,7 @@ gui/main.c; aus 7e0118c7 nur dieser Teil, der Rest ist Win32s); eine mit
 `FAPI_DUP` kopierte Pipe schließt schon mit der ersten Kopie (kernel.c,
 `of_twin`); CMD ersetzt `%NAME%` an der Eingabezeile nicht (`expand` in
 apps/task_cmd.c). Reiner C-Code ohne 386-Befehle, auf 5.x nicht gebaut.
-(297) offen – Funde mit Delphi 1.0 (main a6f9943b, be3174a6, 61e233de,
+(297) erledigt 28.12.2026 (5.8), ohne `TaskSwitch` – Funde mit Delphi 1.0 (main a6f9943b, be3174a6, 61e233de,
 71e5b19c, 72327537; `docs/GUI-WIN16.md` dort „Delphi 1.0“). LibEntry fest
 eingebundener DLLs in der neuen Task (`task_libs`, gui/krnl.c), gerader
 Stapelzeiger und `seg_here`, unbelegte Nummern in `ent_lookup`
@@ -1951,9 +1951,10 @@ Dialogtexte als Nummer und Zusatzdaten (gui/dlg.c), `rs_tab`,
 Besitzer eines Speicherblocks (`own_mod`), DDEML (gui/ddeml.c: Absturz des
 Servers beim Schließen, CONVINFO), Menüs per Tastatur (gui/menu.c), `&` beim
 Umbruch. Der Debugger braucht dazu `TaskSwitch` aus Borland C++ 4.52,
-auf 5.x noch nicht vorhanden (gleich die Fassung ohne `th_halt` nehmen). Mehr Listen (64 statt 16) kosten
-auf 5.x je Liste ein eigenes Segment, erst messen. C-Code ohne
-386-Befehle, auf 5.x nicht gebaut.
+auf 5.x noch nicht vorhanden (gleich die Fassung ohne `th_halt` nehmen). Mehr Listen (64 statt 16)
+sind drin: feste Tabellen +2,6 KB, ein Segment je Liste erst beim Anlegen.
+Offen: der Debugger (`TaskSwitch`, `th_loadseg`, INT 1/3; neue Funktion) und
+R_MSG „USER.MenuLeiste.Tasten“ (Buchstabe in der Leiste nach Pfeil links).
 (298) betrifft 5.x nicht – MSD: Übersicht schneidet bei serieller Maus und Busmaus die
 Tastenzahl ab (main 141a3b8d, apps/task_msd.c). Die Übersicht von 5.x nennt
 nur die Tastenzahl ohne Anschluss, das passt ins Feld (am Quelltext geprüft).
@@ -2003,10 +2004,12 @@ fd1a670, apps/task_cmd.c `line_eof`/`read_line`, 286-tauglich) und ebenso
 COMMAND.COM der DOS-Box (main 2ff03b6, `freedos/COMMAND.COM` samt
 `freedos/patches/freecom-strg-d.patch`). Neue Funktion.
 
-**Fehlerbehebungen aus 6.8 sind bis (292) = main ed91b7df übernommen**
-(27.12.2026). Was darüber „offen“ heißt, sind neue Funktionen oder Tempo
-und kommt nur auf Wort des Nutzers; beim nächsten Durchgang ab main
-ed91b7df weiterlesen.
+**Fehlerbehebungen aus 6.8 sind bis (306) übernommen** (28.12.2026; bis
+(292) = main ed91b7df am 27.12.2026). Was darüber „offen“ heißt, sind neue Funktionen oder Tempo
+und kommt nur auf Wort des Nutzers; beim nächsten Durchgang ab (307)
+weiterlesen. Prüfung: die Prüfprogramme von `main` (`gui/demo`) mit dessen
+Sollwerten auf 5.x laufen lassen; R_KRNL endet dort mit einer
+Schutzverletzung (Selektor 0020h, eine Funktion der 6.8), Meldung bestätigen.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push

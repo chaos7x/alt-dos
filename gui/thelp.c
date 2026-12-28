@@ -39,18 +39,28 @@ struct gentry {
 #define GT_TASK     4
 #define GT_MODULE   6
 
-WORD API GlobalHandleToSel(WORD h) { return h ? (h | 7) : 0; }
+/* Modul-Handle: Selektor der Moduldatenbank, wie unter Windows. Der Debugger
+   von Delphi 1.0 liest dort die Zahl der Segmente (27.12.2026) */
+WORD API GlobalHandleToSel(WORD h)
+{
+    if (IS_HMOD(h) && wm[h - HM1].used)
+        return w16_pmdb(h - HM1);
+    return h ? (h | 7) : 0;
+}
 
-/* Besitzer (Modul) eines Selektors: Segment eines Moduls oder Autodata */
+/* Besitzer (Modul) eines Selektors: Segment eines Moduls oder Autodata.
+   ow_seg: Nummer des Segments (GLOBALENTRY.wData), 0 = keines */
+static WORD __far ow_seg;
 static WORD owner_of(WORD sel, WORD FAR *type)
 {
     short m;
     WORD s;
     *type = GT_DATA;
+    ow_seg = 0;
     for (m = 0; m < NMOD; m++) {
         if (!wm[m].used || !wm[m].seg_sel)
             continue;
-        if ((wm[m].seg_sel | 7) == sel) {
+        if ((wm[m].seg_sel | 7) == sel || (wm[m].pmdb | 7) == sel) {
             *type = GT_MODULE;
             return m + HM1;
         }
@@ -58,11 +68,12 @@ static WORD owner_of(WORD sel, WORD FAR *type)
             if ((wm[m].seg[s].sel | 7) == sel) {
                 *type = s + 1 == wm[m].autodata ? GT_DGROUP :
                         (lar_t(sel) & 0x0800) ? GT_CODE : GT_DATA;
+                ow_seg = s + 1;
                 return m + HM1;
             }
     }
     for (m = 0; m < NWT; m++)
-        if (wt[m].used && (wt[m].psp | 7) == sel) {
+        if (wt[m].used && ((wt[m].psp | 7) == sel || (tdb_sel[m] | 7) == sel)) {
             *type = GT_TASK;
             return wt[m].hmod;
         }
@@ -86,8 +97,8 @@ static BOOL fill(struct gentry FAR *e, WORD sel)
     e->plock = 0;
     e->flags = 0;
     e->heap = 0;
-    e->data = 0;
     e->owner = owner_of(sel, (WORD FAR *)&e->type);
+    e->data = ow_seg;
     if (e->type == GT_DGROUP && *(WORD FAR *)MKFP(sel, 6) &&
         e->bsize > 16)
         e->heap = 1;
@@ -124,7 +135,9 @@ BOOL API GlobalEntryHandle(struct gentry FAR *e, WORD h)
 {
     if (!e || e->size < sizeof(*e) || !h)
         return 0;
-    if (!fill(e, h | 7))
+    if (IS_HMOD(h) && wm[h - HM1].used)         /* Moduldatenbank        */
+        h = w16_pmdb(h - HM1);
+    if (!h || !fill(e, h | 7))
         return 0;
     e->next = (h >> 3) + 1;
     return 1;
@@ -306,11 +319,58 @@ static BOOL tfill(struct tentry FAR *e, WORD t)
 BOOL API TaskFirst(struct tentry FAR *e) { return e && tfill(e, 0); }
 BOOL API TaskNext(struct tentry FAR *e) { return e && tfill(e, e->next); }
 
-/* Stapelablauf gibt es nicht (keine BP-Ketten ueber Tasks) */
+/* Stapelablauf (STACKTRACEENTRY), gemessen unter Windows 3.11 (R_KRNL
+   TOOLHELP.Stapel): die erste Stelle immer, auch ohne Rahmen; danach die
+   BP-Kette aufwaerts bis BP = 0. Bit 0 im gesicherten BP (inc bp) wird nur
+   abgeschnitten, fern gilt, wenn ueber IP ein Codeselektor liegt. wFlags
+   setzt erst StackTraceNext. Fuer eine wartende Task gibt es weiter
+   nichts: ihr Stapel endet im Code der Oberflaeche. */
+struct kette {
+    DWORD size;
+    WORD  task, ss, bp, cs, ip, mod, seg, flags;
+};
+static void sk_cs(struct kette FAR *e, WORD cs, WORD ip)
+{
+    WORD ty;
+    e->cs = cs;
+    e->ip = ip;
+    e->mod = owner_of(cs | 7, (WORD FAR *)&ty);
+    e->seg = ow_seg;
+}
 BOOL API StackTraceFirst(BYTE FAR *e, WORD t) { (void)e; (void)t; return 0; }
-BOOL API StackTraceCSIPFirst(BYTE FAR *e, WORD ss, WORD cs, WORD ip, WORD bp)
-{ (void)e; (void)ss; (void)cs; (void)ip; (void)bp; return 0; }
-BOOL API StackTraceNext(BYTE FAR *e) { (void)e; return 0; }
+BOOL API StackTraceCSIPFirst(struct kette FAR *e, WORD ss, WORD cs, WORD ip, WORD bp)
+{
+    if (!e || e->size < sizeof(*e))
+        return 0;
+    e->task = th_out((WORD)(cur_task + 1));
+    e->ss = ss;
+    e->bp = bp;
+    sk_cs(e, cs, ip);
+    return 1;
+}
+BOOL API StackTraceNext(struct kette FAR *e)
+{
+    WORD FAR *f;
+    WORD lim, bp;
+    if (!e || e->size < sizeof(*e) || !e->bp || !(lar_t(e->ss) & 0x8000))
+        return 0;
+    lim = lsl_(e->ss);
+    if (lim < 5 || e->bp > lim - 5)
+        return 0;
+    f = MKFP(e->ss, e->bp);
+    bp = f[0] & ~1u;
+    if (bp <= e->bp)
+        return 0;
+    if ((lar_t(f[2]) & 0x9800) == 0x9800 && f[1] <= lsl_(f[2])) {
+        e->flags = 0;                           /* FRAME_FAR             */
+        sk_cs(e, f[2], f[1]);
+    } else {
+        e->flags = 1;                           /* FRAME_NEAR            */
+        sk_cs(e, e->cs, f[1]);
+    }
+    e->bp = bp;
+    return 1;
+}
 
 /* SYSHEAPINFO: freier Anteil von USER/GDI */
 BOOL API SystemHeapInfo(BYTE FAR *si)
@@ -454,6 +514,7 @@ WORD th_out(WORD n)
     d[0x1A / 2] = wt[t].hmod ? wm[wt[t].hmod - HM1].expver : 0x30A;
     d[0x1C / 2] = wt[t].hinst;
     d[0x1E / 2] = wt[t].hmod;
+    d[0x20 / 2] = tdb_sel[t];                   /* Schlange = Task        */
     d[0x22 / 2] = tparent[t] && tparent[t] <= NWT ? tdb_sel[tparent[t] - 1] : 0;
     d[0x60 / 2] = wt[t].psp;
     fmemset(d + 0xF2 / 2, 0, 8);

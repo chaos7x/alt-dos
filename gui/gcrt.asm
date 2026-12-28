@@ -19,7 +19,7 @@ segment STACK  stack  class=STACK align=16 use16
 group DGROUP BEGDATA _DATA _BSS STACK
 segment GCRT_TEXT public class=CODE align=1 use16
 
-extern gui_main_, dos_int_, np_load_, gui_xcpt_
+extern gui_main_, dos_int_, np_load_, gui_xcpt_, TASK_LIBS
 
 segment BEGDATA
         dw      0
@@ -82,6 +82,7 @@ tsw_:
 ; tsw nimmt ds, di, si, bp und kehrt per RETF nach tstart zurueck.
 global _tstart
 _tstart:
+        call    far TASK_LIBS           ; DLLs des Programms (krnl.c)
         push    word [_ts_cs]
         push    word [_ts_ip]
         mov     bx, [_ts_bx]

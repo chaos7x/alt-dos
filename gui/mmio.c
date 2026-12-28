@@ -361,7 +361,7 @@ WORD API mmioOpen(LPSTR name, struct minfo FAR *in, DWORD fl)
         m->i.pIOProc = proc;
         m->i.fccIOProc = fcc;
         m->i.dwFlags = fl & ~(MMIO_DIRTY | MMIO_ALLOCBUF);
-        m->i.htask = cur_task + 1;
+        m->i.htask = (cur_task >= 0 ? th_sel(cur_task + 1) : 0);
         m->i.hmmio = HBASE + k;
         if (in) {
             m->i.adwInfo[0] = in->adwInfo[0];
@@ -416,7 +416,7 @@ WORD API mmioOpen(LPSTR name, struct minfo FAR *in, DWORD fl)
             set_buf(m, 0, in && in->cchBuffer > 0 ? in->cchBuffer : 8192);
     }
     m->i.dwFlags = fl & ~(MMIO_DIRTY | MMIO_ALLOCBUF);
-    m->i.htask = cur_task + 1;
+    m->i.htask = (cur_task >= 0 ? th_sel(cur_task + 1) : 0);
     m->i.hmmio = HBASE + k;
     m->used = 1;
     if (in)
