@@ -1469,7 +1469,7 @@ Weiterarbeit der 286-Linie an 5.8 (freigegeben: `5.0` bis `5.7`).
   `SET`, `PATH`, `PROMPT` (`$P $G $N $D $T $V $_ …`), Stapeldateien (`.BAT`
   mit `@`, `ECHO ON/OFF`, `ECHO.`, `REM`, `PAUSE`, `GOTO`, `IF [NOT]
   EXIST/==/ERRORLEVEL` – Programme liefern Rückgabewerte, `IF ERRORLEVEL n`
-  heißt „n oder größer“ wie bei MS-DOS, `CMD /C` reicht den Wert durch –, `CALL`, `SHIFT`, `%0`–`%9`, `%NAME%`), `AUTOEXEC.BAT`
+  heißt „n oder größer“ wie bei MS-DOS, `CMD /C` reicht den Wert durch –, `CALL`, `SHIFT`, `%0`–`%9`, `%NAME%` – seit 28.12.2026 (6.8) wie bei OS/2 und NT auch an der Eingabezeile, Unbekanntes bleibt dort stehen –), `AUTOEXEC.BAT`
   beim Start (`CMD /P`), `CMD /C`; Programme werden wie bei
   COMMAND.COM erst im aktuellen Verzeichnis, dann über `PATH` gesucht
   (`.COM`, `.EXE`, `.CMD`, `.BAT` in dieser Reihenfolge; `.COM` wird als

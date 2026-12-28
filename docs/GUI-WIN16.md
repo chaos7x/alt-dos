@@ -6433,6 +6433,20 @@ läuft in der Box (`docs/DOSBOX.md` „DOSXNT“). **CodeView für Windows
 (CVW.EXE) geht nicht**: Es verlangt den VxD CVW1.386, fremde VxDs lädt
 AT-DOS nicht.
 
+Beispiele (28.12.2026, QEMU): Alle 47 fertigen Programme der CD aus den
+Ordnern der MFC und von OLE 2 starten ohne Absturz. Bedient: OCLIENT mit
+HIERSVR (Objekt einfügen, im Dokument bearbeiten), DISPDEMO mit SPOLY und
+CALCDRIV mit DSPCALC2 (Automatisierung), CATALOG, ENROLL und DYNABIND
+(ODBC, Datensätze blättern), Steuerelemente im VBX-Format. MS Query öffnet
+die Datenquelle, zeigt Tabellen und Datensätze. Setup „Typical“ auf einem
+frischen Abbild: durch, die Programmgruppen stehen im Programm-Manager.
+Keine Fehler von AT-DOS: Die `.REG` der Beispiele nennt die Server ohne
+Pfad (Ordner in den `PATH`), MSQUERY sucht seine Hilfekarten im aktuellen
+Verzeichnis, SPEAKN verlangt Windows für Stifte. Offen, nicht mit Windows
+verglichen: Die Hilfekarte von MS Query ragt bei 640×480 rechts über den
+Rand; einzelne Texte im Setup sind am Ende abgeschnitten (Ersatzschrift
+für MS Sans Serif ist breiter).
+
 Geprüft in QEMU, Win16-Testreihe 0 ungeklärt (16 Farben). Mit 256 Farben
 weichen nur `R_GDI` und ein Bild in `R_MF` ab (Sollwerte für 16 Farben)
 und `R_MSG` um WM_QUERYNEWPALETTE; `R_PAL8` 0 ungeklärt. Kein Fehler von
