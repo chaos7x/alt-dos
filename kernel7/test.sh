@@ -214,6 +214,8 @@ py "Ton: AdLib, 486"                    soundtest.py $T/b -karte=adlib -cpu 486 
 py "Ton: keine Karte"                   soundtest.py $T/b -karte=keine
 py "Klaenge der Oberflaeche, 486, 4 MB" soundui.py $T/b -maus=usb -cpu 486 -m 4 -karte=sb16
 py "Klaenge der Oberflaeche, UEFI"     soundui.py $T/b -maus=tablett -uefi -m 128
+py "Medienwiedergabe, 486, 4 MB"        mediatest.py $T/b -maus=usb -cpu 486 -m 4
+py "Medienwiedergabe, UEFI"             mediatest.py $T/b -maus=tablett -uefi -m 128
 if command -v smbd >/dev/null; then     # Paket samba
 py "Netzlaufwerke, 486, 2 MB, SMB 2.1"  smbtest.py $T/b -kurz -nic=rtl8139 -cpu 486 -m 2 -smb=SMB2_10
 py "Netzlaufwerke, UEFI, verschluesselt" smbtest.py $T/b -kurz -nic=e100 -uefi -m 128 -krypt

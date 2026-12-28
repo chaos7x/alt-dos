@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later WITH eCos-exception-2.0
- * AT-DOS 7.x - FAPI32: Ton (Aud..., Fm..., Midi..., DosBeep) */
+ * AT-DOS 7.x - FAPI32: Ton (Aud..., Fm..., Midi..., DosBeep) und Ton-CDs */
 #include "lib.h"
 
 static int32_t h[3] = { -1, -1, -1 };   /* NKSO_* */
@@ -119,4 +119,83 @@ unsigned MidiWrite(const void *b, unsigned n)
 unsigned DosBeep(unsigned hz, unsigned ms)
 {
     return err(nk4(NK_SOUND, 0, NKS_BEEP, hz, ms));
+}
+
+/* --- Ton-CDs: Antworten so roh wie von den Laufwerken (fapi_abi.h) ------------ */
+
+static void be32(uint8_t *p, uint32_t v)
+{
+    p[0] = (uint8_t)(v >> 24);
+    p[1] = (uint8_t)(v >> 16);
+    p[2] = (uint8_t)(v >> 8);
+    p[3] = (uint8_t)v;
+}
+
+static void give(struct fapi_cdaudio *q, const void *b, uint32_t n)
+{
+    if (n > q->len)
+        n = q->len;
+    memcpy((void *)q->buf, b, n);
+    q->len = (unsigned short)n;
+}
+
+static unsigned toc(unsigned d, struct fapi_cdaudio *q)
+{
+    struct nk_cdtoc t;
+    uint8_t b[804] = { 0 }, *p = b + 4;
+    int32_t r = nk3(NK_CD, 'A' + d, NKCD_TOC, &t);
+    unsigned i, n = t.last - t.first + 1u;
+    if (r)
+        return r == NK_E_DENIED || r == NK_E_NOTFOUND ? FAPI_ERR_DENIED : lib_err(r);
+    for (i = 0; i <= n; i++, p += 8) {
+        p[1] = (uint8_t)(0x10 | (i < n && t.data[i] ? 4 : 0));
+        p[2] = (uint8_t)(i < n ? t.first + i : 0xAA);
+        be32(p + 4, i < n ? t.start[i] : t.end);
+    }
+    n = (unsigned)(p - b) - 2;
+    b[0] = (uint8_t)(n >> 8);
+    b[1] = (uint8_t)n;
+    b[2] = t.first;
+    b[3] = t.last;
+    give(q, b, n + 2);
+    return 0;
+}
+
+unsigned DosCdAudio(unsigned d, unsigned fn, struct fapi_cdaudio *q)
+{
+    static const uint8_t op[] = { NKCD_TOC, NKCD_PLAY, NKCD_PAUSE, NKCD_RESUME, NKCD_STOP,
+                                  NKCD_STATE, NKCD_LOAD };
+    static const uint8_t code[] = { 0x15, 0x11, 0x12, 0x13, 0x14 };
+    struct nk_cdstate s;
+    uint8_t b[16] = { 0 };
+    int32_t r;
+
+    if (d > 25)
+        return FAPI_ERR_DENIED;
+    if (fn > CDA_CLOSE)
+        return FAPI_ERROR;
+    if (fn == CDA_TOC)
+        return toc(d, q);
+    r = fn == CDA_STATUS ? nk3(NK_CD, 'A' + d, NKCD_STATE, &s)
+                         : nk4(NK_CD, 'A' + d, op[fn], q ? q->a : 0, q ? q->b : 0);
+    if (r)
+        return r == NK_E_DENIED || r == NK_E_NOTFOUND ? FAPI_ERR_DENIED : lib_err(r);
+    if (fn == CDA_STATUS) {
+        b[1] = code[s.state];
+        b[3] = 12;
+        b[4] = 1;
+        b[5] = 0x10;
+        b[6] = (uint8_t)s.track;
+        b[7] = 1;
+        be32(b + 8, s.pos);
+        be32(b + 12, s.rel);
+        give(q, b, sizeof b);
+    }
+    return 0;
+}
+
+unsigned DosEject(unsigned d)
+{
+    int32_t r = d > 25 ? NK_E_NOTFOUND : nk3(NK_CD, 'A' + d, NKCD_EJECT, 0);
+    return r == NK_E_NOTFOUND ? FAPI_ERR_DENIED : r == NK_E_BUSY ? FAPI_ERR_INUSE : lib_err(r);
 }

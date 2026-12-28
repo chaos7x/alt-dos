@@ -78,7 +78,8 @@
 #define NK_KEYRATE      57  /* Tastenwiederholung wie Tastaturbefehl F3h (Bit 0-4
                              * Rate, 5-6 Verzoegerung), -1 = nur fragen  bisher */
 #define NK_SOUND        58  /* Handle, NKS_*, zwei Argumente    siehe unten */
-#define NK_NCALLS       59
+#define NK_CD           59  /* Buchstabe, NKCD_*, zwei Argumente 0           */
+#define NK_NCALLS       60
 
 /* NK_CREATE */
 #define NKO_EVENT        0  /* bleibt gesetzt bis NK_RESET */
@@ -477,6 +478,39 @@ struct nk_fmreg {
     uint16_t reg;           /* OPL3 bis 1FFh */
     uint8_t  val, rsv;
 };
+
+/* --- Ton-CDs ----------------------------------------------------------------
+ * NK_CD, ohne CD: NK_E_NOMEDIA, kein CD-Laufwerk: NK_E_DENIED. Stellen in Rahmen zu
+ * 1/75 s, 0 = Anfang des ersten. Die CD spielt neben den Programmen und ueber ihr Ende
+ * hinaus; der Kernel liest sie und mischt sie wie einen Strom (Regler NKSM_CD), oder
+ * das Laufwerk spielt selbst, wenn es anders nicht geht. Zugleich spielt eine. */
+#define NKCD_TOC         0  /* struct nk_cdtoc * */
+#define NKCD_STATE       1  /* struct nk_cdstate * */
+#define NKCD_PLAY        2  /* ab, bis (ausschliesslich); eine andere hoert auf */
+#define NKCD_PAUSE       3
+#define NKCD_RESUME      4
+#define NKCD_STOP        5
+#define NKCD_EJECT       6  /* NK_E_BUSY: Dateien offen */
+#define NKCD_LOAD        7  /* Lade einziehen */
+struct nk_cdtoc {
+    uint8_t  first, last;   /* Spuren, 1 bis 99 */
+    uint16_t rsv;
+    uint32_t end;           /* Ende der letzten */
+    uint32_t start[99];     /* ab first */
+    uint8_t  data[100];     /* 1 = Daten statt Ton */
+};
+struct nk_cdstate {
+    uint32_t state;         /* NKCD_IDLE ... */
+    uint32_t flags;         /* NKCD_DIGITAL */
+    uint32_t track, pos;    /* was zu hoeren ist */
+    uint32_t rel;           /* Rahmen in der Spur */
+};
+#define NKCD_IDLE        0
+#define NKCD_PLAYING     1
+#define NKCD_PAUSED      2
+#define NKCD_DONE        3  /* bis zum Ende gespielt */
+#define NKCD_FAILED      4
+#define NKCD_DIGITAL     1  /* der Kernel spielt, nicht das Laufwerk */
 
 /* --- Anzeige ---------------------------------------------------------------
  * NK_CREATE(NKO_DISPLAY) gibt die Grafikkarte einem Programm, dem

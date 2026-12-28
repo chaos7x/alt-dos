@@ -587,14 +587,16 @@ static void defaults(void)
     def_item(q, "Laufwerk C: pr\x81" "fen", "CHKDSK.EXE C:", "FDISK.EXE", 0);
     def_item(q, "CONFIG.SYS", "NOTEPAD.EXE C:\\CONFIG.SYS", "", 0);
     def_item(q, "Netzwerk", "IPCONFIG.EXE", "", 0);
-    q = def_group("Zubeh\x94r", 250, 210, 420, 180, 0);
+    q = def_group("Zubeh\x94r", 290, 130, 420, 270, 0);
     def_item(q, "Uhr", "CLOCK.EXE", "", 0);
     def_item(q, "Kalender", "CALENDAR.EXE", "", 0);
     def_item(q, "Rechner", "CALC.EXE", "", 0);
-    def_item(q, "Schreibprogramm", "WRITE.EXE", "", 0);
+    def_item(q, "CD-Spieler", "CDPLAYER.EXE", "", 0);
+    def_item(q, "Medienwiedergabe", "MEDIA.EXE", "", 0);       /* breit: nie neben "Schreibprogramm" */
     def_item(q, "Terminal", "TERMINAL.EXE", "", 0);
     def_item(q, "Zeichentabelle", "CHARMAP.EXE", "", 0);
     def_item(q, "Speicher", "MEM.EXE", "", 0);
+    def_item(q, "Schreibprogramm", "WRITE.EXE", "", 0);
     q = def_group("Spiele", 190, 170, 420, 130, 1);
     def_item(q, "Solit\x84r", "SOL.EXE", "", 0);
     q = def_group("Hauptgruppe", 12, 12, 420, 180, 0);
@@ -799,6 +801,11 @@ static void caption(int x, int y, int b, const char *s, int max, uint32_t fg, ui
         }
         if (s[n] && at)
             n = at;
+        else if (s[n]) {                /* ein langes Wort darf etwas ueberstehen */
+            for (i = n; s[i] && s[i] != ' ' && i < 43; i++)
+                w += ui_width[0][(uint8_t)s[i]];
+            n = w <= b + 16 ? i : n;
+        }
         for (i = 0; i < n; i++)
             t[i] = s[i];
         t[n] = 0;

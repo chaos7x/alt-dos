@@ -71,5 +71,6 @@ void usb_start(void);                   /* [T] nach pci_init */
 #define PU_AC97     65536
 #define PU_ES       131072
 #define PU_HDA      262144
+#define PU_CD       524288              /* iso9660.c, cdaudio.c */
 
 #endif

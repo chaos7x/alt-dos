@@ -783,7 +783,7 @@ Platte ein.
   fehlt, und die Startprüfung lässt die Platten in Ruhe.
 - **`FORMAT A:`** legt den Aufbau von MS-DOS an. Die Spuren selbst schreibt es
   nicht neu, ganz unformatierte Disketten gehen also nicht.
-- **Grenzen:** keine Startdisketten (`SYS A:`, `FORMAT A: /S`), keine Ton-CDs,
+- **Grenzen:** keine Startdisketten (`SYS A:`, `FORMAT A: /S`),
   von CDs mit mehreren Sitzungen nur die erste, keine Dateien aus mehreren
   Stücken (über 4 GB), kein DMA für CDs an IDE.
 
@@ -1198,7 +1198,8 @@ als drei Sekunden. Vom Tastendruck bis zum fertigen Bild, 86Box, 1024×768 mit 1
 | Editor: Buchstabe | 0,04 s | 0,02 s |
 | Editor: einfügen | 0,08 s | 0,06 s |
 
-**Grenzen:** keine festen Zuordnungen von Endungen, kein Umbruch im Editor.
+**Grenzen:** Zuordnungen von Endungen stehen fest in `prog/run.c` (`.HLP`, `.WAV`, `.MID`,
+`.RMI`, `.AVI`), kein Umbruch im Editor.
 
 ## Rechner, Solitär, Zeichentabelle, Kalender, Task-Manager
 
@@ -1445,10 +1446,52 @@ Sekunde (4 bis 64 KB). Rechenzeit auf dem 486DX/33 in 86Box, samt Lesen von der 
 „Vorher“ ist die erste Fassung: Sie fragte je Wert nach Format und Adresse, jetzt hat jedes
 Format seine eigene Schleife.
 
-**Grenzen:** keine Aufnahme, kein MIDI-Eingang, keine Wellentabelle der AWE, keine Ton-CDs,
-keine Videos. Musik (`.MID`, `.IMF`) braucht FM oder MPU-401, die PCI-Karten haben hier
+**Grenzen:** keine Aufnahme, kein MIDI-Eingang, keine Wellentabelle der AWE. Musik (`.MID`, `.IMF`) braucht FM oder MPU-401, die PCI-Karten haben hier
 beides nicht. Es fehlen Windows Sound System, ESS, Gravis Ultrasound, VIA AC'97 und
 virtio-sound. Nach Esc spielt die Karte bis zu 160 ms weiter.
+
+## Audio-CDs und Medienwiedergabe
+
+Auftrag des Nutzers, 28.12.2026. `CDPLAYER`, `MEDIA`, `CDPLAY` und `EJECT` sind die Programme
+der 6.x (`docs/MULTIMEDIA.md`), im Programm-Manager stehen die ersten beiden unter „Zubehör“.
+Ein Doppelklick im Datei-Manager auf `.WAV`, `.MID`, `.RMI` oder `.AVI` öffnet `MEDIA`.
+
+**Audio-CDs** (`kernel7/cdaudio.c`):
+
+- Der Kernel liest die Musik von der CD (`READ CD`) und gibt sie in den Mischer. Ein Kabel vom
+  Laufwerk zur Soundkarte braucht es nicht, und Klänge anderer Programme laufen daneben. Kann
+  das Laufwerk das nicht oder fehlt die Soundkarte, spielt es selbst (`PLAY AUDIO MSF`).
+- Die CD spielt weiter, wenn das Programm endet, wie in der 6.x.
+- Die CD ist auch ein Laufwerk: Jede Spur steht dort als `SpurNN.WAV` und lässt sich kopieren
+  oder abspielen.
+- Native API: `NK_CD` (Inhalt, Zustand, Spielen, Pause, Auswurf), neutral und noch nicht
+  festgeschrieben. FAPI32: `DosCdAudio` wie in der 6.x.
+
+**MCI** (`kernel7/gui/mci.c`): `GuiMciSend` versteht die Textbefehle für `waveaudio`,
+`sequencer`, `cdaudio` und `avivideo`. Alles läuft im Programm selbst, je Art ein Gerät.
+
+- **Klänge und MIDI** spielt ein Thread. Die Datei wird stückweise gelesen, ihre Länge kostet
+  also keinen Speicher. MIDI geht an MPU-401, sonst an FM mit den Instrumenten von `PLAY`
+  (`apps/oplvoice.h`, aus `apps/midiplay.h` herausgelöst; beide Linien benutzen es).
+- **Videos** (`gui/avi.c`): die Dekoder der 6.x (`gui/vdec.c`: RLE, Video 1, Cinepak) und
+  unverdichtete Bilder mit 8 und 24 Bit. Der gespielte Ton ist die Uhr; ist der Rechner zu
+  langsam, fallen Bilder aus. Gezeichnet werden nur geänderte Zeilen. Gemerkt wird das Bild in
+  der Größe des Videos, gestreckt erst beim Zeichnen: Vollbild geht so auch mit 4 MB.
+
+**Kosten:** Speicher von `MEDIA` 116 KB für Daten, mit einem Video von 160×120 264 KB, dazu
+der Code. Rechenzeit auf dem 486DX/33 in 86Box (SB16, Millennium):
+
+| | Rechenzeit |
+|---|---|
+| Audio-CD, digital | 10 % |
+| Video 160×120, 15 Bilder je Sekunde, Cinepak mit Ton | 48 % (erste Fassung: 98 %) |
+
+Die erste Fassung verglich das Bild bei jedem Takt des Zeitgebers, auch wenn kein neues da war,
+und Byte für Byte; außerdem kam der Zeitgeber des Bedienfensters nicht mehr dran. Jetzt nimmt
+die Bibliothek immer den Zeitgeber, der am längsten wartet.
+
+**Grenzen:** keine Aufnahme, kein `notify`, keine Fensterbefehle (`window`, `put`) in MCI, eine
+Video-Datei höchstens 2 GB. MIDI braucht eine Sound Blaster, AdLib oder MPU-401.
 
 ## Fenster für Programme der FAPI32
 
@@ -2044,9 +2087,21 @@ gefunden: Eine Taste, die man während des Einfügens drückte, geriet mitten in
 oder ging verloren. Nicht geprüft: Gruppendateien aus einem echten Windows 3.x (die
 Prüfung erzeugt ihre eigenen), echte Hardware.
 
+Audio-CDs und Medienwiedergabe (28.12.2026): `kernel7/mediatest.py` spielt in QEMU einen Klang,
+drei verdichtete Videos und ein unverdichtetes, dazu MIDI über FM. Geprüft werden Tonhöhe und
+Dauer in der Aufnahme, das Bild im Fenster gegen das, was `tools/mkavi.py` hineingetan hat,
+Pause, Stopp, Vollbild und Fehlermeldungen; auf einem 486 mit 4 MB und unter UEFI. Dabei
+gefunden: Mit 4 MB endete `MEDIA` beim Vollbild, weil es drei MB für das gestreckte Bild
+wollte. QEMU kennt keine Audio-CDs, deshalb 86Box: 486DX/33 mit SB16 und Pentium II mit ES1371,
+CD mit drei Spuren ohne Lücke und mit richtigen Tönen auf beiden Seiten, `CDPLAYER`, `CDPLAY`,
+`SPUR03.WAV` Byte für Byte gleich. Nicht geprüft: CD-Laufwerke an SCSI mit Audio-CD, MPU-401
+mit Klangerzeuger, echte Hardware. Ganze Reihe `test.sh`: 134 von 136 gut; in den beiden
+anderen war im Programm-Manager der Titel „Zubehör“ verdeckt, danach beide wiederholt und gut.
+Die 6.x aus denselben Quellen: `PLAY` spielt in QEMU dieselben Töne wie vorher.
+
 ## Nächste Schritte (Vorschlag)
 
-1. Weitere Programme der Oberfläche der 6.x (SYSINFO, Medienwiedergabe). Drucker an
+1. Weitere Programme der Oberfläche der 6.x (SYSINFO). Drucker an
    USB (`USBPRINT`) und im Netz (Port 9100, LPR) nach der 6.9.
 2. Weitere Grafikkarten; Sektoren zu 4 KB.
 3. CFDISK, für Platten, die andere Systeme mit GPT angelegt haben.

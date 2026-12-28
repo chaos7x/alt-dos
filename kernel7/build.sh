@@ -73,6 +73,8 @@ sym printman fenster CPDRUCK
 sym winhelp fenster WINHELP
 sym ctldesk fenster CPDESK CPSCHR
 sym atsaver fenster CPDESK
+sym cdplayer fenster CDPLAYER
+sym media fenster MEDIA
 sym mem text SYSINFO
 sym ipconfig text CPNETZ
 sym fdisk text DISKMAN
@@ -103,7 +105,7 @@ fapi() {                                        # Name, Schalter, Quellen
 }
 # Fenster der FAPI32 (gui/): dieselbe Schnittstelle wie apps/atgui.h
 L=
-for f in base core print draw bitmap menu ctl list mdi dlg misc sound setting filedlg font fontdlg help helpreq helpsrv; do
+for f in base core print draw bitmap menu ctl list mdi dlg misc pcm sound midi avi mci setting filedlg font fontdlg help helpreq helpsrv; do
     ${P}gcc $FF -include fapi32.h -Ifapi -Iprog -Igui -c gui/$f.c -o $B/fapi/gui_$f.o
     L="$L $B/fapi/gui_$f.o"
 done
@@ -128,6 +130,9 @@ done
 # Hinting der TrueType-Schriften: derselbe Text wie in der 6.x
 ${P}gcc $FF -include fapi32.h -Ifapi -Iprog -Igui -funsigned-char -Wno-all -Wno-extra -c ../gui/ttint.c -o $B/fapi/gui_ttint.o
 L="$L $B/fapi/gui_ttint.o"
+# Bilddekoder fuer Videos, ebenso
+${P}gcc $FF -Igui -funsigned-char -fno-strict-aliasing -Wno-all -Wno-extra -DFAPI32 -c ../gui/vdec.c -o $B/fapi/gui_vdec.o
+L="$L $B/fapi/gui_vdec.o"
 rm -f $B/libgui32.a
 ${P}ar rcs $B/libgui32.a $L
 fapi hallo "-include fapi32.h" prog/hallo.c
@@ -146,7 +151,7 @@ fapi print "$ALT -Igui -Wl,-u,lib_com_open" ../apps/task_print.c print/render.c 
 # fuehrt nach $B/build
 mkdir -p $B/build/icons $B/inc
 python3 ../tools/mkcards.py $B/build/icons/cards.h
-WINAPPS="calc sol charmap calendar taskmgr write terminal control printman winhelp ctldesk atsaver"
+WINAPPS="calc sol charmap calendar taskmgr write terminal control printman winhelp ctldesk atsaver cdplayer media"
 for t in $WINAPPS; do
     case $t in calc) u=;; *) u="../apps/acc.c ../apps/util.c";; esac
     case $t in winhelp) u="../apps/hlpfile.c ../apps/util.c";; esac
@@ -172,7 +177,7 @@ with open(sys.argv[1] + "/mbrcode.h", "w") as g:        # FDISK und SETUP
         print(f"static const unsigned char {name}[{n}] = {{ {', '.join(map(str, d))} }};", file=g)
 PYEOF
 # Werkzeuge der 6.x, unveraendert neu uebersetzt (Platte, \DOS)
-TOOLS="attrib choice deltree edit fc find kill label less mem mixer more move play ps pstree sleep
+TOOLS="attrib cdplay eject choice deltree edit fc find kill label less mem mixer more move play ps pstree sleep
  sort sys taskman top tree xcopy"
 for t in $TOOLS; do
     u=../apps/util.c
@@ -214,7 +219,7 @@ cc7() {                                         # Quellen -> Objekte, Namen in R
     done
 }
 cc7 main selftest testsched cons fb print pmem kmem timer sched wait kobj pipe port vm proc syscall \
-    cache blk fat iso9660 ufs file utf random drivers/kbd drivers/floppy drivers/ide drivers/dma drivers/serial drivers/parport \
+    cache blk fat ufs file utf random drivers/kbd drivers/floppy drivers/ide drivers/dma drivers/serial drivers/parport \
     x86/cpu x86/acpi x86/irq x86/paging x86/user
 O="$O$R"
 grp() { local n=$1; shift; cc7 "$@"; ${P}ld -r $R -o $B/grp_$n.o; O="$O $B/grp_$n.o"; }
@@ -228,6 +233,7 @@ grp aic drivers/aic7xxx
 grp net net/net net/sock net/tcp drivers/vnet drivers/rtl8139 drivers/e100
 grp usb drivers/usb drivers/usbkbd drivers/usbmouse drivers/hidrep drivers/usbstor
 for h in uhci ohci ehci xhci; do grp $h drivers/$h; done
+grp cd iso9660 cdaudio
 grp snd sound
 grp sb drivers/sb
 grp ac97 drivers/ac97

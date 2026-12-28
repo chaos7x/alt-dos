@@ -113,7 +113,11 @@ SECTIONS
     .hda : AT(ADDR(.hda) - KBASE) { *grp_hda.o(.text .text.*) } :text
     .hdad : AT(ADDR(.hdad) - KBASE) { *grp_hda.o(.rodata .rodata.*) } :text
     . = ALIGN(4096);
-    __hda_end = .;
+    __cd_start = .;
+    .cd : AT(ADDR(.cd) - KBASE) { *grp_cd.o(.text .text.*) } :text
+    .cdd : AT(ADDR(.cdd) - KBASE) { *grp_cd.o(.rodata .rodata.*) } :text
+    . = ALIGN(4096);
+    __cd_end = .;
     /* CONFIG.SYS lesen, PCI absuchen: wird frei, sobald der Befehlsinterpreter laeuft */
     __late_start = .;
     .late : AT(ADDR(.late) - KBASE) { *grp_late.o(.text .text.*) } :text

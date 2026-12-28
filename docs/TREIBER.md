@@ -744,7 +744,8 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   los) und danach immer auch der laufende Auftrag (sonst fehlt die erste
   Note – Fehler beim ersten Test); MIDI: Programm/Lautstärke je Kanal aus
   dem Strom mitgelesen (`md_track`, laufender Status), beim Wechsel
-  AR_MIDIRESET + neuer Stand. PLAY: `apps/midiplay.h` – SMF 0/1 (bis 64 KB,
+  AR_MIDIRESET + neuer Stand. PLAY: `apps/midiplay.h` (Instrumente und
+  Stimmen seit 28.12.2026 in `apps/oplvoice.h`, auch für die 7.x) – SMF 0/1 (bis 64 KB,
   32 Spuren, Tempo, SysEx an den MPU), eigene FM-Instrumente (16
   Familien nach GM-Programm/8, 5 Schlagzeugklänge auf Kanal 10), 9/18
   Stimmen, älteste wird abgelöst; IMF (560/700 Hz). Zeit in 10 ms über

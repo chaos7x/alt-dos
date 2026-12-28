@@ -158,6 +158,10 @@ size_t strlen(const char *s)
 int memcmp(const void *a, const void *b, size_t n)
 {
     const uint8_t *p = a, *q = b;
+    for (; n >= 4 && *(const uint32_t *)(const void *)p == *(const uint32_t *)(const void *)q; n -= 4) {
+        p += 4;
+        q += 4;
+    }
     for (; n; n--, p++, q++)
         if (*p != *q)
             return *p - *q;

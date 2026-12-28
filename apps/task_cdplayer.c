@@ -305,6 +305,15 @@ static long mainproc(HWND h, WORD m, WORD wp, DWORD lp)
             GuiSendMessage(h, WM_CLOSE, 0, 0);
             return 0;
         case ID_INFO:
+#ifdef FAPI32               /* je ganz: nls.py sucht den Text am Stueck */
+            GuiMessageBox(h, "CD-Spieler der AT-DOS-Oberfl\xE4" "che\n\n"
+                          "Spielt Audio-CDs im CD-Laufwerk. Der Ton kommt\n"
+                          "\xFC" "ber die Soundkarte (Lautst\xE4rke\n"
+                          "in der Systemsteuerung oder mit MIXER CD).\n\n"
+                          "Doppelklick auf eine Spur spielt sie. Die CD spielt\n"
+                          "weiter, wenn das Programm endet.",
+                          app, MB_OK | MB_ICONINFORMATION);
+#else
             GuiMessageBox(h, "CD-Spieler der AT-DOS-Oberfl\xE4" "che\n\n"
                           "Spielt Audio-CDs im CD-Laufwerk. Der Ton kommt\n"
                           "\xFC" "ber das CD-Kabel in die Soundkarte (Lautst\xE4rke\n"
@@ -312,6 +321,7 @@ static long mainproc(HWND h, WORD m, WORD wp, DWORD lp)
                           "Doppelklick auf eine Spur spielt sie. Die CD spielt\n"
                           "weiter, wenn das Programm endet.",
                           app, MB_OK | MB_ICONINFORMATION);
+#endif
             return 0;
         }
         status();

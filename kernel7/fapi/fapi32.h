@@ -202,6 +202,8 @@ unsigned AudClose(void);
 unsigned AudMixer(unsigned c, unsigned v);      /* v = 0xFFFF: nur fragen */
 unsigned AudInfo(char *b);                      /* 64 Byte */
 unsigned AudCaps(void);
+unsigned DosCdAudio(unsigned d, unsigned fn, struct fapi_cdaudio *q);
+unsigned DosEject(unsigned d);
 unsigned FmOpen(void);
 unsigned FmWrite(const struct fapi_fmreg *r, unsigned n);
 unsigned FmClose(void);
@@ -253,6 +255,8 @@ static inline unsigned fapi32_no(void) { return FAPI_ERR_NOSUPPORT; }
 #define FC_FAPI_NET(fn, p, n)   DosNet(fn, (void *)(p), n)
 #define FC_FAPI_UFS(fn, a, b)   DosUfs(fn, (unsigned)(a), (unsigned)(b))
 #define FC_FAPI_CWAIT(w, f, x)  DosCWait((void *)(w), f)
+#define FC_FAPI_CDAUDIO(d, fn, q)   DosCdAudio(d, fn, (void *)(q))
+#define FC_FAPI_EJECT(d, a, b)  DosEject(d)
 #define FC_FAPI_RANDOM(b, n, x) DosRandom((void *)(b), n)
 #define F2(fn, a, b)        F2_##fn(a, b)
 #define F2_FAPI_SETSIGHANDLER(a, b) DosSetSigHandler(0, 0)

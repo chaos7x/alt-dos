@@ -400,6 +400,15 @@ void blk_tidy(void)
     mutex_unlock(&disk_lock);
 }
 
+void blk_hold(struct blkdev *b, int d)
+{
+    mutex_lock(&disk_lock);
+    b->vols = (uint16_t)(b->vols + d);
+    if (!b->vols && b->release && b->changed && b->kind)
+        b->release(b);
+    mutex_unlock(&disk_lock);
+}
+
 void blk_pending(int d)
 {
     uint32_t f = hal_irq_save();
@@ -685,7 +694,7 @@ static void pci_drivers(int used)
         __scsi_start[], __x54x_start[], __ncr_start[], __aic_start[], __net_start[], __usb_start[],
         __uhci_start[], __ohci_start[], __ehci_start[], __xhci_start[],
         __xhci_end[], __disp_start[],
-        __snd_start[], __sb_start[], __ac97_start[], __es_start[], __hda_start[], __hda_end[];
+        __snd_start[], __sb_start[], __ac97_start[], __es_start[], __hda_start[], __cd_start[], __cd_end[];
     static const struct { int bit; const char *lo, *hi; } grp[] = {
         { PU_AHCI, __ahci_start, __nvme_start },
         { PU_NVME, __nvme_start, __virtio_start },
@@ -705,7 +714,8 @@ static void pci_drivers(int used)
         { PU_SB, __sb_start, __ac97_start },
         { PU_AC97, __ac97_start, __es_start },
         { PU_ES, __es_start, __hda_start },
-        { PU_HDA, __hda_start, __hda_end },
+        { PU_HDA, __hda_start, __cd_start },
+        { PU_CD, __cd_start, __cd_end },
     };
     unsigned i;
     for (i = 0; i < sizeof grp / sizeof *grp; i++)
@@ -734,6 +744,11 @@ void blk_init(void)
         used &= ~(PU_SND | PU_AC97 | PU_ES | PU_HDA);
     if (sb_init(!(used & PU_X54X)))
         used |= PU_SND | PU_SB;
+    for (i = 0; i < nrem; i++)
+        if (rem[i]->kind == BK_CD)
+            used |= PU_CD;
+    if (used & PU_USB)                  /* da kann noch eins kommen */
+        used |= PU_CD;
     pci_drivers(used);
     if (used & PU_USB)
         usb_start();

@@ -1,6 +1,5 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 
-@nur 6
 @thema MEDIA Media Player
 @stichwort Video; AVI files; MIDI files; Playing music
 Media Player plays videos (.AVI), sounds (.WAV), MIDI files (.MID, .RMI) and audio CDs. Videos appear in a window of their own.
@@ -9,13 +8,29 @@ Media Player plays videos (.AVI), sounds (.WAV), MIDI files (.MID, .RMI) and aud
 
 Videos can be in the formats RLE, Video 1 and Cinepak.
 
-If you hear nothing, check the volume in the [[CONTROL|Control Panel]] under “Sound”. If the driver for the sound card is missing, SETUP /HW at the command line looks for it.
+@nur 7
+Double-click such a file in [[WINFILE|File Manager]] to play it. If the computer is too slow for a video, pictures are skipped and the sound goes on.
+
+MIDI files need a Sound Blaster or a MIDI port.
+
+@alle
+If you hear nothing, check the volume in the [[CONTROL|Control Panel]] under “Sound”.
+@nur 6
+If the driver for the sound card is missing, SETUP /HW at the command line looks for it.
+@alle
 
 @thema CDPLAYER CD Player
 @stichwort Audio CD; Music CD
 CD Player lists the tracks of the CD. Double-click a track to play it. The buttons below play, pause, stop, go to the previous or next track and eject the disc.
 
+@nur 6
 The sound comes straight from the drive. If the time runs but you hear nothing, the audio cable between drive and sound card is usually missing.
+@nur 7
+AT-DOS reads the music from the CD and plays it through the sound card, no audio cable is needed. Only drives that cannot do this play it themselves and need a cable to the sound card.
+
+[[WINFILE|File Manager]] shows the tracks as WAV files, and you can copy them to the hard disk.
+
+@nur 6
 
 @thema SOUNDREC Sound Recorder
 @stichwort Recording; Microphone; WAV files

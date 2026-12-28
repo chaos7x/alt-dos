@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later
  * AT-DOS 7.x - gemeinsamer Teil der Platten, die ihre Daten selbst holen
  * (VirtIO, AHCI): Auftraege zerlegen, wiederholen, auf den Interrupt warten.
- * Darauf die CD-Laufwerke, gleich an welchem Anschluss (cdrom.c). */
+ * Darauf die CD-Laufwerke, gleich an welchem Anschluss (dma.c). */
 #ifndef DMA_H
 #define DMA_H
 
@@ -52,5 +52,13 @@ struct cdrom {
 };
 /* m.lock, m.maxsec, m.maxseg und packet gibt der Treiber vor */
 void cd_add(struct cdrom *c, const char *what);
+/* Ein Befehl von anderer Stelle: 0, -1 = keine Antwort, sonst CD_KEY und CD_ASC des
+ * Fehlers. cd_answer: n Byte Antwort (bis 18) nach out */
+#define CD_KEY(r)   ((r) >> 8 & 15)
+#define CD_ASC(r)   ((r) & 255)
+int  cd_cmd(struct cdrom *c, const uint8_t *cdb, const struct dmaseg *s, unsigned ns,
+            uint32_t ms);
+int  cd_answer(struct cdrom *c, const uint8_t *cdb, void *out, uint32_t n);
+int  cd_media(struct blkdev *b);        /* wie blkdev.media */
 
 #endif

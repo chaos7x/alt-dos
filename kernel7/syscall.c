@@ -4,6 +4,7 @@
  * Alles vom Programm ist ungeprueft: Zeiger nur ueber copy_in/copy_out,
  * Handles nur ueber handle_get, Strukturen erst kopieren, dann pruefen. */
 #include "proc.h"
+#include "cd.h"
 #include "fs.h"
 #include "net/net.h"
 
@@ -996,6 +997,13 @@ static int32_t sys_sound(const uint32_t *a)
     return r;
 }
 
+static int32_t sys_cd(const uint32_t *a)
+{
+    uint32_t n = (a[0] | 0x20) - 'a';
+    struct volume *v = n < 26 ? volumes[n] : 0;
+    return !v ? NK_E_NOTFOUND : v->dev->kind != BK_CD ? NK_E_DENIED : cd_ctl(v, a[1], a[2], a[3]);
+}
+
 static int32_t sys_display(const uint32_t *a)
 {
     int32_t r = 0;
@@ -1302,6 +1310,7 @@ static int32_t (*const calls[NK_NCALLS])(const uint32_t *) = {
     [NK_PORT] = sys_port,               [NK_CONNECT] = sys_connect,
     [NK_ACCEPT] = sys_accept,           [NK_SERIAL] = sys_serial,
     [NK_KEYRATE] = sys_keyrate,         [NK_SOUND] = sys_sound,
+    [NK_CD] = sys_cd,
 };
 _Static_assert(NK_NCALLS <= 64, "Filter hat 64 Bit");
 

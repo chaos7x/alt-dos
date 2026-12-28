@@ -227,7 +227,7 @@ static int want(const MSG *m, HWND h, unsigned lo, unsigned hi)
 static int next_msg(MSG *m, HWND h, unsigned lo, unsigned hi, int take_it)
 {
     struct thr *t = me;
-    struct timer *tm;
+    struct timer *tm, *first = 0;
     struct wnd *w;
     uint32_t now;
     unsigned i;
@@ -259,16 +259,19 @@ static int next_msg(MSG *m, HWND h, unsigned lo, unsigned hi, int take_it)
             break;
         }
     now = ms_now();
-    for (tm = timers; tm; tm = tm->next)
-        if ((int32_t)(now - tm->due) >= 0 && (w = W(tm->h)) && w->thr == t) {
+    for (tm = timers; tm; tm = tm->next)        /* wer am laengsten wartet, zuerst */
+        if ((int32_t)(now - tm->due) >= 0 && (!first || (int32_t)(first->due - tm->due) > 0) &&
+            (w = W(tm->h)) && w->thr == t) {
             *m = (MSG){ tm->h, WM_TIMER, tm->id, 0, now, { m_x, m_y } };
-            if (!want(m, h, lo, hi))
-                continue;
-            if (take_it)
-                tm->due = now + tm->ms;
-            return 1;
+            if (want(m, h, lo, hi))
+                first = tm;
         }
-    return 0;
+    if (!first)
+        return 0;
+    *m = (MSG){ first->h, WM_TIMER, first->id, 0, now, { m_x, m_y } };
+    if (take_it)
+        first->due = now + first->ms;
+    return 1;
 }
 static uint32_t timer_left(void)
 {

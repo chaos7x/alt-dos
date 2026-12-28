@@ -122,14 +122,14 @@ static void setup(struct dmadev *d)
 /* Paket schicken, notfalls nach dem Grund eines Fehlers fragen. Laufwerk
  * gesperrt; n Byte Antwort in c->buf */
 static int packet(struct cdrom *c, const uint8_t *cdb, const struct dmaseg *s,
-                  unsigned ns)
+                  unsigned ns, uint32_t ms)
 {
     static const uint8_t ask[12] = { 3, 0, 0, 0, 18 };  /* REQUEST SENSE */
     struct dmaseg a = { hal_v2p(c->buf), 18 };
     int r;
 
     c->sense = 0;
-    r = c->packet(c, cdb, s, ns, 15000);
+    r = c->packet(c, cdb, s, ns, ms);
     if (r == 1 && c->sense) {
         if (c->packet(c, ask, &a, 1, 5000))
             return -1;
@@ -154,10 +154,40 @@ static int cd_go(struct dmadev *d, int op, uint64_t lba, uint32_t n,
         return op == D_FLUSH ? 0 : -1;
     if ((lba | n) & 3)
         return -1;
-    return packet((struct cdrom *)d, cdb, s, ns) ? -1 : 0;
+    return packet((struct cdrom *)d, cdb, s, ns, 15000) ? -1 : 0;
 }
 
-static int cd_media(struct blkdev *b)
+static int locked_cmd(struct cdrom *c, const uint8_t *cdb, const struct dmaseg *s, unsigned ns,
+                      uint32_t ms)
+{
+    int r = packet(c, cdb, s, ns, ms);
+    if (r == 1 && c->key == 6 && c->asc != 0x28)        /* Meldung nach einem Reset */
+        r = packet(c, cdb, s, ns, ms);
+    return r > 0 ? 0x10000 | c->key << 8 | c->asc : r;
+}
+
+int cd_cmd(struct cdrom *c, const uint8_t *cdb, const struct dmaseg *s, unsigned ns,
+           uint32_t ms)
+{
+    int r;
+    mutex_lock(c->m.lock);
+    r = locked_cmd(c, cdb, s, ns, ms);
+    mutex_unlock(c->m.lock);
+    return r;
+}
+
+int cd_answer(struct cdrom *c, const uint8_t *cdb, void *out, uint32_t n)
+{
+    struct dmaseg a = { hal_v2p(c->buf), n };
+    int r;
+    mutex_lock(c->m.lock);
+    r = locked_cmd(c, cdb, &a, 1, 5000);
+    memcpy(out, c->buf, n);
+    mutex_unlock(c->m.lock);
+    return r;
+}
+
+int cd_media(struct blkdev *b)
 {
     static const uint8_t test[12] = { 0 }, size[12] = { 0x25 };
     struct cdrom *c = (struct cdrom *)b;
@@ -169,7 +199,7 @@ static int cd_media(struct blkdev *b)
         return 0;
     for (;;) {
         mutex_lock(c->m.lock);
-        r = packet(c, test, 0, 0);
+        r = packet(c, test, 0, 0, 15000);
         mutex_unlock(c->m.lock);
         if (!r || r < 0 || hal_clock() > end)
             break;
@@ -189,10 +219,10 @@ static int cd_media(struct blkdev *b)
     if (!b->changed)
         return 0;
     mutex_lock(c->m.lock);
-    r = packet(c, size, &a, 1);
+    r = packet(c, size, &a, 1, 15000);
     mutex_unlock(c->m.lock);
     b->changed = 1;
-    if (r || c->buf[6] != 8)            /* 2048 Byte je Block, sonst Ton */
+    if (r)
         return NK_E_FORMAT;
     b->sectors = (((uint32_t)c->buf[0] << 24 | (uint32_t)c->buf[1] << 16 |
                    (uint32_t)c->buf[2] << 8 | c->buf[3]) + 1) << 2;

@@ -6,9 +6,8 @@
  * kurzen von ISO 9660. Verhalten wie ISO9660.IFS der 6.x, neu geschrieben.
  * Verzeichnisse liest es ueber v->meta aus dem gemeinsamen Cache. Eine Datei
  * liegt am Stueck: ihre Stelle steht im Eintrag, mehr ist nie nachzusehen.
- * Noch nicht: Ton-CDs, mehrere Sitzungen, Dateien in mehreren Stuecken. */
-#include "fs.h"
-#include "nkapi.h"
+ * Ton-CDs: cdaudio.c. Noch nicht: mehrere Sitzungen, Dateien in mehreren Stuecken. */
+#include "cd.h"
 
 struct iso {
     uint32_t pvd;                       /* Block mit der Beschreibung */
@@ -266,12 +265,16 @@ static void iso_unmount(struct volume *v)
 static int iso_mount(struct volume *v)
 {
     struct fsnode n = { .id = ID_ROOT, .attr = NKA_DIR | NKA_READONLY };
-    struct iso *f = kmalloc(sizeof *f);
+    struct iso *f;
     struct cpage *p;
     const uint8_t *b;
     uint32_t i, k;
-    int r = 0;
+    int r = cdda_mount(v);
 
+    if (!r || r == NK_E_NOMEM)
+        return r;
+    r = 0;
+    f = kmalloc(sizeof *f);
     if (!f)
         return NK_E_NOMEM;
     memset(f, 0, sizeof *f);

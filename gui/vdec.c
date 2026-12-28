@@ -6,7 +6,11 @@
  * DrawDib von MSVIDEO (msvideo.c). Jeder hat seine eigene struct vdec, es
  * gibt keinen gemeinsamen Zustand.
  */
+#ifdef FAPI32
+#include "vdec32.h"                     /* 7.x: kernel7/gui/ (avi.c)    */
+#else
 #include "gui.h"
+#endif
 #include "vdec.h"
 
 #define CCN       1024                  /* Farbspeicher c555               */

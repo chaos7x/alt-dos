@@ -145,6 +145,7 @@ void blk_tidy(void);                    /* [T] ab und zu: Reste aufraeumen */
 /* [I] +1/-1: da kommt vielleicht noch eine Platte, etwa die, von der gestartet
  * wurde */
 void blk_pending(int d);
+void blk_hold(struct blkdev *b, int d); /* [T] +1/-1: b wird noch gebraucht */
 extern void (*blk_bye)(void);           /* [T] vor dem Ausschalten, 0 = nichts */
 extern uint8_t quiet;                   /* der Start ist vorbei: keine Meldungen
                                          * mehr zwischen die der Programme */

@@ -1,6 +1,5 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 
-@nur 6
 @thema MEDIA Medienwiedergabe
 @stichwort Video; AVI-Dateien; MIDI-Dateien; Musik abspielen
 Die Medienwiedergabe spielt Videos (.AVI), Klänge (.WAV), MIDI-Dateien (.MID, .RMI) und Audio-CDs. Videos erscheinen in einem eigenen Fenster.
@@ -9,13 +8,29 @@ Die Medienwiedergabe spielt Videos (.AVI), Klänge (.WAV), MIDI-Dateien (.MID, .
 
 Videos gehen in den Formaten RLE, Video 1 und Cinepak.
 
-Hören Sie nichts, prüfen Sie die Lautstärke in der [[CONTROL|Systemsteuerung]] unter „Klang“. Fehlt der Treiber der Soundkarte, sucht ihn SETUP /HW in der Befehlszeile.
+@nur 7
+Ein Doppelklick auf eine solche Datei im [[WINFILE|Datei-Manager]] spielt sie ab. Ist der Rechner für ein Video zu langsam, fallen Bilder aus, der Ton läuft weiter.
+
+MIDI-Dateien klingen nur mit einer Sound Blaster oder einem MIDI-Anschluss.
+
+@alle
+Hören Sie nichts, prüfen Sie die Lautstärke in der [[CONTROL|Systemsteuerung]] unter „Klang“.
+@nur 6
+Fehlt der Treiber der Soundkarte, sucht ihn SETUP /HW in der Befehlszeile.
+@alle
 
 @thema CDPLAYER CD-Spieler
 @stichwort Audio-CD; Musik-CD
 Der CD-Spieler zeigt die Spuren der eingelegten CD. Ein Doppelklick spielt eine Spur, die Knöpfe darunter steuern Wiedergabe, Pause, Stopp, vorige und nächste Spur und den Auswurf.
 
+@nur 6
 Der Ton kommt direkt vom Laufwerk. Bleibt es still, obwohl die Zeit läuft, fehlt meist das Audiokabel zwischen Laufwerk und Soundkarte.
+@nur 7
+AT-DOS liest die Musik von der CD und gibt sie über die Soundkarte aus, ein Audiokabel braucht es nicht. Nur Laufwerke, die das nicht können, spielen selbst. Dann muss ein Kabel zur Soundkarte führen.
+
+Im [[WINFILE|Datei-Manager]] stehen die Spuren als WAV-Dateien und lassen sich auf die Platte kopieren.
+
+@nur 6
 
 @thema SOUNDREC Klangrecorder
 @stichwort Aufnahme; Mikrofon; WAV-Dateien; Systemklänge aufnehmen

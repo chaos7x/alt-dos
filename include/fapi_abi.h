@@ -946,6 +946,11 @@ struct fapi_power {
    DRV_IOCTL mit fn und dem Puffer und darf nicht warten (Programme
    fragen mit DosSleep wieder). Funktionen je Treiber in dessen Kopf,
    VIOSER.SYS: VSER_* unten. */
+#ifdef FAPI32
+typedef unsigned       fapi_ptr;        /* 7.x: flache Adresse          */
+#else
+typedef unsigned short fapi_ptr;        /* Offset im DS des Programms   */
+#endif
 /* CD-Audio (6.6, Multimedia Stufe 3): BX = Laufwerk (0 = A:, CD), CX =
    CDA_*, DX = struct fapi_cdaudio (Offset im DS) -> 0, FAPI_ERR_DENIED
    (kein CD-Laufwerk / Treiber kann kein Audio), FAPI_ERR_NOTREADY (keine
@@ -969,7 +974,7 @@ struct fapi_power {
 struct fapi_cdaudio {
     unsigned long  a, b;
     unsigned short len;             /* Puffergroesse -> gelieferte Byte   */
-    unsigned short buf;             /* Puffer (Offset im DS)              */
+    fapi_ptr       buf;             /* Puffer (Offset im DS)              */
 };
 #define FAPI_DEVIOCTL       0x71
 struct fapi_devioctl {
@@ -1420,11 +1425,6 @@ struct fapi_sockaddr {
 struct fapi_socket {
     unsigned short family, type, proto;
 };
-#ifdef FAPI32
-typedef unsigned       fapi_ptr;        /* 7.x: flache Adresse          */
-#else
-typedef unsigned short fapi_ptr;        /* Offset im DS des Programms   */
-#endif
 struct fapi_sockio {
     unsigned short h;
     fapi_ptr       buf;             /* Puffer im DS des Programms       */

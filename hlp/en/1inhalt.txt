@@ -50,10 +50,10 @@ Click a green word to open that topic. In most programs F1 takes you straight to
 @alle
 [[TERMINAL|Terminal]] :: SSH, Telnet, serial connection and modem
 
-@nur 6
 == Sound and video
 [[MEDIA|Media Player]] :: video, sound and MIDI
 [[CDPLAYER|CD Player]] :: audio CDs
+@nur 6
 [[SOUNDREC|Sound Recorder]] :: record sounds
 [[CTLMIDI|MIDI Mapper]] :: assign MIDI channels
 [[CTLAWE|Sound Bank]] :: load sounds into the AWE32/64

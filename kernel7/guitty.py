@@ -109,12 +109,16 @@ class Bild:
 
     def fenster(self, titel, aktiv=None):
         """Ecke des Inhalts, gesucht ueber den Titel; aktiv: nur (nicht) aktive"""
+        return next(self.alle_fenster(titel, aktiv), None)
+
+    def alle_fenster(self, titel, aktiv=None):
         for a, art in (True, TITEL[:1]), (False, TITEL[1:]):
             if aktiv not in (None, a):
                 continue
             for x, y in self.suche(titel, 1, art):
                 if y > 2 and self.p(x - 7, y - 3) == tuple(HELL):         # Aussehen AT-DOS
-                    return x - 6, y + 18
+                    yield x - 6, y + 18
+                    continue
                 # NT 3.51: Titel mittig, links ein Strich und das Systemmenue
                 grund, k, u = self.p(x - 1, y), x - 1, y
                 while k > 18 and self.p(k, y) == grund:
@@ -123,7 +127,7 @@ class Bild:
                     u += 1
                 if self.p(k, y) == self.p(k + 1, u) == (0, 0, 0) and \
                         self.p(k - 3, y) == tuple(HELL) and self.p(k - 9, y + 8) != grund:
-                    return k - 18, u + 1
+                    yield k - 18, u + 1
 
 
 class Oberflaeche(Maschine):

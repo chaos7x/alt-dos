@@ -50,10 +50,10 @@ Klicken Sie auf ein grünes Wort, um das Thema zu öffnen. In den meisten Progra
 @alle
 [[TERMINAL|Terminal]] :: SSH, Telnet, serielle Verbindung und Modem
 
-@nur 6
 == Klang und Bild
 [[MEDIA|Medienwiedergabe]] :: Videos, Klänge und MIDI
 [[CDPLAYER|CD-Spieler]] :: Audio-CDs
+@nur 6
 [[SOUNDREC|Klangrecorder]] :: Klänge aufnehmen
 [[CTLMIDI|MIDI-Mapper]] :: MIDI-Kanäle zuordnen
 [[CTLAWE|Klangbank]] :: Klänge für die AWE32/64 laden

@@ -24,6 +24,7 @@ struct stream {
     uint8_t art;                        /* NKSO_* */
     uint8_t run, go;                    /* spielt; soll, auch halb leer */
     uint8_t brief;                      /* kurzer Vorlauf */
+    uint8_t held;                       /* angehalten */
     uint8_t b16, shift;                 /* Rahmen = 1 << shift Byte */
     uint8_t ch;
     uint32_t rate;                      /* 0 = noch kein Format */
@@ -59,8 +60,8 @@ void snd_card(const struct sndcard *c)
     /* jede Karte gleich laut: der SB16 steht nach dem Start auf -28 dB. Die Eingaenge
      * bleiben, wie sie sind */
     for (i = 0; i < 6; i++) {
-        int r = i > NKSM_FM ? c->mixer(i, -1) : c->mixer(i, -1) < 0 ? -1 : c->mixer(i, 100);
-        vol[i] = r < 0 || i <= NKSM_FM ? 100 : (uint8_t)r;
+        int r = i > NKSM_CD ? c->mixer(i, -1) : c->mixer(i, -1) < 0 ? -1 : c->mixer(i, 100);
+        vol[i] = r < 0 || i <= NKSM_CD ? 100 : (uint8_t)r;
     }
     gain = 256;
     snd_there = 1;
@@ -325,7 +326,7 @@ static void work(void)
     }
     for (l = streams.next; l != &streams; l = l->next) {
         s = list_entry(l, struct stream, node);
-        if (!s->run && s->rate && left(s) >> s->shift && (s->go || left(s) >= s->size / 2)) {
+        if (!s->run && s->rate && !s->held && left(s) >> s->shift && (s->go || left(s) >= s->size / 2)) {
             s->run = 1;
             s->frac = 0x20000;          /* zuerst beide Stuetzen holen */
         }
@@ -344,7 +345,7 @@ static void work(void)
         room(s);
         if (s->run || (playing && (int32_t)(played - s->last) <= 0))
             busy = 1;
-        else if (s->go) {
+        else if (s->go && !s->held) {
             s->go = 0;
             event_set(&s->idle);
         }
@@ -522,20 +523,17 @@ int32_t snd_write(struct kobj *k, uint32_t buf, uint32_t len, int nowait)
     return r && !done ? r : (int32_t)done;
 }
 
-static int32_t format(struct stream *s, uint32_t p)
+static int32_t setup(struct stream *s, const struct nk_sndfmt *f)
 {
-    struct nk_sndfmt f;
     uint32_t bytes, n, i, ms;
     int32_t r = 0;
 
     if (!(card->caps & NKSC_PCM))
         return NK_E_NOTFOUND;
-    if (copy_in(&f, p, sizeof f))
-        return NK_E_PTR;
-    if (f.rate < 4000 || f.rate > 192000 || f.channels - 1u > 1 || (f.bits != 8 && f.bits != 16))
+    if (f->rate < 4000 || f->rate > 192000 || f->channels - 1u > 1 || (f->bits != 8 && f->bits != 16))
         return NK_E_ARG;
-    ms = f.buffer ? f.buffer : 500;
-    bytes = f.rate / 8 * (ms < 4000 ? ms : 4000) / 125 << ((f.bits == 16) + (f.channels == 2));
+    ms = f->buffer ? f->buffer : 500;
+    bytes = f->rate / 8 * (ms < 4000 ? ms : 4000) / 125 << ((f->bits == 16) + (f->channels == 2));
     for (n = 1; n < MAXPG && n << PAGE_SHIFT < bytes; n <<= 1)
         ;
     mutex_lock(&s->lock);
@@ -562,9 +560,9 @@ static int32_t format(struct stream *s, uint32_t p)
         if (!s->size)
             r = NK_E_NOMEM;
         else {
-            s->rate = f.rate;
-            s->ch = f.channels;
-            s->b16 = f.bits == 16;
+            s->rate = f->rate;
+            s->ch = f->channels;
+            s->b16 = f->bits == 16;
             s->shift = (uint8_t)(s->b16 + (s->ch == 2));
             s->brief = ms < 100;
         }
@@ -573,6 +571,12 @@ static int32_t format(struct stream *s, uint32_t p)
     room(s);
     mutex_unlock(&s->lock);
     return r;
+}
+
+static int32_t format(struct stream *s, uint32_t p)
+{
+    struct nk_sndfmt f;
+    return copy_in(&f, p, sizeof f) ? NK_E_PTR : setup(s, &f);
 }
 
 static int32_t drain(struct stream *s)
@@ -612,7 +616,7 @@ static int32_t mixer(uint32_t n, uint32_t v)
     if (n == NKSM_FM && !(card->caps & (NKSC_OPL2 | NKSC_OPL3)))
         return NK_E_NOTFOUND;
     g = card->mixer(n, -1) >= 0;
-    if (!g && n > NKSM_WAVE)
+    if (!g && n > NKSM_WAVE && n != NKSM_CD)
         return NK_E_NOTFOUND;
     if (v == 0xFFFFFFFFUL)
         return vol[n];
@@ -668,4 +672,99 @@ int32_t snd_ctl(struct kobj *k, const uint32_t *a)
     }
     mutex_unlock(&lock);
     return a[1] == NKS_INFO ? copy_out(a[2], &i, sizeof i) : r;
+}
+
+/* --- fuer Ton-CDs (cdaudio.c) ----------------------------------------------- */
+
+struct kobj *snd_open_cd(int *err)
+{
+    static const struct nk_sndfmt f = { 44100, 2, 16, 0 };
+    int32_t r;
+    struct kobj *k = snd_open(NKSO_PCM, &r);
+    if (k) {
+        r = setup((struct stream *)k, &f);
+        if (r) {
+            snd_close(k);
+            k = 0;
+        }
+    }
+    *err = r;
+    return k;
+}
+
+/* Den Regler rechnet der Mischer hier hinein: er wirkt so nach einem Drittel Sekunde,
+ * kostet dafuer nur, wenn er nicht ganz offen ist */
+static HOT void take(int16_t *d, const int16_t *s, uint32_t n)
+{
+    int32_t g = vol[NKSM_CD] * vol[NKSM_CD] * 256 / 10000;
+    if (g == 256)
+        memcpy(d, s, n);
+    else
+        for (n >>= 1; n; n--)
+            *d++ = (int16_t)(*s++ * g >> 8);
+}
+
+void snd_feed(struct kobj *k, const uint32_t *page, uint32_t len, volatile uint8_t *quit)
+{
+    struct stream *s = (struct stream *)k;
+    uint32_t done = 0, n, o;
+    while (done < len && !*quit) {
+        n = s->size - left(s);
+        if (!n) {
+            room(s);
+            wait_one(&s->can, 1000);
+            continue;
+        }
+        o = s->in & (s->size - 1);
+        n = n < len - done ? n : len - done;
+        n = n < PAGE_SIZE - (o & (PAGE_SIZE - 1)) ? n : PAGE_SIZE - (o & (PAGE_SIZE - 1));
+        n = n < PAGE_SIZE - (done & (PAGE_SIZE - 1)) ? n : PAGE_SIZE - (done & (PAGE_SIZE - 1));
+        take((int16_t *)hal_p2v(s->pg[o >> PAGE_SHIFT] + (o & (PAGE_SIZE - 1))),
+             (const int16_t *)hal_p2v(page[done >> PAGE_SHIFT] + (done & (PAGE_SIZE - 1))), n);
+        __asm__ volatile("" : : : "memory");
+        s->in += n;
+        done += n;
+        if (!s->run && left(s) >= s->size / 2)
+            event_set(&tick);
+    }
+}
+
+void snd_finish(struct kobj *k, volatile uint8_t *quit)
+{
+    struct stream *s = (struct stream *)k;
+    mutex_lock(&lock);
+    event_reset(&s->idle);
+    s->go = 1;
+    mutex_unlock(&lock);
+    event_set(&tick);
+    while (!*quit && wait_one(&s->idle, 1000) == WAIT_TIMEOUT)
+        ;
+}
+
+void snd_poke(struct kobj *k)
+{
+    struct stream *s = (struct stream *)k;
+    event_set(&s->can);
+    event_set(&s->idle);
+}
+
+void snd_hold(struct kobj *k, int on)
+{
+    struct stream *s = (struct stream *)k;
+    mutex_lock(&lock);
+    s->held = (uint8_t)on;
+    if (on)
+        s->run = 0;
+    mutex_unlock(&lock);
+    event_set(&tick);
+}
+
+uint32_t snd_heard(struct kobj *k)
+{
+    struct stream *s = (struct stream *)k;
+    uint32_t n;
+    mutex_lock(&lock);
+    n = s->in - (uint32_t)unheard(s);
+    mutex_unlock(&lock);
+    return n;
 }

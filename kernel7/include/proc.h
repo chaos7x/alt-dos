@@ -90,6 +90,15 @@ struct kobj *snd_open(uint32_t art, int32_t *err);
 void     snd_close(struct kobj *k);
 int32_t  snd_write(struct kobj *k, uint32_t buf, uint32_t len, int nowait);
 int32_t  snd_ctl(struct kobj *k, const uint32_t *a);
+/* fuer cdaudio.c: Strom mit 44100 Hz, 16 Bit, stereo. snd_feed wartet, bis alles aus den
+ * Seiten untergebracht ist, snd_finish, bis alles zu hoeren war; beide enden bei *quit,
+ * sofort nach snd_poke */
+struct kobj *snd_open_cd(int *err);
+void     snd_feed(struct kobj *k, const uint32_t *page, uint32_t len, volatile uint8_t *quit);
+void     snd_finish(struct kobj *k, volatile uint8_t *quit);
+void     snd_poke(struct kobj *k);
+void     snd_hold(struct kobj *k, int on);              /* anhalten */
+uint32_t snd_heard(struct kobj *k);     /* Byte, die zu hoeren waren */
 
 /* pipe.c */
 int     pipe_new(struct kobj **r, struct kobj **w);
