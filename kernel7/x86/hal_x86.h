@@ -65,7 +65,9 @@ extern uint8_t cpu_rdrand;              /* hal_random */
 extern uint8_t cpu_physbits;            /* Adressleitungen */
 
 void irq_dispatch(unsigned irq);
-void tss_stack(void *top);              /* Kernelstapel beim Eintritt */
+/* Kernelstapel beim Eintritt; der Adressraum bestimmt die erlaubten Ports */
+void tss_user(void *top, const struct hal_as *as);
+extern const struct hal_as *ports_as;
 void as_kernel_pde(unsigned i, uint32_t pde);
 uint32_t hal_wc(void);                  /* PTE_*-Merker, schaltet es ein */
 int  fpu_use(void **fpu);

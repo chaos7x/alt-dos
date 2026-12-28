@@ -33,7 +33,7 @@ static uint64_t gdt[7] = {
     0x00CFF2000000FFFFULL,              /* 20h Daten, Ring 3 */
 };
 static uint64_t idt[NK_VECTOR + 1];
-static struct tss tss, tss_df;
+static struct tss tss, tss_df, *cur_tss = &tss;
 static uint32_t df_stack[384];
 
 uint32_t cpu_features;
@@ -49,11 +49,11 @@ uint32_t hal_random(void)
     return v;
 }
 
-static __init uint64_t tss_desc(const struct tss *t)
+static uint64_t tss_desc(const struct tss *t, uint32_t len)
 {
     uint32_t b = (uint32_t)t;
     return ((uint64_t)((b & 0xFF000000UL) | 0x8900 | ((b >> 16) & 0xFF)) << 32)
-           | (b << 16) | (sizeof *t - 1);
+           | (b << 16) | (len - 1);
 }
 
 static __init void set_gate(unsigned vec, uint32_t target, uint32_t dpl)
@@ -149,15 +149,80 @@ __init void hal_cpu_init(void)
     tss_df.cs = SEL_CODE;
     tss_df.ss = tss_df.ds = tss_df.es = SEL_DATA;
     tss_df.iomap = sizeof tss_df;
-    gdt[SEL_TSS >> 3] = tss_desc(&tss);
-    gdt[SEL_TSS_DF >> 3] = tss_desc(&tss_df);
+    gdt[SEL_TSS >> 3] = tss_desc(&tss, sizeof tss);
+    gdt[SEL_TSS_DF >> 3] = tss_desc(&tss_df, sizeof tss_df);
 
     seg_load(&g, &i);
     __asm__ volatile("ltr %w0" : : "r"(SEL_TSS));
     identify();
 }
 
-void tss_stack(void *top) { tss.esp0 = (uint32_t)top; }
+/* --- Ports fuer Ring 3 -----------------------------------------------------
+ * Die Bitmap (0 = erlaubt) steht hinter dem TSS. Solange sie keiner braucht,
+ * gibt es sie nicht; mit ihr liegt das TSS in zwei eigenen Seiten. */
+#define PORT_BYTES  (2 * PAGE_SIZE - sizeof(struct tss))
+#define NO_PORTS    0xFFFF              /* hinter dem Ende: alles gesperrt */
+const struct hal_as *ports_as;
+
+void tss_user(void *top, const struct hal_as *as)
+{
+    cur_tss->esp0 = (uint32_t)top;
+    cur_tss->iomap = as && as == ports_as ? sizeof(struct tss) : NO_PORTS;
+}
+
+static void tss_move(struct tss *t, uint32_t len)       /* Interrupts aus */
+{
+    memcpy(t, cur_tss, sizeof *t);
+    t->iomap = NO_PORTS;
+    gdt[SEL_TSS >> 3] = tss_desc(t, len);
+    cur_tss = t;
+    __asm__ volatile("ltr %w0" : : "r"(SEL_TSS));
+}
+
+int hal_ports(struct hal_as *as)
+{
+    static uint32_t pages = NOPAGE;
+    uint32_t f, p, old;
+    uint8_t *map;
+
+    if (as && pages != NOPAGE) {
+        f = hal_irq_save();
+        ports_as = as;
+        cur_tss->iomap = sizeof(struct tss);
+        hal_irq_restore(f);
+        return 1;
+    }
+    if (as) {
+        p = page_alloc_run(2);
+        if (p == NOPAGE)
+            return 0;
+        map = (uint8_t *)P2V(p) + sizeof(struct tss);
+        memset(map, 0xFF, PORT_BYTES);
+        memset(map + 0x3C0 / 8, 0, 4);
+        for (old = 0x42E8; old < 0xF000; old += 0x400)
+            map[old / 8] = 0xF0;
+        f = hal_irq_save();
+        pages = p;
+        tss_move(P2V(p), 2 * PAGE_SIZE);
+        ports_as = as;
+        cur_tss->iomap = sizeof(struct tss);
+        hal_irq_restore(f);
+        return 1;
+    }
+    f = hal_irq_save();
+    old = pages;
+    ports_as = 0;
+    if (old != NOPAGE) {
+        tss_move(&tss, sizeof tss);
+        pages = NOPAGE;
+    }
+    hal_irq_restore(f);
+    if (old != NOPAGE) {
+        page_free(old);
+        page_free(old + PAGE_SIZE);
+    }
+    return 1;
+}
 
 const char *hal_cpu_name(void) { return cpu_name; }
 
@@ -316,8 +381,8 @@ void df_dispatch(void)
 {
     static struct trapframe f;          /* der eigene Stapel ist klein */
     f.vec = 8;
-    f.eip = tss.eip; f.cs = tss.cs; f.eflags = tss.eflags;
-    f.eax = tss.eax; f.ebx = tss.ebx; f.ecx = tss.ecx; f.edx = tss.edx;
-    f.esi = tss.esi; f.edi = tss.edi; f.ebp = tss.ebp;
-    trap_stop(&f, tss.esp);
+    f.eip = cur_tss->eip; f.cs = cur_tss->cs; f.eflags = cur_tss->eflags;
+    f.eax = cur_tss->eax; f.ebx = cur_tss->ebx; f.ecx = cur_tss->ecx; f.edx = cur_tss->edx;
+    f.esi = cur_tss->esi; f.edi = cur_tss->edi; f.ebp = cur_tss->ebp;
+    trap_stop(&f, cur_tss->esp);
 }

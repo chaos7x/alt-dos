@@ -191,6 +191,7 @@ py "Fenster, PS/2-Maus"                 guitest.py $T/b -m 32
 py "Fenster, USB-Maus, 486"             guitest.py $T/b -maus=usb -cpu 486 -m 4
 py "Fenster, USB-Tablett, UEFI"         guitest.py $T/b -maus=tablett -uefi -m 128
 py "Fenster, VirtIO-Grafik"             guitest.py $T/b -m 32 -vga virtio
+py "Fenster, Cirrus, 16 Bit"            guitest.py $T/b -m 32 -vga cirrus
 py "Programm-Manager, 486, 4 MB"        pmtest.py $T/b -maus=usb -cpu 486 -m 4
 py "Programm-Manager, UEFI"             pmtest.py $T/b -maus=tablett -uefi -m 128
 py "Gruppen und Textfenster, 486, 4 MB" grptest.py $T/b -maus=usb -cpu 486 -m 4

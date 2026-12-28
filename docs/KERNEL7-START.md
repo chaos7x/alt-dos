@@ -1054,8 +1054,8 @@ der Anzeigedienst `DISPLAY.EXE` in Ring 3:
 | Maus am PS/2-Anschluss und am USB, auch Tabletts | `drivers/mouse.c`, `drivers/usbmouse.c` |
 | Dienste unter einem Namen (`NK_PORT`, `NK_CONNECT`, `NK_ACCEPT`) | `port.c` |
 | Fenster, Rahmen, Zeiger | `display/server.c` |
-| Karten: Matrox, S3, Standard-VGA und VirtIO von QEMU, Bild der UEFI-Firmware | `display/cards.c` |
-| Kerne der Matrox und der S3, auch für die 6.x übersetzbar | `drivers/chip/mga.h`, `s3v.h` |
+| Karten: Matrox, S3, Cirrus Logic, Standard-VGA und VirtIO von QEMU, Bild der UEFI-Firmware | `display/cards.c` |
+| Kerne der Matrox, S3 und Cirrus, auch für die 6.x übersetzbar | `drivers/chip/mga.h`, `s3v.h`, `s3t.h`, `cl.h` |
 | Aufträge und Ereignisse zwischen Programm und Dienst | `include/display.h` |
 | Bibliothek und Programme: Textfenster, Uhr, Prüfbild | `prog/dsp.c`, `term.c`, `clock.c`, `wintest.c` |
 | Menüs, Dialoge, Knöpfe, Listen, Felder | `prog/ui.c`, Dateiauswahl `prog/uifile.c` |
@@ -1089,7 +1089,7 @@ der Anzeigedienst `DISPLAY.EXE` in Ring 3:
 - **Absturz:** Endet der Dienst unerwartet oder hält der Kernel mit einer
   Meldung an, erscheint der Text im stehenden Grafikbild. Ein neuer Start von
   `GUI` und dessen Ende stellen auch den Textmodus wieder her. Der Zeiger der
-  Matrox oder S3 bleibt bis dahin stehen, der Kernel kennt die Karte nicht.
+  Karte bleibt bis dahin stehen, der Kernel kennt die Karte nicht.
 - **Wechsel:** Der Dienst hat eine Sekunde, um die Karte fertig werden zu
   lassen, dann geht es ohne ihn weiter.
 
@@ -1118,19 +1118,49 @@ ViRGE/GX2 und Trio3D/2X, alle mit 2D-Einheit und Mauszeiger der Karte.
   verschiebt sie doppelt so viele Punkte, Text und Bilder schreibt dann der
   Prozessor in den Bildspeicher.
 - Nach dem Start ist das Registerfenster der Karte meist aus. Eingeschaltet wird
-  es über die VGA-Ports; dafür gibt es `NKDI_VGA` (Index und Wert in einem Zug,
-  nur 3C4h, 3CEh, 3D4h, nur für den, dem die Anzeige gehört).
+  es über die VGA-Ports (`NKDI_PORTS`, siehe unten), nur für diesen Augenblick.
 - Nachgelesen im X.Org-Treiber `xf86-video-s3virge` (MIT) und in `S3VIRGE.SYS`
   der 6.x, kein Code aus X.Org übernommen.
 - Geprüft in 86Box: auf dem P3B-F alle fünf Karten, jede in mehreren Auflösungen mit
   16 und 32 Bit (Prüfbild Punkt für Punkt, Verschieben, Sitzungswechsel, zurück in
   den Text), ViRGE und DX auch mit 2 MB, auf dem 486DX/33 die ViRGE. Nicht dabei: die ViRGE/GX (gilt als DX), echte Karten, die
-  Trio3D ohne 2X (füllt laut X.Org fehlerhaft, wird abgelehnt) und die älteren
-  Trio32/64, die eine andere Einheit haben.
+  Trio3D ohne 2X (füllt laut X.Org fehlerhaft, wird abgelehnt).
+
+**Ältere S3 und Cirrus Logic** (Auftrag des Nutzers, 28.12.2026): typische Karten
+eines 486 mit PCI, alle mit 2D-Einheit und Mauszeiger der Karte, 16 Bit je Punkt.
+
+| Karte | mit 1 MB | ab 2 MB |
+|---|---|---|
+| S3 Trio64, Trio64V+, Trio64V2 | 800×600 | 1024×768 |
+| S3 Trio32 | 800×600 | 800×600 |
+| Cirrus GD5434, GD5436, GD5446, GD5480 | 800×600 | 1024×768 |
+| Cirrus GD5430, GD5440, GD5434-4 | 800×600 | 800×600 |
+
+- Ohne Angabe nimmt `DISPLAY` 1024×768, und wenn die Karte das nicht kann, 800×600
+  oder 640×480. Eine ausdrücklich verlangte Auflösung lehnt es ab, wenn sie nicht geht.
+- **Ports in Ring 3.** Diese Karten zeigen ihre Register nicht oder nur zum Teil im
+  Speicher. `NKDI_PORTS` erlaubt dem, dem die Anzeige gehört, `IN` und `OUT` auf
+  3C0h–3DFh und xxE8h–xxEBh ab 42E8h, sonst nichts und niemandem: Die Bitmap steht hinter dem
+  TSS und gilt nur, solange der Anzeigedienst rechnet. Sie kostet 8 KB, nur
+  mit diesen Karten; ein Aufruf des Kernels je Register wäre auf dem 486 vielfach teurer.
+  Endet oder stürzt der Dienst ab, ist es wieder verboten.
+- Kerne: `s3t.h` für die Trio-Karten; Bildtakt, Sichern des Textmodus und Zeiger teilt er mit
+  der ViRGE (`s3v.h`). `cl.h` für Cirrus. Nachgelesen in den X.Org-Treibern `s3` und
+  `cirrus` (MIT) und in `CIRRUS.SYS` der 6.x, kein Code aus X.Org übernommen.
+- Der Trio32 meldet sich am PCI-Bus auch als Trio64, unterschieden wird er an CR2Eh.
+- Die Einheit der Cirrus beschneidet nicht und kennt keinen Zeiger halb über dem linken
+  oder oberen Rand: Beides rechnet der Dienst. Was sie von den Bits eines Textes nicht
+  mehr braucht, landet im Bildspeicher; deshalb gehen sie an eine freie Stelle.
+- Geprüft in 86Box: Trio32, Trio64 (1, 2 und 4 MB), Trio64V+, Trio64V2, GD5430,
+  GD5434, GD5436, GD5446, GD5480 auf dem P3B-F, Trio64, GD5434 und GD5440 auf dem 486DX/33 – Prüfbild
+  Punkt für Punkt, Verschieben, Sitzungswechsel, zurück in den Text. In QEMU die
+  Cirrus (`-vga cirrus`) mit der ganzen Fensterprüfung.
+- Nicht dabei: Karten am VL-Bus und ISA (der Kernel sucht nur am PCI-Bus), die S3
+  Vision und 801 bis 928 (anderer DAC je Hersteller), GD5426 bis GD5429, echte Karten.
 
 **Kosten.** Ohne Grafikkarte am PCI-Bus wird der Teil im Kernel (8 KB) nach dem
-Start wieder frei. Der Dienst braucht 72 KB (die S3 macht das Programm
-7 KB größer), ein Textfenster 28 KB (dazu das
+Start wieder frei. Der Dienst braucht 80 KB (die Kerne der S3 und
+Cirrus machen das Programm 15 KB größer), ein Textfenster 28 KB (dazu das
 Programm darin), die Uhr 32. Im Leerlauf schläft alles; die Uhr sieht viermal in
 der Sekunde nach der Zeit. Rechenzeit der CPU für Programm, Dienst und Karte
 zusammen, 86Box, 1024×768 mit 16 Bit (S3 ViRGE auf dem 486 und Trio3D/2X auf dem
@@ -1143,6 +1173,10 @@ Streifen läuft):
 | 480×344 verschieben | 45 µs | etwa 3 µs |
 | Zeile mit 60 Zeichen | 1,0 ms | 0,05 ms |
 | Bild 128×64 | 19 ms | 1,6 ms |
+
+Trio64 und GD5434 auf dem 486DX/33: Zeile mit 60 Zeichen 0,85 und 1,3 ms, Bild 5,6
+und 15 ms, Verschieben unter 0,1 ms. Eine Fläche kostet auf der Trio64 1 ms, denn
+dort wartet der Dienst mit, bis die Schlange der Karte wieder Platz hat.
 
 Gemessen ist, bis alles bei der Karte ist, nicht, bis sie fertig gezeichnet hat.
 

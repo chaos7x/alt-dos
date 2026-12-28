@@ -4,14 +4,14 @@
 [-uefi] [weitere QEMU-Schalter]
 
 Geprueft wird das Bild: das von WINTEST Punkt fuer Punkt (dieselbe Pruefsumme
-auf jeder Karte), und nach jedem Durcheinander mit Fenstern, ob ein voellig neu
+auf jeder Karte; eine fuer 16 Bit je Punkt), und nach jedem Durcheinander mit Fenstern, ob ein voellig neu
 gezeichnetes Bild genauso aussieht."""
 import random, re, sys, time, zlib
 from guitty import Bild as Bild_, Oberflaeche
 
-BILD = 0x8c8ca022                                # Pruefsumme von WINTEST
 build, *opt = sys.argv[1:]
 v = Oberflaeche(build, opt)
+BILD = 0x1f629667 if v.grob else 0x8c8ca022      # Pruefsumme von WINTEST
 ok, hin, taste, ziehe = v.ok, v.hin, v.taste, v.ziehe
 
 
@@ -75,7 +75,7 @@ b = Bild()
 ok(zlib.crc32(b.teil(*p, 480, 360)) == BILD, 'Bild nach dem Verschieben')
 neu_gleich('Verschoben')
 ziehe(p[0] + 100, p[1] - 10, W - 60, H - 40)
-ok(Bild().p(W - 10, H - 34) == (0, 0, 128), 'ueber den Rand')
+ok(Bild().p(W - 10, H - 34) == v.farbe((0, 0, 128)), 'ueber den Rand')
 ziehe(W - 60, H - 40, p[0] + 100, p[1] - 10)
 time.sleep(.5)
 hin(W - 5, H - 5)
@@ -99,7 +99,7 @@ if ok(u, 'Uhr fehlt'):
     ziehe(u[0] + 202, u[1] + 222, u[0] + 332, u[1] + 382)
     time.sleep(.5)
     b = Bild()
-    ok(b.p(u[0] + 325, u[1] + 375) == (192,) * 3 and b.p(u[0] + 335, u[1]) == (0, 0, 0),
+    ok(b.p(u[0] + 325, u[1] + 375) == v.farbe((192,) * 3) and b.p(u[0] + 335, u[1]) == (0, 0, 0),
        'Uhr vergroessern')
     hin(u[0] + 60, u[1] - 10)
     for i in 1, 0, 1, 0:
@@ -107,7 +107,7 @@ if ok(u, 'Uhr fehlt'):
         time.sleep(.05)
     time.sleep(1)
     b = Bild()
-    ok(finde(b, 'Uhr') == (0, 20) and b.p(20, H - 40) == (192,) * 3, 'Uhr als Vollbild')
+    ok(finde(b, 'Uhr') == (0, 20) and b.p(20, H - 40) == v.farbe((192,) * 3), 'Uhr als Vollbild')
     hin(W - 10, 10)                 # derselbe Knopf stellt es zurueck
     taste(1)
     taste(0)

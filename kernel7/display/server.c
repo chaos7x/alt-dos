@@ -2304,7 +2304,9 @@ static void fail(const char *s)
 
 static int begin(int w, int h, int bits)
 {
-    static const struct card *const all[] = { &card_linear, &card_mga, &card_s3, &card_bochs };
+    static const struct card *const all[] = {
+        &card_linear, &card_mga, &card_s3, &card_trio, &card_cl, &card_bochs
+    };
     unsigned i;
     int r;
     for (i = 0; i < sizeof all / sizeof *all; i++) {
@@ -2401,7 +2403,7 @@ static void run(void)
 void _start(const char *a, const char *e, uint32_t e_len)
 {
     struct nk_input in;
-    int w = 1024, h = 768, bits = 0, r;
+    int w = 0, h = 0, bits = 0, r;
     unsigned n;
 
     env = e;
@@ -2427,7 +2429,10 @@ void _start(const char *a, const char *e, uint32_t e_len)
     while (nk5(NK_READ, NK_U(dsp), NK_U(&in), sizeof in, NK_POS, NK_POS) <= 0 ||
            in.type != NKIN_SHOW);
     nk3(NK_DISPLAY, dsp, NKDI_INFO, &d);
-    r = begin(w, h, bits);
+    if (w)
+        r = begin(w, h, bits);
+    else if ((r = begin(1024, 768, 0)) < 0 && (r = begin(800, 600, 0)) < 0)
+        r = begin(640, 480, 0);         /* wenig Speicher, kleine Karte */
     if (!r) {
         char t[] = "F\x81r diese Grafikkarte gibt es noch keinen Treiber (PCI 0000:0000).\n";
         hex4(t + sizeof t - 13, d.vendor);

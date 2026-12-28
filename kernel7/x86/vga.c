@@ -18,15 +18,6 @@ static void put(uint16_t p, uint8_t i, uint8_t v)
     outb((uint16_t)(p + 1), v);
 }
 
-/* v < 0: nur lesen */
-uint32_t hal_vga_reg(uint16_t p, uint8_t i, int v)
-{
-    uint8_t old = get(p, i);
-    if (v >= 0)
-        outb((uint16_t)(p + 1), (uint8_t)v);
-    return old;
-}
-
 /* Ebene 2 bei A0000h statt der Zellen bei B8000h; danach wieder zurueck */
 static void plane(int on, const struct hal_vga *v)
 {

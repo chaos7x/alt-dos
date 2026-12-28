@@ -4,6 +4,9 @@
  * Modus einstellen und zurueck zum Textmodus, Fuellen, Umkehren, Kopieren,
  * Text und Farbbilder, Mauszeiger. Regeln fuer Kerne: hw.h.
  *
+ * Die gemeinsamen Teile (CRTC, Sichern, Zeiger) benutzt auch der Kern der
+ * aelteren Trio-Karten, s3t.h; dort laufen die Register der VGA ueber Ports.
+ *
  * Alles geht ueber das Registerfenster (64 KB im Speicher, 16 MB hinter dem
  * Bildspeicher in BAR 0), auch die Register der VGA (8000h + Port): Ports und
  * das BIOS braucht er nicht, darf also ausserhalb des Kernels laufen.
@@ -76,6 +79,9 @@
 #define S3V_DX      2                   /* auch GX                        */
 #define S3V_VX      4
 #define S3V_GX2     8                   /* und Trio3D/2X                  */
+#define S3V_TRIO    16                  /* Trio32/64, 64V+, 64V2: s3t.h   */
+
+#define S3T_V2      0x8901              /* Trio64V2                       */
 
 struct s3v {
     HWREGS regs;
@@ -89,7 +95,7 @@ struct s3v {
     uint16_t pitch;                     /* Byte je Zeile                  */
     uint32_t cmd, sbase, dbase;         /* zuletzt gesetzt                */
     uint8_t saved;
-    uint8_t s_misc, s_38, s_39, s_08, s_seq[6], s_cr[24];
+    uint8_t s_misc, s_38, s_39, s_08, s_seq[6], s_cr[33];
     uint8_t s_fifo[4];
 };
 
@@ -147,15 +153,26 @@ static int s3v_begin(struct s3v *k, uint8_t nr, uint8_t deep)
 
 /* ---- Register -------------------------------------------------------- */
 
+static uint8_t s3v_in(struct s3v *k, uint16_t port)
+{
+    return k->kind == S3V_TRIO ? hw_rd8(port, 0) : hm_rd8(k->regs, 0x8000U + port);
+}
+static void s3v_out(struct s3v *k, uint16_t port, uint8_t v)
+{
+    if (k->kind == S3V_TRIO)
+        hw_wr8(port, 0, v);
+    else
+        hm_wr8(k->regs, 0x8000U + port, v);
+}
 static uint8_t s3v_rd(struct s3v *k, uint16_t port, uint8_t i)
 {
-    hm_wr8(k->regs, 0x8000U + port, i);
-    return hm_rd8(k->regs, 0x8001U + port);
+    s3v_out(k, port, i);
+    return s3v_in(k, port + 1);
 }
 static void s3v_wr(struct s3v *k, uint16_t port, uint8_t i, uint8_t v)
 {
-    hm_wr8(k->regs, 0x8000U + port, i);
-    hm_wr8(k->regs, 0x8001U + port, v);
+    s3v_out(k, port, i);
+    s3v_out(k, port + 1, v);
 }
 #define S3V_SEQ     0x3C4
 #define S3V_GC      0x3CE
@@ -170,10 +187,10 @@ static void s3v_or(struct s3v *k, uint8_t i, uint8_t v)
 static int s3v_alive(struct s3v *k)
 {
     uint8_t lock, ok;
-    if (!(hm_rd8(k->regs, 0x83CC) & 1))
+    if (!(s3v_in(k, 0x3CC) & 1))
         return 0;                       /* einfarbig, oder niemand da     */
     lock = s3v_rd(k, S3V_CRT, 0x38);
-    if (hm_rd8(k->regs, 0x83D4) != 0x38)
+    if (s3v_in(k, 0x3D4) != 0x38)
         return 0;
     s3v_wr(k, S3V_CRT, 0x38, 0x48);
     ok = s3v_rd(k, S3V_CRT, 0x2D) == k->dev >> 8 &&
@@ -184,11 +201,14 @@ static int s3v_alive(struct s3v *k)
 
 /* Was der Kern an der Karte aendert; dahinter, welche Bauart es hat */
 static const uint8_t s3v_crs[][2] = {
-    { 0x31, 15 }, { 0x33, 15 }, { 0x34, 15 }, { 0x3A, 15 }, { 0x3B, 15 },
-    { 0x3C, 15 }, { 0x42, 15 }, { 0x43, 15 }, { 0x45, 15 }, { 0x51, 15 },
-    { 0x55, 15 }, { 0x58, 15 }, { 0x5D, 15 }, { 0x5E, 15 }, { 0x63, 15 },
-    { 0x66, 15 }, { 0x67, 15 }, { 0x69, 15 }, { 0x85, S3V_GX2 }, { 0x86, S3V_DX },
-    { 0x90, S3V_DX | S3V_GX2 }, { 0x91, S3V_DX | S3V_GX2 }
+    { 0x31, 31 }, { 0x33, 31 }, { 0x34, 31 }, { 0x3A, 31 }, { 0x3B, 31 },
+    { 0x3C, 31 }, { 0x42, 31 }, { 0x43, 31 }, { 0x45, 31 }, { 0x51, 31 },
+    { 0x55, 31 }, { 0x58, 31 }, { 0x5D, 31 }, { 0x5E, 31 }, { 0x63, 15 },
+    { 0x66, 31 }, { 0x67, 31 }, { 0x69, 15 }, { 0x85, S3V_GX2 },
+    { 0x86, S3V_DX }, { 0x90, S3V_DX | S3V_GX2 }, { 0x91, S3V_DX | S3V_GX2 },
+    { 0x32, S3V_TRIO }, { 0x40, S3V_TRIO }, { 0x44, S3V_TRIO },
+    { 0x50, S3V_TRIO }, { 0x53, S3V_TRIO }, { 0x54, S3V_TRIO },
+    { 0x60, S3V_TRIO }, { 0x61, S3V_TRIO }, { 0x62, S3V_TRIO }
 };
 #define S3V_CRS (sizeof s3v_crs / sizeof *s3v_crs)
 static const uint8_t s3v_seqs[6] = { 0x12, 0x13, 0x15, 0x18, 0x1B, 0x29 };
@@ -206,7 +226,7 @@ static void s3v_save(struct s3v *k)
 {
     uint8_t i;
     uint32_t v;
-    k->s_misc = hm_rd8(k->regs, 0x83CC);
+    k->s_misc = s3v_in(k, 0x3CC);
     k->s_08 = s3v_rd(k, S3V_SEQ, 0x08);
     k->s_38 = s3v_rd(k, S3V_CRT, 0x38);
     k->s_39 = s3v_rd(k, S3V_CRT, 0x39);
@@ -216,7 +236,7 @@ static void s3v_save(struct s3v *k)
     for (i = 0; i < S3V_CRS; i++)
         if (s3v_crs[i][1] & k->kind)
             k->s_cr[i] = s3v_rd(k, S3V_CRT, s3v_crs[i][0]);
-    if (k->kind != S3V_GX2) {
+    if (k->kind & (S3V_VIRGE | S3V_DX | S3V_VX)) {
         v = hm_rd32(k->regs, S3_FIFO);
         for (i = 0; i < 4; i++, v >>= 8)
             k->s_fifo[i] = (uint8_t)v;
@@ -243,7 +263,7 @@ static void s3v_text(struct s3v *k)
     s3v_wr(k, S3V_SEQ, 1, 0x21);        /* dunkel                         */
     s3v_wr(k, S3V_CRT, 0x45, 0);        /* Zeiger aus                     */
     s3v_wr(k, S3V_CRT, 0x67, s3v_rd(k, S3V_CRT, 0x67) & ~0x0C);
-    if (k->kind != S3V_GX2)
+    if (k->kind & (S3V_VIRGE | S3V_DX | S3V_VX))
         hm_wr32(k->regs, S3_FIFO, (uint32_t)k->s_fifo[3] << 24 | (uint32_t)k->s_fifo[2] << 16 |
                                   (uint16_t)k->s_fifo[1] << 8 | k->s_fifo[0]);
     for (i = 0; i < S3V_CRS; i++)
@@ -254,7 +274,7 @@ static void s3v_text(struct s3v *k)
             s3v_wr(k, S3V_SEQ, s3v_seqs[i], k->s_seq[i]);
     s3v_load(k, k->s_seq[2]);
     s3v_wr(k, S3V_SEQ, 0x15, k->s_seq[2]);
-    hm_wr8(k->regs, 0x83C2, k->s_misc);
+    s3v_out(k, 0x3C2, k->s_misc);
     s3v_wr(k, S3V_CRT, 0x39, k->s_39);
     s3v_wr(k, S3V_CRT, 0x38, k->s_38);
     s3v_wr(k, S3V_SEQ, 0x08, k->s_08);
@@ -262,8 +282,8 @@ static void s3v_text(struct s3v *k)
 
 static void s3v_crtc(struct s3v *k, const struct s3v_mode *m)
 {
-    /* 16 Bit: ViRGE und DX zaehlen zwei Takte je Punkt */
-    uint8_t x2 = !k->deep && k->kind & (S3V_VIRGE | S3V_DX) ? 1 : 0, i, ex;
+    /* 16 Bit: Trio, ViRGE und DX zaehlen zwei Takte je Punkt */
+    uint8_t x2 = !k->deep && k->kind & (S3V_VIRGE | S3V_DX | S3V_TRIO) ? 1 : 0, i, ex;
     uint16_t hd = (m->w << x2 >> 3) - 1, hs = m->hs << x2 >> 3, he = m->he << x2 >> 3;
     uint16_t ht = (m->ht << x2 >> 3) - 5, vd = m->h - 1, vs = m->vs - 1;
     uint16_t ve = m->ve - 1, vt = m->vt - 2, wd = k->pitch >> 3, j;
@@ -280,7 +300,7 @@ static void s3v_crtc(struct s3v *k, const struct s3v_mode *m)
     s3v_wr(k, S3V_CRT, 0x11, (uint8_t)((ve & 0x0F) | 0x20));  /* Sperre auf */
     s3v_wr(k, S3V_CRT, 0x00, (uint8_t)ht);
     s3v_wr(k, S3V_CRT, 0x01, (uint8_t)hd);
-    s3v_wr(k, S3V_CRT, 0x02, (uint8_t)hd);
+    s3v_wr(k, S3V_CRT, 0x02, (uint8_t)(hd + (k->dev == S3T_V2)));
     s3v_wr(k, S3V_CRT, 0x03, (uint8_t)(((ht + 4) & 0x1F) | 0x80));
     s3v_wr(k, S3V_CRT, 0x04, (uint8_t)hs);
     s3v_wr(k, S3V_CRT, 0x05, (uint8_t)((((ht + 4) & 0x20) << 2) | (he & 0x1F)));
@@ -316,12 +336,12 @@ static void s3v_crtc(struct s3v *k, const struct s3v_mode *m)
                                        ((vd & 0x400) >> 8) | ((vs & 0x400) >> 6) | 0x40));
     s3v_wr(k, S3V_CRT, 0x51, (uint8_t)((wd & 0x300) >> 4));
 
-    (void)hm_rd8(k->regs, 0x83DA);      /* Attribute: Index zuerst        */
+    (void)s3v_in(k, 0x3DA);      /* Attribute: Index zuerst        */
     for (i = 0; i < 0x15; i++) {
-        hm_wr8(k->regs, 0x83C0, i);
-        hm_wr8(k->regs, 0x83C0, i < 0x10 ? i : i == 0x10 ? 0x41 : i == 0x12 ? 0x0F : 0);
+        s3v_out(k, 0x3C0, i);
+        s3v_out(k, 0x3C0, i < 0x10 ? i : i == 0x10 ? 0x41 : i == 0x12 ? 0x0F : 0);
     }
-    hm_wr8(k->regs, 0x83C0, 0x20);
+    s3v_out(k, 0x3C0, 0x20);
 }
 
 /* 32 Bit bei ViRGE, DX und VX: das Bild kommt durch den "Streams Processor",
@@ -387,7 +407,7 @@ static void s3v_set(struct s3v *k, uint8_t step)
             s3v_wr(k, S3V_CRT, 0x90, (uint8_t)(k->pitch >> 11) | 0x80);
         }
         /* Farbe, Takt aus der PLL */
-        hm_wr8(k->regs, 0x83C2, m->pos ? 0x2F : 0xEF);
+        s3v_out(k, 0x3C2, m->pos ? 0x2F : 0xEF);
         s3v_crtc(k, m);
         s3v_wr(k, S3V_SEQ, 0x12, m->n[c]);
         s3v_wr(k, S3V_SEQ, 0x13, m->m[c]);

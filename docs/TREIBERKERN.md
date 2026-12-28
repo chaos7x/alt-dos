@@ -37,8 +37,10 @@ bleibt. Die Schnittstellen selbst beschreibt `docs/DDI.md`.
 | HD Audio | `chip/hda.h` | nur 7.x | QEMU (ICH6, ICH9) |
 | Matrox Millennium, Mystique, Millennium II | `chip/mga.h` | nur 7.x (`kernel7/display/cards.c`, Ring 3); 6.x behält `MGA.SYS` | 86Box P3B-F (alle drei), 486SP3C (Millennium) |
 | S3 ViRGE, DX/GX, VX, GX2, Trio3D/2X | `chip/s3v.h` | nur 7.x (wie Matrox); 6.x behält `S3VIRGE.SYS` | 28.12.2026: 86Box P3B-F (alle bis auf die GX), 486SP3C (ViRGE) |
+| S3 Trio32, Trio64, Trio64V+, Trio64V2 | `chip/s3t.h`, dazu `chip/s3v.h` | nur 7.x (wie Matrox); 6.x zeichnet dort ohne 2D-Einheit | 28.12.2026: 86Box P3B-F (alle), 486SP3C (Trio64) |
+| Cirrus Logic GD5430 bis GD5480 (PCI) | `chip/cl.h` | nur 7.x (wie Matrox); 6.x behält `CIRRUS.SYS` | 28.12.2026: 86Box P3B-F, 486SP3C (GD5434, GD5440), QEMU (GD5446) |
 
-Die Kerne für Matrox und S3 laufen in der 7.x in Ring 3 und übersetzen auch mit Watcom für
+Die Kerne für Matrox, S3 und Cirrus laufen in der 7.x in Ring 3 und übersetzen auch mit Watcom für
 286 und 386. Hüllen für die 6.x gibt es nicht; sie wären der Weg, falls die
 Grafikschnittstelle der 7.x einmal in eine 6.9 kommt (Idee des Nutzers,
 27.12.2026, nicht entschieden).

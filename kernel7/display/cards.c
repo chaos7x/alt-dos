@@ -4,6 +4,8 @@
  *   mga     Matrox Millennium, Mystique, Millennium II; der Kern steht in
  *           drivers/chip/mga.h und gilt auch fuer die 6.x
  *   s3      S3 ViRGE-Familie und Trio3D/2X, Kern in drivers/chip/s3v.h
+ *   trio    S3 Trio32, Trio64, V+ und V2, Kern in drivers/chip/s3t.h
+ *   cl      Cirrus Logic GD5430 bis GD5480, Kern in drivers/chip/cl.h
  *   bochs   Standard-VGA von QEMU und Proxmox (Bochs DISPI), auch in deren
  *           VirtIO-Karte
  *   linear  das Bild, das die UEFI-Firmware eingerichtet hat, jede Karte
@@ -11,7 +13,8 @@
  * bochs und linear zeichnet der Prozessor. */
 #include "display.h"
 #include "../../drivers/chip/mga.h"
-#include "../../drivers/chip/s3v.h"
+#include "../../drivers/chip/s3t.h"
+#include "../../drivers/chip/cl.h"
 
 /* --- Bild im Speicher --------------------------------------------------- */
 
@@ -201,18 +204,16 @@ static uint32_t rgb565(uint32_t c)
     return (c >> 8 & 0xF800) | (c >> 5 & 0x07E0) | (c >> 3 & 0x1F);
 }
 
-/* Reicht der Speicher fuer len Byte? Ab 2 MB nachsehen: die BAR ist immer
- * gleich gross, und fehlende Baenke spiegeln oft die vorhandenen */
-static int has_mem(unsigned bar, uint32_t len)
+/* Ist der Speicher vor len Byte da, oder spiegelt sich dort die untere
+ * Haelfte? Die BAR ist immer gleich gross */
+static int is_mem(unsigned bar, uint32_t len, uint32_t half)
 {
     volatile uint32_t *p, *q;
     int32_t a, b;
     int ok = 1;
-    if (len <= 0x200000)
-        return 1;
     len = (len - 1) & ~4095UL;
     a = nk5(NK_DISPLAY, NK_U(dsp), NKDI_MAP, bar, len, 4096);
-    b = nk5(NK_DISPLAY, NK_U(dsp), NKDI_MAP, bar, len & 0x1FFFFF, 4096);
+    b = nk5(NK_DISPLAY, NK_U(dsp), NKDI_MAP, bar, len & (half - 1), 4096);
     if ((a < 0 && a > -4096) || (b < 0 && b > -4096))
         return 0;
     p = (volatile uint32_t *)a;
@@ -226,18 +227,24 @@ static int has_mem(unsigned bar, uint32_t len)
     nk2(NK_MEM_FREE, b, 0);
     return ok;
 }
+/* Reicht der Speicher fuer len Byte? 2 MB hat jede Karte, die so weit kommt */
+static int has_mem(unsigned bar, uint32_t len)
+{
+    return len <= 0x200000 || is_mem(bar, len, 0x200000);
+}
 
-/* Datenfenster: aufsteigend schreiben, dann fasst die Bruecke zusammen */
-static HWREGS win;
+/* Datenfenster: aufsteigend schreiben, dann fasst die Bruecke zusammen. Auch
+ * ein Port, dann ist es nur ein Doppelwort gross */
+static hwreg_t win;
 static unsigned win_at, win_end;
 static void out(uint32_t v)
 {
-    hm_wr32(win, win_at, v);
+    hw_wr32(win, win_at, v);
     win_at += 4;
     if (win_at == win_end)
         win_at = 0;
 }
-static void window(HWREGS w, unsigned end)
+static void window(hwreg_t w, unsigned end)
 {
     win = w;
     win_at = 0;
@@ -412,7 +419,7 @@ static void hw_mono(int x, int y, const uint8_t *bits, unsigned stride,
              (uint16_t)(c->y1 - c->y0), col(fg), bg == DC_NONE ? 0 : col(bg),
              bg == DC_NONE, (uint16_t)c->x0, (uint16_t)c->y0,
              (uint16_t)c->x1, (uint16_t)c->y1);
-    window(k.regs, 0x1C00);
+    window((hwreg_t)k.regs, 0x1C00);
     out_strip(&s, stride, c->y1 - c->y0);
 }
 static void hw_image(int x, int y, const uint32_t *px, unsigned stride,
@@ -423,7 +430,7 @@ static void hw_image(int x, int y, const uint32_t *px, unsigned stride,
         return;
     mga_image(&k, (uint16_t)c->x0, (uint16_t)c->y0, (uint16_t)(c->x1 - c->x0),
               (uint16_t)(c->y1 - c->y0));
-    window(k.regs, 0x1C00);
+    window((hwreg_t)k.regs, 0x1C00);
     for (l = c->y0; l < c->y1; l++) {
         const uint32_t *s = px + (unsigned)(l - y) * stride + (c->x0 - x);
         if (!k.deep)
@@ -476,21 +483,36 @@ static void s3_idle(void)
         dead = 1;
 }
 
+/* IN und OUT auf die Ports der Karte, bis sie wieder im Textmodus ist */
+static int ports(int on)
+{
+    return nk3(NK_DISPLAY, dsp, NKDI_PORTS, on) == 0;
+}
+
 /* Das BIOS laesst das Registerfenster meist aus, dann hilft nur der Weg ueber
  * die Ports */
-static uint32_t s3_crt(unsigned i, uint32_t c)
+static uint8_t s3_crt(uint8_t i, int c)
 {
-    return (uint32_t)nk4(NK_DISPLAY, dsp, NKDI_VGA, 0x3D4 | i << 16, c);
+    uint8_t old;
+    hw_wr8(0x3D4, 0, i);
+    old = hw_rd8(0x3D4, 1);
+    if (c >= 0)
+        hw_wr8(0x3D4, 1, (uint8_t)c);
+    return old;
 }
 static void s3_wake(void)
 {
-    uint32_t o38 = s3_crt(0x38, 0x48), o39 = s3_crt(0x39, 0xA5);
-    uint32_t base = d.bar[0].base;
-    if (s3_crt(0x59, NKDI_READ) != base >> 24)    /* manche DX, sagt X.Org */
-        s3_crt(0x59, base >> 24);
-    s3_crt(0x53, s3_crt(0x53, NKDI_READ) | 0x08);
+    uint8_t o38, o39, base = (uint8_t)(d.bar[0].base >> 24);
+    if (!ports(1))
+        return;
+    o38 = s3_crt(0x38, 0x48);
+    o39 = s3_crt(0x39, 0xA5);
+    if (s3_crt(0x59, -1) != base)       /* manche DX, sagt X.Org */
+        s3_crt(0x59, base);
+    s3_crt(0x53, s3_crt(0x53, -1) | 0x08);
     s3_crt(0x39, o39);
     s3_crt(0x38, o38);
+    ports(0);
 }
 
 static int s3_open(int w, int h, int bits)
@@ -594,7 +616,7 @@ static void s3_mono(int x, int y, const uint8_t *bits, unsigned stride,
              (uint16_t)(c->y1 - c->y0), rgb565(fg), bg == DC_NONE ? 0 : rgb565(bg),
              bg == DC_NONE, (uint16_t)c->x0, (uint16_t)c->y0,
              (uint16_t)c->x1, (uint16_t)c->y1);
-    window(v.regs, S3V_DATA);
+    window((hwreg_t)v.regs, S3V_DATA);
     out_strip(&s, stride, c->y1 - c->y0);
 }
 static void s3_image(int x, int y, const uint32_t *px, unsigned stride,
@@ -610,7 +632,7 @@ static void s3_image(int x, int y, const uint32_t *px, unsigned stride,
         return;
     s3v_image(&v, (uint16_t)c->x0, (uint16_t)c->y0, (uint16_t)(c->x1 - c->x0),
               (uint16_t)(c->y1 - c->y0));
-    window(v.regs, S3V_DATA);
+    window((hwreg_t)v.regs, S3V_DATA);
     for (l = c->y0; l < c->y1; l++)
         out_565(px + (unsigned)(l - y) * stride + (c->x0 - x), c->x1 - c->x0);
 }
@@ -632,4 +654,315 @@ static void s3_curpos(int x, int y, int on)
 const struct card card_s3 = {
     "S3 ViRGE", s3_open, s3_end, s3_fill, s3_invert, s3_copy, s3_mono, s3_image, s3_idle,
     s3_cursor, s3_curpos, 0, 0
+};
+
+/* --- S3 Trio32, Trio64, V+, V2 ---------------------------------------------- */
+
+static struct s3t t3;
+
+static int t3_is_idle(void) { return !s3t_busy(); }
+
+static int t3_room(void)
+{
+    if (!dead && !spin(s3t_room, 1000))
+        dead = 1;
+    return !dead;
+}
+static void t3_idle(void)
+{
+    if (!dead && !spin(t3_is_idle, 1000))
+        dead = 1;
+}
+/* Farben, Verknuepfung und Ausschnitt fuellen die Schlange schon fast */
+static int t3_plain(uint16_t mix)
+{
+    if (!t3_room())
+        return 0;
+    s3t_plain(&t3, mix);
+    return t3_room();
+}
+
+static int t3_open(int w, int h, int bits)
+{
+    unsigned i;
+    if (d.vendor != 0x5333 || !s3t_id(&t3, d.device))
+        return 0;
+    if (bits == 32 || !ports(1))
+        return -1;
+    for (i = 0; i < S3V_MODES && (s3v_modes[i].w != w || s3v_modes[i].h != h); i++)
+        ;
+    if (!s3t_alive(&t3) || !s3t_begin(&t3, (uint8_t)i))
+        goto off;
+    if (d.flags & NKDF_GRAPHICS)        /* ein anderer kam nicht mehr dazu */
+        memcpy(&t3.v.saved, d.keep, sizeof t3.v - offsetof(struct s3v, saved));
+    else
+        s3v_save(&t3.v);
+    W = t3.v.w;
+    H = t3.v.h;
+    pitch = t3.v.pitch;
+    s3t_set(&t3, 0);
+    nk_sleep(10);
+    s3t_set(&t3, 1);
+    dead = 0;
+    t3_idle();
+    if (dead || !has_mem(0, cur_at() + 1024)) {
+        s3t_text(&t3);
+        goto off;
+    }
+    d.image = (struct nk_image){ 0, 0, t3.v.w, t3.v.h, pitch, 16, 16, 8, 0 };
+    memcpy(d.keep, &t3.v.saved, sizeof t3.v - offsetof(struct s3v, saved));
+    return 1;
+off:
+    ports(0);
+    return -1;
+}
+static void t3_end(void)
+{
+    t3_idle();
+    s3t_text(&t3);
+}
+
+static void t3_fill(const struct rect *r, uint32_t c)
+{
+    if (t3_plain(TM_FG))
+        s3t_fill(&t3, (uint16_t)r->x0, (uint16_t)r->y0, (uint16_t)(r->x1 - r->x0),
+                 (uint16_t)(r->y1 - r->y0), (uint16_t)rgb565(c));
+}
+static void t3_invert(const struct rect *r)
+{
+    if (t3_plain(TM_NOT))
+        s3t_invert(&t3, (uint16_t)r->x0, (uint16_t)r->y0, (uint16_t)(r->x1 - r->x0),
+                   (uint16_t)(r->y1 - r->y0));
+}
+static void t3_copy(int sx, int sy, const struct rect *r)
+{
+    if (t3_plain(TM_BLT))
+        s3t_copy((uint16_t)sx, (uint16_t)sy, (uint16_t)r->x0, (uint16_t)r->y0,
+                 (uint16_t)(r->x1 - r->x0), (uint16_t)(r->y1 - r->y0));
+}
+static void t3_mono(int x, int y, const uint8_t *bits, unsigned stride,
+                    uint32_t fg, uint32_t bg, const struct rect *c)
+{
+    struct strip s;
+    strip(&s, x, y, bits, stride, c);
+    if (!t3_room())
+        return;
+    s3t_expand(&t3, (uint16_t)rgb565(bg), bg == DC_NONE);
+    if (!t3_room())
+        return;
+    s3t_clip(&t3, (uint16_t)c->x0, (uint16_t)c->y0, (uint16_t)c->x1, (uint16_t)c->y1);
+    t3_idle();
+    if (dead)
+        return;
+    s3t_mono(&t3, (uint16_t)s.x, (uint16_t)c->y0, (uint16_t)s.w,
+             (uint16_t)(c->y1 - c->y0), (uint16_t)rgb565(fg));
+    window(S3T_DATA, 4);
+    out_strip(&s, stride, c->y1 - c->y0);
+}
+static void t3_image(int x, int y, const uint32_t *px, unsigned stride,
+                     const struct rect *c)
+{
+    int l;
+    if (!t3_plain(TM_DATA))
+        return;
+    t3_idle();
+    if (dead)
+        return;
+    s3t_image(&t3, (uint16_t)c->x0, (uint16_t)c->y0, (uint16_t)(c->x1 - c->x0),
+              (uint16_t)(c->y1 - c->y0));
+    window(S3T_DATA, 4);
+    for (l = c->y0; l < c->y1; l++)
+        out_565(px + (unsigned)(l - y) * stride + (c->x0 - x), c->x1 - c->x0);
+}
+static void t3_cursor(const uint8_t *andm, const uint8_t *xorm)
+{
+    uint8_t *p = cur_map(0);
+    if (!p)
+        return;
+    t3_idle();
+    s3v_cursor(&t3.v, andm, xorm, p, cur_at());
+    cur_unmap(p);
+}
+static void t3_curpos(int x, int y, int on)
+{
+    s3v_curpos(&t3.v, (int16_t)x, (int16_t)y, (uint8_t)(on != 0));
+}
+
+const struct card card_trio = {
+    "S3 Trio", t3_open, t3_end, t3_fill, t3_invert, t3_copy, t3_mono, t3_image, t3_idle,
+    t3_cursor, t3_curpos, 0, 0
+};
+
+/* --- Cirrus Logic GD543x, GD544x, GD5480 -------------------------------------- */
+
+static struct cl cl;
+static uint8_t *cl_mem;                 /* die letzten 4 KB der Karte */
+
+static int cl_is_idle(void) { return !cl_busy(); }
+static void cl_idle(void)
+{
+    if (!dead && !spin(cl_is_idle, 1000))
+        dead = 1;
+}
+static int cl_ready(void)
+{
+    cl_idle();
+    return !dead;
+}
+
+static int cl_open(int w, int h, int bits)
+{
+    unsigned i;
+    int32_t r;
+    if (d.vendor != 0x1013 || !cl_id(&cl, d.device))
+        return 0;
+    if (bits == 32 || !ports(1))
+        return -1;
+    for (i = 0; i < CL_MODES && (cl_modes[i].w != w || cl_modes[i].h != h); i++)
+        ;
+    if (!cl_alive() || !cl_begin(&cl, (uint8_t)i))
+        goto off;
+    if (d.flags & NKDF_GRAPHICS)        /* ein anderer kam nicht mehr dazu */
+        memcpy(&cl.saved, d.keep, sizeof cl - offsetof(struct cl, saved));
+    else
+        cl_save(&cl);
+    W = cl.w;
+    H = cl.h;
+    pitch = cl.pitch;
+    cl_set(&cl);
+    /* Muster und Zeiger liegen am wirklichen Ende */
+    while (cl.kb > 1024 && !is_mem(0, (uint32_t)cl.kb << 10, (uint32_t)cl.kb << 9))
+        cl.kb >>= 1;
+    if (cl_top(&cl) < pitch * (uint32_t)H)
+        goto bad;
+    if (!fb && map_fb(0, pitch * (uint32_t)H) < 0)
+        goto bad;
+    r = nk5(NK_DISPLAY, NK_U(dsp), NKDI_MAP, 0, cl_top(&cl), 4096);
+    if (r > -4096 && r < 0)
+        goto bad;
+    cl_mem = (uint8_t *)r;
+    memset(cl_mem + CL_PAT, 0xFF, 8);
+    dead = 0;
+    cl_idle();
+    if (dead)
+        goto bad;
+    d.image = (struct nk_image){ 0, 0, cl.w, cl.h, pitch, 16, 16, 8, 0 };
+    memcpy(d.keep, &cl.saved, sizeof cl - offsetof(struct cl, saved));
+    return 1;
+bad:
+    cl_text(&cl);
+off:
+    ports(0);
+    return -1;
+}
+_Static_assert(sizeof(struct cl) - offsetof(struct cl, saved) <= sizeof d.keep,
+               "keep zu klein");
+
+static void cl_end(void)
+{
+    cl_idle();
+    cl_text(&cl);
+}
+
+static void c_fill(const struct rect *r, uint32_t c)
+{
+    if (cl_ready())
+        cl_fill(&cl, (uint16_t)r->x0, (uint16_t)r->y0, (uint16_t)(r->x1 - r->x0),
+                (uint16_t)(r->y1 - r->y0), (uint16_t)rgb565(c));
+}
+static void c_invert(const struct rect *r)
+{
+    if (cl_ready())
+        cl_invert(&cl, (uint16_t)r->x0, (uint16_t)r->y0, (uint16_t)(r->x1 - r->x0),
+                  (uint16_t)(r->y1 - r->y0));
+}
+static void c_copy(int sx, int sy, const struct rect *r)
+{
+    if (cl_ready())
+        cl_copy(&cl, (uint16_t)sx, (uint16_t)sy, (uint16_t)r->x0, (uint16_t)r->y0,
+                (uint16_t)(r->x1 - r->x0), (uint16_t)(r->y1 - r->y0));
+}
+/* vier Byte eines einfarbigen Bildes, sh Bits nach links geschoben */
+static uint32_t bits32(const uint8_t *b, unsigned sh)
+{
+    uint32_t v = *(const uint32_t *)b;
+    return !sh ? v : __builtin_bswap32(__builtin_bswap32(v) << sh | b[4] >> (8 - sh));
+}
+/* Die Einheit beschneidet nicht, und die Zeilen folgen ohne Luecke */
+static void c_mono(int x, int y, const uint8_t *bits, unsigned stride,
+                   uint32_t fg, uint32_t bg, const struct rect *c)
+{
+    unsigned skip = (unsigned)(c->x0 - x), sh = skip & 7, n, have = 0;
+    unsigned bytes = (unsigned)(c->x1 - c->x0 + 7) >> 3;
+    uint32_t v = 0;                     /* have Bits, die noch warten */
+    if (!cl_ready())
+        return;
+    cl_mono(&cl, (uint16_t)c->x0, (uint16_t)c->y0, (uint16_t)(c->x1 - c->x0),
+            (uint16_t)(c->y1 - c->y0), (uint16_t)rgb565(fg), (uint16_t)rgb565(bg),
+            bg == DC_NONE);
+    window((hwreg_t)cl_mem + CL_BITS, CL_CUR - CL_BITS);
+    bits += (skip >> 3) + (unsigned)(c->y0 - y) * stride;
+    for (n = (unsigned)(c->y1 - c->y0); n; n--, bits += stride) {
+        const uint8_t *b = bits;
+        unsigned left = bytes;
+        for (; left >= 4; left -= 4, b += 4) {
+            uint32_t w = bits32(b, sh);
+            out(v | w << have);
+            v = have ? w >> (32 - have) : 0;
+        }
+        if (left) {
+            uint32_t w = bits32(b, sh) & ((1UL << left * 8) - 1);
+            v |= w << have;
+            have += left * 8;
+            if (have >= 32) {
+                out(v);
+                have -= 32;
+                v = have ? w >> (left * 8 - have) : 0;
+            }
+        }
+    }
+    if (have)
+        out(v);
+}
+/* gleich in den Bildspeicher: die Einheit naehme dieselben Daten */
+static void c_image(int x, int y, const uint32_t *px, unsigned stride,
+                    const struct rect *c)
+{
+    int l;
+    if (!cl_ready())
+        return;
+    for (l = c->y0; l < c->y1; l++) {
+        const uint32_t *s = px + (unsigned)(l - y) * stride + (c->x0 - x);
+        uint16_t *p = (uint16_t *)(fb + (unsigned)l * pitch) + c->x0;
+        int n = c->x1 - c->x0;
+        if (NK_U(p) & 2) {
+            *p++ = (uint16_t)rgb565(*s++);
+            n--;
+        }
+        for (; n > 1; n -= 2, p += 2, s += 2)
+            *(uint32_t __attribute__((may_alias)) *)p = rgb565(s[0]) | rgb565(s[1]) << 16;
+        if (n)
+            *p = (uint16_t)rgb565(*s);
+    }
+}
+static void c_shape(void)
+{
+    if (cl_ready())
+        cl_shape(&cl, cl_mem + CL_CUR);
+}
+static void c_cursor(const uint8_t *andm, const uint8_t *xorm)
+{
+    cl_cursor(&cl, andm, xorm);
+    c_shape();
+}
+static void c_curpos(int x, int y, int on)
+{
+    if (on && cl_curshift(&cl, (int16_t)x, (int16_t)y))
+        c_shape();
+    cl_curpos(&cl, (int16_t)x, (int16_t)y, (uint8_t)(on != 0));
+}
+
+const struct card card_cl = {
+    "Cirrus Logic", cl_open, cl_end, c_fill, c_invert, c_copy, c_mono, c_image, cl_idle,
+    c_cursor, c_curpos, 0, 0
 };

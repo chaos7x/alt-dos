@@ -56,6 +56,8 @@ void hal_as_free(struct hal_as *as)     /* Programmseiten sind schon weg */
         hal_as_load(0);
     list_del(&as->node);
     hal_irq_restore(f);
+    if (as == ports_as)
+        hal_ports(0);
     for (i = 0; i < NUSER; i++)
         if (d[i]) {
             page_free(d[i] & ~(PAGE_SIZE - 1));
@@ -156,7 +158,7 @@ void hal_user_switch(struct hal_as *as, void *stack, void *fpu)
 {
     uint8_t ts = !fpu || fpu != fpu_owner;
     hal_as_load(as);
-    tss_stack((char *)stack + HAL_KSTACK);
+    tss_user((char *)stack + HAL_KSTACK, as);
     if (ts != ts_set) {
         ts_set = ts;
         if (ts)

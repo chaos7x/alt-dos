@@ -79,6 +79,7 @@ class Bild:
         z = [format(q >> 16, f'0{n}b') for q in z]
         voll = max(range(3, 11), key=lambda k: len(z[k].strip('0')))
         for fg, bg in arten:
+            fg, bg = bytes(self.v.farbe(fg)), bytes(self.v.farbe(bg))
             muster = [b''.join(fg if p == '1' else bg for p in q) for q in z]
             i = -1
             while True:
@@ -116,7 +117,7 @@ class Bild:
             if aktiv not in (None, a):
                 continue
             for x, y in self.suche(titel, 1, art):
-                if y > 2 and self.p(x - 7, y - 3) == tuple(HELL):         # Aussehen AT-DOS
+                if y > 2 and self.p(x - 7, y - 3) == self.v.farbe(HELL):  # Aussehen AT-DOS
                     yield x - 6, y + 18
                     continue
                 # NT 3.51: Titel mittig, links ein Strich und das Systemmenue
@@ -126,7 +127,7 @@ class Bild:
                 while u < self.h - 1 and self.p(k + 1, u) == grund:
                     u += 1
                 if self.p(k, y) == self.p(k + 1, u) == (0, 0, 0) and \
-                        self.p(k - 3, y) == tuple(HELL) and self.p(k - 9, y + 8) != grund:
+                        self.p(k - 3, y) == self.v.farbe(HELL) and self.p(k - 9, y + 8) != grund:
                     yield k - 18, u + 1
 
 
@@ -134,6 +135,7 @@ class Oberflaeche(Maschine):
     def __init__(self, build, opt, fuellen=None):
         super().__init__()
         self.maus = 'ps2'
+        self.grob = 'cirrus' in opt     # 16 Bit je Punkt
         for x in [x for x in opt if x.startswith('-maus=')]:
             opt.remove(x)
             self.maus = x[6:]
@@ -154,6 +156,10 @@ class Oberflaeche(Maschine):
             self.qs = socket.socket(socket.AF_UNIX)
             self.qs.connect(self.T + '/qmp')
             self.qmp({'execute': 'qmp_capabilities'})
+
+    def farbe(self, c):
+        """was die Karte aus c macht"""
+        return (c[0] & 248, c[1] & 252, c[2] & 248) if self.grob else tuple(c)
 
     def bild(self, grafik=False):
         return Bild(self) if grafik else super().bild()
