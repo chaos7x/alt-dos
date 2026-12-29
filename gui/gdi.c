@@ -969,6 +969,8 @@ static int b8_bank(WORD b)
 extern WORD g8b[2];
 void blk_rows(BYTE FAR *d, const BYTE FAR *s, WORD n, WORD dadd);
 #pragma aux blk_rows "blk_rows_" far parm [es di] [dx si] [ax] [bx] modify exact [cx dx si di];
+void rd_rows(BYTE FAR *d, const BYTE FAR *s, WORD n, WORD dadd);
+#pragma aux rd_rows "rd_rows_" far parm [es di] [dx si] [ax] [bx] modify exact [cx dx si di];
 static void blit8r(short y0, short y1, short x0, short x1, BYTE rd)
 {
     short y;
@@ -991,17 +993,6 @@ static void blit8r(short y0, short y1, short x0, short x1, BYTE rd)
         if (b != lb && b8_bank(b))
             return;
         lb = b;
-        if (rd) {                       /* Karte -> Schatten             */
-            m = 1;
-            k = (WORD)(0x10000UL - off) < n && off ? (WORD)(0x10000UL - off) : n;
-            fmemcpy(src, MKFP(phys, off), k);
-            if (k < n) {
-                if (b8_bank(++lb))
-                    return;
-                fmemcpy(src + k, MKFP(phys, 0), n - k);
-            }
-            continue;
-        }
         k = (WORD)(0 - off);            /* Rest des Fensters (0 = 64 KB) */
         if (!off || k >= n) {           /* so viele Zeilen, wie in Bank  */
             m = (1 << s8sh) - ((WORD)y & ((1 << s8sh) - 1));    /* und   */
@@ -1010,16 +1001,27 @@ static void blit8r(short y0, short y1, short x0, short x1, BYTE rd)
             r = (k - n) / vpitch;       /* weitere ganze Zeilen          */
             if (r < m)
                 m = r + 1;
-            g8b[0] = rowb - n;
             g8b[1] = m;
+            if (rd) {                   /* Karte -> Schatten             */
+                g8b[0] = vpitch - n;
+                rd_rows(src, MKFP(phys, off), n, rowb - n);
+                continue;
+            }
+            g8b[0] = rowb - n;
             blk_rows(MKFP(phys, off), src, n, vpitch - n);
             continue;
         }
         m = 1;
-        fmemcpy(MKFP(phys, off), src, k);
+        if (rd)
+            fmemcpy(src, MKFP(phys, off), k);
+        else
+            fmemcpy(MKFP(phys, off), src, k);
         if (b8_bank(++lb))
             return;
-        fmemcpy(MKFP(phys, 0), src + k, n - k);
+        if (rd)
+            fmemcpy(src + k, MKFP(phys, 0), n - k);
+        else
+            fmemcpy(MKFP(phys, 0), src + k, n - k);
     }
 }
 #define blit8(y0, y1, x0, x1) blit8r(y0, y1, x0, x1, 0)
@@ -8954,6 +8956,44 @@ static int hi_row(BYTE r3, BYTE FAR *d, const BYTE FAR *s, short sx, short sy, s
     else rop_or((WORD FAR *)d, (const WORD FAR *)s, n);
     return 1;
 }
+/* Bildschirm ab sx, sy in den Ausschnitt c einer Bitmap derselben Farbtiefe:
+   gleich von der Karte statt erst in den Schatten (6.9) -> 0 = steht schon im
+   Schatten */
+static int blt_read(const RECT FAR *c, short sx, short sy)
+{
+    short y, w = c->right - c->left, h = c->bottom - c->top;
+    WORD n = (WORD)w * bpx, off, k, m, r;
+    DWORD lin = mulw(sy, vpitch) + (WORD)sx * bpx;
+    BYTE FAR *d;
+    if (!acq_on || cwin || (sx >= vx0 && sx + w <= vx1 && sy >= vy0 && sy + h <= vy1))
+        return 0;
+    if (dx0 < dx1)
+        dr_blit();
+    if (iqn)
+        iq_hit(sx, sy, sx + w, sy + h);
+    if (cux >= 0)
+        cu_hit(sx, sy, sx + w, sy + h);
+    for (y = c->top; h; y += m, h -= m, sy += m, lin += mulw(m, vpitch)) {
+        d = row8(y) + (WORD)c->left * bpx;
+        off = (WORD)lin;
+        k = (WORD)(0 - off);            /* Rest des Fensters (0 = 64 KB) */
+        m = 1;
+        if (off && k < n) {             /* Zeile ueber zwei Baenke       */
+            card_rw(sx, sy, d, n, 1);
+            continue;
+        }
+        if (b8_bank((WORD)(lin >> 16)))
+            break;
+        if (SELOF(tb[0])) {             /* am Stueck: so viele Zeilen,   */
+            r = (k - n) / vpitch;       /* wie in die Bank passen        */
+            m = r < (WORD)h ? r + 1 : h;
+        }
+        g8b[0] = vpitch - n;
+        g8b[1] = m;
+        rd_rows(d, MKFP(phys, off), n, tpitch - n);
+    }
+    return 1;
+}
 /* BitBlt mit Verknuepfung n in das sichtbare Rechteck c auf der Karte: Quelle
    ist der Bildschirm, ein Bild derselben Farbtiefe oder ein einfarbiges
    -> 0 = zeichnet die CPU */
@@ -9716,6 +9756,11 @@ static BOOL blt_i(HDC hd, short x, short y, short w, short h,
                     card_row(c.left, yy, srow8(SY + (yy - Y)) + (SX + (c.left - X)) * bpx,
                              (c.right - c.left) * bpx);
                 ax0 = c.left; ay0 = c.top; ax1 = c.right; ay1 = c.bottom;
+                gdi_dirty(c.left, c.top, c.right, c.bottom);
+                continue;
+            }
+            if (r3 == 0xCC && fsscr && !tscr && fsnp == tnp && tnp >= 8 &&
+                blt_read(&c, SX + (c.left - X), SY + (c.top - Y))) {
                 gdi_dirty(c.left, c.top, c.right, c.bottom);
                 continue;
             }

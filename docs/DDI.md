@@ -497,7 +497,16 @@ Rechenzeit der CPU in µs, 6.9 davor -> danach, Median aus zwei Läufen:
 | Fenster 150×200 öffnen und schließen | 18.107 -> 9.922 | 22.565 -> 9.366 | 20.486 -> 9.422 | 21.357 -> 9.810 | 21.484 -> 14.939 |
 
 Ellipsen, breite und gepunktete Linien, Text und unverknüpfte Bitmaps
-kosten so viel wie vorher (bis 5 % mehr, Lesen vom Bildschirm bis 11 %).
+kosten so viel wie vorher (bis 7 % mehr).
+
+Lesen vom Bildschirm (`BitBlt` in eine Bitmap, 100×100, Mikrosekunden,
+P3B-F, 6.8 -> jetzt): Millennium II 2.019 -> 1.818, Trio3D/2X 3.947 ->
+3.750, GD5446 3.563 -> 3.345. `blt_read` (`gui/gdi.c`) holt die Zeilen gleich
+von der Karte in die Bitmap, so viele am Stück, wie in die Bank passen, und
+richtet die Zugriffe auf die Karte aus (`rd_rows` in `gcrt.asm`); vorher ging
+jede Zeile erst in den Schatten und von dort in die Bitmap. Den Rest kostet
+der Bus: die CPU wartet auf jedes Doppelwort. Was schon im Schatten steht,
+kommt weiter von dort.
 
 ISA-Karten am 386DX/40 (asus386, 640×480×8, Millisekunden, 6.8 -> jetzt):
 
@@ -511,12 +520,14 @@ ISA-Karten am 386DX/40 (asus386, 640×480×8, Millisekunden, 6.8 -> jetzt):
 | Strecken 100×75 auf 200×150 | 1.297 -> 28 | 1.298 -> 28 |
 | Fenster 150×200 öffnen und schließen | 148 -> 119 | 221 -> 177 |
 | Ellipse 100×80 | 19,8 -> 19,3 | 16,3 -> 17,3 |
-| Lesen vom Bildschirm 100×100 | 8 -> 9,5 | 9,5 -> 11 |
+| Lesen vom Bildschirm 100×100 | 8 -> 6 | 9,5 -> 7,5 |
 
 Auf dem W32i kosteten viele kleine Flächen (Ellipsen, breite Linien) mit dem
 zweiteiligen Treiber zuerst rund 20 % mehr als in 6.8: jede schrieb alle
 Register der Einheit. `w32_fill` schreibt jetzt für die nächste Fläche nur
-noch Farbe, Größe und Ziel.
+noch Farbe, Größe und Ziel. Dasselbe auf der Matrox (Ellipse 21 %,
+breite Linien 15 % über 6.8): `mga_next` für Flächen, die in der Liste
+aufeinander folgen, jetzt gleichauf mit 6.8 (bis 2 %).
 
 **Geprüft in 86Box**, Punkt für Punkt gegen 6.8 mit den beiden Korrekturen
 unten: neun Szenen aus zufälligen Verknüpfungen, Mustern, Symbolen, Linien,

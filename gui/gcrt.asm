@@ -1479,6 +1479,53 @@ blk_rows_:
         pop     bp
         retf
 
+; void rd_rows(d, s, n, dadd): wie blk_rows, aber Karte -> Speicher: die Quelle
+; ausgerichtet, damit jeder Buszugriff ein ganzes Doppelwort (Wort) holt
+global rd_rows_
+rd_rows_:
+        push    bp
+        push    ds
+        mov     bp, [_g8b+2]
+        mov     cx, [_g8b]
+        mov     ds, dx
+        mov     dx, cx
+        cld
+.r:
+%ifdef CPU386
+        push    ax
+        cmp     ax, 16
+        jbe     .k
+        mov     cx, si
+        neg     cx
+        and     cx, 3
+        sub     ax, cx
+        rep     movsb
+.k:     mov     cx, ax
+        shr     cx, 2
+        db      0F3h, 66h, 0A5h         ; REP MOVSD (cpu 286)
+        mov     cx, ax
+        and     cx, 3
+        rep     movsb
+        pop     ax
+%else
+        mov     cx, ax
+        test    si, 1
+        jz      .g
+        movsb
+        dec     cx
+.g:     shr     cx, 1
+        rep     movsw
+        adc     cx, cx
+        rep     movsb
+%endif
+        add     di, bx
+        add     si, dx
+        dec     bp
+        jnz     .r
+        pop     ds
+        pop     bp
+        retf
+
 ; Zeichen 8x16 in den Zeilenpuffer (84 Bytes je Zeile), DX:SI Bild, ES:DI
 ; Ziel, CX Schieben nach links (1-7) als Wort bzw. ohne
 global tx_or16_

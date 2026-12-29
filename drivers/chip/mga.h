@@ -535,6 +535,17 @@ static void mga_fill(struct mga *k, uint16_t x, uint16_t y, uint16_t w,
     hm_wr32(k->regs, MG_YDSTLEN + MG_GO, ((uint32_t)y << 16) | h);
 }
 
+/* noch eine Flaeche gleich nach mga_fill, Verknuepfung und Schnitt stehen;
+   3 Plaetze */
+static void mga_next(struct mga *k, uint16_t x, uint16_t y, uint16_t w,
+                     uint16_t h, uint32_t c)
+{
+    HWREGS r = k->regs;
+    hm_wr32(r, MG_FCOL, mga_col(k, c));
+    hm_wr32(r, MG_FXBNDRY, ((uint32_t)(x + w) << 16) | x);
+    hm_wr32(r, MG_YDSTLEN + MG_GO, ((uint32_t)y << 16) | h);
+}
+
 /* wie mga_fill, aber jeder Punkt mit c exklusiv-oder verknuepft */
 static void mga_xor(struct mga *k, uint16_t x, uint16_t y, uint16_t w,
                     uint16_t h, uint32_t c)

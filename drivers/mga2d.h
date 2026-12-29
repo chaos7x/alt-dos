@@ -127,6 +127,18 @@ static uint8_t m2_part(struct m2d *d, const uint8_t HWPTR u, uint16_t n)
             m2_mix(d, f->fl, 1);
             mga_fill(&d->k, f->x, f->y, f->w, f->h, f->c);
             o += sizeof(struct ddi_lfill);
+            /* Ellipsen, breite Linien: viele kleine Flaechen hintereinander */
+            for (dw = f->fl; n - o >= sizeof(struct ddi_lfill); o += sizeof(struct ddi_lfill)) {
+                f = (const struct ddi_lfill HWPTR)(u + o);
+                if (f->art != DDIL_FILL || f->fl != (uint8_t)dw ||
+                    !m2_in(d, f->x, f->y, f->w, f->h))
+                    break;              /* falsche Angabe: oben           */
+                if (d->slots < 3)
+                    m2_room(d, 3);
+                else
+                    d->slots -= 3;
+                mga_next(&d->k, f->x, f->y, f->w, f->h, f->c);
+            }
             continue;
         }
         if (u[o] == DDIL_LINE && n - o >= sizeof(struct ddi_lline)) {
