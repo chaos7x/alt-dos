@@ -392,7 +392,7 @@ static void ioctl(struct drv_ioc __far *q)
     switch (q->fn) {
     case DDI_INFO:                      /* 32 Bit erst ab GD5434         */
         ddi_info_put(q, 0x5400, id, DDIC_FILL | DDIC_COPY | DDIC_ROWS | DDIC_CURSOR |
-                     DDIC_LIST | (mm ? DDIC_MAP : 0),
+                     DDIC_LIST | DDIC_LINE | (mm ? DDIC_MAP : 0),
                      DDIB_8 | DDIB_15 | DDIB_16 | (id >= ID_5434 ? DDIB_32 : 0),
                      0, "CIRRUS.SYS");
         return;

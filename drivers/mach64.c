@@ -223,7 +223,7 @@ static void ioctl(struct drv_ioc __far *q)
     switch (q->fn) {
     case DDI_INFO:                      /* Zeiger: vor SETUP "vielleicht" */
         ddi_info_put(q, dev, rev, DDIC_FILL | DDIC_COPY | DDIC_ROWS | DDIC_SYNC |
-                     DDIC_LIST | DDIC_MAP |
+                     DDIC_LIST | DDIC_LINE | DDIC_MAP |
                      (!ready || c_ok ? DDIC_CURSOR : 0),
                      DDIB_8 | DDIB_15 | DDIB_16 | DDIB_32, 0x1002, "MACH64.SYS");
         return;

@@ -25,6 +25,7 @@
 #ifndef W32_H
 #define W32_H
 #include "hw.h"
+#include "line.h"
 
 #define W32_ACL     0x0F00              /* k->acl: Seite BF000h + dies    */
 /* in den letzten 4 KB des Bildspeichers */
@@ -214,6 +215,43 @@ static void w32_copy(struct w32 *k, uint16_t sx, uint16_t sy, uint16_t dx, uint1
         d += n - 1;
     }
     w32_run(k, dir, 0, 0x77, 0x77, W32_SRCCOPY, W32_SRCCOPY, s, s, d, n, h);
+}
+/* Schraege Linie ganz im Bild (line.h) -> 0 = geht nicht: nur der W32p kann es,
+   Strecken bis 2047 Punkte (Register zu 12 Bit) und Zeilen bis 4096 Byte.
+   8Fh Bit 7 = Linie, 5 = Abweichung aus AAh, 2 = Hauptrichtung x; AC/AEh
+   Strecken; die Zaehler gelten je Richtung, der der Nebenrichtung ist offen.
+   Nach links beginnt ein Punkt mit seinem letzten Byte (X.Org tseng) */
+static int w32_bres(struct w32 *k, const struct hw_line HWPTR l, uint32_t c, uint8_t rop)
+{
+    HWREGS a = k->acl;
+    uint8_t b = (uint8_t)((1 << k->bsh) - 1), v = l->fl & LN_LEFT ? b : 0;
+    uint16_t p = k->pitch - 1, n = l->n - 1;
+    if (!k->isp || l->ad > 4095 || (l->fl & LN_YMAJ ? n > 0xFFE : n > 0xFFE >> k->bsh))
+        return 0;
+    w32_win(k);
+    w32_col(k, 0, c);
+    hm_wr8(a, 0x30, 0);
+    hm_wr32(a, 0x80, k->top + W32_PAT + v);
+    hm_wr32(a, 0x84, 0UL);
+    hm_wr16(a, 0x88, p);
+    hm_wr16(a, 0x8A, p);
+    hm_wr16(a, 0x8C, p);
+    hm_wr8(a, 0x8E, b << 4);            /* zaehlt in Punkten              */
+    hm_wr8(a, 0x8F, 0xA0 | (l->fl & LN_YMAJ ? 0 : 4) | (l->fl & LN_UP ? 2 : 0) |
+                    (l->fl & LN_LEFT ? 1 : 0));
+    hm_wr8(a, 0x90, 0x02);
+    hm_wr8(a, 0x92, 0x77);
+    hm_wr16(a, 0x98, l->fl & LN_YMAJ ? 0xFFF : n << k->bsh);
+    hm_wr16(a, 0x9A, l->fl & LN_YMAJ ? n : 0xFFF);
+    hm_wr8(a, 0x9C, 0);
+    hm_wr8(a, 0x9D, 0);
+    hm_wr8(a, 0x9E, rop);
+    hm_wr8(a, 0x9F, rop);
+    hm_wr16(a, 0xAA, (uint16_t)(l->e + (int16_t)l->ad));
+    hm_wr32(a, 0xAC, (uint32_t)l->ad << 16 | l->ai);
+    hm_wr32(a, 0xA0, w32_at(k, l->x, l->y) + v);
+    hm_wr8(a, 0x31, 0x09);
+    return 1;
 }
 /* Einfarbig, 1 = fg; danach je Zeile w32_bits. Je Byte des Bildspeichers waehlt
    ein Bit das Muster fg oder bg */

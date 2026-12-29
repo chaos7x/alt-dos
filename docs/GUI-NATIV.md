@@ -2275,8 +2275,10 @@ Grafiktreiber“).
   Steuerelemente) und Bitmaps gehen als `DDI_LIST` an den Treiber
   (`gui/acq.c` sammelt, `acq_send`), Verschieben als `DDI_COPY`.
   Deckende 8×8-Muster seit 6.8 ebenso: eine Kachel als Bitmap, den Rest
-  verdoppelt die Karte (`pat_card`, `docs/OPTIMIERUNG.md` B28).
-- **CPU**: Was die Karte nicht kann (Linien, Ellipsen, seltene
+  verdoppelt die Karte (`pat_card`, `docs/OPTIMIERUNG.md` B28). Schräge
+  Linien seit 6.9 als `DDIL_LINE` (`fline` -> `acq_line`, `docs/DDI.md`
+  „Schräge Linien“).
+- **CPU**: Was die Karte nicht kann (Ellipsen, breite Stifte, seltene
   Rasteroperationen), zeichnet weiter die CPU, im Schattenspeicher als
   Arbeitsblatt. Gültig ist dort nur das Rechteck `vx0..vy1`; `cpu_on`
   richtet den Bereich her (`rd` = 1: vorher von der Karte lesen),

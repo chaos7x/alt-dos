@@ -797,7 +797,7 @@ Weiterarbeit der 286-Linie (freigegeben: `5.0` bis `5.8`, neueste: `v5.8`).
   erweiterten Modus, 32-Bit-Busmaster; `/I:9`–`/I:15` nennt den IRQ, wenn
   die EISA-Einrichtung keinen kennt, `/NOIRQ`, `/ID:n`. SETUP schaltet ihn
   frei. Im Standardmodus ist die Karte eine AHA-1542 (`AHA154X.SYS`)
-- `WD33C93.SYS` (6.8, Diskette 5): Maynard 16-Bit-SCSI mit WD33C93 (ISA,
+- `WD33C93.SYS` (6.8, Diskette 4): Maynard 16-Bit-SCSI mit WD33C93 (ISA,
   Port 360h/370h) – Platten, Wechselplatten, CD; ohne DMA und Interrupt,
   daher eher langsam; `/P:370`, `/ID:n`
 - `AIC6360.SYS` (6.7): Adaptec AIC-6360 am ISA-Bus – AHA-1510/1520/1522,
@@ -1093,7 +1093,8 @@ Weiterarbeit der 286-Linie (freigegeben: `5.0` bis `5.8`, neueste: `v5.8`).
   das Modul `MGA.GDR` in Ring 3 ohne Kernelaufruf (`SET GUIRING3=0`:
   wie bisher der Treiber, `docs/DDI.md` „Zweiteilige Grafiktreiber“);
   ebenso `W32.GDR`, `CL.GDR`, `S3V.GDR` und `M64.GDR` zu den vier
-  folgenden Treibern
+  folgenden Treibern. Schräge Linien zeichnet seit 6.9 die Karte selbst
+  (Matrox, S3 ViRGE, ATI Mach64, Tseng W32p; Cirrus aus Stücken)
 - Tseng ET4000/W32, W32i, W32p (6.6): `DEVICE=W32.SYS` gibt der GUI den
   Beschleuniger der Karte (Rechtecke füllen, Bereiche kopieren) in 256
   Farben, High und True Color und in 256 Farben den Mauszeiger als

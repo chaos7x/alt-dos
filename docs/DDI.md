@@ -179,16 +179,16 @@ Treiber `drivers/gfxddi.h`.
   | 3 | `DDI_COPY` | `struct ddi_copy` | Rechteck verschieben (überlappend erlaubt) |
   | 4 | `DDI_CURSOR` | `struct ddi_cursor` | Zeigerform 32×32, UND/XOR |
   | 5 | `DDI_CURPOS` | `struct ddi_curpos` | Zeiger an x, y (x = −32768: aus) |
-  | 6–9 | vorgesehen | – | Strecken, Musterfüllung 8×8, einfarbige Bitmap aufziehen (Text), Linie |
+  | 6–9 | vorgesehen | – | Strecken, Musterfüllung 8×8, einfarbige Bitmap aufziehen (Text); die Linie ist seit 6.9 Teil von `DDI_LIST` |
   | 10 | `DDI_ROWS` (ab 1.1) | `struct ddi_rows` | gestreckte Bilder: im Rechteck bekommt jede Zeile mit gesetztem Bit den Inhalt der Zeile darüber |
   | 11 | `DDI_SYNC` (ab 1.2) | – | warten, bis die Einheit fertig ist; schaltet das Arbeiten ohne Warten ein |
-  | 12 | `DDI_LIST` (ab 1.3) | Folge von `struct ddi_lfill`, `ddi_lmono`, `ddi_lcolor` | Flächen (setzen/XOR), einfarbige Bitmaps (Text) und farbige Bitmaps am Stück |
+  | 12 | `DDI_LIST` (ab 1.3) | Folge von `struct ddi_lfill`, `ddi_lmono`, `ddi_lcolor`, mit `DDIC_LINE` auch `ddi_lline` (6.9, vorläufig) | Flächen (setzen/XOR), einfarbige Bitmaps (Text), farbige Bitmaps und schräge Linien am Stück |
   | 13 | `DDI_MAP` (ab 1.4, vorläufig) | `struct ddi_map` | Modul für Ring 3 nennen, Register einblenden |
 
 - **`struct ddi_info`** (26 Byte): `dev`, `rev` (wie bisher die ersten
   4 Byte), `ver` (`DDI_VERSION`, Haupt << 8 | Neben), `size` (gelieferte
-  Byte), `caps` (`DDIC_FILL`, `DDIC_COPY`, `DDIC_CURSOR`, `DDIC_XMODE`, `DDIC_ROWS`, `DDIC_SYNC`, `DDIC_LIST`;
-  vorgesehen `DDIC_STRETCH`, `DDIC_PATTERN`, `DDIC_MONO`, `DDIC_LINE`),
+  Byte), `caps` (`DDIC_FILL`, `DDIC_COPY`, `DDIC_CURSOR`, `DDIC_XMODE`, `DDIC_ROWS`, `DDIC_SYNC`, `DDIC_LIST`, `DDIC_LINE`;
+  vorgesehen `DDIC_STRETCH`, `DDIC_PATTERN`, `DDIC_MONO`),
   `bpps` (`DDIB_8/15/16/24/32`), `vendor` (PCI, 0 = ISA), `name`.
   Nach `DDI_SETUP` gelten `caps` für den eingestellten Modus (W32 hat den
   Zeiger nur in 256 Farben, Mystique nur mit freiem letzten KB).
@@ -303,7 +303,7 @@ Gemessen in 86Box (P3B-F, Pentium II 233, Millennium II, 1024×768,
 | Textzeile, 60 Zeichen | 305 | 299 | 289 |
 | Bild 300×200 | 4.524 | 4.524 | 4.519 |
 | Fenster neu zeichnen, 30 Zeilen | 9.086 | 8.898 | 8.624 |
-| schräge Linie | 1.262 | 1.336 | 1.389 |
+| schräge Linie (ohne Linienauftrag, siehe unten) | 1.262 | 1.336 | 1.389 |
 
 Der Gewinn ist der gesparte Kernelaufruf, rund 7 µs. Weil `DDI_LIST` die
 Aufträge schon sammelt, fällt er nur bei einzelnen Aufträgen auf. Die
@@ -335,7 +335,7 @@ die Karte gar nicht mehr; die Frist ist jetzt 1 s.
 
 - **Gemeinsam für alle vier**: `drivers/gfx2d.h` prüft die Aufträge, wartet und
   zerlegt `DDI_LIST`; `gdr/gdrmain.h` ist der Rumpf der Module. Eine neue
-  Karte liefert nur ihren Kern und die neun Funktionen, die oben in
+  Karte liefert nur ihren Kern und die zehn Funktionen, die oben in
   `gfx2d.h` stehen, und eine Hülle in Ring 0. (Matrox hat dafür das ältere
   `mga2d.h`.)
 - **Der Mauszeiger bleibt im Treiber** (`ddi_map.curs_ok` = 2): seine Register
@@ -363,7 +363,7 @@ Pentium II 233, 800×600, 16 Bit, Median aus drei Läufen):
 | Fenster rollen, eine neue Zeile | 392 → 390 | 364 → 338 | 382 → 350 | 649 → 500 |
 | Textzeile, 60 Zeichen | 313 → 298 | 316 → 304 | 328 → 318 | 612 → 472 |
 | Fenster neu zeichnen, 30 Zeilen | 9.310 → 8.858 | 9.405 → 9.033 | 9.744 → 9.433 | 18.119 → 13.951 |
-| schräge Linie | 1.912 → 1.834 | 2.287 → 2.130 | 1.570 → 1.750 | 1.565 → 2.014 |
+| schräge Linie (ohne Linienauftrag, siehe unten) | 1.912 → 1.834 | 2.287 → 2.130 | 1.570 → 1.750 | 1.565 → 2.014 |
 
 Bei Tseng rechnet `w32_bits` die Textbits jetzt je Zeile im eigenen Segment um
 und schickt Doppelworte statt Byte; der erste Entwurf mit einzelnen Byte war in
@@ -378,6 +378,67 @@ Geprüft in 86Box, jeweils elf Zufallsbilder punktgleich mit 6.8 (Karten in
 Video (Matrox siehe oben), 15 Sitzungswechseln mitten im Zeichnen und
 `DEVLOAD /U` aus einer Textsitzung, danach zeichnet die CPU weiter. Nicht
 geprüft: echte Karten, True Color bei Tseng (kein BIOS in 86Box bietet es an).
+
+#### Schräge Linien (29.12.2026, Wunsch des Nutzers)
+
+Bis dahin zerlegte `gdi.c` eine schräge Linie in Flächen, oft eine je
+Bildpunkt; bei ATI und Tseng war das über das Modul sogar langsamer als in
+6.8. Jetzt gibt es dafür einen Auftrag, `struct ddi_lline` in `DDI_LIST`
+(Art `DDIL_LINE`, 18 Byte). Er ist wie die ganze zweiteilige Schnittstelle
+**vorläufig bis 6.10**; `GUI.EXE` schickt ihn nur, wenn der Treiber
+`DDIC_LINE` meldet, sonst zeichnet sie wie bisher.
+
+- **Inhalt**: Anfang, Zahl der Punkte, Farbe, setzen oder XOR und die Werte
+  des Bresenham-Verfahrens. `e` ist der Fehler für den ersten Schritt: nach
+  jedem Punkt kommt `ai` dazu, ist `e` dann größer als 0, geht es in der
+  Nebenrichtung weiter und `ad` wird abgezogen. Beschneiden erledigt die
+  Oberfläche und gibt den passenden Fehlerwert mit; deshalb hat die Linie auch
+  hinter einem Fenster dieselben Punkte.
+- **Die Karte zeichnet dieselben Punkte wie die CPU.** Kann sie eine Linie
+  nicht genau so, gibt der Kern 0 zurück, und `g2_runs` in
+  `drivers/gfx2d.h` setzt sie aus waagerechten oder senkrechten Stücken
+  zusammen. Die Oberfläche merkt davon nichts.
+- Waagerechte und senkrechte Linien bleiben Flächen, breite Stifte und Muster
+  zeichnet wie bisher die Oberfläche.
+
+| Karte | Linie in der Karte | Aus Stücken |
+|---|---|---|
+| Matrox (alle) | `LINE_CLOSE`, Werte unverändert in AR0, AR1, AR2 | – |
+| S3 ViRGE bis Trio3D/2X | 2D-Linie: Anfang und Steigung als Bruch je Zeile (`chip/line.h` rechnet um) | True Color; Linien, bei denen der Bruch einen Punkt verschöbe (6 von 100 im Zufallstest) |
+| ATI Mach64 | `DST_BRES_ERR`, `_INC`, `_DEC` | – |
+| Tseng ET4000/W32p | Linie der MMU (Fehler, Delta) | `ad` über 4.095 (Register mit 12 Bit); ET4000/W32 und W32i haben keine Linie |
+| Cirrus GD54xx | keine | alle |
+
+**„CAD-Modus“ der Matrox**: den gibt es nicht als Betriebsart des Chips.
+Matrox lieferte zur Millennium eigene CAD-Treiber (DynaView für AutoCAD und
+MicroStation, „MGA CAD Drivers“ im Handbuch der Karte). Eine eigene
+Linienart dafür kennt das Datenblatt des MGA-2064W nicht, nur die Linie von
+oben, mit Schattierung und Z-Puffer für 3D. Für die Oberfläche bleibt davon genau die Linie.
+
+Gemessen in 86Box (P3B-F, Pentium II 233, 16 Bit), Rechenzeit der CPU für
+dieselbe Linie wie in den Tabellen oben, in µs, Median aus drei Läufen:
+
+| Karte | bis 6.8 | 6.9 vor dem Linienauftrag | 6.9 mit Linie, Ring 3 |
+|---|---|---|---|
+| Millennium II, 1024×768 | 1.262 | 1.389 | 16 |
+| Trio3D/2X, 800×600 | 1.912 | 1.834 | 20 |
+| Rage Pro, 800×600 | 1.570 | 1.750 | 17 |
+| W32p, 800×600 | 1.565 | 2.014 | 18 |
+| GD5446, 800×600 (Stücke) | 2.287 | 2.130 | 375 |
+
+Auch mit Warten auf die Karte sind es höchstens 28 µs, beim GD5446 501; echte
+Karten brauchen länger als der Emulator. Die übrigen Vorgänge sind unverändert.
+Preis: GUI.EXE wächst um 320 Byte, Treiber und Module um je 1 bis 2 KB.
+
+Geprüft: der Linienkern der S3 mit 1.000.000 Zufallslinien gegen die Regel
+ohne Abweichung; in 86Box je Karte acht Bilder mit je 600 Linien (Ausschnitt-
+bereiche, setzen, XOR, umkehren, Anfang und Ende weit außerhalb, Mischung mit
+Flächen, Text und Kopien) punktgleich mit 6.8, in Ring 0 und Ring 3:
+Millennium und Millennium II, Mystique, Trio3D/2X, Mach64 GX, VT2 und Rage
+Pro, GD5446, W32p; 8, 16 und 32 Bit, nicht jede Karte in jeder Farbtiefe. Die
+W32i (386DX/40, 256 Farben, Ring 3) zeichnet dieselben Bilder wie 6.8 auf der
+W32p. Dazu die elf Zufallsbilder von oben auf je einer Karte aller fünf
+Familien und 20 Sitzungswechsel auf Matrox und S3. Nicht geprüft: echte Karten.
 
 ### Drucker – Druck-DDI 1.0, umgesetzt (17.12.2026)
 

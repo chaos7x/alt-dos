@@ -1086,7 +1086,7 @@ struct fapi_ecc {                   /* Neues nur hinten                   */
 #define DDIC_STRETCH    0x0010      /* vorgesehen                         */
 #define DDIC_PATTERN    0x0020      /* vorgesehen                         */
 #define DDIC_MONO       0x0040      /* vorgesehen                         */
-#define DDIC_LINE       0x0080      /* vorgesehen                         */
+#define DDIC_LINE       0x0080      /* DDI_LIST nimmt DDIL_LINE (6.9, vorlaeufig) */
 #define DDIC_ROWS       0x0100      /* DDI_ROWS                           */
 #define DDIC_SYNC       0x0200      /* DDI_SYNC: arbeitet ohne Warten      */
 #define DDIC_LIST       0x0400      /* DDI_LIST                           */
@@ -1143,10 +1143,19 @@ struct ddi_rows {
    Bytes; fl 1: nur gesetzte Bits zeichnen (sonst 0 = bg). Beschnitt
    cx0..cx1-1, cy0..cy1-1, die Bitmap darf darueber hinausragen, muss aber
    ganz auf dem Bild liegen; art 3 = farbige Bitmap in der Farbtiefe des
-   Modus: h Zeilen, je auf ein Doppelwort aufgefuellt */
+   Modus: h Zeilen, je auf ein Doppelwort aufgefuellt.
+   art 4 (nur mit DDIC_LINE) = schraege Linie, n Punkte ab x, y, alle im Bild;
+   fl wie bei Flaechen, dazu DDLF_*. Je Schritt ein Punkt in der
+   Hauptrichtung, e += ai; e > 0: auch einer in der Nebenrichtung, e -= ad.
+   ad/ai = doppelte Strecke in Haupt-/Nebenrichtung, 0 < ai <= ad <= 32766,
+   -ad < e <= 0. So bestimmt der Aufrufer Beschnitt und Gleichstand */
 #define DDIL_FILL       1
 #define DDIL_MONO       2
 #define DDIL_COLOR      3
+#define DDIL_LINE       4
+#define DDLF_YMAJ       2           /* Hauptrichtung y                    */
+#define DDLF_LEFT       4
+#define DDLF_UP         8
 struct ddi_lfill {
     unsigned char  art, fl;
     unsigned short x, y, w, h;
@@ -1164,6 +1173,13 @@ struct ddi_lcolor {
     unsigned short x, y, w, h;
     unsigned short res;
     /* unsigned long pix[h][(w * Byte je Punkt + 3) / 4] */
+};
+struct ddi_lline {
+    unsigned char  art, fl;
+    unsigned short x, y, n;
+    short          e;
+    unsigned short ai, ad;
+    unsigned long  c;
 };
 /* DDI_MAP: der Treiber fuellt alles, das Modul bekommt es weitergereicht */
 struct ddi_map {

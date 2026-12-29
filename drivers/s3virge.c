@@ -293,7 +293,7 @@ static void ioctl(struct drv_ioc __far *q)
     switch (q->fn) {
     case DDI_INFO:                      /* Zeiger: vor SETUP "vielleicht" */
         ddi_info_put(q, dev, rev, DDIC_FILL | DDIC_COPY | DDIC_ROWS | DDIC_SYNC |
-                     (im && (!ready || g.k.w << (g.k.v.deep & 1) <= 2048) ? DDIC_LIST | DDIC_MAP : 0) |
+                     (im && (!ready || g.k.w << (g.k.v.deep & 1) <= 2048) ? DDIC_LIST | DDIC_LINE | DDIC_MAP : 0) |
                      (!ready || c_ok ? DDIC_CURSOR : 0),
                      DDIB_8 | DDIB_15 | DDIB_16 | DDIB_32, 0x5333, "S3VIRGE.SYS");
         return;

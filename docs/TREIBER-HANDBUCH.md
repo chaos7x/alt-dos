@@ -890,7 +890,7 @@ mit `DRV_ERR_CMD` ab, dann zeichnet die CPU.
 | `DDI_CURPOS` (5) | Zeiger bewegen, x = -32768: aus |
 | `DDI_ROWS` (10) | Zeilen verdoppeln (gestreckte Bilder); Hilfe `ddi_rows_do()` |
 | `DDI_SYNC` (11) | warten, bis die Einheit fertig ist |
-| `DDI_LIST` (12) | mehrere Flächen (`struct ddi_lfill`), einfarbige (`struct ddi_lmono`, Text) und farbige Bitmaps (`struct ddi_lcolor`) am Stück; Fähigkeit `DDIC_LIST`; ohne `DDIC_SYNC` muss bei der Rückkehr alles gezeichnet sein. Falsche Angabe: den Rest verwerfen und `DRV_ERR_CMD` melden, die Oberfläche zeichnet dann alles neu |
+| `DDI_LIST` (12) | mehrere Flächen (`struct ddi_lfill`), einfarbige (`struct ddi_lmono`, Text) und farbige Bitmaps (`struct ddi_lcolor`) am Stück; mit `DDIC_LINE` (6.9, vorläufig bis 6.10) auch schräge Linien (`struct ddi_lline`), Punkt für Punkt nach der Regel in `fapi_abi.h`; Fähigkeit `DDIC_LIST`; ohne `DDIC_SYNC` muss bei der Rückkehr alles gezeichnet sein. Falsche Angabe: den Rest verwerfen und `DRV_ERR_CMD` melden, die Oberfläche zeichnet dann alles neu |
 | `DDI_MAP` (13) | ab 6.9, **vorläufig**: Register für das Modul in Ring 3 einblenden (`struct ddi_map`, `DH_GFXMAP`) und dessen Dateinamen nennen; Fähigkeit `DDIC_MAP`. Danach bis zum nächsten `DDI_SETUP` selbst nicht mehr zeichnen. Aufbau des Moduls: `gdr.h`, Vorbild `gdr/s3v.c` mit `gdr/gdrmain.h`, Matrox eigen in `gdr/mga.c`. `curs_ok` = 2: Zeichenaufträge ans Modul, der Mauszeiger bleibt beim Treiber |
 
 Die Strukturen (`ddi_info`, `ddi_setup`, …) stehen in `fapi_abi.h`. Vor

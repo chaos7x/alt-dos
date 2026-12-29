@@ -55,6 +55,11 @@ bleibt. Die Schnittstellen selbst beschreibt `docs/DDI.md`.
 | ATI Mach64 GX bis Rage XL (29.12.2026) | `chip/m64.h` | 6.x (`MACH64.SYS`, `M64.GDR`) | 86Box P3B-F |
 | Tseng ET4000/W32, W32i, W32p (29.12.2026) | `chip/w32.h` | 6.x (`W32.SYS`, `W32.GDR`) | 86Box P3B-F, 386DX/40 |
 
+Schräge Linien (29.12.2026): `chip/line.h` beschreibt die Linie für alle
+Kerne (`struct hw_line`), dazu je Karte `mga_bres`, `s3v_bres`, `m64_bres`,
+`w32_bres`; 0 = die Karte kann diese Linie nicht punktgenau, der Aufrufer
+zeichnet sie anders (`docs/DDI.md` „Schräge Linien“).
+
 Prüfung der Netzkarten: DHCP, PING, 3 MB laden, dann 3 MB senden und
 zugleich 2 MB laden, MD5 aller Dateien gleich; bei RTL8139 und NE2000
 auch DEVLOAD /U und wieder laden. Prüfung der Controller: Start von der

@@ -19,6 +19,7 @@
 #ifndef M64_H
 #define M64_H
 #include "hw.h"
+#include "line.h"
 
 #define M64_R(n)            (0xC00U + (n))
 #define M64_CRTC_GEN        M64_R(0x01C)
@@ -33,6 +34,10 @@
 #define M64_DST_OFF_PITCH   M64_R(0x100)
 #define M64_DST_Y_X         M64_R(0x10C)
 #define M64_DST_HW          M64_R(0x118)    /* Breite << 16 | Hoehe, startet */
+#define M64_BRES_LNTH       M64_R(0x120)    /* Punkte, startet eine Linie */
+#define M64_BRES_ERR        M64_R(0x124)
+#define M64_BRES_INC        M64_R(0x128)
+#define M64_BRES_DEC        M64_R(0x12C)
 #define M64_DST_CNTL        M64_R(0x130)
 #define M64_SRC_OFF_PITCH   M64_R(0x180)
 #define M64_SRC_Y_X         M64_R(0x18C)
@@ -72,6 +77,8 @@
 /* DST_CNTL */
 #define M64_D_XP            1
 #define M64_D_YP            2
+#define M64_D_YMAJ          4               /* Linie: Hauptrichtung y     */
+#define M64_D_LAST          0x20            /* mit letztem Punkt          */
 
 struct m64 {
     HWREGS regs;
@@ -196,6 +203,19 @@ static void m64_blit(struct m64 *k, uint16_t sx, uint16_t sy, uint16_t dx, uint1
     hm_wr32(k->regs, M64_SRC_HW1, m64_xy(w, h));
     hm_wr32(k->regs, M64_DST_Y_X, m64_xy(dx, dy));
     hm_wr32(k->regs, M64_DST_HW, m64_xy(w, h));
+}
+/* schraege Linie ganz im Bild (line.h), davor m64_op; 8 Plaetze */
+static void m64_bres(struct m64 *k, const struct hw_line HWPTR l, uint32_t c)
+{
+    hm_wr32(k->regs, M64_DP_FRGD, c);
+    m64_dir(k, M64_D_LAST | (l->fl & LN_YMAJ ? M64_D_YMAJ : 0) |
+               (l->fl & LN_LEFT ? 0 : M64_D_XP) | (l->fl & LN_UP ? 0 : M64_D_YP));
+    hm_wr32(k->regs, M64_DST_Y_X, m64_xy(l->x, l->y));
+    hm_wr32(k->regs, M64_BRES_ERR, (uint32_t)((int32_t)l->e + l->ai - 1));
+    hm_wr32(k->regs, M64_BRES_INC, l->ai);
+    hm_wr32(k->regs, M64_BRES_DEC, (uint32_t)((int32_t)l->ai - l->ad));
+    hm_wr32(k->regs, M64_BRES_LNTH, l->n);
+    m64_dir(k, M64_D_XP | M64_D_YP);
 }
 /* Farben einfarbiger Bilddaten. Plaetze 2 */
 static void m64_cols(struct m64 *k, uint32_t fg, uint32_t bg)

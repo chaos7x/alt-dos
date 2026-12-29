@@ -14,6 +14,8 @@
  *                       mehr kommen)
  *   g2_begin(d)         Ausgangszustand, vor dem ersten Auftrag
  *   g2_rect(d, x, y, w, h, c, xor), g2_blit(d, sx, sy, dx, dy, w, h)
+ *   g2_line(d, l, c, xor)  schraege Linie, 0 = kann die Karte so nicht (dann
+ *                       zeichnet g2_runs sie aus Rechtecken)
  *   g2_mono(d, m, s, st, w, h), g2_image(d, m, s, st)
  *                       Bitmap samt Daten ab s, st Byte je Zeile
  *   g2_dup(d, x, y, w)  Zeile y bekommt den Inhalt der Zeile darueber
@@ -25,7 +27,7 @@
 #ifndef GFX2D_H
 #define GFX2D_H
 #include "../include/fapi_abi.h"        /* DDI_*                          */
-#include "chip/hw.h"
+#include "chip/line.h"
 
 struct g2d {
     G2_CHIP k;
@@ -35,6 +37,7 @@ struct g2d {
     uint8_t pend;                       /* Auftraege laufen vielleicht    */
     uint8_t nowait;                     /* Aufrufer wartet mit DDI_SYNC   */
     uint8_t bad;                        /* Warten aufgegeben              */
+    struct hw_line ln;
 };
 #define G2_OK       0
 #define G2_CMD      1                   /* falsche Angabe                 */
@@ -49,6 +52,7 @@ static void g2_rect(struct g2d *d, uint16_t x, uint16_t y, uint16_t w, uint16_t 
                     uint32_t c, uint8_t xor);
 static void g2_blit(struct g2d *d, uint16_t sx, uint16_t sy, uint16_t dx, uint16_t dy,
                     uint16_t w, uint16_t h);
+static int g2_line(struct g2d *d, const struct hw_line HWPTR l, uint32_t c, uint8_t xor);
 static void g2_mono(struct g2d *d, const struct ddi_lmono HWPTR m, const uint8_t HWPTR s,
                     uint16_t st, uint16_t w, uint16_t h);
 static void g2_image(struct g2d *d, const struct ddi_lcolor HWPTR m, const uint8_t HWPTR s,
@@ -111,6 +115,47 @@ static int g2_in(struct g2d *d, uint16_t x, uint16_t y, uint16_t w, uint16_t h)
     return w && h && x < d->k.w && y < d->k.h && w <= d->k.w - x && h <= d->k.h - y;
 }
 
+/* Angaben von f nach d->ln -> 1 = Linie ganz im Bild */
+static int g2_lchk(struct g2d *d, const struct ddi_lline HWPTR f)
+{
+    d->ln.x = f->x;
+    d->ln.y = f->y;
+    d->ln.n = f->n;
+    d->ln.e = f->e;
+    d->ln.ai = f->ai;
+    d->ln.ad = f->ad;
+    d->ln.fl = f->fl;
+    return line_in(&d->ln, d->k.w, d->k.h);
+}
+/* Linie d->ln aus waagerechten bzw. senkrechten Stuecken */
+static void g2_runs(struct g2d *d, uint32_t c, uint8_t xor)
+{
+    uint16_t x = d->ln.x, y = d->ln.y, n = d->ln.n, ai = d->ln.ai, ad = d->ln.ad, k;
+    int16_t e = d->ln.e;
+    uint8_t fl = d->ln.fl;
+    while (n && !d->bad) {
+        k = 0;
+        do {
+            k++;
+            e += ai;
+        } while (--n && e <= 0);
+        if (fl & DDLF_YMAJ) {
+            g2_rect(d, x, fl & DDLF_UP ? y - k + 1 : y, 1, k, c, xor);
+            y = fl & DDLF_UP ? y - k : y + k;
+        } else {
+            g2_rect(d, fl & DDLF_LEFT ? x - k + 1 : x, y, k, 1, c, xor);
+            x = fl & DDLF_LEFT ? x - k : x + k;
+        }
+        if (e > 0) {
+            e -= ad;
+            if (fl & DDLF_YMAJ)
+                x = fl & DDLF_LEFT ? x - 1 : x + 1;
+            else
+                y = fl & DDLF_UP ? y - 1 : y + 1;
+        }
+    }
+}
+
 static uint8_t g2_list(struct g2d *d, const uint8_t HWPTR u, uint16_t n, uint8_t bsh)
 {
     uint16_t o = 0, st;
@@ -123,6 +168,13 @@ static uint8_t g2_list(struct g2d *d, const uint8_t HWPTR u, uint16_t n, uint8_t
                 break;
             g2_rect(d, f->x, f->y, f->w, f->h, f->c, f->fl);
             o += sizeof(struct ddi_lfill);
+        } else if (u[o] == DDIL_LINE && n - o >= sizeof(struct ddi_lline)) {
+            const struct ddi_lline HWPTR f = (const struct ddi_lline HWPTR)(u + o);
+            if (!g2_lchk(d, f))
+                break;
+            if (!g2_line(d, &d->ln, f->c, f->fl & 1))
+                g2_runs(d, f->c, f->fl & 1);
+            o += sizeof(struct ddi_lline);
         } else if (u[o] == DDIL_MONO && n - o >= sizeof(struct ddi_lmono)) {
             const struct ddi_lmono HWPTR m = (const struct ddi_lmono HWPTR)(u + o);
             o += sizeof(struct ddi_lmono);

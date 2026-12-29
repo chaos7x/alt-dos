@@ -38,6 +38,14 @@ void acq_fill(short x, short y, short w, short h, DWORD c, BYTE rop)
     f->c = c;
 }
 
+/* schraege Linie (nur mit DDIC_LINE), alles ausser art */
+void acq_line(const struct ddi_lline FAR *l)
+{
+    struct ddi_lline *f = (struct ddi_lline *)room(sizeof(struct ddi_lline));
+    fmemcpy((void FAR *)f, l, sizeof(struct ddi_lline));
+    f->art = DDIL_LINE;
+}
+
 /* farbige Bitmap: -> Platz fuer h Zeilen zu st Byte (ganze Doppelworte,
    zusammen hoechstens ACQ_BITS) */
 BYTE *acq_bits(short x, short y, short w, short h, WORD st)

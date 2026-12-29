@@ -83,6 +83,11 @@ static void g2_rect(struct g2d *d, uint16_t x, uint16_t y, uint16_t w, uint16_t 
         s2_line(d, a, a, w, 0);
 }
 
+static int g2_line(struct g2d *d, const struct hw_line HWPTR l, uint32_t c, uint8_t xor)
+{
+    g2_room(d, 9);
+    return s3v_bres(&d->k.v, l, c, xor);
+}
 static void g2_blit(struct g2d *d, uint16_t sx, uint16_t sy, uint16_t dx, uint16_t dy,
                     uint16_t w, uint16_t h)
 {
