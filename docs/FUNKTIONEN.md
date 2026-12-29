@@ -1932,7 +1932,8 @@ Weiterarbeit der 286-Linie (freigegeben: `5.0` bis `5.8`, neueste: `v5.8`).
   dauerhaft (`MOUNT=`). „Verlängern“ lässt eine
   Partition samt Dateisystem in den freien Platz dahinter wachsen, ohne
   Datenverlust (C: beim Neustart). Alles wird erst vorgemerkt, lässt sich
-  zurücknehmen und kommt mit „Anwenden“ auf die Platte. Programm-Manager,
+  zurücknehmen und kommt mit „Anwenden“ auf die Platte. Die Höhe des
+  Plattenbereichs lässt sich mit der Maus ziehen (6.9). Programm-Manager,
   Gruppe „Verwaltung“ (neue Installationen), Diskette 7 (`docs/WERKZEUGE.md`
   „DISKMAN“).
 - `DEVMGR` (6.7, 24.12.2026), der Geräte-Manager der Oberfläche: was im

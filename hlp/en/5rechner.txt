@@ -27,7 +27,7 @@ AT-DOS notices a new PCI card at startup and asks whether to add the driver (Y/N
 
 @thema DISKMAN Disk Manager
 @stichwort Partition; Partitioning a hard disk; Formatting, hard disk; Drive letter; GPT
-At the top each hard disk is a bar, with its partitions below. Click one to select it. The right mouse button shows what you can do with it.
+At the top each hard disk is a bar, with its partitions below. Click one to select it. The right mouse button shows what you can do with it. Drag the gap between the bars and the list with the mouse to make the upper area larger.
 
 **Changes are only noted at first.** “Apply” writes them to the disk. Until then Ctrl+Z takes back the last step.
 

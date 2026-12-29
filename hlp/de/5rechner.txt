@@ -27,7 +27,7 @@ Eine neue PCI-Karte erkennt AT-DOS beim Start und fragt, ob es den Treiber eintr
 
 @thema DISKMAN Festplatten-Manager
 @stichwort Partition; Festplatte einteilen; Formatieren, Festplatte; Laufwerksbuchstabe; GPT
-Oben steht jede Festplatte als Balken, darunter ihre Partitionen. Ein Klick wählt aus, die rechte Maustaste zeigt, was damit geht.
+Oben steht jede Festplatte als Balken, darunter ihre Partitionen. Ein Klick wählt aus, die rechte Maustaste zeigt, was damit geht. Ziehen Sie die Fuge zwischen Balken und Liste mit der Maus, um den oberen Bereich zu vergrößern.
 
 **Änderungen werden unten nur vorgemerkt.** Erst „Anwenden“ schreibt sie auf die Festplatte. Bis dahin nimmt Strg+Z den letzten Schritt zurück.
 

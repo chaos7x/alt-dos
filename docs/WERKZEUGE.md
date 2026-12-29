@@ -1181,6 +1181,15 @@ Einhängen nach der Datenträgerverwaltung von Windows. Eigener Code:
   Schreibzugriff in ein eingehängtes Laufwerk ab. So lässt sich freier
   Platz hinter C: ohne Neustart nutzen. Das Startlaufwerk selbst lässt
   sich nicht löschen, formatieren oder umhängen.
+- **Teiler** (Wunsch des Nutzers, 6.9, 29.12.2026): die Fuge zwischen
+  Balken und Liste lässt sich mit der Maus ziehen, von einer Platte bis
+  auf eine Zeile Liste. Passen nicht alle Platten hinein, rastet sie auf
+  ganze Platten ein; ist mehr Platz, werden die Balken höher (52 bis 120
+  Bildpunkte je Platte). Die Höhe steht als `[Diskman] Bars=` in der
+  WIN.INI, ohne den Eintrag wie bisher ein bis vier Platten, je nach
+  Platz. Dabei behoben: der Bereich war um den Rahmen zu niedrig, die
+  letzte Platte galt als verdeckt (Bildlaufleiste schon bei zwei Platten).
+  Geprüft in QEMU mit zwei und vier Platten, auch als Vollbild.
 - **Schritte:** vor jeder Änderung wird die Platte im Speicher kopiert
   (`struct step`, eigenes Segment, bis 40); Rückgängig legt sie zurück.
 - **Anwenden** (`apply_tick`, ein Schritt je Takt, das Fenster bleibt
