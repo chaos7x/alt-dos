@@ -6,15 +6,17 @@
  *   s3      S3 ViRGE-Familie und Trio3D/2X, Kern in drivers/chip/s3v.h
  *   trio    S3 Trio32, Trio64, V+ und V2, Kern in drivers/chip/s3t.h
  *   cl      Cirrus Logic GD5430 bis GD5480, Kern in drivers/chip/cl.h
+ *   vmw     VMware SVGA II, Kern in drivers/chip/vmsvga.h
  *   bochs   Standard-VGA von QEMU und Proxmox (Bochs DISPI), auch in deren
  *           VirtIO-Karte
  *   linear  das Bild, das die UEFI-Firmware eingerichtet hat, jede Karte
  *
- * bochs und linear zeichnet der Prozessor. */
+ * bochs, linear und vmw (bis auf Kopien) zeichnet der Prozessor. */
 #include "display.h"
 #include "../../drivers/chip/mga.h"
 #include "../../drivers/chip/s3t.h"
 #include "../../drivers/chip/cl.h"
+#include "../../drivers/chip/vmsvga.h"
 
 /* --- Bild im Speicher --------------------------------------------------- */
 
@@ -124,7 +126,7 @@ static void linear_end(void) { }
 
 const struct card card_linear = {
     "Bild der Firmware", linear_begin, linear_end, sw_fill, sw_invert, sw_copy, sw_mono,
-    sw_image, sw_idle, 0, 0, sw_save, sw_put
+    sw_image, sw_idle, 0, 0, sw_save, sw_put, 0
 };
 
 /* --- Bochs DISPI ---------------------------------------------------------
@@ -179,7 +181,7 @@ static void bochs_end(void) { dispi(4, 0); }
 
 const struct card card_bochs = {
     "Standard-VGA (Bochs)", bochs_begin, bochs_end, sw_fill, sw_invert, sw_copy, sw_mono,
-    sw_image, sw_idle, 0, 0, sw_save, sw_put
+    sw_image, sw_idle, 0, 0, sw_save, sw_put, 0
 };
 
 /* --- Karten mit eigener 2D-Einheit ---------------------------------------- */
@@ -461,7 +463,7 @@ static void hw_curpos(int x, int y, int on)
 
 const struct card card_mga = {
     "Matrox", mga_open, mga_end, hw_fill, hw_invert, hw_copy, hw_mono, hw_image, mga_idle,
-    hw_cursor, hw_curpos, 0, 0
+    hw_cursor, hw_curpos, 0, 0, 0
 };
 
 /* --- S3 ViRGE und Trio3D/2X ------------------------------------------------ */
@@ -653,7 +655,7 @@ static void s3_curpos(int x, int y, int on)
 
 const struct card card_s3 = {
     "S3 ViRGE", s3_open, s3_end, s3_fill, s3_invert, s3_copy, s3_mono, s3_image, s3_idle,
-    s3_cursor, s3_curpos, 0, 0
+    s3_cursor, s3_curpos, 0, 0, 0
 };
 
 /* --- S3 Trio32, Trio64, V+, V2 ---------------------------------------------- */
@@ -790,7 +792,7 @@ static void t3_curpos(int x, int y, int on)
 
 const struct card card_trio = {
     "S3 Trio", t3_open, t3_end, t3_fill, t3_invert, t3_copy, t3_mono, t3_image, t3_idle,
-    t3_cursor, t3_curpos, 0, 0
+    t3_cursor, t3_curpos, 0, 0, 0
 };
 
 /* --- Cirrus Logic GD543x, GD544x, GD5480 -------------------------------------- */
@@ -964,5 +966,153 @@ static void c_curpos(int x, int y, int on)
 
 const struct card card_cl = {
     "Cirrus Logic", cl_open, cl_end, c_fill, c_invert, c_copy, c_mono, c_image, cl_idle,
-    c_cursor, c_curpos, 0, 0
+    c_cursor, c_curpos, 0, 0, 0
+};
+
+/* --- VMware SVGA II (Fusion, Workstation, ESXi; QEMU -vga vmware) -------------
+ * Text und Bilder kann sie nicht, der Bildspeicher einer VM ist so schnell wie
+ * jeder andere: der Prozessor zeichnet, die Karte kopiert und zeigt die Maus.
+ * Ohne traces (QEMU) zeigt sie nur, was ihr vw_flush meldet; auch wenn eine
+ * andere Sitzung vorn ist und der Kernel in das Bild schreibt. */
+
+static struct vmsvga vw;
+static struct rect vw_new;              /* seit der letzten Meldung bemalt */
+
+static void vw_dirty(const struct rect *r)
+{
+    if (vw.traces)
+        return;
+    if (vw_new.x0 >= vw_new.x1) {
+        vw_new = *r;
+        return;
+    }
+    if (r->x0 < vw_new.x0) vw_new.x0 = r->x0;
+    if (r->y0 < vw_new.y0) vw_new.y0 = r->y0;
+    if (r->x1 > vw_new.x1) vw_new.x1 = r->x1;
+    if (r->y1 > vw_new.y1) vw_new.y1 = r->y1;
+}
+static int vw_done(void) { return !vms_busy(&vw); }
+static void vw_idle(void)
+{
+    if (!dead && !spin(vw_done, 1000))
+        dead = 1;
+}
+static int vw_room(void)
+{
+    if (vms_room(&vw, VMS_ROOM))
+        return 1;
+    vms_kick(&vw);
+    vw_idle();
+    return vms_room(&vw, VMS_ROOM);
+}
+static uint32_t vw_flush(int shown)
+{
+    if (vw.traces)
+        return NK_FOREVER;
+    if (!shown)
+        vw_new = (struct rect){ 0, 0, (int16_t)W, (int16_t)H };
+    if (vw_new.x0 < vw_new.x1 && vw_room()) {
+        vms_upd(&vw, (uint16_t)vw_new.x0, (uint16_t)vw_new.y0,
+                (uint16_t)(vw_new.x1 - vw_new.x0), (uint16_t)(vw_new.y1 - vw_new.y0));
+        vms_kick(&vw);
+        vw_new.x1 = vw_new.x0;
+    }
+    return shown ? NK_FOREVER : 100;
+}
+
+static int vw_try(int w, int h, int cursor)
+{
+    int32_t r;
+    if (d.vendor != 0x15AD || d.device != 0x0405)
+        return 0;
+    if (d.bar[0].size || !d.bar[0].base || (uint32_t)w * (uint32_t)h * 4 > d.bar[1].size ||
+        d.bar[2].size < VMS_RING || !ports(1))
+        return -1;
+    vw.io = d.bar[0].base;
+    if (!vw.f) {
+        r = nk5(NK_DISPLAY, NK_U(dsp), NKDI_MAP, 2, 0, VMS_RING);
+        if (r > -4096 && r < 0)
+            goto off;
+        vw.f = (HWREGS)r;
+    }
+    if (!vms_id(&vw))
+        goto off;
+    if (cursor && !(vw.caps & VMS_CAP_CURSOR)) {
+        ports(0);
+        return 0;                       /* gleich card_vmw0 */
+    }
+    if ((!fb && map_fb(1, d.bar[1].size < 0x1000000 ? d.bar[1].size :
+                                          0x1000000) < 0))
+        goto off;
+    pitch = (uint32_t)w * 4;
+    dead = 0;
+    if (!vms_enter(&vw, (uint16_t)w, (uint16_t)h, (uint16_t)pitch, 32))
+        goto off;
+    vw.was = 0;                         /* davor war Text, auch wenn ein
+                                           anderer nicht mehr dazu kam */
+    W = w;
+    H = h;
+    d.image = (struct nk_image){ 1, 0, (uint32_t)w, (uint32_t)h, pitch, 32, 16, 8, 0 };
+    vw_new = (struct rect){ 0, 0, (int16_t)w, (int16_t)h };
+    return 1;
+off:
+    ports(0);
+    return -1;
+}
+static int vw_open(int w, int h, int bits) { (void)bits; return vw_try(w, h, 1); }
+static int vw_open0(int w, int h, int bits) { (void)bits; return vw_try(w, h, 0); }
+static void vw_end(void)
+{
+    vw_idle();
+    vms_leave(&vw);
+}
+
+static void vw_fill(const struct rect *r, uint32_t c) { sw_fill(r, c); vw_dirty(r); }
+static void vw_invert(const struct rect *r) { sw_invert(r); vw_dirty(r); }
+static void vw_copy(int sx, int sy, const struct rect *r)
+{
+    /* die CPU zeichnet gleich weiter: warten */
+    if (!(vw.caps & VMS_CAP_COPY) || !vms_live(&vw) || dead || !vw_room()) {
+        sw_copy(sx, sy, r);
+        vw_dirty(r);
+        return;
+    }
+    vms_blit(&vw, (uint16_t)sx, (uint16_t)sy, (uint16_t)r->x0, (uint16_t)r->y0,
+             (uint16_t)(r->x1 - r->x0), (uint16_t)(r->y1 - r->y0));
+    vms_kick(&vw);
+    vw_idle();
+}
+static void vw_mono(int x, int y, const uint8_t *bits, unsigned stride,
+                    uint32_t fg, uint32_t bg, const struct rect *c)
+{
+    sw_mono(x, y, bits, stride, fg, bg, c);
+    vw_dirty(c);
+}
+static void vw_image(int x, int y, const uint32_t *px, unsigned stride,
+                     const struct rect *c)
+{
+    sw_image(x, y, px, stride, c);
+    vw_dirty(c);
+}
+static void vw_put(const struct rect *r, const uint32_t *px) { sw_put(r, px); vw_dirty(r); }
+
+static void vw_cursor(const uint8_t *andm, const uint8_t *xorm)
+{
+    if (!vw_room())
+        return;
+    vms_cursor(&vw, andm, xorm, 0, 0);
+    vms_kick(&vw);
+}
+static void vw_curpos(int x, int y, int on)
+{
+    vms_curpos(&vw, (uint16_t)x, (uint16_t)y, (uint8_t)(on != 0));
+}
+
+const struct card card_vmw = {
+    "VMware SVGA II", vw_open, vw_end, vw_fill, vw_invert, vw_copy, vw_mono, vw_image,
+    vw_idle, vw_cursor, vw_curpos, 0, 0, vw_flush
+};
+const struct card card_vmw0 = {         /* ohne Zeiger in der Karte */
+    "VMware SVGA II", vw_open0, vw_end, vw_fill, vw_invert, vw_copy, vw_mono, vw_image,
+    vw_idle, 0, 0, sw_save, vw_put, vw_flush
 };

@@ -1206,8 +1206,8 @@ der Anzeigedienst `DISPLAY.EXE` in Ring 3:
 | Maus am PS/2-Anschluss und am USB, auch Tabletts | `drivers/mouse.c`, `drivers/usbmouse.c` |
 | Dienste unter einem Namen (`NK_PORT`, `NK_CONNECT`, `NK_ACCEPT`) | `port.c` |
 | Fenster, Rahmen, Zeiger | `display/server.c` |
-| Karten: Matrox, S3, Cirrus Logic, Standard-VGA und VirtIO von QEMU, Bild der UEFI-Firmware | `display/cards.c` |
-| Kerne der Matrox, S3 und Cirrus, auch für die 6.x übersetzbar | `drivers/chip/mga.h`, `s3v.h`, `s3t.h`, `cl.h` |
+| Karten: Matrox, S3, Cirrus Logic, VMware SVGA II, Standard-VGA und VirtIO von QEMU, Bild der UEFI-Firmware | `display/cards.c` |
+| Kerne der Matrox, S3, Cirrus und VMware, auch für die 6.x übersetzbar | `drivers/chip/mga.h`, `s3v.h`, `s3t.h`, `cl.h`, `vmsvga.h` |
 | Aufträge und Ereignisse zwischen Programm und Dienst | `include/display.h` |
 | Bibliothek und Programme: Textfenster, Uhr, Prüfbild | `prog/dsp.c`, `term.c`, `clock.c`, `wintest.c` |
 | Menüs, Dialoge, Knöpfe, Listen, Felder | `prog/ui.c`, Dateiauswahl `prog/uifile.c` |
@@ -1292,7 +1292,7 @@ eines 486 mit PCI, alle mit 2D-Einheit und Mauszeiger der Karte, 16 Bit je Punkt
   oder 640×480. Eine ausdrücklich verlangte Auflösung lehnt es ab, wenn sie nicht geht.
 - **Ports in Ring 3.** Diese Karten zeigen ihre Register nicht oder nur zum Teil im
   Speicher. `NKDI_PORTS` erlaubt dem, dem die Anzeige gehört, `IN` und `OUT` auf
-  3C0h–3DFh und xxE8h–xxEBh ab 42E8h, sonst nichts und niemandem: Die Bitmap steht hinter dem
+  3C0h–3DFh und xxE8h–xxEBh ab 42E8h (und die eigenen Ports der Karte, siehe VMware), sonst nichts und niemandem: Die Bitmap steht hinter dem
   TSS und gilt nur, solange der Anzeigedienst rechnet. Sie kostet 8 KB, nur
   mit diesen Karten; ein Aufruf des Kernels je Register wäre auf dem 486 vielfach teurer.
   Endet oder stürzt der Dienst ab, ist es wieder verboten.
@@ -1309,6 +1309,31 @@ eines 486 mit PCI, alle mit 2D-Einheit und Mauszeiger der Karte, 16 Bit je Punkt
   Cirrus (`-vga cirrus`) mit der ganzen Fensterprüfung.
 - Nicht dabei: Karten am VL-Bus und ISA (der Kernel sucht nur am PCI-Bus), die S3
   Vision und 801 bis 928 (anderer DAC je Hersteller), GD5426 bis GD5429, echte Karten.
+
+**VMware SVGA II** (Auftrag des Nutzers, 29.12.2026: AT-DOS in VMware Fusion):
+derselbe Kern wie in der 6.9 (`chip/vmsvga.h`, dort `VMSVGA.SYS`).
+
+- Nur beim Start über das BIOS. Über UEFI zeigt der Dienst wie bei jeder Karte
+  das Bild der Firmware (Auflösung von dort, Zeiger malt der Dienst).
+- True Color in jeder Auflösung, die die Karte nimmt (Vorgabe 1024×768). Der
+  Prozessor zeichnet, die Karte verschiebt Bereiche und zeigt den Mauszeiger des
+  Gastgebers. Kann sie keinen Zeiger (QEMU ohne passende Anzeige), malt ihn der
+  Dienst (`card_vmw0`).
+- Die Register liegen hinter zwei Ports, deren Lage in der BAR steht:
+  `NKDI_PORTS` gibt deshalb auch die 16 Ports ab der ersten Port-BAR der Karte
+  frei (`bar[n].base`, `size` 0).
+- Neue Funktion `flush` je Karte, vor jedem Warten des Dienstes: Karten, die den
+  Bildspeicher nicht laufend anzeigen (QEMU), erfahren so, was sich geändert
+  hat; VMware meldet `VMS_CAP_TRACES` und braucht das nicht. Steht eine andere
+  Sitzung vorn, meldet der Dienst alle 100 ms das ganze Bild, denn der Kernel
+  schreibt den Text selbst hinein.
+- Endet der Dienst unerwartet, steht der Text danach im Bildspeicher, die Karte
+  von QEMU zeigt ihn über VNC aber erst nach der nächsten Meldung (`traces`
+  fehlt dort); `screendump` sieht ihn immer.
+- Geprüft in QEMU (`-vga vmware`) mit der Fensterprüfung (`guitest.py`, 16 von 17
+  Läufen ohne Fehler; im einen, neben einem laufenden Bau, fehlte der Text nach
+  `KILL DISPLAY`, die Ursache ist nicht gefunden), Programm-Manager, WINFILE, Einrichten von
+  der CD an AHCI und Netz mit E1000. In VMware selbst nicht.
 
 **Kosten.** Ohne Grafikkarte am PCI-Bus wird der Teil im Kernel (8 KB) nach dem
 Start wieder frei. Der Dienst braucht 80 KB (die Kerne der S3 und

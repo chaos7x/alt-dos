@@ -603,7 +603,8 @@ struct nk_devinfo {
                              * Textmodus fertig. Danach nur noch schliessen */
 #define NKDI_HIDDEN      4
 #define NKDI_PORTS       5  /* 1: das Programm darf IN und OUT auf 3C0h-3DFh (VGA)
-                             * und xxE8h-xxEBh ab 42E8h (2D-Einheit der S3);
+                             * und xxE8h-xxEBh ab 42E8h (2D-Einheit der S3),
+                             * dazu auf 16 Ports ab der ersten Port-BAR der Karte;
                              * fuer Karten, die ihre Register nicht im Speicher
                              * zeigen. 0: nicht mehr; NKDI_TEXT und das
                              * Schliessen nehmen es auch zurueck */
@@ -621,7 +622,7 @@ struct nk_display {
     uint16_t rsv;
     uint32_t option;            /* PCI-Register 40h */
     struct {
-        uint32_t base, size;    /* size 0: keine oder Ports */
+        uint32_t base, size;    /* size 0: keine; dabei base = Ports */
     } bar[6];
     struct nk_image image;
     uint8_t  keep[64];          /* was der Treiber fuer NKDI_TEXT braucht: ueber-

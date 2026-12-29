@@ -2305,7 +2305,8 @@ static void fail(const char *s)
 static int begin(int w, int h, int bits)
 {
     static const struct card *const all[] = {
-        &card_linear, &card_mga, &card_s3, &card_trio, &card_cl, &card_bochs
+        &card_linear, &card_mga, &card_s3, &card_trio, &card_cl, &card_vmw,
+        &card_vmw0, &card_bochs
     };
     unsigned i;
     int r;
@@ -2380,7 +2381,13 @@ static void run(void)
         }
         if (n == 2 && (had || !nkid))
             return;
-        r = nk4(NK_WAIT, h, n, NKW_ANY, late ? 50 : ms);
+        if (late)
+            ms = 50;
+        if (card->flush) {
+            uint32_t t = card->flush(shown);
+            ms = t < ms ? t : ms;
+        }
+        r = nk4(NK_WAIT, h, n, NKW_ANY, ms);
         if (r < 0 && r != NK_E_TIMEOUT)
             return;
         input();

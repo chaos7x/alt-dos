@@ -120,8 +120,9 @@ void        hal_vga_save(struct hal_vga *v, uint8_t *font);
                                         /* 8 KB, je Zeichen 32 Zeilen */
 void        hal_vga_restore(const struct hal_vga *v, const uint8_t *font);
 /* Ports der Grafikkarte (NKDI_PORTS) fuer Ring 3: nur dieser Adressraum, 0 =
- * keiner mehr. 0 = kein Speicher. [T] */
-int         hal_ports(struct hal_as *as);
+ * keiner mehr; own = die 16 Ports ab ihrer eigenen BAR, 0 = keine.
+ * 0 = kein Speicher. [T] */
+int         hal_ports(struct hal_as *as, uint32_t own);
 /* Register eines Geraets einblenden, ungepuffert und fuer immer. [T]
  * 0 = kein Platz oder von diesem Prozessor aus nicht erreichbar */
 volatile void *hal_map_io(uint64_t phys, uint32_t len);
