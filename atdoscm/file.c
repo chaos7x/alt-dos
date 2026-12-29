@@ -218,7 +218,7 @@ static int canon8(const char __far *in, char *out, unsigned *drv)
             out[o] = 0;
             continue;
         }
-        if (o > 118)
+        if (o > 114)                    /* '\' + 8.3 + 0 in 128 Byte     */
             return E_NOPATH;
         out[o++] = '\\';
         n = e = dot = 0;

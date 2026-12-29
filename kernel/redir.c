@@ -459,7 +459,8 @@ void __far redir_cm(struct v86_frame *f, int t)
     p = bp(t, (unsigned)f->r.es, DI);
     for (k = 0; k < sizeof(rq); k++)
         d[k] = p[k];
-    dem_call(t, &rq);
+    rq.path[DEM_PATHLEN - 1] = rq.path2[DEM_PATHLEN - 1] = 0;   /* kommt */
+    dem_call(t, &rq);                   /* ungeprueft aus der Box        */
     p = bp(t, (unsigned)f->r.es, DI);   /* (DEM kann das Fenster umlegen) */
     for (k = 0; k < (rq.fn == DEM_LPATH || rq.fn == DEM_LFIND ||
                      rq.fn == DEM_NETINFO ? sizeof(rq) :

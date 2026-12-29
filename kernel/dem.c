@@ -102,14 +102,20 @@ static int fcb_match(const char *t, const char *n)
     return 1;
 }
 
-/* p -> Verzeichnis in d ("C:\DIR" bzw. "C:\"), -> Zeiger auf den Namen */
+/* p -> Verzeichnis in d ("C:\DIR" bzw. "C:\"), -> Zeiger auf den Namen;
+   0 = Verzeichnis laenger als d (80). Bis 29.12.2026 wurde es dann still
+   gekuerzt: Suchen und Loeschen trafen das Verzeichnis darueber */
 static const char *split(const char *p, char *d)
 {
     unsigned i, last = 2;
     for (i = 0; p[i]; i++)
         if (p[i] == '\\')
             last = i;
-    for (i = 0; i < last && i < 78; i++)
+    if (last > 78) {
+        d[0] = 0;
+        return 0;
+    }
+    for (i = 0; i < last; i++)
         d[i] = p[i];
     if (last <= 2)
         d[i++] = '\\';
@@ -143,11 +149,17 @@ static unsigned h11(const char *f)
     return h;
 }
 
-static unsigned long phash(const char *p)
+/* Zwei verschiedene Pruefsummen des Pfads (SHARE): eine allein genuegt
+   nicht - "C:\DATA000.TMP" und "C:\DATA03S.TMP" hatten dieselbe, und die
+   Box las und schrieb in der falschen Datei (behoben 29.12.2026) */
+static unsigned long phash(const char *p, int zwei)
 {
     unsigned long h = 5381;
     while (*p)
-        h = ((h << 5) + h) ^ up(*p++);
+        if (zwei)
+            h = up((unsigned char)*p++) + (h << 6) + (h << 16) - h;
+        else
+            h = ((h << 5) + h) ^ up((unsigned char)*p++);
     return h;
 }
 
@@ -159,6 +171,10 @@ static int stat_path(const char *p)
 {
     const char *n = split(p, st_dir);
     unsigned i, k;
+    if (!n) {                               /* zu lang: gibt es nicht   */
+        st_fcb[0] = 0;
+        return -1;
+    }
     if (!*n) {                              /* "C:\"                     */
         de.attr = 0x10;
         de.size = 0;
@@ -185,7 +201,8 @@ static int stat_path(const char *p)
 static char np_dir[80];
 static int no_dir(const char *p)
 {
-    split(p, np_dir);
+    if (!split(p, np_dir))                  /* laenger, als DOS kann    */
+        return 1;
     if (!np_dir[3])                         /* "C:" gibt es immer       */
         return 0;
     return stat_path(np_dir) || !(de.attr & 0x10);
@@ -211,7 +228,7 @@ static unsigned nf(const char *p)
 #define SH_MARK 0xE000
 struct shf {
     unsigned       h1;                  /* Handle des Kernels + 1, 0 frei */
-    unsigned long  hash, size;          /* Pfad; groesste geschriebene   */
+    unsigned long  hash, hash2, size;   /* Pfad; groesste geschriebene   */
     unsigned char  refs, rd, wr, dr, dw, kw;    /* Stelle; kw: Handle RW */
 };
 struct shl {
@@ -267,11 +284,11 @@ int __far dem_box_init(int t)
 
 int __far dem_ready(void) { return rb_sel != 0; }
 
-static int sh_find(int t, unsigned long hv)
+static int sh_find(int t, unsigned long hv, unsigned long hv2)
 {
     int i;
     for (i = 0; i < NSH; i++)
-        if (RBX(t)->sh[i].h1 && RBX(t)->sh[i].hash == hv)
+        if (RBX(t)->sh[i].h1 && RBX(t)->sh[i].hash == hv && RBX(t)->sh[i].hash2 == hv2)
             return i;
     return -1;
 }
@@ -417,7 +434,8 @@ static unsigned find_first(int t, struct dem_req *q)
     const char *n;
     dem_u8 *s = q->find;
     unsigned slot, k, i;
-    n = split(q->path, ff_dir);
+    if (!(n = split(q->path, ff_dir)))
+        return E_NOPATH;
     for (slot = 0; slot < NSD; slot++) {    /* gleiches Verzeichnis:     */
         for (i = 0; ff_dir[i] && ff_dir[i] == RBX(t)->sdir[slot][i]; i++)
             ;                               /* gleicher Platz (Word-5.5- */
@@ -485,8 +503,11 @@ static unsigned ren_wild(struct dem_req *q)
     char t2[11], nn[11];
     const char *n;
     unsigned i = 0, hit = 0, k, l, r, err = 0;
-    to_fcb(split(q->path2, ff_dir), t2);        /* Ziel: ff_dir + Muster  */
-    n = split(q->path, op_dir);
+    if (!(n = split(q->path2, ff_dir)))         /* Ziel: ff_dir + Muster  */
+        return E_NOPATH;
+    to_fcb(n, t2);
+    if (!(n = split(q->path, op_dir)))
+        return E_NOPATH;
     to_fcb(n, tmpl);
     while (!FAILED(FAPI(NK_FINDENTRY, KDATA, (unsigned)&de, i++, (unsigned)op_dir))) {
         to_fcb(de.name, op_fcb);
@@ -496,14 +517,14 @@ static unsigned ren_wild(struct dem_req *q)
             nn[k] = t2[k] == '?' ? op_fcb[k] : t2[k];
         for (l = 0; op_dir[l] && l < 80; l++)
             op_one[l] = op_dir[l];
-        if (op_one[l - 1] != '\\')
+        if (l && op_one[l - 1] != '\\')
             op_one[l++] = '\\';
         for (k = 0; de.name[k] && l < 95; k++)
             op_one[l++] = de.name[k];
         op_one[l] = 0;
         for (l = 0; ff_dir[l] && l < 80; l++)
             q->path2[l] = ff_dir[l];
-        if (q->path2[l - 1] != '\\')
+        if (l && q->path2[l - 1] != '\\')
             q->path2[l++] = '\\';
         fcb_name(nn, q->path2 + l);
         r = FAPI(NK_MOVE, KDATA, (unsigned)op_one, (unsigned)q->path2, 0);
@@ -522,7 +543,8 @@ static unsigned del_wild(struct dem_req *q)
 {
     const char *n;
     unsigned i = 0, hit = 0, j, l;
-    n = split(q->path, op_dir);
+    if (!(n = split(q->path, op_dir)))
+        return E_NOPATH;
     to_fcb(n, tmpl);
     while (!FAILED(FAPI(NK_FINDENTRY, KDATA, (unsigned)&de, i, (unsigned)op_dir))) {
         to_fcb(de.name, op_fcb);
@@ -532,7 +554,7 @@ static unsigned del_wild(struct dem_req *q)
         }
         for (l = 0; op_dir[l]; l++)
             op_one[l] = op_dir[l];
-        if (op_one[l - 1] != '\\')
+        if (l && op_one[l - 1] != '\\')
             op_one[l++] = '\\';
         for (j = 0; de.name[j] && l < 95; j++)
             op_one[l++] = de.name[j];
@@ -550,7 +572,7 @@ static unsigned del_wild(struct dem_req *q)
 static unsigned d_open(int t, struct dem_req *q)
 {
     unsigned mode = q->mode, act, a = q->act, exists;
-    unsigned long hv;
+    unsigned long hv, hv2;
     unsigned h;
     int slot;
     if (q->rsv & DEM_R_LONG) {              /* langer Name, die Box hat */
@@ -567,8 +589,9 @@ static unsigned d_open(int t, struct dem_req *q)
     if (!exists && !(a & 0xF0))
         return nf(q->path);
     act = !exists ? 2 : (a & 0x0F) == 2 ? 3 : 1;
-    hv = phash(q->path);
-    slot = sh_find(t, hv);
+    hv = phash(q->path, 0);
+    hv2 = phash(q->path, 1);
+    slot = sh_find(t, hv, hv2);
     if (slot >= 0) {                        /* Box hat sie schon offen */
         struct shf __far *e = &RBX(t)->sh[slot];
         unsigned ns = v86_noshare(t);       /* SHARE=OFF: wie MS-DOS ohne */
@@ -624,6 +647,7 @@ static unsigned d_open(int t, struct dem_req *q)
         struct shf __far *e = &RBX(t)->sh[slot];
         e->h1 = h + 1;
         e->hash = hv;
+        e->hash2 = hv2;
         e->size = de.size;
         e->refs = 1;
         e->rd = e->wr = e->dr = e->dw = 0;
