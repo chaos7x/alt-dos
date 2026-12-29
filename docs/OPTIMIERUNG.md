@@ -115,6 +115,7 @@ Läufen der Taschenrechner aus, bei 2 MB der Editor, mit und ohne
 | B29 | Verknüpfungen, Strecken und gesicherte Hintergründe (`gui/gdi.c` `blt_rop`, `pat_rop`, `blt_str`, `sv_card`) | Alles außer Kopieren und XOR-Flächen las die CPU von der Karte, rechnete und schrieb zurück (Bild 200×150 mit UND 10–16 ms, Bildschirm auf Bildschirm mit XOR 100×60 10–20 ms); `StretchBlt` rechnete jeden Punkt mit zwei langen Divisionen (200×150: 103 ms). | **Erledigt** (29.12.2026, 6.9): die Karte verknüpft selbst (`DDIC_ROP`), Strecken zeilenweise mit einmal gerechneter Zuordnung (3–4 ms), Hintergrund unter Menüs im Speicher der Karte. Messwerte aller Karten in `docs/DDI.md` „Verknüpfungen auf der Karte“. | mittel | Strecken und die beiden Korrekturen ja, Merkliste; `DDIC_ROP` mit der zweiteiligen Schnittstelle |
 | B30 | Lesen vom Bildschirm (`gui/gdi.c` `blt_read`, `blit8r`, `gcrt.asm` `rd_rows`) | `BitBlt` vom Bildschirm in eine Bitmap ging zeilenweise Karte -> Schatten -> Bitmap und war in 6.9 bis 19 % langsamer als in 6.8 (vom Nutzer angestoßen). | **Erledigt** (29.12.2026, 6.9): gleich von der Karte in die Bitmap, viele Zeilen am Stück, Zugriffe auf die Karte ausgerichtet. 100×100: ISA am 386DX/40 21–25 %, P3B-F 5–10 % schneller als 6.8 (dort bremst der Bus). `docs/DDI.md`. | niedrig | ja, soweit der Schatten-Umbau dort ist |
 | B31 | Start von Word und Excel, Datei öffnen (`kernel/dncache.c`, `cdra.c` `bc_copy`, `fat.c`, `segpg.c`, `gui/w16ldr.c`, `gdi.c`, `otlb.c`, `print.c`, `ttf.c`) | Auf dem 486 zwei- bis dreimal so lange wie Windows NT 3.51 auf derselben Maschine (vom Nutzer angestoßen). | **Erledigt** (29.12.2026, 6.9), Abschnitt „Office-Start gegen NT 3.51“. | mittel | ja, mit eigenem 286-Weg für den Kernel |
+| B32 | Neuzeichnen von Word und Excel (`gui/gdi.c`, `acq.c`, `ttf.c`, `user.c`, `user2.c`) | Ein ganzes Fenster neu zu zeichnen dauerte auf dem 486 DX4-100 in Word 100 ms und in Excel 56 ms, unter Windows 3.11 auf derselben Maschine 61 und 29 (vom Nutzer angestoßen). | **Erledigt** (29.12.2026, 6.9), Abschnitt „Neuzeichnen gegen Windows 3.11“. | niedrig | ja, Merkliste |
 | B2 | Textausgabe (`glyph`, `dglyph`, `bits_draw`, TrueType `ttint.c`) | Vorschlag nach Profil: PowerPoint zeichnet viel TrueType-Text (Platzhalter „Klicken Sie …“). Gerasterte Zeichen je Schrift/Größe zwischenspeichern, falls nicht schon vollständig. | erst B1 | niedrig–mittel | ja |
 | B3 | `gui/main.c` `fmemcpy`/`fmemset`/`fmemmove` | `fmemcpy`/`fmemset` schon `REP MOVSW`; `fmemmove` rückwärts (Überlappung, z. B. Einfügen in Listen/EDIT) ist eine Bytschleife in C. | Rückwärts mit `STD`/`REP MOVSB` (`#pragma aux`); unter `CPU386` vorwärts `REP MOVSD`, 286-Weg daneben. | niedrig | ja (rückwärts) |
 | B4 | Watcom-Schalter GUI | `GCFLAGS`/`GXFLAGS` `-2 -ox -s`; `-ox` = `-obmiler -s`. Nicht drin: `-oh` (Optimierung wiederholen), `-on` (ungenauere Gleitkomma – irrelevant), `-ot` ist Teil von `-ox`. | `-oh` probeweise für gdi.c/ttint.c, Code-Größe und Testreihe vergleichen. Kein `-oa`/`-oc` (Aliasing/Aufrufsprünge: riskant). | niedrig | ja |
@@ -566,6 +567,51 @@ Inhalte verglichen, `CHKDSK /F` und `fsck.fat -n` sauber; 86Box: 486,
 DOS-Box), P3B-F; Word und Excel auch mit `SET WIN16PROC=1`.
 Offen: Dokument öffnen und Blättern in Word (Zeichen neuer Größen werden
 noch gerechnet), Mappe öffnen in Excel.
+
+## Neuzeichnen gegen Windows 3.11 (29.12.2026, B32)
+
+486 DX4-100 (86Box, Millennium II, 640×480, 256 Farben), dieselben
+Schriften, Word 6 und Excel 5. Die Zeit verteilte sich auf viele kleine
+Stellen, keine davon über ein Zehntel. Geändert, der Größe nach:
+
+- **Schriftsuche** (`tt_find1`, `tt_realize`): Word fragt je Leiste
+  dutzendfach nach einer fetten Schrift, jedes Mal wurden alle Schriften
+  mit `fstricmp` verglichen. Jetzt zuerst das erste Zeichen, und die
+  normale Schrift zu einer fetten ist gemerkt (bis sich `tm_gen` ändert).
+- **Text auf der Karte** (`acq_str`): fertig gerasterte Zeichen einer Zeile
+  gehen am Stück in die Bitmap, ein und zwei Byte breite Zeichen über
+  `orb1`/`orb2`, statt je Zeichen durch `bits_draw`.
+- **Verknüpfungen** (`rop_and` usw.): ab dem 386 je zwei Worte auf einmal.
+  Masken mit ganzen Bytes (Symbole) rechnet `fast8` gleich ins Ziel.
+- **Handles** (`dptr`, `onew`): Lage des DC aus einer Tabelle statt mit
+  Multiplikation, freie Plätze ab dem niedrigsten möglichen (`ob_lo`).
+- **Fensterliste** (`sib`, `wscan_kid`), **Regionen** (`rn_scan`),
+  einfarbige Flächen, `rp`, `ladd` und Maßstab 1:1 ohne Umrechnung.
+- `GetKeyState` fragt die Umschalttasten nur noch für die Feststelltaste ab.
+
+Millisekunden je Vorgang, Zeichen schon in `GLYPHS.DAT`:
+
+| | vorher | jetzt | Windows 3.11 |
+|---|---|---|---|
+| Word, Fenster neu zeichnen | 100 | 84 | 61 |
+| Word, Bild auf | 93 | 62 | 62 |
+| Word, Bild ab | 106 | 97 | 134 |
+| Word, Pfeiltaste | 25,5 | 24,6 | 17,9 |
+| Excel, Fenster neu zeichnen | 56 | 47 | 29 |
+| Excel, Bild ab | 17,8 | 15,7 | 12,7 |
+| Excel, Bild auf | 15,7 | 13,6 | 8,3 |
+| Excel, Pfeiltaste | 9,9 | 8,7 | 4,8 |
+
+Datei öffnen und Pfeil rechts in Word bleiben im Rahmen der Schwankung
+gleich. Vom Neuzeichnen verbraucht das Programm selbst rund 27 ms (Word) und
+11 ms (Excel). Der Rest verteilt sich weiter auf viele Funktionen; offen ist
+noch die Uhr (`GetTickCount` geht über das Kernel-Gate, rund 7 % einer
+Pfeiltaste in Excel), weil Ring 3 in 6.x keine Kernelseite lesen darf.
+
+Geprüft: Win16-Testreihe in QEMU mit 16 und 256 Farben, alle Protokolle und
+Bilder gleich; 86Box P3B-F mit zufälligen Zeichenaufträgen Punkt für Punkt
+gleich (Millennium II in 8, 16 und 32 Bit, S3 Trio64 in 8 und 16 Bit, Cirrus
+GD5434), ebenso 386DX/40 mit GD5434 am ISA; Word und Excel auf dem 486.
 
 ## DIR von CD in der DOS-Box (25.12.2026)
 

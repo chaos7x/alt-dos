@@ -1488,10 +1488,14 @@ LPCSTR tt_alias(int k, BYTE FAR *st)
 static int tt_find1(LPCSTR fam, BYTE style)
 {
     int i, best = -1, bs = 99;
+    BYTE c0;
     tt_scan();
-    for (i = 0; i < fc_n; i++) {
-        int d;
-        if (fstricmp(FC(i)->fam, fam))
+    if (!fam)
+        return -1;
+    c0 = (BYTE)(fam[0] & 0xDF);         /* erst das erste Zeichen (6.9):  */
+    for (i = 0; i < fc_n; i++) {        /* Word sucht je Kombinationsfeld */
+        int d;                          /* in allen Schriften             */
+        if ((BYTE)(FC(i)->fam[0] & 0xDF) != c0 || fstricmp(FC(i)->fam, fam))
             continue;
         d = (FC(i)->style ^ style) & 3;
         d = (d & 2) * 2 + (d & 1);              /* kursiv wiegt mehr     */
@@ -2432,7 +2436,13 @@ int tt_realize(int face, short lfh, BYTE bold)
         if (tt_rqras == 3)                      /* Courier: nach Breite  */
             ppem = ras_tab[mas - 1].av * 5 / 3;
         if (FC(face)->style & 1) {
-            face = tt_find1(FC(face)->fam, FC(face)->style & 2);
+            static int __far nf, __far nr;      /* gemerkt (6.9): Word    */
+            static WORD __far nn;               /* fragt je Leiste        */
+            if (nf != face + 1 || nn != tm_gen) {       /* dutzendfach    */
+                nf = face + 1; nn = tm_gen;
+                nr = tt_find1(FC(face)->fam, FC(face)->style & 2);
+            }
+            face = nr;
             bold = 1;
         }
     } else if (lfh < 0)

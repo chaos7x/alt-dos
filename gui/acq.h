@@ -11,4 +11,7 @@ extern void acq_copy(short sx, short sy, short dx, short dy, short w, short h, B
 extern BYTE acq_o;
 extern void acq_open(short x0, short y0, short x1, short y1, const RECT FAR *c, DWORD fg);
 extern void acq_put(short x, short y, const BYTE FAR *s, short w, short h, WORD pitch);
+struct ttg;
+extern WORD acq_str(const struct ttg FAR *tab, LPCSTR s, WORD n, const short FAR *dx,
+                    short FAR *px, short base);
 extern BYTE acq_close(void);

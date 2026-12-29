@@ -11,6 +11,7 @@
 #include "gui.h"
 #include "../include/fapi_abi.h"
 #include "acq.h"
+#include "ttf.h"
 
 #define QMAX 2048
 BYTE acq_on;                            /* Karte kann DDI_LIST            */
@@ -117,6 +118,20 @@ void rect_and(RECT FAR *a, const RECT FAR *b)
     rand_(a, b);
 }
 
+/* h > 0 Zeilen zu einem bzw. zwei Byte (letztes mit CH maskiert), um CL
+   nach rechts geschoben, in die Bitmap verodern: ROR stellt die beiden
+   Zielbytes gleich in der richtigen Reihenfolge hin (6.9) */
+void orb1(const BYTE FAR *s, BYTE *b, WORD c, WORD h, WORD st);
+#pragma aux orb1 = "push ds" "push ds" "pop es" "mov ds,dx" "mov dx,ax" "cld" \
+    "l1: lodsb" "and al,ch" "xor ah,ah" "ror ax,cl" "or es:[di],ax" "add di,dx" \
+    "dec bx" "jnz l1" "pop ds" \
+    parm [dx si] [di] [cx] [bx] [ax] modify exact [ax bx dx si di es];
+void orb2(const BYTE FAR *s, BYTE *b, WORD c, WORD h, WORD st);
+#pragma aux orb2 = "push ds" "push ds" "pop es" "mov ds,dx" "mov dx,ax" "dec dx" "cld" \
+    "l1: lodsb" "xor ah,ah" "ror ax,cl" "or es:[di],ax" "inc di" \
+    "lodsb" "and al,ch" "xor ah,ah" "ror ax,cl" "or es:[di],ax" "add di,dx" \
+    "dec bx" "jnz l1" "pop ds" \
+    parm [dx si] [di] [cx] [bx] [ax] modify exact [ax bx dx si di es];
 /* Zeichen (h Zeilen zu pitch Byte, w Punkte) an Punkt o der Bitmap b
    einfuegen, b zeigt schon auf seine erste Zeile */
 static void orbits(BYTE *b, WORD st, WORD o, const BYTE FAR *s, WORD w, WORD h, WORD pitch)
@@ -126,13 +141,11 @@ static void orbits(BYTE *b, WORD st, WORD o, const BYTE FAR *s, WORD w, WORD h, 
     if (!lm)
         lm = 0xFF;
     b += o >> 3;
-    if (nb == 1) {                      /* meist                          */
-        for (; h; h--, b += st, s += pitch) {
-            WORD v = (WORD)((BYTE)(*s & lm) << 8) >> sh;
-            b[0] |= (BYTE)(v >> 8);
-            if ((BYTE)v)
-                b[1] |= (BYTE)v;
-        }
+    if (nb == pitch && nb <= 2) {       /* meist                          */
+        if (nb == 1)
+            orb1(s, b, sh | (WORD)lm << 8, h, st);
+        else
+            orb2(s, b, sh | (WORD)lm << 8, h, st);
         return;
     }
     for (; h; h--, b += st, s += pitch)
@@ -152,7 +165,7 @@ static void orbits(BYTE *b, WORD st, WORD o, const BYTE FAR *s, WORD w, WORD h, 
 BYTE acq_o;                             /* offen                          */
 static BYTE ok;
 static BYTE *tb;
-static short tx0, ty0, tx1, ty1, tcl, tcr, tt, tbo;
+static short tx0, ty0, tx1, ty1, tcl, tcr, tct, tcb, tt, tbo;
 static WORD tst;
 void acq_open(short x0, short y0, short x1, short y1, const RECT FAR *c, DWORD fg)
 {
@@ -160,6 +173,7 @@ void acq_open(short x0, short y0, short x1, short y1, const RECT FAR *c, DWORD f
     tb = 0;
     tt = y0; tbo = y1;
     tcl = c->left; tcr = c->right;
+    tct = c->top; tcb = c->bottom;
     if (x0 < tcl - 32) x0 = tcl - 32;
     if (x1 > tcr + 32) x1 = tcr + 32;
     if (y0 < c->top) y0 = c->top;
@@ -197,6 +211,38 @@ void acq_put(short x, short y, const BYTE FAR *s, short w, short h, WORD pitch)
     if (y + h > ty1)
         h = ty1 - y;
     orbits(tb + (WORD)(y - ty0) * tst, tst, x - tx0, s, w, h, pitch);
+}
+/* fertig gerasterte Zeichen einer Zeile am Stueck: wie acq_put je Zeichen,
+   ohne den Weg ueber bits_draw (Neuzeichnen in Word: ein Zehntel der Zeit,
+   29.12.2026). Haelt vor dem ersten Zeichen, das noch zu rastern ist
+   -> Zahl der erledigten; *px laeuft mit */
+WORD acq_str(const struct ttg FAR *tab, LPCSTR s, WORD n, const short FAR *dx,
+             short FAR *px, short base)
+{
+    short p = *px, x, y, w, h;
+    WORD i;
+    for (i = 0; i < n; i++) {
+        WORD k = TT_IX((BYTE)s[i]) << 1;        /* * 10 ohne IMUL       */
+        const struct ttg FAR *g = (const struct ttg FAR *)((const BYTE FAR *)tab + k + (k << 2));
+        typedef char ttg_ok[sizeof(struct ttg) == 10 ? 1 : -1];
+        if (!g->ok)
+            break;
+        if ((w = g->w) != 0) {
+            const BYTE FAR *b = (const BYTE FAR *)MKFP(SELOF(g), g->off);
+            x = p + g->xo;
+            y = base + g->yo;
+            h = g->h;
+            if (x < tcr && x + w > tcl && y < tcb && y + h > tct) {
+                if (tb && x >= tx0 && x + w <= tx1 && y >= ty0 && y + h <= ty1 && h)
+                    orbits(tb + (WORD)(y - ty0) * tst, tst, x - tx0, b, w, h, (WORD)(w + 7) >> 3);
+                else
+                    acq_put(x, y, b, w, h, (WORD)(w + 7) >> 3);
+            }
+        }
+        p += dx ? dx[i] : (short)g->adv;
+    }
+    *px = p;
+    return i;
 }
 /* -> 1: alles steht in der Liste */
 BYTE acq_close(void)

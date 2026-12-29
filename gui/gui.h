@@ -618,6 +618,12 @@ WORD sys_res(void);                     /* about.c, freie Ressourcen in %  */
 /* Fenstertabelle in einem eigenen Segment, waechst bei Bedarf (w_grow in
    user2.c); der Selektor bleibt dabei, Zeiger auf Fenster gelten weiter */
 extern struct wnd FAR *ww;
+/* naechstes benutztes Fenster mit Eltern me (Versatz geprueft in user.c) */
+WORD wscan_kid(struct wnd FAR *w, HWND me, WORD n);     /* -> uebrige Plaetze */
+#pragma aux wscan_kid = "jcxz e" \
+    "l: cmp es:[bx+6],ax" "je k" "x: add bx,122" "dec cx" "jnz l" "jmp e" \
+    "k: cmp byte ptr es:[bx],0" "je x" "e:" \
+    parm [es bx] [ax] [cx] value [cx] modify exact [bx cx];
 extern WORD ww_n;                /* Plaetze angelegt                      */
 extern WORD ww_top;              /* hoechster je belegter Platz + 1 (waechst
                                     nur) - Schleifen laufen nur bis dahin */
