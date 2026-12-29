@@ -50,6 +50,13 @@ Dazu auf Wort des Nutzers (29.12.2026) die beiden ext-Korrekturen fa8868a6 und
 004e8944 (`docs/EXT-SCHREIBEN.md`), in QEMU und 86Box geprüft.
 Ebenso (Entscheidung des Nutzers, 30.12.2026) der `VW_GFX`-Teil von
 c57b0491 (Prüfung `tests/box/gfxt.c`), in QEMU geprüft.
+Dazu auf Wort des Nutzers (29.12.2026; gefundene Fehler seitdem ohne
+Rückfrage) die Durchsicht nach gewöhnlichen Fehlern: 439a1625, 192691c0 und
+e97b1340 von `main` (MOVE, COPY, XCOPY, IF EXIST, FOR, Pipes, SED, GREP, FIND,
+DIFF, PATCH, SEQ, UNIQ, TEE, TOUCH, Registry-Dienst, `DlgDirSelectComboBox`;
+Liste dort in `docs/VERSIONEN.md`). Geprüft in QEMU: 322 Aufrufe der
+Werkzeuge gegen Linux, Dateibefehle, volle Diskette, Pipes, R_CTL, R_DLG, R_USER 0
+ungeklärt.
 
 AT-DOS 6.8.1 ist fertig (Auftrag des Nutzers, 28.12.2026: „mach auch eine
 6.8.1 daraus“, Freigabe am selben Tag per Karte: „Beide freigeben“, zusammen
