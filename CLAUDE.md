@@ -2085,13 +2085,13 @@ nicht übernehmen.
 95c4bcbd, `docs/OPTIMIERUNG.md` B30): `blt_read` und `blit8r` in
 gui/gdi.c, `rd_rows` in gcrt.asm (mit 286-Weg); lohnt nur zusammen mit
 `acq_on` (die Karte ist maßgeblich statt des Schattens).
-**Fehlerbehebungen aus 6.8 sind bis (306) übernommen** (28.12.2026; bis
 (322) offen, *Fehler echter Karten* – bekannte Macken der Grafikchips (main
 db4d565e, 29.12.2026, Tabelle in `docs/TREIBER.md` „Macken echter
 Grafikchips“): Matrox-Lesepuffer nach dem Warten leeren (CRTC-Index
 schreiben), Tseng `w32_init` (32h/34h), ATI-Fehlerbits nach dem
 Zurücksetzen gelten auch für die Treiber von `5.x`; die ViRGE-Umwege
 kommen mit den Kartenkernen, sobald (320) übernommen ist.
+**Fehlerbehebungen aus 6.8 sind bis (306) übernommen** (28.12.2026; bis
 (292) = main ed91b7df am 27.12.2026). Was darüber „offen“ heißt, sind neue Funktionen oder Tempo
 und kommt nur auf Wort des Nutzers; beim nächsten Durchgang ab (307)
 weiterlesen. Prüfung: die Prüfprogramme von `main` (`gui/demo`) mit dessen
