@@ -755,8 +755,8 @@ const char *krb_kinit(const char *user, const char *realm, const char *pw,
             ket = 18;                   /* ohne ETYPE-INFO2: AES          */
         if (ket == 23)
             krb_key23(pw, slen(pw), key);
-        else if (iter > 100000UL)
-            return "Zu viele Iterationen verlangt.";
+        else if (iter < 4096 || iter > 100000UL)
+            return "Zahl der Iterationen nicht annehmbar.";
         else
             krb_s2k(pw, slen(pw), salt, slen(salt), iter, key);
 
@@ -1148,6 +1148,8 @@ int krb_unwrap(const u8 *key, u8 *t, unsigned n, u8 **pt, unsigned *pl)
     f = t[2];
     if (f & 4)                                    /* Acceptor-Unterschluessel */
         return 2;
+    if (!(f & 1))                                 /* nicht vom Dienst: eigene */
+        return 1;                                 /* Nachricht zurueckgespielt */
     ec = (unsigned)t[4] << 8 | t[5];
     rrc = (unsigned)t[6] << 8 | t[7];
     bn = n - 16;
@@ -1157,10 +1159,11 @@ int krb_unwrap(const u8 *key, u8 *t, unsigned n, u8 **pt, unsigned *pl)
         rev(b, rrc, bn);
         rev(b, 0, bn);
     }
-    us = (f & 1) ? 22 : 24;
+    us = 22;
     if (f & 2) {
-        if (krb_dec(key, us, b, bn, &p, &l) || l < 16 + ec ||
-            p[l - 16] != 5 || p[l - 15] != 4)
+        if (krb_dec(key, us, b, bn, &p, &l) || l < 16 || ec > l - 16 ||
+            p[l - 16] != 5 || p[l - 15] != 4 || p[l - 14] != f ||
+            p[l - 12] != t[4] || p[l - 11] != t[5])
             return 1;
         *pt = p;
         *pl = l - 16 - ec;
