@@ -414,15 +414,21 @@ static u32 smb(unsigned cmd, unsigned blen)
         }
         rxn = (unsigned)l;
         st = get32(rx + 8);
+        /* nur die Antwort auf genau diese Anfrage gilt */
+        if (get16(rx + 12) != cmd || get32(rx + 24) != get32(h + 24) || get32(rx + 28)) {
+            lost = 1;
+            return 0xFFFFFFFDUL;
+        }
         if (st == S_PENDING && (rx[16] & 2))
             continue;
         if (cmd == C_NEG || (cmd == C_SESS && st != S_OK))
             pi_add(rx, rxn);
         /* Signatur des Servers: signierte Antworten pruefen, eine
-           unsignierte Erfolgsmeldung gilt als gefaelscht (Fehler darf der
-           Server unsigniert schicken, z. B. abgelaufene Sitzung) */
+           unsignierte Erfolgsmeldung gilt als gefaelscht, ebenso Dateiende
+           und Listenende (Fehler darf der Server unsigniert schicken,
+           z. B. abgelaufene Sitzung) */
         if (signing && !wasenc && cmd != C_NEG && cmd != C_SESS &&
-            ((rx[16] & 8) ? !sig_ok() : st == S_OK)) {
+            ((rx[16] & 8) ? !sig_ok() : st < 0xC0000000UL || st == S_EOF)) {
             lost = 1;
             return 0xFFFFFFFDUL;
         }
@@ -434,6 +440,30 @@ static u32 smb(unsigned cmd, unsigned blen)
 
 #define BODY (tx + 4 + 64)
 #define RB   (rx + 64)
+
+/* Liegen n Byte ab Offset o ganz in der Antwort? (ohne Umlauf) */
+static int in_rx(unsigned o, u32 n)
+{
+    return o <= rxn && n <= rxn - o;
+}
+
+/* Eintrag einer Verzeichnisliste ab o -> Name nach nm (260 Byte), Laenge;
+   0xFFFF = passt nicht in die Antwort. Der Name dient auf unserer Seite als
+   Dateiname: was dort trennt, wird _ */
+static unsigned ent_name(unsigned o, char *nm)
+{
+    unsigned i, n;
+    char c;
+    if (!in_rx(o, 64) || !in_rx(o + 64, get32(rx + o + 60)))
+        return 0xFFFF;
+    n = (unsigned)get32(rx + o + 60) / 2;
+    for (i = 0; i < n && i < 259; i++) {
+        c = from16(get16(rx + o + 64 + 2 * i));
+        nm[i] = (char)(c == '\\' || c == '/' || c == ':' || (u8)c < ' ' ? '_' : c);
+    }
+    nm[i] = 0;
+    return i;
+}
 
 /* DER-Kopf (Etikett t, Laenge n) nach d -> Laenge des Kopfes */
 static unsigned dh(u8 *d, unsigned t, unsigned n)
@@ -581,6 +611,8 @@ static int login(void)
     if (st != S_MORE)
         return 1;
     cr_cpy(sess, rx + 40, 8);
+    if (!in_rx(get16(RB + 4), get16(RB + 6)))
+        return 1;
     sb = rx + get16(RB + 4);
     sl = get16(RB + 6);
     for (i = 0; i + 32 <= sl; i++)      /* CHALLENGE im SPNEGO suchen    */
@@ -593,12 +625,14 @@ static int login(void)
         return 1;
     fl = get32(t2 + 20);
     til = get16(t2 + 40);
-    if (get32(t2 + 44) + til > tl || til > TIN)
+    if (til > tl || get32(t2 + 44) > tl - til || til > TIN)
         return 1;
     cr_cpy(tinfo, t2 + (unsigned)get32(t2 + 44), til);
     if (!dom[0]) {                      /* Domaene des Servers nehmen    */
         unsigned dn = get16(t2 + 12), doff = (unsigned)get32(t2 + 16);
-        for (i = 0; i < dn / 2 && i < sizeof(dom) - 1 && doff + 2 * i + 1 < tl; i++)
+        if (dn > tl || get32(t2 + 16) > tl - dn)
+            dn = 0;
+        for (i = 0; i < dn / 2 && i < sizeof(dom) - 1; i++)
             dom[i] = from16(get16(t2 + doff + 2 * i));
         dom[i] = 0;
     }
@@ -630,11 +664,11 @@ static int login(void)
     blob[0] = 1;
     blob[1] = 1;
     for (i = 0; i + 4 <= til; i += 4 + get16(tinfo + i + 2)) {
-        if (get16(tinfo + i) == 7 && get16(tinfo + i + 2) == 8) {   /* MsvAvTimestamp */
+        if (get16(tinfo + i) == 7 && get16(tinfo + i + 2) == 8 && i + 12 <= til) {   /* MsvAvTimestamp */
             cr_cpy(blob + 8, tinfo + i + 4, 8);
             ts_found = 1;
         }
-        if (get16(tinfo + i) == 0)
+        if (get16(tinfo + i) == 0 || get16(tinfo + i + 2) > til)
             break;
     }
     cr_cpy(blob + 16, cch, 8);
@@ -863,7 +897,7 @@ static void ftime(const u8 *f, char *d)
 static void c_dir(const char *pat)
 {
     static char nm[260], nb[12];
-    unsigned first = 1, off, i, n, files = 0;
+    unsigned first = 1, off, n, files = 0;
     u32 st, next;
     u8 *e;
     unsigned long tot = 0;
@@ -892,14 +926,9 @@ static void c_dir(const char *pat)
             status("dir", st);
             break;
         }
-        off = get16(RB + 2);
-        e = rx + off;
-        for (;;) {
+        for (off = get16(RB + 2); ent_name(off, nm) != 0xFFFF; off += (unsigned)next) {
+            e = rx + off;
             next = get32(e);
-            n = (unsigned)get32(e + 60) / 2;
-            for (i = 0; i < n && i < sizeof(nm) - 1; i++)
-                nm[i] = from16(get16(e + 64 + 2 * i));
-            nm[i] = 0;
             if (gmatch(nm, pat) && !same(nm, ".") && !same(nm, "..")) {
                 ftime(e + 24, ts);
                 out(ts);
@@ -922,9 +951,8 @@ static void c_dir(const char *pat)
                 out("\r\n");
                 files++;
             }
-            if (!next || e + next >= rx + rxn)
+            if (!next || !in_rx(off, next))
                 break;
-            e += (unsigned)next;
         }
     }
     c_close();
@@ -1047,8 +1075,12 @@ static void c_get(const char *r, const char *l)
         }
         k = (unsigned)get32(RB + 4);
         lb = rx + RB[2];                /* direkt aus der Antwort         */
-        if (!k || RB[2] + k > rxn)
+        if (!k)
             break;
+        if (!in_rx(RB[2], k) || k > n) {
+            status(r, 0xFFFFFFFEUL);
+            break;
+        }
         if (DosWrite(h, lb, k > 0x7FFF ? 0x7FFF : k) != (k > 0x7FFF ? 0x7FFF : k) ||
             (k > 0x7FFF && DosWrite(h, lb + 0x7FFF, k - 0x7FFF) != k - 0x7FFF)) {
             out(l);
@@ -1307,7 +1339,7 @@ static unsigned lst_t;                  /* wann gelesen (Takte)          */
 static u32 lst_load(const char *dir)
 {
     static char nm[260], al[13];
-    unsigned first = 1, i, n, fd, ft, k, j;
+    unsigned first = 1, i, n, fd, ft, k, j, off;
     u32 st, next;
     u8 *e;
     u8 __far *r;
@@ -1338,13 +1370,9 @@ static u32 lst_load(const char *dir)
         first = 0;
         if (st != S_OK)
             break;
-        e = rx + get16(RB + 2);
-        for (;;) {
+        for (off = get16(RB + 2); (i = ent_name(off, nm)) != 0xFFFF; off += (unsigned)next) {
+            e = rx + off;
             next = get32(e);
-            n = (unsigned)get32(e + 60) / 2;
-            for (i = 0; i < n && i < sizeof(nm) - 1; i++)
-                nm[i] = from16(get16(e + 64 + 2 * i));
-            nm[i] = 0;
             if (!(dir[0] == 0 && (same(nm, ".") || same(nm, ".."))) &&
                 lend + 23 + i < 0xFF00U) {
                 r = LREC(lend);
@@ -1374,9 +1402,8 @@ static u32 lst_load(const char *dir)
                 lend += 23 + i;
                 lcnt++;
             }
-            if (!next || e + next >= rx + rxn)
+            if (!next || !in_rx(off, next))
                 break;
-            e += (unsigned)next;
         }
     }
     c_close();
@@ -1597,7 +1624,7 @@ static u8 *rpc_tx(unsigned n, unsigned *len, u32 *st)
         return 0;
     k = (unsigned)get32(RB + 32);
     *len = (unsigned)get32(RB + 36);
-    if (k + *len > rxn || *len < 24)
+    if (!in_rx(k, *len) || *len < 24)
         return 0;
     return rx + k;
 }
@@ -1654,7 +1681,8 @@ static void c_view(void)
     cr_cpy(q + 52, ndr, 20);
     b = rpc_tx(72, &len, &st);
     if (b) {                            /* BIND_ACK: Ergebnis 0          */
-        o = (26 + get16(b + 24) + 3) & ~3u;
+        o = get16(b + 24);
+        o = o > 256 ? len : (26 + o + 3) & ~3u;
         if (b[2] != 12 || o + 6 > len || !b[o] || get16(b + o + 4))
             b = 0;
     }
@@ -1690,7 +1718,7 @@ static void c_view(void)
     put16(q + 22, 15);
     b = rpc_tx(o, &len, &st);
     for (;;) {
-        if (!b || b[2] != 2 || get16(b + 8) > len)
+        if (!b || len < 24 || b[2] != 2 || get16(b + 8) > len || get16(b + 8) < 24)
             die("Keine g\x81ltige Antwort von srvsvc.", 1);
         k = get16(b + 8) - 24;
         if (sn + k > 15000)
@@ -1708,7 +1736,7 @@ static void c_view(void)
             die("Lesefehler an der Pipe srvsvc.", 1);
         len = (unsigned)get32(RB + 4);
         b = rx + RB[2];
-        if (RB[2] + len > rxn)
+        if (!in_rx(RB[2], len))
             b = 0;
     }
     c_close();
@@ -1871,10 +1899,16 @@ static void op(void)
         put32(BODY + 8, rq.pos);
         cr_cpy(BODY + 16, fid, 16);
         st = smb(C_READ, 49);
-        if (st == S_EOF)
+        if (st == S_EOF) {              /* nichts gelesen                 */
+            rq.len = 0;
             break;
+        }
         if (st) {
             rq.status = ierr(st);
+            break;
+        }
+        if (get32(RB + 4) > n || !in_rx(RB[2], get32(RB + 4))) {
+            rq.status = IFS_ERR;
             break;
         }
         rq.len = (unsigned)get32(RB + 4);
@@ -1905,7 +1939,7 @@ static void op(void)
             rq.status = ierr(st);
             rq.len = 0;
         } else
-            rq.len = (unsigned)get32(RB + 4);
+            rq.len = get32(RB + 4) < n ? (unsigned)get32(RB + 4) : n;
         pp += rq.len;
         h = 0xFFFF;                 /* keine Daten zurueck            */
         break;
@@ -2294,9 +2328,9 @@ static const char *sconnect(void)
             cipher = 1;
     } else if (dialect == 0x0311) {     /* Kontexte der Antwort          */
         unsigned nc = get16(RB + 6), o = (unsigned)get32(RB + 60), hs = 0;
-        while (nc-- && o + 8 <= rxn) {
+        while (nc-- && in_rx(o, 8)) {
             unsigned ty = get16(rx + o), dl = get16(rx + o + 2);
-            if (o + 8 + dl > rxn)
+            if (!in_rx(o + 8, dl))
                 break;
             if (ty == 1 && dl >= 6 && get16(rx + o + 8) == 1 && get16(rx + o + 12) == 1)
                 hs = 1;                 /* SHA-512 bestaetigt            */
@@ -2337,6 +2371,12 @@ static const char *sconnect(void)
     if (kerb ? klogin() : login())
         return kerb ? kmsg : "Anmeldung abgelehnt (Benutzer/Kennwort?).";
     k = get16(RB + 2);                  /* SessionFlags (Gast, ENCRYPT_DATA) */
+    /* wer sich ausweist, will nicht als Gast enden: dann ist nichts signiert,
+       und jeder koennte sich als der Server ausgeben */
+    if ((k & 3) && (kerb || (user[0] && pass[0])))
+        return "Server l\x84sst nur als Gast zu (ohne Benutzer verbinden).";
+    if (dialect < 0x0300 && !(k & 3) && (kerb || user[0]) && !smb2only)
+        signing = 1;                    /* auch SMB 2.x, ausser /NOSIGN   */
     if (dialect >= 0x0300 && !(k & 3)) {
         /* Schluessel ableiten ([MS-SMB2] 3.2.5.3.1); als angemeldeter
            Benutzer immer signieren */
@@ -2413,7 +2453,7 @@ static const char *sconnect(void)
         st = smb(C_IOCTL, 56 + 34);
         k = (unsigned)get32(RB + 32);
         n = 1;
-        if (st == S_OK && get32(RB + 36) >= 24 && k + 24 <= rxn)
+        if (st == S_OK && get32(RB + 36) >= 24 && in_rx(k, 24))
             for (n = 0; n < 24; n++)
                 if (rx[k + n] != vneg[n])
                     break;
