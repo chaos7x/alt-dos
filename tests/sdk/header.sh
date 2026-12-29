@@ -33,7 +33,7 @@ VOR=
 pruef include/fapi_abi.h -dFAPI_VERSION=0x063C
 # Treiber, Module, Druckmodule, Box-Module
 for h in include/drv include/ifsmod include/net include/usbddi include/comddi include/lptddi include/vdd \
-         include/pdi drivers/drvlib drivers/drvinfo drivers/gfxddi \
+         include/pdi include/gdr drivers/drvlib drivers/drvinfo drivers/gfxddi \
          drivers/netlib drivers/cdaudio ifs/modutil; do
     pruef $h.h -zu
 done

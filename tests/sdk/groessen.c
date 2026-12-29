@@ -16,6 +16,7 @@
 #include "../../include/vdd.h"
 #include "../../include/ifsmod.h"
 #include "../../include/pdi.h"
+#include "../../include/gdr.h"
 #include "../../include/fx.h"
 #include "../../include/usbddi.h"
 #include "../../include/comddi.h"
@@ -137,6 +138,10 @@ G(struct ifs_file, 29);
 G(struct ifs_dirent, 278);
 G(struct ifs_req, 861);
 
+/* include/gdr.h, DDI_MAP */
+G(struct gdr_req, 14);
+G(struct gdr_info, 6);
+G(struct ddi_map, 34);
 /* include/pdi.h */
 G(struct pdi_info, 70);
 G(struct pdi_job, 66);

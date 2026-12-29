@@ -37,17 +37,16 @@ bleibt. Die Schnittstellen selbst beschreibt `docs/DDI.md`.
 | Intel AC'97 (auch Aufnahme) | `chip/ac97.h` | nur 7.x | QEMU |
 | Ensoniq ES1370 bis CT5880 (auch Aufnahme) | `chip/es137x.h` | nur 7.x | QEMU (ES1370), 86Box P3B-F (ES1371, CT5880) |
 | HD Audio (auch Aufnahme) | `chip/hda.h` | nur 7.x | QEMU (ICH6, ICH9) |
-| USB: UHCI, OHCI, EHCI | `chip/uhci.h`, `ohci.h`, `ehci.h`, `usb.h` | 6.9 (`usbhost.h`), 7.x (`kernel7/drivers/usbhost.h`) | QEMU (alle drei), 86Box P3B-F (PIIX4, VIA VT83C572, OPTi 82C861; EHCI gibt es dort nicht), 28.12.2026 |
-| USB-Tastatur und -Maus, Sticks | `chip/hid.h`, `chip/bot.h` | 6.9, 7.x | wie oben, dazu `tests/chip/hidtest.c` bei jedem Bau |
-| Matrox Millennium, Mystique, Millennium II | `chip/mga.h` | nur 7.x (`kernel7/display/cards.c`, Ring 3); 6.x behält `MGA.SYS` | 86Box P3B-F (alle drei), 486SP3C (Millennium) |
 | S3 ViRGE, DX/GX, VX, GX2, Trio3D/2X | `chip/s3v.h` | nur 7.x (wie Matrox); 6.x behält `S3VIRGE.SYS` | 28.12.2026: 86Box P3B-F (alle bis auf die GX), 486SP3C (ViRGE) |
 | S3 Trio32, Trio64, Trio64V+, Trio64V2 | `chip/s3t.h`, dazu `chip/s3v.h` | nur 7.x (wie Matrox); 6.x zeichnet dort ohne 2D-Einheit | 28.12.2026: 86Box P3B-F (alle), 486SP3C (Trio64) |
 | Cirrus Logic GD5430 bis GD5480 (PCI) | `chip/cl.h` | nur 7.x (wie Matrox); 6.x behält `CIRRUS.SYS` | 28.12.2026: 86Box P3B-F, 486SP3C (GD5434, GD5440), QEMU (GD5446) |
+| USB: UHCI, OHCI, EHCI | `chip/uhci.h`, `ohci.h`, `ehci.h`, `usb.h` | 6.9 (`usbhost.h`), 7.x (`kernel7/drivers/usbhost.h`) | QEMU (alle drei), 86Box P3B-F (PIIX4, VIA VT83C572, OPTi 82C861; EHCI gibt es dort nicht), 28.12.2026 |
+| USB-Tastatur und -Maus, Sticks | `chip/hid.h`, `chip/bot.h` | 6.9, 7.x | wie oben, dazu `tests/chip/hidtest.c` bei jedem Bau |
+| Matrox Millennium, II, Mystique (28.12.2026) | `chip/mga.h` | 6.x (Ring 0 `MGA.SYS`, Ring 3 `MGA.GDR`), 7.x (`kernel7/display/cards.c`, Ring 3) | 86Box P3B-F (alle drei), in der 7.x auch 486SP3C (Millennium), `docs/DDI.md` „Zweiteilige Grafiktreiber“ |
 
-Die Kerne für Matrox, S3 und Cirrus laufen in der 7.x in Ring 3 und übersetzen auch mit Watcom für
-286 und 386. Hüllen für die 6.x gibt es nicht; sie wären der Weg, falls die
-Grafikschnittstelle der 7.x einmal in eine 6.9 kommt (Idee des Nutzers,
-27.12.2026, nicht entschieden).
+Die Kerne für Matrox, S3 und Cirrus laufen in der 7.x in Ring 3 und übersetzen
+auch mit Watcom für 286 und 386. Eine Hülle für die 6.x hat bisher nur die
+Matrox; was von der Grafikschnittstelle gemeinsam wird, ist noch offen.
 
 Prüfung der Netzkarten: DHCP, PING, 3 MB laden, dann 3 MB senden und
 zugleich 2 MB laden, MD5 aller Dateien gleich; bei RTL8139 und NE2000
@@ -252,6 +251,8 @@ der Rahmen geht direkt vom Stapel in die Karte.
 4. **USB**, dann **Ton**, dann die übrigen Netzkarten, zuletzt **IDE mit
    ATAPI** (6.9 und 7.x, 28.12.2026). USB ist auf der 6.9 erledigt. Grafik
    hat einen eigenen Umbau (`docs/DDI.md`).
+   Die Kerne für Ton (`sb.h`, `ac97.h`, `es137x.h`, `hda.h`) sind mit der 7.x
+   entstanden und bauen auch mit Watcom und `-2`.
 
 Regeln dabei:
 

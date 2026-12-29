@@ -701,6 +701,8 @@ int __far apm_off(void);                   /* vesa.c: APM aus, nur bei Fehler zu
 int __far acpi_off(void);                  /* vesa.c: ACPI S5, nur bei Fehler zurueck */
 void __far pci_pm(int wake);                /* bus.c: PCI-Koepfe sichern/zurueck */
 int __far gfx_isfg(int s);                 /* vgagfx.c: DH_GFXFG */
+unsigned __far gfx_map(unsigned ksel, unsigned slot);  /* vgagfx.c: DH_GFXMAP */
+void __far pg_mmio_user(unsigned long base, unsigned pages);  /* paging.c */
 int __far gfx_textfg(void);                /* vgagfx.c: Text vorn (vesa.c) */
 void __far gfx_textback(void);             /* vgagfx.c: Text neu einstellen */
 unsigned __far vesa_xmodes(unsigned sel, unsigned off, unsigned n);  /* vesa.c: DH_GFXMODE */

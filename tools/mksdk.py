@@ -47,7 +47,7 @@ dazu('src', *('apps/' + n for n in 'crt0.asm util.c atgui.c atguiint.h guiclip.c
 dazu('src', *('sdk/' + n for n in 'puts.c sig.c os2.c lmath.asm'.split()))
 dazu('src', 'tools/stub.asm', 'tools/mkfx.c', B + '/guinat.h', 'sdk/paket/src/makefile')
 DATEIEN['src/nbkern.h'] = 'include/nbapi.h'
-dazu('ddk/h', *('include/%s.h' % n for n in 'drv net pdi ifsmod vdd usbddi comddi lptddi'.split()))
+dazu('ddk/h', *('include/%s.h' % n for n in 'drv net pdi gdr ifsmod vdd usbddi comddi lptddi'.split()))
 dazu('ddk/h', *('drivers/%s.h' % n for n in
                 'drvlib drvinfo netlib gfxddi usblib cdaudio'.split()))
 dazu('ddk/h', 'pdr/pdrlib.h', 'ifs/modutil.h')

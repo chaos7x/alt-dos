@@ -206,6 +206,20 @@ unsigned long __far pg_mmio(unsigned long phys, unsigned pages)
     return WIN_LIN + ((unsigned long)(WIN_MMIO0 + i) << 12) + (phys & 0xFFF) - KALIAS;
 }
 
+/* Abbildung auch fuer Ring 3 oeffnen (DH_GFXMAP): dort kommt nur hin, wer
+   einen Selektor darauf hat. Bleibt offen, bis pg_mmio_free sie loescht */
+void __far pg_mmio_user(unsigned long base, unsigned pages)
+{
+    unsigned i = (unsigned)((base + KALIAS - WIN_LIN) >> 12) - WIN_MMIO0, k;
+    if (i >= WIN_MMIO)
+        return;
+    set_desc(SCRATCH >> 3, PG_LIN(win_pt), 4095, ACC_KDATA);
+    for (k = 0; k < pages && i + k < WIN_MMIO; k++)
+        *(unsigned __far *)MK_FP(SCRATCH, (WIN_MMIO0 + i + k) << 2) |= PTE_U;
+    win_first[0] = 0;
+    tlb_flush();
+}
+
 /* Abbildung wieder frei (Treiber entladen): base wie von pg_mmio */
 void __far pg_mmio_free(unsigned long base, unsigned pages)
 {

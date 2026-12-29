@@ -61,8 +61,8 @@ Click a green word to open that topic. In most programs F1 takes you straight to
 @alle
 == Managing the computer
 [[SYSINFO|Diagnostics]] :: what is in the computer
-@nur 6
 [[DEVMGR|Device Manager]] :: devices and their drivers
+@nur 6
 [[DISKMAN|Disk Manager]] :: partitions
 [[CFGEDIT|Edit CONFIG.SYS]] :: the system's startup file
 [[PIFEDIT|PIF Editor]] :: settings for DOS programs

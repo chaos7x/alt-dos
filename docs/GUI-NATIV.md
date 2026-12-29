@@ -2267,6 +2267,9 @@ Entscheidung des Nutzers: Ist ein Kartentreiber da, der es kann
 in allen Farbtiefen das Bild auf der Karte maßgeblich, nicht mehr das
 Schattenbild. Karten ohne solchen Treiber arbeiten unverändert.
 `SET GUIKARTE=0` vor dem Start der GUI schaltet auf den alten Weg.
+`SET GUIRING3=1` lässt bei Matrox-Karten das Modul `MGA.GDR` im Programm
+der Oberfläche zeichnen (6.9, `gui/gdr.c`, `docs/DDI.md` „Zweiteilige
+Grafiktreiber“).
 
 - **Karte**: Flächen, XOR, Text (GDI, TrueType, eigene
   Steuerelemente) und Bitmaps gehen als `DDI_LIST` an den Treiber

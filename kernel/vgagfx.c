@@ -382,6 +382,69 @@ static void gfx_alias(int s)
                 PLANAR(ses[s].gfx) ? PLANE12 - 1 : 0xFFFF);
 }
 
+/* 6.9: Register der Grafikkarte in Ring 3 (DH_GFXMAP, Grafik-DDI DDI_MAP).
+   Der Treiber gibt seinen Selektor von DH_PHYSMAP, das Programm bekommt
+   einen Eintrag seiner LDT auf dieselben Seiten. Sobald die Karte umge-
+   stellt wird oder die Sitzung nach hinten geht, liegt er auf dem Bank-
+   Puffer der Sitzung (gmap_park) und bleibt dort, bis der Treiber ihn neu
+   einrichtet: wer mitten in einer Registerfolge unterbrochen wurde, schreibt
+   ihren Rest ins Leere statt auf eine umgestellte Karte. Das Programm merkt
+   es an der Grenze (FFFFh, LSL) */
+unsigned __far kf_seg_alias(int t, unsigned long base, unsigned limit);
+extern unsigned char k_alias;
+extern int current;
+static struct {
+    unsigned sel;                           /* 0 = frei                  */
+    signed char s;                          /* Sitzung                   */
+} gmap[2];
+
+static void gmap_park(void)
+{
+    int i, s;
+    for (i = 0; i < 2; i++)
+        if (gmap[i].sel) {
+            s = gmap[i].s;
+            ldt_set(ses[s].gfx_task, gmap[i].sel, save_part(s, 0), 0xFFFF);
+        }
+}
+static void gmap_drop(void)
+{
+    int i;
+    for (i = 0; i < 2; i++) {
+        if (gmap[i].sel)
+            ldt_drop(ses[gmap[i].s].gfx_task, gmap[i].sel);
+        gmap[i].sel = 0;
+    }
+}
+unsigned __far gfx_map(unsigned ksel, unsigned slot)
+{
+    unsigned short w[8];
+    int s = current < 0 ? -1 : task[current].session;
+    struct desc __far *d = &gdt[ksel >> 3];
+    unsigned long b;
+    if (!ksel) {
+        gmap_drop();
+        return 0;
+    }
+    if (slot > 1 || !gfx_isfg(s) || !VNOSAVE(s) || ses[s].gfx_task != current)
+        return 0;
+    b = (d->base_lo | ((unsigned long)d->base_hi << 16) |
+         ((unsigned long)(d->rsv & 0xFF00) << 16)) - (k_alias ? KALIAS : 0);
+    if (gmap[slot].sel && gmap[slot].s != s)    /* gehoert einem anderen */
+        return 0;
+    if (!gmap[slot].sel) {
+        win_save(w);
+        pg_mmio_user(b, (unsigned)(((b & 0xFFF) + d->limit + 0x1000UL) >> 12));
+        win_restore(w);
+        gmap[slot].sel = kf_seg_alias(current, b, d->limit);
+        if (gmap[slot].sel == FAPI_ERROR)
+            gmap[slot].sel = 0;
+        gmap[slot].s = (signed char)s;
+    } else
+        ldt_set(current, gmap[slot].sel, b, d->limit);
+    return gmap[slot].sel;
+}
+
 /* 6.6: Direktzeichnen (VIOPL_DIRECT, fapi_abi.h). Vorn gehoeren dem Task
    die Register 3C4h/3C5h und 3CEh/3CFh (I/O-Bitmap seines TSS) und der
    ganze Bildspeicher; hinten loest der erste Portzugriff #GP aus, und
@@ -895,6 +958,7 @@ void __far gfx_textback(void)
 int __far gfx_in(void)
 {
     unsigned short w[8];
+    gmap_park();
     if (vesa_hw && (fg < 0 || ses[fg].gfx != VESAGFX)) {
         gfx_note(-1, 0, 0, 0, 0, 0);        /* Grafiktreiber: Zeiger aus */
         vesa_bank(0, 1);                    /* Fenster auf 0: Modus 03h setzt
@@ -995,6 +1059,7 @@ void __far gfx_out(void)
     unsigned short w[8];
     if (fg < 0 || !ses[fg].gfx || hw_gfx != ses[fg].gfx)
         return;
+    gmap_park();
     gptr_remove();                          /* Zeiger nicht mitsichern  */
     win_save(w);
     if (ses[fg].gfx_dir) {                  /* Direktzeichnen: mitten in   */
@@ -1069,6 +1134,11 @@ int __far vio_setgfx(int s, int t, unsigned mode)
         if (ses[s].gfx_sel)
             ldt_drop(ses[s].gfx_task, ses[s].gfx_sel);
         ses[s].gfx_sel = 0;
+        if ((gmap[0].sel && gmap[0].s == s) || (gmap[1].sel && gmap[1].s == s)) {
+            gmap_drop();                    /* Einheit zu Ende bringen,  */
+            if (s == fg)                    /* bevor die CPU loescht     */
+                gfx_note(-1, 0, 0, 0, 0, 0);
+        }
         if (s == fg && ses[s].gfx == VESAGFX && hw_gfx == VESAGFX) {
             gptr_remove();                  /* vorn: Bildspeicher leer, */
             win_save(w);                    /* damit der naechste Start */

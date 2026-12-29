@@ -29,7 +29,6 @@ Mit ECC-Speicher steht auf der Seite „Speicher“, wie viele Speicherfehler be
 
 „Bericht“ schreibt alle Seiten in eine Textdatei. Das hilft, wenn Sie jemandem ein Problem beschreiben.
 
-@nur 6
 @thema DEVMGR Geräte-Manager
 @stichwort Treiber; Gelbes Zeichen; Soundkarte einrichten; Netzwerkkarte einrichten
 Der Geräte-Manager zeigt die Geräte im Rechner und welcher Treiber sie bedient. Er ändert nichts.
@@ -39,8 +38,12 @@ Ein Doppelklick auf ein Gerät öffnet die Eigenschaften mit Treiber, Port, IRQ 
 „Ansicht“ ordnet nach Typ, nach Verbindung oder zeigt die belegten Ressourcen. F5 liest neu ein.
 
 == Eine neue Karte einrichten
+@nur 6
 Eine neue PCI-Karte erkennt AT-DOS beim Start und fragt, ob es den Treiber einträgt (J/N). Sonst geben Sie in der Befehlszeile SETUP /HW ein. Es sucht die Karten und trägt die Treiber in die CONFIG.SYS ein. Von Hand geht das mit [[CFGEDIT|CONFIG.SYS bearbeiten]].
+@nur 7
+Den Treiber wählt AT-DOS beim Start selbst, einzutragen ist nichts. Steckt eine Karte im Rechner und hat ein gelbes Zeichen, kennt AT-DOS sie noch nicht. USB-Geräte erscheinen und verschwinden in der Liste von selbst.
 
+@nur 6
 @thema DISKMAN Festplatten-Manager
 @stichwort Partition; Festplatte einteilen; Formatieren, Festplatte; Laufwerksbuchstabe; GPT
 Oben steht jede Festplatte als Balken, darunter ihre Partitionen. Ein Klick wählt aus, die rechte Maustaste zeigt, was damit geht.

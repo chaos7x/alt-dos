@@ -1033,8 +1033,8 @@ struct fapi_ecc {                   /* Neues nur hinten                   */
    vertraeglich - die Oberflaeche nimmt den Treiber dann nicht. */
 #define DDI_DISPLAY         "DISPLAY$"
 #define DDI_VER_MAJ         1
-#define DDI_VER_MIN         3           /* 1: DDI_ROWS, 2: DDI_SYNC,
-                                           3: DDI_LIST                   */
+#define DDI_VER_MIN         4           /* 1: DDI_ROWS, 2: DDI_SYNC,
+                                           3: DDI_LIST, 4: DDI_MAP       */
 #define DDI_VERSION         (DDI_VER_MAJ << 8 | DDI_VER_MIN)
 #define DDI_INFO            0       /* -> buf: struct ddi_info (len 4: nur
                                        dev/rev wie bis 17.12.2026) -
@@ -1069,6 +1069,18 @@ struct fapi_ecc {                   /* Neues nur hinten                   */
                                        gezeichnet. Falsche Angaben: der
                                        Rest der Liste entfaellt (FAPI_ERROR,
                                        der Aufrufer zeichnet alles neu)   */
+#define DDI_MAP            13       /* buf: struct ddi_map - nach DDI_SETUP
+                                       (ab 1.4, VORLAEUFIG, 6.9): Register
+                                       der Karte fuer den Aufrufer einblenden,
+                                       ab dann zeichnet das Modul in Ring 3
+                                       (*.GDR, include/gdr.h). Der Treiber
+                                       nimmt bis zum naechsten DDI_SETUP
+                                       keine anderen Auftraege des Aufrufers
+                                       an. Verlaesst die Sitzung den Vorder-
+                                       grund, zeigen die Selektoren auf
+                                       unbenutzten Speicher (Grenze FFFFh),
+                                       bis DDI_MAP wieder gelingt; vorher
+                                       FAPI_ERR_NOTREADY                  */
 /* vorgesehen, noch kein Treiber (FAPI_ERROR, Faehigkeitsbit fehlt):
    6 Strecken, 7 Musterfuellung 8x8, 8 einfarbige Bitmap aufziehen
    (Text), 9 Linie - Strukturen kommen mit dem ersten Treiber */
@@ -1083,6 +1095,7 @@ struct fapi_ecc {                   /* Neues nur hinten                   */
 #define DDIC_ROWS       0x0100      /* DDI_ROWS                           */
 #define DDIC_SYNC       0x0200      /* DDI_SYNC: arbeitet ohne Warten      */
 #define DDIC_LIST       0x0400      /* DDI_LIST                           */
+#define DDIC_MAP        0x0800      /* DDI_MAP: es gibt ein Modul fuer Ring 3 */
 #define DDIB_8          0x0001      /* Farbtiefen (ddi_info.bpps)         */
 #define DDIB_15         0x0002
 #define DDIB_16         0x0004
@@ -1156,6 +1169,21 @@ struct ddi_lcolor {
     unsigned short x, y, w, h;
     unsigned short res;
     /* unsigned long pix[h][(w * Byte je Punkt + 3) / 4] */
+};
+/* DDI_MAP: der Treiber fuellt alles, das Modul bekommt es weitergereicht */
+struct ddi_map {
+    unsigned short size;            /* gelieferte Byte                    */
+    unsigned short dev, rev;        /* wie ddi_info                       */
+    unsigned short regs;            /* Selektor der Register (LDT)        */
+    unsigned short regs_max;        /* seine Grenze, solange die Register
+                                       dahinter liegen                    */
+    unsigned short curs;            /* Selektor des Zeigerbilds im Bild-
+                                       speicher, 0 = hat die Karte selbst  */
+    unsigned short curs_off;
+    unsigned long  curs_at;         /* seine Stelle im Bildspeicher       */
+    unsigned short curs_ok;         /* 1 = Zeiger in Hardware moeglich    */
+    char           module[13];      /* Datei in \DOS\SYSTEM, "MGA.GDR"    */
+    char           res;
 };
 /* alte Namen (bis 17.12.2026), gleiche Nummern und Strukturen */
 #define MGA_INFO            DDI_INFO

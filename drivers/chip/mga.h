@@ -11,8 +11,12 @@
  *
  * Nachgelesen, eigene Umsetzung: Unterlagen von Matrox (MGA-2064W, 1064SG,
  * 2164W) und TI (TVP3026), Moduseinstellung und Formeln der Takte im
- * X.Org-Treiber mga (MIT: mga_dac3026.c, mga_dacG.c); die 2D-Einheit wie in
- * MGA.SYS (drivers/mga.c).
+ * X.Org-Treiber mga (MIT: mga_dac3026.c, mga_dacG.c); die 2D-Einheit kommt
+ * aus MGA.SYS (6.6).
+ *
+ * Zwei Wege zum Bild: der Kern stellt den Modus selbst ein (7.x: mga_begin,
+ * mga_set), oder er uebernimmt den, den das BIOS der Karte eingestellt hat
+ * (6.x: mga_adopt, mga_state).
  *
  * Ablauf der Huelle, "warten" heisst: mit Frist wiederholen
  *   mga_id, regs eintragen, mga_begin
@@ -20,6 +24,8 @@
  *   warten auf mga_locked(1), mga_set(2)      ... und am Ende mga_text
  *   je Auftrag: warten, bis mga_room() >= MGA_ROOM, dann mga_fill ...
  *   vor eigenen Zugriffen auf den Bildspeicher warten auf !mga_busy()
+ * oder statt mga_begin bis mga_set
+ *   mga_adopt, warten auf !mga_busy(), mga_state, mga_window
  */
 #ifndef MGA_H
 #define MGA_H
@@ -59,6 +65,7 @@
 #define MG_SGNZERO  0x00002000UL
 #define MG_SHFTZERO 0x00004000UL
 #define MG_NOT      0x00050000UL        /* nicht Bild                     */
+#define MG_XOR      0x00060000UL
 #define MG_COPY     0x000C0000UL
 #define MG_BFCOL    0x04000000UL
 #define MG_BMONOWF  0x08000000UL
@@ -73,7 +80,8 @@ struct mga {
     uint8_t bar_fb;                     /* in welcher BAR der Bildspeicher
                                            liegt, Register in der anderen */
     uint8_t mode;                       /* Zeile in mga_modes             */
-    uint8_t deep;                       /* 0 = 16 Bit je Punkt, 1 = 32    */
+    uint8_t deep;                       /* 0 = 15/16 Bit je Punkt, 1 = 32,
+                                           2 = 8 (nur mga_adopt)          */
     uint16_t w, h;
     uint16_t pitch;                     /* Punkte je Zeile                */
     uint32_t ybot, cx;                  /* Grenzen des ganzen Bilds       */
@@ -81,6 +89,7 @@ struct mga {
     uint8_t clip;                       /* Ausschnitt ist eingeengt       */
     uint8_t saved;
     uint8_t s_misc, s_ext[6], s_clk[6], s_dac[21];
+    uint32_t macc;                      /* MACCESS (nur mga_adopt)        */
 };
 
 /* Zeitgebung nach VESA; Takte ausgerechnet, denn Kerne teilen nicht:
@@ -408,6 +417,61 @@ static int mga_locked(struct mga *k, uint8_t step)
     return mga_dr(k, step ? 0x2F : 0x2D) & 0x40;
 }
 
+/* ---- Modus, den das BIOS der Karte eingestellt hat ------------------- */
+
+/* Bild w x h, pitch Byte je Zeile, bpp 8, 15, 16 oder 32 vormerken -> 1,
+   0 = kann die 2D-Einheit nicht */
+static int mga_adopt(struct mga *k, uint16_t w, uint16_t h, uint16_t pitch,
+                     uint8_t bpp)
+{
+    uint8_t sh = bpp == 8 ? 0 : bpp == 32 ? 2 : 1;
+    if ((bpp != 8 && bpp != 15 && bpp != 16 && bpp != 32) || !w || !h ||
+        (pitch & ((1 << sh) - 1)))
+        return 0;
+    pitch >>= sh;
+    if ((pitch & 31) || pitch > 4096 || w > pitch || w > 4096 || h > 4096)
+        return 0;                       /* PITCH: Vielfaches von 32       */
+    k->deep = sh == 1 ? 0 : sh ? 1 : 2;
+    k->macc = (uint32_t)sh | 0x40000000UL;      /* nicht rastern          */
+    if (bpp == 15)
+        k->macc |= 0x80000000UL;
+    k->w = w;
+    k->h = h;
+    k->pitch = pitch;
+    k->ybot = hw_mul16(h - 1, pitch);
+    k->cx = (uint32_t)(w - 1) << 16;
+    return 1;
+}
+/* Einheit auf diesen Modus einstellen - nach jedem Moduswechsel, denn das
+   BIOS verstellt sie */
+static void mga_state(struct mga *k)
+{
+    hm_wr32(k->regs, MG_MACCESS, k->macc);
+    hm_wr32(k->regs, MG_PITCH, k->pitch);
+    hm_wr32(k->regs, MG_YDSTORG, 0);
+    hm_wr32(k->regs, MG_PLNWT, 0xFFFFFFFFUL);
+    hm_wr32(k->regs, MG_CXBNDRY, k->cx);
+    hm_wr32(k->regs, MG_YTOP, 0);
+    hm_wr32(k->regs, MG_YBOT, k->ybot);
+    k->ctl = 0;
+    k->clip = 0;
+}
+/* Fenster 0-1BFFh nimmt Bilder (mga_mono, mga_image); Einheit frei */
+static void mga_window(struct mga *k)
+{
+    hm_wr16(k->regs, MG_OPMODE, 4);
+}
+/* steht die Karte im hohen Modus (nicht Text, nicht VGA)? Der Index bleibt,
+   wie er war: eine DOS-Box kann zwischen ihren beiden Zugriffen stehen */
+static int mga_hires(struct mga *k)
+{
+    uint8_t i = hm_rd8(k->regs, 0x1FDE), v;
+    hm_wr8(k->regs, 0x1FDE, 3);
+    v = hm_rd8(k->regs, 0x1FDF);
+    hm_wr8(k->regs, 0x1FDE, i);
+    return v & 0x80;
+}
+
 /* ---- 2D-Einheit ------------------------------------------------------ */
 
 static uint8_t mga_room(struct mga *k)
@@ -421,7 +485,13 @@ static int mga_busy(struct mga *k)
 
 static uint32_t mga_col(struct mga *k, uint32_t c)
 {
-    return k->deep ? c : (c & 0xFFFF) | (c << 16);
+    if (k->deep == 1)
+        return c;
+    if (k->deep) {
+        c &= 0xFF;
+        c |= c << 8;
+    }
+    return (c & 0xFFFF) | (c << 16);
 }
 static void mga_ctl(struct mga *k, uint32_t c)
 {
@@ -446,6 +516,17 @@ static void mga_fill(struct mga *k, uint16_t x, uint16_t y, uint16_t w,
 {
     mga_noclip(k);
     mga_ctl(k, MG_TRAP | MG_SOLID | MG_ARZERO | MG_SGNZERO | MG_SHFTZERO | MG_COPY);
+    hm_wr32(k->regs, MG_FCOL, mga_col(k, c));
+    hm_wr32(k->regs, MG_FXBNDRY, ((uint32_t)(x + w) << 16) | x);
+    hm_wr32(k->regs, MG_YDSTLEN + MG_GO, ((uint32_t)y << 16) | h);
+}
+
+/* wie mga_fill, aber jeder Punkt mit c exklusiv-oder verknuepft */
+static void mga_xor(struct mga *k, uint16_t x, uint16_t y, uint16_t w,
+                    uint16_t h, uint32_t c)
+{
+    mga_noclip(k);
+    mga_ctl(k, MG_TRAP | MG_RSTR | MG_SOLID | MG_ARZERO | MG_SGNZERO | MG_SHFTZERO | MG_XOR);
     hm_wr32(k->regs, MG_FCOL, mga_col(k, c));
     hm_wr32(k->regs, MG_FXBNDRY, ((uint32_t)(x + w) << 16) | x);
     hm_wr32(k->regs, MG_YDSTLEN + MG_GO, ((uint32_t)y << 16) | h);
@@ -487,6 +568,25 @@ static void mga_copy(struct mga *k, uint16_t sx, uint16_t sy, uint16_t dx,
     hm_wr32(k->regs, MG_AR3, from);
     hm_wr32(k->regs, MG_FXBNDRY, ((uint32_t)(dx + w) << 16) | dx);
     hm_wr32(k->regs, MG_YDSTLEN + MG_GO, ((uint32_t)dy << 16) | h);
+}
+
+/* Zeilen verdoppeln (gestreckte Bilder): einmal mga_dupset fuer die Spalten
+   x bis x + w - 1, dann je Zeile y > 0 mga_dup - sie bekommt den Inhalt der
+   Zeile darueber. Dazwischen kein anderer Auftrag */
+static void mga_dupset(struct mga *k, uint16_t x, uint16_t w)
+{
+    mga_noclip(k);
+    mga_ctl(k, MG_BITBLT | MG_SHFTZERO | MG_BFCOL | MG_COPY);
+    hm_wr32(k->regs, MG_SGN, 0);
+    hm_wr32(k->regs, MG_AR5, k->pitch);
+    hm_wr32(k->regs, MG_FXBNDRY, ((uint32_t)(x + w - 1) << 16) | x);
+}
+static void mga_dup(struct mga *k, uint16_t x, uint16_t y, uint16_t w)
+{
+    uint32_t a = hw_mul16(y - 1, k->pitch) + x;
+    hm_wr32(k->regs, MG_AR0, a + w - 1);
+    hm_wr32(k->regs, MG_AR3, a);
+    hm_wr32(k->regs, MG_YDSTLEN + MG_GO, ((uint32_t)y << 16) | 1);
 }
 
 /* Einfarbiges Bild (1 = fg, 0 = bg oder durchsichtig), gezeichnet wird nur

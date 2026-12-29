@@ -181,8 +181,10 @@ Bild anfordern (Abschnitt 3).
   wo es sein muss: den Interrupt bestätigen (je Karte anders, wenige
   Zeilen), Adressen prüfen bei Karten, die selbst in den Hauptspeicher
   schreiben (virtio-gpu), Ports freigeben bei alten Karten.
-- Erprobt wird die Teilung vorher in der Versuchsversion 6.99
-  (Entscheidung des Nutzers, 27.12.2026, `docs/FAHRPLAN.md`).
+- Erprobt ist die Teilung in der 6.9 mit den Matrox-Karten (Entscheidung
+  des Nutzers, 28.12.2026, vorher für 6.99 vorgesehen; Aufbau und
+  Messwerte `docs/DDI.md` „Zweiteilige Grafiktreiber“). Beide Linien
+  benutzen dafür denselben Kartenkern `drivers/chip/mga.h`.
 - **Stand 7.x (27.12.2026):** Der gemeinsame Kernelteil und der Anzeigedienst
   laufen (`docs/KERNEL7-START.md` „Grafik, Fenster und Maus“). Der Kernel hat
   keine Zeile, die nur für eine Karte da ist; der Teil je Karte ist fest im

@@ -29,7 +29,6 @@ With ECC memory, the memory page shows how many memory errors were corrected and
 
 The report button writes all pages to a text file. That helps when you describe a problem to somebody.
 
-@nur 6
 @thema DEVMGR Device Manager
 @stichwort Drivers; Yellow sign; Sound card, setup; Network card, setup
 Device Manager shows the devices in the computer and the driver for each. It changes nothing.
@@ -39,8 +38,12 @@ Double-click a device to see its driver, port, IRQ and DMA. A yellow sign means 
 “View” sorts by type, by connection or shows the resources in use. F5 reads everything again.
 
 == Setting up a new card
+@nur 6
 AT-DOS notices a new PCI card at startup and asks whether to add the driver (Y/N). Otherwise enter SETUP /HW at the command line. It looks for cards and adds the drivers to CONFIG.SYS. You can also do that by hand with [[CFGEDIT|Edit CONFIG.SYS]].
+@nur 7
+AT-DOS picks the driver itself when it starts; there is nothing to enter. If a card has a yellow mark, AT-DOS does not know it yet. USB devices appear in the list and disappear from it by themselves.
 
+@nur 6
 @thema DISKMAN Disk Manager
 @stichwort Partition; Partitioning a hard disk; Formatting, hard disk; Drive letter; GPT
 At the top each hard disk is a bar, with its partitions below. Click one to select it. The right mouse button shows what you can do with it.
