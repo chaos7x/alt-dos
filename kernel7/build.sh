@@ -203,7 +203,7 @@ fapi wget "$ALT -DCRYPTO_HOST -DCRYPT_C32" fapi/crypt32.c ../apps/task_wget.c ..
 # Netzlaufwerke: SMBCLI bedient sie (kernel7/ufs.c), NET verbindet
 fapi smbcli "$ALT -DCRYPTO_HOST -DCRYPT_C32" fapi/crypt32.c \
     $(printf '../apps/%s.c ' task_smbcli util smb3c sha512 rnd crypto arcutil)
-fapi net "$ALT" $(printf '../apps/%s.c ' task_net util arcutil tz)
+fapi net "$ALT" fapi/nomsg.c $(printf '../apps/%s.c ' task_net util arcutil tz)
 fapi telnet "$ALT" $(printf '../apps/%s.c ' task_telnet wterm util)
 python3 ../tools/mkblow.py | sed -n 's/^ *dd \(.*\)/\1,/p' > $B/inc/blowpi.h
 fapi ssh "$ALT -DCRYPTO_HOST -DCRYPT_C32 -DED_SIGN -I$B/inc" fapi/crypt32.c fapi/blow32.c \

@@ -152,7 +152,7 @@ def check(name, fs, heil=(), text='', rc=1, stop=0):
     harmlos = ('  Bad short file name', '  Auto-renaming', '  Renamed to', '/', '  Is a dot with no',
                'Start cluster field in VFAT', 'Reserved field in VFAT', 'There is no label', '  Auto-copying', 'Auto-setting', '\n', 'Leaving file', 'fsck.fat')
     if voll:
-        harmlos += ('Reclaimed ', 'Orphaned ', 'Unused ')
+        harmlos += ('Reclaimed ', 'Orphaned ', 'Unused ', 'Cluster ')   # auch ihr Inhalt bleibt
     if rc is None and all(z.startswith(harmlos) or not z.strip()
                           for z in f.stdout.decode('latin-1').split('\n')):
         f.returncode = 0

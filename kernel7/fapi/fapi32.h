@@ -16,6 +16,9 @@
 
 #include <stdint.h>
 #define FAPI_VERSION        0x0700
+#ifndef __far                           /* 16-Bit-Zeiger der GUI, hier ohne Bedeutung */
+#define __far
+#endif
 #include "../../include/fapi_abi.h"
 
 #undef FAPI_ERR_FIRST

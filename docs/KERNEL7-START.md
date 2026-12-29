@@ -2564,6 +2564,8 @@ gekennzeichnet sein, sonst hält NT die Datei für beschädigt; Verzeichnisblöc
 in gepackte Dateien. 86Box mit AT-DOS: 486DX/33 mit AHA-1542 und P3B-F mit BT-958, kopieren, umbenennen,
 löschen, mittendrin ausschalten; danach alles gleich und fehlerfrei. Nicht geprüft: Windows ab 2000,
 echte Hardware.
+Ganze `test.sh` nach dem Übernehmen von main (d9020e54) und VMware SVGA II: 184 von 186; der Task-Manager
+auf dem 486 lief allein durch, unter Last nicht, die andere Abweichung lag an `chktest.py`.
 
 ## Nächste Schritte (Vorschlag)
 
