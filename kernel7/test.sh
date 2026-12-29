@@ -287,6 +287,7 @@ py "NTFS schreiben, 486, 4 MB"          fstest.py voll ntfs $W1 -cpu 486 -m 4
 py "NTFS schreiben, 512-Byte-Cluster"   fstest.py voll ntfs $W1 -kb=0 -bus=ahci -m 64
 py "Start von ntfs, 486"                fsboot.py $T/b ntfs -cpu 486 -m 4
 py "Start von ntfs, UEFI"               fsboot.py $T/b ntfs -uefi -m 128
+py "Start von ntfs, 2600 MB"            fsboot.py $T/b ntfs -gross -m 32
 py "NTFS, 6-mal ausgeschaltet"          fstest.py absturz ntfs $W2 6 -host=$T/ntfshost -m 16
 py "NTFS, 6-mal ausgeschaltet, virtio"  fstest.py absturz ntfs $W2 6 -host=$T/ntfshost -kb=0 -bus=blk -m 16
 else echo "NTFS nicht geprueft: Paket ntfs-3g oder FUSE fehlt"; fi

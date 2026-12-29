@@ -21,6 +21,7 @@
 extern int printf(const char *, ...);
 extern int fflush(void *);
 extern int open64(const char *, int, ...);
+extern long pread64(int, void *, unsigned long, long long);
 extern long pwrite64(int, const void *, unsigned long, long long);
 extern long read(int, void *, unsigned long);
 extern long long lseek64(int, long long, int);
@@ -76,8 +77,13 @@ static int dev_read(struct blkdev *b, uint64_t lba, uint32_t n, void *const *pg,
     sectors += n;
     if (lba + n > b->sectors)
         return NK_E_IO;
-    for (i = 0; i < n; i++)
-        memcpy((char *)pg[(sec + i) >> 3] + ((sec + i) & 7) * 512, disk + (long)(lba + i) * 512, 512);
+    for (i = 0; i < n; i++) {
+        char *z = (char *)pg[(sec + i) >> 3] + ((sec + i) & 7) * 512;
+        if (disk)
+            memcpy(z, disk + (long)(lba + i) * 512, 512);
+        else if (pread64(fd, z, 512, (long long)(lba + i) * 512) != 512)
+            return NK_E_IO;
+    }
     return 0;
 }
 
@@ -90,6 +96,11 @@ static int dev_write(struct blkdev *b, uint64_t lba, uint32_t n, void *const *pg
     }
     for (i = 0; i < n; i++) {
         uint32_t s = (uint32_t)lba + i;
+        if (!disk) {                    /* zu gross fuer 32 Bit: gleich ins Abbild */
+            pwrite64(fd, (char *)pg[(sec + i) >> 3] + ((sec + i) & 7) * 512, 512, (long long)s * 512);
+            writes++;
+            continue;
+        }
         if (limit) {
             struct alt *a = malloc(sizeof *a);
             a->lba = s;
@@ -389,7 +400,9 @@ int main(int c, char **a)
     fd = open64(a[1], x ? 2 : 0);
     quiet_run = c > 2 && !x;
     nsec = (uint32_t)(lseek64(fd, 0, 2) >> 9);
-    disk = mmap64(0, nsec * 512, 3, 2, fd, 0);
+    disk = nsec < 3UL << 21 ? mmap64(0, nsec * 512, 3, 2, fd, 0) : 0;
+    if (disk == (void *)-1)
+        disk = 0;
     neu = calloc(nsec / 8 + 1, 1);
     d.sectors = nsec;
     d.read = dev_read;

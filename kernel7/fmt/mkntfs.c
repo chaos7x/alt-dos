@@ -14,14 +14,14 @@
 #include "mkfat.h"
 
 #define NREC   64                       /* Saetze am Anfang */
-#define RSIZE  1024
 #define NBAD   60
-#define ADEF   36000                    /* $AttrDef, so gross bei NT 3.51 */
+#define ADEF   2560                     /* $AttrDef wie ab Windows 2000; NT 3.51 legt 36000
+                                         * an, das lehnt ntfs3 von Linux ab */
 #define SYSF   6                        /* versteckt, System */
 
 static uint8_t *const rec = fmt_buf, *const work = fmt_buf + 4096;
 static uint8_t *at;                     /* Ende der Attribute in rec */
-static uint32_t csh, isize, nclus, mbit, mid, nbad, lbad[NBAD];
+static uint32_t csh, rsize, isize, nclus, mbit, mid, nbad, lbad[NBAD];
 static uint64_t now;
 
 static void wr16(uint8_t *p, uint32_t n) { *(uint16_t *)p = (uint16_t)n; }
@@ -309,20 +309,22 @@ const char *ntfs_plan(struct fmt *f)
         return "NTFS geht nicht auf Disketten.\n";
     if (f->sectors < 6000)
         return "NTFS braucht mindestens 3 MB.\n";
-    /* Cluster groesser als ein Satz kennt NT 3.51 nicht. Ab 2 GB trotzdem 4 KB: weniger
-     * Verwaltung, und Seiten passen genau */
+    /* Ab 2 GB wie NT 4 KB: weniger Verwaltung, und Seiten passen genau */
     if (!f->spc)
         f->spc = mb < 512 ? 1 : mb < 2048 ? 2 : 8;
     for (csh = 0; 1UL << csh < f->spc; csh++)
         ;
+    /* NT 3.51 kennt nur Saetze, in die mindestens ein Cluster passt, sonst heisst das
+     * Laufwerk dort RAW; es legt sie selbst so gross wie den Cluster an */
+    rsize = csh > 1 && csh <= 3 ? 512UL << csh : 1024;
     isize = csh == 3 ? 4096 : 2048;
     f->nclus = nclus = (f->sectors - 1) >> csh;
     log = f->sectors >> 6 & ~127UL;            /* in Sektoren, 256 KB bis 4 MB */
     log = log < 512 ? 512 : log > 8192 ? 8192 : log;
 
     file[BOOT].size = 8192;
-    file[MFT].size = NREC * RSIZE;
-    file[MIRR].size = 4 * RSIZE > 512UL << csh ? 4 * RSIZE : 512UL << csh;
+    file[MFT].size = NREC * rsize;
+    file[MIRR].size = 4 * rsize > 512UL << csh ? 4 * rsize : 512UL << csh;
     file[LOG].size = log << 9;
     file[ADEFS].size = ADEF;
     file[UPCASE].size = 131072;
@@ -382,16 +384,16 @@ static void record(const struct fmt *f, uint32_t no)
     uint8_t v[72], *p, *a;
     uint32_t i, n, base;
 
-    memset(rec, 0, RSIZE);
+    memset(rec, 0, rsize);
     memcpy(rec, "FILE", 4);
     wr16(rec + 4, 42);
-    wr16(rec + 6, 3);
+    wr16(rec + 6, rsize / 512 + 1);
     wr16(rec + 16, no < 16 ? no + !no : 0);
     wr16(rec + 18, no < 11);
-    wr16(rec + 20, 48);
+    at = rec + ((42 + 2 * (rsize / 512 + 1) + 7) & ~7U);
+    wr16(rec + 20, (uint32_t)(at - rec));
     wr16(rec + 22, no < 16 ? no == ROOT ? 3 : 1 : 0);
-    wr32(rec + 28, RSIZE);
-    at = rec + 48;
+    wr32(rec + 28, rsize);
     if (no < 16) {
         memset(v, 0, sizeof v);
         for (i = 0; i < 32; i += 8)
@@ -499,7 +501,7 @@ static void boot_sector(const struct fmt *f)
     wr32(b + 40, f->sectors - 1);
     wr32(b + 48, file[MFT].lcn);
     wr32(b + 56, file[MIRR].lcn);
-    b[64] = (uint8_t)(512UL << csh > RSIZE ? 256 - 10 : RSIZE / 512 >> csh);
+    b[64] = (uint8_t)(512UL << csh > rsize ? 256 - 10 : rsize / 512 >> csh);
     b[68] = (uint8_t)(isize / 512 >> csh);
     wr32(b + 72, f->serial);
     wr32(b + 76, f->serial * 0x9E3779B1UL ^ f->stamp);
@@ -522,7 +524,7 @@ const char *fmt_ntfs(struct fmt *f)
 {
     static const char wr[] = "Schreibfehler bei der Verwaltung, das Laufwerk ist nicht verwendbar.\n";
     const char *e;
-    uint32_t i;
+    uint32_t i, n;
 
     nbad = 0;
     now = (uint64_t)seconds(f->stamp) * 10000000UL + 116444736000000000ULL;
@@ -542,10 +544,10 @@ const char *fmt_ntfs(struct fmt *f)
     work[0] = work[1] = 0xFF;           /* Saetze 0 bis 15 */
     if (put(mbit, 0, 1UL << csh, work))
         return wr;
-    for (i = 0; i < NREC; i++) {
+    for (i = 0, n = rsize / 512; i < NREC; i++) {
         record(f, i);
-        seal(rec, RSIZE);
-        if (put(file[MFT].lcn, 2 * i, 2, rec) || (i < 4 && put(file[MIRR].lcn, 2 * i, 2, rec)))
+        seal(rec, rsize);
+        if (put(file[MFT].lcn, i * n, n, rec) || (i < 4 && put(file[MIRR].lcn, i * n, n, rec)))
             return wr;
     }
     boot_sector(f);

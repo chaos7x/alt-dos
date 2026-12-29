@@ -243,7 +243,11 @@ static int unpack(const struct ntfs *f, uint32_t *o, uint32_t end, uint32_t *n,
     x = p[k] & 0x80 ? ~(uint64_t)0 : 0;
     for (i = k; i; i--)
         x = x << 8 | p[i];
-    x += *base;
+    x += *base == NONE ? ~(uint64_t)0 : *base;
+    if (!~x) {                          /* so schreibt NT 3.51 die Luecke in $BadClus */
+        *lcn = *base = NONE;
+        return 1;
+    }
     if (x >= f->nclus || *n > f->nclus - (uint32_t)x)
         return NK_E_IO;
     *lcn = *base = (uint32_t)x;

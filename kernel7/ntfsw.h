@@ -506,7 +506,7 @@ static int list_drop(struct volume *v, uint32_t id, uint32_t type, uint32_t ref,
 static uint32_t pack(uint8_t *d, uint32_t n, uint32_t lcn, uint32_t base)
 {
     uint32_t l = 1, k = 0, i;
-    int64_t x = (int64_t)lcn - base;
+    int64_t x = (int64_t)lcn - (base == NONE ? -1 : (int64_t)base);
     while (l < 5 && (uint64_t)n >> (8 * l - 1))
         l++;
     if (lcn != NONE)

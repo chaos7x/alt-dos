@@ -950,9 +950,18 @@ jeder Platte Laufwerke und Dateisystem.
     bleiben für die Verwaltung frei.
 - **NTFS formatieren** (`fmt/mkntfs.c`, seit 29.12.2026): `FORMAT x: /FS:NTFS`, Aufbau wie NT 3.51
   (Version 1.2), damit jede Windows-Fassung es lesen kann. Cluster 512 Byte bis 512 MB, 1 KB bis 2 GB,
-  darüber 4 KB; kleinstes Laufwerk 3 MB. Ab 2 GB erkennt NT 3.51 das Laufwerk nicht (es mag keine Cluster,
-  die größer sind als ein Satz der `$MFT`). Die Kopie des Bootsektors liegt zweimal da: im letzten
+  darüber 4 KB; kleinstes Laufwerk 3 MB. Ab 2 GB sind auch die Sätze
+  der `$MFT` 4 KB groß statt 1 KB: NT 3.51 kennt nur Sätze, in die ein Cluster passt, und zeigt das
+  Laufwerk sonst als „RAW“ (29.12.2026 an einem Laufwerk nachgemessen, das NT selbst angelegt hat; seitdem
+  liest und beschreibt es unsere mit 2600 MB). Dafür passen Dateien bis gut 3 KB ganz in ihren Satz.
+  `$AttrDef` ist kurz wie ab Windows 2000 (2560 Byte): die 36000 Byte von NT 3.51 lehnt der Treiber
+  `ntfs3` von Linux ab. `CHKDSK /F` unter NT 3.51 legt sie einmal wieder lang an, danach öffnet `ntfs3`
+  das Laufwerk nicht mehr (`ntfs-3g` schon). Die Kopie des Bootsektors liegt zweimal da: im letzten
   Sektor, wo neuere Windows sie suchen, und in der Mitte, wo NT 3.51 es tut.
+  - *Mit ntfs3 geprüft* (Linux 6.8, 60 MB bis 2600 MB): liest alles bytegleich, was es schreibt, liest AT-DOS
+    ebenso, danach findet CHKDSK keine Fehler. Bei Clustern unter 4 KB verliert `ntfs3` selbst, was an eine
+    kurz zuvor gelesene Datei angehängt wird – auch auf Laufwerken aus `mkntfs`, die AT-DOS nie gesehen hat.
+    Laufwerke, die NT 3.51 angelegt hat, nimmt `ntfs3` gar nicht an; AT-DOS liest sie ganz, `ntfs-3g` bis auf gepackte Dateien.
 - **NTFS prüfen** (`chk/ntfs.c`, CHKDSK und AUTOCHK): Der Prüfkern bindet den Treiber des Kernels ein und
   liest über einen eigenen Cache von höchstens 1 MB, mit wenig Speicher ein Viertel des freien. Er geht Sätze, Attributlisten, Belegung, Verzeichnisbäume und
   Namen durch, so oft, bis eine Runde nichts mehr findet.

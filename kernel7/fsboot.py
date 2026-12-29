@@ -4,13 +4,15 @@
 Platte damit ein, sie startet allein; FORMAT und SYS machen dasselbe mit den
 leeren Partitionen einer dritten. Mit -uefi legt SETUP eine EFI-Partition dazu.
 
-  fsboot.py bauverzeichnis hpfs|ntfs|ext2|ext3 [qemu-Schalter]"""
+  fsboot.py bauverzeichnis hpfs|ntfs|ext2|ext3 [-gross] [qemu-Schalter]"""
 import atexit, os, shutil, struct, subprocess, sys
 from qemutty import Maschine, anschluss
 
 bau, art, rest = sys.argv[1], sys.argv[2], sys.argv[3:]
 ort = anschluss(rest)
 uefi = '-uefi' in rest
+gross = '-gross' in rest                # SETUP auf 2600 MB: 4-KB-Cluster
+rest = [x for x in rest if x != '-gross']
 P = r'[A-Z]:\\>$'
 J = r'\(J/N\)\? '
 MB = 2048
@@ -79,7 +81,7 @@ def cmd(line, want, sek=30):
 
 shutil.copy(bau + '/atdos7-hd.img', C)
 with open(D, 'wb') as f:
-    f.truncate(200 * MB * 512)
+    f.truncate((2600 if gross else 200) * MB * 512)
 # E: zwei leere Partitionen, wie FDISK sie anlegt
 with open(E, 'wb') as f:
     b = bytearray(open(bau + '/mbr.bin', 'rb').read()[:446].ljust(512, b'\0'))
@@ -105,11 +107,11 @@ cmd('chkdsk e: /f', r'(?i)keine Fehler[^>]*\n' + P)
 
 cmd('setup', r'Ende\)\? ')
 v.keys('2')
-v.wait(r'Welches Dateisystem\?\n +1 +FAT (.|\n)*3 +HPFS +(.|\n)*4 +NTFS(.|\n)*6 +EXT3(.|\n)*EINGABETASTE = FAT, Esc = Ende\? ', 'SETUP')
+v.wait(r'Welches Dateisystem\?\n( +1 +FAT )?(.|\n)*3 +HPFS +(.|\n)*4 +NTFS(.|\n)*6 +EXT3(.|\n)*EINGABETASTE = FAT(32)?, Esc = Ende\? ', 'SETUP')
 v.keys({'hpfs': '3', 'ntfs': '4', 'ext2': '5', 'ext3': '6'}[art])
 v.wait(FS + r'\n(.|\n)*?' + J, 'SETUP: Dateisystem')
 v.keys('j')
-v.wait(r'Partition ist Laufwerk F:(.|\n)*?System übertragen(.|\n)*?Fertig\.(.|\n)*?neu starten ' + J, 'SETUP', 90)
+v.wait(r'Partition ist Laufwerk F:(.|\n)*?System übertragen(.|\n)*?Fertig\.(.|\n)*?neu starten ' + J, 'SETUP', 400 if gross else 90)
 v.keys('n')
 v.wait(P, 'SETUP fertig')
 cmd('fc /b c:\\dos\\setup.exe f:\\dos\\setup.exe', r'[Kk]eine Unterschiede[^>]*\n' + P)
@@ -150,7 +152,7 @@ for img, i, name in (D, 0, 'ATDOS7'), (E, 1, 'START'):
     cmd('chkdsk', r'(?i)keine Fehler[^>]*\n' + P)
     aus()
     sauber(img, i, name + ' nach dem Absturz')
-    if art != 'ntfs':
+    if art != 'ntfs' or gross:
         continue
     # NTFS prueft AUTOCHK nur auf Wunsch: Bitmap und das letzte Verzeichnis (in KOPIE)
     sys.path.insert(0, hier + '/../tools')

@@ -927,7 +927,7 @@ static int records(void)
 static int maps(int all)
 {
     uint32_t i, k, w, x, miss = 0, over = 0, n, s;
-    const uint8_t *p;
+    const uint8_t *p, *q;
     int r = 0, pass;
 
     for (pass = 0; pass < 2; pass++) {
@@ -972,8 +972,14 @@ static int maps(int all)
     }
     for (pass = 0; pass < 2 && !r; pass++) {
         miss = over = 0;
-        for (i = 0; i < f->nrec && !r; i++) {
-            int u = in_use(i), want = st[i] & S_KIND ? 1 : 0;
+        /* auch die Bits, zu denen es noch keinen Satz gibt: beim Wachsen fehlte er sonst */
+        q = attr(&vol, R_MFT, A_BITMAP, 0, &r);
+        r = 0;
+        n = !q || rd64(q + (q[8] ? 48 : 16)) >> 28 ? f->nrec : rd32(q + (q[8] ? 48 : 16)) * 8;
+        for (i = 0; (i < f->nrec || i < n) && !r; i++) {
+            int u = in_use(i), want = i < f->nrec && st[i] & S_KIND ? 1 : 0;
+            if (u < 0 && i >= f->nrec)
+                break;
             if (u < 0)
                 return fatal(R_MFT);
             if (u == want || (!want && (!all || i < R_USER)))

@@ -82,7 +82,9 @@ class Vol:
                 raise Bad('Stueck mit %d Clustern' % n)
             if k:
                 lcn += int.from_bytes(b[o + 1 + l:o + 1 + l + k], 'little', signed=True)
-                if lcn < 0 or lcn + n > self.nclus:
+                if lcn == -1:           # so schreibt NT 3.51 eine Luecke
+                    k = 0
+                elif lcn < 0 or lcn + n > self.nclus:
                     raise Bad('Stueck ausserhalb: %d + %d' % (lcn, n))
             out.append((vcn, lcn if k else None, n))
             vcn += n
