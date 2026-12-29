@@ -2101,6 +2101,11 @@ läuferweise, Typbibliothek, Breiten der Druckerschrift aus `hdmx`/`LTSH`
 Platte), Sekunden vorher/jetzt: Word 1. Start 37,4/18,9, 2. Start 21,6/10,4, Dokument
 öffnen 94,2/26,3; Excel 34,0/29,3, 8,6/6,9 und Mappe 25,4/20,0 (Ruhezeit abgezogen). Testreihe (`gui/demo`) in 8 Bit und R_GDI/R_TXT in
 32 Bit vorher und nachher gleich (QEMU).
+(324) offen, *Fehler* – CompactFlash an `IDE.SYS` (main a5bd0643,
+29.12.2026): die Karte meldet Wort 0 = 848Ah, `drivers/ide.c` hält sie an
+zwei Stellen (Bit 15 von `id[0]`) für ein Paketgerät bzw. „kein
+ATA-Gerät“; 848Ah wie eine Platte behandeln. Dazu `PCMCIA.SYS` (102) in
+der Fassung von main: VG-469, PD6729, dort in 86Box geprüft.
 **Fehlerbehebungen aus 6.8 sind bis (306) übernommen** (28.12.2026; bis
 (292) = main ed91b7df am 27.12.2026). Was darüber „offen“ heißt, sind neue Funktionen oder Tempo
 und kommt nur auf Wort des Nutzers; beim nächsten Durchgang ab (307)
