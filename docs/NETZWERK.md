@@ -1837,6 +1837,10 @@ DC) und Testserver mit verfälschten Antworten:
   Ticket mit der Eingabe. Anmelden muss man sich deshalb mit dem Kontonamen
   oder `konto@domäne`, ein abweichender UPN geht nicht. Zahl der Iterationen
   4.096 bis 100.000.
+- **CURL, WGET, FTP**: Bei einer Weiterleitung auf einen anderen Rechner,
+  Port oder von https auf http schickt CURL `-u`, `Authorization` und
+  `Cookie` nicht mit. FTP verbindet passiv immer mit der Adresse der
+  Steuerverbindung.
 
 ## Verlauf aus CLAUDE.md
 
@@ -2343,9 +2347,8 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   FTP und TELNET (6.2, 19.11.2026; `apps/task_ftp.c` mit LFN,
   `apps/task_telnet.c`): FTP wie das ftp von MS-DOS/Windows (Befehle,
   eindeutige Abkürzungen, `-s:Datei`, `-n -v -i -d -A -4 -6`), Antworten
-  mehrzeilig (`123-` … `123 `), passiv PASV/EPSV (PASV mit privater
-  Adresse, die nicht zur Steuerverbindung passt, -> Adresse der
-  Steuerverbindung, NAT), aktiv PORT/EPRT über NET_BIND Port 0 +
+  mehrzeilig (`123-` … `123 `), passiv PASV/EPSV (seit 29.12.2026 immer
+  mit der Adresse der Steuerverbindung), aktiv PORT/EPRT über NET_BIND Port 0 +
   NET_GETNAME. Platzhalter bei mget/mdelete selbst (`gmatch` wie Unix,
   NLST des Verzeichnisteils – pyftpdlib und viele Server kennen keine
   Platzhalter bei NLST), Ausgabe über STDOUT, Tastatur-Echo über

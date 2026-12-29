@@ -434,20 +434,10 @@ static unsigned data_open(void)
             if (k < 5 && *p++ != ',')
                 return 0xFFFF;
         }
-        for (k = 0; k < 16; k++)
-            ad[k] = 0;
-        ad[10] = ad[11] = 0xFF;
-        for (k = 0; k < 4; k++)
-            ad[12 + k] = (unsigned char)h[k];
-        /* Server hinter NAT melden oft ihre innere Adresse: liegt sie in
-           einem privaten Netz und die Steuerverbindung nicht, nimm die
-           Adresse der Steuerverbindung */
-        if ((ad[12] == 10 || (ad[12] == 192 && ad[13] == 168) ||
-             (ad[12] == 172 && (ad[13] & 0xF0) == 16) || ad[12] == 0) &&
-            !(cad[12] == ad[12] && cad[13] == ad[13]))
-            for (k = 12; k < 16; k++)
-                ad[k] = cad[k];
-        return data_connect(ad, (h[4] << 8) | h[5]);
+        /* immer die Adresse der Steuerverbindung, nie die gemeldete: hinter
+           NAT ist es die innere, und kein Server soll uns zu anderen
+           Rechnern schicken */
+        return data_connect(cad, (h[4] << 8) | h[5]);
     }
     /* aktiv: Listener auf der eigenen Adresse der Steuerverbindung */
     so.family = AF_INET6;
