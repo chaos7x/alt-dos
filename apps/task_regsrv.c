@@ -874,8 +874,7 @@ static int hive_save(int h)
     o_key(hive_root(h), hive_root(h));
     o_s(";; Ende\r\n");
     o_flush();
-    DosClose(oh);
-    if (oerr) {
+    if (FAPI_FAILED(DosClose(oh)) || oerr) {   /* auch verzoegerte Fehler */
         DosDelete(fpath);
         return -1;
     }

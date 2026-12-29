@@ -36,7 +36,7 @@ static unsigned in_h;
 static char ib[2048];
 static unsigned ip, il;
 static char ln[TX_LMAX], ln2[TX_LMAX], lnf[TX_LMAX];   /* lnf: Dateizeile */
-static int have_ln, in_eof;
+static int have_ln, in_eof, toolong;
 
 static int in_c(void)
 {
@@ -73,6 +73,8 @@ static int next_line(void)
             break;
         if (n < TX_LMAX - 1)
             ln[n++] = (char)c;
+        else
+            toolong = 1;                /* passt nicht: Abschnitt kaputt */
     }
     if (n && ln[n - 1] == '\r')
         n--;
@@ -81,14 +83,14 @@ static int next_line(void)
 }
 
 /* ---- Ausgabe in eine Datei --------------------------------------------- */
-static unsigned oh;
+static unsigned oh, werr;
 static char ob[2048];
 static unsigned op;
 
 static void oflush(void)
 {
-    if (op && oh)
-        DosWrite(oh, ob, op);
+    if (op && oh && DosWrite(oh, ob, op) != op)
+        werr = 1;
     op = 0;
 }
 
@@ -180,6 +182,7 @@ static int read_hunk(void)
     char last = 0;
     hlen = hcount = 0;
     old_nonl = new_nonl = 0;
+    toolong = 0;
     while (o < old_cnt || n < new_cnt) {
         if (!next_line())
             return 0;
@@ -201,6 +204,8 @@ static int read_hunk(void)
             return 0;
         last = ln[0];
     }
+    if (toolong)
+        return 0;
     if (next_line()) {                  /* "\ No newline at end of file" */
         if (ln[0] == '\\') {
             if (last == '-')
@@ -270,11 +275,11 @@ static int fits(unsigned at)
 
 static void copy_to(unsigned upto)
 {
-    for (; cur < upto; cur++) {
-        tx_line(&tf, cur, lnf, sizeof(lnf));
-        os(lnf);
-        if (cur + 1 < tf.nl || !tf.nonl)
-            eol();
+    unsigned long p, e;
+    for (; cur < upto; cur++) {         /* unveraendert, auch lange Zeilen */
+        e = cur + 1 < tf.nl ? TX_START(&tf, cur + 1) : tf.size;
+        for (p = TX_START(&tf, cur); p < e; p++)
+            oc((char)TX_BYTE(&tf, p));
     }
 }
 
@@ -479,6 +484,7 @@ static void begin_file(void)
         }
     }
     op = 0;
+    werr = 0;
     cur = 0;
     nhunk = nfail = 0;
     rh = 0;
@@ -492,8 +498,8 @@ static void end_file(void)
         return;
     copy_to(tf.nl);
     oflush();
-    if (oh)
-        DosClose(oh);
+    if (oh && FAPI_FAILED(DosClose(oh)))
+        werr = 1;
     if (rh)
         DosClose(rh);
     tx_free(&tf);
@@ -513,6 +519,15 @@ static void end_file(void)
     }
     if (dry)
         return;
+    if (werr) {                         /* Platte voll o. ae.: die alte  */
+        DosDelete(tmpn);                /* Datei bleibt, wie sie war     */
+        puts(werr == 1 ? "patch: Schreibfehler, unver\x84ndert: " : "patch: unver\x84ndert: ");
+        puts(target);
+        puts("\r\n");
+        werr = 0;
+        status = 2;
+        return;
+    }
     if (backup && exists(target)) {
         DosDelete(orign);
         DosMove(target, orign);
@@ -520,8 +535,14 @@ static void end_file(void)
         DosDelete(target);
     if (remove_file && !nfail)
         DosDelete(tmpn);
-    else
-        DosMove(tmpn, target);
+    else if (FAPI_FAILED(DosMove(tmpn, target))) {
+        puts("patch: kann nicht schreiben: ");
+        puts(target);
+        puts(" (Ergebnis in ");
+        puts(tmpn);
+        puts(")\r\n");
+        status = 2;
+    }
 }
 
 static int streq(const char *a, const char *b)
@@ -620,10 +641,12 @@ void main(void)
         }
         if (ln[0] == '@' && ln[1] == '@') {
             if (!parse_at(ln) || !read_hunk()) {
-                puts("patch: kaputter Abschnitt: ");
+                puts("patch: Abschnitt kaputt oder zu gro\xE1: ");
                 puts(ln);
                 puts("\r\n");
                 status = 2;
+                if (have_file && oh)
+                    werr = 2;           /* halb gepatcht nuetzt nichts   */
                 continue;
             }
             if (have_file)

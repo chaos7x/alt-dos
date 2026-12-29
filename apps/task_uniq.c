@@ -18,7 +18,7 @@
 static char args[FAPI_ARGLEN], inname[FAPI_PATHLEN], outname[FAPI_PATHLEN];
 static char la[LMAX + 1], lb[LMAX + 1];
 static int o_c, o_d, o_u, o_i;
-static unsigned hout = STDOUT;
+static unsigned hout = STDOUT, werr;
 
 static void wout(const char *s, unsigned n)
 {
@@ -26,8 +26,8 @@ static void wout(const char *s, unsigned n)
         unsigned i;
         for (i = 0; i < n; i++)
             to_put(s[i]);
-    } else
-        DosWrite(hout, s, n);
+    } else if (n && DosWrite(hout, s, n) != n)
+        werr = 1;
 }
 
 /* Zeile lesen ohne CR LF; -> Laenge, -1 = Ende */
@@ -144,8 +144,12 @@ void main(void)
         emit(cur, n);
     }
     to_flush();
-    if (hout != STDOUT)
-        DosClose(hout);
+    if (hout != STDOUT && (FAPI_FAILED(DosClose(hout)) || werr)) {
+        puts("UNIQ: Schreibfehler - ");
+        puts(outname);
+        puts("\r\n");
+        DosExit(1);
+    }
     if (h != STDIN)
         DosClose(h);
 }

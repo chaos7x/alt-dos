@@ -21,7 +21,7 @@
  */
 #include "fapi.h"
 
-static char args[FAPI_ARGLEN], line[1024], in[1024];
+static char args[FAPI_ARGLEN], line[8192], in[1024];
 static char pat[FAPI_ARGLEN];
 static int opt_i, opt_v, opt_n, opt_c, opt_l, opt_h, opt_H, opt_r, opt_s, opt_E;
 static int show_names;
@@ -29,6 +29,23 @@ static int show_names;
 #define NALT 8
 static char *alt[NALT];                 /* Alternativen des Musters      */
 static int nalt;
+
+#include "cclass.h"
+
+static int cc_len(const char *p)        /* "[:name:]" -> Laenge, sonst 0 */
+{
+    int k;
+    return cc_find(p, &k);
+}
+
+/* gehoert c zur Klasse bei p? -> Laenge des Namens, *ok gesetzt */
+static int cc_match(const char *p, char c, int ic, int *ok)
+{
+    int k, n = cc_find(p, &k);
+    if (n && cc_is(ic && (k == 3 || k == 4) ? 0 : k, (unsigned char)c))
+        *ok = 1;
+    return n;
+}
 
 /* ---- regulaere Ausdruecke (rekursiv, wie bei Kernighan/Pike) ----------- */
 static char low(char c)
@@ -54,7 +71,7 @@ static int atom_len(const char *p)
         if (*q == ']')
             q++;
         while (*q && *q != ']')
-            q++;
+            q += *q == '[' && q[1] == ':' && cc_len(q) ? cc_len(q) : 1;
         return *q ? (int)(q - p + 1) : 1;
     }
     return 1;
@@ -76,7 +93,10 @@ static int atom_match(const char *p, char c)
         p++;
     }
     do {
-        if (p[1] == '-' && p[2] && p[2] != ']') {
+        int k = p[0] == '[' && p[1] == ':' ? cc_match(p, c, opt_i, &ok) : 0;
+        if (k)                          /* [:digit:] usw.               */
+            p += k;
+        else if (p[1] == '-' && p[2] && p[2] != ']') {
             char lo = p[0], hi = p[2];
             if ((c >= lo && c <= hi) ||
                 (opt_i && low(c) >= low(lo) && low(c) <= low(hi)))
@@ -202,7 +222,7 @@ static void put_dec(unsigned long v)
     int i = 11;
     b[i] = 0;
     do {
-        unsigned d = 0;
+        unsigned long d = 0;
         while (v >= 10) { v -= 10; d++; }
         b[--i] = (char)('0' + (unsigned)v);
         v = d;

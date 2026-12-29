@@ -9,16 +9,20 @@
  * (Zeile, $, /re/) oder ein Bereich a,b, ! kehrt um.
  * Reguläre Ausdruecke: BRE wie GNU (. * [] [^] ^ $ \( \) \{m,n\} \+ \?
  * \| \1-\9), mit -E erweiterte (( ) | + ? {m,n}). Im Ersatz & und \1-\9.
- * -i schreibt die Datei um (mit Endung: alte Fassung als Sicherung).
+ * -i schreibt die Datei um (mit Endung: alte Fassung als Sicherung); geht
+ * dabei etwas schief, bleibt die alte Fassung stehen. Zeilenenden (CR LF,
+ * LF, keins am Dateiende) bleiben je Zeile, wie sie waren.
  *
  * Regex: eigene Umsetzung als Backtracking ueber uebersetzten Code (nach
  * der Idee von Thompson/Pike, siehe Russ Cox, "Regular Expression
  * Matching: the Virtual Machine Approach").
  */
+#include <i86.h>
 #include "fapi.h"
 #include "util.h"
+#include "cclass.h"
 
-#define LMAX    1024
+#define LMAX    8192                    /* laengste Zeile, sonst Abbruch */
 #define NCMD    32
 #define PROG    2400                    /* Code aller Ausdruecke (Worte) */
 
@@ -127,8 +131,19 @@ static void atom(void)
         rp++;
         if (*rp == '^') { neg = 1; rp++; }
         while (*rp && (*rp != ']' || first)) {
-            unsigned char a = (unsigned char)*rp++, z = a;
+            unsigned char a = (unsigned char)*rp, z = a;
+            int k, m;
             first = 0;
+            if (a == '[' && rp[1] == ':' && (m = cc_find(rp, &k)) != 0) {
+                if (icase_all && (k == 3 || k == 4))
+                    k = 0;
+                for (i = 0; i < 256; i++)       /* [:digit:] usw.        */
+                    if (cc_is(k, (unsigned char)i))
+                        b[i >> 3] |= (unsigned char)(1 << (i & 7));
+                rp += m;
+                continue;
+            }
+            rp++;
             if (*rp == '-' && rp[1] && rp[1] != ']') {
                 z = (unsigned char)rp[1];
                 rp += 2;
@@ -337,8 +352,26 @@ static unsigned re_comp(const char *s)
 static const char *sbeg, *send_;
 static const char *cap[20];
 static int ricase;
-#define BTMAX 2200
-static struct { unsigned pc; const char *sp; unsigned char slot; const char *old; } bt[BTMAX];
+struct bt { unsigned pc; const char *sp; unsigned slot; const char *old; };
+#define BTMAX (65520U / sizeof(struct bt))
+static struct bt __far *bt;             /* eigenes Segment               */
+
+static void die(const char *m);
+
+/* Schleife ab start: hat der letzte Durchlauf nichts verbraucht? (sonst
+   liefe \(a*\)* ewig) out = Ausgang der Schleife */
+static int idle(int top, unsigned out, const char *sp)
+{
+    while (top-- && bt[top].sp == sp)
+        if (bt[top].pc == out)
+            return 1;
+    return 0;
+}
+
+static void bt_full(void)
+{
+    die("Zeile zu lang f\x81r diesen Ausdruck");
+}
 
 static int re_run(unsigned pc, const char *sp)
 {
@@ -380,11 +413,16 @@ static int re_run(unsigned pc, const char *sp)
         case R_MATCH:
             return 1;
         case R_JMP:
-            pc = prog[pc + 1];
+            op = prog[pc + 1];
+            pc = op < pc && idle(top, prog[op + 2], sp) ? prog[op + 2] : op;
             continue;
         case R_SPLIT:
+            if (prog[pc + 1] < pc && idle(top, prog[pc + 2], sp)) {
+                pc = prog[pc + 2];
+                continue;
+            }
             if (top >= BTMAX)
-                return 0;
+                bt_full();
             bt[top].pc = prog[pc + 2];
             bt[top].sp = sp;
             bt[top].slot = 0xFF;
@@ -393,9 +431,10 @@ static int re_run(unsigned pc, const char *sp)
             continue;
         case R_SAVE:
             if (top >= BTMAX)
-                return 0;
+                bt_full();
             bt[top].pc = 0xFFFF;        /* Rueckgaengig-Eintrag          */
-            bt[top].slot = (unsigned char)prog[pc + 1];
+            bt[top].sp = sp;
+            bt[top].slot = prog[pc + 1];
             bt[top].old = cap[prog[pc + 1]];
             top++;
             cap[prog[pc + 1]] = sp;
@@ -472,11 +511,16 @@ static char script[1024];
 static int nflag;
 static char *sp_;                       /* Leser im Skript               */
 
+static void eputs(const char *s)
+{
+    DosWrite(STDERR, s, slen(s));
+}
+
 static void serr(const char *m)
 {
-    puts("sed: ");
-    puts(m);
-    puts("\r\n");
+    eputs("sed: ");
+    eputs(m);
+    eputs("\r\n");
     DosExit(1);
 }
 
@@ -554,6 +598,8 @@ static void parse_script(char *s)
         if (*sp_ == ',') {
             sp_++;
             parse_addr(&c->a2);
+            if (c->a1.kind == 1 && !c->a1.line && c->a2.kind == 3)
+                c->inrange = 1;         /* 0,/re/: schon ab Zeile 1      */
         }
         while (*sp_ == ' ')
             sp_++;
@@ -623,10 +669,36 @@ static unsigned oh;
 static char ob[2048];
 static unsigned op;
 
-static void oflush(void)
+static char tmp[FAPI_PATHLEN], *curf;   /* -i: Zwischendatei, Name       */
+static int inplace;
+static int cr, nl, miss;                /* Zeilenende der Zeile: CR, LF;
+                                           miss: letzte Ausgabe ohne     */
+
+/* Abbruch mitten in der Arbeit; bei -i bleibt die Datei, wie sie war */
+static void die(const char *m)
 {
+    if (inplace) {
+        DosClose(oh);
+        DosDelete(tmp);
+        eputs("sed: ");
+        eputs(curf);
+        eputs(": ");
+        eputs(m);
+        eputs("\r\n");
+        serr("Datei bleibt unver\x84ndert");
+    }
+    op = op > sizeof(ob) ? sizeof(ob) : op;
     if (op)
         DosWrite(oh, ob, op);
+    serr(m);
+}
+
+static void oflush(void)
+{
+    if (op && DosWrite(oh, ob, op) != op && inplace) {
+        op = 0;
+        die("Schreibfehler");
+    }
     op = 0;
 }
 
@@ -639,10 +711,32 @@ static void os(const char *s)
     }
 }
 
+static void eol(void)
+{
+    os(cr ? "\r\n" : "\n");
+}
+
+/* ganze Zeile; fehlte der letzten das Ende, kommt es jetzt nach */
 static void oline(const char *s)
 {
+    if (miss)
+        eol();
+    miss = 0;
     os(s);
-    os("\r\n");
+    eol();
+}
+
+/* Zeile der Eingabe: ohne Zeilenende, wenn sie keins hatte */
+static void ocur(void)
+{
+    if (nl) {
+        oline(ln);
+        return;
+    }
+    if (miss)
+        eol();
+    os(ln);
+    miss = 1;
 }
 
 static int amatch(struct addr *a)
@@ -677,43 +771,62 @@ static int selected(struct cmd *c)
     return c->neg ? !r : r;
 }
 
+static unsigned no;                     /* Laenge in nb                  */
+static void nput(char c)
+{
+    if (no >= LMAX - 1)
+        die("Zeile zu lang (mehr als 8191 Zeichen)");
+    nb[no++] = c;
+}
+
 /* s-Befehl auf ln -> 1 ersetzt */
 static int subst(struct cmd *c)
 {
     const char *s = ln, *e = ln + slen(ln);
-    const char *from = s;
-    unsigned o = 0, count = 0;
+    const char *from = s, *lastend = 0;
+    unsigned count = 0;
     int done = 0;
     const char *r;
+    no = 0;
     while (from <= e && re_search(c->re, s, from, e, (c->flags & 4) != 0)) {
         const char *m0 = cap[0], *m1 = cap[1];
+        if (m0 == m1 && m0 == lastend) {        /* leer direkt hinter dem */
+            if (from < e)                       /* letzten zaehlt nicht   */
+                nput(*from);
+            from++;
+            lastend = 0;
+            continue;
+        }
+        lastend = m1;
         count++;
-        while (from < m0 && o < LMAX - 1)
-            nb[o++] = *from++;
-        if (c->nth && count != c->nth) {
-            while (from < m1 && o < LMAX - 1)
-                nb[o++] = *from++;
+        while (from < m0)
+            nput(*from++);
+        if (c->nth && ((c->flags & 1) ? count < c->nth : count != c->nth)) {
+            while (from < m1)
+                nput(*from++);
         } else {
             for (r = txt + c->toff; *r; r++) {
                 if (*r == '&') {
                     const char *q;
-                    for (q = m0; q < m1 && o < LMAX - 1; q++)
-                        nb[o++] = *q;
+                    for (q = m0; q < m1; q++)
+                        nput(*q);
                 } else if (*r == '\\' && r[1] >= '0' && r[1] <= '9') {
                     unsigned g = (unsigned)(r[1] - '0');
                     const char *q;
                     if (cap[2 * g] && cap[2 * g + 1])
-                        for (q = cap[2 * g]; q < cap[2 * g + 1] && o < LMAX - 1; q++)
-                            nb[o++] = *q;
+                        for (q = cap[2 * g]; q < cap[2 * g + 1]; q++)
+                            nput(*q);
                     r++;
                 } else if (*r == '\\' && r[1] == 'n') {
-                    if (o < LMAX - 2) { nb[o++] = '\r'; nb[o++] = '\n'; }
+                    if (cr)
+                        nput('\r');
+                    nput('\n');
                     r++;
                 } else if (*r == '\\' && r[1]) {
-                    if (o < LMAX - 1) nb[o++] = r[1];
+                    nput(r[1] == 't' ? '\t' : r[1]);
                     r++;
-                } else if (o < LMAX - 1)
-                    nb[o++] = *r;
+                } else
+                    nput(*r);
             }
             done = 1;
             from = m1;
@@ -721,18 +834,18 @@ static int subst(struct cmd *c)
                 break;
         }
         if (m1 == m0) {                 /* leerer Treffer: ein Zeichen   */
-            if (from < e && o < LMAX - 1)
-                nb[o++] = *from;
+            if (from < e)
+                nput(*from);
             from++;
         }
-        if (c->nth && count >= c->nth && done)
+        if (c->nth && count >= c->nth && done && !(c->flags & 1))
             break;
     }
     if (!done)
         return 0;
-    while (from < e && o < LMAX - 1)
-        nb[o++] = *from++;
-    nb[o] = 0;
+    while (from < e)
+        nput(*from++);
+    nb[no] = 0;
     scopy(ln, nb, LMAX);
     return 1;
 }
@@ -751,7 +864,7 @@ static int run_line(void)
         switch (c->cmd) {
         case 's':
             if (subst(c) && (c->flags & 2))
-                oline(ln);
+                ocur();
             break;
         case 'y':
             for (i = 0; ln[i]; i++) {
@@ -768,7 +881,7 @@ static int run_line(void)
             deleted = 1;
             break;
         case 'p':
-            oline(ln);
+            ocur();
             break;
         case '=': {
             char b[12];
@@ -788,7 +901,7 @@ static int run_line(void)
         }
         case 'a':
             scat(after, txt + c->toff, sizeof(after));
-            scat(after, "\r\n", sizeof(after));
+            scat(after, cr ? "\r\n" : "\n", sizeof(after));
             break;
         case 'i':
             oline(txt + c->toff);
@@ -805,9 +918,13 @@ static int run_line(void)
         }
     }
     if (!deleted && !nflag)
-        oline(ln);
-    if (after[0])
+        ocur();
+    if (after[0]) {
+        if (miss)
+            eol();
+        miss = 0;
         os(after);
+    }
     return quit;
 }
 
@@ -854,10 +971,18 @@ static int process(unsigned h, int is_last_file)
         if (c < 0)
             return 0;
         while (c >= 0 && c != '\n') {
-            if (c != '\r' && n < LMAX - 1)
-                ln[n++] = (char)c;
+            if (!c)
+                die("enth\x84lt Nullbytes, keine Textdatei");
+            if (n >= LMAX - 1)
+                die("Zeile zu lang (mehr als 8191 Zeichen)");
+            ln[n++] = (char)c;
             c = rc_();
         }
+        nl = c >= 0;
+        if (nl)
+            cr = n && ln[n - 1] == '\r';
+        if (n && ln[n - 1] == '\r')
+            n--;
         ln[n] = 0;
         lno++;
         last_line = is_last_file && peek_end();
@@ -879,10 +1004,10 @@ static void usage(void)
 
 void main(void)
 {
-    static char args[FAPI_ARGLEN], w[FAPI_PATHLEN], sfx[16], tmp[FAPI_PATHLEN], files[8][FAPI_PATHLEN];
+    static char args[FAPI_ARGLEN], w[FAPI_PATHLEN], sfx[16], files[8][FAPI_PATHLEN];
     char *a;
     unsigned nf = 0, k, h;
-    int have_script = 0, inplace = 0, want = 0, quit = 0;
+    int have_script = 0, want = 0, quit = 0, rc = 0;
 
     DosGetArgs(args);
     for (a = skip(args); *a; a = skip(a)) {
@@ -937,15 +1062,21 @@ void main(void)
             have_script = 1;
             continue;
         }
-        if (nf < 8)
-            scopy(files[nf++], w, sizeof(files[0]));
+        if (nf == 8)
+            serr("h\x94" "chstens 8 Dateien");
+        scopy(files[nf++], w, sizeof(files[0]));
     }
     if (!have_script) {
         usage();
         DosExit(1);
     }
     parse_script(script);
+    k = DosAllocSeg(BTMAX * sizeof(struct bt));
+    if (FAPI_FAILED(k))
+        serr("zu wenig Arbeitsspeicher");
+    bt = MK_FP(k, 0);
     oh = STDOUT;
+    cr = 1;
     if (!nf) {
         process(STDIN, 1);
         oflush();
@@ -955,13 +1086,19 @@ void main(void)
         h = DosOpen(files[k]);
         if (FAPI_FAILED(h)) {
             oflush();
-            puts("sed: Datei nicht gefunden: ");
-            puts(files[k]);
-            puts("\r\n");
+            eputs("sed: Datei nicht gefunden: ");
+            eputs(files[k]);
+            eputs("\r\n");
+            rc = 2;
             continue;
         }
         if (inplace) {
             char *b;
+            unsigned i;
+            for (i = 0; i < ncmd; i++)          /* Bereiche je Datei neu */
+                cm[i].inrange = cm[i].a1.kind == 1 && !cm[i].a1.line && cm[i].a2.kind == 3;
+            curf = files[k];
+            miss = 0;
             scopy(tmp, files[k], sizeof(tmp));
             b = base_name(tmp);
             scopy(b, "SED$$$.TMP", sizeof(tmp) - (unsigned)(b - tmp));
@@ -971,17 +1108,24 @@ void main(void)
             lno = 0;
             quit = process(h, 1);
             oflush();
-            DosClose(oh);
             DosClose(h);
+            if (FAPI_FAILED(DosClose(oh)))
+                die("Schreibfehler");
             if (sfx[0]) {
-                char bak[FAPI_PATHLEN];
+                static char bak[FAPI_PATHLEN];
                 scopy(bak, files[k], sizeof(bak));
                 scat(bak, sfx, sizeof(bak));
                 DosDelete(bak);
-                DosMove(files[k], bak);
-            } else
-                DosDelete(files[k]);
-            DosMove(tmp, files[k]);
+                if (FAPI_FAILED(DosMove(files[k], bak)))
+                    die("Sicherung nicht m\x94glich");
+            } else if (FAPI_FAILED(DosDelete(files[k])))
+                die("schreibgesch\x81tzt oder in Benutzung");
+            if (FAPI_FAILED(DosMove(tmp, files[k]))) {
+                eputs("sed: Ergebnis liegt in ");
+                eputs(tmp);
+                eputs("\r\n");
+                rc = 4;
+            }
             quit = 0;
         } else {
             quit = process(h, k == nf - 1);
@@ -989,4 +1133,5 @@ void main(void)
         }
     }
     oflush();
+    DosExit((unsigned)rc);
 }

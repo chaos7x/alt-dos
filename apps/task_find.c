@@ -8,7 +8,7 @@
  */
 #include "fapi.h"
 
-static char args[FAPI_ARGLEN], pat[FAPI_ARGLEN], line[512], in[512];
+static char args[FAPI_ARGLEN], pat[FAPI_ARGLEN], line[8192], in[512];
 static int opt_v, opt_c, opt_n, opt_i;
 static unsigned plen;
 
@@ -38,7 +38,7 @@ static void put_dec(unsigned long v)
     int i = 11;
     b[i] = 0;
     do {
-        unsigned d = 0;
+        unsigned long d = 0;
         while (v >= 10) { v -= 10; d++; }       /* ohne Langdivision    */
         b[--i] = (char)('0' + (unsigned)v);
         v = d;
