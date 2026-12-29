@@ -2055,6 +2055,17 @@ Treibers (zweite AIC7XXX-/IDE-Zeile weg) und warfen Treiber weg, die HW.LST
 nicht kennt (`wr_own`, `n_mig` in apps/task_setup.c). *Neue Funktion*:
 `NEWHW.EXE` bietet neue PCI-Karten beim Start an (task_newhw.c, `newhw()` in
 task_cmd.c, `SETUP /HW /NEU`), nur auf Wort des Nutzers.
+(317) offen – *Fehlerbehebungen* aus dem Umbau auf Kartenkerne: TULIP.SYS,
+der Setup-Rahmen überlappte den ersten Empfangspuffer (main b5b33470);
+SB16.SYS, ein Interrupt ohne Ursache zählt nicht mehr als fertiger Abschnitt
+(main 63ecc4bd). Nur diese Stellen übernehmen, sofern der Treiber hier liegt.
+(318) offen, *Umbau* ohne neue Funktion, nur auf Wort des Nutzers – die
+Kartenkerne `drivers/chip/` für USB, Ton und alle Netzkarten (main afb99a5f,
+63ecc4bd, b5b33470; Hüllen `usbhost.h`, `audlib.h`, `nethull.h`,
+`nethullp.h`). Sie übersetzen mit `-2`; dabei `hw.h`, `scsi.h`, `ne2000.h`
+und `aha154x.h` von `main` nachziehen (dieselbe Datei auf allen Zweigen).
+`chip/ata.h` (main f95b8ff5) kommt nicht: IDE.SYS bleibt hier eigen
+(Entscheidung des Nutzers, 28.12.2026).
 **Fehlerbehebungen aus 6.8 sind bis (306) übernommen** (28.12.2026; bis
 (292) = main ed91b7df am 27.12.2026). Was darüber „offen“ heißt, sind neue Funktionen oder Tempo
 und kommt nur auf Wort des Nutzers; beim nächsten Durchgang ab (307)
