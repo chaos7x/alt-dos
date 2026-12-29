@@ -414,8 +414,9 @@ static u32 smb(unsigned cmd, unsigned blen)
         }
         rxn = (unsigned)l;
         st = get32(rx + 8);
-        /* nur die Antwort auf genau diese Anfrage gilt */
-        if (get16(rx + 12) != cmd || get32(rx + 24) != get32(h + 24) || get32(rx + 28)) {
+        /* nur die Antwort auf genau diese Anfrage gilt (Nummer nicht aus h
+           lesen: verschluesselt steht dort Geheimtext) */
+        if (get16(rx + 12) != cmd || get32(rx + 24) != msgid - 1 || get32(rx + 28)) {
             lost = 1;
             return 0xFFFFFFFDUL;
         }
