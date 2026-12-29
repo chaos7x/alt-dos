@@ -56,10 +56,11 @@ bleibt. Die Schnittstellen selbst beschreibt `docs/DDI.md`.
 | ATI Mach64 GX bis Rage XL (29.12.2026) | `chip/m64.h` | 6.x (`MACH64.SYS`, `M64.GDR`) | 86Box P3B-F |
 | VMware SVGA II (29.12.2026) | `chip/vmsvga.h` | 6.x (`VMSVGA.SYS`) | QEMU `-vga vmware`; VMware selbst nicht |
 | Tseng ET4000/W32, W32i, W32p (29.12.2026) | `chip/w32.h` | 6.x (`W32.SYS`, `W32.GDR`) | 86Box P3B-F, 386DX/40 |
+| 3dfx Voodoo Banshee, Voodoo3, Velocity (29.12.2026) | `chip/tdfx.h` | 6.x (`TDFX.SYS`, `TDFX.GDR`; Modus vom BIOS) | 86Box P3B-F, PCI und AGP |
 
 Schräge Linien (29.12.2026): `chip/line.h` beschreibt die Linie für alle
 Kerne (`struct hw_line`), dazu je Karte `mga_bres`, `s3v_bres`, `m64_bres`,
-`w32_bres`; 0 = die Karte kann diese Linie nicht punktgenau, der Aufrufer
+`w32_bres`, `tdfx_bres`; 0 = die Karte kann diese Linie nicht punktgenau, der Aufrufer
 zeichnet sie anders (`docs/DDI.md` „Schräge Linien“).
 
 Verknüpfungen (29.12.2026): jeder Kern kennt die 16 Verknüpfungen aus Quelle

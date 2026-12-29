@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# drivers/tdfx.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "  TDFX.SYS: keine 3dfx Banshee, Voodoo3 oder Velocity gefunden\n"
+msgstr "  TDFX.SYS: no 3dfx Banshee, Voodoo3 or Velocity found\n"
+
+msgid "  TDFX.SYS: Register nicht erreichbar (BAR)\n"
+msgstr "  TDFX.SYS: registers not accessible (BAR)\n"
+
+msgid "  TDFX.SYS: kein Platz zum Einblenden der Register\n"
+msgstr "  TDFX.SYS: no room to map the registers\n"
+
+msgid "), Register bei "
+msgstr "), registers at "
+
+msgid "h, 2D-Einheit\n"
+msgstr "h, 2D engine\n"

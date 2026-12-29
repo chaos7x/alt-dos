@@ -1980,6 +1980,62 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
 
     „Bild“ zählt ohne Treiber nur das Schattenbild im RAM, der Weg zur
     Karte fehlt darin; die anderen Karten liegen ebenso bei 4.524.
+- 3dfx `TDFX.SYS` (6.9, 29.12.2026, Wunsch des Nutzers): 2D-Einheit und
+  Mauszeiger der Voodoo Banshee, Voodoo3 (1000, 2000, 3000, 3500) und
+  Velocity (100, 200), PCI und AGP. Kein 3D, kein Glide; die reinen 3D-Karten
+  Voodoo und Voodoo2 haben keine 2D-Einheit. Kern `drivers/chip/tdfx.h` (auch
+  für die 7.x gedacht), Schicht `drivers/tdfx2d.h`, Ring-3-Modul `TDFX.GDR`.
+  Nach den 3dfx-Datenbüchern (Banshee 2D 1998, Voodoo3 1999) und dem
+  X.Org-Treiber xf86-video-tdfx 1.4.3 (MIT); 86Box (`vid_voodoo_banshee.c`)
+  nur gelesen:
+  - Alle Karten der Reihe haben dieselbe Einheit; erkannt werden sie an der
+    PCI-Kennung (121Ah: 0003h Banshee, 0005h Voodoo3 und Velocity). Den Modus
+    stellt das VESA-BIOS ein, linearer Bildspeicher inbegriffen.
+  - Zustand, Register und das Fenster für Bilddaten liegen zusammen in einer
+    Seite (BAR 0 + 100000h): mehr sieht das Modul in Ring 3 nicht. Zeiger und
+    Bildausgabe stehen in der ersten Seite von BAR 0 und bleiben im Treiber.
+  - Die Karte sagt, wie viele der 32 Plätze ihrer Warteschlange frei sind:
+    Aufträge und Bilddaten gehen in Stücken dieser Größe hinaus, die CPU wird
+    nie am Bus angehalten.
+  - Text und einfarbige Bitmaps samt Beschnitt in einem Durchgang, in jeder
+    Farbtiefe, alle Verknüpfungen (`DDIC_ROP`). 15 Bit gilt der Einheit als
+    16: sie rechnet nicht mit den Farben.
+  - Schräge Linien kennt die Karte nur über zwei Endpunkte. Wie der Kern
+    trotzdem auch beschnittene Linien punktgenau zeichnet, steht in
+    `docs/DDI.md` „Schräge Linien“.
+  - Vor einer Kopie, die dicht an der vorigen liest, wartet die Karte auf
+    deren Ende (NOP, wie X.Org; Eigenheit der Hardware, 86Box braucht es
+    nicht).
+  - Steht der Bildschirm gekachelt oder beginnt er nicht am Anfang des
+    Bildspeichers, lehnt der Treiber den Modus ab und die CPU zeichnet.
+  - TDFX.SYS und TDFX.GDR liegen auf Diskette 8; SETUP trägt den Treiber bei
+    erkannter Karte ein.
+  - Geprüft in 86Box (P3B-F), Bildvergleich gegen denselben Bau ohne
+    Treiber (Füllen, Rollen, Text, Linien, Verknüpfungen, Symbole,
+    `SAVEBITS`): elf Karten – Banshee PCI/AGP, Voodoo3 1000/2000/3000
+    je PCI/AGP, 3500, Velocity 100/200 – in 8/16 Bit 800×600 und 32 Bit
+    640×480, dazu 15 Bit: kein Byte anders, Voodoo3 3000 AGP in Ring 0
+    und Ring 3, die übrigen in Ring 3. Außerdem Video, Mauszeiger auch an
+    den Rändern, Sitzungswechsel mitten im Zeichnen, `DEVLOAD /U` und die
+    Erkennung in `SETUP /HW`; ohne 3dfx-Karte lädt der Treiber nicht
+    (QEMU). Echte Karten nicht geprüft.
+  - Rechenzeit der CPU in µs, Voodoo3 3000 AGP im P3B-F, 16 Bit 800×600,
+    ohne Treiber/Ring 0/Ring 3 (die Wartezeit der Karte ist in 86Box
+    nicht vergleichbar; die Banshee liegt gleichauf):
+
+    | Vorgang | ohne | Ring 0 | Ring 3 |
+    |---|---|---|---|
+    | Fläche 100×20 | 40,7 | 12,2 | 12,1 |
+    | Fläche Fenster | 4.686 | 9,3 | 9,3 |
+    | Kopie 40×16 | 41,5 | 35,7 | 24,3 |
+    | Rollen und eine Zeile | 8.125 | 358 | 337 |
+    | Textzeile | 1.767 | 312 | 304 |
+    | schräge Linie | 1.146 | 16,9 | 16,4 |
+    | Fenster neu zeichnen | 56.723 | 9.279 | 9.028 |
+    | farbiges Bild 300×200 | 926 | 4.160 | 4.155 |
+
+    Beim farbigen Bild zählt ohne Treiber nur das Schattenbild, der Weg
+    auf die Karte fehlt dort; mit Treiber ist er enthalten (Banshee 6.067).
 - x87-Emulator `EMU387.SYS` (6.6, 16.12.2026, Freigabe des Nutzers):
   für Rechner ohne 387 (386SX/DX), kein Gerät, sondern ein Dienst des
   Kernels über `DH_FPUEMU` (42, `struct emu_req`/`emu_regs` in

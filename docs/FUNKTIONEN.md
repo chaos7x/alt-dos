@@ -1126,6 +1126,11 @@ Weiterarbeit der 286-Linie (freigegeben: `5.0` bis `5.8`, neueste: `v5.8`).
   den Mauszeiger in Hardware (nicht 964/968) und am PCI-Bus den linearen
   Bildspeicher, den das BIOS dieser Karten nicht anbietet. SETUP erkennt
   sie. Einzelheiten in `docs/TREIBER.md`
+- 3dfx Voodoo Banshee, Voodoo3 1000 bis 3500, Velocity 100/200 (6.9, PCI und
+  AGP): `DEVICE=TDFX.SYS` gibt der GUI die 2D-Einheit der Karte (Flächen,
+  Kopieren, Text, Bitmaps, schräge Linien, Verknüpfungen) und den Mauszeiger
+  in Hardware, in 256 Farben, High und True Color. Kein 3D. SETUP erkennt
+  sie. Einzelheiten in `docs/TREIBER.md`
 - ATI Mach64 GX bis 3D Rage XL (6.7, PCI und AGP): `DEVICE=MACH64.SYS`
   gibt der GUI die 2D-Einheit der Karte (Flächen, Kopieren, Text und
   Bitmaps, neben der CPU) und den Mauszeiger in Hardware, in 256 Farben
@@ -3181,7 +3186,7 @@ maßgeblich sind die Listen in build.sh):
 | 5 `atdos-fd5.img` | TCPIP und Netzprogramme, USB, exFAT, W32/CIRRUS/S3VIRGE/MACH64, EMU387, PCMCIA, ECC, VNE2000, NetBIOS, OS/2-DLLs, GW-BASIC, NOTEPAD (seit 22.12.2026), übrige GUI-Programme |
 | 6 `atdos-fd6.img` | seit 23.12.2026 (Platz für die englischen Texte): PROGMAN, BACKUP/RESTORE, Domänenanmeldung (LOGON, KINIT), DIG, COREFONT, Systemklänge, seit 6.9 SNTP und UPTIME; seit 6.8 WIN16.DLL, seit 6.9 W16PROC |
 | 7 `atdos-fd7.img` | seit 26.12.2026 (6.8, die anderen waren voll): Zubehör der Oberfläche – WRITE, RECORDER, CALENDAR, TERMINAL, CHARMAP, SOL, CLIPBRD, PACKAGER, CTLMIDI, CTLAWE, die Hilfe ATDOSDE.HLP/ATDOSEN.HLP; dazu DISKMAN und DEVMGR |
-| 8 `atdos-fd8.img` | seit 29.12.2026 (6.9, die anderen waren voll): `S3.SYS` und `S3.GDR` für die älteren S3-Karten, `VMSVGA.SYS`; von den anderen herüber, damit dort wieder Platz ist: Ton und Medien (PLAY, MIXER, SOUNDREC, CDPLAYER, MEDIA), SSH-Server, CURL, TCPDUMP, WHOIS, NC, WATCH, POPUP, DOMJOIN, GPUPDATE, Kartei, Reversi, Minesweeper; Neues hierher |
+| 8 `atdos-fd8.img` | seit 29.12.2026 (6.9, die anderen waren voll): `S3.SYS` und `S3.GDR` für die älteren S3-Karten, `VMSVGA.SYS`, `TDFX.SYS` und `TDFX.GDR` für 3dfx; von den anderen herüber, damit dort wieder Platz ist: Ton und Medien (PLAY, MIXER, SOUNDREC, CDPLAYER, MEDIA), SSH-Server, CURL, TCPDUMP, WHOIS, NC, WATCH, POPUP, DOMJOIN, GPUPDATE, Kartei, Reversi, Minesweeper; Neues hierher |
 
 Alle tragen im Stamm `SETUP.ID` (Nummer, belegte KB je Diskette –
 so viele Zahlen, wie es Disketten gibt; SETUP fragt sie der Reihe nach ab;

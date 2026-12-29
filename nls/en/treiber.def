@@ -107,6 +107,9 @@ REM ATI Mach64 GX to Rage XL (PCI/AGP): 2D engine and pointer of the GUI
 @treiber VMSVGA.SYS
 REM VMware (Fusion, Workstation, ESXi): pointer and copies of the GUI,
 REM modes up to 1920x1080
+@treiber TDFX.SYS
+REM 3dfx Voodoo Banshee, Voodoo3 and Velocity (PCI/AGP): 2D engine and
+REM pointer of the GUI, no 3D
 @treiber EMU387.SYS
 REM x87 emulator for computers without a 387 (floating point in programs,
 REM Win16 and DOS boxes). /NB not in DOS boxes, /F even with a 387 (testing)

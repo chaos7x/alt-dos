@@ -164,6 +164,10 @@ REM DEVICE=MACH64.SYS
 REM VMware (Fusion, Workstation, ESXi): Zeiger und Kopien der Oberflaeche,
 REM Aufloesungen bis 1920x1080
 REM DEVICE=VMSVGA.SYS
+@treiber TDFX.SYS GRAFIK PCI 121A:0003,121A:0005
+REM 3dfx Voodoo Banshee, Voodoo3 und Velocity (PCI/AGP): 2D-Einheit und
+REM Zeiger der Oberflaeche, kein 3D
+REM DEVICE=TDFX.SYS
 @treiber EMU387.SYS CPU NOFPU
 REM x87-Emulator fuer Rechner ohne 387 (Gleitkomma in Programmen, Win16 und
 REM DOS-Boxen). /NB nicht in DOS-Boxen, /F auch mit 387 (zum Pruefen)
