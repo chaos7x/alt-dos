@@ -3280,6 +3280,8 @@ static void vga_svmap(int t, int bg)
                 e = 0;
             lpte_set(t, dp_phys[t][k].lpg + i, e);
         }
+    if (dp_xf[t] & XF_DEV)                      /* DPMI 0508h            */
+        dpx_dev(t, bg);
     tlb(t);
 }
 
@@ -3320,7 +3322,7 @@ static int vga_pf(int t)
             if (dp_phys[t][k].npg && p >= dp_phys[t][k].lpg &&
                 p < dp_phys[t][k].lpg + dp_phys[t][k].npg)
                 break;
-        if (k == NDPP)
+        if (k == NDPP && !dpx_hid(t, p))
             return 0;
     }
     vga_wait(t);
@@ -4685,19 +4687,19 @@ static void k2_lldt(unsigned sel);
 
 static unsigned char dp_32[NBOX], dp_dep[NBOX];
 static unsigned s40[NBOX];              /* Selektor fuer 40h (sel40)    */
-static unsigned dp_exss[NBOX];         /* Selektor des Ausnahme-Stapels  */
+unsigned dp_exss[NBOX];                /* Selektor des Ausnahme-Stapels  */
 static unsigned dp_cbss[NBOX];         /* Selektor fuer den RM-Stapel (Callback) */
 struct dpcb { unsigned short psel, ssel; unsigned long poff, soff; };
 #define NCB       16
 #define DP_CB     0x0700                /* Callback-Einspruenge (4 Byte) */
 #define DP_CBRET  0x0548                /* Ruecksprung aus einem Callback */
 #define CB(t, k)  ((struct dpcb __far *)MK_FP(SCRATCH, 1728 + (k) * 12))
-#define DP_EXC    0x0580                /* Standard-Ausnahme-Handler (32 x 4 Byte;
-                                           nicht 0600: dort liegt F060:000A EMMXXXX0
-                                           und F060:0020 INT 67h) */
 #define DP_EXRET  0x0540                /* Ruecksprung aus einem Handler  */
+#define RXV(n)    ((unsigned long __far *)MK_FP(SCRATCH, DP_RXV + (n) * 6))
 #define EXV(t, n) ((unsigned long __far *)MK_FP(SCRATCH, 1536 + (n) * 6))
-static unsigned dp_rmseg[NBOX], dp_stub[NBOX], dp_psp[NBOX];
+unsigned char dp_xf[NBOX];              /* XF_*: benutzt DPMI 1.0        */
+unsigned dp_stub[NBOX];
+static unsigned dp_rmseg[NBOX], dp_psp[NBOX];
 static pg_t dp_ldt[NBOX];
 pg_t dp_st[NBOX];                       /* LDT-Seite, Zustandsseite */
 static struct desc dp_oldldt[NBOX];
@@ -4883,8 +4885,8 @@ static const unsigned dp_fixseg[] = {
 
 /* DPMI 0.9: die ersten 16 Deskriptoren gehoeren den Programmen, die einen
    bestimmten Platz brauchen (000Dh) - DOSXNT von Visual C++ 1.5 (Phar Lap
-   TNT) will feste Selektoren, sonst "err 10093". Wir vergeben sie nie */
-#define LDT_RES  16
+   TNT) will feste Selektoren, sonst "err 10093". Wir vergeben sie nie
+   (LDT_RES, v86int.h) */
 
 static int ldt_alloc(int t, unsigned n)
 {
@@ -5271,10 +5273,11 @@ static void dmem_unmap(int t, unsigned long lp, unsigned long n)
     unsigned long e;
     while (n--) {
         e = lpte_get(t, lp + n);
-        if (e & (PTE_P | PTE_SWP | PTE_LAZY)) {
-            pte_drop(t, e);
-            lpte_set(t, lp + n, 0);
-        }
+        if (!e)
+            continue;
+        if ((e & (PTE_P | PTE_OWN)) != PTE_P)   /* nur eingeblendet (0508h, */
+            pte_drop(t, e);                     /* 0509h): gehoert dem Block */
+        lpte_set(t, lp + n, 0);                 /* nicht                 */
     }
 }
 
@@ -5369,7 +5372,7 @@ static void dphys_unmap(int t, unsigned i)
    Seite nennt die naechste. Nicht mit grosser LDT (Windows) - dort bleibt
    es bei der Absage. */
 #define NSTW 9
-#define NSTB 6
+#define NSTB 7
 struct dpnst {
     pg_t next, ldt, st;
     unsigned w[NSTW];
@@ -5439,6 +5442,13 @@ static void dpmi_end(int t)             /* Programm fertig / Box zu      */
         if (dp_phys[t][i].npg && !nst_has(t, NDPM + i)) {
             dphys_unmap(t, i);
         }
+    i = dp_xf[t] & (XF_DEV | XF_PIN);
+    if (!dp_nest[t]) {
+        if (i & XF_PIN)
+            dpx_end(t);
+        i = 0;
+    }
+    dp_xf[t] = 0;
     al_drop(t);
     gdt[LDT_IDX(t)] = dp_oldldt[t];     /* wieder die Task-LDT          */
     TSS(t)->ldt = 0;
@@ -5456,8 +5466,10 @@ static void dpmi_end(int t)             /* Programm fertig / Box zu      */
     dp_ldt[t] = dp_st[t] = 0;
     sbc_t = -1;
     dp_on[t] = dp_dep[t] = 0;
-    if (dp_nest[t])
+    if (dp_nest[t]) {
         nst_pop(t);
+        dp_xf[t] |= (unsigned char)i;           /* raeumt der letzte auf */
+    }
     tlb(t);
 }
 
@@ -5501,6 +5513,7 @@ static unsigned dp_switch(struct v86_frame *f, int t)
     dp_32[t] = (unsigned char)(AX & 1);
     dp_rmseg[t] = (unsigned)f->r.es;
     dp_dep[t] = 0;
+    dp_xf[t] &= dp_nest[t] ? XF_DEV : 0;        /* (Bloecke des wartenden) */
     dp_psp[t] = redir_psp(t);
     /* LDT der Task umbiegen (Basis = Kernel-Alias der Seite) */
     if (!dp_nest[t])
@@ -5548,11 +5561,13 @@ static unsigned dp_switch(struct v86_frame *f, int t)
     for (i = 0; i < 32; i++)                    /* Standard: HLT -> Ende  */
         put32(SCRATCH, (DP_EXC >> 2) + i, 0x909090F4UL);
     put32(SCRATCH, DP_EXRET >> 2, 0x909090F4UL);
+    put32(SCRATCH, DP_EXRX >> 2, 0x909090F4UL);
     put32(SCRATCH, DP_MSDOS >> 2, 0x909090F4UL);    /* "MS-DOS" (168Ah) */
     scratch_map(PG_LIN(dp_st[t]), 4095);
     for (i = 0; i < 32; i++) {
-        EXV(t, i)[0] = DP_EXC + i * 4;
+        RXV(i)[0] = EXV(t, i)[0] = DP_EXC + i * 4;
         *(unsigned short __far *)((char __far *)EXV(t, i) + 4) = dp_stub[t];
+        *(unsigned short __far *)((char __far *)RXV(i) + 4) = dp_stub[t];
     }
     dp_exss[t] = dp_cbss[t] = 0;
     for (i = 0; i < NCB; i++)
@@ -5738,6 +5753,11 @@ unsigned long __far v86_mem(int op, int t, unsigned long a, unsigned long b)
     }
     if (op == VM_FL)
         return ldt_e(t, IDX((unsigned)a))[6];
+    if (op == VM_SV) {
+        if (vga_bgk[t] == 4)
+            vga_svmap(t, 1);
+        return 0;
+    }
     if (op == VM_UNMAP)
         dmem_unmap(t, a, b);
     tlb(t);
@@ -6642,44 +6662,123 @@ static unsigned dp_cbret(struct v86_frame *f, int t)
    den Ruecksprung 24h Byte unter die Unterbrechungsstelle. */
 static unsigned dp_exc(struct v86_frame *f, int t)
 {
-    unsigned long __far *v, off, sp, b;
-    unsigned sel, k, w = dp_32[t] ? 4 : 2;
+    unsigned long __far *v, off, sp, b, fl, cr2 = k2_cr2();
+    unsigned sel, k, w = dp_32[t] ? 4 : 2, rm = (unsigned)(f->r.eflags >> 17) & 1;
+    unsigned xf = dp_xf[t] & XF_EXC, n = xf ? DPX_FR : 8 * w, low = 0;
     unsigned long fr[8];
-    if (f->vec > 31)
+    if (f->vec > 31 || (rm && !xf))
         return 1;
     scratch_map(PG_LIN(dp_st[t]), 4095);
-    v = EXV(t, f->vec);
+    v = rm ? RXV(f->vec) : EXV(t, f->vec);
     off = v[0];
     sel = *(unsigned short __far *)((char __far *)v + 4);
     if (sel == dp_stub[t] && off == DP_EXC + f->vec * 4)
         return 1;                               /* kein eigener Handler  */
     if (!dp_exstack(t))
         return 1;
+    fl = (f->r.eflags & ~FL_IF) | (vfl[t] & FL_IF);
+    for (k = 0; k < 8; k++)
+        fr[k] = 0;                              /* (Real Mode: ungueltig) */
     fr[0] = DP_EXRET;                           /* Ruecksprung           */
     fr[1] = dp_stub[t];
-    fr[2] = f->err;
-    fr[3] = f->r.eip;
-    fr[4] = f->r.cs;
-    fr[5] = (f->r.eflags & ~FL_IF) | (vfl[t] & FL_IF);
-    fr[6] = f->r.esp;
-    fr[7] = f->r.ss;
+    if (!rm) {
+        fr[2] = f->err;
+        fr[3] = f->r.eip;
+        fr[4] = f->r.cs;
+        fr[5] = fl;
+        fr[6] = f->r.esp;
+        fr[7] = f->r.ss;
+        if ((unsigned)f->r.ss == dp_exss[t])    /* schon auf dem Stapel  */
+            low = ((unsigned)f->r.esp & ~(w - 1)) | 1;
+    }
+    if (xf)                                     /* Handler, die gerade im */
+        for (k = 0; k < dp_dep[t]; k++) {       /* Real Mode warten      */
+            struct dpctx __far *c = ctx(t, k);
+            if (!(c->eflags & 0x20000UL) && c->ss == dp_exss[t] &&
+                (!low || (unsigned)c->esp < low))
+                low = ((unsigned)c->esp & ~(w - 1)) | 1;
+        }
     b = sel_base(t, dp_exss[t]);
-    sp = 0x1000 - 8 * w;
-    if ((unsigned)f->r.ss == dp_exss[t]) {      /* schon auf dem Stapel  */
-        sp = (dp_32[t] ? f->r.esp : (unsigned)f->r.esp) & ~(unsigned long)(w - 1);
-        if (sp < 0x400)
+    sp = 0x1000 - n;
+    if (low) {
+        if (low < 0x400)
             return 1;
-        sp -= 0x100 + 8 * w;
+        sp = (low & ~1) - 0x100 - n;
     }
     for (k = 0; k < 8; k++)
         lwr(b + sp + k * w, fr[k], w);
+    if (xf)
+        dpx_put(f, t, (unsigned)sp, fl, cr2);
+    if (rm) {                                   /* VM aus                */
+        f->r.ds = f->r.es = f->r.fs = f->r.gs = 0;
+        f->r.eflags = (f->r.eflags & 0x0CD5UL) | FL_IF | 2;
+    }
     f->r.ss = dp_exss[t];
     f->r.esp = sp;
     f->r.cs = sel;
     f->r.eip = off;
     vfl[t] &= ~FL_IF;
     f->r.eflags &= ~FL_TF;
-    return 0;
+    return rm ? 2 : 0;
+}
+
+/* DPMI 1.0: zurueck nach dem erweiterten Rahmen bei fr (dosx.c). Der
+   Handler darf alle Register darin aendern; ob es im PM oder im Real Mode
+   weitergeht, sagt das VM-Bit. -> 0 PM, 2 V86, 1 Fehler */
+static unsigned dp_exrx(struct v86_frame *f, int t, unsigned long fr)
+{
+    int r = dpx_ret(f, t, fr);
+    if (r == 1)
+        return 1;
+    if (f->r.eflags & FL_IF)
+        vfl[t] |= FL_IF;
+    else
+        vfl[t] &= ~FL_IF;
+    f->r.eflags = (f->r.eflags & 0x0DD5UL) | FL_IF | 2 | (r ? 0x20000UL : 0);
+    return r;
+}
+
+/* Handler reicht an den Standard weiter: 0-5 und 7 wie ohne Handler an den
+   Real Mode, sonst Ende */
+static unsigned dp_exdef(struct v86_frame *f, int t, unsigned n, unsigned long fr)
+{
+    unsigned r;
+    if (n > 7 || n == 6 || (r = dp_exrx(f, t, fr)) == 1)
+        return 1;
+    if (!r)
+        return dp_reflect(f, t, n);
+    if (n == 7)
+        return 1;
+    do_int(f, t, n, (unsigned)f->r.eip);
+    return 2;
+}
+
+/* DPMI 1.0: INT 3 und INTO (CCh/CEh) kommen als #GP, sind aber Ausnahmen
+   -> Nummer, 0 keine */
+static unsigned dp_brk(int t, unsigned op, unsigned long fl)
+{
+    return !(dp_xf[t] & XF_EXC) ? 0 : op == 0xCC ? 3 : op == 0xCE && (fl & 0x800) ? 4 : 0;
+}
+
+/* Ausnahme im Real Mode an den Handler aus 0213h -> 2 dort, 1 keiner */
+static unsigned dp_rmexc(struct v86_frame *f, int t)
+{
+    unsigned n = f->vec, r;
+    unsigned long e = f->err;
+    if (n == 13) {
+        if ((n = dp_brk(t, rd8((unsigned)f->r.cs, (unsigned)f->r.eip), f->r.eflags)) == 0)
+            return 1;
+        f->vec = n;                             /* Rahmen nennt die Stelle */
+        f->err = 0;                             /* dahinter              */
+        f->r.eip++;
+        if ((r = dp_exc(f, t)) == 1) {
+            f->vec = 13;
+            f->err = e;
+            f->r.eip--;
+        }
+        return r;
+    }
+    return n < 6 ? dp_exc(f, t) : 1;
 }
 
 static unsigned dp_exret(struct v86_frame *f, int t)  /* nach RETF        */
@@ -6941,6 +7040,15 @@ static unsigned dp_trap(struct v86_frame *f, int t)
     if (f->err & 2) {                           /* INT n                 */
         n = (unsigned)f->err >> 3;
         f->r.eip += op == 0xCD ? 2 : 1;
+        if (n && n == dp_brk(t, op, f->r.eflags)) {
+            unsigned long e = f->err;
+            f->vec = n;
+            f->err = 0;
+            if (!dp_exc(f, t))
+                return 0;
+            f->vec = 13;
+            f->err = e;
+        }
         return dp_int(f, t, n);
     }
     if ((f->err & 0xFFFC) == 0x40 && sel40(f, t, lin, op, &s40[t]))
@@ -6949,6 +7057,9 @@ static unsigned dp_trap(struct v86_frame *f, int t)
         return dp_exc(f, t);
     if (cs == dp_stub[t] && op == 0xF4 && (unsigned)f->r.eip == DP_EXRET)
         return dp_exret(f, t);
+    if (cs == dp_stub[t] && op == 0xF4 && (unsigned)f->r.eip == DP_EXRX)
+        return dp_exrx(f, t, sel_base(t, (unsigned)f->r.ss) +
+                       (dp_32[t] ? f->r.esp - 0x28 : (unsigned)f->r.esp - 0x24));
     if (cs == dp_stub[t] && op == 0xF4 && (unsigned)f->r.eip == DP_CBRET)
         return dp_cbret(f, t);
     if (cs == dp_stub[t] && op == 0xF4 && (unsigned)f->r.eip == DP_MSDOS) {
@@ -6968,7 +7079,9 @@ static unsigned dp_trap(struct v86_frame *f, int t)
         return cb_pmcb(f, t);
     if (cs == dp_stub[t] && op == 0xF4 && (unsigned)f->r.eip >= DP_EXC &&
         (unsigned)f->r.eip < DP_EXC + 128)
-        return 1;                               /* Standard: Ende        */
+        return !(dp_xf[t] & XF_EXC) || (unsigned)f->r.ss != dp_exss[t] ? 1 :
+               dp_exdef(f, t, ((unsigned)f->r.eip - DP_EXC) >> 2, /* Standard */
+                        sel_base(t, dp_exss[t]) + (unsigned)f->r.esp);
     if (cs == dp_stub[t] && op == 0xF4 && (unsigned)f->r.eip == 0x0530) {
         /* Raw Switch PM -> RM: AX DS, CX ES, DX SS, (E)BX (E)SP, SI CS,
            (E)DI (E)IP - alles Real-Mode-Segmente */
@@ -7663,7 +7776,13 @@ unsigned __far v86_exc(struct v86_frame *f)
     enable_ints();                      /* Kernel laeuft mit Interrupts  */
     if (t >= 0)
         box_due(f);
-    rc = monitor(f, t);
+    i = t >= 0 && dp_on[t] && (dp_xf[t] & XF_EXC) && (unsigned)f->r.cs != VBIOS;
+    rc = i ? dp_rmexc(f, t) : 1;        /* DPMI 1.0: Handler aus 0213h   */
+    if (rc == 1) {
+        rc = monitor(f, t);
+        if (rc == 1 && i)
+            rc = dp_exc(f, t);          /* was der Monitor nicht kann    */
+    }
     if (rc == 1) {                      /* Abbruch: Vektoren fuer die Spur */
         trc_ivt[0] = ((unsigned long)rd16(0, 0x22) << 16) | rd16(0, 0x20);
         trc_ivt[1] = ((unsigned long)rd16(0, 0x26) << 16) | rd16(0, 0x24);
@@ -7761,6 +7880,7 @@ static void nst_copy(int t, struct dpnst __far *n, int in)
     NSX(n->b[3], dp_npatch[t]);
     NSX(n->b[4], pvi_t[t]);
     NSX(n->b[5], vidle[t]);
+    NSX(n->b[6], dp_xf[t]);
     for (i = 0; i < LDT_N / 8; i++)
         if (in)
             dp_lmap[t][i] = n->lmap[i];

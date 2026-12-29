@@ -258,7 +258,8 @@ Entscheidung des Nutzers (28.12.2026): der geteilte Grafiktreiber kommt in
 die 6.9 (vorher 6.99), zuerst für Matrox; Ziel ist eine gemeinsame
 Treiberschnittstelle mit der 7.x. Die Nummern sind noch **nicht
 festgeschrieben**: was 6.x und 7.x am Ende gemeinsam bekommen, wird mit den
-übrigen Grafikfragen entschieden.
+übrigen Grafikfragen entschieden; endgültig festgelegt wird es in der 6.10
+(Nutzer, 29.12.2026).
 
 - **Ring 0** (`MGA.SYS`): Karte finden, Register und Speicher einblenden,
   Modi, Bildwiederholrate. Er kann weiter alles allein, wie bis 6.8.
@@ -270,8 +271,10 @@ festgeschrieben**: was 6.x und 7.x am Ende gemeinsam bekommen, wird mit den
   die erste DLL die Modultabelle des Kernels an (60 KB).
 - **Eine Quelle**: beide zeichnen über `drivers/mga2d.h` und den Kartenkern
   `drivers/chip/mga.h`, den auch die 7.x benutzt (`docs/TREIBERKERN.md`).
-- **Einschalten**: `SET GUIRING3=1` vor dem Start der Oberfläche. Ohne den
-  Schalter zeichnet der Treiber in Ring 0. Meldet ein Treiber `DDIC_MAP`
+- **Ausschalten**: `SET GUIRING3=0` vor dem Start der Oberfläche, dann
+  zeichnet der Treiber in Ring 0. Ohne den Schalter gilt der Weg in Ring 3
+  (Entscheidung des Nutzers, 29.12.2026: in 6.9 schon benutzen und testen;
+  im ersten Stand vom 28.12. war es umgekehrt). Meldet ein Treiber `DDIC_MAP`
   nicht oder fehlt das Modul, bleibt ebenfalls alles beim Alten. GUI.LOG:
   „DDI: Ring 3 MGA.GDR“ bzw. „DDI: ohne Modul“.
 - **`DDI_MAP`** (13, `struct ddi_map`): der Treiber nennt den Namen des

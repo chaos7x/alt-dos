@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 /*
- * AT-DOS - Kartenkern Sound Blaster (DSP 1.xx bis 4.xx) samt 8237, OPL2/OPL3
- * und MPU-401, fuer 6.x und 7.x. Regeln und Zugriffsnamen: hw.h.
+ * AT-DOS - Kartenkern Sound Blaster (DSP 1.xx bis 4.xx), fuer 6.x und 7.x. DMA:
+ * isadma.h, FM und MIDI: opl.h. Regeln und Zugriffsnamen: hw.h.
  * Ausgegliedert aus SB16.SYS (drivers/sb16.c, drivers/audlib.h) der 6.x.
  *
  * Der Ring liegt unter 16 MB und in einem 64-KB-Stueck; er laeuft von selbst um,
@@ -20,6 +20,8 @@
 #ifndef SB_H
 #define SB_H
 #include "hw.h"
+#include "isadma.h"
+#include "opl.h"
 
 struct sb {
     /* von der Huelle */
@@ -129,66 +131,16 @@ static uint8_t sb_ready(struct sb *c)
 
 static uint8_t sb_dma(struct sb *c) { return c->b16 ? c->dma16 : c->dma8; }
 
-static uint8_t sb_dmapage(uint8_t ch)
-{
-    switch (ch) {
-    case 0:  return 0x87;
-    case 1:  return 0x83;
-    case 3:  return 0x82;
-    case 5:  return 0x8B;
-    case 6:  return 0x89;
-    default: return 0x8A;
-    }
-}
-
-/* Interrupts aus: das Flipflop teilen sich die Kanaele eines 8237 (Diskette) */
+/* Interrupts aus */
 static void sb_dmastart(struct sb *c)
 {
-    uint8_t ch = sb_dma(c), k = ch & 3;
-    uint16_t n = c->len, a = (uint16_t)c->phys;
-    if (ch >= 4) {                      /* Worte, 128 KB je Seite         */
-        a = (uint16_t)(c->phys >> 1);
-        n >>= 1;
-        hw_wr8(0xD4, 0, 4 | k);
-        hw_wr8(0xD8, 0, 0);
-        hw_wr8(0xD6, 0, (c->rec ? 0x54 : 0x58) | k);    /* von selbst von vorn */
-        hw_wr8(0xC0, k * 4, (uint8_t)a);
-        hw_wr8(0xC0, k * 4, (uint8_t)(a >> 8));
-        hw_wr8(0, sb_dmapage(ch), (uint8_t)(c->phys >> 16) & 0xFE);
-        hw_wr8(0xC2, k * 4, (uint8_t)n);
-        hw_wr8(0xC2, k * 4, (uint8_t)(n >> 8));
-        hw_wr8(0xD4, 0, k);
-    } else {
-        hw_wr8(0x0A, 0, 4 | k);
-        hw_wr8(0x0C, 0, 0);
-        hw_wr8(0x0B, 0, (c->rec ? 0x54 : 0x58) | k);
-        hw_wr8(0, k * 2, (uint8_t)a);
-        hw_wr8(0, k * 2, (uint8_t)(a >> 8));
-        hw_wr8(0, sb_dmapage(ch), (uint8_t)(c->phys >> 16));
-        hw_wr8(1, k * 2, (uint8_t)n);
-        hw_wr8(1, k * 2, (uint8_t)(n >> 8));
-        hw_wr8(0x0A, 0, k);
-    }
+    isadma_go(sb_dma(c), c->phys, c->len, c->rec ? IDMA_REC : IDMA_PLAY);
 }
 
-/* Interrupts aus. Stelle im Ring (Byte). Zwischen den beiden Haelften zaehlt der
-   8237 weiter: zweimal lesen, bis die obere gleich bleibt */
+/* Interrupts aus. Stelle im Ring (Byte) */
 static uint16_t sb_pos(struct sb *c)
 {
-    uint8_t ch = sb_dma(c), k = ch & 3, i;
-    uint16_t a, b = 0;
-    for (i = 0; i < 4; i++) {
-        hw_wr8(ch >= 4 ? 0xD8 : 0x0C, 0, 0);
-        a = hw_rd8(ch >= 4 ? 0xC2 : 1, ch >= 4 ? k * 4 : k * 2);
-        a |= (uint16_t)((uint16_t)hw_rd8(ch >= 4 ? 0xC2 : 1, ch >= 4 ? k * 4 : k * 2) << 8);
-        if (i && (a >> 8) == (b >> 8))
-            break;
-        b = a;
-    }
-    if (ch >= 4)
-        a = (uint16_t)(a << 1 | 1);     /* FFFFh = einmal herum: gibt 0   */
-    a = (uint16_t)(c->len - a);
-    return a > c->len ? 0 : a;
+    return isadma_pos(sb_dma(c), c->len);
 }
 
 /* --- Wiedergabe und Aufnahme --------------------------------------------- */
@@ -272,7 +224,7 @@ static void sb_start(struct sb *c)
 /* 1 = Karte danach zuruecksetzen: vor dem SB16 haelt nur das sicher an */
 static uint8_t sb_stop(struct sb *c)
 {
-    uint8_t ch = sb_dma(c), old = c->ver < 0x400;
+    uint8_t old = c->ver < 0x400;
     c->on = 0;
     if (!old) {
         sb_w(c, c->b16 ? 0xD9 : 0xDA);
@@ -284,7 +236,7 @@ static uint8_t sb_stop(struct sb *c)
         if (c->ver >= 0x300)
             sb_mixw(c, 0x0E, sb_mixr(c, 0x0E) & ~0x22);
     }
-    hw_wr8(ch >= 4 ? 0xD4 : 0x0A, 0, 4 | (ch & 3));
+    isadma_stop(sb_dma(c));
     return old;
 }
 
@@ -330,136 +282,5 @@ static uint8_t sb_mixer(struct sb *c, uint8_t n, uint8_t v)
     }
     return (uint8_t)(((sb_mixr(c, pro[n]) >> 4) * 100U + 7) / 15);
 }
-
-/* --- FM-Synthese (OPL2/OPL3) --------------------------------------------- */
-
-/* reg ab 100h: zweite Haelfte des OPL3. Die Lesezugriffe sind die Pausen, die der
-   OPL2 braucht: 3,3 us nach der Adresse, 23 us nach dem Wert */
-static void opl_w(uint16_t reg, uint8_t v, uint8_t opl3)
-{
-    uint8_t p = reg & 0x100 ? 2 : 0, k;
-    hw_wr8(0x388, p, (uint8_t)reg);
-    for (k = 0; k < 6; k++)
-        hw_rd8(0x388, 0);
-    hw_wr8(0x388, p + 1, v);
-    for (k = opl3 ? 3 : 35; k; k--)
-        hw_rd8(0x388, 0);
-}
-
-#ifdef HW_ITEXT
-#pragma code_seg("ITEXT", "ICODE")
-#endif
-static uint8_t opl_timer(uint16_t bank)
-{
-    uint8_t k, s;
-    opl_w(2 | bank, 0xFF, 0);
-    opl_w(4 | bank, 0x21, 0);
-    for (k = 0; k < 200; k++)           /* mindestens 80 us               */
-        hw_rd8(0x388, 0);
-    s = hw_rd8(0x388, 0) & 0xE0;
-    if (bank)
-        opl_w(0x104, 0, 0);
-    return s == 0xC0;
-}
-
-/* 0 = keiner, 2 = OPL2, 3 = OPL3. Zeitgeber 1 muss sich melden, wie im Handbuch
-   der AdLib. Ein OPL2 dekodiert nur A0: laeuft der Zeitgeber auch ueber die zweite
-   Haelfte, ist sie nur ein Spiegel (QEMU). Vorher NEW (105h) setzen, sonst leitet
-   auch ein OPL3 sie auf die erste */
-static uint8_t opl_detect(void)
-{
-    uint8_t r = 0;
-    if (hw_rd8(0x388, 0) == 0xFF)       /* erst lesen */
-        return 0;
-    opl_w(4, 0x60, 0);
-    opl_w(4, 0x80, 0);
-    if (hw_rd8(0x388, 0) & 0xE0)
-        return 0;
-    if (opl_timer(0))
-        r = 2;
-    opl_w(4, 0x60, 0);
-    opl_w(4, 0x80, 0);
-    if (!r || hw_rd8(0x388, 0) & 6)
-        return r;
-    opl_w(0x105, 1, 0);
-    if (!opl_timer(0x100))
-        r = 3;
-    opl_w(0x105, 0, 0);
-    opl_w(4, 0x60, 0);
-    opl_w(4, 0x80, 0);
-    return r;
-}
-#ifdef HW_ITEXT
-#pragma code_seg("_TEXT", "CODE")
-#endif
-
-/* alles still, Register wie nach dem Einschalten */
-static void opl_reset(uint8_t opl3)
-{
-    uint16_t b, r;
-    if (opl3)
-        opl_w(0x105, 1, 1);
-    for (b = 0; b < (opl3 ? 0x200U : 0x100U); b += 0x100) {
-        for (r = 0xB0; r <= 0xB8; r++)
-            opl_w(b | r, 0, opl3);
-        for (r = 0x20; r <= 0xF5; r++)
-            opl_w(b | r, r >= 0x40 && r <= 0x55 ? 0x3F : 0, opl3);
-    }
-    if (opl3) {
-        opl_w(0x104, 0, 1);
-        opl_w(0x105, 0, 1);
-    }
-    opl_w(1, 0, opl3);
-    opl_w(8, 0, opl3);
-}
-
-/* --- MIDI (MPU-401 im UART-Betrieb) -------------------------------------- */
-
-/* ein Byte holen; 0 = keins da */
-static uint8_t mpu_r(hwreg_t io, uint8_t HWPTR v)
-{
-    if (hw_rd8(io, 1) & 0x80)
-        return 0;
-    *v = hw_rd8(io, 0);
-    return 1;
-}
-
-/* ein Byte senden; 0 = nimmt gerade keins */
-static uint8_t mpu_w(hwreg_t io, uint8_t v)
-{
-    if (hw_rd8(io, 1) & 0x40)
-        return 0;
-    hw_wr8(io, 0, v);
-    return 1;
-}
-
-#ifdef HW_ITEXT
-#pragma code_seg("ITEXT", "ICODE")
-#endif
-static uint8_t mpu_cmd(hwreg_t io, uint8_t v)
-{
-    uint16_t n;
-    for (n = 0; n < 30000U && hw_rd8(io, 1) & 0x40; n++)
-        ;
-    hw_wr8(io, 1, v);
-    for (n = 0; n < 30000U; n++)
-        if (!(hw_rd8(io, 1) & 0x80) && hw_rd8(io, 0) == 0xFE)
-            return 1;
-    return 0;
-}
-
-static uint8_t mpu_detect(hwreg_t io)
-{
-    if (hw_rd8(io, 1) == 0xFF)          /* erst lesen */
-        return 0;
-    /* im UART-Betrieb bleibt das erste FFh ohne Antwort */
-    if (!mpu_cmd(io, 0xFF) && !mpu_cmd(io, 0xFF))
-        return 0;
-    mpu_cmd(io, 0x3F);
-    return 1;
-}
-#ifdef HW_ITEXT
-#pragma code_seg("_TEXT", "CODE")
-#endif
 
 #endif

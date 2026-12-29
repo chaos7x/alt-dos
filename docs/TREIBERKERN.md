@@ -5,7 +5,7 @@ Stand 28.12.2026: **Umbau freigegeben** (Entscheidungen des Nutzers,
 IDE samt ATAPI „als Letztes“, 6.9 und 7.x so weit wie möglich gemeinsam). Fertig: die
 Netzkarten RTL8139, NE2000 und PRO/100 und die Controller BusLogic,
 AHA-154x, NCR 53C8xx und AIC-7xxx, seit 28.12.2026 auf der 6.9 auch USB,
-siehe „Stand“. Anlass: der Nutzer möchte eine
+seit 29.12.2026 Ton und die übrigen Netzkarten, siehe „Stand“. Anlass: der Nutzer möchte eine
 Treiberschnittstelle für alle drei Linien und ist bereit, 5.x und 6.x
 dafür zu ändern, solange der Weg von 7.x zurück nach 6.x und 5.x offen
 bleibt. Die Schnittstellen selbst beschreibt `docs/DDI.md`.
@@ -29,19 +29,30 @@ bleibt. Die Schnittstellen selbst beschreibt `docs/DDI.md`.
 | Realtek RTL8139 | `chip/rtl8139.h` | 6.x | QEMU, 86Box P3B-F (RTL8139C+) |
 | NE1000/NE2000, RTL8029 | `chip/ne2000.h` | 6.x, 5.x (dieselbe Datei) | QEMU (ISA, PCI, `/NOIRQ`), 86Box 386DX/40 (NE2000, NE1000), P3B-F (RTL8029), 286 mit 5.x (mr286) |
 | Intel PRO/100 | `chip/e100.h` | 6.x | QEMU (82557B), 86Box P3B-F (82558) |
+| AMD PCnet (PCI, ISA, VLB) | `chip/pcnet.h` | 6.9 (`nethull.h`) | QEMU (Am79C970A), 86Box P3B-F (PCnet-PCI, FAST+), 386DX/40 (PCnet-ISA, PCnet-32 VLB), 29.12.2026 |
+| DEC Tulip | `chip/tulip.h` | 6.9 (`nethull.h`) | QEMU (21143), 86Box P3B-F (21143, 21040); den 21140 hat 86Box hier nicht angenommen |
+| VIA Rhine I bis III | `chip/rhine.h` | 6.9 (`nethull.h`) | 86Box P3B-F (VT86C100A, VT6102, VT6105) |
+| SMC EPIC/100, NatSemi DP83815 | `chip/epic.h`, `chip/dp83815.h` | 6.9 (`nethull.h`) | 86Box P3B-F |
+| Intel PRO/1000, 82574L | `chip/e1000.h` | 6.9 (`nethull.h`) | QEMU (82540EM, auch `/NOIRQ`; 82574L) |
+| 3Com 3C509B | `chip/el3.h` | 6.9 (`nethullp.h`) | 86Box 386DX/40 |
+| WD8003, WD8013, 3C503 | `chip/wd8003.h`, `chip/el2.h` (beide auf `ne2000.h`) | 6.9 (`nethullp.h`) | 86Box 386DX/40 (WD8003E, WD8013EBT, 3C503) |
 | BusLogic MultiMaster | `chip/buslogic.h` | 6.x | 86Box P3B-F (BT-958D) |
 | Adaptec AHA-154x | `chip/aha154x.h` | 6.x, 5.x (dieselbe Datei) | 86Box 386DX/40 (1542C), 286 mit 5.x (1542B, neben IDE) |
 | NCR/Symbios 53C8xx | `chip/ncr8xx.h` | 6.x | QEMU (53C895A), 86Box P3B-F (53C875) |
 | Adaptec AIC-7xxx | `chip/aic7xxx.h` | 6.x | 86Box P3B-F (AHA-2944UW, zwei Platten zugleich) |
-| Sound Blaster 1.0 bis 16 (auch Aufnahme), OPL2/OPL3, MPU-401 (auch MIDI-Eingang) | `chip/sb.h` | nur 7.x; 6.x behält `SB16.SYS` | QEMU (SB16, AdLib), 86Box 486SP3C (alle Sound Blaster) |
+| USB: UHCI, OHCI, EHCI | `chip/uhci.h`, `ohci.h`, `ehci.h`, `usb.h` | 6.9 (`usbhost.h`), 7.x (`kernel7/drivers/usbhost.h`) | QEMU (alle drei), 86Box P3B-F (PIIX4, VIA VT83C572, OPTi 82C861; EHCI gibt es dort nicht), 28.12.2026 |
+| USB-Tastatur und -Maus, Sticks | `chip/hid.h`, `chip/bot.h` | 6.9, 7.x | wie oben, dazu `tests/chip/hidtest.c` bei jedem Bau |
+| Sound Blaster 1.0 bis AWE32, Thunder Board, AdLib | `chip/sb.h`, `opl.h`, `isadma.h` | 6.9 (`audlib.h`, `sb16.c`), 7.x | 86Box 386DX/40: SB 1.0, 1.5, 2.0, Pro, Pro 2, 16, AWE32, Thunder Board, AdLib, 29.12.2026 |
+| ESS ES688, ES1688 | `chip/ess.h` | 6.9 (`ess.c`) | 86Box 386DX/40, beide |
+| Windows Sound System (AD1848) | `chip/wss.h` | 6.9 (`wss.c`) | 86Box 386DX/40 |
+| Pro Audio Spectrum 16, 16D, Plus | `chip/pas16.h` | 6.9 (`pas16.c`) | 86Box 386DX/40, alle drei |
+| Gravis Ultrasound, 3.7, MAX | `chip/gus.h` | 6.9 (`gus.c`) | 86Box 386DX/40, alle drei |
 | Intel AC'97 (auch Aufnahme) | `chip/ac97.h` | nur 7.x | QEMU |
 | Ensoniq ES1370 bis CT5880 (auch Aufnahme) | `chip/es137x.h` | nur 7.x | QEMU (ES1370), 86Box P3B-F (ES1371, CT5880) |
 | HD Audio (auch Aufnahme) | `chip/hda.h` | nur 7.x | QEMU (ICH6, ICH9) |
 | S3 ViRGE, DX/GX, VX, GX2, Trio3D/2X | `chip/s3v.h` | nur 7.x (wie Matrox); 6.x behält `S3VIRGE.SYS` | 28.12.2026: 86Box P3B-F (alle bis auf die GX), 486SP3C (ViRGE) |
 | S3 Trio32, Trio64, Trio64V+, Trio64V2 | `chip/s3t.h`, dazu `chip/s3v.h` | nur 7.x (wie Matrox); 6.x zeichnet dort ohne 2D-Einheit | 28.12.2026: 86Box P3B-F (alle), 486SP3C (Trio64) |
 | Cirrus Logic GD5430 bis GD5480 (PCI) | `chip/cl.h` | nur 7.x (wie Matrox); 6.x behält `CIRRUS.SYS` | 28.12.2026: 86Box P3B-F, 486SP3C (GD5434, GD5440), QEMU (GD5446) |
-| USB: UHCI, OHCI, EHCI | `chip/uhci.h`, `ohci.h`, `ehci.h`, `usb.h` | 6.9 (`usbhost.h`), 7.x (`kernel7/drivers/usbhost.h`) | QEMU (alle drei), 86Box P3B-F (PIIX4, VIA VT83C572, OPTi 82C861; EHCI gibt es dort nicht), 28.12.2026 |
-| USB-Tastatur und -Maus, Sticks | `chip/hid.h`, `chip/bot.h` | 6.9, 7.x | wie oben, dazu `tests/chip/hidtest.c` bei jedem Bau |
 | Matrox Millennium, II, Mystique (28.12.2026) | `chip/mga.h` | 6.x (Ring 0 `MGA.SYS`, Ring 3 `MGA.GDR`), 7.x (`kernel7/display/cards.c`, Ring 3) | 86Box P3B-F (alle drei), in der 7.x auch 486SP3C (Millennium), `docs/DDI.md` „Zweiteilige Grafiktreiber“ |
 
 Die Kerne für Matrox, S3 und Cirrus laufen in der 7.x in Ring 3 und übersetzen
@@ -61,6 +72,33 @@ löst ihn aus. Ebenso nicht geprüft: APM-Schlaf mit den neuen Hüllen,
 Wechselplatten und Ton-CDs an den Controllern nach dem Umbau, AIC-789x und
 AIC-7770, BusLogic am VL-Bus und Karten im Fristablauf. Die Befehle dafür
 stehen unverändert in den Hüllen.
+
+Prüfung der übrigen Netzkarten (29.12.2026): dieselben Übertragungen, dazu
+Entladen, neu laden und noch einmal übertragen, alte und neue Fassung unter
+gleicher Last nebeneinander. Alle Dateien sind gleich, die Zeiten liegen
+innerhalb der Streuung (P3B-F: 3 MB laden 1,1 s; 386DX/40: rund 15 s). Mit
+einem Testbau, der alle 700 Sendeaufträge einen hängenden Sender vortäuscht,
+startet jede Karte mitten in der Übertragung neu, die Dateien stimmen
+trotzdem. APM-Schlaf ist bei den Karten mit Busmaster neu dabei und
+ungeprüft. Die Treiber sind 0,4 bis 1,2 KB größer als vorher, NE2000.SYS
+100 Byte kleiner. `VIONET.SYS` bleibt für sich: VirtIO ist keine Karte,
+sondern eine Schnittstelle, die beide Linien schon mit Platte, SCSI und
+Zufallszahlen teilen (`drivers/virtio.h`, `kernel7/drivers/virtio.c`).
+
+Zwei Hüllen für alle: `drivers/nethull.h` für Karten mit Busmaster
+(Kerne auf `chip/netring.h`), `drivers/nethullp.h` für Karten, bei denen der
+Rechner jeden Rahmen selbst holt. Ein Treiber besteht damit nur noch aus
+Suche und Besonderheiten der Karte. Nur RTL8139 und PRO/100 haben noch
+eine eigene.
+
+Prüfung der Tonkarten (29.12.2026): dasselbe Programm mit der alten und der
+neuen Fassung, 18 Karten: alle Regler, acht Formate abspielen, FM, sechs
+Formate aufnehmen. Der Mitschnitt hat links und rechts dieselben Töne in
+derselben Lautstärke und Länge, die Aufnahme verliert nichts. Der Eingang ist
+in 86Box stumm, der Inhalt der Aufnahme also nicht geprüft; ebenso nicht MIDI
+und der APM-Schlaf mit den neuen Hüllen. Anders als vorher: ein Interrupt der
+Sound Blaster 16, zu dem sie keine Ursache nennt, zählt nicht mehr als fertiger
+Abschnitt.
 
 **7.x** (Zweig, 27.12.2026): RTL8139, PRO/100 und alle vier Controllerkerne
 sind angebunden. Damit sind auch die Listen aus mehreren Speicherstücken
@@ -87,8 +125,8 @@ Befehlsblock des nächsten Auftrags schreiben) und lässt Laufwerken dafür
 | PCI-Kennungen | `tools/treiber.def` | Tabelle in `kernel7/drivers/pci.c` |
 | Treiberdatei | FX, 16 Bit | im Kernel enthalten |
 
-Von den Netz- und Plattentreibern auf `main` sind `el3.c` und `wd8003.c`
-auf `5.x` heute dieselbe Datei. `ide.c`, `aha154x.c`, `ncr5380.c`, `ne2000.c` und
+Von den Netz- und Plattentreibern auf `main` waren `el3.c` und `wd8003.c`
+auf `5.x` bis zur 6.8 dieselbe Datei. `ide.c`, `aha154x.c`, `ncr5380.c`, `ne2000.c` und
 `pcnet.c` sind auseinandergelaufen, jede Korrektur wird dort zweimal gemacht.
 
 ## Wo 16 und 32 Bit wirklich auseinandergehen
@@ -201,6 +239,25 @@ Und die Async-Liste von EHCI dauernd laufen zu lassen, ist auf Karten
 richtig, QEMU sieht aber erst nach Millisekunden wieder hinein; die Klingel
 (IAAD) weckt es sofort, verlangt aber, dass jemand sie quittiert.
 
+### Ton: der Ring ist der Schnitt
+
+Bei allen Karten läuft ein Ring aus gleich langen Abschnitten von selbst um,
+nach jedem kommt ein Interrupt. Die ISA-Karten teilen sich `chip/isasnd.h`
+(`struct isnd`: Adresse und Länge des Rings, Format, Teiler):
+
+| Aufruf | Bedeutung |
+|---|---|
+| `xx_there(c)` | ist die Karte da? Liest erst, schreibt dann |
+| `xx_setup(c)` | IRQ, DMA und Mixer einstellen, auch nach dem Schlaf |
+| `xx_start(c)`, `xx_stop(c)` | abspielen bzw. aufnehmen (`rec`) |
+| `xx_irq(c)` | nicht 0: ein Abschnitt ist fertig |
+| `xx_mixer(c, regler, wert)` | 0 bis 100, FFh liest nur |
+
+Umrechnen von Formaten, MIDI-Warteschlange und Wartezeiten bleiben in der Hülle
+(6.x `audlib.h`, 7.x der Mischer im Kernel). Der Teiler braucht eine lange
+Division, auch den rechnet sie. `chip/isadma.h` enthält den DMA-Baustein,
+`chip/opl.h` die FM. Die Wellentabelle der AWE ist noch Teil des 6.x-Treibers.
+
 ## Größe
 
 | im Speicher (Code, Daten, BSS) | vorher | mit Kern |
@@ -217,6 +274,11 @@ richtig, QEMU sieht aber erst nach Millisekunden wieder hinein; die Klingel
 | EHCI.SYS (mit Startcode) | 9.685 Byte | 13.387 Byte |
 | USBHID.SYS (mit Startcode) | 4.577 Byte | 6.582 Byte |
 | USBSTOR.SYS (mit Startcode) | 4.852 Byte | 4.988 Byte |
+| SB16.SYS (Datei) | 19.408 Byte | 20.048 Byte |
+| ESS.SYS (Datei) | 8.512 Byte | 9.024 Byte |
+| WSS.SYS (Datei) | 8.272 Byte | 8.784 Byte |
+| PAS16.SYS (Datei) | 8.192 Byte | 8.576 Byte |
+| GUS.SYS (Datei) | 9.328 Byte | 10.224 Byte |
 
 Von den Netz- und Plattentreibern braucht dadurch keiner eine Speicherseite
 (4 KB) mehr. Bei USB ist der Zuwachs das, was dazukam: Listen aus mehreren
@@ -249,7 +311,7 @@ der Rahmen geht direkt vom Stapel in die Karte.
 3. **Platten:** zuerst BusLogic als Probe des Schnitts, dann AHA-154x (auch
    5.x), NCR 53C8xx und AIC-7xxx, erledigt (alle Linien).
 4. **USB**, dann **Ton**, dann die übrigen Netzkarten, zuletzt **IDE mit
-   ATAPI** (6.9 und 7.x, 28.12.2026). USB ist auf der 6.9 erledigt. Grafik
+   ATAPI** (6.9 und 7.x, 28.12.2026). USB, Ton und Netz sind auf der 6.9 erledigt. Grafik
    hat einen eigenen Umbau (`docs/DDI.md`).
    Die Kerne für Ton (`sb.h`, `ac97.h`, `es137x.h`, `hda.h`) sind mit der 7.x
    entstanden und bauen auch mit Watcom und `-2`.
