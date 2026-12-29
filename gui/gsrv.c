@@ -786,8 +786,7 @@ WORD API GnEndTask(WORD i, WORD hart)
         return 1;
     }
     if (g.kind == GT_FX) {
-        struct fapi_proc pr;
-        DosProc(PROC_KILL, g.pid, &pr);
+        DosProc(PROC_KILL, g.pid, 0);
         px_kill(i);
         return 1;
     }

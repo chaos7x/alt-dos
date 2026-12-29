@@ -2010,8 +2010,10 @@ struct fapi_meminfo {               /* alle Angaben in KB               */
     unsigned short kernel_kb;       /* vom Kernel reserviert            */
     unsigned short apps_kb;         /* fuer Programmabbilder reserviert */
     unsigned short alloc_kb;        /* per DosAllocSeg vergeben         */
-    /* ab 6.0, nur wenn CX = sizeof(struct fapi_meminfo): die 16-Bit-
-       Felder oben sind bei mehr als 64 MB auf FFFFh gekappt */
+    /* ab 6.0. CX = Groesse der Struktur, wie sie das Programm kennt:
+       der Kernel fuellt nur ganze Stufen (MEMINFO_V*) bis dahin, unter
+       MEMINFO_V60 die 10 Byte oben. Die 16-Bit-Felder oben sind bei
+       mehr als 64 MB auf FFFFh gekappt */
     unsigned long  total_kb32, free_kb32;
     unsigned long  box_kb;          /* ab 6.0 (CX >= 22): DOS-Boxen     */
     unsigned long  swap_kb;         /* ab 6.1 (CX >= 30): Auslagerungs- */

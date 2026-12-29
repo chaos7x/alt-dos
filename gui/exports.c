@@ -205,7 +205,7 @@ void gui_now(WORD FAR *o)
    den fest geladenen Selektor 0040h ein (ClipStack, WPlany) */
 void bda_init(void)
 {
-    WORD dt[2];
+    static WORD dt[2];                          /* SS != DS: nicht lokal   */
     DosGetDateTime(dt);                         /* Takt ab Mitternacht wie */
     bda_t = ((dt[1] >> 11) * 3600UL + ((dt[1] >> 5) & 63) * 60U +   /* das BIOS */
              (dt[1] & 31) * 2U) * 100UL;

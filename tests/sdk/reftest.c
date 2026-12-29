@@ -64,6 +64,7 @@ static void dateien(void)
     soll("BufReset Zaehler", DosBufReset(BUFR_COUNT), DosBufReset(BUFR_COUNT));
     soll("BufReset ohne Handle", DosBufReset(200), FAPI_ERROR);
     soll("Seek", DosSeek(h, &pos), 0);
+    soll("Midi-Eingang nicht offen", FAPI_FAILED(AudMidiRead(buf, 1)), 1);
     soll("Handle aus Create liest", DosRead(h, buf, 3), 3);
     soll("Read Inhalt", buf[0], '2');
     pos = 99;

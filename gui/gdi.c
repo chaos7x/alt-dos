@@ -1622,7 +1622,7 @@ static void acc_setup(void)
         glogfn(s_hwc, 1);
     }
     {                                   /* SET GUIKARTE=0: wie bisher     */
-        char tv[4];
+        static char tv[4];              /* SS != DS: nicht lokal          */
         if ((acc_caps & DDIC_LIST) &&
             (NK_FAILED(DosGetEnv("GUIKARTE", tv, sizeof(tv))) || tv[0] != '0') &&
             (hwc || cu_sel || (cu_sel = seg_new(32 * 128)) != 0)) {

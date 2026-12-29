@@ -9,6 +9,9 @@
    Spalte "Funktion" gibt es in den Headern, und sie fuehren zu derselben
    Nummer. Umgekehrt steht jeder Name der Header in der richtigen Zeile.
 3. DevHlp-Nummern (DH_*) sind eindeutig und in docs/ beschrieben.
+4. Makros der Programm-Header rufen nur, was es dort gibt: der Compiler
+   sieht ein Makro erst, wenn es jemand benutzt (AudMidiRead rief bis
+   29.12.2026 ein F3, das nirgends stand).
 Aufruf: tools/sdkcheck.py [-v] [Wurzel]
 """
 import glob, os, re, sys
@@ -100,6 +103,22 @@ for h in ('drv', 'net', 'vdd', 'comddi'):
         dh[v] = n
         if not re.search(r'\b%s\b' % n, docs):
             err.append('%s steht in keinem Dokument' % n)
+
+# Makros: jeder Name vor einer Klammer ist Parameter, Makro oder Funktion
+prog = ['include/%s.h' % h for h in ('fapiver', 'fapi_abi', 'fapi_err', 'fx',
+        'guiproto', 'regproto')] + ['apps/%s.h' % h for h in ('fapi', 'fapios2', 'atgui', 'util')]
+text = {p: re.sub(r'/\*.*?\*/', ' ', read(p), flags=re.S).replace('\\\n', ' ') for p in prog}
+known = {'sizeof', 'if', 'while', 'for', 'switch', 'return', '__based', '__segname'}
+macros = []
+for p, t in text.items():
+    for n, par, body in re.findall(r'^[ \t]*#[ \t]*define[ \t]+(\w+)(\([^)]*\))?(.*)$', t, re.M):
+        known.add(n)
+        macros.append((p, n, re.findall(r'\w+', par), body))
+    known |= set(re.findall(r'\b(\w+)[ \t]*\(', re.sub(r'^[ \t]*#.*$', '', t, flags=re.M)))
+for p, n, par, body in macros:
+    for w in re.findall(r'\b([A-Za-z_]\w*)[ \t]*\(', re.sub(r'"[^"]*"', '', body)):
+        if w not in known and w not in par:
+            err.append('%s: Makro %s ruft %s, das gibt es nicht' % (p, n, w))
 
 if verbose:
     for v, n in sorted(call.items()):
