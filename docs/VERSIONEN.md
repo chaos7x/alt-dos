@@ -19,6 +19,13 @@ Nachtrag vom selben Tag: Die Härtung von SMBCLI (22e220c8) brach jede
 Verbindung ab, wenn der Server Verschlüsselung verlangt; behoben, geprüft in
 QEMU gegen Samba (AES-128-GCM, AES-128-CCM, AES-256-GCM: `ls`, `get`, `put`,
 Dateien gleich; ohne Verschlüsselung weiter in Ordnung).
+Dazu auf Wort des Nutzers (29.12.2026; gefundene Fehler seitdem ohne
+Rückfrage) die Durchsicht nach gewöhnlichen Fehlern: 439a1625, 192691c0 und
+e97b1340 von `main` (MOVE, COPY, XCOPY, IF EXIST, FOR, Pipes, SED, GREP, FIND,
+DIFF, PATCH, SEQ, UNIQ, TEE, TOUCH, Registry-Dienst, `DlgDirSelectComboBox`;
+Liste dort in `docs/VERSIONEN.md`). Geprüft in QEMU: 322 Aufrufe der
+Werkzeuge gegen Linux, Dateibefehle, volle Diskette, Pipes, eigenes Prüfprogramm
+für `DlgDirSelectComboBox`. Nicht auf dem 286 in 86Box.
 
 AT-DOS 5.8 freigegeben (Entscheidung des Nutzers, 28.12.2026: „Beide
 freigeben“, zusammen mit der 6.8.1): Zweig `5.8`, Quellen wie `test-5.8`
