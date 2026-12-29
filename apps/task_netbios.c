@@ -19,12 +19,17 @@
  * weiter. (Zwei Threads mit RAM-Semaphore liefen in QEMU, endeten in
  * 86Box aber mit #SS - einfacher und ohne Sperren ist sicherer.)
  *
- * Aufruf: NETBIOS [/WINS:a.b.c.d] [/Q]
+ * Seit 6.9 auch Mailslots und Nachrichtendienst (NET SEND, WinPopup) in
+ * apps/nbmsg.h; /NOMSG schaltet den Empfang ab, /GROUP: nennt die
+ * Arbeitsgruppe (sonst SET WORKGROUP= oder USERDOMAIN).
+ *
+ * Aufruf: NETBIOS [/WINS:a.b.c.d] [/GROUP:Name] [/NOMSG] [/Q]
  */
 #include "fapi.h"
 #include "util.h"
 #include "net.h"
 #include "../include/nbw.h"
+#include "../include/nbmail.h"
 
 #define NBOXES      8                   /* = VDD_NTASK                    */
 #define MK_FP(s, o) ((void __far *)(((unsigned long)(s) << 16) | (unsigned)(o)))
@@ -204,6 +209,8 @@ static void nbq_done(struct fapi_nbq *r)
 static void box_reset(unsigned b);
 static void pend_drop(unsigned b, unsigned num, unsigned rc);
 static void ss_box_end(unsigned b);
+static void ml_box_end(unsigned b);
+static int w_alive(unsigned k);
 static unsigned do_ncb(unsigned b);
 static void local_pump(void);
 static void fw_rule(void);
@@ -221,9 +228,35 @@ static void w_gen(void)
         wgen[k] = r;
         pend_drop(WCLI + k, 0, 0);
         ss_box_end(WCLI + k);
+        ml_box_end(WCLI + k);
         box_reset(WCLI + k);
         boxon[WCLI + k] = 0;
     }
+}
+
+/* Kunde k (1..7): sein Programm laeuft noch? (k 0: GUI, immer ja) */
+static int w_alive(unsigned k)
+{
+    static struct fapi_proc pi;
+    if (!k || !wh)
+        return 1;
+    return wh->c[k].pid &&
+           !fapi_call(FAPI_PROC, PROC_INFO, wh->c[k].pid - 1, (unsigned)&pi) && pi.state;
+}
+
+/* Programme, die ohne NetBiosClose endeten: Namen, Sitzungen und
+   Mailslots freigeben (sonst blieben sie, bis der Platz neu vergeben ist) */
+static void w_dead(void)
+{
+    unsigned k;
+    for (k = 1; k < NBW_NCLI; k++)
+        if (boxon[WCLI + k] && !w_alive(k)) {
+            pend_drop(WCLI + k, 0, 0);
+            ss_box_end(WCLI + k);
+            ml_box_end(WCLI + k);
+            box_reset(WCLI + k);
+            boxon[WCLI + k] = 0;
+        }
 }
 
 /* neue Auftraege der GUI und der NetBios*-Kunden ausfuehren */
@@ -279,6 +312,13 @@ static int same16(const unsigned char *a, const unsigned char *b)
     for (k = 0; k < 16 && a[k] == b[k]; k++)
         ;
     return k == 16;
+}
+
+static void xcopy16(unsigned char *d, const unsigned char *s)
+{
+    unsigned k;
+    for (k = 0; k < 16; k++)
+        d[k] = s[k];
 }
 
 static int same4(const unsigned char *a, const unsigned char *b)
@@ -410,6 +450,8 @@ static unsigned rx_one(unsigned h)
 static struct ss *rx_ss(unsigned i);
 static void ss_netrx(struct ss *s);
 static void ss_accept(void);
+static unsigned mc_h(unsigned i);
+static void mc_rxi(unsigned i);
 static void net_poll(unsigned ms)
 {
     static struct fapi_select sl;
@@ -423,6 +465,9 @@ static void net_poll(unsigned ms)
             sl.e[n].h = h138, who[n++] = 0xF1;
             if (h139 != NOH)
                 sl.e[n].h = h139, who[n++] = 0xF2;
+            for (i = 0; (k = mc_h(i)) != 0xFFFE; i++)
+                if (k != NOH)
+                    sl.e[n].h = k, who[n++] = (unsigned char)(0xE0 + i);
         }
         for (; j < NSS && n < NSEL_MAX; j++)
             if ((s = rx_ss(j)) != 0)
@@ -448,6 +493,8 @@ static void net_poll(unsigned ms)
                         dg_packet(k, rx_from);
                 } else if (who[i] == 0xF2)
                     ss_accept();
+                else if (who[i] >= 0xE0)
+                    mc_rxi(who[i] - 0xE0);
                 else if ((s = rx_ss(who[i])) != 0)
                     ss_netrx(s);
             }
@@ -795,6 +842,7 @@ static unsigned pend_add(unsigned b, unsigned cmd)
 /* Datagramm an die Boxen dieses Rechners verteilen: Rundruf an alle
    offenen RECEIVE BROADCAST DATAGRAM, sonst je Box, die den Zielnamen
    hat, ein RECEIVE DATAGRAM fuer seine Nummer oder FFh */
+static void ml_dgram(const unsigned char *dst, const unsigned char *d, unsigned len);
 static void dg_local(int bc, const unsigned char *src, const unsigned char *dst,
                      const unsigned char *data, unsigned len)
 {
@@ -837,6 +885,8 @@ static void dg_packet(unsigned len, const unsigned char *from)
     if (dl < o - 14 || 14 + dl > len)
         dl = len - 14;
     dg_local(t == 0x12, src, dst, rbuf + o, 14 + dl - o);
+    if (t != 0x12)
+        ml_dgram(dst, rbuf + o, 14 + dl - o);
 }
 
 /* SEND (BROADCAST) DATAGRAM: aus der Box lesen, an eigene Boxen und ins
@@ -1200,6 +1250,10 @@ static void ss_hdr(unsigned char *p, unsigned type, unsigned long len)
     pb16(p + 2, (unsigned)len);
 }
 
+/* Nachrichtendienst (nbmsg.h): Sitzung mit einem unserer NAME<03> */
+static int mc_isname(const unsigned char *cn);
+static int mc_new(unsigned h);
+
 /* Anruf auf TCP 139 annehmen (Listener lesbar) */
 static void ss_accept(void)
 {
@@ -1242,6 +1296,14 @@ static void ss_accept(void)
             pd[i].ncb[NCB_CALL + k] = rn[k];
         pend_fin(&pd[i], R_OK);
         return;
+    }
+    if (mc_isname(cn)) {                /* Kurznachricht (NET SEND)       */
+        code = 0x83;
+        if (mc_new(h)) {
+            ss_hdr(sreq, 0x82, 0);
+            send_all(h, sreq, 4);       /* (Fehler merkt das Lesen)       */
+            return;
+        }
     }
 no:
     ss_hdr(sreq, 0x83, 1);
@@ -1517,6 +1579,23 @@ static unsigned find_name(const unsigned char *n)
     return put_box(4 + 33);
 }
 
+/* Millisekunden -> Takte zu 10 ms (ohne 32-Bit-Division) */
+static unsigned long ms_ticks(unsigned long ms)
+{
+    unsigned long d = 10UL << 28, r = 0;
+    unsigned i;
+    for (i = 0; i < 29; i++, d >>= 1) {
+        r <<= 1;
+        if (ms >= d) {
+            ms -= d;
+            r |= 1;
+        }
+    }
+    return r + 1;
+}
+
+#include "nbmsg.h"
+
 static unsigned do_ncb(unsigned b)
 {
     unsigned char *n = q.ncb;
@@ -1530,6 +1609,8 @@ static unsigned do_ncb(unsigned b)
     if (!boxon[b])
         box_reset(b);
     switch (cmd) {
+    case NBM_CMD:                       /* Mailslots, Nachrichten (6.9)   */
+        return m_do(b);
     case 0x32:                          /* RESET                          */
         pend_drop(b, 0, R_CANCEL);
         ss_box_end(b);
@@ -1772,6 +1853,7 @@ void main(void)
     static struct fapi_sockio io;
     unsigned char hn[16], ip[16];
     char *a, w[40];
+    static char grp[20];
     unsigned r, k, tries, tfw;
 
     DosGetArgs(args);
@@ -1786,8 +1868,14 @@ void main(void)
             }
             for (k = 0; k < 4; k++)
                 wins[k] = ip[12 + k];
-        } else {
-            say("NETBIOS [/WINS:a.b.c.d] [/Q]  - NetBIOS der DOS-Boxen ueber TCP/IP\r\n"
+        } else if (w[0] == '/' && up(w[1]) == 'G' && up(w[2]) == 'R' && w[6] == ':')
+            scopy(grp, w + 7, 16);
+        else if (w[0] == '/' && up(w[1]) == 'N' && up(w[2]) == 'O')
+            msg_on = 0;
+        else {
+            say("NETBIOS [/WINS:a.b.c.d] [/GROUP:Arbeitsgruppe] [/NOMSG] [/Q]\r\n"
+                "  NetBIOS der DOS-Boxen ueber TCP/IP, Mailslots und Nachrichten (NET SEND)\r\n"
+                "  /NOMSG  keine Nachrichten empfangen\r\n"
                 "  (Dienst zu VNETBIOS.SYS; RUN=NETBIOS.EXE in CONFIG.SYS)\r\n");
             DosExit(2);
         }
@@ -1872,6 +1960,10 @@ void main(void)
         nm[0].num = 1;
         nm[0].used = 1;
     }
+    if (!grp[0] && (FAPI_FAILED(DosGetEnv("WORKGROUP", grp, 16)) || !grp[0]) &&
+        FAPI_FAILED(DosGetEnv("USERDOMAIN", grp, 16)))
+        grp[0] = 0;
+    msg_init(hn, grp);
     for (k = 0; k < 12; k++)
         ip[k] = (unsigned char)(k < 10 ? 0 : 0xFF);
     for (k = 0; k < 4; k++)
@@ -1898,8 +1990,12 @@ void main(void)
         r = fapi_call(FAPI_NBQ, NBQ_GET, (unsigned)&q, 0);
         if (FAPI_FAILED(r)) {
             net_poll(20);
+            ml_pump();
+            pop_poll();
             if ((unsigned)DosQTicks() - tfw >= 1000) {
                 fw_rule();              /* FIREWALL /LOAD (AUTOEXEC.CMD)  */
+                w_dead();
+                mc_tick();
                 tfw = (unsigned)DosQTicks();    /* setzt Regeln zurueck */
             }
             continue;
@@ -1909,6 +2005,7 @@ void main(void)
         if (q.flags & NBQF_GONE) {      /* Box endet: Namen freigeben     */
             pend_drop(q.box, 0, 0);
             ss_box_end(q.box);
+            ml_box_end(q.box);
             box_reset(q.box);
             boxon[q.box] = 0;
             continue;

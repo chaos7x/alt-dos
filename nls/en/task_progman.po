@@ -163,6 +163,9 @@ msgstr "&Minimized"
 msgid "Meldet &Windows 95"
 msgstr "Report &Win 95"
 
+msgid "In &getrenntem Speicherbereich"
+msgstr "Run in Se&parate Memory Space"
+
 msgid "Anderes S&ymbol..."
 msgstr "Change &Icon..."
 
@@ -421,6 +424,9 @@ msgstr "Terminal"
 
 msgid "Kalender"
 msgstr "Calendar"
+
+msgid "Nachrichten"
+msgstr "Messages"
 
 msgid "Makrorecorder"
 msgstr "Recorder"

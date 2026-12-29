@@ -78,7 +78,7 @@ Treiber darf mit jeder `-zp`-Einstellung gebaut werden.
 |---|---|---|---|
 | Massenspeicher | `drv_req` READ/WRITE/MEDIA/EJECT/FLUSH, `DRV_INFO` | einheitlich (IDE, AHCI, AHA154X, AIC7XXX, NCR8XX, NCR5380, VIOBLK, VIOSCSI, UHCI; seit 6.7 AIC6360, AM53C974, seit 6.8 BUSLOGIC, QLOGIC, AHA1740, WD33C93) | Version 1 festgeschrieben; `DRV_INFO` **umgesetzt 17.12.2026** |
 | Netz | `include/net.h` (DH_NETREG … DH_NETKICK) | einheitlich, mit `version`/`size` und `NF_*` (13 Kartentreiber, TCPIP.SYS) | nur Doku; bleibt Version 1 |
-| Grafik (2D) | Grafik-DDI, `FAPI_DEVIOCTL` an `DISPLAY$` | **umgesetzt 17.12.2026** (MGA, W32, CIRRUS; S3VIRGE seit 23.12.2026, MACH64 seit 24.12.2026) | siehe unten |
+| Grafik (2D) | Grafik-DDI, `FAPI_DEVIOCTL` an `DISPLAY$` | **umgesetzt 17.12.2026** (MGA, W32, CIRRUS; S3VIRGE seit 23.12.2026, MACH64 seit 24.12.2026, S3 seit 29.12.2026) | siehe unten |
 | Drucker | Druck-DDI 1.0, `include/pdi.h`, `*.PDR`-Module | **umgesetzt 17.12.2026** (PCL.PDR, PS.PDR) | siehe unten |
 | Ton, CD-Audio | `DH_AUDREG`/`aud_req` (`AR_*`), `DRV_CDAUDIO` | einheitlich (SB16; CD-Audio in allen CD-Treibern) | Ton-DDI 1.0 festgeschrieben, `DRV_INFO` (17.12.2026) |
 | Maus | `DH_MOUREG`/`DH_MOUEVENT`, mit Rad `DH_MOUEVENT2` (52) | einheitlich (MOUSE.SYS: PS/2, seriell, Bus; USBHID.SYS) | Maus-DDI 1.0 festgeschrieben (17.12.2026), 1.1 mit Mausrad (26.12.2026) |
@@ -182,12 +182,12 @@ Treiber `drivers/gfxddi.h`.
   | 6–9 | vorgesehen | – | Strecken, Musterfüllung 8×8, einfarbige Bitmap aufziehen (Text); die Linie ist seit 6.9 Teil von `DDI_LIST` |
   | 10 | `DDI_ROWS` (ab 1.1) | `struct ddi_rows` | gestreckte Bilder: im Rechteck bekommt jede Zeile mit gesetztem Bit den Inhalt der Zeile darüber |
   | 11 | `DDI_SYNC` (ab 1.2) | – | warten, bis die Einheit fertig ist; schaltet das Arbeiten ohne Warten ein |
-  | 12 | `DDI_LIST` (ab 1.3) | Folge von `struct ddi_lfill`, `ddi_lmono`, `ddi_lcolor`, mit `DDIC_LINE` auch `ddi_lline` (6.9, vorläufig) | Flächen (setzen/XOR), einfarbige Bitmaps (Text), farbige Bitmaps und schräge Linien am Stück |
+  | 12 | `DDI_LIST` (ab 1.3) | Folge von `struct ddi_lfill`, `ddi_lmono`, `ddi_lcolor`, mit `DDIC_LINE` auch `ddi_lline`, mit `DDIC_ROP` auch `ddi_lcopy` (6.9, vorläufig) | Flächen (setzen/XOR), einfarbige Bitmaps (Text), farbige Bitmaps, schräge Linien und Kopien im Bild am Stück, mit `DDIC_ROP` jeweils verknüpft |
   | 13 | `DDI_MAP` (ab 1.4, vorläufig) | `struct ddi_map` | Modul für Ring 3 nennen, Register einblenden |
 
 - **`struct ddi_info`** (26 Byte): `dev`, `rev` (wie bisher die ersten
   4 Byte), `ver` (`DDI_VERSION`, Haupt << 8 | Neben), `size` (gelieferte
-  Byte), `caps` (`DDIC_FILL`, `DDIC_COPY`, `DDIC_CURSOR`, `DDIC_XMODE`, `DDIC_ROWS`, `DDIC_SYNC`, `DDIC_LIST`, `DDIC_LINE`;
+  Byte), `caps` (`DDIC_FILL`, `DDIC_COPY`, `DDIC_CURSOR`, `DDIC_XMODE`, `DDIC_ROWS`, `DDIC_SYNC`, `DDIC_LIST`, `DDIC_LINE`, `DDIC_ROP`;
   vorgesehen `DDIC_STRETCH`, `DDIC_PATTERN`, `DDIC_MONO`),
   `bpps` (`DDIB_8/15/16/24/32`), `vendor` (PCI, 0 = ISA), `name`.
   Nach `DDI_SETUP` gelten `caps` für den eingestellten Modus (W32 hat den
@@ -332,8 +332,14 @@ die Karte gar nicht mehr; die Frist ist jetzt 1 s.
 | `CIRRUS.SYS` | `CL.GDR` | `chip/cl.h` | `drivers/cl2d.h` | B8000h, A0000h |
 | `MACH64.SYS` | `M64.GDR` | `chip/m64.h` | `drivers/m642d.h` | Registerseite 4 KB |
 | `W32.SYS` | `W32.GDR` | `chip/w32.h` | `drivers/w322d.h` | BF000h, B8000h |
+| `S3.SYS` | `S3.GDR` | `chip/s3t.h` | `drivers/s32d.h` | Register 64 KB hinter 16 MB (868, 968, Trio64V+/V2) |
 
-- **Gemeinsam für alle vier**: `drivers/gfx2d.h` prüft die Aufträge, wartet und
+- **`VMSVGA.SYS` (VMware, 29.12.2026) hat kein Modul** und meldet weder
+  `DDI_LIST` noch `DDIC_ROP`: ob die Karte fertig ist, sagt nur ein Port, den
+  Ring 3 nicht lesen darf; Text, Bilder und Verknüpfungen kann sie nicht; und
+  der Bildspeicher einer VM ist für die CPU so schnell wie jeder andere. Es
+  bleibt bei Kopien, Flächen (wo gemeldet), Zeiger und Auflösungen.
+- **Gemeinsam für alle**: `drivers/gfx2d.h` prüft die Aufträge, wartet und
   zerlegt `DDI_LIST`; `gdr/gdrmain.h` ist der Rumpf der Module. Eine neue
   Karte liefert nur ihren Kern und die zehn Funktionen, die oben in
   `gfx2d.h` stehen, und eine Hülle in Ring 0. (Matrox hat dafür das ältere
@@ -348,10 +354,14 @@ die Karte gar nicht mehr; die Frist ist jetzt 1 s.
   nicht, dort zeichnet weiter der Treiber.
 - **Tseng**: ebenso bei B8000h (CRTC 36h Bit 3); bisher schaltete jeder Auftrag
   das Fenster ein und aus, jetzt bleibt es an, solange die Oberfläche vorn ist.
+- **Ältere S3** (`S3.SYS`, später am 29.12.2026): Karten, deren Register nur
+  Ports sind (801 bis Vision864, 964, Trio32, Trio64), zeichnen weiter im
+  Treiber. Er meldet dem Kernel außerdem den linearen Bildspeicher, den das
+  BIOS verschweigt (`DH_GFXLIN`), `docs/TREIBER.md`.
 - **Buszugriffe**: bei S3 und ATI schaltet der Treiber sie wie bei Matrox ab;
   Cirrus und Tseng haben keine.
-- Auf den Setup-Disketten liegen die vier Module auf Diskette 1 (`SYSFILES`),
-  die Treiber dazu auf 5.
+- Auf den Setup-Disketten liegen die Module auf Diskette 1 (`SYSFILES`),
+  die Treiber dazu auf 5; `S3.GDR` und `S3.SYS` auf 8.
 
 Rechenzeit je Vorgang in µs, bis 6.8 und 6.9 in Ring 3 (86Box P3B-F,
 Pentium II 233, 800×600, 16 Bit, Median aus drei Läufen):
@@ -428,6 +438,123 @@ dieselbe Linie wie in den Tabellen oben, in µs, Median aus drei Läufen:
 
 Auch mit Warten auf die Karte sind es höchstens 28 µs, beim GD5446 501; echte
 Karten brauchen länger als der Emulator. Die übrigen Vorgänge sind unverändert.
+
+#### Verknüpfungen auf der Karte (29.12.2026, Wunsch des Nutzers)
+
+„Da, wo die HW es hergibt, wird es genutzt“: Alle fünf Familien können beim
+Zeichnen Quelle und Bild verknüpfen (UND, ODER, XOR, umkehren …). Bis 6.8
+nutzte die Oberfläche davon nur XOR bei Flächen; für alles andere las die CPU
+das Bild von der Karte, rechnete und schrieb es zurück. Meldet der Treiber
+`DDIC_ROP`, gilt in `DDI_LIST` zusätzlich:
+
+- **Bits 4–7 von `fl`** jedes Auftrags nennen die Verknüpfung (`DDL_ROP(r)`).
+  Das Ergebnis ist je Bit das Bit `Quelle << 1 | Bild` von `r`, also das
+  untere Halbbyte der Rasteroperation von Windows: 8 UND, 14 ODER, 6 XOR,
+  2 Bild und nicht Quelle. 0 heißt wie bisher: kopieren, bei Flächen und
+  Linien XOR nach Bit 0.
+- **`struct ddi_lcopy`** (Art `DDIL_COPY`) kopiert ein Rechteck im Bild wie
+  `DDI_COPY`, auch überlappend, aber in der Reihenfolge der Liste und mit
+  Verknüpfung.
+
+| Karte | Womit |
+|---|---|
+| Matrox | `BOP` in DWGCTL, Quelle als Zahl der Karte (`MG_MIX`) |
+| S3 ViRGE bis Trio3D/2X | Rasteroperation in CMD_SET; Text mit Hintergrund in True Color in zwei Durchgängen |
+| Cirrus GD54xx | GR32 (`cl_rops`) |
+| ältere S3 (801 bis Trio64V2) | Vorder- und Hintergrund-Mix (`s3a_rop`) |
+| ATI Mach64 | `DP_MIX` (`m64_mixes`) |
+| Tseng ET4000/W32 | FGROP/BGROP der MMU |
+
+Die Oberfläche (`gui/gdi.c`) schickt damit an die Karte: `BitBlt` mit
+Verknüpfung aus farbigen und einfarbigen Bitmaps und vom Bildschirm auf den
+Bildschirm (`blt_rop`; so entstehen Symbole und Masken), Muster und
+Schraffuren mit Verknüpfung oder durchsichtig (`pat_rop`), Flächen, Rahmen
+und Linien mit seltenen ROP2 (`rop_rect`, `cfill`, `fline`). Ausgenommen ist
+nur, was in 256 Farben über die Gegenfarbe läuft (Tabelle `inv8`), und in
+True Color und 555, was das ungenutzte Byte oder Bit setzen würde.
+
+Dazu zwei Dinge, die nur die Oberfläche betreffen:
+
+- **Hintergrund unter Menüs und Listen** (`CS_SAVEBITS`, `sv_card`): er liegt
+  jetzt hinter dem Bild im Speicher der Karte, statt über den Bus in den
+  Hauptspeicher und zurück zu wandern. `acc_setup` nennt dem Treiber dafür
+  ein höheres Bild; lehnt er ab, bleibt es beim alten Weg.
+- **Strecken** (`blt_str`): die Quellpunkte einer Zeile werden einmal
+  ausgerechnet statt für jeden Bildpunkt neu, gleiche Zeilen kopiert die
+  Karte (`DDIL_COPY`).
+
+Gemessen in 86Box (P3B-F, Pentium II 233, 16 Bit, 800×600, W32p 640×480),
+Rechenzeit der CPU in µs, 6.9 davor -> danach, Median aus zwei Läufen:
+
+| | Millennium II | Trio3D/2X | GD5446 | Rage Pro | W32p |
+|---|---|---|---|---|---|
+| Maske und Bild 16×16 (Symbol) | 582 -> 87 | 1.437 -> 104 | 322 -> 104 | 338 -> 104 | 278 -> 117 |
+| Bild mit XOR 40×40 | 1.004 -> 112 | 2.097 -> 134 | 887 -> 124 | 992 -> 204 | 644 -> 133 |
+| Bild mit UND 200×150 | 9.819 -> 1.317 | 14.570 -> 1.458 | 16.113 -> 1.415 | 13.627 -> 3.069 | 9.809 -> 1.439 |
+| Bildschirm auf Bildschirm mit XOR 100×60 | 10.223 -> 18 | 20.558 -> 19 | 19.024 -> 19 | 19.251 -> 18 | 10.229 -> 19 |
+| Rahmen aus XOR-Muster | 2.957 -> 370 | 5.783 -> 463 | 2.233 -> 501 | 2.304 -> 398 | 2.024 -> 625 |
+| Schraffur, durchsichtig, 100×80 | 3.651 -> 132 | 7.167 -> 174 | 5.030 -> 364 | 4.334 -> 170 | 3.385 -> 393 |
+| Bild umgekehrt 40×40 | 591 -> 112 | 613 -> 134 | 606 -> 124 | 684 -> 204 | 613 -> 134 |
+| einfarbige Bitmap 64×64 | 614 -> 93 | 653 -> 123 | 639 -> 134 | 852 -> 108 | 650 -> 245 |
+| Fokusrahmen | 1.886 -> 588 | 2.583 -> 610 | 837 -> 616 | 880 -> 597 | 817 -> 643 |
+| Muster 20×20 | 274 -> 151 | 284 -> 161 | 280 -> 171 | 298 -> 154 | 284 -> 184 |
+| Strecken 100×75 auf 200×150 | 102.843 -> 2.696 | 102.095 -> 2.922 | 104.295 -> 2.930 | 101.579 -> 4.051 | 102.809 -> 2.925 |
+| Fenster 150×200 öffnen und schließen | 18.107 -> 9.922 | 22.565 -> 9.366 | 20.486 -> 9.422 | 21.357 -> 9.810 | 21.484 -> 14.939 |
+
+Ellipsen, breite und gepunktete Linien, Text und unverknüpfte Bitmaps
+kosten so viel wie vorher (bis 7 % mehr).
+
+Lesen vom Bildschirm (`BitBlt` in eine Bitmap, 100×100, Mikrosekunden,
+P3B-F, 6.8 -> jetzt): Millennium II 2.019 -> 1.818, Trio3D/2X 3.947 ->
+3.750, GD5446 3.563 -> 3.345. `blt_read` (`gui/gdi.c`) holt die Zeilen gleich
+von der Karte in die Bitmap, so viele am Stück, wie in die Bank passen, und
+richtet die Zugriffe auf die Karte aus (`rd_rows` in `gcrt.asm`); vorher ging
+jede Zeile erst in den Schatten und von dort in die Bitmap. Den Rest kostet
+der Bus: die CPU wartet auf jedes Doppelwort. Was schon im Schatten steht,
+kommt weiter von dort.
+
+ISA-Karten am 386DX/40 (asus386, 640×480×8, Millisekunden, 6.8 -> jetzt):
+
+| Vorgang | Cirrus GD5434 | Tseng W32i |
+|---|---|---|
+| Bild mit XOR 40×40 | 3,4 -> 0,9 | 3,6 -> 1,1 |
+| Bild mit UND 200×150 | 38 -> 6 | 45 -> 5 |
+| Bildschirm auf Bildschirm mit XOR 100×60 | 37 -> 0,3 | 44 -> 0,3 |
+| Rahmen aus XOR-Muster | 25 -> 6 | 25 -> 7 |
+| Schraffur, durchsichtig, 100×80 | 30 -> 5 | 31 -> 5 |
+| Strecken 100×75 auf 200×150 | 1.297 -> 28 | 1.298 -> 28 |
+| Fenster 150×200 öffnen und schließen | 148 -> 119 | 221 -> 177 |
+| Ellipse 100×80 | 19,8 -> 19,3 | 16,3 -> 17,3 |
+| Lesen vom Bildschirm 100×100 | 8 -> 6 | 9,5 -> 7,5 |
+
+Auf dem W32i kosteten viele kleine Flächen (Ellipsen, breite Linien) mit dem
+zweiteiligen Treiber zuerst rund 20 % mehr als in 6.8: jede schrieb alle
+Register der Einheit. `w32_fill` schreibt jetzt für die nächste Fläche nur
+noch Farbe, Größe und Ziel. Dasselbe auf der Matrox (Ellipse 21 %,
+breite Linien 15 % über 6.8): `mga_next` für Flächen, die in der Liste
+aufeinander folgen, jetzt gleichauf mit 6.8 (bis 2 %).
+
+**Geprüft in 86Box**, Punkt für Punkt gegen 6.8 mit den beiden Korrekturen
+unten: neun Szenen aus zufälligen Verknüpfungen, Mustern, Symbolen, Linien,
+gestreckten Bildern und Fenstern mit `CS_SAVEBITS`, jeweils mit Ausschnitt.
+P3B-F: Millennium II (8, 16, 32 Bit, auch Ring 0), Trio3D/2X (8, 16, 32 Bit),
+GD5446 und Rage Pro (8, 16 Bit), W32p (8, 16 Bit). 386DX/40 mit ISA-Karten:
+GD5428, W32 und W32i (8 Bit), GD5426, GD5434 und W32i (16 Bit). Einziger
+Unterschied: in True Color hebt die Karte jetzt auch den Hintergrund großer
+Fenster auf (über 64 KB), vorher zeichnete das Programm darunter neu.
+Sitzungswechsel auf allen fünf Familien. Echte Karten: nicht geprüft.
+
+Dabei gefunden und behoben, beide auch in 6.8.1:
+
+- `StretchBlt` mit einer anderen Verknüpfung als Kopieren rechnete in High
+  und True Color mit der Verknüpfung des vorigen `BitBlt` (`mint` in
+  `blt_i` nicht gesetzt).
+- Eine Kopie im Bild überholte Aufträge, die noch in der Liste lagen
+  (`gdi_move`): einzelne Punkte fehlten danach.
+
+Offen: gepunktete und breite Linien zeichnet weiter die CPU. Beim Schließen
+eines Fensters wird das darunter aktivierte ganz neu gezeichnet, auch wenn
+nur ein Stück verdeckt war (`activate`, `self_new`).
 Preis: GUI.EXE wächst um 320 Byte, Treiber und Module um je 1 bis 2 KB.
 
 Geprüft: der Linienkern der S3 mit 1.000.000 Zufallslinien gegen die Regel

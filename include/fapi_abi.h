@@ -429,7 +429,9 @@ struct fapi_joy {
                                        BX = SEG_*, CX/DX siehe dort -> 0,
                                        FAPI_ERROR */
 #define SEG_TOCODE          0       /* CX = eigenes Datensegment -> Code
-                                       (lesbar), gleicher Selektor     */
+                                       (lesbar), gleicher Selektor. DX = 1:
+                                       laeuft im rufenden Prozess, auch wenn
+                                       SEG_SPLIT Programme getrennt haelt */
 #define SEG_TODATA          1       /* CX = Codesegment -> wieder Daten */
 #define SEG_REALLOC         2       /* CX = Datensegment, DX = neue Groesse
                                        (0 = 64 KB), Selektor bleibt, Inhalt
@@ -455,7 +457,8 @@ struct fapi_joy {
                                        lagerungsdatei), der #NP-Handler
                                        (SEG_NPHND) laedt es neu        */
 #define SEG_ALIAS           7       /* CX = eigener Selektor, DX = 0 Daten,
-                                       1 Code -> neuer Alias-Eintrag (gleiche
+                                       1 Code, 2 Code im rufenden Prozess
+                                       (SEG_SPLIT) -> neuer Alias-Eintrag (gleiche
                                        Basis/Grenze; frei mit DosFreeSeg) */
 #define SEG_GETDESC         8       /* CX = Selektor, DS:DX = struct
                                        fapi_segdesc <- Basis, Grenze, Zugriff */
@@ -548,6 +551,40 @@ struct fapi_w32mem { unsigned long off, len; unsigned short op; };
                                        Bit), IRETD setzt fort. Fehlt die
                                        Stapelseite, erst beim naechsten Takt
                                        (6.8, Threads in Win32-Programmen) */
+#define SEG_SPLIT           21      /* Win16-Programme in eigenem Prozess (6.9,
+                                       Versuch, kernel/w16proc.c): CX =
+                                       SPLIT_*, DS:DX siehe dort        */
+#define SPLIT_OPEN          1       /* GUI: DS:DX = struct fapi_split     */
+#define SPLIT_JOIN          2       /* W16PROC.EXE wird der zweite Prozess;
+                                       danach INT CDh: kehrt erst zurueck,
+                                       wenn die GUI endet                 */
+#define SPLIT_KILL          3       /* GUI: das Programm, das seit der Frist
+                                       rechnet, abbrechen                 */
+#define SPLIT_STAT          4       /* DS:DX = struct fapi_splitstat, 0 =
+                                       zweiter Prozess ist da             */
+#define SPLIT_CLOSE         5       /* GUI: doch nicht (W16PROC fehlt)    */
+struct fapi_split {
+    unsigned short ip, cs;              /* dorthin, wenn ein Programm laenger
+                                           rechnet, mit SS:SP aus save    */
+    void __far *save;                   /* SS, SP der Hauptschleife       */
+    void __far *late;                   /* Wort: 1 = Frist um, 2 = zweiter
+                                           Prozess beendet                */
+    void __far *cur;                    /* Wort: laufende Task der GUI, unter
+                                           0 = Hauptschleife (wartet ohne
+                                           Frist)                         */
+    unsigned short fill;                /* 64-KB-Segment voller CDh       */
+    unsigned short own;                 /* erster LDT-Platz der Programme */
+    unsigned short ncs;                 /* ein Codeselektor der GUI       */
+    unsigned char  local[32];           /* Codesegmente der GUI (Bit je LDT-
+                                           Platz), die auch dort laufen   */
+};
+struct fapi_splitstat {
+    unsigned long calls, rets;          /* Wechsel zur GUI, zum Programm  */
+    unsigned long lazy, faults, late;   /* Deskriptoren uebertragen; INT n,
+                                           #NP, Fehler; Fristen           */
+    unsigned short ldt;                 /* LDT-Eintraege dort             */
+    short w;                            /* Prozess, -1 keiner             */
+};
 struct fapi_xcpt_info {
     unsigned short vec, err;            /* Ausnahme, Fehlercode           */
     unsigned short ip, cs, flags, sp, ss, ds, es;   /* beim Fehler        */
@@ -1096,6 +1133,8 @@ struct fapi_ecc {                   /* Neues nur hinten                   */
 #define DDIC_SYNC       0x0200      /* DDI_SYNC: arbeitet ohne Warten      */
 #define DDIC_LIST       0x0400      /* DDI_LIST                           */
 #define DDIC_MAP        0x0800      /* DDI_MAP: es gibt ein Modul fuer Ring 3 */
+#define DDIC_ROP        0x1000      /* DDI_LIST: Verknuepfung in fl, DDIL_COPY
+                                       (6.9, vorlaeufig)                  */
 #define DDIB_8          0x0001      /* Farbtiefen (ddi_info.bpps)         */
 #define DDIB_15         0x0002
 #define DDIB_16         0x0004
@@ -1153,11 +1192,19 @@ struct ddi_rows {
    fl wie bei Flaechen, dazu DDLF_*. Je Schritt ein Punkt in der
    Hauptrichtung, e += ai; e > 0: auch einer in der Nebenrichtung, e -= ad.
    ad/ai = doppelte Strecke in Haupt-/Nebenrichtung, 0 < ai <= ad <= 32766,
-   -ad < e <= 0. So bestimmt der Aufrufer Beschnitt und Gleichstand */
+   -ad < e <= 0. So bestimmt der Aufrufer Beschnitt und Gleichstand.
+   Mit DDIC_ROP: fl Bit 4-7 = Verknuepfung von Farbe bzw. Bild S mit dem
+   alten Punkt D (DDL_ROP), Ergebnis = Bit (S << 1 | D) der Zahl, wie die
+   unteren vier Bit einer Windows-Rasteroperation: 8 UND, Eh ODER, 6 XOR,
+   2 nicht S UND D ...; 0 = wie bisher (setzen bzw. fl Bit 0). Durchsichtige
+   Punkte bleiben auch dann stehen. Und art 5 = Kopie im Bild, der Reihe
+   nach mit den anderen, Quelle und Ziel duerfen sich ueberlappen */
 #define DDIL_FILL       1
 #define DDIL_MONO       2
 #define DDIL_COLOR      3
 #define DDIL_LINE       4
+#define DDIL_COPY       5
+#define DDL_ROP(r)      ((r) << 4)
 #define DDLF_YMAJ       2           /* Hauptrichtung y                    */
 #define DDLF_LEFT       4
 #define DDLF_UP         8
@@ -1185,6 +1232,10 @@ struct ddi_lline {
     short          e;
     unsigned short ai, ad;
     unsigned long  c;
+};
+struct ddi_lcopy {
+    unsigned char  art, fl;
+    unsigned short sx, sy, dx, dy, w, h;
 };
 /* DDI_MAP: der Treiber fuellt alles, das Modul bekommt es weitergereicht */
 struct ddi_map {

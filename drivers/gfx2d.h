@@ -13,10 +13,11 @@
  *   g2_flush(d)         haengenden Auftrag loswerden (dessen Bilddaten nicht
  *                       mehr kommen)
  *   g2_begin(d)         Ausgangszustand, vor dem ersten Auftrag
- *   g2_rect(d, x, y, w, h, c, xor), g2_blit(d, sx, sy, dx, dy, w, h)
- *   g2_line(d, l, c, xor)  schraege Linie, 0 = kann die Karte so nicht (dann
+ *   g2_rect(d, x, y, w, h, c, rop), g2_blit(d, sx, sy, dx, dy, w, h, rop)
+ *                       rop = Verknuepfung wie in DDL_ROP, G2_COPY = setzen
+ *   g2_line(d, l, c, rop)  schraege Linie, 0 = kann die Karte so nicht (dann
  *                       zeichnet g2_runs sie aus Rechtecken)
- *   g2_mono(d, m, s, st, w, h), g2_image(d, m, s, st)
+ *   g2_mono(d, m, s, st, w, h, rop), g2_image(d, m, s, st, rop)
  *                       Bitmap samt Daten ab s, st Byte je Zeile
  *   g2_dup(d, x, y, w)  Zeile y bekommt den Inhalt der Zeile darueber
  * Angaben sind dann geprueft: ganz im Bild und nicht leer.
@@ -42,6 +43,13 @@ struct g2d {
 #define G2_OK       0
 #define G2_CMD      1                   /* falsche Angabe                 */
 #define G2_IO       2                   /* Einheit haengt                 */
+#define G2_COPY     0x0C                /* Verknuepfungen                 */
+#define G2_XOR      0x06
+/* aus fl; b = 1: Bit 0 heisst XOR (Flaechen, Linien) */
+static uint8_t g2_rop(uint8_t fl, uint8_t b)
+{
+    return fl >> 4 ? fl >> 4 : fl & b ? G2_XOR : G2_COPY;
+}
 
 static int g2_late(struct g2d *d, uint16_t n);
 static int g2_busy(struct g2d *d);
@@ -49,14 +57,14 @@ static uint16_t g2_free(struct g2d *d);
 static void g2_flush(struct g2d *d);
 static void g2_begin(struct g2d *d);
 static void g2_rect(struct g2d *d, uint16_t x, uint16_t y, uint16_t w, uint16_t h,
-                    uint32_t c, uint8_t xor);
+                    uint32_t c, uint8_t rop);
 static void g2_blit(struct g2d *d, uint16_t sx, uint16_t sy, uint16_t dx, uint16_t dy,
-                    uint16_t w, uint16_t h);
-static int g2_line(struct g2d *d, const struct hw_line HWPTR l, uint32_t c, uint8_t xor);
+                    uint16_t w, uint16_t h, uint8_t rop);
+static int g2_line(struct g2d *d, const struct hw_line HWPTR l, uint32_t c, uint8_t rop);
 static void g2_mono(struct g2d *d, const struct ddi_lmono HWPTR m, const uint8_t HWPTR s,
-                    uint16_t st, uint16_t w, uint16_t h);
+                    uint16_t st, uint16_t w, uint16_t h, uint8_t rop);
 static void g2_image(struct g2d *d, const struct ddi_lcolor HWPTR m, const uint8_t HWPTR s,
-                     uint16_t st);
+                     uint16_t st, uint8_t rop);
 static void g2_dup(struct g2d *d, uint16_t x, uint16_t y, uint16_t w);
 
 /* warten, bis die Einheit frei ist -> 0, 1 = haengt */
@@ -128,7 +136,7 @@ static int g2_lchk(struct g2d *d, const struct ddi_lline HWPTR f)
     return line_in(&d->ln, d->k.w, d->k.h);
 }
 /* Linie d->ln aus waagerechten bzw. senkrechten Stuecken */
-static void g2_runs(struct g2d *d, uint32_t c, uint8_t xor)
+static void g2_runs(struct g2d *d, uint32_t c, uint8_t rop)
 {
     uint16_t x = d->ln.x, y = d->ln.y, n = d->ln.n, ai = d->ln.ai, ad = d->ln.ad, k;
     int16_t e = d->ln.e;
@@ -140,10 +148,10 @@ static void g2_runs(struct g2d *d, uint32_t c, uint8_t xor)
             e += ai;
         } while (--n && e <= 0);
         if (fl & DDLF_YMAJ) {
-            g2_rect(d, x, fl & DDLF_UP ? y - k + 1 : y, 1, k, c, xor);
+            g2_rect(d, x, fl & DDLF_UP ? y - k + 1 : y, 1, k, c, rop);
             y = fl & DDLF_UP ? y - k : y + k;
         } else {
-            g2_rect(d, fl & DDLF_LEFT ? x - k + 1 : x, y, k, 1, c, xor);
+            g2_rect(d, fl & DDLF_LEFT ? x - k + 1 : x, y, k, 1, c, rop);
             x = fl & DDLF_LEFT ? x - k : x + k;
         }
         if (e > 0) {
@@ -166,14 +174,14 @@ static uint8_t g2_list(struct g2d *d, const uint8_t HWPTR u, uint16_t n, uint8_t
             const struct ddi_lfill HWPTR f = (const struct ddi_lfill HWPTR)(u + o);
             if (!g2_in(d, f->x, f->y, f->w, f->h))
                 break;
-            g2_rect(d, f->x, f->y, f->w, f->h, f->c, f->fl);
+            g2_rect(d, f->x, f->y, f->w, f->h, f->c, g2_rop(f->fl, 1));
             o += sizeof(struct ddi_lfill);
         } else if (u[o] == DDIL_LINE && n - o >= sizeof(struct ddi_lline)) {
             const struct ddi_lline HWPTR f = (const struct ddi_lline HWPTR)(u + o);
             if (!g2_lchk(d, f))
                 break;
-            if (!g2_line(d, &d->ln, f->c, f->fl & 1))
-                g2_runs(d, f->c, f->fl & 1);
+            if (!g2_line(d, &d->ln, f->c, g2_rop(f->fl & 0xF1, 1)))
+                g2_runs(d, f->c, g2_rop(f->fl & 0xF1, 1));
             o += sizeof(struct ddi_lline);
         } else if (u[o] == DDIL_MONO && n - o >= sizeof(struct ddi_lmono)) {
             const struct ddi_lmono HWPTR m = (const struct ddi_lmono HWPTR)(u + o);
@@ -185,7 +193,8 @@ static uint8_t g2_list(struct g2d *d, const uint8_t HWPTR u, uint16_t n, uint8_t
             l = hw_mul16(st, m->h);
             if (l > (uint16_t)(n - o))
                 break;
-            g2_mono(d, m, u + o + (m->cy0 - m->y) * st, st, m->cx1 - m->cx0, m->cy1 - m->cy0);
+            g2_mono(d, m, u + o + (m->cy0 - m->y) * st, st, m->cx1 - m->cx0, m->cy1 - m->cy0,
+                    g2_rop(m->fl, 0));
             o += (uint16_t)l;
         } else if (u[o] == DDIL_COLOR && n - o >= sizeof(struct ddi_lcolor)) {
             const struct ddi_lcolor HWPTR m = (const struct ddi_lcolor HWPTR)(u + o);
@@ -196,8 +205,14 @@ static uint8_t g2_list(struct g2d *d, const uint8_t HWPTR u, uint16_t n, uint8_t
             l = hw_mul16(st, m->h);
             if (l > (uint16_t)(n - o))
                 break;
-            g2_image(d, m, u + o, st);
+            g2_image(d, m, u + o, st, g2_rop(m->fl, 0));
             o += (uint16_t)l;
+        } else if (u[o] == DDIL_COPY && n - o >= sizeof(struct ddi_lcopy)) {
+            const struct ddi_lcopy HWPTR c = (const struct ddi_lcopy HWPTR)(u + o);
+            if (!g2_in(d, c->sx, c->sy, c->w, c->h) || !g2_in(d, c->dx, c->dy, c->w, c->h))
+                break;
+            g2_blit(d, c->sx, c->sy, c->dx, c->dy, c->w, c->h, g2_rop(c->fl, 0));
+            o += sizeof(struct ddi_lcopy);
         } else
             break;
     }
@@ -210,7 +225,7 @@ static uint8_t g2_fill(struct g2d *d, const struct ddi_fill HWPTR f)
     if (!g2_in(d, f->x, f->y, f->w, f->h))
         return G2_CMD;
     g2_start(d);
-    g2_rect(d, f->x, f->y, f->w, f->h, f->c, 0);
+    g2_rect(d, f->x, f->y, f->w, f->h, f->c, G2_COPY);
     return g2_done(d);
 }
 
@@ -219,7 +234,7 @@ static uint8_t g2_copy(struct g2d *d, const struct ddi_copy HWPTR c)
     if (!g2_in(d, c->sx, c->sy, c->w, c->h) || !g2_in(d, c->dx, c->dy, c->w, c->h))
         return G2_CMD;
     g2_start(d);
-    g2_blit(d, c->sx, c->sy, c->dx, c->dy, c->w, c->h);
+    g2_blit(d, c->sx, c->sy, c->dx, c->dy, c->w, c->h, G2_COPY);
     return g2_done(d);
 }
 

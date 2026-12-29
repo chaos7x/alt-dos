@@ -10,6 +10,10 @@ Sollwerte. Brauchbar vom frühen Wine sind die Exportlisten
 
 Dieses Dokument plant die Testreihe (freigegeben 11.12.2026).
 
+`XW_TEST.EXE` (`gui/demo/xw_test.c`, 29.12.2026) gehört nicht zur Reihe:
+es misst und prüft den Übergang zu getrennten Win16-Programmen
+(`docs/ZWEI-PROZESSE.md`).
+
 ## Was es schon gibt
 
 - `\DEMO\W16TEST.EXE` (`gui/demo/w16test.c`, ~1.300 Zeilen): Funktions-

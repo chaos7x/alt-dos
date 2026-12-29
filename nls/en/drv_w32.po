@@ -13,11 +13,6 @@ msgstr "  W32.SYS: no room to map the registers\n"
 msgid "ET4000/W32-Reihe"
 msgstr "ET4000/W32 type"
 
-msgid "  Tseng "
-msgstr "  Tseng "
-
 msgid "), Beschleuniger für die Oberfläche\n"
 msgstr "), accelerator for the GUI\n"
 
-msgid "Tseng ET4000/W32"
-msgstr "Tseng ET4000/W32"

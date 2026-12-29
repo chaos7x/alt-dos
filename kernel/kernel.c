@@ -611,6 +611,8 @@ pg_t __far kf_mem_get(unsigned n);
    scheitert danach fuer jeden Task (Druckmodul: kein Drucker). Vergeben
    werden sie nur, wenn die LDT nicht mehr wachsen kann. */
 #define LDT_NONE 0xFFFFu
+void __far x_touch(int t, unsigned i);          /* w16proc.c              */
+void __far x_end(int t);
 static unsigned ldt_free(int t)
 {
     unsigned idx = TLDTLO(t), n, top = nldt > 512 ? 512 : nldt;
@@ -688,6 +690,7 @@ void ldt_drop(int t, unsigned sel)
         return;
     LDT(t, idx)->access = 0;
     LDT(t, idx)->rsv = 0;
+    x_touch(t, idx);
     if (idx < TLDTLO(t))
         TLDTLO(t) = idx;
 }
@@ -1782,6 +1785,7 @@ static void task_end(int t)
             park_owner[i] = 0;
             task_end(i);
         }
+    x_end(t);                               /* Win16-Prozess (w16proc.c)  */
     fpu_task_end(t);
     aud_task_end(t);
     if (task[t].v86) {                      /* DOS-Box: Speicher, CR3   */
@@ -1881,8 +1885,8 @@ static void proc_quit(int p)
    (start.asm exc7, mit MP auch WAIT). fpu_owner: wessen Zustand gerade
    im 287 steht. */
 #define FPU_STATE 94                    /* FNSAVE im 16-Bit-Format        */
-static int fpu_owner = -1;
-static unsigned char fpu_used[NTASK];   /* Task t hat einen Zustand       */
+int fpu_owner = -1;
+unsigned char fpu_used[NTASK];   /* Task t hat einen Zustand       */
 
 /* x87-Emulator (6.6, EMU387.SYS, DH_FPUEMU, docs/OPTIMIERUNG.md D3):
    ohne 387 steht MSW.EM, jeder ESC-Befehl kommt als #NM; exc7 ruft dann
@@ -1890,89 +1894,33 @@ static unsigned char fpu_used[NTASK];   /* Task t hat einen Zustand       */
    in TD_FPU, der Treiber haelt den des letzten Tasks bei sich. */
 static void kseg_give(int k);
 static int drv_of(unsigned dsel);
-static void pic_update(void);
 extern void drv_call(unsigned code_sel, unsigned data_sel, unsigned entry,
                      unsigned req_off);
-static unsigned short emu_ent, emu_drv; /* Einsprung, Treiber + 1        */
-static unsigned char emu_nobox;         /* /NB: Boxen ueberspringen ESC  */
+unsigned short emu_ent, emu_drv; /* Einsprung, Treiber + 1        */
+unsigned char emu_nobox;         /* /NB: Boxen ueberspringen ESC  */
 
-static unsigned emu_reg(unsigned dsel, unsigned ent, unsigned fl)
-{
-    int d = drv_of(dsel), t;
-    if (d < 0 || emu_ent)
-        return 2;
-    if (fpu_ok) {                       /* mit 387 nur auf Wunsch (/F)    */
-        if (!(fl & EMU_FORCE))
-            return 1;
-        if (fpu_owner >= 0)
-            fpu_reset();
-        fpu_owner = -1;
-        for (t = 0; t < NTASK; t++)
-            fpu_used[t] = 0;
-        fpu_ok = 0;
-        pic_mask |= 1u << 13;
-        pic_update();
-        __asm {
-            smsw ax
-            and al, 0F5h                /* MP und TS aus ...              */
-            or al, 4                    /* ... EM an                      */
-            lmsw ax
-        }
-    }
-    emu_nobox = (unsigned char)((fl & EMU_NOBOX) != 0);
-    emu_drv = (unsigned short)(d + 1);
-    emu_ent = ent;
-    return 0;
-}
+unsigned __far emu_reg(int d, unsigned ent, unsigned fl);        /* w16proc.c */
 
-int fpu_emu(unsigned short *fr)         /* aus exc7: gs fs es ds PUSHAD ... */
-{
-    struct emu_req q;
-    int d = emu_drv - 1, t = current;
-
-    q.flags = 0;
-    if (fr[25] & 2) {                   /* EFLAGS.VM (Bit 17): aus einer Box */
-        struct desc *g = &gdt[RWIN_IDX(t)];
-        q.flags = EMR_VM;
-        g->limit = 0xFFEF;              /* linear 0 bis 10FFEFh           */
-        g->base_lo = 0;
-        g->base_hi = 0;
-        g->access = ACC_KDATA;
-        g->rsv = 0x0001;                /* Grenze Bits 16-19, Byte gross */
-        q.vsel = RWIN_SEL(t);
-    } else if (!(fr[22] & 3))
-        return 1;                       /* Kernel: nie                    */
-    if (!fpu_used[t]) {
-        fpu_used[t] = 1;
-        q.flags |= EMR_NEW;
-    }
-    q.task = t;
-    q.status = 1;
-    q.regs_off = (unsigned)fr;
-    q.regs_sel = KDATA;
-    q.st_off = TD_FPU;
-    q.st_sel = TD_SEL(t);
-    drv_call(DRVC_SEL(d), DRVD_SEL(d), emu_ent, (unsigned)&q);
-    return q.status;
-}
-
+int __far x_fpu(int t);                 /* w16proc.c: GUI und Win16-Prozess
+                                           sind fuer den 387 einer         */
 int fpu_nm(void)                        /* aus exc7, TS ist schon geloescht */
 {
+    int t = current;
     if (!fpu_ok || current < 0)         /* kein 387: Emulator (2) oder   */
         return emu_ent && current >= 0 &&   /* Programm abbrechen (1)    */
                !(emu_nobox && ISBOX(current)) ? 2 : 1;
-    if (fpu_owner == current)
+    if (fpu_owner == (t = x_fpu(t)))
         return 0;
     if (fpu_owner >= 0)
         fpu_save(TD_SEL(fpu_owner), TD_FPU);
-    if (fpu_used[current])
-        fpu_restore(TD_SEL(current), TD_FPU);
+    if (fpu_used[t])
+        fpu_restore(TD_SEL(t), TD_FPU);
     else {
         fpu_reset();                    /* frischer 287 (FNINIT) ...      */
         __asm { clts }                  /* ... TS wieder weg: wir sind es */
-        fpu_used[current] = 1;
+        fpu_used[t] = 1;
     }
-    fpu_owner = current;
+    fpu_owner = t;
     return 0;
 }
 
@@ -2030,6 +1978,10 @@ static void switch_to(int t)
     task_jump(TSS_SEL(t));          /* Hardware-Taskwechsel ueber das TSS */
 }
 
+void __far kf_switch_to(int t) { switch_to(t); }        /* w16proc.c     */
+static void sched(int keep);
+void __far kf_xsched(void) { sched(0); }
+
 /* Strg+C: aktives Programm der Vordergrund-Sitzung beenden. Der Inhaber
    der ersten Sitzung (die Shell aus PROTSHELL=) ist geschuetzt. */
 int klock;
@@ -2085,7 +2037,7 @@ static void do_break(int s)              /* Sitzung                    */
    System nicht lahm. Wer rechnet, ohne die FAPI zu rufen, haelt es weiter
    an (praeemptiv erst ab DOS 6.0). */
 #define SLICE 5                         /* 50 ms                         */
-static unsigned long slice_start;
+unsigned long slice_start;
 void __far mem_detail(struct fapi_meminfo __far *p);      /* k2misc.c (MEM) */
 void __far proc_mem(int t, struct fapi_proc3 __far *q);
 void __far sig_frame(int t, int save);
@@ -2114,6 +2066,7 @@ volatile unsigned char resched_req;  /* ... beim naechsten FAPI-Ende wechseln */
    Threads: 8 Dateien in 2 Minuten). Wie bei OS/2 und Linux: wer auf E/A
    gewartet hat, darf zuerst. */
 static volatile signed char run_pref = -1;
+extern signed char x_w;                 /* w16proc.c                      */
 
 static void sched(int keep);
 
@@ -2510,7 +2463,8 @@ static void sched_in(int keep)
            sonst reihum (reihum allein reicht nicht: jeder kurz geweckte
            Thread verschob den Anfang, eine rechnende DOS-Box kam so immer
            wieder vor ihrem Nachbarn dran). Wer 3 s bereit war, ohne
-           dranzukommen, geht einmal vor (wie MAXWAIT bei OS/2) */
+           dranzukommen, geht einmal vor (wie MAXWAIT bei OS/2); der
+           Prozess der Win16-Programme (w16proc.c) schon nach 80 ms */
         b = -1;
         bp = 0;
         bs = 0;
@@ -2538,7 +2492,7 @@ static void sched_in(int keep)
                 continue;               /* wartet auf die Kernelsperre   */
             if (lock_wait(t))
                 continue;               /* ... auf Laufwerk/Treiber      */
-            p = now - tk->seen >= 300 ? 0x200 : (unsigned)tk->prty << 1 | (t == run_pref);
+            p = now - tk->seen >= (t == x_w ? 8 : 300) ? 0x200 : (unsigned)tk->prty << 1 | (t == run_pref);
             if (p > bp || b < 0 || (p == bp && tk->seen < bs)) {
                 b = t;
                 bp = p;
@@ -3691,7 +3645,9 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
         return seg_alloc(current, a1);
 
     case FAPI_FREESEG:
-        return seg_free(current, a1);
+        a2 = seg_free(current, a1);
+        x_touch(PR(current), a1 >> 3);
+        return a2;
 
     case FAPI_EXECPGM:
         if (user_str(usel, a1, buf, sizeof(buf)))
@@ -6543,6 +6499,8 @@ unsigned devhlp_dispatch(unsigned fn, unsigned dsel, unsigned bx, unsigned cx)
         return bx || gfx_isfg(task[current].session) ? task[current].session + 1 : 0;
     case DH_GFXMAP:                     /* 6.9: Register fuer Ring 3      */
         return gfx_map(bx, cx);
+    case DH_GFXLIN:                     /* 6.9: linearer Bildspeicher     */
+        return vesa_linreg(devhlp_dx, cx, bx);
     case DH_GFXREG:                     /* 6.6: Grafiktreiber (apm.c)     */
         gfx_drv = bx ? (signed char)drv_of(dsel) : -1;
         return 0;
@@ -6552,7 +6510,9 @@ unsigned devhlp_dispatch(unsigned fn, unsigned dsel, unsigned bx, unsigned cx)
     case DH_TZ:                         /* 6.6: TZ des Aufrufers (modfs) */
         return mod_tz(ENVP(current), dsel, bx, cx);
     case DH_FPUEMU:                     /* 6.6: x87-Emulator             */
-        return emu_reg(dsel, bx, cx);
+        bx = emu_reg(drv_of(dsel), bx, cx);
+        pic_update();
+        return bx;
     case DH_GFXMODE:                    /* 6.6: Zusatzmodi (vesa.c)      */
         return vesa_xmodes(dsel, bx, cx);
     case DH_BLKSYNC:                    /* 6.6: Schranke fuers Journal,  */
@@ -7407,6 +7367,7 @@ static int fd_ok;
 
 
 void __far list_drives(int fdok, int bs);    /* k2misc.c */
+void __far vol_order(void);
 const char * __far kf_drv_name(int d) { return drv_name(d); }
 
 static unsigned pn_n;                    /* Laenge des Absturzprotokolls */
@@ -8284,6 +8245,7 @@ static void config_sys(void)
     }
     cfg_release();
     mount_mods();                       /* 6.6: Partitionen fuer IFS-Module */
+    vol_order();                        /* ... in Plattenreihenfolge     */
     cd_drives();
 }
 

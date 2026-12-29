@@ -53,8 +53,10 @@ bleibt. Die Schnittstellen selbst beschreibt `docs/DDI.md`.
 | IDE-Platten und CD-Laufwerke (ATA, ATAPI, Busmaster) | `chip/ata.h` | 6.9 (`IDE.SYS`), 7.x (`ide.c`, `idepci.c`); 5.x behält ihren Treiber | 29.12.2026: QEMU (DMA, PIO, ohne IRQ, 200-GB-Platte, gestörte Platte), 86Box 386DX/40 (CHS, RLL-Platte am WD1003), P3B-F (UDMA 2, Promise Ultra133, CMD 649), 7.x P3B-F und 486SP3C |
 | Matrox Millennium, II, Mystique (28.12.2026) | `chip/mga.h` | 6.x (Ring 0 `MGA.SYS`, Ring 3 `MGA.GDR`), 7.x (`kernel7/display/cards.c`, Ring 3) | 86Box P3B-F (alle drei), in der 7.x auch 486SP3C (Millennium), `docs/DDI.md` „Zweiteilige Grafiktreiber“ |
 | S3 ViRGE, DX, VX, GX2, Trio3D/2X (29.12.2026) | `chip/s3v.h` | 6.x (`S3VIRGE.SYS`, `S3V.GDR`), 7.x | 86Box P3B-F, ebenda „Die übrigen Karten“ |
+| S3 801/805, 928, Vision864–968, Trio32/64/64V+/64V2 (29.12.2026) | `chip/s3t.h` | 6.x (`S3.SYS`, `S3.GDR`; übernimmt den Modus des BIOS), 7.x (stellt ihn bei Trio selbst ein) | 86Box P3B-F, 386DX/40 (ISA), 486DX2 (VLB) |
 | Cirrus GD5426 bis GD5480 (29.12.2026) | `chip/cl.h` | 6.x (`CIRRUS.SYS`, `CL.GDR`), 7.x (PCI ab GD5430) | 86Box P3B-F |
 | ATI Mach64 GX bis Rage XL (29.12.2026) | `chip/m64.h` | 6.x (`MACH64.SYS`, `M64.GDR`) | 86Box P3B-F |
+| VMware SVGA II (29.12.2026) | `chip/vmsvga.h` | 6.x (`VMSVGA.SYS`) | QEMU `-vga vmware`; VMware selbst nicht |
 | Tseng ET4000/W32, W32i, W32p (29.12.2026) | `chip/w32.h` | 6.x (`W32.SYS`, `W32.GDR`) | 86Box P3B-F, 386DX/40 |
 | S3 Trio32, Trio64, V+, V2 (28.12.2026) | `chip/s3t.h` | 7.x | 86Box |
 
@@ -64,6 +66,12 @@ Schräge Linien (29.12.2026): `chip/line.h` beschreibt die Linie für alle
 Kerne (`struct hw_line`), dazu je Karte `mga_bres`, `s3v_bres`, `m64_bres`,
 `w32_bres`; 0 = die Karte kann diese Linie nicht punktgenau, der Aufrufer
 zeichnet sie anders (`docs/DDI.md` „Schräge Linien“).
+
+Verknüpfungen (29.12.2026): jeder Kern kennt die 16 Verknüpfungen aus Quelle
+und Bild (`MG_MIX`, `SC_ROPS`/`SC_ROPP`, `W32_ROPS`/`W32_ROPP`, `M64_MIX`,
+`cl_rops`), Nummer = unteres Halbbyte der Rasteroperation von Windows
+(`docs/DDI.md` „Verknüpfungen auf der Karte“). Nur Zusätze: wer sie nicht
+setzt, bekommt wie bisher Kopieren.
 
 Prüfung der Netzkarten: DHCP, PING, 3 MB laden, dann 3 MB senden und
 zugleich 2 MB laden, MD5 aller Dateien gleich; bei RTL8139 und NE2000

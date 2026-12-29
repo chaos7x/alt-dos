@@ -196,7 +196,7 @@ Welche nachgebildeten Maschinen genau getestet werden, steht in
 | 6.6 / 6.6.1 / 6.6.2 | 386 | fertig: schnellere Oberfläche, HPFS, USB, mehr Windows-Programme |
 | 6.7 / 6.7.1 | 386 | fertig: Deutsch und Englisch, Festplatten- und Geräte-Manager, USB-Tastatur, -Maus und serielle USB-Adapter, Textprogramme für OS/2 1.x, mehr Zubehör |
 | **6.8 / 6.8.1** | 386 | **fertig, aktuelle Version**: erste 32-Bit-Windows-Programme wie FreeCell, WinImage und WinZip; neues Zubehör (Schreibprogramm, Terminal, Kalender …); eine Hilfe zu jedem Programm der Oberfläche (F1); Mausrad und rechte Maustaste |
-| 6.9 | 386 | in Arbeit: Treiber, die mit Fehlern echter Platten, Kabel und Karten besser umgehen; SSH-Server; Anmeldung per SSH mit Schlüsseldatei; Disketten und Platten blockweise kopieren (DD), Netzverkehr ansehen (TCPDUMP); neu eingebaute PCI-Karten beim Start erkennen und den Treiber anbieten |
+| 6.9 | 386 | in Arbeit: Treiber, die mit Fehlern echter Platten, Kabel und Karten besser umgehen; SSH-Server; Anmeldung per SSH mit Schlüsseldatei; Disketten und Platten blockweise kopieren (DD), Netzverkehr ansehen (TCPDUMP); kurze Nachrichten an andere Rechner im Netz, auch an WinPopup von Windows für Workgroups; neu eingebaute PCI-Karten beim Start erkennen und den Treiber anbieten |
 | 7.0 | 486 und neuer | geplant: 32 Bit |
 
 Was in welcher Version dazukam, steht in

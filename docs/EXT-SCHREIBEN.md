@@ -506,6 +506,16 @@ Cluster umgezogen, ohne Neustart gleich als ext da), lange Namen aus
 33-MB-Platte -> Abbruch, FAT-Bereich und Dateien unverändert. Jeweils
 `e2fsck -fn` sauber und Inhalte mit `debugfs rdump` gleich.
 
+### HPFS ↔ ext2/ext3 über FAT (6.9, 29.12.2026)
+
+Einen direkten Weg gibt es nicht. CONVERT nennt statt der früheren
+Meldung „Nur FAT- und FAT32-Laufwerke …“ die beiden Befehle: über FAT32,
+bis 532.480 Sektoren (260 MB) über FAT16, denn dort nimmt FAT32 Cluster
+zu 512 Byte, und die lehnt UEXTCV ab. Als Startlaufwerk in QEMU geprüft:
+1 GB HPFS -> FAT32 -> ext3 -> FAT32 -> HPFS und 63 MB HPFS -> FAT16 ->
+ext3 -> FAT16 -> HPFS, jeweils danach davon gestartet, Inhalte nach ext3 gleich,
+`e2fsck -fn` bzw. `hpfsck.py` sauber.
+
 ### Rückweg ext2/ext3 → FAT (17.12.2026)
 
 `CONVERT X: /FS:FAT16` bzw. `/FS:FAT32 [/NOEA]` auf einem ext-Laufwerk

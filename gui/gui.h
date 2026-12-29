@@ -185,6 +185,20 @@ extern WORD w32_nthr;           /* Threads aller Programme                */
 #define PROG(t) (wt_main[t] ? wt_main[t] - 1 : (t))
 int  own_task(void);            /* Platz des laufenden Programms oder -1  */
 void task_leave(int t);         /* laufende Task fuer immer verlassen     */
+/* split.c: Win16-Programme in eigenem Prozess (6.9) */
+extern WORD mainsave[2];
+extern int  xw_task;            /* Platz + 1 des Programms, das seit der  */
+extern WORD xw_late;            /* Frist rechnet; Kernel: 1 Frist, 2 weg  */
+void xw_own(void);
+BYTE xw_want(LPCSTR path);
+WORD xw_dx(void);
+int  xw_ingui(int t);
+WORD xw_todata(WORD sel);
+extern BYTE __far xw_ld;
+void xw_after(int t);
+void xw_abort(void);
+void xw_log(void);
+void __far __cdecl xw_go(WORD FAR *save);
 void task_yield_to_main(void);  /* aus einem Task zur Hauptschleife   */
 void task_run(int t);           /* aus der Hauptschleife in Task t    */
 void sent_reply(int t, WORD d, DWORD r);  /* Antwort auf Gesendetes */
@@ -281,6 +295,7 @@ struct w16mod {
     BYTE  ole;                  /* importiert OLE 2 (GetModuleHandle)   */
     WORD  expver;               /* verlangte Windows-Version (NE 3Eh)   */
     BYTE  nolib;                /* LibEntry steht noch aus (task_libs)  */
+    BYTE  ingui;                /* Code laeuft in der GUI (split.c)      */
 };
 extern struct w16mod FAR *wm;   /* NMOD Plaetze in eigenem Segment */
 int   w16_init(void);

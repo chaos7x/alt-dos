@@ -25,6 +25,7 @@
 #define NBWCLI_H
 #include "fapi_abi.h"
 #include "nbw.h"
+#include "nbmail.h"
 
 /* liefert der Einbinder (oben) */
 static unsigned nbw_semop(unsigned fn, unsigned long sem);
@@ -44,7 +45,8 @@ struct nbwp {                           /* Platz aus Sicht dieses Prozesses */
     unsigned char __far *ncb;           /* NCB im Programm (0: verwaist)  */
     unsigned long  buf, buf2;           /* Puffer im Programm             */
     unsigned       l1;                  /* Laenge des ersten Puffers      */
-    unsigned char  dir, cmd;            /* dir 1 hin, 2 zurueck           */
+    unsigned char  dir, two;            /* dir 1 hin, 2 zurueck; zweiter
+                                           Puffer (CHAIN SEND, Mailslots) */
     int            task;                /* GUI: Win16-Task                */
 };
 
@@ -107,9 +109,11 @@ static unsigned nbw_cli_open(unsigned pid)
 }
 #endif
 
-static unsigned char nbw_dir(unsigned char c)
+static unsigned char nbw_dir(unsigned char __far *a)
 {
-    switch (c) {
+    switch (a[0] & 0x7F) {
+    case NBM_CMD:                       /* Mailslots, Nachrichten         */
+        return a[3] == NBM_READ || a[3] == NBM_PEEK || a[3] == NBM_NAMES ? 2 : 1;
     case 0x14: case 0x17: case 0x20: case 0x22: case 0x71: case 0x72:
         return 1;                       /* SEND, CHAIN SEND, Datagramme   */
     case 0x15: case 0x16: case 0x21: case 0x23: case 0x33: case 0x34: case 0x78:
@@ -161,12 +165,12 @@ static unsigned char nbw_submit(unsigned cli, unsigned char __far *a, unsigned _
     sl->al = 0;
     nbw_cpy(sl->ncb, a, 64);
     p->ncb = a;
-    p->cmd = cmd;
-    p->dir = nbw_dir(cmd);
+    p->dir = nbw_dir(a);
+    p->two = cmd == 0x17 || cmd == 0x72 || (cmd == NBM_CMD && p->dir == 1);
     p->buf = *(unsigned long __far *)(a + NBWC_BUF);
     if (p->dir)
         len = *(unsigned __far *)(a + NBWC_LEN);
-    if (cmd == 0x17 || cmd == 0x72) {   /* zweiter Puffer: Laenge, Adresse */
+    if (p->two) {                       /* zweiter Puffer: Laenge, Adresse */
         l2 = *(unsigned __far *)(a + NBWC_CALL);
         p->buf2 = *(unsigned long __far *)(a + NBWC_CALL + 2);
     }
@@ -230,7 +234,7 @@ static unsigned char nbw_fin(unsigned i, unsigned char __far * __far *ncb)
         }
         nbw_cpy(a, sl->ncb, 64);
         *(unsigned long __far *)(a + NBWC_BUF) = p->buf;
-        if (p->cmd == 0x17 || p->cmd == 0x72)
+        if (p->two)
             *(unsigned long __far *)(a + NBWC_CALL + 2) = p->buf2;
     }
     p->ncb = 0;

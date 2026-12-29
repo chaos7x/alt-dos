@@ -51,6 +51,7 @@ static unsigned long fb_ph;             /* Bildspeicher                   */
 static unsigned char ready;             /* DDI_SETUP angenommen           */
 static unsigned char ring3;             /* das Modul zeichnet (DDI_MAP)   */
 static char line[100];
+static char dname[32] = "S3";        /* DRV_INFO: Name der Karte */
 static unsigned char iob[sizeof(struct ddi_cursor)];   /* Programm (Kopie) */
 
 static unsigned char c_and[128], c_xor[128];
@@ -293,7 +294,7 @@ static void ioctl(struct drv_ioc __far *q)
     switch (q->fn) {
     case DDI_INFO:                      /* Zeiger: vor SETUP "vielleicht" */
         ddi_info_put(q, dev, rev, DDIC_FILL | DDIC_COPY | DDIC_ROWS | DDIC_SYNC |
-                     (im && (!ready || g.k.w << (g.k.v.deep & 1) <= 2048) ? DDIC_LIST | DDIC_LINE | DDIC_MAP : 0) |
+                     (im && (!ready || g.k.w << (g.k.v.deep & 1) <= 2048) ? DDIC_LIST | DDIC_LINE | DDIC_ROP | DDIC_MAP : 0) |
                      (!ready || c_ok ? DDIC_CURSOR : 0),
                      DDIB_8 | DDIB_15 | DDIB_16 | DDIB_32, 0x5333, "S3VIRGE.SYS");
         return;
@@ -423,8 +424,8 @@ static void init(void)
     s3v_id(&g.k.v, dev);
     g.k.v.regs = MK_FP(mm, S3V_REGOFF);
     g.k.im = MK_FP(im, 0);
-    p = scat(line, "  S3 ");
-    p = scat(p, names[i]);
+    scat(scat(dname, "S3 "), names[i]);
+    p = scat(scat(line, "  "), dname);
     p = scat(p, " (PCI ");
     p = hex(p, loc >> 8, 2);
     p = scat(p, ":");
@@ -446,7 +447,7 @@ void strategy(void)
     switch (r->cmd) {
     case DRV_INFO:                      /* DDI, docs/DDI.md               */
         drv_info_put(r, DRVC_DISPLAY, DRVB_PCI, DRVF_IOCTL | DRVF_SUSPEND | DRVF_DEINIT,
-                     "S3 Trio3D/2X, ViRGE", 0, 0, 0xFF, g_loc);
+                     dname, 0, 0, 0xFF, g_loc);
         break;
     case DRV_INIT:
         devhlp_ptr = MK_FP(r->devhlp_sel, r->devhlp_off);

@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# drivers/s3.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "  S3.SYS: keine S3-Karte (801 bis Trio64V2) gefunden\n"
+msgstr "  S3.SYS: no S3 card (801 to Trio64V2) found\n"
+
+msgid "  S3.SYS: S3-Karte mit unbekanntem Chip ("
+msgstr "  S3.SYS: S3 card with an unknown chip ("
+
+msgid "), Bildspeicher bei "
+msgstr "), frame buffer at "
+
+msgid ", 2D-Einheit\n"
+msgstr ", 2D engine\n"

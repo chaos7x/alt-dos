@@ -138,7 +138,10 @@ void __far vesa_bank(unsigned n, int both);       /* vesa.c                     
      3CBh Bit 0/4 = Bankbit 4 fuer Schreiben/Lesen (bis 2 MB; so bildet
      86Box sie nach, vid_et4000w32.c - nur gelesen);
    - Cirrus GD54xx: Grafikregister 9 (Offset 0) = Stelle in Granulari-
-     taets-Schritten, wie es das BIOS bei 4F05h schreibt.
+     taets-Schritten, wie es das BIOS bei 4F05h schreibt;
+   - S3 (6.9, wo S3.SYS nicht linear schaltet: ISA, VL-Bus, ohne Treiber):
+     CR6A ab Vision864/964, davor CR35 Bits 0-3 und CR51 Bits 2-3, je
+     64 KB; Schluessel CR38/CR39.
    Erkennung erst lesend: Name im Video-BIOS (C000:0000-7FFF), dann der
    Schluessel der Karte und ein Register, das einen geschriebenen Wert
    behalten muss (alter Wert zurueck). */
@@ -146,7 +149,33 @@ void __far vesa_bank(unsigned n, int both);       /* vesa.c                     
 #define CHIP_NONE   1
 #define CHIP_ET4000 2
 #define CHIP_CIRRUS 3
+#define CHIP_S3     4                   /* CR35/CR51                      */
+#define CHIP_S3V    5                   /* CR6A                           */
 static unsigned char svga_chip, et_w32;
+
+/* S3: Schluessel, dann Register i; w = 1: v hineinschreiben. Was in CR38/39
+   und im Index stand, kommt zurueck -> alter Wert */
+static unsigned char s3_cr(unsigned i, int w, unsigned v)
+{
+    unsigned crt = (inb(0x3CC) & 1) ? 0x3D4 : 0x3B4;
+    unsigned char ix = inb(crt), a, b, r;
+    outb(crt, 0x38);
+    a = inb(crt + 1);
+    outb(crt + 1, 0x48);
+    outb(crt, 0x39);
+    b = inb(crt + 1);
+    outb(crt + 1, 0xA5);
+    outb(crt, i);
+    r = inb(crt + 1);
+    if (w)
+        outb(crt + 1, v);
+    outb(crt, 0x39);
+    outb(crt + 1, b);
+    outb(crt, 0x38);
+    outb(crt + 1, a);
+    outb(crt, ix);
+    return r;
+}
 
 static int rom_has(const char *w)
 {
@@ -192,6 +221,15 @@ static unsigned char chip_probe(void)
         outb(0x3C4, a);
         return b == 0x12 ? CHIP_CIRRUS : CHIP_NONE;
     }
+    if (rom_has("S3 ")) {                   /* CR30: Kennung, nur mit    */
+        a = s3_cr(0x30, 0, 0);              /* Schluessel                */
+        if ((a & 0xF0) == 0xC0 || (a & 0xF0) == 0xD0 || (a & 0xF0) == 0xE0) {
+            b = s3_cr(0x6A, 1, 0x05);
+            return s3_cr(0x6A, 1, b) == 0x05 ? CHIP_S3V : CHIP_NONE;
+        }
+        if ((a & 0xF0) == 0x90 || (a & 0xF0) == 0xA0 || (a & 0xF0) == 0xB0)
+            return CHIP_S3;
+    }
     return CHIP_NONE;
 }
 
@@ -223,6 +261,16 @@ static void hwbank(unsigned b)
         outb(0x3CE, 0x09);
         outb(0x3CF, (unsigned char)n);
         outb(0x3CE, gi);
+        vesa_cb = b;
+        return;
+    }
+    if (svga_chip >= CHIP_S3 && vp_gmul == 1 && b < 64) {
+        if (svga_chip == CHIP_S3V)
+            s3_cr(0x6A, 1, b);
+        else {
+            s3_cr(0x35, 1, (s3_cr(0x35, 0, 0) & 0xF0) | (b & 15));
+            s3_cr(0x51, 1, (s3_cr(0x51, 0, 0) & ~0x0C) | ((b >> 2) & 0x0C));
+        }
         vesa_cb = b;
         return;
     }
@@ -946,6 +994,16 @@ int __far gfx_textfg(void)
     return (fg < 0 || !ses[fg].gfx) && !vesa_hw;
 }
 
+/* vesa.c: ist eine Sitzung in einem VESA-Modus? */
+int __far gfx_vesaused(void)
+{
+    int i;
+    for (i = 0; i < NSES; i++)
+        if (ses[i].used && ses[i].gfx == VESAGFX)
+            return 1;
+    return 0;
+}
+
 /* vesa.c: nach einem Moduswechsel per BIOS den Text neu einstellen */
 void __far gfx_textback(void)
 {
@@ -959,8 +1017,11 @@ int __far gfx_in(void)
 {
     unsigned short w[8];
     gmap_park();
+    if (vesa_hw) {
+        hwbank(0);                          /* CR6A der S3 kennt das BIOS nicht immer */
+        gfx_note(-1, 3, 0, 0, 0, 0);        /* Grafiktreiber: Zeiger aus, */
+    }                                       /* linearer Bildspeicher auch */
     if (vesa_hw && (fg < 0 || ses[fg].gfx != VESAGFX)) {
-        gfx_note(-1, 0, 0, 0, 0, 0);        /* Grafiktreiber: Zeiger aus */
         vesa_bank(0, 1);                    /* Fenster auf 0: Modus 03h setzt
                                                das Segmentregister nicht immer
                                                zurueck (ET4000 3CDh) - sonst
@@ -988,14 +1049,16 @@ int __far gfx_in(void)
         vp_bpp = *(unsigned __far *)MK_FP(SCRATCH, VP_INFO + 6);
         vp_gmul = *(unsigned __far *)MK_FP(SCRATCH, VP_INFO + 8);
         vp_split = (vp_gmul & VB_SPLIT) != 0;
-        vp_gmul &= ~VB_SPLIT;
+        vp_gmul &= ~VB_SPLIT;               /* VB_DRV: Modus wie ein Fens- */
         if (vesa_bios(vp_gmul ? ses[fg].vmode : ses[fg].vmode | 0x4000)) {
             win_restore(w);
             return 0;
         }
-        vesa_hw = 1;
-        vesa_cb = 0;                        /* BIOS stellt Fenster 0 ein */
-        gfx_note(fg, ses[fg].vmode, vp_w, vp_h, vp_pitch, vp_bpp);
+        vesa_hw = 1;                        /* ter, linear macht ihn der  */
+        vesa_cb = 0;                        /* Treiber (Bit 14); sonst    */
+        gfx_note(fg, ses[fg].vmode |        /* steht das Fenster auf 0    */
+                 (vp_gmul & VB_DRV ? 0x4000 : 0), vp_w, vp_h, vp_pitch, vp_bpp);
+        vp_gmul &= ~VB_DRV;
         vesa_lin = vp_gmul ? 0xA0000UL : pg_lfb(vesa_phys, ses[fg].vpg);
         hw_gfx = VESAGFX;
         gp_drawn = 0;

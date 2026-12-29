@@ -449,6 +449,7 @@ static void defaults(void)
     def_item(gi, "Zeichentabelle", "CHARMAP.EXE", "", 0);
     def_item(gi, "Terminal", "TERMINAL.EXE", "", 0);
     def_item(gi, "Kalender", "CALENDAR.EXE", "", 0);
+    def_item(gi, "Nachrichten", "POPUP.EXE", "", 0);
     def_item(gi, "Makrorecorder", "RECORDER.EXE", "", 0);
     def_item(gi, "Objekt-Manager\0", "PACKAGER.EXE", "", 0);
     /* wie Windows NT 3.51 (Wunsch des Nutzers, 25.12.2026; bis dahin lagen
@@ -1269,10 +1270,14 @@ static short dlg_symbol(HWND owner)
 /* gemeldete Windows-Version (Win32-Programme): Eintrag je Dateiname, gelesen
    von GetVersion in KERNEL32.DLL (docs/WIN32S.md) */
 static const char VKEY[] = "HKEY_LOCAL_MACHINE\\SOFTWARE\\AT-DOS\\Windows-Version";
-static BYTE dw95;                       /* angekreuzt beim Oeffnen       */
+/* Win16-Programm in getrenntem Speicherbereich wie bei NT (6.9): Eintrag je
+   Dateiname, gelesen beim Start von GUI.EXE (gui/split.c xw_want) */
+static const char SKEY[] = "HKEY_LOCAL_MACHINE\\SOFTWARE\\AT-DOS\\Separate-Process";
+static BYTE dw95, dsep;                 /* angekreuzt beim Oeffnen       */
+static BYTE dnot16;                     /* sicher kein Win16-Programm    */
 static short vname(char *o, const char *c)      /* Befehlszeile -> NAME.EXE */
 {
-    short k = 0;
+    short k = 0, j;
     char e = ' ';
     if (*c == '"')
         e = *c++;
@@ -1282,6 +1287,13 @@ static short vname(char *o, const char *c)      /* Befehlszeile -> NAME.EXE */
         else if (k < 39)
             o[k++] = *c >= 'a' && *c <= 'z' ? *c - 32 : *c;
     o[k] = 0;
+    for (j = 0; j < k; j++)             /* "WINWORD" -> WINWORD.EXE      */
+        if (o[j] == '.')
+            return k;
+    if (k && k < 36) {
+        scpy(o + k, ".EXE", 5);
+        k += 4;
+    }
     return k;
 }
 
@@ -1291,39 +1303,49 @@ static short is95(const char *cmd, const char *dir)
 {
     char p[128], e = ' ';
     BYTE b[64];
-    DWORD v;
+    DWORD v, set;
     WORD h;
-    short k = 0, r = 0;
+    short k, i, r = 0;
+    dnot16 = 0;
     if (!vname(p, cmd))
         return 0;
-    if ((v = GuiRegGetDword(VKEY, p, 0xFFFFFFFFUL)) != 0xFFFFFFFFUL)
-        return v >= 0x400;
+    set = GuiRegGetDword(VKEY, p, 0xFFFFFFFFUL);
     if (*cmd == '"')
         e = *cmd++;
-    if (cmd[0] != '\\' && cmd[0] && cmd[1] != ':')
-        for (; dir[k] && k < 48; k++)
-            p[k] = dir[k];
-    if (k && p[k - 1] != '\\')
-        p[k++] = '\\';
-    for (; *cmd && *cmd != e && k < (short)sizeof(p) - 1; cmd++)
-        p[k++] = *cmd;
-    p[k] = 0;
-    GuiAnsiToOem(p, p);
-    h = DosOpen(p);
+    for (;;) {                          /* im Arbeitsverzeichnis, dann \DOS */
+        k = 0;
+        if (cmd[0] != '\\' && cmd[0] && cmd[1] != ':')
+            for (; dir[k] && k < 48; k++)
+                p[k] = dir[k];
+        if (k && p[k - 1] != '\\')
+            p[k++] = '\\';
+        for (i = 0; cmd[i] && cmd[i] != e && k < (short)sizeof(p) - 1; i++)
+            p[k++] = cmd[i];
+        p[k] = 0;
+        GuiAnsiToOem(p, p);
+        h = DosOpen(p);
+        if (!FAPI_FAILED(h) || dir == windir)
+            break;
+        dir = windir;
+    }
     if (FAPI_FAILED(h))
-        return 0;
+        return set != 0xFFFFFFFFUL && set >= 0x400;
+    dnot16 = 1;
     if (DosRead(h, b, 64) == 64 && b[0] == 'M' && b[1] == 'Z') {
         v = *(DWORD *)(b + 60);
-        if (!FAPI_FAILED(DosSeek(h, &v)) && DosRead(h, b, 64) == 64 && b[0] == 'P' && b[1] == 'E' && !b[2] &&
-            DosRead(h, b, 12) == 12)
-            r = b[8] >= 4;              /* MajorSubsystemVersion          */
+        if (!FAPI_FAILED(DosSeek(h, &v)) && DosRead(h, b, 64) == 64) {
+            if (b[0] == 'N' && b[1] == 'E' && b[54] == 2)
+                dnot16 = 0;             /* NE fuer Windows                */
+            if (b[0] == 'P' && b[1] == 'E' && !b[2] && DosRead(h, b, 12) == 12)
+                r = b[8] >= 4;          /* MajorSubsystemVersion          */
+        }
     }
     DosClose(h);
-    return r;
+    return set != 0xFFFFFFFFUL ? set >= 0x400 : r;
 }
 
 /* Eigenschaften: Beschreibung 11, Befehlszeile 12, Arbeitsverzeichnis 15,
-   Taste 16, Als Symbol 23, Windows 95 24, Durchsuchen 30, Anderes Symbol 31, Bild 40 */
+   Taste 16, Als Symbol 23, Windows 95 24, getrennt 25, Durchsuchen 30, Anderes Symbol 31, Bild 40 */
 static long pproc(HWND h, WORD m, WORD wp, DWORD lp)
 {
     (void)lp;
@@ -1335,6 +1357,9 @@ static long pproc(HWND h, WORD m, WORD wp, DWORD lp)
         GuiCheckDlgButton(h, 23, dmin);
         dw95 = (BYTE)is95(d2, d4);
         GuiCheckDlgButton(h, 24, dw95);
+        dsep = (BYTE)(vname(tmp, d2) && GuiRegGetDword(SKEY, tmp, 0));
+        GuiCheckDlgButton(h, 25, dsep);
+        GuiEnableWindow(GuiGetDlgItem(h, 25), !dnot16);
         dhi = 0;
         {                                       /* Vorschau wie im Fenster */
             struct item t;
@@ -1350,7 +1375,7 @@ static long pproc(HWND h, WORD m, WORD wp, DWORD lp)
         }
         if (r_edit >= 4) {
             short k;
-            static const short ids[] = { 11, 15, 16, 23, 24, 31, 0 };
+            static const short ids[] = { 11, 15, 16, 23, 24, 25, 31, 0 };
             for (k = 0; ids[k]; k++)
                 GuiEnableWindow(GuiGetDlgItem(h, ids[k]), 0);
         }
@@ -1406,6 +1431,9 @@ static long pproc(HWND h, WORD m, WORD wp, DWORD lp)
             BYTE n = (BYTE)(GuiIsDlgButtonChecked(h, 24) != 0);
             if (n != dw95 && vname(tmp, d2))
                 GuiRegSetDword(VKEY, tmp, n ? 0x400 : 0);
+            n = (BYTE)(GuiIsDlgButtonChecked(h, 25) != 0);
+            if (n != dsep && vname(tmp, d2))
+                GuiRegSetDword(SKEY, tmp, n);
         }
         dmin = (BYTE)(GuiIsDlgButtonChecked(h, 23) != 0);
     }
@@ -1422,7 +1450,7 @@ static long pproc(HWND h, WORD m, WORD wp, DWORD lp)
 static short dlg_item(const char *title)
 {
     struct dlgb d;
-    DlgBegin(&d, tpl, sizeof(tpl), WS_POPUP | WS_CAPTION | WS_SYSMENU, 36, 40, 278, 118, title);
+    DlgBegin(&d, tpl, sizeof(tpl), WS_POPUP | WS_CAPTION | WS_SYSMENU, 36, 40, 278, 130, title);
     DlgItem(&d, 8, 10, 76, 10, 0xFFFF, SS_LEFT, "STATIC", "&Beschreibung:");
     DlgItem(&d, 86, 8, 110, 12, 11, ES_AUTOHSCROLL | WS_BORDER | WS_TABSTOP, "EDIT", "");
     DlgItem(&d, 8, 26, 76, 10, 0xFFFF, SS_LEFT, "STATIC", "B&efehlszeile:");
@@ -1433,12 +1461,13 @@ static short dlg_item(const char *title)
     DlgItem(&d, 86, 56, 110, 12, 16, ES_AUTOHSCROLL | WS_BORDER | WS_TABSTOP, "EDIT", "");
     DlgItem(&d, 86, 74, 100, 12, 23, BS_AUTOCHECKBOX | WS_TABSTOP, "BUTTON", "Als &Symbol");
     DlgItem(&d, 86, 86, 100, 12, 24, BS_AUTOCHECKBOX | WS_TABSTOP, "BUTTON", "Meldet &Windows 95");
+    DlgItem(&d, 86, 98, 180, 12, 25, BS_AUTOCHECKBOX | WS_TABSTOP, "BUTTON", "In &getrenntem Speicherbereich");
     DlgItem(&d, 12, 78, 20, 20, 40, SS_ICON, "STATIC", "");
     DlgItem(&d, 204, 8, 66, 14, IDOK, BS_DEFPUSHBUTTON | WS_TABSTOP, "BUTTON", "OK");
     DlgItem(&d, 204, 26, 66, 14, IDCANCEL, BS_PUSHBUTTON | WS_TABSTOP, "BUTTON", "Abbrechen");
     DlgItem(&d, 204, 44, 66, 14, 30, BS_PUSHBUTTON | WS_TABSTOP, "BUTTON", "D&urchsuchen...");
     DlgItem(&d, 204, 62, 66, 14, 31, BS_PUSHBUTTON | WS_TABSTOP, "BUTTON", "Anderes S&ymbol...");
-    DlgItem(&d, 8, 100, 262, 10, 0xFFFF, SS_LEFT, "STATIC",
+    DlgItem(&d, 8, 114, 262, 10, 0xFFFF, SS_LEFT, "STATIC",
             "Tastenkombination z. B. Strg+Alt+N; Arbeitsverzeichnis leer = keins");
     return GuiDialogBox(tpl, d.n, hframe, pproc, 0);
 }

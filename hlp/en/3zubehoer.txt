@@ -260,3 +260,25 @@ Telnet sends everything readable, even the password. Use SSH on the Internet.
 “Transfers/Send File” and “Receive Binary” use XMODEM and need a serial port. Start the other side first. “Send Text” and “Receive Text” transfer without checking and without conversion: accented letters are stored the way the other side sends them, with SSH usually as UTF-8.
 
 The scroll bar shows the last 250 lines.
+
+@thema MESSAGES Messages
+@stichwort Short messages; WinPopup; NET SEND; Sending messages; Workgroup
+Messages shows short notes from other computers on the network and sends them. The other side needs AT-DOS or WinPopup from Windows for Workgroups.
+
+When a message arrives, the window opens by itself. The list is at the top, the full text below.
+
+Ctrl+N :: new message
+Ctrl+R, double-click :: reply
+Del :: delete the message
+
+== Sending
+Enter the name of the computer or user under “To”. “Whole workgroup” reaches all computers that are running. The network does not report whether they received the message.
+
+Without the desktop, use NET SEND name text. NET NAME shows the names under which this computer can be reached.
+
+== Good to know
+Messages are not saved. They are lost when you exit.
+
+Under “Options” you switch off the sound and choose whether the window comes to the front for a new message.
+
+The sender is not verified. Anyone on the network can use any name. Do not send passwords.

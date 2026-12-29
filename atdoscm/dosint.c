@@ -19,6 +19,7 @@
  * i2f12): Rahmen wie SAVE_WORLD auf dem Stapel des Aufrufers.
  */
 #include "cm.h"
+#include "../include/nbmail.h"
 
 struct frame __far *user_frame;         /* Rahmen des aeussersten 21h   */
 
@@ -40,6 +41,7 @@ static u8 up(u8 c)
 static void wksta_info(struct frame __far *f);
 static void server_enum(struct frame __far *f);
 static void remote_api(struct frame __far *f);
+static void mail_fn(struct frame __far *f);
 
 static int net_q(void)                  /* Stand holen, path = Name      */
 {
@@ -214,6 +216,10 @@ void net_fn(struct frame __far *f)
         wksta_info(f);
         return;
     }
+    if (net_st && (AL(f) == 0x40 || (AL(f) >= 0x4D && AL(f) <= 0x52))) {
+        mail_fn(f);                     /* Nachrichten, Mailslots (6.9)  */
+        return;
+    }
     if (net_st && AL(f) == 0x4C) {      /* NetServerEnum                 */
         server_enum(f);
         return;
@@ -265,6 +271,163 @@ static u16 wk_len(const char *s)        /* mit der Null                  */
     while (*s++)
         n++;
     return n;
+}
+
+/* ---- Nachrichten und Mailslots (21h 5F40h, 5F4Dh-5F52h; 6.9) ------------ */
+/* Enhanced DOS API des LAN Manager, wie sie Ralf Browns Interruptliste
+   beschreibt. Alles macht der Dienst NETBIOS.EXE: ueber INT 5Ch mit dem
+   eigenen Befehl NBM_CMD (include/nbmail.h), VNETBIOS.SYS reicht ihn durch. */
+#define NMEM 8
+static struct { u16 h, off, seg; } ml_mem[NMEM];    /* 5F4Eh gibt ihn zurueck */
+static u8 mncb[64];
+
+static void mw(unsigned o, u16 v)
+{
+    mncb[o] = (u8)v;
+    mncb[o + 1] = (u8)(v >> 8);
+}
+static u16 mr(unsigned o) { return mncb[o] | (u16)mncb[o + 1] << 8; }
+
+static void m_prep(unsigned sub)
+{
+    unsigned i;
+    for (i = 0; i < 64; i++)
+        mncb[i] = 0;
+    mncb[0] = NBM_CMD;
+    mncb[3] = (u8)sub;
+    mw(NBM_SIG, (u16)NBM_MAGIC);
+    mw(NBM_SIG + 2, (u16)(NBM_MAGIC >> 16));
+}
+static u16 m_go(void)                   /* -> 0 / Fehlernummer           */
+{
+    struct rregs r;
+    r.ax = 0;
+    r.es = r.ds = getds();
+    r.bx = (u16)mncb;
+    r.cx = r.dx = r.si = r.di = r.bp = 0;
+    bint(0x5C, &r);
+    return mncb[1] ? NBME_NETDOWN : mr(NBM_ERR);
+}
+static int mail_there(void)
+{
+    /* Vektor im BIOS (kein VNETBIOS.SYS) oder leer: gar nicht fragen */
+    u16 s = W(0, 0x5C * 4 + 2);
+    if (!s || s == 0xF000)
+        return 0;
+    m_prep(NBM_INFO);                   /* Handle 0 gibt es nie          */
+    return m_go() == NBME_HANDLE;
+}
+static void m_str(unsigned at, u16 seg, u16 off)    /* zweiter Puffer    */
+{
+    u16 n = 0;
+    while (n < 80 && B(seg, off + n))
+        n++;
+    mw(at, n);
+    mw(at + 2, off);
+    mw(at + 4, seg);
+}
+static void mail_fn(struct frame __far *f)
+{
+    u16 e = 0, s = f->es, o = f->di, i, sl;
+    u32 ms;
+    if (!W(0, 0x5C * 4 + 2) || W(0, 0x5C * 4 + 2) == 0xF000) {
+        set_err(f, NBME_NETDOWN);
+        return;
+    }
+    switch (AL(f)) {
+    case 0x40:                          /* NetMessageBufferSend          */
+        s = f->ds;
+        o = f->dx;
+        m_prep(NBM_SEND);
+        m_str(10, W(s, o + 2), W(s, o));
+        mw(4, W(s, o + 4));
+        mw(6, W(s, o + 6));
+        mw(8, W(s, o + 8));
+        e = m_go();
+        break;
+    case 0x4D:                          /* DosMakeMailslot               */
+        m_prep(NBM_MAKE);
+        m_str(10, f->ds, f->si);
+        mw(NBM_P1, f->bx);
+        mw(NBM_P2, f->cx);
+        if ((e = m_go()) != 0)
+            break;
+        f->ax = mr(NBM_P0);
+        for (i = 0; i < NMEM && ml_mem[i].h; i++)
+            ;
+        if (i < NMEM) {
+            ml_mem[i].h = f->ax;
+            ml_mem[i].off = o;
+            ml_mem[i].seg = s;
+        }
+        f->fl &= ~FL_CF;
+        return;
+    case 0x4E:                          /* DosDeleteMailslot             */
+        m_prep(NBM_DELETE);
+        mw(NBM_P0, f->bx);
+        if ((e = m_go()) != 0)
+            break;
+        for (i = 0; i < NMEM; i++)
+            if (ml_mem[i].h == f->bx) {
+                f->di = ml_mem[i].off;
+                f->es = ml_mem[i].seg;
+                ml_mem[i].h = 0;
+            }
+        break;
+    case 0x4F:                          /* DosMailslotInfo               */
+        m_prep(NBM_INFO);
+        mw(NBM_P0, f->bx);
+        if ((e = m_go()) != 0)
+            break;
+        f->ax = mr(NBM_P0);
+        f->bx = mr(NBM_P1);
+        f->cx = mr(NBM_P2);
+        f->dx = mr(NBM_P3);
+        f->si = mr(NBM_P4);
+        f->fl &= ~FL_CF;
+        return;
+    case 0x50:                          /* DosReadMailslot               */
+    case 0x51:                          /* DosPeekMailslot               */
+        ms = (u32)f->dx << 16 | f->cx;
+        for (;;) {                      /* in Stuecken warten: die Box   */
+            sl = ms > 500 ? 500 : (u16)ms;      /* bleibt bedienbar      */
+            m_prep(AL(f) == 0x50 ? NBM_READ : NBM_PEEK);
+            mw(NBM_P0, f->bx);
+            mw(4, o);
+            mw(6, s);
+            mw(8, 0xFFFF);              /* so gross, wie angelegt        */
+            if (AL(f) == 0x50)
+                mw(NBM_P4, sl);
+            e = m_go();
+            if (e != NBME_TIMEOUT || AL(f) != 0x50 || ms == sl)
+                break;
+            if (ms != 0xFFFFFFFFUL)
+                ms -= sl;
+        }
+        if (e)
+            break;
+        f->ax = mr(NBM_P0);
+        f->cx = mr(NBM_P1);
+        f->dx = mr(NBM_P2);
+        f->fl &= ~FL_CF;
+        return;
+    case 0x52:                          /* DosWriteMailslot              */
+        m_prep(NBM_WRITE);
+        m_str(10, f->ds, f->si);
+        mw(4, W(s, o + 4));             /* erst die Frist (wartet nie)   */
+        mw(6, W(s, o + 6));
+        mw(8, f->cx);
+        mw(NBM_P2, f->bx);
+        mw(NBM_P3, f->dx);
+        e = m_go();
+        break;
+    }
+    if (e) {
+        set_err(f, e);
+        return;
+    }
+    f->ax = 0;
+    f->fl &= ~FL_CF;
 }
 
 static void wksta_info(struct frame __far *f)
@@ -326,6 +489,7 @@ static void wksta_info(struct frame __far *f)
         W(es, di + 56) = 45;            /* sesstimeout (s)               */
         wk_ptr(es, di + 72, wk_put(es, &o, di, srv));  /* logon_server  */
         wk_ptr(es, di + 76, wk_put(es, &o, di, ""));   /* wrkheuristics */
+        W(es, di + 80) = mail_there();  /* Mailslots (MSD fragt es)      */
         if (lvl == 1) {
             wk_ptr(es, di + 82, wk_put(es, &o, di, dom));
             wk_ptr(es, di + 86, wk_put(es, &o, di, ""));

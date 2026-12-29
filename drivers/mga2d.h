@@ -105,9 +105,16 @@ static int m2_lchk(struct m2d *d, const struct ddi_lline HWPTR f)
     return line_in(&d->ln, d->k.w, d->k.h);
 }
 
+/* Verknuepfung aus fl (DDL_ROP); b = 1: Bit 0 heisst XOR */
+static void m2_mix(struct m2d *d, uint8_t fl, uint8_t b)
+{
+    uint8_t r = fl >> 4 ? fl >> 4 : fl & b ? 6 : 0x0C;
+    d->k.mix = r == 0x0C ? 0 : MG_MIX(r);
+}
+
 /* DDI_LIST: Flaechen und Bitmaps am Stueck. Die Bitmaps gehen durch das
    Datenfenster, einfarbige als Bits - die Farben setzt die Karte ein */
-static uint8_t m2_list(struct m2d *d, const uint8_t HWPTR u, uint16_t n)
+static uint8_t m2_part(struct m2d *d, const uint8_t HWPTR u, uint16_t n)
 {
     uint16_t o = 0, dw, l;
     m2_begin(d);
@@ -117,11 +124,21 @@ static uint8_t m2_list(struct m2d *d, const uint8_t HWPTR u, uint16_t n)
             if (!m2_in(d, f->x, f->y, f->w, f->h))
                 return M2_CMD;
             m2_room(d, 7);
-            if (f->fl)
-                mga_xor(&d->k, f->x, f->y, f->w, f->h, f->c);
-            else
-                mga_fill(&d->k, f->x, f->y, f->w, f->h, f->c);
+            m2_mix(d, f->fl, 1);
+            mga_fill(&d->k, f->x, f->y, f->w, f->h, f->c);
             o += sizeof(struct ddi_lfill);
+            /* Ellipsen, breite Linien: viele kleine Flaechen hintereinander */
+            for (dw = f->fl; n - o >= sizeof(struct ddi_lfill); o += sizeof(struct ddi_lfill)) {
+                f = (const struct ddi_lfill HWPTR)(u + o);
+                if (f->art != DDIL_FILL || f->fl != (uint8_t)dw ||
+                    !m2_in(d, f->x, f->y, f->w, f->h))
+                    break;              /* falsche Angabe: oben           */
+                if (d->slots < 3)
+                    m2_room(d, 3);
+                else
+                    d->slots -= 3;
+                mga_next(&d->k, f->x, f->y, f->w, f->h, f->c);
+            }
             continue;
         }
         if (u[o] == DDIL_LINE && n - o >= sizeof(struct ddi_lline)) {
@@ -129,8 +146,19 @@ static uint8_t m2_list(struct m2d *d, const uint8_t HWPTR u, uint16_t n)
             if (!m2_lchk(d, f))
                 return M2_CMD;
             m2_room(d, 11);
-            mga_bres(&d->k, &d->ln, f->c, f->fl & 1);
+            m2_mix(d, f->fl, 1);
+            mga_bres(&d->k, &d->ln, f->c, 0);
             o += sizeof(struct ddi_lline);
+            continue;
+        }
+        if (u[o] == DDIL_COPY && n - o >= sizeof(struct ddi_lcopy)) {
+            const struct ddi_lcopy HWPTR c = (const struct ddi_lcopy HWPTR)(u + o);
+            if (!m2_in(d, c->sx, c->sy, c->w, c->h) || !m2_in(d, c->dx, c->dy, c->w, c->h))
+                return M2_CMD;
+            m2_room(d, 10);
+            m2_mix(d, c->fl, 0);
+            mga_copy(&d->k, c->sx, c->sy, c->dx, c->dy, c->w, c->h);
+            o += sizeof(struct ddi_lcopy);
             continue;
         }
         if (u[o] == DDIL_MONO && n - o >= sizeof(struct ddi_lmono)) {
@@ -143,6 +171,7 @@ static uint8_t m2_list(struct m2d *d, const uint8_t HWPTR u, uint16_t n)
                 return M2_CMD;
             m2_window(d);
             m2_room(d, 11);
+            m2_mix(d, m->fl, 0);
             mga_mono(&d->k, m->x, m->y, m->w, m->h, m->fg, m->bg, m->fl & 1,
                      m->cx0, m->cy0, m->cx1, m->cy1);
         } else if (u[o] == DDIL_COLOR && n - o >= sizeof(struct ddi_lcolor)) {
@@ -155,6 +184,7 @@ static uint8_t m2_list(struct m2d *d, const uint8_t HWPTR u, uint16_t n)
                 return M2_CMD;
             m2_window(d);
             m2_room(d, 9);
+            m2_mix(d, m->fl, 0);
             mga_image(&d->k, m->x, m->y, m->w, m->h);
         } else
             return M2_CMD;
@@ -163,6 +193,13 @@ static uint8_t m2_list(struct m2d *d, const uint8_t HWPTR u, uint16_t n)
         o += l << 2;
     }
     return m2_done(d);
+}
+
+static uint8_t m2_list(struct m2d *d, const uint8_t HWPTR u, uint16_t n)
+{
+    uint8_t r = m2_part(d, u, n);
+    d->k.mix = 0;
+    return r;
 }
 
 static uint8_t m2_fill(struct m2d *d, const struct ddi_fill HWPTR f)

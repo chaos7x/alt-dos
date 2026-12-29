@@ -37,6 +37,8 @@
 #define W32_PATXOR  0x5A
 #define W32_SRCCOPY 0xCC
 #define W32_DEST    0xAA
+#define W32_ROPS(r) ((uint8_t)((r) * 0x11))        /* mit Quelle           */
+#define W32_ROPP(r) ((uint8_t)(((r) & 3) * 5 | ((r) >> 2) * 0x50))  /* mit Muster */
 
 struct w32 {
     HWREGS acl;
@@ -46,6 +48,11 @@ struct w32 {
     uint8_t bsh;                        /* Byte je Punkt = 1 << bsh       */
     uint8_t isp;                        /* W32p                           */
     uint8_t s36, s6;                    /* w32_on                         */
+    uint8_t rop;                        /* 0 = setzen, sonst verknuepfen
+                                           w32_copy, _mono, _image Bild S mit
+                                           D: Bit (S << 1 | D) von rop    */
+    uint8_t fs, frop;                   /* Register stehen noch wie nach  */
+    uint32_t fc;                        /* w32_fill mit frop und fc       */
     uint16_t mx[256];                   /* Bits fuer die Karte: 8 Punkte, */
                                         /* bei 32 Bit 4                   */
     uint8_t in[516];                    /* w32_bits: Zeile und was daraus */
@@ -95,6 +102,7 @@ static int w32_adopt(struct w32 *k, uint16_t w, uint16_t h, uint16_t pitch, uint
    Indizes 3D4h und 3CEh stellt die Huelle wieder her */
 static int w32_on(struct w32 *k)
 {
+    k->fs = 0;
     hw_wr8(0x3BF, 0, 0x03);             /* Tseng-Schluessel: erweiterte   */
     hw_wr8(0x3D8, 0, 0xA0);             /* Register frei                  */
     hw_wr8(0x3D4, 0, 0x36);
@@ -162,6 +170,7 @@ static void w32_run(struct w32 *k, uint8_t dir, uint8_t data, uint8_t pw, uint8_
     HWREGS a = k->acl;
     uint16_t n = k->pitch - 1;
     uint8_t isp = k->isp;
+    k->fs = 0;
     hm_wr8(a, 0x30, 0);
     hm_wr32(a, 0x80, pat);
     hm_wr32(a, 0x84, src);
@@ -190,13 +199,33 @@ static void w32_run(struct w32 *k, uint8_t dir, uint8_t data, uint8_t pw, uint8_
         hm_wr8(a, 0x13, 1);
     }
 }
+/* Die Karte behaelt ihre Register: fuer die naechste Flaeche genuegen
+   Farbe, Groesse und Ziel (auf ISA kostet jeder Zugriff, X.Org tseng macht es
+   ebenso). Wer die Register zwischendurch selbst schreibt, setzt k->fs = 0 */
 static void w32_fill(struct w32 *k, uint16_t x, uint16_t y, uint16_t w, uint16_t h,
                      uint32_t c, uint8_t rop)
 {
+    HWREGS a = k->acl;
+    if (k->fs && k->frop == rop) {
+        if (k->fc != c)
+            w32_col(k, 0, k->fc = c);
+        hm_wr16(a, 0x98, (w << k->bsh) - 1);
+        hm_wr16(a, 0x9A, h - 1);
+        hm_wr32(a, 0xA0, w32_at(k, x, y));
+        hm_wr8(a, 0x31, 0x09);
+        return;
+    }
     w32_win(k);
     w32_col(k, 0, c);
     w32_run(k, 0, 0, 0x02, 0x77, rop, rop, k->top + W32_PAT, 0, w32_at(k, x, y),
             w << k->bsh, h);
+    k->fs = 1;
+    k->fc = c;
+    k->frop = rop;
+}
+static uint8_t w32_src(struct w32 *k)
+{
+    return k->rop ? W32_ROPS(k->rop) : W32_SRCCOPY;
 }
 static void w32_copy(struct w32 *k, uint16_t sx, uint16_t sy, uint16_t dx, uint16_t dy,
                      uint16_t w, uint16_t h)
@@ -214,7 +243,7 @@ static void w32_copy(struct w32 *k, uint16_t sx, uint16_t sy, uint16_t dx, uint1
         s += n - 1;
         d += n - 1;
     }
-    w32_run(k, dir, 0, 0x77, 0x77, W32_SRCCOPY, W32_SRCCOPY, s, s, d, n, h);
+    w32_run(k, dir, 0, 0x77, 0x77, w32_src(k), w32_src(k), s, s, d, n, h);
 }
 /* Schraege Linie ganz im Bild (line.h) -> 0 = geht nicht: nur der W32p kann es,
    Strecken bis 2047 Punkte (Register zu 12 Bit) und Zeilen bis 4096 Byte.
@@ -228,6 +257,7 @@ static int w32_bres(struct w32 *k, const struct hw_line HWPTR l, uint32_t c, uin
     uint16_t p = k->pitch - 1, n = l->n - 1;
     if (!k->isp || l->ad > 4095 || (l->fl & LN_YMAJ ? n > 0xFFE : n > 0xFFE >> k->bsh))
         return 0;
+    k->fs = 0;
     w32_win(k);
     w32_col(k, 0, c);
     hm_wr8(a, 0x30, 0);
@@ -261,7 +291,8 @@ static void w32_mono(struct w32 *k, uint16_t x, uint16_t y, uint16_t w, uint16_t
     w32_win(k);
     w32_col(k, 0, fg);
     w32_col(k, 1, bg);
-    w32_run(k, 0, 2, 0x02, 0x02, W32_PATCOPY, trans ? W32_DEST : W32_SRCCOPY,
+    w32_run(k, 0, 2, 0x02, 0x02, k->rop ? W32_ROPP(k->rop) : W32_PATCOPY,
+            trans ? W32_DEST : w32_src(k),
             k->top + W32_PAT, k->top + W32_PAT + 4, w32_at(k, x, y), w << k->bsh, h);
 }
 /* w Punkte ab Bit o der Zeile s (st Byte, links = Bit 7). Erst in den Speicher
@@ -310,7 +341,7 @@ static void w32_bits(struct w32 *k, const uint8_t HWPTR s, uint16_t st, uint16_t
 /* Farbbild; danach je Zeile w32_line mit w Punkten */
 static void w32_image(struct w32 *k, uint16_t x, uint16_t y, uint16_t w, uint16_t h)
 {
-    w32_run(k, 0, 1, 0x77, 0x77, W32_SRCCOPY, W32_SRCCOPY, k->top + W32_PAT,
+    w32_run(k, 0, 1, 0x77, 0x77, w32_src(k), w32_src(k), k->top + W32_PAT,
             k->top + W32_PAT, w32_at(k, x, y), w << k->bsh, h);
 }
 static void w32_line(struct w32 *k, const uint8_t HWPTR s, uint16_t w)
@@ -328,6 +359,7 @@ static void w32_feed(struct w32 *k)
 }
 static void w32_stop(struct w32 *k)
 {
+    k->fs = 0;
     hm_wr8(k->acl, 0x30, 0x10);
     hm_wr8(k->acl, 0x30, 0);
     hm_wr8(k->acl, 0x13, 0);

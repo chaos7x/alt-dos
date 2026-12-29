@@ -319,7 +319,7 @@ Weiterarbeit der 286-Linie (freigegeben: `5.0` bis `5.8`, neueste: `v5.8`).
   und Paintbrush (`PBRUSH.EXE`) – echte Win16-Programme, Quelltext im
   Repository (BSD-3-Clause bzw. LGPL-2.1-or-later). Im
   Programm-Manager unter „Zubehör“ und „Spiele“. Auf der Platte und
-  Setup-Diskette 5. Kartei und (seit 6.8) Paintbrush sind deutsch, mit
+  Setup-Diskette 8 (Paintbrush 5). Kartei und (seit 6.8) Paintbrush sind deutsch, mit
   `SET LANG=EN` Paintbrush englisch
 - Paintbrush seit 6.8 (26.12.2026) weitgehend neu: Text mit
   Schriftwahl, Kurve, Vieleck, freie Auswahl, Sprühdose, Farbe aufnehmen,
@@ -715,7 +715,9 @@ Weiterarbeit der 286-Linie (freigegeben: `5.0` bis `5.8`, neueste: `v5.8`).
   `\DOS\SYSTEM`), schaltet `IFS=EXT.IFS` ein. Zurück mit `CONVERT X:
   /FS:FAT16` bzw. `/FS:FAT32` (Dateien bleiben liegen, wo Block und
   Cluster passen; Verweise/Gerätedateien nur mit `/NOEA`, sie
-  entfallen). `docs/EXT-SCHREIBEN.md`
+  entfallen). Zwischen HPFS und ext2/ext3 geht es nur in zwei Schritten
+  über FAT32, bis 260 MB über FAT16 – CONVERT nennt dann beide Befehle
+  (6.9, 29.12.2026). `docs/EXT-SCHREIBEN.md`
 - USB-Sticks (6.6: `DEVICE=UHCI.SYS` allein; seit 21.12.2026 auf `main`
   `USBD.SYS`, dann Host-Treiber, dann `USBSTOR.SYS`) – eigener kleiner USB-Stapel für
   UHCI-Controller (Intel PIIX3/PIIX4, VIA; P3B-F), USB-Massenspeicher
@@ -1096,6 +1098,11 @@ Weiterarbeit der 286-Linie (freigegeben: `5.0` bis `5.8`, neueste: `v5.8`).
   ebenso `W32.GDR`, `CL.GDR`, `S3V.GDR` und `M64.GDR` zu den vier
   folgenden Treibern. Schräge Linien zeichnet seit 6.9 die Karte selbst
   (Matrox, S3 ViRGE, ATI Mach64, Tseng W32p; Cirrus aus Stücken)
+- Win16-Programme in getrenntem Speicherbereich (6.9): Haken in den
+  Eigenschaften des Programms wie bei Windows NT oder für alle mit
+  `SET WIN16PROC=1`, Vorgabe aus. Hängt ein solches Programm, bleiben die
+  Oberfläche und die übrigen Programme bedienbar; Aufrufe werden etwas
+  langsamer (`docs/ZWEI-PROZESSE.md`)
 - Tseng ET4000/W32, W32i, W32p (6.6): `DEVICE=W32.SYS` gibt der GUI den
   Beschleuniger der Karte (Rechtecke füllen, Bereiche kopieren) in 256
   Farben, High und True Color und in 256 Farben den Mauszeiger als
@@ -1113,18 +1120,32 @@ Weiterarbeit der 286-Linie (freigegeben: `5.0` bis `5.8`, neueste: `v5.8`).
   Hardware, in 256 Farben, High und True Color; die Karte arbeitet neben
   der CPU (`DDI_SYNC`) und zeichnet auch Text und Bitmaps. SETUP erkennt sie über die PCI-Kennung.
   Einzelheiten in `docs/TREIBER.md`
+- Ältere S3: 801/805, 928, Vision864 bis 968, Trio32, Trio64, Trio64V+,
+  Trio64V2 (6.9, ISA, VLB und PCI): `DEVICE=S3.SYS` gibt der GUI die
+  2D-Einheit der Karte (Flächen, Kopieren, Text, Bitmaps, schräge Linien),
+  den Mauszeiger in Hardware (nicht 964/968) und am PCI-Bus den linearen
+  Bildspeicher, den das BIOS dieser Karten nicht anbietet. SETUP erkennt
+  sie. Einzelheiten in `docs/TREIBER.md`
 - ATI Mach64 GX bis 3D Rage XL (6.7, PCI und AGP): `DEVICE=MACH64.SYS`
   gibt der GUI die 2D-Einheit der Karte (Flächen, Kopieren, Text und
   Bitmaps, neben der CPU) und den Mauszeiger in Hardware, in 256 Farben
   und High Color (True Color bieten die BIOS dieser Karten nur mit 24 Bit
   je Punkt an, das kennt die GUI nicht). SETUP erkennt sie über die
   PCI-Kennung. Einzelheiten in `docs/TREIBER.md`
+- VMware SVGA II (6.9, Fusion, Workstation, ESXi): `DEVICE=VMSVGA.SYS`
+  gibt der GUI den Mauszeiger des Gastgebers, Kopien durch die Karte und
+  Auflösungen bis 1920×1080. SETUP erkennt sie über die PCI-Kennung.
+  Geprüft in QEMU, in VMware selbst noch nicht. Einstellungen der VM in
+  `docs/VMWARE.md`, Einzelheiten in `docs/TREIBER.md`
 - Grafik-DDI (6.6, 17.12.2026): eine feste, versionierte Schnittstelle
   für alle 2D-Treiber – Programme rufen DosDevIOCtl an `DISPLAY$`, der
   Kernel reicht an den angemeldeten Grafiktreiber weiter; `DDI_INFO`
   meldet Version, Fähigkeiten und Farbtiefen. Die GUI kennt keine
   Treibernamen mehr, eine neue Karte braucht nur einen Treiber.
-  Regeln und die übrigen Klassen (Platte, Netz, Drucker) in `docs/DDI.md`
+  Regeln und die übrigen Klassen (Platte, Netz, Drucker) in `docs/DDI.md`.
+  Ab 6.9 verknüpft die Karte auch selbst (UND, ODER, XOR …), so gehen
+  Symbole, Masken, Muster und der Hintergrund unter Menüs nicht mehr über
+  die CPU; gestreckte Bilder rechnet die Oberfläche zeilenweise
 - Programme in Englisch (6.7, 23.12.2026): Frage am Anfang von SETUP,
   Systemsteuerung „System“ oder `SET LANG=EN` in der
   CONFIG.SYS oder an der Eingabeaufforderung; ohne die Zeile deutsch. Der
@@ -1462,7 +1483,7 @@ Weiterarbeit der 286-Linie (freigegeben: `5.0` bis `5.8`, neueste: `v5.8`).
   selbst: `SSHD /USER Name` (mit `/DOMAIN` ein Konto der Domäne), `SSHD /KEY
   Name Datei`, dann `SSHD /ON`; `/LIST`, `/DEL`, `/NEWKEY`, `/OFF`,
   Einstellungen `SSHD.INI`. EDIT, FM und die DOS-Box laufen auch über das Netz
-  (`docs/SSH-SERVER.md`). Setup-Diskette 7
+  (`docs/SSH-SERVER.md`). Setup-Diskette 8
 - `TCPDUMP [-i Karte] [-c n] [-w Datei | -r Datei] [Schalter] [Filter]`
   (6.9): zeigt den Netzverkehr wie `tcpdump`, mit Filtern (`host`, `net`,
   `port`, `src`, `dst`, `tcp`, `udp`, `icmp`, `arp`, `and`, `or`, `not` …).
@@ -1575,6 +1596,8 @@ Weiterarbeit der 286-Linie (freigegeben: `5.0` bis `5.8`, neueste: `v5.8`).
   Disketten werden ohne `/Q` Spur für Spur formatiert, danach wird jeder
   Sektor gelesen und Fehlerhaftes gesperrt. Das Startlaufwerk wird nicht formatiert.
   Unformatierte Partitionen bekommen trotzdem einen Buchstaben.
+  Reihenfolge nach Platte und Partition, seit 6.9 für alle Dateisysteme
+  gleich (vorher standen ext und exFAT hinten).
   Wechselplatten (ZIP, MO) bekommen wie unter MS-DOS das Datenträgerbyte F0h.
   Auf Wechselplatten setzt AT-DOS keinen Merker „nicht sauber abgemeldet“ (wie bei Disketten).
   FDISK legt Partitionen wie MS-DOS nur über ganze Zylinder bis zum letzten an, den das BIOS meldet.
@@ -1726,7 +1749,7 @@ Weiterarbeit der 286-Linie (freigegeben: `5.0` bis `5.8`, neueste: `v5.8`).
   wie DOOM.EXE). 7-Zip liest die Archive. Nur
   neue Archive (`-y` überschreibt), noch kein gepackter Kopf
 - Kleine Werkzeuge nach Linux (6.8, 27.12.2026, Auswahl des Nutzers, eigener
-  Code, Setup-Diskette 7; bis auf STAT, WATCH und LSPCI gebunden, laufen also
+  Code, Setup-Diskette 7 (WATCH 8); bis auf STAT, WATCH und LSPCI gebunden, laufen also
   auch unter MS-DOS; `Befehl /?` zeigt die Schalter):
   `FILE` nennt die Art von Dateien nach ihrem Inhalt (Programme samt
   Zielsystem, Archive, Bilder mit Maßen, Klänge, Texte samt Zeichensatz und
@@ -1925,7 +1948,8 @@ Weiterarbeit der 286-Linie (freigegeben: `5.0` bis `5.8`, neueste: `v5.8`).
   dauerhaft (`MOUNT=`). „Verlängern“ lässt eine
   Partition samt Dateisystem in den freien Platz dahinter wachsen, ohne
   Datenverlust (C: beim Neustart). Alles wird erst vorgemerkt, lässt sich
-  zurücknehmen und kommt mit „Anwenden“ auf die Platte. Programm-Manager,
+  zurücknehmen und kommt mit „Anwenden“ auf die Platte. Die Höhe des
+  Plattenbereichs lässt sich mit der Maus ziehen (6.9). Programm-Manager,
   Gruppe „Verwaltung“ (neue Installationen), Diskette 7 (`docs/WERKZEUGE.md`
   „DISKMAN“).
 - `DEVMGR` (6.7, 24.12.2026), der Geräte-Manager der Oberfläche: was im
@@ -2892,7 +2916,13 @@ Enum/GetInfo; `apps/nbapi.c` bzw. NETAPI.DLL, ohne Warten mit Semaphore in
 NCB_POST; Prüfprogramme `NBFTEST.EXE`, `NBOS2.EXE`). MSD 2.11 zeigt das Netz der Box als
 „LANMAN 3.00“ (21h 5F44h NetWkstaGetInfo im Box-Kern ATDOSCM),
 seit 24.12.2026 auch „Server Connection: Established“, solange der Server antwortet (5F4Ch
-NetServerEnum, 5F3Fh NetRemoteTOD, `docs/DOSKERN.md`). Unbekannte Box-Interrupts gehen seit
+NetServerEnum, 5F3Fh NetRemoteTOD, `docs/DOSKERN.md`) und seit 6.9 „Mailslot
+Support: Yes“. Kurznachrichten (6.9, 29.12.2026, `docs/NETBIOS-BOX.md`
+Abschnitt 14): `NET SEND Name Text`, `NET NAME`, `POPUP.EXE` (Fenster
+„Nachrichten“, ohne Oberfläche im Textmodus), verständigt sich mit WinPopup
+von Windows für Workgroups; Mailslots für FAPI-Programme
+(`DosMakeMailslot` …, `apps/nbapi.h`) und in der Box (21h 5F4Dh–5F52h).
+Unbekannte Box-Interrupts gehen seit
 21.12.2026 an ein Modul, das den Vektor angemeldet hat (`v86.c` `svc`).
 
 Treiber mit Interrupt: Während ein Task in einem Treiber auf das Gerät
@@ -3135,11 +3165,11 @@ etwas weniger ein. Bei Platten ohne LBA und ohne gültige aktuelle Geometrie
 Benötigt NASM, mtools und Open Watcom 2.0 (`WATCOM` gesetzt, `wcc`/`wlink`
 im PATH):
 
-    ./build.sh      # -> build/atdos-fd.img, build/atdos-fd2.img … atdos-fd7.img (je 1,44 MB),
+    ./build.sh      # -> build/atdos-fd.img, build/atdos-fd2.img … atdos-fd8.img (je 1,44 MB),
                     #    build/atdos-cd.iso, build/atdos-hd.img und build/atdos-hd600.vhd
 
 Verteilt wird AT-DOS wie MS-DOS 6 auf **Setup-Disketten** – inzwischen
-sieben – oder als Setup-CD (unten). Aufteilung (Stand 26.12.2026,
+acht – oder als Setup-CD (unten). Aufteilung (Stand 29.12.2026,
 maßgeblich sind die Listen in build.sh):
 
 | Diskette | Inhalt |
@@ -3148,9 +3178,10 @@ maßgeblich sind die Listen in build.sh):
 | 2 `atdos-fd2.img` | DOS-Box (`\DOS\MDOS`), Zeichensätze, Packprogramme, GNU-Textwerkzeuge, SSH/SFTP, LOOP/PACKDISK, `\DEMO` |
 | 3 `atdos-fd3.img` | GUI.EXE, Druckmodule (`.PDR`), FREEDOS.IMG und COMMAND.COM 4.0 |
 | 4 `atdos-fd4.img` | Schriften der Oberfläche, WINHELP, TASKMGR, weitere Werkzeuge (REG, SED …), weitere Netzkarten, VirtIO-Dienste, MGA |
-| 5 `atdos-fd5.img` | TCPIP und Netzprogramme, USB, exFAT, W32/CIRRUS/S3VIRGE/MACH64, EMU387, PCMCIA, ECC, VNE2000, NetBIOS, OS/2-DLLs, GW-BASIC, NOTEPAD (seit 22.12.2026), übrige GUI-Programme samt Multimedia und Zubehör |
-| 6 `atdos-fd6.img` | seit 23.12.2026 (Platz für die englischen Texte): PROGMAN, BACKUP/RESTORE, Domänenanmeldung (DOMJOIN, LOGON, GPUPDATE, KINIT), CURL, DIG, WHOIS, COREFONT, Systemklänge; seit 6.8 WIN16.DLL |
+| 5 `atdos-fd5.img` | TCPIP und Netzprogramme, USB, exFAT, W32/CIRRUS/S3VIRGE/MACH64, EMU387, PCMCIA, ECC, VNE2000, NetBIOS, OS/2-DLLs, GW-BASIC, NOTEPAD (seit 22.12.2026), übrige GUI-Programme |
+| 6 `atdos-fd6.img` | seit 23.12.2026 (Platz für die englischen Texte): PROGMAN, BACKUP/RESTORE, Domänenanmeldung (LOGON, KINIT), DIG, COREFONT, Systemklänge, seit 6.9 SNTP und UPTIME; seit 6.8 WIN16.DLL, seit 6.9 W16PROC |
 | 7 `atdos-fd7.img` | seit 26.12.2026 (6.8, die anderen waren voll): Zubehör der Oberfläche – WRITE, RECORDER, CALENDAR, TERMINAL, CHARMAP, SOL, CLIPBRD, PACKAGER, CTLMIDI, CTLAWE, die Hilfe ATDOSDE.HLP/ATDOSEN.HLP; dazu DISKMAN und DEVMGR |
+| 8 `atdos-fd8.img` | seit 29.12.2026 (6.9, die anderen waren voll): `S3.SYS` und `S3.GDR` für die älteren S3-Karten, `VMSVGA.SYS`; von den anderen herüber, damit dort wieder Platz ist: Ton und Medien (PLAY, MIXER, SOUNDREC, CDPLAYER, MEDIA), SSH-Server, CURL, TCPDUMP, WHOIS, NC, WATCH, POPUP, DOMJOIN, GPUPDATE, Kartei, Reversi, Minesweeper; Neues hierher |
 
 Alle tragen im Stamm `SETUP.ID` (Nummer, belegte KB je Diskette –
 so viele Zahlen, wie es Disketten gibt; SETUP fragt sie der Reihe nach ab;
@@ -3212,7 +3243,7 @@ z. B. `V6.8 63`). Startet man von Diskette 1, ruft `AUTOEXEC.CMD`
 
 **Setup-CD** (seit 21.12.2026, Wunsch des Nutzers: „wie NT/2000“):
 `build/atdos-cd.iso` enthält im Stamm Diskette 1 und in `\DISK2` bis
-`\DISK7` die übrigen Disketten (je mit `SETUP.ID`); SETUP erkennt das an
+`\DISK8` die übrigen Disketten (je mit `SETUP.ID`); SETUP erkennt das an
 `\DISK2\SETUP.ID` und kopiert alles ohne Diskettenwechsel. Die CD
 startet per El Torito **ohne Diskettenabbild** wie Windows NT: der
 Startblock `boot/cdboot.asm` (2 KB, 286-Code) liest ISO 9660 per INT 13h/42h

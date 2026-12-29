@@ -582,6 +582,23 @@ def i_cdplayer():
     return p
 
 
+def i_popup():
+    """Nachrichten: Sprechblase mit Zeilen, dahinter ein Brief"""
+    p = Pic()
+    p.rect(8, 15, 30, 29, WHT, BLK)             # Brief
+    p.line(8, 15, 19, 23, BLK)
+    p.line(30, 15, 19, 23, BLK)
+    p.rect(1, 2, 23, 14, YEL, BLK)              # Sprechblase
+    for i in range(6):
+        p.hline(4, 9 - i, 14 + i, YEL)
+        p.px(3, 14 + i, BLK)
+        p.px(10 - i, 14 + i, BLK)
+    p.hline(5, 19, 5, DBLU)
+    p.hline(5, 19, 8, DBLU)
+    p.hline(5, 14, 11, DBLU)
+    return p
+
+
 def i_media():
     """Medienwiedergabe: Filmstreifen mit Spielzeichen"""
     p = Pic()
@@ -823,7 +840,7 @@ ICONS = {
     'CPDESK': i_cpdesk, 'CPPORT': i_cpport, 'CPSYS': i_cpsys, 'CPNETZ': i_cpnetz, 'CPCURSOR': i_cpcursor,
     'CPKONSOL': i_cpkonsol, 'CPDIENST': i_cpdienst, 'CPMIDI': i_cpmidi,
     'CPANZ': i_cpanz, 'CPDRUCK': i_cpdruck, 'SOUNDREC': i_soundrec,
-    'CDPLAYER': i_cdplayer, 'MEDIA': i_media,
+    'CDPLAYER': i_cdplayer, 'POPUP': i_popup, 'MEDIA': i_media,
     'DISKMAN': i_diskman, 'DEVMGR': i_devmgr, 'CFGEDIT': i_cfgedit, 'PIFEDIT': i_pifedit, 'TASKMGR': i_taskmgr,
     'WINHELP': i_winhelp,
     'REVERSI': i_reversi, 'WINMINE': i_winmine, 'CARDFILE': i_cardfile,

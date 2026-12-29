@@ -31,6 +31,7 @@ Befehlszeile :: Programm mit Parametern, auch ein Dokument mit zugeordnetem Prog
 Arbeitsverzeichnis :: Verzeichnis, in dem das Programm startet
 Tastenkombination :: startet das Programm oder holt es nach vorn
 Als Symbol :: das Programm beginnt verkleinert
+In getrenntem Speicherbereich :: für Programme von Windows 3.x. Hängt das Programm, bleiben die Oberfläche und alle Programme ohne diesen Haken bedienbar. Es läuft dafür etwas langsamer.
 Anderes Symbol :: Symbol aus einem Programm oder einer .ICO-Datei
 
 Mit Alt+Eingabe ändern Sie diese Angaben später.

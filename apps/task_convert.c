@@ -344,6 +344,22 @@ static void need_lock(unsigned d)
     DosExit(0);
 }
 
+/* HPFS <-> ext2/ext3 geht nur ueber FAT: beide Schritte nennen. Bis
+   260 MB nimmt FAT32 Cluster zu 512 Byte (uhpfs_tofat.c, uext_tofat.c),
+   die UEXTCV ablehnt - dort ueber FAT16. */
+static void via_fat(unsigned d)
+{
+    puts("Direkt geht das nicht, nur in zwei Schritten \x81" "ber FAT. Zuerst:\r\n  CONVERT ");
+    putc((char)('A' + d));
+    puts(fi.sectors <= 532480UL ? ": /FS:FAT16" : ": /FS:FAT32");
+    puts("\r\nund wenn das fertig ist:\r\n  CONVERT ");
+    putc((char)('A' + d));
+    puts(": /FS:");
+    puts(fs);
+    puts("\r\n");
+    DosExit(3);
+}
+
 static void grow_prog(void)
 {
     if (sys_prog(gpath, "", "UGROW.EXE")) {
@@ -397,6 +413,8 @@ void main(void)
                  "             Verweise und Ger\x84tedateien aufgeben\r\n"
                  "  /FS:EXT2   FAT- oder FAT32-Partition in ext2 umwandeln (Linux;\r\n"
                  "  /FS:EXT3   mit Journal), 6.6; ext2/ext3 mit /FS:FAT16 oder /FS:FAT32 zur\x81" "ck\r\n"
+                 "             HPFS <-> ext2/ext3 geht nur in zwei Schritten: erst /FS:FAT32\r\n"
+                 "             (bis 260 MB /FS:FAT16), danach das Ziel\r\n"
                  "  /LFN:VFAT  lange Namen aus EA DATA. SF in VFAT-Eintr\x84ge (wie\r\n"
                  "             Windows 95/98)\r\n"
                  "  /LFN:EA    lange VFAT-Namen nach EA DATA. SF (zur\x81" "ck)\r\n"
@@ -469,7 +487,9 @@ void main(void)
         DosExit(run(path, d, lfn[0] == 'V' ? " /LFN:VFAT" : " /LFN:EA"));
     }
     if (d == 0xFFFF || !fs[0]) {
-        puts("Aufruf: CONVERT Laufwerk: /FS:FAT32|FAT16 bzw. /LFN:VFAT|EA\r\n");
+        puts("Aufruf: CONVERT Laufwerk: /FS:FAT16|FAT32|HPFS|EXT2|EXT3 [/NOEA] [/V]\r\n"
+             "        CONVERT Laufwerk: /LFN:VFAT|EA oder /GROW\r\n"
+             "CONVERT /? erkl\x84rt die Parameter.\r\n");
         DosExit(4);
     }
     if (DosGetVersion() < 0x0600 &&     /* 5.x: kein FAT32 im Kernel,    */
@@ -555,6 +575,8 @@ void main(void)
             puts("Das Laufwerk ist bereits ext2/ext3.\r\n");
             DosExit(3);
         }
+        if (same(fi.fsname, "HPFS"))
+            via_fat(d);
         if (!same(fi.fsname, "FAT") && !same(fi.fsname, "FAT32")) {
             puts("Nur FAT- und FAT32-Laufwerke lassen sich nach ext2/ext3 umwandeln.\r\n");
             DosExit(3);
@@ -602,6 +624,8 @@ void main(void)
             puts("Das Laufwerk ist bereits HPFS.\r\n");
             DosExit(3);
         }
+        if (same(fi.fsname, "EXT"))
+            via_fat(d);
         if (!same(fi.fsname, "FAT") && !same(fi.fsname, "FAT32")) {
             puts("Nur FAT- und FAT32-Laufwerke lassen sich nach HPFS umwandeln.\r\n");
             DosExit(3);

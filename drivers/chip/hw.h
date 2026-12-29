@@ -12,6 +12,8 @@
  *   hw_get16(p)         Wort aus dem DMA-Puffer, das die Karte schreibt
  *   hw_ins8/16, hw_outs8/16 (port, zeiger, anzahl)
  *                       Block ueber einen Datenport (nur Ports)
+ *   hw_outs32           ebenso, Doppelworte (286: zwei Worte an denselben
+ *                       Port)
  *   HWREGS, hm_rd8/32, hm_wr8/16/32
  *                       Register, die es nur im Speicher gibt (Grafik):
  *                       Zeiger auf das eingeblendete Fenster
@@ -85,6 +87,15 @@ void hw_outs8(unsigned p, const HWMEM s, uint16_t n);
 void hw_outs16(unsigned p, const HWMEM s, uint16_t n);
 #pragma aux hw_outs16 = "push ds" "push es" "pop ds" "cld" "rep outsw" "pop ds" \
     __parm [__dx] [__es __si] [__cx] __modify __exact [__si __cx];
+#ifdef CPU386
+void hw_outs32(unsigned p, const HWMEM s, uint16_t n);
+#pragma aux hw_outs32 = "push ds" "push es" "pop ds" "cld" 0xF3 0x66 0x6F "pop ds" \
+    __parm [__dx] [__es __si] [__cx] __modify __exact [__si __cx];
+#else
+void hw_outs32(unsigned p, const HWMEM s, uint16_t n);
+#pragma aux hw_outs32 = "push ds" "push es" "pop ds" "cld" "shl cx,1" "rep outsw" \
+    "pop ds" __parm [__dx] [__es __si] [__cx] __modify __exact [__si __cx];
+#endif
 #define hw_rd8(b, r)        hw_in8((b) + (r))
 #define hw_rd16(b, r)       hw_in16((b) + (r))
 #define hw_rd32(b, r)       hw_in32((b) + (r))
@@ -179,6 +190,7 @@ static inline void hw_outs##n(hwreg_t p, const HWMEM d, uint16_t k) \
 }
 HW_BLK(8, "b")
 HW_BLK(16, "w")
+HW_BLK(32, "l")
 #undef HW_BLK
 
 #define HWREGS  volatile uint8_t *

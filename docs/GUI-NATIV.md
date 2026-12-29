@@ -870,6 +870,10 @@ Nutzers) – das Win16-Teilsystem ist `WIN16.DLL`, bei Bedarf geladen, noch
 im Prozess der GUI (`docs/GUI-WIN16.md` „WIN16.DLL“). 6.99 würde diese DLL in einen eigenen Prozess legen
 (Vorschlag). Was oben `WIN16.EXE` heißt, wäre dann nur der Wirt der DLL.
 
+Stand 29.12.2026: Der Versuch ist gebaut, mit einem anderen Schnitt: nicht
+die `WIN16.DLL`, sondern der Code der Win16-Programme läuft im zweiten
+Prozess (`docs/ZWEI-PROZESSE.md`).
+
 ## DOS-Box aus „Programme“ (02.12.2026)
 
 Vom Nutzer gemeldet: der Eintrag „DOS-Box“ (COMMAND.COM) wurde nicht
@@ -1175,8 +1179,8 @@ mit Office-Titeln, Zubehör mit Bildlauf).
 
 Grenze: hängt ein **Win16**-Programm, steht die ganze Oberfläche (ein
 Prozess, kooperativ wie Windows 3.x) – dann hilft nur TASKMAN (GUI.EXE
-beenden). Mit „Win16 als eigener Prozess“ (Versuch 6.99) fällt
-das weg.
+beenden). Mit dem Haken „In getrenntem Speicherbereich“ (6.9,
+`docs/ZWEI-PROZESSE.md`) fällt das weg.
 
 Geprüft in QEMU: Strg+Umschalt+Esc aus PROGMAN öffnet ihn, zweites
 Drücken holt dasselbe Fenster; alle drei Karten; Testprogramm, das nach
@@ -2151,6 +2155,8 @@ bestätigt, Eintrag gespeichert; dasselbe mit Cirrus GD5434 ISA (VBE 1.0,
 Wunsch des Nutzers (Bild „Windows 2000 Anzeigeeinstellungen“, „Ja“ zu
 High Color): Farbliste 16 Farben / 256 Farben / High Color (16 Bit), dazu
 wie bei Windows 2000 „Bildschirm: Standardbildschirm an VESA x.y (n KB)“
+(seit 6.9 mit dem Namen der Karte aus `DRV_INFO` statt „VESA x.y“, sobald
+ein Kartentreiber geladen ist, z. B. „Matrox Millennium II AGP“)
 und „Erweitert…“ (Grafikkarte, alle VESA-Modi mit Bit, Palette/direkt,
 linear/Fenster). Ablage jetzt `BitsPerPixel` = 4/8/16 (`colors` = 16/256
 der ersten Fassung wird weiter gelesen); `ChangeDisplay` nimmt Bit je
@@ -2267,8 +2273,9 @@ Entscheidung des Nutzers: Ist ein Kartentreiber da, der es kann
 in allen Farbtiefen das Bild auf der Karte maßgeblich, nicht mehr das
 Schattenbild. Karten ohne solchen Treiber arbeiten unverändert.
 `SET GUIKARTE=0` vor dem Start der GUI schaltet auf den alten Weg.
-Seit 6.9 zeichnet bei allen fünf ein Modul (`MGA.GDR`, `W32.GDR`, `S3V.GDR`,
-`CL.GDR`, `M64.GDR`) im Programm der Oberfläche, `SET GUIRING3=0` nimmt den Treiber in Ring 0 (`gui/gdr.c`, `docs/DDI.md` „Zweiteilige
+Dazu seit 6.9 `S3.SYS` für die älteren S3 (`docs/TREIBER.md`).
+Seit 6.9 zeichnet bei allen ein Modul (`MGA.GDR`, `W32.GDR`, `S3V.GDR`,
+`CL.GDR`, `M64.GDR`, `S3.GDR`) im Programm der Oberfläche, `SET GUIRING3=0` nimmt den Treiber in Ring 0 (`gui/gdr.c`, `docs/DDI.md` „Zweiteilige
 Grafiktreiber“).
 
 - **Karte**: Flächen, XOR, Text (GDI, TrueType, eigene
@@ -2277,9 +2284,12 @@ Grafiktreiber“).
   Deckende 8×8-Muster seit 6.8 ebenso: eine Kachel als Bitmap, den Rest
   verdoppelt die Karte (`pat_card`, `docs/OPTIMIERUNG.md` B28). Schräge
   Linien seit 6.9 als `DDIL_LINE` (`fline` -> `acq_line`, `docs/DDI.md`
-  „Schräge Linien“).
-- **CPU**: Was die Karte nicht kann (Ellipsen, breite Stifte, seltene
-  Rasteroperationen), zeichnet weiter die CPU, im Schattenspeicher als
+  „Schräge Linien“). Ebenfalls seit 6.9 alles mit Verknüpfung (UND, ODER,
+  XOR …: Symbole, Masken, Muster, Bildschirm auf Bildschirm) und der
+  Hintergrund unter Menüs (`DDIC_ROP`, ebenda „Verknüpfungen auf der
+  Karte“).
+- **CPU**: Was die Karte nicht kann (Ellipsen, breite Stifte, drei
+  Operanden zugleich), zeichnet weiter die CPU, im Schattenspeicher als
   Arbeitsblatt. Gültig ist dort nur das Rechteck `vx0..vy1`; `cpu_on`
   richtet den Bereich her (`rd` = 1: vorher von der Karte lesen),
   `card_on` meldet, dass die Karte ihn gleich ändert. **Wer neu in den

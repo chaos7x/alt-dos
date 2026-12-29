@@ -38,7 +38,7 @@ def dazu(ziel, *quellen):
 
 
 dazu('h', *('include/%s.h' % n for n in
-            'fapi_abi fapi_err fapiver fx guiproto nbw nbwcli'.split()))
+            'fapi_abi fapi_err fapiver fx guiproto nbw nbwcli nbmail'.split()))
 dazu('h', *('apps/%s.h' % n for n in 'fapi fapios2 util atgui nbapi'.split()))
 dazu('lib', *(B + '/sdk/' + n for n in
               'crt0.obj stub.bin fapi.lib util.lib atgui.lib netbios.lib'.split()))

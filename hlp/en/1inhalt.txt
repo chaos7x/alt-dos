@@ -49,6 +49,7 @@ Click a green word to open that topic. In most programs F1 takes you straight to
 [[RECORDER|Recorder]] :: record keys and mouse
 @alle
 [[TERMINAL|Terminal]] :: SSH, Telnet, serial connection and modem
+[[MESSAGES|Messages]] :: short notes to other computers on the network
 
 == Sound and video
 [[MEDIA|Media Player]] :: video, sound and MIDI

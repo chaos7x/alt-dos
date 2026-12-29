@@ -54,7 +54,7 @@ static uint32_t c2_at(struct g2d *d, uint16_t x, uint16_t y)
 }
 
 static void g2_rect(struct g2d *d, uint16_t x, uint16_t y, uint16_t w, uint16_t h,
-                    uint32_t c, uint8_t xor)
+                    uint32_t c, uint8_t rop)
 {
     uint16_t n;
 #ifdef CL_TEST
@@ -66,18 +66,18 @@ static void g2_rect(struct g2d *d, uint16_t x, uint16_t y, uint16_t w, uint16_t 
         g2_room(d, 1);
         cl_col(&d->k.c, 1, c);
         cl_run(&d->k.c, d->k.pat, c2_at(d, x, y), w << d->k.c.bsh, n, 0xC0,
-               xor ? 0x59 : 0x0D);
+               cl_rops[rop]);
     }
 }
 
 /* die GD54xx hat keine Linien */
-static int g2_line(struct g2d *d, const struct hw_line HWPTR l, uint32_t c, uint8_t xor)
+static int g2_line(struct g2d *d, const struct hw_line HWPTR l, uint32_t c, uint8_t rop)
 {
-    (void)d; (void)l; (void)c; (void)xor;
+    (void)d; (void)l; (void)c; (void)rop;
     return 0;
 }
 static void g2_blit(struct g2d *d, uint16_t sx, uint16_t sy, uint16_t dx, uint16_t dy,
-                    uint16_t w, uint16_t h)
+                    uint16_t w, uint16_t h, uint8_t rop)
 {
     uint8_t back = sy < dy || (sy == dy && sx < dx);
     uint16_t n, e = (w << d->k.c.bsh) - 1;
@@ -95,13 +95,13 @@ static void g2_blit(struct g2d *d, uint16_t sx, uint16_t sy, uint16_t dx, uint16
             sy += n;
             dy += n;
         }
-        cl_run(&d->k.c, s, t, e + 1, n, back, 0x0D);
+        cl_run(&d->k.c, s, t, e + 1, n, back, cl_rops[rop]);
     }
 }
 
 static void g2_dup(struct g2d *d, uint16_t x, uint16_t y, uint16_t w)
 {
-    g2_blit(d, x, y - 1, x, y, w, 1);
+    g2_blit(d, x, y - 1, x, y, w, 1, G2_COPY);
 }
 
 /* Zeile aus m Byte ab Bit o; die Zeilen folgen ohne Luecke aufeinander, die
@@ -133,7 +133,7 @@ static void c2_row(struct g2d *d, const uint8_t HWPTR s, uint16_t st, uint16_t o
 }
 
 static void g2_mono(struct g2d *d, const struct ddi_lmono HWPTR m, const uint8_t HWPTR s,
-                    uint16_t st, uint16_t w, uint16_t h)
+                    uint16_t st, uint16_t w, uint16_t h, uint8_t rop)
 {
     uint8_t tr = m->fl & 1;
     uint16_t n, y = m->cy0, o = m->cx0 - m->x, b = (w + 7) >> 3;
@@ -147,7 +147,7 @@ static void g2_mono(struct g2d *d, const struct ddi_lmono HWPTR m, const uint8_t
         cl_col(&d->k.c, 1, m->fg);
         if (tr)
             cl_skip(&d->k.c, (uint16_t)bg);
-        cl_run(&d->k.c, 0, c2_at(d, m->cx0, y), w << d->k.c.bsh, n, tr ? 0x8C : 0x84, 0x0D);
+        cl_run(&d->k.c, 0, c2_at(d, m->cx0, y), w << d->k.c.bsh, n, tr ? 0x8C : 0x84, cl_rops[rop]);
         y += n;
         d->k.n = 0;
         for (; n; n--, s += st)
@@ -158,14 +158,14 @@ static void g2_mono(struct g2d *d, const struct ddi_lmono HWPTR m, const uint8_t
 }
 
 static void g2_image(struct g2d *d, const struct ddi_lcolor HWPTR m, const uint8_t HWPTR s,
-                     uint16_t st)
+                     uint16_t st, uint8_t rop)
 {
     uint16_t n, h = m->h, y = m->y;
     while (h && !d->bad) {
         n = h > d->k.c.maxh ? d->k.c.maxh : h;
         h -= n;
         g2_room(d, 1);
-        cl_run(&d->k.c, 0, c2_at(d, m->x, y), m->w << d->k.c.bsh, n, 0x04, 0x0D);
+        cl_run(&d->k.c, 0, c2_at(d, m->x, y), m->w << d->k.c.bsh, n, 0x04, cl_rops[rop]);
         y += n;
         for (; n; n--, s += st)
             hm_outs32(d->k.im, s, st >> 2);

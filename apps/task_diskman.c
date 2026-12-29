@@ -4,8 +4,8 @@
  * docs/WERKZEUGE.md "DISKMAN"): Partitionen anlegen, loeschen, aktivieren,
  * formatieren und einhaengen (Buchstabe, Ordner oder keiner).
  *
- * Oben ein Balken je Festplatte, darunter die Partitionen der gewaehlten,
- * unten die vorgemerkten Schritte: Alles wird erst gesammelt und laesst sich
+ * Oben ein Balken je Festplatte, darunter die Partitionen der gewaehlten
+ * (die Fuge dazwischen laesst sich ziehen), unten die vorgemerkten Schritte: Alles wird erst gesammelt und laesst sich
  * zuruecknehmen; auf die Platten kommt es mit "Anwenden". Die Tabellen und
  * alle Regeln dazu stehen in partplan.c (gemeinsam mit CFDISK), formatiert
  * wird mit FORMAT.EXE, eingehaengt mit DosAssignDrive/DosJoin und dauerhaft
@@ -63,8 +63,10 @@ static RECT rlab;                       /* "Vorgemerkte Schritte: n"      */
 static const WORD btnid[NBTN] = { ID_NEW, ID_DEL, ID_GROW, ID_FMT, ID_MNT, ID_UNDO, ID_APPLY };
 static HMENU hmenu, mpart, medit;
 static HFONT hf;                        /* kleine Schrift                 */
-static HCURSOR hwait, harrow;
+static HCURSOR hwait, harrow, hsize;
 static short barpos, tabpos;            /* erste sichtbare Platte/Zeile   */
+static short barw;                      /* Hoehe von Hand, 0 = von selbst */
+static short spy, spd, spl, spdrag;         /* Teiler: oben, Griff, zieht     */
 static char sysdrv = 2;                 /* Startlaufwerk (0 = A:)         */
 
 /* belegter Platz je Zeile von mt[], nach und nach ermittelt (WM_TIMER) */
@@ -415,7 +417,8 @@ static short scale(ul a, unsigned w, ul c)
     return c ? (short)div32(mul32(a, w), (unsigned)c, 0) : 0;
 }
 
-#define BARH  52                        /* Hoehe je Platte                 */
+#define BARH  52                        /* Hoehe je Platte, mindestens    */
+#define BARHX 120                       /* ... und hoechstens             */
 #define BARX  104                       /* Balken beginnt hier            */
 #define NSEG  40
 static struct { unsigned row; short x, w; } sg[NSEG];
@@ -502,15 +505,16 @@ static const char *disk_size(unsigned d)        /* "2048 MB, GPT"          */
     return s;
 }
 
+static short barh = BARH;                /* ... zurzeit (Teiler)           */
 static void draw_bar(HDC dc, unsigned d, short y, short w)
 {
     unsigned i, a, b;
     unsigned cu = nrow ? cur : 0;
     short x0 = BARX, bw = w - BARX - 6;
     int here = nrow && rw_[cu].d == d;
-    fill(dc, 0, y, w, y + BARH, RGB(192, 192, 192));
-    fill(dc, 4, y + 3, BARX - 4, y + BARH - 3, here ? RGB(0, 0, 128) : RGB(255, 255, 255));
-    frame(dc, 4, y + 3, BARX - 4, y + BARH - 3);
+    fill(dc, 0, y, w, y + barh, RGB(192, 192, 192));
+    fill(dc, 4, y + 3, BARX - 4, y + barh - 3, here ? RGB(0, 0, 128) : RGB(255, 255, 255));
+    frame(dc, 4, y + 3, BARX - 4, y + barh - 3);
     GuiSetTextColor(dc, here ? RGB(255, 255, 255) : RGB(0, 0, 0));
     tx[0] = 0;
     add_disk(tx, d);
@@ -523,9 +527,9 @@ static void draw_bar(HDC dc, unsigned d, short y, short w)
         return;
     segs(d, bw);
     if (!nsg) {
-        fill(dc, x0, y + 3, x0 + bw, y + BARH - 3, RGB(255, 255, 255));
-        frame(dc, x0, y + 3, x0 + bw, y + BARH - 3);
-        text(dc, x0 + 6, y + 3, x0 + bw, y + BARH - 3,
+        fill(dc, x0, y + 3, x0 + bw, y + barh - 3, RGB(255, 255, 255));
+        frame(dc, x0, y + 3, x0 + bw, y + barh - 3);
+        text(dc, x0 + 6, y + 3, x0 + bw, y + barh - 3,
              ds[d].state == DS_READ ? "nicht lesbar" :
              ds[d].state == DS_FS ? "ohne Partitionen, ein Dateisystem belegt alles" : "voll belegt", DT_LEFT);
         return;
@@ -535,16 +539,16 @@ static void draw_bar(HDC dc, unsigned d, short y, short w)
             for (b = a; b + 1 < nsg && (rw_[sg[b + 1].row].kind == R_LOG ||
                                         rw_[sg[b + 1].row].kind == R_LFREE); b++)
                 ;
-            fill(dc, x0 + sg[a].x, y + 1, x0 + sg[b].x + sg[b].w, y + BARH - 1,
+            fill(dc, x0 + sg[a].x, y + 1, x0 + sg[b].x + sg[b].w, y + barh - 1,
                  RGB(0, 255, 255));
             if (rw_[cu].kind == R_EXT && here)
-                frame(dc, x0 + sg[a].x, y + 1, x0 + sg[b].x + sg[b].w, y + BARH - 1);
+                frame(dc, x0 + sg[a].x, y + 1, x0 + sg[b].x + sg[b].w, y + barh - 1);
             break;
         }
     for (i = 0; i < nsg; i++) {
         short in = ds[d].gpt ? 0 : rw_[sg[i].row].kind == R_LOG || rw_[sg[i].row].kind == R_LFREE ? 2 : 0;
         draw_seg(dc, &rw_[sg[i].row], x0 + sg[i].x + in, y + 3 + in,
-                 x0 + sg[i].x + sg[i].w - (in ? 2 : 0), y + BARH - 3 - in, sg[i].row == cu);
+                 x0 + sg[i].x + sg[i].w - (in ? 2 : 0), y + barh - 3 - in, sg[i].row == cu);
     }
 }
 
@@ -591,7 +595,7 @@ static long barsproc(HWND h, WORD m, WORD wp, DWORD lp)
         GuiGetClientRect(h, &r);
         GuiSelectObject(dc, hf);
         GuiSetBkMode(dc, TRANSPARENT);
-        for (i = barpos, y = 0; y < r.bottom && i < (short)nd; i++, y += BARH)
+        for (i = barpos, y = 0; y < r.bottom && i < (short)nd; i++, y += barh)
             draw_bar(dc, i, y, r.right);
         if (y < r.bottom)
             fill(dc, 0, y, r.right, r.bottom, RGB(192, 192, 192));
@@ -600,14 +604,14 @@ static long barsproc(HWND h, WORD m, WORD wp, DWORD lp)
         GuiEndPaint(h, &ps);
         return 0;
     case WM_VSCROLL:
-        scroll(h, &barpos, nd, vis(h, BARH, 0), wp, lp);
+        scroll(h, &barpos, nd, vis(h, barh, 0), wp, lp);
         return 0;
     case WM_LBUTTONDOWN:
     case WM_RBUTTONDOWN:
     case WM_LBUTTONDBLCLK:
         GuiSetFocus(htab);
         GuiGetClientRect(h, &r);
-        i = barpos + (short)HIWORD(lp) / BARH;
+        i = barpos + (short)HIWORD(lp) / barh;
         if (i >= (short)nd)
             return 0;
         x = (short)LOWORD(lp) - BARX;
@@ -747,11 +751,13 @@ static void ranges(void)
 {
     short v;
     unsigned a, n = 0, d;
-    v = vis(hbars, BARH, 0);
+    v = vis(hbars, barh, 0);
     if (nrow) {
         d = rw_[cur].d;
         if ((short)d < barpos) barpos = d;
         if ((short)d >= barpos + v) barpos = d - v + 1;
+        if (barpos && barpos > (short)nd - v)   /* Bereich ist gewachsen  */
+            barpos = (short)nd > v ? nd - v : 0;
         a = first_row(d) + 1;
         while (a + n < nrow && rw_[a + n].d == d)
             n++;
@@ -2311,23 +2317,67 @@ static void command(WORD id)
     GuiSetFocus(htab);
 }
 
+/* Zwischen Balken und Liste liegt ein Teiler (6.9). Passen nicht alle
+   Platten hinein, rastet er auf ganze ein; ist mehr Platz, werden die
+   Balken hoeher. Die Hoehe steht als [Diskman] Bars= in der WIN.INI. */
+#define BARY 34                         /* Balken beginnen hier           */
+#define SPH  6                          /* Hoehe des Teilers              */
+#define STH  58                         /* vorgemerkte Schritte           */
+static short edge = 2;                  /* Rahmen des Fensters hbars      */
+static void split_layout(short bh, short pull)  /* bh 0: was die Platten brauchen */
+{
+    static short last;
+    RECT r, c;
+    short n = nd ? nd : 1, mx, i;
+    GuiGetClientRect(hmain, &r);
+    mx = r.bottom - BARY - SPH - STH - 26 - HEADH - (bh ? 1 : 4) * ROWH;
+    if (!bh)
+        bh = (n > 4 ? 4 : n) * BARH;
+    if (bh > mx) bh = mx;
+    if (bh < BARH) bh = BARH;
+    barh = BARH;
+    if (bh >= n * BARH) {
+        barh = bh / n;
+        if (barh > BARHX) barh = BARHX;
+        bh = barh * n;
+    } else
+        bh = bh / BARH * BARH;
+    if (pull) {                         /* nur zeichnen, was sich aendert */
+        barw = bh;
+        if (bh == last)
+            return;
+    }
+    last = bh;
+    for (i = 0; i < 2; i++) {
+        GuiMoveWindow(hbars, 6, BARY, r.right - 12, bh + edge, 1);
+        spy = BARY + bh + edge;
+        GuiGetClientRect(hbars, &c);
+        if (c.bottom >= bh)
+            break;
+        edge += bh - c.bottom;          /* sonst passt die letzte nicht   */
+    }
+    GuiMoveWindow(htab, 6, spy + SPH, r.right - 12, r.bottom - spy - SPH - STH - 22, 1);
+}
+static int on_split(short y) { return y >= spy && y < spy + SPH; }
+static void split_drag(short y)
+{
+    short bh = y - spd - BARY - edge, all = (nd ? nd : 1) * BARH;
+    if (bh < all) {                     /* naechste ganze Platte          */
+        bh += BARH / 2;
+        if (bh > all) bh = all;
+    }
+    split_layout(bh < BARH ? BARH : bh, 1);
+    ranges();
+}
+
 static void layout(void)
 {
     RECT r;
-    short i, x, y, bh, sh = 58;
+    short i, x, sh = STH;
     GuiGetClientRect(hmain, &r);
     for (i = 0, x = 6; i < NBTN; i++, x += 85)
         GuiMoveWindow(hbtn[i], x, 5, 82, 24, 1);
-    y = 34;
-    x = r.bottom - y - sh - 20 - HEADH - 5 * ROWH;      /* 5 Zeilen Liste  */
-    bh = nd > 4 ? 4 * BARH : nd * BARH;
-    if (bh > x)
-        bh = x / BARH * BARH;
-    if (bh < BARH)
-        bh = BARH;
-    GuiMoveWindow(hbars, 6, y, r.right - 12, bh + 2, 1);
-    y += bh + 6;
-    GuiMoveWindow(htab, 6, y, r.right - 12, r.bottom - y - sh - 22, 1);
+    split_layout(barw, 0);
     rlab.left = 6;
     rlab.top = r.bottom - sh - 18;
     rlab.right = r.right - 6;
@@ -2383,6 +2433,38 @@ static long mainproc(HWND h, WORD m, WORD wp, DWORD lp)
         if (hsteps && wp != 1) {
             layout();
             ranges();
+        }
+        return 0;
+    case WM_SETCURSOR:
+        if (wp != h || LOWORD(lp) != 1)
+            break;
+        GuiGetCursorPos(&p);
+        GuiScreenToClient(h, &p);
+        if (!spdrag && !on_split(p.y))
+            break;
+        GuiSetCursor(hsize);
+        return 1;
+    case WM_LBUTTONDOWN:                /* Teiler ziehen                  */
+        if (on_split((short)HIWORD(lp))) {
+            spdrag = 1;
+            spl = (short)HIWORD(lp);
+            spd = spl - spy;
+            GuiSetCapture(h);
+            GuiSetCursor(hsize);
+        }
+        return 0;
+    case WM_MOUSEMOVE:
+        if (spdrag && (short)HIWORD(lp) != spl) {
+            spl = (short)HIWORD(lp);
+            split_drag(spl);
+        }
+        return 0;
+    case WM_LBUTTONUP:
+        if (spdrag) {
+            spdrag = 0;
+            GuiReleaseCapture();
+            if (barw)
+                GuiWriteProfile("WIN.INI", "Diskman", "Bars", ns(barw, 0));
         }
         return 0;
     case WM_SETFOCUS:
@@ -2534,6 +2616,10 @@ void main(void)
     hf = GuiCreateFontIndirect(&lf);
     hwait = GuiLoadCursor(IDC_WAIT);
     harrow = GuiLoadCursor(IDC_ARROW);
+    hsize = GuiLoadCursor(32645);       /* IDC_SIZENS                     */
+    barw = GuiGetProfileInt("WIN.INI", "Diskman", "Bars", 0);
+    if (barw < 0 || barw > 2000)
+        barw = 0;
     GuiRegisterClass("DiskMan", mainproc, 0, GuiGetStockObject(LTGRAY_BRUSH), 0, 0);
     GuiRegisterClass("DmBalken", barsproc, CS_HREDRAW | CS_VREDRAW | CS_DBLCLKS, 0, 0, 0);
     GuiRegisterClass("DmTabelle", tabproc, CS_HREDRAW | CS_VREDRAW | CS_DBLCLKS, 0, 0, 0);

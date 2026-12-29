@@ -30,6 +30,7 @@
 #include "atgui.h"
 #include "../include/athelp.h"
 #include "country.h"
+#include "../include/drv.h"
 
 #ifdef FAPI32                           /* 7.x: was es dort schon gibt    */
 #define NAPP    10
@@ -1165,10 +1166,27 @@ static long d_anz(HWND h, WORD m, WORD wp, DWORD lp)
     return 0;
 }
 
+/* Name der Karte vom geladenen Grafiktreiber nach p -> Laenge, 0 = keiner */
+static short card_drv(char *p)
+{
+#ifdef DRVL_DDI
+    static struct fapi_drvinfo di;
+    static struct drv_info dd;
+    WORD i;
+    for (i = 0; !DosDrvInfo(i, &di); i++)
+        if (di.kind == 1 && !DosDrvDdi(i, &dd) && dd.cls == DRVC_DISPLAY && dd.desc[0]) {
+            scpy(p, dd.desc, sizeof(dd.desc));
+            return slen(p);
+        }
+#endif
+    return 0;
+}
+
 static void a_anz(void)
 {
     struct dlgb d;
     static BYTE reg;
+    short k;
     char *p;
     res_scan();
     a_res = o_res;
@@ -1181,16 +1199,20 @@ static void a_anz(void)
     /* wie Windows 2000: "Bildschirm: Standardbildschirm an <Karte>" */
     scpy(line, "Standardbildschirm an ", 300);
     p = line + slen(line);
+    k = card_drv(p);                            /* geladener Treiber      */
     if (!FAPI_FAILED(VioVesa(VESA_MODE, 0, &vm)) && vm.version) {
-        scpy(p, "VESA ", 8);
-        p += 5;
-        *p++ = (char)('0' + ((vm.version >> 8) & 15));
-        *p++ = '.';
-        *p++ = (char)('0' + (vm.version & 15));  /* Nebenversion binaer */
+        if (!k) {
+            scpy(p, "VESA ", 8);
+            p += 5;
+            *p++ = (char)('0' + ((vm.version >> 8) & 15));
+            *p++ = '.';
+            *p++ = (char)('0' + (vm.version & 15));  /* Nebenversion binaer */
+        } else
+            p += k;
         scpy(p, " (", 4);
         p = num(p + 2, vm.mem_kb);
         scpy(p, " KB)", 8);
-    } else
+    } else if (!k)
         scpy(p, "VGA", 8);
     DlgBegin(&d, tpl, sizeof(tpl), WS_POPUP | WS_CAPTION | WS_SYSMENU, -1, -1, 224, 224,
              "Anzeige");

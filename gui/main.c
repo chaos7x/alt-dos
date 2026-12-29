@@ -466,6 +466,7 @@ void gui_main(void)
         p++;
     krnl_init();
     w16_stubs();                                /* WIN16.DLL: noch nicht da */
+    xw_own();
     if (gdi_init()) {
         puts("GUI: zu wenig Speicher f\x81r die Grafik\r\n");
         DosExit(8);
@@ -636,9 +637,15 @@ void gui_main(void)
                 bg = 1;
                 continue;
             }
-            if (wt[t].state == WT_RUN && user_task_has_work(t)) {
+            if (wt[t].state == WT_RUN && (xw_task ? xw_task == t + 1 || xw_ingui(t) : 1) &&
+                (xw_task == t + 1 || user_task_has_work(t))) {
                 BYTE n;
+                /* rechnet drueben: nur warten, wenn sonst nichts zu tun
+                   ist - sonst bekaeme jede Nachricht der anderen eine Frist */
+                xw_late = xw_task == t + 1 && (ran || busy || srv_act);
                 task_run(t);
+                if (xw_task == t + 1)
+                    continue;
                 for (n = 0; dy_next && n < 8; n++) {    /* DirectedYield */
                     int d = dy_next - 1;
                     dy_next = 0;
@@ -714,7 +721,10 @@ void gui_main(void)
         if (!ran)
             tt_idle();
         desk_poll();                            /* Hintergrund, Schoner, Blinken */
-        srv_idle(ran);                          /* = DosSleep(10)       */
+        /* = DosSleep(10), aber nicht, solange ein Win16-Programm drueben
+           rechnet (split.c): darauf wartet xw_go, und das kehrt gleich
+           zurueck, wenn es die Oberflaeche braucht */
+        srv_idle(ran || xw_task);
     }
     {   /* Klang zum Ende, ganz abspielen (Bild steht noch) */
         static const char __far k_ex[] = "SystemExit";

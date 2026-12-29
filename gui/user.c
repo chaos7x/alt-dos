@@ -1676,6 +1676,7 @@ int user_sent_done(int t)
     return wt[t].s_out && s_ans[t][(wt[t].s_out - 1) & (NSO - 1)].done;
 }
 
+int user_task_hung(int t);
 long send_msg(HWND h, WORD m, WORD wp, DWORD lp)
 {
     struct wnd FAR *w;
@@ -1731,7 +1732,10 @@ long send_msg(HWND h, WORD m, WORD wp, DWORD lp)
             process_sent(t);
         else if (wt[t].sent == 1)
             proc_sent(t);
-        else
+        else if (m == 0x0011 && xw_task == o + 1 && wt[o].sent == 1 && user_task_hung(o)) {
+            wt[o].sent = 0;             /* WM_QUERYENDSESSION, rechnet im  */
+            break;                      /* eigenen Prozess und antwortet   */
+        } else                          /* nicht: gilt als Nein            */
             task_yield_to_main();
     }
     wt[t].wait_reply = wr;

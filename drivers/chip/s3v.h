@@ -87,6 +87,8 @@
 #define SC_COPY     (0xCCUL << 17)
 #define SC_PAT      (0xF0UL << 17)
 #define SC_XOR      (0x5AUL << 17)
+#define SC_ROPS(r)  ((uint32_t)((r) * 0x11U) << 17)    /* rop mit Quelle */
+#define SC_ROPP(r)  ((uint32_t)(((r) & 3) * 5U | ((r) >> 2) * 0x50U) << 17) /* Muster */
 #define SC_XP       0x02000000UL        /* nach rechts                    */
 #define SC_YP       0x04000000UL        /* nach unten                     */
 #define SC_RECT     0x10000000UL        /* Rechteck, sonst BitBLT         */
@@ -111,6 +113,10 @@ struct s3v {
                                            2 = 8 (nur s3v_adopt)          */
     uint8_t lines;                      /* nur einzeilige Auftraege       */
     uint8_t cur;                        /* Zeiger ist an                  */
+    uint8_t rop;                        /* 0 = setzen, sonst verknuepfen
+                                           s3v_fill, _bres, _copy, _mono, _image,
+                                           _dset ihre Farbe S mit dem Bild D:
+                                           Bit (S << 1 | D) von rop       */
     uint16_t w, h;
     uint16_t pitch;                     /* Byte je Zeile                  */
     uint32_t cmd, sbase, dbase;         /* zuletzt gesetzt                */
@@ -502,6 +508,14 @@ static void s3v_cmd(struct s3v *k, uint32_t c)
         s3v_put(k, S3_CMD, c);
     }
 }
+static uint32_t s3v_src(struct s3v *k)
+{
+    return k->rop ? SC_ROPS(k->rop) : SC_COPY;
+}
+static uint32_t s3v_pat(struct s3v *k)
+{
+    return k->rop ? SC_ROPP(k->rop) : SC_PAT;
+}
 /* Zeile y als Anfang der Rechnung -> was als y uebrig bleibt */
 static uint16_t s3v_line(struct s3v *k, uint16_t y, uint8_t src)
 {
@@ -536,7 +550,7 @@ static void s3v_op(struct s3v *k, uint32_t c, uint32_t rop)
 static void s3v_fill(struct s3v *k, uint16_t x, uint16_t y, uint16_t w,
                      uint16_t h, uint32_t c)
 {
-    s3v_op(k, c, SC_PAT);
+    s3v_op(k, c, s3v_pat(k));
     s3v_rect(k, x, y, w, h);
 }
 static void s3v_xor(struct s3v *k, uint16_t x, uint16_t y, uint16_t w,
@@ -599,7 +613,7 @@ static int s3v_bres(struct s3v *k, const struct hw_line HWPTR l, uint32_t c, uin
         c = (uint8_t)c | (uint16_t)c << 8;
     s3v_put(k, S3_LPATFG, c & 0xFFFFUL);
     s3v_put(k, S3_LCMD, SC_AUTO | SC_DRAW | (k->deep ? 0 : SC_16) | SC_MONOPAT | SC_LINE |
-                        (xor ? SC_XOR : SC_PAT));
+                        (xor ? SC_XOR : s3v_pat(k)));
     k->cmd = 0;
     s3v_put(k, S3_LXEND, (uint32_t)x0 << 16 | x1);
     s3v_put(k, S3_LDX, dx);
@@ -636,7 +650,7 @@ static void s3v_copy(struct s3v *k, uint16_t sx, uint16_t sy, uint16_t dx,
                      uint16_t dy, uint16_t w, uint16_t h)
 {
     uint8_t up = sy < dy, back = sy == dy && sx < dx;
-    s3v_cmd(k, SC_ALL | SC_COPY | (back ? 0 : SC_XP) | (up ? 0 : SC_YP));
+    s3v_cmd(k, SC_ALL | s3v_src(k) | (back ? 0 : SC_XP) | (up ? 0 : SC_YP));
     if (up) {                           /* nach unten: von unten          */
         sy += h - 1;
         dy += h - 1;
@@ -663,7 +677,7 @@ static void s3v_mono(struct s3v *k, uint16_t x, uint16_t y, uint16_t w,
                      uint16_t h, uint32_t fg, uint32_t bg, uint8_t trans,
                      uint16_t cx0, uint16_t cy0, uint16_t cx1, uint16_t cy1)
 {
-    s3v_cmd(k, SC_ALL | SC_COPY | SC_XP | SC_YP | SC_CPU | SC_MONO | SC_DW |
+    s3v_cmd(k, SC_ALL | s3v_src(k) | SC_XP | SC_YP | SC_CPU | SC_MONO | SC_DW |
                SC_CLIP | (trans ? SC_TRANS : 0));
     s3v_put(k, S3_SRCFG, fg);
     s3v_put(k, S3_SRCBG, bg);
@@ -679,7 +693,7 @@ static void s3v_mono(struct s3v *k, uint16_t x, uint16_t y, uint16_t w,
 static void s3v_image(struct s3v *k, uint16_t x, uint16_t y, uint16_t w,
                       uint16_t h)
 {
-    s3v_cmd(k, SC_ALL | SC_COPY | SC_XP | SC_YP | SC_CPU | SC_DW);
+    s3v_cmd(k, SC_ALL | s3v_src(k) | SC_XP | SC_YP | SC_CPU | SC_DW);
     s3v_put(k, S3_WH, (uint32_t)(w - 1) << 16 | h);
     s3v_put(k, S3_SRCXY, 0);
     s3v_put(k, S3_DSTXY, (uint32_t)x << 16 | y);
@@ -691,7 +705,7 @@ static void s3v_image(struct s3v *k, uint16_t x, uint16_t y, uint16_t w,
    Plaetze */
 static void s3v_dset(struct s3v *k, uint8_t mono, uint32_t fg, uint32_t bg, uint8_t trans)
 {
-    s3v_cmd(k, SC_ALL | SC_COPY | SC_XP | SC_YP | SC_CPU | SC_DW | SC_CLIP |
+    s3v_cmd(k, SC_ALL | s3v_src(k) | SC_XP | SC_YP | SC_CPU | SC_DW | SC_CLIP |
                (mono ? SC_MONO : 0) | (trans ? SC_TRANS : 0));
     s3v_put(k, S3_SRCFG, fg);
     s3v_put(k, S3_SRCBG, bg);

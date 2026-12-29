@@ -23,11 +23,13 @@
  *      ohne GPUPDATE.EXE oder mit /NOGPO entfaellt der Schritt).
  *   Ist das Maschinenkennwort aelter als 30 Tage, ruft LOGON vorher
  *   DOMJOIN /RENEW /Q.
+ *   7. Benutzername als Empfaenger von Kurznachrichten (NET NAME, 6.9).
  * ERRORLEVEL: 0 ok, 1 Anmeldung gescheitert, 2 Aufruf, 3 angemeldet, aber
  * Heimlaufwerk nicht verbunden.
  */
 #include "fapi.h"
 #include "util.h"
+#include "nbapi.h"
 #define NET_RESOLVE_FN
 #include "net.h"
 #include "krb5.h"
@@ -356,6 +358,9 @@ void main(void)
     if (!nohome)
         home();
     restore();
+    /* Kurznachrichten (NET SEND) auch an den Benutzernamen; ohne NETBIOS.EXE
+       oder bei vergebenem Namen bleibt es beim Rechnernamen */
+    NetMessageNameAdd("", user, 0);
     if (!nogpo)
         gpupdate();
     cr_zero(&df, sizeof(df));

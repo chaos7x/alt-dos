@@ -75,7 +75,10 @@ struct drv_header {
                                        Zeitgebung, Zeiger herstellen);
                                        unit = 0: das Bild geht gleich weg
                                        (Wechsel, Text, Schlaf) - Zeiger
-                                       aus. Nicht warten -> DRV_OK      */
+                                       aus; lba = 3 (6.9): als Naechstes
+                                       stellt das BIOS einen anderen Modus
+                                       ein - Eigenes an der Karte (DH_GFXLIN)
+                                       zuruecknehmen. Nicht warten -> DRV_OK */
 #define DRV_CDAUDIO     12          /* 6.6, CD-Audio (FAPI_CDAUDIO): count
                                        = CDA_* (fapi_abi.h), lba = a,
                                        blocks[0] = b, blocks[1] = Laenge
@@ -276,7 +279,19 @@ struct drv_req {
                                        mit Grenze FFFFh - bis zum naechsten
                                        DH_GFXMAP. BX = 0: beide zurueck, vor
                                        DH_PHYSFREE                        */
-#define DRV_VERSION     0x010A      /* dieser Kopfdatei: Haupt << 8 | Neben.
+#define DH_GFXLIN       56          /* 6.9 (DDI 1.11, vorlaeufig), Grafik-
+                                       treiber: die Karte kann linearen Bild-
+                                       speicher, ihr BIOS (VBE 1.2) kennt nur
+                                       das Fenster bei A0000h. DX:CX = Adresse,
+                                       BX = Groesse in KB. Der Kernel meldet
+                                       die Modi dann als linear; der Treiber
+                                       schaltet ihn bei DRV_GFX unit = 1 mit
+                                       Bit 14 in lba ein, bei unit = 0, lba = 3
+                                       wieder aus -> AX = 0.
+                                       BX = 0: abmelden -> AX = 1: geht nicht,
+                                       eine Sitzung benutzt ihn (DRV_DEINIT
+                                       dann ablehnen)                     */
+#define DRV_VERSION     0x010B      /* dieser Kopfdatei: Haupt << 8 | Neben.
                                        Neben steigt mit jedem neuen DRV_*,
                                        DH_* oder Feld, Haupt nur bei einem
                                        Bruch (docs/DDI.md)                */
@@ -319,10 +334,11 @@ struct emu_regs {                   /* start.asm exc7, unten zuerst       */
     unsigned long  ves, vds, vfs, vgs;  /* nur aus V86                    */
 };
 #define GFX_XMODE       0x3E00u     /* erste Nummer eines Zusatzmodus     */
-#define GFX_NXMODE      4
+#define GFX_NXMODE      8           /* bis 6.8: 4                         */
 struct gfx_xmode {
     unsigned short base;            /* VBE-Modus des BIOS als Grundlage
-                                       (gleiche Farbtiefe)                */
+                                       (gleiche Farbtiefe); ab 6.9 auch 0:
+                                       den sucht der Kernel               */
     unsigned short width, height, pitch;
     unsigned char  bpp;
     unsigned char  res;

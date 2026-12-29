@@ -72,6 +72,7 @@
 #define MG_NOT      0x00050000UL        /* nicht Bild                     */
 #define MG_XOR      0x00060000UL
 #define MG_COPY     0x000C0000UL
+#define MG_MIX(r)   (MG_RSTR | (uint32_t)(r) << 16)     /* s. mix       */
 #define MG_BFCOL    0x04000000UL
 #define MG_BMONOWF  0x08000000UL
 #define MG_TRANSC   0x40000000UL
@@ -92,6 +93,10 @@ struct mga {
     uint32_t ybot, cx;                  /* Grenzen des ganzen Bilds       */
     uint32_t ctl;                       /* zuletzt gesetztes DWGCTL       */
     uint8_t clip;                       /* Ausschnitt ist eingeengt       */
+    uint32_t mix;                       /* 0 = setzen, sonst MG_MIX(r): so
+                                           verknuepfen mga_fill, _bres, _copy,
+                                           _mono, _image ihre Farbe S mit dem
+                                           Bild D: Bit (S << 1 | D) von r  */
     uint8_t saved;
     uint8_t s_misc, s_ext[6], s_clk[6], s_dac[21];
     uint32_t macc;                      /* MACCESS (nur mga_adopt)        */
@@ -505,6 +510,10 @@ static void mga_ctl(struct mga *k, uint32_t c)
         hm_wr32(k->regs, MG_DWGCTL, c);
     }
 }
+static uint32_t mga_mix(struct mga *k)
+{
+    return k->mix ? k->mix : MG_COPY;
+}
 static void mga_noclip(struct mga *k)
 {
     if (!k->clip)
@@ -520,10 +529,21 @@ static void mga_fill(struct mga *k, uint16_t x, uint16_t y, uint16_t w,
                      uint16_t h, uint32_t c)
 {
     mga_noclip(k);
-    mga_ctl(k, MG_TRAP | MG_SOLID | MG_ARZERO | MG_SGNZERO | MG_SHFTZERO | MG_COPY);
+    mga_ctl(k, MG_TRAP | MG_SOLID | MG_ARZERO | MG_SGNZERO | MG_SHFTZERO | mga_mix(k));
     hm_wr32(k->regs, MG_FCOL, mga_col(k, c));
     hm_wr32(k->regs, MG_FXBNDRY, ((uint32_t)(x + w) << 16) | x);
     hm_wr32(k->regs, MG_YDSTLEN + MG_GO, ((uint32_t)y << 16) | h);
+}
+
+/* noch eine Flaeche gleich nach mga_fill, Verknuepfung und Schnitt stehen;
+   3 Plaetze */
+static void mga_next(struct mga *k, uint16_t x, uint16_t y, uint16_t w,
+                     uint16_t h, uint32_t c)
+{
+    HWREGS r = k->regs;
+    hm_wr32(r, MG_FCOL, mga_col(k, c));
+    hm_wr32(r, MG_FXBNDRY, ((uint32_t)(x + w) << 16) | x);
+    hm_wr32(r, MG_YDSTLEN + MG_GO, ((uint32_t)y << 16) | h);
 }
 
 /* wie mga_fill, aber jeder Punkt mit c exklusiv-oder verknuepft */
@@ -552,7 +572,7 @@ static void mga_invert(struct mga *k, uint16_t x, uint16_t y, uint16_t w,
 static void mga_bres(struct mga *k, const struct hw_line HWPTR l, uint32_t c, uint8_t xor)
 {
     mga_noclip(k);
-    mga_ctl(k, MG_LINE | MG_SOLID | MG_SHFTZERO | MG_BFCOL | (xor ? MG_RSTR | MG_XOR : MG_COPY));
+    mga_ctl(k, MG_LINE | MG_SOLID | MG_SHFTZERO | MG_BFCOL | (xor ? MG_RSTR | MG_XOR : mga_mix(k)));
     hm_wr32(k->regs, MG_FCOL, mga_col(k, c));
     hm_wr32(k->regs, MG_SGN, (l->fl & LN_YMAJ ? 0UL : 1UL) | (l->fl & LN_LEFT ? 2 : 0) |
                              (l->fl & LN_UP ? 4 : 0));
@@ -582,7 +602,7 @@ static void mga_copy(struct mga *k, uint16_t sx, uint16_t sy, uint16_t dx,
     else
         to += w;
     mga_noclip(k);
-    mga_ctl(k, MG_BITBLT | MG_SHFTZERO | MG_BFCOL | MG_COPY);
+    mga_ctl(k, MG_BITBLT | MG_SHFTZERO | MG_BFCOL | mga_mix(k));
     hm_wr32(k->regs, MG_SGN, sg);
     hm_wr32(k->regs, MG_AR5, step);
     hm_wr32(k->regs, MG_AR0, to);
@@ -617,7 +637,7 @@ static void mga_mono(struct mga *k, uint16_t x, uint16_t y, uint16_t w,
                      uint16_t h, uint32_t fg, uint32_t bg, uint8_t trans,
                      uint16_t cx0, uint16_t cy0, uint16_t cx1, uint16_t cy1)
 {
-    mga_ctl(k, MG_ILOAD | MG_SGNZERO | MG_SHFTZERO | MG_COPY | MG_BMONOWF |
+    mga_ctl(k, MG_ILOAD | MG_SGNZERO | MG_SHFTZERO | mga_mix(k) | MG_BMONOWF |
                (trans ? MG_TRANSC : 0));
     hm_wr32(k->regs, MG_FCOL, mga_col(k, fg));
     hm_wr32(k->regs, MG_BCOL, mga_col(k, bg));
@@ -638,7 +658,7 @@ static void mga_image(struct mga *k, uint16_t x, uint16_t y, uint16_t w,
                       uint16_t h)
 {
     mga_noclip(k);
-    mga_ctl(k, MG_ILOAD | MG_SGNZERO | MG_SHFTZERO | MG_COPY | MG_BFCOL);
+    mga_ctl(k, MG_ILOAD | MG_SGNZERO | MG_SHFTZERO | mga_mix(k) | MG_BFCOL);
     hm_wr32(k->regs, MG_AR5, 0);
     hm_wr32(k->regs, MG_AR0, w - 1);
     hm_wr32(k->regs, MG_AR3, 0);

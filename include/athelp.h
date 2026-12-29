@@ -29,6 +29,7 @@
 #define HLP_PACKAGER  190
 #define HLP_RECORDER  200
 #define HLP_TERMINAL  210
+#define HLP_MESSAGES  220
 #define HLP_SOUNDREC  300
 #define HLP_MEDIA     310
 #define HLP_CDPLAYER  320

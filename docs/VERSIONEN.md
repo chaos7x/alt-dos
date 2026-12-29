@@ -34,6 +34,10 @@ meldet“, `docs/NETZWERK.md` „Wenn eine Karte nicht mehr sendet“).
 Dazu Paket H: meldet der Chipsatz einen Speicherfehler, den ECC nicht
 berichtigen kann, hält das System an, bevor falsche Daten auf die Platte
 kommen (`docs/TREIBER.md` „ECC-Speicher“).
+Seit 29.12.2026 lassen sich Win16-Programme getrennt von der Oberfläche
+ausführen, je Programm mit einem Haken wie bei Windows NT oder für alle mit
+`SET WIN16PROC=1` (Vorgabe aus, vorher als Versuch 6.99 geplant,
+`docs/ZWEI-PROZESSE.md`).
 
 AT-DOS 6.8.1 ist fertig (Auftrag des Nutzers, 28.12.2026: „mach auch eine
 6.8.1 daraus“, Freigabe am selben Tag per Karte: „Beide freigeben“, zusammen

@@ -39,7 +39,9 @@ LPSTR API lstrcat(LPSTR d, LPCSTR s);
 unsigned get_bp2(void);
 unsigned lsl_(unsigned sel);
 #pragma aux lsl_ = 0x0F 0x03 0xC3 __parm [__bx] __value [__ax];
-#pragma aux lar_k = 0x0F 0x02 0xC3 0x74 0x02 0x31 0xC0 __parm [__bx] __value [__ax];
+#pragma aux lar_k = 0x0F 0x02 0xC3 0x74 0x02 0x31 0xC0 \
+    0x88 0xE3 0x80 0xE3 0x1A 0x80 0xFB 0x10 0x75 0x03 0x80 0xCC 0x0A \
+    __parm [__bx] __value [__ax] __modify [__bx];
 unsigned lar_k(unsigned sel);
 
 static char up(char c) { return (char)(c >= 'a' && c <= 'z' ? c - 32 : c); }
@@ -54,6 +56,8 @@ static int getdesc(WORD sel)
 }
 static int setdesc(WORD sel)
 {
+    if (xw_dx())
+        sd.acc |= 0x100;                /* Code laeuft in der GUI         */
     return !NK_FAILED(fapi_sel(NK_SEGCTL, SELOF((void FAR *)&sd), SEG_SETDESC,
                                  sel, OFFOF((void FAR *)&sd)));
 }
@@ -209,7 +213,7 @@ WORD API AllocCStoDSAlias(WORD s)
 }
 WORD API AllocDStoCSAlias(WORD s)
 {
-    WORD n = fapi_call(NK_SEGCTL, SEG_ALIAS, s, 1);
+    WORD n = fapi_call(NK_SEGCTL, SEG_ALIAS, s, 1 + xw_dx());
     return NK_FAILED(n) ? 0 : n;
 }
 /* Ziel dst bekommt Basis/Grenze von src, Art umgedreht (Code <-> Daten).
@@ -226,7 +230,7 @@ WORD API PrestoChangoSelector(WORD src, WORD dst)
     if (setdesc(dst))
         return dst;
     if ((src | 7) == (dst | 7) &&
-        !NK_FAILED(fapi_call(NK_SEGCTL, code ? SEG_TODATA : SEG_TOCODE, dst, 0)))
+        !NK_FAILED(fapi_call(NK_SEGCTL, code ? SEG_TODATA : SEG_TOCODE, dst, xw_dx())))
         return dst;
     return 0;
 }
@@ -444,7 +448,7 @@ WORD API SelectorAccessRights(WORD s, WORD op, WORD val)
     /* SEG_SETDESC aendert nur Alias-Eintraege; eigene Segmente schaltet
        der Kernel mit TODATA/TOCODE um (Lader von CDRUTL50.DLL, CorelDRAW 5:
        macht sein Segment 1 zu Daten und schreibt ueber ES hinein) */
-    if (NK_FAILED(fapi_call(NK_SEGCTL, (val & 0x08) ? SEG_TOCODE : SEG_TODATA, s | 7, 0))) {
+    if (NK_FAILED(fapi_call(NK_SEGCTL, (val & 0x08) ? SEG_TOCODE : SEG_TODATA, s | 7, xw_dx()))) {
         sd.acc = (sd.acc & 0x80) | ((val & 0x08) ? 0x7A : 0x72);
         setdesc(s);
     }
@@ -1067,7 +1071,7 @@ DWORD API MyAlloc(WORD w, WORD sz, WORD el)
     if (sz || (w & 0x10))
         h = GlobalAlloc(0x42, n);               /* GMEM_MOVEABLE|ZEROINIT */
     if (h && (w & 7) != 1 && (w & 7) != 7)
-        fapi_call(NK_SEGCTL, SEG_TOCODE, h, 0);
+        fapi_call(NK_SEGCTL, SEG_TOCODE, h, xw_dx());
     /* wie Windows (Wine GLOBAL_CreateBlock): Griff eines beweglichen
        Segments = Selektor - 1; der Blinker-Lader (WS_FTP) rechnet den
        Selektor als Griff + 1 */

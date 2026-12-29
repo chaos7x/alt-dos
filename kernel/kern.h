@@ -629,6 +629,8 @@ int __far pg_lfb_tab(unsigned pages);   /* Tabellen fuer grosse Bilder, 0 = nein
 unsigned long __far pg_mmio(unsigned long phys, unsigned pages); /* Geraeteregister */
 void __far pg_mmio_free(unsigned long base, unsigned pages);
 #define VB_SPLIT 0x100                  /* gmul: Fenster A schreiben, B lesen */
+#define VB_DRV   0x200                  /* ... linear, stellt der Treiber ein
+                                           (DH_GFXLIN)                    */
 int __far vio_setvesa(int s, int t, struct fapi_vesamode __far *o, unsigned pages,
                       unsigned long phys, unsigned gmul, int nosave);
 extern unsigned win_csel;                       /* Cache-Fenster fuer pg_win */
@@ -701,6 +703,8 @@ int __far apm_off(void);                   /* vesa.c: APM aus, nur bei Fehler zu
 int __far acpi_off(void);                  /* vesa.c: ACPI S5, nur bei Fehler zurueck */
 void __far pci_pm(int wake);                /* bus.c: PCI-Koepfe sichern/zurueck */
 int __far gfx_isfg(int s);                 /* vgagfx.c: DH_GFXFG */
+unsigned __far vesa_linreg(unsigned hi, unsigned lo, unsigned kb);  /* vesa.c: DH_GFXLIN */
+int __far gfx_vesaused(void);           /* vgagfx.c: Sitzung im VESA-Modus? */
 unsigned __far gfx_map(unsigned ksel, unsigned slot);  /* vgagfx.c: DH_GFXMAP */
 void __far pg_mmio_user(unsigned long base, unsigned pages);  /* paging.c */
 int __far gfx_textfg(void);                /* vgagfx.c: Text vorn (vesa.c) */

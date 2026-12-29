@@ -211,8 +211,7 @@ Programm-Managers, Zubehör aus osFree und GW-BASIC
 (`docs/FUNKTIONEN.md`), DOS-Box-Code nur bei Bedarf
 (`docs/BOXCODE-BEDARF.md`).
 
-Danach gibt es auf 5.x (nach 5.7) und 6.x (nach 6.9, abgesehen vom
-Versuch 6.99) nur noch Pflege und Fehlerbehebungen; Neues kommt nur noch
+Danach gibt es auf 5.x (nach 5.7) und 6.x (nach 6.9) nur noch Pflege und Fehlerbehebungen; Neues kommt nur noch
 in 7.x.
 
 **Schnittstellen in 6.x festzurren** (Entscheidung des Nutzers,
@@ -321,6 +320,11 @@ Nicht für 6.8: NE-Lader und Konsole aus dem Kernel, eigenes Gate.
   Windows 3.1, mit Rücksicht auf die schwachen Prozessoren der Zeit.
   Daran ändert `WIN16.DLL` nichts: ein eigenes Modul, aber im selben
   Prozess.
+
+**Erledigt 29.12.2026**: gebaut, gemessen und nach Entscheidung des Nutzers
+ausgeschaltet in die **6.9** übernommen, mit einem Haken je Programm wie bei
+NT (Aufbau, Messwerte, Grenzen: `docs/ZWEI-PROZESSE.md`). Eine eigene
+Version 6.99 gibt es damit nicht. Der Rahmen, wie er vorher feststand:
 
 **Versuchsversion 6.99: „Win16 und GUI getrennt“** (Machbarkeitsnachweis,
 Idee des Nutzers, 22.12.2026; erst für 6.7/6.8 vorgemerkt, am selben Tag

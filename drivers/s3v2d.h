@@ -18,6 +18,7 @@ struct s3v_card {
     struct s3v v;
     uint16_t w, h;
     HWREGS im;                          /* Bilddaten                      */
+    uint8_t inv;                        /* s2_put: Bits umkehren          */
     uint8_t rb[264];                    /* Zeile mit verdoppelten Bits    */
 };
 #define G2_CHIP struct s3v_card
@@ -64,7 +65,7 @@ static void s2_line(struct g2d *d, uint32_t s, uint32_t t, uint16_t w, uint8_t b
 }
 
 static void g2_rect(struct g2d *d, uint16_t x, uint16_t y, uint16_t w, uint16_t h,
-                    uint32_t c, uint8_t xor)
+                    uint32_t c, uint8_t rop)
 {
     uint32_t a;
 #ifdef S3V_TEST
@@ -72,23 +73,26 @@ static void g2_rect(struct g2d *d, uint16_t x, uint16_t y, uint16_t w, uint16_t 
 #endif
     g2_room(d, 6);
     if (!d->k.v.lines) {
-        if (xor)
-            s3v_xor(&d->k.v, x, y, w, h, c);
-        else
-            s3v_fill(&d->k.v, x, y, w, h, c);
+        d->k.v.rop = rop;
+        s3v_fill(&d->k.v, x, y, w, h, c);
+        d->k.v.rop = 0;
         return;
     }
-    s3v_op(&d->k.v, c, xor ? SC_XOR : SC_PAT);
+    s3v_op(&d->k.v, c, SC_ROPP(rop));
     for (a = s2_at(d, x, y); h; h--, a += d->k.v.pitch)
         s2_line(d, a, a, w, 0);
 }
 
-static int g2_line(struct g2d *d, const struct hw_line HWPTR l, uint32_t c, uint8_t xor)
+static int g2_line(struct g2d *d, const struct hw_line HWPTR l, uint32_t c, uint8_t rop)
 {
+    int r;
     g2_room(d, 9);
-    return s3v_bres(&d->k.v, l, c, xor);
+    d->k.v.rop = rop;
+    r = s3v_bres(&d->k.v, l, c, 0);
+    d->k.v.rop = 0;
+    return r;
 }
-static void g2_blit(struct g2d *d, uint16_t sx, uint16_t sy, uint16_t dx, uint16_t dy,
+static void s2_blit(struct g2d *d, uint16_t sx, uint16_t sy, uint16_t dx, uint16_t dy,
                     uint16_t w, uint16_t h)
 {
     uint8_t up = sy < dy, back = sy == dy && sx < dx;
@@ -96,7 +100,7 @@ static void g2_blit(struct g2d *d, uint16_t sx, uint16_t sy, uint16_t dx, uint16
     uint32_t s, t;
     if (d->k.v.lines) {
         g2_room(d, 1);
-        s3v_cmd(&d->k.v, SC_ALL | SC_COPY | (back ? 0 : SC_XP) | SC_YP);
+        s3v_cmd(&d->k.v, SC_ALL | s3v_src(&d->k.v) | (back ? 0 : SC_XP) | SC_YP);
         s = s2_at(d, sx, up ? sy + h - 1 : sy);
         t = s2_at(d, dx, up ? dy + h - 1 : dy);
         while (h--) {
@@ -133,6 +137,14 @@ static void g2_blit(struct g2d *d, uint16_t sx, uint16_t sy, uint16_t dx, uint16
     }
 }
 
+static void g2_blit(struct g2d *d, uint16_t sx, uint16_t sy, uint16_t dx, uint16_t dy,
+                    uint16_t w, uint16_t h, uint8_t rop)
+{
+    d->k.v.rop = rop;
+    s2_blit(d, sx, sy, dx, dy, w, h);
+    d->k.v.rop = 0;
+}
+
 static void g2_dup(struct g2d *d, uint16_t x, uint16_t y, uint16_t w)
 {
     uint32_t a;
@@ -163,8 +175,8 @@ static void s2_put(struct g2d *d, const uint8_t HWPTR s, uint16_t st, uint8_t m,
         return;
     }
     for (i = 0; i < st && i < sizeof(d->k.rb) / 2; i++) {
-        d->k.rb[i * 2] = s2_x2(s[i] >> 4) & m;
-        d->k.rb[i * 2 + 1] = s2_x2(s[i] & 15) & m;
+        d->k.rb[i * 2] = s2_x2((s[i] ^ d->k.inv) >> 4) & m;
+        d->k.rb[i * 2 + 1] = s2_x2((s[i] ^ d->k.inv) & 15) & m;
     }
     hm_outs32(d->k.im, (const uint8_t HWPTR)d->k.rb, dw2);
 }
@@ -200,29 +212,44 @@ static void s2_dset(struct g2d *d, uint8_t mono, uint32_t fg, uint32_t bg, uint8
 }
 
 static void g2_mono(struct g2d *d, const struct ddi_lmono HWPTR m, const uint8_t HWPTR s,
-                    uint16_t st, uint16_t w, uint16_t h)
+                    uint16_t st, uint16_t w, uint16_t h, uint8_t rop)
 {
-    uint8_t xs = d->k.v.deep & 1, tr = m->fl & 1, ps, two;
+    uint8_t xs = d->k.v.deep & 1, tr = m->fl & 1, ps, two, bg = 0;
     uint32_t c = m->fg;
-    if (xs && !tr) {
-        g2_rect(d, m->cx0, m->cy0, w, h, m->bg, 0);
+    if (xs && !tr && rop == G2_COPY) {
+        g2_rect(d, m->cx0, m->cy0, w, h, m->bg, G2_COPY);
         tr = 1;
     }
     /* 32 Bit: zwei Durchgaenge, je Spaltenart einer; haben beide Worte
-       dieselbe Farbe, reicht einer */
+       dieselbe Farbe, reicht einer. Deckend und verknuepft: danach die
+       umgekehrten Bits in der Hintergrundfarbe */
+    if (xs && !tr)
+        tr = bg = 1;
+    d->k.v.rop = rop;
+again:
     two = xs && (uint16_t)c != (uint16_t)(c >> 16);
     for (ps = two + 1; ps; ps--) {
         s2_dset(d, 1, ps == 2 ? c >> 16 : c, m->bg, tr);
         s2_data(d, m->x, m->cy0, m->w, h, m->cx0, m->cx1, s, st,
                 !xs ? 0 : ps == 2 ? 0x55 : two ? 0xAA : 0xFF);
     }
+    if (bg) {
+        bg = 0;
+        c = m->bg;
+        d->k.inv = 0xFF;
+        goto again;
+    }
+    d->k.inv = 0;
+    d->k.v.rop = 0;
 }
 
 static void g2_image(struct g2d *d, const struct ddi_lcolor HWPTR m, const uint8_t HWPTR s,
-                     uint16_t st)
+                     uint16_t st, uint8_t rop)
 {
+    d->k.v.rop = rop;
     s2_dset(d, 0, 0, 0, 0);
     s2_data(d, m->x, m->y, m->w, m->h, m->x, m->x + m->w, s, st, 0);
+    d->k.v.rop = 0;
 }
 
 #endif

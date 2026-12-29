@@ -161,7 +161,11 @@ static int vbe_mi(unsigned m)
    Fenster A bei A000h, 64 KB, lesbar und beschreibbar (oder wie bei den
    Tseng-BIOS A nur schreiben + B nur lesen, beide A000h: VB_SPLIT,
    beide Fenster werden gleich gestellt) -> vb_gmul, ohne
-   24 Bit (Punkte laegen ueber der Fenstergrenze). model Bit 7 = Fenster */
+   24 Bit (Punkte laegen ueber der Fenstergrenze). model Bit 7 = Fenster.
+   Kann die Karte es doch linear und der Grafiktreiber schaltet es ein
+   (DH_GFXLIN, S3.SYS), gilt der Modus als linear: VB_DRV */
+static unsigned long lin_ph;            /* DH_GFXLIN: Adresse, 0 = keiner */
+static unsigned lin_kb;
 static int vbe_mode(unsigned m, struct fapi_vesamode __far *o)
 {
     unsigned attr;
@@ -204,8 +208,22 @@ static int vbe_mode(unsigned m, struct fapi_vesamode __far *o)
     o->bpp = bpp;
     if (bpp == 16 && vb_ver >= 0x102 && rd8(RM_BUF + 0x200 + 33) == 5)
         o->bpp = 15;                            /* Gruen 5 Bit: 5-5-5    */
+    if (vb_gmul && lin_ph && ((mul16(o->pitch, o->height) + 1023) >> 10) <= lin_kb) {
+        vb_phys = lin_ph;
+        vb_gmul = VB_DRV;
+        model &= 0x7F;
+    }
     o->model = model;
     return 1;
+}
+
+unsigned __far vesa_linreg(unsigned hi, unsigned lo, unsigned kb)
+{
+    if (!kb && lin_ph && gfx_vesaused())
+        return 1;
+    lin_ph = kb ? ((unsigned long)hi << 16) | lo : 0;
+    lin_kb = kb;
+    return 0;
 }
 
 /* Zusatzmodi des Grafiktreibers (DH_GFXMODE, 6.6): Modi, die das BIOS
@@ -224,8 +242,10 @@ unsigned __far vesa_xmodes(unsigned sel, unsigned off, unsigned n)
     for (i = 0; i < n * sizeof(struct gfx_xmode); i++)
         ((unsigned char *)xm)[i] = t[i];
     nxm = (unsigned char)n;
-    if (!n)                             /* Treiber weg: auch seine        */
+    if (!n) {                           /* Treiber weg: auch seine        */
         gfx_map(0, 0);                  /* Register in Ring 3 (DH_GFXMAP) */
+        lin_ph = 0;                     /* und der lineare Bildspeicher   */
+    }
     return 0;
 }
 
@@ -237,10 +257,22 @@ static struct gfx_xmode *xmode(unsigned m)
 }
 
 /* Zusatzmodus i beschreiben (Grundmodus des BIOS, Masse des Treibers);
-   1 = brauchbar */
+   1 = brauchbar. base = 0: irgendein Modus des BIOS in dieser Farbtiefe,
+   einmal gesucht */
 static int xm_desc(unsigned i, unsigned mem_kb, struct fapi_vesamode __far *o)
 {
-    if (!vbe_mode(xm[i].base, o) || !vb_phys || o->bpp != xm[i].bpp ||
+    unsigned long list;
+    unsigned j, m, kb;
+    if (!xm[i].base) {
+        if (!vbe_info(&list, &kb))
+            return 0;
+        for (j = 0; j < 256 && (m = rd16(list + j * 2)) != 0xFFFF; j++)
+            if (vbe_mode(m, o) && vb_phys && o->bpp == xm[i].bpp) {
+                xm[i].base = m;
+                break;
+            }
+    }
+    if (!xm[i].base || !vbe_mode(xm[i].base, o) || !vb_phys || o->bpp != xm[i].bpp ||
         mul16(xm[i].pitch, xm[i].height) > ((unsigned long)mem_kb << 10))
         return 0;
     o->mode = GFX_XMODE + i;

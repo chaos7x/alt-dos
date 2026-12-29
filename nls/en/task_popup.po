@@ -1,0 +1,137 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_popup.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "Nachrichten"
+msgstr "Messages"
+
+msgid "Diesen Namen gibt es im Netz nicht."
+msgstr "This name is not on the network."
+
+msgid "Der Empfänger nimmt keine Nachrichten an."
+msgstr "The receiver does not accept messages."
+
+msgid "Der Text ist zu lang."
+msgstr "The text is too long."
+
+msgid "Der Dienst NETBIOS läuft nicht."
+msgstr "NETBIOS service not running."
+
+msgid "Die Übertragung wurde abgebrochen."
+msgstr "The transfer was interrupted."
+
+msgid "Die Nachricht ließ sich nicht senden."
+msgstr "The message could not be sent."
+
+msgid "-- Mehr --"
+msgstr "-- More --"
+
+msgid "An (Name, * = Arbeitsgruppe): "
+msgstr "To (name, * = workgroup): "
+
+msgid "Text: "
+msgstr "Text: "
+
+msgid "Gesendet."
+msgstr "Sent."
+
+msgid "Nachricht von "
+msgstr "Message from "
+
+msgid "[Eingabe] Weiter   [A] Antworten "
+msgstr "[Enter] Continue   [A] Answer "
+
+msgid "POPUP läuft schon.\r\n"
+msgstr "POPUP is running.\r\n"
+
+msgid "Warten auf Nachrichten"
+msgstr "Waiting for messages"
+
+msgid ". [S] Senden  [Esc] Ende\r\n"
+msgstr ". [S] Send  [Esc] Exit\r\n"
+
+msgid "Keine Nachrichten"
+msgstr "No messages"
+
+msgid "Der Dienst NETBIOS lΣuft nicht."
+msgstr "NETBIOS service not running."
+
+msgid "Nachricht senden"
+msgstr "Send Message"
+
+msgid "Ganze Arbeits&gruppe"
+msgstr "Whole work&group"
+
+msgid "&Text:"
+msgstr "&Text:"
+
+msgid "&Senden"
+msgstr "&Send"
+
+msgid "&Antworten..."
+msgstr "&Reply..."
+
+msgid "&Neue Nachricht..."
+msgstr "&New Message..."
+
+msgid "&L÷schen"
+msgstr "&Delete"
+
+msgid ""
+"Nachrichten der AT-DOS-OberflΣche\n"
+"\n"
+"Tauscht kurze Nachrichten mit anderen AT-DOS-Rechnern,\n"
+"WinPopup (Windows fⁿr Workgroups) und NET SEND aus."
+msgstr ""
+"Messages of the AT-DOS desktop\n"
+"\n"
+"Exchanges short messages with other AT-DOS computers,\n"
+"WinPopup (Windows for Workgroups) and NET SEND."
+
+msgid "Zu wenig Speicher."
+msgstr "Not enough memory."
+
+msgid "&Neu...\tStrg+N"
+msgstr "&New...\tCtrl+N"
+
+msgid "&Antworten...\tStrg+R"
+msgstr "&Reply...\tCtrl+R"
+
+msgid "&L÷schen\tEntf"
+msgstr "&Delete\tDel"
+
+msgid "A&lle l÷schen"
+msgstr "Delete &All"
+
+msgid "&Beenden"
+msgstr "E&xit"
+
+msgid "&Klang"
+msgstr "&Sound"
+
+msgid "&Fenster nach vorn"
+msgstr "&Window to front"
+
+msgid "I&nfo..."
+msgstr "&About.."
+
+msgid "&Nachricht"
+msgstr "&Message"
+
+msgid "&Optionen"
+msgstr "&Options"
+
+msgid "&Hilfe"
+msgstr "&Help"
+
+msgid ""
+"POPUP: Nachrichten an diesen Rechner anzeigen und beantworten.\r\n"
+"\r\n"
+"POPUP     in der Oberfläche als Fenster, sonst im Textmodus\r\n"
+"\r\n"
+"Senden ohne Fenster: NET SEND Name Text\r\n"
+msgstr ""
+"POPUP: show and answer messages sent to this computer.\r\n"
+"\r\n"
+"POPUP     a window on the desktop, otherwise in text mode\r\n"
+"\r\n"
+"Send without a window: NET SEND name text\r\n"

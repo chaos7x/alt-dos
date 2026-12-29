@@ -40,52 +40,58 @@ static void g2_flush(struct g2d *d)
 }
 static void g2_begin(struct g2d *d)
 {
-    (void)d;
+    d->k.t.fs = 0;                      /* Ring 0 und Ring 3 wechseln sich ab */
 }
 
 static void g2_rect(struct g2d *d, uint16_t x, uint16_t y, uint16_t w, uint16_t h,
-                    uint32_t c, uint8_t xor)
+                    uint32_t c, uint8_t rop)
 {
 #ifdef W32_TEST
     c = ~c;                             /* Pruefbau: Flaechen der Einheit sichtbar */
 #endif
     g2_room(d, 1);
-    w32_fill(&d->k.t, x, y, w, h, c, xor ? W32_PATXOR : W32_PATCOPY);
+    w32_fill(&d->k.t, x, y, w, h, c, W32_ROPP(rop));
 }
-static int g2_line(struct g2d *d, const struct hw_line HWPTR l, uint32_t c, uint8_t xor)
+static int g2_line(struct g2d *d, const struct hw_line HWPTR l, uint32_t c, uint8_t rop)
 {
     g2_room(d, 1);
-    if (w32_bres(&d->k.t, l, c, xor ? W32_PATXOR : W32_PATCOPY))
+    if (w32_bres(&d->k.t, l, c, W32_ROPP(rop)))
         return 1;
     d->slots = 1;                       /* nichts gestartet               */
     return 0;
 }
 static void g2_blit(struct g2d *d, uint16_t sx, uint16_t sy, uint16_t dx, uint16_t dy,
-                    uint16_t w, uint16_t h)
+                    uint16_t w, uint16_t h, uint8_t rop)
 {
     g2_room(d, 1);
+    d->k.t.rop = rop;
     w32_copy(&d->k.t, sx, sy, dx, dy, w, h);
+    d->k.t.rop = 0;
 }
 static void g2_dup(struct g2d *d, uint16_t x, uint16_t y, uint16_t w)
 {
-    g2_blit(d, x, y - 1, x, y, w, 1);
+    g2_blit(d, x, y - 1, x, y, w, 1, G2_COPY);
 }
 static void g2_mono(struct g2d *d, const struct ddi_lmono HWPTR m, const uint8_t HWPTR s,
-                    uint16_t st, uint16_t w, uint16_t h)
+                    uint16_t st, uint16_t w, uint16_t h, uint8_t rop)
 {
     g2_room(d, 1);
     d->k.win = 1;
+    d->k.t.rop = rop;
     w32_mono(&d->k.t, m->cx0, m->cy0, w, h, m->fg, m->bg, m->fl & 1);
+    d->k.t.rop = 0;
     for (; h; h--, s += st)
         w32_bits(&d->k.t, s, st, m->cx0 - m->x, w);
 }
 static void g2_image(struct g2d *d, const struct ddi_lcolor HWPTR m, const uint8_t HWPTR s,
-                     uint16_t st)
+                     uint16_t st, uint8_t rop)
 {
     uint16_t h;
     g2_room(d, 1);
     d->k.win = 1;
+    d->k.t.rop = rop;
     w32_image(&d->k.t, m->x, m->y, m->w, m->h);
+    d->k.t.rop = 0;
     for (h = m->h; h; h--, s += st)
         w32_line(&d->k.t, s, m->w);
 }

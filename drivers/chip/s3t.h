@@ -13,6 +13,10 @@
  *
  * Nur 16 Bit je Punkt.
  *
+ * Unten (struct s3a) dieselbe Einheit ohne eigenen Modus, fuer Huellen, die den
+ * Modus vom BIOS bekommen (6.x): auch 801/805, 928 und die Vision-Karten, 8 bis
+ * 32 Bit je Punkt, ueber Ports oder das neue MMIO.
+ *
  * Ablauf der Huelle, "warten" heisst: mit Frist wiederholen
  *   s3t_id, s3t_alive, s3t_begin
  *   s3v_save; s3t_set(0), 10 ms Pause, s3t_set(1)   ... am Ende s3t_text
@@ -22,6 +26,7 @@
 #ifndef S3T_H
 #define S3T_H
 #include "s3v.h"
+#include "line.h"
 
 #define S3T_DATA    0xE2E8              /* Bilddaten, 32 Bit              */
 
@@ -297,6 +302,309 @@ static void s3t_image(struct s3t *t, uint16_t x, uint16_t y, uint16_t w,
                       uint16_t h)
 {
     s3t_rect(t, x, y, w, h, t->fg, TC_DATA);
+}
+
+/* ---- ohne eigenen Modus (6.x) ----------------------------------------
+ *
+ * Eine Einheit, viele Karten: 86C801/805 und 928, Vision864/868/964/968,
+ * Trio32/64, Trio64V+ und Trio64V2. Vision868/968, V+ und V2 zeigen ihre
+ * Register vollstaendig im Speicher (CR53 Bit 3, 16 MB hinter dem Bildspeicher);
+ * dort liegen sie ab 8100h noch einmal dicht beisammen, zwei je Doppelwort.
+ * Alle anderen brauchen die Ports.
+ *
+ * Nachgelesen, eigene Umsetzung: X.Org-Treiber s3 (MIT: s3_accel.c,
+ * newmmio.h, s3_driver.c).
+ *
+ *   s3a_id, bei Karten mit S3A_MM mm eintragen, s3a_adopt
+ *   s3a_begin (8 Plaetze), dann s3a_begin2 (8)
+ *   s3a_mix (3), s3a_full/s3a_clip (4), s3a_fg/s3a_bg (je 2)
+ *   s3a_rect (5), s3a_blit (7), s3a_bres (7)
+ * In Klammern die Plaetze der Warteschlange (s3a_room).
+ */
+
+#define T_ERR       0x92E8
+#define T_RDMASK    0xAEE8
+#define TC_LINE     0x2000
+#define TC_YMAJ     0x0040
+#define TC_BYTSEQ   0x1000              /* niederwertiges Byte zuerst     */
+#define TC_CPU      0x0100              /* Daten vom Prozessor ...        */
+#define TC_BUS16    0x0200              /* ... in Worten                  */
+#define TC_BUS32    0x0400              /* ... in Doppelworten            */
+#define TM_XOR      0x0025              /* Farbe XOR Ziel                 */
+#define TM_BGXOR    0x0005              /* mit bg = 0: Ziel bleibt. TM_KEEP
+                                           kann der 968 beim Aufweiten
+                                           nicht richtig (X.Org)          */
+
+/* Verknuepfung r (Bit Quelle << 1 | Bild von r) als Mix der Karte; dazu die
+   Quelle TMS_*. TM_FG ist s3a_rop(12, TMS_FG), TM_XOR s3a_rop(6, TMS_FG) */
+#define TMS_BG      0x00
+#define TMS_FG      0x20
+#define TMS_DATA    0x40
+#define TMS_BLT     0x60
+static uint16_t s3a_rop(uint8_t r, uint16_t src)
+{
+    static const uint8_t t[16] = {
+        1, 15, 14, 4, 13, 0, 5, 8, 12, 6, 3, 9, 7, 10, 11, 2 };
+    return src | t[r & 15];
+}
+
+/* cap */
+#define S3A_MM      1                   /* Register im Speicher           */
+#define S3A_CUR     2                   /* Zeiger im Chip, nicht im DAC   */
+#define S3A_CURX2   4                   /* ... x bei 32 Bit doppelt       */
+#define S3A_CUR8    8                   /* ... nur mit 256 Farben         */
+#define S3A_BUS16   16                  /* Bilddaten nur in Worten        */
+#define S3A_BANK6A  32                  /* Fenster ueber CR6A             */
+
+struct s3a {
+    HWREGS mm;                          /* Anfang des Registerfensters, 0 =
+                                           Ports                          */
+    uint16_t dev;                       /* etwa die PCI-Kennung           */
+    uint16_t w, h;
+    uint8_t cap, bsh;                   /* Byte je Punkt = 1 << bsh       */
+    uint8_t cr50;                       /* gehoert zum Modus: Breite und
+                                           Farbtiefe der Einheit          */
+    uint8_t clipd;                      /* Ausschnitt gesetzt             */
+    uint16_t fmix, bmix, pix;
+    uint32_t fg, bg;
+};
+
+/* Kennung aus CR30h, CR2Dh-CR2Fh (nach dem Entsperren) -> 1 = kennt er */
+static int s3a_id(struct s3a *k, uint8_t c30, uint8_t c2d, uint8_t c2e, uint8_t c2f)
+{
+    uint8_t f = c30 & 0xF0;
+    k->dev = 0;
+    if (f == 0xA0) {
+        k->dev = 0x8805;
+        k->cap = S3A_CUR | S3A_CUR8 | S3A_BUS16;
+    } else if (f == 0x90 || f == 0xB0) {
+        k->dev = 0x88B0;
+        k->cap = S3A_CUR | S3A_CUR8 | S3A_BUS16;
+    } else if (f == 0xC0) {
+        k->dev = 0x88C0;
+        k->cap = S3A_CUR | S3A_CURX2 | S3A_BANK6A;
+    } else if (f == 0xD0) {
+        k->dev = 0x88D0;
+        k->cap = S3A_BANK6A;
+    } else if (f == 0xE0 && c2d == 0x88 && (c2e & 0xEF) == 0x80) {
+                                        /* 866: 80h, 868: 90h            */
+        k->dev = 0x8880;
+        k->cap = S3A_MM | S3A_CUR | S3A_CURX2 | S3A_BANK6A;
+    } else if (f == 0xE0 && c2d == 0x88 && (c2e & 0xBE) == 0xB0) {
+                                        /* 968: B0h, F0h                 */
+        k->dev = 0x88F0;
+        k->cap = S3A_MM | S3A_BANK6A;
+    } else if (f == 0xE0 && c2d == 0x88 && (c2e == 0x10 || c2e == 0x11)) {
+        k->dev = 0x8800 | c2e;
+        k->cap = S3A_CUR | S3A_BANK6A;
+        if (c2e == 0x11 && c2f & 0x40) { /* V+                            */
+            k->dev = 0x8814;
+            k->cap |= S3A_MM;
+        }
+    } else if (f == 0xE0 && c2d == 0x89 && c2e == 0x01) {
+        k->dev = S3T_V2;
+        k->cap = S3A_MM | S3A_CUR | S3A_BANK6A;
+    }
+    return k->dev != 0;
+}
+
+/* Modus steht schon -> 1 = damit geht es. Danach muss CR50h stimmen: Bits 7,
+   6 und 0 Breite, 5 und 4 Farbtiefe, sonst rechnet die Einheit mit anderen
+   Zeilen als das Bild */
+static int s3a_adopt(struct s3a *k, uint16_t w, uint16_t h, uint16_t pitch, uint8_t bpp)
+{
+    uint16_t p;
+    if (bpp != 8 && bpp != 15 && bpp != 16 && bpp != 32)
+        return 0;
+    k->bsh = bpp == 8 ? 0 : bpp == 32 ? 2 : 1;
+    p = pitch >> k->bsh;
+    if (!w || !h || w > p || h > 4095 || p << k->bsh != pitch)
+        return 0;
+    if (p == 1024)
+        k->cr50 = 0x00;
+    else if (p == 640)
+        k->cr50 = 0x40;
+    else if (p == 800)
+        k->cr50 = 0x80;
+    else if (p == 1280)
+        k->cr50 = 0xC0;
+    else if (p == 1152)
+        k->cr50 = 0x01;
+    else if (p == 1600)
+        k->cr50 = 0x81;
+    else
+        return 0;
+    k->cr50 |= k->bsh == 2 ? 0x30 : k->bsh << 4;
+    k->w = w;
+    k->h = h;
+    return 1;
+}
+
+static uint16_t s3a_stat(struct s3a *k)
+{
+    return k->mm ? (uint16_t)hm_rd32(k->mm, T_CMD) : hw_rd16(T_CMD, 0);
+}
+static int s3a_busy(struct s3a *k)
+{
+    return (s3a_stat(k) & 0x02FF) != 0;
+}
+/* freie Plaetze, hoechstens 8: belegte stehen ab Bit 0 */
+static uint16_t s3a_room(struct s3a *k)
+{
+    uint16_t v = s3a_stat(k), n = 8;
+    for (; v & 1 && n; v = (v & 0xFF) >> 1)
+        n--;
+    return n;
+}
+/* haengende Einheit zuruecksetzen, nur ueber Ports; danach s3a_begin */
+static void s3a_reset(void)
+{
+    s3t_wr(T_SUBSYS, 0x9000);
+    s3t_wr(T_SUBSYS, 0x5000);
+}
+
+/* zwei Register: hinter den Ports a und b, im Speicher das Doppelwort r (a in
+   der oberen Haelfte) */
+static void s3a_two(struct s3a *k, uint16_t r, uint16_t a, uint16_t va, uint16_t b,
+                    uint16_t vb)
+{
+    if (k->mm)
+        hm_wr32(k->mm, r, (uint32_t)va << 16 | vb);
+    else {
+        s3t_wr(a, va);
+        s3t_wr(b, vb);
+    }
+}
+/* Farbe oder Maske. 32 Bit gehen ueber die Ports in zwei Worten nacheinander
+   an dieselbe Stelle, unteres zuerst */
+static void s3a_col(struct s3a *k, uint16_t r, uint16_t a, uint32_t v)
+{
+    if (k->mm)
+        hm_wr32(k->mm, r, v);
+    else {
+        s3t_wr(a, (uint16_t)v);
+        if (k->bsh == 2)
+            s3t_wr(a, (uint16_t)(v >> 16));
+    }
+}
+static void s3a_cmd(struct s3a *k, uint16_t c)
+{
+    if (k->mm)
+        hm_wr32(k->mm, 0x8118, (uint32_t)c);
+    else
+        s3t_wr(T_CMD, c);
+}
+
+static void s3a_fg(struct s3a *k, uint32_t c)
+{
+    if (c != k->fg)
+        s3a_col(k, 0x8124, T_FG, k->fg = c);
+}
+static void s3a_bg(struct s3a *k, uint32_t c)
+{
+    if (c != k->bg)
+        s3a_col(k, 0x8120, T_BG, k->bg = c);
+}
+/* pix: 0 = fmix ueberall, 80h = Bits vom Prozessor waehlen */
+static void s3a_mix(struct s3a *k, uint16_t fmix, uint16_t bmix, uint16_t pix)
+{
+    if (fmix != k->fmix || bmix != k->bmix) {
+        k->fmix = fmix;
+        k->bmix = bmix;
+        s3a_two(k, 0x8134, T_FGMIX, fmix, T_BGMIX, bmix);
+    }
+    if (pix != k->pix) {
+        k->pix = pix;
+        if (k->mm)
+            hm_wr32(k->mm, 0x8140, (uint32_t)pix);
+        else
+            s3t_wr(T_MULTI, 0xA000 | pix);
+    }
+}
+/* x1, y1 gehoeren nicht mehr dazu */
+static void s3a_clip(struct s3a *k, uint16_t x0, uint16_t y0, uint16_t x1, uint16_t y1)
+{
+    s3a_two(k, 0x8138, T_MULTI, 0x2000 | x0, T_MULTI, 0x1000 | y0);
+    s3a_two(k, 0x813C, T_MULTI, 0x4000 | (x1 - 1), T_MULTI, 0x3000 | (y1 - 1));
+    k->clipd = 1;
+}
+static void s3a_full(struct s3a *k)
+{
+    s3a_clip(k, 0, 0, k->w, k->h);
+    k->clipd = 0;
+}
+
+/* Ausgangszustand in zwei Teilen */
+static void s3a_begin(struct s3a *k)
+{
+    if (k->mm) {                        /* MULT_MISC: ganze Doppelworte   */
+        hm_wr32(k->mm, 0x8144, 0x00000200UL);
+        hm_wr32(k->mm, 0x8140, 0UL);
+    } else {
+        s3t_wr(T_MULTI, 0xE000);
+        if (k->cap & S3A_BANK6A)
+            s3t_wr(T_MULTI, 0xD000);
+        s3t_wr(T_MULTI, 0xA000);
+    }
+    k->pix = 0;
+    s3a_full(k);
+}
+static void s3a_begin2(struct s3a *k)
+{
+    s3a_col(k, 0x8128, T_WRMASK, 0xFFFFFFFFUL);
+    s3a_col(k, 0x8124, T_FG, k->fg = 0);
+    s3a_col(k, 0x8120, T_BG, k->bg = 0);
+    s3a_two(k, 0x8134, T_FGMIX, k->fmix = TM_FG, T_BGMIX, k->bmix = TM_BG);
+}
+
+/* Auftraege: ganz im Bild und nicht leer */
+static void s3a_rect(struct s3a *k, uint16_t x, uint16_t y, uint16_t w, uint16_t h,
+                     uint16_t cmd)
+{
+    s3a_two(k, 0x8100, T_X, x, T_Y, y);
+    s3a_two(k, 0x8148, T_WIDTH, w - 1, T_MULTI, h - 1);
+    s3a_cmd(k, TC_RECT | TC_XP | TC_YP | TC_DRAW | cmd);
+}
+/* nach s3a_mix(TM_BLT, .., 0) */
+static void s3a_blit(struct s3a *k, uint16_t sx, uint16_t sy, uint16_t dx, uint16_t dy,
+                     uint16_t w, uint16_t h)
+{
+    uint8_t up = sy < dy, back = sy == dy && sx < dx;
+    w--;
+    h--;
+    if (up) {                           /* nach unten: von unten          */
+        sy += h;
+        dy += h;
+    }
+    if (back) {                         /* nach rechts: von rechts        */
+        sx += w;
+        dx += w;
+    }
+    s3a_two(k, 0x8100, T_X, sx, T_Y, sy);
+    s3a_two(k, 0x8108, T_DX, dx, T_DY, dy);
+    s3a_two(k, 0x8148, T_WIDTH, w, T_MULTI, h);
+    s3a_cmd(k, TC_BLT | TC_DRAW | (back ? 0 : TC_XP) | (up ? 0 : TC_YP));
+}
+/* schraege Linie (line.h) -> 0 = Zahlen zu gross. Die Karte prueft den Fehler
+   vor dem Zuschlag (>= 0: Nebenschritt, dann + DX, sonst + DY), unsere Regel
+   danach (> 0): also um ai - 1 versetzt. 14 Bit mit Vorzeichen */
+static int s3a_bres(struct s3a *k, const struct hw_line HWPTR l)
+{
+    if (l->ad > 8190 || l->n > 4096)
+        return 0;
+    s3a_two(k, 0x8108, T_DX, l->ai - l->ad, T_DY, l->ai);
+    if (k->mm)
+        hm_wr32(k->mm, 0x8110, (uint32_t)(uint16_t)(l->e + l->ai - 1));
+    else
+        s3t_wr(T_ERR, l->e + l->ai - 1);
+    s3a_two(k, 0x8100, T_X, l->x, T_Y, l->y);
+    if (k->mm)                          /* MIN_AXIS egal                  */
+        hm_wr32(k->mm, 0x8148, (uint32_t)(l->n - 1) << 16);
+    else
+        s3t_wr(T_WIDTH, l->n - 1);
+    s3a_cmd(k, TC_LINE | TC_DRAW | (l->fl & LN_YMAJ ? TC_YMAJ : 0) |
+               (l->fl & LN_LEFT ? 0 : TC_XP) | (l->fl & LN_UP ? 0 : TC_YP));
+    return 1;
 }
 
 #endif

@@ -598,7 +598,31 @@ Nummern 38, 37 und 41 · ab 6.6 · Auftrag
 - `devhlp(DH_GFXMODE, 0, tabelle, anzahl)`: eigene Auflösungen, die das
   BIOS nicht kennt, als `struct gfx_xmode` (bis `GFX_NXMODE`). Programme
   sehen sie als Modus `GFX_XMODE` + i. Der Kernel schaltet den Grundmodus
-  ein, der Treiber stellt bei `DRV_GFX` um.
+  ein, der Treiber stellt bei `DRV_GFX` um. Ab 6.9 bis zu acht (vorher
+  vier), und `base` = 0 heißt: der Kernel sucht den Grundmodus selbst
+  (gleiche Farbtiefe).
+
+### DH_GFXLIN
+
+Nummer 56 · ab 6.9 (`DRV_VERSION` 010Bh), **vorläufig** · nicht auf 5.x ·
+Anmeldung und Auftrag
+
+Nur für Grafiktreiber: Die Karte kann linearen Bildspeicher,
+ihr BIOS (VBE 1.2) kennt aber nur das Fenster bei A0000h.
+
+- `devhlp(DH_GFXLIN, adresse_oben, kb, adresse_unten)` bei `DRV_INIT`: Der
+  Kernel meldet Programmen die Modi des BIOS danach als linear, soweit das Bild
+  in `kb` passt. Ergebnis 0.
+- `DRV_GFX` mit `unit` = 1 und Bit 14 in `lba`: Der Modus steht, der Treiber
+  schaltet jetzt den linearen Bildspeicher ein – der Kernel greift gleich
+  danach darauf zu.
+- `DRV_GFX` mit `unit` = 0 und `lba` = 3: Als Nächstes ruft der Kernel das
+  BIOS. Der Treiber schaltet zurück auf das Fenster. `unit` = 0 mit `lba` = 0
+  reicht dafür nicht, der Kernel sichert dann noch das Bild.
+- `devhlp(DH_GFXLIN, 0, 0, 0)` meldet ab. Ergebnis 1: geht nicht, eine Sitzung
+  steht in einem VESA-Modus; `DRV_DEINIT` dann mit `DRV_ERR_NOTREADY` ablehnen.
+
+Vorbild: `drivers/s3.c`.
 
 ### DH_GFXMAP
 
@@ -890,7 +914,7 @@ mit `DRV_ERR_CMD` ab, dann zeichnet die CPU.
 | `DDI_CURPOS` (5) | Zeiger bewegen, x = -32768: aus |
 | `DDI_ROWS` (10) | Zeilen verdoppeln (gestreckte Bilder); Hilfe `ddi_rows_do()` |
 | `DDI_SYNC` (11) | warten, bis die Einheit fertig ist |
-| `DDI_LIST` (12) | mehrere Flächen (`struct ddi_lfill`), einfarbige (`struct ddi_lmono`, Text) und farbige Bitmaps (`struct ddi_lcolor`) am Stück; mit `DDIC_LINE` (6.9, vorläufig bis 6.10) auch schräge Linien (`struct ddi_lline`), Punkt für Punkt nach der Regel in `fapi_abi.h`; Fähigkeit `DDIC_LIST`; ohne `DDIC_SYNC` muss bei der Rückkehr alles gezeichnet sein. Falsche Angabe: den Rest verwerfen und `DRV_ERR_CMD` melden, die Oberfläche zeichnet dann alles neu |
+| `DDI_LIST` (12) | mehrere Flächen (`struct ddi_lfill`), einfarbige (`struct ddi_lmono`, Text) und farbige Bitmaps (`struct ddi_lcolor`) am Stück; mit `DDIC_LINE` (6.9, vorläufig bis 6.10) auch schräge Linien (`struct ddi_lline`), Punkt für Punkt nach der Regel in `fapi_abi.h`; mit `DDIC_ROP` (6.9, ebenso vorläufig) Kopien im Bild (`struct ddi_lcopy`) und in den Bits 4–7 von `fl` jedes Auftrags eine Verknüpfung (`DDL_ROP`); Fähigkeit `DDIC_LIST`; ohne `DDIC_SYNC` muss bei der Rückkehr alles gezeichnet sein. Falsche Angabe: den Rest verwerfen und `DRV_ERR_CMD` melden, die Oberfläche zeichnet dann alles neu |
 | `DDI_MAP` (13) | ab 6.9, **vorläufig**: Register für das Modul in Ring 3 einblenden (`struct ddi_map`, `DH_GFXMAP`) und dessen Dateinamen nennen; Fähigkeit `DDIC_MAP`. Danach bis zum nächsten `DDI_SETUP` selbst nicht mehr zeichnen. Aufbau des Moduls: `gdr.h`, Vorbild `gdr/s3v.c` mit `gdr/gdrmain.h`, Matrox eigen in `gdr/mga.c`. `curs_ok` = 2: Zeichenaufträge ans Modul, der Mauszeiger bleibt beim Treiber |
 
 Die Strukturen (`ddi_info`, `ddi_setup`, …) stehen in `fapi_abi.h`. Vor

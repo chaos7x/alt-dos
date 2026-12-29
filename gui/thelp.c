@@ -16,7 +16,9 @@ DWORD API GetTickCount(void);
 DWORD API GetFreeSpace(WORD fl);
 unsigned lsl_(unsigned sel);
 #pragma aux lsl_ = 0x0F 0x03 0xC3 __parm [__bx] __value [__ax];
-#pragma aux lar_t = 0x0F 0x02 0xC3 0x74 0x02 0x31 0xC0 __parm [__bx] __value [__ax];
+#pragma aux lar_t = 0x0F 0x02 0xC3 0x74 0x02 0x31 0xC0 \
+    0x88 0xE3 0x80 0xE3 0x1A 0x80 0xFB 0x10 0x75 0x03 0x80 0xCC 0x0A \
+    __parm [__bx] __value [__ax] __modify [__bx];
 unsigned lar_t(unsigned sel);
 
 #define LDT_MAX 8192                    /* Eintraege, die wir ablaufen   */
@@ -698,7 +700,7 @@ void API TerminateApp(WORD h, WORD fl)
 static DWORD mcopy(WORD sel, DWORD off, BYTE FAR *buf, DWORD n, BYTE wr)
 {
     DWORD lim, i;
-    WORD code;
+    WORD code, g;
     if (IS_HMOD(sel) && wm[sel - HM1].used)     /* Moduldatenbank lesen  */
         sel = w16_pmdb(sel - HM1);
     if (!buf || !(lar_t(sel) & 0x8000))
@@ -713,7 +715,7 @@ static DWORD mcopy(WORD sel, DWORD off, BYTE FAR *buf, DWORD n, BYTE wr)
         WORD ty;                                /* nie Code der GUI      */
         if (!owner_of(sel | 7, (WORD FAR *)&ty))
             return 0;
-        fapi_call(NK_SEGCTL, SEG_TODATA, sel, 0);
+        g = xw_todata(sel);
     }
     for (i = 0; i < n; i++) {
         BYTE FAR *p = MKFP(sel, (WORD)(off + i));
@@ -723,7 +725,7 @@ static DWORD mcopy(WORD sel, DWORD off, BYTE FAR *buf, DWORD n, BYTE wr)
             buf[i] = *p;
     }
     if (code)
-        fapi_call(NK_SEGCTL, SEG_TOCODE, sel, 0);
+        fapi_call(NK_SEGCTL, SEG_TOCODE, sel, g);
     return n;
 }
 DWORD API MemoryRead(WORD sel, DWORD off, BYTE FAR *buf, DWORD n)

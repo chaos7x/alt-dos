@@ -43,9 +43,6 @@ msgstr "  MGA.SYS: no room to map the registers\n"
 msgid "  MGA.SYS: Register antworten nicht\n"
 msgstr "  MGA.SYS: registers don't respond\n"
 
-msgid "  Matrox "
-msgstr "  Matrox "
-
 msgid "Mystique 220"
 msgstr "Mystique 220"
 
@@ -55,5 +52,3 @@ msgstr "), registers at "
 msgid "h, 2D-Einheit fuer die Oberflaeche"
 msgstr "h, 2D engine for the GUI"
 
-msgid "Matrox Millennium/Mystique"
-msgstr "Matrox Millennium/Mystique"

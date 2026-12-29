@@ -628,7 +628,7 @@ Geräteart, wenn man in der VM die passende Karte wählt. Die Spalte
 | Netz | vmxnet3 | vmxnet3 | fehlt | niedrig |
 | Bild | std (Bochs VBE) | – | VESA | UEFI (GOP)/VESA |
 | Bild | VirtIO-GPU | – | fehlt | Schritt 1 |
-| Bild | VMware SVGA II | SVGA II | nur VESA | niedrig |
+| Bild | VMware SVGA II | SVGA II | `VMSVGA.SYS` (6.9) | Kern `chip/vmsvga.h` |
 | Bild | Cirrus | – | `CIRRUS.SYS` | Nebenprodukt |
 | Bild | QXL | – | nur VESA | niedrig |
 | USB | xHCI | USB 3 | fehlt | Schritt 1 |
@@ -648,7 +648,7 @@ Geräteart, wenn man in der VM die passende Karte wählt. Die Spalte
 
 Reihenfolge, falls es sich ergibt (Vorschlag): **e1000e** gleich mit dem
 PRO/1000-Treiber (in 6.x erledigt), danach **SVGA II**, weil es beide Umgebungen bieten und
-Fusion kein VirtIO-Bild hat. **PVSCSI** und **vmxnet3** bringen nur Tempo,
+Fusion kein VirtIO-Bild hat (in 6.9 erledigt, 29.12.2026). **PVSCSI** und **vmxnet3** bringen nur Tempo,
 keine neue Geräteart. LSI 53C10xx, MegaRAID, QXL, AC'97 und
 ES1371 nur auf Anlass, dafür gibt es jeweils eine Karte, die wir schon
 können oder ohnehin planen.

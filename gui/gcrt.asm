@@ -91,6 +91,24 @@ _tsw_zur:                               ; auch "alte Stelle" fuer TaskGetCSIP
         pop     bp
         retf
 
+; void xw_go(unsigned __far *save)  (cdecl, fern) - Win16-Programme in
+; eigenem Prozess (split.c): wie tsw den Stapel der Hauptschleife merken,
+; dann auf das Programm warten, das drueben rechnet. INT CDh faengt der
+; Kernel (w16proc.c) ab und setzt die Register des Aufrufs ein, mit dem es
+; sich meldet - nach der Frist die von tsw_zur
+global _xw_go
+_xw_go:
+        push    bp
+        mov     bp, sp
+        push    si
+        push    di
+        push    ds
+        les     bx, [bp+6]
+        mov     [es:bx], ss
+        mov     [es:bx+2], sp
+        int     0CDh
+        jmp     _tsw_zur
+
 ; Stapelrahmen fuer den ersten Wechsel in einen neuen Task:
 ; tsw nimmt ds, di, si, bp und kehrt per RETF nach tstart zurueck.
 global _tstart
@@ -1463,6 +1481,53 @@ blk_rows_:
 %else
         mov     cx, ax
         test    di, 1
+        jz      .g
+        movsb
+        dec     cx
+.g:     shr     cx, 1
+        rep     movsw
+        adc     cx, cx
+        rep     movsb
+%endif
+        add     di, bx
+        add     si, dx
+        dec     bp
+        jnz     .r
+        pop     ds
+        pop     bp
+        retf
+
+; void rd_rows(d, s, n, dadd): wie blk_rows, aber Karte -> Speicher: die Quelle
+; ausgerichtet, damit jeder Buszugriff ein ganzes Doppelwort (Wort) holt
+global rd_rows_
+rd_rows_:
+        push    bp
+        push    ds
+        mov     bp, [_g8b+2]
+        mov     cx, [_g8b]
+        mov     ds, dx
+        mov     dx, cx
+        cld
+.r:
+%ifdef CPU386
+        push    ax
+        cmp     ax, 16
+        jbe     .k
+        mov     cx, si
+        neg     cx
+        and     cx, 3
+        sub     ax, cx
+        rep     movsb
+.k:     mov     cx, ax
+        shr     cx, 2
+        db      0F3h, 66h, 0A5h         ; REP MOVSD (cpu 286)
+        mov     cx, ax
+        and     cx, 3
+        rep     movsb
+        pop     ax
+%else
+        mov     cx, ax
+        test    si, 1
         jz      .g
         movsb
         dec     cx

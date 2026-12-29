@@ -44,6 +44,7 @@ static struct g2d g;                    /* Karte und 2D-Einheit           */
 static unsigned char ready;
 static unsigned char ring3;             /* das Modul zeichnet (DDI_MAP)   */
 static char line[100];
+static char dname[32] = "Tseng";     /* DRV_INFO: Name der Karte */
 static unsigned char iob[sizeof(struct mga_cursor)];
 
 static unsigned char c_and[128], c_xor[128];
@@ -277,7 +278,7 @@ static void ioctl(struct drv_ioc __far *q)
         iob[i] = u[i];
     switch (q->fn) {
     case DDI_INFO:                      /* Zeiger nur 256 Farben, ab W32i */
-        ddi_info_put(q, 0x3200, rev, DDIC_FILL | DDIC_COPY | DDIC_ROWS | DDIC_LIST | DDIC_LINE |
+        ddi_info_put(q, 0x3200, rev, DDIC_FILL | DDIC_COPY | DDIC_ROWS | DDIC_LIST | DDIC_LINE | DDIC_ROP |
 #ifdef CPU386
                      DDIC_MAP |
 #endif
@@ -408,8 +409,8 @@ static void init(void)
     nm = rev == 0 ? "ET4000/W32" :
          rev == 1 || rev == 3 || rev == 11 ? "ET4000/W32i" :
          rev == 2 || (rev >= 5 && rev <= 7) ? "ET4000/W32p" : "ET4000/W32-Reihe";
-    p = scat(line, "  Tseng ");
-    p = scat(p, nm);
+    scat(scat(dname, "Tseng "), nm);
+    p = scat(scat(line, "  "), dname);
     p = scat(p, " (Rev. ");
     p = hex(p, rev, 1);
     p = scat(p, "), Beschleuniger f\x81r die Oberfl\x84" "che\n");
@@ -427,7 +428,7 @@ void strategy(void)
     switch (r->cmd) {
     case DRV_INFO:                      /* DDI, docs/DDI.md               */
         drv_info_put(r, DRVC_DISPLAY, DRVB_OTHER, DRVF_IOCTL | DRVF_SUSPEND | DRVF_DEINIT,
-                     "Tseng ET4000/W32", 0x3C0, 0, 0xFF, 0xFFFF);
+                     dname, 0x3C0, 0, 0xFF, 0xFFFF);
         break;
     case DRV_INIT:
         devhlp_ptr = MK_FP(r->devhlp_sel, r->devhlp_off);
