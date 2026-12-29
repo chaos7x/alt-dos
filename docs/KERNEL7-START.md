@@ -2603,6 +2603,9 @@ BIOS, UEFI, 486 mit 4 MB, AHCI; Start, CHKDSK und AUTOCHK auch mit 2 MB). 86Box:
 BT-958, danach ntfs-3g. **Windows NT 3.51** nimmt Laufwerke von unserem FORMAT ohne Beanstandung,
 schreibt darauf, und sein CHKDSK findet auf fünf Laufwerken, die unser CHKDSK repariert hat, keinen Fehler.
 Nicht geprüft: Windows ab 2000, echte Hardware.
+Ganze `test.sh` nach dem Übernehmen von main (bis b46870fd): 185 von 191. Fünfmal erwartete `fmtboot.py` noch,
+dass FORMAT NTFS ablehnt; einmal blieb auf ext2 nach dem Stromausfall ein neues Verzeichnis mit leerem erstem Block übrig, das
+CHKDSK jetzt repariert (`apps/task_uext.c`). Alle sechs laufen danach einzeln durch.
 
 ## Nächste Schritte (Vorschlag)
 
