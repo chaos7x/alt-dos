@@ -225,6 +225,9 @@ void main(void)
         slen_src--;                     /* "C:\" -> Rest beginnt mit \ */
     if (!is_dir(dst)) {
         unsigned dl = slen(d_arg);
+        if (!has_wild(pat) && !opt_s && !dwild && exists(dst))
+            to_file = 1;                /* Ziel ist schon eine Datei    */
+        else
         if (!has_wild(pat) && !opt_s && !dwild &&
             !(dl && (d_arg[dl - 1] == '\\' || d_arg[dl - 1] == '/'))) {
             puts("Gibt ");
