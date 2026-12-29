@@ -407,9 +407,9 @@ static HDC prn_new(LPCSTR dev, LPCSTR prt, const BYTE FAR *dm, BYTE ic)
         p->dc = 0;
         return 0;
     }
-    if (!ic)
-        page_clear(p);
-    p->page = 0;
+    /* weiss wird die Seite erst mit dem Auftrag (doc_start): die meisten
+       Drucker-DCs dienen nur der Auskunft, Word legt beim Start drei an
+       (6.9, docs/OPTIMIERUNG.md B31) */
     return p->dc;
 }
 

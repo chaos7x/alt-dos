@@ -1499,11 +1499,11 @@ Handles eingebauter Module bleiben gültig (`exp_ord`), hier gefunden, auf main
 (223) erledigt 25.12.2026 – Höhentabelle der Schriften am Stück gelesen
 (`hoehen`, `ras_row` in gui/ttf.c), Word-Start wieder wie vorher; hier
 gefunden, auf main übernommen.
-(224) offen – Office auf dem 486 (main bcc779c, dort
+(224) erledigt 29.12.2026 (mit 323) – Office auf dem 486 (main bcc779c, dort
 `docs/OPTIMIERUNG.md` B26): `tt_memo` mit Maßstab und Drucker (`dc_fkey`),
 `hi_row` für High Color, `rect_and` in acq.c, Griff `hdl` im DC, leere
 Bytes in `bits_draw`; 286-Weg steht im `#else`, mit `-2` ohne `CPU386`
-übersetzt, nicht auf dem 286 gemessen. Nur für 5.8, nicht 5.7.
+übersetzt; hier steht `rect_and` in gui/misc.c. Nicht auf 5.7/5.8 (eingefroren).
 (225) offen – Programm-Manager ohne sichtbaren Aufbau (main d74e1ee8, dort
 `docs/GUI-NATIV.md` „Symbole direkt auf die Karte“): Breitentabelle und
 gebündeltes Zeichnen in `apps/task_progman.c` passen unverändert;
@@ -1522,11 +1522,10 @@ Untermenüs, Tabulatoren in statischen Texten, `GetWindowPlacement` bei
 versteckten Fenstern. Win32s selbst bleibt auf `main`.
 (228) erledigt 25.12.2026 (5.7 und 5.8) – fertige 600-MB-Platte als dynamische
 VHD (`atdos-hd600.vhd`, Release `atdos-vhd.zip`, `tools/mkvhd.py` von main).
-(229) offen – Word-Start mit vielen Schriften (main 4a4ea7b0, dort
+(229) erledigt 29.12.2026 (mit 323) – Word-Start mit vielen Schriften (main 4a4ea7b0, dort
 `docs/OPTIMIERUNG.md` B27): Maße in `struct face`/`FONTS.LST` (`ATFL2`),
 `tt_nurmass` für `EnumFonts`, `tt_adv` ab 32 Punkten ohne Bild, vier
-Dateipuffer (4 KB fern), `ATDOS_TTSUM` in build.sh. Mit `-2` übersetzt,
-nicht auf dem 286 gemessen. Nur für 5.8, nicht 5.7.
+Dateipuffer (4 KB fern), `ATDOS_TTSUM` in build.sh.
 (230) erledigt 26.12.2026 (auch 5.7.1, in `ne_cmos`; offen nur die neuen Fälle in
 `r_krnl.c`) – CLI/STI in Win16-Programmen gibt #GP und beendet das Programm
 (main 8f75e908: wirkungslos wie unter Windows 3.1, dort `gui/w16gp.c`; hier
@@ -2091,6 +2090,17 @@ Grafikchips“): Matrox-Lesepuffer nach dem Warten leeren (CRTC-Index
 schreiben), Tseng `w32_init` (32h/34h), ATI-Fehlerbits nach dem
 Zurücksetzen gelten auch für die Treiber von `5.x`; die ViRGE-Umwege
 kommen mit den Kartenkernen, sobald (320) übernommen ist.
+(323) erledigt 29.12.2026 (Wunsch des Nutzers: „Die Bremsen können aber
+auch in der 5 noch raus“) – Start von Word und Excel (main 611374f0, dort
+`docs/OPTIMIERUNG.md` B31), nur die Oberfläche: Druckerbild erst bei
+`StartDoc` löschen, Modulkopf und Relokationen am Stück lesen, RLE-Bitmaps
+läuferweise, Typbibliothek, Breiten der Druckerschrift aus `hdmx`/`LTSH`
+(`lt_adv`). Der Kernelteil (main 1670f3af) bleibt dort: Namenscache
+(`dn_look`) und direktes Kopieren (`kf_blk_copy`) gibt es hier schon.
+86Box mr286 (286/25, 16 MB, W32i, 53 Schriften von Microsoft, frische
+Platte), Sekunden vorher/jetzt: Word 1. Start 37,4/18,9, 2. Start 21,6/10,4, Dokument
+öffnen 94,2/26,3; Excel 34,0/29,3, 8,6/6,9 und Mappe 25,4/20,0 (Ruhezeit abgezogen). Testreihe (`gui/demo`) in 8 Bit und R_GDI/R_TXT in
+32 Bit vorher und nachher gleich (QEMU).
 **Fehlerbehebungen aus 6.8 sind bis (306) übernommen** (28.12.2026; bis
 (292) = main ed91b7df am 27.12.2026). Was darüber „offen“ heißt, sind neue Funktionen oder Tempo
 und kommt nur auf Wort des Nutzers; beim nächsten Durchgang ab (307)

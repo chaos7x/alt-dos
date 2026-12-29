@@ -467,7 +467,9 @@ static void ef_size(HDC h, int face)
     o = f ? SelectObject(d, f) : 0;
     tm_fill(ef_tm);
     if (o) {
+        tt_nurmass = (BYTE)(face >= 0);         /* -1: Hoehen bleiben, wie sie sind */
         GetTextMetrics(d, (void FAR *)ef_tm);
+        tt_nurmass = 0;
         SelectObject(d, o);
         /* EnumFonts nennt gerundete Hoehen, keine aus VDMX */
         tt_enummet(face, MulDiv(32, GetDeviceCaps(d, 90), 96), (short FAR *)ef_tm);
@@ -642,3 +644,20 @@ short API EnumFontFamilies(HDC h, LPCSTR fam, DWORD proc, DWORD data)
 {
     return EnumFonts(h, fam, proc, data);
 }
+
+/* a = a und b: groesseres links/oben, kleineres rechts/unten. Laeuft je
+   Rechteck jeder Ausgabe - in C lud Watcom ES fuer jeden Wert neu.
+   Hier statt in gdi.c, sonst setzt Watcom sie dort ueberall ein (GDI2_TEXT
+   ist fast voll) */
+void rand_(RECT FAR *a, const RECT FAR *b);
+#pragma aux rand_ = "push ds" "mov ds,dx" \
+    "mov ax,[si]" "cmp ax,es:[di]" "jle l1" "mov es:[di],ax" \
+    "l1: mov ax,[si+2]" "cmp ax,es:[di+2]" "jle l2" "mov es:[di+2],ax" \
+    "l2: mov ax,[si+4]" "cmp ax,es:[di+4]" "jge l3" "mov es:[di+4],ax" \
+    "l3: mov ax,[si+6]" "cmp ax,es:[di+6]" "jge l4" "mov es:[di+6],ax" \
+    "l4: pop ds" parm [es di] [dx si] modify exact [ax];
+void rect_and(RECT FAR *a, const RECT FAR *b)
+{
+    rand_(a, b);
+}
+
