@@ -105,10 +105,11 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   Kette von vorn bzw. von der letzten Stelle aus durch; in QEMU auf
   FAT32 mit 512-Byte-Clustern 12 Sprünge 26 Takte, in 86Box ein
   Vielfaches): fat.c `fat_read` nimmt den nächstliegenden Startpunkt aus
-  letzter Stelle (cache_clus) oder `SKX` – für die zuletzt so gelesene
-  Datei (`skx_drive`/`skx_first`) bis zu 256 Merkpunkte (Cluster Nr.
-  i << skx_shift), beim Vorlaufen gesammelt (`skx_note`). Jede FAT-
-  Änderung (fat_set) und dir_cache_reset verwirft ihn. Tabelle hinter
+  letzter Stelle (cache_clus) oder dem Index – seit 6.9 für die vier
+  zuletzt so gelesenen Dateien (vorher eine) je bis zu 256 Merkpunkte
+  (Cluster Nr. i << shift), beim Vorlaufen gesammelt (`skx_seek`,
+  `skx_step`, `skx_note` in `kernel/dncache.c`, KTEXT4). Jede FAT-
+  Änderung (fat_set) und dir_cache_reset verwirft alle. Tabelle vorn vor
   dem Namenspuffer im Segment `fat_ksel()` (EA_CSIZE + 1 KB) – die 12
   GDT-Plätze für Kernelsegmente waren voll, ein eigenes kseg_alloc
   scheiterte still. Geprüft mit SK.COM (12 Stellen einer 190-MB-Datei
@@ -116,6 +117,14 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   Takte (Index aufbauen), danach 0; XCOPY + CHKDSK + fsck sauber. Der
   Index war nicht der Grund (DOTT sprach weiter nicht), siehe virtuelle
   SB: „DOTT ohne Sprache“.
+  Gemerkte Suchen (6.9, `kernel/dncache.c`, 29.12.2026): 128 zuletzt
+  gesuchte Namen, auch die vergeblichen, je Laufwerk und Verzeichnis. Sie
+  gelten nur, solange `dn_gen` gleich bleibt. **Regel für fat.c:** wer
+  einen Verzeichnissektor schreibt, nimmt `wr` (zählt `dn_gen` hoch);
+  `wr0` nur für Dateidaten und für Größe/Zeit eines Eintrags. Wer am
+  Dateisystem vorbei schreibt oder Laufwerke tauscht, ruft
+  `dir_cache_reset` bzw. `werr_rel`. Nicht gemerkt werden Namen mit
+  Zeichen ab 80h (Codepage), mit Punkt am Ende und verkürzte lange Namen.
   CONVERT (Wunsch des Nutzers, abgestimmt: zuerst FAT16 -> FAT32;
   FAT32 -> FAT16 und EA -> VFAT später): `CONVERT.EXE` (Verteiler wie
   FORMAT: CHKDSK X:, bei Fehlern Abbruch, dann `UFAT32 X: /CONVERT [/V]`,

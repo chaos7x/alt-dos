@@ -34,6 +34,13 @@ unsigned char ifs_share = 0x80;         /* Zugriff + Freigabe fuer das IFS beim
                                            CREATE), 80h = alte Art          */
 unsigned char lfn_cfg;                  /* LONGNAMES=                     */
 
+/* gemerkte Suchen (dncache.c, KTEXT4), Daten hinter UNI_KSIZE im Segment
+   von fat_ksel */
+#include "dncache.h"
+int __far bc_copy(int dev, unsigned long lba, unsigned b, unsigned sel,
+                  unsigned off, unsigned len, int last);      /* cdra.c   */
+static unsigned ea_uoff;                /* ea_find: UCS-2 des Treffers, 0 = keins */
+
 static unsigned char __far *dma(void)
 {
     return MK_FP(DMABUF, 0);
@@ -209,38 +216,9 @@ static clus_t fat_raw(int d, clus_t c)
     return val;
 }
 
-/* Sprungindex (Anlass: DOTT liest Sprache kreuz und quer aus der 200-MB-
-   Datei MONSTER.SOU - jeder Sprung zurueck lief die FAT-Kette von vorn
-   durch). Fuer die zuletzt so gelesene Datei Merkpunkte: Cluster Nr.
-   i << skx_shift, beim Vorlaufen eingesammelt. Jede FAT-Aenderung (fat_set)
-   und jedes Neueinhaengen verwirft ihn. Tabelle in einem Kernelsegment. */
-#define SKX_N 256
 static unsigned fat_ksel(void);
 /* Laufwerkssperre (Phase 6, kernel.c vol_lock): bis zum Ende des FAPI-Aufrufs */
 #define VLOCK(d) kf_vol_lock(d)
-static clus_t skx_first;                /* Startcluster der Datei, 0 = keiner */
-static signed char skx_drive = -1;
-static unsigned char skx_shift;
-static unsigned skx_n;                  /* gueltige Merkpunkte (von vorn)  */
-#define SKX_OFF 0U                      /* vorn im Segment von fat_ksel   */
-#define SKX(i) (((clus_t __far *)MK_FP(fat_ksel(), SKX_OFF))[i])
-
-static int skx_mine(int d, struct ifs_file __far *f)
-{
-    return skx_first && skx_drive == d && skx_first == f->first;
-}
-
-/* beim Vorlaufen: Cluster c beginnt bei Byte cpos */
-static void skx_note(int d, struct ifs_file __far *f, clus_t c, unsigned long cpos,
-                     unsigned sh)
-{
-    unsigned long i;
-    if (!skx_mine(d, f))
-        return;
-    i = cpos >> sh;
-    if ((i & ((1UL << skx_shift) - 1)) == 0 && (i >> skx_shift) == skx_n && skx_n < SKX_N)
-        SKX(skx_n++) = c;
-}
 
 static clus_t next_cluster(int d, clus_t c)
 {
@@ -304,7 +282,7 @@ static void fat_set(int d, clus_t c, clus_t val)
         else if (old != 0 && val == 0)
             v->nfree++;
     }
-    skx_first = 0;                      /* Kette kann sich aendern      */
+    skx_n = 0;                          /* Kette kann sich aendern      */
     fat_pos(v, c, &sec, &off);
     if (fat_load(d, sec)) {
         if (!ferr)
@@ -432,6 +410,7 @@ static int __far fat_mount(int d)
     unsigned bps, reserved, nfats, spc, n, ext = 0, f32 = 0;
     unsigned long total, cl, spf, fats, rootc = 0;
 
+    dn_gen++;
     fat_ksel();                         /* Kernelsegmente frueh holen    */
     if (blk_read(v->blk, v->start))
         return -1;
@@ -540,7 +519,8 @@ static signed char rd_drive;
 static void dir_cache_reset(void)
 {
     int d;
-    skx_first = 0;
+    dn_gen++;
+    skx_n = 0;
     rd_drive = -1;
     lc_drive = -1;
     for (d = 0; d < NVOL; d++)          /* EA-Datei/Namen neu lesen       */
@@ -745,7 +725,7 @@ static unsigned char uni437(unsigned u)
    Namens (512 Byte) und ein Puffer fuer einen W-Satz (544), dazu zwei
    Haelften zu 16 KB mit Eintraegen [Task+1][Laenge][CP437][UCS-2]; ist die
    laufende voll, wird die andere geleert und benutzt. */
-#define UNI_OFF   (SKX_OFF + SKX_N * 4U)
+#define UNI_OFF   SKX_SIZE              /* vorn: Sprungindex (dncache.c) */
 #define UNI_TS    1056U
 #define UNI_SLOT  ((unsigned)(current < 0 || current >= NTASK ? NTASK : current))
 /* 6.5 Stufe 5b: Mitschrift und W-Puffer im Taskbereich (kern.h TD_UNI),
@@ -756,7 +736,7 @@ static unsigned char uni437(unsigned u)
 #define UNI_WB    (UNI_CAP + 512U)
 #define UNI_MEM   (UNI_OFF + UNI_TS)
 #define UNI_HALF  uni_half                /* 16 KB, unter 4 MB RAM 4 KB   */
-#define UNI_KSIZE (UNI_MEM + 2UL * UNI_HALF)
+#define UNI_KSIZE (UNI_MEM + 2UL * UNI_HALF)      /* dahinter dncache.c     */
 static unsigned uni_half = 16384U;
 typedef char uni_chk[UNI_TS <= TD_CS - TD_UNI ? 1 : -1];
 extern int current;                     /* kernel.c: laufender Task      */
@@ -1056,20 +1036,34 @@ static int tun_take(int d, clus_t dc, const char *n83, char *ln)
 }
 
 /* Pfadteil suchen: 8.3-Name oder langer Name; n11 = 0, wenn der Teil
-   kein 8.3-Name ist */
+   kein 8.3-Name ist. Zuletzt Gesuchtes merkt sich dncache.c, auch dass es
+   einen Namen nicht gibt - bis zum naechsten Schreiben in ein Verzeichnis
+   (dn_gen, wr) */
 static int lookup_name(int d, clus_t dc, const char *s, unsigned len,
                        const char *n11, struct found *f)
 {
     unsigned char __far *e;
     unsigned i, k;
+    unsigned long gen = dn_gen;
     int ok;
 
+    if (s[len - 1] == '.')              /* "NAME." und "NAME" sind n11    */
+        gen = 0;                        /* gleich, als langer Name nicht  */
     lfn_have = 0;
+    if (n11 && gen && (k = dn_get(fat_ksel(), d, dc, n11, &i)) != 0) {
+        if (k == 2)
+            return -1;
+        if ((e = dir_entry(d, dc, i)) != 0)
+            goto da;
+    }
     if (!vol[d].vfat)
         ea_load(d, dc);                 /* lange Namen dieses Verzeichnisses */
     for (i = 0; (e = dir_entry(d, dc, i)) != 0; i++) {
-        if (e[0] == 0)
+        if (e[0] == 0) {
+            if (n11 && gen)
+                dn_put(fat_ksel(), d, dc, n11, 0xFFFF, gen);
             return -1;
+        }
         if (lfn_feed(e))
             continue;
         if (kind(e) != 1) {
@@ -1077,14 +1071,20 @@ static int lookup_name(int d, clus_t dc, const char *s, unsigned len,
             continue;
         }
         ok = lfn_valid(e) && lfn_eq(s, len);
-        if (ok)
+        if (ok) {
             uni_take_lfn();
+            if (lfn_lossy)
+                gen = 0;
+        }
         if (!ok && !vol[d].vfat && ea_find(e, ea_tmp)) {   /* EA-Name    */
             for (k = 0; k < len && ea_tmp[k] && upc(ea_tmp[k]) == s[k]; k++)
                 ;
             ok = k == len && !ea_tmp[k];
-            if (ok)
+            if (ok) {
                 uni_take_ea(ea_tmp);
+                if (ea_uoff)
+                    gen = 0;
+            }
         }
         if (!ok && n11) {
             for (k = 0; k < 11 && e[k] == (unsigned char)n11[k]; k++)
@@ -1092,6 +1092,9 @@ static int lookup_name(int d, clus_t dc, const char *s, unsigned len,
             ok = k == 11;
         }
         if (ok) {
+            if (n11 && gen)
+                dn_put(fat_ksel(), d, dc, n11, i, gen);
+        da:
             f->dc = dc;
             f->idx = i;
             f->first = ent_clus(&vol[d], e);
@@ -1284,40 +1287,20 @@ static int __far fat_read(struct ifs_file __far *f, unsigned long pos, unsigned 
         c = f->first;
         cpos = 0;
     }
-    if ((pos - cpos) >> sh > 64 && valid(v, f->first)) {   /* weit: Sprungindex */
-        if (!skx_mine(d, f) && fat_ksel()) {
-            skx_drive = (signed char)d;
-            skx_first = f->first;
-            for (skx_shift = 0; (f->size >> sh) >> skx_shift >= SKX_N; skx_shift++)
-                ;
-            SKX(0) = f->first;
-            skx_n = 1;
-        }
-        if (skx_mine(d, f)) {
-            unsigned long k = (pos >> sh) >> skx_shift, kp;
-            if (k >= skx_n)
-                k = skx_n - 1;
-            kp = (k << skx_shift) << sh;
-            if (kp > cpos) {                    /* naeher dran als bisher */
-                c = SKX((unsigned)k);
-                cpos = kp;
-            }
-        }
-    }
+    if ((pos - cpos) >> sh > 64 && valid(v, f->first))     /* weit: Sprungindex */
+        skx_seek(fat_ksel(), d, f, pos, sh, &c, &cpos);
     while (pos - cpos >= csz) {                 /* zum Cluster vorlaufen */
         unsigned long k = (pos - cpos) >> sh;
         if (k > 0x4000)
             k = 0x4000;
-        if (skx_mine(d, f)) {                   /* nur bis zum naechsten */
-            n = (1U << skx_shift) - ((unsigned)(cpos >> sh) & ((1U << skx_shift) - 1));
-            if (k > n)                          /* Merkpunkt             */
-                k = n;
-        }
+        if (skx_n)                              /* nur bis zum naechsten */
+            k = skx_step(d, f, cpos, sh, (unsigned)k);      /* Merkpunkt */
         c = chain_run(d, c, (unsigned)k);
         if (!valid(v, c))
             return -1;
         cpos += k << sh;
-        skx_note(d, f, c, cpos, sh);
+        if (skx_n)
+            skx_note(fat_ksel(), d, f, c, cpos, sh);
     }
     while (done < len) {
         if (!valid(v, c))
@@ -1326,6 +1309,10 @@ static int __far fat_read(struct ifs_file __far *f, unsigned long pos, unsigned 
         f->cache_pos  = cpos;
         so = (unsigned)(pos - cpos);
         b = so & 511;
+        n = len - done < csz - so ? len - done : csz - so;
+        if ((n = bc_copy(v->blk, clus_lba(v, c) + (so >> 9), b, sel, off + done,
+                         n, n == csz - so)) != 0)
+            goto da;                            /* stand schon im Cache  */
         ra = (unsigned)(csz - so + 511) >> 9;   /* voraus bis Clusterende */
         if (ra < 16 && len - done > csz - so) { /* und ueber folgende Cluster
                                                    am Stueck (6.6, hd_ra)  */
@@ -1342,13 +1329,14 @@ static int __far fat_read(struct ifs_file __far *f, unsigned long pos, unsigned 
         if (n > len - done)
             n = len - done;
         far_copy(sel, off + done, DMABUF, b, n);
+    da:
         done += n;
         pos  += n;
         if (pos - cpos >= csz) {
             c = next_cluster(d, c);
             cpos += csz;
-            if (valid(v, c))
-                skx_note(d, f, c, cpos, sh);
+            if (skx_n && valid(v, c))
+                skx_note(fat_ksel(), d, f, c, cpos, sh);
         }
     }
     return done;
@@ -1380,11 +1368,18 @@ static void stamp(unsigned char __far *e)
 }
 
 /* Sektor in DMABUF (vorher per dir_entry/blk_read geholt) zurueckschreiben */
-static void wr(int d, unsigned long lba)
+static void wr0(int d, unsigned long lba)
 {
     int rc = blk_write(vol[d].blk, lba);
     if (rc && !ferr)
         ferr = rc < -1 ? rc : IFS_ERR;  /* -2 WP, -3 voll (Loop) */
+}
+/* ... wenn es ein Verzeichnis sein kann: gemerkte Namen gelten nicht mehr
+   (wr0: Dateidaten, Groesse und Zeit eines Eintrags) */
+static void wr(int d, unsigned long lba)
+{
+    dn_gen++;
+    wr0(d, lba);
 }
 
 /* Ende einer Operation: FAT schreiben, Fehler melden */
@@ -1919,7 +1914,7 @@ static int __far fat_write(struct ifs_file __far *f, unsigned long pos, unsigned
                 zero_seg(DMABUF, 256);
         }
         far_copy(DMABUF, b, sel, off + done, n);
-        wr(d, lba);
+        wr0(d, lba);
         if (ferr)
             break;
         done += n;
@@ -1969,7 +1964,7 @@ static int __far fat_close(struct ifs_file __far *f)
     }
     if (f->flags & IFS_F_ATTR)              /* Attribut beim Anlegen     */
         e[11] = (e[11] & 0x10) | (f->attr & 0x27);
-    wr(d, de_lba);
+    wr0(d, de_lba);
     f->flags &= ~(IFS_F_DIRTY | IFS_F_TIME | IFS_F_ATTR);
     return done_op(0);
 }
@@ -2060,7 +2055,6 @@ static int eac_get(unsigned k)
         }
     return 0;
 }
-static unsigned ea_uoff;                /* ea_find: UCS-2 des Treffers, 0 = keins */
 
 /* ein Kernelsegment fuer fat.c: Sprungindex + Namensgedaechtnis
    (die GDT-Plaetze fuer Kernelsegmente sind knapp) */
@@ -2069,7 +2063,8 @@ static unsigned fat_ksel(void)
     if (!ea_csel) {
         if (mem_ram_kb() < 3584)        /* wenig Speicher: kleineres  */
             uni_half = 4096U;           /* Namensgedaechtnis          */
-        ea_csel = kseg_alloc(UNI_KSIZE);    /* + Namensgedaechtnis    */
+        dn_off = (unsigned)UNI_KSIZE;       /* + Namensgedaechtnis    */
+        ea_csel = kseg_alloc(UNI_KSIZE + DN_N * sizeof(struct dnc));
     }
     if (!eac_sel)                       /* Selektor fuer den EA-Namens- */
         eac_sel = kseg_alloc(16);       /* cache gleich mit (6.2): spaet */
@@ -2264,6 +2259,7 @@ static void ea_del(int d, clus_t dc, const unsigned char *n83)
 {
     unsigned long pos;
     unsigned u, k;
+    dn_gen++;                           /* langer Name aendert sich       */
     kf_ea_lock();
     if (ea_open(d, 0))
         return;

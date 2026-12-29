@@ -297,6 +297,55 @@ static unsigned bc_find(int dev, unsigned long blba)
     return i;
 }
 
+/* Dateidaten ohne den Umweg ueber DMABUF (6.9, docs/OPTIMIERUNG.md B31):
+   ab Byte b des Sektors lba bis zu len Bytes, soweit sie am Stueck im
+   Cache-Block (2 KB) stehen, gleich nach sel:off -> Bytes, 0 = nicht im
+   Cache. last = der Leser kommt damit ans Ende seines Clusters (ref-Bit
+   wie blk_read_n).
+   Fehlt die Zielseite noch, entsteht sie beim ersten Zugriff, und das kann
+   den Block verdraengen oder schlafen: die Seiten daher vorher anfassen,
+   bis es ohne Seitenfehler geht (pf_cnt). Danach unterbricht bis zum Ende
+   der Kopie nichts mehr. Boxen (Bildspeicher, eigene Tabellen) nicht. */
+extern unsigned pf_cnt;                 /* swap.c                         */
+extern unsigned bc_n;
+extern unsigned long bc_hits;
+int __far bc_copy(int dev, unsigned long lba, unsigned b, unsigned sel,
+                  unsigned off, unsigned len, int last)
+{
+    unsigned i, n, k, s = (unsigned)lba & 3, m = 2048 - (s << 9) - b;
+    volatile unsigned char __far *p = MK_FP(sel, off);
+
+    if (!bc_n || ISBOX(current) || blk[dev].bsize != 512)
+        return 0;
+    if (m > len)
+        m = len;
+    for (n = 0; ; n++) {
+        k = pf_cnt;
+        i = p[0];
+        i = p[m - 1];                   /* hoechstens zwei Seiten         */
+        if (k == pf_cnt)
+            break;
+        if (n == 3)
+            return 0;
+    }
+    if ((i = bc_find(dev, lba & ~3UL)) == BC_END)
+        return 0;
+    k = (s << 9) + b;
+    for (n = 0; s < 4 && n < b + m && (BCE(i)->valid & (1 << s)); s++)
+        n += 512;
+    if (!n)
+        return 0;
+    n -= b;
+    if (n > m)
+        n = m;
+    kf_bc_win(i);
+    far_copy(sel, off, bc_wsel, k, n);
+    if (last)
+        BCE(i)->ref |= 1;
+    bc_hits++;
+    return (int)n;
+}
+
 int __far bc_gather(unsigned i, unsigned s, unsigned max)
 {
     struct bce __far *e = BCE(i);

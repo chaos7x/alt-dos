@@ -191,13 +191,13 @@ K2MODS="floppy vgagfx bus pnp mem paging k2misc fat swap blkmnt apm"
 # KTEXT3: DOS-Boxen im dritten Codesegment (KCODE3)
 K3MODS="v86"
 # KTEXT4: viertes Codesegment (KCODE4), Erreichbarkeit wie KTEXT2 (k2.h)
-K4MODS="w16proc loop vio net vdd ufs panic cdra cfgboot biosdisk vesa progkind env oflist klog werr"
+K4MODS="w16proc loop vio net vdd ufs panic cdra cfgboot biosdisk vesa progkind env oflist klog werr dncache"
 # KTEXT6: uebriger Code der DOS-Box (KCODE6), mit KTEXT3 nur bei Bedarf im
 # Speicher (docs/BOXCODE-BEDARF.md); Erreichbarkeit wie KTEXT4
 K6MODS="redir dem dosx boxld vddbox"
 # KTEXT5: fuenftes Codesegment (KCODE5): IPC und NE-Lader (6.5), wie KTEXT4
 K5MODS="sem shrseg npipe ipc7 neload segpg modfs audio joy nbq vmem nls comreg comirq gpt lptreg"
-for m in kernel mem floppy fat vio kbd preload vgagfx bus pnp paging v86 redir dem dosx k2misc vesa loop swap blkmnt segpg net vdd ufs sem shrseg w16proc npipe ipc7 panic procfs procsys cdra cfgboot biosdisk env oflist klog werr neload apm modfs audio boxld progkind vddbox joy nbq vmem nls comreg comirq gpt lptreg boxcode k2thunk; do
+for m in kernel mem floppy fat vio kbd preload vgagfx bus pnp paging v86 redir dem dosx k2misc vesa loop swap blkmnt segpg net vdd ufs sem shrseg w16proc npipe ipc7 panic procfs procsys cdra cfgboot biosdisk env oflist klog werr dncache neload apm modfs audio boxld progkind vddbox joy nbq vmem nls comreg comirq gpt lptreg boxcode k2thunk; do
     S=""
     case " $K2MODS " in *" $m "*) S="-nt=KTEXT2" ;; esac
     case " $K3MODS " in *" $m "*) S="-nt=KTEXT3" ;; esac

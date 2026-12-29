@@ -128,9 +128,11 @@ int __far werr_sync(int dev, unsigned long start)
 /* Sperre von Laufwerk d (CHKDSK, FORMAT) endet: alles schreiben. Hat das
    Werkzeug geschrieben und kam alles an, auch was waehrend der Sperre
    schon verzoegert hinausging (wbad 2), zaehlt das Alte nicht mehr */
+extern unsigned long dn_gen;            /* dncache.c                      */
 void __far werr_rel(int d, int wrote)
 {
     unsigned char c = look(&vol[d].werr);
+    dn_gen++;
     kf_blk_flush();
     if (wrote && c == vol[d].werr && vol[d].wbad != 2)
         vol[d].wbad = 0;
