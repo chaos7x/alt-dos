@@ -811,6 +811,11 @@ offene Transaktionen.
 
 ## Stufe 4 – ext4 schreibend (verstandene Merkmale)
 
+**In der 7.x erledigt (29.12.2026)**, samt CHKDSK, FORMAT und Start: `docs/KERNEL7-START.md` „ext4
+schreiben“. In der 6.x bleibt ext4 nur lesend; `apps/task_uext.c`, `uext_fmt.c`, `uext_boot.c` und
+`boot/extboot.asm` sind gemeinsame Quellen, ext4 steckt dort unter `#ifdef FAPI32`. Die Tabelle ist das
+Konzept für die 6.x.
+
 | Merkmal | Was das Modul tun muss |
 |---|---|
 | `extents` | Anhängen verlängert den letzten Extent, sonst neuer Extent im Inode (4 Plätze), dann Tiefe 0 -> 1 (Blatt mit 340 Extents bei 4 KB). Volle Blätter teilen, solange der Index im Inode Platz hat (4 × 340); tiefere Bäume lesen, kürzen und löschen, Anhängen dort „voll“. Neue Dateien bekommen Extents. |

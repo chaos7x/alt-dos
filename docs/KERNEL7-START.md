@@ -763,7 +763,7 @@ Abschnitt).
   startet danach über BIOS und UEFI. Die Bootsektoren (FAT12/16, FAT32)
   stecken im Programm.
 - **Grenzen:** `SYS` und `/S` gehen nicht auf Disketten („Disketten und CDs“), auch
-  nicht auf ext4 und exFAT, keine GPT. Den Startcode im ersten Sektor der Platte
+  nicht auf exFAT, keine GPT. Den Startcode im ersten Sektor der Platte
   (MBR) und die aktive Partition schreiben FDISK und SETUP.
 
 ## FDISK und SETUP
@@ -868,8 +868,7 @@ Linux, das größerer USB-Sticks und das von Windows:
 | | lesen | schreiben |
 |---|---|---|
 | HPFS (OS/2, AT-DOS 5.x/6.x) | ja | ja |
-| ext2, ext3 (Linux) | ja | ja |
-| ext4 (Linux) | ja | noch nicht |
+| ext2, ext3, ext4 (Linux) | ja | ja |
 | exFAT | ja | nein (Patente bis 2028, `docs/EXFAT-BOOT.md`) |
 | NTFS (Windows NT 3.1 bis 11) | ja | ja |
 
@@ -887,7 +886,7 @@ jeder Platte Laufwerke und Dateisystem.
   nur beim Start von der CD an.
 - **Sichern:** wie bei FAT gesammelt und verzögert, spätestens nach einigen Sekunden. Die
   Reihenfolge ist so gewählt, dass nach einem Stromausfall höchstens Platz verloren ist, nie
-  eine gesicherte Datei. ext3 schreibt dazu ins Journal, ext2 erst Inodes, dann Verzeichnisse,
+  eine gesicherte Datei. ext3 und ext4 schreiben dazu ins Journal, ext2 erst Inodes, dann Verzeichnisse,
   dann Gelöschtes. HPFS schreibt Verzeichnisblöcke neu, bevor es auf sie zeigt.
 - **ext, Gelöschtes:** Platz gelöschter Dateien wird erst frei, wenn das Löschen auf der Platte
   steht; bis dahin hängt der Inode in der Waisenliste, wie bei Linux. Statt Blöcke im Journal zu
@@ -901,25 +900,45 @@ jeder Platte Laufwerke und Dateisystem.
   oder 850); was sie nicht enthält, wird abgelehnt.
 - **Zeit:** ext führt Weltzeit; umgerechnet wird nach mitteleuropäischer Zeit mit Sommerzeit wie
   in der 6.x ohne `SET TZ`.
-- **Nicht sauber abgemeldet:** Beim Start prüft und repariert AUTOCHK HPFS und ext2 wie FAT; ext3
-  spielt nur sein Journal nach. Wo das nicht geht (Sticks, `AUTOCHECK=`), werden sie nur gelesen, bis
+- **Nicht sauber abgemeldet:** Beim Start prüft und repariert AUTOCHK HPFS und ext2 wie FAT; ext3 und ext4
+  spielen nur ihr Journal nach. Wo das nicht geht (Sticks, `AUTOCHECK=`), werden sie nur gelesen, bis
   `CHKDSK /F` gelaufen ist.
 - **CHKDSK, AUTOCHK, FORMAT:** Prüf- und Formatierkern sind die Quellen der 6.x (`UHPFS.EXE`,
   `UEXT.EXE`), mit GCC neu übersetzt. CHKDSK und FORMAT rufen sie über FAPI32 auf; für AUTOCHK und
   den Baurechner liefert `chk/mini.c` die paar Aufrufe, die sie brauchen. Grenzen: HPFS bis 32 GB,
-  ext bis 128 GB, ext4 und exFAT prüft nur das Herkunftssystem (CHKDSK sagt es). NTFS hat einen eigenen
+  ext bis 2 TB, exFAT prüft nur das Herkunftssystem (CHKDSK sagt es). NTFS hat einen eigenen
   Prüfkern, siehe unten.
 - **ext gründlicher geprüft:** Der Vergleich mit `e2fsck` fand Schäden, die auch die 6.x übersah:
   Löschzeit bei benutzten Dateien, unzulässige Kennzeichen, unbenutzte Felder, Löcher in
   Verzeichnissen, unmögliche Größen, das Ende der Bitmaps, ein kaputtes Journal (danach ist das
   Laufwerk ext2). Die Quelle ist gemeinsam, `main` bekommt es mit der nächsten Übernahme.
-- **Start:** `SYS`, `FORMAT /S` und `SETUP` machen auch HPFS, NTFS, ext2 und ext3 startfähig. Die
+- **Start:** `SYS`, `FORMAT /S` und `SETUP` machen auch HPFS, NTFS und ext2 bis ext4 startfähig. Die
   Startblöcke der 6.x (`boot/hpfsboot.asm`, `boot/extboot.asm`) laden `ATDOS.SYS` unverändert, für NTFS
   gibt es `boot/ntfsboot.asm`; SYS liest sie aus `HPFSBOOT.BIN`, `EXTBOOT.BIN` und `NTFSBOOT.BIN` in
   `\DOS\SYSTEM`. Der Lader (`loader.asm`) nimmt die Seriennummer von der Stelle, an der das
   Dateisystem sie hat, daran erkennt der Kernel C:.
 - **SYS und UEFI:** SYS legt keine EFI-Partition an und erneuert den Kernel darauf nicht. Unter UEFI
   startet von HPFS, NTFS und ext deshalb nur, was SETUP eingerichtet hat.
+- **ext4 schreiben** (`ext4.h`, seit 29.12.2026, eigener Code nach der Beschreibung in der
+  Linux-Dokumentation): Dateien und Verzeichnisse mit Extents (Bäume beliebiger Tiefe, auch
+  vorbelegte Stücke), Prüfsummen (`metadata_csum`, `uninit_bg`), 64-Byte-Deskriptoren, `flex_bg`,
+  Journal mit Prüfsummen. Das ist alles, was `mke2fs` und die heutigen Linux-Installationen einschalten.
+  - *Prüfsummen* kosten beim Ändern nichts: Geänderte Blöcke werden vorgemerkt, gerechnet wird einmal,
+    kurz bevor sie auf die Platte gehen.
+  - *Nur gelesen* wird ext4 mit `inline_data`, `casefold`, `bigalloc`, `ea_inode` oder Kontingenten
+    (`quota`, `project`); verschlüsselte Laufwerke (`encrypt`) öffnet AT-DOS nicht.
+  - *CHKDSK* prüft und repariert auch Extents, alle Prüfsummen und die Waisenliste (`chk/ext4.h`). Falsche
+    Prüfsummen allein ändert es nicht am Inhalt, es rechnet sie am Ende neu. Es braucht ein Bit je Block:
+    50 MB für 1,5 TB. Fehlt der Speicher, sagt es das vorher.
+  - *FORMAT* legt an, was Linux ohne Rückfrage nimmt: Extents, Journal (höchstens 256 MB), Prüfsummen.
+    Die Inode-Tabellen gelten als unbenutzt und werden nicht geleert, deshalb dauern auch 1,5 TB nur
+    rund 15 s (QEMU).
+  - *Start:* `boot/extboot.asm` liest Extents und große Deskriptoren.
+  - *Ohne Journal* (`^has_journal`) kann ein Stromausfall mehr als nur Platz kosten, wie unter Linux;
+    danach ist CHKDSK dran.
+- **Lücken in Dateien:** Wer in eine Lücke schrieb, die Linux oder ein Programm gelassen hatte,
+  bekam im Rest des Blocks, was vorher auf der Platte stand. Jetzt sind es Nullen (`file.c`, galt für alle
+  Dateisysteme mit Lücken; die 6.9 hat dieselbe Korrektur).
 - **NTFS** (`ntfs.c`, eigener Code; der Aufbau ist in ntfs-3g und Microsofts Doku nachgelesen):
   Namen werden über die Bäume der Verzeichnisse gesucht, sortiert nach der Großbuchstabentabelle
   des Laufwerks, auch 8.3-Namen. Es liest Dateien in vielen Stücken, mit Lücken und von NTFS
@@ -981,11 +1000,11 @@ jeder Platte Laufwerke und Dateisystem.
   sie nicht sein. SYS schreibt nur den Code neu und zieht beide Kopien des Bootsektors nach; Windows auf
   demselben Laufwerk startet danach nicht mehr.
 
-**Kosten:** HPFS 16 KB, ext 20 KB, exFAT 4 KB, NTFS 45 KB Code (davon 33 KB zum Schreiben), jeweils nur mit so einem Laufwerk; dauerhaft
+**Kosten:** HPFS 16 KB, ext 28 KB (davon 8 KB für ext4), exFAT 4 KB, NTFS 45 KB Code (davon 33 KB zum Schreiben), jeweils nur mit so einem Laufwerk; dauerhaft
 0,7 KB für die Erkennung und 4 Byte je offene Datei. Beim Schreiben eine Seite je Laufwerk für
 den Puffer (HPFS) bzw. das Journal (ext3). Der gepackte
-Kernel wächst um 0,3 KB. `CHKDSK.EXE` hat 115 KB, `AUTOCHK.EXE` 111 KB (davon je gut 60 KB für
-NTFS), `FORMAT.EXE` 41 KB und `SYS.EXE` 25 KB, geladen wird davon nur, was läuft. Prüfen braucht je
+Kernel wächst um 0,3 KB. `CHKDSK.EXE` hat 123 KB, `AUTOCHK.EXE` 119 KB (davon je gut 60 KB für
+NTFS), `FORMAT.EXE` 45 KB und `SYS.EXE` 29 KB, geladen wird davon nur, was läuft. Prüfen braucht je
 Sektor bzw. Block ein Bit, bei ext dazu gut 2 Byte je Inode: 128 KB für 500 MB HPFS, 250 KB für
 300 MB ext3. In 86Box (486DX/33, AHA-1542) dauern beide Formatierungen, SYS /A auf beide und CHKDSK
 für beide zusammen unter einer Minute.
@@ -2615,11 +2634,21 @@ Nicht geprüft: Windows ab 2000, echte Hardware.
 Ganze `test.sh` nach dem Übernehmen von main (bis b46870fd): 185 von 191. Fünfmal erwartete `fmtboot.py` noch,
 dass FORMAT NTFS ablehnt; einmal blieb auf ext2 nach dem Stromausfall ein neues Verzeichnis mit leerem erstem Block übrig, das
 CHKDSK jetzt repariert (`apps/task_uext.c`). Alle sechs laufen danach einzeln durch.
+ext4 schreiben, prüfen, formatieren, starten (29.12.2026): `kernel7/ext4test.py` ändert auf dem
+Baurechner Laufwerke, die `mke2fs` in vier Spielarten und unser FORMAT angelegt haben, zufällig,
+zerstückelt Dateien, bis der Baum der Extents mehrere Stufen hat, und schaltet mitten im Schreiben und
+in der Reparatur aus; das letzte Wort hat `e2fsck`. Über 300 Stromausfälle und 1.700 zufällige Schäden, zuletzt
+ohne Fehler. Linux 6.8 hängt die Laufwerke ein, liest und schreibt weiter, `e2fsck` ist danach zufrieden. QEMU:
+Schreiben und Ausschalten im laufenden System (486 mit 4 MB, AHCI, VirtIO), SETUP und Start (BIOS, UEFI, 1,5 TB).
+86Box: 486DX/33 mit AHA-1542 und P3B-F mit BT-958, FORMAT /S und ohne `/Q`, SYS, `\DOS` kopieren (bytegleich),
+CHKDSK, danach allein davon gestartet; ganz formatieren dauert für 98 MB 18 s bzw. 8 s. Nicht geprüft: echte Hardware.
+Dabei gefunden: alte Daten in Lücken (oben) und, beim Übernehmen von main, verschlüsselte Netzlaufwerke, die
+nicht mehr verbanden (in der 6.9 ebenso, dort behoben).
 
 ## Nächste Schritte (Vorschlag)
 
 1. Weitere Programme der Oberfläche der 6.x. Drucker an
    USB (`USBPRINT`) und im Netz (Port 9100, LPR) nach der 6.9.
-2. ext4 schreiben; CONVERT zwischen FAT, HPFS, NTFS und ext.
+2. CONVERT zwischen FAT, HPFS, NTFS und ext.
 3. Weitere Grafikkarten (erst nach Rücksprache); Sektoren zu 4 KB.
 4. CFDISK, für Platten, die andere Systeme mit GPT angelegt haben.

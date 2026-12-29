@@ -4,15 +4,16 @@
 Platte damit ein, sie startet allein; FORMAT und SYS machen dasselbe mit den
 leeren Partitionen einer dritten. Mit -uefi legt SETUP eine EFI-Partition dazu.
 
-  fsboot.py bauverzeichnis hpfs|ntfs|ext2|ext3|ext4 [-gross] [qemu-Schalter]"""
+  fsboot.py bauverzeichnis hpfs|ntfs|ext2|ext3|ext4 [-gross[=MB]] [qemu-Schalter]"""
 import atexit, os, shutil, struct, subprocess, sys
 from qemutty import Maschine, anschluss
 
 bau, art, rest = sys.argv[1], sys.argv[2], sys.argv[3:]
 ort = anschluss(rest)
 uefi = '-uefi' in rest
-gross = '-gross' in rest                # SETUP auf 2600 MB: 4-KB-Cluster
-rest = [x for x in rest if x != '-gross']
+gross = ([2600 if x == '-gross' else int(x[7:]) for x in rest if x.startswith('-gross')] or [0])[0]
+                                        # MB fuer SETUP; ab 2600: 4-KB-Cluster
+rest = [x for x in rest if not x.startswith('-gross')]
 P = r'[A-Z]:\\>$'
 J = r'\(J/N\)\? '
 MB = 2048
@@ -35,18 +36,24 @@ def sauber(img, i, was, start=True, soll=art):
     if typ != TYP:
         v.fehler(f'{was}: Partitionstyp {typ:X}h')
     p = v.T + '/p'
-    subprocess.run(['dd', f'if={img}', f'of={p}', 'bs=512', f'skip={a}', f'count={n}', 'conv=sparse',
-                    'status=none'], check=True)
-    r = subprocess.run(['python3', f'{hier}/../tools/{soll}ck.py', p] if WIN else ['e2fsck', '-fn', p],
-                       capture_output=True, text=True, errors='replace')
+    if WIN:
+        subprocess.run(['dd', f'if={img}', f'of={p}', 'bs=512', f'skip={a}', f'count={n}', 'conv=sparse',
+                        'status=none'], check=True)
+        r = ['python3', f'{hier}/../tools/{soll}ck.py', p]
+    else:                               # ohne Kopie, das Laufwerk darf sehr gross sein
+        r = ['e2fsck', '-fn', f'{img}?offset={a * 512}']
+    r = subprocess.run(r, capture_output=True, text=True, errors='replace')
     if r.returncode:
         v.fehler(f'{was}: {(r.stdout + r.stderr)[-900:]}')
-    b = open(p, 'rb').read(2048)
+    with open(img, 'rb') as f:
+        f.seek(a * 512)
+        b = f.read(2048)
     if start and int.from_bytes(b[28:32], 'little') != a:
         v.fehler(f'{was}: Partitionsanfang im Bootsektor')
     if not WIN and bool(b[1024 + 92] & 4) != (soll in ('ext3', 'ext4')):
         v.fehler(f'{was}: Journal')
-    os.remove(p)
+    if WIN:
+        os.remove(p)
 
 
 def an(platten, bis):
@@ -81,7 +88,7 @@ def cmd(line, want, sek=30):
 
 shutil.copy(bau + '/atdos7-hd.img', C)
 with open(D, 'wb') as f:
-    f.truncate((2600 if gross else 200) * MB * 512)
+    f.truncate((gross or 200) * MB * 512)
 # E: zwei leere Partitionen, wie FDISK sie anlegt
 with open(E, 'wb') as f:
     b = bytearray(open(bau + '/mbr.bin', 'rb').read()[:446].ljust(512, b'\0'))
@@ -107,7 +114,7 @@ cmd('chkdsk e: /f', r'(?i)keine Fehler[^>]*\n' + P)
 
 cmd('setup', r'Ende\)\? ')
 v.keys('2')
-v.wait(r'Welches Dateisystem\?\n( +1 +FAT )?(.|\n)*3 +HPFS +(.|\n)*4 +NTFS(.|\n)*6 +EXT3 +(.|\n)*7 +EXT4(.|\n)*EINGABETASTE = FAT(32)?, Esc = Ende\? ', 'SETUP')
+v.wait(r'Welches Dateisystem\?\n( +1 +FAT )?(.|\n)*(3 +HPFS +(.|\n)*4 +NTFS(.|\n)*6 +EXT3 +(.|\n)*)?7 +EXT4(.|\n)*EINGABETASTE = FAT(32)?, Esc = Ende\? ', 'SETUP')
 v.keys({'hpfs': '3', 'ntfs': '4', 'ext2': '5', 'ext3': '6', 'ext4': '7'}[art])
 v.wait(FS + r'\n(.|\n)*?' + J, 'SETUP: Dateisystem')
 v.keys('j')

@@ -11,6 +11,7 @@ int chk_ext(const struct chk *c)
     drive = (unsigned)(c->drive - 'A');
     fix = c->fix;
     verbose = c->verbose;
+    free_kb = c->free_kb;
     return do_check();
 }
 

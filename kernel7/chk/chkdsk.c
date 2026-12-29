@@ -160,9 +160,9 @@ void main(void)
     c.drive = (char)('A' + d);
     DosGetDateTime(t);
     c.stamp = (uint32_t)t[0] << 16 | t[1];
+    if (!DosMemInfo(&mi) && !DosCacheInfo(&ci))
+        c.free_kb = mi.free_kb32 + (uint32_t)(ci.kb - ci.min_kb);
     if (k ? fi.fsname[0] == 'N' : ntfs_end(at)) {
-        if (!DosMemInfo(&mi) && !DosCacheInfo(&ci))
-            c.free_kb = mi.free_kb32 + (uint32_t)(ci.kb - ci.min_kb);
         r = chk_ntfs(&c);
         DosClose(hd);
     } else if (k && fi.fsname[0] && fi.fsname[0] != 'F') {

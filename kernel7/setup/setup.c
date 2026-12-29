@@ -119,7 +119,7 @@ static int fits(unsigned k, unsigned long n)
     if (k >= HPFS && own != ~0U && !DosMemInfo(&m) && m.total_kb32 < 2640)
         return 0;
     return k == FAT ? mb < 2048 : k == FAT32 ? mb >= 512 :
-           k == HPFS ? mb < 32768 : mb < 131072;
+           k == HPFS ? mb < 32768 : k == EXT4 || mb < 131072;
 }
 
 static void ask_fs(unsigned long n)

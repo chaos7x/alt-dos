@@ -56,6 +56,7 @@
 #define NCSEG    4096                   /* Zaehler: 128 Mio.             */
 #define NDSEG    256                    /* Verzeichnisse: 1 Mio.         */
 #define NGRP     16384UL
+static unsigned free_kb;                /* was CHKDSK haben darf, 0 = egal */
 static unsigned GSH = 5;                /* Deskriptor: 1 << GSH Byte     */
 #else
 #define NSEG     64                     /* Bloecke: 32 Mio.              */
@@ -2386,6 +2387,18 @@ static int do_check(void)
     st = rd16(sb + 58);
     if ((st & 3) != 1 && !autom && was_dirty())
         puts("Der Datentr\x84ger wurde nicht sauber abgemeldet.\n");
+#ifdef FAPI32
+    /* Seiten kommen erst beim Zugriff: gebraucht werden die Bits aller Bloecke und
+       je benutztem Inode gut 3 Byte. Lieber vorher aufhoeren als mittendrin */
+    {
+        unsigned used = ninodes - rd32(sb + 16);
+        if (free_kb && ((nblk >> 13) + (used > ninodes ? ninodes : used) / 341) + 64 > free_kb) {
+            puts("Zu wenig Arbeitsspeicher f\x81r die Pr\x81" "fung.\n");
+            DosClose(hd);
+            return 3;
+        }
+    }
+#endif
     if ((nub = segs_alloc(ubm, NSEG, ((nblk - first_data) + 7) >> 3)) == 0 ||
         (nib = segs_alloc(iub, NISEG, (ninodes >> 3) + 1)) == 0 ||
         segs_alloc(idb, NISEG, (ninodes >> 3) + 1) == 0 ||
