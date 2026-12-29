@@ -288,6 +288,13 @@ vergleicht die Protokolle.
   ebenfalls ohne Soll) –
   `docs/GUI-WIN16.md`.
 
+Dateien, Sperren und Programmende prüft `gui/demo/r_fil.c` (29.12.2026,
+R_FIL.EXE, einzeln starten, nicht in RUNALL: braucht unter Windows SHARE;
+Soll `R_FIL.LOG` aus Windows 3.11 mit SHARE von MS-DOS 6.22). Frei ist nur
+die Größe der Sperrtabelle (Windows 20, AT-DOS 32). `R_FIL /N` prüft von
+Hand „Laufwerk nicht bereit“ mit laufendem Zeitgeber. AT-DOS gleich in
+QEMU und 86Box (386DX/40, 4 MB).
+
 ### D. Vorlage: die Win32-Tests von Wine
 
 Frage des Nutzers (11.12.2026): „Kann man aus den Win32-Tests etwas für

@@ -216,6 +216,7 @@ int w32_task(int t)
     return w32_on && m && !wm[m - HM1].nseg && !wm[m - HM1].seg_sel;
 }
 void w32_thr_end(int t);
+static void h_task_end(int t);
 void task_reap(int t)
 {
     int k;
@@ -249,6 +250,7 @@ void task_reap(int t)
     mm_task_end(t);
     pal_task_end(t);                            /* Systempalette        */
     px_reap(t);
+    h_task_end(t);
     if (wt[t].psp)
         seg_del(wt[t].psp);
     if (wt[t].env)
@@ -1807,7 +1809,8 @@ static void fh_dup(WORD h)
     if (!hp_sel || !HP(h)[HP_DUP])
         return;
     for (k = 0; k < NFH; k++)
-        if (k != h && HP(k)[HP_TASK] && *(WORD FAR *)(HP(k) + HP_ID) == *(WORD FAR *)(HP(h) + HP_ID))
+        if (k != h && HP(k)[HP_TASK] && HP(k)[HP_DUP] &&     /* hp_id laeuft um */
+            *(WORD FAR *)(HP(k) + HP_ID) == *(WORD FAR *)(HP(h) + HP_ID))
             fh[k] = fh[h];
 }
 static WORD f_reopen(WORD mode)
@@ -1966,7 +1969,8 @@ static WORD f_rw(WORD fn, WORD h, void FAR *p, WORD n)
     }
     if (hp_sel && h < NFH && HP(h)[HP_OWNPOS]) {
         f_sp = fh[h].pos;
-        fapi_call(NK_SEEK, h, (WORD)&f_sp, 0);
+        if (!NK_FAILED(fapi_call(NK_SEEK, h, (WORD)&f_sp, 0)) && f_sp < fh[h].pos)
+            fh[h].size = f_sp;          /* das andere Handle hat gekuerzt */
     }
     if (fn == NK_WRITE && h < NFH && fh[h].pos > fh[h].size) {
         f_sp = 0;                               /* hinter dem Ende: wie DOS */
@@ -2071,7 +2075,8 @@ WORD API _lcreat(LPCSTR name, WORD attr)
    aus; ohne den Konflikt haelt Word 6 die eigene NORMAL.DOT fuer frei. */
 #define NLK 32
 static struct { WORD h; DWORD o, n; } __far lk_t[NLK];  /* h = Handle + 1 */
-/* sperren (1 = belegt) */
+/* sperren -> 0, 33 = dort sperrt ein anderes Handle, 36 = Tabelle voll wie
+   SHARE (bis 29.12.2026 hiess es dann "gesperrt", ohne dass es galt) */
 static int lk_set(WORD h, DWORD o, DWORD n)
 {
     WORD i, j, f = NLK;
@@ -2085,13 +2090,13 @@ static int lk_set(WORD h, DWORD o, DWORD n)
         j--;
         if (j != h && HP(j)[HP_TASK] && (o >= lk_t[i].o ? o - lk_t[i].o < lk_t[i].n : lk_t[i].o - o < n) &&
             !fstricmp((LPCSTR)HP(j), (LPCSTR)HP(h)))
-            return 1;
+            return 33;
     }
-    if (f < NLK) {
-        lk_t[f].h = h + 1;
-        lk_t[f].o = o;
-        lk_t[f].n = n;
-    }
+    if (f == NLK)
+        return 36;
+    lk_t[f].h = h + 1;
+    lk_t[f].o = o;
+    lk_t[f].n = n;
     return 0;
 }
 /* freigeben; n = 0: alles des Handles (Schliessen) */
@@ -2121,6 +2126,19 @@ static WORD h_close(WORD h)              /* -> 0, 1Dh: Daten verloren     */
         HP(h)[85] = 0;
     }
     return r == NK_E_WRITE ? 0x1D : 0;
+}
+/* Programm t ist zu Ende: was es offen liess, schliessen wie DOS bei INT 21h
+   4Ch (R_FIL FILE.Ende). Sonst blieb die Datei belegt und gesperrt, und ein
+   spaeteres Programm auf demselben Platz erbte die Handles (29.12.2026) */
+static void h_task_end(int t)
+{
+    WORD h;
+    for (h = 0; hp_sel && h < NFH; h++)
+        if (HP(h)[HP_TASK] == (BYTE)(t + 1)) {
+            if (HP(h)[HP_GUI])          /* haelt die GUI selbst (f_own)  */
+                continue;
+            h_close(h);
+        }
 }
 /* Darf die laufende Task h schliessen? Unter Windows hat jede ihre eigene
    Handletabelle, hier teilen sich alle die der GUI. Startprogramme schliessen
@@ -2425,7 +2443,7 @@ static BYTE fs_next;
 static char __far dta_0[44];
 static char FAR *dta_ptr(int t)
 {
-    return wt[t].dta_s ? MKFP(wt[t].dta_s, wt[t].dta_o) : (char FAR *)dta_0;
+    return t >= 0 && wt[t].dta_s ? MKFP(wt[t].dta_s, wt[t].dta_o) : (char FAR *)dta_0;
 }
 
 static struct fapi_label f_lb;          /* Bezeichnung (find, FCB 11h)  */
@@ -2564,7 +2582,7 @@ DWORD API FileCDR(DWORD fn)
     if (fn == 0xFFFFFFFFUL)                     /* nur abfragen          */
         return o;
     cdr_fn = fn;
-    cdr_ds = wt[cur_task].hinst;
+    cdr_ds = cur_task < 0 ? 0 : wt[cur_task].hinst;
     return o ? o : 1;
 }
 void fsc(WORD op, LPCSTR path)
@@ -2604,11 +2622,13 @@ int dos_call(WORD FAR *rg)
 void dos_int(void FAR *rv)
 {
     struct iregs FAR *r = rv;
-    static struct iregs __far sv[NWT];
-    static char nrt[40];
-    int t = cur_task;
+    /* auf dem Stapel: waehrend das Fenster steht, ruft das Programm aus
+       seinen Fensterprozeduren weiter INT 21h, und ein zweites Programm
+       kann dieselbe Frage stellen (R_FIL /N, 29.12.2026) */
+    struct iregs sv;
+    char nrt[40];
     for (;;) {
-        fmemcpy((void FAR *)&sv[t], r, sizeof(sv[0]));
+        fmemcpy((void FAR *)&sv, r, sizeof(sv));
         nr_drv = 0;
         if (r->n == 0x21 && (r->ax >> 8) > 0x44)    /* Suchen, Umbenennen */
             gdi_ptrpoll();
@@ -2627,7 +2647,7 @@ void dos_int(void FAR *rv)
         }
         if (MessageBox(0, nrt, "Fehler", 0x1015) != 4)   /* RETRYCANCEL | */
             return;                             /* ICONHAND | SYSTEMMODAL */
-        fmemcpy(r, (void FAR *)&sv[t], sizeof(sv[0]));
+        fmemcpy(r, (void FAR *)&sv, sizeof(sv));
     }
 }
 /* INT 21h 1Fh/32h/36h: gemeinsame Puffer (DGROUP voll) */
@@ -2870,13 +2890,17 @@ static void dos_int1(void FAR *rv)
         r->ax = (r->ax & 0xFF00) | 26;
         return;
     case 0x1A:
+        if (t < 0)                              /* aus der Hauptschleife */
+            return;
         wt[t].dta_s = r->ds;
         wt[t].dta_o = r->dx;
         return;
-    case 0x2F:
-        r->es = wt[t].dta_s;
-        r->bx = wt[t].dta_o;
+    case 0x2F: {
+        char FAR *d = dta_ptr(t);
+        r->es = SELOF(d);
+        r->bx = OFFOF(d);
         return;
+    }
     case 0x25:
         return;                                 /* Vektoren: verpufft  */
     case 0x35:
@@ -3007,7 +3031,8 @@ static void dos_int1(void FAR *rv)
         if (NK_FAILED(x)) { err(r, ah == 0x45 ? 4 : 6); return; }
         if (ah == 0x46)
             x = r->cx;
-        if (x < NFH && r->bx < NFH) {
+        if (x != r->bx && x < NFH && r->bx < NFH) {
+            lk_del(x, 0, 0);            /* 46h hat das alte CX geschlossen */
             fh[x] = fh[r->bx];
             if (hp_sel) {
                 HP(r->bx)[HP_DUP] = HP(r->bx)[HP_OWNPOS] = 1;  /* der Kernel
@@ -3030,7 +3055,7 @@ static void dos_int1(void FAR *rv)
         lk.ofs = MAKELONG(r->dx, r->cx);
         lk.len = MAKELONG(r->di, r->si);
         lk.flags = (r->ax & 0xFF) ? LOCK_UNLOCK : 0;
-        if (!lk.flags && lk_set(r->bx, lk.ofs, lk.len)) { err(r, 0x21); return; }
+        if (!lk.flags && (x = lk_set(r->bx, lk.ofs, lk.len)) != 0) { err(r, x); return; }
         x = DosFileLock(r->bx, (WORD)(void __near *)&lk);
         if (lk.flags || NK_FAILED(x))
             lk_del(r->bx, lk.ofs, lk.len);
@@ -3633,6 +3658,10 @@ static void we_rel(void)
         fstrncpy(we_path, fbuf, sizeof(we_path));
 }
 
+/* Der Lader benutzt we_path fuer die DLLs, die ein Programm oder eine DLL
+   einbindet: scheitert der Start als Programm, steht dort ein anderer Name
+   (WinExec mit einer DLL lieferte die zuletzt eingebundene, R_FIL) */
+static char __far we_keep[FAPI_PATHLEN];
 WORD API WinExec(LPCSTR cmd, WORD show)
 {
     LPCSTR a;
@@ -3680,8 +3709,11 @@ WORD API WinExec(LPCSTR cmd, WORD show)
        33: es hielt ACMSETUP fuer beendet und loeschte dessen Dateien);
        FX-Programme haben keine hInstance, dort HI_NONE */
     if ((i = fx_kind(we_path)) <= 0) {
+        fstrncpy(we_keep, we_path, sizeof(we_keep));
         i = task_start(we_path, a, show);
-        if (!i) {
+        if (i)
+            fstrncpy(we_path, we_keep, sizeof(we_path));
+        else {
             /* sendet das neue Programm schon beim Start einen Rundruf
                (SendMessage an HWND_BROADCAST), nimmt ihn der Aufrufer
                noch in WinExec an, und zwar an allen seinen Fenstern:

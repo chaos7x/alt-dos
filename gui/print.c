@@ -1175,7 +1175,7 @@ short API OpenJob(LPCSTR port, LPCSTR doc, HDC h)
     if (doc)
         fstrncpy(p->title, doc, sizeof(p->title));
     if (!((up(p->out[0]) == 'L' || up(p->out[0]) == 'C') && k <= 5 && spool_open(p, p->out)))
-        p->fh = _lcreat(p->out, 0);
+        p->fh = f_own(_lcreat(p->out, 0));
     if (p->fh == 0xFFFF)
         return SP_ERR;
     p->dc = JOB_DC;

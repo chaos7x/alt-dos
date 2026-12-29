@@ -6777,3 +6777,20 @@ Monopoly“). Diese Fehler treffen auch Win16-Programme:
 
 Geprüft in QEMU (Win16-Testreihe 0 ungeklärt, R_PAL8 0 ungeklärt) und in
 86Box (486DX 33 MHz, 32 MB, Millennium II).
+
+## Dateien, Sperren und Programmende (29.12.2026)
+
+Fünf Fehler in `gui/krnl.c`, gemessen gegen Windows 3.11 mit SHARE
+(`gui/demo/r_fil.c`, `docs/WIN16-TEST.md`):
+
+- **Sperrtabelle voll**: INT 21h/5Ch meldete Erfolg, ohne zu sperren. Jetzt
+  Fehler 36 wie SHARE, `lk_set` liefert 33 (Konflikt) oder 36.
+- **Datei über ein zweites Handle gekürzt**: das erste schrieb danach an
+  der falschen Stelle, weil es mit der alten Größe rechnete (`f_rw`).
+- **Programmende**: offen gelassene Dateien blieben offen und gesperrt,
+  bis die Oberfläche endete. `h_task_end` schließt sie wie DOS.
+- **„Laufwerk nicht bereit“**: rief ein Zeitgeber währenddessen INT 21h,
+  überschrieb er die gesicherten Register; „Wiederholen“ endete mit einer
+  Schutzverletzung. Die Sicherung liegt jetzt auf dem Stapel.
+- **WinExec** eines Programms, dessen DLL wieder eine DLL einbindet,
+  lieferte die falsche Instanz bzw. den falschen Namen (`we_keep`).
