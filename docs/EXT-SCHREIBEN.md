@@ -234,6 +234,25 @@ behoben und für `e2fsck` sauber, 3 mit ERRORLEVEL 3 aufgegeben) und
 AUTOCHECK beim Start. Leere Verzeichnisse in beiden mit 16 weiteren Fällen:
 12 behoben und sauber, die 4 unter „Grenze“ genannten ERRORLEVEL 3.
 
+### Nachtrag 29.12.2026 (6.9): Schreiben in Lücken
+
+Linux legt Dateien mit Lücken an (nie beschriebene Blöcke, gelesen als
+Nullen). Schrieb `EXT.IFS` in so eine Lücke, belegte es einen neuen Block,
+nullte ihn aber nicht: Neben den geschriebenen Bytes stand danach in der
+Datei, was vorher an dieser Stelle der Platte lag (bis 6.8.1 so). Jetzt nullt
+`do_write` einen neuen Block, der unterhalb der alten Dateigröße beginnt,
+bevor die Daten hineinkommen (`zero_blk` mit `jdata`, also am Journal vorbei
+wie die Daten selbst). Dateien, die AT-DOS selbst schreibt, haben keine
+Lücken und waren nie betroffen. `CHKDSK` und `e2fsck` können den Schaden
+nicht erkennen.
+
+Geprüft in QEMU und 86Box (386DX/40, 4 MB, AHA-154xC): ext2 und ext3 mit
+1 und 4 KB je Block auf einer Platte voller alter Reste, je Lauf 16 Dateien
+mit direkten bis doppelt indirekten Lücken und 144 Schreibvorgänge mit `DD`
+(1 bis 5000 Byte), Byte für Byte gegen ein Modell verglichen. Vorher alle
+16 Dateien falsch, danach in vier QEMU-Läufen und einem in 86Box keine;
+`e2fsck -fn` sauber.
+
 ## Stand Stufe 3 (12.12.2026)
 
 ext3 (Journal ohne Prüfsummen, ohne `64bit`; Journal-Superblock v1
