@@ -72,6 +72,10 @@ geprüft: QEMU DEMTEST, PSP-Selektor (der Stand davor fällt bei beiden
 durch), OS2RACE, OS2THR, NPTEST, REFTEST, LIBTEST, Win16-Reihen R_FIL, R_KRNL,
 R_USER, R_CTL, R_DLG, R_SHR, R_IPC 0 ungeklärt; 86Box 386DX/40 mit 4 MB
 (AHA-154xC): DEMTEST, PSP-Selektor, OS2RACE, R_FIL in Ordnung.
+Nachtrag vom selben Tag: Die Härtung von SMBCLI (22e220c8) brach jede
+Verbindung ab, wenn der Server Verschlüsselung verlangt; behoben, geprüft in
+QEMU gegen Samba (AES-128-GCM, AES-128-CCM, AES-256-GCM: `ls`, `get`, `put`,
+Dateien gleich; ohne Verschlüsselung weiter in Ordnung).
 
 AT-DOS 6.8.1 ist fertig (Auftrag des Nutzers, 28.12.2026: „mach auch eine
 6.8.1 daraus“, Freigabe am selben Tag per Karte: „Beide freigeben“, zusammen
