@@ -85,7 +85,7 @@ void sf_attrs(void)
     if (f & 8) { sf_g32(); sf_g32(); }
     if (f & 0x80000000UL) {
         n = sf_g32();
-        while (n--) {
+        while (n-- && sf_ip < sf_ilen) {
             sf_gstr(0, 0);
             sf_gstr(0, 0);
         }
@@ -252,6 +252,23 @@ const char *sf_base(const char *p)
     return b;
 }
 
+/* Namen vom Server fuer hier: nie ein Weg aus dem Zielverzeichnis hinaus
+   (0 = ablehnen), auf FAT verbotene Zeichen werden "_" */
+int sf_local(char *n)
+{
+    char *p;
+    if (!n[0] || (n[0] == '.' && (!n[1] || (n[1] == '.' && !n[2]))))
+        return 0;
+    for (p = n; *p; p++) {
+        if (*p == '/' || *p == '\\' || *p == ':')
+            return 0;
+        if ((unsigned char)*p < ' ' || *p == '*' || *p == '?' || *p == '"' ||
+            *p == '<' || *p == '>' || *p == '|')
+            *p = '_';
+    }
+    return 1;
+}
+
 int sf_stat(const char *p)
 {
     unsigned char t = sf_path(FX_STAT, p);
@@ -286,8 +303,8 @@ int sf_dir(const char *dir, void (*fn)(const char *nm, const char *ln))
         t = sf_reply();
         if (t != FX_NAME)
             break;
-        n = sf_g32();
-        while (n--) {
+        n = sf_g32();                   /* Zahl glaubt man nicht blind    */
+        while (n-- && sf_ip < sf_ilen) {
             sf_gstr(nm, sizeof(nm));
             sf_gstr(ln, sizeof(ln));
             sf_attrs();
