@@ -2154,6 +2154,21 @@ keiner mehr kommt – vorher 23, jetzt 250 (Grenze des Tests). Geprüft:
 QEMU (Testprogramm, DOOM 1.9 Timedemo), 86Box P3B-F (Windows 3.11 bis
 zum Programm-Manager).
 
+### Erledigt (29.12.2026): falsche Datei bei gleichem Hashwert
+
+DEM findet eine schon offene Datei über einen Hashwert des Pfads wieder.
+Es gab nur einen mit 16 Bit; `DATA000.TMP` und `DATA03S.TMP` im selben
+Verzeichnis haben denselben. Lag die eine offen, las und schrieb das
+Programm beim Öffnen der zweiten in der ersten. Jetzt gehört eine zweite,
+unabhängig gebildete Summe dazu (`hash2`). Dazu behoben: `split()` kürzte
+ein Verzeichnis über 78 Zeichen, FindFirst und DEL mit Platzhaltern
+trafen dann das Verzeichnis darüber (jetzt „Pfad nicht gefunden“);
+`canon()` in ATDOSCM.SYS konnte über seinen Puffer schreiben; der
+Redirector schloss einen Pfad mit voller Länge nicht ab.
+
+Prüfung: `tests/box/demtest.asm` mit `demtest.cmd`; alte Fassung 4-mal
+FEHLER, neue 4-mal ok in QEMU und in 86Box (386DX/40, 4 MB, AHA-154xC).
+
 ## Verlauf aus CLAUDE.md
 
 Aus CLAUDE.md hierher verschoben (08.12.2026, Wunsch des Nutzers: CLAUDE.md
