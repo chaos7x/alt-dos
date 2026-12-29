@@ -40,20 +40,18 @@ bleibt. Die Schnittstellen selbst beschreibt `docs/DDI.md`.
 | Adaptec AHA-154x | `chip/aha154x.h` | 6.x, 5.x (dieselbe Datei) | 86Box 386DX/40 (1542C), 286 mit 5.x (1542B, neben IDE) |
 | NCR/Symbios 53C8xx | `chip/ncr8xx.h` | 6.x | QEMU (53C895A), 86Box P3B-F (53C875) |
 | Adaptec AIC-7xxx | `chip/aic7xxx.h` | 6.x | 86Box P3B-F (AHA-2944UW, zwei Platten zugleich) |
-| Sound Blaster 1.0 bis 16 (auch Aufnahme), OPL2/OPL3, MPU-401 (auch MIDI-Eingang) | `chip/sb.h` | nur 7.x; 6.x behält `SB16.SYS` | QEMU (SB16, AdLib), 86Box 486SP3C (alle Sound Blaster) |
 | Intel AC'97 (auch Aufnahme) | `chip/ac97.h` | nur 7.x | QEMU |
 | Ensoniq ES1370 bis CT5880 (auch Aufnahme) | `chip/es137x.h` | nur 7.x | QEMU (ES1370), 86Box P3B-F (ES1371, CT5880) |
 | HD Audio (auch Aufnahme) | `chip/hda.h` | nur 7.x | QEMU (ICH6, ICH9) |
-| USB: UHCI, OHCI, EHCI | `chip/uhci.h`, `ohci.h`, `ehci.h`, `usb.h` | 6.9 (`usbhost.h`) | QEMU (alle drei), 86Box P3B-F (PIIX4, VIA VT83C572, OPTi 82C861; EHCI gibt es dort nicht), 28.12.2026 |
-| USB-Tastatur und -Maus, Sticks | `chip/hid.h`, `chip/bot.h` | 6.9 | wie oben, dazu `tests/chip/hidtest.c` bei jedem Bau |
+| USB: UHCI, OHCI, EHCI | `chip/uhci.h`, `ohci.h`, `ehci.h`, `usb.h` | 6.9 (`usbhost.h`), 7.x (`kernel7/drivers/usbhost.h`) | QEMU (alle drei), 86Box P3B-F (PIIX4, VIA VT83C572, OPTi 82C861; EHCI gibt es dort nicht), 28.12.2026 |
+| USB-Tastatur und -Maus, Sticks | `chip/hid.h`, `chip/bot.h` | 6.9, 7.x | wie oben, dazu `tests/chip/hidtest.c` bei jedem Bau |
 | Sound Blaster 1.0 bis AWE32, Thunder Board, AdLib | `chip/sb.h`, `opl.h`, `isadma.h` | 6.9 (`audlib.h`, `sb16.c`), 7.x | 86Box 386DX/40: SB 1.0, 1.5, 2.0, Pro, Pro 2, 16, AWE32, Thunder Board, AdLib, 29.12.2026 |
 | ESS ES688, ES1688 | `chip/ess.h` | 6.9 (`ess.c`), 7.x (`isasnd.c`) | 86Box 386DX/40, 7.x P3B-F, beide |
 | Windows Sound System (AD1848) | `chip/wss.h` | 6.9 (`wss.c`), 7.x (`isasnd.c`) | 86Box 386DX/40, 7.x P3B-F |
 | Pro Audio Spectrum 16, 16D, Plus | `chip/pas16.h` | 6.9 (`pas16.c`), 7.x (`isasnd.c`) | 86Box 386DX/40, alle drei; 7.x P3B-F (16, Plus) |
 | Gravis Ultrasound, 3.7, MAX | `chip/gus.h` | 6.9 (`gus.c`), 7.x (`isasnd.c`) | 86Box 386DX/40, alle drei; 7.x P3B-F (GUS, MAX) |
-| AC'97, ES1370/1371, HD Audio | `chip/ac97.h`, `es137x.h`, `hda.h` | 7.x | dort; auf `main` nur übersetzt |
 | IDE-Platten und CD-Laufwerke (ATA, ATAPI, Busmaster) | `chip/ata.h` | 6.9 (`IDE.SYS`), 7.x (`ide.c`, `idepci.c`); 5.x behält ihren Treiber | 29.12.2026: QEMU (DMA, PIO, ohne IRQ, 200-GB-Platte, gestörte Platte), 86Box 386DX/40 (CHS, RLL-Platte am WD1003), P3B-F (UDMA 2, Promise Ultra133, CMD 649), 7.x P3B-F und 486SP3C |
-| Matrox Millennium, II, Mystique (28.12.2026) | `chip/mga.h` | 6.x (Ring 0 `MGA.SYS`, Ring 3 `MGA.GDR`), 7.x | 86Box P3B-F, `docs/DDI.md` „Zweiteilige Grafiktreiber“ |
+| Matrox Millennium, II, Mystique (28.12.2026) | `chip/mga.h` | 6.x (Ring 0 `MGA.SYS`, Ring 3 `MGA.GDR`), 7.x (`kernel7/display/cards.c`, Ring 3) | 86Box P3B-F (alle drei), in der 7.x auch 486SP3C (Millennium), `docs/DDI.md` „Zweiteilige Grafiktreiber“ |
 | S3 ViRGE, DX, VX, GX2, Trio3D/2X (29.12.2026) | `chip/s3v.h` | 6.x (`S3VIRGE.SYS`, `S3V.GDR`), 7.x | 86Box P3B-F, ebenda „Die übrigen Karten“ |
 | Cirrus GD5426 bis GD5480 (29.12.2026) | `chip/cl.h` | 6.x (`CIRRUS.SYS`, `CL.GDR`), 7.x (PCI ab GD5430) | 86Box P3B-F |
 | ATI Mach64 GX bis Rage XL (29.12.2026) | `chip/m64.h` | 6.x (`MACH64.SYS`, `M64.GDR`) | 86Box P3B-F |
