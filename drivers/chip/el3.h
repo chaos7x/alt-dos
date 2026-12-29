@@ -66,6 +66,7 @@ struct el3 {
 #define E3C_INTMASK E3C(14u)
 #define E3C_STMASK  E3C(15u)
 #define E3C_FILTER  E3C(16u)
+#define E3C_TXROOM  E3C(18u)
 #define E3C_STATOFF E3C(22u)
 #define E3C_COAXOFF E3C(23u)
 
@@ -185,7 +186,10 @@ static uint16_t el3_irq(struct el3 *c)
 static void el3_unmask(struct el3 *c, uint8_t txwait)
 {
     c->want = E3S_FAIL | E3S_TXDONE | E3S_RXDONE;
-    (void)txwait;                       /* TXDONE kommt immer             */
+    if (txwait) {                       /* Platz fuer den laengsten Rahmen */
+        el3_cmd(c, E3C_TXROOM | 1520);
+        c->want |= E3S_TXAVAIL;
+    }
     c->mute = 0;
     if (!c->poll)
         el3_cmd(c, E3C_INTMASK | E3S_LATCH | c->want);

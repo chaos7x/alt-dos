@@ -4,10 +4,9 @@
  * Am PCI holt sich der Controller die Daten selbst (DMA, Einrichtung in
  * idepci.c), sonst PIO mit Interrupt: waehrend die Platte sucht, laufen andere Threads. Nach
  * jedem Wecken zaehlt trotzdem der Status; bleibt der Interrupt dreimal aus,
- * obwohl das Geraet fertig ist, fragt der Kanal nur noch ab. Verfahren und
- * Erkennung wie IDE.SYS der 6.x (drivers/ide.c), neu geschrieben. LBA oder
- * CHS mit der Geometrie, die das BIOS eingestellt hat; Nummern mit 48 Bit nur
- * fuer Sektoren hinter 128 GB, davor genuegen die kuerzeren Befehle.
+ * obwohl das Geraet fertig ist, fragt der Kanal nur noch ab. Register, Befehle,
+ * IDENTIFY und Busmaster stehen im Kartenkern drivers/chip/ata.h, gemeinsam mit
+ * IDE.SYS der 6.9.
  *
  * Scheitert ein Auftrag mit DMA, laeuft er mit PIO noch einmal; das findet auch
  * den kaputten Sektor. Geht es mit PIO und haeuft sich, bleibt das Laufwerk
@@ -15,14 +14,9 @@
 #include "ide.h"
 #include "hal_io.h"
 
-#define ST_BSY    0x80
-#define ST_DF     0x20
-#define ST_DRQ    0x08
-#define ST_ERR    0x01
-
 struct chan ide_chan[2] = {
-    { .base = 0x1F0, .ctl = 0x3F6, .irq = 14 },
-    { .base = 0x170, .ctl = 0x376, .irq = 15 },
+    { .a = { .base = 0x1F0, .ctl = 0x3F6 }, .irq = 14 },
+    { .a = { .base = 0x170, .ctl = 0x376 }, .irq = 15 },
 };
 
 struct cdunit {
@@ -33,15 +27,8 @@ struct cdunit {
 static void ide_irq(void *arg)
 {
     struct chan *c = arg;
-    inb((uint16_t)(c->base + R_STATUS));
+    ata_ack(&c->a, 0);
     event_set(&c->ev);
-}
-
-static void settle(struct chan *c)      /* 400 ns, bis der Status gilt */
-{
-    unsigned i;
-    for (i = 0; i < 4; i++)
-        inb(c->ctl);
 }
 
 #define W_DMA 0xFF                      /* Auftrag mit DMA ist zu Ende */
@@ -53,13 +40,13 @@ static int ready(struct chan *c, uint8_t want)
     uint8_t s;
 
     if (want == W_DMA) {
-        uint8_t b = inb((uint16_t)(c->bm + BM_STATUS));
-        s = inb(c->ctl);
-        return !(s & ST_BSY) &&
-               (b & BMS_IRQ || (!(b & BMS_BUSY) && !(s & ST_DRQ))) ? s : -1;
+        uint8_t b = hw_rd8(c->a.bm, ATA_BM_ST);
+        s = hw_rd8(c->a.ctl, 0);
+        return !(s & ATA_BSY) &&
+               (b & ATA_BM_IRQ || (!(b & ATA_BM_RUN) && !(s & ATA_DRQ))) ? s : -1;
     }
-    s = inb(c->ctl);
-    return !(s & ST_BSY) && (!want || s & (want | ST_ERR | ST_DF)) ? s : -1;
+    s = hw_rd8(c->a.ctl, 0);
+    return !(s & ATA_BSY) && (!want || s & (want | ATA_ERR | ATA_DF)) ? s : -1;
 }
 
 /* Bis BSY weg ist und (want) DRQ oder ein Fehler da. Status oder -1 */
@@ -87,86 +74,38 @@ static int wait_status(struct chan *c, uint8_t want, uint32_t ms, int irq)
     }
 }
 
-static int pick(struct unit *u, uint8_t head)
+static int pick(struct unit *u)
 {
-    struct chan *c = u->c;
-    if (wait_status(c, 0, 5000, 0) < 0)
+    if (wait_status(u->c, 0, 5000, 0) < 0)
         return -1;
-    outb((uint16_t)(c->base + R_DRIVE), (uint8_t)(u->sel | head));
-    settle(c);
-    return wait_status(c, 0, 5000, 0);
+    ata_pick(&u->c->a, &u->d);
+    return wait_status(u->c, 0, 5000, 0);
 }
 
 static void set_multi(struct unit *u)
 {
-    if (u->multi < 2)
+    if (u->d.multi < 2)
         return;
-    outb((uint16_t)(u->c->base + R_COUNT), u->multi);
-    outb((uint16_t)(u->c->base + R_CMD), 0xC6);
-    settle(u->c);
-    if (wait_status(u->c, 0, 1000, 0) & (ST_ERR | ST_DF))
-        u->multi = 1;                   /* -1 trifft hier ebenso zu */
+    ata_setmulti(&u->c->a, u->d.multi);
+    if (wait_status(u->c, 0, 1000, 0) & (ATA_ERR | ATA_DF))
+        u->d.multi = 1;                 /* -1 trifft hier ebenso zu */
 }
 
-/* Ohne LBA zaehlt die Platte nach der Geometrie, die das BIOS eingestellt hat.
- * Ein Reset kann sie vergessen: dann traefe jeder Sektor daneben. */
 static void set_geo(struct unit *u)
 {
-    if (u->lba)
+    if (u->d.addr != ATA_CHS)
         return;
-    outb((uint16_t)(u->c->base + R_DRIVE), (uint8_t)(u->sel | (u->heads - 1)));
-    outb((uint16_t)(u->c->base + R_COUNT), (uint8_t)u->spt);
-    outb((uint16_t)(u->c->base + R_CMD), 0x91);
-    settle(u->c);
+    ata_setgeo(&u->c->a, &u->d);
     wait_status(u->c, 0, 1000, 0);
 }
 
-/* Der letzte Sektor, den 28 Bit erreichen, zaehlt schon zu den hohen: manche
- * Platten lehnen ihn mit den alten Befehlen ab */
-#define FAR_LBA 0x0FFFFFFFUL
-
 static int issue(struct unit *u, uint64_t at, uint32_t n, int write, int dma)
 {
-    uint16_t p = u->c->base;
-    uint32_t head, sect, cyl, lba = (uint32_t)at;
-    int far = u->lba > 1 && at + n > FAR_LBA;
-    /* einzeln, mehrere je Interrupt, DMA; lesen und schreiben, dann 48 Bit */
-    static const uint8_t cmds[3][4] = {
-        { 0x20, 0x30, 0x24, 0x34 }, { 0xC4, 0xC5, 0x29, 0x39 },
-        { 0xC8, 0xCA, 0x25, 0x35 }
-    };
-    uint8_t cmd = cmds[dma ? 2 : u->multi > 1][far * 2 + write];
-
-    if (far) {
-        sect = lba & 255;
-        cyl = lba >> 8 & 0xFFFF;
-        head = 0x40;
-    } else if (u->lba) {
-        sect = lba & 255;
-        cyl = lba >> 8 & 0xFFFF;
-        head = 0x40 | (lba >> 24 & 15);
-    } else {
-        uint32_t t = lba / u->spt;
-        sect = lba % u->spt + 1;
-        cyl = t / u->heads;
-        head = t % u->heads;
-    }
-    if (pick(u, (uint8_t)head) < 0)
+    if (pick(u) < 0)
         return -1;
     event_reset(&u->c->ev);
-    if (far) {                          /* jedes Register zweimal, oben zuerst */
-        outb((uint16_t)(p + R_COUNT), (uint8_t)(n >> 8));
-        outb((uint16_t)(p + R_SECT), (uint8_t)(lba >> 24));
-        outb((uint16_t)(p + R_CYL_LO), (uint8_t)(at >> 32));
-        outb((uint16_t)(p + R_CYL_HI), (uint8_t)(at >> 40));
-    }
-    outb((uint16_t)(p + R_COUNT), (uint8_t)n);
-    outb((uint16_t)(p + R_SECT), (uint8_t)sect);
-    outb((uint16_t)(p + R_CYL_LO), (uint8_t)cyl);
-    outb((uint16_t)(p + R_CYL_HI), (uint8_t)(cyl >> 8));
-    outb((uint16_t)(p + R_CMD), cmd);
-    settle(u->c);
-    return 0;
+    return -ata_rw(&u->c->a, &u->d, (uint32_t)at, (uint16_t)(at >> 32), (uint16_t)n,
+                   dma ? ATA_DMA : u->d.multi > 1 ? ATA_MULTI : ATA_PIO, (uint8_t)write);
 }
 
 int ide_setdma(struct unit *u, uint8_t mode)
@@ -174,14 +113,14 @@ int ide_setdma(struct unit *u, uint8_t mode)
     struct chan *c = u->c;
     int s;
 
-    if (pick(u, 0) < 0)
+    if (pick(u) < 0)
         return 0;
-    outb((uint16_t)(c->base + R_ERROR), 3);     /* SET FEATURES: Betriebsart */
-    outb((uint16_t)(c->base + R_COUNT), mode);
-    outb((uint16_t)(c->base + R_CMD), 0xEF);
-    settle(c);
+    ata_setmode(&c->a, mode);
     s = wait_status(c, 0, 1000, 0);
-    return s >= 0 && !(s & (ST_ERR | ST_DF));
+    if (s < 0 || s & (ATA_ERR | ATA_DF))
+        return 0;
+    u->d.mode = mode;
+    return 1;
 }
 
 /* So viele der n Sektoren, wie in die Tabelle passen. Wie viele es waren, 0 =
@@ -190,35 +129,27 @@ static uint32_t dma_xfer(struct unit *u, uint64_t lba, uint32_t n,
                          void *const *pg, uint32_t sec, int write)
 {
     struct chan *c = u->c;
-    uint16_t bm = c->bm;
-    uint8_t dir = write ? 0 : 8, b;
-    uint32_t i, k = 0, o, m;
+    uint32_t k = 0, o, m;
+    uint16_t i = 0;
+    uint8_t b;
     int s;
 
-    for (i = 0; k < n && i < IDE_PRDS; i++) {
+    /* kein Stueck ist groesser als eine Seite: ein Eintrag je Stueck */
+    while (k < n && i < IDE_PRDS) {
         o = (sec + k) & 7;
         m = n - k < 8 - o ? n - k : 8 - o;
-        c->prd[i * 2] = hal_v2p(pg[(sec + k) >> 3]) + o * 512;
-        c->prd[i * 2 + 1] = m * 512;
+        i = ata_prd(c->prd, i, hal_v2p(pg[(sec + k) >> 3]) + o * 512, m * 512);
         k += m;
     }
-    c->prd[i * 2 - 1] |= 0x80000000UL;          /* Ende */
-    __asm__ volatile("" : : : "memory");
-    outb((uint16_t)(bm + BM_CMD), dir);
-    outl((uint16_t)(bm + BM_TABLE), hal_v2p(c->prd));
-    b = inb((uint16_t)(bm + BM_STATUS)) & BMS_KEEP;
-    outb((uint16_t)(bm + BM_STATUS), b | BMS_ERR | BMS_IRQ);
+    ata_prd_end(c->prd, i);
+    ata_dma_set(&c->a, hal_v2p(c->prd), (uint8_t)write);
     s = issue(u, lba, k, write, 1);
     if (s >= 0) {
-        outb((uint16_t)(bm + BM_CMD), dir | 1);
+        ata_dma_go(&c->a, (uint8_t)write);
         s = wait_status(c, W_DMA, 30000, 1);
     }
-    b = inb((uint16_t)(bm + BM_STATUS));        /* vor dem Anhalten: danach */
-    outb((uint16_t)(bm + BM_CMD), dir);         /* ist BMS_BUSY immer weg */
-    outb((uint16_t)(bm + BM_STATUS), (b & BMS_KEEP) | BMS_ERR | BMS_IRQ);
-    __asm__ volatile("" : : : "memory");
-    if (s >= 0 && !(s & (ST_ERR | ST_DF | ST_DRQ)) &&
-        !(b & (BMS_ERR | BMS_BUSY))) {  /* BUSY: zu wenig uebertragen */
+    b = ata_dma_end(&c->a, (uint8_t)write);
+    if (s >= 0 && !(s & (ATA_ERR | ATA_DF | ATA_DRQ)) && !b) {
         if (u->dmabad)
             u->dmabad--;
         return k;
@@ -240,17 +171,16 @@ static void reset(struct unit *u)       /* beide Laufwerke des Kanals */
 {
     struct chan *c = u->c;
     unsigned i;
-    outb(c->ctl, 4);
-    thread_sleep(2);
-    outb(c->ctl, 0);
-    thread_sleep(5);
-    wait_status(c, 0, 30000, 0);        /* so lange darf sie anlaufen */
+    ata_reset(&c->a);
+    thread_sleep(150);
+    wait_status(c, 0, 31000, 0);        /* so lange darf sie anlaufen */
+    ata_irq(&c->a, 1);
     for (i = 0; i < 2; i++)
-        if (c->u[i] && pick(c->u[i], 0) >= 0) {
+        if (c->u[i] && pick(c->u[i]) >= 0) {
             set_geo(c->u[i]);
             set_multi(c->u[i]);
             if (c->u[i]->dma)
-                ide_setdma(c->u[i], c->u[i]->dma);
+                ide_setdma(c->u[i], c->u[i]->d.mode);
         }
 }
 
@@ -278,16 +208,16 @@ static int ide_read(struct blkdev *b, uint64_t lba, uint32_t n,
         } else
             s = issue(u, lba, want, 0, 0);
         while (s >= 0 && done < want) {
-            uint32_t k = want - done < u->multi ? want - done : u->multi;
-            s = wait_status(c, ST_DRQ, 30000, 1);
-            if (s < 0 || s & (ST_ERR | ST_DF) || !(s & ST_DRQ)) {
+            uint32_t k = want - done < u->d.multi ? want - done : u->d.multi;
+            s = wait_status(c, ATA_DRQ, 30000, 1);
+            if (s < 0 || s & (ATA_ERR | ATA_DF) || !(s & ATA_DRQ)) {
                 s = -1;
                 break;
             }
             event_reset(&c->ev);        /* der naechste kommt erst, wenn */
             for (; k; k--, done++, sec++)       /* alles abgeholt ist */
-                insw(c->base, (char *)pg[sec >> 3] + (sec & 7) * 512, 256);
-            settle(c);
+                hw_ins16(c->a.base, (uint8_t *)pg[sec >> 3] + (sec & 7) * 512, 256);
+            ata_settle(&c->a);
         }
         lba += done;
         n -= done;
@@ -300,8 +230,8 @@ static int ide_read(struct blkdev *b, uint64_t lba, uint32_t n,
             reset(u);
         else {
             kprintf("%s: ab Sektor %llu nicht lesbar (Status %02x, Fehler %02x)\n",
-                    b->name, lba, inb(c->ctl),
-                    inb((uint16_t)(c->base + R_ERROR)));
+                    b->name, lba, hw_rd8(c->a.ctl, 0),
+                    hw_rd8(c->a.base, ATA_ERROR));
             r = NK_E_IO;
         }
     }
@@ -332,21 +262,21 @@ static int ide_write(struct blkdev *b, uint64_t lba, uint32_t n,
             /* fuer den ersten Block meldet sich die Platte ohne Interrupt */
             s = issue(u, lba, want, 1, 0);
             if (s >= 0)
-                s = wait_status(c, ST_DRQ, 30000, 0);
+                s = wait_status(c, ATA_DRQ, 30000, 0);
         }
         while (s >= 0 && done < want) {
-            if (s & (ST_ERR | ST_DF) || !(s & ST_DRQ)) {
+            if (s & (ATA_ERR | ATA_DF) || !(s & ATA_DRQ)) {
                 s = -1;
                 break;
             }
-            k = want - done < u->multi ? want - done : u->multi;
+            k = want - done < u->d.multi ? want - done : u->d.multi;
             event_reset(&c->ev);
             for (i = sec + done; i < sec + done + k; i++)
-                outsw(c->base, (char *)pg[i >> 3] + (i & 7) * 512, 256);
-            settle(c);
+                hw_outs16(c->a.base, (uint8_t *)pg[i >> 3] + (i & 7) * 512, 256);
+            ata_settle(&c->a);
             /* erst mit diesem Status ist der Block angekommen */
-            s = wait_status(c, done + k < want ? ST_DRQ : 0, 30000, 1);
-            if (s < 0 || s & (ST_ERR | ST_DF))
+            s = wait_status(c, done + k < want ? ATA_DRQ : 0, 30000, 1);
+            if (s < 0 || s & (ATA_ERR | ATA_DF))
                 s = -1;
             else
                 done += k;
@@ -363,8 +293,8 @@ static int ide_write(struct blkdev *b, uint64_t lba, uint32_t n,
             reset(u);
         else {
             kprintf("%s: ab Sektor %llu nicht beschreibbar (Status %02x, "
-                    "Fehler %02x)\n", b->name, lba, inb(c->ctl),
-                    inb((uint16_t)(c->base + R_ERROR)));
+                    "Fehler %02x)\n", b->name, lba, hw_rd8(c->a.ctl, 0),
+                    hw_rd8(c->a.base, ATA_ERROR));
             r = NK_E_IO;
         }
     }
@@ -385,10 +315,9 @@ static int ide_flush(struct blkdev *b)
     mutex_lock(c->lock);
     /* antwortet sie nicht, noch einmal; einen gemeldeten Fehler nicht (dma.c) */
     for (tries = 0; s < 0 && tries < 3; tries++) {
-        if (pick(u, 0) >= 0) {
+        if (pick(u) >= 0) {
             event_reset(&c->ev);
-            outb((uint16_t)(c->base + R_CMD), u->lba > 1 ? 0xEA : 0xE7);
-            settle(c);
+            ata_flush(&c->a, &u->d);
             s = wait_status(c, 0, 30000, 1);
         }
         if (s < 0)
@@ -396,9 +325,9 @@ static int ide_flush(struct blkdev *b)
     }
     if (s < 0)
         r = NK_E_IO;
-    else if (s & (ST_ERR | ST_DF)) {
-        if (inb((uint16_t)(c->base + R_ERROR)) & 4)
-            u->noflush = 1;             /* ABRT */
+    else if (s & (ATA_ERR | ATA_DF)) {
+        if (hw_rd8(c->a.base, ATA_ERROR) & ATA_E_ABRT)
+            u->noflush = 1;
         else
             r = NK_E_IO;
     }
@@ -415,40 +344,35 @@ static int ide_packet(struct cdrom *cd, const uint8_t *cdb,
 {
     struct unit *u = &((struct cdunit *)cd)->u;
     struct chan *c = u->c;
-    uint16_t p = c->base;
+    hwreg_t p = c->a.base;
     uint32_t at = 0, n, k;
     int st;
 
-    if (pick(u, 0) < 0)
+    if (pick(u) < 0)
         goto weg;
-    outb((uint16_t)(p + R_ERROR), 0);   /* ohne DMA */
-    outb((uint16_t)(p + R_CYL_LO), 0);
-    outb((uint16_t)(p + R_CYL_HI), 0x80);       /* hoechstens 32 KB je Stueck */
-    outb((uint16_t)(p + R_CMD), 0xA0);
-    settle(c);
-    st = wait_status(c, ST_DRQ, 5000, 0);       /* oft ohne Interrupt */
+    ata_packet(&c->a, 0x8000);          /* hoechstens 32 KB je Stueck */
+    st = wait_status(c, ATA_DRQ, 5000, 0);       /* oft ohne Interrupt */
     if (st < 0)
         goto weg;
-    if (!(st & ST_DRQ)) {
+    if (!(st & ATA_DRQ)) {
         cd->sense = 1;
         return 1;
     }
     event_reset(&c->ev);
-    outsw(p, cdb, 6);
-    settle(c);
+    ata_cdb(&c->a, cdb);
+    ata_settle(&c->a);
     for (;;) {
         st = wait_status(c, 0, ms, 1);
         if (st < 0)
             goto weg;
-        if (!(st & ST_DRQ))
+        if (!(st & ATA_DRQ))
             break;
-        n = inb((uint16_t)(p + R_CYL_LO)) |
-            (uint32_t)inb((uint16_t)(p + R_CYL_HI)) << 8;
+        n = ata_bytes(&c->a);
         event_reset(&c->ev);
         n = (n + 1) & ~1UL;
         while (n && ns) {
             k = s->len - at < n ? s->len - at : n;
-            insw(p, (char *)hal_p2v(s->phys) + at, k >> 1);
+            hw_ins16(p, (uint8_t *)hal_p2v(s->phys) + at, (uint16_t)(k >> 1));
             n -= k;
             at += k;
             if (at == s->len) {
@@ -458,10 +382,10 @@ static int ide_packet(struct cdrom *cd, const uint8_t *cdb,
             }
         }
         for (; n; n -= 2)               /* mehr als bestellt */
-            inw(p);
-        settle(c);
+            hw_rd16(p, ATA_DATA);
+        ata_settle(&c->a);
     }
-    if (st & (ST_ERR | ST_DF)) {
+    if (st & (ATA_ERR | ATA_DF)) {
         cd->sense = 1;
         return 1;
     }
@@ -489,23 +413,22 @@ static void model_of(char *m, const uint16_t *id)
 static void probe_cd(struct chan *c, unsigned dev, uint16_t *id)
 {
     struct cdunit *d;
+    struct ata_dev a = { .sel = (uint8_t)(0xA0 | dev << 4) };
     char model[41];
     int s;
 
-    outb((uint16_t)(c->base + R_CMD), 0xA1);    /* IDENTIFY PACKET DEVICE */
-    settle(c);
-    if (!inb(c->ctl))
+    ata_identify_cd(&c->a);
+    if (!hw_rd8(c->a.ctl, 0))
         return;
-    s = wait_status(c, ST_DRQ, 3000, 0);
-    if (s < 0 || !(s & ST_DRQ))
+    s = wait_status(c, ATA_DRQ, 3000, 0);
+    if (s < 0 || !(s & ATA_DRQ))
         return;
-    insw(c->base, id, 256);
-    /* Paketgeraet, CD, 12 Byte je Paket */
-    if ((id[0] & 0xDF03) != 0x8500 || !(d = kmalloc(sizeof *d)))
+    hw_ins16(c->a.base, (uint8_t *)id, 256);
+    if (ata_ident(&a, id) != ATA_CDROM || !(d = kmalloc(sizeof *d)))
         return;
     memset(d, 0, sizeof *d);
     d->u.c = c;
-    d->u.sel = (uint8_t)(0xA0 | dev << 4);
+    d->u.d = a;
     d->cd.m.lock = c->lock;
     d->cd.m.maxsec = 128;
     d->cd.m.maxseg = DMA_SEGS;
@@ -519,78 +442,41 @@ static void probe_cd(struct chan *c, unsigned dev, uint16_t *id)
 static void probe(struct chan *c, unsigned dev, uint16_t *id)
 {
     struct unit *u;
-    uint16_t p = c->base;
+    struct ata_dev a = { .sel = (uint8_t)(0xA0 | dev << 4) };
     char model[41];
     uint64_t n;
     int s;
 
-    outb((uint16_t)(p + R_DRIVE), (uint8_t)(0xA0 | dev << 4));
-    settle(c);
-    s = inb(c->ctl);
+    ata_pick(&c->a, &a);
+    s = hw_rd8(c->a.ctl, 0);
     if (!s) {                           /* nach dem Reset so bei ATAPI */
         probe_cd(c, dev, id);
         return;
     }
     if (s == 0xFF || s == 0x7F || wait_status(c, 0, 5000, 0) < 0)
         return;
-    outb((uint16_t)(p + R_CMD), 0xEC);  /* IDENTIFY DEVICE */
-    settle(c);
-    if (!inb(c->ctl))
+    ata_identify(&c->a);
+    if (!hw_rd8(c->a.ctl, 0))
         return;
-    s = wait_status(c, ST_DRQ, 5000, 0);
+    s = wait_status(c, ATA_DRQ, 5000, 0);
     if (s < 0)
         return;
-    if (!(s & ST_DRQ)) {                /* CD-Laufwerk oder WD1003 */
+    if (!(s & ATA_DRQ)) {               /* CD-Laufwerk oder WD1003 */
         probe_cd(c, dev, id);
         return;
     }
-    insw(p, id, 256);
-    if (id[0] & 0x8000 || !(u = kmalloc(sizeof *u)))
+    hw_ins16(c->a.base, (uint8_t *)id, 256);
+    if (ata_ident(&a, id) != ATA_DISK)
+        return;
+    n = a.blocks | (uint64_t)a.blocks_hi << 32;
+    if (!n || !(u = kmalloc(sizeof *u)))
         return;
     memset(u, 0, sizeof *u);
     u->c = c;
-    u->sel = (uint8_t)(0xA0 | dev << 4);
-    if (id[53] & 1 && id[54] && id[55] && id[56]) {
-        u->cyls = id[54];               /* gerade eingestellt */
-        u->heads = id[55];
-        u->spt = id[56];
-    } else {
-        u->cyls = id[1];
-        u->heads = id[3];
-        u->spt = id[6];
-    }
-    if (id[49] & 0x200) {
-        u->lba = 1;
-        n = id[60] | (uint32_t)id[61] << 16;
-        /* 83: gilt (14/15 = 01) und kann Nummern mit 48 Bit */
-        if ((id[83] & 0xC400) == 0x4400) {
-            uint64_t m = id[100] | (uint32_t)id[101] << 16 |
-                         (uint64_t)id[102] << 32 | (uint64_t)id[103] << 48;
-            if (m >= n) {
-                n = m;
-                u->lba = 2;
-            }
-        }
-        /* 106: Sektoren groesser als 512 Byte */
-        if ((id[106] & 0xD000) == 0x5000)
-            n = 0;
-    } else {
-        n = (uint32_t)u->cyls * u->heads * u->spt;
-        if (!n || u->heads > 16)
-            n = 0;
-    }
-    if (!n) {
-        kfree(u);
-        return;
-    }
-    u->multi = (uint8_t)(id[47] & 0xFF);
-    if (u->multi > 16)
-        u->multi = 16;
-    if (!u->multi || u->multi & (u->multi - 1))
-        u->multi = 1;
+    u->d = a;
+    if (!a.geo)                         /* nennt keine eingestellte */
+        set_geo(u);
     set_multi(u);
-    u->id63 = id[49] & 0x100 && id[53] & 2 ? id[63] : 0;
-    u->id88 = id[49] & 0x100 && id[53] & 4 ? id[88] : 0;
     c->u[dev] = u;
     u->b.read = ide_read;
     u->b.write = ide_write;
@@ -601,7 +487,8 @@ static void probe(struct chan *c, unsigned dev, uint16_t *id)
     u->emu = !memcmp(model, "QEMU ", 5) || !memcmp(model, "VBOX ", 5) ||
              !memcmp(model, "VMware ", 7);
     kprintf("%s: %s, %u MB, %s, %u Sektoren je Interrupt\n", u->b.name, model,
-            (unsigned)(n >> 11), u->lba > 1 ? "LBA48" : u->lba ? "LBA" : "CHS", u->multi);
+            (unsigned)(n >> 11), a.addr == ATA_LBA48 ? "LBA48" : a.addr ? "LBA" : "CHS",
+            u->d.multi);
     u->b.dev = dev_disk(&u->b, model);
     blk_add(&u->b);
 }
@@ -617,21 +504,21 @@ void ide_init(void)
     one = ide_quirks();
     for (i = 0; i < 2; i++) {
         struct chan *c = &ide_chan[i];
-        uint8_t s = inb(c->ctl);        /* erst lesen */
+        uint8_t s = hw_rd8(c->a.ctl, 0);        /* erst lesen */
         event_init(&c->ev, WO_AUTO, 0);
         mutex_init(&c->own);
         c->lock = one ? &ide_chan[0].own : &c->own;
         if (s == 0xFF || s == 0x7F)
             continue;
-        current->dev = dev_isa(NKDC_DISK, "IDE", "", c->base, 8, c->irq, 0xFF);
-        outb(c->ctl, 2);                /* bei der Suche ohne Interrupt */
+        current->dev = dev_isa(NKDC_DISK, "IDE", "", (uint16_t)c->a.base, 8, c->irq, 0xFF);
+        ata_irq(&c->a, 0);              /* bei der Suche ohne Interrupt */
         probe(c, 0, hal_p2v(page));
         probe(c, 1, hal_p2v(page));
-        inb((uint16_t)(c->base + R_STATUS));
+        ata_ack(&c->a, 0);
         c->h.fn = ide_irq;
         c->h.arg = c;
         hal_irq_attach(c->irq, &c->h);
-        outb(c->ctl, 0);
+        ata_irq(&c->a, 1);
     }
     current->dev = 0;
     page_free(page);

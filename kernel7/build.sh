@@ -239,7 +239,18 @@ grp x54x drivers/x54x
 grp ncr drivers/ncr8xx
 grp aic drivers/aic7xxx
 grp net net/net net/sock net/tcp drivers/vnet drivers/rtl8139 drivers/e100
-grp usb drivers/usb drivers/usbkbd drivers/usbmouse drivers/hidrep drivers/usbstor
+# seltene Netzkarten: jede fuer sich, sie werden einzeln frei
+grp tul drivers/tulip
+grp pcn drivers/pcnet
+grp rhi drivers/rhine
+grp epi drivers/epic
+grp dpm drivers/dp83815
+grp e1k drivers/e1000
+grp ne2k drivers/ne2000
+grp el3 drivers/el3
+grp wd drivers/wd8003
+grp el2 drivers/el2
+grp usb drivers/usb drivers/usbkbd drivers/usbmouse drivers/usbstor
 for h in uhci ohci ehci xhci; do grp $h drivers/$h; done
 grp cd iso9660 cdaudio
 grp hpfs hpfs
@@ -247,6 +258,7 @@ grp ext ext
 grp exfat exfat
 grp snd sound
 grp sb drivers/sb
+grp isa drivers/isasnd
 grp ac97 drivers/ac97
 grp es drivers/es137x
 grp hda drivers/hda

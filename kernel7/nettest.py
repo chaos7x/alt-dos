@@ -3,7 +3,8 @@
 """Netz: DHCP, PING, Namen, WGET gegen einen Webserver auf dem Baurechner
 (QEMU, -nic user: der Rechner ist 10.0.2.2).
 
-  nettest.py Verzeichnis [-nic=virtio|virtio-alt|rtl8139|e100] [-uefi]
+  nettest.py Verzeichnis [-nic=virtio|virtio-alt|rtl8139|e100|pcnet|tulip|e1000|
+                          ne2k|ne2k-isa] [-uefi]
              [-cpu 486] [-m MB]
              [-verlust]     zwei Prozent verloren, andere vertauscht oder doppelt
 """
@@ -21,9 +22,11 @@ for x in opt:
 if '-m' in opt:
     mb = opt[opt.index('-m') + 1]
 GERAET = {'virtio': 'virtio-net-pci', 'virtio-alt': 'virtio-net-pci,disable-modern=on',
-          'rtl8139': 'rtl8139', 'e100': 'i82557b'}
+          'rtl8139': 'rtl8139', 'e100': 'i82557b', 'pcnet': 'pcnet', 'tulip': 'tulip',
+          'e1000': 'e1000', 'ne2k': 'ne2k_pci', 'ne2k-isa': 'ne2k_isa,iobase=0x300,irq=9'}
 NAME = {'virtio': 'VirtIO', 'virtio-alt': 'VirtIO', 'rtl8139': 'RTL8139',
-        'e100': 'PRO/100'}[nic]
+        'e100': 'PRO/100', 'pcnet': 'PCnet', 'tulip': 'Tulip', 'e1000': 'PRO/1000',
+        'ne2k': 'NE2000', 'ne2k-isa': 'NE2000'}[nic]
 
 DATEN = random.Random(7).randbytes(3000000 if verlust else 6000000)
 

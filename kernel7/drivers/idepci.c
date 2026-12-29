@@ -10,25 +10,13 @@
 #include "pci.h"
 #include "hal_io.h"
 
-static unsigned top(unsigned bits)
-{
-    unsigned n = 0;
-    while (bits >>= 1)
-        n++;
-    return n;
-}
-
 static uint8_t mode(const struct unit *u, int set)
 {
     if (!set && !u->emu)
         return 0;
-    if (u->id88 & 0x7F00)               /* oben: eingestellt, unten: moeglich */
-        return (uint8_t)(0x40 | top(u->id88 >> 8 & 0x7F));
-    if (u->id63 & 0x0700)
-        return (uint8_t)(0x20 | top(u->id63 >> 8 & 7));
-    if (u->emu && u->id63 & 7)
-        return (uint8_t)(0x20 | top(u->id63 & 7));
-    return 0;
+    if (u->d.mode)                      /* eingestellt */
+        return u->d.mode;
+    return u->emu && u->d.mwdma ? 0x20 | ata_top(u->d.mwdma) : 0;
 }
 
 void ide_probe_pci(uint32_t loc)
@@ -50,21 +38,21 @@ void ide_probe_pci(uint32_t loc)
         struct chan *c = &ide_chan[i];
         uint8_t st;
         /* nur an den ueblichen Ports: Bit 0 und 2 = eigene */
-        if (c->bm || pi >> (i * 2) & 1 || (!c->u[0] && !c->u[1]))
+        if (c->a.bm || pi >> (i * 2) & 1 || (!c->u[0] && !c->u[1]))
             continue;
-        st = inb((uint16_t)(bm + i * 8 + BM_STATUS));
+        st = inb((uint16_t)(bm + i * 8 + ATA_BM_ST));
         if (st == 0xFF || (i && st & 0x80))     /* 80h: nie beide Kanaele */
             continue;
         c->prd = kmalloc(IDE_PRDS * 8);
         if (!c->prd)
             return;
-        c->bm = (uint16_t)(bm + i * 8);
+        c->a.bm = (uint16_t)(bm + i * 8);
         for (d = 0; d < 2; d++) {
             struct unit *u = c->u[d];
             uint8_t m = u ? mode(u, st >> (5 + d) & 1) : 0;
             if (!m || !ide_setdma(u, m))
                 continue;
-            u->dma = m;
+            u->dma = 1;
             kprintf("%s: DMA, %s %u\n", u->b.name,
                     m & 0x40 ? "UDMA" : "Multiword", m & 7);
         }

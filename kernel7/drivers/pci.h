@@ -40,6 +40,17 @@ int  aic_eisa(void);                    /* 1 = etwas gefunden */
 void vnet_probe(uint32_t loc);
 void rtl_probe(uint32_t loc);
 void e100_probe(uint32_t loc);
+void tulip_probe(uint32_t loc);
+void pcnet_probe(uint32_t loc);
+void rhine_probe(uint32_t loc);
+void epic_probe(uint32_t loc);
+void dp83815_probe(uint32_t loc);
+void e1000_probe(uint32_t loc);
+void ne_pci(uint32_t loc);
+int  ne_isa(void);                      /* [T] ISA, nach pci_init; 1 = laeuft */
+int  el3_isa(void);
+int  wd_isa(void);
+int  el2_isa(void);
 void uhci_probe(uint32_t loc);
 void ohci_probe(uint32_t loc);
 void ehci_probe(uint32_t loc);
@@ -76,5 +87,16 @@ void usb_start(void);                   /* [T] nach pci_init */
 #define PU_ES       131072
 #define PU_HDA      262144
 #define PU_CD       524288              /* iso9660.c, cdaudio.c */
+#define PU_TUL      1048576             /* Netzkarten, dazu PU_NET */
+#define PU_PCN      2097152 
+#define PU_RHI      4194304 
+#define PU_EPI      8388608 
+#define PU_DPM      16777216
+#define PU_E1K      33554432
+#define PU_NE       67108864
+#define PU_EL3      134217728
+#define PU_WD       268435456
+#define PU_ISND     1073741824          /* isasnd.c, dazu PU_SB */
+#define PU_EL2      536870912
 
 #endif

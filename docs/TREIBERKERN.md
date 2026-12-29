@@ -52,6 +52,7 @@ bleibt. Die Schnittstellen selbst beschreibt `docs/DDI.md`.
 | Pro Audio Spectrum 16, 16D, Plus | `chip/pas16.h` | 6.9 (`pas16.c`) | 86Box 386DX/40, alle drei |
 | Gravis Ultrasound, 3.7, MAX | `chip/gus.h` | 6.9 (`gus.c`) | 86Box 386DX/40, alle drei |
 | AC'97, ES1370/1371, HD Audio | `chip/ac97.h`, `es137x.h`, `hda.h` | 7.x | dort; auf `main` nur übersetzt |
+| IDE-Platten und CD-Laufwerke (ATA, ATAPI, Busmaster) | `chip/ata.h` | 6.9 (`IDE.SYS`), 7.x (`ide.c`, `idepci.c`); 5.x behält ihren Treiber | 29.12.2026: QEMU (DMA, PIO, ohne IRQ, 200-GB-Platte, gestörte Platte), 86Box 386DX/40 (CHS, RLL-Platte am WD1003), P3B-F (UDMA 2, Promise Ultra133, CMD 649), 7.x P3B-F und 486SP3C |
 | Matrox Millennium, II, Mystique (28.12.2026) | `chip/mga.h` | 6.x (Ring 0 `MGA.SYS`, Ring 3 `MGA.GDR`), 7.x | 86Box P3B-F, `docs/DDI.md` „Zweiteilige Grafiktreiber“ |
 | S3 ViRGE, DX, VX, GX2, Trio3D/2X (29.12.2026) | `chip/s3v.h` | 6.x (`S3VIRGE.SYS`, `S3V.GDR`), 7.x | 86Box P3B-F, ebenda „Die übrigen Karten“ |
 | Cirrus GD5426 bis GD5480 (29.12.2026) | `chip/cl.h` | 6.x (`CIRRUS.SYS`, `CL.GDR`), 7.x (PCI ab GD5430) | 86Box P3B-F |

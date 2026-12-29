@@ -21,6 +21,7 @@ struct sndcard {
     void (*start)(uint32_t rate, uint32_t seg);
     void (*stop)(void);
     unsigned (*pos)(void);              /* Stelle: Byte im Ring */
+    void (*full)(unsigned k);           /* 0 oder: Abschnitt k ist neu gefuellt */
     int (*mixer)(unsigned n, int v);    /* NKSM_*, 0-100; -1 = hat sie nicht */
     /* FM und MIDI, nur mit NKSC_* */
     void (*fm)(unsigned reg, uint8_t v);
@@ -42,5 +43,6 @@ struct sndcard {
 void snd_card(const struct sndcard *c); /* melden; c bleibt */
 void snd_tick(void);                    /* [I] ein Abschnitt ist fertig */
 void snd_midi(uint8_t b);               /* [I] */
+const char *isasnd_find(struct sndcard *m, int *fm);    /* isasnd.c, fuer sb.c */
 
 #endif
