@@ -2127,6 +2127,10 @@ Stapel, `we_keep` in WinExec; dazu `gui/print.c` (`f_own`). Prüfen mit
 97288f6b, 29.12.2026, auch in 5.8): in kernel.c `user_ok(usel, a2, 4, 1)`.
 Der Rest des Commits (AudMidiRead) ist 6.8. Aus derselben Durchsicht nicht
 nötig: a974cc53 (DEM) und 41dfaf81 (Threads in der OS/2-Schicht).
+(329) offen, *Tempo* – Neuzeichnen von Word und Excel (main b97861b4,
+29.12.2026, dort `docs/OPTIMIERUNG.md` B32): Schriftsuche (`tt_find1`,
+`tt_realize`), `acq_str`/`orb1`/`orb2` (acq.c), `rn_scan`, `wscan_kid`,
+`ob_lo`, `dcvo`, `ladd`, `fast8`. Alles 286-Code, `ROP32` ist ohne `CPU386` leer.
 **Fehlerbehebungen aus 6.8 sind bis (306) übernommen** (28.12.2026; bis
 (292) = main ed91b7df am 27.12.2026). Was darüber „offen“ heißt, sind neue Funktionen oder Tempo
 und kommt nur auf Wort des Nutzers; beim nächsten Durchgang ab (307)
