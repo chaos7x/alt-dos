@@ -142,9 +142,10 @@ void main(void)
         puts("Der Typ des Dateisystems ist ");  /* wie Windows NT/95 */
         puts(fi.fsname);
         puts(".\n");
-        if (same(fi.fsname, "EXT4") || same(fi.fsname, "EXFAT")) {
+        if (same(fi.fsname, "EXT4") || same(fi.fsname, "EXFAT") || same(fi.fsname, "NTFS")) {
             DosClose(hd);
             stop(fi.fsname[3] == '4' ? "ext4 liest AT-DOS nur, pr\x81" "fen kann es Linux (e2fsck).\n" :
+                 fi.fsname[0] == 'N' ? "NTFS liest AT-DOS nur, pr\x81" "fen kann es Windows (CHKDSK).\n" :
                  "exFAT liest AT-DOS nur, pr\x81" "fen k\x94nnen es Windows und Linux.\n");
         }
     }

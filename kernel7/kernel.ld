@@ -175,7 +175,11 @@ SECTIONS
     .exfat : AT(ADDR(.exfat) - KBASE) { *grp_exfat.o(.text .text.*) } :text
     .exfatd : AT(ADDR(.exfatd) - KBASE) { *grp_exfat.o(.rodata .rodata.*) } :text
     . = ALIGN(4096);
-    __exfat_end = .;
+    __ntfs_start = .;
+    .ntfs : AT(ADDR(.ntfs) - KBASE) { *grp_ntfs.o(.text .text.*) } :text
+    .ntfsd : AT(ADDR(.ntfsd) - KBASE) { *grp_ntfs.o(.rodata .rodata.*) } :text
+    . = ALIGN(4096);
+    __ntfs_end = .;
     /* CONFIG.SYS lesen, PCI absuchen: wird frei, sobald der Befehlsinterpreter laeuft */
     __late_start = .;
     .late : AT(ADDR(.late) - KBASE) { *grp_late.o(.text .text.*) } :text

@@ -317,7 +317,8 @@ static int parts(struct blkdev *b, struct work *w)
         return n;
     if (!n || (b->release && (s[0] == 0xEB || s[0] == 0xE9) && !s[11] &&
                s[12] == 2 && s[13] && s[16] - 1U < 2 && s[21] >= 0xF0) ||
-        (b->release && (!memcmp(s + 3, "EXFAT   ", 8) || !memcmp(s + 54, "HPFS", 4)))) {
+        (b->release && (!memcmp(s + 3, "EXFAT   ", 8) || !memcmp(s + 3, "NTFS    ", 8) ||
+         !memcmp(s + 54, "HPFS", 4)))) {
         w->p[0].start = 0;
         w->p[0].sectors = b->sectors >> 32 ? ~0UL : (uint32_t)b->sectors;
         w->p[0].type = 0x0C;

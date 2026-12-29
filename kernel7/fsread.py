@@ -2,12 +2,12 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Prueft das Lesen: XCOPY holt alles von einem Laufwerk auf ein FAT-Laufwerk,
 verglichen wird mit dem Original. Das Abbild kommt von fremden Werkzeugen
-(mke2fs, e2fsck, mkfs.exfat); die exFAT-Dateien setzt exfat() selbst hinein,
+(mke2fs, e2fsck, mkfs.exfat, ntfs-3g); die exFAT-Dateien setzt exfat() selbst hinein,
 fsck.exfat prueft sie.
 
-  fsread.py bauverzeichnis ext4|ext4gross|exfat|ext3log [qemu-Schalter]
+  fsread.py bauverzeichnis ext4|ext4gross|exfat|ext3log|ntfs|ntfs512 [qemu-Schalter]
   ext4gross: 4-KB-Bloecke, 64 Bit; ext3log: Journal mit einer
-  Aenderung, die noch nicht an ihrer Stelle steht"""
+  Aenderung, die noch nicht an ihrer Stelle steht; ntfs: siehe ntfstest.py"""
 import os, random, re, struct, subprocess, sys
 from qemutty import Maschine, anschluss
 
@@ -174,9 +174,20 @@ def exfat():
         sys.exit('fsck.exfat: ' + r.stdout[-1500:] + r.stderr[-1500:])
 
 
-exfat() if art == 'exfat' else ext()
+def ntfs():
+    import ntfstest
+    soll.clear()
+    for q, b in ntfstest.baue(P, T + '/m', N >> 11, ['-c', '512' if art == 'ntfs512' else '4096'],
+                              300, mft=200).items():
+        # was CMD beim Namen nennen kann
+        if b is not False and 'versteckt' not in q and len(q) < 200 \
+                and q.encode('cp437', 'ignore').decode('cp437') == q:
+            soll[q] = b
+
+
+{'exfat': exfat, 'ntfs': ntfs, 'ntfs512': ntfs}.get(art, ext)()
 m = bytearray(512)
-struct.pack_into('<B3sB3sII', m, 446, 0, b'\xfe\xff\xff', 7 if art == 'exfat' else 0x83,
+struct.pack_into('<B3sB3sII', m, 446, 0, b'\xfe\xff\xff', 7 if art[0] == 'n' or art == 'exfat' else 0x83,
                  b'\xfe\xff\xff', START, N)
 m[510:] = b'\x55\xaa'
 with open(D, 'wb') as f:

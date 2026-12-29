@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later
  * AT-DOS 7.x - welches Dateisystem liegt auf dem Laufwerk?
  *
- * FAT ist immer da. HPFS, ext und exFAT sind eigene Gruppen im Abbild: findet
+ * FAT ist immer da. HPFS, ext, exFAT und NTFS sind eigene Gruppen im Abbild: findet
  * der Start keine Partition damit und kann auch keine mehr kommen (USB, FORMAT
  * auf einem anderen Laufwerk als C:, das aber erst ab 4 MB), wird ihr Speicher
  * frei (fs_tidy). Neu dazu: Eintrag in kinds[], Gruppe in kernel.ld und
@@ -9,16 +9,17 @@
 #include "fs.h"
 #include "nkapi.h"
 
-extern char __hpfs_start[], __ext_start[], __exfat_start[], __exfat_end[];
+extern char __hpfs_start[], __ext_start[], __exfat_start[], __ntfs_start[], __ntfs_end[];
 
-enum { HPFS, EXT, EXFAT, NKIND, OTHER = NKIND };
+enum { HPFS, EXT, EXFAT, NTFS, NKIND, OTHER = NKIND };
 static const struct {
     const struct fs_ops *ops;           /* liegt selbst in der Gruppe */
     const char *lo, *hi;
 } kinds[NKIND] = {
     { &hpfs_ops, __hpfs_start, __ext_start },
     { &ext_ops, __ext_start, __exfat_start },
-    { &exfat_ops, __exfat_start, __exfat_end },
+    { &exfat_ops, __exfat_start, __ntfs_start },
+    { &ntfs_ops, __ntfs_start, __ntfs_end },
 };
 static uint8_t used, gone;              /* je Art ein Bit */
 
@@ -52,6 +53,8 @@ static int kind(struct volume *v)
         return r;
     if (same(b + 3, "EXFAT   ", 8))
         return EXFAT;
+    if (same(b + 3, "NTFS    ", 8))
+        return NTFS;
     if (same(b + 54, "FAT", 3) || same(b + 82, "FAT32", 5))
         return OTHER;
     r = peek(v, 1024 + 56, b, 2);
@@ -112,10 +115,26 @@ void fs_tidy(int fmt)
 {
     uint32_t i;
     for (i = 0; i < NKIND; i++)
-        if (!(used >> i & 1) && !(fmt && i != EXFAT)) {
+        if (!(used >> i & 1) && !(fmt && i < EXFAT)) {
             gone |= (uint8_t)(1 << i);
             hal_free_image(kinds[i].lo, kinds[i].hi);
         }
+}
+
+/* ext und NTFS fuehren Weltzeit, AT-DOS rechnet in Ortszeit: mitteleuropaeische,
+ * wie die 6.x ohne SET TZ. Sommer: letzter Sonntag im Maerz bis Oktober, 1 Uhr UTC */
+int summer_time(uint32_t u)
+{
+    uint32_t d = u / 86400, y = (4 * d + 2) / 1461, a = (y * 1461 + 1) / 4 + 89 + ((y & 3) == 2);
+    uint32_t z = a + 214;               /* a: 31. Maerz, z: 31. Oktober */
+    a -= (a + 4) % 7;                   /* 1.1.1970 war ein Donnerstag */
+    z -= (z + 4) % 7;
+    return u - 3600 >= a * 86400 && u - 3600 < z * 86400;
+}
+
+uint32_t local_time(uint32_t u)
+{
+    return u ? u + 3600 + (summer_time(u) ? 3600 : 0) : 0;
 }
 
 const uint8_t *fs_sector(struct volume *v, struct metapos *m, uint32_t s)

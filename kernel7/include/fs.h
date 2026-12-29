@@ -280,7 +280,8 @@ void ufs_reap(void);                    /* [T] verlassene aufraeumen */
 
 /* --- fs.c und die Dateisysteme, utf.c ------------------------------------- */
 
-extern const struct fs_ops fat_ops, iso_ops, hpfs_ops, ext_ops, exfat_ops;
+extern const struct fs_ops fat_ops, iso_ops, hpfs_ops, ext_ops, exfat_ops,
+                           ntfs_ops;
 /* Statt v->fs->mount: erkennt das Dateisystem und setzt v->fs. NK_E_FORMAT =
  * keins, das AT-DOS kennt */
 int  fs_mount(struct volume *v);
@@ -300,6 +301,9 @@ uint8_t *fs_sector_w(struct volume *v, struct metapos *m, uint32_t s, uint32_t n
 void fs_tail(struct vnode *vn, uint32_t idx, uint32_t n, uint32_t got, void *const *pg);
 /* Datum und Zeit wie in einem FAT-Eintrag -> Sekunden seit 1970 */
 uint32_t unix_time(uint32_t d, uint32_t t);
+/* Weltzeit -> Ortszeit, Sekunden seit 1970; summer_time: gilt da Sommerzeit? */
+uint32_t local_time(uint32_t u);
+int  summer_time(uint32_t u);
 
 uint16_t cp437_uni(uint8_t c);
 uint8_t  uni_cp437(uint16_t u);         /* 0: gibt es dort nicht */

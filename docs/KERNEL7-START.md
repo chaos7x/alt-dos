@@ -313,7 +313,7 @@ und das muss nicht der Verursacher sein.
   zählt die Kopie am Plattenende (Regeln wie in der 6.x, `kernel/gpt.c`). Die
   EFI-Systempartition bekommt keinen Buchstaben, außer AT-DOS startet von ihr
   oder sie liegt auf einem Stick. Eine Datenpartition ohne Dateisystem bekommt
-  auch keinen: ob sie leer ist oder NTFS enthält, sagt GPT nicht.
+  auch keinen: ob sie leer ist oder etwas Fremdes enthält, sagt GPT nicht.
 - **Buchstaben** vorerst wie bei DOS: erst die primären Partitionen aller
   Platten, dann die logischen, ab C:. Das Laufwerk, von dem gestartet wurde,
   ist immer C:, gleich an welchem Controller es hängt; der Lader nennt dafür
@@ -743,7 +743,7 @@ Abschnitt).
   0E), in der kein FAT liegt, bekommt trotzdem einen Buchstaben. DIR, VOL und
   andere melden „Der Datenträger ist nicht formatiert (FORMAT).“
   (`NK_E_FORMAT`, in FAPI32 Fehler 26). Ebenso eine mit FDISK angelegte, noch leere für HPFS (07)
-  oder ext (83). Partitionen anderer Systeme (NTFS, Linux mit Inhalt) bekommen keinen; FORMAT kann
+  oder ext (83). Partitionen mit unbekanntem Inhalt bekommen keinen; FORMAT kann
   sie also nicht treffen.
 - **`FORMAT LW: [/V[:Name]] [/Q] [/S] [/FS:FAT|FAT12|FAT16|FAT32|HPFS|EXT2|EXT3]`** mit den
   Texten der 6.x, für FAT aber ein eigenes Programm: ein Formatierkern
@@ -860,10 +860,10 @@ Seite je CD-Laufwerk, sonst wächst der Speicher nur, solange ein Medium
 eingehängt ist. Auf dem 486 in 86Box: 3 MB von CD auf Platte 2 s, 500 KB von
 Diskette 20 s, `CMD.EXE` (65 KB) auf Diskette 4 s.
 
-## HPFS, ext und exFAT
+## HPFS, ext, exFAT und NTFS
 
 29.12.2026, Auftrag des Nutzers. Neben FAT kennt die 7.x jetzt die Dateisysteme von OS/2 und
-Linux und das größerer USB-Sticks:
+Linux, das größerer USB-Sticks und das von Windows:
 
 | | lesen | schreiben |
 |---|---|---|
@@ -871,6 +871,7 @@ Linux und das größerer USB-Sticks:
 | ext2, ext3 (Linux) | ja | ja |
 | ext4 (Linux) | ja | noch nicht |
 | exFAT | ja | nein (Patente bis 2028, `docs/EXFAT-BOOT.md`) |
+| NTFS (Windows NT 3.1 bis 11) | ja | noch nicht |
 
 Erkannt wird am Inhalt, nicht am Typ der Partition. Alle liegen hinter derselben Schnittstelle
 (`struct fs_ops`, `include/fs.h`) und benutzen denselben Cache wie FAT. `SETUP` nennt hinter
@@ -906,7 +907,7 @@ jeder Platte Laufwerke und Dateisystem.
 - **CHKDSK, AUTOCHK, FORMAT:** Prüf- und Formatierkern sind die Quellen der 6.x (`UHPFS.EXE`,
   `UEXT.EXE`), mit GCC neu übersetzt. CHKDSK und FORMAT rufen sie über FAPI32 auf; für AUTOCHK und
   den Baurechner liefert `chk/mini.c` die paar Aufrufe, die sie brauchen. Grenzen: HPFS bis 32 GB,
-  ext bis 128 GB, ext4 und exFAT prüft nur das Herkunftssystem (CHKDSK sagt es).
+  ext bis 128 GB, ext4, exFAT und NTFS prüft nur das Herkunftssystem (CHKDSK sagt es).
 - **ext gründlicher geprüft:** Der Vergleich mit `e2fsck` fand Schäden, die auch die 6.x übersah:
   Löschzeit bei benutzten Dateien, unzulässige Kennzeichen, unbenutzte Felder, Löcher in
   Verzeichnissen, unmögliche Größen, das Ende der Bitmaps, ein kaputtes Journal (danach ist das
@@ -917,8 +918,21 @@ jeder Platte Laufwerke und Dateisystem.
   Seriennummer von der Stelle, an der beide sie haben, daran erkennt der Kernel C:.
 - **SYS und UEFI:** SYS legt keine EFI-Partition an und erneuert den Kernel darauf nicht. Unter UEFI
   startet von HPFS und ext deshalb nur, was SETUP eingerichtet hat.
+- **NTFS** (`ntfs.c`, eigener Code; der Aufbau ist in ntfs-3g und Microsofts Doku nachgelesen):
+  Namen werden über die Bäume der Verzeichnisse gesucht, sortiert nach der Großbuchstabentabelle
+  des Laufwerks, auch 8.3-Namen. Es liest Dateien in vielen Stücken, mit Lücken und von NTFS
+  gepackte (`COMPACT`), Cluster bis 2 MB und Sektoren bis 4 KB.
+  - *Verknüpfungen* und Junctions werden verfolgt. Einen Laufwerksbuchstaben darin nimmt AT-DOS als
+    „dieses Laufwerk“, denn welcher Buchstabe es unter Windows war, steht nirgends. Zeigt eine auf
+    ein Verzeichnis, in dem sie selbst liegt (in Windows-Profilen üblich), geht sie nicht auf:
+    `XCOPY /S` käme sonst nie zum Ende.
+  - *Nicht zu öffnen*, aber im Verzeichnis zu sehen: Dateien ab 4 GB, verschlüsselte, solche, die nur
+    bei OneDrive liegen, und von Windows 10/11 mit `COMPACT /EXE` gepackte Programme. Letztere
+    wären sonst nur Nullen.
+  - *Nicht sauber abgemeldet* (Absturz, Ruhezustand, „Schnellstart“): AT-DOS liest den Stand, der
+    auf der Platte steht; was nur im Journal steht, fehlt.
 
-**Kosten:** HPFS 16 KB, ext 20 KB, exFAT 4 KB Code, jeweils nur mit so einem Laufwerk; dauerhaft
+**Kosten:** HPFS 16 KB, ext 20 KB, exFAT 4 KB, NTFS 12 KB Code, jeweils nur mit so einem Laufwerk; dauerhaft
 0,7 KB für die Erkennung und 4 Byte je offene Datei. Beim Schreiben eine Seite je Laufwerk für
 den Puffer (HPFS) bzw. das Journal (ext3). Der gepackte
 Kernel wächst um 0,3 KB. `CHKDSK.EXE` hat jetzt 53 KB (vorher nur FAT), `AUTOCHK.EXE` 49 KB,
@@ -926,6 +940,11 @@ Kernel wächst um 0,3 KB. `CHKDSK.EXE` hat jetzt 53 KB (vorher nur FAT), `AUTOCH
 Sektor bzw. Block ein Bit, bei ext dazu gut 2 Byte je Inode: 128 KB für 500 MB HPFS, 250 KB für
 300 MB ext3. In 86Box (486DX/33, AHA-1542) dauern beide Formatierungen, SYS /A auf beide und CHKDSK
 für beide zusammen unter einer Minute.
+
+NTFS braucht je Laufwerk 11 KB für den gerade gelesenen Satz, den Verzeichnisblock und die Lage der
+`$MFT`; Gepacktes entpackt es ohne weiteren Speicher direkt in die Seiten des Caches. Der gepackte
+Kernel wächst um 7 KB. 86Box, 486DX/33: 3 MB lesen oder 1 MB Gepacktes entpacken je höchstens 2 s,
+550 Dateien mit 26 MB auf FAT kopieren 40 s; P3B-F 6 s.
 
 **Grenzen:** `CONVERT` gibt es in der 7.x noch nicht. Dateien ab 4 GB stehen im Verzeichnis, lassen sich aber
 nicht öffnen. Erweiterte Attribute (EA) und Zugriffsrechte bleiben erhalten, sind aber nicht
@@ -1134,7 +1153,7 @@ her.
 
 **Grenzen:** Keine USB-Diskettenlaufwerke,
 kein UAS (solche Platten können fast alle auch das alte Protokoll), nur 512 Byte
-je Sektor, Sticks mit exFAT nur lesend, keine mit NTFS. Low- und Full-Speed-Geräte
+je Sektor, Sticks mit exFAT und NTFS nur lesend. Low- und Full-Speed-Geräte
 hinter einem USB-2.0-Hub am EHCI und SuperSpeed-Hubs sind nach Spezifikation
 gebaut, aber ungeprüft: weder QEMU noch 86Box hat solche Hubs. Ebenso
 ungeprüft ist echte Hardware.
@@ -2482,10 +2501,18 @@ wie zuvor. Der gepackte Kernel kam zuletzt: Start von Platte und CD über BIOS u
 FORMAT mit SYS, CONFIG.SYS und CMD in QEMU, dazu ein beschädigtes `ATDOS.SYS`; 86Box 486DX/33.
 Ganze Reihe `test.sh`: 138 von 138 gut.
 
+NTFS (29.12.2026): `kernel7/ntfstest.py` legt mit ntfs-3g sechs Laufwerke an (Cluster zu 512 Byte bis
+64 KB, Sektoren zu 4 KB, eine `$MFT` in 535 Stücken, gepackte und zerstückelte Dateien, Lücken,
+Verknüpfungen, bis 11.000 Dateien) und vergleicht jede Datei, gelesen mit dem Code des Kernels auf
+dem Baurechner; danach über 300 zufällig beschädigte ohne Zugriff daneben. `fsread.py ntfs` und
+`ntfs512` machen dasselbe mit XCOPY im laufenden System. 86Box: 486DX/33 mit AHA-1542 und P3B-F mit
+BT-958, alle Kopien bytegleich. Nicht geprüft: Laufwerke, die Windows selbst angelegt hat.
+@REIHE@
+
 ## Nächste Schritte (Vorschlag)
 
 1. Weitere Programme der Oberfläche der 6.x. Drucker an
    USB (`USBPRINT`) und im Netz (Port 9100, LPR) nach der 6.9.
-2. NTFS lesen, danach schreiben; ext4 schreiben; CONVERT zwischen FAT, HPFS und ext.
+2. NTFS schreiben, CHKDSK, FORMAT und Start; ext4 schreiben; CONVERT zwischen FAT, HPFS und ext.
 3. Weitere Grafikkarten (erst nach Rücksprache); Sektoren zu 4 KB.
 4. CFDISK, für Platten, die andere Systeme mit GPT angelegt haben.

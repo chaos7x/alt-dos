@@ -18,6 +18,8 @@ fi
 gcc -m32 -D_FILE_OFFSET_BITS=64 -O1 -w -fsanitize=address,undefined -funsigned-char \
     -fexec-charset=CP437 -Ifapi -Iinclude -I$T/b -include atver.h -o $T/chkhost \
     chk/host.c chk/kind.c chk/fat.c chk/mini.c chk/uhpfs.c chk/uext.c || exit 1
+gcc -m32 -g -O1 -w -fsanitize=address,undefined -fno-sanitize=alignment -funsigned-char \
+    -fno-builtin -Iinclude -Ix86 -I$T/b -o $T/ntfshost ntfshost.c utf.c || exit 1
 gcc -O2 -g -Wall -Wextra -Werror -fsanitize=address,undefined -Ifmt -Iinclude \
     -o $T/fmthost fmt/host.c fmt/mkfat.c || exit 1
 # die Rechenkerne in 32 Bit gegen die Fassung der 6.x
@@ -267,6 +269,11 @@ py "ext3, 6-mal ausgeschaltet, virtio"    fstest.py absturz ext3 $W2 6 -kb=4 -bu
 for a in ext4 ext4gross ext3log exfat; do
     py "$a lesen"                         fsread.py $T/b $a -cpu 486 -m 8
 done
+if command -v ntfs-3g >/dev/null && [ -c /dev/fuse ]; then      # Paket ntfs-3g
+py "NTFS, sechs Laufwerke, 60 Schaeden" ntfstest.py $T/ntfshost 60
+py "NTFS lesen, 486, 8 MB"              fsread.py $T/b ntfs -cpu 486 -m 8
+py "NTFS lesen, 512-Byte-Cluster, AHCI" fsread.py $T/b ntfs512 -bus=ahci -m 64
+else echo "NTFS nicht geprueft: Paket ntfs-3g oder FUSE fehlt"; fi
 wait
 cat $T/erg*
 bad=$(grep -l '^  FEHLER' $T/erg* | wc -l)

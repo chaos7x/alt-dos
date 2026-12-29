@@ -262,6 +262,7 @@ grp cd iso9660 cdaudio
 grp hpfs hpfs
 grp ext ext
 grp exfat exfat
+grp ntfs ntfs
 grp snd sound
 grp sb drivers/sb
 grp isa drivers/isasnd

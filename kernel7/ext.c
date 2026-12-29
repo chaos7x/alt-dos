@@ -372,20 +372,9 @@ static int ext_write(struct vnode *vn, uint32_t idx, uint32_t n, void *const *pg
 
 /* --- Zeit ------------------------------------------------------------------ */
 
-/* Linux schreibt Weltzeit, AT-DOS rechnet in Ortszeit: mitteleuropaeische, wie
- * die 6.x ohne SET TZ. Sommer: letzter Sonntag im Maerz bis Oktober, 1 Uhr UTC */
-static int summer(uint32_t u)
-{
-    uint32_t d = u / 86400, y = (4 * d + 2) / 1461, a = (y * 1461 + 1) / 4 + 89 + ((y & 3) == 2);
-    uint32_t z = a + 214;               /* a: 31. Maerz, z: 31. Oktober */
-    a -= (a + 4) % 7;                   /* 1.1.1970 war ein Donnerstag */
-    z -= (z + 4) % 7;
-    return u - 3600 >= a * 86400 && u - 3600 < z * 86400;
-}
-static uint32_t local(uint32_t u) { return u ? u + 3600 + (summer(u) ? 3600 : 0) : 0; }
 static uint32_t utc(uint32_t l)
 {
-    return l < 7200 ? 0 : summer(l - 7200) ? l - 7200 : l - 3600;
+    return l < 7200 ? 0 : summer_time(l - 7200) ? l - 7200 : l - 3600;
 }
 
 /* Zeit in ein Feld, dazu die Bits fuer nach 2038 daneben, wenn es sie gibt */
@@ -600,7 +589,7 @@ static int to_node(struct volume *v, uint32_t dir, uint32_t ino, struct fsnode *
     if (!p)
         return EX(v)->m.err;
     m = rd16(p);
-    o->mtime = local(rd32(p + I_MTIME));
+    o->mtime = local_time(rd32(p + I_MTIME));
     if ((m & S_IFMT) == S_IFDIR)
         o->attr = NKA_DIR;
     else if ((m & S_IFMT) == S_IFREG) {
