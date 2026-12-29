@@ -216,3 +216,9 @@ msgstr "exit-signal"
 
 msgid "Ende"
 msgstr "End"
+
+msgid "Unerwartete Nachricht vor der Anmeldung."
+msgstr "Unexpected message before login."
+
+msgid ": nicht lesbar\r\n"
+msgstr ": unreadable\r\n"

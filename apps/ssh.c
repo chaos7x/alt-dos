@@ -80,7 +80,7 @@ struct cdir {
     u32 seq;
 };
 static struct cdir cs, cr;              /* senden, empfangen              */
-static u8 strict, keyed, skip_next;
+static u8 strict, keyed, skip_next, in_kex;
 
 static const char V_C[] = "SSH-2.0-ATDOS_6.3";
 static char v_s[256];
@@ -423,6 +423,12 @@ static int get(unsigned ms)
         }
         if (!rn)
             continue;
+        /* bis die Schluessel stehen, hat nur der Schluesseltausch etwas zu
+           sagen (RFC 4253 7.1) */
+        if (rp[0] >= M_UA_REQ && !keyed) {
+            fail("Unerwartete Nachricht vor der Anmeldung.");
+            return -1;
+        }
         p = rp + 1;
         e = rp + rn;
         switch (rp[0]) {
@@ -455,6 +461,10 @@ static int get(unsigned ms)
             }
             continue;
         case M_KEXINIT:
+            if (in_kex) {               /* noch einer mitten im Tausch    */
+                fail("Unerwartete Nachricht im Schl\x81" "sseltausch.");
+                return -1;
+            }
             if (keyed) {                /* neuer Schluesseltausch         */
                 if (kex())
                     return -1;
@@ -554,9 +564,10 @@ static const char *hk_type(void)        /* Art des Schluessels            */
 /* Fingerabdruck fp gegen die Liste -> 0 ok (bekannt oder angenommen) */
 static int check_host(const char *fp)
 {
-    static char path[130], fbuf[2048], key[160], ln[200];
-    unsigned h, n = 0, i, j, k, other = 0;
-    char c;
+    static char path[130], fbuf[512], key[160], ln[260];
+    unsigned h, n = 0, i = 0, k, len = 0, other = 0, have = 1;
+    unsigned long tot = 0;
+    char c = '\n';
     hosts_path(path);
     scopy(key, hname, sizeof(key));
     if (hport != 22) {
@@ -574,27 +585,39 @@ static int check_host(const char *fp)
         n = 0;
     }
     h = DosOpen(path);
-    if (!FAPI_FAILED(h)) {
-        n = DosRead(h, fbuf, sizeof(fbuf) - 1);
-        DosClose(h);
-        if (FAPI_FAILED(n))
-            n = 0;
-    }
-    fbuf[n] = 0;
-    for (i = 0; i < n; i = j + 1) {     /* Zeilen: Rechner Typ Abdruck    */
-        for (j = i; j < n && fbuf[j] != '\n'; j++)
-            ;
-        k = j - i < sizeof(ln) - 1 ? j - i : sizeof(ln) - 1;
-        cr_cpy(ln, fbuf + i, k);
-        ln[k] = 0;
-        while (k && (ln[k - 1] == '\r' || ln[k - 1] == ' '))
-            ln[--k] = 0;
+    if (h == FAPI_ERROR)                /* gibt es noch nicht             */
+        have = 0;
+    else if (FAPI_FAILED(h))
+        goto unread;
+    /* stueckweise, die Liste darf beliebig lang werden */
+    while (have) {                      /* Zeilen: Rechner Typ Abdruck    */
+        if (i == n) {
+            n = DosRead(h, fbuf, sizeof(fbuf));
+            if (FAPI_FAILED(n)) {
+                DosClose(h);
+                goto unread;
+            }
+            i = 0;
+            tot += n;
+            if (!n)
+                have = 0;               /* letzte Zeile ohne Umbruch      */
+        }
+        if (have && (c = fbuf[i++]) != '\n') {
+            if (len < sizeof(ln) - 1)
+                ln[len++] = c;
+            continue;
+        }
+        while (len && (ln[len - 1] == '\r' || ln[len - 1] == ' '))
+            len--;
+        ln[len] = 0;
+        len = 0;
         k = 0;
         while (ln[k] && ln[k] != ' ')
             k++;
-        c = ln[k];
+        if (!ln[k])
+            continue;
         ln[k] = 0;
-        if (!c || !same(ln, key))
+        if (!same(ln, key))
             continue;
         {
             char *ty = skip(ln + k + 1), *fq;
@@ -606,7 +629,8 @@ static int check_host(const char *fp)
                 other = 1;
                 continue;
             }
-            if (same(fq, fp))
+            DosClose(h);
+            if (slen(fq) == slen(fp) && cr_eq(fq, fp, slen(fp)))
                 return 0;
             ssh_out("\r\n@@@ WARNUNG: DER HOSTSCHL\x9A" "SSEL VON ");
             ssh_out(key);
@@ -620,6 +644,8 @@ static int check_host(const char *fp)
             return -1;
         }
     }
+    if (!FAPI_FAILED(h))
+        DosClose(h);
     ssh_out(other ? "Der Rechner ist mit einem anderen Schl\x81" "sseltyp bekannt.\r\n"
                   : "Der Rechner ist noch nicht bekannt.\r\n");
     ssh_out(hk_type());
@@ -628,28 +654,32 @@ static int check_host(const char *fp)
     ssh_out("\r\nVerbindung fortsetzen und Rechner merken (J/N)? ");
     if (!yes_no())
         return -1;
-    /* anhaengen: alte Datei + neue Zeile neu schreiben */
-    k = slen(key);
-    if (n + k + slen(hk_type()) + slen(fp) + 6 < sizeof(fbuf)) {
-        if (n && fbuf[n - 1] != '\n') {
-            fbuf[n++] = '\r';
-            fbuf[n++] = '\n';
-        }
-        fbuf[n] = 0;
-        scat(fbuf, key, sizeof(fbuf));
-        scat(fbuf, " ", sizeof(fbuf));
-        scat(fbuf, hk_type(), sizeof(fbuf));
-        scat(fbuf, " ", sizeof(fbuf));
-        scat(fbuf, fp, sizeof(fbuf));
-        scat(fbuf, "\r\n", sizeof(fbuf));
-        h = DosCreate(path);
-        if (!FAPI_FAILED(h)) {
-            DosWrite(h, fbuf, slen(fbuf));
-            DosClose(h);
-        } else
-            ssh_out("(Liste der bekannten Rechner nicht schreibbar)\r\n");
+    /* neue Zeile anhaengen */
+    k = 0;
+    if (c != '\n') {
+        fbuf[k++] = '\r';
+        fbuf[k++] = '\n';
     }
+    fbuf[k] = 0;
+    scat(fbuf, key, sizeof(fbuf));
+    scat(fbuf, " ", sizeof(fbuf));
+    scat(fbuf, hk_type(), sizeof(fbuf));
+    scat(fbuf, " ", sizeof(fbuf));
+    scat(fbuf, fp, sizeof(fbuf));
+    scat(fbuf, "\r\n", sizeof(fbuf));
+    h = h == FAPI_ERROR ? DosCreate(path) : DosOpenRW(path);
+    k = slen(fbuf);
+    if (FAPI_FAILED(h) || FAPI_FAILED(DosSeek(h, &tot)) || DosWrite(h, fbuf, k) != k)
+        k = 0;
+    if (!FAPI_FAILED(h) && DosClose(h))
+        k = 0;
+    if (!k)
+        ssh_out("(Liste der bekannten Rechner nicht schreibbar)\r\n");
     return 0;
+unread:
+    ssh_out(path);
+    ssh_out(": nicht lesbar\r\n");
+    return -1;
 }
 
 /* ---- Hostschluessel pruefen --------------------------------------------- */
@@ -833,7 +863,18 @@ static void derive(struct cdir *c, int ci, int ma, const u8 *kb, unsigned kn,
 }
 
 /* Schluesseltausch; das KEXINIT des Servers liegt in rp/rn */
+static int kex1(void);
+
 static int kex(void)
+{
+    int r;
+    in_kex = 1;
+    r = kex1();
+    in_kex = 0;
+    return r;
+}
+
+static int kex1(void)
 {
     static struct sha256 xh;
     static u8 priv[32], qc[32], kk[32], H[32], kmp[40], fpd[32];
@@ -853,6 +894,10 @@ static int kex(void)
         }
     if (!keyed)
         strict = (u8)nl_has(l[0], ln[0], "kex-strict-s-v00@openssh.com", 28);
+    if (!keyed && strict && cr.seq != 1) {      /* war nicht das erste Paket */
+        fail("Unerwartete Nachricht im Schl\x81" "sseltausch.");
+        return -1;
+    }
     kx = pick("curve25519-sha256,curve25519-sha256@libssh.org", l[0], ln[0]);
     hk_alg = (u8)pick(L_HK, l[1], ln[1]);
     c_alg[0] = (u8)pick(L_CI, l[2], ln[2]);
@@ -1208,6 +1253,8 @@ int ssh_session(void)
         rchan = ssh_get32(rp + 5);
         rwin = ssh_get32(rp + 9);
         rmax = ssh_get32(rp + 13);
+        if (!rmax)
+            return -1;
         ch_open = 1;
         ch_eof = ch_closed = ch_sentclose = 0;
         lused = 0;

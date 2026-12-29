@@ -121,7 +121,7 @@ static void gattrs(void)
     if (f & 8) { g32(); g32(); }
     if (f & 0x80000000UL) {
         n = g32();
-        while (n--) {
+        while (n-- && ip < ilen) {
             gstr(0, 0);
             gstr(0, 0);
         }
@@ -318,8 +318,8 @@ static int list(const char *dir, int lng, const char *pat, void (*fn)(const char
         t = reply();
         if (t != FX_NAME)
             break;
-        n = g32();
-        while (n--) {
+        n = g32();                      /* Zahl glaubt man nicht blind    */
+        while (n-- && ip < ilen) {
             gstr(nm, sizeof(nm));
             gstr(ln, sizeof(ln));
             gattrs();
@@ -528,6 +528,23 @@ static void do_put(const char *loc, const char *rem)
     done(off);
 }
 
+/* Namen vom Server fuer hier: nie ein Weg aus dem Zielverzeichnis hinaus
+   (0 = ablehnen), auf FAT verbotene Zeichen werden "_" */
+static int local_ok(char *n)
+{
+    char *p;
+    if (!n[0] || (n[0] == '.' && (!n[1] || (n[1] == '.' && !n[2]))))
+        return 0;
+    for (p = n; *p; p++) {
+        if (*p == '/' || *p == '\\' || *p == ':')
+            return 0;
+        if ((unsigned char)*p < ' ' || *p == '*' || *p == '?' || *p == '"' ||
+            *p == '<' || *p == '>' || *p == '|')
+            *p = '_';
+    }
+    return 1;
+}
+
 static void mget_one(const char *n)
 {
     static char rn[512];
@@ -539,7 +556,13 @@ static void mget_one(const char *n)
     {   /* do_get nutzt path und ib - Namen vorher sichern */
         static char nn[256];
         scopy(nn, n, sizeof(nn));
-        do_get(rn, nn);
+        if (local_ok(nn))
+            do_get(rn, nn);
+        else {                          /* wollte aus dem Verzeichnis hinaus */
+            out(n);
+            out(": Name nicht erlaubt\r\n");
+            failed = 1;
+        }
     }
 }
 
