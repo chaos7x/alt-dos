@@ -7407,6 +7407,7 @@ static int fd_ok;
 
 
 void __far list_drives(int fdok, int bs);    /* k2misc.c */
+void __far vol_order(void);
 const char * __far kf_drv_name(int d) { return drv_name(d); }
 
 static unsigned pn_n;                    /* Laenge des Absturzprotokolls */
@@ -8284,6 +8285,7 @@ static void config_sys(void)
     }
     cfg_release();
     mount_mods();                       /* 6.6: Partitionen fuer IFS-Module */
+    vol_order();                        /* ... in Plattenreihenfolge     */
     cd_drives();
 }
 

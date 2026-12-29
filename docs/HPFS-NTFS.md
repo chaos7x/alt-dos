@@ -630,6 +630,25 @@ fat/32 hin zu Hpfs und zurück).“ Eigener Code wie das Übrige.
   FAT; Setup von fünf Disketten auf HPFS und auf FAT, Neustart),
   86Box 386DX/40 4 MB AHA-154xC (Diskette 1: C: HPFS Einheit 0, D:
   FAT16 Einheit 1, CHKDSK C:; Start von HPFS über das SCSI-BIOS).
+- **Buchstaben auch für ext und exFAT in Plattenreihenfolge** (6.9,
+  29.12.2026, vom Nutzer in 86Box gemeldet, P3B-F mit AIC7XXX: D: auf
+  Einheit 1 wurde nach dem Wechsel zu ext E:, hinter der leeren
+  Wechselplatte). Ursache wie bei HPFS am 17.12.: `EXT.IFS` und
+  `EXFAT.IFS` laden nach den Plattentreibern, `mount_mods` hängt ihre
+  Partitionen hinten an. Statt weitere Module vorzuziehen (der
+  Vorladebereich ist knapp), ordnet jetzt `vol_order` (k2misc.c, ITEXT)
+  sie am Ende der CONFIG.SYS an ihren Platz: nach Platte, dann
+  Partition; Wechselplatten stehen an der Stelle ihrer Einheit, CDs
+  dahinter. Der Buchstabe hängt damit nicht mehr am Dateisystem. Wer ext,
+  exFAT oder HPFS (Zeile als `REM` oder später) vor weiteren FAT-Platten
+  oder Wechselplatten hat, bekommt einmal andere Buchstaben
+  (Entscheidung des Nutzers, 29.12.2026: „Ja, Plattenreihenfolge“); fest
+  vergibt sie `MOUNT=Bezeichnung,X:`. `DEVLOAD` im Betrieb verschiebt
+  nichts. Geprüft in QEMU (Programmlogik; IDE + LSI 53C895A mit Platte,
+  Wechselplatte, CD): Start von HPFS und FAT16, zweite Platte FAT16,
+  FAT32, HPFS, ext2, ext3, exFAT jeweils D:, dazu ext2/FAT16/HPFS auf
+  einer Platte; Schreiben auf das verschobene ext2-Laufwerk, CHKDSK und
+  `e2fsck -fn` sauber.
 - **Buchstaben beim Start der Setup-CD, zweiter Fund** (23.12.2026, vom
   Nutzer gemeldet: Build 2312, P3B-F mit AIC7XXX – HPFS wieder nicht
   C:). `HPFS.IFS` stand beim Vorladen an letzter Stelle; mit den

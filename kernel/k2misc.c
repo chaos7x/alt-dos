@@ -507,6 +507,30 @@ static const char __far *fd_name(unsigned blocks)
            blocks == 5760 ? (const char __far *)km_6 : (const char __far *)km_7;
 }
 
+/* Ende der CONFIG.SYS: Partitionen, die erst ein spaeter geladenes IFS-
+   Modul (EXT.IFS, EXFAT.IFS, HPFS.IFS nach den Plattentreibern) erkannt
+   hat, haengen hinter allen anderen Laufwerken. An ihren Platz in der
+   Reihenfolge der Platten und Partitionen ruecken, als waere es FAT -
+   sonst wechselt der Buchstabe mit dem Dateisystem (vom Nutzer gemeldet,
+   29.12.2026: D: wurde nach dem Formatieren mit ext E:, hinter der
+   Wechselplatte). Ohne solche Partitionen aendert sich nichts. */
+void __far vol_order(void)
+{
+    int d, t;
+
+    for (d = 3; d < NDRIVE; d++) {
+        if (!vol[d].used || vol[d].drv != &mod_driver || !vol[d].part || IS_PRE(d))
+            continue;
+        for (t = 2; t < d; t++)
+            if ((vol[t].used || vol[t].present) &&
+                (vol[t].blk > vol[d].blk ||
+                 (vol[t].blk == vol[d].blk && vol[t].part > vol[d].part)))
+                break;
+        if (t < d)
+            vol_move(d, t);
+    }
+}
+
 void __far list_drives(int fd_ok, int boot_session)
 {
     static char msg[80];
