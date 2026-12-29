@@ -32,6 +32,7 @@
 #include "tls.h"
 
 static char args[FAPI_ARGLEN], url[FAPI_ARGLEN], host[128], path[FAPI_ARGLEN];
+static char ohost[128];
 static char out[FAPI_PATHLEN], ts[48], method[16], ua[64], referer[128], auth[96];
 static char buf[4096], hdr[4096], req[1400], loc[FAPI_ARGLEN], wfmt[64];
 static char hdrs[8][96];
@@ -652,12 +653,26 @@ again:
         for (k = 0; p[k] && p[k] != '\n' && p[k] != '\r' && k < sizeof(loc) - 1; k++)
             loc[k] = p[k];
         loc[k] = 0;
-        if (loc[0] == '/')
+        scopy(ohost, host, sizeof(ohost));
+        r = port;
+        i = https;
+        if (loc[0] == '/' && loc[1] != '/')
             scopy(path, loc, sizeof(path));
         else if (parse_url(loc))
             die("Ziel der Weiterleitung nicht verstanden", 3);
         else
             scopy(url, loc, sizeof(url));
+        if (!same(ohost, host) || port != r || https != i) {
+            /* anderer Server: Anmeldung und Sitzung gehen ihn nichts an */
+            auth[0] = 0;
+            for (i = k = 0; i < nhdr; i++)
+                if (lcmp(hdrs[i], "Authorization:", 14) && lcmp(hdrs[i], "Cookie:", 7)) {
+                    if (k != i)
+                        scopy(hdrs[k], hdrs[i], sizeof(hdrs[0]));
+                    k++;
+                }
+            nhdr = k;
+        }
         if (code == 303 || ((code == 301 || code == 302) && same(method, "POST"))) {
             scopy(method, "GET", sizeof(method));
             have_data = 0;
