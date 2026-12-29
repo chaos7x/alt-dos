@@ -44,7 +44,8 @@ IDE-Adapter an (`docs/TREIBER.md` „PCMCIA“). SETUP findet den Controller
 selbst, dazu laufen die Netzkarte 3Com 3C589 und die SCSI-Karte Adaptec
 APA-1460.
 Fehler aus einer Durchsicht der Quellen (29.12.2026, Kandidaten für 6.8.2,
-ohne den ersten auch für 5.8.1): Die DOS-Box verwechselte zwei Dateien,
+Win16 und `FAPI_SEEK` auch für 5.8.1; dort gibt es weder DEM noch Threads,
+97288f6b, a974cc53, d905fb0b, 41dfaf81): Die DOS-Box verwechselte zwei Dateien,
 deren Pfade denselben Hashwert hatten, und kürzte zu lange Verzeichnisse
 beim Suchen und Löschen (`docs/DOSKERN.md`); fünf Fehler rund um Dateien
 unter Win16 (`docs/GUI-WIN16.md` „Dateien, Sperren und Programmende“);
