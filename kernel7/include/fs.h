@@ -55,7 +55,7 @@ struct vnode;
 /* was ein Dateisystem ueber einen Eintrag weiss */
 struct fsnode {
     uint32_t id;                        /* eindeutig im Laufwerk */
-    uint32_t start;                     /* gehoert dem Dateisystem */
+    uint32_t start, extra;              /* gehoeren dem Dateisystem */
     uint32_t size;
     uint32_t attr;                      /* NKA_* */
     uint32_t mtime;                     /* Sekunden seit 1970, Ortszeit */
@@ -99,6 +99,9 @@ struct fs_ops {
      * setinfo: sofort statt mit dem naechsten commit, NKI_ATTR | NKI_TIME */
     int (*open)(struct vnode *vn, uint32_t flags);
     int (*setinfo)(struct vnode *vn, uint32_t what, uint32_t attr, uint32_t mtime);
+    /* 0 = Dateien haben keine Luecken. Sonst vor dem Aendern mitten in der
+     * Datei: belegt, was in ihren Seiten von at bis end fehlt */
+    int (*fill)(struct vnode *vn, uint32_t at, uint32_t end);
 };
 #define FS_NAME 768                     /* 255 Zeichen UTF-8 */
 
@@ -127,6 +130,7 @@ struct volume {
     uint16_t heads;
     uint8_t dirty_mount;                /* war nicht sauber abgemeldet */
     char letter;
+    uint8_t ro;                         /* das Dateisystem nur lesen */
     uint8_t locked;                     /* VL_*: gerade nicht eingehaengt */
     struct volume *old;                 /* blk.c: nicht mehr in volumes[] ... */
     uint64_t since;                     /* ... seit (hal_clock) */
@@ -274,9 +278,25 @@ int  ufs_info(struct volume *v, struct nk_fsreg *r);
 int  ufs_stop(struct volume *v);
 void ufs_reap(void);                    /* [T] verlassene aufraeumen */
 
-/* --- fat.c, iso9660.c, utf.c --------------------------------------------- */
+/* --- fs.c und die Dateisysteme, utf.c ------------------------------------- */
 
-extern const struct fs_ops fat_ops, iso_ops;
+extern const struct fs_ops fat_ops, iso_ops, hpfs_ops, ext_ops, exfat_ops;
+/* Statt v->fs->mount: erkennt das Dateisystem und setzt v->fs. NK_E_FORMAT =
+ * keins, das AT-DOS kennt */
+int  fs_mount(struct volume *v);
+void fs_tidy(void);                     /* alle Partitionen sind bekannt */
+/* Sektor s des Laufwerks aus dem Cache, 0 = m->err. Haelt die Seite fest, der
+ * Zeiger gilt bis zum naechsten Aufruf. fs_sector_w: um n Sektoren darin (in einer
+ * Seite) zu aendern. Am Ende m->pg mit cache_put loslassen. */
+struct metapos {
+    struct cpage *pg;
+    uint32_t idx;
+    int err;
+};
+const uint8_t *fs_sector(struct volume *v, struct metapos *m, uint32_t s);
+uint8_t *fs_sector_w(struct volume *v, struct metapos *m, uint32_t s, uint32_t n);
+/* fuer fs_ops.read: nach got gelesenen Sektoren den Rest der n Seiten nullen */
+void fs_tail(struct vnode *vn, uint32_t idx, uint32_t n, uint32_t got, void *const *pg);
 /* Datum und Zeit wie in einem FAT-Eintrag -> Sekunden seit 1970 */
 uint32_t unix_time(uint32_t d, uint32_t t);
 

@@ -90,7 +90,7 @@ int vol_enter(struct volume *v)
         v->serial = 0;
         v->dirty_mount = v->badrun = 0;
         v->lost = v->told = 0;          /* CHKDSK oder FORMAT war dran */
-        r = v->fs->mount(v);
+        r = fs_mount(v);
         if (!r)
             v->locked = 0;
     }
@@ -493,7 +493,7 @@ int path_open(const char *path, uint32_t len, uint32_t flags,
     r = vol_enter(v);
     if (r)
         return r;
-    if (flags & (NKF_WRITE | NKF_TRUNC) && v->dev->ro)
+    if (flags & (NKF_WRITE | NKF_TRUNC) && (v->dev->ro || v->ro))
         r = NK_E_DENIED;
     else
         r = walk(v, path, len, &p, 0);
@@ -748,6 +748,8 @@ int32_t file_write(struct vnode *vn, uint32_t buf, uint32_t len,
         if (n > 0xFFFFFFFFUL - at)      /* 4 GB - 1 fasst FAT */
             n = 0xFFFFFFFFUL - at;
         r = !n || at > old ? NK_E_FULL : v->fs->prepare(v);
+        if (!r && at < old && v->fs->fill)
+            r = v->fs->fill(vn, at, at + n < old ? at + n : old);
         if (!r && at + n > old)
             r = v->fs->extend(vn, at + n);
         if (!r)

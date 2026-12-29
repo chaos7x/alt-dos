@@ -134,6 +134,17 @@ void main(void)
         puts("Der Typ des Dateisystems ist ");  /* wie Windows NT/95 */
         puts(fi.fsname);
         puts(".\n");
+        if (fi.fsname[0] && fi.fsname[0] != 'F') {
+            DosClose(hd);
+            puts("CHKDSK pr\x81" "ft in dieser Fassung nur FAT und FAT32.\n");
+            if (fi.flags & FSI_DIRTY)
+                puts("Das Laufwerk wurde nicht sauber abgemeldet und wird deshalb nur gelesen.\n");
+            puts(fi.fsname[0] == 'H' ? "HPFS pr\x81" "fen AT-DOS 5.x und 6.x (CHKDSK /F).\n" :
+                 fi.fsname[1] == 'X' && fi.fsname[2] == 'T' ?
+                 "ext2, ext3 und ext4 pr\x81" "ft Linux (e2fsck), ext2 und ext3 auch AT-DOS 6.x.\n" :
+                 "exFAT pr\x81" "fen Windows und Linux.\n");
+            DosExit(3);
+        }
     }
     DosSeek(hd, &at);                   /* bleibt am Ende stehen */
     c.sectors = at;

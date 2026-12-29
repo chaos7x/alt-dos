@@ -340,7 +340,7 @@ void config_check(const struct bootcfg *c)
 
     for (i = 0; i < 26; i++)
         /* Sticks nur, wenn von ihnen gestartet wurde */
-        if (volumes[i] && volumes[i]->dirty_mount &&
+        if (volumes[i] && volumes[i]->dirty_mount && *volumes[i]->type == 'F' &&
             (i == 2 || !volumes[i]->dev->release) &&
             (!c->check_set || c->check >> i & 1))
             todo[n++] = (char)('A' + i);

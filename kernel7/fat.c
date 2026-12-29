@@ -183,7 +183,7 @@ static uint32_t locate(struct vnode *vn, uint32_t sec, uint32_t max,
 static int fat_read(struct vnode *vn, uint32_t idx, uint32_t n, void *const *pg)
 {
     struct volume *v = vn->vol;
-    uint32_t sec = idx << 3, end, got = 0, run, at, tail;
+    uint32_t sec = idx << 3, end, got = 0, run, at;
     int r;
 
     if (vn->n.id == ID_META)
@@ -209,15 +209,7 @@ static int fat_read(struct vnode *vn, uint32_t idx, uint32_t n, void *const *pg)
             return r;
         got += run;
     }
-    /* hinter dem Ende stehen Nullen, nicht der Rest des Sektors */
-    tail = got << 9;
-    if (vn->n.id != ID_META && vn->n.size < (idx << PAGE_SHIFT) + tail)
-        tail = vn->n.size - (idx << PAGE_SHIFT);
-    while (tail < n << PAGE_SHIFT) {
-        uint32_t o = tail & (PAGE_SIZE - 1);
-        memset((char *)pg[tail >> PAGE_SHIFT] + o, 0, PAGE_SIZE - o);
-        tail += PAGE_SIZE - o;
-    }
+    fs_tail(vn, idx, n, got, pg);
     return 0;
 }
 

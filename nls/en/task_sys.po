@@ -86,3 +86,6 @@ msgstr "Cannot write sector 2.\r\n"
 
 msgid "Kopie des Bootsektors nicht schreibbar.\r\n"
 msgstr "Cannot write copy of boot sector.\r\n"
+
+msgid "AT-DOS 7.x startet nur von FAT und FAT32.\r\n"
+msgstr "AT-DOS 7.x starts only from FAT/FAT32.\r\n"

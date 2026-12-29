@@ -36,11 +36,12 @@ static unsigned drives(unsigned n, int test)
     for (d = 2; d < 26; d++) {
         if (DosQFSInfo(d, &fs) || fs.disk != n + 1)
             continue;
-        k++;
         if (!test) {
-            putc(' ');
+            puts(k ? ", " : " ");
             putc((char)('A' + d));
-            putc(':');
+            puts(": ");                 /* damit man seine Platte erkennt */
+            puts(fs.fsname[0] ? fs.fsname : "nicht formatiert");
+            k++;
             continue;
         }
         h = DosOpenDrive(d, DRV_OPEN_LOCK);
@@ -49,6 +50,7 @@ static unsigned drives(unsigned n, int test)
             stop(1, ": wird gerade benutzt. Es wurde nichts ge\x84ndert.\n");
         }
         DosClose(h);
+        k++;
     }
     return k;
 }

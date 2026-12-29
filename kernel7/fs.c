@@ -1,0 +1,140 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later
+ * AT-DOS 7.x - welches Dateisystem liegt auf dem Laufwerk?
+ *
+ * FAT ist immer da. HPFS, ext und exFAT sind eigene Gruppen im Abbild: findet
+ * der Start keine Partition damit und kann auch keine mehr kommen (USB), wird ihr
+ * Speicher frei (fs_tidy). Neu dazu: Eintrag in kinds[], Gruppe in kernel.ld
+ * und build.sh. */
+#include "fs.h"
+#include "nkapi.h"
+
+extern char __hpfs_start[], __ext_start[], __exfat_start[], __exfat_end[];
+
+enum { HPFS, EXT, EXFAT, NKIND, OTHER = NKIND };
+static const struct {
+    const struct fs_ops *ops;           /* liegt selbst in der Gruppe */
+    const char *lo, *hi;
+} kinds[NKIND] = {
+    { &hpfs_ops, __hpfs_start, __ext_start },
+    { &ext_ops, __ext_start, __exfat_start },
+    { &exfat_ops, __exfat_start, __exfat_end },
+};
+static uint8_t used, gone;              /* je Art ein Bit */
+
+static int same(const uint8_t *p, const char *s, uint32_t n)
+{
+    return !memcmp(p, s, n);
+}
+
+/* n Byte ab Byte at des Laufwerks, innerhalb einer Seite. 0 oder NK_E_* */
+static int peek(struct volume *v, uint32_t at, uint8_t *d, uint32_t n)
+{
+    struct cpage *p;
+    int r;
+    if (at >> 9 >= v->sectors)
+        return NK_E_FORMAT;
+    r = cache_get(v->meta, at >> PAGE_SHIFT, &p);
+    if (r)
+        return r;
+    memcpy(d, (uint8_t *)hal_p2v(p->phys) + (at & (PAGE_SIZE - 1)), n);
+    cache_put(p);
+    return 0;
+}
+
+/* Reste eines frueheren Dateisystems bleiben oft stehen (FORMAT schreibt nur
+ * seine eigenen Sektoren), deshalb zaehlt zuerst, was im Bootsektor steht. */
+static int kind(struct volume *v)
+{
+    uint8_t b[96];
+    int r = peek(v, 0, b, sizeof b);
+    if (r)
+        return r;
+    if (same(b + 3, "EXFAT   ", 8))
+        return EXFAT;
+    if (same(b + 54, "FAT", 3) || same(b + 82, "FAT32", 5))
+        return OTHER;
+    r = peek(v, 1024 + 56, b, 2);
+    if (!r && b[0] == 0x53 && b[1] == 0xEF)
+        return EXT;
+    if (!r)
+        r = peek(v, 16 * 512, b, 8);
+    if (!r && same(b, "\x49\xE8\x95\xF9\xC5\xE9\x53\xFA", 8))
+        return HPFS;
+    return r && r != NK_E_FORMAT ? r : OTHER;
+}
+
+int fs_mount(struct volume *v)
+{
+    int k;
+    v->ro = 0;
+    if (v->dev->kind == BK_CD)
+        return v->fs->mount(v);
+    v->fs = &fat_ops;                   /* gilt auch, wenn nichts daraus wird */
+    k = kind(v);
+    if (k < 0)
+        return k;
+    if (k == OTHER)
+        return v->fs->mount(v);
+    if (gone >> k & 1)
+        return NK_E_FORMAT;
+    used |= (uint8_t)(1 << k);
+    v->fs = kinds[k].ops;
+    k = v->fs->mount(v);
+    if (k)
+        v->fs = &fat_ops;
+    return k;
+}
+
+void fs_tidy(void)
+{
+    uint32_t i;
+    for (i = 0; i < NKIND; i++)
+        if (!(used >> i & 1)) {
+            gone |= (uint8_t)(1 << i);
+            hal_free_image(kinds[i].lo, kinds[i].hi);
+        }
+}
+
+const uint8_t *fs_sector(struct volume *v, struct metapos *m, uint32_t s)
+{
+    uint32_t idx = s >> 3;
+    if (s >= v->sectors) {
+        m->err = NK_E_IO;
+        return 0;
+    }
+    if (!m->pg || m->idx != idx) {
+        struct cpage *p;
+        int r = cache_get(v->meta, idx, &p);
+        if (r) {
+            m->err = r;
+            return 0;
+        }
+        if (m->pg)
+            cache_put(m->pg);
+        m->pg = p;
+        m->idx = idx;
+    }
+    return (const uint8_t *)hal_p2v(m->pg->phys) + (s & 7) * 512;
+}
+
+uint8_t *fs_sector_w(struct volume *v, struct metapos *m, uint32_t s, uint32_t n)
+{
+    uint8_t *p = (uint8_t *)fs_sector(v, m, s);
+    if (p)
+        cache_dirty(m->pg, (uint8_t)(((1U << n) - 1) << (s & 7)));
+    return p;
+}
+
+/* Gelesen sind got Sektoren ab Seite idx: hinter dem Dateiende stehen Nullen,
+ * nicht der Rest des Sektors */
+void fs_tail(struct vnode *vn, uint32_t idx, uint32_t n, uint32_t got, void *const *pg)
+{
+    uint32_t tail = got << 9;
+    if (vn->n.id != ID_META && vn->n.size < (idx << PAGE_SHIFT) + tail)
+        tail = vn->n.size - (idx << PAGE_SHIFT);
+    while (tail < n << PAGE_SHIFT) {
+        uint32_t o = tail & (PAGE_SIZE - 1);
+        memset((char *)pg[tail >> PAGE_SHIFT] + o, 0, PAGE_SIZE - o);
+        tail += PAGE_SIZE - o;
+    }
+}

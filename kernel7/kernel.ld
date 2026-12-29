@@ -118,6 +118,20 @@ SECTIONS
     .cdd : AT(ADDR(.cdd) - KBASE) { *grp_cd.o(.rodata .rodata.*) } :text
     . = ALIGN(4096);
     __cd_end = .;
+    /* Dateisysteme, die frei werden, wenn keine Partition sie braucht (fs.c) */
+    __hpfs_start = .;
+    .hpfs : AT(ADDR(.hpfs) - KBASE) { *grp_hpfs.o(.text .text.*) } :text
+    .hpfsd : AT(ADDR(.hpfsd) - KBASE) { *grp_hpfs.o(.rodata .rodata.*) } :text
+    . = ALIGN(4096);
+    __ext_start = .;
+    .ext : AT(ADDR(.ext) - KBASE) { *grp_ext.o(.text .text.*) } :text
+    .extd : AT(ADDR(.extd) - KBASE) { *grp_ext.o(.rodata .rodata.*) } :text
+    . = ALIGN(4096);
+    __exfat_start = .;
+    .exfat : AT(ADDR(.exfat) - KBASE) { *grp_exfat.o(.text .text.*) } :text
+    .exfatd : AT(ADDR(.exfatd) - KBASE) { *grp_exfat.o(.rodata .rodata.*) } :text
+    . = ALIGN(4096);
+    __exfat_end = .;
     /* CONFIG.SYS lesen, PCI absuchen: wird frei, sobald der Befehlsinterpreter laeuft */
     __late_start = .;
     .late : AT(ADDR(.late) - KBASE) { *grp_late.o(.text .text.*) } :text

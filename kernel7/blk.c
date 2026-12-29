@@ -147,7 +147,7 @@ static struct volume *mount(struct blkdev *b, const struct part *p)
     v->ptype = p->type;
     v->heads = p->heads;
     v->spt = p->spt;
-    r = v->fs->mount(v);
+    r = fs_mount(v);
     /* Die EFI-Systempartition gehoert der Firmware und den Ladern, wie bei NT
      * ohne Buchstaben - ausser, AT-DOS wohnt dort oder es ist ein Stick */
     if (!r && p->type == GT_EFI && !b->release && v->serial != boot_serial) {
@@ -306,7 +306,8 @@ static int parts(struct blkdev *b, struct work *w)
     if (n < 0)
         return n;
     if (!n || (b->release && (s[0] == 0xEB || s[0] == 0xE9) && !s[11] &&
-               s[12] == 2 && s[13] && s[16] - 1U < 2 && s[21] >= 0xF0)) {
+               s[12] == 2 && s[13] && s[16] - 1U < 2 && s[21] >= 0xF0) ||
+        (b->release && (!memcmp(s + 3, "EXFAT   ", 8) || !memcmp(s + 54, "HPFS", 4)))) {
         w->p[0].start = 0;
         w->p[0].sectors = b->sectors >> 32 ? ~0UL : (uint32_t)b->sectors;
         w->p[0].type = 0x0C;
@@ -324,10 +325,12 @@ static void show(const struct volume *v)
         kprintf("%c: %s\n", v->letter, v->dev->name);
         return;
     }
-    kprintf("%c: %s, %u MB auf %s%s%s\n", v->letter,
+    kprintf("%c: %s, %u MB auf %s%s%s%s\n", v->letter,
             *v->type ? v->type : "nicht formatiert",
             (unsigned)((*v->type ? v->total_kb : v->sectors >> 1) >> 10),
-            v->dev->name, *v->label ? ", " : "", v->label);
+            v->dev->name, *v->label ? ", " : "", v->label,
+            v->ro ? v->dirty_mount ? ", nur lesend (nicht sauber abgemeldet)"
+                                   : ", nur lesend" : "");
 }
 
 /* --- Kommen und Gehen (USB) --------------------------------------------- */
@@ -776,6 +779,8 @@ void blk_init(void)
             for (n = scan(disk[i], w, 0, log), k = 0; k < n; k++)
                 mount(disk[i], &w->p[k]);
     page_free(page);
+    if (!(used & PU_USB))               /* sonst kommt vielleicht ein Stick */
+        fs_tidy();
     for (i = 0; i < nrem; i++)
         removable(rem[i]);
     n = boot_first();

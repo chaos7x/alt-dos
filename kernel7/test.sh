@@ -236,6 +236,21 @@ py "Netzlaufwerke, Server weg"          smbtest.py $T/b -abbruch
 else echo "Netzlaufwerke nicht geprueft: Paket samba fehlt"; fi
 py "12-mal mittendrin ausgeschaltet"    writetest.py absturz $T/bCRASH/atdos7-fd.img $T/p 12 -cpu 486 -m 8
 py "12-mal ausgeschaltet, virtio-blk"   writetest.py absturz $T/bCRASH/atdos7-fd.img $T/p 12 -bus=blk -m 16
+# HPFS und ext: schreiben, ausschalten, lesen (hpfsck.py, e2fsck, fsck.exfat)
+W1="$T/bWRITE/wtest.elf $T/bWRITE/atdos7-fd.img"; W2="$T/bCRASH/wtest.elf $T/bCRASH/atdos7-fd.img"
+py "HPFS schreiben, 486, 4 MB"            fstest.py voll hpfs $W1 -cpu 486 -m 4
+py "HPFS schreiben, AHCI"                 fstest.py voll hpfs $W1 -bus=ahci -m 64
+py "ext2 schreiben, 486, 4 MB"            fstest.py voll ext2 $W1 -cpu 486 -m 4
+py "ext2 schreiben, 4-KB-Bloecke"         fstest.py voll ext2 $W1 -kb=4 -m 64
+py "ext3 schreiben, 486, 4 MB"            fstest.py voll ext3 $W1 -cpu 486 -m 4
+py "ext3 schreiben, 4-KB-Bloecke, virtio" fstest.py voll ext3 $W1 -kb=4 -bus=blk -m 64
+py "HPFS, 6-mal ausgeschaltet"            fstest.py absturz hpfs $W2 6 -m 16
+py "ext2, 6-mal ausgeschaltet"            fstest.py absturz ext2 $W2 6 -m 16
+py "ext3, 6-mal ausgeschaltet"            fstest.py absturz ext3 $W2 6 -m 16
+py "ext3, 6-mal ausgeschaltet, virtio"    fstest.py absturz ext3 $W2 6 -kb=4 -bus=blk -m 16
+for a in ext4 ext4gross ext3log exfat; do
+    py "$a lesen"                         fsread.py $T/b $a -cpu 486 -m 8
+done
 wait
 cat $T/erg*
 bad=$(grep -l '^  FEHLER' $T/erg* | wc -l)

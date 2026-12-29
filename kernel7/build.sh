@@ -227,7 +227,7 @@ cc7() {                                         # Quellen -> Objekte, Namen in R
     done
 }
 cc7 main dev selftest testsched cons fb print pmem kmem timer sched wait kobj pipe port vm proc syscall \
-    cache blk fat ufs file utf random drivers/kbd drivers/floppy drivers/ide drivers/dma drivers/serial drivers/parport \
+    cache blk fs fat ufs file utf random drivers/kbd drivers/floppy drivers/ide drivers/dma drivers/serial drivers/parport \
     x86/cpu x86/acpi x86/irq x86/paging x86/user
 O="$O$R"
 grp() { local n=$1; shift; cc7 "$@"; ${P}ld -r $R -o $B/grp_$n.o; O="$O $B/grp_$n.o"; }
@@ -242,6 +242,9 @@ grp net net/net net/sock net/tcp drivers/vnet drivers/rtl8139 drivers/e100
 grp usb drivers/usb drivers/usbkbd drivers/usbmouse drivers/hidrep drivers/usbstor
 for h in uhci ohci ehci xhci; do grp $h drivers/$h; done
 grp cd iso9660 cdaudio
+grp hpfs hpfs
+grp ext ext
+grp exfat exfat
 grp snd sound
 grp sb drivers/sb
 grp ac97 drivers/ac97

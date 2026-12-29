@@ -13,6 +13,7 @@
 
 static int bad;
 static char lw;
+static uint8_t cp;                      /* HPFS: Namen in Codepage 437, bis 254 */
 static uint32_t seed = 1;
 static uint32_t crc_tab[256];
 static uint8_t soll[NF][FMAX], buf[65536];
@@ -175,6 +176,7 @@ static void namen(void)
         "KURZ.TXT", "klein.txt", "Gross.klein", "ohne", ".profile", "a.b.c.d",
         u8"Ünicode äöüß €.txt", "mit Leerzeichen im Namen", "PLUS+[1].TXT",
         "genau13zeich.x", "KURZ.txt2", "a", u8"Ελληνικά", "~1", "A~1.TXT",
+        "Gr\xC3\xBC\xC3\x9F" "e.txt",
     };
     static const char *const schlecht[] = {
         "a*b", "a?b", "a:b", "a<b", "a|b", "punkt.", "leer ", "a\"b", "\x01",
@@ -185,11 +187,15 @@ static void namen(void)
     int ok = md("\\W") == 0;
     for (i = 0; i < sizeof gut / sizeof *gut; i++) {
         char b[80] = "\\W\\";
+        if (cp && gut[i][0] & 0x80)
+            continue;
         memcpy(b + 3, gut[i], len(gut[i]) + 1);
         ok &= neu(b, gut[i]) == (int32_t)len(gut[i]);
     }
     for (i = 0; i < sizeof gut / sizeof *gut; i++) {
         char b[80] = "\\w\\";
+        if (cp && gut[i][0] & 0x80)
+            continue;
         memcpy(b + 3, gut[i], len(gut[i]) + 1);
         ok &= hat(b, gut[i]);
         ok &= op(b, NKF_CREATE | NKF_EXCL) == NK_E_EXISTS;
@@ -203,9 +209,9 @@ static void namen(void)
     }
     memcpy(l, "\\W\\", 3);
     memset(l + 3, 'x', 255);
-    l[258] = 0;
+    l[258 - cp] = 0;
     ok &= neu(l, "lang") == 4 && hat(l, "lang");
-    l[258] = 'x';
+    l[258 - cp] = 'x';
     l[259] = 0;
     ok &= op(l, NKF_CREATE) < 0;
     check("verbotene und sehr lange Namen", ok);
@@ -338,6 +344,70 @@ static void viele(void)
     check("wieder loeschen", ok);
 }
 
+/* Grosse Verzeichnisse mit Baum (HPFS, ext): Namen kommen und gehen zufaellig */
+static const char *bn(uint32_t n)
+{
+    static const char x[] = "\\W\\BAUM\\";
+    static char b[300];
+    uint32_t i, s = n * 2654435761U, l = 3 + (s >> 9) % (s >> 5 & 7 ? 40 : 200);
+    memcpy(b, x, 8);
+    for (i = 8; i < 8 + l; i++) {
+        s = s * 1103515245 + 12345;
+        b[i] = (char)('a' + (s >> 16) % 26);
+    }
+    dez(b + i, n);
+    return b;
+}
+static void baum(void)
+{
+    static uint8_t da[2500];
+    uint32_t i, k, n = 0, m = 0, phase;
+    int32_t h;
+    int ok = !md("\\W\\BAUM");
+    memset(da, 0, sizeof da);
+    for (phase = 0; phase < 3; phase++) {
+        for (i = 0; i < 4000; i++) {
+            k = rnd(sizeof da);
+            /* erst mehr anlegen, dann mehr loeschen */
+            if (!da[k] && rnd(4) >= phase) {
+                ok &= (h = op(bn(k), NKF_CREATE | NKF_EXCL)) >= 0;
+                zu(h);
+                da[k] = 1;
+                n++;
+            } else if (da[k] && rnd(4) <= phase) {
+                ok &= !rm(bn(k));
+                da[k] = 0;
+                n--;
+            }
+        }
+        nk1(NK_SYNC, -1);
+        h = op("\\W\\BAUM", 0);
+        for (m = 0; !nk2(NK_READDIR, h, &de); m++)
+            ;
+        zu(h);
+        ok &= m == n;
+        for (k = 0; k < sizeof da; k += 7) {
+            h = op(bn(k), 0);
+            ok &= da[k] ? h >= 0 : h == NK_E_NOTFOUND;
+            zu(h);
+        }
+    }
+    check("grosses Verzeichnis, Zufall", ok);
+    /* loeschen, waehrend das Verzeichnis offen ist: jeder kommt einmal. Ein paar
+     * bleiben fuer das Pruefprogramm */
+    ok = 1;
+    h = op("\\W\\BAUM", 0);
+    for (m = 0; !nk2(NK_READDIR, h, &de); m++) {
+        char b[300];
+        memcpy(b, "\\W\\BAUM\\", 8);
+        memcpy(b + 8, de.name, de.name_len + 1);
+        if (m % 3)
+            ok &= !rm(b);
+    }
+    zu(h);
+    check("beim Durchgehen loeschen", ok && m == n);
+}
+
 /* Zufall gegen eine Kopie im Speicher */
 static int vergleiche(uint32_t f, int32_t h)
 {
@@ -418,13 +488,21 @@ static void voll(void)
     for (i = r > 0 ? (uint32_t)r : 0; (r = wr(h, buf, 512)) > 0; )
         i += (uint32_t)r;
     kb += i >> 10;
-    ok = r == NK_E_FULL && frei() == 0 && vor - kb < 40;
-    ok &= neu("\\W\\T3", "geht nicht") == NK_E_FULL && !rm("\\W\\T3");
+    ok = r == NK_E_FULL && frei() == 0 && vor - kb < 40 + (kb >> 7);     /* ext: Zeigerbloecke */
+    ok &= neu("\\W\\T3", "geht nicht") == NK_E_FULL;
+    r = rm("\\W\\T3");                  /* HPFS: schon die leere Datei braucht Platz */
+    ok &= !r || (cp && r == NK_E_NOTFOUND);
     ok &= md("\\W\\T4") == NK_E_FULL && op("\\W\\T4", 0) == NK_E_NOTFOUND;
+    if (!ok) {
+        num((int32_t)kb); out(" KB, frei "); num((int32_t)frei()); out("\n");
+    }
     zu(h);
     ok &= !rm("\\W\\VOLL");
     ok &= neu("\\W\\T3", "geht wieder") == 11 && !rm("\\W\\T3");
     nach = frei();
+    if (nach != vor) {
+        out("  vorher "); num((int32_t)vor); out(", nachher "); num((int32_t)nach); out(" KB\n");
+    }
     check("Laufwerk voll und wieder frei", ok && nach == vor);
     if (nach != vor) {
         out("    frei vorher "); num((int32_t)vor); out(", nachher ");
@@ -604,10 +682,13 @@ void _start(const char *args)
         absturz();
     laufend();
     for (; lw <= 'Z' && !nk2(NK_VOLINFO, lw, &v) && !(v.flags & NKV_CD); lw++) {
+        cp = v.fs[0] == 'H';
         namen();
         einfach();
         umbenennen();
         viele();
+        if (v.fs[0] != 'F')
+            baum();
         zufall(1500);
         faeden();
         tempo();

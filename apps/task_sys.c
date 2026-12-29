@@ -247,6 +247,12 @@ void main(void)
         puts("Aufruf: SYS [Quelle:] Ziel: [/A]\r\n");
         DosExit(1);
     }
+#ifdef FAPI32
+    if (!DosQFSInfo(dst, &fi) && fi.fsname[0] && fi.fsname[0] != 'F') {
+        puts("AT-DOS 7.x startet nur von FAT und FAT32.\r\n");
+        DosExit(1);
+    }
+#endif
     if (DosQFSInfo(dst, &fi) || (!same(fi.fsname, "FAT") && !same(fi.fsname, "FAT32") &&
                                  !(hp = same(fi.fsname, "HPFS")) &&
                                  !(ex = same(fi.fsname, "EXT")) &&

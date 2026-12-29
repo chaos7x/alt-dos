@@ -238,7 +238,8 @@ struct nk_dirent {          /* NK_READDIR; am Ende NK_E_NOTFOUND */
  * und fs = ""; Dateien gibt es dort nicht (NK_E_FORMAT), NKF_VOLUME geht. */
 struct nk_volinfo {
     uint32_t total_kb, free_kb;
-    char fs[8];             /* "FAT12", "FAT16", "FAT32", "ISO9660" */
+    char fs[8];             /* "FAT12", "FAT16", "FAT32", "ISO9660", "HPFS",
+                             * "EXT2" .. "EXT4", "EXFAT" */
     char label[36];         /* UTF-8, mit 0 am Ende */
     uint32_t serial;
     uint32_t flags;         /* NKV_* */
@@ -260,6 +261,7 @@ struct nk_volinfo {
 #define NKV_CD          64
 #define NKV_SERVED     128  /* ein Programm bedient es (NK_FS_ATTACH) */
 #define NKV_LOST       256  /* Schreibfehler, einzelne Daten gingen verloren */
+#define NKV_FSRO       512  /* dieses Dateisystem wird nur gelesen; formatieren geht */
 
 /* Einsprung eines Programms: _start(args, env, env_len), beides auf seinem
  * Stapel, args endet mit 0. env reicht der Kernel durch, ohne hineinzusehen.

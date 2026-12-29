@@ -852,7 +852,7 @@ static int32_t sys_volinfo(const uint32_t *a)
     if (r)
         return r;
     i.flags |= (v->failed ? NKV_FAILED : 0) | (v->lost ? NKV_LOST : 0) |
-               (v->dev->ro ? NKV_READONLY : 0) |
+               (v->ro ? NKV_FSRO : 0) | (v->dev->ro ? NKV_READONLY : 0) |
                (v->dev->kind == BK_FLOPPY ? NKV_FLOPPY :
                 v->dev->kind == BK_SERVED ? NKV_SERVED : v->dev->kind ? NKV_CD : 0);
     i.start_lo = (uint32_t)v->start;
