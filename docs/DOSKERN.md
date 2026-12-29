@@ -893,8 +893,9 @@ Umgesetzt, Abweichungen vom Plan in Klammern:
   Uhrzeit selbst ist die des Rechners, nicht die des Servers. Andere
   Nummern von 5F3Fh: Fehler 1. 5F44h nennt den Anmeldeserver jetzt im
   Feld `logon_server`; die nötige Größe wird genau gerechnet (vorher
-  bei Stufe 1/10 bis 16 Byte zu klein gemeldet). „Mailslot Support: No“
-  stimmt weiter: Mailslots gibt es in der Box nicht. Aufbau von 5F3Fh
+  bei Stufe 1/10 bis 16 Byte zu klein gemeldet). Mailslots gibt es
+  seit 6.9 (29.12.2026, 5F40h und 5F4Dh–5F52h, `docs/NETBIOS-BOX.md`
+  Abschnitt 14), MSD zeigt „Mailslot Support: Yes“. Aufbau von 5F3Fh
   mit einem eigenen Spurprogramm ermittelt (`tests/spur/`), nicht durch
   Zerlegen. Geprüft gegen Samba mit MSD 2.11 und `tests/netbios/
   srvtest.asm`: QEMU (Laufwerk verbunden und nur angemeldet

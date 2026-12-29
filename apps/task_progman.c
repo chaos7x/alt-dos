@@ -449,6 +449,7 @@ static void defaults(void)
     def_item(gi, "Zeichentabelle", "CHARMAP.EXE", "", 0);
     def_item(gi, "Terminal", "TERMINAL.EXE", "", 0);
     def_item(gi, "Kalender", "CALENDAR.EXE", "", 0);
+    def_item(gi, "Nachrichten", "POPUP.EXE", "", 0);
     def_item(gi, "Makrorecorder", "RECORDER.EXE", "", 0);
     def_item(gi, "Objekt-Manager\0", "PACKAGER.EXE", "", 0);
     /* wie Windows NT 3.51 (Wunsch des Nutzers, 25.12.2026; bis dahin lagen

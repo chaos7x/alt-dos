@@ -9,6 +9,7 @@
  */
 #include "os2dll.h"
 #define NBA_F(fn, a1, a2, a3) F((fn), (a1), (a2), (a3))
+#define NBA_NOMAIL                      /* Mailslots nur fuer FAPI       */
 #include "../include/nbapi.h"
 
 const char os2_mod[] = "NETAPI";

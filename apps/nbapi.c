@@ -41,3 +41,77 @@ unsigned NetBiosGetInfo(const char __far *srv, const char __far *dev,
 {
     return nba_getinfo(srv, dev, level, (unsigned char __far *)buf, cb, avail);
 }
+
+unsigned DosMakeMailslot(const char __far *name, unsigned msgsize,
+                         unsigned slotsize, unsigned short __far *ph)
+{
+    return nba_mmake(name, msgsize, slotsize, ph);
+}
+
+unsigned DosDeleteMailslot(unsigned h) { return nba_mdel(h); }
+
+unsigned DosMailslotInfo(unsigned h, unsigned short __far *msgsize,
+                         unsigned short __far *slotsize,
+                         unsigned short __far *next, unsigned short __far *prio,
+                         unsigned short __far *count)
+{
+    static unsigned short w[5];
+    unsigned r = nba_minfo(h, w);
+    if (r)
+        return r;
+    *msgsize = w[0];
+    *slotsize = w[1];
+    *next = w[2];
+    *prio = w[3];
+    *count = w[4];
+    return 0;
+}
+
+unsigned DosReadMailslot(unsigned h, char __far *buf, unsigned short __far *ret,
+                         unsigned short __far *next, unsigned short __far *prio,
+                         unsigned long ms)
+{
+    return nba_mread(h, NBM_READ, buf, ret, next, prio, ms);
+}
+
+unsigned DosPeekMailslot(unsigned h, char __far *buf, unsigned short __far *ret,
+                         unsigned short __far *next, unsigned short __far *prio)
+{
+    return nba_mread(h, NBM_PEEK, buf, ret, next, prio, 0);
+}
+
+unsigned DosWriteMailslot(const char __far *name, const char __far *msg,
+                          unsigned len, unsigned prio, unsigned cls,
+                          unsigned long ms)
+{
+    (void)ms;                           /* wartet nie                     */
+    return nba_mwrite(name, msg, len, prio, cls);
+}
+
+unsigned NetMessageBufferSend(const char __far *srv, const char __far *to,
+                              const char __far *text, unsigned len)
+{
+    if (srv && *srv)
+        return NBA_ERR_INVALID_PARAM;   /* nur von diesem Rechner aus     */
+    return nba_msend(to, text, len);
+}
+
+unsigned NetMessageNameAdd(const char __far *srv, const char __far *name, int fwd)
+{
+    if ((srv && *srv) || fwd)
+        return NBA_ERR_INVALID_PARAM;
+    return nba_malias(name, 1);
+}
+
+unsigned NetMessageNameDel(const char __far *srv, const char __far *name, int fwd)
+{
+    if ((srv && *srv) || fwd)
+        return NBA_ERR_INVALID_PARAM;
+    return nba_malias(name, 0);
+}
+
+unsigned NbMessageNames(char __far *buf, unsigned len, unsigned short __far *n,
+                        unsigned short __far *on)
+{
+    return nba_mnames(buf, len, n, on);
+}

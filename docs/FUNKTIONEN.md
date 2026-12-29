@@ -2892,7 +2892,13 @@ Enum/GetInfo; `apps/nbapi.c` bzw. NETAPI.DLL, ohne Warten mit Semaphore in
 NCB_POST; Prüfprogramme `NBFTEST.EXE`, `NBOS2.EXE`). MSD 2.11 zeigt das Netz der Box als
 „LANMAN 3.00“ (21h 5F44h NetWkstaGetInfo im Box-Kern ATDOSCM),
 seit 24.12.2026 auch „Server Connection: Established“, solange der Server antwortet (5F4Ch
-NetServerEnum, 5F3Fh NetRemoteTOD, `docs/DOSKERN.md`). Unbekannte Box-Interrupts gehen seit
+NetServerEnum, 5F3Fh NetRemoteTOD, `docs/DOSKERN.md`) und seit 6.9 „Mailslot
+Support: Yes“. Kurznachrichten (6.9, 29.12.2026, `docs/NETBIOS-BOX.md`
+Abschnitt 14): `NET SEND Name Text`, `NET NAME`, `POPUP.EXE` (Fenster
+„Nachrichten“, ohne Oberfläche im Textmodus), verständigt sich mit WinPopup
+von Windows für Workgroups; Mailslots für FAPI-Programme
+(`DosMakeMailslot` …, `apps/nbapi.h`) und in der Box (21h 5F4Dh–5F52h).
+Unbekannte Box-Interrupts gehen seit
 21.12.2026 an ein Modul, das den Vektor angemeldet hat (`v86.c` `svc`).
 
 Treiber mit Interrupt: Während ein Task in einem Treiber auf das Gerät
@@ -3147,9 +3153,9 @@ maßgeblich sind die Listen in build.sh):
 | 1 `atdos-fd.img` | startfähig, zugleich Notfalldiskette: System, Grundwerkzeuge, SETUP, Treiber für Platten, Ton, Box und gängige Netzkarten, ISO 9660, HPFS und ext |
 | 2 `atdos-fd2.img` | DOS-Box (`\DOS\MDOS`), Zeichensätze, Packprogramme, GNU-Textwerkzeuge, SSH/SFTP, LOOP/PACKDISK, `\DEMO` |
 | 3 `atdos-fd3.img` | GUI.EXE, Druckmodule (`.PDR`), FREEDOS.IMG und COMMAND.COM 4.0 |
-| 4 `atdos-fd4.img` | Schriften der Oberfläche, WINHELP, TASKMGR, weitere Werkzeuge (REG, SED …), weitere Netzkarten, VirtIO-Dienste, MGA |
+| 4 `atdos-fd4.img` | Schriften der Oberfläche, WINHELP, TASKMGR, weitere Werkzeuge (REG, SED …), weitere Netzkarten, VirtIO-Dienste, MGA; seit 6.9 POPUP und MIXER |
 | 5 `atdos-fd5.img` | TCPIP und Netzprogramme, USB, exFAT, W32/CIRRUS/S3VIRGE/MACH64, EMU387, PCMCIA, ECC, VNE2000, NetBIOS, OS/2-DLLs, GW-BASIC, NOTEPAD (seit 22.12.2026), übrige GUI-Programme samt Multimedia und Zubehör |
-| 6 `atdos-fd6.img` | seit 23.12.2026 (Platz für die englischen Texte): PROGMAN, BACKUP/RESTORE, Domänenanmeldung (DOMJOIN, LOGON, GPUPDATE, KINIT), CURL, DIG, WHOIS, COREFONT, Systemklänge; seit 6.8 WIN16.DLL |
+| 6 `atdos-fd6.img` | seit 23.12.2026 (Platz für die englischen Texte): PROGMAN, BACKUP/RESTORE, Domänenanmeldung (DOMJOIN, LOGON, GPUPDATE, KINIT), CURL, DIG, COREFONT, Systemklänge, seit 6.9 SNTP und UPTIME (WHOIS und NC auf Diskette 1); seit 6.8 WIN16.DLL |
 | 7 `atdos-fd7.img` | seit 26.12.2026 (6.8, die anderen waren voll): Zubehör der Oberfläche – WRITE, RECORDER, CALENDAR, TERMINAL, CHARMAP, SOL, CLIPBRD, PACKAGER, CTLMIDI, CTLAWE, die Hilfe ATDOSDE.HLP/ATDOSEN.HLP; dazu DISKMAN und DEVMGR |
 
 Alle tragen im Stamm `SETUP.ID` (Nummer, belegte KB je Diskette –

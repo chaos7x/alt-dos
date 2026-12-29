@@ -234,4 +234,127 @@ static unsigned nba_getinfo(const char __far *srv, const char __far *dev, unsign
     return r;
 }
 
+#ifndef NBA_NOMAIL
+/* ---- Mailslots und Kurznachrichten (6.9, include/nbmail.h) ------------- */
+static unsigned char nba_mn[64];        /* NCB der Mailslot-Aufrufe (nur
+                                           mit Warten; je Prozess einer)  */
+static unsigned nba_w(unsigned o) { return *(unsigned short *)(nba_mn + o); }
+static void nba_pw(unsigned o, unsigned v) { *(unsigned short *)(nba_mn + o) = v; }
+
+static unsigned char __far *nba_mprep(unsigned char __far *n, unsigned sub)
+{
+    unsigned k;
+    for (k = 0; k < 64; k++)
+        n[k] = 0;
+    n[0] = NBM_CMD;
+    n[3] = (unsigned char)sub;
+    *(unsigned long __far *)(n + NBM_SIG) = NBM_MAGIC;
+    return n;
+}
+static void nba_mbuf(const void __far *b, unsigned len, const char __far *name)
+{
+    unsigned k = 0;
+    *(unsigned long *)(nba_mn + NBWC_BUF) = (unsigned long)b;
+    nba_pw(NBWC_LEN, len);
+    if (name)
+        while (name[k])
+            k++;
+    nba_pw(NBWC_CALL, k);
+    *(unsigned long *)(nba_mn + NBWC_CALL + 2) = (unsigned long)name;
+}
+/* abschicken und warten -> Fehlernummer (NBME_*) */
+static unsigned nba_mgo(void)
+{
+    unsigned r = nba_submit(0, 0, nba_mn);
+    if (r)
+        return r;
+    if (nba_mn[NBWC_RET])               /* Dienst ohne Mailslots, voll    */
+        return nba_mn[NBWC_RET] == 0x03 ? NBA_NERR_NETNOTSTARTED : NBME_MEMORY;
+    return nba_w(NBM_ERR);
+}
+
+static unsigned nba_mmake(const char __far *name, unsigned msg, unsigned size,
+                          unsigned short __far *ph)
+{
+    unsigned r;
+    nba_mprep(nba_mn, NBM_MAKE);
+    nba_mbuf(0, 0, name);
+    nba_pw(NBM_P1, msg);
+    nba_pw(NBM_P2, size);
+    if ((r = nba_mgo()) == 0)
+        *ph = nba_w(NBM_P0);
+    return r;
+}
+static unsigned nba_mdel(unsigned h)
+{
+    nba_mprep(nba_mn, NBM_DELETE);
+    nba_pw(NBM_P0, h);
+    return nba_mgo();
+}
+/* w[0..4]: groesste Nachricht, Groesse, naechste, ihr Vorrang, Anzahl;
+   die naechste ist 0 statt FFFFh, wenn keine da ist (wie OS/2) */
+static unsigned nba_minfo(unsigned h, unsigned short *w)
+{
+    unsigned r, i;
+    nba_mprep(nba_mn, NBM_INFO);
+    nba_pw(NBM_P0, h);
+    if ((r = nba_mgo()) == 0)
+        for (i = 0; i < 5; i++)
+            w[i] = nba_w(NBM_P0 + 2 * i);
+    return r;
+}
+static unsigned nba_mread(unsigned h, unsigned sub, void __far *buf,
+                          unsigned short __far *ret, unsigned short __far *next,
+                          unsigned short __far *prio, unsigned long ms)
+{
+    static unsigned short w[5];
+    unsigned r = nba_minfo(h, w);
+    if (r)
+        return r;
+    nba_mprep(nba_mn, sub);
+    nba_mbuf(buf, w[0], 0);
+    nba_pw(NBM_P0, h);
+    *(unsigned long *)(nba_mn + NBM_P4) = ms;
+    r = nba_mgo();
+    *ret = r ? 0 : nba_w(NBM_P0);
+    *next = r ? 0xFFFF : nba_w(NBM_P1);
+    *prio = r ? 0 : nba_w(NBM_P2);
+    return r;
+}
+static unsigned nba_mwrite(const char __far *name, const void __far *buf,
+                           unsigned len, unsigned prio, unsigned cls)
+{
+    nba_mprep(nba_mn, NBM_WRITE);
+    nba_mbuf(buf, len, name);
+    nba_pw(NBM_P2, cls);
+    nba_pw(NBM_P3, prio);
+    return nba_mgo();
+}
+static unsigned nba_msend(const char __far *to, const void __far *buf, unsigned len)
+{
+    nba_mprep(nba_mn, NBM_SEND);
+    nba_mbuf(buf, len, to);
+    return nba_mgo();
+}
+static unsigned nba_mnames(void __far *buf, unsigned len, unsigned short __far *n,
+                           unsigned short __far *on)
+{
+    unsigned r;
+    nba_mprep(nba_mn, NBM_NAMES);
+    nba_mbuf(buf, len, 0);
+    if ((r = nba_mgo()) == 0) {
+        *n = nba_w(NBM_P0);
+        *on = nba_w(NBM_P1);
+    }
+    return r;
+}
+static unsigned nba_malias(const char __far *name, int add)
+{
+    nba_mprep(nba_mn, NBM_ALIAS);
+    nba_mbuf(0, 0, name);
+    nba_pw(NBM_P1, add ? 1 : 0);
+    return nba_mgo();
+}
+#endif /* NBA_NOMAIL */
+
 #endif

@@ -2,7 +2,7 @@
 # NetBIOS in der DOS-Box (Teil 2, „N2“)
 
 Stand: 21.12.2026, Weg A freigegeben (Nutzer, 21.12.2026); Stufen
-N2a–N2e umgesetzt (ab Abschnitt 8), auch `NetBios*` für FAPI- und
+N2a–N2e umgesetzt (ab Abschnitt 8), Mailslots und Nachrichten seit 6.9 (Abschnitt 14), auch `NetBios*` für FAPI- und
 OS/2-Programme samt `NETAPI.DLL`; auf `main`, nicht im Zweig `6.6`. Anlass: MSD zeigt in der Box
 „NetBIOS Present: No“ (Meldung des Nutzers, 86Box, ATDOSCM). Wunsch
 des Nutzers: „man sucht die maximale Kompatibilität“ – NetBIOS soll in
@@ -475,3 +475,77 @@ FAPI- und OS/2-Programme denselben Dienst.
   NBOS2 und NBFTEST (DETACH) neben NBW16 in der GUI: alle drei 0 Fehler.
   86Box n386 (386DX/40, 4 MB, NE2000, SLiRP): dieselbe gleichzeitige
   Folge, alle drei 0 Fehler.
+
+## 14. Mailslots und Nachrichten: NET SEND, NET NAME, POPUP (6.9, 29.12.2026)
+
+Freigabe des Nutzers per Karte (29.12.2026: „Ja, in die 6.9“). AT-DOS
+tauscht kurze Nachrichten mit WinPopup von Windows für Workgroups, NET
+SEND von Windows NT und anderen AT-DOS-Rechnern. Eigener Entwurf nach dem
+Verhalten im Netz (Mitschnitt zweier WfW-3.11-VMs mit dem Original), kein
+Code von Microsoft; WINPOPUP.EXE wurde nicht zerlegt.
+
+**Was über die Leitung geht**
+
+- An einen Benutzer oder Rechner: NetBIOS-Sitzung (TCP 139) vom eigenen
+  Namen <03> an NAME<03>. Bis 128 Zeichen ein Block (SMB D0h: `04 Von 0
+  04 An 0 01 Länge Text`), länger in Teilen (D5h Anfang, D7h Text, D6h
+  Ende). Das Original antwortet auf D0h/D6h mit Fehlerklasse 0, aber
+  Fehlernummer 54h, obwohl es annimmt: es zählt nur die Klasse.
+- An die Arbeitsgruppe: Mailslot-Datagramm (UDP 138, SMB TRANSACTION, 3
+  Setup-Worte 1/Vorrang/Klasse) an GRUPPE<00>, `\MAILSLOT\MESSNGR`,
+  Inhalt `Von 0 An 0 Text 0`. WfW schickt es je Protokoll einmal; der
+  Dienst lässt gleiche Nachrichten binnen 5 s weg. Ob jemand sie bekommen
+  hat, erfährt der Absender nicht. Höchstens 512 Byte samt SMB-Kopf.
+- Zeilen trennt CR LF, der LAN Manager nimmt 14h; POPUP versteht beides.
+  Texte sind in der OEM-Codepage.
+
+**Dienst** (`apps/nbmsg.h`, Teil von NETBIOS.EXE): meldet RECHNER<03> und
+ARBEITSGRUPPE<00> an, nimmt Sitzungen und Datagramme an und verteilt sie
+auf Mailslots (13 im System, 40 Nachrichten, 28 KB in einem eigenen
+Segment, erst bei Bedarf belegt). Die Arbeitsgruppe steht in
+`/GROUP:Name`, sonst in `SET WORKGROUP=`, sonst `USERDOMAIN` (Anmeldung
+an der Domäne), sonst WORKGROUP. `/NOMSG` schaltet den Empfang ab. LOGON
+meldet den Benutzernamen zusätzlich an, NET NAME weitere.
+
+**Ein Befehl für alle** (`include/nbmail.h`): NCB-Befehl 5Ah mit der
+Kennung „ATMS“; bei IBM gibt es ihn nicht, ohne Kennung antwortet der
+Dienst wie bisher mit 03h. So brauchen Kernel und `VNETBIOS.SYS` nichts
+Neues, und DOS-Box, FAPI- und Win16-Seite nehmen denselben Weg.
+
+- FAPI (`apps/nbapi.h`, Namen und Reihenfolge wie LAN Manager/OS/2):
+  `DosMakeMailslot`, `DosDeleteMailslot`, `DosMailslotInfo`,
+  `DosReadMailslot`, `DosPeekMailslot`, `DosWriteMailslot`,
+  `NetMessageBufferSend`, `NetMessageNameAdd`, `NetMessageNameDel`, dazu
+  `NbMessageNames`. NETAPI.DLL hat sie noch nicht.
+- DOS-Box (`atdoscm/dosint.c`, `mail_fn`): 21h 5F40h
+  NetMessageBufferSend, 5F4Dh–5F52h Mailslots, Register nach Ralf Browns
+  Interruptliste; NetWkstaGetInfo meldet Mailslots, MSD 2.11 zeigt
+  „Mailslot Support: Yes“. Lesen mit Frist wartet in Stücken von 0,5 s.
+  Nur im eigenen Box-Kern ATDOSCM, nicht in FREEDOS.IMG.
+- `NET SEND {Name | * | /DOMAIN[:Name]} Text`, `NET NAME [Name [/ADD |
+  /DELETE]]`, Fehler mit den Nummern des LAN Manager (2273 Name nicht
+  gefunden, 2282 Empfänger nimmt nichts an …).
+
+**POPUP.EXE** (`apps/task_popup.c`, Diskette 4): Liste, ganzer Text,
+Antworten, neue Nachricht, Löschen; Klang und „Fenster nach vorn“
+abschaltbar (Registry `HKCU\Software\AT-DOS\Popup`). Fragt den Mailslot
+einmal je Sekunde. Läuft es nicht, hebt der Dienst Nachrichten auf und
+startet `POPUP /AUTO`: mit Oberfläche als Fenster, das nach der letzten
+gelöschten Nachricht von selbst geht, sonst als eigene Textsitzung vorn.
+Steht eine DOS-Box in Grafik vorn (Spiel), wartet die Textsitzung und
+piepst nur. Nachrichten werden nicht gespeichert.
+
+**Sicherheit**: wie beim Vorbild ist der Absender nicht geprüft und nichts
+verschlüsselt. Wer das nicht will, nimmt `/NOMSG`.
+
+**Grenzen**: Rechner in anderen Netzen nur über WINS oder LMHOSTS;
+Arbeitsgruppen nur im eigenen Teilnetz (Rundruf). Windows ab Vista nimmt
+solche Nachrichten nicht mehr an. Win16- und OS/2-Programme haben noch
+keine eigenen Mailslot-Aufrufe.
+
+**Prüfung** (29.12.2026): `tests/netbios/nachr.py` (Gegenstelle auf
+Linux: senden, Gruppe, Mailslot, horchen), `tests/netbios/mailtest.asm`
+(DOS-Box, 14 Schritte). QEMU gegen WfW 3.11 mit dem Original-WinPopup
+über TCP/IP: einzeln, an den Rechnernamen und an die Arbeitsgruppe, in
+beide Richtungen; Antworten aus POPUP; Textsitzung; Spiel in 13h bleibt
+ungestört; MAILTEST ohne Fehler, MSD „Yes“. 86Box (386DX/40, 4 MB, NE2000, 29.12.2026): `NET SEND` an Benutzer und Rechner unter WfW 3.11, Empfang im Textmodus und als Fenster der Oberfläche, `MAILTEST` ohne Fehler.

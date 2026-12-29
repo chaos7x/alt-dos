@@ -29,6 +29,9 @@
  *   NET TIME [\\Rechner | /DOMAIN[:Name]] [/SET [/Y]]
  *                             Uhrzeit eines SMB-Servers (aus der SMB2-
  *                             Aushandlung, ohne Anmeldung), Zeitzone aus TZ
+ *   NET SEND Name|*|/DOMAIN[:Name] Text   Kurznachricht (WinPopup, 6.9)
+ *   NET NAME [Name [/ADD|/DELETE]]        Namen, die Nachrichten bekommen
+ *                             (beides ueber NETBIOS.EXE, apps/nbapi.c)
  *   NET VIEW \\Rechner [/ALL]  Freigaben (SMBCLI --view, srvsvc ueber RPC)
  *   NET USER/GROUP/ACCOUNTS ... /DOMAIN   Domaene lesen (NET1.EXE, LDAP)
  * ERRORLEVEL: 0 ok, 1 Fehler, 2 Aufruf.
@@ -41,6 +44,8 @@
 #include "net.h"
 #define CTRY_NO_DPAT
 #include "country.h"
+#include "nbapi.h"
+#include "../include/nbmail.h"
 
 static char args[FAPI_ARGLEN], cl[FAPI_ARGLEN + FAPI_PATHLEN], pwf[FAPI_PATHLEN];
 static char unc[128], user[64], dom[64], pass[64], msg[100], w[128];
@@ -729,6 +734,8 @@ static const char *const hlp[] = {
     "GROUP", "NET GROUP [Gruppe] /DOMAIN\r\n\r\nListet die Gruppen der Dom\x84ne bzw. die Mitglieder einer Gruppe (LDAP).\r\n",
     "HELP", "NET HELP [Befehl]\r\nNET Befehl /?\r\n\r\nZeigt die Hilfe zu einem NET-Befehl.\r\n",
     "HELPMSG", "NET HELPMSG Nummer\r\n\r\nErkl\x84rt eine Windows- bzw. LAN-Manager-Fehlernummer (z. B. 53, 86, 2250).\r\n",
+    "NAME", "NET NAME [Name [/ADD | /DELETE]]\r\n\r\nZeigt die Namen, unter denen dieser Rechner Nachrichten (NET SEND)\r\nbekommt, meldet einen weiteren an oder ab.\r\n",
+    "SEND", "NET SEND {Name | * | /DOMAIN[:Name]} Nachricht\r\n\r\nSendet eine Kurznachricht an einen Benutzer oder Rechner, mit * oder\r\n/DOMAIN an die ganze Arbeitsgruppe. Empf\x84nger: AT-DOS (POPUP.EXE),\r\nWinPopup von Windows f\x81r Workgroups, Nachrichtendienst von Windows NT.\r\n",
     "STATISTICS", "NET STATISTICS [WORKSTATION]\r\n\r\nZeigt die Z\x84hler der Netzkarten und die verbundenen Netzlaufwerke.\r\n",
     "TIME", "NET TIME [\\\\Rechner | /DOMAIN[:Name]] [/SET [/Y]]\r\n\r\nZeigt die Uhrzeit eines SMB-Servers (ohne Anmeldung) und stellt mit\r\n/SET die eigene Uhr danach. Ohne Rechner: der Anmeldeserver (LOGON).\r\nZeitzone aus TZ wie bei SNTP.\r\n",
     "USE", "NET USE [X: [\\\\Rechner\\Freigabe [Kennwort|*] [/USER:[Dom\x84ne\\]Name]] | X: /DELETE]\r\n        [/PERSISTENT:YES|NO] [/NOSIGN]\r\nNET USE /RESTORE\r\n\r\nVerbindet Netzlaufwerke (SMB 2/3) und zeigt sie an. /NOSIGN: nur SMB 2.x,\r\nsigniert nur, wenn der Server es verlangt (schneller auf dem 286).\r\nStatt X: auch LPT1 bis LPT3: Drucker auf eine Druckfreigabe umleiten\r\noder auf einen Netzwerkdrucker: tcp://Rechner (Port 9100),\r\nlpr://Rechner/Schlange, ipp://Rechner/ipp/print\r\n(Auftrag endet beim Schlie\xE1" "en, bei DOS-Programmen nach 15 s Ruhe).\r\n",
@@ -753,6 +760,8 @@ static void help(const char *c)
         "  NET CONFIG             Einstellungen der Arbeitsstation\r\n"
         "  NET GROUP /DOMAIN      Gruppen der Dom\x84ne\r\n"
         "  NET HELPMSG Nummer     Fehlernummer erkl\x84ren\r\n"
+        "  NET NAME               Namen f\x81r Nachrichten\r\n"
+        "  NET SEND               Nachricht an Benutzer oder Rechner\r\n"
         "  NET STATISTICS         Z\x84hler der Netzkarten\r\n"
         "  NET TIME               Uhrzeit eines Servers, Uhr stellen\r\n"
         "  NET USE                Netzlaufwerke\r\n"
@@ -781,10 +790,21 @@ static const struct { unsigned n; const char *t; } msgs[] = {
     { 1330, "Das Kennwort ist abgelaufen." },
     { 1331, "Das Konto ist deaktiviert." },
     { 1909, "Das Konto ist gesperrt." },
+    { 121, "Das Zeitlimit wurde erreicht." },
     { 2102, "Der Arbeitsstationsdienst ist nicht gestartet." },
+    { 2123, "Der Puffer ist zu klein bzw. die Nachricht zu lang." },
+    { 2136, "Allgemeiner Netzwerkfehler." },
     { 2221, "Der Benutzername wurde nicht gefunden." },
     { 2220, "Der Gruppenname wurde nicht gefunden." },
     { 2250, "Die Netzwerkverbindung wurde nicht gefunden." },
+    { 2273, "Der Nachrichtenname wurde im Netzwerk nicht gefunden." },
+    { 2276, "Der Nachrichtenname ist schon angemeldet." },
+    { 2277, "Es sind schon zu viele Nachrichtennamen angemeldet." },
+    { 2278, "Der Rechnername l\x84" "\xE1t sich nicht abmelden." },
+    { 2282, "Der Empf\x84nger nimmt keine Nachrichten an." },
+    { 2283, "Den Nachrichtennamen benutzt schon ein anderer Rechner." },
+    { 2284, "Der Nachrichtendienst startet noch oder ist aus (NETBIOS.EXE)." },
+    { 2285, "Der Nachrichtenname ist hier nicht angemeldet." },
     { 2310, "Die Freigabe ist nicht vorhanden." },
     { 2404, "Das Ger\x84t wird von einem aktiven Prozess verwendet und kann nicht getrennt werden." },
     { 0, 0 }
@@ -1212,6 +1232,105 @@ static void view(char *a)
     DosExit(run_sub("SMBCLI.EXE", vt));
 }
 
+/* ---- NET SEND, NET NAME (6.9) ------------------------------------------- */
+static void nerr(unsigned n)
+{
+    unsigned i;
+    if (n == NBME_NETDOWN)
+        n = NBME_NOMSG;
+    for (i = 0; msgs[i].t && msgs[i].n != n; i++)
+        ;
+    out("Fehler ");
+    put_num(n, 0, 0);
+    out(msgs[i].t ? ": " : ".");
+    if (msgs[i].t)
+        out(msgs[i].t);
+    out("\r\n");
+    DosExit(1);
+}
+
+static void net_send(char *a)
+{
+    char to[24], *t;
+    unsigned n, r;
+    t = skip(word(a, to, sizeof(to) - 2));
+    if (!to[0] || !*t) {
+        help("SEND");
+    }
+    if (to[0] == '/') {
+        if (up(to[1]) != 'D' && up(to[1]) != 'U')
+            help("SEND");
+        for (n = 0; to[n] && to[n] != ':'; n++)
+            ;
+        scopy(w, to[n] ? to + n + 1 : "", 16);  /* /DOMAIN:Name -> Name*  */
+        scopy(to, w, sizeof(to));
+        scat(to, "*", sizeof(to));
+    }
+    n = slen(t);
+    while (n && (t[n - 1] == ' ' || t[n - 1] == '\r' || t[n - 1] == '\n'))
+        n--;
+    if (n > 1 && t[0] == '"' && t[n - 1] == '"') {
+        t++;
+        n -= 2;
+    }
+    if (!n)
+        help("SEND");
+    r = NetMessageBufferSend(0, to, t, n);
+    if (r)
+        nerr(r);
+    n = slen(to);
+    if (to[n - 1] == '*') {
+        to[n - 1] = 0;
+        out("Die Nachricht ging an die Arbeitsgruppe");
+        if (to[0])
+            out(" ");
+    } else
+        out("Die Nachricht wurde zugestellt an ");
+    for (n = 0; to[n]; n++)
+        to[n] = (char)up(to[n]);
+    out(to);
+    out(".\r\n");
+}
+
+static void net_name(char *a)
+{
+    static char nb[8 * 16];
+    char n[24], o[12];
+    unsigned short c, on;
+    unsigned i, k, r;
+    r = 0;
+    a = skip(word(a, n, sizeof(n)));
+    word(a, o, sizeof(o));
+    if (n[0]) {
+        if (o[0] && (o[0] != '/' || (up(o[1]) != 'A' && up(o[1]) != 'D')))
+            help("NAME");
+        if (up(o[1]) == 'D' && o[0])
+            r = NetMessageNameDel(0, n, 0);
+        else
+            r = NetMessageNameAdd(0, n, 0);
+        if (r)
+            nerr(r);
+        for (i = 0; n[i]; i++)
+            n[i] = (char)up(n[i]);
+        out(n);
+        out(up(o[1]) == 'D' && o[0] ? " wurde abgemeldet.\r\n" : " bekommt jetzt Nachrichten.\r\n");
+        return;
+    }
+    r = NbMessageNames(nb, sizeof(nb), &c, &on);
+    if (r || !on)
+        nerr(r ? r : NBME_NOMSG);
+    out("\r\nName             Art\r\n------------------------------\r\n");
+    for (i = 0; i < c; i++) {
+        for (k = 0; k < 15; k++)
+            n[k] = nb[16 * i + k];
+        n[15] = n[16] = ' ';
+        n[17] = 0;
+        out(n);
+        k = nb[16 * i + 15];
+        out(k == 0 ? "Rechner\r\n" : k == 1 ? "Benutzer\r\n" : "Arbeitsgruppe\r\n");
+    }
+}
+
 void main(void)
 {
     char *a, *r;
@@ -1243,6 +1362,10 @@ void main(void)
         statistics(r);
     else if (same(w, "TIME"))
         ntime(r);
+    else if (same(w, "SEND"))
+        net_send(r);
+    else if (same(w, "NAME"))
+        net_name(r);
     else if (same(w, "VIEW"))
         view(r);
     else if (same(w, "USER") || same(w, "USERS") || same(w, "GROUP") || same(w, "ACCOUNTS"))

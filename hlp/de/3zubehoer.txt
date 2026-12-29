@@ -229,3 +229,25 @@ Telnet überträgt alles lesbar, auch das Kennwort. Nehmen Sie im Internet SSH.
 „Übertragung/Datei senden“ und „Datei empfangen“ arbeiten mit XMODEM und brauchen einen seriellen Anschluss. Starten Sie zuerst die Gegenseite. „Text senden“ und „Text empfangen“ übertragen ohne Prüfung und ohne Umwandlung: Umlaute stehen in der Datei so, wie die Gegenstelle sie schickt, bei SSH meist als UTF-8.
 
 Mit der Bildlaufleiste sehen Sie die letzten 250 Zeilen.
+
+@thema MESSAGES Nachrichten
+@stichwort Kurznachrichten; WinPopup; NET SEND; Nachricht senden; Arbeitsgruppe
+„Nachrichten“ zeigt kurze Mitteilungen von anderen Rechnern im Netz und verschickt welche. Die Gegenseite braucht AT-DOS oder WinPopup von Windows für Workgroups.
+
+Kommt eine Nachricht an, öffnet sich das Fenster von selbst. Oben steht die Liste, darunter der ganze Text.
+
+Strg+N :: neue Nachricht
+Strg+R, Doppelklick :: antworten
+Entf :: Nachricht löschen
+
+== Senden
+Tragen Sie bei „An“ den Namen des Rechners oder Benutzers ein. „Ganze Arbeitsgruppe“ erreicht alle Rechner, die gerade laufen. Ob sie die Nachricht bekommen haben, meldet das Netz dabei nicht.
+
+Ohne Oberfläche geht dasselbe mit NET SEND Name Text. NET NAME zeigt, unter welchen Namen dieser Rechner erreichbar ist.
+
+== Gut zu wissen
+Nachrichten werden nicht gespeichert. Beim Beenden gehen sie verloren.
+
+Unter „Optionen“ schalten Sie den Klang aus und legen fest, ob das Fenster bei einer neuen Nachricht nach vorn kommt.
+
+Der Absender ist nicht geprüft. Jeder im Netz kann sich einen beliebigen Namen geben. Schicken Sie keine Kennwörter.
