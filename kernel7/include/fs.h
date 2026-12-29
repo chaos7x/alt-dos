@@ -301,8 +301,9 @@ uint8_t *fs_sector_w(struct volume *v, struct metapos *m, uint32_t s, uint32_t n
 void fs_tail(struct vnode *vn, uint32_t idx, uint32_t n, uint32_t got, void *const *pg);
 /* Datum und Zeit wie in einem FAT-Eintrag -> Sekunden seit 1970 */
 uint32_t unix_time(uint32_t d, uint32_t t);
-/* Weltzeit -> Ortszeit, Sekunden seit 1970; summer_time: gilt da Sommerzeit? */
+/* Weltzeit <-> Ortszeit, Sekunden seit 1970; summer_time: gilt da Sommerzeit? */
 uint32_t local_time(uint32_t u);
+uint32_t utc_time(uint32_t l);
 int  summer_time(uint32_t u);
 
 uint16_t cp437_uni(uint8_t c);

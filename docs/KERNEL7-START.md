@@ -871,7 +871,7 @@ Linux, das größerer USB-Sticks und das von Windows:
 | ext2, ext3 (Linux) | ja | ja |
 | ext4 (Linux) | ja | noch nicht |
 | exFAT | ja | nein (Patente bis 2028, `docs/EXFAT-BOOT.md`) |
-| NTFS (Windows NT 3.1 bis 11) | ja | noch nicht |
+| NTFS (Windows NT 3.1 bis 11) | ja | ja |
 
 Erkannt wird am Inhalt, nicht am Typ der Partition. Alle liegen hinter derselben Schnittstelle
 (`struct fs_ops`, `include/fs.h`) und benutzen denselben Cache wie FAT. `SETUP` nennt hinter
@@ -930,9 +930,24 @@ jeder Platte Laufwerke und Dateisystem.
     bei OneDrive liegen, und von Windows 10/11 mit `COMPACT /EXE` gepackte Programme. Letztere
     wären sonst nur Nullen.
   - *Nicht sauber abgemeldet* (Absturz, Ruhezustand, „Schnellstart“): AT-DOS liest den Stand, der
-    auf der Platte steht; was nur im Journal steht, fehlt.
+    auf der Platte steht; was nur im Journal steht, fehlt. Geschrieben wird darauf nicht.
+- **NTFS schreiben** (`ntfsw.h`, seit 29.12.2026): anlegen, ändern, verlängern, kürzen, umbenennen,
+  verschieben und löschen, auch der Bezeichnung.
+  - *Stromausfall:* Alle Änderungen an der Verwaltung kommen erst gesammelt in den Platz von
+    `$LogFile`, dann ein Kopf mit Prüfsumme, dann an ihre Stelle. Beim nächsten Einhängen holt
+    AT-DOS sie nach oder lässt sie ganz weg; einen halben Stand gibt es nicht. Beim Sichern im Leerlauf
+    und beim Beenden wird der Platz geleert, Windows legt sein Protokoll dann neu an.
+  - *Nach einem Stromausfall mitten im Schreiben zuerst AT-DOS starten:* Bis dahin öffnet NT 3.51
+    das Laufwerk nicht („beschädigt und nicht lesbar“, auch nach `CHKDSK /F`). Es geht nichts verloren.
+  - *Rechte:* Neues erbt sie vom Verzeichnis wie unter Windows.
+  - *Gepackte Dateien* werden beim Schreiben ab der geänderten Stelle ungepackt und brauchen dann mehr
+    Platz. Neues packt AT-DOS nicht, auch nicht in gepackten Verzeichnissen.
+  - *Kurze Namen (8.3)* legt AT-DOS für lange Namen nicht an. Alte 16-Bit-Programme unter Windows
+    sehen solche Dateien nicht, alles andere schon.
+  - *Nicht geschrieben* werden verschlüsselte Dateien und die eigenen Dateien von NTFS. 24 Cluster
+    bleiben für die Verwaltung frei. `CHKDSK` und `FORMAT` gibt es nur unter Windows.
 
-**Kosten:** HPFS 16 KB, ext 20 KB, exFAT 4 KB, NTFS 12 KB Code, jeweils nur mit so einem Laufwerk; dauerhaft
+**Kosten:** HPFS 16 KB, ext 20 KB, exFAT 4 KB, NTFS 45 KB Code (davon 33 KB zum Schreiben), jeweils nur mit so einem Laufwerk; dauerhaft
 0,7 KB für die Erkennung und 4 Byte je offene Datei. Beim Schreiben eine Seite je Laufwerk für
 den Puffer (HPFS) bzw. das Journal (ext3). Der gepackte
 Kernel wächst um 0,3 KB. `CHKDSK.EXE` hat jetzt 53 KB (vorher nur FAT), `AUTOCHK.EXE` 49 KB,
@@ -945,6 +960,10 @@ NTFS braucht je Laufwerk 11 KB für den gerade gelesenen Satz, den Verzeichnisbl
 `$MFT`; Gepacktes entpackt es ohne weiteren Speicher direkt in die Seiten des Caches. Der gepackte
 Kernel wächst um 7 KB. 86Box, 486DX/33: 3 MB lesen oder 1 MB Gepacktes entpacken je höchstens 2 s,
 550 Dateien mit 26 MB auf FAT kopieren 40 s; P3B-F 6 s.
+Schreiben kostet dazu zwei Seiten (8 KB) je Laufwerk, nur solange geschrieben wird, und den gepackten
+Kernel weitere 20 KB. Auf dem 486DX/33 in 86Box dauert `\DOS` (96 Dateien) von FAT auf NTFS und eine
+Datei mit 3 MB je rund 2 s, auf dem P3B-F unter 1 s bzw. 2 s. In QEMU kostet eine kleine Datei 0,45 ms
+(ext3 0,09 ms), weil Verzeichnis, Satz und Belegung einzeln geprüft und eingetragen werden.
 
 **Grenzen:** `CONVERT` gibt es in der 7.x noch nicht. Dateien ab 4 GB stehen im Verzeichnis, lassen sich aber
 nicht öffnen. Erweiterte Attribute (EA) und Zugriffsrechte bleiben erhalten, sind aber nicht
@@ -1153,7 +1172,7 @@ her.
 
 **Grenzen:** Keine USB-Diskettenlaufwerke,
 kein UAS (solche Platten können fast alle auch das alte Protokoll), nur 512 Byte
-je Sektor, Sticks mit exFAT und NTFS nur lesend. Low- und Full-Speed-Geräte
+je Sektor, Sticks mit exFAT nur lesend. Low- und Full-Speed-Geräte
 hinter einem USB-2.0-Hub am EHCI und SuperSpeed-Hubs sind nach Spezifikation
 gebaut, aber ungeprüft: weder QEMU noch 86Box hat solche Hubs. Ebenso
 ungeprüft ist echte Hardware.
@@ -2506,13 +2525,25 @@ NTFS (29.12.2026): `kernel7/ntfstest.py` legt mit ntfs-3g sechs Laufwerke an (Cl
 Verknüpfungen, bis 11.000 Dateien) und vergleicht jede Datei, gelesen mit dem Code des Kernels auf
 dem Baurechner; danach über 300 zufällig beschädigte ohne Zugriff daneben. `fsread.py ntfs` und
 `ntfs512` machen dasselbe mit XCOPY im laufenden System. 86Box: 486DX/33 mit AHA-1542 und P3B-F mit
-BT-958, alle Kopien bytegleich. Nicht geprüft: Laufwerke, die Windows selbst angelegt hat.
+BT-958, alle Kopien bytegleich.
 Ganze `test.sh` am Stand mit main bis dc277446: 181 von 181 (QEMU).
+NTFS schreiben (29.12.2026): `kernel7/ntfsw.py` ändert Laufwerke zufällig und vergleicht danach jede
+Datei; `tools/ntfsck.py` prüft den ganzen Aufbau, ntfs-3g liest gegen. Mit `-k` fällt mitten darin
+der Strom aus, auch beim Nachholen. Rund 700 Läufe und 1300 Ausfälle über alle Clustergrößen, volle
+und zerstückelte Laufwerke, dazu 500 beschädigte: alle gut. `fstest.py` macht dasselbe im laufenden
+System (QEMU: 486 mit 4 MB, AHCI, VirtIO). Gegenprobe mit **Windows NT 3.51** in 86Box: Laufwerke, die
+NT angelegt hat (Cluster zu 512 Byte, 2 und 4 KB, teils gepackt), liest AT-DOS bytegleich; von
+4300 Dateien, die AT-DOS darauf geschrieben hat, las NT jede bytegleich, schrieb selbst weiter, und
+`CHKDSK` war zufrieden. Dabei gefunden: Ein langer Name ohne 8.3-Namen muss als POSIX-Name
+gekennzeichnet sein, sonst hält NT die Datei für beschädigt; Verzeichnisblöcke unter 4 KB; Schreiben
+in gepackte Dateien. 86Box mit AT-DOS: 486DX/33 mit AHA-1542 und P3B-F mit BT-958, kopieren, umbenennen,
+löschen, mittendrin ausschalten; danach alles gleich und fehlerfrei. Nicht geprüft: Windows ab 2000,
+echte Hardware.
 
 ## Nächste Schritte (Vorschlag)
 
 1. Weitere Programme der Oberfläche der 6.x. Drucker an
    USB (`USBPRINT`) und im Netz (Port 9100, LPR) nach der 6.9.
-2. NTFS schreiben, CHKDSK, FORMAT und Start; ext4 schreiben; CONVERT zwischen FAT, HPFS und ext.
+2. NTFS: CHKDSK, FORMAT und Start; ext4 schreiben; CONVERT zwischen FAT, HPFS und ext.
 3. Weitere Grafikkarten (erst nach Rücksprache); Sektoren zu 4 KB.
 4. CFDISK, für Platten, die andere Systeme mit GPT angelegt haben.

@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later
- * AT-DOS 7.x - NTFS lesen (Windows NT 3.1 bis 11)
+ * AT-DOS 7.x - NTFS (Windows NT 3.1 bis 11): lesen, Schreiben in ntfsw.h
  *
  * Eigener Code; Aufbau nachgelesen in ntfs-3g (GPLv2+) und Microsofts Doku.
  *
@@ -17,13 +17,16 @@
 #include "nkapi.h"
 
 enum { A_STD = 0x10, A_LIST = 0x20, A_NAME = 0x30, A_VOLNAME = 0x60, A_DATA = 0x80,
-       A_ROOT = 0x90, A_ALLOC = 0xA0, A_BITMAP = 0xB0, A_REPARSE = 0xC0 };
-enum { R_MFT = 0, R_VOLUME = 3, R_ROOT = 5, R_BITMAP = 6, R_UPCASE = 10, R_USER = 24 };
+       A_ROOT = 0x90, A_ALLOC = 0xA0, A_BITMAP = 0xB0, A_REPARSE = 0xC0,
+       A_OBJID = 0x40, A_SECURE = 0x50, A_VOLINFO = 0x70 };
+enum { R_MFT = 0, R_MIRROR = 1, R_LOG = 2, R_VOLUME = 3, R_ROOT = 5, R_BITMAP = 6, R_UPCASE = 10, R_EXTEND = 11, R_USER = 24 };
 #define NONE   0xFFFFFFFFUL
 /* fsnode.start; extra = gueltige Laenge, dahinter Nullen */
 #define N_DENY 1                        /* ab 4 GB, verschluesselt u. ae. */
 #define N_RES  2                        /* Inhalt steht im Satz */
 #define N_COMP 4                        /* gepackt, << 8: Cluster je Einheit (2er-Log.) */
+#define N_HOLE 8                        /* hat vielleicht Luecken */
+#define LINK 0x80000000UL               /* fsnode.id: Verknuepfung ins Leere */
 #define FA_REPARSE 0x400
 #define CHUNK  128                      /* Stuecke von $MFT je kmalloc */
 #define NCHUNK 64
@@ -37,24 +40,64 @@ struct cur {                            /* ein Stueck eines Attributs */
     uint32_t in, off, end;              /* wie es weitergeht: Satz, Stelle */
 };
 
+/* readdir: hinter welchem Namen es weitergeht. Solange sich nichts geaendert hat
+ * (gen), steht auch da, wo er liegt */
+#define NCUR 4
+struct cursor {
+    uint32_t dir, n, gen, b, off, len;
+    uint16_t name[255];
+};
+#define NHIT 4
+#define DEPTH 16
+#define NSPARE 8
+struct pend {                           /* frei mit dem naechsten commit */
+    struct pend *next;
+    uint32_t n;
+    struct { uint32_t lcn, n; } r[250];
+};
+
 struct ntfs {
     struct metapos m;
     struct cur file, sys;               /* sys: $UpCase, Bitmaps */
     uint8_t *rec, *ix;                  /* je eine Seite */
     uint32_t rec_no, ix_dir, ix_b;      /* was darin liegt */
     uint32_t ix_lo, ix_end;             /* Eintraege in ix */
-    uint32_t nclus, free_kb;            /* ~0 = noch nicht gezaehlt */
+    uint32_t nclus, nfree;              /* Cluster; NONE = noch nicht gezaehlt */
     uint32_t rsize, isize;
     uint8_t csh, rsh, vsh;              /* 2er-Logarithmen: Sektoren je Cluster
                                          * und Satz, je Schritt im Verzeichnis */
     uint32_t nmft;
     struct piece *mft[NCHUNK];
+    uint32_t nrec;                      /* Saetze in $MFT */
+    /* gesuchter Name; f->iname: welcher Baum einer Datei ($I30 = Namen) */
+    uint16_t key[256];
+    uint32_t klen, iname;
+    uint32_t pb[DEPTH], po[DEPTH], depth;       /* Weg dorthin (locate) */
+    struct cursor *cur[NCUR];
+    uint32_t gen, turn;
+    /* zuletzt gefundene Namen: remove und rename bekommen nur die Datei */
+    struct hit { uint32_t dir, id, ref, hash; } hit[NHIT];
+    uint32_t found, hturn;
+    /* --- Schreiben, siehe ntfsw.h --- */
+    uint8_t rw, mine, marked, wrote;    /* erlaubt, unser Protokoll, in Benutzung */
+    uint8_t mfree, leak, touched;
+    uint8_t *tmp, *img;                 /* je eine Seite, solange marked */
+    uint32_t limg;                      /* $ATTRIBUTE_LIST entsteht gerade in img */
+    uint32_t mirr, nmirr, ver;
+    uint32_t jcap, jseq, jused;
+    uint32_t nmeta, npg;                /* geaenderte Sektoren und Seiten */
+    uint32_t hint, mhint;
+    uint32_t spare[NSPARE], nspare;     /* freie Saetze auf Vorrat */
+    struct pend *pend;
+    uint32_t npend;
 };
+_Static_assert(sizeof(struct ntfs) <= 2032, "Vorrat fuer kmalloc");
 
 #define NT(v) ((struct ntfs *)(v)->priv)
 
 static uint32_t rd16(const uint8_t *p) { return p[0] | (uint32_t)p[1] << 8; }
 static uint32_t rd32(const uint8_t *p) { return *(const uint32_t *)p; }
+static uint64_t rd64(const uint8_t *p) { return *(const uint64_t *)p; }
 
 /* --- Saetze ---------------------------------------------------------------- */
 
@@ -75,40 +118,45 @@ static int fixup(uint8_t *b, uint32_t size, uint32_t magic)
     return 0;
 }
 
-static struct piece *mft_piece(struct ntfs *f, uint32_t i)
+static struct piece *mft_piece(const struct ntfs *f, uint32_t i)
 {
     return &f->mft[i / CHUNK][i % CHUNK];
+}
+
+/* Sektor i des Satzes no auf dem Laufwerk, NONE = gibt es nicht */
+static uint32_t rec_sec(const struct ntfs *f, uint32_t no, uint32_t i)
+{
+    uint32_t s = (no << f->rsh) + i, c = s >> f->csh, lo = 0, hi = f->nmft;
+    const struct piece *p;
+    if (no >> (31 - f->rsh))
+        return NONE;
+    while (hi - lo > 1) {
+        uint32_t k = (lo + hi) / 2;
+        if (mft_piece(f, k)->vcn <= c)
+            lo = k;
+        else
+            hi = k;
+    }
+    p = mft_piece(f, lo);
+    return c - p->vcn >= p->n ? NONE :
+           ((p->lcn + c - p->vcn) << f->csh) + (s & ((1UL << f->csh) - 1));
 }
 
 /* Satz no nach rec */
 static int load(struct volume *v, uint32_t no)
 {
     struct ntfs *f = NT(v);
-    uint32_t lo = 0, hi = f->nmft, i, s, c;
-    const struct piece *p;
+    uint32_t i, s = 0;
     const uint8_t *q;
 
     if (f->rec_no == no)
         return 0;
     f->rec_no = NONE;
-    if (no >> (31 - f->rsh))
-        return NK_E_IO;
     for (i = 0; i < 1UL << f->rsh; i++) {
-        s = (no << f->rsh) + i;
-        c = s >> f->csh;
-        if (!i || !(s & ((1UL << f->csh) - 1))) {
-            for (lo = 0, hi = f->nmft; hi - lo > 1;) {
-                uint32_t k = (lo + hi) / 2;
-                if (mft_piece(f, k)->vcn <= c)
-                    lo = k;
-                else
-                    hi = k;
-            }
-        }
-        p = mft_piece(f, lo);
-        if (c - p->vcn >= p->n)
+        s = i & ((1UL << f->csh) - 1) ? s + 1 : rec_sec(f, no, i);
+        if (s == NONE)
             return NK_E_IO;
-        q = fs_sector(v, &f->m, ((p->lcn + c - p->vcn) << f->csh) + (s & ((1UL << f->csh) - 1)));
+        q = fs_sector(v, &f->m, s);
         if (!q)
             return f->m.err;
         memcpy(f->rec + i * 512, q, 512);
@@ -136,12 +184,19 @@ static uint8_t *attr_next(struct ntfs *f, uint8_t *a)
     return a;
 }
 
-/* Baeume heissen $I30, alles andere hat hier keinen Namen */
-static int named(uint32_t type, const uint8_t *name, uint32_t n)
+/* Baeume heissen $I30 oder, in $Extend, $O und $R; alles andere hat hier keinen
+ * Namen, auch nicht die Bitmap von $MFT */
+enum { I_NAMES, I_OBJID, I_REPARSE };
+static const struct { char n, s[9]; } iname[] = {
+    { 4, "$\0I\0003\0000\0" }, { 2, "$\0O\0" }, { 2, "$\0R\0" },
+};
+static int named(const struct ntfs *f, uint32_t type, const uint8_t *name, uint32_t n)
 {
     if (type != A_ROOT && type != A_ALLOC && type != A_BITMAP)
         return !n;
-    return n == 4 && !memcmp(name, "$\0I\0003\0000\0", 8);
+    if (!n)
+        return type == A_BITMAP;
+    return n == (uint32_t)iname[f->iname].n && !memcmp(name, iname[f->iname].s, n * 2);
 }
 
 static uint32_t low_vcn(const uint8_t *a)
@@ -155,7 +210,7 @@ static uint8_t *attr_in(struct ntfs *f, uint32_t type, uint32_t low)
 {
     uint8_t *a = 0;
     while ((a = attr_next(f, a)) != 0)
-        if (rd32(a) == type && named(type, a + rd16(a + 10), a[9]) &&
+        if (rd32(a) == type && named(f, type, a + rd16(a + 10), a[9]) &&
             (low == NONE || low_vcn(a) == low))
             return a;
     return 0;
@@ -195,34 +250,65 @@ static int unpack(const struct ntfs *f, uint32_t *o, uint32_t end, uint32_t *n,
     return 1;
 }
 
-/* n Byte ab o der $ATTRIBUTE_LIST a im Satz rec (von id) */
-struct list_pos { uint32_t run, end, vcn, n, lcn, base, size; const uint8_t *v; };
+/* Sektor s des Laufwerks aendern; der Zeiger gilt wie bei fs_sector */
+static uint8_t *w_sector(struct volume *v, uint32_t s)
+{
+    struct ntfs *f = NT(v);
+    uint32_t d;
+    if (!fs_sector(v, &f->m, s))
+        return 0;
+    d = f->m.pg->dirty;
+    f->npg += !d;
+    f->nmeta += !(d >> (s & 7) & 1);
+    f->touched = 1;
+    return fs_sector_w(v, &f->m, s, 1);
+}
 
-static int list_get(struct volume *v, struct list_pos *l, uint32_t o, uint8_t *d, uint32_t n)
+/* $ATTRIBUTE_LIST a im Satz rec */
+struct list_pos { uint32_t run, end, vcn, n, lcn, base, size; uint8_t *v; };
+
+static void list_start(const struct ntfs *f, struct list_pos *l, uint8_t *a)
+{
+    memset(l, 0, sizeof *l);
+    if (a[8]) {
+        l->size = rd32(a + 52) ? 0 : rd32(a + 48);
+        l->end = (uint32_t)(a - f->rec) + rd32(a + 4);
+        l->run = (uint32_t)(a - f->rec) + rd16(a + 32);
+    } else {
+        l->size = rd32(a + 16);
+        l->v = a + rd16(a + 20);
+    }
+}
+
+/* n Byte ab o nach d; put: von d dorthin */
+static int list_get(struct volume *v, struct list_pos *l, uint32_t o, uint8_t *d, uint32_t n,
+                    int put)
 {
     struct ntfs *f = NT(v);
     if (o > l->size || n > l->size - o)
         return NK_E_IO;
     if (l->v) {
-        memcpy(d, l->v + o, n);
+        memcpy(put ? l->v + o : d, put ? d : l->v + o, n);
         return 0;
     }
     while (n) {
         uint32_t c = o >> 9 >> f->csh, k = 512 - (o & 511);
-        const uint8_t *q;
+        uint32_t s;
+        uint8_t *q;
         while (c >= l->vcn + l->n) {
             l->vcn += l->n;
             l->n = 0;
             if (unpack(f, &l->run, l->end, &l->n, &l->lcn, &l->base) != 1 || l->lcn == NONE)
                 return NK_E_IO;
         }
-        q = fs_sector(v, &f->m, ((l->lcn + c - l->vcn) << f->csh) +
-                                (o >> 9 & ((1UL << f->csh) - 1)));
+        s = ((l->lcn + c - l->vcn) << f->csh) + (o >> 9 & ((1UL << f->csh) - 1));
+        q = put ? w_sector(v, s) : (uint8_t *)fs_sector(v, &f->m, s);
         if (!q)
             return f->m.err;
+        q += o & 511;
         if (k > n)
             k = n;
-        memcpy(d, q + (o & 511), k);
+        memcpy(put ? q : d, put ? d : q, k);
         d += k;
         o += k;
         n -= k;
@@ -243,23 +329,17 @@ static uint8_t *attr(struct volume *v, uint32_t id, uint32_t type, uint32_t vcn,
     if (*r)
         return 0;
     a = attr_in(f, A_LIST, NONE);
+    if (a && type == A_LIST)
+        return a;
     if (!a) {
         a = attr_in(f, type, NONE);
         if (!a || low_vcn(a))
             *r = NK_E_NOTFOUND;
         return *r ? 0 : a;
     }
-    memset(&l, 0, sizeof l);
-    if (a[8]) {
-        l.size = rd32(a + 52) ? 0 : rd32(a + 48);
-        l.end = (uint32_t)(a - f->rec) + rd32(a + 4);
-        l.run = (uint32_t)(a - f->rec) + rd16(a + 32);
-    } else {
-        l.size = rd32(a + 16);
-        l.v = a + rd16(a + 20);
-    }
+    list_start(f, &l, a);
     for (o = 0; o + 26 <= l.size; o += len) {
-        *r = list_get(v, &l, o, e, 26);
+        *r = list_get(v, &l, o, e, 26, 0);
         if (*r)
             return 0;
         len = rd16(e + 4);
@@ -269,9 +349,9 @@ static uint8_t *attr(struct volume *v, uint32_t id, uint32_t type, uint32_t vcn,
             break;
         if (rd32(e) != type || rd32(e + 12) || rd32(e + 8) > vcn)
             continue;
-        if (e[6] == 4 && (*r = list_get(v, &l, o + e[7], e + 26, 8)) != 0)
+        if (e[6] && e[6] <= 4 && (*r = list_get(v, &l, o + e[7], e + 26, e[6] * 2U, 0)) != 0)
             return 0;
-        if (named(type, e + 26, e[6])) {
+        if (named(f, type, e + 26, e[6])) {
             low = rd32(e + 8);
             in = rd16(e + 20) ? NONE : rd32(e + 16);
         }
@@ -344,18 +424,28 @@ weiter:
     return 0;
 }
 
-/* Sektor s eines Systemattributs aus dem Cache */
-static const uint8_t *sys_sector(struct volume *v, uint32_t id, uint32_t type, uint32_t s, int *r)
+/* Sektor s eines Attributs: wo auf dem Laufwerk? */
+static int where(struct volume *v, struct cur *k, uint32_t id, uint32_t type, uint32_t s,
+                 uint32_t *out)
 {
     struct ntfs *f = NT(v);
     uint32_t c = s >> f->csh;
+    int r = seek(v, k, id, type, c);
+    if (r)
+        return r;
+    *out = ((k->lcn + c - k->vcn) << f->csh) + (s & ((1UL << f->csh) - 1));
+    return k->lcn == NONE ? NK_E_IO : 0;
+}
+
+/* ... eines Systemattributs aus dem Cache */
+static const uint8_t *sys_sector(struct volume *v, uint32_t id, uint32_t type, uint32_t s, int *r)
+{
+    struct ntfs *f = NT(v);
     const uint8_t *p;
-    *r = seek(v, &f->sys, id, type, c);
-    if (!*r && f->sys.lcn == NONE)
-        *r = NK_E_IO;
+    *r = where(v, &f->sys, id, type, s, &s);
     if (*r)
         return 0;
-    p = fs_sector(v, &f->m, ((f->sys.lcn + c - f->sys.vcn) << f->csh) + (s & ((1UL << f->csh) - 1)));
+    p = fs_sector(v, &f->m, s);
     if (!p)
         *r = f->m.err;
     return p;
@@ -383,7 +473,7 @@ static uint32_t when(const uint8_t *p)
 static int block(struct volume *v, uint32_t dir, uint32_t b)
 {
     struct ntfs *f = NT(v);
-    uint32_t h, i, s, c;
+    uint32_t h, i, s, at;
     const uint8_t *p;
     uint8_t *a;
     int r;
@@ -405,15 +495,10 @@ static int block(struct volume *v, uint32_t dir, uint32_t b)
         if (b - 1 > NONE / i)
             return NK_E_IO;
         for (s = 0; s < i >> 9; s++) {
-            uint32_t at = (b - 1) * (i >> 9) + s;
-            c = at >> f->csh;
-            r = seek(v, &f->file, dir, A_ALLOC, c);
-            if (!r && f->file.lcn == NONE)
-                r = NK_E_IO;
+            r = where(v, &f->file, dir, A_ALLOC, (b - 1) * (i >> 9) + s, &at);
             if (r)
                 return r;
-            p = fs_sector(v, &f->m, ((f->file.lcn + c - f->file.vcn) << f->csh) +
-                                    (at & ((1UL << f->csh) - 1)));
+            p = fs_sector(v, &f->m, at);
             if (!p)
                 return f->m.err;
             memcpy(f->ix + s * 512, p, 512);
@@ -446,6 +531,8 @@ static const uint8_t *entry(const struct ntfs *f, uint32_t o)
     l = rd16(e + 8);
     if (l < 16 || l & 7 || l > f->ix_end - o || (e[12] & E_SUB && l < 24))
         return 0;
+    if (f->iname)                       /* die Schluessel bestehen aus Zahlen */
+        return e[12] & E_LAST || 16 + rd16(e + 10) <= l - (e[12] & E_SUB ? 8 : 0) ? e : 0;
     if (!(e[12] & E_LAST) && (l < 82 || 82 + e[80] * 2U > l - (e[12] & E_SUB ? 8 : 0)))
         return 0;
     return e;
@@ -462,15 +549,49 @@ static uint32_t upper(struct volume *v, uint32_t c)
     return p ? rd16(p + (c & 255) * 2) : uni_up((uint16_t)c);
 }
 
-/* name gegen den Namen im Eintrag e. *genau: Unterschied auch bei Gross/klein */
-static int compare(struct volume *v, const char *name, uint32_t len, const uint8_t *e, int *genau)
+/* Block, der unter dem Eintrag e haengt; 0 = kaputt */
+static uint32_t below(const struct ntfs *f, const uint8_t *e)
 {
-    uint32_t n = e[80], a, b, ua, ub;
-    const uint8_t *q = e + 82;
+    uint32_t s, vcn;
+    e += rd16(e + 8) - 8;
+    vcn = rd32(e);
+    s = vcn << f->vsh;                  /* Sektor im Baum */
+    if (rd32(e + 4) || s >> f->vsh != vcn || s & ((f->isize >> 9) - 1))
+        return 0;
+    return s / (f->isize >> 9) + 1;
+}
+
+/* Gesucht wird ab jetzt dieser Name */
+static int set_key(struct ntfs *f, const char *name, uint32_t len)
+{
+    for (f->klen = 0; len; f->klen++) {
+        if (f->klen == 255)
+            return NK_E_ARG;
+        f->key[f->klen] = utf8_get(&name, &len);
+    }
+    return 0;
+}
+
+/* f->key gegen den Eintrag e. *genau: Unterschied auch bei Gross/klein */
+static int compare(struct volume *v, const uint8_t *e, int *genau)
+{
+    struct ntfs *f = NT(v);
+    uint32_t n, i, a, b, ua, ub;
     *genau = 0;
-    for (; len && n; n--, q += 2) {
-        a = utf8_get(&name, &len);
-        b = rd16(q);
+    if (f->iname) {
+        n = rd16(e + 10) / 4;
+        for (i = 0; i < n && i < f->klen / 2; i++) {
+            a = rd32((uint8_t *)f->key + 4 * i);
+            b = rd32(e + 16 + 4 * i);
+            if (a != b)
+                return a < b ? -1 : 1;
+        }
+        return f->klen / 2 > n ? 1 : f->klen / 2 < n ? -1 : 0;
+    }
+    n = e[80];
+    for (i = 0; i < n && i < f->klen; i++) {
+        a = f->key[i];
+        b = rd16(e + 82 + 2 * i);
         if (a == b)
             continue;
         ua = upper(v, a);
@@ -480,21 +601,30 @@ static int compare(struct volume *v, const char *name, uint32_t len, const uint8
         if (!*genau)
             *genau = a < b ? -1 : 1;
     }
-    return len ? 1 : n ? -1 : 0;
+    return f->klen > n ? 1 : f->klen < n ? -1 : 0;
 }
 
-/* Sucht name; *ref = Satz, *seq seine Ausgabe. Gibt es ihn in mehreren
- * Schreibweisen, gewinnt die genaue: alle liegen auf dem Weg dorthin */
-static int find(struct volume *v, uint32_t dir, const char *name, uint32_t len,
-                uint32_t *ref, uint32_t *seq)
+/* ueber Laenge, Art und Name in einem Eintrag oder $FILE_NAME */
+static uint32_t name_hash(const uint8_t *p)
+{
+    uint32_t h = 0, n = 2 + p[0] * 2U;
+    while (n--)
+        h = (h << 5 | h >> 27) + *p++;
+    return h;
+}
+
+/* Sucht f->key; *ref = Satz, *seq seine Ausgabe. Gibt es ihn in mehreren
+ * Schreibweisen, gewinnt die genaue: alle liegen auf dem Weg dorthin. f->found
+ * ist danach die Pruefsumme des gefundenen Namens */
+static int find_key(struct volume *v, uint32_t dir, uint32_t *ref, uint32_t *seq)
 {
     struct ntfs *f = NT(v);
-    uint32_t b = 0, o, depth, s;
+    uint32_t b = 0, o, depth;
     const uint8_t *e;
     int r, c, genau;
 
     *ref = NONE;
-    for (depth = 0; depth < 32; depth++) {
+    for (depth = 0; depth < DEPTH; depth++) {
         r = block(v, dir, b);
         if (r)
             return r;
@@ -504,10 +634,11 @@ static int find(struct volume *v, uint32_t dir, const char *name, uint32_t len,
                 return NK_E_IO;
             if (e[12] & E_LAST)
                 break;
-            c = compare(v, name, len, e, &genau);
+            c = compare(v, e, &genau);
             if (!c && (*ref == NONE || !genau)) {
                 *ref = rd16(e + 4) ? NONE - 1 : rd32(e);
                 *seq = rd16(e + 6);
+                f->found = name_hash(e + 80);
                 if (!genau)
                     return 0;
             }
@@ -516,13 +647,54 @@ static int find(struct volume *v, uint32_t dir, const char *name, uint32_t len,
         }
         if (!(e[12] & E_SUB))
             return *ref == NONE ? NK_E_NOTFOUND : 0;
-        e += rd16(e + 8) - 8;
-        s = rd32(e) << f->vsh;          /* Sektor im Baum */
-        if (rd32(e + 4) || s >> f->vsh != rd32(e) || s & ((f->isize >> 9) - 1))
+        b = below(f, e);
+        if (!b)
             return NK_E_IO;
-        b = s / (f->isize >> 9) + 1;
     }
     return NK_E_IO;
+}
+
+static int find(struct volume *v, uint32_t dir, const char *name, uint32_t len,
+                uint32_t *ref, uint32_t *seq)
+{
+    return set_key(NT(v), name, len) ? NK_E_NOTFOUND : find_key(v, dir, ref, seq);
+}
+
+/* Der Eintrag, der auf f->key folgt, any: der erste; danach liegt sein Block in ix.
+ * Stelle oder NK_E_*. Kaputte Bloecke zaehlen als leer */
+static int after(struct volume *v, uint32_t dir, int any)
+{
+    struct ntfs *f = NT(v);
+    uint32_t b = 0, o, depth, cb = NONE, co = 0;
+    const uint8_t *e;
+    int r, c, genau;
+
+    for (depth = 0; depth < DEPTH; depth++) {
+        r = block(v, dir, b);
+        if (r && (!b || r == NK_E_NOMEM))
+            return r;
+        e = 0;
+        for (o = f->ix_lo; !r; o += rd16(e + 8)) {
+            e = entry(f, o);
+            if (!e || e[12] & E_LAST || any)
+                break;
+            c = compare(v, e, &genau);
+            if (c < 0 || (!c && genau < 0))
+                break;
+        }
+        if (!e)
+            break;
+        if (!(e[12] & E_LAST)) {
+            cb = b;
+            co = o;
+        }
+        if (!(e[12] & E_SUB) || !(b = below(f, e)))
+            break;
+    }
+    if (cb == NONE)
+        return NK_E_NOTFOUND;
+    r = block(v, dir, cb);
+    return r ? r : (int)co;
 }
 
 static int check_seq(struct volume *v, uint32_t id, uint32_t seq)
@@ -690,7 +862,7 @@ static int to_node(struct volume *v, uint32_t dir, uint32_t id, uint32_t seq, st
         if (r == NK_E_NOMEM)
             return r;
         if (r) {                        /* ins Leere */
-            o->id = id;
+            o->id = id | LINK;
             o->attr = own | NKA_SYSTEM;
             o->start = N_DENY;
             return 0;
@@ -714,13 +886,15 @@ static int to_node(struct volume *v, uint32_t dir, uint32_t id, uint32_t seq, st
         o->attr &= ~(uint32_t)NKA_READONLY;     /* heisst dort: eigenes Symbol */
         return 0;
     }
+    if (fa & 0x200)
+        o->start |= N_HOLE;
     if (fa & (0x1000 | 0x400000))       /* liegt woanders (OneDrive, Band) */
-        o->start = N_DENY;
+        o->start |= N_DENY;
     if (fa & FA_REPARSE) {
         a = attr(v, id, A_REPARSE, 0, &r);
         tag = a && !a[8] && rd32(a + 16) >= 8 ? rd32(a + rd16(a + 20)) : 0;
         if (tag == 0x80000017UL || tag == 0x80000013UL)
-            o->start = N_DENY;          /* von Windows 10 gepackt, zusammengelegt:
+            o->start |= N_DENY;         /* von Windows 10 gepackt, zusammengelegt:
                                          * hier staenden nur Nullen */
     }
     a = attr(v, id, A_DATA, 0, &r);
@@ -735,6 +909,8 @@ static int to_node(struct volume *v, uint32_t dir, uint32_t id, uint32_t seq, st
     o->extra = rd32(a + 60) ? ~0UL : rd32(a + 56);
     if (rd32(a + 52) || rd16(a + 12) & 0x4000)
         o->start |= N_DENY;             /* ab 4 GB, verschluesselt */
+    if (rd16(a + 12) & 0x8000)
+        o->start |= N_HOLE;
     if (rd16(a + 12) & 0xFF && a[34]) {
         o->start |= N_COMP | (uint32_t)a[34] << 8;
         if ((rd16(a + 12) & 0xFF) != 1 || f->csh + a[34] < 3 || f->csh + a[34] > 7)
@@ -748,131 +924,147 @@ static uint32_t rec_of(const struct vnode *vn)
     return vn->n.id == ID_ROOT ? R_ROOT : vn->n.id;
 }
 
-static int ntfs_lookup(struct vnode *dir, const char *name, uint32_t len, struct fsnode *out)
+/* gehoert NTFS selbst */
+static int sacred(uint32_t id)
+{
+    return id < R_USER && id != R_ROOT;
+}
+
+static int lookup1(struct vnode *dir, const char *name, uint32_t len, struct fsnode *out)
 {
     uint32_t ref, seq;
+    struct ntfs *f = NT(dir->vol);
+    uint32_t h;
     int r = find(dir->vol, rec_of(dir), name, len, &ref, &seq);
-    return r ? r : to_node(dir->vol, rec_of(dir), ref, seq, out);
-}
-
-/* Ist Block b des Verzeichnisses in Gebrauch? 1, 0 oder NK_E_* */
-static int in_use(struct volume *v, uint32_t dir, uint32_t b)
-{
-    int r;
-    const uint8_t *p, *a = attr(v, dir, A_BITMAP, 0, &r);
-    if (!a)
+    if (r)
         return r;
-    if (b >> 3 >= rd32(a + (a[8] ? 48 : 16)))
-        return NK_E_NOTFOUND;           /* dahinter kommt keiner mehr */
-    if (!a[8])
-        return a[rd16(a + 20) + (b >> 3)] >> (b & 7) & 1;
-    p = sys_sector(v, dir, A_BITMAP, b >> 12, &r);
-    return p ? p[b >> 3 & 511] >> (b & 7) & 1 : r;
+    h = f->found;                       /* to_node sucht vielleicht weiter */
+    r = to_node(dir->vol, rec_of(dir), ref, seq, out);
+    if (!r && (out->id != ref || !(out->attr & NKA_DIR)))       /* siehe hit_of */
+        f->hit[f->hturn++ % NHIT] = (struct hit){ rec_of(dir), out->id, ref, h };
+    return r;
 }
 
-/* *pos: Block << 9 | Stelle / 8. Die Reihenfolge ist die der Bloecke, nicht die
- * der Namen: so genuegt die eine Zahl, und jeder Block wird einmal gelesen */
-static int ntfs_readdir(struct vnode *dir, uint32_t *pos, struct fsnode *out, char *name)
+/* *pos zaehlt die Namen; wo der letzte steht, weiss ein cursor. Die Reihenfolge ist
+ * die der Namen, so geht keiner verloren, wenn dabei geloescht wird */
+static int readdir1(struct vnode *dir, uint32_t *pos, struct fsnode *out, char *name)
 {
     struct volume *v = dir->vol;
     struct ntfs *f = NT(v);
-    uint32_t id = rec_of(dir), b, o, n, i, k, ref, fa;
-    const uint8_t *e, *a;
-    int r;
+    uint32_t id = rec_of(dir), i, k, ref, fa, seq;
+    struct cursor *c = 0;
+    const uint8_t *e;
+    int r = 0, o;
 
+    f->iname = I_NAMES;
+    for (i = 0; *pos && i < NCUR; i++)
+        if (f->cur[i] && f->cur[i]->dir == id && f->cur[i]->n == *pos)
+            c = f->cur[i];
+    if (!c) {
+        i = f->turn++ % NCUR;
+        c = f->cur[i];
+        if (!c && !(c = f->cur[i] = kmalloc(sizeof *c)))
+            return NK_E_NOMEM;
+        c->dir = NONE;
+    }
+    if (*pos && c->dir == NONE) {       /* kennt niemand mehr: von vorn zaehlen */
+        for (i = 0, k = *pos, *pos = 0; i < k && !r; i++)
+            r = readdir1(dir, pos, out, name);
+        if (r)
+            return r;
+        return readdir1(dir, pos, out, name);
+    }
     for (;;) {
-        b = *pos >> 9;
-        o = (*pos & 511) << 3;
-        if (b && !o) {                  /* neuer Block: gibt es ihn? */
-            a = attr(v, id, A_ALLOC, 0, &r);
-            if (!a)
-                return r;
-            if (!a[8] || (!rd32(a + 52) && b > rd32(a + 48) / f->isize) || b >= 1UL << 23)
-                return NK_E_NOTFOUND;
-            r = in_use(v, id, b - 1);
-            if (r < 0)
-                return r;
-            if (!r) {
-                *pos = (b + 1) << 9;
-                continue;
+        o = -1;
+        if (c->dir == id && c->gen == f->gen && !block(v, id, c->b)) {
+            e = entry(f, c->off);       /* gleich dahinter, wenn nichts dazwischen haengt */
+            if (e && (e = entry(f, c->off + rd16(e + 8))) != 0 && !(e[12] & (E_LAST | E_SUB)))
+                o = (int)(e - f->ix);
+        }
+        if (o < 0) {
+            if (c->dir == id) {
+                f->klen = c->len;
+                memcpy(f->key, c->name, c->len * 2);
+            }
+            o = after(v, id, c->dir != id);
+            if (o < 0) {
+                c->dir = NONE;
+                return o;
             }
         }
-        r = block(v, id, b);
-        if (r) {
-            if (!b || r == NK_E_NOMEM)
-                return r;
-            *pos = (b + 1) << 9;        /* ein kaputter Block: weiter mit dem Rest */
-            continue;
-        }
-        if (!o)
-            o = f->ix_lo;
-        e = entry(f, o);
-        if (!e || e[12] & E_LAST) {
-            *pos = (b + 1) << 9;
-            continue;
-        }
-        o += rd16(e + 8);
-        *pos = b << 9 | o >> 3;
-        if (o >> 3 > 511)
-            *pos = (b + 1) << 9;
+        e = f->ix + o;
+        c->dir = id;
+        c->n = *pos;
+        c->gen = f->gen;
+        c->b = f->ix_b;
+        c->off = (uint32_t)o;
+        c->len = e[80];
+        memcpy(c->name, e + 82, e[80] * 2U);
         ref = rd32(e);
         /* DOS-Namen hat ein eigener Eintrag; die ersten Saetze gehoeren NTFS */
-        if (e[81] == 2 || rd16(e + 4) || ref < R_USER)
+        if (e[81] == 2 || rd16(e + 4) || ref < R_USER || !e[80])
             continue;
         for (i = 0, k = 0; i < e[80]; i++)
             k += utf8_put(name + k, (uint16_t)rd16(e + 82 + 2 * i));
         name[k] = 0;
-        if (!k)
-            continue;
         fa = rd32(e + 72);
+        seq = rd16(e + 6);
         if (fa & FA_REPARSE) {
-            n = rd16(e + 6);
-            r = to_node(v, id, ref, n, out);
+            r = to_node(v, id, ref, seq, out);
             if (r == NK_E_NOMEM)
                 return r;
             if (r)
                 continue;
-            return 0;
+        } else {
+            memset(out, 0, sizeof *out);
+            out->id = ref;
+            out->attr = fa & (NKA_READONLY | NKA_HIDDEN | NKA_SYSTEM | NKA_ARCHIVE);
+            if (fa & 0x10000000UL)
+                out->attr = (out->attr & ~(uint32_t)NKA_READONLY) | NKA_DIR;
+            else
+                out->size = rd32(e + 68) ? ~0UL : rd32(e + 64);
+            out->mtime = when(e + 32);
         }
-        memset(out, 0, sizeof *out);
-        out->id = ref;
-        out->attr = fa & (NKA_READONLY | NKA_HIDDEN | NKA_SYSTEM | NKA_ARCHIVE);
-        if (fa & 0x10000000UL)
-            out->attr = (out->attr & ~(uint32_t)NKA_READONLY) | NKA_DIR;
-        else
-            out->size = rd32(e + 68) ? ~0UL : rd32(e + 64);
-        out->mtime = when(e + 32);
+        if (f->marked)
+            vnode_peek(v, out->id, out);        /* dort steht das Neueste */
+        c->n = ++*pos;
         return 0;
     }
 }
 
 static int ntfs_open(struct vnode *vn, uint32_t flags)
 {
-    (void)flags;
-    return vn->n.start & N_DENY ? NK_E_DENIED : 0;
+    return vn->n.start & N_DENY || (flags & NKF_WRITE && sacred(vn->n.id)) ? NK_E_DENIED : 0;
 }
 
-/* Sektoren s bis s + n der Datei in Clustern nach pg, das bei Sektor s0 anfaengt */
-static int plain(struct vnode *vn, uint32_t s, uint32_t n, void *const *pg, uint32_t s0)
+/* Sektoren s bis s + n der Datei in Clustern nach pg, das bei Sektor s0 anfaengt.
+ * put: von dort auf die Platte; 2 = es sind Nullen, Luecken bleiben welche */
+static int plain(struct vnode *vn, uint32_t s, uint32_t n, void *const *pg, uint32_t s0, int put)
 {
     struct volume *v = vn->vol;
     struct ntfs *f = NT(v);
-    uint32_t o, run, i;
+    uint32_t o, run, i, lba;
     int r = 0;
     while (!r && n) {
         r = seek(v, &f->file, vn->n.id, A_DATA, s >> f->csh);
         if (r)
             break;
         o = s - (f->file.vcn << f->csh);
-        run = f->file.n > n >> f->csh && f->file.n - (o >> f->csh) > n >> f->csh ? n :
-              (f->file.n << f->csh) - o;
+        /* n beginnt vielleicht mitten im Cluster und reicht dann in einen mehr */
+        run = f->file.n - (o >> f->csh) > (n >> f->csh) + 1 ? n : (f->file.n << f->csh) - o;
         if (run > n)
             run = n;
-        if (f->file.lcn == NONE)
-            for (i = s - s0; i < s - s0 + run; i++)
+        lba = (f->file.lcn << f->csh) + o;
+        if (f->file.lcn == NONE) {
+            if (put == 1)
+                r = NK_E_IO;
+            for (i = s - s0; !put && i < s - s0 + run; i++)
                 memset((char *)pg[i >> 3] + (i & 7) * 512, 0, 512);
-        else
-            r = v->dev->read(v->dev, v->start + (f->file.lcn << f->csh) + o, run, pg, s - s0);
+        } else if (put) {
+            f->wrote = 1;
+            r = v->dev->write(v->dev, v->start + lba, run, pg, s - s0);
+        } else
+            r = v->dev->read(v->dev, v->start + lba, run, pg, s - s0);
         s += run;
         n -= run;
     }
@@ -953,7 +1145,7 @@ static int unpacked(struct vnode *vn, uint32_t idx, void *const *pg)
             break;
     }
     if (have >= n)
-        return plain(vn, idx << 3, 8, pg, idx << 3);
+        return plain(vn, idx << 3, 8, pg, idx << 3, 0);
     u.end = have << (f->csh + 9);
     for (k = idx & ((1UL << ush) - 1);; k--) {
         l = 0;
@@ -995,7 +1187,7 @@ static int unpacked(struct vnode *vn, uint32_t idx, void *const *pg)
     return 0;
 }
 
-static int ntfs_read(struct vnode *vn, uint32_t idx, uint32_t n, void *const *pg)
+static int read1(struct vnode *vn, uint32_t idx, uint32_t n, void *const *pg)
 {
     struct volume *v = vn->vol;
     uint32_t s = idx << 3, len, end, i, o;
@@ -1035,7 +1227,7 @@ static int ntfs_read(struct vnode *vn, uint32_t idx, uint32_t n, void *const *pg
         for (i = 0; !r && i < n && i << 3 < end; i++)
             r = unpacked(vn, idx + i, pg + i);
     else if (end)
-        r = plain(vn, s, end, pg, s);
+        r = plain(vn, s, end, pg, s, 0);
     if (r)
         return r;
     fs_tail(vn, idx, n, end, pg);
@@ -1045,47 +1237,50 @@ static int ntfs_read(struct vnode *vn, uint32_t idx, uint32_t n, void *const *pg
     return 0;
 }
 
-static int ntfs_prepare(struct volume *v) { (void)v; return NK_E_DENIED; }
-static int none(struct volume *v) { (void)v; return 0; }
-static void nothing(struct volume *v) { (void)v; }
-
 static uint32_t kb(const struct ntfs *f, uint32_t clus)
 {
     return f->csh ? clus << (f->csh - 1) : clus >> 1;
 }
 
+static uint8_t *a_page(void)
+{
+    uint32_t p = page_alloc();
+    return p == NOPAGE ? 0 : hal_p2v(p);
+}
+
+#include "ntfsw.h"
+
 static int ntfs_space(struct volume *v, uint32_t *free_kb)
 {
     struct ntfs *f = NT(v);
-    uint32_t i, k, w, used = 0;
-    int r;
-
-    if (f->free_kb == ~0UL) {
-        for (i = 0; i < f->nclus; i += 4096) {
-            const uint32_t *p = (const uint32_t *)sys_sector(v, R_BITMAP, A_DATA, i >> 12, &r);
-            if (!p)
-                return r;
-            for (k = 0; k < 128 && i + k * 32 < f->nclus; k++) {
-                w = p[k];
-                if (f->nclus - i - k * 32 < 32)
-                    w &= (1UL << (f->nclus - i - k * 32)) - 1;
-                if (w == NONE)
-                    used += 32;
-                else
-                    for (; w; w &= w - 1)
-                        used++;
-            }
-        }
-        f->free_kb = kb(f, f->nclus - used);
-    }
-    *free_kb = f->free_kb;
-    return 0;
+    int r = 0;
+    uint32_t n;
+    RETRY(v, r = count_free(v));
+    n = f->nfree + f->npend;
+    *free_kb = kb(f, n > MARGIN ? n - MARGIN : 0);  /* die gibt es nicht fuer Dateien */
+    return r;
 }
 
-static int ntfs_label(struct volume *v, const char *name)
+static int ntfs_lookup(struct vnode *dir, const char *name, uint32_t len, struct fsnode *out)
 {
-    (void)v; (void)name;
-    return NK_E_DENIED;
+    int r;
+    RETRY(dir->vol, r = lookup1(dir, name, len, out));
+    return r;
+}
+
+static int ntfs_readdir(struct vnode *dir, uint32_t *pos, struct fsnode *out, char *name)
+{
+    uint32_t p = *pos;
+    int r;
+    RETRY(dir->vol, (*pos = p, r = readdir1(dir, pos, out, name)));
+    return r;
+}
+
+static int ntfs_read(struct vnode *vn, uint32_t idx, uint32_t n, void *const *pg)
+{
+    int r;
+    RETRY(vn->vol, r = read1(vn, idx, n, pg));
+    return r;
 }
 
 static int ntfs_ident(struct volume *v, void *page, uint32_t *serial)
@@ -1108,6 +1303,9 @@ static void ntfs_unmount(struct volume *v)
         page_free(hal_v2p(f->rec));
     if (f->ix)
         page_free(hal_v2p(f->ix));
+    drop_pages(f);
+    for (i = 0; i < NCUR; i++)
+        kfree(f->cur[i]);
     for (i = 0; i < NCHUNK; i++)
         kfree(f->mft[i]);
     kfree(f);
@@ -1115,12 +1313,6 @@ static void ntfs_unmount(struct volume *v)
     if (v->root)
         vnode_put(v->root);
     v->root = 0;
-}
-
-static uint8_t *a_page(void)
-{
-    uint32_t p = page_alloc();
-    return p == NOPAGE ? 0 : hal_p2v(p);
 }
 
 /* Groesse von Saetzen und Bloecken: Cluster, oder negativ als 2er-Logarithmus */
@@ -1140,9 +1332,10 @@ static int map_mft(struct volume *v)
     a = attr(v, R_MFT, A_DATA, 0, &r);
     if (!a || !a[8])
         return r ? r : NK_E_FORMAT;
-    if (rd32(a + 52) >> (f->csh + 8))
+    /* alles Belegte, nicht nur bis zum Ende: dort waechst sie weiter */
+    if (rd32(a + 44) >> (f->csh + 8))
         return NK_E_FORMAT;
-    clus = (rd32(a + 48) >> 9 >> f->csh) | (f->csh + 9 < 32 ? rd32(a + 52) << (23 - f->csh) : 0);
+    clus = (rd32(a + 40) >> 9 >> f->csh) | (f->csh + 9 < 32 ? rd32(a + 44) << (23 - f->csh) : 0);
     for (i = 0; vcn < clus; i++) {
         r = seek(v, &f->file, R_MFT, A_DATA, vcn);
         if (r)
@@ -1205,12 +1398,16 @@ static int ntfs_mount(struct volume *v)
           rd32(p + 0x28) * (k >> 9);
     f->nclus = sec >> f->csh;
     v->serial = rd32(p + 0x48);
-    k = (f->rsize + (512UL << f->csh) - 1) >> 9 >> f->csh;
+    /* die ersten vier Saetze liegen immer am Stueck: $LogFile braucht replay */
+    k = (4 * f->rsize + (512UL << f->csh) - 1) >> 9 >> f->csh;
     if (rd32(p + 0x30) >= f->nclus || k > f->nclus - rd32(p + 0x30))
         goto nein;
     *mft_piece(f, 0) = (struct piece){ 0, rd32(p + 0x30), k };
     f->nmft = 1;
-    r = map_mft(v);
+    f->mirr = rd32(p + 0x38);
+    r = replay(v);
+    if (!r)
+        r = map_mft(v);
     if (r)
         goto nein;
 
@@ -1218,8 +1415,7 @@ static int ntfs_mount(struct volume *v)
     memset(v->label, 0, sizeof v->label);
     v->total_kb = kb(f, f->nclus);
     v->dirty_mount = 0;
-    v->ro = 1;
-    f->free_kb = ~0UL;
+    f->nfree = NONE;
     a = attr(v, R_VOLUME, A_VOLNAME, 0, &r);
     if (a && !a[8])
         for (i = 0; i < rd32(a + 16) >> 1 && i < 11; i++)
@@ -1227,8 +1423,10 @@ static int ntfs_mount(struct volume *v)
     r = block(v, R_ROOT, 0);
     if (!r) {
         v->root = vnode_get(v, &n);
-        if (v->root)
+        if (v->root) {
+            writable(v);
             return 0;
+        }
         r = NK_E_NOMEM;
     }
 nein:
@@ -1240,7 +1438,10 @@ nein:
 const struct fs_ops ntfs_ops = {
     .name = "NTFS", .mount = ntfs_mount, .unmount = ntfs_unmount,
     .lookup = ntfs_lookup, .readdir = ntfs_readdir, .read = ntfs_read,
-    .prepare = ntfs_prepare, .commit = none, .clean = nothing,
+    .prepare = ntfs_prepare, .write = ntfs_write, .extend = ntfs_extend,
+    .truncate = ntfs_truncate, .fill = ntfs_fill, .create = ntfs_create,
+    .remove = ntfs_remove, .rename = ntfs_rename,
+    .commit = ntfs_commit, .clean = ntfs_clean,
     .space = ntfs_space, .label = ntfs_label, .ident = ntfs_ident,
     .open = ntfs_open,
 };

@@ -9,17 +9,21 @@ eine Partition mit diesem Dateisystem.
   fstest.py absturz art wtest.elf abbild.img laeufe [qemu-Schalter]
       Bau TEST=CRASH; schaltet mittendrin aus: was als gesichert gemeldet war,
       muss da sein
-  art: hpfs, ext2, ext3; -bus=... wie writetest.py; -kb=n Blockgroesse von ext"""
+  art: hpfs, ext2, ext3, ntfs; -bus=... wie writetest.py; -kb=n Blockgroesse von ext
+  bzw. Clustergroesse von NTFS (0 = 512 Byte); NTFS braucht das Paket ntfs-3g und
+  zum Nachspielen -host=ntfshost"""
 import os, random, re, shutil, struct, subprocess, sys, tempfile, time, zlib
 from qemutty import anschluss
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '../tools'))
-import hpfsck
+import hpfsck, ntfsck
 
 was, art, wtest, abbild = sys.argv[1:5]
 rest = sys.argv[5:]
 kb = [x for x in rest if x.startswith('-kb=')]
 rest = [x for x in rest if x not in kb]
-kb = int(kb[0][4:]) if kb else 1
+host = [x[6:] for x in rest if x.startswith('-host=')]
+rest = [x for x in rest if not x.startswith('-host=')]
+kb = int(kb[0][4:]) if kb else 4 if art == 'ntfs' else 1
 laeufe = int(rest.pop(0)) if was == 'absturz' else 1
 ort = anschluss(rest)
 START, N = 2048, 60 << 11               # 60 MB
@@ -61,12 +65,18 @@ def anlegen():
         os.remove(P)
     if art == 'hpfs':
         a = [sys.executable, '../tools/mkhpfs.py', P, '--sectors', str(N), '--add', baum]
+    elif art == 'ntfs':
+        open(P, 'wb').truncate(N * 512)
+        a = ['mkntfs', '-F', '-Q', '-q', '-p', str(START), '-H', '255', '-S', '63', '-s', '512',
+             '-c', str(kb * 1024 or 512), P]
     else:
         a = ['mke2fs', '-q', '-t', art, '-b', str(kb * 1024), '-d', baum, P, f'{N // 2}k']
     subprocess.run(a, check=True, capture_output=True,
                    cwd=os.path.dirname(os.path.abspath(__file__)))
+    if art == 'ntfs':
+        subprocess.run(['ntfscp', '-f', P, baum + '/WTEST.EXE', 'WTEST.EXE'], check=True, capture_output=True)
     m = bytearray(512)
-    struct.pack_into('<B3sB3sII', m, 446, 0, b'\xfe\xff\xff', 7 if art == 'hpfs' else 0x83,
+    struct.pack_into('<B3sB3sII', m, 446, 0, b'\xfe\xff\xff', 7 if art in ('hpfs', 'ntfs') else 0x83,
                      b'\xfe\xff\xff', START, N)
     m[510:] = b'\x55\xaa'
     with open(D, 'wb') as f:
@@ -89,6 +99,19 @@ def pruefen(streng):
         if streng and (h.warn or h.dirty):
             fehler(f'hpfsck: {h.warn[:5]}, in Benutzung: {h.dirty}')
         return h.lies
+    if art == 'ntfs':
+        if not streng:                  # das Protokoll kennt nur der Code des Kernels
+            r = subprocess.run([host[0], P, '-x'], input=b'S\n', capture_output=True)
+            if r.returncode or r.stderr:
+                fehler('Nachspielen: ' + r.stderr.decode(errors='replace')[:800])
+        e = ntfsck.Vol(P).check()
+        if e:
+            fehler('ntfsck: ' + '\n'.join(e[:12]))
+
+        def lies(pfad):
+            r = subprocess.run(['ntfscat', '-f', P, pfad.replace('\\', '/')], capture_output=True)
+            return None if r.returncode else r.stdout
+        return lies
     if not streng:                      # Journal nachspielen wie beim Start
         subprocess.run(['e2fsck', '-p' if art == 'ext3' else '-y', P], capture_output=True)
     r = subprocess.run(['e2fsck', '-fn', P], capture_output=True, text=True)

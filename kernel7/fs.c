@@ -137,6 +137,11 @@ uint32_t local_time(uint32_t u)
     return u ? u + 3600 + (summer_time(u) ? 3600 : 0) : 0;
 }
 
+uint32_t utc_time(uint32_t l)
+{
+    return l < 7200 ? 0 : summer_time(l - 7200) ? l - 7200 : l - 3600;
+}
+
 const uint8_t *fs_sector(struct volume *v, struct metapos *m, uint32_t s)
 {
     uint32_t idx = s >> 3;

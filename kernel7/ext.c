@@ -372,11 +372,6 @@ static int ext_write(struct vnode *vn, uint32_t idx, uint32_t n, void *const *pg
 
 /* --- Zeit ------------------------------------------------------------------ */
 
-static uint32_t utc(uint32_t l)
-{
-    return l < 7200 ? 0 : summer_time(l - 7200) ? l - 7200 : l - 3600;
-}
-
 /* Zeit in ein Feld, dazu die Bits fuer nach 2038 daneben, wenn es sie gibt */
 static void stamp(const struct ext *e, uint8_t *p, uint32_t off, uint32_t xoff, uint32_t u)
 {
@@ -804,7 +799,7 @@ static int free_inode(struct volume *v, uint32_t ino)
     if (!p)
         return e->m.err;
     dir = (rd16(p) & S_IFMT) == S_IFDIR;
-    wr32(p + I_DTIME, utc(now()));
+    wr32(p + I_DTIME, utc_time(now()));
     wr16(p + I_LINKS, 0);
     wr32(p + I_SIZE, 0);
     p = group(v, g, 0);
@@ -1340,7 +1335,7 @@ static int put_inode(struct volume *v, const struct fsnode *n)
             m |= 0200 | (m & 040 ? 020 : 0);
         wr16(p, m);
     }
-    touch(e, p, utc(n->mtime));
+    touch(e, p, utc_time(n->mtime));
     if (n->size >> 31 && (m & S_IFMT) == S_IFREG) {
         s = sb_w(v);
         if (!s)
@@ -1398,7 +1393,7 @@ static int state(struct volume *v, int busy)
         wr16(p + SB_STATE, busy ? rd16(p + SB_STATE) & ~1U : rd16(p + SB_STATE) | 1);
     if (busy)
         wr16(p + SB_MNT, rd16(p + SB_MNT) + 1);
-    wr32(p + 44 + (busy ? 0 : 4), utc(now()));  /* eingehaengt, geschrieben */
+    wr32(p + 44 + (busy ? 0 : 4), utc_time(now()));  /* eingehaengt, geschrieben */
     r = place(v, NONE, 1, 0);
     return r ? r : barrier(v);
 }
@@ -1716,7 +1711,7 @@ static int dir_touch(struct volume *v, uint32_t dir, int links)
     uint8_t *p = inode(v, dir, 1);
     if (!p)
         return EX(v)->m.err;
-    touch(EX(v), p, utc(now()));
+    touch(EX(v), p, utc_time(now()));
     wr16(p + I_LINKS, rd16(p + I_LINKS) + (uint32_t)links);
     return 0;
 }
@@ -1835,7 +1830,7 @@ static int ext_create(struct vnode *dir, const char *name, uint32_t len,
 {
     struct volume *v = dir->vol;
     struct ext *e = EX(v);
-    uint32_t up = ino_of(dir), ino, b = 0, g, u = utc(now());
+    uint32_t up = ino_of(dir), ino, b = 0, g, u = utc_time(now());
     int r = good_name(name, len), isdir = (attr & NKA_DIR) != 0;
     uint8_t *p;
 
@@ -1956,7 +1951,7 @@ static int drop(struct vnode *dir, struct vnode *vn, uint32_t neu,
         return 0;
     }
     wr16(q + I_LINKS, links ? links - 1 : 0);
-    stamp(e, q, I_CTIME, 0x84, utc(now()));
+    stamp(e, q, I_CTIME, 0x84, utc_time(now()));
     return links > 1 ? 0 : orphan(v, h.ino);
 }
 

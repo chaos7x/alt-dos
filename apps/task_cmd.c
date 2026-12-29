@@ -86,6 +86,8 @@ static char *next_word(char *p)
     return skip(p);
 }
 
+static int rest;                        /* put_numx: neun Stellen mit Nullen */
+
 /* Zahl rechtsbuendig in w Zeichen ausgeben, mit oder ohne Tausenderpunkte */
 static void put_numx(unsigned long v, int w, int dots)
 {
@@ -94,9 +96,9 @@ static void put_numx(unsigned long v, int w, int dots)
         10000UL, 1000UL, 100UL, 10UL, 1UL
     };
     char d[14], o[14];
-    int i, n = 0, k = 0, started = 0;
+    int i, n = 0, k = 0, started = rest;
 
-    for (i = 0; i < 10; i++) {                  /* ohne Langdivision    */
+    for (i = rest; i < 10; i++) {               /* ohne Langdivision    */
         char c = '0';
         while (v >= pw[i]) {
             v -= pw[i];
@@ -119,6 +121,33 @@ static void put_numx(unsigned long v, int w, int dots)
 }
 
 #define put_num(v, w) put_numx((v), (w), 1)
+
+/* Summen ueber 4 GB: Milliarden und Rest */
+struct sum { unsigned long g, r; };
+
+static void sum_add(struct sum *s, unsigned long g, unsigned long v)
+{
+    for (; v >= 1000000000UL; v -= 1000000000UL)
+        g++;
+    s->r += v;
+    if (s->r >= 1000000000UL) {
+        s->r -= 1000000000UL;
+        g++;
+    }
+    s->g += g;
+}
+
+static void put_sum(struct sum *s, int w)
+{
+    if (s->g) {
+        put_num(s->g, w - 12);
+        putc(ctry.th);
+        rest = 1;
+        w = 0;
+    }
+    put_num(s->r, w);
+    rest = 0;
+}
 
 static void put2(unsigned v)
 {
@@ -1231,7 +1260,7 @@ static void ds_get(unsigned k, struct fapi_dirent *e, const char *dir)
 static struct fapi_dirent e;
 static char pat[FAPI_PATHLEN], adir[FAPI_PATHLEN];
 static unsigned want, nowant, wcol, dl_files, dl_dirs;
-static unsigned long dl_total;
+static struct sum dl_total;
 static int all, page, lines, bare, wide, dl_sub, lower;
 
 #ifdef FAPI32
@@ -1252,7 +1281,7 @@ static void dir_one(const char *d)
     unsigned n, pass, jd;
     int sorted = 0, shown = 0;
     dl_files = dl_dirs = 0;
-    dl_total = 0;
+    dl_total.g = dl_total.r = 0;
     if (join_mask)
         dir_abs(d, adir);
     if (ds_ord[0]) {                    /* DIR /O: sammeln, sortieren     */
@@ -1315,7 +1344,7 @@ static void dir_one(const char *d)
         else {
             dl_files++;
             if (!(e.attr & DIRA_LINK))
-                dl_total += e.size;
+                sum_add(&dl_total, 0, e.size);
         }
         if (bare) {                             /* DIR /B                */
             if (e.name[0] == '.' && (!e.name[1] || (e.name[1] == '.' && !e.name[2])))
@@ -1412,7 +1441,7 @@ static void dir_one(const char *d)
             puts("\n");
         put_num(dl_files, 16);
         puts(" Datei(en),");
-        put_num(dl_total, 15);
+        put_sum(&dl_total, 15);
         puts(" Bytes\n");
         lines += 2;
     }
@@ -1602,7 +1631,8 @@ static void cmd_dir(char *arg)
         static char sp[FAPI_PATHLEN];
         static unsigned stk;
         unsigned depth = 0, top = 0, k;
-        unsigned long tf = 0, td = 0, tb = 0;
+        unsigned long tf = 0, td = 0;
+        struct sum tb;
         char __far *m;
         if (!stk) {
             stk = DosAllocSeg(0);
@@ -1615,7 +1645,8 @@ static void cmd_dir(char *arg)
         m = MK_FP(stk, 0);
         dir_one(sp);                            /* Anfang                 */
         tf = dl_files;
-        tb = dl_total;
+        tb.g = dl_total.g;
+        tb.r = dl_total.r;
         td = dl_dirs;
         for (k = 0; sp[k]; k++)
             m[k] = sp[k];
@@ -1645,7 +1676,7 @@ static void cmd_dir(char *arg)
                 continue;                       /* zu tief: nicht hinein  */
             dir_one(sp);
             tf += dl_files;
-            tb += dl_total;
+            sum_add(&tb, dl_total.g, dl_total.r);
             td += dl_dirs;
             fr[depth] = top;
             fn[depth] = 0;
@@ -1662,7 +1693,8 @@ static void cmd_dir(char *arg)
         }
         puts("\n     Anzahl angezeigter Dateien:\n");
         dl_files = (unsigned)tf;
-        dl_total = tb;
+        dl_total.g = tb.g;
+        dl_total.r = tb.r;
         dl_dirs = (unsigned)td;
     } else {
         dir_one(dir[0] ? dir : "");
@@ -1678,7 +1710,7 @@ static void cmd_dir(char *arg)
     }
     put_num(dl_files, 16);
     puts(" Datei(en),");
-    put_num(dl_total, 15);
+    put_sum(&dl_total, 15);
     puts(" Bytes\n");
     put_num(dl_dirs, 16);
     puts(" Verzeichnis(se),");

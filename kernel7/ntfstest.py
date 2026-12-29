@@ -225,6 +225,29 @@ def vergleiche(aus, soll):
     return bad + [f'zu viel: {p}' for p in ist if p not in soll]
 
 
+def auftraege(aus):
+    """60 zufaellige Auftraege fuer vorhandene und neue Dateien"""
+    da = [' '.join(z.split(' ')[5:]) for z in aus.splitlines() if z[:2] == 'F ']
+    dirs = [' '.join(z.split(' ')[3:]) + '/' for z in aus.splitlines() if z[:2] == 'D '] + ['']
+    z = []
+    for i in range(60):
+        q, w = rnd.choice(da), rnd.random()
+        neu = rnd.choice(dirs) + f'Neu {i} ' + 'x' * rnd.choice((1, 30, 180))
+        if w < .3:
+            z.append(f'W C:/{q}\t{rnd.randrange(1 << rnd.randrange(1, 20))}\t{rnd.randrange(1, 50000)}\t{i}')
+        elif w < .5:
+            z.append(f'D C:/{q}')
+        elif w < .6:
+            z.append(f'R C:/{q}\tC:/{neu}')
+        elif w < .7:
+            z.append(f'T C:/{q}\t{rnd.randrange(100000)}')
+        elif w < .8:
+            z.append(f'M C:/{neu}')
+        else:
+            z.append(f'C C:/{neu}')
+    return ('\n'.join(z + ['S', '']) ).encode()
+
+
 def main():
     host = sys.argv[1]
     schaeden = int(sys.argv[2]) if len(sys.argv) > 2 else 300
@@ -272,6 +295,13 @@ def main():
         except subprocess.TimeoutExpired:
             rc, aus, err = 99, '', 'haengt'
         n['MOUNT' in aus] += 1
+        if not rc and not err:          # und darauf schreiben
+            try:
+                r = subprocess.run([host, p, '-x', '0', '1', '64'], input=auftraege(lies(host, bilder[(0, 1, 2, 4)[i % 4]])[1]),
+                                   capture_output=True, timeout=100)
+                rc, err = r.returncode, r.stderr.decode('utf-8', 'replace')
+            except subprocess.TimeoutExpired:
+                rc, err = 98, 'Schreiben haengt'
         if rc or err:
             fehler += 1
             q = f'/tmp/ntfs-fehler{fehler}.img'
@@ -280,6 +310,16 @@ def main():
             if fehler > 4:
                 break
     print(f'  {n[0]} beschaedigte Laufwerke gelesen, {n[1]} abgelehnt')
+    # zufaellig aendern, dann dasselbe mit Stromausfaellen (ntfsw.py)
+    laeufe = [subprocess.Popen([sys.executable, os.path.dirname(os.path.abspath(__file__)) + '/ntfsw.py', host, b,
+                                '-s', str(s), '-n', '250', *w], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+              for b in bilder[:5] for s, w in ((1, ('-m',)), (2, ('-k', '4')))]
+    for i, p in enumerate(laeufe):
+        aus = p.communicate()[0]
+        if p.returncode:
+            fehler += 1
+            print(f'  FEHLER ntfsw.py {i}:\n{aus[-900:]}')
+    print(f'  {len(laeufe)} Laeufe mit zufaelligen Aenderungen')
     subprocess.run(['rm', '-rf', T])
     print(f'TEST NTFS: {fehler} Fehler, {"FEHLER" if fehler else "OK"}')
     return fehler

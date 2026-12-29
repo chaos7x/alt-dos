@@ -14,6 +14,7 @@
 static int bad;
 static char lw;
 static uint8_t cp;                      /* HPFS: Namen in Codepage 437, bis 254 */
+static uint8_t ganz;                    /* HPFS, NTFS: schon die leere Datei braucht Platz */
 static uint32_t seed = 1;
 static uint32_t crc_tab[256];
 static uint8_t soll[NF][FMAX], buf[65536];
@@ -490,8 +491,8 @@ static void voll(void)
     kb += i >> 10;
     ok = r == NK_E_FULL && frei() == 0 && vor - kb < 40 + (kb >> 7);     /* ext: Zeigerbloecke */
     ok &= neu("\\W\\T3", "geht nicht") == NK_E_FULL;
-    r = rm("\\W\\T3");                  /* HPFS: schon die leere Datei braucht Platz */
-    ok &= !r || (cp && r == NK_E_NOTFOUND);
+    r = rm("\\W\\T3");
+    ok &= !r || (ganz && r == NK_E_NOTFOUND);
     ok &= md("\\W\\T4") == NK_E_FULL && op("\\W\\T4", 0) == NK_E_NOTFOUND;
     if (!ok) {
         num((int32_t)kb); out(" KB, frei "); num((int32_t)frei()); out("\n");
@@ -706,6 +707,7 @@ void _start(const char *args)
     laufend();
     for (; lw <= 'Z' && !nk2(NK_VOLINFO, lw, &v) && !(v.flags & NKV_CD); lw++) {
         cp = v.fs[0] == 'H';
+        ganz = cp || v.fs[0] == 'N';
         namen();
         einfach();
         umbenennen();
