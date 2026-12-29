@@ -103,6 +103,9 @@ msgstr "invalid character in name - replaced by '.'"
 msgid "zweiter Name für ein Verzeichnis - gelöscht"
 msgstr "second name for a directory - deleted"
 
+msgid ": \".\" und \"..\" neu angelegt\n"
+msgstr ": \".\" and \"..\" recreated\n"
+
 msgid ": \".\" oder \"..\" fehlt\n"
 msgstr ": \".\" or \"..\" lost\n"
 

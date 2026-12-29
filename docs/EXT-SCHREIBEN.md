@@ -197,6 +197,14 @@ Laufwerk und `e2fsck -fn` sauber. AUTOCHECK: ext2 mitten im Schreiben
 hart beendet („not clean“), beim nächsten Start prüft AUTOCHECK, danach
 `clean`, Schreiben geht.
 
+### Nachtrag 29.12.2026 (6.8.2): leere Verzeichnisse
+
+Fällt auf ext2 der Strom aus, bevor der erste Block eines neuen
+Verzeichnisses geschrieben ist, ist er leer (alles Null oder ein leerer
+Eintrag über den ganzen Block). `CHKDSK /F` legt „.“ und „..“ dann neu an,
+was darin stand, kommt nach `lost+found`. Vorher gab UEXT mit „Schwere
+Fehler“ auf. Die weiteren Reparaturen der 6.9 sind hier nicht enthalten.
+
 ## Stand Stufe 3 (12.12.2026)
 
 ext3 (Journal ohne Prüfsummen, ohne `64bit`; Journal-Superblock v1
