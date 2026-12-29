@@ -424,6 +424,7 @@ void main(void)
                 DosExit(1);
             }
         }
+#ifdef FAPI32
         if (nt) {                       /* Kopien: hinten (Windows ab 2000) */
             unsigned long n = (bs[40] | (unsigned long)bs[41] << 8 | (unsigned long)bs[42] << 16 |
                                (unsigned long)bs[43] << 24);
@@ -444,6 +445,7 @@ void main(void)
                     puts("Kopie des Bootsektors nicht schreibbar.\r\n");
             }
         }
+#endif
         if (f32) {                      /* zweiter Teil des Startcodes   */
             pos = 2UL << 9;             /* in den reservierten Sektor 2  */
             if (DosSeek(h, &pos) || DosWrite(h, (void *)boot_32b, 512) != 512) {
