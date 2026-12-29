@@ -52,7 +52,7 @@ freigeben“): Zweig `6.8` = Stand der Freigabe, **eingefroren**.
 **6.8.1 ist freigegeben** (Entscheidung des Nutzers, 28.12.2026): `v6.8`
 bleibt daneben stehen.
 **Seit 29.12.2026 steht auf `6.8` die 6.8.2 zur Prüfung** (Härtung der
-Netzprogramme): ein Push baut nur die Testfassung `test-6.8.2`, `v6.8.1`
+Netzprogramme, dazu be376fa3, 97288f6b, a974cc53, d905fb0b, 41dfaf81): ein Push baut nur die Testfassung `test-6.8.2`, `v6.8.1`
 bleibt die neueste; Freigabe erst auf Wort des Nutzers.
 Korrekturen daher auf `main` sammeln und erst auf Wort des Nutzers als
 6.8.2 mit Testfassung per
