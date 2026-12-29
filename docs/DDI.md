@@ -258,7 +258,8 @@ Entscheidung des Nutzers (28.12.2026): der geteilte Grafiktreiber kommt in
 die 6.9 (vorher 6.99), zuerst für Matrox; Ziel ist eine gemeinsame
 Treiberschnittstelle mit der 7.x. Die Nummern sind noch **nicht
 festgeschrieben**: was 6.x und 7.x am Ende gemeinsam bekommen, wird mit den
-übrigen Grafikfragen entschieden.
+übrigen Grafikfragen entschieden; endgültig festgelegt wird es in der 6.10
+(Nutzer, 29.12.2026).
 
 - **Ring 0** (`MGA.SYS`): Karte finden, Register und Speicher einblenden,
   Modi, Bildwiederholrate. Er kann weiter alles allein, wie bis 6.8.
