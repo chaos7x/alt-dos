@@ -593,6 +593,23 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   FAPI zum Schreiben ins DMESG – erstes Codesegment hat 77 Byte frei),
   LOCATE (WHERE /R deckt es ab). Geprüft in QEMU (Test /tmp/claude-0/kw).
 
+- Durchsicht 29.12.2026 (gewöhnliche Fehler, QEMU gegen die GNU-Werkzeuge):
+  MOVE benennt ein vorhandenes Ziel erst in `MOVE$$$n.TMP` um und löscht es
+  nach dem Erfolg; scheitert etwas (auch ein schreibgeschütztes Ziel), liegt
+  alles wie vorher. Gleicher Pfad = nur umbenennen (Groß/klein). CMD:
+  `if_exist` (Platzhalter, `X\NUL`, `X\`, fehlendes Laufwerk), `COPY A+B A`
+  hängt an, `COPY A+B B` wird abgelehnt, `for_redir` setzt die Umleitung je
+  Durchlauf ein; Zwischenspeicher dafür ist `cbuf`, denn DGROUP von CMD ist
+  voll. SED und GREP: Zeilen bis 8.191 Zeichen, `[[:digit:]]` usw.
+  (`apps/cclass.h`); SED kann `s///2g` und `0,/re/`, behält die Zeilenenden
+  und bricht ab, statt zu kürzen (mit `-i` bleibt die Datei, wie sie war).
+  DIFF vergleicht Zeilen ab 4.096 Zeichen hinten Byte für Byte (`same_tail`,
+  dort ohne `-i`/`-b`/`-w`). PATCH kopiert Unverändertes direkt aus der
+  Datei; ein kaputter Abschnitt, einer über 65.000 Byte oder mit Zeilen über
+  4.095 Zeichen lässt die Datei unverändert. Bewusst nicht dabei: `2>`,
+  `CALL :Marke`, `EXIT /B`, `%ERRORLEVEL%`, `%%~nI` in CMD, `{}` in SED,
+  `-e` in GREP.
+
 - Strg+C an der Eingabezeile (Wunsch des Nutzers, 21.11.2026, wie
   COMMAND.COM): `read_line` setzt außerhalb von Stapeldateien den
   SIG_BREAK-Handler (`on_break`), KbdCharIn kehrt beim Signal mit 0 zurück,

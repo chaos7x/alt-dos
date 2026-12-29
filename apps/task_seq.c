@@ -115,6 +115,9 @@ void main(void)
             puts(sep);
         out(i, wd);
         firstout = 0;
+        if (step > 0 ? (unsigned long)last - (unsigned long)i < (unsigned long)step
+                     : (unsigned long)i - (unsigned long)last < 0UL - (unsigned long)step)
+            break;                      /* i + step liefe um            */
     }
     if (!firstout)
         puts("\r\n");

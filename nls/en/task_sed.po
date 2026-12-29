@@ -54,3 +54,33 @@ msgstr "sed: file not found: "
 
 msgid "kann Zwischendatei nicht anlegen"
 msgstr "cannot create temporary file"
+
+msgid "Zeile zu lang für diesen Ausdruck"
+msgstr "line too long for this regex"
+
+msgid "Datei bleibt unverändert"
+msgstr "file is left unchanged"
+
+msgid "Schreibfehler"
+msgstr "write error"
+
+msgid "Zeile zu lang (mehr als 8191 Zeichen)"
+msgstr "line too long (over 8191 characters)"
+
+msgid "enthält Nullbytes, keine Textdatei"
+msgstr "contains null bytes, not text"
+
+msgid "höchstens 8 Dateien"
+msgstr "at most 8 files"
+
+msgid "zu wenig Arbeitsspeicher"
+msgstr "not enough memory"
+
+msgid "Sicherung nicht möglich"
+msgstr "cannot make backup"
+
+msgid "schreibgeschützt oder in Benutzung"
+msgstr "read-only or in use"
+
+msgid "sed: Ergebnis liegt in "
+msgstr "sed: result is in "

@@ -1312,6 +1312,7 @@ Weiterarbeit der 286-Linie an 5.8 (freigegeben: `5.0` bis `5.7`).
   [--dry-run] [-i Patch] [Datei]` wendet vereinheitlichte Diffs an (auch
   aus git), sucht verschobene Abschnitte, Abgelehntes in `Datei.rej`,
   Zeilenenden wie in der Datei. Je Datei bis 256 KB / 16.000 Zeilen.
+  Ein kaputter oder zu großer Abschnitt lässt die Datei unverändert.
   Geprüft: Ausgabe gleich GNU diff, ein dort erzeugter Patch über 3.000
   Zeilen hin und mit `-R` zurück bytegleich.
 - Kleinwerkzeuge (23.11.2026, Setup-Diskette 3): `WHERE [/R Verz] [/Q]
@@ -1322,7 +1323,8 @@ Weiterarbeit der 286-Linie an 5.8 (freigegeben: `5.0` bis `5.7`).
   Windows, `UPTIME [-p] [-s]` (Last aus der Rechenzeit), `FREE [-m|-h]`,
   `UNAME [-a]`, `BASE64 [-d] [-w]`, `SHA256SUM` (wie MD5SUM/SHA1SUM, mit
   `-c`), `SED` (Teilmenge von GNU sed: s mit g/p/I/n, y, d, p, q, =, a,
-  i, c, Adressen und Bereiche, `!`, BRE und `-E`, Rückverweise, `-n`,
+  i, c, Adressen und Bereiche, `!`, BRE und `-E`, `[[:alpha:]]`,
+  Zeilen bis 8.191 Zeichen, Rückverweise, `-n`,
   `-i`; eigene Regex-Maschine), `HEXEDIT Datei` (Vollbild, Hex und Text,
   Suchen, Gehe zu, bis 256 KB). Geprüft in QEMU, SED/BASE64/SHA256SUM
   gleich den GNU-Werkzeugen.

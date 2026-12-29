@@ -215,9 +215,6 @@ msgstr "Read error.\n"
 msgid ": Überprüfung fehlgeschlagen.\n"
 msgstr ": verification failed.\n"
 
-msgid "Inhalt der Zieldatei ging vor dem Kopieren verloren.\n"
-msgstr "Contents of target file lost before copy.\n"
-
 msgid ": Datei nicht gefunden.\n"
 msgstr ": file not found.\n"
 

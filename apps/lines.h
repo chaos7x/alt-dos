@@ -13,7 +13,7 @@
 
 #define TX_NSEG     4
 #define TX_MAXL     16000u
-#define TX_LMAX     1024                /* Zeile beim Kopieren (Rest weg) */
+#define TX_LMAX     4096                /* Zeile im Puffer (Rest weg)     */
 
 struct text {
     unsigned seg[TX_NSEG];

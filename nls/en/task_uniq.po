@@ -24,3 +24,6 @@ msgstr "UNIQ: file not found - "
 
 msgid "UNIQ: Ausgabe kann nicht angelegt werden - "
 msgstr "UNIQ: output cannot be created - "
+
+msgid "UNIQ: Schreibfehler - "
+msgstr "UNIQ: write error - "
