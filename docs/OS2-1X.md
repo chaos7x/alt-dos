@@ -371,6 +371,27 @@ KbdCharIn mit IO_NOWAIT). Unser Code ist C über FAPI; wo eine Routine
 1:1 passt, mit Herkunftsvermerk übernehmen (BSD-3 verträgt sich mit
 GPL-2.0-or-later).
 
+### Mehrere Threads zugleich in der Schicht (29.12.2026)
+
+Die DLLs haben ein Datensegment je Prozess; statische Puffer teilen sich
+also alle Threads eines Programms. Zwei davon ergaben falsche Werte, wenn
+zwei Threads mit **verschiedenen** Dateien oder Pipes arbeiteten: der
+Zustand einer Pipe (früher `os2_nps`) und der Dateizeiger von
+DosChgFilePtr (`fpos`). Beide liegen jetzt wie die übrigen Werte rund um
+Dateizeiger, Dateigröße und Pipes auf dem Stapel des Rufers (`FS`/`LOC`);
+das gemeinsame Segment von DosPeekNmPipe nimmt sich ein Thread mit XCHG
+heraus (`pktake`).
+
+Prüfung: `tests/os2/os2race.c` (`\DEMO\OS2RACE.EXE`), zwei Threads, 10 s, je
+eigene Datei und eigene Pipe. Alte Fassung in QEMU: Zeiger 48-mal falsch,
+Pipe-Zustand 119-mal; neue Fassung nach rund 690.000 Durchläufen 0 und 0, ebenso in 86Box
+(386DX/40, 4 MB, 41.000 Durchläufe); NPTEST, OS2THR, OS2TEST unverändert.
+
+Bekannte Grenze: Pfadpuffer (`path1`, `path2`), Suchergebnis und
+Dateiangaben (DosOpen, DosMove, DosFindFirst, DosQPathInfo ...) sind
+weiter gemeinsam. Der Stapel eines OS/2-Programms ist oft nur 2 bis 4 KB
+groß, zwei Pfade zu 260 Byte passen dort nicht sicher hinein.
+
 ## Stufen (Vorschlag)
 
 1. **Grundgerüst**: `os2/` mit DOSCALLS (Datei, Speicher, Prozess,

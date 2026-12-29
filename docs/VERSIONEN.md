@@ -43,6 +43,14 @@ Datenblatt); CompactFlash-Karten nimmt `IDE.SYS` jetzt auch im einfachen
 IDE-Adapter an (`docs/TREIBER.md` „PCMCIA“). SETUP findet den Controller
 selbst, dazu laufen die Netzkarte 3Com 3C589 und die SCSI-Karte Adaptec
 APA-1460.
+Fehler aus einer Durchsicht der Quellen (29.12.2026, Kandidaten für 6.8.2,
+ohne den ersten auch für 5.8.1): Die DOS-Box verwechselte zwei Dateien,
+deren Pfade denselben Hashwert hatten, und kürzte zu lange Verzeichnisse
+beim Suchen und Löschen (`docs/DOSKERN.md`); fünf Fehler rund um Dateien
+unter Win16 (`docs/GUI-WIN16.md` „Dateien, Sperren und Programmende“);
+Dateizeiger und Pipes mehrerer Threads in OS/2-Programmen
+(`docs/OS2-1X.md`); `FAPI_SEEK` prüfte die Adresse des Ergebnisses nur auf
+Lesen.
 
 AT-DOS 6.8.2 zur Prüfung (Entscheidung des Nutzers, 29.12.2026: „Ja, beide als
 Testfassung“, zusammen mit 5.8.1): Zweig `6.8` = 6.8.1 plus die Härtung der

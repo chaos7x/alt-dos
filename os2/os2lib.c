@@ -15,22 +15,26 @@ unsigned os2_strlen(const char __far *s)
     return n;
 }
 
-struct fapi_npstate os2_nps;
-
-unsigned os2_npstat(USHORT h)
+unsigned os2_npset(USHORT h, PNPS p)
 {
-    os2_nps.mask = 0;
-    os2_nps.name = 0;
-    return F(NK_NPIPE, NPIPE_STATE, h, OWN(&os2_nps));
+    p->name = 0;
+    return fx(NK_NPIPE, FP_SEG(p), NPIPE_STATE, h, FP_OFF(p));
+}
+
+unsigned os2_npstat(USHORT h, PNPS p)
+{
+    p->mask = 0;
+    return os2_npset(h, p);
 }
 
 USHORT os2_nperr(USHORT h, unsigned r)
 {
+    struct fapi_npstate s;
     if (r == NK_E_AGAIN)
         return ERROR_NO_DATA;
     if (r != NK_ERROR)
         return os2_err(r, ERROR_BAD_PIPE);
-    if (os2_npstat(h) || os2_nps.state == NPS_DISC || os2_nps.state == NPS_LISTEN)
+    if (os2_npstat(h, &s) || s.state == NPS_DISC || s.state == NPS_LISTEN)
         return ERROR_PIPE_NOT_CONNECTED;
     return ERROR_BROKEN_PIPE;
 }
