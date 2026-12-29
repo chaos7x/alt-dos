@@ -2117,6 +2117,16 @@ in task_setup.c, `el3_pcfind`/`el3_pcon` in `chip/el3.h` (286-Code),
 7bc3923c, 22e220c8, 35d24f8e, 9ce95e76, 6bb10060): SSH, SFTP, SCP, SMBCLI,
 KINIT/LOGON, CURL, WGET, FTP. `krb_host_ok` steht hier in `task_logon.c`
 (auf main `krbhost.c`), kein TLS, kein SSH-Server.
+(327) offen, *Fehler* – Dateien und Sperren unter Win16 (main d905fb0b,
+29.12.2026, auch in 5.8, Kandidat 5.8.1): `gui/krnl.c` – volle Sperrtabelle
+meldete Erfolg (`lk_set` jetzt 33/36), alte Größe nach Kürzen über ein
+zweites Handle (`f_rw`), `h_task_end`, Registersicherung in `dos_int` auf dem
+Stapel, `we_keep` in WinExec; dazu `gui/print.c` (`f_own`). Prüfen mit
+`gui/demo/r_fil.c`, Soll `R_FIL.LOG`. 286-Code, nur von Hand übertragbar.
+(328) offen, *Fehler* – `FAPI_SEEK` prüft das Ergebnisfeld nur auf Lesen (main
+97288f6b, 29.12.2026, auch in 5.8): in kernel.c `user_ok(usel, a2, 4, 1)`.
+Der Rest des Commits (AudMidiRead) ist 6.8. Aus derselben Durchsicht nicht
+nötig: a974cc53 (DEM) und 41dfaf81 (Threads in der OS/2-Schicht).
 **Fehlerbehebungen aus 6.8 sind bis (306) übernommen** (28.12.2026; bis
 (292) = main ed91b7df am 27.12.2026). Was darüber „offen“ heißt, sind neue Funktionen oder Tempo
 und kommt nur auf Wort des Nutzers; beim nächsten Durchgang ab (307)
