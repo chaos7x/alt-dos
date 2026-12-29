@@ -1832,6 +1832,11 @@ DC) und Testserver mit verfälschten Antworten:
   Längen werden ohne Überlauf geprüft, RSA-Schlüssel unter 1024 Bit
   abgelehnt. Nicht ausgewertet werden pathLen, Schlüsselverwendung und
   Namensbeschränkungen der Zertifikate.
+- **Kerberos und LOGON** (`apps/krb5.c`, `apps/krbhost.c`): Die Prüfung des
+  DC über das Rechnerkonto vergleicht jetzt auch Domäne und Benutzer im
+  Ticket mit der Eingabe. Anmelden muss man sich deshalb mit dem Kontonamen
+  oder `konto@domäne`, ein abweichender UPN geht nicht. Zahl der Iterationen
+  4.096 bis 100.000.
 
 ## Verlauf aus CLAUDE.md
 

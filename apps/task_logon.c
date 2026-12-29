@@ -320,10 +320,11 @@ void main(void)
         out("$ beim DC nicht nutzbar: ");
         fail(e, 1);
     }
-    if (!krb_host_ok(&hs, &df)) {
+    if (!krb_host_ok(&hs, &df, user)) {
         cr_zero(&tgt, sizeof(tgt));
         fail("Der DC konnte sich nicht ausweisen (Rechnerschl\x81ssel passt nicht) -\r\n"
-             "Anmeldung abgelehnt. Falscher DC oder Rechnerkonto neu angelegt (DOMJOIN).", 1);
+             "Anmeldung abgelehnt. Falscher DC, Rechnerkonto neu angelegt (DOMJOIN)\r\n"
+             "oder nicht der Kontoname eingegeben.", 1);
     }
     if (krb_cc_init(&tgt))
         fail("Kann die Ablage nicht schreiben (%TEMP%).", 1);
