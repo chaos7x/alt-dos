@@ -2644,6 +2644,8 @@ Schreiben und Ausschalten im laufenden System (486 mit 4 MB, AHCI, VirtIO), SETU
 CHKDSK, danach allein davon gestartet; ganz formatieren dauert für 98 MB 18 s bzw. 8 s. Nicht geprüft: echte Hardware.
 Dabei gefunden: alte Daten in Lücken (oben) und, beim Übernehmen von main, verschlüsselte Netzlaufwerke, die
 nicht mehr verbanden (in der 6.9 ebenso, dort behoben).
+Ganze `test.sh` nach dem Übernehmen von main (bis c455bab8): 198 von 199. Beim Netztest mit absichtlich verlorenen
+Paketen blieb einmal die Namensauflösung ohne Antwort; dreimal wiederholt, dreimal gut.
 
 ## Nächste Schritte (Vorschlag)
 
