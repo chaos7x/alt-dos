@@ -38,6 +38,9 @@
  * Verzeichnis 16 Byte (Inode, Elternteil, ".."), die Deskriptoren.
  * ERRORLEVEL wie CHKDSK: 0 sauber, 1 Fehler behoben, 3 Fehler nicht
  * behoben oder nicht pruefbar.
+ *
+ * Dieselbe Quelle steckt in CHKDSK, AUTOCHK, FORMAT und SYS der 7.x (FAPI32,
+ * kernel7/chk/uext.c); in Segmenten deshalb feste Breiten.
  */
 #include <i86.h>
 #include "fapi.h"
@@ -69,6 +72,7 @@
 #define S_IFIFO  0x1000
 #define IF_INDEX 0x1000UL
 #define IF_EXTENTS 0x80000UL
+#define IF_EXT4  0x50342000UL           /* huge, verity, ea_inode, inline, casefold, imagic */
 
 #define SCHALT(y)  (!((y) & 3) && ((y) % 100 || !((y) % 400)))
 
@@ -289,11 +293,13 @@ static unsigned seg_zero(unsigned sz)
     unsigned k, sel = DosAllocSeg(sz);  /* 0 = 64 KB                    */
     if (FAPI_FAILED(sel) || !sel)
         return 0;
+#ifndef FAPI32                          /* 7.x: ist schon genullt        */
     for (k = 0; ; k++) {
         ((unsigned char __far *)MK_FP(sel, 0))[k] = 0;
         if (k == (sz ? sz - 1 : 0xFFFFu))
             break;
     }
+#endif
     return sel;
 }
 
@@ -334,14 +340,14 @@ static void bit_set(unsigned *t, unsigned long i, int v)
         *p &= (unsigned char)~m;
 }
 
-static unsigned __far *cnt_p(unsigned long ino)
+static unsigned short __far *cnt_p(unsigned long ino)
 {
-    return (unsigned __far *)MK_FP(icn[(unsigned)(ino >> 15)], ((unsigned)ino & 0x7FFF) << 1);
+    return (unsigned short __far *)MK_FP(icn[(unsigned)(ino >> 15)], ((unsigned)ino & 0x7FFF) << 1);
 }
 
 static void cnt_add(unsigned long ino, int d)
 {
-    unsigned __far *p = cnt_p(ino);
+    unsigned short __far *p = cnt_p(ino);
     if (d > 0 && *p != 0xFFFFu)
         (*p)++;
     else if (d < 0 && *p)
@@ -640,8 +646,18 @@ static int walk_blocks(unsigned long ino, unsigned char *in)
         }
     }
     blocks = rd32(in + 28);
-    if (mode == S_IFCHR || mode == S_IFBLK || mode == S_IFIFO || mode == S_IFSOCK)
-        return ch;                              /* keine Bloecke           */
+    if (mode == S_IFCHR || mode == S_IFBLK || mode == S_IFIFO || mode == S_IFSOCK) {
+        b = ea ? 1UL << sh : 0;                 /* keine Bloecke           */
+        if (blocks != b || rd32(in + 4)) {
+            ino_msg(ino, "Ger\x84tedatei mit Inhalt");
+            if (fix) {
+                wr32(in + 4, 0);
+                wr32(in + 28, b);
+                ch = 1;
+            }
+        }
+        return ch;
+    }
     if (mode == S_IFLNK && blocks == (ea ? (unsigned long)bs >> 9 : 0))
         return ch;                              /* kurzer Verweis im Inode */
     if (rd32(in + 32) & IF_EXTENTS) {
@@ -669,6 +685,13 @@ static int walk_blocks(unsigned long ino, unsigned char *in)
     if (ino == 7 || ino == jino || ino == 1)
         return ch;
     if (mode == S_IFDIR) {
+        if (rd32(in + 108)) {                   /* i_size_high          */
+            ino_msg(ino, "Werte in unbenutzten Feldern");
+            if (fix) {
+                wr32(in + 108, 0);
+                ch = 1;
+            }
+        }
         if ((sz & (bs - 1)) || (sz >> bshift) > w_last || (sz >> bshift) < w_last) {
             ino_num(ino, "Verzeichnisgr\x94\xE1" "e ist", sz, w_last << bshift);
             if (fix) {
@@ -677,6 +700,16 @@ static int walk_blocks(unsigned long ino, unsigned char *in)
             }
         }
     } else if (mode == S_IFREG || mode == S_IFLNK) {
+        /* mehr als drei Stufen Zeiger fassen (16 GB bei 1 KB, 4 TB bei 4 KB) */
+        if ((rd32(in + 108) >> (4 * bshift - 38)) != 0) {
+            b = sz && sz <= (w_last << bshift) ? sz : w_last << bshift;
+            ino_num(ino, "unm\x94gliche Gr\x94\xE1" "e, ab 4 GB", rd32(in + 108), b);
+            if (fix) {
+                wr32(in + 108, 0);
+                wr32(in + 4, sz = b);
+                ch = 1;
+            }
+        }
         if (!rd32(in + 108) && w_last && sz < ((w_last - 1) << bshift)) {
             ino_num(ino, "Gr\x94\xE1" "e ist", sz, w_last << bshift);
             if (fix) {
@@ -751,6 +784,41 @@ static int pass1(void)
                     }
                     bit_set(iub, ino, 1);
                     inused++;
+                }
+                if (ino >= first_ino || ino == 2) {
+                    unsigned long fl;
+                    if (rd32(in + 20)) {        /* i_dtime               */
+                        ino_msg(ino, "in Benutzung, aber mit L\x94schzeit");
+                        if (fix) {
+                            wr32(in + 20, 0);
+                            ch = 1;
+                        }
+                    }
+                    fl = rd32(in + 32) &
+                        ((mode & S_IFMT) == S_IFDIR ? IF_EXT4 : IF_EXT4 | IF_INDEX);
+                    if (fl) {
+                        ino_msg(ino, "Kennzeichen, die hier nicht gelten");
+                        if (fix) {
+                            wr32(in + 32, rd32(in + 32) & ~fl);
+                            ch = 1;
+                        }
+                    }
+                    if (isize > 128 && ((rd16(in + 128) & 3) || rd16(in + 128) > isize - 128)) {
+                        ino_msg(ino, "L\x84nge der Zusatzfelder falsch");
+                        if (fix) {
+                            wr16(in + 128, 32);
+                            ch = 1;
+                        }
+                    }
+                    /* i_faddr, i_blocks_high, i_file_acl_high           */
+                    if (rd32(in + 112) || rd32(in + 116)) {
+                        ino_msg(ino, "Werte in unbenutzten Feldern");
+                        if (fix) {
+                            wr32(in + 112, 0);
+                            wr32(in + 116, 0);
+                            ch = 1;
+                        }
+                    }
                 }
                 {
                     unsigned char __far *tp = typ_p(ino);
@@ -1072,6 +1140,53 @@ static void ent_msg(unsigned long dir, const unsigned char *e, const char *msg)
 }
 
 
+static unsigned long free_hint;
+
+static unsigned long blk_new(void)
+{
+    unsigned long i, tot = nblk - first_data;
+    for (i = free_hint; i < tot; i++)
+        if (!bit_get(ubm, i)) {
+            bit_set(ubm, i, 1);
+            nused++;
+            free_hint = i + 1;
+            return i + first_data;
+        }
+    return 0;
+}
+
+/* Loch in einem Verzeichnis (cin) an Stelle lb mit einem leeren Block
+   fuellen; hinter dem einfach indirekten Bereich nicht -> 0 ok */
+static int dir_fill(unsigned long dir, unsigned long lb)
+{
+    unsigned long b, ind = 0;
+    unsigned k;
+    if (lb >= 12 + ((unsigned long)bs >> 2) || (b = blk_new()) == 0)
+        return -1;
+    if (lb >= 12) {
+        ind = rd32(cin + 88);
+        if (!ind) {                     /* auch der Zeigerblock fehlt    */
+            if ((ind = blk_new()) == 0)
+                return -1;
+            wr32(cin + 88, ind);
+            wr32(cin + 28, rd32(cin + 28) + (1UL << sh));
+            for (k = 0; k < bs; k++)
+                db[k] = 0;
+        } else if (rd_blk(ind, db))
+            return -1;
+        wr32(db + 4 * (unsigned)(lb - 12), b);
+        if (wr_blk(ind, db))
+            return -1;
+        bm_c[0] = 0;
+    } else
+        wr32(cin + 40 + 4 * (unsigned)lb, b);
+    for (k = 0; k < bs; k++)
+        db[k] = 0;
+    wr16(db + 4, bs);                   /* ein freier Eintrag            */
+    wr32(cin + 28, rd32(cin + 28) + (1UL << sh));
+    return wr_blk(b, db) || ino_write(dir) ? -1 : 0;
+}
+
 static int check_dir(unsigned long __far *de)
 {
     unsigned long dir = de[0], nb, lb, b, t;
@@ -1085,8 +1200,20 @@ static int check_dir(unsigned long __far *de)
     bm_c[0] = bm_c[1] = bm_c[2] = 0;
     for (lb = 0; lb < nb; lb++) {
         b = bmap(cin, lb);
-        if (!b)
-            continue;                           /* Loch: e2fsck legt neu an */
+        if (!b) {                               /* Loch: wie e2fsck fuellen */
+            problem();
+            puts("Verzeichnis-Inode ");
+            put_num(dir, -1);
+            puts(": ein Block fehlt\n");
+            if (!fix || !lb || dir_fill(dir, lb)) {
+                left = 1;
+                if (!lb) {
+                    broken = 1;
+                    return 0;
+                }
+            }
+            continue;
+        }
         if (rd_blk(b, db))
             return -1;
         ch = 0;
@@ -1355,14 +1482,11 @@ static int pass3(void)
         puts("\n");
         if (!fix)
             continue;
-        if (ino_read(e[0]))
+        if (ino_read(e[0]) || (t = bmap(cin, 0)) == 0 || rd_blk(t, db) ||
+            (off = rd16(db + 4)) + 12 > bs) {   /* hinter "."             */
+            left = 1;
             continue;
-        t = bmap(cin, 0);
-        if (!t || rd_blk(t, db))
-            continue;
-        off = rd16(db + 4);                     /* hinter "."             */
-        if (off + 12 > bs)
-            continue;
+        }
         wr32(db + off, e[1]);
         if (wr_blk(t, db) == 0) {
             if (e[2])
@@ -1441,21 +1565,6 @@ static int pass4(void)
 }
 
 /* ---- doppelt belegte Bloecke kopieren (nach Durchgang 1, /F) ----------- */
-static unsigned long free_hint;
-
-static unsigned long blk_new(void)
-{
-    unsigned long i, tot = nblk - first_data;
-    for (i = free_hint; i < tot; i++)
-        if (!bit_get(ubm, i)) {
-            bit_set(ubm, i, 1);
-            nused++;
-            free_hint = i + 1;
-            return i + first_data;
-        }
-    return 0;
-}
-
 static void clone_dups(void)
 {
     unsigned i;
@@ -1482,6 +1591,18 @@ static void clone_dups(void)
 }
 
 /* ---- Durchgang 5: Bitmaps und Zaehler ---------------------------------- */
+/* hinter dem letzten Eintrag einer Bitmap (db) ist alles belegt          */
+static int bm_tail(unsigned long k)
+{
+    int bad = 0;
+    for (; k < 8UL * bs; k++)
+        if (!(db[(unsigned)(k >> 3)] & (1 << ((unsigned)k & 7)))) {
+            db[(unsigned)(k >> 3)] |= (unsigned char)(1 << ((unsigned)k & 7));
+            bad++;
+        }
+    return bad;
+}
+
 static int pass5(void)
 {
     unsigned long g, start, cnt, k, fb, fi, ndg, tfb = 0, tfi = 0, ino0 = 1;
@@ -1512,6 +1633,7 @@ static int pass5(void)
                 ch = 1;
             }
         }
+        bad += bm_tail(cnt);
         if (bad) {
             problem();
             puts("Block-Bitmap der Gruppe ");
@@ -1544,6 +1666,7 @@ static int pass5(void)
                     *bp &= (unsigned char)~m;
             }
         }
+        bad += bm_tail(ipg);
         if (bad) {
             problem();
             puts("Inode-Bitmap der Gruppe ");
@@ -1792,6 +1915,60 @@ static int j_replay(void)
     return 0;
 }
 
+/* Ist das Journal brauchbar? Sonst koennte niemand das Laufwerk mehr
+   einhaengen; /F macht ext2 daraus, seine Bloecke werden in Durchgang 5 frei */
+static int j_good(void)
+{
+    unsigned long k, b, max;
+    unsigned off;
+    if (rd_secs(ino_sec(jino, &off), sec, 1))
+        return 1;                       /* nicht lesbar: nichts anfassen */
+    for (k = 0; k < 128; k++)
+        jin[(unsigned)k] = sec[off + (unsigned)k];
+    bm_c[0] = bm_c[1] = bm_c[2] = 0;
+    if ((rd16(jin) & S_IFMT) != S_IFREG || !rd16(jin + 26) || !in_range(b = j_phys(0)))
+        return 0;
+    if (rd_blk(b, jdb))
+        return 1;
+    max = be32(jdb + 0x10);
+    if (be32(jdb) != JBD_MAGIC || (be32(jdb + 4) != 3 && be32(jdb + 4) != 4) ||
+        be32(jdb + 0x0C) != bs || max > (rd32(jin + 4) >> bshift) ||
+        !be32(jdb + 0x14) || be32(jdb + 0x14) >= max)
+        return 0;
+    for (k = 0; k < (rd32(jin + 4) >> bshift); k++)
+        if (!in_range(j_phys(k)))
+            return 0;
+    return 1;
+}
+
+static void j_check(void)
+{
+    unsigned off, k;
+    unsigned long s;
+    if (!jino || jino > ninodes || j_good())
+        return;
+    problem();
+    puts("Das Journal ist besch\x84" "digt - ohne Journal ist das Laufwerk ext2.\n");
+    if (!fix)
+        return;
+    s = ino_sec(jino, &off);
+    if (rd_secs(s, sec, 1))
+        return;
+    for (k = 0; k < 128; k++)
+        sec[off + k] = 0;
+    if (wr_secs(s, sec, 1))
+        return;
+    cmp &= ~CMP_JOURNAL;
+    wr32(sb + 92, cmp);
+    inc &= ~INC_RECOVER;
+    wr32(sb + 96, inc);
+    sb[0xFD] = 0;                       /* s_jnl_backup_type, _blocks    */
+    for (k = 0; k < 68; k++)
+        sb[0x10C + k] = 0;
+    jino = 0;
+    wr32(sb + 0xE0, 0);
+}
+
 /* ---- Zusammenfassung ---------------------------------------------------- */
 static int kb_units;
 
@@ -1971,6 +2148,7 @@ static int do_check(void)
         DosClose(hd);
         return 3;
     }
+    j_check();
     claim_meta();
     if (!broken && rd32(sb + 0xE8)) {           /* Waisenliste            */
         problem();
@@ -2016,6 +2194,7 @@ static int do_check(void)
 #include "uext_tofat.c"
 #endif
 
+#ifndef FAPI32                          /* 7.x: kernel7/chk/uext.c       */
 static char bfile[FAPI_PATHLEN];
 
 void main(void)
@@ -2088,3 +2267,4 @@ void main(void)
     DosExit(do_check());
 #endif
 }
+#endif

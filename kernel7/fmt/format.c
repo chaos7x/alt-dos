@@ -3,17 +3,20 @@
  *
  *   FORMAT Laufwerk: [/V[:Bezeichnung]] [/Q] [/S] [/FS:Dateisystem]
  *
- * Bisher nur FAT. Disketten muessen Spuren haben (sind heute immer
+ * FAT legt mkfat.c an, HPFS und ext2/ext3 die Quellen der 6.x (chk/uhpfs.c,
+ * chk/uext.c). Disketten muessen Spuren haben (sind heute immer
  * vorformatiert), die legt es nicht an. ERRORLEVEL: 0 gut, 3 abgebrochen oder
  * Fehler, 4 falscher Aufruf. */
 #include "mkfat.h"
 #include "fapi32.h"
+#include "chk.h"
 #include "../../apps/util.h"
 
 uint8_t fmt_buf[FMT_BUF * 512];
 static char args[FAPI_ARGLEN], cs[FAPI_PATHLEN];
 static struct fmt f;
 static unsigned hd, drive = 26;
+enum { HPFS = 100, EXT2, EXT3 };          /* statt der Bits von FAT */
 
 /* --- fuer mkfat.c --- */
 
@@ -37,6 +40,9 @@ void fmt_progress(unsigned p)
         puts("\n");
 }
 
+/* --- fuer uhpfs.c und uext.c --- */
+void chk_out(const char *s) { puts(s); }
+
 /* --- Programm --- */
 
 static void __attribute__((noreturn)) stop(unsigned rc, const char *msg)
@@ -52,8 +58,9 @@ static void letter(const char *a, const char *b)
     puts(b);
 }
 
-/* gross und nur, was in eine Bezeichnung darf; 0 = gut */
-static int clean(char *s)
+/* gross und nur, was in eine Bezeichnung darf; 0 = gut. ext: 16 Zeichen, wie
+ * getippt */
+static int clean(char *s, int ext)
 {
     const char *p;
     unsigned i;
@@ -61,9 +68,10 @@ static int clean(char *s)
         for (p = "*?/\\|.,;:+=<>[]\""; *p; p++)
             if (s[i] == *p)
                 return -1;
-        if ((uint8_t)s[i] < ' ' || i >= 11)
+        if ((uint8_t)s[i] < ' ' || i >= (ext ? 16U : 11U))
             return -1;
-        s[i] = up(s[i]);
+        if (!ext)
+            s[i] = up(s[i]);
     }
     return 0;
 }
@@ -75,7 +83,7 @@ static void help(void)
          "  /V   Datentr\x84gerbezeichnung\n"
          "  /Q   Schnellformatierung, ohne die Oberfl\x84" "che zu pr\x81" "fen\n"
          "  /S   Systemdateien \x81" "bertragen (SYS)\n"
-         "  /FS  FAT, FAT12, FAT16 oder FAT32\n"
+         "  /FS  FAT, FAT12, FAT16, FAT32, HPFS, EXT2 oder EXT3\n"
          "       (Vorgabe nach Partitionstyp und Gr\x94\xE1" "e)\n");
     DosExit(0);
 }
@@ -121,21 +129,43 @@ static void ask_label(void)
         in[n] = 0;
         if (!n)
             return;
-        if (!clean(in) && !DosLabel(drive, &l, in))
+        if (!clean(in, 0) && !DosLabel(drive, &l, in))
             return;
         puts("Ung\x81ltige Zeichen in der Bezeichnung (h\x94" "chstens 11).\n");
     }
 }
 
+static void sure(void)
+{
+    letter(f.floppy ? "ACHTUNG: ALLE DATEN AUF DER DISKETTE IN LAUFWERK " :
+           "ACHTUNG: ALLE DATEN AUF DEM LAUFWERK ", ": GEHEN VERLOREN!\n");
+    puts("Formatierung durchf\x81hren (J/N)? ");
+    if (!ask_yn())
+        DosExit(3);
+}
+
+static void system(void)
+{
+    char c = cs[1] == ':' ? cs[0] : 'C';
+    scopy(cs, "C:\\DOS\\SYS.EXE X:", sizeof cs);
+    cs[0] = c;
+    cs[15] = (char)('A' + drive);
+    puts("\n");
+    if (DosExecPgm(cs, EXEC_SYNC))
+        stop(3, "SYS.EXE fehlt - System nicht \x81" "bertragen.\n");
+    if (DosQChildRC())
+        DosExit(3);
+}
+
 void main(void)
 {
     static struct fapi_fsinfo fi;
-    static const char *const fs[] = { "FAT", "FAT12", "FAT16", "FAT32" };
-    static const uint8_t bits[] = { 0, 12, 16, 32 };
-    unsigned heads = 255, spt = 63, k, bk = 0, sys = 0, lab = 0, given = 0;
+    static const char *const fs[] = { "FAT", "FAT12", "FAT16", "FAT32", "HPFS", "EXT2", "EXT3" };
+    static const uint8_t bits[] = { 0, 12, 16, 32, HPFS, EXT2, EXT3 };
+    unsigned heads = 255, spt = 63, k, bk = 0, sys = 0, lab = 0, given = 0, want = 0;
     unsigned short t[2];
     const char *e;
-    char *a, w[40];
+    char *a, w[40], label[40] = "";
 
     DosGetArgs(args);
     for (a = args; *(a = word(skip(a), w, sizeof w), w);) {
@@ -151,17 +181,15 @@ void main(void)
             bk = 1;
         else if (w[0] == '/' && up(w[1]) == 'V' && (!w[2] || w[2] == ':')) {
             if (w[2] && w[3]) {
-                if (clean(w + 3))
-                    stop(4, "Ung\x81ltige Zeichen in der Bezeichnung (h\x94" "chstens 11).\n");
-                scopy(f.label, w + 3, sizeof f.label);
+                scopy(label, w + 3, sizeof label);
             }
             lab = w[2] != 0;
         } else if (w[0] == '/' && up(w[1]) == 'F' && up(w[2]) == 'S' && w[3] == ':') {
-            for (k = 0; k < 4 && !same(w + 4, fs[k]); k++)
+            for (k = 0; k < 7 && !same(w + 4, fs[k]); k++)
                 ;
-            if (k == 4)
-                stop(3, "Dieses Dateisystem kann die 7.x noch nicht anlegen (nur FAT).\n");
-            f.bits = bits[k];
+            if (k == 7)
+                stop(3, "FORMAT kennt FAT, FAT12, FAT16, FAT32, HPFS, EXT2 und EXT3.\n");
+            want = bits[k];
             given = 1;
         } else {
             puts("Ung\x81ltiger Parameter - ");
@@ -188,6 +216,30 @@ void main(void)
     f.hidden = fi.hidden;
     f.heads = (uint16_t)heads;
     f.spt = (uint16_t)spt;
+    if (!given && same(fi.fsname, "RAW"))       /* mit FDISK angelegt */
+        want = fi.ptype == 0x83 ? EXT2 :
+               fi.ptype == 0x07 && !(fi.flags & FSI_GPT) ? HPFS : 0;
+    if (clean(label, want > HPFS))
+        stop(4, want > HPFS ? "Ung\x81ltige Zeichen in der Bezeichnung (h\x94" "chstens 16).\n" :
+             "Ung\x81ltige Zeichen in der Bezeichnung (h\x94" "chstens 11).\n");
+    if (want >= HPFS) {
+        if (!bk)
+            sure();
+        if (want == HPFS ? fmt_hpfs(drive, f.quick, label, !lab && !bk) :
+            fmt_ext(drive, want == EXT3, f.quick, label, !lab && !bk))
+            DosExit(3);
+        /* mit C: allein auf einer Platte oder unter 4 MB hat der Start den Teil
+         * des Kernels dafuer weggeworfen (fs.c); beim naechsten bleibt er */
+        if (DosQFSInfo(drive, &fi) || same(fi.fsname, "RAW")) {
+            puts("Das Laufwerk ist nach dem n\x84" "chsten Neustart benutzbar.\n");
+            if (sys)
+                stop(3, "Danach SYS aufrufen, um das System zu \x81" "bertragen.\n");
+        } else if (sys)
+            system();
+        return;
+    }
+    scopy(f.label, label, sizeof f.label);
+    f.bits = (uint8_t)want;
     if (!given && (fi.ptype == 0x0B || fi.ptype == 0x0C || same(fi.fsname, "FAT32")))
         f.bits = 32;
     else if (!given && fi.ptype == 1)
@@ -200,13 +252,8 @@ void main(void)
     if (e)
         stop(3, e);
 
-    if (!bk) {
-        letter(f.floppy ? "ACHTUNG: ALLE DATEN AUF DER DISKETTE IN LAUFWERK " :
-               "ACHTUNG: ALLE DATEN AUF DEM LAUFWERK ", ": GEHEN VERLOREN!\n");
-        puts("Formatierung durchf\x81hren (J/N)? ");
-        if (!ask_yn())
-            DosExit(3);
-    }
+    if (!bk)
+        sure();
     hd = DosOpenDrive(drive, DRV_OPEN_LOCK | DRV_OPEN_LBA);
     if (FAPI_FAILED(hd))
         stop(3, hd == FAPI_ERR_WP ? "Der Datentr\x84ger ist schreibgesch\x81tzt.\n" :
@@ -228,15 +275,6 @@ void main(void)
     if (!lab && !bk)
         ask_label();
     DosQFSInfo(drive, &fi);             /* haengt es wieder ein */
-    if (sys) {
-        k = slen(cs) ? (unsigned)(up(cs[0]) - 'A') : 2;
-        scopy(cs, "C:\\DOS\\SYS.EXE X:", sizeof cs);
-        cs[0] = (char)('A' + k);
-        cs[15] = (char)('A' + drive);
-        puts("\n");
-        if (DosExecPgm(cs, EXEC_SYNC))
-            stop(3, "SYS.EXE fehlt - System nicht \x81" "bertragen.\n");
-        if (DosQChildRC())
-            DosExit(3);
-    }
+    if (sys)
+        system();
 }

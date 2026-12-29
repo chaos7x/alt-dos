@@ -7,6 +7,7 @@
  * es ganz in den Speicher, damit auch C: frei ist. Nur native API. */
 #include "nk.h"
 #include "chk.h"
+#include "mini.h"
 
 static int32_t hd;
 
@@ -33,9 +34,10 @@ int chk_read(uint32_t sec, uint32_t n, void *buf)
     return nk5(NK_READ, NK_U(hd), NK_U(buf), n * 512, sec << 9, sec >> 23) !=
            (int32_t)(n * 512);
 }
-int chk_write(uint32_t sec, const void *buf)
+int chk_write(uint32_t sec, uint32_t n, const void *buf)
 {
-    return nk5(NK_WRITE, NK_U(hd), NK_U(buf), 512, sec << 9, sec >> 23) != 512;
+    return nk5(NK_WRITE, NK_U(hd), NK_U(buf), n * 512, sec << 9, sec >> 23) !=
+           (int32_t)(n * 512);
 }
 int  chk_sync(void) { return nk1(NK_SYNC, -1) < 0; }
 void chk_out(const char *s)
@@ -121,10 +123,27 @@ static int check(char drive, uint32_t now)
     }
     nk2(NK_FILEINFO, hd, &i);
     c.sectors = i.size_lo >> 9 | i.size_hi << 23;
-    r = chk_fat(&c);
+    mini_start(&c, 0);
+    r = chk_any(&c);
+    mini_end();
     nk1(NK_CLOSE, hd);
     chk_out("\n");
     return r;
+}
+
+/* Die Pruefkerne rechnen mit frisch geladenen Variablen. Vor dem zweiten Laufwerk
+ * deshalb alle zurueck auf den Anfang; was AUTOCHK selbst braucht, liegt auf dem
+ * Stapel. keep: Kopie von .data oder 0 (dann erst anlegen) */
+static __attribute__((noinline)) void *reset(void *keep)
+{
+    extern char __data_lo[], __data_hi[], __bss_lo[], __bss_hi[];
+    uint32_t n = (uint32_t)(__data_hi - __data_lo);
+    if (keep) {
+        memcpy(__data_lo, keep, n);
+        memset(__bss_lo, 0, (uint32_t)(__bss_hi - __bss_lo));
+    } else if ((keep = chk_mem(n + 1)) != 0)
+        memcpy(keep, __data_lo, n);
+    return keep;
 }
 
 void _start(const char *args)
@@ -133,6 +152,7 @@ void _start(const char *args)
     uint32_t todo = 0, d;
     char t[] = "Laufwerk C: wurde nicht ordnungsgem\x84\xE1 abgemeldet.\n";
     int r = 0, k;
+    void *keep = 0;
 
     for (; *args; args++) {
         todo |= 1UL << (*args - 'A');
@@ -143,6 +163,9 @@ void _start(const char *args)
     nk1(NK_SYSINFO, &s);
     for (d = 0; d < 26; d++)
         if (todo >> d & 1) {
+            if (todo & (todo - 1) || keep)
+                keep = reset(keep);
+            asm volatile("" : : : "memory");
             k = check((char)('A' + d), stamp(s.time));
             r = k > r ? k : r;
         }

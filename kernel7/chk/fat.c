@@ -204,7 +204,7 @@ static void begin_write(void)
 
 static void wr(uint32_t sec, const void *p)
 {
-    if (chk_write(sec, p)) {
+    if (chk_write(sec, 1, p)) {
         if (!S.unsafe)
             chk_out("Fehler beim Schreiben auf den Datentr\x84ger.\n");
         S.unsafe = S.left = 1;

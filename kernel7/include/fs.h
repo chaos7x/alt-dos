@@ -284,7 +284,8 @@ extern const struct fs_ops fat_ops, iso_ops, hpfs_ops, ext_ops, exfat_ops;
 /* Statt v->fs->mount: erkennt das Dateisystem und setzt v->fs. NK_E_FORMAT =
  * keins, das AT-DOS kennt */
 int  fs_mount(struct volume *v);
-void fs_tidy(void);                     /* alle Partitionen sind bekannt */
+int  fs_blank(struct volume *v);        /* neue Partition fuer HPFS oder ext */
+void fs_tidy(int fmt);                  /* alle Partitionen sind bekannt */
 /* Sektor s des Laufwerks aus dem Cache, 0 = m->err. Haelt die Seite fest, der
  * Zeiger gilt bis zum naechsten Aufruf. fs_sector_w: um n Sektoren darin (in einer
  * Seite) zu aendern. Am Ende m->pg mit cache_put loslassen. */

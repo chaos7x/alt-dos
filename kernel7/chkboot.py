@@ -234,6 +234,64 @@ def ohne():
     return v
 
 
+def fremde():
+    """D: HPFS, E: ext2, F: ext3, G: FAT16, alle nicht sauber und beschaedigt: ein Lauf
+    von AUTOCHK repariert sie nacheinander, danach nehmen sie wieder Dateien an"""
+    v = maschine()
+    d = v.T + '/d.img'
+    lage, at, m = [], 63, bytearray(512)
+    for i, (art, typ) in enumerate((('hpfs', 7), ('ext2', 0x83), ('ext3', 0x83), ('fat', 6))):
+        n, p, baum = 40000, f'{v.T}/{art}', f'{v.T}/baum'
+        os.makedirs(baum, exist_ok=True)
+        open(baum + '/alt.bin', 'wb').write(bytes(range(256)) * 400)
+        r = [sys.executable, '../tools/mkhpfs.py', p, '--sectors', str(n), '--add', baum] if art == 'hpfs' else \
+            ['mkfs.fat', '-F16', '-s4', '-h', str(at), '-C', p, str(n // 2)] if art == 'fat' else \
+            ['mke2fs', '-q', '-t', art, '-b', '1024', '-d', baum, p, f'{n // 2}k']
+        subprocess.run(r, check=True, capture_output=True, cwd=os.path.dirname(os.path.abspath(__file__)))
+        b = bytearray(open(p, 'rb').read().ljust(n * 512, b'\0'))
+        if art == 'hpfs':
+            b[17 * 512 + 8] |= 1
+            b[0x18 * 512 + 1800] = 0            # 8 freie Sektoren gelten als belegt
+        elif art == 'fat':
+            f = Fs(b)
+            unsauber(f)
+            b = f.b
+        else:                                   # ext3: "Fehler gefunden", sonst reicht das Journal
+            b[1024 + 58] = 0 if art == 'ext2' else 2
+            b[1024 + 12] ^= 0x40                # Zaehler der freien Bloecke
+        struct.pack_into('<B3sB3sII', m, 446 + 16 * i, 0, b'\xfe\xff\xff', typ, b'\xfe\xff\xff', at, n)
+        lage.append((art, at, n, bytes(b)))
+        at += n
+    m[510:] = b'\x55\xaa'
+    with open(d, 'wb') as f:
+        f.write(m)
+        for _, a, n, b in lage:
+            f.seek(a * 512)
+            f.write(b)
+        f.truncate(at * 512 + (1 << 20))
+    v.p.append(d)
+    an(v, r'Start: Laufwerk D:\n(.*\n)*?8 Sektoren sind belegt', r'Start: Laufwerk E:\n(.*\n)*?.*Freie Blöcke im',
+       r'Start: Laufwerk F:\n(.*\n)*?.*Freie Blöcke im', r'Start: Laufwerk G:\n(.*\n)*?.*verfügbar', P)
+    for l in 'def':
+        v.cmd(f'copy c:\\gross.bin {l}:\\neu.bin', r'1 Datei(.*\n)*' + P)
+        v.cmd(f'chkdsk {l}: /f', r'Keine Fehler(.*\n)*' + P)
+        v.cmd(f'fc /b {l}:\\alt.bin {l}:\\neu.bin', r'[Kk]eine Unterschiede(.*\n)*' + P)
+    aus(v, False)
+    b = open(d, 'rb').read()
+    for art, a, n, _ in lage[:3]:
+        p = f'{v.T}/{art}'
+        open(p, 'wb').write(b[a * 512:(a + n) * 512])
+        r = subprocess.run([sys.executable, '../tools/hpfsck.py', p] if art == 'hpfs' else ['e2fsck', '-fn', p],
+                           capture_output=True, text=True, cwd=os.path.dirname(os.path.abspath(__file__)))
+        if r.returncode or 'nicht sauber' in r.stdout:
+            v.fehler(f'{art}: {r.stdout[-900:]}{r.stderr[-300:]}')
+    an(v, P)
+    if 'Prüfung' in v.text():
+        v.fehler('prüft noch einmal')
+    aus(v, False)
+    return v
+
+
 def lauf(f):
     v = f()
     bad.append(v.bad)
@@ -243,7 +301,7 @@ def lauf(f):
 ALLE = [absturz, vormerken, andere(12), andere(16), andere(32), aus_config, ohne, gesperrt,
         defekt(10, r'Kopien der FAT sind verschieden.*\n(.*\n)*.*FAT waren nur in der Kopie'),
         # Stamm: 4 reservierte Sektoren sind es bei mkfs.fat -s 4
-        defekt(4 + 2 * 80 + 3, r'nicht ganz lesbar.*\n(.*\n)*.*bleiben, wie sie sind')]
+        defekt(4 + 2 * 80 + 3, r'nicht ganz lesbar.*\n(.*\n)*.*bleiben, wie sie sind'), fremde]
 FAELLE = [f for i, f in enumerate(ALLE) if not NUR or i in NUR]
 alle = [threading.Thread(target=lauf, args=(f,)) for f in FAELLE]
 for i in range(0, len(alle), 4):

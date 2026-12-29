@@ -2344,7 +2344,7 @@ static int ext_mount(struct volume *v)
     v->serial = be32(p + 104);
     v->total_kb = e->nblk << (e->bshift - 10);
     i = rd16(p + SB_STATE);
-    v->dirty_mount = !(cmp & CMP_JOURNAL) && (i & 3) != 1;
+    v->dirty_mount = i & 2 || !(cmp & CMP_JOURNAL || i & 1);
     e->rw = v->type[3] != '4' && !(inc & INC_RECOVER) && !v->dirty_mount && !(i & 2);
     if (e->rw && cmp & CMP_JOURNAL) {
         e->jn = 1;

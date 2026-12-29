@@ -117,19 +117,22 @@ static int overlap(uint64_t a, uint64_t n, uint64_t b, uint64_t m)
 /* Seriennummer aus dem Bootsektor (FAT), 0 = keine */
 static uint32_t serial(void *dev, uint32_t *flags)
 {
-    static const efi_guid g = GUID_BLOCK;
+    static const efi_guid g = GUID_BLOCK, gp = GUID_PATH;
     efi_blockio *b;
     uint8_t *p;
-    uint32_t r = 0;
+    uint32_t r = 0, n;
 
     if (bs->protocol(dev, &g, (void **)&b) || b->media->block < 512 ||
         bs->alloc_pool(EFI_LOADER_DATA, b->media->block, (void **)&p))
         return 0;
     if (!b->read(b, b->media->id, 0, b->media->block, p))
         memcpy(&r, p + (p[22] | p[23] ? 39 : 67), 4);
-    /* von CD: mkiso.py gibt dem Abbild darin die Nummer der ganzen CD */
-    if (b->media->block == 2048)
-        *flags |= BOOT_F_CD;
+    /* von CD: mkiso.py gibt dem Abbild darin die Nummer der ganzen CD. Seine
+     * Blockgroesse sagt nichts, manche Firmware zeigt es mit 512 Byte */
+    if (!bs->protocol(dev, &gp, (void **)&p))
+        for (; p[0] != 0x7F && (n = p[2] | p[3] << 8) >= 4; p += n)
+            if (p[0] == 4 && p[1] == 2)
+                *flags |= BOOT_F_CD;
     return r;
 }
 

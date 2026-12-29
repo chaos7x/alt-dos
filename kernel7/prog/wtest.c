@@ -519,11 +519,13 @@ static void voll(void)
 
 static uint8_t stapel[3][4096] __attribute__((aligned(16)));
 static volatile int gut;
+static volatile int32_t warum[3];
 static void schreiber(void *arg)
 {
     int32_t h = -1;
     uint32_t nr = (uint32_t)arg, i, k;
     static uint8_t b[3][3000];
+    int32_t r;
     int ok = 1;
     char name[] = "C:\\W\\FADEN0";
     name[0] = lw;
@@ -532,11 +534,21 @@ static void schreiber(void *arg)
         h = nk3(NK_OPEN, name, 11, NKF_CREATE | NKF_TRUNC | NKF_WRITE);
         for (i = 0; i < 60; i++) {
             memset(b[nr], (int)(nr * 60 + i), 3000);
-            ok &= wr(h, b[nr], 3000) == 3000;
+            if ((r = wr(h, b[nr], 3000)) != 3000 && ok) {
+                ok = 0;
+                warum[0] = r;           /* fuer die Meldung */
+                warum[1] = (int32_t)(k * 1000 + i);
+            }
         }
         for (i = 0; i < 60; i++) {
-            ok &= nk5(NK_READ, h, NK_U(b[nr]), 3000, i * 3000, 0) == 3000 &&
-                  b[nr][0] == (uint8_t)(nr * 60 + i) && b[nr][2999] == b[nr][0];
+            r = nk5(NK_READ, h, NK_U(b[nr]), 3000, i * 3000, 0);
+            if (ok && (r != 3000 || b[nr][0] != (uint8_t)(nr * 60 + i) ||
+                       b[nr][2999] != b[nr][0])) {
+                ok = 0;
+                warum[0] = r;
+                warum[1] = (int32_t)(k * 1000 + 100 + i);
+                warum[2] = b[nr][0];
+            }
         }
         nk1(NK_CLOSE, h);
     }
@@ -547,15 +559,26 @@ static void schreiber(void *arg)
 
 static void faeden(void)
 {
-    int32_t w[3];
-    uint32_t i;
+    int32_t w[3], r;
+    uint32_t i, g;
     gut = 0;
     for (i = 0; i < 3; i++)
         w[i] = nk4(NK_THREAD_START, schreiber, stapel[i] + sizeof stapel[i], i, 8);
-    nk4(NK_WAIT, w, 3, NKW_ALL, NK_FOREVER);
+    r = nk4(NK_WAIT, w, 3, NKW_ALL, NK_FOREVER);
+    g = (uint32_t)gut;
+    if (r < 0 || g != 3) {              /* sagen, woran es lag */
+        num(r);
+        out(" Warten, ");
+        num((int32_t)g);
+        out(" gut; ");
+        for (i = 0; i < 3; i++) {
+            num(warum[i]);
+            out(i < 2 ? " " : " (Ergebnis, Stelle, Byte)\n");
+        }
+    }
     for (i = 0; i < 3; i++)
         zu(w[i]);
-    check("drei Threads schreiben zugleich", gut == 3);
+    check("drei Threads schreiben zugleich", r >= 0 && g == 3);
 }
 
 static void laufend(void)               /* das laufende Programm selbst */

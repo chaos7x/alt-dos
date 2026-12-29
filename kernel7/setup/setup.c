@@ -2,9 +2,14 @@
  * AT-DOS 7.x - SETUP.EXE: das laufende System, von CD oder Festplatte
  * gestartet, auf einer (anderen) Festplatte einrichten, die dann allein startet
  *
- * Eine Partition ueber die ganze Platte (FAT32 ab 512 MB, sonst FAT), aktiv
- * und mit Startcode im MBR, dann FORMAT und SYS /A. Wer es anders aufteilen
- * will, nimmt FDISK und FORMAT x: /S.
+ * Eine Partition ueber die ganze Platte, aktiv und mit Startcode im MBR, dann
+ * FORMAT und SYS /A. Das Dateisystem waehlt man wie bei NT; Vorgabe FAT32 ab
+ * 512 MB, sonst FAT. Wer es anders aufteilen will, nimmt FDISK und
+ * FORMAT x: /S.
+ *
+ * Laeuft der Rechner gerade mit UEFI, kommt hinter HPFS und ext eine kleine
+ * EFI-Partition mit Lader und Kernel dazu: die Firmware liest nur FAT. Der Kernel
+ * nimmt dann das Laufwerk daneben als C: (blk.c, boot_first).
  *
  * Alles kommt vom Startlaufwerk. ERRORLEVEL: 0 gut, 1 Fehler, 3 abgebrochen. */
 #include "fapi32.h"
@@ -12,6 +17,13 @@
 #include "partlib.h"
 
 #define MINSEC  (8UL << 11)             /* 8 MB */
+#define ESPSEC  (33UL << 11)            /* EFI-Partition: FAT16 */
+
+enum { FAT = 1, FAT32, HPFS, EXT2, EXT3 };
+static const char *const fsn[] = { "", "FAT", "FAT32", "HPFS", "EXT2", "EXT3" };
+static unsigned want;                   /* eins davon */
+static char efi;                        /* ihr Buchstabe */
+static int esp;                         /* mit EFI-Partition dahinter */
 
 static struct fapi_fsinfo fs;
 static unsigned own;                    /* Nummer der Startplatte, ~0 = CD */
@@ -97,6 +109,84 @@ static void run(char *cmd)
         stop(1, "\nEinrichten fehlgeschlagen - die Festplatte ist noch nicht startf\x84hig.\n");
 }
 
+/* Geht Dateisystem k auf einer Platte mit n Sektoren? Unter 4 MB RAM kann der
+ * Kernel HPFS und ext erst nach einem Neustart (fs_tidy in blk.c), ausser er
+ * kommt von der CD */
+static int fits(unsigned k, unsigned long n)
+{
+    unsigned long mb = n >> 11;
+    struct fapi_meminfo m;
+    if (k >= HPFS && own != ~0U && !DosMemInfo(&m) && m.total_kb32 < 2640)
+        return 0;
+    return k == FAT ? mb < 2048 : k == FAT32 ? mb >= 512 :
+           k == HPFS ? mb < 32768 : mb < 131072;
+}
+
+static void ask_fs(unsigned long n)
+{
+    static const char *const about[] = { "",
+        "bis 2 GB, auch f\x81r MS-DOS und Windows lesbar\n",
+        "ab 512 MB, auch f\x81r Windows lesbar\n",
+        "wie OS/2: lange Namen, schnell bei gro\xE1" "en Verzeichnissen\n",
+        "wie Linux\n",
+        "wie Linux, mit Journal: \x81" "bersteht einen Stromausfall\n" };
+    unsigned k, c;
+    puts("\nWelches Dateisystem?\n");
+    for (k = FAT; k <= EXT3; k++) {
+        if (!fits(k, n))
+            continue;
+        if (!want)
+            want = k;
+        if (k == FAT32)
+            want = k;
+        puts("  ");
+        putc((char)('0' + k));
+        puts("  ");
+        puts(fsn[k]);
+        for (c = slen(fsn[k]); c < 7; c++)
+            putc(' ');
+        puts(about[k]);
+    }
+    puts("Nummer, EINGABETASTE = ");
+    puts(fsn[want]);
+    puts(", Esc = Ende? ");
+    do {
+        c = KbdCharIn() & 0xFF;
+        if (c == 27 || !c)
+            stop(3, "\n");
+    } while (c != 13 && (c < '1' || c > '5' || !fits(c - '0', n)));
+    if (c != 13)
+        want = c - '0';
+    puts(fsn[want]);
+    puts("\n");
+}
+
+/* Lader und Kernel in die EFI-Partition von Platte n */
+static void fill_esp(unsigned n)
+{
+    char fmt[] = "C:\\DOS\\FORMAT.EXE X: /Q /BACKUP /V:EFI /FS:FAT16";
+    char to[] = "X:\\EFI\\BOOT\\BOOTX64.EFI", sys[] = "X:\\ATDOS.SYS";
+    fmt[18] = to[0] = sys[0] = efi;
+    run(fmt);
+    to[6] = 0;
+    DosMkDir(to);
+    to[6] = '\\';
+    to[11] = 0;
+    DosMkDir(to);
+    to[11] = '\\';
+    if (copy_file("C:\\EFI\\BOOT\\BOOTX64.EFI", to) || copy_file("C:\\ATDOS.SYS", sys) ||
+        DosBufReset(BUFR_ALL))
+        stop(1, "Die EFI-Partition l\x84\xE1t sich nicht f\x81llen.\n");
+    if (!open_disk(n, 2)) {
+        pt[1].type = GT_EFI;
+        n = write_mbr() ? ~0U : n;
+        close_disk();
+        if (n != ~0U && !DosRescanDisk(n))
+            return;
+    }
+    stop(1, "Die Festplatte l\x84\xE1t sich nicht beschreiben.\n");
+}
+
 /* Neue Tabelle mit einer aktiven Partition -> ihr Buchstabe */
 static char divide(unsigned n)
 {
@@ -117,15 +207,25 @@ static char divide(unsigned n)
     bad = rw(0, 1) || load_disk();
     size = bad ? 0 : best_gap(0, &start);
     if (size) {
+        if (esp) {
+            size -= ESPSEC;
+            pt[1].start = start + size;
+            pt[1].size = ESPSEC;
+            pt[1].type = 0x06;          /* bis sie gefuellt ist */
+        }
         pt[0].start = start;
         pt[0].size = size;
         pt[0].boot = 0x80;
-        pt[0].type = fat_type(size >= 512UL << 11 ? FS_FAT32 : FS_FAT, size, start + size);
+        /* auch fuer HPFS und ext: FAT bekommt immer einen Buchstaben, was
+         * dort auch stand, und FORMAT setzt den richtigen Typ */
+        pt[0].type = fat_type(want == FAT ? FS_FAT : FS_FAT32, size, start + size);
         bad = write_mbr() || (g.state != GPT_NONE && gpt_kill(&g)) || DosBufReset(BUFR_ALL);
     }
     close_disk();
     if (!bad && size && !DosRescanDisk(n)) {
         disk = n;
+        if (esp && !(efi = letter(start + size, ESPSEC)))
+            stop(1, "Die EFI-Partition hat kein Laufwerk bekommen.\n");
         return letter(start, size);
     }
     /* zurueck; die Laufwerke darauf hat noch niemand angefasst */
@@ -140,7 +240,8 @@ static char divide(unsigned n)
 void main(void)
 {
     static char args[FAPI_ARGLEN];
-    char fmt[] = "C:\\DOS\\FORMAT.EXE X: /Q /BACKUP /V:ATDOS7";
+    static struct fapi_sysinfo si;
+    char fmt[] = "C:\\DOS\\FORMAT.EXE X: /Q /BACKUP /V:ATDOS7 /FS:EXT32";
     char sys[] = "C:\\DOS\\SYS.EXE C: X: /A";
     unsigned n, k, c, full = 0, can = 0, pick = 0;
     char d;
@@ -190,7 +291,9 @@ void main(void)
         name(pick);
         puts(" wird ganz f\x81r AT-DOS benutzt.\n");
     }
-    puts("Fortfahren (J/N)? ");
+    ask_fs(di.sectors);
+    esp = want >= HPFS && !DosSysInfo(&si) && same(si.bios_name, "UEFI");
+    puts("\nFortfahren (J/N)? ");
     if (!ask_yn())
         stop(3, "Es wurde nichts ge\x84ndert.\n");
     drives(pick, 1);
@@ -202,6 +305,9 @@ void main(void)
     putc(d);
     puts(":\n");
     fmt[18] = sys[18] = d;
+    scopy(fmt + sizeof fmt - 6, fsn[want], 6);
+    if (esp)
+        fill_esp(pick);
     run(fmt);
     run(sys);
     if (DosBufReset(BUFR_ALL))

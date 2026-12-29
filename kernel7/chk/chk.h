@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later
- * AT-DOS 7.x - ein Pruefkern, zwei Huellen: CHKDSK.EXE (FAPI32) und
- * AUTOCHK.EXE (nur native API, vor allen anderen Programmen).
+ * AT-DOS 7.x - Pruefkerne (fat.c, uhpfs.c, uext.c) und zwei Huellen: CHKDSK.EXE
+ * (FAPI32) und AUTOCHK.EXE (nur native API, vor allen anderen Programmen).
  * Texte in CP437, wie sie auf den Bildschirm gehen. */
 #ifndef CHK_H
 #define CHK_H
@@ -14,11 +14,19 @@ struct chk {
 };
 /* 0 keine Fehler, 1 behoben, 3 nicht (alle) behoben oder nicht pruefbar */
 int   chk_fat(const struct chk *c);
+int   chk_hpfs(const struct chk *c);
+int   chk_ext(const struct chk *c);             /* ext2 und ext3 */
+int   chk_any(const struct chk *c);             /* was davon passt (kind.c) */
+/* Anlegen, fuer FORMAT. label: hoechstens 11 bzw. 16 Zeichen; ask: fragen,
+ * wenn es leer ist. 0 = gut, 3 = nicht, Meldungen sind schon da */
+int   fmt_hpfs(unsigned drive, int quick, const char *label, int ask);
+int   fmt_ext(unsigned drive, int journal, int quick, const char *label, int ask);
+int   boot_ext(unsigned drive, const char *file);   /* Startcode, fuer SYS */
 void  chk_num(uint64_t v, const char *text);    /* Zeile der Uebersicht */
 
 /* Liefert die Huelle. Sektoren ab Laufwerksanfang, 0 = gut */
 int   chk_read(uint32_t sec, uint32_t n, void *buf);
-int   chk_write(uint32_t sec, const void *buf);         /* einer */
+int   chk_write(uint32_t sec, uint32_t n, const void *buf);
 int   chk_sync(void);                   /* alles auf dem Datentraeger? */
 void  chk_out(const char *s);
 int   chk_yes(void);                    /* J/N, zeigt die Antwort an */

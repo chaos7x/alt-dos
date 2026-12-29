@@ -112,7 +112,9 @@ v.keys('1', 'esc')                      # die Startplatte nimmt es nicht an
 v.wait(P, 'SETUP: Esc')
 cmd('setup', r'Ende\)\? ')
 v.keys('3')
-v.wait(r'ACHTUNG: ALLE DATEN AUF Festplatte 3(.|\n)*?\(J/N\)\? ', 'SETUP 3')
+v.wait(r'ACHTUNG: ALLE DATEN AUF Festplatte 3(.|\n)*?EINGABETASTE = FAT, Esc = Ende\? ', 'SETUP 3')
+v.keys('9', '2', '1')                   # FAT32 bietet es hier nicht an
+v.wait(r'^FAT\n(.|\n)*?\(J/N\)\? ', 'SETUP 3')
 v.keys('n')
 v.wait(r'nichts geändert[^>]*' + P, 'SETUP: nein')
 # offen auf dem zweiten logischen: nichts darf sich aendern
@@ -124,13 +126,17 @@ v.keys('alt-esc')
 v.sieht(r'Sitzung 1 ', 'zurück')
 cmd('setup', r'Ende\)\? ')
 v.keys('3')
+v.wait(r'Ende\? ', 'SETUP 3')
+v.keys('ret')
 v.wait(r'\(J/N\)\? ', 'SETUP 3')
 v.keys('j')
 v.wait(r'F: wird gerade benutzt\. Es wurde nichts geändert[^>]*' + P, 'SETUP: offen')
 cmd('kill probe', P)
 cmd('setup', r'Ende\)\? ')
 v.keys('2')
-v.wait(r'Festplatte 2 wird ganz(.|\n)*?\(J/N\)\? ', 'SETUP 2')
+v.wait(r'Festplatte 2 wird ganz(.|\n)*?EINGABETASTE = %s, Esc = Ende\? ' % ('FAT32' if gross == 600 else 'FAT'), 'SETUP 2')
+v.keys('ret')
+v.wait(r'\(J/N\)\? ', 'SETUP 2')
 v.keys('j')
 v.wait(r'Partition ist Laufwerk G:(.|\n)*?System übertragen(.|\n)*?Fertig\.(.|\n)*?neu starten \(J/N\)\? ', 'SETUP', 90)
 v.keys('n')
@@ -160,8 +166,8 @@ fdisk(((), r'Optionen(.|\n)*Aktuelle Festplatte: 1(.|\n)*\[1\]'),
       (('e', 'ret'), 'Datenträgerbezeichnung ein'), (('l', 'o', 'g', '1', 'ret'), 'Sind Sie sicher'),
       (('j', 'ret'), 'Laufwerk gelöscht'), (('esc',), 'Optionen'),
       (('1', 'ret'), 'erweiterten DOS-Laufwerk|3. Erstellen'), (('3', 'ret'), r'Welches Dateisystem(.|\n)*\[1\]'))
-if 'HPFS' in v.bild():
-    v.fehler('FDISK bietet HPFS an')
+if 'HPFS' not in v.bild():
+    v.fehler('FDISK bietet HPFS nicht an')
 fdisk((('1', 'ret'), 'Größe des logischen'), (('1', '0', 'ret'), r'1\. (.|\n)*Welches Datei|Welches Datei'),
       (('esc',), 'Optionen'),
       # die primaere aktiv

@@ -197,6 +197,14 @@ Laufwerk und `e2fsck -fn` sauber. AUTOCHECK: ext2 mitten im Schreiben
 hart beendet („not clean“), beim nächsten Start prüft AUTOCHECK, danach
 `clean`, Schreiben geht.
 
+Nachtrag 29.12.2026 (gemeinsame Quelle mit der 7.x, dort als Teil von CHKDSK und AUTOCHK;
+`docs/KERNEL7-START.md` „HPFS, ext und exFAT“): UEXT prüft jetzt auch Löschzeit bei benutzten
+Inodes, unzulässige `i_flags`, unbenutzte Felder, `i_extra_isize`, Größen über der Grenze der
+Blockzeiger, Gerätedateien mit Inhalt, fehlende Blöcke in Verzeichnissen und die Bits hinter dem
+Ende der Bitmaps. Ein kaputtes Journal entfernt `/F`, das Laufwerk ist danach ext2. Zufällige
+Schäden prüft `kernel7/chkfstest.py` gegen `e2fsck`. 16-Bit-Fassung in QEMU: Schäden dieser Art
+gefunden und behoben, `e2fsck -fn` danach sauber.
+
 ## Stand Stufe 3 (12.12.2026)
 
 ext3 (Journal ohne Prüfsummen, ohne `64bit`; Journal-Superblock v1

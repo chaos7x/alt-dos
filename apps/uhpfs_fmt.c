@@ -330,6 +330,9 @@ static int do_format(int quick)
     b[36] = 0x80;
     b[38] = 0x28;
     DosGetDateTime(dt);
+#ifdef FAPI32                           /* der Kernel findet C: daran: auch */
+    dt[1] ^= (unsigned short)DosQTicks();   /* zweimal je Sekunde verschieden */
+#endif
     wr16(b + 39, dt[1] ^ 0x1234);
     wr16(b + 41, dt[0] + 0x4321);
     for (i = 0, k = 0; i < 11; i++) {

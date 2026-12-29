@@ -38,8 +38,6 @@ static char args[FAPI_ARGLEN], lb[16];
 
 #ifdef FAPI32
 #define LOCK    2                       /* nur ausserhalb der Laufwerke */
-#define FSKEYS  "12"
-#define FSNUM   2
 static int renewed;
 /* Aenderungen dem Kernel melden; geht es nicht, bleibt changed stehen */
 static void renew(void)
@@ -57,8 +55,6 @@ static void renew(void)
 }
 #else
 #define LOCK    1
-#define FSKEYS  "1234"
-#define FSNUM   4
 #define renew()
 #endif
 
@@ -382,16 +378,14 @@ static int ask_fs(const char *title, unsigned long avail)
         at(9, 4, "1. FAT    bis 2 GB, auch f\x81r MS-DOS und Windows lesbar");
         at(10, 4, "2. FAT32  ab 512 MB, kleinere Zuordnungseinheiten (nicht f\x81r");
         at(11, 4, "          MS-DOS 6 und \x84lter, Windows 95 erst ab OSR2)");
-#ifndef FAPI32
         at(12, 4, "3. HPFS   lange Namen, schnell bei gro\xE1" "en Verzeichnissen (wie OS/2)");
         at(13, 4, "4. ext2   Linux-Dateisystem (ext2 oder ext3, auch unter Linux lesbar)");
         at(14, 4, "Danach FORMAT (bei HPFS: FORMAT x: /FS:HPFS, ext: /FS:EXT2 oder EXT3).");
-#endif
         esc_line("dr\x81" "cken, um zu den FDISK-Optionen zur\x81" "ckzukehren");
-        if (field(16, "Geben Sie Ihre Wahl ein:", avail >= 512UL * MB ? "2" : "1", FSKEYS) < 0)
+        if (field(16, "Geben Sie Ihre Wahl ein:", avail >= 512UL * MB ? "2" : "1", "1234") < 0)
             return -1;
         k = numval(0);
-        if (k >= 1 && k <= FSNUM) {
+        if (k >= 1 && k <= 4) {
             fs_sel = (int)k - 1;
             return 0;
         }

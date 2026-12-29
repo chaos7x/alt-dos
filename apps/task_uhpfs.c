@@ -34,6 +34,9 @@
  *
  * ERRORLEVEL wie CHKDSK: 0 sauber, 1 Fehler behoben, 3 Fehler nicht
  * behoben oder nicht pruefbar.
+ *
+ * Dieselbe Quelle steckt in CHKDSK, AUTOCHK und FORMAT der 7.x (FAPI32,
+ * kernel7/chk/uhpfs.c); in Segmenten deshalb feste Breiten.
  */
 #include <i86.h>
 #include "fapi.h"
@@ -245,11 +248,13 @@ static unsigned bm_seg(unsigned i)
     sel = DosAllocSeg(sz);              /* 0 = 64 KB                    */
     if (FAPI_FAILED(sel) || !sel)
         return 0;
+#ifndef FAPI32                          /* 7.x: ist schon genullt        */
     for (k = 0; ; k++) {
         ((unsigned char __far *)MK_FP(sel, 0))[k] = 0;
         if (k == sz - 1)
             break;
     }
+#endif
     return sel;
 }
 
@@ -1082,6 +1087,7 @@ static int do_check(void)
 }
 
 #include "uhpfs_fmt.c"
+#ifndef FAPI32                          /* 7.x: kernel7/chk/uhpfs.c      */
 #include "uhpfs_conv.c"
 #include "uhpfs_tofat.c"
 
@@ -1133,3 +1139,4 @@ void main(void)
         DosExit(do_tofat(to_fat));
     DosExit(do_check());
 }
+#endif

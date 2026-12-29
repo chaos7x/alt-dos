@@ -11,7 +11,7 @@ SECTIONS
     .rodata : { *(.rodata .rodata.*) } :text
     .atdos : ALIGN(4) { KEEP(*(.atdos)) } :text
     . = ALIGN(4096);
-    .data : { *(.data .data.*) } :data
-    .bss : { *(.bss .bss.*) *(COMMON) } :data
+    .data : { __data_lo = .; *(.data .data.*) __data_hi = .; } :data
+    .bss : { __bss_lo = .; *(.bss .bss.*) *(COMMON) __bss_hi = .; } :data
     /DISCARD/ : { *(.comment) *(.note*) *(.eh_frame*) }
 }

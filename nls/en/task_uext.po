@@ -236,3 +236,27 @@ msgstr "Usage: UEXTCV drive: /CONVERT [/FS:EXT3] | /TO16 | /TO32 [/NOEA]\n"
 
 msgid "Schreibfehler, nicht alles wurde korrigiert.\n"
 msgstr "Write error, not everything was corrected.\n"
+
+msgid "Gerätedatei mit Inhalt"
+msgstr "device file with data"
+
+msgid "Werte in unbenutzten Feldern"
+msgstr "values in unused fields"
+
+msgid "unmögliche Größe, ab 4 GB"
+msgstr "impossible size, 4 GB up"
+
+msgid "in Benutzung, aber mit Löschzeit"
+msgstr "in use, but has deletion time"
+
+msgid "Kennzeichen, die hier nicht gelten"
+msgstr "flags not valid here"
+
+msgid "Länge der Zusatzfelder falsch"
+msgstr "wrong length of extra fields"
+
+msgid ": ein Block fehlt\n"
+msgstr ": block missing\n"
+
+msgid "Das Journal ist beschädigt - ohne Journal ist das Laufwerk ext2.\n"
+msgstr "The journal is damaged - without it the drive is ext2.\n"

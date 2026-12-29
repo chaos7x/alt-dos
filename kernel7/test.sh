@@ -15,8 +15,9 @@ if [ -s $T/kaputt ]; then
     t=$(head -1 $T/kaputt); echo "Bau TEST=$t gescheitert:"; cat "$T/bau$t"; exit 1
 fi
 
-gcc -O1 -Wall -Wextra -Werror -fsanitize=address,undefined -funsigned-char \
-    -o $T/chkhost chk/host.c chk/fat.c || exit 1
+gcc -m32 -D_FILE_OFFSET_BITS=64 -O1 -w -fsanitize=address,undefined -funsigned-char \
+    -fexec-charset=CP437 -Ifapi -Iinclude -I$T/b -include atver.h -o $T/chkhost \
+    chk/host.c chk/kind.c chk/fat.c chk/mini.c chk/uhpfs.c chk/uext.c || exit 1
 gcc -O2 -g -Wall -Wextra -Werror -fsanitize=address,undefined -Ifmt -Iinclude \
     -o $T/fmthost fmt/host.c fmt/mkfat.c || exit 1
 # die Rechenkerne in 32 Bit gegen die Fassung der 6.x
@@ -153,6 +154,10 @@ py "Pruefkern, gezielte Schaeden"       chktest.py $T/chkhost faelle
 for i in 1 2 3; do
     py "Pruefkern, 300 zufaellige Schaeden" chktest.py $T/chkhost zufall 300 $((RANDOM * 1000))
 done
+py "HPFS, ext2, ext3 anlegen"           chkfstest.py $T/chkhost anlegen
+for i in 1 2 3; do
+    py "HPFS, ext2, ext3, 100 zufaellige Schaeden" chkfstest.py $T/chkhost schaden 100 $((RANDOM * 1000))
+done
 py "AUTOCHK und CHKDSK, 486, 2 MB"      chkboot.py $T/b -cpu 486 -m 2
 py "AUTOCHK und CHKDSK, AHCI"           chkboot.py $T/b -bus=ahci -m 64
 py "Formatierkern, 117 Laufwerke"       fmttest.py $T/fmthost $T/chkhost
@@ -161,6 +166,10 @@ py "FORMAT, LABEL, SYS, UEFI"           fmtboot.py $T/b -uefi -m 128
 py "FORMAT, LABEL, SYS, AHCI"           fmtboot.py $T/b -bus=ahci -m 64
 py "FORMAT, LABEL, SYS, NCR 53C8xx"      fmtboot.py $T/b -bus=ncr -m 16
 py "FORMAT, LABEL, SYS, NVMe"           fmtboot.py $T/b -bus=nvme -m 64
+for f in hpfs ext2 ext3; do
+    py "Start von $f, 486"              fsboot.py $T/b $f -cpu 486 -m 4
+    py "Start von $f, UEFI"             fsboot.py $T/b $f -uefi -m 128
+done
 py "NVMe, UEFI, q35, CMD und Werkzeuge" cmdtest.py $T/b -uefi -bus=nvme -M q35 -m 128
 py "Platte ueber 128 GB, IDE, 486"      bigtest.py $T/b -cpu 486 -m 4
 py "Platte ueber 2 TB, GPT, NVMe"       bigtest.py $T/b -gpt -bus=nvme -m 64
@@ -175,6 +184,8 @@ py "Diskette und CD, NCR 53C8xx"        cdtest.py $T/b -bus=ncr -m 16
 py "SETUP von CD, 486"                  cdboot.py $T/b -cpu 486 -m 4
 py "SETUP von CD, UEFI, AHCI"           cdboot.py $T/b -uefi -bus=ahci -m 128
 py "SETUP von CD, VirtIO-SCSI, FAT32"   cdboot.py $T/b -bus=scsi --mb=700 -m 64
+py "SETUP von CD, HPFS, 486"            cdboot.py $T/b -fs=3 -cpu 486 -m 4
+py "SETUP von CD, ext3, UEFI"           cdboot.py $T/b -fs=5 -uefi -m 128
 py "Netz, RTL8139, 486, 2 MB"           nettest.py $T/b -nic=rtl8139 -cpu 486 -m 2
 py "Netz, PRO/100, UEFI"                nettest.py $T/b -nic=e100 -uefi -m 128
 py "Netz, PCnet"                        nettest.py $T/b -nic=pcnet

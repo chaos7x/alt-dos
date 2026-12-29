@@ -35,6 +35,8 @@ def platte():
         f.write(b)
         f.seek(63 * 512)
         f.write(os.urandom(300000))
+        f.seek(lage[3][0] * 512)
+        f.write(b'\xebR\x90NTFS    '.ljust(510, b'\0') + b'\x55\xaa')
         f.truncate((at + 100) // 1008 * 1008 * 512 + 1008 * 512)
     return lage
 
@@ -107,7 +109,7 @@ cmd('chkdsk d:', r'RAW[^>]*\n' + P)
 cmd('format', r'Laufwerksangabe fehlt[^>]*\n' + P)
 cmd('format c: /q', r'Startlaufwerk kann nicht[^>]*\n' + P)
 cmd('format h:', r'Ungültiges Laufwerk[^>]*\n' + P)
-cmd('format d: /fs:ntfs', r'noch nicht anlegen[^>]*\n' + P)
+cmd('format d: /fs:ntfs', r'FORMAT kennt FAT[^>]*\n' + P)
 cmd('format d: /fs:fat12', r'Formatierung durchführen ' + J)
 v.keys('n')
 v.wait(P, 'FORMAT: nein')

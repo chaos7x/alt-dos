@@ -105,7 +105,7 @@ for lauf in range(laeufe):
     t = lies(log)
     if art == 'voll':
         for z in t.splitlines():
-            if re.match(r'  (FEHLER|Zeit)|    |TEST|.*scheitert|.*nicht (les|besch)', z):
+            if re.match(r'  (FEHLER|Zeit)|.*Ergebnis, Stelle|    |TEST|.*scheitert|.*nicht (les|besch)', z):
                 print(z)
         if 'TEST WRITE: 0 Fehler, OK' not in t:
             fehler('WTEST')

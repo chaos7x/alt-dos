@@ -70,8 +70,9 @@ class Check:
         hotfix, _, nhot, nspd, _, cpdir, ncp = struct.unpack_from('<IIIIIII', sp, 12)
         self.use(0, 0x18, 'Boot/Super/Spare')
         nb = (self.n + BAND - 1) // BAND
-        self.use(self.bmpdir, 4, 'Bitmap-Verzeichnis')
-        bd = self.sec(self.bmpdir, 4)
+        nbd = (nb + 511) // 512 * 4     # ab 4 GB mehr als vier Sektoren
+        self.use(self.bmpdir, nbd, 'Bitmap-Verzeichnis')
+        bd = self.sec(self.bmpdir, nbd)
         self.bmlocs = [struct.unpack_from('<I', bd, 4 * b)[0] for b in range(nb)]
         for b, l in enumerate(self.bmlocs):
             self.use(l, 4, 'Bitmap %d' % b)

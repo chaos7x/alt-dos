@@ -151,6 +151,10 @@ Kernel und Befehlszeile liegen.
 - **Wo `ATDOS.SYS` liegt:** zuerst auf der Partition des Laders, sonst auf
   der ersten mit einer solchen Datei. Der Lader kann also auf einer eigenen
   EFI-Partition liegen, der Kernel auf C:.
+- **C: mit HPFS oder ext:** Die Firmware liest nur FAT. Dann liegen Lader und Kernel zusammen auf
+  einer kleinen EFI-Partition (33 MB, legt SETUP an) und alles andere auf C:. Findet der Kernel auf
+  der EFI-Partition kein `CMD.EXE`, nimmt er das Laufwerk derselben Platte, das eines hat, als C:
+  und blendet die EFI-Partition aus (`boot_first` in `blk.c`).
 - **Vor dem Kernel** holt der Lader Speicherkarte, Bildspeicher (GOP) und die
   Adresse der ACPI-Tabellen in den Übergabeblock (damals 1.2; ein älterer
   Lader mit neuem Kernel geht weiter). Danach beendet er die Dienste der
@@ -520,8 +524,8 @@ nicht im Cache liegt. Eine offene Datei zu löschen und weiter zu benutzen
 
 ## CHKDSK und AUTOCHK
 
-Ein Prüfkern (`chk/fat.c`, FAT12, FAT16 und FAT32), zwei Hüllen, wie in
-`docs/KERNEL-7X.md` beschlossen: `CHKDSK.EXE` ist ein FAPI32-Programm,
+Ein Prüfkern (`chk/fat.c`, FAT12, FAT16 und FAT32; HPFS und ext unter „HPFS, ext und exFAT“),
+zwei Hüllen, wie in `docs/KERNEL-7X.md` beschlossen: `CHKDSK.EXE` ist ein FAPI32-Programm,
 `AUTOCHK.EXE` benutzt nur die native API und läuft beim Start vor allem
 anderen.
 
@@ -738,10 +742,11 @@ Abschnitt).
 - **Nicht formatiert:** Eine Partition mit FAT-Kennung (01, 04, 06, 0B, 0C,
   0E), in der kein FAT liegt, bekommt trotzdem einen Buchstaben. DIR, VOL und
   andere melden „Der Datenträger ist nicht formatiert (FORMAT).“
-  (`NK_E_FORMAT`, in FAPI32 Fehler 26). Partitionen anderer Systeme
-  (NTFS, Linux) bekommen keinen; FORMAT kann sie also nicht treffen.
-- **`FORMAT LW: [/V[:Name]] [/Q] [/S] [/FS:FAT|FAT12|FAT16|FAT32]`** mit den
-  Texten der 6.x, aber ein eigenes Programm: ein Formatierkern
+  (`NK_E_FORMAT`, in FAPI32 Fehler 26). Ebenso eine mit FDISK angelegte, noch leere für HPFS (07)
+  oder ext (83). Partitionen anderer Systeme (NTFS, Linux mit Inhalt) bekommen keinen; FORMAT kann
+  sie also nicht treffen.
+- **`FORMAT LW: [/V[:Name]] [/Q] [/S] [/FS:FAT|FAT12|FAT16|FAT32|HPFS|EXT2|EXT3]`** mit den
+  Texten der 6.x, für FAT aber ein eigenes Programm: ein Formatierkern
   (`fmt/mkfat.c`) statt einzelner Module. Ohne `/FS` entscheiden die Kennung
   der Partition und die Größe. Ohne `/Q` liest es die ganze Oberfläche und
   kennzeichnet, was sich nicht lesen lässt. Das Startlaufwerk und Laufwerke
@@ -758,7 +763,7 @@ Abschnitt).
   startet danach über BIOS und UEFI. Die Bootsektoren (FAT12/16, FAT32)
   stecken im Programm.
 - **Grenzen:** `SYS` und `/S` gehen nicht auf Disketten („Disketten und CDs“), auch
-  nicht auf HPFS, ext und exFAT, keine GPT. Den Startcode im ersten Sektor der Platte
+  nicht auf ext4 und exFAT, keine GPT. Den Startcode im ersten Sektor der Platte
   (MBR) und die aktive Partition schreiben FDISK und SETUP.
 
 ## FDISK und SETUP
@@ -770,14 +775,16 @@ eine zweite.
 
 - **`SETUP`** zeigt die Platten und was darauf ist (leer, belegt mit welchen
   Laufwerken, GPT). Die Startplatte bietet es nicht an, bei einer belegten warnt
-  es, und auf einem Laufwerk mit offenen Dateien ändert es nichts. Nach „J“:
-  eine aktive Partition über die ganze Platte (FAT32 ab 512 MB, sonst FAT),
-  Startcode von AT-DOS im MBR, `FORMAT /Q`, `SYS /A`. Lässt sich die neue
+  es, und auf einem Laufwerk mit offenen Dateien ändert es nichts. Das Dateisystem wählt man wie bei
+  Windows NT aus einer Liste: FAT, FAT32, HPFS, ext2, ext3, nur was zur Größe passt; Vorgabe FAT32
+  ab 512 MB, sonst FAT. Läuft der Rechner gerade mit UEFI, kommt bei HPFS und ext ohne Nachfrage die
+  EFI-Partition dazu. Nach „J“:
+  eine aktive Partition über die ganze Platte, Startcode von AT-DOS im MBR, `FORMAT /Q`, `SYS /A`. Lässt sich die neue
   Aufteilung nicht einhängen, schreibt es den alten MBR zurück. Die Oberfläche
   prüft es nicht; wer das will oder anders aufteilt, nimmt FDISK und
   `FORMAT D: /S`.
 - **`FDISK`** ist die Quelle der 6.x samt `partlib.c` und `gptlib.c`. In der
-  7.x bietet es nur FAT und FAT32 an. Es bearbeitet auch die Platte, von der
+  7.x bietet es dieselben Dateisysteme an wie dort. Es bearbeitet auch die Platte, von der
   das System läuft; nur das Startlaufwerk selbst lässt es nicht löschen. GPT
   zeigt es an, bearbeitet sie aber nicht (CFDISK gibt es noch nicht).
 - **Ohne Neustart:** Nach jeder Änderung liest der Kernel die Partitionen neu
@@ -871,7 +878,12 @@ jeder Platte Laufwerke und Dateisystem.
 
 - **Speicher nur bei Bedarf:** Jedes Dateisystem ist eine eigene Gruppe im Kernel (`kernel.ld`).
   Findet sich beim Start kein solches Laufwerk, gibt `fs_tidy()` in `fs.c` den Code frei. Mit USB
-  bleibt er, es könnte noch ein Stick kommen.
+  bleibt er, es könnte noch ein Stick kommen; HPFS und ext bleiben auch, wenn es neben C: noch ein
+  Laufwerk oder eine Platte gibt, die `FORMAT` damit anlegen könnte. Unter 4 MB nicht: Dort sind
+  die 36 KB wertvoller (mit 2 MB gingen sonst drei gleichzeitigen Schreibern die Seiten aus, die
+  Schreibprüfung hat es gezeigt). Fehlt der Code doch einmal, sagt `FORMAT`,
+  dass das neue Laufwerk nach dem nächsten Start benutzbar ist; `SETUP` bietet HPFS und ext unter 4 MB
+  nur beim Start von der CD an.
 - **Sichern:** wie bei FAT gesammelt und verzögert, spätestens nach einigen Sekunden. Die
   Reihenfolge ist so gewählt, dass nach einem Stromausfall höchstens Platz verloren ist, nie
   eine gesicherte Datei. ext3 schreibt dazu ins Journal, ext2 erst Inodes, dann Verzeichnisse,
@@ -888,15 +900,34 @@ jeder Platte Laufwerke und Dateisystem.
   oder 850); was sie nicht enthält, wird abgelehnt.
 - **Zeit:** ext führt Weltzeit; umgerechnet wird nach mitteleuropäischer Zeit mit Sommerzeit wie
   in der 6.x ohne `SET TZ`.
-- **Nicht sauber abgemeldet:** HPFS und ext2 ohne Journal werden dann nur gelesen, der Start
-  meldet es. Prüfen kann sie die 6.x (`CHKDSK /F`) bzw. Linux.
+- **Nicht sauber abgemeldet:** Beim Start prüft und repariert AUTOCHK HPFS und ext2 wie FAT; ext3
+  spielt nur sein Journal nach. Wo das nicht geht (Sticks, `AUTOCHECK=`), werden sie nur gelesen, bis
+  `CHKDSK /F` gelaufen ist.
+- **CHKDSK, AUTOCHK, FORMAT:** Prüf- und Formatierkern sind die Quellen der 6.x (`UHPFS.EXE`,
+  `UEXT.EXE`), mit GCC neu übersetzt. CHKDSK und FORMAT rufen sie über FAPI32 auf; für AUTOCHK und
+  den Baurechner liefert `chk/mini.c` die paar Aufrufe, die sie brauchen. Grenzen: HPFS bis 32 GB,
+  ext bis 128 GB, ext4 und exFAT prüft nur das Herkunftssystem (CHKDSK sagt es).
+- **ext gründlicher geprüft:** Der Vergleich mit `e2fsck` fand Schäden, die auch die 6.x übersah:
+  Löschzeit bei benutzten Dateien, unzulässige Kennzeichen, unbenutzte Felder, Löcher in
+  Verzeichnissen, unmögliche Größen, das Ende der Bitmaps, ein kaputtes Journal (danach ist das
+  Laufwerk ext2). Die Quelle ist gemeinsam, `main` bekommt es mit der nächsten Übernahme.
+- **Start:** `SYS`, `FORMAT /S` und `SETUP` machen auch HPFS, ext2 und ext3 startfähig. Die
+  Startblöcke der 6.x (`boot/hpfsboot.asm`, `boot/extboot.asm`) laden `ATDOS.SYS` unverändert; SYS
+  liest sie aus `HPFSBOOT.BIN` und `EXTBOOT.BIN` in `\DOS\SYSTEM`. Der Lader (`loader.asm`) nimmt die
+  Seriennummer von der Stelle, an der beide sie haben, daran erkennt der Kernel C:.
+- **SYS und UEFI:** SYS legt keine EFI-Partition an und erneuert den Kernel darauf nicht. Unter UEFI
+  startet von HPFS und ext deshalb nur, was SETUP eingerichtet hat.
 
 **Kosten:** HPFS 16 KB, ext 20 KB, exFAT 4 KB Code, jeweils nur mit so einem Laufwerk; dauerhaft
 0,7 KB für die Erkennung und 4 Byte je offene Datei. Beim Schreiben eine Seite je Laufwerk für
-den Puffer (HPFS) bzw. das Journal (ext3).
+den Puffer (HPFS) bzw. das Journal (ext3). Der gepackte
+Kernel wächst um 0,3 KB. `CHKDSK.EXE` hat jetzt 53 KB (vorher nur FAT), `AUTOCHK.EXE` 49 KB,
+`FORMAT.EXE` 33 KB und `SYS.EXE` 25 KB, geladen wird davon nur, was läuft. Prüfen braucht je
+Sektor bzw. Block ein Bit, bei ext dazu gut 2 Byte je Inode: 128 KB für 500 MB HPFS, 250 KB für
+300 MB ext3. In 86Box (486DX/33, AHA-1542) dauern beide Formatierungen, SYS /A auf beide und CHKDSK
+für beide zusammen unter einer Minute.
 
-**Grenzen:** `CHKDSK`, `FORMAT /FS:` und `SYS` gibt es dafür in der 7.x noch nicht, `FORMAT` macht
-aus so einem Laufwerk ein FAT-Laufwerk. Dateien ab 4 GB stehen im Verzeichnis, lassen sich aber
+**Grenzen:** `CONVERT` gibt es in der 7.x noch nicht. Dateien ab 4 GB stehen im Verzeichnis, lassen sich aber
 nicht öffnen. Erweiterte Attribute (EA) und Zugriffsrechte bleiben erhalten, sind aber nicht
 sichtbar. Kleine Verzeichnisse und Dateien über 60 Byte, die ext4 mit `inline_data` im Inode
 ablegt, liest es nicht (mke2fs schaltet das nicht ein). exFAT nur mit Sektoren zu 512 Byte.
@@ -2428,6 +2459,20 @@ Laufwerken; `\DOS` von FAT nach HPFS, weiter nach ext3 und zurück nach HPFS kop
 zusammen unter einer Minute, Dateien bytegleich, alle drei Dateisysteme laut Prüfprogramm
 sauber. Dabei gefunden: die geteilte Interruptleitung (oben, „SCSI“). Nicht geprüft: echte
 Hardware, Platten von OS/2 selbst.
+CHKDSK, FORMAT und Start (29.12.2026): `kernel7/chkfstest.py` legt auf dem Baurechner Laufwerke von
+2 MB bis 31 GB an und beschädigt andere zufällig; meldet CHKDSK Erfolg, müssen `hpfsck.py` und
+`e2fsck` zustimmen, und ohne `/F` darf sich kein Byte ändern (über 4000 Schäden, ohne Fehler).
+`chkboot.py` meldet vier Laufwerke mit vier Dateisystemen zugleich nicht sauber ab und lässt AUTOCHK
+arbeiten. `fsboot.py` richtet mit SETUP und mit `FORMAT /S` HPFS, ext2 und ext3 ein, startet allein
+davon (BIOS und UEFI), schaltet mitten im Kopieren aus und startet wieder. 86Box: 486DX/33 mit
+AHA-1542 und P3B-F mit BusLogic BT-958, je ein HPFS- (500 MB) und ein ext3-Laufwerk (300 MB)
+formatiert, mit SYS versehen und von jedem allein gestartet. Dabei gefunden: Unter UEFI galt eine
+Setup-CD, deren Startabbild die Firmware mit 512 Byte je Block zeigt, nicht als Startlaufwerk; der
+Lader fragt jetzt den Gerätepfad.
+Ganze Reihe `test.sh`: 174 von 178 gut. Zwei zeigten Fehler, beide behoben und nachgeprüft: das
+Schreiben mit 2 MB (dem Kernel fehlten Seiten, siehe „Speicher nur bei Bedarf“) und ein Suchmuster in
+`chkboot.py`. Fenster unter UEFI und die Aufnahme mit HD Audio schlugen nur in der Reihe fehl, einzeln
+wiederholt nicht.
 Ganze Reihe `test.sh`, jetzt 161 Prüfungen: 149 gut im ersten Lauf, die übrigen 12 bei der
 Wiederholung. Neun davon erwarteten alte Texte (`MEM /C`, `SETUP` nennt jetzt das Dateisystem,
 Länge von `DIR`), drei liefen allein durch, unter Last nicht (CHKDSK, Task-Manager, HD Audio
@@ -2441,6 +2486,6 @@ Ganze Reihe `test.sh`: 138 von 138 gut.
 
 1. Weitere Programme der Oberfläche der 6.x. Drucker an
    USB (`USBPRINT`) und im Netz (Port 9100, LPR) nach der 6.9.
-2. NTFS lesen, ext4 schreiben; CHKDSK und FORMAT für HPFS und ext.
+2. NTFS lesen, danach schreiben; ext4 schreiben; CONVERT zwischen FAT, HPFS und ext.
 3. Weitere Grafikkarten (erst nach Rücksprache); Sektoren zu 4 KB.
 4. CFDISK, für Platten, die andere Systeme mit GPT angelegt haben.

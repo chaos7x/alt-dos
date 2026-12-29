@@ -18,7 +18,8 @@ VER=$(head -n1 VERSION | tr -d ' \r\n')
 REV=$(git rev-parse --short HEAD 2>/dev/null || echo unbekannt)
 [ -z "$(git status --porcelain -- . 2>/dev/null)" ] || REV=$REV+
 D=$(date +%d.%m.%Y); NR=$(git rev-list --count HEAD 2>/dev/null || echo 0)
-printf '#define ATDOS_%s "%s"\n' VER "$VER" BUILD "$NR" REV "$REV" DATE "$D" > $B/atver.h
+printf '#define ATDOS_%s "%s"\n' VER "$VER" BUILD "$NR" REV "$REV" DATE "$D" \
+    OEM "$(printf '%-8.8s' "ATDOS$VER")" > $B/atver.h
 printf '%%define ATDOS_VER "%s"\n%%define ATDOS_OEM "%-8.8s"\n' "$VER" "ATDOS$VER" > $B/atver.inc
 
 # -Os: auf dem 486 zaehlt jedes Byte im 8-KB-Cache. Ganzzahlregister, damit
@@ -34,9 +35,11 @@ python3 ../tools/mkkbl.py $B                    # kbd_gr.h
 # Programme (Ring 3). Die Befehlszeile steckt im Kernel, damit auch die
 # Diskette bedienbar ist, PTEST nur fuer seine Pruefung; die anderen liegen
 # auf der Platte (DTEST und WTEST nur auf den Testplatten von mkdisk.py).
+CHK="chk/fat.c chk/uhpfs.c chk/uext.c"   # Pruefkerne; die Quellen der 6.x sind nicht unser Stil
+CW="-Wno-all -Wno-extra -ffunction-sections -fdata-sections -Wl,--gc-sections"
 for f in shell conhost autochk dhcp ptest dtest wtest; do
     x=; q=prog/$f.c
-    case $f in shell) x=utf.c;; autochk) q="chk/autochk.c chk/fat.c"; x="-Ichk -funsigned-char";; esac
+    case $f in shell) x=utf.c;; autochk) q="chk/autochk.c chk/mini.c chk/kind.c $CHK"; x="-Ifapi -Ichk -funsigned-char $CW";; esac
     ${P}gcc ${CF/-mgeneral-regs-only/} -include atver.h -nostdlib -static -Iprog -Wl,-z,max-page-size=4096 \
         -Wl,-z,noexecstack -T prog/prog.ld $q $x -lgcc -o $B/$f.elf
     python3 ../tools/cpucheck.py $B/$f.elf
@@ -168,7 +171,7 @@ done
 fapi cmd "$ALT -Wl,-u,lib_com_open" ../apps/task_cmd.c fapi/policy.c
 # Bootsektoren der 6.x, fuer die Abbilder unten und als C-Feld fuer SYS
 sed -n 's/^#define \(G[HEA]_[A-Z]*\) *\([0-9A-Fa-fx]*\).*/\1 equ \2/p' ../include/gpt.h > $B/gptoff.inc
-for f in boot hdboot fat32boot mbr gptmbr cdboot; do
+for f in boot hdboot fat32boot mbr gptmbr cdboot hpfsboot extboot; do
     nasm -f bin -I$B/ -I../boot/ ../boot/$f.asm -o $B/$f.bin
 done
 python3 - $B > $B/bootcode.h <<'PYEOF'
@@ -184,7 +187,7 @@ with open(sys.argv[1] + "/mbrcode.h", "w") as g:        # FDISK und SETUP
 PYEOF
 # Werkzeuge der 6.x, unveraendert neu uebersetzt (Platte, \DOS)
 TOOLS="attrib cdplay eject choice deltree edit fc find kill label less mem mixer more move play ps pstree sleep
- lspci sort sys taskman top tree xcopy"
+ lspci sort taskman top tree xcopy"
 for t in $TOOLS; do
     u=../apps/util.c
     case $t in less|mem) u=;; taskman) u="$u fapi/policy.c";; esac  # less, mem: ohne
@@ -207,12 +210,15 @@ fapi ssh "$ALT -DCRYPTO_HOST -DCRYPT_C32 -DED_SIGN -I$B/inc" fapi/crypt32.c fapi
     $(printf '../apps/%s.c ' task_ssh ssh wterm util crypto pki sha512 rnd ed25519 keyfile)
 TOOLS="$TOOLS ping ipconfig tracert nslookup wget telnet ssh smbcli net"
 
-fapi chkdsk "-include fapi32.h -Ichk -funsigned-char" chk/chkdsk.c chk/fat.c
-fapi format "-include fapi32.h -Ifmt -funsigned-char" fmt/format.c fmt/mkfat.c ../apps/util.c
+fapi chkdsk "-include fapi32.h -include atver.h -I$B -Ichk -funsigned-char -Wno-all -Wno-extra" chk/chkdsk.c $CHK ../apps/gptlib.c
+fapi format "-include fapi32.h -include atver.h -I$B -Ifmt -Ichk -funsigned-char -Wno-all -Wno-extra" fmt/format.c fmt/mkfat.c \
+    chk/uhpfs.c chk/uext.c ../apps/gptlib.c ../apps/util.c
 PART="../apps/partlib.c ../apps/gptlib.c ../apps/util.c"
 fapi fdisk "$ALT -I../apps" ../apps/task_fdisk.c $PART
 fapi setup "$ALT -I../apps" setup/setup.c $PART
-TOOLS="$TOOLS chkdsk format fdisk setup"
+fapi sys "$ALT -Ichk -Dchk_out=puts" \
+    ../apps/task_sys.c chk/uext.c ../apps/gptlib.c ../apps/util.c
+TOOLS="$TOOLS chkdsk format fdisk setup sys"
 
 O=
 for f in x86/entry x86/trap progs; do
@@ -317,6 +323,8 @@ done
 mmd c:DOS c:DOS/SYSTEM
 mcopy $B/conhost.elf c:DOS/SYSTEM/CONHOST.EXE
 mcopy $B/autochk.elf c:DOS/SYSTEM/AUTOCHK.EXE
+mcopy $B/hpfsboot.bin c:DOS/SYSTEM/HPFSBOOT.BIN     # fuer SYS
+mcopy $B/extboot.bin c:DOS/SYSTEM/EXTBOOT.BIN
 mcopy $B/dhcp.elf c:DOS/DHCP.EXE
 awk '/^##/ || /^-----BEGIN/ {i=1} i {print} /^-----END/ || /^##/ {i=0}' ../certs/cacert.pem | \
     mcopy - c:DOS/SYSTEM/CACERT.PEM

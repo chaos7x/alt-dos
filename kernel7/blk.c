@@ -9,6 +9,10 @@
 #include "../include/gpt.h"
 #include "drivers/pci.h"
 
+/* unter 4 MB zaehlen 36 KB mehr als FORMAT ohne Neustart (fs_tidy); gezaehlt wird,
+ * was der Kernel uebrig laesst: mit 4 MB rund 630, mit 3 MB 370 Seiten */
+#define FMT_PAGES 500
+
 #define MAXDISK 8
 #define MAXREM  6
 
@@ -134,6 +138,16 @@ static struct volume *removable(struct blkdev *b)
     return v;
 }
 
+/* v ist nicht oder nicht mehr eingehaengt und steht nicht in volumes[] */
+static void drop(struct volume *v)
+{
+    /* Reste der Pruefung aus dem Cache holen: sie zeigen auf v */
+    cache_forget(v);
+    vnode_put(v->meta);
+    v->dev->vols--;
+    kfree(v);
+}
+
 /* 0 = kein Laufwerk daraus geworden */
 static struct volume *mount(struct blkdev *b, const struct part *p)
 {
@@ -154,9 +168,9 @@ static struct volume *mount(struct blkdev *b, const struct part *p)
         v->fs->unmount(v);
         r = NK_E_NOTFOUND;
     }
-    /* eine leere FAT-Partition bekommt auch einen Buchstaben, fuer FORMAT;
-     * eine mit fremdem Dateisystem nicht */
-    if (r == NK_E_FORMAT && is_fat(p->type)) {
+    /* eine leere Partition bekommt auch einen Buchstaben, fuer FORMAT; eine
+     * mit fremdem Dateisystem nicht */
+    if (r == NK_E_FORMAT && (is_fat(p->type) || fs_blank(v))) {
         v->locked = VL_FREE;
         r = 0;
     }
@@ -164,11 +178,7 @@ static struct volume *mount(struct blkdev *b, const struct part *p)
         volumes[v->letter - 'A'] = v;
         return v;
     }
-    /* Reste der Pruefung aus dem Cache holen: sie zeigen auf v */
-    cache_forget(v);
-    vnode_put(v->meta);
-    b->vols--;
-    kfree(v);
+    drop(v);
     return 0;
 }
 
@@ -494,6 +504,17 @@ void blk_unplug(struct blkdev *b)
     mutex_unlock(&disk_lock);
 }
 
+/* Liegt AT-DOS darauf oder nur sein Kernel? */
+static int has_system(struct volume *v)
+{
+    struct fsnode n;
+    int r;
+    mutex_lock(&v->lock);
+    r = v->root ? v->fs->lookup(v->root, "CMD.EXE", 7, &n) : NK_E_NOTFOUND;
+    mutex_unlock(&v->lock);
+    return !r;
+}
+
 /* --- Start --------------------------------------------------------------- */
 
 /* Das Laufwerk, von dem gestartet wurde, ist C:, gleich an welchem Controller
@@ -501,7 +522,7 @@ void blk_unplug(struct blkdev *b)
 static int boot_first(void)
 {
     struct volume *v = 0;
-    unsigned i;
+    unsigned i, k;
 
     for (i = 2; boot_serial && i < 26 && (v = volumes[i]) != 0; i++) {
         if ((v->dev->kind == BK_CD) != boot_cd)
@@ -516,6 +537,22 @@ static int boot_first(void)
     }
     if (!boot_serial || i == 26 || !v)
         return 0;
+    /* UEFI liest nur FAT: fuer HPFS und ext legt SETUP eine kleine EFI-
+     * Partition an, darin nur Lader und Kernel. Das System liegt daneben. */
+    if (v->ptype == GT_EFI && !has_system(v))
+        for (k = 2; k < 26 && volumes[k]; k++)
+            if (volumes[k]->dev == v->dev && volumes[k]->locked != VL_FREE &&
+                has_system(volumes[k])) {
+                v->fs->unmount(v);
+                drop(v);
+                for (; i < 25; i++)
+                    volumes[i] = volumes[i + 1];
+                volumes[25] = 0;
+                i = k - (k > i);        /* seine Stelle nach dem Nachruecken */
+                v = volumes[i];
+                boot_serial = v->serial;
+                break;
+            }
     for (; i > 2; i--)
         volumes[i] = volumes[i - 1];
     volumes[2] = v;
@@ -803,7 +840,8 @@ void blk_init(void)
                 mount(disk[i], &w->p[k]);
     page_free(page);
     if (!(used & PU_USB))               /* sonst kommt vielleicht ein Stick */
-        fs_tidy();
+        fs_tidy(boot_cd || ((ndisk > 1 || volumes[3]) &&
+                            pmem_total_pages() >= FMT_PAGES));
     for (i = 0; i < nrem; i++)
         removable(rem[i]);
     n = boot_first();

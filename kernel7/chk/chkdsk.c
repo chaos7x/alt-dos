@@ -5,13 +5,20 @@
  *
  * /F braucht das Laufwerk fuer sich. Geht das nicht (auf C: laeuft immer
  * etwas), traegt CHKDSK es auf Wunsch in C:\AUTOCHK.LST ein, und AUTOCHK.EXE
- * prueft es beim naechsten Start. ERRORLEVEL: siehe chk_fat. */
+ * prueft es beim naechsten Start. ERRORLEVEL: siehe chk.h. */
 #include "chk.h"
 #include "fapi32.h"
 
 static char args[FAPI_ARGLEN];
 static unsigned hd;
 static int autom;
+
+static int same(const char *a, const char *b)
+{
+    while (*a && *a == *b)
+        a++, b++;
+    return *a == *b;
+}
 
 static char up(char c) { return c >= 'a' && c <= 'z' ? (char)(c - 32) : c; }
 
@@ -22,10 +29,10 @@ int chk_read(uint32_t sec, uint32_t n, void *buf)
     unsigned long at = sec;
     return DosSeek(hd, &at) || at != sec || DosRead(hd, buf, n * 512) != n * 512;
 }
-int chk_write(uint32_t sec, const void *buf)
+int chk_write(uint32_t sec, uint32_t n, const void *buf)
 {
     unsigned long at = sec;
-    return DosSeek(hd, &at) || at != sec || DosWrite(hd, buf, 512) != 512;
+    return DosSeek(hd, &at) || at != sec || DosWrite(hd, buf, n * 512) != n * 512;
 }
 int  chk_sync(void) { return DosBufReset(BUFR_ALL) != 0; }
 void chk_out(const char *s) { puts(s); }
@@ -94,12 +101,13 @@ void main(void)
 {
     static struct fapi_fsinfo fi;
     static struct fapi_meminfo mi;
+    static struct fapi_cacheinfo ci;
     struct chk c = { 0 };
     unsigned d = DosQCurDisk();
     unsigned long at = 0xFFFFFFFFUL;
     unsigned short t[2];
     char *a = args;
-    int r;
+    int r, k;
 
     DosGetArgs(args);
     for (;;) {
@@ -128,22 +136,16 @@ void main(void)
         while (*a && *a != ' ')
             a++;
     }
-    r = !DosQFSInfo(d, &fi);
+    k = !DosQFSInfo(d, &fi);
     open_drive(d, c.fix);
-    if (r) {
+    if (k) {
         puts("Der Typ des Dateisystems ist ");  /* wie Windows NT/95 */
         puts(fi.fsname);
         puts(".\n");
-        if (fi.fsname[0] && fi.fsname[0] != 'F') {
+        if (same(fi.fsname, "EXT4") || same(fi.fsname, "EXFAT")) {
             DosClose(hd);
-            puts("CHKDSK pr\x81" "ft in dieser Fassung nur FAT und FAT32.\n");
-            if (fi.flags & FSI_DIRTY)
-                puts("Das Laufwerk wurde nicht sauber abgemeldet und wird deshalb nur gelesen.\n");
-            puts(fi.fsname[0] == 'H' ? "HPFS pr\x81" "fen AT-DOS 5.x und 6.x (CHKDSK /F).\n" :
-                 fi.fsname[1] == 'X' && fi.fsname[2] == 'T' ?
-                 "ext2, ext3 und ext4 pr\x81" "ft Linux (e2fsck), ext2 und ext3 auch AT-DOS 6.x.\n" :
-                 "exFAT pr\x81" "fen Windows und Linux.\n");
-            DosExit(3);
+            stop(fi.fsname[3] == '4' ? "ext4 liest AT-DOS nur, pr\x81" "fen kann es Linux (e2fsck).\n" :
+                 "exFAT liest AT-DOS nur, pr\x81" "fen k\x94nnen es Windows und Linux.\n");
         }
     }
     DosSeek(hd, &at);                   /* bleibt am Ende stehen */
@@ -151,9 +153,17 @@ void main(void)
     c.drive = (char)('A' + d);
     DosGetDateTime(t);
     c.stamp = (uint32_t)t[0] << 16 | t[1];
-    r = chk_fat(&c);
-    DosClose(hd);
+    if (k && fi.fsname[0] && fi.fsname[0] != 'F') {
+        DosClose(hd);                   /* uhpfs.c und uext.c oeffnen selbst */
+        r = fi.fsname[0] == 'H' ? chk_hpfs(&c) : chk_ext(&c);
+    } else {
+        r = chk_fat(&c);
+        DosClose(hd);
+    }
     if (!DosMemInfo(&mi)) {
+        /* der Cache gibt her, was niemand haelt (MEM: "Verfuegbar") */
+        if (!DosCacheInfo(&ci))
+            mi.free_kb32 += (unsigned long)(ci.kb - ci.min_kb);
         puts("\n");
         chk_num((uint64_t)mi.total_kb32 << 10, " Byte Arbeitsspeicher insgesamt\n");
         chk_num((uint64_t)mi.free_kb32 << 10, " Byte Arbeitsspeicher frei\n");

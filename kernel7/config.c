@@ -327,6 +327,11 @@ static uint32_t load_whole(const char *name, uint32_t *size, int32_t *r)
     return mem;
 }
 
+static int checkable(const char *t)     /* von AUTOCHK: FAT, HPFS, EXT2, EXT3 */
+{
+    return *t == 'F' || *t == 'H' || t[3] == '2' || t[3] == '3';
+}
+
 /* Nicht sauber abgemeldete Laufwerke und die aus C:\AUTOCHK.LST pruefen,
  * solange noch niemand etwas offen hat. Meist ist nichts zu tun, dann kostet
  * es einen Blick ins Stammverzeichnis. */
@@ -340,7 +345,7 @@ void config_check(const struct bootcfg *c)
 
     for (i = 0; i < 26; i++)
         /* Sticks nur, wenn von ihnen gestartet wurde */
-        if (volumes[i] && volumes[i]->dirty_mount && *volumes[i]->type == 'F' &&
+        if (volumes[i] && volumes[i]->dirty_mount && checkable(volumes[i]->type) &&
             (i == 2 || !volumes[i]->dev->release) &&
             (!c->check_set || c->check >> i & 1))
             todo[n++] = (char)('A' + i);

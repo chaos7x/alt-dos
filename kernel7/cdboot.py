@@ -3,7 +3,7 @@
 """Start von der Setup-CD in QEMU, SETUP auf die einzige, leere Platte und
 danach allein von ihr starten.
 
-  cdboot.py bauverzeichnis [--mb=n] [-bus=ide|scsi|ahci] [-uefi] [qemu-Schalter]"""
+  cdboot.py bauverzeichnis [--mb=n] [-fs=1..5] [-bus=ide|scsi|ahci] [-uefi] [qemu-Schalter]"""
 import atexit, filecmp, os, subprocess, sys
 from qemutty import Maschine, anschluss
 
@@ -12,6 +12,8 @@ mb = 100
 for x in [x for x in rest if x.startswith('--mb=')]:
     rest.remove(x)
     mb = int(x[5:])
+fs = next((x[4:] for x in rest if x.startswith('-fs=')), '')    # Nummer in SETUP, '' = Vorgabe
+rest = [x for x in rest if not x.startswith('-fs=')]
 bus = next((x[5:] for x in rest if x.startswith('-bus=')), 'ide')
 a, dev = anschluss(rest)(0)
 P = r'[A-Z]:\\>$'
@@ -39,6 +41,8 @@ def neu(*opt, bis):
 # Platte noch leer: startet ohne Rueckfrage, SETUP kommt von selbst
 neu(*platte, *cdrom, bis=r'AT-DOS .* einrichten')
 v.wait(r'  1 .* leer', 'leere Platte')
+v.wait(r'Esc = Ende\? $', 'SETUP')
+v.keys('ret')
 v.wait(r'Fortfahren \(J/N\)\? $', 'SETUP')
 v.keys('n')
 v.wait(r'nichts geändert\.\n(.*\n)*C:\\>$', 'Abbruch')
@@ -48,6 +52,8 @@ if 'TEMP=' in v.cmd('set', r'(.*=.*\n)*CDSTART=1\n(.*\n)*' + P)[0]:
 v.cmd('dir c:\\dos\\system', r'CONHOST\.EXE\n(.*\n)*' + P)
 v.type('setup')
 v.keys('ret')
+v.wait(r'Esc = Ende\? $', 'SETUP')
+v.keys(fs or 'ret')
 v.wait(r'Fortfahren \(J/N\)\? $', 'SETUP')
 v.keys('j')
 v.wait(r'Partition ist Laufwerk D:', 'Aufteilen', 30)
@@ -76,9 +82,13 @@ with open(C, 'rb') as f:
 p = v.T + '/p'
 subprocess.run(['dd', f'if={C}', f'of={p}', 'bs=512', f'skip={start}', f'count={n}', 'conv=sparse',
                 'status=none'], check=True)
-r = subprocess.run(['fsck.fat', '-n', p], capture_output=True, text=True, errors='replace')
+hier = os.path.dirname(os.path.abspath(__file__))
+r = subprocess.run(['fsck.fat', '-n', p] if fs in ('', '1', '2') else ['e2fsck', '-fn', p] if fs > '3' else
+                   ['python3', hier + '/../tools/hpfsck.py', p], capture_output=True, text=True, errors='replace')
 if r.returncode:
     v.fehler(r.stdout[:900])
+if fs > '2':
+    sys.exit(v.ende('Setup-CD'))        # die Dateien vergleicht fsboot.py
 os.mkdir(v.T + '/neu')
 subprocess.run(['mcopy', '-s', '-n', '-i', p, '::/', v.T + '/neu'], check=True,
                env=dict(os.environ, MTOOLS_SKIP_CHECK='1'))

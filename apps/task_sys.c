@@ -19,6 +19,7 @@
  * EXT.IFS muss danach in \DOS\SYSTEM des Ziels liegen. exFAT ebenso
  * ueber UEXFAT /BOOT (boot/exfatboot.asm, EXFATBOO.BIN, EXFAT.IFS) - nur
  * in der Fassung mit EXFAT_RW (ein Startlaufwerk muss beschreibbar sein).
+ * 7.x: kein exFAT, UEXT /BOOT ist hier eingebaut, Module gibt es nicht.
  * Disketten: ATDOS.SYS muss als erste Datei zusammenhaengend am Anfang
  * liegen - deshalb nur auf eine leere Diskette (FORMAT A: /S).
  * /A kopiert zusaetzlich alle Programme aus \DOS (vollstaendige Installation),
@@ -32,6 +33,7 @@
 #define BOOT32
 #ifdef FAPI32                           /* 7.x: dieselbe Quelle (kernel7/) */
 #include "bootcode.h"
+int boot_ext(unsigned drive, const char *file);     /* chk/uext.c */
 #else
 #include "../build/bootcode.h"
 #endif
@@ -248,11 +250,13 @@ void main(void)
         DosExit(1);
     }
 #ifdef FAPI32
-    if (!DosQFSInfo(dst, &fi) && fi.fsname[0] && fi.fsname[0] != 'F') {
-        puts("AT-DOS 7.x startet nur von FAT und FAT32.\r\n");
+    if (DosQFSInfo(dst, &fi) || (!same(fi.fsname, "FAT") && !same(fi.fsname, "FAT32") &&
+                                 !(hp = same(fi.fsname, "HPFS")) &&
+                                 !(ex = same(fi.fsname, "EXT2") || same(fi.fsname, "EXT3")))) {
+        puts("AT-DOS startet von FAT, FAT32, HPFS, ext2 und ext3 (zuerst FORMAT).\r\n");
         DosExit(1);
     }
-#endif
+#else
     if (DosQFSInfo(dst, &fi) || (!same(fi.fsname, "FAT") && !same(fi.fsname, "FAT32") &&
                                  !(hp = same(fi.fsname, "HPFS")) &&
                                  !(ex = same(fi.fsname, "EXT")) &&
@@ -260,6 +264,7 @@ void main(void)
         puts("Ziel ist kein FAT-, HPFS-, ext- oder exFAT-Datentr\x84ger (zuerst FORMAT).\r\n");
         DosExit(1);
     }
+#endif
     h = DosOpenDrive(dst, DRV_OPEN_READ);       /* FAT12 oder FAT16?     */
     if (FAPI_FAILED(h) || DosRead(h, bs, 512) != 512) {
         puts("Bootsektor nicht lesbar.\r\n");
@@ -326,6 +331,15 @@ void main(void)
     box_hint();
 #endif
 
+#ifdef FAPI32
+    if (ex) {
+        mk(from, src, "DOS\\SYSTEM\\EXTBOOT.BIN");
+        if (boot_ext(dst, from))
+            DosExit(1);
+        puts("System \x81" "bertragen\r\n");
+        return;
+    }
+#else
     if (ex) {                           /* ext2/3: UEXT, exFAT: UEXFAT   */
         static char cmd[FAPI_ARGLEN];
         mk(to, dst, ex == 2 ? "DOS\\SYSTEM\\EXFAT.IFS" : "DOS\\SYSTEM\\EXT.IFS");
@@ -353,6 +367,7 @@ void main(void)
         puts("System \x81" "bertragen\r\n");
         return;
     }
+#endif
     if (hp) {                           /* Bootblock aus der Quelle      */
         mk(from, src, "DOS\\SYSTEM\\HPFSBOOT.BIN");
         h = DosOpen(from);

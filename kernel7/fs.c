@@ -2,9 +2,10 @@
  * AT-DOS 7.x - welches Dateisystem liegt auf dem Laufwerk?
  *
  * FAT ist immer da. HPFS, ext und exFAT sind eigene Gruppen im Abbild: findet
- * der Start keine Partition damit und kann auch keine mehr kommen (USB), wird ihr
- * Speicher frei (fs_tidy). Neu dazu: Eintrag in kinds[], Gruppe in kernel.ld
- * und build.sh. */
+ * der Start keine Partition damit und kann auch keine mehr kommen (USB, FORMAT
+ * auf einem anderen Laufwerk als C:, das aber erst ab 4 MB), wird ihr Speicher
+ * frei (fs_tidy). Neu dazu: Eintrag in kinds[], Gruppe in kernel.ld und
+ * build.sh. */
 #include "fs.h"
 #include "nkapi.h"
 
@@ -85,11 +86,33 @@ int fs_mount(struct volume *v)
     return k;
 }
 
-void fs_tidy(void)
+/* Leer im Sinn von FORMAT: mit FDISK angelegt und noch nie formatiert. HPFS
+ * (07h) kein Bootsektor, ext (83h) auch kein Superblock; wie mod_rawok der 6.x */
+int fs_blank(struct volume *v)
+{
+    static const uint8_t at[] = { 0, 2, 128 };
+    uint8_t b[512];
+    uint32_t i, k;
+    if (v->ptype == 0x07)
+        return !peek(v, 510, b, 2) && (b[0] != 0x55 || b[1] != 0xAA);
+    if (v->ptype != 0x83)
+        return 0;
+    for (k = 0; k < sizeof at; k++) {
+        if (peek(v, at[k] * 512u, b, 512))
+            return 0;
+        for (i = 0; i < 512; i++)
+            if (b[i])
+                return 0;
+    }
+    return 1;
+}
+
+/* fmt: es gibt noch Platz, den FORMAT mit HPFS oder ext anlegen kann */
+void fs_tidy(int fmt)
 {
     uint32_t i;
     for (i = 0; i < NKIND; i++)
-        if (!(used >> i & 1)) {
+        if (!(used >> i & 1) && !(fmt && i != EXFAT)) {
             gone |= (uint8_t)(1 << i);
             hal_free_image(kinds[i].lo, kinds[i].hi);
         }
