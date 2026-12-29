@@ -333,6 +333,7 @@ die Karte gar nicht mehr; die Frist ist jetzt 1 s.
 | `MACH64.SYS` | `M64.GDR` | `chip/m64.h` | `drivers/m642d.h` | Registerseite 4 KB |
 | `W32.SYS` | `W32.GDR` | `chip/w32.h` | `drivers/w322d.h` | BF000h, B8000h |
 | `S3.SYS` | `S3.GDR` | `chip/s3t.h` | `drivers/s32d.h` | Register 64 KB hinter 16 MB (868, 968, Trio64V+/V2) |
+| `TDFX.SYS` | `TDFX.GDR` | `chip/tdfx.h` | `drivers/tdfx2d.h` | 2D-Register und Bilddaten 4 KB |
 
 - **`VMSVGA.SYS` (VMware, 29.12.2026) hat kein Modul** und meldet weder
   `DDI_LIST` noch `DDIC_ROP`: ob die Karte fertig ist, sagt nur ein Port, den
@@ -359,9 +360,9 @@ die Karte gar nicht mehr; die Frist ist jetzt 1 s.
   Treiber. Er meldet dem Kernel außerdem den linearen Bildspeicher, den das
   BIOS verschweigt (`DH_GFXLIN`), `docs/TREIBER.md`.
 - **Buszugriffe**: bei S3 und ATI schaltet der Treiber sie wie bei Matrox ab;
-  Cirrus und Tseng haben keine.
+  Cirrus und Tseng haben keine. Bei 3dfx ebenfalls ab.
 - Auf den Setup-Disketten liegen die Module auf Diskette 1 (`SYSFILES`),
-  die Treiber dazu auf 5; `S3.GDR` und `S3.SYS` auf 8.
+  die Treiber dazu auf 5; `S3.*` und `TDFX.*` auf 8.
 
 Rechenzeit je Vorgang in µs, bis 6.8 und 6.9 in Ring 3 (86Box P3B-F,
 Pentium II 233, 800×600, 16 Bit, Median aus drei Läufen):
@@ -417,7 +418,16 @@ Bildpunkt; bei ATI und Tseng war das über das Modul sogar langsamer als in
 | S3 ViRGE bis Trio3D/2X | 2D-Linie: Anfang und Steigung als Bruch je Zeile (`chip/line.h` rechnet um) | True Color; Linien, bei denen der Bruch einen Punkt verschöbe (6 von 100 im Zufallstest) |
 | ATI Mach64 | `DST_BRES_ERR`, `_INC`, `_DEC` | – |
 | Tseng ET4000/W32p | Linie der MMU (Fehler, Delta) | `ad` über 4.095 (Register mit 12 Bit); ET4000/W32 und W32i haben keine Linie |
+| 3dfx Banshee, Voodoo3 | Linie zwischen zwei Endpunkten (`tdfx_bres`, siehe unten) | Strecke über 4.095 Punkte oder Endpunkt außerhalb von ±4.096 |
 | Cirrus GD54xx | keine | alle |
+
+**3dfx**: die Karte bekommt nur Anfang und Ende und beginnt immer mit dem
+halben Fehler. Der Kern rechnet eine beschnittene Linie deshalb bis zu ihrem
+Anfang zurück, lässt sie von dort zeichnen und beschneidet sie auf der Karte
+auf das verlangte Stück. Soll bei Gleichstand schon der Schritt zur Seite
+kommen, zeichnet die Karte dieselbe Linie vom anderen Ende her. Einen eigenen
+Startwert (Register bresError0) gibt es auch, 86Box bildet ihn bei Linien
+aber nicht nach.
 
 **„CAD-Modus“ der Matrox**: den gibt es nicht als Betriebsart des Chips.
 Matrox lieferte zur Millennium eigene CAD-Treiber (DynaView für AutoCAD und
@@ -463,6 +473,7 @@ das Bild von der Karte, rechnete und schrieb es zurück. Meldet der Treiber
 | Cirrus GD54xx | GR32 (`cl_rops`) |
 | ältere S3 (801 bis Trio64V2) | Vorder- und Hintergrund-Mix (`s3a_rop`) |
 | ATI Mach64 | `DP_MIX` (`m64_mixes`) |
+| 3dfx Banshee, Voodoo3 | Rasteroperation im Befehlswort |
 | Tseng ET4000/W32 | FGROP/BGROP der MMU |
 
 Die Oberfläche (`gui/gdi.c`) schickt damit an die Karte: `BitBlt` mit

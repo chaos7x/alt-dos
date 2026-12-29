@@ -1455,9 +1455,14 @@ zero_seg_:
         mov     es, ax
         mov     cx, dx
         xor     di, di
-        xor     ax, ax
+        push    eax
+        xor     eax, eax                ; Doppelworte (6.9, B31)
         cld
+        shr     cx, 1
+        rep     stosd
+        adc     cx, cx
         rep     stosw
+        pop     eax
         pop     cx
         pop     di
         pop     es

@@ -352,7 +352,8 @@ static uint8_t ata_ident(struct ata_dev *d, const uint16_t HWPTR id)
     d->multi = 1;
     d->cyls = d->heads = d->spt = 0;
     d->blocks = d->blocks_hi = 0;
-    if (id[0] & 0x8000)                     /* Paketgeraet; 12 Byte je    */
+    /* CompactFlash nennt sich 848Ah, ist aber eine gewoehnliche Platte    */
+    if ((id[0] & 0x8000) && id[0] != 0x848A)    /* Paketgeraet; 12 Byte je */
         return id[0] & 0x4000 ? ATA_NONE    /* Paket                      */
              : ((id[0] >> 8) & 0x1F) != 5 || (id[0] & 3) ? ATA_OTHER : ATA_CDROM;
     /* groessere Sektoren als 512 Byte */

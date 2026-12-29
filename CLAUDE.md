@@ -181,7 +181,7 @@ Setup-Disketten (Verlauf in `docs/VERSIONEN.md`): `copy_files` = Diskette 1,
 `copy_extra` = Diskette 2, Disketten 3/4 über `HDDOS3`/`HDDOS4`/`HDMDOS`, Diskette 5
 (seit 12.12.2026) Dateisystem-Module über `HDSYS5`, seit 14.12.2026
 auch `\DOS` über `HDDOS5` (PS/PSTREE/TOP/SYSINFO, CONHOST/NET, CALC, CLOCK, CONTROL, Diskette 3 war voll; seit 15.12.2026 abends auch NET1/REGSRV in `\DOS\SYSTEM`, Platz für TYPELIB im GUI.EXE; seit 16.12.2026 der x87-Emulator `EMU387.SYS`, `docs/OPTIMIERUNG.md` D3; seit 17.12.2026 `PRINTMAN.EXE`, Diskette 4 war voll; seit 22.12.2026 `NOTEPAD.EXE`, Diskette 3 war voll; seit 17.12.2026 abends `FC.EXE`, dafür `EXT.IFS` auf Diskette 1 – SETUP bietet ext ohne Diskettenwechsel an –, und `UEXTCV.EXE` für CONVERT FAT <-> ext2/ext3; seit 17.12.2026 spät die Netzprogramme samt `TCPIP.SYS`, FM, LESS, MSD, PLAY, MIXER – Diskette 1 hatte 1 KB frei, Kern-OS bleibt dort, Entscheidung des Nutzers, `docs/FUNKTIONEN.md`; seit 24.12.2026 `COMMAND4.COM` (`HDMDOS5`), Diskette 3 war voll; seit 23.12.2026 Diskette 6 über `HDDOS6`: PROGMAN, ATSAVER.SCR, CTLSYS, CTLDESK, UGROW, CPLRUN, Klänge u. a., `docs/MEHRSPRACHIG.md`; seit 26.12.2026 Diskette 7 über `HDDOS7`: neues Zubehör der Oberfläche, EXPAND, BZIP2, XZ, kleine Linux-Werkzeuge (`apps/targ.h`), DISKMAN, DEVMGR, CTLMIDI, CTLAWE, MSD, seit 27.12.2026 über `HDSYS7` die Meldungsdateien der OS/2-Schicht und `BOXCODE.BIN`, seit 28.12.2026 randvoll: Neues auf Diskette 6 oder 1, `CMP.EXE` ist deshalb auf 6);
-29.12.2026 für POPUP umverteilt: POPUP und MIXER auf 4, SNTP und UPTIME auf 6, ARP und ROUTE auf 7, WHOIS und NC auf 1, PSTREE auf 2, ANSI auf 3; **seit 29.12.2026 Diskette 8** über `HDDOS8`/`HDSYS8` (S3.SYS, S3.GDR; am selben Tag Ton/Medien, SSH-Server, CURL, TCPDUMP, WHOIS, NC, WATCH, POPUP, DOMJOIN, GPUPDATE und die osFree-Spiele von 1 und 3 bis 7 hierher, dort ist wieder Platz, 2 bleibt voll): Neues dorthin, SETUP kann höchstens acht (`NDISK`);
+29.12.2026 für POPUP umverteilt: POPUP und MIXER auf 4, SNTP und UPTIME auf 6, ARP und ROUTE auf 7, WHOIS und NC auf 1, PSTREE auf 2, ANSI auf 3; **seit 29.12.2026 Diskette 8** über `HDDOS8`/`HDSYS8` (S3.SYS, S3.GDR, TDFX.SYS, TDFX.GDR; am selben Tag Ton/Medien, SSH-Server, CURL, TCPDUMP, WHOIS, NC, WATCH, POPUP, DOMJOIN, GPUPDATE und die osFree-Spiele von 1 und 3 bis 7 hierher, dort ist wieder Platz, 2 bleibt voll): Neues dorthin, SETUP kann höchstens acht (`NDISK`);
 neue Werkzeuge nur auf späteren Disketten bzw. der Platte eintragen
 (`HDDOS`, `HDDEMO`) – Diskette 1 hat noch 6 KB (29.12.2026, dort auch
 S3V.GDR, CL.GDR, M64.GDR und W32.GDR; Diskette 5 nur 1,5 KB, `WD33C93.SYS` seitdem auf 4), sparsam bleiben. Neue Netzkartentreiber in
@@ -965,6 +965,8 @@ ELF und Subsystem-Formate seit 17.12.2026 ebenda. Offen bzw. vorgemerkt:
   Ältere S3 `S3.SYS` (801 bis Trio64V2, ISA/VLB/PCI; 6.9, 29.12.2026,
   `chip/s3t.h`, `docs/TREIBER.md`): meldet dem Kernel den linearen
   Bildspeicher über `DH_GFXLIN` (56);
+  3dfx `TDFX.SYS` (Banshee, Voodoo3, Velocity, PCI/AGP; 6.9, 29.12.2026,
+  `chip/tdfx.h`, `docs/TREIBER.md`), kein 3D;
   mit `DDI_LIST` (1.3, 24.12.2026, alle Grafiktreiber) ist die Karte maßgeblich statt des Schattenbilds, wer in den
   Schatten zeichnet, ruft `cpu_on`/`cpu_off` (`docs/GUI-NATIV.md` „Die
   Karte zeichnet selbst“);
@@ -1032,11 +1034,11 @@ ELF und Subsystem-Formate seit 17.12.2026 ebenda. Offen bzw. vorgemerkt:
   QEMU. Danach auf 5.x übernehmen (Merkliste dort).
 - **PCMCIA** (Fahrplan Schritt 4, Freigabe des Nutzers 17.12.2026):
   `PCMCIA.SYS` (`drivers/pcmcia.c`, Diskette 5) für 82365SL/ExCA richtet
-  ATA- und NE2000-Karten als ISA-Geräte ein; **ungetestet, nur nach
-  Datenblatt** (kein Emulator hat einen PCMCIA-Controller), daher nur von
-  Hand (`HAND`, `BASEDEV=` vor IDE.SYS) und in der Doku als Warnbox
-  (`docs/TREIBER.md` „PCMCIA“). Commit und Doku sagen „ungetestet“, bis
-  echte Hardware da ist.
+  ATA-, NE2000-, 3C589- (`3C509.SYS`) und APA-1460-Karten (`AIC6360.SYS`)
+  als ISA-Geräte ein; seit 29.12.2026 trägt SETUP ihn selbst ein
+  (`BASEDEV=` vor IDE.SYS). Seit 29.12.2026 in 86Box geprüft (PD6722, VG-469,
+  PD6729 am PCI; `docs/TREIBER.md` „PCMCIA“, Aufbau `docs/TESTMASCHINEN.md`),
+  CardBus (`/CB`) weiter ungeprüft.
 - **USB** (vorgezogen aus 7.0, Wunsch des Nutzers, 11.12.2026):
   `UHCI.SYS` mit USB-Sticks als Wechselplatte (FAT oder exFAT) und
   exFAT schreibend erledigt (11.12.2026, QEMU + 86Box P3B-F,

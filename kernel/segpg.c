@@ -462,21 +462,32 @@ static unsigned long sa_mk(unsigned s, unsigned n, int lazy)
         return 0;
     }
     lp = SA_LP + ((unsigned long)s << 4);
-    for (i = 0; i < n; i++) {
-        if (lazy) {
-            e = PTE_LAZY | PTE_W | PTE_U;
+    if (lazy) {                         /* Fenster nur einmal (6.9, B31):  */
+        unsigned o = (unsigned)(lp & 0x3FF);    /* der Platz liegt in     */
+        pt = SA_PT(s >> 6);             /* einer Seitentabelle            */
+        scratch2_map(PG_LIN(pt), 4095);
+        for (i = 0; i < n; i++, o++) {
+            e = rd32(SCRATCH2, o);
+            wr32(SCRATCH2, o, PTE_LAZY | PTE_W | PTE_U);
             sa_lazy++;
-        } else {
-            if (!(p = sa_page())) {
-                win_restore(w);
-                sa_free(lp);
-                return 0;
+            if (e) {                    /* Rest eines alten Zugriffs      */
+                sa_drop(e, lp + i);
+                scratch2_map(PG_LIN(pt), 4095);
             }
-            scratch2_map(PG_LIN(p), 4095);
-            zero_seg(SCRATCH2, 2048);
-            e = PG_LIN(p) | PTE_P | PTE_W | PTE_U;
-            sa_res++;
         }
+        win_restore(w);
+        return lp;
+    }
+    for (i = 0; i < n; i++) {
+        if (!(p = sa_page())) {
+            win_restore(w);
+            sa_free(lp);
+            return 0;
+        }
+        scratch2_map(PG_LIN(p), 4095);
+        zero_seg(SCRATCH2, 2048);
+        e = PG_LIN(p) | PTE_P | PTE_W | PTE_U;
+        sa_res++;
         sa_drop(sa_pte(lp + i, &pt), lp + i);   /* Rest eines alten Zugriffs     */
         sa_put(pt, lp + i, e);
     }
@@ -579,13 +590,17 @@ static void sa_trim(unsigned long lp, unsigned k)
             if (!e)
                 continue;
             wr32(SCRATCH2, o, 0);
-            if (e & PTE_P)
-                inv = 1;
+            if (e & PTE_P) {
+                if (cpu_486)
+                    INVLPG((lp + i) << 12);
+                else
+                    inv = 1;
+            }
             sa_drop(e, lp + i);
             scratch2_map(PG_LIN(pt), 4095);
         }
         if (inv)
-            sa_inv(lp + k, 16 - k);
+            sa_tlb();
         win_restore(w);
     }
     if (!k && (SA_BM(s) & (1 << (s & 7)))) {
@@ -809,11 +824,12 @@ void __far sa_discard(unsigned long lp)
     if (!sa_sel || lp < SA_LP || s >= SA_SLOTS || sa_isdb(lp))
         return;
     SA_DB(s) |= (unsigned char)(1 << (s & 7));
+    if (!(pt = SA_PT(s >> 6)))
+        return;
     win_save(w);
+    scratch2_map(PG_LIN(pt), 4095);
     for (i = 0; i < 16; i++) {          /* schon "beim ersten Zugriff":  */
-        e = sa_pte(lp + i, &pt);        /* zaehlen jetzt nicht mehr als  */
-        if (!pt)                        /* Zusage                        */
-            break;
+        e = rd32(SCRATCH2, (unsigned)(lp & 0x3FF) + i);     /* zaehlen    */
         if ((e & (PTE_P | PTE_SWP | PTE_LAZY)) == PTE_LAZY)
             sa_dlz++;
     }

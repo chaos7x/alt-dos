@@ -9,9 +9,9 @@
 REM BASEDEV= like DEVICE=, for disk drivers: loaded first, and the only
 REM lines used in safe boot (F5 at startup)
 @treiber PCMCIA.SYS
-REM PC Card socket (Intel 82365SL/ExCA), UNTESTED, from the data sheet only:
-REM sets up ATA cards as IDE channel 170h/1F0h and NE2000 network cards at
-REM 300h, must come BEFORE IDE.SYS/NE2000.SYS. /I:n IRQ of the network card,
+REM PC Card socket (Intel 82365SL/ExCA, Cirrus PD67xx, Vadem VG-469):
+REM ATA cards (IDE.SYS), network NE2000 and 3C589 (3C509.SYS), Adaptec
+REM APA-1460 (AIC6360.SYS), must come BEFORE these. /I:n network card IRQ,
 REM /M:D000 memory window, /S:n only socket n, /CB CardBus, /V verbose
 @treiber BUSLOGIC.SYS
 REM BusLogic BT-946/948/956/958 (PCI SCSI, 32 bit mode), enabled by
@@ -31,7 +31,8 @@ REM Rancho RT1000B, Corel LS2000. /P:350|340|250|240 only this port,
 REM /M:C800-DC00 only this memory window, /PIO no block mode,
 REM /NOPAR = do not check for data errors on the SCSI bus (old drives)
 @treiber AIC6360.SYS
-REM Adaptec AHA-1510/1520/1522, AVA-1502/1505, ZIP Zoom (AIC-6360, ISA).
+REM Adaptec AHA-1510/1520/1522, AVA-1502/1505, ZIP Zoom (AIC-6360, ISA),
+REM PC Card APA-1460 (with PCMCIA.SYS).
 REM /P:340|140 port, /I:9-12 IRQ, /ID:n own ID, /NOIRQ = polling mode,
 REM /NOPAR = no parity
 @treiber NCR8XX.SYS
@@ -107,6 +108,9 @@ REM ATI Mach64 GX to Rage XL (PCI/AGP): 2D engine and pointer of the GUI
 @treiber VMSVGA.SYS
 REM VMware (Fusion, Workstation, ESXi): pointer and copies of the GUI,
 REM modes up to 1920x1080
+@treiber TDFX.SYS
+REM 3dfx Voodoo Banshee, Voodoo3 and Velocity (PCI/AGP): 2D engine and
+REM pointer of the GUI, no 3D
 @treiber EMU387.SYS
 REM x87 emulator for computers without a 387 (floating point in programs,
 REM Win16 and DOS boxes). /NB not in DOS boxes, /F even with a 387 (testing)
@@ -143,7 +147,8 @@ REM WD8003/WD8013 (SMC): /P:280 /I:3, memory /M:D000
 @treiber 3C503.SYS
 REM 3Com 3C503 (EtherLink II): /P:280 /I:3, /AUI = external transceiver instead of BNC
 @treiber 3C509.SYS
-REM 3C509/3C509B (3Com EtherLink III): detected automatically, /I: only if needed
+REM 3C509/3C509B, PC Card 3C589 (3Com EtherLink III): detected, /I: only if
+REM needed, /BNC = coax on the PC Card
 @treiber PCNETISA.SYS
 REM PCnet-ISA/ISA+/ISA II/32 (AMD): /P:300 /I:3 /D:5 only if needed
 @treiber E100.SYS

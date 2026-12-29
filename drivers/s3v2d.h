@@ -19,6 +19,8 @@ struct s3v_card {
     uint16_t w, h;
     HWREGS im;                          /* Bilddaten                      */
     uint8_t inv;                        /* s2_put: Bits umkehren          */
+    uint32_t nc;                        /* s2_nosrc                       */
+    uint8_t line;                       /* Linie seit dem letzten Warten  */
     uint8_t rb[264];                    /* Zeile mit verdoppelten Bits    */
 };
 #define G2_CHIP struct s3v_card
@@ -29,7 +31,21 @@ struct s3v_card {
 
 static int g2_busy(struct g2d *d)
 {
-    return s3v_busy(&d->k.v);
+    if (s3v_busy(&d->k.v))
+        return 1;
+    if (d->k.line) {
+        d->k.line = 0;
+        s3v_unline(&d->k.v);
+        return 1;
+    }
+    return 0;
+}
+/* Auftrag gestartet. GX2 und Trio3D/2X nehmen den naechsten nur, wenn ihre
+   Schlange leer ist (X.Org s3virge, MIT: WAITCMD) */
+static void s2_go(struct g2d *d)
+{
+    if (d->k.v.kind == S3V_GX2)
+        d->slots = 0;
 }
 static uint16_t g2_free(struct g2d *d)
 {
@@ -58,9 +74,12 @@ static void s2_line(struct g2d *d, uint32_t s, uint32_t t, uint16_t w, uint8_t b
     uint8_t sh = d->k.v.deep != 2;
     for (o = 0; o < n; o += m) {
         m = n - o > S2_RUN ? S2_RUN : n - o;
+        if (s3v_badw(&d->k.v, m))
+            m >>= 1;
         e = back ? n - o - m : o;
         g2_room(d, 5);
         s3v_span(&d->k.v, s + ((uint32_t)e << sh), t + ((uint32_t)e << sh), m, back);
+        s2_go(d);
     }
 }
 
@@ -75,6 +94,7 @@ static void g2_rect(struct g2d *d, uint16_t x, uint16_t y, uint16_t w, uint16_t 
     if (!d->k.v.lines) {
         d->k.v.rop = rop;
         s3v_fill(&d->k.v, x, y, w, h, c);
+        s2_go(d);
         d->k.v.rop = 0;
         return;
     }
@@ -89,6 +109,10 @@ static int g2_line(struct g2d *d, const struct hw_line HWPTR l, uint32_t c, uint
     g2_room(d, 9);
     d->k.v.rop = rop;
     r = s3v_bres(&d->k.v, l, c, 0);
+    if (r) {
+        d->k.line = 1;
+        s2_go(d);
+    }
     d->k.v.rop = 0;
     return r;
 }
@@ -115,6 +139,17 @@ static void s2_blit(struct g2d *d, uint16_t sx, uint16_t sy, uint16_t dx, uint16
         }
         return;
     }
+    if (s3v_badw(&d->k.v, w << (d->k.v.deep & 1))) {
+        n = w >> 1;                     /* zuerst die Seite, zu der es geht */
+        if (sx < dx) {
+            s2_blit(d, sx + n, sy, dx + n, dy, w - n, h);
+            s2_blit(d, sx, sy, dx, dy, n, h);
+        } else {
+            s2_blit(d, sx, sy, dx, dy, n, h);
+            s2_blit(d, sx + n, sy, dx + n, dy, w - n, h);
+        }
+        return;
+    }
     /* senkrecht versetzt: in Streifen so hoch wie der Versatz, dann
        ueberlappen sich Quelle und Ziel eines Auftrags nicht. Die Karte
        kostet das nur einen Auftrag je Streifen; 86Box kopiert solche
@@ -134,6 +169,7 @@ static void s2_blit(struct g2d *d, uint16_t sx, uint16_t sy, uint16_t dx, uint16
             sy += n;
             dy += n;
         }
+        s2_go(d);
     }
 }
 
@@ -151,6 +187,7 @@ static void g2_dup(struct g2d *d, uint16_t x, uint16_t y, uint16_t w)
     if (!d->k.v.lines) {
         g2_room(d, 4);
         s3v_copy(&d->k.v, x, y - 1, x, y, w, 1);
+        s2_go(d);
         return;
     }
     a = s2_at(d, x, y);
@@ -186,22 +223,30 @@ static void s2_data(struct g2d *d, uint16_t x, uint16_t y, uint16_t w, uint16_t 
                     uint16_t l, uint16_t r, const uint8_t HWPTR s, uint16_t st, uint8_t m)
 {
     uint8_t xs = d->k.v.deep & 1;
-    uint16_t dw2 = (w + 15) >> 4;
+    uint16_t dw2 = (w + 15) >> 4, n = s3v_datw(&d->k.v, w << xs), more = 0, i;
     uint32_t b;
+    if (n != w << xs)                   /* so viele Doppelworte je Zeile mehr */
+        more = d->k.v.cmd & SC_MONO ? ((n + 31) >> 5) - (((w << xs) + 31) >> 5) :
+               (((n << (d->k.v.deep != 2)) + 3) >> 2) - (((w << xs << (d->k.v.deep != 2)) + 3) >> 2);
     if (!d->k.v.lines) {
         g2_room(d, 3);
         s3v_put(&d->k.v, S3_CLIPLR, (uint32_t)(l << xs) << 16 | ((r << xs) - 1));
-        s3v_put(&d->k.v, S3_WH, (uint32_t)((w << xs) - 1) << 16 | h);
+        s3v_put(&d->k.v, S3_WH, (uint32_t)(n - 1) << 16 | h);
         s3v_put(&d->k.v, S3_DSTXY, (uint32_t)(x << xs) << 16 | y);
-        for (; h && !d->bad; h--, s += st)
+        for (; h && !d->bad; h--, s += st) {
             s2_put(d, s, st, m, dw2);
+            for (i = more; i; i--)
+                hm_wr32(d->k.im, 0, 0UL);
+        }
         d->slots = 0;
         return;
     }
     for (b = s2_at(d, x, y); h && !d->bad; h--, s += st, b += d->k.v.pitch) {
         g2_room(d, 4);
-        s3v_dline(&d->k.v, b, x << xs, w << xs, l << xs, r << xs);
+        s3v_dline(&d->k.v, b, x << xs, n, l << xs, r << xs);
         s2_put(d, s, st, m, dw2);
+        for (i = more; i; i--)
+            hm_wr32(d->k.im, 0, 0UL);
         d->slots = 0;
     }
 }
@@ -211,11 +256,31 @@ static void s2_dset(struct g2d *d, uint8_t mono, uint32_t fg, uint32_t bg, uint8
     s3v_dset(&d->k.v, mono, fg, bg, trans);
 }
 
+/* Verknuepfungen, die nicht nach der Quelle fragen: mit ihnen nimmt die Karte
+   die Daten nie an und haengt (XFree86 3.3.6 s3v). -> dasselbe mit einer festen
+   Farbe (nc), 0Ah = nichts zu tun */
+#define S2_NOSRC(r) (!(((r) ^ (r) >> 2) & 3))
+static uint8_t s2_nosrc(struct g2d *d, uint8_t rop)
+{
+    d->k.nc = rop ? 0xFFFFFFFFUL : 0UL;
+    return rop == 0x0A ? rop : rop == 5 ? G2_XOR : G2_COPY;
+}
+
 static void g2_mono(struct g2d *d, const struct ddi_lmono HWPTR m, const uint8_t HWPTR s,
                     uint16_t st, uint16_t w, uint16_t h, uint8_t rop)
 {
     uint8_t xs = d->k.v.deep & 1, tr = m->fl & 1, ps, two, bg = 0;
     uint32_t c = m->fg;
+    if (S2_NOSRC(rop)) {
+        rop = s2_nosrc(d, rop);
+        if (rop == 0x0A)
+            return;
+        c = d->k.nc;
+        if (!tr) {
+            g2_rect(d, m->cx0, m->cy0, w, h, c, rop);
+            return;
+        }
+    }
     if (xs && !tr && rop == G2_COPY) {
         g2_rect(d, m->cx0, m->cy0, w, h, m->bg, G2_COPY);
         tr = 1;
@@ -246,6 +311,12 @@ again:
 static void g2_image(struct g2d *d, const struct ddi_lcolor HWPTR m, const uint8_t HWPTR s,
                      uint16_t st, uint8_t rop)
 {
+    if (S2_NOSRC(rop)) {
+        rop = s2_nosrc(d, rop);
+        if (rop != 0x0A)
+            g2_rect(d, m->x, m->y, m->w, m->h, d->k.nc, rop);
+        return;
+    }
     d->k.v.rop = rop;
     s2_dset(d, 0, 0, 0, 0);
     s2_data(d, m->x, m->y, m->w, m->h, m->x, m->x + m->w, s, st, 0);

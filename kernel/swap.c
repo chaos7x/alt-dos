@@ -524,9 +524,11 @@ static int pf_in(unsigned long a)
    und ein Seitenfehler eines anderen Tasks ueberschreibt CR2 solange. Daher
    die eigene Adresse zuruecklegen (Windows 3.1 in der Box startete mit 4 MB
    nur jedes zweite Mal: der Schreibzugriff auf die LDT galt als Absturz) */
+unsigned pf_cnt;                        /* cdra.c bc_copy: gab es einen?  */
 int __far swap_pf(void)
 {
     unsigned long a = k2_cr2();
+    pf_cnt++;
     if (pf_in(a))
         return 1;
     k2_setcr2(a);

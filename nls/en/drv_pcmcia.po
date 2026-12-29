@@ -43,6 +43,12 @@ msgstr "ATA at "
 msgid "Netz an "
 msgstr "net at "
 
+msgid "SCSI an "
+msgstr "SCSI at "
+
+msgid "SCSI-Karte, aber 340h und 140h belegt"
+msgstr "SCSI card, but 340h and 140h in use"
+
 msgid ", Index "
 msgstr ", Index "
 
@@ -58,11 +64,8 @@ msgstr "  PCMCIA.SYS: memory at "
 msgid "h belegt, anderes Fenster mit /M:xxxx\n"
 msgstr "h in use, other window with /M:xxxx\n"
 
-msgid "  PCMCIA.SYS (ungetestet): "
-msgstr "  PCMCIA.SYS (untested): "
+msgid "  PCMCIA.SYS: "
+msgstr "  PCMCIA.SYS: "
 
 msgid " Sockel, Kennung "
 msgstr " sockets, ID "
-
-msgid "PCMCIA 82365SL (ungetestet)"
-msgstr "PCMCIA 82365SL (untested)"

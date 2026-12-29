@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 /*
- * AT-DOS - Kartenkern 3Com EtherLink III ISA (3C509, 3C509B), gemeinsam fuer
- * 5.x, 6.x und 7.x. Nur 286-Befehle. Regeln und Zugriffsnamen: hw.h.
+ * AT-DOS - Kartenkern 3Com EtherLink III ISA (3C509, 3C509B) und PC Card
+ * (3C589), gemeinsam fuer 5.x, 6.x und 7.x. Nur 286-Befehle. Regeln und Zugriffsnamen: hw.h.
  *
  * Kein Speicher im Adressraum: Senden und Empfangen laufen ueber zwei FIFOs
  * am Datenport (Fenster 1). Befehl = Nummer << 11 | Argument an Basis + 0Eh,
@@ -13,6 +13,10 @@
  *          irq. io setzen (eio oder eigene Wahl, Ports vorher pruefen);
  *          el3_on -> 0 = antwortet dort nicht; el3_irqsel legt einen anderen
  *          IRQ fest
+ * PC Card: ohne ID-Port, der Sockel legt Ports und IRQ fest. io setzen;
+ *          el3_pcfind -> mac, xcvr (liest nur, bis die Kennung passt);
+ *          el3_pcon schaltet ein, auch nach dem APM-Schlaf (danach
+ *          el3_start). el3_irqsel gilt hier nicht
  * Start:   promisc, multi, poll setzen; el3_start; el3_unmask(c, 0)
  * Betrieb wie bei ne2000.h: el3_irq, el3_rx/el3_copy/el3_rxdone, el3_mute,
  * el3_txfree(c, len), el3_send, el3_mode, el3_count, el3_unmask.
@@ -31,6 +35,7 @@ struct el3 {
     uint8_t  xcvr;                      /* 0 10BASE-T, 1 AUI, 3 BNC       */
     uint8_t  irq;                       /* so ist die Karte eingestellt   */
     uint8_t  mac[6];
+    uint8_t  pc;                        /* 1 = PC Card                    */
     uint16_t eio;
     uint16_t len;                       /* el3_rx: Laenge ohne FCS        */
     uint32_t rx_ok, tx_ok, rx_err, tx_err, tx_coll;
@@ -46,8 +51,12 @@ struct el3 {
 #define EL3_TXFREE  0x0C
 #define EL3_CMD     0x0E                /* lesen: Status                  */
 #define EL3_W0MFG   0x00                /* Fenster 0                      */
+#define EL3_W0PROD  0x02
 #define EL3_W0CC    0x04
+#define EL3_W0ADDR  0x06                /* Bits 15-14: Transceiver        */
 #define EL3_W0RES   0x08                /* Bits 15-12: IRQ                */
+#define EL3_W0EECMD 0x0A                /* Bit 15: EEPROM arbeitet        */
+#define EL3_W0EEDAT 0x0C
 #define EL3_W4MEDIA 0x0A
 
 #define E3C(n)      ((uint16_t)((n) << 11))
@@ -127,6 +136,38 @@ static void el3_start(struct el3 *c)
     el3_cmd(c, E3C_ACK | 0xFF);
     el3_cmd(c, E3C_RXEN);
     el3_cmd(c, E3C_TXEN);
+}
+
+/* Adresse und Anschluss, danach steht Fenster 1 bereit; stumm */
+static void el3_setup(struct el3 *c)
+{
+    uint8_t i;
+    el3_cmd(c, E3C_WINDOW | 2);         /* Stationsadresse                */
+    for (i = 0; i < 6; i++)
+        hw_wr8(c->io, i, c->mac[i]);
+    if (c->xcvr == 3)
+        el3_cmd(c, E3C_COAX);
+    if (c->xcvr == 0 || c->pc) {        /* Jabber und Verbindungsimpuls,  */
+        el3_cmd(c, E3C_WINDOW | 4);     /* PC Card: Bit 0 = Leuchte       */
+        hw_wr16(c->io, EL3_W4MEDIA, hw_rd16(c->io, EL3_W4MEDIA) |
+                (c->xcvr ? 0 : 0x00C0) | c->pc);
+    }
+    el3_cmd(c, E3C_WINDOW | 1);
+    el3_cmd(c, E3C_STATOFF);
+    el3_cmdw(c, E3C_RXRESET);
+    el3_cmdw(c, E3C_TXRESET);
+    el3_mute(c);
+}
+
+/* PC Card einschalten. Die Karte selbst muss auf IRQ 3 stehen, das ist die
+   Leitung zum Sockel; dieser verteilt den IRQ */
+static void el3_pcon(struct el3 *c)
+{
+    el3_cmd(c, E3C_WINDOW | 0);
+    hw_wr16(c->io, EL3_W0CC, 1);
+    hw_wr16(c->io, EL3_W0RES, 0x3F00);
+    hw_wr16(c->io, EL3_W0ADDR, (uint16_t)c->xcvr << 14);
+    el3_setup(c);
 }
 
 /* Karte abgeben: aus, ohne Marke und damit wieder auffindbar */
@@ -313,6 +354,26 @@ static uint8_t el3_find(struct el3 *c)
     return 1;
 }
 
+/* Steht an io eine 3C589? Nach dem Einschalten liegt Fenster 0 vorn */
+static uint8_t el3_pcfind(struct el3 *c)
+{
+    uint16_t i, k, v;
+    if (hw_rd16(c->io, EL3_W0MFG) != EL3_ID ||
+        (hw_rd16(c->io, EL3_W0PROD) & 0xF0FF) != 0x9058)
+        return 0;
+    for (i = 0; i < 3; i++) {
+        hw_wr16(c->io, EL3_W0EECMD, 0x80 + i);
+        for (k = 0; k < 5000 && (hw_rd16(c->io, EL3_W0EECMD) & 0x8000); k++)
+            ;
+        v = hw_rd16(c->io, EL3_W0EEDAT);
+        c->mac[2 * i] = v >> 8;
+        c->mac[2 * i + 1] = (uint8_t)v;
+    }
+    c->pc = 1;
+    c->xcvr = 0;
+    return !(c->mac[0] & 1);
+}
+
 static uint8_t el3_on(struct el3 *c)
 {
     uint8_t i;
@@ -327,20 +388,7 @@ static uint8_t el3_on(struct el3 *c)
     i = hw_rd16(c->io, EL3_W0RES) >> 12;
     if (i)                              /* gilt auch nach PnP             */
         c->irq = i;
-    el3_cmd(c, E3C_WINDOW | 2);         /* Stationsadresse                */
-    for (i = 0; i < 6; i++)
-        hw_wr8(c->io, i, c->mac[i]);
-    if (c->xcvr == 3)
-        el3_cmd(c, E3C_COAX);
-    else if (c->xcvr == 0) {            /* Jabber und Verbindungsimpuls   */
-        el3_cmd(c, E3C_WINDOW | 4);
-        hw_wr16(c->io, EL3_W4MEDIA, hw_rd16(c->io, EL3_W4MEDIA) | 0x00C0);
-    }
-    el3_cmd(c, E3C_WINDOW | 1);
-    el3_cmd(c, E3C_STATOFF);
-    el3_cmdw(c, E3C_RXRESET);
-    el3_cmdw(c, E3C_TXRESET);
-    el3_mute(c);
+    el3_setup(c);
     return 1;
 }
 

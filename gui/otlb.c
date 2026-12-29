@@ -641,33 +641,54 @@ static WORD td_fl(WORD w)
     return f;
 }
 
+/* Die Eintraege sind verkettet und werden meist der Reihe nach gefragt
+   (die Konstanten von Excel: ueber tausend): zuletzt gefundene Stelle
+   merken, eine fuer Funktionen, eine fuer Variablen (6.9, B31). Gilt bis
+   zum Anlegen der naechsten Typbeschreibung */
+static struct { PTI p; WORD k, o; } __far ta_l[2];
+static WORD ta_from(PTI p, WORD i, WORD *k, WORD o)
+{
+    if (ta_l[i].p == p && ta_l[i].k <= *k) {
+        *k -= ta_l[i].k;
+        return ta_l[i].o;
+    }
+    return o;
+}
+static void ta_note(PTI p, WORD i, WORD k, WORD o)
+{
+    ta_l[i].p = p;
+    ta_l[i].k = k;
+    ta_l[i].o = o;
+}
 /* Funktion k: Versatz im Block, FFFF = keine */
 static WORD fn_at(PTI p, WORD k)
 {
-    WORD f;
+    WORD f, k0 = k;
     if (k >= p->nf || p->fo == 0xFFFF)
         return 0xFFFF;
-    f = p->base + p->fo;
+    f = ta_from(p, 0, &k, p->base + p->fo);
     while (k--) {
         WORD nx = W(p->b, f + 2);
         if (nx == 0xFFFF)
             return 0xFFFF;
         f = p->base + nx;
     }
+    ta_note(p, 0, k0, f);
     return f;
 }
 static WORD var_at(PTI p, WORD k)
 {
-    WORD v;
+    WORD v, k0 = k;
     if (k >= p->nv || p->vo == 0xFFFF)
         return 0xFFFF;
-    v = p->base + p->vo;
+    v = ta_from(p, 1, &k, p->base + p->vo);
     while (k--) {
         WORD nx = W(p->b, v + 2);
         if (nx == 0xFFFF)
             return 0xFFFF;
         v = p->base + nx;
     }
+    ta_note(p, 1, k0, v);
     return v;
 }
 /* Rueckgabetyp einer Funktion (Versatz des Typworts) */
@@ -849,6 +870,7 @@ static HRES ti_get(PTL l, WORD i, PUNK FAR *pp)
     p->fo = W(b, p->tail + 8);
     p->vo = W(b, p->tail + 10);
     p->io = W(b, p->tail + 12);
+    ta_l[0].p = ta_l[1].p = 0;          /* p lag vielleicht schon einmal da */
     oti_rd(l, l->oti[i], &o);
     p->kind = o.kind;
     l->ti[i] = p;

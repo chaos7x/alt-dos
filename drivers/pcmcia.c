@@ -3,12 +3,11 @@
  * AT-DOS 6.7 - PCMCIA.SYS: PC-Card-Sockel an Intel-82365SL-kompatiblen
  * Controllern (ExCA), Karten mit 16 Bit
  *
- * UNGETESTET: kein Emulator (QEMU, 86Box, Bochs) bildet einen PCMCIA-
- * Controller nach. Der Treiber ist nur nach Datenblatt geschrieben
- * (Intel 82365SL/82365SL DF, PC Card Standard: CIS-Tupel, Konfigurations-
- * register, PC Card ATA). Linux i82365.c/cistpl.c nur gelesen, um die
- * Registerbelegung zu bestaetigen. Deshalb nie automatisch geladen,
- * sondern nur mit einer Zeile in CONFIG.SYS, VOR IDE.SYS und NE2000.SYS:
+ * Nach Datenblatt geschrieben (Intel 82365SL/82365SL DF, PC Card Standard:
+ * CIS-Tupel, Konfigurationsregister, PC Card ATA), Linux i82365.c/cistpl.c
+ * nur gelesen, um die Registerbelegung zu bestaetigen. Seit 29.12.2026 in
+ * 86Box geprueft (docs/TREIBER.md "PCMCIA"). Geladen wird er nur
+ * mit einer Zeile in CONFIG.SYS, VOR IDE.SYS und NE2000.SYS:
  *
  *     BASEDEV=PCMCIA.SYS
  *
@@ -24,15 +23,21 @@
  *   Netzkarten (Funktion 6, NE2000-kompatibel): 32 Ports an 300h (sonst
  *     320h, 340h, 360h), IRQ 10 (/I:n). NE2000.SYS findet sie dort; ohne
  *     Kennung "WW" im Adress-PROM nur mit NE2000.SYS /P:300.
- *   Andere Karten (Modem, Speicherkarten, SCSI): nur gemeldet.
+ *     3Com 3C589 (EtherLink III): 16 Ports, Treiber 3C509.SYS.
+ *   Adaptec APA-1450/1460 (SCSI): 340h oder 140h, Treiber AIC6360.SYS.
+ *   Andere Karten (Modem, Speicherkarten): nur gemeldet.
  *
  * Erkennung liest zuerst: Indexport 3E0h (dann 3E2h) muss etwas anderes
  * als FFh liefern, erst dann wird Index 00h gewaehlt; das Kennungsbyte
- * muss 82h-84h oder 88h-8Ah sein (wie Linux). Sockel B liegt bei
+ * muss 82h-84h oder 88h-8Ah sein (wie Linux). Der Vadem VG-469 schweigt
+ * nach dem Reset, bis ein Index geschrieben ist: findet die Suche sonst
+ * nichts, waehlt ein zweiter Durchgang Index 00h auch an stummen Ports.
+ * Der Cirrus PD6729 (PCI) liegt an seiner BIOS-Adresse. Sockel B liegt bei
  * Index 40h. Ports und Speicher fuer eine Karte werden nur benutzt, wenn
  * sie vorher frei waren (FFh). CardBus-Bruecken (PCI, Klasse 0607h)
  * zeigen ihre ExCA-Register nur, wenn das BIOS den 16-Bit-Altbetrieb
  * eingeschaltet hat; /CB setzt ihn selbst (Register 44h = 3E0h).
+ * SETUP laedt den Treiber probeweise und traegt ihn ein, wenn er bleibt.
  *
  * Karten nur bei ausgeschaltetem Rechner wechseln: der Treiber richtet
  * sie einmal beim Start ein (und nach dem APM-Schlaf, DRV_RESUME); IDE.SYS
@@ -94,6 +99,7 @@
 #define F_FIXED     4                   /* ATA                             */
 #define F_NETWORK   6
 #define F_NONE      0xFF
+#define F_SCSI      0x80                /* eigene Kennung: APA-1450/1460  */
 
 #define NSOCK       4
 #define WINSZ       0x1000              /* Attributfenster: 4 KB           */
@@ -280,12 +286,13 @@ static int ports_taken(unsigned b)
     return 0;
 }
 
-/* Controller an Indexport p: Sockel A (00h) und B (40h) */
-static void find_chip(unsigned p)
+/* Controller an Indexport p: Sockel A (00h) und B (40h). mute: auch, wenn
+   der Port nur FFh liest (VG-469 vor dem ersten Index) */
+static void find_chip(unsigned p, int mute)
 {
     unsigned b;
     unsigned char id;
-    if (inp(p) == 0xFF && inp(p + 1) == 0xFF)
+    if (!mute && inp(p) == 0xFF && inp(p + 1) == 0xFF)
         return;                         /* nichts am Port                  */
     for (b = 0; b < 0x80 && nsock < NSOCK; b += 0x40) {
         outp(p, (unsigned char)b);      /* erst jetzt: Index waehlen       */
@@ -300,6 +307,20 @@ static void find_chip(unsigned p)
         sk[nsock].func = F_NONE;
         nsock++;
     }
+}
+
+/* Cirrus PD6729 (PCI, 16-Bit-Karten): dieselben Register an der Adresse,
+   die das BIOS vergeben hat; die Karten melden sich ueber ISA-IRQs wie in
+   Notebooks (auf einer Steckkarte kommen sie nicht an) */
+static void find_pd6729(void)
+{
+    unsigned loc = pci_find(0x1013, 0x1100, 0);
+    unsigned long v;
+    if (loc == 0xFFFF || !((v = pci_rd(loc, 0x10)) & 1) ||
+        !((unsigned)v & 0xFFFC))
+        return;
+    pci_wr(loc, 0x04, (unsigned)pci_rd(loc, 0x04) | 3, 2);
+    find_chip((unsigned)v & 0xFFFC, 0);
 }
 
 /* CardBus-Bruecken: 16-Bit-Altbetrieb (ExCA an 3E0h) und Interrupts der
@@ -344,6 +365,7 @@ static struct cfe dflt, ent;
 static unsigned char cis_func;
 static unsigned char cis_last;
 static unsigned cis_cor;
+static unsigned cis_man, cis_card;      /* MANFID                         */
 static char vers[48];
 
 #define CISMAX      0x800               /* Tupelbytes: erste 4 KB Attribut */
@@ -437,10 +459,12 @@ static void parse_cfe(void)
 /* Tupelkette lesen; pick waehlt einen Eintrag (ent) -> 1 = gefunden */
 static int pick_ata(void);
 static int pick_net(void);
+static int pick_scsi(void);
 
 #define PK_NONE     0
 #define PK_ATA      1
 #define PK_NET      2
+#define PK_SCSI     3
 
 static int cis_walk(int pick)
 {
@@ -449,6 +473,7 @@ static int cis_walk(int pick)
     cis_func = F_NONE;
     cis_last = 0;
     cis_cor = 0;
+    cis_man = cis_card = 0;
     vers[0] = 0;
     dflt.lines = 0; dflt.nio = 0; dflt.irqmask = 0;
     dflt.iob[0] = dflt.iol[0] = dflt.iob[1] = dflt.iol[1] = 0;
@@ -467,6 +492,11 @@ static int cis_walk(int pick)
         switch (t) {
         case T_FUNCID:
             cis_func = cb(body);
+            break;
+        case T_MANFID:
+            cp = body;
+            cis_man = getn(2);
+            cis_card = getn(2);
             break;
         case T_CONFIG:
             b0 = cb(body);
@@ -504,7 +534,8 @@ static int cis_walk(int pick)
                     dflt.iob[1] = ent.iob[1]; dflt.iol[1] = ent.iol[1];
                     dflt.irqmask = ent.irqmask;
                 }
-                if (ent.index && (pick == PK_ATA ? pick_ata() : pick_net()))
+                if (ent.index && (pick == PK_ATA ? pick_ata() :
+                    pick == PK_NET ? pick_net() : pick_scsi()))
                     return 1;
             }
             break;
@@ -517,6 +548,7 @@ static int cis_walk(int pick)
 /* ---- Auswahl je Kartenart --------------------------------------------- */
 static unsigned want_io, want_ctl;      /* ATA: gesuchter Kanal            */
 static unsigned net_base;               /* Netz: gewaehlter Port           */
+static unsigned net_len;                /* 20h, EtherLink III 10h          */
 
 static int pick_ata(void)
 {
@@ -533,9 +565,10 @@ static int pick_net(void)
     unsigned k, m;
     if (ent.nio == 0 && ent.lines < 5)
         return 0;
-    if (ent.nio && ent.iol[0] < 0x20 && ent.lines < 5)
+    if (ent.nio && ent.iol[0] < net_len && ent.lines < 5)
         return 0;
-    if (ent.lines >= 10 && ent.nio) {   /* fester Port                     */
+    if (ent.lines >= 10 && ent.nio && net_len == 0x20) {   /* fester Port;
+                              die 3C589 nimmt trotz der Angabe jeden */
         if (ent.iol[0] < 0x20 || ent.iob[0] < 0x100 || ports_taken(ent.iob[0]) ||
             !ports_free(ent.iob[0], 0x20))
             return 0;
@@ -551,12 +584,73 @@ static int pick_net(void)
     return 0;
 }
 
+static int pick_scsi(void)              /* 340h, sonst 140h: want_io       */
+{
+    return ent.nio && ent.iob[0] == want_io;
+}
+
+/* IRQs, die das BIOS PCI-Karten gegeben hat (Register 3Ch); die Leitung der
+   PC Card ist flankengesteuert und laesst sich mit ihnen nicht teilen */
+static unsigned pci_irqs(void)
+{
+    static unsigned irqs, done;
+    unsigned loc, fn;
+    unsigned long v;
+    if (done || pci_rd(0, 0x00) == 0xFFFFFFFFUL)
+        return irqs;
+    done = 1;
+    for (loc = 0; loc < 0x400; loc += 8)            /* Bus 0 bis 3        */
+        for (fn = 0; fn < 8; fn++) {
+            v = pci_rd(loc + fn, 0x00);
+            if ((unsigned)v == 0xFFFF || (unsigned)v == 0) {
+                if (!fn)
+                    break;
+                continue;
+            }
+            v = pci_rd(loc + fn, 0x3C);
+            if ((v & 0xFF00) && (v & 0xFF) < 16)    /* Interrupt-Pin da   */
+                irqs |= 1u << ((unsigned)v & 15);
+            if (!fn && !(pci_rd(loc, 0x0C) & 0x00800000UL))
+                break;
+        }
+    return irqs;
+}
+
+/* erster IRQ aus cand, den die Karte kann (mask 0 = alle) und den weder
+   eine andere Karte noch PCI hat; sonst der erste, der ueberhaupt geht */
+static unsigned char pick_irq(const unsigned char *cand, unsigned n, unsigned mask)
+{
+    unsigned c, i;
+    unsigned char any = 0;
+    for (c = 0; c < n; c++) {
+        if (mask && !(mask & (1u << cand[c])))
+            continue;
+        if (!any)
+            any = cand[c];
+        if (pci_irqs() & (1u << cand[c]))
+            continue;
+        for (i = 0; i < nsock && !(sk[i].used && sk[i].irq == cand[c]); i++)
+            ;
+        if (i == nsock)
+            return cand[c];
+    }
+    return any ? any : cand[0];
+}
+
+static int starts(const char *s, const char *k)
+{
+    while (*k)
+        if (*s++ != *k++)
+            return 0;
+    return 1;
+}
+
 static void say(struct sock *s, unsigned i, const char *what)
 {
     char *p = scat(line, "  PCMCIA.SYS: Sockel ");
     *p++ = (char)('0' + i);
     p = scat(p, " (");
-    p = hex(p, s->port, 3);
+    p = hex(p, s->port, s->port > 0xFFF ? 4 : 3);
     p = scat(p, "h): ");
     p = scat(p, what);
     if (vers[0]) {
@@ -574,6 +668,7 @@ static void card_init(unsigned i, unsigned net_irq, int verbose)
     char *p;
     static char tmp[48];                /* -zu: nicht auf dem Stapel       */
 
+    vers[0] = 0;                        /* Name der vorigen Karte         */
     if ((xr(s, X_STATUS) & ST_DETECT) != ST_DETECT) {
         sock_off(s);
         if (verbose)
@@ -594,13 +689,15 @@ static void card_init(unsigned i, unsigned net_irq, int verbose)
         say(s, i, "kein lesbares CIS (Speicherkarte?), ausgeschaltet");
         return;
     }
+    if (starts(vers, "Adaptec, Inc. APA-14"))   /* ohne FUNCID             */
+        cis_func = F_SCSI;
     s->cor = cis_cor;
     s->func = cis_func;
     if (verbose) {
         p = scat(tmp, "Funktion ");
         p = hex(p, cis_func, 2);
         p = scat(p, "h, COR ");
-        p = hex(p, cis_cor, 3);
+        p = hex(p, cis_cor, 4);
         scat(p, "h");
         say(s, i, tmp);
     }
@@ -627,7 +724,27 @@ static void card_init(unsigned i, unsigned net_irq, int verbose)
             say(s, i, "ATA-Karte, aber beide IDE-Kan\x84le belegt");
             return;
         }
+    } else if (cis_func == F_SCSI) {    /* AIC-6360, Index nur aus dem CIS */
+        static const unsigned char cand[] = { 9, 10, 11, 12 };  /* Netz: 10 */
+        for (c = 0; c < 2 && !s->used; c++) {
+            want_io = c ? 0x140 : 0x340;
+            if (ports_taken(want_io) || !ports_free(want_io, 0x20) || !cis_walk(PK_SCSI))
+                continue;
+            s->index = ent.index;
+            s->io0 = want_io; s->len0 = 0x20;
+            s->len1 = 0;
+            s->irq = pick_irq(cand, sizeof(cand), ent.irqmask);
+            s->used = 1;
+        }
+        if (!s->used) {
+            attr_off(s);
+            sock_off(s);
+            say(s, i, "SCSI-Karte, aber 340h und 140h belegt");
+            return;
+        }
     } else if (cis_func == F_NETWORK) {
+        /* 3Com 3C589 (EtherLink III): 16 Ports, sonst NE2000 mit 32 */
+        net_len = cis_man == 0x0101 && cis_card == 0x0589 ? 0x10 : 0x20;
         if (!cis_walk(PK_NET)) {
             attr_off(s);
             sock_off(s);
@@ -635,17 +752,13 @@ static void card_init(unsigned i, unsigned net_irq, int verbose)
             return;
         }
         s->index = ent.index;
-        s->io0 = net_base; s->len0 = 0x20;
+        s->io0 = net_base; s->len0 = net_len;
         s->len1 = 0;
         if (net_irq)
             s->irq = (unsigned char)net_irq;
         else {
             static const unsigned char cand[] = { 10, 11, 5, 9, 3, 15 };
-            s->irq = 10;
-            if (ent.irqmask)
-                for (c = sizeof(cand); c-- > 0; )
-                    if (ent.irqmask & (1u << cand[c]))
-                        s->irq = cand[c];
+            s->irq = pick_irq(cand, sizeof(cand), ent.irqmask);
         }
         s->used = 1;
     } else {
@@ -666,7 +779,7 @@ static void card_init(unsigned i, unsigned net_irq, int verbose)
         return;
     }
     nconf++;
-    p = scat(tmp, s->func == F_FIXED ? "ATA an " : "Netz an ");
+    p = scat(tmp, s->func == F_FIXED ? "ATA an " : s->func == F_SCSI ? "SCSI an " : "Netz an ");
     p = hex(p, s->io0, 3);
     p = scat(p, "h, IRQ ");
     p = udec(p, s->irq);
@@ -702,8 +815,14 @@ static void init(void)
     if (has_opt(r->args, "/CB"))
         cardbus_legacy();
 
-    find_chip(0x3E0);
-    find_chip(0x3E2);
+    find_chip(0x3E0, 0);
+    find_chip(0x3E2, 0);
+    if (!nsock)
+        find_pd6729();
+    if (!nsock)
+        find_chip(0x3E0, 1);
+    if (!nsock)
+        find_chip(0x3E2, 1);
     if (!nsock) {
         dputs("  PCMCIA.SYS: kein 82365SL-kompatibler Controller gefunden\n");
         return;
@@ -725,7 +844,7 @@ static void init(void)
                 return;
             }
     }
-    p = scat(line, "  PCMCIA.SYS (ungetestet): ");
+    p = scat(line, "  PCMCIA.SYS: ");
     p = udec(p, nsock);
     p = scat(p, " Sockel, Kennung ");
     p = hex(p, sk[0].ident, 2);
@@ -746,7 +865,7 @@ void strategy(void)
     switch (r->cmd) {
     case DRV_INFO:                      /* DDI, docs/DDI.md               */
         drv_info_put(r, DRVC_OTHER, DRVB_ISA, DRVF_SUSPEND | DRVF_DEINIT,
-                     "PCMCIA 82365SL (ungetestet)", nsock ? sk[0].port : 0,
+                     "PCMCIA 82365SL", nsock ? sk[0].port : 0,
                      0, 0xFF, 0xFFFF);
         break;
     case DRV_INIT:

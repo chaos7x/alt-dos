@@ -29,6 +29,7 @@
 #define M64_CUR_OFFSET      M64_R(0x068)
 #define M64_CUR_POSN        M64_R(0x06C)
 #define M64_CUR_OFF         M64_R(0x070)
+#define M64_BUS_CNTL        M64_R(0x0A0)
 #define M64_GEN_TEST        M64_R(0x0D0)
 #define M64_CHIP_ID         M64_R(0x0E0)
 #define M64_DST_OFF_PITCH   M64_R(0x100)
@@ -64,6 +65,7 @@
 #define M64_GUI_EN          0x0100          /* GEN_TEST: Einheit an       */
 #define M64_CUR_EN          0x80
 #define M64_RB_FLUSH        0x00800000UL
+#define M64_ERR_ACK         0x00A00000UL    /* Fehler von Schlange und Daten */
 
 /* DP_SRC: Mono-Quelle << 16 | Vordergrund << 8 | Hintergrund */
 #define M64_S_FILL          0x00000100UL
@@ -157,12 +159,14 @@ static void m64_flush(struct m64 *k)
     if (k->vtb)
         hm_wr32(k->regs, M64_MEM_BUF, hm_rd32(k->regs, M64_MEM_BUF) | M64_RB_FLUSH);
 }
-/* haengt: zuruecksetzen */
+/* haengt: zuruecksetzen. Ein Fehler der Schlange oder der Bilddaten hielte sie
+   danach weiter an, bis er quittiert ist (Verfahren wie Linux atyfb) */
 static void m64_reset(struct m64 *k)
 {
     uint32_t v = hm_rd32(k->regs, M64_GEN_TEST);
     hm_wr32(k->regs, M64_GEN_TEST, v & ~(uint32_t)M64_GUI_EN);
     hm_wr32(k->regs, M64_GEN_TEST, v | M64_GUI_EN);
+    hm_wr32(k->regs, M64_BUS_CNTL, hm_rd32(k->regs, M64_BUS_CNTL) | M64_ERR_ACK);
 }
 
 /* was fuer alle Auftraege gleich ist. Plaetze 11 */

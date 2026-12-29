@@ -3001,6 +3001,48 @@ static int gc_room(struct rfont *r, WORD sz)
    nicht, dort wird das Zeichen meist gleich gezeichnet */
 #define TT_NURADV 32
 static BYTE __far g_nuradv;
+/* Vorschub ohne die 'fette' Spalte aus der Datei, 0 = nur ueber das
+   Zeichen selbst zu haben (B31). hdmx nennt ihn fertig; ab der Groesse in
+   LTSH ist der gehintete Vorschub der gerundete lineare. Zusammengesetzte
+   Zeichen nehmen ihn von dem Teil mit USE_MY_METRICS, dessen Schwelle gilt
+   auch - die eigene in LTSH stimmt dort nicht (nachgerechnet gegen hdmx,
+   neun Schriften von Microsoft). Word misst beim Oeffnen einer Datei ganze
+   Zeichensaetze der Druckerschrift, bisher wurde dafuer jedes gehintet */
+static BYTE lt_adv(struct rfont *r, WORD c)
+{
+    static BYTE b[4];
+    BYTE FAR *w = ti_hdmx(r->xsel) + c;
+    WORD g, k, len, f;
+    DWORD t, at;
+    long v;
+    if (RWD(r))
+        return 0;
+    if (*w || r->ppem >= TT_LINADV)
+        return *w;
+    g = RGID(r)[c];
+    if (!g || f_open(r->face) || (t = tbl("LTSH", 0)) == 0)
+        return 0;
+    if ((at = glyph_at(r, g, &len)) != 0 && len > 14 && (f_rd16(at) & 0x8000u)) {
+        at += 10;
+        for (k = 0; ; k++) {
+            if (k == 8 || f_rd(at, (void FAR *)b, 4))
+                return 0;
+            f = be16(b);
+            if (f & 0x200)
+                break;
+            if (!(f & 0x20))
+                return 0;
+            at += 4 + (f & 1 ? 4 : 2) + (f & 8 ? 2 : f & 0x40 ? 4 : f & 0x80 ? 8 : 0);
+        }
+        g = be16(b + 2);
+    }
+    if (g >= f_rd16(t + 2) || f_rd(t + 4 + g, (void FAR *)b, 1) || !b[0] || b[0] > r->ppem)
+        return 0;
+    v = (sc26(r, hm_adv(r, g)) + 32) >> 6;
+    if (v > 0 && v < 256)
+        *w = (BYTE)v;
+    return *w;
+}
 /* Zeichen c (ab 0 = 32) einer TrueType-Schrift: Punkte in PX/PY (26.6, y
    nach unten, Ursprung 0), Konturen, Vorschub -> 0 */
 static int punkte(struct rfont *r, WORD c, WORD FAR *nc, WORD FAR *advo)
@@ -3021,7 +3063,7 @@ static int punkte(struct rfont *r, WORD c, WORD FAR *nc, WORD FAR *advo)
             PX(i) -= (short)ph[0];
     }
     if (r->xsel) {                              /* gehintet: hdmx/pp2    */
-        BYTE hw = RWD(r) ? 0 : ti_hdmx(r->xsel)[c];
+        BYTE hw = lt_adv(r, c);
         if (hw)
             adv = hw + r->bold;
         else if (gid && ph_ok)
@@ -3191,6 +3233,7 @@ WORD tt_adv(int ri, BYTE ch)
     const struct ttg FAR *g;
     struct ttg FAR *gs;
     WORD c = ch < 32 ? 0 : ch - 32, gid, adv;
+    BYTE lin;
     if (IS_RASTER(r)) {
         tt_glyph(ri, ch, &g);
         return g->adv;
@@ -3206,8 +3249,9 @@ WORD tt_adv(int ri, BYTE ch)
         rf_hp[ri] = 0;
         tt_hint(r);
     }
+    lin = (BYTE)(!r->kind && r->xsel && lt_adv(r, c));
     if (!r->kind &&
-        (r->ppem >= TT_LINADV || (r->xsel && RWD(r))) && !f_open(r->face)) {
+        (lin || r->ppem >= TT_LINADV || (r->xsel && RWD(r))) && !f_open(r->face)) {
         gid = RGID(r)[c];
         if (r->xsel && !RWD(r) && ti_hdmx(r->xsel)[c])
             adv = ti_hdmx(r->xsel)[c] + r->bold;

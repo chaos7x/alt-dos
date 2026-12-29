@@ -32,10 +32,10 @@
 @text
 REM BASEDEV= wie DEVICE=, fuer Plattentreiber: zuerst geladen, beim
 REM Notstart (F5 beim Start) als einzige Zeilen
-@treiber PCMCIA.SYS PLATTE HAND
-REM PC-Card-Sockel (Intel 82365SL/ExCA), UNGETESTET, nur nach Datenblatt:
-REM richtet ATA-Karten als IDE-Kanal 170h/1F0h und NE2000-Netzkarten an
-REM 300h ein, muss VOR IDE.SYS/NE2000.SYS stehen. /I:n IRQ der Netzkarte,
+@treiber PCMCIA.SYS PLATTE ISA
+REM PC-Card-Sockel (Intel 82365SL/ExCA, Cirrus PD67xx, Vadem VG-469):
+REM ATA-Karten (IDE.SYS), Netz NE2000 und 3C589 (3C509.SYS), Adaptec
+REM APA-1460 (AIC6360.SYS), muss VOR diesen stehen. /I:n IRQ der Netzkarte,
 REM /M:D000 Speicherfenster, /S:n nur Sockel n, /CB CardBus, /V ausfuehrlich
 REM BASEDEV=PCMCIA.SYS
 @treiber BUSLOGIC.SYS PLATTE PCI 104B:1040,104B:0140
@@ -60,7 +60,8 @@ REM /M:C800-DC00 nur dieses Speicherfenster, /PIO ohne Block,
 REM /NOPAR = Datenfehler am SCSI-Bus nicht pruefen (sehr alte Laufwerke)
 BASEDEV=NCR5380.SYS
 @treiber AIC6360.SYS PLATTE AN
-REM Adaptec AHA-1510/1520/1522, AVA-1502/1505, ZIP Zoom (AIC-6360, ISA).
+REM Adaptec AHA-1510/1520/1522, AVA-1502/1505, ZIP Zoom (AIC-6360, ISA),
+REM PC Card APA-1460 (mit PCMCIA.SYS).
 REM /P:340|140 Port, /I:9-12 IRQ, /ID:n eigene ID, /NOIRQ = Abfragebetrieb,
 REM /NOPAR = ohne Paritaet
 BASEDEV=AIC6360.SYS
@@ -164,6 +165,10 @@ REM DEVICE=MACH64.SYS
 REM VMware (Fusion, Workstation, ESXi): Zeiger und Kopien der Oberflaeche,
 REM Aufloesungen bis 1920x1080
 REM DEVICE=VMSVGA.SYS
+@treiber TDFX.SYS GRAFIK PCI 121A:0003,121A:0005
+REM 3dfx Voodoo Banshee, Voodoo3 und Velocity (PCI/AGP): 2D-Einheit und
+REM Zeiger der Oberflaeche, kein 3D
+REM DEVICE=TDFX.SYS
 @treiber EMU387.SYS CPU NOFPU
 REM x87-Emulator fuer Rechner ohne 387 (Gleitkomma in Programmen, Win16 und
 REM DOS-Boxen). /NB nicht in DOS-Boxen, /F auch mit 387 (zum Pruefen)
@@ -215,7 +220,8 @@ REM DEVICE=WD8003.SYS
 REM 3Com 3C503 (EtherLink II): /P:280 /I:3, /AUI = aeusserer Transceiver statt BNC
 REM DEVICE=3C503.SYS
 @treiber 3C509.SYS NETZ ISA
-REM 3C509/3C509B (3Com EtherLink III): sucht selbst, /I: nur bei Bedarf
+REM 3C509/3C509B, PC Card 3C589 (3Com EtherLink III): sucht selbst, /I: nur
+REM bei Bedarf, /BNC = Koax an der PC Card
 REM DEVICE=3C509.SYS
 @treiber PCNETISA.SYS NETZ ISA
 REM PCnet-ISA/ISA+/ISA II/32 (AMD): /P:300 /I:3 /D:5 nur bei Bedarf

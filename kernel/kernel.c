@@ -6327,8 +6327,6 @@ void blk_flush(void)
 extern unsigned sw_buf;
 extern unsigned long sw_bphys;
 void __far kf_klock_enter(void) { klock_enter(); }
-/* Prozess t mitten in einer Operation? (ein Thread ausser dem laufenden) */
-int __far kf_in_op(int t) { return pin_op(t, current); }
 
 /* MSCDEX in der DOS-Box (redir.c): Laufwerk d ein CD-Laufwerk (Blockgroesse
    2048, auch ISO-Loop)? -> Bloecke, 0 = nein */
@@ -6348,16 +6346,6 @@ unsigned long __far kf_cd_blocks(int d)
 
 /* kf_cd_read steht in cdra.c */
 
-/* laufendes Programm beenden (Segment/Code nicht zurueckzuholen) - wie
-   eine Ausnahme in Ring 3, auch wenn es im Kernel passiert */
-void __far kf_abort_current(void)
-{
-    int t = PR(current);
-    RCAB(t) = 0x1FF;
-    klock_enter();
-    proc_quit(t);
-    halt_forever();
-}
 void __far kf_klock_leave(void) { klock_leave(); }
 void __far kf_blk_flush(void) { blk_flush(); }
 

@@ -3472,6 +3472,14 @@ static void bm_segfree(struct bmp FAR *b)
         bm_keepsz[NKEEP - 1] = b->pitch * b->h * (b->np >= 8 ? 1 : b->np);
     }
 }
+/* Neue Segmente sind genullt, mit Paging erst beim ersten Zugriff: die
+   Seite eines Druckers (1 MB bei 300 dpi) kostet so nichts, solange nur
+   nach Massen gefragt wird (6.9, docs/OPTIMIERUNG.md B31) */
+#ifdef CPU386
+#define BM_ZERO(s, n)
+#else
+#define BM_ZERO(s, n) fmemset(MKFP(s, 0), 0, n)
+#endif
 static HGDIOBJ bm_new(WORD w, WORD h, BYTE np)
 {
     WORD i, pitch;
@@ -3535,7 +3543,7 @@ static HGDIOBJ bm_new(WORD w, WORD h, BYTE np)
                 seg_del(bm[i].sel);
                 goto fail;
             }
-            fmemset(MKFP(v[k], 0), 0, r * pitch);
+            BM_ZERO(v[k], r * pitch);
         }
         bm[i].used = (BYTE)(BM_BAND | sh);
     } else if (sz > 0xFFF0UL) {                 /* Ebenen einzeln       */
@@ -3550,7 +3558,7 @@ static HGDIOBJ bm_new(WORD w, WORD h, BYTE np)
                     seg_del(BPS(i)[k]);
                 goto fail;
             }
-            fmemset(MKFP(BPS(i)[p], 0), 0, (WORD)sz);
+            BM_ZERO(BPS(i)[p], (WORD)sz);
         }
         bm[i].used = 2;
         bm[i].sel = BPS(i)[0];
@@ -3574,7 +3582,7 @@ static HGDIOBJ bm_new(WORD w, WORD h, BYTE np)
         }
         if (!bm[i].sel)
             goto fail;
-        fmemset(MKFP(bm[i].sel, 0), 0, (WORD)sz);
+        BM_ZERO(bm[i].sel, (WORD)sz);
     }
 made:
     bm[i].np = np; bm[i].w = w; bm[i].h = h; bm[i].pitch = pitch;
@@ -10347,9 +10355,9 @@ BOOL API StretchBlt(HDC hd, short x, short y, short w, short h, HDC hs,
 BYTE dib_rle;
 static unsigned g_lsl(unsigned sel);
 #pragma aux g_lsl = 0x0F 0x03 0xC3 0x74 0x02 0x31 0xC0 __parm [__bx] __value [__ax];
-static void rle_put(BYTE FAR *d, WORD lp, WORD bpp, WORD x, WORD y, BYTE v)
+static void rle_put(BYTE FAR *d, WORD bpp, WORD x, BYTE v)
 {
-    BYTE FAR *q = d + y * lp + (bpp == 4 ? x >> 1 : x);
+    BYTE FAR *q = d + (bpp == 4 ? x >> 1 : x);
     if (bpp == 8)
         *q = v;
     else if (x & 1)
@@ -10714,8 +10722,21 @@ static int dib_rlebm(struct bmp FAR *b, const BYTE FAR *src, WORD w, WORD h,
         BYTE c = rle_rb(), v = rle_rb();
         ny = y;
         if (c) {
-            for (i = 0; i < c && x < w; i++, x++)
-                rle_put(d, lp, bpp, x, 0, bpp == 4 ? (i & 1 ? v & 15 : v >> 4) : v);
+            n = w - x < c ? w - x : c;          /* Lauf am Stueck (B31)  */
+            if (bpp == 8) {
+                fmemset(d + x, v, n);
+                x += n;
+            } else {
+                if ((x & 1) && n) {
+                    rle_put(d, 4, x++, (BYTE)(v >> 4));
+                    v = (BYTE)((v << 4) | (v >> 4));
+                    n--;
+                }
+                fmemset(d + (x >> 1), v, n >> 1);
+                x += n & ~1u;
+                if (n & 1)
+                    rle_put(d, 4, x++, (BYTE)(v >> 4));
+            }
         } else if (v == 0) {
             x = 0;
             ny = y + 1;
@@ -10726,7 +10747,16 @@ static int dib_rlebm(struct bmp FAR *b, const BYTE FAR *src, WORD w, WORD h,
             ny = y + rle_rb();
         } else {
             BYTE t = 0;
-            for (i = 0; i < v; i++) {
+            i = 0;
+            n = bpp == 8 ? v : v >> 1;          /* ganze Bytes roh: am   */
+            if ((bpp == 8 || !(x & 1)) && x + v <= w &&     /* Stueck    */
+                rr_lim - rr_off > n) {
+                fmemcpy(d + (bpp == 8 ? x : x >> 1), MKFP(rr_sel, rr_off), n);
+                rr_off += n;
+                i = bpp == 8 ? n : n << 1;
+                x += i;
+            }
+            for (; i < v; i++) {
                 BYTE e;
                 if (bpp == 8)
                     e = rle_rb();
@@ -10735,7 +10765,7 @@ static int dib_rlebm(struct bmp FAR *b, const BYTE FAR *src, WORD w, WORD h,
                 else
                     e = (BYTE)(t & 15);
                 if (x < w)
-                    rle_put(d, lp, bpp, x++, 0, e);
+                    rle_put(d, bpp, x++, e);
             }
             n = bpp == 8 ? v : (v + 1) >> 1;    /* auf Worte             */
             if (n & 1)

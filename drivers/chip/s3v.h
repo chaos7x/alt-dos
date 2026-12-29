@@ -89,6 +89,7 @@
 #define SC_XOR      (0x5AUL << 17)
 #define SC_ROPS(r)  ((uint32_t)((r) * 0x11U) << 17)    /* rop mit Quelle */
 #define SC_ROPP(r)  ((uint32_t)(((r) & 3) * 5U | ((r) >> 2) * 0x50U) << 17) /* Muster */
+#define SC_KEEP     (0xAAUL << 17)      /* Ziel bleibt                    */
 #define SC_XP       0x02000000UL        /* nach rechts                    */
 #define SC_YP       0x04000000UL        /* nach unten                     */
 #define SC_RECT     0x10000000UL        /* Rechteck, sonst BitBLT         */
@@ -537,11 +538,14 @@ static void s3v_rect(struct s3v *k, uint16_t x, uint16_t y, uint16_t w, uint16_t
     s3v_put(k, S3_WH, (uint32_t)((w << (k->deep & 1)) - 1) << 16 | h);
     s3v_put(k, S3_DSTXY, (uint32_t)(x << (k->deep & 1)) << 16 | y);
 }
-/* Muster einer Farbe: rop = SC_PAT oder SC_XOR */
+/* Muster einer Farbe: rop = SC_PAT oder SC_XOR. Verknuepft nie als Rechteck,
+   sondern als BitBLT: sonst bleibt die Karte bei 16 Bit je Punkt haengen
+   (XFree86 3.3.6 s3v) */
 static void s3v_op(struct s3v *k, uint32_t c, uint32_t rop)
 {
     /* 32 Bit: Muster aus Streifen, gerade Spalten das untere Wort */
-    s3v_cmd(k, SC_ALL | SC_XP | SC_YP | SC_MONOPAT | rop | (k->deep == 1 ? 0 : SC_RECT));
+    s3v_cmd(k, SC_ALL | SC_XP | SC_YP | SC_MONOPAT | rop |
+               (k->deep == 1 || rop != SC_PAT ? 0 : SC_RECT));
     if (k->deep == 2)
         c = (uint8_t)c | (uint16_t)c << 8;
     s3v_put(k, S3_PATFG, c & 0xFFFFUL);
@@ -565,6 +569,41 @@ static void s3v_invert(struct s3v *k, uint16_t x, uint16_t y, uint16_t w,
 {
     s3v_cmd(k, SC_ALL | SC_XP | SC_YP | SC_MONOPAT | SC_NOT);
     s3v_rect(k, x, y, w, h);
+}
+
+/* ---- Macken der ersten Karten (ViRGE, VX), nachgelesen in XFree86 3.3.6 s3v
+   (MIT). n = Breite in Punkten der Einheit, nur bei Auftraegen, die das Bild
+   lesen und verknuepfen */
+
+/* Kopie dieser Breite zeichnet falsch: in zwei Teilen machen */
+static int s3v_badw(struct s3v *k, uint16_t n)
+{
+    if (!k->rop || k->rop == 0x0C || !(k->kind & (S3V_VIRGE | S3V_VX)))
+        return 0;
+    return k->deep == 2 ? n > 50 && n < 65 : n > 25 && n < 33;
+}
+/* Bilddaten: hoechstens 16 Byte ueber eine Grenze von 64 hinaus geht auch nicht.
+   -> groessere Breite; der Ausschnitt haelt das Zuviel vom Bild fern, seine
+   Daten muessen aber kommen */
+static uint16_t s3v_datw(struct s3v *k, uint16_t n)
+{
+    uint8_t sh = k->deep != 2, r = (uint8_t)(n << sh) & 63;
+    if (!k->rop || k->rop == 0x0C || !(k->kind & (S3V_VIRGE | S3V_VX)))
+        return n;
+    if (r <= 8)
+        n += 16 >> sh;
+    else if (r <= 16)
+        n += 8 >> sh;
+    return s3v_badw(k, n) ? 65 >> sh | 1 : n;
+}
+/* Nach einer Linie vor dem naechsten Muster: 1 Punkt kopieren, der bleibt, wie
+   er ist, und warten. 4 Plaetze */
+static void s3v_unline(struct s3v *k)
+{
+    s3v_cmd(k, SC_ALL | SC_KEEP);
+    s3v_put(k, S3_WH, 1UL);
+    s3v_put(k, S3_SRCXY, 0);
+    s3v_put(k, S3_DSTXY, 0);
 }
 
 /* Schraege Linie ganz im Bild (line.h, nach line_end); 9 Plaetze -> 0 = geht

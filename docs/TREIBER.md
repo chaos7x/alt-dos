@@ -1981,6 +1981,106 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
 
     „Bild“ zählt ohne Treiber nur das Schattenbild im RAM, der Weg zur
     Karte fehlt darin; die anderen Karten liegen ebenso bei 4.524.
+- 3dfx `TDFX.SYS` (6.9, 29.12.2026, Wunsch des Nutzers): 2D-Einheit und
+  Mauszeiger der Voodoo Banshee, Voodoo3 (1000, 2000, 3000, 3500) und
+  Velocity (100, 200), PCI und AGP. Kein 3D, kein Glide; die reinen 3D-Karten
+  Voodoo und Voodoo2 haben keine 2D-Einheit. Kern `drivers/chip/tdfx.h` (auch
+  für die 7.x gedacht), Schicht `drivers/tdfx2d.h`, Ring-3-Modul `TDFX.GDR`.
+  Nach den 3dfx-Datenbüchern (Banshee 2D 1998, Voodoo3 1999) und dem
+  X.Org-Treiber xf86-video-tdfx 1.4.3 (MIT); 86Box (`vid_voodoo_banshee.c`)
+  nur gelesen:
+  - Alle Karten der Reihe haben dieselbe Einheit; erkannt werden sie an der
+    PCI-Kennung (121Ah: 0003h Banshee, 0005h Voodoo3 und Velocity). Den Modus
+    stellt das VESA-BIOS ein, linearer Bildspeicher inbegriffen.
+  - Zustand, Register und das Fenster für Bilddaten liegen zusammen in einer
+    Seite (BAR 0 + 100000h): mehr sieht das Modul in Ring 3 nicht. Zeiger und
+    Bildausgabe stehen in der ersten Seite von BAR 0 und bleiben im Treiber.
+  - Die Karte sagt, wie viele der 32 Plätze ihrer Warteschlange frei sind:
+    Aufträge und Bilddaten gehen in Stücken dieser Größe hinaus, die CPU wird
+    nie am Bus angehalten.
+  - Text und einfarbige Bitmaps samt Beschnitt in einem Durchgang, in jeder
+    Farbtiefe, alle Verknüpfungen (`DDIC_ROP`). 15 Bit gilt der Einheit als
+    16: sie rechnet nicht mit den Farben.
+  - Schräge Linien kennt die Karte nur über zwei Endpunkte. Wie der Kern
+    trotzdem auch beschnittene Linien punktgenau zeichnet, steht in
+    `docs/DDI.md` „Schräge Linien“.
+  - Vor einer Kopie, die dicht an der vorigen liest, wartet die Karte auf
+    deren Ende (NOP, wie X.Org; Eigenheit der Hardware, 86Box braucht es
+    nicht).
+  - Steht der Bildschirm gekachelt oder beginnt er nicht am Anfang des
+    Bildspeichers, lehnt der Treiber den Modus ab und die CPU zeichnet.
+  - TDFX.SYS und TDFX.GDR liegen auf Diskette 8; SETUP trägt den Treiber bei
+    erkannter Karte ein.
+  - Geprüft in 86Box (P3B-F), Bildvergleich gegen denselben Bau ohne
+    Treiber (Füllen, Rollen, Text, Linien, Verknüpfungen, Symbole,
+    `SAVEBITS`): elf Karten – Banshee PCI/AGP, Voodoo3 1000/2000/3000
+    je PCI/AGP, 3500, Velocity 100/200 – in 8/16 Bit 800×600 und 32 Bit
+    640×480, dazu 15 Bit: kein Byte anders, Voodoo3 3000 AGP in Ring 0
+    und Ring 3, die übrigen in Ring 3. Außerdem Video, Mauszeiger auch an
+    den Rändern, Sitzungswechsel mitten im Zeichnen, `DEVLOAD /U` und die
+    Erkennung in `SETUP /HW`; ohne 3dfx-Karte lädt der Treiber nicht
+    (QEMU). Echte Karten nicht geprüft.
+  - Rechenzeit der CPU in µs, Voodoo3 3000 AGP im P3B-F, 16 Bit 800×600,
+    ohne Treiber/Ring 0/Ring 3 (die Wartezeit der Karte ist in 86Box
+    nicht vergleichbar; die Banshee liegt gleichauf):
+
+    | Vorgang | ohne | Ring 0 | Ring 3 |
+    |---|---|---|---|
+    | Fläche 100×20 | 40,7 | 12,2 | 12,1 |
+    | Fläche Fenster | 4.686 | 9,3 | 9,3 |
+    | Kopie 40×16 | 41,5 | 35,7 | 24,3 |
+    | Rollen und eine Zeile | 8.125 | 358 | 337 |
+    | Textzeile | 1.767 | 312 | 304 |
+    | schräge Linie | 1.146 | 16,9 | 16,4 |
+    | Fenster neu zeichnen | 56.723 | 9.279 | 9.028 |
+    | farbiges Bild 300×200 | 926 | 4.160 | 4.155 |
+
+    Beim farbigen Bild zählt ohne Treiber nur das Schattenbild, der Weg
+    auf die Karte fehlt dort; mit Treiber ist er enthalten (Banshee 6.067).
+- Macken echter Grafikchips (6.9, 29.12.2026, Wunsch des Nutzers): 86Box
+  bildet die Karten nach, aber nicht ihre Fehler. Alle Grafiktreiber sind
+  deshalb mit den Treibern verglichen, die auf echten Karten liefen: X.Org und
+  XFree86 3.3.6 (beide MIT) und die fbdev-Treiber von Linux. Deren Dateien
+  stehen meist nur unter GPLv2, darum stammt daraus nur das Verfahren, kein
+  Code. Eingebaut:
+
+  | Karte | Macke | Abhilfe |
+  |---|---|---|
+  | Matrox (alle) | nach dem Zeichnen liest die CPU veraltete Punkte aus dem Lesepuffer | `mga_flush`: CRTC-Index schreiben, sobald die Einheit steht |
+  | Mystique, Fassung 0 und 1 | Abfragen des Bits „beschäftigt“ hält den Rechner an | nur auf die leere Warteschlange sehen |
+  | S3 ViRGE, VX | Kopien mit Verknüpfung in bestimmten Breiten falsch (51–64 Punkte bei 8 Bit, 26–32 bei 16) | `s3v_badw`: in zwei Teilen |
+  | S3 ViRGE, VX | Bilddaten mit Verknüpfung, deren Zeile knapp über 64 Byte endet | `s3v_datw`: breiter mit Ausschnitt |
+  | S3 ViRGE bis Trio3D | verknüpfte Fläche als Rechteck hängt | als BitBLT mit Muster |
+  | S3 ViRGE bis Trio3D | Bilddaten mit einer Verknüpfung, die sie nicht braucht, hängen | Fläche mit fester Farbe (`s2_nosrc`) |
+  | S3 ViRGE bis Trio3D | Muster nach einer Linie | nach Linien ein leerer Auftrag beim Warten |
+  | S3 ViRGE/GX2, Trio3D/2X | nimmt den nächsten Auftrag nur bei leerer Schlange | vor jedem Auftrag prüfen |
+  | S3 Trio32, Trio64, 968 | Mix „Ziel bleibt“ beim Aufweiten von Text | XOR mit Farbe 0 (die 6.9 hatte es schon, jetzt auch der Weg der 7.x) |
+  | ATI Mach64 | nach einem Zurücksetzen bleibt ein Fehler der Schlange stehen | in `BUS_CNTL` quittieren |
+  | Tseng W32 bis W32p | Bilddaten schneller als die Einheit gehen verloren | `w32_init`: sie hält die CPU an (32h Bit 0), Ausweg aus Verklemmungen (34h Bit 2) |
+
+  Schon vorher richtig: Lesepuffer und Kopien der ATI ab VT-B, Farbregister
+  der Cirrus zugleich als Register der VGA, NOP und dreifache Abfrage bei
+  3dfx, Warten vor jedem Auftrag bei Tseng.
+
+  Bewusst nicht eingebaut, weil die Quellen einander widersprechen oder keinen
+  Grund nennen: durchsichtiger Text der ViRGE (X.Org meidet ihn auf Verdacht,
+  XFree86 3.3.6 benutzte ihn), einfarbige Bilddaten der Tseng (XFree86 schaltet
+  sie wegen eines ungeklärten Fehlers ab) und die 4-MB-Grenze der Matrox
+  Millennium bei 1280×1024 in 32 Bit. X.Org schaltet beim GX2 einfarbige
+  Bilddaten ganz ab, weil sie die Karte gelegentlich anhalten; hier bleiben sie
+  an. Vor jedem Bild auf die ruhende Einheit zu warten, machte Symbole in 86Box
+  um zwei Drittel langsamer.
+
+  Rechenzeit unverändert, nur Trio3D/2X und GX2 brauchen 2 bis 10 % mehr
+  (Symbole 2, Ellipsen und breite Linien 9 bis 10 %).
+
+  Geprüft in 86Box: Bildvergleich mit allen Verknüpfungen gegen die 6.8 mit
+  Millennium II, Mystique, ViRGE, ViRGE/VX, Trio3D/2X, Rage Pro und ET4000/W32p
+  am P3B-F und W32i am 386DX/40, dazu schräge Linien auf der ViRGE: kein Punkt
+  anders; 32 Bit (ViRGE, Trio3D/2X) gleich dem Stand vor dieser Änderung. Das
+  zeigt nur, dass die Umwege richtig zeichnen; **ob sie die Macken treffen,
+  kann nur eine echte Karte zeigen – nicht geprüft.** Die Änderungen an ATI
+  (nur nach einem Hänger) und am Weg der 7.x für ältere S3 sind nur übersetzt.
 - x87-Emulator `EMU387.SYS` (6.6, 16.12.2026, Freigabe des Nutzers):
   für Rechner ohne 387 (386SX/DX), kein Gerät, sondern ein Dienst des
   Kernels über `DH_FPUEMU` (42, `struct emu_req`/`emu_regs` in
@@ -1990,20 +2090,21 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
 
 ## PCMCIA (PC-Cards, 16 Bit)
 
-> [!WARNING]
-> **Ungetestet, nur nach Datenblatt.** Kein Emulator (QEMU, 86Box,
-> Bochs) bildet einen PCMCIA-Controller nach, und es gab keinen echten
-> Notebook mit Karte. `PCMCIA.SYS` ist nach den Datenblättern geschrieben
-> und nie mit einem Sockel gelaufen. Geprüft ist nur, dass er ohne
-> Controller sauber „nicht gefunden“ meldet und der Start sonst gleich
-> bleibt (QEMU). Rückmeldungen von echter Hardware bitte mit dem
-> Startprotokoll (`DMESG`, mit `/V`).
+Geprüft in 86Box (Stand 29.12.2026, das seitdem PCMCIA-Controller und
+-Karten nachbildet), Einzelheiten unten; nicht geprüft sind CardBus-Brücken
+(`/CB`) und der Intel 82365SL selbst, die 86Box nicht hat.
 
 `drivers/pcmcia.c` -> `PCMCIA.SYS` (17.12.2026, Freigabe des Nutzers,
-Fahrplan Schritt 4; Diskette 5, `\DOS\SYSTEM`, 5,5 KB). Wird **nie
-automatisch** geladen, auch nicht von SETUP: in `tools/treiber.def`
-Klasse PLATTE, Erkennung HAND, in der CONFIG.SYS nur als REM-Zeile.
-Zum Einschalten die Zeile vor `IDE.SYS` und `NE2000.SYS` stellen:
+Fahrplan Schritt 4; Diskette 5, `\DOS\SYSTEM`, 6 KB). Seit 6.9
+(29.12.2026, Auswahl des Nutzers) **trägt SETUP ihn selbst ein**, auch
+`SETUP /HW`: Erkennung ISA in `tools/treiber.def`, SETUP lädt ihn also
+probeweise und behält ihn, wenn ein Controller da ist. Danach lässt es
+`IDE.SYS`, `AIC6360.SYS` und die Netzkarten noch einmal suchen
+(`pc_cards` in task_setup.c). `IDE.SYS` und `AIC6360.SYS` bleiben mit
+einem Sockel immer eingeschaltet, weil die Karte beim Einrichten fehlen
+kann; eine Netzkarte sollte dann stecken, sonst später `SETUP /HW`. `/CB`
+bleibt von Hand. In den fertigen Abbildern steht die Zeile weiter als REM.
+Von Hand gehört sie vor `IDE.SYS`, `AIC6360.SYS` und die Netzkarten:
 
     BASEDEV=PCMCIA.SYS [/I:n] [/M:D000] [/S:n] [/CB] [/V]
 
@@ -2017,7 +2118,13 @@ Treiber mit seiner eigenen Suche.
   Vadem, Ricoh, IBM; Kennungsbyte 82h–84h oder 88h–8Ah wie Linux),
   Indexport 3E0h und 3E2h, je Sockel A (Index 00h) und B (40h), bis
   4 Sockel. Erst lesen: der Indexport muss etwas anderes als FFh
-  liefern, bevor ein Index geschrieben wird. CardBus-Brücken (PCI,
+  liefern, bevor ein Index geschrieben wird. Der Vadem VG-469 liest aber
+  FFh, bis ein Index gewählt ist: nur wenn sonst kein Controller da ist,
+  schreibt ein zweiter Durchgang Index 00h auch an stummen Ports
+  (ein Byte 00h an 3E0h/3E2h, wie Linux es beim Suchen tut). Der
+  Cirrus PD6729 (PCI 1013:1100) liegt an der Adresse, die das BIOS
+  vergeben hat; seine Karten müssen ihre IRQs wie im Notebook auf die
+  ISA-Leitungen legen, PCI INTA# wird nicht bedient. CardBus-Brücken (PCI,
   Klasse 0607h) zeigen ihre ExCA-Register an 3E0h nur, wenn das BIOS
   den 16-Bit-Altbetrieb eingeschaltet hat; `/CB` setzt ihn selbst
   (PCI 44h = 3E1h) und leitet die Kartenunterbrechungen auf ISA
@@ -2036,7 +2143,10 @@ Treiber mit seiner eigenen Suche.
   schreibt der PC-Card-ATA-Standard jeder Karte vor; steht ein passender
   Eintrag im CIS, gilt dessen Index. Ein Kanal gilt als frei, wenn alle
   seine Ports FFh lesen. `IDE.SYS` findet die Platte dann am Kanal wie
-  eine fest eingebaute.
+  eine fest eingebaute. Zwei Karten belegen beide Kanäle; `IDE.SYS` zählt
+  den primären zuerst, die Karte im zweiten Sockel wird also D:. Auf
+  Mainboards mit zwei eingeschalteten IDE-Kanälen muss man einen im BIOS
+  abschalten, sonst meldet der Treiber „beide IDE-Kanäle belegt“.
 - **Netzkarten** (Funktion 6, NE2000-kompatibel): 32 Ports an 300h,
   sonst 320h, 340h, 360h (frei und zur Ausrichtung der Karte passend;
   Karten mit festem Port bekommen ihn, wenn er frei ist), IRQ 10 oder
@@ -2047,7 +2157,22 @@ Treiber mit seiner eigenen Suche.
   Treiber seit 17.12.2026 auch eine Karte ohne Kennung, wenn das PROM
   eine Einzeladresse liefert (in QEMU mit ISA-NE2000 geprüft, `/P:300`
   verhält sich mit Kennung wie vorher).
-- Andere Karten (Modem, SRAM-/Flash-Speicherkarten ohne ATA, SCSI):
+- **3Com 3C589** (EtherLink III, 3C589C/D; seit 6.9): erkannt am
+  Hersteller (MANFID 0101h:0589h), nur 16 Ports an 300h, 320h, 340h oder
+  360h – auch wenn das CIS bloß 300h nennt, die Karte nimmt jeden (wie
+  Linux). Treiber ist `3C509.SYS`, das dort zuerst nach der Karte sieht
+  (`docs/NETZWERK.md` „3C509.SYS“).
+- **Adaptec APA-1450/1460** (SCSI, AIC-6360; seit 6.9): ohne FUNCID,
+  erkannt am Namen im CIS. 32 Ports an 340h, sonst 140h, IRQ aus 9, 10,
+  11, 12. Treiber ist `AIC6360.SYS`: die Karte hat keine Steckbrücken
+  (PORTA liest FFh), den IRQ ermittelt der Treiber mit einem Probe-
+  Interrupt (SWINT), `/I:n` legt ihn fest.
+- Zwei Karten bekommen verschiedene IRQs, solange einer frei ist, und
+  keinen, den das BIOS einer PCI-Karte gegeben hat (Register 3Ch; auf dem
+  P3B-F lag USB auf IRQ 10). Was andere ISA-Treiber später belegen, weiß PCMCIA.SYS nicht: bei „IRQ belegt“
+  arbeitet der Kartentreiber im Abfragebetrieb, `/I:n` ändert den der
+  Netzkarte.
+- Andere Karten (Modem, SRAM-/Flash-Speicherkarten ohne ATA):
   nur gemeldet, Sockel wird abgeschaltet.
 - Karten nur bei ausgeschaltetem Rechner wechseln: kein Ein- und
   Ausstecken im Betrieb (`IDE.SYS` und `NE2000.SYS` rechnen nicht damit,
@@ -2058,10 +2183,30 @@ Treiber mit seiner eigenen Suche.
 - Nachschlagewerke: Intel 82365SL/82365SL DF (Datenblatt), PC Card
   Standard (Metaformat/CIS, ATA), Linux `i82365.c`/`cistpl.c` nur
   gelesen. 286-Code, läuft auch auf `5.x` (Merkliste dort).
-- Offen, bis echte Hardware da ist: Prüfung überhaupt; 3,3-V-Karten
-  (Spannungserkennung der DF-Stufe), Modemkarten als COM2/COM4,
-  Speicherkarten (SRAM als Blockgerät, Flash braucht FTL), Ein- und
-  Ausstecken im Betrieb (Statusänderungs-IRQ), CardBus-Karten (32 Bit).
+- **Geprüft in 86Box** (29.12.2026; Aufbau in `docs/TESTMASCHINEN.md`
+  „PCMCIA“). 386DX/40 mit 4 MB: Cirrus PD6722 und Vadem VG-469 (an 3E0h
+  und 3E2h), CompactFlash im ersten und zweiten Sockel, zwei CF-Karten
+  zugleich, NE2000-Netzkarte (TE100-PC16, DHCP und Ping), CF und Netz
+  zugleich. P3B-F: PD6729 am PCI mit beiden Karten, APM-Schlaf (Ping und
+  Kopieren gehen nach dem Aufwachen weiter). Je CF-Lauf 3-MB-Datei und
+  28 Programme bytegleich, CHKDSK ohne Fehler. Ohne Controller sauberes
+  „nicht gefunden“ (386DX/40, P3B-F, QEMU).
+- Dabei behoben: CompactFlash meldet sich mit 848Ah und galt in `IDE.SYS`
+  als unbekanntes Paketgerät (`chip/ata.h`; betraf auch CF-Karten in
+  einfachen IDE-Adaptern); VG-469 nicht gefunden; PD6729 nicht unterstützt;
+  Name der vorigen Karte beim nächsten Sockel.
+- 3C589D und APA-1460 in 86Box (29.12.2026): 386DX/40 mit 4 MB an PD6722
+  und VG-469, P3B-F am PD6729. DHCP und Ping, SCSI-Platte an der Karte
+  (3-MB-Datei und 28 Programme gleich, CHKDSK und `fsck.fat` ohne
+  Fehler), APA-1460 mit CompactFlash zugleich, beide nach dem APM-Schlaf
+  weiter benutzbar. Gegenprobe mit 3C509B und AHA-1520A am ISA-Bus.
+  `/BNC` und APA-1450 nicht geprüft.
+- SETUP in 86Box: `SETUP /HW` auf dem 386DX/40 mit 3C589D + APA-1460, mit
+  CF + TE100 und ohne Controller (trägt nichts ein); Neueinrichtung von
+  der Setup-CD auf dem P3B-F mit PD6729.
+- Offen: 3,3-V-Karten (Spannungserkennung der DF-Stufe), Modemkarten als
+  COM2/COM4, Speicherkarten (SRAM als Blockgerät, Flash braucht FTL), Ein-
+  und Ausstecken im Betrieb (Statusänderungs-IRQ), CardBus-Karten (32 Bit).
 
 ## Treiberplätze und geteilte IRQs (6.7, 25.12.2026)
 

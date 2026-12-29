@@ -41,8 +41,10 @@ static int m2_idle(struct m2d *d)
     d->pend = 0;
     for (n = 0; ; n++) {
         for (i = 0; i < 4096; i++)
-            if (!mga_busy(&d->k))
+            if (!mga_busy(&d->k)) {
+                mga_flush(&d->k);
                 return 0;
+            }
         if (m2_late(d, n))
             break;
     }

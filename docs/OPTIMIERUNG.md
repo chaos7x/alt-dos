@@ -114,6 +114,7 @@ Läufen der Taschenrechner aus, bei 2 MB der Editor, mit und ohne
 | B28 | Gemusterte Flächen in Excel und PowerPoint (`gui/gdi.c` `pat_core`, `pat_card`) | Deckende 8×8-Muster (PATCOPY) rechnete die CPU Punkt für Punkt (rund 76 Takte je Punkt), auch wenn sonst alles die Karte zeichnet: eine Tabelle mit Mustern brauchte 80 statt 22 ms. | **Erledigt** (27.12.2026, 6.8; Messung unten „Gemusterte Flächen“): eine Kachel geht an die Karte, die sie mit `DDI_COPY` verdoppelt; kein Treiber geändert. | niedrig | ja, Merkliste |
 | B29 | Verknüpfungen, Strecken und gesicherte Hintergründe (`gui/gdi.c` `blt_rop`, `pat_rop`, `blt_str`, `sv_card`) | Alles außer Kopieren und XOR-Flächen las die CPU von der Karte, rechnete und schrieb zurück (Bild 200×150 mit UND 10–16 ms, Bildschirm auf Bildschirm mit XOR 100×60 10–20 ms); `StretchBlt` rechnete jeden Punkt mit zwei langen Divisionen (200×150: 103 ms). | **Erledigt** (29.12.2026, 6.9): die Karte verknüpft selbst (`DDIC_ROP`), Strecken zeilenweise mit einmal gerechneter Zuordnung (3–4 ms), Hintergrund unter Menüs im Speicher der Karte. Messwerte aller Karten in `docs/DDI.md` „Verknüpfungen auf der Karte“. | mittel | Strecken und die beiden Korrekturen ja, Merkliste; `DDIC_ROP` mit der zweiteiligen Schnittstelle |
 | B30 | Lesen vom Bildschirm (`gui/gdi.c` `blt_read`, `blit8r`, `gcrt.asm` `rd_rows`) | `BitBlt` vom Bildschirm in eine Bitmap ging zeilenweise Karte -> Schatten -> Bitmap und war in 6.9 bis 19 % langsamer als in 6.8 (vom Nutzer angestoßen). | **Erledigt** (29.12.2026, 6.9): gleich von der Karte in die Bitmap, viele Zeilen am Stück, Zugriffe auf die Karte ausgerichtet. 100×100: ISA am 386DX/40 21–25 %, P3B-F 5–10 % schneller als 6.8 (dort bremst der Bus). `docs/DDI.md`. | niedrig | ja, soweit der Schatten-Umbau dort ist |
+| B31 | Start von Word und Excel, Datei öffnen (`kernel/dncache.c`, `cdra.c` `bc_copy`, `fat.c`, `segpg.c`, `gui/w16ldr.c`, `gdi.c`, `otlb.c`, `print.c`, `ttf.c`) | Auf dem 486 zwei- bis dreimal so lange wie Windows NT 3.51 auf derselben Maschine (vom Nutzer angestoßen). | **Erledigt** (29.12.2026, 6.9), Abschnitt „Office-Start gegen NT 3.51“. | mittel | ja, mit eigenem 286-Weg für den Kernel |
 | B2 | Textausgabe (`glyph`, `dglyph`, `bits_draw`, TrueType `ttint.c`) | Vorschlag nach Profil: PowerPoint zeichnet viel TrueType-Text (Platzhalter „Klicken Sie …“). Gerasterte Zeichen je Schrift/Größe zwischenspeichern, falls nicht schon vollständig. | erst B1 | niedrig–mittel | ja |
 | B3 | `gui/main.c` `fmemcpy`/`fmemset`/`fmemmove` | `fmemcpy`/`fmemset` schon `REP MOVSW`; `fmemmove` rückwärts (Überlappung, z. B. Einfügen in Listen/EDIT) ist eine Bytschleife in C. | Rückwärts mit `STD`/`REP MOVSB` (`#pragma aux`); unter `CPU386` vorwärts `REP MOVSD`, 286-Weg daneben. | niedrig | ja (rückwärts) |
 | B4 | Watcom-Schalter GUI | `GCFLAGS`/`GXFLAGS` `-2 -ox -s`; `-ox` = `-obmiler -s`. Nicht drin: `-oh` (Optimierung wiederholen), `-on` (ungenauere Gleitkomma – irrelevant), `-ot` ist Teil von `-ox`. | `-oh` probeweise für gdi.c/ttint.c, Code-Größe und Testreihe vergleichen. Kein `-oa`/`-oc` (Aliasing/Aufrufsprünge: riskant). | niedrig | ja |
@@ -495,6 +496,76 @@ Schriftdateien, Sekunden:
 Geprüft: RUNALL in 4, 8, 16 und 32 Bit wie vorher; `EnumFontFamilies` und
 `GetCharWidth` aller Schriften für Schirm und Drucker samt einem Bild
 danach Byte für Byte gleich.
+
+## Office-Start gegen NT 3.51 (29.12.2026, B31)
+
+Anlass: Beim Vergleich mit Windows NT 3.51 auf derselben Maschine (86Box,
+486 DX4-100, 32 MB, Millennium II, 640×480 in 256 Farben) brauchte AT-DOS
+für Start und Öffnen zwei- bis dreimal so lange. Was die Zeit kostete:
+
+- **Druckerbild**: `CreateDC` für den Drucker löschte jedes Mal die ganze
+  Seite. Das macht jetzt erst `StartDoc`. Neue Bitmaps wurden zweimal
+  gelöscht (Kernel und `CreateBitmap`).
+- **Dateisuche**: Word fragt beim Start einige Hundert Mal nach denselben
+  Namen, viele gibt es nicht. Der Kernel merkt sich 128 Suchen
+  (`docs/DATEISYSTEME.md` „Gemerkte Suchen“).
+- **Lesen**: Dateidaten gingen Cache -> DMABUF -> Programm in Stücken zu
+  512 Byte, jetzt direkt aus dem Cacheblock (`bc_copy`). Die Zielseiten
+  werden vorher angefasst: ein Seitenfehler mitten im Kopieren könnte das
+  Cachefenster umlegen. Sprungindex für vier Dateien statt einer.
+- **Segmente nachladen**: `sa_mk`/`sa_discard` legen das Fenster einmal um
+  statt je Seite, INVLPG nur für vorhandene Seiten. `np_read` liest den
+  Kopf eines Moduls nicht mehr je Segment und die Relokationen in Stücken
+  zu 4 KB.
+- **Symbolleisten von Excel** (RLE-Bitmaps): Läufe am Stück statt Punkt für
+  Punkt. **Typbibliothek**: `fn_at`/`var_at` gingen die Kette je Eintrag
+  von vorn durch.
+- **Schriftbreiten**: `GetCharWidth` hintete bei Schriften ohne `ATwd` (alle
+  von Microsoft) jedes Zeichen der Druckerschrift. Die Breite steht in
+  `hdmx` und gilt ab der Größe in `LTSH` linear gerundet (`lt_adv`).
+  Zusammengesetzte Zeichen nehmen Breite und Schwelle vom Teil mit
+  `USE_MY_METRICS`. Gegen `hdmx` nachgerechnet: neun Schriften, sechs
+  Abweichungen bei rund 40.000 Werten. Nebenbei stimmt damit die Breite
+  der Umlaute und Akzentbuchstaben (é war in Arial 40 einen Punkt
+  schmaler als e).
+
+Millisekunden bis zur letzten Bildänderung, auf beiden Systemen dieselben
+53 Schriftdateien (16 von NT, 37 von Office; Wunsch des Nutzers):
+
+| | vorher | jetzt | NT 3.51 |
+|---|---|---|---|
+| Word, erster Start nach dem Einschalten | 3933 | 1571 | 957 |
+| Word, zweiter Start | 1618 | 1038 | 654 |
+| Word, Dokument öffnen | 6442 | 2077 | 943 |
+| Word, Bild ab | 765 | 261 | 95 |
+| Word, Eingabe | 59 | 45 | 41 |
+| Excel, erster Start nach dem Einschalten | 1368 | 992 | 1759 |
+| Excel, zweiter Start | 1027 | 664 | 671 |
+| Excel, Mappe öffnen | 3359 | 2148 | 1335 |
+
+Mit nur 16 Schriften kommen auf beiden Systemen fast dieselben Zahlen
+heraus: die Zahl der Schriften spielt für den Vergleich keine Rolle.
+
+Auf dem P3B-F (233 MHz, dieselbe Karte, 37 Office-Schriften) startet Word
+in 732 statt 1.131 ms, beim zweiten Mal in 382 statt 618 ms. Die 515 und
+276 ms aus B24 waren anders gemessen, kein Rückschritt: die 6.7 kommt in
+diesem Aufbau (ohne Office-Schriften) auf 892 ms, der jetzige Stand auf 628.
+Auf dem 386DX/40 mit 4 MB: erster Start 25,0 -> 17,4 s, zweiter
+20,6 -> 12,5 s.
+
+Der erste Word-Start nach dem Einschalten hängt daran, ob die gerechneten
+Zeichen schon in `GLYPHS.DAT` stehen (geschrieben nach 5 s Ruhe oder beim
+Beenden). 86Box rechnet Cache- und TLB-Verluste nicht mit, das begünstigt
+NT eher.
+
+Geprüft: RUNALL in 8 und 32 Bit samt Bildern Zeile für Zeile gleich;
+QEMU FAT16 und FAT32 mit zwei gleichzeitigen `XCOPY`, Umbenennen, Löschen,
+langen Namen, `SUBST` und `DELTREE` mit denselben Ausgaben wie vorher,
+Inhalte verglichen, `CHKDSK /F` und `fsck.fat -n` sauber; 86Box: 486,
+386DX/40 mit 4 MB (Word ganz durch), 386SX mit 2 MB (Kopieren, CHKDSK,
+DOS-Box), P3B-F; Word und Excel auch mit `SET WIN16PROC=1`.
+Offen: Dokument öffnen und Blättern in Word (Zeichen neuer Größen werden
+noch gerechnet), Mappe öffnen in Excel.
 
 ## DIR von CD in der DOS-Box (25.12.2026)
 

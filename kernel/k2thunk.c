@@ -26,7 +26,6 @@ pg_t __far kf_reclaim(unsigned n) { return mem_reclaim ? mem_reclaim(n) : 0; }
 void __far kf_set_desc(int i, unsigned long b, unsigned l, unsigned char a) { set_desc(i, b, l, a); }
 void __far kf_ldt_set(int t, unsigned sel, unsigned long b, unsigned l) { ldt_set(t, sel, b, l); }
 void __far kf_ldt_drop(int t, unsigned sel) { ldt_drop(t, sel); }
-void __far kf_vio_flush(void) { vio_flush(); }
 void __far kf_vio_kputs(int s, const char *str) { vio_kputs(s, str); }
 
 /* v86.c */

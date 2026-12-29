@@ -282,6 +282,15 @@ Start von Platte mit Netz. Nicht geprüft: echte Karten, 5.x (dort fehlt
 
 ### 3C509.SYS (09.12.2026)
 
+Seit 6.9 (29.12.2026) auch für die PC Card **3C589**: `PCMCIA.SYS` blendet
+sie an 300h, 320h, 340h oder 360h ein, der Treiber sieht dort zuerst nur
+lesend nach (`el3_pcfind` in `chip/el3.h`), sonst sucht er wie bisher am
+ID-Port. Die Karte steht intern fest auf IRQ 3, die Leitung verteilt der
+Sockel; den IRQ zeigt ein angeforderter Interrupt. Vorgabe 10BASE-T,
+`/BNC` für Koax. Nach dem APM-Schlaf schaltet der Treiber die PC Card
+wieder ein, ISA-Karten stehen weiter unter „Ohne Wiederaufnahme“.
+Geprüft in 86Box, `docs/TREIBER.md` „PCMCIA“.
+
 `drivers/el3.c` für die 3Com EtherLink III ISA (3C509, 3C509B), build.sh
 Abschnitt „Netzwerk“, `$CFLAGS` wie NE2000.SYS (nur 286-Befehle, reine
 Port-E/A, kein `DH_PHYSMAP`), knapp 4 KB. Die Karte hat keinen Puffer im

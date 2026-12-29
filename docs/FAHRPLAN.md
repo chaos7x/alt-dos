@@ -28,7 +28,7 @@ allem einzelne Programmfehler und das Tempo.
 
 Stand 23.12.2026: Schritt 1 und 2 sind bis auf Reste durch, Schritt 3
 ist erledigt (`v6.6` und `v5.6` freigegeben), Schritt 4 ist erledigt (PCMCIA
-ungetestet), und von Schritt 5 liegt auf `main` schon einiges (dort).
+seit 29.12.2026 in 86Box geprüft), und von Schritt 5 liegt auf `main` schon einiges (dort).
 
 ## Die Schritte
 
@@ -133,15 +133,15 @@ Tempo), `docs/KERNEL.md` (Codesegmente).
 
 Bereiche, die ein 16-Bit-Betriebssystem der Zeit hatte und AT-DOS noch
 fehlten. Entscheidung des Nutzers (15.12.2026): **alle vor 7.0**. Stand
-21.12.2026: umgesetzt, PCMCIA ohne Test an Hardware.
+21.12.2026: umgesetzt, PCMCIA seit 29.12.2026 in 86Box geprüft.
 
 - **Multimedia**: vorgezogen in Schritt 3 (vor der Freigabe von 6.6/5.6,
   `docs/MULTIMEDIA.md`).
 - **PCMCIA**: `PCMCIA.SYS` (17.12.2026) für Intel 82365SL und
   ExCA-Verwandte richtet ATA- und NE2000-Karten als ISA-Geräte ein
-  (wie die „Point Enabler“ der Zeit). **Ungetestet, nur nach
-  Datenblatt** – kein Emulator hat einen PCMCIA-Controller; nur von
-  Hand per CONFIG.SYS. Offen bis echte Hardware da ist: Modem- und
+  (wie die „Point Enabler“ der Zeit), seit 6.9 auch 3Com 3C589 und
+  Adaptec APA-1460. In 86Box geprüft (29.12.2026), SETUP trägt den
+  Treiber selbst ein. Offen: Modem- und
   Speicherkarten, Ein- und Ausstecken im Betrieb (`docs/TREIBER.md`
   „PCMCIA“).
 - **Win32s**: verschoben ans Ende von Schritt 5 (Entscheidung des
@@ -349,7 +349,7 @@ Prozess. Rahmen:
   für Matrox. Umgesetzt und gemessen: `docs/DDI.md` „Zweiteilige
   Grafiktreiber“. Zweck ist eine gemeinsame Treiberschnittstelle mit der 7.x.
   S3, Cirrus, ATI Mach64 und Tseng W32 folgten am 29.12.2026 (Entscheidung
-  des Nutzers). Endgültig festgelegt wird die
+  des Nutzers), danach die älteren S3 und 3dfx. Endgültig festgelegt wird die
   Schnittstelle in der **6.10** (Nutzer, 29.12.2026), ohne die Trennung von
   GUI und Win16: darüber entscheidet erst der Versuch 6.99. Vor der 6.10
   build.sh anpassen, es nimmt in `VERSION` nur einstellige Nebenversionen.
