@@ -177,6 +177,11 @@ py "SETUP von CD, UEFI, AHCI"           cdboot.py $T/b -uefi -bus=ahci -m 128
 py "SETUP von CD, VirtIO-SCSI, FAT32"   cdboot.py $T/b -bus=scsi --mb=700 -m 64
 py "Netz, RTL8139, 486, 2 MB"           nettest.py $T/b -nic=rtl8139 -cpu 486 -m 2
 py "Netz, PRO/100, UEFI"                nettest.py $T/b -nic=e100 -uefi -m 128
+py "Netz, PCnet"                        nettest.py $T/b -nic=pcnet
+py "Netz, Tulip, 486, 4 MB"             nettest.py $T/b -nic=tulip -cpu 486 -m 4
+py "Netz, PRO/1000, UEFI"               nettest.py $T/b -nic=e1000 -uefi -m 128
+py "Netz, NE2000 PCI, Paketverlust"     nettest.py $T/b -nic=ne2k -verlust
+py "Netz, NE2000 ISA, 486"              nettest.py $T/b -nic=ne2k-isa -cpu 486 -m 4
 py "Netz, VirtIO"                       nettest.py $T/b -nic=virtio
 py "Netz, VirtIO alt, Paketverlust"     nettest.py $T/b -nic=virtio-alt -verlust
 py "USB, UHCI, 486, 2 MB"               usbtest.py $T/b uhci -cpu 486 -m 2

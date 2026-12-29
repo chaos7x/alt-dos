@@ -913,8 +913,8 @@ ELF und Subsystem-Formate seit 17.12.2026 ebenda. Offen bzw. vorgemerkt:
   Umgebaut: RTL8139, NE2000, E100, BUSLOGIC, AHA154X, NCR8XX, AIC7XXX –
   neue PCI-/ISA-Karten gleich als Kern und Hülle anlegen.
   Seit 28.12.2026 auch USB (`chip/uhci.h`, `ohci.h`, `ehci.h`, `hid.h`, `bot.h`,
-  gemeinsame Hülle `drivers/usbhost.h`); seit 29.12.2026 Ton (`chip/sb.h`, `ess.h`, `wss.h`, `pas16.h`, `gus.h`, gemeinsam `isasnd.h`, `isadma.h`, `opl.h`) und alle Netzkarten (neue auf `drivers/nethull.h` bzw. ohne Busmaster `nethullp.h` aufsetzen); es folgt
-  zuletzt IDE mit ATAPI (nur 6.9 und 7.x).
+  gemeinsame Hülle `drivers/usbhost.h`); seit 29.12.2026 Ton (`chip/sb.h`, `ess.h`, `wss.h`, `pas16.h`, `gus.h`, gemeinsam `isasnd.h`, `isadma.h`, `opl.h`) und alle Netzkarten (neue auf `drivers/nethull.h` bzw. ohne Busmaster `nethullp.h` aufsetzen), dazu IDE mit ATAPI
+  (`chip/ata.h`, nur 6.9 und 7.x).
   Der Vorladebereich beginnt bei 79000h (`PRE_HI`), `ATDOS.SYS`
   höchstens 416 KB. Für 6.8 (Wunsch des Nutzers, 26.12.2026):
   `BUSLOGIC.SYS` (BT-958 & Co., vor AHA154X.SYS) und `QLOGIC.SYS`

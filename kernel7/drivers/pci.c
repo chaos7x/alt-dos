@@ -107,6 +107,41 @@ static int pro100(uint32_t dev)
     return 0;
 }
 
+/* Netzkarten mit Kern in drivers/chip, die nicht in PU_NET selbst stecken */
+static int netcard(uint32_t loc, uint32_t id)
+{
+    static const struct { uint32_t id; void (*probe)(uint32_t); int bit; } tab[] = {
+        { 0x00191011, tulip_probe, PU_TUL }, { 0x00091011, tulip_probe, PU_TUL },
+        { 0x00141011, tulip_probe, PU_TUL }, { 0x00021011, tulip_probe, PU_TUL },
+        { 0x20001022, pcnet_probe, PU_PCN },
+        { 0x30431106, rhine_probe, PU_RHI }, { 0x30651106, rhine_probe, PU_RHI },
+        { 0x31061106, rhine_probe, PU_RHI }, { 0x30531106, rhine_probe, PU_RHI },
+        { 0x000510B8, epic_probe, PU_EPI }, { 0x000610B8, epic_probe, PU_EPI },
+        { 0x0020100B, dp83815_probe, PU_DPM },
+        { 0x802910EC, ne_pci, PU_NE }, { 0x09401050, ne_pci, PU_NE },
+        { 0x5A5A1050, ne_pci, PU_NE }, { 0x140111F6, ne_pci, PU_NE },
+        { 0x30008E2E, ne_pci, PU_NE }, { 0x50004A14, ne_pci, PU_NE },
+        { 0x09261106, ne_pci, PU_NE }, { 0x0E3410BD, ne_pci, PU_NE },
+        { 0x005812C3, ne_pci, PU_NE }
+    };
+    static const uint16_t e1k[] = {
+        0x100E, 0x100F, 0x1004, 0x1008, 0x1009, 0x100C, 0x100D, 0x1011, 0x1015, 0x1016,
+        0x1017, 0x101E, 0x1026, 0x1027, 0x1028, 0x1076, 0x1079, 0x10D3, 0x10F6
+    };
+    unsigned i;
+    for (i = 0; i < sizeof tab / sizeof *tab; i++)
+        if (tab[i].id == id) {
+            tab[i].probe(loc);
+            return PU_NET | tab[i].bit;
+        }
+    for (i = 0; i < sizeof e1k / sizeof *e1k; i++)
+        if (id == ((uint32_t)e1k[i] << 16 | 0x8086)) {
+            e1000_probe(loc);
+            return PU_NET | PU_E1K;
+        }
+    return 0;
+}
+
 /* SCSI: die Controller, deren Kartenkern in drivers/chip liegt */
 static int scsi(uint32_t loc, uint32_t id)
 {
@@ -257,7 +292,9 @@ static int offer(uint32_t loc, uint32_t id)
         e100_probe(loc);
         return PU_NET;
     }
-    used = scsi(loc, id);
+    used = netcard(loc, id);
+    if (!used)
+        used = scsi(loc, id);
     if (!used)
         used = sound(loc, id);
     if (used)

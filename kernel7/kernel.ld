@@ -68,6 +68,46 @@ SECTIONS
     .net : AT(ADDR(.net) - KBASE) { *grp_net.o(.text .text.*) } :text
     .netd : AT(ADDR(.netd) - KBASE) { *grp_net.o(.rodata .rodata.*) } :text
     . = ALIGN(4096);
+    __tul_start = .;
+    .tul : AT(ADDR(.tul) - KBASE) { *grp_tul.o(.text .text.*) } :text
+    .tuld : AT(ADDR(.tuld) - KBASE) { *grp_tul.o(.rodata .rodata.*) } :text
+    . = ALIGN(4096);
+    __pcn_start = .;
+    .pcn : AT(ADDR(.pcn) - KBASE) { *grp_pcn.o(.text .text.*) } :text
+    .pcnd : AT(ADDR(.pcnd) - KBASE) { *grp_pcn.o(.rodata .rodata.*) } :text
+    . = ALIGN(4096);
+    __rhi_start = .;
+    .rhi : AT(ADDR(.rhi) - KBASE) { *grp_rhi.o(.text .text.*) } :text
+    .rhid : AT(ADDR(.rhid) - KBASE) { *grp_rhi.o(.rodata .rodata.*) } :text
+    . = ALIGN(4096);
+    __epi_start = .;
+    .epi : AT(ADDR(.epi) - KBASE) { *grp_epi.o(.text .text.*) } :text
+    .epid : AT(ADDR(.epid) - KBASE) { *grp_epi.o(.rodata .rodata.*) } :text
+    . = ALIGN(4096);
+    __dpm_start = .;
+    .dpm : AT(ADDR(.dpm) - KBASE) { *grp_dpm.o(.text .text.*) } :text
+    .dpmd : AT(ADDR(.dpmd) - KBASE) { *grp_dpm.o(.rodata .rodata.*) } :text
+    . = ALIGN(4096);
+    __e1k_start = .;
+    .e1k : AT(ADDR(.e1k) - KBASE) { *grp_e1k.o(.text .text.*) } :text
+    .e1kd : AT(ADDR(.e1kd) - KBASE) { *grp_e1k.o(.rodata .rodata.*) } :text
+    . = ALIGN(4096);
+    __ne2k_start = .;
+    .ne2k : AT(ADDR(.ne2k) - KBASE) { *grp_ne2k.o(.text .text.*) } :text
+    .ne2kd : AT(ADDR(.ne2kd) - KBASE) { *grp_ne2k.o(.rodata .rodata.*) } :text
+    . = ALIGN(4096);
+    __el3_start = .;
+    .el3 : AT(ADDR(.el3) - KBASE) { *grp_el3.o(.text .text.*) } :text
+    .el3d : AT(ADDR(.el3d) - KBASE) { *grp_el3.o(.rodata .rodata.*) } :text
+    . = ALIGN(4096);
+    __wd_start = .;
+    .wd : AT(ADDR(.wd) - KBASE) { *grp_wd.o(.text .text.*) } :text
+    .wdd : AT(ADDR(.wdd) - KBASE) { *grp_wd.o(.rodata .rodata.*) } :text
+    . = ALIGN(4096);
+    __el2_start = .;
+    .el2 : AT(ADDR(.el2) - KBASE) { *grp_el2.o(.text .text.*) } :text
+    .el2d : AT(ADDR(.el2d) - KBASE) { *grp_el2.o(.rodata .rodata.*) } :text
+    . = ALIGN(4096);
     __usb_start = .;
     .usb : AT(ADDR(.usb) - KBASE) { *grp_usb.o(.text .text.*) } :text
     .usbd : AT(ADDR(.usbd) - KBASE) { *grp_usb.o(.rodata .rodata.*) } :text
@@ -100,6 +140,10 @@ SECTIONS
     __sb_start = .;
     .sb : AT(ADDR(.sb) - KBASE) { *grp_sb.o(.text .text.*) } :text
     .sbd : AT(ADDR(.sbd) - KBASE) { *grp_sb.o(.rodata .rodata.*) } :text
+    . = ALIGN(4096);
+    __isa_start = .;
+    .isa : AT(ADDR(.isa) - KBASE) { *grp_isa.o(.text .text.*) } :text
+    .isad : AT(ADDR(.isad) - KBASE) { *grp_isa.o(.rodata .rodata.*) } :text
     . = ALIGN(4096);
     __ac97_start = .;
     .ac97 : AT(ADDR(.ac97) - KBASE) { *grp_ac97.o(.text .text.*) } :text

@@ -19,6 +19,8 @@
  *   hm_copy(z, q, n)    n Byte aus einem oder in ein Speicherfenster der
  *                       Karte, wortweise
  *   hw_mul16(a, b)      16 x 16 = 32 Bit
+ *   hw_div16(x, d)      Rest << 16 | Quotient, beides 16 Bit: x >> 16 muss
+ *                       kleiner als d sein
  *   HW_ITEXT            16 Bit: setzt die Huelle, wenn der Speicher dessen,
  *                       was nur beim Start laeuft, danach frei wird
  *                       (Segment ITEXT)
@@ -124,6 +126,9 @@ void hm_copy(HWMEM d, const HWMEM s, uint16_t n);
 uint32_t hw_mul16(uint16_t a, uint16_t b);
 #pragma aux hw_mul16 = "mul dx" __parm [__ax] [__dx] __value [__dx __ax] \
     __modify __exact [__ax __dx];
+uint32_t hw_div16(uint32_t x, uint16_t d);
+#pragma aux hw_div16 = "div bx" __parm [__dx __ax] [__bx] __value [__dx __ax] \
+    __modify __exact [__ax __dx];
 
 #else                                   /* 7.x: GCC, 32 Bit flach         */
 
@@ -183,6 +188,10 @@ HW_BLK(16, "w")
 #define hm_wr16(b, r, v)    (*(volatile uint16_t *)((b) + (r)) = (uint16_t)(v))
 #define hm_wr32(b, r, v)    (*(volatile uint32_t *)((b) + (r)) = (v))
 #define hw_mul16(a, b)      ((uint32_t)(uint16_t)(a) * (uint16_t)(b))
+static inline uint32_t hw_div16(uint32_t x, uint16_t d)
+{
+    return (x % d) << 16 | x / d;
+}
 static inline void hm_outs32(volatile void *p, const void *s, uint32_t n)
 {
     __asm__ volatile("rep movsl" : "+D"(p), "+S"(s), "+c"(n) : : "memory");

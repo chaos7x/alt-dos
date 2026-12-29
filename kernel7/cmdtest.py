@@ -45,7 +45,10 @@ cmd('type z.txt | find "b" | sort', r'\| sort\nzeile b' + P)
 cmd('dir \\dos | sort /r | more', r'\.EXE\n(.*\n)*-- Mehr --')
 for n in range(2, 9):                   # so viele Seiten, wie es Programme gibt
     keys('spc')
-    m = wait(r'-- Mehr --|' + P, f'MORE, Seite {n}')
+    # MORE ueberschreibt "-- Mehr --" mit dem, was folgt: davor weitersuchen.
+    # Endet der Text genau am Seitenende, folgt nur der Prompt
+    v.at -= 10
+    m = wait(r'(?s:.+)-- Mehr --|\n?C:\\> *$', f'MORE, Seite {n}')
     if not m or 'Mehr' not in m.group():
         break
 cmd('nichts 2> nul || echo oder', r'oder' + P)
@@ -129,7 +132,7 @@ v.sieht(r'EDIT\.EXE(.*\n)+\(Eingabe\)', 'LESS in der Pipe')
 v.type('q')
 wait(P, 'LESS Ende')
 cmd('mem /c', r'Gesamt +[\d.]+K +100 %\n(.*\n)*  CMD\.EXE +1 +\d+K .*\n  MEM\.EXE .*\n(.*\n)*'
-    r'.*DOS-Boxen stehen')
+    r'.*stehen in der Tabelle')
 
 # Stapeldateien
 stapel('t.cmd', '@echo off', 'echo Wort %wort% %1', 'if "%1"=="x" goto ende',

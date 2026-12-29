@@ -555,8 +555,11 @@ static void work(void)
     if (want && (!playing || want > hz))
         begin(want);
     if (playing)
-        for (n = ahead(); (int32_t)(filled - played) < (int32_t)n; )
+        for (n = ahead(); (int32_t)(filled - played) < (int32_t)n; ) {
             fill(filled++);
+            if (card->full && !soft)
+                card->full((filled - 1) % SND_SEGS);
+        }
     for (l = streams.next; l != &streams; l = l->next) {
         s = list_entry(l, struct stream, node);
         room(s);

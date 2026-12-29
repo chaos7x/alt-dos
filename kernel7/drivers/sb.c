@@ -12,6 +12,7 @@ static struct sndcard me;
 static struct irqh h;
 static uint16_t mpu;
 static uint8_t opl;
+static const char *isa;                 /* isasnd.c hat die Karte */
 
 static int reset(void)
 {
@@ -199,8 +200,13 @@ static void find_dsp(void)
 int sb_init(int midi_ok)
 {
     unsigned n;
-    find_dsp();
-    opl = opl_detect();
+    int fmok = 1;
+    me.mixer = mixer;
+    if (pmem_snd && !snd_there)
+        isa = isasnd_find(&me, &fmok);
+    if (!isa)
+        find_dsp();
+    opl = fmok ? opl_detect() : 0;
     if (opl) {
         me.caps |= opl == 3 ? NKSC_OPL3 : NKSC_OPL2;
         me.fm = fm;
@@ -215,10 +221,11 @@ int sb_init(int midi_ok)
         me.midi_rx = midi_rx;
         me.midi_irq = me.caps & NKSC_PCM && sb.ver >= 0x400;
     }
-    me.mixer = mixer;
     if (!me.caps || snd_there)
         return 0;
-    if (me.caps & NKSC_PCM)
+    if (isa)
+        n = 0;
+    else if (me.caps & NKSC_PCM)
         n = ksnprintf(me.name, sizeof me.name, "%s, DSP %u.%02u",
                       sb.ver >= 0x400 ? "Sound Blaster 16" : sb.ver >= 0x300 ? "Sound Blaster Pro"
                       : "Sound Blaster", sb.ver >> 8, sb.ver & 0xFF);
@@ -226,14 +233,14 @@ int sb_init(int midi_ok)
         n = ksnprintf(me.name, sizeof me.name, "%s", opl ? "AdLib" : "MPU-401");
     (void)n;
     snd_card(&me);
-    if (me.caps & NKSC_PCM)
+    if (me.caps & NKSC_PCM && !isa)
         dev_isa(NKDC_SOUND, "SB", me.name, sb.io, 16, sb.irq, sb.dma16 ? sb.dma16 : sb.dma8);
     if (opl)
         dev_isa(NKDC_SOUND, "SB", opl == 3 ? "OPL3" : "OPL2", 0x388, 4, 0, 0xFF);
     if (mpu)
         dev_isa(NKDC_SOUND, "SB", "MPU-401", mpu, 2, 0, 0xFF);
-    if (me.caps & NKSC_PCM)
+    if (me.caps & NKSC_PCM && !isa)
         kprintf("  Port %xh, IRQ %u, DMA %u%s\n", (unsigned)sb.io, sb.irq,
                 sb.dma16 ? sb.dma16 : sb.dma8, opl == 3 ? ", OPL3" : opl ? ", OPL2" : "");
-    return 1;
+    return isa ? 2 : 1;
 }

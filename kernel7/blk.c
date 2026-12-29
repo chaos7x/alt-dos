@@ -705,9 +705,10 @@ static void pci_drivers(int used)
 {
     extern char __ahci_start[], __nvme_start[], __virtio_start[],
         __scsi_start[], __x54x_start[], __ncr_start[], __aic_start[], __net_start[], __usb_start[],
+        __tul_start[], __pcn_start[], __rhi_start[], __epi_start[], __dpm_start[], __e1k_start[], __ne2k_start[], __el3_start[], __wd_start[], __el2_start[],
         __uhci_start[], __ohci_start[], __ehci_start[], __xhci_start[],
         __xhci_end[], __disp_start[],
-        __snd_start[], __sb_start[], __ac97_start[], __es_start[], __hda_start[], __cd_start[], __cd_end[];
+        __snd_start[], __sb_start[], __isa_start[], __ac97_start[], __es_start[], __hda_start[], __cd_start[], __cd_end[];
     static const struct { int bit; const char *lo, *hi; } grp[] = {
         { PU_AHCI, __ahci_start, __nvme_start },
         { PU_NVME, __nvme_start, __virtio_start },
@@ -716,7 +717,17 @@ static void pci_drivers(int used)
         { PU_X54X, __x54x_start, __ncr_start },
         { PU_NCR, __ncr_start, __aic_start },
         { PU_AIC, __aic_start, __net_start },
-        { PU_NET, __net_start, __usb_start },
+        { PU_NET, __net_start, __tul_start },
+        { PU_TUL, __tul_start, __pcn_start },
+        { PU_PCN, __pcn_start, __rhi_start },
+        { PU_RHI, __rhi_start, __epi_start },
+        { PU_EPI, __epi_start, __dpm_start },
+        { PU_DPM, __dpm_start, __e1k_start },
+        { PU_E1K, __e1k_start, __ne2k_start },
+        { PU_NE, __ne2k_start, __el3_start },
+        { PU_EL3, __el3_start, __wd_start },
+        { PU_WD, __wd_start, __el2_start },
+        { PU_EL2, __el2_start, __usb_start },
         { PU_USB, __usb_start, __uhci_start },
         { PU_UHCI, __uhci_start, __ohci_start },
         { PU_OHCI, __ohci_start, __ehci_start },
@@ -724,7 +735,8 @@ static void pci_drivers(int used)
         { PU_XHCI, __xhci_start, __xhci_end },
         { PU_DISP, __disp_start, __snd_start },
         { PU_SND, __snd_start, __sb_start },
-        { PU_SB, __sb_start, __ac97_start },
+        { PU_SB, __sb_start, __isa_start },
+        { PU_ISND, __isa_start, __ac97_start },
         { PU_AC97, __ac97_start, __es_start },
         { PU_ES, __es_start, __hda_start },
         { PU_HDA, __hda_start, __cd_start },
@@ -751,13 +763,24 @@ void blk_init(void)
         used |= PU_SCSI | PU_X54X;
     if (aic_eisa())
         used |= PU_SCSI | PU_AIC;
+    if (!(used & PU_NET)) {             /* ISA-Netzkarte: die erste gilt */
+        if (wd_isa())                   /* erst die, die nur gelesen werden */
+            used |= PU_NET | PU_WD;
+        else if (el2_isa())
+            used |= PU_NET | PU_EL2;
+        else if (el3_isa())
+            used |= PU_NET | PU_EL3;
+        else if (ne_isa())
+            used |= PU_NET | PU_NE;
+    }
     isa_ports();
     if (disp_init())
         used |= PU_DISP;
     if (!snd_there)                     /* keine gefunden oder keine, die geht */
         used &= ~(PU_SND | PU_AC97 | PU_ES | PU_HDA);
-    if (sb_init(!(used & PU_X54X)))
-        used |= PU_SND | PU_SB;
+    i = sb_init(!(used & PU_X54X));
+    if (i)
+        used |= PU_SND | PU_SB | (i == 2 ? PU_ISND : 0);
     for (i = 0; i < nrem; i++)
         if (rem[i]->kind == BK_CD)
             used |= PU_CD;

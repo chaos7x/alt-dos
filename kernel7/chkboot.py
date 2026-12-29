@@ -206,6 +206,7 @@ def gesperrt():
     v.keys('alt-esc')
     time.sleep(1)
     v.cmd('j', r'1 Datei\(en\) FILEnnnn')
+    time.sleep(3)         # erst dann ist die zweite Sitzung zu Ende
     v.cmd('dir d:', r'GROSS|FILE0000\.CHK(.*\n)*' + P)
     aus(v)
     return v

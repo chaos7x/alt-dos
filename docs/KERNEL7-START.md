@@ -107,10 +107,11 @@ Befehlszeile. Neues nur hinten.
 | `net/` | Netz: Karten, ARP, IPv4, ICMP (`net.c`), Sockets und UDP (`sock.c`), TCP (`tcp.c`), Schnittstellen in `net.h` |
 | `random.c` | Zufall für Sequenznummern, Ports und TLS |
 | `drivers/vnet.c`, `rtl8139.c`, `e100.c` | Netzkarten: VirtIO, Realtek RTL8139, Intel PRO/100 |
+| `drivers/netcard.h`, dazu `tulip.c`, `pcnet.c`, `rhine.c`, `epic.c`, `dp83815.c`, `e1000.c`, `ne2000.c`, `el3.c`, `wd8003.c`, `el2.c` | weitere Netzkarten: gemeinsame Hülle und je Karte Suche und Start (siehe „Netz“) |
 | `../drivers/chip/` | Kartenkerne, gemeinsam mit 5.x und 6.x |
 | `fapi/` | FAPI32: `fapi32.h` und die Bibliothek `libfapi32.a` |
 | `print/`, `drivers/parport.c`, `include/page.h` | Drucken: Einstellungen, Seitendatei, Bild daraus; LPT1 bis LPT3 (siehe „Drucken“) |
-| `sound.c`, `drivers/sb.c`, `ac97.c`, `es137x.c`, `hda.c`, `snd.h` | Mischer und Hüllen der Soundkarten (siehe „Klang“) |
+| `sound.c`, `drivers/sb.c`, `isasnd.c`, `ac97.c`, `es137x.c`, `hda.c`, `snd.h` | Mischer und Hüllen der Soundkarten (siehe „Klang“) |
 | `gui/`, `mkres.py` | Fenster für Programme der FAPI32 (`Gui...` wie in der 6.x), Bibliothek `libgui32.a` |
 | `winfile/` | Datei-Manager von Microsoft (MIT) |
 | `fmt/` | `FORMAT.EXE` mit dem Formatierkern für FAT (`mkfat.c`); `host.c` macht daraus ein Programm für den Baurechner |
@@ -277,7 +278,8 @@ und das muss nicht der Verursacher sein.
   Sektoren je Interrupt, LBA oder CHS. Hinter 128 GB nimmt der Treiber die
   Befehle mit 48-Bit-Nummern, davor die kürzeren. Während die Platte arbeitet, laufen
   andere Threads. Bleibt der Interrupt aus, wird nur noch abgefragt
-  (Verfahren aus `IDE.SYS` der 6.x, neu geschrieben). Bei Fehlern Reset und
+  (Register, Befehle, IDENTIFY und Busmaster seit 29.12.2026 im gemeinsamen Kern
+  `drivers/chip/ata.h`, mit `IDE.SYS` der 6.9 geteilt). Bei Fehlern Reset und
   bis zu vier Versuche. Platten mit Sektoren über 512 Byte lässt er
   aus. Der Reihe nach gelesene Dateien holt der Cache acht
   Seiten voraus.
@@ -872,16 +874,26 @@ auch mit https. Die Programme sind die Quellen der 6.x.
 - **Kartenkerne für 5.x bis 7.x** (`docs/TREIBERKERN.md`): Was nur den Chip
   betrifft, steht in `drivers/chip/*.h`, kommt von `main` und übersetzt mit
   Watcom und GCC. Der Kern wartet nicht, gibt nichts aus und belegt keinen
-  Speicher; das macht die Hülle, hier 110 Zeilen je Karte. So kommen weitere
-  Karten der 6.x nach.
+  Speicher; das macht die Hülle.
+- **Weitere Karten seit 29.12.2026** (Auftrag des Nutzers: Treiber der 6.9 und
+  der 7.x so weit wie möglich vereinheitlichen): AMD PCnet-PCI, DEC Tulip 21040
+  bis 21143, VIA Rhine, SMC EPIC/100, NatSemi DP83815, Intel PRO/1000 (8254x,
+  82574L), NE2000 und Nachbauten (PCI und ISA), dazu am ISA-Bus 3Com 3C509B und
+  3C503, WD8003 und WD8013. Die Hülle ist für alle dieselbe
+  (`drivers/netcard.h`), je Karte bleiben 45 bis 90 Zeilen. Jede Karte ist eine
+  eigene Gruppe im Kernel und wird frei, wenn sie nicht steckt.
+  Am ISA-Bus sucht der Kernel nur, wenn am PCI-Bus keine Netzkarte steckt, zuerst
+  nach Karten, die sich durch Lesen allein erkennen lassen; die Leitung findet er,
+  indem die Karte sie einmal zieht. Nicht dabei: PCnet für ISA (Busmaster, braucht
+  Speicher unter 16 MB) und VL-Bus.
 - **Verschlüsselung in 32 Bit** (`fapi/crypt32.c`): AES mit vier Tabellen zu
   1 KB, GHASH mit acht Bit auf einmal, Multiplikation in 32 Bit für X25519 und RSA. Die
   C-Fassung der 6.x war dafür zu langsam (Tempo unten).
 
 **Grenzen:** nur ausgehende Verbindungen (kein LISTEN, daher auch noch keine
 Firewall), kein IPv6, keine zerlegten IP-Pakete, keine Fensterskalierung und
-kein SACK, kein `NETSTAT`, keine Prüfung auf doppelte Adressen nach DHCP. Keine
-ISA-Karten, kein e1000.
+kein SACK, kein `NETSTAT`, keine Prüfung auf doppelte Adressen nach DHCP.
+Von ISA-Netzkarten gilt nur die erste.
 
 **Kosten:** `ATDOS.SYS` wächst um 28 KB auf 161 KB. Ohne Netzkarte
 bleiben davon 8 KB belegt (Aufrufe, Zufall). Mit 4 MB RAM kostet das Netz mit
@@ -895,6 +907,15 @@ Adresse erneuert. Tempo in 86Box:
 | dasselbe, PRO/100 | 4,3 MB/s | 11,5 MB/s |
 | WGET 6 MB auf die Platte | 1,4 MB/s | 5,2 MB/s |
 | WGET 1 MB mit https nach NUL (mit der C-Fassung der 6.x) | 116 KB/s (9) | 1,9 MB/s (0,15) |
+
+**Prüfung der weiteren Karten** (29.12.2026): `nettest.py` in QEMU mit PCnet, Tulip,
+PRO/1000 und NE2000 (PCI und ISA), auch mit Paketverlust. In 86Box auf dem P3B-F
+DHCP, PING und drei Dateien mit 5,2 MB über WGET, zwei davon neben PING mit großen
+Paketen, alle gleich: VT86C100A, VT6102, VT6105, EPIC/100, DP83815, 21040, 21143, PCnet-FAST+, 3C509B,
+3C503, WD8013EBT. Den EPIC meldet 86Box jeden gesendeten Rahmen als Fehler, die
+Pakete gehen trotzdem hinaus. Die 3C503 braucht einen freien Speicherbereich: liegt
+dort schon das BIOS eines SCSI-Controllers, meldet der Kernel das und nimmt sie
+nicht. Ungeprüft: 21140, WD8003E, 82574L und Netzkarten auf einem 486 in 86Box.
 
 ## Netzlaufwerke
 
@@ -1518,6 +1539,10 @@ sind die der 6.x; Meldungen, Start und Ende der Oberfläche klingen wie dort.
 |---|---|---|
 | Sound Blaster 1.0 bis 16 | `sb.h` | Klang; Musik über OPL2/OPL3 und MPU-401 (330h) |
 | AdLib | `sb.h` | nur Musik (FM) |
+| ESS ES688, ES1688 (29.12.2026) | `ess.h` | Klang; Musik über OPL |
+| Windows Sound System, AD1848 (29.12.2026) | `wss.h` | Klang; Musik über OPL |
+| Pro Audio Spectrum 16, 16D, Plus (29.12.2026) | `pas16.h` | Klang; Musik über OPL |
+| Gravis Ultrasound, 3.7, MAX (29.12.2026) | `gus.h` | Klang; Musik nur über eine OPL-Karte daneben |
 | Intel AC'97 (ICH) | `ac97.h` | Klang |
 | Ensoniq AudioPCI ES1370, ES1371, ES1373, CT5880 | `es137x.h` | Klang |
 | HD Audio | `hda.h` | Klang |
@@ -1531,7 +1556,8 @@ sind die der 6.x; Meldungen, Start und Ende der Oberfläche klingen wie dort.
 - **Native API:** `NK_SOUND` und das Objekt `NKO_SOUND` (Klang, FM, MIDI), neutral und wie die
   anderen Nummern noch nicht festgeschrieben. FAPI32: dieselben Aufrufe `Aud...`, `Fm...`,
   `Midi...` wie in der 6.x, dazu `DosBeep` über den Lautsprecher.
-- **Suche:** erst PCI, dann Sound Blaster bei 220h bis 280h. Karten vor dem SB16 haben den
+- **Suche:** erst PCI, dann ESS, Pro Audio, Sound System und Gravis (`isasnd.c`), zuletzt
+  Sound Blaster bei 220h bis 280h. Karten vor dem SB16 haben den
   Interrupt gesteckt: Der DSP löst ihn einmal aus, der Kernel sieht nach, welche Leitung
   kommt. Beim SB16 steht er im Mischer; sitzt dort schon eine PCI-Karte, weicht er aus.
   330h wird nicht probiert, wenn ein SCSI-Controller der Art AHA-154x da ist.
@@ -1589,7 +1615,7 @@ an der MPU-401 (Sound Blaster 16), über ihren Interrupt.
 | SB 2.0, 22050 Hz, 16 Bit (umgerechnet) | 16 bis 18 % | ebenso |
 
 **Grenzen:** keine Wellentabelle der AWE. Musik (`.MID`, `.IMF`) braucht FM oder MPU-401, die PCI-Karten haben hier
-beides nicht. Es fehlen Windows Sound System, ESS, Gravis Ultrasound, VIA AC'97 und
+beides nicht. Es fehlen VIA AC'97 und
 virtio-sound. Nach Esc spielt die Karte bis zu 160 ms weiter.
 
 ## Audio-CDs und Medienwiedergabe
@@ -2180,6 +2206,11 @@ für 48 Bit; 486SP3C dasselbe mit den kurzen; USB-Maus am P3B-F: Zeigen, Klicken
 Doppelklick. Größer als 128 GB kann 86Box keine Platte, NVMe hat es nicht, das Rad
 kam unter Xvfb nicht an. Nicht geprüft: echte Hardware.
 
+IDE auf dem gemeinsamen Kern (29.12.2026): alle Platten-, Schreib- und CD-Prüfungen aus
+`test.sh` in QEMU, dazu in 86Box auf P3B-F (UDMA 2) und 486SP3C zwei Sitzungen, die
+zugleich zwischen zwei Platten kopieren und von der CD lesen: Dateien gleich,
+`fsck.fat` ohne Befund.
+
 DMA für IDE (28.12.2026): `test.sh` prüft die IDE-Platten in QEMU jetzt mit DMA und
 zweimal ohne (`-M isapc`), auch mit defekten Sektoren. Mit einem Kernel, der jeden
 vierzigsten Auftrag nicht startet, und einem, der keinen startet, stimmten in
@@ -2244,6 +2275,8 @@ Klänge der Oberfläche und bedient die Seite „Klang“, auf einem 486 mit 4 M
 ES1371 und CT5880 (P3B-F), Musik über OPL2 und OPL3. Dabei gefunden: Der SB16 war kaum zu
 hören, obwohl `MIXER` 100 % zeigte, und Karten vor dem SB16 spielten bis zu 1,4 % falsch, weil
 sie nur ganze Mikrosekunden zählen; der Mischer rechnet jetzt mit ihrer wirklichen Rate.
+29.12.2026, 86Box P3B-F, ebenso ausgewertet samt drei Sekunden Aufnahme: ES688, ES1688, Sound
+System, Pro Audio Spectrum 16 und Plus, Gravis Ultrasound und MAX, dazu Sound Blaster Pro 2.
 HD Audio las QEMU bytweise falsch. Nur in QEMU geprüft: AC'97, ES1370, HD Audio (86Box hat
 keine HD Audio). Nicht geprüft: echte Hardware, MPU-401 mit angeschlossenem Klangerzeuger.
 Ganze Reihe `test.sh`: 132 Prüfungen, 131 gut. Die eine (Programme, 486 mit 2 MB) zeigte
