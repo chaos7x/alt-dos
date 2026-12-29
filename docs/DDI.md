@@ -492,7 +492,9 @@ Rechenzeit der CPU in µs, 6.9 davor -> danach, Median aus zwei Läufen:
 
 Ellipsen, breite und gepunktete Linien, Text und unverknüpfte Bitmaps
 kosten so viel wie vorher (bis 5 % mehr, Lesen vom Bildschirm bis 11 %).
-@ISA@
+Auf den ISA-Karten am 386DX/40 (GD5426, GD5428, GD5434, W32, W32i) sind
+die Bilder ebenso punktgleich, einzelne Zeiten dort nicht gemessen.
+
 **Geprüft in 86Box**, Punkt für Punkt gegen 6.8 mit den beiden Korrekturen
 unten: neun Szenen aus zufälligen Verknüpfungen, Mustern, Symbolen, Linien,
 gestreckten Bildern und Fenstern mit `CS_SAVEBITS`, jeweils mit Ausschnitt.

@@ -181,9 +181,9 @@ Setup-Disketten (Verlauf in `docs/VERSIONEN.md`): `copy_files` = Diskette 1,
 `copy_extra` = Diskette 2, Disketten 3/4 über `HDDOS3`/`HDDOS4`/`HDMDOS`, Diskette 5
 (seit 12.12.2026) Dateisystem-Module über `HDSYS5`, seit 14.12.2026
 auch `\DOS` über `HDDOS5` (PS/PSTREE/TOP/SYSINFO, CONHOST/NET, CALC, CLOCK, CONTROL, Diskette 3 war voll; seit 15.12.2026 abends auch NET1/REGSRV in `\DOS\SYSTEM`, Platz für TYPELIB im GUI.EXE; seit 16.12.2026 der x87-Emulator `EMU387.SYS`, `docs/OPTIMIERUNG.md` D3; seit 17.12.2026 `PRINTMAN.EXE`, Diskette 4 war voll; seit 22.12.2026 `NOTEPAD.EXE`, Diskette 3 war voll; seit 17.12.2026 abends `FC.EXE`, dafür `EXT.IFS` auf Diskette 1 – SETUP bietet ext ohne Diskettenwechsel an –, und `UEXTCV.EXE` für CONVERT FAT <-> ext2/ext3; seit 17.12.2026 spät die Netzprogramme samt `TCPIP.SYS`, FM, LESS, MSD, PLAY, MIXER – Diskette 1 hatte 1 KB frei, Kern-OS bleibt dort, Entscheidung des Nutzers, `docs/FUNKTIONEN.md`; seit 24.12.2026 `COMMAND4.COM` (`HDMDOS5`), Diskette 3 war voll; seit 23.12.2026 Diskette 6 über `HDDOS6`: PROGMAN, ATSAVER.SCR, CTLSYS, CTLDESK, UGROW, CPLRUN, Klänge u. a., `docs/MEHRSPRACHIG.md`; seit 26.12.2026 Diskette 7 über `HDDOS7`: neues Zubehör der Oberfläche, EXPAND, BZIP2, XZ, kleine Linux-Werkzeuge (`apps/targ.h`), DISKMAN, DEVMGR, CTLMIDI, CTLAWE, MSD, seit 27.12.2026 über `HDSYS7` die Meldungsdateien der OS/2-Schicht und `BOXCODE.BIN`, seit 28.12.2026 randvoll: Neues auf Diskette 6 oder 1, `CMP.EXE` ist deshalb auf 6);
-29.12.2026 für POPUP umverteilt: POPUP und MIXER auf 4, SNTP und UPTIME auf 6, ARP und ROUTE auf 7, WATCH auf 3, PSTREE auf 2, WHOIS und NC auf 1;
+29.12.2026 für POPUP umverteilt: POPUP und MIXER auf 4, SNTP und UPTIME auf 6, ARP und ROUTE auf 7, WATCH, WHOIS und NC auf 1, PSTREE auf 2, ANSI auf 7; **alle sieben Disketten sind voll (zusammen 14 KB frei, 29.12.2026 mittags) – das nächste größere Programm oder ein neuer Treiber braucht Diskette 8**;
 neue Werkzeuge nur auf späteren Disketten bzw. der Platte eintragen
-(`HDDOS`, `HDDEMO`) – Diskette 1 hat noch 25 KB (29.12.2026, dort auch
+(`HDDOS`, `HDDEMO`) – Diskette 1 hat noch 3 KB (29.12.2026, dort auch
 S3V.GDR, CL.GDR, M64.GDR und W32.GDR; Diskette 5 nur 1,5 KB, `WD33C93.SYS` seitdem auf 4), sparsam bleiben. Neue Netzkartentreiber in
 `HDSYS4` (Diskette 4, `\DOS\SYSTEM`); SETUP erkennt sie über
 `HW.LST` (PCI-Kennungen bzw. ISA probeweise, Dateien späterer Disketten
@@ -960,6 +960,7 @@ ELF und Subsystem-Formate seit 17.12.2026 ebenda. Offen bzw. vorgemerkt:
   ATI `MACH64.SYS` (Mach64 GX bis Rage XL, PCI/AGP; nur 6.7) erledigt
   (24.12.2026, 86Box P3B-F, `docs/TREIBER.md` „ATI“; kein True Color,
   die BIOS melden nur 24 Bit je Punkt; Diskette 5);
+  seit 29.12.2026 verknüpft die Karte auch (`DDIC_ROP`, `DDIL_COPY`, Wunsch des Nutzers: wo die Hardware es hergibt, wird es genutzt; vorläufig bis 6.10, `docs/DDI.md`);
   mit `DDI_LIST` (1.3, 24.12.2026, alle Grafiktreiber) ist die Karte maßgeblich statt des Schattenbilds, wer in den
   Schatten zeichnet, ruft `cpu_on`/`cpu_off` (`docs/GUI-NATIV.md` „Die
   Karte zeichnet selbst“);
