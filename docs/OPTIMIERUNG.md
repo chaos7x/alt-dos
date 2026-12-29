@@ -428,7 +428,8 @@ wurde zuerst, was die CPU noch zeichnet, obwohl die Karte maßgeblich ist
 (`docs/GUI-NATIV.md` „Die Karte zeichnet selbst“): in Word 6 je Bild 0–7 %
 der Zeit, in gewöhnlichen Excel-Tabellen 0–1 %. Nur deckende 8×8-Muster
 fielen auf. Blockmodus, weitere Rasteroperationen und Linien auf der Karte
-lohnen nach diesen Zahlen nicht.
+lohnen nach diesen Zahlen nicht. (Schräge Linien zeichnet die Karte seit 6.9
+trotzdem, Wunsch des Nutzers: `docs/DDI.md` „Schräge Linien“.)
 
 `pat_card` schickt eine Kachel (bis 32×8 Punkte) wie ein Bitmap und lässt
 die Karte sie verdoppeln, erst nach rechts, dann nach unten. Das geht mit

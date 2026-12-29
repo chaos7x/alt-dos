@@ -4,6 +4,7 @@ extern BYTE acq_on, acq_buf[];
 extern WORD acq_n;
 extern void acq_send(void);             /* gdi.c                          */
 extern void acq_fill(short x, short y, short w, short h, DWORD c, BYTE rop);
+extern void acq_line(const struct ddi_lline FAR *l);
 extern BYTE *acq_bits(short x, short y, short w, short h, WORD st);
 extern BYTE acq_o;
 extern void acq_open(short x0, short y0, short x1, short y1, const RECT FAR *c, DWORD fg);

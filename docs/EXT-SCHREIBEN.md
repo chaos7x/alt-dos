@@ -197,13 +197,34 @@ Laufwerk und `e2fsck -fn` sauber. AUTOCHECK: ext2 mitten im Schreiben
 hart beendet („not clean“), beim nächsten Start prüft AUTOCHECK, danach
 `clean`, Schreiben geht.
 
-Nachtrag 29.12.2026 (gemeinsame Quelle mit der 7.x, dort als Teil von CHKDSK und AUTOCHK;
-`docs/KERNEL7-START.md` „HPFS, ext und exFAT“): UEXT prüft jetzt auch Löschzeit bei benutzten
-Inodes, unzulässige `i_flags`, unbenutzte Felder, `i_extra_isize`, Größen über der Grenze der
-Blockzeiger, Gerätedateien mit Inhalt, fehlende Blöcke in Verzeichnissen und die Bits hinter dem
-Ende der Bitmaps. Ein kaputtes Journal entfernt `/F`, das Laufwerk ist danach ext2. Zufällige
-Schäden prüft `kernel7/chkfstest.py` gegen `e2fsck`. 16-Bit-Fassung in QEMU: Schäden dieser Art
-gefunden und behoben, `e2fsck -fn` danach sauber.
+### Nachtrag 29.12.2026 (6.9): UEXT findet und behebt mehr
+
+Übernommen aus der 7.x, die `apps/task_uext.c` als gemeinsame Quelle für
+CHKDSK und AUTOCHK benutzt (daher die Stellen mit `#ifndef FAPI32`). Neu
+geprüft und mit `/F` behoben:
+
+- Inodes: Löschzeit bei benutzten Inodes, `i_flags`, die nur ext4 kennt
+  oder die nur bei Verzeichnissen gelten, falsches `i_extra_isize`, Werte in
+  unbenutzten Feldern, Größen über der Grenze der Blockzeiger, Gerätedateien
+  mit Inhalt;
+- fehlende Blöcke in Verzeichnissen (bis zum Ende des einfach indirekten
+  Bereichs, wie `e2fsck` durch einen leeren Block ersetzt; was darin stand,
+  kommt nach `lost+found`, leere Dateien ausgenommen);
+- die Bits hinter dem Ende der Bitmaps;
+- ein kaputtes Journal: `/F` entfernt es, das Laufwerk ist danach ext2 und
+  wieder beschreibbar.
+
+Grenze: Ist das Journal kaputt **und** zugleich als „nicht leer“ markiert,
+gibt UEXT auf (ERRORLEVEL 3, „mit Linux e2fsck prüfen“), das Laufwerk bleibt
+nur lesend.
+
+Geprüft in QEMU (IDE) und 86Box (386DX/40 `asus386`, 4 MB, AHA-154xC) mit
+22 Laufwerken an einer Platte: 17 gezielte Fälle und 5 zufällige Schäden, je
+CHKDSK, `/F`, noch einmal CHKDSK, eine Datei schreiben, danach
+`e2fsck -fn`; auf beiden dasselbe Ergebnis, alles sauber bis auf den Fall
+unter „Grenze“. In QEMU dazu 66 weitere zufällige Schäden (63 heil oder
+behoben und für `e2fsck` sauber, 3 mit ERRORLEVEL 3 aufgegeben) und
+AUTOCHECK beim Start.
 
 ## Stand Stufe 3 (12.12.2026)
 

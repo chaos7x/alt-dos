@@ -30,6 +30,7 @@
 #ifndef MGA_H
 #define MGA_H
 #include "hw.h"
+#include "line.h"
 
 #define MGA_REGS    0x4000              /* Groesse des Registerfensters   */
 #define MGA_ROOM    16                  /* reicht fuer jeden Auftrag      */
@@ -41,6 +42,8 @@
 #define MG_FCOL     0x1C24
 #define MG_SGN      0x1C58
 #define MG_AR0      0x1C60
+#define MG_AR1      0x1C64
+#define MG_AR2      0x1C68
 #define MG_AR3      0x1C6C
 #define MG_AR5      0x1C74
 #define MG_CXBNDRY  0x1C80
@@ -50,12 +53,14 @@
 #define MG_YDSTORG  0x1C94
 #define MG_YTOP     0x1C98
 #define MG_YBOT     0x1C9C
+#define MG_XDST     0x1CB0
 #define MG_GO       0x0100              /* + dies: Auftrag starten        */
 #define MG_FIFO     0x1E10
 #define MG_STATUS   0x1E14
 #define MG_OPMODE   0x1E54
 
 /* DWGCTL */
+#define MG_LINE     0x00000002UL        /* mit letztem Punkt              */
 #define MG_TRAP     0x00000004UL
 #define MG_BITBLT   0x00000008UL
 #define MG_ILOAD    0x00000009UL
@@ -540,6 +545,22 @@ static void mga_invert(struct mga *k, uint16_t x, uint16_t y, uint16_t w,
     mga_ctl(k, MG_TRAP | MG_RSTR | MG_SOLID | MG_ARZERO | MG_SGNZERO | MG_SHFTZERO | MG_NOT);
     hm_wr32(k->regs, MG_FXBNDRY, ((uint32_t)(x + w) << 16) | x);
     hm_wr32(k->regs, MG_YDSTLEN + MG_GO, ((uint32_t)y << 16) | h);
+}
+
+/* schraege Linie ganz im Bild (line.h), auch XOR; 11 Plaetze. Die Karte geht
+   weiter, wenn ihr Zaehler nicht negativ ist - daher e + ai - 1 */
+static void mga_bres(struct mga *k, const struct hw_line HWPTR l, uint32_t c, uint8_t xor)
+{
+    mga_noclip(k);
+    mga_ctl(k, MG_LINE | MG_SOLID | MG_SHFTZERO | MG_BFCOL | (xor ? MG_RSTR | MG_XOR : MG_COPY));
+    hm_wr32(k->regs, MG_FCOL, mga_col(k, c));
+    hm_wr32(k->regs, MG_SGN, (l->fl & LN_YMAJ ? 0UL : 1UL) | (l->fl & LN_LEFT ? 2 : 0) |
+                             (l->fl & LN_UP ? 4 : 0));
+    hm_wr32(k->regs, MG_AR0, l->ai);
+    hm_wr32(k->regs, MG_AR1, (uint32_t)((int32_t)l->e + l->ai - 1));
+    hm_wr32(k->regs, MG_AR2, (uint32_t)((int32_t)l->ai - l->ad));
+    hm_wr32(k->regs, MG_XDST, l->x);
+    hm_wr32(k->regs, MG_YDSTLEN + MG_GO, ((uint32_t)l->y << 16) | (l->n - 1));
 }
 
 static void mga_copy(struct mga *k, uint16_t sx, uint16_t sy, uint16_t dx,

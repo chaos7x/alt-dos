@@ -70,6 +70,12 @@ static void g2_rect(struct g2d *d, uint16_t x, uint16_t y, uint16_t w, uint16_t 
     }
 }
 
+/* die GD54xx hat keine Linien */
+static int g2_line(struct g2d *d, const struct hw_line HWPTR l, uint32_t c, uint8_t xor)
+{
+    (void)d; (void)l; (void)c; (void)xor;
+    return 0;
+}
 static void g2_blit(struct g2d *d, uint16_t sx, uint16_t sy, uint16_t dx, uint16_t dy,
                     uint16_t w, uint16_t h)
 {

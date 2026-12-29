@@ -52,6 +52,14 @@ static void g2_rect(struct g2d *d, uint16_t x, uint16_t y, uint16_t w, uint16_t 
     g2_room(d, 1);
     w32_fill(&d->k.t, x, y, w, h, c, xor ? W32_PATXOR : W32_PATCOPY);
 }
+static int g2_line(struct g2d *d, const struct hw_line HWPTR l, uint32_t c, uint8_t xor)
+{
+    g2_room(d, 1);
+    if (w32_bres(&d->k.t, l, c, xor ? W32_PATXOR : W32_PATCOPY))
+        return 1;
+    d->slots = 1;                       /* nichts gestartet               */
+    return 0;
+}
 static void g2_blit(struct g2d *d, uint16_t sx, uint16_t sy, uint16_t dx, uint16_t dy,
                     uint16_t w, uint16_t h)
 {

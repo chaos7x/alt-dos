@@ -524,7 +524,7 @@ nicht im Cache liegt. Eine offene Datei zu löschen und weiter zu benutzen
 
 ## CHKDSK und AUTOCHK
 
-Ein Prüfkern (`chk/fat.c`, FAT12, FAT16 und FAT32; HPFS und ext unter „HPFS, ext und exFAT“),
+Ein Prüfkern (`chk/fat.c`, FAT12, FAT16 und FAT32; HPFS und ext unter „HPFS, ext, exFAT und NTFS“),
 zwei Hüllen, wie in `docs/KERNEL-7X.md` beschlossen: `CHKDSK.EXE` ist ein FAPI32-Programm,
 `AUTOCHK.EXE` benutzt nur die native API und läuft beim Start vor allem
 anderen.
@@ -2507,7 +2507,7 @@ Verknüpfungen, bis 11.000 Dateien) und vergleicht jede Datei, gelesen mit dem C
 dem Baurechner; danach über 300 zufällig beschädigte ohne Zugriff daneben. `fsread.py ntfs` und
 `ntfs512` machen dasselbe mit XCOPY im laufenden System. 86Box: 486DX/33 mit AHA-1542 und P3B-F mit
 BT-958, alle Kopien bytegleich. Nicht geprüft: Laufwerke, die Windows selbst angelegt hat.
-@REIHE@
+Ganze `test.sh` am Stand mit main bis dc277446: 181 von 181 (QEMU).
 
 ## Nächste Schritte (Vorschlag)
 

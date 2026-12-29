@@ -35,6 +35,7 @@
 #ifndef S3V_H
 #define S3V_H
 #include "hw.h"
+#include "line.h"
 
 #define S3V_BASE    0x01000000UL        /* Registerfenster ab dort in BAR 0 */
 #define S3V_REGS    0x10000UL
@@ -61,6 +62,17 @@
 #define S3_SRCXY    0xA508
 #define S3_DSTXY    0xA50C              /* startet den Auftrag            */
 
+/* Linie: eigener Satz, je Register + 400h */
+#define S3_LDSTBASE 0xA8D8
+#define S3_LSTRIDES 0xA8E4
+#define S3_LPATFG   0xA8F4
+#define S3_LCMD     0xA900
+#define S3_LXEND    0xA96C              /* x des ersten << 16 | letzten Punkts */
+#define S3_LDX      0xA970              /* x je Zeile, 12.20              */
+#define S3_LXSTART  0xA974
+#define S3_LYSTART  0xA978              /* unterste Zeile                 */
+#define S3_LYCNT    0xA97C              /* Bit 31 nach rechts, Zeilen; startet */
+
 /* CMD */
 #define SC_AUTO     0x00000001UL
 #define SC_CLIP     0x00000002UL
@@ -78,6 +90,7 @@
 #define SC_XP       0x02000000UL        /* nach rechts                    */
 #define SC_YP       0x04000000UL        /* nach unten                     */
 #define SC_RECT     0x10000000UL        /* Rechteck, sonst BitBLT         */
+#define SC_LINE     0x18000000UL
 #define SC_ALL      (SC_AUTO | SC_16 | SC_DRAW)
 
 /* Bauarten */
@@ -538,6 +551,62 @@ static void s3v_invert(struct s3v *k, uint16_t x, uint16_t y, uint16_t w,
 {
     s3v_cmd(k, SC_ALL | SC_XP | SC_YP | SC_MONOPAT | SC_NOT);
     s3v_rect(k, x, y, w, h);
+}
+
+/* Schraege Linie ganz im Bild (line.h, nach line_end); 9 Plaetze -> 0 = geht
+   nicht: 32 Bit je Punkt, Rechnen ab Basisadressen, zu lang.
+   Die Karte zeichnet von unten nach oben und rechnet nicht wie andere mit einer
+   Abweichung, sondern mit dem x jeder Zeile als Bruch 12.20; je Zeile gehen die
+   Punkte bis zu diesem x, die naechste schliesst daran an. Punktgleich wird das,
+   wenn die Fehler des Bruchs nie bis zur naechsten Grenze reichen: alle Werte
+   sind Vielfache von 1/ad bzw. 1/ai mit gleichem Rest modulo 2, mit "| 1" liegen
+   sie also mindestens 1/ad neben einer ganzen Zahl. Nach j Zeilen ist der Bruch
+   hoechstens (j + 1) / 2^21 daneben - das ist die Pruefung am Anfang */
+static int s3v_bres(struct s3v *k, const struct hw_line HWPTR l, uint32_t c, uint8_t xor)
+{
+    uint8_t up = l->fl & LN_UP ? 1 : 0, left = l->fl & LN_LEFT ? 1 : 0, ymaj = l->fl & LN_YMAJ;
+    uint16_t rows = ymaj ? l->n : l->m + 1, d = ymaj ? l->ad : l->ai, w = ymaj ? l->m : l->n - 1;
+    uint16_t xe = left ? l->x - w : l->x + w;   /* x des letzten Punkts   */
+    uint16_t z, i, x0 = up ? l->x : xe, x1 = up ? xe : l->x;
+    uint32_t t, xs, dx;
+    if (k->deep == 1 || k->lines || rows > 2047 || hw_mul16(rows + 1, d) >> 21)
+        return 0;
+    if (ymaj) {
+        z = up ? (uint16_t)(l->e + (int16_t)(l->ad - 1)) : l->r;
+        i = up ? 0 : l->m;              /* ganze Schritte bei der untersten */
+        dx = l->ai == l->ad ? 0x100000UL : (line_frac(l->ai, d) + 0x800) >> 12;
+    } else {                            /* letzter Punkt dieser Zeile     */
+        t = (uint16_t)-l->e;
+        if (!up && l->m)
+            t += hw_mul16(l->m - 1, l->ad);
+        t = hw_div16(t, d);
+        z = (uint16_t)(t >> 16);
+        i = (uint16_t)t + !up;
+        t = hw_div16(l->ad, d);
+        dx = ((uint32_t)(uint16_t)t << 20) + ((line_frac((uint16_t)(t >> 16), d) + 0x800) >> 12);
+    }
+    t = (line_frac(z | 1, d) + 0x800) >> 12;
+    xs = left ? ((uint32_t)(uint16_t)(l->x + 1 - i) << 20) - t : ((uint32_t)(uint16_t)(l->x + i) << 20) + t;
+    if (left == up)
+        dx = 0UL - dx;
+    if (rows == 1)
+        dx = 0;
+    else if (rows == 2)                 /* kann ueber 12 Bit gehen        */
+        dx = ((uint32_t)x1 << 20) - (xs & 0xFFF00000UL);
+    s3v_put(k, S3_LDSTBASE, 0);
+    s3v_put(k, S3_LSTRIDES, (uint32_t)k->pitch << 16 | k->pitch);
+    if (k->deep == 2)
+        c = (uint8_t)c | (uint16_t)c << 8;
+    s3v_put(k, S3_LPATFG, c & 0xFFFFUL);
+    s3v_put(k, S3_LCMD, SC_AUTO | SC_DRAW | (k->deep ? 0 : SC_16) | SC_MONOPAT | SC_LINE |
+                        (xor ? SC_XOR : SC_PAT));
+    k->cmd = 0;
+    s3v_put(k, S3_LXEND, (uint32_t)x0 << 16 | x1);
+    s3v_put(k, S3_LDX, dx);
+    s3v_put(k, S3_LXSTART, xs);
+    s3v_put(k, S3_LYSTART, up ? l->y : l->y + rows - 1);
+    s3v_put(k, S3_LYCNT, (left == up ? 0UL : 0x80000000UL) | rows);
+    return 1;
 }
 
 /* Eine Zeile oder ein Stueck davon ueber die Basisadressen: n Punkte der

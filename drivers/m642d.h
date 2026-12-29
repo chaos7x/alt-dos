@@ -56,6 +56,15 @@ static void g2_rect(struct g2d *d, uint16_t x, uint16_t y, uint16_t w, uint16_t 
     m64_rect(&d->k.m, x, y, w, h, c);
 }
 
+static int g2_line(struct g2d *d, const struct hw_line HWPTR l, uint32_t c, uint8_t xor)
+{
+    d->k.rb = 1;
+    g2_room(d, 11);
+    m64_op(&d->k.m, M64_S_FILL, xor ? M64_M_XOR : M64_M_COPY, 0);
+    m64_bres(&d->k.m, l, c);
+    return 1;
+}
+
 static void m2_blt(struct g2d *d, uint16_t sx, uint16_t sy, uint16_t dx, uint16_t dy,
                    uint16_t w, uint16_t h)
 {

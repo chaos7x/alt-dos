@@ -20,6 +20,7 @@
 
 struct m2d {
     struct mga k;
+    struct hw_line ln;
     uint16_t slots;                     /* sicher freie Plaetze: Zustand
                                            nur lesen, wenn sie weg sind   */
     uint8_t st;                         /* mga_state ist gelaufen         */
@@ -91,6 +92,19 @@ static int m2_in(struct m2d *d, uint16_t x, uint16_t y, uint16_t w, uint16_t h)
     return w && h && x < d->k.w && y < d->k.h && w <= d->k.w - x && h <= d->k.h - y;
 }
 
+/* Angaben von f nach d->ln -> 1 = Linie ganz im Bild */
+static int m2_lchk(struct m2d *d, const struct ddi_lline HWPTR f)
+{
+    d->ln.x = f->x;
+    d->ln.y = f->y;
+    d->ln.n = f->n;
+    d->ln.e = f->e;
+    d->ln.ai = f->ai;
+    d->ln.ad = f->ad;
+    d->ln.fl = f->fl;
+    return line_in(&d->ln, d->k.w, d->k.h);
+}
+
 /* DDI_LIST: Flaechen und Bitmaps am Stueck. Die Bitmaps gehen durch das
    Datenfenster, einfarbige als Bits - die Farben setzt die Karte ein */
 static uint8_t m2_list(struct m2d *d, const uint8_t HWPTR u, uint16_t n)
@@ -108,6 +122,15 @@ static uint8_t m2_list(struct m2d *d, const uint8_t HWPTR u, uint16_t n)
             else
                 mga_fill(&d->k, f->x, f->y, f->w, f->h, f->c);
             o += sizeof(struct ddi_lfill);
+            continue;
+        }
+        if (u[o] == DDIL_LINE && n - o >= sizeof(struct ddi_lline)) {
+            const struct ddi_lline HWPTR f = (const struct ddi_lline HWPTR)(u + o);
+            if (!m2_lchk(d, f))
+                return M2_CMD;
+            m2_room(d, 11);
+            mga_bres(&d->k, &d->ln, f->c, f->fl & 1);
+            o += sizeof(struct ddi_lline);
             continue;
         }
         if (u[o] == DDIL_MONO && n - o >= sizeof(struct ddi_lmono)) {

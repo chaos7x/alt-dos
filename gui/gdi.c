@@ -4602,15 +4602,21 @@ void fl_vga(BYTE FAR *p, WORD n, short e, WORD mask);
 static int fline(struct dcs FAR *d, short ax, short ay, short x1, short y1, PIX c, BYTE rop)
 {
     short k, dx, dy, sx, sy, x0, y0, n, mx, my, ai, ad, dm, e0, e;
-    BYTE dir, xh, px;
+    BYTE dir, xh, px, card;
     if (ax <= -FL_MAX || ay <= -FL_MAX || x1 <= -FL_MAX || y1 <= -FL_MAX ||
         ax >= FL_MAX || ay >= FL_MAX || x1 >= FL_MAX || y1 >= FL_MAX)
         return 0;
     tgt(d);
-    if (ACQ)                            /* Punkte einzeln an die Karte    */
-        return 0;
+    card = ACQ;
     dir = (BYTE)(tscr && gdir);
-    if (dir ? rop != 0 : (tnp != 8 || rop > 2))
+    if (card) {                         /* ohne DDIC_LINE Punkte einzeln  */
+        if (!(acc_caps & DDIC_LINE) || rop > 2 || (rop == 2 && tnp < 16))
+            return 0;
+        if (rop == 2) {                 /* umkehren: XOR mit Weiss        */
+            rop = 1;
+            c = tnp == 16 ? 0xFFFFUL : 0xFFFFFFUL;
+        }
+    } else if (dir ? rop != 0 : (tnp != 8 || rop > 2))
         return 0;
     if (dir && c > 15)
         c = i16[(BYTE)c];
@@ -4658,13 +4664,24 @@ static int fline(struct dcs FAR *d, short ax, short ay, short x1, short y1, PIX 
         }
         if (xh) { x0 = ax + (sx > 0 ? (short)s : -(short)s); y0 = ay + (sy > 0 ? mx : -mx); }
         else { y0 = ay + (sy > 0 ? (short)s : -(short)s); x0 = ax + (sx > 0 ? mx : -mx); }
-        if (dir) {
+        if (dir || card) {
             t = e + (long)(n - 1) * ai; /* letzter Punkt: fuer dbeg      */
             my = t > 0 ? (short)((t - 1) / ad + 1) : 0;
             if (xh) { mx = x0 + (sx > 0 ? n - 1 : 1 - n); my = y0 + (sy > 0 ? my : -my); }
             else { mx = x0 + (sx > 0 ? my : -my); my = y0 + (sy > 0 ? n - 1 : 1 - n); }
             r.left = x0 < mx ? x0 : mx; r.right = (x0 < mx ? mx : x0) + 1;
             r.top = y0 < my ? y0 : my; r.bottom = (y0 < my ? my : y0) + 1;
+            if (card) {                 /* die Karte zeichnet sie         */
+                static struct ddi_lline __far ln;
+                card_on(r.left, r.top, r.right, r.bottom);
+                ln.fl = (BYTE)(rop | (xh ? 0 : DDLF_YMAJ) | (sx < 0 ? DDLF_LEFT : 0) |
+                               (sy < 0 ? DDLF_UP : 0));
+                ln.x = x0; ln.y = y0; ln.n = n;
+                ln.e = e; ln.ai = ai; ln.ad = ad;
+                ln.c = c;
+                acq_line(&ln);
+                continue;
+            }
             dbeg(r.left, r.top, r.right, r.bottom);
             mode3((BYTE)c);
             fl_a[0] = !xh; fl_a[1] = sx < 0; fl_a[2] = sy > 0 ? 80 : (WORD)-80;

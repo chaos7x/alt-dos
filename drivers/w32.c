@@ -277,7 +277,7 @@ static void ioctl(struct drv_ioc __far *q)
         iob[i] = u[i];
     switch (q->fn) {
     case DDI_INFO:                      /* Zeiger nur 256 Farben, ab W32i */
-        ddi_info_put(q, 0x3200, rev, DDIC_FILL | DDIC_COPY | DDIC_ROWS | DDIC_LIST |
+        ddi_info_put(q, 0x3200, rev, DDIC_FILL | DDIC_COPY | DDIC_ROWS | DDIC_LIST | DDIC_LINE |
 #ifdef CPU386
                      DDIC_MAP |
 #endif
