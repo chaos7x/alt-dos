@@ -344,7 +344,8 @@ Prozess. Rahmen:
   seit der Entscheidung des Nutzers vom 28.12.2026 schon in die **6.9**, zuerst
   für Matrox. Umgesetzt und gemessen: `docs/DDI.md` „Zweiteilige
   Grafiktreiber“. Zweck ist eine gemeinsame Treiberschnittstelle mit der 7.x.
-  Nächste Karten (S3, Cirrus …) sind offen. Endgültig festgelegt wird die
+  S3, Cirrus, ATI Mach64 und Tseng W32 folgten am 29.12.2026 (Entscheidung
+  des Nutzers). Endgültig festgelegt wird die
   Schnittstelle in der **6.10** (Nutzer, 29.12.2026), ohne die Trennung von
   GUI und Win16: darüber entscheidet erst der Versuch 6.99. Vor der 6.10
   build.sh anpassen, es nimmt in `VERSION` nur einstellige Nebenversionen.

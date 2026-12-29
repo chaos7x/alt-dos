@@ -261,6 +261,10 @@ festgeschrieben**: was 6.x und 7.x am Ende gemeinsam bekommen, wird mit den
 übrigen Grafikfragen entschieden; endgültig festgelegt wird es in der 6.10
 (Nutzer, 29.12.2026).
 
+Seit 29.12.2026 auch S3, Cirrus, ATI Mach64 und Tseng W32 (Entscheidung des
+Nutzers: „Alle, auch ATI und Tseng“); die Punkte hier nennen Matrox als
+Beispiel, Unterschiede stehen unter „Die übrigen Karten“.
+
 - **Ring 0** (`MGA.SYS`): Karte finden, Register und Speicher einblenden,
   Modi, Bildwiederholrate. Er kann weiter alles allein, wie bis 6.8.
 - **Ring 3** (`MGA.GDR`, `\DOS\SYSTEM`, Quelle `gdr/mga.c`, Schnittstelle
@@ -319,6 +323,61 @@ Dabei berichtigt: nach `DEVLOAD /U MGA` blieb das Bild der Oberfläche schwarz
 (auch schon in 6.8), jetzt zeichnet die CPU weiter. Und viele Flächen über das
 ganze Bild hintereinander überschritten die Frist von 200 ms, danach zeichnete
 die Karte gar nicht mehr; die Frist ist jetzt 1 s.
+
+#### Die übrigen Karten (29.12.2026)
+
+| Treiber (Ring 0) | Modul (Ring 3) | Kern | Schicht | Fenster des Moduls |
+|---|---|---|---|---|
+| `S3VIRGE.SYS` | `S3V.GDR` | `chip/s3v.h` | `drivers/s3v2d.h` | Register 12 KB, Bilddaten 4 KB |
+| `CIRRUS.SYS` | `CL.GDR` | `chip/cl.h` | `drivers/cl2d.h` | B8000h, A0000h |
+| `MACH64.SYS` | `M64.GDR` | `chip/m64.h` | `drivers/m642d.h` | Registerseite 4 KB |
+| `W32.SYS` | `W32.GDR` | `chip/w32.h` | `drivers/w322d.h` | BF000h, B8000h |
+
+- **Gemeinsam für alle vier**: `drivers/gfx2d.h` prüft die Aufträge, wartet und
+  zerlegt `DDI_LIST`; `gdr/gdrmain.h` ist der Rumpf der Module. Eine neue
+  Karte liefert nur ihren Kern und die neun Funktionen, die oben in
+  `gfx2d.h` stehen, und eine Hülle in Ring 0. (Matrox hat dafür das ältere
+  `mga2d.h`.)
+- **Der Mauszeiger bleibt im Treiber** (`ddi_map.curs_ok` = 2): seine Register
+  liegen bei S3, Cirrus und Tseng hinter Indexports, die auch der Kernel
+  benutzt. Die Oberfläche schickt `DDI_CURSOR` und `DDI_CURPOS` dann weiter an
+  `DISPLAY$`; `curs` ist das zweite Fenster des Moduls.
+- **Cirrus**: in Ring 3 gibt es keine Ports. Ab dem GD5429 zeigt die Karte die
+  Register ihrer 2D-Einheit bei B8000h (SR17h Bit 2), das schaltet der Treiber
+  bei `DDI_MAP` ein und beim Sitzungswechsel aus. GD5426 und GD5428 können es
+  nicht, dort zeichnet weiter der Treiber.
+- **Tseng**: ebenso bei B8000h (CRTC 36h Bit 3); bisher schaltete jeder Auftrag
+  das Fenster ein und aus, jetzt bleibt es an, solange die Oberfläche vorn ist.
+- **Buszugriffe**: bei S3 und ATI schaltet der Treiber sie wie bei Matrox ab;
+  Cirrus und Tseng haben keine.
+- Auf den Setup-Disketten liegen die vier Module auf Diskette 1 (`SYSFILES`),
+  die Treiber dazu auf 5.
+
+Rechenzeit je Vorgang in µs, bis 6.8 und 6.9 in Ring 3 (86Box P3B-F,
+Pentium II 233, 800×600, 16 Bit, Median aus drei Läufen):
+
+| Vorgang | Trio3D/2X | GD5446 | Rage Pro | W32p |
+|---|---|---|---|---|
+| Fläche 8×8 | 13,5 → 13,2 | 14,9 → 14,3 | 12,2 → 12,9 | 12,2 → 13,9 |
+| Kopie 40×16 auf dem Bildschirm | 32,8 → 23,6 | 34,7 → 26,2 | 37,2 → 27,6 | 32,8 → 24,3 |
+| Fenster rollen, eine neue Zeile | 392 → 390 | 364 → 338 | 382 → 350 | 649 → 500 |
+| Textzeile, 60 Zeichen | 313 → 298 | 316 → 304 | 328 → 318 | 612 → 472 |
+| Fenster neu zeichnen, 30 Zeilen | 9.310 → 8.858 | 9.405 → 9.033 | 9.744 → 9.433 | 18.119 → 13.951 |
+| schräge Linie | 1.912 → 1.834 | 2.287 → 2.130 | 1.570 → 1.750 | 1.565 → 2.014 |
+
+Bei Tseng rechnet `w32_bits` die Textbits jetzt je Zeile im eigenen Segment um
+und schickt Doppelworte statt Byte; der erste Entwurf mit einzelnen Byte war in
+Ring 3 um 21 % langsamer als 6.8 (jeder Zugriff lud ein Segment). Speicher
+mehr als 6.8: 16 bis 20 KB, davon 4 bis 8 KB im Treiber. Die Wartezeit auf
+die Karte ist bei S3 in 86Box nicht vergleichbar: der Emulator hält die
+CPU an, wenn CMD_SET bei voller Warteschlange geschrieben wird, und der alte
+Treiber schrieb es bei jeder Fläche, der neue nur bei Änderung.
+
+Geprüft in 86Box, jeweils elf Zufallsbilder punktgleich mit 6.8 (Karten in
+`docs/TREIBER.md`), je eine Karte aller fünf Familien auch mit gestrecktem
+Video (Matrox siehe oben), 15 Sitzungswechseln mitten im Zeichnen und
+`DEVLOAD /U` aus einer Textsitzung, danach zeichnet die CPU weiter. Nicht
+geprüft: echte Karten, True Color bei Tseng (kein BIOS in 86Box bietet es an).
 
 ### Drucker – Druck-DDI 1.0, umgesetzt (17.12.2026)
 

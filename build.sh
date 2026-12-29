@@ -879,7 +879,7 @@ for f in pcl ps dotmatrx; do
 done
 # Grafikmodule (Ring-3-Teil der Grafiktreiber, include/gdr.h, 6.9): gebaut
 # wie die Druckmodule, aber 386-Code - die Karten dazu brauchen einen 386
-for f in mga; do
+for f in mga s3v cl m64 w32; do
     wcc -q -mc -zc -zu -zdp -3 -DCPU386 -s -zl -zls -zp1 -d0 -ox -wx -we -wcd=202 -fo=$B/gdr_$f.o gdr/$f.c
     wlink option quiet format os2 dll name $B/$f.gdr option stub=$B/nestub.exe option nodefaultlibs \
           option map=$B/gdr_$f.map file $B/gdr_$f.o
@@ -1361,7 +1361,9 @@ DOSFILES="$B/CONFIG.TXT CONFIG.TXT  $B/CONFIGEN.TXT CONFIGEN.TXT  LINUX.MAC LINU
   $B/task_print.exe PRINT.EXE  $B/task_at.exe AT.EXE  $B/task_defrag.exe DEFRAG.EXE $B/task_vesa.exe VESA.EXE  $B/task_taskman.exe TASKMAN.EXE  $B/task_firewall.exe FIREWALL.EXE  $B/task_hostname.exe HOSTNAME.EXE
        apps/dosbox.cmd DOSBOX.CMD"
 # \DOS\SYSTEM: was das System nachlaedt (Treiber, IFS, Pruefprogramme, Belegungen)
-SYSFILES="$B/task_newhw.exe NEWHW.EXE  $B/HW.LST HW.LST  $B/CONFIGEN.SYS CONFIGEN.SYS  $B/drv_aha154x.sys AHA154X.SYS  $B/drv_ide.sys IDE.SYS  $B/drv_mouse.sys MOUSE.SYS  $B/drv_ncr5380.sys NCR5380.SYS  $B/drv_ncr8xx.sys NCR8XX.SYS  $B/drv_aic7xxx.sys AIC7XXX.SYS  $B/drv_aic6360.sys AIC6360.SYS  $B/drv_am53c974.sys AM53C974.SYS  $B/drv_buslogic.sys BUSLOGIC.SYS  $B/drv_qlogic.sys QLOGIC.SYS  $B/drv_aha1740.sys AHA1740.SYS  $B/drv_ahci.sys AHCI.SYS  $B/drv_sb16.sys SB16.SYS  $B/drv_ess.sys ESS.SYS  $B/drv_gus.sys GUS.SYS  $B/drv_rtl8139.sys RTL8139.SYS  $B/drv_pcnet.sys PCNET.SYS  $B/drv_e1000.sys E1000.SYS  $B/net_ne2000.sys NE2000.SYS  $B/drv_vcom.sys VCOM.SYS  $B/drv_vsb.sys VSB.SYS  $B/drv_vems.sys VEMS.SYS  $B/drv_vega.sys VEGA.SYS  $B/drv_vcga.sys VCGA.SYS  $B/drv_vmouse.sys VMOUSE.SYS  $B/drv_vioblk.sys VIOBLK.SYS  $B/drv_vioscsi.sys VIOSCSI.SYS  $B/drv_vionet.sys VIONET.SYS  FIREWALL.INI FIREWALL.INI  HOSTS HOSTS
+# *.GDR (Ring-3-Teil der Grafiktreiber, 6.9) hier, die Treiber dazu sind auf
+# Diskette 5; MGA.GDR auf 4
+SYSFILES="$B/s3v.gdr S3V.GDR  $B/cl.gdr CL.GDR  $B/m64.gdr M64.GDR  $B/w32.gdr W32.GDR  $B/task_newhw.exe NEWHW.EXE  $B/HW.LST HW.LST  $B/CONFIGEN.SYS CONFIGEN.SYS  $B/drv_aha154x.sys AHA154X.SYS  $B/drv_ide.sys IDE.SYS  $B/drv_mouse.sys MOUSE.SYS  $B/drv_ncr5380.sys NCR5380.SYS  $B/drv_ncr8xx.sys NCR8XX.SYS  $B/drv_aic7xxx.sys AIC7XXX.SYS  $B/drv_aic6360.sys AIC6360.SYS  $B/drv_am53c974.sys AM53C974.SYS  $B/drv_buslogic.sys BUSLOGIC.SYS  $B/drv_qlogic.sys QLOGIC.SYS  $B/drv_aha1740.sys AHA1740.SYS  $B/drv_ahci.sys AHCI.SYS  $B/drv_sb16.sys SB16.SYS  $B/drv_ess.sys ESS.SYS  $B/drv_gus.sys GUS.SYS  $B/drv_rtl8139.sys RTL8139.SYS  $B/drv_pcnet.sys PCNET.SYS  $B/drv_e1000.sys E1000.SYS  $B/net_ne2000.sys NE2000.SYS  $B/drv_vcom.sys VCOM.SYS  $B/drv_vsb.sys VSB.SYS  $B/drv_vems.sys VEMS.SYS  $B/drv_vega.sys VEGA.SYS  $B/drv_vcga.sys VCGA.SYS  $B/drv_vmouse.sys VMOUSE.SYS  $B/drv_vioblk.sys VIOBLK.SYS  $B/drv_vioscsi.sys VIOSCSI.SYS  $B/drv_vionet.sys VIONET.SYS  FIREWALL.INI FIREWALL.INI  HOSTS HOSTS
        $B/ifs_iso9660.ifs ISO9660.IFS  $B/task_ufat.exe UFAT.EXE  $B/task_ufat32.exe UFAT32.EXE
        $B/ifs_hpfs.ifs HPFS.IFS  $B/task_uhpfs.exe UHPFS.EXE  $B/hpfsboot.bin HPFSBOOT.BIN  $B/task_uext.exe UEXT.EXE  $B/extboot.bin EXTBOOT.BIN  $B/ifs_ext.ifs EXT.IFS
        $B/US.KBL US.KBL  $B/GB.KBL GB.KBL  $B/FR.KBL FR.KBL  $B/SP.KBL SP.KBL  $B/IT.KBL IT.KBL

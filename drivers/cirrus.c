@@ -11,6 +11,12 @@
  * Auftraegen (MGA_* in include/fapi_abi.h) zum Fuellen von Rechtecken,
  * Kopieren auf dem Bildschirm und fuer den Mauszeiger.
  *
+ * Seit 6.9 zweiteilig (docs/DDI.md "Zweiteilige Grafiktreiber"): ab dem
+ * GD5429 zeichnet das Modul CL.GDR in Ring 3 (DDI_MAP) ueber die Register im
+ * Speicher bei B8000h, die SR17h Bit 2 zeigt. Beide zeichnen ueber
+ * drivers/cl2d.h und den Kartenkern chip/cl.h, den auch die 7.x benutzt; der
+ * Mauszeiger bleibt hier.
+ *
  * Register nach der 86Box-Nachbildung (vid_cl54xx.c, nur gelesen) und
  * VGADOC; eigene Umsetzung, alles ueber die Grafikregister (3CEh):
  *   GR20h/21h Breite - 1 (Byte), GR22h/23h Zeilen - 1, GR24h/25h und
@@ -45,18 +51,16 @@
  */
 #include "drvlib.h"
 #include "../include/fapi_abi.h"
+#define DDI_ROWS_OWN                    /* eigene Fassung in gfx2d.h     */
 #include "gfxddi.h"
 #include "drvinfo.h"
-
-unsigned long mul16(unsigned a, unsigned b);
-#pragma aux mul16 = "mul dx" __parm [__ax] [__dx] __value [__dx __ax] \
-    __modify __exact [__ax __dx];
+#include "cl2d.h"
 
 static unsigned mw;                     /* 16 KB bei A0000h               */
+static unsigned mm;                     /* Register bei B8000h (ab GD5429) */
 static unsigned id;                     /* CR27h & FCh                    */
-static unsigned scr_w, scr_h, pitch, bpb;       /* Byte je Punkt          */
-static unsigned maxw, maxh;             /* Grenzen des BLT (Byte, Zeilen) */
-static unsigned char pwbits;            /* GR30h Bit 4/5                  */
+static struct g2d g;                    /* Karte und 2D-Einheit           */
+static unsigned char ring3;             /* das Modul zeichnet (DDI_MAP)   */
 static unsigned long vtop;              /* Ende des Bildspeichers (Byte)  */
 static unsigned char ready;
 static char line[100];
@@ -72,10 +76,6 @@ static unsigned char c_have, c_ok, owner, front;
 #define PAT_OFF  0x0000
 #define CUR_OFF  0x3F00
 
-#define ID_5426 0x90
-#define ID_5428 0x98
-#define ID_5429 0x9C
-#define ID_5430 0xA0
 #define ID_5434 0xA8
 #define ID_5436 0xAC
 
@@ -99,18 +99,6 @@ static void sr_wr(unsigned i, unsigned v)
     outp(0x3C4, (unsigned char)i);
     outp(0x3C5, (unsigned char)v);
 }
-static void gr_w16(unsigned i, unsigned v)
-{
-    gr_wr(i, v & 0xFF);
-    gr_wr(i + 1, v >> 8);
-}
-static void gr_w24(unsigned i, unsigned long v)
-{
-    gr_wr(i, (unsigned)v & 0xFF);
-    gr_wr(i + 1, (unsigned)v >> 8);
-    gr_wr(i + 2, (unsigned)(v >> 16));
-}
-
 /* ---- Zustand sichern ---------------------------------------------------- */
 static unsigned char ogi, osi, og0, og1;
 
@@ -141,22 +129,39 @@ static void leave(void)
     outp(0x3CE, ogi);
 }
 
+static int g2_late(struct g2d *d, uint16_t n)   /* Frist 1 s wie MGA.SYS  */
+{
+    static unsigned t0;
+    (void)d;
+    if (!n)
+        t0 = ticks();
+    return (unsigned)(ticks() - t0) > 100;
+}
 /* Einheit frei? -> 0, 1 = haengt (dann zurueckgesetzt) */
 static int idle(void)
 {
-    unsigned n, t0;
-    for (n = 0; n < 4000; n++)
-        if (!(gr_rd(0x31) & 0x09))
-            return 0;
-    t0 = ticks();
-    while (gr_rd(0x31) & 0x09)
-        if ((unsigned)(ticks() - t0) > 20) {
-            gr_wr(0x31, 0x04);
-            gr_wr(0x31, 0x00);
-            ready = 0;
-            return 1;
-        }
-    return 0;
+    if (!g2_idle(&g))
+        return 0;
+    ready = 0;
+    return 1;
+}
+/* das Modul laeuft nicht mehr: was es angefangen hat, zu Ende bringen, die
+   Register bei B8000h wieder ausblenden (dort liegt der Textspeicher) */
+static void mm_off(void)
+{
+    unsigned char o, oi;
+    if (!ring3)
+        return;
+    o = inp(0x3C4);
+    oi = inp(0x3CE);
+    if (sr_rd(0x06) != 0x12)
+        sr_wr(0x06, 0x12);
+    g2_idle(&g);                        /* wer weiss, was laeuft          */
+    cl_mmio(&g.k.c, 0);
+    gr_wr(0x00, 0);                     /* Farben des Moduls              */
+    gr_wr(0x01, 0);
+    outp(0x3CE, oi);
+    outp(0x3C4, o);
 }
 
 /* letzte 16 KB in das Fenster bei A0000h, fn ausfuehren, zurueck; mit
@@ -278,25 +283,6 @@ static void cur_show(void)
     leave();
 }
 
-/* ---- BLT ---------------------------------------------------------------- */
-static unsigned char b_rop = 0x0D;      /* Quelle; 59h = XOR              */
-static void blt(unsigned char mode, unsigned long src, unsigned long dst,
-                unsigned bytes, unsigned rows)
-{
-    gr_w16(0x20, bytes - 1);
-    gr_w16(0x22, rows - 1);
-    gr_w16(0x24, pitch);
-    gr_w16(0x26, pitch);
-    gr_w24(0x28, dst);
-    gr_w24(0x2C, src);
-    gr_wr(0x2F, 0);
-    gr_wr(0x30, mode);
-    gr_wr(0x32, b_rop);
-    if (id >= ID_5436)
-        gr_wr(0x33, 0);
-    gr_wr(0x31, 0x02);                  /* los                            */
-}
-
 /* eingebauter Bildspeicher nach SR0Fh (wie Linux cirrusfb): Bit 3/4
    Busbreite 512 KB / 1 MB / 2 MB, Bit 7 (vor GD5436) zweite Bank. Der
    Zeiger liegt fest in den letzten 16 KB des echten Speichers - meldet
@@ -316,19 +302,17 @@ static unsigned long cl_mem(void)
 static unsigned setup(void)
 {
     struct mga_setup *s = (struct mga_setup *)iob;
-    unsigned b = s->bpp == 8 ? 1 : s->bpp == 32 ? 4 : 2;
     unsigned long need, need2;
+    if (front)
+        mm_off();
+    ring3 = 0;
     ready = 0;
     c_ok = 0;
-    if ((s->bpp != 8 && s->bpp != 15 && s->bpp != 16 && s->bpp != 32) ||
-        (s->bpp == 32 && id < ID_5434) ||
-        !s->w || !s->h || s->pitch % b || s->pitch > 8191 ||
-        s->w > s->pitch / b || s->mem_kb < 512 ||
+    g.bad = 0;
+    if (!cl_adopt(&g.k.c, s->w, s->h, s->pitch, (uint8_t)s->bpp) || s->mem_kb < 512 ||
         s->mem_kb > (id >= ID_5434 ? 4096 : 2048) || (s->mem_kb & 15))
         return DRV_ERR_CMD;
-    if (s->w > maxw / b)
-        return DRV_ERR_CMD;             /* Zeile zu breit fuer den BLT    */
-    need = mul16(s->pitch, s->h);
+    need = hw_mul16(s->pitch, s->h);
     vtop = (unsigned long)s->mem_kb << 10;
     if (enter())
         return DRV_ERR_NOTREADY;
@@ -344,11 +328,9 @@ static unsigned setup(void)
         return DRV_ERR_IO;
     }
     leave();
-    scr_w = s->w;
-    scr_h = s->h;
-    pitch = s->pitch;
-    bpb = b;
-    pwbits = b == 1 ? 0x00 : b == 2 ? 0x10 : 0x30;
+    g.k.w = s->w;
+    g.k.h = s->h;
+    g.k.pat = vtop - RES + PAT_OFF;
     owner = (unsigned char)devhlp(DH_GFXFG, 0, 1, 0);
     front = devhlp(DH_GFXFG, 0, 0, 0) == owner && owner;
     c_ok = 1;
@@ -358,235 +340,74 @@ static unsigned setup(void)
     return DRV_OK;
 }
 
-static void color(unsigned lo, unsigned hi, unsigned long c)
+/* DDI_MAP: ab jetzt zeichnet CL.GDR in Ring 3. Ist die Sitzung hinten, stimmt
+   die Antwort bis auf regs = 0; DRV_ERR_CMD: hier geht es nie */
+static unsigned map(void)
 {
-    gr_wr(lo, (unsigned)c & 0xFF);
-    gr_wr(hi, (unsigned)c >> 8);
-    if (id >= 0xA4) {                   /* Byte 2/3 erst ab GD5434        */
-        gr_wr(hi + 2, (unsigned)(c >> 16) & 0xFF);
-        gr_wr(hi + 4, (unsigned)(c >> 24));
-    }
-}
-
-/* Flaeche; das Muster (put_pat) muss schon stehen */
-static unsigned rect(unsigned x, unsigned y, unsigned w, unsigned h, unsigned long c)
-{
-    unsigned long d;
-    unsigned n;
-    color(0x01, 0x11, c);
-    d = mul16(y, pitch) + x * bpb;
-    for (; h; h -= n) {
-        n = h > maxh ? maxh : h;
-        blt(0xC0 | pwbits, vtop - RES + PAT_OFF, d, w * bpb, n);
-        if (idle())
-            return DRV_ERR_IO;
-        d += mul16(n, pitch);
-    }
-    return DRV_OK;
-}
-
-static unsigned fill(void)
-{
-    struct mga_fill *f = (struct mga_fill *)iob;
-    unsigned long c = f->c;
-    unsigned rc;
-    if (!f->w || !f->h || f->x >= scr_w || f->y >= scr_h ||
-        f->w > scr_w - f->x || f->h > scr_h - f->y)
+    struct ddi_map *m = (struct ddi_map *)iob;
+    unsigned i, r = DRV_ERR_NOTREADY;
+    if (!ready || !owner || !mm)
         return DRV_ERR_CMD;
-#ifdef CL_TEST
-    c = ~c;                             /* Pruefbau: Flaechen der Einheit sichtbar */
-#endif
-    if (enter())
-        return DRV_ERR_NOTREADY;
-    if (idle()) {
-        leave();
-        return DRV_ERR_IO;
-    }
-    with_win(put_pat);
-    rc = rect(f->x, f->y, f->w, f->h, c);
-    leave();
-    return rc;
-}
-
-/* ---- DDI_LIST ----------------------------------------------------------- */
-/* n Byte in das Datenfenster */
-void dout(const void __far *s, void __far *d, unsigned n);
-#pragma aux dout = "push ds" "mov ds,dx" "shr cx,1" "rep movsw" "adc cx,cx" \
-    "rep movsb" "pop ds" __parm [__dx __si] [__es __di] [__cx] \
-    __modify __exact [__si __di __cx];
-
-static unsigned char dq[4], dn;         /* angefangene 4 Byte             */
-
-/* Zeile aus m Byte ab Bit o; die Karte nimmt immer 4 Byte auf einmal,
-   der Rest wartet in dq auf die naechste Zeile */
-static void mrow(const unsigned char __far *s, unsigned st, unsigned o, unsigned m)
-{
-    unsigned char sh = (unsigned char)(o & 7), v;
-    unsigned i = o >> 3, k;
-    if (!sh && !dn && m >= 4) {
-        k = m & ~3u;
-        dout(s + i, MK_FP(mw, 0), k);
-        i += k;
-        m -= k;
-    }
-    for (; m; m--) {
-        v = s[i++];
-        if (sh) {
-            v <<= sh;
-            if (i < st)
-                v |= s[i] >> (8 - sh);
+    for (i = 0; i < sizeof(struct ddi_map); i++)
+        iob[i] = 0;
+    m->size = sizeof(struct ddi_map);
+    m->dev = 0x5400;
+    m->rev = id;
+    m->regs_max = CL_MMWIN - 1;
+    m->curs_at = g.k.pat;
+    m->curs_ok = 2;                     /* Zeiger bleibt hier             */
+    for (i = 0; i < 6; i++)
+        m->module[i] = "CL.GDR"[i];
+    if (devhlp(DH_GFXFG, 0, 0, 0) == owner && !enter()) {
+        i = idle();
+        if (!i) {
+            with_win(put_pat);
+            cl_mmio(&g.k.c, 1);
         }
-        dq[dn++] = v;
-        if (dn == 4) {
-            dn = 0;
-            dout(dq, MK_FP(mw, 0), 4);
-        }
-    }
-}
-
-/* Flaechen, einfarbige und farbige Bitmaps am Stueck; die Karte beschneidet
-   nicht, das geschieht hier. Kehrt erst zurueck, wenn alles steht. */
-static unsigned list(struct drv_ioc __far *q)
-{
-    const unsigned char __far *u = MK_FP(q->sel, q->off);
-    unsigned n = q->len, o = 0, y, st;
-    unsigned long l;
-    if (enter())
-        return DRV_ERR_NOTREADY;
-    if (idle()) {
         leave();
-        return DRV_ERR_IO;
-    }
-    with_win(put_pat);
-    while (o < n) {
-        if (u[o] == DDIL_FILL && n - o >= sizeof(struct ddi_lfill)) {
-            const struct ddi_lfill __far *f = (const struct ddi_lfill __far *)(u + o);
-            if (!f->w || !f->h || f->x >= scr_w || f->y >= scr_h ||
-                f->w > scr_w - f->x || f->h > scr_h - f->y)
-                break;
-            b_rop = f->fl ? 0x59 : 0x0D;
-            y = rect(f->x, f->y, f->w, f->h, f->c);
-            b_rop = 0x0D;
-            if (y != DRV_OK)
-                break;
-            o += sizeof(struct ddi_lfill);
-        } else if (u[o] == DDIL_MONO && n - o >= sizeof(struct ddi_lmono)) {
-            const struct ddi_lmono __far *m = (const struct ddi_lmono __far *)(u + o);
-            unsigned w;
-            unsigned long bg;
-            o += sizeof(struct ddi_lmono);
-            if (!m->w || !m->h || m->x >= scr_w || m->y >= scr_h ||
-                m->w > scr_w - m->x || m->h > scr_h - m->y ||
-                m->cx0 >= m->cx1 || m->cy0 >= m->cy1 || m->cx0 < m->x || m->cy0 < m->y ||
-                m->cx1 > m->x + m->w || m->cy1 > m->y + m->h || m->h > maxh)
-                break;
-            st = ((m->w + 31) >> 5) << 2;
-            l = mul16(st, m->h);
-            if (l > n - o)
-                break;
-            w = m->cx1 - m->cx0;
-            bg = (m->fl & 1) ? ~m->fg : m->bg;
-            color(0x00, 0x10, bg);
-            color(0x01, 0x11, m->fg);
-            if (m->fl & 1) {            /* GD5426/28 vergleichen die Farbe */
-                gr_w16(0x34, bpb == 1 ? ((unsigned)bg & 0xFF) * 0x101 : (unsigned)bg);
-                gr_w16(0x38, 0);
+        if (!i) {
+            m->regs = devhlp(DH_GFXMAP, 0, mm, 0);
+            m->curs = devhlp(DH_GFXMAP, 0, mw, 1);
+            if (!m->regs || !m->curs) {
+                ring3 = 1;
+                mm_off();
+                ring3 = 0;
+                return DRV_ERR_CMD;
             }
-            blt(((m->fl & 1) ? 0x8C : 0x84) | pwbits, 0,
-                mul16(m->cy0, pitch) + m->cx0 * bpb, w * bpb, m->cy1 - m->cy0);
-            dn = 0;
-            for (y = m->cy0 - m->y; y < m->cy1 - m->y; y++)
-                mrow(u + o + y * st, st, m->cx0 - m->x, (w + 7) >> 3);
-            if (dn)
-                dout(dq, MK_FP(mw, 0), 4);
-            if (idle())
-                break;
-            o += (unsigned)l;
-        } else if (u[o] == DDIL_COLOR && n - o >= sizeof(struct ddi_lcolor)) {
-            const struct ddi_lcolor __far *m = (const struct ddi_lcolor __far *)(u + o);
-            o += sizeof(struct ddi_lcolor);
-            if (!m->w || !m->h || m->x >= scr_w || m->y >= scr_h ||
-                m->w > scr_w - m->x || m->h > scr_h - m->y || m->h > maxh)
-                break;
-            st = (m->w * bpb + 3) & ~3u;
-            l = mul16(st, m->h);
-            if (l > n - o)
-                break;
-            blt(0x04 | pwbits, 0, mul16(m->y, pitch) + m->x * bpb, m->w * bpb, m->h);
-            for (y = 0; y < m->h; y++)
-                dout(u + o + y * st, MK_FP(mw, 0), st);
-            if (idle())
-                break;
-            o += (unsigned)l;
-        } else
-            break;
-    }
-    leave();
-    return o >= n ? DRV_OK : DRV_ERR_CMD;
-}
-
-static unsigned copy(void)
-{
-    struct mga_copy *k = (struct mga_copy *)iob;
-    unsigned w = k->w, h = k->h, sy = k->sy, dy = k->dy, n, m, rc = DRV_OK;
-    unsigned char back;
-    unsigned long s, d;
-    if (!w || !h || k->sx >= scr_w || k->dx >= scr_w || sy >= scr_h || dy >= scr_h ||
-        w > scr_w - k->sx || w > scr_w - k->dx || h > scr_h - sy || h > scr_h - dy)
-        return DRV_ERR_CMD;
-    n = w * bpb;
-    s = mul16(sy, pitch) + k->sx * bpb;
-    d = mul16(dy, pitch) + k->dx * bpb;
-    back = d > s;                       /* Ziel hinter der Quelle: von hinten */
-    if (back) {                         /* letztes Byte der letzten Zeile */
-        s += mul16(h - 1, pitch) + n - 1;
-        d += mul16(h - 1, pitch) + n - 1;
-    }
-    if (enter())
-        return DRV_ERR_NOTREADY;
-    if (idle()) {
-        leave();
-        return DRV_ERR_IO;
-    }
-    for (; h; h -= m) {
-        m = h > maxh ? maxh : h;
-        blt(back | pwbits, s, d, n, m);
-        if (idle()) {
-            rc = DRV_ERR_IO;
-            break;
-        }
-        if (back) {
-            s -= mul16(m, pitch);
-            d -= mul16(m, pitch);
-        } else {
-            s += mul16(m, pitch);
-            d += mul16(m, pitch);
+            r = DRV_OK;
         }
     }
-    leave();
-    return rc;
+    ring3 = 1;
+    return r;
 }
 
 static void ioctl(struct drv_ioc __far *q)
 {
     unsigned char __far *u = MK_FP(q->sel, q->off);
     unsigned n = q->len > sizeof(iob) ? sizeof(iob) : q->len, i;
+    static const unsigned char err[3] = { DRV_OK, DRV_ERR_CMD, DRV_ERR_IO };
 
-    if (q->fn == DDI_LIST) {
-        q->status = !ready || !devhlp(DH_GFXFG, 0, 0, 0) ? DRV_ERR_NOTREADY : list(q);
-        return;
-    }
     for (i = 0; i < n; i++)
         iob[i] = u[i];
     switch (q->fn) {
     case DDI_INFO:                      /* 32 Bit erst ab GD5434         */
         ddi_info_put(q, 0x5400, id, DDIC_FILL | DDIC_COPY | DDIC_ROWS | DDIC_CURSOR |
-                     DDIC_LIST,
+                     DDIC_LIST | (mm ? DDIC_MAP : 0),
                      DDIB_8 | DDIB_15 | DDIB_16 | (id >= ID_5434 ? DDIB_32 : 0),
                      0, "CIRRUS.SYS");
         return;
     case MGA_SETUP:
         q->status = n < sizeof(struct mga_setup) ? DRV_ERR_CMD : setup();
+        return;
+    case DDI_MAP:
+        if (n < sizeof(struct ddi_map)) {
+            q->status = DRV_ERR_CMD;
+            return;
+        }
+        q->status = map();
+        if (q->status != DRV_ERR_CMD)
+            for (i = 0; i < sizeof(struct ddi_map); i++)
+                u[i] = iob[i];
         return;
     case MGA_CURSOR: {
         struct mga_cursor *c = (struct mga_cursor *)iob;
@@ -621,21 +442,29 @@ static void ioctl(struct drv_ioc __far *q)
         q->status = DRV_OK;
         return;
     }
-    case MGA_FILL:
-    case MGA_COPY:
+    case DDI_FILL:
+    case DDI_COPY:
     case DDI_ROWS:
-        if (q->fn != DDI_ROWS && n < (q->fn == MGA_FILL ? sizeof(struct mga_fill) : sizeof(struct mga_copy))) {
+    case DDI_LIST:
+        if (q->fn < DDI_ROWS && n < (q->fn == DDI_FILL ? sizeof(struct ddi_fill) : sizeof(struct ddi_copy))) {
             q->status = DRV_ERR_CMD;
             return;
         }
-        if (!ready || !devhlp(DH_GFXFG, 0, 0, 0)) {
-            q->status = DRV_ERR_NOTREADY;   /* Sitzung hinten, Textmodus */
-            return;
+        if (ring3 || !ready || !devhlp(DH_GFXFG, 0, 0, 0) || enter()) {
+            q->status = DRV_ERR_NOTREADY;   /* nicht zwei Zeichner; Sitzung */
+            return;                     /* hinten, Textmodus              */
         }
-        if (q->fn == DDI_ROWS)
-            ddi_rows_do(q, (struct ddi_copy *)iob, copy);
-        else
-            q->status = q->fn == MGA_FILL ? fill() : copy();
+        if (q->fn == DDI_FILL || q->fn == DDI_LIST)
+            with_win(put_pat);
+        g.slots = 0;
+        i = q->fn == DDI_ROWS ? g2_rows(&g, (struct ddi_rows __far *)u, q->len) :
+            q->fn == DDI_LIST ? g2_list(&g, u, q->len, g.k.c.bsh) :
+            q->fn == DDI_FILL ? g2_fill(&g, (struct ddi_fill __far *)iob) :
+                                g2_copy(&g, (struct ddi_copy __far *)iob);
+        leave();
+        if (i == G2_IO)
+            ready = 0;
+        q->status = err[i];
         return;
     }
     q->status = DRV_ERR_CMD;
@@ -671,19 +500,22 @@ static void init(void)
     id = inp(crt + 1) & 0xFC;
     outp(crt, oc);
     outp(0x3C4, o);
-    if (id != ID_5426 && id != ID_5428 && id != ID_5429 && id < ID_5430) {
+    if (!cl_crid(&g.k.c, (uint8_t)id)) {
         dputs("  CIRRUS.SYS: Cirrus-Karte ohne BitBLT\n");
         return;
     }
-    maxw = id >= ID_5434 ? 8192 : 2048;
-    maxh = id >= ID_5436 ? 2048 : 1024;
     mw = devhlp(DH_PHYSMAP, 0x000A, 0x4000, 0x0000);
     if (!mw) {
         dputs("  CIRRUS.SYS: kein Platz zum Einblenden des Fensters\n");
         return;
     }
-    nm = id == ID_5426 ? "GD5426" : id == ID_5428 ? "GD5428" :
-         id == ID_5429 ? "GD5429" : id == ID_5430 ? "GD5430/40" :
+    g.k.im = MK_FP(mw, 0);
+#ifdef CPU386
+    if (g.k.c.kind != CL_5426)
+        mm = devhlp(DH_PHYSMAP, 0x000B, CL_MMWIN, 0x8000);
+#endif
+    nm = id == 0x90 ? "GD5426" : id == 0x98 ? "GD5428" :
+         id == 0x9C ? "GD5429" : id == 0xA0 ? "GD5430/40" :
          id == 0xA4 || id == ID_5434 ? "GD5434" : id == ID_5436 ? "GD5436" :
          id == 0xB8 ? "GD5446" : id == 0xBC ? "GD5480" : "GD54xx";
     p = scat(line, "  Cirrus Logic ");
@@ -715,10 +547,21 @@ void strategy(void)
         ioctl((struct drv_ioc __far *)r);
         break;
     case DRV_SUSPEND:                   /* Zustand stellt jede Operation  */
-    case DRV_RESUME:                    /* selbst ein                    */
+        if (ring3 && front)             /* selbst ein                     */
+            idle();
+        r->status = DRV_OK;
+        break;
+    case DRV_RESUME:
+        if (ring3 && front && !enter()) {
+            with_win(put_pat);
+            cl_mmio(&g.k.c, 1);
+            leave();
+        }
         r->status = DRV_OK;
         break;
     case DRV_GFX:                       /* Sitzungswechsel (Kernel)       */
+        if (front)
+            mm_off();
         if (r->unit && r->count == owner && owner) {
             front = 1;
             cur_show();
@@ -730,6 +573,9 @@ void strategy(void)
         r->status = DRV_OK;
         break;
     case DRV_DEINIT:
+        if (front)
+            mm_off();
+        devhlp(DH_GFXMAP, 0, 0, 0);
         if (front && c_ok)
             cur_off();
         devhlp(DH_GFXREG, 0, 0, 0);

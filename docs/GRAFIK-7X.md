@@ -184,7 +184,9 @@ Bild anfordern (Abschnitt 3).
 - Erprobt ist die Teilung in der 6.9 mit den Matrox-Karten (Entscheidung
   des Nutzers, 28.12.2026, vorher für 6.99 vorgesehen; Aufbau und
   Messwerte `docs/DDI.md` „Zweiteilige Grafiktreiber“). Beide Linien
-  benutzen dafür denselben Kartenkern `drivers/chip/mga.h`.
+  benutzen dafür denselben Kartenkern `drivers/chip/mga.h`. Seit 29.12.2026
+  ebenso S3 (`s3v.h`) und Cirrus (`cl.h`), in der 6.9 auch ATI Mach64
+  (`m64.h`) und Tseng W32 (`w32.h`).
 - Nicht übernehmen: ein ständiges Bild des ganzen Schirms mit 32 Bit für
   jede Karte und zwei Threads je Fenster.
 

@@ -49,6 +49,10 @@ bleibt. Die Schnittstellen selbst beschreibt `docs/DDI.md`.
 | Gravis Ultrasound, 3.7, MAX | `chip/gus.h` | 6.9 (`gus.c`) | 86Box 386DX/40, alle drei |
 | AC'97, ES1370/1371, HD Audio | `chip/ac97.h`, `es137x.h`, `hda.h` | 7.x | dort; auf `main` nur übersetzt |
 | Matrox Millennium, II, Mystique (28.12.2026) | `chip/mga.h` | 6.x (Ring 0 `MGA.SYS`, Ring 3 `MGA.GDR`), 7.x | 86Box P3B-F, `docs/DDI.md` „Zweiteilige Grafiktreiber“ |
+| S3 ViRGE, DX, VX, GX2, Trio3D/2X (29.12.2026) | `chip/s3v.h` | 6.x (`S3VIRGE.SYS`, `S3V.GDR`), 7.x | 86Box P3B-F, ebenda „Die übrigen Karten“ |
+| Cirrus GD5426 bis GD5480 (29.12.2026) | `chip/cl.h` | 6.x (`CIRRUS.SYS`, `CL.GDR`), 7.x (PCI ab GD5430) | 86Box P3B-F |
+| ATI Mach64 GX bis Rage XL (29.12.2026) | `chip/m64.h` | 6.x (`MACH64.SYS`, `M64.GDR`) | 86Box P3B-F |
+| Tseng ET4000/W32, W32i, W32p (29.12.2026) | `chip/w32.h` | 6.x (`W32.SYS`, `W32.GDR`) | 86Box P3B-F, 386DX/40 |
 
 Prüfung der Netzkarten: DHCP, PING, 3 MB laden, dann 3 MB senden und
 zugleich 2 MB laden, MD5 aller Dateien gleich; bei RTL8139 und NE2000
