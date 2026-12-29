@@ -2118,6 +2118,15 @@ static void do_write(struct ifs_req __far *r)
                 break;
             }
             chg = 1;
+            if ((fb << S->bshift) < f->size) {
+                /* Luecke in der Datei: was hier nicht beschrieben wird,
+                   muss Null sein, nicht der alte Inhalt der Platte       */
+                S->jdata = 1;               /* am Journal vorbei        */
+                k = zero_blk(b);
+                S->jdata = 0;
+                if (k)
+                    break;
+            }
         }
         goal = b;
         sec = (b << S->sh) + (((unsigned)pos & bmask) >> 9);
