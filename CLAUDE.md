@@ -2081,6 +2081,10 @@ schickt vor `DDI_COPY` erst die gesammelten Aufträge ab; (c)
 die Karte, CONTROL zeigt sie (`card_drv`). Die Verknüpfungen auf der
 Karte (`DDIC_ROP`, `DDIL_COPY`) sind bis 6.10 vorläufig:
 nicht übernehmen.
+(321) offen, *Tempo* – Lesen vom Bildschirm gleich in die Bitmap (main
+95c4bcbd, `docs/OPTIMIERUNG.md` B30): `blt_read` und `blit8r` in
+gui/gdi.c, `rd_rows` in gcrt.asm (mit 286-Weg); lohnt nur zusammen mit
+`acq_on` (die Karte ist maßgeblich statt des Schattens).
 **Fehlerbehebungen aus 6.8 sind bis (306) übernommen** (28.12.2026; bis
 (292) = main ed91b7df am 27.12.2026). Was darüber „offen“ heißt, sind neue Funktionen oder Tempo
 und kommt nur auf Wort des Nutzers; beim nächsten Durchgang ab (307)
