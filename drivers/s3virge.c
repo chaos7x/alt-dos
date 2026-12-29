@@ -13,28 +13,16 @@
  * Aufrufer nicht DDI_SYNC benutzt (ab Grafik-DDI 1.2): dann laeuft die
  * Einheit neben der CPU her.
  *
- * Register nach dem X.Org-Treiber xf86-video-s3virge (MIT; s3v_accel.c
- * vor dem Wegfall von XAA, s3v_hwcurs.c, s3v_driver.c) und der
- * Nachbildung in 86Box (vid_s3_virge.c, nur gelesen); eigene Umsetzung:
- *   PCI-BAR 0 = Bildspeicher, Register 16 MB dahinter ("neues MMIO",
- *   CR53 Bit 3):
- *     8504h Zustand: Bit 13 = Einheit frei, Bit 8-12 freie Plaetze der
- *           Warteschlange (GX2, Trio3D/2X: 850Ch Bit 6-10, 16 = leer)
- *     A4D4h/A4D8h Quell-/Zielbasis (durch 8 teilbar), A4E4h Zeilenabstand
- *           Ziel << 16 | Quelle (hoechstens 4088), A4E8h/A4ECh Muster
- *           8 x 8 einfarbig, A4F0h/A4F4h Hinter-/Vordergrundfarbe,
- *     A500h Auftrag, A504h Breite - 1 << 16 | Hoehe, A508h Quelle x << 16
- *           | y, A50Ch Ziel (mit AUTOEXEC: startet den Auftrag)
- *     A4DCh/A4E0h Beschnitt links << 16 | rechts, oben << 16 | unten,
- *     A4F8h/A4FCh Farben fuer Bits 0/1; Bilddaten von der CPU (DDI_LIST:
- *           Text, Bitmaps) an 0000h-7FFFh, jede Zeile ganze Doppelworte
- * Die Einheit kennt nur 8, 16 und 24 Bit je Punkt. 32 Bit laufen als
- * doppelt so viele 16-Bit-Punkte; gefuellt wird dann mit einem Muster aus
- * senkrechten Streifen (gerade Spalte = unteres, ungerade = oberes Wort),
- * Text in zwei Durchgaengen, je Spaltenart einer.
- * Passt der Zeilenabstand (1024 x 32 Bit = 4096 Byte) oder die Breite
- * nicht in die Register, bekommt jede Zeile einen eigenen Auftrag mit
- * neuer Basis.
+ * Seit 6.9 zweiteilig (docs/DDI.md "Zweiteilige Grafiktreiber"): zeichnen
+ * kann statt seiner das Modul S3V.GDR in Ring 3 (DDI_MAP). Beide zeichnen
+ * ueber drivers/s3v2d.h und den Kartenkern chip/s3v.h, den auch die 7.x
+ * benutzt; Register und Eigenheiten der Einheit stehen dort. Der Mauszeiger
+ * bleibt hier, seine CRT-Register stellt auch der Kernel um.
+ *
+ * Nachgelesen im X.Org-Treiber xf86-video-s3virge (MIT; s3v_accel.c vor dem
+ * Wegfall von XAA, s3v_hwcurs.c, s3v_driver.c) und in der Nachbildung von
+ * 86Box (vid_s3_virge.c, nur gelesen); eigene Umsetzung. PCI-BAR 0 = Bild-
+ * speicher, Register 16 MB dahinter ("neues MMIO", CR53 Bit 3).
  *
  * Zeiger 64 x 64 ueber die CRT-Register (CR45-4F, CR55), Bild im letzten
  * KB des Bildspeichers: je 2 Byte UND, 2 Byte XOR, Art "Windows" (UND 1
@@ -44,82 +32,24 @@
  */
 #include "drvlib.h"
 #include "../include/fapi_abi.h"
-#define DDI_ROWS_OWN                    /* eigene Fassung, s. rows()     */
+#define DDI_ROWS_OWN                    /* eigene Fassung in gfx2d.h     */
 #include "gfxddi.h"
 #include "drvinfo.h"
+#include "s3v2d.h"
 
-unsigned long mrd(void __far *p);
-#pragma aux mrd = "push ecx" "mov ecx,es:[bx]" "mov ax,cx" "shr ecx,16" \
-    "mov dx,cx" "pop ecx" \
-    __parm [__es __bx] __value [__dx __ax] __modify __exact [__ax __dx];
-void mwr(void __far *p, unsigned lo, unsigned hi);
-#pragma aux mwr = "push ecx" "mov cx,dx" "shl ecx,16" "mov cx,ax" \
-    "mov es:[bx],ecx" "pop ecx" \
-    __parm [__es __bx] [__ax] [__dx] __modify __exact [];
-unsigned long mul16(unsigned a, unsigned b);
-#pragma aux mul16 = "mul dx" __parm [__ax] [__dx] __value [__dx __ax] \
-    __modify __exact [__ax __dx];
 unsigned iflags(void);                  /* Flags merken, Interrupts aus   */
 #pragma aux iflags = "pushf" "pop ax" "cli" __value [__ax];
 void ifset(unsigned f);
 #pragma aux ifset = "push ax" "popf" __parm [__ax];
 
-/* eingeblendet sind 12 KB ab MMIO + 8000h */
-#define MM_OFF      0x8000U
-#define SUBSYS      (0x8504U - MM_OFF)
-#define ADVFUNC     (0x850CU - MM_OFF)
-#define SRC_BASE    (0xA4D4U - MM_OFF)
-#define DEST_BASE   (0xA4D8U - MM_OFF)
-#define STRIDES     (0xA4E4U - MM_OFF)
-#define MONO0       (0xA4E8U - MM_OFF)
-#define MONO1       (0xA4ECU - MM_OFF)
-#define PAT_BG      (0xA4F0U - MM_OFF)
-#define PAT_FG      (0xA4F4U - MM_OFF)
-#define CLIP_LR     (0xA4DCU - MM_OFF)
-#define CLIP_TB     (0xA4E0U - MM_OFF)
-#define SRC_BG      (0xA4F8U - MM_OFF)
-#define SRC_FG      (0xA4FCU - MM_OFF)
-#define CMD_SET     (0xA500U - MM_OFF)
-#define RWH         (0xA504U - MM_OFF)
-#define RSRC        (0xA508U - MM_OFF)
-#define RDEST       (0xA50CU - MM_OFF)
-
-/* CMD_SET */
-#define C_AUTO      0x00000001UL        /* Start mit RDEST                */
-#define C_CLIP      0x00000002UL
-#define C_16        0x00000004UL
-#define C_DRAW      0x00000020UL
-#define C_MONO      0x00000040UL        /* Quelle: 1 Bit je Punkt         */
-#define C_CPU       0x00000080UL        /* Quelle: Daten von der CPU      */
-#define C_TRANS     0x00000200UL        /* Bits 0 bleiben stehen          */
-#define C_DW        0x00000800UL        /* Zeilen zu ganzen Doppelworten  */
-#define C_MONOPAT   0x00000100UL
-#define C_COPY      (0xCCUL << 17)      /* ROP: Quelle                    */
-#define C_PAT       (0xF0UL << 17)      /* ROP: Muster                    */
-#define C_XOR       (0x5AUL << 17)      /* ROP: Muster ^ Ziel             */
-#define C_XP        0x02000000UL        /* nach rechts                    */
-#define C_YP        0x04000000UL        /* nach unten                     */
-#define C_RECT      0x10000000UL        /* Rechteck fuellen, sonst BitBLT */
-
-#define MAXSTR      4088                /* groesster Zeilenabstand (Byte) */
-#define MAXRUN      2040                /* Punkte je Auftrag und Zeile (x
-                                           hat 11 Bit, bis 7 fuer den Rest
-                                           der Basis)                     */
-
 static unsigned mm;                     /* Selektor der Register          */
 static unsigned im;                     /* ... der Bilddaten              */
+static struct g2d g;                    /* Karte und 2D-Einheit           */
 static unsigned dev, rev;
 static unsigned g_loc = 0xFFFF;         /* PCI-Ort (DRV_INFO)              */
 static unsigned long fb_ph;             /* Bildspeicher                   */
-static unsigned scr_w, scr_h, pitch;    /* Bild; Byte je Zeile            */
-static unsigned char ush;               /* Byte je Einheitenpunkt: 1 << ush */
-static unsigned char xsh;               /* 1 = zwei Punkte je Bildpunkt   */
-static unsigned char lines;             /* 1 = Auftrag je Zeile           */
-static unsigned char gx2;               /* GX2, Trio3D/2X                 */
-static unsigned long cbase;             /* CMD_SET: Farbtiefe, Zeichnen   */
 static unsigned char ready;             /* DDI_SETUP angenommen           */
-static unsigned char nowait;            /* Aufrufer wartet mit DDI_SYNC   */
-static unsigned char pend;              /* Auftraege laufen vielleicht noch */
+static unsigned char ring3;             /* das Modul zeichnet (DDI_MAP)   */
 static char line[100];
 static unsigned char iob[sizeof(struct ddi_cursor)];   /* Programm (Kopie) */
 
@@ -129,10 +59,6 @@ static unsigned char c_have, c_ok, owner, front;
 static unsigned cvr;                    /* Seite mit dem Zeigerbild       */
 static unsigned long cvr_ph;            /* deren Adresse                  */
 static unsigned c_kb;                   /* Stelle des Bildes in KB        */
-
-#define W(r, v) do { unsigned long v_ = (v); \
-    mwr(MK_FP(mm, (r)), (unsigned)v_, (unsigned)(v_ >> 16)); } while (0)
-#define XY(x, y) (((unsigned long)(unsigned)(x) << 16) | (unsigned)(y))
 
 /* ---- CRT-Register ------------------------------------------------------- */
 static unsigned crt;                    /* 3D4h oder 3B4h                 */
@@ -170,64 +96,21 @@ static void cr_leave(void)
 }
 
 /* ---- Einheit ------------------------------------------------------------ */
+static int g2_late(struct g2d *d, uint16_t n)   /* Frist 1 s wie MGA.SYS  */
+{
+    static unsigned t0;
+    (void)d;
+    if (!n)
+        t0 = ticks();
+    return (unsigned)(ticks() - t0) > 100;
+}
 /* frei? -> 0, 1 = haengt (dann aus) */
 static int idle(void)
 {
-    unsigned n, t0;
-    pend = 0;
-    for (n = 0; n < 4000; n++)
-        if (((unsigned)mrd(MK_FP(mm, SUBSYS)) & 0x3F00) >= 0x3000)
-            return 0;
-    t0 = ticks();
-    while (((unsigned)mrd(MK_FP(mm, SUBSYS)) & 0x3F00) < 0x3000)
-        if ((unsigned)(ticks() - t0) > 20) {
-            ready = 0;
-            return 1;
-        }
-    return 0;
-}
-
-/* Platz fuer einen Auftrag (hoechstens 5 Register) in der Warteschlange?
-   Liest den Zustand erst neu, wenn der zuletzt gesehene Platz verbraucht
-   ist - Lesen ueber den Bus ist teuer (Auftraege je Zeile). Davor kann
-   noch ein grosser Auftrag laufen; haengt die Einheit (0,2 s), ist sie
-   aus */
-static unsigned slots;                  /* sicher freie Plaetze           */
-static int full(void)
-{
-    if (gx2)
-        slots = (((unsigned)mrd(MK_FP(mm, ADVFUNC)) >> 6) & 0x1F) == 16 ? 16 : 0;
-    else
-        slots = ((unsigned)mrd(MK_FP(mm, SUBSYS)) >> 8) & 0x1F;
-    return slots < 5;
-}
-static void room(void)
-{
-    unsigned t, t0;
-    if (slots >= 10) {
-        slots -= 5;
-        return;
-    }
-    for (t = 0; t < 4000; t++)
-        if (!full())
-            return;
-    if (!ready)
-        return;
-    t0 = ticks();
-    while (full())
-        if ((unsigned)(ticks() - t0) > 20) {
-            ready = 0;
-            return;
-        }
-}
-/* Ende eines Auftrags */
-static unsigned done(void)
-{
-    if (nowait && ready) {
-        pend = 1;
-        return DRV_OK;
-    }
-    return idle() ? DRV_ERR_IO : DRV_OK;
+    if (!g2_idle(&g))
+        return 0;
+    ready = 0;
+    return 1;
 }
 
 /* Grafikmodus des BIOS mit erweiterter Speicheraufteilung? Schaltet dabei
@@ -237,7 +120,6 @@ static int enter(void)
 {
     unsigned char v, r;
     cr_enter();
-    slots = 0;
     v = cr_rd(0x3A) & 0x10;             /* 256 Farben und mehr            */
     if (v) {
         r = cr_rd(0x53);
@@ -248,308 +130,9 @@ static int enter(void)
             cr_wr(0x66, r | 0x01);
     }
     cr_leave();
-    if (!v || mrd(MK_FP(mm, SUBSYS)) == 0xFFFFFFFFUL)
+    if (!v || hm_rd32(g.k.v.regs, S3_SUBSYS) == 0xFFFFFFFFUL)
         return 1;
-    return pend ? 0 : idle();
-}
-
-/* Zustand fuer den Modus der Oberflaeche */
-static void state(unsigned long cmd)
-{
-    room();
-    W(SRC_BASE, 0);
-    W(DEST_BASE, 0);
-    W(STRIDES, lines ? 0UL : XY(pitch, pitch));
-    W(CMD_SET, cbase | C_AUTO | C_DRAW | cmd);
-}
-
-/* n Punkte einer Zeile von Byteadresse s nach d (Fuellen: s = d); back =
-   von rechts nach links */
-static void run(unsigned long s, unsigned long d, unsigned n, int back)
-{
-    unsigned o, m, e;
-    for (o = 0; o < n; o += m) {
-        unsigned long a, b;
-        m = n - o > MAXRUN ? MAXRUN : n - o;
-        e = back ? n - o - m : o;       /* Teilstueck ab Punkt e          */
-        a = s + ((unsigned long)e << ush);
-        b = d + ((unsigned long)e << ush);
-        e = back ? m - 1 : 0;
-        room();
-        W(SRC_BASE, a & ~7UL);
-        W(DEST_BASE, b & ~7UL);
-        W(RWH, XY(m - 1, 1));
-        W(RSRC, XY((((unsigned)a & 7) >> ush) + e, 0));
-        W(RDEST, XY((((unsigned)b & 7) >> ush) + e, 0));
-    }
-}
-
-/* Rechteck fuellen (rop C_PAT) oder umkehren (C_XOR) */
-static void rect(unsigned x, unsigned y, unsigned w, unsigned h,
-                 unsigned long c, unsigned long rop)
-{
-    unsigned long a;
-#ifdef S3V_TEST
-    c = ~c;                             /* Pruefbau: Flaechen der Einheit sichtbar */
-#endif
-    if (!ush)                           /* 8 Bit: Byte doppelt            */
-        c = (c & 0xFF) | ((c & 0xFF) << 8);
-    x <<= xsh;
-    w <<= xsh;
-    state(rop | C_XP | C_YP | C_MONOPAT | (xsh ? 0UL : C_RECT));
-    room();
-    W(MONO0, xsh ? 0xAAAAAAAAUL : 0xFFFFFFFFUL);    /* Bit 7 = Spalte 0  */
-    W(MONO1, xsh ? 0xAAAAAAAAUL : 0xFFFFFFFFUL);
-    W(PAT_FG, c & 0xFFFFUL);
-    W(PAT_BG, xsh ? c >> 16 : c & 0xFFFFUL);
-    if (lines) {
-        a = mul16(y, pitch) + ((unsigned long)x << ush);
-        for (; h; h--, a += pitch)
-            run(a, a, w, 0);
-    } else {
-        room();
-        W(RWH, XY(w - 1, h));
-        W(RSRC, XY(x, y));
-        W(RDEST, XY(x, y));
-    }
-}
-
-static unsigned fill(void)
-{
-    struct ddi_fill *f = (struct ddi_fill *)iob;
-    if (!f->w || !f->h || f->x >= scr_w || f->y >= scr_h ||
-        f->w > scr_w - f->x || f->h > scr_h - f->y)
-        return DRV_ERR_CMD;
-    rect(f->x, f->y, f->w, f->h, f->c, C_PAT);
-    return done();
-}
-
-/* ---- DDI_LIST ----------------------------------------------------------- */
-void dout(const void __far *s, void __far *d, unsigned n);
-#pragma aux dout = "push ds" "mov ds,dx" 0xF3 0x66 0xA5 "pop ds" \
-    __parm [__dx __si] [__es __di] [__cx] __modify __exact [__si __di __cx];
-
-static const unsigned char x2[16] = {   /* jedes Bit doppelt              */
-    0x00, 0x03, 0x0C, 0x0F, 0x30, 0x33, 0x3C, 0x3F,
-    0xC0, 0xC3, 0xCC, 0xCF, 0xF0, 0xF3, 0xFC, 0xFF
-};
-static unsigned char rb[264];
-static unsigned dw;                     /* Doppelworte je Zeile           */
-static unsigned dw2;                    /* ... mit verdoppelten Bits      */
-/* eine Zeile an die Karte; m: 0 = wie sie ist, sonst Bits verdoppeln und
-   mit m auswaehlen (32 Bit je Punkt) */
-static void put(const unsigned char __far *s, unsigned char m)
-{
-    unsigned i;
-    if (!m) {
-        dout(s, MK_FP(im, 0), dw);
-        return;
-    }
-    for (i = 0; i < dw << 2; i++) {
-        rb[i * 2] = x2[s[i] >> 4] & m;
-        rb[i * 2 + 1] = x2[s[i] & 15] & m;
-    }
-    dout((const void __far *)rb, MK_FP(im, 0), dw2);
-}
-/* h Zeilen zu dw Doppelworten ab x, y (w Punkte), Beschnitt l..r-1 (alles
-   in Punkten der Einheit); der Auftrag steht schon in CMD_SET */
-static void img(unsigned x, unsigned y, unsigned w, unsigned h,
-                unsigned l, unsigned r, const unsigned char __far *s, unsigned char m)
-{
-    unsigned long b;
-    unsigned o;
-    if (!lines) {
-        room();
-        W(CLIP_LR, XY(l, r - 1));
-        W(CLIP_TB, XY(0, 2047));
-        W(RWH, XY(w - 1, h));
-        W(RSRC, 0);
-        W(RDEST, XY(x, y));
-        for (; h; h--, s += dw << 2)
-            put(s, m);
-        slots = 0;
-        return;
-    }
-    room();
-    W(CLIP_TB, XY(0, 2047));
-    W(RSRC, 0);
-    b = mul16(y, pitch) + ((unsigned long)x << ush);
-    o = ((unsigned)b & 7) >> ush;
-    for (; h; h--, s += dw << 2, b += pitch) {
-        room();
-        W(DEST_BASE, b & ~7UL);
-        W(CLIP_LR, XY(o + l - x, o + r - x - 1));
-        W(RWH, XY(w - 1, 1));
-        W(RDEST, XY(o, 0));
-        put(s, m);
-        slots = 0;
-    }
-}
-
-static void list(struct drv_ioc __far *q)
-{
-    const unsigned char __far *u = MK_FP(q->sel, q->off);
-    unsigned n = q->len, o = 0;
-    unsigned long l;
-    q->status = DRV_ERR_CMD;
-    while (o < n && ready) {
-        if (u[o] == DDIL_FILL && n - o >= sizeof(struct ddi_lfill)) {
-            const struct ddi_lfill __far *f = (const struct ddi_lfill __far *)(u + o);
-            if (!f->w || !f->h || f->x >= scr_w || f->y >= scr_h ||
-                f->w > scr_w - f->x || f->h > scr_h - f->y)
-                return;
-            rect(f->x, f->y, f->w, f->h, f->c, f->fl ? C_XOR : C_PAT);
-            o += sizeof(struct ddi_lfill);
-        } else if (u[o] == DDIL_MONO && n - o >= sizeof(struct ddi_lmono)) {
-            const struct ddi_lmono __far *m = (const struct ddi_lmono __far *)(u + o);
-            const unsigned char __far *s;
-            unsigned long c = m->fg;
-            unsigned h;
-            unsigned char ps, tr = m->fl & 1;
-            o += sizeof(struct ddi_lmono);
-            if (!m->w || !m->h || m->x >= scr_w || m->y >= scr_h ||
-                m->w > scr_w - m->x || m->h > scr_h - m->y ||
-                m->cx0 >= m->cx1 || m->cy0 >= m->cy1 || m->cx0 < m->x || m->cy0 < m->y ||
-                m->cx1 > m->x + m->w || m->cy1 > m->y + m->h)
-                return;
-            dw = (m->w + 31) >> 5;
-            dw2 = (m->w + 15) >> 4;
-            l = mul16(dw << 2, m->h);
-            if (l > n - o)
-                return;
-            s = u + o + ((m->cy0 - m->y) * dw << 2);
-            h = m->cy1 - m->cy0;
-            if (xsh && !tr) {
-                rect(m->cx0, m->cy0, m->cx1 - m->cx0, h, m->bg, C_PAT);
-                tr = 1;
-            }
-            /* 32 Bit: haben beide Worte dieselbe Farbe, reicht ein Gang */
-            for (ps = xsh && (unsigned)c != (unsigned)(c >> 16) ? 2 : 1; ps; ps--) {
-                state(C_COPY | C_XP | C_YP | C_CPU | C_MONO | C_DW | C_CLIP |
-                      (tr ? C_TRANS : 0UL));
-                room();
-                W(SRC_FG, ps == 2 ? c >> 16 : c);
-                W(SRC_BG, m->bg);
-                img(m->x << xsh, m->cy0, m->w << xsh, h, m->cx0 << xsh, m->cx1 << xsh, s,
-                    !xsh ? 0 : ps == 2 ? 0x55 : (unsigned)c != (unsigned)(c >> 16) ? 0xAA : 0xFF);
-            }
-            o += (unsigned)l;
-        } else if (u[o] == DDIL_COLOR && n - o >= sizeof(struct ddi_lcolor)) {
-            const struct ddi_lcolor __far *m = (const struct ddi_lcolor __far *)(u + o);
-            o += sizeof(struct ddi_lcolor);
-            if (!m->w || !m->h || m->x >= scr_w || m->y >= scr_h ||
-                m->w > scr_w - m->x || m->h > scr_h - m->y)
-                return;
-            dw = ((m->w << (ush + xsh)) + 3) >> 2;
-            l = mul16(dw << 2, m->h);
-            if (l > n - o)
-                return;
-            state(C_COPY | C_XP | C_YP | C_CPU | C_DW | C_CLIP);
-            img(m->x << xsh, m->y, m->w << xsh, m->h, m->x << xsh, (m->x + m->w) << xsh,
-                u + o, 0);
-            o += (unsigned)l;
-        } else
-            return;
-    }
-    if (o >= n)
-        q->status = done();
-}
-
-static unsigned copy(void)
-{
-    struct ddi_copy *k = (struct ddi_copy *)iob;
-    unsigned w = k->w, h = k->h, sx = k->sx, dx = k->dx, sy = k->sy, dy = k->dy, n;
-    int up, back;
-    unsigned long s, d;
-    if (!w || !h || sx >= scr_w || dx >= scr_w || sy >= scr_h || dy >= scr_h ||
-        w > scr_w - sx || w > scr_w - dx || h > scr_h - sy || h > scr_h - dy)
-        return DRV_ERR_CMD;
-    up = sy < dy;                       /* nach unten: von unten          */
-    back = sy == dy && sx < dx;         /* nach rechts in der Zeile       */
-    w <<= xsh;
-    sx <<= xsh;
-    dx <<= xsh;
-    state(C_COPY | (back ? 0UL : C_XP) | (up ? 0UL : C_YP));
-    if (up) {
-        sy += h - 1;
-        dy += h - 1;
-    }
-    if (lines) {
-        s = mul16(sy, pitch) + ((unsigned long)sx << ush);
-        d = mul16(dy, pitch) + ((unsigned long)dx << ush);
-        while (h--) {
-            run(s, d, w, back);
-            if (up) {
-                s -= pitch;
-                d -= pitch;
-            } else {
-                s += pitch;
-                d += pitch;
-            }
-        }
-    } else {
-        w--;
-        if (back) {
-            sx += w;
-            dx += w;
-        }
-        /* senkrecht versetzt: in Streifen so hoch wie der Versatz, dann
-           ueberlappen sich Quelle und Ziel eines Auftrags nicht. Die Karte
-           kostet das nur einen Auftrag je Streifen; 86Box kopiert solche
-           Auftraege zeilenweise statt Punkt fuer Punkt */
-        n = up ? dy - sy : sy - dy;
-        if (n < 4)
-            n = h;
-        for (; h; h -= n) {
-            if (n > h)
-                n = h;
-            room();
-            W(RWH, XY(w, n));
-            W(RSRC, XY(sx, sy));
-            W(RDEST, XY(dx, dy));
-            if (up) {
-                sy -= n;
-                dy -= n;
-            } else {
-                sy += n;
-                dy += n;
-            }
-        }
-    }
-    return done();
-}
-
-/* DDI_ROWS: je Zeile ein Auftrag, ohne zwischendurch auf die Einheit zu
-   warten (sie arbeitet der Reihe nach), wie in mga.c */
-static void rows(struct drv_ioc __far *q)
-{
-    const struct ddi_rows __far *r = MK_FP(q->sel, q->off);
-    unsigned x, y, w, h, i, n = q->len;
-    unsigned long a;
-
-    q->status = DRV_ERR_CMD;
-    if (n < 9)
-        return;
-    x = r->x; y = r->y; w = r->w; h = r->h;
-    if (!w || x >= scr_w || w > scr_w - x || y >= scr_h || h > scr_h - y || h > ((n - 8) << 3))
-        return;
-    x <<= xsh;
-    w <<= xsh;
-    state(C_COPY | C_XP | C_YP);
-    a = mul16(y, pitch) + ((unsigned long)x << ush);
-    for (i = 1; i < h; i++, a += pitch) {
-        if (!(r->bits[i >> 3] & (1 << (i & 7))))
-            continue;
-        if (lines) {
-            run(a, a + pitch, w, 0);
-            continue;
-        }
-        room();
-        W(RWH, XY(w - 1, 1));
-        W(RSRC, XY(x, y + i - 1));
-        W(RDEST, XY(x, y + i));
-    }
-    q->status = done();
+    return g.pend ? 0 : idle();
 }
 
 /* ---- Zeiger ------------------------------------------------------------- */
@@ -637,25 +220,22 @@ static void cur_show(void)
 static unsigned setup(void)
 {
     struct ddi_setup *s = (struct ddi_setup *)iob;
-    unsigned b = s->bpp == 8 ? 1 : s->bpp == 32 ? 4 : 2, kb;
+    unsigned kb;
     unsigned long need;
+    if (g.pend || ring3)
+        idle();
+    ring3 = 0;
     ready = 0;
     c_ok = 0;
-    nowait = 0;
-    if ((s->bpp != 8 && s->bpp != 15 && s->bpp != 16 && s->bpp != 32) ||
-        !s->w || !s->h || s->pitch % b || s->w > s->pitch / b ||
-        s->w > 4096 || s->h > 2048)
+    g.nowait = 0;
+    g.bad = 0;
+    if (!s3v_adopt(&g.k.v, s->w, s->h, s->pitch, (uint8_t)s->bpp))
         return DRV_ERR_CMD;
-    scr_w = s->w;
-    scr_h = s->h;
-    pitch = s->pitch;
-    ush = b > 1;
-    xsh = b == 4;
-    cbase = b > 1 ? C_16 : 0UL;
-    lines = pitch > MAXSTR || (pitch & 7) || (scr_w << xsh) > 2048;
+    g.k.w = s->w;
+    g.k.h = s->h;
     owner = (unsigned char)devhlp(DH_GFXFG, 0, 1, 0);  /* auch von hinten */
     front = devhlp(DH_GFXFG, 0, 0, 0) == owner && owner;
-    need = mul16(pitch, scr_h) + 1024;
+    need = hw_mul16(s->pitch, s->h) + 1024;
     kb = s->mem_kb > 4096 ? 4096 : s->mem_kb;   /* CR4C/4D: 12 Bit        */
     if (kb >= 64 && need <= ((unsigned long)kb << 10)) {
         c_kb = kb - 1;
@@ -673,26 +253,66 @@ static unsigned setup(void)
     return DRV_OK;
 }
 
+/* DDI_MAP: ab jetzt zeichnet S3V.GDR in Ring 3 ueber dieselben Register, die
+   Einheit ist dann frei. Ist die Sitzung hinten, stimmt die Antwort bis auf
+   regs = 0; DRV_ERR_CMD: hier geht es nie */
+static unsigned map(void)
+{
+    struct ddi_map *m = (struct ddi_map *)iob;
+    unsigned i, r = DRV_ERR_NOTREADY;
+    if (!ready || !owner || !im)
+        return DRV_ERR_CMD;
+    for (i = 0; i < sizeof(struct ddi_map); i++)
+        iob[i] = 0;
+    m->size = sizeof(struct ddi_map);
+    m->dev = dev;
+    m->rev = rev;
+    m->regs_max = S3V_WIN - 1;
+    m->curs_ok = 2;                     /* Zeiger bleibt hier             */
+    for (i = 0; i < 7; i++)
+        m->module[i] = "S3V.GDR"[i];
+    if (devhlp(DH_GFXFG, 0, 0, 0) == owner && !enter() && !idle()) {
+        m->regs = devhlp(DH_GFXMAP, 0, mm, 0);
+        m->curs = devhlp(DH_GFXMAP, 0, im, 1);
+        if (!m->regs || !m->curs)
+            return DRV_ERR_CMD;
+        r = DRV_OK;
+    }
+    ring3 = 1;
+    return r;
+}
+
 static void ioctl(struct drv_ioc __far *q)
 {
     unsigned char __far *u = MK_FP(q->sel, q->off);
     unsigned n = q->len > sizeof(iob) ? sizeof(iob) : q->len, i;
+    static const unsigned char err[3] = { DRV_OK, DRV_ERR_CMD, DRV_ERR_IO };
 
     for (i = 0; i < n; i++)
         iob[i] = u[i];
     switch (q->fn) {
     case DDI_INFO:                      /* Zeiger: vor SETUP "vielleicht" */
         ddi_info_put(q, dev, rev, DDIC_FILL | DDIC_COPY | DDIC_ROWS | DDIC_SYNC |
-                     (im && (!ready || scr_w << xsh <= 2048) ? DDIC_LIST : 0) |
+                     (im && (!ready || g.k.w << (g.k.v.deep & 1) <= 2048) ? DDIC_LIST | DDIC_MAP : 0) |
                      (!ready || c_ok ? DDIC_CURSOR : 0),
                      DDIB_8 | DDIB_15 | DDIB_16 | DDIB_32, 0x5333, "S3VIRGE.SYS");
         return;
     case DDI_SETUP:
         q->status = n < sizeof(struct ddi_setup) ? DRV_ERR_CMD : setup();
         return;
+    case DDI_MAP:
+        if (n < sizeof(struct ddi_map)) {
+            q->status = DRV_ERR_CMD;
+            return;
+        }
+        q->status = map();
+        if (q->status != DRV_ERR_CMD)
+            for (i = 0; i < sizeof(struct ddi_map); i++)
+                u[i] = iob[i];
+        return;
     case DDI_SYNC:
-        nowait = 1;
-        q->status = pend && idle() ? DRV_ERR_IO : DRV_OK;
+        g.nowait = 1;
+        q->status = g.pend && idle() ? DRV_ERR_IO : DRV_OK;
         return;
     case DDI_CURSOR: {
         struct ddi_cursor *c = (struct ddi_cursor *)iob;
@@ -729,6 +349,10 @@ static void ioctl(struct drv_ioc __far *q)
     case DDI_COPY:
     case DDI_ROWS:
     case DDI_LIST:
+        if (ring3) {                    /* nicht zwei Zeichner            */
+            q->status = DRV_ERR_NOTREADY;
+            return;
+        }
         if (q->fn < DDI_ROWS && n < (q->fn == DDI_FILL ? sizeof(struct ddi_fill) : sizeof(struct ddi_copy))) {
             q->status = DRV_ERR_CMD;
             return;
@@ -737,12 +361,15 @@ static void ioctl(struct drv_ioc __far *q)
             q->status = DRV_ERR_NOTREADY;   /* Sitzung hinten, Textmodus */
             return;
         }
-        if (q->fn == DDI_ROWS)
-            rows(q);
-        else if (q->fn == DDI_LIST)
-            list(q);
-        else
-            q->status = q->fn == DDI_FILL ? fill() : copy();
+        g.st = 0;                       /* Zustand jedes Mal ganz         */
+        g.slots = 0;
+        i = q->fn == DDI_ROWS ? g2_rows(&g, (struct ddi_rows __far *)u, q->len) :
+            q->fn == DDI_LIST ? g2_list(&g, u, q->len, g.k.v.deep == 1 ? 2 : g.k.v.deep ? 0 : 1) :
+            q->fn == DDI_FILL ? g2_fill(&g, (struct ddi_fill __far *)iob) :
+                                g2_copy(&g, (struct ddi_copy __far *)iob);
+        if (i == G2_IO)
+            ready = 0;
+        q->status = err[i];
         return;
     }
     q->status = DRV_ERR_CMD;
@@ -775,23 +402,27 @@ static void init(void)
     }
     dev = ids[i];
     rev = (unsigned)pci_rd(loc, 0x08) & 0xFF;
-    gx2 = dev == 0x8A13 || dev == 0x8A10;
     v = pci_rd(loc, 0x10);
     fb_ph = v & ~0x1FFFFFFUL;           /* 64 bzw. 32 MB ausgerichtet     */
     if ((v & 1) || !fb_ph) {
         dputs("  S3VIRGE.SYS: Register nicht erreichbar (BAR)\n");
         return;
     }
-    ph = fb_ph + 0x1000000UL + MM_OFF;
+    ph = fb_ph + S3V_BASE + S3V_REGOFF;
     v = pci_rd(loc, 0x04);
-    if (!(v & 2))
-        pci_wr(loc, 0x04, (unsigned)v | 0x0002, 2);    /* Speicher an     */
-    mm = devhlp(DH_PHYSMAP, (unsigned)(ph >> 16), 0x3000, (unsigned)ph);
+    /* Speicher an, eigene Buszugriffe aus: die Register sind mit DDI_MAP auch
+       in Ring 3, darueber darf keiner an fremden Speicher kommen */
+    if ((v & 6) != 2)
+        pci_wr(loc, 0x04, ((unsigned)v & ~4u) | 2, 2);
+    mm = devhlp(DH_PHYSMAP, (unsigned)(ph >> 16), S3V_WIN, (unsigned)ph);
     if (!mm) {
         dputs("  S3VIRGE.SYS: kein Platz zum Einblenden der Register\n");
         return;
     }
     im = devhlp(DH_PHYSMAP, (unsigned)(ph >> 16), 0x1000, 0);   /* Bilddaten */
+    s3v_id(&g.k.v, dev);
+    g.k.v.regs = MK_FP(mm, S3V_REGOFF);
+    g.k.im = MK_FP(im, 0);
     p = scat(line, "  S3 ");
     p = scat(p, names[i]);
     p = scat(p, " (PCI ");
@@ -825,14 +456,14 @@ void strategy(void)
         ioctl((struct drv_ioc __far *)r);
         break;
     case DRV_SUSPEND:                   /* Zustand stellt jede Operation  */
-        if (pend)                       /* selbst ein                     */
+        if (g.pend || ring3)            /* selbst ein                     */
             idle();
     case DRV_RESUME:
         r->status = DRV_OK;
         break;
     case DRV_GFX:                       /* Sitzungswechsel (Kernel)       */
-        if (pend)                       /* gleich kommt ein anderer Modus */
-            idle();
+        if (g.pend || ring3)            /* gleich kommt ein anderer Modus; */
+            g2_idle(&g);                /* Ring 3: wer weiss, was laeuft  */
         if (r->unit && r->count == owner && owner) {
             front = 1;
             cur_show();
@@ -844,10 +475,11 @@ void strategy(void)
         r->status = DRV_OK;
         break;
     case DRV_DEINIT:
-        if (pend)
+        if (g.pend || ring3)
             idle();
         if (front && c_ok)
             cur_off();
+        devhlp(DH_GFXMAP, 0, 0, 0);
         devhlp(DH_GFXREG, 0, 0, 0);
         ready = 0;
         r->status = DRV_OK;

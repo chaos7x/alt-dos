@@ -21,6 +21,11 @@
  * Bildspeicher. Ist eine Zeile laenger als S3V_STRIDE Byte (1024 x 32 Bit),
  * steht k->lines, und jeder Auftrag darf nur eine Zeile hoch sein.
  *
+ * 6.x: den Modus stellt dort das BIOS ein. Statt s3v_begin bis s3v_set ruft
+ * die Huelle s3v_adopt und vor dem Zeichnen s3v_state; dazu kommen 8 Bit je
+ * Punkt, s3v_xor und fuer k->lines die Auftraege je Zeile (s3v_op, s3v_span,
+ * s3v_dset, s3v_dline). Der Zeiger bleibt dort im Treiber (Ring 0).
+ *
  * Ablauf der Huelle, "warten" heisst: mit Frist wiederholen
  *   s3v_id, regs eintragen, s3v_begin, s3v_alive
  *   s3v_save; s3v_set(0), 10 ms Pause, s3v_set(1)   ... am Ende s3v_text
@@ -69,6 +74,7 @@
 #define SC_NOT      (0x55UL << 17)      /* Verknuepfung: nicht Ziel       */
 #define SC_COPY     (0xCCUL << 17)
 #define SC_PAT      (0xF0UL << 17)
+#define SC_XOR      (0x5AUL << 17)
 #define SC_XP       0x02000000UL        /* nach rechts                    */
 #define SC_YP       0x04000000UL        /* nach unten                     */
 #define SC_RECT     0x10000000UL        /* Rechteck, sonst BitBLT         */
@@ -88,7 +94,8 @@ struct s3v {
     uint16_t dev;                       /* PCI-Kennung der Karte          */
     uint8_t kind;                       /* S3V_*                          */
     uint8_t mode;                       /* Zeile in s3v_modes             */
-    uint8_t deep;                       /* 0 = 16 Bit je Punkt, 1 = 32    */
+    uint8_t deep;                       /* 0 = 16 Bit je Punkt, 1 = 32,
+                                           2 = 8 (nur s3v_adopt)          */
     uint8_t lines;                      /* nur einzeilige Auftraege       */
     uint8_t cur;                        /* Zeiger ist an                  */
     uint16_t w, h;
@@ -371,6 +378,34 @@ static void s3v_put(struct s3v *k, uint16_t r, uint32_t v)
     hm_wr32(k->regs, r, v);
 }
 
+/* Ausgangszustand der 2D-Einheit fuer alle Auftraege */
+static void s3v_state(struct s3v *k)
+{
+    s3v_put(k, S3_SRCBASE, 0);
+    s3v_put(k, S3_DSTBASE, 0);
+    s3v_put(k, S3_STRIDES, k->lines ? 0 : (uint32_t)k->pitch << 16 | k->pitch);
+    s3v_put(k, S3_MONO0, k->deep == 1 ? 0xAAAAAAAAUL : 0xFFFFFFFFUL);
+    s3v_put(k, S3_MONO1, k->deep == 1 ? 0xAAAAAAAAUL : 0xFFFFFFFFUL);
+    k->sbase = k->dbase = 0;
+    k->cmd = 0;
+}
+
+/* Den Modus hat schon jemand eingestellt (6.x: das BIOS) -> 1, 0 = kann die
+   Einheit nicht. Fasst die Karte nicht an, danach s3v_state */
+static int s3v_adopt(struct s3v *k, uint16_t w, uint16_t h, uint16_t pitch, uint8_t bpp)
+{
+    uint8_t sh = bpp == 8 ? 0 : bpp == 32 ? 2 : 1;
+    if ((bpp != 8 && bpp != 15 && bpp != 16 && bpp != 32) || !w || !h ||
+        (pitch & ((1 << sh) - 1)) || w > pitch >> sh || w > 4096 || h > 2048)
+        return 0;
+    k->deep = bpp == 8 ? 2 : bpp == 32;
+    k->w = w;
+    k->h = h;
+    k->pitch = pitch;
+    k->lines = pitch > S3V_STRIDE || (pitch & 7) || (w << (k->deep & 1)) > 2048;
+    return 1;
+}
+
 /* Grafikmodus in zwei Schritten, dazwischen rastet die PLL ein */
 static void s3v_set(struct s3v *k, uint8_t step)
 {
@@ -427,13 +462,7 @@ static void s3v_set(struct s3v *k, uint8_t step)
         s3v_stream(k);
         s3v_put(k, S3_FIFO, 0x10000UL);
     }
-    s3v_put(k, S3_SRCBASE, 0);
-    s3v_put(k, S3_DSTBASE, 0);
-    s3v_put(k, S3_STRIDES, k->lines ? 0 : (uint32_t)k->pitch << 16 | k->pitch);
-    s3v_put(k, S3_MONO0, k->deep ? 0xAAAAAAAAUL : 0xFFFFFFFFUL);
-    s3v_put(k, S3_MONO1, k->deep ? 0xAAAAAAAAUL : 0xFFFFFFFFUL);
-    k->sbase = k->dbase = 0;
-    k->cmd = 0;
+    s3v_state(k);
     k->cur = 0;
     s3v_wr(k, S3V_SEQ, 1, 0x01);        /* hell                           */
 }
@@ -453,6 +482,8 @@ static int s3v_busy(struct s3v *k)
 
 static void s3v_cmd(struct s3v *k, uint32_t c)
 {
+    if (k->deep == 2)
+        c &= ~SC_16;
     if (c != k->cmd) {
         k->cmd = c;
         s3v_put(k, S3_CMD, c);
@@ -476,17 +507,29 @@ static uint16_t s3v_line(struct s3v *k, uint16_t y, uint8_t src)
 static void s3v_rect(struct s3v *k, uint16_t x, uint16_t y, uint16_t w, uint16_t h)
 {
     y = s3v_line(k, y, 0);
-    s3v_put(k, S3_WH, (uint32_t)((w << k->deep) - 1) << 16 | h);
-    s3v_put(k, S3_DSTXY, (uint32_t)(x << k->deep) << 16 | y);
+    s3v_put(k, S3_WH, (uint32_t)((w << (k->deep & 1)) - 1) << 16 | h);
+    s3v_put(k, S3_DSTXY, (uint32_t)(x << (k->deep & 1)) << 16 | y);
+}
+/* Muster einer Farbe: rop = SC_PAT oder SC_XOR */
+static void s3v_op(struct s3v *k, uint32_t c, uint32_t rop)
+{
+    /* 32 Bit: Muster aus Streifen, gerade Spalten das untere Wort */
+    s3v_cmd(k, SC_ALL | SC_XP | SC_YP | SC_MONOPAT | rop | (k->deep == 1 ? 0 : SC_RECT));
+    if (k->deep == 2)
+        c = (uint8_t)c | (uint16_t)c << 8;
+    s3v_put(k, S3_PATFG, c & 0xFFFFUL);
+    s3v_put(k, S3_PATBG, k->deep == 1 ? c >> 16 : c & 0xFFFFUL);
 }
 static void s3v_fill(struct s3v *k, uint16_t x, uint16_t y, uint16_t w,
                      uint16_t h, uint32_t c)
 {
-    /* 32 Bit: Muster aus Streifen, gerade Spalten das untere Wort */
-    s3v_cmd(k, SC_ALL | SC_XP | SC_YP | SC_MONOPAT | SC_PAT | (k->deep ? 0 : SC_RECT));
-    s3v_put(k, S3_PATFG, c & 0xFFFFUL);
-    if (k->deep)
-        s3v_put(k, S3_PATBG, c >> 16);
+    s3v_op(k, c, SC_PAT);
+    s3v_rect(k, x, y, w, h);
+}
+static void s3v_xor(struct s3v *k, uint16_t x, uint16_t y, uint16_t w,
+                    uint16_t h, uint32_t c)
+{
+    s3v_op(k, c, SC_XOR);
     s3v_rect(k, x, y, w, h);
 }
 /* jeder Punkt wird sein Gegenteil, zweimal gibt das alte Bild */
@@ -495,6 +538,29 @@ static void s3v_invert(struct s3v *k, uint16_t x, uint16_t y, uint16_t w,
 {
     s3v_cmd(k, SC_ALL | SC_XP | SC_YP | SC_MONOPAT | SC_NOT);
     s3v_rect(k, x, y, w, h);
+}
+
+/* Eine Zeile oder ein Stueck davon ueber die Basisadressen: n Punkte der
+   Einheit (hoechstens 2040) ab Byte d, bei Kopien ab Byte s; back = von rechts.
+   Davor s3v_op oder s3v_cmd. 5 Plaetze */
+static void s3v_span(struct s3v *k, uint32_t s, uint32_t d, uint16_t n, uint8_t back)
+{
+    uint8_t sh = k->deep != 2;
+    uint16_t so = ((uint16_t)s & 7) >> sh, dd = ((uint16_t)d & 7) >> sh;
+    s &= ~7UL;
+    d &= ~7UL;
+    if (s != k->sbase)
+        s3v_put(k, S3_SRCBASE, k->sbase = s);
+    if (d != k->dbase)
+        s3v_put(k, S3_DSTBASE, k->dbase = d);
+    n--;
+    if (back) {
+        so += n;
+        dd += n;
+    }
+    s3v_put(k, S3_WH, (uint32_t)n << 16 | 1);
+    s3v_put(k, S3_SRCXY, (uint32_t)so << 16);
+    s3v_put(k, S3_DSTXY, (uint32_t)dd << 16);
 }
 
 static void s3v_copy(struct s3v *k, uint16_t sx, uint16_t sy, uint16_t dx,
@@ -506,9 +572,9 @@ static void s3v_copy(struct s3v *k, uint16_t sx, uint16_t sy, uint16_t dx,
         sy += h - 1;
         dy += h - 1;
     }
-    sx <<= k->deep;
-    dx <<= k->deep;
-    w = (w << k->deep) - 1;
+    sx <<= k->deep & 1;
+    dx <<= k->deep & 1;
+    w = (w << (k->deep & 1)) - 1;
     if (back) {                         /* nach rechts: von rechts        */
         sx += w;
         dx += w;
@@ -548,6 +614,31 @@ static void s3v_image(struct s3v *k, uint16_t x, uint16_t y, uint16_t w,
     s3v_put(k, S3_WH, (uint32_t)(w - 1) << 16 | h);
     s3v_put(k, S3_SRCXY, 0);
     s3v_put(k, S3_DSTXY, (uint32_t)x << 16 | y);
+}
+
+/* Bilddaten Zeile fuer Zeile (k->lines): einmal s3v_dset, je Zeile s3v_dline
+   und deren Doppelworte. x, w, l, r in Punkten der Einheit, gezeichnet wird
+   nur von l bis r - 1; b = Byte des Punktes x im Bildspeicher. 7 und 4
+   Plaetze */
+static void s3v_dset(struct s3v *k, uint8_t mono, uint32_t fg, uint32_t bg, uint8_t trans)
+{
+    s3v_cmd(k, SC_ALL | SC_COPY | SC_XP | SC_YP | SC_CPU | SC_DW | SC_CLIP |
+               (mono ? SC_MONO : 0) | (trans ? SC_TRANS : 0));
+    s3v_put(k, S3_SRCFG, fg);
+    s3v_put(k, S3_SRCBG, bg);
+    s3v_put(k, S3_CLIPTB, 2047);
+    s3v_put(k, S3_SRCXY, 0);
+}
+static void s3v_dline(struct s3v *k, uint32_t b, uint16_t x, uint16_t w,
+                      uint16_t l, uint16_t r)
+{
+    uint16_t o = ((uint16_t)b & 7) >> (k->deep != 2);
+    b &= ~7UL;
+    if (b != k->dbase)
+        s3v_put(k, S3_DSTBASE, k->dbase = b);
+    s3v_put(k, S3_CLIPLR, (uint32_t)(o + l - x) << 16 | (o + r - x - 1));
+    s3v_put(k, S3_WH, (uint32_t)(w - 1) << 16 | 1);
+    s3v_put(k, S3_DSTXY, (uint32_t)o << 16);
 }
 
 /* ---- Mauszeiger, 32 x 32 ---------------------------------------------

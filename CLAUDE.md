@@ -180,9 +180,10 @@ Regeln auf `main` (6.0); für `5.x` gelten weiter die 5.0-Regeln (nur
 Setup-Disketten (Verlauf in `docs/VERSIONEN.md`): `copy_files` = Diskette 1,
 `copy_extra` = Diskette 2, Disketten 3/4 über `HDDOS3`/`HDDOS4`/`HDMDOS`, Diskette 5
 (seit 12.12.2026) Dateisystem-Module über `HDSYS5`, seit 14.12.2026
-auch `\DOS` über `HDDOS5` (PS/PSTREE/TOP/SYSINFO, CONHOST/NET, CALC, CLOCK, CONTROL, Diskette 3 war voll; seit 15.12.2026 abends auch NET1/REGSRV in `\DOS\SYSTEM`, Platz für TYPELIB im GUI.EXE; seit 16.12.2026 der x87-Emulator `EMU387.SYS`, `docs/OPTIMIERUNG.md` D3; seit 17.12.2026 `PRINTMAN.EXE`, Diskette 4 war voll; seit 22.12.2026 `NOTEPAD.EXE`, Diskette 3 war voll; seit 17.12.2026 abends `FC.EXE`, dafür `EXT.IFS` auf Diskette 1 – SETUP bietet ext ohne Diskettenwechsel an –, und `UEXTCV.EXE` für CONVERT FAT <-> ext2/ext3; seit 17.12.2026 spät die Netzprogramme samt `TCPIP.SYS`, FM, LESS, MSD, PLAY, MIXER – Diskette 1 hatte 1 KB frei, Kern-OS bleibt dort, Entscheidung des Nutzers, `docs/FUNKTIONEN.md`; seit 24.12.2026 `COMMAND4.COM` (`HDMDOS5`), Diskette 3 war voll; seit 23.12.2026 Diskette 6 über `HDDOS6`: PROGMAN, ATSAVER.SCR, CTLSYS, CTLDESK, UGROW, CPLRUN, Klänge u. a., `docs/MEHRSPRACHIG.md`; seit 26.12.2026 Diskette 7 über `HDDOS7`: neues Zubehör der Oberfläche, EXPAND, BZIP2, XZ, kleine Linux-Werkzeuge (`apps/targ.h`), DISKMAN, DEVMGR, CTLMIDI, CTLAWE, MSD, seit 27.12.2026 über `HDSYS7` die Meldungsdateien der OS/2-Schicht und `BOXCODE.BIN`, dort ist viel Platz);
+auch `\DOS` über `HDDOS5` (PS/PSTREE/TOP/SYSINFO, CONHOST/NET, CALC, CLOCK, CONTROL, Diskette 3 war voll; seit 15.12.2026 abends auch NET1/REGSRV in `\DOS\SYSTEM`, Platz für TYPELIB im GUI.EXE; seit 16.12.2026 der x87-Emulator `EMU387.SYS`, `docs/OPTIMIERUNG.md` D3; seit 17.12.2026 `PRINTMAN.EXE`, Diskette 4 war voll; seit 22.12.2026 `NOTEPAD.EXE`, Diskette 3 war voll; seit 17.12.2026 abends `FC.EXE`, dafür `EXT.IFS` auf Diskette 1 – SETUP bietet ext ohne Diskettenwechsel an –, und `UEXTCV.EXE` für CONVERT FAT <-> ext2/ext3; seit 17.12.2026 spät die Netzprogramme samt `TCPIP.SYS`, FM, LESS, MSD, PLAY, MIXER – Diskette 1 hatte 1 KB frei, Kern-OS bleibt dort, Entscheidung des Nutzers, `docs/FUNKTIONEN.md`; seit 24.12.2026 `COMMAND4.COM` (`HDMDOS5`), Diskette 3 war voll; seit 23.12.2026 Diskette 6 über `HDDOS6`: PROGMAN, ATSAVER.SCR, CTLSYS, CTLDESK, UGROW, CPLRUN, Klänge u. a., `docs/MEHRSPRACHIG.md`; seit 26.12.2026 Diskette 7 über `HDDOS7`: neues Zubehör der Oberfläche, EXPAND, BZIP2, XZ, kleine Linux-Werkzeuge (`apps/targ.h`), DISKMAN, DEVMGR, CTLMIDI, CTLAWE, MSD, seit 27.12.2026 über `HDSYS7` die Meldungsdateien der OS/2-Schicht und `BOXCODE.BIN`, seit 28.12.2026 randvoll: Neues auf Diskette 6 oder 1, `CMP.EXE` ist deshalb auf 6);
 neue Werkzeuge nur auf späteren Disketten bzw. der Platte eintragen
-(`HDDOS`, `HDDEMO`) – Diskette 1 ist voll. Neue Netzkartentreiber in
+(`HDDOS`, `HDDEMO`) – Diskette 1 hat noch 31 KB (29.12.2026, dort auch
+S3V.GDR, CL.GDR, M64.GDR und W32.GDR), sparsam bleiben. Neue Netzkartentreiber in
 `HDSYS4` (Diskette 4, `\DOS\SYSTEM`); SETUP erkennt sie über
 `HW.LST` (PCI-Kennungen bzw. ISA probeweise, Dateien späterer Disketten
 nach dem Kopieren vom Ziel aus) – keine Listen mehr im Code.
@@ -820,8 +821,9 @@ ELF und Subsystem-Formate seit 17.12.2026 ebenda. Offen bzw. vorgemerkt:
   zurückgestellt (Nutzer, 09.12.2026; seit 22.12.2026 als abschaltbarer
   Versuch in Version 6.99 vorgemerkt, Beginn erst nach der Freigabe von 6.6,
   `docs/FAHRPLAN.md` Schritt 5; der geteilte Grafiktreiber Ring 0/Ring 3 ist
-  seit 28.12.2026 in 6.9: `MGA.SYS` + `MGA.GDR`, `gdr/`, `gui/gdr.c`,
-  `SET GUIRING3=1`, `docs/DDI.md` „Zweiteilige Grafiktreiber“, vorläufig), stattdessen Absturzschutz wie
+  seit 28.12.2026 in 6.9: `MGA.SYS` + `MGA.GDR`, seit 29.12. auch S3, Cirrus,
+  Mach64, W32 (gemeinsam `drivers/gfx2d.h`, `gdr/gdrmain.h`), `gdr/`, `gui/gdr.c`,
+  Vorgabe seit 29.12.2026, aus mit `SET GUIRING3=0`, `docs/DDI.md` „Zweiteilige Grafiktreiber“, vorläufig), stattdessen Absturzschutz wie
   Windows 3.1 (`SEG_XCPTHND`, `docs/GUI-WIN16.md`);
   Rechenkerne mit 32-Bit-Code erledigt (Kryptographie, SHA-512, AES-GCM,
   CRC-32, LZMA, 09./10.12.2026, Regel oben).
@@ -913,7 +915,7 @@ ELF und Subsystem-Formate seit 17.12.2026 ebenda. Offen bzw. vorgemerkt:
   Umgebaut: RTL8139, NE2000, E100, BUSLOGIC, AHA154X, NCR8XX, AIC7XXX –
   neue PCI-/ISA-Karten gleich als Kern und Hülle anlegen.
   Seit 28.12.2026 auch USB (`chip/uhci.h`, `ohci.h`, `ehci.h`, `hid.h`, `bot.h`,
-  gemeinsame Hülle `drivers/usbhost.h`); es folgen Ton, übrige Netzkarten,
+  gemeinsame Hülle `drivers/usbhost.h`); seit 29.12.2026 Ton (`chip/sb.h`, `ess.h`, `wss.h`, `pas16.h`, `gus.h`, gemeinsam `isasnd.h`, `isadma.h`, `opl.h`) und alle Netzkarten (neue auf `drivers/nethull.h` bzw. ohne Busmaster `nethullp.h` aufsetzen); es folgt
   zuletzt IDE mit ATAPI (nur 6.9 und 7.x).
   Der Vorladebereich beginnt bei 79000h (`PRE_HI`), `ATDOS.SYS`
   höchstens 416 KB. Für 6.8 (Wunsch des Nutzers, 26.12.2026):
@@ -921,7 +923,7 @@ ELF und Subsystem-Formate seit 17.12.2026 ebenda. Offen bzw. vorgemerkt:
   (Firmware nur vom Karten-BIOS, nie eine mitliefern), dazu AHA-274x in
   `AIC7XXX.SYS`, `AHA1740.SYS` (EISA über `drivers/eisa.h`), `WD33C93.SYS`,
   HighPoint und `/CMD640` in `IDE.SYS` (erledigt 26.12.2026). Tontreiber
-  seit 6.8 auf `drivers/audlib.h` aufsetzen (nur `hw_*` schreiben,
+  seit 6.8 auf `drivers/audlib.h` aufsetzen (nur `hw_*` schreiben, die Karte selbst seit 6.9 als Kern in `drivers/chip/`,
   `docs/TREIBER.md` „Ältere Soundkarten“), in treiber.def vor SB16.SYS. `ECC.SYS` zählt
   Speicherfehler (440BX/GX, 26.12.2026, `docs/TREIBER.md` „ECC-Speicher“). Neue
   Plattentreiber belegen ihre Ports bzw. `RES_MEM`/`RES_PCI` per `claim()`,

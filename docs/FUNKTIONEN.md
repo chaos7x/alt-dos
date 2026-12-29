@@ -1090,8 +1090,10 @@ Weiterarbeit der 286-Linie (freigegeben: `5.0` bis `5.8`, neueste: `v5.8`).
   bisher); eigener Modus 1152×864 in 8, 15, 16 und 32 Bit, den
   das BIOS der Karten nicht kennt (Zeitgebung und Takt stellt der
   Treiber, 75 Hz). Einzelheiten in `docs/TREIBER.md`. In 6.9 zeichnet
-  auf Wunsch (`SET GUIRING3=1`) das Modul `MGA.GDR` in Ring 3 ohne
-  Kernelaufruf (`docs/DDI.md` „Zweiteilige Grafiktreiber“)
+  das Modul `MGA.GDR` in Ring 3 ohne Kernelaufruf (`SET GUIRING3=0`:
+  wie bisher der Treiber, `docs/DDI.md` „Zweiteilige Grafiktreiber“);
+  ebenso `W32.GDR`, `CL.GDR`, `S3V.GDR` und `M64.GDR` zu den vier
+  folgenden Treibern
 - Tseng ET4000/W32, W32i, W32p (6.6): `DEVICE=W32.SYS` gibt der GUI den
   Beschleuniger der Karte (Rechtecke füllen, Bereiche kopieren) in 256
   Farben, High und True Color und in 256 Farben den Mauszeiger als
@@ -2224,7 +2226,9 @@ Weiterarbeit der 286-Linie (freigegeben: `5.0` bis `5.8`, neueste: `v5.8`).
   64-KB-Lücke passt
 - DPMI 0.9 in jeder DOS-Box vom Kernel (wie VDPMI bei OS/2), seit 6.8
   mit den Speicheraufrufen aus DPMI 1.0 (Adressen reservieren, Seiten
-  einzeln zusagen: BCC32 und TLINK32 von Borland C++ 4.52) – DOS/4GW
+  einzeln zusagen: BCC32 und TLINK32 von Borland C++ 4.52), seit 6.9 dem
+  erweiterten Ausnahmerahmen (0210h–0213h) und eingeblendetem Geräte- und
+  DOS-Speicher (0508h/0509h) – DOS/4GW
   (1.95, 2.01a), DOS/32A, DJGPP (Boom 2.02 mit Allegro) und andere Extender laufen
   darauf; seit 6.8 auch Programme, die INT 21h im Protected Mode direkt
   rufen: Borland Pascal 7.0 und Borland C++ 3.1 samt Oberfläche und den
@@ -3062,7 +3066,7 @@ Abschnitten (Interrupt je Abschnitt); sucht an
 MIDI über einen MPU-401 (330h, `/M:300` legt fest) – auch auf Karten ohne
 Sound Blaster. Seit 6.8 gibt es dazu `WSS.SYS` (Windows Sound System),
 `PAS16.SYS` (Pro Audio Spectrum 16/Plus), `ESS.SYS` (ESS ES688/ES1688 mit
-16 Bit) und `GUS.SYS` (Gravis Ultrasound, auch MAX), alle auf Diskette 4;
+16 Bit) und `GUS.SYS` (Gravis Ultrasound, auch MAX), auf Diskette 4 bzw. 1 (ESS, GUS);
 SETUP erkennt die Karte (`docs/TREIBER.md` „Ältere Soundkarten“).
 `PLAY Datei` spielt WAV, VOC, MIDI (über den MPU-401, mit
 `/FM` oder ohne MPU über eigene FM-Instrumente) und IMF (AdLib-Musik aus

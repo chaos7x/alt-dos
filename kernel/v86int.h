@@ -25,7 +25,8 @@ struct v86_frame {
 #define DPX_BUFSZ 0x1000
 #define DPX_HOST  (DPX_BUF + DPX_BUFSZ)
 #define SEL(i)    (((i) << 3) | 7)      /* LDT, RPL 3                    */
-#define DP_PSPSEL SEL(4)                /* dp_switch: vierter Eintrag    */
+#define LDT_RES   16                    /* DPMI 0.9: die ersten bleiben frei (000Dh) */
+#define DP_PSPSEL SEL(LDT_RES + 3)      /* dp_switch: vierter Eintrag    */
 #define DPCTX_AT(k) (2048 + (k) * 64)
 struct dpctx {
     unsigned short type, cs, ss, ds, es, fs, gs, rsv;
@@ -42,6 +43,25 @@ extern struct dpm __far *dpm_tab;
 #define DPM(t, k) dpm_tab[(unsigned)(t) * NDPM + (k)]
 #define DP_UNC    2832                  /* Zustandsseite: Seiten reserviert, aber
                                            nicht zugesagt (DPMI 1.0) */
+#define DP_RXV    2840                  /* Zustandsseite: Handler fuer Ausnahmen im
+                                           Real Mode (0213h, 32 x 6)      */
+#define DP_EXC    0x0580                /* Standard-Ausnahme-Handler (32 x 4 Byte;
+                                           nicht 0600: dort liegt F060:000A EMMXXXX0
+                                           und F060:0020 INT 67h) */
+#define DP_EXRX   0x0544                /* Ruecksprung, erweiterter Rahmen */
+#define DPX_FR    0x58                  /* Laenge beider Rahmen          */
+/* dp_xf: was das Programm aus DPMI 1.0 benutzt */
+#define XF_EXC    1                     /* 0212h/0213h: erweiterter Rahmen */
+#define XF_DEV    2                     /* 0508h: Geraetespeicher        */
+#define XF_PIN    4                     /* 0509h: Seiten unter 640 KB fest */
+extern unsigned char dp_xf[NBOX];
+extern unsigned dp_exss[NBOX], dp_stub[NBOX];
+void __far dpx_put(struct v86_frame *f, int t, unsigned sp, unsigned long fl,
+                   unsigned long cr2);
+int __far dpx_ret(struct v86_frame *f, int t, unsigned long fr);
+void __far dpx_dev(int t, int bg);
+int __far dpx_hid(int t, unsigned long lp);
+void __far dpx_end(int t);
 #define VM_GET    0                     /* v86_mem: Eintrag der Seite a  */
 #define VM_SET    1
 #define VM_RES    2                     /* b Seiten ab a zusagen         */
@@ -55,6 +75,7 @@ extern struct dpm __far *dpm_tab;
 #define VM_FREE   10                    /* Selektor(en) eines Blocks frei */
 #define VM_LIM    11                    /* Selektor a: Block hat b Byte  */
 #define VM_FL     12                    /* Deskriptorbyte 6 (D/B, G)      */
+#define VM_SV     13                    /* Box hinten in SVGA: neu einblenden */
 unsigned long __far v86_mem(int op, int t, unsigned long a, unsigned long b);
 unsigned __far dpm31(struct v86_frame *f, int t);
 int __far sel40(struct v86_frame *f, int t, unsigned long lin, unsigned char op,

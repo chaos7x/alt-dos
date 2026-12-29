@@ -665,7 +665,9 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
 - **Ältere Soundkarten** (Wunsch des Nutzers, 26.12.2026, 6.8). Neben
   `SB16.SYS` vier Treiber, je Karte nur die Hardware; alles andere
   (Ringpuffer, Aufträge, OPL, MPU-401, Formatwandlung, Wahl von IRQ und
-  DMA) steht in `drivers/audlib.h`:
+  DMA) steht in `drivers/audlib.h`. Seit 6.9 kennt die Karte selbst ein
+  Kartenkern in `drivers/chip/`, den die 7.x mitbenutzt
+  (`docs/TREIBERKERN.md` „Ton“):
 
   | Treiber | Karten | Besonderes |
   |---|---|---|
@@ -1703,6 +1705,11 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
     Punkt, dazu Word/Excel/Access, DOS-Box und Win16-Testreihe auf der
     W32p. True Color nicht geprüft: das BIOS der Karte in 86Box bietet
     keinen solchen Modus an.
+  - 6.9 (29.12.2026): zeichnet im Programm der Oberfläche über `W32.GDR`,
+    Kern `drivers/chip/w32.h`, `docs/DDI.md` „Die übrigen Karten“. 86Box
+    punktgleich mit 6.8: ET4000/W32 und W32i ISA (asus386, 386DX/40),
+    W32p PCI (P3B-F); eine ISA-Karte im P3B-F bleibt in 86Box schon im
+    BIOS stehen, auch mit 6.8.
 - Cirrus `CIRRUS.SYS` (6.6, 15.12.2026, Wunsch des Nutzers – seine
   zweite Karte in 86Box ist eine GD5434): BitBLT der Cirrus Logic GD5426,
   GD5428, GD5429, GD5430/40, GD5434, GD5436, GD5446 und GD5480 und der
@@ -1773,6 +1780,13 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
     und nimmt den größeren von diesem und dem gemeldeten Wert – auf 5.x
     meldet die Oberfläche im Chipweg nur 512 KB. 86Box asus386 GD5434
     (4 MB, VESA 640×480×256): Zeiger und Muster richtig wie vorher.
+  - 6.9 (29.12.2026): ab dem GD5429 zeichnet die Oberfläche selbst über
+    `CL.GDR`, Kern `drivers/chip/cl.h`, `docs/DDI.md` „Die übrigen Karten“.
+    86Box punktgleich mit 6.8: GD5430, GD5434, GD5436, GD5446 (P3B-F),
+    GD5428 (Treiber) und GD5429 (Modul) ISA (asus386, 386DX/40).
+    Beim GD5480 stellt das BIOS in 86Box den linearen Bildspeicher ein
+    (SR07h = F7h), dann lehnt der Treiber wie in 6.8 ab und die CPU
+    zeichnet.
 - ATI `MACH64.SYS` (6.7, 24.12.2026, Entscheidung des Nutzers; nur
   `main`): 2D-Einheit und Mauszeiger der Mach64-Familie mit PCI oder AGP –
   GX/CX, CT/ET, VT bis VT4, 3D Rage, Rage II/II+/IIC, LT/LT Pro, Rage
@@ -1806,6 +1820,10 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
     Prüfbau mit umgekehrter Füllfarbe (`-DM64_TEST`) zeigt, dass die Karte
     zeichnet. Rage Pro: Win16-Testreihe (256 Farben) bytegleich, Word und
     Excel, Wechsel zu einer DOS-Box mit Grafik und zurück.
+  - 6.9 (29.12.2026): zeichnet im Programm der Oberfläche über `M64.GDR`,
+    Kern `drivers/chip/m64.h`, `docs/DDI.md` „Die übrigen Karten“. 86Box
+    (P3B-F) punktgleich mit 6.8: Mach64 GX, VT2, Rage IIC, Rage XL; Video
+    auch mit der Rage Pro.
 - S3 `S3VIRGE.SYS` (6.7, 23.12.2026, Entscheidung des Nutzers; nur
   `main`): 2D-Einheit und Mauszeiger der Trio3D/2X (5333:8A13) sowie der
   ViRGE (5631), ViRGE/VX (883D), DX (8A01) und GX2 (8A10), die dieselbe
@@ -1858,6 +1876,10 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
     `DDI_ROWS`) in 1024×768×16: ebenfalls 0. Gegenprobe der geänderten
     GUI mit `MGA.SYS` (Millennium II, 800×600×256): 0. Nicht geprüft:
     ViRGE/GX, Schlaf (APM).
+  - 6.9 (29.12.2026): zeichnet im Programm der Oberfläche über `S3V.GDR`,
+    Kern `drivers/chip/s3v.h` (derselbe wie in der 7.x), `docs/DDI.md` „Die übrigen Karten“.
+    86Box (P3B-F) punktgleich mit 6.8: Trio3D/2X, ViRGE,
+    ViRGE/DX, ViRGE/VX, ViRGE/GX2.
   - Zeiten in ms je Vorgang (Trio3D/2X, 86Box; die Einheit läuft dort in
     einem Thread des Wirtsrechners, die Werte schwanken mit dessen Last):
 

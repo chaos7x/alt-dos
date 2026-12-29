@@ -25,6 +25,9 @@
  *               ne_unmask(c, txwait)
  *   ne_mode:    ebenso zwischen ne_mute und ne_unmask
  * ne_rx immer rufen, bis es 0 liefert (beendet auch einen Ueberlauf).
+ *
+ * Mit NE_SHM (wd8003.h, el2.h) liegt der Kartenspeicher stattdessen als
+ * Fenster im Adressraum; Suche und Einrichten stehen dann dort.
  */
 #ifndef NE2000_H
 #define NE2000_H
@@ -36,6 +39,14 @@ struct ne {
     uint8_t  promisc;                   /* vor ne_start oder ne_mode      */
     uint8_t  poll;                      /* 1 = Betrieb ohne IRQ           */
     uint8_t  mar[8];                    /* Mehrfachfilter, FFh = alle     */
+#ifdef NE_SHM
+    HWMEM    shm;                       /* Fenster auf den Kartenspeicher */
+    uint32_t mphys;                     /* dessen Adresse und Groesse     */
+    uint16_t msize;
+    uint8_t  page0;                     /* Seite der Karte am Anfang      */
+    uint8_t  laar;                      /* WD8013: 16-Bit-Zugriff, sonst 0 */
+    uint8_t  type;
+#endif
     /* Ergebnisse */
     uint8_t  w16;                       /* 1 = 16-Bit-Karte (NE2000)      */
     uint8_t  mac[6];
@@ -98,6 +109,30 @@ struct ne {
 
 /* --- Kartenspeicher ----------------------------------------------------- */
 
+#ifdef NE_SHM
+
+/* Den 16-Bit-Zugriff nur waehrend des Kopierens einschalten, sonst stoert
+   er 8-Bit-Karten im selben 128-KB-Block */
+static void ne_wide(struct ne *c, uint8_t on)
+{
+    if (c->laar)
+        hw_wr8(c->io - 0x10, 0x05, on ? c->laar | 0x80 : c->laar);
+}
+
+static HWMEM ne_page(struct ne *c, uint8_t pg)
+{
+    return c->shm + ((uint16_t)(pg - c->page0) << 8);
+}
+
+static void ne_read(struct ne *c, uint16_t addr, HWMEM d, uint16_t n)
+{
+    ne_wide(c, 1);
+    hm_copy(d, ne_page(c, addr >> 8) + (addr & 0xFF), n);
+    ne_wide(c, 0);
+}
+
+#else
+
 static void ne_dma(struct ne *c, uint16_t addr, uint16_t n, uint8_t cmd)
 {
     hw_wr8(c->io, NE_ISR, NEI_RDC);
@@ -130,8 +165,11 @@ static void ne_read(struct ne *c, uint16_t addr, HWMEM d, uint16_t n)
     ne_dmaend(c);
 }
 
+#endif
+
 /* --- Suchen und Einrichten ---------------------------------------------- */
 
+#ifndef NE_SHM
 /* koennte das ein DP8390 sein? Liest nur (QEMU meldet 00h statt 21h) */
 static uint8_t ne_look(struct ne *c)
 {
@@ -165,6 +203,8 @@ static uint8_t ne_ready(struct ne *c)
     return hw_rd8(c->io, NE_ISR) & NEI_RST;
 }
 
+#endif
+
 /* Karte anhalten: kein Empfang, kein Interrupt mehr */
 static void ne_stop(struct ne *c)
 {
@@ -179,6 +219,7 @@ static void ne_stop(struct ne *c)
     c->mute = 1;
 }
 
+#ifndef NE_SHM
 static uint8_t ne_prom(struct ne *c)
 {
     uint8_t k;
@@ -199,6 +240,7 @@ static uint8_t ne_prom(struct ne *c)
     c->stop = c->w16 ? 0x80 : 0x40;
     return c->prom[14] == 0x57 && c->prom[15] == 0x57;
 }
+#endif
 
 /* Interrupt ausloesen, der bis ne_stop stehen bleibt (IRQ-Suche der
    Huelle). Erst das Ereignis, dann freigeben: 86Box gibt sonst nur einen
@@ -394,6 +436,14 @@ static uint8_t ne_txfree(struct ne *c)  /* Sendepuffer frei?              */
 static void ne_send(struct ne *c, const HWMEM s, uint16_t len)  /* 14-1514 */
 {
     uint16_t n = len < 60 ? 60 : len, k;
+#ifdef NE_SHM
+    HWMEM t = ne_page(c, c->txpage);
+    ne_wide(c, 1);
+    hm_copy(t, s, len);
+    for (k = len; k < n; k++)
+        t[k] = 0;
+    ne_wide(c, 0);
+#else
     if (c->w16)
         n = (n + 1) & 0xFFFE;
     ne_dma(c, (uint16_t)c->txpage << 8, n, NEC_WRITE);
@@ -409,6 +459,7 @@ static void ne_send(struct ne *c, const HWMEM s, uint16_t len)  /* 14-1514 */
             hw_wr8(c->io, NE_DATA, 0);
     }
     ne_dmaend(c);
+#endif
     c->busy = 1;
     hw_wr8(c->io, NE_TPSR, c->txpage);
     hw_wr8(c->io, NE_TBCR0, n);

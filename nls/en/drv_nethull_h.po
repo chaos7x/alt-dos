@@ -1,0 +1,47 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# drivers/nethull.h, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid " belegt"
+msgstr " in use"
+
+msgid " nicht benutzt"
+msgstr " not used"
+
+msgid " ungültig"
+msgstr " invalid"
+
+msgid " nicht gefunden (/I:n)"
+msgstr " not found (/I:n)"
+
+msgid ", kein Kabel"
+msgstr ", no cable"
+
+msgid ", 100 Mbit"
+msgstr ", 100 Mbit"
+
+msgid ", 1 Gbit"
+msgstr ", 1 Gbit"
+
+msgid ", 10 Mbit"
+msgstr ", 10 Mbit"
+
+msgid ", Karte "
+msgstr ", card "
+
+msgid " an "
+msgstr " at "
+
+msgid "BAR 0 ist kein I/O-Bereich\n"
+msgstr "BAR 0 is not an I/O range\n"
+
+msgid "Ports gehören schon einem anderen Treiber\n"
+msgstr "ports already used by another driver\n"
+
+msgid "kein Speicher für die Puffer\n"
+msgstr "no memory for the buffers\n"
+
+msgid "Karte läuft nicht an\n"
+msgstr "card does not start\n"
+
+msgid "kein Platz für eine weitere Netzwerkkarte\n"
+msgstr "no room for another network card\n"

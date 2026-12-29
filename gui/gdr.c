@@ -122,7 +122,7 @@ static void unload(void)
 void gdr_open(const WORD *setup)
 {
     WORD i;
-    if (NK_FAILED(DosGetEnv("GUIRING3", fbuf, 4)) || fbuf[0] != '1')
+    if (!NK_FAILED(DosGetEnv("GUIRING3", fbuf, 4)) && fbuf[0] == '0')
         return;
     for (i = 0; i < 5; i++)
         ((WORD FAR *)&gs)[i] = setup[i];
@@ -144,7 +144,10 @@ void gdr_open(const WORD *setup)
 
 int gdr_call(BYTE fn, WORD len, void *buf)
 {
-    short r = run(fn, len, buf);
+    short r;
+    if ((fn == DDI_CURSOR || fn == DDI_CURPOS) && gm.curs_ok == 2)
+        return acc_ring0(fn, len, buf); /* den Zeiger fuehrt der Treiber  */
+    r = run(fn, len, buf);
     if (r == GDR_OK)
         return 0;
     if (r != GDR_NOTREADY)

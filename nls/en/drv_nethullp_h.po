@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# drivers/nethull.h, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid ", Karte "
+msgstr ", card "
+
+msgid " belegt"
+msgstr " in use"
+
+msgid "nicht benutzt"
+msgstr "not used"
+
+msgid "nicht gefunden (/I:n)"
+msgstr "not found (/I:n)"
+
+msgid " an "
+msgstr " at "
+
+msgid "kein Platz für eine weitere Netzwerkkarte (oder Kernel ohne Netz)\n"
+msgstr "no room for another network card (or kernel without net)\n"

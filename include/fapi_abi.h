@@ -1181,7 +1181,11 @@ struct ddi_map {
                                        speicher, 0 = hat die Karte selbst  */
     unsigned short curs_off;
     unsigned long  curs_at;         /* seine Stelle im Bildspeicher       */
-    unsigned short curs_ok;         /* 1 = Zeiger in Hardware moeglich    */
+    unsigned short curs_ok;         /* 1 = Zeiger in Hardware moeglich,
+                                       2 = ihn fuehrt weiter der Treiber:
+                                       DDI_CURSOR/DDI_CURPOS an DISPLAY$,
+                                       curs ist dann das zweite Fenster des
+                                       Moduls (Bilddaten)                 */
     char           module[13];      /* Datei in \DOS\SYSTEM, "MGA.GDR"    */
     char           res;
 };

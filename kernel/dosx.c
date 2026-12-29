@@ -20,6 +20,7 @@
  */
 #include "kern.h"
 #include "ifs.h"
+#include "../include/fapi_abi.h"
 #include "v86int.h"
 #include "k2.h"                         /* KTEXT6, k2.h zuletzt           */
 
@@ -789,6 +790,11 @@ unsigned __far priv0f(struct v86_frame *f, unsigned v, unsigned p)
 #define PTE_OWN  0x200UL
 #define PTE_HAS  (PTE_P | PTE_SWP | PTE_LAZY)
 #define MLAZY    (PTE_LAZY | PTE_U | PTE_OWN)
+/* eingeblendet (0508h, 0509h): die Seite gehoert dem Block nicht. Der
+   Geraetespeicher einer Box, die hinten in einem SVGA-Modus laeuft, ist
+   verborgen: Eintrag ohne P mit der Adresse, dpx_dev stellt ihn um */
+#define HID(e)    (((e) & (PTE_HAS | PTE_U)) == PTE_U)
+#define MAPPED(e) (((e) & (PTE_P | PTE_OWN)) == PTE_P || HID(e))
 #define MERR(c)  do { AX_ = (c); f->r.eflags |= 1; return 0; } while (0)
 
 /* nicht zugesagte Seiten der Box zaehlen (DPMI_MEMORY_LIMIT) */
@@ -804,11 +810,13 @@ static unsigned long unc(int t, long d)
 /* n Seiten eines Blocks ab lp weg */
 static void mb_drop(int t, unsigned long lp, unsigned long n)
 {
-    unsigned long i, z = 0;
+    unsigned long i, z = 0, e;
     if (unc(t, 0)) {
-        for (i = 0; i < n; i++)
-            if (!(v86_mem(VM_GET, t, lp + i, 0) & PTE_HAS))
+        for (i = 0; i < n; i++) {
+            e = v86_mem(VM_GET, t, lp + i, 0);
+            if (!(e & PTE_HAS) || MAPPED(e))
                 z++;
+        }
         unc(t, -(long)z);
     }
     v86_mem(VM_UNMAP, t, lp, n);
@@ -900,6 +908,230 @@ static void lput(int t, unsigned long lin, unsigned long v)
     wput(t, lin + 2, (unsigned)(v >> 16));
 }
 
+/* ---- DPMI 1.0: erweiterter Ausnahmerahmen (0210h-0213h), Geraete- und
+   DOS-Speicher einblenden (0508h, 0509h), docs/DOSBOX.md "DPMI 1.0" ---- */
+static unsigned long lget(int t, unsigned long lin)
+{
+    unsigned a = rb(t, lin) | (rb(t, lin + 1) << 8);
+    unsigned b = rb(t, lin + 2) | (rb(t, lin + 3) << 8);
+    return ((unsigned long)b << 16) | a;
+}
+
+/* Handler holen/setzen: Bit 0 Ausnahmen im Real Mode, Bit 1 setzen. Die
+   Tabelle fuer das PM ist die von 0202h/0203h. Erst mit dem ersten Setzen
+   bekommt das Programm den erweiterten Rahmen, sonst bleibt alles wie
+   bei DPMI 0.9. */
+static unsigned dpx_vec(struct v86_frame *f, int t)
+{
+    unsigned long __far *v;
+    unsigned n = BX_ & 0xFF, is32 = (unsigned)v86_mem(VM_IS32, t, 0, 0);
+    if (n > 31)
+        MERR(0x8021);
+    if ((AX_ & 2) && CX_ != dp_stub[t] && !v86_mem(VM_ISSEL, t, CX_, 0))
+        MERR(0x8022);
+    scratch_map(PG_LIN(dp_st[t]), 4095);
+    v = MK_FP(SCRATCH, (AX_ & 1 ? DP_RXV : 1536) + n * 6);
+    if (AX_ & 2) {
+        v[0] = OFF(f->edx);
+        *(unsigned short __far *)(v + 1) = CX_;
+        dp_xf[t] |= XF_EXC;
+    } else {
+        CX_ = *(unsigned short __far *)(v + 1);
+        f->edx = v[0];
+    }
+    return 0;
+}
+
+/* erweiterten Rahmen ab Stapel + 20h schreiben */
+void __far dpx_put(struct v86_frame *f, int t, unsigned sp, unsigned long fl,
+                   unsigned long cr2)
+{
+    unsigned short *sg = (unsigned short *)f;   /* ES, DS, darunter FS, GS */
+    unsigned rm = (unsigned)(fl >> 17) & 1, i;
+    unsigned long b = v86_selb(t, dp_exss[t]) + sp, x[14];
+    if (v86_mem(VM_IS32, t, 0, 0)) {
+        x[0] = DP_EXRX;
+        x[1] = dp_stub[t];
+    } else {
+        x[0] = ((unsigned long)dp_stub[t] << 16) | DP_EXRX;
+        x[1] = 0;
+    }
+    x[2] = f->vec == 1 && (fl & 0x100) ? 0x8000UL : f->err;  /* Einzelschritt */
+    x[3] = f->r.eip;
+    x[4] = f->r.cs & 0xFFFF;                    /* oben 0: im Programm,  */
+    x[5] = fl;                                  /* wiederholbar          */
+    x[6] = f->r.esp;
+    x[7] = f->r.ss & 0xFFFF;
+    x[8] = rm ? f->r.es & 0xFFFF : sg[0];
+    x[9] = rm ? f->r.ds & 0xFFFF : sg[1];
+    x[10] = rm ? f->r.fs & 0xFFFF : sg[-1];
+    x[11] = rm ? f->r.gs & 0xFFFF : sg[-2];
+    x[12] = x[13] = 0;
+    if (f->vec == 14) {
+        x[12] = cr2;
+        if (cr2 < 0x40000000UL)                 /* nur der Teil der Box  */
+            x[13] = v86_mem(VM_GET, t, cr2 >> 12, 0) & 0xFF;
+    }
+    for (i = 0; i < 14; i++)
+        lput(t, b + 0x20 + i * 4, x[i]);
+}
+
+/* Zustand aus dem erweiterten Rahmen (fr = Anfang des alten) -> 0 weiter
+   im PM, 2 im Real Mode, 1 ungueltig. EFLAGS roh, der Rufer prueft sie. */
+int __far dpx_ret(struct v86_frame *f, int t, unsigned long fr)
+{
+    unsigned short *sg = (unsigned short *)f;
+    unsigned long fl = lget(t, fr + 0x34);
+    unsigned cs = (unsigned)lget(t, fr + 0x30), ss = (unsigned)lget(t, fr + 0x3C);
+    unsigned i, s[4];
+    int rm = (fl & 0x20000UL) != 0;
+    for (i = 0; i < 4; i++) {                   /* ES, DS, FS, GS        */
+        s[i] = (unsigned)lget(t, fr + 0x40 + i * 4);
+        if (!rm && !v86_mem(VM_ISSEL, t, s[i], 0))
+            s[i] = 0;
+    }
+    if (rm) {
+        f->r.es = s[0];
+        f->r.ds = s[1];
+        f->r.fs = s[2];
+        f->r.gs = s[3];
+    } else {
+        if (!v86_mem(VM_ISSEL, t, cs, 0) || !v86_mem(VM_ISSEL, t, ss, 0))
+            return 1;
+        sg[0] = s[0];
+        sg[1] = s[1];
+        sg[-1] = s[2];
+        sg[-2] = s[3];
+    }
+    f->r.eip = lget(t, fr + 0x2C);
+    f->r.cs = cs;
+    f->r.eflags = fl;
+    f->r.esp = lget(t, fr + 0x38);
+    f->r.ss = ss;
+    return rm ? 2 : 0;
+}
+
+/* Darf ein Programm n Seiten ab pp als Geraet sehen? Nie RAM, nie APIC und
+   BIOS (ab FEC00000h), nie die Register von Karten, die Treiber des Kernels
+   bedienen: Platten, Netz, Bruecken, System, USB. Laengen der PCI-Bereiche
+   sind nicht bekannt (Messen hiesse Schreiben): es zaehlt der naechste
+   Anfang darunter und jeder im Bereich. */
+static int dev_ok(unsigned long pp, unsigned long n)
+{
+    struct fapi_pcidev d;
+    unsigned i, r, bad, own = 0;
+    unsigned long v, best = 0;
+    if (pp < mem_top_pg() || pp >= 0xFEC00UL || n > 0xFEC00UL - pp)
+        return 0;
+    for (i = 0; !pci_info(i, &d); i++) {
+        if ((unsigned)(pci_read(d.loc, 0x0C) >> 16) & 0x7F)
+            continue;                           /* PCI-PCI-Bruecke       */
+        bad = d.cls == 1 || d.cls == 2 || d.cls == 6 || d.cls == 8 || d.cls == 12;
+        for (r = 0x10; r <= 0x24; r += 4) {
+            v = pci_read(d.loc, r);
+            if ((v & 1) || !(v & ~15UL))
+                continue;
+            if ((v & 6) == 4)                   /* 64 Bit: obere Haelfte */
+                r += 4;
+            v >>= 12;
+            if (v > pp) {
+                if (v - pp < n && bad)
+                    return 0;
+            } else if (v >= best) {
+                best = v;
+                own = bad;
+            }
+        }
+    }
+    return !own;
+}
+
+/* 0508h/0509h: ECX Seiten ab EDX in Block ESI ab EBX -> 0 oder Fehler */
+static unsigned dpx_map(struct v86_frame *f, int t)
+{
+    unsigned k = mb_idx(t, (unsigned)(f->esi >> 16), SI_), dev = AX_ == 0x0508;
+    unsigned long lp = f->ebx >> 12, pp = f->edx >> 12, n = f->ecx, i, e, o;
+    if (k == NDPM)
+        return 0x8023;
+    if ((((unsigned)f->ebx | (unsigned)f->edx) & 0xFFF) || lp > DPM(t, k).npg ||
+        n > DPM(t, k).npg - lp)
+        return 0x8025;
+    if (!n)
+        return 0;
+    if (dev) {
+        if (!dev_ok(pp, n))
+            return 0x8003;
+    } else {
+        if (pp >= 0xA0 || n > 0xA0 - pp)        /* nur Speicher der Box  */
+            return 0x8003;
+        dp_xf[t] |= XF_PIN;
+        for (i = 0; i < n; i++) {               /* da haben und festhalten */
+            while (!((e = v86_mem(VM_GET, t, pp + i, 0)) & PTE_P))
+                if (!swap_need(t, pp + i))
+                    return 0x8013;
+            v86_mem(VM_SET, t, pp + i, e | PTE_LAZY);
+        }
+    }
+    lp += DPM(t, k).lpg;
+    for (i = 0; i < n; i++) {
+        o = v86_mem(VM_GET, t, lp + i, 0);
+        if ((o & PTE_HAS) && !MAPPED(o)) {      /* zaehlt jetzt als nicht */
+            v86_mem(VM_UNMAP, t, lp + i, 1);    /* zugesagt              */
+            unc(t, 1);
+        }
+        if (dev)                                /* ohne Cache ab 486     */
+            e = PG_LIN(pp + i) | PTE_P | PTE_W | PTE_U | (cpu_486 ? 0x10 : 0);
+        else
+            e = (v86_mem(VM_GET, t, pp + i, 0) & (~0xFFFUL | PTE_W)) | PTE_P | PTE_U;
+        if (!v86_mem(VM_SET, t, lp + i, e)) {
+            v86_mem(VM_TLB, t, 0, 0);
+            return 0x8013;
+        }
+    }
+    if (dev) {
+        dp_xf[t] |= XF_DEV;
+        v86_mem(VM_SV, t, 0, 0);                /* laeuft sie hinten?    */
+    }
+    v86_mem(VM_TLB, t, 0, 0);
+    return 0;
+}
+
+/* Box geht in einem SVGA-Modus nach hinten (bg 1) oder kommt vor: ihren
+   Geraetespeicher aus 0508h verbergen bzw. wieder zeigen. Ein Zugriff
+   dazwischen wartet, bis sie vorn ist (vga_pf). */
+void __far dpx_dev(int t, int bg)
+{
+    unsigned k;
+    unsigned long i, e;
+    for (k = 0; k < NDPM; k++)
+        for (i = 0; i < DPM(t, k).npg; i++) {
+            e = v86_mem(VM_GET, t, DPM(t, k).lpg + i, 0);
+            if (bg ? (e & (PTE_P | PTE_OWN)) == PTE_P && (e >> 12) >= mem_top_pg() : HID(e))
+                v86_mem(VM_SET, t, DPM(t, k).lpg + i, bg ? e & ~PTE_P : e | PTE_P);
+        }
+}
+
+int __far dpx_hid(int t, unsigned long lp)
+{
+    unsigned long e;
+    if (!(dp_xf[t] & XF_DEV) || lp >= 0x40000UL)
+        return 0;
+    e = v86_mem(VM_GET, t, lp, 0);
+    return HID(e);
+}
+
+/* letztes DPMI-Programm fertig: Seiten aus 0509h duerfen wieder hinaus */
+void __far dpx_end(int t)
+{
+    unsigned i;
+    unsigned long e;
+    for (i = 0; i < 0xA0; i++) {
+        e = v86_mem(VM_GET, t, i, 0);
+        if ((e & (PTE_P | PTE_LAZY)) == (PTE_P | PTE_LAZY))
+            v86_mem(VM_SET, t, i, e & ~PTE_LAZY);
+    }
+}
+
 unsigned __far dpm31(struct v86_frame *f, int t)
 {
     unsigned short *sg = (unsigned short *)f;   /* ES, DS                */
@@ -913,9 +1145,16 @@ unsigned __far dpm31(struct v86_frame *f, int t)
         wput(t, at, 0x0006);                    /* Wirt 6.x              */
         lput(t, at + 2, 0x442D5441UL);          /* "AT-DOS"              */
         wput(t, at + 6, 0x534F);
-        AX_ = 0x0033;                           /* A/D-Bits, Ausnahmen   */
-        CX_ = DX_ = 0;                          /* wiederholbar, genullt,*/
-        return 0;                               /* Schreibschutz         */
+        AX_ = 0x003F;                           /* A/D-Bits, Ausnahmen   */
+        CX_ = DX_ = 0;                          /* wiederholbar, 0508h,  */
+        return 0;                               /* 0509h, genullt,       */
+    }                                           /* Schreibschutz         */
+    if (AX_ >= 0x0210 && AX_ <= 0x0213)
+        return dpx_vec(f, t);
+    if (AX_ == 0x0508 || AX_ == 0x0509) {
+        if ((r = dpx_map(f, t)) != 0)
+            MERR(r);
+        return 0;
     }
     if (AX_ == 0x0501 || AX_ == 0x0503) {
         n = ((((unsigned long)BX_ << 16) | CX_) + 4095) >> 12;
@@ -1003,8 +1242,8 @@ unsigned __far dpm31(struct v86_frame *f, int t)
             e = v86_mem(VM_GET, t, lp + n, 0);
             if (AX_ == 0x0506) {
                 w = 0;
-                if (e & PTE_HAS)
-                    w = 1 | ((e & PTE_W) << 2);
+                if (e)
+                    w = (MAPPED(e) ? 2 : 1) | ((e & PTE_W) << 2);
                 if (e & PTE_P)
                     w |= 0x10 | (e & PTE_AD);
                 if (!wput(t, at + n * 2, (unsigned)w)) {
@@ -1015,6 +1254,10 @@ unsigned __far dpm31(struct v86_frame *f, int t)
             }
             w = rb(t, at + n * 2) | ((unsigned long)rb(t, at + n * 2 + 1) << 8);
             i = (unsigned)w & 7;
+            if (i < 2 && MAPPED(e)) {           /* war nur eingeblendet  */
+                v86_mem(VM_SET, t, lp + n, 0);
+                e = 0;
+            }
             if (i == 0) {
                 if (e & PTE_HAS) {
                     v86_mem(VM_UNMAP, t, lp + n, 1);
@@ -1038,7 +1281,7 @@ unsigned __far dpm31(struct v86_frame *f, int t)
             } else if (i != 1 && i != 3) {
                 r = 0x8021;
                 break;
-            } else if (!(e & PTE_HAS)) {
+            } else if (!e) {
                 r = 0x8002;
                 break;
             } else {                            /* swap_out kann e geaendert haben */

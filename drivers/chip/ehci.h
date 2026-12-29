@@ -315,7 +315,7 @@ static void ehci_piece(struct ehci *c)
     dir = (x->setup ? x->setup[0] : x->ep) & 0x80 ? ET_IN : 0;
     if (x->setup) {
         for (i = 0; i < 8; i++)
-            c->m[EO_SETUP + i] = x->setup[i];
+            hm_wr8(c->m, EO_SETUP + i, x->setup[i]);
         um_wr(c->m, EOTD(0) + 12, c->pm + EO_SETUP);
         ehci_td(c, ET_SETUP, 8, 1);
     }

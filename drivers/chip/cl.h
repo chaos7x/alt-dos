@@ -7,10 +7,16 @@
  * Alle Register sind Ports der VGA (3C0h-3DFh), das BIOS braucht er nicht.
  * Den Bildspeicher sieht er linear in BAR 0.
  *
+ * Die 6.x laesst den Modus dem VESA-BIOS, zeichnet in 8 bis 32 Bit und auch
+ * auf GD5426-GD5429 (ISA/VLB). Dafuer der Teil "ohne eigenen Modus" am Ende:
+ * cl_adopt statt cl_begin/cl_set, dann cl_col und cl_run. Ab dem GD5429 gehen
+ * diese Auftraege auch ohne Ports, ueber die Register im Speicher (k->mm,
+ * vorher cl_mmio) - so darf die Einheit benutzen, wer keine Ports hat.
+ *
  * Nachgelesen, eigene Umsetzung: X.Org-Treiber cirrus (MIT: alp_driver.c,
  * alp_hwcurs.c, CirrusClk.c) und CIRRUS.SYS der 6.x (drivers/cirrus.c).
  *
- * Nur 16 Bit je Punkt.
+ * Der Teil mit eigenem Modus kann nur 16 Bit je Punkt.
  *
  * Ablauf der Huelle, "warten" heisst: mit Frist wiederholen
  *   cl_id, cl_alive, cl_begin, cl_save; cl_set           ... am Ende cl_text
@@ -36,6 +42,8 @@
 #define CL_5436     8
 #define CL_5446     16
 #define CL_5480     32
+#define CL_5426     64                  /* und 5428, nur 6.x             */
+#define CL_5429     128                 /* nur 6.x                        */
 
 struct cl {
     uint8_t kind, mode;
@@ -45,6 +53,11 @@ struct cl {
     uint8_t c_and[128], c_xor[128];
     uint8_t saved;
     uint8_t s_misc, s_06, s_hdr, s_seq[6], s_cr[3], s_gc[5];
+    /* nur "ohne eigenen Modus" */
+    HWREGS mm;                          /* Register im Speicher, 0 = Ports */
+    uint16_t maxw, maxh;                /* Byte und Zeilen je Auftrag     */
+    uint8_t bsh, wide;                  /* Byte je Punkt = 1 << bsh; Farben
+                                           mit 32 Bit                     */
 };
 
 struct cl_mode {
@@ -417,6 +430,127 @@ static void cl_curpos(struct cl *k, int16_t x, int16_t y, uint8_t on)
         k->cur = on;
         cl_wr(CL_SEQ, 0x12, on);
     }
+}
+
+/* ---- ohne eigenen Modus (6.x) ---------------------------------------- */
+
+#define CL_MMWIN    0x1000              /* eingeblendet ab B8000h         */
+
+/* Kennung aus CR27h -> 1 = hat eine 2D-Einheit */
+static int cl_crid(struct cl *k, uint8_t id)
+{
+    id &= 0xFC;
+    k->kind = id == 0x90 || id == 0x98 ? CL_5426 : id == 0x9C ? CL_5429 :
+              id == 0xA0 ? CL_5430 : id == 0xA4 ? CL_5434S : id == 0xA8 ? CL_5434 :
+              id == 0xAC ? CL_5436 : id == 0xB8 ? CL_5446 : id >= 0xBC ? CL_5480 : 0;
+    k->wide = id >= 0xA4;
+    k->maxw = id >= 0xA8 ? 8192 : 2048;
+    k->maxh = id >= 0xAC ? 2048 : 1024;
+    return k->kind != 0;
+}
+/* Modus steht schon -> 1 = damit geht es */
+static int cl_adopt(struct cl *k, uint16_t w, uint16_t h, uint16_t pitch, uint8_t bpp)
+{
+    if (bpp != 8 && bpp != 15 && bpp != 16 && (bpp != 32 || k->maxw < 8192))
+        return 0;
+    k->bsh = bpp == 8 ? 0 : bpp == 32 ? 2 : 1;
+    if (!w || !h || pitch > 8191 || pitch & ((1 << k->bsh) - 1) ||
+        w > pitch >> k->bsh || w > k->maxw >> k->bsh)
+        return 0;
+    k->w = w;
+    k->h = h;
+    k->pitch = pitch;
+    return 1;
+}
+/* Register im Speicher bei B8000h zeigen (nur im Grafikmodus) -> 1 = kann
+   die Karte; index 3C4h stellt die Huelle wieder her */
+static int cl_mmio(struct cl *k, uint8_t on)
+{
+    if (k->kind == CL_5426)
+        return 0;
+    cl_wr(CL_SEQ, 0x17, (cl_rd(CL_SEQ, 0x17) & ~(on ? 0x44 : 0x04)) | (on ? 0x04 : 0));
+    return 1;
+}
+static int cl_mbusy(struct cl *k)
+{
+    return k->mm ? hm_rd8(k->mm, 0x40) & 0x09 : cl_busy();
+}
+static void cl_stat(struct cl *k, uint8_t v)
+{
+    if (k->mm)
+        hm_wr8(k->mm, 0x40, v);
+    else
+        cl_wr(CL_GC, 0x31, v);
+}
+static void cl_reset(struct cl *k)
+{
+    cl_stat(k, 0x04);
+    cl_stat(k, 0);
+}
+/* Farben; ueber Ports sind es auch Register der VGA: die Huelle stellt GR00h
+   und GR01h danach zurueck */
+static void cl_col(struct cl *k, uint8_t front, uint32_t c)
+{
+    if (k->mm) {
+        if (k->wide)
+            hm_wr32(k->mm, front << 2, c);
+        else
+            hm_wr16(k->mm, front << 2, (uint16_t)c);
+        return;
+    }
+    cl_wr(CL_GC, front, (uint8_t)c);
+    cl_wr(CL_GC, 0x10 | front, (uint8_t)((uint16_t)c >> 8));
+    if (k->wide) {
+        cl_wr(CL_GC, 0x12 | front, (uint8_t)(c >> 16));
+        cl_wr(CL_GC, 0x14 | front, (uint8_t)(c >> 24));
+    }
+}
+/* Farbe, die beim Loecherlassen nicht geschrieben wird (GD5426/28 vergleichen,
+   die anderen sehen auf die Bits) */
+static void cl_skip(struct cl *k, uint16_t c)
+{
+    if (!k->bsh)
+        c = (c & 0xFF) | c << 8;
+    if (k->mm) {
+        hm_wr16(k->mm, 0x1C, c);
+        hm_wr16(k->mm, 0x20, 0);
+    } else {
+        cl_wr2(0x34, c);
+        cl_wr2(0x38, 0);
+    }
+}
+/* Auftrag: mode wie cl_blt (ohne die Farbtiefe), bytes je Zeile bis maxw, h bis
+   maxh. Rueckwaerts zeigen src und dst auf das letzte Byte */
+static void cl_run(struct cl *k, uint32_t src, uint32_t dst, uint16_t bytes, uint16_t h,
+                   uint8_t mode, uint8_t rop)
+{
+    mode |= k->bsh == 2 ? 0x30 : k->bsh << 4;
+    if (k->mm) {
+        hm_wr32(k->mm, 0x08, (uint32_t)(uint16_t)(h - 1) << 16 | (uint16_t)(bytes - 1));
+        hm_wr32(k->mm, 0x0C, (uint32_t)k->pitch << 16 | k->pitch);
+        hm_wr32(k->mm, 0x10, dst);
+        hm_wr32(k->mm, 0x14, src);      /* Byte 3: Maske 0                */
+        hm_wr8(k->mm, 0x18, mode);
+        hm_wr8(k->mm, 0x1A, rop);
+        if (k->maxh == 2048)
+            hm_wr8(k->mm, 0x1B, 0);
+        hm_wr8(k->mm, 0x40, 0x02);
+        return;
+    }
+    cl_wr2(0x20, bytes - 1);
+    cl_wr2(0x22, h - 1);
+    cl_wr2(0x24, k->pitch);
+    cl_wr2(0x26, k->pitch);
+    cl_wr2(0x28, (uint16_t)dst);
+    cl_wr(CL_GC, 0x2A, (uint8_t)(dst >> 16));
+    cl_wr2(0x2C, (uint16_t)src);
+    cl_wr(CL_GC, 0x2E, (uint8_t)(src >> 16));
+    cl_wr(CL_GC, 0x2F, 0);
+    cl_wr(CL_GC, 0x30, mode);
+    cl_wr(CL_GC, 0x32, rop);
+    if (k->maxh == 2048)
+        cl_wr(CL_GC, 0x33, 0);
+    cl_wr(CL_GC, 0x31, 0x02);
 }
 
 #endif

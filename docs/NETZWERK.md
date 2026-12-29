@@ -219,6 +219,9 @@ Statt PPP/Modem mehr Karten. Reihenfolge (abgestimmt): erst verbreitete
 ISA-Karten, die auch der 286 nutzen kann, dann PCI. Was es schon gab:
 NE2000.SYS (NE1000/NE2000, RTL8019AS über ISA-PnP, RTL8029 und weitere
 ne2k_pci), RTL8139.SYS, PCNET.SYS (nur PCI), E1000.SYS, VIONET.SYS.
+Seit 6.9 (29.12.2026) stehen die Karten selbst in `drivers/chip/`, gemeinsam
+mit der 7.x, und der Rahmen in `drivers/nethull.h` und `nethullp.h`
+(`docs/TREIBERKERN.md`); Schalter und Meldungen sind geblieben.
 
 1. **WD8003/WD8013 (SMC Elite) und 3C503** – erledigt (unten).
 2. **3Com 3C509B (EtherLink III)** – erledigt (unten).
