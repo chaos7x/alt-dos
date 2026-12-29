@@ -1120,12 +1120,22 @@ static unsigned vio_over(unsigned b, int t)
     return 0;
 }
 
+/* Fernzeiger aus einer Struktur des Programms: einmal lesen (die Pruefung
+   kann schlafen, ein anderer Thread die Struktur derweil aendern) und mit
+   der Stufe des Programms pruefen, wie es fapi_inner bei usel tut.
+   -> Selektor zum Schreiben von n Byte ab off, 0 = nicht erlaubt */
+static unsigned usr_buf(unsigned sel, unsigned off, unsigned n)
+{
+    sel |= 3;
+    return kf_user_ok(sel, off, n, 1) ? sel : 0;
+}
+
 /* VW_GFX: Stand und Schatten der Grafik einer Box. Vorn steht das Bild
    auf der Karte, der Puffer ist dann alt (front = 1). */
 static unsigned vio_gfxget(struct fapi_viogfx __far *v)
 {
     unsigned short w[8];
-    unsigned b = v->task, n = v->len, o, k;
+    unsigned b = v->task, n = v->len, o, k, bo, bs;
     unsigned long lin;
     int s;
     if (b >= NTASK || task[b].state == T_FREE || (s = task[b].session) < 0 || !ses[s].used)
@@ -1145,7 +1155,8 @@ static unsigned vio_gfxget(struct fapi_viogfx __far *v)
         return 0;
     lin = v->off;                       /* einmal lesen: kf_user_ok schlaeft
                                            evtl., gfx_save kann danach weg sein */
-    if (lin >= VWG_SIZE || n > VWG_SIZE - lin || !kf_user_ok(v->bufs, v->bufo, n, 1) ||
+    bo = v->bufo;
+    if (lin >= VWG_SIZE || n > VWG_SIZE - lin || !(bs = usr_buf(v->bufs, bo, n)) ||
         !ses[s].gfx_save)
         return FAPI_ERROR;
     for (o = 0; o < n; o += k) {        /* stueckweise: fehlt eine Seite
@@ -1155,7 +1166,7 @@ static unsigned vio_gfxget(struct fapi_viogfx __far *v)
             return FAPI_ERROR;
         win_save(w);
         scratch_map(PG_LIN(ses[s].gfx_save) + lin + o, 0x3FFF);
-        far_copy(v->bufs, v->bufo + o, SCRATCH, 0, k);
+        far_copy(bs, bo + o, SCRATCH, 0, k);
         win_restore(w);
     }
     return 0;
