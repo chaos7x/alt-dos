@@ -715,7 +715,9 @@ Weiterarbeit der 286-Linie (freigegeben: `5.0` bis `5.8`, neueste: `v5.8`).
   `\DOS\SYSTEM`), schaltet `IFS=EXT.IFS` ein. Zurück mit `CONVERT X:
   /FS:FAT16` bzw. `/FS:FAT32` (Dateien bleiben liegen, wo Block und
   Cluster passen; Verweise/Gerätedateien nur mit `/NOEA`, sie
-  entfallen). `docs/EXT-SCHREIBEN.md`
+  entfallen). Zwischen HPFS und ext2/ext3 geht es nur in zwei Schritten
+  über FAT32, bis 260 MB über FAT16 – CONVERT nennt dann beide Befehle
+  (6.9, 29.12.2026). `docs/EXT-SCHREIBEN.md`
 - USB-Sticks (6.6: `DEVICE=UHCI.SYS` allein; seit 21.12.2026 auf `main`
   `USBD.SYS`, dann Host-Treiber, dann `USBSTOR.SYS`) – eigener kleiner USB-Stapel für
   UHCI-Controller (Intel PIIX3/PIIX4, VIA; P3B-F), USB-Massenspeicher
