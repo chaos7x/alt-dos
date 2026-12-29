@@ -5494,7 +5494,7 @@ static int execute_line(char *l)
 {
     static unsigned hh[2];
     unsigned save_in, save_out, h, prev = 0, old_con;
-    int n, i, rc = 1, simple = 1;
+    int n, i, rc = 1, simple = 1, w;
     char *p;
 
     for (p = l; *p; p++)
@@ -5531,7 +5531,12 @@ static int execute_line(char *l)
             DosClose(h);
         }
         if (i < n - 1) {
-            if (DosPipe(hh)) {
+            /* alle Pipes belegt: der vordere Teil frueherer Zeilen laeuft
+               im Hintergrund noch aus ("A | gibtsnicht" kehrt sofort
+               zurueck) - bis 5 s warten statt den Befehl auszulassen */
+            for (w = 0; (h = DosPipe(hh)) != 0 && w < 100; w++)
+                DosSleep(50);
+            if (h) {
                 puts("Keine Pipe mehr frei.\n");
                 break;
             }

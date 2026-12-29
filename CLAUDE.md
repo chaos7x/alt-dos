@@ -54,9 +54,9 @@ bleibt daneben stehen.
 **Seit 29.12.2026 steht auf `6.8` die 6.8.2 zur Prüfung** (Härtung der
 Netzprogramme, dazu be376fa3, 97288f6b, a974cc53, d905fb0b, 41dfaf81, fa8868a6, 004e8944, c57b0491): ein Push baut nur die Testfassung `test-6.8.2`, `v6.8.1`
 bleibt die neueste; Freigabe erst auf Wort des Nutzers.
-Korrekturen daher auf `main` sammeln und erst auf Wort des Nutzers als
-6.8.2 mit Testfassung per
-`cherry-pick -x` auf `6.8`. Geprüft nur in 86Box und QEMU, das steht so im
+Gefundene Fehler auf `main` beheben und ohne Rückfrage per
+`cherry-pick -x` auf `6.8` (6.8.2) und `5.8` (5.8.1) übernehmen
+(Entscheidung des Nutzers, 29.12.2026). Geprüft nur in 86Box und QEMU, das steht so im
 Release-Text (`docs/releases/6.8.md`, `6.8.1.md`).
 
 AT-DOS 6.6 ist fertig (Entscheidung des Nutzers, 23.12.2026: „Beide

@@ -53,8 +53,8 @@ Dateizeiger und Pipes mehrerer Threads in OS/2-Programmen
 (`docs/OS2-1X.md`); `FAPI_SEEK` prüfte die Adresse des Ergebnisses nur auf
 Lesen.
 
-Zweite Durchsicht nach gewöhnlichen Fehlern (29.12.2026, nur `main`; alle
-stecken auch in 6.8.1, Aufnahme in 6.8.2 nur auf Wort des Nutzers), dazu rund
+Zweite Durchsicht nach gewöhnlichen Fehlern (29.12.2026, auf Wort des Nutzers
+auch in 6.8.2 und 5.8.1; alle stecken auch in 6.8.1 und 5.8), dazu rund
 360 Aufrufe der Textwerkzeuge mit Linux verglichen, geprüft in QEMU:
 - Datenverlust: `MOVE /Y A A`, `MOVE A .` und `MOVE` mit fehlender Quelle
   löschten das vorhandene Ziel, `COPY A+B A` leerte A, SED und PATCH kürzten
@@ -67,7 +67,9 @@ stecken auch in 6.8.1, Aufnahme in 6.8.2 nur auf Wort des Nutzers), dazu rund
   die sich erst hinten unterscheiden, `DlgDirSelectComboBox` gab
   Verzeichnisse und Laufwerke mit Klammern zurück.
 - Hänger: XCOPY fragte in Stapeldateien nach, obwohl das Ziel eine Datei ist;
-  SEQ lief am Ende des Zahlenbereichs endlos.
+  SEQ lief am Ende des Zahlenbereichs endlos. Mehrere Pipes kurz
+  hintereinander, deren hinterer Befehl sofort endet: „Keine Pipe mehr
+  frei“, der Befehl fiel aus; CMD wartet jetzt bis 5 s.
 - Schreibfehler (volle Diskette) melden jetzt auch SED, PATCH, UNIQ, TEE und
   der Registry-Dienst; TOUCH legte bei falschen Schaltern Dateien an.
 Einzelheiten: `docs/WERKZEUGE.md` „Durchsicht 29.12.2026“.
@@ -97,6 +99,9 @@ QEMU gegen Samba (AES-128-GCM, AES-128-CCM, AES-256-GCM: `ls`, `get`, `put`,
 Dateien gleich; ohne Verschlüsselung weiter in Ordnung).
 Dazu auf Wort des Nutzers (29.12.2026) die beiden ext-Korrekturen fa8868a6 und
 004e8944 (`docs/EXT-SCHREIBEN.md`), in QEMU und 86Box geprüft.
+Ebenso die zweite Durchsicht oben (439a1625, 192691c0, Pipes), in QEMU
+geprüft. Gefundene Fehler kommen seitdem ohne Rückfrage in 6.8.2 und 5.8.1
+(Entscheidung des Nutzers, 29.12.2026); die Freigabe bleibt auf sein Wort.
 Ebenso (Entscheidung des Nutzers, 30.12.2026) der `VW_GFX`-Teil von
 c57b0491 (Prüfung `tests/box/gfxt.c`), in QEMU geprüft.
 

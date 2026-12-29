@@ -615,7 +615,8 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   alles wie vorher. Gleicher Pfad = nur umbenennen (Groß/klein). CMD:
   `if_exist` (Platzhalter, `X\NUL`, `X\`, fehlendes Laufwerk), `COPY A+B A`
   hängt an, `COPY A+B B` wird abgelehnt, `for_redir` setzt die Umleitung je
-  Durchlauf ein; Zwischenspeicher dafür ist `cbuf`, denn DGROUP von CMD ist
+  Durchlauf ein, `execute_line` wartet auf eine freie Pipe (vier im ganzen
+  System; vordere Teile laufen im Hintergrund aus); Zwischenspeicher dafür ist `cbuf`, denn DGROUP von CMD ist
   voll. SED und GREP: Zeilen bis 8.191 Zeichen, `[[:digit:]]` usw.
   (`apps/cclass.h`); SED kann `s///2g` und `0,/re/`, behält die Zeilenenden
   und bricht ab, statt zu kürzen (mit `-i` bleibt die Datei, wie sie war).
