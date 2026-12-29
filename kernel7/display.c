@@ -25,6 +25,7 @@ struct disp {
 static struct disp *disp;               /* es gibt nur eine Anzeige */
 static struct nk_display card;
 uint8_t disp_there;
+static uint16_t own;                    /* Ports der Karte, 0 = keine */
 
 /* Textmodus; bleibt, solange die Karte in der Grafik steht */
 static struct hal_vga *text;
@@ -51,7 +52,14 @@ void disp_probe(uint32_t loc)
         pci_write(loc, PCI_BAR(i), 0xFFFFFFFFUL);
         v = pci_read(loc, PCI_BAR(i));
         pci_write(loc, PCI_BAR(i), base);
-        if (base & 1 || !(base & ~15UL))
+        if (base & 1) {
+            if (!own && base < 0x10000 && base & 0xFFF0) {
+                own = (uint16_t)(base & 0xFFF0);
+                card.bar[n].base = own; /* size bleibt 0 */
+            }
+            continue;
+        }
+        if (!(base & ~15UL))
             continue;
         if ((base & 6) == 4 && i < 5)   /* 64 Bit: ueber 4 GB ohne uns */
             hi = pci_read(loc, PCI_BAR(++i));
@@ -229,7 +237,7 @@ static int32_t set_mode(uint32_t user)
 
 static int32_t set_text(struct disp *d)
 {
-    hal_ports(0);
+    hal_ports(0, 0);
     if (card.flags & NKDF_FIRMWARE)
         return 0;
     cons_hold();
@@ -283,7 +291,7 @@ int32_t disp_ctl(struct kobj *k, const uint32_t *a)
     if (a[1] == NKDI_PORTS) {
         if (card.flags & NKDF_FIRMWARE)
             return NK_E_DENIED;
-        return hal_ports(a[2] ? &current->proc->vm.as : 0) ? 0 : NK_E_NOMEM;
+        return hal_ports(a[2] ? &current->proc->vm.as : 0, own) ? 0 : NK_E_NOMEM;
     }
     if (a[1] == NKDI_MODE)
         return set_mode(a[2]);
@@ -354,7 +362,7 @@ void disp_close(struct kobj *k)
 {
     struct disp *d = (struct disp *)k;
     uint32_t f;
-    hal_ports(0);
+    hal_ports(0, 0);
     cons_gfx(0);
     f = hal_irq_save();
     timer_cancel(&d->tmo);

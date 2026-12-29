@@ -179,7 +179,7 @@ static void tss_move(struct tss *t, uint32_t len)       /* Interrupts aus */
     __asm__ volatile("ltr %w0" : : "r"(SEL_TSS));
 }
 
-int hal_ports(struct hal_as *as)
+int hal_ports(struct hal_as *as, uint32_t own)
 {
     static uint32_t pages = NOPAGE;
     uint32_t f, p, old;
@@ -201,6 +201,8 @@ int hal_ports(struct hal_as *as)
         memset(map + 0x3C0 / 8, 0, 4);
         for (old = 0x42E8; old < 0xF000; old += 0x400)
             map[old / 8] = 0xF0;
+        if (own && own / 8 + 2 <= PORT_BYTES)
+            memset(map + own / 8, 0, 2);
         f = hal_irq_save();
         pages = p;
         tss_move(P2V(p), 2 * PAGE_SIZE);

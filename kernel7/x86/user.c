@@ -57,7 +57,7 @@ void hal_as_free(struct hal_as *as)     /* Programmseiten sind schon weg */
     list_del(&as->node);
     hal_irq_restore(f);
     if (as == ports_as)
-        hal_ports(0);
+        hal_ports(0, 0);
     for (i = 0; i < NUSER; i++)
         if (d[i]) {
             page_free(d[i] & ~(PAGE_SIZE - 1));

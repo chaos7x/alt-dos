@@ -32,8 +32,10 @@ struct card {
     /* dafuer: Punkte lesen und schreiben, wie sie im Bildspeicher stehen */
     void (*save)(const struct rect *r, uint32_t *px);
     void (*put)(const struct rect *r, const uint32_t *px);
+    /* 0 oder: vor jedem Warten; wie lange es hoechstens dauern darf, ms */
+    uint32_t (*flush)(int shown);
 };
-extern const struct card card_mga, card_s3, card_trio, card_cl, card_bochs,
+extern const struct card card_mga, card_s3, card_trio, card_cl, card_vmw, card_vmw0, card_bochs,
                          card_linear;
 extern struct nk_display d;
 extern int W, H;
