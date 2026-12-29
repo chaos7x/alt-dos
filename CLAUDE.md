@@ -2131,6 +2131,14 @@ nötig: a974cc53 (DEM) und 41dfaf81 (Threads in der OS/2-Schicht).
 29.12.2026, dort `docs/OPTIMIERUNG.md` B32): Schriftsuche (`tt_find1`,
 `tt_realize`), `acq_str`/`orb1`/`orb2` (acq.c), `rn_scan`, `wscan_kid`,
 `ob_lo`, `dcvo`, `ladd`, `fast8`. Alles 286-Code, `ROP32` ist ohne `CPU386` leer.
+(330) offen, *Fehler* (Datenverlust) – Dateibefehle und Textwerkzeuge (main
+192691c0, 439a1625, 29.12.2026, Liste dort in `docs/VERSIONEN.md`): MOVE auf
+sich selbst oder ohne Quelle, `COPY A+B A`, SED/PATCH bei langen Zeilen,
+IF EXIST, FOR mit Umleitung, GREP, FIND, DIFF, SEQ, UNIQ, TEE, TOUCH, XCOPY,
+Registry-Dienst, `DlgDirSelectComboBox`. 286-Code; MOVE, SED, GREP, FIND, DIFF, PATCH, SEQ, UNIQ,
+TEE, TOUCH und `lines.h` waren hier gleich wie auf main (ganze Datei
+übernehmen, dazu `apps/cclass.h`), task_cmd.c, task_xcopy.c, task_regsrv.c und u16x.c von Hand;
+DGROUP von CMD beachten. Steckt auch in 5.8.
 **Fehlerbehebungen aus 6.8 sind bis (306) übernommen** (28.12.2026; bis
 (292) = main ed91b7df am 27.12.2026). Was darüber „offen“ heißt, sind neue Funktionen oder Tempo
 und kommt nur auf Wort des Nutzers; beim nächsten Durchgang ab (307)
