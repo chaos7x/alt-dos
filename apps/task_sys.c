@@ -254,8 +254,8 @@ void main(void)
     if (DosQFSInfo(dst, &fi) || (!same(fi.fsname, "FAT") && !same(fi.fsname, "FAT32") &&
                                  !(hp = same(fi.fsname, "HPFS")) &&
                                  !(hp = nt = same(fi.fsname, "NTFS")) &&
-                                 !(ex = same(fi.fsname, "EXT2") || same(fi.fsname, "EXT3")))) {
-        puts("AT-DOS startet von FAT, FAT32, HPFS, NTFS, ext2 und ext3 (zuerst FORMAT).\r\n");
+                                 !(ex = fi.fsname[0] == 'E' && fi.fsname[2] == 'T'))) {
+        puts("AT-DOS startet von FAT, FAT32, HPFS, NTFS und ext2 bis ext4 (zuerst FORMAT).\r\n");
         DosExit(1);
     }
 #else

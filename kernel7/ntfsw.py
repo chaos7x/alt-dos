@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""NTFS schreiben auf dem Baurechner: zufaellige Auftraege an ntfshost (der Code des
+"""NTFS und ext schreiben auf dem Baurechner: zufaellige Auftraege an ntfshost (der Code des
 Kernels), daneben ein Modell. Danach muessen Inhalt und Aufbau (tools/ntfsck.py,
 ntfsresize) stimmen.
 
   ntfsw.py ntfshost ABBILD [-n auftraege] [-s zahl] [-p seiten] [-k abstuerze] [-m]
+
+ntfshost mit -DHOST_EXT und ABBILD mit ext2/3/4: der Aufbau wird dann mit e2fsck geprueft.
 
 ABBILD bleibt, wie es ist (auch was schon darauf ist, muss bleiben). -k: so oft faellt
 unterwegs der Strom aus; danach muss alles da sein, was vor dem letzten Sichern stand, und
@@ -29,7 +31,9 @@ sys.path.insert(0, TOOLS)
 import ntfsck
 
 # Windows fuehrt Groessen im Verzeichnis nicht immer nach
-VORHER = set(ntfsck.Vol(a.abbild).check())
+with open(a.abbild, 'rb') as h:
+    EXT = h.read(1082)[1080:] == b'\x53\xef'
+VORHER = set() if EXT else set(ntfsck.Vol(a.abbild).check())
 R = random.Random(a.s)
 IDX = np.arange(1 << 25, dtype=np.uint32) * np.uint32(0x9E3779B1)
 
@@ -57,6 +61,11 @@ def liste(img):
 
 
 def pruefe(img, dirty=False):
+    if EXT:
+        r = subprocess.run(['e2fsck', '-fn', img], capture_output=True, text=True)
+        if r.returncode:
+            print(r.returncode, r.stdout[-3000:], r.stderr[-600:])
+        return not r.returncode
     v = ntfsck.Vol(img)
     e = [x for x in v.check(dirty) if x not in VORHER]
     if e:
@@ -381,7 +390,14 @@ try:
                 y = Lauf(img, R.randint(1, 1 << R.randint(1, 10)))
                 y('S')
                 y.ende()
+            if EXT and R.random() < .5:     # Linux spielt nach; danach darf nichts zu tun sein
+                r = subprocess.run(['e2fsck', '-p', img], capture_output=True, text=True)
+                if r.returncode > 1:
+                    print('e2fsck -p', r.returncode, r.stdout[-2000:])
+                    ok = False
+                ok = pruefe(img) and ok
             y = Lauf(img)               # nachspielen, dann ordentlich beenden
+            y('L nach')                 # das erste Schreiben raeumt auch Verwaistes auf
             y('S')
             o = y.ende()
             if 'ENDE 0' not in o:

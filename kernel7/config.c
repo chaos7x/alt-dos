@@ -327,9 +327,9 @@ static uint32_t load_whole(const char *name, uint32_t *size, int32_t *r)
     return mem;
 }
 
-static int checkable(const char *t)     /* von AUTOCHK: FAT, HPFS, EXT2, EXT3 */
+static int checkable(const char *t)     /* von AUTOCHK: FAT, HPFS, EXT2 bis EXT4 */
 {
-    return *t == 'F' || *t == 'H' || t[3] == '2' || t[3] == '3';
+    return *t == 'F' || *t == 'H' || (t[3] >= '2' && t[3] <= '4');
 }
 
 /* Nicht sauber abgemeldete Laufwerke und die aus C:\AUTOCHK.LST pruefen,

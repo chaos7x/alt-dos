@@ -660,12 +660,17 @@ static int zeros(struct vnode *vn, uint32_t size)
             to = size;
         mutex_lock(&v->lock);
         if (vn->n.size == at) {
+            struct cpage *alt = 0;
             r = v->fs->prepare(v);
+            if (!r && at & (PAGE_SIZE - 1))     /* siehe file_write */
+                r = cache_get(vn, at >> PAGE_SHIFT, &alt);
             if (!r)
                 r = v->fs->extend(vn, to);
-            if (!r)
-                r = at & (PAGE_SIZE - 1) ? cache_get(vn, at >> PAGE_SHIFT, &p)
-                                         : cache_zero(vn, at >> PAGE_SHIFT, &p);
+            p = alt;
+            if (!r && !p)
+                r = cache_zero(vn, at >> PAGE_SHIFT, &p);
+            if (r && alt)
+                cache_put(alt);
             if (!r) {
                 vn->n.size = to;        /* dahinter waren schon Nullen */
                 touched(vn);
@@ -749,13 +754,16 @@ int32_t file_write(struct vnode *vn, uint32_t buf, uint32_t len,
         if (n > 0xFFFFFFFFUL - at)      /* 4 GB - 1 fasst FAT */
             n = 0xFFFFFFFFUL - at;
         r = !n || at > old ? NK_E_FULL : v->fs->prepare(v);
+        /* Was von der Seite stehen bleibt, zuerst lesen: in Luecken belegt fill gleich
+         * Bloecke, und in denen steht noch Altes */
+        if (!r && (o || (at < old && n < PAGE_SIZE)))
+            r = cache_get(vn, at >> PAGE_SHIFT, &p);
         if (!r && at < old && v->fs->fill)
             r = v->fs->fill(vn, at, at + n < old ? at + n : old);
         if (!r && at + n > old)
             r = v->fs->extend(vn, at + n);
-        if (!r)
-            r = o || (at < old && n < PAGE_SIZE) ? cache_get(vn, at >> PAGE_SHIFT, &p)
-                  : cache_zero(vn, at >> PAGE_SHIFT, &p);
+        if (!r && !p)
+            r = cache_zero(vn, at >> PAGE_SHIFT, &p);
         if (!r) {
             if (at + n > old)
                 vn->n.size = at + n;
@@ -763,7 +771,8 @@ int32_t file_write(struct vnode *vn, uint32_t buf, uint32_t len,
             /* schon jetzt: neue Seiten duerfen nicht als das stehen bleiben,
              * was vorher auf der Platte lag */
             cache_dirty(p, 255);
-        }
+        } else if (p)
+            cache_put(p);
         mutex_unlock(&v->lock);
         if (r)
             break;

@@ -25,6 +25,9 @@ gcc $F -fexec-charset=CP437 -Ifapi -Iinclude -Ichk -I$T/b -include atver.h -o $T
 gcc -m32 -g -O1 -w -fsanitize=address,undefined -fno-sanitize=alignment -funsigned-char \
     -fno-builtin -Ihost -Iinclude -Ix86 -I$T/b -I. -o $T/ntfshost ntfshost.c cache.c file.c \
     fs.c utf.c ntfs.c || exit 1
+gcc -m32 -g -O1 -w -fsanitize=address,undefined -fno-sanitize=alignment -funsigned-char \
+    -fno-builtin -Ihost -Iinclude -Ix86 -I$T/b -I. -DHOST_EXT -o $T/exthost ntfshost.c cache.c \
+    file.c fs.c utf.c ext.c || exit 1
 gcc -D_FILE_OFFSET_BITS=64 -O2 -g -Wall -Wextra -Werror -Wno-unused-function -fsanitize=address,undefined \
     -fno-sanitize=alignment -Ifmt -Iinclude -Ihost -Ix86 -I$T/b -I. -o $T/fmthost fmt/host.c fmt/mkfat.c \
     fmt/mkntfs.c utf.c || exit 1
@@ -162,9 +165,9 @@ py "Pruefkern, gezielte Schaeden"       chktest.py $T/chkhost faelle
 for i in 1 2 3; do
     py "Pruefkern, 300 zufaellige Schaeden" chktest.py $T/chkhost zufall 300 $((RANDOM * 1000))
 done
-py "HPFS, ext2, ext3 anlegen"           chkfstest.py $T/chkhost anlegen
+py "HPFS, ext2 bis ext4 anlegen"         chkfstest.py $T/chkhost anlegen
 for i in 1 2 3; do
-    py "HPFS, ext2, ext3, 100 zufaellige Schaeden" chkfstest.py $T/chkhost schaden 100 $((RANDOM * 1000))
+    py "HPFS, ext2 bis ext4, 100 zufaellige Schaeden" chkfstest.py $T/chkhost schaden 100 $((RANDOM * 1000))
 done
 py "AUTOCHK und CHKDSK, 486, 2 MB"      chkboot.py $T/b -cpu 486 -m 2
 py "AUTOCHK und CHKDSK, AHCI"           chkboot.py $T/b -bus=ahci -m 64
@@ -174,7 +177,7 @@ py "FORMAT, LABEL, SYS, UEFI"           fmtboot.py $T/b -uefi -m 128
 py "FORMAT, LABEL, SYS, AHCI"           fmtboot.py $T/b -bus=ahci -m 64
 py "FORMAT, LABEL, SYS, NCR 53C8xx"      fmtboot.py $T/b -bus=ncr -m 16
 py "FORMAT, LABEL, SYS, NVMe"           fmtboot.py $T/b -bus=nvme -m 64
-for f in hpfs ext2 ext3; do
+for f in hpfs ext2 ext3 ext4; do
     py "Start von $f, 486"              fsboot.py $T/b $f -cpu 486 -m 4
     py "Start von $f, UEFI"             fsboot.py $T/b $f -uefi -m 128
 done
@@ -269,10 +272,15 @@ py "ext2 schreiben, 486, 4 MB"            fstest.py voll ext2 $W1 -cpu 486 -m 4
 py "ext2 schreiben, 4-KB-Bloecke"         fstest.py voll ext2 $W1 -kb=4 -m 64
 py "ext3 schreiben, 486, 4 MB"            fstest.py voll ext3 $W1 -cpu 486 -m 4
 py "ext3 schreiben, 4-KB-Bloecke, virtio" fstest.py voll ext3 $W1 -kb=4 -bus=blk -m 64
+py "ext4 schreiben, 486, 4 MB"            fstest.py voll ext4 $W1 -cpu 486 -m 4
+py "ext4 schreiben, 4-KB-Bloecke, AHCI"   fstest.py voll ext4 $W1 -kb=4 -bus=ahci -m 64
+py "ext4 schreiben, Zufall, 68 Laeufe"    ext4test.py $T/exthost $T/chkhost
 py "HPFS, 6-mal ausgeschaltet"            fstest.py absturz hpfs $W2 6 -m 16
 py "ext2, 6-mal ausgeschaltet"            fstest.py absturz ext2 $W2 6 -m 16
 py "ext3, 6-mal ausgeschaltet"            fstest.py absturz ext3 $W2 6 -m 16
 py "ext3, 6-mal ausgeschaltet, virtio"    fstest.py absturz ext3 $W2 6 -kb=4 -bus=blk -m 16
+py "ext4, 6-mal ausgeschaltet"            fstest.py absturz ext4 $W2 6 -m 16
+py "ext4, 6-mal ausgeschaltet, virtio"    fstest.py absturz ext4 $W2 6 -kb=4 -bus=blk -m 16
 for a in ext4 ext4gross ext3log exfat; do
     py "$a lesen"                         fsread.py $T/b $a -cpu 486 -m 8
 done

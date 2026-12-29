@@ -31,7 +31,8 @@
  * Inodes ohne Loeschzeit, die Waisenliste. Ein offenes Journal (ext3)
  * spielt /F vorher nach (gleiche Regeln wie EXT.IFS, Stufe 2). Danach
  * s_state sauber und s_lastcheck. ext4-Merkmale (Extents, 64bit,
- * Pruefsummen ...) prueft es nicht: "nur mit Linux e2fsck".
+ * Pruefsummen ...) prueft es nur in der 7.x (kernel7/chk/ext4.h), UEXT.EXE
+ * sagt "nur mit Linux e2fsck".
  *
  * Gemerkt wird in DosAllocSeg-Segmenten: 1 Bit je Block (benutzt), je
  * Inode 2 Bit (benutzt, Verzeichnis) und 2 Byte (gezaehlte Namen), je
@@ -46,10 +47,24 @@
 #include "fapi.h"
 #include "gptlib.h"
 
+#ifndef FAPI32
+#define wr_sb() wr_secs(2, sb, 2)
+#endif
+#ifdef FAPI32                           /* belegt wird erst beim Zugriff */
+#define NSEG     1024                   /* Bloecke: 512 Mio.             */
+#define NISEG    256                    /* Inodes: Bits 128 Mio.         */
+#define NCSEG    4096                   /* Zaehler: 128 Mio.             */
+#define NDSEG    256                    /* Verzeichnisse: 1 Mio.         */
+#define NGRP     16384UL
+static unsigned GSH = 5;                /* Deskriptor: 1 << GSH Byte     */
+#else
 #define NSEG     64                     /* Bloecke: 32 Mio.              */
 #define NISEG    32                     /* Inodes: Bits 16 Mio.          */
 #define NCSEG    64                     /* Zaehler: 2 Mio. Inodes        */
 #define NDSEG    16                     /* Verzeichnisse: 65.536         */
+#define NGRP     2048
+#define GSH      5
+#endif
 #define MAXBS    4096
 #define NDUP     64
 #define NEA      64
@@ -311,6 +326,13 @@ static unsigned segs_alloc(unsigned *t, unsigned max, unsigned long bytes)
         k = 1;
     if (k > max)
         return 0;
+#ifdef FAPI32                           /* ein Stueck, Seiten kommen erst beim Zugriff */
+    if ((t[0] = DosAllocMem(k << 16)) == 0 || FAPI_FAILED(t[0]))
+        return 0;
+    for (i = 1; i < k; i++)
+        t[i] = t[0] + (i << 16);
+    return k;
+#endif
     for (i = 0; i < k; i++) {
         unsigned long r = bytes - ((unsigned long)i << 16);
         if ((t[i] = seg_zero(r >= 0x10000UL ? 0 : r < 16 ? 16 : (unsigned)r)) == 0)
@@ -379,7 +401,7 @@ static unsigned long __far *dt_find(unsigned long ino)
 
 static unsigned char __far *gd(unsigned long g)
 {
-    return (unsigned char __far *)MK_FP(gds, (unsigned)g << 5);
+    return (unsigned char __far *)MK_FP(gds, (unsigned)g << GSH);
 }
 
 static unsigned long gd32(unsigned long g, unsigned o)
@@ -473,6 +495,10 @@ static void dup_note(unsigned long ino, unsigned long b, unsigned long where, un
 static int has_super(unsigned long g)
 {
     unsigned long p;
+#ifdef FAPI32
+    if (cmp & 0x0200UL)                 /* sparse_super2                 */
+        return !g || g == rd32(sb + 0x24C) || g == rd32(sb + 0x250);
+#endif
     if (g <= 1 || !(roc & RO_SPARSE))
         return 1;
     for (p = 3; p <= g; p = (p << 1) + p)
@@ -503,6 +529,10 @@ static void claim_meta(void)
                         claim(start + 1 + gdt_blocks + k);
         }
         b = gd32(g, 0);
+#ifdef FAPI32
+        if (GSH == 6 && (gd32(g, 0x20) || gd32(g, 0x24) || gd32(g, 0x28)))
+            b = 0xFFFFFFFFUL;           /* mehr als 32 Bit               */
+#endif
         if (!in_range(b) || claim(b))
             fatal("Block-Bitmap einer Gruppe liegt falsch.");
         b = gd32(g, 4);
@@ -531,6 +561,17 @@ static unsigned typ_get(unsigned long ino)
 }
 
 
+#ifdef FAPI32
+static unsigned char *w_in;             /* der Inode dazu                */
+static unsigned long w_ino, w_cnt, w_last;
+static int w_bad;
+static int ino_read(unsigned long ino);
+static int ino_write(unsigned long ino);
+static unsigned long bmap(const unsigned char *in, unsigned long lb);
+static unsigned long bm_c[3];
+#include "../kernel7/chk/ext4.h"
+#endif
+
 static unsigned char ftype_of(unsigned mode)
 {
     switch (mode & S_IFMT) {
@@ -546,9 +587,13 @@ static unsigned char ftype_of(unsigned mode)
 }
 
 
+#ifndef FAPI32
 static unsigned long w_ino, w_cnt, w_last;      /* last: letzter Block + 1 */
+#endif
 static unsigned long lb_base[4];                /* erster Block je Stufe */
+#ifndef FAPI32
 static int w_bad;
+#endif
 
 static void ib_write(unsigned lv, unsigned long blk)
 {
@@ -586,6 +631,12 @@ static int one_ptr(unsigned char *p, unsigned long where, unsigned idx, unsigned
                    unsigned long lb)
 {
     unsigned long b = rd32(p);
+#ifdef FAPI32
+    if (lb >= w_max) {                  /* war beim Kuerzen              */
+        wr32(p, 0);
+        return 1;
+    }
+#endif
     if (!in_range(b)) {
         if (!w_bad++)
             ino_msg(w_ino, "zeigt auf Bl\x94" "cke au\xE1" "erhalb des Datentr\x84gers");
@@ -618,6 +669,10 @@ static int is_ea(unsigned long b)
     return 0;
 }
 
+#ifndef FAPI32
+#define IBSH(in) sh                     /* i_blocks zaehlt Sektoren      */
+#endif
+
 /* Bloecke des Inodes in (im Puffer itb) -> 1 Inode geaendert */
 static int walk_blocks(unsigned long ino, unsigned char *in)
 {
@@ -643,6 +698,10 @@ static int walk_blocks(unsigned long ino, unsigned char *in)
                 dup_note(ino, ea, 0, 0, 1);
             else if (nea < NEA)
                 ea_blk[nea++] = ea;
+#ifdef FAPI32
+            if (x_sum == 2 && !rd_blk(ea, db) && x_ea(ea, db, 0))
+                sum_bad("Attribute von Inode", ino);
+#endif
         }
     }
     blocks = rd32(in + 28);
@@ -660,11 +719,27 @@ static int walk_blocks(unsigned long ino, unsigned char *in)
     }
     if (mode == S_IFLNK && blocks == (ea ? (unsigned long)bs >> 9 : 0))
         return ch;                              /* kurzer Verweis im Inode */
+#ifdef FAPI32
+    x_limit(ino);
+    if (rd32(in + 32) & IF_EXTENTS && inc & 0x40) {
+        if (x_blocks(in))
+            ch = 1;
+        if (broken)
+            return 0;
+        b = (w_cnt + (ea ? 1 : 0)) << IBSH(in);
+        if (blocks != b || rd16(in + 116)) {
+            ino_num(ino, "i_blocks ist", blocks, b);
+            wr32(in + 28, b);
+            wr16(in + 116, 0);
+            ch = 1;
+        }
+    } else
+#endif
     if (rd32(in + 32) & IF_EXTENTS) {
         ino_msg(ino, "hat Extents (ext4) - nur mit Linux e2fsck pr\x81" "fbar");
         broken = 1;
         return ch;
-    }
+    } else
     for (k = 0; k < 15; k++) {
         unsigned char *p = in + 40 + 4 * k;
         if (!rd32(p))
@@ -673,8 +748,10 @@ static int walk_blocks(unsigned long ino, unsigned char *in)
         if (one_ptr(p, 0, k, k < 12 ? 0 : k - 11, lb))
             ch = 1;
     }
-    b = (w_cnt + (ea ? 1 : 0)) << sh;
-    if (b != blocks && ino != 7) {
+#ifdef FAPI32
+    if (!(rd32(in + 32) & IF_EXTENTS))
+#endif
+    if ((b = (w_cnt + (ea ? 1 : 0)) << IBSH(in)) != blocks && ino != 7) {
         ino_num(ino, "i_blocks ist", blocks, b);
         if (fix) {
             wr32(in + 28, b);
@@ -701,7 +778,12 @@ static int walk_blocks(unsigned long ino, unsigned char *in)
         }
     } else if (mode == S_IFREG || mode == S_IFLNK) {
         /* mehr als drei Stufen Zeiger fassen (16 GB bei 1 KB, 4 TB bei 4 KB) */
-        if ((rd32(in + 108) >> (4 * bshift - 38)) != 0) {
+        k = 4 * bshift - 38;
+#ifdef FAPI32
+        if (rd32(in + 32) & IF_EXTENTS)
+            k = bshift;                         /* 2^32 Bloecke         */
+#endif
+        if ((rd32(in + 108) >> k) != 0) {
             b = sz && sz <= (w_last << bshift) ? sz : w_last << bshift;
             ino_num(ino, "unm\x94gliche Gr\x94\xE1" "e, ab 4 GB", rd32(in + 108), b);
             if (fix) {
@@ -710,6 +792,14 @@ static int walk_blocks(unsigned long ino, unsigned char *in)
                 ch = 1;
             }
         }
+#ifdef FAPI32                                   /* auch ueber 4 GB      */
+        if (w_last && (rd32(in + 108) * 4294967296ULL + sz) >> bshift < w_last - 1) {
+            ino_msg(ino, "ist k\x81rzer als ihr Inhalt");
+            wr32(in + 4, w_last << bshift);
+            wr32(in + 108, w_last >> (32 - bshift));
+            ch = 1;
+        }
+#else
         if (!rd32(in + 108) && w_last && sz < ((w_last - 1) << bshift)) {
             ino_num(ino, "Gr\x94\xE1" "e ist", sz, w_last << bshift);
             if (fix) {
@@ -717,6 +807,7 @@ static int walk_blocks(unsigned long ino, unsigned char *in)
                 ch = 1;
             }
         }
+#endif
     }
     return ch;
 }
@@ -736,6 +827,10 @@ static int pass1(void)
     for (g = 0; g < ngrp; g++, base += ipg) {
         t = gd32(g, 8);
         for (k = 0; k < itb_blocks; k++) {
+#ifdef FAPI32
+            if (k * ipb >= gd_inos(g))          /* war nie benutzt      */
+                break;
+#endif
             if (rd_blk(t + k, itb)) {
                 fatal("Inode-Tabelle nicht lesbar.");
                 return -1;
@@ -751,6 +846,12 @@ static int pass1(void)
                 in = itb + j * isize;
                 mode = rd16(in);
                 links = rd16(in + 26);
+#ifdef FAPI32
+                if (ip >= gd_inos(g))
+                    break;
+                if (x_inode(ino, in, 0))
+                    sum_bad("Inode", ino);
+#endif
                 if (ino < first_ino) {          /* reserviert: immer belegt */
                     bit_set(iub, ino, 1);
                     inused++;
@@ -760,11 +861,20 @@ static int pass1(void)
                             return -1;
                         }
                     } else if (!(ino == 1 || ino == 5 || (ino == 7 && (cmp & CMP_RESIZE)) ||
-                                 ino == jino))  /* 5: Startlader (SYS)  */
+                                 ino == jino)) {        /* 5: Startlader (SYS) */
+#ifdef FAPI32
+                        if (!mode && (rd32(in + 4) || rd32(in + 108))) {
+                            ino_msg(ino, "Werte in unbenutzten Feldern");
+                            wr32(in + 4, 0);
+                            wr32(in + 108, 0);
+                            ch = 1;
+                        }
+#endif
                         continue;
+                    }
                 } else {
                     if (!links) {
-                        if (mode && !rd32(in + 20)) {
+                        if (mode && rd32(in + 20) <= ninodes) {  /* 0 oder Rest der Waisenkette */
                             ino_msg(ino, "gel\x94scht, aber ohne L\x94schzeit");
                             if (fix) {
                                 wr32(in + 20, now);
@@ -782,6 +892,12 @@ static int pass1(void)
                         broken = 1;
                         continue;
                     }
+#ifdef FAPI32
+                    if (x_mode(ino, in)) {
+                        mode = rd16(in);
+                        ch = 1;
+                    }
+#endif
                     bit_set(iub, ino, 1);
                     inused++;
                 }
@@ -796,6 +912,10 @@ static int pass1(void)
                     }
                     fl = rd32(in + 32) &
                         ((mode & S_IFMT) == S_IFDIR ? IF_EXT4 : IF_EXT4 | IF_INDEX);
+#ifdef FAPI32
+                    if (roc & RO_HUGE)
+                        fl &= ~IF_HUGE;
+#endif
                     if (fl) {
                         ino_msg(ino, "Kennzeichen, die hier nicht gelten");
                         if (fix) {
@@ -811,9 +931,14 @@ static int pass1(void)
                         }
                     }
                     /* i_faddr, i_blocks_high, i_file_acl_high           */
-                    if (rd32(in + 112) || rd32(in + 116)) {
+                    if (rd32(in + 112) ||
+#ifdef FAPI32
+                        rd16(in + 118) || (rd16(in + 116) && !(roc & RO_HUGE))) {
+#else
+                        rd32(in + 116)) {
+#endif
                         ino_msg(ino, "Werte in unbenutzten Feldern");
-                        if (fix) {
+                        if (fix) {      /* i_blocks setzt walk_blocks    */
                             wr32(in + 112, 0);
                             wr32(in + 116, 0);
                             ch = 1;
@@ -891,7 +1016,9 @@ static int ino_write(unsigned long ino)
 }
 
 /* logischer Block lb des Inodes in cin -> Block, 0 = Loch */
+#ifndef FAPI32
 static unsigned long bm_c[3];                   /* Zeigerblock je Stufe  */
+#endif
 static unsigned char bm_b[3][MAXBS];
 
 static unsigned long ind_get(unsigned lv, unsigned long blk, unsigned long i)
@@ -910,6 +1037,10 @@ static unsigned long ind_get(unsigned lv, unsigned long blk, unsigned long i)
 static unsigned long bmap(const unsigned char *in, unsigned long lb)
 {
     unsigned long per = (unsigned long)bs >> 2, b;
+#ifdef FAPI32
+    if (rd32(in + 32) & IF_EXTENTS)
+        return x_map(in, lb);
+#endif
     if (lb < 12)
         return rd32(in + 40 + 4 * (unsigned)lb);
     lb -= 12;
@@ -1075,6 +1206,12 @@ static int dx_leaf_ok(const unsigned char *in, unsigned long lb, unsigned long l
     return 1;
 }
 
+#ifdef FAPI32                           /* dahinter die Pruefsumme       */
+#define DXLIM(k) (((k) >> 3) - (x_sum == 2))
+#else
+#define DXLIM(k) ((k) >> 3)
+#endif
+
 /* Index eines Knotens pruefen: q zeigt auf count/limit */
 static int dx_node(const unsigned char *in, unsigned char *q, unsigned lim, unsigned lv,
                    unsigned levels, unsigned long lo, unsigned long hi, unsigned ver,
@@ -1101,7 +1238,7 @@ static int dx_node(const unsigned char *in, unsigned char *q, unsigned lim, unsi
             b = bmap(in, blk);
             if (!b || rd_blk(b, nb2) || rd32(nb2) || rd16(nb2 + 4) != bs)
                 return 0;                       /* nur eine Stufe: nb2   */
-            if (!dx_node(in, nb2 + 8, (bs - 8) >> 3, lv + 1, levels, h & ~1UL, hn, ver, nb))
+            if (!dx_node(in, nb2 + 8, DXLIM(bs - 8), lv + 1, levels, h & ~1UL, hn, ver, nb))
                 return 0;
         } else if (!dx_leaf_ok(in, blk, h & ~1UL, hn, ver))
             return 0;
@@ -1119,7 +1256,7 @@ static int dx_ok(unsigned long nb)
     if (rd32(rt + 24) || rt[28] > 2 || rt[29] != 8 || rt[30] > 1)
         return 0;
     ver = rt[28];
-    return dx_node(cin, rt + 32, (bs - 32) >> 3, 0, rt[30], 0, 0xFFFFFFFFUL, ver, nb);
+    return dx_node(cin, rt + 32, DXLIM(bs - 32), 0, rt[30], 0, 0xFFFFFFFFUL, ver, nb);
 }
 
 /* ---- Durchgang 2: Verzeichnisse ---------------------------------------- */
@@ -1163,6 +1300,12 @@ static int dir_fill(unsigned long dir, unsigned long lb)
     unsigned k;
     if (lb >= 12 + ((unsigned long)bs >> 2) || (b = blk_new()) == 0)
         return -1;
+#ifdef FAPI32
+    if (rd32(cin + 32) & IF_EXTENTS) {
+        if (x_insert(cin, lb, b))
+            return -1;
+    } else
+#endif
     if (lb >= 12) {
         ind = rd32(cin + 88);
         if (!ind) {                     /* auch der Zeigerblock fehlt    */
@@ -1183,6 +1326,9 @@ static int dir_fill(unsigned long dir, unsigned long lb)
     for (k = 0; k < bs; k++)
         db[k] = 0;
     wr16(db + 4, bs);                   /* ein freier Eintrag            */
+#ifdef FAPI32
+    x_tail(db);
+#endif
     wr32(cin + 28, rd32(cin + 28) + (1UL << sh));
     return wr_blk(b, db) || ino_write(dir) ? -1 : 0;
 }
@@ -1198,6 +1344,9 @@ static int check_dir(unsigned long __far *de)
         return -1;
     nb = rd32(cin + 4) >> bshift;
     bm_c[0] = bm_c[1] = bm_c[2] = 0;
+#ifdef FAPI32
+    x_forget();
+#endif
     for (lb = 0; lb < nb; lb++) {
         b = bmap(cin, lb);
         if (!b) {                               /* Loch: wie e2fsck fuellen */
@@ -1217,6 +1366,10 @@ static int check_dir(unsigned long __far *de)
         if (rd_blk(b, db))
             return -1;
         ch = 0;
+#ifdef FAPI32
+        if (x_sum == 2 && x_dirsum(dir, cin, db, 0))
+            sum_bad("Verzeichnis-Inode", dir);
+#endif
         rl = rd16(db + 4);
         if (rl < 8 || (rl & 3) || rl > bs)
             rl = rd32(db) ? 0 : bs;
@@ -1344,6 +1497,19 @@ static int check_dir(unsigned long __far *de)
                 lf_ino = t;
             cnt_add(t, 1);
         }
+#ifdef FAPI32
+        if (x_sum == 2 && !(rd32(cin + 32) & IF_INDEX && x_dx(db)) && (k = (unsigned)x_tail(db)) != 0) {
+            if (!ch) {
+                problem();
+                puts("Verzeichnis-Inode ");
+                put_num(dir, -1);
+                puts(": kein Platz f\x81r die Pr\x81" "fsumme\n");
+            }
+            if (k != 1)
+                left = 1;
+            ch = 1;
+        }
+#endif
         if (ch && fix)
             wr_blk(b, db);
         if (lb == 0 && dots < 2) {
@@ -1366,6 +1532,9 @@ static int check_dir(unsigned long __far *de)
             if (fix && ino_read(dir) == 0) {
                 cin[32 + 1] &= (unsigned char)~(IF_INDEX >> 8);
                 ino_write(dir);
+#ifdef FAPI32
+                x_unindex(cin);
+#endif
             }
         }
     }
@@ -1407,6 +1576,9 @@ static int lf_link(unsigned long ino, unsigned char ft)
     if (rd32(cin + 32) & IF_INDEX) {            /* htree: linear machen  */
         cin[33] &= (unsigned char)~(IF_INDEX >> 8);
         ino_write(lf_ino);
+#ifdef FAPI32
+        x_unindex(cin);
+#endif
     }
     nb = rd32(cin + 4) >> bshift;
     bm_c[0] = bm_c[1] = bm_c[2] = 0;
@@ -1422,6 +1594,10 @@ static int lf_link(unsigned long ino, unsigned char ft)
             used = rd32(e) ? (8 + e[6] + 3) & ~3u : 0;
             if (rl - used < need)
                 continue;
+#ifdef FAPI32
+            if (x_sum == 2 && off + 12 == bs)
+                continue;                       /* die Pruefsumme        */
+#endif
             if (used) {                         /* teilen                 */
                 wr16(e + 4, used);
                 e += used;
@@ -1533,6 +1709,10 @@ static int pass4(void)
         t = gd32(g, 8);
         for (k = 0; k < itb_blocks; k++) {
             ch = 0;
+#ifdef FAPI32
+            if (k * ipb >= gd_inos(g))
+                break;
+#endif
             if (rd_blk(t + k, itb))
                 return -1;
             for (j = 0; j < ipb; j++) {
@@ -1569,6 +1749,10 @@ static int pass4(void)
                     c = 1;
                     cnt_add(ino, 1);
                 }
+#ifdef FAPI32
+                if (mode == S_IFDIR && roc & RO_NLINK && c > 65000U)
+                    c = 1;                      /* zaehlt nicht mehr     */
+#endif
                 if (c != l) {
                     ino_num(ino, "Verweisz\x84hler ist", l, c);
                     if (fix) {
@@ -1589,6 +1773,9 @@ static void clone_dups(void)
 {
     unsigned i;
     unsigned long nb;
+#ifdef FAPI32
+    x_clone();
+#endif
     for (i = 0; i < ndup; i++) {
         nb = blk_new();
         if (!nb || rd_blk(dups[i].blk, db) || wr_blk(nb, db)) {
@@ -1636,6 +1823,20 @@ static int pass5(void)
         /* Block-Bitmap */
         if (rd_blk(gd32(g, 0), db))
             return -1;
+#ifdef FAPI32
+        if (gd_flags(g) & GF_BLK) {             /* Bitmap nie eingerichtet */
+            for (k = fb = 0; k < cnt; k++)
+                fb += bit_get(ubm, start - first_data + k);
+            if (fb == own_meta(g)) {
+                fb = cnt - fb;
+                goto inodes;
+            }
+            wr16(gd(g) + 18, gd16(g, 18) & ~GF_BLK);
+            for (k = 0; k < bs; k++)
+                db[k] = 0;
+        } else
+            x_bitmap(g, 24, db);
+#endif
         ch = bad = 0;
         fb = 0;
         for (k = 0; k < cnt; k++) {
@@ -1665,8 +1866,19 @@ static int pass5(void)
                 wr_blk(gd32(g, 0), db);
         }
         /* Inode-Bitmap */
+#ifdef FAPI32
+    inodes:
+        if (gd_flags(g) & GF_INO) {
+            fi = ipg;
+            ndg = 0;
+            goto count;
+        }
+#endif
         if (rd_blk(gd32(g, 4), db))
             return -1;
+#ifdef FAPI32
+        x_bitmap(g, 26, db);
+#endif
         bad = 0;
         fi = ndg = 0;
         for (k = 0; k < ipg; k++) {
@@ -1698,6 +1910,9 @@ static int pass5(void)
                 wr_blk(gd32(g, 4), db);
         }
         (void)ch;
+#ifdef FAPI32
+    count:
+#endif
         tfb += fb;
         tfi += fi;
         if (gd16(g, 12) != (unsigned)fb || gd16(g, 14) != (unsigned)fi ||
@@ -1717,13 +1932,13 @@ static int pass5(void)
         }
     }
     if (dch && fix) {                           /* Deskriptoren zurueck   */
-        unsigned long s0 = (first_data + 1) << sh, ns = ((ngrp << 5) + 511) >> 9, s;
+        unsigned long s0 = (first_data + 1) << sh, ns = ((ngrp << GSH) + 511) >> 9, s;
         unsigned j;
         for (s = 0; s < ns; s++) {
             unsigned char __far *p = (unsigned char __far *)MK_FP(gds, (unsigned)s << 9);
             if (rd_secs(s0 + s, sec, 1))
                 continue;
-            for (j = 0; j < 512 && ((s << 9) + j) < (ngrp << 5); j++)
+            for (j = 0; j < 512 && ((s << 9) + j) < (ngrp << GSH); j++)
                 sec[j] = p[j];
             wr_secs(s0 + s, sec, 1);
         }
@@ -1930,7 +2145,7 @@ static int j_replay(void)
     if (rd_secs(2, sb, 2))
         return -1;
     sb[96] &= (unsigned char)~INC_RECOVER;
-    if (wr_secs(2, sb, 2))
+    if (wr_sb())
         return -1;
     return 0;
 }
@@ -2013,7 +2228,11 @@ static void summary(void)
     putc('-');
     put_hex4((sb[106] << 8) | sb[107]);
     puts("\n\n");
-    cline(tot, (cmp & CMP_JOURNAL) ? " Speicherplatz insgesamt (ext3)"
+    cline(tot, 
+#ifdef FAPI32
+          (inc | roc) & 0x4FCUL & ~INC_RECOVER ? " Speicherplatz insgesamt (ext4)" :
+#endif
+          (cmp & CMP_JOURNAL) ? " Speicherplatz insgesamt (ext3)"
                                    : " Speicherplatz insgesamt (ext2)", 0, 0);
     cline(sdirs, " in ", ndirs, " Verzeichnissen");
     cline(sfiles, " in ", nfiles, " Dateien");
@@ -2082,31 +2301,36 @@ static int read_sb(void)
         return 2;
     if (isize != 128 && isize != 256 && isize != 512 && isize != 1024)
         return 2;
+#if defined(FAPI32) && !defined(UEXT_CV)
+    if (x_features())
+        return 2;
+#else
     if (inc & ~(INC_FILETYPE | INC_RECOVER))
         return 2;                               /* ext4-Merkmale            */
     if (roc & ~(RO_SPARSE | RO_LARGE))
         return 2;
     if (cmp & 0x0600UL)                         /* sparse_super2, fast_commit */
         return 2;
+#endif
     ngrp = (nblk - first_data + bpg - 1) >> bpgsh;
-    if (!ngrp || ngrp > 2048 || ninodes > mul16(ipg, (unsigned)ngrp) || first_ino > ninodes)
+    if (!ngrp || ngrp > NGRP || ninodes > mul16(ipg, (unsigned)ngrp) || first_ino > ninodes)
         return 2;
-    gdt_blocks = ((ngrp << 5) + bs - 1) >> bshift;
+    gdt_blocks = ((ngrp << GSH) + bs - 1) >> bshift;
     itb_blocks = (mul16(ipg, isize) + bs - 1) >> bshift;
     return 0;
 }
 
 static int load_gd(void)
 {
-    unsigned long s0 = (first_data + 1) << sh, ns = ((ngrp << 5) + 511) >> 9, s;
+    unsigned long s0 = (first_data + 1) << sh, ns = ((ngrp << GSH) + 511) >> 9, s;
     unsigned j;
-    if ((gds = seg_zero((unsigned)(ngrp << 5))) == 0)   /* 2048: 0 = 64 KB */
+    if ((gds = seg_zero((unsigned)(ngrp << GSH))) == 0)   /* 2048: 0 = 64 KB */
         return -1;
     for (s = 0; s < ns; s++) {
         unsigned char __far *p = (unsigned char __far *)MK_FP(gds, (unsigned)s << 9);
         if (rd_secs(s0 + s, sec, 1))
             return -1;
-        for (j = 0; j < 512 && ((s << 9) + j) < (ngrp << 5); j++)
+        for (j = 0; j < 512 && ((s << 9) + j) < (ngrp << GSH); j++)
             p[j] = sec[j];
     }
     return 0;
@@ -2115,6 +2339,9 @@ static int load_gd(void)
 #ifndef UEXT_CV                         /* UEXTCV prueft nicht (CHKDSK = UEXT) */
 static int do_check(void)
 {
+#ifdef FAPI32
+    int x_gdok;
+#endif
     int r;
     unsigned st;
 
@@ -2168,8 +2395,16 @@ static int do_check(void)
         DosClose(hd);
         return 3;
     }
+#ifdef FAPI32
+    x_groups();
+#endif
     j_check();
     claim_meta();
+#ifdef FAPI32
+    x_gdok = !broken;
+    if (!broken)
+        x_orphans();
+#endif
     if (!broken && rd32(sb + 0xE8)) {           /* Waisenliste            */
         problem();
         puts("Waisenliste nicht leer (Dateien wurden gel\x94scht, w\x84hrend sie offen waren)\n");
@@ -2178,16 +2413,29 @@ static int do_check(void)
     }
     if (!broken)
         pass1();
-    if (!broken && fix && ndup)
+    if (!broken && fix)
         clone_dups();
     if (!broken)
         pass2();
     if (!broken)
         pass3();
+#ifdef FAPI32
+    if (orph_ino && orph_ino <= ninodes)
+        cnt_add(orph_ino, 1);           /* die Waisendatei hat keinen Namen */
+#endif
     if (!broken)
         pass4();
     if (!broken)
         pass5();
+#ifdef FAPI32
+    if (x_bad > 8) {
+        puts("Falsche Pr\x81" "fsummen: ");
+        put_num(x_bad, -1);
+        puts("\n");
+    }
+    if (errors && x_gdok)
+        reseal();
+#endif
     if (broken)
         puts("Schwere Fehler: Bitmaps und Z\x84hler wurden nicht ver\x84ndert.\n");
     if (fix && !broken && !left && all_written()) {
@@ -2195,7 +2443,7 @@ static int do_check(void)
         wr16(sb + 58, st);
         wr32(sb + 64, now);                     /* s_lastcheck           */
         wr16(sb + 52, 0);                       /* s_mnt_count           */
-        wr_secs(2, sb, 2);
+        wr_sb();
     }
     if (fix && !all_written())
         puts("Schreibfehler, nicht alles wurde korrigiert.\n");

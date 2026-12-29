@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""HPFS, NTFS, ext2 und ext3 anlegen und davon starten (QEMU). SETUP richtet eine leere
+"""HPFS, NTFS und ext2 bis ext4 anlegen und davon starten (QEMU). SETUP richtet eine leere
 Platte damit ein, sie startet allein; FORMAT und SYS machen dasselbe mit den
 leeren Partitionen einer dritten. Mit -uefi legt SETUP eine EFI-Partition dazu.
 
-  fsboot.py bauverzeichnis hpfs|ntfs|ext2|ext3 [-gross] [qemu-Schalter]"""
+  fsboot.py bauverzeichnis hpfs|ntfs|ext2|ext3|ext4 [-gross] [qemu-Schalter]"""
 import atexit, os, shutil, struct, subprocess, sys
 from qemutty import Maschine, anschluss
 
@@ -44,7 +44,7 @@ def sauber(img, i, was, start=True, soll=art):
     b = open(p, 'rb').read(2048)
     if start and int.from_bytes(b[28:32], 'little') != a:
         v.fehler(f'{was}: Partitionsanfang im Bootsektor')
-    if not WIN and bool(b[1024 + 92] & 4) != (soll == 'ext3'):
+    if not WIN and bool(b[1024 + 92] & 4) != (soll in ('ext3', 'ext4')):
         v.fehler(f'{was}: Journal')
     os.remove(p)
 
@@ -107,8 +107,8 @@ cmd('chkdsk e: /f', r'(?i)keine Fehler[^>]*\n' + P)
 
 cmd('setup', r'Ende\)\? ')
 v.keys('2')
-v.wait(r'Welches Dateisystem\?\n( +1 +FAT )?(.|\n)*3 +HPFS +(.|\n)*4 +NTFS(.|\n)*6 +EXT3(.|\n)*EINGABETASTE = FAT(32)?, Esc = Ende\? ', 'SETUP')
-v.keys({'hpfs': '3', 'ntfs': '4', 'ext2': '5', 'ext3': '6'}[art])
+v.wait(r'Welches Dateisystem\?\n( +1 +FAT )?(.|\n)*3 +HPFS +(.|\n)*4 +NTFS(.|\n)*6 +EXT3 +(.|\n)*7 +EXT4(.|\n)*EINGABETASTE = FAT(32)?, Esc = Ende\? ', 'SETUP')
+v.keys({'hpfs': '3', 'ntfs': '4', 'ext2': '5', 'ext3': '6', 'ext4': '7'}[art])
 v.wait(FS + r'\n(.|\n)*?' + J, 'SETUP: Dateisystem')
 v.keys('j')
 v.wait(r'Partition ist Laufwerk F:(.|\n)*?System übertragen(.|\n)*?Fertig\.(.|\n)*?neu starten ' + J, 'SETUP', 400 if gross else 90)

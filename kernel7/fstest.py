@@ -9,7 +9,7 @@ eine Partition mit diesem Dateisystem.
   fstest.py absturz art wtest.elf abbild.img laeufe [qemu-Schalter]
       Bau TEST=CRASH; schaltet mittendrin aus: was als gesichert gemeldet war,
       muss da sein
-  art: hpfs, ext2, ext3, ntfs; -bus=... wie writetest.py; -kb=n Blockgroesse von ext
+  art: hpfs, ext2, ext3, ext4, ntfs; -bus=... wie writetest.py; -kb=n Blockgroesse von ext
   bzw. Clustergroesse von NTFS (0 = 512 Byte); NTFS braucht das Paket ntfs-3g und
   zum Nachspielen -host=ntfshost"""
 import os, random, re, shutil, struct, subprocess, sys, tempfile, time, zlib
@@ -113,7 +113,7 @@ def pruefen(streng):
             return None if r.returncode else r.stdout
         return lies
     if not streng:                      # Journal nachspielen wie beim Start
-        subprocess.run(['e2fsck', '-p' if art == 'ext3' else '-y', P], capture_output=True)
+        subprocess.run(['e2fsck', '-p' if art in ('ext3', 'ext4') else '-y', P], capture_output=True)
     r = subprocess.run(['e2fsck', '-fn', P], capture_output=True, text=True)
     if r.returncode:
         fehler('e2fsck: ' + r.stdout[:1500])

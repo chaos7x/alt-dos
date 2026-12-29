@@ -16,13 +16,13 @@ struct chk {
 /* 0 keine Fehler, 1 behoben, 3 nicht (alle) behoben oder nicht pruefbar */
 int   chk_fat(const struct chk *c);
 int   chk_hpfs(const struct chk *c);
-int   chk_ext(const struct chk *c);             /* ext2 und ext3 */
+int   chk_ext(const struct chk *c);             /* ext2, ext3, ext4 */
 int   chk_ntfs(const struct chk *c);
 int   chk_any(const struct chk *c);             /* was davon passt (kind.c) */
 /* Anlegen, fuer FORMAT. label: hoechstens 11 bzw. 16 Zeichen; ask: fragen,
  * wenn es leer ist. 0 = gut, 3 = nicht, Meldungen sind schon da */
 int   fmt_hpfs(unsigned drive, int quick, const char *label, int ask);
-int   fmt_ext(unsigned drive, int journal, int quick, const char *label, int ask);
+int   fmt_ext(unsigned drive, int art /* 0 ext2, 1 ext3, 2 ext4 */, int quick, const char *label, int ask);
 int   boot_ext(unsigned drive, const char *file);   /* Startcode, fuer SYS */
 void  chk_num(uint64_t v, const char *text);    /* Zeile der Uebersicht */
 

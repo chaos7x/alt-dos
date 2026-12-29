@@ -28,8 +28,9 @@
 ;
 ; Eigener Stapel bei 0000:F000, Puffer D000h-EBFFh. Das Journal (ext3)
 ; spielt der Startcode nicht nach - das macht EXT.IFS beim Einhaengen;
-; gelesen wird der Stand an Ort und Stelle (wie bei GRUB). Extents (ext4)
-; lehnt er ab. Lesen wie hdboot.asm/hpfsboot.asm: CHS mit der Geometrie
+; gelesen wird der Stand an Ort und Stelle (wie bei GRUB). ext4 geht seit
+; 29.12.2026 auch (Extents, Deskriptoren zu 64 Byte, bis 2^32 Bloecke);
+; der Inode 5 selbst bleibt ohne Extents. Lesen wie hdboot.asm/hpfsboot.asm: CHS mit der Geometrie
 ; des BIOS, ueber Zylinder 1023 per INT 13h/42h; nur 286-Befehle (5.x).
 ; Eigener Code; Aufbau von ext2 nach "The Second Extended File System"
 ; (Dave Poirier, nongnu.org/ext2-doc) und dem Verhalten von e2fsck.
@@ -233,15 +234,22 @@ stage1:
         shl     ax, 9
         mov     [bsz], ax
         mov     word [isize], 128
+        mov     word [gdsh], 5
         mov     ax, [DBUF + 76]         ; Revision 0: feste Werte
         or      ax, [DBUF + 78]
         jz      .rev0
-        test    word [DBUF + 96], 0xFDF9    ; incompat ausser filetype,
-        jnz     bad4                        ; recover, flex_bg: ext4
+        test    word [DBUF + 96], 0xDD39    ; incompat ausser filetype,
+        jnz     bad                         ; recover, Extents, 64bit, flex_bg,
+                                            ; Startwert der Pruefsummen
         cmp     word [DBUF + 98], 0
-        jne     bad4
+        jne     bad
         mov     ax, [DBUF + 88]
         mov     [isize], ax
+        test    byte [DBUF + 96], 0x80      ; 64bit: Deskriptoren 64 Byte
+        jz      .rev0
+        cmp     word [DBUF + 254], 64
+        jne     bad
+        inc     word [gdsh]
 .rev0:  cmp     word [DBUF + 42], 0     ; Inodes je Gruppe (16 Bit)
         jne     bad
         mov     ax, [DBUF + 40]
@@ -257,6 +265,8 @@ stage1:
         mov     [gdtsec + 2], dx
         mov     di, ctag                ; Puffer der indirekten Bloecke leer
         mov     ax, 0xFFFF
+        mov     [dtag], ax
+        mov     [dtag + 2], ax
         mov     cx, 6
         rep     stosw
         mov     ax, 5                   ; Inode 5: der Startlader
@@ -303,8 +313,6 @@ stage1:
 
 nold:   mov     si, msg_nold
         jmp     fail
-bad4:   mov     si, msg_ext4
-        jmp     ioerr
 bad:    mov     si, msg_bad
         jmp     ioerr
 
@@ -321,7 +329,7 @@ iget:   pusha
         div     word [ipg]              ; BX:AX = Gruppe, DX = Index
         push    dx
         mov     dx, bx
-        mov     cx, 5                   ; Deskriptor: 32 Byte
+        mov     cx, [gdsh]              ; Deskriptor: 32 oder 64 Byte
 .g:     shl     ax, 1
         rcl     dx, 1
         loop    .g
@@ -361,8 +369,7 @@ shr9:   push    cx
         ret
 
 msg_nold  db "Startlader fehlt (SYS)", 0
-msg_ext4  db "ext4: nicht startf", 0x84, "hig", 0
-msg_bad   db "ext2 besch", 0x84, "digt", 0
+msg_bad   db "ext unlesbar", 0
 
 %if ($ - $$) > 1024
 %error "Sektoren 0 und 1 zu gross"
@@ -571,14 +578,7 @@ search:
         mov     cx, ax
         or      cx, dx
         jz      .next                   ; Loch: leer
-        call    b2s
-        mov     bx, DBUF
-        mov     cx, [spb]
-.rd:    call    read
-        add     bx, 512
-        add     ax, 1
-        adc     dx, 0
-        loop    .rd
+        call    rddbuf
         mov     si, DBUF
 .ent:   mov     ax, [si + 4]            ; rec_len
         test    ax, ax
@@ -634,6 +634,25 @@ compare:
         pop     si
         ret
 
+; Block DX:AX nach DBUF (merkt sich, welcher darin steht)
+rddbuf: cmp     ax, [dtag]
+        jne     .rd
+        cmp     dx, [dtag + 2]
+        je      .r
+.rd:    pusha
+        mov     [dtag], ax
+        mov     [dtag + 2], dx
+        call    b2s
+        mov     bx, DBUF
+        mov     cx, [spb]
+.s:     call    read
+        add     bx, 512
+        add     ax, 1
+        adc     dx, 0
+        loop    .s
+        popa
+.r:     ret
+
 upc:    cmp     al, 'a'
         jb      .r
         cmp     al, 'z'
@@ -648,6 +667,8 @@ upc:    cmp     al, 'a'
 bmap:   push    bx
         push    cx
         push    si
+        test    byte [icur + 34], 0x08  ; i_flags: Extents (ext4)
+        jnz     .ext
         test    dx, dx
         jnz     .ind
         cmp     ax, 12
@@ -704,6 +725,60 @@ bmap:   push    bx
         pop     bx
         ret
 
+; ext4: im Baum der Extents hinunter; Knoten liegen in DBUF
+.ext:   mov     [want], ax
+        mov     [want + 2], dx
+        mov     si, icur + 40           ; Wurzel im Inode
+        mov     word [xdep], 6
+.node:  cmp     word [si], 0xF30A
+        jne     .xbad
+        mov     ax, [si + 6]            ; Tiefe, muss abnehmen
+        cmp     ax, [xdep]
+        jae     .xbad
+        mov     [xdep], ax
+        mov     cx, [si + 2]            ; Eintraege
+        cmp     cx, 340                 ; mehr passt nicht in 4 KB
+        ja      .xbad
+        xor     bx, bx                  ; letzter Eintrag mit Block <= want
+        jcxz    .hole
+.e:     add     si, 12
+        mov     ax, [want]
+        mov     dx, [want + 2]
+        sub     ax, [si]
+        sbb     dx, [si + 2]
+        jc      .last
+        mov     bx, si
+        loop    .e
+.last:  test    bx, bx
+        jz      .hole
+        cmp     word [xdep], 0
+        je      .leaf
+        cmp     word [bx + 8], 0        ; ueber 2^32 Bloecken
+        jne     .xbad
+        mov     ax, [bx + 4]
+        mov     dx, [bx + 6]
+        call    rddbuf
+        mov     si, DBUF
+        jmp     .node
+.leaf:  mov     ax, [want]
+        mov     dx, [want + 2]
+        sub     ax, [bx]
+        sbb     dx, [bx + 2]
+        jnz     .hole
+        cmp     word [bx + 4], 0x8000   ; darueber: belegt, nie beschrieben
+        ja      .hole
+        cmp     ax, [bx + 4]
+        jae     .hole
+        cmp     word [bx + 6], 0
+        jne     .xbad
+        add     ax, [bx + 8]
+        adc     dx, [bx + 10]
+        jmp     .r
+.hole:  xor     ax, ax
+        xor     dx, dx
+        jmp     .r
+.xbad:  jmp     bad
+
 ; Eintrag BX des indirekten Blocks DX:AX (CX = Stufe, je ein Sektor
 ; Zwischenspeicher) -> DX:AX
 ind:    push    si
@@ -745,8 +820,6 @@ ind:    push    si
 ; ---- Datei lesen -------------------------------------------------------------
 ; Datei in icur ab tseg:0000 lesen
 loadfile:
-        test    byte [icur + 34], 0x08  ; i_flags: Extents (ext4)
-        jnz     bad4
         mov     ax, [icur + 4]
         mov     [left], ax
         mov     ax, [icur + 6]
@@ -846,6 +919,10 @@ spb       resw 1
 bsz       resw 1
 ipg       resw 1
 isize     resw 1
+gdsh      resw 1
+dtag      resd 1
+want      resd 1
+xdep      resw 1
 gdtsec    resd 1
 itsec     resd 1
 ctag      resd 3

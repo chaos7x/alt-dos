@@ -19,8 +19,8 @@
 #define MINSEC  (8UL << 11)             /* 8 MB */
 #define ESPSEC  (33UL << 11)            /* EFI-Partition: FAT16 */
 
-enum { FAT = 1, FAT32, HPFS, NTFS, EXT2, EXT3 };
-static const char *const fsn[] = { "", "FAT", "FAT32", "HPFS", "NTFS", "EXT2", "EXT3" };
+enum { FAT = 1, FAT32, HPFS, NTFS, EXT2, EXT3, EXT4 };
+static const char *const fsn[] = { "", "FAT", "FAT32", "HPFS", "NTFS", "EXT2", "EXT3", "EXT4" };
 static unsigned want;                   /* eins davon */
 static char efi;                        /* ihr Buchstabe */
 static int esp;                         /* mit EFI-Partition dahinter */
@@ -130,10 +130,11 @@ static void ask_fs(unsigned long n)
         "wie OS/2: lange Namen, schnell bei gro\xE1" "en Verzeichnissen\n",
         "wie Windows NT: lange Namen, \x81" "bersteht einen Stromausfall\n",
         "wie Linux\n",
-        "wie Linux, mit Journal: \x81" "bersteht einen Stromausfall\n" };
+        "wie Linux, mit Journal: \x81" "bersteht einen Stromausfall\n",
+        "wie Linux heute, mit Journal und Pr\x81" "fsummen\n" };
     unsigned k, c;
     puts("\nWelches Dateisystem?\n");
-    for (k = FAT; k <= EXT3; k++) {
+    for (k = FAT; k <= EXT4; k++) {
         if (!fits(k, n))
             continue;
         if (!want)
@@ -155,7 +156,7 @@ static void ask_fs(unsigned long n)
         c = KbdCharIn() & 0xFF;
         if (c == 27 || !c)
             stop(3, "\n");
-    } while (c != 13 && (c < '1' || c > '0' + EXT3 || !fits(c - '0', n)));
+    } while (c != 13 && (c < '1' || c > '0' + EXT4 || !fits(c - '0', n)));
     if (c != 13)
         want = c - '0';
     puts(fsn[want]);

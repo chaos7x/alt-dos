@@ -4,6 +4,8 @@
  *
  *   FORMAT X: /FS:EXT2 [/Q] [/V:Bezeichnung]  ->  UEXT X: /FORMAT ...
  *   FORMAT X: /FS:EXT3 ...                    ->  ... /FS:EXT3
+ *   ext4 nur in der 7.x (FAPI32): Extents und Pruefsummen, die Inode-Tabellen
+ *   werden nicht geleert, sondern als unbenutzt gekennzeichnet
  *
  * Aufbau wie mke2fs (eigener Code, Werte aus der Beschreibung des
  * Formats und aus Vergleichen mit mke2fs/dumpe2fs):
@@ -25,7 +27,14 @@
 #define ZSEC    (3 * MAXBS / 512)
 
 static char flabel[17];
-static int f_ext3;
+static int f_ext3;                              /* 0 ext2, 1 ext3, 2 ext4 */
+#ifdef FAPI32
+#define F_EXT4  (f_ext3 == 2)
+#define F_NAME  (F_EXT4 ? "ext4" : f_ext3 ? "ext3" : "ext2")
+#else
+#define F_EXT4  0
+#define F_NAME  (f_ext3 ? "ext3" : "ext2")
+#endif
 static unsigned long f_cur, f_g, jblocks, j_nind;
 static unsigned long zr_s, zr_n;
 static unsigned char jib[60];                   /* i_block des Journals  */
@@ -134,6 +143,30 @@ static unsigned long f_alloc(void)
     return 0;
 }
 
+#ifdef FAPI32
+/* cnt Bloecke ab b hinten an die Extents in p (i_block) -> 0 ok */
+static int x_add(unsigned char *p, unsigned long b)
+{
+    unsigned e = rd16(p + 2);
+    unsigned char *x = p + 12 * e;
+    if (!rd16(p)) {
+        wr16(p, 0xF30A);
+        wr16(p + 4, 4);
+    }
+    if (e && rd32(x + 8) + rd16(x + 4) == b && rd16(x + 4) < 32768) {
+        wr16(x + 4, rd16(x + 4) + 1);
+        return 0;
+    }
+    if (e == 4)
+        return -1;
+    wr32(x + 12, e ? rd32(x) + rd16(x + 4) : 0);
+    wr16(x + 16, 1);
+    wr32(x + 20, b);
+    wr16(p + 2, e + 1);
+    return 0;
+}
+#endif
+
 /* Journal (ext3): Inode-8-Zeiger nach jib, JBD2-Superblock im ersten
    Block, Rest Nullen; direkt, einfach und zweifach indirekt */
 static int mk_journal(void)
@@ -146,7 +179,7 @@ static int mk_journal(void)
     j_nind = 0;
     for (lb = 0; lb < jblocks; lb++) {
         k = lb - 12 - ppb;                      /* Stelle unter dind     */
-        if (lb == 12 || (lb >= 12UL + ppb && !(k & (ppb - 1)))) {
+        if (!F_EXT4 && (lb == 12 || (lb >= 12UL + ppb && !(k & (ppb - 1))))) {
             if (ind && (zr_flush() || wr_blk(ind, ibuf)))
                 return -1;
             if (lb == 12UL + ppb) {
@@ -167,6 +200,12 @@ static int mk_journal(void)
         }
         if ((b = f_alloc()) == 0)
             return -1;
+#ifdef FAPI32
+        if (F_EXT4) {
+            if (x_add(jib, b))
+                return -1;
+        } else
+#endif
         if (lb < 12)
             wr32(jib + ((unsigned)lb << 2), b);
         else if (lb < 12UL + ppb)
@@ -319,6 +358,21 @@ static unsigned long j_size(unsigned long nb)
     return 131072UL;
 }
 
+#ifdef FAPI32
+/* Pruefsumme des Verzeichnisblocks in db; die Inodes haben Generation 0 */
+static void f_tail(unsigned long ino)
+{
+    static const unsigned char leer[128];
+    if (x_tail(db) >= 0)
+        x_dirsum(ino, leer, db, x_sum == 2);
+}
+#define F_TAIL(i) f_tail(i)
+#define F_MAXG    NGRP
+#else
+#define F_TAIL(i)
+#define F_MAXG    1024
+#endif
+
 static int do_format(int quick)
 {
     static unsigned char pool[34];
@@ -353,8 +407,12 @@ static int do_format(int quick)
     tot = n >> (rsh - 9);
     for (;;) {
         ngrp = (nblk - first_data + bpg - 1) >> bpgsh;
-        if (ngrp > 1024) {
+        if (ngrp > F_MAXG) {
+#ifdef FAPI32
+            puts("Das Laufwerk ist f\x81r ext zu gro\xE1 (h\x94" "chstens 2 TB).\n");
+#else
             puts("Das Laufwerk ist f\x81r ext2 zu gro\xE1 (h\x94" "chstens 128 GB).\n");
+#endif
             return 3;
         }
         gdt_blocks = ((ngrp << 5) + bs - 1) >> bshift;
@@ -375,6 +433,12 @@ static int do_format(int quick)
         }
         nblk = g_start(ngrp - 1);               /* zu kurz: weglassen    */
     }
+#ifdef FAPI32
+    if (F_EXT4) {                               /* HUGE NLINK EXTRA_ISIZE CSUM */
+        roc |= 0x468;
+        inc |= 0x40;                            /* EXTENTS              */
+    }
+#endif
     ninodes = mul16(ipg, (unsigned)ngrp);
     rblk = udivmod(nblk, 20);
     jblocks = 0;
@@ -382,6 +446,10 @@ static int do_format(int quick)
         puts("Das Laufwerk ist f\x81r ein Journal zu klein (ext2 nehmen).\n");
         return 3;
     }
+#ifdef FAPI32
+    if (F_EXT4 && jblocks > 65536UL)            /* passt in vier Extents */
+        jblocks = 65536UL;
+#endif
     if ((gds = seg_zero((unsigned)(ngrp << 5))) == 0) {
         puts("Zu wenig Arbeitsspeicher.\n");
         return 3;
@@ -435,7 +503,9 @@ static int do_format(int quick)
         puts("\r100 Prozent gepr\x81" "ft\n");
     }
     fzero(ZB, 3 * MAXBS);
-    puts(f_ext3 ? "Lege ext3 an...\n" : "Lege ext2 an...\n");
+    puts("Lege ");
+    puts(F_NAME);
+    puts(" an...\n");
 
     /* Superblock vorbereiten (UUID fuer das Journal) */
     fzero(sb, sizeof(sb));
@@ -450,6 +520,11 @@ static int do_format(int quick)
     /* Datenbloecke: Stamm, lost+found, Journal */
     f_cur = 0;
     f_g = 0;
+#ifdef FAPI32
+    x_sum = F_EXT4 ? 2 : 0;
+    x_seed = crc(~0U, sb + 104, 16);
+    GSH = 5;
+#endif
     {
         static unsigned long rootb, lfb[12];
         unsigned nlf = bs == 1024 ? 12 : 4;     /* 16 KB wie mke2fs      */
@@ -463,7 +538,7 @@ static int do_format(int quick)
             goto werr;
 
         /* Inode-Tabellen leeren */
-        for (g = 0; g < ngrp; g++)
+        for (g = 0; g < (F_EXT4 ? 1 : ngrp); g++)
             if (zero_blks(gd32(g, 8), itb_blocks))
                 goto werr;
 
@@ -472,15 +547,18 @@ static int do_format(int quick)
         k = mk_dent(db, 2, 12, ".");
         k += mk_dent(db + k, 2, 12, "..");
         mk_dent(db + k, 11, bs - k, "lost+found");
+        F_TAIL(2);
         if (wr_blk(rootb, db))
             goto werr;
         fzero(db, bs);
         k = mk_dent(db, 11, 12, ".");
         mk_dent(db + k, 2, bs - k, "..");
+        F_TAIL(11);
         if (wr_blk(lfb[0], db))
             goto werr;
         fzero(db, bs);
         wr16(db + 4, bs);                       /* leer: ein freier Eintrag */
+        F_TAIL(11);
         for (i = 1; i < nlf; i++)
             if (wr_blk(lfb[i], db))
                 goto werr;
@@ -500,6 +578,23 @@ static int do_format(int quick)
             for (i = 0; i < 60; i++)
                 p[40 + i] = jib[i];
         }
+#ifdef FAPI32
+        if (F_EXT4) {
+            fzero(xb + 256 + 40, 60);
+            fzero(xb + 10 * 256 + 40, 60);
+            k = x_add(xb + 256 + 40, rootb) != 0;
+            for (i = 0; i < nlf; i++)
+                k |= x_add(xb + 10 * 256 + 40, lfb[i]) != 0;
+            if (k)
+                goto full;
+            wr32(xb + 256 + 32, IF_EXTENTS);
+            wr32(xb + 10 * 256 + 32, IF_EXTENTS);
+            if (jblocks)
+                wr32(xb + 7 * 256 + 32, IF_EXTENTS);
+            for (i = 0; i < 16; i++)
+                x_inode(i + 1, xb + i * 256, 1);
+        }
+#endif
         if (wr_secs(gd32(0, 8) << sh, xb, 8))
             goto werr;
     }
@@ -518,12 +613,24 @@ static int do_format(int quick)
         bits_on(itb, (unsigned)l, 8 * bs);
         if (wr_blk(gd32(g, 0), itb))
             goto werr;
+#ifdef FAPI32
+        if (F_EXT4)
+            gd_put16(g, 24, bm_calc(itb, 24));
+#endif
         fzero(itb, bs);
         if (g == 0)
             bits_on(itb, 0, 11);
         bits_on(itb, (unsigned)ipg, 8 * bs);
         if (wr_blk(gd32(g, 4), itb))
             goto werr;
+#ifdef FAPI32
+        if (F_EXT4) {
+            gd_put16(g, 26, bm_calc(itb, 26));
+            gd_put16(g, 18, g ? GF_INO : 4);    /* 4: Tabelle ist leer  */
+            gd_put16(g, 28, (unsigned)ipg - (g ? 0 : 11));
+            gd_put16(g, 30, gd_sum(g));
+        }
+#endif
     }
 
     /* Superblock */
@@ -565,6 +672,11 @@ static int do_format(int quick)
     wr16(sb + 0x15E, 32);
     sb[0x160] = 1;                              /* signed_directory_hash */
 
+#ifdef FAPI32
+    if (F_EXT4)
+        sb[0x175] = 1;                          /* crc32c               */
+#endif
+
     /* Superblock und Deskriptoren in jede Gruppe mit Kopie */
     if (zero_blks(0, 1))                        /* Startblock leer       */
         goto werr;
@@ -573,6 +685,10 @@ static int do_format(int quick)
             continue;
         gs = g_start(g);
         wr16(sb + 90, (unsigned)g);             /* s_block_group_nr      */
+#ifdef FAPI32
+        if (F_EXT4)
+            wr32(sb + 0x3FC, sb_sum());
+#endif
         if (g && zero_blks(gs, 1))
             goto werr;
         if (wr_secs(g ? gs << sh : 2, sb, 2))
@@ -593,7 +709,8 @@ static int do_format(int quick)
                              : ex_ptype(ffi.hidden)))
         puts("Hinweis: Partitionstyp konnte nicht auf 83h gesetzt werden.\n");
     puts("Formatieren beendet (");
-    puts(f_ext3 ? "ext3, " : "ext2, ");
+    puts(F_NAME);
+    puts(", ");
     put_num(n >> 11, 0);
     puts(" MB, Bl\x94" "cke zu ");
     put_num(bs, 0);

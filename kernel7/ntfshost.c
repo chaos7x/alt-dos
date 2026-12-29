@@ -8,7 +8,7 @@
  *                                Strom aus: von dem, was seit dem letzten flush kam, bleibt
  *                                eine zufaellige Auswahl (s); p = Seiten Speicher
  *
- * uebersetzt cache.c, file.c, fs.c, utf.c und ntfs.c, wie sie im Kernel stehen; nur
+ * uebersetzt cache.c, file.c, fs.c, utf.c und ntfs.c (mit -DHOST_EXT ext.c), wie sie im Kernel stehen; nur
  * Speicher, Sperren und Platte sind nachgemacht. Mit ASan gebaut, prueft es auch
  * beschaedigte Laufwerke: es darf Fehler melden, aber nicht danebengreifen.
  *
@@ -59,6 +59,17 @@ static void strom_weg(void)
     uint32_t art = rnd() >> 16 & 3;
     fest = calloc(nsec / 8 + 1, 1);
     for (a = seit; a; a = a->next) {    /* juengste zuerst; art 0: alles kam an, 1: nichts */
+#ifdef HOST_EXT
+        /* Superblock von ext4: Merkmale und Pruefsumme stehen in zwei Sektoren. Auch Linux
+         * verlaesst sich darauf, dass ein Schreibbefehl darueber ganz ankommt */
+        if (a->lba == 2 || a->lba == 3) {
+            if (a->lba == 3 && !(fest[0] & 12) && (art == 0 || (art > 1 && rnd() >> 20 & 1)))
+                fest[0] |= 12;
+            if (!(fest[0] & 12))
+                memcpy(disk + (long)a->lba * 512, a->d, 512);
+            continue;
+        }
+#endif
         if (fest[a->lba >> 3] >> (a->lba & 7) & 1)
             continue;
         if (art == 0 || (art > 1 && rnd() >> 20 & 1))
@@ -110,7 +121,12 @@ static int dev_write(struct blkdev *b, uint64_t lba, uint32_t n, void *const *pg
         }
         neu[s >> 3] |= (uint8_t)(1 << (s & 7));
         memcpy(disk + (long)s * 512, (char *)pg[(sec + i) >> 3] + ((sec + i) & 7) * 512, 512);
-        if (++writes == limit)
+        writes++;
+#ifdef HOST_EXT
+        if (s == 2)
+            continue;
+#endif
+        if (limit && writes >= limit)
             strom_weg();
     }
     return 0;
@@ -137,8 +153,12 @@ struct thread *current = &thr;
 struct volume *volumes[26];
 static struct volume vol;
 void (*blk_bye)(void);
-char __ext_start[1], __hpfs_start[1], __exfat_start[1], __ntfs_start[1], __ntfs_end[1];
+char __ext_start[1], __hpfs_start[1], __exfat_start[1], __ntfs_start[1], __ntfs_end[1], __ext_end[1];
+#ifdef HOST_EXT                         /* dasselbe mit ext.c */
+const struct fs_ops ntfs_ops, hpfs_ops, exfat_ops;
+#else
 const struct fs_ops ext_ops, hpfs_ops, exfat_ops;
+#endif
 static int roh(struct vnode *vn, uint32_t idx, uint32_t n, void *const *pg)
 { return dev_read(vn->vol->dev, idx << 3, n << 3, pg, 0); }
 static int kein(struct volume *v) { (void)v; return NK_E_FORMAT; }

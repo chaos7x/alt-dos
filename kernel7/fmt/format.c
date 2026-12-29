@@ -3,7 +3,7 @@
  *
  *   FORMAT Laufwerk: [/V[:Bezeichnung]] [/Q] [/S] [/FS:Dateisystem]
  *
- * FAT legt mkfat.c an, NTFS mkntfs.c, HPFS und ext2/ext3 die Quellen der 6.x (chk/uhpfs.c,
+ * FAT legt mkfat.c an, NTFS mkntfs.c, HPFS und ext2 bis ext4 die Quellen der 6.x (chk/uhpfs.c,
  * chk/uext.c). Disketten muessen Spuren haben (sind heute immer
  * vorformatiert), die legt es nicht an. ERRORLEVEL: 0 gut, 3 abgebrochen oder
  * Fehler, 4 falscher Aufruf. */
@@ -17,7 +17,7 @@ uint8_t fmt_buf[FMT_BUF * 512];
 static char args[FAPI_ARGLEN], cs[FAPI_PATHLEN];
 static struct fmt f;
 static unsigned hd, drive = 26;
-enum { NTFS = 64, HPFS = 100, EXT2, EXT3 };       /* statt der Bits von FAT */
+enum { NTFS = 64, HPFS = 100, EXT2, EXT3, EXT4 };       /* statt der Bits von FAT */
 
 /* --- fuer mkfat.c --- */
 
@@ -85,7 +85,7 @@ static void help(void)
          "  /V   Datentr\x84gerbezeichnung\n"
          "  /Q   Schnellformatierung, ohne die Oberfl\x84" "che zu pr\x81" "fen\n"
          "  /S   Systemdateien \x81" "bertragen (SYS)\n"
-         "  /FS  FAT, FAT12, FAT16, FAT32, NTFS, HPFS, EXT2 oder EXT3\n"
+         "  /FS  FAT, FAT12, FAT16, FAT32, NTFS, HPFS, EXT2, EXT3 oder EXT4\n"
          "       (Vorgabe nach Partitionstyp und Gr\x94\xE1" "e)\n");
     DosExit(0);
 }
@@ -215,8 +215,8 @@ static void finish(int sys)
 void main(void)
 {
     static struct fapi_fsinfo fi;
-    static const char *const fs[] = { "FAT", "FAT12", "FAT16", "FAT32", "NTFS", "HPFS", "EXT2", "EXT3" };
-    static const uint8_t bits[] = { 0, 12, 16, 32, NTFS, HPFS, EXT2, EXT3 };
+    static const char *const fs[] = { "FAT", "FAT12", "FAT16", "FAT32", "NTFS", "HPFS", "EXT2", "EXT3", "EXT4" };
+    static const uint8_t bits[] = { 0, 12, 16, 32, NTFS, HPFS, EXT2, EXT3, EXT4 };
     unsigned heads = 255, spt = 63, k, bk = 0, sys = 0, lab = 0, given = 0, want = 0;
     unsigned short t[2];
     const char *e;
@@ -240,10 +240,10 @@ void main(void)
             }
             lab = w[2] != 0;
         } else if (w[0] == '/' && up(w[1]) == 'F' && up(w[2]) == 'S' && w[3] == ':') {
-            for (k = 0; k < 8 && !same(w + 4, fs[k]); k++)
+            for (k = 0; k < sizeof bits && !same(w + 4, fs[k]); k++)
                 ;
-            if (k == 8)
-                stop(3, "FORMAT kennt FAT, FAT12, FAT16, FAT32, NTFS, HPFS, EXT2 und EXT3.\n");
+            if (k == sizeof bits)
+                stop(3, "FORMAT kennt FAT, FAT12, FAT16, FAT32, NTFS, HPFS, EXT2, EXT3 und EXT4.\n");
             want = bits[k];
             given = 1;
         } else {
@@ -281,7 +281,7 @@ void main(void)
         if (!bk)
             sure();
         if (want == HPFS ? fmt_hpfs(drive, f.quick, label, !lab && !bk) :
-            fmt_ext(drive, want == EXT3, f.quick, label, !lab && !bk))
+            fmt_ext(drive, want - EXT2, f.quick, label, !lab && !bk))
             DosExit(3);
         finish(sys);
         return;

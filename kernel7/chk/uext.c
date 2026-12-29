@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later
- * AT-DOS 7.x - ext2 und ext3 pruefen, anlegen und startfaehig machen: die
+ * AT-DOS 7.x - ext2, ext3 und ext4 pruefen, anlegen und startfaehig machen: die
  * Quelle der 6.x (UEXT.EXE), neu uebersetzt. Siehe uhpfs.c. */
 #include "../fapi/fapi32.h"
 #include "chk.h"
@@ -14,12 +14,12 @@ int chk_ext(const struct chk *c)
     return do_check();
 }
 
-int fmt_ext(unsigned d, int journal, int quick, const char *label, int ask)
+int fmt_ext(unsigned d, int art, int quick, const char *label, int ask)
 {
     unsigned k;
     drive = d;
     autom = !ask;
-    f_ext3 = journal;
+    f_ext3 = art;
     for (k = 0; k < 16 && label[k]; k++)
         flabel[k] = label[k];
     return do_format(quick);

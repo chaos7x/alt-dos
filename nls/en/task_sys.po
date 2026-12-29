@@ -87,5 +87,5 @@ msgstr "Cannot write sector 2.\r\n"
 msgid "Kopie des Bootsektors nicht schreibbar.\r\n"
 msgstr "Cannot write copy of boot sector.\r\n"
 
-msgid "AT-DOS startet von FAT, FAT32, HPFS, NTFS, ext2 und ext3 (zuerst FORMAT).\r\n"
-msgstr "AT-DOS starts from FAT, FAT32, HPFS, NTFS, ext2 and ext3 (FORMAT first).\r\n"
+msgid "AT-DOS startet von FAT, FAT32, HPFS, NTFS und ext2 bis ext4 (zuerst FORMAT).\r\n"
+msgstr "AT-DOS starts from FAT, FAT32, HPFS, NTFS and ext2 to ext4 (FORMAT first).\r\n"

@@ -2,7 +2,7 @@
  * Pruefkerne auf dem Baurechner, fuer chktest.py (mit -m32: uhpfs.c und uext.c
  * merken sich Adressen in 32 Bit):
  *   chkhost abbild [/F] [/V]          Ergebnis wie CHKDSK
- *   chkhost abbild hpfs|ext2|ext3 [Bezeichnung]   anlegen, FMTHID = davor */
+ *   chkhost abbild hpfs|ext2|ext3|ext4 [Bezeichnung]   anlegen, FMTHID = davor */
 #include <stdio.h>
 #include <stdlib.h>
 #include "chk.h"
@@ -60,7 +60,7 @@ int main(int n, char **a)
     c.free_kb = getenv("CHKMEM") ? (uint32_t)atoi(getenv("CHKMEM")) : 0;
     mini_start(&c, getenv("FMTHID") ? atoi(getenv("FMTHID")) : 63);
     if (i) {
-        r = *a[2] == 'h' ? fmt_hpfs(2, 1, l, 0) : fmt_ext(2, a[2][3] == '3', 1, l, 0);
+        r = *a[2] == 'h' ? fmt_hpfs(2, 1, l, 0) : fmt_ext(2, a[2][3] - '2', 1, l, 0);
         fclose(f);
         return r;
     }

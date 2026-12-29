@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""Prueft die Pruef- und Formatierkerne fuer HPFS, ext2 und ext3
+"""Prueft die Pruef- und Formatierkerne fuer HPFS und ext2 bis ext4
 (chk/uhpfs.c, chk/uext.c) auf dem Baurechner.
 
   chkfstest.py chkhost anlegen         verschieden grosse Laufwerke anlegen
@@ -31,8 +31,8 @@ def kern(*a, **k):
     return r.returncode, aus
 
 
-# Den Inhalt von Attributbloecken prueft nur e2fsck, AT-DOS ruehrt sie nicht an
-EGAL = 'xtended attribute',
+# Den Inhalt von Attributbloecken und doppelte Namen prueft nur e2fsck
+EGAL = 'xtended attribute', 'non-unique filename'
 
 
 def linux(art):
@@ -53,14 +53,14 @@ def fehler(was, aus):
 
 
 def anlegen():
-    for mb in 2, 5, 17, 130, 511, 513, 5000, 31000:
-        for art in 'hpfs', 'ext2', 'ext3':
+    for mb in 2, 5, 17, 130, 511, 513, 5000, 31000, 300000:
+        for art in ('ext4',) if mb > 32000 else ('hpfs', 'ext2', 'ext3', 'ext4'):
             with open(P, 'wb') as f:            # mit Resten: nichts darf Nullen erwarten
                 for o in range(0, min(mb, 40) << 20, 1 << 20):
                     f.write(random.randbytes(1 << 20))
                 f.truncate((mb << 20) - 512 * random.randrange(8))
             rc, aus = kern(art, 'Probe')
-            if art == 'ext3' and mb == 2 and rc == 3 and 'Journal zu klein' in aus:
+            if art in ('ext3', 'ext4') and mb == 2 and rc == 3 and 'Journal zu klein' in aus:
                 continue
             if rc:
                 fehler(f'{art} {mb} MB', aus)
@@ -86,6 +86,10 @@ def baum(d):
     for i in range(12):
         datei(f'lang/tief/d{i}', i * 7)
         datei(f'lang/tief/tiefer/gross{i}', i * 60)
+    with open(d + '/luecken.bin', 'wb') as f:   # bei ext4 ein Baum mit mehreren Knoten
+        for i in range(300):
+            f.seek(i * 8192)
+            f.write((b'DATEI%7d ' % i) * 39 + b'.....')
     datei('mittel.bin', 1500)
     datei('leer', 0)
 
@@ -94,7 +98,9 @@ def vorlage(art, d):
     if art == 'hpfs':
         r = lauf(sys.executable, '../tools/mkhpfs.py', P, '--sectors', '40000', '--add', d)
     else:
-        r = lauf('mke2fs', '-q', '-t', art, '-b', '1024', '-O', '^resize_inode', '-d', d, P, '20000k')
+        # ext4 in Spielarten: ohne 64bit und flex_bg, nur Gruppen mit Summe, Waisendatei
+        art, _, wie = art.partition(':')
+        r = lauf('mke2fs', '-q', '-t', art, '-b', '1024', '-O', wie or '^resize_inode', '-d', d, P, '20000k')
     assert not r.returncode, r.stderr
     b = open(P, 'rb').read()
     r2, a2 = linux(art)
@@ -122,9 +128,12 @@ def leer(b, art):
 def schaden(n, start):
     d = T + '/baum'
     baum(d)
-    v = {a: vorlage(a, d) for a in ('hpfs', 'ext2', 'ext3')}
-    leer(v['ext2'][0], 'ext2')
-    leer(v['ext3'][0], 'ext3')
+    arten = 'hpfs', 'ext2', 'ext3', 'ext4', 'ext4:^64bit,^flex_bg,^resize_inode', 'ext4:^metadata_csum,uninit_bg,^resize_inode', \
+        'ext4:orphan_file,metadata_csum_seed,^resize_inode'
+    v = {a: vorlage(a, d) for a in os.environ.get('ARTEN', ' '.join(arten)).split()}
+    for a in 'ext2', 'ext3', 'ext4':
+        if a in v:
+            leer(v[a][0], a)
     zahl = collections.Counter()
     for i in range(start, start + n):
         random.seed(i)

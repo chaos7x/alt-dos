@@ -1,12 +1,12 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later
- * AT-DOS 7.x - ext2, ext3 und ext4 (Linux): lesen, ext2 und ext3 auch schreiben
+ * AT-DOS 7.x - ext2, ext3 und ext4 (Linux)
  *
  * Aufbau und Verfahren wie EXT.IFS der 6.x (ifs/ext.c, docs/EXT-SCHREIBEN.md),
  * neu geschrieben fuer den gemeinsamen Cache. Nummer einer Datei (fsnode.id) ist
  * ihr Inode; Bloecke sind hoechstens 4 KB und liegen damit in einer Seite.
  *
  * Geschrieben wird in commit: erst die Daten, dann alles Uebrige als eine
- * Transaktion ins Journal (ext3) und danach an seine Stelle. Ohne Journal
+ * Transaktion ins Journal (ext3, ext4) und danach an seine Stelle. Ohne Journal
  * (ext2) kommen die Verzeichnisse danach und geloeschte Inodes zuletzt. Bloecke geloeschter und gekuerzter
  * Dateien werden erst frei, wenn das auf der Platte steht: bis dahin haengt der
  * Inode in der Waisenliste des Superblocks, wie bei Linux. Faellt der Strom aus,
@@ -14,7 +14,9 @@
  *
  * Eine alte Kopie eines freigegebenen Metablocks darf nach einem Absturz nicht
  * ueber neue Daten zurueckkommen. Statt Widerrufe zu schreiben, wird das Journal
- * dann einmal geleert (jreset): alles darin steht schon an seiner Stelle. */
+ * dann einmal geleert (jreset): alles darin steht schon an seiner Stelle.
+ *
+ * Extents, Pruefsummen und nicht eingerichtete Gruppen von ext4: ext4.h. */
 #include "fs.h"
 #include "nkapi.h"
 
@@ -82,6 +84,7 @@
 #define NHIT  4
 #define NDIRP 16
 #define NLATE 16
+#define NFIN  12
 
 struct ext {
     struct metapos m;                   /* m.err: warum etwas 0 lieferte */
@@ -107,6 +110,12 @@ struct ext {
     uint32_t jino, jmax, jfirst, jseq, jpos, jused;
     uint32_t jr_l, jr_p, jr_n;          /* zuletzt gesuchtes Stueck davon */
     uint8_t *jb;                        /* eine Seite: Deskriptor */
+    /* ext4 */
+    uint32_t uw;                        /* extent: dort liegt ein nie beschriebener Block */
+    uint32_t inc, seed, jseed, jinc;    /* Startwerte der Pruefsummen; Merkmale des Journals */
+    uint32_t *crc;                      /* Tabelle fuer crc32c */
+    uint8_t sum, nfin, fkind[NFIN];     /* 1 = nur Gruppen, 2 = alles; welche noch fehlen */
+    struct { uint32_t b, id; } fin[NFIN];
 };
 _Static_assert(sizeof(struct ext) <= 1016, "Vorrat fuer kmalloc");
 
@@ -140,12 +149,18 @@ static uint8_t *blk_w(struct volume *v, uint32_t b)
     return fs_sector_w(v, &e->m, b << e->sh, 1UL << e->sh);
 }
 
-/* ... in einem Verzeichnis */
-static uint8_t *dir_w(struct volume *v, uint32_t b)
+/* Metabloecke mit Pruefsumme (ext4.h) */
+enum { F_INODE = 1, F_GROUP, F_BBM, F_IBM, F_DIR, F_NODE, F_SB };
+static void note(struct volume *v, uint32_t b, uint32_t kind, uint32_t id);
+
+/* ... im Verzeichnis dir */
+static uint8_t *dir_w(struct volume *v, uint32_t dir, uint32_t b)
 {
     struct ext *e = EX(v);
-    uint8_t *p = blk_w(v, b);
+    uint8_t *p;
     uint32_t i;
+    note(v, b, F_DIR, dir);
+    p = blk_w(v, b);
     for (i = 0; i < e->ndirp && e->dirp[i] != e->m.idx; i++)
         ;
     if (p && i == e->ndirp && i < NDIRP)
@@ -155,7 +170,9 @@ static uint8_t *dir_w(struct volume *v, uint32_t b)
 
 static uint8_t *sb_w(struct volume *v)
 {
-    uint8_t *p = blk_w(v, 1024 >> EX(v)->bshift);
+    uint8_t *p;
+    note(v, 1024 >> EX(v)->bshift, F_SB, 0);
+    p = blk_w(v, 1024 >> EX(v)->bshift);
     return p ? p + (1024 & ((1UL << EX(v)->bshift) - 1)) : 0;
 }
 
@@ -163,7 +180,10 @@ static uint8_t *group(struct volume *v, uint32_t g, int write)
 {
     struct ext *e = EX(v);
     uint32_t b = e->first + 1 + (g << e->dshift >> e->bshift);
-    uint8_t *p = write ? blk_w(v, b) : (uint8_t *)blk(v, b);
+    uint8_t *p;
+    if (write)
+        note(v, b, F_GROUP, g);
+    p = write ? blk_w(v, b) : (uint8_t *)blk(v, b);
     return p ? p + ((g << e->dshift) & ((1UL << e->bshift) - 1)) : 0;
 }
 
@@ -180,6 +200,8 @@ static uint8_t *inode(struct volume *v, uint32_t ino, int write)
     if (!p)
         return 0;
     b = rd32(p + GD_ITAB) + (i << e->ishift >> e->bshift);
+    if (write)
+        note(v, b, F_INODE, ino);
     p = write ? blk_w(v, b) : (uint8_t *)blk(v, b);
     return p ? p + ((i << e->ishift) & ((1UL << e->bshift) - 1)) : 0;
 }
@@ -190,8 +212,9 @@ static uint32_t extent(struct volume *v, uint32_t fb, uint32_t *run)
 {
     struct ext *e = EX(v);
     const uint8_t *n = (const uint8_t *)e->ib, *x;
-    uint32_t k, i, cnt, len, at;
+    uint32_t k, i, cnt, len, at, next = NONE;
 
+    e->uw = 0;
     for (k = 0; n && k < 7; k++) {
         cnt = rd16(n + 2);
         if (rd16(n) != EXTENT_MAGIC || cnt > 340)
@@ -205,22 +228,25 @@ static uint32_t extent(struct volume *v, uint32_t fb, uint32_t *run)
                 return 0;
             if (rd16(x + 8))
                 break;
+            if (i < cnt)
+                next = rd32(x + 12);
             n = blk(v, rd32(x + 4));
             continue;
         }
-        /* so lange ist das Loch; hinter dem Blatt kann es im naechsten weitergehen */
-        *run = i < cnt ? rd32(x + 12) - fb : k ? 1 : NONE;
+        /* so lange ist das Loch */
+        *run = (i < cnt ? rd32(x + 12) : next) - fb;
         if (!i)
             return 0;
         at = fb - rd32(x);
         len = rd16(x + 4);
         if (at < (len > 32768 ? len - 32768 : len)) {
             *run = (len > 32768 ? len - 32768 : len) - at;
-            if (len > 32768)            /* belegt, aber noch nie geschrieben */
-                return 0;
             if (rd16(x + 6))
                 break;
-            return rd32(x + 8) + at;
+            if (len <= 32768)
+                return rd32(x + 8) + at;
+            e->uw = rd32(x + 8) + at;   /* belegt, aber noch nie geschrieben */
+            return 0;
         }
         return 0;
     }
@@ -653,6 +679,8 @@ static int ext_open(struct vnode *vn, uint32_t flags)
     return vn->n.start ? NK_E_DENIED : 0;
 }
 
+#include "ext4.h"
+
 /* --- Belegung ---------------------------------------------------------------- */
 
 static int count(struct volume *v, uint32_t g, uint32_t field, int d)
@@ -710,6 +738,8 @@ static int alloc(struct volume *v, uint32_t goal, uint32_t want, uint32_t *out, 
         if (!rd16(p + GD_NB))
             continue;
         bm = rd32(p + GD_BBM);
+        if (e->sum && rd16(p + GD_FLAGS) & GF_BLK_UNINIT && init_blocks(v, g))
+            return e->m.err;
         end = e->nblk - e->first - g * e->bpg;
         if (end > e->bpg)
             end = e->bpg;
@@ -724,6 +754,7 @@ static int alloc(struct volume *v, uint32_t goal, uint32_t want, uint32_t *out, 
             i = clear_bit(p, i, end);
         if (i >= end)
             continue;
+        note(v, bm, F_BBM, g);
         q = blk_w(v, bm);
         for (n = 0; n < want && i + n < end && !(q[(i + n) >> 3] >> ((i + n) & 7) & 1); n++)
             q[(i + n) >> 3] |= (uint8_t)(1 << ((i + n) & 7));
@@ -741,6 +772,8 @@ static int release(struct volume *v, uint32_t b, uint32_t n, int meta)
     struct ext *e = EX(v);
     int r = 0;
 
+    if (meta)
+        unnote(e, b);
     if (meta && blk(v, b))
         cache_clean(e->m.pg, (uint8_t)(((1U << (1U << e->sh)) - 1) << ((b << e->sh) & 7)));
     if (b <= e->first || b >= e->nblk || n > e->nblk - b)
@@ -748,7 +781,11 @@ static int release(struct volume *v, uint32_t b, uint32_t n, int meta)
     while (!r && n) {
         uint32_t g = (b - e->first) / e->bpg, i = (b - e->first) % e->bpg, k, c = 0;
         uint8_t *p = group(v, g, 0);
-        p = p ? blk_w(v, rd32(p + GD_BBM)) : 0;
+        if (p) {
+            uint32_t bm = rd32(p + GD_BBM);
+            note(v, bm, F_BBM, g);
+            p = blk_w(v, bm);
+        }
         if (!p)
             return e->m.err;
         for (k = 0; k < n && i < e->bpg; k++, i++) {
@@ -776,13 +813,24 @@ static int new_inode(struct volume *v, uint32_t dir, uint32_t *out)
         if (!rd16(p + GD_NI))
             continue;
         bm = rd32(p + GD_IBM);
+        i = e->sum ? rd16(p + GD_FLAGS) : 0;
+        if ((i & GF_INO_UNINIT && init_inodes(v, g)) || (i & GF_BLK_UNINIT && init_blocks(v, g)))
+            return e->m.err;
         p = blk(v, bm);
         if (!p)
             return e->m.err;
         i = clear_bit(p, g ? 0 : e->first_ino - 1, e->ipg);
         if (i == e->ipg)
             continue;
+        note(v, bm, F_IBM, g);
         blk_w(v, bm)[i >> 3] |= (uint8_t)(1 << (i & 7));
+        if (e->sum) {                   /* so viele hinten waren noch nie benutzt */
+            uint8_t *q = group(v, g, 1);
+            if (!q)
+                return e->m.err;
+            if (rd16(q + GD_UNUSED) > e->ipg - i - 1)
+                wr16(q + GD_UNUSED, e->ipg - i - 1);
+        }
         *out = g * e->ipg + i + 1;
         return count(v, g, GD_NI, -1);
     }
@@ -802,8 +850,13 @@ static int free_inode(struct volume *v, uint32_t ino)
     wr32(p + I_DTIME, utc_time(now()));
     wr16(p + I_LINKS, 0);
     wr32(p + I_SIZE, 0);
+    wr32(p + I_SIZEHI, 0);
     p = group(v, g, 0);
-    p = p ? blk_w(v, rd32(p + GD_IBM)) : 0;
+    if (p) {
+        uint32_t bm = rd32(p + GD_IBM);
+        note(v, bm, F_IBM, g);
+        p = blk_w(v, bm);
+    }
     if (!p)
         return e->m.err;
     p[i >> 3] &= (uint8_t)~(1 << (i & 7));
@@ -824,6 +877,13 @@ static int add_blocks(struct volume *v, uint32_t ino, int n)
     uint8_t *p = inode(v, ino, 1);
     if (!p)
         return EX(v)->m.err;
+    if (rd32(p + I_FLAGS) & (IF_EXTENTS | IF_HUGE)) {   /* da kann es ueber 2 TB gehen */
+        uint64_t c = rd32(p + I_BLOCKS) | (uint64_t)rd16(p + 116) << 32;
+        c += rd32(p + I_FLAGS) & IF_HUGE ? (uint64_t)(int64_t)n : (uint64_t)(int64_t)n << EX(v)->sh;
+        wr32(p + I_BLOCKS, (uint32_t)c);
+        wr16(p + 116, (uint32_t)(c >> 32));
+        return 0;
+    }
     wr32(p + I_BLOCKS, rd32(p + I_BLOCKS) + ((uint32_t)n << EX(v)->sh));
     return 0;
 }
@@ -901,10 +961,15 @@ static int fill(struct volume *v, uint32_t ino, uint32_t fb, uint32_t end)
             return e->m.err;
         if (run > end - fb)
             run = end - fb;
-        if (!b) {
-            r = alloc(v, goal, run, &b, &got);
+        if (!b && e->ib_flags & IF_EXTENTS && e->uw) {
+            b = e->uw;
+            if (run > 32768)
+                run = 32768;
+            r = x_point(v, ino, fb, b, run);
+        } else if (!b) {
+            r = alloc(v, goal, run < 32768 ? run : 32768, &b, &got);
             if (!r) {
-                r = point(v, ino, fb, b, got);
+                r = e->ib_flags & IF_EXTENTS ? x_point(v, ino, fb, b, got) : point(v, ino, fb, b, got);
                 if (r == NK_E_FULL)     /* wie weit point kam, sieht man an bmap */
                     for (; got; got--, b++, fb++)
                         if (!bmap(v, ino, fb, &run))
@@ -919,7 +984,6 @@ static int fill(struct volume *v, uint32_t ino, uint32_t fb, uint32_t end)
 }
 
 static int tx(struct volume *v);
-static int must_tx(struct volume *v);
 
 /* Zeigerblock b der Stufe lv (1 = zeigt auf Daten), der bei Block at der Datei
  * anfaengt: alles ab keep frei. ganz: er wird es danach auch */
@@ -990,6 +1054,8 @@ static int shrink(struct volume *v, uint32_t ino, uint32_t keep, int waise)
         return e->m.err;
     if ((rd16(p) & S_IFMT) == S_IFLNK && !rd32(p + I_BLOCKS))
         return 0;                       /* da steht der Text des Links */
+    if (rd32(p + I_FLAGS) & IF_EXTENTS)
+        return x_shrink(v, ino, keep, waise);
     e->ib_ino = 0;
     e->gone = 0;
     for (i = 3; !r && i; i--) {
@@ -1047,6 +1113,7 @@ static int reap(struct volume *v)
 {
     struct ext *e = EX(v);
     uint32_t ino, next, links, acl;
+    uint64_t big;
     int r = 0, meta = 0;
 
     for (;;) {
@@ -1062,15 +1129,18 @@ static int reap(struct volume *v)
         next = rd32(p + I_DTIME);
         links = rd16(p + I_LINKS);
         acl = rd32(p + I_ACL);
-        meta |= rd32(p + I_BLOCK + 48) || rd32(p + I_BLOCK + 52) || rd32(p + I_BLOCK + 56) ||
-                (rd16(p) & S_IFMT) != S_IFREG;
-        r = shrink(v, ino, links ? blocks(e, rd32(p + I_SIZE)) : 0, 1);
+        meta |= (rd16(p) & S_IFMT) != S_IFREG ||
+                (rd32(p + I_FLAGS) & IF_EXTENTS ? rd16(p + I_BLOCK + 6) : rd32(p + I_BLOCK + 48) ||
+                 rd32(p + I_BLOCK + 52) || rd32(p + I_BLOCK + 56));
+        big = (rd32(p + I_SIZE) | (uint64_t)rd32(p + I_SIZEHI) << 32) + (1UL << e->bshift) - 1;
+        big >>= e->bshift;
+        r = shrink(v, ino, !links ? 0 : big < NONE ? (uint32_t)big : NONE, 1);
         if (!r && !links && acl) {      /* Rechte in einem eigenen Block, auch geteilt */
             p = blk_w(v, acl);
             if (!p)
                 return e->m.err;
             if (rd32(p + 4) > 1)
-                wr32(p + 4, rd32(p + 4) - 1);
+                sum_xattr(e, p, acl, rd32(p + 4) - 1);
             else {
                 meta = 1;
                 r = release(v, acl, 1, 1);
@@ -1100,6 +1170,10 @@ static int reap(struct volume *v)
 /* --- Auf die Platte: Journal ---------------------------------------------------- */
 
 #define JBD_MAGIC 0xC03B3998UL
+#define JI_REVOKE 1UL
+#define JI_64BIT  2UL
+#define JI_CSUM2  8UL
+#define JI_CSUM3  0x10UL
 
 static int barrier(struct volume *v)
 {
@@ -1141,6 +1215,8 @@ static int jsb(struct volume *v, uint32_t start)
         return NK_E_IO;
     put_be(p + 0x18, e->jseq);
     put_be(p + 0x1C, start);
+    if (e->jinc & JI_CSUM3)
+        put_be(p + 0xFC, crc_hole(e, ~0UL, p, 1024, 0xFC, 4));
     e->jempty = !start;
     e->jused = 0;
     return raw(v, b << e->sh, 1, hal_p2v(e->m.pg->phys), (b << e->sh) & 7);
@@ -1213,11 +1289,14 @@ static void jhead(struct ext *e, uint32_t kind)
 static int tx(struct volume *v)
 {
     struct ext *e = EX(v);
-    uint32_t bs = 1UL << e->bshift, bn = 1UL << e->sh, tags = (bs - 28) / 8, max, n, k, i, b, need;
+    uint32_t bs = 1UL << e->bshift, bn = 1UL << e->sh, max, n, k, i, b, need;
+    uint32_t sum = e->jinc & JI_CSUM3, tsz = sum ? 16 : e->jinc & JI_64BIT ? 12 : 8;
+    uint32_t tags = (bs - 28 - (sum ? 4 : 0)) / tsz, sseq;
     struct list *l;
     uint8_t *tag;
     int r = 0;
 
+    seal(v);
     if (!e->jn) {
         r = place(v, NONE, 0, 0);
         if (!r)
@@ -1243,6 +1322,8 @@ static int tx(struct volume *v)
             if (!r)
                 r = barrier(v);
         }
+        i = __builtin_bswap32(e->jseq);
+        sseq = sum ? crc32c(e, e->jseed, &i, 4) : 0;
         for (k = 0, tag = 0, l = v->mdirty.next; !r && k < n; l = l->next) {
             struct cpage *p = list_entry(l, struct cpage, lru);
             uint8_t *pg = hal_p2v(p->phys);
@@ -1262,12 +1343,18 @@ static int tx(struct volume *v)
                             if (!(q->dirty >> ii & 1))
                                 continue;
                             put_be(tag, ((q->idx << 3) + ii) >> e->sh);
-                            esc = be32((uint8_t *)hal_p2v(q->phys) + ii * 512) == JBD_MAGIC;
+                            const uint8_t *qp = (uint8_t *)hal_p2v(q->phys) + ii * 512;
+                            esc = be32(qp) == JBD_MAGIC;
                             put_be(tag + 4, esc | (kk ? 2 : 0) | (j + 1 == left ? 8 : 0));
-                            tag += kk++ ? 8 : 24;       /* hinter dem ersten die UUID: 0 */
+                            if (sum)    /* so, wie der Block im Journal steht */
+                                put_be(tag + 12, esc ? crc_hole(e, sseq, qp, bs, 0, 4) :
+                                                       crc32c(e, sseq, qp, bs));
+                            tag += tsz + (kk++ ? 0 : 16);       /* hinter dem ersten die UUID: 0 */
                             j++;
                         }
                     }
+                    if (sum)
+                        put_be(e->jb + bs - 4, crc32c(e, e->jseed, e->jb, bs));
                     b = jmap(v, dp);
                     r = b ? raw(v, b << e->sh, bn, e->jb, 0) : NK_E_IO;
                     jnext(e);
@@ -1295,6 +1382,8 @@ static int tx(struct volume *v)
         if (r)
             break;
         jhead(e, 2);                    /* ab hier gilt sie */
+        if (sum)
+            put_be(e->jb + 16, crc32c(e, e->jseed, e->jb, bs));
         b = jmap(v, jnext(e));
         r = b ? raw(v, b << e->sh, bn, e->jb, 0) : NK_E_IO;
         if (!r)
@@ -1394,6 +1483,7 @@ static int state(struct volume *v, int busy)
     if (busy)
         wr16(p + SB_MNT, rd16(p + SB_MNT) + 1);
     wr32(p + 44 + (busy ? 0 : 4), utc_time(now()));  /* eingehaengt, geschrieben */
+    seal(v);
     r = place(v, NONE, 1, 0);
     return r ? r : barrier(v);
 }
@@ -1431,6 +1521,7 @@ static void drop_buf(struct ext *e)
     if (e->jb)
         page_free(hal_v2p(e->jb));
     e->jb = 0;
+    e->nfin = 0;
 }
 
 static void ext_clean(struct volume *v)
@@ -1504,7 +1595,9 @@ static int empty(struct volume *v, uint32_t ino)
     memcpy(t, p, sizeof t);
     acl = rd32(t + I_ACL) ? 1UL << e->sh : 0;
     memset(p + I_BLOCK, 0, 60);
-    e->pend += (rd32(t + I_BLOCKS) - acl) >> e->sh;
+    if (rd32(t + I_FLAGS) & IF_EXTENTS)
+        x_head(p + I_BLOCK, 0, 4, 0);
+    e->pend += rd32(t + I_FLAGS) & IF_HUGE ? rd32(t + I_BLOCKS) : (rd32(t + I_BLOCKS) - acl) >> e->sh;
     wr32(p + I_BLOCKS, acl);
     wr32(p + I_SIZE, 0);
     e->ib_ino = 0;
@@ -1692,9 +1785,9 @@ static int squeeze(struct volume *v, struct walk *w, uint32_t blocks, uint32_t i
     while ((p = walk_next(v, w, &r)) != 0 && w->fb - fb < blocks) {
         l = rd16(p + 4);
         have = rd32(p) ? (8U + p[6] + 3) & ~3UL : 0;
-        if (l < have + need)
-            continue;
-        q = dir_w(v, w->b);
+        if (l < have + need || (!w->off ? 0 : p[7] == 0xDE && w->off + 12 == 1UL << EX(v)->bshift && !have))
+            continue;                   /* 0xDE: da steht die Pruefsumme */
+        q = dir_w(v, w->dir, w->b);
         if (!q)
             return EX(v)->m.err;
         q += w->off;
@@ -1706,13 +1799,51 @@ static int squeeze(struct volume *v, struct walk *w, uint32_t blocks, uint32_t i
     return r;
 }
 
+/* Neuer Block eines Verzeichnisses, leer: so viel davon ist fuer Namen da */
+static uint32_t tail(const struct ext *e, uint8_t *p)
+{
+    uint32_t bs = 1UL << e->bshift;
+    if (e->sum < 2)
+        return bs;
+    wr32(p + bs - 12, 0);
+    wr32(p + bs - 8, 0xDE00000CUL);
+    return bs - 12;
+}
+
+/* Den Index aufgeben: seine Bloecke werden leere Namensbloecke. Mit Pruefsummen muss
+ * jeder hinten Platz dafuer haben, ohne genuegt es, dass sie schon so aussehen */
+static int no_index(struct volume *v, uint32_t dir, uint32_t nb)
+{
+    struct ext *e = EX(v);
+    uint32_t fb, b, run, bs = 1UL << e->bshift, o;
+    uint8_t *p;
+    for (fb = 0; fb < nb; fb++) {
+        b = bmap(v, dir, fb, &run);
+        if (!b)
+            continue;
+        p = b != NONE ? (uint8_t *)blk(v, b) : 0;
+        if (!p)
+            return e->m.err;
+        if (fb && (rd32(p) || rd16(p + 4) != bs))
+            continue;
+        p = dir_w(v, dir, b);
+        if (!p)
+            return e->m.err;
+        o = fb ? 0 : 12;
+        memset(p + o + (fb ? 8 : 12), 0, bs - o - (fb ? 8 : 12));
+        wr16(p + o + 4, tail(e, p) - o);
+    }
+    return 0;
+}
+
 static int dir_touch(struct volume *v, uint32_t dir, int links)
 {
     uint8_t *p = inode(v, dir, 1);
     if (!p)
         return EX(v)->m.err;
     touch(EX(v), p, utc_time(now()));
-    wr16(p + I_LINKS, rd16(p + I_LINKS) + (uint32_t)links);
+    if (rd16(p + I_LINKS) > 1)          /* 1: ext4 zaehlt nicht mehr mit */
+        wr16(p + I_LINKS, rd16(p + I_LINKS) + (uint32_t)links);
     return 0;
 }
 
@@ -1745,7 +1876,9 @@ static int dir_add(struct volume *v, uint32_t dir, uint32_t ino, const char *nam
         if (!p)
             return e->m.err;
         wr32(p + I_FLAGS, rd32(p + I_FLAGS) & ~IF_INDEX);
-        r = walk_start(v, &w, dir);
+        r = e->sum > 1 ? no_index(v, dir, nb) : 0;
+        if (!r)
+            r = walk_start(v, &w, dir);
         if (r)
             return r;
     }
@@ -1759,11 +1892,11 @@ static int dir_add(struct volume *v, uint32_t dir, uint32_t ino, const char *nam
         return r;
     }
     b = bmap(v, dir, nb, &run);
-    p = b && b != NONE ? dir_w(v, b) : 0;
+    p = b && b != NONE ? dir_w(v, dir, b) : 0;
     if (!p)
         return e->m.err;
     memset(p, 0, 1UL << e->bshift);
-    put_de(p, ino, 1UL << e->bshift, name, len, ft);
+    put_de(p, ino, tail(e, p), name, len, ft);
     p = inode(v, dir, 1);
     if (!p)
         return e->m.err;
@@ -1774,7 +1907,7 @@ static int dir_add(struct volume *v, uint32_t dir, uint32_t ino, const char *nam
 /* Eintrag bei h austragen: er geht im vorigen auf */
 static int dir_del(struct volume *v, const struct hit *h)
 {
-    uint8_t *p = dir_w(v, h->blk);
+    uint8_t *p = dir_w(v, h->dir, h->blk);
     uint32_t o = 0, l;
     if (!p)
         return EX(v)->m.err;
@@ -1864,15 +1997,24 @@ static int ext_create(struct vnode *dir, const char *name, uint32_t len,
         }
         stamp(e, p, I_ATIME, 0x8C, u);
         touch(e, p, u);
+        if (!isdir && e->inc & INC_EXTENTS) {
+            wr32(p + I_FLAGS, IF_EXTENTS);
+            x_head(p + I_BLOCK, 0, 4, 0);
+        }
         if (isdir) {
             wr32(p + I_SIZE, 1UL << e->bshift);
             wr32(p + I_BLOCKS, 1UL << e->sh);
-            wr32(p + I_BLOCK, b);
-            p = dir_w(v, b);
+            if (e->inc & INC_EXTENTS) {
+                wr32(p + I_FLAGS, IF_EXTENTS);
+                x_head(p + I_BLOCK, 1, 4, 0);
+                x_put(p + I_BLOCK + 12, 0, 1, b);
+            } else
+                wr32(p + I_BLOCK, b);
+            p = dir_w(v, ino, b);
             if (p) {
                 memset(p, 0, 1UL << e->bshift);
                 put_de(p, ino, 12, ".", 1, 2);
-                put_de(p + 12, up, (1UL << e->bshift) - 12, "..", 2, 2);
+                put_de(p + 12, up, tail(e, p) - 12, "..", 2, 2);
             }
         }
     }
@@ -1928,7 +2070,7 @@ static int drop(struct vnode *dir, struct vnode *vn, uint32_t neu,
         r = ext_commit(v);              /* die Datei selbst bleibt: der Rufer vergisst, */
     if (r)                              /* was von ihr noch zu schreiben waere */
         return r;
-    q = neu ? dir_w(v, h.blk) : 0;
+    q = neu ? dir_w(v, up, h.blk) : 0;
     if (q) {
         q += h.off;
         wr32(q, neu);
@@ -1944,7 +2086,7 @@ static int drop(struct vnode *dir, struct vnode *vn, uint32_t neu,
     if (!q)
         return r ? r : e->m.err;
     if (links <= 1)
-        e->pend += rd32(q + I_BLOCKS) >> e->sh;
+        e->pend += rd32(q + I_FLAGS) & IF_HUGE ? rd32(q + I_BLOCKS) : rd32(q + I_BLOCKS) >> e->sh;
     forget_hits(e);
     if (links <= 1 && !e->jn && e->nlate < NLATE) {
         e->late[e->nlate++] = h.ino;
@@ -1995,7 +2137,7 @@ static int ext_rename(struct vnode *dir, struct vnode *vn, struct vnode *dir2,
         }
     if (!r && isdir && von != nach) {
         b = bmap(v, h.ino, 0, &run);
-        q = b && b != NONE ? dir_w(v, b) : 0;
+        q = b && b != NONE ? dir_w(v, h.ino, b) : 0;
         if (!q)
             return e->m.err;
         wr32(q + rd16(q + 4), nach);    /* ".." steht hinter "." */
@@ -2041,10 +2183,6 @@ static int ext_ident(struct volume *v, void *page, uint32_t *serial)
 /* Beim Einhaengen, wenn needs_recovery gesetzt ist, auch bei ext4 (Verfahren wie
  * j_replay in ifs/ext.c): Ende suchen, Widerrufe sammeln, Bloecke zurueckschreiben.
  * Was async_commit oder fast_commit benutzt, bleibt, wie es ist: dann nur lesend. */
-#define JI_REVOKE 1UL
-#define JI_64BIT  2UL
-#define JI_CSUM2  8UL
-#define JI_CSUM3  0x10UL
 #define RVPAGE    (PAGE_SIZE / 8)
 #define NRVPAGE   16
 
@@ -2052,15 +2190,6 @@ struct replay {
     uint32_t start, seq, end, inc, tsz;
     uint32_t nrv, rv[NRVPAGE];          /* Seiten mit { Block, Folge } */
 };
-
-static uint32_t crc32c(uint32_t c, const uint8_t *p, uint32_t n)
-{
-    int k;
-    while (n--)
-        for (c ^= *p++, k = 0; k < 8; k++)
-            c = c & 1 ? c >> 1 ^ 0x82F63B78 : c >> 1;
-    return c;
-}
 
 static int revoked(const struct replay *j, uint32_t b, uint32_t seq)
 {
@@ -2178,6 +2307,12 @@ static int journal(struct volume *v, uint32_t jino, struct replay *j)
     e->jseq = j->seq = be32(p + 0x18);
     j->start = be32(p + 0x1C);
     j->inc = be32(p + 4) == 4 ? be32(p + 0x28) : 0;
+    e->jinc = j->inc;
+    if (j->inc & (JI_CSUM2 | JI_CSUM3)) {
+        if (sum_table(e))
+            return NK_E_NOMEM;
+        e->jseed = crc32c(e, ~0UL, p + 0x30, 16);
+    }
     j->tsz = j->inc & JI_CSUM3 ? 16 : (j->inc & JI_64BIT ? 12U : 8U) + (j->inc & JI_CSUM2 ? 2 : 0);
     e->jpos = e->jfirst;
     e->jempty = 1;
@@ -2196,7 +2331,9 @@ static int replay(struct volume *v, uint32_t jino)
     if (!j)
         return NK_E_NOMEM;
     memset(j, 0, sizeof *j);
-    r = journal(v, jino, j);
+    r = sum_table(e);
+    if (!r)
+        r = journal(v, jino, j);
     j->end = j->seq;
     for (i = 0; !r && j->start && i < 3; i++)
         r = replay_pass(v, j, (int)i);
@@ -2211,7 +2348,7 @@ static int replay(struct volume *v, uint32_t jino)
         put_be(p + 0x1C, 0);
         if (j->inc & (JI_CSUM2 | JI_CSUM3)) {
             put_be(p + 0xFC, 0);
-            put_be(p + 0xFC, crc32c(~0UL, p, 1024));
+            put_be(p + 0xFC, crc32c(e, ~0UL, p, 1024));
         }
         r = raw(v, b << e->sh, 2, hal_p2v(e->m.pg->phys), (b << e->sh) & 7);
         if (!r)
@@ -2221,7 +2358,7 @@ static int replay(struct volume *v, uint32_t jino)
     if (p) {
         wr32(p + SB_INCOMPAT, rd32(p + SB_INCOMPAT) & ~INC_RECOVER);
         if (rd32(p + SB_ROCOMPAT) & 0x400)
-            wr32(p + 0x3FC, crc32c(~0UL, p, 0x3FC));
+            wr32(p + 0x3FC, crc32c(e, ~0UL, p, 0x3FC));
         r = raw(v, 2, 2, hal_p2v(e->m.pg->phys), 2);
         if (!r)
             r = barrier(v);
@@ -2239,6 +2376,7 @@ static void ext_unmount(struct volume *v)
     if (e->m.pg)
         cache_put(e->m.pg);
     drop_buf(e);
+    kfree(e->crc);
     kfree(e);
     v->priv = 0;
     if (v->root)
@@ -2329,10 +2467,28 @@ static int ext_mount(struct volume *v)
     v->total_kb = e->nblk << (e->bshift - 10);
     i = rd16(p + SB_STATE);
     v->dirty_mount = i & 2 || !(cmp & CMP_JOURNAL || i & 1);
-    e->rw = v->type[3] != '4' && !(inc & INC_RECOVER) && !v->dirty_mount && !(i & 2);
+    e->inc = inc;
+    i = rd32(p + SB_ROCOMPAT);
+    e->rw = !(inc & (INC_RECOVER | INC_NOWR)) && !(i & ~RO_WR) && !v->dirty_mount && !(rd16(p + SB_STATE) & 2);
+    if (i & RO_SUM) {
+        r = sum_table(e);
+        if (r)
+            goto nein;
+        e->sum = 2;
+        e->seed = crc32c(e, ~0UL, p + 104, 16);
+    } else if (i & RO_GDSUM) {
+        e->sum = 1;
+        e->seed = crc16(0xFFFF, p + 104, 16);
+    }
+    if (inc & INC_SEED) {
+        p = fs_sector(v, &e->m, 3);
+        if (!p)
+            goto nein;
+        e->seed = rd32(p + 0x70);
+    }
     if (e->rw && cmp & CMP_JOURNAL) {
         e->jn = 1;
-        e->rw = !journal(v, jino, &j) && !j.start && !(j.inc & ~JI_REVOKE);
+        e->rw = !journal(v, jino, &j) && !j.start && !(j.inc & JI_CSUM2);
     }
     v->ro = !e->rw;
     r = mode(v, ROOT_INO) == S_IFDIR ? 0 : NK_E_FORMAT;
