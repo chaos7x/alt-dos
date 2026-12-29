@@ -109,14 +109,16 @@ unsigned my_ss(void);
 USHORT os2_err(unsigned r, USHORT allg);
 
 /* Fehler r eines Lese-, Schreib- oder CONNECT-Aufrufs auf einer Named Pipe
-   (os2/nampipes.c, DosRead/DosWrite); os2_nps = Zustand von h */
+   (os2/nampipes.c, DosRead/DosWrite) */
 void hnew(USHORT h, unsigned mode);     /* doscalls.c: neues Handle     */
 void com_note(USHORT h, PSZ name);      /* dosmisc.c: serielle Anschluesse  */
 unsigned com_read(USHORT h, PVOID buf, USHORT cb, PUSHORT got, unsigned volatile *sig);
 unsigned com_ioctl(PVOID data, PVOID parm, USHORT func, USHORT cat, USHORT h);
 extern unsigned os2_nsig;               /* dosproc.c: zugestellte Signale  */
-extern struct fapi_npstate os2_nps;
-unsigned os2_npstat(USHORT h);          /* 0 = os2_nps gilt               */
+typedef struct fapi_npstate __far *PNPS;
+unsigned os2_npset(USHORT h, PNPS p);   /* p->mask, mode, ms setzen       */
+unsigned os2_npstat(USHORT h, PNPS p);  /* Zustand nach p (Stapel des Ru-
+                                           fers: Threads), 0 = p gilt     */
 USHORT os2_nperr(USHORT h, unsigned r);
 
 /* fehlende Funktion (Stummel aus tools/os2stubs.py): Meldung auf die
