@@ -90,6 +90,7 @@ static HWMEM pcn_d(struct pcn *c, uint16_t ring, uint8_t i)
 
 static uint16_t pcn_stat(struct pcn *c, HWMEM d)
 {
+    (void)c;
     return hw_get16(d + (PCN_ST0(c) ? 2 : 6)) & 0xFF00;
 }
 

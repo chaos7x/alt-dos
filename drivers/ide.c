@@ -34,26 +34,16 @@
  * "aktuelle Geometrie" (Wort 53) gilt deshalb die des BIOS, wenn sie in die
  * Platte passt. Die gewaehlte Geometrie wird mit INITIALIZE DRIVE
  * PARAMETERS (91h) eingestellt, damit Treiber und Controller sie teilen.
+ *
+ * Seit 6.9 stecken Register, Befehle, IDENTIFY und Busmaster im Kartenkern
+ * drivers/chip/ata.h, den auch die 7.x benutzt. Hier bleiben Warten,
+ * Interrupts, Wiederholen, die Suche und was einzelne Chips brauchen.
  */
 #include "drvlib.h"
 #include "drvinfo.h"
 #include "cdaudio.h"
-
-#define R_DATA      0
-#define R_ERROR     1
-#define R_COUNT     2
-#define R_SECTOR    3
-#define R_CYL_LO    4
-#define R_CYL_HI    5
-#define R_DRIVE     6
-#define R_STATUS    7
-#define R_CMD       7
-
-#define ST_BSY      0x80
-#define ST_DRDY     0x40
-#define ST_DRQ      0x08
-#define ST_ERR      0x01
-#define ST_DF       0x20                /* Geraetefehler                  */
+#define HW_ITEXT
+#include "drivers/chip/ata.h"
 
 #define TMO_RW      3000                /* Lesen/Schreiben: 30 s wie Linux -
                                            Platten korrigieren lange selbst */
@@ -64,22 +54,14 @@
 #define NCHAN       8                   /* Sperrgruppen 0-7                */
 
 struct unit {
-    unsigned       base, ctl;           /* Befehlsregister, Steuerregister */
+    struct ata_dev d;                   /* Kern: Adressen, DMA-Art        */
     unsigned char  ch;                  /* Kanal, Index in chan[]          */
-    unsigned char  sel;                 /* 00h Master, 10h Slave           */
-    unsigned char  chs;
     unsigned char  atapi;               /* CD-ROM: Paketbefehle            */
     unsigned char  old;                 /* WD1003: kein IDENTIFY, kein FLUSH */
-    unsigned char  fls;                 /* kennt FLUSH CACHE (IDENTIFY)    */
-    unsigned char  lba48;               /* Platte ueber 128 GB (EXT-Befehle) */
-    unsigned char  udma;                /* UDMA-Modi 0-2 der Platte (Bitmaske) */
-    unsigned char  mode;                /* eingestellt: 0 keiner, 1-3 MWDMA 0-2,
-                                           10h+n UDMA n                   */
     unsigned char  dma;                 /* 1 DMA-Modus eingestellt, 2 nur
                                            moeglich (mit /DMA einstellen),
                                            3 Busmaster benutzen         */
     unsigned char  dmaok;               /* DMA hat schon geklappt        */
-    unsigned       cyls, heads, spt;
 };
 
 static struct unit unit[NUNIT];
@@ -97,15 +79,12 @@ static char line[128];                  /* Zeile fuers Startprotokoll   */
 #define CK_PCI0     4                   /* erster Kanal eines PCI-Geraets  */
 #define CK_PCI1     5
 static struct chan {
-    unsigned       base, ctl;           /* Befehlsregister, Steuerregister */
-    unsigned       bm;                  /* Busmaster-Register, 0 = keine   */
+    struct ata     a;                   /* Kern: Ports                     */
     unsigned       loc;                 /* PCI-Ort (CK_PCI*)               */
     unsigned char  kind;                /* CK_*                            */
     unsigned char  irq;                 /* 0 = keiner                      */
     unsigned char  grp;                 /* Sperrgruppe (CMD 640: beide
                                            Kanaele zusammen)               */
-    unsigned char  cmd;                 /* CMD 646-649: Interruptbits in
-                                           MRDMODE (Busmaster + 1)         */
     unsigned char  tx2;                 /* Promise ab Ultra100 TX2: stellt
                                            sich nach SET FEATURES selbst ein */
     unsigned char  on;                  /* Interrupt benutzen              */
@@ -116,31 +95,11 @@ static struct chan {
 } chan[NCHAN];
 static int nchan;
 
-/* (x / d) in einem Schritt, x >> 16 muss kleiner als d sein;
-   -> Rest << 16 | Quotient (DIV ohne Watcom-Hilfsroutinen) */
-unsigned long divstep(unsigned long x, unsigned d);
-#pragma aux divstep = "div bx" parm [dx ax] [bx] value [dx ax];
-
-/* 32 Bit durch 16 Bit; -> Quotient, *rem = Rest (rem muss static sein) */
-static unsigned long div32(unsigned long x, unsigned d, unsigned *rem)
-{
-    unsigned hi = (unsigned)(x >> 16);
-    unsigned long t = divstep(((unsigned long)(hi % d) << 16) | (unsigned)x, d);
-    *rem = (unsigned)(t >> 16);
-    return ((unsigned long)(hi / d) << 16) | (unsigned)t;
-}
-
 /* n Takte schlafen */
 static void nap(unsigned n)
 {
     cli();
     proc_block(0x7E, n);
-}
-
-/* ca. 400 ns nach einem Laufwerkswechsel: Steuerregister viermal lesen */
-static void settle(unsigned ctl)
-{
-    inp(ctl); inp(ctl); inp(ctl); inp(ctl);
 }
 
 /* warten, bis BSY weg ist und (mask & status) == want; 0 = ok, -1 = das
@@ -153,8 +112,8 @@ static int wait_st(unsigned base, unsigned char mask, unsigned char want,
     unsigned start = ticks(), w;
     unsigned char s;
     for (;;) {
-        s = inp(base + R_STATUS);
-        if (!(s & ST_BSY)) {
+        s = inp(base + ATA_STATUS);
+        if (!(s & ATA_BSY)) {
             if (s & err)
                 return -1;
             if ((s & mask) == want)
@@ -171,12 +130,12 @@ static int wait_st(unsigned base, unsigned char mask, unsigned char want,
 static int wait_status(unsigned base, unsigned char mask, unsigned char want,
                        unsigned t)
 {
-    return wait_st(base, mask, want, t, ST_ERR);
+    return wait_st(base, mask, want, t, ATA_ERR);
 }
 
 /* Statusbits, die einen Fehler melden: bei Platten auch DF (Geraetefehler,
    beim WD1003 Schreibfehler); bei ATAPI hat Bit 5 noch andere Aufgaben */
-#define ERRBITS(u)  ((unsigned char)((u)->atapi ? ST_ERR : ST_ERR | ST_DF))
+#define ERRBITS(u)  ((unsigned char)((u)->atapi ? ATA_ERR : ATA_ERR | ATA_DF))
 
 /* warten, bis BSY weg ist - vor einem neuen Befehl. Ein gesetztes ERR
    stammt vom vorigen Befehl (z. B. FLUSH CACHE, den alte Platten
@@ -184,7 +143,7 @@ static int wait_status(unsigned base, unsigned char mask, unsigned char want,
 static int wait_idle(unsigned base, unsigned t)
 {
     unsigned start = ticks();
-    while (inp(base + R_STATUS) & ST_BSY)
+    while (inp(base + ATA_STATUS) & ATA_BSY)
         if ((unsigned)(ticks() - start) > t)
             return -1;
     return 0;
@@ -202,13 +161,7 @@ static void ide_irq(unsigned n)
     for (ch = 0; ch < nchan; ch++, c++) {
         if (!c->on || c->irq != n)
             continue;
-        inp(c->base + R_STATUS);
-        if (c->kind >= CK_PCI0 && c->bm) {
-            if (c->cmd)
-                outp(c->bm + 1, (unsigned char)((inp(c->bm + 1) & 0xF3) | c->cmd));
-            if (!(inp(c->bm) & 1))      /* waehrend der DMA wertet         */
-                outp(c->bm + 2, (unsigned char)((inp(c->bm + 2) & 0x60) | 4));
-        }                               /* dma_xfer den Status aus         */
+        ata_ack(&c->a, (unsigned char)(c->kind >= CK_PCI0));
         c->done = 1;
         proc_run(ch + 1);
     }
@@ -236,8 +189,8 @@ static int wait_irq(struct unit *u, unsigned char mask, unsigned char want,
     unsigned char s, err = ERRBITS(u);
 
     while (c->on) {
-        s = inp(u->base + R_STATUS);
-        if (!(s & ST_BSY) && ((s & err) || (s & mask) == want))
+        s = inp(chan[u->ch].a.base + ATA_STATUS);
+        if (!(s & ATA_BSY) && ((s & err) || (s & mask) == want))
             break;
         if ((unsigned)(ticks() - start) > t)
             return -2;
@@ -250,8 +203,8 @@ static int wait_irq(struct unit *u, unsigned char mask, unsigned char want,
         if (r == 0)
             c->miss = 0;
         else {                          /* Frist um: fertig ohne Interrupt? */
-            s = inp(u->base + R_STATUS);
-            if (!c->done && !(s & ST_BSY) && ((s & err) || (s & mask) == want) &&
+            s = inp(chan[u->ch].a.base + ATA_STATUS);
+            if (!c->done && !(s & ATA_BSY) && ((s & err) || (s & mask) == want) &&
                 ++c->miss >= 3) {
                 c->on = 0;              /* kommt nicht: wieder abfragen */
                 irq_off(c);
@@ -262,7 +215,7 @@ static int wait_irq(struct unit *u, unsigned char mask, unsigned char want,
         }
         c->done = 0;
     }
-    return wait_st(u->base, mask, want, t, err);
+    return wait_st(chan[u->ch].a.base, mask, want, t, err);
 }
 
 /* ---- Busmaster-DMA (SFF-8038i: PIIX & Co.) ------------------------------
@@ -275,17 +228,8 @@ static int wait_irq(struct unit *u, unsigned char mask, unsigned char want,
    Kompatibilitaetsmodus (Ports 1F0h/170h, IRQ 14/15) - so stellen PIIX3/4
    und QEMU den Controller ein; Kanaele im nativen Modus traegt pci_dev ein. Die Platte bekommt READ/WRITE DMA (C8h/CAh),
    wenn ein DMA-Modus eingestellt ist (Wort 63/88 - das macht das BIOS). */
-static int issue(struct unit *u, unsigned long l, unsigned n, unsigned char cmd);
-void outl(unsigned port, unsigned lo, unsigned hi);
-#ifdef CPU386                           /* 6.0: Treiber sind 386-Code  */
-#pragma aux outl = "push ebx" "shl ebx,16" "mov bx,ax" "xchg eax,ebx" \
-    "out dx,eax" "xchg eax,ebx" "pop ebx" \
-    __parm [__dx] [__ax] [__bx] __modify __exact [];
-#else                                   /* 5.x (286): ohne PCI gibt es keinen
-                                           Busmaster - nie aufgerufen   */
-#pragma aux outl = "out dx,ax" "inc dx" "inc dx" "mov ax,bx" "out dx,ax" \
-    __parm [__dx] [__ax] [__bx] __modify [__ax __dx];
-#endif
+static int issue(struct unit *u, unsigned long l, unsigned n, unsigned char how,
+                 int write);
 
 static unsigned bm_loc;                 /* PCI-Ort des Controllers der
                                            beiden ersten Kanaele         */
@@ -316,8 +260,8 @@ static void bm_find(void)
         v = pci_rd(loc, 0x20);                  /* BAR 4: I/O            */
         if (!(v & 1) || !(v & 0xFFFC))
             continue;
-        chan[0].bm = (unsigned)v & 0xFFFC;
-        chan[1].bm = chan[0].bm + 8;
+        chan[0].a.bm = (unsigned)v & 0xFFFC;
+        chan[1].a.bm = chan[0].a.bm + 8;
         bm_loc = loc;
         bm_piix4 = pci_rd(loc, 0x00) == 0x71118086UL;
         v = pci_rd(loc, 0x04);
@@ -325,11 +269,11 @@ static void bm_find(void)
             pci_wr(loc, 0x04, v | 5, 2);
         for (ch = 0; ch < 2; ch++)
             if (chan[ch].units) {
-                claim(RES_IO, chan[ch].bm, 8);
-                outp(chan[ch].bm + 2, (unsigned char)(inp(chan[ch].bm + 2) | 6));
+                claim(RES_IO, chan[ch].a.bm, 8);
+                outp(chan[ch].a.bm + 2, (unsigned char)(inp(chan[ch].a.bm + 2) | 6));
             }
         p = scat(line, "  IDE-Busmaster an ");
-        p = hex(p, chan[0].bm, 4);
+        p = hex(p, chan[0].a.bm, 4);
         scat(p, "h\n");
         dputs(line);
         return;
@@ -342,45 +286,28 @@ static void bm_find(void)
 static int dma_xfer(struct drv_req __far *r, struct unit *u, unsigned long l,
                     unsigned n, int write)
 {
-    unsigned bm = chan[u->ch].bm, k = 0;
-    unsigned long *pr = (unsigned long *)(prd_off + (u->ch << 4));
-    unsigned long a = r->buf_phys, len = (unsigned long)n << 9, piece;
-    unsigned char st, dir = (unsigned char)(write ? 0 : 8);
+    struct chan *c = &chan[u->ch];
+    unsigned k;
+    unsigned long __far *pr = (unsigned long __far *)
+                              (unsigned long *)(prd_off + (u->ch << 4));
+    unsigned char st;
     int rc;
 
-    while (len) {                               /* an 64 KB teilen       */
-        piece = 0x10000UL - (a & 0xFFFFUL);
-        if (piece > len)
-            piece = len;
-        pr[k++] = a;
-        pr[k++] = piece & 0xFFFFUL;
-        a += piece;
-        len -= piece;
-    }
-    pr[k - 1] |= 0x80000000UL;                  /* letzter Eintrag       */
-    outp(bm, 0);
-    outp(bm + 2, (unsigned char)(inp(bm + 2) | 6));
-    a = prd_phys + (u->ch << 4);
-    outl(bm + 4, (unsigned)a, (unsigned)(a >> 16));
-    outp(bm, dir);
-    if ((rc = issue(u, l, n, write ? 0xCA : 0xC8)) != 0)
+    k = ata_prd(pr, 0, r->buf_phys, (unsigned long)n << 9);
+    ata_prd_end(pr, k);
+    ata_dma_set(&c->a, prd_phys + (u->ch << 4), (unsigned char)write);
+    if ((rc = issue(u, l, n, ATA_DMA, write)) != 0)
         return rc;
-    outp(bm, (unsigned char)(dir | 1));         /* los                   */
-    rc = wait_irq(u, ST_DRQ, 0, chan[u->ch].sick ? TMO_SICK : u->dmaok ? TMO_RW : TMO_NEW);
+    ata_dma_go(&c->a, (unsigned char)write);
+    rc = wait_irq(u, ATA_DRQ, 0, c->sick ? TMO_SICK : u->dmaok ? TMO_RW : TMO_NEW);
     if (rc) {                                   /* Platte nicht fertig   */
-        outp(bm, dir);
+        outp(c->a.bm, write ? 0 : 8);
         return rc;
     }
-    for (k = 0; k < 1000 && (inp(bm + 2) & 1); k++)
-        ;                                       /* letzte Bytes          */
-    st = inp(bm + 2);                           /* vor dem Anhalten: das
-                                                   loescht Bit 0. Laeuft er
-                                                   noch, kam zu wenig     */
-    outp(bm, dir);
-    outp(bm + 2, (unsigned char)(st | 6));
-    if (inp(u->base + R_STATUS) & (ST_ERR | ST_DF))
+    st = ata_dma_end(&c->a, (unsigned char)write);
+    if (inp(c->a.base + ATA_STATUS) & (ATA_ERR | ATA_DF))
         return -1;
-    if (st & 3)
+    if (st)
         return -3;
     u->dmaok = 1;
     return 0;
@@ -430,87 +357,27 @@ static char *where(int ch, int dev)
 }
 #pragma code_seg("_TEXT", "CODE")
 
-/* Sektoren von cyls x heads x spt (ohne __U4M) */
-#pragma code_seg("ITEXT", "ICODE")   /* nur beim INIT */
-static unsigned long chs_size(unsigned cyls, unsigned heads, unsigned spt)
+/* Befehl fuer n Sektoren ab l ausgeben; 0 = ok, -2 = Laufwerk belegt,
+   -1 = Adresse ausserhalb */
+static int issue(struct unit *u, unsigned long l, unsigned n, unsigned char how,
+                 int write)
 {
-    unsigned long n = 0, t = 0;
-    unsigned i;
-    for (i = 0; i < spt; i++)
-        t += heads;
-    for (i = 0; i < cyls; i++)
-        n += t;
-    return n;
-}
-#pragma code_seg("_TEXT", "CODE")
-
-/* Befehl fuer n Sektoren ab l ausgeben (Register setzen, Befehl schreiben);
-   0 = ok, -2 = Laufwerk belegt, -1 = Adresse ausserhalb */
-static int issue(struct unit *u, unsigned long l, unsigned n, unsigned char cmd)
-{
-    static unsigned secs[NCHAN], heads[NCHAN];      /* static: SS ist nicht DS (-zu);
-                                               je Kanal (beide gleichzeitig) */
-#define sec secs[u->ch]
-#define head heads[u->ch]
-    unsigned long track;
-    unsigned cyl = 0, b = u->base;
-
-    if (u->chs) {
-        track = div32(l, u->spt, &sec);
-        cyl = (unsigned)div32(track, u->heads, &head);
-        if (cyl >= u->cyls)
-            return -1;
-    }
-    outp(b + R_DRIVE, (unsigned char)(0xA0 | u->sel));
-    settle(u->ctl);
-    if (wait_idle(b, 300))
+    struct chan *c = &chan[u->ch];
+    ata_pick(&c->a, &u->d);
+    if (wait_idle(c->a.base, 300))
         return -2;
-    if (u->chs) {
-        outp(b + R_DRIVE, (unsigned char)(0xA0 | u->sel | head));
-        outp(b + R_COUNT, (unsigned char)n);
-        outp(b + R_SECTOR, (unsigned char)(sec + 1));   /* ab 1      */
-        outp(b + R_CYL_LO, (unsigned char)cyl);
-        outp(b + R_CYL_HI, (unsigned char)(cyl >> 8));
-    } else if (u->lba48 && l + n > 0x0FFFFFFFUL) {
-        /* LBA48 nur hinter der 28-Bit-Grenze (128 GB): jedes Register
-           zweimal, erst die hohen Bytes (Zaehler 15-8, LBA 31-24, 39-32,
-           47-40 - die beiden oberen sind bei 32-Bit-Sektornummern 0),
-           dann die niedrigen; Befehl als EXT-Fassung */
-        outp(b + R_DRIVE, (unsigned char)(0xE0 | u->sel));
-        outp(b + R_COUNT, 0);
-        outp(b + R_SECTOR, (unsigned char)(l >> 24));
-        outp(b + R_CYL_LO, 0);
-        outp(b + R_CYL_HI, 0);
-        outp(b + R_COUNT, (unsigned char)n);
-        outp(b + R_SECTOR, (unsigned char)l);
-        outp(b + R_CYL_LO, (unsigned char)(l >> 8));
-        outp(b + R_CYL_HI, (unsigned char)(l >> 16));
-        cmd = cmd == 0x20 ? 0x24 : cmd == 0x30 ? 0x34 : cmd == 0xC8 ? 0x25 :
-              cmd == 0xCA ? 0x35 : cmd;
-    } else {
-        outp(b + R_DRIVE, (unsigned char)(0xE0 | u->sel |
-                                           ((unsigned)(l >> 24) & 0x0F)));
-        outp(b + R_COUNT, (unsigned char)n);
-        outp(b + R_SECTOR, (unsigned char)l);
-        outp(b + R_CYL_LO, (unsigned char)(l >> 8));
-        outp(b + R_CYL_HI, (unsigned char)(l >> 16));
-    }
-    settle(u->ctl);
-    chan[u->ch].done = 0;
-    outp(b + R_CMD, cmd);
-    settle(u->ctl);
-    return 0;
+    c->done = 0;
+    return -ata_rw(&c->a, &u->d, l, 0, n, how, (unsigned char)write);
 }
-#undef sec
-#undef head
 
 /* einen Sektor nach id[] lesen (Pruefung der Geometrie); 0 = ok */
 #pragma code_seg("ITEXT", "ICODE")   /* nur beim INIT */
 static int test_read(struct unit *u, unsigned long l)
 {
-    if (issue(u, l, 1, 0x20) || wait_status(u->base, ST_DRQ, ST_DRQ, 300))
+    if (issue(u, l, 1, ATA_PIO, 0) ||
+        wait_status(chan[u->ch].a.base, ATA_DRQ, ATA_DRQ, 300))
         return -1;
-    insw_far(u->base + R_DATA, (void __far *)id, 256);
+    insw_far(chan[u->ch].a.base + ATA_DATA, (void __far *)id, 256);
     return 0;
 }
 #pragma code_seg("_TEXT", "CODE")
@@ -519,17 +386,12 @@ static int test_read(struct unit *u, unsigned long l)
    (auch nach dem Aufwachen, DRV_RESUME) */
 static int set_geometry(struct unit *u)
 {
-    unsigned b = u->base;
-    outp(b + R_DRIVE, (unsigned char)(0xA0 | u->sel));
-    settle(u->ctl);
-    if (wait_idle(b, 300))
+    struct ata *a = &chan[u->ch].a;
+    ata_pick(a, &u->d);
+    if (wait_idle(a->base, 300))
         return -1;
-    outp(b + R_DRIVE, (unsigned char)(0xA0 | u->sel | ((u->heads - 1) & 0x0F)));
-    outp(b + R_COUNT, (unsigned char)u->spt);
-    settle(u->ctl);
-    outp(b + R_CMD, 0x91);
-    settle(u->ctl);
-    return wait_status(b, 0, 0, 300);
+    ata_setgeo(a, &u->d);
+    return wait_status(a->base, 0, 0, 300);
 }
 
 /* Geometrie aus der BIOS-Tabelle (INT 41h/46h) der Platte dev am
@@ -538,22 +400,21 @@ static int set_geometry(struct unit *u)
 static unsigned char fdpt[16];
 
 #pragma code_seg("ITEXT", "ICODE")   /* nur beim INIT */
-static int bios_geometry(int ch, int dev, unsigned *cyls, unsigned *heads,
-                         unsigned *spt)
+static int bios_geometry(int ch, int dev, struct ata_dev *d)
 {
     if (ch != 0 || devhlp(DH_BIOSDISK, 0, (unsigned)dev, (unsigned)fdpt))
         return -1;
     if (fdpt[3] == 0xA0) {
-        *cyls = fdpt[9] | (fdpt[10] << 8);
-        *heads = fdpt[11];
-        *spt = fdpt[4];
+        d->cyls = fdpt[9] | (fdpt[10] << 8);
+        d->heads = fdpt[11];
+        d->spt = fdpt[4];
     } else {
-        *cyls = fdpt[0] | (fdpt[1] << 8);
-        *heads = fdpt[2];
-        *spt = fdpt[14];
+        d->cyls = fdpt[0] | (fdpt[1] << 8);
+        d->heads = fdpt[2];
+        d->spt = fdpt[14];
     }
-    if (*cyls == 0 || *cyls > 4096 || *heads == 0 || *heads > 16 ||
-        *spt == 0 || *spt > 63)
+    if (d->cyls == 0 || d->cyls > 4096 || d->heads == 0 || d->heads > 16 ||
+        d->spt == 0 || d->spt > 63)
         return -1;
     return 0;
 }
@@ -572,42 +433,42 @@ static void old_disk(int ch, int dev)
         return;
     u = &unit[nunit];
     p = where(ch, dev);
-    if (bios_geometry(ch, dev, &u->cyls, &u->heads, &u->spt)) {
+    u->d.sel = (unsigned char)(0xA0 | dev << 4);
+    u->d.addr = ATA_CHS;
+    u->d.mode = u->d.flush = 0;
+    u->dma = 0;
+    if (bios_geometry(ch, dev, &u->d)) {
         scat(p, "kein IDENTIFY, Geometrie unbekannt\n");
         dputs(line);
         return;
     }
-    u->base = chan[ch].base;
-    u->ctl = chan[ch].ctl;
     u->ch = (unsigned char)ch;
-    u->sel = (unsigned char)(dev << 4);
-    u->chs = 1;
     u->atapi = 0;
     u->old = 1;
     /* Geometrie pruefen: Sektor 1 und letzter Sektor der ersten Spur
        (falsche Kopf- oder Sektorzahl -> Fehler) - nur lesen */
     if (set_geometry(u) || test_read(u, 0) ||
-        test_read(u, (unsigned long)(u->heads * u->spt - 1))) {
+        test_read(u, (unsigned long)(u->d.heads * u->d.spt - 1))) {
         scat(p, "kein IDENTIFY, BIOS-Geometrie passt nicht\n");
         dputs(line);
         return;
     }
-    n = chs_size(u->cyls, u->heads, u->spt);
+    n = ata_chssize(&u->d);
     r->blocks[nunit] = n;
     r->bsize[nunit] = (unsigned short)DRV_BS_GROUP(chan[ch].grp);
     nunit++;
     chan[ch].units++;
     /* echte WD1003-Platten: 17 Sektoren je Spur (MFM) oder 26 (RLL);
        mehr gibt es nur im Emulator */
-    p = scat(p, u->spt <= 17 ? "MFM-Platte" : u->spt <= 26 ? "RLL-Platte" : "MFM/RLL-Platte");
+    p = scat(p, u->d.spt <= 17 ? "MFM-Platte" : u->d.spt <= 26 ? "RLL-Platte" : "MFM/RLL-Platte");
     p = scat(p, " (WD1003), ");
     p = udec(p, (unsigned)(n >> 11));
     p = scat(p, " MB, CHS ");
-    p = udec(p, u->cyls);
+    p = udec(p, u->d.cyls);
     p = scat(p, "/");
-    p = udec(p, u->heads);
+    p = udec(p, u->d.heads);
     p = scat(p, "/");
-    p = udec(p, u->spt);
+    p = udec(p, u->d.spt);
     scat(p, "\n");
     dputs(line);
 }
@@ -618,17 +479,18 @@ static void old_disk(int ch, int dev)
 static void probe(int ch, int dev)
 {
     struct drv_req __far *r = REQ;
-    unsigned base = chan[ch].base, ctl = chan[ch].ctl;
+    struct ata *a = &chan[ch].a;
+    unsigned base = a->base;
     struct unit *u;
     unsigned long n;
     unsigned char s, sig1, sig2;
-    static unsigned c, h, sp;               /* static: SS ist nicht DS (-zu) */
+    static struct ata_dev d, d2;            /* static: SS ist nicht DS (-zu) */
     char *p;
-    int bios, i;
+    int bios;
 
-    outp(base + R_DRIVE, (unsigned char)(0xA0 | (dev << 4)));
-    settle(ctl);
-    s = inp(base + R_STATUS);
+    d.sel = (unsigned char)(0xA0 | dev << 4);
+    ata_pick(a, &d);
+    s = inp(base + ATA_STATUS);
     if (s == 0x00) {
         /* ATAPI-Geraete loeschen DRDY nach dem Reset (ATA-4): Status 00h,
            aber Signatur 14h/EBh im Zylinderregister (86Box ide_isa). Hat
@@ -640,34 +502,32 @@ static void probe(int ch, int dev)
     }
     if (s == 0xFF || s == 0x7F)
         return;                             /* kein Geraet              */
-    if (wait_status(base, 0, 0, 100) && !(inp(base + R_STATUS) & ST_ERR))
+    if (wait_status(base, 0, 0, 100) && !(inp(base + ATA_STATUS) & ATA_ERR))
         return;
 
-    outp(base + R_CMD, 0xEC);               /* IDENTIFY DEVICE          */
-    settle(ctl);
-    if (inp(base + R_STATUS) == 0)
+    ata_identify(a);
+    if (inp(base + ATA_STATUS) == 0)
         return;
-    if (wait_status(base, ST_DRQ, ST_DRQ, 300)) {
+    if (wait_status(base, ATA_DRQ, ATA_DRQ, 300)) {
         /* abgelehnt: ATAPI meldet sich mit der Signatur 14h/EBh */
-        sig1 = inp(base + R_CYL_LO);
-        sig2 = inp(base + R_CYL_HI);
+        sig1 = inp(base + ATA_CYL_LO);
+        sig2 = inp(base + ATA_CYL_HI);
         if (sig1 != 0x14 || sig2 != 0xEB) {
             /* WD1003: IDENTIFY sauber abgebrochen -> Geometrie vom BIOS */
-            if ((inp(base + R_STATUS) & (ST_BSY | ST_ERR)) == ST_ERR &&
-                (inp(base + R_ERROR) & 0x04) && ch < 2)
+            if ((inp(base + ATA_STATUS) & (ATA_BSY | ATA_ERR)) == ATA_ERR &&
+                (inp(base + ATA_ERROR) & 0x04) && ch < 2)
                 old_disk(ch, dev);
             return;
         }
 atapi:
-        outp(base + R_CMD, 0xA1);           /* IDENTIFY PACKET DEVICE   */
-        settle(ctl);
-        if (inp(base + R_STATUS) == 0)
+        ata_identify_cd(a);
+        if (inp(base + ATA_STATUS) == 0)
             return;                         /* kein Geraet              */
-        if (wait_status(base, ST_DRQ, ST_DRQ, 300))
+        if (wait_status(base, ATA_DRQ, ATA_DRQ, 300))
             return;
-        insw_far(base + R_DATA, (void __far *)id, 256);
+        insw_far(base + ATA_DATA, (void __far *)id, 256);
         p = where(ch, dev);
-        if (((id[0] >> 8) & 0x1F) != 5 || nunit == NUNIT) {
+        if (ata_ident(&d, (unsigned short __far *)id) != ATA_CDROM || nunit == NUNIT) {
             p = scat(p, "ATAPI-Ger\x84t ");
             p = model(p);
             scat(p, " (nicht unterst\x81tzt)\n");
@@ -675,12 +535,11 @@ atapi:
             return;
         }
         u = &unit[nunit];
-        u->base = base;
-        u->ctl = ctl;
+        u->d.sel = d.sel;
         u->ch = (unsigned char)ch;
-        u->sel = (unsigned char)(dev << 4);
-        u->chs = 0;
         u->atapi = 1;
+        u->old = 0;
+        u->dma = 0;
         r->blocks[nunit] = 0xFFFFFFFFUL;    /* Groesse haengt an der CD */
         r->bsize[nunit] = (unsigned short)(2048 | DRV_BS_GROUP(chan[ch].grp));
         nunit++;
@@ -691,69 +550,39 @@ atapi:
         dputs(line);
         return;
     }
-    insw_far(base + R_DATA, (void __far *)id, 256);
-    if (nunit == NUNIT || id[0] & 0x8000)   /* Bit 15: kein ATA-Geraet  */
+    insw_far(base + ATA_DATA, (void __far *)id, 256);
+    if (nunit == NUNIT)
         return;
-
     u = &unit[nunit];
-    u->base = base;
-    u->ctl = ctl;
+    u->d.sel = d.sel;
+    if (ata_ident(&u->d, (unsigned short __far *)id) != ATA_DISK)
+        return;
     u->ch = (unsigned char)ch;
-    u->sel = (unsigned char)(dev << 4);
-    u->chs = 0;
     u->atapi = 0;
     u->old = 0;
-    u->dma = 0;
-    u->lba48 = 0;
-    u->udma = (unsigned char)((id[53] & 4) ? id[88] & 0x07 : 0);
-    u->mode = 0;
-    if (id[49] & 0x0100) {                  /* DMA moeglich             */
-        if ((id[53] & 4) && (id[88] & 0x7F00)) {
-            u->dma = 1;                     /* UDMA eingestellt (BIOS)  */
-            for (i = 0; i < 7 && !(id[88] & (0x100 << i)); i++)
-                ;
-            u->mode = (unsigned char)(0x10 + i);
-        } else if (id[63] & 0x0700) {
-            u->dma = 1;                     /* MWDMA eingestellt        */
-            u->mode = (unsigned char)(id[63] & 0x0400 ? 3 : id[63] & 0x0200 ? 2 : 1);
-        } else if ((id[63] & 0x0004) || u->udma)
-            u->dma = 2;                     /* ginge, mit /DMA einstellen */
-    }
+    u->dma = (unsigned char)(u->d.mode ? 1 :        /* eingestellt (BIOS) */
+             u->d.mwdma & 4 || u->d.udma ? 2 : 0);  /* ginge, mit /DMA    */
+    u->dmaok = 0;
     bios = 0;
-    u->fls = (id[83] & 0xD000) == 0x5000;
-    n = id[60] | ((unsigned long)id[61] << 16);     /* LBA-Sektoren */
-    if ((id[83] & 0x4400) == 0x4400 && (id[49] & 0x0200)) {   /* LBA48 */
-        unsigned long n48 = id[100] | ((unsigned long)id[101] << 16);
-        if (id[102] || id[103])
-            n48 = 0xFFFFFFFFUL;         /* ueber 2 TB: Kernel rechnet 32 Bit */
-        if (n48 > 0x0FFFFFFFUL) {
-            n = n48;
-            u->lba48 = 1;
+    if (u->d.addr == ATA_CHS && !u->d.geo) {
+        /* keine aktuelle Geometrie (Wort 54-56): die des BIOS, wenn sie in
+           die Platte passt (ESDI: BIOS stellt weniger ein), sonst die
+           Grundgeometrie - dann selbst einstellen */
+        if (bios_geometry(ch, dev, &d2) == 0 &&
+            ata_chssize(&d2) <= u->d.blocks) {
+            u->d.cyls = d2.cyls;
+            u->d.heads = d2.heads;
+            u->d.spt = d2.spt;
+            u->d.blocks = ata_chssize(&d2);
+            bios = 1;
         }
-    }
-    if (!(id[49] & 0x0200) || n == 0) {
-        /* kein LBA: aktuelle Geometrie (Wort 54-56); sonst die des BIOS,
-           wenn sie in die Platte passt (ESDI: BIOS stellt weniger ein),
-           sonst die Grundgeometrie - dann selbst einstellen */
-        u->chs = 1;
-        if ((id[53] & 1) && id[54] && id[55] && id[56]) {
-            u->cyls = id[54]; u->heads = id[55]; u->spt = id[56];
-        } else {
-            u->cyls = id[1]; u->heads = id[3]; u->spt = id[6];
-            if (bios_geometry(ch, dev, &c, &h, &sp) == 0 && h <= 16 &&
-                chs_size(c, h, sp) <= chs_size(u->cyls, u->heads, u->spt)) {
-                u->cyls = c; u->heads = h; u->spt = sp;
-                bios = 1;
-            }
-            if (u->cyls == 0 || u->heads == 0 || u->heads > 16 ||
-                u->spt == 0 || u->spt > 255 || set_geometry(u))
-                return;
-        }
-        if (u->cyls == 0 || u->heads == 0 || u->heads > 16 ||
-            u->spt == 0 || u->spt > 255)
+        if (!u->d.blocks || set_geometry(u))
             return;
-        n = chs_size(u->cyls, u->heads, u->spt);
     }
+    n = u->d.blocks_hi ? 0xFFFFFFFFUL : u->d.blocks;    /* ueber 2 TB: der
+                                           Kernel rechnet mit 32 Bit      */
+    if (!n)
+        return;
     r->blocks[nunit] = n;
     r->bsize[nunit] = (unsigned short)DRV_BS_GROUP(chan[ch].grp);
     nunit++;
@@ -764,10 +593,10 @@ atapi:
     p = scat(p, ", ");
     if ((n >> 11) > 65535UL) {          /* ab 64 GB in GB              */
         p = udec(p, (unsigned)(n >> 21));
-        scat(p, u->lba48 ? " GB (LBA48)\n" : " GB\n");
+        scat(p, n > ATA_LBA28 ? " GB (LBA48)\n" : " GB\n");
     } else {
         p = udec(p, (unsigned)(n >> 11));
-        scat(p, !u->chs ? " MB\n" : bios ? " MB (CHS, BIOS)\n" : " MB (CHS)\n");
+        scat(p, u->d.addr ? " MB\n" : bios ? " MB (CHS, BIOS)\n" : " MB (CHS)\n");
     }
     dputs(line);
 }
@@ -778,23 +607,22 @@ atapi:
    SeaBIOS in QEMU; nach dem Aufwachen erneut); 0 = ok */
 static int set_xfer(struct unit *u, unsigned char m)
 {
-    unsigned b = u->base;
-    outp(b + R_DRIVE, (unsigned char)(0xA0 | u->sel));
-    settle(u->ctl);
-    if (wait_idle(b, 300))
+    struct ata *a = &chan[u->ch].a;
+    ata_pick(a, &u->d);
+    if (wait_idle(a->base, 300))
         return -1;
-    outp(b + R_ERROR, 0x03);
-    outp(b + R_COUNT, m);
-    outp(b + R_CMD, 0xEF);
-    settle(u->ctl);
-    return wait_status(b, 0, 0, 300);
+    ata_setmode(a, m);
+    if (wait_status(a->base, 0, 0, 300))
+        return -1;
+    u->d.mode = m;
+    return 0;
 }
 
 /* PIIX4: UDMA m (0-2) fuer u beim Laufwerk und im Chipsatz einstellen
    (48h UDMACTL, 4Ah UDMATIM); 0 = ok */
 static int piix4_udma(struct unit *u, unsigned m)
 {
-    unsigned dv = u->sel ? 1 : 0, b = u->ch * 2 + dv, k = 16 + u->ch * 8 + dv * 4;
+    unsigned dv = u->d.sel & 0x10 ? 1 : 0, b = u->ch * 2 + dv, k = 16 + u->ch * 8 + dv * 4;
     unsigned long v;
     if (set_xfer(u, (unsigned char)(0x40 | m)))
         return -1;
@@ -803,7 +631,6 @@ static int piix4_udma(struct unit *u, unsigned m)
     v &= ~(3UL << k);
     v |= (unsigned long)m << k;
     pci_wr(bm_loc, 0x48, v, 4);
-    u->mode = (unsigned char)(0x10 + m);
     return 0;
 }
 
@@ -813,14 +640,13 @@ static int piix4_udma(struct unit *u, unsigned m)
    schickte der Controller weiter im alten Takt. 0 = ok */
 static int udma_down(struct unit *u)
 {
-    unsigned m = u->mode & 0x0F;
-    if (!(u->mode & 0x10) || m == 0)
+    unsigned m = u->d.mode & 7;
+    if (!(u->d.mode & 0x40) || m == 0)
         return -1;
     m--;
     if (chan[u->ch].tx2) {
         if (set_xfer(u, (unsigned char)(0x40 | m)))
             return -1;
-        u->mode = (unsigned char)(0x10 + m);
     } else if (!bm_piix4 || u->ch > 1 || m > 2 || piix4_udma(u, m))
         return -1;
     scat(udec(scat(udec(scat(line, "IDE.SYS: Pr\x81" "fsummenfehler, Einheit "),
@@ -835,11 +661,10 @@ static void reinit_unit(struct unit *u)
 {
     if (u->atapi)
         return;
-    if (u->chs || u->old)
+    if (u->d.addr == ATA_CHS)
         set_geometry(u);
-    if (u->mode)
-        set_xfer(u, (unsigned char)(u->mode & 0x10 ? 0x40 + (u->mode & 0x0F)
-                                                   : 0x20 + u->mode - 1));
+    if (u->d.mode)
+        set_xfer(u, u->d.mode);
 }
 
 /* Software-Reset des Kanals (SRST im Steuerregister), wenn ein Geraet
@@ -853,31 +678,23 @@ static int reset_chan(struct chan *c)
 
     scat(udec(scat(line, "IDE.SYS: Kanal "), ch), " antwortet nicht, wird zur\x81" "ckgesetzt\n");
     dputs(line);
-    if (c->bm) {
-        outp(c->bm, 0);
-        outp(c->bm + 2, (unsigned char)(inp(c->bm + 2) | 6));
-    }
-    outp(c->ctl, 0x0E);                 /* SRST, nIEN                     */
-    for (i = 0; i < 16; i++)
-        settle(c->ctl);                 /* mindestens 5 us                */
-    outp(c->ctl, 0x0A);
+    ata_reset(&c->a);
     nap(16);                            /* 150 ms wie ATA/Linux           */
     for (i = 0; i < nunit; i++)
         if (unit[i].ch == ch) {
-            outp(c->base + R_DRIVE, (unsigned char)(0xA0 | unit[i].sel));
-            settle(c->ctl);
-            if (wait_st(c->base, 0, 0, c->sick ? TMO_SICK : 3100, 0))
+            ata_pick(&c->a, &unit[i].d);
+            if (wait_st(c->a.base, 0, 0, c->sick ? TMO_SICK : 3100, 0))
                 rc = -1;
             else
                 reinit_unit(&unit[i]);
         }
-    if (c->bm)
-        outp(c->bm + 2, (unsigned char)(inp(c->bm + 2) | 6));
-    inp(c->base + R_STATUS);
+    if (c->a.bm)
+        outp(c->a.bm + 2, (unsigned char)(inp(c->a.bm + 2) | 6));
+    inp(c->a.base + ATA_STATUS);
     c->done = 0;
     c->miss = 0;
     if (c->on)
-        outp(c->ctl, 0x08);
+        ata_irq(&c->a, 1);
     c->sick = (unsigned char)(rc ? 1 : 0);
     if (rc)
         dputs("IDE.SYS: Reset ohne Erfolg\n");
@@ -894,11 +711,11 @@ static struct chan *add_chan(unsigned char kind, unsigned base, unsigned ctl,
     if (nchan == NCHAN)
         return 0;
     for (i = 0; i < nchan; i++)
-        if (chan[i].base == base)
+        if (chan[i].a.base == base)
             return 0;
     c->kind = kind;
-    c->base = base;
-    c->ctl = ctl;
+    c->a.base = base;
+    c->a.ctl = ctl;
     c->irq = (unsigned char)irq;
     c->grp = (unsigned char)nchan;
     nchan++;
@@ -1011,13 +828,13 @@ static void pci_dev(unsigned loc, unsigned nat, unsigned fl)
         t = pci_rd(loc, 0x20);
         if ((t & 1) && ((unsigned)t & 0xFFF0) && !(fl & 4) &&
             !has_opt(REQ->args, "/NODMA")) {
-            c->bm = ((unsigned)t & 0xFFF0) + k * 8;
+            c->a.bm = ((unsigned)t & 0xFFF0) + k * 8;
             b = pci_rd(loc, 0x04);
             if (!(b & 4))               /* Busmaster an                  */
                 pci_wr(loc, 0x04, (unsigned)b | 5, 2);
         }
         if (fl & 1)
-            c->cmd = (unsigned char)(4 << k);
+            c->a.cmd64x = (unsigned char)(4 << k);
         c->tx2 = (unsigned char)(fl & 2);
     }
 }
@@ -1090,12 +907,12 @@ static void pci_chans(void)
    Status muessen gleich sein und zu einem ruhenden Laufwerk passen */
 static void isa_chan(unsigned char kind, unsigned base, unsigned ctl, unsigned irq)
 {
-    unsigned char s = inp(base + R_STATUS);
+    unsigned char s = inp(base + ATA_STATUS);
     int ch = nchan;
-    if (s != inp(ctl) || s != inp(base + R_STATUS))
+    if (s != inp(ctl) || s != inp(base + ATA_STATUS))
         return;
-    if (s == 0 ? inp(base + R_CYL_LO) != 0x14 || inp(base + R_CYL_HI) != 0xEB
-               : (s & (ST_BSY | ST_DRDY | ST_DRQ)) != ST_DRDY)
+    if (s == 0 ? inp(base + ATA_CYL_LO) != 0x14 || inp(base + ATA_CYL_HI) != 0xEB
+               : (s & (ATA_BSY | ATA_DRDY | ATA_DRQ)) != ATA_DRDY)
         return;
     if (claim(RES_IO, base, 8) != 1 && add_chan(kind, base, ctl, irq)) {
         probe(ch, 0);
@@ -1137,10 +954,10 @@ static void init(void)
     if (has_opt(r->args, "/CMD640") && cmd640 == 0xFFFF)
         cmd640_vlb();
     for (ch = 0; ch < nchan; ch++) {
-        s = inp(chan[ch].base + R_STATUS);
+        s = inp(chan[ch].a.base + ATA_STATUS);
         if (s == 0xFF || s == 0x7F)         /* Kanal nicht vorhanden    */
             continue;
-        if (claim(RES_IO, chan[ch].base, 8) == 1)
+        if (claim(RES_IO, chan[ch].a.base, 8) == 1)
             continue;       /* IDE.SYS doppelt geladen: die Platten kaemen
                                sonst zweimal, jede mit eigenem Cache       */
         probe(ch, 0);
@@ -1152,10 +969,10 @@ static void init(void)
     }
     for (ch = 0; ch < nchan; ch++)      /* Belegungsliste                */
         if (chan[ch].units) {
-            claim(RES_IO, chan[ch].base, 8);
-            claim(RES_IO, chan[ch].ctl, 1);
-            if (chan[ch].bm)
-                claim(RES_IO, chan[ch].bm, 8);
+            claim(RES_IO, chan[ch].a.base, 8);
+            claim(RES_IO, chan[ch].a.ctl, 1);
+            if (chan[ch].a.bm)
+                claim(RES_IO, chan[ch].a.bm, 8);
         }
     /* Interrupts fuer Kanaele mit Geraeten. Steuerregister: nIEN = 0
        (Interrupt an), Bit 3 gesetzt wie beim AT-BIOS (WD1003: mehr als
@@ -1174,7 +991,7 @@ static void init(void)
         else {
             c->done = 0;
             c->on = 1;
-            outp(c->ctl, 0x08);
+            ata_irq(&c->a, 1);
             scat(p, "\n");
         }
         dputs(line);
@@ -1185,7 +1002,7 @@ static void init(void)
         dputs("  IDE-Controller vorhanden, aber kein Laufwerk angeschlossen\n");
     for (i = 0; i < nunit; i++) {           /* Busmaster je Platte       */
         struct unit *u = &unit[i];
-        if (!chan[u->ch].bm || u->atapi || !u->dma) {
+        if (!chan[u->ch].a.bm || u->atapi || !u->dma) {
             u->dma = 0;
             continue;
         }
@@ -1195,29 +1012,27 @@ static void init(void)
                 u->dma = 0;
                 continue;
             }
-            if (chan[u->ch].tx2 && u->udma) {   /* bis UDMA 2: geht mit
+            if (chan[u->ch].tx2 && u->d.udma) {   /* bis UDMA 2: geht mit
                                                    jedem Kabel            */
-                unsigned m = u->udma & 4 ? 2 : u->udma & 2 ? 1 : 0;
-                if (set_xfer(u, (unsigned char)(0x40 | m)) == 0)
-                    u->mode = (unsigned char)(0x10 + m);
+                unsigned m = u->d.udma & 4 ? 2 : u->d.udma & 2 ? 1 : 0;
+                set_xfer(u, (unsigned char)(0x40 | m));
             }
-            if (bm_piix4 && u->ch < 2 && u->udma)   /* bis UDMA 2 (33 MB/s)  */
-                piix4_udma(u, u->udma & 4 ? 2 : u->udma & 2 ? 1 : 0);
-            if (!u->mode) {
+            if (bm_piix4 && u->ch < 2 && u->d.udma)   /* bis UDMA 2 (33 MB/s)  */
+                piix4_udma(u, u->d.udma & 4 ? 2 : u->d.udma & 2 ? 1 : 0);
+            if (!u->d.mode) {
                 if (set_xfer(u, 0x22)) {    /* sonst Multiword-DMA 2     */
                     u->dma = 0;
                     continue;
                 }
-                u->mode = 3;
             }
         }
         u->dma = 3;
         p = scat(line, "  Einheit ");
         p = udec(p, (unsigned)i);
         p = scat(p, ": Busmaster-DMA");
-        if (u->mode) {
-            p = scat(p, u->mode & 0x10 ? ", UDMA " : ", Multiword-DMA ");
-            p = udec(p, u->mode & 0x10 ? u->mode & 0x0F : u->mode - 1);
+        if (u->d.mode) {
+            p = scat(p, u->d.mode & 0x40 ? ", UDMA " : ", Multiword-DMA ");
+            p = udec(p, u->d.mode & 7);
         }
         scat(p, "\n");
         dputs(line);
@@ -1238,35 +1053,31 @@ static unsigned char pkts[NCHAN][12];       /* je Kanal: beide Kanaele koennen
 static int atapi_pkt(struct unit *u, unsigned len, unsigned sel, unsigned off)
 {
     void __far *pp = (void __far *)pkt;
-    unsigned b = u->base, got = 0, cnt, start;
+    struct chan *c = &chan[u->ch];
+    unsigned b = c->a.base, got = 0, cnt, start;
 
-    outp(b + R_DRIVE, (unsigned char)(0xA0 | u->sel));
-    settle(u->ctl);
+    ata_pick(&c->a, &u->d);
     start = ticks();
-    while (inp(b + R_STATUS) & ST_BSY)
+    while (inp(b + ATA_STATUS) & ATA_BSY)
         if ((unsigned)(ticks() - start) > 300)
             return -1;
-    outp(b + R_ERROR, 0);                   /* Features: PIO            */
-    outp(b + R_CYL_LO, (unsigned char)len);     /* hoechstens len Bytes */
-    outp(b + R_CYL_HI, (unsigned char)(len >> 8));  /* je DRQ-Block     */
-    outp(b + R_CMD, 0xA0);                  /* PACKET                   */
-    settle(u->ctl);
-    if (wait_status(b, ST_DRQ, ST_DRQ, 300))
+    ata_packet(&c->a, len);                 /* hoechstens len je Stueck */
+    if (wait_status(b, ATA_DRQ, ATA_DRQ, 300))
         return -1;
-    chan[u->ch].done = 0;
-    outsw_far(b + R_DATA, FP_SEG(pp), FP_OFF(pp), 6);
+    c->done = 0;
+    ata_cdb(&c->a, pp);
     while (got < len) {
-        settle(u->ctl);
-        if (wait_irq(u, ST_DRQ, ST_DRQ, 1000))      /* CD laeuft evtl. an */
+        ata_settle(&c->a);
+        if (wait_irq(u, ATA_DRQ, ATA_DRQ, 1000))      /* CD laeuft evtl. an */
             return -1;
-        cnt = inp(b + R_CYL_LO) | ((unsigned)inp(b + R_CYL_HI) << 8);
+        cnt = ata_bytes(&c->a);
         if (cnt == 0 || (cnt & 1) || got + cnt > len)
             return -1;
-        chan[u->ch].done = 0;
-        insw_far(b + R_DATA, MK_FP(sel, off + got), cnt >> 1);
+        c->done = 0;
+        insw_far(b + ATA_DATA, MK_FP(sel, off + got), cnt >> 1);
         got += cnt;
     }
-    settle(u->ctl);
+    ata_settle(&c->a);
     return wait_irq(u, 0, 0, 300);
 }
 
@@ -1311,7 +1122,7 @@ static int atapi_sense(struct unit *u)
    Fehlern vor - hilft, Zeitprobleme auf echter Hardware zu finden. */
 static void report(struct unit *u, int write, unsigned long l, int step, int t)
 {
-    unsigned char st = inp(u->ctl), er = inp(u->base + R_ERROR);
+    unsigned char st = inp(chan[u->ch].a.ctl), er = inp(chan[u->ch].a.base + ATA_ERROR);
     char *p = scat(line, write ? "IDE.SYS: Schreibfehler, Einheit " : "IDE.SYS: Lesefehler, Einheit ");
     p = udec(p, (unsigned)(u - unit));
     p = scat(p, ", Sektor ");
@@ -1336,7 +1147,7 @@ static void xfer(struct drv_req __far *r, int write)
     struct unit *u = &unit[r->unit];
     unsigned long l = r->lba;
     struct chan *c = &chan[u->ch];
-    unsigned b = u->base, n, i, tmo, late = 0;
+    unsigned b = c->a.base, n, i, tmo, late = 0;
     int tries, rc, bad = 0;
 
     n = r->count == 0 ? 1 : r->count;
@@ -1361,7 +1172,7 @@ static void xfer(struct drv_req __far *r, int write)
                 return;
             }
             sk = atapi_sense(u);
-            if (sk < 0 && (inp(u->ctl) & (ST_BSY | ST_DRQ)) && reset_chan(&chan[u->ch]))
+            if (sk < 0 && (inp(chan[u->ch].a.ctl) & (ATA_BSY | ATA_DRQ)) && reset_chan(&chan[u->ch]))
                 break;
             if (sk == 0x23A && tries > 0) {
                 r->status = DRV_ERR_NOTREADY;
@@ -1391,9 +1202,9 @@ static void xfer(struct drv_req __far *r, int write)
                 r->status = DRV_OK;
                 return;
             }
-            i = inp(b + R_ERROR);
+            i = inp(b + ATA_ERROR);
             report(u, write, l, 4, tries);
-            if (rc == -1 && (i & 0x80) && (u->mode & 0x10)) {   /* ICRC   */
+            if (rc == -1 && (i & ATA_E_ICRC) && (u->d.mode & 0x40)) {   /* ICRC   */
                 if (++tries == 2) {
                     if (udma_down(u) == 0)
                         tries = 0;          /* endet bei UDMA 0           */
@@ -1404,10 +1215,10 @@ static void xfer(struct drv_req __far *r, int write)
             }
             if (rc != -1)
                 bad++;
-            else if ((i & 0x7F) == 0x04)    /* Befehl abgelehnt           */
+            else if ((i & 0x7F) == ATA_E_ABRT)    /* Befehl abgelehnt           */
                 bad = 2;
             tries++;
-            if ((inp(u->ctl) & (ST_BSY | ST_DRQ)) || rc == -2)
+            if ((inp(chan[u->ch].a.ctl) & (ATA_BSY | ATA_DRQ)) || rc == -2)
                 if (reset_chan(c)) {
                     r->status = DRV_ERR_IO;
                     return;
@@ -1417,26 +1228,26 @@ static void xfer(struct drv_req __far *r, int write)
     tmo = c->sick ? TMO_SICK : TMO_RW;
     for (tries = 0; tries < 3; tries++) {
         i = 0;
-        if ((rc = issue(u, l, n, write ? 0x30 : 0x20)) != 0)    /* SECTORS */
+        if ((rc = issue(u, l, n, ATA_PIO, write)) != 0)    /* SECTORS */
             report(u, write, l, 1, tries);
         else if (!write) {
             for (i = 0; i < n; i++) {           /* je Sektor auf DRQ warten */
-                if ((rc = wait_irq(u, ST_DRQ, ST_DRQ, tmo)) != 0)
+                if ((rc = wait_irq(u, ATA_DRQ, ATA_DRQ, tmo)) != 0)
                     break;
                 c->done = 0;                    /* naechster kommt nach dem Lesen */
-                insw_far(b + R_DATA, MK_FP(r->buf_sel, r->buf_off + (i << 9)), 256);
+                insw_far(b + ATA_DATA, MK_FP(r->buf_sel, r->buf_off + (i << 9)), 256);
             }
             if (rc)
                 report(u, write, l + i, 2, tries);
         } else {
             for (i = 0; i < n; i++) {           /* erster DRQ ohne Interrupt, */
-                rc = i ? wait_irq(u, ST_DRQ, ST_DRQ, tmo)       /* weitere je */
-                       : wait_st(b, ST_DRQ, ST_DRQ, tmo, ERRBITS(u));  /* Sektor */
+                rc = i ? wait_irq(u, ATA_DRQ, ATA_DRQ, tmo)       /* weitere je */
+                       : wait_st(b, ATA_DRQ, ATA_DRQ, tmo, ERRBITS(u));  /* Sektor */
                 if (rc)
                     break;
                 c->done = 0;
-                outsw_far(b + R_DATA, r->buf_sel, r->buf_off + (i << 9), 256);
-                settle(u->ctl);
+                outsw_far(b + ATA_DATA, r->buf_sel, r->buf_off + (i << 9), 256);
+                ata_settle(&c->a);
             }
             if (rc)
                 report(u, write, l + i, 2, tries);
@@ -1454,7 +1265,7 @@ static void xfer(struct drv_req __far *r, int write)
         }
         /* haengt das Geraet (Frist um) oder steht es noch mitten in der
            Uebertragung: Kanal zuruecksetzen; nach zwei Fristen aufgeben */
-        if (rc == -2 || (inp(u->ctl) & (ST_BSY | ST_DRQ)))
+        if (rc == -2 || (inp(chan[u->ch].a.ctl) & (ATA_BSY | ATA_DRQ)))
             if (reset_chan(c))
                 break;
         if (rc == -2 && ++late == 2)
@@ -1508,27 +1319,27 @@ static void cd_audio(struct drv_req __far *r)
 static void flush(void)
 {
     struct drv_req __far *r = REQ;
+    struct chan *c;
     int i, rc;
     unsigned bad = 0;
     for (i = 0; i < nunit; i++) {
         if (unit[i].atapi || unit[i].old)
             continue;
-        if (unit[i].fls)                /* bis das Gegenteil feststeht   */
+        if (unit[i].d.flush)            /* bis das Gegenteil feststeht   */
             bad |= 1U << i;
-        outp(unit[i].base + R_DRIVE, (unsigned char)(0xA0 | unit[i].sel));
-        settle(unit[i].ctl);
-        if (wait_idle(unit[i].base, 300)) {
-            reset_chan(&chan[unit[i].ch]);
+        c = &chan[unit[i].ch];
+        ata_pick(&c->a, &unit[i].d);
+        if (wait_idle(c->a.base, 300)) {
+            reset_chan(c);
             continue;
         }
-        chan[unit[i].ch].done = 0;
-        outp(unit[i].base + R_CMD, 0xE7);
-        settle(unit[i].ctl);
-        rc = wait_irq(&unit[i], 0, 0, chan[unit[i].ch].sick ? TMO_SICK : 6000);
+        c->done = 0;
+        ata_flush(&c->a, &unit[i].d);
+        rc = wait_irq(&unit[i], 0, 0, c->sick ? TMO_SICK : 6000);
         if (rc == 0)                    /* bis 60 s: grosse Caches        */
             bad &= ~(1U << i);
         else if (rc == -2)
-            reset_chan(&chan[unit[i].ch]);
+            reset_chan(c);
     }
     r->lba = bad;                       /* welche Einheiten (drv.h)      */
     r->status = bad ? DRV_ERR_IO : DRV_OK;
@@ -1548,21 +1359,21 @@ static void power(int wake)
     if (!wake) {
         for (ch = 0; ch < nchan; ch++) {
             if (chan[ch].units) {
-                outp(chan[ch].ctl, 0x0A);       /* nIEN                   */
-                if (chan[ch].bm)
-                    outp(chan[ch].bm, 0);
+                ata_irq(&chan[ch].a, 0);
+                if (chan[ch].a.bm)
+                    outp(chan[ch].a.bm, 0);
             }
-            if (chan[ch].cmd)
+            if (chan[ch].a.cmd64x)
                 for (i = 0; i < 3; i++)
                     pm_cmd[ch][i] = pci_rd(chan[ch].loc, 0x50 + 4 * i);
         }
-        if (chan[0].bm)
+        if (chan[0].a.bm)
             for (i = 0; i < 3; i++)
                 pm_tim[i] = pci_rd(bm_loc, 0x40 + 4 * i);
         r->status = DRV_OK;
         return;
     }
-    if (chan[0].bm)
+    if (chan[0].a.bm)
         for (i = 0; i < 3; i++)
             if (pci_rd(bm_loc, 0x40 + 4 * i) != pm_tim[i])
                 pci_wr(bm_loc, 0x40 + 4 * i, pm_tim[i], 4);
@@ -1570,14 +1381,13 @@ static void power(int wake)
         cmd640_safe();
     chip_fix();
     for (ch = 0; ch < nchan; ch++)
-        if (chan[ch].cmd)
+        if (chan[ch].a.cmd64x)
             for (i = 0; i < 3; i++)
                 pci_wr(chan[ch].loc, 0x50 + 4 * i, pm_cmd[ch][i], 4);
     for (i = 0; i < nunit; i++) {
         struct unit *u = &unit[i];
-        outp(u->base + R_DRIVE, (unsigned char)(0xA0 | u->sel));
-        settle(u->ctl);
-        if (wait_idle(u->base, 1500))
+        ata_pick(&chan[u->ch].a, &u->d);
+        if (wait_idle(chan[u->ch].a.base, 1500))
             continue;
         reinit_unit(u);
     }
@@ -1585,7 +1395,7 @@ static void power(int wake)
         if (chan[ch].units) {
             chan[ch].done = 0;
             chan[ch].miss = 0;
-            outp(chan[ch].ctl, chan[ch].on ? 0x08 : 0x0A);
+            ata_irq(&chan[ch].a, chan[ch].on);
         }
     r->status = DRV_OK;
 }
@@ -1603,13 +1413,13 @@ void strategy(void)
                 continue;
             if (k < 0)
                 k = i;
-            f |= (chan[i].on ? DRVF_IRQ : 0) | (chan[i].bm ? DRVF_DMA : 0);
+            f |= (chan[i].on ? DRVF_IRQ : 0) | (chan[i].a.bm ? DRVF_DMA : 0);
         }
         ch = k < 0 ? 0 : k;
         loc = ch < 2 ? bm_loc : chan[ch].kind >= CK_PCI0 ? chan[ch].loc : 0;
         drv_info_put(r, DRVC_DISK, loc ? DRVB_PCI : DRVB_ISA, f | DRVF_FLUSH |
                      DRVF_EJECT | DRVF_CDAUDIO | DRVF_SUSPEND | DRVF_DEINIT,
-                     "IDE/ATAPI", chan[ch].base, chan[ch].on ? chan[ch].irq : 0,
+                     "IDE/ATAPI", chan[ch].a.base, chan[ch].on ? chan[ch].irq : 0,
                      0xFF, loc ? loc : 0xFFFF);
         break;
     }
@@ -1652,9 +1462,9 @@ void strategy(void)
         int ch;
         for (ch = 0; ch < nchan; ch++)
             if (chan[ch].units) {
-                outp(chan[ch].ctl, 0x02);       /* nIEN: kein INTRQ mehr  */
-                if (chan[ch].bm)
-                    outp(chan[ch].bm, 0);       /* Busmaster anhalten     */
+                ata_irq(&chan[ch].a, 0);        /* kein INTRQ mehr        */
+                if (chan[ch].a.bm)
+                    outp(chan[ch].a.bm, 0);       /* Busmaster anhalten     */
             }
         r->status = DRV_OK;
         break;

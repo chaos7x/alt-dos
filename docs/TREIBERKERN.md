@@ -5,7 +5,7 @@ Stand 28.12.2026: **Umbau freigegeben** (Entscheidungen des Nutzers,
 IDE samt ATAPI „als Letztes“, 6.9 und 7.x so weit wie möglich gemeinsam). Fertig: die
 Netzkarten RTL8139, NE2000 und PRO/100 und die Controller BusLogic,
 AHA-154x, NCR 53C8xx und AIC-7xxx, seit 28.12.2026 auf der 6.9 auch USB,
-seit 29.12.2026 Ton und die übrigen Netzkarten, siehe „Stand“. Anlass: der Nutzer möchte eine
+seit 29.12.2026 Ton, die übrigen Netzkarten und IDE samt ATAPI, siehe „Stand“. Anlass: der Nutzer möchte eine
 Treiberschnittstelle für alle drei Linien und ist bereit, 5.x und 6.x
 dafür zu ändern, solange der Weg von 7.x zurück nach 6.x und 5.x offen
 bleibt. Die Schnittstellen selbst beschreibt `docs/DDI.md`.
@@ -20,7 +20,7 @@ bleibt. Die Schnittstellen selbst beschreibt `docs/DDI.md`.
   `include/net.h`) **bleibt, wie sie ist**. Vorhandene Treiber laufen
   weiter, umgebaut wird je Karte und nur im Inneren.
 - Umgebaut wird Karte für Karte, jede mit Vergleich zur vorigen Fassung.
-  IDE kommt zuletzt.
+  IDE kam zuletzt.
 
 ## Stand
 
@@ -29,13 +29,13 @@ bleibt. Die Schnittstellen selbst beschreibt `docs/DDI.md`.
 | Realtek RTL8139 | `chip/rtl8139.h` | 6.x | QEMU, 86Box P3B-F (RTL8139C+) |
 | NE1000/NE2000, RTL8029 | `chip/ne2000.h` | 6.x, 5.x (dieselbe Datei) | QEMU (ISA, PCI, `/NOIRQ`), 86Box 386DX/40 (NE2000, NE1000), P3B-F (RTL8029), 286 mit 5.x (mr286) |
 | Intel PRO/100 | `chip/e100.h` | 6.x | QEMU (82557B), 86Box P3B-F (82558) |
-| AMD PCnet (PCI, ISA, VLB) | `chip/pcnet.h` | 6.9 (`nethull.h`) | QEMU (Am79C970A), 86Box P3B-F (PCnet-PCI, FAST+), 386DX/40 (PCnet-ISA, PCnet-32 VLB), 29.12.2026 |
-| DEC Tulip | `chip/tulip.h` | 6.9 (`nethull.h`) | QEMU (21143), 86Box P3B-F (21143, 21040); den 21140 hat 86Box hier nicht angenommen |
-| VIA Rhine I bis III | `chip/rhine.h` | 6.9 (`nethull.h`) | 86Box P3B-F (VT86C100A, VT6102, VT6105) |
-| SMC EPIC/100, NatSemi DP83815 | `chip/epic.h`, `chip/dp83815.h` | 6.9 (`nethull.h`) | 86Box P3B-F |
-| Intel PRO/1000, 82574L | `chip/e1000.h` | 6.9 (`nethull.h`) | QEMU (82540EM, auch `/NOIRQ`; 82574L) |
-| 3Com 3C509B | `chip/el3.h` | 6.9 (`nethullp.h`) | 86Box 386DX/40 |
-| WD8003, WD8013, 3C503 | `chip/wd8003.h`, `chip/el2.h` (beide auf `ne2000.h`) | 6.9 (`nethullp.h`) | 86Box 386DX/40 (WD8003E, WD8013EBT, 3C503) |
+| AMD PCnet (PCI, ISA, VLB) | `chip/pcnet.h` | 6.9 (`nethull.h`), 7.x (`netcard.h`) | QEMU (Am79C970A), 86Box P3B-F (PCnet-PCI, FAST+), 386DX/40 (PCnet-ISA, PCnet-32 VLB), 29.12.2026 |
+| DEC Tulip | `chip/tulip.h` | 6.9 (`nethull.h`), 7.x (`netcard.h`) | QEMU (21143), 86Box P3B-F (21143, 21040); den 21140 hat 86Box hier nicht angenommen |
+| VIA Rhine I bis III | `chip/rhine.h` | 6.9 (`nethull.h`), 7.x (`netcard.h`) | 86Box P3B-F (VT86C100A, VT6102, VT6105) |
+| SMC EPIC/100, NatSemi DP83815 | `chip/epic.h`, `chip/dp83815.h` | 6.9 (`nethull.h`), 7.x (`netcard.h`) | 86Box P3B-F |
+| Intel PRO/1000, 82574L | `chip/e1000.h` | 6.9 (`nethull.h`), 7.x (`netcard.h`) | QEMU (82540EM, auch `/NOIRQ`; 82574L) |
+| 3Com 3C509B | `chip/el3.h` | 6.9 (`nethullp.h`), 7.x (`netcard.h`) | 86Box 386DX/40 |
+| WD8003, WD8013, 3C503 | `chip/wd8003.h`, `chip/el2.h` (beide auf `ne2000.h`) | 6.9 (`nethullp.h`), 7.x (`netcard.h`) | 86Box 386DX/40 (WD8003E, WD8013EBT, 3C503) |
 | BusLogic MultiMaster | `chip/buslogic.h` | 6.x | 86Box P3B-F (BT-958D) |
 | Adaptec AHA-154x | `chip/aha154x.h` | 6.x, 5.x (dieselbe Datei) | 86Box 386DX/40 (1542C), 286 mit 5.x (1542B, neben IDE) |
 | NCR/Symbios 53C8xx | `chip/ncr8xx.h` | 6.x | QEMU (53C895A), 86Box P3B-F (53C875) |
@@ -43,11 +43,12 @@ bleibt. Die Schnittstellen selbst beschreibt `docs/DDI.md`.
 | USB: UHCI, OHCI, EHCI | `chip/uhci.h`, `ohci.h`, `ehci.h`, `usb.h` | 6.9 (`usbhost.h`) | QEMU (alle drei), 86Box P3B-F (PIIX4, VIA VT83C572, OPTi 82C861; EHCI gibt es dort nicht), 28.12.2026 |
 | USB-Tastatur und -Maus, Sticks | `chip/hid.h`, `chip/bot.h` | 6.9 | wie oben, dazu `tests/chip/hidtest.c` bei jedem Bau |
 | Sound Blaster 1.0 bis AWE32, Thunder Board, AdLib | `chip/sb.h`, `opl.h`, `isadma.h` | 6.9 (`audlib.h`, `sb16.c`), 7.x | 86Box 386DX/40: SB 1.0, 1.5, 2.0, Pro, Pro 2, 16, AWE32, Thunder Board, AdLib, 29.12.2026 |
-| ESS ES688, ES1688 | `chip/ess.h` | 6.9 (`ess.c`) | 86Box 386DX/40, beide |
-| Windows Sound System (AD1848) | `chip/wss.h` | 6.9 (`wss.c`) | 86Box 386DX/40 |
-| Pro Audio Spectrum 16, 16D, Plus | `chip/pas16.h` | 6.9 (`pas16.c`) | 86Box 386DX/40, alle drei |
-| Gravis Ultrasound, 3.7, MAX | `chip/gus.h` | 6.9 (`gus.c`) | 86Box 386DX/40, alle drei |
+| ESS ES688, ES1688 | `chip/ess.h` | 6.9 (`ess.c`), 7.x (`isasnd.c`) | 86Box 386DX/40, 7.x P3B-F, beide |
+| Windows Sound System (AD1848) | `chip/wss.h` | 6.9 (`wss.c`), 7.x (`isasnd.c`) | 86Box 386DX/40, 7.x P3B-F |
+| Pro Audio Spectrum 16, 16D, Plus | `chip/pas16.h` | 6.9 (`pas16.c`), 7.x (`isasnd.c`) | 86Box 386DX/40, alle drei; 7.x P3B-F (16, Plus) |
+| Gravis Ultrasound, 3.7, MAX | `chip/gus.h` | 6.9 (`gus.c`), 7.x (`isasnd.c`) | 86Box 386DX/40, alle drei; 7.x P3B-F (GUS, MAX) |
 | AC'97, ES1370/1371, HD Audio | `chip/ac97.h`, `es137x.h`, `hda.h` | 7.x | dort; auf `main` nur übersetzt |
+| IDE-Platten und CD-Laufwerke (ATA, ATAPI, Busmaster) | `chip/ata.h` | 6.9 (`IDE.SYS`), 7.x (`ide.c`, `idepci.c`); 5.x behält ihren Treiber | 29.12.2026: QEMU (DMA, PIO, ohne IRQ, 200-GB-Platte, gestörte Platte), 86Box 386DX/40 (CHS, RLL-Platte am WD1003), P3B-F (UDMA 2, Promise Ultra133, CMD 649), 7.x P3B-F und 486SP3C |
 | Matrox Millennium, II, Mystique (28.12.2026) | `chip/mga.h` | 6.x (Ring 0 `MGA.SYS`, Ring 3 `MGA.GDR`), 7.x | 86Box P3B-F, `docs/DDI.md` „Zweiteilige Grafiktreiber“ |
 | S3 ViRGE, DX, VX, GX2, Trio3D/2X (29.12.2026) | `chip/s3v.h` | 6.x (`S3VIRGE.SYS`, `S3V.GDR`), 7.x | 86Box P3B-F, ebenda „Die übrigen Karten“ |
 | Cirrus GD5426 bis GD5480 (29.12.2026) | `chip/cl.h` | 6.x (`CIRRUS.SYS`, `CL.GDR`), 7.x (PCI ab GD5430) | 86Box P3B-F |
@@ -85,6 +86,9 @@ Zwei Hüllen für alle: `drivers/nethull.h` für Karten mit Busmaster
 Rechner jeden Rahmen selbst holt. Ein Treiber besteht damit nur noch aus
 Suche und Besonderheiten der Karte. Nur RTL8139 und PRO/100 haben noch
 eine eigene.
+
+In der 7.x übernimmt `kernel7/drivers/netcard.h` beide Rollen (29.12.2026); PCnet
+gibt es dort nur für PCI. Prüfung: `docs/KERNEL7-START.md` „Netz“ auf dem Zweig der 7.x.
 
 Prüfung der Tonkarten (29.12.2026): dasselbe Programm mit der alten und der
 neuen Fassung, 18 Karten: alle Regler, acht Formate abspielen, FM, sechs
@@ -203,10 +207,20 @@ sie ist (Cache, Wiederholungen, Wechselplatten).
   selbst; das blockweise Lesen und Schreiben eines Ports (`hw_ins16` ...)
   gibt es schon, umgebaut sind sie nicht.
 
-**IDE samt ATAPI kommt als Letztes** (Entscheidung des Nutzers, 28.12.2026,
-bis dahin „bleibt getrennt“): ein Kern für 6.9 und 7.x, nach USB, Ton und
-Netz, mit Vergleich alt gegen neu und Schreibtests, bevor er auf `main`
-kommt. Die 5.x behält ihren eigenen Treiber.
+**IDE samt ATAPI** (Entscheidung des Nutzers, 28.12.2026, bis dahin „bleibt
+getrennt“; umgesetzt 29.12.2026): `chip/ata.h` kennt Register, Befehle,
+Adressen (CHS, 28 und 48 Bit), IDENTIFY und den Busmaster. Es wartet nie:
+Fristen, Wiederholung, Sperre je Kanal, die Suche der Kanäle und die
+Macken der Chipsätze bleiben in der Hülle, denn dort unterscheiden sich
+beide Linien wirklich. Die 5.x behält ihren eigenen Treiber.
+
+- Verglichen wurde die Folge aller Registerzugriffe der alten und der neuen
+  Fassung (`--trace ide_ioport_write` in QEMU). Einziger Unterschied, gewollt:
+  Platten mit 48 Bit bekommen FLUSH CACHE EXT (EAh) statt E7h, wie es die
+  7.x schon tat.
+- Schreibprobe: zwei Sitzungen kopieren zugleich zwischen zwei Platten und
+  lesen von der CD, danach alle Dateien verglichen und `fsck.fat`.
+  Auf dem 386DX/40 gleich schnell wie vorher (147 s).
 
 ### USB: der Auftrag ist der Schnitt
 
@@ -305,8 +319,8 @@ der Rahmen geht direkt vom Stapel in die Karte.
    ISA. Danach PCnet, 3C509 und WD8003, der Rest bei Bedarf.
 3. **Platten:** zuerst BusLogic als Probe des Schnitts, dann AHA-154x (auch
    5.x), NCR 53C8xx und AIC-7xxx, erledigt (alle Linien).
-4. **USB**, dann **Ton**, dann die übrigen Netzkarten, zuletzt **IDE mit
-   ATAPI** (6.9 und 7.x, 28.12.2026). USB, Ton und Netz sind auf der 6.9 erledigt. Grafik
+4. **USB**, **Ton**, die übrigen Netzkarten und **IDE mit ATAPI** (6.9 und
+   7.x), erledigt 29.12.2026. Grafik
    hat einen eigenen Umbau (`docs/DDI.md`).
 
 Regeln dabei:
