@@ -311,7 +311,7 @@ static int rsa_verify(const struct pkey *k, int sc, int halg, const u8 *hh,
     const u8 *di;
     u16 top;
     nl = (k->alen + 1) / 2;
-    if (k->elen == 0 || k->elen > 8 || k->alen < 64)
+    if (k->elen == 0 || k->elen > 8 || k->alen < 128)   /* ab 1024 Bit */
         return 1;
     if (bn_from(rx, BNL, k->a, k->alen) || mod_init(&rm, rx, (k->alen + 1) / 2))
         return 1;
