@@ -23,6 +23,18 @@ Zweignamen, nicht an `VERSION` – `v6.7` gibt es erst mit eigenem Zweig und
 Freigabe, `test-6.6` kommt nur aus `6.6`. Seit 24.12.2026 auch GPT-Platten
 samt Start auf BIOS-PCs (`docs/WERKZEUGE.md` „GPT“).
 
+AT-DOS 6.8.2 zur Prüfung (Entscheidung des Nutzers, 29.12.2026: „Ja, beide als
+Testfassung“, zusammen mit 5.8.1): Zweig `6.8` = 6.8.1 plus die Härtung der
+Netzprogramme von `main` (7bc3923c, 22e220c8, 35d24f8e, 9ce95e76, 6bb10060),
+keine neuen Funktionen. An 6.8 angepasst: `ssh.c` ohne Server, die Prüfung der
+Namen in `task_sftp.c`, die des DC in `task_logon.c` (auf `main` in
+`sftpc.c` bzw. `krbhost.c`). Ein Push auf `6.8` baut per CI nur die
+Testfassung `test-6.8.2` (Vorabversion); `v6.8.1` bleibt unverändert und die
+neueste. Freigabe erst auf Wort des Nutzers. Text: `docs/releases/6.8.2.md`.
+Geprüft: QEMU gegen OpenSSH, Samba (SMB 2.1 und 3.1.1, falsches Kennwort,
+LOGON am DC und an einem falschen) und Testserver (SFTP-Namen, Weiterleitung,
+https). In 86Box nicht geprüft.
+
 AT-DOS 6.8.1 ist fertig (Auftrag des Nutzers, 28.12.2026: „mach auch eine
 6.8.1 daraus“, Freigabe am selben Tag per Karte: „Beide freigeben“, zusammen
 mit der 5.8): Zweig `6.8` = 6.8 plus Fehlerbehebungen von `main`, keine
