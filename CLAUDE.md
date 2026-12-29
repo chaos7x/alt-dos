@@ -2070,6 +2070,17 @@ und `aha154x.h` von `main` nachziehen (dieselbe Datei auf allen Zweigen).
 Plattenreihenfolge statt hinter allen Laufwerken (main 57c9e785, `vol_order` in
 k2misc.c, Aufruf in `config_sys` zwischen `mount_mods` und `cd_drives`;
 286-Code). Verschiebt bei bestehenden Systemen einmal Buchstaben.
+(320) offen – aus „Karten verknüpfen selbst“ (main 29.12.2026,
+`docs/OPTIMIERUNG.md` B29): (a) *Fehlerbehebung* StretchBlt mit einer
+Verknüpfung außer SRCCOPY in High und True Color rechnete mit der
+Tabelle des vorigen BitBlt (`mint`/`nmint` in gui/gdi.c `blt_i` vor
+der langsamen Schleife setzen); (b) *Fehlerbehebung* `gdi_move`
+schickt vor `DDI_COPY` erst die gesammelten Aufträge ab; (c)
+*Tempo* `blt_str` (StretchBlt zeilenweise, 286-Code, 200×150 Punkte
+103 -> 3–4 ms auf dem P3B-F); (d) `DRV_INFO` der Grafiktreiber nennt
+die Karte, CONTROL zeigt sie (`card_drv`). Die Verknüpfungen auf der
+Karte (`DDIC_ROP`, `DDIL_COPY`) sind bis 6.10 vorläufig:
+nicht übernehmen.
 **Fehlerbehebungen aus 6.8 sind bis (306) übernommen** (28.12.2026; bis
 (292) = main ed91b7df am 27.12.2026). Was darüber „offen“ heißt, sind neue Funktionen oder Tempo
 und kommt nur auf Wort des Nutzers; beim nächsten Durchgang ab (307)
