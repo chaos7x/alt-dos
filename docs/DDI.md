@@ -492,8 +492,25 @@ Rechenzeit der CPU in µs, 6.9 davor -> danach, Median aus zwei Läufen:
 
 Ellipsen, breite und gepunktete Linien, Text und unverknüpfte Bitmaps
 kosten so viel wie vorher (bis 5 % mehr, Lesen vom Bildschirm bis 11 %).
-Auf den ISA-Karten am 386DX/40 (GD5426, GD5428, GD5434, W32, W32i) sind
-die Bilder ebenso punktgleich, einzelne Zeiten dort nicht gemessen.
+
+ISA-Karten am 386DX/40 (asus386, 640×480×8, Millisekunden, 6.8 -> jetzt):
+
+| Vorgang | Cirrus GD5434 | Tseng W32i |
+|---|---|---|
+| Bild mit XOR 40×40 | 3,4 -> 0,9 | 3,6 -> 1,1 |
+| Bild mit UND 200×150 | 38 -> 6 | 45 -> 5 |
+| Bildschirm auf Bildschirm mit XOR 100×60 | 37 -> 0,3 | 44 -> 0,3 |
+| Rahmen aus XOR-Muster | 25 -> 6 | 25 -> 7 |
+| Schraffur, durchsichtig, 100×80 | 30 -> 5 | 31 -> 5 |
+| Strecken 100×75 auf 200×150 | 1.297 -> 28 | 1.298 -> 28 |
+| Fenster 150×200 öffnen und schließen | 148 -> 119 | 221 -> 177 |
+| Ellipse 100×80 | 19,8 -> 19,3 | 16,3 -> 17,3 |
+| Lesen vom Bildschirm 100×100 | 8 -> 9,5 | 9,5 -> 11 |
+
+Auf dem W32i kosteten viele kleine Flächen (Ellipsen, breite Linien) mit dem
+zweiteiligen Treiber zuerst rund 20 % mehr als in 6.8: jede schrieb alle
+Register der Einheit. `w32_fill` schreibt jetzt für die nächste Fläche nur
+noch Farbe, Größe und Ziel.
 
 **Geprüft in 86Box**, Punkt für Punkt gegen 6.8 mit den beiden Korrekturen
 unten: neun Szenen aus zufälligen Verknüpfungen, Mustern, Symbolen, Linien,

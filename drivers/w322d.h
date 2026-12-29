@@ -40,7 +40,7 @@ static void g2_flush(struct g2d *d)
 }
 static void g2_begin(struct g2d *d)
 {
-    (void)d;
+    d->k.t.fs = 0;                      /* Ring 0 und Ring 3 wechseln sich ab */
 }
 
 static void g2_rect(struct g2d *d, uint16_t x, uint16_t y, uint16_t w, uint16_t h,

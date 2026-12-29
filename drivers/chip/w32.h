@@ -51,6 +51,8 @@ struct w32 {
     uint8_t rop;                        /* 0 = setzen, sonst verknuepfen
                                            w32_copy, _mono, _image Bild S mit
                                            D: Bit (S << 1 | D) von rop    */
+    uint8_t fs, frop;                   /* Register stehen noch wie nach  */
+    uint32_t fc;                        /* w32_fill mit frop und fc       */
     uint16_t mx[256];                   /* Bits fuer die Karte: 8 Punkte, */
                                         /* bei 32 Bit 4                   */
     uint8_t in[516];                    /* w32_bits: Zeile und was daraus */
@@ -100,6 +102,7 @@ static int w32_adopt(struct w32 *k, uint16_t w, uint16_t h, uint16_t pitch, uint
    Indizes 3D4h und 3CEh stellt die Huelle wieder her */
 static int w32_on(struct w32 *k)
 {
+    k->fs = 0;
     hw_wr8(0x3BF, 0, 0x03);             /* Tseng-Schluessel: erweiterte   */
     hw_wr8(0x3D8, 0, 0xA0);             /* Register frei                  */
     hw_wr8(0x3D4, 0, 0x36);
@@ -167,6 +170,7 @@ static void w32_run(struct w32 *k, uint8_t dir, uint8_t data, uint8_t pw, uint8_
     HWREGS a = k->acl;
     uint16_t n = k->pitch - 1;
     uint8_t isp = k->isp;
+    k->fs = 0;
     hm_wr8(a, 0x30, 0);
     hm_wr32(a, 0x80, pat);
     hm_wr32(a, 0x84, src);
@@ -195,13 +199,29 @@ static void w32_run(struct w32 *k, uint8_t dir, uint8_t data, uint8_t pw, uint8_
         hm_wr8(a, 0x13, 1);
     }
 }
+/* Die Karte behaelt ihre Register: fuer die naechste Flaeche genuegen
+   Farbe, Groesse und Ziel (auf ISA kostet jeder Zugriff, X.Org tseng macht es
+   ebenso). Wer die Register zwischendurch selbst schreibt, setzt k->fs = 0 */
 static void w32_fill(struct w32 *k, uint16_t x, uint16_t y, uint16_t w, uint16_t h,
                      uint32_t c, uint8_t rop)
 {
+    HWREGS a = k->acl;
+    if (k->fs && k->frop == rop) {
+        if (k->fc != c)
+            w32_col(k, 0, k->fc = c);
+        hm_wr16(a, 0x98, (w << k->bsh) - 1);
+        hm_wr16(a, 0x9A, h - 1);
+        hm_wr32(a, 0xA0, w32_at(k, x, y));
+        hm_wr8(a, 0x31, 0x09);
+        return;
+    }
     w32_win(k);
     w32_col(k, 0, c);
     w32_run(k, 0, 0, 0x02, 0x77, rop, rop, k->top + W32_PAT, 0, w32_at(k, x, y),
             w << k->bsh, h);
+    k->fs = 1;
+    k->fc = c;
+    k->frop = rop;
 }
 static uint8_t w32_src(struct w32 *k)
 {
@@ -237,6 +257,7 @@ static int w32_bres(struct w32 *k, const struct hw_line HWPTR l, uint32_t c, uin
     uint16_t p = k->pitch - 1, n = l->n - 1;
     if (!k->isp || l->ad > 4095 || (l->fl & LN_YMAJ ? n > 0xFFE : n > 0xFFE >> k->bsh))
         return 0;
+    k->fs = 0;
     w32_win(k);
     w32_col(k, 0, c);
     hm_wr8(a, 0x30, 0);
@@ -338,6 +359,7 @@ static void w32_feed(struct w32 *k)
 }
 static void w32_stop(struct w32 *k)
 {
+    k->fs = 0;
     hm_wr8(k->acl, 0x30, 0x10);
     hm_wr8(k->acl, 0x30, 0);
     hm_wr8(k->acl, 0x13, 0);
