@@ -4794,11 +4794,6 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
             a1 == VW_SNAP ? sizeof(struct fapi_viosnap) : 0;
         if (k && !user_ok(usel, a3, k, 1))
             return FAPI_ERROR;
-        if (a1 == VW_SNAP) {
-            struct fapi_viosnap __far *v = MK_FP(usel, a3);
-            if (!user_ok(v->bufs, v->bufo, 50 * 80 * 2, 1))
-                return FAPI_ERROR;
-        }
         if (a1 == VW_KEY && a3 == VW_BREAK && (a2 & 0x7FFF) < NSES &&
             !k3_boxses(a2 & 0x7FFF) && !ctrlc_key(a2 & 0x7FFF)) {
             if (kbd_break_req)
