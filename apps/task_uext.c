@@ -1217,6 +1217,26 @@ static int check_dir(unsigned long __far *de)
         if (rd_blk(b, db))
             return -1;
         ch = 0;
+        rl = rd16(db + 4);
+        if (rl < 8 || (rl & 3) || rl > bs)
+            rl = rd32(db) ? 0 : bs;
+        if (fix && !lb && !rd32(db) && rl >= 24) {
+            /* Strom weg, bevor der erste Block auf der Platte war (ext2):
+               "." und ".." neu, den Elternteil traegt Durchgang 3 ein       */
+            problem();
+            puts("Verzeichnis-Inode ");
+            put_num(dir, -1);
+            puts(": \".\" und \"..\" neu angelegt\n");
+            wr32(db, dir);
+            wr16(db + 4, 12);
+            wr32(db + 12, 2);
+            wr16(db + 16, rl - 12);
+            db[6] = 1;
+            db[18] = 2;
+            db[7] = db[19] = (inc & INC_FILETYPE) ? 2 : 0;
+            db[8] = db[20] = db[21] = '.';
+            ch = 1;
+        }
         for (off = 0; off < bs; off += rl) {
             e = db + off;
             rl = rd16(e + 4);

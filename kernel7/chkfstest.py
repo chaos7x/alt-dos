@@ -104,10 +104,27 @@ def vorlage(art, d):
     return b, s
 
 
+def leer(b, art):
+    """Strom weg, bevor der erste Block neuer Verzeichnisse auf der Platte war"""
+    o = [i for i in range(2048, len(b), 1024) if b[i + 4:i + 9] == b'\x0c\0\x01\x02.' and b[i + 20:i + 22] == b'..'
+         and b[i:i + 4] != b'\2\0\0\0']         # nicht das Stammverzeichnis
+    assert o
+    for wie in bytes(1024), bytes(4) + b'\0\4' + bytes(1018):
+        for x in o:
+            open(P, 'wb').write(b[:x] + wie + b[x + 1024:])
+            rc, aus = kern('/F')
+            r1, a1 = kern()
+            r2, a2 = linux(art)
+            if rc != 1 or r1 or r2:
+                fehler(f'{art}: Verzeichnis bei {x} leer: {rc} {r1} {r2}', aus + '---\n' + a1 + '---\n' + a2)
+
+
 def schaden(n, start):
     d = T + '/baum'
     baum(d)
     v = {a: vorlage(a, d) for a in ('hpfs', 'ext2', 'ext3')}
+    leer(v['ext2'][0], 'ext2')
+    leer(v['ext3'][0], 'ext3')
     zahl = collections.Counter()
     for i in range(start, start + n):
         random.seed(i)
