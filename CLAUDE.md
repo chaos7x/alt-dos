@@ -2106,6 +2106,10 @@ Platte), Sekunden vorher/jetzt: Word 1. Start 37,4/18,9, 2. Start 21,6/10,4, Dok
 zwei Stellen (Bit 15 von `id[0]`) für ein Paketgerät bzw. „kein
 ATA-Gerät“; 848Ah wie eine Platte behandeln. Dazu `PCMCIA.SYS` (102) in
 der Fassung von main: VG-469, PD6729, dort in 86Box geprüft.
+(325) offen, *Neu* – PCMCIA in SETUP, 3Com 3C589 und Adaptec APA-1460 (main
+b46870fd, 29.12.2026): `treiber.def` ISA statt HAND, `pc_cards`/`for_socket`
+in task_setup.c, `el3_pcfind`/`el3_pcon` in `chip/el3.h` (286-Code),
+`HULL_WAKES` in nethullp.h, Probe-IRQ in aic6360.c.
 **Fehlerbehebungen aus 6.8 sind bis (306) übernommen** (28.12.2026; bis
 (292) = main ed91b7df am 27.12.2026). Was darüber „offen“ heißt, sind neue Funktionen oder Tempo
 und kommt nur auf Wort des Nutzers; beim nächsten Durchgang ab (307)
