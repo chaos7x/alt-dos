@@ -38,7 +38,7 @@ static unsigned cseg;                   /* 64 KB per DosAllocSeg          */
 static struct cert crt[NCRT], cac;
 static unsigned ncrt, verify;
 static char capath[FAPI_PATHLEN];
-static u8 ske[512];                     /* Signatur des ServerKeyExchange  */
+static u8 ske[520];                     /* Signatur des ServerKeyExchange  */
 static unsigned skelen;
 
 static struct fapi_sockio sio;
@@ -484,7 +484,7 @@ static int ske_ok(const u8 *prm, unsigned plen)
         return TLSE_SIG;
     alg = get16(ske);
     sl = get16(ske + 2);
-    if (sl + 4 > skelen)
+    if (sl > skelen - 4)
         return TLSE_SIG;
     ha = (alg >> 8) == 4 || alg == 0x0804 ? H_SHA256 : (alg >> 8) == 5 || alg == 0x0805 ? H_SHA384 : H_SHA512;
     sc = (alg & 0xFF) == 1 ? SC_PKCS1 : (alg & 0xFF) == 3 ? SC_ECDSA :
@@ -523,7 +523,7 @@ int tls_open(unsigned sock, const char *host, unsigned tmo_s, unsigned flags)
     static u8 m[512], cpriv[32], cpub[32], spub[32], pms[32], vd[12], hh[32], seed[64];
     static struct sha256 tc;
     unsigned n, len, hl, i, cs = 0, ext;
-    int t;
+    int t, last = 0;
     u8 *p;
 
     verify = !(flags & TLS_NOVERIFY);
@@ -549,6 +549,8 @@ int tls_open(unsigned sock, const char *host, unsigned tmo_s, unsigned flags)
     tmo = tmo_s > 60 ? 60000U : tmo_s * 1000U;
     ipos = ilen = rlen = rpos = 0;
     cenc = senc = ems = eof = 0;
+    ncrt = skelen = 0;                  /* nichts von der vorigen Verbindung */
+    cr_zero(spub, 32);
     tls_alert = 0;
     cr_zero(cseq, 8);
     cr_zero(sseq, 8);
@@ -607,6 +609,11 @@ int tls_open(unsigned sock, const char *host, unsigned tmo_s, unsigned flags)
         t = hmsg(&len);
         if (t < 0)
             return len == TLSE_PROTO ? fail(TLSE_PROTO) : (int)len;
+        /* Reihenfolge fest (RFC 5246 7.3), jede Nachricht genau einmal:
+           ServerHello, Certificate, ServerKeyExchange, ServerHelloDone   */
+        if (t != 13 && t != (last == 0 ? 2 : last == 2 ? 11 : last == 11 ? 12 : 14))
+            return fail(TLSE_PROTO);
+        last = t;
         if (t == 2) {                   /* ServerHello                    */
             if (len < 38 || hs[0] != 3 || hs[1] != 3)
                 return fail(TLSE_PROTO);
@@ -619,13 +626,17 @@ int tls_open(unsigned sock, const char *host, unsigned tmo_s, unsigned flags)
                 return fail(TLSE_CIPHER);
             n += 3;
             if (n + 2 <= len) {         /* Erweiterungen                  */
-                unsigned e = n + 2, end = n + 2 + get16(hs + n);
-                if (end > len)
+                unsigned e = n + 2, k = get16(hs + n);
+                if (k > len - e)
                     return fail(TLSE_PROTO);
-                while (e + 4 <= end) {
+                while (k >= 4) {
                     if (get16(hs + e) == 0x0017)
                         ems = 1;
-                    e += 4 + get16(hs + e + 2);
+                    i = get16(hs + e + 2);
+                    if (i > k - 4)
+                        return fail(TLSE_PROTO);
+                    e += 4 + i;
+                    k -= 4 + i;
                 }
             }
         } else if (t == 11) {           /* Certificate                    */

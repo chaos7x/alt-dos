@@ -1811,6 +1811,37 @@ Browser-Ankündigungen. `CONFIG.SYS` startet den Dienst mit
 in die Firewall ein (UDP 137–138 aus dem eigenen Netz). Geprüft in
 QEMU gegen Samba-nmbd.
 
+## Härtung der Netzprogramme (6.9, 29.12.2026)
+
+Durchsicht des Codes, geprüft in QEMU gegen OpenSSH, paramiko, Samba (auch als
+DC) und Testserver mit verfälschten Antworten:
+
+- **SSH, SFTP, SCP** (`apps/ssh.c`, `apps/sftpc.c`): Während des
+  Schlüsseltauschs und vor der Anmeldung nimmt die Schicht nur noch
+  Nachrichten an, die dorthin gehören. `SSHHOSTS.TXT` darf beliebig lang
+  werden, neue Rechner kommen hinten an. `mget` und `scp -r` legen nur
+  einfache Dateinamen an („Name nicht erlaubt“).
+- **SMB** (`apps/task_smbcli.c`): Jede Antwort muss zur Anfrage gehören;
+  wird signiert, gilt das auch für Meldungen wie „Ende der Datei“. Wer
+  Name und Kennwort oder `-k` angibt, wird nicht mehr still als Gast
+  verbunden, sondern bekommt eine Meldung; ohne Benutzer geht Gast wie
+  bisher. SMB 2.x signiert als angemeldeter Benutzer jetzt immer (außer mit
+  `/NOSIGN` bzw. `-m SMB2`).
+- **TLS und Zertifikate** (`apps/tls.c`, `apps/pki.c`): Die Nachrichten des
+  Handschlags müssen in der richtigen Reihenfolge und je einmal kommen,
+  Längen werden ohne Überlauf geprüft, RSA-Schlüssel unter 1024 Bit
+  abgelehnt. Nicht ausgewertet werden pathLen, Schlüsselverwendung und
+  Namensbeschränkungen der Zertifikate.
+- **Kerberos und LOGON** (`apps/krb5.c`, `apps/krbhost.c`): Die Prüfung des
+  DC über das Rechnerkonto vergleicht jetzt auch Domäne und Benutzer im
+  Ticket mit der Eingabe. Anmelden muss man sich deshalb mit dem Kontonamen
+  oder `konto@domäne`, ein abweichender UPN geht nicht. Zahl der Iterationen
+  4.096 bis 100.000.
+- **CURL, WGET, FTP**: Bei einer Weiterleitung auf einen anderen Rechner,
+  Port oder von https auf http schickt CURL `-u`, `Authorization` und
+  `Cookie` nicht mit. FTP verbindet passiv immer mit der Adresse der
+  Steuerverbindung.
+
 ## Verlauf aus CLAUDE.md
 
 Aus CLAUDE.md hierher verschoben (08.12.2026, Wunsch des Nutzers: CLAUDE.md
@@ -2316,9 +2347,8 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   FTP und TELNET (6.2, 19.11.2026; `apps/task_ftp.c` mit LFN,
   `apps/task_telnet.c`): FTP wie das ftp von MS-DOS/Windows (Befehle,
   eindeutige Abkürzungen, `-s:Datei`, `-n -v -i -d -A -4 -6`), Antworten
-  mehrzeilig (`123-` … `123 `), passiv PASV/EPSV (PASV mit privater
-  Adresse, die nicht zur Steuerverbindung passt, -> Adresse der
-  Steuerverbindung, NAT), aktiv PORT/EPRT über NET_BIND Port 0 +
+  mehrzeilig (`123-` … `123 `), passiv PASV/EPSV (seit 29.12.2026 immer
+  mit der Adresse der Steuerverbindung), aktiv PORT/EPRT über NET_BIND Port 0 +
   NET_GETNAME. Platzhalter bei mget/mdelete selbst (`gmatch` wie Unix,
   NLST des Verzeichnisteils – pyftpdlib und viele Server kennen keine
   Platzhalter bei NLST), Ausgabe über STDOUT, Tastatur-Echo über

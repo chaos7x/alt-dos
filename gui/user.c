@@ -302,11 +302,6 @@ static HWND cc_over;            /* WS_CLIPCHILDREN, aber zu viele Kinder: der
 #define OFS(m) ((WORD)&((struct wnd *)0)->m)
 typedef char wnd_ofs_ok[sizeof(struct wnd) == 122 && OFS(used) == 0 && OFS(visible) == 1 &&
                         OFS(parent) == 6 && OFS(z) == 82 ? 1 : -1];
-WORD wscan_kid(struct wnd FAR *w, HWND me, WORD n);     /* -> uebrige Plaetze */
-#pragma aux wscan_kid = "jcxz e" \
-    "l: cmp es:[bx+6],ax" "jne x" "cmp byte ptr es:[bx],0" "jne e" \
-    "x: add bx,122" "loop l" "e:" \
-    parm [es bx] [ax] [cx] value [cx] modify exact [bx cx];
 WORD wscan_up(struct wnd FAR *w, WORD z, WORD n);
 #pragma aux wscan_up = "jcxz e" \
     "l: cmp es:[bx+82],ax" "jbe x" "cmp byte ptr es:[bx],0" "je x" \
@@ -5792,14 +5787,12 @@ void kmsg_sync(void)
 }
 short API GetKeyState(short vk)
 {
-    WORD sh;
     if (ks_own && ks_own == cur_task + 1)
         return ks_get(vk);
-    sh = kb_shift(0);
     if (vk == 0x10) return (kmsg_lp & 0x02000000UL) ? 0x8000 : 0;
     if (vk == 0x11) return (kmsg_lp & 0x04000000UL) ? 0x8000 : 0;
     if (vk == 0x12) return (kmsg_lp & 0x20000000UL) ? 0x8000 : 0;
-    if (vk == 0x14) return (sh & KBDSHIFT_CAPS) ? 1 : 0;
+    if (vk == 0x14) return (kb_shift(0) & KBDSHIFT_CAPS) ? 1 : 0;
     if (vk == 1 || vk == 2)
         return (mkey_sync() & vk) ? 0x8000 : 0;
     return (vk >= 0 && vk < 256 && keystate[vk]) ? 0x8000 : 0;

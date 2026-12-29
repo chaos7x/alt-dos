@@ -85,7 +85,7 @@ void main(void)
     scat(fq, df.domain, sizeof(fq));
     if ((e = krb_tgs(&tgt, "host", fq, &hs)) != 0)
         fail(e, 2);
-    if (!krb_host_ok(&hs, &df))
+    if (!krb_host_ok(&hs, &df, user))
         fail("Der Controller konnte sich nicht ausweisen", 2);
     fail("", 0);
 }

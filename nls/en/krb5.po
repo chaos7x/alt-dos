@@ -73,8 +73,8 @@ msgstr "krbtgt/"
 msgid "Name zu lang."
 msgstr "Name too long"
 
-msgid "Zu viele Iterationen verlangt."
-msgstr "Too many iterations required."
+msgid "Zahl der Iterationen nicht annehmbar."
+msgstr "Iteration count not acceptable."
 
 msgid "Anfrage zu lang."
 msgstr "Query too long."

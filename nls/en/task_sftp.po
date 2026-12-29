@@ -103,3 +103,6 @@ msgstr ". help shows commands.\r\n"
 
 msgid "sftp> "
 msgstr "sftp> "
+
+msgid ": Name nicht erlaubt\r\n"
+msgstr ": name not allowed\r\n"

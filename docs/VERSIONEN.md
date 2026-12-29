@@ -43,6 +43,35 @@ Datenblatt); CompactFlash-Karten nimmt `IDE.SYS` jetzt auch im einfachen
 IDE-Adapter an (`docs/TREIBER.md` „PCMCIA“). SETUP findet den Controller
 selbst, dazu laufen die Netzkarte 3Com 3C589 und die SCSI-Karte Adaptec
 APA-1460.
+Fehler aus einer Durchsicht der Quellen (29.12.2026, auch in 6.8.2,
+Win16 und `FAPI_SEEK` auch in 5.8.1; dort gibt es weder DEM noch Threads,
+97288f6b, a974cc53, d905fb0b, 41dfaf81): Die DOS-Box verwechselte zwei Dateien,
+deren Pfade denselben Hashwert hatten, und kürzte zu lange Verzeichnisse
+beim Suchen und Löschen (`docs/DOSKERN.md`); fünf Fehler rund um Dateien
+unter Win16 (`docs/GUI-WIN16.md` „Dateien, Sperren und Programmende“);
+Dateizeiger und Pipes mehrerer Threads in OS/2-Programmen
+(`docs/OS2-1X.md`); `FAPI_SEEK` prüfte die Adresse des Ergebnisses nur auf
+Lesen.
+
+AT-DOS 6.8.2 zur Prüfung (Entscheidung des Nutzers, 29.12.2026: „Ja, beide als
+Testfassung“, zusammen mit 5.8.1): Zweig `6.8` = 6.8.1 plus die Härtung der
+Netzprogramme von `main` (7bc3923c, 22e220c8, 35d24f8e, 9ce95e76, 6bb10060),
+keine neuen Funktionen. An 6.8 angepasst: `ssh.c` ohne Server, die Prüfung der
+Namen in `task_sftp.c`, die des DC in `task_logon.c` (auf `main` in
+`sftpc.c` bzw. `krbhost.c`). Ein Push auf `6.8` baut per CI nur die
+Testfassung `test-6.8.2` (Vorabversion); `v6.8.1` bleibt unverändert und die
+neueste. Freigabe erst auf Wort des Nutzers. Text: `docs/releases/6.8.2.md`.
+Geprüft: QEMU gegen OpenSSH, Samba (SMB 2.1 und 3.1.1, falsches Kennwort,
+LOGON am DC und an einem falschen) und Testserver (SFTP-Namen, Weiterleitung,
+https), dieser Teil nicht in 86Box.
+Am selben Tag („Ja, alle aufnehmen“) kamen be376fa3 (PSP-Selektor der DOS-Box,
+Borland Pascal/C++), 97288f6b (`FAPI_SEEK`, `AudMidiRead`), a974cc53 (DOS-Box:
+gleicher Hashwert, lange Verzeichnisse), d905fb0b (Dateien und Sperren unter
+Win16) und 41dfaf81 (Threads in der OS/2-Schicht) unverändert dazu. Auf `6.8`
+geprüft: QEMU DEMTEST, PSP-Selektor (der Stand davor fällt bei beiden
+durch), OS2RACE, OS2THR, NPTEST, REFTEST, LIBTEST, Win16-Reihen R_FIL, R_KRNL,
+R_USER, R_CTL, R_DLG, R_SHR, R_IPC 0 ungeklärt; 86Box 386DX/40 mit 4 MB
+(AHA-154xC): DEMTEST, PSP-Selektor, OS2RACE, R_FIL in Ordnung.
 
 AT-DOS 6.8.1 ist fertig (Auftrag des Nutzers, 28.12.2026: „mach auch eine
 6.8.1 daraus“, Freigabe am selben Tag per Karte: „Beide freigeben“, zusammen

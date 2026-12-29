@@ -135,7 +135,9 @@ Veröffentlichung nur noch mit einem Bruch ändern lassen.
    (`DosCreateQueue` bis `DosQueryQueue`) und Zeitgeber (`DosTimerAsync`,
    `Start`, `Stop`); `DosCWait`, `DosQFileInfo` und `DosSetFileInfo`
    stehen in `fapios2.h`. `tools/sdkcheck.py` hält Header und Tabelle
-   zusammen und bricht sonst den Bau ab.
+   zusammen und bricht sonst den Bau ab, seit 29.12.2026 auch, wenn ein
+   Makro der Programm-Header etwas ruft, das es nicht gibt (`AudMidiRead`
+   rief `F3` und ließ sich nie linken; niemand hatte es benutzt).
 4. **Treiber fragen den Kernel – erledigt (23.12.2026).** `DH_VERSION`
    (48) liefert Kernel- und DDI-Version, ältere Kernel antworten FFFFh
    (`docs/DDI.md` „Der gemeinsame Rahmen“).

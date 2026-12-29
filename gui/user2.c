@@ -194,10 +194,14 @@ static WORD rk(struct wnd FAR *o)
 static HWND sib(HWND par, WORD z, int how)
 {
     WORD i, best = 0, bz = 0;
-    for (i = 0; i < ww_top; i++) {
-        struct wnd FAR *o = &ww[i];
-        WORD oz;
-        if (!o->used || o->parent != par || HW(i) == desktop)
+    struct wnd FAR *o;
+    for (i = 0; ; i++) {                /* Excel geht je Pfeiltaste alle  */
+        WORD oz;                        /* Fenster ab (6.9)               */
+        i = ww_top - wscan_kid(&ww[i], par, ww_top - i);
+        if (i >= ww_top)
+            break;
+        o = &ww[i];
+        if (HW(i) == desktop)
             continue;
         oz = rk(o);
         if (how == 1 ? (!best || oz > bz) :             /* oberstes      */

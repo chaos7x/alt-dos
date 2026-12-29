@@ -101,23 +101,6 @@ static int arg_n(unsigned k)
 }
 
 /* ---- Namen -------------------------------------------------------------- */
-/* Namen vom Server fuer hier: nie ein Weg aus dem Zielverzeichnis hinaus
-   (0 = ablehnen), auf FAT verbotene Zeichen werden "_" */
-static int local_name(char *n)
-{
-    char *p;
-    if (!n[0] || (n[0] == '.' && (!n[1] || (n[1] == '.' && !n[2]))))
-        return 0;
-    for (p = n; *p; p++) {
-        if (*p == '/' || *p == '\\' || *p == ':')
-            return 0;
-        if ((unsigned char)*p < ' ' || *p == '*' || *p == '?' || *p == '"' ||
-            *p == '<' || *p == '>' || *p == '|')
-            *p = '_';
-    }
-    return 1;
-}
-
 static void rjoin(char *d, const char *dir, const char *n)
 {
     unsigned l;
@@ -320,7 +303,7 @@ static void on_name(const char *nm, const char *ln)
     if (wpat[0] && (!sf_match(nm, wpat) || (nm[0] == '.' && wpat[0] != '.')))
         return;
     scopy(n, nm, sizeof(n));
-    if (!local_name(n)) {
+    if (!sf_local(n)) {
         err(nm, "Name abgelehnt.");
         return;
     }
@@ -390,7 +373,7 @@ static void fetch_s(const char *p, int ldst)
         scopy(src, sf_base(rdir), RPL);
         if (src[0] == '.' && (!src[1] || src[1] == '.'))
             scopy(src, sf_base(n), RPL);
-        if (!local_name(src)) {
+        if (!sf_local(src)) {
             if (n[1]) {
                 err(p, "Name abgelehnt.");
                 return;
@@ -638,7 +621,7 @@ next:   c = rd();
         q = (char *)sf_base(p);
         if (!depth && *q && *q != '.' && *q != '~' && !sf_match(n, q))
             goto proto;
-        if (!local_name(n) || (c == 'D' && !rec))
+        if (!sf_local(n) || (c == 'D' && !rec))
             goto proto;
         if (depth || ldst)
             join(loc, ldir, n, sizeof(loc));

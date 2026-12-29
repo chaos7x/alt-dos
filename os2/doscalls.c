@@ -619,7 +619,6 @@ USHORT API DOSMEMAVAIL(PULONG n)
    1 oeffnen, 2 ersetzen; Bit 4-7 wenn nicht vorhanden 0 Fehler,
    1 anlegen. Modus Bit 0-2 Zugriff (0 lesen, 1 schreiben, 2 beides),
    Bit 4-6 Freigabe wie OPEN_DENY*. pact: 1 da, 2 angelegt, 3 ersetzt */
-static unsigned long nsz;
 
 /* Art eines Handles, damit DosRead/DosWrite nur bei Named Pipes den
    Zustand nachfragen: 0 unbekannt, 1 anderes, 2 Named Pipe. Dazu der Modus
@@ -633,8 +632,9 @@ static unsigned long over[NHK];         /* Zeiger hinter dem Dateiende     */
 static int is_np(USHORT h)
 {
     unsigned k = h < NHK ? hk[h] : 0;
+    struct fapi_npstate np;
     if (!k) {
-        k = F(NK_QHANDTYPE, h, 0, 0) == HT_PIPE && !os2_npstat(h) ? 2 : 1;
+        k = F(NK_QHANDTYPE, h, 0, 0) == HT_PIPE && !os2_npstat(h, &np) ? 2 : 1;
         if (h < NHK)
             hk[h] = (UCHAR)k;
     }
@@ -668,19 +668,20 @@ static int pipe_name(PSZ s)
 static USHORT open_np(PSZ name, PUSHORT ph, PUSHORT pact, USHORT omode)
 {
     unsigned h = fx(NK_OPEN, FP_SEG(name), FP_OFF(name), OPEN_RW, 0), acc = omode & 7;
+    struct fapi_npstate np;
     if (h == NK_E_INUSE)
         return ERROR_PIPE_BUSY;
     if (h >= NK_E_FIRST)
         return os2_err(h, ERROR_FILE_NOT_FOUND);
-    os2_npstat(h);
-    if ((acc != 1 && (os2_nps.flags & NP_INBOUND)) ||
-        (acc && (os2_nps.flags & NP_OUTBOUND))) {
+    os2_npstat(h, &np);
+    if ((acc != 1 && (np.flags & NP_INBOUND)) ||
+        (acc && (np.flags & NP_OUTBOUND))) {
         F(NK_CLOSE, h, 0, 0);
         return ERROR_ACCESS_DENIED;
     }
-    os2_nps.mask = NPX_MODE;
-    os2_nps.mode = NPM_BYTES;
-    F(NK_NPIPE, NPIPE_STATE, h, OWN(&os2_nps));
+    np.mask = NPX_MODE;
+    np.mode = NPM_BYTES;
+    os2_npset(h, &np);
     hnew(h, omode);
     *ph = h;
     *pact = 1;
@@ -768,8 +769,7 @@ USHORT API DOSOPEN(PSZ name, PUSHORT ph, PUSHORT pact, ULONG size,
     if (h >= NK_E_FIRST)
         return os2_err(h, ERROR_PATH_NOT_FOUND);
     if (size) {
-        nsz = size;
-        F(NK_NEWSIZE, h, OWN(&nsz), 0);
+        FS(NK_NEWSIZE, h, LOC(&size), 0);
     }
     hnew(h, omode);
     *ph = h;
@@ -790,19 +790,19 @@ USHORT API DOSCLOSE(USHORT h)
 /* Zeiger hinter dem Dateiende: die FAPI haelt am Ende an, OS/2 erlaubt es
    und verlaengert die Datei erst beim Schreiben (LH16 laesst so Platz fuer
    den Kopf). over = gewuenschte Stelle, 0 = keine */
-static unsigned long fpos;
 
 static int over_fill(USHORT h)
 {
-    fpos = over[h];
+    unsigned long fpos = over[h];
     over[h] = 0;
-    return F(NK_NEWSIZE, h, OWN(&fpos), 0) || F(NK_SEEK, h, OWN(&fpos), 0);
+    return FS(NK_NEWSIZE, h, LOC(&fpos), 0) || FS(NK_SEEK, h, LOC(&fpos), 0);
 }
 
 /* Lesen/Schreiben in Stuecken bis 7FFFh (FAPI-Grenze) */
 USHORT API DOSREAD(USHORT h, PVOID buf, USHORT cb, PUSHORT got)
 {
     unsigned s = FP_SEG(buf), o = FP_OFF(buf), n = 0, r, k, sig = os2_nsig;
+    struct fapi_npstate np;
     if (h < NHK && over[h]) {
         *got = 0;
         return NO_ERROR;
@@ -826,8 +826,8 @@ USHORT API DOSREAD(USHORT h, PVOID buf, USHORT cb, PUSHORT got)
     if (!n && cb && *(volatile unsigned *)&os2_nsig != sig)
         return 95;                      /* ERROR_INTERRUPT: Strg+C mitten im
                                            Lesen, kein Dateiende            */
-    if (n && n == cb && is_np(h) && !os2_npstat(h) && os2_nps.rest &&
-        !(os2_nps.mode & NPM_BYTES))
+    if (n && n == cb && is_np(h) && !os2_npstat(h, &np) && np.rest &&
+        !(np.mode & NPM_BYTES))
         return ERROR_MORE_DATA;         /* Nachricht laenger als cb        */
     return NO_ERROR;
 }
@@ -855,8 +855,11 @@ USHORT API DOSWRITE(USHORT h, PVOID buf, USHORT cb, PUSHORT put)
     return NO_ERROR;
 }
 
+/* Zeiger auf dem Stapel: in gemeinsamen Daten bekam ein zweiter Thread die
+   Stelle der anderen Datei (tests/os2/os2race.c, 29.12.2026) */
 USHORT API DOSCHGFILEPTR(USHORT h, LONG dist, USHORT how, PULONG np)
 {
+    unsigned long fpos;
     if (how > 2)
         return 1;                       /* ERROR_INVALID_FUNCTION          */
     if (how == 1 && h < NHK && over[h]) {
@@ -864,7 +867,7 @@ USHORT API DOSCHGFILEPTR(USHORT h, LONG dist, USHORT how, PULONG np)
         how = 0;
     } else if (how && dist > 0) {       /* kann hinter das Ende gehen      */
         fpos = 0;
-        if (F(NK_SEEK, h, OWN(&fpos), how))
+        if (FS(NK_SEEK, h, LOC(&fpos), how))
             return 132;
         dist += fpos;
         how = 0;
@@ -872,7 +875,7 @@ USHORT API DOSCHGFILEPTR(USHORT h, LONG dist, USHORT how, PULONG np)
     if (!how && dist < 0)
         return 131;                     /* ERROR_NEGATIVE_SEEK             */
     fpos = dist;
-    if (F(NK_SEEK, h, OWN(&fpos), how))
+    if (FS(NK_SEEK, h, LOC(&fpos), how))
         return 132;                     /* ERROR_SEEK_ON_DEVICE            */
     if (h < NHK) {
         over[h] = 0;
@@ -887,8 +890,7 @@ USHORT API DOSCHGFILEPTR(USHORT h, LONG dist, USHORT how, PULONG np)
 USHORT API DOSNEWSIZE(USHORT h, ULONG size)
 {
     unsigned r;
-    nsz = size;
-    r = F(NK_NEWSIZE, h, OWN(&nsz), 0);
+    r = FS(NK_NEWSIZE, h, LOC(&size), 0);
     return r ? os2_err(r, ERROR_ACCESS_DENIED) : NO_ERROR;
 }
 
@@ -1458,6 +1460,7 @@ static unsigned char hdr[64];
 USHORT API DOSQAPPTYPE(PSZ name, PUSHORT type)
 {
     unsigned i, dot = 0, h, n, o;
+    unsigned long fpos;
     if (getstr(path1, name, sizeof(path1) - 4))
         return 206;
     for (i = 0; path1[i]; i++)
@@ -1477,7 +1480,7 @@ USHORT API DOSQAPPTYPE(PSZ name, PUSHORT type)
     if (n == 64 && hdr[0] == 'M' && hdr[1] == 'Z') {
         o = hdr[0x3C] | (hdr[0x3D] << 8);
         fpos = o;
-        if (o >= 64 && !F(NK_SEEK, h, OWN(&fpos), 0) &&
+        if (o >= 64 && !FS(NK_SEEK, h, LOC(&fpos), 0) &&
             F(NK_READ, h, OWN(hdr), 16) == 16) {
             if (hdr[0] == 'N' && hdr[1] == 'E')
                 *type = (hdr[13] & 7) | (hdr[13] & 0x08) |

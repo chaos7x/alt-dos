@@ -212,11 +212,18 @@ geprüft und mit `/F` behoben:
   kommt nach `lost+found`, leere Dateien ausgenommen);
 - die Bits hinter dem Ende der Bitmaps;
 - ein kaputtes Journal: `/F` entfernt es, das Laufwerk ist danach ext2 und
-  wieder beschreibbar.
+  wieder beschreibbar;
+- Verzeichnisse, deren erster Block leer ist (alles Null oder ein leerer
+  Eintrag über den ganzen Block; so sieht ein neues Verzeichnis auf ext2
+  aus, wenn der Strom ausfällt, bevor der Block geschrieben ist): `/F`
+  legt „.“ und „..“ neu an, was darin stand, kommt nach `lost+found`.
+  Vorher gab UEXT mit „Schwere Fehler“ auf, so auch noch in 6.8.1.
 
 Grenze: Ist das Journal kaputt **und** zugleich als „nicht leer“ markiert,
 gibt UEXT auf (ERRORLEVEL 3, „mit Linux e2fsck prüfen“), das Laufwerk bleibt
-nur lesend.
+nur lesend. Ebenso ERRORLEVEL 3 bei Verzeichnissen ganz ohne ersten Block,
+mit „.“, aber ohne „..“, und bei leerem Stammverzeichnis (ohne `lost+found`
+kein Platz für den Rest; `e2fsck -fy` holt dort danach alles zurück).
 
 Geprüft in QEMU (IDE) und 86Box (386DX/40 `asus386`, 4 MB, AHA-154xC) mit
 22 Laufwerken an einer Platte: 17 gezielte Fälle und 5 zufällige Schäden, je
@@ -224,7 +231,27 @@ CHKDSK, `/F`, noch einmal CHKDSK, eine Datei schreiben, danach
 `e2fsck -fn`; auf beiden dasselbe Ergebnis, alles sauber bis auf den Fall
 unter „Grenze“. In QEMU dazu 66 weitere zufällige Schäden (63 heil oder
 behoben und für `e2fsck` sauber, 3 mit ERRORLEVEL 3 aufgegeben) und
-AUTOCHECK beim Start.
+AUTOCHECK beim Start. Leere Verzeichnisse in beiden mit 16 weiteren Fällen:
+12 behoben und sauber, die 4 unter „Grenze“ genannten ERRORLEVEL 3.
+
+### Nachtrag 29.12.2026 (6.9): Schreiben in Lücken
+
+Linux legt Dateien mit Lücken an (nie beschriebene Blöcke, gelesen als
+Nullen). Schrieb `EXT.IFS` in so eine Lücke, belegte es einen neuen Block,
+nullte ihn aber nicht: Neben den geschriebenen Bytes stand danach in der
+Datei, was vorher an dieser Stelle der Platte lag (bis 6.8.1 so). Jetzt nullt
+`do_write` einen neuen Block, der unterhalb der alten Dateigröße beginnt,
+bevor die Daten hineinkommen (`zero_blk` mit `jdata`, also am Journal vorbei
+wie die Daten selbst). Dateien, die AT-DOS selbst schreibt, haben keine
+Lücken und waren nie betroffen. `CHKDSK` und `e2fsck` können den Schaden
+nicht erkennen.
+
+Geprüft in QEMU und 86Box (386DX/40, 4 MB, AHA-154xC): ext2 und ext3 mit
+1 und 4 KB je Block auf einer Platte voller alter Reste, je Lauf 16 Dateien
+mit direkten bis doppelt indirekten Lücken und 144 Schreibvorgänge mit `DD`
+(1 bis 5000 Byte), Byte für Byte gegen ein Modell verglichen. Vorher alle
+16 Dateien falsch, danach in vier QEMU-Läufen und einem in 86Box keine;
+`e2fsck -fn` sauber.
 
 ## Stand Stufe 3 (12.12.2026)
 

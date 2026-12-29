@@ -26,7 +26,9 @@ eine Struktur oder einen Puffer.
 
 Zeiger sind nah und gelten im Datensegment des Programms. Der Kernel prüft
 sie samt Länge: zeigt einer über das Segmentende hinaus, kommt
-`FAPI_ERROR`, das Programm stürzt nicht ab. Für Puffer in anderen
+`FAPI_ERROR`, das Programm stürzt nicht ab. Ein Fernzeiger wird **ohne
+Warnung** des Compilers auf seinen Offset gekürzt, der Aufruf trifft dann
+das eigene Datensegment. Für Puffer in anderen
 Segmenten gibt es `DosReadFar` und `DosWriteFar`; `DosClipPut`,
 `DosClipGet` und Semaphoren nehmen den Selektor selbst entgegen.
 
@@ -1038,7 +1040,8 @@ Handler darf Aufrufe machen; kehrt er zurück, läuft das Programm weiter.
 
 Ohne Handler beendet Strg+C das Programm. Bei `SIG_SHUTDOWN` räumt man auf
 und ruft `DosExit`, nach 5 s beendet der Kernel es sonst. Abmelden:
-`fapi_call(FAPI_SETSIGHANDLER, 0, 0, 0)`. Strg+C ganz abschalten (ab 5.6 /
+`fapi_call(FAPI_SETSIGHANDLER, 0, 0, 0)`, nicht mit `fn` = 0: dann riefe die
+Weiche Adresse 0. Strg+C ganz abschalten (ab 5.6 /
 6.5): `fapi_call(FAPI_SETSIGHANDLER, 0, SIG_IGNORE | SIG_BREAK, 0)`.
 
 ```c
@@ -1080,7 +1083,8 @@ kommt nach vorn, der Kernel wartet bis zum Programmende.
   zu warten. 0 = keine.
 
 Sondertasten haben das Zeichen 0 oder E0h, `KEY_EXT(zeichen, scancode)`
-erkennt beides. `KEY_ALT` (3800h) meldet Alt allein gedrückt und
+erkennt beides (wertet seine Argumente mehrfach aus: nur Variablen
+übergeben). `KEY_ALT` (3800h) meldet Alt allein gedrückt und
 losgelassen. `KbdCharIn` liefert 0, wenn ein Signal ansteht, und
 `FAPI_ERR_NOCON` in einem losgelösten Programm. Eine Sitzung im Hintergrund
 wartet, bis sie nach vorn kommt. Wer eine umgeleitete Eingabe lesen will,
