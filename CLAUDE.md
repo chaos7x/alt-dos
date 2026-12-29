@@ -59,7 +59,7 @@ freigeben“, zusammen mit der 6.8.1): Zweig `5.8` = Stand der Freigabe,
 Nutzers per `cherry-pick -x` als 5.8.1 mit Testfassung. Ob und wann auf `5.x`
 eine 5.9 beginnt, entscheidet der Nutzer; bis dahin bleibt `VERSION` 5.8.
 **Seit 29.12.2026 steht auf `5.8` die 5.8.1 zur Prüfung** (Härtung der
-Netzprogramme): ein Push baut nur die Testfassung `test-5.8.1`, `v5.8` bleibt
+Netzprogramme, dazu Merkliste 327 und 328): ein Push baut nur die Testfassung `test-5.8.1`, `v5.8` bleibt
 unverändert; Freigabe erst auf Wort des Nutzers.
 
 **`WIN16.DLL`** (5.8, 25.12.2026, wie 6.8 auf main; `docs/VERSIONEN.md`
