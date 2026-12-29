@@ -140,6 +140,18 @@ static int w32_alive(struct w32 *k)
     hm_wr8(k->acl, 0x00, t);
     return v == (uint8_t)(t ^ 0x50);
 }
+/* Grundstellung, einmal je Modus; die Einheit muss stehen. 32h Bit 0: sie haelt
+   die CPU an, wenn Bilddaten schneller kommen, als sie zeichnet - ohne das
+   gehen auf der echten Karte welche verloren. 34h Bit 2: Ausweg aus einer
+   Verklemmung (X.Org tseng, MIT) */
+static void w32_init(struct w32 *k)
+{
+    hm_wr8(k->acl, 0x35, 0x0E);
+    hm_wr8(k->acl, 0x34, 0x04);
+    hm_wr8(k->acl, 0x35, 0);
+    hm_wr8(k->acl, 0x9D, 0);
+    hm_wr8(k->acl, 0x32, 0x01);
+}
 /* Fenster 0 zeigt die letzten 4 KB. Nur, wenn die Einheit steht */
 static void w32_win(struct w32 *k)
 {

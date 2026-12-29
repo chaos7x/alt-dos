@@ -60,7 +60,10 @@
 #define TM_DATA     0x0047
 #define TM_BLT      0x0067
 #define TM_NOT      0x0020              /* nicht Ziel                     */
-#define TM_KEEP     0x0003              /* Ziel bleibt                    */
+#define TM_BGXOR    0x0005              /* mit bg = 0: Ziel bleibt. Den Mix
+                                           "Ziel bleibt" (3) kennen Trio32,
+                                           fruehe Trio64 und 968 beim Auf-
+                                           weiten nicht richtig (X.Org s3) */
 
 struct s3t {
     struct s3v v;                       /* muss vorn stehen               */
@@ -236,8 +239,10 @@ static void s3t_plain(struct s3t *t, uint16_t mix)
 }
 static void s3t_expand(struct s3t *t, uint16_t bg, uint8_t trans)
 {
-    s3t_mix(t, TM_FG, trans ? TM_KEEP : TM_BG, 0x80);
-    if (!trans && bg != t->bg)
+    if (trans)
+        bg = 0;
+    s3t_mix(t, TM_FG, trans ? TM_BGXOR : TM_BG, 0x80);
+    if (bg != t->bg)
         s3t_wr(T_BG, t->bg = bg);
 }
 
@@ -331,9 +336,6 @@ static void s3t_image(struct s3t *t, uint16_t x, uint16_t y, uint16_t w,
 #define TC_BUS16    0x0200              /* ... in Worten                  */
 #define TC_BUS32    0x0400              /* ... in Doppelworten            */
 #define TM_XOR      0x0025              /* Farbe XOR Ziel                 */
-#define TM_BGXOR    0x0005              /* mit bg = 0: Ziel bleibt. TM_KEEP
-                                           kann der 968 beim Aufweiten
-                                           nicht richtig (X.Org)          */
 
 /* Verknuepfung r (Bit Quelle << 1 | Bild von r) als Mix der Karte; dazu die
    Quelle TMS_*. TM_FG ist s3a_rop(12, TMS_FG), TM_XOR s3a_rop(6, TMS_FG) */

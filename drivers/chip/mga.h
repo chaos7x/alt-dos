@@ -490,7 +490,18 @@ static uint8_t mga_room(struct mga *k)
 }
 static int mga_busy(struct mga *k)
 {
+    /* Mystique 051Ah Fassung 0 und 1: dort soll die Abfrage dieses Bits den
+       Rechner anhalten (X.Org mga, MIT) - es bleibt die leere Schlange */
+    if (k->dev == 0x051A && k->rev < 2)
+        return hm_rd8(k->regs, MG_FIFO + 1) & 2 ? 0 : 1;
     return hm_rd8(k->regs, MG_STATUS + 2) & 1;
+}
+/* Einheit steht, jetzt liest die CPU den Bildspeicher: erst ein Schreiben auf
+   den CRTC-Index leert den Lesepuffer der Karte, sonst kaemen veraltete Punkte
+   (X.Org mga, Handbuch MGA-1064SG 5.1.6). Der Index bleibt, wie er war */
+static void mga_flush(struct mga *k)
+{
+    hm_wr8(k->regs, 0x1FD4, hm_rd8(k->regs, 0x1FD4));
 }
 
 static uint32_t mga_col(struct mga *k, uint32_t c)

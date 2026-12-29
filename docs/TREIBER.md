@@ -2036,6 +2036,50 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
 
     Beim farbigen Bild zählt ohne Treiber nur das Schattenbild, der Weg
     auf die Karte fehlt dort; mit Treiber ist er enthalten (Banshee 6.067).
+- Macken echter Grafikchips (6.9, 29.12.2026, Wunsch des Nutzers): 86Box
+  bildet die Karten nach, aber nicht ihre Fehler. Alle Grafiktreiber sind
+  deshalb mit den Treibern verglichen, die auf echten Karten liefen: X.Org und
+  XFree86 3.3.6 (beide MIT) und die fbdev-Treiber von Linux. Deren Dateien
+  stehen meist nur unter GPLv2, darum stammt daraus nur das Verfahren, kein
+  Code. Eingebaut:
+
+  | Karte | Macke | Abhilfe |
+  |---|---|---|
+  | Matrox (alle) | nach dem Zeichnen liest die CPU veraltete Punkte aus dem Lesepuffer | `mga_flush`: CRTC-Index schreiben, sobald die Einheit steht |
+  | Mystique, Fassung 0 und 1 | Abfragen des Bits „beschäftigt“ hält den Rechner an | nur auf die leere Warteschlange sehen |
+  | S3 ViRGE, VX | Kopien mit Verknüpfung in bestimmten Breiten falsch (51–64 Punkte bei 8 Bit, 26–32 bei 16) | `s3v_badw`: in zwei Teilen |
+  | S3 ViRGE, VX | Bilddaten mit Verknüpfung, deren Zeile knapp über 64 Byte endet | `s3v_datw`: breiter mit Ausschnitt |
+  | S3 ViRGE bis Trio3D | verknüpfte Fläche als Rechteck hängt | als BitBLT mit Muster |
+  | S3 ViRGE bis Trio3D | Bilddaten mit einer Verknüpfung, die sie nicht braucht, hängen | Fläche mit fester Farbe (`s2_nosrc`) |
+  | S3 ViRGE bis Trio3D | Muster nach einer Linie | nach Linien ein leerer Auftrag beim Warten |
+  | S3 ViRGE/GX2, Trio3D/2X | nimmt den nächsten Auftrag nur bei leerer Schlange | vor jedem Auftrag prüfen |
+  | S3 Trio32, Trio64, 968 | Mix „Ziel bleibt“ beim Aufweiten von Text | XOR mit Farbe 0 (die 6.9 hatte es schon, jetzt auch der Weg der 7.x) |
+  | ATI Mach64 | nach einem Zurücksetzen bleibt ein Fehler der Schlange stehen | in `BUS_CNTL` quittieren |
+  | Tseng W32 bis W32p | Bilddaten schneller als die Einheit gehen verloren | `w32_init`: sie hält die CPU an (32h Bit 0), Ausweg aus Verklemmungen (34h Bit 2) |
+
+  Schon vorher richtig: Lesepuffer und Kopien der ATI ab VT-B, Farbregister
+  der Cirrus zugleich als Register der VGA, NOP und dreifache Abfrage bei
+  3dfx, Warten vor jedem Auftrag bei Tseng.
+
+  Bewusst nicht eingebaut, weil die Quellen einander widersprechen oder keinen
+  Grund nennen: durchsichtiger Text der ViRGE (X.Org meidet ihn auf Verdacht,
+  XFree86 3.3.6 benutzte ihn), einfarbige Bilddaten der Tseng (XFree86 schaltet
+  sie wegen eines ungeklärten Fehlers ab) und die 4-MB-Grenze der Matrox
+  Millennium bei 1280×1024 in 32 Bit. X.Org schaltet beim GX2 einfarbige
+  Bilddaten ganz ab, weil sie die Karte gelegentlich anhalten; hier bleiben sie
+  an. Vor jedem Bild auf die ruhende Einheit zu warten, machte Symbole in 86Box
+  um zwei Drittel langsamer.
+
+  Rechenzeit unverändert, nur Trio3D/2X und GX2 brauchen 2 bis 10 % mehr
+  (Symbole 2, Ellipsen und breite Linien 9 bis 10 %).
+
+  Geprüft in 86Box: Bildvergleich mit allen Verknüpfungen gegen die 6.8 mit
+  Millennium II, Mystique, ViRGE, ViRGE/VX, Trio3D/2X, Rage Pro und ET4000/W32p
+  am P3B-F und W32i am 386DX/40, dazu schräge Linien auf der ViRGE: kein Punkt
+  anders; 32 Bit (ViRGE, Trio3D/2X) gleich dem Stand vor dieser Änderung. Das
+  zeigt nur, dass die Umwege richtig zeichnen; **ob sie die Macken treffen,
+  kann nur eine echte Karte zeigen – nicht geprüft.** Die Änderungen an ATI
+  (nur nach einem Hänger) und am Weg der 7.x für ältere S3 sind nur übersetzt.
 - x87-Emulator `EMU387.SYS` (6.6, 16.12.2026, Freigabe des Nutzers):
   für Rechner ohne 387 (386SX/DX), kein Gerät, sondern ein Dienst des
   Kernels über `DH_FPUEMU` (42, `struct emu_req`/`emu_regs` in
