@@ -11,7 +11,10 @@ Netzprogramme von `main` (Merkliste 326), keine neuen Funktionen. Ein Push auf
 bleibt unverändert. Freigabe erst auf Wort des Nutzers. Text:
 `docs/releases/5.8.1.md`. Geprüft: QEMU mit NE2000 gegen OpenSSH, Samba
 (SMB 2.1 und 3.1.1, falsches Kennwort, LOGON am DC und an einem falschen) und
-Testserver (SFTP-Namen, Weiterleitung). Auf dem 286 in 86Box nicht geprüft.
+Testserver (SFTP-Namen, Weiterleitung). Dieser Teil nicht auf dem 286 in 86Box.
+Am selben Tag („Ja, alle aufnehmen“) kamen die Dateien und Sperren unter Win16
+und `FAPI_SEEK` dazu (Merkliste 327, 328). Geprüft: QEMU R_FIL 0 ungeklärt,
+R_KRNL, R_USER, R_CTL, R_DLG, R_SHR, R_IPC, R_MF wie vorher; 86Box, 286 mit 16 MB: R_FIL in Ordnung.
 
 AT-DOS 5.8 freigegeben (Entscheidung des Nutzers, 28.12.2026: „Beide
 freigeben“, zusammen mit der 6.8.1): Zweig `5.8`, Quellen wie `test-5.8`

@@ -59,7 +59,7 @@ freigeben“, zusammen mit der 6.8.1): Zweig `5.8` = Stand der Freigabe,
 Nutzers per `cherry-pick -x` als 5.8.1 mit Testfassung. Ob und wann auf `5.x`
 eine 5.9 beginnt, entscheidet der Nutzer; bis dahin bleibt `VERSION` 5.8.
 **Seit 29.12.2026 steht auf `5.8` die 5.8.1 zur Prüfung** (Härtung der
-Netzprogramme): ein Push baut nur die Testfassung `test-5.8.1`, `v5.8` bleibt
+Netzprogramme, dazu Merkliste 327 und 328): ein Push baut nur die Testfassung `test-5.8.1`, `v5.8` bleibt
 unverändert; Freigabe erst auf Wort des Nutzers.
 
 **`WIN16.DLL`** (5.8, 25.12.2026, wie 6.8 auf main; `docs/VERSIONEN.md`
@@ -2117,13 +2117,13 @@ in task_setup.c, `el3_pcfind`/`el3_pcon` in `chip/el3.h` (286-Code),
 7bc3923c, 22e220c8, 35d24f8e, 9ce95e76, 6bb10060): SSH, SFTP, SCP, SMBCLI,
 KINIT/LOGON, CURL, WGET, FTP. `krb_host_ok` steht hier in `task_logon.c`
 (auf main `krbhost.c`), kein TLS, kein SSH-Server.
-(327) offen, *Fehler* – Dateien und Sperren unter Win16 (main d905fb0b,
-29.12.2026, auch in 5.8, Kandidat 5.8.1): `gui/krnl.c` – volle Sperrtabelle
+(327) erledigt 29.12.2026 (auch 5.8.1) – Dateien und Sperren unter Win16 (main d905fb0b,
+29.12.2026, auch in 5.8): `gui/krnl.c` – volle Sperrtabelle
 meldete Erfolg (`lk_set` jetzt 33/36), alte Größe nach Kürzen über ein
 zweites Handle (`f_rw`), `h_task_end`, Registersicherung in `dos_int` auf dem
 Stapel, `we_keep` in WinExec; dazu `gui/print.c` (`f_own`). Prüfen mit
-`gui/demo/r_fil.c`, Soll `R_FIL.LOG`. 286-Code, nur von Hand übertragbar.
-(328) offen, *Fehler* – `FAPI_SEEK` prüft das Ergebnisfeld nur auf Lesen (main
+`gui/demo/r_fil.c`, Soll `R_FIL.LOG`. 286-Code.
+(328) erledigt 29.12.2026 (auch 5.8.1) – `FAPI_SEEK` prüft das Ergebnisfeld nur auf Lesen (main
 97288f6b, 29.12.2026, auch in 5.8): in kernel.c `user_ok(usel, a2, 4, 1)`.
 Der Rest des Commits (AudMidiRead) ist 6.8. Aus derselben Durchsicht nicht
 nötig: a974cc53 (DEM) und 41dfaf81 (Threads in der OS/2-Schicht).
