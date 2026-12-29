@@ -134,6 +134,10 @@ void bl_probe(uint32_t loc)
     uint32_t bar = (uint32_t)pci_bar(loc, 0, &io);
     struct card *k = kmalloc(sizeof *k);
     struct bl_mem *m = kmalloc(sizeof *m);
+    /* Die Karte meldet jeden Befehl mit einem Interrupt, noch hoert ihr keiner
+     * zu. Teilt sie die Leitung mit einem Geraet, das schon laeuft (USB), hoerte
+     * er nie auf */
+    int off = line ? hal_irq_mask(line, 1) : 1;
 
     if (k && m && io && bar) {
         memset(k, 0, sizeof *k);
@@ -143,12 +147,14 @@ void bl_probe(uint32_t loc)
         k->b.phys = hal_v2p(m);
         k->b.pci = 1;
         if (!reset(k) && bl_info(&k->b) && bl_setup(&k->b)) {
-            begin(k, line, "PCI");
+            begin(k, line, "PCI");        /* gibt die Leitung frei */
             return;                     /* bleibt: der IRQ zeigt darauf */
         }
         kprintf("BusLogic an %xh antwortet nicht\n", (unsigned)bar);
         x5_reset(&k->p);
     }
+    if (!off)
+        hal_irq_mask(line, 0);
     kfree(k);
     kfree(m);
 }

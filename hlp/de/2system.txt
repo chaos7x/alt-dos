@@ -206,6 +206,13 @@ Das Menü „Datenträger“ benennt und formatiert Laufwerke.
 Formatieren löscht alles auf dem Datenträger. Festplatten teilen Sie im [[DISKMAN|Festplatten-Manager]] ein.
 @nur 7
 Formatieren löscht alles auf dem Datenträger. Festplatten teilt „Partitionen“ in der Gruppe „Verwaltung“ ein.
+
+== Andere Dateisysteme
+HPFS (OS/2, AT-DOS 5 und 6) :: lesen und schreiben
+ext2, ext3 (Linux) :: lesen und schreiben
+ext4 (Linux), exFAT (große USB-Sticks) :: nur lesen
+Solche Laufwerke bekommen von selbst einen Buchstaben. Formatieren macht daraus ein FAT-Laufwerk.
+Wurde ein HPFS- oder ext2-Laufwerk nicht sauber abgemeldet, etwa nach einem Stromausfall, wird es nur gelesen, bis es mit CHKDSK unter AT-DOS 6 oder unter Linux geprüft ist.
 @alle
 
 @thema CONTROL Systemsteuerung

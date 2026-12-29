@@ -79,6 +79,7 @@ struct irqh {
     void *arg;
 };
 void        hal_irq_attach(unsigned irq, struct irqh *h);
+int         hal_irq_mask(unsigned irq, int on);     /* 1 = sperren; vorher gesperrt? */
 void        hal_beep(unsigned hz);      /* Lautsprecher, 0 = still */
 void        hal_reboot(void) __attribute__((noreturn));
 void        hal_acpi_init(uint32_t rsdp);       /* nach hal_map_ram, 0 = suchen */

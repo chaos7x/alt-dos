@@ -42,10 +42,11 @@ cmd('echo Zeile a>> z.txt', P)
 cmd('sort < z.txt > s.txt', P)
 cmd('type s.txt', r'Zeile a\nzeile b' + P)
 cmd('type z.txt | find "b" | sort', r'\| sort\nzeile b' + P)
-cmd('dir \\dos | sort /r | more', r'\.EXE\n(.*\n)*-- Mehr --')
+# die Zeile danach, weil MORE seine Frage loescht, wenn die Liste genau aufgeht
+cmd('dir \\dos | sort /r | more & echo Das war die Liste', r'\.EXE\n(.*\n)*-- Mehr --')
 for n in range(2, 9):                   # so viele Seiten, wie es Programme gibt
     keys('spc')
-    m = wait(r'-- Mehr --|' + P, f'MORE, Seite {n}')
+    m = wait(r'-- Mehr --|Liste' + P, f'MORE, Seite {n}')
     if not m or 'Mehr' not in m.group():
         break
 cmd('nichts 2> nul || echo oder', r'oder' + P)
@@ -129,7 +130,7 @@ v.sieht(r'EDIT\.EXE(.*\n)+\(Eingabe\)', 'LESS in der Pipe')
 v.type('q')
 wait(P, 'LESS Ende')
 cmd('mem /c', r'Gesamt +[\d.]+K +100 %\n(.*\n)*  CMD\.EXE +1 +\d+K .*\n  MEM\.EXE .*\n(.*\n)*'
-    r'.*DOS-Boxen stehen')
+    r'.*DLLs und gemeinsame')
 
 # Stapeldateien
 stapel('t.cmd', '@echo off', 'echo Wort %wort% %1', 'if "%1"=="x" goto ende',

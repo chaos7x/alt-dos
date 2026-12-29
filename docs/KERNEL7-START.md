@@ -418,6 +418,11 @@ gescheitert. Ebenso brach er ab, wenn ein Laufwerk weniger schickte als
 angefordert. Beides ist behoben. Die 6.x hat denselben Kern, dort fiel es
 nicht auf, weil sie das Ergebnis des Befehls nicht ansieht.
 
+**Geteilte Interruptleitung (29.12.2026):** Mit BusLogic BT-958 und USB auf derselben
+Leitung blieb der Start hängen. USB hatte die Leitung schon freigegeben, und die Karte
+meldete während der Erkennung Befehle, denen noch keiner zuhörte. Die Leitung ist jetzt
+gesperrt, bis der Treiber eingehängt ist (`hal_irq_mask`).
+
 ## Wenn Hardware nicht antwortet
 
 Abgleich mit der Fehlerbehandlung von Linux 6.12 (Auftrag des Nutzers, 28.12.2026;
@@ -743,8 +748,8 @@ Abschnitt).
   übrigen Dateien und `\EFI\BOOT`, am Ende der Bootsektor. Dieselbe Platte
   startet danach über BIOS und UEFI. Die Bootsektoren (FAT12/16, FAT32)
   stecken im Programm.
-- **Grenzen:** `SYS` und `/S` gehen nicht auf Disketten („Disketten und CDs“), kein
-  exFAT, HPFS und ext, keine GPT. Den Startcode im ersten Sektor der Platte
+- **Grenzen:** `SYS` und `/S` gehen nicht auf Disketten („Disketten und CDs“), auch
+  nicht auf HPFS, ext und exFAT, keine GPT. Den Startcode im ersten Sektor der Platte
   (MBR) und die aktive Partition schreiben FDISK und SETUP.
 
 ## FDISK und SETUP
@@ -838,6 +843,54 @@ Platte ein.
 Seite je CD-Laufwerk, sonst wächst der Speicher nur, solange ein Medium
 eingehängt ist. Auf dem 486 in 86Box: 3 MB von CD auf Platte 2 s, 500 KB von
 Diskette 20 s, `CMD.EXE` (65 KB) auf Diskette 4 s.
+
+## HPFS, ext und exFAT
+
+29.12.2026, Auftrag des Nutzers. Neben FAT kennt die 7.x jetzt die Dateisysteme von OS/2 und
+Linux und das größerer USB-Sticks:
+
+| | lesen | schreiben |
+|---|---|---|
+| HPFS (OS/2, AT-DOS 5.x/6.x) | ja | ja |
+| ext2, ext3 (Linux) | ja | ja |
+| ext4 (Linux) | ja | noch nicht |
+| exFAT | ja | nein (Patente bis 2028, `docs/EXFAT-BOOT.md`) |
+
+Erkannt wird am Inhalt, nicht am Typ der Partition. Alle liegen hinter derselben Schnittstelle
+(`struct fs_ops`, `include/fs.h`) und benutzen denselben Cache wie FAT. `SETUP` nennt hinter
+jeder Platte Laufwerke und Dateisystem.
+
+- **Speicher nur bei Bedarf:** Jedes Dateisystem ist eine eigene Gruppe im Kernel (`kernel.ld`).
+  Findet sich beim Start kein solches Laufwerk, gibt `fs_tidy()` in `fs.c` den Code frei. Mit USB
+  bleibt er, es könnte noch ein Stick kommen.
+- **Sichern:** wie bei FAT gesammelt und verzögert, spätestens nach einigen Sekunden. Die
+  Reihenfolge ist so gewählt, dass nach einem Stromausfall höchstens Platz verloren ist, nie
+  eine gesicherte Datei. ext3 schreibt dazu ins Journal, ext2 erst Inodes, dann Verzeichnisse,
+  dann Gelöschtes. HPFS schreibt Verzeichnisblöcke neu, bevor es auf sie zeigt.
+- **ext, Gelöschtes:** Platz gelöschter Dateien wird erst frei, wenn das Löschen auf der Platte
+  steht; bis dahin hängt der Inode in der Waisenliste, wie bei Linux. Statt Blöcke im Journal zu
+  widerrufen, wird es nach dem Freigeben von Verzeichnis- und Zeigerblöcken einmal geleert.
+- **Journal nachspielen:** beim Einhängen, auch bei ext4. Gelingt es nicht, bleibt das Laufwerk
+  nur lesbar.
+- **Links (ext):** folgt AT-DOS; Links ins Leere und Gerätedateien stehen im Verzeichnis,
+  lassen sich aber nicht öffnen. Löschen entfernt den Link, nicht sein Ziel.
+- **Namen:** Groß- und Kleinschreibung ist egal, bleibt aber erhalten. Gibt es bei ext beide
+  Schreibweisen, gewinnt die genaue. HPFS speichert Namen in der Codepage des Laufwerks (437
+  oder 850); was sie nicht enthält, wird abgelehnt.
+- **Zeit:** ext führt Weltzeit; umgerechnet wird nach mitteleuropäischer Zeit mit Sommerzeit wie
+  in der 6.x ohne `SET TZ`.
+- **Nicht sauber abgemeldet:** HPFS und ext2 ohne Journal werden dann nur gelesen, der Start
+  meldet es. Prüfen kann sie die 6.x (`CHKDSK /F`) bzw. Linux.
+
+**Kosten:** HPFS 16 KB, ext 20 KB, exFAT 4 KB Code, jeweils nur mit so einem Laufwerk; dauerhaft
+0,7 KB für die Erkennung und 4 Byte je offene Datei. Beim Schreiben eine Seite je Laufwerk für
+den Puffer (HPFS) bzw. das Journal (ext3).
+
+**Grenzen:** `CHKDSK`, `FORMAT /FS:` und `SYS` gibt es dafür in der 7.x noch nicht, `FORMAT` macht
+aus so einem Laufwerk ein FAT-Laufwerk. Dateien ab 4 GB stehen im Verzeichnis, lassen sich aber
+nicht öffnen. Erweiterte Attribute (EA) und Zugriffsrechte bleiben erhalten, sind aber nicht
+sichtbar. Kleine Verzeichnisse und Dateien über 60 Byte, die ext4 mit `inline_data` im Inode
+ablegt, liest es nicht (mke2fs schaltet das nicht ein). exFAT nur mit Sektoren zu 512 Byte.
 
 ## Netz
 
@@ -1022,7 +1075,7 @@ her.
 
 **Grenzen:** Keine USB-Diskettenlaufwerke,
 kein UAS (solche Platten können fast alle auch das alte Protokoll), nur 512 Byte
-je Sektor, keine Sticks mit exFAT oder NTFS. Low- und Full-Speed-Geräte
+je Sektor, Sticks mit exFAT nur lesend, keine mit NTFS. Low- und Full-Speed-Geräte
 hinter einem USB-2.0-Hub am EHCI und SuperSpeed-Hubs sind nach Spezifikation
 gebaut, aber ungeprüft: weder QEMU noch 86Box hat solche Hubs. Ebenso
 ungeprüft ist echte Hardware.
@@ -2325,11 +2378,26 @@ Platte; einmal auf einem 486 mit 4 MB (NCR 53C895A, RTL8139, UHCI, SB16, CD), ei
 (AHCI, NVMe, xHCI, VirtIO-Netz, AC'97). 86Box: 486DX/33 mit Millennium und SB16, Pentium II
 (P3B-F) mit Millennium II und ES1371. Dabei gefunden: `GuiDrawText` ließ Text über den Rand
 des Rechtecks laufen; jetzt schneidet es ab wie die 6.x. Nicht geprüft: echte Hardware.
+
+HPFS, ext und exFAT (29.12.2026): `kernel7/fstest.py` lässt das Schreibprogramm der FAT-Prüfung
+auf HPFS, ext2 und ext3 laufen (Blöcke zu 1, 2 und 4 KB) und schaltet mitten im Schreiben aus;
+danach prüfen `tools/hpfsck.py` und `e2fsck` die Platte. `kernel7/fsread.py` vergleicht
+Verzeichnisbäume, die Linux angelegt hat (ext4, auch mit 64 Bit, ein offenes Journal, exFAT).
+86Box: 486DX/33 mit AHA-1542 und P3B-F mit BusLogic BT-958, je eine Platte mit 1 GB und drei
+Laufwerken; `\DOS` von FAT nach HPFS, weiter nach ext3 und zurück nach HPFS kopiert, alles
+zusammen unter einer Minute, Dateien bytegleich, alle drei Dateisysteme laut Prüfprogramm
+sauber. Dabei gefunden: die geteilte Interruptleitung (oben, „SCSI“). Nicht geprüft: echte
+Hardware, Platten von OS/2 selbst.
+Ganze Reihe `test.sh`, jetzt 161 Prüfungen: 149 gut im ersten Lauf, die übrigen 12 bei der
+Wiederholung. Neun davon erwarteten alte Texte (`MEM /C`, `SETUP` nennt jetzt das Dateisystem,
+Länge von `DIR`), drei liefen allein durch, unter Last nicht (CHKDSK, Task-Manager, HD Audio
+wie oben).
 Ganze Reihe `test.sh`: 138 von 138 gut.
 
 ## Nächste Schritte (Vorschlag)
 
 1. Weitere Programme der Oberfläche der 6.x. Drucker an
    USB (`USBPRINT`) und im Netz (Port 9100, LPR) nach der 6.9.
-2. Weitere Grafikkarten; Sektoren zu 4 KB.
-3. CFDISK, für Platten, die andere Systeme mit GPT angelegt haben.
+2. NTFS lesen, ext4 schreiben; CHKDSK und FORMAT für HPFS und ext.
+3. Weitere Grafikkarten (erst nach Rücksprache); Sektoren zu 4 KB.
+4. CFDISK, für Platten, die andere Systeme mit GPT angelegt haben.

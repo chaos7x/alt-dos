@@ -107,7 +107,7 @@ an([C, D, E], bis=r'D: FAT16[^\n]*PRIM(.|\n)*E: FAT16[^\n]*LOG1(.|\n)*F: FAT16[^
 
 # --- SETUP ---
 cmd('setup /?', r'SETUP\n[^>]*' + P)
-cmd('setup', r'1 .*Startplatte\n +2 .*leer\n +3 .*belegt, Laufwerke: D: E: F:\n[^?]*Ende\)\? ')
+cmd('setup', r'1 .*Startplatte\n +2 .*leer\n +3 .*belegt, Laufwerke: D: FAT, E: FAT, F: FAT\n[^?]*Ende\)\? ')
 v.keys('1', 'esc')                      # die Startplatte nimmt es nicht an
 v.wait(P, 'SETUP: Esc')
 cmd('setup', r'Ende\)\? ')

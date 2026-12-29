@@ -206,6 +206,13 @@ The “Disk” menu labels and formats drives.
 Formatting erases everything on the disk. Use the [[DISKMAN|Disk Manager]] to partition hard disks.
 @nur 7
 Formatting erases everything on the disk. “Partitionen” in the group “Verwaltung” partitions hard disks.
+
+== Other file systems
+HPFS (OS/2, AT-DOS 5 and 6) :: read and write
+ext2, ext3 (Linux) :: read and write
+ext4 (Linux), exFAT (large USB sticks) :: read only
+Such drives get a letter automatically. Formatting turns them into FAT drives.
+If an HPFS or ext2 drive was not shut down cleanly, for example after a power failure, it is read only until it has been checked with CHKDSK under AT-DOS 6 or under Linux.
 @alle
 
 @thema CONTROL Control Panel

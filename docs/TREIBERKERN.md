@@ -44,9 +44,6 @@ bleibt. Die Schnittstellen selbst beschreibt `docs/DDI.md`.
 | Intel AC'97 (auch Aufnahme) | `chip/ac97.h` | nur 7.x | QEMU |
 | Ensoniq ES1370 bis CT5880 (auch Aufnahme) | `chip/es137x.h` | nur 7.x | QEMU (ES1370), 86Box P3B-F (ES1371, CT5880) |
 | HD Audio (auch Aufnahme) | `chip/hda.h` | nur 7.x | QEMU (ICH6, ICH9) |
-| S3 ViRGE, DX/GX, VX, GX2, Trio3D/2X | `chip/s3v.h` | nur 7.x (wie Matrox); 6.x behält `S3VIRGE.SYS` | 28.12.2026: 86Box P3B-F (alle bis auf die GX), 486SP3C (ViRGE) |
-| S3 Trio32, Trio64, Trio64V+, Trio64V2 | `chip/s3t.h`, dazu `chip/s3v.h` | nur 7.x (wie Matrox); 6.x zeichnet dort ohne 2D-Einheit | 28.12.2026: 86Box P3B-F (alle), 486SP3C (Trio64) |
-| Cirrus Logic GD5430 bis GD5480 (PCI) | `chip/cl.h` | nur 7.x (wie Matrox); 6.x behält `CIRRUS.SYS` | 28.12.2026: 86Box P3B-F, 486SP3C (GD5434, GD5440), QEMU (GD5446) |
 | USB: UHCI, OHCI, EHCI | `chip/uhci.h`, `ohci.h`, `ehci.h`, `usb.h` | 6.9 (`usbhost.h`) | QEMU (alle drei), 86Box P3B-F (PIIX4, VIA VT83C572, OPTi 82C861; EHCI gibt es dort nicht), 28.12.2026 |
 | USB-Tastatur und -Maus, Sticks | `chip/hid.h`, `chip/bot.h` | 6.9 | wie oben, dazu `tests/chip/hidtest.c` bei jedem Bau |
 | Sound Blaster 1.0 bis AWE32, Thunder Board, AdLib | `chip/sb.h`, `opl.h`, `isadma.h` | 6.9 (`audlib.h`, `sb16.c`), 7.x | 86Box 386DX/40: SB 1.0, 1.5, 2.0, Pro, Pro 2, 16, AWE32, Thunder Board, AdLib, 29.12.2026 |

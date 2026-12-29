@@ -149,6 +149,16 @@ void hal_irq_attach(unsigned irq, struct irqh *h)
     hal_irq_restore(f);
 }
 
+int hal_irq_mask(unsigned irq, int on)
+{
+    uint32_t f = hal_irq_save();
+    uint16_t port = irq < 8 ? 0x21 : 0xA1;
+    uint8_t m = inb(port), bit = (uint8_t)(1U << (irq & 7));
+    outb(port, on ? m | bit : (uint8_t)(m & ~bit));
+    hal_irq_restore(f);
+    return (m & bit) != 0;
+}
+
 /* Neustart ueber den Tastaturcontroller, sonst ueber einen Dreifachfehler */
 void hal_reboot(void)
 {
