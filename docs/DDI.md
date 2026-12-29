@@ -78,7 +78,7 @@ Treiber darf mit jeder `-zp`-Einstellung gebaut werden.
 |---|---|---|---|
 | Massenspeicher | `drv_req` READ/WRITE/MEDIA/EJECT/FLUSH, `DRV_INFO` | einheitlich (IDE, AHCI, AHA154X, AIC7XXX, NCR8XX, NCR5380, VIOBLK, VIOSCSI, UHCI; seit 6.7 AIC6360, AM53C974, seit 6.8 BUSLOGIC, QLOGIC, AHA1740, WD33C93) | Version 1 festgeschrieben; `DRV_INFO` **umgesetzt 17.12.2026** |
 | Netz | `include/net.h` (DH_NETREG … DH_NETKICK) | einheitlich, mit `version`/`size` und `NF_*` (13 Kartentreiber, TCPIP.SYS) | nur Doku; bleibt Version 1 |
-| Grafik (2D) | Grafik-DDI, `FAPI_DEVIOCTL` an `DISPLAY$` | **umgesetzt 17.12.2026** (MGA, W32, CIRRUS; S3VIRGE seit 23.12.2026, MACH64 seit 24.12.2026) | siehe unten |
+| Grafik (2D) | Grafik-DDI, `FAPI_DEVIOCTL` an `DISPLAY$` | **umgesetzt 17.12.2026** (MGA, W32, CIRRUS; S3VIRGE seit 23.12.2026, MACH64 seit 24.12.2026, S3 seit 29.12.2026) | siehe unten |
 | Drucker | Druck-DDI 1.0, `include/pdi.h`, `*.PDR`-Module | **umgesetzt 17.12.2026** (PCL.PDR, PS.PDR) | siehe unten |
 | Ton, CD-Audio | `DH_AUDREG`/`aud_req` (`AR_*`), `DRV_CDAUDIO` | einheitlich (SB16; CD-Audio in allen CD-Treibern) | Ton-DDI 1.0 festgeschrieben, `DRV_INFO` (17.12.2026) |
 | Maus | `DH_MOUREG`/`DH_MOUEVENT`, mit Rad `DH_MOUEVENT2` (52) | einheitlich (MOUSE.SYS: PS/2, seriell, Bus; USBHID.SYS) | Maus-DDI 1.0 festgeschrieben (17.12.2026), 1.1 mit Mausrad (26.12.2026) |
@@ -332,8 +332,9 @@ die Karte gar nicht mehr; die Frist ist jetzt 1 s.
 | `CIRRUS.SYS` | `CL.GDR` | `chip/cl.h` | `drivers/cl2d.h` | B8000h, A0000h |
 | `MACH64.SYS` | `M64.GDR` | `chip/m64.h` | `drivers/m642d.h` | Registerseite 4 KB |
 | `W32.SYS` | `W32.GDR` | `chip/w32.h` | `drivers/w322d.h` | BF000h, B8000h |
+| `S3.SYS` | `S3.GDR` | `chip/s3t.h` | `drivers/s32d.h` | Register 64 KB hinter 16 MB (868, 968, Trio64V+/V2) |
 
-- **Gemeinsam für alle vier**: `drivers/gfx2d.h` prüft die Aufträge, wartet und
+- **Gemeinsam für alle**: `drivers/gfx2d.h` prüft die Aufträge, wartet und
   zerlegt `DDI_LIST`; `gdr/gdrmain.h` ist der Rumpf der Module. Eine neue
   Karte liefert nur ihren Kern und die zehn Funktionen, die oben in
   `gfx2d.h` stehen, und eine Hülle in Ring 0. (Matrox hat dafür das ältere
@@ -348,10 +349,14 @@ die Karte gar nicht mehr; die Frist ist jetzt 1 s.
   nicht, dort zeichnet weiter der Treiber.
 - **Tseng**: ebenso bei B8000h (CRTC 36h Bit 3); bisher schaltete jeder Auftrag
   das Fenster ein und aus, jetzt bleibt es an, solange die Oberfläche vorn ist.
+- **Ältere S3** (`S3.SYS`, später am 29.12.2026): Karten, deren Register nur
+  Ports sind (801 bis Vision864, 964, Trio32, Trio64), zeichnen weiter im
+  Treiber. Er meldet dem Kernel außerdem den linearen Bildspeicher, den das
+  BIOS verschweigt (`DH_GFXLIN`), `docs/TREIBER.md`.
 - **Buszugriffe**: bei S3 und ATI schaltet der Treiber sie wie bei Matrox ab;
   Cirrus und Tseng haben keine.
-- Auf den Setup-Disketten liegen die vier Module auf Diskette 1 (`SYSFILES`),
-  die Treiber dazu auf 5.
+- Auf den Setup-Disketten liegen die Module auf Diskette 1 (`SYSFILES`),
+  die Treiber dazu auf 5; `S3.GDR` und `S3.SYS` auf 8.
 
 Rechenzeit je Vorgang in µs, bis 6.8 und 6.9 in Ring 3 (86Box P3B-F,
 Pentium II 233, 800×600, 16 Bit, Median aus drei Läufen):
@@ -451,6 +456,7 @@ das Bild von der Karte, rechnete und schrieb es zurück. Meldet der Treiber
 | Matrox | `BOP` in DWGCTL, Quelle als Zahl der Karte (`MG_MIX`) |
 | S3 ViRGE bis Trio3D/2X | Rasteroperation in CMD_SET; Text mit Hintergrund in True Color in zwei Durchgängen |
 | Cirrus GD54xx | GR32 (`cl_rops`) |
+| ältere S3 (801 bis Trio64V2) | Vorder- und Hintergrund-Mix (`s3a_rop`) |
 | ATI Mach64 | `DP_MIX` (`m64_mixes`) |
 | Tseng ET4000/W32 | FGROP/BGROP der MMU |
 

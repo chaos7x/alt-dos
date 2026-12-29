@@ -600,6 +600,28 @@ Nummern 38, 37 und 41 · ab 6.6 · Auftrag
   sehen sie als Modus `GFX_XMODE` + i. Der Kernel schaltet den Grundmodus
   ein, der Treiber stellt bei `DRV_GFX` um.
 
+### DH_GFXLIN
+
+Nummer 56 · ab 6.9 (`DRV_VERSION` 010Bh), **vorläufig** · nicht auf 5.x ·
+Anmeldung und Auftrag
+
+Nur für Grafiktreiber: Die Karte kann linearen Bildspeicher,
+ihr BIOS (VBE 1.2) kennt aber nur das Fenster bei A0000h.
+
+- `devhlp(DH_GFXLIN, adresse_oben, kb, adresse_unten)` bei `DRV_INIT`: Der
+  Kernel meldet Programmen die Modi des BIOS danach als linear, soweit das Bild
+  in `kb` passt. Ergebnis 0.
+- `DRV_GFX` mit `unit` = 1 und Bit 14 in `lba`: Der Modus steht, der Treiber
+  schaltet jetzt den linearen Bildspeicher ein – der Kernel greift gleich
+  danach darauf zu.
+- `DRV_GFX` mit `unit` = 0 und `lba` = 3: Als Nächstes ruft der Kernel das
+  BIOS. Der Treiber schaltet zurück auf das Fenster. `unit` = 0 mit `lba` = 0
+  reicht dafür nicht, der Kernel sichert dann noch das Bild.
+- `devhlp(DH_GFXLIN, 0, 0, 0)` meldet ab. Ergebnis 1: geht nicht, eine Sitzung
+  steht in einem VESA-Modus; `DRV_DEINIT` dann mit `DRV_ERR_NOTREADY` ablehnen.
+
+Vorbild: `drivers/s3.c`.
+
 ### DH_GFXMAP
 
 Nummer 55 · ab 6.9 (`DRV_VERSION` 010Ah), **vorläufig** · nicht auf 5.x ·

@@ -1115,6 +1115,12 @@ Weiterarbeit der 286-Linie (freigegeben: `5.0` bis `5.8`, neueste: `v5.8`).
   Hardware, in 256 Farben, High und True Color; die Karte arbeitet neben
   der CPU (`DDI_SYNC`) und zeichnet auch Text und Bitmaps. SETUP erkennt sie über die PCI-Kennung.
   Einzelheiten in `docs/TREIBER.md`
+- Ältere S3: 801/805, 928, Vision864 bis 968, Trio32, Trio64, Trio64V+,
+  Trio64V2 (6.9, ISA, VLB und PCI): `DEVICE=S3.SYS` gibt der GUI die
+  2D-Einheit der Karte (Flächen, Kopieren, Text, Bitmaps, schräge Linien),
+  den Mauszeiger in Hardware (nicht 964/968) und am PCI-Bus den linearen
+  Bildspeicher, den das BIOS dieser Karten nicht anbietet. SETUP erkennt
+  sie. Einzelheiten in `docs/TREIBER.md`
 - ATI Mach64 GX bis 3D Rage XL (6.7, PCI und AGP): `DEVICE=MACH64.SYS`
   gibt der GUI die 2D-Einheit der Karte (Flächen, Kopieren, Text und
   Bitmaps, neben der CPU) und den Mauszeiger in Hardware, in 256 Farben
@@ -3149,11 +3155,11 @@ etwas weniger ein. Bei Platten ohne LBA und ohne gültige aktuelle Geometrie
 Benötigt NASM, mtools und Open Watcom 2.0 (`WATCOM` gesetzt, `wcc`/`wlink`
 im PATH):
 
-    ./build.sh      # -> build/atdos-fd.img, build/atdos-fd2.img … atdos-fd7.img (je 1,44 MB),
+    ./build.sh      # -> build/atdos-fd.img, build/atdos-fd2.img … atdos-fd8.img (je 1,44 MB),
                     #    build/atdos-cd.iso, build/atdos-hd.img und build/atdos-hd600.vhd
 
 Verteilt wird AT-DOS wie MS-DOS 6 auf **Setup-Disketten** – inzwischen
-sieben – oder als Setup-CD (unten). Aufteilung (Stand 26.12.2026,
+acht – oder als Setup-CD (unten). Aufteilung (Stand 29.12.2026,
 maßgeblich sind die Listen in build.sh):
 
 | Diskette | Inhalt |
@@ -3165,6 +3171,7 @@ maßgeblich sind die Listen in build.sh):
 | 5 `atdos-fd5.img` | TCPIP und Netzprogramme, USB, exFAT, W32/CIRRUS/S3VIRGE/MACH64, EMU387, PCMCIA, ECC, VNE2000, NetBIOS, OS/2-DLLs, GW-BASIC, NOTEPAD (seit 22.12.2026), übrige GUI-Programme samt Multimedia und Zubehör |
 | 6 `atdos-fd6.img` | seit 23.12.2026 (Platz für die englischen Texte): PROGMAN, BACKUP/RESTORE, Domänenanmeldung (DOMJOIN, LOGON, GPUPDATE, KINIT), CURL, DIG, COREFONT, Systemklänge, seit 6.9 SNTP und UPTIME (WHOIS und NC auf Diskette 1); seit 6.8 WIN16.DLL |
 | 7 `atdos-fd7.img` | seit 26.12.2026 (6.8, die anderen waren voll): Zubehör der Oberfläche – WRITE, RECORDER, CALENDAR, TERMINAL, CHARMAP, SOL, CLIPBRD, PACKAGER, CTLMIDI, CTLAWE, die Hilfe ATDOSDE.HLP/ATDOSEN.HLP; dazu DISKMAN und DEVMGR |
+| 8 `atdos-fd8.img` | seit 29.12.2026 (6.9, die anderen waren voll): `S3.SYS` und `S3.GDR` für die älteren S3-Karten, WATCH; fast leer, Neues hierher |
 
 Alle tragen im Stamm `SETUP.ID` (Nummer, belegte KB je Diskette –
 so viele Zahlen, wie es Disketten gibt; SETUP fragt sie der Reihe nach ab;
@@ -3226,7 +3233,7 @@ z. B. `V6.8 63`). Startet man von Diskette 1, ruft `AUTOEXEC.CMD`
 
 **Setup-CD** (seit 21.12.2026, Wunsch des Nutzers: „wie NT/2000“):
 `build/atdos-cd.iso` enthält im Stamm Diskette 1 und in `\DISK2` bis
-`\DISK7` die übrigen Disketten (je mit `SETUP.ID`); SETUP erkennt das an
+`\DISK8` die übrigen Disketten (je mit `SETUP.ID`); SETUP erkennt das an
 `\DISK2\SETUP.ID` und kopiert alles ohne Diskettenwechsel. Die CD
 startet per El Torito **ohne Diskettenabbild** wie Windows NT: der
 Startblock `boot/cdboot.asm` (2 KB, 286-Code) liest ISO 9660 per INT 13h/42h

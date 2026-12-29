@@ -1827,7 +1827,8 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   `main`): 2D-Einheit und Mauszeiger der Trio3D/2X (5333:8A13) sowie der
   ViRGE (5631), ViRGE/VX (883D), DX (8A01) und GX2 (8A10), die dieselbe
   Einheit haben. Die Trio3D ohne „/2X“ (8904) ist bewusst nicht
-  eingetragen, die älteren S3 (801 bis Trio64) haben eine andere Einheit.
+  eingetragen, die älteren S3 (801 bis Trio64) haben eine andere Einheit
+  und mit `S3.SYS` (unten) einen eigenen Treiber.
   Register nach dem X.Org-Treiber xf86-video-s3virge (MIT) und der
   Nachbildung in 86Box (`vid_s3_virge.c`, nur gelesen), eigene Umsetzung:
   - Den Modus stellt das VESA-BIOS ein. Register im neuen MMIO 16 MB
@@ -1895,6 +1896,63 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
     unter 10 %. Windows 3.1 ohne Schattenbild rollt in 640×480×256 in
     0,5 ms.
 
+- S3 `S3.SYS` (6.9, 29.12.2026, Wunsch des Nutzers): 2D-Einheit und
+  Mauszeiger der älteren S3: 86C801/805, 928, Vision864/866/868, 964/968,
+  Trio32, Trio64, Trio64V+ und Trio64V2, als ISA-, VLB- oder PCI-Karte.
+  Kern `drivers/chip/s3t.h` (derselbe wie in der 7.x), Schicht
+  `drivers/s32d.h`, Ring-3-Modul `S3.GDR`. Register nach X.Org
+  (xf86-video-s3, MIT) und 86Box (`vid_s3.c`, nur gelesen):
+  - Den Modus stellt weiter das VESA-BIOS ein. Erkannt wird die Karte an
+    der PCI-Kennung, sonst an „S3 “ im Karten-BIOS, der Chip dann an
+    CR30h und CR2Dh–2Fh. Die 911 und 924 sind nicht dabei.
+  - **Register im Speicher** haben nur 868, 968, Trio64V+ und Trio64V2:
+    dort zeichnet das Modul in Ring 3, und Bilddaten gehen in Blöcken von
+    Doppelworten hinaus. Die übrigen kennen nur Ports (42E8h bis E2E8h),
+    dort zeichnet der Treiber in Ring 0.
+  - **Linearer Bildspeicher** auch ohne VBE 2.0: die BIOS dieser Karten
+    kennen (bis auf die Trio64V2) nur das Fenster von 64 KB. Der Treiber
+    schaltet den linearen Bildspeicher selbst ein (CR58h–5Ah) und meldet
+    ihn dem Kernel mit `DH_GFXLIN` (56, `docs/TREIBER-HANDBUCH.md`), die
+    Oberfläche spart damit den Bankwechsel. Nur PCI; am ISA-Bus und am VLB
+    bleibt das Fenster. Beim Wechsel zu Text oder DOS-Box schaltet er ihn
+    wieder ab, sonst antwortet A0000h nicht.
+  - **Mauszeiger** im Chip bei 864/868 und Trio, bei 801 bis 928 nur mit
+    256 Farben. Die 964 und 968 haben ihn im Wandlerbaustein (RAMDAC),
+    davon gibt es zu viele verschiedene: dort zeichnet ihn die GUI.
+  - `DEVLOAD /U` lehnt er ab, solange die Oberfläche den linearen
+    Bildspeicher benutzt.
+  - Ports xxE8h: ein COM4 auf 2E8h stört sie (steht in der CONFIG.SYS).
+  - Ohne den Treiber wechselt der Kernel das Fenster dieser Karten jetzt
+    ebenfalls selbst (`kernel/vgagfx.c`, CR35h/CR51h bzw. CR6Ah).
+  - Verknüpfungen (`DDIC_ROP`): die 16 Mix-Funktionen der Karte decken alle
+    ab (`s3a_rop`), auch bei Text und Bitmaps in einem Durchgang.
+  - S3.SYS und S3.GDR liegen auf Diskette 8; SETUP trägt den Treiber bei
+    erkannter Karte ein.
+  - Geprüft in 86Box, Bildvergleich gegen denselben Bau ohne Treiber
+    (Füllen, Rollen, Text, Linien, Verknüpfungen, Symbole, `SAVEBITS`):
+    P3B-F mit 928, Vision864/868/964/968, Trio32, Trio64, 64V+ und 64V2 in
+    8/16 Bit 800×600 und 32 Bit 640×480 (928 ohne 32 Bit, das kennt ihr
+    BIOS nicht), 805, Vision864 und Trio64 am VLB (486DX2), 801 und 928
+    am ISA-Bus (386DX/40, 4 MB), 8 Bit: kein Punkt anders (Verknüpfungen
+    am VLB nur 805, am ISA-Bus nur 801). Einzige Ausnahme ist der gewollte Unterschied bei 32 Bit, dass
+    die Karte auch den Hintergrund großer Fenster aufhebt. Vision868
+    außerdem Video, Sitzungswechsel mitten im Zeichnen, `DEVLOAD /U` und
+    Mauszeiger. Setup-CD mit acht Disketten in QEMU, `SETUP /HW` erkennt
+    die Vision868 in 86Box. Echte Karten nicht geprüft.
+  - Rechenzeit der CPU in µs, P3B-F, 16 Bit 800×600, ohne Treiber/Ring 0/
+    Ring 3 (die Wartezeit der Karte ist in 86Box nicht vergleichbar):
+
+    | | Vision868 | Trio64 |
+    |---|---|---|
+    | Fläche 100×20 | 41 / 13 / 13 | 41 / 12 / – |
+    | Rollen und eine Zeile | 8.122 / 3.156 / 4.545 | 8.122 / 3.061 / – |
+    | Textzeile | 1.768 / 783 / 943 | 1.767 / 766 / – |
+    | Fenster neu zeichnen | 56.654 / 21.343 / 26.209 | 56.656 / 22.852 / – |
+    | schräge Linie | 1.150 / 16 / 17 | 1.150 / 16 / – |
+    | Bild 300×200 | 923 / 5.465 / 5.461 | 923 / 4.524 / – |
+
+    „Bild“ zählt ohne Treiber nur das Schattenbild im RAM, der Weg zur
+    Karte fehlt darin; die anderen Karten liegen ebenso bei 4.524.
 - x87-Emulator `EMU387.SYS` (6.6, 16.12.2026, Freigabe des Nutzers):
   für Rechner ohne 387 (386SX/DX), kein Gerät, sondern ein Dienst des
   Kernels über `DH_FPUEMU` (42, `struct emu_req`/`emu_regs` in

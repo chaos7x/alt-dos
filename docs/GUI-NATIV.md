@@ -2269,8 +2269,9 @@ Entscheidung des Nutzers: Ist ein Kartentreiber da, der es kann
 in allen Farbtiefen das Bild auf der Karte maßgeblich, nicht mehr das
 Schattenbild. Karten ohne solchen Treiber arbeiten unverändert.
 `SET GUIKARTE=0` vor dem Start der GUI schaltet auf den alten Weg.
-Seit 6.9 zeichnet bei allen fünf ein Modul (`MGA.GDR`, `W32.GDR`, `S3V.GDR`,
-`CL.GDR`, `M64.GDR`) im Programm der Oberfläche, `SET GUIRING3=0` nimmt den Treiber in Ring 0 (`gui/gdr.c`, `docs/DDI.md` „Zweiteilige
+Dazu seit 6.9 `S3.SYS` für die älteren S3 (`docs/TREIBER.md`).
+Seit 6.9 zeichnet bei allen ein Modul (`MGA.GDR`, `W32.GDR`, `S3V.GDR`,
+`CL.GDR`, `M64.GDR`, `S3.GDR`) im Programm der Oberfläche, `SET GUIRING3=0` nimmt den Treiber in Ring 0 (`gui/gdr.c`, `docs/DDI.md` „Zweiteilige
 Grafiktreiber“).
 
 - **Karte**: Flächen, XOR, Text (GDI, TrueType, eigene

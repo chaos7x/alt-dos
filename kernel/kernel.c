@@ -6543,6 +6543,8 @@ unsigned devhlp_dispatch(unsigned fn, unsigned dsel, unsigned bx, unsigned cx)
         return bx || gfx_isfg(task[current].session) ? task[current].session + 1 : 0;
     case DH_GFXMAP:                     /* 6.9: Register fuer Ring 3      */
         return gfx_map(bx, cx);
+    case DH_GFXLIN:                     /* 6.9: linearer Bildspeicher     */
+        return vesa_linreg(devhlp_dx, cx, bx);
     case DH_GFXREG:                     /* 6.6: Grafiktreiber (apm.c)     */
         gfx_drv = bx ? (signed char)drv_of(dsel) : -1;
         return 0;

@@ -734,7 +734,7 @@ if command -v gcc >/dev/null; then
 fi
 rm -f $B/chip.c $B/chip.o $B/hidtest
 nasm -f obj -DCPU386 drivers/dcrt0.asm -o $B/dcrt0.o
-for t in aha154x ahci aic7xxx aic6360 aha1740 am53c974 buslogic qlogic wd33c93 ide mouse ncr5380 ncr8xx rtl8139 pcnet e1000 e100 tulip rhine epic dp83815 wss pas16 ess gus sb16 vcom vsb vems vega vmouse vne2000 vnetbios vioblk vioscsi vioser viorng vioball vionet usbd ehci uhci ohci usbstor usbhid usbser usbprint mga w32 cirrus s3virge mach64 emu387 pcmcia ecc; do
+for t in aha154x ahci aic7xxx aic6360 aha1740 am53c974 buslogic qlogic wd33c93 ide mouse ncr5380 ncr8xx rtl8139 pcnet e1000 e100 tulip rhine epic dp83815 wss pas16 ess gus sb16 vcom vsb vems vega vmouse vne2000 vnetbios vioblk vioscsi vioser viorng vioball vionet usbd ehci uhci ohci usbstor usbhid usbser usbprint mga w32 cirrus s3virge s3 mach64 emu387 pcmcia ecc; do
     wcc $KCFLAGS -zu -fo=$B/drv_$t.o drivers/$t.c
     python3 tools/initcheck.py -q --near-ok --roots init_ --seg ITEXT $B/drv_$t.o || exit 1
     wlink $LINK name $B/drv_$t.bin option map=$B/drv_$t.map \
@@ -879,7 +879,7 @@ for f in pcl ps dotmatrx; do
 done
 # Grafikmodule (Ring-3-Teil der Grafiktreiber, include/gdr.h, 6.9): gebaut
 # wie die Druckmodule, aber 386-Code - die Karten dazu brauchen einen 386
-for f in mga s3v cl m64 w32; do
+for f in mga s3v s3 cl m64 w32; do
     wcc -q -mc -zc -zu -zdp -3 -DCPU386 -s -zl -zls -zp1 -d0 -ox -wx -we -wcd=202 -fo=$B/gdr_$f.o gdr/$f.c
     wlink option quiet format os2 dll name $B/$f.gdr option stub=$B/nestub.exe option nodefaultlibs \
           option map=$B/gdr_$f.map file $B/gdr_$f.o
@@ -1357,12 +1357,12 @@ DOSFILES="$B/CONFIG.TXT CONFIG.TXT  $B/CONFIGEN.TXT CONFIGEN.TXT  LINUX.MAC LINU
        $B/task_format.exe FORMAT.EXE  $B/task_sys.exe SYS.EXE  $B/task_convert.exe CONVERT.EXE
        $B/task_edit.exe EDIT.EXE  $B/task_mode.exe MODE.EXE  $B/task_fdisk.exe FDISK.EXE  $B/task_cfdisk.exe CFDISK.EXE
        $B/task_diskcopy.exe DISKCOPY.EXE  $B/task_subst.exe SUBST.EXE  $B/task_join.exe JOIN.EXE  $B/task_diskcomp.exe DISKCOMP.EXE  $B/task_eject.exe EJECT.EXE  $B/task_devload.exe DEVLOAD.EXE  $B/task_setup.exe SETUP.EXE
-       $B/task_watch.exe WATCH.EXE  $B/task_whois.exe WHOIS.EXE $B/task_nc.exe NC.EXE  $B/task_undel.exe UNDELETE.EXE  $B/task_scandisk.exe SCANDISK.EXE
+       $B/task_whois.exe WHOIS.EXE $B/task_nc.exe NC.EXE  $B/task_undel.exe UNDELETE.EXE  $B/task_scandisk.exe SCANDISK.EXE
   $B/task_print.exe PRINT.EXE  $B/task_at.exe AT.EXE  $B/task_defrag.exe DEFRAG.EXE $B/task_vesa.exe VESA.EXE  $B/task_taskman.exe TASKMAN.EXE  $B/task_firewall.exe FIREWALL.EXE  $B/task_hostname.exe HOSTNAME.EXE
        apps/dosbox.cmd DOSBOX.CMD"
 # \DOS\SYSTEM: was das System nachlaedt (Treiber, IFS, Pruefprogramme, Belegungen)
 # *.GDR (Ring-3-Teil der Grafiktreiber, 6.9) hier, die Treiber dazu sind auf
-# Diskette 5; MGA.GDR auf 4
+# Diskette 5; MGA.GDR auf 4, S3.GDR mit S3.SYS auf 8
 SYSFILES="$B/s3v.gdr S3V.GDR  $B/cl.gdr CL.GDR  $B/m64.gdr M64.GDR  $B/w32.gdr W32.GDR  $B/task_newhw.exe NEWHW.EXE  $B/HW.LST HW.LST  $B/CONFIGEN.SYS CONFIGEN.SYS  $B/drv_aha154x.sys AHA154X.SYS  $B/drv_ide.sys IDE.SYS  $B/drv_mouse.sys MOUSE.SYS  $B/drv_ncr5380.sys NCR5380.SYS  $B/drv_ncr8xx.sys NCR8XX.SYS  $B/drv_aic7xxx.sys AIC7XXX.SYS  $B/drv_aic6360.sys AIC6360.SYS  $B/drv_am53c974.sys AM53C974.SYS  $B/drv_buslogic.sys BUSLOGIC.SYS  $B/drv_qlogic.sys QLOGIC.SYS  $B/drv_aha1740.sys AHA1740.SYS  $B/drv_ahci.sys AHCI.SYS  $B/drv_sb16.sys SB16.SYS  $B/drv_ess.sys ESS.SYS  $B/drv_gus.sys GUS.SYS  $B/drv_rtl8139.sys RTL8139.SYS  $B/drv_pcnet.sys PCNET.SYS  $B/drv_e1000.sys E1000.SYS  $B/net_ne2000.sys NE2000.SYS  $B/drv_vcom.sys VCOM.SYS  $B/drv_vsb.sys VSB.SYS  $B/drv_vems.sys VEMS.SYS  $B/drv_vega.sys VEGA.SYS  $B/drv_vcga.sys VCGA.SYS  $B/drv_vmouse.sys VMOUSE.SYS  $B/drv_vioblk.sys VIOBLK.SYS  $B/drv_vioscsi.sys VIOSCSI.SYS  $B/drv_vionet.sys VIONET.SYS  FIREWALL.INI FIREWALL.INI  HOSTS HOSTS
        $B/ifs_iso9660.ifs ISO9660.IFS  $B/task_ufat.exe UFAT.EXE  $B/task_ufat32.exe UFAT32.EXE
        $B/ifs_hpfs.ifs HPFS.IFS  $B/task_uhpfs.exe UHPFS.EXE  $B/hpfsboot.bin HPFSBOOT.BIN  $B/task_uext.exe UEXT.EXE  $B/extboot.bin EXTBOOT.BIN  $B/ifs_ext.ifs EXT.IFS
@@ -1473,6 +1473,9 @@ HDDOS7="$B/task_route.exe ROUTE.EXE  $B/task_arp.exe ARP.EXE  $B/task_msd.exe MS
        $B/task_diskman.exe DISKMAN.EXE  $B/task_devmgr.exe DEVMGR.EXE  $B/task_lsof.exe LSOF.EXE
        $B/task_sshd.exe SSHD.EXE  $B/task_sshsrv.exe SSHSRV.EXE  $B/task_sshuser.exe SSHUSER.EXE  $B/task_sshdom.exe SSHDOM.EXE
        $B/atdosde.hlp ATDOSDE.HLP  $B/atdosen.hlp ATDOSEN.HLP"
+# Diskette 8 (29.12.2026, 6.9): 1 bis 7 waren voll. Neues zuerst hierher
+HDSYS8="$B/drv_s3.sys S3.SYS  $B/s3.gdr S3.GDR"
+HDDOS8="$B/task_watch.exe WATCH.EXE"
 # Win16-Oberflaeche (GUI.EXE, HELLOW.EXE, COREFONT.EXE) auf Platte und
 # Disketten; die CI baut den Zweig 6.4 mit WITH_GUI=0 (Freigabe ohne GUI,
 # Entscheidung des Nutzers 26.11.2026). Gebaut wird sie trotzdem.
@@ -1582,17 +1585,23 @@ mformat -i $IMG7 -C -f 1440 -v 'AT-DOS 7' ::
 mmd -i $IMG7 ::DOS ::DOS/SYSTEM
 TARGET="-i $IMG7" TO="::" copy_list "$HDDOS7" "DOS/"
 TARGET="-i $IMG7" TO="::" copy_list "$HDSYS7" "DOS/SYSTEM/"
+IMG8=$B/atdos-fd8.img
+rm -f $IMG8
+mformat -i $IMG8 -C -f 1440 -v 'AT-DOS 8' ::
+mmd -i $IMG8 ::DOS ::DOS/SYSTEM
+TARGET="-i $IMG8" TO="::" copy_list "$HDDOS8" "DOS/"
+TARGET="-i $IMG8" TO="::" copy_list "$HDSYS8" "DOS/SYSTEM/"
 # SETUP.ID: Nummer, belegte KB aller Disketten (Fortschritt, Platz; SETUP
 # fordert so viele Disketten an, wie Groessen dastehen)
 used_kb() { mdu -s -i "$1" :: | awk '{print int($2 / 2)}'; }
 KB1=$(used_kb $IMG); KB2=$(used_kb $IMG2); KB3=$(used_kb $IMG3); KB4=$(used_kb $IMG4)
-KB5=$(used_kb $IMG5); KB6=$(used_kb $IMG6); KB7=$(used_kb $IMG7)
+KB5=$(used_kb $IMG5); KB6=$(used_kb $IMG6); KB7=$(used_kb $IMG7); KB8=$(used_kb $IMG8)
 # zweite Zeile (6.8): Version und Zahl der Dateien samt SETUP.ID - SETUP lehnt
 # Disketten anderer Versionen ab und merkt, wenn ein Verzeichnis nicht ganz
 # lesbar war
-for n in 1 2 3 4 5 6 7; do
+for n in 1 2 3 4 5 6 7 8; do
     [ $n = 1 ] && I=$IMG || I=$B/atdos-fd$n.img
-    printf 'ATDOS %s %s %s %s %s %s %s %s\r\nV%s %s\r\n' $n $KB1 $KB2 $KB3 $KB4 $KB5 $KB6 $KB7 \
+    printf 'ATDOS %s %s %s %s %s %s %s %s %s\r\nV%s %s\r\n' $n $KB1 $KB2 $KB3 $KB4 $KB5 $KB6 $KB7 $KB8 \
         "$(head -1 VERSION | tr -d ' \r')" $(($(mdir -/ -a -b -i $I :: | grep -vc '/$') + 1)) > $B/setup$n.id
 done
 mcopy -i $IMG $B/setup1.id ::SETUP.ID
@@ -1602,6 +1611,7 @@ mcopy -i $IMG4 $B/setup4.id ::SETUP.ID
 mcopy -i $IMG5 $B/setup5.id ::SETUP.ID
 mcopy -i $IMG6 $B/setup6.id ::SETUP.ID
 mcopy -i $IMG7 $B/setup7.id ::SETUP.ID
+mcopy -i $IMG8 $B/setup8.id ::SETUP.ID
 mdir -a -i $IMG :: | sed 's/^/  /'
 mdir -i $IMG ::DOS | sed 's/^/  /'
 echo "Setup-Diskette 2 (atdos-fd2.img)"
@@ -1616,8 +1626,10 @@ echo "Setup-Diskette 6 (atdos-fd6.img)"
 mdir -i $IMG6 :: | tail -2 | sed 's/^/  /'
 echo "Setup-Diskette 7 (atdos-fd7.img)"
 mdir -i $IMG7 :: | tail -2 | sed 's/^/  /'
+echo "Setup-Diskette 8 (atdos-fd8.img)"
+mdir -i $IMG8 :: | tail -2 | sed 's/^/  /'
 
-# Setup-CD (6.6, wie NT/2000): Stamm = Diskette 1, \DISK2..\DISK7 die
+# Setup-CD (6.6, wie NT/2000): Stamm = Diskette 1, \DISK2..\DISK8 die
 # weiteren Disketten; startet per El Torito ohne Emulation (cdboot.asm,
 # Micro-FSD fuer ISO 9660), Kernel liest sie danach mit IDE.SYS und
 # ISO9660.IFS; SETUP kopiert alles ohne Diskettenwechsel
@@ -1625,7 +1637,7 @@ echo "Setup-CD (atdos-cd.iso)"
 rm -rf $B/cdtree && mkdir -p $B/cdtree
 mcopy -s -n -m -Q -i $IMG ::* $B/cdtree/
 n=2
-for im in $IMG2 $IMG3 $IMG4 $IMG5 $IMG6 $IMG7; do
+for im in $IMG2 $IMG3 $IMG4 $IMG5 $IMG6 $IMG7 $IMG8; do
     mkdir -p $B/cdtree/DISK$n
     mcopy -s -n -m -Q -i $im ::* $B/cdtree/DISK$n/
     n=$((n + 1))
@@ -1671,11 +1683,13 @@ TARGET="" TO="c:" copy_list "$HDDOS4" "DOS/"
 TARGET="" TO="c:" copy_list "$HDDOS5" "DOS/"
 TARGET="" TO="c:" copy_list "$HDDOS6" "DOS/"
 TARGET="" TO="c:" copy_list "$HDDOS7" "DOS/"
+TARGET="" TO="c:" copy_list "$HDDOS8" "DOS/"
 TARGET="" TO="c:" copy_list "$HDSYS3" "DOS/SYSTEM/"
 TARGET="" TO="c:" copy_list "$HDSYS4" "DOS/SYSTEM/"
 TARGET="" TO="c:" copy_list "$HDSYS5" "DOS/SYSTEM/"
 TARGET="" TO="c:" copy_list "$HDSYS6" "DOS/SYSTEM/"
 TARGET="" TO="c:" copy_list "$HDSYS7" "DOS/SYSTEM/"
+TARGET="" TO="c:" copy_list "$HDSYS8" "DOS/SYSTEM/"
 TARGET="" TO="c:" copy_list "$HDGUI3" "DOS/"
 TARGET="" TO="c:" copy_list "$B/avitest.avi AVITEST.AVI  $B/cvtest.avi CVTEST.AVI  $B/vfwtest.exe VFWTEST.EXE  $B/vfwdrv.dll VFWDRV.DLL" "DEMO/"   # nur Platte (133 KB)
 TARGET="" TO="c:" copy_list "$B/os2test.exe OS2TEST.EXE  $B/clibtest.exe CLIBTEST.EXE  $B/os2thr.exe OS2THR.EXE  $B/os2neu.exe OS2NEU.EXE" "DEMO/"   # nur Platte (Diskette 2 voll)
