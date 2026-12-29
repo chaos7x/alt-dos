@@ -685,7 +685,8 @@ Weiterarbeit der 286-Linie (freigegeben: `5.0` bis `5.8`, neueste: `v5.8`).
   Codepage der Sitzung, 8.3-Ersatznamen für ältere Programme und die
   DOS-Box, Kopien auf FAT/HPFS behalten den Unicode-Namen. CHKDSK prüft
   ext2/ext3 über `UEXT.EXE` (Inodes, Blocklisten, Verzeichnisse und
-  htree, Erreichbarkeit, Verweiszähler, Bitmaps; `/F` repariert,
+  htree, Erreichbarkeit, Verweiszähler, Bitmaps, seit 6.9 auch das
+  Journal selbst, Löschzeiten und einzelne Inode-Felder; `/F` repariert,
   spielt ein offenes Journal nach, AUTOCHECK für unsauberes ext2) und
   exFAT über `UEXFAT.EXE` (Bootbereich, Eintragssätze, Ketten, Bitmap;
   `/F` repariert, nur mit `EXFAT_RW`). `FORMAT X: /FS:EXT2` bzw.
