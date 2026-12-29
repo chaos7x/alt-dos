@@ -37,9 +37,6 @@ msgstr "printer"
 msgid "  USB: zu viele Geräte\n"
 msgstr "  USB: too many units\n"
 
-msgid "  USB: Full/Low-Speed hinter USB-2.0-Hub (Split) nicht unterstützt, "
-msgstr "  USB: full/low speed behind a USB 2.0 hub (split) not supported, "
-
 msgid "Klasse "
 msgstr "class "
 

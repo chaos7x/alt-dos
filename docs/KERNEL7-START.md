@@ -99,9 +99,9 @@ Befehlszeile. Neues nur hinten.
 | `drivers/scsihost.c` | gemeinsamer Teil aller SCSI-Controller: Geräte suchen, Platten und CDs anmelden, Befehle, Sense |
 | `drivers/x54x.c`, `ncr8xx.c`, `aic7xxx.c` | Hüllen um die Kartenkerne für BusLogic und AHA-154x, NCR 53C8xx, AIC-7xxx |
 | `drivers/usb.c`, `usb.h` | USB-Kern: Aufträge, Geräte anmelden, Hubs, Ein- und Abstecken |
-| `drivers/uhci.c`, `ohci.c`, `ehci.c`, `xhci.c` | USB-Controller, je einer frei, wenn es ihn nicht gibt |
+| `drivers/uhci.c`, `ohci.c`, `ehci.c`, `xhci.c` | USB-Controller, je einer frei, wenn es ihn nicht gibt; die ersten drei sind Hüllen um die Kartenkerne (gemeinsam mit der 6.9), ihr gemeinsamer Teil `usbhost.h` |
 | `drivers/usbkbd.c`, `usbstor.c` | USB-Tastaturen; Sticks, Platten, CD-Laufwerke und Kartenleser |
-| `drivers/usbmouse.c`, `hidrep.c` | USB-Mäuse und Zeigegeräte; die Beschreibung ihrer Berichte lesen (`hidtest.c` prüft es auf dem Baurechner) |
+| `drivers/usbmouse.c` | USB-Mäuse und Zeigegeräte (Berichte: `../drivers/chip/hid.h`, `../tests/chip/hidtest.c` prüft es auf dem Baurechner) |
 | `display.c`, `port.c`, `display/` | Grafikkarte, Dienste, Anzeigedienst (siehe „Grafik, Fenster und Maus“) |
 | `pipe.c` | Pipes |
 | `net/` | Netz: Karten, ARP, IPv4, ICMP (`net.c`), Sockets und UDP (`sock.c`), TCP (`tcp.c`), Schnittstellen in `net.h` |
@@ -2165,7 +2165,7 @@ Laufwerk quer über die Grenze von 128 GB (IDE, 300 GB) bzw. hinter 2 TB (GPT,
 Prüfungen der anderen Platten: Schreiben, defekte Sektoren, FORMAT und SYS mit Start
 von der neuen Platte, CMD unter UEFI. Mit einem Kernel, der jeden sechzigsten Auftrag
 nicht abschickt, kam die Karte jedes Mal wieder, und alle Dateien stimmten.
-`drivers/hidtest.c` prüft das Lesen der Mausbeschreibungen mit fünf Bauarten und 400.000
+`tests/chip/hidtest.c` prüft das Lesen der Mausbeschreibungen mit fünf Bauarten und 400.000
 verfälschten; `filetest.py` rollt mit dem Rad. In 86Box: P3B-F mit 128-GB-Platte, 12 MB
 hin und zurück, mit den kurzen Befehlen und (Kernel mit herabgesetzter Grenze) mit denen
 für 48 Bit; 486SP3C dasselbe mit den kurzen; USB-Maus am P3B-F: Zeigen, Klicken,

@@ -26,7 +26,7 @@ for v in "" "-DCRYPT_C32 fapi/crypt32.c"; do
 done
 cmp $T/krypt $T/krypt32 || exit 1
 gcc -O1 -g -Wall -Wextra -Werror -fsanitize=address,undefined -fno-sanitize-recover=undefined \
-    -o $T/hidhost drivers/hidtest.c drivers/hidrep.c && $T/hidhost || exit 1
+    -o $T/hidhost ../tests/chip/hidtest.c && $T/hidhost || exit 1
 export CHKHOST=$T/chkhost
 python3 mkdisk.py $T/bDISK/atdos7-hd.img $T/p >/dev/null || exit 1
 cmp -s $T/bDISK/wtest.elf $T/bWRITE/wtest.elf || { echo "WTEST ungleich"; exit 1; }

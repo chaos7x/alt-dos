@@ -1,9 +1,11 @@
 # Ein Kartenkern für 5.x, 6.x und 7.x
 
-Stand 27.12.2026: **Umbau freigegeben** (Entscheidung des Nutzers:
-„Netzkarten und Controller“, IDE bleibt je Linie eigen). Fertig: die
+Stand 28.12.2026: **Umbau freigegeben** (Entscheidungen des Nutzers,
+27.12.2026: „Netzkarten und Controller“; 28.12.2026: „Netz, USB und Ton“ und
+IDE samt ATAPI „als Letztes“, 6.9 und 7.x so weit wie möglich gemeinsam). Fertig: die
 Netzkarten RTL8139, NE2000 und PRO/100 und die Controller BusLogic,
-AHA-154x, NCR 53C8xx und AIC-7xxx, siehe „Stand“. Anlass: der Nutzer möchte eine
+AHA-154x, NCR 53C8xx und AIC-7xxx, seit 28.12.2026 auf der 6.9 auch USB,
+siehe „Stand“. Anlass: der Nutzer möchte eine
 Treiberschnittstelle für alle drei Linien und ist bereit, 5.x und 6.x
 dafür zu ändern, solange der Weg von 7.x zurück nach 6.x und 5.x offen
 bleibt. Die Schnittstellen selbst beschreibt `docs/DDI.md`.
@@ -18,7 +20,7 @@ bleibt. Die Schnittstellen selbst beschreibt `docs/DDI.md`.
   `include/net.h`) **bleibt, wie sie ist**. Vorhandene Treiber laufen
   weiter, umgebaut wird je Karte und nur im Inneren.
 - Umgebaut wird Karte für Karte, jede mit Vergleich zur vorigen Fassung.
-  IDE bleibt getrennt.
+  IDE kommt zuletzt.
 
 ## Stand
 
@@ -35,6 +37,8 @@ bleibt. Die Schnittstellen selbst beschreibt `docs/DDI.md`.
 | Intel AC'97 (auch Aufnahme) | `chip/ac97.h` | nur 7.x | QEMU |
 | Ensoniq ES1370 bis CT5880 (auch Aufnahme) | `chip/es137x.h` | nur 7.x | QEMU (ES1370), 86Box P3B-F (ES1371, CT5880) |
 | HD Audio (auch Aufnahme) | `chip/hda.h` | nur 7.x | QEMU (ICH6, ICH9) |
+| USB: UHCI, OHCI, EHCI | `chip/uhci.h`, `ohci.h`, `ehci.h`, `usb.h` | 6.9 (`usbhost.h`), 7.x (`kernel7/drivers/usbhost.h`) | QEMU (alle drei), 86Box P3B-F (PIIX4, VIA VT83C572, OPTi 82C861; EHCI gibt es dort nicht), 28.12.2026 |
+| USB-Tastatur und -Maus, Sticks | `chip/hid.h`, `chip/bot.h` | 6.9, 7.x | wie oben, dazu `tests/chip/hidtest.c` bei jedem Bau |
 | Matrox Millennium, Mystique, Millennium II | `chip/mga.h` | nur 7.x (`kernel7/display/cards.c`, Ring 3); 6.x behält `MGA.SYS` | 86Box P3B-F (alle drei), 486SP3C (Millennium) |
 | S3 ViRGE, DX/GX, VX, GX2, Trio3D/2X | `chip/s3v.h` | nur 7.x (wie Matrox); 6.x behält `S3VIRGE.SYS` | 28.12.2026: 86Box P3B-F (alle bis auf die GX), 486SP3C (ViRGE) |
 | S3 Trio32, Trio64, Trio64V+, Trio64V2 | `chip/s3t.h`, dazu `chip/s3v.h` | nur 7.x (wie Matrox); 6.x zeichnet dort ohne 2D-Einheit | 28.12.2026: 86Box P3B-F (alle), 486SP3C (Trio64) |
@@ -167,8 +171,36 @@ sie ist (Cache, Wiederholungen, Wechselplatten).
   selbst; das blockweise Lesen und Schreiben eines Ports (`hw_ins16` ...)
   gibt es schon, umgebaut sind sie nicht.
 
-**IDE bleibt getrennt.** 6.x und 7.x haben je einen eigenen Treiber.
-Zusammenlegen spart wenig und gefährdet Daten auf allen drei Linien.
+**IDE samt ATAPI kommt als Letztes** (Entscheidung des Nutzers, 28.12.2026,
+bis dahin „bleibt getrennt“): ein Kern für 6.9 und 7.x, nach USB, Ton und
+Netz, mit Vergleich alt gegen neu und Schreibtests, bevor er auf `main`
+kommt. Die 5.x behält ihren eigenen Treiber.
+
+### USB: der Auftrag ist der Schnitt
+
+`chip/usb.h` beschreibt einen Auftrag (`struct usb_xfer`: Gerät, Endpunkt,
+Umschaltbit, Liste von Speicherstücken, bei Geräten hinter einem
+USB-2.0-Hub dessen Umsetzer) und die Namen, die alle drei Kerne haben:
+
+| Aufruf | Bedeutung |
+|---|---|
+| `xx_go(c, x)` | starten; 1 = der Controller ist noch nicht so weit, gleich noch einmal |
+| `xx_done(c)` | fertig? `c->prog` ändert sich, solange Pakete durchgehen (Fristen ab dem letzten Paket) |
+| `xx_halt`, `xx_still` | Frist abgelaufen: anhalten und warten, bis das laufende Paket durch ist |
+| `xx_end(c)` | auswerten; 1 = das nächste Stück läuft schon |
+| `xx_ion`, `xx_inext`, `xx_iarm`, `xx_ioff` | Daueraufträge (Tastatur, Maus, Hubs) |
+| `xx_port`, `xx_prst`, `xx_poff`, `xx_pclr` | Anschlüsse des Root-Hubs |
+
+Gewartet wird auch hier nur in der Hülle. In der 6.x teilen sich die drei
+Host-Treiber `drivers/usbhost.h`; in `uhci.c`, `ohci.c` und `ehci.c` steht nur
+noch Suchen, Einrichten und der Anschluss-Reset.
+
+Zwei Fallen aus dem Umbau: UHCI braucht je Paket einen Eintrag, und was der
+Treiber zwischen zwei Aufträgen rechnet, muss in einen Rahmen (1 ms) passen,
+sonst kostet jeder Auftrag einen Rahmen mehr (gemessen: 20 % beim Lesen).
+Und die Async-Liste von EHCI dauernd laufen zu lassen, ist auf Karten
+richtig, QEMU sieht aber erst nach Millisekunden wieder hinein; die Klingel
+(IAAD) weckt es sofort, verlangt aber, dass jemand sie quittiert.
 
 ## Größe
 
@@ -181,8 +213,16 @@ Zusammenlegen spart wenig und gefährdet Daten auf allen drei Linien.
 | AHA154X.SYS | 4.364 Byte | 5.192 Byte |
 | NCR8XX.SYS | 5.107 Byte | 5.672 Byte |
 | AIC7XXX.SYS | 8.096 Byte | 8.158 Byte |
+| UHCI.SYS (mit Startcode) | 7.253 Byte | 9.085 Byte |
+| OHCI.SYS (mit Startcode) | 8.810 Byte | 10.552 Byte |
+| EHCI.SYS (mit Startcode) | 9.685 Byte | 13.387 Byte |
+| USBHID.SYS (mit Startcode) | 4.577 Byte | 6.582 Byte |
+| USBSTOR.SYS (mit Startcode) | 4.852 Byte | 4.988 Byte |
 
-Kein Treiber braucht dadurch eine Speicherseite (4 KB) mehr. Bei `E100.SYS`
+Von den Netz- und Plattentreibern braucht dadurch keiner eine Speicherseite
+(4 KB) mehr. Bei USB ist der Zuwachs das, was dazukam: Listen aus mehreren
+Stücken, der Umsetzer in USB-2.0-Hubs, das volle Lesen der
+Berichtsbeschreibung. Bei `E100.SYS`
 und `AHA154X.SYS` ist der Zuwachs vor allem das Neueinrichten nach dem
 Schlaf bzw. nach einer abgelaufenen Frist. Bei der RTL8139 kostet der Zugriff über die Struktur 219 Byte; beide
 Fassungen passen in eine Speicherseite. Dafür meldet sich die Karte nicht
@@ -209,9 +249,9 @@ der Rahmen geht direkt vom Stapel in die Karte.
    ISA. Danach PCnet, 3C509 und WD8003, der Rest bei Bedarf.
 3. **Platten:** zuerst BusLogic als Probe des Schnitts, dann AHA-154x (auch
    5.x), NCR 53C8xx und AIC-7xxx, erledigt (alle Linien).
-4. **Ton und Grafik:** Die Kerne sind mit der 7.x entstanden (`mga.h`, `sb.h`, `ac97.h`,
-   `es137x.h`, `hda.h`) und bauen auch mit Watcom und `-2`. Die 5.x und 6.x behalten ihre
-   Treiber.
+4. **USB**, dann **Ton**, dann die übrigen Netzkarten, zuletzt **IDE mit
+   ATAPI** (6.9 und 7.x, 28.12.2026). USB ist auf der 6.9 erledigt. Grafik
+   hat einen eigenen Umbau (`docs/DDI.md`).
 
 Regeln dabei:
 

@@ -26,6 +26,7 @@
 #include "drvlib.h"
 #include "drvinfo.h"
 #include "usblib.h"
+#include "chip/bot.h"
 
 #define NUNIT       4
 #define MAXN        16                  /* Sektoren je Auftrag            */
@@ -35,8 +36,8 @@
 
 struct unit {
     unsigned short dev;                 /* Kennung von USBD, 0 = leer     */
-    unsigned char  ein, eout, iface, lun, wp, chg, fresh;
-    unsigned char  badres;              /* meldet auch ohne Grund einen Rest */
+    unsigned char  ein, eout, iface, wp, chg, fresh;
+    struct bot     b;
     unsigned char  slow;                /* antwortete nicht: kurze Frist  */
     unsigned long  blocks;
 };
@@ -48,7 +49,6 @@ static struct usb_clreg cr;
 static struct usb_req q;
 static unsigned msel;
 static unsigned long mphys;
-static unsigned long tag = 1;
 static unsigned char cdb[12];
 static unsigned tmo = 500;              /* Frist der Datenstufe in Takten */
 static unsigned char booting;
@@ -125,31 +125,18 @@ static void reset_rec(struct unit *u)
     clear_halt(u, 0);
 }
 
-/* SCSI-Befehl cdb[0..n-1] ueber Bulk-Only. 0 = ok, 1 = CHECK CONDITION,
-   2 = Transportfehler. Beim Lesen und Schreiben von Bloecken muessen alle
-   Bytes geflossen sein: beim Lesen zaehlt, was wirklich ankam, beim
-   Schreiben dazu der Rest, den das Geraet nennt. Den fuellen manche
-   Sticks mit Unsinn (Linux fuehrt 48 davon); wer es schon bei INQUIRY oder
-   READ CAPACITY tut, obwohl alles da ist, dem wird er nicht geglaubt */
+/* SCSI-Befehl cdb[0..n-1] ueber Bulk-Only (chip/bot.h). 0 = ok, 1 = CHECK
+   CONDITION, 2 = Transportfehler oder fehlende Sektoren */
 static int scsi(struct unit *u, unsigned n, int in, unsigned long ph, unsigned len)
 {
-    unsigned char __far *w = M(O_CBW);
     unsigned char __far *s = M(O_CSW);
-    unsigned i, got = 0;
+    unsigned got = 0;
     int rc;
 
     if (!u->dev)
         return 2;
-    wl(w, 0x43425355UL);                /* "USBC"                         */
-    tag++;
-    wl(w + 4, tag);
-    wl(w + 8, (unsigned long)len);
-    w[12] = len && in ? 0x80 : 0;
-    w[13] = u->lun;
-    w[14] = (unsigned char)n;
-    for (i = 0; i < 16; i++)
-        w[15 + i] = (unsigned char)(i < n ? cdb[i] : 0);
-    if (bulk(u, 0, mphys + O_CBW, 31)) {
+    bot_cbw(&u->b, M(O_CBW), cdb, (unsigned char)n, (unsigned char)in, len);
+    if (bulk(u, 0, mphys + O_CBW, BOT_CBW)) {
         reset_rec(u);
         return 2;
     }
@@ -164,24 +151,15 @@ static int scsi(struct unit *u, unsigned n, int in, unsigned long ph, unsigned l
         }
     }
     s[0] = 0;
-    rc = bulk(u, 1, mphys + O_CSW, 13);
+    rc = bulk(u, 1, mphys + O_CSW, BOT_CSW);
     if (rc == 1) {
         clear_halt(u, 1);
-        rc = bulk(u, 1, mphys + O_CSW, 13);
+        rc = bulk(u, 1, mphys + O_CSW, BOT_CSW);
     }
-    if (rc || rd32(s) != 0x53425355UL || rd32(s + 4) != tag || s[12] > 1) {
+    rc = rc || q.actual != BOT_CSW ? BOT_LOST : bot_csw(&u->b, s, (unsigned char)in, len, got);
+    if (rc == BOT_LOST)
         reset_rec(u);
-        return 2;
-    }
-    if (s[12] == 0 && len) {
-        i = s[8] | s[9] | s[10] | s[11];
-        if (cdb[0] == 0x28 || cdb[0] == 0x2A) {
-            if (got != len || (!in && i && !u->badres))
-                return 2;
-        } else if (i && got == len && (cdb[0] == 0x12 || cdb[0] == 0x25))
-            u->badres = 1;
-    }
-    return s[12];
+    return rc == BOT_SHORT ? 2 : rc;
 }
 
 static void cdb_clr(unsigned char op)
@@ -330,8 +308,8 @@ static unsigned cl(void __far *p)
     un[i].ein = (unsigned char)ei;
     un[i].eout = (unsigned char)eo;
     un[i].iface = d->iface;
-    un[i].lun = 0;
-    un[i].wp = un[i].badres = un[i].slow = 0;
+    un[i].b.lun = 0;
+    un[i].wp = un[i].b.badres = un[i].slow = 0;
     un[i].blocks = 0;
     un[i].chg = 1;
     un[i].fresh = 1;

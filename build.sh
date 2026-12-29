@@ -728,7 +728,11 @@ for t in drivers/chip/*.h; do
         gcc -m32 -march=i486 -Os -ffreestanding -fsyntax-only -Wall -Wextra -Werror -DCHIP_CHECK -I. $B/chip.c || exit 1
     fi
 done
-rm -f $B/chip.c $B/chip.o
+# Berichte von USB-Tastaturen und -Maeusen, Umschlaege der Sticks
+if command -v gcc >/dev/null; then
+    gcc -Wall -Wextra -Werror -o $B/hidtest tests/chip/hidtest.c && $B/hidtest || exit 1
+fi
+rm -f $B/chip.c $B/chip.o $B/hidtest
 nasm -f obj -DCPU386 drivers/dcrt0.asm -o $B/dcrt0.o
 for t in aha154x ahci aic7xxx aic6360 aha1740 am53c974 buslogic qlogic wd33c93 ide mouse ncr5380 ncr8xx rtl8139 pcnet e1000 e100 tulip rhine epic dp83815 wss pas16 ess gus sb16 vcom vsb vems vega vmouse vne2000 vnetbios vioblk vioscsi vioser viorng vioball vionet usbd ehci uhci ohci usbstor usbhid usbser usbprint mga w32 cirrus s3virge mach64 emu387 pcmcia ecc; do
     wcc $KCFLAGS -zu -fo=$B/drv_$t.o drivers/$t.c

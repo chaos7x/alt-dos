@@ -724,7 +724,8 @@ Weiterarbeit der 286-Linie (freigegeben: `5.0` bis `5.8`, neueste: `v5.8`).
   Buchstaben frei, ebenso das Abziehen (17.12.2026); FAT12/16/32 oder exFAT
   (`IFS=EXFAT.IFS`). Seit 6.7 (21.12.2026) aufgeteilt wie bei OS/2:
   `USBD.SYS` (USB-Kern, Hubs), Host-Treiber `UHCI.SYS`, `OHCI.SYS`,
-  `EHCI.SYS` (USB 2.0, langsame Geräte an den Begleiter), Klassentreiber
+  `EHCI.SYS` (USB 2.0, langsame Geräte an den Begleiter, seit 6.9 auch
+  hinter USB-2.0-Hubs; ungeprüft), Klassentreiber
   `USBSTOR.SYS` (Sticks), `USBHID.SYS` (USB-Tastatur und -Maus),
   `USBSER.SYS` (USB-seriell-Adapter mit FTDI-Chip als COM5 aufwärts,
   23.12.2026) und `USBPRINT.SYS` (USB-Drucker mit PCL oder PostScript als

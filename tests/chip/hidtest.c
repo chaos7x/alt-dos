@@ -1,13 +1,18 @@
-/* SPDX-License-Identifier: GPL-2.0-or-later
- * Prueft hidrep.c auf dem Baurechner (test.sh, mit ASAN und UBSAN): die
- * Beschreibung aus HID 1.11 Anhang E.10, die von QEMU und Bauarten, wie sie
- * heutige Maeuse benutzen, dazu Zufall. */
-#include "hidrep.h"
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/*
+ * Prueft drivers/chip/hid.h und bot.h auf dem Baurechner (build.sh, 7.x mit
+ * ASAN und UBSAN): die Beschreibung aus HID 1.11 Anhang E.10, die von QEMU
+ * und Bauarten, wie sie heutige Maeuse benutzen, dazu Zufall; Tastatur;
+ * Umschlaege der Sticks.
+ */
+#include "../../drivers/chip/hid.h"
+#include "../../drivers/chip/bot.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
 static int bad;
+static struct hid_work work;
 
 static void ist(const char *was, int ok)
 {
@@ -17,17 +22,16 @@ static void ist(const char *was, int ok)
     }
 }
 
-static int bericht(struct hidmouse *m, const char *hex, int x, int y, int w, int b)
+static int bericht(struct hid_mouse *m, const char *hex, int x, int y, int w, int b)
 {
     uint8_t *p;
     unsigned n = 0, v;
     int l, ok;
-    struct hidmove r;
     p = malloc(strlen(hex) / 2 + 1);
     for (; sscanf(hex, " %2x%n", &v, &l) == 1; hex += l)
         p[n++] = (uint8_t)v;
     p = realloc(p, n ? n : 1);          /* ASAN sieht das genaue Ende */
-    ok = hid_report(m, p, n, &r) && r.x == x && r.y == y && r.wheel == w &&
+    ok = hid_report(m, p, (uint16_t)n) && m->x == x && m->y == y && m->wheel == w &&
          m->buttons == b;
     free(p);
     return ok;
@@ -71,15 +75,78 @@ static const uint8_t joy[] = {
     0x75,1, 0x81,2, 0x05,1, 0x09,0x30, 0x09,0x31, 0x26,0xFF,0, 0x75,8, 0x95,2,
     0x81,2, 0xC0 };
 
-#define LIES(d) hid_parse(&m, d, sizeof d)
+/* Bericht hex an die Tastatur, soll = Folge der Codes */
+static struct hid_kbd kb;
+static void taste(const char *was, const char *hex, const char *soll, unsigned rep)
+{
+    uint8_t r[8];
+    char ist_[80];
+    unsigned i, v, c, n = 0;
+    int l;
+    for (i = 0; i < 8 && sscanf(hex, " %2x%n", &v, &l) == 1; hex += l)
+        r[i++] = (uint8_t)v;
+    ist_[0] = 0;
+    if (hid_kput(&kb, r))
+        while ((c = hid_knext(&kb)) != 0)
+            n += (unsigned)sprintf(ist_ + n, "%s%X", n ? " " : "", c);
+    ist(was, !strcmp(ist_, soll) && kb.rep == rep);
+}
+
+static void tasten(void)
+{
+    taste("a", "00 00 04 00 00 00 00 00", "1E", 0x1E);
+    taste("a, b", "00 00 04 05 00 00 00 00", "30", 0x30);
+    taste("zu viele", "00 00 01 01 01 01 01 01", "", 0x30);
+    taste("a los", "00 00 05 00 00 00 00 00", "11E", 0x30);
+    taste("Umschalt, b los", "02 00 00 00 00 00 00 00", "2A 130", 0);
+    taste("Feststell wiederholt nicht", "00 00 39 00 00 00 00 00", "12A 3A", 0);
+    taste("Pause", "00 00 48 00 00 00 00 00", "13A 200", 0);
+    taste("Pause los", "00 00 00 00 00 00 00 00", "", 0);
+    taste("AltGr+<", "40 00 64 00 00 00 00 00", "B8 56", 0x56);
+    hid_knone(&kb);
+    ist("abgezogen", hid_knext(&kb) == 0x1B8 && hid_knext(&kb) == 0x156 &&
+        !hid_knext(&kb) && !kb.rep);
+    ist("Wiederholung", hid_kdelay(0x20) == 500 && hid_kperiod(0) == 33 &&
+        hid_kperiod(0x1F) == 500);
+    ist("Lampen", hid_kleds(1) == 4 && hid_kleds(2) == 1 && hid_kleds(4) == 2);
+}
+
+static void stick(void)
+{
+    static struct bot b;
+    static const uint8_t rd[10] = { 0x28 }, wr[10] = { 0x2A }, iq[6] = { 0x12 };
+    uint8_t w[32], s[16];
+    memset(s, 0, sizeof s);
+    b.lun = 1;
+    bot_cbw(&b, w, rd, 10, 1, 4096);
+    ist("CBW", !memcmp(w, "USBC\1\0\0\0\0\x10\0\0\x80\1\x0A\x28", 16));
+    memcpy(s, "USBS\1\0\0", 8);
+    ist("lesen", bot_csw(&b, s, 1, 4096, 4096) == BOT_OK);
+    ist("lesen kurz", bot_csw(&b, s, 1, 4096, 512) == BOT_SHORT);
+    s[4] = 9;
+    ist("alte Antwort", bot_csw(&b, s, 1, 4096, 4096) == BOT_LOST);
+    bot_cbw(&b, w, wr, 10, 0, 512);
+    s[4] = 2;
+    s[8] = 1;
+    ist("schreiben mit Rest", bot_csw(&b, s, 0, 512, 512) == BOT_SHORT);
+    bot_cbw(&b, w, iq, 6, 1, 36);
+    s[4] = 3;
+    ist("INQUIRY mit Unsinn", bot_csw(&b, s, 1, 36, 36) == BOT_OK && b.badres);
+    bot_cbw(&b, w, wr, 10, 0, 512);
+    s[4] = 4;
+    ist("Rest zaehlt nicht mehr", bot_csw(&b, s, 0, 512, 512) == BOT_OK);
+    s[12] = 1;
+    ist("CHECK", bot_csw(&b, s, 0, 512, 0) == BOT_CHECK);
+}
+
+#define LIES(d) hid_parse(&m, &work, d, sizeof d)
 
 int main(void)
 {
     static const struct { const uint8_t *d; unsigned n; } q[] = {
         { alt, sizeof alt }, { tablett, sizeof tablett }, { funk, sizeof funk },
         { fein, sizeof fein }, { joy, sizeof joy } };
-    struct hidmouse m;
-    struct hidmove r;
+    struct hid_mouse m;
     unsigned i, k, n, treffer = 0;
 
     ist("alt", LIES(alt) && !m.at && !m.ids);
@@ -97,7 +164,7 @@ int main(void)
     ist("fein: Weg", bericht(&m, "04 00 80 FF 7F 81", -32768, 32767, -127, 4));
     ist("Joystick", !LIES(joy));
     for (n = 0; n <= sizeof funk; n++)  /* abgeschnitten */
-        hid_parse(&m, funk, n);
+        hid_parse(&m, &work, funk, (uint16_t)n);
 
     srand(1);
     for (i = 0; i < 400000; i++) {      /* verfaelscht */
@@ -108,17 +175,18 @@ int main(void)
             d[(unsigned)rand() % q[w].n] = (uint8_t)rand();
         for (k = 0; k < sizeof b; k++)
             b[k] = (uint8_t)rand();
-        if (hid_parse(&m, d, q[w].n)) {
+        if (hid_parse(&m, &work, d, (uint16_t)q[w].n)) {
             treffer++;
             if (m.ids && rand() & 1)
                 b[0] = m.f[HF_X].id;
-            if (hid_report(&m, b, (unsigned)rand() % sizeof b, &r) && m.at)
-                ist("Stelle im Bild", r.x >= 0 && r.x <= 0x7FFF && r.y >= 0 &&
-                    r.y <= 0x7FFF);
+            if (hid_report(&m, b, (uint16_t)((unsigned)rand() % sizeof b)) && m.at)
+                ist("Stelle im Bild", m.x >= 0 && m.y >= 0);
         }
         free(d);
     }
     ist("Zufall trifft", treffer > 1000);
-    printf("HID: %s\n", bad ? "FEHLER" : "gut");
+    tasten();
+    stick();
+    printf("HID/BOT: %s\n", bad ? "FEHLER" : "gut");
     return bad != 0;
 }

@@ -236,7 +236,7 @@ grp x54x drivers/x54x
 grp ncr drivers/ncr8xx
 grp aic drivers/aic7xxx
 grp net net/net net/sock net/tcp drivers/vnet drivers/rtl8139 drivers/e100
-grp usb drivers/usb drivers/usbkbd drivers/usbmouse drivers/hidrep drivers/usbstor
+grp usb drivers/usb drivers/usbkbd drivers/usbmouse drivers/usbstor
 for h in uhci ohci ehci xhci; do grp $h drivers/$h; done
 grp cd iso9660 cdaudio
 grp snd sound

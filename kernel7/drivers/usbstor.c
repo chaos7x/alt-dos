@@ -8,6 +8,7 @@
  * auf, und er sieht nach, ob im Kartenleser etwas steckt. */
 #include "usb.h"
 #include "scsihost.h"
+#include "../../drivers/chip/bot.h"
 
 #define LUNS    8
 
@@ -17,7 +18,7 @@ struct stick {
     struct usbif *f;
     struct usbep *in, *out;
     uint8_t *mem;                       /* CBW bei 0, CSW bei 32 */
-    uint32_t tag;
+    struct bot b;
     struct waitobj ev;
     struct thread *t;
     struct blkdev *lun[LUNS];
@@ -39,7 +40,7 @@ static int run(struct sdev *s, const struct dmaseg *seg, unsigned ns, int dir,
                uint32_t ms)
 {
     struct stick *k = (struct stick *)s->h;
-    struct dmaseg one = { hal_v2p(k->mem), 31 };
+    struct dmaseg one = { hal_v2p(k->mem), BOT_CBW };
     struct usbep *e = dir == S_IN ? k->in : k->out;
     uint8_t *w = k->mem, *c = k->mem + 32;
     uint32_t len = 0;
@@ -54,15 +55,10 @@ static int run(struct sdev *s, const struct dmaseg *seg, unsigned ns, int dir,
     }
     for (i = 0; i < ns; i++)
         len += seg[i].len;
-    memset(w, 0, 64);
-    sl(w, 0, 0x43425355UL);
-    sl(w, 4, ++k->tag);
-    sl(w, 8, len);
-    w[12] = ns && dir == S_IN ? 0x80 : 0;
-    w[13] = s->l;
-    w[14] = (uint8_t)scsi_len(s->cdb[0]);
-    memcpy(w + 15, s->cdb, w[14]);
-    if (usb_bulk(k->d, k->out, &one, 1, 5000) != 31)
+    k->b.lun = s->l;
+    bot_cbw(&k->b, w, s->cdb, (uint8_t)scsi_len(s->cdb[0]), dir == S_IN, len);
+    memset(c, 0, BOT_CSW);
+    if (usb_bulk(k->d, k->out, &one, 1, 5000) != BOT_CBW)
         goto fehler;
     if (ns) {
         got = usb_bulk(k->d, e, seg, ns, ms);
@@ -72,18 +68,15 @@ static int run(struct sdev *s, const struct dmaseg *seg, unsigned ns, int dir,
             goto fehler;
     }
     one.phys += 32;
-    one.len = 13;
+    one.len = BOT_CSW;
     r = usb_bulk(k->d, k->in, &one, 1, ms);
     if (r == UE_STALL && usb_clear_halt(k->d, k->in) >= 0)
         r = usb_bulk(k->d, k->in, &one, 1, ms);
-    if (r != 13 || le(c, 0) != 0x53425355UL || le(c, 4) != k->tag || c[12] > 1)
+    if (r != BOT_CSW)
         goto fehler;
-    if (c[12])
-        return 2;
-    /* INQUIRY und dergleichen darf kuerzer ausfallen, Sektoren nicht */
-    /* READ und WRITE, (10) und (16) */
-    return ((s->cdb[0] & 0xFD) == 0x28 || (s->cdb[0] & 0xFD) == 0x88) &&
-           got != (int)len ? -1 : 0;
+    r = bot_csw(&k->b, c, dir == S_IN, len, got < 0 ? 0 : (uint32_t)got);
+    if (r != BOT_LOST)
+        return r == BOT_CHECK ? 2 : r == BOT_SHORT ? -1 : 0;
 fehler:
     if (!k->d->gone)
         recover(k);
