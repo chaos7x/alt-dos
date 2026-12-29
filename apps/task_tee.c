@@ -13,7 +13,7 @@ static unsigned fh[NF], nf;
 void main(void)
 {
     char *a, w[FAPI_PATHLEN];
-    int app = 0, rc = 0;
+    int app = 0, rc = 0, bad = 0;
     unsigned n, k;
 
     DosGetArgs(args);
@@ -47,9 +47,15 @@ void main(void)
     while ((n = DosRead(STDIN, buf, sizeof(buf))) != 0 && !FAPI_FAILED(n)) {
         DosWrite(STDOUT, buf, n);
         for (k = 0; k < nf; k++)
-            DosWrite(fh[k], buf, n);
+            if (DosWrite(fh[k], buf, n) != n)
+                bad = 1;
     }
     for (k = 0; k < nf; k++)
-        DosClose(fh[k]);
+        if (FAPI_FAILED(DosClose(fh[k])))
+            bad = 1;
+    if (bad) {
+        DosWrite(STDERR, "tee: Schreibfehler\r\n", 20);
+        rc = 1;
+    }
     DosExit((unsigned)rc);
 }

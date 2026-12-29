@@ -53,6 +53,25 @@ Dateizeiger und Pipes mehrerer Threads in OS/2-Programmen
 (`docs/OS2-1X.md`); `FAPI_SEEK` prüfte die Adresse des Ergebnisses nur auf
 Lesen.
 
+Zweite Durchsicht nach gewöhnlichen Fehlern (29.12.2026, nur `main`; alle
+stecken auch in 6.8.1, Aufnahme in 6.8.2 nur auf Wort des Nutzers), dazu rund
+360 Aufrufe der Textwerkzeuge mit Linux verglichen, geprüft in QEMU:
+- Datenverlust: `MOVE /Y A A`, `MOVE A .` und `MOVE` mit fehlender Quelle
+  löschten das vorhandene Ziel, `COPY A+B A` leerte A, SED und PATCH kürzten
+  Zeilen über 1.023 Zeichen, PATCH schrieb bei einem kaputten Abschnitt die
+  halb gepatchte Datei.
+- Falsche Ergebnisse: `IF EXIST` (Verzeichnis mit `NUL`, Platzhalter, offene
+  Dateien), `FOR %%F … DO X > %%F.TXT` schrieb in eine Datei namens
+  `%F.TXT`, GREP und FIND zählten ab Zeile 655.360 falsch und übersahen
+  Treffer weit rechts in langen Zeilen, DIFF hielt lange Zeilen für gleich,
+  die sich erst hinten unterscheiden, `DlgDirSelectComboBox` gab
+  Verzeichnisse und Laufwerke mit Klammern zurück.
+- Hänger: XCOPY fragte in Stapeldateien nach, obwohl das Ziel eine Datei ist;
+  SEQ lief am Ende des Zahlenbereichs endlos.
+- Schreibfehler (volle Diskette) melden jetzt auch SED, PATCH, UNIQ, TEE und
+  der Registry-Dienst; TOUCH legte bei falschen Schaltern Dateien an.
+Einzelheiten: `docs/WERKZEUGE.md` „Durchsicht 29.12.2026“.
+
 AT-DOS 6.8.2 zur Prüfung (Entscheidung des Nutzers, 29.12.2026: „Ja, beide als
 Testfassung“, zusammen mit 5.8.1): Zweig `6.8` = 6.8.1 plus die Härtung der
 Netzprogramme von `main` (7bc3923c, 22e220c8, 35d24f8e, 9ce95e76, 6bb10060),

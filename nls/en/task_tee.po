@@ -16,3 +16,6 @@ msgstr ""
 
 msgid "tee: kann nicht schreiben: "
 msgstr "tee: cannot write: "
+
+msgid "tee: Schreibfehler\r\n"
+msgstr "tee: write error  \r\n"

@@ -101,5 +101,14 @@ msgstr "patch: not enough memory\r\n"
 msgid "patch: Patchdatei nicht gefunden: "
 msgstr "patch: patch file not found: "
 
-msgid "patch: kaputter Abschnitt: "
-msgstr "patch: bad hunk: "
+msgid "patch: Abschnitt kaputt oder zu groß: "
+msgstr "patch: hunk malformed or too big: "
+
+msgid "patch: unverändert: "
+msgstr "patch: unchanged: "
+
+msgid "patch: Schreibfehler, unverändert: "
+msgstr "patch: write error, unchanged: "
+
+msgid " (Ergebnis in "
+msgstr " (result in "
