@@ -9,6 +9,8 @@
  * ISA-PnP, Belegungsliste), DosDrvInfo/DosDrvDdi (Treiber), DosSysInfo,
  * DosDiskInfo, DosQFSInfo, DosComCtl. Welcher Treiber zu einer PCI-Karte
  * gehoert, sagt \DOS\SYSTEM\HW.LST (aus tools/treiber.def).
+ * 7.x (FAPI32): der Kernel nennt Geraete und Treiber selbst, gesammelt wird
+ * in kernel7/prog/devlist.c; Fenster und Seiten sind dieselben.
  */
 #include "fapi.h"
 #include "util.h"
@@ -17,6 +19,9 @@
 #include "../include/guiproto.h"
 #include "../include/drv.h"
 #include "../include/usbddi.h"
+#ifdef FAPI32
+#include "../include/cpuname.h"
+#endif
 #include "devicons.h"                   /* tools/mkicons.py               */
 
 #define TITLE "Ger\xE4te-Manager"
@@ -148,6 +153,7 @@ static void setname(struct dev *d, const char *s) { scopy(d->name, s, sizeof(d->
 /* ---- bekannte Geraete ---------------------------------------------------- */
 #include "pcinames.h"                   /* gemeinsam mit LSPCI           */
 
+#ifndef FAPI32
 /* PCI-Klasse -> Gruppe, Bezeichnung, und ob es ohne Treiber fehlt */
 static unsigned char pci_cat(struct fapi_pcidev *p, const char **n, char *need)
 {
@@ -199,6 +205,7 @@ static unsigned char pci_cat(struct fapi_pcidev *p, const char **n, char *need)
     return C_OTHER;
 }
 
+#endif
 /* ---- Geraete sammeln ------------------------------------------------------ */
 static struct dev *newdev(unsigned char cat, unsigned char st, short par, const char *n)
 {
@@ -240,6 +247,7 @@ static short find_drv(const char *n)
             return i;
     return -1;
 }
+#ifndef FAPI32
 static short dev_of_drv(short k)        /* Geraet, das der Treiber bedient */
 {
     short i;
@@ -490,6 +498,7 @@ static void drv_devs(void)
     }
 }
 
+#endif                                  /* FAPI32                         */
 static void pnp_id(char *d, const unsigned char *b)
 {
     addc(d, (char)('@' + ((b[0] >> 2) & 31)));
@@ -498,6 +507,7 @@ static void pnp_id(char *d, const unsigned char *b)
     addx(d, b[2], 2);
     addx(d, b[3], 2);
 }
+#ifndef FAPI32
 static void pnp_devs(void)
 {
     static const struct { const char *id, *n; unsigned char cat; } known[] = {
@@ -588,8 +598,15 @@ static void at_devs(void)
     addres(d, R_IRQ, 1, 1);
 }
 
+#endif
 static const char *const fdt[] = { "", "5,25 Zoll, 360 KB", "5,25 Zoll, 1,2 MB", "3,5 Zoll, 720 KB",
                                    "3,5 Zoll, 1,44 MB", "3,5 Zoll, 2,88 MB" };
+#ifdef FAPI32
+static void lab(HDC dc, short y, const char *l, const char *v, short w);
+static void text(HDC dc, short l, short t, short r, short b, const char *s, WORD fl);
+#define TABH 20
+#include "../kernel7/prog/devlist.c"
+#else
 static void port_devs(void)
 {
     static struct fapi_comcfg cc;
@@ -688,6 +705,8 @@ static void port_devs(void)
     }
 }
 
+#endif
+
 static char hidden;
 /* ausgeblendet: Treiber ohne Hardware, IDE/SATA ohne Laufwerk (Wunsch
    des Nutzers, 25.12.2026) */
@@ -701,16 +720,23 @@ static void scan(void)
     nd = 0;
     for (ndt = 0; ndt < NDRVT && DosDrvInfo(ndt, &dt[ndt].i) == 0; ndt++)
         dt[ndt].ok = dt[ndt].i.kind == 1 && DosDrvDdi(ndt, &dt[ndt].d) == 0;
+#ifndef FAPI32
     for (npt = 0; npt < NPCIT && DosBusInfo(BUS_PCI, npt, &pt[npt]) == 0; npt++)
         phw[npt][0] = 0;
     for (nnt = 0; nnt < NPNPT && DosBusInfo(BUS_PNP, nnt, &nt[nnt]) == 0; nnt++)
         ;
     if (npt)
         read_hwlst();
+#else
+    npt = nnt = 0;
+#endif
     pc = 0;
     newdev(C_COMP, S_NONEED, -1, si.cpu >= 4 ? "Standard-PC (80486 oder h\xF6her)" :
                                  si.cpu == 3 ? "Standard-PC (80386)" : "Standard-PC (80286)");
     isabr = pcibus = -1;
+#ifdef FAPI32
+    collect();
+#else
     if (npt) {
         pcibus = 1;
         newdev(C_SYS, S_KERNEL, pc, "PCI-Bus");
@@ -724,6 +750,7 @@ static void scan(void)
     port_devs();
     pnp_devs();
     at_devs();
+#endif
     for (i = 0; i < nd; i++) {          /* nach Namen ordnen              */
         for (j = i; j; j--) {
             const char *a = dv[ord[j - 1]].name, *b = dv[i].name;
@@ -803,7 +830,13 @@ static void build(void)
     static const unsigned char rto[4] = { R_DMA, R_IO, R_IRQ, R_MEM };
     short i, k, c, n;
     unsigned mask, t;
+#ifdef FAPI32                           /* Adressen mit 32 Bit            */
+    unsigned long long lastkey, key, best;
+#define RKEY(x) ((unsigned long long)(x))
+#else
     ul lastkey, key, best;
+#define RKEY(x) ((ul)(x))
+#endif
     struct row *r;
     nrow = 0;
     r = newrow(K_ROOT, 0, 0, C_COMP);
@@ -836,10 +869,10 @@ static void build(void)
             /* aufsteigend nach Anfang, dann Geraet, dann Platz */
             for (lastkey = 0;; lastkey = best + 1) {
                 short bi = -1, bs = 0, s;
-                best = 0xFFFFFFFFUL;
+                best = ~RKEY(0);
                 for (i = 0; i < nd; i++)
                     for (s = 0; s < dv[i].nr; s++) {
-                        key = ((ul)dv[i].r[s].start << 16) | ((unsigned)i << 4) | (unsigned)s;
+                        key = (RKEY(dv[i].r[s].start) << 16) | ((unsigned)i << 4) | (unsigned)s;
                         if (dv[i].r[s].type == t && seen(i) && key >= lastkey && key < best) {
                             best = key;
                             bi = i;
@@ -864,6 +897,14 @@ static void build(void)
 
 static void add_mem(char *d, const struct res *r)
 {
+#ifdef FAPI32                           /* Byte, 32 Bit                   */
+    addx(d, r->start, 8);
+    if (r->len > 1) {
+        add(d, " - ");
+        addx(d, r->start + r->len - 1, 8);
+    }
+    return;
+#endif
     addx(d, r->start, 4);
     add(d, "0 - ");
     addx(d, r->start + r->len - 1, 4);
@@ -905,7 +946,7 @@ static void row_text(struct row *r)     /* -> tx                          */
    Ausrufezeichen, Zeile 2 die Linien des Baums. */
 #define ROWH   16
 #define INDENT 18
-static struct { DWORD size; long w, h; WORD pl, bits; DWORD comp, sz; long xp, yp; DWORD used, imp;
+static struct { DWORD size; long w, h; unsigned short pl, bits; DWORD comp, sz; long xp, yp; DWORD used, imp;
                 DWORD pal[16]; } bmi = {
     40, 16, 16, 1, 4, 0, 128, 0, 0, 16, 16,
     { 0x000000, 0x800000, 0x008000, 0x808000, 0x000080, 0x800080, 0x008080, 0xC0C0C0,
@@ -996,6 +1037,11 @@ static void text(HDC dc, short l, short t, short r, short b, const char *s, WORD
     if (r > l)
         GuiDrawTextB(dc, s, slen(s), &q, fl | DT_NOPREFIX);
 }
+#ifdef FAPI32
+#define GUI7 1
+#else
+#define GUI7 0
+#endif
 #define C_WHITE RGB(255, 255, 255)
 #define C_LGRAY RGB(192, 192, 192)
 #define C_GRAY  RGB(128, 128, 128)
@@ -1123,6 +1169,7 @@ static short pg, pd_;                   /* Seite, Geraet                  */
 static BYTE tpl[400];
 static const char *const tabn[3] = { "Allgemein", "Treiber", "Ressourcen" };
 #define TABW 84
+#undef TABH
 #define TABH 20
 
 static void lab(HDC dc, short y, const char *l, const char *v, short w)
@@ -1148,6 +1195,10 @@ static void sunken(HDC dc, short l, short t, short r, short b, DWORD c)
 static void add_loc(struct dev *d)      /* Ort -> line                    */
 {
     unsigned l;
+#ifdef FAPI32
+    if (dev_place(d))
+        return;
+#endif
     if (d->pci >= 0) {
         l = pt[d->pci].loc;
         add(line, "PCI-Bus ");
@@ -1169,6 +1220,11 @@ static void add_loc(struct dev *d)      /* Ort -> line                    */
         add(line, "Dieser Computer");
 }
 static void add_vols(struct dev *d)     /* Laufwerke der Platte           */
+#ifdef FAPI32
+{
+    dev_drives(d);
+}
+#else
 {
     short i, n = 0;
     for (i = 2; i < 26; i++)
@@ -1183,6 +1239,7 @@ static void add_vols(struct dev *d)     /* Laufwerke der Platte           */
     if (!n)
         add(line, "keine");
 }
+#endif
 static const char *drv_name(struct dev *d)
 {
     return d->drv >= 0 ? dt[d->drv].i.name : 0;
@@ -1198,7 +1255,7 @@ static void status_text(struct dev *d)  /* -> line                        */
         add(line, " ist geladen.");
         if (d->cat != C_NPNP && (d->st & S_MAIN) && dt[d->drv].ok && !(dt[d->drv].d.caps & DRVF_IRQ) &&
             (dt[d->drv].d.cls == DRVC_DISK || dt[d->drv].d.cls == DRVC_NET || d->cat == C_USB) &&
-            dt[d->drv].d.bus != DRVB_USB)
+            dt[d->drv].d.bus != DRVB_USB && !GUI7)
             add(line, "\n\nEr arbeitet im Abfragebetrieb, also ohne Interrupt.");
         break;
     case S_KERNEL:
@@ -1245,7 +1302,7 @@ static void page_general(HDC dc, struct dev *d, short w, short h)
         add_oem(line, d->cat == C_COMP ? si.bios_name : si.vbios_name);
         lab(dc, y, "BIOS:", line[0] ? line : "unbekannt", w);
     } else
-        lab(dc, y, "Hersteller:", v ? v : d->pci >= 0 || d->drv >= 0 || d->pnp >= 0 ? "unbekannt" :
+        lab(dc, y, "Hersteller:", v ? v : d->pci >= 0 || (d->drv >= 0 && !GUI7) || d->pnp >= 0 ? "unbekannt" :
                                   "(Standardger\xE4t)", w);
     line[0] = 0;
     add_loc(d);
@@ -1265,6 +1322,10 @@ static void page_general(HDC dc, struct dev *d, short w, short h)
         pnp_id(line, nt[d->pnp].lid);
         add(line, nt[d->pnp].act == 2 ? " (vom BIOS eingestellt)" : " (von AT-DOS eingestellt)");
     }
+#ifdef FAPI32
+    else
+        dev_ident(d);
+#endif
     y += 20;
     if (line[0])
         lab(dc, y, "Kennung:", line, w);
@@ -1319,6 +1380,10 @@ static void page_driver(HDC dc, struct dev *d, short w, short h)
         text(dc, 16, y, w - 16, h - 16, line, DT_LEFT | DT_WORDBREAK);
         return;
     }
+#ifdef FAPI32
+    dev_driver(dc, d, w, h);
+    return;
+#endif
     x = &dt[d->drv].d;
     lab(dc, y, "Treiberdatei:", dfile[0] ? dfile : drv_name(d), w);
     if (dfile[0]) {
@@ -1373,7 +1438,7 @@ static void page_res(HDC dc, struct dev *d, short w, short h)
     short y = TABH + 58, i, j, k, n = 0, b = y + 18 + 16 + NRESD * 15 + 6;
     struct res *a, *c;
     if (!d->nr) {
-        text(dc, 16, y, w - 16, h - 16, d->pci >= 0 ?
+        text(dc, 16, y, w - 16, h - 16, d->pci >= 0 && !GUI7 ?
              "F\xFCr dieses Ger\xE4t ist nichts angemeldet. Speicherbereiche von PCI-Karten zeigt AT-DOS nicht an." :
              "Dieses Ger\xE4t belegt keine eigenen Ressourcen.", DT_LEFT | DT_WORDBREAK);
         return;
@@ -1599,10 +1664,49 @@ static void rescan(void)
     GuiSetCursor(GuiLoadCursor(IDC_ARROW));
 }
 
+#ifdef FAPI32
+static char busy;                       /* Eigenschaften offen            */
+/* Ein Stick kam oder ging: neu lesen, der Baum bleibt, wie er ist */
+static void look(void)
+{
+    static unsigned open[NDEV];
+    unsigned at = prop_dev() >= 0 ? dx[prop_dev()].id : 0;
+    short i, n = 0, oldtop = top;
+    if (busy || dev_sum() == devsum)
+        return;
+    for (i = 0; i < nd; i++)
+        if (devopen[i])
+            open[n++] = dx[i].id ? dx[i].id : ~(unsigned)i;
+    scan();
+    memset(devopen, 0, sizeof(devopen));
+    while (n--)
+        for (i = 0; i < nd; i++)
+            if (open[n] == (dx[i].id ? dx[i].id : ~(unsigned)i))
+                devopen[i] = 1;
+    open_problems();
+    rebuild();
+    for (i = 0; at && i < nrow; i++)
+        if (rw[i].kind == K_DEV && dx[rw[i].ref].id == at)
+            cur = i;
+    scroll_to(oldtop);
+    enable();
+    GuiInvalidateRect(htree, 0, 0);
+    GuiInvalidateRect(hmain, 0, 1);
+}
+#endif
+
 static void command(WORD id)
 {
     switch (id) {
+#ifdef FAPI32
+    case ID_PROPS:
+        busy = 1;
+        props();
+        busy = 0;
+        return;
+#else
     case ID_PROPS: props(); return;
+#endif
     case ID_SCAN: rescan(); return;
     case ID_EXIT: GuiPostMessage(hmain, WM_CLOSE, 0, 0); return;
     case ID_VTYPE: case ID_VCONN: case ID_VRES:
@@ -1656,7 +1760,7 @@ static void key(WORD k)
         break;
     case VK_RETURN:
         if (prop_dev() >= 0)
-            props();
+            command(ID_PROPS);
         else
             toggle(cur);
         break;
@@ -1852,6 +1956,12 @@ static long mainproc(HWND h, WORD m, WORD wp, DWORD lp)
     case WM_COMMAND:
         command(wp);
         return 0;
+#ifdef FAPI32
+    case WM_TIMER:
+        if (!GuiIsIconic(h))
+            look();
+        return 0;
+#endif
     case WM_CLOSE:
         GuiDestroyWindow(h);
         return 0;
@@ -1876,8 +1986,10 @@ static void menus(void)
     GuiAppendMenu(mview, MF_STRING, ID_VTYPE, "Ger\xE4te nach &Typ");
     GuiAppendMenu(mview, MF_STRING, ID_VCONN, "Ger\xE4te nach &Verbindung");
     GuiAppendMenu(mview, MF_STRING, ID_VRES, "&Ressourcen nach Typ");
+#ifndef FAPI32                          /* dort hat alles einen Platz     */
     GuiAppendMenu(mview, MF_SEPARATOR, 0, 0);
     GuiAppendMenu(mview, MF_STRING, ID_HIDDEN, "&Ausgeblendete Ger\xE4te anzeigen");
+#endif
     GuiAppendMenu(hmenu, MF_POPUP, mview, "&Ansicht");
     m = GuiCreatePopupMenu();
     GuiAppendMenu(m, MF_STRING, ID_HELP, "&Inhalt\tF1");
@@ -1931,6 +2043,9 @@ void main(void)
     GuiShowWindow(hmain, SW_SHOWNORMAL);
     GuiUpdateWindow(hmain);
     GuiSetFocus(htree);
+#ifdef FAPI32
+    GuiSetTimer(hmain, 1, 2000);
+#endif
     while (GuiGetMessage(&mg, 0, 0, 0)) {
         GuiTranslateMessage(&mg);
         GuiDispatchMessage(&mg);

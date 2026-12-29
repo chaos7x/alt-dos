@@ -78,6 +78,7 @@ sym media fenster MEDIA
 sym soundrec fenster SOUNDREC
 sym mem text SYSINFO
 sym sysinfo fenster SYSINFO
+sym devmgr fenster DEVMGR
 sym ipconfig text CPNETZ
 sym fdisk text DISKMAN
 sym chkdsk text DISKMAN
@@ -154,11 +155,13 @@ fapi print "$ALT -Igui -Wl,-u,lib_com_open" ../apps/task_print.c print/render.c 
 # fuehrt nach $B/build
 mkdir -p $B/build/icons $B/inc
 python3 ../tools/mkcards.py $B/build/icons/cards.h
-WINAPPS="calc sol charmap calendar taskmgr write terminal control printman winhelp ctldesk atsaver cdplayer media sysinfo soundrec"
+python3 -c "import sys; sys.path.insert(0, '../tools'); import mkicons; mkicons.devicons('$B/build/icons/devicons.h')"
+WINAPPS="calc sol charmap calendar taskmgr write terminal control printman winhelp ctldesk atsaver cdplayer media sysinfo soundrec devmgr"
 for t in $WINAPPS; do
     case $t in calc) u=;; *) u="../apps/acc.c ../apps/util.c";; esac
     case $t in winhelp) u="../apps/hlpfile.c ../apps/util.c";; esac
     case $t in taskmgr) u="$u fapi/policy.c";; esac
+    case $t in devmgr) u="$u -I$B/build/icons";; esac
     case $t in control) u=;; ctldesk|atsaver) u="-Wl,-u,tt_use -DCRYPTO_HOST -DCRYPT_C32 fapi/crypt32.c ../apps/crypto.c ../apps/util.c";; esac
     fapi $t "$ALT -Igui -I$B/inc -DGUI_ANSI -include atgui.h" ../apps/task_$t.c $u -L$B -lgui32
 done

@@ -227,6 +227,8 @@ py "Medienwiedergabe, 486, 4 MB"        mediatest.py $T/b -maus=usb -cpu 486 -m 
 py "Medienwiedergabe, UEFI"             mediatest.py $T/b -maus=tablett -uefi -m 128
 py "Diagnose, 486, 4 MB"                 devtest.py $T/b -teile=alt -maus=usb -cpu 486 -m 4
 py "Diagnose, UEFI"                      devtest.py $T/b -teile=neu -maus=tablett -uefi -m 128
+py "Geräte-Manager, 486, 4 MB"          devmgrtest.py $T/b -teile=alt -maus=usb -cpu 486 -m 4
+py "Geräte-Manager, UEFI"                devmgrtest.py $T/b -teile=neu -maus=tablett -uefi -m 128
 if command -v smbd >/dev/null; then     # Paket samba
 py "Netzlaufwerke, 486, 2 MB, SMB 2.1"  smbtest.py $T/b -kurz -nic=rtl8139 -cpu 486 -m 2 -smb=SMB2_10
 py "Netzlaufwerke, UEFI, verschluesselt" smbtest.py $T/b -kurz -nic=e100 -uefi -m 128 -krypt

@@ -1663,8 +1663,16 @@ Treibern, die Karten am PCI-Bus.
   252 KB (Code und Daten). Offen auf der Seite „Geräte“ liest es alle 2 s neu und braucht
   dafür auf dem 486DX/33 (86Box) 1,4 % der Rechenzeit, als Symbol nichts.
 
+**Geräte-Manager** (`DEVMGR`, 29.12.2026, Auftrag des Nutzers): ebenfalls das Programm der 6.x
+(`apps/task_devmgr.c`), mit denselben drei Ansichten (nach Typ, nach Verbindung, Ressourcen) und
+den Eigenschaften „Allgemein“, „Treiber“ und „Ressourcen“. Gesammelt wird anders als dort
+(`kernel7/prog/devlist.c`): Der Kernel nennt Geräte und Treiber selbst, geraten wird nichts.
+Steckt ein USB-Gerät neu oder fehlt eines, liest das Fenster nach höchstens 2 s neu ein und
+behält die aufgeklappten Zweige. Ein gelbes Zeichen heißt wie in der 6.x: kein Treiber. Geprüft in
+QEMU mit `devmgrtest.py` (alte und neue Controller).
+
 **Grenzen:** Ändern lässt sich nichts, Treiber lassen sich nicht im Betrieb laden oder
-entfernen; der Geräte-Manager der 6.x (`DEVMGR`) fehlt. Aus der seriellen Leitung und dem
+entfernen. Aus der seriellen Leitung und dem
 Druckeranschluss werden nur die Anschlüsse gezeigt, nicht, was daran hängt.
 
 ## Fenster für Programme der FAPI32
@@ -2321,7 +2329,7 @@ Ganze Reihe `test.sh`: 138 von 138 gut.
 
 ## Nächste Schritte (Vorschlag)
 
-1. Weitere Programme der Oberfläche der 6.x (DEVMGR). Drucker an
+1. Weitere Programme der Oberfläche der 6.x. Drucker an
    USB (`USBPRINT`) und im Netz (Port 9100, LPR) nach der 6.9.
 2. Weitere Grafikkarten; Sektoren zu 4 KB.
 3. CFDISK, für Platten, die andere Systeme mit GPT angelegt haben.
