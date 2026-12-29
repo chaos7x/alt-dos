@@ -421,6 +421,7 @@ static int ld_find(LPCSTR mn)
             return i;
     return -1;
 }
+#define RL_N 512
 static int reloc_seg(struct w16mod FAR *w, int s)
 {
     static WORD cnt;
@@ -428,20 +429,26 @@ static int reloc_seg(struct w16mod FAR *w, int s)
     static char mn[10];
     WORD isc;
     void FAR *fp;
-    WORD sel = w->seg[s].sel;
+    WORD sel = w->seg[s].sel, n = 32;
+    BYTE FAR *q0 = (BYTE FAR *)rb;
+    static WORD __far rl_sel;           /* 4 KB, bleibt: Word und Excel   */
+    if (!rl_sel)                        /* haben bis zu 900 je Segment    */
+        rl_sel = seg_new(RL_N * 8);     /* (6.9, B31)                     */
+    if (rl_sel)
+        q0 = MKFP(rl_sel, 0), n = RL_N;
     if (lread_near(&cnt, 2))
         return 1;
-    for (i = 0; i < cnt; i += 32) {
-        WORD k = cnt - i > 32 ? 32 : cnt - i;
-        if (lread_near(rb, k * 8))
+    for (i = 0; i < cnt; i += n) {
+        WORD k = cnt - i > n ? n : cnt - i;
+        if (lread_sel(SELOF(q0), OFFOF(q0), k * 8))
             return 1;
         for (j = 0; j < k; j++) {
-            BYTE *r = rb + j * 8;
+            BYTE FAR *r = q0 + j * 8;
             src = r[0];
             fl = r[1];
-            cur = W(r + 2);
-            a = W(r + 4);
-            b = W(r + 6);
+            cur = *(WORD FAR *)(r + 2);
+            a = *(WORD FAR *)(r + 4);
+            b = *(WORD FAR *)(r + 6);
             switch (fl & 3) {
             case 0:                             /* intern                */
                 if ((a & 0xFF) == 0xFF) {
@@ -1290,6 +1297,20 @@ bad:
     return 1;
 }
 #pragma code_seg("w16ldr16_TEXT", "W16CODE")
+/* Kopf und Tabellen der Datei, aus der zuletzt nachgeladen wurde, bleiben
+   da: Excel holt beim Oeffnen einer Mappe ueber 100 Segmente nach und las
+   sie jedes Mal neu (6.9, docs/OPTIMIERUNG.md B31). hc_drop, wenn das
+   Modul endet */
+static struct w16mod FAR * __far hc_w;
+static WORD __far hc_sel, __far hc_base;
+static BYTE __far hc_nh[64];
+static void hc_drop(struct w16mod FAR *w)
+{
+    if (!w || hc_w != w)
+        return;
+    hc_w = 0;
+    seg_del(hc_sel);
+}
 int np_read(struct w16mod FAR *w, int s)
 {
     WORD sh;
@@ -1299,8 +1320,20 @@ int np_read(struct w16mod FAR *w, int s)
     tsel = 0;
     if (NK_FAILED(lh))
         return 1;
-    if (hdr_read())
+    if (hc_w != w)                              /* nie zwei: Speicher    */
+        hc_drop(hc_w);
+    if (hc_w) {
+        fmemcpy((void FAR *)nh, hc_nh, 64);
+        tsel = hc_sel;
+        tbase = hc_base;
+    } else if (hdr_read())
         goto out;
+    else if (!w->mdb) {
+        hc_w = w;
+        hc_sel = tsel;
+        hc_base = tbase;
+        fmemcpy(hc_nh, (void FAR *)nh, 64);
+    }
     if (w->mdb) {
         rc = sl_np(w, s);
         goto out;
@@ -1316,7 +1349,7 @@ int np_read(struct w16mod FAR *w, int s)
     seg_code(&w->seg[s]);
     rc = 0;
 out:
-    if (tsel)
+    if (tsel && hc_w != w)
         seg_del(tsel);
     lh_close();
     return rc;
@@ -1964,6 +1997,7 @@ void w16_free(int m)
     icon_mod_free(m);                           /* Symbole aus LoadIcon  */
     ls_drop(MAKELONG(0, m + 1));
     rh_drop();
+    hc_drop(w);
     if (w->seg_sel && w->autodata) {
         user_mod_free(w->seg[w->autodata - 1].sel);
         atom_mod_free(w->seg[w->autodata - 1].sel);

@@ -1186,6 +1186,10 @@ Weiterarbeit der 286-Linie (freigegeben: `5.0` bis `5.8`, neueste: `v5.8`).
   Rahmen-Statics verdecken nichts mehr, die gewählte Clip-Region eines DC
   bleibt bei Fensteränderungen erhalten; Schriftgrößen und Textmaße
   richten sich nach dem Abbildungsmodus
+- Start von Word und Excel (6.9, 29.12.2026): gemerkte Dateisuchen, Lesen
+  direkt aus dem Plattencache, Schriftbreiten aus der Schriftdatei; Word
+  startet auf dem 486 in rund 60 % der Zeit, Dokumente öffnen dreimal so
+  schnell (`docs/OPTIMIERUNG.md` „Office-Start gegen NT 3.51“)
 - Office-Tempo (6.7/5.7, 24.12.2026): gerechnete TrueType-Zeichen bleiben
   in `\DOS\SYSTEM\GLYPHS.DAT` über den Neustart erhalten (darf gelöscht
   werden), Zeichnen mit 256 Farben, INI-Abfragen und Namenssuche auf HPFS
