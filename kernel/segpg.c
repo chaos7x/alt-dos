@@ -828,6 +828,8 @@ void __far sa_discard(unsigned long lp)
    der Selektor oben auf einem Kernelstapel eines Threads liegt (Ruecksprung
    nach Ring 3, gesicherte Segmentregister: dort gaebe es #NP im Ring 0).
    -> frei gewordene Seiten, 0 = nicht verworfen */
+extern signed char x_g, x_w;            /* w16proc.c                      */
+void __far x_touch(int t, unsigned i);
 static unsigned sa_disc(unsigned long lp0)
 {
     unsigned i, q, n = 0;
@@ -840,7 +842,8 @@ static unsigned sa_disc(unsigned long lp0)
             continue;
         for (i = 2; i < LDTN(p); i++) {
             struct desc __far *x = LDT(p, i);
-            if ((x->access & 0x98) == 0x98 && !(x->rsv & D_ALIAS) &&
+            if (((x->access & 0x98) == 0x98 || (x->access & 0x9A) == 0x90) &&
+                !(x->rsv & D_ALIAS) &&
                 sa_is(x) && sa_lp(x) == lp0) {
                 d = x;
                 break;
@@ -852,7 +855,8 @@ static unsigned sa_disc(unsigned long lp0)
     p--;
     for (q = 0; q < NTASK; q++) {               /* Threads des Prozesses */
         unsigned __far *w;
-        if (task[q].state == T_FREE || PR(q) != p || !kstk_pg[q])
+        if (task[q].state == T_FREE || !kstk_pg[q] ||
+            (PR(q) != p && !(p == x_g && q == x_w)))
             continue;
         scratch_map(PG_LIN(kstk_pg[q]), 4095);
         w = MK_FP(SCRATCH, 4096 - 512);
@@ -861,6 +865,7 @@ static unsigned sa_disc(unsigned long lp0)
                 return 0;
     }
     d->access &= 0x7F;
+    x_touch(p, i);
     n = 0;
     for (q = 0; q < 16; q++) {
         e = sa_pte(lp0 + q, &pt);

@@ -88,6 +88,10 @@ REM SET TEMP=D:\TEMP
 REM Language of the programs: DE (German, default) or EN (English):
 REM SET LANG=EN
 
+REM Win16 programs apart from the desktop: 1 = all, 0 = none; if omitted,
+REM those checked in their properties (Program Manager)
+REM SET WIN16PROC=1
+
 REM Programs at the same time (16-96, like THREADS= in OS/2); if omitted
 REM 32 below 8 MB, 64 below 32 MB, otherwise 96
 REM TASKS=64

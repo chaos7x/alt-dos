@@ -91,6 +91,24 @@ _tsw_zur:                               ; auch "alte Stelle" fuer TaskGetCSIP
         pop     bp
         retf
 
+; void xw_go(unsigned __far *save)  (cdecl, fern) - Win16-Programme in
+; eigenem Prozess (split.c): wie tsw den Stapel der Hauptschleife merken,
+; dann auf das Programm warten, das drueben rechnet. INT CDh faengt der
+; Kernel (w16proc.c) ab und setzt die Register des Aufrufs ein, mit dem es
+; sich meldet - nach der Frist die von tsw_zur
+global _xw_go
+_xw_go:
+        push    bp
+        mov     bp, sp
+        push    si
+        push    di
+        push    ds
+        les     bx, [bp+6]
+        mov     [es:bx], ss
+        mov     [es:bx+2], sp
+        int     0CDh
+        jmp     _tsw_zur
+
 ; Stapelrahmen fuer den ersten Wechsel in einen neuen Task:
 ; tsw nimmt ds, di, si, bp und kehrt per RETF nach tstart zurueck.
 global _tstart

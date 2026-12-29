@@ -88,6 +88,10 @@ REM SET TEMP=D:\TEMP
 REM Sprache der Programme: DE (Vorgabe) oder EN (Texte in Englisch):
 REM SET LANG=EN
 
+REM Win16-Programme getrennt von der Oberflaeche: 1 = alle, 0 = keine; ohne
+REM Angabe die mit Haken in den Eigenschaften (Programm-Manager)
+REM SET WIN16PROC=1
+
 REM Programme gleichzeitig (16-96, wie THREADS= bei OS/2); ohne Angabe
 REM 32 unter 8 MB, 64 unter 32 MB, sonst 96
 REM TASKS=64

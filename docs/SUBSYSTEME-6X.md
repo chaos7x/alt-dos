@@ -28,6 +28,9 @@ abschaltbarer Versuch (Version 6.99) vorgemerkt – `docs/FAHRPLAN.md` Schritt 5
 Liste „Bewusst nicht für 6.x“ am Ende ist der Stand vom 21.12.2026 und
 wird vor Beginn Punkt für Punkt neu entschieden.
 
+**Nachtrag 29.12.2026:** Der Versuch 6.99 ist gebaut und nach Entscheidung
+des Nutzers ausgeschaltet in der 6.9 (`docs/ZWEI-PROZESSE.md`).
+
 **Nachtrag 24.12.2026** (Entscheidung des Nutzers): In 6.8 werden Win16
 und Win32s eigene Module, `WIN16.DLL` und `WIN32S.DLL`, die erst bei Bedarf
 geladen werden. GUI.EXE behält die eigene Oberfläche. Der Prozess bleibt in

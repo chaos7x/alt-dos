@@ -429,7 +429,9 @@ struct fapi_joy {
                                        BX = SEG_*, CX/DX siehe dort -> 0,
                                        FAPI_ERROR */
 #define SEG_TOCODE          0       /* CX = eigenes Datensegment -> Code
-                                       (lesbar), gleicher Selektor     */
+                                       (lesbar), gleicher Selektor. DX = 1:
+                                       laeuft im rufenden Prozess, auch wenn
+                                       SEG_SPLIT Programme getrennt haelt */
 #define SEG_TODATA          1       /* CX = Codesegment -> wieder Daten */
 #define SEG_REALLOC         2       /* CX = Datensegment, DX = neue Groesse
                                        (0 = 64 KB), Selektor bleibt, Inhalt
@@ -455,7 +457,8 @@ struct fapi_joy {
                                        lagerungsdatei), der #NP-Handler
                                        (SEG_NPHND) laedt es neu        */
 #define SEG_ALIAS           7       /* CX = eigener Selektor, DX = 0 Daten,
-                                       1 Code -> neuer Alias-Eintrag (gleiche
+                                       1 Code, 2 Code im rufenden Prozess
+                                       (SEG_SPLIT) -> neuer Alias-Eintrag (gleiche
                                        Basis/Grenze; frei mit DosFreeSeg) */
 #define SEG_GETDESC         8       /* CX = Selektor, DS:DX = struct
                                        fapi_segdesc <- Basis, Grenze, Zugriff */
@@ -548,6 +551,40 @@ struct fapi_w32mem { unsigned long off, len; unsigned short op; };
                                        Bit), IRETD setzt fort. Fehlt die
                                        Stapelseite, erst beim naechsten Takt
                                        (6.8, Threads in Win32-Programmen) */
+#define SEG_SPLIT           21      /* Win16-Programme in eigenem Prozess (6.9,
+                                       Versuch, kernel/w16proc.c): CX =
+                                       SPLIT_*, DS:DX siehe dort        */
+#define SPLIT_OPEN          1       /* GUI: DS:DX = struct fapi_split     */
+#define SPLIT_JOIN          2       /* W16PROC.EXE wird der zweite Prozess;
+                                       danach INT CDh: kehrt erst zurueck,
+                                       wenn die GUI endet                 */
+#define SPLIT_KILL          3       /* GUI: das Programm, das seit der Frist
+                                       rechnet, abbrechen                 */
+#define SPLIT_STAT          4       /* DS:DX = struct fapi_splitstat, 0 =
+                                       zweiter Prozess ist da             */
+#define SPLIT_CLOSE         5       /* GUI: doch nicht (W16PROC fehlt)    */
+struct fapi_split {
+    unsigned short ip, cs;              /* dorthin, wenn ein Programm laenger
+                                           rechnet, mit SS:SP aus save    */
+    void __far *save;                   /* SS, SP der Hauptschleife       */
+    void __far *late;                   /* Wort: 1 = Frist um, 2 = zweiter
+                                           Prozess beendet                */
+    void __far *cur;                    /* Wort: laufende Task der GUI, unter
+                                           0 = Hauptschleife (wartet ohne
+                                           Frist)                         */
+    unsigned short fill;                /* 64-KB-Segment voller CDh       */
+    unsigned short own;                 /* erster LDT-Platz der Programme */
+    unsigned short ncs;                 /* ein Codeselektor der GUI       */
+    unsigned char  local[32];           /* Codesegmente der GUI (Bit je LDT-
+                                           Platz), die auch dort laufen   */
+};
+struct fapi_splitstat {
+    unsigned long calls, rets;          /* Wechsel zur GUI, zum Programm  */
+    unsigned long lazy, faults, late;   /* Deskriptoren uebertragen; INT n,
+                                           #NP, Fehler; Fristen           */
+    unsigned short ldt;                 /* LDT-Eintraege dort             */
+    short w;                            /* Prozess, -1 keiner             */
+};
 struct fapi_xcpt_info {
     unsigned short vec, err;            /* Ausnahme, Fehlercode           */
     unsigned short ip, cs, flags, sp, ss, ds, es;   /* beim Fehler        */

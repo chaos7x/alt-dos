@@ -870,6 +870,10 @@ Nutzers) – das Win16-Teilsystem ist `WIN16.DLL`, bei Bedarf geladen, noch
 im Prozess der GUI (`docs/GUI-WIN16.md` „WIN16.DLL“). 6.99 würde diese DLL in einen eigenen Prozess legen
 (Vorschlag). Was oben `WIN16.EXE` heißt, wäre dann nur der Wirt der DLL.
 
+Stand 29.12.2026: Der Versuch ist gebaut, mit einem anderen Schnitt: nicht
+die `WIN16.DLL`, sondern der Code der Win16-Programme läuft im zweiten
+Prozess (`docs/ZWEI-PROZESSE.md`).
+
 ## DOS-Box aus „Programme“ (02.12.2026)
 
 Vom Nutzer gemeldet: der Eintrag „DOS-Box“ (COMMAND.COM) wurde nicht
@@ -1175,8 +1179,8 @@ mit Office-Titeln, Zubehör mit Bildlauf).
 
 Grenze: hängt ein **Win16**-Programm, steht die ganze Oberfläche (ein
 Prozess, kooperativ wie Windows 3.x) – dann hilft nur TASKMAN (GUI.EXE
-beenden). Mit „Win16 als eigener Prozess“ (Versuch 6.99) fällt
-das weg.
+beenden). Mit dem Haken „In getrenntem Speicherbereich“ (6.9,
+`docs/ZWEI-PROZESSE.md`) fällt das weg.
 
 Geprüft in QEMU: Strg+Umschalt+Esc aus PROGMAN öffnet ihn, zweites
 Drücken holt dasselbe Fenster; alle drei Karten; Testprogramm, das nach

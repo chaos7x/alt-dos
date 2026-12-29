@@ -552,11 +552,13 @@ static void pend_add(WORD sel, WORD cur, BYTE src, BYTE fl, WORD ord, BYTE code,
         fstrncpy(p->nm, pend_nm, sizeof(p->nm));
     pend_n++;
 }
-#pragma aux lar_p = 0x0F 0x02 0xC3 0x74 0x02 0x31 0xC0 __parm [__bx] __value [__ax];
+#pragma aux lar_p = 0x0F 0x02 0xC3 0x74 0x02 0x31 0xC0 \
+    0x88 0xE3 0x80 0xE3 0x1A 0x80 0xFB 0x10 0x75 0x03 0x80 0xCC 0x0A \
+    __parm [__bx] __value [__ax] __modify [__bx];
 unsigned lar_p(unsigned sel);           /* LAR ax,bx; Fehler 0           */
 static void pend_apply(int m, BYTE who)
 {
-    WORD i, k = 0;
+    WORD i, k = 0, g;
     for (i = 0; i < pend_n; i++) {
         struct pend FAR *p = (struct pend FAR *)MKFP(pend_sel, i * sizeof(struct pend));
         void FAR *fp;
@@ -578,10 +580,10 @@ static void pend_apply(int m, BYTE who)
             continue;                   /* verworfen: np_load loest beim
                                            Neuladen direkt auf           */
         if (p->code)
-            fapi_call(NK_SEGCTL, SEG_TODATA, p->sel, 0);
+            g = xw_todata(p->sel);
         patch_chain(p->sel, p->cur, p->src, p->fl, SELOF(fp), OFFOF(fp));
         if (p->code)
-            fapi_call(NK_SEGCTL, SEG_TOCODE, p->sel, 0);
+            fapi_call(NK_SEGCTL, SEG_TOCODE, p->sel, g);
     }
     pend_n = k;
 }
@@ -711,7 +713,7 @@ out:
    auslagern (SEG_DISCARD), np_load laedt es beim naechsten Zugriff neu */
 static void seg_code(struct w16seg FAR *g)
 {
-    fapi_call(NK_SEGCTL, SEG_TOCODE, g->sel, 0);
+    fapi_call(NK_SEGCTL, SEG_TOCODE, g->sel, xw_dx());
     if (w16_lazy && g->fpos && (g->flags & 0x1000))
         fapi_call(NK_SEGCTL, SEG_DISCARD, g->sel, 0);
 }
@@ -1251,6 +1253,8 @@ found:
         WORD olh = lh, otsel = tsel, otbase = tbase, onm = nmiss, otr = tr_sel, oto = tr_off, sv;
         unsigned long olpos = lpos;
         int rc;
+        BYTE old = xw_ld;
+        xw_ld = w->ingui ? 1 : 2;
 #ifdef CPU386
         if (np_res) {                           /* Vorrat fuer Kopf und  */
             seg_del(np_res);                    /* Puffer freigeben      */
@@ -1264,12 +1268,13 @@ found:
         tr_sel = 0;                             /* eigene Spur-Stummel   */
         rc = np_read(w, s);
         if (tr_sel)
-            fapi_call(NK_SEGCTL, SEG_TOCODE, tr_sel, 0);
+            fapi_call(NK_SEGCTL, SEG_TOCODE, tr_sel, xw_dx());
         tr_sel = otr;
         tr_off = oto;
         fmemcpy((void FAR *)nh, MKFP(sv, 0), 64);
         seg_del(sv);
         lh = olh; tsel = otsel; tbase = otbase; nmiss = onm; lpos = olpos;
+        xw_ld = old;
 #ifdef CPU386
         np_res = seg_new(NP_RES);
 #endif
@@ -1496,9 +1501,9 @@ static int sl_boot2(struct w16mod FAR *w, WORD sh, WORD ss)
     *(DWORD FAR *)(hd + 20) = (DWORD)(void FAR *)EntryAddrProc;
     *(DWORD FAR *)(hd + 36) = (DWORD)(void FAR *)FarSetOwner;
     if (!(w->seg[0].flags & 1))
-        fapi_call(NK_SEGCTL, SEG_TOCODE, w->seg[0].sel, 0);
+        fapi_call(NK_SEGCTL, SEG_TOCODE, w->seg[0].sel, xw_dx());
     if (tr_sel) {                               /* Spur-Stummel der      */
-        fapi_call(NK_SEGCTL, SEG_TOCODE, tr_sel, 0);  /* Importe vor dem */
+        fapi_call(NK_SEGCTL, SEG_TOCODE, tr_sel, xw_dx());  /* Importe vor dem */
         tr_sel = 0;                             /* ersten Aufruf zu Code */
     }
     ds = ss;
@@ -1531,7 +1536,7 @@ static int sl_boot2(struct w16mod FAR *w, WORD sh, WORD ss)
                den Modulverweis auf die noch nicht geladene andere DLL 0 */
             w->seg[i].lazy = 1;
             w->seg[i].fpos = 1;
-            fapi_call(NK_SEGCTL, SEG_TOCODE, w->seg[i].sel, 0);
+            fapi_call(NK_SEGCTL, SEG_TOCODE, w->seg[i].sel, xw_dx());
             fapi_call(NK_SEGCTL, SEG_ABSENT, w->seg[i].sel, 0);
             continue;
         }
@@ -1550,7 +1555,7 @@ static int sl_boot2(struct w16mod FAR *w, WORD sh, WORD ss)
         }
         w->seg[i].fpos = 0;
         if (!(w->seg[i].flags & 1) && !(lar_p(r | 7) & 0x0800))
-            fapi_call(NK_SEGCTL, SEG_TOCODE, r | 7, 0);
+            fapi_call(NK_SEGCTL, SEG_TOCODE, r | 7, xw_dx());
         if (w16_trace)
             glogn("  LoadAppSeg -> ", r);
     }
@@ -1620,7 +1625,7 @@ static int sl_np(struct w16mod FAR *w, int s)
     }
     w->seg[s].lazy = 0;
     if (!(lar_p(w->seg[s].sel | 7) & 0x0800))
-        fapi_call(NK_SEGCTL, SEG_TOCODE, w->seg[s].sel | 7, 0);
+        fapi_call(NK_SEGCTL, SEG_TOCODE, w->seg[s].sel | 7, xw_dx());
     return 0;
 }
 
@@ -1632,9 +1637,9 @@ void w16_patch(WORD sel)
         if (wm[m].used && wm[m].seg_sel)
             for (s = 0; s < wm[m].nseg; s++)
                 if ((wm[m].seg[s].sel | 7) == (sel | 7) && !(wm[m].seg[s].flags & 1)) {
-                    fapi_call(NK_SEGCTL, SEG_TODATA, wm[m].seg[s].sel, 0);
+                    WORD g = xw_todata(wm[m].seg[s].sel);
                     fix_prologs(&wm[m], s);
-                    fapi_call(NK_SEGCTL, SEG_TOCODE, wm[m].seg[s].sel, 0);
+                    fapi_call(NK_SEGCTL, SEG_TOCODE, wm[m].seg[s].sel, g);
                     return;
                 }
 }
@@ -1775,6 +1780,7 @@ int w16_load(LPCSTR path0)
     if (hdr_read())
         goto out;
     w->used = 1;
+    w->ingui = (BYTE)xw_dx();
     w->refs = 1;
     full_path(path, w->path, sizeof(w->path));   /* voll: Programme wechseln das Verzeichnis */
     o = W(nh + 0x26);                           /* residente Namen: erster */
@@ -1889,7 +1895,7 @@ int w16_load(LPCSTR path0)
         if (!(w->seg[s].flags & 1)) {           /* erst Code (die CPU prueft
                                                    den Typ vor P), dann P = 0 */
             if (w->seg[s].lazy) {
-                fapi_call(NK_SEGCTL, SEG_TOCODE, w->seg[s].sel, 0);
+                fapi_call(NK_SEGCTL, SEG_TOCODE, w->seg[s].sel, xw_dx());
                 fapi_call(NK_SEGCTL, SEG_ABSENT, w->seg[s].sel, 0);
                 if (w->seg[s].flags & 0x1000)   /* gleich verwerfbar: die */
                     fapi_call(NK_SEGCTL, SEG_DISCARD, w->seg[s].sel, 0);
@@ -1901,7 +1907,7 @@ int w16_load(LPCSTR path0)
         }
 loaded:
     if (tr_sel) {                               /* Spur: Stummel zu Code */
-        fapi_call(NK_SEGCTL, SEG_TOCODE, tr_sel, 0);
+        fapi_call(NK_SEGCTL, SEG_TOCODE, tr_sel, xw_dx());
         tr_sel = 0;
     }
     w->rsh = w->res_sel ? *(WORD FAR *)MKFP(w->res_sel, 0) : 0;

@@ -66,3 +66,6 @@ void __far kf_blk_invalidate(void) { blk_invalidate(); }
 int __far kf_blk_media(int dev) { return blk_media(dev); }
 int __far kf_blk_nomedia(int dev) { return blk_nomedia(dev); }
 unsigned __far kf_kseg_alloc(unsigned long bytes) { return kseg_alloc(bytes); }
+
+extern void drv_call(unsigned code_sel, unsigned data_sel, unsigned entry, unsigned req_off);
+void __far kf_drv_call(unsigned c, unsigned d, unsigned e, unsigned r) { drv_call(c, d, e, r); }

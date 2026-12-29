@@ -526,7 +526,7 @@ Neues, und DOS-Box, FAPI- und Win16-Seite nehmen denselben Weg.
   /DELETE]]`, Fehler mit den Nummern des LAN Manager (2273 Name nicht
   gefunden, 2282 Empfänger nimmt nichts an …).
 
-**POPUP.EXE** (`apps/task_popup.c`, Diskette 4): Liste, ganzer Text,
+**POPUP.EXE** (`apps/task_popup.c`, Diskette 8): Liste, ganzer Text,
 Antworten, neue Nachricht, Löschen; Klang und „Fenster nach vorn“
 abschaltbar (Registry `HKCU\Software\AT-DOS\Popup`). Fragt den Mailslot
 einmal je Sekunde. Läuft es nicht, hebt der Dienst Nachrichten auf und

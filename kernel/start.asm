@@ -707,7 +707,7 @@ exc7:   pushad
         cld
         mov     ax, sp                  ; -> struct emu_regs
         sti
-        call    fpu_emu_
+        call    KCODE4:fpu_emu_
         cli
         pop     gs
         pop     fs
@@ -1946,6 +1946,153 @@ rm_int10_:
 ; ---------------------------------------------------------------------------
 segment _TEXTEND
 code_end:
+
+; ---------------------------------------------------------------------------
+; Kurzer Weg zwischen GUI und Win16-Programm (w16proc.c, 6.9). Das
+; Gate von #GP zeigt hierher, solange es W16PROC gibt. Zwei Faelle, je
+; Aufruf einer: das Programm ruft eine Funktion (INT CDh aus der Fuellung)
+; und die Funktion kehrt mit RETF [n] ins Programm zurueck. Alles, was nicht
+; genau so aussieht, geht unveraendert an exc13 und damit an x_trap.
+; Stapel: [bp+2] Fehlercode, +6 EIP, +10 CS, +14 EFLAGS, +18 ESP, +22 SS
+extern _current, _x_gi, _x_in, _x_aus, _x_late, _x_pk, _x_frist, _x_tk
+extern _x_lg, _x_lw, _x_tldt, _x_ownsel, _x_st, _x_p
+segment KTEXT4
+global x_fast_
+x_fast_:
+        push    bp
+        mov     bp, sp
+        push    ax
+        mov     ax, [ss:_x_gi]          ; GUI-Prozess in Ring 3, kein V86?
+        cmp     ax, [ss:_current]
+        jne     .no
+        test    byte [bp+16], 2
+        jnz     .no
+        test    byte [bp+10], 3
+        jz      .no
+        push    bx
+        push    ds
+        cmp     byte [ss:_x_in], 0
+        je      .gw
+        ; Programm -> GUI
+        cmp     word [bp+2], (0CDh << 3) | 2
+        jne     .no2
+        cmp     byte [ss:_x_aus], 0
+        jne     .no2
+        mov     ax, [ss:_x_ownsel]      ; auf dem Stapel der GUI: x_wtrap
+        cmp     [bp+22], ax             ; nimmt das Schreibrecht zurueck
+        jbe     .no2
+        lldt    [ss:_x_lg]
+        lar     ax, [bp+10]             ; Code der GUI und da?
+        jnz     .bw
+        and     ah, 98h
+        cmp     ah, 98h
+        jne     .bw
+        lds     bx, [ss:_x_tldt]
+        mov     ax, [ss:_x_lg]
+        mov     [bx], ax
+        mov     byte [ss:_x_in], 0
+        inc     dword [ss:_x_st]        ; calls
+        pop     ds
+        pop     bx
+        pop     ax
+        pop     bp
+        add     sp, 4
+        iretd
+.bw:    lldt    [ss:_x_lw]
+.no2:   pop     ds
+        pop     bx
+.no:    pop     ax
+        pop     bp
+        jmp     KCODE:exc13
+
+        ; GUI -> Programm
+.gw:    mov     al, [bp+2]              ; #GP(Selektor der LDT)?
+        and     al, 7
+        cmp     al, 4
+        jne     .no2
+        mov     al, [ss:_x_late]
+        or      al, [ss:_x_pk]
+        jnz     .no2
+        lds     bx, [ss:_x_p+12]        ; cur: laeuft ein Programm?
+        cmp     word [bx], 0
+        jl      .no2
+        push    eax
+        lar     eax, [bp+10]
+        test    eax, 400000h            ; 32-Bit-Code (D)
+        pop     eax
+        jnz     .no2
+        push    cx
+        push    dx
+        xor     cx, cx
+        mov     ds, [bp+10]
+        mov     bx, [bp+6]
+        mov     al, [bx]
+        cmp     al, 0CBh
+        je      .rf
+        cmp     al, 0CAh
+        jne     .no3
+        mov     cx, [bx+1]
+.rf:    mov     bx, [bp+18]
+        cmp     bx, 0FFFAh
+        ja      .no3
+        mov     ds, [bp+22]
+        mov     dx, [bx+2]              ; Ruecksprung DX:BX
+        mov     bx, [bx]
+        mov     ax, dx
+        xor     ax, [bp+2]              ; Fehlercode: RPL 0
+        cmp     ax, 3
+        jne     .no3
+        lldt    [ss:_x_lw]
+        lar     ax, dx                  ; Programmcode, da und lesbar?
+        jnz     .bg
+        and     ah, 9Ah
+        cmp     ah, 9Ah
+        jne     .bg
+        verw    [bp+22]
+        jnz     .bg
+        ; DS (oben auf dem Stapel gesichert), ES, FS, GS dort ladbar? Dann
+        ; neu laden: die GUI hat ihre eigenen Segmente noch im Register
+%macro XSEG 1
+        test    ax, 0FFFCh
+        jz      %%ok
+        verr    ax
+        jnz     .bg
+%%ok:
+%ifnidn %1,ds
+        mov     %1, ax
+%endif
+%endmacro
+        mov     ax, [bp-6]
+        XSEG    ds
+        mov     ax, es
+        XSEG    es
+        mov     ax, fs
+        XSEG    fs
+        mov     ax, gs
+        XSEG    gs
+        mov     [bp+6], bx
+        mov     [bp+10], dx
+        add     cx, 4
+        add     [bp+18], cx
+        lds     bx, [ss:_x_tldt]
+        mov     ax, [ss:_x_lw]
+        mov     [bx], ax
+        mov     byte [ss:_x_in], 1
+        mov     byte [ss:_x_frist], 1
+        mov     byte [ss:_x_tk], 0
+        inc     dword [ss:_x_st+4]      ; rets
+        pop     dx
+        pop     cx
+        pop     ds
+        pop     bx
+        pop     ax
+        pop     bp
+        add     sp, 4
+        iretd
+.bg:    lldt    [ss:_x_lg]
+.no3:   pop     dx
+        pop     cx
+        jmp     .no2
 
 ; KPAD2/KPAD4: Auffuellen, damit die naechste Codegruppe so liegt, dass
 ; QEMU 8.2 ihre Spruenge ueber die 64-KB-Grenze richtig ausfuehrt

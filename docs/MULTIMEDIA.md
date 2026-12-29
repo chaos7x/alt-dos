@@ -361,7 +361,7 @@ des Tonzustands ab (`mm_lkfree`/`mm_lkback`): vorher fütterte nur die
 Warteschleife nach, und mit AVI stockte der Ton auf dem 386.
 
 **Medienwiedergabe** `MEDIA.EXE` (`apps/task_media.c`, FX-Programm der
-Oberfläche, Gruppe Zubehör, Diskette 5; eigener Entwurf): Datei öffnen
+Oberfläche, Gruppe Zubehör, Diskette 8; eigener Entwurf): Datei öffnen
 (Video, Klang, MIDI) oder Audio-CD, Anzeige Stelle/Länge/Zustand und
 Gerät, Leiste zum Springen, Knöpfe Spielen, Pause, Stopp, Auswurf (CD),
 Menü mit Wiederholen. Steuert nur über MCI-Befehle als Text

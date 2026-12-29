@@ -319,7 +319,7 @@ Weiterarbeit der 286-Linie (freigegeben: `5.0` bis `5.8`, neueste: `v5.8`).
   und Paintbrush (`PBRUSH.EXE`) – echte Win16-Programme, Quelltext im
   Repository (BSD-3-Clause bzw. LGPL-2.1-or-later). Im
   Programm-Manager unter „Zubehör“ und „Spiele“. Auf der Platte und
-  Setup-Diskette 5. Kartei und (seit 6.8) Paintbrush sind deutsch, mit
+  Setup-Diskette 8 (Paintbrush 5). Kartei und (seit 6.8) Paintbrush sind deutsch, mit
   `SET LANG=EN` Paintbrush englisch
 - Paintbrush seit 6.8 (26.12.2026) weitgehend neu: Text mit
   Schriftwahl, Kurve, Vieleck, freie Auswahl, Sprühdose, Farbe aufnehmen,
@@ -1098,6 +1098,11 @@ Weiterarbeit der 286-Linie (freigegeben: `5.0` bis `5.8`, neueste: `v5.8`).
   ebenso `W32.GDR`, `CL.GDR`, `S3V.GDR` und `M64.GDR` zu den vier
   folgenden Treibern. Schräge Linien zeichnet seit 6.9 die Karte selbst
   (Matrox, S3 ViRGE, ATI Mach64, Tseng W32p; Cirrus aus Stücken)
+- Win16-Programme in getrenntem Speicherbereich (6.9): Haken in den
+  Eigenschaften des Programms wie bei Windows NT oder für alle mit
+  `SET WIN16PROC=1`, Vorgabe aus. Hängt ein solches Programm, bleiben die
+  Oberfläche und die übrigen Programme bedienbar; Aufrufe werden etwas
+  langsamer (`docs/ZWEI-PROZESSE.md`)
 - Tseng ET4000/W32, W32i, W32p (6.6): `DEVICE=W32.SYS` gibt der GUI den
   Beschleuniger der Karte (Rechtecke füllen, Bereiche kopieren) in 256
   Farben, High und True Color und in 256 Farben den Mauszeiger als
@@ -1478,7 +1483,7 @@ Weiterarbeit der 286-Linie (freigegeben: `5.0` bis `5.8`, neueste: `v5.8`).
   selbst: `SSHD /USER Name` (mit `/DOMAIN` ein Konto der Domäne), `SSHD /KEY
   Name Datei`, dann `SSHD /ON`; `/LIST`, `/DEL`, `/NEWKEY`, `/OFF`,
   Einstellungen `SSHD.INI`. EDIT, FM und die DOS-Box laufen auch über das Netz
-  (`docs/SSH-SERVER.md`). Setup-Diskette 7
+  (`docs/SSH-SERVER.md`). Setup-Diskette 8
 - `TCPDUMP [-i Karte] [-c n] [-w Datei | -r Datei] [Schalter] [Filter]`
   (6.9): zeigt den Netzverkehr wie `tcpdump`, mit Filtern (`host`, `net`,
   `port`, `src`, `dst`, `tcp`, `udp`, `icmp`, `arp`, `and`, `or`, `not` …).
@@ -1744,7 +1749,7 @@ Weiterarbeit der 286-Linie (freigegeben: `5.0` bis `5.8`, neueste: `v5.8`).
   wie DOOM.EXE). 7-Zip liest die Archive. Nur
   neue Archive (`-y` überschreibt), noch kein gepackter Kopf
 - Kleine Werkzeuge nach Linux (6.8, 27.12.2026, Auswahl des Nutzers, eigener
-  Code, Setup-Diskette 7; bis auf STAT, WATCH und LSPCI gebunden, laufen also
+  Code, Setup-Diskette 7 (WATCH 8); bis auf STAT, WATCH und LSPCI gebunden, laufen also
   auch unter MS-DOS; `Befehl /?` zeigt die Schalter):
   `FILE` nennt die Art von Dateien nach ihrem Inhalt (Programme samt
   Zielsystem, Archive, Bilder mit Maßen, Klänge, Texte samt Zeichensatz und
@@ -3172,11 +3177,11 @@ maßgeblich sind die Listen in build.sh):
 | 1 `atdos-fd.img` | startfähig, zugleich Notfalldiskette: System, Grundwerkzeuge, SETUP, Treiber für Platten, Ton, Box und gängige Netzkarten, ISO 9660, HPFS und ext |
 | 2 `atdos-fd2.img` | DOS-Box (`\DOS\MDOS`), Zeichensätze, Packprogramme, GNU-Textwerkzeuge, SSH/SFTP, LOOP/PACKDISK, `\DEMO` |
 | 3 `atdos-fd3.img` | GUI.EXE, Druckmodule (`.PDR`), FREEDOS.IMG und COMMAND.COM 4.0 |
-| 4 `atdos-fd4.img` | Schriften der Oberfläche, WINHELP, TASKMGR, weitere Werkzeuge (REG, SED …), weitere Netzkarten, VirtIO-Dienste, MGA; seit 6.9 POPUP und MIXER |
-| 5 `atdos-fd5.img` | TCPIP und Netzprogramme, USB, exFAT, W32/CIRRUS/S3VIRGE/MACH64, EMU387, PCMCIA, ECC, VNE2000, NetBIOS, OS/2-DLLs, GW-BASIC, NOTEPAD (seit 22.12.2026), übrige GUI-Programme samt Multimedia und Zubehör |
-| 6 `atdos-fd6.img` | seit 23.12.2026 (Platz für die englischen Texte): PROGMAN, BACKUP/RESTORE, Domänenanmeldung (DOMJOIN, LOGON, GPUPDATE, KINIT), CURL, DIG, COREFONT, Systemklänge, seit 6.9 SNTP und UPTIME (WHOIS und NC auf Diskette 1); seit 6.8 WIN16.DLL |
+| 4 `atdos-fd4.img` | Schriften der Oberfläche, WINHELP, TASKMGR, weitere Werkzeuge (REG, SED …), weitere Netzkarten, VirtIO-Dienste, MGA |
+| 5 `atdos-fd5.img` | TCPIP und Netzprogramme, USB, exFAT, W32/CIRRUS/S3VIRGE/MACH64, EMU387, PCMCIA, ECC, VNE2000, NetBIOS, OS/2-DLLs, GW-BASIC, NOTEPAD (seit 22.12.2026), übrige GUI-Programme |
+| 6 `atdos-fd6.img` | seit 23.12.2026 (Platz für die englischen Texte): PROGMAN, BACKUP/RESTORE, Domänenanmeldung (LOGON, KINIT), DIG, COREFONT, Systemklänge, seit 6.9 SNTP und UPTIME; seit 6.8 WIN16.DLL, seit 6.9 W16PROC |
 | 7 `atdos-fd7.img` | seit 26.12.2026 (6.8, die anderen waren voll): Zubehör der Oberfläche – WRITE, RECORDER, CALENDAR, TERMINAL, CHARMAP, SOL, CLIPBRD, PACKAGER, CTLMIDI, CTLAWE, die Hilfe ATDOSDE.HLP/ATDOSEN.HLP; dazu DISKMAN und DEVMGR |
-| 8 `atdos-fd8.img` | seit 29.12.2026 (6.9, die anderen waren voll): `S3.SYS` und `S3.GDR` für die älteren S3-Karten, `VMSVGA.SYS`, WATCH; fast leer, Neues hierher |
+| 8 `atdos-fd8.img` | seit 29.12.2026 (6.9, die anderen waren voll): `S3.SYS` und `S3.GDR` für die älteren S3-Karten, `VMSVGA.SYS`; von den anderen herüber, damit dort wieder Platz ist: Ton und Medien (PLAY, MIXER, SOUNDREC, CDPLAYER, MEDIA), SSH-Server, CURL, TCPDUMP, WHOIS, NC, WATCH, POPUP, DOMJOIN, GPUPDATE, Kartei, Reversi, Minesweeper; Neues hierher |
 
 Alle tragen im Stamm `SETUP.ID` (Nummer, belegte KB je Diskette –
 so viele Zahlen, wie es Disketten gibt; SETUP fragt sie der Reihe nach ab;

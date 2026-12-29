@@ -27,7 +27,7 @@ DWORD __far wt_due[NWT];
 WORD w32_nthr;
 int own_task(void) { return cur_task < 0 ? -1 : PROG(cur_task); }
 WORD main_ss, main_sp;
-static WORD mainsave[2];
+WORD mainsave[2];
 static char up(char c) { return (char)(c >= 'a' && c <= 'z' ? c - 32 : c); }
 
 #pragma aux get_bp2 = 0x8B 0x46 0x02 __value [__ax];    /* mov ax,[bp+2] */
@@ -102,11 +102,26 @@ void cd_new(int t)
 
 void task_run(int t)
 {
+    if (xw_task && xw_task != t + 1 && !xw_ingui(t))
+        return;                         /* ein Win16-Programm rechnet noch */
     if (w32_task(t))
         cd_set(PROG(t));
     cur_task = t;
-    tsw((WORD FAR *)mainsave, wt[t].ss, wt[t].sp);
+    if (xw_task == t + 1)
+        xw_go((WORD FAR *)mainsave);
+    else
+        tsw((WORD FAR *)mainsave, wt[t].ss, wt[t].sp);
+    /* Frist um (split.c): inzwischen lief vielleicht ein Programm, das t mit
+       WinExec gestartet hat - dieses rechnet, nicht t */
+    if (cur_task >= 0)
+        t = cur_task;
     cur_task = -1;
+    if (xw_late) {
+        xw_after(t);
+        return;
+    }
+    if (xw_task == t + 1)
+        xw_task = 0;
 }
 
 int task_of_inst(WORD hinst)
@@ -222,6 +237,10 @@ void task_reap(int t)
     ds_cache_clear();
     if (!wt[t].used)
         return;
+    if (xw_task == t + 1)
+        xw_abort();                             /* rechnet noch drueben   */
+    if (w16_on)
+        xw_log();
     if (wt_main[t]) {                           /* Thread: was er von Win- */
         dde_task_end(t);                        /* dows hat; das Uebrige  */
         ole_task_end(t);                        /* gehoert dem Programm   */
@@ -364,7 +383,10 @@ int task_start16(LPCSTR path, LPCSTR args, WORD show)
     }
     li_on = 1;
     li_n = 0;
+    n = xw_ld;
+    xw_ld = xw_want(path);
     m = w16_load(path);
+    xw_ld = (BYTE)n;
     li_on = 0;
     if (m < 0)
         return 2;
@@ -1161,7 +1183,9 @@ int own_sel(WORD h)
     glogfn(k_badh, h);
     return 1;
 }
-#pragma aux lar_r = 0x0F 0x02 0xC3 0x74 0x02 0x31 0xC0 __parm [__bx] __value [__ax];
+#pragma aux lar_r = 0x0F 0x02 0xC3 0x74 0x02 0x31 0xC0 \
+    0x88 0xE3 0x80 0xE3 0x1A 0x80 0xFB 0x10 0x75 0x03 0x80 0xCC 0x0A \
+    __parm [__bx] __value [__ax] __modify [__bx];
 unsigned lar_r(unsigned sel);
 WORD API GlobalFree(WORD h);
 void own_free(BYTE o)
@@ -1224,7 +1248,7 @@ static WORD g_alloc(WORD cs, WORD flags, DWORD size)
 
 WORD API GlobalReAlloc(WORD h, DWORD size, WORD flags)
 {
-    WORD rc, code;
+    WORD rc, code, g;
     if (flags & 0x80) {                         /* GMEM_MODIFY: nur Merker */
         dable_set(h, (flags & 0x0100) != 0);
         if ((flags & 0x2000) && own_get(h) && cur_task >= 0 && wt[cur_task].hmod)
@@ -1252,10 +1276,10 @@ WORD API GlobalReAlloc(WORD h, DWORD size, WORD flags)
        dann; der Kernel aendert nur Daten */
     code = (lar_r(h | 7) & 0x0800) != 0;
     if (code)
-        fapi_call(NK_SEGCTL, SEG_TODATA, h | 7, 0);
+        g = xw_todata(h | 7);
     rc = fapi_call(NK_SEGCTL, SEG_REALLOC, h | 7, (WORD)size);
     if (code)
-        fapi_call(NK_SEGCTL, SEG_TOCODE, h | 7, 0);
+        fapi_call(NK_SEGCTL, SEG_TOCODE, h | 7, g);
     if (NK_FAILED(rc)) {
         glogn("GlobalReAlloc gescheitert: ", (WORD)size);
         return 0;
@@ -3313,7 +3337,9 @@ void FAR gui_xcpt(struct fapi_xcpt_info FAR *i)
 }
 
 unsigned lar_p(unsigned sel);           /* LAR ax,bx; Fehler 0           */
-#pragma aux lar_p = 0x0F 0x02 0xC3 0x74 0x02 0x31 0xC0 __parm [__bx] __value [__ax];
+#pragma aux lar_p = 0x0F 0x02 0xC3 0x74 0x02 0x31 0xC0 \
+    0x88 0xE3 0x80 0xE3 0x1A 0x80 0xFB 0x10 0x75 0x03 0x80 0xCC 0x0A \
+    __parm [__bx] __value [__ax] __modify [__bx];
 WORD q_sel;
 void krnl_init(void)
 {
@@ -4144,7 +4170,9 @@ BOOL API IsBadHugeWritePtr(void FAR *p, DWORD cb) { return cb && bad_rng(SELOF(p
    Word 6 haelt Fensterprozeduren als Segmentnummer:Stelle in seinen Daten
    und rechnet sie nur um, wenn IsBadCodePtr sie ablehnt - 0090h ist bei
    uns ein lesbarer Kernel-Selektor (VERR allein liess ihn durch) */
-#pragma aux lar_ = 0x0F 0x02 0xC3 0x74 0x02 0x31 0xC0 __parm [__bx] __value [__ax];
+#pragma aux lar_ = 0x0F 0x02 0xC3 0x74 0x02 0x31 0xC0 \
+    0x88 0xE3 0x80 0xE3 0x1A 0x80 0xFB 0x10 0x75 0x03 0x80 0xCC 0x0A \
+    __parm [__bx] __value [__ax] __modify [__bx];
 unsigned lar_(unsigned sel);    /* LAR ax,bx; bei Fehler 0             */
 BOOL API IsBadCodePtr(void FAR *p)
 {

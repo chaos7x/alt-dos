@@ -156,8 +156,17 @@ done:
 /* start.asm irq0 (Ring 3 unterbrochen) */
 void __far ne_ptr(struct v86_iret *r);  /* neload.c (SEG_PTRHND) */
 void __far ne_tick32(struct v86_iret *r);       /* ... SEG_W32TICK       */
+extern signed char x_g;
+extern unsigned char x_kill, x_in;
+unsigned __far x_trap(int t, struct v86_frame *f);
+void __far x_tick(struct v86_iret *r);
 void k3_tick(struct v86_iret *r)
 {
+    if (x_kill || x_in) {
+        x_tick(r);
+        if (x_in && current == x_g)
+            return;
+    }
     if (mou_new)                            /* Mauszeiger der GUI        */
         ne_ptr(r);
     if (ne_tk)                              /* 32-Bit-Programme: Threads */
@@ -171,6 +180,11 @@ void k3_tick(struct v86_iret *r)
 unsigned k3_trap(struct v86_frame *f)
 {
     int t = current;
+    if (x_g >= 0) {                     /* zweiter Prozess (w16proc.c)    */
+        unsigned r = x_trap(t, f);
+        if (r != 2)
+            return r;
+    }
     if (k3_on)
         return dpmi_trap(f);
     if (f->vec == 13 && vio_gdir_bg(t) >= 0) {

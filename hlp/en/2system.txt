@@ -30,6 +30,7 @@ Command line :: program and parameters, or a document that belongs to a program
 Working directory :: directory in which the program starts
 Shortcut key :: starts the program or brings it to the front
 Minimized :: the program starts as an icon
+Run in Separate Memory Space :: for Windows 3.x programs. If the program hangs, the desktop and all programs without this check mark keep working. The program runs a little slower.
 Change icon :: icon from a program or an .ICO file
 
 Press Alt+Enter to change these later.

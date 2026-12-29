@@ -1637,6 +1637,16 @@ out:
 unsigned long ne_ihnd[NTASK];           /* SEG_INTHND: CS << 16 | IP, 0 aus */
 unsigned long ne_nphnd[NTASK];          /* SEG_NPHND (Laden bei Bedarf)   */
 
+/* zweiter Prozess fuer Win16-Programme (w16proc.c): dort laeuft ihr Code,
+   in der LDT der GUI (x_g) ist er F0h = Daten, nur lesen */
+extern signed char x_g;
+extern unsigned x_own;
+void __far x_touch(int t, unsigned i);
+unsigned __far x_ctl(int t, unsigned a, unsigned b, unsigned ds);
+#define ACC_PROG    0xF0
+#define ISPROG(d)   (((d)->access & 0x1A) == 0x10)
+#define CODEOF(t, i) ((t) == x_g && (i) >= x_own ? ACC_PROG : ACC_UCODE)
+
 static struct desc __far *own_seg(int t, unsigned sel)
 {
     unsigned idx = sel >> 3;
@@ -1693,7 +1703,7 @@ static unsigned ldt_run(int t, unsigned k)
     }
 }
 
-static unsigned sel_ops(int t, unsigned op, unsigned a, unsigned b, unsigned ds)
+static unsigned sel_ops1(int t, unsigned op, unsigned a, unsigned b, unsigned ds)
 {
     struct desc __far *d;
     struct fapi_segdesc __far *q = MK_FP(ds, b);
@@ -1801,7 +1811,10 @@ static unsigned sel_ops(int t, unsigned op, unsigned a, unsigned b, unsigned ds)
         if (!(i = ldt_run(t, 1)))
             return FAPI_ERROR;
         *LDT(t, i) = *d;
-        LDT(t, i)->access = (b ? ACC_UCODE : ACC_UDATA) | (d->access & 0x80);
+        /* Code: laeuft, wo das Vorbild laeuft; war es Daten: wie der
+           Aufrufer sagt (2 = im Prozess der GUI) */
+        LDT(t, i)->access = (!b ? ACC_UDATA : (d->access & 0x18) == 0x18 || b == 2 ? ACC_UCODE :
+                             CODEOF(t, i)) | (d->access & 0x80);
         LDT(t, i)->rsv |= D_ALIAS;
         return USEL(i);
     case SEG_GETDESC:
@@ -1810,12 +1823,13 @@ static unsigned sel_ops(int t, unsigned op, unsigned a, unsigned b, unsigned ds)
         q->base = d->base_lo | ((unsigned long)d->base_hi << 16) |
                   ((unsigned long)(d->rsv & 0xFF00) << 16);   /* roh, wie das Programm sie sieht */
         q->limit = desc_lim(d);
-        q->acc = d->access | ((d->rsv & 0x40) << 8);   /* D-Bit: 4000h  */
+        q->acc = (ISPROG(d) ? d->access | 0x0A : d->access) | ((d->rsv & 0x40) << 8);   /* D-Bit: 4000h  */
         return 0;
     case SEG_SETDESC:                   /* nur eigene Alias-Eintraege     */
         if (!(d->rsv & D_ALIAS) && kf_user_ok(ds, b, sizeof(*q), 0) &&
-            (d->access & 0x98) == 0x98 && q->limit == desc_lim(d) &&
-            (unsigned char)q->acc == d->access &&
+            ((d->access & 0x98) == 0x98 || (d->access & 0x9A) == 0x90) &&
+            q->limit == desc_lim(d) &&
+            (unsigned char)q->acc == (ISPROG(d) ? d->access | 0x0A : d->access) &&
             q->base == (d->base_lo | ((unsigned long)d->base_hi << 16) |
                         ((unsigned long)(d->rsv & 0xFF00) << 16))) {
             /* eigenes Codesegment: nur 16/32 Bit umschalten (CMACRO32
@@ -1835,11 +1849,21 @@ static unsigned sel_ops(int t, unsigned op, unsigned a, unsigned b, unsigned ds)
         d->base_lo = (unsigned short)q->base;
         d->base_hi = (unsigned char)(q->base >> 16);
         d->access = (unsigned char)q->acc;
+        if ((d->access & 0x18) == 0x18 && CODEOF(t, k) == ACC_PROG && !(q->acc & 0x100))
+            d->access &= ~0x0A;
         d->rsv = (unsigned short)(((q->base >> 16) & 0xFF00) | D_ALIAS |
                                   ((q->acc >> 8) & 0x40));
         return 0;
     }
     return FAPI_ERROR;
+}
+
+static unsigned sel_ops(int t, unsigned op, unsigned a, unsigned b, unsigned ds)
+{
+    unsigned r = sel_ops1(t, op, a, b, ds);
+    if (op == SEG_SETDESC)
+        x_touch(t, a >> 3);
+    return r;
 }
 
 static unsigned long ne_phnd;           /* SEG_PTRHND: Mauszeiger der GUI  */
@@ -1862,7 +1886,7 @@ void __far ne_hreset(int t)
     TGPH(t)[1] = 0;
 }
 
-unsigned __far ne_segctl(int t, unsigned op, unsigned a, unsigned b, unsigned ds)
+static unsigned ne_segctl1(int t, unsigned op, unsigned a, unsigned b, unsigned ds)
 {
     if ((op >= SEG_ALIAS && op <= SEG_HUGE) || op == SEG_W32WIN || op == SEG_W32MEM)
         return sel_ops(t, op, a, b, ds);
@@ -1927,8 +1951,8 @@ unsigned __far ne_segctl(int t, unsigned op, unsigned a, unsigned b, unsigned ds
     if (!d)
         return FAPI_ERROR;
     switch (op) {
-    case SEG_TOCODE:
-        d->access = ACC_UCODE;
+    case SEG_TOCODE:                    /* DX = 1: laeuft in der GUI       */
+        d->access = b == 1 ? ACC_UCODE : CODEOF(t, a >> 3);
         return 0;
     case SEG_TODATA:
         d->access = ACC_UDATA;
@@ -1937,17 +1961,17 @@ unsigned __far ne_segctl(int t, unsigned op, unsigned a, unsigned b, unsigned ds
         d->access &= 0x7F;
         return 0;
     case SEG_DISCARD:
-        if ((d->access & 0x18) != 0x18 || !sa_is(d))
+        if (((d->access & 0x18) != 0x18 && !ISPROG(d)) || !sa_is(d))
             return FAPI_ERROR;
         sa_discard(sa_lp(d));
         return 0;
     case SEG_FRESH:
-        if ((d->access & 0x18) != 0x10 || !sa_is(d))
+        if ((d->access & 0x1A) != 0x12 || !sa_is(d))
             return FAPI_ERROR;
         sa_fresh(sa_lp(d), PAGES((unsigned long)d->limit + 1));
         return 0;
     case SEG_REALLOC:
-        if ((d->access & 0x18) != 0x10)
+        if ((d->access & 0x1A) != 0x12)
             return FAPI_ERROR;          /* nur Daten                       */
         oldn = PAGES((unsigned long)d->limit + 1);
         newn = b ? PAGES(b) : 16;
@@ -2009,6 +2033,17 @@ unsigned __far ne_segctl(int t, unsigned op, unsigned a, unsigned b, unsigned ds
 }
 }
 
+unsigned __far ne_segctl(int t, unsigned op, unsigned a, unsigned b, unsigned ds)
+{
+    unsigned r;
+    if (op == SEG_SPLIT)
+        return x_ctl(t, a, b, ds);
+    r = ne_segctl1(t, op, a, b, ds);
+    if (op <= SEG_REALLOC || op == SEG_ABSENT)
+        x_touch(t, a >> 3);
+    return r;
+}
+
 /* dpmi_trap (v86.c) fuer FAPI-Programme: INT n aus Ring 3 (#GP mit
    Fehlercode n * 8 + 2) an den Handler des Programms (SEG_INTHND).
    Stapel des Programms danach: n, IP hinter dem INT, CS, FLAGS - der
@@ -2040,6 +2075,13 @@ static unsigned ne_r3np(int t, struct v86_frame *f)
     f->r.eip = (unsigned)ne_nphnd[t];
     f->r.eflags &= ~0x100UL;
     return 0;
+}
+
+/* w16proc.c: Segment sel (P = 0) laden lassen, dann f wiederholen */
+unsigned __far ne_r3sel(int t, void *fv, unsigned sel)
+{
+    ((struct v86_frame *)fv)->err = sel & 0xFFFCu;
+    return ne_r3np(t, (struct v86_frame *)fv);
 }
 
 /* Ausnahme aus Ring 3, die sonst den Prozess beendet: an den Handler

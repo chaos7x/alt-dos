@@ -92,7 +92,7 @@ static int load(void)
         if (!(r & 0x0101) && at < n && len <= n - at && ent < len) {
             fmemcpy(MKFP(sel, 0), MKFP(sel, at), len);
             fapi_call(NK_SEGCTL, SEG_REALLOC, sel, len);
-            fapi_call(NK_SEGCTL, SEG_TOCODE, sel, 0);
+            fapi_call(NK_SEGCTL, SEG_TOCODE, sel, 1);      /* laeuft hier */
             gfn = (GDRFN)MKFP(sel, ent);
             fmemset(&rq, 0, sizeof(rq));
             rq.size = sizeof(rq);

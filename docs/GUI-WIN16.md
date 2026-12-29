@@ -6456,6 +6456,13 @@ beim Bauen der Bibliotheken stehen. Jetzt `lh_fixed` in `gui/krnl.c`;
 `LocalSize(100)` ist wie unter Windows 100. Geprüft mit dem Setup und der
 Win16-Testreihe (0 ungeklärt, QEMU). Steckt auch in 6.7.1.
 
+## Win16-Programme in eigenem Prozess (6.9, 29.12.2026)
+
+Je Programm per Haken in den Programmeigenschaften oder für alle mit
+`SET WIN16PROC=1`, Vorgabe aus: `docs/ZWEI-PROZESSE.md`. Für neuen Code im
+Lader: Selektoren für Programmcode immer mit `xw_dx()` als DX an
+`SEG_ALIAS`/`SEG_TOCODE` geben, sonst läuft das Segment im falschen Prozess.
+
 ## Visual C++ 1.5 (6.8, 27.12.2026)
 
 Prüfstein aus dem Paket des Nutzers (Professional, CD): Setup „Typical“,
