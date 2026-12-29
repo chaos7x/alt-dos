@@ -113,7 +113,7 @@ unsigned short fapi_call(unsigned short fn, unsigned short a1,
 #define AudRead(b, n)       fapi_call(FAPI_AUDIO, AUD_READ, (unsigned short)(b), (n))
 #define AudRecClose()       F2(FAPI_AUDIO, AUD_RECCLOSE, 0)
 #define AudMidiInOpen()     F2(FAPI_AUDIO, AUD_MIDIINOPEN, 0)     /* 6.8 */
-#define AudMidiRead(b, n)   F3(FAPI_AUDIO, AUD_MIDIREAD, (unsigned short)(b), n)
+#define AudMidiRead(b, n)   fapi_call(FAPI_AUDIO, AUD_MIDIREAD, (unsigned short)(b), (n))
 #define AudMidiInClose()    F2(FAPI_AUDIO, AUD_MIDIINCLOSE, 0)
 #define FmOpen()            F2(FAPI_AUDIO, AUD_FMOPEN, 0)
 #define FmWrite(r, n)       fapi_call(FAPI_AUDIO, AUD_FMWRITE, (unsigned short)(r), (n))
@@ -128,7 +128,8 @@ unsigned short fapi_call(unsigned short fn, unsigned short a1,
 #define KbdCharIn()         F2(FAPI_KBDCHARIN, 0, 0)
 /* Sondertaste (Zeichen 0 oder E0h = graue Taste wie beim AT-BIOS)? E0h ist
    in manchen Codepages auch ein Buchstabe (852: Ó, 737: ω) - graue Tasten
-   haben immer Scancode 47h-53h, getippte Zeichen nie */
+   haben immer Scancode 47h-53h, getippte Zeichen nie. Wertet c und sc
+   mehrfach aus: nur Variablen uebergeben */
 #define KEY_EXT(c, sc)      ((c) == 0 || ((c) == 0xE0 && (unsigned char)(sc) >= 0x47 && \
                                           (unsigned char)(sc) <= 0x53))
 #define KbdPeek()           F2(FAPI_KBDPEEK, 0, 0)
