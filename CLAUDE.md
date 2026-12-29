@@ -2066,6 +2066,10 @@ Kartenkerne `drivers/chip/` für USB, Ton und alle Netzkarten (main afb99a5f,
 und `aha154x.h` von `main` nachziehen (dieselbe Datei auf allen Zweigen).
 `chip/ata.h` (main f95b8ff5) kommt nicht: IDE.SYS bleibt hier eigen
 (Entscheidung des Nutzers, 28.12.2026).
+(319) offen – *Fehlerbehebung*: Buchstaben für ext, exFAT und HPFS in
+Plattenreihenfolge statt hinter allen Laufwerken (main 57c9e785, `vol_order` in
+k2misc.c, Aufruf in `config_sys` zwischen `mount_mods` und `cd_drives`;
+286-Code). Verschiebt bei bestehenden Systemen einmal Buchstaben.
 **Fehlerbehebungen aus 6.8 sind bis (306) übernommen** (28.12.2026; bis
 (292) = main ed91b7df am 27.12.2026). Was darüber „offen“ heißt, sind neue Funktionen oder Tempo
 und kommt nur auf Wort des Nutzers; beim nächsten Durchgang ab (307)
