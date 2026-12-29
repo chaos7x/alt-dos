@@ -821,7 +821,7 @@ ELF und Subsystem-Formate seit 17.12.2026 ebenda. Offen bzw. vorgemerkt:
   Versuch in Version 6.99 vorgemerkt, Beginn erst nach der Freigabe von 6.6,
   `docs/FAHRPLAN.md` Schritt 5; der geteilte Grafiktreiber Ring 0/Ring 3 ist
   seit 28.12.2026 in 6.9: `MGA.SYS` + `MGA.GDR`, `gdr/`, `gui/gdr.c`,
-  `SET GUIRING3=1`, `docs/DDI.md` „Zweiteilige Grafiktreiber“, vorläufig), stattdessen Absturzschutz wie
+  Vorgabe seit 29.12.2026, aus mit `SET GUIRING3=0`, `docs/DDI.md` „Zweiteilige Grafiktreiber“, vorläufig), stattdessen Absturzschutz wie
   Windows 3.1 (`SEG_XCPTHND`, `docs/GUI-WIN16.md`);
   Rechenkerne mit 32-Bit-Code erledigt (Kryptographie, SHA-512, AES-GCM,
   CRC-32, LZMA, 09./10.12.2026, Regel oben).

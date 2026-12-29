@@ -122,7 +122,7 @@ static void unload(void)
 void gdr_open(const WORD *setup)
 {
     WORD i;
-    if (NK_FAILED(DosGetEnv("GUIRING3", fbuf, 4)) || fbuf[0] != '1')
+    if (!NK_FAILED(DosGetEnv("GUIRING3", fbuf, 4)) && fbuf[0] == '0')
         return;
     for (i = 0; i < 5; i++)
         ((WORD FAR *)&gs)[i] = setup[i];
