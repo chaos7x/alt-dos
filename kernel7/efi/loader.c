@@ -31,7 +31,9 @@ struct elf {
     uint32_t ver, entry, phoff, shoff, flags;
     uint16_t ehsize, phentsize, phnum;
 };
-struct phdr { uint32_t type, off, va, pa, filesz, memsz, flags, align; };
+struct phdr { uint32_t type, off, va, pa, filesz, memsz, flags, packed; };
+#define ELF_PACK 0x4B434150U            /* e_flags: "PACK", mkpack.c */
+#define RAW_MAX  (4 * MB)               /* Kernel ausgepackt, ohne BSS */
 
 extern const uint8_t font[256 * 16];
 extern const char jump_start[], jump_end[];
@@ -63,6 +65,48 @@ static efi_status fail(const uint16_t *why)
     st->out->print(st->out, u"\r\n");
     bs->stall(8000000);                 /* lesen lassen, dann macht die */
     return EFI_LOAD_ERROR;              /* Firmware mit dem naechsten weiter */
+}
+
+/* Ein Segment auspacken (Aufbau in mkpack.c), 0 = beschaedigt */
+static int unpack(const uint8_t *s, uint32_t n, uint8_t *d, uint32_t max)
+{
+    const uint8_t *e = s + n;
+    uint32_t at = 0, l, t, w;
+
+    while (s < e) {
+        t = *s++;
+        l = t >> 4;
+        if (l == 15)
+            do {
+                if (s >= e)
+                    return 0;
+                l += w = *s++;
+            } while (w == 255);
+        if (l > max - at || l > (uint32_t)(e - s))
+            return 0;
+        while (l--)
+            d[at++] = *s++;
+        if (s == e)
+            return at == max;
+        if (e - s < 2)
+            return 0;
+        w = s[0] | (uint32_t)s[1] << 8;
+        s += 2;
+        l = t & 15;
+        t = w;
+        if (l == 15)
+            do {
+                if (s >= e)
+                    return 0;
+                l += w = *s++;
+            } while (w == 255);
+        l += 4;
+        if (!t || t > at || l > max - at)
+            return 0;
+        for (; l; l--, at++)
+            d[at] = d[at - t];
+    }
+    return 0;
 }
 
 static int overlap(uint64_t a, uint64_t n, uint64_t b, uint64_t m)
@@ -247,7 +291,8 @@ efi_status efi_main(void *image, efi_system *sys)
     char *map, *p;
     void **h;
     uint64_t low, n, i, key, entry, size, cap;
-    uint32_t len = 0, ser = 0, flags = BOOT_F_UEFI, lo = ~0U, hi = 0, sum, ver, segs = 0, max;
+    uint8_t *raw;
+    uint32_t used = 0, len = 0, ser = 0, flags = BOOT_F_UEFI, lo = ~0U, hi = 0, sum, ver, segs = 0, max;
 
     st = sys;
     bs = sys->boot;
@@ -277,19 +322,28 @@ efi_status efi_main(void *image, efi_system *sys)
     elf = (const struct elf *)(sysf + ((const struct sys_head *)(sysf + 4))->elf_off);
     max = len - (uint32_t)((const uint8_t *)elf - sysf);
     if (*(const uint32_t *)elf->id != 0x464C457F || elf->type != 2 ||
-        elf->machine != 3 || elf->phentsize != sizeof *ph ||
+        elf->machine != 3 || elf->flags != ELF_PACK || elf->phentsize != sizeof *ph ||
         elf->phoff + elf->phnum * sizeof *ph > max)
         return fail(u"ATDOS.SYS: Der Kernel ist besch\u00E4digt.");
+    /* ausgepackt wird hier, an seinen Platz kommt er erst ohne die Firmware */
+    n = 4096 * MB - 1;
+    if (bs->alloc_pages(EFI_MAX_ADDRESS, EFI_LOADER_DATA, RAW_MAX >> 12, &n))
+        return fail(u"Kein Speicher zum Auspacken von ATDOS.SYS.");
+    raw = (uint8_t *)n;
     ph = (const struct phdr *)((const uint8_t *)elf + elf->phoff);
     for (i = 0; i < elf->phnum; i++, ph++) {
         struct copy *c = &j->copy[segs];
         if (ph->type != 1 || !ph->memsz)
             continue;
         if (ph->pa < MB || ph->memsz > 3 * MB || ph->filesz > ph->memsz ||
-            ph->off > max || ph->filesz > max - ph->off || ++segs > 7)
+            ph->off > max || ph->packed > max - ph->off || ++segs > 7 ||
+            ph->filesz > RAW_MAX - used ||
+            (ph->filesz && !unpack((const uint8_t *)elf + ph->off, ph->packed,
+                                   raw + used, ph->filesz)))
             return fail(u"ATDOS.SYS: Der Kernel ist besch\u00E4digt.");
         c->to = ph->pa;
-        c->from = (uint32_t)(uint64_t)elf + ph->off;
+        c->from = (uint32_t)(uint64_t)raw + used;
+        used += ph->filesz;
         c->bytes = ph->filesz;
         c->zero = ph->memsz - ph->filesz;
         if (ph->pa < lo)
@@ -297,7 +351,7 @@ efi_status efi_main(void *image, efi_system *sys)
         if (ph->pa + ph->memsz > hi)
             hi = ph->pa + ph->memsz;
     }
-    if (overlap((uint64_t)sysf, len, lo, hi - lo))
+    if (overlap((uint64_t)raw, RAW_MAX, lo, hi - lo))
         return fail(u"Kein Platz zum Laden von ATDOS.SYS.");
 
     j->gdt[1] = 0x00CF9A000000FFFFULL;  /* 08h Code, 10h Daten: flach, 4 GB */

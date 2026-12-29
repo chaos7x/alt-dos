@@ -4,8 +4,8 @@
 ; Steht am Anfang von ATDOS.SYS. Die Bootsektoren der 6.x (boot.asm,
 ; hdboot.asm) laden die Datei unveraendert nach 1000:0000 und springen mit
 ; DL = Laufwerk hierher. Der Lader fragt das BIOS ab, solange es noch
-; erreichbar ist, kopiert den angehaengten ELF-Kernel an seine physischen
-; Adressen ab 1 MB und springt in den flachen Protected Mode (Paging aus),
+; erreichbar ist, packt den angehaengten ELF-Kernel (mkpack.c) an seine
+; physischen Adressen aus, ab 1 MB, und springt in den flachen Protected Mode (Paging aus),
 ; EAX = BOOT_MAGIC, EBX = Uebergabeblock (include/bootinfo.h).
 ;
 ; Alles, was der Kernel braucht, steht in diesem Block. Der UEFI-
@@ -349,6 +349,8 @@ pm32:   mov     ax, 0x10
         jne     near fatal32
         cmp     dword [ebx+16], 0x00030002      ; ausfuehrbar, 386
         jne     near fatal32
+        cmp     dword [ebx+36], 0x4B434150      ; "PACK", mkpack.c
+        jne     near fatal32
 
         mov     edi, ebx                ; Programmkoepfe: erst messen
         add     edi, [ebx+28]
@@ -399,18 +401,21 @@ pm32:   mov     ax, 0x10
         movzx   edx, word [ebx+44]
 .seg:   cmp     dword [ebp], 1
         jne     .s1
-        mov     esi, [ebp+4]            ; Dateiteil kopieren, Rest nullen
+        mov     edi, [ebp+12]           ; Dateiteil auspacken, Rest nullen
+        cmp     dword [ebp+16], 0
+        je      .null
+        push    edx
+        mov     esi, [ebp+4]
         add     esi, ebx
-        mov     edi, [ebp+12]
-        mov     ecx, [ebp+16]
-        mov     eax, ecx
-        shr     ecx, 2
-        rep     movsd
-        mov     ecx, eax
-        and     ecx, 3
-        rep     movsb
-        mov     ecx, [ebp+20]
-        sub     ecx, eax
+        call    unpack
+        pop     edx
+        sub     edi, [ebp+12]           ; stimmt die Laenge?
+        cmp     edi, [ebp+16]
+        mov     esi, BASE + msg_elf
+        jne     near fatal32
+        add     edi, [ebp+12]
+.null:  mov     ecx, [ebp+20]
+        sub     ecx, [ebp+16]
         xor     eax, eax
         rep     stosb
 .s1:    add     ebp, 32
@@ -433,6 +438,52 @@ pm32:   mov     ax, 0x10
         mov     ebx, BASE + bi
         jmp     ecx
 
+; Ein Segment auspacken: ESI = Quelle, EDI = Ziel, EBP = Programmkopf.
+; Aufbau in mkpack.c. EDI = Ende, bei Fehlern irgendwo, nie hinter dem Segment.
+unpack: mov     eax, esi
+        add     eax, [ebp+28]
+        mov     [BASE + pk_end], eax
+        mov     eax, edi
+        add     eax, [ebp+16]
+        mov     [BASE + pk_lim], eax
+.satz:  xor     eax, eax
+        lodsb
+        mov     edx, eax                ; unten: Laenge der Kopie - 4
+        shr     eax, 4
+        call    .len
+        rep     movsb                   ; Literale
+        cmp     esi, [BASE + pk_end]
+        jae     .ret
+        movzx   eax, word [esi]         ; Abstand
+        add     esi, 2
+        push    eax
+        mov     eax, edx
+        and     eax, 15
+        call    .len
+        pop     eax
+        add     ecx, 4
+        push    esi
+        mov     esi, edi
+        sub     esi, eax
+        rep     movsb                   ; darf sich ueberlappen
+        pop     esi
+        jmp     .satz
+.len:   cmp     al, 15                  ; EAX -> ECX, 15 = weitere Bytes
+        jne     .l1
+        xor     ecx, ecx
+.l0:    mov     cl, [esi]
+        inc     esi
+        add     eax, ecx
+        cmp     cl, 255
+        je      .l0
+.l1:    mov     ecx, [BASE + pk_lim]    ; nie ueber das Segment hinaus
+        sub     ecx, edi
+        cmp     ecx, eax
+        jb      .bad
+        mov     ecx, eax
+.ret:   ret
+.bad:   mov     esi, BASE + msg_elf
+
 fatal32:                                ; ESI = Text
         mov     edi, 0xB8000 + 160 * 24
         mov     ah, 0x4F
@@ -452,6 +503,8 @@ msg_a20 db "Die Adressleitung A20 l", 0x84, "sst sich nicht einschalten.", 0
 msg_elf db "ATDOS.SYS: Der Kernel ist besch", 0x84, "digt.", 0
 msg_ram db "Zu wenig Speicher ab 1 MB f", 0x81, "r den Kernel.", 0
 ext88   dw 0
+pk_end  dd 0                            ; Ende der Quelle und des Ziels
+pk_lim  dd 0
 
         align 8
 gdt     dq 0
@@ -488,5 +541,5 @@ cmdline db CMDLINE, 0
 bi_end:
 
         align 16, db 0
-kernel: incbin "kernel.elf"
+kernel: incbin "kernel.pak"
 kernel_end:

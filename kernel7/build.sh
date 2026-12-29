@@ -271,6 +271,8 @@ python3 ../tools/cpucheck.py --allow cpucheck.erlaubt $B/kernel.elf
 cp $B/kernel.elf $B/kernel.sym                  # mit Symbolen fuer gdb
 ${P}strip -s $B/kernel.elf
 
+${HOSTCC:-gcc} -O2 -Wall -Wextra -Werror mkpack.c -o $B/mkpack
+$B/mkpack $B/kernel.elf $B/kernel.pak
 nasm -f bin -I$B/ -DCMDLINE="\"$1\"" loader.asm -o $B/ATDOS.SYS
 N=$(stat -c %s $B/ATDOS.SYS)
 [ $N -le $((432 * 1024)) ] || { echo "ATDOS.SYS zu gross ($N, Grenze 432 KB)"; exit 1; }

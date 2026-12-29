@@ -57,14 +57,20 @@ lässt sich ändern, solange es keine Programme gibt.
 2. `loader.asm` (16 Bit) am Anfang der Datei: prüft auf einen 486 (sonst
    Meldung und Halt), stellt 80×25 ein, holt die Speicherkarte (E820h,
    ersatzweise E801h/88h, mit der Korrektur für alte Award-BIOS aus der
-   6.x), öffnet A20 und misst nach, geht in den Protected Mode, kopiert
-   den ELF-Kernel ab 1 MB und füllt den Übergabeblock.
+   6.x), öffnet A20 und misst nach, geht in den Protected Mode, packt
+   den ELF-Kernel ab 1 MB aus und füllt den Übergabeblock.
 3. `x86/entry.asm`: Paging an, Sprung nach oben.
    Mit UEFI ersetzt `BOOTX64.EFI` die Schritte 1 und 2 (Abschnitt
    „Start mit UEFI“).
 4. `main.c`: Block prüfen, Bild, Prozessor, Speicher, Seitentabellen,
    Uhr; danach geht der Startcode an die Speicherverwaltung, der Thread
    „Kernel“ beginnt, und der Startweg selbst wird zum Leerlauf.
+
+**Gepackter Kernel** (29.12.2026): Die Bootsektoren laden `ATDOS.SYS` unter 640 KB, die
+Grenze sind 432 KB, und mit allen Treibern waren 410 erreicht. `mkpack.c` packt die Teile des
+Kernels deshalb beim Bauen (Blockformat von LZ4, eigener Code), beide Lader packen sie aus:
+jetzt 230 KB. Im Speicher ändert sich nichts, eine Startdiskette liest 180 KB weniger.
+Stimmt eine Länge nicht, meldet der Lader einen beschädigten Kernel und hält an.
 
 Der **Übergabeblock** (`include/bootinfo.h`) ist der aus
 `docs/KERNEL-7X.md` („Anregungen aus Impossible OS“, Punkt 3): Kennung,
@@ -77,6 +83,7 @@ Befehlszeile. Neues nur hinten.
 |---|---|
 | `loader.asm` | BIOS-Startlader |
 | `efi/` | UEFI-Startlader `BOOTX64.EFI` mit dem Zeichensatz 8×16 |
+| `mkpack.c` | packt den Kernel für `ATDOS.SYS` (läuft auf dem Baurechner) |
 | `fb.c` | Textbild auf linearem Bildspeicher |
 | `include/hal.h` | Grenze der HAL: alles, was Prozessor und Rechner kennt |
 | `x86/` | HAL für x86: Einsprung, Ausnahmen, Seitentabellen, 8259A, 8254, Ausschalten über ACPI |
@@ -2425,6 +2432,9 @@ Ganze Reihe `test.sh`, jetzt 161 Prüfungen: 149 gut im ersten Lauf, die übrige
 Wiederholung. Neun davon erwarteten alte Texte (`MEM /C`, `SETUP` nennt jetzt das Dateisystem,
 Länge von `DIR`), drei liefen allein durch, unter Last nicht (CHKDSK, Task-Manager, HD Audio
 wie oben).
+Danach die gemeinsamen Kartenkerne für Netz, Klang und IDE übernommen: 166 von 166 gut, 86Box
+wie zuvor. Der gepackte Kernel kam zuletzt: Start von Platte und CD über BIOS und UEFI, SETUP,
+FORMAT mit SYS, CONFIG.SYS und CMD in QEMU, dazu ein beschädigtes `ATDOS.SYS`; 86Box 486DX/33.
 Ganze Reihe `test.sh`: 138 von 138 gut.
 
 ## Nächste Schritte (Vorschlag)
