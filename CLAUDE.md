@@ -58,6 +58,9 @@ freigeben“, zusammen mit der 6.8.1): Zweig `5.8` = Stand der Freigabe,
 `docs/releases/5.8.md`. Korrekturen erst auf `5.x` sammeln, dann auf Wort des
 Nutzers per `cherry-pick -x` als 5.8.1 mit Testfassung. Ob und wann auf `5.x`
 eine 5.9 beginnt, entscheidet der Nutzer; bis dahin bleibt `VERSION` 5.8.
+**Seit 29.12.2026 steht auf `5.8` die 5.8.1 zur Prüfung** (Härtung der
+Netzprogramme): ein Push baut nur die Testfassung `test-5.8.1`, `v5.8` bleibt
+unverändert; Freigabe erst auf Wort des Nutzers.
 
 **`WIN16.DLL`** (5.8, 25.12.2026, wie 6.8 auf main; `docs/VERSIONEN.md`
 „5.8“): die Win16-Schicht liegt neben GUI.EXE und kommt erst mit dem ersten
@@ -2110,6 +2113,10 @@ der Fassung von main: VG-469, PD6729, dort in 86Box geprüft.
 b46870fd, 29.12.2026): `treiber.def` ISA statt HAND, `pc_cards`/`for_socket`
 in task_setup.c, `el3_pcfind`/`el3_pcon` in `chip/el3.h` (286-Code),
 `HULL_WAKES` in nethullp.h, Probe-IRQ in aic6360.c.
+(326) erledigt 29.12.2026 (auch 5.8.1) – Härtung der Netzprogramme (main
+7bc3923c, 22e220c8, 35d24f8e, 9ce95e76, 6bb10060): SSH, SFTP, SCP, SMBCLI,
+KINIT/LOGON, CURL, WGET, FTP. `krb_host_ok` steht hier in `task_logon.c`
+(auf main `krbhost.c`), kein TLS, kein SSH-Server.
 **Fehlerbehebungen aus 6.8 sind bis (306) übernommen** (28.12.2026; bis
 (292) = main ed91b7df am 27.12.2026). Was darüber „offen“ heißt, sind neue Funktionen oder Tempo
 und kommt nur auf Wort des Nutzers; beim nächsten Durchgang ab (307)

@@ -4,6 +4,15 @@
 Aus CLAUDE.md von `5.x` hierher verschoben (08.12.2026, Wunsch des Nutzers:
 CLAUDE.md nur noch mit Regeln und Verweisen). Text unverändert.
 
+AT-DOS 5.8.1 zur Prüfung (Entscheidung des Nutzers, 29.12.2026: „Ja, beide als
+Testfassung“, zusammen mit 6.8.2): Zweig `5.8` = 5.8 plus die Härtung der
+Netzprogramme von `main` (Merkliste 326), keine neuen Funktionen. Ein Push auf
+`5.8` baut per CI nur die Testfassung `test-5.8.1` (Vorabversion); `v5.8`
+bleibt unverändert. Freigabe erst auf Wort des Nutzers. Text:
+`docs/releases/5.8.1.md`. Geprüft: QEMU mit NE2000 gegen OpenSSH, Samba
+(SMB 2.1 und 3.1.1, falsches Kennwort, LOGON am DC und an einem falschen) und
+Testserver (SFTP-Namen, Weiterleitung). Auf dem 286 in 86Box nicht geprüft.
+
 AT-DOS 5.8 freigegeben (Entscheidung des Nutzers, 28.12.2026: „Beide
 freigeben“, zusammen mit der 6.8.1): Zweig `5.8`, Quellen wie `test-5.8`
 Build 240.789 (070611aa), danach nur CI und Doku. Ein Push dorthin baut per
