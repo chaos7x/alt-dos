@@ -204,8 +204,12 @@ Verzeichnisses geschrieben ist, ist er leer (alles Null oder ein leerer
 Eintrag über den ganzen Block). `CHKDSK /F` legt „.“ und „..“ dann neu an,
 was darin stand, kommt nach `lost+found`. Vorher gab UEXT mit „Schwere
 Fehler“ auf. Die weiteren Reparaturen der 6.9 sind hier nicht enthalten.
+Grenze: Bei einem Verzeichnis ganz ohne ersten Block meldet `/F` „behoben“, die
+nächste Prüfung findet den Schaden aber wieder (erst in der 6.9 ERRORLEVEL 3).
+Geprüft in QEMU und 86Box (386DX/40, 4 MB, AHA-154xC): 12 von 16 Fällen
+behoben und für `e2fsck` sauber, die vier übrigen wie in 6.8.1.
 
-### Nachtrag 29.12.2026 (6.9): Schreiben in Lücken
+### Nachtrag 29.12.2026 (6.8.2): Schreiben in Lücken
 
 Linux legt Dateien mit Lücken an (nie beschriebene Blöcke, gelesen als
 Nullen). Schrieb `EXT.IFS` in so eine Lücke, belegte es einen neuen Block,

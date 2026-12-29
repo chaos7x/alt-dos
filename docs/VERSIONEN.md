@@ -46,6 +46,8 @@ Nachtrag vom selben Tag: Die Härtung von SMBCLI (22e220c8) brach jede
 Verbindung ab, wenn der Server Verschlüsselung verlangt; behoben, geprüft in
 QEMU gegen Samba (AES-128-GCM, AES-128-CCM, AES-256-GCM: `ls`, `get`, `put`,
 Dateien gleich; ohne Verschlüsselung weiter in Ordnung).
+Dazu auf Wort des Nutzers (29.12.2026) die beiden ext-Korrekturen fa8868a6 und
+004e8944 (`docs/EXT-SCHREIBEN.md`), in QEMU und 86Box geprüft.
 
 AT-DOS 6.8.1 ist fertig (Auftrag des Nutzers, 28.12.2026: „mach auch eine
 6.8.1 daraus“, Freigabe am selben Tag per Karte: „Beide freigeben“, zusammen
