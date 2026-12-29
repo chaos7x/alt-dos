@@ -734,8 +734,8 @@ Weiterarbeit der 286-Linie (freigegeben: `5.0` bis `5.8`, neueste: `v5.8`).
   23.12.2026) und `USBPRINT.SYS` (USB-Drucker mit PCL oder PostScript als
   LPT1–3, 6.9, 28.12.2026);
   Einzelheiten in `docs/USB.md` und `docs/TREIBER.md`
-- PC-Cards (17.12.2026, **ungetestet, nur nach Datenblatt** – kein
-  Emulator hat einen PCMCIA-Controller): `BASEDEV=PCMCIA.SYS` vor
+- PC-Cards (17.12.2026, in 86Box geprüft seit 29.12.2026 mit Cirrus PD6722,
+  PD6729 am PCI und Vadem VG-469): `BASEDEV=PCMCIA.SYS` vor
   `IDE.SYS`/`NE2000.SYS` richtet an Intel-82365SL-kompatiblen Sockeln
   ATA-Karten als IDE-Kanal (170h bzw. 1F0h) und NE2000-kompatible
   Netzkarten an 300h ein; nie automatisch geladen. `NE2000.SYS /P:300`

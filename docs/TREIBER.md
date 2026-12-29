@@ -2089,14 +2089,9 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
 
 ## PCMCIA (PC-Cards, 16 Bit)
 
-> [!WARNING]
-> **Ungetestet, nur nach Datenblatt.** Kein Emulator (QEMU, 86Box,
-> Bochs) bildet einen PCMCIA-Controller nach, und es gab keinen echten
-> Notebook mit Karte. `PCMCIA.SYS` ist nach den Datenblättern geschrieben
-> und nie mit einem Sockel gelaufen. Geprüft ist nur, dass er ohne
-> Controller sauber „nicht gefunden“ meldet und der Start sonst gleich
-> bleibt (QEMU). Rückmeldungen von echter Hardware bitte mit dem
-> Startprotokoll (`DMESG`, mit `/V`).
+Geprüft in 86Box (Stand 29.12.2026, das seitdem PCMCIA-Controller und
+-Karten nachbildet), Einzelheiten unten; nicht geprüft sind CardBus-Brücken
+(`/CB`) und der Intel 82365SL selbst, die 86Box nicht hat.
 
 `drivers/pcmcia.c` -> `PCMCIA.SYS` (17.12.2026, Freigabe des Nutzers,
 Fahrplan Schritt 4; Diskette 5, `\DOS\SYSTEM`, 5,5 KB). Wird **nie
@@ -2116,7 +2111,13 @@ Treiber mit seiner eigenen Suche.
   Vadem, Ricoh, IBM; Kennungsbyte 82h–84h oder 88h–8Ah wie Linux),
   Indexport 3E0h und 3E2h, je Sockel A (Index 00h) und B (40h), bis
   4 Sockel. Erst lesen: der Indexport muss etwas anderes als FFh
-  liefern, bevor ein Index geschrieben wird. CardBus-Brücken (PCI,
+  liefern, bevor ein Index geschrieben wird. Der Vadem VG-469 liest aber
+  FFh, bis ein Index gewählt ist: nur wenn sonst kein Controller da ist,
+  schreibt ein zweiter Durchgang Index 00h auch an stummen Ports
+  (vertretbar, weil die Zeile nur von Hand in die CONFIG.SYS kommt). Der
+  Cirrus PD6729 (PCI 1013:1100) liegt an der Adresse, die das BIOS
+  vergeben hat; seine Karten müssen ihre IRQs wie im Notebook auf die
+  ISA-Leitungen legen, PCI INTA# wird nicht bedient. CardBus-Brücken (PCI,
   Klasse 0607h) zeigen ihre ExCA-Register an 3E0h nur, wenn das BIOS
   den 16-Bit-Altbetrieb eingeschaltet hat; `/CB` setzt ihn selbst
   (PCI 44h = 3E1h) und leitet die Kartenunterbrechungen auf ISA
@@ -2135,7 +2136,10 @@ Treiber mit seiner eigenen Suche.
   schreibt der PC-Card-ATA-Standard jeder Karte vor; steht ein passender
   Eintrag im CIS, gilt dessen Index. Ein Kanal gilt als frei, wenn alle
   seine Ports FFh lesen. `IDE.SYS` findet die Platte dann am Kanal wie
-  eine fest eingebaute.
+  eine fest eingebaute. Zwei Karten belegen beide Kanäle; `IDE.SYS` zählt
+  den primären zuerst, die Karte im zweiten Sockel wird also D:. Auf
+  Mainboards mit zwei eingeschalteten IDE-Kanälen muss man einen im BIOS
+  abschalten, sonst meldet der Treiber „beide IDE-Kanäle belegt“.
 - **Netzkarten** (Funktion 6, NE2000-kompatibel): 32 Ports an 300h,
   sonst 320h, 340h, 360h (frei und zur Ausrichtung der Karte passend;
   Karten mit festem Port bekommen ihn, wenn er frei ist), IRQ 10 oder
@@ -2157,10 +2161,23 @@ Treiber mit seiner eigenen Suche.
 - Nachschlagewerke: Intel 82365SL/82365SL DF (Datenblatt), PC Card
   Standard (Metaformat/CIS, ATA), Linux `i82365.c`/`cistpl.c` nur
   gelesen. 286-Code, läuft auch auf `5.x` (Merkliste dort).
-- Offen, bis echte Hardware da ist: Prüfung überhaupt; 3,3-V-Karten
-  (Spannungserkennung der DF-Stufe), Modemkarten als COM2/COM4,
-  Speicherkarten (SRAM als Blockgerät, Flash braucht FTL), Ein- und
-  Ausstecken im Betrieb (Statusänderungs-IRQ), CardBus-Karten (32 Bit).
+- **Geprüft in 86Box** (29.12.2026; Aufbau in `docs/TESTMASCHINEN.md`
+  „PCMCIA“). 386DX/40 mit 4 MB: Cirrus PD6722 und Vadem VG-469 (an 3E0h
+  und 3E2h), CompactFlash im ersten und zweiten Sockel, zwei CF-Karten
+  zugleich, NE2000-Netzkarte (TE100-PC16, DHCP und Ping), CF und Netz
+  zugleich. P3B-F: PD6729 am PCI mit beiden Karten, APM-Schlaf (Ping und
+  Kopieren gehen nach dem Aufwachen weiter). Je CF-Lauf 3-MB-Datei und
+  28 Programme bytegleich, CHKDSK ohne Fehler. Ohne Controller sauberes
+  „nicht gefunden“ (386DX/40, P3B-F, QEMU).
+- Dabei behoben: CompactFlash meldet sich mit 848Ah und galt in `IDE.SYS`
+  als unbekanntes Paketgerät (`chip/ata.h`; betraf auch CF-Karten in
+  einfachen IDE-Adaptern); VG-469 nicht gefunden; PD6729 nicht unterstützt;
+  Name der vorigen Karte beim nächsten Sockel.
+- 3Com 3C589D und Adaptec APA-1460 werden erkannt, aber nur gemeldet und
+  abgeschaltet.
+- Offen: 3,3-V-Karten (Spannungserkennung der DF-Stufe), Modemkarten als
+  COM2/COM4, Speicherkarten (SRAM als Blockgerät, Flash braucht FTL), Ein-
+  und Ausstecken im Betrieb (Statusänderungs-IRQ), CardBus-Karten (32 Bit).
 
 ## Treiberplätze und geteilte IRQs (6.7, 25.12.2026)
 

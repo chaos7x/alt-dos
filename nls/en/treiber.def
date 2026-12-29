@@ -9,7 +9,7 @@
 REM BASEDEV= like DEVICE=, for disk drivers: loaded first, and the only
 REM lines used in safe boot (F5 at startup)
 @treiber PCMCIA.SYS
-REM PC Card socket (Intel 82365SL/ExCA), UNTESTED, from the data sheet only:
+REM PC Card socket (Intel 82365SL/ExCA, Cirrus PD67xx, Vadem VG-469):
 REM sets up ATA cards as IDE channel 170h/1F0h and NE2000 network cards at
 REM 300h, must come BEFORE IDE.SYS/NE2000.SYS. /I:n IRQ of the network card,
 REM /M:D000 memory window, /S:n only socket n, /CB CardBus, /V verbose

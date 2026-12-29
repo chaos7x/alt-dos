@@ -58,11 +58,8 @@ msgstr "  PCMCIA.SYS: memory at "
 msgid "h belegt, anderes Fenster mit /M:xxxx\n"
 msgstr "h in use, other window with /M:xxxx\n"
 
-msgid "  PCMCIA.SYS (ungetestet): "
-msgstr "  PCMCIA.SYS (untested): "
+msgid "  PCMCIA.SYS: "
+msgstr "  PCMCIA.SYS: "
 
 msgid " Sockel, Kennung "
 msgstr " sockets, ID "
-
-msgid "PCMCIA 82365SL (ungetestet)"
-msgstr "PCMCIA 82365SL (untested)"

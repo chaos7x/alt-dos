@@ -3,11 +3,10 @@
  * AT-DOS 6.7 - PCMCIA.SYS: PC-Card-Sockel an Intel-82365SL-kompatiblen
  * Controllern (ExCA), Karten mit 16 Bit
  *
- * UNGETESTET: kein Emulator (QEMU, 86Box, Bochs) bildet einen PCMCIA-
- * Controller nach. Der Treiber ist nur nach Datenblatt geschrieben
- * (Intel 82365SL/82365SL DF, PC Card Standard: CIS-Tupel, Konfigurations-
- * register, PC Card ATA). Linux i82365.c/cistpl.c nur gelesen, um die
- * Registerbelegung zu bestaetigen. Deshalb nie automatisch geladen,
+ * Nach Datenblatt geschrieben (Intel 82365SL/82365SL DF, PC Card Standard:
+ * CIS-Tupel, Konfigurationsregister, PC Card ATA), Linux i82365.c/cistpl.c
+ * nur gelesen, um die Registerbelegung zu bestaetigen. Seit 29.12.2026 in
+ * 86Box geprueft (docs/TREIBER.md "PCMCIA"). Nie automatisch geladen,
  * sondern nur mit einer Zeile in CONFIG.SYS, VOR IDE.SYS und NE2000.SYS:
  *
  *     BASEDEV=PCMCIA.SYS
@@ -28,7 +27,10 @@
  *
  * Erkennung liest zuerst: Indexport 3E0h (dann 3E2h) muss etwas anderes
  * als FFh liefern, erst dann wird Index 00h gewaehlt; das Kennungsbyte
- * muss 82h-84h oder 88h-8Ah sein (wie Linux). Sockel B liegt bei
+ * muss 82h-84h oder 88h-8Ah sein (wie Linux). Der Vadem VG-469 schweigt
+ * nach dem Reset, bis ein Index geschrieben ist: findet die Suche sonst
+ * nichts, waehlt ein zweiter Durchgang Index 00h auch an stummen Ports.
+ * Der Cirrus PD6729 (PCI) liegt an seiner BIOS-Adresse. Sockel B liegt bei
  * Index 40h. Ports und Speicher fuer eine Karte werden nur benutzt, wenn
  * sie vorher frei waren (FFh). CardBus-Bruecken (PCI, Klasse 0607h)
  * zeigen ihre ExCA-Register nur, wenn das BIOS den 16-Bit-Altbetrieb
@@ -280,12 +282,13 @@ static int ports_taken(unsigned b)
     return 0;
 }
 
-/* Controller an Indexport p: Sockel A (00h) und B (40h) */
-static void find_chip(unsigned p)
+/* Controller an Indexport p: Sockel A (00h) und B (40h). mute: auch, wenn
+   der Port nur FFh liest (VG-469 vor dem ersten Index) */
+static void find_chip(unsigned p, int mute)
 {
     unsigned b;
     unsigned char id;
-    if (inp(p) == 0xFF && inp(p + 1) == 0xFF)
+    if (!mute && inp(p) == 0xFF && inp(p + 1) == 0xFF)
         return;                         /* nichts am Port                  */
     for (b = 0; b < 0x80 && nsock < NSOCK; b += 0x40) {
         outp(p, (unsigned char)b);      /* erst jetzt: Index waehlen       */
@@ -300,6 +303,20 @@ static void find_chip(unsigned p)
         sk[nsock].func = F_NONE;
         nsock++;
     }
+}
+
+/* Cirrus PD6729 (PCI, 16-Bit-Karten): dieselben Register an der Adresse,
+   die das BIOS vergeben hat; die Karten melden sich ueber ISA-IRQs wie in
+   Notebooks (auf einer Steckkarte kommen sie nicht an) */
+static void find_pd6729(void)
+{
+    unsigned loc = pci_find(0x1013, 0x1100, 0);
+    unsigned long v;
+    if (loc == 0xFFFF || !((v = pci_rd(loc, 0x10)) & 1) ||
+        !((unsigned)v & 0xFFFC))
+        return;
+    pci_wr(loc, 0x04, (unsigned)pci_rd(loc, 0x04) | 3, 2);
+    find_chip((unsigned)v & 0xFFFC, 0);
 }
 
 /* CardBus-Bruecken: 16-Bit-Altbetrieb (ExCA an 3E0h) und Interrupts der
@@ -556,7 +573,7 @@ static void say(struct sock *s, unsigned i, const char *what)
     char *p = scat(line, "  PCMCIA.SYS: Sockel ");
     *p++ = (char)('0' + i);
     p = scat(p, " (");
-    p = hex(p, s->port, 3);
+    p = hex(p, s->port, s->port > 0xFFF ? 4 : 3);
     p = scat(p, "h): ");
     p = scat(p, what);
     if (vers[0]) {
@@ -574,6 +591,7 @@ static void card_init(unsigned i, unsigned net_irq, int verbose)
     char *p;
     static char tmp[48];                /* -zu: nicht auf dem Stapel       */
 
+    vers[0] = 0;                        /* Name der vorigen Karte         */
     if ((xr(s, X_STATUS) & ST_DETECT) != ST_DETECT) {
         sock_off(s);
         if (verbose)
@@ -600,7 +618,7 @@ static void card_init(unsigned i, unsigned net_irq, int verbose)
         p = scat(tmp, "Funktion ");
         p = hex(p, cis_func, 2);
         p = scat(p, "h, COR ");
-        p = hex(p, cis_cor, 3);
+        p = hex(p, cis_cor, 4);
         scat(p, "h");
         say(s, i, tmp);
     }
@@ -702,8 +720,14 @@ static void init(void)
     if (has_opt(r->args, "/CB"))
         cardbus_legacy();
 
-    find_chip(0x3E0);
-    find_chip(0x3E2);
+    find_chip(0x3E0, 0);
+    find_chip(0x3E2, 0);
+    if (!nsock)
+        find_pd6729();
+    if (!nsock)
+        find_chip(0x3E0, 1);
+    if (!nsock)
+        find_chip(0x3E2, 1);
     if (!nsock) {
         dputs("  PCMCIA.SYS: kein 82365SL-kompatibler Controller gefunden\n");
         return;
@@ -725,7 +749,7 @@ static void init(void)
                 return;
             }
     }
-    p = scat(line, "  PCMCIA.SYS (ungetestet): ");
+    p = scat(line, "  PCMCIA.SYS: ");
     p = udec(p, nsock);
     p = scat(p, " Sockel, Kennung ");
     p = hex(p, sk[0].ident, 2);
@@ -746,7 +770,7 @@ void strategy(void)
     switch (r->cmd) {
     case DRV_INFO:                      /* DDI, docs/DDI.md               */
         drv_info_put(r, DRVC_OTHER, DRVB_ISA, DRVF_SUSPEND | DRVF_DEINIT,
-                     "PCMCIA 82365SL (ungetestet)", nsock ? sk[0].port : 0,
+                     "PCMCIA 82365SL", nsock ? sk[0].port : 0,
                      0, 0xFF, 0xFFFF);
         break;
     case DRV_INIT:

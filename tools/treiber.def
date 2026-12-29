@@ -33,7 +33,7 @@
 REM BASEDEV= wie DEVICE=, fuer Plattentreiber: zuerst geladen, beim
 REM Notstart (F5 beim Start) als einzige Zeilen
 @treiber PCMCIA.SYS PLATTE HAND
-REM PC-Card-Sockel (Intel 82365SL/ExCA), UNGETESTET, nur nach Datenblatt:
+REM PC-Card-Sockel (Intel 82365SL/ExCA, Cirrus PD67xx, Vadem VG-469):
 REM richtet ATA-Karten als IDE-Kanal 170h/1F0h und NE2000-Netzkarten an
 REM 300h ein, muss VOR IDE.SYS/NE2000.SYS stehen. /I:n IRQ der Netzkarte,
 REM /M:D000 Speicherfenster, /S:n nur Sockel n, /CB CardBus, /V ausfuehrlich

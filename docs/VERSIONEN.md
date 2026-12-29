@@ -38,6 +38,9 @@ Seit 29.12.2026 lassen sich Win16-Programme getrennt von der Oberfläche
 ausführen, je Programm mit einem Haken wie bei Windows NT oder für alle mit
 `SET WIN16PROC=1` (Vorgabe aus, vorher als Versuch 6.99 geplant,
 `docs/ZWEI-PROZESSE.md`).
+Ebenfalls seit 29.12.2026 ist `PCMCIA.SYS` in 86Box geprüft (vorher nur nach
+Datenblatt); CompactFlash-Karten nimmt `IDE.SYS` jetzt auch im einfachen
+IDE-Adapter an (`docs/TREIBER.md` „PCMCIA“).
 
 AT-DOS 6.8.1 ist fertig (Auftrag des Nutzers, 28.12.2026: „mach auch eine
 6.8.1 daraus“, Freigabe am selben Tag per Karte: „Beide freigeben“, zusammen

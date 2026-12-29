@@ -142,3 +142,20 @@ dazu PCnet-PCI II über SLiRP (PCNET.SYS).
   und 386DX in 86Box, danach Umstieg auf 486DX. Build mit `cpu 386` / `-3`,
   damit keine 486-Befehle (`BSWAP`, `XADD`, `CMPXCHG`, `INVD`, `WBINVD`,
   `INVLPG`) hineinrutschen.
+
+**PCMCIA** (86Box ab Ende Dezember 2026, geprüft 29.12.2026 mit 1489f06):
+Abschnitt in der cfg, dazu `BASEDEV=PCMCIA.SYS /V` vor `IDE.SYS`:
+
+    [PCMCIA]
+    controller = pcic_pd6722
+    socket_a = compactflash
+    socket_a_cf_image = cf.img
+    socket_b = te100pc16
+    socket_b_net_type = slirp
+
+Controller: `pcic_pd6722`, `pcic_vg469` (ISA), `pcic_pd6729` (PCI, P3B-F).
+Karten: `compactflash` (Abbild wie eine IDE-Platte, z. B. 130/16/63),
+`te100pc16` (NE2000-artig), `3c589d`, `apa1460`. Für CF auf dem P3B-F im
+BIOS einen der beiden IDE-Kanäle abschalten. Beim APM-Schlaf hält 86Box die
+VM selbst an (`pause_on_sleep`, Vorgabe 1): erst danach **einmal** `pause`
+im Monitor („Unpaused.“); ein zweites hält sie wieder an.
