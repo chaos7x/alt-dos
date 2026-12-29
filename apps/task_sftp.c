@@ -95,7 +95,13 @@ static void mget_one(const char *n)
     {   /* do_get nutzt path und ib - Namen vorher sichern */
         static char nn[256];
         scopy(nn, n, sizeof(nn));
-        do_get(rn, nn);
+        if (sf_local(nn))
+            do_get(rn, nn);
+        else {                          /* wollte aus dem Verzeichnis hinaus */
+            out(n);
+            out(": Name nicht erlaubt\r\n");
+            sf_failed = 1;
+        }
     }
 }
 

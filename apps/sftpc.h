@@ -62,6 +62,7 @@ int  sf_mkdir(const char *p, const char *what);
 int  sf_dir(const char *dir, void (*fn)(const char *nm, const char *ln));
 int  sf_match(const char *n, const char *p);    /* * und ?, genau         */
 const char *sf_base(const char *p);     /* hinter dem letzten /           */
+int  sf_local(char *n);                 /* Name vom Server fuer hier: 0 = ablehnen */
 /* 0: Uhr stellen; sonst "n Byte in s (KB/s)" ausgeben */
 void sf_time(unsigned long n);
 void sf_tick(void);                     /* je Stueck, sonst fehlen 655 s  */
