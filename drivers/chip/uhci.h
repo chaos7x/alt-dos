@@ -189,7 +189,7 @@ static void uhci_piece(struct uhci *c)
     c->late = c->full = 0;
     if (x->setup) {
         for (i = 0; i < 8; i++)
-            c->m[UO_SETUP + i] = x->setup[i];
+            hm_wr8(c->m, UO_SETUP + i, x->setup[i]);
         uhci_td(c, ls, uhci_tok(x, UP_SETUP, 0, 8), c->pm + UO_SETUP);
         tog = 1;
     }

@@ -5,16 +5,18 @@
  * (OPL2/OPL3 an 388h), MIDI (MPU-401) und die Auftraege AR_* der Ton-DDI
  * (docs/DDI.md). Bis 6.7 stand das alles in sb16.c.
  *
- * Eine neue Karte bindet die Datei ein (nach #define AUD_NAME "XYZ.SYS")
- * und schreibt nur diese Funktionen:
+ * Eine neue Karte bekommt einen Kartenkern (chip/isasnd.h, auch fuer 7.x),
+ * bindet die Datei ein (nach #define AUD_NAME "XYZ.SYS") und schreibt nur
+ * diese Funktionen; DMA, FM und MPU-401 stehen in chip/isadma.h und opl.h:
  *
  *   int hw_fmt(struct afmt *f, int rec)
  *        f ist das gewuenschte Format; auf das naechste aendern, das die
  *        Karte kann -> 0, nicht 0 = geht nicht. Bei der Wiedergabe rechnet
  *        audlib um, bei der Aufnahme muss f unveraendert bleiben.
- *   void hw_start(void)      Karte und DMA (dma_start) fuer das Format cur
- *                            loslaufen lassen, recording sagt die Richtung
- *   void hw_stop(void)       anhalten, danach dma_stop
+ *   void hw_start(void)      Karte und DMA fuer das Format cur loslaufen
+ *                            lassen (AUD_RUN fuellt den Kartenkern),
+ *                            recording sagt die Richtung
+ *   void hw_stop(void)       anhalten, die DMA auch
  *   int  hw_ack(void)        Interrupt quittieren -> 1 = Abschnitt fertig
  *   int  hw_mixer(unsigned ch, unsigned v, unsigned *res)
  *                            AUDMIX_*, v 0-100 oder FFFFh = nur lesen
@@ -50,6 +52,9 @@
 #include "drvlib.h"
 #include "../include/fapi_abi.h"
 #include "drvinfo.h"
+#define HW_ITEXT                        /* gesucht wird nur beim Start    */
+#include "chip/isadma.h"
+#include "chip/opl.h"
 
 #define BUFSZ   16384u
 #define NSEG    4               /* Abschnitte des Puffers (Zweierpotenz) */
@@ -69,6 +74,11 @@ void far_set(void __far *dst, unsigned char v, unsigned n);
 unsigned div32(unsigned long a, unsigned b);
 #pragma aux div32 = "div bx" __parm [__dx __ax] [__bx] __value [__ax] __modify [__dx];
 
+unsigned getf_cli(void);                /* Flags merken, CLI             */
+#pragma aux getf_cli = "pushf" "pop ax" "cli" __value [__ax];
+void setf(unsigned f);
+#pragma aux setf = "push ax" "popf" __parm [__ax];
+
 /* GUS: fertige Abschnitte in den Speicher der Karte bringen */
 #ifndef AUD_SEGFULL
 #define AUD_SEGFULL(k)  ((void)0)
@@ -84,6 +94,7 @@ static unsigned base, irq;
 static unsigned adma;                   /* DMA-Kanal (AUD_MAIN)          */
 #endif
 static unsigned caps;                   /* AUDCAP_*                      */
+#define OPL3    ((caps & AUDCAP_OPL3) != 0)
 static unsigned bsel;                   /* Ringpuffer                    */
 static unsigned long bphys;
 static char line[128], name[64];
@@ -108,50 +119,18 @@ static void hw_stop(void);
 static int  hw_ack(void);
 static int  hw_mixer(unsigned ch, unsigned v, unsigned *res);
 
-/* ---- DMA (8237) ----------------------------------------------------- */
-static const unsigned char page8[4] = { 0x87, 0x83, 0x81, 0x82 };
-#ifndef AUD_OWNDMA
-static const unsigned char page16[4] = { 0x8F, 0x8B, 0x89, 0x8A };
-#endif
-static unsigned char dma_ch;            /* laufender Kanal               */
+/* Auftrag fuer den Kartenkern (chip/isasnd.h, chip/sb.h) */
+#define AUD_RUN(p)  ((p)->phys = bphys, (p)->len = NSEG * SEG - 1, (p)->seg = SEG - 1, \
+                     (p)->rate = cur.rate, (p)->ch = cur.ch, (p)->b16 = cur.b16, \
+                     (p)->rec = recording)
 
-#ifndef AUD_OWNDMA
-/* Auto-Init ueber den ganzen Ring; Kanaele 0-3 Bytes, 5-7 Worte */
-static void dma_start(unsigned ch)
-{
-    unsigned c = ch & 3, n;
-    unsigned char md = recording ? 0x54 : 0x58;  /* Karte->Speicher, zurueck */
-    dma_ch = (unsigned char)ch;
-    if (ch >= 4) {                      /* Kanaele 5-7: Worte, 128 KB    */
-        unsigned long w = bphys >> 1;
-        n = NSEG / 2 * SEG - 1;
-        outp(0xD4, (unsigned char)(4 | c));     /* maskieren             */
-        outp(0xD8, 0);                          /* Flipflop              */
-        outp(0xD6, (unsigned char)(md | c));
-        outp(0xC0 + c * 4, (unsigned char)w);
-        outp(0xC0 + c * 4, (unsigned char)(w >> 8));
-        outp(page16[c], (unsigned char)((bphys >> 16) & 0xFE));
-        outp(0xC2 + c * 4, (unsigned char)n);
-        outp(0xC2 + c * 4, (unsigned char)(n >> 8));
-        outp(0xD4, (unsigned char)c);           /* frei                  */
-    } else {
-        n = NSEG * SEG - 1;
-        outp(0x0A, (unsigned char)(4 | c));
-        outp(0x0C, 0);
-        outp(0x0B, (unsigned char)(md | c));
-        outp(c * 2, (unsigned char)bphys);
-        outp(c * 2, (unsigned char)(bphys >> 8));
-        outp(page8[c], (unsigned char)(bphys >> 16));
-        outp(c * 2 + 1, (unsigned char)n);
-        outp(c * 2 + 1, (unsigned char)(n >> 8));
-        outp(0x0A, (unsigned char)c);
-    }
-}
-#endif
+/* Teiler von clk fuer Rate r und die Rate, die dabei herauskommt */
+static unsigned divisor(unsigned long clk, unsigned r) { return div32(clk + (r >> 1), r); }
 
-static void dma_stop(void)
+/* Aufnahme: v statt r gilt, wenn es hoechstens v / 2^sh daneben liegt -> 0 */
+static int near_rate(unsigned r, unsigned v, unsigned sh)
 {
-    outp(dma_ch >= 4 ? 0xD4 : 0x0A, (unsigned char)(4 | (dma_ch & 3)));
+    return (v > r ? v - r : r - v) > (v >> sh);
 }
 
 /* ---- Formatwandlung --------------------------------------------------
@@ -515,128 +494,23 @@ static void fmt_set(struct aud_req __far *q)
     cv_init();
 }
 
-/* ---- FM (OPL2/OPL3 an 388h) ------------------------------------------ */
-
-static void opl_w(unsigned reg, unsigned char v)
-{
-    unsigned port = (reg & 0x100) ? 0x38A : 0x388, k;
-    outp(port, (unsigned char)reg);
-    for (k = 0; k < 6; k++)             /* 3,3 us nach der Adresse (OPL2) */
-        inp(0x388);
-    outp(port + 1, v);
-    for (k = 0; k < 35; k++)            /* 23 us nach dem Wert            */
-        inp(0x388);
-}
-
-#ifndef AUD_NOFM
-/* Erkennung wie im AdLib-Handbuch: Zeitgeber 1 laufen lassen, Status
-   muss danach C0h zeigen. Erst lesen: FFh = nichts an 388h */
-#pragma code_seg("ITEXT", "ICODE")   /* nur beim INIT */
-static int opl_detect(void)
-{
-    unsigned char s1, s2;
-    unsigned k;
-    if (inp(0x388) == 0xFF)
-        return 0;
-    opl_w(4, 0x60);
-    opl_w(4, 0x80);
-    s1 = (unsigned char)(inp(0x388) & 0xE0);
-    opl_w(2, 0xFF);
-    opl_w(4, 0x21);
-    for (k = 0; k < 200; k++)           /* mindestens 80 us               */
-        inp(0x388);
-    s2 = (unsigned char)(inp(0x388) & 0xE0);
-    opl_w(4, 0x60);
-    opl_w(4, 0x80);
-    if (s1 != 0 || s2 != 0xC0)
-        return 0;
-    if (inp(0x388) & 0x06)
-        return AUDCAP_OPL2;
-    /* Statusbits 1-2 = 0 sagen OPL3, aber ein OPL2 dekodiert nur A0:
-       38Ah/38Bh spiegeln dann 388h/389h (QEMU-AdLib). Zeitgeber ueber
-       die zweite Bank starten - laeuft er, ist es ein Spiegel. Vorher
-       NEW (105h) setzen: ein echter OPL3 leitet die zweite Bank sonst
-       ebenfalls auf die erste (wie ymfm in 86Box; beim OPL2 trifft das
-       Schreiben das unbenutzte Register 05h) */
-    opl_w(0x105, 1);
-    opl_w(0x102, 0xFF);
-    opl_w(0x104, 0x21);
-    for (k = 0; k < 200; k++)
-        inp(0x388);
-    s2 = (unsigned char)(inp(0x388) & 0xE0);
-    opl_w(0x104, 0);                    /* OPL3: 4-Operator-Bits wieder aus */
-    opl_w(0x105, 0);
-    opl_w(4, 0x60);
-    opl_w(4, 0x80);
-    return s2 == 0xC0 ? AUDCAP_OPL2 : AUDCAP_OPL3;
-}
-#pragma code_seg("_TEXT", "CODE")
-#endif
-
-static void opl_reset(void)
-{
-    unsigned r, banks = (caps & AUDCAP_OPL3) ? 2 : 1, b;
-    for (b = 0; b < banks; b++) {
-        for (r = 0xB0; r <= 0xB8; r++)  /* zuerst alle Tasten los        */
-            opl_w(r | (b << 8), 0);
-        for (r = 0x20; r <= 0xF5; r++)
-            opl_w(r | (b << 8), (r >= 0x40 && r <= 0x55) ? 0x3F : 0);
-    }
-    if (caps & AUDCAP_OPL3) {
-        opl_w(0x104, 0);
-        opl_w(0x105, 0);
-    }
-    opl_w(0x01, 0);
-    opl_w(0x08, 0);
-}
-
 /* ---- MIDI (MPU-401 im UART-Betrieb) ---------------------------------- */
 static unsigned mpu = 0x330;
 
-#pragma code_seg("ITEXT", "ICODE")   /* nur beim INIT */
-static int mpu_cmd(unsigned char c)
-{
-    unsigned n;
-    for (n = 0; n < 30000u && (inp(mpu + 1) & 0x40); n++)
-        ;
-    outp(mpu + 1, c);
-    for (n = 0; n < 30000u; n++)
-        if (!(inp(mpu + 1) & 0x80) && inp(mpu) == 0xFE)
-            return 0;                   /* Bestaetigung                  */
-    return -1;
-}
-#pragma code_seg("_TEXT", "CODE")
-
 static void mi_put(unsigned char b);
-static void mi_take(void)               /* ein Byte, nicht vom IRQ gestoert */
-{
-    cli();
-    if (!(inp(mpu + 1) & 0x80))
-        mi_put((unsigned char)inp(mpu));
-    sti();
-}
-
 static void midi_w(unsigned char v)
 {
+    static unsigned char b;
     unsigned n;
-    for (n = 0; n < 30000u && (inp(mpu + 1) & 0x40); n++)
-        if (!(inp(mpu + 1) & 0x80))     /* Eingang leeren                */
-            mi_take();
-    outp(mpu, v);
+    for (n = 0; n < 30000u; n++) {
+        cli();                          /* Eingang leeren, nicht vom IRQ */
+        if (mpu_r(mpu, &b))             /* gestoert                      */
+            mi_put(b);
+        sti();
+        if (mpu_w(mpu, v))
+            return;
+    }
 }
-
-#pragma code_seg("ITEXT", "ICODE")   /* nur beim INIT */
-static int mpu_detect(void)
-{
-    if (inp(mpu + 1) == 0xFF)           /* erst lesen                    */
-        return 0;
-    if (mpu_cmd(0xFF) && mpu_cmd(0xFF)) /* Reset (im UART-Betrieb kommt
-                                           das erste FFh ohne Antwort an) */
-        return 0;
-    mpu_cmd(0x3F);                      /* UART-Betrieb                  */
-    return AUDCAP_MPU401;
-}
-#pragma code_seg("_TEXT", "CODE")
 
 /* ---- MIDI-Eingang (6.8) ------------------------------------------------
    Ring aus 512 Byte: der Interrupt (oder AR_MIDIREAD selbst, wenn die MPU
@@ -668,10 +542,11 @@ static void mi_ctl(int on);
 #define mi_ctl(on)      ((void)0)
 static void mi_rx(void)
 {
+    static unsigned char b;
     unsigned n;
     if (caps & AUDCAP_MPU401)
-        for (n = 0; n < 256 && !(inp(mpu + 1) & 0x80); n++)
-            mi_put((unsigned char)inp(mpu));
+        for (n = 0; n < 256 && mpu_r(mpu, &b); n++)
+            mi_put(b);
 }
 #endif
 
@@ -767,12 +642,12 @@ static void audio(void)
         }
         for (k = 0; k < q->len; k++)
             if (f[k].reg < 0x100 || (caps & AUDCAP_OPL3))
-                opl_w(f[k].reg & 0x1FF, f[k].val);
+                opl_w(f[k].reg & 0x1FF, f[k].val, OPL3);
         break;
     }
     case AR_FMRESET:
         if (caps & (AUDCAP_OPL2 | AUDCAP_OPL3))
-            opl_reset();
+            opl_reset(OPL3);
         break;
     case AR_AWE:
         if (syn_cmd(q))
@@ -907,8 +782,8 @@ static void aud_fm_init(struct drv_req __far *r)
 {
     unsigned o;
     if (!has_opt(r->args, "NOFM") && (o = opl_detect()) != 0) {
-        caps |= o;
-        opl_reset();
+        caps |= o == 3 ? AUDCAP_OPL3 : AUDCAP_OPL2;
+        opl_reset(OPL3);
     }
 }
 #endif
@@ -918,7 +793,7 @@ static void aud_mpu_init(struct drv_req __far *r)
     const char __far *a;
     if ((a = arg(r->args, 'M')) != 0)
         mpu = hexval(a);
-    if (!has_opt(r->args, "NOMPU") && mpu_detect())
+    if (!has_opt(r->args, "NOMPU") && mpu_detect(mpu))
         caps |= AUDCAP_MPU401 | AUDCAP_MIDIIN;
     if ((caps & AUDCAP_MPU401) && (a = arg(r->args, 'P')) != 0) {
         mpu_irq = decval(a);
@@ -1091,13 +966,13 @@ void strategy(void)
         rec_stop();
         stop_play();
         if (caps & (AUDCAP_OPL2 | AUDCAP_OPL3))
-            opl_reset();
+            opl_reset(OPL3);
         r->status = DRV_OK;
         break;
     case DRV_RESUME:
         hw_setup();
         if (caps & (AUDCAP_OPL2 | AUDCAP_OPL3))
-            opl_reset();
+            opl_reset(OPL3);
         if (caps & AUDCAP_MPU401)
             outp(mpu + 1, 0x3F);        /* wieder UART-Betrieb            */
         r->status = DRV_OK;

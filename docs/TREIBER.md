@@ -665,7 +665,9 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
 - **Ältere Soundkarten** (Wunsch des Nutzers, 26.12.2026, 6.8). Neben
   `SB16.SYS` vier Treiber, je Karte nur die Hardware; alles andere
   (Ringpuffer, Aufträge, OPL, MPU-401, Formatwandlung, Wahl von IRQ und
-  DMA) steht in `drivers/audlib.h`:
+  DMA) steht in `drivers/audlib.h`. Seit 6.9 kennt die Karte selbst ein
+  Kartenkern in `drivers/chip/`, den die 7.x mitbenutzt
+  (`docs/TREIBERKERN.md` „Ton“):
 
   | Treiber | Karten | Besonderes |
   |---|---|---|

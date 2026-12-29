@@ -5,7 +5,7 @@ Stand 28.12.2026: **Umbau freigegeben** (Entscheidungen des Nutzers,
 IDE samt ATAPI „als Letztes“, 6.9 und 7.x so weit wie möglich gemeinsam). Fertig: die
 Netzkarten RTL8139, NE2000 und PRO/100 und die Controller BusLogic,
 AHA-154x, NCR 53C8xx und AIC-7xxx, seit 28.12.2026 auf der 6.9 auch USB,
-siehe „Stand“. Anlass: der Nutzer möchte eine
+seit 29.12.2026 Ton, siehe „Stand“. Anlass: der Nutzer möchte eine
 Treiberschnittstelle für alle drei Linien und ist bereit, 5.x und 6.x
 dafür zu ändern, solange der Weg von 7.x zurück nach 6.x und 5.x offen
 bleibt. Die Schnittstellen selbst beschreibt `docs/DDI.md`.
@@ -35,6 +35,12 @@ bleibt. Die Schnittstellen selbst beschreibt `docs/DDI.md`.
 | Adaptec AIC-7xxx | `chip/aic7xxx.h` | 6.x | 86Box P3B-F (AHA-2944UW, zwei Platten zugleich) |
 | USB: UHCI, OHCI, EHCI | `chip/uhci.h`, `ohci.h`, `ehci.h`, `usb.h` | 6.9 (`usbhost.h`) | QEMU (alle drei), 86Box P3B-F (PIIX4, VIA VT83C572, OPTi 82C861; EHCI gibt es dort nicht), 28.12.2026 |
 | USB-Tastatur und -Maus, Sticks | `chip/hid.h`, `chip/bot.h` | 6.9 | wie oben, dazu `tests/chip/hidtest.c` bei jedem Bau |
+| Sound Blaster 1.0 bis AWE32, Thunder Board, AdLib | `chip/sb.h`, `opl.h`, `isadma.h` | 6.9 (`audlib.h`, `sb16.c`), 7.x | 86Box 386DX/40: SB 1.0, 1.5, 2.0, Pro, Pro 2, 16, AWE32, Thunder Board, AdLib, 29.12.2026 |
+| ESS ES688, ES1688 | `chip/ess.h` | 6.9 (`ess.c`) | 86Box 386DX/40, beide |
+| Windows Sound System (AD1848) | `chip/wss.h` | 6.9 (`wss.c`) | 86Box 386DX/40 |
+| Pro Audio Spectrum 16, 16D, Plus | `chip/pas16.h` | 6.9 (`pas16.c`) | 86Box 386DX/40, alle drei |
+| Gravis Ultrasound, 3.7, MAX | `chip/gus.h` | 6.9 (`gus.c`) | 86Box 386DX/40, alle drei |
+| AC'97, ES1370/1371, HD Audio | `chip/ac97.h`, `es137x.h`, `hda.h` | 7.x | dort; auf `main` nur übersetzt |
 | Matrox Millennium, II, Mystique (28.12.2026) | `chip/mga.h` | 6.x (Ring 0 `MGA.SYS`, Ring 3 `MGA.GDR`), 7.x | 86Box P3B-F, `docs/DDI.md` „Zweiteilige Grafiktreiber“ |
 
 Prüfung der Netzkarten: DHCP, PING, 3 MB laden, dann 3 MB senden und
@@ -50,6 +56,15 @@ löst ihn aus. Ebenso nicht geprüft: APM-Schlaf mit den neuen Hüllen,
 Wechselplatten und Ton-CDs an den Controllern nach dem Umbau, AIC-789x und
 AIC-7770, BusLogic am VL-Bus und Karten im Fristablauf. Die Befehle dafür
 stehen unverändert in den Hüllen.
+
+Prüfung der Tonkarten (29.12.2026): dasselbe Programm mit der alten und der
+neuen Fassung, 18 Karten: alle Regler, acht Formate abspielen, FM, sechs
+Formate aufnehmen. Der Mitschnitt hat links und rechts dieselben Töne in
+derselben Lautstärke und Länge, die Aufnahme verliert nichts. Der Eingang ist
+in 86Box stumm, der Inhalt der Aufnahme also nicht geprüft; ebenso nicht MIDI
+und der APM-Schlaf mit den neuen Hüllen. Anders als vorher: ein Interrupt der
+Sound Blaster 16, zu dem sie keine Ursache nennt, zählt nicht mehr als fertiger
+Abschnitt.
 
 **7.x** (Zweig, 27.12.2026): RTL8139, PRO/100 und alle vier Controllerkerne
 sind angebunden. Damit sind auch die Listen aus mehreren Speicherstücken
@@ -190,6 +205,25 @@ Und die Async-Liste von EHCI dauernd laufen zu lassen, ist auf Karten
 richtig, QEMU sieht aber erst nach Millisekunden wieder hinein; die Klingel
 (IAAD) weckt es sofort, verlangt aber, dass jemand sie quittiert.
 
+### Ton: der Ring ist der Schnitt
+
+Bei allen Karten läuft ein Ring aus gleich langen Abschnitten von selbst um,
+nach jedem kommt ein Interrupt. Die ISA-Karten teilen sich `chip/isasnd.h`
+(`struct isnd`: Adresse und Länge des Rings, Format, Teiler):
+
+| Aufruf | Bedeutung |
+|---|---|
+| `xx_there(c)` | ist die Karte da? Liest erst, schreibt dann |
+| `xx_setup(c)` | IRQ, DMA und Mixer einstellen, auch nach dem Schlaf |
+| `xx_start(c)`, `xx_stop(c)` | abspielen bzw. aufnehmen (`rec`) |
+| `xx_irq(c)` | nicht 0: ein Abschnitt ist fertig |
+| `xx_mixer(c, regler, wert)` | 0 bis 100, FFh liest nur |
+
+Umrechnen von Formaten, MIDI-Warteschlange und Wartezeiten bleiben in der Hülle
+(6.x `audlib.h`, 7.x der Mischer im Kernel). Der Teiler braucht eine lange
+Division, auch den rechnet sie. `chip/isadma.h` enthält den DMA-Baustein,
+`chip/opl.h` die FM. Die Wellentabelle der AWE ist noch Teil des 6.x-Treibers.
+
 ## Größe
 
 | im Speicher (Code, Daten, BSS) | vorher | mit Kern |
@@ -206,6 +240,11 @@ richtig, QEMU sieht aber erst nach Millisekunden wieder hinein; die Klingel
 | EHCI.SYS (mit Startcode) | 9.685 Byte | 13.387 Byte |
 | USBHID.SYS (mit Startcode) | 4.577 Byte | 6.582 Byte |
 | USBSTOR.SYS (mit Startcode) | 4.852 Byte | 4.988 Byte |
+| SB16.SYS (Datei) | 19.408 Byte | 20.048 Byte |
+| ESS.SYS (Datei) | 8.512 Byte | 9.024 Byte |
+| WSS.SYS (Datei) | 8.272 Byte | 8.784 Byte |
+| PAS16.SYS (Datei) | 8.192 Byte | 8.576 Byte |
+| GUS.SYS (Datei) | 9.328 Byte | 10.224 Byte |
 
 Von den Netz- und Plattentreibern braucht dadurch keiner eine Speicherseite
 (4 KB) mehr. Bei USB ist der Zuwachs das, was dazukam: Listen aus mehreren
@@ -238,7 +277,7 @@ der Rahmen geht direkt vom Stapel in die Karte.
 3. **Platten:** zuerst BusLogic als Probe des Schnitts, dann AHA-154x (auch
    5.x), NCR 53C8xx und AIC-7xxx, erledigt (alle Linien).
 4. **USB**, dann **Ton**, dann die übrigen Netzkarten, zuletzt **IDE mit
-   ATAPI** (6.9 und 7.x, 28.12.2026). USB ist auf der 6.9 erledigt. Grafik
+   ATAPI** (6.9 und 7.x, 28.12.2026). USB und Ton sind auf der 6.9 erledigt. Grafik
    hat einen eigenen Umbau (`docs/DDI.md`).
 
 Regeln dabei:

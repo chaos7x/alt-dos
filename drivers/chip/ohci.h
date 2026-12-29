@@ -243,7 +243,7 @@ static void ohci_piece(struct ohci *c)
     c->ed = x->setup ? OO_CED : OO_BED;
     if (x->setup) {
         for (i = 0; i < 8; i++)
-            c->m[OO_SETUP + i] = x->setup[i];
+            hm_wr8(c->m, OO_SETUP + i, x->setup[i]);
         ohci_td(c, OT_QUIET | OT_DATA0, c->pm + OO_SETUP, 8);
     }
     dir = (x->setup ? x->setup[0] : x->ep) & 0x80 ? OT_IN : OT_OUT;
