@@ -161,13 +161,13 @@ static void name_from_url(void)
             }
             c = (char)v;
         }
-        if (c == '\\' || c == ':' || c == '*' || c == '?' || c == '"' ||
+        if (c == '\\' || c == '/' || c == ':' || c == '*' || c == '?' || c == '"' ||
             c == '<' || c == '>' || c == '|' || (unsigned char)c < ' ')
             c = '_';
         tmp[n++] = c;
     }
     tmp[n] = 0;
-    if (!n)
+    if (!n || same(tmp, ".") || same(tmp, ".."))
         scopy(tmp, "index.htm", sizeof(tmp));
     if (odir[0])
         join(out, odir, tmp, sizeof(out));
