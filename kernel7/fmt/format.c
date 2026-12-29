@@ -3,20 +3,21 @@
  *
  *   FORMAT Laufwerk: [/V[:Bezeichnung]] [/Q] [/S] [/FS:Dateisystem]
  *
- * FAT legt mkfat.c an, HPFS und ext2/ext3 die Quellen der 6.x (chk/uhpfs.c,
+ * FAT legt mkfat.c an, NTFS mkntfs.c, HPFS und ext2/ext3 die Quellen der 6.x (chk/uhpfs.c,
  * chk/uext.c). Disketten muessen Spuren haben (sind heute immer
  * vorformatiert), die legt es nicht an. ERRORLEVEL: 0 gut, 3 abgebrochen oder
  * Fehler, 4 falscher Aufruf. */
 #include "mkfat.h"
 #include "fapi32.h"
 #include "chk.h"
+#include "../../include/gpt.h"
 #include "../../apps/util.h"
 
 uint8_t fmt_buf[FMT_BUF * 512];
 static char args[FAPI_ARGLEN], cs[FAPI_PATHLEN];
 static struct fmt f;
 static unsigned hd, drive = 26;
-enum { HPFS = 100, EXT2, EXT3 };          /* statt der Bits von FAT */
+enum { NTFS = 64, HPFS = 100, EXT2, EXT3 };       /* statt der Bits von FAT */
 
 /* --- fuer mkfat.c --- */
 
@@ -58,10 +59,11 @@ static void letter(const char *a, const char *b)
     puts(b);
 }
 
-/* gross und nur, was in eine Bezeichnung darf; 0 = gut. ext: 16 Zeichen, wie
- * getippt */
-static int clean(char *s, int ext)
+/* gross und nur, was in eine Bezeichnung darf; 0 = gut. NTFS und ext: wie getippt,
+ * ext 16 Zeichen */
+static int clean(char *s, unsigned want)
 {
+    int ext = want > HPFS;
     const char *p;
     unsigned i;
     for (i = 0; s[i]; i++) {
@@ -70,7 +72,7 @@ static int clean(char *s, int ext)
                 return -1;
         if ((uint8_t)s[i] < ' ' || i >= (ext ? 16U : 11U))
             return -1;
-        if (!ext)
+        if (!ext && want != NTFS)
             s[i] = up(s[i]);
     }
     return 0;
@@ -83,7 +85,7 @@ static void help(void)
          "  /V   Datentr\x84gerbezeichnung\n"
          "  /Q   Schnellformatierung, ohne die Oberfl\x84" "che zu pr\x81" "fen\n"
          "  /S   Systemdateien \x81" "bertragen (SYS)\n"
-         "  /FS  FAT, FAT12, FAT16, FAT32, HPFS, EXT2 oder EXT3\n"
+         "  /FS  FAT, FAT12, FAT16, FAT32, NTFS, HPFS, EXT2 oder EXT3\n"
          "       (Vorgabe nach Partitionstyp und Gr\x94\xE1" "e)\n");
     DosExit(0);
 }
@@ -104,13 +106,15 @@ static void bytes(uint32_t clusters, const char *text)
 
 static void result(void)
 {
-    puts("Formatierung abgeschlossen (FAT");
-    put_num(f.bits, 0, 0);
+    puts("Formatierung abgeschlossen (");
+    puts(f.bits == NTFS ? "NTFS" : "FAT");
+    if (f.bits != NTFS)
+        put_num(f.bits, 0, 0);
     puts(").\n\n");
     bytes(f.nclus, " Speicherplatz insgesamt\n");
     if (f.bad)
         bytes(f.bad, " in fehlerhaften Sektoren\n");
-    bytes(f.nclus - f.bad - (f.bits == 32), " verf\x81gbar\n\n");
+    bytes(f.nclus - f.bad - (f.bits == NTFS ? f.data : f.bits == 32), " verf\x81gbar\n\n");
     put_num(f.spc * 512, 14, 1);
     puts(" Byte in jeder Zuordnungseinheit\n");
 }
@@ -129,10 +133,47 @@ static void ask_label(void)
         in[n] = 0;
         if (!n)
             return;
-        if (!clean(in, 0) && !DosLabel(drive, &l, in))
+        if (!clean(in, f.bits) && !DosLabel(drive, &l, in))
             return;
         puts("Ung\x81ltige Zeichen in der Bezeichnung (h\x94" "chstens 11).\n");
     }
+}
+
+/* Typ der Partition ab Sektor start auf 07h; -1 = nicht gefunden oder nicht gegangen */
+static int set_type(unsigned disk, uint32_t start)
+{
+    static uint8_t b[512];
+    unsigned h = DosOpenDisk(disk, DRV_OPEN_LOCK | DRV_OPEN_LBA), i, k;
+    unsigned long pos = 0, ebr = 0, first = 0, next;
+    int r = -1;
+    if (FAPI_FAILED(h))                 /* andere Laufwerke der Platte benutzt */
+        h = DosOpenDisk(disk, DRV_OPEN_TABLE | DRV_OPEN_LBA);
+    if (FAPI_FAILED(h))
+        return -1;
+    for (k = 0; k < 64 && r < 0; k++) {
+        pos = ebr;
+        if (DosSeek(h, &pos) || DosRead(h, b, 512) != 512 || b[510] != 0x55 || b[511] != 0xAA)
+            break;
+        for (i = 0, next = 0; i < 4; i++) {
+            uint8_t *t = b + 446 + 16 * i;
+            uint32_t s = *(uint32_t *)(t + 8);
+            if (t[4] == 5 || t[4] == 0x0F)
+                next = first + s;
+            else if (t[4] && ebr + s == start) {
+                t[4] = 7;
+                pos = ebr;
+                r = DosSeek(h, &pos) || DosWrite(h, b, 512) != 512 ? -1 : 0;
+                break;
+            }
+        }
+        if (!next)
+            break;
+        if (!first)
+            first = next;
+        ebr = next;
+    }
+    DosClose(h);
+    return r;
 }
 
 static void sure(void)
@@ -157,11 +198,25 @@ static void system(void)
         DosExit(3);
 }
 
+/* Wieder einhaengen, und das System darauf */
+static void finish(int sys)
+{
+    static struct fapi_fsinfo fi;
+    /* mit C: allein auf einer Platte oder unter 4 MB hat der Start den Teil
+     * des Kernels dafuer weggeworfen (fs.c); beim naechsten bleibt er */
+    if (DosQFSInfo(drive, &fi) || same(fi.fsname, "RAW")) {
+        puts("Das Laufwerk ist nach dem n\x84" "chsten Neustart benutzbar.\n");
+        if (sys)
+            stop(3, "Danach SYS aufrufen, um das System zu \x81" "bertragen.\n");
+    } else if (sys)
+        system();
+}
+
 void main(void)
 {
     static struct fapi_fsinfo fi;
-    static const char *const fs[] = { "FAT", "FAT12", "FAT16", "FAT32", "HPFS", "EXT2", "EXT3" };
-    static const uint8_t bits[] = { 0, 12, 16, 32, HPFS, EXT2, EXT3 };
+    static const char *const fs[] = { "FAT", "FAT12", "FAT16", "FAT32", "NTFS", "HPFS", "EXT2", "EXT3" };
+    static const uint8_t bits[] = { 0, 12, 16, 32, NTFS, HPFS, EXT2, EXT3 };
     unsigned heads = 255, spt = 63, k, bk = 0, sys = 0, lab = 0, given = 0, want = 0;
     unsigned short t[2];
     const char *e;
@@ -185,10 +240,10 @@ void main(void)
             }
             lab = w[2] != 0;
         } else if (w[0] == '/' && up(w[1]) == 'F' && up(w[2]) == 'S' && w[3] == ':') {
-            for (k = 0; k < 7 && !same(w + 4, fs[k]); k++)
+            for (k = 0; k < 8 && !same(w + 4, fs[k]); k++)
                 ;
-            if (k == 7)
-                stop(3, "FORMAT kennt FAT, FAT12, FAT16, FAT32, HPFS, EXT2 und EXT3.\n");
+            if (k == 8)
+                stop(3, "FORMAT kennt FAT, FAT12, FAT16, FAT32, NTFS, HPFS, EXT2 und EXT3.\n");
             want = bits[k];
             given = 1;
         } else {
@@ -219,7 +274,7 @@ void main(void)
     if (!given && same(fi.fsname, "RAW"))       /* mit FDISK angelegt */
         want = fi.ptype == 0x83 ? EXT2 :
                fi.ptype == 0x07 && !(fi.flags & FSI_GPT) ? HPFS : 0;
-    if (clean(label, want > HPFS))
+    if (clean(label, want))
         stop(4, want > HPFS ? "Ung\x81ltige Zeichen in der Bezeichnung (h\x94" "chstens 16).\n" :
              "Ung\x81ltige Zeichen in der Bezeichnung (h\x94" "chstens 11).\n");
     if (want >= HPFS) {
@@ -228,14 +283,7 @@ void main(void)
         if (want == HPFS ? fmt_hpfs(drive, f.quick, label, !lab && !bk) :
             fmt_ext(drive, want == EXT3, f.quick, label, !lab && !bk))
             DosExit(3);
-        /* mit C: allein auf einer Platte oder unter 4 MB hat der Start den Teil
-         * des Kernels dafuer weggeworfen (fs.c); beim naechsten bleibt er */
-        if (DosQFSInfo(drive, &fi) || same(fi.fsname, "RAW")) {
-            puts("Das Laufwerk ist nach dem n\x84" "chsten Neustart benutzbar.\n");
-            if (sys)
-                stop(3, "Danach SYS aufrufen, um das System zu \x81" "bertragen.\n");
-        } else if (sys)
-            system();
+        finish(sys);
         return;
     }
     scopy(f.label, label, sizeof f.label);
@@ -244,7 +292,7 @@ void main(void)
         f.bits = 32;
     else if (!given && fi.ptype == 1)
         f.bits = 12;
-    e = fmt_plan(&f);
+    e = want == NTFS ? ntfs_plan(&f) : fmt_plan(&f);
     if (e && !given && f.bits) {        /* passt nicht zur Groesse */
         f.bits = 0;
         e = fmt_plan(&f);
@@ -267,14 +315,16 @@ void main(void)
      * derselben Sekunde bekommen verschiedene. Danach findet der Kernel das
      * Startlaufwerk. */
     f.serial = (f.stamp ^ DosQTicks() * 0x9E3779B1UL) | 1;
-    e = fmt_fat(&f);
+    e = want == NTFS ? fmt_ntfs(&f) : fmt_fat(&f);
     DosClose(hd);
     if (e)
         stop(3, e);
+    if (want == NTFS && fi.ptype && fi.ptype != 7 &&
+        (fi.flags & FSI_GPT ? gpt_settype(fi.disk, fi.hidden, fi.hidden, GT_DATA, fmt_buf) :
+                              set_type(fi.disk - 1U, fi.hidden)))
+        puts("Hinweis: Der Partitionstyp lie\xE1 sich nicht auf 07h setzen.\n");
     result();
     if (!lab && !bk)
         ask_label();
-    DosQFSInfo(drive, &fi);             /* haengt es wieder ein */
-    if (sys)
-        system();
+    finish(sys);
 }

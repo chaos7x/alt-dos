@@ -97,6 +97,14 @@ static void open_drive(unsigned d, int fix)
     DosExit(3);
 }
 
+/* Bootsektor zerstoert, das Dateisystem also unbekannt: steht hinten eine
+ * Kopie von NTFS? */
+static int ntfs_end(uint32_t n)
+{
+    static uint8_t b[512];
+    return n && !chk_read(n - 1, 1, b) && b[3] == 'N' && b[4] == 'T' && b[5] == 'F' && b[6] == 'S' && b[510] == 0x55;
+}
+
 void main(void)
 {
     static struct fapi_fsinfo fi;
@@ -142,10 +150,9 @@ void main(void)
         puts("Der Typ des Dateisystems ist ");  /* wie Windows NT/95 */
         puts(fi.fsname);
         puts(".\n");
-        if (same(fi.fsname, "EXT4") || same(fi.fsname, "EXFAT") || same(fi.fsname, "NTFS")) {
+        if (same(fi.fsname, "EXT4") || same(fi.fsname, "EXFAT")) {
             DosClose(hd);
             stop(fi.fsname[3] == '4' ? "ext4 liest AT-DOS nur, pr\x81" "fen kann es Linux (e2fsck).\n" :
-                 fi.fsname[0] == 'N' ? "NTFS pr\x81" "ft AT-DOS noch nicht, das kann Windows (CHKDSK).\n" :
                  "exFAT liest AT-DOS nur, pr\x81" "fen k\x94nnen es Windows und Linux.\n");
         }
     }
@@ -154,7 +161,12 @@ void main(void)
     c.drive = (char)('A' + d);
     DosGetDateTime(t);
     c.stamp = (uint32_t)t[0] << 16 | t[1];
-    if (k && fi.fsname[0] && fi.fsname[0] != 'F') {
+    if (k ? fi.fsname[0] == 'N' : ntfs_end(at)) {
+        if (!DosMemInfo(&mi) && !DosCacheInfo(&ci))
+            c.free_kb = mi.free_kb32 + (uint32_t)(ci.kb - ci.min_kb);
+        r = chk_ntfs(&c);
+        DosClose(hd);
+    } else if (k && fi.fsname[0] && fi.fsname[0] != 'F') {
         DosClose(hd);                   /* uhpfs.c und uext.c oeffnen selbst */
         r = fi.fsname[0] == 'H' ? chk_hpfs(&c) : chk_ext(&c);
     } else {

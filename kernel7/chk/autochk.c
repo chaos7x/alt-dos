@@ -104,11 +104,11 @@ static uint32_t read_list(void)
     return todo;
 }
 
-static int check(char drive, uint32_t now)
+static int check(char drive, uint32_t now, uint32_t free_kb)
 {
     char name[4] = { drive, ':', 0, 0 };
     struct nk_fileinfo i;
-    struct chk c = { .drive = drive, .fix = 1, .stamp = now };
+    struct chk c = { .drive = drive, .fix = 1, .stamp = now, .free_kb = free_kb };
     int r;
 
     chk_out("Pr\x81" "fung beim Start: Laufwerk ");
@@ -166,7 +166,7 @@ void _start(const char *args)
             if (todo & (todo - 1) || keep)
                 keep = reset(keep);
             asm volatile("" : : : "memory");
-            k = check((char)('A' + d), stamp(s.time));
+            k = check((char)('A' + d), stamp(s.time), s.free_pages * 4);
             r = k > r ? k : r;
         }
     nk_exit(r);

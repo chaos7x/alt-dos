@@ -9,7 +9,7 @@
 #include "../include/gpt.h"
 #include "drivers/pci.h"
 
-/* unter 4 MB zaehlen 36 KB mehr als FORMAT ohne Neustart (fs_tidy); gezaehlt wird,
+/* unter 4 MB zaehlen 80 KB mehr als FORMAT ohne Neustart (fs_tidy); gezaehlt wird,
  * was der Kernel uebrig laesst: mit 4 MB rund 630, mit 3 MB 370 Seiten */
 #define FMT_PAGES 500
 

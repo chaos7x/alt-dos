@@ -378,9 +378,17 @@ static int ask_fs(const char *title, unsigned long avail)
         at(9, 4, "1. FAT    bis 2 GB, auch f\x81r MS-DOS und Windows lesbar");
         at(10, 4, "2. FAT32  ab 512 MB, kleinere Zuordnungseinheiten (nicht f\x81r");
         at(11, 4, "          MS-DOS 6 und \x84lter, Windows 95 erst ab OSR2)");
+#ifdef FAPI32
+        at(12, 4, "3. HPFS oder NTFS  lange Namen, gro\xE1" "e Festplatten");
+#else
         at(12, 4, "3. HPFS   lange Namen, schnell bei gro\xE1" "en Verzeichnissen (wie OS/2)");
+#endif
         at(13, 4, "4. ext2   Linux-Dateisystem (ext2 oder ext3, auch unter Linux lesbar)");
+#ifdef FAPI32
+        at(14, 4, "Danach FORMAT x: mit /FS:HPFS, /FS:NTFS, /FS:EXT2 oder /FS:EXT3.");
+#else
         at(14, 4, "Danach FORMAT (bei HPFS: FORMAT x: /FS:HPFS, ext: /FS:EXT2 oder EXT3).");
+#endif
         esc_line("dr\x81" "cken, um zu den FDISK-Optionen zur\x81" "ckzukehren");
         if (field(16, "Geben Sie Ihre Wahl ein:", avail >= 512UL * MB ? "2" : "1", "1234") < 0)
             return -1;

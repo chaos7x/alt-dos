@@ -2310,8 +2310,10 @@ static int log_clean(struct volume *v)
     return r ? 0 : (int)ok;
 }
 
-/* Darf AT-DOS schreiben? Setzt v->ro, wenn nicht */
-static void writable(struct volume *v)
+/* Darf AT-DOS schreiben? Setzt v->ro, wenn nicht, und nennt den Grund: W_NEVER kann es
+ * nicht, W_LOG das Protokoll von Windows ist offen, W_SLEEP Ruhezustand */
+enum { W_OK, W_NEVER, W_LOG, W_SLEEP, W_MEM };
+static int writable(struct volume *v)
 {
     struct ntfs *f = NT(v);
     struct fsnode n;
@@ -2319,8 +2321,10 @@ static void writable(struct volume *v)
     uint32_t fl = 0, page, i;
     uint8_t *a;
     void *pg;
-    const char *warum = 0;
-    int r;
+    static const char *const text[] = {
+        "von Windows nicht sauber beendet", "Windows ist im Ruhezustand oder Schnellstart",
+        "zu wenig Speicher" };
+    int r, warum = W_OK;
 
     v->ro = 1;
     a = attr(v, R_VOLUME, A_VOLINFO, 0, &r);
@@ -2331,23 +2335,23 @@ static void writable(struct volume *v)
     }
     a = attr(v, R_MFT, A_DATA, 0, &r);
     if (!a || !f->ver || f->ver > 0x301 || f->jcap < 128)
-        return;
+        return W_NEVER;
     f->nrec = (uint32_t)(rd64(a + 56) >> (f->rsh + 9));
     a = attr(v, R_MFT, A_BITMAP, 0, &r);
     if (!a || !a[8])
-        return;
+        return W_NEVER;
     if (f->nrec > rd32(a + 56) * 8)
         f->nrec = rd32(a + 56) * 8;
     a = attr(v, R_MIRROR, A_DATA, 0, &r);
     if (!a || !a[8] || f->mirr >= f->nclus)
-        return;
+        return W_NEVER;
     f->nmirr = rd32(a + 48) >> (f->rsh + 9);
     if (!f->mine) {
         i = (uint32_t)log_clean(v);
         if (!i || fl & 0xC027)
-            warum = "von Windows nicht sauber beendet";
+            warum = W_LOG;
         /* Ruhezustand oder Schnellstart: Windows macht weiter, wo es war */
-        for (i = 0; !warum && i < 1; i++) {
+        while (warum != W_MEM) {
             if (find(v, R_ROOT, "hiberfil.sys", 12, &n.id, &n.start) ||
                 to_node(v, R_ROOT, n.id, n.start, &n) || !n.size)
                 break;
@@ -2359,20 +2363,22 @@ static void writable(struct volume *v)
                 vn->n = n;
                 pg = hal_p2v(page);
                 if (read1(vn, 0, 1, &pg) || (rd32(pg) | 0x20202020UL) == 0x72626968UL)
-                    warum = "Windows ist im Ruhezustand oder Schnellstart";
+                    warum = W_SLEEP;
                 kfree(vn);
             } else
-                warum = "zu wenig Speicher";
+                warum = W_MEM;
             if (page != NOPAGE)
                 page_free(page);
+            break;
         }
     }
     if (warum) {
-        kprintf("%c: %s, deshalb nur lesen\n", v->letter ? v->letter : '?', warum);
-        return;
+        kprintf("%c: %s, deshalb nur lesen\n", v->letter ? v->letter : '?', text[warum - W_LOG]);
+        return warum;
     }
     f->rw = 1;
     v->ro = 0;
+    return W_OK;
 }
 
 /* --- Rahmen ------------------------------------------------------------------------------- */

@@ -82,7 +82,11 @@ start:  cli
         xor     eax, [ss:0x7C1C]        ; der CD (iso_serial in iso9660.c)
         or      byte [bi.flags], 4      ; BOOT_F_CD
         jmp     .fat16
-.hpfs:  cmp     word [ss:0x7C36], 'HP'  ; HPFS und ext2/ext3 haben ihre Nummer
+.hpfs:  cmp     word [ss:0x7C03], 'NT'  ; NTFS
+        jne     .hpfs2
+        mov     eax, [ss:0x7C48]
+        jmp     .fat16
+.hpfs2: cmp     word [ss:0x7C36], 'HP'  ; HPFS und ext2/ext3 haben ihre Nummer
         je      .fat16                  ; dort wie FAT16, aber wie FAT32 keine
         cmp     word [ss:0x7C36], 'EX'  ; Sektoren je FAT
         je      .fat16

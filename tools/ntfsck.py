@@ -333,8 +333,6 @@ class Vol:
                     if lcn is None:
                         continue
                     real += n
-                    if no == 8 and k[1] == '$Bad':
-                        continue
                     for c in range(lcn, lcn + n):
                         if c in self.used:
                             self.e('Cluster %d gehoert %r und %r' % (c, self.used[c], (no, k[0])))

@@ -187,6 +187,14 @@ static const uint8_t code[] = {
 };
 static const char text[] = "\r\nKein Systemdatentr\x84ger - Taste dr\x81" "cken\r\n";
 
+void fmt_nosys(uint8_t *b)
+{
+    memcpy(b + 0x5A, code, sizeof code);
+    memcpy(b + 0x1C0, text, sizeof text);
+    b[510] = 0x55;
+    b[511] = 0xAA;
+}
+
 static void name(uint8_t *d, const char *s)
 {
     unsigned i;
@@ -229,10 +237,7 @@ static void boot_sector(const struct fmt *f)
     name(x + 7, *f->label ? f->label : "NO NAME");
     memcpy(x + 18, f->bits == 12 ? "FAT12   " : f->bits == 16 ? "FAT16   " :
                    "FAT32   ", 8);
-    memcpy(b + 0x5A, code, sizeof code);
-    memcpy(b + 0x1C0, text, sizeof text);
-    b[510] = 0x55;
-    b[511] = 0xAA;
+    fmt_nosys(b);
 }
 
 const char *fmt_fat(struct fmt *f)

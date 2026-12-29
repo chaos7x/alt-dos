@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""HPFS, ext2 und ext3 anlegen und davon starten (QEMU). SETUP richtet eine leere
+"""HPFS, NTFS, ext2 und ext3 anlegen und davon starten (QEMU). SETUP richtet eine leere
 Platte damit ein, sie startet allein; FORMAT und SYS machen dasselbe mit den
 leeren Partitionen einer dritten. Mit -uefi legt SETUP eine EFI-Partition dazu.
 
-  fsboot.py bauverzeichnis hpfs|ext2|ext3 [qemu-Schalter]"""
+  fsboot.py bauverzeichnis hpfs|ntfs|ext2|ext3 [qemu-Schalter]"""
 import atexit, os, shutil, struct, subprocess, sys
 from qemutty import Maschine, anschluss
 
@@ -15,7 +15,8 @@ P = r'[A-Z]:\\>$'
 J = r'\(J/N\)\? '
 MB = 2048
 FS = art.upper()
-TYP = 7 if art == 'hpfs' else 0x83
+WIN = art in ('hpfs', 'ntfs')            # Partitionstyp 07h
+TYP = 7 if WIN else 0x83
 hier = os.path.dirname(os.path.abspath(__file__))
 v = Maschine()
 atexit.register(lambda: v.q.poll() is None and v.q.kill())
@@ -34,14 +35,14 @@ def sauber(img, i, was, start=True, soll=art):
     p = v.T + '/p'
     subprocess.run(['dd', f'if={img}', f'of={p}', 'bs=512', f'skip={a}', f'count={n}', 'conv=sparse',
                     'status=none'], check=True)
-    r = subprocess.run(['python3', hier + '/../tools/hpfsck.py', p] if art == 'hpfs' else ['e2fsck', '-fn', p],
+    r = subprocess.run(['python3', f'{hier}/../tools/{soll}ck.py', p] if WIN else ['e2fsck', '-fn', p],
                        capture_output=True, text=True, errors='replace')
     if r.returncode:
         v.fehler(f'{was}: {(r.stdout + r.stderr)[-900:]}')
     b = open(p, 'rb').read(2048)
     if start and int.from_bytes(b[28:32], 'little') != a:
         v.fehler(f'{was}: Partitionsanfang im Bootsektor')
-    if art != 'hpfs' and bool(b[1024 + 92] & 4) != (soll == 'ext3'):
+    if not WIN and bool(b[1024 + 92] & 4) != (soll == 'ext3'):
         v.fehler(f'{was}: Journal')
     os.remove(p)
 
@@ -93,19 +94,19 @@ an([C, D, E], r'D: nicht formatiert, 40 MB(.|\n)*E: nicht formatiert, 40 MB')
 # ohne /FS nimmt FORMAT, wofuer die Partition angelegt ist
 cmd('format d: /q', J)
 v.keys('j')
-v.wait(r'\(1[16] Zeichen, EINGABETASTE für keine\)\? ', 'FORMAT D:')
-cmd('Daten 1', r'Formatieren beendet[^>]*\n' + P)
+v.wait(r'\(\d+ Zeichen, EINGABETASTE für keine\)\? ', 'FORMAT D:')
+cmd('Daten 1', r'Formatier(?:en beendet|ung abgeschlossen)[^>]*\n' + P)
 cmd('vol d:', r'(?i)D ist DATEN 1[^>]*\n' + P)
 cmd('dir d:', r'Bytes frei[^>]*\n' + P)
 cmd(f'format e: /fs:{art} /v:start /s', J)
 v.keys('j')
-v.wait(r'100 Prozent geprüft\n(.|\n)*?Formatieren beendet(.|\n)*?System übertragen[^>]*\n' + P, 'FORMAT /S', 60)
+v.wait(r'100 Prozent geprüft\n(.|\n)*?Formatier(?:en beendet|ung abgeschlossen)(.|\n)*?System übertragen[^>]*\n' + P, 'FORMAT /S', 60)
 cmd('chkdsk e: /f', r'(?i)keine Fehler[^>]*\n' + P)
 
 cmd('setup', r'Ende\)\? ')
 v.keys('2')
-v.wait(r'Welches Dateisystem\?\n +1 +FAT (.|\n)*3 +HPFS(.|\n)*5 +EXT3(.|\n)*EINGABETASTE = FAT, Esc = Ende\? ', 'SETUP')
-v.keys({'hpfs': '3', 'ext2': '4', 'ext3': '5'}[art])
+v.wait(r'Welches Dateisystem\?\n +1 +FAT (.|\n)*3 +HPFS +(.|\n)*4 +NTFS(.|\n)*6 +EXT3(.|\n)*EINGABETASTE = FAT, Esc = Ende\? ', 'SETUP')
+v.keys({'hpfs': '3', 'ntfs': '4', 'ext2': '5', 'ext3': '6'}[art])
 v.wait(FS + r'\n(.|\n)*?' + J, 'SETUP: Dateisystem')
 v.keys('j')
 v.wait(r'Partition ist Laufwerk F:(.|\n)*?System übertragen(.|\n)*?Fertig\.(.|\n)*?neu starten ' + J, 'SETUP', 90)
@@ -117,7 +118,7 @@ t = teile(D)
 if t[0][0] != 0x80 or [x[1] for x in t] != [TYP] + [0xEF] * uefi:
     v.fehler(f'Partitionen: {t}')
 sauber(D, 0, 'SETUP')
-sauber(E, 0, 'FORMAT', art == 'hpfs', 'ext2')
+sauber(E, 0, 'FORMAT', WIN, 'hpfs' if WIN else 'ext2')
 sauber(E, 1, 'FORMAT /S')
 
 for img, i, name in (D, 0, 'ATDOS7'), (E, 1, 'START'):
@@ -149,4 +150,30 @@ for img, i, name in (D, 0, 'ATDOS7'), (E, 1, 'START'):
     cmd('chkdsk', r'(?i)keine Fehler[^>]*\n' + P)
     aus()
     sauber(img, i, name + ' nach dem Absturz')
+    if art != 'ntfs':
+        continue
+    # NTFS prueft AUTOCHK nur auf Wunsch: Bitmap und das letzte Verzeichnis (in KOPIE)
+    sys.path.insert(0, hier + '/../tools')
+    import ntfsck
+    a = teile(img)[i][2] * 512
+    n = ntfsck.Vol(img, a // 512)
+    n.check()
+    bm = [x for x in n.recs[6].attrs if x.type == 0x80][0]
+    ix = next(x for q in range(n.nrec - 1, 24, -1) if n.recs[q] and n.recs[q].flags & 3 == 3
+              for x in n.recs[q].attrs if x.type == 0xA0)
+    with open(img, 'r+b') as f:
+        f.seek(a + bm.runs[0][1] * n.cs + 100)
+        f.write(bytes(400))
+        f.seek(a + ix.runs[0][1] * n.cs + 30)
+        f.write(b'Schaden' * 60)
+    an([img], rf'C: {FS}, ')
+    cmd('chkdsk', r'Parameter F wurde nicht[^>]*\n' + P)
+    cmd('chkdsk /f', J)
+    v.keys('j')
+    v.wait(r'beim nächsten Neustart geprüft[^>]*\n' + P, 'CHKDSK /F')
+    aus()
+    an([img], r'Prüfung beim Start: Laufwerk C:(.|\n)*neu aufgebaut')
+    cmd('chkdsk', r'(?i)keine Fehler[^>]*\n' + P)
+    aus()
+    sauber(img, i, name + ' nach AUTOCHK')
 sys.exit(v.ende('Start von ' + FS + (' mit UEFI' if uefi else '')))

@@ -36,10 +36,14 @@ python3 ../tools/mkkbl.py $B                    # kbd_gr.h
 # Diskette bedienbar ist, PTEST nur fuer seine Pruefung; die anderen liegen
 # auf der Platte (DTEST und WTEST nur auf den Testplatten von mkdisk.py).
 CHK="chk/fat.c chk/uhpfs.c chk/uext.c"   # Pruefkerne; die Quellen der 6.x sind nicht unser Stil
+# NTFS nimmt den Treiber des Kernels samt dessen Headern
+${P}gcc ${CF/-mgeneral-regs-only/} -Ichk -I. -funsigned-char -ffunction-sections -fdata-sections \
+    -c chk/ntfs.c -o $B/chkntfs.o
+CHK="$CHK $B/chkntfs.o"
 CW="-Wno-all -Wno-extra -ffunction-sections -fdata-sections -Wl,--gc-sections"
 for f in shell conhost autochk dhcp ptest dtest wtest; do
     x=; q=prog/$f.c
-    case $f in shell) x=utf.c;; autochk) q="chk/autochk.c chk/mini.c chk/kind.c $CHK"; x="-Ifapi -Ichk -funsigned-char $CW";; esac
+    case $f in shell) x=utf.c;; autochk) q="chk/autochk.c chk/mini.c chk/kind.c utf.c $CHK"; x="-Ifapi -Ichk -funsigned-char $CW";; esac
     ${P}gcc ${CF/-mgeneral-regs-only/} -include atver.h -nostdlib -static -Iprog -Wl,-z,max-page-size=4096 \
         -Wl,-z,noexecstack -T prog/prog.ld $q $x -lgcc -o $B/$f.elf
     python3 ../tools/cpucheck.py $B/$f.elf
@@ -171,7 +175,7 @@ done
 fapi cmd "$ALT -Wl,-u,lib_com_open" ../apps/task_cmd.c fapi/policy.c
 # Bootsektoren der 6.x, fuer die Abbilder unten und als C-Feld fuer SYS
 sed -n 's/^#define \(G[HEA]_[A-Z]*\) *\([0-9A-Fa-fx]*\).*/\1 equ \2/p' ../include/gpt.h > $B/gptoff.inc
-for f in boot hdboot fat32boot mbr gptmbr cdboot hpfsboot extboot; do
+for f in boot hdboot fat32boot mbr gptmbr cdboot hpfsboot extboot ntfsboot; do
     nasm -f bin -I$B/ -I../boot/ ../boot/$f.asm -o $B/$f.bin
 done
 python3 - $B > $B/bootcode.h <<'PYEOF'
@@ -211,7 +215,7 @@ fapi ssh "$ALT -DCRYPTO_HOST -DCRYPT_C32 -DED_SIGN -I$B/inc" fapi/crypt32.c fapi
 TOOLS="$TOOLS ping ipconfig tracert nslookup wget telnet ssh smbcli net"
 
 fapi chkdsk "-include fapi32.h -include atver.h -I$B -Ichk -funsigned-char -Wno-all -Wno-extra" chk/chkdsk.c $CHK ../apps/gptlib.c
-fapi format "-include fapi32.h -include atver.h -I$B -Ifmt -Ichk -funsigned-char -Wno-all -Wno-extra" fmt/format.c fmt/mkfat.c \
+fapi format "-include fapi32.h -include atver.h -I$B -Ifmt -Ichk -funsigned-char -Wno-all -Wno-extra" fmt/format.c fmt/mkfat.c fmt/mkntfs.c \
     chk/uhpfs.c chk/uext.c ../apps/gptlib.c ../apps/util.c
 PART="../apps/partlib.c ../apps/gptlib.c ../apps/util.c"
 fapi fdisk "$ALT -I../apps" ../apps/task_fdisk.c $PART
@@ -326,6 +330,7 @@ mcopy $B/conhost.elf c:DOS/SYSTEM/CONHOST.EXE
 mcopy $B/autochk.elf c:DOS/SYSTEM/AUTOCHK.EXE
 mcopy $B/hpfsboot.bin c:DOS/SYSTEM/HPFSBOOT.BIN     # fuer SYS
 mcopy $B/extboot.bin c:DOS/SYSTEM/EXTBOOT.BIN
+mcopy $B/ntfsboot.bin c:DOS/SYSTEM/NTFSBOOT.BIN
 mcopy $B/dhcp.elf c:DOS/DHCP.EXE
 awk '/^##/ || /^-----BEGIN/ {i=1} i {print} /^-----END/ || /^##/ {i=0}' ../certs/cacert.pem | \
     mcopy - c:DOS/SYSTEM/CACERT.PEM

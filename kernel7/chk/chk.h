@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later
- * AT-DOS 7.x - Pruefkerne (fat.c, uhpfs.c, uext.c) und zwei Huellen: CHKDSK.EXE
+ * AT-DOS 7.x - Pruefkerne (fat.c, uhpfs.c, uext.c, ntfs.c) und zwei Huellen: CHKDSK.EXE
  * (FAPI32) und AUTOCHK.EXE (nur native API, vor allen anderen Programmen).
  * Texte in CP437, wie sie auf den Bildschirm gehen. */
 #ifndef CHK_H
@@ -9,6 +9,7 @@
 struct chk {
     uint32_t sectors;                   /* des Laufwerks */
     uint32_t stamp;                     /* jetzt: FAT-Datum << 16 | Zeit */
+    uint32_t free_kb;                   /* Speicher, den es geben darf; 0 = egal */
     char     drive;                     /* 'C' */
     uint8_t  fix, verbose;
 };
@@ -16,6 +17,7 @@ struct chk {
 int   chk_fat(const struct chk *c);
 int   chk_hpfs(const struct chk *c);
 int   chk_ext(const struct chk *c);             /* ext2 und ext3 */
+int   chk_ntfs(const struct chk *c);
 int   chk_any(const struct chk *c);             /* was davon passt (kind.c) */
 /* Anlegen, fuer FORMAT. label: hoechstens 11 bzw. 16 Zeichen; ask: fragen,
  * wenn es leer ist. 0 = gut, 3 = nicht, Meldungen sind schon da */

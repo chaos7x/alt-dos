@@ -57,6 +57,7 @@ int main(int n, char **a)
     f = fopen(a[1], c.fix || i ? "r+b" : "rb");
     fseeko(f, 0, SEEK_END);
     c.sectors = (uint32_t)(ftello(f) / 512);
+    c.free_kb = getenv("CHKMEM") ? (uint32_t)atoi(getenv("CHKMEM")) : 0;
     mini_start(&c, getenv("FMTHID") ? atoi(getenv("FMTHID")) : 63);
     if (i) {
         r = *a[2] == 'h' ? fmt_hpfs(2, 1, l, 0) : fmt_ext(2, a[2][3] == '3', 1, l, 0);

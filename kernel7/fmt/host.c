@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later
- * mkfat.c auf dem Baurechner, fuer fmttest.py:
- *   fmthost abbild bits [Bezeichnung]     legt FAT an; FMTBAD="s s ..." nennt
+ * mkfat.c und mkntfs.c auf dem Baurechner, fuer fmttest.py:
+ *   fmthost abbild bits [Bezeichnung]     legt FAT an, bits 64: NTFS; FMTBAD="s s ..." nennt
  *   Sektoren, die sich nicht lesen lassen, FMTSTOP bricht nach n Auftraegen ab,
  *   FMTFLOPPY: Aufbau wie auf Disketten */
 #include <stdio.h>
@@ -18,7 +18,7 @@ int fmt_read(uint32_t s, uint32_t n, void *buf)
     for (i = 0; i < nbad; i++)
         if (bad[i] >= s && bad[i] < (unsigned long)s + n)
             return -1;
-    return fseek(f, (long)s * 512, SEEK_SET) || fread(buf, 512, n, f) != n;
+    return fseeko(f, (off_t)s * 512, SEEK_SET) || fread(buf, 512, n, f) != n;
 }
 int fmt_write(uint32_t s, uint32_t n, const void *buf)
 {
@@ -26,7 +26,7 @@ int fmt_write(uint32_t s, uint32_t n, const void *buf)
         fclose(f);
         exit(99);
     }
-    return fseek(f, (long)s * 512, SEEK_SET) || fwrite(buf, 512, n, f) != n;
+    return fseeko(f, (off_t)s * 512, SEEK_SET) || fwrite(buf, 512, n, f) != n;
 }
 int  fmt_sync(void) { return 0; }
 void fmt_progress(unsigned p) { (void)p; }
@@ -36,13 +36,14 @@ int main(int n, char **a)
     static struct fmt m;
     const char *e;
     char *p;
-    long size;
+    long long size;
     f = fopen(a[1], "r+b");
-    fseek(f, 0, SEEK_END);
-    size = ftell(f);
+    fseeko(f, 0, SEEK_END);
+    size = ftello(f);
     m.sectors = (uint32_t)(size / 512);
     m.floppy = getenv("FMTFLOPPY") != 0;
     m.hidden = m.floppy ? 0 : 63;
+    m.spc = getenv("FMTSPC") ? (uint32_t)atoi(getenv("FMTSPC")) : 0;     /* nur NTFS */
     m.heads = 16;
     m.spt = 63;
     m.bits = (uint8_t)atoi(a[2]);
@@ -55,9 +56,9 @@ int main(int n, char **a)
     for (p = getenv("FMTBAD"); p && *p && nbad < 64;)
         bad[nbad++] = strtoul(p, &p, 10);
     m.quick = !nbad && size > 1L << 28;
-    e = fmt_plan(&m);
+    e = m.bits == 64 ? ntfs_plan(&m) : fmt_plan(&m);
     if (!e)
-        e = fmt_fat(&m);
+        e = m.bits == 64 ? fmt_ntfs(&m) : fmt_fat(&m);
     printf("%u %u %u %u %s", m.bits, m.spc, m.nclus, m.bad, e ? e : "ok\n");
     fclose(f);
     return e != 0;

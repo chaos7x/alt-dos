@@ -45,6 +45,7 @@ static unsigned char hb[8192];          /* HPFS-Bootblock (BSS)          */
 static struct fapi_fsinfo fi;
 static struct fapi_finfo ff;
 static unsigned src = 0xFFFF, dst = 0xFFFF, all, hp, ex;
+static unsigned nt;                     /* NTFS, nur 7.x; hp ist dann auch 1 */
 
 static void mk(char *p, unsigned d, const char *rest)
 {
@@ -252,8 +253,9 @@ void main(void)
 #ifdef FAPI32
     if (DosQFSInfo(dst, &fi) || (!same(fi.fsname, "FAT") && !same(fi.fsname, "FAT32") &&
                                  !(hp = same(fi.fsname, "HPFS")) &&
+                                 !(hp = nt = same(fi.fsname, "NTFS")) &&
                                  !(ex = same(fi.fsname, "EXT2") || same(fi.fsname, "EXT3")))) {
-        puts("AT-DOS startet von FAT, FAT32, HPFS, ext2 und ext3 (zuerst FORMAT).\r\n");
+        puts("AT-DOS startet von FAT, FAT32, HPFS, NTFS, ext2 und ext3 (zuerst FORMAT).\r\n");
         DosExit(1);
     }
 #else
@@ -274,6 +276,7 @@ void main(void)
     i = (bs[54 + 3] == '1' && bs[54 + 4] == '6') ||     /* "FAT16   "  */
         (bs[82 + 3] == '3' && bs[82 + 4] == '2') ||     /* "FAT32   "  */
         (hp && bs[54] == 'H' && bs[55] == 'P') ||       /* "HPFS    "  */
+        (nt && bs[3] == 'N' && bs[4] == 'T') ||         /* "NTFS    "  */
         ex;                             /* ext2/3, exFAT: U* /BOOT       */
     if (!(fi.flags & FSI_REMOVABLE) && !i) {
         puts("Startf\x84hig sind nur FAT16-/FAT32-/HPFS-/ext-/exFAT-Partitionen und Disketten.\r\n");
@@ -369,12 +372,13 @@ void main(void)
     }
 #endif
     if (hp) {                           /* Bootblock aus der Quelle      */
-        mk(from, src, "DOS\\SYSTEM\\HPFSBOOT.BIN");
+        mk(from, src, nt ? "DOS\\SYSTEM\\NTFSBOOT.BIN" : "DOS\\SYSTEM\\HPFSBOOT.BIN");
         h = DosOpen(from);
         if (FAPI_FAILED(h) || DosRead(h, hb, sizeof(hb)) != sizeof(hb)) {
             if (!FAPI_FAILED(h))
                 DosClose(h);
-            puts("HPFSBOOT.BIN fehlt oder ist kaputt - Bootblock nicht ge\x84ndert.\r\n");
+            puts(nt ? "NTFSBOOT.BIN" : "HPFSBOOT.BIN");
+            puts(" fehlt oder ist kaputt - Bootblock nicht ge\x84ndert.\r\n");
             DosExit(1);
         }
         DosClose(h);
@@ -388,7 +392,7 @@ void main(void)
     }
     f32 = fi.fsname[3] == '3' && fi.fsname[4] == '2';  /* "FAT32"   */
     for (i = 0; i < 512; i++)           /* FAT32: BPB bis 59h            */
-        if (i < 3 || i >= (f32 ? 0x5A : 0x3E))
+        if (i < 3 || i >= (nt ? 0x54 : f32 ? 0x5A : 0x3E))
             bs[i] = (hp ? hb : f32 ? boot_32 :
                      (fi.flags & FSI_REMOVABLE) ? boot_fd : boot_hd)[i];
     /* Startcode liest ab dem Anfang im BPB (Byte 28): muss absolut
@@ -418,6 +422,26 @@ void main(void)
                 DosClose(h);
                 puts("Bootblock nicht schreibbar.\r\n");
                 DosExit(1);
+            }
+        }
+        if (nt) {                       /* Kopien: hinten (Windows ab 2000) */
+            unsigned long n = (bs[40] | (unsigned long)bs[41] << 8 | (unsigned long)bs[42] << 16 |
+                               (unsigned long)bs[43] << 24);
+            unsigned s = bs[13] <= 0x80 ? bs[13] : 1U << (256 - bs[13]);
+            DosClose(h);                /* Stellen in Sektoren: hinter 4 GB */
+            h = DosOpenDrive(dst, DRV_OPEN_LOCK | DRV_OPEN_LBA);
+            if (FAPI_FAILED(h)) {
+                puts("Kopie des Bootsektors nicht schreibbar.\r\n");
+                DosExit(1);
+            }
+            for (i = 0; i < 2; i++) {   /* und in der Mitte (NT 3.51), wenn dort eine steht */
+                pos = i ? n / s / 2 * s : n;
+                if (i && (DosSeek(h, &pos) || DosRead(h, hb, 512) != 512 || hb[3] != 'N' || hb[4] != 'T' ||
+                          hb[5] != 'F' || hb[6] != 'S' || hb[510] != 0x55))
+                    break;
+                pos = i ? n / s / 2 * s : n;
+                if (DosSeek(h, &pos) || DosWrite(h, bs, 512) != 512)
+                    puts("Kopie des Bootsektors nicht schreibbar.\r\n");
             }
         }
         if (f32) {                      /* zweiter Teil des Startcodes   */

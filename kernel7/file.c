@@ -110,6 +110,7 @@ static int lock_out(struct volume *v)
     if (v->failed)
         return NK_E_IO;
     v->fs->unmount(v);
+    v->fs = &fat_ops;                   /* fuer die blossen Sektoren, wie in fs_mount */
     v->locked = VL_FREE;
     if (cache_forget(v))                /* liest noch jemand */
         return NK_E_BUSY;

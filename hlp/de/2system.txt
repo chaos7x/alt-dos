@@ -211,7 +211,7 @@ Formatieren löscht alles auf dem Datenträger. Festplatten teilt „Partitionen
 == Andere Dateisysteme
 HPFS (OS/2, AT-DOS 5 und 6) :: lesen und schreiben
 ext2, ext3 (Linux) :: lesen und schreiben
-NTFS (Windows) :: lesen und schreiben; prüfen und formatieren nur unter Windows
+NTFS (Windows) :: lesen, schreiben, prüfen, formatieren und davon starten
 ext4 (Linux), exFAT (große USB-Sticks) :: nur lesen
 Solche Laufwerke bekommen von selbst einen Buchstaben. Das Menü „Datenträger“ macht beim Formatieren daraus ein FAT-Laufwerk. Mit HPFS, ext2 oder ext3 formatieren Sie in der Befehlszeile, zum Beispiel mit FORMAT D: /FS:HPFS.
 Wurde ein Laufwerk nicht sauber abgemeldet, etwa nach einem Stromausfall, prüft und repariert AT-DOS es beim nächsten Start. CHKDSK D: /F holt das von Hand nach.

@@ -211,7 +211,7 @@ Formatting erases everything on the disk. “Partitionen” in the group “Verw
 == Other file systems
 HPFS (OS/2, AT-DOS 5 and 6) :: read and write
 ext2, ext3 (Linux) :: read and write
-NTFS (Windows) :: read and write; check and format only in Windows
+NTFS (Windows) :: read, write, check, format and start from it
 ext4 (Linux), exFAT (large USB sticks) :: read only
 Such drives get a letter automatically. Formatting from the “Disk” menu turns them into FAT drives. To format with HPFS, ext2 or ext3, use the command line, for example FORMAT D: /FS:HPFS.
 If a drive was not shut down cleanly, for example after a power failure, AT-DOS checks and repairs it at the next start. CHKDSK D: /F does this by hand.

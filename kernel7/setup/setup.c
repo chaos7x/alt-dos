@@ -7,7 +7,7 @@
  * 512 MB, sonst FAT. Wer es anders aufteilen will, nimmt FDISK und
  * FORMAT x: /S.
  *
- * Laeuft der Rechner gerade mit UEFI, kommt hinter HPFS und ext eine kleine
+ * Laeuft der Rechner gerade mit UEFI, kommt hinter HPFS, NTFS und ext eine kleine
  * EFI-Partition mit Lader und Kernel dazu: die Firmware liest nur FAT. Der Kernel
  * nimmt dann das Laufwerk daneben als C: (blk.c, boot_first).
  *
@@ -19,8 +19,8 @@
 #define MINSEC  (8UL << 11)             /* 8 MB */
 #define ESPSEC  (33UL << 11)            /* EFI-Partition: FAT16 */
 
-enum { FAT = 1, FAT32, HPFS, EXT2, EXT3 };
-static const char *const fsn[] = { "", "FAT", "FAT32", "HPFS", "EXT2", "EXT3" };
+enum { FAT = 1, FAT32, HPFS, NTFS, EXT2, EXT3 };
+static const char *const fsn[] = { "", "FAT", "FAT32", "HPFS", "NTFS", "EXT2", "EXT3" };
 static unsigned want;                   /* eins davon */
 static char efi;                        /* ihr Buchstabe */
 static int esp;                         /* mit EFI-Partition dahinter */
@@ -110,7 +110,7 @@ static void run(char *cmd)
 }
 
 /* Geht Dateisystem k auf einer Platte mit n Sektoren? Unter 4 MB RAM kann der
- * Kernel HPFS und ext erst nach einem Neustart (fs_tidy in blk.c), ausser er
+ * Kernel HPFS, NTFS und ext erst nach einem Neustart (fs_tidy in blk.c), ausser er
  * kommt von der CD */
 static int fits(unsigned k, unsigned long n)
 {
@@ -128,6 +128,7 @@ static void ask_fs(unsigned long n)
         "bis 2 GB, auch f\x81r MS-DOS und Windows lesbar\n",
         "ab 512 MB, auch f\x81r Windows lesbar\n",
         "wie OS/2: lange Namen, schnell bei gro\xE1" "en Verzeichnissen\n",
+        "wie Windows NT: lange Namen, \x81" "bersteht einen Stromausfall\n",
         "wie Linux\n",
         "wie Linux, mit Journal: \x81" "bersteht einen Stromausfall\n" };
     unsigned k, c;
@@ -154,7 +155,7 @@ static void ask_fs(unsigned long n)
         c = KbdCharIn() & 0xFF;
         if (c == 27 || !c)
             stop(3, "\n");
-    } while (c != 13 && (c < '1' || c > '5' || !fits(c - '0', n)));
+    } while (c != 13 && (c < '1' || c > '0' + EXT3 || !fits(c - '0', n)));
     if (c != 13)
         want = c - '0';
     puts(fsn[want]);
@@ -216,7 +217,7 @@ static char divide(unsigned n)
         pt[0].start = start;
         pt[0].size = size;
         pt[0].boot = 0x80;
-        /* auch fuer HPFS und ext: FAT bekommt immer einen Buchstaben, was
+        /* auch fuer HPFS, NTFS und ext: FAT bekommt immer einen Buchstaben, was
          * dort auch stand, und FORMAT setzt den richtigen Typ */
         pt[0].type = fat_type(want == FAT ? FS_FAT : FS_FAT32, size, start + size);
         bad = write_mbr() || (g.state != GPT_NONE && gpt_kill(&g)) || DosBufReset(BUFR_ALL);

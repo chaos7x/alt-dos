@@ -879,11 +879,11 @@ jeder Platte Laufwerke und Dateisystem.
 
 - **Speicher nur bei Bedarf:** Jedes Dateisystem ist eine eigene Gruppe im Kernel (`kernel.ld`).
   Findet sich beim Start kein solches Laufwerk, gibt `fs_tidy()` in `fs.c` den Code frei. Mit USB
-  bleibt er, es könnte noch ein Stick kommen; HPFS und ext bleiben auch, wenn es neben C: noch ein
+  bleibt er, es könnte noch ein Stick kommen; HPFS, ext und NTFS bleiben auch, wenn es neben C: noch ein
   Laufwerk oder eine Platte gibt, die `FORMAT` damit anlegen könnte. Unter 4 MB nicht: Dort sind
-  die 36 KB wertvoller (mit 2 MB gingen sonst drei gleichzeitigen Schreibern die Seiten aus, die
+  die 80 KB wertvoller (mit 2 MB gingen sonst drei gleichzeitigen Schreibern die Seiten aus, die
   Schreibprüfung hat es gezeigt). Fehlt der Code doch einmal, sagt `FORMAT`,
-  dass das neue Laufwerk nach dem nächsten Start benutzbar ist; `SETUP` bietet HPFS und ext unter 4 MB
+  dass das neue Laufwerk nach dem nächsten Start benutzbar ist; `SETUP` bietet HPFS, NTFS und ext unter 4 MB
   nur beim Start von der CD an.
 - **Sichern:** wie bei FAT gesammelt und verzögert, spätestens nach einigen Sekunden. Die
   Reihenfolge ist so gewählt, dass nach einem Stromausfall höchstens Platz verloren ist, nie
@@ -907,17 +907,19 @@ jeder Platte Laufwerke und Dateisystem.
 - **CHKDSK, AUTOCHK, FORMAT:** Prüf- und Formatierkern sind die Quellen der 6.x (`UHPFS.EXE`,
   `UEXT.EXE`), mit GCC neu übersetzt. CHKDSK und FORMAT rufen sie über FAPI32 auf; für AUTOCHK und
   den Baurechner liefert `chk/mini.c` die paar Aufrufe, die sie brauchen. Grenzen: HPFS bis 32 GB,
-  ext bis 128 GB, ext4, exFAT und NTFS prüft nur das Herkunftssystem (CHKDSK sagt es).
+  ext bis 128 GB, ext4 und exFAT prüft nur das Herkunftssystem (CHKDSK sagt es). NTFS hat einen eigenen
+  Prüfkern, siehe unten.
 - **ext gründlicher geprüft:** Der Vergleich mit `e2fsck` fand Schäden, die auch die 6.x übersah:
   Löschzeit bei benutzten Dateien, unzulässige Kennzeichen, unbenutzte Felder, Löcher in
   Verzeichnissen, unmögliche Größen, das Ende der Bitmaps, ein kaputtes Journal (danach ist das
   Laufwerk ext2). Die Quelle ist gemeinsam, `main` bekommt es mit der nächsten Übernahme.
-- **Start:** `SYS`, `FORMAT /S` und `SETUP` machen auch HPFS, ext2 und ext3 startfähig. Die
-  Startblöcke der 6.x (`boot/hpfsboot.asm`, `boot/extboot.asm`) laden `ATDOS.SYS` unverändert; SYS
-  liest sie aus `HPFSBOOT.BIN` und `EXTBOOT.BIN` in `\DOS\SYSTEM`. Der Lader (`loader.asm`) nimmt die
-  Seriennummer von der Stelle, an der beide sie haben, daran erkennt der Kernel C:.
+- **Start:** `SYS`, `FORMAT /S` und `SETUP` machen auch HPFS, NTFS, ext2 und ext3 startfähig. Die
+  Startblöcke der 6.x (`boot/hpfsboot.asm`, `boot/extboot.asm`) laden `ATDOS.SYS` unverändert, für NTFS
+  gibt es `boot/ntfsboot.asm`; SYS liest sie aus `HPFSBOOT.BIN`, `EXTBOOT.BIN` und `NTFSBOOT.BIN` in
+  `\DOS\SYSTEM`. Der Lader (`loader.asm`) nimmt die Seriennummer von der Stelle, an der das
+  Dateisystem sie hat, daran erkennt der Kernel C:.
 - **SYS und UEFI:** SYS legt keine EFI-Partition an und erneuert den Kernel darauf nicht. Unter UEFI
-  startet von HPFS und ext deshalb nur, was SETUP eingerichtet hat.
+  startet von HPFS, NTFS und ext deshalb nur, was SETUP eingerichtet hat.
 - **NTFS** (`ntfs.c`, eigener Code; der Aufbau ist in ntfs-3g und Microsofts Doku nachgelesen):
   Namen werden über die Bäume der Verzeichnisse gesucht, sortiert nach der Großbuchstabentabelle
   des Laufwerks, auch 8.3-Namen. Es liest Dateien in vielen Stücken, mit Lücken und von NTFS
@@ -945,13 +947,36 @@ jeder Platte Laufwerke und Dateisystem.
   - *Kurze Namen (8.3)* legt AT-DOS für lange Namen nicht an. Alte 16-Bit-Programme unter Windows
     sehen solche Dateien nicht, alles andere schon.
   - *Nicht geschrieben* werden verschlüsselte Dateien und die eigenen Dateien von NTFS. 24 Cluster
-    bleiben für die Verwaltung frei. `CHKDSK` und `FORMAT` gibt es nur unter Windows.
+    bleiben für die Verwaltung frei.
+- **NTFS formatieren** (`fmt/mkntfs.c`, seit 29.12.2026): `FORMAT x: /FS:NTFS`, Aufbau wie NT 3.51
+  (Version 1.2), damit jede Windows-Fassung es lesen kann. Cluster 512 Byte bis 512 MB, 1 KB bis 2 GB,
+  darüber 4 KB; kleinstes Laufwerk 3 MB. Ab 2 GB erkennt NT 3.51 das Laufwerk nicht (es mag keine Cluster,
+  die größer sind als ein Satz der `$MFT`). Die Kopie des Bootsektors liegt zweimal da: im letzten
+  Sektor, wo neuere Windows sie suchen, und in der Mitte, wo NT 3.51 es tut.
+- **NTFS prüfen** (`chk/ntfs.c`, CHKDSK und AUTOCHK): Der Prüfkern bindet den Treiber des Kernels ein und
+  liest über einen eigenen Cache von höchstens 1 MB, mit wenig Speicher ein Viertel des freien. Er geht Sätze, Attributlisten, Belegung, Verzeichnisbäume und
+  Namen durch, so oft, bis eine Runde nichts mehr findet.
+  - *Jede Reparatur* läuft über dasselbe Protokoll wie das Schreiben: Fällt dabei der Strom aus, ist sie
+    ganz da oder gar nicht, und das nächste `CHKDSK /F` macht weiter.
+  - *Verzeichnisse* baut er aus den Namen neu auf, die jede Datei selbst trägt. Was sein Verzeichnis
+    verloren hat, kommt nach `\FOUND.000`. Gehören Cluster zu zwei Dateien, bekommt die eine eine Kopie.
+  - *Bootsektor und Anfang der `$MFT`* holt er aus ihren Kopien.
+  - *Aufgeben* muss er, wenn eine Verwaltungsdatei selbst zerstört ist, etwa der Satz des
+    Stammverzeichnisses. Dann ändert er daran nichts und sagt es.
+  - *Nicht geprüft* werden Sicherheitsbeschreibungen (`$Secure`, `$Quota`, `$ObjId`). Laufwerke im
+    Ruhezustand von Windows repariert er nicht.
+  - *Beim Start* prüft AUTOCHK NTFS nur auf Wunsch (`CHKDSK /F` auf ein benutztes Laufwerk): Nach einem
+    Stromausfall holt der Kernel das Protokoll nach, das genügt.
+- **Start von NTFS** (`boot/ntfsboot.asm`, 8 KB in `$Boot`): sucht `ATDOS.SYS` im Baum des
+  Stammverzeichnisses, auch wenn Datei oder `$MFT` zerstückelt sind. Gepackt oder verschlüsselt darf
+  sie nicht sein. SYS schreibt nur den Code neu und zieht beide Kopien des Bootsektors nach; Windows auf
+  demselben Laufwerk startet danach nicht mehr.
 
 **Kosten:** HPFS 16 KB, ext 20 KB, exFAT 4 KB, NTFS 45 KB Code (davon 33 KB zum Schreiben), jeweils nur mit so einem Laufwerk; dauerhaft
 0,7 KB für die Erkennung und 4 Byte je offene Datei. Beim Schreiben eine Seite je Laufwerk für
 den Puffer (HPFS) bzw. das Journal (ext3). Der gepackte
-Kernel wächst um 0,3 KB. `CHKDSK.EXE` hat jetzt 53 KB (vorher nur FAT), `AUTOCHK.EXE` 49 KB,
-`FORMAT.EXE` 33 KB und `SYS.EXE` 25 KB, geladen wird davon nur, was läuft. Prüfen braucht je
+Kernel wächst um 0,3 KB. `CHKDSK.EXE` hat 115 KB, `AUTOCHK.EXE` 111 KB (davon je gut 60 KB für
+NTFS), `FORMAT.EXE` 41 KB und `SYS.EXE` 25 KB, geladen wird davon nur, was läuft. Prüfen braucht je
 Sektor bzw. Block ein Bit, bei ext dazu gut 2 Byte je Inode: 128 KB für 500 MB HPFS, 250 KB für
 300 MB ext3. In 86Box (486DX/33, AHA-1542) dauern beide Formatierungen, SYS /A auf beide und CHKDSK
 für beide zusammen unter einer Minute.
@@ -964,6 +989,9 @@ Schreiben kostet dazu zwei Seiten (8 KB) je Laufwerk, nur solange geschrieben wi
 Kernel weitere 20 KB. Auf dem 486DX/33 in 86Box dauert `\DOS` (96 Dateien) von FAT auf NTFS und eine
 Datei mit 3 MB je rund 2 s, auf dem P3B-F unter 1 s bzw. 2 s. In QEMU kostet eine kleine Datei 0,45 ms
 (ext3 0,09 ms), weil Verzeichnis, Satz und Belegung einzeln geprüft und eingetragen werden.
+Prüfen braucht 11 Byte je Satz der `$MFT`, ein Bit je Cluster und den Cache; mit 2 MB RAM laufen CHKDSK
+und AUTOCHK noch. 86Box: Ein Laufwerk mit 98 MB ganz formatieren dauert auf dem 486DX/33 (AHA-1542) 18 s und auf dem
+P3B-F (BT-958) 6 s, mit `/Q /S` unter 1 s; SYS /A 4 s bzw. 2 s.
 
 **Grenzen:** `CONVERT` gibt es in der 7.x noch nicht. Dateien ab 4 GB stehen im Verzeichnis, lassen sich aber
 nicht öffnen. Erweiterte Attribute (EA) und Zugriffsrechte bleiben erhalten, sind aber nicht
@@ -2566,11 +2594,20 @@ löschen, mittendrin ausschalten; danach alles gleich und fehlerfrei. Nicht gepr
 echte Hardware.
 Ganze `test.sh` nach dem Übernehmen von main (d9020e54) und VMware SVGA II: 184 von 186; der Task-Manager
 auf dem 486 lief allein durch, unter Last nicht, die andere Abweichung lag an `chktest.py`.
+NTFS formatieren, prüfen, starten (29.12.2026): `kernel7/chkntfs.py` beschädigt auf dem Baurechner
+Laufwerke zufällig, auch mit richtigen Prüfnummern, und lässt mit `-strom` während der Reparatur dreimal den Strom ausfallen.
+Rund 6.000 Fälle; danach finden CHKDSK und `ntfsck.py` nichts mehr, oder CHKDSK gibt auf und sagt es.
+`kernel7/fmtntfs.py` prüft FORMAT: Größen, Cluster, defekte Sektoren, Abbruch. `fsboot.py ntfs`
+richtet mit SETUP, FORMAT /S und SYS ein und startet allein davon, mit Stromausfall und AUTOCHK (QEMU:
+BIOS, UEFI, 486 mit 4 MB, AHCI; Start, CHKDSK und AUTOCHK auch mit 2 MB). 86Box: 486DX/33 mit AHA-1542 und P3B-F mit
+BT-958, danach ntfs-3g. **Windows NT 3.51** nimmt Laufwerke von unserem FORMAT ohne Beanstandung,
+schreibt darauf, und sein CHKDSK findet auf fünf Laufwerken, die unser CHKDSK repariert hat, keinen Fehler.
+Nicht geprüft: Windows ab 2000, echte Hardware.
 
 ## Nächste Schritte (Vorschlag)
 
 1. Weitere Programme der Oberfläche der 6.x. Drucker an
    USB (`USBPRINT`) und im Netz (Port 9100, LPR) nach der 6.9.
-2. NTFS: CHKDSK, FORMAT und Start; ext4 schreiben; CONVERT zwischen FAT, HPFS und ext.
+2. ext4 schreiben; CONVERT zwischen FAT, HPFS, NTFS und ext.
 3. Weitere Grafikkarten (erst nach Rücksprache); Sektoren zu 4 KB.
 4. CFDISK, für Platten, die andere Systeme mit GPT angelegt haben.

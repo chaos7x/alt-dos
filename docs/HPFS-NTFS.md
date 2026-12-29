@@ -10,7 +10,7 @@ und SETUP mit Wahl des Dateisystems (09.12.2026, seit 17.12.2026 als
 Liste FAT/FAT32/HPFS/ext2/ext3; Abschnitt „Umwandeln“). Der Rückport
 nach `5.x` ist dort ebenfalls angekommen (`HPFS.IFS`, `UHPFS.EXE`,
 `HPFSBOOT.BIN`). Offen: Stufe 4 (JFS/NTFS lesend).
-Die 7.x liest und schreibt NTFS seit 29.12.2026 (`kernel7/ntfs.c`, `ntfsw.h`, `docs/KERNEL7-START.md`
+Die 7.x liest und schreibt NTFS seit 29.12.2026, formatiert, prüft und startet davon (`kernel7/ntfs.c`, `ntfsw.h`, `docs/KERNEL7-START.md`
 „HPFS, ext, exFAT und NTFS“).
 
 Gefragt vom Nutzer: „wie man HPFS oder JFS implementieren könnte als

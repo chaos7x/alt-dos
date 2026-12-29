@@ -1351,46 +1351,43 @@ static int map_mft(struct volume *v)
     return 0;
 }
 
-static int ntfs_mount(struct volume *v)
+/* Bootsektor, Protokoll und $MFT; CHKDSK faengt genauso an (chk/ntfs.c). Danach, auch
+ * nach einem Fehler, gehoert ntfs_unmount dazu, wenn v->priv steht */
+static int begin(struct volume *v)
 {
-    struct fsnode n = { .id = ID_ROOT, .attr = NKA_DIR };
     struct ntfs *f = kmalloc(sizeof *f);
     const uint8_t *p;
-    uint8_t *a;
-    uint32_t k, sec, i;
-    int r = NK_E_NOMEM;
+    uint32_t k, sec;
+    int r;
 
-    if (!f)
-        return r;
-    memset(f, 0, sizeof *f);
     v->priv = f;
+    if (!f)
+        return NK_E_NOMEM;
+    memset(f, 0, sizeof *f);
     f->rec_no = f->ix_dir = f->file.id = f->sys.id = NONE;
     f->rec = a_page();
     f->ix = a_page();
     f->mft[0] = kmalloc(CHUNK * sizeof(struct piece));
     if (!f->rec || !f->ix || !f->mft[0])
-        goto nein;
+        return NK_E_NOMEM;
     p = fs_sector(v, &f->m, 0);
-    if (!p) {
-        r = f->m.err;
-        goto nein;
-    }
-    r = NK_E_FORMAT;
+    if (!p)
+        return f->m.err;
     /* Sektoren zu 512 bis 4096 Byte, Cluster bis 2 MB */
     k = rd16(p + 11);
     if ((k != 512 && k != 1024 && k != 2048 && k != 4096) || rd32(p + 0x34) || !p[13])
-        goto nein;
+        return NK_E_FORMAT;
     sec = p[13] > 0x80 ? 1UL << (256 - p[13] > 16 ? 16 : 256 - p[13]) : p[13];
     sec *= k >> 9;
     if (sec & (sec - 1) || sec > 4096)
-        goto nein;
+        return NK_E_FORMAT;
     while (sec >> f->csh > 1)
         f->csh++;
     f->rsize = size_of(p[0x40], f->csh);
     f->isize = size_of(p[0x44], f->csh);
     if (f->rsize < 1024 || f->rsize > PAGE_SIZE || f->isize < 512 || f->isize > PAGE_SIZE ||
         f->rsize & (f->rsize - 1) || f->isize & (f->isize - 1))
-        goto nein;
+        return NK_E_FORMAT;
     while (512UL << f->rsh < f->rsize)
         f->rsh++;
     f->vsh = 512UL << f->csh <= f->isize ? f->csh : 0;
@@ -1401,16 +1398,25 @@ static int ntfs_mount(struct volume *v)
     /* die ersten vier Saetze liegen immer am Stueck: $LogFile braucht replay */
     k = (4 * f->rsize + (512UL << f->csh) - 1) >> 9 >> f->csh;
     if (rd32(p + 0x30) >= f->nclus || k > f->nclus - rd32(p + 0x30))
-        goto nein;
+        return NK_E_FORMAT;
     *mft_piece(f, 0) = (struct piece){ 0, rd32(p + 0x30), k };
     f->nmft = 1;
     f->mirr = rd32(p + 0x38);
     r = replay(v);
-    if (!r)
-        r = map_mft(v);
+    return r ? r : map_mft(v);
+}
+
+static int ntfs_mount(struct volume *v)
+{
+    struct fsnode n = { .id = ID_ROOT, .attr = NKA_DIR };
+    struct ntfs *f;
+    uint32_t i;
+    uint8_t *a;
+    int r = begin(v);
+
+    f = NT(v);
     if (r)
         goto nein;
-
     memcpy(v->type, "NTFS", 5);
     memset(v->label, 0, sizeof v->label);
     v->total_kb = kb(f, f->nclus);
@@ -1430,7 +1436,8 @@ static int ntfs_mount(struct volume *v)
         r = NK_E_NOMEM;
     }
 nein:
-    ntfs_unmount(v);
+    if (f)
+        ntfs_unmount(v);
     *v->type = 0;
     return r == NK_E_NOMEM ? r : NK_E_FORMAT;
 }

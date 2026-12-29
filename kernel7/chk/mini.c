@@ -2,6 +2,7 @@
  * AT-DOS 7.x - die paar FAPI-Aufrufe, die uhpfs.c und uext.c brauchen, auf
  * der Schnittstelle der Huelle: fuer AUTOCHK, das ohne FAPI32 auskommt, und
  * den Baurechner. Das Laufwerk hat die Huelle schon offen. */
+#include <stddef.h>
 #include "../fapi/fapi32.h"
 #include "chk.h"
 #include "mini.h"
@@ -76,3 +77,32 @@ unsigned DosGetDateTime(void *p)
     t[1] = (unsigned short)stamp;
     return 0;
 }
+
+/* was NTFS sonst noch braucht (chk/ntfs.c); memcpy und memset hat die Huelle */
+#if !__STDC_HOSTED__
+void *memmove(void *d, const void *s, size_t n)
+{
+    uint8_t *a = d;
+    const uint8_t *b = s;
+    if ((size_t)(a - b) >= n)
+        return memcpy(d, s, n);         /* aufwaerts ist dann sicher */
+    while (n--)
+        a[n] = b[n];
+    return d;
+}
+int memcmp(const void *a, const void *b, size_t n)
+{
+    const uint8_t *p = a, *q = b;
+    for (; n; n--, p++, q++)
+        if (*p != *q)
+            return *p - *q;
+    return 0;
+}
+size_t strlen(const char *s)
+{
+    size_t n = 0;
+    while (s[n])
+        n++;
+    return n;
+}
+#endif

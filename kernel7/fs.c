@@ -8,6 +8,7 @@
  * build.sh. */
 #include "fs.h"
 #include "nkapi.h"
+#include "tz.h"
 
 extern char __hpfs_start[], __ext_start[], __exfat_start[], __ntfs_start[], __ntfs_end[];
 
@@ -110,36 +111,15 @@ int fs_blank(struct volume *v)
     return 1;
 }
 
-/* fmt: es gibt noch Platz, den FORMAT mit HPFS oder ext anlegen kann */
+/* fmt: es gibt noch Platz, den FORMAT mit HPFS, ext oder NTFS anlegen kann */
 void fs_tidy(int fmt)
 {
     uint32_t i;
     for (i = 0; i < NKIND; i++)
-        if (!(used >> i & 1) && !(fmt && i < EXFAT)) {
+        if (!(used >> i & 1) && !(fmt && i != EXFAT)) {
             gone |= (uint8_t)(1 << i);
             hal_free_image(kinds[i].lo, kinds[i].hi);
         }
-}
-
-/* ext und NTFS fuehren Weltzeit, AT-DOS rechnet in Ortszeit: mitteleuropaeische,
- * wie die 6.x ohne SET TZ. Sommer: letzter Sonntag im Maerz bis Oktober, 1 Uhr UTC */
-int summer_time(uint32_t u)
-{
-    uint32_t d = u / 86400, y = (4 * d + 2) / 1461, a = (y * 1461 + 1) / 4 + 89 + ((y & 3) == 2);
-    uint32_t z = a + 214;               /* a: 31. Maerz, z: 31. Oktober */
-    a -= (a + 4) % 7;                   /* 1.1.1970 war ein Donnerstag */
-    z -= (z + 4) % 7;
-    return u - 3600 >= a * 86400 && u - 3600 < z * 86400;
-}
-
-uint32_t local_time(uint32_t u)
-{
-    return u ? u + 3600 + (summer_time(u) ? 3600 : 0) : 0;
-}
-
-uint32_t utc_time(uint32_t l)
-{
-    return l < 7200 ? 0 : summer_time(l - 7200) ? l - 7200 : l - 3600;
 }
 
 const uint8_t *fs_sector(struct volume *v, struct metapos *m, uint32_t s)

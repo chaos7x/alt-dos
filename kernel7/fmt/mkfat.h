@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later
- * AT-DOS 7.x - FAT12, FAT16 und FAT32 anlegen, fuer FORMAT.EXE und (host.c)
- * den Baurechner. Texte in CP437. */
+ * AT-DOS 7.x - FAT (mkfat.c) und NTFS (mkntfs.c) anlegen, fuer FORMAT.EXE und
+ * (host.c) den Baurechner. Texte in CP437. */
 #ifndef MKFAT_H
 #define MKFAT_H
 #include <stdint.h>
@@ -23,6 +23,11 @@ struct fmt {
 };
 const char *fmt_plan(struct fmt *f);    /* 0 oder warum es nicht geht */
 const char *fmt_fat(struct fmt *f);     /* 0 oder Meldung; nach fmt_plan */
+/* dasselbe fuer NTFS; benutzt sectors, hidden, heads, spt, floppy, quick, serial, stamp und
+ * label (CP437), fuellt nclus, data (belegte Cluster) und bad; spc 0 = passend zur Groesse, sonst 1 bis 8 */
+const char *ntfs_plan(struct fmt *f);
+const char *fmt_ntfs(struct fmt *f);
+void fmt_nosys(uint8_t *b);             /* Bootsektor: "Kein Systemdatentraeger" */
 
 /* Liefert die Huelle. Sektoren ab Laufwerksanfang, 0 = gut */
 #define FMT_BUF 128                     /* Sektoren in fmt_buf */
@@ -31,6 +36,8 @@ int   fmt_read(uint32_t sec, uint32_t n, void *buf);
 int   fmt_write(uint32_t sec, uint32_t n, const void *buf);
 int   fmt_sync(void);
 void  fmt_progress(unsigned percent);
+uint16_t cp437_uni(uint8_t c);          /* utf.c */
 void *memcpy(void *d, const void *s, __SIZE_TYPE__ n);
+void *memmove(void *d, const void *s, __SIZE_TYPE__ n);
 void *memset(void *d, int c, __SIZE_TYPE__ n);
 #endif

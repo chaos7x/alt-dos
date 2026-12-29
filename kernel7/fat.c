@@ -577,22 +577,6 @@ static void fat_clean(struct volume *v)
 
 /* --- Verzeichnisse ------------------------------------------------------ */
 
-static const uint16_t tage[] = { 0, 31, 59, 90, 120, 151, 181, 212, 243, 273,
-                                 304, 334 };
-
-uint32_t unix_time(uint32_t d, uint32_t t)
-{
-    uint32_t y = d >> 9, m = (d >> 5 & 15) - 1, n;  /* seit 1980 */
-    if (m > 11)
-        return 0;
-    n = 3652 + y * 365 + (y + 3) / 4 + tage[m] + (d & 31) - 1;
-    if (m > 1 && !(y & 3) && y != 120)
-        n++;
-    if (y > 120)                        /* 2100 ist kein Schaltjahr */
-        n--;
-    return n * 86400 + (t >> 11) * 3600 + (t >> 5 & 63) * 60 + (t & 31) * 2;
-}
-
 static void put_time(uint8_t *e, uint32_t t)    /* Uhrzeit, Datum */
 {
     uint32_t d = t / 86400, y, m;
