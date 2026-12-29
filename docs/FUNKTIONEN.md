@@ -1127,6 +1127,11 @@ Weiterarbeit der 286-Linie (freigegeben: `5.0` bis `5.8`, neueste: `v5.8`).
   und High Color (True Color bieten die BIOS dieser Karten nur mit 24 Bit
   je Punkt an, das kennt die GUI nicht). SETUP erkennt sie über die
   PCI-Kennung. Einzelheiten in `docs/TREIBER.md`
+- VMware SVGA II (6.9, Fusion, Workstation, ESXi): `DEVICE=VMSVGA.SYS`
+  gibt der GUI den Mauszeiger des Gastgebers, Kopien durch die Karte und
+  Auflösungen bis 1920×1080. SETUP erkennt sie über die PCI-Kennung.
+  Geprüft in QEMU, in VMware selbst noch nicht. Einstellungen der VM in
+  `docs/VMWARE.md`, Einzelheiten in `docs/TREIBER.md`
 - Grafik-DDI (6.6, 17.12.2026): eine feste, versionierte Schnittstelle
   für alle 2D-Treiber – Programme rufen DosDevIOCtl an `DISPLAY$`, der
   Kernel reicht an den angemeldeten Grafiktreiber weiter; `DDI_INFO`
@@ -3171,7 +3176,7 @@ maßgeblich sind die Listen in build.sh):
 | 5 `atdos-fd5.img` | TCPIP und Netzprogramme, USB, exFAT, W32/CIRRUS/S3VIRGE/MACH64, EMU387, PCMCIA, ECC, VNE2000, NetBIOS, OS/2-DLLs, GW-BASIC, NOTEPAD (seit 22.12.2026), übrige GUI-Programme samt Multimedia und Zubehör |
 | 6 `atdos-fd6.img` | seit 23.12.2026 (Platz für die englischen Texte): PROGMAN, BACKUP/RESTORE, Domänenanmeldung (DOMJOIN, LOGON, GPUPDATE, KINIT), CURL, DIG, COREFONT, Systemklänge, seit 6.9 SNTP und UPTIME (WHOIS und NC auf Diskette 1); seit 6.8 WIN16.DLL |
 | 7 `atdos-fd7.img` | seit 26.12.2026 (6.8, die anderen waren voll): Zubehör der Oberfläche – WRITE, RECORDER, CALENDAR, TERMINAL, CHARMAP, SOL, CLIPBRD, PACKAGER, CTLMIDI, CTLAWE, die Hilfe ATDOSDE.HLP/ATDOSEN.HLP; dazu DISKMAN und DEVMGR |
-| 8 `atdos-fd8.img` | seit 29.12.2026 (6.9, die anderen waren voll): `S3.SYS` und `S3.GDR` für die älteren S3-Karten, WATCH; fast leer, Neues hierher |
+| 8 `atdos-fd8.img` | seit 29.12.2026 (6.9, die anderen waren voll): `S3.SYS` und `S3.GDR` für die älteren S3-Karten, `VMSVGA.SYS`, WATCH; fast leer, Neues hierher |
 
 Alle tragen im Stamm `SETUP.ID` (Nummer, belegte KB je Diskette –
 so viele Zahlen, wie es Disketten gibt; SETUP fragt sie der Reihe nach ab;

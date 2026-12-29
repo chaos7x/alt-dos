@@ -734,7 +734,7 @@ if command -v gcc >/dev/null; then
 fi
 rm -f $B/chip.c $B/chip.o $B/hidtest
 nasm -f obj -DCPU386 drivers/dcrt0.asm -o $B/dcrt0.o
-for t in aha154x ahci aic7xxx aic6360 aha1740 am53c974 buslogic qlogic wd33c93 ide mouse ncr5380 ncr8xx rtl8139 pcnet e1000 e100 tulip rhine epic dp83815 wss pas16 ess gus sb16 vcom vsb vems vega vmouse vne2000 vnetbios vioblk vioscsi vioser viorng vioball vionet usbd ehci uhci ohci usbstor usbhid usbser usbprint mga w32 cirrus s3virge s3 mach64 emu387 pcmcia ecc; do
+for t in aha154x ahci aic7xxx aic6360 aha1740 am53c974 buslogic qlogic wd33c93 ide mouse ncr5380 ncr8xx rtl8139 pcnet e1000 e100 tulip rhine epic dp83815 wss pas16 ess gus sb16 vcom vsb vems vega vmouse vne2000 vnetbios vioblk vioscsi vioser viorng vioball vionet usbd ehci uhci ohci usbstor usbhid usbser usbprint mga w32 cirrus s3virge s3 mach64 vmsvga emu387 pcmcia ecc; do
     wcc $KCFLAGS -zu -fo=$B/drv_$t.o drivers/$t.c
     python3 tools/initcheck.py -q --near-ok --roots init_ --seg ITEXT $B/drv_$t.o || exit 1
     wlink $LINK name $B/drv_$t.bin option map=$B/drv_$t.map \
@@ -1474,7 +1474,7 @@ HDDOS7="$B/task_route.exe ROUTE.EXE  $B/task_arp.exe ARP.EXE  $B/task_msd.exe MS
        $B/task_sshd.exe SSHD.EXE  $B/task_sshsrv.exe SSHSRV.EXE  $B/task_sshuser.exe SSHUSER.EXE  $B/task_sshdom.exe SSHDOM.EXE
        $B/atdosde.hlp ATDOSDE.HLP  $B/atdosen.hlp ATDOSEN.HLP"
 # Diskette 8 (29.12.2026, 6.9): 1 bis 7 waren voll. Neues zuerst hierher
-HDSYS8="$B/drv_s3.sys S3.SYS  $B/s3.gdr S3.GDR"
+HDSYS8="$B/drv_s3.sys S3.SYS  $B/s3.gdr S3.GDR  $B/drv_vmsvga.sys VMSVGA.SYS"
 HDDOS8="$B/task_watch.exe WATCH.EXE"
 # Win16-Oberflaeche (GUI.EXE, HELLOW.EXE, COREFONT.EXE) auf Platte und
 # Disketten; die CI baut den Zweig 6.4 mit WITH_GUI=0 (Freigabe ohne GUI,

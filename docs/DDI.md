@@ -334,6 +334,11 @@ die Karte gar nicht mehr; die Frist ist jetzt 1 s.
 | `W32.SYS` | `W32.GDR` | `chip/w32.h` | `drivers/w322d.h` | BF000h, B8000h |
 | `S3.SYS` | `S3.GDR` | `chip/s3t.h` | `drivers/s32d.h` | Register 64 KB hinter 16 MB (868, 968, Trio64V+/V2) |
 
+- **`VMSVGA.SYS` (VMware, 29.12.2026) hat kein Modul** und meldet weder
+  `DDI_LIST` noch `DDIC_ROP`: ob die Karte fertig ist, sagt nur ein Port, den
+  Ring 3 nicht lesen darf; Text, Bilder und Verknüpfungen kann sie nicht; und
+  der Bildspeicher einer VM ist für die CPU so schnell wie jeder andere. Es
+  bleibt bei Kopien, Flächen (wo gemeldet), Zeiger und Auflösungen.
 - **Gemeinsam für alle**: `drivers/gfx2d.h` prüft die Aufträge, wartet und
   zerlegt `DDI_LIST`; `gdr/gdrmain.h` ist der Rumpf der Module. Eine neue
   Karte liefert nur ihren Kern und die zehn Funktionen, die oben in

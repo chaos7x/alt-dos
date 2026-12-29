@@ -257,10 +257,22 @@ static struct gfx_xmode *xmode(unsigned m)
 }
 
 /* Zusatzmodus i beschreiben (Grundmodus des BIOS, Masse des Treibers);
-   1 = brauchbar */
+   1 = brauchbar. base = 0: irgendein Modus des BIOS in dieser Farbtiefe,
+   einmal gesucht */
 static int xm_desc(unsigned i, unsigned mem_kb, struct fapi_vesamode __far *o)
 {
-    if (!vbe_mode(xm[i].base, o) || !vb_phys || o->bpp != xm[i].bpp ||
+    unsigned long list;
+    unsigned j, m, kb;
+    if (!xm[i].base) {
+        if (!vbe_info(&list, &kb))
+            return 0;
+        for (j = 0; j < 256 && (m = rd16(list + j * 2)) != 0xFFFF; j++)
+            if (vbe_mode(m, o) && vb_phys && o->bpp == xm[i].bpp) {
+                xm[i].base = m;
+                break;
+            }
+    }
+    if (!xm[i].base || !vbe_mode(xm[i].base, o) || !vb_phys || o->bpp != xm[i].bpp ||
         mul16(xm[i].pitch, xm[i].height) > ((unsigned long)mem_kb << 10))
         return 0;
     o->mode = GFX_XMODE + i;

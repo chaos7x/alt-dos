@@ -104,6 +104,9 @@ REM S3 801/805, 928, Vision864-968, Trio32/64/64V+/64V2: 2D engine, linear
 REM frame buffer (PCI) and pointer of the GUI. Ports xxE8h: not with COM4
 @treiber MACH64.SYS
 REM ATI Mach64 GX to Rage XL (PCI/AGP): 2D engine and pointer of the GUI
+@treiber VMSVGA.SYS
+REM VMware (Fusion, Workstation, ESXi): pointer and copies of the GUI,
+REM modes up to 1920x1080
 @treiber EMU387.SYS
 REM x87 emulator for computers without a 387 (floating point in programs,
 REM Win16 and DOS boxes). /NB not in DOS boxes, /F even with a 387 (testing)

@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# drivers/vmsvga.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "  VMSVGA.SYS: keine Grafikkarte von VMware gefunden\n"
+msgstr "  VMSVGA.SYS: no VMware graphics card found\n"
+
+msgid "  VMSVGA.SYS: Register nicht erreichbar (BAR)\n"
+msgstr "  VMSVGA.SYS: registers not reachable (BAR)\n"
+
+msgid "  VMSVGA.SYS: Karte antwortet nicht\n"
+msgstr "  VMSVGA.SYS: card does not respond\n"
+
+msgid "  VMSVGA.SYS: kein Platz zum Einblenden\n"
+msgstr "  VMSVGA.SYS: no room for mapping\n"
+
+msgid "), Faehigkeiten "
+msgstr "), capabilities "

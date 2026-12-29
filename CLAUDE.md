@@ -960,6 +960,8 @@ ELF und Subsystem-Formate seit 17.12.2026 ebenda. Offen bzw. vorgemerkt:
   ATI `MACH64.SYS` (Mach64 GX bis Rage XL, PCI/AGP; nur 6.7) erledigt
   (24.12.2026, 86Box P3B-F, `docs/TREIBER.md` „ATI“; kein True Color,
   die BIOS melden nur 24 Bit je Punkt; Diskette 5);
+  VMware `VMSVGA.SYS` (SVGA II, 6.9, 29.12.2026, nur Ring 0, QEMU `-vga vmware`;
+  VMware selbst ungeprüft, `docs/TREIBER.md` „VMware“; Diskette 8);
   seit 29.12.2026 verknüpft die Karte auch (`DDIC_ROP`, `DDIL_COPY`, Wunsch des Nutzers: wo die Hardware es hergibt, wird es genutzt; vorläufig bis 6.10, `docs/DDI.md`);
   Ältere S3 `S3.SYS` (801 bis Trio64V2, ISA/VLB/PCI; 6.9, 29.12.2026,
   `chip/s3t.h`, `docs/TREIBER.md`): meldet dem Kernel den linearen
@@ -1200,6 +1202,7 @@ Was zu einer späteren Version gehört, nicht vorziehen, sondern nachfragen.
 | `docs/DDI.md` | Treiberschnittstellen je Klasse (Grafik-DDI `DISPLAY$`, Platte, Netz, Druck-DDI `*.PDR`, IFS-DDI 1.0): Regeln, Grundsatz „in 6.x festzurren“, Stand, Reihenfolge |
 | `docs/TREIBERKERN.md` | Kartenkerne für 5.x, 6.x und 7.x gemeinsam (Umbau freigegeben 27.12.2026): Kern `drivers/chip/`, Hülle je Linie, `hw.h`, Schnitt für Netz und SCSI, Stufen und Stand |
 | `docs/TREIBER.md` | VGA/VESA, Maus, IDE, SCSI, AHCI, VirtIO, Ton, Busdienste, APM/ACPI, DEVLOAD |
+| `docs/VMWARE.md` | AT-DOS in VMware Fusion: Einstellungen der VM, Einrichten, was fehlt (in VMware selbst ungeprüft) |
 | `docs/USB.md` | USB 6.7: USB-DDI 1.0 (USBD, UHCI/OHCI/EHCI, USBSTOR, USBHID, USBSER, USBPRINT), IDC zwischen Treibern, Grenzen, Prüfung |
 | `docs/WERKZEUGE.md` | CMD, EDIT, FM, DISKMAN, DEVMGR (Geräte-Manager), CFGEDIT (CONFIG.SYS im Fenster), Packprogramme, Textwerkzeuge, BACKUP, AT, MEM, Stub |
 | `docs/CMD-FREECOM.md` | Befehle aus FreeCOM |

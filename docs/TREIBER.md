@@ -1786,6 +1786,33 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
     Beim GD5480 stellt das BIOS in 86Box den linearen Bildspeicher ein
     (SR07h = F7h), dann lehnt der Treiber wie in 6.8 ab und die CPU
     zeichnet.
+- VMware `VMSVGA.SYS` (6.9, 29.12.2026, Wunsch des Nutzers: AT-DOS in
+  VMware Fusion; nur `main`): Karte „SVGA II“ (PCI 15AD:0405) jeder VM von
+  VMware, in QEMU `-vga vmware`. Kern `chip/vmsvga.h` nach den freigegebenen
+  Unterlagen von VMware (Registernummern aus `svga_reg.h`, GPL-2.0 OR MIT;
+  Ablauf nachgelesen im X.Org-Treiber und in QEMU, beide MIT).
+  - Gibt der Oberfläche den Mauszeiger des Gastgebers, Kopien im Bild (Rollen,
+    Verschieben) und Flächen, sofern die Karte sie meldet, dazu die Auflösungen
+    1280×800, 1440×900, 1680×1050 und 1920×1080 in 16 und 32 Bit, die das BIOS
+    der VM nicht kennen muss (Systemsteuerung, „Anzeige“). Als Grundmodus
+    nimmt der Kernel irgendeinen Modus gleicher Farbtiefe
+    (`gfx_xmode.base` = 0, neu; bis zu acht Zusatzmodi statt vier).
+  - Aufträge gehen über einen Ring im Speicher (BAR 2, 20 KB eingeblendet).
+    Er ist nur an, solange das Bild der Oberfläche oder ein Zusatzmodus vorn
+    steht; sonst zeigt die Karte den Bildspeicher wieder selbst an, wie ihn
+    das BIOS einstellt (Textmodus, DOS-Boxen).
+  - Karten ohne laufende Anzeige bei eingeschaltetem Ring (QEMU) bekommen
+    alle vier Takte eine Meldung „ganzes Bild“. Am Abholen der ersten
+    erkennt der Treiber, dass der neue Modus gilt: QEMU stellt ihn erst mit
+    dem nächsten Bild um und verwarf vorher Flächen („Unknown command 0x02“).
+    Bis dahin zeichnet die CPU.
+  - Kein Modul für Ring 3 und kein `DDI_LIST`, Gründe in `docs/DDI.md`.
+  - Von Hand `DEVICE=VMSVGA.SYS`, SETUP schaltet ihn bei erkannter Karte frei.
+  - Geprüft in QEMU 8.2 (True Color; High Color kann die Karte dort nicht, der
+    Treiber lehnt sauber ab): 1024×768 nach Zeichnen, Rollen und Verschieben
+    punktgleich mit und ohne Treiber, 800×600, 1280×800 und 1920×1080,
+    Zeigerform über VNC, Sitzungswechsel, Entladen und neu Laden. **In VMware
+    selbst nicht geprüft**, 86Box hat die Karte nicht.
 - ATI `MACH64.SYS` (6.7, 24.12.2026, Entscheidung des Nutzers; nur
   `main`): 2D-Einheit und Mauszeiger der Mach64-Familie mit PCI oder AGP –
   GX/CX, CT/ET, VT bis VT4, 3D Rage, Rage II/II+/IIC, LT/LT Pro, Rage

@@ -54,6 +54,7 @@ bleibt. Die Schnittstellen selbst beschreibt `docs/DDI.md`.
 | S3 801/805, 928, Vision864–968, Trio32/64/64V+/64V2 (29.12.2026) | `chip/s3t.h` | 6.x (`S3.SYS`, `S3.GDR`; übernimmt den Modus des BIOS), 7.x (stellt ihn bei Trio selbst ein) | 86Box P3B-F, 386DX/40 (ISA), 486DX2 (VLB) |
 | Cirrus GD5426 bis GD5480 (29.12.2026) | `chip/cl.h` | 6.x (`CIRRUS.SYS`, `CL.GDR`), 7.x (PCI ab GD5430) | 86Box P3B-F |
 | ATI Mach64 GX bis Rage XL (29.12.2026) | `chip/m64.h` | 6.x (`MACH64.SYS`, `M64.GDR`) | 86Box P3B-F |
+| VMware SVGA II (29.12.2026) | `chip/vmsvga.h` | 6.x (`VMSVGA.SYS`) | QEMU `-vga vmware`; VMware selbst nicht |
 | Tseng ET4000/W32, W32i, W32p (29.12.2026) | `chip/w32.h` | 6.x (`W32.SYS`, `W32.GDR`) | 86Box P3B-F, 386DX/40 |
 
 Schräge Linien (29.12.2026): `chip/line.h` beschreibt die Linie für alle

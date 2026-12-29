@@ -598,7 +598,9 @@ Nummern 38, 37 und 41 · ab 6.6 · Auftrag
 - `devhlp(DH_GFXMODE, 0, tabelle, anzahl)`: eigene Auflösungen, die das
   BIOS nicht kennt, als `struct gfx_xmode` (bis `GFX_NXMODE`). Programme
   sehen sie als Modus `GFX_XMODE` + i. Der Kernel schaltet den Grundmodus
-  ein, der Treiber stellt bei `DRV_GFX` um.
+  ein, der Treiber stellt bei `DRV_GFX` um. Ab 6.9 bis zu acht (vorher
+  vier), und `base` = 0 heißt: der Kernel sucht den Grundmodus selbst
+  (gleiche Farbtiefe).
 
 ### DH_GFXLIN
 
