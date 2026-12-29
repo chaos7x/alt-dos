@@ -286,3 +286,6 @@ msgstr "No room for another network drive."
 
 msgid "smb:\\"
 msgstr "smb:\\"
+
+msgid "Server lässt nur als Gast zu (ohne Benutzer verbinden)."
+msgstr "Server admits guests only (connect without a user)."

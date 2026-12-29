@@ -1772,6 +1772,12 @@ DC) und Testserver mit verfälschten Antworten:
   Nachrichten an, die dorthin gehören. `SSHHOSTS.TXT` darf beliebig lang
   werden, neue Rechner kommen hinten an. `mget` legt nur
   einfache Dateinamen an („Name nicht erlaubt“).
+- **SMB** (`apps/task_smbcli.c`): Jede Antwort muss zur Anfrage gehören;
+  wird signiert, gilt das auch für Meldungen wie „Ende der Datei“. Wer
+  Name und Kennwort oder `-k` angibt, wird nicht mehr still als Gast
+  verbunden, sondern bekommt eine Meldung; ohne Benutzer geht Gast wie
+  bisher. SMB 2.x signiert als angemeldeter Benutzer jetzt immer (außer mit
+  `/NOSIGN` bzw. `-m SMB2`).
 
 ## Verlauf aus CLAUDE.md
 
