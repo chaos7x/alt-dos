@@ -16,6 +16,8 @@
  *                       Register, die es nur im Speicher gibt (Grafik):
  *                       Zeiger auf das eingeblendete Fenster
  *   hm_outs32(p, s, n)  n Doppelworte dorthin, p laeuft mit (Datenfenster)
+ *   hm_copy(z, q, n)    n Byte aus einem oder in ein Speicherfenster der
+ *                       Karte, wortweise
  *   hw_mul16(a, b)      16 x 16 = 32 Bit
  *   HW_ITEXT            16 Bit: setzt die Huelle, wenn der Speicher dessen,
  *                       was nur beim Start laeuft, danach frei wird
@@ -115,6 +117,10 @@ void hm_outs32(volatile void __far *p, const void __far *s, uint16_t n);
 #define hm_rd32(b, r)       (*(volatile uint32_t __far *)((b) + (r)))
 #define hm_wr32(b, r, v)    (*(volatile uint32_t __far *)((b) + (r)) = (v))
 #endif
+void hm_copy(HWMEM d, const HWMEM s, uint16_t n);
+#pragma aux hm_copy = "push ds" "mov ds,dx" "cld" "shr cx,1" "rep movsw" \
+    "adc cx,cx" "rep movsb" "pop ds" \
+    __parm [__es __di] [__dx __si] [__cx] __modify __exact [__si __di __cx];
 uint32_t hw_mul16(uint16_t a, uint16_t b);
 #pragma aux hw_mul16 = "mul dx" __parm [__ax] [__dx] __value [__dx __ax] \
     __modify __exact [__ax __dx];
@@ -180,6 +186,12 @@ HW_BLK(16, "w")
 static inline void hm_outs32(volatile void *p, const void *s, uint32_t n)
 {
     __asm__ volatile("rep movsl" : "+D"(p), "+S"(s), "+c"(n) : : "memory");
+}
+static inline void hm_copy(HWMEM d, const HWMEM s, uint16_t n)
+{
+    uint32_t c = n >> 1;
+    __asm__ volatile("cld; rep movsw; movl %3, %%ecx; rep movsb"
+                     : "+D"(d), "+S"(s), "+c"(c) : "r"((uint32_t)n & 1) : "memory");
 }
 
 typedef uint16_t __attribute__((may_alias, aligned(1))) hw_u16;

@@ -5,7 +5,7 @@ Stand 28.12.2026: **Umbau freigegeben** (Entscheidungen des Nutzers,
 IDE samt ATAPI „als Letztes“, 6.9 und 7.x so weit wie möglich gemeinsam). Fertig: die
 Netzkarten RTL8139, NE2000 und PRO/100 und die Controller BusLogic,
 AHA-154x, NCR 53C8xx und AIC-7xxx, seit 28.12.2026 auf der 6.9 auch USB,
-seit 29.12.2026 Ton, siehe „Stand“. Anlass: der Nutzer möchte eine
+seit 29.12.2026 Ton und die übrigen Netzkarten, siehe „Stand“. Anlass: der Nutzer möchte eine
 Treiberschnittstelle für alle drei Linien und ist bereit, 5.x und 6.x
 dafür zu ändern, solange der Weg von 7.x zurück nach 6.x und 5.x offen
 bleibt. Die Schnittstellen selbst beschreibt `docs/DDI.md`.
@@ -29,6 +29,13 @@ bleibt. Die Schnittstellen selbst beschreibt `docs/DDI.md`.
 | Realtek RTL8139 | `chip/rtl8139.h` | 6.x | QEMU, 86Box P3B-F (RTL8139C+) |
 | NE1000/NE2000, RTL8029 | `chip/ne2000.h` | 6.x, 5.x (dieselbe Datei) | QEMU (ISA, PCI, `/NOIRQ`), 86Box 386DX/40 (NE2000, NE1000), P3B-F (RTL8029), 286 mit 5.x (mr286) |
 | Intel PRO/100 | `chip/e100.h` | 6.x | QEMU (82557B), 86Box P3B-F (82558) |
+| AMD PCnet (PCI, ISA, VLB) | `chip/pcnet.h` | 6.9 (`nethull.h`) | QEMU (Am79C970A), 86Box P3B-F (PCnet-PCI, FAST+), 386DX/40 (PCnet-ISA, PCnet-32 VLB), 29.12.2026 |
+| DEC Tulip | `chip/tulip.h` | 6.9 (`nethull.h`) | QEMU (21143), 86Box P3B-F (21143, 21040); den 21140 hat 86Box hier nicht angenommen |
+| VIA Rhine I bis III | `chip/rhine.h` | 6.9 (`nethull.h`) | 86Box P3B-F (VT86C100A, VT6102, VT6105) |
+| SMC EPIC/100, NatSemi DP83815 | `chip/epic.h`, `chip/dp83815.h` | 6.9 (`nethull.h`) | 86Box P3B-F |
+| Intel PRO/1000, 82574L | `chip/e1000.h` | 6.9 (`nethull.h`) | QEMU (82540EM, auch `/NOIRQ`; 82574L) |
+| 3Com 3C509B | `chip/el3.h` | 6.9 (`nethullp.h`) | 86Box 386DX/40 |
+| WD8003, WD8013, 3C503 | `chip/wd8003.h`, `chip/el2.h` (beide auf `ne2000.h`) | 6.9 (`nethullp.h`) | 86Box 386DX/40 (WD8003E, WD8013EBT, 3C503) |
 | BusLogic MultiMaster | `chip/buslogic.h` | 6.x | 86Box P3B-F (BT-958D) |
 | Adaptec AHA-154x | `chip/aha154x.h` | 6.x, 5.x (dieselbe Datei) | 86Box 386DX/40 (1542C), 286 mit 5.x (1542B, neben IDE) |
 | NCR/Symbios 53C8xx | `chip/ncr8xx.h` | 6.x | QEMU (53C895A), 86Box P3B-F (53C875) |
@@ -56,6 +63,24 @@ löst ihn aus. Ebenso nicht geprüft: APM-Schlaf mit den neuen Hüllen,
 Wechselplatten und Ton-CDs an den Controllern nach dem Umbau, AIC-789x und
 AIC-7770, BusLogic am VL-Bus und Karten im Fristablauf. Die Befehle dafür
 stehen unverändert in den Hüllen.
+
+Prüfung der übrigen Netzkarten (29.12.2026): dieselben Übertragungen, dazu
+Entladen, neu laden und noch einmal übertragen, alte und neue Fassung unter
+gleicher Last nebeneinander. Alle Dateien sind gleich, die Zeiten liegen
+innerhalb der Streuung (P3B-F: 3 MB laden 1,1 s; 386DX/40: rund 15 s). Mit
+einem Testbau, der alle 700 Sendeaufträge einen hängenden Sender vortäuscht,
+startet jede Karte mitten in der Übertragung neu, die Dateien stimmen
+trotzdem. APM-Schlaf ist bei den Karten mit Busmaster neu dabei und
+ungeprüft. Die Treiber sind 0,4 bis 1,2 KB größer als vorher, NE2000.SYS
+100 Byte kleiner. `VIONET.SYS` bleibt für sich: VirtIO ist keine Karte,
+sondern eine Schnittstelle, die beide Linien schon mit Platte, SCSI und
+Zufallszahlen teilen (`drivers/virtio.h`, `kernel7/drivers/virtio.c`).
+
+Zwei Hüllen für alle: `drivers/nethull.h` für Karten mit Busmaster
+(Kerne auf `chip/netring.h`), `drivers/nethullp.h` für Karten, bei denen der
+Rechner jeden Rahmen selbst holt. Ein Treiber besteht damit nur noch aus
+Suche und Besonderheiten der Karte. Nur RTL8139 und PRO/100 haben noch
+eine eigene.
 
 Prüfung der Tonkarten (29.12.2026): dasselbe Programm mit der alten und der
 neuen Fassung, 18 Karten: alle Regler, acht Formate abspielen, FM, sechs
@@ -91,8 +116,8 @@ Befehlsblock des nächsten Auftrags schreiben) und lässt Laufwerken dafür
 | PCI-Kennungen | `tools/treiber.def` | Tabelle in `kernel7/drivers/pci.c` |
 | Treiberdatei | FX, 16 Bit | im Kernel enthalten |
 
-Von den Netz- und Plattentreibern auf `main` sind `el3.c` und `wd8003.c`
-auf `5.x` heute dieselbe Datei. `ide.c`, `aha154x.c`, `ncr5380.c`, `ne2000.c` und
+Von den Netz- und Plattentreibern auf `main` waren `el3.c` und `wd8003.c`
+auf `5.x` bis zur 6.8 dieselbe Datei. `ide.c`, `aha154x.c`, `ncr5380.c`, `ne2000.c` und
 `pcnet.c` sind auseinandergelaufen, jede Korrektur wird dort zweimal gemacht.
 
 ## Wo 16 und 32 Bit wirklich auseinandergehen
@@ -277,7 +302,7 @@ der Rahmen geht direkt vom Stapel in die Karte.
 3. **Platten:** zuerst BusLogic als Probe des Schnitts, dann AHA-154x (auch
    5.x), NCR 53C8xx und AIC-7xxx, erledigt (alle Linien).
 4. **USB**, dann **Ton**, dann die übrigen Netzkarten, zuletzt **IDE mit
-   ATAPI** (6.9 und 7.x, 28.12.2026). USB und Ton sind auf der 6.9 erledigt. Grafik
+   ATAPI** (6.9 und 7.x, 28.12.2026). USB, Ton und Netz sind auf der 6.9 erledigt. Grafik
    hat einen eigenen Umbau (`docs/DDI.md`).
 
 Regeln dabei:
