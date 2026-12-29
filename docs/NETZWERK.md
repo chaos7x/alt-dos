@@ -1827,6 +1827,11 @@ DC) und Testserver mit verfälschten Antworten:
   verbunden, sondern bekommt eine Meldung; ohne Benutzer geht Gast wie
   bisher. SMB 2.x signiert als angemeldeter Benutzer jetzt immer (außer mit
   `/NOSIGN` bzw. `-m SMB2`).
+- **TLS und Zertifikate** (`apps/tls.c`, `apps/pki.c`): Die Nachrichten des
+  Handschlags müssen in der richtigen Reihenfolge und je einmal kommen,
+  Längen werden ohne Überlauf geprüft, RSA-Schlüssel unter 1024 Bit
+  abgelehnt. Nicht ausgewertet werden pathLen, Schlüsselverwendung und
+  Namensbeschränkungen der Zertifikate.
 
 ## Verlauf aus CLAUDE.md
 
