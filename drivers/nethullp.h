@@ -17,6 +17,8 @@
  *   HULL_TXFREE(n)       Sendeplatz fuer n Byte?
  *   HULL_OFF()           nach X(stop), wenn der Treiber geht
  *   HULL_BANNER(p)       Zusatz in der Startmeldung vor der MAC
+ *   HULL_WAKES, HULL_WAKE()         Karte (HULL_WAKES zur Laufzeit wahr)
+ *                        nach dem APM-Schlaf vor X(start) einschalten
  *   HULL_SLEEP           X(start) genuegt nach dem APM-Schlaf
  */
 #ifndef NETHULLP_H
@@ -40,6 +42,12 @@
 #define HULL_RINGOFF()  X(stop)(&card)
 #endif
 
+#ifndef HULL_WAKES
+#define HULL_WAKES      1
+#define HULL_WAKE()
+#elif !defined(HULL_SLEEP)
+#define HULL_SLEEP
+#endif
 #if defined(HULL_SLEEP) && defined(DRV_SUSPEND)     /* 5.x: kein Schlaf   */
 #define HULL_CAPS       DRVF_SUSPEND
 #else
@@ -309,7 +317,7 @@ void strategy(void)
 
     switch (r->cmd) {
     case DRV_INFO:                      /* DDI, docs/DDI.md               */
-        NET_INFO(r, ploc != 0xFFFF ? DRVB_PCI : DRVB_ISA, HULL_CAPS, ploc);
+        NET_INFO(r, ploc != 0xFFFF ? DRVB_PCI : DRVB_ISA, HULL_WAKES ? HULL_CAPS : 0, ploc);
         break;
     case DRV_INIT:
         devhlp_ptr = MK_FP(r->devhlp_sel, r->devhlp_off);
@@ -317,10 +325,17 @@ void strategy(void)
         break;
 #if HULL_CAPS
     case DRV_SUSPEND:                   /* APM: Schlaf (6.6)               */
+        r->status = DRV_ERR_CMD;
+        if (!(HULL_WAKES))
+            break;
         X(stop)(&card);
         r->status = DRV_OK;
         break;
     case DRV_RESUME:                    /* wie beim Start; ein Sendeauftrag */
+        r->status = DRV_ERR_CMD;
+        if (!(HULL_WAKES))
+            break;
+        HULL_WAKE();
         X(start)(&card);                /* von vorher ist verloren         */
         X(unmask)(&card, 0);
         r->status = DRV_OK;

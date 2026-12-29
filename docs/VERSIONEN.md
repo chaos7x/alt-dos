@@ -40,7 +40,9 @@ ausführen, je Programm mit einem Haken wie bei Windows NT oder für alle mit
 `docs/ZWEI-PROZESSE.md`).
 Ebenfalls seit 29.12.2026 ist `PCMCIA.SYS` in 86Box geprüft (vorher nur nach
 Datenblatt); CompactFlash-Karten nimmt `IDE.SYS` jetzt auch im einfachen
-IDE-Adapter an (`docs/TREIBER.md` „PCMCIA“).
+IDE-Adapter an (`docs/TREIBER.md` „PCMCIA“). SETUP findet den Controller
+selbst, dazu laufen die Netzkarte 3Com 3C589 und die SCSI-Karte Adaptec
+APA-1460.
 
 AT-DOS 6.8.1 ist fertig (Auftrag des Nutzers, 28.12.2026: „mach auch eine
 6.8.1 daraus“, Freigabe am selben Tag per Karte: „Beide freigeben“, zusammen

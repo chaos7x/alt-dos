@@ -6,6 +6,10 @@
  *
  * CONFIG.SYS:  DEVICE=AIC6360.SYS [/P:340|140] [/I:9-12] [/ID:7] [/NOIRQ]
  *
+ * Seit 6.9 auch die PC Card Adaptec APA-1450/1460, die PCMCIA.SYS vorher an
+ * 340h oder 140h einblendet: sie hat keine Steckbruecken (PORTA liest FFh),
+ * den IRQ zeigt ein Probe-Interrupt.
+ *
  * Der Chip ist kein Busmaster: Befehl, Status und Meldungen gehen Byte
  * fuer Byte ueber SCSIDAT (der Chip quittiert selbst), die Daten ueber
  * seinen 128-Byte-FIFO mit REP INSW/OUTSW. Waehrend die Platte sucht,
@@ -70,6 +74,7 @@
 #define D_WRITE   0x08
 #define D_INTEN   0x04
 #define D_RSTFIFO 0x02
+#define D_SWINT   0x01                  /* Interrupt von Hand             */
 
 #define PH_DO     0x00                  /* CD IO MSG wie in SCSISIG       */
 #define PH_DI     0x40
@@ -353,6 +358,32 @@ static int looks_like(unsigned b)
     return 1;
 }
 
+static unsigned irr_now(void)
+{
+    outp(0x20, 0x0A);
+    outp(0xA0, 0x0A);
+    return inp(0x20) | ((unsigned)inp(0xA0) << 8);
+}
+
+/* PC Card: welcher IRQ kommt an? 0 = keiner oder mehrdeutig */
+static unsigned probe_irq(void)
+{
+    unsigned off, on = 0, i, f = 0;
+    cli();
+    off = irr_now();
+    for (i = 0; i < 200; i++)
+        off |= irr_now();
+    OUT(DMACNTRL0, D_INTEN | D_SWINT);
+    for (i = 0; i < 20000 && !on; i++)
+        on = irr_now() & ~off & ~0x0107u;       /* Takt, Tastatur, Kaskade */
+    OUT(DMACNTRL0, 0);
+    sti();
+    for (i = 3; i < 16; i++)
+        if (on == 1u << i)
+            f = i;
+    return f;
+}
+
 static void init(void)
 {
     struct drv_req __far *r = REQ;
@@ -384,6 +415,8 @@ static void init(void)
     else if (has_opt(a, "/I:12")) irq = 12;
     sl_hostid(a);
     bus_reset();
+    if (pa == 0xFF && !has_opt(a, "/I:") && (k = probe_irq()) != 0)
+        irq = k;
 
     p = scat(line, "  Adaptec AIC-6360 an Port ");
     p = hex(p, io, 3);

@@ -155,7 +155,9 @@ Abschnitt in der cfg, dazu `BASEDEV=PCMCIA.SYS /V` vor `IDE.SYS`:
 
 Controller: `pcic_pd6722`, `pcic_vg469` (ISA), `pcic_pd6729` (PCI, P3B-F).
 Karten: `compactflash` (Abbild wie eine IDE-Platte, z. B. 130/16/63),
-`te100pc16` (NE2000-artig), `3c589d`, `apa1460`. Für CF auf dem P3B-F im
+`te100pc16` (NE2000-artig), `3c589d`, `apa1460` (eigener SCSI-Bus hinter
+denen der SCSI-Karten: neben einer AHA-154x `hdd_02_scsi_location = 1:03`,
+auch im zweiten Sockel). Für CF auf dem P3B-F im
 BIOS einen der beiden IDE-Kanäle abschalten. Beim APM-Schlaf hält 86Box die
 VM selbst an (`pause_on_sleep`, Vorgabe 1): erst danach **einmal** `pause`
 im Monitor („Unpaused.“); ein zweites hält sie wieder an.

@@ -34,7 +34,7 @@ bleibt. Die Schnittstellen selbst beschreibt `docs/DDI.md`.
 | VIA Rhine I bis III | `chip/rhine.h` | 6.9 (`nethull.h`), 7.x (`netcard.h`) | 86Box P3B-F (VT86C100A, VT6102, VT6105) |
 | SMC EPIC/100, NatSemi DP83815 | `chip/epic.h`, `chip/dp83815.h` | 6.9 (`nethull.h`), 7.x (`netcard.h`) | 86Box P3B-F |
 | Intel PRO/1000, 82574L | `chip/e1000.h` | 6.9 (`nethull.h`), 7.x (`netcard.h`) | QEMU (82540EM, auch `/NOIRQ`; 82574L) |
-| 3Com 3C509B | `chip/el3.h` | 6.9 (`nethullp.h`), 7.x (`netcard.h`) | 86Box 386DX/40 |
+| 3Com 3C509B, 3C589 (PC Card, `el3_pcfind`/`el3_pcon`, bisher nur 6.9) | `chip/el3.h` | 6.9 (`nethullp.h`), 7.x (`netcard.h`) | 86Box 386DX/40, P3B-F |
 | WD8003, WD8013, 3C503 | `chip/wd8003.h`, `chip/el2.h` (beide auf `ne2000.h`) | 6.9 (`nethullp.h`), 7.x (`netcard.h`) | 86Box 386DX/40 (WD8003E, WD8013EBT, 3C503) |
 | BusLogic MultiMaster | `chip/buslogic.h` | 6.x | 86Box P3B-F (BT-958D) |
 | Adaptec AHA-154x | `chip/aha154x.h` | 6.x, 5.x (dieselbe Datei) | 86Box 386DX/40 (1542C), 286 mit 5.x (1542B, neben IDE) |

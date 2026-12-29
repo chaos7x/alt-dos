@@ -2094,10 +2094,16 @@ Geprüft in 86Box (Stand 29.12.2026, das seitdem PCMCIA-Controller und
 (`/CB`) und der Intel 82365SL selbst, die 86Box nicht hat.
 
 `drivers/pcmcia.c` -> `PCMCIA.SYS` (17.12.2026, Freigabe des Nutzers,
-Fahrplan Schritt 4; Diskette 5, `\DOS\SYSTEM`, 5,5 KB). Wird **nie
-automatisch** geladen, auch nicht von SETUP: in `tools/treiber.def`
-Klasse PLATTE, Erkennung HAND, in der CONFIG.SYS nur als REM-Zeile.
-Zum Einschalten die Zeile vor `IDE.SYS` und `NE2000.SYS` stellen:
+Fahrplan Schritt 4; Diskette 5, `\DOS\SYSTEM`, 6 KB). Seit 6.9
+(29.12.2026, Auswahl des Nutzers) **trägt SETUP ihn selbst ein**, auch
+`SETUP /HW`: Erkennung ISA in `tools/treiber.def`, SETUP lädt ihn also
+probeweise und behält ihn, wenn ein Controller da ist. Danach lässt es
+`IDE.SYS`, `AIC6360.SYS` und die Netzkarten noch einmal suchen
+(`pc_cards` in task_setup.c). `IDE.SYS` und `AIC6360.SYS` bleiben mit
+einem Sockel immer eingeschaltet, weil die Karte beim Einrichten fehlen
+kann; eine Netzkarte sollte dann stecken, sonst später `SETUP /HW`. `/CB`
+bleibt von Hand. In den fertigen Abbildern steht die Zeile weiter als REM.
+Von Hand gehört sie vor `IDE.SYS`, `AIC6360.SYS` und die Netzkarten:
 
     BASEDEV=PCMCIA.SYS [/I:n] [/M:D000] [/S:n] [/CB] [/V]
 
@@ -2114,7 +2120,7 @@ Treiber mit seiner eigenen Suche.
   liefern, bevor ein Index geschrieben wird. Der Vadem VG-469 liest aber
   FFh, bis ein Index gewählt ist: nur wenn sonst kein Controller da ist,
   schreibt ein zweiter Durchgang Index 00h auch an stummen Ports
-  (vertretbar, weil die Zeile nur von Hand in die CONFIG.SYS kommt). Der
+  (ein Byte 00h an 3E0h/3E2h, wie Linux es beim Suchen tut). Der
   Cirrus PD6729 (PCI 1013:1100) liegt an der Adresse, die das BIOS
   vergeben hat; seine Karten müssen ihre IRQs wie im Notebook auf die
   ISA-Leitungen legen, PCI INTA# wird nicht bedient. CardBus-Brücken (PCI,
@@ -2150,7 +2156,22 @@ Treiber mit seiner eigenen Suche.
   Treiber seit 17.12.2026 auch eine Karte ohne Kennung, wenn das PROM
   eine Einzeladresse liefert (in QEMU mit ISA-NE2000 geprüft, `/P:300`
   verhält sich mit Kennung wie vorher).
-- Andere Karten (Modem, SRAM-/Flash-Speicherkarten ohne ATA, SCSI):
+- **3Com 3C589** (EtherLink III, 3C589C/D; seit 6.9): erkannt am
+  Hersteller (MANFID 0101h:0589h), nur 16 Ports an 300h, 320h, 340h oder
+  360h – auch wenn das CIS bloß 300h nennt, die Karte nimmt jeden (wie
+  Linux). Treiber ist `3C509.SYS`, das dort zuerst nach der Karte sieht
+  (`docs/NETZWERK.md` „3C509.SYS“).
+- **Adaptec APA-1450/1460** (SCSI, AIC-6360; seit 6.9): ohne FUNCID,
+  erkannt am Namen im CIS. 32 Ports an 340h, sonst 140h, IRQ aus 9, 10,
+  11, 12. Treiber ist `AIC6360.SYS`: die Karte hat keine Steckbrücken
+  (PORTA liest FFh), den IRQ ermittelt der Treiber mit einem Probe-
+  Interrupt (SWINT), `/I:n` legt ihn fest.
+- Zwei Karten bekommen verschiedene IRQs, solange einer frei ist, und
+  keinen, den das BIOS einer PCI-Karte gegeben hat (Register 3Ch; auf dem
+  P3B-F lag USB auf IRQ 10). Was andere ISA-Treiber später belegen, weiß PCMCIA.SYS nicht: bei „IRQ belegt“
+  arbeitet der Kartentreiber im Abfragebetrieb, `/I:n` ändert den der
+  Netzkarte.
+- Andere Karten (Modem, SRAM-/Flash-Speicherkarten ohne ATA):
   nur gemeldet, Sockel wird abgeschaltet.
 - Karten nur bei ausgeschaltetem Rechner wechseln: kein Ein- und
   Ausstecken im Betrieb (`IDE.SYS` und `NE2000.SYS` rechnen nicht damit,
@@ -2173,8 +2194,15 @@ Treiber mit seiner eigenen Suche.
   als unbekanntes Paketgerät (`chip/ata.h`; betraf auch CF-Karten in
   einfachen IDE-Adaptern); VG-469 nicht gefunden; PD6729 nicht unterstützt;
   Name der vorigen Karte beim nächsten Sockel.
-- 3Com 3C589D und Adaptec APA-1460 werden erkannt, aber nur gemeldet und
-  abgeschaltet.
+- 3C589D und APA-1460 in 86Box (29.12.2026): 386DX/40 mit 4 MB an PD6722
+  und VG-469, P3B-F am PD6729. DHCP und Ping, SCSI-Platte an der Karte
+  (3-MB-Datei und 28 Programme gleich, CHKDSK und `fsck.fat` ohne
+  Fehler), APA-1460 mit CompactFlash zugleich, beide nach dem APM-Schlaf
+  weiter benutzbar. Gegenprobe mit 3C509B und AHA-1520A am ISA-Bus.
+  `/BNC` und APA-1450 nicht geprüft.
+- SETUP in 86Box: `SETUP /HW` auf dem 386DX/40 mit 3C589D + APA-1460, mit
+  CF + TE100 und ohne Controller (trägt nichts ein); Neueinrichtung von
+  der Setup-CD auf dem P3B-F mit PD6729.
 - Offen: 3,3-V-Karten (Spannungserkennung der DF-Stufe), Modemkarten als
   COM2/COM4, Speicherkarten (SRAM als Blockgerät, Flash braucht FTL), Ein-
   und Ausstecken im Betrieb (Statusänderungs-IRQ), CardBus-Karten (32 Bit).

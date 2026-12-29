@@ -28,7 +28,7 @@ allem einzelne Programmfehler und das Tempo.
 
 Stand 23.12.2026: Schritt 1 und 2 sind bis auf Reste durch, Schritt 3
 ist erledigt (`v6.6` und `v5.6` freigegeben), Schritt 4 ist erledigt (PCMCIA
-ungetestet), und von Schritt 5 liegt auf `main` schon einiges (dort).
+seit 29.12.2026 in 86Box geprüft), und von Schritt 5 liegt auf `main` schon einiges (dort).
 
 ## Die Schritte
 
@@ -139,8 +139,9 @@ fehlten. Entscheidung des Nutzers (15.12.2026): **alle vor 7.0**. Stand
   `docs/MULTIMEDIA.md`).
 - **PCMCIA**: `PCMCIA.SYS` (17.12.2026) für Intel 82365SL und
   ExCA-Verwandte richtet ATA- und NE2000-Karten als ISA-Geräte ein
-  (wie die „Point Enabler“ der Zeit). In 86Box geprüft
-  (29.12.2026), nur von Hand per CONFIG.SYS. Offen: Modem- und
+  (wie die „Point Enabler“ der Zeit), seit 6.9 auch 3Com 3C589 und
+  Adaptec APA-1460. In 86Box geprüft (29.12.2026), SETUP trägt den
+  Treiber selbst ein. Offen: Modem- und
   Speicherkarten, Ein- und Ausstecken im Betrieb (`docs/TREIBER.md`
   „PCMCIA“).
 - **Win32s**: verschoben ans Ende von Schritt 5 (Entscheidung des

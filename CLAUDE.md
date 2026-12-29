@@ -1034,8 +1034,9 @@ ELF und Subsystem-Formate seit 17.12.2026 ebenda. Offen bzw. vorgemerkt:
   QEMU. Danach auf 5.x übernehmen (Merkliste dort).
 - **PCMCIA** (Fahrplan Schritt 4, Freigabe des Nutzers 17.12.2026):
   `PCMCIA.SYS` (`drivers/pcmcia.c`, Diskette 5) für 82365SL/ExCA richtet
-  ATA- und NE2000-Karten als ISA-Geräte ein; nur von Hand (`HAND`,
-  `BASEDEV=` vor IDE.SYS). Seit 29.12.2026 in 86Box geprüft (PD6722, VG-469,
+  ATA-, NE2000-, 3C589- (`3C509.SYS`) und APA-1460-Karten (`AIC6360.SYS`)
+  als ISA-Geräte ein; seit 29.12.2026 trägt SETUP ihn selbst ein
+  (`BASEDEV=` vor IDE.SYS). Seit 29.12.2026 in 86Box geprüft (PD6722, VG-469,
   PD6729 am PCI; `docs/TREIBER.md` „PCMCIA“, Aufbau `docs/TESTMASCHINEN.md`),
   CardBus (`/CB`) weiter ungeprüft.
 - **USB** (vorgezogen aus 7.0, Wunsch des Nutzers, 11.12.2026):

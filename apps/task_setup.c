@@ -1306,6 +1306,29 @@ static void snd_back(unsigned drv)
     snd_off = 0;
 }
 
+/* PC-Card-Sockel gefunden: PCMCIA.SYS hat die Karten gerade erst
+   eingeblendet, also noch einmal nachsehen lassen, wer vorher nichts fand */
+static void pc_cards(unsigned drv)
+{
+    unsigned i;
+    for (i = 0; i < nhw; i++) {
+        if (hw[i].fl & H_BAD)
+            continue;
+        if (same(hw[i].name, "IDE.SYS") ||          /* CompactFlash, ATA */
+            same(hw[i].name, "AIC6360.SYS"))        /* Adaptec APA-1460  */
+            try_load(drv, hw[i].name);
+        else if (hw[i].cls == C_NETZ && !found_net)
+            hw[i].fl &= ~H_TRIED;
+    }
+}
+
+/* Treiber fuer Karten, die auch spaeter in den Sockel kommen koennen */
+static int for_socket(const struct hwe *e)
+{
+    return (same(e->name, "IDE.SYS") || same(e->name, "AIC6360.SYS")) &&
+           drv_loaded("PCMCIA.SYS");
+}
+
 /* 2. ISA probeweise von Laufwerk drv -> 1, wenn etwas gefunden wurde */
 static int isa_probe(unsigned drv)
 {
@@ -1346,6 +1369,8 @@ static int isa_probe(unsigned drv)
             got = 1;
             if (e->cls == C_NETZ)
                 pick_net();
+            if (same(e->name, "PCMCIA.SYS"))
+                pc_cards(drv);
         }
         log_write(0);
     }
@@ -1362,7 +1387,8 @@ static void isa_disks(unsigned drv)
     for (i = 0; i < nhw && DosDiskInfo(0, &di); i++)
         if (hw[i].cls == C_PLATTE && hw[i].erk == E_ISA) {
             hw[i].fl |= H_TRIED;
-            try_load(drv, hw[i].name);
+            if (try_load(drv, hw[i].name) && same(hw[i].name, "PCMCIA.SYS"))
+                pc_cards(drv);
         }
 }
 
@@ -1411,7 +1437,7 @@ static int drv_on(const struct hwe *e)  /* Zustand in der CONFIG.SYS:  */
     case C_NETZ:
         return e == net_pick ? 2 : 0;
     }
-    if (ld)
+    if (ld || for_socket(e))
         return 2;
     if (e->cls == C_USB && found_usb && !(e->fl & H_HIT) && e->erk != E_PCI)
         return e->erk == E_USB ? 2 : 1; /* USBSER.SYS nur als REM        */
@@ -1427,6 +1453,7 @@ static void hw_names(void)              /* Anzeige der gefundenen       */
     for (i = 0; i < nhw; i++)
         if ((is_dev(&hw[i]) || hw[i].cls == C_PROTO) && drv_on(&hw[i]) &&
             (hw[i].cls != C_USB || drv_on(&hw[i]) == 2) &&
+            (!for_socket(&hw[i]) || drv_loaded(hw[i].name)) &&
             (hw[i].cls != C_MAUS || drv_loaded(hw[i].name))) {
             if (hw_list[0])
                 scat(hw_list, ", ", sizeof(hw_list));

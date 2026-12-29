@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 /*
  * AT-DOS 6.6 - 3C509.SYS: 3Com EtherLink III ISA (3C509, 3C509B)
+ * und PC Card (3C589, seit 6.9)
  *
  * Hier steht nur die Suche. Die Karte selbst kennt chip/el3.h, den Betrieb
  * und die Anmeldung macht nethullp.h (docs/TREIBERKERN.md). Nur
@@ -24,7 +25,11 @@
  * zeigen (eine 3C509B im PnP-Betrieb hat pnp.c evtl. schon eingeschaltet).
  * Den IRQ nennt das Ressourcenregister (auch nach PnP); der Treiber prueft
  * ihn mit einem angeforderten Interrupt (IRR der PICs), /I:n stellt ihn um.
- * Schalter: /P:300 /I:10 /NOIRQ /PROMISC.
+ * PC Card: PCMCIA.SYS hat die Karte vorher an 300h, 320h, 340h oder 360h
+ * eingeblendet und ihr einen IRQ gegeben. Dort sucht der Treiber zuerst
+ * (liest nur), den IRQ zeigt derselbe angeforderte Interrupt. /BNC waehlt
+ * den Koax-Anschluss, sonst 10BASE-T.
+ * Schalter: /P:300 /I:10 /BNC /NOIRQ /PROMISC.
  * Nachschlagewerke: 3Com EtherLink III Technical Reference, Linux
  * 3c509.c und 86Box net_3c509b.c nur gelesen.
  */
@@ -39,6 +44,8 @@
 #define HULL_RINGOFF()  el3_ringoff(&card)
 #define HULL_HOOK(w)    pick_irq(w)
 #define HULL_OFF()      el3_off(&card)
+#define HULL_WAKES      card.pc         /* ISA: Karte braucht die Suche */
+#define HULL_WAKE()     el3_pcon(&card)
 #define HULL_BANNER(p)  scat(scat(p, ", "), xn[card.xcvr & 3])
 #define HW_ITEXT
 static const char *const xn[4] = { "10BASE-T", "AUI", "?", "BNC" };
@@ -61,6 +68,8 @@ static int ports_free(unsigned b)       /* 16 Ports, alle FFh?             */
 static unsigned pick_irq(unsigned want)
 {
     unsigned n;
+    if (card.pc)                        /* legt der Sockel fest           */
+        return hull_take(want ? want : find_irq());
     if (want)
         el3_irqsel(&card, (uint8_t)want);
     n = find_irq();
@@ -69,8 +78,24 @@ static unsigned pick_irq(unsigned want)
 
 static int card_find(struct drv_req __far *r)
 {
-    const char __far *a;
+    static const unsigned pcp[] = { 0x300, 0x320, 0x340, 0x360 };
+    const char __far *a = opt(r->args, "/P:");
     unsigned id;
+
+    for (id = 0; id < sizeof(pcp) / sizeof(pcp[0]); id++) {
+        card.io = pcp[id];
+        if ((a && (hexval(a) & 0x3F0) != card.io) || inw(card.io + EL3_W0MFG) != EL3_ID ||
+            (inw(card.io + EL3_W0PROD) & 0xF0FF) != 0x9058 || claim(RES_IO, card.io, 0x10))
+            continue;
+        if (el3_pcfind(&card)) {
+            if (has_opt(r->args, "/BNC"))
+                card.xcvr = 3;
+            el3_pcon(&card);
+            kind = "3C589";
+            return 0;
+        }
+        card.pc = 0;
+    }
 
     /* ID-Port: ein freier 1x0h-Port, an dem niemand antwortet */
     for (id = 0x110; id < 0x200; id += 0x10) {
@@ -84,7 +109,6 @@ static int card_find(struct drv_req __far *r)
         MSG("keine 3Com EtherLink III (3C509) gefunden\n");
         return -1;
     }
-    a = opt(r->args, "/P:");
     card.io = a ? hexval(a) & 0x3F0 : card.eio;
     if (card.io < 0x200 || card.io > 0x3E0) {
         MSG("Karte im EISA-Betrieb (3C5X9CFG) - nicht unterst\x81tzt\n");

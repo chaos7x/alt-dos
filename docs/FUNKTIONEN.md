@@ -738,7 +738,9 @@ Weiterarbeit der 286-Linie (freigegeben: `5.0` bis `5.8`, neueste: `v5.8`).
   PD6729 am PCI und Vadem VG-469): `BASEDEV=PCMCIA.SYS` vor
   `IDE.SYS`/`NE2000.SYS` richtet an Intel-82365SL-kompatiblen Sockeln
   ATA-Karten als IDE-Kanal (170h bzw. 1F0h) und NE2000-kompatible
-  Netzkarten an 300h ein; nie automatisch geladen. `NE2000.SYS /P:300`
+  Netzkarten an 300h ein, seit 6.9 auch 3Com 3C589 (`3C509.SYS`) und die
+  SCSI-Karte Adaptec APA-1460 (`AIC6360.SYS`); SETUP und `SETUP /HW`
+  tragen ihn seit 6.9 selbst ein. `NE2000.SYS /P:300`
   nimmt dafür auch Karten ohne PROM-Kennung „WW“. Einzelheiten und
   Grenzen in `docs/TREIBER.md` „PCMCIA“
 - Unicode-Dateinamen verlustfrei (Stufe 1): Namen mit Zeichen außerhalb
@@ -848,8 +850,8 @@ Weiterarbeit der 286-Linie (freigegeben: `5.0` bis `5.8`, neueste: `v5.8`).
   (ISA, 8 und 16 Bit, Puffer im oberen Speicher, `/M:D000` legt ihn
   fest, wo die Karte ihn nicht selbst meldet) und `3C503.SYS` für die
   3Com EtherLink II (ISA, IRQ 2/3/4/5 per Software, `/AUI`) und
-  `3C509.SYS` für die 3Com EtherLink III (3C509/3C509B, ISA, sucht über
-  die ID-Sequenz der Karte, auch neben ISA-PnP) – alle drei
+  `3C509.SYS` für die 3Com EtherLink III (3C509/3C509B, ISA,
+  seit 6.9 auch PC Card 3C589, sucht über die ID-Sequenz der Karte, auch neben ISA-PnP) – alle drei
   286-tauglich – und `PCNETISA.SYS` für AMD PCnet-ISA/ISA+/ISA II
   (Am79C960/961/961A, Busmaster über einen DMA-Kanal, `/P:` `/I:` `/D:`)
   sowie PCnet-32 (VLB) und `E100.SYS` für Intel PRO/100 (8255x: 82557/
