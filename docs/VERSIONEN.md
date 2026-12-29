@@ -15,6 +15,10 @@ Testserver (SFTP-Namen, Weiterleitung). Dieser Teil nicht auf dem 286 in 86Box.
 Am selben Tag („Ja, alle aufnehmen“) kamen die Dateien und Sperren unter Win16
 und `FAPI_SEEK` dazu (Merkliste 327, 328). Geprüft: QEMU R_FIL 0 ungeklärt,
 R_KRNL, R_USER, R_CTL, R_DLG, R_SHR, R_IPC, R_MF wie vorher; 86Box, 286 mit 16 MB: R_FIL in Ordnung.
+Nachtrag vom selben Tag: Die Härtung von SMBCLI (22e220c8) brach jede
+Verbindung ab, wenn der Server Verschlüsselung verlangt; behoben, geprüft in
+QEMU gegen Samba (AES-128-GCM, AES-128-CCM, AES-256-GCM: `ls`, `get`, `put`,
+Dateien gleich; ohne Verschlüsselung weiter in Ordnung).
 
 AT-DOS 5.8 freigegeben (Entscheidung des Nutzers, 28.12.2026: „Beide
 freigeben“, zusammen mit der 6.8.1): Zweig `5.8`, Quellen wie `test-5.8`
