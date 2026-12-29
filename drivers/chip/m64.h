@@ -74,6 +74,12 @@
 #define M64_M_COPY          0x00070003UL
 #define M64_M_XOR           0x00050003UL
 #define M64_M_BOTH          0x00070007UL
+/* Verknuepfung r: Bit (Farbe << 1 | Bild) -> Zahl der Karte */
+static const uint8_t m64_mixes[16] = {
+    1, 15, 14, 4, 13, 0, 5, 8, 12, 6, 3, 9, 7, 10, 11, 2
+};
+#define M64_MIX(r)          ((uint32_t)m64_mixes[r] << 16 | 3)
+#define M64_MIX2(r)         ((uint32_t)m64_mixes[r] << 16 | m64_mixes[r])
 /* DST_CNTL */
 #define M64_D_XP            1
 #define M64_D_YP            2

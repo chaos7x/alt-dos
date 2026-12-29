@@ -303,6 +303,10 @@ static void cl_bg(struct cl *k, uint16_t c)
     }
 }
 
+/* Verknuepfung r: Bit (Farbe << 1 | Bild) -> GR32h */
+static const uint8_t cl_rops[16] = {
+    0x00, 0x90, 0x50, 0xD0, 0x09, 0x0B, 0x59, 0xDA, 0x05, 0x95, 0x06, 0xD6, 0x0D, 0xAD, 0x6D, 0x0E
+};
 /* mode: 01h rueckwaerts, 04h Daten vom Prozessor, 08h Loecher lassen, 10h 16
    Bit je Punkt, 40h Muster 8 x 8, 80h aus Bits Farben machen */
 static void cl_blt(uint32_t src, uint32_t dst, uint16_t w, uint16_t h,

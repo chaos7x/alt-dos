@@ -39,6 +39,7 @@ static struct g2d g;                    /* Karte und 2D-Einheit           */
 static unsigned char ready;             /* DDI_SETUP angenommen           */
 static unsigned char ring3;             /* das Modul zeichnet (DDI_MAP)   */
 static char line[100];
+static char dname[32] = "ATI";       /* DRV_INFO: Name der Karte */
 static unsigned char iob[sizeof(struct ddi_cursor)];   /* Programm (Kopie) */
 
 static unsigned char c_and[128], c_xor[128];
@@ -223,7 +224,7 @@ static void ioctl(struct drv_ioc __far *q)
     switch (q->fn) {
     case DDI_INFO:                      /* Zeiger: vor SETUP "vielleicht" */
         ddi_info_put(q, dev, rev, DDIC_FILL | DDIC_COPY | DDIC_ROWS | DDIC_SYNC |
-                     DDIC_LIST | DDIC_LINE | DDIC_MAP |
+                     DDIC_LIST | DDIC_LINE | DDIC_ROP | DDIC_MAP |
                      (!ready || c_ok ? DDIC_CURSOR : 0),
                      DDIB_8 | DDIB_15 | DDIB_16 | DDIB_32, 0x1002, "MACH64.SYS");
         return;
@@ -326,7 +327,7 @@ static void init(void)
     struct drv_req __far *r = REQ;
     unsigned loc = 0xFFFF, i;
     unsigned long v;
-    char *p;
+    char *p, a, b;
 
     r->units = 0;
     r->status = DRV_ERR_NODEV;
@@ -357,10 +358,16 @@ static void init(void)
         return;
     }
     m64_id(&g.k.m, dev, (uint8_t)rev);
-    p = scat(line, "  ATI Mach64 ");
-    *p++ = (char)(dev >> 8);
-    *p++ = (char)dev;
+    a = (char)(dev >> 8);
+    b = (char)dev;
+    p = scat(scat(dname, "ATI "), a == 'C' || a == 'V' || b == 'X' ? "Mach64 " :
+             a == 'L' ? "Rage LT " : b == 'T' ? "3D Rage " : b == 'U' ? "Rage II+ " :
+             b >= 'V' ? "Rage IIC " : b == 'B' || b == 'D' || b == 'I' || b == 'P' ||
+             b == 'Q' ? "Rage Pro " : "Rage XL ");
+    *p++ = a;
+    *p++ = b;
     *p = 0;
+    p = scat(scat(line, "  "), dname);
     p = scat(p, " (PCI ");
     p = hex(p, loc >> 8, 2);
     p = scat(p, ":");
@@ -380,7 +387,7 @@ void strategy(void)
     switch (r->cmd) {
     case DRV_INFO:                      /* DDI, docs/DDI.md               */
         drv_info_put(r, DRVC_DISPLAY, DRVB_PCI, DRVF_IOCTL | DRVF_SUSPEND | DRVF_DEINIT,
-                     "ATI Mach64, Rage", 0, 0, 0xFF, g_loc);
+                     dname, 0, 0, 0xFF, g_loc);
         break;
     case DRV_INIT:
         devhlp_ptr = MK_FP(r->devhlp_sel, r->devhlp_off);

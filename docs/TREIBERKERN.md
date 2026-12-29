@@ -60,6 +60,12 @@ Kerne (`struct hw_line`), dazu je Karte `mga_bres`, `s3v_bres`, `m64_bres`,
 `w32_bres`; 0 = die Karte kann diese Linie nicht punktgenau, der Aufrufer
 zeichnet sie anders (`docs/DDI.md` „Schräge Linien“).
 
+Verknüpfungen (29.12.2026): jeder Kern kennt die 16 Verknüpfungen aus Quelle
+und Bild (`MG_MIX`, `SC_ROPS`/`SC_ROPP`, `W32_ROPS`/`W32_ROPP`, `M64_MIX`,
+`cl_rops`), Nummer = unteres Halbbyte der Rasteroperation von Windows
+(`docs/DDI.md` „Verknüpfungen auf der Karte“). Nur Zusätze: wer sie nicht
+setzt, bekommt wie bisher Kopieren.
+
 Prüfung der Netzkarten: DHCP, PING, 3 MB laden, dann 3 MB senden und
 zugleich 2 MB laden, MD5 aller Dateien gleich; bei RTL8139 und NE2000
 auch DEVLOAD /U und wieder laden. Prüfung der Controller: Start von der

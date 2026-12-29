@@ -59,6 +59,7 @@ static struct m2d g;                    /* Karte und 2D-Einheit           */
 static unsigned char ready;             /* DDI_SETUP angenommen           */
 static unsigned char ring3;             /* das Modul zeichnet (DDI_MAP)   */
 static char line[100];
+static char dname[32] = "Matrox";       /* DRV_INFO: Name der Karte       */
 static unsigned char iob[sizeof(struct ddi_cursor)];   /* Programm (Kopie) */
 
 /* Zeiger in Hardware: TVP3026 (Millennium, Millennium II) hat 1 KB
@@ -216,7 +217,7 @@ static void ioctl(struct drv_ioc __far *q)
     switch (q->fn) {
     case DDI_INFO:                      /* Zeiger: vor SETUP "vielleicht" */
         ddi_info_put(q, dev, rev, DDIC_FILL | DDIC_COPY | DDIC_ROWS | DDIC_XMODE |
-                     DDIC_SYNC | DDIC_LIST | DDIC_LINE | DDIC_MAP |
+                     DDIC_SYNC | DDIC_LIST | DDIC_LINE | DDIC_ROP | DDIC_MAP |
                      (!ready || c_ok ? DDIC_CURSOR : 0),
                      DDIB_8 | DDIB_15 | DDIB_16 | DDIB_32, 0x102B, "MGA.SYS");
         return;
@@ -699,8 +700,8 @@ static void init(void)
         dputs("  MGA.SYS: Register antworten nicht\n");   /* schreiben     */
         return;
     }
-    p = scat(line, "  Matrox ");
-    p = scat(p, dev == 0x051A && rev >= 3 ? "Mystique 220" : names[i]);
+    scat(scat(dname, "Matrox "), dev == 0x051A && rev >= 3 ? "Mystique 220" : names[i]);
+    p = scat(scat(line, "  "), dname);
     p = scat(p, " (PCI ");
     p = hex(p, loc >> 8, 2);
     p = scat(p, ":");
@@ -729,7 +730,7 @@ void strategy(void)
     switch (r->cmd) {
     case DRV_INFO:                      /* DDI, docs/DDI.md               */
         drv_info_put(r, DRVC_DISPLAY, DRVB_PCI, DRVF_IOCTL | DRVF_SUSPEND | DRVF_DEINIT,
-                     "Matrox Millennium/Mystique", 0, 0, 0xFF, g_loc);
+                     dname, 0, 0, 0xFF, g_loc);
         break;
     case DRV_INIT:
         devhlp_ptr = MK_FP(r->devhlp_sel, r->devhlp_off);

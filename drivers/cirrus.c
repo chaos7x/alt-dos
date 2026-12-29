@@ -64,6 +64,7 @@ static unsigned char ring3;             /* das Modul zeichnet (DDI_MAP)   */
 static unsigned long vtop;              /* Ende des Bildspeichers (Byte)  */
 static unsigned char ready;
 static char line[100];
+static char dname[32] = "Cirrus Logic"; /* DRV_INFO: Name der Karte */
 static unsigned char iob[sizeof(struct mga_cursor)];
 
 static unsigned char c_and[128], c_xor[128];
@@ -392,7 +393,7 @@ static void ioctl(struct drv_ioc __far *q)
     switch (q->fn) {
     case DDI_INFO:                      /* 32 Bit erst ab GD5434         */
         ddi_info_put(q, 0x5400, id, DDIC_FILL | DDIC_COPY | DDIC_ROWS | DDIC_CURSOR |
-                     DDIC_LIST | DDIC_LINE | (mm ? DDIC_MAP : 0),
+                     DDIC_LIST | DDIC_LINE | DDIC_ROP | (mm ? DDIC_MAP : 0),
                      DDIB_8 | DDIB_15 | DDIB_16 | (id >= ID_5434 ? DDIB_32 : 0),
                      0, "CIRRUS.SYS");
         return;
@@ -518,8 +519,8 @@ static void init(void)
          id == 0x9C ? "GD5429" : id == 0xA0 ? "GD5430/40" :
          id == 0xA4 || id == ID_5434 ? "GD5434" : id == ID_5436 ? "GD5436" :
          id == 0xB8 ? "GD5446" : id == 0xBC ? "GD5480" : "GD54xx";
-    p = scat(line, "  Cirrus Logic ");
-    p = scat(p, nm);
+    scat(scat(dname, "Cirrus Logic "), nm);
+    p = scat(scat(line, "  "), dname);
     p = scat(p, " (ID ");
     p = hex(p, id, 2);
     p = scat(p, "), BitBLT f\x81r die Oberfl\x84" "che\n");
@@ -537,7 +538,7 @@ void strategy(void)
     switch (r->cmd) {
     case DRV_INFO:                      /* DDI, docs/DDI.md               */
         drv_info_put(r, DRVC_DISPLAY, DRVB_OTHER, DRVF_IOCTL | DRVF_SUSPEND | DRVF_DEINIT,
-                     "Cirrus Logic GD54xx", 0x3C0, 0, 0xFF, 0xFFFF);
+                     dname, 0x3C0, 0, 0xFF, 0xFFFF);
         break;
     case DRV_INIT:
         devhlp_ptr = MK_FP(r->devhlp_sel, r->devhlp_off);

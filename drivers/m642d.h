@@ -45,22 +45,22 @@ static void g2_begin(struct g2d *d)
 }
 
 static void g2_rect(struct g2d *d, uint16_t x, uint16_t y, uint16_t w, uint16_t h,
-                    uint32_t c, uint8_t xor)
+                    uint32_t c, uint8_t rop)
 {
 #ifdef M64_TEST
     c = ~c;                             /* Pruefbau: Flaechen der Einheit sichtbar */
 #endif
     d->k.rb = 1;
     g2_room(d, 6);
-    m64_op(&d->k.m, M64_S_FILL, xor ? M64_M_XOR : M64_M_COPY, 0);
+    m64_op(&d->k.m, M64_S_FILL, M64_MIX(rop), 0);
     m64_rect(&d->k.m, x, y, w, h, c);
 }
 
-static int g2_line(struct g2d *d, const struct hw_line HWPTR l, uint32_t c, uint8_t xor)
+static int g2_line(struct g2d *d, const struct hw_line HWPTR l, uint32_t c, uint8_t rop)
 {
     d->k.rb = 1;
     g2_room(d, 11);
-    m64_op(&d->k.m, M64_S_FILL, xor ? M64_M_XOR : M64_M_COPY, 0);
+    m64_op(&d->k.m, M64_S_FILL, M64_MIX(rop), 0);
     m64_bres(&d->k.m, l, c);
     return 1;
 }
@@ -75,12 +75,12 @@ static void m2_blt(struct g2d *d, uint16_t sx, uint16_t sy, uint16_t dx, uint16_
         d->bad = 1;
 }
 static void g2_blit(struct g2d *d, uint16_t sx, uint16_t sy, uint16_t dx, uint16_t dy,
-                    uint16_t w, uint16_t h)
+                    uint16_t w, uint16_t h, uint8_t rop)
 {
     uint8_t up = sy < dy;               /* nach unten: von unten          */
     uint8_t back = sy == dy && sx < dx; /* nach rechts in der Zeile       */
     g2_room(d, 4);
-    m64_op(&d->k.m, M64_S_BLIT, M64_M_COPY, 0);
+    m64_op(&d->k.m, M64_S_BLIT, M64_MIX(rop), 0);
     m64_dir(&d->k.m, (back ? 0 : M64_D_XP) | (up ? 0 : M64_D_YP));
     if (up) {
         sy += h - 1;
@@ -117,23 +117,23 @@ static void m2_data(struct g2d *d, const uint8_t HWPTR s, uint16_t n)
 }
 
 static void g2_mono(struct g2d *d, const struct ddi_lmono HWPTR m, const uint8_t HWPTR s,
-                    uint16_t st, uint16_t w, uint16_t h)
+                    uint16_t st, uint16_t w, uint16_t h, uint8_t rop)
 {
     (void)w;
     d->k.rb = 1;
     g2_room(d, 8);
-    m64_op(&d->k.m, M64_S_MONO, m->fl & 1 ? M64_M_COPY : M64_M_BOTH, 0);
+    m64_op(&d->k.m, M64_S_MONO, m->fl & 1 ? M64_MIX(rop) : M64_MIX2(rop), 0);
     m64_cols(&d->k.m, m->fg, m->bg);
     m64_image(&d->k.m, m->x, m->cy0, st << 3, h, m->cx0, m->cx1);
     m2_data(d, s, (uint16_t)hw_mul16(st >> 2, h));
 }
 
 static void g2_image(struct g2d *d, const struct ddi_lcolor HWPTR m, const uint8_t HWPTR s,
-                     uint16_t st)
+                     uint16_t st, uint8_t rop)
 {
     d->k.rb = 1;
     g2_room(d, 6);
-    m64_op(&d->k.m, M64_S_HOST, M64_M_COPY, d->k.m.pw);
+    m64_op(&d->k.m, M64_S_HOST, M64_MIX(rop), d->k.m.pw);
     m64_image(&d->k.m, m->x, m->y, st >> d->k.m.bsh, m->h, m->x, m->x + m->w);
     m2_data(d, s, (uint16_t)hw_mul16(st >> 2, m->h));
 }

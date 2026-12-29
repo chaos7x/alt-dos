@@ -2151,6 +2151,8 @@ bestätigt, Eintrag gespeichert; dasselbe mit Cirrus GD5434 ISA (VBE 1.0,
 Wunsch des Nutzers (Bild „Windows 2000 Anzeigeeinstellungen“, „Ja“ zu
 High Color): Farbliste 16 Farben / 256 Farben / High Color (16 Bit), dazu
 wie bei Windows 2000 „Bildschirm: Standardbildschirm an VESA x.y (n KB)“
+(seit 6.9 mit dem Namen der Karte aus `DRV_INFO` statt „VESA x.y“, sobald
+ein Kartentreiber geladen ist, z. B. „Matrox Millennium II AGP“)
 und „Erweitert…“ (Grafikkarte, alle VESA-Modi mit Bit, Palette/direkt,
 linear/Fenster). Ablage jetzt `BitsPerPixel` = 4/8/16 (`colors` = 16/256
 der ersten Fassung wird weiter gelesen); `ChangeDisplay` nimmt Bit je
@@ -2277,9 +2279,12 @@ Grafiktreiber“).
   Deckende 8×8-Muster seit 6.8 ebenso: eine Kachel als Bitmap, den Rest
   verdoppelt die Karte (`pat_card`, `docs/OPTIMIERUNG.md` B28). Schräge
   Linien seit 6.9 als `DDIL_LINE` (`fline` -> `acq_line`, `docs/DDI.md`
-  „Schräge Linien“).
-- **CPU**: Was die Karte nicht kann (Ellipsen, breite Stifte, seltene
-  Rasteroperationen), zeichnet weiter die CPU, im Schattenspeicher als
+  „Schräge Linien“). Ebenfalls seit 6.9 alles mit Verknüpfung (UND, ODER,
+  XOR …: Symbole, Masken, Muster, Bildschirm auf Bildschirm) und der
+  Hintergrund unter Menüs (`DDIC_ROP`, ebenda „Verknüpfungen auf der
+  Karte“).
+- **CPU**: Was die Karte nicht kann (Ellipsen, breite Stifte, drei
+  Operanden zugleich), zeichnet weiter die CPU, im Schattenspeicher als
   Arbeitsblatt. Gültig ist dort nur das Rechteck `vx0..vy1`; `cpu_on`
   richtet den Bereich her (`rd` = 1: vorher von der Karte lesen),
   `card_on` meldet, dass die Karte ihn gleich ändert. **Wer neu in den

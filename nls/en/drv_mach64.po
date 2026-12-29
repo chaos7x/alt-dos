@@ -13,5 +13,3 @@ msgstr "  MACH64.SYS: registers not found\n"
 msgid "), 2D-Einheit fuer die Oberflaeche\n"
 msgstr "), 2D engine for the GUI\n"
 
-msgid "ATI Mach64, Rage"
-msgstr "ATI Mach64, Rage"

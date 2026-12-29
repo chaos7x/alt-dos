@@ -432,6 +432,7 @@ static PIX px_conv(PIX v, BYTE from, BYTE to)
 static BYTE cwin;
 static BYTE __far s8a = 0xFF, __far s8b;
 static WORD __far s8_t;
+static short __far svrows;              /* Zeilen hinter dem Bild (Karte) */
 static short vx0, vy0, vx1, vy1;
 static BYTE iqn;                        /* gesammeltes Umkehren, iq_run  */
 static void iq_run(void);
@@ -1030,10 +1031,11 @@ static void blit8r(short y0, short y1, short x0, short x1, BYTE rd)
 static BYTE FAR *srow8(short y);
 #define ACQ_MAX  8192                   /* Byte je Bereich                */
 #define ACQ_STR  1920                   /* ... je Auftrag                 */
+static BYTE __far img_fl;               /* DDL_ROP fuer acq_img           */
 static BYTE acq_img(short x, short y, short w, short h, short sy, WORD sb)
 {
     WORD n = (WORD)w * bpx, st = (n + 3) & ~3u;
-    if (mulw(st, h) > ACQ_MAX || st > ACQ_STR)
+    if ((mulw(st, h) > ACQ_MAX && !img_fl) || st > ACQ_STR)
         return 0;
     if (cux >= 0)
         cu_hit(x, y, x + w, y + h);
@@ -1044,6 +1046,7 @@ static BYTE acq_img(short x, short y, short w, short h, short sy, WORD sb)
         if (k > h)
             k = h;
         q = acq_bits(x, y, w, k, st);
+        ((struct ddi_lcolor *)q - 1)->fl = img_fl;
         for (i = 0; i < k; i++, q += st)
             fmemcpy((BYTE FAR *)q, sy < 0 ? SR8(y + i) + (WORD)x * bpx : srow8(sy + i) + sb, n);
         if (sy >= 0)
@@ -1546,6 +1549,43 @@ static void acq_rect(short x0, short y0, short x1, short y1, PIX c, BYTE rop)
     card_on(x0, y0, x1, y1);
     acq_fill(x0, y0, x1 - x0, y1 - y0, c, rop);
 }
+/* Verknuepfungen auf der Karte (DDIC_ROP). n = Zahl wie in DDL_ROP: Bit
+   (Farbe << 1 | Bild) des Ergebnisses. Bits, die kein Punkt hat (True Color
+   oben, Bit 15 bei 555), muessen 0 bleiben wie bei der CPU: das geht, wenn
+   sie sich in der Farbe passend waehlen lassen (rop_pad) */
+#define PADM ((PIX)(TC ? 0xFF000000UL : hc && f555 ? 0x8000u : 0))
+#define ROP_CARD (acc_caps & DDIC_ROP)
+#define ROP_P(r3) ((BYTE)(((r3) & 3) | (((r3) >> 4 & 3) << 2)))  /* ohne Quelle */
+static BYTE rop_ok(BYTE n)
+{
+    return (BYTE)(!PADM || (n & 5) != 5);
+}
+static PIX rop_pad(BYTE n, PIX c)
+{
+    return n & 1 ? c | PADM : c & ~PADM;
+}
+/* Flaeche mit Farbe c und Verknuepfung n -> 0 = zeichnet die CPU */
+static BYTE rop_rect(short x0, short y0, short x1, short y1, PIX c, BYTE n)
+{
+    BYTE fl = DDL_ROP(n);
+    if (!ROP_CARD)
+        return 0;
+    if (n == 0 || n == 15) {
+        c = n ? tnp == 32 ? 0xFFFFFFUL : tnp == 16 ? 0xFFFFUL : 15 : 0;
+        fl = 0;
+    } else if (n == 5) {
+        if (tnp == 8)
+            return 0;
+        c = tnp == 32 ? 0xFFFFFFUL : 0xFFFFUL;
+        fl = 1;
+    } else if (!rop_ok(n) || (n == 3 && tnp == 8))
+        return 0;                       /* Gegenfarbe, keine Bits         */
+    else
+        c = rop_pad(n, c);
+    acq_rect(x0, y0, x1, y1, c, fl);
+    ax0 = x0; ay0 = y0; ax1 = x1; ay1 = y1;
+    return 1;
+}
 #pragma code_seg("gdi_TEXT")
 /* DDI_SYNC: Fuellen, Kopieren und DDI_ROWS kehren sofort zurueck, die CPU
    arbeitet derweil im Schattenbild weiter; gewartet wird erst, bevor sie
@@ -1622,8 +1662,19 @@ static void acc_setup(void)
     acc_b[0] = scr_w; acc_b[1] = scr_h; acc_b[2] = vpitch;
     acc_b[3] = TC ? 32 : hc ? (f555 ? 15 : 16) : 8;
     acc_b[4] = vmemkb;
-    if (acc_call(DDI_SETUP, 10))
-        return;
+    /* Bildspeicher hinter dem Bild fuer gdi_save: der Treiber bekommt ein
+       hoeheres Bild genannt; 16 KB am Ende bleiben ihm (Zeiger, Muster) */
+    svrows = (short)((((DWORD)(vmemkb > 4096 ? 4096 : vmemkb) << 10) - 16384) / vpitch > 2047 ? 2047 :
+                     (((DWORD)(vmemkb > 4096 ? 4096 : vmemkb) << 10) - 16384) / vpitch) - scr_h;
+    if (svrows < 32 || vmemkb < 64)
+        svrows = 0;
+    acc_b[1] += svrows;
+    if (acc_call(DDI_SETUP, 10)) {
+        svrows = 0;
+        acc_b[1] = scr_h;
+        if (acc_call(DDI_SETUP, 10))
+            return;
+    }
     /* nach SETUP: Faehigkeiten fuer diesen Modus; Treiber vor der DDI
        liefern nur 4 Byte - die koennen Fuellen und Kopieren */
     if (acc_cb(DDI_INFO, sizeof(struct ddi_info), inf))
@@ -1712,10 +1763,16 @@ static int acc_move(short x0, short y0, short x1, short y1, short dx, short dy)
         if (iqn)
             iq_run();
         card_on(x0 + dx, y0 + dy, x1 + dx, y1 + dy);
-        acc_b[0] = x0; acc_b[1] = y0; acc_b[2] = x0 + dx; acc_b[3] = y0 + dy;
-        acc_b[4] = x1 - x0; acc_b[5] = y1 - y0;
-        if (acc_call(DDI_COPY, 12))
-            b8_all = 1;
+        if (acc_caps & DDIC_ROP)        /* der Reihe nach mit der Liste   */
+            acq_copy(x0, y0, x0 + dx, y0 + dy, x1 - x0, y1 - y0, 0);
+        else {
+            if (acq_n)                  /* dr_blit usw. zuerst: sonst     */
+                acq_send();             /* kaeme Aelteres nach der Kopie  */
+            acc_b[0] = x0; acc_b[1] = y0; acc_b[2] = x0 + dx; acc_b[3] = y0 + dy;
+            acc_b[4] = x1 - x0; acc_b[5] = y1 - y0;
+            if (acc_call(DDI_COPY, 12))
+                b8_all = 1;
+        }
         acc_run = 1;
         if (gdi_sbon)
             sb_out(x0 + dx, y0 + dy, x1 + dx, y1 + dy);
@@ -1802,6 +1859,44 @@ void gdi_unsave(WORD sel)
         seg_del(sel);
 }
 #pragma code_seg("acq_TEXT")
+/* Dasselbe mit der 2D-Einheit (6.9): Kopie in die svrows Zeilen hinter dem
+   Bild und zurueck, ohne dass ein Punkt ueber den Bus geht. Breite Fenster
+   liegen dort so breit wie auf dem Bildschirm, hohe in Spalten nebeneinander */
+static int sv_card(short x0, short y0, short x1, short y1, int back)
+{
+    short w = x1 - x0, h, k, x = 0;
+    if (back && gd.gen != sv_gen)
+        return 0;
+    if ((DWORD)((y1 - y0 + svrows - 1) / svrows) * w > SCR_W)
+        return 0;
+    if (dx0 < dx1)
+        dr_blit();
+    if (iqn)
+        iq_run();
+    if (back)
+        card_on(x0, y0, x1, y1);
+    else {
+        sv_gen = gd.gen;
+        if (cux >= 0)
+            cu_hit(x0, y0, x1, y1);
+    }
+    for (h = y0; h < y1; h += k, x += w) {
+        k = y1 - h < svrows ? y1 - h : svrows;
+        if (back)
+            acq_copy(x, SCR_H, x0, h, w, k, 0);
+        else
+            acq_copy(x0, h, x, SCR_H, w, k, 0);
+    }
+    acc_run = 1;
+    if (back) {
+        short ot = tscr;
+        tscr = 1;
+        ax0 = x0; ay0 = y0; ax1 = x1; ay1 = y1;
+        gdi_dirty(x0, y0, x1, y1);
+        tscr = ot;
+    }
+    return 1;
+}
 WORD gdi_save(const RECT FAR *r, int back, WORD sel)
 {
     short x0 = r->left < 0 ? 0 : r->left, x1 = r->right > SCR_W ? SCR_W : r->right;
@@ -1816,6 +1911,11 @@ WORD gdi_save(const RECT FAR *r, int back, WORD sel)
         if (back)
             return 0;
     }
+    if (b8 && (back ? sel == SV_VRAM : acq_on && svrows && ROP_CARD))
+        if (sv_card(x0, y0, x1, y1, back))
+            return SV_VRAM;
+        else if (back)
+            return 0;
     if (b8) {
         x0 &= ~1; x1 = (x1 + 1) & ~1;
         bw = (x1 - x0) * bpx; np = 1;
@@ -4295,6 +4395,88 @@ static int pat_card(const RECT FAR *r, short ox, short oy)
     gdi_dirty(l, t, r->right, r->bottom);
     return 1;
 }
+/* Muster (pbc, pbm) in r mit Verknuepfung n: hoechstens zwei Farben gehen als
+   Bits hinaus, deckende bunte als Farbbild. Loecher laesst die Karte aus.
+   -> 0 = zeichnet die CPU */
+static BYTE __far prb[2][8];
+static int pat_rop(const RECT FAR *r, short ox, short oy, BYTE n)
+{
+    short l = r->left, t = r->top, w = r->right - l, h = r->bottom - t, i, j, y, k, s;
+    PIX c[2];
+    BYTE nc = 0, tr = 0, fl = n == 12 ? 0 : DDL_ROP(n), m, z;
+    BYTE *b;
+    WORD st;
+    if (!ROP_CARD || !n || !rop_ok(n))
+        return 0;
+    for (j = 0; j < 8; j++) {
+        prb[0][j] = prb[1][j] = 0;
+        for (i = 0; i < 8; i++) {
+            PIX v;
+            m = (BYTE)(0x80 >> ((l + i - ox) & 7));
+            if (!(pbm[j] & m)) {
+                tr = 1;
+                continue;
+            }
+            v = pbc[(j << 3) + ((l + i - ox) & 7)];
+            for (z = 0; z < nc && c[z] != v; z++)
+                ;
+            if (z == nc) {
+                if (nc == 2) {
+                    nc = 3;
+                    continue;
+                }
+                if (nc < 2)
+                    c[nc++] = v;
+            }
+            if (z < 2)
+                prb[z][j] |= (BYTE)(0x80 >> i);
+        }
+    }
+    if (nc == 3 && tr)
+        return 0;
+    if (!nc)
+        return 1;                       /* lauter Loecher                 */
+    if (n == 12 && nc < 3 ? !tr && mulw(w, h) >= 8192 : nc == 3 && mulw(w, h) >= 1024 && n == 12)
+        return 0;                       /* pat_card                       */
+    card_on(l, t, r->right, r->bottom);
+    if (nc == 3) {
+        for (y = 0; y < h; y += k)
+            for (s = 0; s < w; s += i) {
+                short px, py;
+                i = w - s < 64 ? w - s : 64;
+                k = h - y < 7 ? h - y : 7;
+                st = ((WORD)i * bpx + 3) & ~3u;
+                b = acq_bits(l + s, t + y, i, k, st);
+                ((struct ddi_lcolor *)b - 1)->fl = fl;
+                for (py = 0; py < k; py++, b += st) {
+                    const PIX FAR *p = pbc + (((t + y + py - oy) & 7) << 3);
+                    for (px = 0; px < i; px++) {
+                        PIX v = p[(l + s + px - ox) & 7];
+                        if (bpx == 1)
+                            b[px] = (BYTE)v;
+                        else if (bpx == 2)
+                            ((WORD *)b)[px] = (WORD)rop_pad(n, v);
+                        else
+                            ((DWORD *)b)[px] = rop_pad(n, v);
+                    }
+                }
+            }
+    } else {
+        st = ((WORD)(w + 31) >> 5) << 2;
+        s = 1920 / st < 128 ? 1920 / st : 128;
+        for (z = 0; z < (tr ? nc : 1); z++)
+            for (y = 0; y < h; y += k) {
+                k = h - y < s ? h - y : s;
+                b = acq_mono(l, t + y, w, k, rop_pad(n, c[z]), nc == 2 && !tr ? rop_pad(n, c[1]) : 0,
+                             (BYTE)(fl | tr));
+                for (i = 0; i < k; i++, b += st)
+                    fmemset((BYTE FAR *)b, prb[z][(t + y + i - oy) & 7], st);
+            }
+    }
+    ax0 = l; ay0 = t; ax1 = r->right; ay1 = r->bottom;
+    gdi_dirty(l, t, r->right, r->bottom);
+    return 1;
+}
 #pragma code_seg("gdi_TEXT")
 static void pat_core(struct dcs FAR *d, short x0, short y0, short x1, short y1,
                      BYTE r3, short ox, short oy)
@@ -4324,7 +4506,7 @@ static void pat_core(struct dcs FAR *d, short x0, short y0, short x1, short y1,
                 for (y = 0; y < 8; y++)
                     if (pbm[y] != 0xFF)
                         rd = 1;
-                if (!rd && pat_card(&r, ox, oy))
+                if (pat_rop(&r, ox, oy, ROP_P(r3)) || (!rd && pat_card(&r, ox, oy)))
                     continue;
                 cpu_on(r.left, r.top, r.right, r.bottom, rd);
             }
@@ -4437,8 +4619,14 @@ static void cfill(struct dcs FAR *d, short x0, short y0, short x1, short y1, PIX
             if (r.top < 0) r.top = 0;
             if (r.right > tw) r.right = tw;
             if (r.bottom > th) r.bottom = th;
-            if (ACQ)
+            if (ACQ) {
+                if (tnp >= 16 && !(tnp == 16 && f555) &&
+                    rop_rect(r.left, r.top, r.right, r.bottom, P, (BYTE)(r2 - 1))) {
+                    gdi_dirty(r.left, r.top, r.right, r.bottom);
+                    continue;
+                }
                 cpu_on(r.left, r.top, r.right, r.bottom, 1);
+            }
             for (y = r.top; y < r.bottom; y++)
                 for (x = r.left; x < r.right; x++) {
                     v = getpx(x, y);
@@ -4610,8 +4798,15 @@ static int fline(struct dcs FAR *d, short ax, short ay, short x1, short y1, PIX 
     card = ACQ;
     dir = (BYTE)(tscr && gdir);
     if (card) {                         /* ohne DDIC_LINE Punkte einzeln  */
-        if (!(acc_caps & DDIC_LINE) || rop > 2 || (rop == 2 && tnp < 16))
+        if (!(acc_caps & DDIC_LINE) || (rop == 2 && tnp < 16))
             return 0;
+        if (rop > 2) {                  /* seltene ROP2                   */
+            BYTE n = (BYTE)((rop & 0x1F) - 1);
+            if (!ROP_CARD || tnp < 16 || (tnp == 16 && f555) || !n || n == 15 || !rop_ok(n))
+                return 0;
+            c = rop_pad(n, c);
+            rop = DDL_ROP(n);
+        }
         if (rop == 2) {                 /* umkehren: XOR mit Weiss        */
             rop = 1;
             c = tnp == 16 ? 0xFFFFUL : 0xFFFFFFUL;
@@ -8759,6 +8954,49 @@ static int hi_row(BYTE r3, BYTE FAR *d, const BYTE FAR *s, short sx, short sy, s
     else rop_or((WORD FAR *)d, (const WORD FAR *)s, n);
     return 1;
 }
+/* BitBlt mit Verknuepfung n in das sichtbare Rechteck c auf der Karte: Quelle
+   ist der Bildschirm, ein Bild derselben Farbtiefe oder ein einfarbiges
+   -> 0 = zeichnet die CPU */
+static int blt_rop(const RECT FAR *c, short sx, short sy, BYTE n, PIX dtx, PIX dbk)
+{
+    short l = c->left, t = c->top, w = c->right - l, h = c->bottom - t, k, i, s;
+    BYTE fl = n == 12 ? 0 : DDL_ROP(n);
+    WORD st;
+    BYTE *b;
+    if (!ROP_CARD || !n || (tnp == 8 && (n == 3 || n == 5 || n == 15)) ||
+        (fsnp == 1 ? !rop_ok(n) : PADM && (n & 1)))
+        return 0;
+    if (fsscr) {
+        if (dx0 < dx1)
+            dr_blit();
+        if (iqn)
+            iq_run();
+        if (cux >= 0)
+            cu_hit(sx, sy, sx + w, sy + h);
+        card_on(l, t, c->right, c->bottom);
+        acq_copy(sx, sy, l, t, w, h, fl);
+    } else if (fsnp == 1) {
+        card_on(l, t, c->right, c->bottom);
+        st = ((WORD)(w + 31) >> 5) << 2;
+        s = 1920 / st < 128 ? 1920 / st : 128;
+        for (; h; h -= k, t += k) {
+            k = h < s ? h : s;
+            b = acq_mono(l, t, w, k, rop_pad(n, dbk), rop_pad(n, dtx), fl);
+            for (i = 0; i < k; i++, b += st, sy++)
+                src_align(srow8(sy), (short)fsp, sx, (BYTE FAR *)b, (w + 7) >> 3);
+        }
+    } else {
+        card_on(l, t, c->right, c->bottom);
+        img_fl = fl;
+        for (s = 0; s < w; s += k) {
+            k = w - s < ACQ_STR / bpx ? w - s : ACQ_STR / bpx;
+            acq_img(l + s, t, k, h, sy, (WORD)(sx + s) * bpx);
+        }
+        img_fl = 0;
+    }
+    ax0 = l; ay0 = c->top; ax1 = c->right; ay1 = c->bottom;
+    return 1;
+}
 #pragma code_seg("GDI2_TEXT")
 static void fast_row(BYTE r3, short useS, short yy, short x0, short x1, short sx, short sy,
                      PIX P, PIX dtx, PIX dbk)
@@ -9165,6 +9403,102 @@ static PIX sm_conv(short rx, short ry, BYTE smono, BYTE dmono, PIX sbk,
     return v;
 }
 
+#pragma code_seg("acq_TEXT")
+/* ---- Strecken zeilenweise (6.9): Quellversatz je Zielpunkt einmal in
+   rbs, dann je Zeile rbs/Quelle -> rbd (dasselbe Segment) und am Stueck
+   zur Karte bzw. in die Bitmap; gleiche Zeilen kopiert die Karte selbst.
+   Vorher rechnete blt_i jeden Punkt einzeln (sm_grp mit zwei langen
+   Divisionen, sm_conv, getpx) */
+static void st_row8(BYTE FAR *s, WORD map, WORD d, short n);
+#pragma aux st_row8 = "push ds" "push bp" "mov ds,rbx_sel" "mov bp,ax" \
+    "l1: mov bx,[di]" "add di,2" "mov al,es:[bx+si]" "mov ds:[bp],al" "inc bp" "loop l1" \
+    "pop bp" "pop ds" parm [es si] [di] [ax] [cx] modify exact [ax bx cx di];
+static void st_row16(BYTE FAR *s, WORD map, WORD d, short n);
+#pragma aux st_row16 = "push ds" "push bp" "mov ds,rbx_sel" "mov bp,ax" \
+    "l1: mov bx,[di]" "add di,2" "mov ax,es:[bx+si]" "mov ds:[bp],ax" "add bp,2" "loop l1" \
+    "pop bp" "pop ds" parm [es si] [di] [ax] [cx] modify exact [ax bx cx di];
+static void st_row32(BYTE FAR *s, WORD map, WORD d, short n);
+#pragma aux st_row32 = "push ds" "push bp" "mov ds,rbx_sel" "mov bp,ax" \
+    "l1: mov bx,[di]" "add di,2" "mov ax,es:[bx+si]" "mov ds:[bp],ax" \
+    "mov ax,es:[bx+si+2]" "mov ds:[bp+2],ax" "add bp,4" "loop l1" \
+    "pop bp" "pop ds" parm [es si] [di] [ax] [cx] modify exact [ax bx cx di];
+
+/* Ausschnitt c des Ziels bei X, Y (W x H) aus der Quelle SX, SY (SW x SH);
+   e, m: sm_e und gespiegelt je Achse. n: Verknuepfung (12 = kopieren).
+   0 = nicht moeglich, dann rechnet blt_i weiter */
+static int blt_str(const RECT FAR *c, short X, short Y, short W, short H,
+                   short SX, short SY, short SW, short SH, short ex, short ey,
+                   BYTE mx, BYTE my, BYTE n, PIX dtx, PIX dbk)
+{
+    WORD FAR *map = (WORD FAR *)rbs;
+    BYTE FAR *o = (BYTE FAR *)rbd, FAR *q;
+    short w = c->right - c->left, yy, i, k, py, last = -1, g0, g1;
+    WORD sb;
+    BYTE card = ACQ, fl = n == 12 ? 0 : DDL_ROP(n);
+    if (tnp < 8 || tnp != NPC || (fsnp != tnp && fsnp != 1) || fsscr || w > SCR_W ||
+        SX < 0 || SY < 0 || SX + SW > fsw || SY + SH > fsh)
+        return 0;
+    if (n != 12 && (!card || !ROP_CARD || !n || (n & 1)))
+        return 0;
+    {                                   /* wie sm_grp, ohne Division      */
+        long t = (long)(c->left - X) * SW + ex;
+        short a = (short)(t / W), r = (short)(t % W), sq = SW / W, sr = SW % W, v;
+        if (r < 0) { r += W; a--; }
+        for (i = 0; i < w; i++) {
+            v = a < 0 ? 0 : a >= SW ? SW - 1 : a;
+            if (mx)
+                v = SW - 1 - v;
+            map[i] = fsnp == 1 ? (WORD)(SX + v) : (WORD)v * bpx;
+            a += sq;
+            if ((WORD)(r += sr) >= (WORD)W) { r -= W; a++; }
+        }
+    }
+    sb = fsnp == 1 ? 0 : (WORD)SX * bpx;
+    if (card)
+        card_on(c->left, c->top, c->right, c->bottom);
+    else
+        blt_cpu(c, SX, SY, SW, SH, 1, 0);
+    for (yy = c->top; yy < c->bottom; yy++) {
+        py = sm_grp(yy - Y, SH, H, ey, my, 0, &g0, &g1);
+        if (py != last) {
+            q = srow8(SY + py) + sb;
+            if (fsnp == 1) {
+                for (i = 0; i < w; i++) {
+                    WORD b = map[i];
+                    PIX v = q[b >> 3] & (BYTE)(0x80 >> (b & 7)) ? dbk : dtx;
+                    if (tnp == 8) o[i] = (BYTE)v;
+                    else DPUT(tnp, o, i, v);
+                }
+            } else if (tnp == 8)
+                st_row8(q, OFFOF(map), OFFOF(o), w);
+            else if (tnp == 16)
+                st_row16(q, OFFOF(map), OFFOF(o), w);
+            else
+                st_row32(q, OFFOF(map), OFFOF(o), w);
+        } else if (card && !fl && (acc_caps & DDIC_ROP)) {
+            acq_copy(c->left, yy - 1, c->left, yy, w, 1, 0);
+            continue;
+        }
+        last = py;
+        if (!card) {
+            fmemcpy(row8(yy) + (WORD)c->left * bpx, o, (WORD)w * bpx);
+            continue;
+        }
+        for (i = 0; i < w; i += k) {
+            BYTE *b;
+            k = w - i < ACQ_STR / bpx ? w - i : ACQ_STR / bpx;
+            b = acq_bits(c->left + i, yy, k, 1, ((WORD)k * bpx + 3) & ~3u);
+            ((struct ddi_lcolor *)b - 1)->fl = fl;
+            fmemcpy((BYTE FAR *)b, o + (WORD)i * bpx, (WORD)k * bpx);
+        }
+    }
+    if (card) {
+        ax0 = c->left; ay0 = c->top; ax1 = c->right; ay1 = c->bottom;
+    } else
+        cpu_off();
+    return 1;
+}
+#pragma code_seg("GDI2_TEXT")
 /* Zeile einer Bitmap mit 8, 16 oder 32 Bit je Punkt in ein Schwarzweissbild:
    Punkte in der Farbe key -> 1, alle anderen -> 0 */
 static void mono_row(short yy, short x0, short x1, short sx, short sy, PIX key)
@@ -9385,6 +9719,13 @@ static BOOL blt_i(HDC hd, short x, short y, short w, short h,
                 gdi_dirty(c.left, c.top, c.right, c.bottom);
                 continue;
             }
+            if (ACQ && (!useS ? rop_rect(c.left, c.top, c.right, c.bottom, P, ROP_P(r3)) :
+                        (r3 & 15) == r3 >> 4 && (!fsscr || d->c.n == 1 || SX + W <= X ||
+                                                 X + W <= SX || SY + H <= Y || Y + H <= SY) &&
+                        blt_rop(&c, SX + (c.left - X), SY + (c.top - Y), (BYTE)(r3 & 15), dtx, dbk))) {
+                gdi_dirty(c.left, c.top, c.right, c.bottom);
+                continue;
+            }
             blt_cpu(&c, SX + (c.left - X), SY + (c.top - Y), c.right - c.left, c.bottom - c.top, useS, useD);
             if (tnp != 8 || !useS || !fast8(r3, c.top, c.bottom, c.left, c.right,
                                             SX + (c.left - X), SY + (c.top - Y), dtx, dbk))
@@ -9450,6 +9791,10 @@ static BOOL blt_i(HDC hd, short x, short y, short w, short h,
        Stauchen die Gruppe mit UND bzw. ODER zusammen */
     /* gespiegelt (auch nur eine Achse): beide Achsen nach der farbigen
        Regel ohne Sonderfaelle (R_GDI StretchBlt.m) */
+    nmint = 0;                          /* ropb (vorher von der letzten Kopie) */
+    for (k = 0; k < 8; k++)
+        if (r3 & (1 << k))
+            mint[nmint++] = (BYTE)k;
     mono = (BYTE)((smono || dmono) && !mx && !my);
     if (s) {
         WORD md = GetStretchBltMode(hd);
@@ -9464,6 +9809,11 @@ static BOOL blt_i(HDC hd, short x, short y, short w, short h,
         rect_and(&c, &q);
         if (c.left >= c.right || c.top >= c.bottom)
             continue;
+        if (useS && !comb && (r3 & 15) == r3 >> 4 && d->bmo != s->bmo &&
+            blt_str(&c, X, Y, W, H, SX, SY, SW, SH, ex, ey, mx, my, (BYTE)(r3 & 15), dtx, dbk)) {
+            gdi_dirty(c.left, c.top, c.right, c.bottom);
+            continue;
+        }
         blt_cpu(&c, SX, SY, SW, SH, useS, useD);
         for (yy = c.top; yy < c.bottom; yy++) {
           short cx0;

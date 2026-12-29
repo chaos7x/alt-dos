@@ -46,6 +46,15 @@ void acq_line(const struct ddi_lline FAR *l)
     f->art = DDIL_LINE;
 }
 
+/* Kopie im Bild, r = Verknuepfung (DDL_ROP), nur mit DDIC_ROP */
+void acq_copy(short sx, short sy, short dx, short dy, short w, short h, BYTE r)
+{
+    struct ddi_lcopy *f = (struct ddi_lcopy *)room(sizeof(struct ddi_lcopy));
+    f->art = DDIL_COPY;
+    f->fl = r;
+    f->sx = sx; f->sy = sy; f->dx = dx; f->dy = dy; f->w = w; f->h = h;
+}
+
 /* farbige Bitmap: -> Platz fuer h Zeilen zu st Byte (ganze Doppelworte,
    zusammen hoechstens ACQ_BITS) */
 BYTE *acq_bits(short x, short y, short w, short h, WORD st)
@@ -82,6 +91,14 @@ static BYTE *mono(short x, short y, short w, short h, const RECT FAR *c,
     b = (BYTE *)(m + 1);
     fmemset((BYTE FAR *)b, 0, n);
     return b;
+}
+
+/* dasselbe ohne Beschnitt, fl fertig; h hoechstens 128, zusammen ACQ_BITS */
+BYTE *acq_mono(short x, short y, short w, short h, DWORD fg, DWORD bg, BYTE fl)
+{
+    static RECT __far c;
+    c.left = x; c.top = y; c.right = x + w; c.bottom = y + h;
+    return mono(x, y, w, h, &c, fg, bg, fl);
 }
 
 /* a = a und b: groesseres links/oben, kleineres rechts/unten. Laeuft je

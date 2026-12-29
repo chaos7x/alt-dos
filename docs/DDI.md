@@ -182,12 +182,12 @@ Treiber `drivers/gfxddi.h`.
   | 6–9 | vorgesehen | – | Strecken, Musterfüllung 8×8, einfarbige Bitmap aufziehen (Text); die Linie ist seit 6.9 Teil von `DDI_LIST` |
   | 10 | `DDI_ROWS` (ab 1.1) | `struct ddi_rows` | gestreckte Bilder: im Rechteck bekommt jede Zeile mit gesetztem Bit den Inhalt der Zeile darüber |
   | 11 | `DDI_SYNC` (ab 1.2) | – | warten, bis die Einheit fertig ist; schaltet das Arbeiten ohne Warten ein |
-  | 12 | `DDI_LIST` (ab 1.3) | Folge von `struct ddi_lfill`, `ddi_lmono`, `ddi_lcolor`, mit `DDIC_LINE` auch `ddi_lline` (6.9, vorläufig) | Flächen (setzen/XOR), einfarbige Bitmaps (Text), farbige Bitmaps und schräge Linien am Stück |
+  | 12 | `DDI_LIST` (ab 1.3) | Folge von `struct ddi_lfill`, `ddi_lmono`, `ddi_lcolor`, mit `DDIC_LINE` auch `ddi_lline`, mit `DDIC_ROP` auch `ddi_lcopy` (6.9, vorläufig) | Flächen (setzen/XOR), einfarbige Bitmaps (Text), farbige Bitmaps, schräge Linien und Kopien im Bild am Stück, mit `DDIC_ROP` jeweils verknüpft |
   | 13 | `DDI_MAP` (ab 1.4, vorläufig) | `struct ddi_map` | Modul für Ring 3 nennen, Register einblenden |
 
 - **`struct ddi_info`** (26 Byte): `dev`, `rev` (wie bisher die ersten
   4 Byte), `ver` (`DDI_VERSION`, Haupt << 8 | Neben), `size` (gelieferte
-  Byte), `caps` (`DDIC_FILL`, `DDIC_COPY`, `DDIC_CURSOR`, `DDIC_XMODE`, `DDIC_ROWS`, `DDIC_SYNC`, `DDIC_LIST`, `DDIC_LINE`;
+  Byte), `caps` (`DDIC_FILL`, `DDIC_COPY`, `DDIC_CURSOR`, `DDIC_XMODE`, `DDIC_ROWS`, `DDIC_SYNC`, `DDIC_LIST`, `DDIC_LINE`, `DDIC_ROP`;
   vorgesehen `DDIC_STRETCH`, `DDIC_PATTERN`, `DDIC_MONO`),
   `bpps` (`DDIB_8/15/16/24/32`), `vendor` (PCI, 0 = ISA), `name`.
   Nach `DDI_SETUP` gelten `caps` für den eingestellten Modus (W32 hat den
@@ -428,6 +428,92 @@ dieselbe Linie wie in den Tabellen oben, in µs, Median aus drei Läufen:
 
 Auch mit Warten auf die Karte sind es höchstens 28 µs, beim GD5446 501; echte
 Karten brauchen länger als der Emulator. Die übrigen Vorgänge sind unverändert.
+
+#### Verknüpfungen auf der Karte (29.12.2026, Wunsch des Nutzers)
+
+„Da, wo die HW es hergibt, wird es genutzt“: Alle fünf Familien können beim
+Zeichnen Quelle und Bild verknüpfen (UND, ODER, XOR, umkehren …). Bis 6.8
+nutzte die Oberfläche davon nur XOR bei Flächen; für alles andere las die CPU
+das Bild von der Karte, rechnete und schrieb es zurück. Meldet der Treiber
+`DDIC_ROP`, gilt in `DDI_LIST` zusätzlich:
+
+- **Bits 4–7 von `fl`** jedes Auftrags nennen die Verknüpfung (`DDL_ROP(r)`).
+  Das Ergebnis ist je Bit das Bit `Quelle << 1 | Bild` von `r`, also das
+  untere Halbbyte der Rasteroperation von Windows: 8 UND, 14 ODER, 6 XOR,
+  2 Bild und nicht Quelle. 0 heißt wie bisher: kopieren, bei Flächen und
+  Linien XOR nach Bit 0.
+- **`struct ddi_lcopy`** (Art `DDIL_COPY`) kopiert ein Rechteck im Bild wie
+  `DDI_COPY`, auch überlappend, aber in der Reihenfolge der Liste und mit
+  Verknüpfung.
+
+| Karte | Womit |
+|---|---|
+| Matrox | `BOP` in DWGCTL, Quelle als Zahl der Karte (`MG_MIX`) |
+| S3 ViRGE bis Trio3D/2X | Rasteroperation in CMD_SET; Text mit Hintergrund in True Color in zwei Durchgängen |
+| Cirrus GD54xx | GR32 (`cl_rops`) |
+| ATI Mach64 | `DP_MIX` (`m64_mixes`) |
+| Tseng ET4000/W32 | FGROP/BGROP der MMU |
+
+Die Oberfläche (`gui/gdi.c`) schickt damit an die Karte: `BitBlt` mit
+Verknüpfung aus farbigen und einfarbigen Bitmaps und vom Bildschirm auf den
+Bildschirm (`blt_rop`; so entstehen Symbole und Masken), Muster und
+Schraffuren mit Verknüpfung oder durchsichtig (`pat_rop`), Flächen, Rahmen
+und Linien mit seltenen ROP2 (`rop_rect`, `cfill`, `fline`). Ausgenommen ist
+nur, was in 256 Farben über die Gegenfarbe läuft (Tabelle `inv8`), und in
+True Color und 555, was das ungenutzte Byte oder Bit setzen würde.
+
+Dazu zwei Dinge, die nur die Oberfläche betreffen:
+
+- **Hintergrund unter Menüs und Listen** (`CS_SAVEBITS`, `sv_card`): er liegt
+  jetzt hinter dem Bild im Speicher der Karte, statt über den Bus in den
+  Hauptspeicher und zurück zu wandern. `acc_setup` nennt dem Treiber dafür
+  ein höheres Bild; lehnt er ab, bleibt es beim alten Weg.
+- **Strecken** (`blt_str`): die Quellpunkte einer Zeile werden einmal
+  ausgerechnet statt für jeden Bildpunkt neu, gleiche Zeilen kopiert die
+  Karte (`DDIL_COPY`).
+
+Gemessen in 86Box (P3B-F, Pentium II 233, 16 Bit, 800×600, W32p 640×480),
+Rechenzeit der CPU in µs, 6.9 davor -> danach, Median aus zwei Läufen:
+
+| | Millennium II | Trio3D/2X | GD5446 | Rage Pro | W32p |
+|---|---|---|---|---|---|
+| Maske und Bild 16×16 (Symbol) | 582 -> 87 | 1.437 -> 104 | 322 -> 104 | 338 -> 104 | 278 -> 117 |
+| Bild mit XOR 40×40 | 1.004 -> 112 | 2.097 -> 134 | 887 -> 124 | 992 -> 204 | 644 -> 133 |
+| Bild mit UND 200×150 | 9.819 -> 1.317 | 14.570 -> 1.458 | 16.113 -> 1.415 | 13.627 -> 3.069 | 9.809 -> 1.439 |
+| Bildschirm auf Bildschirm mit XOR 100×60 | 10.223 -> 18 | 20.558 -> 19 | 19.024 -> 19 | 19.251 -> 18 | 10.229 -> 19 |
+| Rahmen aus XOR-Muster | 2.957 -> 370 | 5.783 -> 463 | 2.233 -> 501 | 2.304 -> 398 | 2.024 -> 625 |
+| Schraffur, durchsichtig, 100×80 | 3.651 -> 132 | 7.167 -> 174 | 5.030 -> 364 | 4.334 -> 170 | 3.385 -> 393 |
+| Bild umgekehrt 40×40 | 591 -> 112 | 613 -> 134 | 606 -> 124 | 684 -> 204 | 613 -> 134 |
+| einfarbige Bitmap 64×64 | 614 -> 93 | 653 -> 123 | 639 -> 134 | 852 -> 108 | 650 -> 245 |
+| Fokusrahmen | 1.886 -> 588 | 2.583 -> 610 | 837 -> 616 | 880 -> 597 | 817 -> 643 |
+| Muster 20×20 | 274 -> 151 | 284 -> 161 | 280 -> 171 | 298 -> 154 | 284 -> 184 |
+| Strecken 100×75 auf 200×150 | 102.843 -> 2.696 | 102.095 -> 2.922 | 104.295 -> 2.930 | 101.579 -> 4.051 | 102.809 -> 2.925 |
+| Fenster 150×200 öffnen und schließen | 18.107 -> 9.922 | 22.565 -> 9.366 | 20.486 -> 9.422 | 21.357 -> 9.810 | 21.484 -> 14.939 |
+
+Ellipsen, breite und gepunktete Linien, Text und unverknüpfte Bitmaps
+kosten so viel wie vorher (bis 5 % mehr, Lesen vom Bildschirm bis 11 %).
+@ISA@
+**Geprüft in 86Box**, Punkt für Punkt gegen 6.8 mit den beiden Korrekturen
+unten: neun Szenen aus zufälligen Verknüpfungen, Mustern, Symbolen, Linien,
+gestreckten Bildern und Fenstern mit `CS_SAVEBITS`, jeweils mit Ausschnitt.
+P3B-F: Millennium II (8, 16, 32 Bit, auch Ring 0), Trio3D/2X (8, 16, 32 Bit),
+GD5446 und Rage Pro (8, 16 Bit), W32p (8, 16 Bit). 386DX/40 mit ISA-Karten:
+GD5428, W32 und W32i (8 Bit), GD5426, GD5434 und W32i (16 Bit). Einziger
+Unterschied: in True Color hebt die Karte jetzt auch den Hintergrund großer
+Fenster auf (über 64 KB), vorher zeichnete das Programm darunter neu.
+Sitzungswechsel auf allen fünf Familien. Echte Karten: nicht geprüft.
+
+Dabei gefunden und behoben, beide auch in 6.8.1:
+
+- `StretchBlt` mit einer anderen Verknüpfung als Kopieren rechnete in High
+  und True Color mit der Verknüpfung des vorigen `BitBlt` (`mint` in
+  `blt_i` nicht gesetzt).
+- Eine Kopie im Bild überholte Aufträge, die noch in der Liste lagen
+  (`gdi_move`): einzelne Punkte fehlten danach.
+
+Offen: gepunktete und breite Linien zeichnet weiter die CPU. Beim Schließen
+eines Fensters wird das darunter aktivierte ganz neu gezeichnet, auch wenn
+nur ein Stück verdeckt war (`activate`, `self_new`).
 Preis: GUI.EXE wächst um 320 Byte, Treiber und Module um je 1 bis 2 KB.
 
 Geprüft: der Linienkern der S3 mit 1.000.000 Zufallslinien gegen die Regel

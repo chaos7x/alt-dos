@@ -1126,7 +1126,10 @@ Weiterarbeit der 286-Linie (freigegeben: `5.0` bis `5.8`, neueste: `v5.8`).
   Kernel reicht an den angemeldeten Grafiktreiber weiter; `DDI_INFO`
   meldet Version, Fähigkeiten und Farbtiefen. Die GUI kennt keine
   Treibernamen mehr, eine neue Karte braucht nur einen Treiber.
-  Regeln und die übrigen Klassen (Platte, Netz, Drucker) in `docs/DDI.md`
+  Regeln und die übrigen Klassen (Platte, Netz, Drucker) in `docs/DDI.md`.
+  Ab 6.9 verknüpft die Karte auch selbst (UND, ODER, XOR …), so gehen
+  Symbole, Masken, Muster und der Hintergrund unter Menüs nicht mehr über
+  die CPU; gestreckte Bilder rechnet die Oberfläche zeilenweise
 - Programme in Englisch (6.7, 23.12.2026): Frage am Anfang von SETUP,
   Systemsteuerung „System“ oder `SET LANG=EN` in der
   CONFIG.SYS oder an der Eingabeaufforderung; ohne die Zeile deutsch. Der
