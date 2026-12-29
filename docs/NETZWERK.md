@@ -1811,6 +1811,17 @@ Browser-Ankündigungen. `CONFIG.SYS` startet den Dienst mit
 in die Firewall ein (UDP 137–138 aus dem eigenen Netz). Geprüft in
 QEMU gegen Samba-nmbd.
 
+## Härtung der Netzprogramme (6.9, 29.12.2026)
+
+Durchsicht des Codes, geprüft in QEMU gegen OpenSSH, paramiko, Samba (auch als
+DC) und Testserver mit verfälschten Antworten:
+
+- **SSH, SFTP, SCP** (`apps/ssh.c`, `apps/sftpc.c`): Während des
+  Schlüsseltauschs und vor der Anmeldung nimmt die Schicht nur noch
+  Nachrichten an, die dorthin gehören. `SSHHOSTS.TXT` darf beliebig lang
+  werden, neue Rechner kommen hinten an. `mget` und `scp -r` legen nur
+  einfache Dateinamen an („Name nicht erlaubt“).
+
 ## Verlauf aus CLAUDE.md
 
 Aus CLAUDE.md hierher verschoben (08.12.2026, Wunsch des Nutzers: CLAUDE.md

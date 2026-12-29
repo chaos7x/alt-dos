@@ -231,3 +231,9 @@ msgstr "The server wants a key it knows (SSHKEY makes one)."
 
 msgid "Der Server erlaubt weder Kennwort noch Schlüssel."
 msgstr "The server allows neither password nor key."
+
+msgid "Unerwartete Nachricht vor der Anmeldung."
+msgstr "Unexpected message before login."
+
+msgid ": nicht lesbar\r\n"
+msgstr ": unreadable\r\n"

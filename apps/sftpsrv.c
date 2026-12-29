@@ -574,7 +574,7 @@ static int do_setstat(unsigned long id, int fh)
     static struct fapi_finfo fi;
     static unsigned long sz;
     struct sh *s = 0;
-    unsigned n, r = S_OK;
+    unsigned n, t, r = S_OK;
     unsigned long f, v;
     const u8 *p;
     if (fh) {
@@ -617,21 +617,20 @@ static int do_setstat(unsigned long id, int fh)
     if (f & A_TIME) {
         g32();
         v = g32();
-        u2f(v, &n, &r);
+        u2f(v, &n, &t);
         if (s) {
             s->date = n;
-            s->time = r;
+            s->time = t;
             s->tset = s->wr;
         } else {
             fi.date = n;
-            fi.time = r;
+            fi.time = t;
             fi.mask |= 2;
         }
-        r = S_OK;
     }
     if (bad)
         return status(id, S_BAD);
-    if (fi.mask && !(de.attr & 0x10))
+    if (r == S_OK && fi.mask && !(de.attr & 0x10))
         r = st_of(DosSetFInfo(pa, &fi));
     return status(id, r);
 }
