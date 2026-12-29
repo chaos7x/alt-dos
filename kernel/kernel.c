@@ -4245,8 +4245,8 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
 
     case FAPI_SEEK: {
         unsigned long __far *p;
-        if ((k = h2e(a1)) < 0 || !user_ok(usel, a2, 4, 0))
-            return FAPI_ERROR;
+        if ((k = h2e(a1)) < 0 || !user_ok(usel, a2, 4, 1))
+            return FAPI_ERROR;                  /* schreibt die Stelle zurueck */
         if (files[k].kind != OF_FILE && files[k].kind != OF_DASD)
             return FAPI_ERROR;
         p = MK_FP(usel, a2);
