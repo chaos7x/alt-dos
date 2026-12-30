@@ -1144,8 +1144,8 @@ static int ds_cmp(unsigned i, unsigned j)
         case 'E': c = ds_namecmp(a, b, 1); break;
         case 'S': c = ds_l(a) < ds_l(b) ? -1 : ds_l(a) > ds_l(b) ? 1 : 0; break;
         case 'D': {
-            unsigned long x = ((unsigned long)(a[3] | (a[4] << 8)) << 16) | (a[5] | (a[6] << 8));
-            unsigned long y = ((unsigned long)(b[3] | (b[4] << 8)) << 16) | (b[5] | (b[6] << 8));
+            unsigned long x = ((unsigned long)(a[3] | (a[4] << 8)) << 16) | a[5] | ((unsigned)a[6] << 8);
+            unsigned long y = ((unsigned long)(b[3] | (b[4] << 8)) << 16) | b[5] | ((unsigned)b[6] << 8);
             c = x < y ? -1 : x > y ? 1 : 0;
             break;
         }

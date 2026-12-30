@@ -160,8 +160,10 @@ int __far rtc_set(unsigned date, unsigned time)
 
     TRTC(current)[0] = 0;
 
-    if (mo < 1 || mo > 12 || dd < 1 || dd > 31 || h > 23 || mi > 59 || sc > 59)
-        return -1;
+    if (mo < 1 || mo > 12 || dd < 1 || h > 23 || mi > 59 || sc > 59 ||
+        dd > (mo == 2 ? (y & 3 || y == 2100 ? 28 : 29) :
+              mo == 4 || mo == 6 || mo == 9 || mo == 11 ? 30 : 31))
+        return -1;                      /* auch der 31.2. nicht           */
     f = irq_off();
     outb(0x70, 0x0B); outb(0x71, b | 0x80);     /* Uhr anhalten          */
     outb(0x70, 0x00); outb(0x71, to_bcd(sc, bin));

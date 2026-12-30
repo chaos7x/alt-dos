@@ -211,7 +211,7 @@ static unsigned q_read(struct fapi_queue __far *p, int peek)
                 ;
             if (k < q->n && peek)
                 k++;
-            else if (k == q->n && !peek) {
+            else if (k == q->n) {       /* PEEK darauf wartete ewig       */
                 irq_restore(f);
                 return FAPI_ERROR;      /* gibt es nicht (mehr)           */
             }

@@ -375,7 +375,7 @@ unsigned long __far cd_size(int d)
         for (k = 0; k < 100 && b[2] != 0xAA; k++)
             b += 8;
         if (k < 100)
-            n = ((unsigned long)((b[4] << 8) | b[5]) << 16) | ((b[6] << 8) | b[7]);
+            n = ((unsigned long)((b[4] << 8) | b[5]) << 16) | ((unsigned)b[6] << 8) | b[7];
     }
     return n == 0xFFFFFFFFUL ? 0 : n;   /* sonst zeigte der Datei-Manager
                                            4 TB (Treiber kennt sie nicht) */
