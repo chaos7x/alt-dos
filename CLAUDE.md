@@ -2257,6 +2257,10 @@ pal.c, `FrameRect` in user.c, `SELECTOBJECT16` in ordinals.txt; Messreihe R_GD2 
 (363) offen (neue Funktion, nur auf Wort des Nutzers) – grafische FAPI-Programme
   starten aus CMD die Oberfläche mit (main b6a97063: `FX_FLAG_GUITEXT`,
   `mkfx --text`); braucht `run_win`/`GQ_EXEC` aus 6.8, das hier fehlt.
+(365) offen (neue Funktion, nur auf Wort des Nutzers) – Reversi und
+  Minesweeper als FAPI-Programme, deutsch (main 0108e1f9: `apps/othello.c`,
+  `task_reversi.c`, `task_winmine.c`, `acc_rnd` in `acc.c`, `tools/mkmines.py`,
+  `nls/en/`, build.sh; mit `-2` übersetzt, dort ungeprüft).
 
 **Fehlerbehebungen aus 6.8 sind bis (306) übernommen** (28.12.2026; bis
 (292) = main ed91b7df am 27.12.2026). Was darüber „offen“ heißt, sind neue Funktionen oder Tempo
