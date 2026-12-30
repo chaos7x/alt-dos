@@ -143,6 +143,8 @@ WORD API GetWindowsDirectory(LPSTR buf, WORD n);
 WORD  API _lopen(LPCSTR name, WORD mode);
 WORD  API _lcreat(LPCSTR name, WORD attr);
 WORD  API f_shut(WORD h);
+int   f_replace(LPCSTR von, LPCSTR nach);       /* krnl.c               */
+void  f_unlink(LPCSTR p);
 WORD  API _lread(WORD h, void FAR *p, WORD n);
 WORD  API _lwrite(WORD h, LPCSTR p, WORD n);
 DWORD API _llseek(WORD h, DWORD pos, short how);
@@ -712,6 +714,7 @@ static int dat_in(void)
 
 /* ---- Schreiben ---- */
 static WORD io_h, io_n;
+static BYTE io_bad;                     /* Datentraeger voll o. ae.      */
 static void io_put(LPCSTR s, WORD n)
 {
     WORD k;
@@ -724,7 +727,8 @@ static void io_put(LPCSTR s, WORD n)
         s += k;
         n -= k;
         if (io_n == W_IOSZ) {
-            _lwrite(io_h, WP(W_IO), io_n);
+            if (_lwrite(io_h, WP(W_IO), io_n) != io_n)
+                io_bad = 1;
             io_n = 0;
         }
     }
@@ -826,22 +830,37 @@ static void save_node(WORD k)
         save_node(l);
 }
 
+/* Erst ATREG.NEW schreiben, dann tauschen: bis 30.12.2026 kuerzte reg_save
+   gleich die alte Datei, auf einer vollen Platte war die Registry weg */
 static void reg_save(void)
 {
+    static char __far nw[300];
     if (st != 1 || !dirty)
         return;
-    w_name("ATREG.REG");
-    io_h = _lcreat(WP(W_PATH), 0);
-    if (io_h == 0xFFFF) {
-        glogs("Registry nicht schreibbar: ", WP(W_PATH));
+    io_bad = 0;
+    w_name("ATREG.NEW");
+    fstrncpy(nw, WP(W_PATH), sizeof(nw));
+    io_h = _lcreat(nw, 0);
+    if (io_h != 0xFFFF) {
+        io_n = 0;
+        io_put("REGEDIT4\r\n", 10);
+        save_node(0);
+        if (io_n && _lwrite(io_h, WP(W_IO), io_n) != io_n)
+            io_bad = 1;
+        if (f_shut(io_h))
+            io_bad = 1;
+        w_name("ATREG.REG");
+        if (!io_bad && !f_replace(nw, WP(W_PATH)))
+            io_bad = 1;
+        if (io_bad)
+            f_unlink(nw);
+    } else
+        io_bad = 1;
+    if (io_bad) {                       /* bleibt faellig, in 1 min wieder */
+        glogs("Registry nicht schreibbar: ", nw);
+        dtime = GetTickCount();
         return;
     }
-    io_n = 0;
-    io_put("REGEDIT4\r\n", 10);
-    save_node(0);
-    if (io_n)
-        _lwrite(io_h, WP(W_IO), io_n);
-    f_shut(io_h);
     dirty = armed = 0;
 }
 
@@ -876,6 +895,8 @@ static int reg_load(void)
     w_name("ATREG.REG");
     if (text_in() >= 0)
         dirty = 0;                      /* Laden ist keine Aenderung    */
+    else if (w_name("ATREG.NEW"), text_in() >= 0)
+        dirty = 1;                      /* Strom weg zwischen den Schritten */
     else {
         w_name("REG.DAT");              /* von Windows 3.1 uebernehmen  */
         dirty = 0;
@@ -935,7 +956,7 @@ void reg_idle(void)
     if (!armed) {
         armed = 1;
         dtime = t;
-    } else if (t - dtime >= 2000)
+    } else if (t - dtime >= (io_bad ? 60000UL : 2000UL))
         reg_save();
 }
 static char __far lk_path[96];
@@ -1386,7 +1407,7 @@ LONG API RegDeleteValue(DWORD key, LPCSTR name)
 LONG API RegEnumValue(DWORD key, DWORD idx, LPSTR name, DWORD FAR *nlen, DWORD FAR *res,
                       DWORD FAR *type, BYTE FAR *data, DWORD FAR *dlen)
 {
-    WORD k, i, n = 0, l;
+    WORD k, i, l;
     LPCSTR nm;
     (void)res;
     if (reg_load() && rem) {
@@ -1396,8 +1417,7 @@ LONG API RegEnumValue(DWORD key, DWORD idx, LPSTR name, DWORD FAR *nlen, DWORD F
     k = hkey(key);
     if (k == NONE)
         return ERROR_BADKEY;
-    for (i = N(k).val; i != NONE && n < idx; i = V(i).next)
-        n++;
+    i = idx > 0xFFFEUL ? NONE : v_nth(k, (WORD)idx);    /* wie angelegt     */
     if (i == NONE)
         return ERROR_NO_MORE_ITEMS;
     nm = V(i).name ? P(V(i).name) : hk_nm[0] + 17;
