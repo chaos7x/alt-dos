@@ -1,0 +1,11 @@
+w 14
+t gui
+w 12
+s gui1
+k ctrl-esc
+w 2
+s gui2
+k esc
+k ctrl-shift-esc
+w 5
+s gui3

@@ -1,0 +1,10 @@
+DIR D:\ > C:\O\D0.TXT
+ECHO zu > D:\GROSS.BIN
+DIR D:\ > C:\O\D1.TXT
+XCOPY C:\DOS D:\DOS /S /E /I > C:\O\X1.TXT
+MOVE D:\DOS\SYSTEM D:\SYS > C:\O\X2.TXT
+RD /S /Q D:\DOS > C:\O\X3.TXT
+MD "D:\Leerer Ordner" > C:\O\X4.TXT
+RD "D:\Leerer Ordner" > C:\O\X5.TXT
+FC /B C:\DOS\SYSTEM\TCPIP.SYS D:\SYS\TCPIP.SYS > C:\O\X6.TXT
+DIR D:\ > C:\O\D2.TXT

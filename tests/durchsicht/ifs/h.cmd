@@ -1,0 +1,5 @@
+DIR D:\ > C:\O\D0.TXT
+RD D:\EAORD > C:\O\RD.TXT
+COMMAND /C DIR D:\ > C:\O\BOX.TXT
+C:\VOLL.EXE > C:\O\V.TXT
+DIR D:\ > C:\O\D1.TXT

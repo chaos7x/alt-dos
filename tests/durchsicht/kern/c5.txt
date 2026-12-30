@@ -1,0 +1,11 @@
+p sl2.exe SL2.EXE
+w 14
+t detach sleep 1000
+t copy sl2.exe c:\dos\sleep.exe /y
+w 1
+t sleep 1
+w 2
+s code
+t ps
+w 1
+s ps

@@ -1,0 +1,13 @@
+w 14
+s boot
+t detach sleep 1000
+t sleep 500
+w 1
+k ctrl-c
+w 1
+s nach1
+k ctrl-c
+w 1
+t ps
+w 1
+s ps

@@ -1,0 +1,2 @@
+RD D:\VOLL > C:\O\RD.TXT
+DIR D:\ > C:\O\D.TXT

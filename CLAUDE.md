@@ -743,6 +743,10 @@ Rückport-Merkliste), `atdos-386-rueckport-pruefen` (386-Code ohne
 `#ifdef CPU386` aufspüren, der den Rückport nach `5.x` bremst; wann und
 wie eine Weiche). Bei Regeländerungen hier und dort nachziehen.
 
+Prüfskripte der Fehlerdurchsicht (30.12.2026): `tests/durchsicht/`, Anleitung
+samt nötigen Paketen und Herkunft der 86Box-ROMs in der README.md dort; neue
+Skripte dort ablegen, ohne feste Pfade, ohne fremde Dateien.
+
 QEMU-Tests ohne Bildschirm: `-display none -monitor unix:...`, Tasten per
 `sendkey`, Bild per `screendump` (PPM -> PNG mit Pillow) ansehen.
 

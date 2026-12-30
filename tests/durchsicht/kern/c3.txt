@@ -1,0 +1,5 @@
+p s3.cmd S3.CMD
+w 14
+t s3
+w 5
+s s3

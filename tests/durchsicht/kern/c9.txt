@@ -1,0 +1,17 @@
+w 14
+t copy config.sys c:\o\c.sys
+t set dosx=1
+t dir c:\dos | sort | find "MEM"
+w 4
+t detach cmd /c dir c:\ /s > c:\o\dd
+t set a1=1
+t set a2=2
+t set a3=3
+t md neuer
+t copy autoexec.cmd neuer\x.cmd
+t subst x: c:\neuer
+t dir x:
+w 5
+s cmd
+t ps -e
+s ps
