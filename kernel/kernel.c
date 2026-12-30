@@ -1923,15 +1923,19 @@ tss:
    Anzeigename und Argumente */
 static int split_cmd(const char *cmd, char *path, char *name, char *args)
 {
-    int i = 0, last = 0, dot = 0;
+    int i = 0, last = 0, dot = 0, q = 0;
     char c;
 
     while (*cmd == ' ')
         cmd++;
-    while (*cmd && *cmd != ' ') {
+    while (*cmd && (q || *cmd != ' ')) {
         if (i >= IFS_PATHLEN - 5)
             return -1;
         c = *cmd++;
+        if (c == '"') {                 /* "C:\X Y\PROG.EXE" ARGS       */
+            q ^= 1;
+            continue;
+        }
         if (c == '\\' || c == '/' || c == ':') {
             last = i + 1;
             dot = 0;
@@ -4577,6 +4581,8 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
         if (a3 == 0 || !user_ok(usel, a2, a3, 1))
             return FAPI_ERROR;
         far_copy(usel, a2, env_sel, FP_OFF(e), i + 1 <= a3 ? i + 1 : a3);
+        if (i >= a3)                    /* gekuerzt: mit Nullbyte        */
+            *(char __far *)MK_FP(usel, a2 + a3 - 1) = 0;
         return i;
     }
 

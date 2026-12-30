@@ -72,7 +72,7 @@ static long fsize(const char *path)
     b = base_name(tmp);
     scopy(fl, b, sizeof(fl));
     *b = 0;
-    for (n = 0; DosFindEntry(&de, n, tmp) != FAPI_ERROR; n++)
+    for (n = 0; !FAPI_FAILED(DosFindEntry(&de, n, tmp)); n++)
         if (same(de.name, fl))
             return (long)de.size;
     return -1;

@@ -57,7 +57,7 @@ static void search(unsigned h)
 
     for (;;) {
         n = DosRead(h, in, sizeof(in));
-        if (n == FAPI_ERROR)
+        if (FAPI_FAILED(n))
             n = 0;
         for (i = 0; i <= n; i++) {
             if (i < n && in[i] != '\n') {

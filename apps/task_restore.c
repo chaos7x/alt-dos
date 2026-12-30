@@ -200,7 +200,7 @@ static int find_control(unsigned *seq)
     static struct fapi_dirent de;
     unsigned n;
     spath(dir, "");
-    for (n = 0; DosFindEntry(&de, n, dir) != FAPI_ERROR; n++) {
+    for (n = 0; !FAPI_FAILED(DosFindEntry(&de, n, dir)); n++) {
         char *x = de.name;
         if (!(de.attr & 0x10) && up(x[0]) == 'C' && up(x[1]) == 'O' && up(x[2]) == 'N' &&
             up(x[3]) == 'T' && up(x[4]) == 'R' && up(x[5]) == 'O' && up(x[6]) == 'L' &&
@@ -320,7 +320,7 @@ static int check_target(const char *full, unsigned fd, unsigned ft)
     int exist = 0;
     scopy(dir, full, sizeof(dir));
     *base_name(dir) = 0;
-    for (n = 0; DosFindEntry(&de, n, dir) != FAPI_ERROR; n++)
+    for (n = 0; !FAPI_FAILED(DosFindEntry(&de, n, dir)); n++)
         if (eq(de.name, base_name((char *)full))) {
             exist = 1;
             break;

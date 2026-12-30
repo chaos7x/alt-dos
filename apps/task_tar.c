@@ -266,7 +266,7 @@ static void add_arg(const char *arg)
     scopy(word_buf, t, sizeof(word_buf));
     b = base_name(word_buf);
     *b = 0;
-    for (n = 0; DosFindEntry(&e, n, dir) != FAPI_ERROR && !werr; n++) {
+    for (n = 0; !FAPI_FAILED(DosFindEntry(&e, n, dir)) && !werr; n++) {
         if (!match(e.name, pat) || (e.attr & 0x08) || (e.name[0] == '.' &&
             (!e.name[1] || (e.name[1] == '.' && !e.name[2]))))
             continue;
