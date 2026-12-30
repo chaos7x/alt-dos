@@ -354,7 +354,8 @@ Weiterarbeit der 286-Linie (freigegeben: `5.0` bis `5.8`, neueste: `v5.8`).
   Code, FX-Prozess mit langen Namen): Laufwerksleiste, mehrere
   Verzeichnisfenster (MDI) mit Ordnerbaum, eigener Dateiliste (Symbole,
   Spalten, Mehrfachauswahl mit Umschalt/Strg) und verschiebbarer Teilung,
-  Statuszeile wie WINFILE; Ziehen und Ablegen zwischen Fenstern, auf
+  Statuszeile wie WINFILE, im Baum hinter dem Laufwerk das Dateisystem wie
+  bei NT (`C:\ - FAT32`, 6.9); Ziehen und Ablegen zwischen Fenstern, auf
   Ordner, Laufwerke und Programme (Strg kopiert, Alt/Umschalt verschiebt);
   Menüs Datei/Datenträger/Verzeichnisse/Ansicht/Optionen/Fenster wie
   WINFILE: Öffnen, Bearbeiten (F12), Verschieben (F7), Kopieren (F8),

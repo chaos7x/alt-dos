@@ -49,7 +49,7 @@ Halten Sie Umschalt und wählen „Datei/Oberfläche beenden“, wird die Lage s
 
 @thema WINFILE Dateien
 @stichwort Datei-Manager; Verzeichnisse; Laufwerke; Ordner
-Links steht der Verzeichnisbaum, rechts der Inhalt des gewählten Verzeichnisses, oben die Laufwerke. Ein Klick auf ein Laufwerk wechselt dorthin, ein Doppelklick öffnet dafür ein neues Fenster.
+Links steht der Verzeichnisbaum, rechts der Inhalt des gewählten Verzeichnisses, oben die Laufwerke. Ein Klick auf ein Laufwerk wechselt dorthin, ein Doppelklick öffnet dafür ein neues Fenster. Ganz oben im Baum steht hinter dem Laufwerk sein Dateisystem, etwa FAT32 oder HPFS.
 
 * [[WF_KOPIE|Kopieren, verschieben, löschen]]
 * [[WF_ANSICHT|Ansicht, Suchen und Auswahl]]

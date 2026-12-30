@@ -16,6 +16,9 @@ msgstr "WAV MID"
 msgid "Dateien"
 msgstr "Files"
 
+msgid "unbekannt"
+msgstr "unknown"
+
 msgid " von "
 msgstr " of "
 

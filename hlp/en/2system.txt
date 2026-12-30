@@ -49,7 +49,7 @@ Hold Shift and choose “File/Exit Desktop” to save the positions at once with
 
 @thema WINFILE Files
 @stichwort File Manager; Directories; Drives; Folders
-The directory tree is on the left, the contents of the chosen directory on the right, the drives at the top. Click a drive to go there, double-click it to open a new window for it.
+The directory tree is on the left, the contents of the chosen directory on the right, the drives at the top. Click a drive to go there, double-click it to open a new window for it. At the top of the tree, the drive is followed by its file system, such as FAT32 or HPFS.
 
 * [[WF_KOPIE|Copying, moving, deleting]]
 * [[WF_ANSICHT|View, search and selection]]

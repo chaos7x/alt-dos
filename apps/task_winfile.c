@@ -97,6 +97,7 @@ struct dw {
     short x_dropi;                              /* Ziel beim Ziehen      */
     short x_ratio;                              /* Teilung in 1/64 der Breite */
     char x_cwd[FAPI_PATHLEN];                   /* OEM                   */
+    char x_fs[12];                              /* Dateisystem, OEM; leer = keins */
 };
 static struct dw dws[NWIN];
 static struct dw *W;
@@ -122,6 +123,7 @@ static short newslot = -1;
 #define view (W->x_view)
 #define kind (W->x_kind)
 #define cwd (W->x_cwd)
+#define fsys (W->x_fs)
 #define htree (W->x_ht)
 #define hlist (W->x_hl)
 #define lastf (W->x_lastf)
@@ -773,11 +775,42 @@ static WORD tree_find(const char *p, int open)
     }
     return node;
 }
+/* Dateisystem des Laufwerks fuer die Stammzeile (wie NT: "C:\ - NTFS"). Nur
+   hier fragen, nicht beim Zeichnen: eine Diskette liefe jedes Mal an. */
+static void fs_name(void)
+{
+    static struct fapi_fsinfo fs;
+    static BYTE sb[512];
+    static DWORD pos;
+    short d = up(cwd[0]) - 'A';
+    WORD h;
+    fsys[0] = 0;
+    if (FAPI_FAILED(DosQFSInfo(d, &fs)) || (fs.flags & FSI_NOMEDIA))
+        return;
+    if (eqi(fs.fsname, "RAW")) {                /* leer oder ohne Modul  */
+        scopy(fsys, "unbekannt", sizeof(fsys));
+        return;
+    }
+    scopy(fsys, fs.fsname, sizeof(fsys));
+    if (!eqi(fsys, "EXT"))
+        return;
+    h = DosOpenDrive(d, DRV_OPEN_READ);         /* Superblock: 2, 3, 4   */
+    if (FAPI_FAILED(h))
+        return;
+    pos = 1024;
+    if (DosSeek(h, &pos) != FAPI_ERROR && DosRead(h, sb, 512) == 512 &&
+        sb[0x38] == 0x53 && sb[0x39] == 0xEF) {
+        fsys[3] = sb[0x60] & 0x40 ? '4' : sb[0x5C] & 4 ? '3' : '2';
+        fsys[4] = 0;
+    }
+    DosClose(h);
+}
 /* Baum neu fuer cwd */
 static void tree_init(void)
 {
     char root[4];
     WORD node;
+    fs_name();
     ntn = ntp = tsel = ttop = 0;
     root[0] = up(cwd[0]); root[1] = ':'; root[2] = '\\'; root[3] = 0;
     tree_ins(0, root, 0);
@@ -911,8 +944,10 @@ static void tree_paint(HWND h)
                 draw_drive(dc, ix, ym, dkind[up(cwd[0]) - 'A']);
             fcpy(line, TNAME(i), sizeof(line));
             GuiOemToAnsi(line, an);
-            if (!l)
-                an[2] = 0;                       /* Stamm: "C:"          */
+            if (!l && fsys[0]) {                 /* Stamm: "C:\ - FAT32" */
+                scopy(an + 3, " - ", 4);
+                GuiOemToAnsi(fsys, an + 6);
+            }
             r.left = ix + 18;
             r.top = y + 1;
             r.right = r.left + LOWORD(GuiGetTextExtent(dc, an, slen(an))) + 4;

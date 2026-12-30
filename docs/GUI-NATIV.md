@@ -454,7 +454,8 @@ Aufbau: Rahmen mit Laufwerksleiste (gezeichnet; Klick wechselt, Doppelklick
 Statuszeile („C: n KB von m KB frei“ | „Insgesamt n Datei(en)“ bzw.
 „… ausgewählt“), darin bis zu 8 Verzeichnisfenster (MDI, Klasse
 `DFenster`): links der Baum (`DBaum`: Linien, Ordnerbilder, Aufklappen
-bei Bedarf, „Verzweigungen kennzeichnen“ mit +/-), rechts eine eigene
+bei Bedarf, „Verzweigungen kennzeichnen“ mit +/-; in der Stammzeile das
+Dateisystem wie bei NT, siehe unten), rechts eine eigene
 Liste (`DListe`: Symbole für Ordner, `..`, Programme, Dokumente, andere
 Dateien; Ansicht Name in Spalten oder Angaben Größe/Datum/Zeit/Attribute;
 Mehrfachauswahl mit Umschalt/Strg, Strg+/ alles, Strg+\ nichts,
@@ -463,6 +464,16 @@ Verhältnis mit). Je Fenster ein DosAllocSeg-Segment (Baum 600 Knoten,
 Liste 700 Einträge, ~38 KB); `W` zeigt auf das Fenster, für das gerade
 gearbeitet wird, jede Fensterprozedur setzt es und stellt es zurück.
 Suchergebnisse sind eigene Fenster (volle Pfade, `kind` 1).
+
+Dateisystem (6.9, 30.12.2026, Wunsch des Nutzers: „so wie bei NT“): die
+Stammzeile des Baums heißt `C:\ - FAT32` (vorher `C:`), Form und Stelle wie
+`BuildTreeName` in Microsofts `treectl.c`. Der Name kommt aus `DosQFSInfo`,
+also derselbe wie in DF und MSD: FAT (auch FAT12 und Laufwerke in
+Loop-/DriveSpace-Dateien), FAT32, HPFS, ISO9660, EXFAT, SMB; bei `EXT` liest
+`fs_name` den Superblock und zeigt EXT2, EXT3 oder EXT4. „unbekannt“ steht
+da, wenn kein Dateisystem das Laufwerk erkennt (nicht formatiert oder
+`IFS=`-Zeile fehlt), ohne Datenträger nur `A:\`. Gefragt wird beim Aufbau des
+Baums (Laufwerk wechseln, F5), nicht beim Zeichnen.
 
 Ziehen und Ablegen wie WINFILE (`treectl.c`): Strg kopiert, Alt oder
 Umschalt verschiebt, sonst gleiches Laufwerk verschieben, anderes kopieren;
