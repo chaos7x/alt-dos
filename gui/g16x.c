@@ -1419,87 +1419,157 @@ BOOL API PolyBezierTo(HDC h, POINT FAR *p, short n)
 #define NFS 16000                       /* offene Stellen: Raster und Schraffur
                                            brauchen Tausende, mit 512 blieben
                                            Loecher (R_GD2 Fuellen.Gross)     */
-/* Merkliste von ExtFloodFill: Bit je Punkt (x, y) der Flaeche cb */
-static BOOL seen(WORD bm, WORD bw, const RECT FAR *cb, short x, short y)
+/* Merkliste von ExtFloodFill: Bit je Punkt der Clip-Flaeche, gesetzt = Wand
+   oder schon gefuellt. Die Waende traegt gdi_ffrow beim ersten Zugriff ein,
+   je Zeile in acht Stuecken (ein Merkbit je Stueck in fz) */
+extern void gdi_ffrow(HDC h, short x, short y, short n, DWORD c, WORD type, BYTE FAR *bits);
+static struct {
+    HDC h; WORD bm, bw, bs, type; RECT cb; DWORD c; BYTE FAR *fz;
+} __far ff;
+static BYTE __far ffb[512];
+/* Merkbyte der acht Punkte um Spalte px, Zeile py (ab Clip-Ecke) */
+static BYTE ff8(WORD px, WORD py)
 {
+    WORD k = px / ff.bs;
     DWORD i;
-    if (!bm || x < cb->left || y < cb->top || x >= cb->right || y >= cb->bottom)
-        return 0;
-    i = (DWORD)(WORD)(y - cb->top) * bw + (WORD)(x - cb->left);
-    return (*HP(bm, i >> 3) & (1 << ((WORD)i & 7))) != 0;
+    BYTE m;
+    m = (BYTE)(1 << k);
+    if (!(ff.fz[py] & m)) {
+        WORD n = (WORD)(ff.cb.right - ff.cb.left) - k * ff.bs;
+        if (n > ff.bs) n = ff.bs;
+        gdi_ffrow(ff.h, ff.cb.left + k * ff.bs, ff.cb.top + py, n, ff.c, ff.type, ffb);
+        i = (DWORD)py * ff.bw + ((k * ff.bs) >> 3);
+        if (n & 7)                              /* hinter dem Rand: Wand  */
+            ffb[n >> 3] |= (BYTE)(0xFF << (n & 7));
+        for (k = 0; k < (n + 7) >> 3; k++, i++)
+            *HP(ff.bm, i) = ffb[k];
+        ff.fz[py] |= m;
+    }
+    i = (DWORD)py * ff.bw + (px >> 3);
+    return *HP(ff.bm, i);
 }
-static void mark(WORD bm, WORD bw, const RECT FAR *cb, short l, short r, short y)
+static BOOL frei(short x, short y)
+{
+    WORD px;
+    if (x < ff.cb.left || y < ff.cb.top || x >= ff.cb.right || y >= ff.cb.bottom)
+        return 0;
+    if (!ff.bm) {                               /* kein Speicher          */
+        DWORD v = GetPixel(ff.h, x, y);
+        return v != 0xFFFFFFFFUL && (ff.type ? v == ff.c : v != ff.c);
+    }
+    px = x - ff.cb.left;
+    return !(ff8(px, y - ff.cb.top) & (1 << (px & 7)));
+}
+/* acht Punkte ab x auf einmal: 0 = alle frei, FFh = keiner, 1 = einzeln
+   nachsehen (x nicht auf Bytegrenze, Rand, keine Merkliste) */
+static BYTE acht(short x, short y)
+{
+    WORD px = x - ff.cb.left;
+    BYTE b;
+    if (!ff.bm || x < ff.cb.left || (px & 7) || x > ff.cb.right - 8 ||
+        y < ff.cb.top || y >= ff.cb.bottom)
+        return 1;
+    b = ff8(px, y - ff.cb.top);
+    return b && b != 0xFF ? 1 : b;
+}
+static void mark(short l, short r, short y)
 {
     DWORD i;
-    if (!bm)
+    WORD px;
+    if (!ff.bm)
         return;
+    i = (DWORD)(WORD)(y - ff.cb.top) * ff.bw;
     for (; l <= r; l++) {
-        if (l < cb->left || l >= cb->right || y < cb->top || y >= cb->bottom)
+        px = l - ff.cb.left;
+        if (!(px & 7) && l + 7 <= r) {
+            *HP(ff.bm, i + (px >> 3)) = 0xFF;
+            l += 7;
             continue;
-        i = (DWORD)(WORD)(y - cb->top) * bw + (WORD)(l - cb->left);
-        *HP(bm, i >> 3) |= (BYTE)(1 << ((WORD)i & 7));
+        }
+        *HP(ff.bm, i + (px >> 3)) |= (BYTE)(1 << (px & 7));
     }
 }
 static BOOL ff_do(HDC h, short x, short y, DWORD c, WORD type)
 {
-    RECT cb;
-    short l, r, xx;
-    WORD bw, bh, bm = 0, st, sp = 0, nfs = NFS;
+    short l, r, xx, dy;
+    WORD w, hh, bm = 0, st, fz, sp = 0, nfs = NFS;
     POINT FAR *fs;
-    DWORD v, bits;
     long guard = 0;
-    GetClipBox(h, &cb);
-    /* Merkliste gefuellter Punkte (1 Bit je Punkt der Clip-Flaeche): bei
-       FloodFill bleibt Gefuelltes "fuellbar" (Pinsel != Randfarbe) - ohne
-       sie fuellte die Schleife dieselben Zeilen bis zur Notbremse (auf dem
-       386 2 min fuer 80x50 Punkte) */
-    bw = cb.right > cb.left ? cb.right - cb.left : 0;
-    bh = cb.bottom > cb.top ? cb.bottom - cb.top : 0;
-    bits = (DWORD)bw * bh;
-    if (bits && (bm = GlobalAlloc(0x0042, (bits + 7) >> 3)) != 0)       /* ab  */
-        bm = SELOF(GlobalLock(bm));             /* 1024x768 ueber 64 KB   */
-#define FILLABLE(px, py) (!seen(bm, bw, &cb, px, py) && \
-                          (v = GetPixel(h, px, py)) != 0xFFFFFFFFUL && \
-                          (type ? v == c : v != c))
+    ff.h = h; ff.c = c; ff.type = type;
+    GetClipBox(h, &ff.cb);
+    w = ff.cb.right > ff.cb.left ? ff.cb.right - ff.cb.left : 0;
+    hh = ff.cb.bottom > ff.cb.top ? ff.cb.bottom - ff.cb.top : 0;
+    if (!w || !hh)
+        return 0;
+    ff.bw = (w + 7) >> 3;
+    ff.bs = (((w + 7) >> 3) + 7) & ~7;          /* 8 Stuecke, volle Byte  */
+    /* ohne die Merkliste liefe FloodFill (Gefuelltes bleibt fuellbar) bis
+       zur Notbremse; ab 1024x768 ist sie ueber 64 KB gross */
+    ff.bm = 0;
+    if ((fz = GlobalAlloc(0x0040, hh)) != 0) {
+        ff.fz = (BYTE FAR *)GlobalLock(fz);
+        if ((bm = GlobalAlloc(0x0042, (DWORD)ff.bw * hh)) != 0)
+            ff.bm = SELOF(GlobalLock(bm));
+    }
     if ((st = GlobalAlloc(0, NFS * 4UL)) == 0)
         st = GlobalAlloc(0, (nfs = 500) * 4UL);
-    if (!st || !FILLABLE(x, y)) {
+    if (!st || !frei(x, y)) {
         if (st) GlobalFree(st);
         if (bm) GlobalFree(bm);
+        if (fz) GlobalFree(fz);
         return 0;
     }
     fs = (POINT FAR *)GlobalLock(st);
     fs[sp].x = x; fs[sp++].y = y;
     while (sp && (bm || guard++ < 20000)) {
         x = fs[--sp].x; y = fs[sp].y;
-        if (!FILLABLE(x, y))
+        if (!frei(x, y))
             continue;
-        for (l = x; l > cb.left && FILLABLE(l - 1, y); l--)
-            ;
-        for (r = x; r + 1 < cb.right && FILLABLE(r + 1, y); r++)
-            ;
+        for (l = x; ; )
+            if (!acht(l - 8, y))
+                l -= 8;
+            else if (frei(l - 1, y))
+                l--;
+            else
+                break;
+        for (r = x; ; )
+            if (!acht(r + 1, y))
+                r += 8;
+            else if (frei(r + 1, y))
+                r++;
+            else
+                break;
+        mark(l, r, y);
         PatBlt(h, l, y, r - l + 1, 1, 0x00F00021UL);
-        mark(bm, bw, &cb, l, r, y);
         /* Pinsel = Flaechenfarbe: ohne Merkliste Ende; mit ihr weiter
            (gerasterter Pinsel mit Punkten der Flaechenfarbe, R_GDI
            FloodFill.m: Windows 3.1 fuellt die ganze Flaeche) */
         if (!bm && type && GetPixel(h, l, y) == c)
             break;
-        for (xx = l; xx <= r; xx++) {
-            if (y > cb.top && sp < nfs && FILLABLE(xx, y - 1) &&
-                (xx == l || !FILLABLE(xx - 1, y - 1))) {
-                fs[sp].x = xx; fs[sp++].y = y - 1;
-            }
-            if (y + 1 < cb.bottom && sp < nfs && FILLABLE(xx, y + 1) &&
-                (xx == l || !FILLABLE(xx - 1, y + 1))) {
-                fs[sp].x = xx; fs[sp++].y = y + 1;
+        for (dy = -1; dy <= 1; dy += 2) {
+            BOOL v = 0, f;
+            if (y + dy < ff.cb.top || y + dy >= ff.cb.bottom)
+                continue;
+            for (xx = l; xx <= r; xx++, v = f) {
+                BYTE a = xx + 7 <= r ? acht(xx, y + dy) : 1;
+                if (a == 0xFF) {                /* acht Waende            */
+                    xx += 7; f = 0;
+                    continue;
+                }
+                f = !a || frei(xx, y + dy);
+                if (f && !v && sp < nfs) {
+                    fs[sp].x = xx; fs[sp++].y = y + dy;
+                }
+                if (!a)                         /* acht freie: weiter     */
+                    xx += 7;
             }
         }
     }
-#undef FILLABLE
     GlobalFree(st);
     if (bm)
         GlobalFree(bm);
+    if (fz)
+        GlobalFree(fz);
     return 1;
 }
 /* gefuellt wird in Geraetepunkten: mit Abbildungsmodus (y nach oben,
