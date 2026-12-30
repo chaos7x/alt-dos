@@ -295,6 +295,31 @@ Entscheidungen des Nutzers (27./28.12.2026), auf `main` seit der Freigabe der
   28.12.2026, `docs/FUNKTIONEN.md`), seit 30.12.2026 ohne Neustart
   („Laden ohne Neustart“).
 
+- Verdichteter Ton (30.12.2026 auf `main`, `docs/CODEC.md`,
+  `docs/CODEC-AV.md`): MP3, AAC, ALAC, FLAC, Vorbis und ADPCM in PLAY,
+  Medienwiedergabe und Win16. Neue Videoformate kommen nicht in die 6.9
+  (siehe 6.10).
+
+#### 6.10: Video (vorgemerkt)
+
+Entscheidung des Nutzers (30.12.2026): „6.9 ist für audio. Video kommt 6.10“.
+Noch kein Code, Beginn auf Wort des Nutzers. Daneben legt die 6.10 die
+Grafikschnittstelle endgültig fest (nächster Abschnitt, `docs/DDI.md`).
+
+- **MPEG-1** (`.MPG`): Dekoder aus `rmagic/` (PL_MPEG, Festkomma). Pentium II/233
+  in 86Box 86 % mit Ton und Farbe bei 352×240 und 1.150 kbit/s
+  (`docs/REELMAGIC.md` „Last“).
+- **DivX 3** (MS-MPEG4 v3): libavcodec, wie bei `AV.COD`. Pentium II/233 grob
+  65–80 % bei 352×288 und 25 Bildern/s, dazu rund 1,5 MB RAM – aus gezählten
+  Befehlen geschätzt, nicht in 86Box gemessen. Über die Hälfte davon ist die
+  IDCT, dort lohnt sich ein eigener Kern.
+- Einbau als Dateileser und Dekoder im Codec-Dienst (`docs/CODEC.md`).
+- **Falle**: Es gibt `.MPG` mit DivX 3 in der MPEG-1-Hülle, ohne Hinweis im Kopf
+  und mit Bildern, die nicht an Paketgrenzen beginnen. Kennzeichen: keine
+  Startcodes 000001B3h/00h im Strom E0h. Wo das nächste Bild anfängt, zeigt nur
+  der Bitstand des Dekoders (hinter einem I-Bild 17 Bit Zusatzkopf, dann auf das
+  Byte aufrunden). So geprüft an 10.211 Bildern (am PC).
+
 #### Trennung von Kernel und Subsystemen (6.8, vorgemerkt)
 
 Entscheidung des Nutzers (22.12.2026): Als letzte größere Neuerung kommt
