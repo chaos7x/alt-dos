@@ -307,7 +307,7 @@ class Check:
         nd = (self.dbe - self.dbs + 1) // 4
         for i in range(nd):
             if not self.dbmap[i >> 3] & (1 << (i & 7)) and self.dbs + 4 * i not in self.dn_used:
-                self.err('Band-Dnode %d belegt, aber unbenutzt' % (self.dbs + 4 * i))
+                self.err('Band-Dnode %d belegt, aber unbenutzt (verloren)' % (self.dbs + 4 * i))
 
 
 def main():
