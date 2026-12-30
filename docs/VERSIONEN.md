@@ -72,6 +72,21 @@ Geprüft in QEMU: Zeit bis zum Schreiben, zwei `XCOPY` nebeneinander mit 4 und
 16 MB und danach abgeschaltet (alle Dateien gleich, `fsck.fat` sauber). Skripte auf
 `main` unter `tests/durchsicht/kern/`.
 
+Teil 11 (30.12.2026), Kernel: Speicherverwaltung und Auslagerung
+(`mem.c`, `shrseg.c`, Auslagerung in `kernel.c`). Funde:
+- Passte `SWAPPER.DAT` nicht auf die Platte, blieb sie halb angelegt liegen: ihr
+  gehörte der ganze freie Platz, im Verzeichnis stand sie mit 0 Byte, und AT-DOS
+  meldete nur „Keine Auslagerungsdatei“. Jetzt verschwindet sie wieder.
+- `SWAPPATH=C:\SWAP 65532` gab 6,5 MB statt der höchstens möglichen 8 MB (ab 65.530
+  wurden die letzten Ziffern übergangen).
+- War der Speicher voll, scheiterte das Verkleinern eines Segments (`SEG_REALLOC`,
+  also `GlobalReAlloc`), weil es erst einen neuen Block für die Kopie brauchte.
+  Jetzt wird an Ort und Stelle gekürzt, das spart auch die Kopie.
+
+Geprüft in QEMU mit 2, 4 und 8 MB (42 gescheiterte Verkleinerungen vorher, keine
+nachher), zwei `XCOPY` nebeneinander, R_KRNL mit 4 MB, die Seitensuche in `mem.c` mit
+12 Zufallsläufen gegen eine Referenz. Skripte auf `main` unter `tests/durchsicht/`.
+
 AT-DOS 5.8 freigegeben (Entscheidung des Nutzers, 28.12.2026: „Beide
 freigeben“, zusammen mit der 6.8.1): Zweig `5.8`, Quellen wie `test-5.8`
 Build 240.789 (070611aa), danach nur CI und Doku. Ein Push dorthin baut per

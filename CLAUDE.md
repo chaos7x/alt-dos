@@ -2167,6 +2167,10 @@ Fehler seitdem ohne Rückfrage in 5.8.1 (Entscheidung des Nutzers).
 (main „Teil 10“): Frist von `CACHE=` mit 100 statt 18 Takten je Sekunde,
 Leerzeichen in `CACHE=1024, 5`. SWAPPINESS und `cfg_env` gibt es hier nicht.
 
+(341) erledigt 30.12.2026 (auch 5.8.1) – Durchsicht der Speicherverwaltung
+(main „Teil 11“): halb angelegte SWAPPER.DAT wieder weg, Größe in SWAPPATH=,
+`SEG_REALLOC` verkleinert an Ort und Stelle. Paging und VEMS.SYS gibt es hier nicht.
+
 **Fehlerbehebungen aus 6.8 sind bis (306) übernommen** (28.12.2026; bis
 (292) = main ed91b7df am 27.12.2026). Was darüber „offen“ heißt, sind neue Funktionen oder Tempo
 und kommt nur auf Wort des Nutzers; beim nächsten Durchgang ab (307)
