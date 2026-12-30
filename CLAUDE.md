@@ -2238,6 +2238,9 @@ pal.c, `FrameRect` in user.c, `SELECTOBJECT16` in ordinals.txt; Messreihe R_GD2 
 
 (358) erledigt 30.12.2026 (auch 5.8.1) – Durchsicht Fenster, Menüs, Textfelder, Dialoge
 (main „Teil 22“): user.c, user2.c, u16x.c, menu.c, edit.c, dlg.c, combo.c; Messreihe R_US2 nur auf main.
+(359) offen (neue Funktion, nur auf Wort des Nutzers) – Build-Nummer im
+  Info-Fenster hinter der Version (main eed5208, `gui/about.c`, eine Zeile;
+  `atver.h` -> `version.h`).
 
 **Fehlerbehebungen aus 6.8 sind bis (306) übernommen** (28.12.2026; bis
 (292) = main ed91b7df am 27.12.2026). Was darüber „offen“ heißt, sind neue Funktionen oder Tempo
