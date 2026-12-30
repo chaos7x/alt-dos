@@ -694,6 +694,9 @@ alles an.
 Trägt die EXE „Subsystem 4.0“, meldet `GetVersion` Windows 95, sonst Win32s
 1.30. Ein Eintrag in der Registry geht vor: 400h heißt Windows 95, 0 heißt
 Win32s. „Meldet Windows 95“ im Programm-Manager zeigt, was gerade gilt.
+Seit 30.12.2026 (6.9) ist der Haken grau, wenn das Programm nach seinem
+Kopf sicher kein Win32-Programm ist (FAPI, Win16); findet er die Datei
+nicht, bleibt er wählbar. QEMU.
 
 ### Kosten
 

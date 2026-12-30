@@ -1275,6 +1275,7 @@ static const char VKEY[] = "HKEY_LOCAL_MACHINE\\SOFTWARE\\AT-DOS\\Windows-Versio
 static const char SKEY[] = "HKEY_LOCAL_MACHINE\\SOFTWARE\\AT-DOS\\Separate-Process";
 static BYTE dw95, dsep;                 /* angekreuzt beim Oeffnen       */
 static BYTE dnot16;                     /* sicher kein Win16-Programm    */
+static BYTE dnot32;                     /* sicher kein Win32-Programm    */
 static short vname(char *o, const char *c)      /* Befehlszeile -> NAME.EXE */
 {
     short k = 0, j;
@@ -1306,7 +1307,7 @@ static short is95(const char *cmd, const char *dir)
     DWORD v, set;
     WORD h;
     short k, i, r = 0;
-    dnot16 = 0;
+    dnot16 = dnot32 = 0;
     if (!vname(p, cmd))
         return 0;
     set = GuiRegGetDword(VKEY, p, 0xFFFFFFFFUL);
@@ -1330,14 +1331,17 @@ static short is95(const char *cmd, const char *dir)
     }
     if (FAPI_FAILED(h))
         return set != 0xFFFFFFFFUL && set >= 0x400;
-    dnot16 = 1;
+    dnot16 = dnot32 = 1;
     if (DosRead(h, b, 64) == 64 && b[0] == 'M' && b[1] == 'Z') {
         v = *(DWORD *)(b + 60);
         if (!FAPI_FAILED(DosSeek(h, &v)) && DosRead(h, b, 64) == 64) {
             if (b[0] == 'N' && b[1] == 'E' && b[54] == 2)
                 dnot16 = 0;             /* NE fuer Windows                */
-            if (b[0] == 'P' && b[1] == 'E' && !b[2] && DosRead(h, b, 12) == 12)
-                r = b[8] >= 4;          /* MajorSubsystemVersion          */
+            if (b[0] == 'P' && b[1] == 'E' && !b[2]) {
+                dnot32 = 0;
+                if (DosRead(h, b, 12) == 12)
+                    r = b[8] >= 4;      /* MajorSubsystemVersion          */
+            }
         }
     }
     DosClose(h);
@@ -1357,6 +1361,7 @@ static long pproc(HWND h, WORD m, WORD wp, DWORD lp)
         GuiCheckDlgButton(h, 23, dmin);
         dw95 = (BYTE)is95(d2, d4);
         GuiCheckDlgButton(h, 24, dw95);
+        GuiEnableWindow(GuiGetDlgItem(h, 24), !dnot32);
         dsep = (BYTE)(vname(tmp, d2) && GuiRegGetDword(SKEY, tmp, 0));
         GuiCheckDlgButton(h, 25, dsep);
         GuiEnableWindow(GuiGetDlgItem(h, 25), !dnot16);
