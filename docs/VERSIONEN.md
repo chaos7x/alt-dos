@@ -53,6 +53,13 @@ Dateizeiger und Pipes mehrerer Threads in OS/2-Programmen
 (`docs/OS2-1X.md`); `FAPI_SEEK` prüfte die Adresse des Ergebnisses nur auf
 Lesen.
 
+„Anzeige“ in der Systemsteuerung (30.12.2026, vom Nutzer gemeldet, auch in
+6.8.2 und 5.8.1): der Bildschirm wurde beim Öffnen für Sekunden schwarz, weil
+die Modi der Karte erst dann abgefragt wurden (6.x: Hunderte BIOS-Aufrufe,
+bei denen eine Matrox nichts zeigt; 5.x: die Modi werden dabei probeweise
+eingestellt). Die Oberfläche fragt jetzt schon beim Start, der Kernel merkt
+sich die Liste (`docs/TREIBER.md`, Matrox, Nachtrag 30.12.2026).
+
 Zweite Durchsicht nach gewöhnlichen Fehlern (29.12.2026, auf Wort des Nutzers
 auch in 6.8.2 und 5.8.1; alle stecken auch in 6.8.1 und 5.8), dazu rund
 360 Aufrufe der Textwerkzeuge mit Linux verglichen, geprüft in QEMU:

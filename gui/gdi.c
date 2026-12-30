@@ -8181,6 +8181,10 @@ int gdi_init(void)
     }
     if (!NK_FAILED(DosGetEnv("GUICOLORS", tv, sizeof(tv))) && tv[0] == '1')
         want = 4;
+    /* Liste der Modi schon jetzt vom BIOS holen, solange vorn Text steht;
+       der Kernel merkt sie. Bei 16 Farben fragte sonst erst "Anzeige" in
+       der Systemsteuerung - die Matrox zeigt dabei ein schwarzes Bild */
+    VioVesa(VESA_MODE, 0, &vm);
     if (gdi_setup(want, ww, hh))
         return -1;
     /* Matrox: das BIOS meldet vor dem ersten VESA-Modus nur 2 MB (vom
