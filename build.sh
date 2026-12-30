@@ -231,6 +231,7 @@ wcc $CFLAGS -fo=$B/smb3c.o apps/smb3c.c        # AES-CMAC/CCM, KDF (SMB 3)
 wcc $CFLAGS -fo=$B/rnd.o apps/rnd.c            # Zufall (FAPI_RANDOM gehasht)
 wcc $CFLAGS -fo=$B/krbcrypt.o apps/krbcrypt.c  # SHA-1, PBKDF2, AES-CTS (Kerberos)
 wcc $CFLAGS -fo=$B/krb5.o apps/krb5.c          # Kerberos v5 (KINIT, SMBCLI)
+wcc $CFLAGS -fo=$B/utf.o apps/utf.c            # UTF-8 <-> CP437 (Kerberos, LDAP)
 wcc $CFLAGS -fo=$B/ldapc.o apps/ldapc.c        # LDAP-Client (DOMJOIN, LOGON, NET1)
 wcc $CFLAGS -fo=$B/regcli.o apps/regcli.c    # Registrierung: Kunde von REGSRV
 wcc $CFLAGS -DRC_SEGDS -DRC_NO_OEM -fo=$B/regcli_s.o apps/regcli.c  # dasselbe, Puffer in eigenem Segment
@@ -283,9 +284,9 @@ for t in cmd keyb a b c mem more find grep less chkdsk ufat uhpfs $UTILAPPS; do
     case " ssh telnet " in *" $t "*) U="$U file $B/wterm.o" ;; esac
     case " sftp scp " in *" $t "*) U="$U file $B/sftpc.o" ;; esac
     [ $t = curl ] && U="$U file $B/tlsstub.o"          # kein TLS auf dem 286
-    [ $t = smbcli ] && U="$U file $B/smb3c.o file $B/sha512.o file $B/krb5.o file $B/krbcrypt.o file $B/rnd.o file $B/crypto.o file $B/arcutil.o"
+    [ $t = smbcli ] && U="$U file $B/tz.o file $B/smb3c.o file $B/sha512.o file $B/krb5.o file $B/krbcrypt.o file $B/utf.o file $B/rnd.o file $B/crypto.o file $B/arcutil.o"
     case " domjoin logon net1 gpupdate " in *" $t "*) U="$U file $B/ldapc.o" ;; esac
-    case " kinit klist kdestroy domjoin logon net1 gpupdate " in *" $t "*) U="$U file $B/krb5.o file $B/krbcrypt.o file $B/rnd.o file $B/crypto.o file $B/arcutil.o" ;; esac
+    case " kinit klist kdestroy domjoin logon net1 gpupdate " in *" $t "*) U="$U file $B/krb5.o file $B/krbcrypt.o file $B/utf.o file $B/rnd.o file $B/crypto.o file $B/arcutil.o" ;; esac
     case " reg hostname firewall regedit " in *" $t "*) U="$U file $B/regcli.o" ;; esac
     [ $t = regedit ] && U="$U file $B/regedit_g.o"
     [ $t = gpupdate ] && U="$U file $B/regcli_s.o"   # Puffer im eigenen Segment (DGROUP voll)

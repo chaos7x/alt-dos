@@ -370,6 +370,8 @@ void __far np_task_end(int t);
 
 unsigned __far ufs_fapi(unsigned usel, unsigned a1, unsigned a2, unsigned a3);
 void __far ufs_task_end(int t);
+int  __far ufs_busy(int t);             /* Dienst t bearbeitet einen Auftrag */
+void __far kf_ufs_in(int t);            /* kernel.c: Dienst einlagern     */
 int  __far ufs_lpt(int n);              /* LPTn umgeleitet (NET USE LPT1:) */
 int  __far ufs_lpt_write(int n, unsigned key, unsigned sel, unsigned off, unsigned len);
 void __far ufs_lpt_close(int n, unsigned key);

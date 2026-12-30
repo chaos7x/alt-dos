@@ -2225,6 +2225,11 @@ task_ftp.c, `hpool` in task_curl.c, `fbuf` in task_firewall.c.
 (354) offen (neue Funktion, nur auf Wort des Nutzers) – Farbschema „Redmond“ (Fortsetzung main 049d41e8: Menüs/Dialoge folgen dem Schema, Vorgabe „AT-DOS“ mit demselben Blau, `ctl_def`/`face_br`/`GetSysColorBrush` in gui/desk.c; zuerst main
 6d069333, 30.12.2026): task_control.c, `c2k`/`C2K_FACE` in gui/gdi.c, `desk_paint` in gui/desk.c.
 
+(355) erledigt 30.12.2026 (auch 5.8.1) – Durchsicht Registry/SMB (main „Teil 20“):
+`wsave`, `lsend`, `lalias` in task_smbcli.c, `apps/utf.c` (neu), `cat_q` in task_net.c,
+regsrv/regcli, `sk_slot` in net/tcp.h. Nur hier: `kf_ufs_in`, `seg_srv` (kernel.c),
+`ufs_busy` (ufs.c), FAPI_CLOSE eines Sockets ohne Kernelsperre.
+
 **Fehlerbehebungen aus 6.8 sind bis (306) übernommen** (28.12.2026; bis
 (292) = main ed91b7df am 27.12.2026). Was darüber „offen“ heißt, sind neue Funktionen oder Tempo
 und kommt nur auf Wort des Nutzers; beim nächsten Durchgang ab (307)

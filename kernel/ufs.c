@@ -82,6 +82,17 @@ static struct fapi_ufsreq __far *rq_new(int i, unsigned op, const char *path)
     return r;
 }
 
+/* Task t ist ein Dienst mit offenem Auftrag: der Auftraggeber haelt die
+   Kernelsperre, bis er fertig ist (kernel.c seg_srv) */
+int __far ufs_busy(int t)
+{
+    int i;
+    for (i = 0; i < NUFS; i++)
+        if (us[i].task == t && us[i].state == US_BUSY)
+            return 1;
+    return 0;
+}
+
 /* Auftrag abschicken und warten -> status (IFS_ERR bei Abbruch) */
 static int rq_go(int i)
 {
@@ -89,6 +100,7 @@ static int rq_go(int i)
     unsigned f;
     if (u->task < 0 || u->quit)
         return IFS_ERR;
+    kf_ufs_in(u->task);
     u->seq++;
     RQ(i)->seq = u->seq;
     RQ(i)->status = IFS_ERR;

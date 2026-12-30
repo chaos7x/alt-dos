@@ -347,11 +347,28 @@ static void rtt_sample(struct sock *s, unsigned m)
         s->trto = RTO_MAX;
 }
 
+/* freier Platz (NSOCK = keiner). Sind alle belegt, macht die aelteste
+   Verbindung im TIME_WAIT Platz, die schon geschlossen ist: kurz nach
+   LOGON standen sonst 2 s lang alle 16 so da, und NET USE scheiterte */
+static int sk_slot(void)
+{
+    int i, b = NSOCK;
+    for (i = 0; i < NSOCK; i++) {
+        if (!sk[i].used)
+            return i;
+        if (sk[i].type == SOCK_STREAM && sk[i].orphan && sk[i].st == TS_TIMEWT &&
+            (b == NSOCK || (long)(sk[i].tw - sk[b].tw) < 0))
+            b = i;
+    }
+    if (b < NSOCK)
+        sk_free(b);
+    return b;
+}
+
 static int sock_new(void)
 {
     int i, a, b;
-    for (i = 0; i < NSOCK && sk[i].used; i++)
-        ;
+    i = sk_slot();
     if (i == NSOCK || (a = blk_get()) < 0)
         return -1;
     if ((b = blk_get()) < 0) {
