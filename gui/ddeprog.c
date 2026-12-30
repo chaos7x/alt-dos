@@ -188,7 +188,8 @@ static const char __far *const __far dflt[] = {
     "Verwaltung|40|140|530|205|1\0\0\0\0\0\0\0\0\0\0",
     "Festplatten-Manager|DISKMAN.EXE||0", "Ger\xE4te-Manager|DEVMGR.EXE||0",
     "CONFIG.SYS|CFGEDIT.EXE||0", "PIF-Editor|PIFEDIT.EXE||0",
-    "Task-Manager|TASKMGR.EXE||0", "Diagnose|SYSINFO.EXE||0\0\0\0", 0,
+    "Task-Manager|TASKMGR.EXE||0", "Diagnose|SYSINFO.EXE||0\0\0\0",
+    "Registrierungs-Editor|REGEDIT.EXE||0", 0,
     "Autostart|110|250|300|110|1", 0,
     "Spiele|160|200|260|110|1", "Solit\xE4r|SOL.EXE||0\0\0",
     "Reversi|REVERSI.EXE||0", "Minesweeper|WINMINE.EXE||0", 0, 0

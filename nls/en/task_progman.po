@@ -439,3 +439,6 @@ msgstr "Write"
 
 msgid "PIF-Editor"
 msgstr "PIF Editor"
+
+msgid "Registrierungs-Editor"
+msgstr "Registry Editor"

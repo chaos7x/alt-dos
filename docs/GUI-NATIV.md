@@ -326,7 +326,11 @@ eigener Code, nichts übernommen.
   Systeminfo liegen dafür bei neuen Installationen nicht mehr in der
   Hauptgruppe. Vorhandene Gruppen räumt PROGMAN nicht um: dort kommt die
   Gruppe über „Standardgruppen wiederherstellen“ dazu, die alten Einträge
-  bleiben. Dieselbe Liste steht in `gui/ddeprog.c` (`dflt`), falls ein
+  bleiben. Seit 31.12.2026 (gewünscht) liegt dort auch der
+  Registrierungs-Editor (`REGEDIT.EXE`, eigenes Symbol aus
+  `tools/mkicons.py`); in vorhandenen Installationen kommt er ebenso über
+  „Standardgruppen wiederherstellen“ dazu.
+  Dieselbe Liste steht in `gui/ddeprog.c` (`dflt`), falls ein
   Setup per DDE vor dem ersten Start der Shell Gruppen anlegt; dort
   fehlten bis dahin Kartei, Paintbrush, Autostart und Spiele. QEMU
   (deutsch, englisch, alte ATPROG.INI, DDE `CreateGroup` ohne INI).

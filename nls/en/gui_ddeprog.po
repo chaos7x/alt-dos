@@ -19,6 +19,9 @@ msgstr "Command Line|CMD.EXE|PROGMAN.EXE|3"
 msgid "DOS-Box|COMMAND.COM|PROGMAN.EXE|4"
 msgstr "DOS Box|COMMAND.COM|PROGMAN.EXE|4"
 
+msgid "Registrierungs-Editor|REGEDIT.EXE||0"
+msgstr "Registry Editor|REGEDIT.EXE||0"
+
 msgid "Diagnose|SYSINFO.EXE||0\000\000\000"
 msgstr "Diagnostics|SYSINFO.EXE||0"
 

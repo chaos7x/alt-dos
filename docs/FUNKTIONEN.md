@@ -304,7 +304,7 @@ Weiterarbeit der 286-Linie (freigegeben: `5.0` bis `5.8`, neueste: `v5.8`).
   wiederherstellen“ ergänzt fehlende Gruppen und Programme der
   Grundausstattung, eigene bleiben (6.7). Gruppe „Verwaltung“ wie bei
   Windows NT (6.7): Festplatten-, Geräte- und Task-Manager, Systeminfo
-  (seit 6.8 „Diagnose“).
+  (seit 6.8 „Diagnose“), seit 6.9 auch der Registrierungs-Editor.
   Seit 24.12.2026 dürfen
   Einträge auch auf Dokumente zeigen (`Beispiel.XLS`): sie öffnen das
   zugeordnete Programm und zeigen dessen Symbol; läuft es schon, bekommt
