@@ -100,15 +100,20 @@ static const DWORD vga16[16] = {
     0xFF0000UL, 0xFF00FFUL, 0xFFFF00UL, 0xFFFFFFUL };
 /* ---- Farben ------------------------------------------------------------ */
 /* Schemata in der Reihenfolge der COLOR_-Nummern (COLORREF 00BBGGRR) */
-#define NSCH 6
+#define NSCH 7
 static const char *const sch_name[NSCH] = {
-    "AT-DOS (Vorgabe)", "Ozean", "Petrol", "W\xFCste", "Graustufen",
+    "AT-DOS (Vorgabe)", "Windows 2000", "Ozean", "Petrol", "W\xFCste", "Graustufen",
     "Hoher Kontrast" };
 static const DWORD sch[NSCH][21] = {
     { 0xC0C0C0UL, 0x808000UL, 0x800000UL, 0xFFFFFFUL, 0xFFFFFFUL, 0xFFFFFFUL,
       0x000000UL, 0x000000UL, 0x000000UL, 0xFFFFFFUL, 0xC0C0C0UL, 0xC0C0C0UL,
       0xC0C0C0UL, 0x800000UL, 0xFFFFFFUL, 0xC0C0C0UL, 0x808080UL, 0x808080UL,
       0x000000UL, 0x000000UL, 0xFFFFFFUL },
+    /* Farbwerte des Standardschemas von Windows 2000 (Desktop 58 110 165) */
+    { 0xC8D0D4UL, 0xA56E3AUL, 0x6A240AUL, 0x808080UL, 0xC8D0D4UL, 0xFFFFFFUL,
+      0x000000UL, 0x000000UL, 0x000000UL, 0xFFFFFFUL, 0xC8D0D4UL, 0xC8D0D4UL,
+      0x808080UL, 0x6A240AUL, 0xFFFFFFUL, 0xC8D0D4UL, 0x808080UL, 0x808080UL,
+      0x000000UL, 0xC8D0D4UL, 0xFFFFFFUL },
     { 0xC0C0C0UL, 0x800000UL, 0x808000UL, 0xFFFFFFUL, 0xFFFFFFUL, 0xFFFFFFUL,
       0x000000UL, 0x000000UL, 0x000000UL, 0xFFFFFFUL, 0xC0C0C0UL, 0xC0C0C0UL,
       0x808000UL, 0x808000UL, 0xFFFFFFUL, 0xC0C0C0UL, 0x808080UL, 0x808080UL,

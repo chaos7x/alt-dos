@@ -1641,6 +1641,19 @@ außer die Datei liegt schon in `\DOS\FONTS`. Liste sortiert (`LBS_SORT`),
 nennt beides. Geprüft in QEMU: AT-Schriften mit Namen, `[fonts]`-Einträge
 dazu, doppelte Datei ausgeblendet, Schlüssel entfernt, Datei gelöscht.
 
+Schema „Windows 2000“ (6.9, 30.12.2026, Wunsch des Nutzers wegen des
+Blaus der Arbeitsfläche): Farbwerte des Standardschemas von Windows 2000
+(Desktop 58 110 165, Flächen 212 208 200, Titel 10 36 106), Vorgabe bleibt
+„AT-DOS“. Dafür in `gui/gdi.c`: in High und True Color stehen die sonst
+ungenutzten Nummern 251–253 für diese drei Farben (`c2k`), damit auch
+Rahmen, Knöpfe und Desktop (`dc_rawfill`, `gfx_fill`) sie genau treffen;
+mit 256 Farben gilt die nächste Farbe des Würfels (51 102 153). Mit 16
+Farben wird 212 208 200 zu Hellgrau (die Regel von Windows 3.1 ergäbe
+Weiß), und `desk_paint` rastert eine Desktopfarbe, die keine Grundfarbe
+ist. Menüleiste und Dialogflächen bleiben weiß (fest im Entwurf). Geprüft
+in QEMU mit 16 und 256 Farben, High und True Color, High Color auch nach
+dem Neustart.
+
 Geprüft in QEMU: alle Dialoge, Schema „Ozean“ sofort und nach dem Neustart
 der GUI, WIN.INI-Einträge, COUNTRY=043 an Stelle von COUNTRY=049, Datum
 gesetzt. 86Box 386DX/40 mit 16 MB, ET4000/W32i und SB16: Tastatur
