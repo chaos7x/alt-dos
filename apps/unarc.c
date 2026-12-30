@@ -60,10 +60,15 @@ static int seek(unsigned long pos)
     return FAPI_FAILED(DosSeek(harc, &sp));
 }
 
+static int rderr;                       /* Lesefehler im Archiv          */
 static unsigned rdn(unsigned char *b, unsigned n)   /* bis n Bytes       */
 {
     unsigned r = DosRead(harc, b, n);
-    return FAPI_FAILED(r) ? 0 : r;
+    if (FAPI_FAILED(r)) {
+        rderr = 1;
+        return 0;
+    }
+    return r;
 }
 
 static int rd(unsigned char *b, unsigned n)     /* genau n Bytes        */
@@ -259,7 +264,7 @@ static int lha_next(void)
 
     e_hstart = apos;
     if (seek(apos) || rdn(hb, 22) < 22 || hb[0] == 0)
-        return 0;                       /* Ende (0-Byte oder Dateiende)  */
+        return rderr ? -1 : 0;          /* Ende (0-Byte oder Dateiende)  */
     if (!lha_ok(hb))
         return -1;
     lvl = hb[20];
@@ -608,7 +613,8 @@ static void entry(void)
     if (e_nocrc)
         crc = e_crc;
     if (hout != 0xFFFF) {
-        DosClose(hout);
+        if (FAPI_FAILED(DosClose(hout)) && !rc)
+            rc = LZ_EWRITE;
         if (!rc && crc == e_crc) {
             fi.mask = 3;
             fi.attr = e_attr & 0x27;

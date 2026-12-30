@@ -16,6 +16,7 @@
  */
 #include "fapi.h"
 #include "util.h"
+#include "flist.h"
 
 #define WSZ     4096
 #define WMASK   4095
@@ -25,11 +26,11 @@
 #define STEPS   48
 
 static char args[FAPI_ARGLEN], spec[FAPI_PATHLEN], dstspec[FAPI_PATHLEN];
-static char dir[FAPI_PATHLEN], pat[FAPI_PATHLEN], full[FAPI_PATHLEN], tgt[FAPI_PATHLEN];
+static char dir[FAPI_PATHLEN], pat[FAPI_PATHLEN], tgt[FAPI_PATHLEN];
 static unsigned char win[WSZ], la[MAXL], ib[2048], ob[2048], grp[17];
 static unsigned head[HSZ], prv[WSZ];
 static unsigned hin, hout, ipos, ilen, opos, errors, done_n;
-static int ieof, o_r;
+static int ieof, o_r, rderr, todir;
 static unsigned long insize, outsize;
 
 static int getb(void)
@@ -38,7 +39,9 @@ static int getb(void)
         if (ieof)
             return -1;
         ilen = DosRead(hin, ib, sizeof(ib));
-        if (ilen == FAPI_ERROR || ilen == 0) {
+        if (FAPI_FAILED(ilen))
+            rderr = 1;
+        if (rderr || ilen == 0) {
             ilen = 0;
             ieof = 1;
             return -1;
@@ -147,13 +150,15 @@ static int pack(void)
     return flush_out();
 }
 
-static void compress_one(const char *from, const char *to, int todir)
+static void compress_one(const char *from, struct fapi_dirent *e)
 {
+    const char *to = dstspec;
     static unsigned char hdr[14] = { 'S', 'Z', 'D', 'D', 0x88, 0xF0, 0x27, 0x33, 'A', 0 };
     static unsigned long zero;
     unsigned k, i;
     const char *b = base_name((char *)from);
 
+    (void)e;
     if (todir) {
         join(tgt, to, b, sizeof(tgt));
     } else
@@ -200,7 +205,7 @@ static void compress_one(const char *from, const char *to, int todir)
         return;
     }
     ipos = ilen = opos = 0;
-    ieof = 0;
+    ieof = rderr = 0;
     insize = outsize = 0;
     for (i = 0; i < 10; i++)            /* Kopf, Groesse kommt danach   */
         putb(hdr[i]);
@@ -209,8 +214,8 @@ static void compress_one(const char *from, const char *to, int todir)
     puts(from);
     puts(" -> ");
     puts(tgt);
-    if (pack()) {
-        puts("  Schreibfehler (Datentr\x84ger voll?)\r\n");
+    if (pack() || rderr) {
+        puts(rderr ? "  Lesefehler\r\n" : "  Schreibfehler (Datentr\x84ger voll?)\r\n");
         DosClose(hout);
         DosClose(hin);
         DosDelete(tgt);
@@ -223,9 +228,14 @@ static void compress_one(const char *from, const char *to, int todir)
     hdr[11] = (unsigned char)(insize >> 8);
     hdr[12] = (unsigned char)(insize >> 16);
     hdr[13] = (unsigned char)(insize >> 24);
-    DosWrite(hout, hdr + 10, 4);
-    DosClose(hout);
+    k = DosWrite(hout, hdr + 10, 4) != 4;
     DosClose(hin);
+    if (FAPI_FAILED(DosClose(hout)) || k) {
+        puts("  Schreibfehler (Datentr\x84ger voll?)\r\n");
+        DosDelete(tgt);
+        errors++;
+        return;
+    }
     puts("  (");
     put_num(insize, 0, 1);
     puts(" -> ");
@@ -236,10 +246,8 @@ static void compress_one(const char *from, const char *to, int todir)
 
 void main(void)
 {
-    static struct fapi_dirent e;
     char *a, *b;
-    unsigned n, cnt = 0;
-    int todir;
+    int more;
 
     DosGetArgs(args);
     for (a = skip(args); *a; a = next_word(a)) {
@@ -278,18 +286,15 @@ void main(void)
         puts("Ziel fehlt: COMPRESS Quelle Ziel  oder  COMPRESS /R Quelle\r\n");
         DosExit(1);
     }
-    for (n = 0; !FAPI_FAILED(DosFindEntry(&e, n, dir)); n++) {
-        if ((e.attr & 0x18) || !match(e.name, pat))
-            continue;
-        cnt++;
-        join(full, dir, e.name, sizeof(full));
-        compress_one(full, dstspec, todir);
-    }
-    if (!cnt) {
+    if (!list_each(dir, pat, compress_one, &more) && !more) {
         puts("Datei nicht gefunden - ");
         puts(spec);
         puts("\r\n");
         DosExit(1);
+    }
+    if (more) {
+        puts("Zu viele Dateien, den Rest noch einmal aufrufen\r\n");
+        errors++;
     }
     put_num(done_n, 0, 0);
     puts(" Datei(en) gepackt\r\n");

@@ -211,6 +211,7 @@ wcc $CFLAGS -fo=$B/lzx.o apps/lzx.c          # LZX (Cabinet, COREFONT)
 wcc $CFLAGS -fo=$B/flate.o apps/flate.c      # Deflate, CRC-32 (Packprogramme)
 wcc $CFLAGS -fo=$B/partlib.o apps/partlib.c  # Partitionstabellen (FDISK, CFDISK)
 wcc $CFLAGS -fo=$B/arcutil.o apps/arcutil.c
+wcc $CFLAGS -fo=$B/flist.o apps/flist.c
 wcc $CFLAGS -fo=$B/tlsstub.o apps/tlsstub.c    # CURL ohne TLS
 wcc $CFLAGS -fo=$B/tz.o apps/tz.c              # Zeitzone (SNTP, NET TIME)
 wcc $CFLAGS -fo=$B/crypto.o apps/crypto.c      # SHA-256, HMAC, AES-GCM (SMB)
@@ -263,6 +264,7 @@ for t in cmd keyb a b c mem more find grep less chkdsk ufat uhpfs $UTILAPPS; do
     U=""
     case " $UTILAPPS " in *" $t "*) U="file $B/util.o" ;; esac
     case " $ARCAPPS " in *" $t "*) U="$U file $B/flate.o file $B/arcutil.o" ;; esac
+    case " gzip gunzip compress " in *" $t "*) U="$U file $B/flist.o" ;; esac
     case " $LZHAPPS " in *" $t "*) U="$U file $B/lzh.o file $B/arcutil.o" ;; esac
     case " fdisk cfdisk " in *" $t "*) U="$U file $B/partlib.o" ;; esac   # Partitionstabellen
     case " fm deltree winfile packdisk " in *" $t "*) U="$U file $B/mnt.o" ;; esac

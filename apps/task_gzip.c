@@ -17,26 +17,40 @@
 #include "util.h"
 #include "flate.h"
 #include "arcutil.h"
+#include "flist.h"
 
 static char args[FAPI_ARGLEN], spec[FAPI_PATHLEN], dir[FAPI_PATHLEN], pat[FAPI_PATHLEN];
-static char full[FAPI_PATHLEN], tgt[FAPI_PATHLEN], hname[FAPI_PATHLEN];
+static char tgt[FAPI_PATHLEN], hname[FAPI_PATHLEN];
 static int o_d, o_c, o_k, o_f, o_l, o_t, o_v, o_q, level = 6;
 static unsigned hin, hout, errors, nfiles;
+static int rderr;                       /* Lesefehler in der Quelle      */
 static unsigned long crc, isize;
 static unsigned char hb[16];
-static struct fapi_dirent e;
+static unsigned long srcsize;
+
+static void out(const char *s)
+{
+    if (o_c && s)                       /* Daten gehen nach STDOUT       */
+        DosWrite(STDERR, s, slen(s));
+    else if (s)
+        puts(s);
+}
 
 static void say(const char *a, const char *b, const char *c)
 {
-    if (a) puts(a);
-    if (b) puts(b);
-    if (c) puts(c);
+    out(a);
+    out(b);
+    out(c);
 }
 
 static unsigned rd(unsigned char *b, unsigned n)
 {
     unsigned r = DosRead(hin, b, n);
-    return FAPI_FAILED(r) ? 0 : r;
+    if (FAPI_FAILED(r)) {
+        rderr = 1;                      /* nicht mit dem Ende verwechseln */
+        return 0;
+    }
+    return r;
 }
 
 static unsigned rd_crc(unsigned char *b, unsigned n)
@@ -185,18 +199,21 @@ static void compress_file(const char *path, unsigned date, unsigned time)
             return;
         }
     }
+    rderr = 0;
     rc = pack(path, date, time);
     DosClose(hin);
-    if (o_c)
-        return;
-    DosClose(hout);
-    if (rc) {
-        DosDelete(tgt);
-        say("gzip: ", path, rc == FL_EWRITE ? ": Schreibfehler (Datentr\x84ger voll?)\r\n" :
+    if (!o_c && end_file(hout, !o_k) && !rc)
+        rc = FL_EWRITE;
+    if (rc || rderr) {
+        if (!o_c)
+            DosDelete(tgt);
+        say("gzip: ", path, rderr ? ": Lesefehler\r\n" : rc == FL_EWRITE ? ": Schreibfehler (Datentr\x84ger voll?)\r\n" :
                             ": nicht gen\x81gend Arbeitsspeicher\r\n");
         errors++;
         return;
     }
+    if (o_c)
+        return;
     fi.mask = 2;
     fi.date = date;
     fi.time = time;
@@ -263,8 +280,11 @@ static int unpack(const char *name)
     fl_read = rd;
     fl_write = wr_crc;
     fl_nin = fl_nout = 0;
+    rderr = 0;
     for (;;) {
         r = header(first);
+        if (rderr)
+            goto rerr;
         if (r == 2 && !first)
             return 0;
         if (r == 3) {
@@ -281,6 +301,8 @@ static int unpack(const char *name)
         isize = 0;
         r = inflate();
         if (r) {
+            if (rderr)
+                goto rerr;
             say("gzip: ", name, r == FL_EWRITE ? ": Schreibfehler (Datentr\x84ger voll?)\r\n" :
                                 r == FL_EEOF ? ": unerwartetes Ende der Daten\r\n" :
                                 ": Daten fehlerhaft\r\n");
@@ -289,6 +311,8 @@ static int unpack(const char *name)
         for (k = 0; k < 8; k++) {
             r = fl_getc();
             if (r < 0) {
+                if (rderr)
+                    goto rerr;
                 say("gzip: ", name, ": unerwartetes Ende der Daten\r\n");
                 return 1;
             }
@@ -299,6 +323,9 @@ static int unpack(const char *name)
             return 1;
         }
     }
+rerr:
+    say("gzip: ", name, ": Lesefehler\r\n");
+    return 1;
 }
 
 /* Name ohne Endung: .gz .z -gz -z _z; .tgz/.taz -> .tar */
@@ -359,19 +386,22 @@ static void decompress_file(const char *path, unsigned date, unsigned time)
     }
     rc = unpack(path);
     DosClose(hin);
+    if (rc)
+        errors++;
     if (o_c)
         return;
     if (o_t) {
-        if (rc)
-            errors++;
-        else if (o_v)
+        if (!rc && o_v)
             say(path, ":\tOK\r\n", 0);
         return;
     }
-    DosClose(hout);
+    if (end_file(hout, !o_k) && !rc) {
+        say("gzip: ", path, ": Schreibfehler (Datentr\x84ger voll?)\r\n");
+        errors++;
+        rc = 1;
+    }
     if (rc) {
         DosDelete(tgt);
-        errors++;
         return;
     }
     fi.mask = 2;
@@ -380,7 +410,7 @@ static void decompress_file(const char *path, unsigned date, unsigned time)
     DosSetFInfo(tgt, &fi);
     if (o_v) {
         say(path, ":\t", 0);
-        put_ratio(fl_nout, e.size);
+        put_ratio(fl_nout, srcsize);
         say(" -- ", o_k ? "erzeugt " : "ersetzt durch ", tgt);
         puts("\r\n");
     }
@@ -483,21 +513,22 @@ static int opt(char *a)
     return 1;
 }
 
-static void one(const char *path, unsigned date, unsigned time, unsigned long size)
+static void one(const char *path, struct fapi_dirent *e)
 {
+    srcsize = e->size;
     if (o_l)
-        list_file(path, size);
+        list_file(path, e->size);
     else if (o_d || o_t)
-        decompress_file(path, date, time);
+        decompress_file(path, e->date, e->time);
     else
-        compress_file(path, date, time);
+        compress_file(path, e->date, e->time);
 }
 
 void main(void)
 {
     char *a, *b;
-    unsigned n, found, d = 0, t = 0;
-    int any = 0;
+    unsigned d = 0, t = 0;
+    int any = 0, more;
 
 #ifdef GUNZIP
     o_d = 1;
@@ -530,21 +561,19 @@ void main(void)
         *b = 0;
         if (slen(dir) > 3)
             dir[slen(dir) - 1] = 0;
-        for (n = 0, found = 0; !FAPI_FAILED(DosFindEntry(&e, n, dir)); n++) {
-            if ((e.attr & 0x18) || !match(e.name, pat))
-                continue;
-            found++;
-            join(full, dir, e.name, sizeof(full));
-            one(full, e.date, e.time, e.size);
-        }
-        if (!found) {
+        if (!list_each(dir, pat, one, &more) && !more) {
             say("gzip: ", spec, ": nicht gefunden\r\n");
+            errors++;
+        }
+        if (more) {
+            say("gzip: ", spec, ": zu viele Dateien, den Rest noch einmal aufrufen\r\n");
             errors++;
         }
     }
     if (!any) {                         /* Filter                        */
         hin = STDIN;
         hout = STDOUT;
+        o_c = !o_l && !o_t;
         if (o_l) {
             puts("gzip: -l braucht einen Dateinamen\r\n");
             DosExit(1);
@@ -557,9 +586,16 @@ void main(void)
             if (unpack("Standardeingabe"))
                 errors++;
         } else {
+            int rc;
             fat_now(&d, &t);
-            if (pack(0, d, t))
+            rderr = 0;
+            rc = pack(0, d, t);
+            if (rc || rderr) {
+                say("gzip: Standardeingabe", rderr ? ": Lesefehler\r\n" : rc == FL_EWRITE ?
+                    ": Schreibfehler (Datentr\x84ger voll?)\r\n" :
+                    ": nicht gen\x81gend Arbeitsspeicher\r\n", 0);
                 errors++;
+            }
         }
     }
     if (o_l && nfiles > 1) {

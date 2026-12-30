@@ -127,7 +127,8 @@ static const unsigned char clord[19] = {
 #define WSIZE   32768U
 #define WMASK   32767U
 
-static unsigned char win[WSIZE];        /* Fenster = Ausgabepuffer      */
+#define win     fl_win                  /* Fenster = Ausgabepuffer      */
+unsigned char win[WSIZE];               /* auch Lesepuffer von TAR       */        /* Fenster = Ausgabepuffer      */
 static unsigned wpos;
 static unsigned long wtot;              /* bisher ausgegeben             */
 static unsigned bb;                     /* Bitpuffer (bis 16 Bit)       */
