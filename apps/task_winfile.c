@@ -274,7 +274,7 @@ static short ext_is(const char *n, const char *list)
     return 0;
 }
 static const char progs[] = "EXE COM BAT CMD PIF";
-static const char docs[] = "TXT INI CFG LOG MAC C H ASM INC BAS PAS MD LST ME DOC SYS WRI WAV MID AVI MP3 MP2 M4A AAC FLAC OGG CRD CLP TRM CAL REC HLP";
+static const char docs[] = "TXT INI CFG LOG MAC C H ASM INC BAS PAS MD LST ME DOC SYS WRI WAV MID AVI MP3 MP2 MPA M4A M4B MP4 AAC FLAC FLA OGG OGA CRD CLP TRM CAL REC HLP";
 
 /* Zuordnung: WIN.INI [Extensions] (Programm ^.ext), sonst eingebaut */
 static int assoc(const char *file, char *cmd, WORD n)
@@ -296,7 +296,7 @@ static int assoc(const char *file, char *cmd, WORD n)
         return 1;
     }
     if (ext_is(file, docs)) {
-        scopy(cmd, ext_is(file, "WAV MID AVI MP3 MP2 M4A AAC FLAC OGG") ? "MEDIA.EXE" :
+        scopy(cmd, ext_is(file, "WAV MID AVI MP3 MP2 MPA M4A M4B MP4 AAC FLAC FLA OGG OGA") ? "MEDIA.EXE" :
                    ext_is(file, "CRD") ? "CARDFILE.EXE" :
                    ext_is(file, "CLP") ? "CLIPBRD.EXE" :
                    ext_is(file, "TRM") ? "TERMINAL.EXE" :
