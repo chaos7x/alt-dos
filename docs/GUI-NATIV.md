@@ -791,8 +791,9 @@ haben feste Feldbreiten: Die FAPI32 der 7.x kann die Aufrufe unverändert
 Metadateien spielt weiter `WIN16.DLL` ab. Liegt eine in der Ablage, ohne
 dass ein Win16-Programm lief (aus einer `.CLP`), holt `w16_need()` sie nach.
 Bild aus 256 Farben als `CF_DIB`: `bmp_dibp` nimmt jetzt die Palette aus der
-Ablage; vorher rechnete der Server mit der Vorgabepalette (betraf auch das
-Einfügen im Schreibprogramm).
+Ablage; vorher galten die gerade eingestellten Farben, und sie stimmten nicht mehr,
+sobald das Programm mit dem Bild geschlossen war (falsche Farben beim
+Einfügen ins Schreibprogramm; auch in 6.8.2 und 5.8.1 behoben).
 
 Geprüft in QEMU (reine Programmlogik, 16 und 256 Farben, deutsch und
 englisch): `\DEMO\CLIPTEST.EXE` prüft jetzt auch Maße, Zeichnen, Dateiform
