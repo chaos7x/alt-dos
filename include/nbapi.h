@@ -291,8 +291,8 @@ static unsigned nba_mdel(unsigned h)
     nba_pw(NBM_P0, h);
     return nba_mgo();
 }
-/* w[0..4]: groesste Nachricht, Groesse, naechste, ihr Vorrang, Anzahl;
-   die naechste ist 0 statt FFFFh, wenn keine da ist (wie OS/2) */
+/* w[0..4]: groesste Nachricht, Groesse, naechste (FFFFh: keine da), ihr
+   Vorrang, Anzahl */
 static unsigned nba_minfo(unsigned h, unsigned short *w)
 {
     unsigned r, i;

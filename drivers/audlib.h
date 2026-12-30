@@ -422,6 +422,8 @@ static void rec_read(struct aud_req __far *q)
 {
     unsigned done = 0, n, my = gen;
     unsigned char __far *dst = MK_FP(q->sel, q->off);
+    unsigned o;
+    unsigned char at;
     while (done < q->len && recording && gen == my) {
         cli();
         if (!rd_ready) {
@@ -431,13 +433,19 @@ static void rec_read(struct aud_req __far *q)
                 break;                  /* Karte liefert nichts          */
             continue;
         }
+        at = rd_seg;
+        o = rd_off;
         sti();
-        n = SEG - rd_off;
+        n = SEG - o;
         if (n > q->len - done)
             n = q->len - done;
-        far_cpy(dst + done, MK_FP(bsel, rd_seg * SEG + rd_off), n);
-        done += n;
+        far_cpy(dst + done, MK_FP(bsel, at * SEG + o), n);
         cli();
+        if (rd_seg != at || gen != my) {    /* der Interrupt war schneller: */
+            sti();                      /* dieser Abschnitt ist verloren  */
+            continue;                   /* und schon gezaehlt             */
+        }
+        done += n;
         rd_off += n;
         if (rd_off >= SEG) {
             rd_off = 0;

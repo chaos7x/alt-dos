@@ -181,20 +181,21 @@ static void el3_off(struct el3 *c)
 
 /* --- Interrupt ---------------------------------------------------------- */
 
-/* Sendestatus abholen (Stapel von bis zu 31 Eintraegen) */
+/* Sendestatus abholen (Stapel von bis zu 31 Eintraegen). Die Karte meldet
+   nur Fehler, solange im Vorspann das Bit fuer Erfolg (15) fehlt */
 static void el3_txstat(struct el3 *c)
 {
     uint8_t s, k;
     for (k = 0; k < 32 && ((s = hw_rd8(c->io, EL3_TXSTAT)) & 0x80); k++) {
         if (s & 0x38) {                 /* Jabber, Unterlauf, Kollisionen */
             c->tx_err++;
+            c->tx_ok--;                 /* el3_send zaehlte es mit        */
             if (s & 0x08)
                 c->tx_coll++;
             if (s & 0x30)
                 el3_cmdw(c, E3C_TXRESET);
             el3_cmd(c, E3C_TXEN);
-        } else
-            c->tx_ok++;
+        }
         hw_wr8(c->io, EL3_TXSTAT, 0);   /* naechsten Status nach vorn     */
     }
 }
@@ -289,6 +290,7 @@ static void el3_send(struct el3 *c, const HWMEM s, uint16_t len)    /* 14-1514 *
     /* der FIFO nimmt Doppelworte */
     for (k = (len + 1) & 0xFFFE; k < ((n + 3) & 0xFFFC); k += 2)
         hw_wr16(c->io, EL3_DATA, 0);
+    c->tx_ok++;
 }
 
 /* --- Auskunft (zwischen el3_mute und el3_unmask) ------------------------ */

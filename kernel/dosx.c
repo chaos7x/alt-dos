@@ -1073,6 +1073,8 @@ static unsigned dpx_map(struct v86_frame *f, int t)
         }
     }
     lp += DPM(t, k).lpg;
+    if (dev)                    /* vorn: auch wenn es unterwegs scheitert */
+        dp_xf[t] |= XF_DEV;
     for (i = 0; i < n; i++) {
         o = v86_mem(VM_GET, t, lp + i, 0);
         if ((o & PTE_HAS) && !MAPPED(o)) {      /* zaehlt jetzt als nicht */
@@ -1088,10 +1090,8 @@ static unsigned dpx_map(struct v86_frame *f, int t)
             return 0x8013;
         }
     }
-    if (dev) {
-        dp_xf[t] |= XF_DEV;
+    if (dev)
         v86_mem(VM_SV, t, 0, 0);                /* laeuft sie hinten?    */
-    }
     v86_mem(VM_TLB, t, 0, 0);
     return 0;
 }

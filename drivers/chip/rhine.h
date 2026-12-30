@@ -199,7 +199,9 @@ static void rhi_send(struct rhi *c, uint16_t len)
 {
     HWMEM d = nr_td(&c->r, c->r.txi);
     len = nr_pad(&c->r, len);
-    hm_wr32(d, 4, 0x00E00000UL | len);  /* Interrupt, Ende, Anfang        */
+    /* Interrupt, Ende, Anfang; Bit 15 (Ringbetrieb) setzen Linux und die
+       BSD ebenso immer */
+    hm_wr32(d, 4, 0x00E08000UL | len);
     hm_wr32(d, 0, 0x80000000UL);
     nr_txnext(&c->r);
     hw_wr8(c->io, RH_CR0, RHC_RUN | RHC_TDMD);

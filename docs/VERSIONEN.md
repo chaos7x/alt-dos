@@ -74,6 +74,30 @@ auch in 6.8.2 und 5.8.1; alle stecken auch in 6.8.1 und 5.8), dazu rund
   der Registry-Dienst; TOUCH legte bei falschen Schaltern Dateien an.
 Einzelheiten: `docs/WERKZEUGE.md` „Durchsicht 29.12.2026“.
 
+Dritter Teil derselben Durchsicht (30.12.2026: DPMI, getrennter
+Win16-Prozess, neue Grafik-, Ton-, USB- und Netztreiber, PCMCIA, IDE,
+NetBIOS und Nachrichten):
+
+- Aufnahme (`audlib.h`): überholte die Karte einen langsamen Leser mitten im
+  Kopieren, fehlte danach ein weiterer Abschnitt, ohne gezählt zu werden.
+- PCMCIA.SYS: die Meldung zu einer Modemkarte oder einer unbekannten Kartenart
+  war länger als ihr Puffer und überschrieb Daten des Treibers.
+- NETBIOS.EXE: mit mehr als 27 Namen passte die Antwort auf `nbtstat -A` nicht
+  in ihren Puffer; jetzt höchstens 26, wie in ein Paket von 576 Byte passen.
+- POPUP: nach einem vorübergehenden Fehler gab es seinen Mailslot verloren und
+  bekam bis zum Neustart keine Nachrichten mehr.
+- DPMI 0508h: scheiterte das Einblenden unterwegs, blieben die schon
+  eingeblendeten Geräteseiten im Hintergrund sichtbar.
+- 3C509/3C589: gesendete Rahmen werden auch auf echten Karten gezählt; diese
+  melden nur Fehler. VIA Rhine: Sendeeinträge mit Bit 15 wie Linux und BSD.
+- WSS-Chips: der Regler für die Aufnahme stellt nicht mehr auf Mikrofon um
+  (nur 7.x, 6.x nimmt immer das Mikrofon).
+
+Geprüft: 86Box P3B-F (Aufnahme SB16 mit schnellem und langsamem Leser, 3C509B,
+3C589D im PCMCIA-Schacht, VT6102), QEMU (Knotenstatus, Nachrichten in einem
+und mehreren Teilen, POPUP). Die Pufferüberläufe, das verlorene Wettrennen und
+0508h sind am Code nachgewiesen, nicht ausgelöst.
+
 AT-DOS 6.8.2 zur Prüfung (Entscheidung des Nutzers, 29.12.2026: „Ja, beide als
 Testfassung“, zusammen mit 5.8.1): Zweig `6.8` = 6.8.1 plus die Härtung der
 Netzprogramme von `main` (7bc3923c, 22e220c8, 35d24f8e, 9ce95e76, 6bb10060),
