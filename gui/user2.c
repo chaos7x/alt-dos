@@ -2051,6 +2051,18 @@ HWND pop_up(HWND h)
         SetWindowPos(h, 0, 0, 0, 0, 0, 0x0013);
     return p;
 }
+/* Klick ins gesperrte Hauptfenster h -> das Fenster, das aktiv werden soll.
+   Ist schon ein Fenster desselben Win16-Programms aktiv, tut Windows 3.1
+   nichts weiter (R_MSG "Oben.Klick.gesperrt*"): Words offene Aufklappliste
+   (ohne Besitzer) blieb sonst hinter dem Dialog liegen (30.12.2026) */
+HWND pop_click(HWND h)
+{
+    struct wnd FAR *a = wptr(GetActiveWindow());
+    MessageBeep_c();
+    if (a && !(a->style & WS_DISABLED) && a->task >= 0 && a->task == wptr(h)->task)
+        return 0;
+    return pop_up(h);
+}
 HWND API GetLastActivePopup(HWND h)
 {
     struct wnd FAR *w = pop_last(h);
