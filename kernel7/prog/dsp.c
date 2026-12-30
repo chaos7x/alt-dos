@@ -150,6 +150,10 @@ void dsp_keys(uint8_t win, const struct dm_key *k, unsigned n)
     n = n > NHOT ? NHOT : n;
     memcpy(rec(DM_KEYS, win, n * sizeof *k), k, n * sizeof *k);
 }
+void dsp_point(uint8_t win, int x, int y)
+{
+    *(struct dm_point *)rec(DM_POINT, win, sizeof(struct dm_point)) = (struct dm_point){ (int16_t)x, (int16_t)y };
+}
 void dsp_look(uint32_t n) { *(uint32_t *)rec(DM_LOOK, 0, 4) = n; }
 
 static int all(int32_t h, void *b, uint32_t n)  /* genau n Byte lesen */
@@ -176,12 +180,12 @@ static int line_open(int32_t *h)
     nk1(NK_CLOSE, h[1]);
     return 0;
 }
-static int ask(int32_t *h, uint8_t op, uint32_t at, struct dm_data *d)
+static int ask(int32_t *h, uint8_t op, uint32_t at, uint32_t kind, struct dm_data *d)
 {
-    struct { struct dm m; uint32_t at; } q = { { sizeof q, op, 0 }, at };
+    struct { struct dm m; uint32_t at, kind; } q = { { sizeof q, op, 0 }, at, kind };
     return nk_write(h[1], &q, sizeof q) == sizeof q && all(h[0], d, sizeof *d);
 }
-int dsp_put_text(const char *s, uint32_t n)
+int dsp_put_clip(unsigned kind, const char *s, uint32_t n)
 {
     struct { struct dm m; struct dm_put p; uint8_t b[DM_PIECE]; } q;
     struct dm_data d;
@@ -193,20 +197,20 @@ int dsp_put_text(const char *s, uint32_t n)
     do {
         k = n - at < DM_PIECE ? n - at : DM_PIECE;
         q.m = (struct dm){ (uint16_t)((sizeof q - DM_PIECE + k + 3) & ~3UL), DM_PUT, 0 };
-        q.p = (struct dm_put){ n, at };
+        q.p = (struct dm_put){ n, at, kind };
         memcpy(q.b, s + at, k);
         if (nk_write(h[1], &q, q.m.len) != q.m.len)
             break;
         at += k;
     } while (at < n);
     /* die Antwort heisst: es ist angekommen */
-    if (at == n && ask(h, DM_GET, 0, &d) && all(h[0], c, d.n))
+    if (at == n && ask(h, DM_GET, 0, kind, &d) && all(h[0], c, d.n))
         r = d.total == n;
     nk1(NK_CLOSE, h[0]);
     nk1(NK_CLOSE, h[1]);
     return (int)r;
 }
-uint32_t dsp_get_text(char *d, uint32_t max)
+uint32_t dsp_get_clip(unsigned kind, char *d, uint32_t max)
 {
     struct dm_data a;
     uint32_t at = 0, count = 0, n = 0;
@@ -214,7 +218,7 @@ uint32_t dsp_get_text(char *d, uint32_t max)
     char c[DM_PIECE];
     if (!line_open(h))
         return 0;
-    while (ask(h, DM_GET, at, &a) && a.n <= DM_PIECE && all(h[0], c, a.n)) {
+    while (ask(h, DM_GET, at, kind, &a) && a.n <= DM_PIECE && all(h[0], c, a.n)) {
         if (at && a.count != count) {   /* gerade kam etwas Neues: von vorn */
             at = 0;
             continue;
@@ -326,7 +330,7 @@ int dsp_ask(struct dm_set *s)
     int ok;
     if (!line_open(h))
         return 0;
-    ok = ask(h, DM_ASK, 0, &d) && d.n == sizeof *s && all(h[0], s, sizeof *s);
+    ok = ask(h, DM_ASK, 0, 0, &d) && d.n == sizeof *s && all(h[0], s, sizeof *s);
     nk1(NK_CLOSE, h[0]);
     nk1(NK_CLOSE, h[1]);
     return ok;
@@ -340,7 +344,7 @@ void dsp_set(const struct dm_set *s)
     int32_t h[2];
     if (!line_open(h))
         return;
-    if (nk_write(h[1], &q, sizeof q) == sizeof q && ask(h, DM_ASK, 0, &d) &&
+    if (nk_write(h[1], &q, sizeof q) == sizeof q && ask(h, DM_ASK, 0, 0, &d) &&
         d.n == sizeof now)
         all(h[0], &now, sizeof now);
     nk1(NK_CLOSE, h[0]);

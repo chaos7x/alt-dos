@@ -378,7 +378,11 @@ static short ask_line(const char *t)
                 return 1;
             }
         }
+#ifdef FAPI32
+        warn("So sieht eine Zeile aus: RUN=DHCP.EXE oder SET NAME=Wert.");
+#else
         warn("So sieht eine Zeile aus: DEVICE=TREIBER.SYS oder SET NAME=Wert.");
+#endif
     }
 }
 static void edit(void)
@@ -733,6 +737,14 @@ void main(void)
     hmain = 0;
     GuiDeleteObject(hf);
     cfg_free();
+#ifdef FAPI32
+    if (reboot && GuiMessageBox(0, "Die CONFIG.SYS ist gespeichert, die alte Fassung hei\xDFt "
+                                "CONFIG.BAK. Die \xC4nderungen gelten nach einem Neustart.\n\n"
+                                "Startet der Rechner danach nicht richtig: F5 beim Start "
+                                "\xFC" "bergeht die CONFIG.SYS.\n\nJetzt neu starten?",
+                                TITLE, MB_YESNO | MB_ICONQUESTION) == IDYES)
+        GuiExitWindowsRc(EW_REBOOTSYSTEM);
+#else
     if (reboot && GuiMessageBox(0, "Die CONFIG.SYS ist gespeichert, die alte Fassung hei\xDFt "
                                 "CONFIG.BAK. Die \xC4nderungen gelten nach einem Neustart.\n\n"
                                 "Startet der Rechner danach nicht richtig: F5 beim Start "
@@ -741,6 +753,7 @@ void main(void)
         !GuiExitWindowsRc(EW_REBOOTSYSTEM))
         GuiMessageBox(0, "Ein Programm hat das Beenden abgelehnt.", TITLE,
                       MB_OK | MB_ICONINFORMATION);
+#endif
     GuiTerm();
     DosExit(0);
 }

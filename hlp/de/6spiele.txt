@@ -17,7 +17,6 @@ F2 :: neues Spiel
 == Optionen
 Sie geben eine oder drei Karten auf einmal und zählen nach Standard, nach Vegas oder gar nicht. Bei Vegas kostet jedes Spiel 52 Dollar, jede abgelegte Karte bringt 5, und der Stapel lässt sich nicht beliebig oft durchsehen.
 
-@nur 6
 @thema WINMINE Minesweeper
 @stichwort Minen
 Decken Sie alle Felder auf, unter denen keine Mine liegt. Eine Zahl sagt, wie viele Minen in den acht Feldern rundherum liegen.
@@ -27,18 +26,25 @@ Rechte Maustaste :: Mine markieren, danach Fragezeichen, danach nichts
 Beide Tasten :: auf einer Zahl: alle Nachbarn aufdecken, wenn die Minen markiert sind
 F2 :: neues Spiel
 
+@nur 6
 Das Menü „Game“ wählt die Größe des Felds. Das Spiel ist nur auf Englisch da.
+@nur 7
+Das Menü „Spiel“ wählt die Größe des Felds und zeigt die Bestzeiten.
+@alle
 
 @thema REVERSI Reversi
 @stichwort Othello; Brettspiel
 Wer am Ende die meisten Steine hat, gewinnt.
 
-Setzen Sie so, dass zwischen Ihrem neuen und einem alten Stein nur gegnerische liegen, waagerecht, senkrecht oder schräg. Diese drehen sich um. Geht kein solcher Zug, müssen Sie mit „Pass“ aussetzen.
+Setzen Sie so, dass zwischen Ihrem neuen und einem alten Stein nur gegnerische liegen, waagerecht, senkrecht oder schräg. Diese drehen sich um. Geht kein solcher Zug, müssen Sie aussetzen („Pass“ bzw. „Passen“ im ersten Menü).
 
 Klick, Leertaste :: Stein setzen
 Pfeiltasten :: Feld wählen
 Strg+H :: Vorschlag
 Strg+N :: neues Spiel
 
+@nur 6
 Das Menü „Options“ stellt die Spielstärke ein und wer beginnt. Ecken sind wertvoll, denn sie lassen sich nicht mehr umdrehen. Das Spiel ist nur auf Englisch da.
+@nur 7
+Das Menü „Optionen“ stellt die Spielstärke ein und wer beginnt. Ecken sind wertvoll, denn sie lassen sich nicht mehr umdrehen.
 @alle

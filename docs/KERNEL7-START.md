@@ -125,7 +125,7 @@ Befehlszeile. Neues nur hinten.
 | `chk/` | Prüfkern für FAT mit `CHKDSK.EXE` und `AUTOCHK.EXE`; `host.c` macht daraus ein Programm für den Baurechner |
 | `config.c`, `CONFIG.SYS`, `AUTOEXEC.CMD` | CONFIG.SYS lesen, AUTOCHK starten (danach freigegeben); Startdateien des Plattenabbilds |
 | `prog/`, `progs.asm` | Programme in Ring 3: Befehlszeile `SHELL` (im Kernel), Konsolendienst `CONHOST`, `HALLO`, `PTEST` (auf der Platte), `DTEST` (nur auf den Testplatten) |
-| `selftest.c`, `testsched.c`, `prog/ptest.c`, `prog/dtest.c`, `prog/wtest.c`, `mkdisk.py`, `qemutty.py`, `shelltest.py`, `cmdtest.py`, `sesstest.py`, `tasktest.py`, `starttest.py`, `writetest.py`, `chktest.py`, `chkboot.py`, `fmttest.py`, `fmtboot.py`, `guitty.py`, `guitest.py`, `pmtest.py`, `filetest.py`, `apptest.py`, `termtest.py`, `ctltest.py`, `printtest.py`, `helptest.py`, `soundtest.py`, `soundui.py`, `pulse.py`, `rectest.py`, `recui.py`, `prog/mcitest.c`, `test.sh` | Prüfungen |
+| `selftest.c`, `testsched.c`, `prog/ptest.c`, `prog/dtest.c`, `prog/wtest.c`, `mkdisk.py`, `qemutty.py`, `shelltest.py`, `cmdtest.py`, `sesstest.py`, `tasktest.py`, `starttest.py`, `writetest.py`, `chktest.py`, `chkboot.py`, `fmttest.py`, `fmtboot.py`, `guitty.py`, `guitest.py`, `pmtest.py`, `filetest.py`, `apptest.py`, `osftest.py`, `diskmantest.py`, `termtest.py`, `ctltest.py`, `printtest.py`, `helptest.py`, `soundtest.py`, `soundui.py`, `pulse.py`, `rectest.py`, `recui.py`, `prog/mcitest.c`, `test.sh` | Prüfungen |
 
 Ausnahme von der Grenze: `memcpy`/`memset` in `print.c` enthalten
 x86-Befehle.
@@ -1622,6 +1622,49 @@ Task-Manager 5 % der Rechenzeit, wenn er jede Sekunde neu liest.
 **Grenzen:** Die Uhr und der Editor bleiben die eigenen der 7.x, sie
 brauchen weniger Speicher.
 
+## Festplatten-Manager, CONFIG.SYS, Paintbrush, Kartei, Spiele
+
+30.12.2026 (Wunsch des Nutzers „Weitere Programme der Oberfläche“): sechs weitere
+Programme der 6.x aus denselben Quellen. Der Programm-Manager führt sie in „Verwaltung“,
+„Zubehör“ und „Spiele“; eine vorhandene `ATPROG.INI` bekommt sie über
+Datei/Standardgruppen.
+
+- **Festplatten-Manager** `DISKMAN.EXE` (`apps/task_diskman.c`): Partitionen anlegen,
+  löschen und formatieren, MBR und GPT, dazu ext4 und NTFS. Geschrieben wird erst mit
+  „Anwenden“. „Verlängern“ und „Einhängen“ fehlen: Kein Dateisystem der 7.x kann schon
+  wachsen, und die Buchstaben vergibt der Kernel. War das Dateisystem beim Start auf
+  keiner Platte, hat der Kernel es weggelassen; dann ist die neue Partition erst nach
+  einem Neustart benutzbar, und das Programm sagt es.
+- **CONFIG.SYS bearbeiten** `CFGEDIT.EXE` (`apps/task_cfgedit.c`), mit Neustart auf Wunsch.
+- **Paintbrush, Kartei, Minesweeper, Reversi** (`osfree/`, Herkunft und Lizenzen in
+  `osfree/README.md`) sind Win16-Programme. `kernel7/osfree/` macht daraus Programme der
+  FAPI32: `windows.h` bildet die paar Aufrufe von Windows auf `Gui...` ab, `gdi.c` und
+  `commdlg.c` ergänzen, was die Bibliothek nicht hat (Regionen, Füllen, Strecken, DIBs,
+  Farbdialog), `rc.py` übersetzt die Ressourcen. Das ist kein Win32 und kein Weg für
+  fremde Programme. Alle vier sind hier deutsch, `.BMP` und `.CRD` öffnen im passenden.
+- **Bilder in der Zwischenablage:** Der Dienst hält jetzt Text oder ein Bild (`DK_DIB`),
+  höchstens 1 MB. Paintbrush legt sie ab, das Schreibprogramm fügt sie ein.
+- **Mehrzeiliges Eingabefeld** `gui/edit.c`: nur in Programmen, die es brauchen
+  (`-Wl,-u,med_proc`).
+- **Tasten gehören zur Nachricht:** Umschalt, Strg und Alt gelten jetzt so, wie sie beim
+  Drücken standen. Vorher zählte der letzte Zustand; war ein Programm beschäftigt, ging
+  `Strg+A` verloren, wenn die Taste schon wieder los war. Aufgefallen in 86Box auf dem 486,
+  betraf alle Programme mit `libgui32.a`.
+
+| Speicher (KB), Code, Daten und Bilder | |
+|---|---|
+| Festplatten-Manager | 208 |
+| CONFIG.SYS bearbeiten | 164 |
+| Paintbrush (Bild 400 x 300, wächst mit dem Bild) | 380 |
+| Kartei | 160 |
+| Minesweeper | 180 |
+| Reversi | 168 |
+
+**Grenzen:** Paintbrush malt mit höchstens 256 Farben; ein Foto wird beim Öffnen auf 216
+Farben gerastert und auch so gespeichert. Der Zeiger ist immer der Pfeil. Gedruckt wird
+ohne Rückfrage auf dem Standarddrucker. Nicht dabei: Registrierungs-Editor (die 7.x hat
+keine Registrierung), PIF-Editor (keine DOS-Box), Makrorecorder, MIDI-Mapper.
+
 ## Schreibprogramm, Terminal, Schriften
 
 28.12.2026: `WRITE.EXE` und `TERMINAL.EXE` der 6.x aus denselben Quellen
@@ -2696,9 +2739,16 @@ nicht mehr verbanden (in der 6.9 ebenso, dort behoben).
 Ganze `test.sh` nach dem Übernehmen von main (bis c455bab8): 198 von 199. Beim Netztest mit absichtlich verlorenen
 Paketen blieb einmal die Namensauflösung ohne Antwort; dreimal wiederholt, dreimal gut.
 
+**Programme der Oberfläche (30.12.2026):** `diskmantest.py` legt je Dateisystem eine
+Partition an und lässt sie vom Baurechner prüfen (MBR auf dem 486 mit 4 MB, GPT mit
+UEFI). `osftest.py` spielt, malt, speichert, lädt, fügt ein und sieht die Dateien danach
+an. Beide 0 Fehler, ebenso die übrigen Prüfungen der Oberfläche. 86Box (486DX/33 mit
+4 MB, P3B-F): Paintbrush, Einfügen ins Schreibprogramm, Reversi, Festplatten-Manager.
+Der 16-Bit-Bau läuft weiter durch.
+
 ## Nächste Schritte (Vorschlag)
 
-1. Weitere Programme der Oberfläche der 6.x. Drucker an
+1. Makrorecorder und die fehlenden Seiten der Systemsteuerung. Drucker an
    USB (`USBPRINT`) und im Netz (Port 9100, LPR) nach der 6.9.
 2. Weitere Grafikkarten (erst nach Rücksprache); Sektoren zu 4 KB.
 3. CFDISK, für Platten, die andere Systeme mit GPT angelegt haben.

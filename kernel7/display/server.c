@@ -85,6 +85,7 @@ static unsigned nwin;
 static uint32_t last_key;
 static struct { struct win *w; struct dm_key k; } hot[NHOT];     /* DM_KEYS */
 static unsigned nhot;
+static struct win *shell;               /* schickte DM_KEYS: der Programm-Manager */
 static int32_t port, kid[NKID];
 static unsigned nkid;
 static uint8_t had;                     /* es war schon jemand da */
@@ -1067,6 +1068,8 @@ static void shut(struct win *w)
     for (nwin--; i < nwin; i++)
         order[i] = order[i + 1];
     hot_set(w, 0, 0);
+    if (shell == w)
+        shell = 0;
     w->c = 0;
     if (drag == w)
         drag = 0;
@@ -1293,6 +1296,11 @@ static void end_done(unsigned stay)
 static void end_all(struct client *c, uint32_t force)
 {
     unsigned i;
+    if (force > 2) {                    /* wer DM_KEYS hat, fuehrt es aus */
+        if (shell && !ending)
+            tell(shell, DE_END, 0, 0, force, 0, 0, 0);
+        return;
+    }
     ending = force == 2 ? 0 : c;
     if (force == 2)
         return;
@@ -1409,7 +1417,7 @@ static int set_all(const struct dm_set *n)
 }
 
 static uint8_t *clip, *fresh;           /* gilt; kommt gerade */
-static uint32_t clip_len, clip_count, fresh_len, fresh_at;
+static uint32_t clip_len, clip_count, clip_kind, fresh_len, fresh_at;
 static int put_clip(const struct dm_put *o, uint32_t have)      /* have: Byte dahinter */
 {
     const uint8_t *b = (const uint8_t *)(o + 1);
@@ -1438,6 +1446,7 @@ static int put_clip(const struct dm_put *o, uint32_t have)      /* have: Byte da
             nk2(NK_MEM_FREE, clip, 0);
         clip = fresh;
         clip_len = fresh_len;
+        clip_kind = o->kind;
         clip_count++;
         fresh = 0;
     }
@@ -1501,6 +1510,7 @@ static void task_do(uint32_t key, uint32_t what)
         tell(order[i], DE_CLOSE, 0, 0, 0, 0, 0, 0);
 }
 
+static void put_pointer(struct win *w, const struct dm_point *p);
 /* 0 = Satz falsch */
 static int order_one(struct client *c, const struct dm *m)
 {
@@ -1518,7 +1528,8 @@ static int order_one(struct client *c, const struct dm *m)
     if (m->op == DM_PUT)
         return n >= sizeof(struct dm_put) && put_clip(b, n - sizeof(struct dm_put));
     if (m->op == DM_GET)
-        return n >= 4 && answer(c, *(const uint32_t *)b, clip, clip_len, clip_count);
+        return n >= 8 && answer(c, *(const uint32_t *)b, clip,
+                                ((const uint32_t *)b)[1] == clip_kind ? clip_len : 0, clip_count);
     if (m->op == DM_FONT) {
         const uint32_t *q = b;
         if (n < 8 || q[1] > DF_BOLD)
@@ -1543,6 +1554,13 @@ static int order_one(struct client *c, const struct dm *m)
         return n >= sizeof(struct dm_set) && set_all(b);
     if (m->op == DM_ASK)
         return n >= 4 && answer(c, *(const uint32_t *)b, &set, sizeof set, 0);
+    if (m->op == DM_END && !w) {        /* CFGEDIT: Fenster schon zu, Neustart */
+        if (n < 4)
+            return 0;
+        if (*(const uint32_t *)b > 2)
+            end_all(c, *(const uint32_t *)b);
+        return 1;
+    }
     if (m->op == DM_LOOK) {
         if (n < 4)
             return 0;
@@ -1666,6 +1684,7 @@ static int order_one(struct client *c, const struct dm *m)
         if (n % sizeof(struct dm_key) || n > NHOT * sizeof(struct dm_key))
             return 0;
         hot_set(w, b, n / sizeof(struct dm_key));
+        shell = w;
         return 1;
     case DM_STATE:
         if (n < 4)
@@ -1676,6 +1695,11 @@ static int order_one(struct client *c, const struct dm *m)
         if (n < 4)
             return 0;
         end_all(c, *(const uint32_t *)b);
+        return 1;
+    case DM_POINT:
+        if (n < sizeof(struct dm_point))
+            return 0;
+        put_pointer(w, b);
         return 1;
     case DM_STAY:
         if (ending && ending != c)
@@ -2072,6 +2096,18 @@ static int faster(int v)
 {
     int n = v < 0 ? -v : v;
     return !set.speed || n <= set.near ? v : set.speed == 2 && n > set.far ? 4 * v : 2 * v;
+}
+static void mouse(const struct nk_input *e);
+static void put_pointer(struct win *w, const struct dm_point *p)
+{
+    struct nk_input e;
+    struct rect c = content(w);
+    if (front() != w || w->mini || buttons || drag || modal(w))
+        return;
+    pointer_to(c.x0 + p->x, c.y0 + p->y);
+    memset(&e, 0, sizeof e);            /* als haette sich die Maus bewegt */
+    e.type = NKIN_MOVE;
+    mouse(&e);
 }
 static void mouse(const struct nk_input *e)
 {

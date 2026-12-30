@@ -5,7 +5,7 @@
  * merkt; danach gilt die naechste. Zum Dienst geht es als Laeufe (DM_RUNS). */
 #include "gi.h"
 
-static uint8_t color(struct bmp *m, uint32_t c)
+uint8_t b_color(struct bmp *m, uint32_t c)
 {
     int i, best = 0;
     unsigned far = ~0U;
@@ -40,7 +40,7 @@ void b_fill(struct bmp *m, const struct rc *r, uint32_t c)
     uint8_t v;
     if (!inside(m, &a))
         return;
-    v = color(m, c);
+    v = b_color(m, c);
     for (y = a.y0; y < a.y1; y++)
         memset(m->px + y * m->w + a.x0, v, (unsigned)(a.x1 - a.x0));
 }
@@ -57,7 +57,7 @@ void b_invert(struct bmp *m, const struct rc *r)
             uint8_t *p = m->px + y * m->w + x, v = *p;
             if (!(have[v >> 3] >> (v & 7) & 1)) {
                 have[v >> 3] |= (uint8_t)(1 << (v & 7));
-                to[v] = color(m, ~m->pal[v] & 0xFFFFFF);
+                to[v] = b_color(m, ~m->pal[v] & 0xFFFFFF);
             }
             *p = to[v];
         }
@@ -70,7 +70,7 @@ void b_mono(struct bmp *m, int x, int y, int w, int h, const struct rc *lim, con
     int i, k;
     if (!cut(&a, lim) || !inside(m, &a))
         return;
-    v = color(m, fg);
+    v = b_color(m, fg);
     for (k = a.y0; k < a.y1; k++)
         for (i = a.x0; i < a.x1; i++)
             if (p[(k - y) * stride + ((i - x) >> 3)] << ((i - x) & 7) & 0x80)
@@ -127,7 +127,7 @@ void b_icon(struct bmp *m, int x, int y, const struct rc *lim, const struct symb
         for (i = a.x0; i < a.x1; i++) {
             int o = (k - y) * 32 + i - x;
             if (!(s->mask[o >> 3] << (o & 7) & 0x80))
-                m->px[k * m->w + i] = color(m, vga[s->px[o >> 1] >> (o & 1 ? 0 : 4) & 15]);
+                m->px[k * m->w + i] = b_color(m, vga[s->px[o >> 1] >> (o & 1 ? 0 : 4) & 15]);
         }
 }
 void b_pic(struct bmp *m, const struct rc *at, const struct rc *lim, const uint8_t *px, int stride,
@@ -146,7 +146,7 @@ void b_pic(struct bmp *m, const struct rc *at, const struct rc *lim, const uint8
             uint8_t v = *s++;
             if (!(have[v >> 3] >> (v & 7) & 1)) {
                 have[v >> 3] |= (uint8_t)(1 << (v & 7));
-                to[v] = color(m, pal[v]);
+                to[v] = b_color(m, pal[v]);
             }
             *p++ = to[v];
         }
@@ -156,10 +156,9 @@ void b_pic(struct bmp *m, const struct rc *at, const struct rc *lim, const uint8
 /* --- DIB --------------------------------------------------------------------------- */
 
 static uint32_t le32(const uint8_t *p) { return p[0] | p[1] << 8 | p[2] << 16 | (uint32_t)p[3] << 24; }
-struct dib { int w, h, bits, stride; unsigned used; const uint8_t *pal; };
-static int dib_head(const uint8_t *p, struct dib *d)
+int dib_head(const uint8_t *p, struct dib *d)
 {
-    if (le32(p) < 40 || le32(p + 16))
+    if (le32(p) < 40 || le32(p) > 1024 || le32(p + 16))
         return 0;
     d->w = (int)le32(p + 4);
     d->h = (int)le32(p + 8);
@@ -176,7 +175,7 @@ static int dib_head(const uint8_t *p, struct dib *d)
     d->pal = p + le32(p);
     return 1;
 }
-static uint32_t dib_at(const struct dib *d, const uint8_t *q, int x)    /* q: seine Zeile */
+uint32_t dib_at(const struct dib *d, const uint8_t *q, int x)    /* q: seine Zeile */
 {
     unsigned v;
     if (d->bits == 24)
@@ -209,7 +208,7 @@ HBITMAP GuiLoadDIB(const void *dib, const DWORD *map, unsigned n)
                     c = SWAPC(map[2 * k + 1]);
                     break;
                 }
-            b->px[(d.h - 1 - y) * d.w + x] = color(b, c);
+            b->px[(d.h - 1 - y) * d.w + x] = b_color(b, c);
         }
     return bm;
 }
@@ -251,7 +250,7 @@ int GuiStretchDIBits(HDC dc, int xd, int yd, int wd, int hd, int xs, int ys, int
     struct bmp *b;
     int x, y;
     (void)nbits, (void)nbi, (void)rop;
-    if (!t || wd <= 0 || hd <= 0 || wd > 4096 || hd > 4096 || ws <= 0 || hs <= 0 || !dib_head(bi, &d) ||
+    if (!t || wd <= 0 || hd <= 0 || (!t->prn && (wd > 4096 || hd > 4096)) || ws <= 0 || hs <= 0 || !dib_head(bi, &d) ||
         xs < 0 || ys < 0 || xs + ws > d.w || ys + hs > d.h)
         return 0;
     if (t->prn && ws * hs < wd * hd) {  /* PRINT vergroessert, das spart die Datei */
@@ -272,7 +271,7 @@ int GuiStretchDIBits(HDC dc, int xd, int yd, int wd, int hd, int xs, int ys, int
         for (x = 0; x < wd; x++) {
             uint32_t c = dib_at(&d, q, xs + (ws == wd ? x : x * ws / wd));
             if (!x || c != was) {
-                v = color(b, was = c);
+                v = b_color(b, was = c);
                 if (b->pal[v] != c) {
                     const int s[4] = { xs, ys, ws, hs };
                     if (true_color(t, xd, yd, b, &d, bits, s)) {
@@ -331,50 +330,88 @@ static int bow(int y, int a, int b)
     return (a * 64 - a * (int)root(v) + 64) / 128;
 }
 /* Ecken mit den Durchmessern ew, eh; ew = Breite, eh = Hoehe gibt eine Ellipse */
+struct oval { int l, t, w, h, ew, eh; };
+static int oval_at(const struct oval *o, int y)         /* Beginn der Zeile, -1 = keine */
+{
+    y -= o->t;
+    return y < 0 || y >= o->h || o->w <= 0 ? -1
+           : o->l + (y < o->eh / 2 ? bow(y, o->ew, o->eh) : o->h - 1 - y < o->eh / 2
+                     ? bow(o->h - 1 - y, o->ew, o->eh) : 0);
+}
 static void rounded(HDC h, int l, int t, int r, int b, int ew, int eh)
 {
     struct dc *d = DCP(h);
     uint32_t f = 0, p = 0;
-    int y, full, edge, hh = b - t, ww = r - l, a, before, after;
-    if (!d || ww <= 0 || hh <= 0)
+    int y, full, edge, a, i, pw;
+    struct oval o = { l, t, r - l, b - t, 0, 0 }, in;
+    if (!d || o.w <= 0 || o.h <= 0)
         return;
-    ew = ew > ww ? ww : ew < 1 ? 1 : ew;
-    eh = eh > hh ? hh : eh < 1 ? 1 : eh;
+    o.ew = ew > o.w ? o.w : ew < 1 ? 1 : ew;
+    o.eh = eh > o.h ? o.h : eh < 1 ? 1 : eh;
     full = brush_rgb(d->brush, &f);
     edge = pen_rgb(d->pen, &p);
-#define AT(k) ((k) < eh / 2 ? bow(k, ew, eh) : hh - 1 - (k) < eh / 2 ? bow(hh - 1 - (k), ew, eh) : 0)
-    for (y = 0; y < hh; y++) {
-        a = AT(y);
-        before = y ? AT(y - 1) : ww / 2;
-        after = y < hh - 1 ? AT(y + 1) : ww / 2;
-        if (after > before)
-            before = after;
-        /* Rand: bis dorthin, wo die Zeile darueber oder darunter anfaengt */
-        before = before > a + 1 ? before : a + 1;
-        if (before > (ww + 1) / 2)
-            before = (ww + 1) / 2;
+    pw = edge ? pen_w(d->pen) : 0;
+    if (pw > 1) {                       /* breiter Stift: halb nach aussen */
+        i = pw / 2;
+        o = (struct oval){ o.l - i, o.t - i, o.w + 2 * i, o.h + 2 * i, o.ew + 2 * i, o.eh + 2 * i };
+        in = (struct oval){ o.l + pw, o.t + pw, o.w - 2 * pw, o.h - 2 * pw, o.ew - 2 * pw, o.eh - 2 * pw };
+        in.ew = in.ew < 1 ? 1 : in.ew;
+        in.eh = in.eh < 1 ? 1 : in.eh;
+    }
+    for (y = o.t; y < o.t + o.h; y++) {
+        int z = 2 * o.l + o.w;          /* links + rechts */
+        a = oval_at(&o, y);
+        if (!edge)
+            i = a;
+        else if (pw > 1)
+            i = oval_at(&in, y);
+        else {                          /* bis dorthin, wo die Zeile daneben anfaengt */
+            int u = oval_at(&o, y - 1), v = oval_at(&o, y + 1);
+            i = u < 0 || v < 0 ? -1 : u > v ? u : v;
+            i = i >= 0 && i <= a ? a + 1 : i;
+        }
+        if (i < 0 || 2 * i >= z) {      /* nur Rand */
+            d_fill(d, a, y, z - 2 * a, 1, p);
+            continue;
+        }
         if (full)
-            d_fill(d, l + a, t + y, ww - 2 * a, 1, f);
+            d_fill(d, i, y, z - 2 * i, 1, f);
         if (edge) {
-            if (y == 0 || y == hh - 1)
-                d_fill(d, l + a, t + y, ww - 2 * a, 1, p);
-            else {
-                d_fill(d, l + a, t + y, before - a, 1, p);
-                d_fill(d, r - before, t + y, before - a, 1, p);
-            }
+            d_fill(d, a, y, i - a, 1, p);
+            d_fill(d, z - i, y, i - a, 1, p);
         }
     }
-#undef AT
 }
 void GuiEllipse(HDC dc, int l, int t, int r, int b) { rounded(dc, l, t, r, b, r - l, b - t); }
 void GuiRoundRect(HDC dc, int l, int t, int r, int b, int ew, int eh)
 {
     rounded(dc, l, t, r, b, ew, eh);
 }
+int poly_row(const POINT *p, int n, int y, int *x, int max)     /* Schnitte, nach x geordnet */
+{
+    int i, j, k = 0, v;
+    for (i = 0; i < n; i++) {
+        const POINT *a = &p[i], *b = &p[i + 1 < n ? i + 1 : 0];
+        if (a->y == b->y)
+            continue;
+        if (a->y > b->y) {
+            const POINT *s = a;
+            a = b;
+            b = s;
+        }
+        if (y < a->y || y >= b->y || k == max)
+            continue;
+        v = a->x + (2 * (y - a->y) + 1) * (b->x - a->x) / (2 * (b->y - a->y));
+        for (j = k++; j && x[j - 1] > v; j--)
+            x[j] = x[j - 1];
+        x[j] = v;
+    }
+    return k;
+}
 void GuiPolygon(HDC dc, const POINT *p, int n)  /* abwechselnd gefuellt */
 {
     struct dc *d = DCP(dc);
-    int y, i, y0, y1, x[32];
+    int y, i, y0, y1, x[64];
     uint32_t c;
     if (!d || n < 2)
         return;
@@ -384,26 +421,9 @@ void GuiPolygon(HDC dc, const POINT *p, int n)  /* abwechselnd gefuellt */
     }
     if (brush_rgb(d->brush, &c))
         for (y = y0; y < y1; y++) {
-            int k = 0, j;
-            for (i = 0; i < n; i++) {
-                const POINT *a = &p[i], *b = &p[i + 1 < n ? i + 1 : 0];
-                int v;
-                if (a->y == b->y)
-                    continue;
-                if (a->y > b->y) {
-                    const POINT *s = a;
-                    a = b;
-                    b = s;
-                }
-                if (y < a->y || y >= b->y || k == 32)
-                    continue;
-                v = a->x + (2 * (y - a->y) + 1) * (b->x - a->x) / (2 * (b->y - a->y));
-                for (j = k++; j && x[j - 1] > v; j--)
-                    x[j] = x[j - 1];
-                x[j] = v;
-            }
-            for (j = 0; j + 1 < k; j += 2)
-                d_fill(d, x[j], y, x[j + 1] - x[j], 1, c);
+            int k = poly_row(p, n, y, x, 64);
+            for (i = 0; i + 1 < k; i += 2)
+                d_fill(d, x[i], y, x[i + 1] - x[i], 1, c);
         }
     GuiMoveTo(dc, p[n - 1].x, p[n - 1].y);
     for (i = 0; i < n; i++)

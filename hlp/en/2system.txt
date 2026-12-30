@@ -206,7 +206,7 @@ The “Disk” menu labels and formats drives.
 @nur 6
 Formatting erases everything on the disk. Use the [[DISKMAN|Disk Manager]] to partition hard disks.
 @nur 7
-Formatting erases everything on the disk. “Partitionen” in the group “Verwaltung” partitions hard disks.
+Formatting erases everything on the disk. Use the [[DISKMAN|Disk Manager]] to partition hard disks.
 
 == Other file systems
 HPFS (OS/2, AT-DOS 5 and 6) :: read and write

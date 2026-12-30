@@ -10,6 +10,9 @@
  * alle Regeln dazu stehen in partplan.c (gemeinsam mit CFDISK), formatiert
  * wird mit FORMAT.EXE, eingehaengt mit DosAssignDrive/DosJoin und dauerhaft
  * ueber MOUNT= in der CONFIG.SYS.
+ *
+ * 7.x (FAPI32): Buchstaben vergibt dort der Kernel, deshalb fehlt "Einhaengen",
+ * und wachsen kann noch kein Dateisystem; dafuer kommen ext4 und NTFS dazu.
  */
 #include "fapi.h"
 #include "util.h"
@@ -32,6 +35,8 @@ static char tmp[260], line[300], tx[128];
 #define FM_HPFS  3
 #define FM_EXT2  4
 #define FM_EXT3  5
+#define FM_EXT4  6                      /* nur 7.x                        */
+#define FM_NTFS  7
 /* pinfo.mk: was mit dem Einhaengepunkt geschieht */
 #define MK_SAME  0
 #define MK_DRIVE 1                      /* ml = Laufwerk                  */
@@ -57,10 +62,18 @@ static char tmp[260], line[300], tx[128];
 #define ID_GROW   115
 #define ID_STEPS  120
 
+#ifdef FAPI32
+#define NBTN 5
+#else
 #define NBTN 7
+#endif
 static HWND hmain, hbars, htab, hsteps, hbtn[NBTN];
 static RECT rlab;                       /* "Vorgemerkte Schritte: n"      */
+#ifdef FAPI32
+static const WORD btnid[NBTN] = { ID_NEW, ID_DEL, ID_FMT, ID_UNDO, ID_APPLY };
+#else
 static const WORD btnid[NBTN] = { ID_NEW, ID_DEL, ID_GROW, ID_FMT, ID_MNT, ID_UNDO, ID_APPLY };
+#endif
 static HMENU hmenu, mpart, medit;
 static HFONT hf;                        /* kleine Schrift                 */
 static HCURSOR hwait, harrow, hsize;
@@ -86,10 +99,23 @@ static unsigned npath;
 #define NSTEP 40
 struct step { unsigned char d, npath; unsigned cur; char text[100]; struct dsk was; };
 static unsigned stseg, nstep;
+#ifdef FAPI32
+#define STEP(i) ((struct step *)stseg + (i))
+#else
 #define STEP(i) ((struct step __far *)(((ul)stseg << 16) | ((i) * sizeof(struct step))))
+#endif
 
-static const char *const fsn[] = { "FAT", "FAT32", "HPFS", "ext2", "ext3" };
-static const char *const fsopt[] = { "FAT", "FAT32", "HPFS", "EXT2", "EXT3" };
+#ifdef FAPI32
+#define NFS 7
+static const char *const fsn[NFS] = { "FAT", "FAT32", "HPFS", "ext2", "ext3", "ext4", "NTFS" };
+static const char *const fsopt[NFS] = { "FAT", "FAT32", "HPFS", "EXT2", "EXT3", "EXT4", "NTFS" };
+#else
+#define NFS 5
+static const char *const fsn[NFS] = { "FAT", "FAT32", "HPFS", "ext2", "ext3" };
+static const char *const fsopt[NFS] = { "FAT", "FAT32", "HPFS", "EXT2", "EXT3" };
+#endif
+/* FM_* -> FS_* (partlib.h): NTFS hat den Typ von HPFS */
+static int fs_of(int fm) { return fm == FM_NTFS ? FS_HPFS : fm > FM_EXT2 ? FS_EXT2 : fm - 1; }
 
 /* ---- kleine Hilfen ------------------------------------------------------- */
 static void add(char *d, const char *s) { scat(d, s, 300); }
@@ -124,6 +150,12 @@ static unsigned fm_of(struct row *r)
         return f->fmt;
     if (same(f->sys, "ext3"))
         return FM_EXT3;
+#ifdef FAPI32
+    if (same(f->sys, "ext4"))
+        return FM_EXT4;
+    if (same(f->sys, "NTFS"))
+        return FM_NTFS;
+#endif
     if (p->type == 0x83)
         return FM_EXT2;
     if (p->type == 0x07 && ds[r->d].gpt && !same(f->sys, "HPFS"))
@@ -796,24 +828,35 @@ static int can(WORD id)
     case ID_NEW: return ok && (r->kind == R_FREE || r->kind == R_LFREE);
     case ID_DEL: return ok && (is_part(r) || r->kind == R_EXT) && !is_sys(r);
     case ID_ACT: return ok && is_part(r);
+#ifndef FAPI32
     case ID_GROW: return ok && is_part(r) && !row_info(r)->isnew && !row_info(r)->fmt &&
                          !row_info(r)->grow;
+#endif
     case ID_TYPE: return ok && is_part(r) && !is_sys(r);
     case ID_FMT: return is_part(r) && !is_sys(r) && (row_info(r)->isnew || row_mnt(r) || ok);
+#ifndef FAPI32
     case ID_MNT: return is_part(r) && !is_sys(r) &&
                         (row_info(r)->isnew ? row_info(r)->fmt : row_mnt(r) != 0);
+#endif
+#ifdef FAPI32
+    case ID_GROW: case ID_MNT: return 0;
+#endif
     }
     return 1;
 }
 static void enable(void)
 {
+#ifdef FAPI32
+    static const WORD pm[] = { ID_NEW, ID_DEL, ID_ACT, ID_TYPE, ID_FMT, ID_TABLE };
+#else
     static const WORD pm[] = { ID_NEW, ID_DEL, ID_GROW, ID_ACT, ID_TYPE, ID_FMT, ID_MNT, ID_TABLE };
+#endif
     static const WORD em[] = { ID_UNDO, ID_CLEAR, ID_APPLY };
     short i;
     struct row *r = cr();
     for (i = 0; i < NBTN; i++)
         GuiEnableWindow(hbtn[i], can(btnid[i]));
-    for (i = 0; i < 8; i++)
+    for (i = 0; i < (short)(sizeof(pm) / sizeof(pm[0])); i++)
         GuiEnableMenuItem(mpart, pm[i], can(pm[i]) ? MF_ENABLED : MF_GRAYED);
     for (i = 0; i < 3; i++)
         GuiEnableMenuItem(medit, em[i], can(em[i]) ? MF_ENABLED : MF_GRAYED);
@@ -843,7 +886,11 @@ static void okcancel(struct dlgb *d, short y, short w)
 /* gemeinsamer Dialog fuer Neu (alles), Formatieren und Einhaengen */
 #define P_NEW 1
 #define P_FMT 2
+#ifdef FAPI32
+#define P_MNT 0                         /* den Buchstaben vergibt der Kernel */
+#else
 #define P_MNT 4
+#endif
 static BYTE parts;
 static struct row dr;                   /* Zeile, um die es geht          */
 static BYTE dv_log, dv_fm, dv_quick, dv_mk, dv_ml;
@@ -939,7 +986,7 @@ static void dlg_state(HWND h)           /* was ist bedienbar?             */
 }
 static void show_max(HWND h)            /* Groesse zur Wahl passend         */
 {
-    ul mx = plan_room(&dr, dv_log, sel_of(h, I_FS) > 2 ? FS_EXT2 : sel_of(h, I_FS));
+    ul mx = plan_room(&dr, dv_log, fs_of(sel_of(h, I_FS) + 1));
     scopy(line, "MB, h\xF6" "chstens ", sizeof(line));
     addn(line, mx >> 11);
     GuiSetDlgItemText(h, I_MAX, line);
@@ -977,7 +1024,7 @@ static int take(HWND h)
         }
     }
     if (parts & P_NEW) {
-        int fs = dv_fm > FM_EXT2 ? FS_EXT2 : dv_fm - 1;
+        int fs = fs_of(dv_fm);
         GuiGetDlgItemText(h, I_SIZE, tmp, 12);
         for (i = 0; tmp[i]; i++)
             tmp[i] = up(tmp[i]);
@@ -1025,7 +1072,7 @@ static long partproc(HWND h, WORD m, WORD wp, DWORD lp)
     case WM_INITDIALOG:
         center(h);
         if (parts & P_FMT) {
-            for (i = 0; i < 5; i++)
+            for (i = 0; i < NFS; i++)
                 GuiSendMessageStr(GuiGetDlgItem(h, I_FS), CB_ADDSTRING, 0, fsn[i]);
             GuiSendDlgItemMessage(h, I_FS, CB_SETCURSEL, dv_fm - 1, 0);
             GuiCheckDlgButton(h, I_QUICK, dv_quick);
@@ -1246,7 +1293,7 @@ static void do_new(void)
     dv_fm = dr.size > FAT_MAX ? FM_FAT32 : FM_FAT;
     if (!part_dialog("Neue Partition", P_NEW | P_FMT | P_MNT) || !step_open(dr.d))
         return;
-    f = plan_new(&dr, dv_log, dv_fm > FM_EXT2 ? FS_EXT2 : dv_fm - 1, dv_size);
+    f = plan_new(&dr, dv_log, fs_of(dv_fm), dv_size);
     dr = rw_[cur];
     part_text("Anlegen: ");
     add(line, ", ");
@@ -1287,6 +1334,7 @@ static void do_del(void)
     step_done(line);
 }
 
+#ifndef FAPI32
 /* ---- Verlaengern --------------------------------------------------------- */
 /* Groesse des Dateisystems (Sektoren, 0 = kennt AT-DOS nicht) und wie weit
    es in seiner jetzigen Art wachsen kann */
@@ -1456,6 +1504,8 @@ static void do_grow(void)
     step_done(line);
 }
 
+#endif
+
 static void do_act(void)
 {
     struct row *r = cr();
@@ -1543,7 +1593,7 @@ static void do_fmt(void)
         warn(hmain, "FAT32 braucht mindestens 33 MB.");
         return;
     }
-    fs = dv_fm > FM_EXT2 ? FS_EXT2 : dv_fm - 1;
+    fs = fs_of(dv_fm);
     t = fat_type(fs, dr.size, dr.start + dr.size);
     /* anderes Dateisystem, anderer Typ in der Tabelle */
     if (dv_fm != fm_of(&dr) && t != p->type) {
@@ -1569,6 +1619,7 @@ static void do_fmt(void)
     step_done(line);
 }
 
+#ifndef FAPI32
 static void do_mnt(void)
 {
     struct row *r = cr();
@@ -1586,6 +1637,7 @@ static void do_mnt(void)
     add_mount(line, &dr);
     step_done(line);
 }
+#endif
 
 /* ---- Anwenden ------------------------------------------------------------- */
 #define NJOB 32
@@ -1619,8 +1671,16 @@ static char last[80];                   /* letzte Zeile (OEM)             */
 static char cur_l[80];
 static unsigned ncl;
 
+#ifdef FAPI32
+static void reader(void *arg)
+#else
 static void reader(void)
+#endif
 {
+#ifdef FAPI32
+    (void)arg;
+    GuiLeave();                         /* sonst steht das Fenster        */
+#endif
     while (DosRead(rdh, rd1, 1) == 1) {
         while (((rbh + 1) & 255) == rbt)
             DosSleep(50);
@@ -1628,7 +1688,11 @@ static void reader(void)
         rbh = (rbh + 1) & 255;
     }
     rd_end = 1;
+#ifdef FAPI32
+    GuiEnter();
+#else
     DosExitThread(0);
+#endif
 }
 
 static int run_line(void);
@@ -1656,6 +1720,7 @@ static int start_format(int drv, struct job *j)
     return run_line();
 }
 
+#ifndef FAPI32
 /* CONVERT /GROW fuer das Laufwerk drv: 0 = laeuft, 1 = vorgemerkt, weil es
    benutzt wird (Startlaufwerk) - CMD.EXE /P fuehrt es beim Neustart aus */
 static int start_grow(int drv, struct job *j)
@@ -1694,10 +1759,14 @@ static int start_grow(int drv, struct job *j)
     return r == slen(line) ? 1 : -1;
 }
 
+#endif
+
 static int run_line(void)               /* line, Ausgabe in die Pipe      */
 {
     static unsigned hh[2];
+#ifndef FAPI32
     struct fapi_thread t;
+#endif
     unsigned old, r;
     if (FAPI_FAILED(DosPipe(hh)))
         return -1;
@@ -1718,12 +1787,17 @@ static int run_line(void)               /* line, Ausgabe in die Pipe      */
     rbh = rbt = ncl = 0;
     rd_end = 0;
     last[0] = 0;
+#ifdef FAPI32
+    if (GuiThread(reader, 0, 0))
+        rd_end = 1;
+#else
     t.ip = (unsigned)reader;
     t.cs = 0;
     t.sp = (unsigned)&stk[sizeof(stk)];
     t.ss = t.ds = 0;
     if (FAPI_FAILED(DosCreateThread(&t)))
         rd_end = 1;
+#endif
     return 0;
 }
 
@@ -1773,6 +1847,7 @@ static void ident(struct job *j, struct mnt *m)
     }
 }
 
+#ifndef FAPI32
 /* Auftrag j einhaengen, 0 = ok */
 static unsigned mount_job(struct job *j)
 {
@@ -1942,6 +2017,8 @@ static short save_config(void)
     return cfg_save() ? 2 : bad;
 }
 
+#endif
+
 static void jobs_make(void)
 {
     unsigned i;
@@ -1987,6 +2064,7 @@ static void jobs_make(void)
             }
         }
     }
+#ifndef FAPI32
     for (i = 0; i < nmnt && njb < NJOB; i++) {  /* geloeschte: MOUNT= weg  */
         unsigned k;
         if (!ds[mt[i].disk].dirty)
@@ -2004,6 +2082,7 @@ static void jobs_make(void)
         cpy(j->olabel, mid[i].label, 12);
         j->oser = mid[i].serial;
     }
+#endif
 }
 
 static void bar(HWND h, unsigned pct)   /* Fortschritt im Dialog          */
@@ -2123,6 +2202,7 @@ static void apply_tick(HWND h)
         if (!m || mnt_letter(m)) {
             log_err(h, m ? ": kein freier Laufwerksbuchstabe" : ": kein Laufwerk", 0);
             a_n++;
+#ifndef FAPI32
         } else if (j->grow) {
             e = start_grow(m->drive, j);
             if (e == 0) {
@@ -2136,6 +2216,7 @@ static void apply_tick(HWND h)
                 a_late = 1;
             }
             a_n++;
+#endif
         } else if (start_format(m->drive, j)) {
             log_err(h, ": FORMAT.EXE l\xE4\xDFt sich nicht starten", 0);
             a_n++;
@@ -2147,7 +2228,11 @@ static void apply_tick(HWND h)
         cw.pid = fpid;
         if (!rd_end || rbt != rbh)
             return;
+#ifdef FAPI32
+        d = DosCWait(&cw, CW_NOWAIT);
+#else
         d = fapi_call(FAPI_CWAIT, (unsigned short)&cw, CW_NOWAIT, 0);
+#endif
         if (d == FAPI_ERR_AGAIN)        /* liefert das Ende nur einmal    */
             return;
         DosClose(rdh);
@@ -2174,6 +2259,15 @@ static void apply_tick(HWND h)
             m = job_mnt(j);
             if (m && j->label[0] && DosLabel(m->drive, &lb, 0) == 0 && !same(lb.label, j->label))
                 DosLabel(m->drive, &lb, j->label);      /* mit Leerzeichen */
+#ifdef FAPI32
+            /* Der Kernel hat den Teil fuer HPFS, NTFS und ext beim Start
+               weggelassen; beim naechsten ist er da (kernel7/fs.c) */
+            if (!m || DosLabel(m->drive, &lb, 0) != 0) {
+                log_line(h, "Formatiert, benutzbar nach einem Neustart.");
+                a_late = 1;
+            } else
+                ident(j, m);
+#else
             if (!m || DosLabel(m->drive, &lb, 0) != 0) {
                 scopy(line, "Formatiert, aber nicht lesbar", sizeof(line));
                 if (j->fmt >= FM_HPFS)
@@ -2183,9 +2277,15 @@ static void apply_tick(HWND h)
                 a_err = 1;
             } else
                 ident(j, m);
+#endif
         }
         a_st = A_FSTART;
         return;
+#ifdef FAPI32
+    case A_MOUNT:
+        finish_dlg(h);
+    }
+#else
     case A_MOUNT:
         for (; a_n < njb && !(jb[a_n].mk && jb[a_n].ok && jb[a_n].size); a_n++)
             ;
@@ -2215,6 +2315,7 @@ static void apply_tick(HWND h)
         }
         finish_dlg(h);
     }
+#endif
 }
 
 static long applyproc(HWND h, WORD m, WORD wp, DWORD lp)
@@ -2265,9 +2366,11 @@ static void do_apply(void)
     if (a_boot && ask(hmain, "Die neue Aufteilung gilt erst nach einem Neustart. Formatieren und Einh\xE4ngen geht danach.\n\nJetzt neu starten?",
                       MB_YESNO | MB_ICONQUESTION) == IDYES)
         GuiExitWindowsRc(EW_REBOOTSYSTEM);
+#ifndef FAPI32
     else if (a_late && !a_boot && ask(hmain, "Ein benutztes Laufwerk w\xE4" "chst erst beim Neustart. Bis dahin l\xE4uft alles weiter wie bisher.\n\nJetzt neu starten?",
                            MB_YESNO | MB_ICONQUESTION) == IDYES)
         GuiExitWindowsRc(EW_REBOOTSYSTEM);
+#endif
 }
 
 /* ---- Hauptfenster --------------------------------------------------------- */
@@ -2301,12 +2404,14 @@ static void command(WORD id)
     case ID_APPLY: do_apply(); break;
     case ID_NEW: do_new(); break;
     case ID_DEL: do_del(); break;
+#ifndef FAPI32
     case ID_GROW: do_grow(); break;
+    case ID_MNT: do_mnt(); break;
+#endif
     case ID_ACT: do_act(); break;
     case ID_TYPE: do_type(); break;
     case ID_TABLE: do_table(); break;
     case ID_FMT: do_fmt(); break;
-    case ID_MNT: do_mnt(); break;
     case ID_HELP: GuiHelp(hmain, HLP_DISKMAN); return;  /* Fokus bleibt bei der Hilfe */
     default:
         return;
@@ -2399,6 +2504,7 @@ static long mainproc(HWND h, WORD m, WORD wp, DWORD lp)
     POINT p;
     struct row *r;
     HDC dc;
+    short x;
     switch (m) {
     case WM_PAINT:
         dc = GuiBeginPaint(h, &ps);
@@ -2416,11 +2522,16 @@ static long mainproc(HWND h, WORD m, WORD wp, DWORD lp)
         hmain = h;
         hbtn[0] = button(h, "&Neu...", ID_NEW);
         hbtn[1] = button(h, "&L\xF6schen", ID_DEL);
-        hbtn[2] = button(h, "&Verl\xE4ngern...", ID_GROW);
-        hbtn[3] = button(h, "&Formatieren...", ID_FMT);
-        hbtn[4] = button(h, "&Einh\xE4ngen...", ID_MNT);
-        hbtn[5] = button(h, "&R\xFC" "ckg\xE4ngig", ID_UNDO);
-        hbtn[6] = button(h, "&Anwenden...", ID_APPLY);
+        x = 2;                          /* Reihenfolge wie btnid[]        */
+#ifndef FAPI32
+        hbtn[x++] = button(h, "&Verl\xE4ngern...", ID_GROW);
+#endif
+        hbtn[x++] = button(h, "&Formatieren...", ID_FMT);
+#ifndef FAPI32
+        hbtn[x++] = button(h, "&Einh\xE4ngen...", ID_MNT);
+#endif
+        hbtn[x++] = button(h, "&R\xFC" "ckg\xE4ngig", ID_UNDO);
+        hbtn[x] = button(h, "&Anwenden...", ID_APPLY);
         hbars = GuiCreateWindow(0, "DmBalken", "", WS_CHILD | WS_VISIBLE | WS_BORDER | WS_VSCROLL,
                                 0, 0, 10, 10, h, 1, 0);
         htab = GuiCreateWindow(0, "DmTabelle", "", WS_CHILD | WS_VISIBLE | WS_BORDER | WS_VSCROLL,
@@ -2522,10 +2633,14 @@ static void menus(void)
     mpart = GuiCreatePopupMenu();
     GuiAppendMenu(mpart, MF_STRING, ID_NEW, "&Neu...\tEinfg");
     GuiAppendMenu(mpart, MF_STRING, ID_DEL, "&L\xF6schen\tEntf");
+#ifndef FAPI32
     GuiAppendMenu(mpart, MF_STRING, ID_GROW, "&Verl\xE4ngern...");
+#endif
     GuiAppendMenu(mpart, MF_SEPARATOR, 0, 0);
     GuiAppendMenu(mpart, MF_STRING, ID_FMT, "&Formatieren...");
+#ifndef FAPI32
     GuiAppendMenu(mpart, MF_STRING, ID_MNT, "&Einh\xE4ngen...");
+#endif
     GuiAppendMenu(mpart, MF_SEPARATOR, 0, 0);
     GuiAppendMenu(mpart, MF_STRING, ID_ACT, "&Aktiv (startet)");
     GuiAppendMenu(mpart, MF_STRING, ID_TYPE, "&Typ \xE4ndern...");

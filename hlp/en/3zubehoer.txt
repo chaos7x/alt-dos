@@ -76,17 +76,12 @@ The “Document” menu opens the header and the footer. Type &p where the page 
 
 @thema WR_BILD Pictures in the text
 @stichwort Inserting pictures; Picture size
-@nur 6
 Copy the picture in another program, such as [[PBRUSH|Paintbrush]], and paste it with Ctrl+V.
-@nur 7
-Copy the picture in another program and paste it with Ctrl+V.
-@alle
 
 Click the picture to select it. “Edit/Picture” changes its size and its distance from the left.
 
 Embedded objects from Windows programs are shown and kept, but you cannot edit them here.
 
-@nur 6
 @thema PBRUSH Paintbrush
 @stichwort Painting; Editing pictures; BMP files; Drawing
 Paintbrush paints pictures and changes existing ones (.BMP). The tools are on the left, the colors at the bottom.
@@ -136,7 +131,6 @@ Ctrl+N, Ctrl+O, Ctrl+S :: new file, open, save
 Click an index line to bring that card to the front. “Suchen” (search) finds text on the cards. “Datei/Zusammenführen” (merge) adds another card file. The menus of this program are in German only.
 
 Cardfile reads files from Windows 3.1 (.CRD), but no cards with pictures.
-@alle
 
 @thema CALENDAR Calendar
 @stichwort Appointments; Alarm; Reminder; Month view; CAL files

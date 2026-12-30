@@ -45,14 +45,18 @@ struct dm {
 #define DM_STATE    12          /* uint32_t DS_* */
 #define DM_END      13          /* Oberflaeche beenden: uint32_t 0 = alle anderen
                                  * bitten (DE_CLOSE), 1 = trennen; dann DE_END.
-                                 * 2 = doch nicht */
+                                 * 2 = doch nicht. Von einem beliebigen Programm:
+                                 * 3 = Rechner ausschalten, 4 = neu starten; der
+                                 * Programm-Manager bekommt es als DE_END */
 #define DM_STAY     14          /* Antwort auf DE_CLOSE: es bleibt offen */
 #define DM_LOOK     15          /* uint32_t: Aussehen (look.h); alle bekommen DE_LOOK */
 /* Zwischenablage. Gehen auch ohne Fenster (win = 0), am besten auf einer eigenen
  * Verbindung, denn DM_GET beantwortet der Dienst mit struct dm_data und n Byte
- * mitten im Strom der Ereignisse (dsp_put_text, dsp_get_text) */
+ * mitten im Strom der Ereignisse (dsp_put_clip, dsp_get_clip). Sie haelt immer nur
+ * eins, Text oder Bild: das Neue ersetzt das Alte, gleich welcher Art */
 #define DM_PUT      16          /* struct dm_put und Inhalt */
-#define DM_GET      17          /* uint32_t: ab welcher Stelle */
+#define DM_GET      17          /* uint32_t: ab welcher Stelle, uint32_t: DK_*. Ist dort
+                                 * gerade das andere, kommt nichts (total 0) */
 
 /* Bild mit hoechstens 256 Farben: struct dm_runs, n Byte Daten, auf 4 aufgefuellt
  * die Farben 00RRGGBBh. Daten: k < 80h: k + 1 Punkte folgen einzeln, sonst
@@ -94,6 +98,11 @@ struct dm_key {
     uint8_t mods;               /* genau diese von Umschalt, Strg, Alt, AltGr */
     uint16_t id;
 };
+
+/* Zeiger setzen: struct dm_point, Punkt im Inhalt. Nur, wenn das Fenster vorn ist und
+ * keine Taste der Maus gedrueckt; sonst geschieht nichts */
+#define DM_POINT    28
+struct dm_point { int16_t x, y; };
 
 struct dm_open {
     uint16_t w, h;              /* Inhalt */
@@ -157,13 +166,16 @@ struct dm_clip {
 };
 struct dm_put {
     uint32_t total, at;         /* at = 0 beginnt neu; gilt, wenn alles da ist */
+    uint32_t kind;              /* DK_*, wie beim ersten Stueck */
 };
 struct dm_data {
     uint32_t count;             /* aendert sich mit jedem neuen Inhalt */
     uint32_t total, n;
 };
 #define DM_PIECE    1024        /* so viel je DM_PUT und DM_GET, zuletzt der Rest */
-#define DM_CLIPMAX  (1024 * 1024UL)     /* CP437, Zeilen enden mit CR LF */
+#define DM_CLIPMAX  (1024 * 1024UL)
+#define DK_TEXT     0           /* CP437, Zeilen enden mit CR LF */
+#define DK_DIB      1           /* Bild wie in einer .BMP, ohne deren ersten 14 Byte */
 /* Symbol, 32 x 32 mit den 16 Farben der VGA in der Folge von Windows */
 struct symbol {
     uint8_t mask[128];          /* 1 = durchsichtig */
@@ -225,6 +237,7 @@ struct de {
                                  * Aussehen); vor DE_SCREEN und DE_LOOK */
 #define DE_CLICKS   13          /* w: Doppelklick in ms. Beide verarbeitet dsp_event */
 #define DE_HOT      14          /* w: id aus struct dm_key, einmal je Druck */
-#define DE_END      9           /* w: 0 = niemand mehr da, 1 = einer will bleiben */
+#define DE_END      9           /* w: 0 = niemand mehr da, 1 = einer will bleiben,
+                                 * 3, 4 = jemand moechte es (DM_END) */
 
 #endif

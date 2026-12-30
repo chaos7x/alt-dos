@@ -43,6 +43,37 @@ Eine neue PCI-Karte erkennt AT-DOS beim Start und fragt, ob es den Treiber eintr
 @nur 7
 Den Treiber wählt AT-DOS beim Start selbst, einzutragen ist nichts. Steckt eine Karte im Rechner und hat ein gelbes Zeichen, kennt AT-DOS sie noch nicht. USB-Geräte erscheinen und verschwinden in der Liste von selbst.
 
+@nur 7
+@thema DISKMAN Festplatten-Manager
+@stichwort Partition; Festplatte einteilen; Formatieren, Festplatte; Laufwerksbuchstabe; GPT
+Oben steht jede Festplatte als Balken, darunter ihre Partitionen. Ein Klick wählt aus, die rechte Maustaste zeigt, was damit geht. Ziehen Sie die Fuge zwischen Balken und Liste mit der Maus, um den oberen Bereich zu vergrößern.
+
+**Änderungen werden unten nur vorgemerkt.** Erst „Anwenden“ schreibt sie auf die Festplatte. Bis dahin nimmt Strg+Z den letzten Schritt zurück.
+
+Einfg :: neue Partition im freien Platz
+Entf :: Partition löschen
+Tab :: nächste Festplatte
+F5 :: neu einlesen
+
+Formatieren :: leeres Dateisystem anlegen: FAT, FAT32, HPFS, NTFS, ext2, ext3 oder ext4. Alle Daten darin gehen verloren.
+Aktiv :: von dieser Partition startet der Rechner
+
+Sichern Sie wichtige Dateien, bevor Sie „Anwenden“ drücken. Partitionen verschieben, verkleinern oder verlängern kann das Programm nicht. Die Laufwerksbuchstaben vergibt AT-DOS selbst. Das Laufwerk, von dem AT-DOS läuft, lässt sich nicht löschen.
+
+@thema CFGEDIT CONFIG.SYS bearbeiten
+@stichwort CONFIG.SYS; F5 beim Start; Startdatei
+Die CONFIG.SYS bestimmt, welche Programme AT-DOS beim Start aufruft und welche Einstellungen gelten. Treiber stehen nicht darin, die findet AT-DOS selbst. Jede Zeile der Liste ist ein Eintrag, unten steht die Erklärung dazu.
+
+Leertaste :: Eintrag ein- oder abschalten
+Eingabe :: ändern
+Einfg, Entf :: neu, löschen
+Strg+Pfeil :: nach oben oder unten
+
+Die alte Fassung bleibt als CONFIG.BAK erhalten. Änderungen gelten nach einem Neustart.
+
+== Der Rechner startet nicht mehr richtig
+Drücken Sie beim Start F5. Dann übergeht AT-DOS die CONFIG.SYS, und Sie können die Datei berichtigen.
+
 @nur 6
 @thema DISKMAN Festplatten-Manager
 @stichwort Partition; Festplatte einteilen; Formatieren, Festplatte; Laufwerksbuchstabe; GPT

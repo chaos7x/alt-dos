@@ -69,7 +69,7 @@ struct wnd {
 };
 struct dlg { GUIPROC proc; int ended, rc; long result; unsigned def; HFONT font; };
 
-struct qmsg { MSG m; int ch; };
+struct qmsg { MSG m; int ch; unsigned keys; };  /* keys: Umschalt usw., als es geschah */
 #define NQ      128
 struct thr {
     struct thr *next;
@@ -112,6 +112,11 @@ void activate(struct wnd *w);
 struct bmp { int w, h, n; uint32_t pal[256]; uint8_t px[]; };   /* pal: 00RRGGBB, n belegt */
 HBITMAP bmp_new(int w, int h);
 struct bmp *bmp_of(HBITMAP h);
+uint8_t b_color(struct bmp *m, uint32_t c);     /* ihre Nummer, sonst die naechste */
+struct dib { int w, h, bits, stride; unsigned used; const uint8_t *pal; };
+int  dib_head(const uint8_t *p, struct dib *d);
+uint32_t dib_at(const struct dib *d, const uint8_t *q, int x);  /* q: seine Zeile */
+int  poly_row(const POINT *p, int n, int y, int *x, int max);
 /* Zeichnen in ein Bild (bitmap.c); r, lim im Bild, was hinausragt, faellt weg */
 void b_fill(struct bmp *m, const struct rc *r, uint32_t c);
 void b_invert(struct bmp *m, const struct rc *r);
@@ -172,6 +177,7 @@ unsigned font_df(HFONT f);      /* DF_*; 0 = Schrift der Dialoge */
 int  font_h(unsigned df);
 int  brush_rgb(HBRUSH b, uint32_t *c);  /* 0 = durchsichtig */
 int  pen_rgb(HPEN b, uint32_t *c);
+int  pen_w(HPEN b);
 uint32_t sysrgb(int i);
 #define SWAPC(c) (((c) & 0xFF) << 16 | ((c) & 0xFF00) | ((c) >> 16 & 0xFF))
 #define UF      (look->bold ? DF_BOLD : DF_UI)
@@ -195,6 +201,9 @@ int  tt_ascent(unsigned f) WEAK;
 void tt_metrics(unsigned f, TEXTMETRIC *tm) WEAK;
 void tt_text(struct dc *d, int x, int y, const char *s, int n, unsigned f, uint32_t fg,
              uint32_t bg) WEAK;
+
+extern int gui_file_type;       /* GuiFileDialog: Art vorwaehlen (ab 1); das Ergebnis
+                                 * ist die Nummer der gewaehlten */
 
 /* Drucker (print.c), nur da, wenn das Programm GuiCreateDC ruft */
 void prn_free(struct dc *d) WEAK;
@@ -235,6 +244,7 @@ long dlg_proc(HWND h, WORD m, WORD wp, DWORD lp);
 int  dlg_unit(void);            /* Breite von vier waagerechten Einheiten */
 HWND dlg_shell(const char *title, int w, int h, HWND owner, GUIPROC proc);  /* leerer Dialog */
 int  dlg_modal(HWND d, HWND owner, DWORD param);        /* bis GuiEndDialog */
+long med_proc(HWND h, WORD m, WORD wp, DWORD lp) WEAK;  /* edit.c: mehrere Zeilen */
 void ctl_init(void);            /* eingebaute Klassen */
 void menu_event(const struct de *e);
 extern uint8_t pop_wid;         /* offenes Klappmenue */

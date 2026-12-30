@@ -8,6 +8,14 @@
 /* othello.c Ц Windows 3.0, OpenWatcom 1.9, C89 */
 #include "othello.h"
 
+/* Geaendert fuer AT-DOS (30.12.2026): deutsche Texte auch dort, wo sie fehlten
+   (GERMAN, gesetzt in der 7.x), Stufe "Experte" waehlbar */
+#ifdef GERMAN
+#define G(d, e) d
+#else
+#define G(d, e) e
+#endif
+
 /* √лобальные переменные */
 static HINSTANCE hInst = NULL;
 static HWND      hwndFrame = NULL;
@@ -351,7 +359,7 @@ case WM_USER: {
             if(pSE) { pSE->sEvent = 6; vdGetWavFile(6, pSE->chWavFile); vdPlayWavFileAsyncEve(pSE); }
         }
         fDisplayText = TRUE;
-        strcpy(text, "I must pass.");
+        strcpy(text, G("Ich muss passen.", "I must pass."));
         left   = 0;
         top    = clientHeight - ((DIVISIONS + 2) * cyBlock);
         right  = (DIVISIONS + 2) * cxBlock;
@@ -395,6 +403,7 @@ case WM_USER: {
         case MI_BEGINNER: sLevel = 0; break;
         case MI_ADVANCED: sLevel = 1; break;
         case MI_MASTER:   sLevel = 2; break;
+        case MI_EXPERT:   sLevel = 3; break;
         case MI_PLAYER:   fPlayerStarts = TRUE;  SendMessage(hwnd, WM_COMMAND, MI_NEW, 0); break;
         case MI_COMPUTER: fPlayerStarts = FALSE; SendMessage(hwnd, WM_COMMAND, MI_NEW, 0); break;
 
@@ -474,7 +483,7 @@ case MI_PASS:
         if (pSE) { pSE->sEvent = 6; vdGetWavFile(6, pSE->chWavFile); vdPlayWavFileAsyncEve(pSE); }
     }
     fDisplayText = TRUE;
-    strcpy(text, "You pass.");
+    strcpy(text, G("Sie passen.", "You pass."));
     {
         RECT rect;
         /* »нвалидаци€ текстовой области с правильными координатами */
@@ -798,11 +807,11 @@ void DoComputerMove(HWND hwnd, BOOL fHint)
             GameOver = TRUE;
             Result(Board, &sComputer, &sPlayer);
             if(sComputer == sPlayer) {
-                strcpy(text, "The game is a draw.");
+                strcpy(text, G("Das Spiel ist unentschieden.", "The game is a draw."));
             } else if(sComputer > sPlayer) {
-                sprintf(text, "You lost by %d.", sComputer - sPlayer);
+                sprintf(text, G("Sie haben um %d Punkte verloren.", "You lost by %d."), sComputer - sPlayer);
             } else {
-                sprintf(text, "You won by %d.", sPlayer - sComputer);
+                sprintf(text, G("Sie haben um %d Punkte gewonnen.", "You won by %d."), sPlayer - sComputer);
             }
             /* »нвалидаци€ текстовой области */
             left   = 0;
@@ -818,7 +827,7 @@ void DoComputerMove(HWND hwnd, BOOL fHint)
         /* ≈сли игрок должен пасовать Ц ход компьютера повтор€етс€ */
         if (fMustPass(Board, PLAYER)) {
             fDisplayText = TRUE;
-            strcpy(text, "You must pass.");
+            strcpy(text, G("Sie mьssen passen.", "You must pass."));
             left   = 0;
             top    = localHeight - ((DIVISIONS + 2) * cY);
             right  = (DIVISIONS + 2) * cX;

@@ -179,7 +179,7 @@ int run_start(struct ui_win *me, const char *who, const char *title, const char 
         static const char *const own[][2] = {
             { ".WRI", "WRITE" }, { ".TRM", "TERMINAL" }, { ".CAL", "CALENDAR" },
             { ".HLP", "WINHELP" }, { ".WAV", "MEDIA" }, { ".MID", "MEDIA" }, { ".RMI", "MEDIA" },
-            { ".AVI", "MEDIA" }, { "", "NOTEPAD" }
+            { ".AVI", "MEDIA" }, { ".BMP", "PBRUSH" }, { ".CRD", "CARDFILE" }, { "", "NOTEPAD" }
         };
         unsigned i;
         for (i = 0; *own[i][0] && !ends(p, own[i][0]); i++)

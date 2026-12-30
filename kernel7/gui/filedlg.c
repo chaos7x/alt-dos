@@ -13,6 +13,7 @@ static struct {
     int max, save, busy;
 } g;
 
+int gui_file_type;                      /* Zeile der Art, ab 1; 0 = die erste */
 /* n-tes Stueck zwischen | in d; 0 = gibt es nicht */
 static int piece(const char *s, int n, char *d, int max)
 {
@@ -238,6 +239,7 @@ static void done(HWND d)
     if (s_len(p) >= g.max)
         return;
     s_cpy(g.file, p, g.max);
+    gui_file_type = (int)GuiSendDlgItemMessage(d, TYPE, CB_GETCURSEL, 0, 0) + 1;
     GuiEndDialog(d, 1);
 }
 static long proc(HWND d, WORD m, WORD wp, DWORD lp)
@@ -248,7 +250,7 @@ static long proc(HWND d, WORD m, WORD wp, DWORD lp)
     if (m == WM_INITDIALOG) {
         for (i = 0; piece(g.filter, 2 * i, t, sizeof t); i++)
             to(d, TYPE, CB_ADDSTRING, 0, t);
-        GuiSendDlgItemMessage(d, TYPE, CB_SETCURSEL, 0, 0);
+        GuiSendDlgItemMessage(d, TYPE, CB_SETCURSEL, gui_file_type ? (WORD)gui_file_type - 1 : 0, 0);
         drives(d);
         show(d);
         return 1;
@@ -348,5 +350,8 @@ BOOL GuiFileDialog(HWND owner, BOOL save, const char *title, const char *filter,
                    d, DRIVE);
     GuiCreateChild("BUTTON", "OK", WS_VISIBLE | WS_TABSTOP | BS_DEFPUSHBUTTON, 380, 12, 88, 26, d, IDOK);
     GuiCreateChild("BUTTON", "Abbrechen", WS_VISIBLE | WS_TABSTOP, 380, 44, 88, 26, d, IDCANCEL);
-    return dlg_modal(d, owner, 0) == 1;
+    i = dlg_modal(d, owner, 0) == 1;
+    k = gui_file_type;
+    gui_file_type = 0;
+    return i ? k ? k : 1 : 0;
 }

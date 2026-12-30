@@ -2,7 +2,7 @@
  * AT-DOS 7.x - Fenster der FAPI32: Vorgaben, Knoepfe, Texte, Eingabefelder,
  * Rollbalken. Listen stehen in list.c.
  *
- * Eingabefelder haben bisher eine Zeile (ES_MULTILINE fehlt noch). */
+ * Eingabefelder hier haben eine Zeile, die mit mehreren (ES_MULTILINE) stehen in edit.c. */
 #include "gi.h"
 
 /* --- Vorgaben ----------------------------------------------------------------------- */
@@ -505,15 +505,17 @@ static void ed_copy(struct ed *e)
 {
     int lo = e->a < e->b ? e->a : e->b, hi = e->a < e->b ? e->b : e->a;
     if (hi > lo && !e->pass)
-        dsp_put_text(e->s + lo, (uint32_t)(hi - lo));
+        GuiSetClipboardData(CF_TEXT, e->s + lo, (unsigned)(hi - lo));
 }
 static void ed_paste(struct wnd *w)
 {
-    uint32_t n = dsp_get_text(0, 0);
+    unsigned n = GuiGetClipboardSize(CF_TEXT);
     char *t = n ? GuiAlloc(n + 1) : 0;
     if (!t)
         return;
-    n = dsp_get_text(t, n);
+    n = GuiGetClipboardData(CF_TEXT, 0, t, n);
+    while (n && !t[n - 1])
+        n--;
     if (ed_put(w, t, (int)n))
         ed_changed(w);
     GuiFree(t);
@@ -551,6 +553,8 @@ static long ed_proc(HWND h, WORD m, WORD wp, DWORD lp)
     int shift = (m_keys & NKM_SHIFT) != 0, ctrl = (m_keys & NKM_CTRL) != 0;
     int ro = (w->style & ES_READONLY) != 0;
     char c;
+    if (w->style & ES_MULTILINE && med_proc)
+        return med_proc(h, m, wp, lp);
     switch (m) {
     case WM_NCCREATE:
         e = w->data = GuiAlloc(sizeof *e);

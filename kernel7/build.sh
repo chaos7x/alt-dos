@@ -86,6 +86,12 @@ sym soundrec fenster SOUNDREC
 sym mem text SYSINFO
 sym sysinfo fenster SYSINFO
 sym devmgr fenster DEVMGR
+sym diskman fenster DISKMAN
+sym cfgedit fenster CFGEDIT
+sym winmine fenster WINMINE
+sym reversi fenster REVERSI
+sym cardfile fenster CARDFILE
+sym pbrush fenster ../osfree/pbrush/paint.ico
 sym ipconfig text CPNETZ
 sym fdisk text DISKMAN
 sym chkdsk text DISKMAN
@@ -115,7 +121,7 @@ fapi() {                                        # Name, Schalter, Quellen
 }
 # Fenster der FAPI32 (gui/): dieselbe Schnittstelle wie apps/atgui.h
 L=
-for f in base core print draw bitmap menu ctl list mdi dlg misc pcm sound midi avi mci setting filedlg font fontdlg help helpreq helpsrv; do
+for f in base core print draw bitmap menu ctl edit list mdi dlg misc pcm sound midi avi mci setting filedlg font fontdlg help helpreq helpsrv; do
     ${P}gcc $FF -include fapi32.h -Ifapi -Iprog -Igui -c gui/$f.c -o $B/fapi/gui_$f.o
     L="$L $B/fapi/gui_$f.o"
 done
@@ -163,14 +169,24 @@ fapi print "$ALT -Igui -Wl,-u,lib_com_open" ../apps/task_print.c print/render.c 
 mkdir -p $B/build/icons $B/inc
 python3 ../tools/mkcards.py $B/build/icons/cards.h
 python3 -c "import sys; sys.path.insert(0, '../tools'); import mkicons; mkicons.devicons('$B/build/icons/devicons.h')"
-WINAPPS="calc sol charmap calendar taskmgr write terminal control printman winhelp ctldesk atsaver cdplayer media sysinfo soundrec devmgr"
+WINAPPS="calc sol charmap calendar taskmgr write terminal control printman winhelp ctldesk atsaver cdplayer media sysinfo soundrec devmgr diskman cfgedit"
 for t in $WINAPPS; do
     case $t in calc) u=;; *) u="../apps/acc.c ../apps/util.c";; esac
     case $t in winhelp) u="../apps/hlpfile.c ../apps/util.c";; esac
     case $t in taskmgr) u="$u fapi/policy.c";; esac
+    case $t in cfgedit) u=../apps/util.c;; esac
+    case $t in diskman) u="../apps/partplan.c ../apps/partlib.c ../apps/gptlib.c ../apps/util.c";; esac
     case $t in devmgr) u="$u -I$B/build/icons";; esac
     case $t in control) u=;; ctldesk|atsaver) u="-Wl,-u,tt_use -DCRYPTO_HOST -DCRYPT_C32 fapi/crypt32.c ../apps/crypto.c ../apps/util.c";; esac
     fapi $t "$ALT -Igui -I$B/inc -DGUI_ANSI -include atgui.h" ../apps/task_$t.c $u -L$B -lgui32
+done
+# Win16-Zubehoer aus osfree/, siehe osfree/README.md: windows.h und Laufzeit in osfree/ hier.
+# Fremder Code, daher ohne unsere Warnungen
+OSF="winmine reversi cardfile pbrush"
+for t in $OSF; do
+    O="-Iosfree -Igui -Ifapi -Iprog -I../osfree/$t -DGERMAN -DGUI_ANSI"
+    python3 osfree/rc.py ../osfree/$t/*.rc $B/rc_$t.c -- ${P}gcc -ffreestanding $O
+    fapi $t "-include fapi32.h $O -DW_NAME=\"$t\" -funsigned-char -finput-charset=ISO-8859-1 -fexec-charset=ISO-8859-1 -fno-strict-aliasing -std=gnu99 -w -Wl,-u,med_proc" osfree/win.c osfree/gdi.c osfree/commdlg.c ../osfree/$t/*.c $B/rc_$t.c -L$B -lgui32
 done
 fapi cmd "$ALT -Wl,-u,lib_com_open" ../apps/task_cmd.c fapi/policy.c
 # Bootsektoren der 6.x, fuer die Abbilder unten und als C-Feld fuer SYS
@@ -353,7 +369,7 @@ mcopy $B/dhcp.elf c:DOS/DHCP.EXE
 awk '/^##/ || /^-----BEGIN/ {i=1} i {print} /^-----END/ || /^##/ {i=0}' ../certs/cacert.pem | \
     mcopy - c:DOS/SYSTEM/CACERT.PEM
 sed 's/$/\r/' GUI.CMD | mcopy - c:DOS/GUI.CMD
-for t in $TOOLS rec display progman winfile notepad term clock print $WINAPPS wintest ctltest prntest; do
+for t in $TOOLS rec display progman winfile notepad term clock print $WINAPPS $OSF wintest ctltest prntest; do
     mcopy $B/$t.elf c:DOS/$(echo $t | tr a-z A-Z).EXE
 done
 for l in de en; do                      # Hilfe: Texte der 6.x ohne das, was hier fehlt

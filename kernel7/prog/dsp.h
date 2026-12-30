@@ -41,11 +41,14 @@ void dsp_set(const struct dm_set *s);
 const struct look *dsp_plain(void);             /* ohne die geaenderten Farben */
 /* Tasten fuer dieses Fenster, auch wenn ein anderes vorn ist (DE_HOT) */
 void dsp_keys(uint8_t win, const struct dm_key *k, unsigned n);
+void dsp_point(uint8_t win, int x, int y);       /* DM_POINT */
 void dsp_look(uint32_t n);                      /* DM_LOOK, fuer alle */
 /* Zwischenablage, CP437 mit CR LF; geht auch ohne dsp_start. put: 0 = nein. get:
  * Laenge, hoechstens max; mit d = 0 nur die Laenge */
-int dsp_put_text(const char *s, uint32_t n);
-uint32_t dsp_get_text(char *d, uint32_t max);
+int dsp_put_clip(unsigned kind, const char *s, uint32_t n);                 /* DK_* */
+static inline int dsp_put_text(const char *s, uint32_t n) { return dsp_put_clip(DK_TEXT, s, n); }
+uint32_t dsp_get_clip(unsigned kind, char *d, uint32_t max);
+static inline uint32_t dsp_get_text(char *d, uint32_t max) { return dsp_get_clip(DK_TEXT, d, max); }
 
 /* Angaben eines Programms fuer den Programm-Manager und fuer sein Fenster: ein
  * eigener Abschnitt der ELF-Datei, build.sh erzeugt ihn (mksym.py). */

@@ -35,10 +35,8 @@ Click a green word to open that topic. In most programs F1 takes you straight to
 [[NOTEPAD|Editor]] :: plain text
 @alle
 [[WRITE|Write]] :: text with fonts and pictures
-@nur 6
 [[PBRUSH|Paintbrush]] :: paint and change pictures
 [[CARDFILE|Cardfile]] :: addresses and notes
-@alle
 [[CALENDAR|Calendar]] :: appointments and alarms
 [[CALC|Calculator]] :: standard and scientific
 [[CLOCK|Clock]] :: time and date
@@ -63,19 +61,17 @@ Click a green word to open that topic. In most programs F1 takes you straight to
 == Managing the computer
 [[SYSINFO|Diagnostics]] :: what is in the computer
 [[DEVMGR|Device Manager]] :: devices and their drivers
-@nur 6
 [[DISKMAN|Disk Manager]] :: partitions
 [[CFGEDIT|Edit CONFIG.SYS]] :: the system's startup file
+@nur 6
 [[PIFEDIT|PIF Editor]] :: settings for DOS programs
 [[REGEDIT|Registry Editor]] :: view and change the registry
 @alle
 
 == Games
 [[SOL|Solitaire]] :: card game for one
-@nur 6
 [[WINMINE|Minesweeper]] :: find the mines
 [[REVERSI|Reversi]] :: board game against the computer
-@alle
 
 @thema BEDIENUNG Windows, menus and keys
 @nur 6

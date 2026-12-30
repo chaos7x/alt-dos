@@ -252,6 +252,7 @@ BOOL  GuiInvalidated(HWND h);           /* noch etwas zu zeichnen? */
 void  GuiValidate(HWND h);
 
 HWND  GuiGetCapture(void);
+void  GuiSetCursorPos(int x, int y);    /* wirkt nur, wenn ein Fenster des Programms vorn ist */
 /* Lage ohne Symbol und Vollbild, im Elternfenster; Ergebnis: 1 Symbol, 2 Vollbild */
 int   GuiGetNormalRect(HWND h, RECT *r);
 HWND  GuiWindowFromPoint(POINT p);      /* nur Fenster dieses Programms, 0 = keins */

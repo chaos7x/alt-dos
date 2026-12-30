@@ -54,6 +54,12 @@ die die Programme brauchen: `malloc` über `LocalAlloc`, `sprintf` über
 `wvsprintf`, Zeichenketten, `rand`, `sscanf` für `%lx`) und
 `w16math.asm` (`__I4M`/`__U4M`, `__I4D`/`__U4D`).
 
+In der 7.x (30.12.2026) laufen dieselben Quellen als Programme der FAPI32
+(`kernel7/osfree/`, `docs/KERNEL7-START.md`). Dafür haben `reversi.rc` und
+`winmine.rc` deutsche Texte unter `#ifdef GERMAN`; in `reversi.c` lässt
+sich die Stufe „Experte“ jetzt wählen (auch in der 6.x), `pbrush/tools.c`
+rechnet dort mit einfachen Zeigern. Die 6.x übersetzt ohne `GERMAN` und bleibt englisch.
+
 Nicht übernommen: Charmap (aus ReactOS, Win32/Unicode, bräuchte eine
 Portierung), Solitaire (C++ mit der CardLib aus ReactOS). Bekannt: die
 Spiele sind englisch; der Mauszeiger von Paintbrush ist laut

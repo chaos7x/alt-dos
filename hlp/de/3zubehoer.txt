@@ -76,17 +76,12 @@ Das Menü „Dokument“ öffnet die Kopf- und die Fußzeile. Schreiben Sie dort
 
 @thema WR_BILD Bilder im Text
 @stichwort Bilder einfügen; Bildgröße
-@nur 6
 Kopieren Sie das Bild in einem anderen Programm, zum Beispiel in [[PBRUSH|Paintbrush]], und fügen Sie es mit Strg+V ein.
-@nur 7
-Kopieren Sie das Bild in einem anderen Programm und fügen Sie es mit Strg+V ein.
-@alle
 
 Klicken Sie das Bild an, um es zu markieren. „Bearbeiten/Bildgröße“ ändert die Größe und den Abstand vom Rand.
 
 Eingebettete Objekte aus Windows-Programmen werden angezeigt und bleiben erhalten, lassen sich hier aber nicht bearbeiten.
 
-@nur 6
 @thema PBRUSH Paintbrush
 @stichwort Malen; Bilder bearbeiten; BMP-Dateien; Farben, malen; Zeichnen
 Paintbrush malt Bilder und ändert vorhandene (.BMP). Links stehen die Werkzeuge, unten die Farben.
@@ -136,7 +131,6 @@ Strg+N, Strg+O, Strg+S :: neue Kartei, öffnen, speichern
 Ein Klick auf ein Stichwort holt die Karte nach vorn. „Suchen“ findet Text auf den Karten. „Datei/Zusammenführen“ fügt eine andere Kartei hinzu.
 
 Die Kartei liest Dateien von Windows 3.1 (.CRD), aber keine Karten mit Bildern.
-@alle
 
 @thema CALENDAR Kalender
 @stichwort Termine; Wecker; Erinnerung; Monatsansicht; CAL-Dateien

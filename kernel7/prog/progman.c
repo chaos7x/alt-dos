@@ -583,23 +583,27 @@ static void defaults(void)
     new_g = new_i = full = 0;
     def_group("Autostart", 30, 250, 320, 130, 1);
     q = def_group("Verwaltung", 60, 90, 420, 210, 1);
-    def_item(q, "Partitionen", "FDISK.EXE", "", 0);
+    def_item(q, "Festplatten", "DISKMAN.EXE", "", 0);
     def_item(q, "Laufwerk C: pr\x81" "fen", "CHKDSK.EXE C:", "FDISK.EXE", 0);
-    def_item(q, "CONFIG.SYS", "NOTEPAD.EXE C:\\CONFIG.SYS", "", 0);
+    def_item(q, "CONFIG.SYS", "CFGEDIT.EXE", "", 0);
     def_item(q, "Netzwerk", "IPCONFIG.EXE", "", 0);
     q = def_group("Zubeh\x94r", 290, 130, 420, 270, 0);
     def_item(q, "Uhr", "CLOCK.EXE", "", 0);
     def_item(q, "Kalender", "CALENDAR.EXE", "", 0);
     def_item(q, "Rechner", "CALC.EXE", "", 0);
     def_item(q, "CD-Spieler", "CDPLAYER.EXE", "", 0);
-    def_item(q, "Medienwiedergabe", "MEDIA.EXE", "", 0);       /* breit: nie neben "Schreibprogramm" */
     def_item(q, "Terminal", "TERMINAL.EXE", "", 0);
+    def_item(q, "Medienwiedergabe", "MEDIA.EXE", "", 0);       /* breit: nie neben "Schreibprogramm" */
     def_item(q, "Klangrecorder", "SOUNDREC.EXE", "", 0);
     def_item(q, "Zeichentabelle", "CHARMAP.EXE", "", 0);
     def_item(q, "Speicher", "MEM.EXE", "", 0);
     def_item(q, "Schreibprogramm", "WRITE.EXE", "", 0);
+    def_item(q, "Paintbrush", "PBRUSH.EXE", "", 0);
+    def_item(q, "Kartei", "CARDFILE.EXE", "", 0);
     q = def_group("Spiele", 190, 170, 420, 130, 1);
     def_item(q, "Solit\x84r", "SOL.EXE", "", 0);
+    def_item(q, "Minesweeper", "WINMINE.EXE", "", 0);
+    def_item(q, "Reversi", "REVERSI.EXE", "", 0);
     q = def_group("Hauptgruppe", 12, 12, 420, 180, 0);
     def_item(q, "Befehlszeile", "CMD.EXE", "TERM.EXE", 0);
     def_item(q, "Datei-Manager", "WINFILE.EXE", "", 0);
@@ -2166,7 +2170,10 @@ static void event(struct ui_win *u, struct de *e)
         leave();
         break;
     case DE_END:
-        if (e->w)
+        if (e->w > 2) {                 /* ein Programm moechte neu starten */
+            leaving = (int)e->w - 1;    /* wie im Dialog: 2 aus, 3 neu    */
+            dsp_end(ME, 0);
+        } else if (e->w)
             leaving = 0;
         else
             ended();
@@ -2211,8 +2218,7 @@ void main(void)
             ME_TITLE, frame_x, frame_y, 0);
     if (fresh)
         save();
-    else
-        keys();
+    keys();                             /* auch ohne Tasten: so kennt uns der Dienst */
     for (;;) {
         if (first) {
             if (ui_next(&e, 200)) {

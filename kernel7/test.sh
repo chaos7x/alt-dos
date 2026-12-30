@@ -269,6 +269,10 @@ py "Diagnose, 486, 4 MB"                 devtest.py $T/b -teile=alt -maus=usb -c
 py "Diagnose, UEFI"                      devtest.py $T/b -teile=neu -maus=tablett -uefi -m 128
 py "Geräte-Manager, 486, 4 MB"          devmgrtest.py $T/b -teile=alt -maus=usb -cpu 486 -m 4
 py "Geräte-Manager, UEFI"                devmgrtest.py $T/b -teile=neu -maus=tablett -uefi -m 128
+py "Festplatten-Manager, 486, 4 MB"     diskmantest.py $T/b -maus=usb -cpu 486 -m 4
+py "Festplatten-Manager, GPT, UEFI"     diskmantest.py $T/b -gpt -maus=tablett -uefi -m 128
+py "Spiele und Zubehör, 486, 4 MB"      osftest.py $T/b -maus=usb -cpu 486 -m 4
+py "Spiele und Zubehör, UEFI"           osftest.py $T/b -maus=tablett -uefi -m 128
 if command -v smbd >/dev/null; then     # Paket samba
 py "Netzlaufwerke, 486, 2 MB, SMB 2.1"  smbtest.py $T/b -kurz -nic=rtl8139 -cpu 486 -m 2 -smb=SMB2_10
 py "Netzlaufwerke, UEFI, verschluesselt" smbtest.py $T/b -kurz -nic=e100 -uefi -m 128 -krypt

@@ -287,6 +287,7 @@ int pen_rgb(HPEN h, uint32_t *c)
     *c = o->c;
     return 1;
 }
+int pen_w(HPEN h) { return O(h) ? O(h)->w : 1; }
 #define ISFIX(f) ((f) == DF_FIXED || (f) == DF_OEM)
 int font_h(unsigned df) { return df >= FT ? tt_height(df) : ISFIX(df) ? 16 : DF_UI_H; }
 unsigned font_df(HFONT f)
@@ -670,10 +671,18 @@ void GuiLineTo(HDC dc, int x, int y)    /* ohne den letzten Punkt */
     d->cy = y;
     if (!o || o->none)
         return;
+    if (o->w > 1) {                     /* breit: Quadrate um jeden Punkt, auch den letzten */
+        int h = o->w / 2, k = a == x || b == y;
+        if (k) {
+            int l = a < x ? a : x, t = b < y ? b : y;
+            d_fill(d, l - h, t - h, a + x - 2 * l + o->w, b + y - 2 * t + o->w, o->c);
+            return;
+        }
+        d_fill(d, x - h, y - h, o->w, o->w, o->c);
+    }
     if (a == x || b == y) {
         int x0 = a < x ? a : x + (a != x), y0 = b < y ? b : y + (b != y);
-        d_fill(d, x0, y0, a == x ? o->w : (a < x ? x - a : a - x),
-               b == y ? o->w : (b < y ? y - b : b - y), o->c);
+        d_fill(d, x0, y0, a == x ? 1 : (a < x ? x - a : a - x), b == y ? 1 : (b < y ? y - b : b - y), o->c);
         return;
     }
     dx = x > a ? x - a : a - x;
@@ -683,7 +692,7 @@ void GuiLineTo(HDC dc, int x, int y)    /* ohne den letzten Punkt */
     e = dx - dy;
     while (a != x || b != y) {
         int e2 = 2 * e;
-        d_fill(d, a, b, o->w, o->w, o->c);
+        d_fill(d, a - o->w / 2, b - o->w / 2, o->w, o->w, o->c);
         if (e2 > -dy) { e -= dy; a += sx; }
         if (e2 < dx) { e += dx; b += sy; }
     }
@@ -698,7 +707,13 @@ void GuiRectangle(HDC dc, int l, int t, int r, int b)
     o = O(d->pen);
     if (brush_rgb(d->brush, &c))
         d_fill(d, l + 1, t + 1, r - l - 2, b - t - 2, c);
-    if (o && !o->none)
+    if (o && !o->none && o->w > 1) {
+        int p = o->w, h = p / 2;
+        d_fill(d, l - h, t - h, r - l - 1 + p, p, o->c);
+        d_fill(d, l - h, b - 1 - h, r - l - 1 + p, p, o->c);
+        d_fill(d, l - h, t - h, p, b - t - 1 + p, o->c);
+        d_fill(d, r - 1 - h, t - h, p, b - t - 1 + p, o->c);
+    } else if (o && !o->none)
         d_edge(d, l, t, r - l, b - t, o->c);
 }
 void GuiSetPixel(HDC dc, int x, int y, DWORD c) { if (DCP(dc)) d_fill(DCP(dc), x, y, 1, 1, SWAPC(c)); }
@@ -770,6 +785,8 @@ void GuiBitBlt(HDC dc, int x, int y, int w, int h, HDC src, int sx, int sy, DWOR
     (void)rop;                          /* nur SRCCOPY */
     if (!d || !m)
         return;
+    sx += s->ox;
+    sy += s->oy;
     if (sx < 0) { w += sx; x -= sx; sx = 0; }
     if (sy < 0) { h += sy; y -= sy; sy = 0; }
     w = sx + w > m->w ? m->w - sx : w;

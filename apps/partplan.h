@@ -9,6 +9,11 @@
 #define PARTPLAN_H
 #include "partlib.h"
 
+#ifdef FAPI32                           /* 7.x: Buchstaben vergibt der Kernel */
+#define DosAssignDrive(d, n) ((void)(n), FAPI_ERR_NOSUPPORT)
+#define DosJoin(d, p)        ((void)(p), FAPI_ERR_NOSUPPORT)
+#endif
+
 #define MAXDISK 8
 #define MAXROW  160
 

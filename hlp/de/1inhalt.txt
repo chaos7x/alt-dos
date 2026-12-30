@@ -35,10 +35,8 @@ Klicken Sie auf ein grünes Wort, um das Thema zu öffnen. In den meisten Progra
 [[NOTEPAD|Editor]] :: einfache Texte
 @alle
 [[WRITE|Schreibprogramm]] :: Texte mit Schriften und Bildern
-@nur 6
 [[PBRUSH|Paintbrush]] :: malen und Bilder ändern
 [[CARDFILE|Kartei]] :: Adressen und Stichwörter
-@alle
 [[CALENDAR|Kalender]] :: Termine und Wecker
 [[CALC|Rechner]] :: einfach und wissenschaftlich
 [[CLOCK|Uhr]] :: Uhrzeit und Datum
@@ -63,19 +61,17 @@ Klicken Sie auf ein grünes Wort, um das Thema zu öffnen. In den meisten Progra
 == Rechner verwalten
 [[SYSINFO|Diagnose]] :: was im Rechner steckt
 [[DEVMGR|Geräte-Manager]] :: Geräte und ihre Treiber
-@nur 6
 [[DISKMAN|Festplatten-Manager]] :: Partitionen
 [[CFGEDIT|CONFIG.SYS bearbeiten]] :: Startdatei des Systems
+@nur 6
 [[PIFEDIT|PIF-Editor]] :: Einstellungen für DOS-Programme
 [[REGEDIT|Registrierungs-Editor]] :: Registrierung ansehen und ändern
 @alle
 
 == Spiele
 [[SOL|Solitär]] :: Patience
-@nur 6
 [[WINMINE|Minesweeper]] :: Minen suchen
 [[REVERSI|Reversi]] :: Brettspiel gegen den Rechner
-@alle
 
 @thema BEDIENUNG Fenster, Menüs und Tasten
 @nur 6

@@ -160,12 +160,14 @@ void post(struct wnd *w, unsigned m, unsigned wp, DWORD lp, int ch)
             q->m.wParam = wp;
             q->m.pt.x = m_x;
             q->m.pt.y = m_y;
+            q->keys = m_keys;
             return;
         }
     }
     q = &t->q[(t->qr + t->qn++) % NQ];
     q->m = (MSG){ w ? w->h : 0, m, wp, lp, ms_now(), { m_x, m_y } };
     q->ch = ch;
+    q->keys = m_keys;
     if (t != me)
         nk2(NK_SIGNAL, t->ev, 1);
 }
@@ -238,6 +240,7 @@ static int next_msg(MSG *m, HWND h, unsigned lo, unsigned hi, int take_it)
         *m = q->m;
         t->ch = q->ch;
         if (take_it) {
+            m_keys = q->keys;           /* die Taste kann laengst wieder los sein */
             for (; i; i--)              /* die davor ruecken auf */
                 t->q[(t->qr + i) % NQ] = t->q[(t->qr + i - 1) % NQ];
             t->qr = (t->qr + 1) % NQ;
@@ -1611,7 +1614,11 @@ static void event(struct de *e)
         w->y = e->y;
         w->style &= ~(WS_MINIMIZE | WS_MAXIMIZE);
         w->style |= e->w == DS_SYMBOL ? WS_MINIMIZE : e->w == DS_BIG ? WS_MAXIMIZE : 0;
-        send(w->h, WM_MOVE, 0, MAKELONG(w->x, w->y));
+        {
+            int ex, ey;                 /* wie Windows: die Ecke des Inhalts */
+            edge_of(w, &ex, &ey);
+            send(w->h, WM_MOVE, 0, MAKELONG(ex + w->c.x0, ey + w->c.y0));
+        }
         if (W(w->h) == w && size_wp(w) != was)
             send(w->h, WM_SIZE, size_wp(w), size_lp(w));
         break;
@@ -1733,6 +1740,17 @@ void GuiClientToScreen(HWND h, POINT *p)
     p->y += y;
 }
 void GuiGetCursorPos(POINT *p) { *p = (POINT){ m_x, m_y }; }
+void GuiSetCursorPos(int x, int y)      /* nur mit dem vorderen Fenster */
+{
+    struct wnd *w = W(h_active);
+    int ex, ey;
+    if (!w || !(w = top_of(w))->wid)
+        return;
+    edge_of(w, &ex, &ey);
+    m_x = x;                            /* bis der Dienst es bestaetigt */
+    m_y = y;
+    dsp_point(w->wid, x - ex, y - ey);
+}
 int GuiGetKeyState(int vk)
 {
     int on = vk == VK_SHIFT ? m_keys & NKM_SHIFT : vk == VK_CONTROL ? m_keys & NKM_CTRL

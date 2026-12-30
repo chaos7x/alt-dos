@@ -43,6 +43,37 @@ AT-DOS notices a new PCI card at startup and asks whether to add the driver (Y/N
 @nur 7
 AT-DOS picks the driver itself when it starts; there is nothing to enter. If a card has a yellow mark, AT-DOS does not know it yet. USB devices appear in the list and disappear from it by themselves.
 
+@nur 7
+@thema DISKMAN Disk Manager
+@stichwort Partition; Partitioning a hard disk; Formatting, hard disk; Drive letter; GPT
+At the top each hard disk is a bar, with its partitions below. Click one to select it. The right mouse button shows what you can do with it. Drag the gap between the bars and the list with the mouse to make the upper area larger.
+
+**Changes are only noted at first.** “Apply” writes them to the disk. Until then Ctrl+Z takes back the last step.
+
+Ins :: new partition in free space
+Del :: delete a partition
+Tab :: next hard disk
+F5 :: read again
+
+Format :: creates an empty file system: FAT, FAT32, HPFS, NTFS, ext2, ext3 or ext4. All data in it is lost.
+Active :: the computer starts from this partition
+
+Back up important files before you press “Apply”. The program cannot move, shrink or extend partitions. AT-DOS assigns the drive letters itself. You cannot delete the drive AT-DOS is running from.
+
+@thema CFGEDIT Edit CONFIG.SYS
+@stichwort CONFIG.SYS; F5 at startup; Startup file
+CONFIG.SYS sets which programs AT-DOS runs at startup and which settings apply. It holds no drivers, AT-DOS finds them itself. Each line of the list is one entry, with an explanation below.
+
+Space :: switch an entry on or off
+Enter :: change
+Ins, Del :: new, delete
+Ctrl+arrow :: move up or down
+
+The old version is kept as CONFIG.BAK. Changes take effect after a restart.
+
+== The computer no longer starts properly
+Press F5 during startup. AT-DOS then skips CONFIG.SYS, and you can correct the file.
+
 @nur 6
 @thema DISKMAN Disk Manager
 @stichwort Partition; Partitioning a hard disk; Formatting, hard disk; Drive letter; GPT

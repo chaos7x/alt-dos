@@ -833,7 +833,11 @@ void Image_Flip(BOOL bHorz)
 
 /* Drehen um 90 Grad im Uhrzeigersinn ueber ein DIB im Speicher. Globale
    Bloecke ueber 64 KB liegen in Kacheln im Abstand 8 (__AHINCR) */
+#ifdef K7_WINDOWS_H                     /* AT-DOS 7.x: Speicher am Stueck     */
+#define HP(p, o) (((BYTE*)(p))[o])
+#else
 #define HP(p, o) (*(BYTE FAR*)MAKELP(HIWORD(p) + (HIWORD(o) << 3), LOWORD(o)))
+#endif
 static BOOL Rotate90(void)
 {
     int cx = g_Canvas.cxImage, cy = g_Canvas.cyImage, nBits = File_ScreenBits();

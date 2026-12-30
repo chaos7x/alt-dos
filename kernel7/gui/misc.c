@@ -3,7 +3,7 @@
 #include "gi.h"
 #include "../prog/run.h"
 
-/* --- Zwischenablage: Text ------------------------------------------------------------------ */
+/* --- Zwischenablage: Text und Bilder --------------------------------------------------------- */
 
 /* Der Dienst merkt sich nicht, von wem der Text ist. Wer eigene Formate daneben haelt,
  * erkennt seinen Text an der Pruefsumme wieder */
@@ -31,13 +31,20 @@ HWND GuiGetClipboardOwner(void)
     GuiFree(t);
     return h;
 }
-BOOL GuiOpenClipboard(HWND h) { clip_win = h; return 1; }
-BOOL GuiCloseClipboard(void) { return 1; }
+static char *pic;                       /* zwischen Open und Close: das Bild */
+static uint32_t npic;
+static void pic_free(void) { GuiFree(pic); pic = 0; }
+BOOL GuiOpenClipboard(HWND h) { pic_free(); clip_win = h; return 1; }
+BOOL GuiCloseClipboard(void) { pic_free(); return 1; }
 BOOL GuiEmptyClipboard(void) { return 1; }
 BOOL GuiSetClipboardData(WORD fmt, const void *p, WORD n)
 {
     const char *s = p;
     unsigned k;
+    if (fmt == CF_DIB) {
+        clip_own = 0;
+        return dsp_put_clip(DK_DIB, p, n);
+    }
     if (fmt != CF_TEXT && fmt != CF_OEMTEXT)
         return 0;
     for (k = 0; k < n && s[k]; k++)
@@ -58,11 +65,22 @@ BOOL GuiSetClipboardData(WORD fmt, const void *p, WORD n)
 }
 DWORD GuiGetClipboardSize(WORD fmt)
 {
+    if (fmt == CF_DIB)
+        return dsp_get_clip(DK_DIB, 0, 0);
     uint32_t n = fmt == CF_TEXT || fmt == CF_OEMTEXT ? dsp_get_text(0, 0) : 0;
     return n ? n + 1 : 0;
 }
 WORD GuiGetClipboardData(WORD fmt, DWORD off, void *buf, WORD n)
 {
+    if (fmt == CF_DIB) {                /* kommt oft in Stuecken: nur einmal holen */
+        if (!pic && (npic = GuiGetClipboardSize(CF_DIB)) != 0 && (pic = GuiAlloc(npic)) != 0)
+            npic = dsp_get_clip(DK_DIB, pic, npic);
+        if (!pic || off >= npic)
+            return 0;
+        n = n < npic - off ? n : npic - off;
+        memcpy(buf, pic + off, n);
+        return n;
+    }
     uint32_t have = GuiGetClipboardSize(fmt), k;
     char *t = have ? GuiAlloc(have) : 0;
     if (!t)
@@ -189,4 +207,16 @@ BOOL GuiExitWindows(void)
 {
     dsp_end(0, 0);
     return 1;
+}
+/* Neustart, Ausschalten: der Programm-Manager bittet dann auch uns zu gehen */
+#define EW_REBOOTSYSTEM   0x43           /* wie include/guiproto.h */
+#define EW_ATDOS_POWEROFF 0x44
+BOOL GuiExitWindowsRc(WORD rc)
+{
+    if (rc == EW_REBOOTSYSTEM || rc == EW_ATDOS_POWEROFF) {
+        dsp_end(0, rc == EW_REBOOTSYSTEM ? 4 : 3);
+        dsp_flush();
+        return 1;
+    }
+    return GuiExitWindows();
 }
