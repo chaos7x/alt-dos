@@ -321,6 +321,15 @@ static int scsi(unsigned id, unsigned cdblen, unsigned sel, unsigned off,
         if (c < 0)
             break;
     }
+    if (c < 0 && (IN(R_CSBS) & CS_BSY)) {
+        OUT(R_ICR, ICR_RST);            /* mitten im Byte haengen geblieben:
+                                           das Ziel gibt den Bus sonst nie
+                                           frei                          */
+        delay(1);
+        OUT(R_ICR, 0);
+        IN(R_RPI);
+        return SCSI_FAIL;
+    }
     OUT(R_TCR, 0);
     OUT(R_ICR, 0);
     return status == 0 ? SCSI_OK : status == 2 ? SCSI_CHECK : SCSI_FAIL;

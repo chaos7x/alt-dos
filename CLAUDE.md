@@ -2144,6 +2144,9 @@ Fehler seitdem ohne Rückfrage in 5.8.1 (Entscheidung des Nutzers).
   `vbe12.c` merkt sie schon.
 (334) erledigt 30.12.2026 (auch 5.8.1) – PROGMAN zeichnet sein Fenster samt
   Gruppen fertig, bevor der Autostart lädt (main 6072cae0).
+(335) erledigt 30.12.2026 (auch 5.8.1) – `NCR5380.SYS` löst einen hängenden
+  Bus, CD-Audio in `IDE.SYS`, NTFS in FDISK, Reversi „Experte“ (main
+  20b4754e); der Rest (VirtIO, `DRQ_SIZE`, AIC7XXX, AHCI) betrifft nur 6.x.
 **Fehlerbehebungen aus 6.8 sind bis (306) übernommen** (28.12.2026; bis
 (292) = main ed91b7df am 27.12.2026). Was darüber „offen“ heißt, sind neue Funktionen oder Tempo
 und kommt nur auf Wort des Nutzers; beim nächsten Durchgang ab (307)
