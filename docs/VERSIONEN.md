@@ -37,6 +37,12 @@ verliert keinen zweiten Abschnitt ungezählt.
 Dazu a6f4f6b5 (30.12.2026): FORMAT und CONVERT nach HPFS schreiben die Prüfsumme
 der Codepage-Tabelle, CHKDSK /F trägt sie nach (sonst verwirft CHKDSK von
 NT 3.51 alle Dateien); in QEMU geprüft.
+Dazu 20b4754e (30.12.2026): `NCR5380.SYS` setzt den Bus zurück, wenn ein Byte
+mitten in den Daten hängen bleibt (vorher war das Laufwerk bis zum Neustart
+weg), `IDE.SYS` baut CD-Audio-Befehle vor dem zweiten Versuch neu, FDISK nennt
+NTFS, Reversi nimmt „Experte“ an. 86Box, T130B in der P3B-F: Kopieren im
+Blockbetrieb, und mit einem Prüfbau, der ein Byte scheitern lässt, alt und neu.
+Nicht auf dem 286; der CD-Teil ist am Code nachgewiesen.
 
 AT-DOS 5.8 freigegeben (Entscheidung des Nutzers, 28.12.2026: „Beide
 freigeben“, zusammen mit der 6.8.1): Zweig `5.8`, Quellen wie `test-5.8`

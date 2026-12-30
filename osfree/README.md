@@ -35,7 +35,7 @@ sind unverändert übernommen bis auf die Stellen, die im Dateikopf als
   `palette.c` gibt Pinsel frei. Werkzeugkasten, Farbleiste, Symbole und
   Zeiger sind die von osFree.
 - `reversi/reversi.c`: Höhe `DIVISIONS + 2` statt `+ 3`, die Textzeile war
-  oben abgeschnitten (25.12.2026).
+  oben abgeschnitten (25.12.2026); Stufe „Experte“ wählbar (30.12.2026).
 - `cardfile/*` (26.12.2026, Betatest der 5.7): deutsche Texte, Dialoge der
   COMMDLG, Fenster passend für 640x480; Klick in die Liste zeigt die
   richtige Karte, Sortierung ohne Groß-/Kleinschreibung, getippter Text

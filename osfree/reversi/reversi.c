@@ -395,6 +395,7 @@ case WM_USER: {
         case MI_BEGINNER: sLevel = 0; break;
         case MI_ADVANCED: sLevel = 1; break;
         case MI_MASTER:   sLevel = 2; break;
+        case MI_EXPERT:   sLevel = 3; break;
         case MI_PLAYER:   fPlayerStarts = TRUE;  SendMessage(hwnd, WM_COMMAND, MI_NEW, 0); break;
         case MI_COMPUTER: fPlayerStarts = FALSE; SendMessage(hwnd, WM_COMMAND, MI_NEW, 0); break;
 
