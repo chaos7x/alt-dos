@@ -4001,6 +4001,8 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
         fh = MK_FP(usel, a2);
         if (a3) {                               /* beim Schliessen        */
             if (fh->mask & 2) {
+                if (blk[vol[files[k].f.drive].blk].bsize == 2048)
+                    return FAPI_ERROR;          /* CD: fsdata = Dateianfang */
                 files[k].f.fsdata = ((unsigned long)fh->date << 16) | fh->time;
                 files[k].f.flags |= IFS_F_TIME;
             }

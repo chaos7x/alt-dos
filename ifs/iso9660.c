@@ -199,15 +199,6 @@ static int strcmp_n(const char *a, const char *b)  /* 0 = gleich */
     return *a != *b;
 }
 
-static const char *ext_of(const char *s)
-{
-    const char *e = "";
-    for (; *s; s++)
-        if (*s == '.')
-            e = s;
-    return e;
-}
-
 /* Primary Volume Descriptor suchen; 0 = ok */
 static int mount(unsigned dev)
 {
@@ -515,11 +506,12 @@ static int scan(unsigned dev, unsigned long ext, unsigned long len,
                 return 0;
             }
             if (kw && !basis(ent.name, eb)) {
-                /* Ersatzname: Stamm (vor ~) und Endung muessen passen */
-                for (k = 0; k < t && eb[k] == nm[k]; k++)
-                    ;
-                if (k == t && !strcmp_n(ext_of(eb), ext_of(nm)) &&
-                    (!cand[0] || !strcmp_n(eb, cand))) {
+                /* Ersatzname: genau der, den fill_alias bildet - der Stamm
+                   allein reicht nicht (ABC~1 passte auch auf ABCDEFGHI)  */
+                alias_of(eb, kw, ent.alias);
+                k = strcmp_n(ent.alias, nm);
+                ent.alias[0] = 0;
+                if (!k && (!cand[0] || !strcmp_n(eb, cand))) {
                     if (!cand[0])
                         for (k = 0; (cand[k] = eb[k]) != 0; k++)
                             ;

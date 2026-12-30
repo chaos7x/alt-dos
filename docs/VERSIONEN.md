@@ -49,6 +49,10 @@ verschieben, voller Datenträger mit `EA DATA. SF`, `LONGNAMES=` auf Platten aus
 `BASEDEV=`, Kurznamen ab 999, E5h als erstes Zeichen, beschädigte
 Verzeichnisse (Einzelheiten auf `main`, „Teil 6“). Geprüft in QEMU, alt gegen
 neu, danach `fsck.fat`. `panic.c` liegt jetzt in KTEXT3 (KTEXT2 war voll).
+Dazu 7e59e31d (30.12.2026), die Durchsicht der Dateisystem-Module, hier
+`HPFS.IFS` und `ISO9660.IFS`: HPFS bei vollem Datenträger, EAs von Ordnern,
+Kurzname von `.profile`, Kurznamen auf CD, Weiterlesen auf CD nach dem Setzen des
+Datums (Einzelheiten auf `main`, „Teil 7“). Geprüft in QEMU, danach `hpfsck.py`.
 
 AT-DOS 5.8 freigegeben (Entscheidung des Nutzers, 28.12.2026: „Beide
 freigeben“, zusammen mit der 6.8.1): Zweig `5.8`, Quellen wie `test-5.8`
