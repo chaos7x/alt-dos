@@ -207,6 +207,7 @@ static struct pair *insert(uint32_t p, uint32_t from)
 }
 
 /* Freie Seite fuer uns; ZERO = keine. Die letzte ist vielleicht nicht ganz da */
+static uint8_t full;                    /* take() fand nichts mehr */
 static uint32_t take(void)
 {
     uint32_t n, w, p = C->next, np = C->dsec >> 3;
@@ -227,6 +228,7 @@ static uint32_t take(void)
         n++;
         p++;
     }
+    full = 1;
     return ZERO;
 }
 
@@ -912,7 +914,7 @@ static int format(void)
     dos_end();
     dst_io = 0;
     still = 0;
-    return r ? NK_E_FORMAT : 0;
+    return !r ? 0 : full ? NK_E_FULL : NK_E_FORMAT;
 }
 
 static int build(void)
@@ -1117,9 +1119,11 @@ static int plan(uint32_t nr, uint32_t scl, uint32_t base)
 {
     uint32_t big8 = C->j.sectors >= 1048576UL ? 8 : 2, u;
     C->shift = 0;
-    if (C->j.kind == K_HPFS)
+    if (C->j.kind == K_HPFS) {
+        if (nr)                         /* kleiner als ein Sektor geht nicht */
+            return 0;
         C->unit = 1;
-    else if (C->j.kind >= K_EXT2) {
+    } else if (C->j.kind >= K_EXT2) {
         /* erst ohne Verschieben, wenn reichlich Platz fuer Kopien ist */
         u = base & (big8 - 1) && scl >= big8;
         if (!u && !nr)

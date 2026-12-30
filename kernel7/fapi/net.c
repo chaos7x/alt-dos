@@ -19,6 +19,12 @@ static unsigned slot(int32_t h, int neu)
     return neu ? 0 : 8;
 }
 
+static void fresh(int32_t h)            /* die Nummer gab es schon einmal */
+{
+    if (h > 0 && slot(h, 0) < 8)
+        memset(&opt[slot(h, 0)], 0, sizeof opt[0]);
+}
+
 static void from_sa(struct nk_addr *a, const struct fapi_sockaddr *s)
 {
     memset(a, 0, sizeof *a);
@@ -76,6 +82,21 @@ static unsigned sockio(unsigned fn, struct fapi_sockio *s)
         from_sa(&a, &s->addr);
         return lib_err(nk4(NK_SOCKCTL, s->h, NKN_CONNECT, &a,
                            s->timeout ? s->timeout : 30000));
+    case NET_LISTEN:
+        return lib_err(nk4(NK_SOCKCTL, s->h, NKN_LISTEN, 0, s->len ? s->len : 1));
+    case NET_ACCEPT:
+        o = slot(s->h, 0);
+        r = nk4(NK_SOCKCTL, s->h, NKN_ACCEPT, 0,
+                s->timeout ? s->timeout : o == 8 ? NK_FOREVER :
+                opt[o].nonblock ? NK_NOWAIT : opt[o].ms ? opt[o].ms : NK_FOREVER);
+        if (r == NK_E_TIMEOUT && !s->timeout && o < 8 && opt[o].nonblock)
+            return FAPI_ERR_AGAIN;
+        if (r <= 0)
+            return lib_err(r);
+        fresh(r);
+        if (!nk3(NK_SOCKCTL, r, NKN_PEER, &a))
+            to_sa(&s->addr, &a, s->addr.family == AF_INET6 ? AF_INET6 : AF_INET);
+        return lib_err(r);
     case NET_SEND:
         return lib_err(nk4(NK_SENDTO, s->h, s->buf, s->len, 0));
     case NET_SENDTO:
@@ -108,9 +129,12 @@ static unsigned sockio(unsigned fn, struct fapi_sockio *s)
     return FAPI_ERR_NOSUPPORT;
 }
 
+/* ein Programm kann dabei noch auf anderes warten: ist es so weit, kommt 0 */
+__attribute__((weak)) unsigned lib_sel_extra(int32_t *h) { (void)h; return 0; }
+
 static unsigned sock_select(struct fapi_select *s)
 {
-    int32_t h[NSEL_MAX], r;
+    int32_t h[NSEL_MAX + 16], r;
     unsigned i, n, k, ready, end = DosQTicks() + s->timeout / 10;
 
     if (!s->n || s->n > NSEL_MAX)
@@ -130,8 +154,12 @@ static unsigned sock_select(struct fapi_select *s)
             (s->timeout != 0xFFFF && (int)(DosQTicks() - end) >= 0))
             return ready;
         /* auf Platz zum Senden gibt es kein Ereignis: kurz nachsehen */
-        nk4(NK_WAIT, h, n, NKW_ANY, k ? 10 : s->timeout == 0xFFFF ? NK_FOREVER
-            : (end - DosQTicks()) * 10 + 1);
+        i = n;
+        n += lib_sel_extra(h + n);
+        r = nk4(NK_WAIT, h, n, NKW_ANY, k ? 10 : s->timeout == 0xFFFF ? NK_FOREVER
+                : (end - DosQTicks()) * 10 + 1);
+        if (r >= (int32_t)i && r < (int32_t)n)
+            return 0;
     }
 }
 
@@ -421,8 +449,7 @@ unsigned DosNet(unsigned fn, void *p, unsigned n)
     case NET_SOCKET:
         h = nk1(NK_SOCKET, ((struct fapi_socket *)p)->type == SOCK_STREAM
                            ? NKN_TCP : NKN_UDP);
-        if (h > 0 && slot(h, 0) < 8)
-            memset(&opt[slot(h, 0)], 0, sizeof opt[0]);
+        fresh(h);
         return lib_err(h);
     }
     return fn >= NET_BIND && fn <= NET_GETOPT ? sockio(fn, p)

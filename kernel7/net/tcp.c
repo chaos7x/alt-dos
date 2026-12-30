@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later
- * AT-DOS 7.x - TCP (RFC 9293), nur ausgehende Verbindungen
+ * AT-DOS 7.x - TCP (RFC 9293), rufen und angerufen werden
  *
  * Mit: Staukontrolle und schnelle Wiederholung (RFC 5681, 6582), Zeitmessung
  * (RFC 6298), Nagle nach Minshall, verzoegerte Quittungen, Schutz vor untergeschobenen
@@ -157,9 +157,18 @@ void tcp_end(struct sock *s, int32_t err)
     t->t_rto = t->t_ack = t->t_end = 0;
     if (!s->err)
         s->err = err;
+    if (s->parent)                      /* den Anruf nahm noch niemand an */
+        t->orphan = 1;
     sock_wake(s);
     if (t->orphan)
         net_at(net_ms);                 /* tcp_run gibt ihn frei */
+}
+
+static void syn(struct sock *s)
+{
+    struct tcb *t = s->t;
+    seg(s, t->snd_una, 0, t->st == TS_SYNRCVD ? F_SYN | F_ACK : F_SYN);
+    t->t_rto = at(t->rto);
 }
 
 static void timewait(struct sock *s)
@@ -169,17 +178,11 @@ static void timewait(struct sock *s)
     s->t->t_end = at(2000);             /* statt 2 MSL: der Port ist zufaellig */
 }
 
-int32_t tcp_connect(struct sock *s)
+/* erstes Paket: SYN, vom Angerufenen mit ACK */
+static void start(struct sock *s, const struct netif *n, uint8_t st)
 {
     struct tcb *t = s->t;
-    struct route r;
-    int32_t e = ip_route(&s->raddr, s->only, &r);
-
-    if (e) {
-        s->conn = 0;
-        return e;
-    }
-    t->rmax = min(RING_MAX, r.n->win);
+    t->rmax = min(RING_MAX, n->win);
     if (pmem_total_pages() < 2048)
         t->rmax = min(t->rmax, 16384);
     t->tmax = min(t->rmax, 32768);
@@ -189,10 +192,22 @@ int32_t tcp_connect(struct sock *s)
     t->rto = 1000;
     t->snd_una = t->snd_nxt = rnd32();
     t->snd_max = t->tx_end = t->snd_una + 1;
-    t->st = TS_SYNSENT;
-    seg(s, t->snd_una, 0, F_SYN);
+    t->st = st;
+    t->adv = t->rd + (st == TS_SYNRCVD ? min(t->rmax, 0xFFFF) : 0);
+    syn(s);
     t->rtt_t = net_ms;
-    t->t_rto = at(t->rto);
+}
+
+int32_t tcp_connect(struct sock *s)
+{
+    struct route r;
+    int32_t e = ip_route(&s->raddr, s->only, &r);
+
+    if (e) {
+        s->conn = 0;
+        return e;
+    }
+    start(s, r.n, TS_SYNSENT);
     return 0;
 }
 
@@ -418,11 +433,92 @@ static void take_data(struct sock *s, uint32_t seq, const uint8_t *d,
     }
 }
 
+static uint32_t mss_of(const struct ippkt *p, uint32_t hl)
+{
+    uint32_t i, m = 536;
+    for (i = 20; i + 1 < hl && p->d[i]; i += p->d[i] == 1 ? 1 : p->d[i + 1]) {
+        if (p->d[i] == 1)
+            continue;
+        if (p->d[i + 1] < 2)
+            break;
+        if (p->d[i] == 2 && p->d[i + 1] == 4 && i + 4 <= hl)
+            m = N16(p->d + i + 2);
+    }
+    return m < 88 ? 88 : min(m, MSS);
+}
+
+/* Beide Seiten kennen ihre Nummern */
+static void established(struct sock *s, struct ippkt *p, uint32_t seq, uint32_t ack)
+{
+    struct tcb *t = s->t;
+    t->cwnd = 3 * t->mss;
+    if (!t->retries)
+        rtt(t, net_ms - t->rtt_t);
+    set_rto(t);
+    t->retries = 0;
+    t->snd_una = t->snd_nxt = t->snd_max = t->small = ack;
+    t->snd_wnd = N16(p->d + 14);
+    t->wl1 = seq;
+    t->wl2 = ack;
+    t->t_rto = 0;
+    t->st = TS_EST;
+}
+
+/* Ein Anruf: gehoert der Port einem Dienst, der noch Platz hat? Wer nur
+ * anklopft und nicht antwortet, wird nach 15 s vergessen (timeout) */
+static int called(struct ippkt *p, uint32_t seq, uint32_t hl)
+{
+    struct list *l;
+    struct route r;
+    struct sock *s, *x;
+    struct tcb *t;
+
+    for (l = socks.next; l != &socks; l = l->next) {
+        s = list_entry(l, struct sock, all);
+        if (s->t && s->t->st == TS_LISTEN && s->lport == N16(p->d + 2) &&
+            (!s->only || s->only == p->n))
+            break;
+    }
+    if (l == &socks)
+        return 0;
+    if (p->bcast || s->npend >= s->backlog || ip_route(&p->src, s->only, &r) ||
+        !(x = sock_make(NKN_TCP)))
+        return 1;                       /* still: er versucht es wieder */
+    x->only = s->only;
+    x->lport = s->lport;
+    x->raddr = p->src;
+    x->rport = N16(p->d);
+    x->conn = 1;
+    x->parent = s;
+    s->npend++;
+    list_add_tail(&socks, &x->all);
+    t = x->t;
+    t->rcv_nxt = t->rd = seq + 1;
+    start(x, r.n, TS_SYNRCVD);
+    t->mss = mss_of(p, hl);
+    return 1;
+}
+
+void tcp_unlisten(struct sock *s)
+{
+    struct list *l;
+    s->t->st = TS_CLOSED;
+    for (l = socks.next; l != &socks; l = l->next) {
+        struct sock *x = list_entry(l, struct sock, all);
+        if (x->parent != s)
+            continue;
+        if (x->t->st != TS_CLOSED) {
+            seg(x, x->t->snd_nxt, 0, F_ACK | F_RST);
+            tcp_end(x, 0);
+        }
+        x->parent = 0;
+    }
+}
+
 static void synsent(struct sock *s, struct ippkt *p, uint32_t seq, uint32_t ack,
                     uint32_t flags, uint32_t hl)
 {
     struct tcb *t = s->t;
-    uint32_t i, m = 536;
 
     if (!(flags & F_ACK) || ack != t->snd_una + 1) {
         if (flags & F_ACK && !(flags & F_RST))
@@ -435,28 +531,10 @@ static void synsent(struct sock *s, struct ippkt *p, uint32_t seq, uint32_t ack,
     }
     if (!(flags & F_SYN))
         return;
-    for (i = 20; i + 1 < hl && p->d[i]; i += p->d[i] == 1 ? 1 : p->d[i + 1]) {
-        if (p->d[i] == 1)
-            continue;
-        if (p->d[i + 1] < 2)
-            break;
-        if (p->d[i] == 2 && p->d[i + 1] == 4 && i + 4 <= hl)
-            m = N16(p->d + i + 2);
-    }
-    t->mss = m < 88 ? 88 : min(m, MSS);
-    t->cwnd = 3 * t->mss;
-    if (!t->retries)
-        rtt(t, net_ms - t->rtt_t);
-    set_rto(t);
-    t->retries = 0;
-    t->snd_una = t->snd_nxt = t->snd_max = t->small = ack;
+    t->mss = mss_of(p, hl);
+    established(s, p, seq, ack);
     t->rcv_nxt = t->rd = seq + 1;
     t->adv = t->rcv_nxt + min(t->rmax, 0xFFFF);
-    t->snd_wnd = N16(p->d + 14);
-    t->wl1 = seq;
-    t->wl2 = ack;
-    t->t_rto = 0;
-    t->st = TS_EST;
     t->acknow = 1;
     tcp_output(s);
     sock_wake(s);
@@ -490,7 +568,7 @@ void tcp_in(struct ippkt *p)
     }
     if (!s) {
         uint32_t ports = (uint32_t)N16(h + 2) << 16 | N16(h);
-        if (flags & F_RST)
+        if (flags & F_RST || ((flags & (F_SYN | F_ACK | F_FIN)) == F_SYN && called(p, seq, hl)))
             return;
         if (flags & F_ACK)
             rst(p, ports, ack, 0, F_RST);
@@ -511,11 +589,23 @@ void tcp_in(struct ippkt *p)
             seg(s, t->snd_nxt, 0, F_ACK);       /* RFC 5961: nachfragen */
         return;
     }
+    if (t->st == TS_SYNRCVD && (flags & (F_SYN | F_ACK)) == F_SYN && seq + 1 == t->rcv_nxt) {
+        syn(s);                         /* unsere Antwort ging verloren */
+        return;
+    }
+    if (t->st == TS_SYNRCVD && flags & F_ACK && ack != t->snd_una + 1) {
+        rst(p, (uint32_t)s->lport << 16 | s->rport, ack, 0, F_RST);
+        return;
+    }
     if (flags & F_SYN || !(flags & F_ACK) || BEFORE(t->adv, seq) ||
         BEFORE(t->snd_max, ack)) {
         if (flags & (F_SYN | F_ACK))
             seg(s, t->snd_nxt, 0, F_ACK);
         return;
+    }
+    if (t->st == TS_SYNRCVD) {
+        established(s, p, seq, ack);
+        sock_wake(s->parent);
     }
     take_ack(s, seq, ack, N16(h + 14), len + fin);
     if (t->st == TS_CLOSED)
@@ -552,15 +642,14 @@ static void timeout(struct sock *s)
     int probe = t->snd_una == t->snd_max || !t->snd_wnd;
 
     t->t_rto = 0;
-    if (++t->retries > (t->st == TS_SYNSENT ? 5 : 9)) {
+    if (++t->retries > (t->st == TS_SYNSENT ? 5 : t->st == TS_SYNRCVD ? 3 : 9)) {
         tcp_end(s, NK_E_TIMEOUT);
         return;
     }
     t->rto = min(t->rto * 2, RTO_MAX);
     t->rtt_on = 0;
-    if (t->st == TS_SYNSENT) {
-        seg(s, t->snd_una, 0, F_SYN);
-        t->t_rto = at(t->rto);
+    if (t->st < TS_EST) {
+        syn(s);
         return;
     }
     if (!probe) {

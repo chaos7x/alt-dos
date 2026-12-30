@@ -176,6 +176,9 @@ struct sock {
     struct ipaddr raddr;
     struct netif *only;
     struct sock *closing;               /* sock_reap */
+    struct sock *parent;                /* Anruf, den noch niemand annahm: fuer
+                                         * diesen Socket */
+    uint8_t backlog, npend;             /* so viele duerfen, so viele warten */
     int32_t err;                        /* NK_E_*, bleibt */
     struct list q;                      /* struct dgram */
     uint32_t qlen;
@@ -185,6 +188,7 @@ extern struct list socks;
 
 void     sock_wake(struct sock *s);     /* rd und wr nachstellen */
 void     sock_free(struct sock *s);
+struct sock *sock_make(uint32_t type);  /* noch nicht in der Liste */
 void     sock_reap(void);               /* geschlossene Handles */
 void     udp_in(struct ippkt *p);
 void     icmp_err(struct ippkt *p);
@@ -196,7 +200,7 @@ int      ring_get(struct ring *r, uint32_t at, void *d, uint32_t n, int user);
 void     ring_drop(struct ring *r, uint32_t from, uint32_t to);
 void     ring_free(struct ring *r);
 
-enum { TS_CLOSED, TS_SYNSENT, TS_EST, TS_FINW1, TS_FINW2, TS_CLOSEWT,
+enum { TS_CLOSED, TS_LISTEN, TS_SYNSENT, TS_SYNRCVD, TS_EST, TS_FINW1, TS_FINW2, TS_CLOSEWT,
        TS_CLOSING, TS_LASTACK, TS_TIMEWT };
 void     tcp_in(struct ippkt *p);
 int32_t  tcp_connect(struct sock *s);   /* nur anstossen */
@@ -204,6 +208,7 @@ void     tcp_output(struct sock *s);
 void     tcp_read(struct sock *s, uint32_t n);      /* n Byte gelesen */
 void     tcp_fin(struct sock *s);
 void     tcp_close(struct sock *s);     /* Handle weg */
+void     tcp_unlisten(struct sock *s);  /* wartende Anrufe abweisen */
 void     tcp_end(struct sock *s, int32_t err);
 void     tcp_run(void);                 /* ACKs, Zeitgeber, Aufgeschobenes */
 
@@ -212,6 +217,7 @@ extern uint8_t net_on;
 void     sock_close(struct kobj *k);    /* [I] letzter Verweis */
 struct kobj *sock_new(uint32_t type);
 int32_t  sock_ctl(struct sock *s, uint32_t op, uint32_t addr, uint32_t v);
+int32_t  sock_accept(struct sock *s, uint32_t ms, struct kobj **k);
 int32_t  sock_send(struct sock *s, uint32_t buf, uint32_t len, uint32_t to);
 int32_t  sock_recv(struct sock *s, uint32_t buf, uint32_t len, uint32_t from,
                    uint32_t ms);

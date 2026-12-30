@@ -15,6 +15,7 @@
  *
  * POPUP ohne Oberflaeche: Warten auf Nachrichten im Textmodus.
  */
+#include <i86.h>
 #include "fapi.h"
 #include "atgui.h"
 #include "../include/athelp.h"
@@ -22,6 +23,12 @@
 #include "util.h"
 #include "nbapi.h"
 #include "acc.h"
+#ifdef FAPI32
+BOOL GuiRunning(void);
+#define GUI_THERE() GuiRunning()        /* GuiInit beendet sonst          */
+#else
+#define GUI_THERE() 1
+#endif
 
 #define ID_LIST     10
 #define ID_TEXT     11
@@ -50,7 +57,9 @@
 #define STORE       20000U              /* Bytes fuer alle Nachrichten    */
 
 static const char title[] = "Nachrichten";
+#ifndef FAPI32
 static const char regkey[] = "HKEY_CURRENT_USER\\Software\\AT-DOS\\Popup";
+#endif
 static char rb[NBM_MSGMAX + 4], tb[TEXTMAX * 2 + 8];
 static char wto[20], me[20], cmd[FAPI_ARGLEN];
 static unsigned short slot;             /* Handle des Mailslots, 0 = noch nicht */
@@ -121,7 +130,8 @@ static void crlf(const char *p)
 
 static void clock5(char *t)             /* 14:05                          */
 {
-    WORD d[2], h, m;
+    unsigned short d[2];                /* WORD hat in der 7.x 32 Bit   */
+    WORD h, m;
     DosGetDateTime(d);
     h = d[1] >> 11;
     m = (d[1] >> 5) & 63;
@@ -286,6 +296,9 @@ static void t_show(void)                /* rb zeigen, Tasten              */
 }
 
 /* steht eine DOS-Box mit Grafik vorn? */
+#ifdef FAPI32
+#define box_gfx() 0
+#else
 static short box_gfx(void)
 {
     static struct fapi_viogfx v;
@@ -300,6 +313,8 @@ static short box_gfx(void)
     }
     return 0;
 }
+
+#endif
 
 static void text_main(void)
 {
@@ -633,20 +648,24 @@ static void opt(WORD id, BYTE *v, const char *nam)
 {
     *v = !*v;
     GuiCheckMenuItem(mopt, id, *v ? MF_CHECKED : MF_UNCHECKED);
+#ifdef FAPI32
+    GuiWriteProfile("WIN.INI", "Popup", nam, *v ? "1" : "0");
+#else
     GuiRegSetDword(regkey, nam, *v);
+#endif
 }
 
 static long mainproc(HWND h, WORD m, WORD wp, DWORD lp)
 {
     static const char *const lab[3] = { "&Antworten...", "&Neue Nachricht...", "&L\xF6schen" };
-    static const short tabs[2] = { 26, 80 };
+    static const int tabs[2] = { 26, 80 };
     short i;
     switch (m) {
     case WM_CREATE:
         hlist = GuiCreateWindow(0, "LISTBOX", "", WS_CHILD | WS_VISIBLE | WS_BORDER | WS_TABSTOP |
                                 WS_VSCROLL | LBS_NOTIFY | LBS_USETABSTOPS | LBS_NOINTEGRALHEIGHT,
                                 0, 0, 0, 0, h, ID_LIST, 0);
-        GuiSendMessageBuf(hlist, LB_SETTABSTOPS, 2, (void *)tabs, 4, 0);
+        GuiSendMessageBuf(hlist, LB_SETTABSTOPS, 2, (void *)tabs, sizeof(tabs), 0);
         hhead = GuiCreateWindow(0, "STATIC", "", WS_CHILD | WS_VISIBLE | SS_LEFT | SS_NOPREFIX,
                                 0, 0, 0, 0, h, ID_HEAD, 0);
         htext = GuiCreateWindow(0, "EDIT", "", WS_CHILD | WS_VISIBLE | WS_BORDER | WS_TABSTOP |
@@ -733,9 +752,14 @@ static void gui_main(void)
         GuiMessageBox(0, "Zu wenig Speicher.", title, MB_OK | MB_ICONHAND);
         return;
     }
-    st = (char __far *)((unsigned long)s << 16);
+    st = (char __far *)MK_FP(s, 0);
+#ifdef FAPI32
+    o_sound = GuiGetProfileInt("WIN.INI", "Popup", "Sound", 1) != 0;
+    o_raise = GuiGetProfileInt("WIN.INI", "Popup", "Raise", 1) != 0;
+#else
     o_sound = GuiRegGetDword(regkey, "Sound", 1) != 0;
     o_raise = GuiRegGetDword(regkey, "Raise", 1) != 0;
+#endif
     slot_open();
     own_name();
     GuiOemToAnsi(me, me);
@@ -808,7 +832,7 @@ void main(void)
             DosExit(1);
         }
     }
-    if (!text && GuiInit("POPUP")) {
+    if (!text && GUI_THERE() && GuiInit("POPUP")) {
         gui_main();
         GuiTerm();
         DosExit(0);

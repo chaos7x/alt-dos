@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Netz: DHCP, PING, Namen, WGET gegen einen Webserver auf dem Baurechner
-(QEMU, -nic user: der Rechner ist 10.0.2.2).
+(QEMU, -nic user: der Rechner ist 10.0.2.2), dazu NC, das angerufen wird.
 
   nettest.py Verzeichnis [-nic=virtio|virtio-alt|rtl8139|e100|pcnet|tulip|e1000|
                           ne2k|ne2k-isa] [-uefi]
@@ -103,12 +103,15 @@ subprocess.run(['mcopy', '-o', '-i', img + '@@32256', ca + '/crt', '::DOS/SYSTEM
                check=True, env=mt)
 shutil.rmtree(ca)
 vor = None
+with socket.create_server(('127.0.0.1', 0)) as x:       # so ruft der Baurechner an
+    ruf = x.getsockname()[1]
+fwd = f'tcp:127.0.0.1:{ruf}-:7777'
 if verlust:
     # das Netz liegt in einem zweiten QEMU, dazwischen sitzt dieser Filter
     lis = [socket.create_server(('127.0.0.1', 0)) for _ in 'ab']
     vor = subprocess.Popen(
         ['qemu-system-i386', '-M', 'none', '-display', 'none', '-monitor', 'none',
-         '-netdev', 'user,id=u', '-netdev', 'hubport,hubid=1,id=a,netdev=u',
+         '-netdev', 'user,id=u,hostfwd=' + fwd, '-netdev', 'hubport,hubid=1,id=a,netdev=u',
          '-netdev', f'socket,id=s,connect=127.0.0.1:{lis[0].getsockname()[1]}',
          '-netdev', 'hubport,hubid=1,id=b,netdev=s'], stderr=subprocess.DEVNULL)
     weg = [0, 0]
@@ -141,7 +144,7 @@ if verlust:
     threading.Thread(target=los, daemon=True).start()
     netz = ['-netdev', f'socket,id=n,connect=127.0.0.1:{lis[1].getsockname()[1]}']
 else:
-    netz = ['-netdev', 'user,id=n']
+    netz = ['-netdev', 'user,id=n,hostfwd=' + fwd]
 m.start('-m', mb, '-drive', f'file={img},format=raw,if=ide', '-nic', 'none', *netz,
         '-device', GERAET[nic] + ',netdev=n',
         *(['-cpu', '486'] if '486' in opt else []),
@@ -178,6 +181,29 @@ m.cmd('dhcp /ip:10.0.2.15/24 /gw:10.0.2.2 /dns:10.0.2.2', r'10\.0\.2\.15.*\(fest
 m.wait('>', 'Prompt')
 m.cmd(f'wget -O name.bin http://web.test:{port}/klein', r'\(100%\)[^\n]*\n', 'WGET mit Namen')
 m.wait('>', 'Prompt')
+m.cmd('nc -l 7777 > ruf.bin', 'Warte auf')      # angerufen werden
+with socket.create_connection(('127.0.0.1', ruf), 20) as c:
+    c.settimeout(60)
+    m.wait('Verbunden mit 10.0.2.2', 'NC -l nimmt an')
+    m.type('hallo zurueck')
+    m.keys('ret')
+    if c.recv(100) != b'hallo zurueck\r\n':
+        m.fehler('NC -l antwortet nicht')
+    c.sendall(DATEN[:1000000])
+    c.shutdown(socket.SHUT_WR)
+    if c.recv(100):
+        m.fehler('NC -l schickt zu viel')
+m.wait('>', 'Prompt')
+m.cmd('nc -l -k 7777', 'Warte auf')             # gleich noch einmal, dieselbe Nummer
+viele = [socket.create_connection(('127.0.0.1', ruf), 20) for _ in range(6)]
+for i, c in enumerate(viele):
+    c.sendall(b'Ruf %d\r\n' % i)
+for i, c in enumerate(viele):
+    m.sieht(f'Ruf {i}', 'mehrere Anrufe')
+for c in viele:
+    c.close()
+m.keys('ctrl-c')
+m.wait('>', 'Strg+C in NC')
 m.cmd('ping gibt.es.nicht', 'nicht (finden|gefunden)')
 m.wait('>', 'Prompt')
 m.cmd('ping -n 1 10.0.2.99', r'Empfangen = 0')
@@ -194,7 +220,7 @@ if vor:
     vor.kill()
     print('  verloren:', weg)
 for f, d in ('GROSS.BIN', DATEN), ('STUECK.BIN', DATEN[:100000]), ('TLS.BIN', DATEN[:100000]), \
-            ('NAME.BIN', DATEN[:100000]):
+            ('NAME.BIN', DATEN[:100000]), ('RUF.BIN', DATEN[:1000000]):
     r = subprocess.run(['mcopy', '-i', img + '@@32256', '::' + f, '-'],
                        capture_output=True, env=mt)
     if r.stdout != d:

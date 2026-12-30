@@ -1183,7 +1183,13 @@ static int32_t sys_sockctl(const uint32_t *a)
     int32_t r = 0;
     struct kobj *k = obj(a[0], KO_SOCK, &r);
     if (k) {
-        r = sock_ctl((struct sock *)k, a[1], a[2], a[3]);
+        struct kobj *n = 0;
+        if (a[1] == NKN_ACCEPT) {
+            r = sock_accept((struct sock *)k, a[3], &n);
+            if (!r)
+                r = give(n);
+        } else
+            r = sock_ctl((struct sock *)k, a[1], a[2], a[3]);
         kobj_put(k);
     }
     return r;

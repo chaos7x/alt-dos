@@ -91,6 +91,7 @@ sym cfgedit fenster CFGEDIT
 sym winmine fenster WINMINE
 sym reversi fenster REVERSI
 sym cardfile fenster CARDFILE
+sym popup fenster POPUP
 sym pbrush fenster ../osfree/pbrush/paint.ico
 sym ipconfig text CPNETZ
 sym fdisk text DISKMAN
@@ -186,12 +187,13 @@ PYEOF
 mkdir -p $B/build/icons $B/inc
 python3 ../tools/mkcards.py $B/build/icons/cards.h
 python3 -c "import sys; sys.path.insert(0, '../tools'); import mkicons; mkicons.devicons('$B/build/icons/devicons.h')"
-WINAPPS="calc sol charmap calendar taskmgr write terminal control printman winhelp ctldesk atsaver cdplayer media sysinfo soundrec devmgr diskman cfgedit"
+WINAPPS="calc sol charmap calendar taskmgr write terminal control printman winhelp ctldesk atsaver cdplayer media sysinfo soundrec devmgr diskman cfgedit popup"
 for t in $WINAPPS; do
     case $t in calc) u=;; *) u="../apps/acc.c ../apps/util.c";; esac
     case $t in winhelp) u="../apps/hlpfile.c ../apps/util.c";; esac
     case $t in taskmgr) u="$u fapi/policy.c";; esac
     case $t in cfgedit) u=../apps/util.c;; esac
+    case $t in popup) u="$u fapi/nbapi.c -Wl,-u,med_proc";; esac
     case $t in diskman) u="../apps/partplan.c ../apps/partlib.c ../apps/gptlib.c ../apps/util.c";; esac
     case $t in devmgr) u="$u -I$B/build/icons";; esac
     case $t in control) u=;; ctldesk|atsaver) u="-Wl,-u,tt_use -DCRYPTO_HOST -DCRYPT_C32 fapi/crypt32.c ../apps/crypto.c ../apps/util.c";; esac
@@ -224,13 +226,15 @@ fapi wget "$ALT -DCRYPTO_HOST -DCRYPT_C32" fapi/crypt32.c ../apps/task_wget.c ..
 # Netzlaufwerke: SMBCLI bedient sie (kernel7/ufs.c), NET verbindet
 fapi smbcli "$ALT -DCRYPTO_HOST -DCRYPT_C32" fapi/crypt32.c \
     $(printf '../apps/%s.c ' task_smbcli util smb3c sha512 rnd crypto arcutil)
+fapi nc "$ALT" ../apps/task_nc.c ../apps/util.c
+fapi netbios "$ALT" ../apps/task_netbios.c ../apps/util.c
 fapi lpr "$ALT" ../apps/task_lpr.c ../apps/util.c
-fapi net "$ALT" fapi/nomsg.c $(printf '../apps/%s.c ' task_net util arcutil tz)
+fapi net "$ALT" fapi/nbapi.c $(printf '../apps/%s.c ' task_net util arcutil tz)
 fapi telnet "$ALT" $(printf '../apps/%s.c ' task_telnet wterm util)
 python3 ../tools/mkblow.py | sed -n 's/^ *dd \(.*\)/\1,/p' > $B/inc/blowpi.h
 fapi ssh "$ALT -DCRYPTO_HOST -DCRYPT_C32 -DED_SIGN -I$B/inc" fapi/crypt32.c fapi/blow32.c \
     $(printf '../apps/%s.c ' task_ssh ssh wterm util crypto pki sha512 rnd ed25519 keyfile)
-TOOLS="$TOOLS ping ipconfig tracert nslookup wget telnet ssh smbcli net lpr"
+TOOLS="$TOOLS ping ipconfig tracert nslookup wget telnet ssh smbcli net lpr netbios nc"
 
 # Laufwerke umwandeln: die Dateisysteme des Kernels noch einmal, mit -DCONVERT (conv/conv.c)
 mkdir -p $B/conv

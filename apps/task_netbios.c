@@ -25,6 +25,9 @@
  *
  * Aufruf: NETBIOS [/WINS:a.b.c.d] [/GROUP:Name] [/NOMSG] [/Q]
  */
+#ifdef FAPI32
+#include <i86.h>
+#endif
 #include "fapi.h"
 #include "util.h"
 #include "net.h"
@@ -32,7 +35,9 @@
 #include "../include/nbmail.h"
 
 #define NBOXES      8                   /* = VDD_NTASK                    */
+#ifndef FAPI32
 #define MK_FP(s, o) ((void __far *)(((unsigned long)(s) << 16) | (unsigned)(o)))
+#endif
 #define WCLI        NBOXES              /* Kunde 8: Win16 in GUI.EXE (N2e), */
 #define NCLI        (NBOXES + NBW_NCLI) /* 9..15: NetBios* der Programme */
 #define WID         0x80                /* Auftrag der GUI: Bit 7 der id
@@ -98,6 +103,10 @@ static struct nm {
 } nm[NNM];
 static unsigned char nextnum[NCLI], maxsess[NCLI], boxon[NCLI];
 
+#ifdef FAPI32                           /* 7.x: ein Port fuer alle       */
+#include "nbsrv.h"
+#endif
+
 static unsigned char myip[4], wins[4], mac[6];
 static unsigned h137, h138;
 
@@ -140,7 +149,9 @@ static unsigned char pq_buf[600];
 static unsigned char pq_from[4];
 static unsigned trn = 0x4E00;
 
+#ifndef FAPI32
 static struct fapi_nbq q;               /* Auftrag (erster Thread)        */
+#endif
 static unsigned char sbuf[600];         /* Senden (erster Thread)         */
 static unsigned char rbuf[600];         /* Empfangen                      */
 static unsigned char rx_from[4];
@@ -149,6 +160,7 @@ static unsigned char abuf[60 + 18 * 64];  /* ADAPTER STATUS / FIND NAME   */
 static unsigned char tbuf[600];         /* Antworten auf Anfragen         */
 static char args[128];
 
+#ifndef FAPI32
 unsigned short ds_sel(void);
 #pragma aux ds_sel = "mov ax,ds" __value [__ax];
 
@@ -295,6 +307,8 @@ static void w_poll(void)
     }
 }
 
+#endif /* FAPI32 */
+
 static void say(const char *s)
 {
     if (!quiet)
@@ -303,6 +317,15 @@ static void say(const char *s)
 
 
 static unsigned w16(const unsigned char *p) { return p[0] | ((unsigned)p[1] << 8); }
+/* Adresse eines Puffers im NCB n bei o */
+static unsigned long nlin(const unsigned char *n, unsigned o)
+{
+#ifdef FAPI32                           /* Stelle in den Daten des Auftrags */
+    return (unsigned long)w16(n + o + 2) << 16 | w16(n + o);
+#else
+    return ((unsigned long)w16(n + o + 2) << 4) + w16(n + o);
+#endif
+}
 static unsigned b16(const unsigned char *p) { return ((unsigned)p[0] << 8) | p[1]; }
 static void pb16(unsigned char *p, unsigned v) { p[0] = (unsigned char)(v >> 8); p[1] = (unsigned char)v; }
 
@@ -785,7 +808,7 @@ static void pend_done(struct pend *p, const unsigned char *data, unsigned len,
     if (n > max)
         n = max;
     if (n && !rc) {
-        dq.lin = ((unsigned long)w16(p->ncb + NCB_BUF + 2) << 4) + w16(p->ncb + NCB_BUF);
+        dq.lin = nlin(p->ncb, NCB_BUF);
         dq.off = (unsigned)data;
         dq.len = n;
         dq.dir = 1;
@@ -913,7 +936,7 @@ static unsigned dg_send(unsigned b, int bc)
             ip[i] = bcast[i];
     /* erst jetzt lesen: resolve bearbeitet nebenher Pakete (dbuf) */
     if (len) {
-        q.lin = ((unsigned long)w16(q.ncb + NCB_BUF + 2) << 4) + w16(q.ncb + NCB_BUF);
+        q.lin = nlin(q.ncb, NCB_BUF);
         q.off = (unsigned)dbuf;
         q.len = len;
         q.dir = 0;
@@ -945,7 +968,7 @@ static unsigned dg_send(unsigned b, int bc)
 /* CANCEL: offenen Befehl der Box (NCB bei NCB_BUFFER) beenden */
 static unsigned cancel(unsigned b)
 {
-    unsigned long lin = ((unsigned long)w16(q.ncb + NCB_BUF + 2) << 4) + w16(q.ncb + NCB_BUF);
+    unsigned long lin = nlin(q.ncb, NCB_BUF);
     unsigned i;
     for (i = 0; i < NPEND; i++)
         if (pd[i].used && pd[i].box == (unsigned char)b && pd[i].lin == lin) {
@@ -958,11 +981,6 @@ static unsigned cancel(unsigned b)
 static unsigned put_box(unsigned len);
 
 /* ---- Sitzungen (N2d, RFC 1002 4.3: TCP 139) ---------------------------- */
-static unsigned long nlin(const unsigned char *n, unsigned o)
-{
-    return ((unsigned long)w16(n + o + 2) << 4) + w16(n + o);
-}
-
 /* Box-Speicher des Auftrags id <-> p (dir 1 = in die Box) */
 static unsigned xfer(unsigned id, unsigned long lin, unsigned char *p,
                      unsigned len, unsigned dir)
@@ -1473,7 +1491,7 @@ static unsigned put_box(unsigned len)   /* abuf -> Puffer des NCB         */
     if (n > max)
         n = max;
     if (n) {
-        q.lin = ((unsigned long)w16(q.ncb + NCB_BUF + 2) << 4) + w16(q.ncb + NCB_BUF);
+        q.lin = nlin(q.ncb, NCB_BUF);
         q.off = (unsigned)abuf;
         q.len = n;
         q.dir = 1;
@@ -1848,6 +1866,30 @@ static void fw_rule(void)
         DosNet(NET_FWCTL, &fc, sizeof(fc));
     }
 }
+
+#ifdef FAPI32
+/* so lange braucht niemand nachzusehen */
+static unsigned idle_ms(void)
+{
+    unsigned i, n = 0, ms = 60000;
+    long t;
+    for (i = 0; i < NMC; i++)
+        if (mc[i].used)
+            n++, ms = 1000;
+    if (ml[0].n)
+        ms = 1000;
+    for (i = 0; i < NPEND; i++)
+        if (pd[i].used && pd[i].cmd == NBM_CMD && pd[i].off != 0xFFFFFFFFUL) {
+            t = (long)(pd[i].off - DosQTicks());
+            if (t < (long)(ms / 10))
+                ms = t < 0 ? 0 : (unsigned)t * 10;
+        }
+    for (i = 0; i < NSS; i++)
+        n += rx_ss(i) != 0;
+    return n > NSEL_MAX - 3 && ms > 20 ? 20 : ms;   /* passt nicht in eine Runde */
+}
+#endif
+
 void main(void)
 {
     static struct fapi_socket so;
@@ -1947,7 +1989,12 @@ void main(void)
     for (k = 0; k < 16; k++)
         hn[k] = abuf[k];
 
+#ifdef FAPI32
+    nb_port = nk2(NK_PORT, NB_PORT, sizeof NB_PORT - 1);
+    r = nb_port < 0 ? FAPI_ERR_INUSE : 0;
+#else
     r = fapi_call(FAPI_NBQ, NBQ_REG, (unsigned)&q, 0);
+#endif
     if (r) {
         say(r == FAPI_ERR_INUSE ? "NETBIOS: Dienst laeuft schon.\r\n"
                                 : "NETBIOS: Kernel ohne NetBIOS-Bruecke.\r\n");
@@ -1974,6 +2021,18 @@ void main(void)
     say(w);
     say(nm[0].used ? ", Rechnername angemeldet.\r\n" : ", Rechnername nicht angemeldet.\r\n");
 
+#ifdef FAPI32
+    (void)tfw;
+    for (;;) {                          /* schlaeft, bis etwas ist        */
+        w_poll();
+        ml_pump();
+        pop_poll();
+        mc_tick();
+        nb_open = 1;
+        net_poll(idle_ms());
+        nb_open = 0;
+    }
+#else
     /* Win16-Programme (NetBIOSCall in GUI.EXE): gemeinsames Segment */
     r = DosAllocShrSeg(NBW_SIZE, NBW_NAME);
     if (!FAPI_FAILED(r)) {
@@ -2020,4 +2079,5 @@ void main(void)
         }
         local_pump();
     }
+#endif
 }

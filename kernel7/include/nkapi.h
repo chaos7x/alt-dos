@@ -94,7 +94,8 @@
                              * 0 bis 2 umgeleitet sind (NK_E_NOTFOUND: keine);
                              * NKC_NEW, NKC_NEWFRONT: eine neue */
 #define NKC_NEW          1  /* wird mit NKB_CONSOLE zur Sitzung ... */
-#define NKC_NEWFRONT     2  /* ... und kommt nach vorn, wenn die eigene es ist */
+#define NKC_NEWFRONT     2  /* ... und kommt nach vorn, wenn die eigene es ist
+                             * oder es keine eigene und vorn keine Grafik gibt */
 #define NKO_NULL         6  /* liest nichts, verschluckt alles */
 #define NKO_DISPLAY      7  /* Grafikkarte, Tasten und Maus der eigenen
                              * Sitzung, siehe NK_DISPLAY */
@@ -705,6 +706,9 @@ struct nk_addr {
 #define NKN_LOCAL        3  /* -> eigene Adresse */
 #define NKN_PEER         4  /* -> Gegenseite */
 #define NKN_STATE        5  /* Ergebnis: NKN_CAN_* */
+#define NKN_LISTEN       6  /* Wert Anrufe duerfen warten (1-8), nach NKN_BIND.
+                             * NK_WAIT und NKN_CAN_READ: einer ist da */
+#define NKN_ACCEPT       7  /* Wert ms warten; Ergebnis: Handle der Verbindung */
 #define NKN_CAN_READ     1
 #define NKN_CAN_WRITE    2
 #define NKN_CAN_ERR      4  /* abgebrochen */

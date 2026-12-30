@@ -482,7 +482,9 @@ Freigabe des Nutzers per Karte (29.12.2026: „Ja, in die 6.9“). AT-DOS
 tauscht kurze Nachrichten mit WinPopup von Windows für Workgroups, NET
 SEND von Windows NT und anderen AT-DOS-Rechnern. Eigener Entwurf nach dem
 Verhalten im Netz (Mitschnitt zweier WfW-3.11-VMs mit dem Original), kein
-Code von Microsoft; WINPOPUP.EXE wurde nicht zerlegt.
+Code von Microsoft; WINPOPUP.EXE wurde nicht zerlegt. Die 7.x benutzt dieselben
+Quellen über einen Port statt der Kernelbrücke (`docs/KERNEL7-START.md`
+„Nachrichten im Netz“).
 
 **Was über die Leitung geht**
 

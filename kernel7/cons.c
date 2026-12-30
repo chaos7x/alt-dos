@@ -355,7 +355,9 @@ struct console *cons_new(uint32_t kind)
     c->normal.rows = c->hidden ? ROWS : ROWS - 2;
     c->normal.top = !c->hidden;
     c->act = &c->normal;
-    c->to_front = kind == NKC_NEWFRONT && current->proc->con == front;
+    /* ein Dienst ohne eigene hat etwas zu sagen, stoert aber kein Grafikbild */
+    c->to_front = kind == NKC_NEWFRONT && (current->proc->con ? current->proc->con == front
+                                                              : front != gfx);
     for (r = 0; r < c->normal.rows; r++)
         clear_row(&c->normal, r);
     return c;

@@ -93,7 +93,7 @@ unsigned DosExecPgm(const char *cmd, unsigned mode)
     struct nk_start s;
     struct nk_fileinfo fi;
     int32_t h, own = -1;                /* NUL oder die neue Sitzung */
-    unsigned i, m = mode & 0xFF;
+    unsigned i, nul, m = mode & 0xFF;
 
     lib_find_end();
     memset(&s, 0, sizeof s);
@@ -116,8 +116,10 @@ unsigned DosExecPgm(const char *cmd, unsigned mode)
         own = nk2(NK_CREATE, NKO_CONSOLE, m == EXEC_ASYNC ? NKC_NEWFRONT : NKC_NEW);
         if (own < 0)
             return lib_err(own);
-        for (i = 0; i < NK_NSTD; i++)   /* Umgeleitetes bleibt es */
-            if (!nk2(NK_FILEINFO, i, &fi) && fi.kind == NKH_CONSOLE)
+        for (i = nul = 0; i < NK_NSTD; i++)
+            nul += nk2(NK_FILEINFO, i, &fi) || fi.kind == NKH_NULL;
+        for (i = 0; i < NK_NSTD; i++)   /* Umgeleitetes bleibt es; ein Dienst hat nichts */
+            if (nul == NK_NSTD || (!nk2(NK_FILEINFO, i, &fi) && fi.kind == NKH_CONSOLE))
                 s.std[i] = own;
         s.con = own;
         s.flags = NKB_CONSOLE;

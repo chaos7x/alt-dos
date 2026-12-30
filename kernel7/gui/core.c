@@ -1649,6 +1649,17 @@ static void event(struct de *e)
 
 /* --- Verbindung ------------------------------------------------------------------------- */
 
+/* laeuft die Oberflaeche? GuiInit beendet das Programm sonst mit einer Meldung */
+BOOL GuiRunning(void)
+{
+    int32_t h[2];
+    if (nk3(NK_CONNECT, DSP_PORT, sizeof DSP_PORT - 1, h))
+        return 0;
+    nk1(NK_CLOSE, h[0]);
+    nk1(NK_CLOSE, h[1]);
+    return 1;
+}
+
 BOOL GuiInit(const char *name)
 {
     struct de e;

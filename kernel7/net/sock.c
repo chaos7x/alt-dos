@@ -86,12 +86,27 @@ static uint32_t tcp_space(const struct tcb *t)
     return t->tmax - (t->tx_end - t->snd_una);
 }
 
+/* der erste fertige Anruf fuer s */
+static struct sock *waiting(const struct sock *s)
+{
+    struct list *l;
+    if (s->npend)
+        for (l = socks.next; l != &socks; l = l->next) {
+            struct sock *x = list_entry(l, struct sock, all);
+            if (x->parent == s && x->t->st >= TS_EST)
+                return x;
+        }
+    return 0;
+}
+
 static unsigned state(struct sock *s)
 {
     struct tcb *t = s->t;
     unsigned r = s->err ? NKN_CAN_ERR | NKN_CAN_READ | NKN_CAN_WRITE : 0;
     if (!t)
         return r | NKN_CAN_WRITE | (list_empty(&s->q) ? 0 : NKN_CAN_READ);
+    if (t->st == TS_LISTEN)
+        return r | (waiting(s) ? NKN_CAN_READ : 0);
     if (s->conn && (tcp_avail(t) || t->rxfin || t->st == TS_CLOSED))
         r |= NKN_CAN_READ;
     if (t->st >= TS_EST && !t->finq && tcp_space(t) >= t->tmax / 4)
@@ -115,7 +130,7 @@ void sock_wake(struct sock *s)
 
 /* --- Anlegen, Schliessen ------------------------------------------------ */
 
-struct kobj *sock_new(uint32_t type)
+struct sock *sock_make(uint32_t type)
 {
     struct sock *s = kmalloc(sizeof *s);
     if (!s)
@@ -138,6 +153,14 @@ struct kobj *sock_new(uint32_t type)
     mutex_init(&s->rlock);
     mutex_init(&s->wlock);
     list_init(&s->q);
+    return s;
+}
+
+struct kobj *sock_new(uint32_t type)
+{
+    struct sock *s = sock_make(type);
+    if (!s)
+        return 0;
     net_enter();
     list_add_tail(&socks, &s->all);
     net_leave();
@@ -158,6 +181,10 @@ void sock_close(struct kobj *k)
 void sock_free(struct sock *s)
 {
     list_del(&s->all);
+    if (s->parent) {
+        s->parent->npend--;
+        sock_wake(s->parent);
+    }
     while (!list_empty(&s->q)) {
         struct dgram *d = list_entry(s->q.next, struct dgram, node);
         list_del(&d->node);
@@ -179,6 +206,8 @@ void sock_reap(void)
     hal_irq_restore(f);
     for (; s; s = n) {
         n = s->closing;
+        if (s->t && s->t->st == TS_LISTEN)
+            tcp_unlisten(s);
         if (s->t && s->t->st != TS_CLOSED)
             tcp_close(s);               /* sendet erst zu Ende */
         else
@@ -188,12 +217,14 @@ void sock_reap(void)
 
 /* --- Ports und Adressen ------------------------------------------------- */
 
-static int port_used(const struct sock *me, uint32_t p)
+/* own: ausdruecklich verlangt. Bestehende Verbindungen eines Dienstes stoeren
+ * dann nicht, sonst liesse er sich nicht neu starten */
+static int port_used(const struct sock *me, uint32_t p, int own)
 {
     struct list *l;
     for (l = socks.next; l != &socks; l = l->next) {
         struct sock *s = list_entry(l, struct sock, all);
-        if (s != me && s->type == me->type && s->lport == p)
+        if (s != me && s->type == me->type && s->lport == p && !(own && s->t && s->conn))
             return 1;
     }
     return 0;
@@ -203,7 +234,7 @@ static int32_t bind(struct sock *s, uint32_t port)
 {
     unsigned i;
     if (port) {
-        if (port_used(s, port))
+        if (port_used(s, port, 1))
             return NK_E_BUSY;
         s->lport = (uint16_t)port;
         return 0;
@@ -212,12 +243,25 @@ static int32_t bind(struct sock *s, uint32_t port)
     next_port = (uint16_t)rnd32();
     for (i = 0; i < 0x4000; i++, next_port++) {
         port = 0xC000 | (next_port & 0x3FFF);
-        if (!port_used(s, port)) {
+        if (!port_used(s, port, 0)) {
             s->lport = (uint16_t)port;
             return 0;
         }
     }
     return NK_E_BUSY;
+}
+
+/* dieselbe Verbindung noch einmal? */
+static int twice(const struct sock *me, const struct ipaddr *ip, uint32_t port)
+{
+    struct list *l;
+    for (l = socks.next; l != &socks; l = l->next) {
+        struct sock *s = list_entry(l, struct sock, all);
+        if (s != me && s->t && s->t->st != TS_CLOSED && s->lport == me->lport &&
+            s->rport == port && ip_eq(&s->raddr, ip))
+            return 1;
+    }
+    return 0;
 }
 
 static struct netif *ifc_of(uint32_t ifc)
@@ -246,19 +290,23 @@ int32_t sock_ctl(struct sock *s, uint32_t op, uint32_t user, uint32_t v)
     net_enter();
     switch (op) {
     case NKN_BIND:
-        if (s->conn || a.ifc > NNETIF || (a.ifc && !ifc_of(a.ifc)))
+        if (s->conn || (s->t && s->t->st) || a.ifc > NNETIF || (a.ifc && !ifc_of(a.ifc)))
             e = NK_E_ARG;
         else if (!(e = bind(s, a.port)))
             s->only = ifc_of(a.ifc);
         break;
     case NKN_CONNECT:
-        if ((s->conn && s->t) || (!a.port && s->type != NKN_PING)) {
+        if ((s->t && (s->conn || s->t->st)) || (!a.port && s->type != NKN_PING)) {
             e = NK_E_ARG;
             break;
         }
         if ((e = ip_route(&ip, s->only, &r)) != 0 ||
             (!s->lport && (e = bind(s, 0)) != 0))
             break;
+        if (s->t && twice(s, &ip, a.port)) {
+            e = NK_E_BUSY;
+            break;
+        }
         s->raddr = ip;
         s->rport = a.port;
         s->conn = 1;
@@ -281,6 +329,14 @@ int32_t sock_ctl(struct sock *s, uint32_t op, uint32_t user, uint32_t v)
         else
             e = NK_E_ARG;
         break;
+    case NKN_LISTEN:
+        if (!s->t || s->conn || !s->lport || (s->t->st && s->t->st != TS_LISTEN) || !v)
+            e = NK_E_ARG;
+        else {
+            s->backlog = (uint8_t)(v < 8 ? v : 8);
+            s->t->st = TS_LISTEN;
+        }
+        break;
     case NKN_LOCAL:
     case NKN_PEER:
         ip = op == NKN_PEER ? s->raddr : none;
@@ -300,6 +356,31 @@ int32_t sock_ctl(struct sock *s, uint32_t op, uint32_t user, uint32_t v)
     if (!e && (op == NKN_LOCAL || op == NKN_PEER))
         e = copy_out(user, &a, sizeof a);
     return e;
+}
+
+int32_t sock_accept(struct sock *s, uint32_t ms, struct kobj **k)
+{
+    struct waitobj *o = &s->rd;
+    struct sock *x = 0;
+    int32_t e;
+
+    if (!s->t || s->t->st != TS_LISTEN)
+        return NK_E_ARG;
+    do {                                /* ein anderer Thread war schneller */
+        e = wait_user(&o, 1, 0, ms);
+        if (e < 0)
+            return e == WAIT_KILLED ? NK_E_INTR : NK_E_TIMEOUT;
+        net_enter();
+        x = waiting(s);
+        if (x) {
+            x->parent = 0;
+            s->npend--;
+        }
+        sock_wake(s);
+        net_leave();
+    } while (!x);
+    *k = &x->k;
+    return 0;
 }
 
 /* --- Senden ------------------------------------------------------------- */

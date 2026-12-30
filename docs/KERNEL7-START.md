@@ -1026,6 +1026,27 @@ nicht öffnen. Erweiterte Attribute (EA) und Zugriffsrechte bleiben erhalten, si
 sichtbar. Kleine Verzeichnisse und Dateien über 60 Byte, die ext4 mit `inline_data` im Inode
 ablegt, liest es nicht (mke2fs schaltet das nicht ein). exFAT nur mit Sektoren zu 512 Byte.
 
+## Nachrichten im Netz (NET SEND, POPUP)
+
+30.12.2026: `NET SEND`, `NET NAME`, der Dienst `NETBIOS.EXE` und das Fenster „Nachrichten“ (`POPUP.EXE`) kommen aus
+denselben Quellen wie in der 6.9 (`docs/NETBIOS-BOX.md`, Abschnitt 14) und reden mit ihr, mit WinPopup und mit Windows NT.
+
+- **Weg zum Dienst:** Statt der Kernelbrücke und des gemeinsamen Segments der 6.x meldet der Dienst den Port `NETBIOS` an.
+  Über die zwei Pipes laufen NCBs mit ihren Daten (`fapi/nbport.h`, Dienst `fapi/nbsrv.h`, Programme `fapi/nbapi.c`).
+  Der Kernel kennt kein NetBIOS. Die DOS-Box der 7.x kann später denselben Weg nehmen.
+- **Der Dienst schläft**, bis ein Paket oder ein Programm kommt (die 6.x sieht alle 20 ms nach).
+- **Start:** `RUN=NETBIOS.EXE` steht in der CONFIG.SYS, ohne Netzkarte endet er gleich. Der Name des Rechners steht in `HOSTNAME`,
+  die Arbeitsgruppe in `WORKGROUP`.
+- **Anzeige:** In der Oberfläche kommt das Fenster, sonst eine eigene Textsitzung nach vorn. Dafür darf jetzt auch ein Programm
+  ohne Konsole eine Sitzung nach vorn holen, solange dort keine Grafik steht (`NKC_NEWFRONT`).
+- **Einstellungen** stehen in `WIN.INI`, Abschnitt `[Popup]` (die 7.x hat noch keine Registry).
+
+**Kosten:** `NETBIOS.EXE` 72 KB im Speicher, `POPUP.EXE` 52 KB, solange es eine Nachricht zeigt. Geht auch mit 2 MB.
+
+**Prüfung:** `msgtest.py` (QEMU, zwei Maschinen und `tests/netbios/nachr.py` an einer Brücke): einzeln, an die Arbeitsgruppe, an
+sich selbst, zweiter Name, 340 Zeichen mit Umlauten, Antwort aus dem Fenster. `nettest.py` ruft dazu `NC -l` an: 1 MB und
+sechs Verbindungen zugleich, auch mit Paketverlust. Mit Windows selbst nur in der 6.9 geprüft.
+
 ## Laufwerke umwandeln (CONVERT)
 
 30.12.2026, Auftrag des Nutzers: `CONVERT D: /FS:NTFS` macht aus einem Laufwerk eins mit einem anderen
@@ -1056,6 +1077,9 @@ Programm, hier einen einzigen Umwandler (`conv/`):
   Rechte (NTFS, ext) entfallen ohne Meldung. Dateien, die AT-DOS nicht lesen kann (ab 4 GB, verschlüsselt, nur bei
   OneDrive), verhindern das Umwandeln.
 - **Platz:** NTFS braucht rund 1 KB je Datei, ext die Inode-Tabellen und das Journal; FAT und HPFS fast nichts.
+
+**Berichtigt am 30.12.2026:** War das Laufwerk für HPFS zu voll, suchte CONVERT ohne Ende nach Platz; bei ext3 stand dann
+„Schreibfehler“ statt „Zu wenig freier Platz“. Das Laufwerk blieb in beiden Fällen, wie es war.
 
 **Kosten:** `AUTOCONV.EXE` 275 KB, `CONVERT.EXE` 13 KB, im Kernel 0,9 KB (gepackt) für die Marke. Nichts davon bleibt im Speicher, beim
 Umwandeln reichen 4 MB RAM für die geprüften 63 MB. QEMU: 540 MB FAT32, zu 60 % voll, nach NTFS 2 s, nach ext4 3,5 s.
@@ -1126,8 +1150,12 @@ auch mit https. Die Programme sind die Quellen der 6.x.
   1 KB, GHASH mit acht Bit auf einmal, Multiplikation in 32 Bit für X25519 und RSA. Die
   C-Fassung der 6.x war dafür zu langsam (Tempo unten).
 
-**Grenzen:** nur ausgehende Verbindungen (kein LISTEN, daher auch noch keine
-Firewall), kein IPv6, keine zerlegten IP-Pakete, keine Fensterskalierung und
+- **Angerufen werden** (30.12.2026): `NKN_LISTEN` und `NKN_ACCEPT`, in der FAPI32 `NET_LISTEN`
+  und `NET_ACCEPT` wie in der 6.x. Bis zu acht Anrufe warten je Port, wer anklopft und nicht
+  antwortet, ist nach 15 s vergessen. Ein Dienst kann nach dem Ende gleich wieder auf
+  denselben Port. Dazu kam `NC.EXE` aus der 6.x.
+
+**Grenzen:** noch keine Firewall (offen ist nur, worauf ein Programm wartet), kein IPv6, keine zerlegten IP-Pakete, keine Fensterskalierung und
 kein SACK, kein `NETSTAT`, keine Prüfung auf doppelte Adressen nach DHCP.
 Von ISA-Netzkarten gilt nur die erste.
 
@@ -2789,7 +2817,6 @@ Baurechner und in QEMU.
 
 ## Nächste Schritte (Vorschlag)
 
-1. Nachrichten im Netz (`NET SEND`), Makrorecorder und die fehlenden Seiten
-   der Systemsteuerung.
+1. Makrorecorder und die fehlenden Seiten der Systemsteuerung.
 2. Weitere Grafikkarten (erst nach Rücksprache); Sektoren zu 4 KB.
 3. CFDISK, für Platten, die andere Systeme mit GPT angelegt haben.

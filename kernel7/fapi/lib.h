@@ -33,6 +33,7 @@ extern unsigned lib_disk;               /* 0 = A: */
 void     lib_env_init(const char *env, uint32_t len);
 unsigned lib_env_pack(char *d);         /* Laenge fuer NK_PROC_START, 0 = zu gross */
 
+unsigned lib_sel_extra(int32_t *h);     /* NET_SELECT: weitere Handles (bis 16) */
 int32_t  lib_con(void);                 /* Handle der Konsole */
 /* Strg+C: gehoert dem Programm nur, solange es einen Handler hat oder auf
  * ein Kind wartet; sonst beendet es, wer dieses gestartet hat */

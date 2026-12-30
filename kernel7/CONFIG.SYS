@@ -18,6 +18,10 @@ REM Netzkarten findet der Kernel selbst. DHCP.EXE holt ihre Adressen und
 REM endet gleich, wenn es keine gibt. Feste Adresse statt dessen:
 REM RUN=DHCP.EXE /IP:192.168.1.7/24 /GW:192.168.1.1 /DNS:192.168.1.1
 RUN=DHCP.EXE
+REM Nachrichten im Netz (NET SEND, POPUP). Der Name dieses Rechners steht in
+REM HOSTNAME, die Arbeitsgruppe in WORKGROUP (sonst ATDOS und WORKGROUP):
+REM SET HOSTNAME=MEINPC
+RUN=NETBIOS.EXE
 REM Laufwerke, die nicht sauber abgemeldet wurden, prueft und repariert
 REM C:\DOS\SYSTEM\AUTOCHK.EXE beim Start. Nur bestimmte: AUTOCHECK=CD,
 REM gar keine: AUTOCHECK=

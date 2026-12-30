@@ -5,8 +5,8 @@
  * Aufbau und Erfahrungen aus TCPIP.SYS der 6.x (net/tcpip.c), neu geschrieben:
  * Ein Paket wird im Empfangsring der Karte verarbeitet und im Sendepuffer der
  * Karte aufgebaut, dazwischen liegt keine Kopie. Noch nicht dabei: IPv6,
- * Teilstuecke (Fragmente) und die Firewall - auf Verbindungen warten kann
- * auch noch niemand. */
+ * Teilstuecke (Fragmente) und die Firewall: offen ist nur, worauf ein
+ * Programm wartet (NKN_LISTEN, UDP). */
 #include "net.h"
 
 struct mutex net_lock;
