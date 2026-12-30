@@ -333,6 +333,15 @@ Grafikschnittstelle endgültig fest (Abschnitt „Trennung von Kernel und Subsys
      er beim Durchsehen. Springen heißt: zum Schlüsselbild davor und bis zum
      Ziel dekodieren, ohne zu zeigen. Ein Bild zurück kostet ebenso viel, wenn
      die letzten Bilder nicht aufgehoben sind.
+  6. **Auf Erweiterung angelegt** (Vorgabe des Nutzers, 30.12.2026: „Den Unterbau
+     definitiv auf Erweiterung anlegen. Lieber zu großzügig als zu klein“), Ziel
+     ist die Postproduktion in der 7.x (unten). Jede Struktur trägt Größe und
+     Fassung und hat Reserven, Unbekanntes wird gemeldet statt geraten.
+     Vorgesehen (Vorschlag): beliebig viele Spuren, Längen und Zeiten mit 64 Bit,
+     Bildraten als Bruch, Timecode, Ton über 16 Bit und mit mehr als zwei
+     Kanälen, Bildformate über 8 Bit 4:2:0 hinaus. Großzügig ist die
+     Schnittstelle, nicht der Speicher: Die 6.x baut und lädt nur, was sie
+     braucht, und lehnt den Rest sauber ab.
 - **Vorschaubilder im Dateimanager** (Nutzer, 30.12.2026: „Vorschau passt noch
   zur 6.10“): ein Bild aus dem Video über die Medien-Bibliothek (Schlüsselbild
   suchen, eines dekodieren, verkleinern). Nur auf Anforderung oder im Leerlauf,
@@ -347,6 +356,12 @@ Grafikschnittstelle endgültig fest (Abschnitt „Trennung von Kernel und Subsys
   Dekoder sind Dateischreiber und Verdichter als weitere Modularten in der
   Anmeldung (`CODECS.INI`, Registry) und in den Schnittstellen vorgesehen,
   gebaut werden sie dort nicht. Patente und Lizenzen je Verdichter vorher klären.
+- **Postproduktion** für Video und Audio ist als Ziel der 7.x vorgemerkt (Nutzer,
+  30.12.2026: „Zumindest vormerken für 7.x“); kein Auftrag. Vom Nutzer genannt:
+  Proxys (kleine Arbeitskopien) und MXF als Behälter für den Austausch beim
+  Schnitt, OP1a und OP-Atom. Dazu als Vorschlag, noch nicht geprüft: DNxHD und
+  Motion-JPEG als Schnittformate, eine Schnittliste, die das Original nie ändert,
+  Austausch über EDL, Final-Cut-XML und zuletzt AAF.
 - **MPEG-1** (`.MPG`): Dekoder aus `rmagic/` (PL_MPEG, Festkomma). Pentium II/233
   in 86Box 86 % mit Ton und Farbe bei 352×240 und 1.150 kbit/s
   (`docs/REELMAGIC.md` „Last“).
