@@ -79,7 +79,7 @@ static const BYTE magic[8] = { 'A', 'T', 'R', 'E', 'C', 26, 1, 0 };
 
 static HWND hmain, hlist;
 static HMENU mmacro, mopt;
-static char file[128], ofile[128], line[300];
+static char file[FAPI_PATHLEN], ofile[FAPI_PATHLEN], line[300];
 static BYTE dirty, keys_on = 1, usemin = 1;
 static WORD pfl;                        /* Vorgaben: F_*                  */
 static WORD pmouse;                     /* 0 Klicks+Ziehen, 1 alles, 2 nichts */
@@ -277,7 +277,7 @@ static void clear(void)
 #define FILT "Makros|*.REC|Alle Dateien|*.*"
 static BOOL save_file(BYTE as)
 {
-    static char f[128], old[128];
+    static char f[FAPI_PATHLEN], old[FAPI_PATHLEN];
     scopy(f, file, sizeof(f));
     if (as || !f[0])
         if (!GuiFileDialog(hmain, 1, "Makros speichern", FILT, f, sizeof(f)))
@@ -302,7 +302,7 @@ static BOOL ask_save(void)              /* 0 = Abbrechen                  */
 }
 static void open_file(const char *f, BYTE merge)
 {
-    static char g[128];
+    static char g[FAPI_PATHLEN];
     WORD e;
     scopy(g, f, sizeof(g));
     if (!merge) clear();
@@ -855,7 +855,7 @@ static void about(void)
 }
 static void command(WORD id)
 {
-    static char f[128];
+    static char f[FAPI_PATHLEN];
     WORD i = sel();
     switch (id) {
     case ID_NEW:
@@ -1078,7 +1078,8 @@ void main(void)
         p = word(skip(p), a, sizeof(a));
         key = parse_key(a);
         word(skip(p), a, sizeof(a));
-    }
+    } else if (*skip(args) != '"')      /* ein Name, auch mit Leerzeichen */
+        scopy(a, skip(args), sizeof(a));
     {
         RECT r;
         GuiShowWindow(hmain, key ? SW_MINIMIZE : SW_SHOWNORMAL);

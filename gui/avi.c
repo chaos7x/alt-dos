@@ -136,7 +136,7 @@ struct avst {
     WORD  ccs;                          /* MS Video 1: Farbspeicher (c555) */
     WORD  cvsel[CV_NS];                 /* Cinepak: (v4, v1) je Streifen  */
     char  title[80];
-    char  path[128];
+    char  path[264];
     BYTE  abuf[ABUF];
 };
 static WORD av_sel;

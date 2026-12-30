@@ -115,7 +115,7 @@ struct mdst {
     DWORD t0;                           /* timeGetTime bei Stelle 0       */
     DWORD pos;                          /* Stelle (ms), wenn angehalten   */
     DWORD to;                           /* Ende der Wiedergabe (ms)       */
-    char  path[128];
+    char  path[264];
     BYTE  caps[52];
 };
 static WORD md_sel;
