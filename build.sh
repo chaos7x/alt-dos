@@ -119,10 +119,11 @@ echo "Kernel"
 nasm -f obj kernel/start.asm -o $B/start.o
 KOBJ="$B/start.o"
 # KTEXT2: Kernelteile im zweiten Codesegment (KCODE2, siehe kernel/k2.h)
-K2MODS="floppy vgagfx rbox fat loop net ufs k2misc panic"
+K2MODS="floppy vgagfx rbox fat loop net ufs k2misc"
 # KTEXT3 (5.6): IPC, NE-Lader, seit 17.12.2026 vio.c (Platz in _TEXT,
-# wie main KTEXT4) und seit 22.12.2026 audio.c (KTEXT2 voll) (KCODE3)
-K3MODS="sem shrseg npipe ipc7 neload modfs blkmnt vbe12 vio audio memmap comirq werr segmove"
+# wie main KTEXT4), seit 22.12.2026 audio.c und seit 30.12.2026 panic.c
+# (KTEXT2 voll) (KCODE3)
+K3MODS="sem shrseg npipe ipc7 neload modfs blkmnt vbe12 vio audio memmap comirq werr segmove panic"
 for m in kernel mem floppy fat vio kbd preload vgagfx rbox loop net ufs audio k2misc panic sem shrseg npipe ipc7 neload modfs blkmnt vbe12 memmap comirq werr segmove k2thunk; do
     S=""
     case " $K2MODS " in *" $m "*) S="-nt=KTEXT2 -os" ;; esac   # selten: klein statt schnell
