@@ -145,7 +145,7 @@ static unsigned long ex_phys(unsigned long L, unsigned long *run)
    -> erster Cluster (0 = leer) */
 static unsigned long tf_file(unsigned long fno, unsigned long size, int pass)
 {
-    unsigned long secs = (size + 511) >> 9, L, p, run, c, first = 0, prev = 0, d, k;
+    unsigned long secs = secs_of(size), L, p, run, c, first = 0, prev = 0, d, k;
     unsigned cnt, m;
     int r;
 
@@ -336,14 +336,14 @@ static void gen_short(const unsigned char *nm, unsigned nl)
         sn[keep] = '~';
         for (i = 0; i < nd; i++)
             sn[keep + 1 + i] = (unsigned char)dg[nd - 1 - i];
+        if (sn[0] == 0xE5)
+            sn[0] = 0x05;
         if (!sn_have(sn))
             break;
     }
     for (k = 0; k < 11; k++)
         lastb[k] = bs[k];
     lastk = kk;
-    if (sn[0] == 0xE5)
-        sn[0] = 0x05;
 }
 
 /* ---- Zeit: Sekunden seit 1970 (Ortszeit) -> FAT ------------------------ */
@@ -585,6 +585,8 @@ static void tf_walkdir(unsigned long dfn, int pass)
         tf_fail("Verzeichnis-Fnode nicht lesbar.");
         return;
     }
+    if (pass == 1 && (rd32(fb + 44) || rd16(fb + 52)))
+        tf_ea++;                        /* EAs am Verzeichnis selbst     */
     nfs = 1;
     fs[0].d = rd32(fb + 72);
     fs[0].o = 20;
@@ -626,6 +628,15 @@ static void tf_walkdir(unsigned long dfn, int pass)
             te[fl] = e[fl];
         tf_ent(pass);
     }
+}
+
+/* fehlerhafter Sektor des HPFS: sein Cluster bleibt in der FAT gesperrt */
+static void tf_bad(unsigned long s)
+{
+    if (s < t_D)
+        tf_fail("Fehlerhafte Sektoren am Anfang des Laufwerks - nicht m\x94glich.");
+    else if (((s - t_D) >> t_sh) < t_ncl)
+        fset(((s - t_D) >> t_sh) + 2, t_type == 16 ? 0xFFF7UL : 0x0FFFFFF7UL);
 }
 
 /* ---- Hauptteil ------------------------------------------------------------ */
@@ -737,6 +748,7 @@ static int do_tofat(unsigned want)
     puts(want == 16 ? "HPFS wird in FAT16 umgewandelt ...\r\n" : "HPFS wird in FAT32 umgewandelt ...\r\n");
     tf_nstk = 0;
     tf_nseq = 1;
+    bad_each(tf_bad, 0);
     tf_push(root, 0, 0, 0, 0);
     while (tf_nstk && !tf_err) {
         unsigned char __far *sp_ = (unsigned char __far *)MK_FP(tf_ssel, --tf_nstk * 18);
@@ -828,6 +840,8 @@ static int do_tofat(unsigned want)
         tf_walkdir(l, 3);
         dw_end();
     }
+    if (!tf_err && !all_written())
+        tf_fail("Schreibfehler - das Laufwerk ist unver\x84ndert HPFS.");
     if (tf_err)
         goto fail;
 
@@ -934,7 +948,7 @@ static int do_tofat(unsigned want)
     b[511] = 0xAA;
     if (want == 32 && wr_secs(6, b, 1))
         goto werr;
-    if (wr_secs(0, b, 1))
+    if (!all_written() || wr_secs(0, b, 1) || !all_written())
         goto werr;
     for (i = 0; i < 62; i++)
         bootcopy[i] = b[i];
