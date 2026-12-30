@@ -175,13 +175,14 @@ done
 fapi cmd "$ALT -Wl,-u,lib_com_open" ../apps/task_cmd.c fapi/policy.c
 # Bootsektoren der 6.x, fuer die Abbilder unten und als C-Feld fuer SYS
 sed -n 's/^#define \(G[HEA]_[A-Z]*\) *\([0-9A-Fa-fx]*\).*/\1 equ \2/p' ../include/gpt.h > $B/gptoff.inc
-for f in boot hdboot fat32boot mbr gptmbr cdboot hpfsboot extboot ntfsboot; do
+for f in boot hdboot fat32boot mbr gptmbr cdboot hpfsboot extboot ntfsboot convboot; do
     nasm -f bin -I$B/ -I../boot/ ../boot/$f.asm -o $B/$f.bin
 done
 python3 - $B > $B/bootcode.h <<'PYEOF'
 import sys
 for name, f, at in ("boot_fd", "boot", 0), ("boot_hd", "hdboot", 0), \
-        ("boot_32", "fat32boot", 0), ("boot_32b", "fat32boot", 512):
+        ("boot_32", "fat32boot", 0), ("boot_32b", "fat32boot", 512), \
+        ("conv_boot", "convboot", 0):
     d = open(f"{sys.argv[1]}/{f}.bin", "rb").read()[at:at + 512]
     print(f"static const unsigned char {name}[512] = {{ {', '.join(map(str, d))} }};")
 with open(sys.argv[1] + "/mbrcode.h", "w") as g:        # FDISK und SETUP
@@ -214,7 +215,23 @@ fapi ssh "$ALT -DCRYPTO_HOST -DCRYPT_C32 -DED_SIGN -I$B/inc" fapi/crypt32.c fapi
     $(printf '../apps/%s.c ' task_ssh ssh wterm util crypto pki sha512 rnd ed25519 keyfile)
 TOOLS="$TOOLS ping ipconfig tracert nslookup wget telnet ssh smbcli net"
 
+# Laufwerke umwandeln: die Dateisysteme des Kernels noch einmal, mit -DCONVERT (conv/conv.c)
+mkdir -p $B/conv
+for f in fat hpfs ext ntfs cache utf fs conv/kern conv/conv fmt/mkfat fmt/mkntfs; do
+    ${P}gcc -Ihost ${CF/-mgeneral-regs-only/} -DCONVERT -Ifmt -Ichk -I. -Iconv -funsigned-char -ffunction-sections -fdata-sections \
+        -c $f.c -o $B/conv/$(basename $f).o
+done
+${P}gcc ${CF/-mgeneral-regs-only/} -Ifapi -include fapi32.h -include atver.h -Wno-all -Wno-extra -ffunction-sections -fdata-sections \
+    -c ../apps/gptlib.c -o $B/conv/gptlib.o
+${P}objcopy --keep-global-symbol=chk_ntfs $B/chkntfs.o $B/conv/chkntfs.o
+${P}gcc ${CF/-mgeneral-regs-only/} -include atver.h -nostdlib -static -Iprog -Ifapi -Ichk -Iconv -funsigned-char $CW \
+    -Wl,-z,max-page-size=4096 -Wl,-z,noexecstack -T prog/prog.ld conv/autoconv.c conv/dos.c chk/fat.c chk/uhpfs.c \
+    chk/uext.c chk/kind.c $B/conv/*.o -lgcc -o $B/autoconv.elf
+python3 ../tools/cpucheck.py $B/autoconv.elf
+cp $B/autoconv.elf $B/autoconv.sym
+${P}strip -s $B/autoconv.elf
 fapi chkdsk "-include fapi32.h -include atver.h -I$B -Ichk -funsigned-char -Wno-all -Wno-extra" chk/chkdsk.c $CHK ../apps/gptlib.c
+fapi convert "" conv/convert.c
 fapi format "-include fapi32.h -include atver.h -I$B -Ifmt -Ichk -funsigned-char -Wno-all -Wno-extra" fmt/format.c fmt/mkfat.c fmt/mkntfs.c \
     chk/uhpfs.c chk/uext.c ../apps/gptlib.c ../apps/util.c
 PART="../apps/partlib.c ../apps/gptlib.c ../apps/util.c"
@@ -222,7 +239,7 @@ fapi fdisk "$ALT -I../apps" ../apps/task_fdisk.c $PART
 fapi setup "$ALT -I../apps" setup/setup.c $PART
 fapi sys "$ALT -Ichk -Dchk_out=puts" \
     ../apps/task_sys.c chk/uext.c ../apps/gptlib.c ../apps/util.c
-TOOLS="$TOOLS chkdsk format fdisk setup sys"
+TOOLS="$TOOLS chkdsk convert format fdisk setup sys"
 
 O=
 for f in x86/entry x86/trap progs; do
@@ -328,6 +345,7 @@ done
 mmd c:DOS c:DOS/SYSTEM
 mcopy $B/conhost.elf c:DOS/SYSTEM/CONHOST.EXE
 mcopy $B/autochk.elf c:DOS/SYSTEM/AUTOCHK.EXE
+mcopy $B/autoconv.elf c:DOS/SYSTEM/AUTOCONV.EXE
 mcopy $B/hpfsboot.bin c:DOS/SYSTEM/HPFSBOOT.BIN     # fuer SYS
 mcopy $B/extboot.bin c:DOS/SYSTEM/EXTBOOT.BIN
 mcopy $B/ntfsboot.bin c:DOS/SYSTEM/NTFSBOOT.BIN

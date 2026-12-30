@@ -9,6 +9,7 @@
 #include "fs.h"
 #include "nkapi.h"
 #include "tz.h"
+#include "conv/marke.h"
 
 extern char __hpfs_start[], __ext_start[], __exfat_start[], __ntfs_start[], __ntfs_end[];
 
@@ -68,13 +69,66 @@ static int kind(struct volume *v)
     return r && r != NK_E_FORMAT ? r : OTHER;
 }
 
+static int m_rd(void *x, uint32_t sec, uint32_t n, void *d)
+{
+    struct volume *v = x;
+    return v->dev->read(v->dev, v->start + sec, n, &d, 0);
+}
+static int m_wr(void *x, uint32_t sec, uint32_t n, const void *d)
+{
+    struct volume *v = x;
+    void *p = (void *)((uint32_t)d & ~(PAGE_SIZE - 1));
+    return v->dev->write(v->dev, v->start + sec, n, &p, ((uint32_t)d & (PAGE_SIZE - 1)) >> 9);
+}
+static int m_sync(void *x) { return ((struct volume *)x)->dev->flush(((struct volume *)x)->dev); }
+
+/* CONVERT war beim Umschalten, als der Rechner ausging: fertig machen (conv/conv.c). Beginnt
+ * das neue Dateisystem ein paar Sektoren spaeter und kennt die Partitionstabelle das noch
+ * nicht, gilt es hier */
+static int resume(struct volume *v)
+{
+    const struct marke_io io = { m_rd, m_wr, m_sync, v };
+    uint32_t pg[3], i;
+    int r = NK_E_NOMEM;
+    struct marke *m;
+    uint8_t *sec;
+    for (i = 0; i < 3; i++)
+        pg[i] = page_alloc();
+    if (pg[0] != NOPAGE && pg[1] != NOPAGE && pg[2] != NOPAGE) {
+        sec = hal_p2v(pg[0]);
+        m = (struct marke *)(sec + MARKE_AT);
+        r = m_rd(v, 0, 1, sec);
+        if (!r && (!marke_ok(sec) || (v->dev->ro && !m->phase)))
+            r = NK_E_FORMAT;
+        if (!r && !m->phase) {
+            kprintf("Laufwerk %c: Umwandeln wird fortgesetzt\n", v->letter);
+            r = marke_run(&io, sec, hal_p2v(pg[1]), hal_p2v(pg[2])) ? NK_E_IO : 0;
+        }
+        if (!r) {
+            v->start += m->shift;
+            v->sectors = m->sectors;
+            cache_forget(v);
+        }
+    }
+    for (i = 0; i < 3; i++)
+        if (pg[i] != NOPAGE)
+            page_free(pg[i]);
+    return r;
+}
+
 int fs_mount(struct volume *v)
 {
     int k;
+    char b[8];
     v->ro = 0;
     if (v->dev->kind == BK_CD)
         return v->fs->mount(v);
     v->fs = &fat_ops;                   /* gilt auch, wenn nichts daraus wird */
+    if (!peek(v, 3, (uint8_t *)b, 8) && same((uint8_t *)b, MARKE_NAME, 8)) {
+        k = resume(v);
+        if (k)
+            return k;
+    }
     k = kind(v);
     if (k < 0)
         return k;

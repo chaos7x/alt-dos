@@ -12,6 +12,9 @@
  * erst nach dem naechsten commit wieder frei (pend). */
 #include "fs.h"
 #include "nkapi.h"
+#ifdef CONVERT
+#include "conv/conv.h"
+#endif
 
 #define NAME_MAX 255
 #define NPEND    16
@@ -284,6 +287,11 @@ static int alloc(struct volume *v, uint32_t *out)
                 return f->err;
             if (n)
                 continue;
+#ifdef CONVERT
+            if (cv_busy(f->data + ((c - 2) << f->shift), 1UL << f->shift))
+                continue;
+            cv_mark(f->data + ((c - 2) << f->shift), 1UL << f->shift);
+#endif
             r = set(v, c, EOC);
             if (r)
                 return r;
@@ -338,6 +346,33 @@ static void later(struct volume *v, uint32_t start)
     }
 }
 
+#ifdef CONVERT
+/* Cluster fuer den Inhalt der Datei: der, in dem er schon steht */
+static int alloc_data(struct volume *v, uint32_t *c)
+{
+    struct fat *f = FAT(v);
+    uint32_t n = 1, s = cv_dst ? cv_next(&n) : 0, k;
+    int r;
+    if (s) {
+        k = ((s - f->data) >> f->shift) + 2;
+        n = k < f->nclus + 2 ? raw(v, k) : 1;
+        if (n == UNKNOWN)
+            return f->err;
+        if (!n) {
+            *c = k;
+            if (f->nfree != UNKNOWN)
+                f->nfree--;
+            r = set(v, k, EOC);
+            return r ? r : cv_got(s, 1, 1);
+        }
+    }
+    r = alloc(v, c);
+    return r || !cv_dst ? r : cv_got(f->data + ((*c - 2) << f->shift), 1, 0);
+}
+#else
+#define alloc_data alloc
+#endif
+
 static int fat_extend(struct vnode *vn, uint32_t size)
 {
     struct volume *v = vn->vol;
@@ -349,7 +384,7 @@ static int fat_extend(struct vnode *vn, uint32_t size)
     if (!need || (vn->end_c && vn->end_i + 1 >= need))
         return 0;
     if (!c) {
-        r = alloc(v, &c);
+        r = alloc_data(v, &c);
         if (r)
             return r;
         vn->n.start = neu = c;
@@ -368,7 +403,7 @@ static int fat_extend(struct vnode *vn, uint32_t size)
             continue;
         r = f->err;                     /* nicht lesbar ist nicht das Ende */
         if (!r)
-            r = alloc(v, &t);
+            r = alloc_data(v, &t);
         if (!r) {
             if (!neu) {
                 neu = t;
@@ -1324,3 +1359,31 @@ const struct fs_ops fat_ops = {
     .rename = fat_rename, .commit = fat_commit, .clean = fat_clean,
     .space = fat_space, .label = fat_label, .ident = fat_ident,
 };
+
+#ifdef CONVERT
+static int cv_fat_used(struct volume *v)
+{
+    struct fat *f = FAT(v);
+    uint32_t c, n;
+    cv_used(0, f->data);
+    for (c = 2; c < f->nclus + 2; c++) {
+        n = raw(v, c);
+        if (n == UNKNOWN)
+            return f->err;
+        if (n)
+            cv_used(f->data + ((c - 2) << f->shift), 1UL << f->shift);
+    }
+    return 0;
+}
+static uint32_t cv_fat_map(struct vnode *vn, uint32_t sec, uint32_t *run)
+{
+    FAT(vn->vol)->err = 0;
+    return map(vn, sec, ~0UL >> 1, run);
+}
+static uint32_t cv_fat_unit(struct volume *v, uint32_t *base)
+{
+    *base = FAT(v)->data;
+    return 1UL << FAT(v)->shift;
+}
+const struct cv_ops fat_cv = { cv_fat_used, cv_fat_map, cv_fat_unit };
+#endif

@@ -307,7 +307,7 @@ static uint32_t load_whole(const char *name, uint32_t *size, int32_t *r)
         return NOPAGE;
     *size = vn->n.size;
     n = (*size + PAGE_SIZE - 1) >> PAGE_SHIFT;
-    if (vn->n.attr & NKA_DIR || !n || n > 64)
+    if (vn->n.attr & NKA_DIR || !n || n > 192)
         *r = NK_E_FORMAT;
     else if ((mem = page_alloc_run(n)) == NOPAGE)
         *r = NK_E_NOMEM;
@@ -335,13 +335,38 @@ static int checkable(const char *t)     /* von AUTOCHK: FAT, HPFS, EXT2 bis EXT4
 /* Nicht sauber abgemeldete Laufwerke und die aus C:\AUTOCHK.LST pruefen,
  * solange noch niemand etwas offen hat. Meist ist nichts zu tun, dann kostet
  * es einen Blick ins Stammverzeichnis. */
+/* prog aus C:\DOS\SYSTEM ganz in den Speicher laden und laufen lassen */
+static void run_whole(const char *prog, const char *args)
+{
+    char path[32] = "C:/DOS/SYSTEM/";
+    uint32_t mem, size, i;
+    int32_t r;
+    memcpy(path + 14, prog, strlen(prog));
+    memcpy(path + 14 + strlen(prog), ".EXE", 5);
+    mem = load_whole(path, &size, &r);
+    if (mem != NOPAGE) {
+        r = run_image(prog, args, hal_p2v(mem), size);
+        for (i = 0; i < size; i += PAGE_SIZE)
+            page_free(mem + i);
+    }
+    if (r < 0)
+        kprintf("%s.EXE startet nicht (Fehler %d)\n", prog, (int)r);
+}
+
+static int there(const char *name)
+{
+    struct vnode *vn;
+    if (path_open(name, strlen(name), 0, &vn))
+        return 0;
+    file_close(vn, 0);
+    return 1;
+}
+
 void config_check(const struct bootcfg *c)
 {
-    static const char lst[] = "C:/AUTOCHK.LST";
-    struct vnode *vn;
     char todo[27];
-    uint32_t mem, size, i, n = 0;
-    int32_t r;
+    uint32_t i, n = 0;
+    int chk, conv;
 
     for (i = 0; i < 26; i++)
         /* Sticks nur, wenn von ihnen gestartet wurde */
@@ -350,21 +375,15 @@ void config_check(const struct bootcfg *c)
             (!c->check_set || c->check >> i & 1))
             todo[n++] = (char)('A' + i);
     todo[n] = 0;
-    if (!path_open(lst, sizeof lst - 1, 0, &vn))
-        file_close(vn, 0);
-    else if (!n)
-        return;
-    if (c->notstart) {
-        kprintf("Laufwerke zu prüfen%s%s, im Notstart unterbleibt das (CHKDSK)\n",
+    chk = there("C:/AUTOCHK.LST") || n;
+    conv = there("C:/AUTOCONV.LST");    /* von CONVERT; endet mit einem Neustart */
+    if (c->notstart && (chk || conv)) {
+        kprintf("Laufwerke zu prüfen oder umzuwandeln%s%s, im Notstart unterbleibt das\n",
                 n ? ": " : "", todo);
         return;
     }
-    mem = load_whole("C:/DOS/SYSTEM/AUTOCHK.EXE", &size, &r);
-    if (mem != NOPAGE) {
-        r = run_image("AUTOCHK", todo, hal_p2v(mem), size);
-        for (i = 0; i < size; i += PAGE_SIZE)
-            page_free(mem + i);
-    }
-    if (r < 0)
-        kprintf("AUTOCHK.EXE startet nicht (Fehler %d), keine Prüfung\n", (int)r);
+    if (chk)
+        run_whole("AUTOCHK", todo);
+    if (conv)
+        run_whole("AUTOCONV", "");
 }

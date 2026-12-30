@@ -23,6 +23,7 @@ int   chk_any(const struct chk *c);             /* was davon passt (kind.c) */
  * wenn es leer ist. 0 = gut, 3 = nicht, Meldungen sind schon da */
 int   fmt_hpfs(unsigned drive, int quick, const char *label, int ask);
 int   fmt_ext(unsigned drive, int art /* 0 ext2, 1 ext3, 2 ext4 */, int quick, const char *label, int ask);
+void  ext_bsize(unsigned shift);        /* fuer fmt_ext: Bloecke zu 1 << shift, 0 = passend */
 int   boot_ext(unsigned drive, const char *file);   /* Startcode, fuer SYS */
 void  chk_num(uint64_t v, const char *text);    /* Zeile der Uebersicht */
 

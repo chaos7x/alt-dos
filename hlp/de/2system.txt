@@ -215,6 +215,7 @@ NTFS (Windows) :: lesen, schreiben, prüfen, formatieren und davon starten
 exFAT (große USB-Sticks) :: nur lesen
 Solche Laufwerke bekommen von selbst einen Buchstaben. Das Menü „Datenträger“ macht beim Formatieren daraus ein FAT-Laufwerk. Mit HPFS, NTFS oder ext2 bis ext4 formatieren Sie in der Befehlszeile, zum Beispiel mit FORMAT D: /FS:HPFS.
 Wurde ein Laufwerk nicht sauber abgemeldet, etwa nach einem Stromausfall, prüft und repariert AT-DOS es beim nächsten Start. CHKDSK D: /F holt das von Hand nach.
+Ein Laufwerk umwandeln, ohne Dateien zu verlieren, geht in der Befehlszeile: CONVERT D: /FS:NTFS. Möglich sind FAT, FAT32, HPFS, NTFS und ext2 bis ext4 in jeder Richtung. Laufwerk C: wandelt AT-DOS beim nächsten Start um. Eine Sicherung vorher ist trotzdem ratsam.
 AT-DOS startet auch von HPFS, NTFS und ext2 bis ext4. SETUP fragt beim Einrichten nach dem Dateisystem.
 @alle
 

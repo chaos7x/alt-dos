@@ -373,6 +373,9 @@ static void f_tail(unsigned long ino)
 #define F_MAXG    1024
 #endif
 
+#ifdef FAPI32
+static unsigned f_bsh;
+#endif
 static int do_format(int quick)
 {
     static unsigned char pool[34];
@@ -392,6 +395,10 @@ static int do_format(int quick)
 
     /* Einteilung wie mke2fs */
     bshift = n < 1048576UL ? 10 : 12;           /* 512 MB                */
+#ifdef FAPI32
+    if (f_bsh)                                  /* CONVERT              */
+        bshift = f_bsh;
+#endif
     rsh = n < 6144 ? 13 : n < 1048576UL ? 12 : 14;   /* Bytes je Inode  */
     bs = 1u << bshift;
     sh = bshift - 9;

@@ -39,6 +39,18 @@ done
 cmp $T/krypt $T/krypt32 || exit 1
 gcc -O1 -g -Wall -Wextra -Werror -fsanitize=address,undefined -fno-sanitize-recover=undefined \
     -o $T/hidhost ../tests/chip/hidtest.c && $T/hidhost || exit 1
+# CONVERT (conv/): wie AUTOCONV, aber Laufwerk = Datei
+mkdir -p $T/cv
+S="-m32 -g -O1 -w -fsanitize=address,undefined -fno-sanitize=alignment -funsigned-char -fno-pie -fno-builtin -D_FILE_OFFSET_BITS=64"
+for f in fat hpfs ext ntfs cache utf fs conv/kern conv/conv fmt/mkfat fmt/mkntfs chk/ntfs; do
+    echo "gcc $S -DCONVERT -Ihost -Iinclude -Ix86 -I$T/b -Ifmt -Ichk -I. -Iconv -c $f.c -o $T/cv/${f//\//_}.o"
+done > $T/cv/l
+for f in chk/fat chk/uhpfs chk/uext chk/kind conv/dos conv/host; do
+    echo "gcc $S -Ifapi -Iinclude -I$T/b -Ichk -Iconv -include atver.h -c $f.c -o $T/cv/${f//\//_}.o"
+done >> $T/cv/l
+xargs -P4 -d '\n' -n1 sh -c < $T/cv/l || exit 1
+objcopy --keep-global-symbol=chk_ntfs $T/cv/chk_ntfs.o
+gcc -no-pie $S $T/cv/*.o -o $T/convhost || exit 1
 export CHKHOST=$T/chkhost
 python3 mkdisk.py $T/bDISK/atdos7-hd.img $T/p >/dev/null || exit 1
 cmp -s $T/bDISK/wtest.elf $T/bWRITE/wtest.elf || { echo "WTEST ungleich"; exit 1; }
@@ -284,6 +296,12 @@ py "ext4, 6-mal ausgeschaltet, virtio"    fstest.py absturz ext4 $W2 6 -kb=4 -bu
 for a in ext4 ext4gross ext3log exfat; do
     py "$a lesen"                         fsread.py $T/b $a -cpu 486 -m 8
 done
+py "CONVERT, alle Paare, Strom weg"     convtest.py $T/convhost $((RANDOM * 10))
+for a in NTFS HPFS EXT2 EXT4 FAT32; do
+    py "CONVERT nach $a, 486, 4 MB"     convboot.py $T/b $T/convhost $a -cpu 486 -m 4
+done
+py "CONVERT nach EXT4, MBR und GPT"     convboot.py $T/b $T/convhost EXT4 -gross -m 8
+py "CONVERT, UEFI"                      convboot.py $T/b $T/convhost NTFS -uefi -m 128
 if command -v ntfs-3g >/dev/null && [ -c /dev/fuse ]; then      # Paket ntfs-3g
 py "NTFS, 6 Laufwerke, 60 Schaeden" ntfstest.py $T/ntfshost 60
 py "NTFS formatieren, 9 Groessen"      fmtntfs.py $T/fmthost $T/chkhost $T/ntfshost

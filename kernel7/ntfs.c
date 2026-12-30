@@ -15,6 +15,9 @@
  * gelten nur, bis wieder load, attr oder seek laeuft. */
 #include "fs.h"
 #include "nkapi.h"
+#ifdef CONVERT
+#include "conv/conv.h"
+#endif
 
 enum { A_STD = 0x10, A_LIST = 0x20, A_NAME = 0x30, A_VOLNAME = 0x60, A_DATA = 0x80,
        A_ROOT = 0x90, A_ALLOC = 0xA0, A_BITMAP = 0xB0, A_REPARSE = 0xC0,
@@ -850,6 +853,43 @@ static int follow(struct volume *v, uint32_t dir, uint32_t id, uint32_t *out)
 /* --- Dateien -------------------------------------------------------------- */
 
 /* Angaben zu Satz id, gefunden in dir; Verknuepfungen stehen fuer ihr Ziel */
+#ifdef CONVERT
+/* Hat der Satz mehr, als eine Datei hier braucht? */
+static int cv_look(struct volume *v, uint32_t id)
+{
+    struct ntfs *f = NT(v);
+    struct list_pos l;
+    uint8_t *a = 0, e[26];
+    uint32_t o, len, names = 0;
+    int r = load(v, id), list = 0;
+    if (r)
+        return r;
+    while ((a = attr_next(f, a)) != 0) {
+        if ((rd32(a) == A_DATA && a[9]) || rd32(a) == 0xE0 || rd32(a) == 0x100)
+            cv_seen |= CV_ATTR;
+        if (rd32(a) == A_NAME && !a[8] && f->rec[(uint32_t)(a - f->rec) + rd16(a + 20) + 65] != 2)
+            names++;
+        list |= rd32(a) == A_LIST;
+    }
+    if (names > 1)
+        cv_seen |= CV_NAMES;
+    if (list && (a = attr_in(f, A_LIST, NONE)) != 0) {
+        list_start(f, &l, a);
+        for (o = 0; !r && o + 26 <= l.size; o += len) {
+            r = list_get(v, &l, o, e, 26, 0);
+            len = rd16(e + 4);
+            if (r || len < 26)
+                break;
+            if ((rd32(e) == A_DATA && e[6]) || rd32(e) == 0xE0 || rd32(e) == 0x100)
+                cv_seen |= CV_ATTR;
+            if (rd32(e) == A_NAME && rd32(e + 16) != id)
+                cv_seen |= CV_NAMES;
+        }
+    }
+    return r;
+}
+#endif
+
 static int to_node(struct volume *v, uint32_t dir, uint32_t id, uint32_t seq, struct fsnode *o)
 {
     struct ntfs *f = NT(v);
@@ -859,6 +899,13 @@ static int to_node(struct volume *v, uint32_t dir, uint32_t id, uint32_t seq, st
     int r = check_seq(v, id, seq);
 
     memset(o, 0, sizeof *o);
+#ifdef CONVERT
+    if (!r)
+        r = cv_look(v, id);
+    if (!r && is_link(v, id))           /* nicht folgen: er bleibt zurueck */
+        cv_seen |= CV_LINK;
+    else
+#endif
     if (!r && is_link(v, id)) {
         a = attr(v, id, A_STD, 0, &r);
         own = a ? rd32(a + rd16(a + 20) + 32) & (NKA_HIDDEN | NKA_SYSTEM) : 0;
@@ -1013,10 +1060,17 @@ static int readdir1(struct vnode *dir, uint32_t *pos, struct fsnode *out, char *
         name[k] = 0;
         fa = rd32(e + 72);
         seq = rd16(e + 6);
+#ifdef CONVERT
+        fa |= FA_REPARSE;               /* immer im Satz nachsehen */
+#endif
         if (fa & FA_REPARSE) {
             r = to_node(v, id, ref, seq, out);
             if (r == NK_E_NOMEM)
                 return r;
+#ifdef CONVERT
+            if (r)
+                return r;
+#endif
             if (r)
                 continue;
         } else {
@@ -1456,3 +1510,42 @@ const struct fs_ops ntfs_ops = {
     .space = ntfs_space, .label = ntfs_label, .ident = ntfs_ident,
     .open = ntfs_open,
 };
+
+#ifdef CONVERT
+static int cv_ntfs_used(struct volume *v)
+{
+    struct ntfs *f = NT(v);
+    uint32_t i, n;
+    int r = 0;
+    const uint8_t *p = 0;
+    for (i = 0; i < f->nclus; i += n) {
+        if (!p || !(i & 4095)) {
+            p = sys_sector(v, R_BITMAP, A_DATA, i >> 12, &r);
+            if (!p)
+                return r;
+        }
+        for (n = 0; (!n || (i + n) & 4095) && i + n < f->nclus && p[(i + n) >> 3 & 511] >> ((i + n) & 7) & 1; n++)
+            ;
+        if (n)
+            cv_used(i << f->csh, n << f->csh);
+        n += !n;
+    }
+    cv_used(v->sectors - 1, 1);
+    return 0;
+}
+static uint32_t cv_ntfs_map(struct vnode *vn, uint32_t sec, uint32_t *run)
+{
+    struct ntfs *f = NT(vn->vol);
+    uint32_t c = sec >> f->csh, in = sec & ((1UL << f->csh) - 1);
+    if (vn->n.start & (N_RES | N_COMP) || seek(vn->vol, &f->file, vn->n.id, A_DATA, c) || f->file.lcn == NONE)
+        return 0;
+    *run = ((f->file.n - (c - f->file.vcn)) << f->csh) - in;
+    return ((f->file.lcn + c - f->file.vcn) << f->csh) + in;
+}
+static uint32_t cv_ntfs_unit(struct volume *v, uint32_t *base)
+{
+    *base = 0;
+    return 1UL << NT(v)->csh;
+}
+const struct cv_ops ntfs_cv = { cv_ntfs_used, cv_ntfs_map, cv_ntfs_unit };
+#endif

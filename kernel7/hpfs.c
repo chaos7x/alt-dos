@@ -12,6 +12,9 @@
  * EAs bleiben, wie sie sind; Namen stehen in der Codepage des Datentraegers. */
 #include "fs.h"
 #include "nkapi.h"
+#ifdef CONVERT
+#include "conv/conv.h"
+#endif
 
 #define SB_MAGIC    0xF995E849UL
 #define SP_MAGIC    0xF9911849UL
@@ -383,6 +386,10 @@ static int hpfs_readdir(struct vnode *dir, uint32_t *pos, struct fsnode *out,
     c->dno = dno;
     c->off = (uint16_t)off;
     c->len = de[DE_NLEN] > 254 ? 254 : de[DE_NLEN];
+#ifdef CONVERT
+    if (rd32(de + 24))                  /* erweiterte Attribute */
+        cv_seen |= CV_ATTR;
+#endif
     memcpy(c->name, de + DE_NAME, c->len);
     to_node(v, de, out);
     for (i = 0; i < c->len; i++)
@@ -518,6 +525,9 @@ static int alloc_run(struct volume *v, uint32_t hint, uint32_t want, uint32_t al
 {
     uint32_t end = v->sectors, x = hint < end ? hint : 0, first = 0, len = 0, seen, s;
     const uint8_t *p = 0;
+#ifdef CONVERT
+    int alt = cv_busy(x, 1);
+#endif
 
     for (seen = 0; seen <= end + need; seen++, x++) {
         if (x >= end) {
@@ -537,6 +547,16 @@ static int alloc_run(struct volume *v, uint32_t hint, uint32_t want, uint32_t al
             seen += 31;
             continue;
         }
+#ifdef CONVERT
+        if (!(x & 7))
+            alt = cv_busy(x, 1);
+        if (alt) {
+            if (len >= need)
+                break;
+            len = 0;
+            continue;
+        }
+#endif
         if (p[x >> 3 & 511] >> (x & 7) & 1 && (len || !(x & (align - 1)))) {
             if (!len++)
                 first = x;
@@ -552,8 +572,40 @@ static int alloc_run(struct volume *v, uint32_t hint, uint32_t want, uint32_t al
         return NK_E_FULL;
     *out = first;
     *got = len;
+#ifdef CONVERT
+    cv_mark(first, len);
+#endif
     return set_range(v, first, len, 0);
 }
+
+#ifdef CONVERT
+/* Sektoren fuer den Inhalt der Datei: die, in denen er schon steht */
+static int alloc_data(struct volume *v, uint32_t hint, uint32_t want, uint32_t *out, uint32_t *got)
+{
+    uint32_t n = want, s = cv_next(&n), k = 0, b, fr = 0;
+    const uint8_t *p;
+    int r;
+    for (; s && k < n && s + k < v->sectors; k++) {
+        b = bm_sec(v, s + k);
+        p = b ? sector(v, b) : 0;
+        if (!p)
+            return HP(v)->m.err;
+        b = p[(s + k) >> 3 & 511] >> ((s + k) & 7) & 1;
+        if (!k)
+            fr = b;
+        else if (b != fr)
+            break;
+    }
+    if (fr) {
+        *out = s;
+        *got = k;
+        r = set_range(v, s, k, 0);
+        return r ? r : cv_got(s, k, 1);
+    }
+    r = alloc_run(v, hint, k ? k : n, 1, 1, out, got);
+    return r ? r : cv_got(*out, *got, 0);
+}
+#endif
 
 /* Dnode: zuerst aus dem Band dafuer, *out = Sektor */
 static int alloc_dnode(struct volume *v, uint32_t near, uint32_t *out)
@@ -964,6 +1016,11 @@ static int hpfs_extend(struct vnode *vn, uint32_t size)
     r = last_ext(v, vn->n.id, &n, &end, &deep);
     while (!r && n < need) {
         r = NK_E_FULL;
+#ifdef CONVERT
+        if (cv_dst)
+            r = alloc_data(v, end ? end : vn->n.id + 1, need - n, &x, &got);
+        else
+#endif
         if (deep && end < v->sectors) {
             s = bm_sec(v, end);
             p = s ? sector(v, s) : 0;
@@ -1975,3 +2032,37 @@ const struct fs_ops hpfs_ops = {
     .rename = hpfs_rename, .commit = hpfs_commit, .clean = hpfs_clean,
     .space = hpfs_space, .label = hpfs_label, .ident = hpfs_ident,
 };
+
+#ifdef CONVERT
+static int cv_hpfs_used(struct volume *v)
+{
+    uint32_t x, i, s;
+    const uint8_t *p = 0;
+    for (x = 0; x < v->sectors; x += 8) {
+        if (!(x & 4095)) {
+            s = bm_sec(v, x);
+            p = s ? sector(v, s) : 0;
+            if (!p)
+                return HP(v)->m.err;
+        }
+        for (i = 0; i < 8 && p[x >> 3 & 511] != 0xFF; i++)
+            if (!(p[x >> 3 & 511] >> i & 1)) {
+                cv_used(x, 8);
+                break;
+            }
+    }
+    return 0;
+}
+static uint32_t cv_hpfs_map(struct vnode *vn, uint32_t sec, uint32_t *run)
+{
+    HP(vn->vol)->m.err = 0;
+    return map(vn->vol, vn->n.id, sec, run);
+}
+static uint32_t cv_hpfs_unit(struct volume *v, uint32_t *base)
+{
+    (void)v;
+    *base = 0;
+    return 1;
+}
+const struct cv_ops hpfs_cv = { cv_hpfs_used, cv_hpfs_map, cv_hpfs_unit };
+#endif

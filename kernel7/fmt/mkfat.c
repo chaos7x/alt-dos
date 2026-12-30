@@ -47,8 +47,8 @@ static int layout(struct fmt *f)
             break;
     }
     /* FAT32: Cluster beginnen auf der Platte an einer 4-KB-Grenze */
-    if (f->bits == 32) {
-        need = -(f->hidden + meta) & 7;
+    if (f->bits == 32 || f->mod) {
+        need = f->mod ? (f->phase - meta) & (f->mod - 1U) : -(f->hidden + meta) & 7;
         f->res += need;
         meta += need;
         if (meta >= f->sectors)
@@ -62,6 +62,11 @@ static int layout(struct fmt *f)
 static int plan(struct fmt *f)
 {
     uint32_t mb = f->sectors >> 11;
+    if (f->want) {                      /* CONVERT */
+        f->spc = f->want;
+        return layout(f) && (f->bits == 32 ? f->nclus >= 65525 && f->nclus <= 0x0FFFFFF4 :
+                             f->bits == 16 ? f->nclus >= 4085 && f->nclus < 65525 : f->nclus < 4085);
+    }
     if (f->bits == 32) {
         f->spc = mb < 260 ? 1 : mb <= 8192 ? 8 : mb <= 16384 ? 16 :
                  mb <= 32768 ? 32 : 64;

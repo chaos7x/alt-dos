@@ -1021,10 +1021,55 @@ Prüfen braucht 11 Byte je Satz der `$MFT`, ein Bit je Cluster und den Cache; mi
 und AUTOCHK noch. 86Box: Ein Laufwerk mit 98 MB ganz formatieren dauert auf dem 486DX/33 (AHA-1542) 18 s und auf dem
 P3B-F (BT-958) 6 s, mit `/Q /S` unter 1 s; SYS /A 4 s bzw. 2 s.
 
-**Grenzen:** `CONVERT` gibt es in der 7.x noch nicht. Dateien ab 4 GB stehen im Verzeichnis, lassen sich aber
+**Grenzen:** Dateien ab 4 GB stehen im Verzeichnis, lassen sich aber
 nicht öffnen. Erweiterte Attribute (EA) und Zugriffsrechte bleiben erhalten, sind aber nicht
 sichtbar. Kleine Verzeichnisse und Dateien über 60 Byte, die ext4 mit `inline_data` im Inode
 ablegt, liest es nicht (mke2fs schaltet das nicht ein). exFAT nur mit Sektoren zu 512 Byte.
+
+## Laufwerke umwandeln (CONVERT)
+
+30.12.2026, Auftrag des Nutzers: `CONVERT D: /FS:NTFS` macht aus einem Laufwerk eins mit einem anderen
+Dateisystem, die Dateien bleiben. Es geht von jedem in jedes andere: FAT12/16/32, HPFS, NTFS, ext2, ext3 und ext4
+(nicht exFAT, siehe oben; ext2, ext3 und ext4 nicht untereinander). In der 6.x gibt es je Richtung ein eigenes
+Programm, hier einen einzigen Umwandler (`conv/`):
+
+- **Ein Weg für alles:** Er benutzt die Dateisysteme des Kernels noch einmal in Ring 3 (`fat.c`, `hpfs.c`, `ext.c`,
+  `ntfs.c`, mit `-DCONVERT` übersetzt), dazu die Formatier- und Prüfkerne. Aus dem alten Laufwerk wird nur gelesen,
+  das neue entsteht auf demselben Platz hinter einer Zwischenschicht: Wo noch etwas vom alten steht, landet
+  das Neue vorerst in einer freien Seite („Schattenseite“).
+- **Dateien bleiben liegen:** Beim Anlegen bietet der Umwandler dem neuen Dateisystem genau die Cluster an, in
+  denen der Inhalt schon steht. Geschrieben werden deshalb fast nur Verzeichnisse und Tabellen. Kopiert wird, was nicht
+  passt (gepackte und sehr kleine Dateien bei NTFS, andere Grenzen). Die Clustergröße des neuen richtet sich danach.
+- **Krummer Anfang:** ext braucht Blöcke auf geraden Grenzen. Liegen die Cluster von FAT anders und ist das Laufwerk
+  zu voll zum Kopieren, beginnt die Partition danach 1 bis 7 Sektoren später (MBR, logische Laufwerke und GPT).
+- **Abbrechen kostet nichts:** Bis das neue fertig und geprüft ist, gilt das alte. Zu wenig Platz oder ein Fehler
+  heißt: „Das Laufwerk wurde nicht verändert.“
+- **Umschalten und Stromausfall:** Eine Liste „Seite, Schattenseite“ kommt in freie Seiten, dann eine Marke in den
+  Bootsektor (`conv/marke.h`). Ab da gilt das neue. Geht der Strom aus, bevor alle Schattenseiten an ihrem Platz sind,
+  macht der Kernel beim Einhängen weiter (`fs.c`), oder, wenn der Rechner davon startet, der Startcode in der Marke
+  (`boot/convboot.asm`, ein Sektor). Das geht beliebig oft von vorn.
+- **C: und benutzte Laufwerke:** CONVERT bietet den nächsten Start an und trägt sie in `C:\AUTOCONV.LST` ein. Der Kernel
+  startet dann vor allem anderen `AUTOCONV.EXE`, wie AUTOCHK ganz aus dem Speicher; danach startet der Rechner neu.
+  Startfähig ist das neue Laufwerk auch (BIOS). Unter UEFI muss das Laufwerk mit `\EFI\BOOT` FAT bleiben, CONVERT sagt es.
+- **Was verloren geht:** symbolische Links, Gerätedateien und erweiterte Attribute. Dann wandelt CONVERT nur mit `/NOEA`
+  um. Mehrere Namen einer Datei werden Kopien. Namen, die das neue Dateisystem nicht kennt, ändert es und zeigt sie.
+  Rechte (NTFS, ext) entfallen ohne Meldung. Dateien, die AT-DOS nicht lesen kann (ab 4 GB, verschlüsselt, nur bei
+  OneDrive), verhindern das Umwandeln.
+- **Platz:** NTFS braucht rund 1 KB je Datei, ext die Inode-Tabellen und das Journal; FAT und HPFS fast nichts.
+
+**Kosten:** `AUTOCONV.EXE` 275 KB, `CONVERT.EXE` 13 KB, im Kernel 0,9 KB (gepackt) für die Marke. Nichts davon bleibt im Speicher, beim
+Umwandeln reichen 4 MB RAM für die geprüften 63 MB. QEMU: 540 MB FAT32, zu 60 % voll, nach NTFS 2 s, nach ext4 3,5 s.
+86Box: 98 MB FAT32 mit 252 Einträgen und 90 MB FAT16 auf dem 486DX/33 (AHA-1542) nach NTFS 10 s, nach HPFS 4 s; auf dem
+P3B-F (BT-958) nach ext4 4 s, nach FAT32 2 s. C: samt Neustart gut eine Minute, das meiste davon das BIOS.
+
+**Geprüft:** `kernel7/convtest.py` auf dem Baurechner: alle Paare, zerstückelt, halbvoll und knapp, eine Kette durch alle
+Dateisysteme und zurück, Links, Attribute und Lücken, bis 3 GB; über 430 Stromausfälle an zufälliger Stelle, danach gilt
+immer ganz das alte oder ganz das neue. Name, Zeit und Prüfsumme jeder Datei werden verglichen, dazu `fsck.fat`, `e2fsck`,
+`tools/ntfsck.py` und `tools/hpfsck.py`. `kernel7/convboot.py` in QEMU: Datenlaufwerke im Betrieb (auch logische und GPT), C: beim
+Start und zurück nach FAT, Strom weg beim Umschalten auf C: und D:, 486 mit 4 MB, UEFI. 86Box: 486DX/33
+mit AHA-1542 und P3B-F mit BT-958, je C: und zwei Datenlaufwerke, danach davon gestartet. Dabei gefunden: Die
+`$MFT` konnte nicht wachsen, wenn gleich dahinter genau ein 512-Byte-Cluster frei war (`ntfsw.h`, traf auch gewöhnliches
+Schreiben). Nicht geprüft: echte Hardware, Windows ab 2000.
 
 ## Netz
 
@@ -2651,6 +2696,5 @@ Paketen blieb einmal die Namensauflösung ohne Antwort; dreimal wiederholt, drei
 
 1. Weitere Programme der Oberfläche der 6.x. Drucker an
    USB (`USBPRINT`) und im Netz (Port 9100, LPR) nach der 6.9.
-2. CONVERT zwischen FAT, HPFS, NTFS und ext.
-3. Weitere Grafikkarten (erst nach Rücksprache); Sektoren zu 4 KB.
-4. CFDISK, für Platten, die andere Systeme mit GPT angelegt haben.
+2. Weitere Grafikkarten (erst nach Rücksprache); Sektoren zu 4 KB.
+3. CFDISK, für Platten, die andere Systeme mit GPT angelegt haben.

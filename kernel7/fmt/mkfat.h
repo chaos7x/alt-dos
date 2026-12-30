@@ -14,6 +14,8 @@ struct fmt {
     uint8_t  quick;                     /* Oberflaeche nicht pruefen */
     uint32_t serial, stamp;             /* stamp: FAT-Datum << 16 | Zeit */
     char     label[12];                 /* gross; "" = keine */
+    uint8_t  want;                      /* Sektoren je Cluster, 0 = passend zur Groesse */
+    uint8_t  mod, phase;                /* mod: erster Cluster bei Sektor % mod == phase */
     /* fmt_plan */
     uint32_t spc, nclus, per, data;     /* Sektoren je Cluster bzw. FAT */
     uint32_t res, root_n;

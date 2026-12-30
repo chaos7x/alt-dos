@@ -221,6 +221,9 @@ static int count_free(struct volume *v)
     return 0;
 }
 
+#ifdef CONVERT
+static uint8_t cv_here;                 /* auch, wo Altes steht */
+#endif
 /* Erstes Stueck aus mindestens min freien Clustern in [at, end), hoechstens want */
 static int scan(struct volume *v, uint32_t at, uint32_t end, uint32_t min, uint32_t want,
                 uint32_t *lcn, uint32_t *got)
@@ -235,6 +238,10 @@ static int scan(struct volume *v, uint32_t at, uint32_t end, uint32_t min, uint3
                 return r;
         }
         w = rd32(p + (at >> 5 & 127) * 4) >> (at & 31);
+#ifdef CONVERT
+        if (!cv_here)
+            w |= cv_busy32((at & ~31UL) << NT(v)->csh, NT(v)->csh) >> (at & 31);
+#endif
         k = 32 - (at & 31);
         if (w & 1 || (w == NONE >> (at & 31))) {
             if (run >= min)
@@ -294,8 +301,37 @@ static int alloc(struct volume *v, uint32_t goal, uint32_t want, uint32_t *lcn, 
         return r;
     f->nfree -= *got;
     f->hint = *lcn + *got;
+#ifdef CONVERT
+    cv_mark(*lcn << f->csh, *got << f->csh);
+#endif
     return 0;
 }
+
+#ifdef CONVERT
+/* Cluster fuer den Inhalt der Datei: die, in denen er schon steht */
+static int alloc_data(struct volume *v, uint32_t goal, uint32_t want, uint32_t *lcn, uint32_t *got)
+{
+    struct ntfs *f = NT(v);
+    uint32_t n = want, s = cv_next(&n), c = s >> f->csh;
+    int r;
+    if (s && c < f->nclus) {
+        cv_here = 1;
+        r = scan(v, c, f->nclus - c > n ? c + n : f->nclus, 1, n, lcn, got);
+        cv_here = 0;
+        if (r && r != NK_E_FULL)
+            return r;
+        if (!r && *lcn == c) {
+            r = set_bits(v, R_BITMAP, A_DATA, c, *got, 1);
+            f->nfree -= *got;
+            return r ? r : cv_got(s, *got, 1);
+        }
+        if (!r)
+            n = *lcn - c;               /* bis dahin ist belegt */
+    }
+    r = alloc(v, goal, n, lcn, got);
+    return r ? r : cv_got(*lcn << f->csh, *got, 0);
+}
+#endif
 
 /* n Cluster werden mit dem naechsten commit frei; meta: die Verwaltung stand darin */
 static void later(struct volume *v, uint32_t lcn, uint32_t n, int meta)
@@ -934,6 +970,11 @@ static int grow_to(struct volume *v, uint32_t id, uint32_t type, uint32_t have, 
             goal = f->sys.lcn + f->sys.n;
     }
     while (!r && have < want) {
+#ifdef CONVERT
+        if (cv_dst && type == A_DATA && id == cv_dst->n.id)
+            r = alloc_data(v, goal, want - have, &lcn, &got);
+        else
+#endif
         r = alloc(v, goal, want - have, &lcn, &got);
         if (!r)
             r = add_run(v, id, type, lcn, got);
@@ -1305,6 +1346,7 @@ static int grow_mft(struct volume *v)
 {
     struct ntfs *f = NT(v);
     uint32_t k = 16384 / f->rsize, n = f->nrec + k, i, have, want, s, was, bits, lcn, got, odd;
+    uint32_t lone = 0;
     struct piece *p = mft_piece(f, f->nmft - 1);
     uint8_t *a, *q;
     int r = 0;
@@ -1319,14 +1361,17 @@ static int grow_mft(struct volume *v)
             r = f->nmft / CHUNK >= NCHUNK ? NK_E_FULL :
                 *q || (*q = kmalloc(CHUNK * sizeof(struct piece))) != 0 ? 0 : NK_E_NOMEM;
             if (!r)
-                r = alloc(v, p->lcn + p->n, want - have, &lcn, &got);
+                r = alloc(v, lone ? ~0UL : p->lcn + p->n, want - have, &lcn, &got);
             odd = !r && f->csh < f->rsh ? got & ((1UL << (f->rsh - f->csh)) - 1) : 0;
             if (odd) {                  /* kein Satz soll in zwei Stuecken liegen */
                 got -= odd;
                 f->nfree += odd;
                 r = set_bits(v, R_BITMAP, A_DATA, lcn + got, odd, 0);
-                if (!r && !got)
+                if (!r && !got) {       /* gleich dahinter ist nur ein halber Satz frei */
+                    if (!lone++)
+                        continue;
                     r = NK_E_FULL;
+                }
             }
             if (!r)
                 r = add_run(v, R_MFT, A_DATA, lcn, got);

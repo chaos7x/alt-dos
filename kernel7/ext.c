@@ -19,6 +19,9 @@
  * Extents, Pruefsummen und nicht eingerichtete Gruppen von ext4: ext4.h. */
 #include "fs.h"
 #include "nkapi.h"
+#ifdef CONVERT
+#include "conv/conv.h"
+#endif
 
 #define MAGIC        0xEF53
 #define EXTENT_MAGIC 0xF30A
@@ -597,6 +600,12 @@ static int to_node(struct volume *v, uint32_t dir, uint32_t ino, struct fsnode *
     int r = 0;
 
     memset(o, 0, sizeof *o);
+#ifdef CONVERT
+    if (m == S_IFLNK) {                 /* nicht folgen: er bleibt zurueck */
+        cv_seen |= CV_LINK;
+        m = 0;
+    }
+#endif
     if (m == S_IFLNK) {
         uint32_t z;
         r = follow(v, dir, ino, &z);
@@ -611,6 +620,15 @@ static int to_node(struct volume *v, uint32_t dir, uint32_t ino, struct fsnode *
         return EX(v)->m.err;
     m = rd16(p);
     o->mtime = local_time(rd32(p + I_MTIME));
+#ifdef CONVERT
+    if (rd32(p + I_ACL) || (EX(v)->isize > 128 && rd16(p + 128) + 132U <= EX(v)->isize &&
+                            rd32(p + 128 + rd16(p + 128)) == 0xEA020000UL))
+        cv_seen |= CV_ATTR;
+    if ((m & S_IFMT) == S_IFREG && rd16(p + I_LINKS) > 1)
+        cv_seen |= CV_NAMES;
+    if ((m & S_IFMT) != S_IFREG && (m & S_IFMT) != S_IFDIR && (m & S_IFMT) != S_IFLNK)
+        cv_seen |= CV_SPECIAL;
+#endif
     if ((m & S_IFMT) == S_IFDIR)
         o->attr = NKA_DIR;
     else if ((m & S_IFMT) == S_IFREG) {
@@ -715,6 +733,9 @@ static uint32_t clear_bit(const uint8_t *p, uint32_t i, uint32_t end)
     return end;
 }
 
+#ifdef CONVERT
+#define INPLACE 0x80000000UL            /* in want: genau dort, auch wo Altes steht */
+#endif
 /* bis zu want Bloecke am Stueck, moeglichst ab goal */
 static int alloc(struct volume *v, uint32_t goal, uint32_t want, uint32_t *out, uint32_t *got)
 {
@@ -725,7 +746,11 @@ static int alloc(struct volume *v, uint32_t goal, uint32_t want, uint32_t *out, 
 
     if (e->nfree <= e->rblk)
         return NK_E_FULL;
+#ifdef CONVERT
+    if ((want & ~INPLACE) > e->nfree - e->rblk)
+#else
     if (want > e->nfree - e->rblk)
+#endif
         want = e->nfree - e->rblk;
     if (goal < e->first || goal >= e->nblk)
         goal = e->first;
@@ -752,12 +777,24 @@ static int alloc(struct volume *v, uint32_t goal, uint32_t want, uint32_t *out, 
             i = j < end ? j : clear_bit(p, i, end);
         } else
             i = clear_bit(p, i, end);
+#ifdef CONVERT
+        while (i < end && !(want & INPLACE) && cv_busy((e->first + g * e->bpg + i) << e->sh, 1UL << e->sh))
+            i = clear_bit(p, i + 1, end);
+#endif
         if (i >= end)
             continue;
         note(v, bm, F_BBM, g);
         q = blk_w(v, bm);
+#ifdef CONVERT
+        for (n = 0; n < (want & ~INPLACE) && i + n < end && !(q[(i + n) >> 3] >> ((i + n) & 7) & 1) &&
+                    (!n || want & INPLACE ||
+                     !cv_busy((e->first + g * e->bpg + i + n) << e->sh, 1UL << e->sh)); n++)
+            q[(i + n) >> 3] |= (uint8_t)(1 << ((i + n) & 7));
+        cv_mark((e->first + g * e->bpg + i) << e->sh, n << e->sh);
+#else
         for (n = 0; n < want && i + n < end && !(q[(i + n) >> 3] >> ((i + n) & 7) & 1); n++)
             q[(i + n) >> 3] |= (uint8_t)(1 << ((i + n) & 7));
+#endif
         *out = e->first + g * e->bpg + i;
         *got = n;
         return count(v, g, GD_NB, -(int)n);
@@ -942,6 +979,42 @@ static int point(struct volume *v, uint32_t ino, uint32_t fb, uint32_t b, uint32
     return 0;
 }
 
+#ifdef CONVERT
+static int release(struct volume *v, uint32_t b, uint32_t n, int meta);
+
+/* Ist Block b frei? 1, 0 oder NK_E_* */
+static int is_free(struct volume *v, uint32_t b)
+{
+    struct ext *e = EX(v);
+    uint32_t g = (b - e->first) / e->bpg;
+    const uint8_t *p = b < e->first || b >= e->nblk ? 0 : group(v, g, 0);
+    if (!p)
+        return b < e->first || b >= e->nblk ? 0 : e->m.err;
+    if (e->sum && rd16(p + GD_FLAGS) & GF_BLK_UNINIT && init_blocks(v, g))
+        return e->m.err;
+    p = group(v, g, 0);
+    p = p ? blk(v, rd32(p + GD_BBM)) : 0;
+    b = (b - e->first) % e->bpg;
+    return p ? !(p[b >> 3] >> (b & 7) & 1) : e->m.err;
+}
+
+/* Bloecke fuer den Inhalt der Datei: die, in denen er schon steht */
+static int alloc_data(struct volume *v, uint32_t goal, uint32_t want, uint32_t *out, uint32_t *got)
+{
+    struct ext *e = EX(v);
+    uint32_t n = want, s = cv_next(&n);
+    int r = s ? is_free(v, s >> e->sh) : 0;
+    if (r < 0)
+        return r;
+    if (r) {
+        r = alloc(v, s >> e->sh, n | INPLACE, out, got);
+        return r ? r : *out != s >> e->sh ? NK_E_IO : cv_got(s, *got, 1);
+    }
+    r = alloc(v, goal, s ? 1 : n, out, got);
+    return r ? r : cv_got(*out << e->sh, *got, 0);
+}
+#endif
+
 /* Alle Luecken von Block fb bis end belegen */
 static int fill(struct volume *v, uint32_t ino, uint32_t fb, uint32_t end)
 {
@@ -967,6 +1040,11 @@ static int fill(struct volume *v, uint32_t ino, uint32_t fb, uint32_t end)
                 run = 32768;
             r = x_point(v, ino, fb, b, run);
         } else if (!b) {
+#ifdef CONVERT
+            if (cv_dst)
+                r = alloc_data(v, goal, run < 32768 ? run : 32768, &b, &got);
+            else
+#endif
             r = alloc(v, goal, run < 32768 ? run : 32768, &b, &got);
             if (!r) {
                 r = e->ib_flags & IF_EXTENTS ? x_point(v, ino, fb, b, got) : point(v, ino, fb, b, got);
@@ -2511,3 +2589,64 @@ const struct fs_ops ext_ops = {
     .space = ext_space, .label = ext_label, .ident = ext_ident,
     .open = ext_open, .fill = ext_fill,
 };
+
+#ifdef CONVERT
+static void cv_blocks(struct ext *e, uint32_t b, uint32_t n) { cv_used(b << e->sh, n << e->sh); }
+
+static int cv_ext_used(struct volume *v)
+{
+    struct ext *e = EX(v);
+    uint32_t g, i, n, end, first, rsv = 0, at[3];
+    const uint8_t *p;
+    int s;
+    cv_used(0, 8);
+    for (g = 0; g < e->ngrp; g++) {
+        first = e->first + g * e->bpg;
+        end = e->nblk - first < e->bpg ? e->nblk - first : e->bpg;
+        s = has_super(v, g, &rsv);
+        p = s < 0 ? 0 : group(v, g, 0);
+        if (!p)
+            return e->m.err;
+        at[0] = rd32(p + GD_BBM);
+        at[1] = rd32(p + GD_IBM);
+        at[2] = rd32(p + GD_ITAB);
+        /* noch ohne Bitmap: nur die Verwaltung ist belegt */
+        if (e->sum && rd16(p + GD_FLAGS) & GF_BLK_UNINIT) {
+            if (s)
+                cv_blocks(e, first, 1 + (((e->ngrp << e->dshift) + (1UL << e->bshift) - 1) >> e->bshift) + rsv);
+            cv_blocks(e, at[0], 1);
+            cv_blocks(e, at[1], 1);
+            cv_blocks(e, at[2], (e->ipg << e->ishift) >> e->bshift);
+            continue;
+        }
+        p = blk(v, at[0]);
+        if (!p)
+            return e->m.err;
+        for (i = 0; i < end; i += n) {
+            for (n = 0; i + n < end && p[(i + n) >> 3] >> ((i + n) & 7) & 1; n++)
+                ;
+            if (n)
+                cv_blocks(e, first + i, n);
+            n += !n;
+        }
+    }
+    return 0;
+}
+static uint32_t cv_ext_map(struct vnode *vn, uint32_t sec, uint32_t *run)
+{
+    struct ext *e = EX(vn->vol);
+    uint32_t b, in = sec & ((1UL << e->sh) - 1);
+    e->m.err = 0;
+    b = bmap(vn->vol, vn->n.id, sec >> e->sh, run);
+    if (b == NONE || !b)
+        return 0;
+    *run = (*run << e->sh) - in;
+    return (b << e->sh) + in;
+}
+static uint32_t cv_ext_unit(struct volume *v, uint32_t *base)
+{
+    *base = 0;
+    return 1UL << EX(v)->sh;
+}
+const struct cv_ops ext_cv = { cv_ext_used, cv_ext_map, cv_ext_unit };
+#endif

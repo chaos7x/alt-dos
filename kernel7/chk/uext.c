@@ -26,6 +26,8 @@ int fmt_ext(unsigned d, int art, int quick, const char *label, int ask)
     return do_format(quick);
 }
 
+void ext_bsize(unsigned k) { f_bsh = k; }
+
 int boot_ext(unsigned d, const char *file)
 {
     drive = d;
