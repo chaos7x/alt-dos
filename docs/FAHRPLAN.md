@@ -338,10 +338,16 @@ Grafikschnittstelle endgültig fest (Abschnitt „Trennung von Kernel und Subsys
      ist die Postproduktion in der 7.x (unten). Jede Struktur trägt Größe und
      Fassung und hat Reserven, Unbekanntes wird gemeldet statt geraten.
      Vorgesehen (Vorschlag): beliebig viele Spuren, Längen und Zeiten mit 64 Bit,
-     Bildraten als Bruch, Timecode, Ton über 16 Bit und mit mehr als zwei
+     Bildraten als Bruch, Ton über 16 Bit und mit mehr als zwei
      Kanälen, Bildformate über 8 Bit 4:2:0 hinaus. Großzügig ist die
      Schnittstelle, nicht der Speicher: Die 6.x baut und lädt nur, was sie
      braucht, und lehnt den Rest sauber ab.
+  7. **Timecode** schon in der 6.10 (Nutzer, 30.12.2026: „der ist mitunter beim
+     Abspielen schon wichtig“). Einzelheiten als Vorschlag: Beginn aus der Datei
+     lesen, wo sie ihn nennt (bei MPEG-1 im Kopf jeder Bildgruppe, samt Marke für
+     Drop-Frame), sonst ab 00:00:00:00 zählen. Der Player zeigt wahlweise Zeit
+     oder Timecode und springt nach Eingabe. Bei 29,97 Bildern/s auch Drop-Frame
+     (es werden nur Nummern übersprungen, keine Bilder).
 - **Vorschaubilder im Dateimanager** (Nutzer, 30.12.2026: „Vorschau passt noch
   zur 6.10“): ein Bild aus dem Video über die Medien-Bibliothek (Schlüsselbild
   suchen, eines dekodieren, verkleinern). Nur auf Anforderung oder im Leerlauf,
