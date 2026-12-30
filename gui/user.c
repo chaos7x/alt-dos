@@ -1441,6 +1441,7 @@ static int above_foreign(HWND h, WORD z)
 }
 /* user2.c: h samt zuletzt aktivem Dialog nach vorn -> der Dialog, sonst h */
 HWND pop_up(HWND h);
+HWND pop_click(HWND h);
 void pop_note(HWND h);
 int foc_off(struct wnd FAR *w);
 int icon_open(HWND h);
@@ -2314,8 +2315,10 @@ static HWND child_at(HWND h, short x, short y)
         return h;
     for (i = 0; i < ww_top; i++) {
         struct wnd FAR *c = &ww[i];
+        /* gesperrte Kinder uebergeht Windows, den Klick bekommt, was
+           darunter liegt (R_MSG "USER.Durch.LeisteAus.*") */
         if (!c->used || !c->visible || !(c->style & WS_CHILD) || c->parent != h ||
-            !rhit(&c->wr, x, y))
+            (c->style & WS_DISABLED) || !rhit(&c->wr, x, y))
             continue;
         tr = 0;
         if (c->cls == 2)                            /* STATIC                */
@@ -2680,7 +2683,11 @@ LONG WPROC sbctl_proc(HWND h, WORD m, WORD wp, DWORD lp)
             return 0;
         sb_down(w, (w->style & SBS_VERT) != 0,
                 (short)LOWORD(lp) + w->cr.left, (short)HIWORD(lp) + w->cr.top, 1);
-        SetFocus(h);
+        /* Fokus nur mit WS_TABSTOP (R_MSG "USER.Durch.Leiste*"). Word 6
+           legt so eine Leiste in seine Aufklapplisten; mit dem Fokus wurde
+           die Liste aktiv und Word klappte sie zu (30.12.2026) */
+        if (w->style & 0x00010000UL)
+            SetFocus(h);
         return 0;
     case 0x0087:                        /* WM_GETDLGCODE: Pfeile selbst  */
         return 1;                       /* DLGC_WANTARROWS               */
@@ -2829,8 +2836,7 @@ void mouse_event(short x, short y, BYTE btn)
         struct wnd FAR *tw = top_of(w);
         /* modale Sperre: deaktivierte Fenster bekommen nichts */
         if (tw && (tw->style & WS_DISABLED)) {
-            MessageBeep_c();
-            h = pop_up(HW(tw - ww));            /* Dialog davor nach vorn */
+            h = pop_click(HW(tw - ww));         /* Dialog davor nach vorn */
             w = wptr(h);                        /* nie das gesperrte      */
             if (w && !(w->style & WS_DISABLED)) /* selbst (Delphi: der    */
                 activate(h);                    /* Dialog gehoert dem     */
