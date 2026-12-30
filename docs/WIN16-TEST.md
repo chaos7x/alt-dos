@@ -291,7 +291,7 @@ vergleicht die Protokolle.
 Dateien, Sperren und Programmende prüft `gui/demo/r_fil.c` (29.12.2026,
 R_FIL.EXE, einzeln starten, nicht in RUNALL: braucht unter Windows SHARE;
 Soll `R_FIL.LOG` aus Windows 3.11 mit SHARE von MS-DOS 6.22). Frei ist nur
-die Größe der Sperrtabelle (Windows 20, AT-DOS 32). `R_FIL /N` prüft von
+die Größe der Sperrtabelle (Windows 20, AT-DOS 2.048, bis 30.12.2026 32). `R_FIL /N` prüft von
 Hand „Laufwerk nicht bereit“ mit laufendem Zeitgeber. AT-DOS gleich in
 QEMU und 86Box (386DX/40, 4 MB).
 
