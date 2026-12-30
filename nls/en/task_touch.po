@@ -29,3 +29,6 @@ msgstr ""
 
 msgid "touch: Datei fehlt (TOUCH /? zeigt die Bedienung)\r\n"
 msgstr "touch: file missing (TOUCH /? shows the usage)\r\n"
+
+msgid "touch: unbekannter Schalter "
+msgstr "touch: unknown option "

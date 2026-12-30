@@ -127,6 +127,33 @@ static unsigned seg(unsigned bytes)
     return FAPI_FAILED(s) ? 0 : s;
 }
 
+/* Laenge der Zeile ohne Zeilenende */
+static unsigned long rawlen(struct text *t, unsigned i)
+{
+    unsigned long p = TX_START(t, i), e = i + 1 < t->nl ? TX_START(t, i + 1) : t->size;
+    if (e > p && TX_BYTE(t, e - 1) == '\n') {
+        e--;
+        if (e > p && TX_BYTE(t, e - 1) == '\r')
+            e--;
+    }
+    return e - p;
+}
+
+/* Zeilen, die nicht in den Puffer passen: Byte fuer Byte (-i, -b und -w
+   wirken dort nicht); kurze Zeilen sind hier immer gleich */
+static int same_tail(struct text *t, unsigned i, struct text *u, unsigned k)
+{
+    unsigned long n = rawlen(t, i), m = rawlen(u, k), p, q;
+    if (n < TX_LMAX && m < TX_LMAX)
+        return 1;
+    if (n != m)
+        return 0;
+    for (p = TX_START(t, i), q = TX_START(u, k); n; n--, p++, q++)
+        if (TX_BYTE(t, p) != TX_BYTE(u, q))
+            return 0;
+    return 1;
+}
+
 static unsigned classify(struct text *t, unsigned fbit, unsigned i)
 {
     unsigned n = tx_line(t, i, lb1, sizeof(lb1)), h, c;
@@ -138,7 +165,7 @@ static unsigned classify(struct text *t, unsigned fbit, unsigned i)
             continue;
         tx_line(r & 0x8000 ? &tb : &ta, r & 0x7FFF, lb2, sizeof(lb2));
         norm(lb2, slen(lb2));
-        if (streq(lb1, lb2))
+        if (streq(lb1, lb2) && same_tail(t, i, r & 0x8000 ? &tb : &ta, r & 0x7FFF))
             return c - 1;
     }
     c = nclass++;
@@ -219,12 +246,13 @@ static void compareseq(int xoff, int xlim, int yoff, int ylim)
 /* ---- Ausgabe der Unterschiede ----------------------------------------- */
 static void line_out(char tag, struct text *t, unsigned i)
 {
-    tx_line(t, i, lb1, sizeof(lb1));
+    unsigned long n, p;
     if (tag)
         oc(tag);
     if (tag == '<' || tag == '>')
         oc(' ');
-    os(lb1);
+    for (n = rawlen(t, i), p = TX_START(t, i); n; n--, p++)
+        oc((char)TX_BYTE(t, p));
     onl();
     if (i + 1 == t->nl && t->nonl) {
         os("\\ No newline at end of file");

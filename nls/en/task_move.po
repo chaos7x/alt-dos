@@ -34,3 +34,6 @@ msgstr "Target must be a directory.\r\n"
 
 msgid "Datei nicht gefunden - "
 msgstr "File not found - "
+
+msgid "\r\nZiel liegt jetzt in "
+msgstr "\r\nTarget is now in "

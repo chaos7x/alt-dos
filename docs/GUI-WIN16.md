@@ -2724,6 +2724,8 @@ Danach (08.12.2026, „Ok. Los“ des Nutzers):
   Zeichnen von Kombinationsfeldern (WM_DRAWITEM) CB_GETLBTEXT mit der
   Win32-Nummer 148h schickte – unter Win16 ist es WM_USER + 8 = 408h.
   Derselbe Fehler in DlgDirListComboBox/DlgDirSelectComboBox (u16x.c).
+  DlgDirSelectComboBox liefert seit 29.12.2026 `c:` und `name\` statt
+  `[-c-]` und `[name]`, wie DlgDirSelect.
 - Dialoge: ein Kürzel auf einer Beschriftung markiert das folgende
   Eingabefeld ganz (wie Windows; vorher hängte Tippen an „*.mdb“ an).
 - TranslateMDISysAccel: Strg+F4 schließt das aktive MDI-Kind,

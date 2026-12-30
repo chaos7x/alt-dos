@@ -2130,20 +2130,46 @@ static void copy_concat(char *list, char *dst)
 {
     static char part[FAPI_PATHLEN];
     char *p = list, *q;
-    unsigned hd, hs, k, first = 1, n = 0;
+    unsigned hd, hs, k, n = 0;
 
     for (q = list; *q && *q != '+'; q++)
         ;
     k = (unsigned)(q - list);
+    if (dst[0] && is_dir(dst)) {                /* Ziel X: = X:\erste     */
+        for (n = 0; n < k; n++)
+            part[n] = list[n];
+        part[k] = 0;
+        scopy(cbuf, dst, FAPI_PATHLEN);
+        join(dst, cbuf, slen(cbuf), base_name(part));
+    }
+    if (dst[0]) {                               /* A+B A = anhaengen      */
+        for (n = 0; n < k && up(list[n]) == up(dst[n]); n++)
+            ;
+        if (n == k && !dst[n])
+            dst[0] = 0;
+    }
     if (!dst[0]) {                              /* an die erste anhaengen */
         for (n = 0; n < k; n++)
             dst[n] = list[n];
         dst[k] = 0;
         hd = DosAppend(dst);
         p = *q ? q + 1 : q;
-        first = 0;
-    } else
+    } else {
+        for (q = list; *q; ) {                  /* A+B B: B waere weg     */
+            for (k = 0; *q && *q != '+'; q++)
+                if (k < sizeof(part) - 1)
+                    part[k++] = *q;
+            part[k] = 0;
+            if (*q)
+                q++;
+            if (same_path(part, dst)) {
+                puts("Datei kann nicht auf sich selbst kopiert werden.\n");
+                errorlevel = 1;
+                return;
+            }
+        }
         hd = DosCreate(dst);
+    }
     if (FAPI_FAILED(hd)) {
         file_error(hd);
         return;
@@ -2156,8 +2182,8 @@ static void copy_concat(char *list, char *dst)
         p = *q ? q + 1 : q;
         if (!k)
             continue;
-        if (same_path(part, dst) && !first) {
-            puts("Inhalt der Zieldatei ging vor dem Kopieren verloren.\n");
+        if (same_path(part, dst)) {
+            puts("Datei kann nicht auf sich selbst kopiert werden.\n");
             continue;
         }
         hs = DosOpen(part);
@@ -2977,6 +3003,8 @@ static unsigned con_out = STDOUT;
 static int exists(const char *p)
 {
     unsigned h = DosOpen(p), t;
+    if (h == FAPI_ERR_INUSE)
+        return 1;                       /* da, ein anderer schreibt sie */
     if (FAPI_FAILED(h))
         return 0;
     t = DosQHandType(h);
@@ -3632,6 +3660,41 @@ static int if_cmp(const char *a, const char *b, int ic)
 
 /* IF [/I] [NOT] ERRORLEVEL n | EXIST datei | DEFINED name | a==b |
    a EQU|NEQ|LSS|LEQ|GTR|GEQ b  befehl  -> 0 = EXIT (wie NT) */
+/* IF EXIST: Datei, Muster (*.BAK), Verzeichnis (X, X\, X\NUL). Geraete-
+   namen gibt es nur in Verzeichnissen, die es gibt; p wird veraendert */
+static int if_exist(char *p)
+{
+    struct fapi_dirent *e = (struct fapi_dirent *)cbuf;     /* DGROUP ist voll */
+    char *cur = cbuf + sizeof(*e), *b = base_name(p);
+    unsigned n;
+    int r;
+
+    if (p[1] == ':' && FAPI_FAILED(DosQCurDirD(up(p[0]) - 'A', cur)))
+        return 0;                               /* Laufwerk fehlt        */
+    if (has_wild(b)) {
+        scopy(cur, b, FAPI_PATHLEN);
+        n = (unsigned)(b - p);
+        *b = 0;
+        if (n > 1 && p[n - 1] == '\\' && p[n - 2] != ':')
+            p[n - 1] = 0;
+        for (n = 0; !FAPI_FAILED(DosFindEntry(e, n, *p ? p : 0)); n++)
+            if (!(e->attr & 0x1E) && match(e->name, cur))
+                return 1;
+        return 0;
+    }
+    if (*b) {
+        r = exists(p);
+        if (r == 1 || (r && b == p))
+            return 1;
+        if (r)
+            *b = 0;
+    }
+    n = slen(p);
+    if (n > 1 && p[n - 1] == '\\' && p[n - 2] != ':')
+        p[n - 1] = 0;
+    return is_dir(p);
+}
+
 static int cmd_if(char *arg)
 {
     static char w[FAPI_PATHLEN], a[CMDLEN], b[CMDLEN];
@@ -3657,7 +3720,7 @@ static int cmd_if(char *arg)
     } else if (same(p, "EXIST")) {
         p = next_word(p);
         word(p, w, sizeof(w));
-        cond = exists(w) || is_dir(w);
+        cond = if_exist(w);
         p = next_word(p);
     } else if (same(p, "DEFINED")) {
         p = next_word(p);
@@ -5497,18 +5560,46 @@ static void run_bg(char *cmd)
         exec_error(i);
 }
 
+/* FOR %v ... DO Befehl > %v.TXT: steht %v hinter dem ersten Umleitungs-
+   zeichen des Befehls, gehoert der ganze Rest zum Befehl und wird erst je
+   Durchlauf zerlegt (wie NT; sonst entstand eine Datei "%v.TXT") */
+static int for_redir(const char *l)
+{
+    const char *p = skip((char *)l), *b;
+    char v;
+    int q = 0;
+    if (!same(p, "FOR"))
+        return 0;
+    while (*p && *p != '%')
+        p++;
+    if (!*p || !(v = p[1]))
+        return 0;
+    for (b = p + 2; *b && !(b[0] == ')' && same(skip((char *)b + 1), "DO")); b++)
+        ;
+    for (; *b; b++) {
+        if (*b == '"')
+            q ^= 1;
+        if (!q && (*b == '|' || *b == '<' || *b == '>'))
+            break;
+    }
+    for (; *b; b++)
+        if (*b == '%' && b[1] == v)
+            return 1;
+    return 0;
+}
+
 /* eine Eingabezeile mit Umleitungen und Pipes ausfuehren; 0 = EXIT */
 static int execute_line(char *l)
 {
     static unsigned hh[2];
     unsigned save_in, save_out, h, prev = 0, old_con;
-    int n, i, rc = 1, simple = 1;
+    int n, i, rc = 1, simple = 1, w;
     char *p;
 
     for (p = l; *p; p++)
         if (*p == '|' || *p == '<' || *p == '>')
             simple = 0;
-    if (simple)
+    if (simple || for_redir(l))
         return execute(l);
     n = parse_line(l);
     if (n < 0) {
@@ -5539,7 +5630,12 @@ static int execute_line(char *l)
             DosClose(h);
         }
         if (i < n - 1) {
-            if (DosPipe(hh)) {
+            /* alle Pipes belegt: der vordere Teil frueherer Zeilen laeuft
+               im Hintergrund noch aus ("A | gibtsnicht" kehrt sofort
+               zurueck) - bis 5 s warten statt den Befehl auszulassen */
+            for (w = 0; (h = DosPipe(hh)) != 0 && w < 100; w++)
+                DosSleep(50);
+            if (h) {
                 puts("Keine Pipe mehr frei.\n");
                 break;
             }

@@ -130,7 +130,8 @@ static unsigned mm_first(unsigned sl)
 static unsigned mm_new(unsigned sl, struct msrc *s, unsigned len, unsigned prio)
 {
     unsigned i, j, o, k, n, moved;
-    if (!m_seg() || len > ml[sl].msgmax || len > ml[sl].size - ml[sl].bytes)
+    if (!m_seg() || len > ml[sl].msgmax || ml[sl].bytes > ml[sl].size ||
+        len > ml[sl].size - ml[sl].bytes)
         return 0;
     for (i = 0; i < NMMSG && mm[i].sl; i++)
         ;

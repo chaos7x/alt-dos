@@ -143,6 +143,12 @@ void main(void)
         }
         if (w[0] == '-' && w[1] == 'c' && !w[2]) { nocreate = 1; continue; }
         if (w[0] == '-' && (w[1] == 'd' || w[1] == 'r') && !w[2]) { want = w[1]; continue; }
+        if (w[0] == '-' && w[1]) {
+            puts("touch: unbekannter Schalter ");
+            puts(w);
+            puts("\r\n");
+            DosExit(1);
+        }
         any = 1;
         if (has_wild(w)) {                      /* alle passenden         */
             char *b;

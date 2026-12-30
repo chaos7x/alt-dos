@@ -319,11 +319,13 @@ BOOL API DlgDirSelectComboBox(HWND d, LPSTR out, short idc)
         return 0;
     SendMessage(c, 0x0408, i, (DWORD)out);              /* CB_GETLBTEXT    */
     if (out[0] == '[') {                                /* Verzeichnis     */
-        short k = 0, j;
-        for (j = 1; out[j] && out[j] != ']'; j++)
-            out[k++] = out[j] == '-' && k == 0 ? out[++j] : out[j];
-        if (k == 1)
-            out[k++] = ':';
+        short k;
+        if (out[1] == '-') {                            /* [-c-] -> c:     */
+            out[0] = out[2]; out[1] = ':'; out[2] = 0;
+            return 1;
+        }
+        for (k = 0; out[k + 1] && out[k + 1] != ']'; k++)
+            out[k] = out[k + 1];                        /* [abc] -> abc\   */
         out[k++] = '\\';
         out[k] = 0;
         return 1;
