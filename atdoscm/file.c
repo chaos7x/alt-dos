@@ -1005,7 +1005,7 @@ static u8 *dpb_of(unsigned d)
             u32 tot = *(u16 *)(bsec + 19) ? *(u16 *)(bsec + 19) : *(u32 *)(bsec + 32);
             u8 nf = bsec[16];
             dir = res + nf * spf;
-            first = dir + ((root * 32 + 511) >> 9);
+            first = dir + ((root + 15) >> 4);
             tot = tot > first ? tot - first : 0;
             for (s = bsec[13]; s > 1; s >>= 1)
                 tot >>= 1;
@@ -1446,6 +1446,12 @@ void file_fn(struct frame __far *f)
     case 0x39: case 0x3A: case 0x3B:
         if (!path_arg(f, f->ds, f->dx, p1))
             return;
+        for (n = 0; p1[n]; n++)
+            ;
+        if (AH(f) == 0x3B && n > 66) {  /* passt nicht in die CDS: nicht */
+            set_err(f, E_NOPATH);       /* abschneiden                   */
+            return;
+        }
         if (RDR_PATH(p1)) {               /* Redirector: 1103h/1101h/1105h */
             struct rregs r;
             d = rdr_d;
@@ -1888,9 +1894,12 @@ void file_fn(struct frame __far *f)
         }
         for (k = 0; k < n; k++)
             B(seg, k) = k < old ? o[k] : 0xFF;
+        k = W(p, 0x34) ? 0 : W(p, 0x36);
         W(p, 0x32) = n;
         W(p, 0x34) = 0;
         W(p, 0x36) = seg;
+        if (k)                          /* vergroessert: alte Tabelle frei */
+            mem_free(k);
         return;
     }
     case 0x29:

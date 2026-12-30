@@ -494,7 +494,8 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   RETF nach Stummel:0540 -> `dp_exret`), 0303h/0304h Callbacks (16, bei
   1728, Einsprung F000:0700+4k „ARPL E5h“ -> `dp_cbcall`: Register in die
   Struktur, DS:(E)SI = RM-Stapel über `dp_cbss`, IRET-Rahmen nach
-  Stummel:0548 -> `dp_cbret` lädt den Real Mode aus ES:(E)DI), 0702h/
+  Stummel:0548 -> `dp_cbret` lädt den Real Mode aus ES:(E)DI; verschachtelt
+  unter dem Stapel des wartenden), 0300h–0302h mit CX Worten vom PM-Stapel, 0702h/
   0703h ohne Wirkung, Präfixe (66h …) vor IN/OUT/CLI/STI im PM.
   Sicherheit: das Seitenverzeichnis der Box bekommt die Einträge ab 512
   (Kernel-Alias) ohne U-Bit – DOS/4G legt flache 4-GB-Selektoren an,
@@ -933,7 +934,8 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   nach einer Falle im PM die nächsten Befehle ansehen (MOV EDX,imm32,
   XOR/SUB EAX/EDX mit sich selbst ausführen; folgt CLI/STI, HLT oder
   IN/OUT auf einen gefangenen Port – `io_trap` –, gleich mit erledigen;
-  nur 32-Bit-Code, nicht über das Seitenende lesen); lrd/lwr ein Zugriff
+  nur 32-Bit-Code – D-Bit des Segments, `cs_big`, nicht `dp_32` –, nicht
+  über das Seitenende lesen); lrd/lwr ein Zugriff
   passender Breite (vorher je Byte mit 32-Bit-Schiebeschleife und ES
   neu); `sbc_*` vier Einträge (CS und SS verdrängten sich). Der Rest ist
   der Weg der Falle selbst (CPU, exc_common, Fensterumlegen) – weiter

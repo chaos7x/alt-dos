@@ -100,8 +100,11 @@ static unsigned lcanon(const char __far *in, char *out, int wild)
                 return E_NOPATH;
             out[o++] = c;
         }
-        while (o > b && (out[o - 1] == ' ' || out[o - 1] == '.'))
+        while (o > b && (out[o - 1] == ' ' || out[o - 1] == '.')) {
+            if (wild && o - b > 1 && out[o - 1] == '.' && out[o - 2] == '*')
+                break;                  /* "*." = ohne Endung (DEM_LFIND) */
             o--;
+        }
         if (o == b)
             o--;
         out[o] = 0;
