@@ -793,9 +793,16 @@ int fx_start(LPCSTR path, LPCSTR args)
     if (k < 0)
         return EXEC_ERR_NOTFOUND;               /* keine Datei          */
     n = fstrlen(path);
-    if (n >= FAPI_PATHLEN)
+    if (n >= FAPI_PATHLEN - 2)
         return EXEC_ERR_NOTFOUND;
-    fmemcpy(fx_cmd, path, n);
+    for (a = 0; path[a] && path[a] != ' '; a++)
+        ;
+    a = path[a] == ' ';                         /* Leerzeichen: "..."   */
+    fx_cmd[0] = '"';
+    fmemcpy(fx_cmd + a, path, n);
+    n += a;
+    if (a)
+        fx_cmd[n++] = '"';
     a = fstrlen(args);
     if (a > FAPI_ARGLEN - 2)
         a = FAPI_ARGLEN - 2;
