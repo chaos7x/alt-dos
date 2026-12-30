@@ -200,7 +200,9 @@ static uint8_t m2_part(struct m2d *d, const uint8_t HWPTR u, uint16_t n)
 static uint8_t m2_list(struct m2d *d, const uint8_t HWPTR u, uint16_t n)
 {
     uint8_t r = m2_part(d, u, n);
-    d->k.mix = 0;
+    if (r == M2_CMD && m2_done(d) == M2_IO)     /* falsche Angabe mitten in  */
+        r = M2_IO;                      /* der Liste: was davor steht,    */
+    d->k.mix = 0;                       /* laeuft noch - DDI_SYNC wartet  */
     return r;
 }
 
