@@ -463,18 +463,23 @@ static void snap(struct ed FAR *e)
 
 #define NVIS 80                         /* hoechstens sichtbare Zeilen   */
 static WORD __far ed_ols[NVIS];
+static BYTE ed_quiet, ed_full;          /* Einfuegen in Stuecken: Meldungen
+                                           erst am Ende; Grenze erreicht  */
 /* a..b durch s[0..n) ersetzen; -> 0 ok */
 static int repl(struct ed FAR *e, WORD a, WORD b, const char FAR *s, WORD n, int typing)
 {
-    WORD need, nh, lim = e->lim ? e->lim : 0xFE00u, ln, onl = 0, k;
+    WORD need, nh, lim = e->lim && e->lim < 0xFE00u ? e->lim : 0xFE00u, ln, onl = 0, k;
     char FAR *t;
     if (a > b) { WORD x = a; a = b; b = x; }
     if (b > e->len) b = e->len;
-    if ((long)e->len - (b - a) + n > (long)lim) {
+    /* Loeschen geht auch, wenn mehr Text drinsteht als EM_LIMITTEXT erlaubt */
+    if (n && (long)e->len - (b - a) + n > (long)lim) {
+        ed_full = 1;
         notify(e, EN_MAXTEXT);
-        n = lim - (e->len - (b - a));
-        if ((short)n <= 0)
+        ln = e->len - (b - a);
+        if (ln >= lim)
             return 1;
+        n = lim - ln;
     }
     if (!typing || !e->utyp)
         snap(e);
@@ -528,6 +533,8 @@ static int repl(struct ed FAR *e, WORD a, WORD b, const char FAR *s, WORD n, int
                 e->pfl &= ~PF_DIRTY;
         }
     }
+    if (ed_quiet)
+        return 0;
     notify(e, EN_UPDATE);
     show_caret(e);
     notify(e, EN_CHANGE);
@@ -537,6 +544,8 @@ static int repl(struct ed FAR *e, WORD a, WORD b, const char FAR *s, WORD n, int
 static void set_text(struct ed FAR *e, LPCSTR s)
 {
     WORD n = s ? fstrlen(s) : 0, nh;
+    if (n > 0xFE00u)
+        n = 0xFE00u;
     nh = lh_realloc(e->ds, e->ht, n + 64);
     if (nh)
         e->ht = nh;
@@ -572,6 +581,15 @@ static void copy_sel(struct ed FAR *e)
     fapi_call(NKD_CLIPPUT, s, 0, b - a);
     seg_del(s);
 }
+/* ohne Markierung und im Kennwortfeld geschieht nichts, auch keine
+   Meldung (Windows 3.1, R_US2 "Edit") */
+static void cut_sel(struct ed FAR *e)
+{
+    if (e->sa == e->sc || e->pwc)
+        return;
+    copy_sel(e);
+    repl(e, e->sa, e->sc, "", 0, 0);
+}
 static void paste(struct ed FAR *e)
 {
     char FAR *p = clip_text();
@@ -585,18 +603,35 @@ static void paste(struct ed FAR *e)
     if (e->ml) {                                /* LF allein -> CR LF        */
         static char tmp[512];
         WORD k = 0;
-        repl(e, e->sa, e->sc, "", 0, 0);
+        BYTE ch = e->sa != e->sc;
+        ed_quiet = 1;
+        ed_full = 0;
+        if (ch)
+            repl(e, e->sa, e->sc, "", 0, 0);
+        else
+            snap(e);
         for (i = 0; i < n; i++) {
             if (p[i] == '\n' && (i == 0 || p[i - 1] != '\r'))
                 tmp[k++] = '\r';
             tmp[k++] = p[i];
             if (k >= sizeof(tmp) - 2 || i + 1 == n) {
                 e->utyp = 1;
-                repl(e, e->sc, e->sc, tmp, k, 1);
+                if (!repl(e, e->sc, e->sc, tmp, k, 1))
+                    ch = 1;
+                else
+                    break;
+                if (ed_full)
+                    break;
                 k = 0;
             }
         }
         e->utyp = 0;
+        ed_quiet = 0;
+        if (ch) {
+            notify(e, EN_UPDATE);
+            show_caret(e);
+            notify(e, EN_CHANGE);
+        }
         return;
     }
     repl(e, e->sa, e->sc, p, n, 0);
@@ -623,6 +658,7 @@ static void undo(struct ed FAR *e)
     e->sa = e->sc = c > l ? l : c;
     e->mod = 1;
     recalc(e);
+    notify(e, EN_UPDATE);
     show_caret(e);
     notify(e, EN_CHANGE);
 }
@@ -835,7 +871,7 @@ static void key(struct ed FAR *e, WORD vk)
         return;
     case 0x2E:                                  /* Entf                  */
         if (e->ro) return;
-        if (sh) { copy_sel(e); repl(e, e->sa, e->sc, "", 0, 0); return; }
+        if (sh) { cut_sel(e); return; }
         if (e->sa != e->sc) { repl(e, e->sa, e->sc, "", 0, 0); return; }
         if (p < e->len)
             repl(e, p, p + ((t[p] == '\r' && t[p + 1] == '\n') ? 2 : 1), "", 0, 0);
@@ -853,7 +889,7 @@ static void chr(struct ed FAR *e, BYTE c)
     WORD p = e->sc;
     if (c == 3) { copy_sel(e); return; }        /* Strg+C               */
     if (e->ro) { MessageBeep_c(); return; }
-    if (c == 0x18) { copy_sel(e); repl(e, e->sa, e->sc, "", 0, 0); return; }
+    if (c == 0x18) { cut_sel(e); return; }
     if (c == 0x16) { paste(e); return; }
     if (c == 0x1A) { undo(e); return; }
     if (c == 8) {
@@ -862,7 +898,7 @@ static void chr(struct ed FAR *e, BYTE c)
         repl(e, p - ((p >= 2 && t[p - 2] == '\r' && t[p - 1] == '\n') ? 2 : 1), p, "", 0, 0);
         return;
     }
-    if (c == '\r') {
+    if (c == '\r' || c == '\n') {              /* Strg+Enter: ebenso     */
         if (e->ml) repl(e, e->sa, e->sc, "\r\n", 2, 0);
         return;
     }
@@ -926,6 +962,8 @@ LONG WPROC edit_proc(HWND h, WORD m, WORD wp, DWORD lp)
             e->own = seg_new(1024);
             e->ds = e->own;
             if (!e->own || !lh_init(e->own, 16, 1022)) {
+                if (e->own) seg_del(e->own);
+                if (e->lseg) seg_del(e->lseg);
                 e->h = 0;
                 return -1;
             }
@@ -937,6 +975,8 @@ LONG WPROC edit_proc(HWND h, WORD m, WORD wp, DWORD lp)
                 glogn(" i ", hinst);
                 lh_dump(e->ds);
             }
+            if (e->own) seg_del(e->own);
+            if (e->lseg) seg_del(e->lseg);
             e->h = 0;
             return -1;
         }
@@ -1078,6 +1118,7 @@ LONG WPROC edit_proc(HWND h, WORD m, WORD wp, DWORD lp)
             WORD a = p, b = p;
             while (a && is_wc(t[a - 1])) a--;
             while (b < e->len && is_wc(t[b])) b++;
+            while (b < e->len && t[b] == ' ') b++;      /* 3.1: Leerzeichen mit */
             e->sa = a;
             e->sc = b;
             show_caret(e);
@@ -1115,9 +1156,12 @@ LONG WPROC edit_proc(HWND h, WORD m, WORD wp, DWORD lp)
         }
         if (nt > (long)e->nl - 1) nt = e->nl - 1;
         if (nt < 0) nt = 0;
+        r = (WORD)nt != e->top;
         e->top = (WORD)nt;
         sbars(e);
         update(e, e->left, 0);          /* Marke wandert mit dem Text     */
+        if (r)
+            notify(e, EN_VSCROLL);
         return 0;
     }
     case WM_HSCROLL: {
@@ -1138,15 +1182,17 @@ LONG WPROC edit_proc(HWND h, WORD m, WORD wp, DWORD lp)
             e->left = e->wrap ? 0 : (WORD)nl;
             sbars(e);
             update(e, ol, 0);
+            if (ol != e->left)
+                notify(e, EN_HSCROLL);
         }
         return 0;
     }
     case 0x007B:                                /* WM_CONTEXTMENU         */
         return edit_menu(h, lp, e->ro) ? 0 : DefWindowProc(h, m, wp, lp);
-    case WM_CUT: copy_sel(e); if (!e->ro) repl(e, e->sa, e->sc, "", 0, 0); return 0;
+    case WM_CUT: if (e->ro) copy_sel(e); else cut_sel(e); return 0;
     case WM_COPY: copy_sel(e); return 0;
     case WM_PASTE: if (!e->ro) paste(e); return 0;
-    case WM_CLEAR: if (!e->ro) repl(e, e->sa, e->sc, "", 0, 0); return 0;
+    case WM_CLEAR: if (!e->ro && e->sa != e->sc) repl(e, e->sa, e->sc, "", 0, 0); return 0;
     case WM_UNDO: case 0x0417: undo(e); return 1;
     case 0x0400:                                /* EM_GETSEL             */
         return MAKELONG(e->sa < e->sc ? e->sa : e->sc, e->sa < e->sc ? e->sc : e->sa);
@@ -1228,10 +1274,13 @@ LONG WPROC edit_proc(HWND h, WORD m, WORD wp, DWORD lp)
         return e->top;
     case 0x0411: {                              /* EM_LINELENGTH         */
         WORD k;
-        if (wp == 0xFFFF) {
-            WORD a = e->sa < e->sc ? e->sa : e->sc;
-            k = line_of(e, a);
-            return line_end(e, k) - LS(e)[k] - (e->sa > e->sc ? e->sa - e->sc : e->sc - e->sa);
+        if (!e->ml)
+            return e->len;
+        if (wp == 0xFFFF) {             /* nicht markierte Zeichen vor und */
+            WORD a = e->sa < e->sc ? e->sa : e->sc;     /* hinter der      */
+            WORD b = e->sa < e->sc ? e->sc : e->sa;     /* Markierung      */
+            k = line_of(e, b);
+            return a - LS(e)[line_of(e, a)] + (line_end(e, k) > b ? line_end(e, k) - b : 0);
         }
         k = line_of(e, wp);
         return line_end(e, k) - LS(e)[k];
@@ -1242,7 +1291,7 @@ LONG WPROC edit_proc(HWND h, WORD m, WORD wp, DWORD lp)
         e->utyp = 0;
         return 0;
     case 0x0414: {                              /* EM_GETLINE            */
-        WORD k = wp, n, max = *(WORD FAR *)lp;
+        WORD k = e->ml ? wp : 0, n, max = *(WORD FAR *)lp;
         if (k >= e->nl) return 0;
         n = line_end(e, k) - LS(e)[k];
         if (n > max) n = max;
@@ -1255,7 +1304,7 @@ LONG WPROC edit_proc(HWND h, WORD m, WORD wp, DWORD lp)
     case 0x0416: return e->ucan;                /* EM_CANUNDO            */
     case 0x0418: return 0;                      /* EM_FMTLINES           */
     case 0x0419:                                /* EM_LINEFROMCHAR       */
-        return line_of(e, wp == 0xFFFF ? e->sc : wp);
+        return line_of(e, wp != 0xFFFF ? wp : e->sa < e->sc ? e->sa : e->sc);
     case 0x041B: return 1;                      /* EM_SETTABSTOPS        */
     case 0x041C: e->pwc = (BYTE)wp; redraw(e); return 0;
     case 0x0422: return e->pwc;                 /* EM_GETPASSWORDCHAR    */
