@@ -808,9 +808,9 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   `stk_in` in `v86.c` holt die Stapelseite deshalb vor jedem Rücksprung in
   die Box (Falle und Takt). Watcom wirft Lesezugriffe ohne Ziel trotz
   `volatile` weg, daher `#pragma aux touch2`.
-  30.12.2026 (6.9 und 6.8.2): (8) Stillstand mit vier Boxen und 2 MB,
+  30.12.2026: (8) Stillstand mit vier Boxen und 2 MB,
   weil ein Task ohne Kontext `klock` nicht abgab (`docs/BIGLOCK.md`,
-  „Auslagerungsdatei“). (9) `swap_outr` prüfte jeden Eintrag einzeln über
+  „Auslagerungsdatei“, auch in 6.8.2). (9) Nur 6.9: `swap_outr` prüfte jeden Eintrag einzeln über
   `pte_at`; fand es nicht gleich acht Seiten, suchte der Prozessor fast nur
   noch. `next_p` springt jetzt in der eingeblendeten Tabelle zur nächsten
   Seite im RAM: vier Boxen, die mit 2 MB ihren ganzen Speicher benutzen,

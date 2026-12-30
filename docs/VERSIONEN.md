@@ -569,8 +569,9 @@ Dazu auf Wort des Nutzers (29.12.2026) die beiden ext-Korrekturen fa8868a6 und
 Ebenso die zweite Durchsicht oben (439a1625, 192691c0, Pipes), in QEMU
 geprüft. Gefundene Fehler kommen seitdem ohne Rückfrage in 6.8.2 und 5.8.1
 (Entscheidung des Nutzers, 29.12.2026); die Freigabe bleibt auf sein Wort.
-Am 30.12.2026 der Stillstand mit vier DOS-Boxen und 2 MB und die lange Suche
-beim Auslagern (`docs/BIGLOCK.md`, `docs/SPEICHER.md`; 5.8 nicht betroffen).
+Am 30.12.2026 der Stillstand mit vier DOS-Boxen und 2 MB (`docs/BIGLOCK.md`,
+5.8 nicht betroffen), auf `6.8` in QEMU und 86Box geprüft; die kürzere Suche
+beim Auslagern bleibt in 6.9 (KTEXT2 ist auf `6.8` voll).
 Ebenso (Entscheidung des Nutzers, 30.12.2026) der `VW_GFX`-Teil von
 c57b0491 (Prüfung `tests/box/gfxt.c`), in QEMU geprüft.
 
