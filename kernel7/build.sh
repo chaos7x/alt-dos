@@ -236,7 +236,7 @@ fapi smbcli "$ALT -DCRYPTO_HOST -DCRYPT_C32" fapi/crypt32.c \
 fapi nc "$ALT" ../apps/task_nc.c ../apps/util.c
 # DOS-Box (docs/BOX-7X.md); -fno-delete-null-pointer-checks: ihr Speicher beginnt bei 0
 fapi dosbox "-Wl,-u,lib_com_open -include fapi32.h -fno-delete-null-pointer-checks -fno-strict-aliasing -Wno-maybe-uninitialized" box/main.c box/bios.c box/dev.c \
-    box/files.c box/mem.c box/vdd.c box/vems.c box/vmouse.c box/vcom.c box/ini.c box/dem.c
+    box/files.c box/mem.c box/vdd.c box/vems.c box/vmouse.c box/vcom.c box/vsb.c box/snd.c box/ini.c box/dem.c box/vga.c box/insn.c box/bios10.c box/font8.c efi/font.c
 fapi netbios "$ALT" ../apps/task_netbios.c ../apps/util.c
 fapi lpr "$ALT" ../apps/task_lpr.c ../apps/util.c
 fapi net "$ALT" fapi/nbapi.c $(printf '../apps/%s.c ' task_net util arcutil tz)

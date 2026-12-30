@@ -12,13 +12,14 @@
 #include "kern.h"
 #include "hal.h"
 #include "fb.h"
+#include "proc.h"
 
 #define COLS 80
 #define ROWS 25
 
 struct fbmode fb_boot;
 static struct fbmode m;
-static uint8_t *screen, *base;          /* base: linke obere Ecke des Texts */
+static uint8_t *image, *base;          /* base: linke obere Ecke des Texts */
 static uint32_t colour[16];
 static uint16_t *shown;
 static const uint8_t *font;
@@ -52,7 +53,7 @@ static void clear(void)
 {
     unsigned x, y;
     for (y = 0; y < m.height; y++) {
-        volatile uint32_t *p = (volatile uint32_t *)(screen + y * m.pitch);
+        volatile uint32_t *p = (volatile uint32_t *)(image + y * m.pitch);
         for (x = m.width * (m.bits / 8) / 4; x; x--)
             *p++ = 0;
     }
@@ -107,12 +108,12 @@ static int setup(const struct fbmode *n, const uint8_t *f, unsigned st,
         z = y;
     if (!z || n->pitch < n->width * (n->bits / 8))
         return 0;
-    screen = hal_map_screen(n->phys, n->pitch * n->height);
-    if (!screen)
+    image = hal_map_screen(n->phys, n->pitch * n->height);
+    if (!image)
         return 0;
     memcpy(&m, n, sizeof m);
     zoom = z;
-    base = screen + (m.height - ROWS * h * z) / 2 * m.pitch +
+    base = image + (m.height - ROWS * h * z) / 2 * m.pitch +
            (m.width - COLS * 8 * z) / 2 * (m.bits / 8);
     for (i = 0; i < 16; i++) {
         uint32_t r = (rgb[i] >> 4) * 85U, g = (rgb[i] >> 2 & 3) * 85U,
@@ -179,4 +180,74 @@ void fb_close(void)
     hal_unmap_screen();
     if (s)
         page_free(hal_v2p(s));
+}
+
+/* --- Punkte eines Programms (NKCI_PIXELS) -------------------------------- */
+
+/* col: 256 Farben der Karte, line: 800 Byte */
+int32_t fb_image(const struct nk_picture *im, uint32_t *col, uint8_t *line)
+{
+    static uint16_t lw, lh;
+    unsigned z = m.width / im->width, dw, dh, x, y, i, n, d, end;
+    uint8_t *at;
+    int32_t e;
+
+    if (!base)
+        return NK_E_NOTFOUND;
+    while (z > 1 && im->width * z / 4 * 3 > m.height)
+        z--;
+    z = z ? z : 1;
+    dw = im->width * z;
+    dh = dw / 4 * 3;
+    if (dh > m.height)
+        dh = m.height;
+    n = dw > m.width ? m.width : im->width;
+    if (wipe || lw != im->width || lh != im->height) {
+        wipe = 0;
+        lw = (uint16_t)im->width;
+        lh = (uint16_t)im->height;
+        clear();
+        if (shown)
+            memset(shown, 0, PAGE_SIZE);
+    }
+    if (im->colour) {
+        e = copy_in(col, (uint32_t)im->colour, 1024);
+        if (e)
+            return e;
+        for (i = 0; i < 256; i++) {
+            uint32_t r = col[i] >> 16 & 255, g = col[i] >> 8 & 255, b = col[i] & 255;
+            col[i] = m.bits == 32 ? r << m.red | g << m.green | b << m.blue
+                                  : ((r >> 3) << 11 | (g >> 2) << 5 | b >> 3) * 0x10001UL;
+        }
+    }
+    at = image + (m.height - dh) / 2 * m.pitch +
+         (dw < m.width ? (m.width - dw) / 2 & ~1U : 0) * (m.bits / 8);
+    for (i = 0; i < im->lines; i++) {
+        y = im->first + i;
+        e = copy_in(line, (uint32_t)im->bits + i * im->pitch, n);
+        if (e)
+            return e;
+        d = (y * dh + im->height - 1) / im->height;
+        end = ((y + 1) * dh + im->height - 1) / im->height;
+        for (; d < end; d++) {
+            volatile uint32_t *p = (volatile uint32_t *)(at + d * m.pitch);
+            volatile uint16_t *q = (volatile uint16_t *)p;
+            unsigned k;
+            if (m.bits == 32)
+                for (x = 0; x < n; x++)
+                    for (k = z; k; k--)
+                        *p++ = col[line[x]];
+            else if (z == 2)
+                for (x = 0; x < n; x++)
+                    *p++ = col[line[x]];
+            else if (z == 1)
+                for (x = 0; x + 1 < n; x += 2)
+                    *p++ = (col[line[x]] & 0xFFFF) | col[line[x + 1]] << 16;
+            else
+                for (x = 0; x < n; x++)
+                    for (k = z; k; k--)
+                        *q++ = (uint16_t)col[line[x]];
+        }
+    }
+    return 0;
 }

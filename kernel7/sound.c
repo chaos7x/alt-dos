@@ -33,6 +33,7 @@ struct stream {
     uint8_t ch;
     uint32_t rate;                      /* 0 = noch kein Format */
     uint32_t size;                      /* Puffer, Zweierpotenz */
+    uint32_t need;                      /* so viel, dann spielt er */
     volatile uint32_t in, out;          /* Byte insgesamt */
     uint32_t lost;                      /* Aufnahme, MIDI-Eingang: Byte */
     uint8_t bad;                        /* die Karte liefert nichts */
@@ -48,7 +49,7 @@ static struct mutex lock = MUTEX_INIT(lock);    /* alles hier unten */
 static struct list streams;
 static struct waitobj tick;
 static struct thread *worker;
-static uint8_t playing, fm_open, midi_open, vol[6];
+static uint8_t playing, fm_open, midi_open, spk_open, vol[6];
 static uint32_t hz, seg, seg_ms;
 static uint32_t played, filled;         /* Abschnitte insgesamt */
 static uint32_t gaps, gain;             /* 256 = unveraendert */
@@ -293,8 +294,8 @@ static void begin(uint32_t rate)
     unsigned i, n = ahead();
     halt();
     hz = rate;
-    /* 20 bis 40 ms, hoechstens 4 KB */
-    v = (hz / 50) << fshift();
+    /* 20 bis 40 ms, hoechstens 4 KB; kurzer Vorlauf: die Haelfte */
+    v = (hz / (n == 3 ? 100 : 50)) << fshift();
     for (seg = 256; seg < v && seg < SND_AREA_SIZE / SND_SEGS; seg <<= 1)
         ;
     seg_ms = (seg >> fshift()) * 1000 / hz + 1;
@@ -543,7 +544,7 @@ static void work(void)
     }
     for (l = streams.next; l != &streams; l = l->next) {
         s = list_entry(l, struct stream, node);
-        if (!s->run && s->rate && !s->held && left(s) >> s->shift && (s->go || left(s) >= s->size / 2)) {
+        if (!s->run && s->rate && !s->held && left(s) >> s->shift && (s->go || left(s) >= s->need)) {
             s->run = 1;
             s->frac = 0x20000;          /* zuerst beide Stuetzen holen */
         }
@@ -598,12 +599,13 @@ static void drop_pages(struct stream *s)
 
 struct kobj *snd_open(uint32_t art, int32_t *err)
 {
-    static const uint8_t need[] = { 0, NKSC_OPL2 | NKSC_OPL3, NKSC_MIDI, NKSC_REC, NKSC_MIDIIN };
+    static const uint8_t need[] = { 0, NKSC_OPL2 | NKSC_OPL3, NKSC_MIDI, NKSC_REC, NKSC_MIDIIN, 0 };
     struct stream *s;
-    uint8_t *one = art == NKSO_FM ? &fm_open : art == NKSO_MIDI ? &midi_open : 0;
+    uint8_t *one = art == NKSO_FM ? &fm_open : art == NKSO_MIDI ? &midi_open :
+                   art == NKSO_SPEAKER ? &spk_open : 0;
 
     *err = art < sizeof need ? NK_E_NOTFOUND : NK_E_ARG;
-    if (art >= sizeof need || (art && !(card->caps & need[art])))
+    if (art >= sizeof need || (need[art] && !(card->caps & need[art])))
         return 0;
     *err = NK_E_NOMEM;
     s = kmalloc(sizeof *s);
@@ -682,6 +684,12 @@ static void midi_off(void)
 void snd_close(struct kobj *k)
 {
     struct stream *s = (struct stream *)k;
+    if (s->art == NKSO_SPEAKER) {
+        hal_beep(0);
+        spk_open = 0;
+        kfree(s);
+        return;
+    }
     if (s->art >= NKSO_REC) {
         uint32_t f;
         mutex_lock(&lock);
@@ -718,6 +726,8 @@ void snd_close(struct kobj *k)
 
 static int32_t other_write(struct stream *s, uint32_t buf, uint32_t len, int nowait)
 {
+    if (s->art == NKSO_SPEAKER)
+        return NK_E_HANDLE;
     union { struct nk_fmreg r[32]; uint8_t b[128]; } u;
     uint32_t done, n, i, t;
     for (done = 0; done < len && !current->proc->dying; done += n) {
@@ -752,7 +762,7 @@ int32_t snd_read(struct kobj *k, uint32_t buf, uint32_t len, int nowait)
     uint32_t done = 0, n, o;
     int32_t r = 0;
 
-    if (s->art < NKSO_REC)
+    if (s->art < NKSO_REC || s->art == NKSO_SPEAKER)
         return NK_E_HANDLE;
     mutex_lock(&s->lock);
     if (!s->size)
@@ -815,7 +825,7 @@ int32_t snd_write(struct kobj *k, uint32_t buf, uint32_t len, int nowait)
         __asm__ volatile("" : : : "memory");
         s->in += n;
         done += n;
-        if (!s->run && left(s) >= s->size / 2)
+        if (!s->run && left(s) >= s->need)
             event_set(&tick);
     }
     room(s);
@@ -865,6 +875,9 @@ static int32_t setup(struct stream *s, const struct nk_sndfmt *f)
             s->b16 = f->bits == 16;
             s->shift = (uint8_t)(s->b16 + (s->ch == 2));
             s->brief = ms < 100;
+            /* kurz: was begin() vorausrechnet (hoechstens 60 ms), dazu etwas Luft */
+            n = (f->rate * 65 / 1000) << s->shift;
+            s->need = s->brief && n < s->size * 3 / 4 ? n : s->size / 2;
             if (s->art)
                 rec_on(s);
         }
@@ -976,6 +989,11 @@ int32_t snd_ctl(struct kobj *k, const uint32_t *a)
         return s->art && s->art != NKSO_REC ? NK_E_ARG : format(s, a[2]);
     case NKS_DRAIN:
         return drain(s);
+    case NKS_TONE:
+        if (s->art != NKSO_SPEAKER || (a[2] && (a[2] < 20 || a[2] > 20000)))
+            return NK_E_ARG;
+        hal_beep(a[2]);
+        return 0;
     }
     memset(&i, 0, sizeof i);
     mutex_lock(&lock);
@@ -1063,7 +1081,7 @@ void snd_feed(struct kobj *k, const uint32_t *page, uint32_t len, volatile uint8
         __asm__ volatile("" : : : "memory");
         s->in += n;
         done += n;
-        if (!s->run && left(s) >= s->size / 2)
+        if (!s->run && left(s) >= s->need)
             event_set(&tick);
     }
 }

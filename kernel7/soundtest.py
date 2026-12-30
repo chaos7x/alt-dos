@@ -5,7 +5,7 @@
 
 Spielt bekannte Toene mit PLAY, nimmt auf, was die Karte ausgibt, und prueft die
 Aufnahme: richtige Frequenzen auf jeder Seite, nichts anderes dabei, keine Luecke."""
-import math, os, shutil, struct, subprocess, sys, tempfile, time, wave
+import math, os, re, shutil, struct, subprocess, sys, tempfile, time, wave
 import numpy as np
 from qemutty import Maschine
 
@@ -50,6 +50,9 @@ shutil.copy(build + '/atdos7-hd.img', hd)
 subprocess.run(['mcopy', '-i', hd + '@@32256', *(f'{T}/{f}.WAV' for f in
                 ('A', 'B', 'C', 'LANG', 'KURZ')), T + '/ODE.MID', T + '/ODE.IMF', '::'],
                check=True, env=dict(os.environ, MTOOLS_SKIP_CHECK='1'))
+subprocess.run(['nasm', '-f', 'bin', '-o', T + '/SNDTEST.COM', '../tests/box/sndtest.asm'], check=True)
+subprocess.run(['mcopy', '-i', hd + '@@32256', T + '/SNDTEST.COM', '::'], check=True,
+               env=dict(os.environ, MTOOLS_SKIP_CHECK='1'))
 
 m = Maschine()
 rec = T + '/rec.wav'
@@ -99,7 +102,7 @@ def pruefe(was, ab, sek, links, rechts, rauschen=.02, luecke=0):
 
 def spiel(zeile, *a, **kw):
     ab = warte()
-    m.cmd(zeile, r'\nC:\\>', sek=30)
+    m.cmd(zeile, r'Takte \d+\s+C:\\>' if zeile[:3] == 'snd' else r'\nC:\\>', sek=30)
     return pruefe(zeile, ab, *a, **kw)
 
 
@@ -107,6 +110,8 @@ if karte == 'keine':
     m.cmd('play a.wav', 'keine Soundkarte')
     m.cmd('mixer', 'keine Soundkarte')
     m.cmd('beep 440 100', '>')
+    m.cmd('sndtest a', 'keine da')
+    m.cmd('sndtest d', r'IRQ 1, Takte (1[89]|2[0-2])\D')      # stumm, aber im Takt
 elif karte == 'adlib':
     m.cmd('play a.wav', 'Format nicht')
     ab = warte()
@@ -120,6 +125,18 @@ elif karte == 'adlib':
         m.fehler('Musik ueber FM ist nicht zu hoeren')
     s = np.abs(np.fft.rfft(d[:88200, 0] * np.hanning(88200)))
     f = np.argsort(s)[::-1][:200] / 2
+    ab = warte()
+    m.cmd('sndtest a', 'AdLib gut')              # aus der DOS-Box
+    time.sleep(1)
+    d = aufnahme()[ab:]
+    laut = np.flatnonzero(np.abs(d[:, 0]) > 2000)
+    if len(laut) < 30000:
+        m.fehler('AdLib der DOS-Box ist nicht zu hoeren')
+    else:
+        x = d[laut[4000]:laut[4000] + 22050, 0]
+        g = np.abs(np.fft.rfft(x * np.hanning(len(x)))).argmax() * 2
+        if abs(g - 440) > 4:
+            m.fehler(f'AdLib der DOS-Box: {g} statt 440 Hz')
     if not np.any(np.abs(f - 329.6) < 3) and not np.any(np.abs(f - 659.3) < 4):
         m.fehler(f'erster Ton der Melodie fehlt: {sorted(f[:20])}')
 else:
@@ -150,6 +167,13 @@ else:
         gut += np.hypot(c[::2], c[1::2]).min() > 2500 and np.std(x - b @ c) < 500
     if gut < 7:
         m.fehler(f'zwei Stroeme gemischt: nur {gut} Stellen mit beiden')
+    # Sound Blaster der DOS-Box: 8 Bit mono, SB16 stereo im Umlauf
+    spiel('sndtest d', 1, (347.2,), (347.2,), rauschen=acht)
+    if not re.search(r'IRQ 1, Takte (1[89]|2[0-2])\D', m.text()):
+        m.fehler('SNDTEST D: Interrupt')
+    spiel('sndtest s', 1.486, (344.5,), (689.1,), rauschen=acht)
+    if not re.search(r'IRQ 16, Takte 2[6-9]\D', m.text()):
+        m.fehler('SNDTEST S: Interrupts')
     # Lautstaerke
     voll = spiel('play b.wav', 2, (600,), (600,), rauschen=acht)
     m.cmd('mixer wave 50', r'WAVE +(49|50|51) %')

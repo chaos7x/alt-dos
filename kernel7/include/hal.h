@@ -7,6 +7,7 @@
 
 #include <stdint.h>
 #include "bootinfo.h"
+#include "nkapi.h"
 #include "hal_inline.h"
 #include "list.h"
 
@@ -121,6 +122,11 @@ struct hal_vga {
 };
 void        hal_vga_save(struct hal_vga *v, uint8_t *font);
                                         /* 8 KB, je Zeichen 32 Zeilen */
+/* Bild eines Programms (NKCI_VGA): Register, neu gegen now, all: alle
+ * und den Speicher leeren; ein Stueck Speicher, src
+ * im Programm. Interrupts laufen weiter */
+void        hal_vga_regs(const struct nk_vga *v, struct nk_vga *now, int all);
+int32_t     hal_vga_run(const struct nk_vgarun *r, const struct nk_vga *now);
 void        hal_vga_restore(const struct hal_vga *v, const uint8_t *font);
 /* Ports der Grafikkarte (NKDI_PORTS) fuer Ring 3: nur dieser Adressraum, 0 =
  * keiner mehr; own = die 16 Ports ab ihrer eigenen BAR, 0 = keine.

@@ -82,7 +82,8 @@
 #define NK_DEV_NEXT     60  /* Nummer, struct nk_devinfo *      0           */
 #define NK_VCPU         61  /* NKVC_*                           siehe unten */
 #define NK_CON_READ     62  /* Konsole, Zellen, Anzahl, ab Zelle  Anzahl     */
-#define NK_NCALLS       63
+#define NK_CON_IMAGE    63  /* Konsole, struct nk_picture *  Stand siehe unten */
+#define NK_NCALLS       64
 
 /* NK_CREATE */
 #define NKO_EVENT        0  /* bleibt gesetzt bis NK_RESET */
@@ -425,6 +426,46 @@ struct nk_session {
 #define NK_TRY           0xFFFFFFFEUL
 #define NK_COLOR         0xFFFFFFFDUL
 
+/* --- Punkte statt Text ------------------------------------------------------
+ * Wer seine Konsole im ganzen Bild hat (NKC_FULL), darf dort auch Punkte zeigen. Das
+ * Ergebnis sagt, was gerade geht: 0 = nichts, eine andere Sitzung ist vorn; sonst NKCI_VGA oder NKCI_PIXELS in den unteren vier
+ * Bit, darueber ein Zaehler. Hat er sich geaendert, ist vom Bild nichts mehr da und es
+ * muss ganz kommen. NKCI_ASK fragt nur, Zeiger 0 kehrt zum Text zurueck; das geschieht
+ * auch mit dem Ende von NKC_FULL. Eine Konsole im Fenster wird solange eine eigene
+ * Sitzung und kommt nach vorn.
+ *
+ * NKCI_VGA: die Karte ist eine VGA im Textmodus und bekommt Register und Speicher so,
+ * wie sie das Programm hat; geschrieben wird nur, was sich geaendert hat. NKCI_RUNS
+ * bringt nur Speicher. NKCI_PIXELS: ein Byte je Punkt samt Palette, der Kernel
+ * vergroessert es auf 4:3. */
+#define NKCI_ASK         0
+#define NKCI_VGA         1
+#define NKCI_PIXELS      2
+#define NKCI_RUNS        3
+#define NKCI_NEW         6  /* wie _VGA, vorher wird der Bildspeicher leer */
+#define NKCI_CHAIN       4  /* nk_vgarun.how: 0-3 = Ebene, vier Punkte je vier Byte */
+#define NKCI_B800        5  /* ... oder die Bildspeicher der CGA */
+#define NKCI_MAXRUN      64
+struct nk_vga {
+    uint8_t  misc, seq[5], crtc[25], gc[9], attr[21];
+    uint8_t  pal[768];      /* je 6 Bit */
+};
+struct nk_vgarun {
+    const void *src;
+    uint16_t off, len;      /* off + len bis 64 KB */
+    uint32_t how;
+};
+struct nk_picture {
+    uint32_t kind;          /* NKCI_* */
+    const struct nk_vgarun *run;
+    uint32_t nrun;
+    const struct nk_vga *vga;
+    uint32_t width, height; /* bis 800 x 600 */
+    uint32_t first, lines, pitch;       /* nur diese Zeilen, bits zeigt auf first */
+    const uint8_t *bits;
+    const uint32_t *colour; /* 256 mal RRGGBBh, 0 = wie beim letzten Mal */
+};
+
 /* --- Prozessor fuer Real-Mode-Programme (DOS-Box) ---------------------------
  * Fuehrt Code im Real Mode aus, bis etwas zu tun ist, das zu einem Rechner
  * gehoert und nicht zum Prozessor. Wie er das macht (V86, spaeter VT-x oder
@@ -445,7 +486,8 @@ struct nk_session {
 #define NKVC_MAP         2  /* Ziel, Quelle, Seiten (4 KB): zeigt eigenen Speicher
                              * auch im oberen der Box (A0000h bis 10FFFFh), bis
                              * etwas anderes dorthin kommt oder er frei wird.
-                             * Quelle: NK_MEM_ALLOC oder unter A0000h, 1 = leer */
+                             * Quelle: NK_MEM_ALLOC oder unter A0000h, 1 = leerer
+                             * Speicher, 2 = jeder Zugriff kommt als NKVX_PAGE */
 #define NK_VCPU_MEM      0x110000
 #define NKVX_OP          1  /* CS:IP zeigt auf einen Befehl, den der Aufrufer
                              * nachbildet: IN, OUT, HLT, unbekannte */
@@ -513,6 +555,7 @@ struct nk_serial {
 #define NKSO_MIDI        2  /* MPU-401 */
 #define NKSO_REC         3
 #define NKSO_MIDIIN      4
+#define NKSO_SPEAKER     5  /* Lautsprecher des Rechners, hat nur einer: NKS_TONE */
 #define NKS_INFO         0  /* struct nk_sndinfo * */
 #define NKS_FORMAT       1  /* struct nk_sndfmt *; NK_E_BUSY: es spielt noch */
 #define NKS_DRAIN        2  /* wartet, bis alles zu hoeren war */
@@ -523,6 +566,7 @@ struct nk_serial {
 #define NKS_BEEP         6  /* Handle egal; Hz (0 = Pause), ms: Lautsprecher des
                              * Rechners, wartet */
 #define NKS_LOST         7  /* -> Byte, die verloren gingen (NKSO_REC, NKSO_MIDIIN) */
+#define NKS_TONE         8  /* NKSO_SPEAKER: Hz (0 = still), haelt an bis zum naechsten */
 #define NKSM_MASTER      0
 #define NKSM_WAVE        1
 #define NKSM_FM          2

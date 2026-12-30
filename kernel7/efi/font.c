@@ -4,7 +4,8 @@
  * Herkunft: vgasrc/vgafonts.c aus SeaBIOS, dort vermerkt: "These fonts come
  * from ftp://ftp.simtel.net/pub/simtelnet/msdos/screen/fntcol16.zip. The
  * package is (c) by Joseph Gil. The individual fonts are public domain."
- * Steckt nur im UEFI-Lader; mit VGA kommt er aus dem ROM der Karte. */
+ * Steckt im UEFI-Lader und in der DOS-Box (Schrift im Grafikmodus); der
+ * Kernel nimmt mit VGA den aus dem ROM der Karte. */
 #include <stdint.h>
 
 const uint8_t font[256 * 16] = {

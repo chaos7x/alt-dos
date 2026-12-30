@@ -6,13 +6,27 @@
 #include "../../include/vdd.h"
 #include "../../include/fapi_abi.h"
 
-#define NMOD    4
+#define NMOD    5
 
 typedef unsigned (*fn_t)(struct vdd_call *);
 static struct vdd_reg mod[NMOD];
 static unsigned nmod;
 
 unsigned long box_ticks(void) { return M32(BDA, 0x6C); }
+
+/* Takt der Module, die einen wollen (VS_TICK) */
+void vdd_tick(void)
+{
+    struct vdd_call c;
+    unsigned i;
+    if (snd_tick == 2)
+        snd_tick = 1;
+    memset(&c, 0, sizeof c);
+    c.flags = 1;                        /* wie vorn */
+    for (i = 0; i < nmod; i++)
+        if (mod[i].tick_off)
+            ((fn_t)mod[i].tick_off)(&c);
+}
 
 static void event(unsigned ev)
 {
@@ -73,6 +87,7 @@ int vdd_io(unsigned p, int v)
     c.fn = v < 0 ? VDD_IN : VDD_OUT;
     c.port = (u16)p;
     c.val = (u16)v;
+    c.flags = 1;
     for (i = 0; i < nmod; i++)
         if (mod[i].flags & VDDF_ANYPORT && ((fn_t)mod[i].io_off)(&c) != VDD_NOTMINE)
             return c.val & 0xFF;
@@ -160,7 +175,7 @@ void vdd_cb(void)
     c.fn = VDD_CBQ;
     c.val = 1;
     for (i = 0; i < nmod; i++)
-        if (((fn_t)mod[i].int_off)(&c) == 0)
+        if (mod[i].int_off && ((fn_t)mod[i].int_off)(&c) == 0)
             break;
     if (i == nmod) {
         cb_ask = 0;
@@ -200,6 +215,7 @@ static struct { u8 btn; signed char wheel; } mq[16];
 static u8 mh, mt, mbtn, mopen;
 int mou_cell = -1;                      /* Zeiger im Textbild, -1 = keiner */
 static u8 mshow, mrow, mcol;
+static s16 mgx, mgy;                    /* in der Grafik */
 
 static void pointer(void)
 {
@@ -208,6 +224,24 @@ static void pointer(void)
         mou_cell = c;
         scr_soon = 1;
     }
+    mou_x = (s16)(mopen && mshow && gfx_on() ? mgx / (M8(BDA, 0x4A) < 80 ? 2 : 1) : -1);
+    mou_y = mgy;
+}
+
+/* INT 33h, AX = 9: Form des Zeigers in der Grafik; Vorgabe ist der Pfeil */
+void mou_form(const u16 *p, int hx, int hy)
+{
+    static const u16 arrow[32] = {
+        0x3FFF, 0x1FFF, 0x0FFF, 0x07FF, 0x03FF, 0x01FF, 0x00FF, 0x007F,
+        0x003F, 0x001F, 0x01FF, 0x10FF, 0x30FF, 0xF87F, 0xF87F, 0xFC3F,
+        0x0000, 0x4000, 0x6000, 0x7000, 0x7800, 0x7C00, 0x7E00, 0x7F00,
+        0x7F80, 0x7C00, 0x6C00, 0x4600, 0x0600, 0x0300, 0x0300, 0x0000 };
+    if (!p)
+        p = arrow;
+    memcpy(mou_and, p, 32);
+    memcpy(mou_xor, p + 16, 32);
+    mou_hx = (s16)hx;
+    mou_hy = (s16)hy;
 }
 
 void mou_event(int dx, int dy, unsigned btn, int wheel)
@@ -228,6 +262,7 @@ static unsigned mouse(const struct vdd_svc *k)
     struct nk_coninfo i;
     switch (k->a1) {
     case VM_OPEN:
+        mou_form(0, 0, 0);
         mopen = 1;
         box_mouse = 1;
         box_full(1);
@@ -255,6 +290,7 @@ static unsigned mouse(const struct vdd_svc *k)
         return 1;
     case VM_SHOW: mshow = k->a2 != 0; pointer(); return 0;
     case VM_POS:  mrow = (u8)k->a2; mcol = (u8)k->a3; pointer(); return 0;
+    case VM_GPOS: mgx = (s16)k->a2; mgy = (s16)k->a3; pointer(); return 0;
     case VM_INFO: return 4 << 8;
     }
     return 0xFFFF;
@@ -274,6 +310,9 @@ unsigned box_devhlp(unsigned fn, unsigned bx)
     switch (k->fn) {
     case VS_MOUSE: return mouse(k);
     case VS_FAPI:  return fapi(k);
+    case VS_AUD: case VS_TICK: case VS_IRQ: case VS_VECDEF:
+    case VS_IOPERM: case VS_FGRES: case VS_HK:
+        return snd_svc(k);
     case VS_CBARM:
         cb_seg = k->a1;
         cb_off = k->a2;
@@ -300,11 +339,13 @@ void vdd_prog(void)
 void vems_init(void);
 void vmouse_init(void);
 void vcom_init(void);
+void vsb_init(void);
 void vdd_init(void)
 {
     vems_init();
     vmouse_init();
     vcom_init();
+    vsb_init();
     ports();
     event(VDD_EV_CREATE);
 }

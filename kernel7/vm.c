@@ -206,7 +206,7 @@ static int alias_on(struct vm *vm, uint32_t i)
 }
 
 /* n Seiten ab from ein zweites Mal ab at zeigen; from 1: dort ist wieder
- * nichts. Quelle ist nur Speicher aus vm_alloc und der untere der Box, Ziel nur
+ * nichts, 2: jeder Zugriff haelt an. Quelle ist nur Speicher aus vm_alloc und der untere der Box, Ziel nur
  * ihr oberer: so zeigt nie eine Seite auf eine gezeigte. Quellen, die noch keine
  * Seite haben, bekommen sie beim ersten Zugriff (vm_fault). */
 int vm_alias(struct vm *vm, uint32_t at, uint32_t from, uint32_t n)
@@ -217,11 +217,11 @@ int vm_alias(struct vm *vm, uint32_t at, uint32_t from, uint32_t n)
     if (!vm->alias || at < VM_ALIAS_LO || at & (PAGE_SIZE - 1) || i >= VM_NALIAS ||
         !n || n > VM_NALIAS - i)
         return NK_E_ARG;
-    if (from != 1 && (from & (PAGE_SIZE - 1) || from >= USER_HI || len > USER_HI - from ||
+    if (from > 2 && (from & (PAGE_SIZE - 1) || from >= USER_HI || len > USER_HI - from ||
                       (from < NK_VCPU_MEM && from + len > VM_ALIAS_LO)))
         return NK_E_ARG;
     mutex_lock(&vm->lock);
-    for (a = from; from != 1 && a < from + len; ) {
+    for (a = from; from > 2 && a < from + len; ) {
         struct list *p = find(vm, a);
         if (p == &vm->regions || reg(p)->lo > a || reg(p)->src || reg(p)->vn ||
             reg(p)->dev || !(reg(p)->prot & NKP_W)) {
@@ -232,7 +232,9 @@ int vm_alias(struct vm *vm, uint32_t at, uint32_t from, uint32_t n)
     }
     for (; n && !rc; n--, i++) {
         alias_off(vm, i);
-        if (from != 1) {
+        if (from == 2)
+            vm->alias[i] = 2;
+        else if (from != 1) {
             vm->alias[i] = from;
             rc = alias_on(vm, i);
             from += PAGE_SIZE;
@@ -434,6 +436,8 @@ int vm_fault(struct vm *vm, uint32_t addr, int write)
     int rc;
     if (!vm->alias || i >= VM_NALIAS || (from = vm->alias[i]) == 1)
         return own_fault(vm, addr, write);
+    if (from == 2)
+        return NK_E_PTR;
     rc = own_fault(vm, from, 1);
     if (rc)
         return rc;

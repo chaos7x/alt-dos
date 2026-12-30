@@ -46,6 +46,7 @@ void     cons_rawkey(uint16_t k, uint16_t code);        /* [I] */
 void     cons_info(struct console *c, struct nk_coninfo *i);
 void     cons_title(struct console *c, const char *t);
 void     cons_cursor(struct console *c, uint32_t row, uint32_t col, int hidden);
+int32_t  cons_image(struct console *c, const void *owner, const struct nk_picture *im);
 uint32_t cons_look(struct console *c, uint32_t pos, uint16_t *z, uint32_t n);
 void     cons_cells(struct console *c, uint32_t pos, const uint16_t *z,
                     uint32_t n);

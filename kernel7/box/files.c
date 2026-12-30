@@ -230,6 +230,27 @@ static unsigned dopen(const char *p, unsigned mode)
     return h;
 }
 
+/* Lesen und Schreiben am Bildspeicher, den die VGA umrechnet (vga.c) */
+static unsigned card(unsigned h, u32 at, unsigned n, int wr)
+{
+    static u8 t[1024];
+    unsigned done = 0, k, r = 0;
+    while (done < n) {
+        k = n - done > sizeof t ? sizeof t : n - done;
+        if (wr)
+            mem_copy((u32)t, at + done, k);
+        r = wr ? DosWrite(h, t, k) : DosRead(h, t, k);
+        if (FAPI_FAILED(r) || !r)
+            break;
+        if (!wr)
+            mem_copy(at + done, (u32)t, r);
+        done += r;
+        if (r < k)
+            break;
+    }
+    return done ? done : r;
+}
+
 unsigned kf_box_fapi(unsigned fn, unsigned sel, unsigned a, unsigned b, unsigned c)
 {
     switch (fn) {
@@ -237,8 +258,13 @@ unsigned kf_box_fapi(unsigned fn, unsigned sel, unsigned a, unsigned b, unsigned
     case FAPI_OPEN:       return dopen((const char *)a, b);
     case FAPI_CREATE:     changed(); return DosCreate(real((const char *)a, 0));
     case FAPI_CLOSE:      memo_n = ~0U; return DosClose(a);
-    case FAPI_READ:       return DosRead(a, (void *)(sel + b), c);
-    case FAPI_WRITE:      return DosWrite(a, (const void *)(sel + b), c);
+    case FAPI_READ:
+    case FAPI_WRITE:
+        if (sel + b < 0xB0000 && sel + b + c > 0xA0000 && !vga_shows)
+            return card(a, sel + b, c, fn == FAPI_WRITE);
+        if (fn == FAPI_READ)
+            return DosRead(a, (void *)(sel + b), c);
+        return DosWrite(a, (const void *)(sel + b), c);
     case FAPI_SEEK:       return DosSeek(a, (unsigned long *)b);
     case FAPI_NEWSIZE:    return DosNewSize(a, (unsigned long *)b);
     case FAPI_BUFRESET:   return DosBufReset(a);

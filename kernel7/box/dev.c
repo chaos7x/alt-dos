@@ -1,6 +1,5 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later
- * AT-DOS 7.x - DOS-Box: Zeitgeber, Interruptcontroller, Tastaturport, Uhr und
- * die Register der VGA, soweit Textprogramme sie anfassen */
+ * AT-DOS 7.x - DOS-Box: Zeitgeber, Interruptcontroller, Tastaturport, Uhr */
 #include "box.h"
 
 #define PIT_HZ  1193182UL
@@ -29,6 +28,7 @@ static int next(void)
     }
     return -1;
 }
+void dev_irq(unsigned n) { irq(n); }
 int dev_due(void) { return next() >= 0; }
 
 void dev_eoi(unsigned n) { isr &= (u16)~(1u << n); }
@@ -113,6 +113,12 @@ static u16 count(unsigned c)
     if (ch[c].mode == 3)
         t *= 2;
     return (u16)(ch[c].n - t % ch[c].n);
+}
+
+/* Kanal 2 am Lautsprecher */
+static void speaker(void)
+{
+    snd_spk((p61 & 3) == 3 && (ch[2].mode & 3) == 3 && ch[2].n ? PIT_HZ / ch[2].n : 0);
 }
 
 static void pit_w(unsigned p, u8 v)
@@ -298,72 +304,6 @@ static u8 cmos_r(void)
     return cm[cmos & 0x3F];
 }
 
-/* --- VGA ---------------------------------------------------------------- */
-
-static u8 dac[768], att[32], aidx, aff, rx[3], seq[8], gc[16], crtc[32], dw, dr, dc;
-u16 crt_cur;                            /* Cursor der Karte: Zelle */
-
-static u8 vga_r(unsigned p)
-{
-    switch (p) {
-    case 0x3C0: return aidx;
-    case 0x3C1: return att[aidx & 31];
-    case 0x3C4: return rx[0];
-    case 0x3C5: return seq[rx[0] & 7];
-    case 0x3C7: return 0;
-    case 0x3C8: return dw;
-    case 0x3C9: {
-        u8 v = dac[dr * 3 + dc];
-        if (++dc == 3)
-            dc = 0, dr++;
-        return v;
-    }
-    case 0x3CC: return 0x67;
-    case 0x3CE: return rx[1];
-    case 0x3CF: return gc[rx[1] & 15];
-    case 0x3D4: return rx[2];
-    case 0x3D5: return rx[2] == 14 ? crt_cur >> 8 : rx[2] == 15 ? (u8)crt_cur : crtc[rx[2] & 31];
-    case 0x3BA:
-    case 0x3DA: {
-        u32 l = box_us() % 14268;       /* 70 Hz, 449 Zeilen */
-        aff = 0;
-        return l > 12711 ? 9 : l % 32 > 25;
-    }
-    }
-    return 0xFF;
-}
-static void vga_w(unsigned p, u8 v)
-{
-    switch (p) {
-    case 0x3C0:
-        if ((aff ^= 1))
-            aidx = v;
-        else
-            att[aidx & 31] = v;
-        break;
-    case 0x3C4: rx[0] = v; break;
-    case 0x3C5: seq[rx[0] & 7] = v; break;
-    case 0x3C7: dr = v; dc = 0; break;
-    case 0x3C8: dw = v; dc = 0; break;
-    case 0x3C9:
-        dac[dw * 3 + dc] = v & 63;
-        if (++dc == 3)
-            dc = 0, dw++;
-        break;
-    case 0x3CE: rx[1] = v; break;
-    case 0x3CF: gc[rx[1] & 15] = v; break;
-    case 0x3D4: rx[2] = v; break;
-    case 0x3D5:
-        if (rx[2] == 14)
-            crt_cur = (u16)((crt_cur & 0xFF) | v << 8);
-        else if (rx[2] == 15)
-            crt_cur = (u16)((crt_cur & 0xFF00) | v);
-        else
-            crtc[rx[2] & 31] = v;
-        break;
-    }
-}
-
 /* --- Ports -------------------------------------------------------------- */
 
 u8 port_in(unsigned p)
@@ -412,6 +352,7 @@ void port_out(unsigned p, u8 v)
         if (v & 1 && !(p61 & 1))
             ch[2].t0 = pit_now();
         p61 = v;
+        speaker();
         break;
     case 0x64: kbd_c(v); break;
     case 0x70: cmos = v & 0x7F; break;
@@ -434,7 +375,6 @@ void dev_init(void)
         ch[i].rw = 3;
         ch[i].t0 = pit_now();
     }
-    for (i = 0; i < 16; i++)
-        att[i] = (u8)(i < 8 ? (i == 6 ? 0x14 : i) : i + 0x30);
+    vga_mode(3, 0);
     last = box_us();
 }

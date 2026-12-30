@@ -40,6 +40,7 @@ T = 'tests/durchsicht/box/'
 for n, q in ('DOSTEST', T + 'dostest.asm'), ('BOXBIOS', T + 'boxbios.asm'), \
         ('BOXTEST', 'apps/boxtest.asm'), ('DOSBENCH', 'tools/dosbench.asm'), \
         ('MEMTEST', 'tests/box/memtest.asm'), ('MOUTEST', 'tests/box/moutest.asm'), \
+        ('BOXGFX', 'tests/box/boxgfx.asm'), \
         ('BOXINI', 'tests/box/boxini.asm'), ('PORTS', 'tests/box/ports.asm'):
     hin(n + '.COM', asm(q))
 hin('GWBASIC.EXE', open('../gwbasic/GWBASIC.EXE', 'rb').read())
@@ -168,6 +169,31 @@ if b1 == v.bild():
 v.keys('esc')
 v.wait(P, 'BOXTEST', 10)
 
+def farben():
+    f = v.T + '/gfx'
+    mon(f'screendump "{f}"')
+    time.sleep(.8)
+    d = open(f, 'rb').read()
+    os.remove(f)
+    w, h = map(int, d.split(b'\n', 2)[1].split())
+    d = d[-w * h * 3:]
+    return len({d[i:i + 3] for i in range(0, len(d), 3)})
+
+
+# Grafik: je Modus ein Bild, geprueft an der Zahl der Farben
+v.type('boxgfx')
+v.keys('ret')
+for modus, soll in ('13h', 246), ('12h', 16), ('Mode X', 246), ('4', 4), ('0Dh', 16):
+    for _ in range(12):
+        time.sleep(.5)
+        n = farben()
+        if n == soll:
+            break
+    else:
+        v.fehler(f'BOXGFX Modus {modus}: {n} statt {soll} Farben')
+    v.keys('spc')
+v.wait(P, 'BOXGFX', 10)
+
 v.type('haengt')
 v.keys('ret')
 time.sleep(1)
@@ -204,6 +230,22 @@ if mess:
     v.keys('ret')
     v.at = len(v.text())
     time.sleep(1)
+    v.type('start boxgfx')
+    v.keys('ret')
+    time.sleep(5)
+    for modus in '13h', '12h':
+        v.keys('alt-esc')
+        time.sleep(1)
+        v.cmd('mem', r'Frei +')
+        v.wait(P, 'mem', 10)
+        print(f'  Box im Modus {modus}:', re.findall(r'Frei +.*', anzeigen(v.text()))[-1])
+        v.keys('alt-esc')
+        time.sleep(1)
+        v.keys('spc')
+        time.sleep(1.5)
+    v.keys('esc')
+    time.sleep(1)
+    v.at = len(v.text())
     fertig('dosbench c:\\ 9', r'200 Dateien loeschen.*', 120)
     print('\n'.join(re.findall(r'.* ms', v.text()[-1500:])))
 

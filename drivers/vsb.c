@@ -49,8 +49,12 @@ static void boxmem(unsigned t, unsigned long lin, void *buf, unsigned n, int rd)
     svc(rd ? VS_RD : VS_WR, t, 0, 0, 0);
 }
 
+#ifdef VDD_FLAT                         /* DOS-Box der 7.x (kernel7/box/vsb.c) */
+#define div3216(n, d)   ((unsigned)((n) / (d)))
+#else
 static unsigned div3216(unsigned long n, unsigned d);
 #pragma aux div3216 = "div bx" __parm [__dx __ax] [__bx] __value [__ax] __modify [__dx];
+#endif
 
 struct vsb {
     unsigned char on, rst, cmd, need, nargs, args[3];
@@ -64,7 +68,7 @@ struct vsb {
     unsigned rate, orate, blk8, frac;   /* Rate, Blocklaenge 48h         */
     unsigned long blk, pos;             /* Block in Bytes, Stand         */
     unsigned last;                      /* Kerneltakt der letzten Abrechnung */
-    unsigned dbase[2], dcnt[2], dcur[2], dleft[2];  /* DMA 1 / 5: Basis,
+    unsigned short dbase[2], dcnt[2], dcur[2], dleft[2];  /* DMA 1 / 5: Basis,
                                            Laenge-1, aktuell, Rest (Einheiten) */
     unsigned char dpage[2], dff[2];
     unsigned char e2v, e2c;             /* DSP E2h: Wert, Zaehler        */
@@ -206,8 +210,13 @@ static unsigned sb_opl(unsigned p)
    bleibt jeder Zugriff eine Falle. */
 static int emu_port(unsigned p)
 {
+#ifdef VDD_FLAT
+    (void)p;
+    return 0;                           /* die 7.x gibt ihn nicht her    */
+#else
     unsigned q = p & 0x3FF;
     return p >= 0x400 && p < 0x1000 && q >= 0x220 && q <= 0x283 && !(q & 0x1C);
+#endif
 }
 
 static void emu_take(unsigned t, unsigned p)

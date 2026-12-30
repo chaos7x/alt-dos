@@ -1,6 +1,6 @@
 # DOS-Box der 7.x
 
-Stand 30.12.2026: **Stufe 1 und 2 fertig** – Textprogramme mit Speicher über 640 KB, Maus und Anschlüssen. Auftrag des Nutzers vom selben Tag; der
+Stand 30.12.2026: **Stufe 1 und 2 fertig**, von Stufe 3 Grafik und Ton – Programme mit Text und VGA-Grafik, Sound Blaster und AdLib, Speicher über 640 KB, Maus und Anschlüssen. Auftrag des Nutzers vom selben Tag; der
 Schnitt in zwei Teile steht in `docs/KERNEL-7X.md` „Win16 und DOS-Box“. Code: `kernel7/box/`,
 `kernel7/x86/v86.c`, `atdoscm/`.
 
@@ -15,6 +15,12 @@ Schnitt in zwei Teile steht in `docs/KERNEL-7X.md` „Win16 und DOS-Box“. Code
 - XMS 3.0 mit HMA (DOS liegt dort) und oberen Speicherblöcken, EMS 4.0 mit Rahmen bei E000h, je 2 MB; mehr oder weniger
   über `DOSBOX.INI`, `SET BOXINI=…` oder eine PIF-Datei. CMD startet PIF-Dateien, der PIF-Editor (`PIFEDIT`) legt sie an.
 - Maus über INT 33h samt Rückruf und Rad, auch der Weg über das BIOS (INT 15h C2h).
+- Grafik wie auf einer VGA mit 256 KB: CGA 4 und 6, EGA 0Dh, 0Eh und 10h, VGA 11h, 12h und 13h samt Mode X, Bildseiten und
+  weichem Rollen, Schrift und Punkte über INT 10h, Mauszeiger von INT 33h. Aus einem Fenster heraus nimmt ein solches Programm
+  den ganzen Schirm; Alt+Esc wechselt, am Ende ist es wieder im Fenster.
+- Ton über das Modul der 6.x (`drivers/vsb.c`): Sound Blaster 16 bei 220h (IRQ 5 oder 7, DMA 1 und 5, auch SB 2.0 und Pro), MPU-401
+  bei 330h, AdLib/OPL3 bei 388h, dazu der Lautsprecher. `BLASTER=` ist gesetzt. Digitaler Ton geht mit jeder Karte, die die
+  7.x kennt, AdLib und MIDI nur, wenn die Karte einen OPL bzw. MPU-401 hat. Die Box spielt im Hintergrund weiter.
 - Drucken und Senden: `LPT1`–`LPT3` und `COM1`–`COM4`, über DOS, INT 17h und 14h und über die Ports.
 - Im Fenster der Oberfläche: Programm-Manager und Datei-Manager starten DOS-Programme wie andere Textprogramme; in der
   Hauptgruppe liegt „DOS-Eingabe“.
@@ -25,7 +31,10 @@ Schnitt in zwei Teile steht in `docs/KERNEL-7X.md` „Win16 und DOS-Box“. Code
 
 **Fehlt noch:**
 
-- Stufe 3: Grafik, Sound Blaster und AdLib, DPMI. Ein Programm, das in den Grafikmodus schaltet, zeigt bis dahin nichts.
+- Von Stufe 3: DPMI.
+- Ton: der EMU8000 der AWE, Aufnahme (liefert Stille), AdLib ohne OPL auf der Karte.
+- SVGA (VESA), geteilter Schirm (Line Compare) unter UEFI und neben der Oberfläche, eigene Zeichensätze, 43/50 Zeilen und
+  weitere Bildseiten im Textmodus.
 - Aus der `DOSBOX.INI`: `DOS_KERNEL=`/`DOS_IMAGE=` (andere DOS-Abbilder), `HW_TIMER=`, DPMI. Aus PIF-Dateien: Fenster oder
   Vollbild, Titel, Fragezeichen als Parameter.
 - Die Maus im Fenster gehört dem Fenster (Markieren), das Programm sieht sie nur in der Sitzung im ganzen Bild.
@@ -43,6 +52,8 @@ Kernel kennt weder DOS noch BIOS noch Geräte.
 | Ausführer | `NK_VCPU` (`include/nkapi.h`), `kernel7/x86/v86.c` | führt Real-Mode-Code aus. `INT`, `IRET`, `CLI`, `STI`, `PUSHF`, `POPF` erledigt der Kernel, alles andere kommt als `NKVX_*` heraus |
 | Rechner | `box/main.c`, `bios.c`, `dev.c` | BIOS, Zeitgeber, Interruptcontroller, Tastatur, Uhr, Textbild |
 | Dateien | `box/files.c`, `box/dem.c` | `kernel/dem.c` der 6.x unverändert, darunter die FAPI32 statt des 16-Bit-Kernels |
+| Grafik | `box/vga.c`, `insn.c`, `bios10.c` | VGA mit vier Ebenen, Befehle an A0000h nachbilden, INT 10h in Grafik |
+| Ton | `box/vsb.c`, `snd.c` | Modul der 6.x, darunter `NK_SOUND` statt der Karte |
 | Speicher | `box/mem.c` | XMS, HMA, A20, obere Blöcke; dazu, woraus das EMS-Modul schöpft |
 | Module | `box/vdd.c`, `module.h`, `vems.c`, `vmouse.c`, `vcom.c` | die Box-Module der 6.x (`drivers/vems.c`, `vmouse.c`, `vcom.c`), mitübersetzt statt nachgeladen |
 | Einstellungen | `box/ini.c` | was vor dem Start des DOS feststeht: `RMSIZE=`, EMS ohne Rahmen. Den Rest liest BOXSHELL |
@@ -74,6 +85,23 @@ mit Port 60h und der Puffer des BIOS.
 **Bild:** Das Programm schreibt nach B8000h, die Box vergleicht mit dem zuletzt Gezeigten und gibt geänderte
 Zeilen an die Konsole. Am Ende steht die Ausgabe wie bei anderen Programmen über der Eingabezeile von CMD.
 
+**Grafik:** Die VGA steckt ganz in `box/vga.c`, der Kernel kennt nur fertige Bilder.
+
+- Trifft jeder Zugriff genau ein Byte einer Ebene (13h, Mode X mit einer Ebene in der Maske), zeigt A0000h direkt auf den
+  Speicher dahinter: volles Tempo, nichts hält an. Rechnet die VGA dabei etwas um (Bitmaske, mehrere Ebenen, Schreibarten),
+  ist der Bereich ein Fenster der Quelle 2 von `NKVC_MAP`: der Zugriff kommt als `NKVX_PAGE` heraus, und `insn.c` bildet den Befehl nach,
+  Wiederholungen (`REP STOS`, `REP MOVS`) in einem Zug. Dateien, die DOS direkt nach A0000h liest, gehen denselben Weg.
+- Gezeigt wird mit `NK_CON_IMAGE`. Steht die Karte im Textmodus, bekommt sie die Register des Programms und die geänderten
+  Stücke der Ebenen; so stimmen auch verbogene Modi. Sonst (UEFI, Oberfläche im Grafikmodus) gibt die Box 8-Bit-Punkte
+  mit Palette, der Kernel vergrößert sie auf 4:3.
+- Speicher für Ebenen und Vergleich entsteht mit dem Grafikmodus und verschwindet mit dem Textmodus.
+
+**Ton:** Das Modul bildet DSP, Mischer und DMA nach und holt alle 10 ms die fälligen Werte aus dem Speicher der Box; solange es
+spielt, wacht die Box so oft auf. Am Ende eines Blocks meldet es den IRQ nach der Uhr. Die Werte gehen in einen
+kurzen Strom des Mischers im Kernel (gut 65 ms Verzögerung). Den OPL beschreibt `NKSO_FM`; lesen kann man ihn nicht, darum rechnet
+`snd.c` Status und Zeitgeber selbst, daran erkennen ihn die Spiele. Für den Lautsprecher gibt es `NKSO_SPEAKER`:
+einen Dauerton, der mit dem Handle endet, also auch, wenn die Box abbricht.
+
 **Programme für AT-DOS aus der Box** (INT E0h, AH = 35h): `ATDOSCM` erkennt beim Laden ein 32-Bit-Programm (ELF)
 und gibt Pfad, Befehlszeile, Verzeichnis und die drei Standardhandles weiter. Die Box gibt den Bildschirm frei,
 startet es, wartet und übernimmt danach das Bild der Sitzung (`NK_CON_READ`). In der 6.x antwortet niemand
@@ -84,8 +112,17 @@ auf den Aufruf, dort bleibt es beim Fehler 0Bh.
 - **Speicher:** eine offene Box mit `COMMAND` belegt 352 KB (in der 6.x rund 660 KB; Stufe 1: 228 KB). Dazugekommen sind
   die HMA mit dem DOS darin, die oberen Blöcke und die Module. Alles andere bekommt sie erst, wenn ein Programm es
   anfasst: 2 MB XMS kosten nichts, solange keiner sie füllt. Mit 4 MB RAM bleiben neben einer Box 1.240 KB frei.
+  Im Modus 13h kommen 64 KB dazu, im Modus 12h 256 KB, die Größe des Bildspeichers.
   `DOSBOX.EXE` hat 68 KB, der Kernel 1 KB mehr in `ATDOS.SYS`. Ohne Box kostet sie nichts.
 - **Leerlauf:** am Prompt von COMMAND 0,3 % des Wirts in QEMU, an CMD ebenso.
+- **Grafik** (`tests/box/gfxmess.asm`, 86Box mit Matrox Millennium II), Bilder je Sekunde:
+
+| | 486DX/33 | Pentium II |
+|---|---|---|
+| 13h, ganze Bilder füllen | 470 | 3.570 |
+| 12h, ganze Bilder in alle Ebenen füllen | 43 | 355 |
+| 12h, einzelne Zugriffe mit Bitmaske (jeder hält an) | 11.400 | 122.000 |
+
 - **Dateien** (`tools/dosbench.asm`, 86Box 486DX/33, 8 MB, IDE), Zeiten in s:
 
 | | 7.x | 6.9 |
@@ -104,10 +141,14 @@ auf den Aufruf, dort bleibt es beim Fehler 0Bh.
 Prüfprogramme der 6.x (`tests/durchsicht/box/dostest.asm`, `apps/boxtest.asm`), leitet Ein- und Ausgabe um, ruft
 Programme für AT-DOS aus der Box, benutzt lange Namen, bricht ein hängendes Programm ab und lässt zwei Boxen
 nebeneinander laufen. Für Stufe 2 dazu `tests/box/`: `memtest.asm` (XMS, HMA, A20, UMB, EMS bis 57h), `moutest.asm` (Lage, Tasten,
-Rückruf), `ports.asm` (LPT, COM) und `boxini.asm` mit `BOXINI=` und `boxini.pif`. `-mess` misst dazu Speicher, Leerlauf und Dateizugriffe.
+Rückruf), `ports.asm` (LPT, COM) und `boxini.asm` mit `BOXINI=` und `boxini.pif`. Für die Grafik `boxgfx.asm` (fünf Modi,
+geprüft an der Zahl der Farben im Bild) und `gfxmess.asm` (Tempo). `kernel7/soundtest.py` nimmt
+dazu auf, was `sndtest.asm` spielt, und prüft Tonhöhe, Länge und Lücken. `-mess` misst dazu Speicher, Leerlauf und Dateizugriffe.
 
 - QEMU: 486 mit 4 MB, 486 mit 8 MB, UEFI mit 128 MB – ohne Fehler.
 - 86Box: 486SP3C (486DX/33, 8 MB) und P3B-F (Pentium II, 8 MB): DOSTEST, DOSBENCH, MEM, BOXTEST,
+  BOXGFX mit Matrox Millennium II im Textmodus (486, 4 MB) und aus dem Programm-Manager (P3B-F), zwei freie Spiele (486, 4 MB),
+  SNDTEST mit Sound Blaster 16 (486) und ES1371 (P3B-F),
   für Stufe 2 MEMTEST, PORTS mit Textdrucker, BOXINI.PIF und MOUTEST mit PS/2-Maus.
 - Fallen: `X:\CONFIG.SYS` des Startlaufwerks gibt es in der Box absichtlich nicht (`cfg_redirect` in
   `atdoscm/file.c`). `COMMAND < datei` braucht CR LF am Zeilenende, `ECHO … > datei` schreibt nur LF.

@@ -183,6 +183,8 @@ struct vdd_svc {
 #define VM_READ         3           /* -> buf: Ereignis (8 Byte), AX 1/0  */
 #define VM_SHOW         4           /* a2 = 1 Zeiger an, 0 aus           */
 #define VM_POS          5           /* Zeiger im Text: a2 Zeile, a3 Spalte */
+#define VM_GPOS         7           /* Zeiger in der Grafik: a2, a3 wie INT 33h
+                                     * (nur 7.x)                         */
 #define VM_INFO         6           /* -> Art << 8 | IRQ (INT 33h 24h), 0 */
 #define VS_CBARM        18          /* Rueckruf a1:a2 (Segment:Offset) setzen,
                                        0:0 aus. Der Kernel ruft ihn, wenn die

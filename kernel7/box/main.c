@@ -50,6 +50,7 @@ void box_exit(unsigned rc)
     scr_update(1);
     box_conset(NKC_SET_FULL, 0);
     scr_leave();
+    snd_end();
     DosExit(rc);
 }
 
@@ -100,7 +101,9 @@ static void waker(void *arg)
 void box_poll(void)
 {
     static u16 k[32];
-    static u8 shown, held;
+    static u32 shown;
+    static u8 held;
+    u32 now;
     int n, got = 0;
     if (!woken)
         return;
@@ -138,12 +141,21 @@ void box_poll(void)
             kb_put(k[0]);
     }
     vdd_flush();
+    if (snd_tick)
+        vdd_tick();
     dev_time();
-    if (++shown & 1 || !wake_ms)
+    now = box_us();                     /* das Bild: 18-mal je Sekunde, Grafik 36-mal */
+    if (now - shown >= (gfx_on() ? 26000U : 90000U) || !wake_ms) {
         scr_update(0);
+        shown = now;
+    }
     if (got)
         asleep = 0;
     wake_ms = dev_next(asleep);
+    if (gfx_on() && (unsigned)wake_ms > 27)
+        wake_ms = 27;                   /* das Bild kann verdeckt gewesen sein */
+    if (snd_tick && (unsigned)wake_ms > 10)
+        wake_ms = 10;
     nk1(NK_SIGNAL, ev_done);
 }
 
@@ -234,7 +246,8 @@ static void halt(void)
 {
     if (!(cpu->eflags & FL_IF))
         crash("HLT ohne Interrupts");
-    while (!dev_due() && !vdd_cb_due())
+    u32 t = M32(BDA, 0x6C);             /* der Takt weckt, auch wenn ihn keiner umbog */
+    while (!dev_due() && !vdd_cb_due() && M32(BDA, 0x6C) == t)
         box_sleep(1000);
 }
 
@@ -427,14 +440,18 @@ void main(void)
         r = nk1(NK_VCPU, NKVC_RUN);
         if (r == NKVX_OP)
             op();
-        else if (r == NKVX_PAGE)
-            crash("Speicherzugriff");
+        else if (r == NKVX_PAGE) {
+            if (!insn_page())
+                crash("Speicherzugriff");
+        }
         else if (r < 0)
             crash("Fehler im Kernel");
         else if (r == NKVX_FPU)
             box_int(0x75);
         if (cpu->kick == NKVK_IRQ)
             cpu->kick = 0;
+        if (snd_tick == 2)
+            vdd_tick();
         box_poll();
     }
 }

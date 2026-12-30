@@ -138,6 +138,10 @@ static void m_ptr(unsigned t, struct vmou *o)
 {
     if (m_text(t))
         vs(VS_MOUSE, t, VM_POS, o->y >> 3, o->x / o->cw * (o->cw >> 3));
+#ifdef VDD_FLAT
+    else
+        vs(VS_MOUSE, t, VM_GPOS, o->x, o->y);
+#endif
 }
 
 static int m_rx(unsigned t, struct vmou *o, int x) { return m_text(t) ? x & ~(o->cw - 1) : x; }

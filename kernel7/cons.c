@@ -52,6 +52,8 @@ struct console {
     uint8_t hidden;                     /* NKC_VIEW: nie auf der Karte */
     struct view *view;
     uint8_t head, tail;
+    uint8_t guest;                      /* sonst im Fenster, solange image */
+    uint8_t image;                      /* zeigt Punkte (NK_CON_IMAGE) */
     uint8_t raw;                        /* NKC_RAW 1, dazu NKC_MOUSE 2 */
     uint16_t ring[RING];
     char title[NK_TITLE];
@@ -97,6 +99,32 @@ static uint8_t frozen;                  /* nach cons_panic */
 static struct console *gfx;
 static enum { OWN_NONE, OWN_ASK, OWN_FULL, OWN_BACK } own;
 
+/* Punkte eines Programms (NK_CON_IMAGE). pic: sie stehen auf der Karte; pics zaehlt,
+ * wie oft sie verschwanden */
+static struct picture {
+    struct hal_vga text;                /* der Textmodus, solange pic */
+    struct nk_vga now;
+    uint32_t colour[256];
+    uint8_t line[800];
+} *img;                                 /* eine Seite, dahinter der Zeichensatz */
+_Static_assert(sizeof(struct picture) <= PAGE_SIZE, "eine Seite");
+#define IMG_FONT    ((uint8_t *)img + PAGE_SIZE)
+static uint8_t pic;
+static uint32_t pics;
+
+static void pic_off(void)               /* wer malen darf */
+{
+    if (!pic)
+        return;
+    if (pic == NKCI_VGA)
+        hal_vga_restore(&img->text, IMG_FONT);
+    else
+        fb_forget();
+    pic = 0;
+    pics++;
+    dirty = (1UL << ROWS) - 1;
+}
+
 #define ALL ((1UL << ROWS) - 1)
 
 static void clear_row(struct screen *s, unsigned r)
@@ -125,7 +153,9 @@ static void flush(void)
     if ((!vid && !fb) || ((painting || own >= OWN_FULL) && !frozen))
         goto out;
     painting = 1;
-    while (dirty && (own == OWN_NONE || frozen)) {
+    if (pic && (!front->image || own != OWN_NONE))
+        pic_off();
+    while (dirty && !front->image && (own == OWN_NONE || frozen)) {
         unsigned l = (unsigned)__builtin_ctzl(dirty), x;
         volatile uint16_t *p = vid + l * COLS;
         const uint16_t *c = bar[l != 0];
@@ -147,6 +177,8 @@ static void flush(void)
         disp_show(1);
         goto out;
     }
+    if (front->image)
+        goto out;
     s = front->act;
     (fb ? fb_cursor : hal_cursor)(
         s->hidden ? ROWS * COLS :       /* hinter dem Bild */
@@ -196,6 +228,7 @@ void cons_panic(void)
     attr = A_PANIC;
     front = &cons_first;
     front->act = &front->normal;
+    front->image = 0;
     dirty = ALL;
     if (own != OWN_NONE)
         fb_forget();
@@ -227,6 +260,7 @@ void cons_hidden(void)
     if (own == OWN_BACK)
         own = OWN_NONE;
     if (own == OWN_NONE) {
+        pics++;
         fb_forget();
         dirty = ALL;
     }
@@ -332,8 +366,10 @@ void cons_hold(void)
         if (ok)
             painting = 1;
         hal_irq_restore(f);
-        if (ok)
+        if (ok) {
+            pic_off();
             return;
+        }
         thread_sleep(1);
     }
 }
@@ -354,6 +390,7 @@ static void show(struct console *c)     /* Interrupts aus */
     if (frozen || c == front)
         return;
     front = c;
+    pics++;
     if (c->all.next)
         c->shown = ++last_shown;
     dirty = ALL;
@@ -427,12 +464,25 @@ static void name_title(struct console *c, const char *name)
     c->title[i] = 0;
 }
 
+/* In die Liste der Sitzungen, mit der kleinsten freien Nummer. Interrupts aus */
+static int enlist(struct console *c)
+{
+    struct list *l;
+    for (l = sessions.next, c->nr = 1; l != &sessions &&
+         list_entry(l, struct console, all)->nr == c->nr; l = l->next)
+        c->nr++;
+    if (!c->nr)
+        return 0;
+    list_add_tail(l, &c->all);
+    c->id = ++last_id;
+    return 1;
+}
+
 /* Prozess gehoert ab jetzt dazu; mit dem ersten entsteht die Sitzung und
  * bekommt die kleinste freie Nummer */
 int cons_attach(struct console *c, const char *name)
 {
     uint32_t f = hal_irq_save();
-    struct list *l;
     int r = 0;
 
     if (c->closed)
@@ -441,14 +491,9 @@ int cons_attach(struct console *c, const char *name)
         if (!*c->title)
             name_title(c, name);
     } else if (!c->procs) {
-        for (l = sessions.next, c->nr = 1; l != &sessions &&
-             list_entry(l, struct console, all)->nr == c->nr; l = l->next)
-            c->nr++;
-        if (!c->nr)
+        if (!enlist(c))
             r = NK_E_NOMEM;             /* 255 sind genug */
         else {
-            list_add_tail(l, &c->all);
-            c->id = ++last_id;
             if (!*c->title)
                 name_title(c, name);
             if (c->to_front)
@@ -627,12 +672,40 @@ struct waitobj *cons_ready(struct console *c) { return &c->ready; }
 
 /* --- Bild fuer Programme (NK_CON_*) ------------------------------------- */
 
+/* Mit dem Text wieder zurueck in sein Fenster. Interrupts aus */
+static void unguest(struct console *c)
+{
+    if (!c->guest)
+        return;
+    c->guest = 0;
+    c->hidden = 1;
+    list_del(&c->all);
+    c->all.next = 0;
+    if (front == c)
+        show(latest());
+    event(NKE_CHANGED);
+}
+
+/* Niemand zeigt mehr Punkte: die 12 KB zurueck. [T] */
+static void pic_free(void)
+{
+    struct picture *p;
+    unsigned i;
+    cons_hold();
+    p = front->image ? 0 : img;
+    if (p)
+        img = 0;
+    cons_release(fb);
+    for (i = 0; p && i < 3; i++)
+        page_free(hal_v2p(p) + i * PAGE_SIZE);
+}
+
 int cons_full(struct console *c, const void *owner, int on, int raw)
 {
     uint32_t f, pg = on && c->full_owner != owner ? page_alloc() : 0;
     const struct screen *vorher;
     uint16_t *alt = 0;
-    int r = 0;
+    int r = 0, points = 0;
 
     if (pg == NOPAGE)
         return NK_E_NOMEM;
@@ -652,6 +725,9 @@ int cons_full(struct console *c, const void *owner, int on, int raw)
     } else if (!on && c->full_owner == owner) {
         alt = c->full.cell;
         c->full_owner = 0;
+        points = c->image;
+        c->image = 0;
+        unguest(c);
         c->act = &c->normal;
     }
     if (c->full_owner == (on ? owner : 0) && c->raw && raw)
@@ -672,6 +748,92 @@ int cons_full(struct console *c, const void *owner, int on, int raw)
     flush();
     if (alt)
         page_free(hal_v2p(alt));
+    if (points)
+        pic_free();
+    return r;
+}
+
+static int pic_open(void)
+{
+    uint32_t p;
+    if (!img && (p = page_alloc_run(3)) != NOPAGE)
+        img = hal_p2v(p);
+    return img != 0;
+}
+
+/* Punkte fuer c, im ist geprueft; 0 = zurueck zum Text. [T] */
+int32_t cons_image(struct console *c, const void *owner, const struct nk_picture *im)
+{
+    uint32_t f = hal_irq_save(), i;
+    int32_t r = 0;
+
+    if (c->full_owner != owner) {
+        hal_irq_restore(f);
+        return im ? NK_E_ARG : 0;
+    }
+    if (!im) {
+        i = c->image;
+        c->image = 0;
+        unguest(c);
+        hal_irq_restore(f);
+        if (i)
+            pic_free();
+        return 0;
+    }
+    if (!c->image && c->hidden && c->view && enlist(c)) {
+        c->hidden = 0;                  /* aus dem Fenster ins ganze Bild */
+        c->guest = 1;
+        c->image = 1;
+        show(c);
+        hal_irq_restore(f);
+        flush();
+        return 0;                       /* der Anzeigedienst gibt gleich ab */
+    }
+    c->image = 1;
+    if (c == front && own == OWN_NONE && !frozen && !painting && (vid || fb))
+        r = (int32_t)((fb ? NKCI_PIXELS : NKCI_VGA) | (pics & 0x3FFFFFF) << 4);
+    if (!r || !im->kind) {
+        hal_irq_restore(f);
+        return r;
+    }
+    painting = 1;
+    hal_irq_restore(f);
+    if (!pic_open())
+        r = NK_E_NOMEM;
+    else if (fb) {
+        pic = NKCI_PIXELS;
+        r = im->kind == NKCI_PIXELS ? fb_image(im, img->colour, img->line) : NK_E_ARG;
+    } else if (im->kind == NKCI_PIXELS)
+        r = NK_E_ARG;
+    else {
+        struct nk_vga *v = 0;
+        r = 0;
+        if (im->kind != NKCI_RUNS) {
+            v = kmalloc(sizeof *v);
+            r = v ? copy_in(v, (uint32_t)im->vga, sizeof *v) : NK_E_NOMEM;
+        }
+        if (!r && !pic) {
+            if (im->kind != NKCI_NEW)
+                r = NK_E_ARG;           /* erst die Register */
+            else {
+                hal_vga_save(&img->text, IMG_FONT);
+                pic = NKCI_VGA;
+            }
+        }
+        if (!r && im->kind == NKCI_NEW)
+            hal_vga_regs(v, &img->now, 1);
+        for (i = 0; !r && i < im->nrun; i++) {
+            struct nk_vgarun u;
+            r = copy_in(&u, (uint32_t)&im->run[i], sizeof u);
+            if (!r)
+                r = hal_vga_run(&u, &img->now);
+        }
+        if (!r && v)
+            hal_vga_regs(v, &img->now, 0);
+        kfree(v);
+    }
+    painting = 0;
+    flush();                            /* was sich inzwischen ergab */
     return r;
 }
 

@@ -1149,6 +1149,26 @@ static int32_t sys_con_read(const uint32_t *a)
     return r ? r : (int32_t)done;
 }
 
+static int32_t sys_con_image(const uint32_t *a)
+{
+    struct nk_picture i;
+    int32_t r = 0;
+    struct kobj *k = obj(a[0], KO_CONSOLE, &r);
+    if (!k)
+        return r;
+    if (a[1])
+        r = copy_in(&i, a[1], sizeof i);
+    if (!r && a[1] && ((i.kind > NKCI_RUNS && i.kind != NKCI_NEW) || i.nrun > NKCI_MAXRUN ||
+        (i.kind == NKCI_PIXELS && (i.width < 64 || i.width > 800 || !i.height || i.height > 600 ||
+                                   i.first >= i.height || i.lines > i.height - i.first ||
+                                   i.pitch > 0x10000))))
+        r = NK_E_ARG;
+    if (!r)
+        r = cons_image((struct console *)k, ME, a[1] ? &i : 0);
+    kobj_put(k);
+    return r;
+}
+
 static int32_t sys_screen(const uint32_t *a)
 {
     union {
@@ -1364,6 +1384,7 @@ static int32_t (*const calls[NK_NCALLS])(const uint32_t *) = {
     [NK_KEYRATE] = sys_keyrate,         [NK_SOUND] = sys_sound,
     [NK_CD] = sys_cd,                   [NK_DEV_NEXT] = sys_dev_next,
     [NK_VCPU] = sys_vcpu,               [NK_CON_READ] = sys_con_read,
+    [NK_CON_IMAGE] = sys_con_image,
 };
 _Static_assert(NK_NCALLS <= 64, "Filter hat 64 Bit");
 

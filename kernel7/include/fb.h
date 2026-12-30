@@ -20,6 +20,7 @@ int  fb_open(const struct fbmode *m, const uint8_t *font, unsigned stride,
 void fb_close(void);
 void fb_forget(void);                   /* [I] jemand hat darueber gemalt */
 void fb_row(unsigned row, const uint16_t *cell);
+int32_t fb_image(const struct nk_picture *im, uint32_t *col, uint8_t *line);     /* [T] */
 void fb_cursor(unsigned pos);           /* hinter dem Bild: keiner */
 
 #endif

@@ -27,8 +27,17 @@ void scr_update(int all)
     u32 c;
 
     static u16 z[COLS];
-    if (M8(BDA, 0x49) > 3 && M8(BDA, 0x49) != 7)
+    if (gfx_on()) {
+        static u32 t0, cost;            /* hoechstens ein Viertel der Zeit fuers Bild */
+        u32 t = box_us();
+        if (!all && t - t0 < cost * 4)
+            return;
+        vga_show(all);
+        t0 = box_us();
+        cost = t0 - t;
+        t0 = t;
         return;
+    }
     scr_soon = 0;
     for (r = 0; r < ROWS; r++) {
         if (mou_cell >= 0 && (unsigned)mou_cell / COLS == r) {      /* der Mauszeiger */
@@ -85,8 +94,10 @@ void scr_enter(void)
 void scr_leave(void)
 {
     unsigned r, n, last = M8(BDA, 0x51), i, k;
-    if (M8(BDA, 0x49) > 3 && M8(BDA, 0x49) != 7)
+    if (gfx_on()) {                     /* zurueck zum Text, das Bild ist weg */
+        vga_end();
         return;
+    }
     if (last >= ROWS)
         last = ROWS - 1;
     if (!M8(BDA, 0x50) && last)         /* Cursor am Zeilenanfang: Zeile gehoert CMD */
@@ -129,6 +140,8 @@ static void cur_get(void)
 }
 static void cur_put(void)
 {
+    if (gfx_on())
+        return;
     M8(BDA, 0x50) = (u8)ccol;
     M8(BDA, 0x51) = (u8)crow;
     crt_cur = (u16)(crow * COLS + ccol);
@@ -173,6 +186,10 @@ static void advance(void)
 }
 static void tty(u8 ch)
 {
+    if (gfx_on()) {
+        gfx_tty(ch);
+        return;
+    }
     switch (ch) {
     case 7:  return;
     case 8:  if (ccol) ccol--; return;
@@ -184,21 +201,27 @@ static void tty(u8 ch)
     }
 }
 
-static u8 dac_def(unsigned i, int c)    /* EGA-Farbe rgbRGB, Anteil c: 0-63 */
-{
-    return i >= 64 ? 0 : (u8)((i >> (2 - c) & 1) * 42 + (i >> (5 - c) & 1) * 21);
-}
-
 static void int10(void)
 {
     unsigned i, r, c, n;
 
+    if (gfx_on() && gfx_int10())
+        return;
     cur_get();
     switch (AH) {
     case 0x00:
+        if (gfx_mode(AL & 0x7F, !(AL & 0x80)))
+            break;
+        if (gfx_on())
+            vga_end();
+        vga_mode(3, 0);
         M8(BDA, 0x49) = AL & 0x7F;
-        if ((AL & 0x7F) > 3 && (AL & 0x7F) != 7)
-            M8(BDA, 0x49) = 3;          /* Grafik gibt es noch nicht */
+        if (gfx_on())
+            M8(BDA, 0x49) = 3;          /* den kennt keine VGA */
+        cur_seen = ~0U;
+        M16(BDA, 0x4E) = 0;
+        M8(BDA, 0x62) = 0;
+        gfx_vectors();
         M16(BDA, 0x4A) = COLS;
         M16(BDA, 0x4C) = 4096;
         M8(BDA, 0x84) = ROWS - 1;
@@ -249,33 +272,15 @@ static void int10(void)
     case 0x10:
         if (AL == 0x03)
             noblink = !BL;
-        else if (AL == 0x07) {
-            static const u8 atr[16] = { 0, 1, 2, 3, 4, 5, 0x14, 7, 0x38, 0x39,
-                                        0x3A, 0x3B, 0x3C, 0x3D, 0x3E, 0x3F };
-            BH = BL < 16 ? atr[BL] : 0;
-        } else if (AL == 0x08)
-            BH = 0;
-        else if (AL == 0x15) {
-            DH = dac_def(BL, 0);
-            CH = dac_def(BL, 1);
-            CL = dac_def(BL, 2);
-        } else if (AL == 0x17) {
-            for (i = 0; i < CX * 3U; i++)
-                M8(ES, DX + i) = dac_def(BX + i / 3, (int)(i % 3));
-        } else if (AL == 0x1A)
-            BX = 0;
+        gfx_colour();
         break;
-    case 0x11:
-        if (AL == 0x30) {
-            CX = 16;
-            DL = ROWS - 1;
-        }
-        break;
+    case 0x11: gfx_font(); break;
     case 0x12:
         if (BL == 0x10) {
             BX = 0x0003;                /* Farbe, 256 KB */
             CX = 0x0009;
-        }
+        } else if (BL >= 0x30 && BL <= 0x36)
+            AL = 0x12;
         break;
     case 0x13:
         if (DH >= ROWS || DL >= COLS)
@@ -319,7 +324,7 @@ static void int10(void)
         M8(ES, DI + 0x22) = (u8)(M8(BDA, 0x84) + 1);
         M16(ES, DI + 0x23) = M16(BDA, 0x85);
         M8(ES, DI + 0x25) = 8;
-        M16(ES, DI + 0x27) = 16;
+        M16(ES, DI + 0x27) = gfx_on() && M8(BDA, 0x49) != 0x13 ? M8(BDA, 0x49) < 6 ? 4 : 16 : gfx_on() ? 256 : 16;
         M8(ES, DI + 0x29) = 8;
         M8(ES, DI + 0x2A) = 2;
         M8(ES, DI + 0x2D) = 0x20;
@@ -623,6 +628,10 @@ void bios_int(unsigned n)
         static u32 was;
         int ask = AX == 3;
         u32 now;
+        if (AX == 9) {
+            mou_form((const u16 *)(const void *)mp(ES, DX), (s16)BX, (s16)CX);
+            break;
+        }
         vdd_int(0x33, 0);
         now = BX ^ (u32)CX << 8 ^ (u32)DX << 20;
         if (ask && now == was)
@@ -681,6 +690,7 @@ void bios_init(unsigned kb)
     memcpy(mp(VBIOS, CFG), cfg, sizeof cfg);
     memcpy(mp(VBIOS, FUNC), fun, sizeof fun);
     memcpy(mp(VBIOS, 0xFFF0), rst, sizeof rst);
+    gfx_vectors();
     M32(0, 0x1E * 4) = VBIOS << 16 | DPT;
     M16(BDA, 0x10) = 0x0021 | 2;
     M16(BDA, 0x13) = (u16)kb;

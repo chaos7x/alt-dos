@@ -10,6 +10,7 @@
 typedef uint8_t u8;
 typedef uint16_t u16;
 typedef uint32_t u32;
+typedef int16_t s16;
 
 extern struct nk_vcpu *cpu;
 /* Speicher der Box. Er beginnt bei Adresse 0; ueber die Variable haelt der
@@ -91,11 +92,49 @@ void dev_irqs(void);                    /* faelligen Interrupt zustellen */
 int  dev_due(void);                     /* einer wartet */
 int  dev_next(int idle);                /* ms bis zum naechsten Takt, -1 = egal */
 void dev_eoi(unsigned irq);
+void dev_irq(unsigned n);
 void dev_key(u8 sc);                    /* Byte der Tastatur */
 int  kbd_room(void);
 extern u8 kbd_last;
 extern u16 crt_cur;                     /* Cursor der Karte: Zelle */
 u32  fat_now(void);                     /* Datum << 16 | Zeit */
+
+/* vga.c, insn.c */
+extern u8 vga_shows;
+extern s16 mou_x, mou_y, mou_hx, mou_hy;
+extern u16 mou_and[16], mou_xor[16];
+int  vga_gfx(void);
+int  vga_mode(unsigned m, int clear);
+void vga_palette(unsigned mode);
+u8   vga_r(unsigned p);
+void vga_w(unsigned p, u8 v);
+u8   vga_rd(u32 o);
+void vga_wr(u32 o, u8 v);
+int  vga_fill(u32 o, u8 v, u32 n);
+int  vga_blt(u32 d, u32 s, u32 n);
+int  vga_put_n(u32 o, const u8 *s, u32 n);
+int  vga_get_n(u32 o, u8 *d, u32 n);
+void vga_seen(int wrote);
+int  vga_show(int all);
+void vga_end(void);
+void vga_put(unsigned x, unsigned y, unsigned c, int xorit);
+unsigned vga_get(unsigned x, unsigned y);
+extern u32 vga_at;
+void vga_line8(unsigned c, unsigned y, unsigned bits, unsigned fg, unsigned bg, int xorit);
+void vga_attr(unsigned i, u8 v);
+u8   vga_attr_get(unsigned i);
+void vga_dac(unsigned i, u8 *c, int set);
+/* bios10.c */
+int  gfx_on(void);
+int  gfx_mode(unsigned m, int clear);
+int  gfx_int10(void);
+void gfx_tty(u8 ch);
+void gfx_colour(void);
+void gfx_font(void);
+void gfx_vectors(void);
+void vga_move(unsigned x, unsigned d, unsigned s, unsigned c);
+int  insn_page(void);                   /* Zugriff bei cpu->addr nachbilden */
+void mem_copy(u32 d, u32 s, u32 n);     /* linear, aufwaerts, auch auf die Karte */
 
 /* mem.c: XMS, HMA, UMBs, Speicher fuer EMS */
 extern u32 xms_kb, ems_kb;              /* Grenzen aus DOSBOX.INI */
@@ -125,7 +164,15 @@ unsigned dev_flop(unsigned d);           /* CMOS-Typ von A:/B:, 0 = fehlt */
 int  vdd_io(unsigned p, int v);         /* v < 0: lesen; -1 = niemand */
 void vdd_flush(void);
 unsigned kf_box_fapi(unsigned fn, unsigned sel, unsigned a, unsigned b, unsigned c);
+void mou_form(const u16 *p, int hx, int hy);
 void mou_event(int dx, int dy, unsigned btn, int wheel);
+
+/* snd.c: Ton */
+extern u8 snd_tick;
+unsigned snd_svc(const struct vdd_svc *k);
+void snd_spk(unsigned hz);
+void snd_end(void);
+void vdd_tick(void);
 
 /* host.c: INT E0h, dem.c: Dateien */
 void box_call(void);
