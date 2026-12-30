@@ -2183,6 +2183,10 @@ Die Audio-CD als Dateien gibt es hier nicht.
 hier nur die Laufzeit neben der Box (`rbox.c`); die Funde in `v86.c` betreffen
 nur 6.x, die Box der 5.x benutzt das BIOS selbst.
 
+(345) erledigt 30.12.2026 (auch 5.8.1) – Win16-Sperrtabelle wächst bis 2.048
+Einträge statt fest 32 (main 6b5d89e6, `gui/krnl.c`): Access 2.0 meldete
+„Anzahl der MS-DOS-Dateisperrungen überschritten“.
+
 **Fehlerbehebungen aus 6.8 sind bis (306) übernommen** (28.12.2026; bis
 (292) = main ed91b7df am 27.12.2026). Was darüber „offen“ heißt, sind neue Funktionen oder Tempo
 und kommt nur auf Wort des Nutzers; beim nächsten Durchgang ab (307)
