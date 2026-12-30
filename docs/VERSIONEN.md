@@ -26,6 +26,12 @@ DIFF, PATCH, SEQ, UNIQ, TEE, TOUCH, Registry-Dienst, `DlgDirSelectComboBox`;
 Liste dort in `docs/VERSIONEN.md`). Geprüft in QEMU: 322 Aufrufe der
 Werkzeuge gegen Linux, Dateibefehle, volle Diskette, Pipes, eigenes Prüfprogramm
 für `DlgDirSelectComboBox`. Nicht auf dem 286 in 86Box.
+Vom Nutzer gemeldet (30.12.2026): „Anzeige“ in der Systemsteuerung machte beim
+ersten Öffnen den Bildschirm für Sekunden schwarz, weil der Kernel die Modi der
+Karte dann erst durchprobiert (`sv_listmodes`). Die GUI fragt jetzt schon beim
+Start, solange vorn Text steht. 86Box, 286/25 mit 4 MB und ET4000/W32i: vorher
+1,6 s schwarz, jetzt nicht mehr; dafür dauert der erste Start der Oberfläche
+um diese Zeit länger.
 Dazu (30.12.2026) aus 3912324d die Aufnahme in SB16.SYS: ein langsamer Leser
 verliert keinen zweiten Abschnitt ungezählt.
 Dazu a6f4f6b5 (30.12.2026): FORMAT und CONVERT nach HPFS schreiben die Prüfsumme
