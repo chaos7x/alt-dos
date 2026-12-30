@@ -49,6 +49,7 @@ bleibt. Die Schnittstellen selbst beschreibt `docs/DDI.md`.
 | Gravis Ultrasound, 3.7, MAX | `chip/gus.h` | 6.9 (`gus.c`), 7.x (`isasnd.c`) | 86Box 386DX/40, alle drei; 7.x P3B-F (GUS, MAX) |
 | AC'97, ES1370/1371, HD Audio | `chip/ac97.h`, `es137x.h`, `hda.h` | 7.x, seit 30.12.2026 6.9 (`ac97.c`, `es137x.c`, `hda.c` auf `audlib.h`) | QEMU (alle drei), 86Box P3B-F (ES1370, ES1371, ES1373, CT5880) |
 | C-Media CMI8338/8738, ESS Solo-1 (30.12.2026) | `chip/cmi8x38.h`, `solo1.h` | 6.9 (`cmi8x38.c`, `solo1.c`) | 86Box P3B-F |
+| Sound Blaster AWE64D, Yamaha YMF724–754, Aureal Vortex 2 (30.12.2026) | `chip/emu8008.h`, `ds1.h`, `au8830.h` | 6.9 (`awe64d.c`, `ymf7xx.c`, `au8830.c`) | 86Box P3B-F; echte Yamaha-Karten brauchen Mikrocode (`docs/TREIBER.md`) |
 | IDE-Platten und CD-Laufwerke (ATA, ATAPI, Busmaster) | `chip/ata.h` | 6.9 (`IDE.SYS`), 7.x (`ide.c`, `idepci.c`); 5.x behält ihren Treiber | 29.12.2026: QEMU (DMA, PIO, ohne IRQ, 200-GB-Platte, gestörte Platte), 86Box 386DX/40 (CHS, RLL-Platte am WD1003), P3B-F (UDMA 2, Promise Ultra133, CMD 649), 7.x P3B-F und 486SP3C; CompactFlash (Kennung 848Ah) seit 29.12.2026, nur 6.9 geprüft |
 | Matrox Millennium, II, Mystique (28.12.2026) | `chip/mga.h` | 6.x (Ring 0 `MGA.SYS`, Ring 3 `MGA.GDR`), 7.x | 86Box P3B-F, `docs/DDI.md` „Zweiteilige Grafiktreiber“ |
 | S3 ViRGE, DX, VX, GX2, Trio3D/2X (29.12.2026) | `chip/s3v.h` | 6.x (`S3VIRGE.SYS`, `S3V.GDR`), 7.x | 86Box P3B-F, ebenda „Die übrigen Karten“ |

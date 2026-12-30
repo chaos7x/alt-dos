@@ -15,7 +15,9 @@ export XDG_RUNTIME_DIR=$W/pulse; mkdir -p "$XDG_RUNTIME_DIR"; chmod 700 "$XDG_RU
 import wave; r=wave.open('D.WAV'); w=wave.open('dauer.wav','wb'); w.setparams(r.getparams()); d=r.readframes(96000)
 for i in range(900): w.writeframes(d)
 X
-  nohup paplay -d quelle dauer.wav >/dev/null 2>&1 9>&- & sleep 1; } ) 9> sperre
+  }
+  # der Pruefton laeuft eine halbe Stunde; zu Ende -> von vorn
+  pgrep -f 'paplay -d quelle' >/dev/null || { nohup paplay -d quelle dauer.wav >/dev/null 2>&1 9>&- & sleep 1; } ) 9> sperre
 S=aus_$N; pactl list short sinks | grep -q "	$S	" || pactl load-module module-null-sink sink_name=$S rate=48000 >/dev/null
 parec -d $S.monitor --format=s16le --rate=48000 --channels=2 --file-format=wav $N.wav & PR=$!
 P=$([ $A = box ] && echo 'C:\DOS\SYSTEM' || echo C:)

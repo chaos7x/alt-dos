@@ -1,0 +1,32 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# drivers/au8830.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "AU8830.SYS: ein anderer Tontreiber ist schon geladen\n"
+msgstr "AU8830.SYS: another sound driver is loaded\n"
+
+msgid "AU8830.SYS: kein Speicher für den DMA-Puffer\n"
+msgstr "AU8830.SYS: no memory for the DMA buffer\n"
+
+msgid "AU8830.SYS: Ton ist gerade in Benutzung\n"
+msgstr "AU8830.SYS: sound is in use\n"
+
+msgid "AU8830.SYS: keine passende PCI-Karte gefunden\n"
+msgstr "AU8830.SYS: no matching PCI card found\n"
+
+msgid "AU8830.SYS: das BIOS hat der Karte keine Ports gegeben\n"
+msgstr "AU8830.SYS: the BIOS gave the card no ports\n"
+
+msgid "AU8830.SYS: das BIOS hat der Karte keinen IRQ gegeben\n"
+msgstr "AU8830.SYS: the BIOS gave the card no IRQ\n"
+
+msgid "AU8830.SYS: die Karte gehört schon einem anderen Treiber\n"
+msgstr "AU8830.SYS: another driver owns the card\n"
+
+msgid "AU8830.SYS: die Karte antwortet nicht\n"
+msgstr "AU8830.SYS: the card does not answer\n"
+
+msgid "AU8830.SYS: IRQ belegt\n"
+msgstr "AU8830.SYS: IRQ in use\n"
+
+msgid "AU8830.SYS: kein Platz zum Einblenden der Register\n"
+msgstr "AU8830.SYS: no room to map the registers\n"

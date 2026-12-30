@@ -136,6 +136,12 @@ REM record from line input instead of the microphone)
 REM C-Media CMI8338, CMI8738
 @treiber SOLO1.SYS
 REM ESS Solo-1 (ES1938, ES1946)
+@treiber AWE64D.SYS
+REM Creative Sound Blaster AWE64D (PCI), switches as CMI8X38.SYS
+@treiber YMF7XX.SYS
+REM Yamaha YMF724 to YMF754 (in 86Box; real cards: docs/TREIBER.md)
+@treiber AU8830.SYS
+REM Aureal Vortex 2 (SQ2500, Monster Sound MX300), no FM
 @treiber AC97.SYS
 REM Sound on the mainboard (Intel 810 to 945, AC'97)
 @treiber HDA.SYS
