@@ -124,6 +124,30 @@ Geprüft in QEMU: Zeit bis zum Schreiben und Ort der Auslagerungsdatei, zwei
 `XCOPY` nebeneinander mit 3, 4 und 16 MB und danach abgeschaltet (alle Dateien
 gleich, `fsck.fat` sauber). Skripte auf `main` unter `tests/durchsicht/kern/`.
 
+Teil 11 (30.12.2026), Kernel: Speicherverwaltung und Auslagerung
+(`segpg.c`, `paging.c`, `mem.c`, `vmem.c`, `swap.c`, `shrseg.c`, `VEMS.SYS`). Funde:
+- Passte `SWAPPER.DAT` nicht auf die Platte, blieb sie halb angelegt liegen: ihr
+  gehörte der ganze freie Platz, im Verzeichnis stand sie mit 0 Byte, und AT-DOS
+  meldete nur „Keine Auslagerungsdatei“. Jetzt verschwindet sie wieder. Ohne
+  `SWAPPATH=` nimmt der Start bei wenig Platz 4 oder 2 MB (512 KB bleiben frei, wie
+  5.8), mit `SWAPPATH=` notfalls die Größe vom letzten Mal.
+- `SWAPPATH=C:\SWAP 65532` gab 6,5 MB, `100000` gab 10 MB: ab 65.530 wurden die
+  letzten Ziffern übergangen. Jetzt gelten bis 65.532 KB, Größeres wird darauf
+  begrenzt.
+- War der Speicher ganz zugesagt, gab das Verkleinern eines Segments nichts frei
+  (`SEG_REALLOC`, also `GlobalReAlloc`): gerade dann fehlte er weiter, und beim
+  Vergrößern danach stand der alte Inhalt statt Nullen darin.
+- EMS, INT 67h AH=57h: Lag das Ziel überlappend hinter der Quelle, kopierte
+  `VEMS.SYS` von vorn und zerstörte die Daten. Jetzt von hinten, mit der Antwort
+  92h; überlappt tauschen lehnt es mit 97h ab (EMS 4.0).
+- Nur am Code belegt: Nach einem Zugriff auf ein freigegebenes Segment konnte die
+  CPU dessen Seite noch im TLB haben, wenn der Platz neu vergeben wurde; eine
+  Seite, die während des Einlesens schon wieder hinausging, beendete das Programm;
+  ein Schreibfehler der Auslagerungsdatei verlor eine derweil freigegebene Seite.
+
+Geprüft in QEMU mit 4 MB, dazu R_KRNL mit 4 MB (0 ungeklärt). Skripte auf `main`
+unter `tests/durchsicht/kern/` und `gui/`.
+
 AT-DOS 6.8.1 ist fertig (Auftrag des Nutzers, 28.12.2026: „mach auch eine
 6.8.1 daraus“, Freigabe am selben Tag per Karte: „Beide freigeben“, zusammen
 mit der 5.8): Zweig `6.8` = 6.8 plus Fehlerbehebungen von `main`, keine

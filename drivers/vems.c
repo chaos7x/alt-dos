@@ -504,8 +504,8 @@ static unsigned ems(struct vdd_call __far *c, unsigned t)
     case 0x57: {                                /* Bereich kopieren/tauschen */
         static unsigned long sa, da;    /* im DS (SS ist der Kernelstapel) */
         static unsigned short sty, dty;
-        unsigned long len, pos = 0, s0, d0;
-        unsigned ts, td;
+        unsigned long len, pos = 0, s0, d0, dd;
+        unsigned ts, td, stat = 0;
         unsigned char st, dt;
         unsigned sh, so, ssp, dh, dof, dsp, a, b;
         box_io(t, ds, si, 18, 1);
@@ -522,6 +522,40 @@ static unsigned ems(struct vdd_call __far *c, unsigned t)
             ERET(0x8F);
         if (len > 0x100000UL)
             ERET(0x96);
+        /* gleicher Speicher und Bereiche ueberlappt: Tauschen geht nicht
+           (97h); kopiert wird so, dass das Ziel stimmt - liegt es hinter
+           der Quelle, von hinten -, bei EMS mit der Antwort 92h */
+        s0 = st ? ((unsigned long)ssp << 14) + so : ((unsigned long)ssp << 4) + so;
+        d0 = dt ? ((unsigned long)dsp << 14) + dof : ((unsigned long)dsp << 4) + dof;
+        if (st == dt && (!st || sh == dh) && s0 != d0 &&
+            (s0 < d0 ? d0 - s0 : s0 - d0) < len) {
+            if (AL == 1)
+                ERET(0x97);
+            /* erst pruefen: das Ende muss im Bereich liegen             */
+            if (!x57(t, st, sh, so, ssp, len - 1, &sa, &sty) ||
+                !x57(t, dt, dh, dof, dsp, len - 1, &da, &dty))
+                ERET(0x8A);
+            while (s0 < d0 && len) {
+                n = len < sizeof(xb[0]) ? (unsigned)len : sizeof(xb[0]);
+                for (;;) {              /* Seitengrenze: erst das dahinter */
+                    a = x57(t, st, sh, so, ssp, len - n, &sa, &sty);
+                    b = x57(t, dt, dh, dof, dsp, len - n, &da, &dty);
+                    if (!a || !b)
+                        ERET(0x8A);
+                    a = a < b ? a : b;
+                    if (a >= n)
+                        break;
+                    n -= a;
+                }
+                dd = da;                /* copy kann schlafen             */
+                td = dty;
+                if (copy(t, sa, sty, (unsigned)xb[t], VA_MOD, n) ||
+                    copy(t, (unsigned)xb[t], VA_MOD, dd, td, n))
+                    ERET(0x8A);
+                len -= n;
+            }
+            stat = st ? 0x92 : 0;
+        }
         while (pos < len) {
             a = x57(t, st, sh, so, ssp, pos, &sa, &sty);
             b = x57(t, dt, dh, dof, dsp, pos, &da, &dty);
@@ -545,7 +579,7 @@ static unsigned ems(struct vdd_call __far *c, unsigned t)
                 ERET(0x8A);
             pos += n;
         }
-        ERET(0);
+        ERET(stat);
     }
     case 0x58:                                  /* Rahmenadressen        */
         if (AL == 0)

@@ -534,15 +534,20 @@ void __far sa_free(unsigned long lp)
 /* auf n Seiten bringen (SEG_REALLOC): mehr -> reserviert, weniger -> frei */
 int __far sa_resize(unsigned long lp, unsigned n)
 {
-    unsigned i;
+    unsigned i, k = 0;
     unsigned long e;
     unsigned short w[8];
     pg_t pt;
     if (n > 16)
         n = 16;
-    if (!sa_room(n))                    /* grob: alle als neu gerechnet */
-        return -1;
     win_save(w);
+    for (i = 0; i < n; i++)             /* nur neue brauchen eine Zusage: */
+        if (!sa_pte(lp + i, &pt))       /* bei vollem Speicher gab ein    */
+            k++;                        /* Verkleinern sonst nichts frei  */
+    if (k && !sa_room(k)) {
+        win_restore(w);
+        return -1;
+    }
     for (i = 0; i < n; i++) {
         e = sa_pte(lp + i, &pt);
         if (pt && !e) {
@@ -562,6 +567,7 @@ static int sa_in(unsigned long lp)
     pg_t pt, p;
     unsigned s;
 
+nochmal:
     e = sa_pte(lp, &pt);
     s = (unsigned)((lp - SA_LP) >> 4);
     if (pt && (SA_WB(s) & (1 << (s & 7)))) {    /* Win32-Fenster          */
@@ -634,7 +640,9 @@ static int sa_in(unsigned long lp)
         e = sa_pte(lp, &pt);            /* derweil geaendert?            */
         if (!(e & PTE_SWP) || (unsigned)(e >> 12) != s) {
             mem_free(p, 1);
-            return (e & PTE_P) != 0;
+            if (e & PTE_P)
+                return 1;
+            goto nochmal;               /* schon wieder draussen         */
         }
         if (ps_sel && p < ps_n) {       /* Platz behalten (A1)           */
             PS(p) = s + 1;
@@ -1080,11 +1088,17 @@ unsigned __far sa_out(unsigned n)
         if (swap_run_io((unsigned)sl, f, m, 1)) {
             for (i = 0; i < m; i++) {
                 unsigned long e2 = sa_pte(lp + i, &pt);
-                if ((e2 & PTE_SWP) && (unsigned)(e2 >> 12) == (unsigned)sl + i)
+                if ((e2 & PTE_SWP) && (unsigned)(e2 >> 12) == (unsigned)sl + i) {
                     sa_put(pt, lp + i, ev[i]);      /* bleibt da (war
                                                        nicht da: kein TLB) */
+                    swap_run_free((unsigned)sl + i, 1);
+                } else {                            /* derweil freigegeben,
+                                                       samt Platz (sa_drop) */
+                    mem_free(f[i], 1);
+                    sa_res--;
+                    sa_swp++;
+                }
             }
-            swap_run_free((unsigned)sl, m);
             break;
         }
         for (i = 0; i < m; i++)
