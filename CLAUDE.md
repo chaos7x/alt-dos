@@ -2264,7 +2264,7 @@ pal.c, `FrameRect` in user.c, `SELECTOBJECT16` in ordinals.txt; Messreihe R_GD2 
   `task_reversi.c`, `task_winmine.c`, `acc_rnd` in `acc.c`, `tools/mkmines.py`,
   `nls/en/`, build.sh; mit `-2` übersetzt, dort ungeprüft).
 
-(359) erledigt 30.12.2026 (auch 5.8.1) – Durchsicht Win16-Kernel, Lader, Zwischenablage,
+(367) erledigt 30.12.2026 (auch 5.8.1) – Durchsicht Win16-Kernel, Lader, Zwischenablage,
 DDE, Registrierung (main „Teil 23“): krnl.c, w16ldr.c, k16x.c, gsrv.c, reg.c, clipbd.c, ddeml.c, neload.c;
 Messreihe R_KR2 und WIN.INI [Compatibility] nur auf main.
 
