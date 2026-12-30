@@ -98,6 +98,16 @@ Geprüft: 86Box P3B-F (Aufnahme SB16 mit schnellem und langsamem Leser, 3C509B,
 und mehreren Teilen, POPUP). Die Pufferüberläufe, das verlorene Wettrennen und
 0508h sind am Code nachgewiesen, nicht ausgelöst.
 
+Teil 4 (30.12.2026), Grafiktreiber Matrox, Cirrus, ATI, Tseng und S3 ViRGE:
+lehnt `MGA.SYS`/`MGA.GDR` eine Auftragsliste mittendrin ab, wartet `DDI_SYNC`
+jetzt trotzdem auf die Aufträge davor; vorher durfte die CPU zugleich mit der
+Karte in den Bildspeicher schreiben. Die Oberfläche schickt keine solchen
+Listen, im Alltag war es nicht zu sehen. In 6.8 betraf es auch `S3VIRGE.SYS`
+und `MACH64.SYS`. 86Box P3B-F mit einem Prüfbau, der jede Liste am Ende
+ablehnt (Millennium 6.9 und 6.8, Trio3D/2X und Rage Pro 6.8): vorher lief die
+Karte bei Matrox und S3 fast immer noch, nachher nie; bei der Rage Pro war sie
+auch vorher immer schon fertig.
+
 AT-DOS 6.8.2 zur Prüfung (Entscheidung des Nutzers, 29.12.2026: „Ja, beide als
 Testfassung“, zusammen mit 5.8.1): Zweig `6.8` = 6.8.1 plus die Härtung der
 Netzprogramme von `main` (7bc3923c, 22e220c8, 35d24f8e, 9ce95e76, 6bb10060),
