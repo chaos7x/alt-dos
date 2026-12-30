@@ -1,0 +1,9 @@
+p @SS.CMD SS.CMD
+w 14
+t SET SSH_CLIENT=10.0.0.1
+t SS
+w 4
+s c1
+t REGEDIT
+w 6
+s c2

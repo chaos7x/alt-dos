@@ -22,6 +22,9 @@ msgstr "GUI: cannot read .REG file or out of memory\r\n"
 msgid "Registrierungsdatenbank aktualisiert\r\n"
 msgstr "Registry updated\r\n"
 
+msgid "GUI: Die Oberfl\204che l\204uft nicht \201ber SSH.\r\n"
+msgstr "GUI: the desktop does not run over SSH.\r\n"
+
 msgid ""
 "GUI: Die Oberfl\204che l\204uft bereits, mit Alt+Esc dorthin wechseln.\r\n"
 "Programme dort starten oder in CMD einfach ihren Namen eingeben.\r\n"

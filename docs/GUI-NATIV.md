@@ -105,6 +105,32 @@ versuchte es der Kernel und meldete „DLL fehlt: USER“.
   Argumente zusammen höchstens 127 Zeichen haben.
 - FM und andere, die über `CMD /C` starten, können es damit auch.
 
+**Eigene Programme ebenso** (30.12.2026, 6.9; Entscheidung des Nutzers: „GUI
+aufrufen“ statt einer Meldung): FX-Programme mit `FX_FLAG_GUI` (NOTEPAD, CALC,
+CONTROL …) nehmen aus CMD denselben Weg (`run_win`). Vorher brachen sie ohne
+Oberfläche mit „läuft nur in der Oberfläche“ ab; lief sie, öffnete sich das
+Fenster hinten, und CMD wartete auf das Ende. Jetzt wartet CMD auch bei ihnen
+nur auf das Laden, wenn die Oberfläche läuft.
+
+- REGEDIT und POPUP können auch Textmodus (`FX_FLAG_GUITEXT`, `mkfx --text`):
+  Ohne Oberfläche bleiben sie im Textmodus. Läuft sie, gehen sie ohne
+  Argumente dorthin; mit Argumenten (`REGEDIT /S x.reg`) startet CMD sie selbst
+  und wartet.
+- Über SSH (Variable `SSH_CLIENT`, setzt SSHSRV) sieht man den Bildschirm des
+  Rechners nicht: CMD meldet „Grafische Programme laufen nicht über SSH“,
+  Rückgabewert 1, auch bei Win16/Win32; GUI.EXE startet dort nicht, `GuiInit`
+  liefert 0, REGEDIT bleibt also im Textmodus. Einen Telnet-Server gibt es nicht.
+- Fehlt `\DOS\GUI.EXE`, sagt CMD es (Rückgabewert 1); fehlt der Speicher,
+  meldet es GUI.EXE wie bisher.
+- Dabei behoben: Pfade mit Leerzeichen gehen in Anführungszeichen (`WinExec`,
+  `GUI "C:\X Y\PROG.EXE"`, `fx_start`), und GUI.EXE setzt seine Befehlszeile
+  nach ANSI um – `NOTEPAD grün.txt` fand die Datei sonst nicht.
+
+In QEMU geprüft: mit und ohne laufende Oberfläche NOTEPAD mit relativem Pfad
+aus `\Eigene Dateien` (auch aus einer Stapeldatei), Umlaut im Dateinamen (ohne
+laufende Oberfläche), Rechner und HELLOW (Win16) aus dem Ordner mit
+Leerzeichen, `START CLOCK`, REGEDIT, ohne GUI.EXE; SSH mit OpenSSH gegen SSHD.
+
 Dabei behoben: Nach `START GUI` blieb am Ende eine leere Sitzung stehen,
 weil der losgelöste Dienst REGSRV sie offen hielt (`task_end` in
 kernel.c: losgelöste Programme ziehen in die erste Sitzung um).

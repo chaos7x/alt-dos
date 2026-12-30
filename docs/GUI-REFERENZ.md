@@ -48,7 +48,8 @@ void main(void)
 }
 ```
 
-Gebaut wird es mit `mkfx --gui` (im Beispiel-Makefile `GUI = 1`) und
+Gebaut wird es mit `mkfx --gui` (im Beispiel-Makefile `GUI = 1`; mit `--text`
+dazu, wenn es ohne Oberfläche im Textmodus läuft: CMD startet sie dann nicht) und
 `atgui.lib`. Mindestens 8 KB Stapel (`--stack=8192`, das Makefile setzt es):
 die Fensterprozedur kann mitten in einem Aufruf wieder gerufen werden. Menü
 und Dialog zeigt das Beispiel `beispiel\fenster`.

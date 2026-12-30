@@ -302,6 +302,34 @@ Entscheidungen des Nutzers (27./28.12.2026), auf `main` seit der Freigabe der
   Bytefolgen, AIFF, Opus und WMA 1/2. Neue Videoformate kommen nicht in die 6.9
   (siehe 6.10).
 
+#### 6.10: Textprogramme nach `\DOS\COMMAND` (vorgemerkt)
+
+Entscheidung des Nutzers (30.12.2026): „Ja, in der 6.10“, gleich am Anfang, mit
+viel Zeit zum Testen. Vorbild ist Windows 9x: In `\DOS` bleiben Kern und
+grafische Programme, was für die Befehlszeile da ist, kommt nach
+`\DOS\COMMAND`. `\DOS\SYSTEM`, `\DOS\FONTS` und `\DOS\MDOS` bleiben. Noch kein
+Code, Beginn auf Wort des Nutzers. Zu tun:
+
+1. **Suchpfad**: Vorgabe `X:\DOS;X:\` im Kernel und in den Startdateien um
+   `X:\DOS\COMMAND` ergänzen, ebenso beim Aktualisieren in einer vorhandenen
+   CONFIG.SYS/AUTOEXEC.CMD.
+2. **Aktualisieren**: SETUP und SYS löschen oder verschieben die alten Dateien
+   in `\DOS` anhand der eigenen Dateiliste; fremde Dateien bleiben liegen.
+   ATSYS (`subdirs`), build.sh (`DOSFILES`, `HDDOS…`) und die Setup-CD
+   bekommen das Verzeichnis.
+3. **Feste Pfade in unseren eigenen Dateien** (Suche am 30.12.2026, nur
+   wörtlich geschriebene; zusammengesetzte Pfade kommen dazu): AT
+   (`task_at.c`), CMDHELP (`task_cmd.c`), WGET (`task_corefont.c`), HOSTNAME
+   (`task_ctlsys.c`), CONVERT und FORMAT (`task_diskman.c`), DOMJOIN, GPUPDATE
+   und NET (`task_logon.c`, `task_sshdom.c`), SETUP (`task_newhw.c`), PRINT
+   (`task_print.c`), CHKDSK (`task_scandisk.c`), SSHDOM (`task_sshsrv.c`),
+   TASKMAN (`kernel/kernel.c`), RBOX (`task_progman.c`, 5.x); in den
+   Prüfprogrammen MEM (`os2neu.c`) und SORT (`w32ptest.c`). Vorher je Programm
+   festlegen, wohin es gehört. GUI, PROGMAN, CONHOST, WINFILE, WRITE und
+   WINHELP bleiben in `\DOS`; POPUP und REGEDIT können beides.
+   Ein Nachsehen in `\DOS\COMMAND` als Ersatz für alte Pfade in fremden
+   Stapeldateien ist nicht nötig (Nutzer, 30.12.2026: keine anderen Benutzer).
+
 #### 6.10: Video (vorgemerkt)
 
 Entscheidung des Nutzers (30.12.2026): „6.9 ist für audio. Video kommt 6.10“.

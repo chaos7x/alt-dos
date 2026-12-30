@@ -731,6 +731,7 @@ for t in cmd keyb a b c mem more find grep less chkdsk ufat ufat32 uhpfs uexfat 
     case " $LFNAPPS " in *" $t "*) L="$L --lfn" ;; esac
     case " $BINDAPPS " in *" $t "*) L="$L --bind=$B/dstub.bin,$B/dstub.map" ;; esac
     case " $GUIAPPS " in *" $t "*) L="$L --lfn --gui --stack=8192" ;; esac
+    case $t in regedit|popup) L="$L --text" ;; esac     # auch im Textmodus
     [ $t = regsrv ] && L="$L --stack=4096"
     [ $t = cmd ] && L="$L --stack=4096"      # Bloecke in Stapeldateien rekursiv
     R=$(icons_of $t)

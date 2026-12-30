@@ -275,7 +275,9 @@ Weiterarbeit der 286-Linie (freigegeben: `5.0` bis `5.8`, neueste: `v5.8`).
   Programm selbst. Aufrufe ohne Ergebnis werden gebündelt, ein Umlauf
   kostet in QEMU ~0,1 ms. Texte ANSI, `GuiOemToAnsi` für FAPI-Namen. Endet
   ein Programm hart, verschwinden seine Fenster. `mkfx --gui` markiert
-  solche Programme, die GUI startet sie ohne eigene Sitzung. Test
+  solche Programme, die GUI startet sie ohne eigene Sitzung. In CMD genügt
+  der Name: Läuft die Oberfläche nicht, startet sie mit (6.9, 30.12.2026,
+  auch für Win16; über SSH kommt eine Meldung). Test
   `\DEMO\GTEST.EXE`; Entwurf `docs/GUI-NATIV.md`. Seit 23.12.2026 (6.7)
   mit Zwischenablage (`apps/guiclip.c`: Text, eigene Formate, Blöcke über
   64 KB, auf Abruf) und `GuiUnregisterClass`, Test `\DEMO\CLIPTEST.EXE`

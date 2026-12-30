@@ -1,0 +1,4 @@
+@ECHO OFF
+ECHO vor
+NOTEPAD brief.txt
+ECHO nach %ERRORLEVEL%

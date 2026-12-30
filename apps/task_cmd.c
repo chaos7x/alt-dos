@@ -5463,9 +5463,9 @@ static void autochk(void)
         run_late();
 }
 
-/* Programm der Oberflaeche? -> GK_FX (FX_FLAG_GUI), GK_WIN (Win16, auch
-   Win32 fuer die Oberflaeche: das DOS-Programm darin meldet nur "braucht
-   Windows"), sonst 0. Bibliotheken, OS/2- und DPMI-Programme laedt der
+/* Programm der Oberflaeche? -> GK_WIN (eigene mit FX_FLAG_GUI, Win16, auch
+   Win32: das DOS-Programm darin meldet nur "braucht Windows"), GK_FX (kann
+   auch Textmodus, FX_FLAG_GUITEXT: selbst starten), sonst 0. Bibliotheken, OS/2- und DPMI-Programme laedt der
    Kernel selbst (kernel/progkind.c, gui/gsrv.c fx_kind) */
 #define GK_FX   1
 #define GK_WIN  2
@@ -5482,7 +5482,7 @@ static int gui_kind(const char *path)
         if (FAPI_FAILED(n) || n < 16)
             ;
         else if (b[0] == 'C' && b[1] == 'H')
-            r = b[14] & FX_FLAG_GUI ? GK_FX : 0;
+            r = !(b[14] & FX_FLAG_GUI) ? 0 : b[14] & FX_FLAG_GUITEXT ? GK_FX : GK_WIN;
         else if (n >= 64 && b[0] == 'N' && b[1] == 'E')
             r = b[0x36] == 2 && !(b[0x0D] & 0x80) ? GK_WIN : 0;
         else if (n == 96 && b[0] == 'P' && b[1] == 'E' && !b[2])
@@ -5499,17 +5499,24 @@ static int gui_open(void)               /* laeuft sie?                   */
     return !DosQueue(QUEUE_OPEN, &gq, GN_QUEUE);
 }
 
+/* ueber SSH angemeldet (SSHSRV setzt die Variable): den Bildschirm dieses
+   Rechners sieht der Benutzer nicht */
+static int remote(void)
+{
+    return DosGetEnv("SSH_CLIENT", cbuf, 80) != FAPI_ERROR;
+}
+
 /* START gaebe einem FX-Programm der laufenden Oberflaeche sonst eine
    eigene Textsitzung, die leer nach vorn kommt */
 static int gui_prog(int kind)
 {
-    if (kind != GK_FX || !gui_open())
+    if (kind != GK_FX || remote() || !gui_open())
         return 0;
     DosQueue(QUEUE_CLOSE, &gq, 0);
     return 1;
 }
 
-/* Win16-/Win32-Programm der laufenden Oberflaeche geben (gq offen) und
+/* Programm der laufenden Oberflaeche geben (gq offen) und
    warten, bis es geladen ist. cl: voller Pfad und Argumente.
    -> Ergebnis wie WinExec (> 31 = gestartet), 0 = keine Antwort,
    3 = kein Speicher fuer die Uebergabe */
@@ -5558,7 +5565,7 @@ out:
     return r;
 }
 
-/* Windows-Programm: laeuft die Oberflaeche, startet sie es, und CMD ist
+/* Grafisches Programm: laeuft die Oberflaeche, startet sie es, und CMD ist
    gleich wieder bereit; sonst startet GUI.EXE mit dem Programm (wie
    "GUI Programm": CMD wartet auf ihr Ende, START nimmt eine Sitzung) */
 #define CLSZ (FAPI_PATHLEN + FAPI_ARGLEN)       /* cl in run_program     */
@@ -5567,6 +5574,11 @@ static int run_win(char *path, char *args, int sync, char *cl)
     char *in = cbuf;                    /* DGROUP ist fast voll           */
     unsigned r, k;
 
+    if (remote()) {
+        eputs("Grafische Programme laufen nicht \x81" "ber SSH.\n");
+        errorlevel = 1;
+        return 1;
+    }
     if (path[0] && path[1] == ':' && path[2] != '\\' &&
         !DosQCurDirD(up(path[0]) - 'A', in)) {
         if (slen(in) > 3)               /* D:PROG.EXE: Verzeichnis von D: */
@@ -5612,7 +5624,7 @@ static int run_win(char *path, char *args, int sync, char *cl)
         scopy(cl, "C:", CLSZ);
     scopy(cl + 2, "\\DOS\\GUI.EXE", CLSZ - 2);
     if (!exists(cl)) {
-        puts("Windows-Programme brauchen die Oberfl\x84" "che (\\DOS\\GUI.EXE).\n");
+        puts("Grafische Programme brauchen die Oberfl\x84" "che (\\DOS\\GUI.EXE).\n");
         errorlevel = 1;
         return 1;
     }
@@ -5707,8 +5719,8 @@ static int run_program(char *cmd, int sync, int call)
     if (type == 5)
         return run_pif(path, args, sync, call);
     kind = type == 1 ? gui_kind(path) : 0;
-    if (kind == GK_WIN)
-        return run_win(path, args, sync, cl);
+    if (kind == GK_WIN || (!*args && gui_prog(kind)))   /* REGEDIT, POPUP: */
+        return run_win(path, args, sync, cl);           /* mit Schaltern hier */
     k = 0;
     if (type == 2) {                    /* START x.BAT: CMD /C x.BAT */
         if (DosGetEnv("COMSPEC", cl, sizeof(cl)) != FAPI_ERROR)

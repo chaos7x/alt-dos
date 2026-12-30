@@ -1,0 +1,42 @@
+p @ST.CMD ST.CMD
+w 14
+t START GUI
+w 10
+k alt-esc
+w 2
+s b0
+t MD "\Eigene Dateien"
+t CD "\Eigene Dateien"
+t ECHO brief > brief.txt
+t COPY \DOS\CALC.EXE rech.exe
+t \ST
+w 5
+s b1
+k alt-esc
+w 2
+s b2
+t rech
+w 5
+s b3
+k alt-esc
+w 2
+t START CLOCK
+w 5
+s b4
+k alt-esc
+w 1
+t COPY \DEMO\HELLOW.EXE .
+t REGEDIT
+w 6
+s e1
+k alt-esc
+w 1
+t HELLOW
+w 5
+s e2
+k alt-esc
+w 1
+s e3
+t REGEDIT /E \O\X.REG HKLM\SOFTWARE
+w 3
+s e4

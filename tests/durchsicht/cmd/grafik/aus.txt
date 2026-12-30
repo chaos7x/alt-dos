@@ -1,0 +1,31 @@
+p @ST.CMD ST.CMD
+w 14
+t MD "\Eigene Dateien"
+t CD "\Eigene Dateien"
+r ECHO hallo welt > gr
+k bracket_left
+t n.txt
+t ECHO brief > brief.txt
+r NOTEPAD gr
+k bracket_left
+t n.txt
+w 9
+s a1
+k alt-f4
+w 5
+s a2
+t \ST
+w 9
+s a3
+k alt-f4
+w 5
+s a4
+t COPY \DOS\CALC.EXE rech.exe
+t rech
+w 9
+s a5
+k alt-f4
+w 4
+t START CLOCK
+w 9
+s a6

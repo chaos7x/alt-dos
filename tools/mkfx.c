@@ -8,7 +8,7 @@
  *   Linux, Windows  cc -o mkfx mkfx.c
  *   DOS, DOS-Box    wcl -q -mh -bt=dos -fe=mkfx.exe mkfx.c
  *
- *   mkfx [--driver] [--lfn] [--gui] [--stack=N] [--bind=DSTUB.BIN,DSTUB.MAP]
+ *   mkfx [--driver] [--lfn] [--gui [--text]] [--stack=N] [--bind=DSTUB.BIN,DSTUB.MAP]
  *        [--res=A.ICO,B.ICO] [--lang=EN=DATEI] STUB.BIN IMAGE.BIN IMAGE.MAP AUSGABE.EXE [STACK]
  *
  * Zahlen sind durchweg unsigned long und werden byteweise abgelegt, damit
@@ -243,7 +243,7 @@ static u32 res_part(int schreiben, u32 *lend)
 
 static void usage(void)
 {
-    fputs("mkfx [--driver] [--lfn] [--gui] [--stack=N] [--bind=STUB.BIN,STUB.MAP]\n"
+    fputs("mkfx [--driver] [--lfn] [--gui [--text]] [--stack=N] [--bind=STUB.BIN,STUB.MAP]\n"
           "     [--res=A.ICO,B.ICO] [--lang=EN=DATEI] STUB.BIN IMAGE.BIN IMAGE.MAP AUSGABE.EXE [STACK]\n",
           stderr);
     exit(1);
@@ -253,7 +253,7 @@ int main(int argc, char **argv)
 {
     char *arg[5], *bind = NULL, *dmap = NULL, *p;
     const char *image_f, *map_f, *name;
-    int na = 0, i, driver = 0, lfn = 0, gui = 0, gap = 0, have = 0;
+    int na = 0, i, driver = 0, lfn = 0, gui = 0, text = 0, gap = 0, have = 0;
     u32 stack = 0, len, stub_len, code = 0, entry = 0, bss, total, tail = 0;
     u32 fx_off, fx_hdr, image_off, size, res_off = 0, minalloc, sp, k, v;
     u32 doff, dlen, coff, clen, ba, bl, ia, il;
@@ -270,6 +270,8 @@ int main(int argc, char **argv)
             lfn = 1;
         else if (!strcmp(p, "--gui"))
             gui = 1;
+        else if (!strcmp(p, "--text"))
+            text = 1;
         else if (!strncmp(p, "--stack=", 8)) {
             stack = strtoul(p + 8, NULL, 10);
             have = 1;
@@ -401,7 +403,7 @@ int main(int argc, char **argv)
     wr16(fx + 10, stack);
     wr16(fx + 12, entry);
     wr16(fx + 14, (driver ? 1 : 0) | (lfn ? 2 : 0) | (bind ? 4 : 0) |
-                  (gap ? 8 : 0) | (gui ? 16 : 0) | (nres ? 32 : 0));
+                  (gap ? 8 : 0) | (gui ? 16 : 0) | (nres ? 32 : 0) | (text ? 64 : 0));
     if (code) {
         wr16(fx + 16, code);
         if (nres)

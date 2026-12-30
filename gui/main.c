@@ -441,6 +441,12 @@ void gui_main(void)
     }
     if (up)
         gui_twice();
+    if (DosGetEnv("SSH_CLIENT", prog, sizeof(prog)) != NK_ERROR) {
+        static const char __far k_ss[] = "GUI: Die Oberfl\x84" "che l\x84uft nicht \x81" "ber SSH.\r\n";
+        fstrncpy(lbuf, k_ss, sizeof(lbuf));
+        puts(lbuf);
+        DosExit(1);
+    }
     ini_sysdef();                               /* fehlt sie: anlegen  */
     if (!*p) {                                  /* Shell wie Windows   */
         GetPrivateProfileString("boot", "shell", "", args,
