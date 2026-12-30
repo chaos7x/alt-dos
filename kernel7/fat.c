@@ -784,10 +784,15 @@ static int fat_readdir(struct vnode *dir, uint32_t *pos, struct fsnode *out,
 
     if (r)
         return r;
-    if (ln)
+    if (ln) {
+        char *p = name;
         for (i = 0; i < ln; i++)
-            name += utf8_put(name, f->lfn[i]);
-    else
+            p += utf8_put(p, f->lfn[i]);
+        *p = 0;
+        if (p - name < 750)
+            memcpy(p + 1, f->sfn, 13);
+        return 0;
+    } else
         for (i = 0; f->sfn[i]; i++)
             name += utf8_put(name, cp437_uni((uint8_t)f->sfn[i]));
     *name = 0;
@@ -1016,6 +1021,24 @@ static int add_entry(struct vnode *dir, const char *name, uint32_t len,
     }
     if (r)
         return r;
+    /* Umbenennen von 8.3 auf 8.3 im selben Verzeichnis: nur der Name wechselt, in
+     * einem Schritt und am selben Platz (FOR ... DO REN trifft jede Datei einmal) */
+    if (kurz && keep) {
+        struct fsnode o;
+        uint32_t pos = 0, ln;
+        while (!(r = entry(dir, &pos, &o, &ln)) && o.id != keep)
+            ;
+        if (r)
+            return r;
+        if (f->first == pos - 1) {
+            e = slot_w(dir, pos - 1);
+            if (!e)
+                return NK_E_IO;
+            memcpy(e, sfn, 11);
+            e[12] = nt;
+            return 0;
+        }
+    }
     if (at + need > MAXENT)
         return NK_E_FULL;
     while (f->err = 0, !map(dir, (at + need - 1) >> 4, 1, &run)) {
@@ -1143,8 +1166,8 @@ static int fat_rename(struct vnode *dir, struct vnode *vn, struct vnode *dir2,
         n.id = ziel->n.id;
         later(v, ziel->n.start);
     } else {
-        r = add_entry(dir2, name, len, &n, alt);
-        if (r)
+        r = add_entry(dir2, name, len, &n, dir == dir2 ? alt : 0);
+        if (r || n.id == alt)           /* der Eintrag blieb, wo er war */
             return r;
     }
     /* beide im selben Sektor: dann wechselt der Name in einem Schritt */

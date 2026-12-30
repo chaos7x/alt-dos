@@ -272,7 +272,7 @@ static void schedule(void)              /* Interrupts aus */
     current = next;
     sched_switches++;
     if (next->proc)                     /* Kernel-Threads nehmen, was ist */
-        hal_user_switch(&next->proc->vm.as, next->stack, next->fpu);
+        hal_user_switch(&next->proc->vm.as, next->stack, next->fpu, next->v86);
     hal_switch(&prev->sp, next->sp);
     sched_tail();
 }

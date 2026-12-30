@@ -176,6 +176,8 @@ static unsigned relocs(int s, u16 lseg, u16 base)
 
 /* Programm path laden. mode 0/1: neuer Prozess (Parameterblock pseg:poff,
    pseg 0 = keiner), mode 3: Overlay. -> 0 oder Fehler */
+#define E_NATIVE    0xFFFF
+
 static unsigned load(const char *path, unsigned mode, u16 pseg, u16 poff,
                      u16 parent, u16 rip, u16 rcs, struct ld *o)
 {
@@ -207,6 +209,10 @@ static unsigned load(const char *path, unsigned mode, u16 pseg, u16 poff,
             rsz = isz;
     } else {
         isz = sftab[s].size;
+        if (!mode && h[0] == 0x7F && *(u16 *)(h + 1) == 0x4C45 && h[3] == 'F') {
+            e = E_NATIVE;               /* 32 Bit: Sache von AT-DOS 7.x  */
+            goto out;
+        }
         if (!isz || isz > 0xFF00UL) {   /* leer: 0Bh wie MS-DOS          */
             e = E_FORMAT;
             goto out;
@@ -397,6 +403,41 @@ static void dosx_redirect(u16 *pseg, u16 *poff)
     *poff = (u16)wl_pb;
 }
 
+/* Programm fuer AT-DOS 7.x: der Wirt startet es (INT E0h 35h) und wartet; die
+   Box der 6.x kennt den Aufruf nicht -> 0Bh */
+static unsigned native(u16 pseg, u16 poff)
+{
+    static u16 io[3][3];
+    static char dir[70];
+    struct rregs r;
+    unsigned i;
+    int s;
+    for (i = 0; i < 3; i++) {
+        s = hnd_sft(i);
+        io[i][0] = s < 0 ? 0xFFFE : sftab[s].hnd;
+        if (s >= 0 && sftab[s].flags & 0x80)
+            io[i][0] = sftab[s].hnd == DV_CON ? 0xFFFF : 0xFFFE;
+        else if (s >= 0) {
+            io[i][1] = (u16)sftab[s].pos;
+            io[i][2] = (u16)(sftab[s].pos >> 16);
+        }
+    }
+    canon(".", dir, 0);
+    r.ax = 0x3500;
+    r.bx = W(pseg, poff + 2);
+    r.es = W(pseg, poff + 4);
+    r.cx = 0;
+    r.dx = (u16)ep;
+    r.di = (u16)dir;
+    r.si = (u16)io;
+    r.ds = kseg;
+    bint(0xE0, &r);
+    if (r.bx != 0x4B4F)
+        return E_FORMAT;
+    ret_code = r.ax & 0xFF;
+    return r.cx;
+}
+
 struct frame __far *exec_fn(struct frame __far *f)
 {
     struct ld o;
@@ -414,7 +455,10 @@ struct frame __far *exec_fn(struct frame __far *f)
         dosx_redirect(&pseg, &poff);
     if (e != 0 ||
         (e = load(ep, al, pseg, poff, par, f->ip, f->cs, &o)) != 0) {
-        set_err(f, e);
+        if (e == E_NATIVE && (e = native(pseg, poff)) == 0)
+            f->fl &= ~FL_CF;
+        else
+            set_err(f, e);
         return f;
     }
     setver_dx = 0;

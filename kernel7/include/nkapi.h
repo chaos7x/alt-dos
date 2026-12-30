@@ -80,7 +80,9 @@
 #define NK_SOUND        58  /* Handle, NKS_*, zwei Argumente    siehe unten */
 #define NK_CD           59  /* Buchstabe, NKCD_*, zwei Argumente 0           */
 #define NK_DEV_NEXT     60  /* Nummer, struct nk_devinfo *      0           */
-#define NK_NCALLS       61
+#define NK_VCPU         61  /* NKVC_*                           siehe unten */
+#define NK_CON_READ     62  /* Konsole, Zellen, Anzahl, ab Zelle  Anzahl     */
+#define NK_NCALLS       63
 
 /* NK_CREATE */
 #define NKO_EVENT        0  /* bleibt gesetzt bis NK_RESET */
@@ -237,7 +239,9 @@ struct nk_fileinfo {
 struct nk_dirent {          /* NK_READDIR; am Ende NK_E_NOTFOUND */
     struct nk_fileinfo i;
     uint32_t name_len;
-    char name[768];         /* UTF-8, mit 0 am Ende */
+    char name[768];         /* UTF-8, mit 0 am Ende. Dahinter der kurze Name in
+                             * CP437, falls das Dateisystem einen anderen als den
+                             * langen kennt, sonst eine weitere 0 */
 };
 /* NK_VOLINFO. Ein Laufwerk, das noch kein Dateisystem hat, liefert NKV_RAW
  * und fs = ""; Dateien gibt es dort nicht (NK_E_FORMAT), NKF_VOLUME geht. */
@@ -357,7 +361,7 @@ struct nk_procstat {
 
 /* Konsole als Bild. Zelle = Zeichen in CP437 | Farbe << 8, gezaehlt ab links
  * oben, zeilenweise. NK_CON_DRAW zeigt alles in einem Zug, was hinter dem Bild
- * laege, faellt weg. NKC_FULL gibt dem Programm alle Zeilen, auch Titel und
+ * laege, faellt weg; NK_CON_READ liest es. NKC_FULL gibt dem Programm alle Zeilen, auch Titel und
  * Status; das Bild darunter kommt zurueck, wenn es sie abgibt oder endet. Hat
  * sie schon ein anderer: NK_E_BUSY. */
 struct nk_coninfo {
@@ -370,6 +374,10 @@ struct nk_coninfo {
 #define NK_TITLE         32
 #define NKC_FULL         1
 #define NKC_HIDDEN       2  /* Cursor aus */
+#define NKC_RAW          8  /* mit NKC_FULL: NK_READ liefert je Taste zwei uint16_t,
+                             * auch beim Loslassen: wie sonst (0 = nichts davon,
+                             * NKK_BREAK bei Strg+C) und Satz 1 der Tastatur, Bit 7:
+                             * mit E0h davor, Bit 8: losgelassen; 0: unbekannt */
 #define NKC_FRONT        4  /* auf dem Bildschirm, nur NK_CON_INFO */
 #define NKC_SET_CURSOR   1  /* NK_CON_SET: row, col und NKC_HIDDEN gelten */
 #define NKC_SET_FULL     2  /* ... NKC_FULL gilt, nur in der eigenen Sitzung */
@@ -411,6 +419,39 @@ struct nk_session {
 #define NK_PORTNAME      32
 #define NK_TRY           0xFFFFFFFEUL
 #define NK_COLOR         0xFFFFFFFDUL
+
+/* --- Prozessor fuer Real-Mode-Programme (DOS-Box) ---------------------------
+ * Fuehrt Code im Real Mode aus, bis etwas zu tun ist, das zu einem Rechner
+ * gehoert und nicht zum Prozessor. Wie er das macht (V86, spaeter VT-x oder
+ * ein Emulator), sieht man von aussen nicht. Von DOS, BIOS und Geraeten weiss
+ * der Kernel nichts.
+ *
+ * NKVC_NEW legt ihn an, je Prozess einen: Ergebnis ist die Adresse von struct
+ * nk_vcpu, sein Speicher (NK_VCPU_MEM Byte, erst leer) beginnt bei Adresse 0
+ * des Prozesses. Vorher darf dort nichts liegen, also als Erstes aufrufen.
+ * NKVC_RUN laesst ihn mit den Registern aus struct nk_vcpu laufen und liefert
+ * NKVX_*, die Register sind dann nachgetragen.
+ *
+ * Interrupts, CLI, STI, PUSHF, POPF, INT und IRET erledigt der Kernel selbst,
+ * das Interruptflag gilt nur im Programm. Mit kick holt ein anderer Thread ihn
+ * heraus, sobald das Flag es erlaubt (NKVK_IRQ) oder sofort (NKVK_NOW). */
+#define NKVC_NEW         0
+#define NKVC_RUN         1
+#define NK_VCPU_MEM      0x110000
+#define NKVX_OP          1  /* CS:IP zeigt auf einen Befehl, den der Aufrufer
+                             * nachbildet: IN, OUT, HLT, unbekannte */
+#define NKVX_PAGE        2  /* CS:IP greift auf addr zu, dort ist nichts */
+#define NKVX_KICK        3  /* wegen kick; loeschen muss es der Aufrufer */
+#define NKVX_FPU         4  /* Gleitkommafehler (IRQ 13) */
+#define NKVK_IRQ         1
+#define NKVK_NOW         2
+struct nk_vcpu {
+    uint32_t edi, esi, ebp, rsv0, ebx, edx, ecx, eax;
+    uint32_t eip, cs, eflags, esp, ss, es, ds, fs, gs;
+    uint32_t addr, write;               /* NKVX_PAGE */
+    volatile uint32_t kick;             /* NKVK_* */
+    uint32_t exits;                     /* zaehlt mit, wie oft er herauskam */
+};
 
 /* --- Serielle Anschluesse --------------------------------------------------
  * NK_CREATE(NKO_SERIAL, 0-3) oeffnet COM1 bis COM4: NK_E_NOTFOUND = den gibt es

@@ -181,7 +181,8 @@ static void taste(uint8_t sc, int up)
 static void key(uint8_t sc, int up)
 {
     struct nk_input e;
-    if (!cons_gfx_front()) {
+    int raw = cons_raw();
+    if (!cons_gfx_front() && !raw) {
         taste(sc, up);
         return;
     }
@@ -195,6 +196,8 @@ static void key(uint8_t sc, int up)
     e.k.up = up != 0;
     if (cons_gfx_front())               /* Alt+Esc hat umgeschaltet */
         disp_input(&e);
+    else if (raw && cons_raw())
+        cons_rawkey(e.k.key, (uint16_t)(e.k.code | (up ? 0x100 : 0)));
 }
 
 uint8_t kbd_leds(void) { return leds; }

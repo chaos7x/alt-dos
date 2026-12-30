@@ -20,13 +20,14 @@ int vm_init(struct vm *vm)
 {
     list_init(&vm->regions);
     mutex_init(&vm->lock);
+    vm->lo = USER_LO;
     return hal_as_init(&vm->as) ? 0 : NK_E_NOMEM;
 }
 
 /* Bereich muss ganz im Programmteil liegen; Laenge auf Seiten gerundet */
-static int range_ok(uint32_t addr, uint32_t *len)
+static int range_ok(const struct vm *vm, uint32_t addr, uint32_t *len)
 {
-    if ((addr & (PAGE_SIZE - 1)) || addr < USER_LO || addr >= USER_HI ||
+    if ((addr & (PAGE_SIZE - 1)) || addr < vm->lo || addr >= USER_HI ||
         !*len || *len > USER_HI - addr)
         return 0;
     *len = UP(*len);
@@ -73,7 +74,7 @@ int vm_add(struct vm *vm, uint32_t lo, uint32_t len, uint32_t prot,
            const char *src, struct vnode *vn, uint32_t pg, uint32_t srclen)
 {
     int r;
-    if (!range_ok(lo, &len))
+    if (!range_ok(vm, lo, &len))
         return NK_E_ARG;
     mutex_lock(&vm->lock);
     r = add(vm, lo, len, prot, src, vn, pg, srclen);
@@ -88,7 +89,7 @@ static int32_t place(struct vm *vm, uint32_t addr, uint32_t len, uint32_t prot,
     uint32_t at = addr ? addr : GRAIN;
     int r = NK_E_NOMEM;
 
-    if ((prot & ~7UL) || !range_ok(at, &len))
+    if ((prot & ~7UL) || !range_ok(vm, at, &len))
         return NK_E_ARG;
     mutex_lock(&vm->lock);
     if (!addr)                          /* erste Luecke, die reicht */
@@ -189,7 +190,7 @@ int vm_free(struct vm *vm, uint32_t addr, uint32_t len)
             len = reg(p)->hi - addr;
         mutex_unlock(&vm->lock);
     }
-    if (!range_ok(addr, &len))
+    if (!range_ok(vm, addr, &len))
         return r;
     mutex_lock(&vm->lock);
     if (covered(vm, addr, addr + len) && !(r = split(vm, addr)) &&
@@ -211,7 +212,7 @@ int vm_protect(struct vm *vm, uint32_t addr, uint32_t len, uint32_t prot)
     uint32_t a;
     int r = NK_E_ARG;
 
-    if ((prot & ~7UL) || !range_ok(addr, &len))
+    if ((prot & ~7UL) || !range_ok(vm, addr, &len))
         return r;
     mutex_lock(&vm->lock);
     if (covered(vm, addr, addr + len) && !(r = split(vm, addr)) &&
@@ -371,7 +372,7 @@ void vm_destroy(struct vm *vm)          /* nur noch vm_count kann kommen */
 
 static int user_ok(uint32_t a, uint32_t n)
 {
-    return a >= USER_LO && a < USER_HI && n <= USER_HI - a;
+    return a >= current->proc->vm.lo && a < USER_HI && n <= USER_HI - a;
 }
 
 int copy_in(void *d, uint32_t user, uint32_t n)

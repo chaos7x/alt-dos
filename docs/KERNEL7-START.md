@@ -1111,6 +1111,16 @@ denselben Quellen wie in der 6.9 (`docs/NETBIOS-BOX.md`, Abschnitt 14) und reden
 sich selbst, zweiter Name, 340 Zeichen mit Umlauten, Antwort aus dem Fenster. `nettest.py` ruft dazu `NC -l` an: 1 MB und
 sechs Verbindungen zugleich, auch mit Paketverlust. Mit Windows selbst nur in der 6.9 geprüft.
 
+## DOS-Box
+
+30.12.2026: `COMMAND` und Textprogramme für DOS laufen, mit `ATDOSCM.SYS` und COMMAND.COM der 6.x. `DOSBOX.EXE` ist
+ein Programm in Ring 3 (`kernel7/box/`), der Kernel führt nur den Real-Mode-Code aus (`NK_VCPU`). Aufbau, Kosten,
+Lücken und Prüfung: `docs/BOX-7X.md`. Zum Bauen von `ATDOSCM.SYS` braucht `kernel7/build.sh` Open Watcom
+(`WATCOM=`); ohne fehlt es im Abbild.
+
+Nebenbei: Umbenennen von einem 8.3-Namen auf einen anderen im selben Verzeichnis behält auf FAT den Platz
+(vorher fand eine laufende Suche die Datei noch einmal).
+
 ## Laufwerke umwandeln (CONVERT)
 
 30.12.2026, Auftrag des Nutzers: `CONVERT D: /FS:NTFS` macht aus einem Laufwerk eins mit einem anderen
@@ -1761,7 +1771,7 @@ Datei/Standardgruppen.
 **Grenzen:** Paintbrush malt mit höchstens 256 Farben; ein Foto wird beim Öffnen auf 216
 Farben gerastert und auch so gespeichert. Der Zeiger ist immer der Pfeil. Gedruckt wird
 ohne Rückfrage auf dem Standarddrucker. Nicht dabei: Registrierungs-Editor (die 7.x hat
-keine Registrierung), PIF-Editor (keine DOS-Box).
+keine Registrierung), PIF-Editor (die DOS-Box wertet noch keine PIF-Dateien aus).
 
 ### Makrorecorder
 
@@ -1936,8 +1946,8 @@ LPT1 bis LPT3; Programme, Seitendatei und Druckmodule merken davon nichts.
   Server mit SMB, `NET USE LPT2: \\server\drucker`) startet wie in der 6.9 einen Dienst in
   Ring 3 (`LPR`, `SMBCLI`), der den Namen bedient. Der Kernel weiß vom Protokoll nichts: es ist
   derselbe Weg wie bei den Netzlaufwerken, nur mit `NKFS_LPT` statt eines Buchstabens.
-  Jede Verbindung ist ein eigener Dienst mit rund 160 KB: Laufwerk und Netzdrucker zugleich brauchen
-  3 MB RAM, mit 2 MB geht nur eines von beiden (Prüfung `smbtest.py`).
+  Jede Verbindung ist ein eigener Dienst mit rund 160 KB. Netzlaufwerke werden ab 4 MB RAM geprüft;
+  mit 2 MB geht dabei der Speicher aus.
   Jedes Öffnen bis Schließen ist ein Auftrag. `LPR Ziel Datei` druckt ohne Namen.
 - **Anzeige:** Die Systemsteuerung sagt unter „Drucker“ neben dem Anschluss, was daran hängt,
   die Diagnose nennt den Namen beim USB-Gerät.
@@ -2939,5 +2949,5 @@ Baurechner und in QEMU.
 
 ## Nächste Schritte (Vorschlag)
 
-1. DOS-Box mit `ATDOSCM`.
+1. DOS-Box Stufe 2 und 3 (`docs/BOX-7X.md`), danach Benutzer und Rechte.
 2. Weitere Grafikkarten (erst nach Rücksprache).

@@ -534,7 +534,7 @@ unsigned DosFindEntry(struct fapi_dirent *e, unsigned nr, const char *dir)
 {
     static struct nk_dirent d;
     static char name[NK_PATHMAX];
-    unsigned n, k;
+    unsigned n, k, kurz = nr & FIND_SNAME;
     char *p = lib_path(dir && *dir ? dir : ".", 0, &n);
     int32_t r;
 
@@ -563,6 +563,12 @@ unsigned DosFindEntry(struct fapi_dirent *e, unsigned nr, const char *dir)
         }
     } while (f_next++ < nr);
     entry(e, &d);
+    if (kurz) {                         /* wie 6.x: "" = keiner bekannt */
+        struct fapi_dirent_s *s = (struct fapi_dirent_s *)e;
+        for (k = 0; k < 12 && d.name_len + 1 + k < sizeof d.name && d.name[d.name_len + 1 + k]; k++)
+            s->sname[k] = d.name[d.name_len + 1 + k];
+        s->sname[k] = 0;
+    }
     return 0;
 }
 

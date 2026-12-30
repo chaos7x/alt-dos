@@ -52,6 +52,7 @@ struct console {
     uint8_t hidden;                     /* NKC_VIEW: nie auf der Karte */
     struct view *view;
     uint8_t head, tail;
+    uint8_t raw;                        /* NKC_RAW */
     uint16_t ring[RING];
     char title[NK_TITLE];
 };
@@ -429,7 +430,7 @@ int cons_attach(struct console *c, const char *name)
 void cons_detach(struct console *c, const void *owner)
 {
     uint32_t f;
-    cons_full(c, owner, 0);
+    cons_full(c, owner, 0, 0);
     f = hal_irq_save();
     if (!--c->procs) {
         c->closed = 1;
@@ -534,17 +535,22 @@ uint32_t cons_nr(const struct console *c) { return c ? c->nr : 0; }
 
 /* --- Tasten ------------------------------------------------------------- */
 
-static int key_to(struct console *c, uint16_t k)
+static int raw_to(struct console *c, uint16_t k, uint16_t code)
 {
-    uint8_t n = (uint8_t)((c->head + 1) % RING);
-    if (n == c->tail)
+    unsigned n = c->raw ? 2 : 1;
+    if ((c->tail + RING - 1U - c->head) % RING < n)
         return 0;                       /* voll: Taste verfaellt */
     c->ring[c->head] = k;
-    c->head = n;
+    if (n == 2)
+        c->ring[(c->head + 1U) % RING] = code;
+    c->head = (uint8_t)((c->head + n) % RING);
     event_set(&c->ready);
     return 1;
 }
+static int key_to(struct console *c, uint16_t k) { return raw_to(c, k, 0); }
 void cons_key(uint16_t k) { key_to(front, k); }     /* [I] an die vorn */
+int  cons_raw(void) { return front->raw; }
+void cons_rawkey(uint16_t k, uint16_t code) { raw_to(front, k, code); }
 
 /* [I] Strg+C: an das zuletzt angelegte Ereignis der Sitzung vorn. Hat keins
  * ihrer Programme eins, endet sie (START EDIT und Aehnliches). */
@@ -583,7 +589,7 @@ struct waitobj *cons_ready(struct console *c) { return &c->ready; }
 
 /* --- Bild fuer Programme (NK_CON_*) ------------------------------------- */
 
-int cons_full(struct console *c, const void *owner, int on)
+int cons_full(struct console *c, const void *owner, int on, int raw)
 {
     uint32_t f, pg = on && c->full_owner != owner ? page_alloc() : 0;
     const struct screen *vorher;
@@ -609,6 +615,12 @@ int cons_full(struct console *c, const void *owner, int on)
         alt = c->full.cell;
         c->full_owner = 0;
         c->act = &c->normal;
+    }
+    if (c->full_owner == (on ? owner : 0) && c->raw != raw) {
+        c->raw = (uint8_t)raw;          /* halbe Paare soll keiner lesen */
+        c->tail = c->head;
+        if (!c->closed)
+            event_reset(&c->ready);
     }
     if (c->act != vorher)               /* nicht bei jedem Programmende */
         mark(c, c->hidden || c->act == &c->full ? ALL : ALL >> 2);
@@ -677,6 +689,16 @@ void cons_cells(struct console *c, uint32_t pos, const uint16_t *z, uint32_t n)
     hal_irq_restore(f);
 }
 void cons_flush(void) { flush(); }
+
+/* dasselbe zurueck: hoechstens n Zellen ab pos lesen -> Anzahl */
+uint32_t cons_look(struct console *c, uint32_t pos, uint16_t *z, uint32_t n)
+{
+    uint32_t f = hal_irq_save(), all = (uint32_t)c->act->rows * COLS;
+    n = pos >= all ? 0 : n < all - pos ? n : all - pos;
+    memcpy(z, c->act->cell + pos, n * 2);
+    hal_irq_restore(f);
+    return n;
+}
 
 static void put(struct console *k, const char *s, size_t n, int prog, uint8_t attr)
 {

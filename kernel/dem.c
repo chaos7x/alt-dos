@@ -140,13 +140,14 @@ static unsigned errmap(unsigned r, unsigned def)
     return FAPI_ERRCODE(r, def, FERR_DOS);      /* include/fapi_err.h */
 }
 
-/* Pruefsumme eines Namens in FCB-Form (Suchzustand) */
-static unsigned h11(const char *f)
+/* Pruefsumme eines Namens in FCB-Form (Suchzustand, dort 16 Bit - auch in der
+   Box der 7.x, die diese Datei mit 32 Bit uebersetzt: kernel7/box/dem.c) */
+static unsigned short h11(const char *f)
 {
     unsigned h = 0, k;
     for (k = 0; k < 11; k++)
         h = (h << 5) + h + (unsigned char)f[k];
-    return h;
+    return (unsigned short)h;
 }
 
 /* Zwei verschiedene Pruefsummen des Pfads (SHARE): eine allein genuegt

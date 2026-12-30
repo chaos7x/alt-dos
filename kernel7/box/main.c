@@ -1,0 +1,412 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later
+ * AT-DOS 7.x - DOSBOX.EXE: ein Rechner fuer DOS-Programme, als ganz normales
+ * Programm (wie NTVDM). Darin laeuft das DOS der 6.x, ATDOSCM.SYS, samt
+ * BOXSHELL und COMMAND.COM unveraendert.
+ *
+ * Ein Thread fuehrt den Prozessor (NK_VCPU) und bildet dabei alles nach, was
+ * herauskommt. Der zweite wartet auf Tasten und den naechsten Takt und holt
+ * den ersten dann heraus; gerechnet wird nur im ersten, Sperren gibt es keine. */
+#include "box.h"
+
+#define CM_SEG  0x70                    /* hierher laedt ein DOS seinen Kern */
+
+struct nk_vcpu *cpu;
+u8 *volatile box_mem;
+int32_t con;
+u8 sys_drive;
+char box_args[FAPI_ARGLEN];
+int box_redir;
+
+static int32_t ev_cpu, ev_done;         /* Wecker -> Prozessor, Prozessor -> Wecker */
+static volatile int wake_ms = 50;       /* so lange darf der Wecker schlafen */
+static u8 asleep;                       /* in box_sleep */
+void box_full(int on)
+{
+    struct nk_coninfo i;
+    memset(&i, 0, sizeof i);
+    i.flags = on ? NKC_FULL | NKC_RAW : 0;
+    nk3(NK_CON_SET, con, &i, NKC_SET_FULL);
+}
+static int32_t box_conset(unsigned what, u32 flags)
+{
+    struct nk_coninfo i;
+    memset(&i, 0, sizeof i);
+    i.flags = flags;
+    return nk3(NK_CON_SET, con, &i, what);
+}
+
+uint64_t box_us64(void)
+{
+    uint64_t t;
+    nk1(NK_CLOCK, &t);
+    return t;
+}
+u32 box_us(void) { return (u32)box_us64(); }
+
+void box_exit(unsigned rc)
+{
+    scr_update(1);
+    box_conset(NKC_SET_FULL, 0);
+    scr_leave();
+    DosExit(rc);
+}
+
+int vec_def(unsigned n)
+{
+    return M16(0, n * 4 + 2) == VBIOS && M16(0, n * 4) == (n == 8 ? 0x400 : n * 4);
+}
+
+void box_int(unsigned n)
+{
+    u32 sp = cpu->esp;
+    M16(cpu->ss, sp - 2) = (u16)cpu->eflags;
+    M16(cpu->ss, sp - 4) = (u16)cpu->cs;
+    M16(cpu->ss, sp - 6) = (u16)cpu->eip;
+    cpu->esp = (sp & 0xFFFF0000UL) | ((sp - 6) & 0xFFFF);
+    cpu->eip = M16(0, n * 4);
+    cpu->cs = M16(0, n * 4 + 2);
+    cpu->eflags &= ~(FL_IF | 0x100);
+}
+
+static volatile u8 woken;
+static void crash(const char *why) __attribute__((noreturn));
+
+void box_wantirq(void)
+{
+    if (!woken)
+        cpu->kick = NKVK_IRQ;
+    if (woken)                          /* gerade dazwischengekommen */
+        cpu->kick = NKVK_NOW;
+}
+
+/* --- Wecker ------------------------------------------------------------- */
+
+static void waker(void *arg)
+{
+    int32_t w[1] = { con };
+    (void)arg;
+    for (;;) {
+        nk4(NK_WAIT, w, 1, NKW_ANY, wake_ms);
+        woken = 1;
+        cpu->kick = NKVK_NOW;
+        nk1(NK_SIGNAL, ev_cpu);
+        nk_wait1(ev_done, NK_FOREVER);  /* bis box_poll alles geholt hat */
+    }
+}
+
+/* Die Meldung des Weckers abholen: Tasten lesen, Zeit fortschreiben */
+void box_poll(void)
+{
+    static u16 k[32];
+    static u8 shown, held;
+    int n, got = 0;
+    if (!woken)
+        return;
+    woken = 0;
+    cpu->kick = 0;
+    nk_wait1(ev_cpu, 0);
+    while (kbd_room() && !nk_wait1(con, 0) &&
+           (n = nk4(NK_READ, con, k, 4, 0)) == 4) {
+        if (k[0] == NKK_BREAK)
+            k[0] = 0x2E03;              /* Strg+C: Sache des DOS */
+        else if (k[0] == NKK_ALT)
+            k[0] = 0;
+        else if (k[0] >= 0x100)
+            k[0] = (u16)((k[0] & 0xFF) << 8);
+        else if (k[0])
+            k[0] |= (u16)((k[1] & 0x7F) << 8);
+        if ((k[1] & 0x7F) == 0x1D)      /* Strg+Alt+Ende: die Box abbrechen */
+            held = (u8)((held & ~1) | !(k[1] >> 8));
+        else if ((k[1] & 0x7F) == 0x38)
+            held = (u8)((held & ~2) | !(k[1] >> 8) << 1);
+        else if ((k[1] & 0x1FF) == (0x80 | 0x4F) && held == 3)
+            crash("Strg+Alt+Ende");
+        if (k[1]) {                     /* 0: aus einem Fenster, nur das Zeichen */
+            if (k[1] & 0x80)
+                dev_key(0xE0);
+            dev_key((u8)((k[1] & 0x7F) | (k[1] >> 8 ? 0x80 : 0)));
+        }
+        if (k[0])
+            kb_put(k[0]);
+        got = 1;
+    }
+    dev_time();
+    if (++shown & 1 || !wake_ms)
+        scr_update(0);
+    if (got)
+        asleep = 0;
+    wake_ms = dev_next(asleep);
+    nk1(NK_SIGNAL, ev_done);
+}
+
+/* Der Prozessor hat nichts zu tun */
+void box_sleep(unsigned ms)
+{
+    scr_update(0);
+    asleep = ms == NK_FOREVER;
+    nk_wait1(ev_cpu, ms);
+    dev_time();
+    box_poll();
+    asleep = 0;
+}
+
+/* --- Befehle, die der Prozessor nicht selbst kann ----------------------- */
+
+static void crash(const char *why)
+{
+    static char s[] = "\r\nDOS-Programm abgebrochen: ";
+    static const char h[] = "0123456789ABCDEF";
+    char b[40], *p = b;
+    u32 v = cpu->cs << 16 | (cpu->eip & 0xFFFF);
+    int i;
+    scr_update(1);
+    box_conset(NKC_SET_FULL, 0);
+    scr_leave();
+    puts(s + 2);
+    puts(why);
+    *p++ = ' '; *p++ = 'b'; *p++ = 'e'; *p++ = 'i'; *p++ = ' ';
+    for (i = 28; i >= 0; i -= 4) {
+        *p++ = h[v >> i & 15];
+        if (i == 16)
+            *p++ = ':';
+    }
+    *p++ = ' '; *p++ = '(';
+    for (i = 0; i < 6; i++) {
+        *p++ = h[M8(cpu->cs, cpu->eip + i) >> 4];
+        *p++ = h[M8(cpu->cs, cpu->eip + i) & 15];
+        *p++ = i < 5 ? ' ' : ')';
+    }
+    *p++ = '\n';
+    *p = 0;
+    puts(b);
+    DosExit(255);
+}
+
+static u32 in(unsigned p, unsigned w)
+{
+    u32 v = port_in(p);
+    if (w > 1)
+        v |= (u32)port_in(p + 1) << 8;
+    if (w > 2)
+        v |= (u32)port_in(p + 2) << 16 | (u32)port_in(p + 3) << 24;
+    return v;
+}
+static void out(unsigned p, u32 v, unsigned w)
+{
+    unsigned i;
+    for (i = 0; i < w; i++)
+        port_out(p + i, (u8)(v >> 8 * i));
+}
+
+/* INS, OUTS; rep: CX-mal */
+static void strio(int isout, unsigned w, int rep, unsigned seg, int a32)
+{
+    u32 n = rep ? (a32 ? cpu->ecx : CX) : 1;
+    int d = cpu->eflags & 0x400 ? -(int)w : (int)w;
+    for (; n; n--) {
+        if (isout) {
+            u8 *s = mp(seg, SI);
+            out(DX, w == 1 ? *s : w == 2 ? *(u16 *)(void *)s : *(u32 *)(void *)s, w);
+            SI = (u16)(SI + d);
+        } else {
+            u32 v = in(DX, w);
+            memcpy(mp(cpu->es, DI), &v, w);
+            DI = (u16)(DI + d);
+        }
+    }
+    if (rep) {
+        if (a32)
+            cpu->ecx = 0;
+        else
+            CX = 0;
+    }
+}
+
+static void halt(void)
+{
+    if (!(cpu->eflags & FL_IF))
+        crash("HLT ohne Interrupts");
+    while (!dev_due())
+        box_sleep(1000);
+}
+
+static void op(void)
+{
+    u32 ip = cpu->eip, w = 2, p;
+    unsigned seg = cpu->ds;
+    int rep = 0, a32 = 0;
+    u8 b;
+
+    for (;; ip++) {
+        b = M8(cpu->cs, ip);
+        if (b == 0x66)      w = 4;
+        else if (b == 0x67) a32 = 1;
+        else if (b == 0xF2 || b == 0xF3) rep = 1;
+        else if (b == 0x2E) seg = cpu->cs;
+        else if (b == 0x36) seg = cpu->ss;
+        else if (b == 0x3E) seg = cpu->ds;
+        else if (b == 0x26) seg = cpu->es;
+        else if (b == 0x64) seg = cpu->fs;
+        else if (b == 0x65) seg = cpu->gs;
+        else if (b != 0xF0) break;
+        if (ip - cpu->eip > 12)
+            crash("ung\x81ltiger Befehl");
+    }
+    p = M8(cpu->cs, ip + 1);
+    switch (b) {
+    case 0x63:                          /* ARPL: die Eing\x84nge des BIOS */
+        if (cpu->cs != VBIOS)
+            break;
+        cpu->eip = ip + 2;
+        svc_cf = svc_zf = 0xFF;
+        p == 0xE0 ? box_call() : bios_int(p);
+        /* die Flags des Aufrufers liegen auf dem Stapel, IRET folgt */
+        if (svc_cf != 0xFF)
+            M16(cpu->ss, cpu->esp + 4) = (u16)((M16(cpu->ss, cpu->esp + 4) & ~FL_CF) |
+                                               (svc_cf ? FL_CF : 0));
+        if (svc_zf != 0xFF)
+            M16(cpu->ss, cpu->esp + 4) = (u16)((M16(cpu->ss, cpu->esp + 4) & ~FL_ZF) |
+                                               (svc_zf ? FL_ZF : 0));
+        return;
+    case 0xF4:
+        cpu->eip = ip + 1;
+        halt();
+        return;
+    case 0xE4: AL = port_in(p); ip++; goto done;
+    case 0xE6: port_out(p, AL); ip++; goto done;
+    case 0xEC: AL = port_in(DX); goto done;
+    case 0xEE: port_out(DX, AL); goto done;
+    case 0xE5: ip++; goto inw;
+    case 0xED: p = DX;
+    inw:
+        if (w == 2)
+            AX = (u16)in(p, 2);
+        else
+            cpu->eax = in(p, 4);
+        goto done;
+    case 0xE7: ip++; out(p, cpu->eax, w); goto done;
+    case 0xEF: out(DX, cpu->eax, w); goto done;
+    case 0x6C: strio(0, 1, rep, seg, a32); goto done;
+    case 0x6D: strio(0, w, rep, seg, a32); goto done;
+    case 0x6E: strio(1, 1, rep, seg, a32); goto done;
+    case 0x6F: strio(1, w, rep, seg, a32); goto done;
+    case 0x0F:
+        if (p == 0x20 && M8(cpu->cs, ip + 2) == 0xC0) {     /* MOV EAX, CR0 */
+            cpu->eax = 0x11;
+            ip += 2;
+            goto done;
+        }
+        if (p == 0x06 || p == 0x08 || p == 0x09) {  /* CLTS, INVD, WBINVD */
+            ip++;
+            goto done;
+        }
+        break;
+    done:
+        cpu->eip = (ip + 1) & 0xFFFF;
+        return;
+    }
+    if (vec_def(6))
+        crash("ung\x81ltiger Befehl");
+    box_int(6);                         /* wie die CPU: Sache des Programms */
+}
+
+/* --- Start -------------------------------------------------------------- */
+
+static int load(const char *name, u32 at, u32 max)
+{
+    char p[40];
+    unsigned h, n, got = 0;
+    p[0] = (char)('A' + sys_drive);
+    memcpy(p + 1, ":\\DOS\\MDOS\\", 11);
+    memcpy(p + 12, name, lib_len(name) + 1);
+    h = DosOpen(p);
+    if (FAPI_FAILED(h))
+        return 0;
+    while (got < max && !FAPI_FAILED(n = DosRead(h, box_mem + at + got, max - got)) && n)
+        got += n;
+    DosClose(h);
+    return (int)got;
+}
+
+/* DOSBOX "C:\\Langer Name\\PROG.EXE" Argumente -> kurzer Pfad; ohne: COMMAND */
+static void get_args(void)
+{
+    static char a[FAPI_ARGLEN];
+    char *p = a, *e;
+    unsigned l;
+    DosGetArgs(a);
+    while (*p == ' ')
+        p++;
+    if (*p != '"') {
+        memcpy(box_args, p, lib_len(p) + 1);
+        return;
+    }
+    for (e = ++p; *e && *e != '"'; e++)
+        ;
+    if (*e)
+        *e++ = 0;
+    path_short(p, box_args, sizeof box_args);
+    l = lib_len(box_args);
+    if (l + lib_len(e) < sizeof box_args)
+        memcpy(box_args + l, e, lib_len(e) + 1);
+}
+
+void main(void)
+{
+    static u32 stack[1024];
+    struct nk_fileinfo fi;
+    char v[80];
+    int32_t r = nk1(NK_VCPU, NKVC_NEW);
+    unsigned i;
+
+    if (r < 0) {
+        puts("DOS-Box: kein Speicher frei.\n");
+        DosExit(255);
+    }
+    cpu = (struct nk_vcpu *)r;
+    box_mem = 0;
+    con = lib_con();
+    if (con < 0)
+        DosExit(255);
+    get_args();
+    for (i = 0; i < 3; i++)
+        if (!nk2(NK_FILEINFO, i, &fi) && fi.kind != NKH_CONSOLE)
+            box_redir |= 1 << i;
+    sys_drive = 2;
+    if (!FAPI_FAILED(DosGetEnv("COMSPEC", v, sizeof v)) && v[1] == ':')
+        sys_drive = (u8)(lib_up(v[0]) - 'A');
+    dem_box_init(0);
+    bios_init(640);
+    dev_init();
+    if (load("ATDOSCM.SYS", CM_SEG << 4, 0xFE00) < 512) {
+        puts("DOS-Box: \\DOS\\MDOS\\ATDOSCM.SYS fehlt.\n");
+        DosExit(1);
+    }
+    cpu->cs = cpu->ds = cpu->es = cpu->ss = CM_SEG;
+    cpu->esp = 0xFFFE;
+    cpu->eflags = FL_IF;
+    ev_cpu = nk2(NK_CREATE, NKO_EVENT_AUTO, 0);
+    ev_done = nk2(NK_CREATE, NKO_EVENT_AUTO, 0);
+    if (box_conset(NKC_SET_FULL, NKC_FULL | NKC_RAW)) {
+        puts("DOS-Box: der Bildschirm ist belegt.\n");
+        DosExit(1);
+    }
+    scr_update(1);
+    nk4(NK_THREAD_START, waker, stack + 1024, 0, 9);
+
+    for (;;) {
+        dev_irqs();
+        r = nk1(NK_VCPU, NKVC_RUN);
+        if (r == NKVX_OP)
+            op();
+        else if (r == NKVX_PAGE)
+            crash("Speicherzugriff");
+        else if (r < 0)
+            crash("Fehler im Kernel");
+        else if (r == NKVX_FPU)
+            box_int(0x75);
+        if (cpu->kick == NKVK_IRQ)
+            cpu->kick = 0;
+        box_poll();
+    }
+}

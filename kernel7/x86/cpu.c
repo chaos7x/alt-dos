@@ -322,7 +322,8 @@ static void __noreturn trap_stop(const struct trapframe *f, uint32_t esp)
 static int page_fault(struct trapframe *f)
 {
     uint32_t addr = read_cr2();         /* bevor ein anderer Thread laeuft */
-    int user = (f->cs & 3) != 0, r, write = (f->err & 2) != 0;
+    int vm86 = (f->eflags & FL_VM) != 0;
+    int user = vm86 || (f->cs & 3), r, write = (f->err & 2) != 0;
     int copying = !user && f->eip >= (uint32_t)hal_ucopy_ &&
                   f->eip < (uint32_t)ucopy_end;
 
@@ -331,7 +332,12 @@ static int page_fault(struct trapframe *f)
     hal_irq_enable();
     r = addr < KBASE ? vm_fault(&current->proc->vm, addr, write) : NK_E_PTR;
     if (r < 0) {
-        if (user)
+        if (vm86 && r == NK_E_PTR) {
+            struct nk_vcpu *v = current->proc->vcpu->pg;
+            v->addr = addr;
+            v->write = (uint32_t)write;
+            v86_exit(f, NKVX_PAGE);
+        } else if (user)
             proc_fault(r == NK_E_NOMEM ? NK_FAULT_NOMEM :
                        r == NK_E_IO ? NK_FAULT_IO : 14, f->eip, addr,
                        write);
@@ -344,7 +350,7 @@ static int page_fault(struct trapframe *f)
 /* Kam der Aufruf aus Ring 3, laeuft hier jeder Rueckweg dorthin durch */
 void trap_dispatch(struct trapframe *f)
 {
-    int user = (f->cs & 3) != 0, r;
+    int user = (f->cs & 3) || (f->eflags & FL_VM), r;
     uint32_t addr;
 
     if (f->vec == 2 && !nmi_cause(&addr))
@@ -355,6 +361,8 @@ void trap_dispatch(struct trapframe *f)
             uint32_t a[5] = { f->ebx, f->ecx, f->edx, f->esi, f->edi };
             f->eax = (uint32_t)syscall(f->eax, a);
         }
+        if (current->v86)               /* NK_VCPU */
+            v86_enter(f);
     } else if (f->vec >= VEC_IRQ) {
         irq_dispatch((unsigned)f->vec - VEC_IRQ);
         sched_irq_exit();               /* hier wird auch der Kernel
@@ -364,7 +372,10 @@ void trap_dispatch(struct trapframe *f)
     } else if (user && f->vec != 2 && f->vec != 8 && f->vec != 18) {
         r = f->vec == 7 ? fpu_use(&current->fpu) : 0;
         hal_irq_enable();
-        if (r <= 0)
+        if (r >= 0 && (f->eflags & FL_VM)) {
+            if (!r && (r = v86_trap(f)))
+                v86_exit(f, (uint32_t)r);
+        } else if (r <= 0)
             proc_fault(r ? NK_FAULT_NOMEM : f->vec, f->eip, 0, 0);
     } else if (f->vec == 3) {           /* INT3 im Kernel: melden, weiter */
         kprintf("Haltepunkt bei %08x\n", (unsigned)f->eip);
@@ -376,6 +387,8 @@ void trap_dispatch(struct trapframe *f)
             hal_irq_enable();
             proc_leave();
         }
+        if ((f->eflags & FL_VM) && v86_kicked(f))
+            v86_exit(f, NKVX_KICK);
     }
 }
 

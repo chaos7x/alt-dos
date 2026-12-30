@@ -126,6 +126,7 @@ struct thread {
     uint32_t rt_used;
     struct process *proc;               /* 0: Kernel-Thread */
     struct list plink;                  /* in proc->threads */
+    uint8_t v86;                        /* fuehrt Real-Mode-Code aus */
     void *fpu;                          /* Ablage, ab dem ersten Gebrauch */
     const char *name;
     void (*fn)(void *);

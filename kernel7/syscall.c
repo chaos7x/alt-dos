@@ -677,13 +677,16 @@ static int32_t sys_readdir(const uint32_t *a)
     else {
         v = f->vn->vol;
         mutex_lock(&v->lock);           /* schuetzt auch f->pos */
+        memset(d->name, 0, sizeof d->name);     /* der kurze Name ist freiwillig */
         r = v->fs->readdir(f->vn, &f->pos, &n, d->name);
         mutex_unlock(&v->lock);
         if (!r) {
             fill_info(&d->i, &n);
             d->name_len = strlen(d->name);
+            d->name[sizeof d->name - 1] = 0;
+            r = d->name_len + 1 < sizeof d->name ? strlen(d->name + d->name_len + 1) + 1 : 0;
             r = copy_out(a[1], d, offsetof(struct nk_dirent, name) +
-                                  d->name_len + 1);
+                                  d->name_len + 1 + (uint32_t)r);
         }
     }
     kfree(d);
@@ -1089,10 +1092,11 @@ static int32_t sys_con_set(const uint32_t *a)
     r = copy_in(&i, a[1], a[2] & NKC_SET_TITLE ? sizeof i
                                                : offsetof(struct nk_coninfo, title));
     i.title[NK_TITLE - 1] = 0;
-    if (!r && (a[2] & ~7UL || (a[2] & 3 && i.flags & ~7UL)))
+    if (!r && (a[2] & ~7UL || (a[2] & 3 && i.flags & ~15UL)))
         r = NK_E_ARG;
     if (!r && a[2] & NKC_SET_FULL)
-        r = c == ME->con ? cons_full(c, ME, (int)(i.flags & NKC_FULL))
+        r = c == ME->con ? cons_full(c, ME, (int)(i.flags & NKC_FULL),
+                                       (i.flags & (NKC_FULL | NKC_RAW)) == (NKC_FULL | NKC_RAW))
                          : NK_E_DENIED;
     if (!r && a[2] & NKC_SET_CURSOR)
         cons_cursor(c, i.row, i.col, (i.flags & NKC_HIDDEN) != 0);
@@ -1121,6 +1125,24 @@ static int32_t sys_con_draw(const uint32_t *a)
     cons_flush();
     kobj_put(k);
     return r;
+}
+
+static int32_t sys_con_read(const uint32_t *a)
+{
+    uint16_t c[64];
+    uint32_t done = 0, n;
+    int32_t r = 0;
+    struct kobj *k = obj(a[0], KO_CONSOLE, &r);
+    if (!k)
+        return r;
+    while (!r && done < a[2] && a[3] <= 0x4000 &&
+           (n = cons_look((struct console *)k, a[3] + done, c,
+                          a[2] - done < 64 ? a[2] - done : 64)) != 0) {
+        r = copy_out(a[1] + done * 2, c, n * 2);
+        done += n;
+    }
+    kobj_put(k);
+    return r ? r : (int32_t)done;
 }
 
 static int32_t sys_screen(const uint32_t *a)
@@ -1303,6 +1325,8 @@ static int32_t sys_fs_ctl(const uint32_t *a)
     return e ? e : copy_out(a[2], &r, sizeof r);
 }
 
+static int32_t sys_vcpu(const uint32_t *a) { return hal_vcpu(a[0]); }
+
 static int32_t (*const calls[NK_NCALLS])(const uint32_t *) = {
     [NK_EXIT] = sys_exit,               [NK_WRITE] = sys_write,
     [NK_CLOSE] = sys_close,             [NK_CREATE] = sys_create,
@@ -1335,6 +1359,7 @@ static int32_t (*const calls[NK_NCALLS])(const uint32_t *) = {
     [NK_ACCEPT] = sys_accept,           [NK_SERIAL] = sys_serial,
     [NK_KEYRATE] = sys_keyrate,         [NK_SOUND] = sys_sound,
     [NK_CD] = sys_cd,                   [NK_DEV_NEXT] = sys_dev_next,
+    [NK_VCPU] = sys_vcpu,               [NK_CON_READ] = sys_con_read,
 };
 _Static_assert(NK_NCALLS <= 64, "Filter hat 64 Bit");
 

@@ -12,7 +12,8 @@ M = {';': 'shift-comma', ' ': 'spc', '.': 'dot', ':': 'shift-dot', '\\': 'alt_r-
      '=': 'shift-0', '(': 'shift-8', ')': 'shift-9', '?': 'shift-minus',
      '!': 'shift-1', ',': 'comma', '@': 'alt_r-q', '$': 'shift-4',
      '*': 'shift-bracket_right', '+': 'bracket_right', '-': 'slash',
-     '_': 'shift-slash'}
+     '_': 'shift-slash', '[': 'alt_r-8', ']': 'alt_r-9', '{': 'alt_r-7',
+     '}': 'alt_r-0', '~': 'alt_r-bracket_right'}
 
 
 def anschluss(opt):

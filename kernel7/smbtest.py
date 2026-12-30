@@ -150,7 +150,7 @@ try:
     if '-abbruch' not in opt:
         c('dir n:', r'(?i)(?=[\s\S]*3\.000\.000 gross\.bin)[\s\S]*Ordner mit langem Namen')
         c('type n:text.txt', 'Hallo aus dem Netz')
-        if mb != '2':                   # je Verbindung ein SMBCLI, dafuer reichen 2 MB nicht
+        if int(mb) > 2:                 # je Verbindung ein SMBCLI mit 160 KB
             c('net use lpt2: \\\\10.0.2.2\\laser geheim /user:test', 'verbunden')
             c('copy /b n:gross.bin lpt2', '1 Datei', sek=60)
             for _ in range(100):

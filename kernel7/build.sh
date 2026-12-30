@@ -232,6 +232,9 @@ fapi wget "$ALT -DCRYPTO_HOST -DCRYPT_C32" fapi/crypt32.c ../apps/task_wget.c ..
 fapi smbcli "$ALT -DCRYPTO_HOST -DCRYPT_C32" fapi/crypt32.c \
     $(printf '../apps/%s.c ' task_smbcli util smb3c sha512 rnd crypto arcutil)
 fapi nc "$ALT" ../apps/task_nc.c ../apps/util.c
+# DOS-Box (docs/BOX-7X.md); -fno-delete-null-pointer-checks: ihr Speicher beginnt bei 0
+fapi dosbox "-include fapi32.h -fno-delete-null-pointer-checks -fno-strict-aliasing -Wno-maybe-uninitialized" box/main.c box/bios.c box/dev.c \
+    box/files.c box/dem.c
 fapi netbios "$ALT" ../apps/task_netbios.c ../apps/util.c
 fapi lpr "$ALT" ../apps/task_lpr.c ../apps/util.c
 fapi net "$ALT" fapi/nbapi.c $(printf '../apps/%s.c ' task_net util arcutil tz)
@@ -239,7 +242,7 @@ fapi telnet "$ALT" $(printf '../apps/%s.c ' task_telnet wterm util)
 python3 ../tools/mkblow.py | sed -n 's/^ *dd \(.*\)/\1,/p' > $B/inc/blowpi.h
 fapi ssh "$ALT -DCRYPTO_HOST -DCRYPT_C32 -DED_SIGN -I$B/inc" fapi/crypt32.c fapi/blow32.c \
     $(printf '../apps/%s.c ' task_ssh ssh wterm util crypto pki sha512 rnd ed25519 keyfile)
-TOOLS="$TOOLS ping ipconfig tracert nslookup wget telnet ssh smbcli net lpr netbios nc"
+TOOLS="$TOOLS ping ipconfig tracert nslookup wget telnet ssh smbcli net lpr netbios nc dosbox"
 
 # Laufwerke umwandeln: die Dateisysteme des Kernels noch einmal, mit -DCONVERT (conv/conv.c)
 mkdir -p $B/conv
@@ -282,7 +285,7 @@ cc7() {                                         # Quellen -> Objekte, Namen in R
 }
 cc7 main dev selftest testsched cons fb print pmem kmem timer sched wait kobj pipe port vm proc syscall \
     cache blk fs fat ufs file utf random drivers/kbd drivers/floppy drivers/ide drivers/dma drivers/serial drivers/parport \
-    x86/cpu x86/acpi x86/irq x86/paging x86/user
+    x86/cpu x86/acpi x86/irq x86/paging x86/user x86/v86
 O="$O$R"
 grp() { local n=$1; shift; cc7 "$@"; ${P}ld -r $R -o $B/grp_$n.o; O="$O $B/grp_$n.o"; }
 grp ahci drivers/ahci
@@ -383,6 +386,22 @@ sed 's/$/\r/' GUI.CMD | mcopy - c:DOS/GUI.CMD
 for t in $TOOLS rec display progman winfile notepad term clock print $WINAPPS $OSF wintest ctltest prntest; do
     mcopy $B/$t.elf c:DOS/$(echo $t | tr a-z A-Z).EXE
 done
+# DOS-Box: das DOS der 6.x, unveraendert. ATDOSCM.SYS uebersetzt nur Watcom
+mmd c:DOS/MDOS
+W=${WATCOM:-$HOME/watcom}
+[ -x $W/binl64/wcc ] || W=$HOME/at32/watcom
+if [ -x $W/binl64/wcc ]; then
+    (cd ..; WATCOM=$W INCLUDE=$W/h PATH=$W/binl64:$PATH bash atdoscm/build.sh $B)
+    nasm -f bin -I$B/ ../apps/boxshell.asm -o $B/boxshell.com
+    mcopy $B/atdoscm.sys c:DOS/MDOS/ATDOSCM.SYS
+    mcopy $B/boxshell.com c:DOS/MDOS/BOXSHELL.COM
+    mcopy ../atdoscm/CONFIG.SYS ../freedos/{COMMAND.COM,MEM.EXE,MEM.DE,DOSBOX.INI,BOXAUTO.BAT,COPYING} c:DOS/MDOS
+    mcopy ../freedos/README.txt c:DOS/MDOS/README.TXT
+    mcopy ../msdos4/COMMAND4.COM c:DOS/MDOS
+    mcopy ../msdos4/LICENSE c:DOS/MDOS/COMMAND4.LIC
+else
+    echo "Ohne Open Watcom (WATCOM=): DOSBOX.EXE findet kein ATDOSCM.SYS"
+fi
 for l in de en; do                      # Hilfe: Texte der 6.x ohne das, was hier fehlt
     case $l in de) t="Hilfe zu AT-DOS";; en) t="AT-DOS Help";; esac
     python3 ../tools/mkhlp.py --linie 7 $B/atdos$l.hlp "$t" ../include/athelp.h ../hlp/$l/*.txt

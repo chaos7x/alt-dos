@@ -62,7 +62,10 @@ uint32_t    hal_as_next(struct hal_as *as, uint32_t lin, uint32_t end);
                                         /* naechste belegte Seite oder end */
 
 /* Ring 3 */
-void        hal_user_switch(struct hal_as *as, void *stack, void *fpu);
+struct vcpu;
+void        hal_user_switch(struct hal_as *as, void *stack, void *fpu, int v86);
+int32_t     hal_vcpu(unsigned op);                  /* NK_VCPU [T] */
+void        hal_vcpu_free(struct vcpu *v);
 void        hal_enter_user(uint32_t ip, uint32_t sp) __attribute__((noreturn));
 int         hal_ucopy(void *d, const void *s, uint32_t n);  /* 0 = gut */
 void        hal_fpu_drop(void *fpu);

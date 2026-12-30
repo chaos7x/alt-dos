@@ -146,6 +146,7 @@ static void unmake(struct process *p)
     handle_close_all(&p->h);
     if (p->con)
         cons_detach(p->con, p);
+    hal_vcpu_free(p->vcpu);
     vm_destroy(&p->vm);
     f = hal_irq_save();
     nprocs--;

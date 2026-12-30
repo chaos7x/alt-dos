@@ -40,10 +40,13 @@ void     cons_break(void);              /* [I] */
 void     cons_add_break(struct console *c, struct ksync *s);
 int32_t  cons_read(struct console *c, uint16_t *d, uint32_t n);
 struct waitobj *cons_ready(struct console *c);
-int      cons_full(struct console *c, const void *owner, int on);
+int      cons_full(struct console *c, const void *owner, int on, int raw);
+int      cons_raw(void);                        /* vorn gilt NKC_RAW */
+void     cons_rawkey(uint16_t k, uint16_t code);        /* [I] */
 void     cons_info(struct console *c, struct nk_coninfo *i);
 void     cons_title(struct console *c, const char *t);
 void     cons_cursor(struct console *c, uint32_t row, uint32_t col, int hidden);
+uint32_t cons_look(struct console *c, uint32_t pos, uint16_t *z, uint32_t n);
 void     cons_cells(struct console *c, uint32_t pos, const uint16_t *z,
                     uint32_t n);
 void     cons_flush(void);
@@ -157,6 +160,7 @@ struct region {
 
 struct vm {
     struct hal_as as;
+    uint32_t lo;                        /* ab hier gueltig, sonst USER_LO */
     struct list regions;
     struct mutex lock;
 };
@@ -189,6 +193,7 @@ struct process {
     uint32_t nthreads;
     uint32_t filter[2];                 /* erlaubte Aufrufe, 1 Bit je */
     uint32_t id, parent;
+    struct vcpu *vcpu;                  /* NK_VCPU oder 0 (x86/v86.c) */
     uint8_t dying;                      /* Threads enden vor Ring 3 */
     struct list all;
     struct process *master;             /* endet er, endet dieser auch */

@@ -63,6 +63,8 @@ Versuchsversion 6.99):
 - Der **Wert steht noch nicht fest**. Er wird erst festgelegt, wenn der
   Bedarf gemessen ist: für 7.x am 7.x-Kernel, für 6.99 an den getrennten
   Prozessen. Die übrige 6.x bleibt, wie sie ist (ab 2 MB).
+- 2 MB sind für die 7.x zu knapp (Nutzer, 30.12.2026). Geprüft wird ab 4 MB,
+  mit 2 MB nur, ob sie startet und einfache Programme laufen.
 
 Was der 486 dem Kernel gibt und was ihm fehlt (Vorschlag, beim Entwurf zu
 prüfen):
@@ -290,7 +292,7 @@ DLLs sich ohne diese einsetzen lassen, ist je DLL zu prüfen.
 Entscheidung des Nutzers (30.12.2026). Ein 64-Bit-Kernel (8.x) kann 16-Bit-Code
 im Protected Mode weiter direkt ausführen, den V86-Modus gibt es dort nicht mehr.
 Win16 kommt also ohne Umbau mit, die DOS-Box nur, wenn sie richtig geschnitten
-ist. Gebaut ist davon noch nichts.
+ist. Die Box für Textprogramme ist gebaut (30.12.2026, `docs/BOX-7X.md`), Win16 noch nicht.
 
 **Win16 (WOW)** ist ein gewöhnlicher 32-Bit-Prozess über Win32. In der 8.x läuft
 er wie jedes 32-Bit-Programm über WOW64.

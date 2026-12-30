@@ -296,9 +296,11 @@ py "Makrorecorder, 486, 4 MB"           macrotest.py $T/b -maus=usb -cpu 486 -m 
 py "Makrorecorder, UEFI"                macrotest.py $T/b -maus=tablett -uefi -m 128
 py "Spiele und Zubehör, 486, 4 MB"      osftest.py $T/b -maus=usb -cpu 486 -m 4
 py "Spiele und Zubehör, UEFI"           osftest.py $T/b -maus=tablett -uefi -m 128
+py "DOS-Box, 486, 4 MB"                 boxtest.py $T/b -cpu 486 -m 4
+py "DOS-Box, UEFI"                      boxtest.py $T/b -uefi -m 128
 py "Nachrichten, NET SEND und POPUP"    msgtest.py $T/b
 if command -v smbd >/dev/null; then     # Paket samba
-py "Netzlaufwerke, 486, 2 MB, SMB 2.1"  smbtest.py $T/b -kurz -nic=rtl8139 -cpu 486 -m 2 -smb=SMB2_10
+py "Netzlaufwerke, 486, 4 MB, SMB 2.1"  smbtest.py $T/b -kurz -nic=rtl8139 -cpu 486 -m 4 -smb=SMB2_10
 py "Netzlaufwerke, UEFI, verschluesselt" smbtest.py $T/b -kurz -nic=e100 -uefi -m 128 -krypt
 py "Netzlaufwerke, tap"                 smbtest.py $T/b -kurz -tap -nic=e100 -m 64
 py "Netzlaufwerke, Server weg"          smbtest.py $T/b -abbruch

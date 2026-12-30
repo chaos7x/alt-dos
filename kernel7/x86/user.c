@@ -154,11 +154,11 @@ uint32_t hal_as_next(struct hal_as *as, uint32_t lin, uint32_t end)
 static void *fpu_owner;                 /* Ablage des Besitzers */
 static uint8_t ts_set;
 
-void hal_user_switch(struct hal_as *as, void *stack, void *fpu)
+void hal_user_switch(struct hal_as *as, void *stack, void *fpu, int v86)
 {
     uint8_t ts = !fpu || fpu != fpu_owner;
     hal_as_load(as);
-    tss_user((char *)stack + HAL_KSTACK, as);
+    tss_user((char *)stack + HAL_KSTACK - (v86 ? 0 : V86_EXTRA), as);
     if (ts != ts_set) {
         ts_set = ts;
         if (ts)

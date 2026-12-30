@@ -44,11 +44,51 @@ static void wait_child(int32_t h)
         child_rc = (uint16_t)(i.rc & 0xFF);
 }
 
+/* .COM, .BAT und .EXE mit MZ gehoeren dem DOS: DOSBOX.EXE startet sie. s->name
+ * und args wie fuer das Programm selbst, 0 = es ist keins davon */
+static int in_box(struct nk_start *s, char *args, char *box)
+{
+    static char neu[NK_ARGMAX];
+    char v[80], k[2];
+    const char *e;
+    unsigned n = s->name_len, l = s->args_len;
+    int32_t h;
+
+    e = n > 4 ? s->name + n - 4 : "";
+    if (lib_up(e[0]) != '.')
+        return 0;
+    if (!((lib_up(e[1]) == 'C' && lib_up(e[2]) == 'O' && lib_up(e[3]) == 'M') ||
+          (lib_up(e[1]) == 'B' && lib_up(e[2]) == 'A' && lib_up(e[3]) == 'T'))) {
+        h = nk3(NK_OPEN, s->name, n, 0);
+        if (h < 0)
+            return 0;
+        k[0] = 0;
+        nk5(NK_READ, (uint32_t)h, (uint32_t)k, 2, 0, 0);
+        nk1(NK_CLOSE, h);
+        if (k[0] != 'M' || k[1] != 'Z')
+            return 0;
+    }
+    if (n + l + 4 > sizeof neu)
+        return 0;
+    neu[0] = '"';
+    memcpy(neu + 1, s->name, n);
+    memcpy(neu + 1 + n, "\" ", 2);
+    memcpy(neu + 3 + n, args, l);
+    memcpy(args, neu, n + 3 + l);
+    s->args_len = n + 3 + l;
+    memcpy(box, "C:\\DOS\\DOSBOX.EXE", 18);
+    if (!FAPI_FAILED(DosGetEnv("COMSPEC", v, sizeof v)) && v[1] == ':')
+        box[0] = lib_up(v[0]);
+    s->name = box;
+    s->name_len = 17;
+    return 1;
+}
+
 /* Name bis zum ersten Leerzeichen, in "..." auch darueber hinaus. Passt
  * nichts, gehoert vielleicht das naechste Wort noch dazu. */
 static int32_t launch(const char *cmd, struct nk_start *s, char *args)
 {
-    char name[FAPI_PATHLEN + 4];
+    char name[FAPI_PATHLEN + 4], box[20];
     unsigned n = 0, dot = 0, len;
     int q = 0;
     int32_t r = NK_E_NOTFOUND;
@@ -79,6 +119,8 @@ static int32_t launch(const char *cmd, struct nk_start *s, char *args)
             return NK_E_NOTFOUND;
         s->name_len = len;
         r = nk1(NK_PROC_START, s);
+        if (r == NK_E_FORMAT && in_box(s, args, box))
+            r = nk1(NK_PROC_START, s);
         if (!*cmd)
             break;
         name[n++] = ' ';

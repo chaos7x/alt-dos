@@ -55,6 +55,26 @@ struct trapframe {
     uint32_t uesp, uss;                 /* nur, wenn er aus Ring 3 kam */
 };
 
+/* Aus dem V86-Modus legt die CPU vier Selektoren mehr ab. Der Stapel beginnt
+ * sonst um so viel tiefer, damit der Rahmen immer an derselben Stelle liegt
+ * und sich beim Wechsel nur umschreiben laesst. */
+#define V86_EXTRA   16
+#define FL_IF       0x00000200UL
+#define FL_VM       0x00020000UL
+struct v86frame {
+    struct trapframe t;
+    uint32_t es, ds, fs, gs;
+};
+struct vcpu {
+    struct nk_vcpu *pg;                 /* Seite, die auch der Prozess sieht */
+    struct trapframe mon;               /* der Aufrufer, solange es laeuft */
+    uint8_t busy, vif;
+};
+void v86_enter(struct trapframe *f);
+void v86_exit(struct trapframe *f, uint32_t reason);
+int  v86_trap(struct trapframe *f);     /* NKVX_* oder 0 = weiter */
+int  v86_kicked(const struct trapframe *f);
+
 extern uint32_t cpu_features;           /* CPUID 1 EDX, 0 beim 486 */
 #define CPU_PSE     (1UL << 3)
 #define CPU_TSC     (1UL << 4)
