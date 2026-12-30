@@ -15,7 +15,7 @@ Projekt, wie der FreeDOS-Kernel (`LICENSE`, SPDX-Zeile in jeder Quelldatei
 – neue Dateien bekommen sie auch). Grund: Ableger sollen offen bleiben,
 die Arbeit geht nicht verloren, wenn jemand anderes fortsetzt. Fremder
 Code darf übernommen werden – Herkunft je Übernahme vermerken (Datei,
-Projekt, Lizenz): FreeDOS (meist GPLv2+), 86Box (Lizenz je Datei prüfen), bzip2 (BSD-artig, `LICENSES/bzip2-1.0.6.txt`, `apps/bz2*.c`),
+Projekt, Lizenz): FreeDOS (meist GPLv2+), 86Box (Lizenz je Datei prüfen), bzip2 (BSD-artig, `LICENSES/bzip2-1.0.6.txt`, `apps/bz2*.c`), libmad (GPLv2+) und minimp3 (CC0), beide `codec/mp3/`,
 Linux (GPLv2-only: nicht zusammen mit GPLv3-Code), GRUB (GPLv3+: macht das
 Ganze zu v3 – vorher fragen). Wine (LGPL) als abgegrenztes Teilsystem
 neben dem Kernel. Grundsatz bleibt: fremder Code passt selten zum
@@ -1227,6 +1227,7 @@ Was zu einer späteren Version gehört, nicht vorziehen, sondern nachfragen.
 | `docs/GUI-NATIV.md` | eigene GUI-Programme, Zeichenschicht, Tempo |
 | `docs/WIN16-TEST.md` | Testreihe Win16-API: Abdeckung, Vergleich mit Windows 3.1, Prüfsteine, Lücken bis zur 6.8 (R_GAP, 27.12.2026: Schriftdaten in `gui/g16y.c`, sonst `gui/u16y.c`) |
 | `docs/MULTIMEDIA.md` | Multimedia 6.6/5.6: Klang der Systemsteuerung, Systemklänge, Aufnahme, CD-Audio, AVI; 6.8: MIDI-Eingang, MIDI-Mapper (`CTLMIDI`, `MIDIMAP.INI`), Klangbank der AWE (`CTLAWE`, `apps/awebank.c`), Dekoder `gui/vdec.c` (auch über IC*), MCIWnd; 6.9: Lautstärken in `MIXER.INI` (`include/mixini.h`) – Stufen und Stand |
+| `docs/CODEC.md` | 6.9 (30.12.2026): MP3-Dekoder als flacher 32-Bit-Block `MP3.COD` für `PLAY`; Schnittstelle `codec/codec.h` (6.x und 7.x), Lader `apps/codblk.c`, Bau `codec/build.sh`, Wahl des Dekoders, Messwerte, Prüfung `tests/codec/` |
 | `docs/WINHELP.md` | Hilfe WINHELP.EXE: HLP-Format, Anbindung über WinHelp()/GnHelpReq, Stufen, Stand; eigene Hilfe (6.8, 26.12.2026): Texte `hlp/de`, `hlp/en` (Thema je Programm der Oberfläche in beiden, bei neuen Tasten/Menüs nachziehen), `tools/mkhlp.py`, `include/athelp.h` |
 | `docs/REGISTRY.md` | Registry-Dienst |
 | `docs/REGEDIT.md` | REGEDIT.EXE: Kommandozeile, Textmodus, Fenster (6.x und 5.x umgesetzt 15.12.2026) |

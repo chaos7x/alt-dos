@@ -2,7 +2,7 @@
 /*
  * PLAY.EXE - WAV, VOC, MIDI und IMF abspielen (FAPI_AUDIO, z. B. SB16.SYS)
  *
- *   PLAY [/Q] [/FM] [/R:700] Datei...
+ *   PLAY [/Q] [/FM] [/R:700] [/H] [/M] [/T] Datei...
  *
  * MIDI ueber den MPU-401, mit /FM (oder ohne MPU) ueber den OPL; IMF ist
  * AdLib-Musik aus Spielen (560 Hz, /R:700 fuer 700 Hz). Siehe midiplay.h.
@@ -10,7 +10,7 @@
  * WAV: unkomprimiertes PCM, 8 Bit (ohne Vorzeichen) oder 16 Bit (mit),
  * mono oder stereo. VOC (Creative): Bloecke 1 (8 Bit, Zeitkonstante),
  * 2 (Fortsetzung) und 9 (Rate, Bits, Kanaele). Esc bricht ab, /Q
- * zeigt nichts an. Zu hoeren ist das Programm der Vordergrund-Sitzung;
+ * zeigt nichts an. MP3 (6.9): Dekoderblock MP3.COD, codplay.h. Zu hoeren ist das Programm der Vordergrund-Sitzung;
  * im Hintergrund spielt PLAY weiter, solange vorn niemand Ton hat.
  */
 #include <i86.h>
@@ -24,7 +24,9 @@ unsigned div32(unsigned long a, unsigned b);
 static char args[FAPI_ARGLEN], name[FAPI_PATHLEN], info[64];
 static unsigned char buf[4096];
 static struct fapi_audfmt fmt;
-static int quiet, opened, stop, o_fm;
+static int quiet, opened, o_fm, o_opt, o_time;
+static volatile int stop;
+static char o_cod[FAPI_PATHLEN];
 static unsigned imf_rate = 560;
 static unsigned h;
 static unsigned long zero;
@@ -196,6 +198,8 @@ static void voc(void)
 }
 
 #include "midiplay.h"
+#include "codblk.h"
+#include "codplay.h"
 
 void main(void)
 {
@@ -205,16 +209,28 @@ void main(void)
     DosGetArgs(args);
     for (a = skip(args); *a; a = next_word(a)) {
         if (a[0] == '/' && a[1] == '?') {
-            puts("Spielt WAV, VOC, MIDI und IMF ab.\r\n\r\n"
-                 "PLAY [/Q] [/FM] [/R:700] Datei...\r\n\r\n"
+            puts("Spielt WAV, VOC, MP3, MIDI und IMF ab.\r\n\r\n"
+                 "PLAY [/Q] [/FM] [/R:700] [/H] [/M] [/T] Datei...\r\n\r\n"
                  "  /Q      keine Anzeige            Esc bricht ab.\r\n"
                  "  /FM     MIDI \x81" "ber die FM-Synthese statt den MPU-401\r\n"
                  "  /R:700  IMF mit 700 Hz statt 560 Hz\r\n"
+                 "  /H      MP3 mit halber Abtastrate (langsame Rechner)\r\n"
+                 "  /M      MP3 in Mono (ebenso)\r\n"
+                 "  /T      MP3 nur dekodieren und die Zeit messen\r\n"
+                 "  /C:x    MP3 mit einem anderen Dekoder (*.COD)\r\n"
                  "Lautst\x84rke mit MIXER\r\n");
             return;
         }
         if (a[0] == '/' && up(a[1]) == 'Q')
             quiet = 1;
+        if (a[0] == '/' && up(a[1]) == 'H')
+            o_opt |= CO_HALF;
+        if (a[0] == '/' && up(a[1]) == 'M')
+            o_opt |= CO_MONO;
+        if (a[0] == '/' && up(a[1]) == 'T')
+            o_time = 1;
+        if (a[0] == '/' && up(a[1]) == 'C' && a[2] == ':')
+            word(a + 3, o_cod, sizeof(o_cod));
         if (a[0] == '/' && up(a[1]) == 'F' && up(a[2]) == 'M')
             o_fm = 1;
         if (a[0] == '/' && up(a[1]) == 'R' && a[2] == ':') {
@@ -225,7 +241,7 @@ void main(void)
                 imf_rate = v;
         }
     }
-    if (FAPI_FAILED(AudInfo(info))) {
+    if (FAPI_FAILED(AudInfo(info)) && !o_time) {
         err("keine Soundkarte (SETUP /HW sucht den Treiber)", "");
         DosExit(1);
     }
@@ -254,10 +270,14 @@ void main(void)
             voc();
         else if (buf[0] == 'M' && buf[1] == 'T' && buf[2] == 'h' && buf[3] == 'd')
             midi_file();
+        else if ((buf[0] == 'I' && buf[1] == 'D' && buf[2] == '3') ||
+                 (buf[0] == 0xFF && (buf[1] & 0xE6) > 0xE0) ||
+                 ext_is(name, "MP3") || ext_is(name, "MP2"))
+            cod_file("MP3.COD");
         else if (ext_is(name, "IMF") || ext_is(name, "WLF"))
             imf_file();
         else
-            err("weder WAV, VOC, MIDI noch IMF - ", name);
+            err("weder WAV, VOC, MP3, MIDI noch IMF - ", name);
         DosClose(h);
     }
     if (opened) {
