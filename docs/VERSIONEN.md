@@ -523,6 +523,7 @@ Teil 20 (30.12.2026), Registry, SMB und Domäne:
   (RC4: „Kennwort falsch“). Scheitert das Heimlaufwerk, laufen die Gruppenrichtlinien
   trotzdem (ERRORLEVEL 3). Ist SYSVOL nicht lesbar, bleiben die bisherigen
   Richtlinien, GPUPDATE meldet „nicht vollständig“.
+- Mit Kerberos verbindet sich ein Netzlaufwerk nach einem Abbruch aus dem gemerkten Ticket neu.
 - TCPIP.SYS: Sind alle 16 Verbindungen belegt, macht die älteste schon geschlossene
   Platz; kurz nach LOGON scheiterte sonst `NET USE`.
 

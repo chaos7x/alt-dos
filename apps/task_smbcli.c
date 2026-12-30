@@ -524,15 +524,30 @@ static unsigned spnego(u8 *d, const u8 *t, unsigned tl, int first)
     return spnego2(d, t, tl, first, oid_ntlm, sizeof(oid_ntlm));
 }
 
+static unsigned hseg;                   /* Pfade je Handle, Schreibdaten  */
+#define HREC 264                        /* Pfad je Handle in hseg         */
+#define WOFF (32 * HREC)                /* geretteter WRITE (16 KB)       */
+#define BOFF (WOFF + UFS_DATA)          /* Bitfeld: Kurznamen der Liste   */
+#define BLEN 2048
+#define KOFF (BOFF + BLEN)              /* Kerberos: Ticket fuer den Server */
+
 /* Anmeldung mit Kerberos (-k): TGT aus der Ablage (KINIT), Dienstticket
    cifs/Rechner aus der Ablage oder vom KDC; Puffer: Anfrage/TGT in tx,
    Antwort/Dienstticket in rx (DGROUP ist knapp) -> 0 ok */
 static int klogin(void)
 {
+    static u8 kcopy;
     struct kcred *tgt = (struct kcred *)(tx + KBUF), *sc = (struct kcred *)(rx + KBUF);
     static char sn[100];
     unsigned n, i;
     u32 st;
+    krb_bufs(tx, rx);
+    if (kcopy) {                        /* Wiederverbinden: ohne Datei, das */
+        for (i = 0; i < sizeof(*sc); i++)   /* wartende Programm haelt auf */
+            ((u8 *)sc)[i] = *(u8 __far *)MK_FP(hseg, KOFF + i); /* 5.x die */
+        if (krb_now() + 60 < sc->end)       /* Kernelsperre               */
+            goto have;
+    }
     if (krb_cc_open() <= 0 || krb_cc_get(0, tgt)) {
         kmsg = "Kein Kerberos-Ticket (erst KINIT).";
         return 1;
@@ -551,6 +566,12 @@ static int klogin(void)
             return 1;
         krb_cc_put(sc);
     }
+    if (srv && hseg) {
+        for (i = 0; i < sizeof(*sc); i++)
+            *(u8 __far *)MK_FP(hseg, KOFF + i) = ((u8 *)sc)[i];
+        kcopy = 1;
+    }
+have:
     cr_cpy(skey, sc->key, 16);          /* SMB2: erste 16 Byte            */
     fskl = sc->etype == 18 ? 32 : 16;   /* AES256-CTS: ganzer Schluessel  */
     cr_cpy(fsk, sc->key, fskl);
@@ -1322,11 +1343,6 @@ static unsigned char hu[32];            /* Handles: belegt                */
 static u8 hf[32][16];                   /* FileId je Handle               */
 static u8 hacc[32];                     /* 1 = lesend+schreibend geoeffnet */
 static u8 hsh[32];                      /* ShareAccess beim Oeffnen      */
-static unsigned hseg;                   /* Pfade je Handle, Schreibdaten  */
-#define HREC 264                        /* Pfad je Handle in hseg         */
-#define WOFF (32 * HREC)                /* geretteter WRITE (16 KB)       */
-#define BOFF (WOFF + UFS_DATA)          /* Bitfeld: Kurznamen der Liste   */
-#define BLEN 2048
 static const char *sconnect(void);
 static void die(const char *m, unsigned rc);
 /* Satz: attr(1) size(4) date(2) time(2) nlen(1) alias(13) name(nlen) */
@@ -2752,16 +2768,18 @@ void main(void)
 
     if (net_lookup(host, ad))
         die("Rechner nicht gefunden.", 4);
+    if (srv && !view) {                 /* vor der Anmeldung: Ticket (klogin) */
+        lsegs[0] = DosAllocSeg(0);
+        hseg = DosAllocSeg(KOFF + sizeof(struct kcred));
+        if (FAPI_FAILED(lsegs[0]) || FAPI_FAILED(hseg))
+            die("Zu wenig Speicher.", 4);
+    }
     if ((p = (char *)sconnect()) != 0)
         die(p, 4);
 
     if (view)
         c_view();
     else if (srv) {                     /* NET USE: Laufwerk anmelden     */
-        lsegs[0] = DosAllocSeg(0);
-        hseg = DosAllocSeg(BOFF + BLEN);
-        if (FAPI_FAILED(lsegs[0]) || FAPI_FAILED(hseg))
-            die("Zu wenig Speicher.", 4);
         lcnt = 0xFFFF;
         rg.drive = srv - 1;
         scopy(rg.name, line, sizeof(rg.name));

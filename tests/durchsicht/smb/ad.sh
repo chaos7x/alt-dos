@@ -2,7 +2,7 @@
 # ad.sh NAME : DOMJOIN, LOGON, GPUPDATE, NET USER an einer Samba-Domaene, mit Umlauten in Name,
 # Kennwort, Gruppe und Richtlinie; zuletzt mit unlesbarem SYSVOL. Braucht root, samba-ad-dc und
 # winbind (python3-samba laeuft unter Ubuntu nur mit python3.12: PY=). Belegt 53, 88, 389, 445.
-# KARTE=ne2000 fuer 5.x
+# KARTE=ne2000 fuer 5.x. Nicht neben smb.sh laufen lassen (winbind stoert dessen Anmeldung).
 . "$(dirname "$0")/../umgebung.sh"; v=$1; A=$BAUM/build/atdos-hd.img; P=$A@@32256; PY=${PY:-/usr/bin/python3.12}
 S=$(mktemp -d "$W/ad.XXXX"); chmod 755 "$S"; mkdir "$S/h" "$S/m"; chmod 777 "$S/h" "$S/m"
 st() { $PY /usr/bin/samba-tool "$@" -s "$S/d/etc/smb.conf"; }
@@ -85,6 +85,7 @@ l() { echo "ECHO == LOGON $1 >> ERG.TXT"; echo "LOGON $1 $3 < $2 >> ERG.TXT"
   wert KLIST KLIST; wert 'NET USE' 'NET USE'
   wert 'NET USER' 'NET USER jürgen /DOMAIN'; wert 'NET GROUP' 'NET GROUP Köche /DOMAIN'; wert 'alle' 'NET USER /DOMAIN'
   echo 'SLEEP 3'; wert 'GPUPDATE /R' 'GPUPDATE /R'; echo 'SLEEP 3'; wert 'GPUPDATE /V' 'GPUPDATE /V'
+  echo 'COPY \K.PW H:\TRENN.TXT'; echo 'SLEEP 4'; wert 'nach Abbruch (Kerberos)' 'COPY \J.PW H:\NACH.TXT'
   echo 'SMBCLI \\10.0.2.2\heim -U Administrator%Geheim.123 -c "put C:\A.PW WEITER.TXT" >> ERG.TXT'; echo 'SLEEP 4'
   wert 'SYSVOL weg' 'GPUPDATE'; wert 'Policy danach' 'REG QUERY HKCU\Software\Policies\Probe'
   wert 'Rechner danach' 'REG QUERY HKLM\Software\Policies\Rechner'
@@ -98,10 +99,12 @@ p $S/j.pw J.PW
 p $S/k.pw K.PW
 w ${START:-28}
 t c:\\n
-w ${ZEIT:-80}
+w ${ZEIT:-95}
 s bild
 w 7
 C
 ( for i in $(seq 300); do [ -f "$S/h/WEITER.TXT" ] && { mv "$S/d/state/sysvol/atdos.test/Policies" "$S/weg"; break; }; kill -0 $B 2>/dev/null || break; sleep .5; done ) &
-python3 -I "$D/k.py" ad_$v $A "$S/s.txt" -netdev user,id=n -device $KQ,netdev=n
-O=r_ad_$v/o; echo "== $v"; zeig $O/ERG.TXT; ls $O; tail -3 "$S/samba.log" 2>/dev/null
+# Abbruch: die Sitzungen am Server beenden, der Kunde muss sich neu anmelden
+( for i in $(seq 600); do [ -f "$S/h/TRENN.TXT" ] && { sleep 1; kill $(smbstatus -s "$S/d/etc/smb.conf" -p 2>/dev/null | awk '$1 ~ /^[0-9]+$/ {print $1}'); break; }; kill -0 $B 2>/dev/null || break; sleep .3; done ) &
+python3 -I "$D/k.py" ad_$v $A "$S/s.txt" -m ${SPEICHER:-16} -netdev user,id=n -device $KQ,netdev=n
+O=r_ad_$v/o; echo "== $v"; cmp "$S/j.pw" "$S/h/NACH.TXT" && echo "nach Abbruch: gleich"; zeig $O/ERG.TXT; ls $O; tail -3 "$S/samba.log" 2>/dev/null

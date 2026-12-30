@@ -2,7 +2,7 @@
 # smb.sh NAME NR : Netzlaufwerk gegen Samba (NR 1-9 waehlt Adresse und Port, mehrere
 # Laeufe duerfen nebeneinander laufen). ENC=1 verschluesselt (Pflicht; CIPHER=AES-256-GCM
 # oder AES-128-CCM waehlt das Verfahren), SCHNITT=BYTES trennt
-# die Verbindung einmal mitten im Kopieren, KARTE=ne2000 fuer 5.x. Braucht root und samba.
+# (SPEICHER=MB) die Verbindung einmal mitten im Kopieren, KARTE=ne2000 fuer 5.x. Braucht root und samba.
 . "$(dirname "$0")/../umgebung.sh"; v=$1; N=${2:-1}; A=$BAUM/build/atdos-hd.img; P=$A@@32256
 S=$(mktemp -d "$W/smb.XXXX"); mkdir "$S/d" "$S/l" "$S/k" "$S/m"; chmod 755 "$S"; IP=10.77.0.$N; Q=$((4450 + N))
 id atprobe >/dev/null 2>&1 || useradd -M -s /usr/sbin/nologin atprobe
@@ -87,7 +87,7 @@ w ${ZEIT:-95}
 s bild
 w 7
 C
-python3 -I "$D/k.py" smb_$v $A "$S/s.txt" -netdev user,id=n -device $KQ,netdev=n
+python3 -I "$D/k.py" smb_$v $A "$S/s.txt" -m ${SPEICHER:-16} -netdev user,id=n -device $KQ,netdev=n
 O=r_smb_$v/o; echo "== $v"; zeig $O/ERG.TXT; cat "$S/schnitt.txt"; zeig $O/RD.TXT; zeig $O/PLATTE.TXT; ls $O/FERTIG.TXT
 cmp "$S/GROSS.BIN" "$S/d/GROSS.BIN" && echo "Server: gleich"; cmp "$S/GROSS.BIN" "$S/d/CLI.BIN" && echo "SMBCLI: gleich"
 mcopy -n -i r_smb_$v/hd.img@@32256 ::/ZURUECK.BIN "$S/z.bin" && cmp "$S/GROSS.BIN" "$S/z.bin" && echo "zurueck: gleich"
