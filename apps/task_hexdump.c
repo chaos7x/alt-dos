@@ -600,7 +600,7 @@ static u32 fsize(const char *nm)
     *b = 0;
     if (slen(d) > 3)
         d[slen(d) - 1] = 0;
-    for (i = 0; DosFindEntry(&de, i, d) != FAPI_ERROR; i++)
+    for (i = 0; !FAPI_FAILED(DosFindEntry(&de, i, d)); i++)
         if (same(de.name, oname))
             return de.size;
     return 0;

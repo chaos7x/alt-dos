@@ -1,0 +1,18 @@
+w 14
+t FM A: C:\DOS
+w 3
+s vorher
+m eject -f floppy0
+w 1
+k ctrl-r
+w 4
+s leer
+k ret
+k f10
+w 1
+t TREE A: > C:\O\TREE.TXT
+w 4
+t ECHO lebt > C:\O\LEBT.TXT
+w 2
+s ende
+w 7

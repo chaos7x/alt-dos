@@ -195,7 +195,7 @@ static void send_all(void)
         b = base_name(dir);
         scopy(pat, b, sizeof(pat));
         *b = 0;
-        for (n = hit = 0; DosFindEntry(&de, n, dir[0] ? dir : 0) != FAPI_ERROR; n++) {
+        for (n = hit = 0; !FAPI_FAILED(DosFindEntry(&de, n, dir[0] ? dir : 0)); n++) {
             if ((de.attr & 8) || de.name[0] == '.' || !match(de.name, pat))
                 continue;
             hit = 1;

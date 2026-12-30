@@ -189,7 +189,7 @@ static int copy_dir(const char *rel)
         return 0;
     if (!is_dir(ddir))
         DosMkDir(ddir);
-    for (n = 0; DosFindEntry(&e, n, sdir) != FAPI_ERROR; n++) {
+    for (n = 0; !FAPI_FAILED(DosFindEntry(&e, n, sdir)); n++) {
         if (e.attr & 0x1C)              /* Verzeichnisse, Bezeichnung,   */
             continue;                   /* Systemdateien (SWAPPER.DAT)   */
         scopy(name, rel, sizeof(name));
@@ -264,7 +264,7 @@ void main(void)
     }
     if ((fi.flags & FSI_REMOVABLE) && !ex) {
         mk(ddir, dst, "");
-        if (DosFindEntry(&e, 0, ddir) != FAPI_ERROR) {
+        if (!FAPI_FAILED(DosFindEntry(&e, 0, ddir))) {
             puts("Die Diskette ist nicht leer. ATDOS.SYS muss am Anfang liegen:\r\n"
                  "FORMAT ");
             putc((char)('A' + dst));

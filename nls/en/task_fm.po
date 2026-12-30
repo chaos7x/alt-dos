@@ -472,3 +472,6 @@ msgstr "Links have no attributes."
 
 msgid "Nicht alle Attribute ließen sich ändern."
 msgstr "Not all attributes were changed."
+
+msgid "Das Ziel liegt im Verzeichnis selbst:"
+msgstr "Target is inside the source itself:"

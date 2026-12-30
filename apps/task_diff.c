@@ -561,7 +561,7 @@ static void diff_dirs(const char *a, const char *b, int depth)
     }
     pa = dpa[depth];
     pb = dpb[depth];
-    for (n = 0; DosFindEntry(&de, n, a) != FAPI_ERROR; n++) {
+    for (n = 0; !FAPI_FAILED(DosFindEntry(&de, n, a)); n++) {
         if ((de.name[0] == '.' && (de.name[1] == 0 || (de.name[1] == '.' && de.name[2] == 0))) ||
             (de.attr & 0x08))
             continue;
@@ -606,7 +606,7 @@ static void diff_dirs(const char *a, const char *b, int depth)
         pa = dpa[depth];                        /* (Rekursion benutzt die */
         pb = dpb[depth];                        /*  naechste Ebene)       */
     }
-    for (n = 0; DosFindEntry(&de, n, b) != FAPI_ERROR; n++) {
+    for (n = 0; !FAPI_FAILED(DosFindEntry(&de, n, b)); n++) {
         if ((de.name[0] == '.' && (de.name[1] == 0 || (de.name[1] == '.' && de.name[2] == 0))) ||
             (de.attr & 0x08))
             continue;

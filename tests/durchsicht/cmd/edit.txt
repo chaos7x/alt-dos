@@ -1,0 +1,21 @@
+w 14
+t EDIT C:\GROSS.TXT
+w 3
+k shift-down
+w 1
+k ctrl-shift-end
+w 3
+k shift-delete
+w 3
+s schnitt
+k ret
+w 1
+k ctrl-s
+w 4
+k alt-d
+w 1
+k b
+w 3
+s ende
+t COPY C:\GROSS.TXT C:\O\GROSS.TXT
+w 9
