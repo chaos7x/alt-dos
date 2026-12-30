@@ -50,7 +50,7 @@ int main(int c, char **v)
     fclose(f);
     mprotect(b, 0x40000, PROT_READ | PROT_EXEC);        /* schreibt nie hinein */
     h = (struct codec_head *)b;
-    if (memcmp(h->magic, "ATCD", 4) || h->abi != CODEC_ABI || h->size != sizeof(*h)) { puts("kein Block"); return 1; }
+    if (memcmp(h->magic, "ATCD", 4) || h->abi >> 8 != CODEC_ABI >> 8) { puts("kein Block"); return 1; }
     f = fopen(v[2], "rb"); fseek(f, 0, SEEK_END); len = ftell(f); rewind(f);
     buf = malloc(len + 1); fread(buf, 1, len, f); fclose(f);
     if (len > 10 && !memcmp(buf, "ID3", 3))

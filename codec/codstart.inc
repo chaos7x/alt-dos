@@ -7,7 +7,7 @@ segment _TEXT public class=CODE use32 align=16
 extern codec_main_
 ..start:
 head:   db      "ATCD"
-        dw      100h, headend - head
+        dw      101h, headend - head
         dd      entry
         dd      CO_WORK, CO_STACK, CO_OUT, CO_IN
         dw      CO_FLAGS, CO_CPU
@@ -15,6 +15,7 @@ n1:     db      CO_NAME
         times   16 - ($ - n1) db 0
 n2:     db      CO_FMTS
         times   24 - ($ - n2) db 0
+        dd      0                       ; image: Laenge der Datei
 headend:
 entry:  cld
         call    codec_main_             ; EAX = struct codec_req

@@ -3132,7 +3132,10 @@ SETUP erkennt die Karte (`docs/TREIBER.md` „Ältere Soundkarten“).
 Spielen, `/R:700`) – Beispiele in `\DEMO`: `SOUND.WAV`, `ODE.MID`,
 `ODE.IMF` (Ode an die Freude) –, dazu (6.9, 30.12.2026) MP3 und
 MP2 über den 32-Bit-Dekoder `\DOS\SYSTEM\MP3.COD` (`/H` halbe Abtastrate,
-`/M` Mono, `/T` Rechenzeit messen, `docs/CODEC.md`); `MIXER [Regler Wert]`
+`/M` Mono, `/T` Rechenzeit messen, `docs/CODEC.md`), ebenso M4A (AAC-LC,
+ALAC), AAC, FLAC und Ogg Vorbis über `\DOS\SYSTEM\AV.COD` (libavcodec aus
+FFmpeg 8.0, LGPL-2.1+, braucht einen 486 mit Koprozessor, flüssig ab
+Pentium, `docs/CODEC-AV.md`); `MIXER [Regler Wert]`
 stellt die Lautstärke (MASTER, WAVE, FM, CD, LINE, MIC); sie bleibt seit
 6.9 über den Neustart erhalten (`\DOS\SYSTEM\MIXER.INI`,
 `docs/MULTIMEDIA.md` „Lautstärke merken“). AWE32/64: den

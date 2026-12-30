@@ -49,8 +49,8 @@ Darüber hinaus:
   Windows 3.1: Klänge zu Ereignissen, Klangrecorder, CD-Spieler und eine
   Medienwiedergabe für Videos (AVI), Musik und Audio-CDs. Ab 6.7 zeigt eine
   Musik-CD ihre Titel als WAV-Dateien, die man einfach kopieren kann. Ab 6.9
-  spielt `PLAY` auch MP3 (flüssig ab einem Pentium, knapp ab einem 486 mit
-  100 MHz).
+  spielt `PLAY` auch MP3, AAC (M4A), FLAC, ALAC und Ogg Vorbis, flüssig ab
+  einem Pentium.
 - **Programme für Windows 3.1** laufen direkt in dieser Oberfläche, ohne dass
   Windows installiert sein muss. AT-DOS bringt dafür seine eigene, nachgebaute
   Windows-Schnittstelle mit. Kleine Programme wie Notepad oder Write laufen

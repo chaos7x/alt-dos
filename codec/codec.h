@@ -16,7 +16,7 @@
 #ifndef CODEC_H
 #define CODEC_H
 
-#define CODEC_ABI   0x0100              /* Haupt- und Nebenfassung; Neues nur
+#define CODEC_ABI   0x0101              /* Haupt- und Nebenfassung; Neues nur
                                            hinten, Nullen heissen "nicht da" */
 #define CODEC_BASE  0x10000UL           /* dorthin ist jeder Block gelinkt   */
 #define CODEC_PAD   64                  /* so viele lesbare Byte muessen hinter der
@@ -49,12 +49,17 @@ struct codec_head {
     unsigned short cpu;                 /* mindestens: 386, 486, 586         */
     char           name[16];            /* fuer den Benutzer, mit 0          */
     char           formats[24];         /* Kennungen mit Leerzeichen, mit 0  */
+    /* ab hier 1.1, nur wenn size so weit reicht */
+    cod_u32        image;               /* Platz ab CODEC_BASE: Datei und dahinter
+                                           genullte Variablen; 0 = Dateilaenge */
 };
 #define CF_FPU      0x0001              /* braucht einen Koprozessor         */
 #define CF_PACKET   0x0002              /* genau ein Paket je Aufruf, sonst
                                            ein durchgehender Strom           */
 #define CF_HALF     0x0004              /* kann CO_HALF                      */
 #define CF_MONO     0x0008              /* kann CO_MONO                      */
+#define CF_ONE      0x0010              /* hat beschreibbare Variablen: ein Strom
+                                           je geladenem Block                */
 
 /* Auftrag. Eingaben des Rufers, darunter Ergebnisse des Dekoders */
 struct codec_req {
@@ -72,7 +77,12 @@ struct codec_req {
     cod_u32        chans;               /* 1 oder 2, verschraenkt, 16 Bit    */
     cod_u32        bitrate;             /* Bit je Sekunde, 0 = unbekannt     */
     cod_u32        errors;              /* uebergangene Fehler seit CX_OPEN  */
+    cod_u32        format;              /* 1.1, CX_OPEN: CODEC_ID(...), 0 = der
+                                           Block kennt nur eins. rate und chans
+                                           nennt dann der Behaelter          */
 };
+#define CODEC_ID(a, b, c, d) ((cod_u32)(a) | (cod_u32)(b) << 8 | \
+                              (cod_u32)(c) << 16 | (cod_u32)(d) << 24)
 
 #define CX_OPEN     1                   /* Strom beginnen. CX_OPEN: in/inlen =
                                            Angaben des Behaelters (AAC, ALAC),

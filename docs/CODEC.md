@@ -62,9 +62,9 @@ Rechenzeit nicht, nennt PLAY am Ende die Zahl der Aussetzer.
 - `apps/codplay.h` ist der Teil von PLAY: Dateileser, Ring, Messung.
   Dateileser und Dekoder sind getrennt; der Dekoder kennt keine Marken und
   keine Dateinamen.
-- Aufteilung des Fensters: Block ab 10000h (bis 256 KB), Stapel 50000h,
-  Eingabe 60000h, Ton 70000h, Arbeitsspeicher 80000h. Belegt wird nur, was
-  der Kopf verlangt.
+- Aufteilung des Fensters: Block ab 10000h (bis 1 MB), dahinter je 64 KB für
+  Stapel, Eingabe und Ton, dann der Arbeitsspeicher. Belegt wird nur, was
+  der Kopf verlangt. AAC, ALAC, FLAC und Vorbis: `docs/CODEC-AV.md`.
 
 Passend zum vorgemerkten Codec-Dienst für 6.x und 7.x: Der Kopf nennt die
 Formate, `CF_PACKET` ist für Behälter wie M4A und Ogg vorgesehen, `CX_OPEN`
@@ -96,8 +96,7 @@ schneller auf dem 486. Abstand zum Gleitkomma-Dekoder von ffmpeg 78 dB
 Stufen. Umschalten beim Bau mit `MADDEF=-dFPM_WATCOM`.
 
 Patente: Das MP3-Lizenzprogramm endete am 23.04.2017 mit dem letzten darin
-enthaltenen Patent. Für AAC ist das noch nicht geklärt; das gehört vor den
-Bau eines AAC-Dekoders.
+enthaltenen Patent. Zu AAC: `docs/CODEC-AV.md`.
 
 ## Prüfung
 

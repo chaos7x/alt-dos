@@ -10,7 +10,7 @@
  * WAV: unkomprimiertes PCM, 8 Bit (ohne Vorzeichen) oder 16 Bit (mit),
  * mono oder stereo. VOC (Creative): Bloecke 1 (8 Bit, Zeitkonstante),
  * 2 (Fortsetzung) und 9 (Rate, Bits, Kanaele). Esc bricht ab, /Q
- * zeigt nichts an. MP3 (6.9): Dekoderblock MP3.COD, codplay.h. Zu hoeren ist das Programm der Vordergrund-Sitzung;
+ * zeigt nichts an. MP3 (6.9): Dekoderblock MP3.COD, codplay.h; M4A, AAC, FLAC, Ogg: AV.COD. Zu hoeren ist das Programm der Vordergrund-Sitzung;
  * im Hintergrund spielt PLAY weiter, solange vorn niemand Ton hat.
  */
 #include <i86.h>
@@ -199,6 +199,7 @@ static void voc(void)
 
 #include "midiplay.h"
 #include "codblk.h"
+#include "codrd.h"
 #include "codplay.h"
 
 void main(void)
@@ -209,15 +210,15 @@ void main(void)
     DosGetArgs(args);
     for (a = skip(args); *a; a = next_word(a)) {
         if (a[0] == '/' && a[1] == '?') {
-            puts("Spielt WAV, VOC, MP3, MIDI und IMF ab.\r\n\r\n"
+            puts("Spielt WAV, VOC, MIDI, IMF, MP3, M4A/AAC, FLAC und Ogg Vorbis ab.\r\n\r\n"
                  "PLAY [/Q] [/FM] [/R:700] [/H] [/M] [/T] Datei...\r\n\r\n"
                  "  /Q      keine Anzeige            Esc bricht ab.\r\n"
                  "  /FM     MIDI \x81" "ber die FM-Synthese statt den MPU-401\r\n"
                  "  /R:700  IMF mit 700 Hz statt 560 Hz\r\n"
                  "  /H      MP3 mit halber Abtastrate (langsame Rechner)\r\n"
                  "  /M      MP3 in Mono (ebenso)\r\n"
-                 "  /T      MP3 nur dekodieren und die Zeit messen\r\n"
-                 "  /C:x    MP3 mit einem anderen Dekoder (*.COD)\r\n"
+                 "  /T      MP3 usw. nur dekodieren und die Zeit messen\r\n"
+                 "  /C:x    MP3 usw. mit einem anderen Dekoder (*.COD)\r\n"
                  "Lautst\x84rke mit MIXER\r\n");
             return;
         }
@@ -273,11 +274,16 @@ void main(void)
         else if ((buf[0] == 'I' && buf[1] == 'D' && buf[2] == '3') ||
                  (buf[0] == 0xFF && (buf[1] & 0xE6) > 0xE0) ||
                  ext_is(name, "MP3") || ext_is(name, "MP2"))
-            cod_file("MP3.COD");
+            cod_file("MP3.COD", 1);
+        else if ((buf[0] == 'f' && buf[1] == 'L' && buf[2] == 'a' && buf[3] == 'C') ||
+                 (buf[0] == 'O' && buf[1] == 'g' && buf[2] == 'g' && buf[3] == 'S') ||
+                 (buf[4] == 'f' && buf[5] == 't' && buf[6] == 'y' && buf[7] == 'p') ||
+                 (buf[0] == 0xFF && (buf[1] & 0xF6) == 0xF0))
+            cod_file("AV.COD", 0);
         else if (ext_is(name, "IMF") || ext_is(name, "WLF"))
             imf_file();
         else
-            err("weder WAV, VOC, MP3, MIDI noch IMF - ", name);
+            err("unbekanntes Format - ", name);
         DosClose(h);
     }
     if (opened) {

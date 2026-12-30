@@ -136,9 +136,28 @@ static unsigned long id3(unsigned long pos)
     return n + (buf[5] & 0x10 ? 20 : 10);
 }
 
-static void cod_file(const char *block)
+/* fuer den Dateileser (codrd.c) */
+unsigned crd_read(unsigned long pos, void __far *p, unsigned n)
 {
-    static char path[FAPI_PATHLEN];
+    unsigned k, i, got = 0;
+    if (DosSeek(h, &pos))
+        return 0;
+    while (got < n) {
+        k = n - got > 0x7000 ? 0x7000 : n - got;
+        i = fapi_far(FAPI_READ, FP_SEG(p), h, FP_OFF(p) + got, k);
+        if (FAPI_FAILED(i))
+            break;
+        got += i;
+        if (i < k)
+            break;
+    }
+    return got;
+}
+
+/* lame = 1: MP3 (Strom ohne Behaelter), sonst erkennt codrd.c die Datei */
+static void cod_file(const char *block, int lame)
+{
+    static char path[FAPI_PATHLEN], one[5];
     unsigned long pos = 0, n;
     unsigned have = 0, off = 0, eof = 0, k, i, t, th = 0, shown = 0, w;
     int rc;
@@ -158,9 +177,10 @@ static void cod_file(const char *block)
         AudClose();
         opened = 0;
     }
-    k = cb_open(path, o_opt);
+    k = cb_load(path);
     if (k) {
         err(k == CB_NOFILE ? "Dekoder fehlt - " :
+            k == CB_NOCPU ? "Dekoder braucht einen 486 - " :
             k == CB_NOFPU ? "Dekoder braucht einen Koprozessor - " :
             k == CB_NOMEM ? "zu wenig Speicher - " : "kein Dekoder - ", path);
         return;
@@ -170,6 +190,21 @@ static void cod_file(const char *block)
         err("der Dekoder kennt /H oder /M nicht", "");
     while ((n = id3(pos)) != 0)
         pos += n;
+    if (lame)
+        crd.format = crd.rate = crd.chans = crd.off = crd.len = crd.packets = 0;
+    else {
+        rc = crd_open(pos, MK_FP(cb_insel, 0), cb_inlen);
+        if (rc <= 0) {
+            err("darin ist nichts, was PLAY spielen kann - ", name);
+            cb_close();
+            return;
+        }
+        pos = crd.start;
+    }
+    if (cb_start(o_opt, crd.format, crd.rate, crd.chans, crd.off, crd.len)) {
+        err("der Dekoder nimmt die Datei nicht an - ", name);
+        return;
+    }
     DosSeek(h, &pos);
     rslots = (unsigned char)(0x10000UL / cb_head.outmax);
     if (rslots > NRING)
@@ -190,13 +225,23 @@ static void cod_file(const char *block)
         }
         if (stop || (rgone & 2))
             break;
-        if (!eof && have < (unsigned)cb_head.inmin) {
+        if (crd.packets) {
+            if (!eof && !have) {
+                c_dec += (unsigned)(DosQTicks() - t);
+                off = 0;
+                have = crd_next(MK_FP(cb_insel, 0), cb_inlen);
+                eof = !have;
+                for (i = 0; i < CODEC_PAD; i++)
+                    ((char __far *)MK_FP(cb_insel, have))[i] = 0;
+                t = DosQTicks();
+            }
+        } else if (!eof && have < (unsigned)cb_head.inmin) {
             c_dec += (unsigned)(DosQTicks() - t);
             if (have)                   /* Rest nach vorn                    */
                 seg_down(cb_insel, off, have);
             off = 0;
             /* hoechstens 16 KB: der Ring haelt nur 0,3 s vor */
-            k = CB_INLEN - have;
+            k = cb_inlen - have;
             if (k > 0x4000)
                 k = 0x4000;
             i = fapi_far(FAPI_READ, cb_insel, h, have, k);
@@ -217,9 +262,9 @@ static void cod_file(const char *block)
             continue;
         }
         w = o_time ? 0 : rhead;
-        cb_req->in = CB_IN + off;
+        cb_req->in = cb_in + off;
         cb_req->inlen = have;
-        cb_req->out = CB_PCM + w * (unsigned)cb_head.outmax;
+        cb_req->out = cb_pcm + w * (unsigned)cb_head.outmax;
         cb_req->opt = eof ? CD_LAST : 0;
         rc = cb_run(CX_DECODE);
         off += (unsigned)cb_req->used;
@@ -235,8 +280,16 @@ static void cod_file(const char *block)
                 puts("  ");
                 puts(cb_head.name);
                 puts(", ");
-                put_num(cb_req->bitrate / 1000, 0, 0);
-                puts(" kbit/s, ");
+                if (crd.format) {
+                    for (k = 0; k < 4; k++)
+                        one[k] = ((char *)&crd.format)[k];
+                    puts(one);
+                    puts(", ");
+                }
+                if (cb_req->bitrate) {
+                    put_num(cb_req->bitrate / 1000, 0, 0);
+                    puts(" kbit/s, ");
+                }
                 put_num(cb_req->rate, 0, 1);
                 puts(i == 2 ? " Hz, stereo\r\n" : " Hz, mono\r\n");
             }
@@ -271,7 +324,9 @@ static void cod_file(const char *block)
         err("Audioger\x84t belegt oder Format nicht m\x94glich", "");
     if (shown && !quiet && gaps) {
         put_num(gaps, 0, 0);
-        puts(" Aussetzer: der Rechner kommt nicht nach (/H und /M brauchen weniger)\r\n");
+        puts(cb_head.flags & CF_HALF ?
+             " Aussetzer: der Rechner kommt nicht nach (/H und /M brauchen weniger)\r\n" :
+             " Aussetzer: der Rechner kommt nicht nach\r\n");
     }
     if (shown && o_time) {
         n = c_smp / ((unsigned)cb_req->rate / 100);     /* 1/100 s           */

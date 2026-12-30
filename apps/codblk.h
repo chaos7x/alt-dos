@@ -3,31 +3,36 @@
  * codblk.h - Dekoderblock (*.COD, codec/codec.h) aus einem 16-Bit-Programm
  * (6.9, docs/CODEC.md). Ein Block je Programm.
  *
- * Fenster (SEG_W32WIN): 0 frei, 10000h Block (bis 256 KB), dahinter je
- * 64 KB Stapel, Eingabe und Ton, dann der Arbeitsspeicher, im letzten
- * Platz der Auftrag. Belegt wird nur, was der Block verlangt.
+ * Fenster (SEG_W32WIN): 0 frei, ab 10000h der Block samt Variablen (bis
+ * 1 MB), dahinter je 64 KB Stapel, Eingabe und Ton, dann der Arbeitsspeicher,
+ * im letzten Platz der Auftrag. Belegt wird nur, was der Block verlangt, vom
+ * Arbeitsspeicher nur, was er anfasst.
  */
 #ifndef CODBLK_H
 #define CODBLK_H
 #include "../codec/codec.h"
 
-#define CB_STACK    0x050000UL
-#define CB_IN       0x060000UL
-#define CB_PCM      0x070000UL
-#define CB_WORK     0x080000UL
-#define CB_INLEN    0x7000              /* Eingabepuffer (dahinter CODEC_PAD) */
+#define CB_INLEN    0x7000              /* Eingabepuffer mindestens          */
 
-extern struct codec_head cb_head;       /* nach cb_open                      */
+extern struct codec_head cb_head;       /* nach cb_load                      */
 extern struct codec_req __far *cb_req;
-extern unsigned cb_insel, cb_pcmsel;    /* 16-Bit-Selektoren auf CB_IN, CB_PCM */
+extern unsigned cb_insel, cb_pcmsel;    /* 16-Bit-Selektoren: Eingabe, Ton   */
+extern unsigned long cb_in, cb_pcm;     /* dieselben Stellen im Fenster      */
+extern unsigned cb_inlen;               /* Eingabepuffer (dahinter CODEC_PAD) */
 
-/* Block laden und Strom beginnen (opt = CO_*) */
-unsigned cb_open(const char *file, unsigned opt);
+/* Block laden; die Eingabe steht dann schon bereit (Angaben fuer CX_OPEN) */
+unsigned cb_load(const char *file);
+/* Strom beginnen: opt = CO_*, format = CODEC_ID, off/len = Angaben des
+   Behaelters in der Eingabe */
+unsigned cb_start(unsigned opt, unsigned long format, unsigned long rate,
+                  unsigned chans, unsigned off, unsigned len);
 #define CB_OK       0
 #define CB_NOFILE   1
 #define CB_BAD      2                   /* kein Block dieser Fassung         */
 #define CB_NOFPU    3
 #define CB_NOMEM    4
+#define CB_NOCPU    6
+#define CB_FORMAT   5                   /* der Block nimmt den Strom nicht an */
 void cb_close(void);
 int  cb_run(unsigned fn);               /* cb_req ist gefuellt -> CR_*       */
 
