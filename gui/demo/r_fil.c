@@ -65,7 +65,7 @@ static void sperren(void)
     lg_num("hinten", doslock(0, a, 0xFFFFFF00UL, 0x80));
     lg_num("hinten.neben", doslock(0, b, 0xFFFFFF7FUL, 0x10));
     lg_num("hinten.weg", doslock(1, a, 0xFFFFFF00UL, 0x80));
-    for (i = 0; i < 200; i++)                   /* Tabelle voll          */
+    for (i = 0; i < 3000; i++)                  /* Tabelle voll          */
         if ((e = doslock(0, a, i * 2, 1)) != 0)
             break;
     lg_env("sperren", i);

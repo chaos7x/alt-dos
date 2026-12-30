@@ -1998,42 +1998,73 @@ WORD API _lcreat(LPCSTR name, WORD attr)
    nichts, und eine Kopie (f_reopen) ist fuer ihn dasselbe Handle. Die
    OLE-2-DLLs von Microsoft handeln so die Freigabe ihrer Verbunddateien
    aus; ohne den Konflikt haelt Word 6 die eigene NORMAL.DOT fuer frei. */
-#define NLK 32
-static struct { WORD h; DWORD o, n; } __far lk_t[NLK];  /* h = Handle + 1 */
+struct lkent { WORD h; DWORD o, n; };   /* h = Handle + 1                */
+/* waechst nach Bedarf in Stuecken bis LKMAX: Access 2.0 haelt
+   beim Laden seiner Add-Ins mehr als 32 Sperren (Office traegt dafuer
+   SHARE /L:500 ein), mit fester Tabelle meldete es "Anzahl der
+   MS-DOS-Dateisperrungen ueberschritten" (30.12.2026) */
+#define LKSTEP 64
+#define LKMAX  2048                     /* viermal so viel wie Office    */
+static WORD __far lk_sel, __far lk_cap, __far lk_n;     /* lk_n: belegt bis */
+#define LK(i) ((struct lkent FAR *)MKFP(lk_sel, (i) * sizeof(struct lkent)))
+static int lk_grow(void)
+{
+    WORD n = lk_cap + LKSTEP;
+    if (n > LKMAX)
+        return 0;
+    if (!lk_sel) {
+        if (!(lk_sel = seg_new(n * sizeof(struct lkent))))
+            return 0;
+    } else if (NK_FAILED(fapi_call(NK_SEGCTL, SEG_REALLOC, lk_sel, n * sizeof(struct lkent))))
+        return 0;
+    lk_cap = n;
+    return 1;
+}
 /* sperren -> 0, 33 = dort sperrt ein anderes Handle, 36 = Tabelle voll wie
    SHARE (bis 29.12.2026 hiess es dann "gesperrt", ohne dass es galt) */
 static int lk_set(WORD h, DWORD o, DWORD n)
 {
-    WORD i, j, f = NLK;
+    WORD i, j, f = 0xFFFF;
+    struct lkent FAR *l;
     if (!hp_sel || h >= NFH || !n)
         return 0;
-    for (i = 0; i < NLK; i++) {
-        if (!(j = lk_t[i].h)) {
+    for (i = 0; i < lk_n; i++) {
+        l = LK(i);
+        if (!(j = l->h)) {
             f = i;
             continue;
         }
         j--;
-        if (j != h && HP(j)[HP_TASK] && (o >= lk_t[i].o ? o - lk_t[i].o < lk_t[i].n : lk_t[i].o - o < n) &&
+        if (j != h && HP(j)[HP_TASK] && (o >= l->o ? o - l->o < l->n : l->o - o < n) &&
             !fstricmp((LPCSTR)HP(j), (LPCSTR)HP(h)))
             return 33;
     }
-    if (f == NLK)
-        return 36;
-    lk_t[f].h = h + 1;
-    lk_t[f].o = o;
-    lk_t[f].n = n;
+    if (f == 0xFFFF) {
+        if (lk_n == lk_cap && !lk_grow())
+            return 36;
+        f = lk_n++;
+    }
+    l = LK(f);
+    l->h = h + 1;
+    l->o = o;
+    l->n = n;
     return 0;
 }
 /* freigeben; n = 0: alles des Handles (Schliessen) */
 static void lk_del(WORD h, DWORD o, DWORD n)
 {
     WORD i;
-    for (i = 0; i < NLK; i++)
-        if (lk_t[i].h == h + 1 && (!n || (lk_t[i].o == o && lk_t[i].n == n))) {
-            lk_t[i].h = 0;
+    struct lkent FAR *l;
+    for (i = 0; i < lk_n; i++) {
+        l = LK(i);
+        if (l->h == h + 1 && (!n || (l->o == o && l->n == n))) {
+            l->h = 0;
             if (n)
                 break;
         }
+    }
+    while (lk_n && !LK(lk_n - 1)->h)    /* Suche kurz halten             */
+        lk_n--;
 }
 static WORD h_close(WORD h)              /* -> 0, 1Dh: Daten verloren     */
 {
