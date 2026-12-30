@@ -19,12 +19,12 @@ X
 S=aus_$N; pactl list short sinks | grep -q "	$S	" || pactl load-module module-null-sink sink_name=$S rate=48000 >/dev/null
 parec -d $S.monitor --format=s16le --rate=48000 --channels=2 --file-format=wav $N.wav & PR=$!
 P=$([ $A = box ] && echo 'C:\DOS\SYSTEM' || echo C:)
-{ [ $A = box ] || echo 'MD C:\OUT'; printf 'DEVLOAD /L > C:\\OUT\\DEV.TXT\nMIXER > C:\\OUT\\MIX.TXT\nMIXER MASTER 60 >> C:\\OUT\\MIX.TXT\nMIXER WAVE 80 >> C:\\OUT\\MIX.TXT\n'
+{ [ $A = box ] || echo 'MD C:\OUT'; printf 'DEVLOAD /L > C:\\OUT\\DEV.TXT\nMIXER > C:\\OUT\\MIX.TXT\nMIXER MASTER 60 >> C:\\OUT\\MIX.TXT\nMIXER WAVE 80 >> C:\\OUT\\MIX.TXT\nMIXER MASTER 90\nMIXER WAVE 90\nMIXER FM 90\n'
   for i in A B C D E; do echo "PLAY /Q $P\\$i.WAV >> C:\\OUT\\PLAY.TXT"; done; echo "$ZEILE"; echo "$P\\AUFN.EXE > C:\\OUT\\AUFN.TXT"; [ $A = box ] || echo 'COPY C:\OUT\*.* C:\O > NUL'; } > $N.txt
 export PULSE_SINK=$S PULSE_SOURCE=quelle.monitor ALSOFT_DRIVERS=pulse OFF=${OFF-$([ $TR = SB16.SYS ] || echo SB16.SYS)} ON=$TR
 if [ $A = box ]; then
   printf '[Sound]\nsndcard = %s\nsound_input_enabled = 1\n%s\n' "$1" "$KARTE" > $N.cfg
-  mkdir -p "$DURCHSICHT/box"; CFG2=$W/$N.cfg PUT="$(echo $W/{A,B,C,D,E}.WAV $W/aufn.exe)" bash "$D/box/lauf.sh" ton_$N ${ANZEIGE:-7} ${2:-p3.cfg} $W/$N.txt 200 > $N.log 2>&1; O=$DURCHSICHT/box/r_ton_$N
+  mkdir -p "$DURCHSICHT/box"; CFG2=$W/$N.cfg PUT="$(echo $W/{A,B,C,D,E}.WAV $W/aufn.exe $MEHR)" bash "$D/box/lauf.sh" ton_$N ${ANZEIGE:-7} ${2:-p3.cfg} $W/$N.txt 200 > $N.log 2>&1; O=$DURCHSICHT/box/r_ton_$N
 else
   CFG=${CFG-"s/^DEVICE=SB16.SYS/REM &/;s/^REM DEVICE=$TR/DEVICE=$TR/"} PUT="$(echo {A,B,C,D,E}.WAV aufn.exe)" bash "$D/ft.sh" $N $BAUM/build/atdos-hd.img $N.txt 60 -audiodev pa,id=a,out.name=$S,in.name=quelle.monitor "$@" > $N.log 2>&1; O=r_$N
 fi

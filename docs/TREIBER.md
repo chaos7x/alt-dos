@@ -717,12 +717,15 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   | `ES137X.SYS` | Ensoniq AudioPCI (ES1370, ES1371), Sound Blaster PCI 64/128 (ES1373, CT5880), Ton von VMware | der ES1370 nimmt nur mit 44,1 kHz auf (ein Takt für beide Richtungen) |
   | `AC97.SYS` | Ton auf der Hauptplatine: Intel ICH bis ICH7, 440MX | |
   | `HDA.SYS` | HD Audio: Intel ICH6 bis Serie 7, VIA, ATI/AMD, VMware | Register im Speicher (`DH_PHYSMAP`); kein Regler MASTER |
+  | `CMI8X38.SYS` | C-Media CMI8338, CMI8738 | acht feste Raten; FM (388h) und MPU-401 (330h) |
+  | `SOLO1.SYS` | ESS Solo-1 (ES1938, ES1946) | FM (388h), MPU-401 am Port des BIOS |
 
   Alle spielen und nehmen mit 16 Bit stereo auf, den Rest rechnet
   `audlib.h` um – seit 6.9 auch bei der Aufnahme (`AUD_RECCONV`, dieselbe
   `conv()` andersherum; die ISA-Karten lehnen Fremdes weiter ab). `/LINE`
-  nimmt vom Line-Eingang statt vom Mikrofon auf. FM und MIDI haben diese
-  Karten nicht, und in der DOS-Box spielt die nachgebildete Sound Blaster
+  nimmt vom Line-Eingang statt vom Mikrofon auf. FM und MIDI haben die
+  ersten drei nicht; 388h und 330h schalten die anderen nur ein, wenn dort
+  noch keine Karte antwortet (`/NOFM`, `/NOMPU`). In der DOS-Box spielt die nachgebildete Sound Blaster
   über sie. SETUP findet sie an der PCI-Kennung, ohne den Treiber zu laden
   (vor `SB16.SYS`; der erste geladene gilt). Diskette 8.
   Gemeinsames für PCI: `AUD_PCI` in `audlib.h` (`aud_pci` sucht und belegt,
@@ -730,7 +733,8 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   Wartezeiten auch ohne Interrupts).
   Geprüft mit `tests/durchsicht/ton/start.sh` (fünf Formate spielen, fünf
   aufnehmen, Frequenzen ausgewertet): QEMU ES1370, AC'97, HD Audio; 86Box
-  P3B-F ES1370, ES1371, ES1373, CT5880; Gegenprobe SB16 und SB Pro;
+  P3B-F ES1370, ES1371, ES1373, CT5880, CMI8338, CMI8738, Solo-1
+  (die letzten drei auch FM); Gegenprobe SB16 und SB Pro;
   `SETUP /HW`. AC'97 und HD Audio kennt 86Box nicht. Nicht geprüft:
   APM-Schlaf, `/LINE` mit Signal, echte Hardware.
 - Ton (Wunsch des Nutzers: lieber SB16 als AIC-6360; Vorrang Vordergrund

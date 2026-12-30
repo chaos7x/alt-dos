@@ -132,6 +132,10 @@ REM Gravis Ultrasound, also MAX: /A:220 /I:7 /D:1 by hand
 @treiber ES137X.SYS
 REM Ensoniq AudioPCI, Sound Blaster PCI 64/128/4.1 (all PCI cards: /LINE =
 REM record from line input instead of the microphone)
+@treiber CMI8X38.SYS
+REM C-Media CMI8338, CMI8738
+@treiber SOLO1.SYS
+REM ESS Solo-1 (ES1938, ES1946)
 @treiber AC97.SYS
 REM Sound on the mainboard (Intel 810 to 945, AC'97)
 @treiber HDA.SYS

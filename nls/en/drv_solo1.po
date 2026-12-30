@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# drivers/solo1.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "SOLO1.SYS: ein anderer Tontreiber ist schon geladen\n"
+msgstr "SOLO1.SYS: another sound driver is loaded\n"
+
+msgid "SOLO1.SYS: kein Speicher für den DMA-Puffer\n"
+msgstr "SOLO1.SYS: no memory for the DMA buffer\n"
+
+msgid "SOLO1.SYS: Ton ist gerade in Benutzung\n"
+msgstr "SOLO1.SYS: sound is in use\n"
+
+msgid "SOLO1.SYS: keine passende PCI-Karte gefunden\n"
+msgstr "SOLO1.SYS: no matching PCI card found\n"
+
+msgid "SOLO1.SYS: das BIOS hat der Karte keine Ports gegeben\n"
+msgstr "SOLO1.SYS: the BIOS gave the card no ports\n"
+
+msgid "SOLO1.SYS: das BIOS hat der Karte keinen IRQ gegeben\n"
+msgstr "SOLO1.SYS: the BIOS gave the card no IRQ\n"
+
+msgid "SOLO1.SYS: die Karte gehört schon einem anderen Treiber\n"
+msgstr "SOLO1.SYS: another driver owns the card\n"
+
+msgid "SOLO1.SYS: die Karte antwortet nicht\n"
+msgstr "SOLO1.SYS: the card does not answer\n"
+
+msgid "SOLO1.SYS: IRQ belegt\n"
+msgstr "SOLO1.SYS: IRQ in use\n"

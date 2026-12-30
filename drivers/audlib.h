@@ -1073,6 +1073,9 @@ static void hw_setup(void);
 static void init(void)
 {
     struct drv_req __far *r = REQ;
+#if defined AUD_PCI && !defined AUD_NOMPU
+    unsigned fl;
+#endif
 
     r->units = 0;
     r->status = DRV_ERR_NODEV;
@@ -1084,6 +1087,16 @@ static void init(void)
         dputs(AUD_NAME ": die Karte antwortet nicht\n");
         return;
     }
+#ifndef AUD_NOFM
+    aud_fm_init(r);
+#endif
+#ifndef AUD_NOMPU
+    /* die Antworten der MPU-401 halten den Interrupt fest: suchen, bevor er
+       freigegeben ist, und ohne Interrupts, falls er geteilt ist */
+    fl = getf_cli();
+    aud_mpu_init(r);
+    setf(fl);
+#endif
     if (set_irq(irq | IRQ_SHARE, aud_irq)) {    /* erst jetzt: die Karte ist still */
         dputs(AUD_NAME ": IRQ belegt\n");
         return;
@@ -1091,12 +1104,12 @@ static void init(void)
     aud_line();
 #else
     aud_line(adma, 0);
-#endif
 #ifndef AUD_NOFM
     aud_fm_init(r);
 #endif
 #ifndef AUD_NOMPU
     aud_mpu_init(r);
+#endif
 #endif
     aud_done(r);
 }
