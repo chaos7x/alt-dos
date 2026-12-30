@@ -2192,6 +2192,12 @@ aus MSD“): gebunden, holt das Protokoll über INT E0h 34h. Die Box der 5.x
 (RBOX) hat diesen Aufruf nicht, dort bräuchte es einen eigenen Weg. Für
 sich nützlich: Strg+C bricht `DosSleep` im Stub ab (`stub/fapidos.c`).
 
+(347) offen – CMD: Verlauf mit Suche, Klammerblöcke, `IF … ELSE`,
+`CALL :Marke`, `EXIT /B`, `%~`, `2>` (main a4cd2eb2, 6.9): `apps/task_cmd.c`,
+`apps/task_cmdhelp.c`, build.sh (`cmdhelp`, Stapel 4 KB), Übersetzung;
+übersetzt mit `-2`, braucht keinen neuen Kernelaufruf. Prüfung
+`tests/durchsicht/cmd/stapel.sh`.
+
 **Fehlerbehebungen aus 6.8 sind bis (306) übernommen** (28.12.2026; bis
 (292) = main ed91b7df am 27.12.2026). Was darüber „offen“ heißt, sind neue Funktionen oder Tempo
 und kommt nur auf Wort des Nutzers; beim nächsten Durchgang ab (307)
