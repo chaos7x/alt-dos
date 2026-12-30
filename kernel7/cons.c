@@ -911,8 +911,15 @@ static void put(struct console *k, const char *s, size_t n, int prog, uint8_t at
         int ende = 0;
 
         while (n && !ende) {
-            if (*s == '\b' || *s == '\r') {
-                c->col = *s == '\r' ? 0 : c->col ? c->col - 1 : 0;
+            if (*s == '\b' || *s == '\r' || *s == '\a') {      /* Klingel: still, wie 6.x */
+                if (*s == '\r')
+                    c->col = 0;
+                else if (*s == '\b' && c->col)
+                    c->col--;
+                else if (*s == '\b' && c->row) {        /* lange Eingabezeile */
+                    c->row--;
+                    c->col = COLS - 1;
+                }
                 s++, n--;
                 continue;
             }

@@ -29,10 +29,14 @@ static void others(void)                /* wer etwas zu zeichnen bekam, soll es 
                 nk2(NK_SIGNAL, o->ev, 1);
         }
 }
+/* nur FAPI16W: seine Threads teilen sich noch mehr als die Fenster (fapi16/gui.c) */
+__attribute__((weak)) void gui_away(int away);
 static struct thr *leave(void)
 {
     struct thr *t = me;
     dsp_flush();
+    if (gui_away)
+        gui_away(1);
     if (lock >= 0) {
         others();
         nk2(NK_SIGNAL, lock, 1);
@@ -43,6 +47,8 @@ static void enter(struct thr *t)
 {
     if (lock >= 0)
         nk_wait1(lock, NK_FOREVER);
+    if (gui_away)
+        gui_away(0);
     me = t;
 }
 /* Fuer GuiLeave und GuiEnter: wer drin war, steht am Ende des eigenen Stapels

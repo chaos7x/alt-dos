@@ -3,6 +3,7 @@
  * Datei-Manager; braucht FAPI32) */
 #include "fapi32.h"
 #include "run.h"
+#include "../../include/fx.h"
 
 int memcmp(const void *a, const void *b, size_t n);
 
@@ -109,6 +110,42 @@ static int read_at(unsigned h, uint32_t at, void *b, unsigned n)
     unsigned long p = at;
     return !DosSeek(h, &p) && DosRead(h, b, n) == n;
 }
+/* dasselbe fuer ein Programm der 5.x oder 6.x (include/fx.h): dessen Symbole sind
+ * .ICO-Dateien, genommen wird das Bild mit 32 x 32 Punkten und 16 Farben */
+static int fx_about(unsigned h, unsigned nr, struct symbol *s, uint32_t *flags)
+{
+    struct fx_header x;
+    struct fx_res r;
+    struct fx_res_ent e;
+    struct { uint16_t rsv, type, n; } d;
+    struct { uint8_t w, h, col, rsv; uint16_t planes, bits; uint32_t len, off; } im;
+    uint32_t at, o, i, k;
+    int n = 0;
+    if (!read_at(h, 60, &at, 4) || !read_at(h, at, &x, sizeof x) || x.sig[0] != FX_SIG0 ||
+        x.sig[1] != FX_SIG1 || x.version != FX_VERSION2 || x.flags & FX_FLAG_DRIVER)
+        return -1;
+    *flags = x.flags & FX_FLAG_GUI ? DA_WINDOW : 0;
+    if (!(x.flags & FX_FLAG_RES) || !read_at(h, x.res_off, &r, sizeof r) || r.sig != FX_RES_SIG)
+        return 0;
+    for (i = 0; i < r.count; i++) {
+        if (!read_at(h, x.res_off + sizeof r + i * sizeof e, &e, sizeof e))
+            break;
+        if (e.type != FXR_ICON || (unsigned)n++ != nr || !s)
+            continue;
+        o = x.res_off + e.off;
+        for (k = 0; k < 16 && read_at(h, o + 6 + k * 16, &im, sizeof im); k++)
+            if (im.w == 32 && im.h == 32 && im.len == 744)      /* Kopf, Palette, Bild, Maske */
+                break;
+        if (!read_at(h, o, &d, sizeof d) || k >= 16 || k >= d.n)
+            return 0;
+        o += im.off + 40 + 64;
+        for (k = 0; k < 32; k++)
+            if (!read_at(h, o + k * 16, s->px + (31 - k) * 16, 16) ||
+                !read_at(h, o + 512 + k * 4, s->mask + (31 - k) * 4, 4))
+                return 0;
+    }
+    return n;
+}
 /* Abschnitt .atdos: Anzahl der Symbole oder -1; Symbol nr nach s */
 int run_about(const char *path, unsigned nr, struct symbol *s, uint32_t *flags)
 {
@@ -135,6 +172,8 @@ int run_about(const char *path, unsigned nr, struct symbol *s, uint32_t *flags)
                 !read_at(h, k.off + sizeof a + nr * sizeof *s, s, sizeof *s))
                 r = 0;
         }
+    if (e.id[0] == 'M' && e.id[1] == 'Z')
+        r = fx_about(h, nr, s, flags);
     DosClose(h);
     return r;
 }

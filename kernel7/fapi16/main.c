@@ -8,11 +8,11 @@ struct seg seg[NSEG];
 struct thr thr0, *thrs = &thr0, *cur = &thr0;
 unsigned nthr = 1, f16_flags;
 char f16_args[FAPI_ARGLEN];
-static char name[FAPI_ARGLEN];
+char f16_name[FAPI_ARGLEN];
 
 void f16_die(const char *t)
 {
-    DosWrite(STDERR, name, lib_len(name));
+    DosWrite(STDERR, f16_name, lib_len(f16_name));
     DosWrite(STDERR, ": ", 2);
     DosWrite(STDERR, t, lib_len(t));
     DosWrite(STDERR, "\r\n", 2);
@@ -209,7 +209,7 @@ void main(void)
     DosGetArgs(a);
     if (*p == '"')
         for (p++; *p && *p != '"'; p++)
-            name[n++] = *p;
+            f16_name[n++] = *p;
     if (!n) {
         puts("FAPI16 startet Programme der AT-DOS-Versionen 5 und 6. Der Befehls-\r\n"
              "interpreter ruft es von selbst auf.\r\n");
@@ -220,12 +220,12 @@ void main(void)
     while (*p == ' ')
         p++;
     memcpy(f16_args, p, lib_len(p) + 1);
-    for (p = b = name; *p; p++)
+    for (p = b = f16_name; *p; p++)
         if (*p == '\\' || *p == ':')
             b = p + 1;
     for (n = 0; b[n] && b[n] != '.' && n < sizeof a - 1; n++)
         a[n] = b[n];
     a[n] = 0;
     lib_title(a);
-    load(name);
+    load(f16_name);
 }

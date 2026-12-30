@@ -3,10 +3,11 @@
  *
  * Gruppen mit Symbolen wie der Programm-Manager der 6.x (apps/task_progman.c)
  * und dieselbe Datei \DOS\ATPROG.INI (in der Codepage von Windows):
- *   [Gruppen]   1=Name|x|y|b|h|Zustand (0 normal, 1 Symbol, 2 gross) ...
- *   [Gruppe n]  1=Titel|Befehl|Symboldatei|Nummer|Verzeichnis|Taste|Als Symbol
+ *   [Gruppen]   1=Name|x|y|b|h|Zustand (0 normal, 1 Symbol, 2 gross)[|x|y] ...
+ *               (hinten das mit der Maus verschobene Symbol: von links, von unten)
+ *   [Gruppe n]  1=Titel|Befehl|Symboldatei|Nummer|Verzeichnis|Taste|Als Symbol[|x|y]
  *   [Settings]  Window=, SaveSettings=, MinOnRun=, Startup=, Order=,
- *               Look= (Platz in look.h)
+ *               AutoArrange=, Look= (Platz in look.h)
  *   [Restrictions] NoRun=, NoClose=, NoSaveSettings=, NoFileMenu=, EditLevel=
  *               wie Windows 3.1; fehlt etwas, gilt \DOS\PROGMAN.INI
  * Andere Abschnitte bleiben, wie sie sind.
@@ -40,12 +41,14 @@ struct item {
     uint16_t hot;                       /* 100h Umschalt, 200h Strg, 400h Alt + Taste */
     uint8_t idx, small;
     uint8_t known;                      /* sym ist gesucht */
+    int16_t px, py;                     /* frei hingelegt: Punkte ab der Ecke + 1; 0 = Raster */
     const struct symbol *sym;
     uint32_t proc;                      /* zuletzt gestartet, 0 = nie */
 };
 struct group {
     char name[32];
     int x, y, w, h, st;                 /* im Bereich unter dem Menue */
+    int ix, iy;                         /* gezogenes Symbol: von links, von unten; -1 = Reihe */
     int n, sel, top;                    /* top: Bildlauf in Punkten */
     struct item *it;                    /* NITEM Stueck, erst bei Bedarf */
 };
@@ -55,7 +58,7 @@ static struct group g[NGRP];
 static int ng, z[NGRP];                 /* z[0] = vorn */
 static struct ui_win me;
 static int want_look = -1;              /* Look= */
-static uint8_t active, save_end = 1, small_run;
+static uint8_t active, save_end = 1, small_run, auto_on = 1;
 static char startup[32] = "Autostart";
 static char *rest;                      /* fremde Abschnitte der INI */
 static unsigned nrest;
@@ -232,6 +235,7 @@ static int save(void)
     put_num(" ", frame_st == DS_BIG ? 3 : 1);
     put_num("\r\nSaveSettings=", save_end);
     put_num("\r\nMinOnRun=", small_run);
+    put_num("\r\nAutoArrange=", auto_on);
     put_num("\r\nLook=", want_look < 0 ? 0 : want_look);
     put("\r\nStartup=");
     put(startup);
@@ -254,6 +258,10 @@ static int save(void)
         put_num("|", q->w);
         put_num("|", q->h);
         put_num("|", q->st);
+        if (q->ix >= 0) {
+            put_num("|", q->ix);
+            put_num("|", q->iy);
+        }
         put("\r\n");
     }
     for (k = 0; k < ng; k++) {
@@ -274,6 +282,10 @@ static int save(void)
             put(q->dir);
             put_num("|", q->hot);
             put_num("|", q->small);
+            if (q->px) {
+                put_num("|", q->px);
+                put_num("|", q->py);
+            }
             put("\r\n");
         }
     }
@@ -323,6 +335,7 @@ static struct group *new_group(const char *name)
     memset(q, 0, sizeof *q);
     ui_copy(q->name, name, sizeof q->name);
     q->x = q->y = 16 + ng % 8 * 22;
+    q->ix = -1;
     q->w = 4 * CW + 2 * EDGE + 8;
     q->h = 2 * CH + 2 * EDGE + TITLE + 8;
     for (i = ng; i; i--)
@@ -495,6 +508,8 @@ static int load(void)
                 save_end = value(s) != 0;
             else if (equal(line, "MinOnRun"))
                 small_run = value(s) != 0;
+            else if (equal(line, "AutoArrange"))
+                auto_on = value(s) != 0;
             else if (equal(line, "Look"))
                 want_look = value(s) >= 0 && value(s) < NLOOK ? value(s) : 0;
             else if (equal(line, "Startup"))
@@ -512,7 +527,11 @@ static int load(void)
             s = numbers(s, &p->y);
             s = numbers(s, &p->w);
             s = numbers(s, &p->h);
-            numbers(s, &p->st);
+            s = numbers(s, &p->st);
+            if (*s) {
+                s = numbers(s, &p->ix);
+                numbers(s, &p->iy);
+            }
             p->w = p->w < MINW ? MINW : p->w;
             p->h = p->h < MINH ? MINH : p->h;
         } else if (in == ITEMS && q) {
@@ -528,8 +547,16 @@ static int load(void)
             s = field(s, p->dir, sizeof p->dir);
             s = numbers(s, &v);
             p->hot = (uint16_t)v;
-            numbers(s, &v);
+            s = numbers(s, &v);
             p->small = v != 0;
+            if (*s) {
+                s = numbers(s, &v);
+                p->px = (int16_t)v;
+                numbers(s, &v);
+                p->py = (int16_t)v;
+                if (p->px < 1 || p->py < 1)
+                    p->px = p->py = 0;
+            }
         }
     }
     DosFreeMem((unsigned)t);
@@ -752,6 +779,12 @@ static struct r rect(int i)             /* Gruppe im Fenster */
     int k, slot = 0, row = me.w / CW > 0 ? me.w / CW : 1;
     if (q->st == 2)
         return field_r();
+    if (q->st == 1 && q->ix >= 0) {     /* verschoben; bleibt immer erreichbar */
+        int x = q->ix > me.w - 60 ? me.w - 60 : q->ix, y = me.h - q->iy;
+        x = x < 0 ? 0 : x;
+        y = y < UI_BAR ? UI_BAR : y;
+        return (struct r){ x, y, x + CW, y + ICON_H };
+    }
     if (q->st == 1) {                   /* Symbole unten, der Reihe nach */
         for (k = 0; k < i; k++)
             slot += g[k].st == 1;
@@ -765,22 +798,54 @@ static struct r inner(int i)            /* weisse Flaeche samt Bildlaufleiste */
     struct r a = rect(i);
     return (struct r){ a.x0 + EDGE, a.y0 + EDGE + TITLE, a.x1 - EDGE, a.y1 - EDGE };
 }
+/* Wer keinen Platz hat, waehrend andere frei liegen, kommt auf den ersten freien im
+ * Raster (c Spalten). Ergebnis: Hoehe bis unter das letzte Symbol, 0 = alle im Raster */
+static int settle(int i, int c)
+{
+    struct item *q = g[i].it;
+    int t, k, n = g[i].n, placed = 0, low = 0;
+    for (t = 0; t < n; t++)
+        placed += q[t].px != 0;
+    if (auto_on || !placed)
+        return 0;
+    for (t = 0; t < n && placed < n; t++) {
+        int at = 0, x = 1, y = 1;
+        if (q[t].px)
+            continue;
+        do {
+            x = at % c * CW + 1;
+            y = at / c * CH + 1;
+            at++;
+            for (k = 0; k < n; k++)
+                if (q[k].px && q[k].px < x + CW && q[k].px > x - CW && q[k].py < y + CH &&
+                    q[k].py > y - CH)
+                    break;
+        } while (k < n);
+        q[t].px = (int16_t)x;
+        q[t].py = (int16_t)y;
+    }
+    for (t = 0; t < n; t++)
+        low = q[t].py + CH > low ? q[t].py + CH : low;
+    return low;
+}
 static int columns(int i, struct ui_scroll *s)
 {
     struct r a = inner(i);
-    int w = a.x1 - a.x0, h = a.y1 - a.y0, c = w / CW, rows;
+    int w = a.x1 - a.x0, h = a.y1 - a.y0, c = w / CW, rows, low;
     c = c < 1 ? 1 : c;
     rows = (g[i].n + c - 1) / c;
     s->max = 0;
     s->across = 0;
-    if (rows * CH > h) {
+    low = settle(i, c);
+    if (low ? low > h : rows * CH > h) {
         c = (w - UI_SB) / CW;
         c = c < 1 ? 1 : c;
         rows = (g[i].n + c - 1) / c;
         s->x = a.x1 - UI_SB;
         s->y = a.y0;
         s->h = h;
-        s->max = rows * CH - h > 0 ? rows * CH - h : 1;
+        low = low ? low : rows * CH;
+        s->max = low - h > 0 ? low - h : 1;
         s->page = h;
         s->line = CH / 2;
     }
@@ -792,7 +857,13 @@ static int columns(int i, struct ui_scroll *s)
 static struct r cell(int i, int t, int c)
 {
     struct r a = inner(i);
+    const struct item *p = &g[i].it[t];
     int x = a.x0 + t % c * CW, y = a.y0 + 2 + t / c * CH - g[i].top;
+    if (!auto_on && p->px) {            /* bleibt auch im schmalen Fenster erreichbar */
+        x = a.x1 - a.x0 - 70;
+        x = a.x0 + (p->px - 1 < x ? p->px - 1 : x < 0 ? 0 : x);
+        y = a.y0 + 1 + p->py - g[i].top;
+    }
     return (struct r){ x, y, x + CW, y + CH };
 }
 
@@ -1090,7 +1161,7 @@ static int item_at(int i, int x, int y)
     int c = columns(i, &s), t;
     if (!inside(&b, x, y))
         return -1;
-    for (t = 0; t < g[i].n; t++) {
+    for (t = g[i].n; t--; ) {           /* das obere zuerst */
         struct r a = cell(i, t, c);
         if (inside(&a, x, y))
             return t;
@@ -1108,21 +1179,78 @@ static int group_at(int x, int y)       /* Stelle in z oder -1 */
     return -1;
 }
 
+static void pin(void)                   /* die anderen Symbole ruecken nicht nach */
+{
+    struct r a[NGRP];
+    int i;
+    for (i = 0; i < ng; i++)
+        a[i] = rect(i);
+    for (i = 0; i < ng; i++)
+        if (g[i].st == 1) {
+            g[i].ix = a[i].x0;
+            g[i].iy = me.h - a[i].y0;
+        }
+}
+static void in_rows(int i)              /* Symbole einer Gruppe: zurueck ins Raster */
+{
+    int t, k;
+    for (t = 1; t < g[i].n; t++)        /* in der Reihenfolge, in der sie liegen */
+        for (k = t; k && g[i].it[k].px && g[i].it[k - 1].px; k--) {
+            struct item *a = &g[i].it[k - 1], *b = a + 1, c;
+            int ra = (a->py + CH / 2) / CH, rb = (b->py + CH / 2) / CH;
+            if (ra < rb || (ra == rb && a->px <= b->px))
+                break;
+            memcpy(&c, a, sizeof c);
+            memcpy(a, b, sizeof c);
+            memcpy(b, &c, sizeof c);
+            g[i].sel = g[i].sel == k ? k - 1 : g[i].sel == k - 1 ? k : g[i].sel;
+        }
+    for (t = 0; t < g[i].n; t++)
+        g[i].it[t].px = g[i].it[t].py = 0;
+    g[i].top = 0;
+}
+/* wie Windows: in der offenen Gruppe vorn die Programme, sonst die Gruppensymbole */
+static void line_up(void)
+{
+    int i;
+    if (ng && g[z[0]].st != 1)
+        in_rows(z[0]);
+    else
+        for (i = 0; i < ng; i++)
+            g[i].ix = -1;
+    all();
+    save();
+}
 static void drag_group(int i, struct de *e)
 {
     struct r f = field_r(), first = rect(i), old = first;
-    int gx = e->x - first.x0, gy = e->y - first.y0, bw = first.x1 - first.x0;
+    int gx = e->x - first.x0, gy = e->y - first.y0, bw = first.x1 - first.x0,
+        px = e->x, py = e->y, far = g[i].st != 1;
     while (ui_track(&me, e)) {
         struct r now, from, to, o[4];
         int nx = e->x - gx, ny = e->y - gy, dx, dy, n;
         ny = ny < f.y0 ? f.y0 : ny > f.y1 - 12 ? f.y1 - 12 : ny;
         nx = nx < f.x0 - bw + 60 ? f.x0 - bw + 60 : nx > f.x1 - 60 ? f.x1 - 60 : nx;
+        if (g[i].st == 1) {             /* erst ab ein paar Punkten, sonst war es ein Klick */
+            if (!far && e->x - px < 4 && px - e->x < 4 && e->y - py < 4 && py - e->y < 4)
+                continue;
+            if (!far)
+                pin();
+            far = 1;
+            nx = nx < 0 ? 0 : nx;
+            ny = ny > f.y1 - 40 ? f.y1 - 40 : ny;
+        }
         if (dsp_more() || (nx == old.x0 && ny == old.y0))
             continue;
         dx = nx - old.x0;
         dy = ny - old.y0;
-        g[i].x = nx;
-        g[i].y = ny - UI_BAR;
+        if (g[i].st == 1) {
+            g[i].ix = nx;
+            g[i].iy = me.h - ny;
+        } else {
+            g[i].x = nx;
+            g[i].y = ny - UI_BAR;
+        }
         now = rect(i);
         from = old;                     /* was zu sehen ist, schiebt die Karte */
         cut(&from, &f);
@@ -1179,6 +1307,21 @@ static void remove_item(int i, int t)
     if (g[i].sel >= g[i].n)
         g[i].sel = g[i].n ? g[i].n - 1 : 0;
 }
+static void pin_items(int i)            /* frei anordnen: alle bleiben, wo sie sind */
+{
+    struct ui_scroll s;
+    struct r b = inner(i);
+    int t, c = columns(i, &s);
+    for (t = 0; t < g[i].n; t++) {
+        struct item *p = &g[i].it[t];
+        struct r a = cell(i, t, c);
+        if (p->px)
+            continue;
+        p->px = (int16_t)(a.x0 - b.x0 + 1);
+        p->py = (int16_t)(a.y0 - b.y0 - 1 + g[i].top);
+    }
+}
+static int drop_x, drop_y;              /* dorthin hat die Maus es gelegt, 0 = egal */
 static int transfer(int from, int t, int to, int copy)
 {
     struct item *p = new_item(&g[to]);
@@ -1187,6 +1330,15 @@ static int transfer(int from, int t, int to, int copy)
         return 0;
     }
     memcpy(p, &g[from].it[t], sizeof *p);
+    p->px = p->py = 0;
+    if (!auto_on && drop_x && g[to].st != 1) {
+        struct r b = inner(to);
+        g[to].n--;                      /* erst die anderen festhalten */
+        pin_items(to);
+        g[to].n++;
+        p->px = (int16_t)(drop_x - b.x0 < 1 ? 1 : drop_x - b.x0);
+        p->py = (int16_t)(drop_y - b.y0 + g[to].top < 1 ? 1 : drop_y - b.y0 + g[to].top);
+    }
     g[to].sel = g[to].n - 1;
     if (!copy)
         remove_item(from, t);
@@ -1340,6 +1492,68 @@ static void scrolled(void *a)
     paint(&top, 0);
 }
 
+/* Symbol folgt der Maus in seiner Gruppe; Ergebnis: es hat sich bewegt */
+static int drag_item(int i, int t, const struct de *e, int gx, int gy, int x, int y, int far)
+{
+    struct r b = inner(i);
+    struct item *p = &g[i].it[t];
+    struct ui_scroll s;
+    int nx = e->x - gx - b.x0, ny = e->y - gy - b.y0, was;
+    if (!far && e->x - x < 4 && x - e->x < 4 && e->y - y < 4 && y - e->y < 4)
+        return 0;
+    if (!far)
+        pin_items(i);
+    if (!inside(&b, e->x, e->y) || dsp_more())
+        return 1;
+    columns(i, &s);
+    was = s.max;
+    nx = nx > b.x1 - b.x0 - 70 ? b.x1 - b.x0 - 70 : nx;
+    ny = (ny > b.y1 - b.y0 - 40 ? b.y1 - b.y0 - 40 : ny) + g[i].top;
+    nx = nx < 0 ? 1 : nx + 1;
+    ny = ny < 1 ? 1 : ny;
+    if (nx == p->px && ny == p->py)
+        return 1;
+    {
+        struct r a = cell(i, t, 1), n, o[4];
+        int k;
+        p->px = (int16_t)nx;
+        p->py = (int16_t)ny;
+        columns(i, &s);
+        if (s.max != was) {
+            redo(i);
+            return 1;
+        }
+        n = cell(i, t, 1);
+        cut(&n, &b);
+        paint(&n, 0);
+        if (cut(&a, &b))
+            for (k = without(&a, &n, o); k--; )
+                paint(&o[k], 0);
+    }
+    return 1;
+}
+/* automatisch anordnen: an der Stelle einreihen, an der die Maus losliess */
+static void sort_in(int i, int t, int x, int y)
+{
+    struct r b = inner(i);
+    struct ui_scroll s;
+    struct item v;
+    int c = columns(i, &s), k = (x - b.x0) / CW, to = (y - b.y0 - 2 + g[i].top) / CH;
+    to = to * c + (k < c ? k : c - 1);
+    to = to < g[i].n ? to : g[i].n - 1;
+    if (to == t || to < 0)
+        return;
+    memcpy(&v, &g[i].it[t], sizeof v);
+    for (; t < to; t++)
+        memcpy(&g[i].it[t], &g[i].it[t + 1], sizeof v);
+    for (; t > to; t--)
+        memcpy(&g[i].it[t], &g[i].it[t - 1], sizeof v);
+    memcpy(&g[i].it[to], &v, sizeof v);
+    g[i].sel = to;
+    redo(i);
+    save();
+}
+
 /* Systemmenue einer Gruppe */
 static void group_menu(int i, int keys)
 {
@@ -1383,6 +1597,8 @@ static void mouse(struct de *e)
     if (g[i].st == 1) {
         if (k)
             set_state(i, 0);
+        else
+            drag_group(i, e);
         return;
     }
     for (t = 0; t < NBTN; t++) {
@@ -1410,13 +1626,29 @@ static void mouse(struct de *e)
             open_item(i, t);
         else {                          /* in eine andere Gruppe ziehen */
             int x = e->x, y = e->y;
+            struct r c = cell(i, t, columns(i, &s.s));
+            int gx = x - c.x0, gy = y - c.y0, px, py, far = 0;
+            px = g[i].it[t].px;
+            py = g[i].it[t].py;
             while (ui_track(&me, e))
-                ;
+                if (!auto_on)
+                    far = drag_item(i, t, e, gx, gy, x, y, far);
             k = group_at(e->x, e->y);
             x -= e->x;
             y -= e->y;
-            if (k >= 0 && k != i && (x > 8 || x < -8 || y > 8 || y < -8))
+            if (k >= 0 && k != i && (x > 8 || x < -8 || y > 8 || y < -8)) {
+                if (far && px) {        /* eine Kopie laesst es liegen, wo es war */
+                    g[i].it[t].px = (int16_t)px;
+                    g[i].it[t].py = (int16_t)py;
+                }
+                drop_x = e->x - gx > 1 ? e->x - gx : 1;
+                drop_y = e->y - gy;
                 transfer(i, t, k, e->mods & NKM_CTRL);
+                drop_x = 0;
+            } else if (far)
+                save();
+            else if (k == i && auto_on && (x > 8 || x < -8 || y > 8 || y < -8))
+                sort_in(i, t, e->x, e->y);
         }
         return;
     }
@@ -1775,7 +2007,7 @@ static void ended(void)
 /* --- Menue ------------------------------------------------------------------------------ */
 
 enum { M_NEW = 1, M_OPEN, M_MOVE, M_COPY, M_DEL, M_PROP, M_RUN, M_DEF, M_END, M_SMALL, M_SAVE,
-       M_NOW, M_WIN, M_CASC, M_TILE, M_INFO, M_HELP, M_HFIND, M_HUSE, M_LOOK = 80, M_GROUP = 100 };
+       M_NOW, M_WIN, M_CASC, M_TILE, M_ICONS, M_AUTO, M_INFO, M_HELP, M_HFIND, M_HUSE, M_LOOK = 80, M_GROUP = 100 };
 static struct ui_item file_m[] = {
     { "&Neu...", M_NEW, 0 }, { "&\x99" "ffnen\tEingabe", M_OPEN, 0 },
     { "&Verschieben...\tF7", M_MOVE, 0 }, { "&Kopieren...\tF8", M_COPY, 0 },
@@ -1784,14 +2016,16 @@ static struct ui_item file_m[] = {
     { "&Windows-Gruppen \x81" "bernehmen...", M_WIN, 0 },
     { "&Standardgruppen wiederherstellen", M_DEF, 0 },
     { 0, 0, 0 }, { "&Beenden...\tAlt+F4", M_END, 0 },
-}, opt_m[4 + NLOOK] = {
+}, opt_m[5 + NLOOK] = {
+    { "&Automatisch anordnen", M_AUTO, 0 },
     { "&Symbol nach Programmstart", M_SMALL, 0 },
     { "&Lage beim Beenden speichern", M_SAVE, 0 },
     { "Lage &jetzt speichern", M_NOW, 0 },
     { 0, 0, 0 },
-}, win_m[4 + NGRP] = {
+}, win_m[5 + NGRP] = {
     { "&\x9A" "berlappend\tUmschalt+F5", M_CASC, 0 },
-    { "&Nebeneinander\tUmschalt+F4", M_TILE, 0 }, { 0, 0, 0 },
+    { "&Nebeneinander\tUmschalt+F4", M_TILE, 0 },
+    { "&Symbole anordnen", M_ICONS, 0 }, { 0, 0, 0 },
 }, help_m[] = {
     { "&Inhalt\tF1", M_HELP, 0 }, { "&Suchen...", M_HFIND, 0 },
     { "&Hilfe benutzen", M_HUSE, 0 }, { 0, 0, 0 }, { "I&nfo...", M_INFO, 0 },
@@ -1799,7 +2033,7 @@ static struct ui_item file_m[] = {
 static struct ui_menu menu[] = {
     { "&Datei", file_m, sizeof file_m / sizeof *file_m },
     { "&Optionen", opt_m, sizeof opt_m / sizeof *opt_m },
-    { "&Fenster", win_m, 3 },
+    { "&Fenster", win_m, 4 },
     { "&Hilfe", help_m, sizeof help_m / sizeof *help_m },
 };
 static int locked(unsigned id)          /* [Restrictions] */
@@ -1828,14 +2062,15 @@ static void menus(void)                 /* an den Zustand anpassen */
     for (k = 0; k < sizeof file_m / sizeof *file_m; k++)
         file_m[k].flags = locked(file_m[k].id) || ((k == 2 || k == 3) && !it) ||
                           ((k == 1 || k == 4 || k == 5) && !ng) ? UI_GRAY : 0;
-    opt_m[0].flags = small_run ? UI_CHECK : 0;
-    opt_m[1].flags = no_save ? UI_GRAY : save_end ? UI_CHECK : 0;
-    opt_m[2].flags = no_save ? UI_GRAY : 0;
+    opt_m[0].flags = auto_on ? UI_CHECK : 0;
+    opt_m[1].flags = small_run ? UI_CHECK : 0;
+    opt_m[2].flags = no_save ? UI_GRAY : save_end ? UI_CHECK : 0;
+    opt_m[3].flags = no_save ? UI_GRAY : 0;
     for (i = 0; i < NLOOK; i++) {
         ui_copy(l[i], "Aussehen & : ", sizeof l[i]);
         l[i][10] = (char)('1' + i);
         ui_add(l[i], looks[i].name, sizeof l[i]);
-        opt_m[4 + i] = (struct ui_item){ l[i], (uint16_t)(M_LOOK + i),
+        opt_m[5 + i] = (struct ui_item){ l[i], (uint16_t)(M_LOOK + i),
                                          i == (want_look < 0 ? 0 : want_look) ? UI_CHECK : 0 };
     }
     for (i = 0; i < ng; i++) {
@@ -1847,10 +2082,10 @@ static void menus(void)                 /* an den Zustand anpassen */
             t[i][3] = 0;
         }
         ui_add(t[i], g[i].name, sizeof t[i]);
-        win_m[3 + i] = (struct ui_item){ t[i], (uint16_t)(M_GROUP + i),
+        win_m[4 + i] = (struct ui_item){ t[i], (uint16_t)(M_GROUP + i),
                                          i == cur() ? UI_CHECK : 0 };
     }
-    menu[2].n = ng ? 3 + (unsigned)ng : 2;
+    menu[2].n = ng ? 4 + (unsigned)ng : 3;
 }
 
 static void arrange(int tile)
@@ -2062,6 +2297,16 @@ static void command(struct ui_win *u, unsigned id)
     case M_TILE:
         arrange(id == M_TILE);
         break;
+    case M_ICONS:
+        line_up();
+        break;
+    case M_AUTO:                        /* ein: alle Gruppen gleich ordnen */
+        for (i = 0; !auto_on && i < ng; i++)
+            in_rows(i);
+        auto_on = !auto_on;
+        all();
+        save();
+        break;
     case M_INFO:
         info();
         break;
@@ -2132,6 +2377,23 @@ static void key(const struct de *e)
         return;
     c = columns(i, &s);
     t = g[i].sel;
+    if (!auto_on && g[i].it[t].px &&
+        (k == UK_LEFT || k == UK_RIGHT || k == UK_UP || k == UK_DOWN)) {
+        const struct item *p = g[i].it;
+        int best = -1, far = 0;
+        for (n = 0; n < g[i].n; n++) {  /* frei hingelegt: das naechste in der Richtung */
+            int dx = p[n].px - p[t].px, dy = p[n].py - p[t].py, d;
+            int v = k == UK_LEFT ? -dx : k == UK_RIGHT ? dx : k == UK_UP ? -dy : dy;
+            int q = k == UK_LEFT || k == UK_RIGHT ? dy : dx;
+            d = v + 2 * (q < 0 ? -q : q);
+            if (v > 0 && v >= (q < 0 ? -q : q) && (best < 0 || d < far)) {
+                best = n;
+                far = d;
+            }
+        }
+        select_item(i, best);
+        return;
+    }
     switch (k) {
     case UK_LEFT: t--; break;
     case UK_RIGHT: t++; break;

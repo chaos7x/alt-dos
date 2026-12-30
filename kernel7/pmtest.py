@@ -142,12 +142,41 @@ e = b.finde('Editor')
 ok(e and e[1] > g[1], f'Symbol in die Gruppe ziehen: {e}')
 neu_gleich('Gruppen')
 
+# Symbole verschieben: Gruppen immer, Programme ohne "Automatisch anordnen"
+def bei(was, x, y, w=3):
+    p = Bild(v).finde(was)
+    ok(p and abs(p[0] - x) <= w and abs(p[1] - y) <= w, f'"{was}" liegt bei {p}, nicht {x},{y}')
+    return p or (x, y)
+
+
+b = Bild(v)
+p, q = b.finde('Verwaltung'), b.finde('Autostart')
+x, y = p[0] + 260, p[1] - 60
+v.ziehe(p[0], p[1], x, y)
+bei('Verwaltung', x, y)
+bei('Autostart', *q)
+neu_gleich('Gruppensymbol')
+v.keys('alt-f', 's')                    # Symbole anordnen
+time.sleep(.3)
+bei('Verwaltung', *p)
+v.ziehe(p[0], p[1], x, y)
+v.klick(*Bild(v).finde('Editor'))
+v.beiseite()
+v.keys('alt-o', 'a')
+time.sleep(.3)
+e = bild('Editor').finde('Editor')
+v.ziehe(e[0], e[1], e[0] + 130, e[1] + 20)
+e = bei('Editor', e[0] + 130, e[1] + 20)
+neu_gleich('Programmsymbol')
+
 # Programm-Manager als Symbol und zurueck, Vollbild
 f = b.fenster('Programm-Manager')
 v.klick(f[0] + v.w * 7 // 8 - 37, f[1] - 10)
 weg('Programm-Manager')
 b = bild()
-v.klick(40, v.h - 56, 2)
+v.ziehe(40, v.h - 56, 300, 300)         # auch auf dem Grund laesst es sich ziehen
+neu_gleich('Symbol auf dem Grund')
+v.klick(300, 300, 2)
 b = bild('Eigene', 1)
 ok(b.fenster('Programm-Manager', True), 'vom Symbol zurueck')
 v.klick(f[0] + 100, f[1] - 10, 2)
@@ -179,7 +208,7 @@ bild('Zurück zur Textoberfläche')
 v.keys('ret')
 v.wait('>', 'Ende der Oberflaeche')
 time.sleep(.5)
-v.cmd('type c:\\dos\\atprog.ini', r'6=Eigene\|(.|\n)*Editor\|NOTEPAD.EXE(.|\n)*>')
+v.cmd('type c:\\dos\\atprog.ini', r'6=Eigene\|(.|\n)*Editor\|NOTEPAD.EXE\|\|0\|\|0\|0\|\d+\|\d+\n(.|\n)*>')
 b = gui()
 ok(b.fenster('Programm-Manager') and b.finde('Eigene', 1, TITEL), 'gemerkte Gruppen')
 

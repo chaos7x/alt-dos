@@ -35,8 +35,11 @@ struct seg {
 #define SK_SHARE    2                   /* gemeinsam: shr[] zaehlt */
 #define SK_WIN      3                   /* Fenster fuer 32 Bit: dieser und je einer daneben */
 extern struct seg seg[NSEG];
+extern char f16_name[];                /* Pfad des Programms */
 /* code: 1 = Code, 2 = 32 Bit */
 int      seg_set(unsigned i, u32 base, u32 size, unsigned kind, int code);
+/* gui/avi.c hat auch eins */
+#define seg_new f16_seg
 u16      seg_new(u32 base, u32 size, unsigned kind);    /* Selektor, 0 = keiner frei */
 u16      seg_alloc(u32 size);                           /* ebenso, mit Speicher */
 int      seg_free(u16 sel);

@@ -2018,6 +2018,8 @@ static struct win *under_pointer(void)
     return 0;
 }
 
+static uint8_t still;                   /* Symbol gedrueckt, noch nicht gezogen */
+static int still_x, still_y;
 static void press(int down, uint8_t which)
 {
     static struct win *last;            /* letzter Druck auf den Titel */
@@ -2079,11 +2081,16 @@ static void press(int down, uint8_t which)
                 zoom(w);
             held = H_NONE;
             t = 0;
-        } else if (held == H_MENU || w->mini)
+        } else if (held == H_MENU)
             sys_open(w, 0);
+        else if (w->mini) {             /* Menue erst beim Loslassen, falls nicht gezogen */
+            still = 1;
+            still_x = px;
+            still_y = py;
+        }
         last = w;
         click = t;
-        if (w->big || w->mini || held == H_MENU)
+        if (w->big || held == H_MENU)
             held = H_NONE;
     } else if (held == H_SIZE) {
         gx = px - (edges & 1 ? w->f.x0 : w->f.x1);
@@ -2149,7 +2156,22 @@ static void mouse(const struct nk_input *e)
         sys_to(sys_can(sys->owner, sys_at()) ? sys_at() : -1);
     if (sys && buttons && !now && inside(&sys->f, px, py))
         sys_do(sys_at());
-    if (drag && held == H_MOVE)
+    if (drag && held == H_MOVE && drag->mini) {
+        int x = px - gx, y = py - gy;
+        if (still && px - still_x < 4 && still_x - px < 4 && py - still_y < 4 &&
+            still_y - py < 4)
+            ;
+        else {
+            struct rect was = drag->f;
+            still = 0;
+            click = 0;
+            move(drag, x < 0 ? 0 : x > W - ICW ? W - ICW : x, y < 0 ? 0 : y > H - 40 ? H - 40 : y);
+            if (was.x0 != drag->f.x0 || was.y0 != drag->f.y0) {
+                into(drag, &drag->f);   /* der Grund hinter ihm ist ein anderer */
+                frame(drag);
+            }
+        }
+    } else if (drag && held == H_MOVE)
         move(drag, px - gx, py - gy < 0 ? 0 : py - gy);
     else if (drag && held == H_SIZE)
         pull();
@@ -2167,6 +2189,9 @@ static void mouse(const struct nk_input *e)
     if (diff && !now) {
         if (drag && (held == H_MOVE || held == H_SIZE))
             drag->moved = 1;
+        if (drag && still && held == H_MOVE && drag->mini)
+            sys_open(drag, 0);
+        still = 0;
         press(0, 0);
         drag = 0;
         held = H_NONE;
@@ -2509,7 +2534,7 @@ static uint32_t env_len;
 static int32_t launch(const char *s, unsigned all)
 {
     struct nk_start p;
-    char b[128];
+    char b[128], args[512];
     unsigned i = 0, k, dots = 0, path = 0, n;
 
     for (n = 0; n < all && s[n] != ' '; n++)
@@ -2537,6 +2562,19 @@ static int32_t launch(const char *s, unsigned all)
     p.env = env;
     p.env_len = env_len;
     kid[nkid] = nk1(NK_PROC_START, &p);
+    if (kid[nkid] == NK_E_FORMAT && p.args_len + i + 3 <= sizeof args) {
+        args[0] = '"';                  /* eins der 6.x: das macht FAPI16W */
+        for (k = 0; k < i; k++)
+            args[k + 1] = b[k];
+        args[++k] = '"';
+        for (n = 0; n < p.args_len; n++)
+            args[++k] = p.args[n];
+        p.name = "C:/DOS/FAPI16W.EXE";
+        p.name_len = 18;
+        p.args = args;
+        p.args_len = k + 1;
+        kid[nkid] = nk1(NK_PROC_START, &p);
+    }
     if (kid[nkid] >= 0)
         return kid[nkid++];
     else {

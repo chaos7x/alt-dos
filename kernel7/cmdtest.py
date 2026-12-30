@@ -36,6 +36,21 @@ cmd('ver', r'AT-DOS 7\.0 .*32 Bit\nBuild .*\n(.*\n)*' + P)
 cmd('dir /o:-s', r'CMD\.EXE\n(.*\n)*.*HALLO\.EXE\n(.*\n)*.*<DIR> +DOS\n(.*\n)* +5 Datei')
 cmd('ptest E & echo da', r'da' + P)
 
+# Tab: der Warnton (Zeichen 7) darf keine Stelle belegen
+v.type('co')
+keys('tab', 'tab')
+time.sleep(1)
+b = v.bild().rstrip().split('\n')[:-1]  # ohne Statuszeile
+if b[-1] != 'C:\\>CO' or 'CONVERT' not in b[-2]:
+    v.fehler(f'Tab: {b[-3:]}')
+v.type('r')
+keys('tab', 'tab')
+time.sleep(.5)
+if v.bild().rstrip().split('\n')[-2] != 'C:\\>COr':
+    v.fehler('Tab ohne Treffer')
+keys('esc')
+cmd('', P)
+
 # Umlenkung und Pipes
 cmd('echo zeile b> z.txt', P)
 cmd('echo Zeile a>> z.txt', P)

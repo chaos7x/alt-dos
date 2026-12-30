@@ -43,7 +43,7 @@ static struct que {
 static struct shr { char name[NAMELEN]; u32 base, size; u16 refs; } *shrs;
 static struct { uint64_t due; u32 every, sem; u8 used, gen; } tmr[NTMR];
 static u8 prty[2];                      /* Klasse, Stufe */
-static u16 self;
+u16 self;
 
 static uint64_t now(void)
 {
