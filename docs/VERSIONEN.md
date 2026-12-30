@@ -101,6 +101,10 @@ eines laufenden Programms, `SUBST` und gemerkte Verzeichnisse, dazu Sperren bei
 `SET`, Programmstart, DOS-Box und ganzen Platten (Einzelheiten auf `main`, „Teil 9“).
 Geprüft in QEMU alt gegen neu.
 
+Dazu e76e33ce (30.12.2026, vom Nutzer gemeldet): Windows-Programme bekommen
+DOS 6.22 gemeldet statt 6.0 (`GetVersion`, INT 21h 30h/3306h), wie Programme in
+der DOS-Box. Geprüft in QEMU mit der Systeminfo aus Office.
+
 AT-DOS 6.8.1 ist fertig (Auftrag des Nutzers, 28.12.2026: „mach auch eine
 6.8.1 daraus“, Freigabe am selben Tag per Karte: „Beide freigeben“, zusammen
 mit der 5.8): Zweig `6.8` = 6.8 plus Fehlerbehebungen von `main`, keine
