@@ -2132,11 +2132,11 @@ nötig: a974cc53 (DEM) und 41dfaf81 (Threads in der OS/2-Schicht).
 `tt_realize`), `acq_str`/`orb1`/`orb2` (acq.c), `rn_scan`, `wscan_kid`,
 `ob_lo`, `dcvo`, `ladd`, `fast8`. Alles 286-Code, `ROP32` ist ohne `CPU386` leer.
 (330) erledigt 29.12.2026 (auch 5.8.1) – Dateibefehle, Pipes und Textwerkzeuge
+(main 439a1625, 192691c0, e97b1340), Liste in `docs/VERSIONEN.md`. Gefundene
+Fehler seitdem ohne Rückfrage in 5.8.1 (Entscheidung des Nutzers).
 (331) erledigt 30.12.2026 (auch 5.8.1) – Aufnahme in SB16.SYS (main 3912324d):
   ein langsamer Leser verliert keinen zweiten Abschnitt ungezählt; der Rest
   jenes Commits betrifft nur 6.x.
-(main 439a1625, 192691c0, e97b1340), Liste in `docs/VERSIONEN.md`. Gefundene
-Fehler seitdem ohne Rückfrage in 5.8.1 (Entscheidung des Nutzers).
 **Fehlerbehebungen aus 6.8 sind bis (306) übernommen** (28.12.2026; bis
 (292) = main ed91b7df am 27.12.2026). Was darüber „offen“ heißt, sind neue Funktionen oder Tempo
 und kommt nur auf Wort des Nutzers; beim nächsten Durchgang ab (307)
