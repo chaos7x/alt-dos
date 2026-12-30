@@ -98,6 +98,12 @@ Geprüft in QEMU mit 2, 4 und 8 MB (42 gescheiterte Verkleinerungen vorher, kein
 nachher), zwei `XCOPY` nebeneinander, R_KRNL mit 4 MB, die Seitensuche in `mem.c` mit
 12 Zufallsläufen gegen eine Referenz. Skripte auf `main` unter `tests/durchsicht/`.
 
+Schreiben auf Netzlaufwerke (30.12.2026, vom Nutzer gemeldet, kein Rückschritt):
+`TCPIP.SYS` wartete nach jedem 4-KB-Block von `COPY` rund 42 ms auf das ACK des
+Servers (Nagle gegen dessen verzögertes ACK). QEMU: 1,5 MB in 2,7 statt
+19 s; 286 in 86Box: 500 KB unverändert in 69 s (dort bestimmt die CPU das Tempo).
+Einzelheiten auf `main`: `docs/NETZWERK.md` „Schreiben auf Netzlaufwerke“.
+
 AT-DOS 5.8 freigegeben (Entscheidung des Nutzers, 28.12.2026: „Beide
 freigeben“, zusammen mit der 6.8.1): Zweig `5.8`, Quellen wie `test-5.8`
 Build 240.789 (070611aa), danach nur CI und Doku. Ein Push dorthin baut per
