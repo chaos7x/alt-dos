@@ -2243,8 +2243,7 @@ pal.c, `FrameRect` in user.c, `SELECTOBJECT16` in ordinals.txt; Messreihe R_GD2 
   `atver.h` -> `version.h`).
 (360) offen (neue Funktion, nur auf Wort des Nutzers) – Ablage als
   FAPI-Programm (main 10c1295d: `gui/clipvw.c`, `apps/task_clipbrd.c`,
-  sechs Aufrufe in `apps/guiclip.c`, `gui/clipbrd/` entfällt; 286-Code,
-  `w16_need()` gibt es auf 5.x nicht, dort ist die Win16-Schicht immer da).
+  sechs Aufrufe in `apps/guiclip.c`, `gui/clipbrd/` entfällt; 286-Code).
 (361) erledigt 30.12.2026 (auch 5.8.1) – `bmp_dibp` in `gui/clipbd.c`:
   Bild mit 256 Farben als CF_DIB mit der Palette der Ablage (main 10c1295d).
 
