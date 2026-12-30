@@ -1325,6 +1325,8 @@ static unsigned seg_ucnt(int t, unsigned i)
 
 /* ein Segment hinausschreiben oder ein Win16-Codesegment verwerfen, beide
    nach derselben Uhr (was laenger nicht benutzt wurde, geht zuerst) -> 1 */
+static int sw_pin = -1;                 /* Dienst, der gerade zurueckkommt */
+
 static int seg_out(void)
 {
     unsigned long n;
@@ -1347,7 +1349,7 @@ static int seg_out(void)
         /* eigene Segmente nur beim Zurueckholen (seg_np: seg_cur), dann
            nie Segment 1 (DS/SS) - sonst kaeme ein Programm, dessen eigene
            Segmente das RAM fuellen, nie wieder an seine ausgelagerten */
-        if (t == current && (!seg_cur || i == 1))
+        if (t == sw_pin || (t == current && (!seg_cur || i == 1)))
             continue;
         if (!(LDT(t, i)->access & 0x80))
             continue;                   /* leer oder nicht im RAM        */
@@ -1454,6 +1456,42 @@ static int seg_np(int t, unsigned idx, unsigned cs)
         alloc_units += units;
     klock_leave();
     return 1;
+}
+
+/* Ring-3-Dateisystem (ufs.c): der Dienst t soll gleich einen Auftrag
+   bearbeiten, waehrend der Auftraggeber die Kernelsperre behaelt. Seine
+   ausgelagerten Segmente jetzt holen - seg_np wartete sonst auf die Sperre,
+   beide standen bis zum Ende der Frist (30 s). 16 Eintraege reichen */
+void __far kf_ufs_in(int t)
+{
+    unsigned short w[8];
+    unsigned i;
+    if (!sw_sel)
+        return;
+    win_save(w);
+    sw_pin = t;
+    for (i = 1; i < 16 && i < LDTN(t); i++)
+        if (sw_out(LDT(t, i)))
+            seg_np(t, i, 0);
+    sw_pin = -1;
+    win_restore(w);
+}
+
+/* DosAllocSeg/DosFreeSeg eines solchen Dienstes: ohne die Sperre, dafuer
+   nur aus freiem Speicher (ohne Auslagern) */
+static unsigned seg_srv(unsigned fn, unsigned a)
+{
+    unsigned short w[8];
+    unsigned u;
+    if (fn == FAPI_FREESEG)
+        return seg_free(current, a);
+    if ((u = mem_alloc(256)) == 0)
+        return FAPI_ERROR;
+    mem_free(u, 256);
+    win_save(w);
+    u = seg_alloc(current, a);
+    win_restore(w);
+    return u;
 }
 
 /* DosFreeSeg/Programmende: ausgelagertes Segment -> Plaetze frei, 1 */
@@ -3363,6 +3401,9 @@ static int fapi_nolock(unsigned fn, unsigned a1)
     case FAPI_QUEUE: case FAPI_PRTY: case FAPI_TIMER: case FAPI_THREAD:
     case FAPI_CWAIT:
         return 1;
+    case FAPI_CLOSE:                            /* SMBCLI verbindet neu, */
+        k = a1 < HBASE ? -1 : h2e(a1);          /* waehrend der Auftrag- */
+        return k >= 0 && files[k].kind == OF_SOCK;  /* geber sperrt      */
     case FAPI_READ:
     case FAPI_WRITE:
         k = h2e(a1);
@@ -3386,7 +3427,9 @@ unsigned fapi_dispatch(unsigned fn, unsigned usel, unsigned a1, unsigned a2)
        genau dann ablief, meldete "nicht bereit" - der Programm-Manager
        beendete sich still, waehrend Excel lud und das ZIP-Laufwerk leer
        war (vom Nutzer gemeldet, 23.12.2026) */
-    if (fapi_nolock(fn, a1)) {
+    if ((fn == FAPI_ALLOCSEG || fn == FAPI_FREESEG) && ufs_busy(current))
+        r = seg_srv(fn, a1);
+    else if (fapi_nolock(fn, a1)) {
         r = fapi_inner(fn, usel, a1, a2, a3);
         /* die ruhende Oberflaeche wartet an ihrer Schlange, nicht in
            sleep_ticks: verzoegerte Daten blieben sonst liegen, bis

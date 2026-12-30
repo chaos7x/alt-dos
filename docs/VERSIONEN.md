@@ -225,6 +225,33 @@ Teil 19 (30.12.2026), Netz:
 Geprüft alt gegen neu in QEMU mit eigener Gegenstelle, auch 900 s ohne Abnahme
 (`netz/` unter `tests/durchsicht/` auf `main`).
 
+Teil 20 (30.12.2026), Registry, SMB und Domäne:
+- Registry: Zeichenketten mit Variablen und Mehrfachwerte wuchsen mit jedem Neustart um ein
+  Zeichen, Werte über 21.600 Byte und 64-Bit-Zahlen kamen gekürzt zurück, und Pfade mit
+  Leerzeichen gingen in der `NETUSE.LST` verloren. Ließ sich eine Datei nur halb lesen,
+  schrieb der Dienst den Rest darüber; jetzt bleibt sie stehen. `REG ADD` weist
+  ungültige Zahlen und Hexbytes ab, `REG QUERY` ergibt ERRORLEVEL 1, wenn es nichts findet.
+- Netzlaufwerke (SMBCLI): Brach die Verbindung beim Schreiben ab, wiederholte SMBCLI bei
+  verschlüsselten Freigaben den schon verschlüsselten Block, die Datei am Server war
+  still beschädigt. Fehler erst beim Schließen (volle Platte, Kontingent) gingen verloren,
+  ebenso Fehler beim Löschen. Ordner zeigten höchstens rund 1.500 Einträge, jetzt
+  etwa 14.000. Gleich beginnende lange Namen bekommen eindeutige Kurznamen, vorher traf
+  `LANGER~1.TXT` die falsche Datei. Zeiten gelten in Ortszeit, Dateien über 4 GB
+  werden gemeldet, Freigaben mit Leerzeichen gehen in Anführungszeichen.
+- LOGON, KINIT, NET USER, NET GROUP und GPUPDATE mit Umlauten in Namen und Kennwort
+  (RC4: „Kennwort falsch“). Scheitert das Heimlaufwerk, laufen die Gruppenrichtlinien
+  trotzdem (ERRORLEVEL 3). Ist SYSVOL nicht lesbar, bleiben die bisherigen
+  Richtlinien, GPUPDATE meldet „nicht vollständig“.
+- Mit Kerberos verbindet sich ein Netzlaufwerk nach einem Abbruch aus dem gemerkten Ticket neu.
+- Nur 5.x: SMBCLI und das wartende Programm blockierten sich bis zu 30 Sekunden, weil 5.x
+  die Kernelsperre beim Warten behält: beim Wiederverbinden (das Kopieren brach ab)
+  und wenn Teile des Dienstes ausgelagert waren.
+- TCPIP.SYS: Sind alle 16 Verbindungen belegt, macht die älteste schon geschlossene
+  Platz; kurz nach LOGON scheiterte sonst `NET USE`.
+
+Geprüft alt gegen neu in QEMU, gegen Samba (offen und verschlüsselt, mit
+abgeschnittener Verbindung) und eine Samba-Domäne (`reg/`, `smb/` unter `tests/durchsicht/` auf `main`).
+
 AT-DOS 5.8 freigegeben (Entscheidung des Nutzers, 28.12.2026: „Beide
 freigeben“, zusammen mit der 6.8.1): Zweig `5.8`, Quellen wie `test-5.8`
 Build 240.789 (070611aa), danach nur CI und Doku. Ein Push dorthin baut per

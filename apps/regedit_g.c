@@ -280,13 +280,18 @@ static void edit_val(unsigned v)
                       MB_OK | MB_ICONINFORMATION);
         return;
     }
+    if (!re_fits(t, n)) {
+        GuiMessageBox(hmain, "Der Wert ist zu lang zum Bearbeiten.", cap,
+                      MB_OK | MB_ICONINFORMATION);
+        return;
+    }
     re_d2t(t, n, RE_EDIT, RE_EMAX);
-    scopy(row, v ? vn : "(Standard)", 80);
     for (;;) {
         unsigned l = 0;
         while (RE_EDIT[l])
             l++;
-        if ((is_strt(t) && l < RE_PATH - 1) || t == REG_DWORD || t == REG_QWORD) {
+        scopy(row, v ? vn : "(Standard)", 80);  /* ml_proc benutzt row   */
+        if ((is_strt(t) && l < RE_PATH - 1 && !re_lines()) || t == REG_DWORD || t == REG_QWORD) {
             re_fname(RE_EDIT, tb, sizeof(tb));
             if (!GuiInputBox(hmain, row, is_strt(t) ? "Wert:" :
                              "Wert (0x... hexadezimal, sonst dezimal):", tb, sizeof(tb)))
@@ -427,6 +432,8 @@ static void do_rename(void)
         re_fname((char __far *)re_vn(v), old, sizeof(old));
         scopy(nb, old, sizeof(nb));
         if (!GuiInputBox(hmain, "Wert umbenennen", "Neuer Name:", nb, sizeof(nb)) || !nb[0])
+            return;
+        if (same(nb, old) && slen(nb) == slen(old))
             return;
         if ((e = re_ren_val(tcur, old, nb)) != 0) {
             error(e, nb);

@@ -159,7 +159,9 @@ static WORD rq_begin(WORD op, HKEY_T k)
     return sizeof(struct reg_rq);
 }
 
-/* Name anhaengen (ANSI -> UTF-16) -> neue Laenge, 0 = zu lang */
+/* Name anhaengen (ANSI -> UTF-16) -> neue Laenge, 0 = zu lang: dann nicht
+   ohne Namen fragen, das traefe den Schluessel selbst bzw. seinen
+   Standardwert */
 static WORD rq_name(WORD at, const char FAR *s, WORD FAR *cnt)
 {
     WORD n = 0;
@@ -194,6 +196,7 @@ static long st2err(DWORD st)
     case STATUS_NOT_SUPPORTED:          return ERROR_NOT_SUPPORTED;
     case STATUS_OBJECT_NAME_COLLISION:  return ERROR_ALREADY_EXISTS;
     case STATUS_OBJECT_NAME_INVALID:    return ERROR_BADKEY;
+    case STATUS_UNSUCCESSFUL:           return ERROR_CANTWRITE;
     }
     return ERROR_INVALID_PARAMETER;
 }
@@ -315,11 +318,11 @@ long rc_open(HKEY_T k, const char FAR *sub, DWORD opt, HKEY_T FAR *res)
 {
     WORD n, at = rq_name(rq_begin(RQ_OPEN, k), sub, &n);
     long e;
-    if (!at && n)
+    if (!at)
         return ERROR_INVALID_PARAMETER;
     RQ->n1 = n;
     RQ->a = opt;
-    e = call(at ? at : sizeof(struct reg_rq));
+    e = call(at);
     if (!e)
         *res = RP->handle;
     return e;
@@ -330,8 +333,6 @@ long rc_create(HKEY_T k, const char FAR *sub, const char FAR *cls, DWORD opt,
 {
     WORD n1, n2, at = rq_name(rq_begin(RQ_CREATE, k), sub, &n1);
     long e;
-    if (!at)
-        at = sizeof(struct reg_rq);
     at = rq_name(at, cls, &n2);
     if (!at)
         return ERROR_INVALID_PARAMETER;
@@ -374,7 +375,7 @@ long rc_query(HKEY_T k, const char FAR *name, DWORD FAR *type, BYTE FAR *data, D
     DWORD pos = 0, total, cap = len ? *len : 0;
     long e;
     if (!at0)
-        at0 = sizeof(struct reg_rq);
+        return ERROR_INVALID_PARAMETER;
     for (;;) {
         rq_name(rq_begin(RQ_QUERYVAL, k), name, &n);
         RQ->n1 = n;
@@ -413,10 +414,8 @@ long rc_set(HKEY_T k, const char FAR *name, DWORD type, const BYTE FAR *data, DW
         return ERROR_OUTOFMEMORY;
     do {
         at = rq_name(rq_begin(RQ_SETVAL, k), name, &n);
-        if (!at && n)
-            return ERROR_INVALID_PARAMETER;
         if (!at)
-            at = sizeof(struct reg_rq);
+            return ERROR_INVALID_PARAMETER;
         l = (WORD)(len - pos);
         if (l > RC_BUFSZ - at)
             l = RC_BUFSZ - at;
@@ -444,7 +443,7 @@ long rc_delval(HKEY_T k, const char FAR *name)
 {
     WORD n, at = rq_name(rq_begin(RQ_DELVAL, k), name, &n);
     if (!at)
-        at = sizeof(struct reg_rq);
+        return ERROR_INVALID_PARAMETER;
     RQ->n1 = n;
     return call(at);
 }
@@ -717,7 +716,7 @@ long rc_get_sz(HKEY_T h, const char FAR *name, char FAR *buf, DWORD FAR *n)
     do {
         WORD k, at0 = rq_name(rq_begin(RQ_QUERYVAL, h), name, &k);
         if (!at0)
-            at0 = sizeof(struct reg_rq);
+            return ERROR_INVALID_PARAMETER;
         RQ->n1 = k;
         RQ->a = pos;
         RQ->c = RC_BUFSZ;
@@ -759,10 +758,8 @@ long rc_set_sz(HKEY_T h, const char FAR *name, const char FAR *s, DWORD n)
         return ERROR_OUTOFMEMORY;
     do {
         at = rq_name(rq_begin(RQ_SETVAL, h), name, &k);
-        if (!at && k)
-            return ERROR_INVALID_PARAMETER;
         if (!at)
-            at = sizeof(struct reg_rq);
+            return ERROR_INVALID_PARAMETER;
         cnt = (WORD)(len - pos);
         if (cnt > RC_BUFSZ - at)
             cnt = RC_BUFSZ - at;

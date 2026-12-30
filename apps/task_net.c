@@ -44,7 +44,7 @@
 
 static char args[FAPI_ARGLEN], cl[FAPI_ARGLEN + FAPI_PATHLEN], pwf[FAPI_PATHLEN];
 static char unc[128], user[64], dom[64], pass[64], msg[100], w[128];
-static char lst[FAPI_PATHLEN], lb[2048], ub[80];
+static char lst[FAPI_PATHLEN], lb[4096], ub[300];
 static unsigned lbn, persist = 1, nosave, havepw, star, nosign;
 static struct fapi_ufsreg rg;
 
@@ -250,24 +250,27 @@ static char *lst_line(unsigned i, unsigned *len)
 /* Liste neu schreiben: Kopf, alle Zeilen ausser Laufwerk skip, dazu add */
 static void lst_save(unsigned skip, const char *add)
 {
-    unsigned h, i, n;
+    unsigned h, i, n, bad = 0;
     char *l;
     h = DosCreate(lst);
-    if (FAPI_FAILED(h))
+    if (FAPI_FAILED(h)) {
+        out("NETUSE.LST l\x84\xE1t sich nicht schreiben.\r\n");
         return;
+    }
     DosWrite(h, persist ? "PERSISTENT=YES\r\n" : "PERSISTENT=NO\r\n",
              persist ? 16 : 15);
     for (i = 0; (l = lst_line(i, &n)) != 0; i++)
         /* "LPT: ..." ohne Nummer schrieb NET bis 5.7, wertlos */
         if (n > 2 && ldrv(l) != skip && ldrv(l) != 0xFFFF) {
-            DosWrite(h, l, n);
-            DosWrite(h, "\r\n", 2);
+            bad |= DosWrite(h, l, n) != n;
+            bad |= DosWrite(h, "\r\n", 2) != 2;
         }
     if (add) {
-        DosWrite(h, add, slen(add));
-        DosWrite(h, "\r\n", 2);
+        bad |= DosWrite(h, add, slen(add)) != slen(add);
+        bad |= DosWrite(h, "\r\n", 2) != 2;
     }
-    DosClose(h);
+    if (DosClose(h) || bad)
+        out("NETUSE.LST l\x84\xE1t sich nicht schreiben.\r\n");
 }
 
 /* steht Laufwerk d in der Liste? */
@@ -285,7 +288,7 @@ static void drv_out(unsigned drive);
 
 static void list(void)
 {
-    unsigned d, j, n = 0, i, k;
+    unsigned d, j, n = 0, i, k, o;
     char *e;
     out(persist ? "Neue Verbindungen werden gespeichert.\r\n\r\n"
                 : "Neue Verbindungen werden nicht gespeichert.\r\n\r\n");
@@ -307,8 +310,11 @@ static void list(void)
         out(d >= UFS_LPT ? "     " : "       ");
         if (e) {
             j = d >= UFS_LPT ? 6 : 3;   /* "LPT1: ", "X: "              */
-            for (i = j; i < k && e[i] != ' '; i++)
+            i = e[j] == '"';
+            j += i;
+            for (i = i ? '"' : ' ', o = j; o < k && e[o] != (char)i; o++)
                 ;
+            i = o;
             DosWrite(STDOUT, e + j, i - j);
             j = d >= UFS_LPT ? d - UFS_LPT + 26 : d;
         } else
@@ -317,6 +323,24 @@ static void list(void)
     }
     if (!n)
         out("Keine Netzlaufwerke verbunden.\r\n");
+}
+
+/* s anhaengen, mit Leerzeichen in Anfuehrungszeichen (REGSRV, SMBCLI und
+   word() lesen das so) */
+static void cat_q(char *d, const char *s, const char *s2, const char *s3, unsigned max)
+{
+    unsigned i = slen(d), q;
+    cat(d, " \"", max);
+    cat(d, s, max);
+    cat(d, s2, max);
+    cat(d, s3, max);
+    for (q = i + 2; d[q] && d[q] != ' '; q++)
+        ;
+    if (d[q])
+        cat(d, "\"", max);
+    else                                /* kein Leerzeichen: ohne         */
+        for (q = i + 1; (d[q] = d[q + 1]) != 0; q++)
+            ;
 }
 
 /* Verbindung merken (nach Erfolg) */
@@ -330,15 +354,12 @@ static void remember(unsigned drive)
     } else
         ub[0] = (char)('A' + drive);
     ub[1 + o] = ':';
-    ub[2 + o] = ' ';
-    scopy(ub + 3 + o, unc, sizeof(ub) - 3 - o);
+    ub[2 + o] = 0;
+    cat_q(ub, unc, "", "", sizeof(ub));
     if (user[0]) {
-        cat(ub, " /USER:", sizeof(ub));
-        if (dom[0]) {
-            cat(ub, dom, sizeof(ub));
-            cat(ub, "\\", sizeof(ub));
-        }
-        cat(ub, user, sizeof(ub));
+        scopy(w, "/USER:", sizeof(w));
+        cat(w, dom, sizeof(w));
+        cat_q(ub, w, dom[0] ? "\\" : "", user, sizeof(ub));
     }
     if (nosign)
         cat(ub, " /NOSIGN", sizeof(ub));
@@ -362,7 +383,7 @@ static void drv_out(unsigned drive)
 /* Laufwerk mit unc/user/dom/pass verbinden; 0 = ok, sonst Meldung */
 static const char *connect(unsigned drive)
 {
-    unsigned kerb, h, n, t;
+    unsigned kerb, h, n, t, a0;
 
     if (!fapi_call(FAPI_UFS, UFS_INFO, drive, (unsigned)&rg)) {
         if (same(rg.name, unc))
@@ -393,22 +414,26 @@ static const char *connect(unsigned drive)
     h = DosCreate(pwf);
     if (FAPI_FAILED(h))
         return "Kann die Datei f\x81r das Kennwort nicht anlegen (%TEMP%).";
-    DosWrite(h, pass, slen(pass));
-    DosClose(h);
+    n = slen(pass);
+    t = DosWrite(h, pass, n) != n;
+    if (DosClose(h) || t) {             /* sonst gilt ein leeres Kennwort */
+        DosDelete(pwf);
+        return "Kann die Datei f\x81r das Kennwort nicht anlegen (%TEMP%).";
+    }
     for (n = 0; n < sizeof(pass); n++)
         pass[n] = 0;
 
     /* SMBCLI losgeloest starten: Laufwerk von COMSPEC, \DOS\SMBCLI.EXE */
     prog_path(cl, "SMBCLI.EXE", sizeof(cl));
-    cat(cl, " ", sizeof(cl));
-    cat(cl, unc, sizeof(cl));
+    a0 = slen(cl);
+    cat_q(cl, unc, "", "", sizeof(cl));
     if (user[0]) {
-        cat(cl, " -U ", sizeof(cl));
-        cat(cl, user, sizeof(cl));
+        cat(cl, " -U", sizeof(cl));
+        cat_q(cl, user, "", "", sizeof(cl));
     }
     if (dom[0]) {
-        cat(cl, " -W ", sizeof(cl));
-        cat(cl, dom, sizeof(cl));
+        cat(cl, " -W", sizeof(cl));
+        cat_q(cl, dom, "", "", sizeof(cl));
     }
     if (kerb)
         cat(cl, " -k", sizeof(cl));
@@ -425,6 +450,10 @@ static const char *connect(unsigned drive)
         cl[n] = (char)('A' + drive);
         cl[n + 1] = ':';
         cl[n + 2] = 0;
+    }
+    if (slen(cl) - a0 >= FAPI_ARGLEN) {
+        DosDelete(pwf);
+        return "Name der Freigabe und Benutzer sind zusammen zu lang.";
     }
     if (DosExecPgm(cl, EXEC_DETACH)) {
         DosDelete(pwf);
@@ -890,7 +919,12 @@ static void statistics(char *a)
     out("Statistik f\x81r Arbeitsstation \\\\");
     out(msg);
     out("\r\n\r\n\r\nStatistik seit ");
-    upt = au_div(DosQTicks(), 100, 0);
+    {
+        static struct fapi_proc2 pt;    /* DosQTicks: nur 16 Bit          */
+        for (i = 0; i < 96 && DosProc(PROC_INFO2, i, &pt); i++)
+            ;
+        upt = au_div(pt.now, 100, 0);
+    }
     stamp(now_loc() - upt);
     out("\r\n\r\n");
     for (i = 0; card(i); i++) {

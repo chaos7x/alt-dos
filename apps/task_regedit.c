@@ -167,16 +167,23 @@ int re_init(void)
     return 0;
 }
 
-/* Pool voll: Namen der sichtbaren Knoten neu ablegen */
+/* Pool voll: Namen der sichtbaren Knoten neu ablegen. Beim Aufklappen
+   (re_expand) ist hinter den schon gelesenen Kindern eine Luecke, die
+   Knoten dahinter liegen um sie verschoben */
+static unsigned gap_a, gap_e, gap_n;
 static void np_compact(void)
 {
-    WORD s = seg(NPOOL), i;
+    WORD s = seg(NPOOL), i, n1 = re_nn;
     char FAR *n;
     unsigned f = 0, l;
     if (!s)
         return;
     n = (char FAR *)MK_FP(s, 0);
-    for (i = 0; i < re_nn; i++) {
+    if (gap_e)
+        n1 = gap_n;
+    for (i = 0; i < n1; i++) {
+        if (i >= gap_a && i < gap_e)
+            continue;
         l = fslen(re_npool + re_node[i].name) + 1;
         fmove(n + f, re_npool + re_node[i].name, l);
         re_node[i].name = f;
@@ -187,17 +194,17 @@ static void np_compact(void)
     npfill = f;
 }
 
-static int np_add(const char *s)        /* -> Stelle, -1 voll            */
+static WORD np_add(const char *s)       /* -> Stelle, 0xFFFF voll        */
 {
     unsigned l = slen(s) + 1, at;
     if (npfill + l > NPOOL)
         np_compact();
     if (npfill + l > NPOOL)
-        return -1;
+        return 0xFFFF;
     at = npfill;
     fmove(re_npool + at, s, l);
     npfill += l;
-    return (int)at;
+    return at;
 }
 
 const char FAR *re_nm(unsigned i) { return re_npool + re_node[i].name; }
@@ -287,12 +294,15 @@ int re_expand(unsigned i)
     if (n + re_nn > RE_NNODE)
         return (int)ERROR_OUTOFMEMORY;
     fmove(&re_node[at + (unsigned)n], &re_node[at], (re_nn - at) * sizeof(struct rn));
+    gap_e = at + (unsigned)n;
+    gap_n = re_nn + (unsigned)n;
     for (k = 0; k < n; k++) {
-        int o;
+        WORD o;
         BYTE fl = 0;
         if (rc_enumkey(h, k, nbuf, sizeof(nbuf), 0))
             break;
-        if ((o = np_add(nbuf)) < 0)
+        gap_a = at + got;
+        if ((o = np_add(nbuf)) == 0xFFFF)
             break;
         if (rc_kflags & 0x100)
             fl |= RN_KIDS;
@@ -305,6 +315,7 @@ int re_expand(unsigned i)
         re_node[at + got].fl = fl;
         got++;
     }
+    gap_a = gap_e = 0;
     if (got < (unsigned)n)              /* weniger als gemeldet           */
         fmove(&re_node[at + got], &re_node[at + (unsigned)n],
               (re_nn - at) * sizeof(struct rn));
@@ -453,14 +464,14 @@ static void short_text(DWORD t, unsigned n, char *o, unsigned max)
     }
 }
 
-static int vp_add(const char *s)
+static WORD vp_add(const char *s)       /* 0xFFFF = voll                 */
 {
     unsigned l = slen(s) + 1, at = vpfill;
     if (vpfill + l > VPOOL)
-        return -1;
+        return 0xFFFF;
     fmove(re_vpool + at, s, l);
     vpfill += l;
-    return (int)at;
+    return at;
 }
 
 const char FAR *re_vn(unsigned v) { return re_vpool + re_val[v].name; }
@@ -482,7 +493,7 @@ long re_vload(unsigned i)
     if ((e = re_open(i, 0, &h)) != 0)
         return e;
     for (k = 0; re_nv < RE_NVAL; k++) {
-        int a, b;
+        WORD a, b;
         unsigned slot;
         nl = sizeof(nbuf);
         dl = 0xFFFFUL;
@@ -494,7 +505,7 @@ long re_vload(unsigned i)
         else
             short_text(t, (unsigned)dl, tbuf, VTEXT);
         slot = nbuf[0] ? re_nv : 0;
-        if ((a = nbuf[0] ? vp_add(nbuf) : 0) < 0 || (b = vp_add(tbuf)) < 0)
+        if ((a = nbuf[0] ? vp_add(nbuf) : 0) == 0xFFFF || (b = vp_add(tbuf)) == 0xFFFF)
             break;
         re_val[slot].name = (WORD)a;
         re_val[slot].text = (WORD)b;
@@ -517,13 +528,34 @@ int re_vfind(const char *vname)
 }
 
 /* ---- Daten <-> Text zum Bearbeiten ----------------------------------- */
+static int crlf;                        /* REG_SZ mit \r\n: so zurueck    */
+
+/* passt der Wert ganz ins Textfeld? Sonst schnitte das Bearbeiten ihn ab */
+int re_fits(DWORD t, unsigned n)
+{
+    return is_str(t) ? n / 2 < RE_EMAX - 2 : n < RE_EMAX / 3 - 2;
+}
+
+int re_lines(void)                      /* mehrere Zeilen in RE_EDIT?    */
+{
+    char FAR *p = RE_EDIT;
+    while (*p && *p != '\n')
+        p++;
+    return *p;
+}
+
 unsigned re_d2t(DWORD t, unsigned n, char FAR *o, unsigned max)
 {
     const BYTE FAR *d = RE_DATA;
     unsigned i, k = 0;
+    crlf = 0;
     if (is_str(t)) {
         const WORD FAR *w = (const WORD FAR *)d;
         for (i = 0; i < n / 2 && k + 2 < max; i++) {
+            if (w[i] == '\r' && i + 1 < n / 2 && w[i + 1] == '\n') {
+                crlf = 1;
+                continue;
+            }
             if (!w[i]) {
                 if (t != REG_MULTI_SZ || i + 1 >= n / 2 || !w[i + 1])
                     break;
@@ -547,7 +579,7 @@ unsigned re_d2t(DWORD t, unsigned n, char FAR *o, unsigned max)
             o[k++] = tbuf[1];
             o[k++] = (i & 15) == 15 ? '\n' : ' ';
         }
-    while (k && (o[k - 1] == ' ' || (!is_str(t) && o[k - 1] == '\n')))
+    while (k && !is_str(t) && (o[k - 1] == ' ' || o[k - 1] == '\n'))
         k--;
     o[k] = 0;
     return k;
@@ -620,6 +652,8 @@ long re_t2d(DWORD t, const char FAR *s, unsigned *dlen)
             }
             if (k >= 32000u)
                 return ERROR_OUTOFMEMORY;
+            if (*s == '\n' && crlf)
+                w[k++] = '\r';
             w[k++] = rc_to_u((BYTE)*s);
             bol = 0;
         }
@@ -809,7 +843,13 @@ int re_search(const char *what, const char *from, const char *fromval,
     const char FAR *rest;
     DWORD k;
     WORD l;
+    static char fv[RE_NAME];            /* der Rufer nimmt oft denselben
+                                           Puffer fuer fromval und vname */
     s_what = what;
+    if (fromval) {
+        scopy(fv, fromval, sizeof(fv));
+        fromval = fv;
+    }
     vname[0] = 0;
     if (!*what)
         return 0;
@@ -1134,6 +1174,7 @@ static volatile int shut_req;
 static struct fapi_mouevent mev;
 static BYTE mprev;
 static unsigned tcur, ttop, vcur, vtop, vnode = 0xFFFF;
+static char ttl[58];                    /* Titel (line nutzt das Zeichnen) */
 static char line[82], ib[RE_PATH], ib2[RE_NAME], fnd[80];
 
 #define CR()        (R - 5)         /* Zeilen in den Fenstern          */
@@ -1830,19 +1871,20 @@ static void do_import(void)
 {
     DWORD n;
     long e;
+    static char f[FAPI_PATHLEN];        /* pbuf und ib nutzt refresh     */
     ib[0] = 0;
     if (!input("Registrierung importieren", "Datei (.REG):", ib, FAPI_PATHLEN) || !ib[0])
         return;
-    if (abs_path(ib, pbuf))
-        scopy(pbuf, ib, sizeof(pbuf));
-    if ((e = rc_import(pbuf, &n)) != 0) {
-        error(e, pbuf);
+    if (abs_path(ib, f))
+        scopy(f, ib, sizeof(f));
+    if ((e = rc_import(f, &n)) != 0) {
+        error(e, f);
         return;
     }
     refresh();
     u2s(n, line);
     scat(line, " Schl\x81ssel eingetragen.", sizeof(line));
-    ask("Importieren", pbuf, line, 1);
+    ask("Importieren", f, line, 1);
 }
 
 static void do_export(int all)
@@ -1887,17 +1929,21 @@ static void edit_val(unsigned v)
         ask("Wert \x84ndern", "Verweise lassen sich hier nicht \x84ndern.", 0, 1);
         return;
     }
+    scopy(ttl, v ? vn : "(Standard)", 57);
+    if (!re_fits(t, n)) {
+        ask("Wert \x84ndern", ttl, "Der Wert ist zu lang zum Bearbeiten.", 1);
+        return;
+    }
     re_d2t(t, n, RE_EDIT, RE_EMAX);
-    scopy(line, v ? vn : "(Standard)", 57);
-    if ((t == REG_SZ || t == REG_EXPAND_SZ) && fslen(RE_EDIT) < RE_PATH - 1) {
+    if ((t == REG_SZ || t == REG_EXPAND_SZ) && fslen(RE_EDIT) < RE_PATH - 1 && !re_lines()) {
         re_fname(RE_EDIT, ib, sizeof(ib));
-        if (!input(line, "Wert:", ib, sizeof(ib)))
+        if (!input(ttl, "Wert:", ib, sizeof(ib)))
             return;
         fmove(RE_EDIT, ib, slen(ib) + 1);
     } else if (t == REG_DWORD || t == REG_QWORD) {
         re_fname(RE_EDIT, ib, sizeof(ib));
         for (;;) {
-            if (!input(line, "Wert (0x... hexadezimal, sonst dezimal):", ib, 24))
+            if (!input(ttl, "Wert (0x... hexadezimal, sonst dezimal):", ib, 24))
                 return;
             fmove(RE_EDIT, ib, slen(ib) + 1);
             if (!re_t2d(t, RE_EDIT, &n))
@@ -1909,7 +1955,7 @@ static void edit_val(unsigned v)
                            is_str(t) ? "Wert:" :
                            "Bytes hexadezimal (00 1F A0 ...):";
         for (;;) {
-            if (!medit(line, hint))
+            if (!medit(ttl, hint))
                 return;
             if (!re_t2d(t, RE_EDIT, &n))
                 break;
@@ -1917,11 +1963,11 @@ static void edit_val(unsigned v)
         }
     }
     if (re_t2d(t, RE_EDIT, &n)) {
-        error(ERROR_INVALID_PARAMETER, line);
+        error(ERROR_INVALID_PARAMETER, ttl);
         return;
     }
     if ((e = re_store_val(tcur, vn, t, n)) != 0)
-        error(e, line);
+        error(e, ttl);
     vnode = 0xFFFF;
     fix_vals();
     if (re_vfind(vn) >= 0)

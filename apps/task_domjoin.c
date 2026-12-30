@@ -229,7 +229,7 @@ static int kwrite(void)
         return 1;
     cr_cpy(df.magic, "ATDOMJ1", 8);
     r = DosWrite(h, &df, sizeof(df)) != sizeof(df);
-    DosClose(h);
+    r |= DosClose(h) != 0;
     setattr(0x06);            /* versteckt + System             */
     return r;
 }
@@ -350,6 +350,8 @@ static void renew(void)
     if (e && df.pwnew[0] && !krb_kinit(san, df.realm, df.pwnew, &tgt)) {
         /* voriger Wechsel kam beim DC an, DOMAIN.KEY nicht mehr */
         scopy(df.pw, df.pwnew, sizeof(df.pw));
+        mkey(df.pw);                    /* sonst passte df.key nicht, wenn
+                                           der Wechsel unten scheitert   */
         e = 0;
     }
     if (e) {
