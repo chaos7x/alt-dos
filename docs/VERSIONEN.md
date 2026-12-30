@@ -55,6 +55,13 @@ Dateizeiger und Pipes mehrerer Threads in OS/2-Programmen
 (`docs/OS2-1X.md`); `FAPI_SEEK` prüfte die Adresse des Ergebnisses nur auf
 Lesen.
 
+Access 2.0 (30.12.2026, vom Nutzer gemeldet, Build 3145, auch in 6.8.2 und
+5.8.1): „Anzahl der MS-DOS-Dateisperrungen überschritten“ beim Laden der
+Add-Ins, Folge von d905fb0b – die Sperrtabelle mit 32 Plätzen meldet seitdem,
+wenn sie voll ist. Sie wächst jetzt bis 2.048 Sperren (`docs/GUI-WIN16.md`
+„Dateien, Sperren und Programmende“). Geprüft in QEMU mit R_FIL (auch 4 MB);
+mit Access selbst nur beim Nutzer.
+
 „Anzeige“ in der Systemsteuerung (30.12.2026, vom Nutzer gemeldet, auch in
 6.8.2 und 5.8.1): der Bildschirm wurde beim Öffnen für Sekunden schwarz, weil
 die Modi der Karte erst dann abgefragt wurden (6.x: Hunderte BIOS-Aufrufe,
