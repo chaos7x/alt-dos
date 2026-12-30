@@ -125,7 +125,7 @@ Befehlszeile. Neues nur hinten.
 | `chk/` | Prüfkern für FAT mit `CHKDSK.EXE` und `AUTOCHK.EXE`; `host.c` macht daraus ein Programm für den Baurechner |
 | `config.c`, `CONFIG.SYS`, `AUTOEXEC.CMD` | CONFIG.SYS lesen, AUTOCHK starten (danach freigegeben); Startdateien des Plattenabbilds |
 | `prog/`, `progs.asm` | Programme in Ring 3: Befehlszeile `SHELL` (im Kernel), Konsolendienst `CONHOST`, `HALLO`, `PTEST` (auf der Platte), `DTEST` (nur auf den Testplatten) |
-| `selftest.c`, `testsched.c`, `prog/ptest.c`, `prog/dtest.c`, `prog/wtest.c`, `mkdisk.py`, `qemutty.py`, `shelltest.py`, `cmdtest.py`, `sesstest.py`, `tasktest.py`, `starttest.py`, `writetest.py`, `chktest.py`, `chkboot.py`, `fmttest.py`, `fmtboot.py`, `guitty.py`, `guitest.py`, `pmtest.py`, `filetest.py`, `apptest.py`, `osftest.py`, `diskmantest.py`, `termtest.py`, `ctltest.py`, `printtest.py`, `lpttest.py`, `helptest.py`, `soundtest.py`, `soundui.py`, `pulse.py`, `rectest.py`, `recui.py`, `prog/mcitest.c`, `test.sh` | Prüfungen |
+| `selftest.c`, `testsched.c`, `prog/ptest.c`, `prog/dtest.c`, `prog/wtest.c`, `mkdisk.py`, `qemutty.py`, `shelltest.py`, `cmdtest.py`, `stapeltest.py`, `sesstest.py`, `tasktest.py`, `starttest.py`, `writetest.py`, `chktest.py`, `chkboot.py`, `fmttest.py`, `fmtboot.py`, `guitty.py`, `guitest.py`, `pmtest.py`, `filetest.py`, `apptest.py`, `osftest.py`, `diskmantest.py`, `termtest.py`, `ctltest.py`, `printtest.py`, `lpttest.py`, `helptest.py`, `soundtest.py`, `soundui.py`, `pulse.py`, `rectest.py`, `recui.py`, `prog/mcitest.c`, `test.sh` | Prüfungen |
 
 Ausnahme von der Grenze: `memcpy`/`memset` in `print.c` enthalten
 x86-Befehle.
@@ -597,6 +597,19 @@ FAPI32 nicht.
 - **Neue Aufrufe:** `NK_PIPE`, `NK_DUP`, `NK_SETTIME` (stellt auch die
   CMOS-Uhr), `NK_SHUTDOWN`. Der Aufruffilter fasst seit CONFIG.SYS/EDIT
   64 Nummern (vorher 32), 37 sind belegt.
+
+- **DIR in Farbe** (Wunsch des Nutzers, 30.12.2026, nur 7.x): Ordner hell
+  cyan, Programme hellgrün, Archive hellrot, Links hell magenta, Verstecktes
+  dunkelgrau. `COLORDIR` ersetzt die Vorgabe, Farbe wie bei `COLOR` von NT
+  (Hintergrund und Schrift als Hexziffer): `SET COLORDIR=DIRS:0B;LINKS:0D;
+  HIDDEN:08;EXE COM CMD BAT:0A`, `OFF` schaltet ab; die erste passende Gruppe
+  gilt. In eine Datei oder Pipe schreibt DIR nie Farben. Der Kernel merkt sich
+  keine Farbe je Konsole: sie steht in jedem Aufruf (`NK_WRITE` an der Stelle
+  Farbe, `NK_COLOR`; `VioWrtTTYAtt`), nach Strg+C bleibt also nichts bunt.
+- **Stapelsprache und Verlauf** sind die der 6.9 (`docs/WERKZEUGE.md` „CMD wie
+  NT und 4DOS“). `stapeltest.py` vergleicht mit den Sollwerten der 6.9 aus
+  `tests/durchsicht/cmd`. `DosDup` teilt hier die Stelle in der Datei, der
+  Umweg der 6.x für `2>&1` (`join_test`) entfällt.
 
 **Grenzen:** Texte nur in CP437; ein Zeichen, das dort fehlt, wird in
 Dateinamen `_`, und die Datei lässt sich so nicht öffnen (die 6.x hilft mit

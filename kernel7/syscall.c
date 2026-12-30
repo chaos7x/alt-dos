@@ -117,7 +117,7 @@ static int32_t sys_write(const uint32_t *a)
             n = sizeof b;
         r = copy_in(b, a[1] + done, n);
         if (!r) {
-            cons_print((struct console *)k, b, n);
+            cons_print((struct console *)k, b, n, a[4] == NK_COLOR ? a[3] & 255 : 0);
             done += n;
         }
     }

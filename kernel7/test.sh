@@ -154,6 +154,7 @@ py1() {
     { printf '  %-7s %s\n' $r "$name"; [ $r = ok ] || cat $T/py$n; } >$T/erg$(printf %02d $n)
 }
 py "CMD und Werkzeuge, 486, 2 MB"       cmdtest.py $T/b -cpu 486 -m 2 -M pc,acpi=off
+py "Stapelsprache, Verlauf, DIR in Farbe"  stapeltest.py $T/b -cpu 486 -m 2
 py "CMD und Werkzeuge, Pentium II"      cmdtest.py $T/b -cpu pentium2 -m 256
 py "Sitzungen, 486, 8 MB"             sesstest.py $T/b -cpu 486 -m 8
 py "Task-Manager, KILL, 486, 2 MB"      tasktest.py $T/b -cpu 486 -m 2

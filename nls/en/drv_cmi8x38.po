@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# drivers/cmi8x38.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "CMI8X38.SYS: ein anderer Tontreiber ist schon geladen\n"
+msgstr "CMI8X38.SYS: another sound driver is loaded\n"
+
+msgid "CMI8X38.SYS: kein Speicher für den DMA-Puffer\n"
+msgstr "CMI8X38.SYS: no memory for the DMA buffer\n"
+
+msgid "CMI8X38.SYS: Ton ist gerade in Benutzung\n"
+msgstr "CMI8X38.SYS: sound is in use\n"
+
+msgid "CMI8X38.SYS: keine passende PCI-Karte gefunden\n"
+msgstr "CMI8X38.SYS: no matching PCI card found\n"
+
+msgid "CMI8X38.SYS: das BIOS hat der Karte keine Ports gegeben\n"
+msgstr "CMI8X38.SYS: the BIOS gave the card no ports\n"
+
+msgid "CMI8X38.SYS: das BIOS hat der Karte keinen IRQ gegeben\n"
+msgstr "CMI8X38.SYS: the BIOS gave the card no IRQ\n"
+
+msgid "CMI8X38.SYS: die Karte gehört schon einem anderen Treiber\n"
+msgstr "CMI8X38.SYS: another driver owns the card\n"
+
+msgid "CMI8X38.SYS: die Karte antwortet nicht\n"
+msgstr "CMI8X38.SYS: the card does not answer\n"
+
+msgid "CMI8X38.SYS: IRQ belegt\n"
+msgstr "CMI8X38.SYS: IRQ in use\n"

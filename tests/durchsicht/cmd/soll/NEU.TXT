@@ -1,0 +1,60 @@
+alle=[eins "zwei drei" C:\DOS\MEM.EXE]
+0=NEU.CMD dp0=C:\ 2=zwei drei n3=MEM x3=.EXE dpnx3=C:\DOS\MEM.EXE z3=7152
+nach SHIFT 1="zwei drei" alle=[eins "zwei drei" C:\DOS\MEM.EXE]
+SUB 0=:SUB 1=a 2=b c alle=[a "b c" d]
+zurueck 5
+Sprungmarke nicht gefunden.
+nach FEHLT 1
+da
+nicht da 
+zwei
+dritter Zweig
+innen
+innen2
+nach innen
+nach IF
+Datei A
+kein B: A
+Datei B
+B gefunden
+Datei C
+kein B: C
+n=MEM x=.EXE d=C: p=\DOS\ z=7152
+nach leerem FOR
+1x
+1y
+2x
+2y
+in Datei 1
+in Datei 2 ) maskiert & so
+e1 
+e2
+p2
+nach DEL
+auf Fehler
+EL=1 CD=C:\
+"Klammer ) in Text"
+Tiefe 3
+Tiefe 2
+Tiefe 1
+Tiefe 0
+wieder 1
+wieder 2
+wieder 3
+[zwei eins]
+Lauf 1
+a & b | c > d ^ e
+1 
+2 
+3 
+x1 
+x2
+LOK X=innen
+X=[]
+SUB 0=:SUB 1=blk 2= alle=[blk]
+nach CALL im Block 5
+fa
+ga
+offen
+zwei
+nach NEU: 7

@@ -181,7 +181,7 @@ static unsigned load(const char *path, unsigned mode, u16 pseg, u16 poff,
 {
     unsigned res, e = 0, k;
     int s, exe;
-    u32 isz;
+    u32 isz, rsz;                       /* Groesse laut Kopf, davon da  */
     u16 hdr = 0, env = 0, psp = 0, big, need, want, i, ld;
     s = open_path(path, 0x20, DEM_ACT_OPEN, 0, &res);
     if (s < 0)
@@ -199,19 +199,24 @@ static unsigned load(const char *path, unsigned mode, u16 pseg, u16 poff,
         u32 all = ((u32)pages << 9) - (last ? 512 - last : 0);
         hdr = *(u16 *)(h + 8);
         isz = all > ((u32)hdr << 4) ? all - ((u32)hdr << 4) : 0;
-        if (isz > sftab[s].size)
-            isz = sftab[s].size - ((u32)hdr << 4);
+        rsz = (u32)hdr << 4;
+        rsz = sftab[s].size > rsz ? sftab[s].size - rsz : 0;
+        if (isz > rsz && isz - rsz >= 512)  /* fehlt weniger als ein     */
+            isz = rsz;                  /* Sektor, gilt der Kopf (EXEC.ASM) */
+        if (rsz > isz)
+            rsz = isz;
     } else {
         isz = sftab[s].size;
         if (!isz || isz > 0xFF00UL) {   /* leer: 0Bh wie MS-DOS          */
             e = E_FORMAT;
             goto out;
         }
+        rsz = isz;
     }
 
     if (mode == 3) {                    /* Overlay: an die Stelle des Aufrufers */
         u16 lseg = W(pseg, poff), fac = W(pseg, poff + 2);
-        if (!sread_big(s, (u32)hdr << 4, lseg, isz))
+        if (!sread_big(s, (u32)hdr << 4, lseg, rsz))
             e = E_FORMAT;
         else if (exe)
             e = relocs(s, lseg, fac);
@@ -260,7 +265,7 @@ static unsigned load(const char *path, unsigned mode, u16 pseg, u16 poff,
     if (exe && !*(u16 *)(h + 0x0A) && !*(u16 *)(h + 0x0C))  /* im Block wie */
         ld = psp + W(psp - 1, 3) - (u16)((isz + 15) >> 4);  /* MS-DOS (EXEC */
                                         /* .ASM; KRNL286 von Windows 3.1) */
-    if (!sread_big(s, (u32)hdr << 4, ld, isz)) {
+    if (!sread_big(s, (u32)hdr << 4, ld, rsz)) {
         e = E_FORMAT;
         goto freeit;
     }

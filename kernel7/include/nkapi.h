@@ -115,6 +115,8 @@
  * NK_E_PIPE = niemand liest mehr. Auf beide Enden kann man warten.
  * NK_WRITE an der Stelle NK_TRY, NK_TRY wartet nicht: passt nicht alles, wird
  * nichts geschrieben, NK_E_FULL.
+ * NK_WRITE auf eine Konsole an der Stelle Farbe, NK_COLOR schreibt in dieser Farbe
+ * (1 bis FFh, wie die Zellen von NK_CON_DRAW), sonst grau auf schwarz.
  * NK_DUP: zweites Handle auf dasselbe Objekt, die Stelle in der Datei ist
  * gemeinsam. Ein Platz unter NK_NSTD wird vorher frei gemacht. */
 
@@ -405,6 +407,7 @@ struct nk_session {
  * Ergebnis ist die Nummer des Programms (wie nk_procstat.id). */
 #define NK_PORTNAME      32
 #define NK_TRY           0xFFFFFFFEUL
+#define NK_COLOR         0xFFFFFFFDUL
 
 /* --- Serielle Anschluesse --------------------------------------------------
  * NK_CREATE(NKO_SERIAL, 0-3) oeffnet COM1 bis COM4: NK_E_NOTFOUND = den gibt es

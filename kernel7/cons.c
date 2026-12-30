@@ -678,7 +678,7 @@ void cons_cells(struct console *c, uint32_t pos, const uint16_t *z, uint32_t n)
 }
 void cons_flush(void) { flush(); }
 
-static void put(struct console *k, const char *s, size_t n, int prog)
+static void put(struct console *k, const char *s, size_t n, int prog, uint8_t attr)
 {
     while (n) {                         /* je Durchgang hoechstens 1 Zeile */
         uint32_t f = hal_irq_save(), d = 0;
@@ -742,10 +742,13 @@ void cons_write(const char *s, size_t n)
 {
     struct process *p = current && !frozen ? current->proc : 0;
     if (p && p->con && p->con != &cons_first)
-        put(p->con, s, n, 0);
-    put(&cons_first, s, n, 0);
+        put(p->con, s, n, 0, attr);
+    put(&cons_first, s, n, 0, attr);
 }
-void cons_print(struct console *c, const char *s, size_t n) { put(c, s, n, 1); }
+void cons_print(struct console *c, const char *s, size_t n, uint32_t color)
+{
+    put(c, s, n, 1, color ? (uint8_t)color : attr);
+}
 
 /* --- Konsole im Fenster (NKO_VIEW) --------------------------------------- */
 

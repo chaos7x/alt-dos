@@ -86,7 +86,7 @@ Gebaut in `apps/task_cmd.c`, alles eigener Code:
 
 - Stufe 1: PUSHD/POPD/DIRS (8 Plätze, Segment beim ersten PUSHD; START
   erbt den Stapel nicht), `CD /D`, CDD, HISTORY [n] (n = nur die letzten n
-  – die Größe bleibt 16), ALIAS, WHICH. Das Makro `which=WHERE $*` in
+  – seit 6.9 fasst der Verlauf 8 KB statt 16 Zeilen), ALIAS, WHICH. Das Makro `which=WHERE $*` in
   LINUX.MAC ist weg (es verdeckte den Befehl).
 - Stufe 2/3: SET /P, SET /E (erste nicht leere Zeile), SET /A (32 Bit
   über eigene Mul/Div, `umul32`/`udiv32`), IF /I/DEFINED/EQU…, COPY
@@ -101,7 +101,8 @@ Gebaut in `apps/task_cmd.c`, alles eigener Code:
 - Nebenbei: `ECHO x> datei` schrieb Leerzeichen an das Zeilenende (der
   Platz der Umleitung) – parse_line kürzt sie.
 
-Nicht gebaut: `CALL :Marke` (NT), `%~`-Modifizierer, DESCRIPT.ION.
+`CALL :Marke` und die `%~`-Modifizierer gibt es seit 6.9
+(`docs/WERKZEUGE.md` „CMD wie NT und 4DOS“), DESCRIPT.ION nicht.
 Geprüft: QEMU (Stapeldatei mit allen Befehlen, Rückfragen von COPY/DEL,
 SET /P, CALL /Y, TITLE), 86Box 386DX/40 bzw. 486 (BEEP läuft – hörbar
 nicht geprüft, 86Box hier ohne Ton).

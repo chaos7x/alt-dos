@@ -1,0 +1,32 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# drivers/ymf7xx.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "YMF7XX.SYS: ein anderer Tontreiber ist schon geladen\n"
+msgstr "YMF7XX.SYS: another sound driver is loaded\n"
+
+msgid "YMF7XX.SYS: kein Speicher für den DMA-Puffer\n"
+msgstr "YMF7XX.SYS: no memory for the DMA buffer\n"
+
+msgid "YMF7XX.SYS: Ton ist gerade in Benutzung\n"
+msgstr "YMF7XX.SYS: sound is in use\n"
+
+msgid "YMF7XX.SYS: keine passende PCI-Karte gefunden\n"
+msgstr "YMF7XX.SYS: no matching PCI card found\n"
+
+msgid "YMF7XX.SYS: das BIOS hat der Karte keine Ports gegeben\n"
+msgstr "YMF7XX.SYS: the BIOS gave the card no ports\n"
+
+msgid "YMF7XX.SYS: das BIOS hat der Karte keinen IRQ gegeben\n"
+msgstr "YMF7XX.SYS: the BIOS gave the card no IRQ\n"
+
+msgid "YMF7XX.SYS: die Karte gehört schon einem anderen Treiber\n"
+msgstr "YMF7XX.SYS: another driver owns the card\n"
+
+msgid "YMF7XX.SYS: die Karte antwortet nicht\n"
+msgstr "YMF7XX.SYS: the card does not answer\n"
+
+msgid "YMF7XX.SYS: IRQ belegt\n"
+msgstr "YMF7XX.SYS: IRQ in use\n"
+
+msgid "YMF7XX.SYS: kein Platz zum Einblenden der Register\n"
+msgstr "YMF7XX.SYS: no room to map the registers\n"

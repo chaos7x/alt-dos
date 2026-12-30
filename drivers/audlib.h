@@ -1,7 +1,8 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 /*
  * audlib.h - gemeinsamer Teil der Tontreiber (SB16.SYS, WSS.SYS, PAS16.SYS,
- * ESS.SYS, GUS.SYS): Ringpuffer mit ISA-DMA, Formatwandlung, Aufnahme, FM
+ * ESS.SYS, GUS.SYS, seit 6.9 auch die PCI-Karten: AUD_PCI, unten): Ringpuffer
+ * mit ISA-DMA bzw. Busmaster, Formatwandlung, Aufnahme, FM
  * (OPL2/OPL3 an 388h), MIDI (MPU-401) und die Auftraege AR_* der Ton-DDI
  * (docs/DDI.md). Bis 6.7 stand das alles in sb16.c.
  *
@@ -84,6 +85,11 @@ void setf(unsigned f);
 #define AUD_SEGFULL(k)  ((void)0)
 #endif
 
+/* Platz hinter dem Ring, auf 4 KB (PCI-Karten: Listen fuer die DMA) */
+#ifndef AUD_EXTRA
+#define AUD_EXTRA       0
+#endif
+
 struct afmt {
     unsigned rate;
     unsigned char ch, b16;              /* Kanaele; 1 = 16 Bit           */
@@ -108,6 +114,7 @@ static unsigned char cv_swap;           /* Karte will rechts zuerst      */
 static volatile unsigned char playing, play, fill, fill_full;
 static volatile unsigned fill_off, irq_count, gen;
 static unsigned char silence;
+static struct afmt ci, co;              /* conv(): von, nach             */
 /* Aufnahme */
 static volatile unsigned char recording, rd_seg, rd_ready;
 static volatile unsigned rd_off, rec_lost;
@@ -145,12 +152,21 @@ static unsigned char cv_used;           /* ... ist schon ausgegeben      */
 static unsigned char cv_b[4], cv_n;     /* angefangener Rahmen           */
 static unsigned cv_out;                 /* abgelegte Bytes               */
 
-static void cv_init(void)
+static void cv_set(struct afmt *d, const struct afmt *s)
+{
+    d->rate = s->rate;
+    d->ch = s->ch;
+    d->b16 = s->b16;
+}
+
+static void cv_init(int rec)            /* rec: von der Karte ins Programm */
 {
     cv_on = (unsigned char)(src.rate != cur.rate || src.ch != cur.ch || src.b16 != cur.b16 ||
-                            (cv_swap && cur.ch == 2));
-    cv_src = src.rate >> 1;
-    cv_dst = cur.rate >> 1;
+                            (cv_swap && cur.ch == 2 && !rec));
+    cv_set(&ci, rec ? &cur : &src);
+    cv_set(&co, rec ? &src : &cur);
+    cv_src = ci.rate >> 1;
+    cv_dst = co.rate >> 1;
     cv_ph = 0;
     cv_l = cv_r = 0;
     cv_used = 1;
@@ -161,7 +177,7 @@ static void cv_init(void)
 static unsigned conv(const unsigned char __far *s, unsigned n,
                      unsigned char __far *d, unsigned room)
 {
-    unsigned fs = (unsigned)src.ch << src.b16, fd = (unsigned)cur.ch << cur.b16;
+    unsigned fs = (unsigned)ci.ch << ci.b16, fd = (unsigned)co.ch << co.b16;
     unsigned used = 0, k;
     int l, r;
     const unsigned char __far *p;
@@ -173,20 +189,20 @@ static unsigned conv(const unsigned char __far *s, unsigned n,
                 return used;
             l = cv_l;
             r = cv_r;
-            if (cur.ch == 1) {
-                if (src.ch == 2)
+            if (co.ch == 1) {
+                if (ci.ch == 2)
                     l = (l >> 1) + (r >> 1);
             } else if (cv_swap) {
                 l = cv_r;
                 r = cv_l;
             }
-            if (cur.b16) {
+            if (co.b16) {
                 *(int __far *)d = l;
-                if (cur.ch == 2)
+                if (co.ch == 2)
                     ((int __far *)d)[1] = r;
             } else {
                 d[0] = (unsigned char)(((unsigned)l >> 8) ^ 0x80);
-                if (cur.ch == 2)
+                if (co.ch == 2)
                     d[1] = (unsigned char)(((unsigned)r >> 8) ^ 0x80);
             }
             d += fd;
@@ -206,12 +222,12 @@ static unsigned conv(const unsigned char __far *s, unsigned n,
             p = s + used;
             used += fs;
         }
-        if (src.b16) {
+        if (ci.b16) {
             l = *(const int __far *)p;
-            r = src.ch == 2 ? ((const int __far *)p)[1] : l;
+            r = ci.ch == 2 ? ((const int __far *)p)[1] : l;
         } else {
             l = (int)((unsigned)(p[0] ^ 0x80) << 8);
-            r = src.ch == 2 ? (int)((unsigned)(p[1] ^ 0x80) << 8) : l;
+            r = ci.ch == 2 ? (int)((unsigned)(p[1] ^ 0x80) << 8) : l;
         }
         if (!cv_used) {                         /* uebersprungen: mitteln */
             l = (l >> 1) + (cv_l >> 1);
@@ -417,10 +433,11 @@ static void rec_start(void)
     hw_start();
 }
 
-/* volle Abschnitte abholen: wartet auf den ersten, nimmt dann, was da ist */
+/* volle Abschnitte abholen: wartet auf den ersten, nimmt dann, was da ist.
+   Mit AUD_RECCONV (Karten mit festem Aufnahmeformat) rechnet conv() um */
 static void rec_read(struct aud_req __far *q)
 {
-    unsigned done = 0, n, my = gen;
+    unsigned done = 0, n, out, my = gen;
     unsigned char __far *dst = MK_FP(q->sel, q->off);
     unsigned o;
     unsigned char at;
@@ -437,15 +454,26 @@ static void rec_read(struct aud_req __far *q)
         o = rd_off;
         sti();
         n = SEG - o;
-        if (n > q->len - done)
-            n = q->len - done;
-        far_cpy(dst + done, MK_FP(bsel, at * SEG + o), n);
+#ifdef AUD_RECCONV
+        if (cv_on) {
+            n = conv(MK_FP(bsel, at * SEG + o), n, dst + done, q->len - done);
+            out = cv_out;
+            if (!n && !out)
+                break;                  /* kein Platz fuer einen Rahmen  */
+        } else
+#endif
+        {
+            if (n > q->len - done)
+                n = q->len - done;
+            far_cpy(dst + done, MK_FP(bsel, at * SEG + o), n);
+            out = n;
+        }
         cli();
         if (rd_seg != at || gen != my) {    /* der Interrupt war schneller: */
             sti();                      /* dieser Abschnitt ist verloren  */
             continue;                   /* und schon gezaehlt             */
         }
-        done += n;
+        done += out;
         rd_off += n;
         if (rd_off >= SEG) {
             rd_off = 0;
@@ -476,11 +504,15 @@ static int fmt_want(unsigned r, unsigned c, unsigned b, int rec)
     f.b16 = want.b16 = (unsigned char)(b == 16);
     if (hw_fmt(&want, rec))
         return -1;
+#ifdef AUD_RECCONV
+    return 0;
+#else
     return rec && !afmt_eq(&f, &want) ? -1 : 0;
+#endif
 }
 
 /* Format uebernehmen, Laenge der Abschnitte festlegen */
-static void fmt_set(struct aud_req __far *q)
+static void fmt_set(struct aud_req __far *q, int rec)
 {
     src.rate = q->a1;
     src.ch = (unsigned char)q->a2;
@@ -499,7 +531,7 @@ static void fmt_set(struct aud_req __far *q)
         if (seg > BUFSZ / NSEG)
             seg = BUFSZ / NSEG;
     }
-    cv_init();
+    cv_init(rec);
 }
 
 /* ---- MIDI (MPU-401 im UART-Betrieb) ---------------------------------- */
@@ -604,7 +636,7 @@ static void audio(void)
             q->status = DRV_ERR_CMD;
             break;
         }
-        fmt_set(q);
+        fmt_set(q, 0);
         break;
     case AR_WRITE:
         aud_write(q);
@@ -622,7 +654,7 @@ static void audio(void)
             break;
         }
         stop_play();
-        fmt_set(q);
+        fmt_set(q, 1);
         rec_start();
         break;
     case AR_READ:
@@ -776,7 +808,7 @@ static int aud_other(void)
 /* Ringpuffer fuer die DMA holen */
 static int aud_buf(void)
 {
-    bsel = devhlp(DH_DMABUF, 0, BUFSZ, (unsigned)&bphys);
+    bsel = devhlp(DH_DMABUF, 0, BUFSZ + AUD_EXTRA, (unsigned)&bphys);
     if (bsel)
         return 0;
     dputs(AUD_NAME ": kein Speicher f\x81r den DMA-Puffer\n");
@@ -796,6 +828,7 @@ static void aud_fm_init(struct drv_req __far *r)
 }
 #endif
 
+#ifndef AUD_NOMPU
 static void aud_mpu_init(struct drv_req __far *r)
 {
     const char __far *a;
@@ -813,6 +846,7 @@ static void aud_mpu_init(struct drv_req __far *r)
         }
     }
 }
+#endif
 
 /* Belegung melden, FM/MIDI anzeigen, als Tongeraet anmelden */
 static void aud_done(struct drv_req __far *r)
@@ -848,6 +882,7 @@ static void aud_done(struct drv_req __far *r)
         r->status = DRV_OK;
 }
 
+#ifndef AUD_PCI
 /* "  Name an 220h, IRQ 5, DMA 1[/5]" */
 static void aud_line(unsigned d1, unsigned d2)
 {
@@ -866,8 +901,10 @@ static void aud_line(unsigned d1, unsigned d2)
     scat(p, "\n");
     dputs(line);
 }
+#endif
 #pragma code_seg("_TEXT", "CODE")
 
+#ifndef AUD_PCI
 #pragma code_seg("ITEXT", "ICODE")   /* nur beim INIT */
 /* IRQs der PCI-Geraete als Bitmaske: dort teilt eine ISA-Karte nicht */
 static unsigned pci_irqs(void)
@@ -884,8 +921,105 @@ static unsigned pci_irqs(void)
     return m;
 }
 #pragma code_seg("_TEXT", "CODE")
+#endif
 
 #ifdef AUD_MAIN
+#ifdef AUD_PCI
+/* ---- PCI-Karten (#define AUD_PCI, 6.9) ----------------------------------
+   Eigene Busmaster-DMA, Interrupt geteilt. Dazu passt AUD_RECCONV, denn die
+   Karten nehmen meist nur 16 Bit stereo auf.
+     hw_probe(r)  sucht mit aud_pci() und setzt name und caps
+     hw_setup()   wie bei ISA; warten mit aud_pause(), hw_dead = 1: geht nicht */
+static unsigned ploc = 0xFFFF, pdev;    /* Platz, Geraetekennung         */
+static unsigned long pbar;              /* BAR 0, wie sie dasteht        */
+static unsigned char hw_dead;           /* setzt hw_setup: Karte antwortet nicht */
+
+/* n Takte zu 10 ms; ohne Interrupts steht der Takt, dann ueber Port 61h */
+int aud_if(void);
+#pragma aux aud_if = "pushf" "pop ax" "and ax,200h" __value [__ax];
+static void aud_pause(unsigned n)
+{
+    unsigned t = devhlp(DH_TICKS, 0, 0, 0), k;
+    if (aud_if()) {
+        while ((unsigned)(devhlp(DH_TICKS, 0, 0, 0) - t) <= n)
+            ;
+        return;
+    }
+    while (n--)
+        for (k = 0; k < 10000; k++)
+            (void)inp(0x61);
+}
+
+/* x / d mit 32 Bit Ergebnis */
+static unsigned long aud_div(unsigned long x, unsigned d)
+{
+    unsigned long h = hw_div16(x >> 16, d);
+    return h << 16 | (unsigned)hw_div16(h & 0xFFFF0000UL | (unsigned)x, d);
+}
+
+/* Ports, Speicher und Busmaster an, auch nach dem Schlaf */
+static void aud_pcion(void)
+{
+    pci_wr(ploc, 0x04, (unsigned)pci_rd(ploc, 0x04) | 7, 2);
+}
+
+#pragma code_seg("ITEXT", "ICODE")   /* nur beim INIT */
+/* ids: Paare Hersteller, Geraet, 0 am Ende. ports = Zahl der Ports an BAR 0,
+   0 = sie liegt im Speicher -> 0 = gefunden (ploc, pdev, pbar, base, irq) */
+static int aud_pci(const unsigned *ids, unsigned ports)
+{
+    unsigned i;
+    for (i = 0; ids[i]; i += 2)
+        if ((ploc = pci_find(ids[i], ids[i + 1], 0)) != 0xFFFF)
+            break;
+    if (!ids[i]) {
+        dputs(AUD_NAME ": keine passende PCI-Karte gefunden\n");
+        return -1;
+    }
+    pdev = ids[i + 1];
+    pbar = pci_rd(ploc, 0x10);
+    irq = (unsigned)pci_rd(ploc, 0x3C) & 0xFF;
+    if (ports) {
+        base = (unsigned)pbar & 0xFFFC;
+        if (!(pbar & 1) || !base) {
+            dputs(AUD_NAME ": das BIOS hat der Karte keine Ports gegeben\n");
+            return -1;
+        }
+    }
+    if (!irq || irq > 15) {
+        dputs(AUD_NAME ": das BIOS hat der Karte keinen IRQ gegeben\n");
+        return -1;
+    }
+    if (ports ? claim(RES_IO, base, ports) : claim(RES_PCI, ploc, 1)) {
+        dputs(AUD_NAME ": die Karte geh\x94rt schon einem anderen Treiber\n");
+        return -1;
+    }
+    aud_pcion();
+    return 0;
+}
+
+/* "  Name (00:0A) an E400h, IRQ 11" */
+static void aud_line(void)
+{
+    char *p = scat(line, "  ");
+    p = scat(p, name);
+    p = scat(p, " (");
+    p = hex(p, ploc >> 8, 2);
+    p = scat(p, ":");
+    p = hex(p, (ploc >> 3) & 31, 2);
+    p = scat(p, ")");
+    if (base) {
+        p = scat(p, " an ");
+        p = hex(p, base, 4);
+        p = scat(p, "h");
+    }
+    p = scat(p, ", IRQ ");
+    p = udec(p, irq);
+    scat(p, "\n");
+    dputs(line);
+}
+#pragma code_seg("_TEXT", "CODE")
+#else
 /* IRQ und DMA einer frei einstellbaren Karte waehlen: /I und /D gelten
    immer, sonst das erste Freie aus den Listen (0 am Ende; DMA-Kanal + 1),
    PCI-Interrupts meidend -> irq, adma; nicht 0 = nichts frei (gemeldet) */
@@ -924,6 +1058,7 @@ static int aud_res(struct drv_req __far *r, const unsigned char *irqs, const uns
     return 0;
 }
 #pragma code_seg("_TEXT", "CODE")
+#endif
 
 /* ---- Rahmen fuer Karten ohne eigenen strategy() ------------------------
    #define AUD_MAIN vor dem Einbinden; die Karte schreibt dann noch
@@ -938,17 +1073,44 @@ static void hw_setup(void);
 static void init(void)
 {
     struct drv_req __far *r = REQ;
+#if defined AUD_PCI && !defined AUD_NOMPU
+    unsigned fl;
+#endif
 
     r->units = 0;
     r->status = DRV_ERR_NODEV;
     if (aud_other() || hw_probe(r) || aud_buf())
         return;
     hw_setup();
+#ifdef AUD_PCI
+    if (hw_dead) {
+        dputs(AUD_NAME ": die Karte antwortet nicht\n");
+        return;
+    }
+#ifndef AUD_NOFM
+    aud_fm_init(r);
+#endif
+#ifndef AUD_NOMPU
+    /* die Antworten der MPU-401 halten den Interrupt fest: suchen, bevor er
+       freigegeben ist, und ohne Interrupts, falls er geteilt ist */
+    fl = getf_cli();
+    aud_mpu_init(r);
+    setf(fl);
+#endif
+    if (set_irq(irq | IRQ_SHARE, aud_irq)) {    /* erst jetzt: die Karte ist still */
+        dputs(AUD_NAME ": IRQ belegt\n");
+        return;
+    }
+    aud_line();
+#else
     aud_line(adma, 0);
 #ifndef AUD_NOFM
     aud_fm_init(r);
 #endif
+#ifndef AUD_NOMPU
     aud_mpu_init(r);
+#endif
+#endif
     aud_done(r);
 }
 #pragma code_seg("_TEXT", "CODE")
@@ -959,8 +1121,13 @@ void strategy(void)
 
     switch (r->cmd) {
     case DRV_INFO:                      /* DDI, docs/DDI.md               */
+#ifdef AUD_PCI
+        drv_info_put(r, DRVC_AUDIO, DRVB_PCI, DRVF_IRQ | DRVF_DMA | DRVF_DEINIT, name,
+                     base, irq, 0xFF, ploc);
+#else
         drv_info_put(r, DRVC_AUDIO, DRVB_ISA, DRVF_IRQ | DRVF_DMA | DRVF_DEINIT, name,
                      base, irq, adma, 0xFFFF);
+#endif
         break;
     case DRV_INIT:
         devhlp_ptr = MK_FP(r->devhlp_sel, r->devhlp_off);
@@ -978,6 +1145,9 @@ void strategy(void)
         r->status = DRV_OK;
         break;
     case DRV_RESUME:
+#ifdef AUD_PCI
+        aud_pcion();
+#endif
         hw_setup();
         if (caps & (AUDCAP_OPL2 | AUDCAP_OPL3))
             opl_reset(OPL3);

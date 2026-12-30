@@ -27,6 +27,8 @@
  * statischen Puffer stehen im Kontext je Task (redir_ctx).
  */
 #include "../include/drv.h"
+#include "../include/usbddi.h"
+#include "klog.h"
 #include "k2.h"
 #include "../include/fapi_abi.h"
 #include "../include/natapi.h"
@@ -35,6 +37,7 @@
 #include "dembox.h"
 
 int  __far kf_box_ctl(unsigned op, unsigned a);
+unsigned __far kf_box_fapi(unsigned fn, unsigned usel, unsigned a1, unsigned a2, unsigned a3);
 unsigned long __far kf_cd_blocks(int d);
 int __far kf_cd_read(int d, unsigned long lba, unsigned sel, unsigned off);
 unsigned __far dem_call(int t, struct dem_req *q);
@@ -45,6 +48,7 @@ unsigned __far dem_xfer(int t, unsigned fn, unsigned h, unsigned long lin, unsig
 
 
 #define AL  (*(unsigned char *)&f->eax)
+#define AH  (((unsigned char *)&f->eax)[1])
 #define AX  (*(unsigned short *)&f->eax)
 #define BX  (*(unsigned short *)&f->ebx)
 #define CX  (*(unsigned short *)&f->ecx)
@@ -467,6 +471,39 @@ void __far redir_cm(struct v86_frame *f, int t)
                      sizeof(rq) - sizeof(rq.path) - sizeof(rq.path2)); k++)
         p[k] = d[k];                    /* LFN: Pfade gehen mit zurueck */
     kf_box_ctl(BOX_LOCK, 0);
+}
+
+/* Auskuenfte fuer MSD und DMESG in der Box (aus v86.c, KTEXT3 ist voll) */
+void __far redir_diag(struct v86_frame *f, int t)
+{
+    if (AH == 0x33) {                   /* USB-Geraet BX: struct usb_item */
+        static struct fapi_devioctl uq; /* nach ES:DI, AX = 0; sonst      */
+        static struct usb_item ui;      /* AX = NK_E_*                    */
+        static const char un[] = "USBD.SYS";
+        unsigned char __far *p;
+        unsigned i;
+        for (i = 0; i < sizeof(un); i++)
+            uq.name[i] = un[i];
+        uq.fn = UQ_LIST;                /* fest: eine Box erreicht so     */
+        uq.len = sizeof(ui);            /* keinen anderen Treiber         */
+        uq.buf = (unsigned)&ui;
+        ui.index = BX;
+        AX = kf_box_fapi(NK_DEVIOCTL, KDATA, (unsigned)&uq, 0, 0);
+        if (!AX) {
+            p = bp(t, (unsigned)f->r.es, DI);
+            for (i = 0; i < sizeof(ui); i++)
+                p[i] = ((unsigned char *)&ui)[i];
+        }
+    } else if (AL == 1) {               /* 3401h: Zeit seit dem Start     */
+        unsigned long tk = get_ticks(); /* (10 ms) nach DX:AX             */
+        AX = (unsigned)tk;
+        DX = (unsigned)(tk >> 16);
+    } else if (AL || (CX && DI > 0u - CX))  /* ueber das Segment hinaus   */
+        AX = NK_ERROR;
+    else {                              /* 3400h: FAPI_KLOG, ES:DI Puffer, */
+        bp(t, (unsigned)f->r.es, DI);   /* CX Laenge, DX Stelle -> AX     */
+        AX = klog_read(RWIN_SEL(t), DI, CX, DX);
+    }
 }
 
 /* Laufwerksinfo fuer die Laufwerks-IOCTL von BOXSHELL (INT E0h 21h, AL =

@@ -177,20 +177,26 @@ static u8 fcb_io(u8 __far *b, u32 rec, unsigned n, int wr, unsigned *done)
     u16 rs = W(FP_SEG(b), FP_OFF(b) + 0x0E), k;
     u32 len;
     unsigned got;
+    u8 all = 0;
     *done = 0;
     if (s < 0)
         return 1;
     if (!rs)
         rs = 128;
+    k = (dta_off ? 0 - dta_off : 0xFFFF) / rs;  /* bis zum Segmentende wie */
+    if (n > k) {                        /* MS-DOS (FCBIO2.ASM), dann 2;  */
+        if (!k)                         /* ueblich: Satz 1, CX = FFFFh   */
+            return 2;
+        n = k;
+        all = 2;
+    }
     len = mul32((u32)n, rs);
-    if (len > 0xFFF0UL)
-        return 2;                       /* ueber das Segment             */
     if (sftab[s].flags & 0x80) {        /* Geraet (NUL, CON, PRN ...)    */
         got = wr ? dev_write(sftab[s].hnd, &sftab[s], dta_seg, dta_off, (unsigned)len)
                  : dev_read(sftab[s].hnd, &sftab[s], dta_seg, dta_off, (unsigned)len);
         if (wr) {
             *done = n;
-            return 0;
+            return all;
         }
         goto rd;
     }
@@ -208,13 +214,13 @@ static u8 fcb_io(u8 __far *b, u32 rec, unsigned n, int wr, unsigned *done)
     got = (unsigned)q.count;
     if (wr) {
         sftab[s].flags &= ~0x4040;
-        *done = n;
-        return 0;
+        *done = got / rs;
+        return *done < n ? 1 : all;     /* Datentraeger voll             */
     }
 rd:
-    *done = (got + rs - 1) / rs;
+    *done = got / rs + (got % rs != 0);
     if (got == (unsigned)len)
-        return 0;
+        return all;
     for (k = got; k < *done * rs; k++)  /* Rest des Satzes mit Nullen */
         B(dta_seg, dta_off + k) = 0;
     return got % rs ? 3 : 1;            /* 3 nur bei angebrochenem Satz  */

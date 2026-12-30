@@ -1,0 +1,82 @@
+w 9
+t cls
+t echo eins
+t ver /x
+t echo zwei
+t set q=1
+r echo
+k up
+s a1
+k up
+s a2
+k down
+k down
+s a3
+k esc
+k pgup
+s liste
+k up
+k up
+k up
+k ret
+s a4
+k ret
+r echo
+k pgup
+s liste2
+k esc
+k esc
+t dos\
+t cd -
+t cd -
+t cd \
+t cd -
+t cd \
+t dos\system\
+t \
+t gibts\
+r cd de
+k tab
+s tab
+k esc
+r e
+k tab
+k tab
+s tab2
+k esc
+t history 5
+t doskey /history
+s hist
+k f3
+s f3
+k esc
+t cls
+t help
+s help
+t cls
+t abbr
+w 1
+k ctrl-c
+w 1
+s c1
+k j
+w 1
+t echo weiter
+t abbr
+k spc
+k spc
+k spc
+s c2
+k pgup
+k ctrl-c
+r echo x
+s c3
+k esc
+t if 1==1 (echo a & echo b) else echo c
+t for %i in (1 2) do (echo %i & echo z)
+t if 1==1 (
+t echo %errorlevel% %cd% %nix% 50%
+t del nix 2>nul
+t del nix >nul
+t exit /b
+s c4

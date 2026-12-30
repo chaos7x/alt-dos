@@ -218,9 +218,9 @@ void con_line(u8 __far *buf)
                 con_out('@');
                 con_out(13);
                 con_out(10);
-                for (i = 0; i < ln_n; i++)
+                ln_tl = ln_n > 128 ? 128 : ln_n;    /* so gross ist ln_tmp */
+                for (i = 0; i < ln_tl; i++)
                     ln_tmp[i] = buf[2 + i];
-                ln_tl = ln_n;
                 ln_n = ln_tp = 0;
                 ins = 0;
                 continue;
@@ -467,6 +467,12 @@ unsigned dev_read(int d, struct sft *s, u16 seg, u16 off, unsigned n)
             con_line(cl_buf);
             if (cc_hit)
                 return 0;
+            if (cl_buf[1] && cl_buf[2] == 0x1A) {   /* ^Z vorn: Ende,    */
+                con_out(10);                        /* 0 Byte wie MS-DOS */
+                B(seg, off) = 0x1A;                 /* (DISK.ASM GETBUF) */
+                cl_n = cl_p = 0;
+                return 0;
+            }
             cl_n = (u8)(cl_buf[1] + 2);
             cl_buf[2 + cl_buf[1] + 1] = 10;
             cl_p = 0;

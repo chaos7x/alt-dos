@@ -708,6 +708,43 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   alten SB16.SYS genauso); `SETUP /HW` mit WSS, ESS, GUS MAX, PAS16, SB Pro.
   Nicht geprüft: MIDI am Ausgang (86Box ohne MIDI-Gerät), APM-Schlaf,
   PnP-Karten mit CS4231 (nur von Hand mit `/A /I /D` oder als SB Pro).
+- **Soundkarten am PCI-Bus** (Wunsch des Nutzers, 30.12.2026, 6.9; „die
+  vorhandenen zurückportieren“): Die Kartenkerne `chip/es137x.h`, `ac97.h`
+  und `hda.h` kamen aus der 7.x, in der 6.9 fehlten nur die Hüllen.
+
+  | Treiber | Karten | Besonderes |
+  |---|---|---|
+  | `ES137X.SYS` | Ensoniq AudioPCI (ES1370, ES1371), Sound Blaster PCI 64/128 (ES1373, CT5880), Ton von VMware | der ES1370 nimmt nur mit 44,1 kHz auf (ein Takt für beide Richtungen) |
+  | `AC97.SYS` | Ton auf der Hauptplatine: Intel ICH bis ICH7, 440MX | |
+  | `HDA.SYS` | HD Audio: Intel ICH6 bis Serie 7, VIA, ATI/AMD, VMware | Register im Speicher (`DH_PHYSMAP`); kein Regler MASTER |
+  | `CMI8X38.SYS` | C-Media CMI8338, CMI8738 | acht feste Raten; FM (388h) und MPU-401 (330h) |
+  | `SOLO1.SYS` | ESS Solo-1 (ES1938, ES1946) | FM (388h), MPU-401 am Port des BIOS |
+  | `AWE64D.SYS` | Creative Sound Blaster AWE64D (EMU8008) | spielt über zwei Stimmen der Wavetable aus dem Hauptspeicher, eine dritte gibt den Takt; FM und MPU-401; die Wavetable selbst (MIDI) nutzt der Treiber nicht |
+  | `YMF7XX.SYS` | Yamaha YMF724, 740, 744, 754 (DS-1, WaveForce 192 XG) | nur in 86Box, siehe unten; FM und MPU-401 (330h) |
+  | `AU8830.SYS` | Aureal Vortex 2 (SQ2500, Monster Sound MX300) | MPU-401 (330h); keine FM: der Chip merkt sich nur die Register, den Klang rechnet bei Aureal der Treiber |
+
+  Alle spielen und nehmen mit 16 Bit stereo auf, den Rest rechnet
+  `audlib.h` um – seit 6.9 auch bei der Aufnahme (`AUD_RECCONV`, dieselbe
+  `conv()` andersherum; die ISA-Karten lehnen Fremdes weiter ab). `/LINE`
+  nimmt vom Line-Eingang statt vom Mikrofon auf. FM und MIDI haben die
+  ersten drei nicht; 388h und 330h schalten die anderen nur ein, wenn dort
+  noch keine Karte antwortet (`/NOFM`, `/NOMPU`). In der DOS-Box spielt die
+  nachgebildete Sound Blaster über sie. SETUP findet sie an der PCI-Kennung, ohne den Treiber zu laden
+  (vor `SB16.SYS`; der erste geladene gilt). Diskette 8.
+  Gemeinsames für PCI: `AUD_PCI` in `audlib.h` (`aud_pci` sucht und belegt,
+  IRQ immer geteilt, `hw_dead` meldet eine stumme Karte, `aud_pause` für
+  Wartezeiten auch ohne Interrupts).
+  **Yamaha auf echter Hardware**: Die beiden Prozessoren im Chip brauchen
+  ein Programm (Mikrocode), das Yamaha gehört und das niemand frei
+  weitergeben darf; wir legen es nicht bei. Ohne es bleibt eine echte
+  Karte stumm, auch ihre FM. 86Box bildet nur das Ergebnis nach und
+  braucht es nicht. Wo es zu laden wäre, steht in `chip/ds1.h`.
+  Geprüft mit `tests/durchsicht/ton/start.sh` (fünf Formate spielen, fünf
+  aufnehmen, Frequenzen ausgewertet): QEMU ES1370, AC'97, HD Audio; 86Box
+  P3B-F ES1370, ES1371, ES1373, CT5880, CMI8338, CMI8738, Solo-1,
+  AWE64D, YMF724, YMF744, YMF754 (die letzten sieben auch FM), Vortex 2; Gegenprobe SB16 und SB Pro;
+  `SETUP /HW`. AC'97 und HD Audio kennt 86Box nicht. Nicht geprüft:
+  APM-Schlaf, `/LINE` mit Signal, echte Hardware.
 - Ton (Wunsch des Nutzers: lieber SB16 als AIC-6360; Vorrang Vordergrund
   für Spiele), Stufe 1 und 2 erledigt, in QEMU mit `-device sb16` und
   `-audiodev wav` geprüft (Mitschnitt nach Frequenz je Viertelsekunde

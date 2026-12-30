@@ -274,6 +274,7 @@ unsigned DosBeep(unsigned hz, unsigned ms);
 unsigned KbdCharIn(void);
 unsigned KbdPeek(void);
 unsigned VioWrtTTY(const char *s, unsigned n);
+unsigned VioWrtTTYAtt(const char *s, unsigned n, unsigned a);  /* in Farbe */
 unsigned lib_title(const char *t);           /* 0 oder leer: Programmname */
 #define VioSetTitle(t)      lib_title((const char *)(t))
 unsigned VioCls(void);

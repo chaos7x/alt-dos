@@ -47,7 +47,8 @@ void     cons_cursor(struct console *c, uint32_t row, uint32_t col, int hidden);
 void     cons_cells(struct console *c, uint32_t pos, const uint16_t *z,
                     uint32_t n);
 void     cons_flush(void);
-void     cons_print(struct console *c, const char *s, size_t n);
+void     cons_print(struct console *c, const char *s, size_t n,
+                    uint32_t color);    /* 0 = wie immer */
 
 struct kobj *cons_view(struct console *c, int32_t *err);        /* [T] */
 void     cons_view_close(struct kobj *k);

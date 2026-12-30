@@ -1,0 +1,33 @@
+T1
+T2
+T3
+Z3
+Z2
+Z1
+nach Tiefe
+sonst 1b 1
+sonst 2b 2
+fertig
+B1: 
+umgeleitet
+B2: 
+Datei oder Pfad nicht gefunden.
+Hinter einem Block Åber mehrere Zeilen geht keine Pipe.
+nach Pipe
+Zeile [erste]
+Zeile [zweite Zeile]
+zeig [a] [a] C:\BLOCK.CMD
+zeig [b] [b] C:\BLOCK.CMD
+hat CMD
+Q=ja
+beide
+kein Fehler
+50% und %~ und ~ ist frei
+Preis: 5
+a2
+EL 4
+unt
+Rest der Zeile
+unt
+EL2 9
+Schlie·ende Klammer fehlt.

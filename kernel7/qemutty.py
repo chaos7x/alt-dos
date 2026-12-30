@@ -5,7 +5,7 @@ startet sie ueber OVMF statt ueber das BIOS."""
 import os, re, shutil, socket, struct, subprocess, tempfile, time
 
 # Taste je Zeichen, QEMU nennt US-Namen
-M = {' ': 'spc', '.': 'dot', ':': 'shift-dot', '\\': 'alt_r-minus',
+M = {';': 'shift-comma', ' ': 'spc', '.': 'dot', ':': 'shift-dot', '\\': 'alt_r-minus',
      '/': 'shift-7', 'z': 'y', 'y': 'z', 'ö': 'semicolon', 'ä': 'apostrophe',
      'ü': 'bracket_left', 'ß': 'minus', '<': 'less', '>': 'shift-less',
      '|': 'alt_r-less', '"': 'shift-2', '%': 'shift-5', '&': 'shift-6',
@@ -135,6 +135,13 @@ class Maschine:
         f = self.T + '/bild'
         if self.uefi:
             return self.punkte(f)
+        d = self.zellen()
+        return '\n'.join(d[z:z + 160:2].decode('cp437').rstrip()
+                         for z in range(0, 4000, 160))
+
+    def zellen(self):
+        """Textspeicher der Karte: je Zelle Zeichen und Farbe"""
+        f = self.T + '/zellen'
         self.s.sendall(f'pmemsave 0xb8000 4000 "{f}"\n'.encode())
         for _ in range(40):
             time.sleep(.05)
@@ -142,8 +149,7 @@ class Maschine:
                 break
         d = open(f, 'rb').read()
         os.remove(f)
-        return '\n'.join(d[z:z + 160:2].decode('cp437').rstrip()
-                         for z in range(0, 4000, 160))
+        return d
 
     def punkte(self, f):
         """dasselbe aus den Bildpunkten gelesen; ? = kein ganzes Zeichen"""

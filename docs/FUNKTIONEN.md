@@ -1543,7 +1543,7 @@ Weiterarbeit der 286-Linie (freigegeben: `5.0` bis `5.8`, neueste: `v5.8`).
   `PROTSHELL=COMMAND.EXE` startet trotzdem (der Kernel nimmt dann `CMD.EXE /P`)
 - `CMD.EXE`: Zeileneditor und Befehlsspeicher wie DOSKEY eingebaut
   (Pfeil auf/ab, links/rechts, Pos1/Ende, Einfg/Entf, F3, Esc, Bild auf/ab;
-  `DOSKEY /HISTORY` listet die letzten 16 Befehle); Makros wie MS-DOS 6: `DOSKEY name=text` mit
+  `DOSKEY /HISTORY` listet die letzten Befehle, seit 6.9 rund 8 KB statt 16 Stück; steht schon Text da, holt Pfeil auf nur Befehle, die so anfangen, Bild auf zeigt sie als Liste zum Auswählen); Makros wie MS-DOS 6: `DOSKEY name=text` mit
   `$1`–`$9`, `$*`, `$T`, `$G`/`$G$G`/`$L`/`$B`, `DOSKEY name=` löscht,
   `/MACROS` zeigt, `/MACROFILE=datei` lädt Zeilen `name=text`; nur für
   getippte Zeilen, je Sitzung, mit START gestartete CMD-Sitzungen erben
@@ -1581,6 +1581,13 @@ Weiterarbeit der 286-Linie (freigegeben: `5.0` bis `5.8`, neueste: `v5.8`).
   am Dateiende automatisch), `EXTPROC` in der ersten Zeile, Verketten mit
   `&`, `&&`, `||` und `^` zum Maskieren, Argumente in Anführungszeichen
   bleiben ein Wort; Strg+C fragt „Stapelverarbeitung abbrechen (J/N)?“.
+  Seit 6.9 (30.12.2026) auch die Schreibweise von NT: `IF … ELSE`,
+  Klammerblöcke `( … )` auch über mehrere Zeilen, `CALL :Marke`,
+  `EXIT /B [n]`, `%*`, `%~dpnxz1` und `%%~nI`, `%ERRORLEVEL%`, `%CD%`,
+  Fehlerkanal `2>`, `2>>`, `2>&1`, `>&2` (Meldungen von CMD selbst; die
+  meisten Programme schreiben Fehler noch auf die normale Ausgabe); an der
+  Eingabe `CD -` (voriges Verzeichnis) und `TEXTE\` (hineinwechseln),
+  `docs/WERKZEUGE.md` „CMD wie NT und 4DOS“.
   Außerdem `TRUENAME` (echter Pfad hinter SUBST/JOIN), `BREAK`, `VERIFY`,
   `CHCP`, `CTTY COM1` (Bedienung über die serielle Leitung), `KEYS
   ON|OFF|LIST`, `LH`, `EXEC Programm` (wie bash: das Programm tritt an die Stelle von CMD, Sitzung und Umleitungen bleiben; DosExecPgm `EXEC_REPLACE`), `EXIT n` (wie NT: Rückgabewert an den Aufrufer, z. B. `CMD /C EXIT 7`), `DETACH` (Programm im Hintergrund, ohne Konsole: es nimmt keine Tasten weg, liest von der Tastatur Dateiende wie `< NUL`; bei `DETACH Prog > Datei` gehört die Umleitung dem Programm, die Meldung von CMD kommt auf den Bildschirm), `CD A:\X` von C:
@@ -1820,7 +1827,8 @@ Weiterarbeit der 286-Linie (freigegeben: `5.0` bis `5.8`, neueste: `v5.8`).
   Jede Zeile hat eine Stufe (emerg bis debug): `-l warn+` zeigt Warnungen
   und Schwereres, `-x` nennt sie, `-T` Datum und Uhrzeit, `-d` Abstände,
   `-w` wartet auf neue Meldungen, `-W` zeigt nur neue. Anders als bei
-  Linux ist `-n` die Zahl der letzten Zeilen. `DMESG > LOG.TXT` nach einem
+  Linux ist `-n` die Zahl der letzten Zeilen. Läuft seit 6.9 auch in der
+  DOS-Box (gebunden, auch aus MSD). `DMESG > LOG.TXT` nach einem
   Fehler. Nach einer Kernel-Panik genügt eine Taste: Meldung, Task und
   das Ende des DMESG-Rings landen beim nächsten Start in
   `\DOS\SYSTEM\PANIC.LOG` (über den Speicher oder, wenn das BIOS ihn
@@ -3113,6 +3121,11 @@ MIDI über einen MPU-401 (330h, `/M:300` legt fest) – auch auf Karten ohne
 Sound Blaster. Seit 6.8 gibt es dazu `WSS.SYS` (Windows Sound System),
 `PAS16.SYS` (Pro Audio Spectrum 16/Plus), `ESS.SYS` (ESS ES688/ES1688 mit
 16 Bit) und `GUS.SYS` (Gravis Ultrasound, auch MAX), auf Diskette 4 bzw. 1 (ESS, GUS);
+seit 6.9 für PCI `ES137X.SYS` (Ensoniq AudioPCI, Sound Blaster PCI 64/128),
+`AC97.SYS` (Ton auf der Hauptplatine, Intel) `HDA.SYS` (HD Audio),
+`CMI8X38.SYS` (C-Media CMI8338/8738), `SOLO1.SYS` (ESS Solo-1), `AWE64D.SYS`
+(Sound Blaster AWE64D), `AU8830.SYS` (Aureal Vortex 2) und `YMF7XX.SYS` (Yamaha
+YMF724 bis 754, nur in 86Box) auf Diskette 8;
 SETUP erkennt die Karte (`docs/TREIBER.md` „Ältere Soundkarten“).
 `PLAY Datei` spielt WAV, VOC, MIDI (über den MPU-401, mit
 `/FM` oder ohne MPU über eigene FM-Instrumente) und IMF (AdLib-Musik aus

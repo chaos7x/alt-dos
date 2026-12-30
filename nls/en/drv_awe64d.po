@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# drivers/awe64d.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "AWE64D.SYS: ein anderer Tontreiber ist schon geladen\n"
+msgstr "AWE64D.SYS: another sound driver is loaded\n"
+
+msgid "AWE64D.SYS: kein Speicher für den DMA-Puffer\n"
+msgstr "AWE64D.SYS: no memory for the DMA buffer\n"
+
+msgid "AWE64D.SYS: Ton ist gerade in Benutzung\n"
+msgstr "AWE64D.SYS: sound is in use\n"
+
+msgid "AWE64D.SYS: keine passende PCI-Karte gefunden\n"
+msgstr "AWE64D.SYS: no matching PCI card found\n"
+
+msgid "AWE64D.SYS: das BIOS hat der Karte keine Ports gegeben\n"
+msgstr "AWE64D.SYS: the BIOS gave the card no ports\n"
+
+msgid "AWE64D.SYS: das BIOS hat der Karte keinen IRQ gegeben\n"
+msgstr "AWE64D.SYS: the BIOS gave the card no IRQ\n"
+
+msgid "AWE64D.SYS: die Karte gehört schon einem anderen Treiber\n"
+msgstr "AWE64D.SYS: another driver owns the card\n"
+
+msgid "AWE64D.SYS: die Karte antwortet nicht\n"
+msgstr "AWE64D.SYS: the card does not answer\n"
+
+msgid "AWE64D.SYS: IRQ belegt\n"
+msgstr "AWE64D.SYS: IRQ in use\n"

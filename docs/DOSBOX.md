@@ -245,7 +245,8 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   Zeiger auf EIP im Rahmen), nur bei virtuellem IF, `vimr`/`visr`
   (EOI an Port 20h löscht das niedrigste Bit, die Standard-Stummel für 8/9
   auch). Ports: 20h/21h, 60h/64h, 61h (Refresh-Bit kippt), 40h–43h
-  (Zähler läuft), 3DAh/3BAh (Rücklauf kippt), 3D4h/3D5h Cursor 0Eh/0Fh;
+  (Zähler läuft), 3DAh/3BAh (Rücklauf kippt), 3D4h/3D5h Cursor 0Ah, 0Eh/0Fh (`crt_pos`, getrennt
+  von 450h, hinter dem Bild = versteckt);
   Rest FFh/verpufft. BIOS: INT 10h 00/01/02/03/05/06/07/08/09/0A/0E/0F/
   11/12/13/1A, 11h, 12h, 13h (CF), 15h (86h warten, 88h = 0), 16h (00h
   liefert graue Tasten mit AL 0 wie das AT-BIOS), 1Ah 00–04, 33h AX=0;
@@ -283,7 +284,10 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   INT E0h = Box-Schnittstelle (00h Befehlszeile der Box nach ES:DI, 01h
   Box beenden; 33h, 6.9: USB-Gerät BX als `struct usb_item` nach ES:DI,
   AX = 0, sonst `FAPI_ERR_*` – fest an `USBD.SYS`, damit eine Box so
-  keinen anderen Treiber erreicht). `apps/boxshell.asm` ist SHELL=: holt die Befehlszeile,
+  keinen anderen Treiber erreicht; 34h, 6.9: Kernelmeldungen, AL = 0 wie
+  `FAPI_KLOG` (ES:DI Puffer, CX Länge, DX Stelle -> AX), AL = 1 Zeit seit
+  dem Start in 10 ms -> DX:AX; beide `redir_diag` in redir.c, KTEXT3 war
+  voll). `apps/boxshell.asm` ist SHELL=: holt die Befehlszeile,
   startet `A:\COMMAND.COM A:\ /E:1024 /K A:\AUTOEXEC.BAT` bzw. `/C
   Befehl`, beendet die Box mit dessen Rückgabewert -> EXIT schließt die
   Box (FreeDOS selbst meldete sonst „Bad or missing Command Interpreter“).
@@ -493,7 +497,8 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   RETF nach Stummel:0540 -> `dp_exret`), 0303h/0304h Callbacks (16, bei
   1728, Einsprung F000:0700+4k „ARPL E5h“ -> `dp_cbcall`: Register in die
   Struktur, DS:(E)SI = RM-Stapel über `dp_cbss`, IRET-Rahmen nach
-  Stummel:0548 -> `dp_cbret` lädt den Real Mode aus ES:(E)DI), 0702h/
+  Stummel:0548 -> `dp_cbret` lädt den Real Mode aus ES:(E)DI; verschachtelt
+  unter dem Stapel des wartenden), 0300h–0302h mit CX Worten vom PM-Stapel, 0702h/
   0703h ohne Wirkung, Präfixe (66h …) vor IN/OUT/CLI/STI im PM.
   Sicherheit: das Seitenverzeichnis der Box bekommt die Einträge ab 512
   (Kernel-Alias) ohne U-Bit – DOS/4G legt flache 4-GB-Selektoren an,
@@ -932,7 +937,8 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   nach einer Falle im PM die nächsten Befehle ansehen (MOV EDX,imm32,
   XOR/SUB EAX/EDX mit sich selbst ausführen; folgt CLI/STI, HLT oder
   IN/OUT auf einen gefangenen Port – `io_trap` –, gleich mit erledigen;
-  nur 32-Bit-Code, nicht über das Seitenende lesen); lrd/lwr ein Zugriff
+  nur 32-Bit-Code – D-Bit des Segments, `cs_big`, nicht `dp_32` –, nicht
+  über das Seitenende lesen); lrd/lwr ein Zugriff
   passender Breite (vorher je Byte mit 32-Bit-Schiebeschleife und ES
   neu); `sbc_*` vier Einträge (CS und SS verdrängten sich). Der Rest ist
   der Weg der Falle selbst (CPU, exc_common, Fensterumlegen) – weiter

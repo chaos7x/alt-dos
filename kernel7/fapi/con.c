@@ -102,6 +102,10 @@ unsigned VioWrtTTY(const char *s, unsigned n)
 {
     return lib_err(nk_write(lib_con(), s, n)) == n ? 0 : FAPI_ERROR;
 }
+unsigned VioWrtTTYAtt(const char *s, unsigned n, unsigned a)
+{
+    return lib_err(nk5(NK_WRITE, NK_U(lib_con()), NK_U(s), n, a, NK_COLOR)) == n ? 0 : FAPI_ERROR;
+}
 unsigned VioCls(void) { return VioWrtTTY("\f", 1); }
 unsigned VioGetRows(void)
 {

@@ -845,6 +845,8 @@ static void raw_svfree(int s)
 static void raw_init(int s)
 {
     unsigned short w[8];
+    if (!ses[s].gfx_save)                   /* Puffer erst beim Wegschalten: */
+        return;                             /* sonst Nullen nach 40000h     */
     win_save(w);
     scratch_map(PG_LIN(ses[s].gfx_save) + RAW_REGS, 1023);
     *(unsigned char __far *)MK_FP(SCRATCH, RAW_KIND) = 0;
@@ -932,10 +934,14 @@ static void raw_out(int s)
 {
     unsigned i, k;
     unsigned char __far *q;
+    unsigned char sq, gc, cr;
     if (!vga_ok) {
         raw_out_mod(s);
         return;
     }
+    sq = (unsigned char)inb(0x3C4);         /* Indizes des Programms: manche */
+    gc = (unsigned char)inb(0x3CE);         /* setzen sie einmal und danach  */
+    cr = (unsigned char)inb(0x3D4);         /* nur noch die Daten (Mode X)   */
     if (raw_svout(s))                       /* VESA-Modus: Zustand + Bild */
         return;
     raw_regs_in();
@@ -946,8 +952,11 @@ static void raw_out(int s)
     dac_io(0, 0, 256, q + 64);
     k = raw_kind(q[RAW_ALLOW]);
     q[RAW_KIND] = (unsigned char)k;
-    for (i = 0; i < 8; i++)
+    for (i = 2; i < 8; i++)
         q[RAW_ST + i] = 0;
+    q[RAW_ST] = sq;
+    q[RAW_ST + 1] = gc;
+    q[RAW_CRTC] = cr;
     if (k & 1)
         raw_lin(s, k, 1);                   /* vor raw_flat (Register!)  */
     raw_copy(s, 1);
@@ -957,6 +966,7 @@ static void raw_in(int s)
 {
     unsigned i, k;
     unsigned char __far *q;
+    unsigned char sq, gc, cr;
     if (!vga_ok) {
         raw_in_mod(s);
         return;
@@ -969,6 +979,9 @@ static void raw_in(int s)
     for (i = 0; i < 61; i++)
         raw_t[i] = q[i];
     k = q[RAW_KIND];
+    sq = q[RAW_ST];
+    gc = q[RAW_ST + 1];
+    cr = q[RAW_CRTC];
     dac_io(1, 0, 256, q + 64);
     vga_regs(raw_t);
     if (k & 1) {                            /* was die Box hinten schrieb
@@ -978,6 +991,9 @@ static void raw_in(int s)
         raw_lin(s, k, 0);
         seqr(0x02, raw_t[3]);
     }
+    outb(0x3C4, sq);
+    outb(0x3CE, gc);
+    outb(0x3D4, cr);
 }
 
 /* fuer v86.c: Puffer einer Sitzung im Rohmodus (0 = keiner) */
@@ -1234,6 +1250,11 @@ int __far vio_setgfx(int s, int t, unsigned mode)
                                                Puffer erst beim Wegschalten
                                                (gfx_out) - auf 2 MB fehlen
                                                die 324 KB oft */
+    }
+    if (ses[s].gfx == RAWGFX) {             /* neuer Modus der Box: Bild */
+        win_save(w);                        /* des alten VESA-Modus weg  */
+        raw_svfree(s);
+        win_restore(w);
     }
     ses[s].gfx = (unsigned char)mode;
     ses[s].gfx_plane = 0;

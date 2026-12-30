@@ -6800,6 +6800,12 @@ Fünf Fehler in `gui/krnl.c`, gemessen gegen Windows 3.11 mit SHARE
 
 - **Sperrtabelle voll**: INT 21h/5Ch meldete Erfolg, ohne zu sperren. Jetzt
   Fehler 36 wie SHARE, `lk_set` liefert 33 (Konflikt) oder 36.
+  Damit reichten die 32 Plätze nicht mehr: Access 2.0 meldete beim Laden
+  der Add-Ins „Anzahl der MS-DOS-Dateisperrungen überschritten“ und danach
+  „Einige Bibliotheksmodule konnten nicht geladen werden“ (vom Nutzer
+  gemeldet, 30.12.2026). Die Tabelle wächst jetzt in Stücken von 64 bis
+  2.048 Sperren in einem eigenen Segment (Office trägt für MS-DOS
+  `SHARE /L:500` ein); 640 Byte ab der ersten Sperre.
 - **Datei über ein zweites Handle gekürzt**: das erste schrieb danach an
   der falschen Stelle, weil es mit der alten Größe rechnete (`f_rw`).
 - **Programmende**: offen gelassene Dateien blieben offen und gesperrt,

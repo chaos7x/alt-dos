@@ -208,6 +208,7 @@ for t in $OSF; do
     fapi $t "-include fapi32.h $O -DW_NAME=\"$t\" -funsigned-char -finput-charset=ISO-8859-1 -fexec-charset=ISO-8859-1 -fno-strict-aliasing -std=gnu99 -w -Wl,-u,med_proc" osfree/win.c osfree/gdi.c osfree/commdlg.c ../osfree/$t/*.c $B/rc_$t.c -L$B -lgui32
 done
 fapi cmd "$ALT -Wl,-u,lib_com_open" ../apps/task_cmd.c fapi/policy.c
+fapi cmdhelp "$ALT" ../apps/task_cmdhelp.c
 # Werkzeuge der 6.x, unveraendert neu uebersetzt (Platte, \DOS)
 TOOLS="attrib cdplay eject choice deltree edit fc find kill label less mem mixer more move play ps pstree sleep
  lspci sort taskman top tree xcopy"

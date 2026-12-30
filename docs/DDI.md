@@ -672,7 +672,7 @@ ihre Nummern und Bedeutung, neue nur hinten. Fähigkeiten statt Namen
 gibt es schon: `AR_CAPS` -> `AUDCAP_*` (`include/fapi_abi.h`: OPL2/3,
 MPU-401, AWE, Aufnahme …), Name der Karte über `AR_INFO`. Neu nur
 `DRV_INFO` (Klasse `DRVC_AUDIO`, Port, IRQ, 8-Bit-DMA). Ein zweiter
-Tontreiber (AC'97, ES1371, HDA in 7.x) schreibt gegen genau diese
+Tontreiber (AC'97, ES1371, HDA; seit 30.12.2026 auch in 6.9) schreibt gegen genau diese
 Aufträge; FAPI 4Fh und MMSYSTEM ändern sich dafür nicht.
 Nachtrag für 6.8 (26.12.2026): WSS.SYS, PAS16.SYS, ESS.SYS und GUS.SYS
 bestätigen das – kein neuer Auftrag, keine Änderung an FAPI, Box oder

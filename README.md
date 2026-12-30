@@ -66,7 +66,8 @@ Darüber hinaus:
 - **Viel Hardware**: Disketten, IDE-, SATA- und SCSI-Platten, CD-ROM,
   USB-Sticks, USB-Tastaturen und -Mäuse (USB 1.1 und 2.0, ab 6.7), zahlreiche Netzwerkkarten,
   Soundkarten (Sound Blaster, ab 6.8 auch Gravis Ultrasound, Pro Audio
-  Spectrum, Windows Sound System und ESS), Grafikkarten bis
+  Spectrum, Windows Sound System und ESS, ab 6.9 auch Karten am PCI-Bus und
+  der Ton auf der Hauptplatine), Grafikkarten bis
   1024×768 in Echtfarben (Karten von Matrox, Tseng, Cirrus, S3, ATI und
   3dfx helfen beim Zeichnen mit). Auch in modernen virtuellen Maschinen (QEMU,
   Proxmox, VirtualBox) läuft es.
@@ -196,7 +197,7 @@ Welche nachgebildeten Maschinen genau getestet werden, steht in
 | 6.6 / 6.6.1 / 6.6.2 | 386 | fertig: schnellere Oberfläche, HPFS, USB, mehr Windows-Programme |
 | 6.7 / 6.7.1 | 386 | fertig: Deutsch und Englisch, Festplatten- und Geräte-Manager, USB-Tastatur, -Maus und serielle USB-Adapter, Textprogramme für OS/2 1.x, mehr Zubehör |
 | **6.8 / 6.8.1** | 386 | **fertig, aktuelle Version**: erste 32-Bit-Windows-Programme wie FreeCell, WinImage und WinZip; neues Zubehör (Schreibprogramm, Terminal, Kalender …); eine Hilfe zu jedem Programm der Oberfläche (F1); Mausrad und rechte Maustaste |
-| 6.9 | 386 | in Arbeit: Treiber, die mit Fehlern echter Platten, Kabel und Karten besser umgehen; SSH-Server; Anmeldung per SSH mit Schlüsseldatei; Disketten und Platten blockweise kopieren (DD), Netzverkehr ansehen (TCPDUMP); kurze Nachrichten an andere Rechner im Netz, auch an WinPopup von Windows für Workgroups; neu eingebaute PCI-Karten beim Start erkennen und den Treiber anbieten |
+| 6.9 | 386 | in Arbeit: Treiber, die mit Fehlern echter Platten, Kabel und Karten besser umgehen; SSH-Server; Anmeldung per SSH mit Schlüsseldatei; Disketten und Platten blockweise kopieren (DD), Netzverkehr ansehen (TCPDUMP); kurze Nachrichten an andere Rechner im Netz, auch an WinPopup von Windows für Workgroups; neu eingebaute PCI-Karten beim Start erkennen und den Treiber anbieten; Befehlszeile mit langem, durchsuchbarem Verlauf und Stapeldateien wie unter Windows NT |
 | 7.0 | 486 und neuer | geplant: 32 Bit |
 
 Was in welcher Version dazukam, steht in

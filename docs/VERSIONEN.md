@@ -38,6 +38,10 @@ Seit 29.12.2026 lassen sich Win16-Programme getrennt von der Oberfläche
 ausführen, je Programm mit einem Haken wie bei Windows NT oder für alle mit
 `SET WIN16PROC=1` (Vorgabe aus, vorher als Versuch 6.99 geplant,
 `docs/ZWEI-PROZESSE.md`).
+Seit 30.12.2026 gibt es Treiber für Soundkarten am PCI-Bus: `ES137X.SYS`,
+`AC97.SYS`, `HDA.SYS`, `CMI8X38.SYS`, `SOLO1.SYS`, `AWE64D.SYS`,
+`AU8830.SYS` und `YMF7XX.SYS` (Yamaha nur in 86Box, echte Karten brauchen
+Yamahas Mikrocode; `docs/TREIBER.md` „Soundkarten am PCI-Bus“).
 Ebenfalls seit 29.12.2026 ist `PCMCIA.SYS` in 86Box geprüft (vorher nur nach
 Datenblatt); CompactFlash-Karten nimmt `IDE.SYS` jetzt auch im einfachen
 IDE-Adapter an (`docs/TREIBER.md` „PCMCIA“). SETUP findet den Controller
@@ -52,6 +56,13 @@ unter Win16 (`docs/GUI-WIN16.md` „Dateien, Sperren und Programmende“);
 Dateizeiger und Pipes mehrerer Threads in OS/2-Programmen
 (`docs/OS2-1X.md`); `FAPI_SEEK` prüfte die Adresse des Ergebnisses nur auf
 Lesen.
+
+Access 2.0 (30.12.2026, vom Nutzer gemeldet, Build 3145, auch in 6.8.2 und
+5.8.1): „Anzahl der MS-DOS-Dateisperrungen überschritten“ beim Laden der
+Add-Ins, Folge von d905fb0b – die Sperrtabelle mit 32 Plätzen meldet seitdem,
+wenn sie voll ist. Sie wächst jetzt bis 2.048 Sperren (`docs/GUI-WIN16.md`
+„Dateien, Sperren und Programmende“). Geprüft in QEMU mit R_FIL (auch 4 MB);
+mit Access selbst nur beim Nutzer.
 
 „Anzeige“ in der Systemsteuerung (30.12.2026, vom Nutzer gemeldet, auch in
 6.8.2 und 5.8.1): der Bildschirm wurde beim Öffnen für Sekunden schwarz, weil
@@ -333,6 +344,51 @@ Schreiben auf Netzlaufwerke (30.12.2026, vom Nutzer gemeldet, kein Rückschritt)
 Servers (Nagle gegen dessen verzögertes ACK). P3B-F in 86Box: 12 MB in 17 statt
 148 s, 386DX/40 mit 4 MB: 1 MB in 18 statt 30 s. Einzelheiten:
 `docs/NETZWERK.md` „Schreiben auf Netzlaufwerke“.
+
+Teil 13 (30.12.2026), DOS-Box, erste Hälfte (`v86.c` bis zum Monitor, `start.asm`):
+- Wer den Cursor ausschaltet und danach Modus 3 setzt, bekam ihn nicht zurück
+  (jetzt samt Cursorform und Zeichenhöhe 0485h wie beim BIOS).
+- Cursor hinter dem Bild verstecken (Zeile 25 per INT 10h 02h, Position ab 2000
+  oder Bit 5 von Register 0Ah am CRTC) wirkte nicht, er blinkte weiter. Der CRTC
+  verstellt jetzt auch nicht mehr die Schreibposition des BIOS.
+- INT 10h 1130h lieferte im Textmodus keine Adresse des Zeichensatzes, Programme
+  lasen zufällige Bytes.
+- VESA 4F02h mit einem Textmodus meldete aus dem Textmodus heraus einen Fehler.
+- INT 13h 08h nannte mit einem Startabbild (FreeDOS, MS-DOS) eine Festplatte, die
+  es nicht gibt.
+- INT 16h 01h zeigte graue Tasten (Pfeile, Bild auf/ab) als E0h, 00h aber als 0.
+
+Geprüft alt gegen neu in QEMU und in 86Box (386DX/40, P3B-F) mit
+`tests/durchsicht/box/boxbios.sh`, GW-BASIC und COMMAND unverändert.
+`KTEXT3` war voll, das PCI-BIOS der Box (`pci_svc`) liegt deshalb jetzt in
+`boxld.c` (`KTEXT6`).
+
+Teil 14 (30.12.2026), DOS-Box, zweite Hälfte (`v86.c` ab dem Monitor, `dem.c`,
+`redir.c`, `vgagfx.c`, Box-Module, `atdoscm/`):
+- DPMI: Ein 32-Bit-Programm mit 16-Bit-Codesegment stürzte ab oder hing, wenn auf
+  IN/OUT ein `MOV DX,n` folgte (`dp_more` las es als 32-Bit-Befehl).
+- DPMI 0300h–0302h übergab die CX Worte vom Stapel nicht; ein Callback (0303h) aus
+  dem Real-Mode-Teil eines anderen überschrieb dessen Stapel; `IN EAX,DX` und
+  `OUT DX,EAX` bewegten im Protected Mode nur 16 Bit und kannten die
+  PCI-Konfiguration nicht; 0800h ab 256 MB hängte die Box auf.
+- Nach einem Sitzungswechsel standen die Indexregister der VGA (3C4h, 3CEh, 3D4h)
+  falsch: Programme, die sie nur einmal setzen, zeichneten danach Unsinn.
+- Der Grafikmodus einer Box schrieb ein paar Nullbytes in fremden Speicher bei
+  40000h, solange es noch keinen Puffer gab (gelesen, nicht nachgestellt); beim
+  Wechsel aus einem VESA-Modus blieb dessen Bildkopie belegt.
+- FCB 27h/28h mit mehr, als ins Segment passt (üblich: Satz 1 Byte, CX = FFFFh), tat
+  gar nichts; 28h auf voller Diskette meldete Erfolg.
+- `FOR %F IN (*.*) DO REN %F ...` fand umbenannte Dateien noch einmal.
+- Höchstens vier Dateisperren je Box, jetzt 20 wie bei SHARE.
+- CHDIR in einen Pfad über 66 Zeichen landete im falschen Verzeichnis (jetzt 03h).
+- Lange Namen: Das Muster `*.` fand alles statt nur Namen ohne Endung.
+- INT 21h 67h gab beim zweiten Vergrößern die alte Tabelle nicht frei; Strg+Z am
+  Zeilenanfang lieferte Daten statt Dateiende; F5 nach über 130 Zeichen schrieb
+  über seinen Puffer; EXE-Dateien, denen laut Kopf wenige Byte fehlen, starteten nicht.
+
+Geprüft alt gegen neu in QEMU, neu in 86Box (386DX/40, P3B-F) mit
+`tests/durchsicht/box/dos.sh`, dazu `tests/box/dpmi10.asm` und `insout.asm`.
+Die 5.x hat diesen Code nicht. Offen: XMS 0Fh vergrößert nur an Ort und Stelle.
 
 AT-DOS 6.8.2 zur Prüfung (Entscheidung des Nutzers, 29.12.2026: „Ja, beide als
 Testfassung“, zusammen mit 5.8.1): Zweig `6.8` = 6.8.1 plus die Härtung der
