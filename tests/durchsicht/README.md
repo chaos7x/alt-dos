@@ -49,7 +49,7 @@ teilen sich Zwischendateien).
 | `kern/zahlen.sh` | `DIR /O:D` nach 16 Uhr, lange MIDI-Spur, Warteschlange, unmögliches Datum | QEMU |
 | `kern/lader.sh` | DLL mit zehn Importen, Tabulatoren in der CONFIG.SYS, `TITLE` im Vollbild, Markieren mit der Maus | QEMU, Bilder ansehen |
 | `kern/netz.sh` | 40 Programmstarts vom Netzlaufwerk, offene Dateien am Server (braucht root und `samba`) | QEMU |
-| `gui/w16.sh NAME R_KRNL …` | einzelne Reihen der Win16-Testreihe nebeneinander (`MB=4`, `BPP=8`), Vergleich mit Windows 3.11 | QEMU |
+| `gui/w16.sh NAME R_KRNL …` | einzelne Reihen der Win16-Testreihe nebeneinander (`MB=4`, `BPP=8`, `WININI=` eigene WIN.INI), Vergleich mit Windows 3.11 | QEMU |
 | `gui/w311ein.sh WINDOWS-ORDNER DOS1.img ZIEL` | richtet das eigene Windows 3.11 ohne Eingabe in QEMU ein (rund eine Minute): `win.img`, `boot.img` | QEMU |
 | `W311=win.img DOS=boot.img gui/w311.sh NAME R_GD2 …` | dieselben Reihen unter echtem Windows 3.11, liefert neue Sollwerte | QEMU |
 | `cmd/stapel.sh NAME` | Stapelsprache der CMD (Blöcke, `CALL :Marke`, `%~`, `2>`) gegen `cmd/soll/`, Eingabezeile und Verlauf als Bilder; `SOLL=neu` schreibt die Sollwerte neu | QEMU |

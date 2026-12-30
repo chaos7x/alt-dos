@@ -381,6 +381,10 @@ static long px_proc(WORD o, WORD nw, WORD *w)
                 fmemcpy(MKFP(p->ssel, d), (void FAR *)lp, n);
             f->w[3] = p->csel;
             f->w[4] = d;
+            if (w[1] == 0x000D && w[2] > n)     /* GETTEXT: so viel passt */
+                f->w[2] = n;
+            if (w[1] == 0x000C)                 /* SETTEXT gekuerzt       */
+                *(BYTE FAR *)MKFP(p->ssel, d + n - 1) = 0;
             if (w[1] == 0x0001 || w[1] == 0x0081) {  /* Namen mitnehmen */
                 LPCSTR FAR *pp = (LPCSTR FAR *)MKFP(p->ssel, d + 22);
                 WORD e = d + n, e2;

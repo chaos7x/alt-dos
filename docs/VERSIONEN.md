@@ -588,6 +588,34 @@ Geprüft gegen Windows 3.11 mit der neuen Messreihe R_US2 (316 Werte gleich, kei
 Abweichung), alt gegen neu mit allen übrigen Reihen und mit Word 6, Excel 5 und
 PowerPoint 4 in QEMU, dazu 86Box (386DX/40, P3B-F mit Matrox).
 
+Teil 23 (30.12.2026), Win16-Kernel, Programmlader, Zwischenablage, DDE und Registrierung
+gegen ein echtes Windows 3.11:
+- Lokale Halde: ging nach dem Volllaufen nie wieder auf, doppeltes Freigeben beschädigte den
+  Nachbarn, Verkleinern und Vergrößern an Ort und Stelle, verwerfbare Blöcke.
+- Globaler Speicher: Blöcke bis 16 MB (vorher 4), Merkmale (verwerfbar, geteilt) je Block statt
+  in einer Liste mit 16 Plätzen, `GlobalReAlloc` ändert bei einem Fehler nichts mehr.
+- Dateien: `OpenFile` mit richtigen Fehlernummern, Datum, Laufwerksart; „.“ und „..“ in
+  Pfaden; Attribute beim Anlegen; Zeit und Attribut über das Handle; Fehler beim Schließen
+  kommen an.
+- Dateisuche: bis 32 Suchen gleichzeitig, ohne sich zu stören.
+- INT 21h: Datum und Uhrzeit stellen, Landesdaten, PSP, Fehlerklassen, Fehler 6 bei
+  ungültigem Handle.
+- Endet ein Programm oder eine DLL, bleiben keine Zeitgeber, Rückrufe und
+  `MakeProcInstance`-Plätze zurück.
+- Lader: Importnamen bis 127 Zeichen.
+- Registrierung der Oberfläche: wird erst neben der alten Datei geschrieben und dann getauscht;
+  bei voller Platte bleibt die alte.
+- Zwischenablage und DDE: nicht gelieferte Formate verschwinden, abgelehnte Blöcke werden
+  freigegeben.
+- Ausnahmen je Programm stehen seitdem in der `WIN.INI`, `[Compatibility]`, wie bei
+  Windows (`docs/GUI-WIN16.md` „Ausnahmen je Programm“).
+
+Geprüft gegen Windows 3.11 mit der neuen Messreihe R_KR2 (155 Werte gleich, 5 gewollt
+anders, keiner ungeklärt), alt gegen neu mit allen übrigen Reihen in QEMU, dazu Word 6,
+Excel 5, PowerPoint 4, Notepad und Datei-Manager, und in 86Box (386DX/40 mit 4 MB, P3B-F
+mit Matrox). Mit `FILES=30` bekommt R_KR2 auf dem 386 nur 25 statt 30 Dateien auf einmal;
+das ist die Grenze der CONFIG.SYS.
+
 AT-DOS 6.8.2 zur Prüfung (Entscheidung des Nutzers, 29.12.2026: „Ja, beide als
 Testfassung“, zusammen mit 5.8.1): Zweig `6.8` = 6.8.1 plus die Härtung der
 Netzprogramme von `main` (7bc3923c, 22e220c8, 35d24f8e, 9ce95e76, 6bb10060),

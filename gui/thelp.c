@@ -681,6 +681,7 @@ void th_drop_task(int t)
         if (nfy[i].task == t + 1)
             nfy[i].task = 0;
     InterruptUnRegister(t + 1);
+    mpi_drop(wt[t].hinst);
 }
 
 /* TerminateApp: Task beenden (0 = die eigene) */

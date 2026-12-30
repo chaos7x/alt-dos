@@ -14,6 +14,7 @@ hook_msgf_
 hook_next_
 hook_task_end_
 ddeml_initiate_
+app_compat_
 tr_dump_
 tr_tasks_
 w16_res_find_

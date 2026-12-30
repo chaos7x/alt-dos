@@ -19,6 +19,13 @@ abgearbeitet.
 
 `main` ist AT-DOS **6.9** (Datei `VERSION`), freigegeben sind 6.8.1
 (28.12.2026) und, für den 286, 5.8 (28.12.2026).
+**Die 6.9 ist seit 30.12.2026 eingefroren** (Entscheidung des Nutzers: „Jetzt
+einfrieren, Zweig später“): auf `main` kommen nur noch Fehlerbehebungen, dazu
+der schon bestellte Ausbau des Datei-Managers (Dateisystem, „Datenträger
+formatieren“). Den Zweig `6.9` gibt es erst, wenn die Durchsicht des alten
+Codes durch ist; danach folgen der letzte Testlauf und die Freigabe auf Wort
+des Nutzers.
+
 Die Win16-Schicht der Oberfläche ist breit aufgestellt: Jede API-Gruppe
 ist in der Testreihe gegen echtes Windows 3.1/3.11 gemessen
 (`docs/WIN16-TEST.md`), Office 4.x, OLE 2 bis zur In-Place-Aktivierung,

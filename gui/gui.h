@@ -235,6 +235,11 @@ void th_notify(WORD id, DWORD d);            /* TOOLHELP-Meldung (thelp.c) */
 void th_loadseg(int m, int s);               /* NFY_LOADSEG                */
 void th_drop_task(int t);
 void th_drop_sel(WORD sel);
+void kx_drop_sel(WORD sel);              /* k16x.c, bei w16_free          */
+void cdr_drop_sel(WORD sel);             /* krnl.c                        */
+DWORD app_compat(int t);                 /* k16x.c: GetAppCompatFlags     */
+#define GC_WINNT 0x01000000UL            /* unser Bit: GetWinFlags meldet NT */
+void mpi_drop(WORD ds);                  /* k16x.c: Instanz ist zu Ende   */
 void th_set_parent(int t, int p);
 WORD th_parent(int t);
 extern WORD __far tdb_sel[];            /* Selektoren der Task-Tabellen   */
@@ -312,6 +317,8 @@ void  lib_wep(int m);               /* krnl.c: WEP einer DLL rufen          */
 #define OWN_MOD 0x40
 void  own_set(WORD sel, BYTE o);     /* main.c */
 BYTE  own_get(WORD sel);
+BYTE  own_fl(WORD sel);
+void  own_flset(WORD sel, BYTE m, WORD on);
 WORD  own_mod(WORD h);                         /* Besitzer: Modul (main.c) */
 extern WORD __far ownt_n;            /* so viele Selektoren sind erfasst      */
 void  bm_keepfree(void);            /* gdi.c */

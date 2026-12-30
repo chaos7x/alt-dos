@@ -108,3 +108,10 @@ Hoch.Sicht frei PtVisible: Windows laesst im oberen Byte Reste stehen (257 statt
 Region.Dreieck* gewollt Vieleckregionen aus hoechstens 48 Rechtecken, hier Stufen von zwei Zeilen
 Region.Stern?* gewollt wie Region.Dreieck
 DC.OffsetClip2.Box gewollt Beschnitt eines Speicher-DC auf die Bitmap begrenzt, Windows meldet ihn unbegrenzt
+# Win16-Kernel (R_KR2, 30.12.2026)
+Global.fest.Sel gewollt fester Block: der Griff ist hier der Selektor selbst, Windows meldet einen geraden Griff
+OpenFile.Parse.lang gewollt lange Namen sind auf AT-DOS gueltig
+Fehler.38h.Daten frei Waehrung aus WIN.INI [intl]: Vorgabe der Systemsteuerung EUR, bei Windows 3.1 DM
+Sonst.schreiben.0 frei Stelle vor dem Dateianfang (negativer Abstand)
+Halde.kleiner.Platz.frei gewollt Windows schiebt ungesperrte Bloecke zusammen, hier bleiben sie liegen
+Edit.gross.dazu gewollt der Block waechst jetzt an Ort und Stelle (lokale Halde, R_KR2), Windows hat an dieser Stelle keinen Platz mehr

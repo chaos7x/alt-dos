@@ -1620,6 +1620,25 @@ SYSTEM und TOOLHELP (Ordinalzahlen aus Wine `dlls/kernel/system.spec`/
 `toolhelp.spec`, wine-20020228). REG.DAT schreiben (für ein echtes
 Windows daneben) gibt es nicht.
 
+### Ausnahmen je Programm (30.12.2026, 6.9, Wunsch des Nutzers)
+
+Windows 3.1 merkt sich Ausnahmen für einzelne Programme in der `WIN.INI`:
+Abschnitt `[Compatibility]`, Modulname (nicht Dateiname) = Bitmaske. Hier
+ebenso; `GetAppCompatFlags` liefert den Wert. Das eigene Bit:
+
+| Bit | Wirkung |
+|---|---|
+| `0x01000000` | `GetWinFlags` meldet zusätzlich `WF_WINNT` (4000h) |
+
+    [Compatibility]
+    MSVC=0x01000000
+
+Fehlt der Eintrag für `MSVC` (Visual C++), gilt er trotzdem: vorhandene
+Installationen laufen nach einer Aktualisierung weiter. `MSVC=0` schaltet ihn
+ab. Vorgaben stehen in `gui/ini.c` (`v_comp`), gelesen wird in `app_compat`
+(`gui/k16x.c`), einmal je Programm. Neue Ausnahmen kommen dorthin und in
+diese Tabelle, nie als Namensvergleich in den Code.
+
 ### Regeln für die Win16-Schicht (damit Win32 später thunken kann)
 
 - Kern von USER/GDI getrennt von der Win16-API-Schicht (dünne Schicht

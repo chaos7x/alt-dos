@@ -1733,7 +1733,7 @@ static unsigned sel_ops1(int t, unsigned op, unsigned a, unsigned b, unsigned ds
     if (op == SEG_HUGE) {               /* a * 256 Byte, Kacheln zu 64 KB */
         unsigned long sz = (unsigned long)a << 8, rest;
         unsigned nt = (unsigned)((sz + 0xFFFFUL) >> 16), last;
-        if (a < 2 || nt > 64 || !(i = ldt_run(t, nt)))
+        if (a < 2 || nt > 255 || !(i = ldt_run(t, nt)))
             return FAPI_ERROR;
         last = (unsigned)(((sz - 1) & 0xFFFFUL) >> 12) + 1;
         if (!(lp = sa_new_run(nt, last)))
