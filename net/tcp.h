@@ -224,8 +224,11 @@ static void tcp_output(struct sock *s, int force)
     unsigned char fl;
 
     if (s->st != TS_EST && s->st != TS_CLOSEWT && s->st != TS_FINW1 &&
-        s->st != TS_CLOSING && s->st != TS_LASTACK)
-        return;
+        s->st != TS_CLOSING && s->st != TS_LASTACK) {
+        if (s->st >= TS_EST && s->ackp == 2)    /* FINW2/TIMEWT: nichts mehr  */
+            tcp_seg(s, TF_ACK, s->snd_nxt, 0, 0);  /* zu senden, aber ACKs   */
+        return;                         /* (und das Fenster) schon        */
+    }
     for (;;) {
         off = (unsigned)(s->snd_nxt - s->tx_seq);
         if (off > s->tq)
@@ -594,8 +597,23 @@ static void tcp_in(int i, fp t, unsigned tl)
             s->rtt_on = 0;
         }
     }
-    if (SEQ_GE(ack, s->snd_una))
+    if (SEQ_GE(ack, s->snd_una)) {
+        if (!w) {                       /* Fenster zu, aber die Gegenseite */
+            if (!s->orphan)             /* lebt: nicht aufgeben (RFC 1122) */
+                s->retries = 0;
+        } else if (!s->snd_wnd && s->st >= TS_EST && s->snd_max != s->snd_una) {
+            s->snd_nxt = s->snd_una;    /* wieder offen: die Probe hat sie */
+            if (s->finsent && SEQ_LE(s->snd_nxt, s->tx_seq + s->tq))
+                s->finsent = 0;         /* verworfen, also neu und gleich, */
+            s->dupacks = 0;             /* nicht erst nach der (bis 60 s   */
+            s->rtt_on = 0;              /* gewachsenen) Frist              */
+            s->trto = s->srtt ? (s->srtt >> 3) + s->rttv : 300;
+            if (s->trto < RTO_MIN)
+                s->trto = RTO_MIN;
+            s->tmr = now + s->trto;
+        }
         s->snd_wnd = w;
+    }
 
     if (s->finsent && s->snd_una == s->snd_max) {   /* unser FIN ist da  */
         if (s->st == TS_FINW1)
@@ -719,6 +737,8 @@ static unsigned tcp_connect(int k, unsigned ms)
     }
     if (!s->lport && !(s->lport = port_new(SOCK_STREAM)))
         return FAPI_ERR_FULL;
+    s->err = s->retries = s->rxfin = 0; /* zweiter Versuch am selben Socket */
+    s->trto = 300;
     s->iss = isn_new(s);
     s->snd_una = s->snd_sml = s->iss;
     s->snd_nxt = s->snd_max = s->iss + 1;

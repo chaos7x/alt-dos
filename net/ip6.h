@@ -434,6 +434,54 @@ static unsigned char *nd_mine(struct nif *n, const unsigned char __far *t)
     return 0;
 }
 
+/* Praefixe mit A-Bit aus einem Router Advertisement: je Karte eine globale
+   und eine lokale Adresse (ula, fc00::/7) - viele Router (Fritz!Box)
+   kuendigen beide an; Ziele mit ULA bekommen die ULA als Absender und gehen
+   direkt ins LAN. Nennt der Router mehrere, gilt: die eigene Adresse bleibt,
+   solange ihr Praefix bevorzugt ist, sonst das erste bevorzugte (nach einem
+   Wechsel steht das alte noch mit bevorzugter Dauer 0 daneben), sonst laeuft
+   die eigene aus. Ohne die Reihenfolge wechselte sie bei jeder Meldung. */
+static void nd_prefix(int i, fp m, unsigned ml, int ula)
+{
+    struct nif *n = &nif[i];
+    unsigned char *ad = ula ? n->ua : n->ga, *st = ula ? &n->uast : &n->gast;
+    fp o, best = 0;
+    unsigned w, bw = 0, own;
+    unsigned long x;
+    for (o = m + 16; o + 2 <= m + ml && o[1] && o + o[1] * 8 <= m + ml; o += o[1] * 8) {
+        if (o[0] != 3 || o[1] != 4 || o[2] != 64 || !(o[3] & 0x40) || !G32x(o + 4) ||
+            IS_LL(o + 16) || (IS_ULA(o + 16) != 0) != ula)
+            continue;
+        own = *st && eq(o + 16, ad, 8);
+        w = (G32x(o + 8) ? 2 : 0) + own;
+        if (w > bw) {
+            bw = w;
+            best = o;
+        }
+    }
+    if (!best)
+        return;
+    x = G32x(best + 4);
+    x = x >= 0x7FFFFFFFUL ? 0xFFFFFFFFUL : secs + x;
+    if (!(bw & 1)) {
+        cpy(ad, best + 16, 8);          /* Praefix + eigene Kennung       */
+        cpy(ad + 8, n->ll + 8, 8);
+        *st = 1;
+    }
+    if (ula) {
+        n->uaexp = x;
+        if (!(bw & 1))
+            n->uadad = now + 100;
+    } else {
+        n->gplen = 64;
+        n->gaexp = x;
+        if (!(bw & 1))
+            n->gadad = now + 100;
+    }
+    if (!(bw & 1))
+        ns_send(i, ad, 1);
+}
+
 static void icmp6_in(int i, fp m, unsigned ml)
 {
     struct nif *n = &nif[i];
@@ -514,36 +562,11 @@ static void icmp6_in(int i, fp m, unsigned ml)
             zero(n->rtr, 16);
         if ((o = nd_opt(m, ml, 16, 1)) != 0 && o[1] == 1)
             arp_put(i, rx_s, o + 2);
-        for (o = m + 16; o + 2 <= m + ml && o[1] && o + o[1] * 8 <= m + ml; o += o[1] * 8) {
-            /* Praefix mit A-Bit: je Karte eine globale und eine lokale
-               Adresse (ULA fc00::/7) - viele Router (Fritz!Box) kuendigen
-               beide an; Ziele mit ULA bekommen die ULA als Absender und
-               gehen direkt ins LAN. Gleiche Adresse: nur Lebensdauer. */
-            if (o[0] == 3 && o[1] == 4 && o[2] == 64 && (o[3] & 0x40) && G32x(o + 4)) {
-                cpy(a, o + 16, 8);      /* Praefix + eigene Kennung       */
-                cpy(a + 8, n->ll + 8, 8);
-                if (IS_ULA(a)) {
-                    if (!n->uast || !eq(a, n->ua, 16)) {
-                        cpy(n->ua, a, 16);
-                        n->uast = 1;
-                        n->uadad = now + 100;
-                        ns_send(i, n->ua, 1);
-                    }
-                    n->uaexp = G32x(o + 4) == 0xFFFFFFFFUL ? 0xFFFFFFFFUL : secs + G32x(o + 4);
-                    continue;
-                }
-                if (!n->gast || !eq(a, n->ga, 16)) {
-                    cpy(n->ga, a, 16);
-                    n->gplen = 64;
-                    n->gast = 1;
-                    n->gadad = now + 100;
-                    ns_send(i, n->ga, 1);
-                }
-                n->gaexp = G32x(o + 4) == 0xFFFFFFFFUL ? 0xFFFFFFFFUL : secs + G32x(o + 4);
-            }
+        nd_prefix(i, m, ml, 0);
+        nd_prefix(i, m, ml, 1);
+        for (o = m + 16; o + 2 <= m + ml && o[1] && o + o[1] * 8 <= m + ml; o += o[1] * 8)
             if (o[0] == 25 && o[1] >= 3 && G32x(o + 4))
                 cpy(n->dns6, o + 8, 16);        /* RDNSS: erster Server   */
-        }
         if ((m[5] & 0xC0) && is_zero16(n->dns6) && !n->dh6) {
             n->dh6 = 1;                 /* O/M-Bit ohne RDNSS: DHCPv6      */
             n->dh6n = 0;
@@ -611,13 +634,9 @@ static unsigned ping6(struct net_call __far *c, struct fapi_ping __far *u)
         return FAPI_ERROR;
     if ((i = route6(dst, src)) < 0)
         return FAPI_ERR_NONET;
-    for (k = 0; k < NPING && pg[k].used; k++)
-        ;
-    if (k == NPING)
+    if ((k = pg_new(u->timeout)) == NPING)
         return FAPI_ERR_FULL;
     q = &pg[k];
-    q->used = 1;
-    q->done = 0;
     q->id = 0x4154 ^ c->task;
     q->seq = u->seq;
     txb[54] = 128;

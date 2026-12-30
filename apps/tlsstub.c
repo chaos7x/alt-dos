@@ -6,6 +6,7 @@
 #include "tls.h"
 
 unsigned char tls_alert;
+unsigned tls_lost;
 char tls_why[80];
 
 int tls_open(unsigned sock, const char *host, unsigned tmo_s, unsigned flags)

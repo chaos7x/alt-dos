@@ -27,6 +27,8 @@ static struct fapi_socket so;
 static struct fapi_sockio io;
 static unsigned char ad[16];
 
+static unsigned wms;                    /* -w in ms, 0 = unbegrenzt      */
+
 static unsigned num(char *a)
 {
     unsigned v = 0;
@@ -68,8 +70,17 @@ static unsigned drain(unsigned h, unsigned ms)
         r = sio(NET_RECV, h, buf, sizeof(buf), ms);
         if (r == 0 || r >= 0xFFF0)
             return r;
-        DosWrite(STDOUT, buf, r);
+        if (DosWrite(STDOUT, buf, r) != r)
+            err("Schreiben fehlgeschlagen.", 2);
     }
+}
+
+static void answer(unsigned h)          /* bis zum Ende der Gegenseite    */
+{
+    unsigned r = drain(h, wms);
+    if (r)
+        err(r == FAPI_ERR_TIMEOUT ? "Keine Antwort (Zeit\x81" "berschreitung)." :
+            "Verbindung abgebrochen.", 1);
 }
 
 /* -k: Listener lh und bis zu NSEL_MAX-1 Verbindungen ueber NET_SELECT */
@@ -166,17 +177,20 @@ static void tcp_session(unsigned h, int interactive)
         r = slen(text);
         text[r++] = '\r';
         text[r++] = '\n';
-        sio(NET_SEND, h, text, r, 0);
+        if (sio(NET_SEND, h, text, r, 0) != r)
+            err("Verbindung abgebrochen.", 1);
         sio(NET_SHUTDOWN, h, 0, 1, 0);
-        drain(h, 0);
+        answer(h);
         return;
     }
     if (!interactive) {                 /* Datei senden, dann lesen        */
         while ((r = DosRead(STDIN, buf, sizeof(buf))) != 0 && r < 0xFFF0)
             if (sio(NET_SEND, h, buf, r, 0) != r)
                 err("Verbindung abgebrochen.", 1);
+        if (r)
+            err("Die Datei ist nicht lesbar.", 2);
         sio(NET_SHUTDOWN, h, 0, 1, 0);
-        drain(h, 0);
+        answer(h);
         return;
     }
     for (;;) {                          /* Tastatur und Netz abwechselnd   */
@@ -221,7 +235,7 @@ void main(void)
         if (*a == '-' && a[1] == 'u') udp = 1;
         else if (*a == '-' && a[1] == 'l') lst = 1;
         else if (*a == '-' && a[1] == 'k') keep = 1;
-        else if (*a == '-' && a[1] == 'w') { a = next_word(a); wait = num(a); }
+        else if (*a == '-' && a[1] == 'w') { a = next_word(a); wait = num(a); if (wait > 60) wait = 60; }
         else if (*a == '-' && a[1] == '4') net_fam = AF_INET;
         else if (*a == '-' && a[1] == '6') net_fam = AF_INET6;
         else if (*a == '-' || *a == '/')
@@ -238,6 +252,7 @@ void main(void)
     }
     if (!port)
         err("Port fehlt.", 2);
+    wms = wait * 1000;
     so.family = AF_INET6;               /* beide Familien (::ffff:a.b.c.d) */
     so.type = udp ? SOCK_DGRAM : SOCK_STREAM;
     h = DosNet(NET_SOCKET, &so, sizeof(so));

@@ -39,7 +39,7 @@
 #include "regcli.h"
 
 static char args[FAPI_ARGLEN], ts[64], file[FAPI_PATHLEN], ev[FAPI_PATHLEN];
-static char fbuf[4096];
+static char fbuf[16384];
 static struct fapi_fwctl fc;
 static int quiet;
 static unsigned lineno;
@@ -660,18 +660,20 @@ static void porttext(struct fapi_fwrule *r, char *p)
     }
 }
 
-static unsigned wh;
+static unsigned wh, wbad;
 
 static void wr(const char *t)
 {
-    DosWrite(wh, t, slen(t));
+    if (slen(t) && DosWrite(wh, t, slen(t)) != slen(t))
+        wbad = 1;
 }
 
 /* SAVE [Datei]: Kommentare der alten Datei, dann Zustand und Regeln */
 static int save(char *a)
 {
     unsigned i, k, n, h;
-    char line[128], pt[12];
+    static char line[256];
+    char pt[12];
     struct fapi_fwrule *r = &fc.r;
 
     fname(a);
@@ -682,8 +684,11 @@ static int save(char *a)
     if (!FAPI_FAILED(h)) {
         n = DosRead(h, fbuf, sizeof(fbuf) - 1);
         DosClose(h);
-        if (FAPI_FAILED(n))
-            n = 0;
+        if (FAPI_FAILED(n) || n == sizeof(fbuf) - 1) {
+            puts(file);                 /* nicht kuerzen, was da steht     */
+            puts(FAPI_FAILED(n) ? " ist nicht lesbar.\r\n" : " ist zu gro\xE1 (h\x94" "chstens 16 KB).\r\n");
+            return 1;
+        }
     }
     fbuf[n] = 0;
     wh = DosCreate(file);
@@ -738,7 +743,10 @@ static int save(char *a)
         }
         wr("\r\n");
     }
-    DosClose(wh);
+    if (FAPI_FAILED(DosClose(wh)) || wbad) {
+        puts("Schreiben fehlgeschlagen (Datentr\x84ger voll?).\r\n");
+        return 1;
+    }
     msg("Firewall-Einstellung gesichert in ");
     msg(file);
     msg(".\r\n");

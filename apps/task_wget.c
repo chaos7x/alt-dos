@@ -19,6 +19,7 @@
 #include "util.h"
 #define NET_RESOLVE_FN
 #include "net.h"
+#include "urlrel.h"
 
 #define URLLEN 512                      /* Weiterleitungen (SourceForge ~170) */
 static char args[FAPI_ARGLEN], url[FAPI_ARGLEN], host[128], path[URLLEN];
@@ -118,7 +119,8 @@ static int parse_url(const char *u)
         if (*p == ']')
             p++;
     } else
-        while (*p && *p != ':' && *p != '/' && *p != '?' && k < sizeof(host) - 1)
+        while (*p && *p != ':' && *p != '/' && *p != '?' && *p != '#' &&
+               k < sizeof(host) - 1)
             host[k++] = *p++;
     host[k] = 0;
     if (!k)
@@ -134,7 +136,7 @@ static int parse_url(const char *u)
     n = 0;
     if (*p != '/')
         path[n++] = '/';
-    while (*p && n < sizeof(path) - 1)
+    while (*p && *p != '#' && n < sizeof(path) - 1)
         path[n++] = *p++;
     path[n] = 0;
     return 0;
@@ -238,26 +240,31 @@ static unsigned long dval(const char *p)
 }
 
 /* Empfang ueber einen Puffer (hdr-Rest + Netz) */
-static unsigned bpos, blen, sock;
+static unsigned bpos, blen, sock, lost;  /* lost: Netzfehler, kein Ende  */
 static int rd(void)                    /* -> Byte oder -1               */
 {
     if (bpos >= blen) {
         unsigned r = sio(NET_RECV, sock, buf, sizeof(buf));
-        if (r == 0 || r >= 0xFFF0)
+        if (r == 0 || r >= 0xFFF0) {
+            lost = r;
             return -1;
+        }
         blen = r;
         bpos = 0;
     }
     return (unsigned char)buf[bpos++];
 }
 
-static unsigned long got, total, t0, tl;
+static unsigned long got, total, base, el;      /* base: war schon da (-c) */
+static unsigned t0, tl;                 /* el: 10-ms-Schritte seit Beginn */
 static int fh;
 
 static void progress(int last)
 {
     char line[80], *p;
-    unsigned long t = (unsigned)DosQTicks();
+    unsigned t = (unsigned)DosQTicks();
+    el += (unsigned)(t - t0);           /* der Takt laeuft nach 11 min um */
+    t0 = t;
     if (quiet || tostd && !last)
         return;
     if (!last && (unsigned)(t - tl) < 25)
@@ -275,15 +282,12 @@ static void progress(int last)
         *p++ = '%';
         *p++ = ')';
     }
-    {
-        unsigned long dt = (unsigned)(t - t0);    /* 10-ms-Schritte     */
-        if (dt) {
-            scopy(p, ", ", 3);
-            p += 2;
-            p = ldec(mul100(udiv(got, dt)) >> 10, p);  /* KB/s          */
-            scopy(p, " KB/s   ", 9);
-            p += 8;
-        }
+    if (el) {
+        scopy(p, ", ", 3);
+        p += 2;
+        p = ldec(mul100(udiv(got - base, el)) >> 10, p);    /* KB/s      */
+        scopy(p, " KB/s   ", 9);
+        p += 8;
     }
     if (last) {
         *p++ = '\r';
@@ -343,7 +347,7 @@ static int body(int chunked, unsigned long len)
             return 0;
         if (bpos >= blen) {
             if (rd() < 0)
-                return len != 0xFFFFFFFFUL;
+                return len != 0xFFFFFFFFUL || lost;
             bpos--;
         }
         k = blen - bpos;
@@ -431,6 +435,8 @@ void main(void)
                 tmo = tmo * 10 + (*a++ - '0');
             if (!tmo)
                 tmo = 30;
+            if (tmo > 60)               /* 16 Bit Millisekunden           */
+                tmo = 60;
         } else if (*a == '-' && a[1] == 'c' && a[2] <= ' ') cont = 1;
         else if (*a == '-' && a[1] == 'q' && a[2] <= ' ') quiet = 1;
         else if (*a == '-' && a[1] == 'S' && a[2] <= ' ') show = 1;
@@ -482,7 +488,7 @@ again:
     }
     say("verbunden.\r\n");
     sock = h;
-    bpos = blen = 0;
+    bpos = blen = lost = 0;
 
     p = req;
     add(&p, "GET ");
@@ -512,7 +518,9 @@ again:
     if (sio(NET_SEND, h, req, (unsigned)(p - req)) != (unsigned)(p - req))
         die("Senden fehlgeschlagen.", 4);
     say("HTTP-Anfrage gesendet, warte auf Antwort ... ");
-    code = read_head();
+    do
+        code = read_head();
+    while (code >= 100 && code < 200);  /* vorlaeufig (100, 103)          */
     if (!code) {
         say("\r\n");
         die("Keine g\x81ltige HTTP-Antwort.", 4);
@@ -545,12 +553,17 @@ again:
         for (k = 0; p[k] && p[k] != '\n' && p[k] != '\r' && k < sizeof(loc) - 1; k++)
             loc[k] = p[k];
         loc[k] = 0;
+        if (p[k] && p[k] != '\n')
+            die("Ziel der Weiterleitung ist zu lang.", 8);
         say("Weitergeleitet nach ");
         say(loc);
         say("\r\n");
-        if (loc[0] == '/') {            /* gleicher Rechner                */
-            scopy(path, loc, sizeof(path));
-        } else if (parse_url(loc))
+        k = url_rel(path, sizeof(path), loc);
+        if (k == 2) {                   /* //rechner/pfad                 */
+            scopy(req, "http:", sizeof(req));
+            scat(req, loc, sizeof(req));
+        }
+        if (k && parse_url(k == 2 ? req : loc))
             die("Ziel der Weiterleitung nicht verstanden.", 8);
         if (!given && !cont) {
             name_from_url();
@@ -582,7 +595,7 @@ again:
         if (FAPI_FAILED(fh))
             die("Datei l\x84\xE1t sich nicht \x94" "ffnen.", 3);
         DosSeek(fh, &pos);
-        got = have;
+        got = base = have;
         if (total != 0xFFFFFFFFUL)
             total += have;
         say("Setze fort ab Byte ");
@@ -606,11 +619,12 @@ again:
         say("\r\n");
     }
     t0 = tl = (unsigned)DosQTicks();
+    el = 0;
     r = body(chunked, len);
     DosClose(h);
     progress(1);
-    if (!tostd)
-        DosClose(fh);
+    if (!tostd && FAPI_FAILED(DosClose(fh)))
+        die("Schreiben fehlgeschlagen (Datentr\x84ger voll?).", 3);
     if (r)
         die("Verbindung vorzeitig beendet (mit -c fortsetzen).", 4);
     DosExit(0);
