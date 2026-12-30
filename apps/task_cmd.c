@@ -186,8 +186,11 @@ static unsigned on;
 
 static void oc(char c)
 {
-    if (on < sizeof(ob))
-        ob[on++] = c;
+    if (on == sizeof(ob)) {             /* zwei lange Zeilen: set_line   */
+        DosWrite(STDOUT, ob, on);
+        on = 0;
+    }
+    ob[on++] = c;
 }
 
 static void oflush(void)
@@ -488,7 +491,7 @@ static int complete(unsigned *n, unsigned *pos, int again)
             w[wl++] = line[i];
     w[wl] = 0;
     collect(w, wl, first, &pl);
-    if (!ncand) {
+    if (!ncand || wl - pl > LINE - 4) {
         oc('\a');
         return 0;
     }
@@ -860,6 +863,7 @@ static int match(const char *name, const char *pat);
 static unsigned slen(const char *s);
 
 static void hex4(unsigned v);
+static void no_dots(char *out);
 
 static void scopy(char *d, const char *src, unsigned max)
 {
@@ -1222,13 +1226,14 @@ static void dir_abs(const char *dir, char *out)    /* "C:\\X\\Y"       */
         return;
     }
     if (dir[0] && dir[1] == ':' && (unsigned)(up(dir[0]) - 'A') != DosQCurDisk()) {
-        out[0] = up(dir[0]);
-        out[1] = ':';
-        out[2] = '\\';
-        scopy(out + 3, dir + 2, FAPI_PATHLEN - 3);
-        return;
-    }
-    DosQCurDir(out);
+        if (DosQCurDirD(up(dir[0]) - 'A', out)) {   /* dessen Verzeichnis */
+            out[0] = up(dir[0]);
+            out[1] = ':';
+            out[2] = '\\';
+            out[3] = 0;
+        }
+    } else
+        DosQCurDir(out);
     if (dir[0] && dir[1] == ':')
         dir += 2;
     if (dir[0] == '\\')
@@ -1524,14 +1529,25 @@ static void put_name(void)
 #define put_name() puts(e.name)
 #endif
 
+/* Zeilenende; DIR /P haelt nach jeder Bildschirmseite an */
+static void dl_nl(void)
+{
+    puts("\n");
+    if (page && ++lines >= VioGetRows() - 1) {
+        puts("Weiter mit beliebiger Taste . . .");
+        KbdCharIn();
+        puts("\n");
+        lines = 0;
+    }
+}
+
 static void dir_one(const char *d)
 {
     unsigned n, pass, jd;
     int sorted = 0, shown = 0;
     dl_files = dl_dirs = 0;
     dl_total.g = dl_total.r = 0;
-    if (join_mask)
-        dir_abs(d, adir);
+    dir_abs(d, adir);
     if (ds_ord[0]) {                    /* DIR /O: sammeln, sortieren     */
         if (!ds_sel) {
             ds_sel = DosAllocSeg(0);
@@ -1603,7 +1619,7 @@ static void dir_one(const char *d)
                     putc('\\');
             }
             put_name();
-            puts("\n");
+            dl_nl();
             continue;
         }
         if (dl_sub && !shown) {                 /* /S: Kopf beim ersten  */
@@ -1616,7 +1632,7 @@ static void dir_one(const char *d)
         if (wide) {                             /* DIR /W: Spalten zu 16 */
             unsigned l = slen(e.name) + ((e.attr & 0x10) ? 2 : 0);
             if (wcol && wcol + l > 79) {
-                puts("\n");
+                dl_nl();
                 wcol = 0;
             }
             if (e.attr & 0x10)
@@ -1628,7 +1644,7 @@ static void dir_one(const char *d)
             for (; wcol % 16; wcol++)
                 putc(' ');
             if (wcol >= 80) {
-                puts("\n");
+                dl_nl();
                 wcol = 0;
             }
             continue;
@@ -1667,13 +1683,7 @@ static void dir_one(const char *d)
             puts(cbuf);
             putc(']');
         }
-        puts("\n");
-        if (page && ++lines >= VioGetRows() - 1) {  /* eine Bildschirmseite */
-            puts("Weiter mit beliebiger Taste . . .");
-            KbdCharIn();
-            puts("\n");
-            lines = 0;
-        }
+        dl_nl();
     }
     if (wcol) {
         puts("\n");
@@ -1695,6 +1705,23 @@ static void dir_one(const char *d)
     }
 }
 
+/* "/S/P" -> "/S /P" (nur in Woertern, die mit einem Schalter anfangen);
+   die Kopie steht in cbuf */
+static char *sw_split(const char *a)
+{
+    unsigned i, k;
+    char f = ' ';                       /* erstes Zeichen des Worts      */
+    for (i = k = 0; a[i]; i++) {
+        if (a[i] == '/' && f == '/' && a[i - 1] != ' ')
+            cbuf[k++] = ' ';
+        if (!i || a[i - 1] == ' ')
+            f = a[i];
+        cbuf[k++] = a[i];
+    }
+    cbuf[k] = 0;
+    return cbuf;
+}
+
 static void cmd_dir(char *arg)
 {
     static char dir[FAPI_PATHLEN], cur[FAPI_CURDIRLEN + 2];
@@ -1710,7 +1737,7 @@ static void cmd_dir(char *arg)
     if (FAPI_FAILED(DosGetEnv("DIRCMD", dcmd, sizeof(dcmd))))
         dcmd[0] = 0;                    /* wie MS-DOS: erst DIRCMD        */
     for (pass2 = 0; pass2 < 2; pass2++)
-    for (src = pass2 ? arg : dcmd; *src; src = next_word(src)) {
+    for (src = sw_split(pass2 ? arg : dcmd); *src; src = next_word(src)) {
         char *arg = src;
         if (arg[0] == '/' && up(arg[1]) == 'O') {   /* /O, /O:-D, /ON ... */
             char *q = arg + 2;
@@ -1829,7 +1856,7 @@ static void cmd_dir(char *arg)
     n = slen(dir);                          /* Stamm ("D:", "D:\\", "\\")
                                                gibt es immer, auch leer */
     if (dir[0] && !(n <= 3 && (dir[n - 1] == ':' || dir[n - 1] == '\\')) &&
-        FAPI_FAILED(DosFindEntry(&e, 0, dir))) {
+        !is_dir(dir)) {
         eputs("Verzeichnis nicht gefunden.\n");
         return;
     }
@@ -1852,23 +1879,9 @@ static void cmd_dir(char *arg)
     }
     if (!bare && !subs) {
     puts("\n Verzeichnis von ");
-    if (dir[0] && dir[1] == ':') {
-        dir[0] = up(dir[0]);
-        puts(dir);
-        if (!dir[2])
-            putc('\\');                    /* "D:" -> "D:\\"           */
-    } else {
-        DosQCurDir(cur);
-        if (dir[0] == '\\') {                  /* absolut: nur Laufwerk */
-            cur[2] = 0;
-        } else if (dir[0] && cur[3]) {
-            n = slen(cur);
-            cur[n] = '\\';
-            cur[n + 1] = 0;
-        }
-        puts(cur);
-        puts(dir);
-    }
+    dir_abs(dir, cur);
+    no_dots(cur);
+    puts(cur);
     puts("\n\n");
     }
     {
@@ -2071,12 +2084,16 @@ static void cmd_type(char *arg)
                                      : "Datei nicht gefunden.\n");
         return;
     }
-    while ((n = DosRead(h, buf, sizeof(buf))) != 0 && !FAPI_FAILED(n)) {
+    while ((n = DosRead(h, buf, sizeof(buf))) != 0) {
+        if (FAPI_FAILED(n)) {
+            eputs("Lesefehler.\n");
+            break;
+        }
         DosWrite(STDOUT, buf, n);
         last = buf[n - 1];
     }
     DosClose(h);
-    if (last != '\n')
+    if (last != '\n' && DosQHandType(STDOUT) == HT_CONSOLE)
         puts("\n");
 }
 
@@ -2131,7 +2148,12 @@ static int match_part(const char *n, unsigned nl, const char *p, unsigned pl)
     for (i = 0, k = 0; k < pl; k++) {
         if (p[k] == '*')
             return 1;
-        if (i >= nl || (p[k] != '?' && up(p[k]) != up(n[i])))
+        if (i >= nl) {                  /* ? darf wie bei MS-DOS hinter   */
+            if (p[k] != '?')            /* dem Namen stehen: T?.* = T.TXT */
+                return 0;
+            continue;
+        }
+        if (p[k] != '?' && up(p[k]) != up(n[i]))
             return 0;
         i++;
     }
@@ -2242,12 +2264,94 @@ static int file_stamp(const char *path, unsigned short *date, unsigned short *ti
         dir[n] = path[n];
     dir[dl] = 0;
     for (n = 0; !FAPI_FAILED(DosFindEntry(&e, n, dl ? dir : 0)); n++)
-        if (same(nm, e.name)) {          /* e.name gross */
+        if (same_path(nm, e.name)) {
             *date = e.date;
             *time = e.time;
             return 0;
         }
     return -1;
+}
+
+/* Antwort auf eine Frage: Taste, bei "ECHO J| DEL *.*" oder "< DATEI" aus
+   der Eingabe (am Ende der Eingabe Esc) */
+static char key_in(void)
+{
+    char c;
+    if (DosQHandType(STDIN) == HT_CONSOLE)
+        return up((char)KbdCharIn());
+    do
+        if (DosRead(STDIN, &c, 1) != 1)
+            return 27;
+    while (c == '\r' || c == '\n' || c == ' ');
+    return up(c);
+}
+
+/* Liste von Dateinamen: wer beim Durchgehen eines Verzeichnisses Dateien
+   loescht, umbenennt oder anlegt, verschiebt die Nummern fuer DosFindEntry
+   (FOR %F IN (*.TMP) DO DEL %F liess jede zweite stehen). Segmente zu
+   4 KB, vorn der Selektor des naechsten, hinten ein leerer Name */
+#define NLSZ 4096
+struct nlist {
+    unsigned sel, pos;
+};
+
+static int nl_next(struct nlist *l, char *out)
+{
+    char __far *s;
+    unsigned n;
+    while (l->sel) {
+        s = MK_FP(l->sel, 0);
+        for (n = 0; (out[n] = s[l->pos + n]) != 0; n++)
+            ;
+        if (n) {
+            l->pos += n + 1;
+            return 1;
+        }
+        n = *(unsigned __far *)s;
+        DosFreeSeg(l->sel);
+        l->sel = n;
+        l->pos = sizeof(unsigned);
+    }
+    return 0;
+}
+
+/* Eintraege in dir, die zu pat passen, ohne Attribute no, mit allen aus
+   need, nie . und ..; 0 = kein Speicher (gemeldet, Liste leer) */
+static int nl_make(struct nlist *l, const char *dir, const char *pat,
+                   unsigned no, unsigned need)
+{
+    static struct fapi_dirent e;
+    char __far *s = 0;
+    unsigned n, k, o = NLSZ, sel, len;
+
+    l->sel = 0;
+    l->pos = sizeof(unsigned);
+    for (n = 0; !FAPI_FAILED(DosFindEntry(&e, n, *dir ? dir : 0)); n++) {
+        if ((e.attr & no) || (e.attr & need) != need || !match(e.name, pat) ||
+            (e.name[0] == '.' && (!e.name[1] || (e.name[1] == '.' && !e.name[2]))))
+            continue;
+        len = slen(e.name) + 1;
+        if (o + len >= NLSZ) {
+            sel = DosAllocSeg(NLSZ);
+            if (FAPI_FAILED(sel) || !sel) {
+                eputs("Nicht gen\x81gend Arbeitsspeicher.\n");
+                while (nl_next(l, e.name))
+                    ;
+                return 0;
+            }
+            if (s)
+                *(unsigned __far *)s = sel;
+            else
+                l->sel = sel;
+            s = MK_FP(sel, 0);
+            *(unsigned __far *)s = 0;
+            o = sizeof(unsigned);
+        }
+        for (k = 0; k < len; k++)
+            s[o++] = e.name[k];
+        s[o] = 0;
+    }
+    return 1;
 }
 
 static int copy_data(unsigned hs, unsigned hd);
@@ -2292,7 +2396,7 @@ static int copy_one(const char *src, const char *dst)
         puts(dst);
         puts(" (Ja/Nein/Alle)? ");
         do
-            c = up((char)KbdCharIn());
+            c = key_in();
         while (c != 'J' && c != 'Y' && c != 'N' && c != 'A' && c != 27);
         putc(c == 27 ? 'N' : c);
         puts("\n");
@@ -2316,6 +2420,7 @@ static int copy_one(const char *src, const char *dst)
         int eof = 0;
         if (FAPI_FAILED(n)) {
             eputs("Lesefehler.\n");
+            n = FAPI_ERROR;
             break;
         }
         if (cp_asrc)                            /* /A: Text bis ^Z       */
@@ -2595,7 +2700,7 @@ static int capture(const char *cmd, char *name, char *l)
         name[k++] = '\\';
     scopy(name + k, "CMDCAP0.TMP", FAPI_PATHLEN - k);
     name[k + 6] = (char)('0' + cap_n++ % 10);
-    for (i = 0; cmd[i] && i < CMDLEN - FAPI_PATHLEN - 8; i++)
+    for (i = 0; cmd[i] && i + slen(name) < CMDLEN - 4; i++)
         l[i] = cmd[i];
     l[i++] = ' ';
     l[i++] = '>';
@@ -2694,14 +2799,17 @@ static int is_num(const char *s)
     return *s == 0;
 }
 
+static void ren_pat(const char *name, const char *pat, char *o);
 static void cmd_copy(char *arg)
 {
-    static struct fapi_dirent e;
+    static char name[FAPI_PATHLEN], nname[FAPI_PATHLEN], npat[FAPI_PATHLEN];
     static char src[FAPI_PATHLEN], dst[FAPI_PATHLEN], from[FAPI_PATHLEN],
                 to[FAPI_PATHLEN], sdir[FAPI_PATHLEN];
     char *pat;
     unsigned n, count = 0, dl, werr;
     int r;
+    struct nlist l;
+    char *dp;                                   /* Zielmuster (*.BAK)       */
 
     {                                           /* "A + B" -> "A+B"     */
         char *r = arg, *w = arg;
@@ -2723,7 +2831,7 @@ static void cmd_copy(char *arg)
         if (FAPI_FAILED(DosGetEnv("COPYCMD", cc, sizeof(cc))))
             cc[0] = 0;
         for (pass = 0; pass < 2; pass++)
-        for (w = pass ? arg : cc; *w; w = next_word(w)) {
+        for (w = sw_split(pass ? arg : cc); *w; w = next_word(w)) {
             if (*w == '/') {
                 if (same(w, "/Y"))
                     cp_ask = 0;
@@ -2789,26 +2897,39 @@ static void cmd_copy(char *arg)
         sdir[n] = src[n];
     sdir[dl] = 0;
 
+    dp = 0;                                     /* COPY *.TXT *.BAK, wie REN */
+    if (has_wild(dst)) {
+        dp = base_name(dst);
+        scopy(npat, dp, sizeof(npat));
+        *dp = 0;
+        dp = npat;
+    }
     if (has_wild(pat)) {
         if (!is_dir(dst)) {
             puts("Bei mehreren Dateien muss das Ziel ein Verzeichnis sein.\n");
             return;
         }
-        for (n = 0; !FAPI_FAILED(DosFindEntry(&e, n, dl ? sdir : 0)); n++) {
-            if ((e.attr & 0x16) || !match(e.name, pat))
-                continue;                       /* Ordner, versteckt    */
-            join(from, sdir, dl, e.name);
-            join(to, dst, slen(dst), e.name);
-            puts(e.name);
+        nl_make(&l, sdir, pat, 0x16, 0);        /* ohne Ordner, versteckte   */
+        while (nl_next(&l, name)) {
+            join(from, sdir, dl, name);
+            puts(name);
             puts("\n");
+            if (dp)
+                ren_pat(name, dp, nname);
+            join(to, dst, slen(dst), dp ? nname : name);
             r = copy_one(from, to);
             if (r < 0)
                 break;
             if (r == 0)
                 count++;
         }
+        while (nl_next(&l, name))               /* nach einem Fehler: Rest   */
+            ;
     } else {
-        if (is_dir(dst))
+        if (dp) {
+            ren_pat(pat, dp, name);
+            join(to, dst, slen(dst), name);
+        } else if (is_dir(dst))
             join(to, dst, slen(dst), pat);
         else
             join(to, "", 0, dst);
@@ -2830,8 +2951,8 @@ static int confirm(const char *q)
 {
     char c;
     puts(q);
-    c = up((char)KbdCharIn());
-    putc(c);
+    c = key_in();
+    putc(c == 27 ? 'N' : c);
     puts("\n");
     return c == 'J' || c == 'Y';
 }
@@ -2888,7 +3009,7 @@ static void cmd_del(char *arg)
 
     p[0] = 0;
     del_p = 0;
-    for (w = arg; *w; w = next_word(w)) {
+    for (w = sw_split(arg); *w; w = next_word(w)) {
         if (same(w, "/P"))
             del_p = 1;
         else if (same(w, "/Q"))
@@ -2968,12 +3089,14 @@ static void ren_part(const char *n, unsigned nl, const char *p, unsigned pl,
 {
     unsigned i;
     for (i = 0; i < pl && p[i] != '*'; i++)
-        if (p[i] != '?')
+        if (*k >= FAPI_PATHLEN - 2)
+            return;
+        else if (p[i] != '?')
             o[(*k)++] = p[i];
         else if (i < nl)
             o[(*k)++] = n[i];
     if (i < pl)
-        for (; i < nl; i++)
+        for (; i < nl && *k < FAPI_PATHLEN - 2; i++)
             o[(*k)++] = n[i];
 }
 
@@ -2998,9 +3121,9 @@ static void ren_pat(const char *name, const char *pat, char *o)
 static void cmd_ren(char *arg)
 {
     static char from[FAPI_PATHLEN], name[FAPI_PATHLEN], to[FAPI_PATHLEN];
-    static char nn[FAPI_PATHLEN], dst[FAPI_PATHLEN], pt[FAPI_PATHLEN], list[4096];
-    static struct fapi_dirent e;
-    unsigned r, n, dl, used = 0, k;
+    static char nn[FAPI_PATHLEN], dst[FAPI_PATHLEN], pt[FAPI_PATHLEN], old[FAPI_PATHLEN];
+    struct nlist l;
+    unsigned r, dl, used = 0, k;
     char *pat;
     word(arg, from, sizeof(from));
     word(next_word(arg), name, sizeof(name));
@@ -3015,7 +3138,8 @@ static void cmd_ren(char *arg)
     pat = base_name(from);
     dl = (unsigned)(pat - from);
     if (!has_wild(pat)) {
-        join(to, from, dl, name);
+        ren_pat(pat, name, nn);                 /* auch REN A.TXT *.BAK      */
+        join(to, from, dl, nn);
         r = DosMove(from, to);
         if (r)
             file_error(r);
@@ -3026,21 +3150,16 @@ static void cmd_ren(char *arg)
     pt[k] = 0;
     pat = pt;
     from[dl] = 0;
-    for (n = 0; !FAPI_FAILED(DosFindEntry(&e, n, dl ? from : 0)); n++)
-        if (!(e.attr & 0x0E) && match(e.name, pat) &&
-            !(e.name[0] == '.' && (!e.name[1] || (e.name[1] == '.' && !e.name[2]))) &&
-            used + slen(e.name) + 1 < sizeof(list)) {
-            for (k = 0; e.name[k]; k++)
-                list[used++] = e.name[k];
-            list[used++] = 0;
-        }
-    for (k = 0; k < used; k += slen(list + k) + 1) {
-        ren_pat(list + k, name, nn);
-        join(to, from, dl, list + k);
+    if (!nl_make(&l, from, pat, 0x0E, 0))
+        return;
+    while (nl_next(&l, old)) {
+        used = 1;
+        ren_pat(old, name, nn);
+        join(to, from, dl, old);
         join(dst, from, dl, nn);
         r = DosMove(to, dst);
         if (r) {
-            puts(list + k);
+            puts(old);
             puts(": ");
             file_error(r);
         }
@@ -3695,12 +3814,13 @@ static int find_program(const char *w, unsigned wl, char *out)
         if (dl && out[dl - 1] != '\\' && out[dl - 1] != ':')
             out[k++] = '\\';
         for (i = 0; i < wl && k < FAPI_PATHLEN - 5; i++)
-            out[k++] = w[i];
+            if (w[i] != '"')            /* "C:\X Y\PROG.EXE"            */
+                out[k++] = w[i];
         out[k] = 0;
         if (has_ext) {
             if (exists(out)) {
                 for (e = 0; e < 5; e++) {
-                    for (i = 0; i < 4 && up(out[k - 4 + i]) == ext[e][i]; i++)
+                    for (i = 0; k > 4 && i < 4 && up(out[k - 4 + i]) == ext[e][i]; i++)
                         ;
                     if (i == 4)
                         return type[e];
@@ -3734,13 +3854,24 @@ static int find_program(const char *w, unsigned wl, char *out)
 static struct batch {
     unsigned sel, len, pos;
     char     argbuf[FAPI_ARGLEN + FAPI_PATHLEN];
-    char    *argv[10];
-    int      argc, shift;
+    int      argc, shift;               /* %0..: hintereinander in argbuf */
     unsigned ls;                        /* Anfang der letzten Zeile      */
     unsigned char blk, shared;          /* offene Bloecke; CALL :Marke   */
     char     line[CMDLEN];              /* laufende Zeile                */
 } bat[BMAX];                            /* sel: Text, dahinter (BTAIL) voller
                                            Pfad und je Ebene die Argumente */
+
+/* Argument k (0 = Name), auch hinter dem neunten fuer SHIFT */
+static const char *b_arg(struct batch *b, unsigned k)
+{
+    const char *p = b->argbuf;
+    if (k >= (unsigned)b->argc)
+        return "";
+    while (k--)
+        p += slen(p) + 1;
+    return p;
+}
+
 static int batch_stop, batch_abort;
 static unsigned char jump;              /* GOTO, EXIT /B: Rest der Zeile und
                                            offene Bloecke verlassen      */
@@ -3900,9 +4031,8 @@ static void expand(struct batch *b, const char *in)
             in++;
         } else if (b && *in >= '0' && *in <= '9') {
             k = (unsigned)(*in++ - '0') + (unsigned)b->shift;
-            if ((int)k < b->argc)
-                for (s = b->argv[k]; *s && o < CMDLEN - 1; )
-                    ebuf[o++] = *s++;
+            for (s = b_arg(b, k); *s && o < CMDLEN - 1; )
+                ebuf[o++] = *s++;
         } else if (b && *in == '*') {   /* alle, SHIFT aendert nichts (NT) */
             in++;
             f = MK_FP(b->sel, b->len + FAPI_PATHLEN + (unsigned)(b - bat) * CMDLEN);
@@ -3918,7 +4048,7 @@ static void expand(struct batch *b, const char *in)
                     ;
                 s = val;
             } else
-                s = (int)k < b->argc ? b->argv[k] : "";
+                s = b_arg(b, k);
             for (s = tilde_val(s, m); *s && o < CMDLEN - 1; )
                 ebuf[o++] = *s++;
         } else {
@@ -4143,11 +4273,11 @@ static void set_args(struct batch *b, const char *name, const char *args)
     for (i = 0; name[i] && i < FAPI_PATHLEN - 1; i++)
         *p++ = name[i];
     *p++ = 0;
-    b->argv[b->argc++] = b->argbuf;
-    for (; *args && b->argc < 10 && p < b->argbuf + sizeof(b->argbuf) - 1;
+    b->argc = 1;
+    for (; *args && p < b->argbuf + sizeof(b->argbuf) - 1;
          args = skip((char *)args)) {
         int q = 0;                      /* "Lange Namen" bleiben ein Wort */
-        b->argv[b->argc++] = p;
+        b->argc++;
         while (*args && (q || *args != ' ') && p < b->argbuf + sizeof(b->argbuf) - 1) {
             if (*args == '"')
                 q = !q;
@@ -4303,6 +4433,7 @@ static int run_batch(const char *path, const char *args)
         static char xc[CMDLEN];
         unsigned k = 0;
         char *x = next_word(skip(b->line));
+        const char *nm;
         DosFreeSeg(sel);
         for (; *x && k < CMDLEN - 2; )
             xc[k++] = *x++;
@@ -4311,8 +4442,8 @@ static int run_batch(const char *path, const char *args)
             xc[k++] = path[i];
         for (i = 1; (int)i < b->argc && k < CMDLEN - 1; i++) {
             xc[k++] = ' ';
-            for (x = b->argv[i]; *x && k < CMDLEN - 1; )
-                xc[k++] = *x++;
+            for (nm = b_arg(b, i); *nm && k < CMDLEN - 1; )
+                xc[k++] = *nm++;
         }
         xc[k] = 0;
         return run_program(xc, 1, 1);
@@ -4626,7 +4757,7 @@ static struct forlv {
     char set[CMDLEN], body[CMDLEN], run[CMDLEN], ln[CMDLEN], tk[CMDLEN];
     char item[FAPI_PATHLEN], full[FAPI_PATHLEN], dir[FAPI_PATHLEN];
     char opts[80], delims[24];
-    struct fapi_dirent e;
+    char nm[FAPI_PATHLEN];
     const char *val[FTOK + 1];
     char v, eol;
     unsigned char d, nv, star, maxtok, backq;
@@ -4697,8 +4828,9 @@ static int for_val(struct forlv *L, const char *s)
 static int for_items(struct forlv *L, const char *dir)
 {
     char *p, *b;
-    unsigned i, n, k, dl;
+    unsigned i, k, dl;
     int rc = 1;
+    struct nlist l;
 
     if (dir)
         scopy(L->dir, dir, sizeof(L->dir));
@@ -4740,16 +4872,14 @@ static int for_items(struct forlv *L, const char *dir)
         if (dl > 1 && L->full[dl - 1] == '\\' && L->full[dl - 2] != ':')
             L->full[--dl] = 0;
         scopy(L->ln, L->full, sizeof(L->ln));   /* Suchverzeichnis        */
-        for (n = 0; rc && !FAPI_FAILED(DosFindEntry(&L->e, n, L->ln[0] ? L->ln : 0)); n++) {
-            if (L->d ? (!(L->e.attr & 0x10) || (L->e.attr & 0x06) ||
-                        L->e.name[0] == '.')
-                     : (L->e.attr & 0x16))
-                continue;               /* wie MS-DOS: nur sichtbare Dateien */
-            if (!match(L->e.name, b))
-                continue;
-            join(L->full, L->ln, slen(L->ln), L->e.name);
-            rc = for_val(L, L->full);
-        }
+        /* wie MS-DOS nur sichtbare Dateien, /D: sichtbare Ordner */
+        if (!nl_make(&l, L->ln, b, L->d ? 0x06 : 0x16, L->d ? 0x10 : 0))
+            return rc;
+        while (nl_next(&l, L->nm))
+            if (rc) {                   /* sonst nur noch freigeben      */
+                join(L->full, L->ln, slen(L->ln), L->nm);
+                rc = for_val(L, L->full);
+            }
     }
     return rc;
 }
@@ -5399,12 +5529,19 @@ static void run_late(void)
 }
 
 /* neue PCI-Karte seit dem letzten Start? NEWHW.EXE fragt, ob der Treiber in
-   die CONFIG.SYS soll; ohne PCI-Bus wird es gar nicht erst geladen */
+   die CONFIG.SYS soll, und laedt ihn; ohne PCI-Bus wird es gar nicht erst
+   geladen. ERRORLEVEL 4: neue Laufwerke, auch die pruefen (FSI_DIRTY) */
+static void autochk(void);
 static void newhw(void)
 {
     static struct fapi_pcidev pd;
     if (DosBusInfo(BUS_PCI, 0, &pd) == 0 && exists("\\DOS\\SYSTEM\\NEWHW.EXE"))
         run_program("\\DOS\\SYSTEM\\NEWHW.EXE", 1, 0);
+    else
+        return;
+    if (errorlevel == 4)
+        autochk();
+    errorlevel = 0;
 }
 
 static void autochk(void)
@@ -5709,8 +5846,9 @@ static int run_program(char *cmd, int sync, int call)
     unsigned wl, i, k, r;
     int type, kind;
 
-    for (wl = 0; cmd[wl] && cmd[wl] != ' '; wl++)
-        ;
+    for (wl = k = 0; cmd[wl] && (k || cmd[wl] != ' '); wl++)
+        if (cmd[wl] == '"')
+            k = !k;
     type = find_program(cmd, wl, path);
     if (type == 0 && (same(cmd, "COMMAND") || same(cmd, "COMMAND.COM")) &&
         !FAPI_FAILED(DosGetEnv("MDOS", path, sizeof(path)))) {
@@ -5750,8 +5888,15 @@ static int run_program(char *cmd, int sync, int call)
                 cl[k] = "CMD.EXE"[k];
         cl[k++] = ' '; cl[k++] = '/'; cl[k++] = 'C'; cl[k++] = ' ';
     }
-    for (i = 0; path[i] && k < sizeof(cl) - 2; i++)
+    for (i = 0; path[i] && path[i] != ' '; i++)
+        ;
+    wl = path[i];                       /* Leerzeichen: der Kernel nimmt */
+    if (wl)                             /* den Namen in "..."            */
+        cl[k++] = '"';
+    for (i = 0; path[i] && k < sizeof(cl) - 3; i++)
         cl[k++] = path[i];
+    if (wl)
+        cl[k++] = '"';
     if (slen(args) >= FAPI_ARGLEN) {        /* Argumente, ohne Programmpfad */
         puts("Befehlszeile zu lang.\n");
         return 1;
@@ -5977,6 +6122,26 @@ static int execute(char *l)
         if (*arg > 0 && *arg < 7)
             *arg = enc_c[*arg - 1];
     arg = next_word(cmd);
+    {                                   /* "CD..", "CD\DOS", "DIR/W": wie bei
+                                           MS-DOS endet ein interner Befehl
+                                           auch an . \ / (ECHO. siehe unten) */
+        static char cw[12];
+        unsigned n, i, wl;
+        for (wl = 0; cmd[wl] && cmd[wl] != ' '; wl++)
+            ;
+        for (n = 0; cmd[n] && cmd[n] != ' ' && cmd[n] != '.' && cmd[n] != '\\' &&
+             cmd[n] != '/' && n < sizeof(cw) - 1; n++)
+            cw[n] = cmd[n];
+        cw[n] = 0;
+        if (n && cmd[n] && cmd[n] != ' ' && !same(cw, "ECHO")) {
+            for (i = 0; builtin[i] && !same(cw, builtin[i]); i++)
+                ;
+            if (builtin[i] && !find_program(cmd, wl, cbuf)) {
+                arg = cmd + n;
+                cmd = cw;
+            }
+        }
+    }
 
     if (cmd[0] && cmd[1] == ':' && (cmd[2] == 0 || cmd[2] == ' ')) {
         unsigned r;
@@ -6083,7 +6248,7 @@ static int execute(char *l)
         ;
     else if (same(cmd, "PAUSE")) {
         puts("Eine beliebige Taste dr\x81\x63ken . . .");
-        KbdCharIn();
+        key_in();
         puts("\n");
     } else if (same(cmd, "GOTO")) {
         if (bdepth)
@@ -6563,8 +6728,8 @@ void main(void)
     ctry_init();
     join_test();
     DosGetArgs(args);
-    for (p = args; *p; p = next_word(p))
-        if (same(p, "/P"))
+    for (p = args; *p && !same(p, "/C"); p = next_word(p))
+        if (same(p, "/P"))              /* nicht das /P in /C DEL /P ...  */
             permanent = 1;
     /* Gruppenrichtlinie wie NT (docs/REGISTRY.md): 2 sperrt die Eingabe-
        aufforderung, 1 dazu Stapeldateien. Die Start-Shell (/P) bleibt,

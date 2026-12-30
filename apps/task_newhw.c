@@ -6,8 +6,10 @@
  * \DOS\SYSTEM\PCI.LST merkt sich die Karten vom letzten Mal, je Zeile
  * "vvvv:dddd ccsspp". Fehlt sie, wird sie nur angelegt. Zu einer Karte, die
  * nicht darin steht, sucht NEWHW in HW.LST einen Treiber, der nicht geladen
- * ist, und fragt. Ja: SETUP /HW /NEU traegt ihn ein, danach Neustart. Nein:
- * die Karte gilt als bekannt. Keine Antwort: beim naechsten Start wieder.
+ * ist, und fragt. Ja: SETUP /HW /NEU traegt ihn ein und laedt ihn gleich
+ * (30.12.2026, vorher immer Neustart); nur wenn das nicht geht, bietet
+ * NEWHW den Neustart an. Nein: die Karte gilt als bekannt. Keine Antwort:
+ * beim naechsten Start wieder. ERRORLEVEL 4: neue Laufwerke (CMD prueft sie).
  */
 #include "fapi.h"
 #include "util.h"
@@ -216,7 +218,6 @@ static int answer(void)                 /* 1 ja, 0 nein, -1 keine       */
         }
         DosSleep(100);
     }
-    puts("\r\nKeine Antwort - die Frage kommt beim n\x84" "chsten Start wieder.\r\n\r\n");
     return -1;
 }
 
@@ -264,12 +265,14 @@ void main(void)
             puts(add[ask[i] - 1]);
             puts("\r\n");
         }
-    puts("Treiber in die CONFIG.SYS eintragen und neu starten (J/N)? ");
+    puts("Treiber in die CONFIG.SYS eintragen und laden (J/N)? ");
     r = answer();
     if (r <= 0) {
         save(r == 0);
         if (!r)
             puts("SETUP /HW holt das jederzeit nach.\r\n\r\n");
+        else
+            puts("\r\nKeine Antwort - die Frage kommt beim n\x84" "chsten Start wieder.\r\n\r\n");
         return;
     }
     scopy(cl, p_set, sizeof(cl));
@@ -278,11 +281,20 @@ void main(void)
         scat(cl, " ", sizeof(cl));
         scat(cl, add[i], sizeof(cl));
     }
-    if (DosExecPgm(cl, EXEC_SYNC) || DosQChildRC()) {
+    n = DosExecPgm(cl, EXEC_SYNC) ? 1 : DosQChildRC();
+    if (n & ~6) {                       /* 2 Neustart noetig, 4 Laufwerke */
         puts("Die CONFIG.SYS konnte nicht ge\x84ndert werden (SETUP /HW).\r\n\r\n");
         return;
     }
     save(1);
-    puts("Neustart ...\r\n");
-    DosShutdown(1);
+    if (n & 2) {
+        puts("Nicht alles lie\xE1 sich im Betrieb laden, die CONFIG.SYS ist aber fertig.\r\n"
+             "Jetzt neu starten (J/N)? ");
+        if (answer() > 0) {
+            puts("Neustart ...\r\n");
+            DosShutdown(1);
+        }
+    }
+    puts("\r\n");
+    DosExit(n & 4);
 }

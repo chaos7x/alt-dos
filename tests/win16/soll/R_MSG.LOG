@@ -294,6 +294,27 @@ USER.Durch.Bild.MOUSEACTIVATE.msg 513
 USER.Durch.Bild.VSCROLL ja
 USER.Durch.Bild.Liste.nichtaktiv ja
 USER.Durch.Bild.Fenster.aktiv ja
+USER.Durch.Leiste.MOUSEACTIVATE 1
+USER.Durch.Leiste.MOUSEACTIVATE.ht 1
+USER.Durch.Leiste.VSCROLL ja
+USER.Durch.Leiste.LBDOWN.Liste 0
+USER.Durch.Leiste.Fokus.Leiste nein
+USER.Durch.Leiste.Fokus.bleibt ja
+USER.Durch.Leiste.Fenster.aktiv ja
+USER.Durch.LeisteAus.MOUSEACTIVATE 1
+USER.Durch.LeisteAus.MOUSEACTIVATE.ht 1
+USER.Durch.LeisteAus.VSCROLL nein
+USER.Durch.LeisteAus.LBDOWN.Liste 1
+USER.Durch.LeisteAus.Fokus.Leiste nein
+USER.Durch.LeisteAus.Fokus.bleibt ja
+USER.Durch.LeisteAus.Fenster.aktiv ja
+USER.Durch.LeisteTab.MOUSEACTIVATE 1
+USER.Durch.LeisteTab.MOUSEACTIVATE.ht 1
+USER.Durch.LeisteTab.VSCROLL ja
+USER.Durch.LeisteTab.LBDOWN.Liste 0
+USER.Durch.LeisteTab.Fokus.Leiste ja
+USER.Durch.LeisteTab.Fokus.bleibt nein
+USER.Durch.LeisteTab.Fenster.aktiv nein
 USER.Durch.Fenster.aktiv ja
 USER.Seq.Oben.Klick.NOACTIVATE.1 P:PARENTNOTIFY(513) A:MOUSEACTIVATE(1,201) A:LBDOWN(1,20,10) A:LBUP(0,20,10)
 USER.Seq.Oben.Klick.NOACTIVATE.danach Fokus=P Capture=0 Aktiv=P
@@ -307,6 +328,15 @@ USER.Seq.Oben.SetActiveWindow.ListeOben ja
 USER.Seq.Oben.BringWindowToTop.1 P:WPCHANGING(3) P:WPCHANGED(1803)
 USER.Seq.Oben.BringWindowToTop.danach Fokus=P Capture=0 Aktiv=P
 USER.Seq.Oben.BringWindowToTop.ListeOben nein
+USER.Seq.Oben.Klick.gesperrt.1 -
+USER.Seq.Oben.Klick.gesperrt.danach Fokus=C Capture=0 Aktiv=C
+USER.Seq.Oben.Klick.gesperrt.ListeOben ja
+USER.Seq.Oben.Klick.gesperrt.Dialog.aktiv ja
+USER.Seq.Oben.Klick.gesperrt2.1 -
+USER.Seq.Oben.Klick.gesperrt2.danach Fokus=Q Capture=0 Aktiv=Q
+USER.Seq.Oben.Klick.gesperrt2.ListeOben ja
+USER.Seq.Oben.Klick.gesperrt2.Dialog.aktiv nein
+USER.Seq.Oben.Klick.gesperrt2.Liste.aktiv ja
 USER.Seq.Verst.F.fokus.1 P:NCACTIVATE(0) P:ACTIVATE(0) Q:WPCHANGING(3) P:WPCHANGING(13) Q:NCACTIVATE(1) Q:ACTIVATE(1) B:KILLFOCUS(Q) Q:SETFOCUS(B)
 USER.Seq.Verst.F.fokus.2 Q:KILLFOCUS(A) A:SETFOCUS(Q)
 USER.Seq.Verst.F.fokus.danach Fokus=A Capture=0 Aktiv=Q

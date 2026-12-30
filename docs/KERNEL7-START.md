@@ -1983,6 +1983,8 @@ sind die der 6.x; Meldungen, Start und Ende der Oberfläche klingen wie dort.
   330h wird nicht probiert, wenn ein SCSI-Controller der Art AHA-154x da ist.
 - **Lautstärke:** Jede Karte beginnt mit 100 % für Gesamt, Digital und FM. Der SB16 steht
   sonst nach dem Einschalten auf −28 dB. Was eine Karte nicht regeln kann, rechnet der Mischer.
+  Was `MIXER` oder die Systemsteuerung stellt, bleibt wie in der 6.9 über den Neustart
+  (`C:\DOS\SYSTEM\MIXER.INI`, der Kernel liest sie nach der CONFIG.SYS; nicht mit F5).
 - **Klänge der Oberfläche** (`gui/sound.c`): `GuiPlaySound` und `GuiMessageBeep` mit den
   Regeln der 6.x (`WIN.INI`, `[sounds]` und `[windows] Beep=`). Steht dort nichts, gelten die
   Vorgaben aus `include/sounds.h`. Den Klang spielt ein Thread des Programms: Endet es, ist

@@ -6,6 +6,8 @@
  * nennt eine Zeile. So startet auch eine CONFIG.SYS der 6.x. F5 und F8 wie
  * dort (docs/NOTSTART.md). Texte der Datei sind CP437, die Umgebung UTF-8.
  * Dieser Code wird frei, sobald der Befehlsinterpreter laeuft (kernel.ld). */
+#define MIXINI_PARSE
+#include "../include/mixini.h"
 #include "proc.h"
 #include "fs.h"
 
@@ -222,6 +224,25 @@ static void read_config(struct bootcfg *c)
     file_close(vn, 0);
 }
 
+/* Lautstaerken, die MIXER und die Systemsteuerung gemerkt haben */
+static void read_mixer(void)
+{
+    static const char name[] = "C:/DOS/SYSTEM/MIXER.INI";
+    uint8_t v[MIX_N];
+    struct vnode *vn;
+    struct cpage *p;
+
+    if (!snd_there || path_open(name, sizeof name - 1, 0, &vn))
+        return;
+    memset(v, MIX_NONE, sizeof v);
+    if (!(vn->n.attr & NKA_DIR) && vn->n.size && !cache_get(vn, 0, &p)) {
+        mix_parse(hal_p2v(p->phys), vn->n.size < MIX_MAX ? (unsigned)vn->n.size : MIX_MAX, v);
+        cache_put(p);
+        snd_levels(v);
+    }
+    file_close(vn, 0);
+}
+
 /* Eine Sekunde fuer F5 und F8 */
 static int ask_mode(void)
 {
@@ -266,8 +287,10 @@ int config_sys(struct bootcfg *c)
     c->notstart = i == 5;
     if (i == 5)
         env_set("NOTSTART=1");
-    else
+    else {
         read_config(c);
+        read_mixer();
+    }
     if (missing) {
         kprintf("CONFIG.SYS, noch ohne Wirkung:");
         for (i = 1, w = fehlt; *w; w += strlen(w) + 1, i++)

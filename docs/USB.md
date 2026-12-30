@@ -40,8 +40,8 @@ OHCI 0C0310h, EHCI 0C0320h), dazu `USBD.SYS`, `USBSTOR.SYS` und
 `USBHID.SYS` (Erkennung `USB` in `tools/treiber.def`); `USBSER.SYS`
 steht nur als REM-Zeile dabei. Ohne USB-Controller kommt nichts davon in
 die CONFIG.SYS. Wird eine USB-Karte später eingebaut, bietet AT-DOS die
-Treiber seit 6.9 beim nächsten Start an (`NEWHW.EXE`, `docs/FUNKTIONEN.md`
-„Neue PCI-Karten beim Start“). Dabei behoben: SETUP schnitt die sechsstelligen
+Treiber seit 6.9 beim nächsten Start an und lädt sie gleich (`NEWHW.EXE`,
+`docs/FUNKTIONEN.md` „Neue PCI-Karten beim Start“). Dabei behoben: SETUP schnitt die sechsstelligen
 PCI-Klassen auf 16 Bit ab und erkannte USB-Controller daher nie.
 
 ## USB-DDI 1.0 (`include/usbddi.h`)

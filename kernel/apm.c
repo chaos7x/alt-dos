@@ -225,12 +225,15 @@ void __far gfx_note(int s, unsigned mode, unsigned w, unsigned h,
     drv_far(DRVC_SEL(d), drv[d].entry, DRVD_SEL(d), KDATA, (unsigned)&pr);
 }
 
+void __far aud_mixset(void);            /* audio.c                        */
+
 /* nach dem Aufwachen (auch nach einem Schlaf, den das BIOS allein
    veranlasst hat: Ereignis 0003h/0004h) */
 static void wake_up(void)
 {
     pci_pm(1);
     drv_all(DRV_RESUME);
+    aud_mixset();                       /* Lautstaerken (audio.c)         */
     kf_kbd_rate(kf_kbd_rate(0xFFFFu));  /* Rate neu an die Tastatur       */
     vio_pm(1);
 }
@@ -509,6 +512,19 @@ unsigned __far drv_pages(unsigned op, unsigned sel, unsigned off)
         v[1] = mem_free_kb();
         v[2] = kf_mem_avail_kb();       /* Thunk: liegt im ersten Segment */
         return 0;
+    case 3: {                           /* 6.9: Seite beschreiben         */
+        unsigned d = (unsigned)v[1], n = (unsigned)(v[1] >> 16);
+        unsigned short w[8];
+        if (!v[0] || v[0] >= mem_top_pg() || !mem_used(v[0]) || d > 4096 || n > 4096 - d)
+            return 1;
+        if (n) {
+            win_save(w);
+            scratch2_map(PG_LIN(v[0]), 4095);
+            far_copy(SCRATCH2, d, (unsigned)(v[2] >> 16), (unsigned)v[2], n);
+            win_restore(w);
+        }
+        return 0;
+    }
     }
     return 1;
 }

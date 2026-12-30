@@ -2876,7 +2876,7 @@ schläft im Treiber bis zum Ereignis oder zur Frist, andere Tasks laufen
 weiter; die Interruptroutine weckt ihn), `DH_DMABUF` (Puffer für ISA-DMA),
 `DH_KSEG` (gewöhnliches Kernelsegment bis 64 KB, z. B. für Tabellen),
 `DH_PHYSMAP` (Geräteregister im Speicher – PCI-MMIO, auch über 2 GB – als
-Selektor einblenden, ungecacht; z. B. AHCI), `DH_KLOG` (Text nur ins DMESG, auch aus der Interruptroutine), `DH_ENTROPY` (6.6: Bytes in den Pool von DosRandom mischen, VIORNG.SYS), `DH_PAGES` (6.6: einzelne Seiten holen/zurückgeben, Speicherstand; VIOBAL.SYS), `DH_GFXFG` (6.6: Sitzung + 1, wenn die des Aufrufers vorn ist und ihr Grafikbild auf der Karte steht, sonst 0; mit BX = 1 die Sitzung + 1 immer; MGA.SYS), `DH_GFXREG` (6.6: Grafiktreiber an-/abmelden; er bekommt dann `DRV_GFX` bei jedem Wechsel des VESA-Bilds, MGA.SYS), `DH_TZ` (6.6: Wert von `TZ` aus der Umgebung des Aufrufers in den Puffer BX, Größe CX -> Länge; EXT.IFS), `DH_BLKSYNC` (6.6: Blockcache auf die Platte, Schranke fürs Journal; BX = 1 nur vergessen, welcher Sektor im DMA-Puffer steht), `DH_GFXMODE` (6.6: Grafiktreiber meldet bis zu 4 eigene VESA-Modi an, `struct gfx_xmode` mit Grundmodus des BIOS; Programme sehen sie als Modus 3E00h + i hinter denen des BIOS, der Kernel schaltet den Grundmodus ein, `DRV_GFX` meldet die Nummer; MGA.SYS: 1152×864), `DH_VERSION` (6.7: Version des Kernels bzw. der Treiberschnittstelle, `DHV_KERNEL`/`DHV_DDI`; ältere Kernel antworten FFFFh).
+Selektor einblenden, ungecacht; z. B. AHCI), `DH_KLOG` (Text nur ins DMESG, auch aus der Interruptroutine), `DH_ENTROPY` (6.6: Bytes in den Pool von DosRandom mischen, VIORNG.SYS), `DH_PAGES` (6.6: einzelne Seiten holen/zurückgeben, Speicherstand; VIOBAL.SYS; 6.9: beschreiben, AWE64D.SYS), `DH_GFXFG` (6.6: Sitzung + 1, wenn die des Aufrufers vorn ist und ihr Grafikbild auf der Karte steht, sonst 0; mit BX = 1 die Sitzung + 1 immer; MGA.SYS), `DH_GFXREG` (6.6: Grafiktreiber an-/abmelden; er bekommt dann `DRV_GFX` bei jedem Wechsel des VESA-Bilds, MGA.SYS), `DH_TZ` (6.6: Wert von `TZ` aus der Umgebung des Aufrufers in den Puffer BX, Größe CX -> Länge; EXT.IFS), `DH_BLKSYNC` (6.6: Blockcache auf die Platte, Schranke fürs Journal; BX = 1 nur vergessen, welcher Sektor im DMA-Puffer steht), `DH_GFXMODE` (6.6: Grafiktreiber meldet bis zu 4 eigene VESA-Modi an, `struct gfx_xmode` mit Grundmodus des BIOS; Programme sehen sie als Modus 3E00h + i hinter denen des BIOS, der Kernel schaltet den Grundmodus ein, `DRV_GFX` meldet die Nummer; MGA.SYS: 1152×864), `DH_VERSION` (6.7: Version des Kernels bzw. der Treiberschnittstelle, `DHV_KERNEL`/`DHV_DDI`; ältere Kernel antworten FFFFh).
 Dazu: `DH_BLKWRITE` (6.6: Block eines anderen Geräts schreiben, für
 IFS-Module), `DH_CPTAB`/`DH_UNINOTE` (Codepage-Tabelle und verlustbehaftete
 Namen, IFS-Module), `DH_MOUREG`/`DH_MOUEVENT`/`DH_MOUEVENT2` (Maus an-/abmelden, Ereignis, mit Rad
@@ -3124,14 +3124,16 @@ Sound Blaster. Seit 6.8 gibt es dazu `WSS.SYS` (Windows Sound System),
 seit 6.9 für PCI `ES137X.SYS` (Ensoniq AudioPCI, Sound Blaster PCI 64/128),
 `AC97.SYS` (Ton auf der Hauptplatine, Intel) `HDA.SYS` (HD Audio),
 `CMI8X38.SYS` (C-Media CMI8338/8738), `SOLO1.SYS` (ESS Solo-1), `AWE64D.SYS`
-(Sound Blaster AWE64D), `AU8830.SYS` (Aureal Vortex 2) und `YMF7XX.SYS` (Yamaha
+(Sound Blaster AWE64D, MIDI über `AWELOAD Datei.SF2`), `AU8830.SYS` (Aureal Vortex 2) und `YMF7XX.SYS` (Yamaha
 YMF724 bis 754, nur in 86Box) auf Diskette 8;
 SETUP erkennt die Karte (`docs/TREIBER.md` „Ältere Soundkarten“).
 `PLAY Datei` spielt WAV, VOC, MIDI (über den MPU-401, mit
 `/FM` oder ohne MPU über eigene FM-Instrumente) und IMF (AdLib-Musik aus
 Spielen, `/R:700`) – Beispiele in `\DEMO`: `SOUND.WAV`, `ODE.MID`,
 `ODE.IMF` (Ode an die Freude) –, `MIXER [Regler Wert]`
-stellt die Lautstärke (MASTER, WAVE, FM, CD, LINE, MIC). AWE32/64: den
+stellt die Lautstärke (MASTER, WAVE, FM, CD, LINE, MIC); sie bleibt seit
+6.9 über den Neustart erhalten (`\DOS\SYSTEM\MIXER.INI`,
+`docs/MULTIMEDIA.md` „Lautstärke merken“). AWE32/64: den
 Wavetable-Chip (EMU8000) erkennt `SB16.SYS` mit; `AWELOAD [Datei.SBK|.SF2]`
 lädt eine SoundFont-Bank (1 oder 2, auch große GS-Bänke für Karten mit
 2 MB und mehr) (z. B. `SYNTHGM.SBK` von den Creative-
@@ -3400,7 +3402,8 @@ was in der `CONFIG.SYS` zwischen den Marken steht – eigene Zeilen
 außerhalb bleiben, die alte Fassung wird `CONFIG.BAK`; eigene Schalter
 an gefundenen Treibern bleiben. Ohne Marken (CONFIG.SYS vor 6.6) stellt
 es um wie beim Aktualisieren. Von einer SYS-Installation ohne SETUP.EXE:
-`A:\DOS\SETUP /HW` (arbeitet auf dem Startlaufwerk).
+`A:\DOS\SETUP /HW` (arbeitet auf dem Startlaufwerk). Seit 6.9 lädt es die
+neuen Treiber gleich, siehe „Laden ohne Neustart“.
 Geprüft in QEMU (Setup von den Disketten mit RTL8139 bzw. NE2000 am ISA-Bus,
 vorbelegtes Protokoll mit hängendem NE2000: ausgelassen und gemeldet,
 `SETUP /HW` nach Kartentausch RTL8139 -> NE2000, `fsck.fat` sauber) und in
@@ -3422,12 +3425,12 @@ sucht zu einer neuen in HW.LST einen Treiber, der nicht geladen ist:
 
     Neue Hardware gefunden:
       VIA VT83C572/82C586 (USB-Controller), Treiber UHCI.SYS
-    Treiber in die CONFIG.SYS eintragen und neu starten (J/N)?
+    Treiber in die CONFIG.SYS eintragen und laden (J/N)?
 
 - **J:** `SETUP /HW /NEU Treiber …` trägt ohne Dialog nur diese Treiber ein,
   bei USB dazu `USBD.SYS` und die Klassentreiber, bei der ersten Netzkarte
-  `TCPIP.SYS`; alte Fassung `CONFIG.BAK`, danach Neustart. Sonst bleibt der
-  Zustand jeder Treiberzeile samt Schaltern; nur der PCI-Treiber einer
+  `TCPIP.SYS`; alte Fassung `CONFIG.BAK`, danach lädt es sie gleich
+  (nächster Absatz). Sonst bleibt der Zustand jeder Treiberzeile samt Schaltern; nur der PCI-Treiber einer
   ausgebauten Karte wird zur REM-Zeile, wenn er keine Schalter hat.
 - **N** oder ESC: die Karte gilt als bekannt, die Frage kommt nicht wieder
   (`SETUP /HW` geht weiter jederzeit).
@@ -3444,6 +3447,37 @@ eigene Schalter, zwei AIC7XXX-Zeilen und fremder Treiber bleiben) und in
 86Box (486SP3C, DX2-66, 16 MB, AHA-2940U: erster Start ohne USB-Karte still,
 dann VIA VT83C572 -> UHCI, danach getauscht gegen OPTi 82C861 -> OHCI,
 UHCI als REM; jedes Mal nach dem Neustart USB-Stick als D:).
+
+**Laden ohne Neustart** (6.9, 30.12.2026, Wunsch des Nutzers): `NEWHW` und
+`SETUP /HW` schreiben erst die `CONFIG.SYS` auf die Platte und laden dann
+wie `DEVLOAD` alles, was darin neu aktiv ist, in der Reihenfolge des Starts
+(`BASEDEV=` zuerst; `load_new` in `apps/task_setup.c`):
+
+- USB: `USBD.SYS`, Host-Treiber und Klassentreiber; Platten bekommen gleich
+  ihre Laufwerke. NEWHW gibt dann `ERRORLEVEL` 4 zurück, und `CMD /P` prüft
+  sie wie beim Start. Beim nächsten Start können die Buchstaben andere sein.
+- Netz: `TCPIP.SYS` nimmt eine weitere oder getauschte Karte im Betrieb an,
+  DHCP läuft von selbst. `SETUP /HW` holt nach dem ersten Laden die Zeilen
+  `HOSTNAME /LOAD` und `FIREWALL /LOAD` der AUTOEXEC.CMD nach; ein mit
+  `RUN=` eingetragener Dienst NETBIOS startet ebenfalls nach.
+- Ton: der Kernel kennt nur eine Soundkarte; wie beim Start gilt die, deren
+  Zeile weiter vorn steht, ein anderer Treiber macht dafür Platz.
+
+Ein **Neustart** wird nur noch angeboten, wenn ein Treiber sich nicht laden
+lässt oder es im Betrieb nicht geht (`EMU387.SYS`); die `CONFIG.SYS` ist dann
+schon fertig, **N** arbeitet ohne den Treiber weiter. Treiber ausgebauter
+Karten bleiben bis zum nächsten Start im Speicher.
+Eine ISA-Karte und eine PCI-Karte dürfen nicht denselben IRQ haben: im BIOS
+den IRQ der ISA-Karte für „Legacy ISA“ reservieren, sonst hängt der Rechner
+(gemessen mit AHA-154x und DC-390 auf IRQ 11, mit und ohne Neustart gleich).
+Geprüft in QEMU (UHCI mit Stick, RTL8139 mit DHCP und PING, Tausch gegen
+E1000 mit 4 MB, zweite Karte PCnet, Platten an VirtIO und AM53C974 samt
+CHKDSK, SB16 -> ES1370, VMSVGA mit Oberfläche, zerstörter Treiber
+mit J, N und ohne Antwort, englisch, `SETUP /HW` mit NE2000 am ISA-Bus und
+mit E1000 und AM53C974) und in 86Box: P3B-F mit Stick, S3 Trio3D,
+ES1371 und RTL8139 auf einmal, danach Matrox Millennium und DC-390 mit
+Platte (Dateien geschrieben, CHKDSK sauber); 386DX/40 mit 4 MB und NE2000
+über `SETUP /HW`.
 
 `CONFIG.SYS` auf der Diskette lädt beide Plattentreiber; was keine Hardware
 findet, wird wieder entladen.

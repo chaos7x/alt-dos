@@ -988,6 +988,41 @@ LRESULT CALLBACK __export AccSProc(HWND h, UINT m, WPARAM w, LPARAM l)
     }
     return DefWindowProc(h, m, w, l);
 }
+/* Klick auf ein Steuerelement SCROLLBAR in der offenen Liste (Word 6,
+   Oeffnen, "Laufwerke", 30.12.2026): wer fragt, wer bekommt Fokus und
+   Klick - ohne und mit WS_TABSTOP, gesperrt */
+static void ac_leiste(LPCSTR k, DWORD st)
+{
+    char b[48];
+    HWND s, f = GetFocus();
+    MSG m;
+    DWORD t0;
+    s = CreateWindow("SCROLLBAR", NULL, WS_CHILD | WS_VISIBLE | SBS_VERT | st,
+                     5, 5, 17, 45, ac_p, (HMENU)9, inst, NULL);
+    SetScrollRange(s, SB_CTL, 0, 10, FALSE);
+    pump();
+    ac_ma = 0; ac_pdn = 0; ac_vs = 0; ac_mal = 0;
+    click_at(ac_p, 12, 45);
+    t0 = GetTickCount();
+    while (GetTickCount() - t0 < 1000UL) {
+        while (PeekMessage(&m, 0, 0, 0, PM_REMOVE)) {
+            TranslateMessage(&m);
+            DispatchMessage(&m);
+        }
+        Yield();
+    }
+    wsprintf(b, "%s.MOUSEACTIVATE", k); lg_num(b, ac_ma);
+    wsprintf(b, "%s.MOUSEACTIVATE.ht", k); lg_num(b, LOWORD(ac_mal));
+    wsprintf(b, "%s.VSCROLL", k); lg_yes(b, ac_vs > 0);
+    wsprintf(b, "%s.LBDOWN.Liste", k); lg_num(b, ac_pdn);
+    wsprintf(b, "%s.Fokus.Leiste", k); lg_yes(b, GetFocus() == s);
+    wsprintf(b, "%s.Fokus.bleibt", k); lg_yes(b, GetFocus() == f);
+    wsprintf(b, "%s.Fenster.aktiv", k); lg_yes(b, GetActiveWindow() == ac_f);
+    DestroyWindow(s);
+    SetActiveWindow(ac_f);
+    SetFocus(f);
+    pump();
+}
 static void t_access(HINSTANCE hi)
 {
     static WNDCLASS wc;
@@ -1094,6 +1129,9 @@ static void t_access(HINSTANCE hi)
             lg_yes("Bild.Liste.nichtaktiv", GetActiveWindow() != ac_p);
             lg_yes("Bild.Fenster.aktiv", GetActiveWindow() == ac_f);
         }
+        ac_leiste("Leiste", 0);             /* Word 6, "Laufwerke"  */
+        ac_leiste("LeisteAus", WS_DISABLED);
+        ac_leiste("LeisteTab", WS_TABSTOP);
         DestroyWindow(ac_p);
     }
     lg_yes("Fenster.aktiv", GetActiveWindow() == ac_f);
@@ -1112,12 +1150,13 @@ LRESULT CALLBACK __export LeistProc(HWND h, UINT m, WPARAM w, LPARAM l)
         return MA_NOACTIVATE;
     return DefWindowProc(h, m, w, l);
 }
-/* liegt die Liste ueber dem Hauptfenster? */
+/* liegt die Liste ueber dem Hauptfenster (bzw. dem Dialog ob_d)? */
+static HWND ob_d;
 static int ob_oben(void)
 {
     HWND h;
     for (h = hw[6]; h; h = GetWindow(h, GW_HWNDNEXT))
-        if (h == hw[0])
+        if (h == (ob_d ? ob_d : hw[0]))
             return 1;
     return 0;
 }
@@ -1129,7 +1168,7 @@ static void ob_klick(HWND h, LPCSTR k)
     SetWindowPos(hw[6], 0, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
     pump();
     start();
-    click_at(h, 20, 10);
+    click_at(h, 20, ob_d ? 120 : 10);
     t0 = GetTickCount();
     while (GetTickCount() - t0 < 1000UL) {
         while (PeekMessage(&m, 0, 0, 0, PM_REMOVE)) {
@@ -1170,6 +1209,21 @@ static void t_oben(HINSTANCE hi)
     SetWindowPos(hw[6], 0, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
     start(); BringWindowToTop(hw[0]); stop("Oben.BringWindowToTop");
     lg_yes("Oben.BringWindowToTop.ListeOben", ob_oben());
+    /* Dialog des gesperrten Hauptfensters aktiv, Liste ohne Besitzer
+       darueber (Word 6, Oeffnen, "Laufwerke"): Klick ins Hauptfenster */
+    ob_d = hw[3] = CreateWindow("R_Log", "", WS_POPUP | WS_CAPTION | WS_VISIBLE,
+                                180, 150, 100, 60, hw[0], 0, hi, NULL);
+    EnableWindow(hw[0], FALSE);
+    SetActiveWindow(hw[3]);
+    ob_klick(hw[0], "Oben.Klick.gesperrt");
+    lg_yes("Oben.Klick.gesperrt.Dialog.aktiv", GetActiveWindow() == hw[3]);
+    SetActiveWindow(hw[6]);                 /* Dialog nicht aktiv       */
+    ob_klick(hw[0], "Oben.Klick.gesperrt2");
+    lg_yes("Oben.Klick.gesperrt2.Dialog.aktiv", GetActiveWindow() == hw[3]);
+    lg_yes("Oben.Klick.gesperrt2.Liste.aktiv", GetActiveWindow() == hw[6]);
+    EnableWindow(hw[0], TRUE);
+    DestroyWindow(hw[3]);
+    ob_d = hw[3] = 0;
     DestroyWindow(hw[6]);
     DestroyWindow(hw[0]);
     hw[0] = hw[1] = hw[2] = hw[6] = ob_t = 0;

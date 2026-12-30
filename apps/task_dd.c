@@ -326,7 +326,7 @@ static unsigned rd(unsigned n)
             DosSeek(in.h, &s);
         }
         r = DosRead(in.h, buf + got, n - got);
-        if (r == FAPI_ERROR || (in.kind == K_DEV && !r)) {
+        if (FAPI_FAILED(r) || (in.kind == K_DEV && !r)) {
             if (in.kind != K_DEV || !o_noerr) {
                 eputs(o_prog ? "\r\n" : "");
                 die("Lesefehler: ", in.name);

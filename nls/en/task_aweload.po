@@ -66,5 +66,8 @@ msgstr " KB samples in RAM of card"
 msgid " Zonen ohne Platz übergangen"
 msgstr " zones skipped (no room)"
 
+msgid " Zonen fehlen (Karte ohne GM-ROM)"
+msgstr " zones missing (no GM ROM)"
+
 msgid "  Keine Klänge geladen - MIDI geht weiter an FM bzw. MPU-401.\r\n"
 msgstr "  No sounds loaded - MIDI still goes to FM or the MPU-401.\r\n"

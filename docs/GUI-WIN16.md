@@ -6815,3 +6815,29 @@ Fünf Fehler in `gui/krnl.c`, gemessen gegen Windows 3.11 mit SHARE
   Schutzverletzung. Die Sicherung liegt jetzt auf dem Stapel.
 - **WinExec** eines Programms, dessen DLL wieder eine DLL einbindet,
   lieferte die falsche Instanz bzw. den falschen Namen (`we_keep`).
+
+## Aufklappliste „Laufwerke“ in Word 6 (30.12.2026)
+
+Vom Nutzer gemeldet (Bild und Video, 86Box P3B-F): In Datei > Öffnen klappte
+ein Klick auf den Rollpfeil der Laufwerksliste sie zu, der Dialog wurde
+inaktiv; weiter unten stehende Laufwerke waren mit der Maus nicht zu
+erreichen. Danach lag die Liste auch einmal hinter dem Dialog. Kein
+Rückschritt der 6.9, der Code war älter. Word zeichnet diese Listen selbst:
+ein Fenster ohne Besitzer mit einem Steuerelement SCROLLBAR darin. Drei
+Abweichungen, gemessen gegen Windows 3.11 (R_MSG `USER.Durch.Leiste*`,
+`USER.Seq.Oben.Klick.gesperrt*`):
+
+- **SCROLLBAR holt sich den Fokus nur mit WS_TABSTOP** (`sbctl_proc`), bei
+  uns immer; damit wurde die Liste aktiv, und Word klappte sie zu.
+- **Gesperrte Kinder** übergeht die Suche nach dem Fenster unter der Maus
+  (`child_at`, auch WindowFromPoint): den Klick samt WM_MOUSEACTIVATE
+  bekommt, was darunter liegt. Bisher aktivierte er das Fenster ohne
+  Rückfrage; Word sperrt die Leiste, wenn nichts zu rollen ist.
+- **Klick ins gesperrte Hauptfenster** neben dem Dialog tut nichts weiter,
+  wenn schon ein Fenster desselben Programms aktiv ist (`pop_click`,
+  `gui/user2.c`). Bisher kam der Dialog nach vorn und verdeckte die offene
+  Liste. Ist ein anderes Programm aktiv, kommt der Dialog wie bisher.
+
+Geprüft in QEMU: Word 6 mit fünf Laufwerken (rollen, letztes wählen,
+mehrmals auf- und zuklappen, Klick daneben), R_MSG, R_CTL, R_DLG und R_USER
+0 ungeklärt.

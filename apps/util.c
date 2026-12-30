@@ -128,7 +128,12 @@ static int match_part(const char *n, unsigned nl, const char *p, unsigned pl)
     for (k = 0; k < pl; k++) {
         if (p[k] == '*')
             return 1;
-        if (i >= nl || (p[k] != '?' && up(p[k]) != up(n[i])))
+        if (i >= nl) {                  /* ? darf wie bei MS-DOS hinter   */
+            if (p[k] != '?')            /* dem Namen stehen: T?.* = T.TXT */
+                return 0;
+            continue;
+        }
+        if (p[k] != '?' && up(p[k]) != up(n[i]))
             return 0;
         i++;
     }

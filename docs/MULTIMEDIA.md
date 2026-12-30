@@ -715,7 +715,7 @@ der Oberfläche laden statt nur mit `AWELOAD`.
   gemeinsam mit `AWELOAD`. Eine unbrauchbare oder zu große Bank wird vor dem
   ersten Schreibzugriff abgelehnt, die alte bleibt geladen. Bricht das Laden
   später ab, ist danach keine Bank geladen.
-- **Treiber**: zwei neue Aufträge in `drivers/awe.h`, `AWE_STATUS` (Speicher,
+- **Treiber**: zwei neue Aufträge in `drivers/awe.h` (seit 6.9 `awesyn.h`), `AWE_STATUS` (Speicher,
   Zahl der Klänge und Zonen, Name) und `AWE_NAME`; ältere Aufträge unverändert.
 - **Grenze**: Karten ohne RAM spielen nur die Klänge aus dem ROM der Karte; das Fenster
   sagt es beim Laden.
@@ -725,3 +725,29 @@ mit freien Bänken (SoundFont 1 und 2, nicht im Repository): Laden, Abbrechen,
 Durchsuchen, Entfernen, zu große und beschädigte Dateien; `ODE.MID` klingt nach
 dem Laden im Fenster wie nach `AWELOAD`. In QEMU ohne AWE: Knopf grau, das
 Fenster meldet die fehlende Karte.
+
+## Lautstärke merken (6.9, 30.12.2026)
+
+Wunsch des Nutzers. Bis dahin standen die Regler nur in der Karte, nach dem
+Neustart galt wieder die Vorgabe des Treibers.
+
+- Ablage: `X:\DOS\SYSTEM\MIXER.INI` (X = Startlaufwerk), eine Zeile je
+  Regler (`MASTER=80`), nur für Regler, die schon einmal gestellt wurden.
+  Die Datei darf fehlen oder gelöscht werden, dann gilt die Vorgabe.
+- Es schreiben `MIXER Regler Wert` und die Systemsteuerung („Klang“, mit OK,
+  nur bewegte Regler) über `apps/mixini.c`. Wer die Lautstärke nur für sich
+  ändert (Win16-Programme über `waveOutSetVolume`), schreibt nichts.
+- Es stellt der Kernel (`kernel/audio.c`): `aud_mixboot` liest die Datei beim
+  Start, wenn die Laufwerke da sind, `aud_mixset` stellt die Regler. Letzteres
+  auch, wenn ein Tontreiber erst im Betrieb geladen wird (DEVLOAD, NEWHW,
+  SETUP /HW), und nach dem Schlaf (APM). Dann gilt der zuletzt gestellte Wert.
+  Kein Programm muss dafür laufen, auch nicht die Oberfläche.
+- Format und Leseroutine gemeinsam in `include/mixini.h`. Die Werte gehören
+  zum Rechner, nicht zur Karte; Regler, die eine Karte nicht hat, bleiben
+  wirkungslos. Der Wert steht so in der Datei, wie er eingestellt wurde, auch
+  wenn die Karte gröber rastet (40 -> 39 %).
+
+Geprüft: 86Box P3B-F mit AWE32 (`SB16.SYS`) und AWE64D: gestellt, neu
+gestartet, ohne Oberfläche gleiche Werte; Treiber entladen und wieder geladen;
+Schlaf und Aufwachen. QEMU (SB16): Start ohne Tontreiber, danach DEVLOAD;
+Systemsteuerung OK und Abbrechen, Regler anderer Zeilen bleiben.

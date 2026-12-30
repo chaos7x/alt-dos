@@ -955,6 +955,15 @@ static int32_t mixer(uint32_t n, uint32_t v)
     return (int32_t)v;
 }
 
+/* beim Start: gemerkte Lautstaerken, Reihenfolge wie NKSM_*, FFh = keine */
+void snd_levels(const uint8_t *v)
+{
+    uint32_t n;
+    for (n = 0; card && n <= NKSM_MIC; n++)
+        if (v[n] <= 100)
+            mixer(n, v[n]);
+}
+
 int32_t snd_ctl(struct kobj *k, const uint32_t *a)
 {
     struct stream *s = (struct stream *)k;

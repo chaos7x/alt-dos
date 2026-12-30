@@ -39,7 +39,7 @@ Ein Doppelklick auf ein Gerät öffnet die Eigenschaften mit Treiber, Port, IRQ 
 
 == Eine neue Karte einrichten
 @nur 6
-Eine neue PCI-Karte erkennt AT-DOS beim Start und fragt, ob es den Treiber einträgt (J/N). Sonst geben Sie in der Befehlszeile SETUP /HW ein. Es sucht die Karten und trägt die Treiber in die CONFIG.SYS ein. Von Hand geht das mit [[CFGEDIT|CONFIG.SYS bearbeiten]].
+Eine neue PCI-Karte erkennt AT-DOS beim Start und fragt, ob es den Treiber einträgt und lädt (J/N). Sonst geben Sie in der Befehlszeile SETUP /HW ein. Es sucht die Karten und trägt die Treiber in die CONFIG.SYS ein und lädt sie gleich. Ein Neustart ist nur nötig, wenn das Programm danach fragt. Von Hand geht das mit [[CFGEDIT|CONFIG.SYS bearbeiten]].
 @nur 7
 Den Treiber wählt AT-DOS beim Start selbst, einzutragen ist nichts. Steckt eine Karte im Rechner und hat ein gelbes Zeichen, kennt AT-DOS sie noch nicht. USB-Geräte erscheinen und verschwinden in der Liste von selbst.
 

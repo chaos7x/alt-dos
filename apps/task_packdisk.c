@@ -656,7 +656,7 @@ static int check(char *rest)
         *bn = 0;
         if (slen(tmp) > 3)
             tmp[slen(tmp) - 1] = 0;
-        for (i = 0; DosFindEntry(&de, i, tmp) != FAPI_ERROR; i++)
+        for (i = 0; !FAPI_FAILED(DosFindEntry(&de, i, tmp)); i++)
             if (same(de.name, (char *)fl)) {
                 units = de.size >> 9;
                 break;
@@ -943,7 +943,7 @@ static unsigned long fsize(const char *nm)   /* Groesse aus dem Verzeichnis */
     *bn = 0;
     if (slen(tmp) > 3)
         tmp[slen(tmp) - 1] = 0;
-    for (i = 0; DosFindEntry(&de, i, tmp) != FAPI_ERROR; i++)
+    for (i = 0; !FAPI_FAILED(DosFindEntry(&de, i, tmp)); i++)
         if (same(de.name, (char *)fl))
             return de.size;
     return 0;

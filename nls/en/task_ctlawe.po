@@ -70,6 +70,12 @@ msgstr "Too large for the card RAM: ROM sounds at most."
 msgid "LΣdt... "
 msgstr "Load... "
 
+msgid "Diese Karte hat kein ROM mit KlΣngen. Alles, was die Bank von dort nimmt, fehlt."
+msgstr "This card has no ROM with sounds. All the bank takes from there is missing."
+
+msgid "Die Bank braucht das ROM der AWE32, diese Karte hat keines. Es ist keine Klangbank geladen."
+msgstr "The bank needs the ROM of the AWE32, this card has none. No bank is loaded."
+
 msgid "Das RAM der Karte reicht nicht fⁿr die ganze Bank. Geladen sind nur die KlΣnge aus dem ROM."
 msgstr "The card has too little RAM for the whole bank. Only the sounds from the ROM are loaded."
 

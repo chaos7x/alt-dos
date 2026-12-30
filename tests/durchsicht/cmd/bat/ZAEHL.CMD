@@ -1,0 +1,9 @@
+@ECHO OFF
+SET N=0
+:L
+IF "%1"=="" GOTO E
+SET /A N+=1
+SHIFT
+GOTO L
+:E
+ECHO %N% Woerter

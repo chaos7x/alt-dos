@@ -1,0 +1,26 @@
+w 14
+t LESS C:\L.TXT
+w 1
+r /alpha
+k ret
+w 1
+s erster
+k n
+w 1
+s zweiter
+k n
+w 1
+s dritter
+k q
+t LESS "C:\L.TXT"
+w 1
+s name
+k q
+t MSD /S C:\O\MSD.TXT
+w 3
+t MSD
+w 2
+k q
+w 1
+s msd
+w 7

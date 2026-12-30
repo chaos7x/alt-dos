@@ -360,7 +360,7 @@ static void each(char *spec, int cancel)
     for (n = 0; n < dl; n++)
         dir[n] = full[n];
     dir[dl] = 0;
-    for (n = 0; DosFindEntry(&e, n, dir) != FAPI_ERROR; n++) {
+    for (n = 0; !FAPI_FAILED(DosFindEntry(&e, n, dir)); n++) {
         if ((e.attr & 0x18) || !match(e.name, pat))
             continue;
         join(tmp, dir, e.name, sizeof(tmp));

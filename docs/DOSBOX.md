@@ -1022,7 +1022,7 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   ohne SBK bleibt es bei FM). Aufbau wie sfxload: `AWELOAD.EXE` rechnet
   die SoundFont-Parameter in EMU8000-Werte um (Tabellen statt Gleit-
   komma), der Treiber spielt. Stufe 3a erledigt (in 86Box mit AWE32 PnP
-  geprüft): `drivers/awe.h` (von sb16.c eingebunden) – Erkennung an
+  geprüft): `drivers/awe.h` (von sb16.c eingebunden; Synthesizer und Bank seit 6.9 in `awesyn.h`, auch für `AWE64D.SYS`) – Erkennung an
   620h/640h/660h/680h nur bei DSP 4.xx (erst lesen: PTR und DATA1 FFFFh
   = nichts; dann HWCF1/2 schreiben und zurücklesen wie Linux), Init wie
   Linux emu8000.c (Tabellen init1–4 aus dem ADIP, Herkunft im Kopf von

@@ -200,7 +200,7 @@ void main(void)
     if (slen(dir1) > 3)
         dir1[slen(dir1) - 1] = 0;
     abs_path(spec2, f2);
-    for (n = 0; DosFindEntry(&e, n, dir1) != FAPI_ERROR; n++) {
+    for (n = 0; !FAPI_FAILED(DosFindEntry(&e, n, dir1)); n++) {
         if ((e.attr & 0x18) || !match(e.name, pat1))
             continue;
         any = 1;

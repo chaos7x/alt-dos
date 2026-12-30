@@ -200,7 +200,7 @@ for t in $WINAPPS; do
     case $t in popup) u="$u fapi/nbapi.c -Wl,-u,med_proc";; recorder) u="$u -Wl,-u,med_proc";; esac
     case $t in diskman) u="../apps/partplan.c ../apps/partlib.c ../apps/gptlib.c ../apps/util.c";; esac
     case $t in devmgr) u="$u -I$B/build/icons";; esac
-    case $t in control) u=;; ctldesk|atsaver) u="-Wl,-u,tt_use -DCRYPTO_HOST -DCRYPT_C32 fapi/crypt32.c ../apps/crypto.c ../apps/util.c";; esac
+    case $t in control) u=../apps/mixini.c;; ctldesk|atsaver) u="-Wl,-u,tt_use -DCRYPTO_HOST -DCRYPT_C32 fapi/crypt32.c ../apps/crypto.c ../apps/util.c";; esac
     fapi $t "$ALT -Igui -I$B/inc -DGUI_ANSI -include atgui.h" ../apps/task_$t.c $u -L$B -lgui32
 done
 # Win16-Zubehoer aus osfree/, siehe osfree/README.md: windows.h und Laufzeit in osfree/ hier.
@@ -218,7 +218,7 @@ TOOLS="attrib cdplay eject choice deltree edit fc find kill label less mem mixer
  lspci sort taskman top tree xcopy"
 for t in $TOOLS; do
     u=../apps/util.c
-    case $t in less|mem) u=;; taskman) u="$u fapi/policy.c";; esac  # less, mem: ohne
+    case $t in less|mem) u=;; mixer) u="$u ../apps/mixini.c";; taskman) u="$u fapi/policy.c";; esac  # less, mem: ohne
     fapi $t "$ALT" ../apps/task_$t.c $u
 done
 

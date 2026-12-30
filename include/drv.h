@@ -167,7 +167,11 @@ struct drv_req {
                                        *DX zurueckgeben, 2: DX = 3 x
                                        unsigned long <- RAM, frei,
                                        verfuegbar (KB) -> AX = 0 ok
-                                       (VIOBAL.SYS) */
+                                       (VIOBAL.SYS). 6.9 (DDI 1.12): 3 =
+                                       beschreiben, DX = 3 x unsigned long:
+                                       Seite, Versatz | Laenge << 16 (nicht
+                                       ueber 4096), Quelle als Fernzeiger
+                                       (AWE64D.SYS) */
 #define DH_GFXFG        37          /* 6.6: -> AX = Sitzung + 1, wenn die
                                        Sitzung des aufrufenden Tasks vorn
                                        ist und die Karte ihr Grafikbild
@@ -291,7 +295,7 @@ struct drv_req {
                                        BX = 0: abmelden -> AX = 1: geht nicht,
                                        eine Sitzung benutzt ihn (DRV_DEINIT
                                        dann ablehnen)                     */
-#define DRV_VERSION     0x010B      /* dieser Kopfdatei: Haupt << 8 | Neben.
+#define DRV_VERSION     0x010C      /* dieser Kopfdatei: Haupt << 8 | Neben.
                                        Neben steigt mit jedem neuen DRV_*,
                                        DH_* oder Feld, Haupt nur bei einem
                                        Bruch (docs/DDI.md)                */

@@ -42,6 +42,8 @@ Seit 30.12.2026 gibt es Treiber für Soundkarten am PCI-Bus: `ES137X.SYS`,
 `AC97.SYS`, `HDA.SYS`, `CMI8X38.SYS`, `SOLO1.SYS`, `AWE64D.SYS`,
 `AU8830.SYS` und `YMF7XX.SYS` (Yamaha nur in 86Box, echte Karten brauchen
 Yamahas Mikrocode; `docs/TREIBER.md` „Soundkarten am PCI-Bus“).
+Am selben Tag: die Lautstärken aus MIXER und Systemsteuerung bleiben über den
+Neustart erhalten (`docs/MULTIMEDIA.md` „Lautstärke merken“).
 Ebenfalls seit 29.12.2026 ist `PCMCIA.SYS` in 86Box geprüft (vorher nur nach
 Datenblatt); CompactFlash-Karten nimmt `IDE.SYS` jetzt auch im einfachen
 IDE-Adapter an (`docs/TREIBER.md` „PCMCIA“). SETUP findet den Controller
@@ -389,6 +391,52 @@ Teil 14 (30.12.2026), DOS-Box, zweite Hälfte (`v86.c` ab dem Monitor, `dem.c`,
 Geprüft alt gegen neu in QEMU, neu in 86Box (386DX/40, P3B-F) mit
 `tests/durchsicht/box/dos.sh`, dazu `tests/box/dpmi10.asm` und `insout.asm`.
 Die 5.x hat diesen Code nicht. Offen: XMS 0Fh vergrößert nur an Ort und Stelle.
+
+Teil 15 (30.12.2026), Bildschirm, Programmlader, Startcode, PnP:
+- Rückschritt aus Teil 10 behoben: Mit der längeren Frist von `CACHE=` füllte beim
+  Kopieren mit wenig Speicher Ungeschriebenes den ganzen Cache. Jetzt wird schon
+  geschrieben, sobald mehr als die Hälfte wartet (`bc_full`). 386DX/40, 4 MB, 146
+  Dateien: vor Teil 10 14 s, danach 32 s, jetzt 8 s.
+- Jeder Programmstart ließ die Programmdatei offen. Auf einem Netzlaufwerk blieb
+  sie am Server offen, nach 32 Starts ging dort nichts mehr auf.
+- Tabulatoren in der CONFIG.SYS gehörten zum Dateinamen, der Treiber fehlte.
+- `TITLE` malte bei einem Vollbildprogramm die Titelleiste in dessen erste Zeile;
+  eine leere Zeile in der Maus-Markierung behielt ein Leerzeichen.
+- DLLs mit mehr als acht importierten DLLs ließen sich nicht laden (jetzt 16); ein
+  Verweis an Offset FFFFh des Segments las beim Lader über das Ende hinaus.
+- Zwei ISA-PnP-Karten bekamen denselben 16-Bit-DMA-Kanal (5). Die zweite nimmt jetzt
+  erst 7, dann 6: Karten ohne PnP kennt der Kernel an dieser Stelle nicht, und ein
+  Adaptec 154x sitzt meist auf 5 oder 6. Dagegen hilft weiter nur Umstecken oder `PNP=OFF`.
+- Start von FAT32 und HPFS hing, wenn das BIOS bei INT 13h/08h ES:DI verändert.
+
+Geprüft alt gegen neu in QEMU (`kern/netz.sh`, `kern/lader.sh`, `box/es08.sh` unter
+`tests/durchsicht/`) und in 86Box (386DX/40 mit 4 MB, P3B-F; PnP mit SB16 PnP
+und AWE32 PnP, `box/pnp2.cfg`).
+
+Teil 16 (30.12.2026), CMD, EDIT, FM, LESS, MSD:
+- FM: Beim Verschieben auf eine vorhandene Datei löschte „Überschreiben? Nein“
+  die Quelle. Ein Verzeichnis ließ sich in sich selbst kopieren (28 Ebenen tief)
+  oder verschieben; jetzt gibt es eine Meldung.
+- EDIT: Ausschneiden (auch Strg+Y) löschte Text, der nicht in die Zwischenablage
+  passte (über 64 KB oder kein Speicher). Nach einem Lesefehler beim Laden stand nur
+  der Anfang im Editor, und Speichern kürzte die Datei. Schreibfehler beim
+  Schließen werden gemeldet.
+- CMD: `FOR %F IN (*.TMP) DO DEL %F` ließ jede zweite Datei stehen; Namen für
+  `FOR`, `COPY` und `REN` werden jetzt vorher gesammelt. `COPY *.TXT *.BAK` und
+  `REN A.TXT *.BAK` gehen, `?` passt auch hinter das Namensende (`T?.X` findet `T.X`),
+  `SHIFT` kennt mehr als neun Argumente. `"C:\PFAD\PROG.EXE"` und Programme mit
+  Leerzeichen im Pfad starten, `CD..`, `CD\DOS`, `DIR/B` und `DIR /B/ON` ebenso.
+  `DIR C:` nennt das Verzeichnis, das es zeigt; `/P` gilt auch bei `/W` und `/B`;
+  `TYPE` hängt in einer Umleitung nichts an. Rückfragen und `PAUSE` nehmen die
+  Antwort aus einer Pipe (`ECHO J| DEL *.*` wartete auf die Tastatur).
+- Laufwerk ohne Datenträger: FM und rund 40 weitere Werkzeuge sahen dort
+  einen Eintrag, den es nicht gab (den zuletzt gelesenen); CAT, MORE, FIND, GREP,
+  MD5SUM und DD hielten den Fehlercode beim Lesen für eine Länge.
+- LESS: `/` findet auch die oberste Zeile, `n` kommt auf der letzten Seite weiter,
+  Pfeiltasten schreiben nichts in die Suche, Namen in Anführungszeichen gehen.
+
+Geprüft alt gegen neu in QEMU (`cmd/voll.sh`, `cmd/stapel.sh` unter
+`tests/durchsicht/`).
 
 AT-DOS 6.8.2 zur Prüfung (Entscheidung des Nutzers, 29.12.2026: „Ja, beide als
 Testfassung“, zusammen mit 5.8.1): Zweig `6.8` = 6.8.1 plus die Härtung der

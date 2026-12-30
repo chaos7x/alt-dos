@@ -97,6 +97,7 @@ int32_t  snd_ctl(struct kobj *k, const uint32_t *a);
 /* fuer cdaudio.c: Strom mit 44100 Hz, 16 Bit, stereo. snd_feed wartet, bis alles aus den
  * Seiten untergebracht ist, snd_finish, bis alles zu hoeren war; beide enden bei *quit,
  * sofort nach snd_poke */
+void     snd_levels(const uint8_t *v); /* beim Start, nur wenn snd_there */
 struct kobj *snd_open_cd(int *err);
 void     snd_feed(struct kobj *k, const uint32_t *page, uint32_t len, volatile uint8_t *quit);
 void     snd_finish(struct kobj *k, volatile uint8_t *quit);

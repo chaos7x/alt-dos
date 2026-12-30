@@ -1831,6 +1831,9 @@ struct fapi_awestat {               /* AWE_STATUS                        */
 };
 #define AWEF_MPU            1       /* SB16.SYS /MPU: MIDI geht trotz Bank
                                        an den MPU-401                    */
+#define AWEF_NOROM          2       /* (6.9) AWE64D.SYS: die Karte hat keine
+                                       GM-ROM, Zonen mit ROM-Klaengen sind
+                                       stumm                              */
 #define AUDCAP_PCM          0x01    /* digitaler Ton (AUD_OPEN)          */
 #define AUDCAP_OPL2         0x02
 #define AUDCAP_OPL3         0x04    /* 18 Stimmen, Register 100h-1FFh    */

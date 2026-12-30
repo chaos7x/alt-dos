@@ -859,7 +859,7 @@ static void c_mput(void)
         else
             *b = 0;
         b = base_name(a1);
-        for (n = 0, k = 0; DosFindEntry(&de, n, a2) != FAPI_ERROR; n++) {
+        for (n = 0, k = 0; !FAPI_FAILED(DosFindEntry(&de, n, a2)); n++) {
             if (de.attr & 0x18 || !match(de.name, b))
                 continue;
             k++;

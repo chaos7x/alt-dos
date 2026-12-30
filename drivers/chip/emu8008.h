@@ -10,6 +10,7 @@
  * nicht). Eine dritte, stumme Stimme laeuft ueber genau einen Abschnitt und
  * meldet mit jedem Durchlauf, dass einer fertig ist - auch bei der Aufnahme,
  * deren eigener Interrupt nur Haelfte und Ende kennt. Alles mit 48000 Hz.
+ * Die uebrigen Stimmen (ab EW_NV) sind frei fuer Musik (awe64d.c).
  *
  * Quellen: Stimmenregister wie beim EMU8000 (AWE32, Programmieranleitung von
  * Creative); Ports, Seitentabelle, Aufnahme und Interrupts nachgelesen am
@@ -17,7 +18,7 @@
  *
  * Ablauf der Huelle:
  *   io, tab/tphys (32 KB, auf 4 KB) setzen, lphys/rphys (je 8 KB = EW_RING
- *   Werte, auf 4 KB), ew_init
+ *   Werte, auf 4 KB), ew_tab, ew_init
  *   Start:     ew_start; Aufnahme (16 KB, 16 Bit stereo): ew_recstart
  *   Interrupt: ew_irq: Bit 0 Abschnitt (EW_SEG Rahmen) fertig, Bit 2 MPU-401
  */
@@ -132,6 +133,19 @@ static void ew_sbw(struct emu8008 *c, uint8_t reg, uint8_t v)
     hw_wr8(c->sb, 5, v);
 }
 
+/* Seitentabelle, einmal vor dem ersten ew_init: Eintraege der Huelle (Klaenge
+   der Wavetable, Seiten ab 8) ueberstehen so den Schlaf */
+static void ew_tab(struct emu8008 *c)
+{
+    uint16_t i;
+    for (i = 0; i < 8192; i++)
+        ew_page(c, i, c->lphys);
+    ew_page(c, 2, c->lphys + 4096);
+    ew_page(c, 5, c->rphys);
+    ew_page(c, 6, c->rphys + 4096);
+    ew_page(c, 7, c->rphys);
+}
+
 /* PCI 40h (EW_LEGFM, EW_LEGOFF) stellt die Huelle vorher ein */
 static void ew_init(struct emu8008 *c)
 {
@@ -140,12 +154,6 @@ static void ew_init(struct emu8008 *c)
     for (i = 0; i < 32; i++)
         ew_voff(c, (uint8_t)i);
     ew_w32(c, EW_D0, EW_CAP, 0);
-    for (i = 0; i < 8192; i++)
-        ew_page(c, i, c->lphys);
-    ew_page(c, 2, c->lphys + 4096);
-    ew_page(c, 5, c->rphys);
-    ew_page(c, 6, c->rphys + 4096);
-    ew_page(c, 7, c->rphys);
     ew_w32(c, EW_D0, EW_TABLE, c->tphys);
     ew_w16(c, EW_D4, 0x3D, 0x0059);             /* HWCF1-3, wie Creative  */
     ew_w16(c, EW_D4, 0x3E, 0x0020);

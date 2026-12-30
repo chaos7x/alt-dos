@@ -1,0 +1,31 @@
+w 14
+t C:\FMV
+w 1
+t FM C:\Q C:\R
+w 1
+k end
+k f6
+k ret
+w 1
+s frage
+k n
+w 1
+s nein
+k f10
+w 1
+t FM C:\Q C:\Q\ORD
+w 1
+k down
+k f6
+k ret
+w 2
+s selbst
+k ret
+w 1
+k f10
+w 1
+t DIR /S /B C:\Q > C:\O\FM.TXT
+w 1
+t TYPE C:\R\V.TXT >> C:\O\FM.TXT
+w 1
+w 7

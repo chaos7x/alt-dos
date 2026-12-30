@@ -14,7 +14,7 @@ Double-click such a file in [[WINFILE|File Manager]] to play it. If the computer
 MIDI files need a Sound Blaster or a MIDI port.
 
 @alle
-If you hear nothing, check the volume in the [[CONTROL|Control Panel]] under “Sound”.
+If you hear nothing, check the volume in the [[CONTROL|Control Panel]] under “Sound”. What you set there, or with MIXER at the command line, is kept after a restart.
 @nur 6
 If the driver for the sound card is missing, SETUP /HW at the command line looks for it.
 @alle
@@ -83,7 +83,7 @@ This version knows only the FM synthesizer of the sound card. Channels meant for
 The Sound Blaster AWE32 and AWE64 play MIDI music with real instrument sounds. For that they need a sound bank in SoundFont format (.SBK or .SF2). Open the window in the [[CONTROL|Control Panel]] under “Sound” with the sound bank button.
 
 == Getting a bank
-AT-DOS does not come with a sound bank. SYNTHGM.SBK is on the driver disks of the card. Copy the file to \DOS\SYSTEM\SFBANK and it appears in the list.
+AT-DOS does not come with a sound bank. SYNTHGM.SBK is on the driver disks of the card. Copy the file to \DOS\SYSTEM\SFBANK and it appears in the list. The AWE64D (PCI) has no sounds in ROM; it needs an SF2 file that contains all its sounds.
 
 Load :: loads the chosen bank and replaces the previous one
 Browse :: loads a bank from another directory

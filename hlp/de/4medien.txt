@@ -14,7 +14,7 @@ Ein Doppelklick auf eine solche Datei im [[WINFILE|Datei-Manager]] spielt sie ab
 MIDI-Dateien klingen nur mit einer Sound Blaster oder einem MIDI-Anschluss.
 
 @alle
-Hören Sie nichts, prüfen Sie die Lautstärke in der [[CONTROL|Systemsteuerung]] unter „Klang“.
+Hören Sie nichts, prüfen Sie die Lautstärke in der [[CONTROL|Systemsteuerung]] unter „Klang“. Was Sie dort oder mit MIXER in der Befehlszeile einstellen, gilt auch nach dem Neustart.
 @nur 6
 Fehlt der Treiber der Soundkarte, sucht ihn SETUP /HW in der Befehlszeile.
 @alle
@@ -83,7 +83,7 @@ Diese Fassung kennt nur die FM-Synthese der Soundkarte. Kanäle, die an den MIDI
 Die Sound Blaster AWE32 und AWE64 spielen MIDI-Musik mit echten Instrumentenklängen. Dafür brauchen sie eine Klangbank im SoundFont-Format (.SBK oder .SF2). Sie öffnen das Fenster in der [[CONTROL|Systemsteuerung]] unter „Klang“ mit dem Knopf „Klangbank“.
 
 == Bank besorgen
-AT-DOS bringt keine Klangbank mit. SYNTHGM.SBK liegt den Treiberdisketten der Karte bei. Kopieren Sie die Datei nach \DOS\SYSTEM\SFBANK, dann steht sie in der Liste.
+AT-DOS bringt keine Klangbank mit. SYNTHGM.SBK liegt den Treiberdisketten der Karte bei. Kopieren Sie die Datei nach \DOS\SYSTEM\SFBANK, dann steht sie in der Liste. Die AWE64D (PCI) hat keine eigenen Klänge im ROM, sie braucht eine SF2-Datei, die alle Klänge selbst enthält.
 
 Laden :: lädt die gewählte Bank, die vorige wird ersetzt
 Durchsuchen :: lädt eine Bank aus einem anderen Verzeichnis

@@ -161,7 +161,7 @@ static void do_file(const char *a)
         *b = 0;
         if (slen(dirp) > 3 && dirp[slen(dirp) - 1] == '\\')
             dirp[slen(dirp) - 1] = 0;
-        for (n = 0; DosFindEntry(&e, n, dirp) != FAPI_ERROR; n++) {
+        for (n = 0; !FAPI_FAILED(DosFindEntry(&e, n, dirp)); n++) {
             if ((e.attr & 0x18) || !match(e.name, pat))
                 continue;
             join(full, dirp, e.name, sizeof(full));

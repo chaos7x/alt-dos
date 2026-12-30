@@ -151,7 +151,7 @@ static void do_mput(const char *pat)
     b = base_name(dir);
     scopy(fn, b, sizeof(fn));           /* Muster                         */
     *b = 0;
-    for (n = 0; DosFindEntry(&de, n, dir[0] ? dir : 0) != FAPI_ERROR; n++) {
+    for (n = 0; !FAPI_FAILED(DosFindEntry(&de, n, dir[0] ? dir : 0)); n++) {
         if (de.attr & 0x18)
             continue;
         if (!match(de.name, fn))

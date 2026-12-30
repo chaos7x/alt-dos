@@ -54,8 +54,8 @@ subprocess.run(['mcopy', '-i', hd + '@@32256', *(f'{T}/{f}.WAV' for f in
 m = Maschine()
 rec = T + '/rec.wav'
 dev = [y for g in GERAET[karte] for y in ('-device', g)]
-m.start('-drive', f'file={hd},format=raw,if=ide', '-audiodev', f'wav,id=a,path={rec}',
-        *dev, *opt)
+qemu = ['-drive', f'file={hd},format=raw,if=ide', '-audiodev', f'wav,id=a,path={rec}', *dev, *opt]
+m.start(*qemu)
 
 
 def aufnahme():
@@ -164,9 +164,19 @@ else:
     n = warte()
     if not 0.5 * 44100 < n - ab < 2.5 * 44100:
         m.fehler(f'nach Esc: {(n - ab) / 44100:.2f} s aufgenommen')
+if karte not in ('keine', 'adlib'):
+    m.cmd('mixer wave 40', r'WAVE +(39|40|41) %')
 m.keys('ctrl-alt-delete')
 m.aus([hd])
 if behalten and os.path.exists(rec):                            # zum Anhoeren
     shutil.copy(rec, '/tmp/rec.wav')
+if karte not in ('keine', 'adlib'):                             # gemerkt bis zum naechsten Start
+    for f in 'mon', 'log':
+        os.path.exists(f'{m.T}/{f}') and os.remove(f'{m.T}/{f}')
+    m.at = 0
+    m.start(*qemu)
+    m.cmd('mixer', r'WAVE +(39|40|41) %')
+    m.keys('ctrl-alt-delete')
+    m.aus([hd])
 shutil.rmtree(T)
 sys.exit(m.ende(f'Ton ({karte})'))

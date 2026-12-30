@@ -498,6 +498,7 @@ wcc $CFLAGS -DRC_SEGDS -DRC_NO_OEM -fo=$B/regcli_s.o apps/regcli.c  # dasselbe, 
 wcc $CFLAGS -fo=$B/pif.o apps/pif.c          # PIF-Dateien (PIFEDIT, CONHOST, CMD)
 wcc $CFLAGS -fo=$B/polcli.o apps/polcli.c    # Richtlinien lesen (CMD, TASKMAN, TASKMGR, SNTP)
 wcc $CFLAGS -fo=$B/awebank.o apps/awebank.c  # Klangbank der AWE32/64 (AWELOAD, CTLAWE)
+wcc $CFLAGS -fo=$B/mixini.o apps/mixini.c    # Lautstaerken merken (MIXER, CONTROL)
 wcc $CFLAGS -fo=$B/hlpfile.o apps/hlpfile.c  # Hilfedateien lesen (WINHELP)
 wcc $CFLAGS -fo=$B/nbapi.o apps/nbapi.c      # NetBios* wie LAN Manager (NBFTEST, docs/NETBIOS-BOX.md)
 wcc $CFLAGS -fo=$B/regedit_g.o apps/regedit_g.c  # REGEDIT in der Oberflaeche (docs/REGEDIT.md)
@@ -549,6 +550,7 @@ for t in cmd keyb a b c mem more find grep less chkdsk ufat ufat32 uhpfs uexfat 
     case " cmd taskman taskmgr sntp " in *" $t "*) U="$U file $B/polcli.o" ;; esac
     case " cmd conhost pifedit " in *" $t "*) U="$U file $B/pif.o" ;; esac
     case " aweload ctlawe " in *" $t "*) U="$U file $B/awebank.o" ;; esac
+    case " mixer control " in *" $t "*) U="$U file $B/mixini.o" ;; esac
     [ $t = winhelp ] && U="$U file $B/hlpfile.o"      # Hilfedateien (docs/WINHELP.md)
     case " cliptest charmap terminal calendar write " in *" $t "*) U="$U file $B/guiclip.o" ;; esac       # Zwischenablage (docs/SDK-DDK.md)
     case " charmap write " in *" $t "*) U="$U file $B/guifont.o" ;; esac
