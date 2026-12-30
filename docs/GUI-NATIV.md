@@ -475,6 +475,10 @@ da, wenn kein Dateisystem das Laufwerk erkennt (nicht formatiert oder
 `IFS=`-Zeile fehlt), ohne Datenträger nur `A:\`. Gefragt wird beim Aufbau des
 Baums (Laufwerk wechseln, F5), nicht beim Zeichnen.
 
+Strg+Alt+Buchstabe wechselte das Laufwerk und öffnete zugleich das Menü mit
+diesem Buchstaben (Strg+Alt+D: „Datei“, Strg+Alt+F: „Fenster“); behoben
+30.12.2026, `WM_SYSCHAR` mit Strg verfällt jetzt in der Hauptschleife.
+
 Ziehen und Ablegen wie WINFILE (`treectl.c`): Strg kopiert, Alt oder
 Umschalt verschiebt, sonst gleiches Laufwerk verschieben, anderes kopieren;
 Ziele: Ordner im Baum oder in der Liste eines Fensters, die Liste selbst

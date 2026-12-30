@@ -3542,6 +3542,11 @@ void main(void)
                 }
             }
         }
+        /* Strg+Alt+Buchstabe war oben schon das Laufwerk: das Zeichen dazu
+           oeffnete sonst noch das Menue (Strg+Alt+D: "Datei"). Bit 26 =
+           Strg, setzt die Oberflaeche */
+        if (mg.message == WM_SYSCHAR && (HIWORD(mg.lParam) & 0x0400))
+            continue;
         GuiTranslateMessage(&mg);
         GuiDispatchMessage(&mg);
     }
