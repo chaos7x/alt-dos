@@ -520,8 +520,8 @@ msgstr "PrinterPorts"
 msgid ",ATPCL,"
 msgstr ",ATPCL,"
 
-msgid "Das Programm fⁿr diesen Bereich fehlt (Setup-Disk. 6 oder 7)."
-msgstr "The program for this item is missing (Setup disk 6 or 7)."
+msgid "Das Programm fⁿr diesen Bereich fehlt (Setup-Disk. 6 bis 8)."
+msgstr "The program for this item is missing (Setup disk 6 to 8)."
 
 msgid "Der Bereich lΣ▀t sich nicht ÷ffnen."
 msgstr "This item could not be opened."
@@ -603,6 +603,12 @@ msgstr "MIDI Mapper"
 
 msgid "Verteilt MIDI-KanΣle auf GerΣte und KlΣnge."
 msgstr "Routes MIDI channels to devices."
+
+msgid "Codecs"
+msgstr "Codecs"
+
+msgid "Zeigt, was MP3 und andere Tonformate liest."
+msgstr "Shows what reads MP3 and other formats."
 
 msgid "&Klangbank..."
 msgstr "S&oundFont..."

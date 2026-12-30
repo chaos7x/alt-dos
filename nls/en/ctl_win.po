@@ -16,6 +16,9 @@ msgstr "Inactive Title Bar"
 msgid "Menⁿ"
 msgstr "Menu"
 
+msgid "Menⁿ und Dialoge"
+msgstr "Menu and Dialogs"
+
 msgid "Fensterhintergrund"
 msgstr "Window Background"
 

@@ -486,6 +486,7 @@ struct pinfo *plan_new(struct row *r, int log, int fs, unsigned long size)
         end = align_up(a + size);
         if (end > a + room)
             end = a + room;
+        end = fat_end(fs, a, end);
         k = add_gpt(a, end - a, fat_type(fs, 0, 0));
         f = &ds[d].li[k < 0 ? 0 : k];   /* voll: plan_can_new hat gewarnt */
         clr_info(f);
@@ -505,6 +506,7 @@ struct pinfo *plan_new(struct row *r, int log, int fs, unsigned long size)
     end = align_up((log ? a + spt : a) + size);     /* Zylinderende     */
     if (end > a + room)
         end = a + room;
+    end = fat_end(fs, log ? a + spt : a, end);
     t = fat_type(fs, end - a - (log ? spt : 0), end);
     if (log) {
         k = add_logical(a, end, t);

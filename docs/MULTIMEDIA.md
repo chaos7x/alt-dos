@@ -24,6 +24,7 @@ Video (AVI) und eine Klangauswahl in der eigenen Systemsteuerung.
 | 6 | Einstellbarer MIDI-Mapper `CTLMIDI.EXE` (nur 6.8) | erledigt (26.12.2026) |
 | 7 | Dekompressoren für fremde Programme (IC*), DrawDib mit verdichteten Bildern, installierbare Treiber, MCIWnd (nur 6.8) | erledigt (26.12.2026) |
 | 8 | Klangbank der AWE32/AWE64 im Fenster laden: `CTLAWE.EXE` (nur 6.8) | erledigt (26.12.2026) |
+| 9 | Codec-Dienst: MP3, AAC, ALAC, FLAC und Ogg Vorbis in PLAY und Medienwiedergabe, anmeldbare Dateileser und Dekoder (6.9) | erledigt (30.12.2026), `docs/CODEC.md`; verdichtete WAV-Dateien (ADPCM) und ACM für Win16 (`MSACM.DLL`) ebenso; Ton von AVI-Dateien, `waveOut`, MCI und Systemklänge auch verdichtet (`WAVEDEC.DLL`), Fenster „Codecs“ in der Systemsteuerung (`CTLCODEC.EXE`) |
 
 Lizenz: alles eigener Code (GPL-2.0-or-later). Wine bis 20020228 darf
 übernommen werden, Neueres nur nach Einzelfallentscheid des Nutzers.
@@ -327,7 +328,8 @@ ausgegeben als 24 Bit). Ein Bild dekodiert ab dem letzten
 Schlüsselbild bzw. ab dem aktuellen. Andere Formate: Fehler „Für dieses
 Videoformat gibt es keinen Dekompressor.“ (`MCIERR_AVI_NOCODEC`).
 
-**Ton**: PCM-Spur als vierter Besitzer des Tonstroms in
+**Ton**: PCM-Spur (seit 6.9 auch MP3, MP2, ADPCM, A-law, u-law,
+`docs/CODEC.md` „Tonausgabe der Oberfläche“) als vierter Besitzer des Tonstroms in
 `gui/mmsystem.c` (1 waveOut, 2 sndPlaySound, 3 MCI waveaudio, 4 AVI); der
 Tonthread holt die Stücke mit `av_feed()` aus der Datei (eigener
 Dateizeiger). Die Uhr der Wiedergabe ist der gespielte Ton (geschrieben

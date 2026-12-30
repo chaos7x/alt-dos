@@ -232,7 +232,7 @@ C="crypto pki sha512 tls rnd"
 fapi wget "$ALT -DCRYPTO_HOST -DCRYPT_C32" fapi/crypt32.c ../apps/task_wget.c ../apps/util.c $(printf '../apps/%s.c ' $C)
 # Netzlaufwerke: SMBCLI bedient sie (kernel7/ufs.c), NET verbindet
 fapi smbcli "$ALT -DCRYPTO_HOST -DCRYPT_C32" fapi/crypt32.c \
-    $(printf '../apps/%s.c ' task_smbcli util smb3c sha512 rnd crypto arcutil)
+    $(printf '../apps/%s.c ' task_smbcli tz util smb3c sha512 rnd crypto arcutil)
 fapi nc "$ALT" ../apps/task_nc.c ../apps/util.c
 # DOS-Box (docs/BOX-7X.md); -fno-delete-null-pointer-checks: ihr Speicher beginnt bei 0
 fapi dosbox "-Wl,-u,lib_com_open -include fapi32.h -fno-delete-null-pointer-checks -fno-strict-aliasing -Wno-maybe-uninitialized" box/main.c box/bios.c box/dev.c \

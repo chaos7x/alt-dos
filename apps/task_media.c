@@ -9,12 +9,20 @@
  * MCI-Befehle als Text (GuiMciSend = mciSendString), viermal je Sekunde
  * fragt das Programm Stelle und Zustand ab; nie mit "wait" (der Server
  * wartete sonst mit). Videos laufen im eigenen Fenster des Geraets.
+ * MP3, M4A, FLAC, Ogg und was sonst angemeldet ist (6.9): Codec-Dienst
+ * (codstr.h) in eigenen Threads, ohne MCI.
  * Aufruf: MEDIA [Datei] - mit Datei spielt es gleich. FX-Prozess.
  */
 #include "fapi.h"
 #include "atgui.h"
 #include "../include/athelp.h"
 #include "util.h"
+#ifdef FAPI32
+#include "codnone.h"                    /* 7.x: noch kein Codec-Dienst     */
+#else
+#include "codstr.h"
+#include "../codec/muldiv.h"
+#endif
 
 #define ID_PLAY     1
 #define ID_PAUSE    2
@@ -33,7 +41,7 @@
 
 static const char app[] = "Medienwiedergabe";
 static const char al[] = " medienw";    /* Alias (mit Leerzeichen davor) */
-static const char filt[] = "Medien|*.AVI;*.WAV;*.MID;*.RMI|Video (AVI)|*.AVI|"
+static const char filt[] = "Video (AVI)|*.AVI|"
                            "Klang (WAV)|*.WAV|MIDI|*.MID;*.RMI|Alle Dateien|*.*";
 static HWND hmain, hbar, hbtn[4];
 static HMENU hdev;
@@ -41,6 +49,7 @@ static char name[80];                   /* Anzeige: Datei oder "CD-Audio" */
 static char kind[24];                   /* Geraetetyp (status ... device type) */
 static char ans[128];
 static unsigned char open_, cd_, wdh, mode_, running;
+static unsigned char cod_;              /* 1 = ueber den Codec-Dienst    */
 static unsigned long len, pos;
 static unsigned shift;                  /* Leiste: Stelle >> shift        */
 
@@ -119,6 +128,58 @@ static void err_box(DWORD e)
     GuiMessageBox(hmain, t, app, MB_OK | MB_ICONEXCLAMATION);
 }
 
+/* ---- Codec-Dienst ------------------------------------------------------ */
+static void cod_err(unsigned e)
+{
+    static char t[200], a[FAPI_PATHLEN];
+    scopy(t, e == CS_FILE ? "Die Datei l\xE4sst sich nicht \xF6" "ffnen." :
+             e == CS_EMPTY ? "In der Datei ist nichts, was sich hier spielen l\xE4sst." :
+             e == CS_NODEC ? "F\xFC" "r dieses Format ist kein Dekoder angemeldet." :
+             e == CS_NORDR ? "Der Dateileser fehlt:\n" :
+             e == CB_NOFILE ? "Der Dekoder fehlt:\n" :
+             e == CB_NOCPU ? "Dieses Format braucht mindestens einen 486." :
+             e == CB_NOFPU ? "Dieses Format braucht einen Koprozessor." :
+             e == CB_NOMEM ? "Der Speicher reicht nicht." :
+             "Der Dekoder nimmt die Datei nicht an.", sizeof(t));
+    if (e == CS_NORDR || e == CB_NOFILE) {
+        GuiOemToAnsi(cs_mod_path, a);
+        scat(t, a, sizeof(t));
+    }
+    GuiMessageBox(hmain, t, app, MB_OK | MB_ICONEXCLAMATION);
+}
+/* ab p spielen; vorher angehalten */
+static void cod_play(unsigned long p)
+{
+    pos = cs_seek(p);
+    if (cs_go()) {
+        cod_err(CB_NOMEM);
+        mode_ = 3;
+        return;
+    }
+    running = 1;
+    mode_ = 1;
+}
+static int cod_poll(void)
+{
+    unsigned long op = pos;
+    if (mode_ != 1)
+        return 0;
+    if (cs_busy) {
+        pos = cs_where();
+        return pos != op;
+    }
+    running = 0;                        /* Ende                          */
+    mode_ = 3;
+    pos = len;
+    if (cs_result == CSR_NOAUD) {
+        pos = 0;
+        GuiMessageBox(hmain, "Die Soundkarte fehlt oder ist belegt.", app,
+                      MB_OK | MB_ICONEXCLAMATION);
+    } else if (wdh && cs_result == CSR_END)
+        cod_play(0);
+    return 1;
+}
+
 static void enable(void)
 {
     GuiEnableWindow(hbtn[0], open_ && mode_ != 1);
@@ -136,6 +197,8 @@ static int poll(void)
     unsigned char om = mode_;
     if (!open_)
         return 0;
+    if (cod_)
+        return cod_poll();
     if (!mci("status", "position"))
         pos = get_ul(ans);
     if (!mci("status", "mode")) {
@@ -186,11 +249,12 @@ static void show(void)
 
 static void do_close(void)
 {
-    if (open_) {
+    if (open_ && !cod_) {
         mci("stop", 0);
         mci("close", 0);
     }
-    open_ = cd_ = running = 0;
+    cs_close();
+    open_ = cod_ = cd_ = running = 0;
     mode_ = 0;
     len = pos = 0;
     name[0] = kind[0] = 0;
@@ -199,12 +263,67 @@ static void do_close(void)
     show();
 }
 
+static void opened(const char *path)
+{
+    static char t[120];
+    scopy(name, path ? base_name((char *)path) : "CD-Audio", sizeof(name));
+    scopy(t, app, sizeof(t));
+    scat(t, " - ", sizeof(t));
+    scat(t, name, sizeof(t));
+    GuiSetWindowText(hmain, t);
+    pos = 0;
+    poll();
+    set_bar();
+    show();
+}
+static unsigned cod_open(const char *path)
+{
+    static char o[FAPI_PATHLEN];
+    unsigned e, i;
+    GuiAnsiToOem(path, o);
+    e = cs_open(o, 0, 0);
+    if (e)
+        return e;
+    open_ = cod_ = 1;
+    mode_ = 5;
+    len = cs.total;
+    if (cs.format == CODEC_ID('v','o','r','b'))
+        scopy(kind, "Vorbis", sizeof(kind));
+    else if (cs.format == CODEC_ID('m','s','a','d') || cs.format == CODEC_ID('i','m','a','w'))
+        scopy(kind, "ADPCM", sizeof(kind));
+    else {
+        for (i = 0; i < 4; i++)
+            kind[i] = up(((char *)&cs.format)[i]);
+        while (i && kind[i - 1] == ' ')
+            i--;
+        kind[i] = 0;
+    }
+    if (cs.bitrate >= 1000) {
+        scat(kind, " ", sizeof(kind));
+        put_ul(kind + slen(kind), muldiv(cs.bitrate, 1, 1000));
+        scat(kind, " kbit/s", sizeof(kind));
+    }
+    opened(path);
+    return 0;
+}
+
 /* Datei oder CD oeffnen (path == 0: CD-Audio) */
 static int do_open(const char *path)
 {
-    static char c[200], t[120];
+    static char c[FAPI_PATHLEN + 40];
     DWORD e;
+    unsigned k = CS_UNKNOWN;
     do_close();
+    if (path && cs_known(path)) {
+        k = cod_open(path);
+        if (!k)
+            return 1;
+        if (k != CS_UNKNOWN) {
+            cod_err(k);
+            show();
+            return 0;
+        }
+    }
     if (path) {
         scopy(c, "open \"", sizeof(c));
         scat(c, path, sizeof(c));
@@ -214,6 +333,8 @@ static int do_open(const char *path)
         scopy(c, "open cdaudio alias medienw shareable", sizeof(c));
     ans[0] = 0;
     if ((e = GuiMciSend(c, ans, sizeof(ans))) != 0) {
+        if (path && k == CS_UNKNOWN && !cod_open(path))
+            return 1;                   /* Endung fremd, Inhalt bekannt  */
         err_box(e);
         show();
         return 0;
@@ -226,15 +347,7 @@ static int do_open(const char *path)
               sizeof(kind));
     mci("set", "time format milliseconds");
     len = mci("status", "length") ? 0 : get_ul(ans);
-    scopy(name, path ? base_name((char *)path) : "CD-Audio", sizeof(name));
-    scopy(t, app, sizeof(t));
-    scat(t, " - ", sizeof(t));
-    scat(t, name, sizeof(t));
-    GuiSetWindowText(hmain, t);
-    pos = 0;
-    poll();
-    set_bar();
-    show();
+    opened(path);
     return 1;
 }
 
@@ -244,6 +357,11 @@ static void play(void)
     if (!open_)
         return;
     poll();
+    if (cod_) {
+        if (mode_ != 1)
+            cod_play(len && pos + 50 >= len ? 0 : pos);
+        return;
+    }
     if (len && pos + 50 >= len)         /* am Ende: von vorn             */
         mci("seek", "to start");
     if ((e = mci("play", 0)) != 0) {
@@ -262,6 +380,13 @@ static void seek_to(unsigned long p)
         return;
     if (p > len)
         p = len;
+    if (cod_) {
+        cs_stop();
+        pos = p;
+        if (was)
+            cod_play(p);
+        return;
+    }
     scopy(t, "to ", sizeof(t));
     put_ul(t + 3, p);
     mci("seek", t);
@@ -302,7 +427,11 @@ static void paint(HWND h)
         r.top += 18;
         scopy(t, kind, sizeof(t));
         scat(t, ": ", sizeof(t));
-        scat(t, name, sizeof(t));
+        if (slen(t) + slen(name) > AW / 8) {    /* lang: Anfang zeigen    */
+            scat(t, name, AW / 8 - 3);
+            scat(t, "...", sizeof(t));
+        } else
+            scat(t, name, sizeof(t));
         GuiSetTextColor(dc, RGB(0, 160, 0));
         GuiDrawTextB(dc, t, -1, &r, DT_CENTER | DT_SINGLELINE);
     }
@@ -312,7 +441,10 @@ static void paint(HWND h)
 static long mainproc(HWND h, WORD m, WORD wp, DWORD lp)
 {
     static const char *lab[4] = { "Spielen", "Pause", "Stopp", "Auswurf" };
-    static char file[260];
+    static char file[260], fl[480];
+#ifndef FAPI32
+    static char ex[160];
+#endif
     short i;
     switch (m) {
     case WM_CREATE:
@@ -356,20 +488,42 @@ static long mainproc(HWND h, WORD m, WORD wp, DWORD lp)
         case ID_PAUSE:
             if (mode_ == 2)
                 play();
-            else
+            else if (cod_) {
+                pos = cs_where();
+                cs_stop();
+                mode_ = 2;
+            } else
                 mci("pause", 0);
             break;
         case ID_STOP:
+            running = 0;
+            if (cod_) {
+                cs_stop();
+                pos = 0;
+                mode_ = 3;
+                break;
+            }
             mci("stop", 0);
             mci("seek", "to start");
-            running = 0;
             break;
         case ID_AUSWURF:
             mci("set", "door open");
             break;
         case ID_OEFFNEN:
             file[0] = 0;
-            if (GuiFileDialog(h, 0, "\xD6" "ffnen", filt, file, 170 /* do_open: c */) && file[0] &&
+#ifdef FAPI32
+            scopy(fl, "Medien|*.AVI;*.WAV;*.MID;*.RMI|", sizeof(fl));
+#else
+            cs_exts(ex, sizeof(ex));
+            scopy(fl, "Medien|", sizeof(fl));
+            scat(fl, ex, sizeof(fl));
+            scat(fl, ";*.AVI;*.WAV;*.MID;*.RMI|", sizeof(fl));
+            scat(fl, "Musik (MP3, M4A, FLAC, Ogg)|", sizeof(fl));
+            scat(fl, ex, sizeof(fl));
+            scat(fl, "|", sizeof(fl));
+#endif
+            scat(fl, filt, sizeof(fl));
+            if (GuiFileDialog(h, 0, "\xD6" "ffnen", fl, file, 170 /* do_open: c */) && file[0] &&
                 do_open(file))
                 play();
             return 0;
@@ -387,12 +541,21 @@ static long mainproc(HWND h, WORD m, WORD wp, DWORD lp)
             GuiSendMessage(h, WM_CLOSE, 0, 0);
             return 0;
         case ID_INFO:
+#ifdef FAPI32
             GuiMessageBox(h, "Medienwiedergabe der AT-DOS-Oberfl\xE4" "che\n\n"
                           "Spielt Videos (AVI), Kl\xE4nge (WAV), MIDI-Dateien\n"
                           "und Audio-CDs \xFC" "ber die MCI-Ger\xE4te der Oberfl\xE4" "che.\n"
                           "Videos erscheinen in einem eigenen Fenster.\n\n"
                           "Aufruf auch als MEDIA Datei (spielt gleich).",
                           app, MB_OK | MB_ICONINFORMATION);
+#else
+            GuiMessageBox(h, "Medienwiedergabe der AT-DOS-Oberfl\xE4" "che\n\n"
+                          "Spielt Videos (AVI), Kl\xE4nge (WAV), Musik (MP3, M4A,\n"
+                          "FLAC, Ogg), MIDI-Dateien und Audio-CDs.\n"
+                          "Videos erscheinen in einem eigenen Fenster.\n\n"
+                          "Aufruf auch als MEDIA Datei (spielt gleich).",
+                          app, MB_OK | MB_ICONINFORMATION);
+#endif
             return 0;
         }
         poll();

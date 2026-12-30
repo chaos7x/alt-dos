@@ -2145,6 +2145,9 @@ beim Schließen verschwindet sie. In eine vorhandene Datei hinein nimmt es nicht
 **Grenzen:** kein `notify`, keine Fensterbefehle (`window`, `put`) in MCI, eine
 Video-Datei höchstens 2 GB. MIDI braucht eine Sound Blaster, AdLib oder MPU-401.
 
+Verdichtete Musik (MP3, AAC, FLAC, Ogg) spielt die 6.9 über ihren Codec-Dienst (`docs/CODEC.md`). Den gibt es in der 7.x noch
+nicht: `PLAY` und die Medienwiedergabe bekommen dort `apps/codnone.h`, das keine Datei kennt.
+
 ## Diagnose: Geräte und Treiber
 
 28.12.2026, Auftrag des Nutzers. `SYSINFO` („Diagnose“ in der Hauptgruppe) ist das Programm

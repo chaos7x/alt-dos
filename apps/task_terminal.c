@@ -93,7 +93,7 @@ static char conn[32];                   /* gespeicherte Verbindung        */
 static const char *const typet[3] = { "COM", "SSH", "Telnet" };
 static WORD comerr;
 static BYTE msr, running = 1;
-static char file[128], ofile[128], line[256];
+static char file[FAPI_PATHLEN], ofile[FAPI_PATHLEN], line[300];
 static VTCELL shadow[25 * 80];
 static WORD hist, hist_n, hist_p;       /* Rueckblick: Segment, Zeilen, naechste */
 static WORD back;                       /* so viele Zeilen ueber dem Ende */
@@ -170,6 +170,10 @@ static void hist_add(void)
     hist_p = (hist_p + 1) % HIST;
     if (hist_n < HIST)
         hist_n++;
+    else {                              /* Rueckblick voll: Auswahl wandert mit */
+        if (sy0) sy0--;
+        if (sy1) sy1--;
+    }
     if (back && back < HIST)            /* wer zurueckblaettert, bleibt stehen */
         back++;
 }
@@ -632,8 +636,8 @@ static void menus(void)
 static void t_end(const char *msg)
 {
     BYTE x = tmode >= T_XSEND;
-    if (fh)
-        DosClose(fh);
+    if (fh && FAPI_FAILED(DosClose(fh)) && (tmode == T_TRECV || tmode == T_XRECV))
+        msg = "Schreiben nicht m\xF6glich - ist der Datentr\xE4ger voll?";
     fh = 0;
     tmode = T_NONE;
     xtry = 0;
@@ -647,7 +651,7 @@ static void t_end(const char *msg)
 
 static BOOL t_file(BYTE mode)
 {
-    static char f[128];
+    static char f[FAPI_PATHLEN];
     const char *fl = mode == T_TSEND || mode == T_TRECV ? "Texte|*.TXT|Alle Dateien|*.*" : "Alle Dateien|*.*";
     BYTE wr = mode == T_TRECV || mode == T_XRECV;
     const char *b;
@@ -1128,7 +1132,7 @@ static void open_file(const char *f)
 
 static BOOL save_file(BYTE as)
 {
-    static char f[128];
+    static char f[FAPI_PATHLEN];
     WORD h;
     scopy(f, file, sizeof(f));
     if (!as && !f[0] && conn[0]) {              /* gespeicherte Verbindung */
@@ -1851,7 +1855,7 @@ static BOOL quit_ok(void)
 
 static void command(WORD id)
 {
-    static char f[128];
+    static char f[FAPI_PATHLEN];
     switch (id) {
     case ID_NEW:
         if (tmode || !quit_ok()) return;
@@ -2099,7 +2103,10 @@ void main(void)
     vt_scr = (VTCELL __far *)MK_FP(vt_sel, 0);
     load("WIN.INI", "Terminal");
     DosGetArgs(args);
-    word(skip(args), a1, sizeof(a1));
+    if (*skip(args) == '"')
+        word(skip(args), a1, sizeof(a1));
+    else                                /* ein Name, auch mit Leerzeichen */
+        scopy(a1, skip(args), sizeof(a1));
     vt_rows = 0;
     set_rows();
     oem = GuiGetStockObject(OEM_FIXED_FONT);

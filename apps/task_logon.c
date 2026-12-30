@@ -34,13 +34,16 @@
 #include "net.h"
 #include "krb5.h"
 #include "ldapc.h"
+#include "utf.h"
 
 static char args[FAPI_ARGLEN], w[256], kpath[FAPI_PATHLEN], user[64], pass[128];
 static char fq[96], hdir[160], hdrv[4], ts[20], ev[200];
 static struct djfile df;
 static struct kcred hs;
 static u8 kb1[KBUF], kb2[KBUF];
-static unsigned quiet, phase;           /* phase 1: Heimlaufwerk          */
+static char u8n[128], u8p[256];         /* Name, Kennwort in UTF-8        */
+static unsigned quiet, nogpo, phase;    /* phase 1: Heimlaufwerk          */
+static void rest(void);
 
 static void out(const char *s) { DosWrite(STDOUT, s, slen(s)); }
 static void say(const char *s) { if (!quiet) out(s); }
@@ -55,6 +58,8 @@ void fail(const char *m, unsigned rc)
     out("\r\n");
     if (sh)
         DosClose(sh);
+    if (rc == 3)                        /* der Rest der Anmeldung haengt  */
+        rest();                         /* nicht am Heimlaufwerk          */
     cr_zero(&df, sizeof(df));
     cr_zero(pass, sizeof(pass));
     DosExit(rc);
@@ -131,7 +136,6 @@ static void home_ldap(void)
 {
     struct tlv m, e, t, a, v, s;
     const u8 *p, *q, *r;
-    unsigned n;
     lconnect();
     rootdse();
     sasl_bind();
@@ -145,7 +149,7 @@ static void home_ldap(void)
     der_prim(0x01, "\0", 1);
     der_open(0xA3);                     /* (sAMAccountName=user)          */
     oct("sAMAccountName");
-    oct(user);
+    oct(u8n);
     der_close();
     der_open(0x30);
     oct("homeDirectory");
@@ -173,9 +177,7 @@ static void home_ldap(void)
             if (der_get(&r, v.p + v.n, &v) || v.tag != 0x04)
                 continue;
             if (t.n == 13 && !cr_cmp(t.p, "homeDirectory", 13)) {
-                n = v.n < sizeof(hdir) - 1 ? v.n : sizeof(hdir) - 1;
-                cr_cpy(hdir, v.p, n);
-                hdir[n] = 0;
+                utf_437(hdir, sizeof(hdir), v.p, v.n);
             } else if (t.n == 9 && !cr_cmp(t.p, "homeDrive", 9) && v.n == 2) {
                 hdrv[0] = (char)up(v.p[0]);
                 hdrv[1] = v.p[1];
@@ -255,11 +257,22 @@ static void gpupdate(void)
     DosExecPgm(cl, EXEC_SYNC);          /* fehlt es: nichts zu tun        */
 }
 
+static void rest(void)
+{
+    phase = 0;
+    restore();
+    /* Kurznachrichten (NET SEND) auch an den Benutzernamen; ohne NETBIOS.EXE
+       oder bei vergebenem Namen bleibt es beim Rechnernamen */
+    NetMessageNameAdd("", user, 0);
+    if (!nogpo)
+        gpupdate();
+}
+
 void main(void)
 {
     char *a;
     const char *e;
-    unsigned i, nohome = 0, nogpo = 0, tries;
+    unsigned i, nohome = 0, tries;
 
     DosGetArgs(args);
     for (a = skip(args); *a; a = next_word(a)) {
@@ -295,8 +308,11 @@ void main(void)
         scat(w, user, sizeof(w));
         scat(w, ": ", sizeof(w));
         ask(w, pass, sizeof(pass), 1);
-        e = krb_kinit(user, df.realm, pass, &tgt);
+        utf_from(user, u8n, sizeof(u8n));       /* Kerberos: UTF-8        */
+        utf_from(pass, u8p, sizeof(u8p));
         cr_zero(pass, sizeof(pass));
+        e = krb_kinit(u8n, df.realm, u8p, &tgt);
+        cr_zero(u8p, sizeof(u8p));
         if (!e)
             break;
         out(e);
@@ -320,7 +336,7 @@ void main(void)
         out("$ beim DC nicht nutzbar: ");
         fail(e, 1);
     }
-    if (!krb_host_ok(&hs, &df, user)) {
+    if (!krb_host_ok(&hs, &df, u8n)) {
         cr_zero(&tgt, sizeof(tgt));
         fail("Der DC konnte sich nicht ausweisen (Rechnerschl\x81ssel passt nicht) -\r\n"
              "Anmeldung abgelehnt. Falscher DC, Rechnerkonto neu angelegt (DOMJOIN)\r\n"
@@ -345,7 +361,7 @@ void main(void)
     setenv2("LOGONSERVER", w);
     krb_tstr(tgt.end, ts);
     say("Angemeldet als ");
-    say(tgt.cname);
+    say(user);
     say("@");
     say(tgt.realm);
     say(" (DC ");
@@ -358,12 +374,7 @@ void main(void)
         renew_pw();
     if (!nohome)
         home();
-    restore();
-    /* Kurznachrichten (NET SEND) auch an den Benutzernamen; ohne NETBIOS.EXE
-       oder bei vergebenem Namen bleibt es beim Rechnernamen */
-    NetMessageNameAdd("", user, 0);
-    if (!nogpo)
-        gpupdate();
+    rest();
     cr_zero(&df, sizeof(df));
     DosExit(0);
 }

@@ -1,0 +1,65 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/codplay.h, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "Dekoder fehlt - "
+msgstr "no decoder - "
+
+msgid "Dekoder braucht einen Koprozessor - "
+msgstr "decoder needs a coprocessor - "
+
+msgid "zu wenig Speicher - "
+msgstr "out of memory - "
+
+msgid "zu wenig Speicher"
+msgstr "out of memory"
+
+msgid "kein Dekoder - "
+msgstr "bad decoder - "
+
+msgid "der Dekoder kennt /H oder /M nicht"
+msgstr "decoder has no /H or /M"
+
+msgid "keine Tondaten - "
+msgstr "no audio data - "
+
+msgid "Audiogerät belegt oder Format nicht möglich"
+msgstr "Audio device busy or bad format"
+
+msgid " Aussetzer: der Rechner kommt nicht nach (/H und /M brauchen weniger)\r\n"
+msgstr " dropouts: the machine is too slow (/H and /M need less)\r\n"
+
+msgid " s Ton, Rechenzeit "
+msgstr " s audio, CPU time "
+
+msgid " Fehler\r\n"
+msgstr " errors\r\n"
+
+msgid " kbit/s, "
+msgstr " kbit/s, "
+
+msgid " Hz, stereo\r\n"
+msgstr " Hz, stereo\r\n"
+
+msgid " Hz, mono\r\n"
+msgstr " Hz, mono\r\n"
+
+msgid "Dekoder braucht einen 486 - "
+msgstr "decoder needs a 486 - "
+
+msgid "darin ist nichts, was PLAY spielen kann - "
+msgstr "nothing in it that PLAY can play - "
+
+msgid "der Dekoder nimmt die Datei nicht an - "
+msgstr "the decoder rejects the file - "
+
+msgid " Aussetzer: der Rechner kommt nicht nach\r\n"
+msgstr " dropouts: the machine is too slow\r\n"
+
+msgid "unbekanntes Format - "
+msgstr "unknown format - "
+
+msgid "Dateileser fehlt - "
+msgstr "no file reader - "
+
+msgid "kein Dekoder angemeldet für "
+msgstr "no decoder registered for "

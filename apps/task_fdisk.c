@@ -161,9 +161,9 @@ static void wait_esc(const char *t)
         ;
 }
 
-static unsigned mb(unsigned long sectors)
+static unsigned long mb(unsigned long sectors)
 {
-    return (unsigned)(sectors >> 11);
+    return sectors >> 11;
 }
 
 static unsigned pct(unsigned long part, unsigned long total)
@@ -176,7 +176,7 @@ static unsigned pct(unsigned long part, unsigned long total)
 }
 
 /* Eingabefeld in Zeile r: text, Punkte bis FC, [Vorgabe]. allow: erlaubte
-   Zeichen ("0123456789%" oder "JN"). Erste Taste ersetzt die Vorgabe.
+   Zeichen ("0123456789%" oder "JN", "*" = alle). Erste Taste ersetzt die Vorgabe.
    -> 0 und Text in lb, -1 = Esc */
 static int field(int r, const char *text, const char *def, const char *allow)
 {
@@ -188,7 +188,7 @@ static int field(int r, const char *text, const char *def, const char *allow)
         ;
     if (allow[i] && w < 5)
         w = 5;                          /* Groesse in MByte oder %      */
-    if (slen(allow) > 30)
+    if (allow[0] == '*')
         w = 11;                         /* Datentraegerbezeichnung      */
     scopy(tb, text, sizeof(tb));        /* text darf in ln liegen       */
     lclr();
@@ -232,7 +232,7 @@ static int field(int r, const char *text, const char *def, const char *allow)
             c = (unsigned char)allow[0];        /* "JN", englisch "YN"     */
         for (i = 0; allow[i] && (unsigned char)allow[i] != c; i++)
             ;
-        if (!allow[i])
+        if (allow[0] == '*' ? c < ' ' : !allow[i])
             continue;
         if (fresh) {
             n = 0;
@@ -327,7 +327,7 @@ static void total_line(int r)
 {
     lclr();
     lseq(4, "Speicherplatz auf Festplatte insgesamt: ", mb(di.sectors),
-         " MByte (1 MByte = 1048576 Byte)");
+         di.sectors >> 11 > 99999UL ? " MByte" : " MByte (1 MByte = 1048576 Byte)");
     lend();
     at(r, 0, ln);
 }
@@ -423,7 +423,8 @@ static unsigned long ask_size(int r, const char *text, unsigned long avail,
         if (v > 0 && was_pct && v <= 100)
             s = div32(mul32(base >> 7, (unsigned)v), 100, 0) << 7;   /* % */
         else if (v > 0 && !was_pct)
-            s = (unsigned long)v == (avail >> 11) ? avail : (unsigned long)v << 11;
+            s = (unsigned long)v == (avail >> 11) ? avail :
+                v > 0x1FFFFFL ? 0xFFFFFFFFUL : (unsigned long)v << 11;
         else
             s = 0;
         if (s && s <= avail)
@@ -496,7 +497,7 @@ static void create_primary(int extended)
         total_line(14);
         lclr();
         lput(4, "Verf\x81gbarer Speicherplatz f\x81r Partition: ");
-        lput(46, ns(mb(avail), 5));
+        lput(44, ns(mb(avail), 7));
         lput(52, "MByte (");
         lput(59, ns(pct(avail, di.sectors), 0));
         lput(59 + slen(nb), "%)");
@@ -512,6 +513,8 @@ static void create_primary(int extended)
     end = align_up(start + size);       /* auf Zylinderende             */
     if (end > start + avail)
         end = start + avail;
+    if (!extended)
+        end = fat_end(fs_sel, start, end);
     pt[slot].start = start;
     pt[slot].size = end - start;
     pt[slot].boot = 0;
@@ -591,6 +594,7 @@ static void create_logical(void)
         end = align_up(ebr + spt + size);
         if (end > pend)
             end = pend;
+        end = fat_end(fs_sel, ebr + spt, end);
         n = add_logical(ebr, end, fat_type(fs_sel, end - ebr - spt, end));
         if (write_ebrs()) {
             del_logical((unsigned)n);
@@ -621,6 +625,9 @@ static void menu_create(void)
         if (k == 3) { create_logical(); return; }
     }
 }
+
+/* davon startet AT-DOS: FAT, HPFS und ext2/ext3 (SYS) */
+static int can_boot(unsigned char t) { return is_fat(t) || t == 0x83; }
 
 static char lw_msg[] = "?:";
 static void menu_active(void)
@@ -657,7 +664,7 @@ static void menu_active(void)
                 error("Unzul\x84ssige Eingabe.");
                 continue;
             }
-            if (!is_fat(lg[l].type)) {
+            if (!can_boot(lg[l].type)) {
                 error("Nur DOS-Laufwerke k\x94nnen aktiviert werden.");
                 wait_esc(0);
                 return;
@@ -684,7 +691,7 @@ static void menu_active(void)
                 error("Unzul\x84ssige Eingabe.");
                 continue;
             }
-            if (!is_fat(pt[k - 1].type)) {
+            if (!can_boot(pt[k - 1].type)) {
                 error("Nur prim\x84re DOS-Partitionen k\x94nnen aktiviert werden.");
                 wait_esc(0);
                 return;
@@ -716,6 +723,15 @@ static void menu_active(void)
     }
 }
 
+/* Bezeichnungen vergleichen, auch mit Leerzeichen darin (same() hoert
+   dort auf) */
+static int same_label(const char *a, const char *b)
+{
+    while (*a && up(*a) == up(*b))
+        a++, b++;
+    return !*a && !*b;
+}
+
 /* Bezeichnung zur Bestaetigung (wie MS-DOS), danach J/N */
 static int sure(int r, unsigned long start)
 {
@@ -723,9 +739,9 @@ static int sure(int r, unsigned long start)
     vol_info(start, label, sys);
     if (label[0]) {
         if (field(r++, "Geben Sie die Datentr\x84gerbezeichnung ein", "",
-                  "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-") < 0)
+                  "*") < 0)
             return 0;
-        if (!same(lb, label)) {
+        if (!same_label(lb, label)) {
             error("Datentr\x84gerbezeichnung stimmt nicht \x81" "berein.");
             wait_esc(0);
             return 0;
@@ -1045,7 +1061,7 @@ void main(void)
         return;
     }
     if (same(a, "/MBR")) {              /* Startcode erneuern           */
-        if (open_disk(0, LOCK)) {
+        if (open_disk(0, LOCK) && open_disk(0, 2)) {    /* 2: Platte in Gebrauch */
             puts("Die erste Festplatte ist nicht verf\x81gbar.\r\n");
             DosExit(1);
         }

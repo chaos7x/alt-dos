@@ -407,3 +407,6 @@ msgstr ""
 "\r\n"
 "Switches may be given in any order.\r\n"
 "Mount with LOOP X: file, dismount with LOOP X: /D.\r\n"
+
+msgid "Teile der Verwaltung sind nicht lesbar - die BITFAT bleibt, wie sie ist.\r\n"
+msgstr "Parts of the tables cannot be read - the BITFAT is left as it is.\r\n"

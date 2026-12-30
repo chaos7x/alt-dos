@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/codreg.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "READER AUDIO.RDR MP3 MP2 MPA M4A M4B MP4 AAC FLAC FLA OGG OGA"
+msgstr "READER AUDIO.RDR MP3 MP2 MPA M4A M4B MP4 AAC FLAC FLA OGG OGA"
+
+msgid "DECODER MP3.COD mp3 mp2 mp1"
+msgstr "DECODER MP3.COD mp3 mp2 mp1"
+
+msgid "DECODER WAVE.COD msad imaw alaw ulaw"
+msgstr "DECODER WAVE.COD msad imaw alaw ulaw"
+
+msgid "DECODER AV.COD aac alac flac vorb"
+msgstr "DECODER AV.COD aac alac flac vorb"

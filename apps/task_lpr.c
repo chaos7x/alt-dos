@@ -211,6 +211,10 @@ static int lpd_send(unsigned h)
 
     for (len = 0; (n = DosRead(h, buf, sizeof(buf))) != 0 && !FAPI_FAILED(n); )
         len += n;
+    if (n) {
+        why = "Die Datei ist nicht lesbar";
+        return 1;
+    }
     if (!len)
         return 0;
     pos = 0;
@@ -266,6 +270,10 @@ static int lpd_send(unsigned h)
             if (sock == 0xFFFF || tries == 8)
                 goto bad;
         }
+    }
+    if (n) {                            /* nie ein halbes Blatt melden    */
+        why = "Die Datei ist nicht lesbar";
+        goto bad;
     }
     if (put("", 1) != 1 || ack())
         goto bad;
@@ -720,6 +728,10 @@ static void print(char *name)
                 if (r)
                     tries = 0;
             }
+        if (n) {                        /* IPP: ohne Schluss = verworfen  */
+            hang_up();
+            fail("Die Datei ist nicht lesbar");
+        }
         if (job_end())
             fail(why);
     }

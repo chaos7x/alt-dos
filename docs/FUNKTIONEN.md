@@ -394,7 +394,8 @@ Weiterarbeit der 286-Linie (freigegeben: `5.0` bis `5.8`, neueste: `v5.8`).
   die Maus wirkt im Fenster wie im Vollbild (Programme mit MouOpen und
   INT 33h der DOS-Box, z. B. MSD; `VW_MOUSE`, 18.12.2026)
 - Systemsteuerung (`CONTROL.EXE`, 6.6, eigener Entwurf, FX-Prozess):
-  Farben (Schemata, seit 6.7 auch eigene, jedes Element einzeln), Desktop
+  Farben (Schemata, seit 6.7 auch eigene, jedes Element einzeln, seit 6.9
+  auch „Redmond“; Menüs und Dialoge folgen seitdem dem Schema), Desktop
   (6.7: Hintergrundbild, Muster, Bildschirmschoner mit `ATSAVER.SCR`,
   Blinkrate), Maus (seit 6.7 Zeigergeschwindigkeit, Doppelklick, Tasten
   tauschen), Tastatur (Verzögerung, Wiederholrate), Datum/Uhrzeit,
@@ -3130,7 +3131,21 @@ SETUP erkennt die Karte (`docs/TREIBER.md` „Ältere Soundkarten“).
 `PLAY Datei` spielt WAV, VOC, MIDI (über den MPU-401, mit
 `/FM` oder ohne MPU über eigene FM-Instrumente) und IMF (AdLib-Musik aus
 Spielen, `/R:700`) – Beispiele in `\DEMO`: `SOUND.WAV`, `ODE.MID`,
-`ODE.IMF` (Ode an die Freude) –, `MIXER [Regler Wert]`
+`ODE.IMF` (Ode an die Freude) –, dazu (6.9, 30.12.2026) MP3 und
+MP2 über den 32-Bit-Dekoder `\DOS\SYSTEM\MP3.COD` (`/H` halbe Abtastrate,
+`/M` Mono, `/T` Rechenzeit messen, `docs/CODEC.md`), ebenso M4A (AAC-LC,
+ALAC), AAC, FLAC und Ogg Vorbis über `\DOS\SYSTEM\AV.COD` (libavcodec aus
+FFmpeg 8.0, LGPL-2.1+, braucht einen 486 mit Koprozessor, flüssig ab
+Pentium, `docs/CODEC-AV.md`). Beide spielt auch die Medienwiedergabe, mit
+Zeit und Springen. Welche Dateileser (`*.RDR`) und Dekoder (`*.COD`) es
+gibt, zeigt und ändert `CODECS` (`/ADD`, `/OFF`, `/DEL`; Registry
+`…\Control\MediaCodecs`, `docs/CODEC.md` „Codec-Dienst“). Verdichtete
+WAV-Dateien (MS- und IMA-ADPCM, A-law, u-law, MP3) spielen beide ebenso
+(`WAVE.COD`); Win16-Programme bekommen dieselben Dekoder über den Audio
+Compression Manager (`MSACM.DLL`, nur dekodieren). Dieselben Formate
+nehmen auch der Ton von AVI-Videos, `waveOut`, MCI und die Systemklänge
+(`WAVEDEC.DLL`), und die Systemsteuerung verwaltet die Module mit dem Symbol
+„Codecs“ (`CTLCODEC.EXE`, `docs/CODEC.md`); `MIXER [Regler Wert]`
 stellt die Lautstärke (MASTER, WAVE, FM, CD, LINE, MIC); sie bleibt seit
 6.9 über den Neustart erhalten (`\DOS\SYSTEM\MIXER.INI`,
 `docs/MULTIMEDIA.md` „Lautstärke merken“). AWE32/64: den
@@ -3210,7 +3225,7 @@ maßgeblich sind die Listen in build.sh):
 | 5 `atdos-fd5.img` | TCPIP und Netzprogramme, USB, exFAT, W32/CIRRUS/S3VIRGE/MACH64, EMU387, PCMCIA, ECC, VNE2000, NetBIOS, OS/2-DLLs, GW-BASIC, NOTEPAD (seit 22.12.2026), übrige GUI-Programme |
 | 6 `atdos-fd6.img` | seit 23.12.2026 (Platz für die englischen Texte): PROGMAN, BACKUP/RESTORE, Domänenanmeldung (LOGON, KINIT), DIG, COREFONT, Systemklänge, seit 6.9 SNTP und UPTIME; seit 6.8 WIN16.DLL, seit 6.9 W16PROC |
 | 7 `atdos-fd7.img` | seit 26.12.2026 (6.8, die anderen waren voll): Zubehör der Oberfläche – WRITE, RECORDER, CALENDAR, TERMINAL, CHARMAP, SOL, CLIPBRD, PACKAGER, CTLMIDI, CTLAWE, die Hilfe ATDOSDE.HLP/ATDOSEN.HLP; dazu DISKMAN und DEVMGR |
-| 8 `atdos-fd8.img` | seit 29.12.2026 (6.9, die anderen waren voll): `S3.SYS` und `S3.GDR` für die älteren S3-Karten, `VMSVGA.SYS`, `TDFX.SYS` und `TDFX.GDR` für 3dfx; von den anderen herüber, damit dort wieder Platz ist: Ton und Medien (PLAY, MIXER, SOUNDREC, CDPLAYER, MEDIA), SSH-Server, CURL, TCPDUMP, WHOIS, NC, WATCH, POPUP, DOMJOIN, GPUPDATE, Kartei, Reversi, Minesweeper; Neues hierher |
+| 8 `atdos-fd8.img` | seit 29.12.2026 (6.9, die anderen waren voll): `S3.SYS` und `S3.GDR` für die älteren S3-Karten, `VMSVGA.SYS`, `TDFX.SYS` und `TDFX.GDR` für 3dfx; von den anderen herüber, damit dort wieder Platz ist: Ton und Medien (PLAY, MIXER, SOUNDREC, CDPLAYER, MEDIA, CODECS, CTLCODEC, die Dekoder), SSH-Server, CURL, TCPDUMP, WHOIS, NC, WATCH, POPUP, DOMJOIN, GPUPDATE, Kartei, Reversi, Minesweeper; Neues hierher |
 
 Alle tragen im Stamm `SETUP.ID` (Nummer, belegte KB je Diskette –
 so viele Zahlen, wie es Disketten gibt; SETUP fragt sie der Reihe nach ab;

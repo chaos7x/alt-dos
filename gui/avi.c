@@ -22,7 +22,7 @@
  * Geraets (gdi_vfmt: Nummer, 16 oder 32 Bit) - umgerechnet werden nur
  * die Farben der Codebuecher und Bloecke, nicht jeder Punkt jedes Bildes.
  *
- * Ton (PCM wie waveaudio) laeuft als Besitzer 4 ueber den Strom von
+ * Ton (PCM oder verdichtet wie waveaudio) laeuft als Besitzer 4 ueber den Strom von
  * mmsystem.c; der Tonthread holt mit av_feed() die Stuecke aus der Datei
  * (eigenes Handle). Die Uhr der Wiedergabe ist der gespielte Ton (wie
  * MCIAVI), ohne Ton (oder nach seinem Ende) DosQTicks. av_tick() aus der
@@ -78,8 +78,9 @@ BOOL  API DeleteObject(HGDIOBJ o);
 #define SRCCOPY         0x00CC0020UL
 
 #define TSH     12                      /* Tabellen: 4096 Eintraege je    */
-#define TPS     (1u << TSH)             /* Segment zu 8 Byte, bis 8       */
-#define NTS     8                       /* Segmente = 32768 Bilder        */
+#define TPS     (1u << TSH)             /* Segment zu 8 Byte, bis NTS     */
+#define NTS     32                      /* Segmente = 131072 Bilder bzw.
+                                           Tonstuecke (MP3: je Rahmen eins) */
 #define KEYF    0x80000000UL
 #define NONE    0xFFFFFFFFUL
 #define ABUF    4096
@@ -95,7 +96,10 @@ struct avst {
     DWORD nf, na;                       /* Bilder, Tonstuecke             */
     WORD  vt[NTS], at[NTS];             /* Tabellen                       */
     DWORD alen;                         /* Ton gesamt (Byte)              */
-    PCMWAVEFORMAT af;
+    WAVEFMT ax;                         /* Format des Tons samt Anhang    */
+#define af ax.f
+    DWORD arate, ascale;                /* arate != 0: MP3, ein Rahmen je
+                                           Stueck, Stelle ueber ihre Zahl */
     BYTE  has_a, mute;
     DWORD cur;                          /* Bild im Puffer (NONE)          */
     DWORD pos;                          /* Stelle, wenn angehalten        */
@@ -118,7 +122,7 @@ struct avst {
     BYTE  bi[40 + 1024];                /* BITMAPINFO fuer StretchDIBits  */
     WORD  sbuf;                         /* vergroessertes Band (paint_sc) */
     char  title[80];
-    char  path[128];
+    char  path[264];
     BYTE  abuf[ABUF];
 };
 #define NAV     8                       /* Filme zugleich (mci.c NMCI)    */
@@ -175,6 +179,11 @@ static DWORD ms2b(DWORD ms)
     DWORD r = a_bps(), b = (ms / 1000) * r + (ms % 1000) * r / 1000;
     return b - b % A->af.nBlockAlign;
 }
+/* Zeit -> Tonstueck (arate/ascale Stuecke je Sekunde)                    */
+static DWORD ms2k(DWORD ms)
+{
+    return (ms / 1000) * A->arate / A->ascale + (ms % 1000) * A->arate / 1000 / A->ascale;
+}
 
 /* ---- Datei ------------------------------------------------------------- */
 static int rd(WORD fh, DWORD FAR *sk, DWORD at, WORD sel, WORD off, WORD n)
@@ -222,7 +231,15 @@ static WORD hdr_parse(const BYTE FAR *b, WORD n, int FAR *vs, int FAR *as)
                         A->usf = sc * 1000000UL / rt;
                 } else if (ty == FCC('a','u','d','s') && *as < 0 && sfn >= 16) {
                     *as = sn;
-                    fmemcpy(&A->af, sf, 16);
+                    fmemcpy(&A->ax, sf, sfn > sizeof(A->ax) ? sizeof(A->ax) : sfn);
+                    if (A->af.wFormatTag >= 0x50 && shn >= 48 && !rd32(sh + 44)) {
+                        A->ascale = rd32(sh + 20);
+                        A->arate = rd32(sh + 24);
+                        while (A->arate > 0xFFFFUL || A->ascale > 0xFFFFUL)
+                            A->arate >>= 1, A->ascale >>= 1;
+                        if (!A->ascale)
+                            A->arate = 0;
+                    }
                 }
             }
             sn++;
@@ -569,6 +586,9 @@ void av_close(void)
     av_halt();
     if (aud_sel == av_sel)              /* Rest nach dem letzten Bild     */
         audio_stop();
+    mm_lock();
+    dec_drop();
+    mm_unlock();
     if (A->dwnd && IsWindow(A->dwnd)) {
         DestroyWindow(A->dwnd);
         gdi_flush();                    /* Fenster weg, bevor die Palette
@@ -685,7 +705,9 @@ WORD av_open(LPCSTR path, DWORD style, int use_style, HWND parent)
             }
         *(DWORD FAR *)(A->bi + 32) = 256;
     }
-    if (as >= 0 && !mm_fmtchk(&A->af) && A->af.nBlockAlign && A->af.nAvgBytesPerSec)  /* Teiler */
+    if (as >= 0 && A->af.wFormatTag != 1)
+        A->af.nAvgBytesPerSec = dec_avg(&A->ax);
+    if (as >= 0 && !mm_fmtany(&A->ax) && A->af.nBlockAlign && A->af.nAvgBytesPerSec)  /* Teiler */
         A->has_a = 1;
     if (ip && isz >= 16)
         idx_read(ip, isz, movi, vs, as, tmp);
@@ -775,7 +797,8 @@ int av_feed(void)                       /* Tonthread/Hauptschleife, gesperrt */
             n = P->aleft > ABUF ? ABUF : (WORD)P->aleft;
             if (n > P->adleft)
                 n = (WORD)P->adleft;
-            n -= n % P->af.nBlockAlign;
+            if (P->af.wFormatTag == 1)
+                n -= n % P->af.nBlockAlign;
             if (!n) {
                 P->aleft = 0;
                 continue;
@@ -815,17 +838,31 @@ static void audio_start(void)
     mm_lock();
     if (S->owner == 2)
         sndPlaySound(0, 0);
-    if (S->owner || mm_stopen(&A->af, 4)) {    /* waveOut/waveaudio: ohne Ton */
+    if (S->owner || mm_stopen(&A->ax, 4)) {    /* waveOut/waveaudio: ohne Ton */
         mm_unlock();
         return;
     }
-    ab = ms2b(f2ms(A->from));
-    tb = A->to >= A->nf ? A->alen : ms2b(f2ms(A->to));
-    for (i = 0; i < A->na; i++) {
-        DWORD l = ent(A->at, i)[1];
-        if (sum + l > ab)
-            break;
-        sum += l;
+    if (A->arate) {                     /* so viele Rahmen davor          */
+        DWORD n = ms2k(f2ms(A->from)), m = A->to >= A->nf ? NONE : ms2k(f2ms(A->to));
+        for (i = 0, tb = 0; i < A->na && i < m; i++) {
+            if (i < n)
+                sum += ent(A->at, i)[1];
+            tb += ent(A->at, i)[1];
+        }
+        ab = sum;
+        i = n < A->na ? n : A->na;
+        n = i * A->ascale;
+        A->abase = (n / A->arate) * 1000 + (n % A->arate) * 1000 / A->arate;
+    } else {
+        ab = ms2b(f2ms(A->from));
+        tb = A->to >= A->nf ? A->alen : ms2b(f2ms(A->to));
+        for (i = 0; i < A->na; i++) {
+            DWORD l = ent(A->at, i)[1];
+            if (sum + l > ab)
+                break;
+            sum += l;
+        }
+        A->abase = b2ms(ab);
     }
     A->ai = i;
     A->aleft = 0;
@@ -838,7 +875,6 @@ static void audio_start(void)
         fapi_sel(NK_SEEK, av_sel, A->afh, OFFOF(&A->aseek), 0);
     } else
         A->adleft = 0;
-    A->abase = b2ms(ab);
     A->aon = 1;
     aud_sel = av_sel;
     av_feed();
@@ -856,11 +892,9 @@ static DWORD av_clock(void)
     if (A->aon) {
         mm_lock();
         if (S->owner == 4 && aud_sel == av_sel) {
-            DWORD p;
             mm_stclock();
-            p = S->written - S->backlog;
+            A->lastms = A->abase + mm_stms();
             mm_unlock();
-            A->lastms = A->abase + b2ms(p);
             return A->lastms;
         }
         mm_unlock();

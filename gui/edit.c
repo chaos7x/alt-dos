@@ -634,8 +634,8 @@ static void ed_run(HDC dc, short x0, short y, short lh, const char FAR *lb,
     if (a >= b)
         return;
     if (sel)
-        dc_rawfill(dc, x0 + a * FONT_W, y, x0 + b * FONT_W, y + lh, 4);
-    dc_rawtext(dc, x0 + a * FONT_W, y, lb + a, b - a, sel ? 15 : fg);
+        dc_rawfill(dc, x0 + a * FONT_W, y, x0 + b * FONT_W, y + lh, sysc(13));
+    dc_rawtext(dc, x0 + a * FONT_W, y, lb + a, b - a, sel ? sysc(14) : fg);
 }
 static HWND er_done;                    /* Grund eben gefuellt (WM_ERASEBKGND) */
 static void paint(struct ed FAR *e, struct wnd FAR *w, WORD wp)
@@ -682,16 +682,16 @@ static void paint(struct ed FAR *e, struct wnd FAR *w, WORD wp)
                 short cw = ch == '\t' ? 4 * chw(e, ' ') : chw(e, ch);
                 BYTE sel = (foc || nohide) && i >= a && i < b;
                 if (sel)
-                    dc_rawfill(dc, x, y, x + cw, y + e->lh, 4);
+                    dc_rawfill(dc, x, y, x + cw, y + e->lh, sysc(13));
                 if (ch != '\t') {
                     lb[0] = ch;
-                    dc_ftext(dc, e->fnt, x, y, lb, 1, sel ? 15 : fg);
+                    dc_ftext(dc, e->fnt, x, y, lb, 1, sel ? sysc(14) : fg);
                 }
                 x += cw;
             }
             if ((foc || nohide) && a < b && en < (ln + 1 < e->nl ? LS(e)[ln + 1] : e->len) &&
                 en >= a && en < b && x < xe)
-                dc_rawfill(dc, x, y, x + 4, y + e->lh, 4);
+                dc_rawfill(dc, x, y, x + 4, y + e->lh, sysc(13));
             continue;
         }
         /* in Spalten aufloesen, ab e->left */
@@ -718,7 +718,7 @@ static void paint(struct ed FAR *e, struct wnd FAR *w, WORD wp)
         /* Markierung ueber das Zeilenende (CR LF) */
         if ((foc || nohide) && a < b && en < (ln + 1 < e->nl ? LS(e)[ln + 1] : e->len) &&
             en >= a && en < b && n < cc)
-            dc_rawfill(dc, x0 + n * FONT_W, y, x0 + n * FONT_W + 4, y + e->lh, 4);
+            dc_rawfill(dc, x0 + n * FONT_W, y, x0 + n * FONT_W + 4, y + e->lh, sysc(13));
     }
     if (ed_ch == e->h)
         ed_ch = 0;

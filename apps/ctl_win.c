@@ -14,7 +14,7 @@
 #define NCOL 21
 static const char *const col_de[NCOL] = {
     "Bildlaufleiste", "Desktop", "Aktive Titelleiste", "Inaktive Titelleiste",
-    "Men\xFC", "Fensterhintergrund", "Fensterrahmen", "Men\xFCtext\0", "Fenstertext",
+    "Men\xFC und Dialoge", "Fensterhintergrund", "Fensterrahmen", "Men\xFCtext\0", "Fenstertext",
     "Titeltext\0", "Aktiver Rand\0", "Inaktiver Rand", "Arbeitsbereich",
     "Hervorhebung", "Hervorgehobener Text", "Schaltfl\xE4" "che",
     "Schatten der Schaltfl\xE4" "che", "Gesperrter Text",

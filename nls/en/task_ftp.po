@@ -332,3 +332,12 @@ msgstr "FTP [-n] [-v] [-i] [-d] [-A] [-4|-6] [-s:file] [host [port]]\r\n"
 
 msgid "ftp> "
 msgstr "ftp> "
+
+msgid "Datenverbindung abgebrochen.\r\n"
+msgstr "Data connection lost.\r\n"
+
+msgid "Die Datei ist nicht lesbar, sie ist nur teilweise gesendet.\r\n"
+msgstr "The file cannot be read, only part of it was sent.\r\n"
+
+msgid "Die Liste ist zu lang, die letzten Dateien fehlen.\r\n"
+msgstr "The list is too long, the last files are missing.\r\n"

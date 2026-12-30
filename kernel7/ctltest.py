@@ -140,7 +140,7 @@ v.keys('alt-b', 'down', 'ret')
 # --- Farben: Schema, eine einzelne Farbe, zurueck zur Vorgabe
 v.keys('up', 'left', 'left', 'left', 'ret')
 fenster('Farben')
-v.keys('home', 'down', 'ret')           # Ozean
+v.keys('home', 'down', 'down', 'ret')   # Ozean, hinter Redmond
 warte(lambda b: b.finde('Systemsteuerung', 1, ((WEISS, bytes(PETROL)),)), 'Titel nach dem Schema')
 v.keys('ret')
 warte(lambda b: b.finde('Ozean', 0, ((WEISS, bytes(PETROL)),)), 'das Schema steht nicht in der Liste')

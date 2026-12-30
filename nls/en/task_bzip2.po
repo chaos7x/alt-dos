@@ -145,3 +145,6 @@ msgstr "Standard input"
 
 msgid "bzip2: Standardeingabe"
 msgstr "bzip2: standard input"
+
+msgid ": Lesefehler\r\n"
+msgstr ": read error\r\n"

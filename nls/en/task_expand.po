@@ -51,3 +51,12 @@ msgstr "File not found.\r\n"
 
 msgid " Datei(en) entpackt\r\n"
 msgstr " file(s) unpacked\r\n"
+
+msgid "Lesefehler - "
+msgstr "Read error - "
+
+msgid "Datei unvollständig oder beschädigt - "
+msgstr "File incomplete or damaged - "
+
+msgid "Zu viele Angaben.\r\n"
+msgstr "Too many names.\r\n"

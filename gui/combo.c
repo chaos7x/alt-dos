@@ -461,7 +461,7 @@ LONG WPROC combo_proc(HWND h, WORD m, WORD wp, DWORD lp)
             if (w->style & CBS_OD) {            /* Feld zeichnet der Elternteil */
                 WORD di[13];
                 if (foc)
-                    dc_rawfill(dc, l + 2, tp + 2, r - BTN_W - 1, b - 2, 4);
+                    dc_rawfill(dc, l + 2, tp + 2, r - BTN_W - 1, b - 2, sysc(13));
                 di[0] = 3; di[1] = w->id; di[2] = s; di[3] = 1;
                 di[4] = 0x1000 | (foc ? 0x11 : 0) | (w->enabled ? 0 : 4);
                 di[5] = h; di[6] = dc;
@@ -482,11 +482,11 @@ LONG WPROC combo_proc(HWND h, WORD m, WORD wp, DWORD lp)
             n = (short)fstrlen(t);
             if (n > mx && !w->font) n = mx;
             if (foc)
-                dc_rawfill(dc, l + 2, tp + 2, r - BTN_W - 1, b - 2, 4);
+                dc_rawfill(dc, l + 2, tp + 2, r - BTN_W - 1, b - 2, sysc(13));
             if (w->font)
-                dc_ftext(dc, w->font, l + 3, tp + 3, t, n, foc ? 15 : fg);
+                dc_ftext(dc, w->font, l + 3, tp + 3, t, n, foc ? sysc(14) : fg);
             else
-                dc_rawtext(dc, l + 3, tp + 3, t, n, foc ? 15 : fg);
+                dc_rawtext(dc, l + 3, tp + 3, t, n, foc ? sysc(14) : fg);
         }
         ui_bevel(dc, r - BTN_W, tp, r, b, c->drop);
         tri(dc, r - BTN_W, tp + 3, (BYTE)(w->enabled ? 0 : 8));  /* gesperrt: grau */

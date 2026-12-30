@@ -177,3 +177,15 @@ msgstr "Content-Length"
 
 msgid "Verbindung vorzeitig beendet"
 msgstr "Connection closed too early"
+
+msgid "Zeitüberschreitung beim Warten auf die Antwort"
+msgstr "timed out waiting for the reply"
+
+msgid "Ziel der Weiterleitung ist zu lang"
+msgstr "redirect target is too long"
+
+msgid "zu viele Daten für -d (höchstens 2 KB)"
+msgstr "too much data for -d (2 KB at most)"
+
+msgid "höchstens acht -H"
+msgstr "at most eight -H"

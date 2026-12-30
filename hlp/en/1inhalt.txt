@@ -56,6 +56,7 @@ Click a green word to open that topic. In most programs F1 takes you straight to
 [[CTLMIDI|MIDI Mapper]] :: assign MIDI channels
 @nur 6
 [[CTLAWE|Sound Bank]] :: load sounds into the AWE32/64
+[[CTLCODEC|Codecs]] :: manage sound formats such as MP3
 
 @alle
 == Managing the computer

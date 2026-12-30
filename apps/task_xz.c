@@ -24,16 +24,18 @@
 #include "lzma.h"
 #include "lzmaenc.h"
 #include "crypto.h"
+#include "flist.h"
 
 static char args[FAPI_ARGLEN], spec[FAPI_PATHLEN], dir[FAPI_PATHLEN], pat[FAPI_PATHLEN];
-static char full[FAPI_PATHLEN], tgt[FAPI_PATHLEN], tname[FAPI_PATHLEN];
+static char tgt[FAPI_PATHLEN], tname[FAPI_PATHLEN];
 static int o_d, o_c, o_k, o_f, o_l, o_t, o_v, o_q;
 #ifndef DECONLY
 static int level = 6, chk = 4;
 #endif
 static unsigned hin, hout, errors, nfiles;
 static unsigned long osize, isize;      /* entpackte, gepackte Groesse   */
-static struct fapi_dirent e;
+static int rderr;                       /* Lesefehler in der Quelle      */
+#define X_READ   -26
 
 static void out(const char *s)
 {
@@ -53,7 +55,11 @@ static void say(const char *a, const char *b, const char *c)
 static unsigned rd(unsigned char *b, unsigned n)
 {
     unsigned r = DosRead(hin, b, n);
-    return FAPI_FAILED(r) ? 0 : r;
+    if (FAPI_FAILED(r)) {
+        rderr = 1;                      /* nicht mit dem Ende verwechseln */
+        return 0;
+    }
+    return r;
 }
 
 static int wr(const unsigned char *p, unsigned n)
@@ -189,6 +195,7 @@ static int pack(void)
     unsigned n, k, i;
     unsigned long unp;
 
+    rderr = 0;
     for (i = 0; i < 6; i++)
         hb[i] = magic[i];
     hb[6] = 0;
@@ -249,6 +256,8 @@ static int pack(void)
     hb[n + 10] = 'Y';
     hb[n + 11] = 'Z';
     isize += n + 12;
+    if (rderr)
+        return X_READ;
     return wr(hb, n + 12) ? LM_EWRITE : 0;
 }
 #endif
@@ -634,6 +643,7 @@ static int alone(void)
 static const char *err_text(int rc)
 {
     switch (rc) {
+    case X_READ:    return ": Lesefehler\r\n";
     case X_FMT:     return ": kein xz-Format\r\n";
     case X_CRC:     return ": Pr\x81" "fsumme falsch\r\n";
     case X_FILT:    return ": Filter nicht unterst\x81tzt\r\n";
@@ -655,6 +665,7 @@ static int unpack(const char *name)
 
     lm_start();
     lm_read = rd;
+    rderr = 0;
     osize = 0;
     rc = need(6);
     for (i = 0; i < 6 && !rc; i++)
@@ -686,6 +697,8 @@ static int unpack(const char *name)
             }
         }
     isize = lm_pos();
+    if (rderr)
+        rc = X_READ;
     if (rc == X_TRAIL) {
         say("xz: ", name, ": Rest hinter den Daten\r\n");
         return 1;
@@ -801,7 +814,7 @@ static void compress_file(const char *path, unsigned date, unsigned time)
     }
     rc = pack();
     DosClose(hin);
-    if (!o_c && FAPI_FAILED(DosClose(hout)))
+    if (!o_c && end_file(hout, !o_k) && !rc)
         rc = LM_EWRITE;
     if (rc) {
         if (!o_c)
@@ -874,7 +887,7 @@ static void decompress_file(const char *path, unsigned date, unsigned time)
     }
     if (o_c)
         return;
-    if (FAPI_FAILED(DosClose(hout)) && !rc) {
+    if (end_file(hout, !o_k) && !rc) {
         say("xz: ", path, err_text(LM_EWRITE));
         errors++;
         rc = 1;
@@ -901,8 +914,8 @@ static int list_streams(unsigned long size, unsigned long *us, unsigned *ns, uns
         lm_read = rd;
         if ((rc = need(12)) != 0)
             return rc;
-        if (!kb[8] && !kb[9] && !kb[10] && !kb[11] && *ns) {
-            p -= 4;                     /* Fuellnullen                   */
+        if (!kb[8] && !kb[9] && !kb[10] && !kb[11]) {
+            p -= 4;                     /* Fuellnullen, auch am Ende     */
             continue;
         }
         if (kb[10] != 'Y' || kb[11] != 'Z' || lm_crc32(0, kb + 4, 6) != get32(kb))
@@ -965,6 +978,18 @@ static void list_file(const char *path, unsigned long size)
     say("  ", path, "\r\n");
     tot_c += size;
     tot_u += us;
+}
+
+static void one(const char *path, struct fapi_dirent *e)
+{
+    if (o_l)
+        list_file(path, e->size);
+    else if (o_d)
+        decompress_file(path, e->date, e->time);
+#ifndef DECONLY
+    else
+        compress_file(path, e->date, e->time);
+#endif
 }
 
 /* ---- Hauptprogramm ------------------------------------------------------- */
@@ -1050,8 +1075,7 @@ static int is_opt(const char *a)
 void main(void)
 {
     char *a, *b;
-    unsigned n, found;
-    int any = 0;
+    int any = 0, more;
 
 #ifdef DECONLY
     o_d = 1;
@@ -1089,22 +1113,12 @@ void main(void)
         *b = 0;
         if (slen(dir) > 3)
             dir[slen(dir) - 1] = 0;
-        for (n = 0, found = 0; !FAPI_FAILED(DosFindEntry(&e, n, dir)); n++) {
-            if ((e.attr & 0x18) || !match(e.name, pat))
-                continue;
-            found++;
-            join(full, dir, e.name, sizeof(full));
-            if (o_l)
-                list_file(full, e.size);
-            else if (o_d)
-                decompress_file(full, e.date, e.time);
-#ifndef DECONLY
-            else
-                compress_file(full, e.date, e.time);
-#endif
-        }
-        if (!found) {
+        if (!list_each(dir, pat, one, &more) && !more) {
             say("xz: ", spec, ": nicht gefunden\r\n");
+            errors++;
+        }
+        if (more) {
+            say("xz: ", spec, ": zu viele Dateien, den Rest noch einmal aufrufen\r\n");
             errors++;
         }
     }

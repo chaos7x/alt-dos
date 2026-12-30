@@ -432,11 +432,11 @@ ARCAPPS="gzip gunzip tar zip unzip"
 BZAPPS="bzip2 bunzip2 bzcat"                  # bzip2-Format (bz2.c, bz2enc.c)
 LZHAPPS="unarj unzoo unlha lha arj zoo"        # ARJ/ZOO/LHA (lzh.c, lzhenc.c)
 ACCAPPS="pifedit charmap sol terminal calendar recorder write popup"              # Zubehoer mit acc.o
-HELPAPPS="pifedit progman winfile notepad clock calc sysinfo control taskmgr printman winhelp regedit charmap sol terminal calendar recorder write soundrec cdplayer media ctlmidi ctlawe diskman devmgr cfgedit popup"      # mit Hilfe (guihelp.o)
-GUIAPPS="gtest progman winfile notepad clock calc sysinfo conhost control colors taskmgr printman winhelp regedit pifedit charmap sol terminal calendar recorder write soundrec cdplayer media atsaver ctlsys ctldesk ctlmidi ctlawe diskman devmgr cfgedit popup cliptest"        # Programme der Oberflaeche (atgui.o, mkfx --gui)
+HELPAPPS="pifedit progman winfile notepad clock calc sysinfo control taskmgr printman winhelp regedit charmap sol terminal calendar recorder write soundrec cdplayer media ctlmidi ctlawe ctlcodec diskman devmgr cfgedit popup"      # mit Hilfe (guihelp.o)
+GUIAPPS="gtest progman winfile notepad clock calc sysinfo conhost control colors taskmgr printman winhelp regedit pifedit charmap sol terminal calendar recorder write soundrec cdplayer media atsaver ctlsys ctldesk ctlmidi ctlawe ctlcodec diskman devmgr cfgedit popup cliptest"        # Programme der Oberflaeche (atgui.o, mkfx --gui)
 XZAPPS="xz unxz xzcat"                          # xz-Format (lzma.c, lzmaenc.c)
 TXTAPPS="split cmp paste comm nl fold tac column stat watch file iconv"  # kleine Textwerkzeuge (targ.h)
-UTILAPPS="$ARCAPPS $BZAPPS $XZAPPS $TXTAPPS w16proc lspci newhw dd tcpdump $LZHAPPS cliptest 7zdec 7za attrib move deltree tree label choice sort fc xcopy format sys edit mode mousetst graphics fputest fpt busy joytest fdisk cfdisk diskcopy subst join ansi fm diskcomp comp replace expand compress cut head tail wc uniq tr cat strings md5sum sha1sum hexdump xxd dmesg fragtest swptest semtest shrtest nptest thrtest ipctest os2ntest nbftest $GUIAPPS play mixer undel ugrow scandisk msd print at backup restore defrag setver vesa vdemo taskman convert aweload eject cdplay devload loop packdisk setup addons ping ipconfig nslookup dig nc netstat firewall mkdosimg wget ftp lpr telnet sntp netbios smbcli net kinit klist kdestroy ssh sftp scp sshkey domjoin logon gpupdate hostname net1 sshd sshsrv sshuser sshdom ps kill pstree top diff patch tracert arp route whois curl where du df touch tee xargs seq sleep share timeout uptime free lsof power uname base64 sha256sum sed hexedit corefont regsrv reg qemuga"
+UTILAPPS="$ARCAPPS $BZAPPS $XZAPPS $TXTAPPS w16proc lspci newhw dd tcpdump $LZHAPPS cliptest 7zdec 7za attrib move deltree tree label choice sort fc xcopy format sys edit mode mousetst graphics fputest fpt busy joytest fdisk cfdisk diskcopy subst join ansi fm diskcomp comp replace expand compress cut head tail wc uniq tr cat strings md5sum sha1sum hexdump xxd dmesg fragtest swptest semtest shrtest nptest thrtest ipctest os2ntest nbftest $GUIAPPS play codecs mixer undel ugrow scandisk msd print at backup restore defrag setver vesa vdemo taskman convert aweload eject cdplay devload loop packdisk setup addons ping ipconfig nslookup dig nc netstat firewall mkdosimg wget ftp lpr telnet sntp netbios smbcli net kinit klist kdestroy ssh sftp scp sshkey domjoin logon gpupdate hostname net1 sshd sshsrv sshuser sshdom ps kill pstree top diff patch tracert arp route whois curl where du df touch tee xargs seq sleep share timeout uptime free lsof power uname base64 sha256sum sed hexedit corefont regsrv reg qemuga"
 wcc $CFLAGS -fo=$B/util.o apps/util.c
 # Programme der Oberflaeche: eigene Schnittstelle zu GUI.EXE (docs/GUI-NATIV.md)
 python3 tools/mknative.py gui/native.txt gui $B
@@ -447,9 +447,16 @@ wcc $CFLAGS -fo=$B/guihelp.o apps/guihelp.c    # Hilfe: F1, Menue "Inhalt" (HELP
 wcc $CFLAGS -fo=$B/guijrn.o apps/guijrn.c      # Eingaben aufzeichnen/abspielen (recorder)
 wcc $CFLAGS -fo=$B/wterm.o apps/wterm.c        # SSH/TELNET hinter dem Fenster von TERMINAL
 wcc $CFLAGS -fo=$B/acc.o apps/acc.c            # Zubehoer: Datum, Drucken
+nasm -f obj apps/codthk.asm -o $B/codthk.o
+wcc $CFLAGS -fo=$B/codblk.o apps/codblk.c
+wcc $CFLAGS -fo=$B/codstr.o apps/codstr.c
+wcc $CFLAGS -fo=$B/codreg.o apps/codreg.c
+wcc $CFLAGS -fo=$B/codedit.o apps/codedit.c
+sh codec/build.sh
 nasm -f obj sdk/lmath.asm -o $B/lmath.o        # long * und / fuer das Zubehoer
 wcc $CFLAGS -fo=$B/flate.o apps/flate.c      # Deflate, CRC-32 (Packprogramme)
 wcc $CFLAGS -fo=$B/arcutil.o apps/arcutil.c
+wcc $CFLAGS -fo=$B/flist.o apps/flist.c
 wcc $CFLAGS -fo=$B/bz2.o apps/bz2.c          # bzip2 entpacken, packen
 wcc $CFLAGS -fo=$B/bz2enc.o apps/bz2enc.c
 wcc $CFLAGS -dbz_work=fl_win -fo=$B/bz2tar.o apps/bz2.c          # TAR -j: Arbeits-
@@ -480,6 +487,7 @@ wcc $CFLAGS -DUTIL_KLEIN -fo=$B/utilk.o apps/util.c      # ohne copy_file, walk_
 for t in sshcfg sshpw sshcs sftpsrv sshpty; do wcc $CFLAGS -fo=$B/$t.o apps/$t.c; done
 wcc $CFLAGS -fo=$B/krbcrypt.o apps/krbcrypt.c  # SHA-1, PBKDF2, AES-CTS (Kerberos)
 wcc $CFLAGS -fo=$B/krb5.o apps/krb5.c          # Kerberos v5 (KINIT, SMBCLI)
+wcc $CFLAGS -fo=$B/utf.o apps/utf.c            # UTF-8 <-> CP437 (Kerberos, LDAP)
 wcc $CFLAGS -fo=$B/ldapc.o apps/ldapc.c        # LDAP-Client (DOMJOIN, LOGON)
 wcc $CFLAGS -fo=$B/krbhost.o apps/krbhost.c    # KDC pruefen (LOGON, SSHDOM)
 wcc $CFLAGS -fo=$B/partlib.o apps/partlib.c  # Partitionstabellen (FDISK, CFDISK)
@@ -524,6 +532,7 @@ for t in cmd keyb a b c mem more find grep less chkdsk ufat ufat32 uhpfs uexfat 
     case " ufat32 uhpfs uext uextcv setup " in *" $t "*) U="$U file $B/gptlib.o" ;; esac   # Typ in der GPT
     [ $t = fpt ] && U="$U file $B/fpt.o"      # x87-Prueffolge (EMU387)
     [ $t = stat ] && U="$U file $B/arcutil.o"
+    case " gzip gunzip $BZAPPS $XZAPPS compress " in *" $t "*) U="$U file $B/flist.o" ;; esac
     [ $t = sntp ] && U="$U file $B/tz.o file $B/arcutil.o"
     [ $t = net ] && U="$U file $B/tz.o file $B/arcutil.o"
     [ $t = net1 ] && U="$U file $B/tz.o"
@@ -537,11 +546,11 @@ for t in cmd keyb a b c mem more find grep less chkdsk ufat ufat32 uhpfs uexfat 
     [ $t = sshd ] && U="$U file $B/sshcfg.o"
     [ $t = sshsrv ] && U="file $B/utilk.o file $B/sshs.o file $B/sshcfg.o file $B/sshpw.o file $B/sftpsrv.o file $B/sshpty.o file $B/sshcs.o file $B/ed25519s.o file $B/pki.o file $B/sha512.o file $B/sha5386.o file $B/rnd.o file $B/crypto.o file $B/crypt386.o file $B/arcutil.o file $B/tz.o"
     case " ssh telnet " in *" $t "*) U="$U file $B/wterm.o" ;; esac
-    [ $t = smbcli ] && U="$U file $B/smb3c.o file $B/sha512.o file $B/sha5386.o file $B/krb5.o file $B/krbcrypt.o file $B/sha1386.o file $B/rnd.o file $B/crypto.o file $B/crypt386.o file $B/arcutil.o"
+    [ $t = smbcli ] && U="$U file $B/smb3c.o file $B/sha512.o file $B/sha5386.o file $B/krb5.o file $B/krbcrypt.o file $B/utf.o file $B/sha1386.o file $B/rnd.o file $B/crypto.o file $B/crypt386.o file $B/arcutil.o file $B/tz.o"
     case " domjoin logon net1 gpupdate sshdom " in *" $t "*) U="$U file $B/ldapc.o" ;; esac
     case " logon sshdom " in *" $t "*) U="$U file $B/krbhost.o" ;; esac
     [ $t = sshdom ] && U="$U file $B/sshcfg.o"
-    case " kinit klist kdestroy domjoin logon net1 gpupdate sshdom " in *" $t "*) U="$U file $B/krb5.o file $B/krbcrypt.o file $B/sha1386.o file $B/rnd.o file $B/crypto.o file $B/crypt386.o file $B/arcutil.o" ;; esac
+    case " kinit klist kdestroy domjoin logon net1 gpupdate sshdom " in *" $t "*) U="$U file $B/krb5.o file $B/krbcrypt.o file $B/utf.o file $B/sha1386.o file $B/rnd.o file $B/crypto.o file $B/crypt386.o file $B/arcutil.o" ;; esac
     case " sha256sum atsaver ctldesk " in *" $t "*) U="$U file $B/crypto.o file $B/crypt386.o" ;; esac
     [ $t = corefont ] && U="$U file $B/crypto.o file $B/crypt386.o file $B/lzx.o"
     case " reg hostname firewall regedit " in *" $t "*) U="$U file $B/regcli.o" ;; esac
@@ -558,6 +567,8 @@ for t in cmd keyb a b c mem more find grep less chkdsk ufat ufat32 uhpfs uexfat 
     case " $HELPAPPS " in *" $t "*) U="$U file $B/guihelp.o" ;; esac
     case " $ACCAPPS " in *" $t "*) U="$U file $B/acc.o file $B/lmath.o" ;; esac      # Zubehoer (acc.h)
     case " net logon popup nbftest " in *" $t "*) U="$U file $B/nbapi.o" ;; esac        # NetBios*, Mailslots (docs/NETBIOS-BOX.md)
+    case " play media codecs ctlcodec " in *" $t "*) U="$U file $B/codstr.o file $B/codreg.o file $B/codblk.o file $B/codthk.o file $B/lmath.o" ;; esac   # Codec-Dienst (docs/CODEC.md)
+    case " codecs ctlcodec " in *" $t "*) U="$U file $B/codedit.o file $B/regcli.o" ;; esac
     [ $t = 7za ] && U="$U file $B/lzmaenc.o file $B/bcj.o file $B/arcutil.o file $B/arc386.o"  # 7z-Packer
     X=""; [ $t = uexfat ] && X="$XFRW"
     [ $t = devmgr ] && X="-i=$B/icons"      # devicons.h
@@ -648,7 +659,7 @@ nasm -f bin -DCOM apps/fpt.asm -o $B/fptv86.com
 BINDAPPS="split cmp paste comm nl fold tac column iconv file semtest share $ARCAPPS $BZAPPS $XZAPPS $LZHAPPS 7zdec 7za setver hostname dig nslookup more find grep less sort fc comp cut head tail wc uniq tr cat strings md5sum sha1sum hexdump xxd expand compress edit fm tree attrib graphics xcopy move deltree choice replace label msd dmesg"
 # Programme, die lange Namen sauber verarbeiten (FX_FLAG_LONGNAMES); alle
 # anderen bekommen bei der Dateisuche nur 8.3-Namen (wie OS/2 1.2)
-LFNAPPS="$TXTAPPS $ARCAPPS $BZAPPS $XZAPPS $LZHAPPS 7zdec 7za diff patch cmd attrib tree deltree grep print backup restore xcopy move join edit fm comp replace expand compress cut head tail wc uniq tr cat strings md5sum sha1sum hexdump xxd packdisk wget curl ftp lpr smbcli sftp scp where du touch tee sed hexedit base64 sha256sum setup addons lsof sys sshsrv"
+LFNAPPS="$TXTAPPS $ARCAPPS $BZAPPS $XZAPPS $LZHAPPS 7zdec 7za diff patch cmd attrib tree deltree grep print backup restore xcopy move join edit fm comp replace expand compress cut head tail wc uniq tr cat strings md5sum sha1sum hexdump xxd packdisk play wget curl ftp lpr smbcli sftp scp where du touch tee sed hexedit base64 sha256sum setup addons lsof sys sshsrv"
 wcc $CFLAGS -fo=$B/polcli.o apps/polcli.c    # Richtlinien lesen (CMD, TASKMAN, TASKMGR, SNTP)
 # Symbole der eigenen GUI-Programme (eigene Zeichnungen, tools/mkicons.py)
 # stecken seit 17.12.2026 im Programm selbst (Ressourcenteil im FX-Format,
@@ -658,13 +669,14 @@ wcc $CFLAGS -fo=$B/polcli.o apps/polcli.c    # Richtlinien lesen (CMD, TASKMAN, 
 icons_of() {
     case $1 in
         progman) N="PROGMAN GRUPPE STANDARD FENSTER DOS" ;;    # 0-4
-        control) N="CONTROL CPFARBE CPANZ CPMAUS CPTAST CPZEIT CPLAND CPKLANG CPSCHR CPDRUCK CPDESK CPPORT CPSYS CPNETZ CPCURSOR CPKONSOL CPDIENST DEVMGR CPMIDI" ;;
+        control) N="CONTROL CPFARBE CPANZ CPMAUS CPTAST CPZEIT CPLAND CPKLANG CPSCHR CPDRUCK CPDESK CPPORT CPSYS CPNETZ CPCURSOR CPKONSOL CPDIENST DEVMGR CPMIDI CPCODEC" ;;
         printman) N="CPDRUCK" ;;
         diskman) N="DISKMAN" ;;
         devmgr) N="DEVMGR" ;;
         cfgedit) N="CFGEDIT" ;;
         ctlmidi) N="CPMIDI" ;;
         ctlawe) N="CPKLANG" ;;
+        ctlcodec) N="CPCODEC" ;;
         winfile|notepad|clock|calc|sysinfo|taskmgr|winhelp|pifedit|charmap|sol|terminal|calendar|recorder|write|soundrec|cdplayer|media|popup) N=$(echo $1 | tr a-z A-Z) ;;
         *) N="" ;;
     esac
@@ -804,7 +816,7 @@ wcc $GCFLAGS -fo=$B/gui_gnatab.o $B/gnatab.c
 # Wine"): Modell large mit -zc -zt0 -zdp - Texte im Code, Daten in eigenen
 # Segmenten, nichts in DGROUP (dort sind nur noch wenige Bytes frei)
 GXFLAGS="-q -ml -zc -zt0 -zdp -zu -2 -s -zl -zls -zp1 -d0 -ox -wx -we -i=$B"
-GXFILES="print pal clipbd avi vdec desk about journal wheel"
+GXFILES="print pal clipbd avi mmdec vdec desk about journal wheel"
 for f in $GXFILES; do
     d=; [ $f = about ] && d=-DCPU386  # Prozessorname (include/cpuname.h)
     wcc $GXFLAGS $d -fo=$B/gui_$f.o gui/$f.c
@@ -873,6 +885,16 @@ w = lambda o: struct.unpack_from('<H', d, n + o)[0]
 if len(d) >= 0x8000 - 256 or w(0x1C) != 1 or w(w(0x22) + 4) & 0x101 or w(w(4)) != 0x0101:
     sys.exit("FEHLER: %s: nur ein Codesegment ohne Verschiebungen und ein Einsprung" % sys.argv[1])
 EOF
+done
+# Dateileser (codec/reader.h, docs/CODEC.md): wie die Druckmodule, 386-Code
+for f in audio; do
+    wcc -q -mc -zc -zu -zdp -3 -DCPU386 -s -zl -zls -zp1 -d0 -os -wx -we -wcd=202 -fo=$B/rdr_$f.o codec/rd/$f.c
+    wlink option quiet format os2 dll name $B/$f.rdr option stub=$B/nestub.exe option nodefaultlibs \
+          option map=$B/rdr_$f.map file $B/rdr_$f.o
+    if awk '$1=="DGROUP" && $3!="00000000" {e=1} END {exit !e}' $B/rdr_$f.map; then
+        echo "FEHLER: $f.rdr hat Daten (Dateileser ohne Datensegment)"
+        exit 1
+    fi
 done
 # Uebersetzte Texte der Oberflaeche selbst (nls/*/gui_*.po, docs/MEHRSPRACHIG.md)
 python3 tools/nls.py ne $B $(ls nls | paste -sd,) gui || exit 1
@@ -1124,6 +1146,43 @@ python3 tools/w16imp.py $B/vfwdrv.o $B/w16dll.o > $B/vfwdrv.lnk
 wlink option quiet format windows dll name $B/vfwdrv.dll \
       option heapsize=1024 option nodefaultlibs \
       file $B/w16dll.o,$B/vfwdrv.o @$B/vfwdrv.lnk
+# MSACM.DLL: ACM fuer Win16-Programme (gui/acm.c, docs/CODEC.md), 386-Code
+# wegen der Dekoderbloecke; codreg/codblk noch einmal fuer SS ungleich DS
+A="-q -bt=windows -zW -zu -ms -s -zl -zls -3 -DCPU386 -DCB_MULTI -os -wx -we -wcd=202 -i=$WATCOM/h/win"
+wcc $A -zp2 -fo=$B/acm.o gui/acm.c
+wcc $A -fo=$B/acmreg.o apps/codreg.c
+wcc $A -fo=$B/acmblk.o apps/codblk.c
+wcc $A -fo=$B/dllutil.o gui/dllutil.c
+python3 tools/w16imp.py $B/acm.o $B/w16dll.o > $B/acm.lnk
+awk '!/^#/{print "export " $1 "." $2}' gui/msacm.txt >> $B/acm.lnk
+wlink disable 1121 option quiet format windows dll name $B/msacm.dll option stub=$B/nestub.exe, map=$B/acm.map \
+      option modname=MSACM option nodefaultlibs @$B/acm.lnk \
+      file $B/w16dll.o,$B/acm.o,$B/acmreg.o,$B/acmblk.o,$B/dllutil.o,$B/codthk.o
+# WAVEDEC.DLL: derselbe Dienst fuer waveOut, MCI und AVI (gui/wavedec.c); NE-
+# DLL fuer DosLoadModule wie die OS/2-Schicht, laeuft ohne WIN16.DLL
+A="-q -bt=os2 -zu -ms -s -zl -zls -3 -DCPU386 -os -wx -we -wcd=202"
+nasm -f obj -o $B/wavedeca.o gui/wavedeca.asm
+wcc $A -fo=$B/wavedec.o gui/wavedec.c
+wcc $A -fo=$B/wdreg.o apps/codreg.c
+wcc $A -fo=$B/wdblk.o apps/codblk.c
+wlink option quiet format os2 dll name $B/wavedec.dll option stub=$B/nestub.exe, map=$B/wavedec.map \
+      option manyautodata, nodefaultlibs, modname=WAVEDEC export WAVEDEC.1 \
+      file $B/wavedeca.o,$B/wavedec.o,$B/wdreg.o,$B/wdblk.o,$B/dllutil.o,$B/codthk.o
+# Pruefprogramm dazu (nur Platte)
+wcc -q -bt=windows -zW -ms -s -zl -zls -3 -ox -wx -we -zp2 -i=$WATCOM/h/win \
+    -fo=$B/acmtest.o gui/demo/acmtest.c
+{ python3 tools/w16imp.py $B/acmtest.o $B/w16crt.o
+  awk '!/^#/{print "import " $1 " MSACM." $2}' gui/msacm.txt; } > $B/acmtest.lnk
+wlink option quiet format windows name $B/acmtest.exe \
+      option stack=8192, heapsize=4096 option nodefaultlibs \
+      file $B/w16crt.o,$B/acmtest.o @$B/acmtest.lnk
+# und fuer waveOut/MCI/sndPlaySound mit verdichtetem Ton
+wcc -q -bt=windows -zW -ms -s -zl -zls -2 -ox -wx -we -zp2 -i=$WATCOM/h/win \
+    -fo=$B/wavetest.o gui/demo/wavetest.c
+python3 tools/w16imp.py $B/wavetest.o $B/w16crt.o > $B/wavetest.lnk
+wlink option quiet format windows name $B/wavetest.exe \
+      option stack=8192, heapsize=4096 option nodefaultlibs \
+      file $B/w16crt.o,$B/wavetest.o @$B/wavetest.lnk
 # Pruefprogramm fuer NetBIOSCall (nur Platte, docs/NETBIOS-BOX.md N2e)
 wcc -q -bt=windows -zW -ms -s -zl -zls -2 -ox -wx -we -i=$WATCOM/h/win \
     -fo=$B/nbw16.o gui/demo/nbw16.c
@@ -1462,8 +1521,8 @@ HDDOS7="$B/task_route.exe ROUTE.EXE  $B/task_arp.exe ARP.EXE  $B/task_msd.exe MS
        $B/atdosde.hlp ATDOSDE.HLP  $B/atdosen.hlp ATDOSEN.HLP"
 # Diskette 8 (29.12.2026, 6.9): 1 bis 7 waren voll; S3-Treiber, dazu Zubehoer,
 # Ton, SSH-Server und Netzwerkzeuge von 1 und 3 bis 7. Neues zuerst hierher
-HDSYS8="$B/cl.gdr CL.GDR  $B/m64.gdr M64.GDR  $B/drv_au8830.sys AU8830.SYS  $B/drv_ymf7xx.sys YMF7XX.SYS  $B/drv_awe64d.sys AWE64D.SYS  $B/drv_solo1.sys SOLO1.SYS  $B/drv_cmi8x38.sys CMI8X38.SYS  $B/drv_es137x.sys ES137X.SYS  $B/drv_ac97.sys AC97.SYS  $B/drv_hda.sys HDA.SYS  $B/drv_s3.sys S3.SYS  $B/s3.gdr S3.GDR  $B/drv_vmsvga.sys VMSVGA.SYS  $B/drv_tdfx.sys TDFX.SYS  $B/tdfx.gdr TDFX.GDR  $B/s3v.gdr S3V.GDR  $B/w32.gdr W32.GDR"
-HDDOS8="$B/task_defrag.exe DEFRAG.EXE  $B/task_zoo.exe ZOO.EXE  $B/task_watch.exe WATCH.EXE  $B/task_whois.exe WHOIS.EXE  $B/task_nc.exe NC.EXE  $B/task_play.exe PLAY.EXE  $B/task_popup.exe POPUP.EXE
+HDSYS8="$B/cl.gdr CL.GDR  $B/m64.gdr M64.GDR  $B/drv_au8830.sys AU8830.SYS  $B/drv_ymf7xx.sys YMF7XX.SYS  $B/drv_awe64d.sys AWE64D.SYS  $B/drv_solo1.sys SOLO1.SYS  $B/drv_cmi8x38.sys CMI8X38.SYS  $B/drv_es137x.sys ES137X.SYS  $B/drv_ac97.sys AC97.SYS  $B/drv_hda.sys HDA.SYS  $B/drv_s3.sys S3.SYS  $B/s3.gdr S3.GDR  $B/drv_vmsvga.sys VMSVGA.SYS  $B/drv_tdfx.sys TDFX.SYS  $B/tdfx.gdr TDFX.GDR  $B/s3v.gdr S3V.GDR  $B/w32.gdr W32.GDR  $B/codec/mp3.cod MP3.COD  $B/codec/wave.cod WAVE.COD  $B/msacm.dll MSACM.DLL  $B/wavedec.dll WAVEDEC.DLL  $B/audio.rdr AUDIO.RDR  codec/av/AV.COD AV.COD  codec/av/README.txt AVCODEC.TXT  LICENSES/LGPL-2.1.txt AVCODEC.LIC"
+HDDOS8="$B/task_defrag.exe DEFRAG.EXE  $B/task_zoo.exe ZOO.EXE  $B/task_watch.exe WATCH.EXE  $B/task_whois.exe WHOIS.EXE  $B/task_nc.exe NC.EXE  $B/task_play.exe PLAY.EXE  $B/task_codecs.exe CODECS.EXE  $B/task_ctlcodec.exe CTLCODEC.EXE  $B/task_popup.exe POPUP.EXE
        $B/task_mixer.exe MIXER.EXE  $B/task_soundrec.exe SOUNDREC.EXE  $B/task_cdplayer.exe CDPLAYER.EXE  $B/task_media.exe MEDIA.EXE  $B/task_tcpdump.exe TCPDUMP.EXE
        $B/task_curl.exe CURL.EXE  $B/task_gpupdate.exe GPUPDATE.EXE  $B/task_domjoin.exe DOMJOIN.EXE  $B/task_sshd.exe SSHD.EXE  $B/task_sshsrv.exe SSHSRV.EXE
        $B/task_sshuser.exe SSHUSER.EXE  $B/task_sshdom.exe SSHDOM.EXE  $B/cardfile.exe CARDFILE.EXE  $B/reversi.exe REVERSI.EXE  $B/winmine.exe WINMINE.EXE"
@@ -1481,7 +1540,7 @@ if [ "$WITH_GUI" = 0 ]; then
     HDSYS3=""
     HDSYS6=""
     HDDOS7="$B/task_ssh.exe SSH.EXE  $B/task_sftp.exe SFTP.EXE  $B/task_scp.exe SCP.EXE  $B/task_sshkey.exe SSHKEY.EXE"
-    HDDOS8="$B/task_defrag.exe DEFRAG.EXE  $B/task_zoo.exe ZOO.EXE  $B/task_watch.exe WATCH.EXE  $B/task_whois.exe WHOIS.EXE  $B/task_nc.exe NC.EXE  $B/task_play.exe PLAY.EXE  $B/task_mixer.exe MIXER.EXE  $B/task_curl.exe CURL.EXE  $B/task_tcpdump.exe TCPDUMP.EXE"
+    HDDOS8="$B/task_defrag.exe DEFRAG.EXE  $B/task_zoo.exe ZOO.EXE  $B/task_watch.exe WATCH.EXE  $B/task_whois.exe WHOIS.EXE  $B/task_nc.exe NC.EXE  $B/task_play.exe PLAY.EXE  $B/task_codecs.exe CODECS.EXE  $B/task_ctlcodec.exe CTLCODEC.EXE  $B/task_mixer.exe MIXER.EXE  $B/task_curl.exe CURL.EXE  $B/task_tcpdump.exe TCPDUMP.EXE"
     echo "ohne GUI (WITH_GUI=0)"
 fi
 # Diskette 1 (startfaehig, Notfall): System, Werkzeuge in \DOS, Treiber;
@@ -1683,7 +1742,7 @@ TARGET="" TO="c:" copy_list "$HDSYS6" "DOS/SYSTEM/"
 TARGET="" TO="c:" copy_list "$HDSYS7" "DOS/SYSTEM/"
 TARGET="" TO="c:" copy_list "$HDSYS8" "DOS/SYSTEM/"
 TARGET="" TO="c:" copy_list "$HDGUI3" "DOS/"
-TARGET="" TO="c:" copy_list "$B/avitest.avi AVITEST.AVI  $B/cvtest.avi CVTEST.AVI  $B/vfwtest.exe VFWTEST.EXE  $B/vfwdrv.dll VFWDRV.DLL" "DEMO/"   # nur Platte (133 KB)
+TARGET="" TO="c:" copy_list "$B/avitest.avi AVITEST.AVI  $B/cvtest.avi CVTEST.AVI  $B/vfwtest.exe VFWTEST.EXE  $B/vfwdrv.dll VFWDRV.DLL  $B/acmtest.exe ACMTEST.EXE  $B/wavetest.exe WAVETEST.EXE" "DEMO/"   # nur Platte (133 KB)
 TARGET="" TO="c:" copy_list "$B/os2test.exe OS2TEST.EXE  $B/clibtest.exe CLIBTEST.EXE  $B/os2thr.exe OS2THR.EXE  $B/os2neu.exe OS2NEU.EXE  $B/os2race.exe OS2RACE.EXE" "DEMO/"   # nur Platte (Diskette 2 voll)
 TARGET="" TO="c:" copy_list "$B/w32ktest.exe W32KTEST.EXE  $B/w32kdll.dll W32KDLL.DLL  $B/w32utest.exe W32UTEST.EXE  $B/w32ctest.exe W32CTEST.EXE $B/w32vtest.exe W32VTEST.EXE  $B/w32ltest.exe W32LTEST.EXE  $B/w32otest.exe W32OTEST.EXE  $B/w32atest.exe W32ATEST.EXE  $B/w32gtest.exe W32GTEST.EXE  $B/w32ttest.exe W32TTEST.EXE  $B/w32ntest.exe W32NTEST.EXE  $B/w32rtest.exe W32RTEST.EXE  $B/w32ptest.exe W32PTEST.EXE  $B/w32pcon.exe W32PCON.EXE" "DEMO/"   # nur Platte (Diskette 2 voll), Win32s
 TARGET="" TO="c:" copy_list "$B/nbw16.exe NBW16.EXE  $B/task_nbftest.exe NBFTEST.EXE  $B/nbos2.exe NBOS2.EXE  $B/task_cliptest.exe CLIPTEST.EXE  $B/clipw16.exe CLIPW16.EXE" "DEMO/"   # nur Platte (Diskette 2 voll), NetBIOSCall/NetBios*

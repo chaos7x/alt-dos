@@ -66,6 +66,13 @@ typedef struct {
     WORD  nBlockAlign, wBitsPerSample;
 } PCMWAVEFORMAT;
 
+typedef struct {                        /* WAVEFORMATEX samt Anhang      */
+    PCMWAVEFORMAT f;
+    WORD  cb;
+    BYTE  x[32];
+} WAVEFMT;
+#define WAVEFMTN(p) ((p)->f.wFormatTag == 1 ? 16 : 18 + ((p)->cb < 32 ? (p)->cb : 32))
+
 struct mmcb { BYTE t; DWORD fn; WORD h, msg; DWORD inst, p1, p2; };
 struct mmst {
     /* Strom zur Karte: 0 frei, 1 waveOut, 2 sndPlaySound */
@@ -73,11 +80,18 @@ struct mmst {
     WORD  rate;
     BYTE  ch, bits;
     WORD  align;
-    DWORD bps;                          /* Bytes je Sekunde              */
+    DWORD bps;                          /* Bytes je Sekunde (zur Karte)  */
     DWORD cap;                          /* Vorrat im Treiber             */
     DWORD backlog;                      /* geschaetzt noch nicht gespielt */
     DWORD rem;                          /* Rest unter einem Takt (Byte*100) */
     WORD  last;                         /* DosQTicks beim letzten Pumpen */
+    /* verdichtet (6.9, mmdec.c): written zaehlt Byte des Rufers, pcmw die
+       zur Karte, backlog und bps gelten immer fuer die Karte */
+    BYTE  dec;                          /* Strom laeuft ueber den Dekoder */
+    WORD  pend;                         /* fertiger Ton, der noch wartet  */
+    WORD  cin;                          /* Eingabe, noch nicht dekodiert  */
+    DWORD pcmw;
+    DWORD cbps;                         /* Byte je Sekunde beim Rufer     */
     /* waveOut */
     BYTE  wo_open, paused;
     int   wo_task;
@@ -93,12 +107,13 @@ struct mmst {
     const BYTE FAR *mp;                 /* SND_MEMORY: Daten             */
     WORD  bpos, blen;
     DWORD seekpos;
-    char  path[128];
-    char  prof[128];
+    char  path[264];
+    char  prof[264];
     /* MCI waveaudio (Besitzer 3): geladene Datei, Stellen in Byte der Daten */
     BYTE  mw_done;                      /* Wiedergabe am Ende angekommen  */
     WORD  mw_fh;
-    PCMWAVEFORMAT mw_f;
+    WAVEFMT mw_x;
+#define mw_f mw_x.f
     DWORD mw_dstart, mw_dlen;
     DWORD mw_pos;                       /* Stelle, wenn angehalten        */
     DWORD mw_base, mw_to;               /* Start und Ende der Wiedergabe  */
@@ -117,7 +132,7 @@ struct mmst {
     DWORD mr_len, mr_to;                /* Byte der Daten                */
     PCMWAVEFORMAT mr_f;                 /* Format fuer die naechste Aufnahme */
     WAVEHDR mr_h[2];
-    char  mr_path[128];
+    char  mr_path[264];
     /* midiIn (6.8, midiin.c) */
     BYTE  mi_open, mi_run;
     int   mi_task;
@@ -163,10 +178,22 @@ WORD  mr_save(LPCSTR path);
 WORD  mm_fmtchk(const PCMWAVEFORMAT FAR *f); /* 0 = PCM, das die Karte kann */
 WORD  API waveInGetNumDevs(void);
 /* Strom zur Karte fuer avi.c (Besitzer 4) */
-int   mm_stopen(const PCMWAVEFORMAT FAR *f, BYTE who);
+int   mm_stopen(const WAVEFMT FAR *f, BYTE who);
 void  mm_stclose(void);
 void  mm_stclock(void);
 WORD  mm_stwrite(WORD sel, WORD off, WORD n);
+WORD  mm_fmtany(const WAVEFMT FAR *f);  /* 0 = PCM oder ein Dekoder da   */
+DWORD mm_stms(void);                    /* gespielt seit mm_stopen       */
+int   mm_stidle(void);                  /* keine Daten mehr: verklungen? */
+/* mmdec.c: Dekoder (WAVEDEC.DLL), immer mit der Sperre */
+WORD  dec_can(const WAVEFMT FAR *f);
+DWORD dec_avg(const WAVEFMT FAR *f);     /* Byte je Sekunde               */
+WORD  dec_open(const WAVEFMT FAR *f);
+WORD  dec_put(WORD sel, WORD off, WORD n);
+WORD  dec_get(WORD FAR *sel, WORD FAR *off);
+void  dec_take(WORD n);
+void  dec_op(WORD fn);                  /* WD_LAST, WD_FLUSH             */
+void  dec_drop(void);                   /* Dekoder weg, wenn er nicht spielt */
 /* avi.c: AVI-Wiedergabe fuer MCI avivideo (eine Datei zur Zeit) */
 WORD  av_open(LPCSTR path, DWORD style, int use_style, HWND parent);
 void  av_close(void);

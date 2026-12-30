@@ -412,6 +412,14 @@ erweiterte Fassung von H. Schinagl (schinagl.priv.at/nt/winfile:
 Kontextmenü, natürliche Sortierung, Gehe zu, Strg+K, Zwischenablage für
 Dateien). Der Code ist eigen (16-Bit-Oberfläche, FX-Prozess).
 
+Lange Pfade (30.12.2026): `FAPI_ARGLEN` bleibt bei 128 (127 Zeichen und die 0).
+Ist der Pfad hinter dem Programm länger, wechselt `we_args` (gui/krnl.c, in
+WinExec, gilt also auch für Ziehen und ShellExecute) in das Verzeichnis der
+Datei und übergibt nur den Namen. Ein Name über 126 Zeichen wird weiter
+abgeschnitten. Programme halten Dateinamen in `FAPI_PATHLEN` und nehmen ohne
+Anführungszeichen den ganzen Rest der Befehlszeile als Namen. In CMD meldet
+eine solche Zeile „Befehlszeile zu lang“ (vorher `CD` in den Ordner).
+
 Aufbau: Rahmen mit Laufwerksleiste (gezeichnet; Klick wechselt, Doppelklick
 öffnet ein neues Fenster, Strg+Buchstabe bzw. Strg+Alt+Buchstabe) und
 Statuszeile („C: n KB von m KB frei“ | „Insgesamt n Datei(en)“ bzw.
@@ -1562,6 +1570,9 @@ NetBIOS, Registrierung, QEMU-Gastagent (nur 6.x).
 
 **MIDI-Mapper** (`CTLMIDI.EXE`, 26.12.2026): `docs/MULTIMEDIA.md` „Stufe 6“.
 
+**Codecs** (`CTLCODEC.EXE`, 30.12.2026, 6.9): `docs/CODEC.md` „Fenster
+„Codecs“ in der Systemsteuerung“.
+
 **Geräte** ruft den Geräte-Manager `DEVMGR.EXE` auf (nur 6.x). Ab 17
 Bereichen zeigt die Systemsteuerung fünf Symbole je Zeile.
 
@@ -1640,6 +1651,35 @@ außer die Datei liegt schon in `\DOS\FONTS`. Liste sortiert (`LBS_SORT`),
 `LB_SETITEMDATA` hält die Stelle von Dateiname bzw. Schlüssel; Entfernen
 nennt beides. Geprüft in QEMU: AT-Schriften mit Namen, `[fonts]`-Einträge
 dazu, doppelte Datei ausgeblendet, Schlüssel entfernt, Datei gelöscht.
+
+Schema „Redmond“ (6.9, 30.12.2026, Wunsch des Nutzers wegen des Blaus der
+Arbeitsfläche; Name von ihm): Farbwerte des Standardschemas von Windows 2000
+(Desktop 58 110 165, Flächen 212 208 200, Titel 10 36 106). Dasselbe Blau
+hat seitdem auch die Vorgabe „AT-DOS“ (`syscol[1]`, vorher Türkis); wer
+schon Farben gespeichert hat (WIN.INI `[colors]`), behält sie. Dafür in
+`gui/gdi.c`: in High und True Color stehen die sonst ungenutzten Nummern
+251–253 für diese drei Farben (`c2k`), damit auch Rahmen, Knöpfe und
+Desktop (`dc_rawfill`, `gfx_fill`) sie genau treffen; mit 256 Farben gilt
+die nächste Farbe des Würfels (51 102 153). Mit 16 Farben wird 212 208 200
+zu Hellgrau (die Regel von Windows 3.1 ergäbe Weiß) und das Blau zu glattem
+Türkis – gerastert wäre es unruhig und auf dem 386 langsam; andere
+Desktopfarben, die keine Grundfarbe sind, rastert `desk_paint`.
+
+**Menüs und Dialoge folgen dem Schema** (6.9, 30.12.2026, Entscheidung des
+Nutzers): Menüs nehmen COLOR_MENU/MENUTEXT/HIGHLIGHT/GRAYTEXT, Dialoge und
+Meldungen COLOR_MENU als Grund (`ctl_def` und `face_br` in `gui/desk.c`,
+WM_CTLCOLOR-Vorgabe in DefWindowProc). Bei „AT-DOS“ ist COLOR_MENU weiß,
+dort sieht alles aus wie vorher und wie Windows 3.1. Ist der Grund farbig,
+stehen Kästchen und Optionsfelder weiß und vertieft darauf. Eingabefelder
+und Listen bleiben bei COLOR_WINDOW, Knöpfe nehmen COLOR_BTNTEXT.
+`GetSysColorBrush` gibt feste Griffe je Farbe, `SetSysColors` färbt sie um
+(`sysbr_upd`) – ein Programm darf sie behalten. Eigene Programme, die ihren
+Grund selbst malen, holen die Farbe bei WM_CREATE und `WM_SYSCOLORCHANGE`
+neu (`c_face` in DEVMGR, SYSINFO, DISKMAN, TASKMGR). Der Teil „Menü“ in
+„Farben“ heißt deshalb „Menü und Dialoge“. Geprüft in QEMU mit 16 und 256
+Farben und High Color, auch „Hoher Kontrast“, englisch und Minesweeper
+(Win16); Win16-Testreihe (R_KRNL, R_USER, R_MSG, R_CTL, R_DLG, R_GDI,
+R_TXT, R_MF, R_PAL, R_PRN, R_IPC, R_GAP) mit 0 ungeklärten Abweichungen.
 
 Geprüft in QEMU: alle Dialoge, Schema „Ozean“ sofort und nach dem Neustart
 der GUI, WIN.INI-Einträge, COUNTRY=043 an Stelle von COUNTRY=049, Datum

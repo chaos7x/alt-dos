@@ -230,7 +230,7 @@ static int unpack(const struct ntfs *f, uint32_t *o, uint32_t end, uint32_t *n,
         return 0;
     l = *p & 15;
     k = *p >> 4;
-    if (!l || l > 8 || k > 8 || *o + 1 + l + k > end)
+    if (!l || l > 8 || k > 8 || *o + 1 + l + k > end || p[l] & 0x80)      /* Laengen haben ein Vorzeichen */
         return NK_E_IO;
     *o += 1 + l + k;
     for (i = l; i; i--)

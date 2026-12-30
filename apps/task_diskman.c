@@ -537,6 +537,7 @@ static const char *disk_size(unsigned d)        /* "2048 MB, GPT"          */
     return s;
 }
 
+static DWORD c_face = RGB(192, 192, 192);        /* COLOR_BTNFACE        */
 static short barh = BARH;                /* ... zurzeit (Teiler)           */
 static void draw_bar(HDC dc, unsigned d, short y, short w)
 {
@@ -544,7 +545,7 @@ static void draw_bar(HDC dc, unsigned d, short y, short w)
     unsigned cu = nrow ? cur : 0;
     short x0 = BARX, bw = w - BARX - 6;
     int here = nrow && rw_[cu].d == d;
-    fill(dc, 0, y, w, y + barh, RGB(192, 192, 192));
+    fill(dc, 0, y, w, y + barh, c_face);
     fill(dc, 4, y + 3, BARX - 4, y + barh - 3, here ? RGB(0, 0, 128) : RGB(255, 255, 255));
     frame(dc, 4, y + 3, BARX - 4, y + barh - 3);
     GuiSetTextColor(dc, here ? RGB(255, 255, 255) : RGB(0, 0, 0));
@@ -630,7 +631,7 @@ static long barsproc(HWND h, WORD m, WORD wp, DWORD lp)
         for (i = barpos, y = 0; y < r.bottom && i < (short)nd; i++, y += barh)
             draw_bar(dc, i, y, r.right);
         if (y < r.bottom)
-            fill(dc, 0, y, r.right, r.bottom, RGB(192, 192, 192));
+            fill(dc, 0, y, r.right, r.bottom, c_face);
         if (!nd)
             text(dc, 8, 4, r.right, 24, "Keine Festplatte gefunden.", DT_LEFT);
         GuiEndPaint(h, &ps);
@@ -732,7 +733,7 @@ static long tabproc(HWND h, WORD m, WORD wp, DWORD lp)
         GuiGetClientRect(h, &r);
         GuiSelectObject(dc, hf);
         GuiSetBkMode(dc, TRANSPARENT);
-        fill(dc, 0, 0, r.right, HEADH, RGB(192, 192, 192));
+        fill(dc, 0, 0, r.right, HEADH, c_face);
         for (i = -1, y = 0; y < r.bottom; i++, y += i ? ROWH : HEADH) {
             unsigned k = a + tabpos + i;
             int on = i >= 0 && k < a + n && k == cur;
@@ -1030,6 +1031,8 @@ static int take(HWND h)
             tmp[i] = up(tmp[i]);
         mx = plan_room(&dr, dv_log, fs);
         dv_size = size_val(tmp, mx);
+        if (dv_size > mx && dv_size - mx < MB)
+            dv_size = mx;               /* "2G" bei FAT                   */
         if (!dv_size || dv_size > mx)
             return bad_field(h, I_SIZE, "Die Gr\xF6\xDF" "e passt nicht. Erlaubt sind MB (500), GB (2G) oder ein Anteil (50%).");
         if (dv_fm == FM_FAT32 && dv_size < 33UL * MB)
@@ -2505,6 +2508,8 @@ static long mainproc(HWND h, WORD m, WORD wp, DWORD lp)
     struct row *r;
     HDC dc;
     short x;
+    if (m == WM_CREATE || m == WM_SYSCOLORCHANGE)
+        c_face = GuiGetSysColor(COLOR_BTNFACE);
     switch (m) {
     case WM_PAINT:
         dc = GuiBeginPaint(h, &ps);

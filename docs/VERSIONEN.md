@@ -73,6 +73,15 @@ bei denen eine Matrox nichts zeigt; 5.x: die Modi werden dabei probeweise
 eingestellt). Die Oberfläche fragt jetzt schon beim Start, der Kernel merkt
 sich die Liste (`docs/TREIBER.md`, Matrox, Nachtrag 30.12.2026).
 
+Lange Pfade beim Öffnen aus der Oberfläche (30.12.2026, vom Nutzer gemeldet:
+MP3 in einem tiefen Ordner, 163 Zeichen; auch in 6.8.2 und 5.8.1): ein Programm
+bekommt höchstens 127 Zeichen, der Rest samt Endung fehlte ohne Meldung.
+WinExec wechselt dann in das Verzeichnis der Datei und übergibt nur den Namen
+(`docs/GUI-NATIV.md` „Dateien“). Dazu waren die Puffer für Dateinamen in MCI,
+Schreibprogramm, Kalender, Terminal, Makro- und Klangrecorder nur 128 Zeichen
+lang, und fünf Programme nahmen vom Namen in der Befehlszeile nur den Teil bis
+zum ersten Leerzeichen. Geprüft in QEMU.
+
 Zweite Durchsicht nach gewöhnlichen Fehlern (29.12.2026, auf Wort des Nutzers
 auch in 6.8.2 und 5.8.1; alle stecken auch in 6.8.1 und 5.8), dazu rund
 360 Aufrufe der Textwerkzeuge mit Linux verglichen, geprüft in QEMU:
@@ -437,6 +446,98 @@ Teil 16 (30.12.2026), CMD, EDIT, FM, LESS, MSD:
 
 Geprüft alt gegen neu in QEMU (`cmd/voll.sh`, `cmd/stapel.sh` unter
 `tests/durchsicht/`).
+
+Teil 17 (30.12.2026), SETUP, FDISK, CFDISK, DISKMAN, SYS, BACKUP:
+- FDISK, CFDISK und DISKMAN: Eine FAT-Partition mit der vorgeschlagenen
+  Höchstgröße wurde durch das Runden auf den Zylinder größer als 2 GB, FORMAT
+  lehnte sie ab. Jetzt sind es 2047 MB, und FORMAT nimmt auch die zu großen von früher.
+- FDISK: Ab 64 GB stimmten die Größen nicht (100 GB erschienen als 36 GB, so groß
+  wurde auch der Vorschlag). `FDISK /MBR` ging nie, wenn AT-DOS von dieser Platte
+  lief. Laufwerke mit Leerzeichen oder Umlaut in der Bezeichnung ließen sich nicht
+  löschen. ext2-Partitionen lassen sich aktivieren (SYS macht sie startfähig).
+- Der Startcode im MBR lässt die Datenträgerkennung von Windows NT (Byte 440) stehen.
+- CFDISK und DISKMAN zeigen Bezeichnung und Art auch bei startfähigen
+  ext2/ext3-Partitionen.
+- FORMAT nimmt `/V:"MEIN NAME"` (vorher hieß das Laufwerk `"MEIN`).
+- BACKUP: Nach einem Lesefehler galt die Datei als vollständig gesichert und verlor
+  das Archivbit. Jetzt Warnung, Fehlercode 4, und RESTORE stellt sie nicht her.
+  `/S/M` zusammengeschrieben ließ den zweiten Schalter still weg, ein Startordner mit
+  Kurznamen (`LANGER~1`) ergab eine leere Sicherung.
+- `SETUP /HW` legt die alte CONFIG.SYS zurück, wenn das Schreiben scheitert.
+
+Geprüft alt gegen neu in QEMU mit einer 100-GB-Platte (`platte/` unter
+`tests/durchsicht/`). DISKMAN nutzt dieselbe Planung wie
+CFDISK und lief nicht eigens.
+
+Teil 18 (30.12.2026), Packprogramme:
+- GZIP, BZIP2, XZ, ZIP, 7ZA, LHA, ARJ, ZOO: Ein Lesefehler galt als Dateiende. Das halbe
+  Archiv wurde fertig geschrieben, GZIP und LHA `m` löschten danach die Quelle.
+  Jetzt Meldung und Fehlercode, die Quelle bleibt, das vorhandene Archiv auch.
+- ZIP: Reichte beim Ergänzen der Platz nicht oder kam Strg+C, war das ganze Archiv
+  verloren. Jetzt ist es danach wie vorher.
+- PACKDISK `/CHECK /F`: War ein Sektor der inneren FAT nicht lesbar, wurden die
+  Dateien darin freigegeben. Jetzt bleibt der Container unverändert.
+  `/COMPRESS` löscht ein Original erst, wenn die Kopie auf der Platte steht.
+- 7ZDEC und XZ: 7z-Archive, die mit mehreren Threads gepackt sind (LZMA2 in
+  Blöcken), brachen mit „Daten fehlerhaft“ ab.
+- TAR: Ein abgeschnittenes Archiv wird gemeldet, `-C D:\ZIEL` wirkt auch auf einem
+  anderen Laufwerk, `UNTER\` geht wie `UNTER` (ZIP ebenso), `ZIP -r A.ZIP .` legt
+  den Inhalt ohne den Ordnernamen ab.
+- EXPAND: unvollständige Dateien und volle Platte ohne halbes Ziel und mit
+  Fehlercode; GZIP mit Platzhalter ließ einzelne Dateien aus.
+- Unter reinem DOS meldete MOVE auf ein anderes Laufwerk seit 6.8/5.8 immer einen
+  Schreibfehler (`FAPI_BUFRESET` fehlte im DOS-Stub, `stub/`), EDIT beim Speichern
+  ebenso, das aber nur in den Testfassungen vom 30.12.2026.
+- CFDISK: Anfang und Ende stehen unter ihrer Überschrift.
+
+Geprüft alt gegen neu in QEMU und unter FreeDOS, Archive mit Linux gegengeprüft
+(`packen/` unter `tests/durchsicht/`).
+
+Teil 19 (30.12.2026), Netz:
+- TCPIP.SYS: Nennt der Router zwei IPv6-Präfixe, wechselte die eigene Adresse mit
+  jeder seiner Meldungen. Nach Strg+C während einer Namenssuche schlug jede weitere
+  fehl. Zog eine Adresse auf eine andere Karte um, blieb sie bis zu mehreren Minuten
+  unerreichbar. Hatte ein Programm seine Senderichtung schon geschlossen, stockte der
+  Empfang; liest die Gegenseite lange nichts, bleibt die Verbindung jetzt bestehen.
+- FTP: `get` einer Datei, die es auf dem Server nicht gibt, löschte die gleichnamige
+  auf der Platte. Aktiver Modus holte statt des Dateinamens die eigene Portangabe.
+  Abgebrochene Übertragungen galten als fertig, lange Listen endeten mit einem halben Namen.
+- WGET und CURL: Weiterleitungen mit kurzem Ziel (`neu/datei`, `../x`, `//host`),
+  in CURL auch solche über 127 Zeichen, Zwischenantworten (103), abgebrochene
+  Übertragungen ohne Längenangabe (jetzt Fehlercode) und Fristen über 65 Sekunden.
+  CURL `-d` über 2 KB meldet das.
+- NC `-w` gilt auch für die Antwort, Fehler ergeben ERRORLEVEL 1. NSLOOKUP nennt
+  „verweigert“ und Serverfehler. TERMINAL meldet Schreibfehler beim Empfang.
+- FIREWALL `SAVE` schnitt eine Regeldatei über 4 KB ab. IPCONFIG setzt lange
+  IPv6-Adressen in die nächste Zeile, NETSTAT trennt sie vom Zustand.
+- TCPDUMP mit SACK und `-s`, LPR nach einem Lesefehler (nur 6.9).
+
+Geprüft alt gegen neu in QEMU mit eigener Gegenstelle, auch 900 s ohne Abnahme
+(`netz/` unter `tests/durchsicht/`).
+
+Teil 20 (30.12.2026), Registry, SMB und Domäne:
+- Registry: Zeichenketten mit Variablen und Mehrfachwerte wuchsen mit jedem Neustart um ein
+  Zeichen, Werte über 21.600 Byte und 64-Bit-Zahlen kamen gekürzt zurück, und Pfade mit
+  Leerzeichen gingen in der `NETUSE.LST` verloren. Ließ sich eine Datei nur halb lesen,
+  schrieb der Dienst den Rest darüber; jetzt bleibt sie stehen. `REG ADD` weist
+  ungültige Zahlen und Hexbytes ab, `REG QUERY` ergibt ERRORLEVEL 1, wenn es nichts findet.
+- Netzlaufwerke (SMBCLI): Brach die Verbindung beim Schreiben ab, wiederholte SMBCLI bei
+  verschlüsselten Freigaben den schon verschlüsselten Block, die Datei am Server war
+  still beschädigt. Fehler erst beim Schließen (volle Platte, Kontingent) gingen verloren,
+  ebenso Fehler beim Löschen. Ordner zeigten höchstens rund 1.500 Einträge, jetzt
+  etwa 14.000. Gleich beginnende lange Namen bekommen eindeutige Kurznamen, vorher traf
+  `LANGER~1.TXT` die falsche Datei. Zeiten gelten in Ortszeit, Dateien über 4 GB
+  werden gemeldet, Freigaben mit Leerzeichen gehen in Anführungszeichen.
+- LOGON, KINIT, NET USER, NET GROUP und GPUPDATE mit Umlauten in Namen und Kennwort
+  (RC4: „Kennwort falsch“). Scheitert das Heimlaufwerk, laufen die Gruppenrichtlinien
+  trotzdem (ERRORLEVEL 3). Ist SYSVOL nicht lesbar, bleiben die bisherigen
+  Richtlinien, GPUPDATE meldet „nicht vollständig“.
+- Mit Kerberos verbindet sich ein Netzlaufwerk nach einem Abbruch aus dem gemerkten Ticket neu.
+- TCPIP.SYS: Sind alle 16 Verbindungen belegt, macht die älteste schon geschlossene
+  Platz; kurz nach LOGON scheiterte sonst `NET USE`.
+
+Geprüft alt gegen neu in QEMU, gegen Samba (offen und verschlüsselt, mit
+abgeschnittener Verbindung) und eine Samba-Domäne (`reg/`, `smb/` unter `tests/durchsicht/`).
 
 AT-DOS 6.8.2 zur Prüfung (Entscheidung des Nutzers, 29.12.2026: „Ja, beide als
 Testfassung“, zusammen mit 5.8.1): Zweig `6.8` = 6.8.1 plus die Härtung der

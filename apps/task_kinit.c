@@ -27,6 +27,7 @@
 #include "net.h"
 #endif
 #include "krb5.h"
+#include "utf.h"
 
 #ifndef KDESTROY
 static char w[128], ts[20];
@@ -57,7 +58,8 @@ void main(void)
     out("\r\nKDC: ");
     out(net_ntop(krb_kdc, w));
     out("\r\nAnmeldung: ");
-    out(cr.cname);
+    utf_437(w, sizeof(w), cr.cname, slen(cr.cname));
+    out(w);
     out("@");
     out(cr.realm);
     out("\r\n\r\n  G\x81ltig bis           Dienst\r\n");
@@ -94,6 +96,7 @@ void main(void)
 
 #else
 static char args[FAPI_ARGLEN], user[64], realm[64], kdc[128], pass[128];
+static char u8n[128], u8p[256];
 static struct kcred tgt, nt;
 static char dom[64];
 static u8 kb1[KBUF], kb2[KBUF];
@@ -222,15 +225,18 @@ void main(void)
     krb_kdc_list(kdc, dom);             /* alle DCs der Domaene (SRV)    */
     ask_pass();
     krb_bufs(kb1, kb2);
-    e = krb_kinit(user, realm, pass, &tgt);
+    utf_from(user, u8n, sizeof(u8n));   /* Kerberos spricht UTF-8        */
+    utf_from(pass, u8p, sizeof(u8p));
     cr_zero(pass, sizeof(pass));
+    e = krb_kinit(u8n, realm, u8p, &tgt);
+    cr_zero(u8p, sizeof(u8p));
     if (e)
         fail(e, 1);
     if (krb_cc_init(&tgt))
         fail("Kann die Ablage nicht schreiben (%TEMP%).", 1);
     krb_tstr(tgt.end, ts);
     out("Angemeldet als ");
-    out(tgt.cname);
+    out(user);
     out("@");
     out(tgt.realm);
     out(" (KDC ");

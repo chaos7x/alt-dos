@@ -15,6 +15,7 @@
  *   Desktop, Schriftarten, Cursor  eigenes Programm CTLDESK.EXE (seit 6.8)
  *   Konsole, Dienste  in CTLSYS.EXE, Geraete ruft DEVMGR.EXE (seit 6.8)
  *   MIDI-Mapper  eigenes Programm CTLMIDI.EXE (seit 6.8)
+ *   Codecs       eigenes Programm CTLCODEC.EXE (seit 6.9, nur ab 386)
  *   Klangbank    (Knopf unter Klang) eigenes Programm CTLAWE.EXE (seit 6.8)
  *   System, Netzwerk  eigenes Programm CTLSYS.EXE (apps/task_ctlsys.c)
  *   fremde Module .CPL-Dateien in \DOS\SYSTEM (ctl_cpl.c, CPLRUN.EXE)
@@ -36,9 +37,9 @@
 #ifdef FAPI32                           /* 7.x: was es dort schon gibt    */
 #define NAPP    15
 #elif defined(CPU386)
-#define NAPP    18
+#define NAPP    19
 #else
-#define NAPP    17                      /* ohne Geraete-Manager           */
+#define NAPP    17                      /* ohne Geraete-Manager und Codecs */
 #endif
 #define CW      112                     /* Zelle eines Symbols            */
 #define CH      64
@@ -86,6 +87,9 @@ static const char *const app_name[NAPP] = {
     "Ger\xE4te",
 #endif
     "MIDI-Mapper",
+#ifdef CPU386
+    "Codecs",
+#endif
 };
 /* Erklaerung in der Statuszeile */
 static const char *const app_info[NAPP] = {
@@ -113,6 +117,9 @@ static const char *const app_info[NAPP] = {
     "Zeigt Ger\xE4te und ihre Treiber.",
 #endif
     "Verteilt MIDI-Kan\xE4le auf Ger\xE4te und Kl\xE4nge.",
+#ifdef CPU386
+    "Zeigt, was MP3 und andere Tonformate liest.",
+#endif
 };
 #endif
 
@@ -125,20 +132,25 @@ static const DWORD vga16[16] = {
     0xFF0000UL, 0xFF00FFUL, 0xFFFF00UL, 0xFFFFFFUL };
 /* ---- Farben ------------------------------------------------------------ */
 /* Schemata in der Reihenfolge der COLOR_-Nummern (COLORREF 00BBGGRR) */
-#define NSCH 6
+#define NSCH 7
 static const char *const sch_name[NSCH] = {
 #ifdef FAPI32                           /* das des Aussehens (look.h)     */
     "Vorgabe",
 #else
     "AT-DOS (Vorgabe)",
 #endif
-    "Ozean", "Petrol", "W\xFCste", "Graustufen",
+    "Redmond", "Ozean", "Petrol", "W\xFCste", "Graustufen",
     "Hoher Kontrast" };
 static const DWORD sch[NSCH][21] = {
-    { 0xC0C0C0UL, 0x808000UL, 0x800000UL, 0xFFFFFFUL, 0xFFFFFFUL, 0xFFFFFFUL,
+    { 0xC0C0C0UL, 0xA56E3AUL, 0x800000UL, 0xFFFFFFUL, 0xFFFFFFUL, 0xFFFFFFUL,
       0x000000UL, 0x000000UL, 0x000000UL, 0xFFFFFFUL, 0xC0C0C0UL, 0xC0C0C0UL,
       0xC0C0C0UL, 0x800000UL, 0xFFFFFFUL, 0xC0C0C0UL, 0x808080UL, 0x808080UL,
       0x000000UL, 0x000000UL, 0xFFFFFFUL },
+    /* "Redmond": Farbwerte des Standardschemas von Windows 2000 (Desktop 58 110 165) */
+    { 0xC8D0D4UL, 0xA56E3AUL, 0x6A240AUL, 0x808080UL, 0xC8D0D4UL, 0xFFFFFFUL,
+      0x000000UL, 0x000000UL, 0x000000UL, 0xFFFFFFUL, 0xC8D0D4UL, 0xC8D0D4UL,
+      0x808080UL, 0x6A240AUL, 0xFFFFFFUL, 0xC8D0D4UL, 0x808080UL, 0x808080UL,
+      0x000000UL, 0xC8D0D4UL, 0xFFFFFFUL },
     { 0xC0C0C0UL, 0x800000UL, 0x808000UL, 0xFFFFFFUL, 0xFFFFFFUL, 0xFFFFFFUL,
       0x000000UL, 0x000000UL, 0x000000UL, 0xFFFFFFUL, 0xC0C0C0UL, 0xC0C0C0UL,
       0x808000UL, 0x808000UL, 0xFFFFFFUL, 0xC0C0C0UL, 0x808080UL, 0x808080UL,
@@ -1514,7 +1526,7 @@ static void run_app(const char *cmd)            /* Bereich als eigenes Programm 
     GuiWinExec(cmd, SW_SHOWNORMAL);
 #else
     if (GuiWinExec(cmd, SW_SHOWNORMAL) < 32)
-        GuiMessageBox(hmain, "Das Programm f\xFCr diesen Bereich fehlt (Setup-Disk. 6 oder 7).",
+        GuiMessageBox(hmain, "Das Programm f\xFCr diesen Bereich fehlt (Setup-Disk. 6 bis 8).",
                       "Systemsteuerung", MB_OK | MB_ICONEXCLAMATION);
 #endif
 }
@@ -1559,8 +1571,11 @@ static void open_app(short i)
     case 15: run_app("CTLSYS.EXE DIENSTE"); break;
 #ifdef CPU386
     case 16: run_app("DEVMGR.EXE"); break;
+    case 18: run_app("CTLCODEC.EXE"); break;
+    case 17: run_app("CTLMIDI.EXE"); break;
+#else
+    case 16: run_app("CTLMIDI.EXE"); break;
 #endif
-    case NAPP - 1: run_app("CTLMIDI.EXE"); break;
     default: cpl_open(hmain, i - NAPP); break;
     }
 }

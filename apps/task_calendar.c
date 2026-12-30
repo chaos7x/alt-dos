@@ -73,7 +73,7 @@ static BYTE dirty, month, inalarm;
 static HWND hmain, hed, hnote, hbar;
 static HMENU medit, malarm, mview;
 static short W, H, rh, noteh;
-static char file[128], ofile[128], line[200];
+static char file[FAPI_PATHLEN], ofile[FAPI_PATHLEN], line[300];
 static WORD al_day, al_min;             /* bis hierhin geweckt            */
 static BYTE tpl[900];
 
@@ -784,7 +784,7 @@ static WORD read_cal(const char *f)
 
 static BOOL save_file(BYTE as)
 {
-    static char f[128], old[128];
+    static char f[FAPI_PATHLEN], old[FAPI_PATHLEN];
     scopy(f, file, sizeof(f));
     if (as || !f[0])
         if (!GuiFileDialog(hmain, 1, "Kalender speichern", "Kalender|*.CAL|Alle Dateien|*.*", f, sizeof(f)))
@@ -814,7 +814,7 @@ static BOOL ask_save(void)              /* 0 = Abbrechen                  */
 static void open_file(const char *f)
 {
     WORD e, d, m;
-    static char g[128];
+    static char g[FAPI_PATHLEN];
     scopy(g, f, sizeof(g));
     e = read_cal(g);
     if (e == 1) {
@@ -1168,7 +1168,7 @@ static void remove_days(void)
 
 static void command(WORD id)
 {
-    static char f[128];
+    static char f[FAPI_PATHLEN];
     WORD d, m;
     HWND fo;
     switch (id) {
@@ -1404,7 +1404,10 @@ void main(void)
     st = (BYTE __far *)MK_FP(d, 0);
     cf.h24 = GuiGetProfileInt("WIN.INI", "intl", "iTime", 1);
     DosGetArgs(args);
-    word(skip(args), a1, sizeof(a1));
+    if (*skip(args) == '"')
+        word(skip(args), a1, sizeof(a1));
+    else                                /* ein Name, auch mit Leerzeichen */
+        scopy(a1, skip(args), sizeof(a1));
     rh = 20;
     noteh = 3 * 16 + 14;
     GuiRegisterClass("Kalender", mainproc, 8, 6, 0, 0);         /* 8: Doppelklick */

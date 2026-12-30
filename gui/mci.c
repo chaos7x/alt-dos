@@ -125,6 +125,7 @@
 #define MCI_FORMAT_SAMPLES      9
 
 #define NMCI    8
+#define MPATH   264                     /* Dateiname samt Verzeichnis    */
 #define T_WAVE  1
 #define T_SEQ   2
 #define T_CD    3
@@ -141,7 +142,7 @@ struct mdev {
     WORD  av;                           /* avivideo: sein Film (av_use)   */
     DWORD to;                           /* Ende (intern)                 */
     char  alias[32];
-    char  elem[128];
+    char  elem[MPATH];
 };
 /* Audio-CD (eine zur Zeit, alle offenen cdaudio teilen sie) */
 struct cdst {
@@ -159,11 +160,11 @@ struct cdst {
 };
 struct mcist {
     struct mdev d[NMCI];
-    char  cmd[256];                     /* mciSendString: Arbeitskopie   */
-    char  tok[16][128];
+    char  cmd[512];                     /* mciSendString: Arbeitskopie   */
+    char  tok[16][MPATH];
     WORD  ntok;
     char  out[128];
-    char  tmp[160];
+    char  tmp[3 * MPATH + 8];            /* phrase() */
     DWORD parms[12];                    /* auch MCI_WAVE_SET_PARMS (44 Byte) */
     WORD  cdfmt;                        /* STATUS: Ausgabe als MSF (2), TMSF (10) */
     struct cdst cd;
@@ -321,7 +322,16 @@ static void notify(WORD id, WORD wnd, WORD code)
 }
 
 /* ---- Zeit: intern Wave = Byte der Daten, Sequenzer = ms ----------------- */
-static DWORD bps(void) { return (DWORD)S->mw_f.nSamplesPerSec * S->mw_f.nBlockAlign; }
+static DWORD bps(void)
+{
+    return S->mw_f.wFormatTag > 1 ? S->mw_f.nAvgBytesPerSec :   /* verdichtet */
+           (DWORD)S->mw_f.nSamplesPerSec * S->mw_f.nBlockAlign;
+}
+/* Werte <-> Byte: verdichtet ueber die mittlere Rate (/ 4: passt so in 32 Bit) */
+static DWORD smp(DWORD v, DWORD von, DWORD nach)
+{
+    return von > 3 ? (v / von) * nach + (v % von) * (nach >> 2) / (von >> 2) : 0;
+}
 /* den Film dieses Geraets waehlen (avi.c kennt mehrere) */
 static void avu(struct mdev FAR *d)
 {
@@ -340,7 +350,7 @@ static DWORD to_int(struct mdev FAR *d, DWORD v)
     if (d->tfmt == MCI_FORMAT_BYTES)
         return v;
     if (d->tfmt == MCI_FORMAT_SAMPLES)
-        return v * S->mw_f.nBlockAlign;
+        return S->mw_f.wFormatTag > 1 ? smp(v, S->mw_f.nSamplesPerSec, b) : v * S->mw_f.nBlockAlign;
     return (v / 1000) * b + (v % 1000) * b / 1000;
 }
 static DWORD from_int(struct mdev FAR *d, DWORD v)
@@ -355,7 +365,8 @@ static DWORD from_int(struct mdev FAR *d, DWORD v)
     if (d->tfmt == MCI_FORMAT_BYTES)
         return v;
     if (d->tfmt == MCI_FORMAT_SAMPLES)
-        return S->mw_f.nBlockAlign ? v / S->mw_f.nBlockAlign : 0;
+        return S->mw_f.wFormatTag > 1 ? smp(v, b, S->mw_f.nSamplesPerSec) :
+               S->mw_f.nBlockAlign ? v / S->mw_f.nBlockAlign : 0;
     return b ? (v / b) * 1000 + (v % b) * 1000 / b : 0;
 }
 static DWORD d_len(struct mdev FAR *d)
@@ -1372,7 +1383,7 @@ static void split(void)
         if (*s == '"')
             q = *s++;
         while (*s && (q ? *s != q : (*s != ' ' && *s != '\t'))) {
-            if (n < 127)
+            if (n < MPATH - 1)
                 C->tok[C->ntok][n++] = *s;
             s++;
         }

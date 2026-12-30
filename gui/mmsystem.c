@@ -20,9 +20,13 @@
  * Funktionen erst im Zusammenhang des Programms (mm_task in
  * GetMessage), auf dessen Stapel mit dessen DS - wie ein Zeitgeber.
  *
+ * Verdichteter Ton (ADPCM, A-law, MP3 ...; 6.9): st_open/st_write nehmen
+ * ihn wie PCM, der Dekoder sitzt dazwischen (mmdec.c, WAVEDEC.DLL).
+ *
  * Zustand in einem eigenen Segment (DGROUP der GUI ist knapp).
  */
 #include "mm.h"
+#include "wavedec.h"
 
 WORD mm_sel;
 
@@ -61,7 +65,12 @@ static WORD fmt_ok(const PCMWAVEFORMAT FAR *f)
     return 0;
 }
 WORD mm_fmtchk(const PCMWAVEFORMAT FAR *f) { return fmt_ok(f); }
-static int st_open(const PCMWAVEFORMAT FAR *f, BYTE who)
+WORD mm_fmtany(const WAVEFMT FAR *f)
+{
+    return f->f.wFormatTag == 1 ? fmt_ok(&f->f) : dec_can(f) ? 0 : WAVERR_BADFORMAT;
+}
+/* Karte oeffnen, f = PCM */
+static int st_card(const PCMWAVEFORMAT FAR *f, BYTE who)
 {
     static struct fapi_audfmt af;
     WORD seg, big;
@@ -92,19 +101,43 @@ static int st_open(const PCMWAVEFORMAT FAR *f, BYTE who)
     S->cap = (DWORD)seg * 3;
     S->backlog = S->rem = 0;
     S->last = mm_qticks();
-    S->written = 0;
+    S->written = S->pcmw = 0;
+    S->pend = S->cin = 0;
     return 0;
+}
+static int st_open(const WAVEFMT FAR *f, BYTE who)
+{
+    static PCMWAVEFORMAT __far p;
+    int r;
+    if (f->f.wFormatTag == 1) {
+        S->dec = 0;
+        r = st_card(&f->f, who);
+        S->cbps = S->bps;
+        return r;
+    }
+    if (!dec_open(f))
+        return WAVERR_BADFORMAT;
+    fmemcpy(&p, f, sizeof(p));
+    p.wFormatTag = 1;                   /* der Dekoder liefert 16 Bit    */
+    p.wBitsPerSample = 16;
+    r = st_card(&p, who);
+    S->dec = r == 0;
+    if (r)
+        dec_drop();
+    S->cbps = dec_avg(f);
+    return r;
 }
 static void st_close(void)
 {
     if (S->owner)
         fapi_call(NKD_AUDIO, AUD_CLOSE, 0, 0);
     S->owner = 0;
+    S->dec = 0;
 }
 static void st_clock(void);
 static WORD st_write(WORD sel, WORD off, WORD n);
 /* fuer avi.c: Ton einer AVI-Datei (Besitzer 4) */
-int  mm_stopen(const PCMWAVEFORMAT FAR *f, BYTE who) { return st_open(f, who); }
+int  mm_stopen(const WAVEFMT FAR *f, BYTE who) { return st_open(f, who); }
 void mm_stclose(void) { st_close(); }
 void mm_stclock(void) { st_clock(); }
 WORD mm_stwrite(WORD sel, WORD off, WORD n) { return st_write(sel, off, n); }
@@ -121,8 +154,23 @@ static void st_clock(void)
     p /= 100;
     S->backlog = p >= S->backlog ? 0 : S->backlog - p;
 }
-/* bis zu n Byte von sel:off schreiben, soweit der Vorrat es zulaesst */
-static WORD st_write(WORD sel, WORD off, WORD n)
+/* gespielte Byte der Karte -> Millisekunden, Byte des Rufers */
+DWORD mm_stms(void)
+{
+    DWORD p = S->pcmw - S->backlog, b = S->bps;
+    return b ? (p / b) * 1000 + (p % b) * 1000 / b : 0;
+}
+static DWORD st_pos(void)
+{
+    DWORD p = S->pcmw - S->backlog, m;
+    if (!S->dec)
+        return p;
+    m = mm_stms();
+    p = (m / 1000) * S->cbps + (m % 1000) * S->cbps / 1000;
+    return p > S->written ? S->written : p;
+}
+/* bis zu n Byte PCM von sel:off schreiben, soweit der Vorrat es zulaesst */
+static WORD st_pcm(WORD sel, WORD off, WORD n)
 {
     DWORD room = S->cap > S->backlog ? S->cap - S->backlog : 0;
     if (room < n)
@@ -132,13 +180,58 @@ static WORD st_write(WORD sel, WORD off, WORD n)
         return 0;
     fapi_sel(NKD_AUDIO, sel, AUD_WRITE, off, n);
     S->backlog += n;
-    S->written += n;
+    S->pcmw += n;
     return n;
+}
+/* dasselbe fuer Daten des Rufers; n = 0: nur fertigen Ton nachschieben */
+static WORD st_write(WORD sel, WORD off, WORD n)
+{
+    static WORD __far ds, __far dof;
+    WORD m, w, used = 0;
+    if (!S->dec) {
+        w = n ? st_pcm(sel, off, n) : 0;
+        S->written += w;
+        return w;
+    }
+    for (;;) {
+        m = dec_get(&ds, &dof);
+        S->pend = m;
+        if (m) {
+            w = st_pcm(ds, dof, m);
+            if (!w)
+                break;                  /* Vorrat voll                   */
+            dec_take(w);
+            S->pend = m - w;
+        } else {
+            if (used == n)
+                break;
+            w = dec_put(sel, off + used, n - used);
+            if (!w)
+                break;
+            used += w;
+        }
+    }
+    S->written += used;
+    return used;
+}
+/* der Rufer hat nichts mehr: Rest aus dem Dekoder holen */
+static void st_rest(void)
+{
+    if (S->dec) {
+        dec_op(WD_LAST);
+        st_write(0, 0, 0);
+    }
+}
+int mm_stidle(void)
+{
+    st_rest();
+    return !S->backlog && !S->pend;
 }
 /* Takte, bis der Vorrat gespielt ist */
 static WORD st_lag(void)
 {
-    return S->bps ? (WORD)(S->backlog * 100 / S->bps) + 1 : 0;
+    WORD t = S->bps ? (WORD)((S->backlog + S->pend) * 100 / S->bps) + 1 : 0;
+    return S->dec ? t + (WORD)((DWORD)S->cin * 100 / S->cbps) : t;
 }
 
 /* ---- Rueckrufe -------------------------------------------------------- */
@@ -245,6 +338,8 @@ static void wo_retire(int all)
 static void wo_pump(void)
 {
     WORD n;
+    if (!S->wr && S->dec && !S->paused)
+        st_write(0, 0, 0);              /* was der Dekoder noch hat       */
     while (S->wr && !S->paused) {
         LPWAVEHDR h = S->wr;
         DWORD left = h->dwBufferLength - S->wpos;
@@ -304,7 +399,7 @@ WORD API waveOutGetDevCaps(WORD dev, void FAR *p, WORD sz)
     return 0;
 }
 
-static WORD waveOutOpen_u(WORD FAR *ph, WORD dev, const PCMWAVEFORMAT FAR *f,
+static WORD waveOutOpen_u(WORD FAR *ph, WORD dev, const WAVEFMT FAR *f,
                      DWORD cb, DWORD inst, DWORD flags)
 {
     WORD r;
@@ -314,7 +409,7 @@ static WORD waveOutOpen_u(WORD FAR *ph, WORD dev, const PCMWAVEFORMAT FAR *f,
         return MMSYSERR_BADDEVICEID;
     if (!waveOutGetNumDevs())
         return MMSYSERR_NODRIVER;
-    if (fmt_ok(f))
+    if (mm_fmtany(f))
         return WAVERR_BADFORMAT;
     if (flags & WAVE_FORMAT_QUERY)
         return 0;
@@ -349,7 +444,7 @@ WORD API waveOutOpen(WORD FAR *ph, WORD dev, const PCMWAVEFORMAT FAR *f,
 {
     WORD r;
     mm_lock();
-    r = waveOutOpen_u(ph, dev, f, cb, inst, flags);
+    r = waveOutOpen_u(ph, dev, (const WAVEFMT FAR *)f, cb, inst, flags);
     mm_unlock();
     return r;
 }
@@ -365,6 +460,7 @@ static WORD waveOutClose_u(WORD h)
         return WAVERR_STILLPLAYING;
     fl = S->woflags;
     st_close();
+    dec_drop();
     S->wo_open = 0;
     if ((fl & CALLBACK_TYPEMASK) == CALLBACK_FUNCTION) {
         if (S->cb && cur_task >= 0)
@@ -442,7 +538,10 @@ static WORD waveOutReset_u(WORD h)
     f.wBitsPerSample = S->bits;
     fapi_call(NKD_AUDIO, AUD_CLOSE, 0, 0);
     S->owner = 0;
-    st_open(&f, 1);
+    if (S->dec)
+        dec_op(WD_FLUSH);
+    if (st_card(&f, 1))
+        S->dec = 0;
     S->wr = 0;
     S->loopstart = 0;
     S->loops = 0;
@@ -473,11 +572,11 @@ static WORD waveOutGetPosition_u(WORD h, void FAR *mt, WORD sz)
     if (!wo_ok(h))
         return MMSYSERR_INVALHANDLE;
     st_clock();
-    b = S->written - S->backlog;
+    b = st_pos();
     if (t[0] == 1) {                            /* TIME_MS */
-        *(DWORD FAR *)(t + 1) = S->bps ? b * 10 / (S->bps / 100) : 0;
+        *(DWORD FAR *)(t + 1) = mm_stms();
     } else if (t[0] == 2) {                     /* TIME_SAMPLES */
-        *(DWORD FAR *)(t + 1) = b / S->align;
+        *(DWORD FAR *)(t + 1) = (S->pcmw - S->backlog) / S->align;
     } else {
         t[0] = 4;                               /* TIME_BYTES */
         *(DWORD FAR *)(t + 1) = b;
@@ -909,8 +1008,10 @@ static void snd_stop(void)
 {
     if (!mm_sel)
         return;
-    if (S->owner == 2)
+    if (S->owner == 2) {
         st_close();
+        dec_drop();
+    }
     if (S->fh) {
         DosClose(S->fh);
         S->fh = 0;
@@ -918,10 +1019,10 @@ static void snd_stop(void)
     S->snd = 0;
 }
 /* RIFF/WAVE im Puffer bzw. ueber die Datei: fmt und data finden */
-static int snd_parse(WORD fh, int mem, PCMWAVEFORMAT FAR *f, DWORD FAR *ds, DWORD FAR *dl)
+static int snd_parse(WORD fh, int mem, WAVEFMT FAR *f, DWORD FAR *ds, DWORD FAR *dl)
 {
     static BYTE hd[8];
-    DWORD p = 12, sz, end;
+    DWORD p = 12, sz, end, fact = 0;
     const BYTE FAR *m = S->mp;
     if (mem) {
         if (*(DWORD FAR *)m != 0x46464952UL || *(DWORD FAR *)(m + 8) != 0x45564157UL)
@@ -953,12 +1054,25 @@ static int snd_parse(WORD fh, int mem, PCMWAVEFORMAT FAR *f, DWORD FAR *ds, DWOR
                 fapi_sel(NK_READ, mm_sel, fh, OFFOF(S->buf),
                          sz < sizeof(*f) ? (WORD)sz : sizeof(*f)),
                 fmemcpy(f, S->buf, sz < sizeof(*f) ? (WORD)sz : sizeof(*f));
+        } else if (*(DWORD *)hd == 0x74636166UL && sz >= 4 && f->f.nSamplesPerSec) {
+            if (mem)                            /* "fact": Zahl der Werte */
+                fact = *(DWORD FAR *)(m + (WORD)p + 8);
+            else if (fapi_sel(NK_READ, mm_sel, fh, OFFOF(S->buf), 4) == 4)
+                fact = *(DWORD FAR *)S->buf;
         } else if (*(DWORD *)hd == 0x61746164UL) {  /* "data" */
             *ds = p + 8;
             *dl = sz;
             if (*ds + sz > end)
                 *dl = end > *ds ? end - *ds : 0;
-            return f->wFormatTag != 0;
+            if (f->f.wFormatTag >= 0x50 && fact) {      /* MPEG: wirkliche  */
+                DWORD ms = fact / f->f.nSamplesPerSec * 1000 +
+                           fact % f->f.nSamplesPerSec * 1000 / f->f.nSamplesPerSec;
+                if (ms > 100)                           /* mittlere Rate    */
+                    f->f.nAvgBytesPerSec = *dl / ms * 1000 + *dl % ms * 1000 / ms;
+            }
+            if (f->f.wFormatTag != 1)
+                f->f.nAvgBytesPerSec = dec_avg(f);
+            return f->f.wFormatTag != 0 && f->f.nBlockAlign;
         }
         p += 8 + sz + (sz & 1);
     }
@@ -1030,7 +1144,7 @@ static int snd_find(LPCSTR name, WORD fl)
 
 static BOOL sndPlaySound_u(LPCSTR name, WORD fl)
 {
-    static PCMWAVEFORMAT f;
+    static WAVEFMT __far f;
     if (!mm_init())
         return 0;
     if (!name) {
@@ -1068,7 +1182,7 @@ static BOOL sndPlaySound_u(LPCSTR name, WORD fl)
         DosSleep(10);
         st_clock();
     }
-    while (S->backlog) {
+    while (!mm_stidle()) {
         DosSleep(10);
         st_clock();
     }
@@ -1096,7 +1210,7 @@ WORD mw_load(LPCSTR path)
     h = fapi_sel(NK_OPEN, mm_sel, OFFOF(S->prof), 0, 0);
     if (NK_FAILED(h))
         return MCIERR_FILE_NOT_FOUND;
-    if (!snd_parse(h, 0, &S->mw_f, &S->mw_dstart, &S->mw_dlen) || fmt_ok(&S->mw_f)) {
+    if (!snd_parse(h, 0, &S->mw_x, &S->mw_dstart, &S->mw_dlen) || mm_fmtany(&S->mw_x)) {
         DosClose(h);
         return MCIERR_INVALID_FILE;
     }
@@ -1110,6 +1224,7 @@ void mw_unload(void)
     if (!mm_sel)
         return;
     mw_halt();
+    dec_drop();
     if (S->mw_fh)
         DosClose(S->mw_fh);
     S->mw_fh = 0;
@@ -1131,7 +1246,7 @@ WORD mw_play(DWORD from, DWORD to)
     from -= from % S->mw_f.nBlockAlign;
     if (from > to)
         from = to;
-    if (st_open(&S->mw_f, 3))
+    if (st_open(&S->mw_x, 3))
         return MCIERR_WAVE_OUTPUTSINUSE;
     S->mw_base = from;
     S->mw_to = to;
@@ -1151,7 +1266,7 @@ DWORD mw_where(void)
     if (S->owner != 3)
         return S->mw_pos;
     st_clock();
-    p = S->mw_base + (S->written - S->backlog);
+    p = S->mw_base + st_pos();
     return p > S->mw_to ? S->mw_to : p;
 }
 void mw_halt(void)
@@ -1378,16 +1493,16 @@ static void mm_pump_u(void)
         wo_pump();
         wo_retire(0);
     } else if (S->owner == 2 && S->snd) {
-        if (!snd_pump(S->fh, S->smem, S->sloop) && !S->backlog)
+        if (!snd_pump(S->fh, S->smem, S->sloop) && mm_stidle())
             snd_stop();
     } else if (S->owner == 3) {
-        if (!snd_pump(S->mw_fh, 0, 0) && !S->backlog) {
+        if (!snd_pump(S->mw_fh, 0, 0) && mm_stidle()) {
             S->mw_pos = S->mw_to;
             st_close();
             S->mw_done = 1;
         }
     } else if (S->owner == 4) {         /* AVI-Ton (avi.c)                */
-        if (!av_feed() && !S->backlog)
+        if (!av_feed() && mm_stidle())
             st_close();
     }
 }
@@ -1472,12 +1587,10 @@ static int mm_feed(void)
     st_clock();
     if (S->owner == 1)
         wo_pump();
-    else if (S->owner == 2 && S->snd)
-        snd_pump(S->fh, S->smem, S->sloop);
-    else if (S->owner == 3)
-        snd_pump(S->mw_fh, 0, 0);
-    else if (S->owner == 4)
-        av_feed();
+    else if (!(S->owner == 2 ? S->snd && snd_pump(S->fh, S->smem, S->sloop) :
+               S->owner == 3 ? snd_pump(S->mw_fh, 0, 0) :
+               S->owner == 4 && av_feed()))
+        st_rest();
     return 1;
 }
 
@@ -1594,6 +1707,7 @@ static void mm_task_end_u(int t)
     if (S->wo_open && S->wo_task == t) {
         S->head = S->tail = S->wr = 0;
         st_close();
+        dec_drop();
         S->wo_open = 0;
     }
     if (S->wi_open && S->wi_task == t) {

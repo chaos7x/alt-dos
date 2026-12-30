@@ -1,0 +1,71 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_codecs.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "SYSTEM\\CurrentControlSet\\Control\\MediaCodecs"
+msgstr "SYSTEM\\CurrentControlSet\\Control\\MediaCodecs"
+
+msgid "Modules"
+msgstr "Modules"
+
+msgid "abgeschaltet"
+msgstr "switched off"
+
+msgid "fehlt"
+msgstr "none"
+
+msgid "angemeldet"
+msgstr "registered"
+
+msgid "mitgeliefert"
+msgstr "built in"
+
+msgid "schreiben nicht möglich - "
+msgstr "cannot write - "
+
+msgid "Registry: Eintrag nicht geschrieben"
+msgstr "Registry: entry not written"
+
+msgid ""
+"CODECS - Dateileser und Dekoder für PLAY und die Medienwiedergabe\r\n"
+"\r\n"
+"CODECS                    zeigt, was es gibt\r\n"
+"CODECS /ADD Datei [...]   Modul anmelden (*.RDR, *.COD); Endungen bzw.\r\n"
+"                          Kennungen nennt es selbst oder die Zeile\r\n"
+"CODECS /OFF Datei         Modul abschalten\r\n"
+"CODECS /DEL Datei         eigenen Eintrag entfernen\r\n"
+"\r\n"
+"Dateien ohne Pfad liegen in \\DOS\\SYSTEM.\r\n"
+msgstr ""
+"CODECS - readers and decoders for PLAY and Media Player\r\n"
+"\r\n"
+"CODECS                    show the list\r\n"
+"CODECS /ADD file [...]    register a module (*.RDR, *.COD); extensions or\r\n"
+"                          formats come from it or from the line\r\n"
+"CODECS /OFF file          switch module off\r\n"
+"CODECS /DEL file          remove own entry\r\n"
+"\r\n"
+"Files without a path are in \\DOS\\SYSTEM.\r\n"
+
+msgid "Dateileser\r\n"
+msgstr "Readers\r\n"
+
+msgid "Dekoder\r\n"
+msgstr "Decoder\r\n"
+
+msgid "Datei fehlt (CODECS /? zeigt die Hilfe)"
+msgstr "file missing (CODECS /? shows help)"
+
+msgid "kein eigener Eintrag - "
+msgstr "no entry of your own - "
+
+msgid "nicht angemeldet - "
+msgstr "not registered - "
+
+msgid "Datei nicht gefunden - "
+msgstr "file not found - "
+
+msgid "weder Dateileser noch Dekoder - "
+msgstr "neither reader nor decoder - "
+
+msgid "Liste voll"
+msgstr "list full"

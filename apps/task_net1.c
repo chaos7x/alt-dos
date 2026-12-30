@@ -16,6 +16,7 @@
 #include "tz.h"
 #include "krb5.h"
 #include "ldapc.h"
+#include "utf.h"
 #define CTRY_NO_DPAT
 #include "country.h"
 
@@ -194,18 +195,21 @@ static char __far *ent(unsigned i)
     return (char __far *)((unsigned long)lseg << 16 | i * NLEN);
 }
 
+static unsigned lcut;                   /* Liste unvollstaendig           */
+
 static void l_add(const u8 *s, unsigned n)
 {
+    static char b[NLEN];
     char __far *d;
     unsigned i;
-    if (ln >= NMAX)
+    if (ln >= NMAX) {
+        lcut = 1;
         return;
+    }
     d = ent(ln++);
-    if (n > NLEN - 1)
-        n = NLEN - 1;
-    for (i = 0; i < n; i++)
-        d[i] = (char)s[i];
-    d[n] = 0;
+    utf_437(b, NLEN, s, n);
+    for (i = 0; (d[i] = b[i]) != 0; i++)
+        ;
 }
 
 static int l_cmp(unsigned a, unsigned b)
@@ -258,16 +262,15 @@ static void l_print(unsigned cols, unsigned wd, unsigned ind, int star)
         c++;
     }
     out("\r\n");
+    if (lcut)
+        out("(Liste gek\x81rzt)\r\n");
 }
 
 /* ---- LDAP-Suche ---------------------------------------------------------- */
 
 static void vcopy(char *d, unsigned max, const u8 *v, unsigned n)
 {
-    if (n > max - 1)
-        n = max - 1;
-    cr_cpy(d, v, n);
-    d[n] = 0;
+    utf_437(d, max, v, n);
 }
 
 static int is(const u8 *a, unsigned an, const char *s)
@@ -284,14 +287,14 @@ static int is(const u8 *a, unsigned an, const char *s)
 /* CN aus einem DN ("CN=Name,OU=...") */
 static void l_cn(const u8 *v, unsigned n)
 {
-    static u8 c[NLEN];
+    static u8 c[2 * NLEN];
     unsigned i = 3, k = 0;
     if (n < 4 || up((char)v[0]) != 'C' || up((char)v[1]) != 'N' || v[2] != '=')
         return;
     for (; i < n && v[i] != ','; i++) {
         if (v[i] == '\\' && i + 1 < n)
             i++;
-        if (k < NLEN - 1)
+        if (k < sizeof(c))
             c[k++] = v[i];
     }
     l_add(c, k);
@@ -380,7 +383,9 @@ static unsigned search(const char *bdn, unsigned kind, unsigned sidn,
     else
         f_eq("objectSid", g_sid, sidn);
     if (kind == 2 || kind == 4) {
-        f_eq("sAMAccountName", nm, slen(nm));
+        static char nu[2 * sizeof(nm)];
+        utf_from(nm, nu, sizeof(nu));
+        f_eq("sAMAccountName", nu, slen(nu));
         der_close();
     }
     der_open(0x30);
@@ -399,6 +404,8 @@ static unsigned search(const char *bdn, unsigned kind, unsigned sidn,
             code = der_get(&q, e.p + e.n, &t) ? 1 : (unsigned)der_uint(&t);
             if (code && code != 4)      /* 4: Groessengrenze erreicht     */
                 ldap_fail("Suche abgelehnt", code);
+            if (code)
+                lcut = 1;
             return n;
         }
         if (e.tag != 0x64)
@@ -598,6 +605,9 @@ void main(void)
     if (krb_cc_open() <= 0 || krb_cc_get(0, &tgt))
         fail("Kein Kerberos-Ticket (erst LOGON oder KINIT).", 1);
     krb_bufs(kb1, kb2);
+    krb_kdc_list(0, tgt.realm);
+    if ((k = (unsigned)krb_tgt_fresh(&tgt, &svc)) != 0)
+        fail((const char *)k, 1);
     krb_kdc_list(0, tgt.realm);
     lseg = DosAllocSeg(0);
     if (FAPI_FAILED(lseg))

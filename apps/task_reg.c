@@ -65,6 +65,8 @@ static void err(long e)
         fail("Ungueltiger Schluesselname (HKLM, HKCU, HKCR, HKU, HKCC vorn).", 1);
     case ERROR_OUTOFMEMORY:
         fail("Zu wenig Speicher im Dienst.", 1);
+    case ERROR_CANTWRITE:
+        fail("Lese- oder Schreibfehler auf dem Datentr\x84ger.", 1);
     }
     fail("Ungueltiger Parameter.", 1);
 }
@@ -150,6 +152,7 @@ static HKEY_T open_key(const char *path, int mk)
     return h;
 }
 
+static WORD shown;                      /* gezeigte Werte                */
 static void show_vals(HKEY_T h, const char *path, int only, const char *which, int head)
 {
     DWORD i, t, nl_, dl;
@@ -167,6 +170,7 @@ static void show_vals(HKEY_T h, const char *path, int only, const char *which, i
             head = 1;
         }
         out_val(nbuf, t, dl);
+        shown = 1;
     }
 }
 
@@ -179,8 +183,11 @@ static void query(void)
     if (!o_s) {
         DWORD i;
         show_vals(h, keyp, o_v || o_ve, o_v ? vname : 0, 0);
-        if (o_v || o_ve)
+        if (o_v || o_ve) {
+            if (!shown)
+                err(ERROR_FILE_NOT_FOUND);
             return;
+        }
         nl();
         for (i = 0; !rc_enumkey(h, i, nbuf, sizeof(nbuf), 0); i++) {
             out(keyp);
@@ -219,22 +226,45 @@ static void query(void)
         d--;
         keyp[plen[d]] = 0;
     }
+    if ((o_v || o_ve) && !shown)
+        err(ERROR_FILE_NOT_FOUND);
 }
 
-/* Zahl dezimal oder 0x... */
-static DWORD num(const char *s)
+static int hexd(char c)
 {
-    DWORD v = 0;
-    if (s[0] == '0' && (s[1] | 32) == 'x') {
-        for (s += 2; *s; s++) {
-            char c = *s | 32;
-            v = (v << 4) | (c <= '9' ? c - '0' : c - 'a' + 10);
+    if (c >= '0' && c <= '9')
+        return c - '0';
+    c |= 32;
+    return c >= 'a' && c <= 'f' ? c - 'a' + 10 : -1;
+}
+
+/* Zahl dezimal oder 0x... -> v[0] unten, v[1] oben; was keine Zahl ist
+   oder nicht in bits passt, wird abgelehnt */
+static void num(const char *s, DWORD *v, int bits)
+{
+    WORD w[4], i, hex = 0, any = 0;
+    DWORD c;
+    int d;
+    w[0] = w[1] = w[2] = w[3] = 0;
+    if (s[0] == '0' && (s[1] | 32) == 'x')
+        hex = 1, s += 2;
+    for (; *s; s++, any = 1) {
+        d = hexd(*s);
+        if (d < 0 || (!hex && d > 9))
+            break;
+        c = d;
+        for (i = 0; i < 4; i++) {
+            c += hex ? (DWORD)w[i] << 4 : ((DWORD)w[i] << 3) + ((DWORD)w[i] << 1);
+            w[i] = (WORD)c;
+            c >>= 16;
         }
-        return v;
+        if (c || (bits == 32 && (w[2] | w[3])))
+            break;
     }
-    for (; *s >= '0' && *s <= '9'; s++)
-        v = (v << 3) + (v << 1) + (*s - '0');
-    return v;
+    if (!any || *s)
+        fail("/d: keine g\x81ltige Zahl f\x81r diesen Typ.", 1);
+    v[0] = w[0] | (DWORD)w[1] << 16;
+    v[1] = w[2] | (DWORD)w[3] << 16;
 }
 
 static int ask(const char *q)
@@ -246,12 +276,24 @@ static int ask(const char *q)
 
 static void add(void)
 {
-    HKEY_T h = open_key(keyp, 1);
-    DWORD t = REG_SZ, len = 0, ex;
+    HKEY_T h;
+    DWORD t = REG_SZ, len = 0, ex, q[2];
     WORD i, n;
     long e;
     if (o_t && type_of(tname, &t))
         fail("Unbekannter Typ (REG_SZ, REG_EXPAND_SZ, REG_MULTI_SZ, REG_DWORD, REG_QWORD, REG_BINARY, REG_NONE).", 1);
+    n = slen(dtext);
+    if (o_v || o_ve) {                  /* erst pruefen, dann anlegen    */
+        if (t == REG_DWORD || t == REG_QWORD)
+            num(o_d ? dtext : "0", q, t == REG_DWORD ? 32 : 64);
+        else if (t == REG_BINARY || t == REG_NONE) {
+            for (i = 0; i < n && hexd(dtext[i]) >= 0; i++)
+                ;
+            if (i < n || (n & 1))
+                fail("/d: Hexbytes erwartet (zwei Ziffern je Byte).", 1);
+        }
+    }
+    h = open_key(keyp, 1);
     if (!o_v && !o_ve) {
         out("Der Vorgang wurde erfolgreich beendet.");
         nl();
@@ -263,7 +305,6 @@ static void add(void)
         nl();
         return;
     }
-    n = slen(dtext);
     if (t == REG_SZ || t == REG_EXPAND_SZ || t == REG_MULTI_SZ) {
         WORD k = 0;
         char s = o_sep ? sep[0] : '\0';
@@ -284,18 +325,15 @@ static void add(void)
             ((WORD __far *)DATA)[k++] = 0;
         len = 2 * k;
     } else if (t == REG_DWORD) {
-        *(DWORD __far *)DATA = num(dtext);
+        *(DWORD __far *)DATA = q[0];
         len = 4;
     } else if (t == REG_QWORD) {
-        *(DWORD __far *)DATA = num(dtext);
-        *(DWORD __far *)(DATA + 4) = 0;
+        *(DWORD __far *)DATA = q[0];
+        *(DWORD __far *)(DATA + 4) = q[1];
         len = 8;
     } else {                            /* REG_BINARY, REG_NONE: Hex     */
-        for (i = 0; i + 1 < n; i += 2) {
-            char a = dtext[i] | 32, b = dtext[i + 1] | 32;
-            DATA[i / 2] = (BYTE)(((a <= '9' ? a - '0' : a - 'a' + 10) << 4) |
-                                 (b <= '9' ? b - '0' : b - 'a' + 10));
-        }
+        for (i = 0; i + 1 < n; i += 2)
+            DATA[i / 2] = (BYTE)(hexd(dtext[i]) << 4 | hexd(dtext[i + 1]));
         len = n / 2;
     }
     if ((e = rc_set(h, o_v ? vname : "", t, DATA, len)) != 0)
@@ -349,6 +387,11 @@ static void del(void)
                 err(e);
         }
     } else {
+        HKEY_T r;
+        const char __far *rest;
+        /* sonst waere alles darunter weg, bevor der Dienst ablehnt */
+        if (rc_root(keyp, &r, &rest) || !*rest)
+            err(ERROR_ACCESS_DENIED);
         if (!o_f && !ask("Den Registrierungsschluessel mit allen Unterschluesseln loeschen"))
             return;
         if ((e = del_tree(h)) != 0 || (e = rc_delkey(h, "")) != 0)

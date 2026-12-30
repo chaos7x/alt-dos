@@ -67,7 +67,7 @@ static struct wcls FAR *cl;     /* cl_n Plaetze in eigenem Segment (DGROUP voll)
 static short cl_n = NCLS;
 
 static DWORD syscol[21] = {
-    0xC0C0C0UL, 0x808000UL, 0x800000UL, 0xFFFFFFUL, 0xFFFFFFUL, 0xFFFFFFUL,
+    0xC0C0C0UL, 0xA56E3AUL, 0x800000UL, 0xFFFFFFUL,   /* Desktop 58 110 165 */ 0xFFFFFFUL, 0xFFFFFFUL,
     0x000000UL, 0x000000UL, 0x000000UL, 0xFFFFFFUL, 0xC0C0C0UL, 0xC0C0C0UL,
     0xC0C0C0UL, 0x800000UL, 0xFFFFFFUL, 0xC0C0C0UL, 0x808080UL, 0x808080UL,
     0x000000UL, 0x000000UL, 0xFFFFFFUL
@@ -4810,6 +4810,7 @@ void API SetSysColors(short n, const short FAR *idx, const DWORD FAR *val)
     for (i = 0; i < n; i++)
         if ((WORD)idx[i] < 21)
             syscol[idx[i]] = val[i];
+    sysbr_upd();
     for (i = 0; i < ww_top; i++)
         if (ww[i].used && !(ww[i].style & WS_CHILD))
             post_msg(HW(i), 0x0015, 0, 0);       /* WM_SYSCOLORCHANGE    */
@@ -5101,9 +5102,7 @@ LONG API DefWindowProc(HWND h, WORD m, WORD wp, DWORD lp)
             SetTextColor(wp, 0);
             return GetStockObject(1);           /* LTGRAY_BRUSH          */
         }
-        SetBkColor(wp, GetSysColor_c(5));       /* COLOR_WINDOW          */
-        SetTextColor(wp, GetSysColor_c(8));     /* COLOR_WINDOWTEXT      */
-        return GetStockObject(0);               /* WHITE_BRUSH           */
+        return ctl_def(h, wp, HIWORD(lp));      /* desk.c                */
     case 0x0084:                                /* WM_NCHITTEST: Trefferstelle */
         return (LONG)(short)ht_win(hittest(w, LOWORD(lp), HIWORD(lp)));
     case 0x0083:                                /* WM_NCCALCSIZE: Fenster- -> Arbeitsbereich */
@@ -6014,7 +6013,7 @@ static LONG WPROC mb_proc(HWND h, WORD m, WORD wp, DWORD lp)
     case WM_ERASEBKGND: {
         RECT r;
         GetClientRect(h, &r);
-        dc_rawfill((HDC)wp, w->cr.left, w->cr.top, w->cr.right, w->cr.bottom, 15);
+        dc_rawfill((HDC)wp, w->cr.left, w->cr.top, w->cr.right, w->cr.bottom, sysc(4));
         return 1;
     }
     case WM_PAINT: {
@@ -6028,7 +6027,7 @@ static LONG WPROC mb_proc(HWND h, WORD m, WORD wp, DWORD lp)
         while (*s) {
             for (n = 0; s[n] && s[n] != '\n' && s[n] != '\r'; n++)
                 ;
-            dc_rawtext(dc, tx, y, s, n, 0);
+            dc_rawtext(dc, tx, y, s, n, sysc(8));
             y += FONT_H;
             s += n;
             if (*s == '\r') s++;

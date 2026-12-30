@@ -1,12 +1,20 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 
 @thema MEDIA Media Player
+@nur 6
+@stichwort Video; AVI files; MIDI files; Playing music; MP3 files; AAC; FLAC; Ogg Vorbis
+Media Player plays videos (.AVI), sounds (.WAV), music (.MP3, .M4A, .AAC, .FLAC, .OGG), MIDI files (.MID, .RMI) and audio CDs. Videos appear in a window of their own.
+@nur 7
 @stichwort Video; AVI files; MIDI files; Playing music
 Media Player plays videos (.AVI), sounds (.WAV), MIDI files (.MID, .RMI) and audio CDs. Videos appear in a window of their own.
+@alle
 
 “File/Open” chooses a file, “File/Audio-CD” the CD. Use the slider to go to another position. “Repeat” starts again at the end.
 
 Videos can be in the formats RLE, Video 1 and Cinepak.
+
+@nur 6
+For music the computer should be a Pentium. AAC, FLAC, ALAC and Ogg Vorbis need a coprocessor. Media Player does not play protected songs from the iTunes Store. CODECS at the command line shows which formats are set up.
 
 @nur 7
 Double-click such a file in [[WINFILE|File Manager]] to play it. If the computer is too slow for a video, pictures are skipped and the sound goes on.
@@ -93,4 +101,24 @@ Some banks bring their own sounds, which need RAM on the card. If there is too l
 
 == At every start
 The bank stays in the card until you switch off. To have it loaded every time, add AWELOAD to AUTOEXEC.CMD, followed by the name of the bank if it is not SYNTHGM.SBK.
+
+@nur 6
+@thema CTLCODEC Codecs
+@stichwort Codecs; Decoders; Readers; MP3 files; AAC; FLAC; ADPCM; CODECS.INI
+This window shows what AT-DOS uses to play compressed sound. You open it in the [[CONTROL|Control Panel]] with the “Codecs” icon.
+
+Reader :: opens a file type such as MP3, M4A or OGG
+Decoder :: turns a sound format into sound
+
+The modules are used by [[MEDIA|Media Player]], by PLAY, for the sound of videos and by Windows programs.
+
+== List
+“built in” comes with AT-DOS, “added” is something you added or changed, “off” is switched off. “none” means the file is missing. Below the list you see the name, file and formats of the chosen module.
+
+Turn off :: the module is not used until you turn it on again
+Add :: checks a module (.COD or .RDR) and copies it to \DOS\SYSTEM
+Remove :: takes your entry off the list. The file stays.
+
+What you add comes first. A change applies to the next file you open. On the command line, CODECS does the same.
+
 @alle

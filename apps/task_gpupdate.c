@@ -61,6 +61,7 @@
 #include "krb5.h"
 #include "ldapc.h"
 #include "regcli.h"
+#include "utf.h"
 
 #define NGPO    16                      /* GPOs je Lauf                   */
 #define NSID    64                      /* SIDs des Kontos                */
@@ -80,6 +81,7 @@ static unsigned mach, g0, mdone;        /* Durchgang Rechner; erster GPO
 /* SIDs des Kontos (binaer, je bis 28 Byte; [0] = Laenge) */
 static u8 sids[NSID][29];
 static unsigned nsid;
+static unsigned cutl;                   /* Grenze erreicht: melden        */
 
 /* GPOs */
 struct gpo {
@@ -95,6 +97,7 @@ struct gpo {
 #define GS_DENIED   3                   /* Sicherheitsfilter              */
 #define GS_GONE     4                   /* GPO nicht lesbar/weg           */
 #define GS_SHARE    5                   /* anderer Server/Freigabe        */
+#define GS_FETCH    6                   /* Dateien nicht zu holen         */
 static struct gpo gp[NGPO];
 static unsigned ngp;
 
@@ -190,8 +193,12 @@ static int sid_parse(const char *s, u8 *b)
 
 static void sid_add(const u8 *v, unsigned n)
 {
-    if (n < 8 || n > 28 || nsid >= NSID || 8 + 4u * v[1] != n)
+    if (n < 8 || n > 28 || 8 + 4u * v[1] != n)
         return;
+    if (nsid >= NSID) {
+        cutl = 1;
+        return;
+    }
     sids[nsid][0] = (u8)n;
     cr_cpy(sids[nsid] + 1, v, n);
     nsid++;
@@ -216,7 +223,7 @@ static unsigned want;                   /* W_*: was die Antworten fuellen */
 #define W_LINK  3
 #define W_GPO   4
 #define W_MACH  5
-static char lk[1024];                   /* gPLink                         */
+static char lk[1600];                   /* gPLink                         */
 static unsigned gpopt, gflags, sdn;
 #define sd tb                           /* nTSecurityDescriptor (DACL):
                                            tb ist frei, solange keine
@@ -239,8 +246,11 @@ static void take(const u8 *a, unsigned an, const u8 *v, unsigned vn)
             sid_add(v, vn);
         break;
     case W_LINK:
-        if (is(a, an, "gPLink"))
+        if (is(a, an, "gPLink")) {
             vcopy(lk, sizeof(lk), v, vn);
+            if (vn >= sizeof(lk))
+                cutl = 1;
+        }
         else if (is(a, an, "gPOptions")) {
             vcopy(ev, sizeof(ev), v, vn);
             gpopt = (unsigned)dnum(ev, 0);
@@ -248,7 +258,7 @@ static void take(const u8 *a, unsigned an, const u8 *v, unsigned vn)
         break;
     case W_GPO:
         if (is(a, an, "displayName"))
-            vcopy(cg->name, sizeof(cg->name), v, vn);
+            utf_437(cg->name, sizeof(cg->name), v, vn);
         else if (is(a, an, "gPCFileSysPath"))
             vcopy(cg->path, sizeof(cg->path), v, vn);
         else if (is(a, an, "flags")) {
@@ -281,7 +291,8 @@ static unsigned search(const char *dn, unsigned scope, int sdflags,
     if (scope) {
         der_open(0xA3);                 /* (sAMAccountName=user)          */
         oct("sAMAccountName");
-        oct(user);
+        utf_from(user, ev, sizeof(ev));
+        oct(ev);
         der_close();
     } else
         der_prim(0x87, "objectClass", 11);
@@ -411,6 +422,8 @@ static void add_links(unsigned c)
         opt = *p == ';' ? (unsigned)dnum(p + 1, 0) : 0;
         while (*p && *p != ']')
             p++;
+        if (!*p)                        /* abgeschnitten                  */
+            break;
         if (opt & 1) {                  /* Verknuepfung deaktiviert       */
             if (verbose) {
                 *e = 0;
@@ -420,8 +433,10 @@ static void add_links(unsigned c)
             }
             continue;
         }
-        if (ngp >= NGPO)
+        if (ngp >= NGPO) {
+            cutl = 1;
             break;
+        }
         vcopy(gp[ngp].dn, sizeof(gp[ngp].dn), (u8 *)dn, (unsigned)(e - dn));
         gp[ngp].enforced = (u8)((opt & 2) != 0);
         gp[ngp].cont = (u8)c;
@@ -558,6 +573,7 @@ static void gp_file(char *d, unsigned i, const char *ext)
 #define xml_name(d, i)  gp_file(d, i, ".XML")
 #define pol_name(d, i)  gp_file(d, i, ".POL")
 #define prn_name(d, i)  gp_file(d, i, ".PRN")
+#define ini_name(d, i)  gp_file(d, i, ".INI")
 
 static void prog(char *d, const char *name)
 {
@@ -621,6 +637,8 @@ static void fetch(void)
         DosDelete(w);
         prn_name(w, i);
         DosDelete(w);
+        ini_name(w, i);
+        DosDelete(w);
         pol_name(w, i);                 /* w bleibt der Name fuer .pol     */
         DosDelete(w);
         if (gp[i].state != GS_APPLY)
@@ -647,6 +665,12 @@ static void fetch(void)
             DosWrite(h, r, slen(r));
             wline(h, "\\User\\Preferences\\Printers\\Printers.xml ", w, 0);
         }
+        /* GPT.INI hat jede GPO: kommt auch sie nicht an, ist SYSVOL nicht
+           zu erreichen - und nicht nur die Datei davor nicht vorhanden */
+        ini_name(w, i);
+        DosWrite(h, "get \\", 5);
+        DosWrite(h, r, slen(r));
+        wline(h, "\\GPT.INI ", w, 0);
         any = 1;
     }
     wline(h, "quit", 0, 0);
@@ -665,6 +689,12 @@ static void fetch(void)
         scat(lg, "GPUPDATE.LOG", sizeof(lg));
         if (run(f, verbose ? 0 : lg) == 0xFFFF)
             fail("Kann SMBCLI.EXE nicht starten (\\DOS, CMD.EXE).", 1);
+        for (i = 0; i < ngp; i++)
+            if (gp[i].state == GS_APPLY) {
+                ini_name(w, i);
+                if (FAPI_FAILED(DosDelete(w)))
+                    gp[i].state = GS_FETCH;
+            }
     }
     DosDelete(f);
 }
@@ -714,37 +744,6 @@ static int next_tag(void)
     }
 }
 
-/* CP437 ab 80h -> Unicode (wie SMBCLI) */
-static const unsigned short cp437u[128] = {
-    0x00C7, 0x00FC, 0x00E9, 0x00E2, 0x00E4, 0x00E0, 0x00E5, 0x00E7,
-    0x00EA, 0x00EB, 0x00E8, 0x00EF, 0x00EE, 0x00EC, 0x00C4, 0x00C5,
-    0x00C9, 0x00E6, 0x00C6, 0x00F4, 0x00F6, 0x00F2, 0x00FB, 0x00F9,
-    0x00FF, 0x00D6, 0x00DC, 0x00A2, 0x00A3, 0x00A5, 0x20A7, 0x0192,
-    0x00E1, 0x00ED, 0x00F3, 0x00FA, 0x00F1, 0x00D1, 0x00AA, 0x00BA,
-    0x00BF, 0x2310, 0x00AC, 0x00BD, 0x00BC, 0x00A1, 0x00AB, 0x00BB,
-    0x2591, 0x2592, 0x2593, 0x2502, 0x2524, 0x2561, 0x2562, 0x2556,
-    0x2555, 0x2563, 0x2551, 0x2557, 0x255D, 0x255C, 0x255B, 0x2510,
-    0x2514, 0x2534, 0x252C, 0x251C, 0x2500, 0x253C, 0x255E, 0x255F,
-    0x255A, 0x2554, 0x2569, 0x2566, 0x2560, 0x2550, 0x256C, 0x2567,
-    0x2568, 0x2564, 0x2565, 0x2559, 0x2558, 0x2552, 0x2553, 0x256B,
-    0x256A, 0x2518, 0x250C, 0x2588, 0x2584, 0x258C, 0x2590, 0x2580,
-    0x03B1, 0x00DF, 0x0393, 0x03C0, 0x03A3, 0x03C3, 0x00B5, 0x03C4,
-    0x03A6, 0x0398, 0x03A9, 0x03B4, 0x221E, 0x03C6, 0x03B5, 0x2229,
-    0x2261, 0x00B1, 0x2265, 0x2264, 0x2320, 0x2321, 0x00F7, 0x2248,
-    0x00B0, 0x2219, 0x00B7, 0x221A, 0x207F, 0x00B2, 0x25A0, 0x00A0
-};
-
-static char to437(unsigned u)
-{
-    unsigned i;
-    if (u < 0x80)
-        return (char)u;
-    for (i = 0; i < 128; i++)
-        if (cp437u[i] == u)
-            return (char)(0x80 + i);
-    return '?';
-}
-
 /* Attribut name="..." aus tag -> d (UTF-8 und Entitaeten nach CP437);
    0 = nicht da */
 static int attr(const char *name, char *d, unsigned max)
@@ -787,18 +786,13 @@ static int attr(const char *name, char *d, unsigned max)
                 u = (unsigned)dnum(p + 1, &e);
                 p = *e == ';' ? e + 1 : e;
             }
-        } else if (u >= 0xC0 && u < 0xE0 && (*p & 0xC0) == 0x80)
-            u = (u & 0x1F) << 6 | (*p++ & 0x3F);
-        else if (u >= 0xE0 && u < 0xF0 && (p[0] & 0xC0) == 0x80 && (p[1] & 0xC0) == 0x80) {
-            u = (u & 0x0F) << 12 | (p[0] & 0x3F) << 6 | (p[1] & 0x3F);
-            p += 2;
         } else if (u >= 0x80) {
-            while ((*p & 0xC0) == 0x80)
-                p++;
-            u = '?';
+            const u8 *z = (const u8 *)p - 1;
+            u = utf_get(&z, (const u8 *)p + 3);
+            p = (const char *)z;
         }
         if (n < max - 1)
-            d[n++] = to437(u);
+            d[n++] = uni_437(u);
     }
     d[n] = 0;
     return 1;
@@ -908,9 +902,9 @@ static void net_use(const char *dev, const char *unc)
     prog(cl, "NET.EXE USE ");
     scat(cl, dev, sizeof(cl));
     if (unc) {
-        scat(cl, " ", sizeof(cl));
+        scat(cl, " \"", sizeof(cl));
         scat(cl, unc, sizeof(cl));
-        scat(cl, " /NOSAVE", sizeof(cl));
+        scat(cl, "\" /NOSAVE", sizeof(cl));
     } else
         scat(cl, " /DELETE", sizeof(cl));
     rc = run(0, verbose ? 0 : "NUL");
@@ -1417,7 +1411,7 @@ static void pshow(const char *was, u32 type, unsigned n)
             u = tb[i] | tb[i + 1] << 8;
             if (!u)
                 break;
-            ev[0] = (char)(u < 0x80 ? u : '?');
+            ev[0] = uni_437(u);
             ev[1] = 0;
             out(ev);
         }
@@ -1534,6 +1528,13 @@ static void apply_pol(unsigned gi)
         }
         if (size <= PDATN)
             pentry(type, (unsigned)size);
+        else {
+            out("  ");
+            out(pkey);
+            out(" ");
+            out(pval);
+            out(": zu gro\xE1, \x81" "bersprungen\r\n");
+        }
     }
 done:
     pclose();
@@ -1552,6 +1553,13 @@ static void apply_pols(unsigned m)
 {
     unsigned i;
     proot = m ? HKEY_LOCAL_MACHINE : HKEY_CURRENT_USER;
+    for (i = 0; i < ngp; i++)           /* nicht leeren, was wir nicht neu */
+        if (gp[i].state == GS_FETCH && gp[i].mach == (u8)m) {   /* holen  */
+            out(gp[i].name);
+            out(": SYSVOL nicht lesbar, Registrierungsrichtlinien bleiben.\r\n");
+            nfail++;
+            return;
+        }
     if (!report) {                      /* beide Richtlinienschluessel */
         del_tree(proot, "Software\\Policies");
         del_tree(proot, "Software\\Microsoft\\Windows\\CurrentVersion\\Policies");
@@ -1744,7 +1752,7 @@ void main(void)
     if (!have_user && target == 2)
         fail("Kein Kerberos-Ticket (erst LOGON oder KINIT).", 1);
     if (have_user)
-        scopy(user, tgt.cname, sizeof(user));
+        utf_437(user, sizeof(user), tgt.cname, slen(tgt.cname));
     if (FAPI_FAILED(DosGetEnv("TEMP", tmp, sizeof(tmp) - 16)) || !tmp[0])
         scopy(tmp, "C:\\", sizeof(tmp));
     n = slen(tmp);
@@ -1785,7 +1793,8 @@ void main(void)
         sid_add((const u8 *)"\x01\x01\0\0\0\0\0\x05\x0B\0\0\0", 12); /* Authentifizierte Benutzer */
         if (verbose) {
             out("Konto ");
-            out(udn);
+            utf_437(w, sizeof(w), udn, slen(udn));
+            out(w);
             out(", SIDs: ");
             utoa(nsid, w);
             out(w);
@@ -1799,6 +1808,8 @@ void main(void)
     if (!have_user)
         target &= 1;                    /* Benutzerteil entfaellt         */
 
+    if (cutl)
+        out("Zu viele Gruppen oder Richtlinien, der Rest gilt nicht.\r\n");
     if (verbose || report)
         for (i = 0; i < ngp; i++) {
             if (!i || gp[i].mach != gp[i - 1].mach)
@@ -1863,6 +1874,8 @@ void main(void)
             DosDelete(w);
             prn_name(w, i);
             DosDelete(w);
+            pol_name(w, i);
+            DosDelete(w);
         }
         DosExit(0);
     }
@@ -1871,7 +1884,7 @@ void main(void)
         run(0, 0);
     }
     if (nfail) {
-        say("Gruppenrichtlinien angewendet, nicht alle Laufwerke/Drucker verbunden.\r\n");
+        say("Gruppenrichtlinien nicht vollst\x84ndig angewendet.\r\n");
         DosExit(3);
     }
     say("Gruppenrichtlinien angewendet.\r\n");

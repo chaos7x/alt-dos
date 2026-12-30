@@ -528,7 +528,7 @@ static void pnp_devs(void)
                 if (dv[j].r[k].type == R_IO && nt[i].io[0] >= dv[j].r[k].start &&
                     nt[i].io[0] - dv[j].r[k].start < dv[j].r[k].len && dv[j].cat != C_NPNP)
                     m = j;
-        if (m >= 0 && dv[m].pnp < 0)
+        if (m >= 0 && dv[m].pnp < 0 && dv[m].pci < 0)
             d = &dv[m];
         else {
             scopy(line, "ISA-PnP-Ger\xE4t ", sizeof(line));
@@ -543,6 +543,13 @@ static void pnp_devs(void)
                         d->cat = known[k].cat;
                     if (d->cat == C_AUDIO && d->st == S_NODRV)
                         d->st = S_KERNEL;       /* Joystick liest der Kernel */
+                    /* IDE-Anschluss der Soundkarte: IDE.SYS bedient ihn, sobald
+                       ein Laufwerk daran haengt, sonst ist er nur leer
+                       (Wunsch des Nutzers, 30.12.2026)                   */
+                    if (known[k].cat == C_IDE && d->st == S_NODRV) {
+                        d->cat = C_IDE;
+                        d->st = S_EMPTY;
+                    }
                 }
         }
         d->pnp = (signed char)i;
@@ -1043,7 +1050,8 @@ static void text(HDC dc, short l, short t, short r, short b, const char *s, WORD
 #define GUI7 0
 #endif
 #define C_WHITE RGB(255, 255, 255)
-#define C_LGRAY RGB(192, 192, 192)
+static DWORD c_face = RGB(192, 192, 192);        /* COLOR_BTNFACE        */
+#define C_LGRAY c_face
 #define C_GRAY  RGB(128, 128, 128)
 #define C_BLACK RGB(0, 0, 0)
 static void edge(HDC dc, short l, short t, short r, short b, DWORD a, DWORD c)
@@ -1268,9 +1276,11 @@ static void status_text(struct dev *d)  /* -> line                        */
         add(line, "Dieses Ger\xE4t l\xE4uft \xFC" "ber VGA und VESA, ohne eigenen Treiber.");
         goto hint;
     case S_EMPTY:
-        add(line, "An diesem Controller ist kein Laufwerk angemeldet. Das ist normal, wenn keines angeschlossen ist."
-                  "\n\nIst doch eines angeschlossen, fehlt in der CONFIG.SYS der Treiber ");
-        add(line, phw[d->pci]);
+        add(line, "An diesem Controller ist kein Laufwerk angemeldet. Das ist normal, wenn keines angeschlossen ist.");
+        if (d->pci < 0 && find_drv("IDE.SYS") >= 0)
+            break;                      /* geladen und nichts gefunden    */
+        add(line, "\n\nIst doch eines angeschlossen, fehlt in der CONFIG.SYS der Treiber ");
+        add(line, d->pci >= 0 ? phw[d->pci] : "IDE.SYS");
         add(line, ".");
         break;
     case S_NODRV:
@@ -1891,6 +1901,8 @@ static long mainproc(HWND h, WORD m, WORD wp, DWORD lp)
     RECT r;
     HDC dc;
     short i, n, b;
+    if (m == WM_CREATE || m == WM_SYSCOLORCHANGE)
+        c_face = GuiGetSysColor(COLOR_BTNFACE);
     switch (m) {
     case WM_PAINT:
         dc = GuiBeginPaint(h, &ps);

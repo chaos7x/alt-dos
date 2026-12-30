@@ -3,6 +3,7 @@
  * AT-DOS 6.3 - Kryptografie fuer Kerberos (Schnittstelle in krbcrypt.h)
  */
 #include "krbcrypt.h"
+#include "utf.h"
 
 /* ---- SHA-1 -------------------------------------------------------------- */
 #define ROL(x, n) (((x) << (n)) | ((x) >> (32 - (n))))
@@ -368,12 +369,14 @@ static void rc4(const u8 *key, unsigned kl, u8 *d, unsigned n)
 void krb_key23(const char *pw, unsigned plen, u8 key[16])
 {
     static struct md5 c;
+    const u8 *p = (const u8 *)pw, *e = p + plen;
     u8 u[2];
     unsigned i;
     md5_init(&c, 1);
-    u[1] = 0;
-    for (i = 0; i < plen; i++) {
-        u[0] = (u8)pw[i];
+    while (p < e) {                     /* UTF-8 -> UTF-16               */
+        i = utf_get(&p, e);
+        u[0] = (u8)i;
+        u[1] = (u8)(i >> 8);
         md5_add(&c, u, 2);
     }
     md5_end(&c, key);

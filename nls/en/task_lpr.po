@@ -84,3 +84,6 @@ msgstr ""
 "\r\n"
 "As printer for all programs: NET USE LPT2: tcp://host\r\n"
 "The printer must know the data (PCL, PostScript, text).\r\n"
+
+msgid "Die Datei ist nicht lesbar"
+msgstr "The file cannot be read"

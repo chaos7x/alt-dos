@@ -1,0 +1,15 @@
+w 13
+t MD C:\Q
+t COPY C:\CONFIG.SYS C:\Q
+t BACKUP C:\Q A:
+w 3
+s a1
+k spc
+w 4
+s a2
+m change floppy0 DISK
+w 1
+k spc
+w 14
+s a3
+w 7
