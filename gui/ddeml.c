@@ -148,6 +148,7 @@ static struct conv {
     WORD  wait;                         /* erwartete Antwort: WM_DDE_*   */
     WORD  wtype, witem, wfmt;
     BYTE  done, ok, nodata;
+    WORD  sent;                         /* Datenblock von POKE/ADVISE    */
     WORD  rdata;                        /* Ergebnis (Datenblock)         */
     WORD  rstat;
     DWORD xid;                          /* asynchron: Kennung            */
@@ -484,6 +485,10 @@ static void conv_free(short i)
             lk_free(k);
     if (IsWindow(cv[i].hw))
         DestroyWindow(cv[i].hw);
+    if (!cv[i].client) {                        /* aus accept            */
+        if (cv[i].svc) GlobalDeleteAtom(cv[i].svc);
+        if (cv[i].topic) GlobalDeleteAtom(cv[i].topic);
+    }
     cv[i].used = 0;
 }
 
@@ -922,6 +927,7 @@ DWORD API DdeClientTransaction(const BYTE FAR *data, DWORD n, DWORD hc, DWORD it
         return 0;
     }
     cv[i].wait = msg;
+    cv[i].sent = g;
     cv[i].wtype = x;
     cv[i].nodata = (type & XTYPF_NODATA) != 0;
     cv[i].witem = (WORD)item;
@@ -1177,13 +1183,15 @@ static void client_msg(short i, WORD m, HWND from, DWORD lp)
         c->rstat = LOWORD(lp);
         c->ok = (LOWORD(lp) & DDE_FACK) != 0;
         if (c->wait == WM_DDE_EXECUTE) {
-            if (!c->ok && HIWORD(lp))
+            if (HIWORD(lp))                     /* gehoert immer uns     */
                 GlobalFree(HIWORD(lp));
         } else {
             if (HIWORD(lp))
                 GlobalDeleteAtom(HIWORD(lp));
         }
-        /* abgelehntes ADVISE: Optionsblock gehoert wieder uns - nicht verfolgt */
+        if ((c->wait == WM_DDE_POKE || c->wait == WM_DDE_ADVISE) && !c->ok && c->sent)
+            GlobalFree(c->sent);                /* abgelehnt: gehoert wieder uns */
+        c->sent = 0;
         if (c->wait == WM_DDE_ADVISE && c->ok) {
             short k = lk_client(i, c->witem, c->wfmt);
             if (k < 0 && (k = lk_new()) >= 0)
@@ -1348,8 +1356,10 @@ static void server_msg(short i, WORD m, HWND from, DWORD lp)
         }                                       /* freigegeben             */
         c->dead = 1;
         PostMessage(from, WM_DDE_TERMINATE, c->hw, 0);
-        call_cb(c->ii, XTYP_DISCONNECT, 0, c->hw, 0, 0, 0, 0, 0);
-        conv_free(i);
+        from = c->hw;
+        call_cb(c->ii, XTYP_DISCONNECT, 0, from, 0, 0, 0, 0, 0);
+        if (c->used && c->hw == from)           /* im Rueckruf getrennt? */
+            conv_free(i);
         return;
     }
 }

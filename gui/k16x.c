@@ -120,9 +120,21 @@ DWORD proc_in(DWORD p)
     return MAKELONG(*(WORD FAR *)(t + 7), *(WORD FAR *)(t + 4));
 }
 static WORD mpi_sel, mpi_cs, mpi_n;
+/* Stummel der Instanz ds wieder vergebbar machen. Bis 30.12.2026 blieb jeder
+   bis zum Ende der Oberflaeche belegt: nach 512 (jeder Programmstart braucht
+   neue) bekam ein Rueckruf aus einer DLL das falsche Datensegment. Der Code
+   bleibt stehen, falls beim Aufraeumen noch jemand ruft */
+static BYTE __far mpi_fr[NMPI];
+void mpi_drop(WORD ds)
+{
+    WORD i;
+    for (i = 0; i < mpi_n; i++)
+        if (*(WORD FAR *)MKFP(mpi_sel, i * 8 + 1) == (ds | 7))
+            mpi_fr[i] = 1;
+}
 DWORD API MakeProcInstance(DWORD fn, WORD hinst)
 {
-    WORD s = SELOF((void FAR *)fn), o = OFFOF((void FAR *)fn), i, ds;
+    WORD s = SELOF((void FAR *)fn), o = OFFOF((void FAR *)fn), i, ds, n = NMPI;
     BYTE FAR *f;
     BYTE FAR *t;
     if (!s || !hinst || !(lar_k(s) & 0x0800) || !(lar_k(s) & 0x0200) || lsl_(s) < (WORD)(o + 2))
@@ -144,16 +156,24 @@ DWORD API MakeProcInstance(DWORD fn, WORD hinst)
     }
     t = MKFP(mpi_sel, 0);
     for (i = 0; i < mpi_n; i++, t += 8)
-        if (*(WORD FAR *)(t + 1) == ds && *(WORD FAR *)(t + 4) == o + 3 && *(WORD FAR *)(t + 6) == s)
+        if (mpi_fr[i]) {
+            if (n == NMPI)
+                n = i;
+        } else if (*(WORD FAR *)(t + 1) == ds && *(WORD FAR *)(t + 4) == o + 3 && *(WORD FAR *)(t + 6) == s)
             return (DWORD)MKFP(mpi_cs, i * 8);
-    if (mpi_n == NMPI)
-        return fn;
+    if (n == NMPI) {
+        if (mpi_n == NMPI)
+            return fn;
+        n = mpi_n++;
+    }
+    mpi_fr[n] = 0;
+    t = MKFP(mpi_sel, n * 8);
     t[0] = 0xB8;                                /* mov ax, ds           */
     *(WORD FAR *)(t + 1) = ds;
     t[3] = 0xEA;                                /* jmp far Prozedur+3   */
     *(WORD FAR *)(t + 4) = o + 3;
     *(WORD FAR *)(t + 6) = s;
-    return (DWORD)MKFP(mpi_cs, mpi_n++ * 8);
+    return (DWORD)MKFP(mpi_cs, n * 8);
 }
 
 /* AllocSelector(s): neuer Eintrag wie s (s = 0: leer, P = 0) */
@@ -424,9 +444,13 @@ WORD API GetExePtr(WORD h)
     m = mod_of_inst(h);
     return m >= 0 ? m + HM1 : own_mod(h);
 }
-/* erwartete Windows-Version aus dem NE-Kopf (wir lesen ihn nicht nach:
-   alle Programme der Zeit bekommen 3.10) */
-WORD API GetExpWinVer(WORD h) { (void)h; return 0x030A; }
+/* erwartete Windows-Version aus dem NE-Kopf (R_KR2 "Sonst.ExpWinVer");
+   eingebaute Module 3.10 */
+WORD API GetExpWinVer(WORD h)
+{
+    h = GetExePtr(h);
+    return IS_HMOD(h) && wm[h - HM1].expver ? wm[h - HM1].expver : 0x030A;
+}
 WORD API GetExeVersion(void) { return 0x030A; }
 DWORD API GetAppCompatFlags(WORD task) { (void)task; return 0; }
 
@@ -854,6 +878,17 @@ WORD API SysKillSystemTimer(WORD id)
 }
 void API EnableSystemTimers(void) { st_on = 1; }
 void API DisableSystemTimers(void) { st_on = 0; }
+/* Segment eines Moduls geht weg: keine Rueckrufe mehr hinein. Ein Programm,
+   das sie nicht abmeldete, liess die Oberflaeche in freien Speicher springen */
+void kx_drop_sel(WORD sel)
+{
+    int i;
+    for (i = 0; i < NSYST; i++)
+        if (st_proc[i] && (HIWORD(st_proc[i]) | 7) == (sel | 7))
+            st_proc[i] = 0;
+    cdr_drop_sel(sel);
+    mpi_drop(sel);
+}
 /* aus der Hauptschleife (main.c) */
 void sys_timers(void)
 {

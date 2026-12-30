@@ -534,6 +534,7 @@ void th_drop_task(int t)
     for (i = 0; i < NNFY; i++)
         if (nfy[i].task == t + 1)
             nfy[i].task = 0;
+    mpi_drop(wt[t].hinst);
 }
 BOOL API InterruptRegister(WORD t, DWORD cb) { (void)t; (void)cb; return 1; }
 BOOL API InterruptUnRegister(WORD t) { (void)t; return 1; }
