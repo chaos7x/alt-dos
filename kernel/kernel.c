@@ -3844,8 +3844,8 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
         of_sync(k);
         if (t >= 0)
             t = of_werr(k, t);          /* verzoegert: jetzt melden      */
-        if (t < 0)
-            return ifs_err(t);
+        if (t < 0)                      /* (nicht "Datei nicht gefunden") */
+            return ifs_err(t == IFS_ERR ? IFS_WERR : t);
         files[k].pos += t;
         return t;
 
@@ -3875,7 +3875,7 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
         if (path_in(fi_u.canon2, canon) && !scmp_eq(canon, fi_u.canon2))
             return FAPI_ERROR;                  /* in sich selbst (gleicher
                                                    Pfad: nur Schreibung) */
-        if (in_use(d, canon, 1))
+        if (in_use(d, canon, 1) || fat_same(d, canon, 1))
             return FAPI_ERR_INUSE;
         if (res_name(fi_u.canon2))
             return FAPI_ERR_DENIED;
@@ -8210,6 +8210,7 @@ static void config_sys(void)
         }
     }
     cfg_release();
+    fat_lfncfg();                       /* LONGNAMES= gilt auch fuer sie */
     mount_mods();                       /* 6.6: Partitionen fuer IFS-Module */
     cd_drives();
 }

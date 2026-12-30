@@ -350,7 +350,7 @@ int __far mod_same(int d, const char *canon, int wr)
 {
     unsigned k;
     if (!ISMOD(d))
-        return 0;
+        return fat_same(d, canon, wr);  /* FAT: Kurzname / langer Name   */
     for (k = 0; ; k++) {                /* meist ist nichts offen        */
         if (k >= nfiles)
             return 0;

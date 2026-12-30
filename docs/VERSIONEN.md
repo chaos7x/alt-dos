@@ -78,6 +78,12 @@ Auftrag des nächsten Laufwerks, CD-Audio baut den Befehl vor dem zweiten
 Versuch neu (AIC7XXX, IDE, AHCI), `NCR5380.SYS` löst einen hängenden Bus,
 FDISK nennt NTFS, Reversi nimmt „Experte“ an. Ohne `AHA1740.SYS`: die Prüfung
 auf fehlende Daten hat 6.8 in keinem SCSI-Treiber.
+Dazu 411301eb (30.12.2026), die Durchsicht von `fat.c`: Schreibfehler der letzten
+Diskettenspur, offene Datei über den Kurznamen löschen, Ordner in sich selbst
+verschieben, voller Datenträger mit `EA DATA. SF`, `LONGNAMES=` auf Platten aus
+`BASEDEV=`, 4-GB-Grenze, Kurznamen ab 999, E5h als erstes Zeichen, beschädigte
+Verzeichnisse (Einzelheiten auf `main`, „Teil 6“). Geprüft in QEMU, alt gegen
+neu, danach `fsck.fat`.
 
 AT-DOS 6.8.1 ist fertig (Auftrag des Nutzers, 28.12.2026: „mach auch eine
 6.8.1 daraus“, Freigabe am selben Tag per Karte: „Beide freigeben“, zusammen
