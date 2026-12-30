@@ -118,7 +118,7 @@ struct avst {
     BYTE  bi[40 + 1024];                /* BITMAPINFO fuer StretchDIBits  */
     WORD  sbuf;                         /* vergroessertes Band (paint_sc) */
     char  title[80];
-    char  path[128];
+    char  path[264];
     BYTE  abuf[ABUF];
 };
 #define NAV     8                       /* Filme zugleich (mci.c NMCI)    */

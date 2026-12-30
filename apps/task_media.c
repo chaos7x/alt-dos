@@ -202,7 +202,7 @@ static void do_close(void)
 /* Datei oder CD oeffnen (path == 0: CD-Audio) */
 static int do_open(const char *path)
 {
-    static char c[200], t[120];
+    static char c[FAPI_PATHLEN + 40], t[120];
     DWORD e;
     do_close();
     if (path) {
@@ -302,7 +302,11 @@ static void paint(HWND h)
         r.top += 18;
         scopy(t, kind, sizeof(t));
         scat(t, ": ", sizeof(t));
-        scat(t, name, sizeof(t));
+        if (slen(t) + slen(name) > AW / 8) {    /* lang: Anfang zeigen    */
+            scat(t, name, AW / 8 - 3);
+            scat(t, "...", sizeof(t));
+        } else
+            scat(t, name, sizeof(t));
         GuiSetTextColor(dc, RGB(0, 160, 0));
         GuiDrawTextB(dc, t, -1, &r, DT_CENTER | DT_SINGLELINE);
     }

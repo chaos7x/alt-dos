@@ -59,7 +59,7 @@ static volatile unsigned char state;    /* 0 Halt, 1 Wiedergabe, 2 Aufnahme */
 static volatile unsigned char full;     /* Aufnahme: Speicher voll       */
 static unsigned char dirty;
 static unsigned caps;
-static char file[128], ofile[128];      /* ANSI, OEM                     */
+static char file[FAPI_PATHLEN], ofile[FAPI_PATHLEN];      /* ANSI, OEM                     */
 static char fbuf[CHUNK];                /* Dateien (Hauptthread)         */
 static char wbuf[CHUNK];                /* Arbeitsthread                 */
 #define STK 1024
@@ -423,7 +423,8 @@ static void show(void)
 }
 static void title(void)
 {
-    char t[160], *e = cat(t, app);
+    static char t[FAPI_PATHLEN + 40];
+    char *e = cat(t, app);
     const char *s = file, *b = file;
     e = cat(e, " - ");
     for (; *s; s++)
@@ -554,7 +555,7 @@ bad:
 }
 static int save_as(void)
 {
-    char line[128];
+    static char line[FAPI_PATHLEN];
     scopy(line, file, sizeof(line));
     if (!GuiFileDialog(hmain, 1, "Speichern unter", FILTER, line, sizeof(file)) || !line[0])
         return 0;
@@ -723,7 +724,7 @@ static long mainproc(HWND h, WORD m, WORD wp, DWORD lp)
             }
             break;
         case ID_OEFFNEN: {
-            char line[128];
+            static char line[FAPI_PATHLEN];
             stop();
             if (ask_save()) {
                 line[0] = 0;
@@ -833,7 +834,7 @@ void main(void)
     for (a = args; *a == ' '; a++)
         ;
     if (*a) {
-        char line[128];
+        static char line[FAPI_PATHLEN];
         GuiOemToAnsi(a, line);
         load(line);
     }

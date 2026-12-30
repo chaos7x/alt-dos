@@ -3693,6 +3693,26 @@ static void we_rel(void)
    einbindet: scheitert der Start als Programm, steht dort ein anderer Name
    (WinExec mit einer DLL lieferte die zuletzt eingebundene, R_FIL) */
 static char __far we_keep[FAPI_PATHLEN];
+/* Programme bekommen hoechstens FAPI_ARGLEN - 1 Zeichen: ist der Pfad einer
+   Datei laenger (Dateimanager, tiefe Verzeichnisse), fehlte hinten die Endung.
+   Dann dorthin wechseln und nur den Namen uebergeben (30.12.2026) */
+static LPCSTR we_args(LPCSTR a)
+{
+    WORD i, e = 0;
+    if (fstrlen(a) <= FAPI_ARGLEN - 2 || a[1] != ':' || a[2] != '\\')
+        return a;
+    for (i = 2; a[i] && i < sizeof(fbuf) - 1; i++)
+        if (a[i] == '\\')
+            e = i;
+    for (i = 0; i < e || i < 3; i++)            /* Stamm behaelt den \   */
+        fbuf[i] = ansi2oem((BYTE)a[i]);
+    fbuf[i] = 0;
+    if (NK_FAILED(DosChDir(fbuf)))
+        return a;
+    DosSelectDisk(up(fbuf[0]) - 'A');
+    cd_note();
+    return a + e + 1;
+}
 WORD API WinExec(LPCSTR cmd, WORD show)
 {
     LPCSTR a;
@@ -3735,6 +3755,7 @@ WORD API WinExec(LPCSTR cmd, WORD show)
         we_rel();
     if (we_regedit(a))
         return HI_NONE;
+    a = we_args(a);
     /* wie Windows: Erfolg = hInstance der neuen Task (> 32) - das Setup
        von Office 4.3/Excel 5 wartet mit GetModuleUsage darauf (vorher fest
        33: es hielt ACMSETUP fuer beendet und loeschte dessen Dateien);

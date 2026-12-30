@@ -126,7 +126,7 @@ static short goalx = -1;
 static BYTE cfi;                        /* Format fuer neu Getipptes      */
 static BYTE con, focus, dirty, astext, drag, inch;
 static short cx_, cy_, chh;             /* Schreibmarke auf dem Schirm    */
-static char file[128], ofile[128], line[200];
+static char file[FAPI_PATHLEN], ofile[FAPI_PATHLEN], line[300];
 static BYTE tpl[1400];
 static HBITMAP lbm;
 static HDC ldc;
@@ -2462,7 +2462,7 @@ static void new_doc(void)
 }
 static void open_file(const char *f)
 {
-    static char g[128];
+    static char g[FAPI_PATHLEN];
     WORD h, e;
     scopy(g, f, sizeof(g));
     GuiAnsiToOem(g, ofile);
@@ -2510,7 +2510,7 @@ static BOOL formatted(void)
 }
 static BOOL save_file(BYTE as)
 {
-    static char f[128];
+    static char f[FAPI_PATHLEN];
     WORD h;
     BOOL ok, txt = astext;
     scopy(f, file, sizeof(f));
@@ -3247,7 +3247,7 @@ static void menus(void)
 }
 static void cmd(WORD id)
 {
-    static char f[128];
+    static char f[FAPI_PATHLEN];
     goalx = -1;
     switch (id) {
     case ID_NEW: if (ask_save()) new_doc(); break;
@@ -3639,7 +3639,10 @@ void main(void)
     rseg = s[3];
     inch = GuiGetProfileInt("WIN.INI", "intl", "iMeasure", 0) == 1;
     DosGetArgs(args);
-    word(skip(args), a1, sizeof(a1));
+    if (*skip(args) == '"')
+        word(skip(args), a1, sizeof(a1));
+    else                                /* ein Name, auch mit Leerzeichen */
+        scopy(a1, skip(args), sizeof(a1));
     GuiRegisterClass("Schreiben", mainproc, CS_DBLCLKS, 0, 0, 0);
     mb = GuiCreateMenu();
     m = popup("&Datei");

@@ -93,8 +93,8 @@ struct mmst {
     const BYTE FAR *mp;                 /* SND_MEMORY: Daten             */
     WORD  bpos, blen;
     DWORD seekpos;
-    char  path[128];
-    char  prof[128];
+    char  path[264];
+    char  prof[264];
     /* MCI waveaudio (Besitzer 3): geladene Datei, Stellen in Byte der Daten */
     BYTE  mw_done;                      /* Wiedergabe am Ende angekommen  */
     WORD  mw_fh;
@@ -117,7 +117,7 @@ struct mmst {
     DWORD mr_len, mr_to;                /* Byte der Daten                */
     PCMWAVEFORMAT mr_f;                 /* Format fuer die naechste Aufnahme */
     WAVEHDR mr_h[2];
-    char  mr_path[128];
+    char  mr_path[264];
     /* midiIn (6.8, midiin.c) */
     BYTE  mi_open, mi_run;
     int   mi_task;
