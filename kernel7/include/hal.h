@@ -43,6 +43,8 @@ uint32_t    hal_table_pages(void);      /* belegte Seitentabellen */
 struct hal_as {
     struct list node;
     uint32_t dir;
+    uint64_t *ldt;                      /* eigene Selektoren oder 0 */
+    uint32_t ldt_n;
 };
 #define HP_W        1                   /* beschreibbar */
 #define HP_SHARED   2                   /* gehoert nicht dem Prozess */

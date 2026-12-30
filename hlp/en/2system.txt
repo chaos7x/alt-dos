@@ -355,7 +355,7 @@ EXIT closes the command line and its window. If a program is still running in it
 
 At the command line HELP lists the commands, and HELP with a name explains one command.
 
-Start DOS programs like any other program. COMMAND opens the DOS prompt. Programs with graphics take the full screen, Alt+Esc switches. Sound works as Sound Blaster and, if the card can do it, as AdLib. Programs that need DPMI do not work in this version yet. If one hangs, Ctrl+Alt+End stops it. Settings for all of them are in \DOS\MDOS\DOSBOX.INI, the [[PIFEDIT|PIF Editor]] makes those for a single one. Windows programs do not run yet.
+Start DOS programs like any other program. COMMAND opens the DOS prompt. Programs with graphics take the full screen, Alt+Esc switches. Sound works as Sound Blaster and, if the card can do it, as AdLib. Games with DOS/4GW and other 32-bit programs run too, most need 8 to 16 MB; anything that asks for SVGA does not work yet. If one hangs, Ctrl+Alt+End stops it. Settings for all of them are in \DOS\MDOS\DOSBOX.INI, the [[PIFEDIT|PIF Editor]] makes those for a single one. Windows programs do not run yet.
 
 == Copying and pasting
 Drag the mouse over the text. Double-click to take one word.

@@ -488,6 +488,9 @@ struct nk_picture {
                              * etwas anderes dorthin kommt oder er frei wird.
                              * Quelle: NK_MEM_ALLOC oder unter A0000h, 1 = leerer
                              * Speicher, 2 = jeder Zugriff kommt als NKVX_PAGE */
+#define NKVC_LDT         3  /* erster Eintrag, Anzahl, uint64_t *: Deskriptoren
+                             * setzen, nicht waehrend er laeuft */
+#define NK_LDT_MAX       8192
 #define NK_VCPU_MEM      0x110000
 #define NKVX_OP          1  /* CS:IP zeigt auf einen Befehl, den der Aufrufer
                              * nachbildet: IN, OUT, HLT, unbekannte */
@@ -496,12 +499,31 @@ struct nk_picture {
 #define NKVX_FPU         4  /* Gleitkommafehler (IRQ 13) */
 #define NKVK_IRQ         1
 #define NKVK_NOW         2
+/* pm: der Code laeuft im Protected Mode, die Segmente sind Selektoren aus
+ * NKVC_LDT (nur Code und Daten, stets Ring 3). Alle Adressen des Prozesses sind
+ * dann zu sehen. Der Kernel erledigt CLI und STI samt PUSHF, POPF und IRET
+ * dazwischen; jede andere Ausnahme und jedes INT n kommt als NKVX_OP heraus, mit
+ * der Nummer in addr und dem Fehlercode der CPU in write.
+ *
+ * bank: Umschalten von Speicher ueber einen Port, ohne dass es herauskommt.
+ * OUT DX, AL (AX, EAX) mit einem Wert aus der Liste wirkt dann wie NKVC_MAP
+ * (bank_at, from, bank_pages). bank_hit nennt danach den letzten Treffer,
+ * Nummer + 1; loeschen muss es der Aufrufer. bank_left zaehlt herunter, bei 0
+ * kommt der Befehl wieder als NKVX_OP. */
+#define NK_NBANK         8
+struct nk_bank {
+    uint16_t port, size;                /* 1, 2, 4 Byte */
+    uint32_t val, from;
+};
 struct nk_vcpu {
-    uint32_t edi, esi, ebp, rsv0, ebx, edx, ecx, eax;
+    uint32_t edi, esi, ebp, pm, ebx, edx, ecx, eax;
     uint32_t eip, cs, eflags, esp, ss, es, ds, fs, gs;
     uint32_t addr, write;               /* NKVX_PAGE */
     volatile uint32_t kick;             /* NKVK_* */
     uint32_t exits;                     /* zaehlt mit, wie oft er herauskam */
+    uint32_t lost;                      /* Interrupts wieder an, weil kein POPF zu sehen war */
+    uint32_t bank_n, bank_at, bank_pages, bank_left, bank_hit;
+    struct nk_bank bank[NK_NBANK];
 };
 
 /* --- Serielle Anschluesse --------------------------------------------------

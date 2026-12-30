@@ -72,7 +72,6 @@ void box_int(unsigned n)
 }
 
 static volatile u8 woken;
-static void crash(const char *why) __attribute__((noreturn));
 
 void box_wantirq(void)
 {
@@ -172,12 +171,12 @@ void box_sleep(unsigned ms)
 
 /* --- Befehle, die der Prozessor nicht selbst kann ----------------------- */
 
-static void crash(const char *why)
+void crash(const char *why)
 {
     static char s[] = "\r\nDOS-Programm abgebrochen: ";
     static const char h[] = "0123456789ABCDEF";
     char b[40], *p = b;
-    u32 v = cpu->cs << 16 | (cpu->eip & 0xFFFF);
+    u32 v = cpu->cs << 16 | (cpu->eip & 0xFFFF), at = seg_base(cpu->cs) + cpu->eip;
     int i;
     scr_update(1);
     box_conset(NKC_SET_FULL, 0);
@@ -192,8 +191,8 @@ static void crash(const char *why)
     }
     *p++ = ' '; *p++ = '(';
     for (i = 0; i < 6; i++) {
-        *p++ = h[M8(cpu->cs, cpu->eip + i) >> 4];
-        *p++ = h[M8(cpu->cs, cpu->eip + i) & 15];
+        *p++ = h[box_mem[at + i] >> 4];
+        *p++ = h[box_mem[at + i] & 15];
         *p++ = i < 5 ? ' ' : ')';
     }
     *p++ = '\n';
@@ -221,17 +220,19 @@ static void out(unsigned p, u32 v, unsigned w)
 /* INS, OUTS; rep: CX-mal */
 static void strio(int isout, unsigned w, int rep, unsigned seg, int a32)
 {
+    u32 sb = seg_base(seg), db = seg_base(cpu->es), a;
     u32 n = rep ? (a32 ? cpu->ecx : CX) : 1;
     int d = cpu->eflags & 0x400 ? -(int)w : (int)w;
     for (; n; n--) {
         if (isout) {
-            u8 *s = mp(seg, SI);
-            out(DX, w == 1 ? *s : w == 2 ? *(u16 *)(void *)s : *(u32 *)(void *)s, w);
-            SI = (u16)(SI + d);
+            a = 0;
+            memcpy(&a, box_mem + sb + (a32 ? cpu->esi : SI), w);
+            out(DX, a, w);
+            a32 ? (cpu->esi += d) : (SI = (u16)(SI + d));
         } else {
-            u32 v = in(DX, w);
-            memcpy(mp(cpu->es, DI), &v, w);
-            DI = (u16)(DI + d);
+            a = in(DX, w);
+            memcpy(box_mem + db + (a32 ? cpu->edi : DI), &a, w);
+            a32 ? (cpu->edi += d) : (DI = (u16)(DI + d));
         }
     }
     if (rep) {
@@ -244,7 +245,7 @@ static void strio(int isout, unsigned w, int rep, unsigned seg, int a32)
 
 static void halt(void)
 {
-    if (!(cpu->eflags & FL_IF))
+    if (!(cpu->eflags & FL_IF) && !cpu->pm)
         crash("HLT ohne Interrupts");
     u32 t = M32(BDA, 0x6C);             /* der Takt weckt, auch wenn ihn keiner umbog */
     while (!dev_due() && !vdd_cb_due() && M32(BDA, 0x6C) == t)
@@ -253,15 +254,16 @@ static void halt(void)
 
 static void op(void)
 {
-    u32 ip = cpu->eip, w = 2, p;
+    int big = cpu->pm && dpmi_big(cpu->cs);     /* 32-Bit-Code */
+    u32 ip = cpu->eip, w = big ? 4 : 2, p, cb = seg_base(cpu->cs);
     unsigned seg = cpu->ds;
-    int rep = 0, a32 = 0;
+    int rep = 0, a32 = big;
     u8 b;
 
     for (;; ip++) {
-        b = M8(cpu->cs, ip);
-        if (b == 0x66)      w = 4;
-        else if (b == 0x67) a32 = 1;
+        b = box_mem[cb + ip];
+        if (b == 0x66)      w = big ? 2 : 4;
+        else if (b == 0x67) a32 = !big;
         else if (b == 0xF2 || b == 0xF3) rep = 1;
         else if (b == 0x2E) seg = cpu->cs;
         else if (b == 0x36) seg = cpu->ss;
@@ -273,10 +275,10 @@ static void op(void)
         if (ip - cpu->eip > 12)
             crash("ung\x81ltiger Befehl");
     }
-    p = M8(cpu->cs, ip + 1);
+    p = box_mem[cb + ip + 1];
     switch (b) {
     case 0x63:                          /* ARPL: die Eing\x84nge des BIOS */
-        if (cpu->cs != VBIOS && cpu->cs != EMS_SEG)
+        if (cpu->pm || (cpu->cs != VBIOS && cpu->cs != EMS_SEG))
             break;
         cpu->eip = ip + 2;
         if (cpu->cs == EMS_SEG) {       /* INT 67h, F060:0020 */
@@ -296,6 +298,10 @@ static void op(void)
             vdd_cb_ret();
             return;
         }
+        if (p > 0xE0 && dpmi_stub(ip))
+            return;
+        if (p == 0x1C && dpmi_rmint(p))
+            return;
         svc_cf = svc_zf = 0xFF;
         p == 0xE0 ? box_call() : bios_int(p);
         /* die Flags des Aufrufers liegen auf dem Stapel, IRET folgt */
@@ -329,9 +335,14 @@ static void op(void)
     case 0x6E: strio(1, 1, rep, seg, a32); goto done;
     case 0x6F: strio(1, w, rep, seg, a32); goto done;
     case 0x0F:
-        if (p == 0x20 && M8(cpu->cs, ip + 2) == 0xC0) {     /* MOV EAX, CR0 */
-            cpu->eax = 0x11;
-            ip += 2;
+        if (p >= 0x20 && p < 0x24 && (seg = box_mem[cb + ip + 2]) >= 0xC0) {
+            u32 *const r[8] = { &cpu->eax, &cpu->ecx, &cpu->edx, &cpu->ebx,
+                                &cpu->esp, &cpu->ebp, &cpu->esi, &cpu->edi };
+            ip += 2;                    /* MOV mit CRn, DRn: feste Werte */
+            if (!(p & 2))
+                *r[seg & 7] = p == 0x21 ? ((seg & 0x38) == 0x30 ? 0xFFFF0FF0 :
+                                           (seg & 0x38) == 0x38 ? 0x400 : 0) :
+                              seg & 0x38 ? 0 : cpu->pm ? 0x80000011 : 0x11;
             goto done;
         }
         if (p == 0x06 || p == 0x08 || p == 0x09) {  /* CLTS, INVD, WBINVD */
@@ -340,9 +351,15 @@ static void op(void)
         }
         break;
     done:
-        cpu->eip = (ip + 1) & 0xFFFF;
+        cpu->eip = big ? ip + 1 : (ip + 1) & 0xFFFF;
         return;
     }
+    if (cpu->pm) {
+        dpmi_fault();
+        return;
+    }
+    if (insn_esc())
+        return;
     if (vec_def(6))
         crash("ung\x81ltiger Befehl");
     box_int(6);                         /* wie die CPU: Sache des Programms */
@@ -417,6 +434,7 @@ void main(void)
     i = box_ini(640);
     mem_init();
     bios_init(i);
+    dpmi_init();
     vdd_init();
     dev_init();
     if (load("ATDOSCM.SYS", CM_SEG << 4, 0xFE00) < 512) {
@@ -438,16 +456,21 @@ void main(void)
     for (;;) {
         dev_irqs();
         r = nk1(NK_VCPU, NKVC_RUN);
-        if (r == NKVX_OP)
-            op();
-        else if (r == NKVX_PAGE) {
-            if (!insn_page())
+        if (cpu->bank_hit)
+            vga_sync();
+        if (r == NKVX_OP) {
+            if (!cpu->pm || !dpmi_trap())
+                op();
+        } else if (r == NKVX_PAGE) {
+            if (cpu->pm && cpu->addr - 0xA0000 >= 0x10000)
+                dpmi_page();
+            else if (!insn_page())
                 crash("Speicherzugriff");
         }
         else if (r < 0)
             crash("Fehler im Kernel");
         else if (r == NKVX_FPU)
-            box_int(0x75);
+            cpu->pm ? dpmi_fpu() : box_int(0x75);
         if (cpu->kick == NKVK_IRQ)
             cpu->kick = 0;
         if (snd_tick == 2)

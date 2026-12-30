@@ -5,6 +5,8 @@
         cpu 486
         extern trap_dispatch, df_dispatch
         global trap_table, df_entry, seg_load, hal_switch
+        global trap_pop, trap_popa, trap_iret, trap_fpop, trap_fpopa, trap_firet
+        extern fix_ptr, fix_lin
         global sys_entry, hal_enter_user, hal_ucopy, ucopy_end, ucopy_fault
 
 section .text
@@ -22,7 +24,11 @@ t%[n]:
         push    byte 0
 %endif
         push    dword v
+%if n = 2 || (n >= 10 && n <= 13)
+        jmp     eintritt_x
+%else
         jmp     eintritt
+%endif
 %assign n n + 1
 %endrep
 
@@ -44,14 +50,49 @@ eintritt:
         cld
         push    esp                     ; struct trapframe *
         call    trap_dispatch
-        add     esp, 4
+        test    al, 1
+        jnz     fixed
+        mov     esp, eax                ; meist derselbe Rahmen
+trap_pop:                               ; was hier scheitert: trap_back (cpu.c)
         pop     gs
         pop     fs
         pop     es
         pop     ds
+trap_popa:
         popad
         add     esp, 8
+trap_iret:
         iretd
+
+; Ruecksprung auf einen 16-Bit-Stapel (esp_fix in cpu.c)
+fixed:  dec     eax
+        mov     esp, eax
+trap_fpop:
+        pop     gs
+        pop     fs
+        pop     es
+        pop     ds
+trap_fpopa:
+        popad
+        lss     esp, [cs:fix_ptr]
+trap_firet:
+        iretd
+
+; Was genau dort noch dazwischenkommt (NMI, ein IRET, das nicht geht), findet den
+; Stapel mit der anderen Basis vor
+eintritt_x:
+        push    eax
+        mov     eax, ss
+        cmp     eax, 0x40
+        jne     .n
+        mov     eax, esp
+        sub     eax, [cs:fix_ptr]
+        add     eax, [cs:fix_lin]
+        push    dword 0x10
+        pop     ss
+        mov     esp, eax
+.n:     pop     eax
+        jmp     eintritt
 
 ; Doppelfehler: eigener Task mit eigenem Stapel, weil der normale Stapel
 ; der Grund sein kann. Der alte Stand steht im TSS davor.

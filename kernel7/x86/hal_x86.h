@@ -33,6 +33,8 @@
 #define SEL_UDATA   0x23                /* verlangt spaeter SYSENTER/SYSEXIT */
 #define SEL_TSS     0x28
 #define SEL_TSS_DF  0x30
+#define SEL_LDT     0x38
+#define SEL_FIX     0x40                /* Kernelstapel beim Ruecksprung, siehe trap.asm */
 
 /* IRQ 0-15 auf 30h-3Fh. 20h-2Fh bleiben frei: INT 21h und Verwandte fuer
  * die Boxen, INT 2Eh laesst Wine frei ausloesen (docs/KERNEL-7X.md). */
@@ -65,15 +67,24 @@ struct v86frame {
     struct trapframe t;
     uint32_t es, ds, fs, gs;
 };
+#define NK_NCLI     64
 struct vcpu {
     struct nk_vcpu *pg;                 /* Seite, die auch der Prozess sieht */
     struct trapframe mon;               /* der Aufrufer, solange es laeuft */
     uint8_t busy, vif;
+    uint16_t step;                      /* so viele Befehle noch einzeln */
+    uint8_t held, cli_i;                /* gesperrt mit CLI: 1 einzeln, 2 ohne; sein Platz in cli[] */
+    uint8_t cli_how[NK_NCLI];           /* 1 = endet mit STI, 2 = nicht immer */
+    uint32_t cli[NK_NCLI];
     uint32_t alias[112];                /* VM_NALIAS */
 };
 void v86_enter(struct trapframe *f);
 void v86_exit(struct trapframe *f, uint32_t reason);
 int  v86_trap(struct trapframe *f);     /* NKVX_* oder 0 = weiter */
+int  pm_trap(struct trapframe *f);      /* dasselbe im Protected Mode */
+int  pm_big(uint32_t sel);              /* Segment mit 32 Bit */
+void ldt_use(const struct hal_as *as);  /* Interrupts aus */
+void gdt_ldt(const struct hal_as *as);
 int  v86_kicked(const struct trapframe *f);
 
 extern uint32_t cpu_features;           /* CPUID 1 EDX, 0 beim 486 */

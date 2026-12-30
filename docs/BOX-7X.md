@@ -1,6 +1,6 @@
 # DOS-Box der 7.x
 
-Stand 30.12.2026: **Stufe 1 und 2 fertig**, von Stufe 3 Grafik und Ton – Programme mit Text und VGA-Grafik, Sound Blaster und AdLib, Speicher über 640 KB, Maus und Anschlüssen. Auftrag des Nutzers vom selben Tag; der
+Stand 30.12.2026: **Stufe 1 bis 3 fertig** – Programme mit Text und VGA-Grafik, Sound Blaster und AdLib, Speicher über 640 KB, Maus und Anschlüssen, dazu Programme für den Protected Mode (DPMI), etwa DOOM. Auftrag des Nutzers vom selben Tag; der
 Schnitt in zwei Teile steht in `docs/KERNEL-7X.md` „Win16 und DOS-Box“. Code: `kernel7/box/`,
 `kernel7/x86/v86.c`, `atdoscm/`.
 
@@ -21,6 +21,8 @@ Schnitt in zwei Teile steht in `docs/KERNEL-7X.md` „Win16 und DOS-Box“. Code
 - Ton über das Modul der 6.x (`drivers/vsb.c`): Sound Blaster 16 bei 220h (IRQ 5 oder 7, DMA 1 und 5, auch SB 2.0 und Pro), MPU-401
   bei 330h, AdLib/OPL3 bei 388h, dazu der Lautsprecher. `BLASTER=` ist gesetzt. Digitaler Ton geht mit jeder Karte, die die
   7.x kennt, AdLib und MIDI nur, wenn die Karte einen OPL bzw. MPU-401 hat. Die Box spielt im Hintergrund weiter.
+- DPMI 0.9 für 16- und 32-Bit-Programme: DOS/4GW, DJGPP (CWSDPMI wird nicht gebraucht), Borland. INT 21h geht aus dem Protected
+  Mode mit Zeigern in den eigenen Speicher, auch über 64 KB. Den Speicher begrenzt `DPMI_MEMORY_LIMIT=` (0 = kein DPMI).
 - Drucken und Senden: `LPT1`–`LPT3` und `COM1`–`COM4`, über DOS, INT 17h und 14h und über die Ports.
 - Im Fenster der Oberfläche: Programm-Manager und Datei-Manager starten DOS-Programme wie andere Textprogramme; in der
   Hauptgruppe liegt „DOS-Eingabe“.
@@ -31,11 +33,12 @@ Schnitt in zwei Teile steht in `docs/KERNEL-7X.md` „Win16 und DOS-Box“. Code
 
 **Fehlt noch:**
 
-- Von Stufe 3: DPMI.
+- Aus DPMI 1.0: erweiterte Ausnahmerahmen (0210h–0213h), 0508h, 0509h; außerdem VCPI.
+  Auslagern kann die 7.x nicht: was ein Programm zusagt, muss als RAM da sein (DOOM läuft mit 16 MB, Liquid War braucht 32).
 - Ton: der EMU8000 der AWE, Aufnahme (liefert Stille), AdLib ohne OPL auf der Karte.
 - SVGA (VESA), geteilter Schirm (Line Compare) unter UEFI und neben der Oberfläche, eigene Zeichensätze, 43/50 Zeilen und
   weitere Bildseiten im Textmodus.
-- Aus der `DOSBOX.INI`: `DOS_KERNEL=`/`DOS_IMAGE=` (andere DOS-Abbilder), `HW_TIMER=`, DPMI. Aus PIF-Dateien: Fenster oder
+- Aus der `DOSBOX.INI`: `DOS_KERNEL=`/`DOS_IMAGE=` (andere DOS-Abbilder), `HW_TIMER=`. Aus PIF-Dateien: Fenster oder
   Vollbild, Titel, Fragezeichen als Parameter.
 - Die Maus im Fenster gehört dem Fenster (Markieren), das Programm sieht sie nur in der Sitzung im ganzen Bild.
 - Serielle Anschlüsse nur in Senderichtung, wie in der 6.x. Datenträger direkt (INT 13h) meldet nur, welche
@@ -57,6 +60,7 @@ Kernel kennt weder DOS noch BIOS noch Geräte.
 | Speicher | `box/mem.c` | XMS, HMA, A20, obere Blöcke; dazu, woraus das EMS-Modul schöpft |
 | Module | `box/vdd.c`, `module.h`, `vems.c`, `vmouse.c`, `vcom.c` | die Box-Module der 6.x (`drivers/vems.c`, `vmouse.c`, `vcom.c`), mitübersetzt statt nachgeladen |
 | Einstellungen | `box/ini.c` | was vor dem Start des DOS feststeht: `RMSIZE=`, EMS ohne Rahmen. Den Rest liest BOXSHELL |
+| DPMI | `box/dpmi.c`, `dosx.c` | der Wirt: Selektoren, Speicher, Wechsel, Ausnahmen, Rückrufe; `dosx.c` übersetzt INT 21h |
 | DOS | `atdoscm/` | dieselbe Datei wie in der 6.x |
 
 Für die 8.x wird nur der Ausführer getauscht. Darum gilt:
@@ -102,6 +106,32 @@ kurzen Strom des Mischers im Kernel (gut 65 ms Verzögerung). Den OPL beschreibt
 `snd.c` Status und Zeitgeber selbst, daran erkennen ihn die Spiele. Für den Lautsprecher gibt es `NKSO_SPEAKER`:
 einen Dauerton, der mit dem Handle endet, also auch, wenn die Box abbricht.
 
+**DPMI:** Der Wirt läuft wie bei NTVDM in Ring 3, das Programm auch, beide im selben Adressraum. Der Kernel kennt nur `pm` in
+`struct nk_vcpu` und Deskriptoren (`NKVC_LDT`, nur Code und Daten für Ring 3); jede Ausnahme kommt zur Box.
+
+- Ein Wechsel ist immer derselbe: der ganze Stand der einen Seite kommt nach `host.c[]`, die andere läuft bis zu einem Stummel in
+  F000h (ARPL im Real Mode, HLT im Protected Mode), dann geht es zurück. Bis acht Ebenen.
+- **CLI und POPF:** In Ring 3 lassen POPF und IRET das Interruptflag still stehen. Nach CLI läuft das Programm deshalb im
+  Einzelschritt, bis die Sperre endet. Endet sie mit STI oder mit dem Interrupt selbst (fast immer), merkt sich der Kernel die Stelle
+  und lässt sie danach frei laufen; ohne das kam DOOM auf dem 486 vor lauter Einzelschritten nicht vom Fleck. Bleibt ein Programm trotzdem gesperrt, hebt die Box das nach 20 ms auf.
+- **Zeitgeber:** Verpasste Takte werden nachgeholt, aber erst, wenn der Handler ganz zurück ist (Stummel `DP_TRET`). Handler
+  erlauben Interrupts gleich nach dem EOI; ohne das stapelten sich die Takte ineinander und DOOM blieb beim Start stehen.
+  Dauert ein Handler länger als 1 ms, bekommt das Programm vor dem nächsten nachgeholten Takt ebenso viel Zeit.
+- **Interrupts im Protected Mode:** Jeder Handler beginnt gesperrt wie bei einem Interrupt-Gate und kehrt über `DP_TRET` zurück; dort
+  gehen Interrupts wieder an. Auch INT n an einen Handler des Programms sperrt (wie in der 6.x): DOS/4GW verträgt mitten im
+  Eintritt keinen Interrupt. Die 20 ms zählen für jede Sperre neu, in einem laufenden Handler sind es 200 ms.
+  Beginnt ein Handler auf dem Stapel des Wirts, bleiben dort 896 Byte frei (`HSLVL`), auch wenn er längst auf einem
+  eigenen läuft. Diese Fehler zeigten sich nur auf langsamen Rechnern und mit Ton; in QEMU stellt man sie mit
+  `-cpu 486 -icount shift=6` oder `7` und einer SB16 nach.
+- **ESP und 16-Bit-Stapel:** IRET stellt auf einen 16-Bit-Stapel nur SP wieder her, die obere Hälfte bliebe die des Kernels.
+  DJGPP-Programme rechnen damit. Der Kernel geht dann über das Segment `SEL_FIX` zurück (`esp_fix`).
+- INT 31h 0800h (Karte einblenden) gibt es nicht, darum auch kein linearer Bildspeicher.
+
+**Tempo der Ebenen:** Mode-X-Spiele wählen je Bildspalte eine andere Ebene. Damit nicht jedes OUT zur Box geht, trägt sie in
+`nk_vcpu.bank` ein, welcher Wert an welchem Port welchen Speicher zeigt; der Kernel schaltet dann selbst um. Er
+weiß dabei nichts von einer VGA. Hält ein Zugriff doch an, bildet `insn.c` gleich die folgenden Befehle der Schleife mit nach
+(`insn_ahead`).
+
 **Programme für AT-DOS aus der Box** (INT E0h, AH = 35h): `ATDOSCM` erkennt beim Laden ein 32-Bit-Programm (ELF)
 und gibt Pfad, Befehlszeile, Verzeichnis und die drei Standardhandles weiter. Die Box gibt den Bildschirm frei,
 startet es, wartet und übernimmt danach das Bild der Sitzung (`NK_CON_READ`). In der 6.x antwortet niemand
@@ -113,7 +143,10 @@ auf den Aufruf, dort bleibt es beim Fehler 0Bh.
   die HMA mit dem DOS darin, die oberen Blöcke und die Module. Alles andere bekommt sie erst, wenn ein Programm es
   anfasst: 2 MB XMS kosten nichts, solange keiner sie füllt. Mit 4 MB RAM bleiben neben einer Box 1.240 KB frei.
   Im Modus 13h kommen 64 KB dazu, im Modus 12h 256 KB, die Größe des Bildspeichers.
+  Ein DPMI-Programm kostet zusätzlich 28 KB für den Wirt, dazu das, was es selbst anfordert.
   `DOSBOX.EXE` hat 68 KB, der Kernel 1 KB mehr in `ATDOS.SYS`. Ohne Box kostet sie nichts.
+- **DOOM** (`-timedemo demo1`, P3B-F mit Pentium II, 16 MB): 24 Bilder je Sekunde (7242 realtics für 5026 Bilder), vor
+  dem Umschalten der Ebenen im Kernel 15.
 - **Leerlauf:** am Prompt von COMMAND 0,3 % des Wirts in QEMU, an CMD ebenso.
 - **Grafik** (`tests/box/gfxmess.asm`, 86Box mit Matrox Millennium II), Bilder je Sekunde:
 
@@ -143,12 +176,15 @@ Programme für AT-DOS aus der Box, benutzt lange Namen, bricht ein hängendes Pr
 nebeneinander laufen. Für Stufe 2 dazu `tests/box/`: `memtest.asm` (XMS, HMA, A20, UMB, EMS bis 57h), `moutest.asm` (Lage, Tasten,
 Rückruf), `ports.asm` (LPT, COM) und `boxini.asm` mit `BOXINI=` und `boxini.pif`. Für die Grafik `boxgfx.asm` (fünf Modi,
 geprüft an der Zahl der Farben im Bild) und `gfxmess.asm` (Tempo). `kernel7/soundtest.py` nimmt
-dazu auf, was `sndtest.asm` spielt, und prüft Tonhöhe, Länge und Lücken. `-mess` misst dazu Speicher, Leerlauf und Dateizugriffe.
+dazu auf, was `sndtest.asm` spielt, und prüft Tonhöhe, Länge und Lücken. Für DPMI läuft `tests/durchsicht/box/dpmitest.asm` mit 16 und 32 Bit. `-mess` misst dazu Speicher, Leerlauf und Dateizugriffe.
 
 - QEMU: 486 mit 4 MB, 486 mit 8 MB, UEFI mit 128 MB – ohne Fehler.
 - 86Box: 486SP3C (486DX/33, 8 MB) und P3B-F (Pentium II, 8 MB): DOSTEST, DOSBENCH, MEM, BOXTEST,
   BOXGFX mit Matrox Millennium II im Textmodus (486, 4 MB) und aus dem Programm-Manager (P3B-F), zwei freie Spiele (486, 4 MB),
   SNDTEST mit Sound Blaster 16 (486) und ES1371 (P3B-F),
   für Stufe 2 MEMTEST, PORTS mit Textdrucker, BOXINI.PIF und MOUTEST mit PS/2-Maus.
+- DPMI (30.12.2026): DPMITEST; DOOM 1.9 Shareware mit und ohne Ton in QEMU (486, auch gebremst) und in 86Box (486SP3C mit
+  Sound Blaster 16, P3B-F, je 16 MB); dazu in QEMU Liquid War, Dungeons of Noudar, QTetris und Vertigo (DJGPP).
+  MirMagic, Wing und Bolitare brauchen eine VESA-Auflösung und laufen noch nicht.
 - Fallen: `X:\CONFIG.SYS` des Startlaufwerks gibt es in der Box absichtlich nicht (`cfg_redirect` in
   `atdoscm/file.c`). `COMMAND < datei` braucht CR LF am Zeilenende, `ECHO … > datei` schreibt nur LF.

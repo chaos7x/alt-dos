@@ -2952,5 +2952,5 @@ Baurechner und in QEMU.
 
 ## Nächste Schritte (Vorschlag)
 
-1. DOS-Box Stufe 3, noch DPMI (`docs/BOX-7X.md`), danach Benutzer und Rechte.
+1. Benutzer und Rechte. Die DOS-Box ist mit Stufe 3 fertig, was ihr fehlt, steht in `docs/BOX-7X.md`.
 2. Weitere Grafikkarten (erst nach Rücksprache).

@@ -38,6 +38,7 @@ def asm(q):
 
 T = 'tests/durchsicht/box/'
 for n, q in ('DOSTEST', T + 'dostest.asm'), ('BOXBIOS', T + 'boxbios.asm'), \
+        ('DPMITEST', T + 'dpmitest.asm'), \
         ('BOXTEST', 'apps/boxtest.asm'), ('DOSBENCH', 'tools/dosbench.asm'), \
         ('MEMTEST', 'tests/box/memtest.asm'), ('MOUTEST', 'tests/box/moutest.asm'), \
         ('BOXGFX', 'tests/box/boxgfx.asm'), \
@@ -100,6 +101,13 @@ fertig('command /c dir /b c:\\langer~1', r'(?i)MEINST~1\.BAT|Mein Stapel')
 
 # XMS, HMA, UMBs, EMS; Anschluesse; was vor dem Start aus BOXINI= bzw. PIF kommt
 fertig('memtest', 'alles gut', 60)
+# DPMI: 16 und 32 Bit, 256 MB lehnt nur der erste ab
+for a, n in ('dpmitest', 6), ('dpmitest 3', 5):
+    fertig(a, r'(?s)DPMI|Host')
+    z = v.bild()
+    z = z[z.rfind('>' + a + '\n'):]
+    if z.count(': ok') < n or 'FEHLER' in z:
+        v.fehler(a + ': ' + z)
 fertig('ports', r'9000 9041 0378 03F8 4227 6042')
 fertig('echo gedruckt > c:\\o\\p.txt', '')
 fertig('command /c copy c:\\o\\p.txt lpt1', 'p.txt')

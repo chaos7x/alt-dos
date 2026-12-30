@@ -19,13 +19,14 @@ extern const uint32_t trap_table[48];
 extern char stack_top[];
 void df_entry(void);
 void seg_load(const struct dtr *gdt, const struct dtr *idt);
-void trap_dispatch(struct trapframe *f);
+struct trapframe *trap_dispatch(struct trapframe *f);
 void df_dispatch(void) __noreturn;
 
 extern char sys_entry[], hal_ucopy_[] __asm__("hal_ucopy");
-extern char ucopy_end[], ucopy_fault[];
+extern char ucopy_end[], ucopy_fault[], trap_pop[], trap_popa[], trap_iret[];
+extern char trap_fpop[], trap_fpopa[], trap_firet[];
 
-static uint64_t gdt[7] = {
+static uint64_t gdt[9] = {
     0,
     0x00CF9A000000FFFFULL,              /* 08h Code */
     0x00CF92000000FFFFULL,              /* 10h Daten */
@@ -54,6 +55,13 @@ static uint64_t tss_desc(const struct tss *t, uint32_t len)
     uint32_t b = (uint32_t)t;
     return ((uint64_t)((b & 0xFF000000UL) | 0x8900 | ((b >> 16) & 0xFF)) << 32)
            | (b << 16) | (len - 1);
+}
+
+void gdt_ldt(const struct hal_as *as)
+{
+    uint32_t b = (uint32_t)as->ldt;
+    gdt[SEL_LDT >> 3] = ((uint64_t)((b & 0xFF000000UL) | 0x8200 | ((b >> 16) & 0xFF)) << 32)
+                        | (b << 16) | (as->ldt_n * 8 - 1);
 }
 
 static __init void set_gate(unsigned vec, uint32_t target, uint32_t dpl)
@@ -322,8 +330,7 @@ static void __noreturn trap_stop(const struct trapframe *f, uint32_t esp)
 static int page_fault(struct trapframe *f)
 {
     uint32_t addr = read_cr2();         /* bevor ein anderer Thread laeuft */
-    int vm86 = (f->eflags & FL_VM) != 0;
-    int user = vm86 || (f->cs & 3), r, write = (f->err & 2) != 0;
+    int user = (f->eflags & FL_VM) || (f->cs & 3), vm86 = user && current->v86, r, write = (f->err & 2) != 0;
     int copying = !user && f->eip >= (uint32_t)hal_ucopy_ &&
                   f->eip < (uint32_t)ucopy_end;
 
@@ -347,14 +354,65 @@ static int page_fault(struct trapframe *f)
     return 1;
 }
 
-/* Kam der Aufruf aus Ring 3, laeuft hier jeder Rueckweg dorthin durch */
-void trap_dispatch(struct trapframe *f)
+/* Der Rueckweg selbst scheiterte. Selektoren aus der LDT eines Programms koennen
+ * ungueltig sein, und nach dem letzten Befehl eines Segments zeigt EIP dahinter.
+ * Ein Segmentregister wird dann leer, und was IRET nicht nahm, gilt als Fehler des
+ * Programms: der Rahmen des Fehlers liegt 12 Byte unter dem alten und hat dessen
+ * Register schon wieder. */
+static struct trapframe *trap_back(struct trapframe *f)
 {
-    int user = (f->cs & 3) || (f->eflags & FL_VM), r;
+    struct trapframe *t = (struct trapframe *)((char *)f + 12);
+    if (f->eip == (uint32_t)trap_iret || f->eip == (uint32_t)trap_firet) {
+        memmove(t, f, offsetof(struct trapframe, eip));
+        return t;
+    }
+    if ((f->eip >= (uint32_t)trap_pop && f->eip < (uint32_t)trap_popa) ||
+        (f->eip >= (uint32_t)trap_fpop && f->eip < (uint32_t)trap_fpopa)) {
+        f->uesp = 0;                    /* dort liegt der Selektor */
+        return f;
+    }
+    return 0;
+}
+
+/* Mit einem 16-Bit-Stapel laedt IRET von ESP nur die untere Haelfte, oben bliebe
+ * die des Kernels stehen. 32-Bit-Programme rechnen aber mit ESP (DJGPP, solange
+ * sie noch auf dem Stapel aus dem Real Mode laufen). Darum springt trap.asm von
+ * demselben Stapel zurueck, nur mit einer Basis, bei der die obere Haelfte stimmt. */
+uint32_t fix_ptr[2] = { 0, SEL_FIX }, fix_lin;
+static struct trapframe *esp_fix(struct trapframe *f)
+{
+    uint32_t b;
+    fix_lin = (uint32_t)&f->eip;
+    fix_ptr[0] = (f->uesp & 0xFFFF0000UL) | (fix_lin & 0xFFFF);
+    b = fix_lin - fix_ptr[0];
+    gdt[SEL_FIX >> 3] = (uint64_t)((b & 0xFF000000UL) | 0x00CF9200 | (b >> 16 & 0xFF)) << 32 |
+                        b << 16 | 0xFFFF;
+    return (struct trapframe *)((char *)f + 1);
+}
+
+/* Kam der Aufruf aus Ring 3, laeuft hier jeder Rueckweg dorthin durch */
+struct trapframe *trap_dispatch(struct trapframe *f)
+{
+    int user = (f->cs & 3) || (f->eflags & FL_VM), r, vc;
     uint32_t addr;
 
+    if (!user && f->vec - 10 < 4) {
+        struct trapframe *t = trap_back(f);
+        if (t == f)
+            return f;
+        if (t) {
+            f = t;
+            user = 1;
+        }
+    }
+    vc = user && current->v86;
     if (f->vec == 2 && !nmi_cause(&addr))
-        return;
+        return f;
+    if (vc && f->vec == NK_VECTOR) {    /* kein Aufruf, sondern INT C0h */
+        f->eip -= 2;
+        f->vec = 13;
+        f->err = NK_VECTOR * 8 + 2;
+    }
     if (f->vec == NK_VECTOR) {
         hal_irq_enable();
         {
@@ -372,8 +430,8 @@ void trap_dispatch(struct trapframe *f)
     } else if (user && f->vec != 2 && f->vec != 8 && f->vec != 18) {
         r = f->vec == 7 ? fpu_use(&current->fpu) : 0;
         hal_irq_enable();
-        if (r >= 0 && (f->eflags & FL_VM)) {
-            if (!r && (r = v86_trap(f)))
+        if (r >= 0 && vc) {
+            if (!r && (r = f->eflags & FL_VM ? v86_trap(f) : pm_trap(f)))
                 v86_exit(f, (uint32_t)r);
         } else if (r <= 0)
             proc_fault(r ? NK_FAULT_NOMEM : f->vec, f->eip, 0, 0);
@@ -387,9 +445,12 @@ void trap_dispatch(struct trapframe *f)
             hal_irq_enable();
             proc_leave();
         }
-        if ((f->eflags & FL_VM) && v86_kicked(f))
+        if (current->v86 && v86_kicked(f))
             v86_exit(f, NKVX_KICK);
+        if (current->v86 == 2 && !pm_big(f->uss))
+            return esp_fix(f);
     }
+    return f;
 }
 
 void df_dispatch(void)

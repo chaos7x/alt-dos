@@ -192,13 +192,13 @@ unsigned snd_svc(const struct vdd_svc *k)
         snd_tick = (u8)k->a1;
         return 0;
     case VS_IRQ:
-        if (vec_def(8 + k->a1))
+        if (vec_def(8 + k->a1) && !dpmi_hooked(8 + k->a1))
             return 1;
         dev_irq(k->a1);
         return 0;
     case VS_VECDEF:
         for (i = r = 0; i < 8; i++)
-            r |= (unsigned)(vec_def(8 + i) != 0) << i;
+            r |= (unsigned)(vec_def(8 + i) && !dpmi_hooked(8 + i)) << i;
         return r;
     }
     return 0;                           /* VS_IOPERM, VS_FGRES, VS_HK */

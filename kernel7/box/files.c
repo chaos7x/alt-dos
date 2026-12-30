@@ -563,6 +563,9 @@ void box_call(void)
         svc_zf = 0;
         svc_cf = 1;
         return;
+    case 0x25:                          /* DPMI_MEMORY_LIMIT + 1 */
+        dpmi_mb = BX == 0xFFFF ? 1025 : BX;
+        return;
     case 0x23: case 0x33: case 0x34:
         AX = 0xFFFF;
         return;

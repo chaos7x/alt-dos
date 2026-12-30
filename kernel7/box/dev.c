@@ -71,6 +71,11 @@ static u32 pit_now(void)
     return (u32)(box_us64() * 1193182 / 1000000);
 }
 
+static int nobody(void)                 /* hoert dem Zeitgeber zu */
+{
+    return vec_def(8) && vec_def(0x1C) && !dpmi_hooked(8) && !dpmi_hooked(0x1C);
+}
+
 void dev_time(void)
 {
     u32 now = box_us(), us = now - last, t;
@@ -78,7 +83,7 @@ void dev_time(void)
     if (us > 60000000)                  /* die Maschine schlief */
         us = 0;
     t = (u32)((uint64_t)us * PIT_HZ / 1000000);
-    if (vec_def(8) && vec_def(0x1C) && !(imr & 1) && !pend) {
+    if (nobody() && !(imr & 1) && !pend) {
         /* niemand hoert zu: nur die Uhr des BIOS weiterstellen */
         bfrac += t;
         if (bfrac >= ch[0].n) {
@@ -94,14 +99,14 @@ void dev_time(void)
         if (pend * ch[0].n > PIT_HZ)    /* hoechstens eine Sekunde nachholen */
             pend = PIT_HZ / ch[0].n + 1;
     }
-    if (pend)
+    if (pend && !dpmi_tbusy())
         irq(0);
 }
 
 int dev_next(int idle)
 {
     u32 ms;
-    if (vec_def(8) && vec_def(0x1C))
+    if (nobody())
         return idle ? -1 : 55;
     ms = ch[0].n / 1193;
     return ms < 2 ? 1 : (int)ms;
@@ -225,25 +230,42 @@ static void kbd_c(u8 v)
 
 void dev_irqs(void)
 {
-    int n;
+    static u32 since;
+    int n, clk;
     kbd_load();
     /* der naechste nachzuholende Takt erst, wenn der vorige durch ist */
-    if (pend && !(isr & 1))
+    if (pend && !(isr & 1) && !dpmi_tbusy())
         irq(0);
+    if (cpu->eflags & FL_IF)
+        since = 0;                      /* sonst zaehlte die naechste Sperre mit */
     n = next();
     if (n < 0) {
         vdd_cb();
         return;
     }
-    if (!(cpu->eflags & FL_IF)) {
-        box_wantirq();
-        return;
+    if (!(cpu->eflags & FL_IF)) {       /* im Protected Mode stellt ein IRET die */
+        u32 t = box_us();               /* Interrupts nicht wieder an: wer sie so */
+        if (!cpu->pm || !since || t - since > 1000000) {    /* verliert, bekaeme nie */
+            since = cpu->pm ? t | 1 : 0;                    /* wieder einen */
+            box_wantirq();
+            return;
+        }
+        if (t - since < (dpmi_inirq() ? 200000U : 20000U)) {
+            box_wantirq();
+            return;
+        }
+        since = 0;
+        cpu->lost = 1;
+        cpu->eflags |= FL_IF;
     }
     irr &= (u16)~(1u << n);
     isr |= (u16)(1u << n);
     if (!n && pend)
         pend--;
-    box_int(n < 8 ? vbase[0] + (unsigned)n : vbase[1] + (unsigned)n - 8);
+    clk = !n;
+    n = n < 8 ? vbase[0] + n : vbase[1] + n - 8;
+    if (!dpmi_irq((unsigned)n, clk))
+        box_int((unsigned)n);
 }
 
 /* --- Uhr ---------------------------------------------------------------- */

@@ -63,6 +63,7 @@ extern u8 sys_drive;                    /* 0 = A: */
 extern char box_args[];                 /* Befehlszeile, CP437 */
 extern int box_redir;                   /* Bit i: Handle i umgeleitet */
 void box_exit(unsigned rc) __attribute__((noreturn));
+void crash(const char *why) __attribute__((noreturn));
 void box_int(unsigned n);               /* INT n in der Box ausloesen */
 void box_sleep(unsigned ms);            /* bis etwas geschieht, hoechstens ms */
 void box_poll(void);                    /* Tasten und Zeit nachsehen */
@@ -99,6 +100,28 @@ extern u8 kbd_last;
 extern u16 crt_cur;                     /* Cursor der Karte: Zelle */
 u32  fat_now(void);                     /* Datum << 16 | Zeit */
 
+/* dpmi.c: Protected Mode */
+extern u32 dpmi_mb;
+void dpmi_init(void);
+int  dpmi_2f(void);
+int  dpmi_stub(u32 ip);                 /* ARPL bei F000:ip */
+int  dpmi_trap(void);                   /* 0 = ein Befehl zum Nachbilden */
+void dpmi_fault(void);                  /* die gemeldete Ausnahme zustellen */
+void dpmi_page(void);
+void dpmi_fpu(void);
+u32  dpmi_base(u32 sel);
+int  dpmi_big(u32 sel);
+int  dpmi_hooked(unsigned n);
+int  dpmi_rmint(unsigned n);
+int  dpmi_irq(unsigned n, int clk);
+int  dpmi_tbusy(void);
+int  dpmi_inirq(void);
+int  dpmi_mine(u32 a);                  /* a und 3 Bytes dahinter: Speicher des Programms */
+int  dpmi_cb(u32 to, const u16 *r, int ps2);
+void dpmi_prog(void);
+
+static inline u32 seg_base(u32 s) { return cpu->pm ? dpmi_base(s) : (s & 0xFFFF) << 4; }
+
 /* vga.c, insn.c */
 extern u8 vga_shows;
 extern s16 mou_x, mou_y, mou_hx, mou_hy;
@@ -108,6 +131,7 @@ int  vga_mode(unsigned m, int clear);
 void vga_palette(unsigned mode);
 u8   vga_r(unsigned p);
 void vga_w(unsigned p, u8 v);
+void vga_sync(void);                    /* der Kernel hat Ebenen umgeschaltet */
 u8   vga_rd(u32 o);
 void vga_wr(u32 o, u8 v);
 int  vga_fill(u32 o, u8 v, u32 n);
@@ -134,6 +158,7 @@ void gfx_font(void);
 void gfx_vectors(void);
 void vga_move(unsigned x, unsigned d, unsigned s, unsigned c);
 int  insn_page(void);                   /* Zugriff bei cpu->addr nachbilden */
+int  insn_esc(void);                    /* Befehl fuer den Koprozessor ueberspringen */
 void mem_copy(u32 d, u32 s, u32 n);     /* linear, aufwaerts, auch auf die Karte */
 
 /* mem.c: XMS, HMA, UMBs, Speicher fuer EMS */
@@ -159,6 +184,8 @@ int  vdd_int(unsigned n, int *cf);
 int  vdd_cb_due(void);
 void vdd_cb(void);
 void vdd_cb_ret(void);
+void vdd_cb_done(void);
+void vdd_event(unsigned ev, unsigned val);
 unsigned box_ini(unsigned max);
 unsigned dev_flop(unsigned d);           /* CMOS-Typ von A:/B:, 0 = fehlt */
 int  vdd_io(unsigned p, int v);         /* v < 0: lesen; -1 = niemand */

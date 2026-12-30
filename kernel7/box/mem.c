@@ -330,7 +330,9 @@ int mem_2f(void)
         AL = 0x43;
         cpu->es = VBIOS;
         BX = XMS_TAB;
-    } else
+    } else if (AX == 0x1687)
+        return dpmi_2f();
+    else
         return 0;
     return 1;
 }

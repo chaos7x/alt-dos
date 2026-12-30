@@ -355,7 +355,7 @@ EXIT schließt die Befehlszeile und ihr Fenster. Läuft darin noch ein Programm,
 
 HELP zeigt in der Befehlszeile die Befehle, HELP und ein Name die Hilfe zu einem Befehl.
 
-DOS-Programme starten Sie wie jedes andere Programm, COMMAND öffnet die Eingabeaufforderung von DOS. Programme mit Grafik nehmen den ganzen Schirm, Alt+Esc wechselt. Ton gibt es als Sound Blaster und, wenn die Karte es kann, als AdLib. Programme, die DPMI brauchen, gehen in dieser Fassung noch nicht. Hängt eines, bricht Strg+Alt+Ende es ab. Einstellungen für alle stehen in \DOS\MDOS\DOSBOX.INI, die für ein einzelnes macht der [[PIFEDIT|PIF-Editor]]. Windows-Programme laufen noch nicht.
+DOS-Programme starten Sie wie jedes andere Programm, COMMAND öffnet die Eingabeaufforderung von DOS. Programme mit Grafik nehmen den ganzen Schirm, Alt+Esc wechselt. Ton gibt es als Sound Blaster und, wenn die Karte es kann, als AdLib. Spiele mit DOS/4GW und andere 32-Bit-Programme laufen auch, sie brauchen meist 8 bis 16 MB; was SVGA verlangt, geht noch nicht. Hängt eines, bricht Strg+Alt+Ende es ab. Einstellungen für alle stehen in \DOS\MDOS\DOSBOX.INI, die für ein einzelnes macht der [[PIFEDIT|PIF-Editor]]. Windows-Programme laufen noch nicht.
 
 == Kopieren und Einfügen
 Ziehen Sie mit der Maus über den Text, ein Doppelklick nimmt ein Wort.

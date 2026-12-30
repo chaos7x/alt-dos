@@ -8,7 +8,7 @@
 static int a32, w;                      /* Adressen mit 32 Bit, Breite des Befehls */
 static u32 ip, cs0;                     /* naechstes Byte, Basis von CS */
 static int sreg;                        /* Segment, -1 = das uebliche */
-static u32 wrote;
+static u32 wrote, touched;             /* der Befehl schreibt auf die Karte, benutzt sie */
 
 static u32 *r32(unsigned i)
 {
@@ -49,7 +49,8 @@ static u32 *seg(int i)
     }
     return &cpu->gs;
 }
-static u32 base(int i) { return (*seg(i) & 0xFFFF) << 4; }
+static u32 base(int i) { return seg_base(*seg(i)); }
+static u32 mip, msp;                    /* Breite von EIP und ESP */
 
 /* --- Speicher ----------------------------------------------------------- */
 
@@ -291,28 +292,31 @@ static void string(u8 b, int rep)
 }
 
 /* Den Befehl bei CS:IP ausfuehren; 0 = kennt ihn nicht */
-int insn_page(void)
+static int insn_one(void)
 {
     int rep = 0, k;
     u32 v;
     u8 b;
 
-    w = 2;
-    a32 = 0;
+    int big = cpu->pm && dpmi_big(cpu->cs);
+    mip = big ? 0xFFFFFFFFUL : 0xFFFF;
+    msp = cpu->pm && dpmi_big(cpu->ss) ? 0xFFFFFFFFUL : 0xFFFF;
+    w = big ? 4 : 2;
+    a32 = big;
     sreg = -1;
     cs0 = base(1);
-    ip = cpu->eip & 0xFFFF;
+    ip = cpu->eip & mip;
     wrote = 0;
     for (;;) {
         b = (u8)fetch(1);
-        if (b == 0x66) w = 4;
-        else if (b == 0x67) a32 = 1;
+        if (b == 0x66) w = big ? 2 : 4;
+        else if (b == 0x67) a32 = !big;
         else if (b == 0xF2) rep = 1;    /* bis gleich */
         else if (b == 0xF3) rep = 2;
         else if ((b & 0xE7) == 0x26) sreg = b >> 3 & 3;
         else if (b == 0x64 || b == 0x65) sreg = b - 0x60;
         else if (b != 0xF0) break;
-        if (ip - (cpu->eip & 0xFFFF) > 14)
+        if (ip - (cpu->eip & mip) > 14)
             return 0;
     }
     k = b & 1 ? w : 1;
@@ -350,8 +354,8 @@ int insn_page(void)
     case 0x8E: modrm(); *seg(reg) = eget(2); break;
     case 0x8F:
         modrm();
-        v = rd(base(2) + (cpu->esp & 0xFFFF), w);
-        SP = (u16)(SP + w);
+        v = rd(base(2) + (cpu->esp & msp), w);
+        cpu->esp = (cpu->esp & ~msp) | ((cpu->esp + (u32)w) & msp);
         eput(w, v);
         break;
     case 0xA0: case 0xA1: case 0xA2: case 0xA3:
@@ -386,7 +390,12 @@ int insn_page(void)
             eput(k, ~eget(k));
         else if (reg == 3)
             eput(k, alu(5, k, 0, eget(k)));
-        else if (reg == 4 && k < 4) {
+        else if (reg == 4 && k == 4) {
+            uint64_t l = (uint64_t)cpu->eax * eget(4);
+            cpu->eax = (u32)l;
+            cpu->edx = (u32)(l >> 32);
+            cpu->eflags = (cpu->eflags & ~0x801UL) | (cpu->edx ? 0x801 : 0);
+        } else if (reg == 4) {
             v = rget(0, k) * eget(k);
             if (k == 1)
                 AX = (u16)v;
@@ -404,8 +413,8 @@ int insn_page(void)
             eput(k, step(k, eget(k), reg ? -1 : 1));
         else if (reg == 6 && b & 1) {
             v = eget(w);
-            SP = (u16)(SP - w);
-            wr(base(2) + (cpu->esp & 0xFFFF), w, v);
+            cpu->esp = (cpu->esp & ~msp) | ((cpu->esp - (u32)w) & msp);
+            wr(base(2) + (cpu->esp & msp), w, v);
         } else
             return 0;
         break;
@@ -426,7 +435,119 @@ int insn_page(void)
         return 0;
     }
 done:
-    cpu->eip = ip & 0xFFFF;
-    vga_seen(wrote != 0);
+    cpu->eip = ip & mip;
+    if (touched)
+        vga_seen(wrote != 0);
     return 1;
+}
+
+/* Nach einem Zugriff auf die Karte kommt meist gleich der naechste (Schleifen, die Byte fuer Byte
+ * kopieren). Anhalten kostet mehr als ein Dutzend nachgebildete Befehle, darum geht es hier
+ * weiter: Rechnen, Spruenge, Zugriffe auf die Karte und auf Speicher, der sicher da ist. */
+#define AHEAD   12                      /* so viele Befehle ohne Zugriff */
+static void insn_ahead(void)
+{
+    int big = cpu->pm && dpmi_big(cpu->cs), n, left = 2000;
+    for (n = AHEAD; n && left && !vga_shows && !cpu->kick && !(cpu->eflags & 0x100); n--, left--) {
+        u32 was = cpu->eip & mip, f = cpu->eflags;
+        u8 b;
+        int k, op;
+        w = big ? 4 : 2;
+        a32 = big;
+        sreg = -1;
+        ip = was;
+        if ((b = (u8)fetch(1)) == 0x66) {
+            w = big ? 2 : 4;
+            b = (u8)fetch(1);
+        }
+        k = b & 1 ? w : 1;
+        op = 0;
+        if (b < 0x40 && (b & 7) < 4)
+            op = 1;
+        else if (b < 0x40 && (b & 6) == 4) {            /* AL, EAX mit Zahl */
+            u32 v = alu(b >> 3, k, rget(0, k), imm(k));
+            if (b >> 3 != 7)
+                rput(0, k, v);
+        } else if (b >= 0x40 && b < 0x50)
+            rput(b & 7, w, step(w, rget(b & 7, w), b & 8 ? -1 : 1));
+        else if ((b & 0xF0) == 0x70 || b == 0xEB || b == 0xE2) {
+            u32 d = (u32)(int32_t)(int8_t)fetch(1);
+            int c = b & 14, yes = c == 0 ? f & 0x800 : c == 2 ? f & 1 : c == 4 ? f & 0x40 :
+                c == 6 ? f & 0x41 : c == 8 ? f & 0x80 : c == 10 ? f & 4 :
+                c == 12 ? !(f & 0x80) != !(f & 0x800) :
+                f & 0x40 || !(f & 0x80) != !(f & 0x800);
+            if (b == 0xE2) {
+                if (a32)
+                    yes = --cpu->ecx != 0;
+                else
+                    yes = --CX != 0;
+            } else if (b == 0xEB)
+                yes = 1;
+            else if (b & 1)
+                yes = !yes;
+            if (yes)
+                ip += d;
+            if (!big)
+                ip &= 0xFFFF;
+        } else if ((b >= 0x80 && b < 0x8C) || (b & 0xFE) == 0xC6 || (b & 0xFE) == 0xC0 ||
+                   (b & 0xFC) == 0xD0)
+            op = 1;
+        else if (b == 0xFE || b == 0xFF) {
+            op = (fetch(1) >> 3 & 7) < 2;
+            if (!op)
+                return;
+        } else
+            return;
+        if (!op) {
+            cpu->eip = ip & mip;
+            continue;
+        }
+        ip = was + (w == (big ? 2 : 4) ? 2 : 1);
+        modrm();
+        if (mod != 3) {
+            if (ONCARD(ea))
+                n = AHEAD + 1;
+            else if (ea >= 0xA0000 && !dpmi_mine(ea))
+                return;
+        }
+        touched = mod != 3 && ONCARD(ea);
+        if (!insn_one())
+            return;
+    }
+}
+int insn_page(void)
+{
+    touched = 1;
+    if (!insn_one())
+        return 0;
+    insn_ahead();
+    return 1;
+}
+
+/* Rechner ohne Koprozessor: der Befehl laeuft wie im echten ins Leere */
+int insn_esc(void)
+{
+    int big = cpu->pm && dpmi_big(cpu->cs);
+    u32 was = ip = cpu->eip & (big ? 0xFFFFFFFFUL : 0xFFFF);
+    u8 b;
+    a32 = big;
+    sreg = -1;
+    cs0 = base(1);
+    while (ip - was < 8) {
+        b = (u8)fetch(1);
+        if (b == 0x9B) {
+            cpu->eip = ip;
+            return 1;
+        }
+        if ((b & 0xF8) == 0xD8) {
+            modrm();
+            cpu->eip = big ? ip : ip & 0xFFFF;
+            return 1;
+        }
+        if (b == 0x67)
+            a32 = !big;
+        else if (b != 0x66 && (b & 0xE7) != 0x26 && b != 0x64 && b != 0x65)
+            break;
+    }
+    return 0;
 }

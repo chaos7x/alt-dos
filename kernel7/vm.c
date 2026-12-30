@@ -194,13 +194,13 @@ static void alias_off(struct vm *vm, uint32_t i)
     vm->alias[i] = 1;
 }
 
-/* Seite i zeigen, wenn ihre Quelle schon da ist. [lock] */
+/* Seite i zeigen; 1 = ihre Quelle ist noch nicht da. [lock] */
 static int alias_on(struct vm *vm, uint32_t i)
 {
     unsigned fl;
     uint32_t phys = hal_as_get(&vm->as, vm->alias[i], &fl);
     if (phys == NOPAGE || !(fl & HP_W))
-        return 0;
+        return 1;
     return hal_as_map(&vm->as, VM_ALIAS_LO + (i << PAGE_SHIFT), phys,
                       HP_W | HP_SHARED) ? 0 : NK_E_NOMEM;
 }
@@ -231,14 +231,22 @@ int vm_alias(struct vm *vm, uint32_t at, uint32_t from, uint32_t n)
         a = reg(p)->hi;
     }
     for (; n && !rc; n--, i++) {
-        alias_off(vm, i);
-        if (from == 2)
-            vm->alias[i] = 2;
-        else if (from != 1) {
+        if (from > 2 && vm->alias[i] > 2) {     /* nur umschalten: ein Eintrag je Seite */
             vm->alias[i] = from;
             rc = alias_on(vm, i);
-            from += PAGE_SIZE;
+            if (rc > 0) {
+                alias_off(vm, i);
+                vm->alias[i] = from;
+            }
+        } else {
+            alias_off(vm, i);
+            vm->alias[i] = from;
+            rc = from > 2 ? alias_on(vm, i) : 0;
         }
+        if (from > 2)
+            from += PAGE_SIZE;
+        if (rc > 0)
+            rc = 0;
     }
     mutex_unlock(&vm->lock);
     return rc;
@@ -445,7 +453,7 @@ int vm_fault(struct vm *vm, uint32_t addr, int write)
     if (vm->alias[i] != 1)
         rc = alias_on(vm, i);
     mutex_unlock(&vm->lock);
-    return rc;
+    return rc > 0 ? 0 : rc;
 }
 
 void vm_destroy(struct vm *vm)          /* nur noch vm_count kann kommen */

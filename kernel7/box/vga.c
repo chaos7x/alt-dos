@@ -60,11 +60,43 @@ static void window(u8 to)
     nk4(NK_VCPU, NKVC_MAP, WIN, to == 6 ? 1 : to ? (u32)vram + (to - 1U) * PL : 2, 16);
 }
 
+static u8 turn;
+
+/* Geht das Umschalten der Ebene ohne die Box? Spiele wie DOOM tun es fuer jede
+ * Spalte des Bildes; der Kernel schaltet dann selbst um, vga_sync holt es nach */
+static void banks(void)
+{
+    unsigned i, n = 0;
+    if (trust >= 16 && vram && shows && vga_gfx() && !cga() && !chain4() && vr.seq[4] & 4 &&
+        !(vr.gc[5] & 0x1B) && !(vr.gc[3] & 0x1F) && vr.gc[8] == 0xFF && !(vr.gc[1] & 15))
+        for (i = 0; i < (rx[0] == 2 ? 8 : 4); i++, n++) {
+            struct nk_bank *b = &cpu->bank[i];
+            b->port = i < 4 ? 0x3C4 : 0x3C5;
+            b->size = i < 4 ? 2 : 1;
+            b->val = i < 4 ? 0x100UL << i | 2 : 1UL << (i - 4);
+            b->from = (u32)vram + (i & 3) * PL;
+        }
+    cpu->bank_at = WIN;
+    cpu->bank_pages = 16;
+    cpu->bank_left = 64;
+    cpu->bank_n = n;
+}
+void vga_sync(void)
+{
+    unsigned i = cpu->bank_hit - 1;
+    cpu->bank_hit = 0;
+    if (i < 4)
+        rx[0] = 2;
+    vr.seq[2] = (u8)(1 << (i & 3));
+    shows = (u8)((i & 3) + 1);
+    if (!cpu->bank_left)
+        turn = 63;                      /* remap prueft wieder einmal */
+}
+
 /* Nach jeder Aenderung an Sequenzer und Grafikregistern */
 static void remap(void)
 {
     static const u8 one[16] = { 0, 1, 2, 0, 3, 0, 0, 0, 4 };
-    static u8 turn;
     u8 p = one[vr.seq[2] & 15];
     if (!vram || cga() || !vga_gfx())
         window(6);
@@ -79,6 +111,7 @@ static void remap(void)
         window(p);
     else
         window(0);
+    banks();
 }
 
 /* Der Zugriff, der anhielt, ist nachgebildet */
@@ -95,6 +128,7 @@ void vga_seen(int wrote)
         if (trust < 16)
             trust++;
         window(p);
+        banks();
     }
 }
 
@@ -282,7 +316,12 @@ void vga_w(unsigned p, u8 v)
             vr.attr[aidx] = v;
         break;
     case 0x3C2: vr.misc = v; break;
-    case 0x3C4: rx[0] = v; break;
+    case 0x3C4:
+        b = rx[0];
+        rx[0] = v;
+        if (trust >= 16 && (b == 2) != (v == 2))
+            banks();
+        break;
     case 0x3C5:
         if ((rx[0] & 7) > 4)
             break;

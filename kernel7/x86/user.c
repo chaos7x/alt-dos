@@ -19,6 +19,8 @@ uint32_t hal_as_pages(void) { return as_pages; }
 int hal_as_init(struct hal_as *as)
 {
     uint32_t f, *d;
+    as->ldt = 0;
+    as->ldt_n = 0;
     as->dir = page_alloc();
     if (as->dir == NOPAGE)
         return 0;
@@ -49,11 +51,33 @@ void hal_as_load(struct hal_as *as)     /* Interrupts aus */
     }
 }
 
+/* Eigene Selektoren hat kaum ein Prozess; wer keine hat, zahlt den Vergleich */
+static const struct hal_as *ldt_as;
+void ldt_use(const struct hal_as *as)
+{
+    if (!as->ldt)
+        as = 0;
+    if (as != ldt_as) {
+        ldt_as = as;
+        if (as)
+            gdt_ldt(as);
+        __asm__ volatile("lldt %w0" : : "r"(as ? SEL_LDT : 0));
+    }
+}
+
 void hal_as_free(struct hal_as *as)     /* Programmseiten sind schon weg */
 {
     uint32_t *d = P2V(as->dir), i, n = 1, f = hal_irq_save();
     if (loaded == as)
         hal_as_load(0);
+    if (as->ldt) {
+        uint64_t *t = as->ldt;
+        as->ldt = 0;
+        if (ldt_as == as)
+            ldt_use(as);
+        for (i = 0; i < as->ldt_n; i += PAGE_SIZE / 8)
+            page_free(V2P(t + i));
+    }
     list_del(&as->node);
     hal_irq_restore(f);
     if (as == ports_as)
@@ -158,7 +182,8 @@ void hal_user_switch(struct hal_as *as, void *stack, void *fpu, int v86)
 {
     uint8_t ts = !fpu || fpu != fpu_owner;
     hal_as_load(as);
-    tss_user((char *)stack + HAL_KSTACK - (v86 ? 0 : V86_EXTRA), as);
+    tss_user((char *)stack + HAL_KSTACK - (v86 == 1 ? 0 : V86_EXTRA), as);
+    ldt_use(as);
     if (ts != ts_set) {
         ts_set = ts;
         if (ts)

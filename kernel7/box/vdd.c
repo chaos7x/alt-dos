@@ -28,12 +28,13 @@ void vdd_tick(void)
             ((fn_t)mod[i].tick_off)(&c);
 }
 
-static void event(unsigned ev)
+void vdd_event(unsigned ev, unsigned val)
 {
     struct vdd_call c;
     unsigned i;
     memset(&c, 0, sizeof c);
     c.fn = (u16)ev;
+    c.val = (u16)val;
     for (i = 0; i < nmod; i++)
         if (mod[i].ev_off)
             ((fn_t)mod[i].ev_off)(&c);
@@ -181,6 +182,11 @@ void vdd_cb(void)
         cb_ask = 0;
         return;
     }
+    if (cpu->pm) {
+        u16 r[6] = { c.ax, c.bx, c.cx, c.dx, c.si, c.di };
+        cb_on = (u8)dpmi_cb((u32)cb_seg << 16 | cb_off, r, cb_ps2);
+        return;
+    }
     cb_on = 1;
     push(cpu->eflags); push(cpu->cs); push(cpu->eip);
     push(AX); push(BX); push(CX); push(DX); push(SI); push(DI); push(BP);
@@ -194,6 +200,8 @@ void vdd_cb(void)
     cpu->cs = cb_seg;
     cpu->eip = cb_off;
 }
+
+void vdd_cb_done(void) { cb_on = 0; }
 
 void vdd_cb_ret(void)
 {
@@ -333,7 +341,8 @@ void vdd_prog(void)
         M32(0, 0xCC) = VBIOS << 16 | 0x33 * 4;
     cb_seg = cb_off = 0;
     cb_on = cb_ps2 = 0;
-    event(VDD_EV_PROG);
+    dpmi_prog();
+    vdd_event(VDD_EV_PROG, 0);
 }
 
 void vems_init(void);
@@ -347,5 +356,5 @@ void vdd_init(void)
     vcom_init();
     vsb_init();
     ports();
-    event(VDD_EV_CREATE);
+    vdd_event(VDD_EV_CREATE, 0);
 }
