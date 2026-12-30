@@ -99,3 +99,12 @@ msgstr "Key missing."
 
 msgid "Die Datei existiert. Ueberschreiben"
 msgstr "The file exists. Overwrite"
+
+msgid "Lese- oder Schreibfehler auf dem Datenträger."
+msgstr "Read or write error on the drive."
+
+msgid "/d: keine gültige Zahl für diesen Typ."
+msgstr "/d: not a valid number for this type."
+
+msgid "/d: Hexbytes erwartet (zwei Ziffern je Byte)."
+msgstr "/d: hex bytes expected (2 digits per byte)."

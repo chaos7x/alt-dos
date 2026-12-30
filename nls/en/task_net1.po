@@ -255,3 +255,6 @@ msgstr "The request is processed at a domain controller of domain "
 
 msgid " bearbeitet.\r\n\r\n"
 msgstr " .\r\n\r\n"
+
+msgid "(Liste gekürzt)\r\n"
+msgstr "(list cut)\r\n"

@@ -675,6 +675,8 @@ static void sk_free(int i)
     wake(i);                   /* Wartende wecken                 */
 }
 
+static int sk_slot(void);
+
 /* warten, bis cond() oder Frist (ms, 0 = ewig) */
 static unsigned sk_wait(int i, unsigned ms, unsigned t0)
 {
@@ -777,8 +779,7 @@ static unsigned sk_call(struct net_call __far *c)
         }
         if (q->type != SOCK_DGRAM)
             return FAPI_ERROR;
-        for (i = 0; i < NSOCK && sk[i].used; i++)
-            ;
+        i = sk_slot();
         if (i == NSOCK || (b = blk_get()) < 0)
             return FAPI_ERR_FULL;
         s = &sk[i];

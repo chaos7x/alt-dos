@@ -484,3 +484,9 @@ msgstr "This command is about server services - AT-DOS has none."
 
 msgid "AT-DOS hat keine lokalen Gruppen (NET GROUP /DOMAIN zeigt die der Domäne)."
 msgstr "AT-DOS has no local groups (NET GROUP /DOMAIN shows domain groups)."
+
+msgid "NETUSE.LST läßt sich nicht schreiben.\r\n"
+msgstr "NETUSE.LST cannot be written.\r\n"
+
+msgid "Name der Freigabe und Benutzer sind zusammen zu lang."
+msgstr "Share name and user are too long together."

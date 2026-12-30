@@ -433,3 +433,15 @@ msgstr "Group policies applied, not all drives/printers connected.\r\n"
 
 msgid "Gruppenrichtlinien angewendet.\r\n"
 msgstr "Group policies applied.\r\n"
+
+msgid ": zu groß, übersprungen\r\n"
+msgstr ": too big, skipped\r\n"
+
+msgid ": SYSVOL nicht lesbar, Registrierungsrichtlinien bleiben.\r\n"
+msgstr ": SYSVOL not readable, registry policies kept.\r\n"
+
+msgid "Zu viele Gruppen oder Richtlinien, der Rest gilt nicht.\r\n"
+msgstr "Too many groups or policies, the rest is ignored.\r\n"
+
+msgid "Gruppenrichtlinien nicht vollständig angewendet.\r\n"
+msgstr "Group policy not completely applied.\r\n"
