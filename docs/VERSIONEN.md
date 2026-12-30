@@ -361,6 +361,7 @@ Teil 21 (30.12.2026), Zeichenschicht (GDI) gegen ein echtes Windows 3.11:
 - Zeichnen mit gespiegelter oder vergrößerter Abbildung: Rechtecke, Blöcke und Linien lagen bei
   y nach oben einen Punkt daneben, `FloodFill` füllte zu wenig oder zu viel. Große
   gerasterte Flächen behielten beim Füllen Löcher, `FloodFill` fehlte in Metadateien.
+  Große Flächen füllen sich auf dem 386 in Sekunden statt Minuten.
 - Stifte über 255 Punkte Breite wurden dünn, Vielecke über 256 Punkte und solche mit vielen
   Teilen blieben unvollständig. Vieleckregionen sind Vielecke, vorher nur ihr Rechteck.
 - `SaveDC` sichert bis 128 Stufen (vorher 16 für alle Programme zusammen) und stellt auch

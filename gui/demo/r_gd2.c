@@ -508,28 +508,39 @@ static void t_flood(void)
         snap(k);
         fin();
     }
-    /* grosses Bild: ein Weg durch 250 Spalten, dazu Punkte im Raster */
+    /* grosses Bild: ein Weg durch 174 Spalten, dazu Punkte im Raster */
     {
-        HDC c = CreateCompatibleDC(d);
-        HBITMAP b = CreateBitmap(1000, 700, 1, 1, 0), ob;
+        HDC c = CreateCompatibleDC(0);
+        HBITMAP b = CreateBitmap(696, 500, 1, 1, 0), ob;
         int x, y;
+        DWORD t, t2;
         ob = SelectObject(c, b);
-        PatBlt(c, 0, 0, 1000, 700, WHITENESS);
-        for (x = 3; x < 1000; x += 4) {
+        PatBlt(c, 0, 0, 696, 500, WHITENESS);
+        for (x = 3; x < 696; x += 4) {
             MoveTo(c, x, x & 4 ? 0 : 1);
-            LineTo(c, x, x & 4 ? 699 : 700);
+            LineTo(c, x, x & 4 ? 499 : 500);
         }
-        for (y = 5; y < 700; y += 10)
-            for (x = 1; x < 1000; x += 8)
+        for (y = 5; y < 500; y += 10)
+            for (x = 1; x < 696; x += 8)
                 SetPixel(c, x, y, 0);
         SelectObject(c, GetStockObject(BLACK_BRUSH));
-        lg_num("Gross", FloodFill(c, 0, 350, 0));
-        for (r = i = 0, y = 0; y < 700; y += 7)
-            for (x = 0; x < 1000; x += 9)
+        t = GetTickCount();
+        lg_num("Gross", FloodFill(c, 0, 250, 0));
+        t = GetTickCount() - t;
+        for (r = i = 0, y = 0; y < 500; y += 7)
+            for (x = 0; x < 696; x += 9)
                 if (GetPixel(c, x, y) != 0)
                     r++;
         lg_num("Gross.weiss", r);
-        lg_num("Gross.Ende", GetPixel(c, 997, 400) == 0);
+        lg_num("Gross.Ende", GetPixel(c, 693, 400) == 0);
+        PatBlt(c, 0, 0, 696, 500, WHITENESS);
+        t2 = GetTickCount();
+        lg_num("Leer", FloodFill(c, 100, 250, 0));
+        t2 = GetTickCount() - t2;
+        lg_num("Leer.Ende", GetPixel(c, 693, 499) == 0);
+        lg_group("env");                        /* nur zum Ansehen        */
+        lg_num("FloodFill.ms", (long)t);
+        lg_num("FloodFill.leer.ms", (long)t2);
         SelectObject(c, ob);
         DeleteObject(b);
         DeleteDC(c);

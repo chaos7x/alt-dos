@@ -7174,6 +7174,42 @@ DWORD API GetPixel(HDC h, short x, short y)
     }
     return px_rgb(getpx(X, Y));
 }
+#pragma code_seg("acq_TEXT")
+/* FloodFill (g16x.c): n Punkte ab x, y am Stueck lesen; Bit gesetzt = dort
+   nicht fuellen (type 0: Randfarbe c, 1: andere Farbe als c). Je Punkt ein
+   GetPixel kostete auf dem 386 Minuten */
+void gdi_ffrow(HDC h, short x, short y, short n, DWORD c, WORD type, BYTE FAR *bits)
+{
+    struct dcs FAR *d = dptr(h);
+    short X, Y, i;
+    PIX lp = 0;
+    BYTE wand = 1, erst = 1;
+    if (!d) return;
+    X = LX(d, x); Y = LY(d, y);
+    tgt(d);
+    if (ACQ && Y >= 0 && Y < th) {
+        cpu_on(X, Y, X + n, Y + 1, 1);
+        cpu_off();
+    }
+    for (i = 0; i < n; i++, X++) {
+        PIX v;
+        if (!(i & 7))
+            bits[i >> 3] = 0;
+        if (X < 0 || Y < 0 || X >= tw || Y >= th) {
+            bits[i >> 3] |= (BYTE)(1 << (i & 7));
+            continue;
+        }
+        v = getpx(X, Y);
+        if (erst || v != lp) {          /* Farbe nur bei Wechsel rechnen */
+            DWORD k = px_rgb(v);
+            erst = 0; lp = v;
+            wand = type ? k != c : k == c;
+        }
+        if (wand)
+            bits[i >> 3] |= (BYTE)(1 << (i & 7));
+    }
+}
+#pragma code_seg("gdi_TEXT")
 /* SaveDC/RestoreDC: Zustand des DC (Ursprung, Abbildung, Clipping,
    Objekte, Farben) in einem fernen Stapel, Stufen je DC ab 1 */
 #define NSAVE 128                       /* zusammen fuer alle DCs        */

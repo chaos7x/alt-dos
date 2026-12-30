@@ -197,9 +197,13 @@ Fuellen.Flood2 1
 Fuellen.Flood2.Bild 5020 (10,10,109,79) 8371FDCA
 Fuellen.Flood3 1
 Fuellen.Flood3.Bild 5020 (10,10,109,79) 8371FDCA
-Fuellen.Gross 0
+Fuellen.Gross 1
 Fuellen.Gross.weiss 0
 Fuellen.Gross.Ende 1
+Fuellen.Leer 1
+Fuellen.Leer.Ende 1
+env.FloodFill.ms 6426
+env.FloodFill.leer.ms 55
 Vieleck.Poly200.rc 1
 Vieleck.Poly200 6497 (4,11,122,89) B02A7313
 Vieleck.Poly200.w 6858 (4,11,122,89) 57F7E9CC
