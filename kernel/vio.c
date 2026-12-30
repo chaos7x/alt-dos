@@ -277,7 +277,7 @@ static char *up_str(char *p, const char *s)
 
 void __far vio_status(void)
 {
-    char b[40], *p = b;
+    char b[48], *p = b;
     unsigned m = uptime_m, d = m / 1440, h = (m / 60) % 24, mi = m % 60;
     int sr = hw_lines - 1;                  /* Statuszeile: unterste    */
 
@@ -440,7 +440,7 @@ void __far vio_title(int s, const char *title)
     for (i = 0; i < 12 && title[i]; i++)
         ses[s].title[i] = title[i];
     ses[s].title[i] = 0;
-    if (s == fg)
+    if (s == fg && ses[s].top && !ses[s].gfx)   /* Vollbild: keine Leiste */
         title_bar();
 }
 
@@ -1199,6 +1199,8 @@ static void sel_finish(void)
         if (r != hi / SCOLS)            /* Leerzeichen am Ende weg       */
             while (e > i && (unsigned char)bp[e] == ' ')
                 e--;
+        if (r != hi / SCOLS && (unsigned char)bp[e] == ' ')
+            i = e + 1;                  /* leere Zeile                   */
         for (; i <= e && n < CLIP_MAX - 2; i++)
             d[n++] = (char)bp[i];
         if (r != hi / SCOLS && n < CLIP_MAX - 2) {

@@ -1729,6 +1729,29 @@ unsigned code_np(unsigned err, unsigned cs)
     return r;
 }
 
+/* Datei ganz in einen Zwischenpuffer (*bu, *bn) lesen -> 0, EXEC_ERR_* */
+static int img_read(struct ifs_file *f, unsigned *bu, unsigned *bn)
+{
+    unsigned tu;
+    unsigned tn;
+
+    if (f->size < 64 || f->size > 0xFF00UL)
+        return EXEC_ERR_FORMAT;
+
+    tn = UNITS(f->size);                         /* Zwischenpuffer       */
+    tu = mem_get(tn);
+    if (tu == 0)
+        return EXEC_ERR_NOMEM;
+    scratch_map((unsigned long)tu << 8, tn * MEM_UNIT - 1);
+    if (ifs_read(f, 0, SCRATCH, 0, (unsigned)f->size) != (int)f->size) {
+        mem_free(tu, tn);
+        return EXEC_ERR_NOTFOUND;
+    }
+    *bu = tu;
+    *bn = tn;
+    return 0;
+}
+
 static int load_image(int drive, const char *path, struct fx_header *h,
                       unsigned *unit, unsigned *cnt, unsigned long *segsize)
 {
@@ -1739,18 +1762,11 @@ static int load_image(int drive, const char *path, struct fx_header *h,
 
     if (ifs_open(drive, path, &f))
         return EXEC_ERR_NOTFOUND;
-    if (f.size < 64 || f.size > 0xFF00UL)
-        return EXEC_ERR_FORMAT;
-
-    tn = UNITS(f.size);                         /* Zwischenpuffer       */
-    tu = mem_get(tn);
-    if (tu == 0)
-        return EXEC_ERR_NOMEM;
+    err = img_read(&f, &tu, &tn);
+    ifs_close(&f);                      /* Netzlaufwerk: Handle am Server; */
+    if (err)                            /* nicht spaeter (kann schlafen)  */
+        return err;
     scratch_map((unsigned long)tu << 8, tn * MEM_UNIT - 1);
-    if (ifs_read(&f, 0, SCRATCH, 0, (unsigned)f.size) != (int)f.size) {
-        mem_free(tu, tn);
-        return EXEC_ERR_NOTFOUND;
-    }
     fx = rd16(SCRATCH, 0x3C);
     if (rd16(SCRATCH, 0) != 0x5A4D || fx > (unsigned)f.size - sizeof(*h)) {
         mem_free(tu, tn);
@@ -5387,10 +5403,18 @@ static void bc_flush(void)
     bc_ndirty = 0;
 }
 
+/* Mehr als die Haelfte der Bloecke wartet auf das Schreiben: nicht erst die
+   Frist abwarten, sonst fuellt beim Kopieren Ungeschriebenes einen kleinen
+   Cache, FAT und Verzeichnisse fliegen hinaus (wie 6.x, 30.12.2026) */
+static int bc_full(void)
+{
+    return bc_ndirty > bc_present * (BC_CHB / 2);
+}
+
 /* Frist abgelaufen? Dann schreiben (mit Kernelsperre gerufen) */
 static int bc_due(void)
 {
-    return bc_ndirty && get_ticks() - bc_since >= bc_delay;
+    return bc_ndirty && (bc_full() || get_ticks() - bc_since >= bc_delay);
 }
 
 /* Am Ende eines FAPI-Aufrufs erst nach der doppelten Frist: im Leerlauf
@@ -5399,7 +5423,7 @@ static int bc_due(void)
    (NOTEPAD auf dem P3B-F 40 statt 31 ms). */
 static int bc_late(void)
 {
-    return bc_ndirty && get_ticks() - bc_since >= 2UL * bc_delay;
+    return bc_ndirty && (bc_full() || get_ticks() - bc_since >= 2UL * bc_delay);
 }
 
 static int bc_writeback(int dev)
@@ -6307,7 +6331,7 @@ static int next_line(unsigned *p, unsigned len, char *out)
             (*p)++;
         while (*p < len && startup[*p] != '\r' && startup[*p] != '\n') {
             if (k < FAPI_ARGLEN - 1)
-                out[k++] = startup[*p];
+                out[k++] = startup[*p] == '\t' ? ' ' : startup[*p];
             (*p)++;
         }
         while (*p < len && (startup[*p] == '\r' || startup[*p] == '\n'))

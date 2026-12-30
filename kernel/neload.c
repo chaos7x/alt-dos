@@ -81,7 +81,7 @@ extern int sys_drive;
                                            DLLs der OS/2-Schicht, 5.7)    */
 #define NEMSZ   4096U                   /* Platz je DLL im Kernelsegment  */
 #define NESEG   32                      /* Segmente je DLL                */
-#define NEDEP   8                       /* importierte Module je DLL      */
+#define NEDEP   16                      /* importierte Module je DLL      */
 #define NEDEPTH 3                       /* DLL laedt DLL laedt DLL        */
 #define NEMODS  16                      /* Modulverweise je Modul         */
 #define NE_EXE  0x8000u                 /* task.nemods: NE-Programm       */
@@ -769,7 +769,7 @@ static int reloc(struct nectx *c, int m, unsigned k, unsigned long rpos)
                 if ((unsigned long)off + (src == 3 ? 4 : src == 0 ? 1 : 2) >
                     (unsigned long)pages * MEM_PAGE)
                     return -1;
-                nxt = s[off] | (s[off + 1] << 8);
+                nxt = src ? s[off] | (s[off + 1] << 8) : 0;
                 switch (src) {
                 case 0:                         /* LOBYTE                */
                     s[off] = (unsigned char)(fl & 4 ? s[off] + val : val);
@@ -827,8 +827,10 @@ static int ne_do(int t, int drive, const char *path, int m, struct ne_start *st)
         M(m)->refs = 0;
     }
     if (ifs_open(drive, path, &c->f)) {
-        err = EXEC_ERR_NOTFOUND;
-        goto out;
+        nd--;
+        if (m >= 0)
+            mod_free(m);
+        return EXEC_ERR_NOTFOUND;
     }
     if (nread(&c->f, 0, KDATA, (unsigned)c->h, 64) || c->h[0] != 'M' || c->h[1] != 'Z')
         goto out;
@@ -1047,6 +1049,7 @@ static int ne_do(int t, int drive, const char *path, int m, struct ne_start *st)
     }
     err = 0;
 out:
+    ifs_close(&c->f);                   /* Netzlaufwerk: Handle am Server */
     if (c->tu)
         mem_free(c->tu, c->tn);
     if (err) {
@@ -1447,7 +1450,9 @@ unsigned __far ne_procaddr(int t, struct fapi_procaddr *q)
         if (!i)
             return FAPI_ERROR;
         pn[0] = (unsigned char)i;
+        ne_lk();                                /* np teilt der Lader     */
         ord = ord_byname(m, (unsigned char __far *)pn);
+        ne_ulk();
         if (!ord || ord == 0xFFFF)
             return FAPI_ERROR;
     }
@@ -1509,7 +1514,11 @@ unsigned __far ne_getres(int t, unsigned h, unsigned type, unsigned id)
     for (i = 0; path[i] && i < IFS_PATHLEN - 1; i++)
         np[i] = path[i];
     np[i] = 0;
-    if (ifs_open(drive, np, &rs_f) || nread(&rs_f, p, KDATA, (unsigned)rs_b, 2))
+    if (ifs_open(drive, np, &rs_f)) {
+        ne_ulk();
+        return FAPI_ERROR;
+    }
+    if (nread(&rs_f, p, KDATA, (unsigned)rs_b, 2))
         goto out;
     sh = rs_b[0] | (rs_b[1] << 8);
     if (sh > 15)
@@ -1557,6 +1566,7 @@ bad:
     kf_seg_free(t, sel);
     sel = FAPI_ERROR;
 out:
+    ifs_close(&rs_f);
     ne_ulk();
     return sel;
 }
