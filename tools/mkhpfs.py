@@ -349,16 +349,22 @@ class HPFS:
         self.put(self.hotfix, h)
         self.put(self.badlist, bytes(2048))
         self.put(self.uidtab, bytes(4096))
-        # Codepage 437
+        # Codepage 437; Pruefsumme ueber den Eintrag (136 Byte), sonst
+        # verwirft CHKDSK von NT 3.51 jede Datei
+        e = struct.pack('<HHH', 0, 437, 0) + bytes(UP437) + b'\0\0'
+        ps = 0
+        for x in e:
+            ps = (ps + x) & 0xFFFFFFFF
+            ps = (ps << 7 | ps >> 25) & 0xFFFFFFFF
         c = bytearray(512)
         struct.pack_into('<IIII', c, 0, CP_DIR_MAGIC, 1, 0, 0)
-        struct.pack_into('<HHIIHH', c, 16, 0, 437, 0, self.cpdata, 0, 0)
+        struct.pack_into('<HHIIHH', c, 16, 0, 437, ps, self.cpdata, 0, 0)
         self.put(self.cpdir, c)
         c = bytearray(512)
         struct.pack_into('<II', c, 0, CP_DATA_MAGIC, 1)
+        struct.pack_into('<I', c, 8, ps)
         struct.pack_into('<HHH', c, 20, 26, 0, 0)
-        struct.pack_into('<HHH', c, 26, 0, 437, 0)
-        c[32:160] = bytes(UP437)
+        c[26:162] = e
         self.put(self.cpdata, c)
         # Verzeichnisband-Bitmap (1 = frei)
         db = bytearray(2048)

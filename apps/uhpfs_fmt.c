@@ -403,13 +403,6 @@ static int do_format(int quick)
 
     /* Codepage 437 */
     zero(b, 512);
-    wr32(b, 0x494521F7UL);
-    wr32(b + 4, 1);
-    wr16(b + 18, 437);
-    wr32(b + 24, cpdata);
-    if (wr_secs(cpdir, b, 1))
-        goto werr;
-    zero(b, 512);
     wr32(b, 0x894521F7UL);
     wr32(b + 4, 1);
     wr16(b + 20, 26);
@@ -418,7 +411,17 @@ static int do_format(int quick)
         b[32 + i] = (unsigned char)(0x80 + i);
     for (i = 0; i < sizeof(up437_pairs); i += 2)
         b[32 + up437_pairs[i] - 0x80] = up437_pairs[i + 1];
+    l = cp_sum(b + 26);
+    wr32(b + 8, l);
     if (wr_secs(cpdata, b, 1))
+        goto werr;
+    zero(b, 512);
+    wr32(b, 0x494521F7UL);
+    wr32(b + 4, 1);
+    wr16(b + 18, 437);
+    wr32(b + 20, l);
+    wr32(b + 24, cpdata);
+    if (wr_secs(cpdir, b, 1))
         goto werr;
 
     /* Verzeichnisband: Bitmap (1 = frei), Stamm-Dnode = erster im Band */
