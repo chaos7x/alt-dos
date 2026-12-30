@@ -95,6 +95,12 @@ unlesbaren oder sehr tiefen Ordnern, Ordnerketten im Kreis, Schadliste und
 mit Attributen an Ordnern, Schreibfehler bei FORMAT und CONVERT (Einzelheiten auf
 `main`, „Teil 8“). Geprüft in QEMU, danach `fsck.fat`, `hpfsck.py`, `e2fsck`.
 
+Dazu 624039c8 (30.12.2026), die Durchsicht des Kernels (Tasks, Handles, Signale):
+Strg+C neben losgelösten Programmen, Eingabe in zwei Sitzungen, ersetzte Datei
+eines laufenden Programms, `SUBST` und gemerkte Verzeichnisse, dazu Sperren bei
+`SET`, Programmstart, DOS-Box und ganzen Platten (Einzelheiten auf `main`, „Teil 9“).
+Geprüft in QEMU alt gegen neu.
+
 AT-DOS 6.8.1 ist fertig (Auftrag des Nutzers, 28.12.2026: „mach auch eine
 6.8.1 daraus“, Freigabe am selben Tag per Karte: „Beide freigeben“, zusammen
 mit der 5.8): Zweig `6.8` = 6.8 plus Fehlerbehebungen von `main`, keine
