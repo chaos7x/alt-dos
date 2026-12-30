@@ -230,13 +230,25 @@ static int page_out(int t, unsigned long lp, unsigned long pt, unsigned long e)
     return 1;
 }
 
+/* naechster Eintrag hinter k, der im RAM steht (1024 = keiner), in der
+   Tabelle, die pte_at gerade eingeblendet hat. Eintrag fuer Eintrag ueber
+   pte_at dauerte es mit vier Boxen und 2 MB so lange, dass fast nur noch
+   gesucht wurde. (Als Schleife mit eigenem Fernzeiger in swap_outr laesst
+   Watcom das Laden des Segments weg.) */
+static unsigned next_p(unsigned k)
+{
+    while (++k < 1024 && !(*(unsigned __far *)MK_FP(SCRATCH2, k << 2) & (unsigned)PTE_P))
+        ;
+    return k;
+}
+
 /* n Seiten der Boxen auslagern (Uhr-Verfahren ueber das Zugriffsbit);
    -> ausgelagerte Seiten. Nur aus Zusammenhaengen, die schlafen duerfen.
    rounds = 1: nur Seiten, die seit der letzten Runde niemand anfasste    */
 unsigned __far swap_outr(unsigned n, unsigned rounds)
 {
     struct swhdr __far *h;
-    unsigned done = 0, look = 0, i;
+    unsigned done = 0, look = 0, i, k;
     unsigned long pt, e, lp;
     unsigned short w[8];
     int t;
@@ -278,6 +290,11 @@ unsigned __far swap_outr(unsigned n, unsigned rounds)
         }
         h->cp = lp + 1;
         look++;
+        if (!(e & PTE_P)) {             /* nicht im RAM: in derselben    */
+            k = next_p((unsigned)lp & 0x3FF);   /* Tabelle gleich zur    */
+            h->cp = (lp & ~0x3FFUL) + k;        /* naechsten (6.9)       */
+            continue;
+        }
         if (!victim(lp, e) || h->used >= h->slots)
             continue;
         if (e & PTE_A) {                /* zweite Chance                 */

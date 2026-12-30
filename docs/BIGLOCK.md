@@ -135,6 +135,14 @@ das E/A – beim Warten auf die Laufwerkssperre geht `klock` an andere, sie
 allein schützte `sw_buf` und die Einträge nicht (`docs/SPEICHER.md`,
 „Fehler unter Speichermangel“).
 
+Nachtrag 30.12.2026 (6.9 und 6.8.2): Mit vier Boxen und 2 MB stand das
+System etwa bei jedem dritten bis zweiten Start. War beim Anlegen des Tasks
+kein Platz für seinen Kontext (`dmab_new`, 4 Seiten am Stück), lief er ohne
+und gab `klock` beim Warten auf `swap_excl` nicht ab (`ctx_room`); der
+Inhaber des Riegels wartete seinerseits auf `klock`. Jetzt wird der Kontext
+vor dem Laden belegt, und mit Auslagerungsdatei startet ohne ihn nichts
+(„kein Speicher“). Prüfung: `HAELT=50 tests/durchsicht/box/voll.sh`.
+
 Nachgesehen, ob eine eigene Sperre für den Puffer `sw_buf` reicht. Sie
 reicht nicht – an `klock` hängt dort mehr:
 

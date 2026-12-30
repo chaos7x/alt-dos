@@ -1599,8 +1599,13 @@ static int box_reuse(const char *cmd, int s)
 unsigned env_sel;
 /* ENVP: kern.h; env_find, env_set: env.c (KTEXT4) */
 
-/* DMABUF + Kontext je Platz (Phase 6), auch fuer Threads */
-static void dmab_new(int t)
+/* DMABUF + Kontext je Platz (Phase 6), auch fuer Threads. -> 1: mit
+   Auslagerungsdatei, aber ohne Platz fuer den Kontext. So darf der Task
+   nicht laufen: ohne Kontext gibt er die Kernelsperre beim Warten auf den
+   Riegel der Auslagerung (swap_excl) nicht ab, dessen Inhaber wartet aber
+   auf sie - das System stand (vier Boxen mit 2 MB, 6.9) */
+extern unsigned sw_sel;
+static int dmab_new(int t)
 {
     dmab_np[t] = ctx_pages();
     dmab_pg[t] = mem_get_low(dmab_np[t]);
@@ -1610,7 +1615,12 @@ static void dmab_new(int t)
         set_desc(CTXWIN_IDX, PG_LIN(dmab_pg[t]) + DMABUF_SIZE + 1024, 15, ACC_KDATA);
         zero_seg(CTXWIN, 8);
         ((int __far *)MK_FP(CTXWIN, 0))[0] = -1;
+        return 0;
     }
+    if (!sw_sel)
+        return 0;
+    dmab_free(t);
+    return 1;
 }
 
 /* neuen Task anlegen und laden. Laufwerk und Verzeichnis erbt er von
@@ -1740,7 +1750,10 @@ again:
             goto fail;
     }
     task[t].v86 = 0;
-    err = prog_art[n & PK_ART].load(t, d, canon);
+    err = dmab_new(t) ? EXEC_ERR_NOMEM :        /* vor dem Laden: danach  */
+          prog_art[n & PK_ART].load(t, d, canon);       /* fehlt der Platz */
+    if (err)
+        dmab_free(t);
     if (err == EXEC_ERR_DLL && (n & PK_BOUND)) {
         n = PK_DOS;                             /* gebunden, Import fehlt: */
         goto again;                             /* DOS-Teil in einer Box   */
@@ -1784,7 +1797,6 @@ fail:
     hnd_inherit(t, from >= 0 && task[from].session == session ? from : -1);
     if (task[t].nocon)
         nocon_std(t);
-    dmab_new(t);
     if (task[t].v86)                            /* Vollbild, B800 = Puffer;  */
         v86_start(t, task[t].nocon || (from >= 0 && task[from].bg && task[from].session == session) ? -1 : session);
     task[t].hold    = 0;
@@ -3360,7 +3372,10 @@ static unsigned thread_create(unsigned usel, unsigned off)
     TBORN(t) = get_ticks();
     if (kst_sel)                        /* PROCFS: STAT                  */
         KST->forks++;
-    dmab_new(t);
+    if (dmab_new(t)) {
+        task[t].hold = 0;
+        return FAPI_ERR_FULL;
+    }
     ts = TSS(t);
     tss_init(t, paging_cr3());
     ts->cs = cs;
