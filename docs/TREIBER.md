@@ -1234,6 +1234,11 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   1.0 ohne Legacy, -scsi, -serial/Gastagent, -rng und -balloon erledigt,
   siehe unten.
 
+- Fristüberschreitung bei VIOBLK und VIOSCSI (30.12.2026): der Auftrag gehört
+  danach noch dem Gerät. Der Treiber setzt es deshalb zurück und richtet die
+  Schlangen neu ein (`vio_restart`, `#define VIO_RESTART` vor `virtio.h`),
+  bevor er wiederholt; nie einfach weitermachen, sonst zählt die späte Antwort
+  für den nächsten Auftrag (`docs/VERSIONEN.md` „Teil 5“).
 - VIOSCSI.SYS (11.12.2026, virtio-scsi, Gerät 1AF4:1004; in Proxmox die
   Vorgabe für neue VMs): `drivers/vioscsi.c` nach der Spezifikation 1.0,
   Abschnitt 5.6, Legacy-Schnittstelle über `virtio.h`. Je Controller die

@@ -462,6 +462,8 @@ static void cd_audio(void)
             r->status = DRV_OK;
             return;
         }
+        cda_cdb(cdb, r);                /* derweil baute ein anderer Task
+                                           seinen Befehl in cdb[]         */
     }
 }
 

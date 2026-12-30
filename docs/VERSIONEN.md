@@ -71,6 +71,13 @@ Dazu 86f9b476 (30.12.2026), hier auch in `S3VIRGE.SYS` und `MACH64.SYS`:
 nach einer abgelehnten Auftragsliste wartet `DDI_SYNC` auf die Aufträge davor
 (im Alltag nicht zu sehen); in 86Box (P3B-F mit Millennium, Trio3D/2X und
 Rage Pro) geprüft.
+Dazu 20b4754e (30.12.2026): `VIOBLK.SYS`/`VIOSCSI.SYS` setzen das Gerät nach
+einer Fristüberschreitung zurück (sonst falsche Daten und zerstörte FAT, wenn
+der Wirt über 10 s stillsteht, Frist jetzt 30 s), CD-Befehle ändern im Kernel nicht mehr den
+Auftrag des nächsten Laufwerks, CD-Audio baut den Befehl vor dem zweiten
+Versuch neu (AIC7XXX, IDE, AHCI), `NCR5380.SYS` löst einen hängenden Bus,
+FDISK nennt NTFS, Reversi nimmt „Experte“ an. Ohne `AHA1740.SYS`: die Prüfung
+auf fehlende Daten hat 6.8 in keinem SCSI-Treiber.
 
 AT-DOS 6.8.1 ist fertig (Auftrag des Nutzers, 28.12.2026: „mach auch eine
 6.8.1 daraus“, Freigabe am selben Tag per Karte: „Beide freigeben“, zusammen

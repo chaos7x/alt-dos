@@ -26,6 +26,7 @@
 #include "drvlib.h"
 #include "drvinfo.h"
 #include "cdaudio.h"
+#define VIO_RESTART
 #include "virtio.h"
 
 #define NCTL        DRV_MAXUNITS
@@ -65,6 +66,14 @@ static void v_irq(unsigned n)
     for (c = 0; c < nctl; c++)
         if (iq[c] == n && (vio_isr(io[c]) & 1))  /* Lesen quittiert */
             proc_run(EV(c));
+}
+
+/* Geraet einstellen und freigeben (Start, nach vio_restart) */
+static void conf(unsigned c)
+{
+    vio_w32(io[c], C_SENSE, SENSESZ);
+    vio_w32(io[c], C_CDB, CDBSZ);
+    vio_status(io[c], VS_ACK | VS_DRIVER | VS_DOK);
 }
 
 /* Auftrag an Controller c, Ziel t, LUN l mit cdb (len Byte): Daten an
@@ -111,8 +120,11 @@ static int run(unsigned c, unsigned t, unsigned l, unsigned cl,
             proc_block(EV(c), 2);       /* kehrt mit STI zurueck         */
         else
             sti();
-        if ((unsigned)(ticks() - t0) > to)
+        if ((unsigned)(ticks() - t0) > to) {
+            vio_restart(v, 0);
+            conf(c);
             return R_TIME;
+        }
     }
     vq_get(v, &dl);
     if (rs[11] != 0)                    /* VIRTIO_SCSI_S_OK              */
@@ -302,12 +314,10 @@ static void init(void)
             vio_status(io[c], VS_FAILED);
             continue;
         }
-        vio_w32(io[c], C_SENSE, ((unsigned long)(0) << 16) | (SENSESZ));
-        vio_w32(io[c], C_CDB, ((unsigned long)(0) << 16) | (CDBSZ));
         maxt = vio_c16(io[c], C_MAXT);
         maxl = vio_c32(io[c], C_MAXL);
         iq[c] = (unsigned)pci_rd(loc, 0x3C) & 0xFF;
-        vio_status(io[c], VS_ACK | VS_DRIVER | VS_DOK);
+        conf(c);
         p = scat(p, ", IRQ ");
         p = udec(p, iq[c]);
         scat(p, "\n");
@@ -389,7 +399,7 @@ static void xfer(int write)
         cdb[5] = (unsigned char)l;
         cdb[8] = (unsigned char)n;
         rc = run(cu[u], tg[u], ln[u], 10, buf,
-                 (unsigned long)n << (bsz[u] == 512 ? 9 : 11), write, 1000);
+                 (unsigned long)n << (bsz[u] == 512 ? 9 : 11), write, 3000);
         if (rc == R_OK) {
             r->status = DRV_OK;
             return;
@@ -479,6 +489,7 @@ static void cd_audio(void)
             r->status = DRV_OK;
             return;
         }
+        cda_cdb(cdb, r);                /* cdb[] kann ein anderer haben  */
     }
 }
 
