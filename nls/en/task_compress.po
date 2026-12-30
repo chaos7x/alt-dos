@@ -39,3 +39,9 @@ msgstr "No target: COMPRESS source target  or  COMPRESS /R source\r\n"
 
 msgid " Datei(en) gepackt\r\n"
 msgstr " file(s) packed\r\n"
+
+msgid "  Lesefehler\r\n"
+msgstr "  read error\r\n"
+
+msgid "Zu viele Dateien, den Rest noch einmal aufrufen\r\n"
+msgstr "Too many files, run again for the rest\r\n"

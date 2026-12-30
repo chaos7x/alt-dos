@@ -167,3 +167,6 @@ msgstr ""
 
 msgid "tar: nur eins von -z, -j und -J\r\n"
 msgstr "tar: only one of -z, -j, -J\r\n"
+
+msgid ": Lesefehler\r\n"
+msgstr ": read error\r\n"

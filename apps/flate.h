@@ -36,6 +36,7 @@ void     deflate_close(void);
 
 unsigned long crc32(unsigned long crc, const unsigned char *p, unsigned n);
 
+extern unsigned char fl_win[];          /* 32 KB, frei solange nichts entpackt wird */
 extern unsigned long fl_nin, fl_nout;  /* gelesene/geschriebene Bytes  */
 
 #endif

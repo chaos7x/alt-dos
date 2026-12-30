@@ -228,8 +228,10 @@ static void add_arg(const char *arg)
         } else if (collect(full, &e))
             return;
     }
-    if (!found)
+    if (!found) {
         say(PNAME ": ", arg, ": nicht gefunden\r\n");
+        errors++;
+    }
 }
 
 /* d: Pfad wie bei UNZIP, ohne '/' in der Angabe auch der Dateiname allein */
@@ -257,7 +259,9 @@ static int d_match(const char *n)
 /* ---- Zwischendatei ------------------------------------------------------- */
 static int wr_tmp(const unsigned char *p, unsigned n)
 {
-    if (twerr || DosWrite(htmp, p, n) != n) {
+    if (twerr)                          /* Ursache behalten              */
+        return 1;
+    if (DosWrite(htmp, p, n) != n) {
         twerr = 1;
         return 1;
     }
@@ -426,8 +430,8 @@ static unsigned lha_mkhdr(unsigned char *h, const char *name, unsigned meth,
     nl = slen(fn);
     h[2] = '-'; h[3] = 'l'; h[4] = 'h'; h[5] = (unsigned char)('0' + meth); h[6] = '-';
     p32(h + 11, us);
-    if (hlev == 1) {
-        n = 22;
+    if (hlev == 1 && nl < 200) {        /* die Laenge steht in einem Byte, */
+        n = 22;                         /* sonst Kopfstufe 2             */
         h[n - 1] = (unsigned char)nl;
         for (i = 0; i < nl; i++)
             h[n++] = (unsigned char)fn[i];
@@ -496,10 +500,17 @@ static unsigned lha_mkhdr(unsigned char *h, const char *name, unsigned meth,
 #endif
 
 /* ---- eine Datei packen ---------------------------------------------------- */
+static int rfail;                       /* Lesefehler in der Quelle      */
+static unsigned long got;               /* wirklich gelesene Bytes       */
 static unsigned rdi(unsigned char *b, unsigned n)
 {
     unsigned r = DosRead(hin, b, n);
-    return FAPI_FAILED(r) ? 0 : r;
+    if (FAPI_FAILED(r)) {
+        rfail = 1;
+        return 0;
+    }
+    got += r;
+    return r;
 }
 
 static int add_one(unsigned i)
@@ -511,6 +522,12 @@ static int add_one(unsigned i)
     nf_full(i, full);
     nf_name(i, aname);
     hin = DosOpen(full);
+#ifdef FMT_ZOO
+    if (!FAPI_FAILED(hin) && slen(aname) > 253) {
+        DosClose(hin);                  /* Laengenbytes im Kopf          */
+        hin = 0xFFFF;
+    }
+#endif
     if (FAPI_FAILED(hin)) {
         say(PNAME ": ", full, ": kann nicht gelesen werden\r\n");
         errors++;
@@ -530,6 +547,8 @@ static int add_one(unsigned i)
     hpos = tpos;
     wr_tmp(eh, hl);
     dpos = tpos;
+    rfail = 0;
+    got = 0;
     if (us == 0)
         meth = 0;
     if (meth) {
@@ -554,7 +573,7 @@ static int add_one(unsigned i)
 #else
         lze_end(0);
 #endif
-        if (tpos - dpos >= us) {        /* nicht kleiner: speichern      */
+        if (tpos - dpos >= got) {        /* nicht kleiner: speichern      */
             stored = 1;
             tseek(dpos);
             zpos = 0;
@@ -564,6 +583,7 @@ static int add_one(unsigned i)
     if (!meth || stored) {
         meth = 0;
         crc = 0;
+        got = 0;
         while ((n = rdi(db, sizeof(db))) != 0 && !twerr) {
 #ifdef FMT_ARJ
             crc = crc32a(crc, db, n);
@@ -575,8 +595,13 @@ static int add_one(unsigned i)
     }
     DosClose(hin);
     hin = 0xFFFF;
+    if (rfail) {                        /* der alte Eintrag ist hier schon  */
+        say(PNAME ": ", full, ": Lesefehler -- Archiv unver\x84ndert\r\n");
+        twerr = 2;                      /* weggelassen: alles verwerfen   */
+    }
     if (twerr)
         return 1;
+    us = got;
     cs = tpos - dpos;
 #ifdef FMT_ARJ
     hl = arj_mkhdr(eh, aname, 0, meth, cs, us, crc, nfl[i].date, nfl[i].time, nfl[i].attr);
@@ -624,6 +649,8 @@ static int zoo_copy(void)
 {
     unsigned long hp = tpos, dp = hp + e_zhl;
     unsigned i;
+    if (e_zhl > sizeof(eh))
+        return 1;
     for (i = 0; i < e_zhl; i++)
         eh[i] = hb[i];
     p32(eh + 6, dp + e_cs);
@@ -856,6 +883,17 @@ void main(void)
                     nfl[j].flag |= 1;   /* Archiv ist aktuell            */
                 if (!keep && cmd == 'F')
                     nfl[j].flag |= 4;   /* darf erneuert werden          */
+                if (!keep) {            /* nur ersetzen, was lesbar ist  */
+                    nf_full(j, full);
+                    k = DosOpen(full);
+                    if (FAPI_FAILED(k)) {
+                        say(PNAME ": ", full, ": kann nicht gelesen werden\r\n");
+                        errors++;
+                        nfl[j].flag |= 1;
+                        keep = 1;
+                    } else
+                        DosClose(k);
+                }
             }
 #ifdef FMT_ZOO
             if (keep && zoo_copy()) {
@@ -877,7 +915,7 @@ void main(void)
                 continue;
             if (cmd == 'F' && !(nfl[i].flag & 4))
                 continue;
-            if (add_one(i))
+            if (add_one(i) && !twerr)
                 twerr = 1;
         }
 #ifdef FMT_ARJ
@@ -892,8 +930,12 @@ void main(void)
     wr_tmp(eh, 1);
 #endif
     nsz = tpos;
-    DosNewSize(htmp, &nsz);
-    DosClose(htmp);
+    /* das alte Archiv bzw. die Quellen fallen gleich weg: erst sicher
+       auf den Datentraeger */
+    if (!twerr && (FAPI_FAILED(DosNewSize(htmp, &nsz)) || FAPI_FAILED(DosBufReset(htmp))))
+        twerr = 1;
+    if (FAPI_FAILED(DosClose(htmp)) && !twerr)
+        twerr = 1;
     if (old)
         DosClose(harc);
     if (twerr) {
