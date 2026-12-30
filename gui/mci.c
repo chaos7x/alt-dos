@@ -125,6 +125,7 @@
 #define MCI_FORMAT_SAMPLES      9
 
 #define NMCI    4
+#define MPATH   264                     /* Dateiname samt Verzeichnis    */
 #define T_WAVE  1
 #define T_SEQ   2
 #define T_CD    3
@@ -140,7 +141,7 @@ struct mdev {
     BYTE  rep;                          /* avivideo: play repeat          */
     DWORD to;                           /* Ende (intern)                 */
     char  alias[32];
-    char  elem[128];
+    char  elem[MPATH];
 };
 /* Audio-CD (eine zur Zeit, alle offenen cdaudio teilen sie) */
 struct cdst {
@@ -158,11 +159,11 @@ struct cdst {
 };
 struct mcist {
     struct mdev d[NMCI];
-    char  cmd[256];                     /* mciSendString: Arbeitskopie   */
-    char  tok[16][128];
+    char  cmd[512];                     /* mciSendString: Arbeitskopie   */
+    char  tok[16][MPATH];
     WORD  ntok;
     char  out[128];
-    char  tmp[160];
+    char  tmp[3 * MPATH + 8];            /* phrase() */
     DWORD parms[12];                    /* auch MCI_WAVE_SET_PARMS (44 Byte) */
     WORD  cdfmt;                        /* STATUS: Ausgabe als MSF (2), TMSF (10) */
     struct cdst cd;
@@ -1352,7 +1353,7 @@ static void split(void)
         if (*s == '"')
             q = *s++;
         while (*s && (q ? *s != q : (*s != ' ' && *s != '\t'))) {
-            if (n < 127)
+            if (n < MPATH - 1)
                 C->tok[C->ntok][n++] = *s;
             s++;
         }

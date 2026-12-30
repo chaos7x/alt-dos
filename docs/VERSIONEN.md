@@ -59,6 +59,12 @@ Dazu e76e33ce (30.12.2026, vom Nutzer gemeldet): Windows-Programme bekommen
 DOS 6.22 gemeldet statt 6.0 (`GetVersion`, INT 21h 30h/3306h), wie Programme in
 der DOS-Box. Geprüft in QEMU mit der Systeminfo aus Office.
 
+Dazu 1cd16307 (30.12.2026, vom Nutzer gemeldet): Dateien mit Pfaden über 127
+Zeichen öffnen sich aus dem Dateimanager; WinExec wechselt dazu in ihr
+Verzeichnis und übergibt nur den Namen. MCI, Schreibprogramm, Kalender,
+Terminal, Makro- und Klangrecorder halten Namen in voller Länge und nehmen
+Namen mit Leerzeichen aus der Befehlszeile an. Geprüft in QEMU.
+
 Teil 10 (30.12.2026), Kernel: Start, CONFIG.SYS, Treiberlader und Platten-Cache
 (`kernel.c`, zweite Hälfte). Funde:
 - `CACHE=kb,s`: Die Frist rechnete mit 18 Takten je Sekunde, der Kernel zählt aber

@@ -2229,6 +2229,9 @@ task_ftp.c, `hpool` in task_curl.c, `fbuf` in task_firewall.c.
 `wsave`, `lsend`, `lalias` in task_smbcli.c, `apps/utf.c` (neu), `cat_q` in task_net.c,
 regsrv/regcli, `sk_slot` in net/tcp.h. Nur hier: `kf_ufs_in`, `seg_srv` (kernel.c),
 `ufs_busy` (ufs.c), FAPI_CLOSE eines Sockets ohne Kernelsperre.
+(356) erledigt 30.12.2026 (auch 5.8.1) – Pfade über 127 Zeichen aus dem Dateimanager
+öffnen (main 1cd16307): `we_args` in gui/krnl.c, Dateinamen in voller Länge in MCI
+und Zubehör.
 
 **Fehlerbehebungen aus 6.8 sind bis (306) übernommen** (28.12.2026; bis
 (292) = main ed91b7df am 27.12.2026). Was darüber „offen“ heißt, sind neue Funktionen oder Tempo
