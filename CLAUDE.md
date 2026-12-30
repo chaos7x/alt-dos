@@ -2171,6 +2171,10 @@ Leerzeichen in `CACHE=1024, 5`. SWAPPINESS und `cfg_env` gibt es hier nicht.
 (main „Teil 11“): halb angelegte SWAPPER.DAT wieder weg, Größe in SWAPPATH=,
 `SEG_REALLOC` verkleinert an Ort und Stelle. Paging und VEMS.SYS gibt es hier nicht.
 
+(342) erledigt 30.12.2026 (auch 5.8.1) – `TCPIP.SYS`: Schreiben auf
+Netzlaufwerke wartete je Block rund 42 ms auf das ACK (`net/tcp.h`, Nagle nach
+Minshall). QEMU 1,5 MB in 2,7 statt 19 s, 286 in 86Box unverändert.
+
 **Fehlerbehebungen aus 6.8 sind bis (306) übernommen** (28.12.2026; bis
 (292) = main ed91b7df am 27.12.2026). Was darüber „offen“ heißt, sind neue Funktionen oder Tempo
 und kommt nur auf Wort des Nutzers; beim nächsten Durchgang ab (307)

@@ -78,7 +78,9 @@ static struct sock {
     unsigned char  ackp;                /* ACK faellig (verzoegert)        */
     unsigned char  retries, dupacks;
     unsigned char  finq, finsent, orphan, rtt_on;
+    unsigned char  more;                /* tcp_send hat noch mehr Daten    */
     unsigned long  iss, snd_una, snd_nxt, snd_max, rcv_nxt, tx_seq, rtt_seq;
+    unsigned long  snd_sml;             /* Ende des letzten kurzen Segments */
     unsigned       snd_wnd, cwnd, ssthresh, ca_cnt, mss;
     unsigned       ts, tq;              /* Sendering: Anfang, Menge        */
     unsigned       trto, srtt, rttv;    /* Takte (srtt * 8, rttv * 4)      */
