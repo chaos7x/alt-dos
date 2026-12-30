@@ -105,6 +105,25 @@ Dazu e76e33ce (30.12.2026, vom Nutzer gemeldet): Windows-Programme bekommen
 DOS 6.22 gemeldet statt 6.0 (`GetVersion`, INT 21h 30h/3306h), wie Programme in
 der DOS-Box. Geprüft in QEMU mit der Systeminfo aus Office.
 
+Teil 10 (30.12.2026), Kernel: Start, CONFIG.SYS, Treiberlader und Platten-Cache
+(`kernel.c`, zweite Hälfte). Funde:
+- `CACHE=kb,s`: Die Frist rechnete mit 18 Takten je Sekunde, der Kernel zählt aber
+  100. Aus den eingestellten 5 Sekunden wurde knapp eine, aus 12 gut zwei. Jetzt
+  stimmt sie: Geändertes bleibt in der Vorgabe 5 Sekunden (auf einem ausgelasteten
+  Rechner bis zu 10) nur im Speicher, wie immer beschrieben und von MEM angezeigt.
+  `COPY`, `XCOPY` und das Herunterfahren schreiben weiter sofort.
+- `CACHE=1024, 5` mit Leerzeichen hinter dem Komma schaltete das verzögerte
+  Schreiben ab.
+- `SWAPPATH = C:\SWAP` mit Leerzeichen um das Gleichheitszeichen wurde ohne Meldung
+  übergangen, ebenso `LIBPATH`.
+- Schrieb ein Programm einen Cache-Block sofort, während ein anderes ihn gerade
+  schreiben wollte, zählte `bc_wb` ihn zweimal ab. Geändertes hätte dann bis zum
+  nächsten Schreiben im Speicher bleiben können (nur am Code belegt).
+
+Geprüft in QEMU: Zeit bis zum Schreiben und Ort der Auslagerungsdatei, zwei
+`XCOPY` nebeneinander mit 3, 4 und 16 MB und danach abgeschaltet (alle Dateien
+gleich, `fsck.fat` sauber). Skripte auf `main` unter `tests/durchsicht/kern/`.
+
 AT-DOS 6.8.1 ist fertig (Auftrag des Nutzers, 28.12.2026: „mach auch eine
 6.8.1 daraus“, Freigabe am selben Tag per Karte: „Beide freigeben“, zusammen
 mit der 5.8): Zweig `6.8` = 6.8 plus Fehlerbehebungen von `main`, keine
