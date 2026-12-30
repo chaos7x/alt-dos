@@ -432,8 +432,8 @@ ARCAPPS="gzip gunzip tar zip unzip"
 BZAPPS="bzip2 bunzip2 bzcat"                  # bzip2-Format (bz2.c, bz2enc.c)
 LZHAPPS="unarj unzoo unlha lha arj zoo"        # ARJ/ZOO/LHA (lzh.c, lzhenc.c)
 ACCAPPS="pifedit charmap sol terminal calendar recorder write popup"              # Zubehoer mit acc.o
-HELPAPPS="pifedit progman winfile notepad clock calc sysinfo control taskmgr printman winhelp regedit charmap sol terminal calendar recorder write soundrec cdplayer media ctlmidi ctlawe ctlcodec diskman devmgr cfgedit popup"      # mit Hilfe (guihelp.o)
-GUIAPPS="gtest progman winfile notepad clock calc sysinfo conhost control colors taskmgr printman winhelp regedit pifedit charmap sol terminal calendar recorder write soundrec cdplayer media atsaver ctlsys ctldesk ctlmidi ctlawe ctlcodec diskman devmgr cfgedit popup cliptest"        # Programme der Oberflaeche (atgui.o, mkfx --gui)
+HELPAPPS="pifedit progman winfile notepad clock calc sysinfo control taskmgr printman winhelp regedit charmap sol terminal calendar recorder write soundrec cdplayer media ctlmidi ctlawe ctlcodec diskman devmgr cfgedit popup clipbrd"      # mit Hilfe (guihelp.o)
+GUIAPPS="gtest progman winfile notepad clock calc sysinfo conhost control colors taskmgr printman winhelp regedit pifedit charmap sol terminal calendar recorder write soundrec cdplayer media atsaver ctlsys ctldesk ctlmidi ctlawe ctlcodec diskman devmgr cfgedit popup clipbrd cliptest"        # Programme der Oberflaeche (atgui.o, mkfx --gui)
 XZAPPS="xz unxz xzcat"                          # xz-Format (lzma.c, lzmaenc.c)
 TXTAPPS="split cmp paste comm nl fold tac column stat watch file iconv"  # kleine Textwerkzeuge (targ.h)
 UTILAPPS="$ARCAPPS $BZAPPS $XZAPPS $TXTAPPS w16proc lspci newhw dd tcpdump $LZHAPPS cliptest 7zdec 7za attrib move deltree tree label choice sort fc xcopy format sys edit mode mousetst graphics fputest fpt busy joytest fdisk cfdisk diskcopy subst join ansi fm diskcomp comp replace expand compress cut head tail wc uniq tr cat strings md5sum sha1sum hexdump xxd dmesg fragtest swptest semtest shrtest nptest thrtest ipctest os2ntest nbftest $GUIAPPS play codecs mixer undel ugrow scandisk msd print at backup restore defrag setver vesa vdemo taskman convert aweload eject cdplay devload loop packdisk setup addons ping ipconfig nslookup dig nc netstat firewall mkdosimg wget ftp lpr telnet sntp netbios smbcli net kinit klist kdestroy ssh sftp scp sshkey domjoin logon gpupdate hostname net1 sshd sshsrv sshuser sshdom ps kill pstree top diff patch tracert arp route whois curl where du df touch tee xargs seq sleep share timeout uptime free lsof power uname base64 sha256sum sed hexedit corefont regsrv reg qemuga"
@@ -441,7 +441,7 @@ wcc $CFLAGS -fo=$B/util.o apps/util.c
 # Programme der Oberflaeche: eigene Schnittstelle zu GUI.EXE (docs/GUI-NATIV.md)
 python3 tools/mknative.py gui/native.txt gui $B
 wcc $CFLAGS -fo=$B/atgui.o apps/atgui.c
-wcc $CFLAGS -fo=$B/guiclip.o apps/guiclip.c    # Zwischenablage, nur wo gebraucht (cliptest)
+wcc $CFLAGS -fo=$B/guiclip.o apps/guiclip.c    # Zwischenablage, nur wo gebraucht (clipbrd ...)
 wcc $CFLAGS -fo=$B/guifont.o apps/guifont.c    # Schriftliste, Schriftdialog (charmap, write)
 wcc $CFLAGS -fo=$B/guihelp.o apps/guihelp.c    # Hilfe: F1, Menue "Inhalt" (HELPAPPS)
 wcc $CFLAGS -fo=$B/guijrn.o apps/guijrn.c      # Eingaben aufzeichnen/abspielen (recorder)
@@ -561,7 +561,7 @@ for t in cmd keyb a b c mem more find grep less chkdsk ufat ufat32 uhpfs uexfat 
     case " aweload ctlawe " in *" $t "*) U="$U file $B/awebank.o" ;; esac
     case " mixer control " in *" $t "*) U="$U file $B/mixini.o" ;; esac
     [ $t = winhelp ] && U="$U file $B/hlpfile.o"      # Hilfedateien (docs/WINHELP.md)
-    case " cliptest charmap terminal calendar write " in *" $t "*) U="$U file $B/guiclip.o" ;; esac       # Zwischenablage (docs/SDK-DDK.md)
+    case " cliptest clipbrd charmap terminal calendar write " in *" $t "*) U="$U file $B/guiclip.o" ;; esac       # Zwischenablage (docs/SDK-DDK.md)
     case " charmap write " in *" $t "*) U="$U file $B/guifont.o" ;; esac
     case " recorder jrntest " in *" $t "*) U="$U file $B/guijrn.o" ;; esac
     case " $HELPAPPS " in *" $t "*) U="$U file $B/guihelp.o" ;; esac
@@ -708,7 +708,7 @@ icons_of() {
         ctlmidi) N="CPMIDI" ;;
         ctlawe) N="CPKLANG" ;;
         ctlcodec) N="CPCODEC" ;;
-        winfile|notepad|clock|calc|sysinfo|taskmgr|winhelp|pifedit|charmap|sol|terminal|calendar|recorder|write|soundrec|cdplayer|media|popup) N=$(echo $1 | tr a-z A-Z) ;;
+        winfile|notepad|clock|calc|sysinfo|taskmgr|winhelp|pifedit|charmap|clipbrd|sol|terminal|calendar|recorder|write|soundrec|cdplayer|media|popup) N=$(echo $1 | tr a-z A-Z) ;;
         *) N="" ;;
     esac
     R=""
@@ -847,7 +847,7 @@ wcc $GCFLAGS -fo=$B/gui_gnatab.o $B/gnatab.c
 # Wine"): Modell large mit -zc -zt0 -zdp - Texte im Code, Daten in eigenen
 # Segmenten, nichts in DGROUP (dort sind nur noch wenige Bytes frei)
 GXFLAGS="-q -ml -zc -zt0 -zdp -zu -2 -s -zl -zls -zp1 -d0 -ox -wx -we -i=$B"
-GXFILES="print pal clipbd avi mmdec vdec desk about journal wheel"
+GXFILES="print pal clipbd clipvw avi mmdec vdec desk about journal wheel"
 for f in $GXFILES; do
     d=; [ $f = about ] && d=-DCPU386  # Prozessorname (include/cpuname.h)
     wcc $GXFLAGS $d -fo=$B/gui_$f.o gui/$f.c
@@ -1258,8 +1258,6 @@ osf_app cardfile cardfile "WNDPROC SEARCHDLGPROC ADDDLGPROC INDEXDLGPROC ABOUTDL
 osf_app reversi reversi "WNDPROC DPPRODINFO DPEVE"
 osf_app winmine winmine "MAINPROC CUSTOMDLGPROC CONGRATSDLGPROC TIMESDLGPROC"
 osf_app pbrush pbrush "MAINWNDPROC CANVASWNDPROC PALETTEWNDPROC TOOLBOXWNDPROC SIZEDLGPROC" -DSTRICT
-# Ablage-Betrachter: eigenes Win16-Programm (Metadateien, Bilder)
-osf_app clipbrd gui/clipbrd "WNDPROC"
 # Objekt-Manager: OLE-2- und OLE-1-Server fuer Pakete
 osf_app packager gui/packager "WNDPROC INPUTPROC ICONPROC DDEPROC"
 # OS/2-1.x-Schicht (docs/OS2-1X.md): DLLs wie bei OS/2 1.x, ein NE-Modul
@@ -1548,7 +1546,7 @@ HDDOS7="$B/task_route.exe ROUTE.EXE  $B/task_arp.exe ARP.EXE  $B/task_msd.exe MS
        $B/task_file.exe FILE.EXE  $B/task_iconv.exe ICONV.EXE  $B/task_lspci.exe LSPCI.EXE
        $B/task_bzip2.exe BZIP2.EXE  $B/task_bunzip2.exe BUNZIP2.EXE  $B/task_bzcat.exe BZCAT.EXE  $B/task_expand.exe EXPAND.EXE  $B/task_ctlmidi.exe CTLMIDI.EXE  $B/task_ctlawe.exe CTLAWE.EXE  $B/task_write.exe WRITE.EXE  $B/task_recorder.exe RECORDER.EXE  $B/task_calendar.exe CALENDAR.EXE
        $B/task_terminal.exe TERMINAL.EXE  $B/task_charmap.exe CHARMAP.EXE  $B/task_pifedit.exe PIFEDIT.EXE  $B/task_sol.exe SOL.EXE
-       $B/clipbrd.exe CLIPBRD.EXE  $B/packager.exe PACKAGER.EXE
+       $B/task_clipbrd.exe CLIPBRD.EXE  $B/packager.exe PACKAGER.EXE
        $B/task_diskman.exe DISKMAN.EXE  $B/task_devmgr.exe DEVMGR.EXE  $B/task_lsof.exe LSOF.EXE
 
        $B/atdosde.hlp ATDOSDE.HLP  $B/atdosen.hlp ATDOSEN.HLP"

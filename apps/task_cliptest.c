@@ -163,6 +163,94 @@ static void alone(void)
     GuiCloseClipboard();
 }
 
+/* Dateiform, Masse und Zeichnen (6.9, gui/clipvw.c) */
+static BYTE f1[400], f2[400];
+static BOOL gleich(DWORD n)
+{
+    WORD i;
+    for (i = 0; i < (WORD)n; i++)
+        if (f1[i] != f2[i])
+            return 0;
+    return 1;
+}
+static short zeig(WORD f)
+{
+    static RECT r = { 0, 0, 300, 100 };
+    HDC dc = GuiGetDC(hmain);
+    short k = GuiDrawClipboard(hmain, dc, f, 0, 0, &r);
+    GuiReleaseDC(hmain, dc);
+    return k;
+}
+static void flat(void)
+{
+    /* METAFILEPICT 1 x 2 cm, Kopf, Rectangle 0,0-100,100, Ende */
+    static const WORD mf[] = { 8, 1000, 2000, 0,  1, 9, 0x300, 19, 0, 0, 7, 0, 0,
+                               7, 0, 0x41B, 100, 100, 0, 0,  3, 0, 0 };
+    static const WORD pal[] = { 0x300, 2, 0x2010, 0x30, 0xFFFF, 0xFF };
+    static char b[20];
+    HBITMAP bm;
+    HDC dc, m;
+    HGDIOBJ o;
+    DWORD n;
+    WORD i;
+    dc = GuiGetDC(hmain);
+    m = GuiCreateCompatibleDC(dc);
+    bm = GuiCreateCompatibleBitmap(dc, 20, 10);
+    o = GuiSelectObject(m, bm);
+    GuiPatBlt(m, 0, 0, 20, 10, WHITENESS);
+    GuiPatBlt(m, 3, 2, 7, 5, BLACKNESS);
+    GuiSelectObjectB(m, o);
+    GuiDeleteDC(m);
+    GuiReleaseDC(hmain, dc);
+    GuiOpenClipboard(hmain);
+    GuiEmptyClipboard();
+    GuiSetClipboardHandle(CF_BITMAP, bm);
+    n = GuiGetClipboardFlatSize(CF_BITMAP);
+    res("Bild: Dateiform", n > 14 && n <= 400 && GuiGetClipboardFlat(CF_BITMAP, 0, f1, 400) == n &&
+                           *(WORD *)(f1 + 2) == 20 && *(WORD *)(f1 + 4) == 10, (WORD)n);
+    res("Bild: ab 10", GuiGetClipboardFlat(CF_BITMAP, 10, f2, 6) == 6 && f2[4] == f1[14], 0);
+    res("Bild: Masse", GuiGetClipboardExtent(hmain, CF_BITMAP) == MAKELONG(20, 10), 0);
+    GuiEmptyClipboard();
+    res("leer: nichts", !GuiGetClipboardFlatSize(CF_BITMAP) && !GuiGetClipboardExtent(hmain, CF_BITMAP) &&
+                        !zeig(CF_BITMAP), 0);
+    res("Bild setzen", GuiSetClipboardFlat(CF_BITMAP, n, 0, f1, 20) &&
+                       GuiSetClipboardFlat(CF_BITMAP, n, 20, f1 + 20, (WORD)n - 20), 0);
+    res("Bild gleich", GuiGetClipboardFlat(CF_BITMAP, 0, f2, 400) == n && gleich(n), 0);
+    res("Bild zeichnen", zeig(CF_BITMAP) == 1, 0);
+    f1[8] = 3;                                  /* 3 Ebenen gibt es nicht */
+    res("falsche Farbtiefe abgelehnt", !GuiSetClipboardFlat(CF_BITMAP, n, 0, f1, (WORD)n), 0);
+    res("nur ein Kopf abgelehnt", !GuiSetClipboardFlat(CF_BITMAP, 14, 0, f1, 14), 0);
+    res("Metadatei setzen", GuiSetClipboardFlat(CF_METAFILEPICT, sizeof(mf), 0, mf, sizeof(mf)), 0);
+    n = GuiGetClipboardFlat(CF_METAFILEPICT, 0, f2, 400);
+    for (i = 0; i < sizeof(mf); i++)
+        f1[i] = ((const BYTE *)mf)[i];
+    res("Metadatei gleich", n >= sizeof(mf) && gleich(sizeof(mf)), (WORD)n);
+    n = GuiGetClipboardExtent(hmain, CF_METAFILEPICT);
+    res("Metadatei: Masse", LOWORD(n) > 20 && HIWORD(n) >= LOWORD(n) * 2 - 1 &&
+                            HIWORD(n) <= LOWORD(n) * 2 + 1, LOWORD(n));
+    res("Metadatei zeichnen", zeig(CF_METAFILEPICT) == 1, 0);
+    res("Unsinn als Metadatei", !GuiSetClipboardFlat(CF_METAFILEPICT, 100, 0, pal, sizeof(pal)) ||
+                                !GuiSetClipboardFlat(CF_METAFILEPICT, 100, 12, f2, 88), 0);
+    res("Palette setzen", GuiSetClipboardFlat(CF_PALETTE, sizeof(pal), 0, pal, sizeof(pal)), 0);
+    n = GuiGetClipboardFlat(CF_PALETTE, 0, f2, 400);
+    for (i = 0; i < sizeof(pal); i++)
+        f1[i] = ((const BYTE *)pal)[i];
+    res("Palette gleich", n == sizeof(pal) && gleich(n), (WORD)n);
+    res("Palette zeichnen", zeig(CF_PALETTE) == 1, 0);
+    GuiEmptyClipboard();
+    GuiSetClipboardData(CF_TEXT, "eins\r\nzwei\r\ndrei", 17);
+    n = GuiGetClipboardExtent(hmain, CF_TEXT);
+    res("Text: Masse", LOWORD(n) > 16 && HIWORD(n) % 3 == 0 && HIWORD(n) > 30, HIWORD(n));
+    res("Text zeichnen", zeig(CF_TEXT) == 1, 0);
+    res("Text: Dateiform", GuiGetClipboardFlatSize(CF_TEXT) == 17, 0);
+    GuiEmptyClipboard();
+    GuiCloseClipboard();
+    i = GuiRegisterClipboardFormat("AT-DOS Name");
+    res("Name eines Formats", GuiGetClipboardFormatName(i, b, sizeof(b)) == 11 && same(b, "AT-DOS Name"), 0);
+    res("Name gekuerzt", GuiGetClipboardFormatName(i, b, 7) == 6 && same(b, "AT-DOS"), 0);
+    res("kein Name", !GuiGetClipboardFormatName(CF_TEXT, b, sizeof(b)), 0);
+}
+
 static void with_w16(void)
 {
     static char b[40];
@@ -231,6 +319,7 @@ void main(void)
     } else {
         classes();
         alone();
+        flat();
         with_w16();
         GuiOpenClipboard(hmain);
         GuiEmptyClipboard();

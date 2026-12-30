@@ -49,6 +49,8 @@ short API GetObject(HGDIOBJ o, short n, void FAR *buf);
 short API GetDIBits(HDC hd, HBITMAP hb, WORD start, WORD n, void FAR *bits, void FAR *bi, WORD use);
 WORD  API GetSystemPaletteEntries(HDC h, WORD start, WORD n, void FAR *out);
 WORD  API CreatePalette(const void FAR *lp);
+WORD  API SelectPalette(HDC h, WORD hp, BOOL bg);
+WORD  API RealizePalette(HDC h);
 void taskmgr_key(void);                 /* user2.c                       */
 
 #define WM_RENDERFORMAT     0x0305
@@ -92,9 +94,11 @@ static short cf_find(WORD f)
     return -1;
 }
 
+void clip_ffree(void);                  /* clipvw.c: Dateiform verwerfen  */
 static void cf_freeh(short i)
 {
     WORD h = cft[i].h, f = cft[i].fmt;
+    clip_ffree();
     cft[i].h = 0;
     if (!h || h == CF_FAPI)
         return;
@@ -295,6 +299,7 @@ BOOL API CloseClipboard(void)
     }
     c_open = 0;
     dib_free();
+    clip_ffree();
     if (c_chg) {
         c_chg = 0;
         if (cf_find(CF_TEXT) >= 0 && cf_find(CF_OEMTEXT) < 0)
@@ -395,7 +400,7 @@ static int is_obj(WORD f) { return f == CF_BITMAP || f == CF_PALETTE || f == CF_
 static int is_txt(WORD f) { return f == CF_TEXT || f == CF_OEMTEXT; }
 
 /* Stueck n Byte zwischen p und dem Block ab off (Kachelgrenze beachten) */
-static void part(WORD h, DWORD off, BYTE FAR *p, WORD n, int put)
+void clip_part(WORD h, DWORD off, BYTE FAR *p, WORD n, int put)
 {
     WORD sel = SELOF((void FAR *)GlobalLock(h)), o, k;
     while (n) {
@@ -432,7 +437,7 @@ BOOL API GnClipPut(WORD f, DWORD total, DWORD off, const void FAR *p, WORD n)
     }
     if (!p_h || p_fmt != f)
         return 0;
-    part(p_h, off, (BYTE FAR *)p, n, 1);
+    clip_part(p_h, off, (BYTE FAR *)p, n, 1);
     if (off + n < total)
         return 1;
     if (!SetClipboardData(f, p_h)) {
@@ -461,8 +466,8 @@ static DWORD clen(WORD f, WORD h)
     return n;
 }
 
-/* Bitmap -> DIB am Stueck (auch fuer OleCreateStaticFromData, oledh.c) */
-WORD bmp_dib(HBITMAP hb)
+/* Bitmap -> DIB am Stueck, pal: Palette zu 256 Farben oder 0 (auch fuer OleCreateStaticFromData, oledh.c) */
+static WORD bmp_dibp(HBITMAP hb, WORD pal)
 {
     WORD bm[7], h, bpp, nc;
     DWORD row;
@@ -485,7 +490,13 @@ WORD bmp_dib(HBITMAP hb)
     b[12] = 1;
     b[14] = (BYTE)bpp;
     dc = GetDC(0);
+    if (pal) {
+        pal = SelectPalette(dc, pal, 0);
+        RealizePalette(dc);
+    }
     n = GetDIBits(dc, hb, 0, bm[2], b + 40 + nc * 4, b, 0);
+    if (pal)
+        SelectPalette(dc, pal, 0);
     ReleaseDC(0, dc);
     if (n <= 0) {
         GlobalFree(h);
@@ -493,6 +504,8 @@ WORD bmp_dib(HBITMAP hb)
     }
     return h;
 }
+
+WORD bmp_dib(HBITMAP hb) { return bmp_dibp(hb, 0); }
 
 /* CF_DIB fuer FAPI-Programme aus CF_BITMAP bilden (Schreibprogramm: Bild aus
    Paintbrush einfuegen). Win16-Programme sehen es wie unter Windows 3.1
@@ -515,7 +528,7 @@ static WORD cdata(WORD f)
     if (b != d_bmp || !d_h) {
         dib_free();
         d_bmp = b;
-        d_h = b ? bmp_dib(b) : 0;
+        d_h = b ? bmp_dibp(b, cf_find(CF_PALETTE) >= 0 ? GetClipboardData(CF_PALETTE) : 0) : 0;
     }
     return d_h;
 }
@@ -534,7 +547,7 @@ WORD API GnClipGet(WORD f, DWORD off, BYTE FAR *p, WORD n)
         return 0;
     if (n > len - off)
         n = (WORD)(len - off);
-    part(h, off, p, n, 0);
+    clip_part(h, off, p, n, 0);
     return n;
 }
 

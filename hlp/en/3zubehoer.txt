@@ -169,7 +169,7 @@ The bottom line shows how to type the character directly. “Alt+0228” means: 
 
 @thema CLIPBRD Clipboard Viewer
 @stichwort Clipboard, viewing; CLP files
-Clipboard Viewer shows what is on the clipboard: text, pictures or color palettes.
+Clipboard Viewer shows what is on the clipboard: text, pictures, drawings (metafiles) or color palettes.
 
 “Display” chooses the format if there are several. It cannot show the gray ones, but other programs may be able to use them.
 

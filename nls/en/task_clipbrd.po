@@ -1,0 +1,143 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_clipbrd.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "&Text"
+msgstr "&Text"
+
+msgid "&Bild\000\000"
+msgstr "&Bitmap"
+
+msgid "&Metadatei"
+msgstr "&Picture"
+
+msgid "&DOS-Text"
+msgstr "&OEM Text"
+
+msgid "Bild, &gerΣteunabhΣngig"
+msgstr "&DIB Bitmap"
+
+msgid "&Palette"
+msgstr "Pa&lette"
+
+msgid "&Klang\000\000\000\000\000"
+msgstr "&Wave Audio"
+
+msgid "Vom Besitzer gezeichnet"
+msgstr "Owner Display"
+
+msgid "&Automatisch"
+msgstr "&Auto"
+
+msgid "Zwischenablage"
+msgstr "Clipboard"
+
+msgid "Zwischenablage|*.CLP|Alle Dateien|*.*"
+msgstr "Clipboard|*.CLP|All Files|*.*"
+
+msgid "Der Inhalt der Zwischenablage lΣ▀t sich nicht anzeigen."
+msgstr "The clipboard contents cannot be displayed."
+
+msgid "Die Zwischenablage ist leer."
+msgstr "The clipboard is empty."
+
+msgid "Das Programm hat die Daten nicht geliefert."
+msgstr "The program did not supply the data."
+
+msgid "Speichern unter"
+msgstr "Save As"
+
+msgid "Ein anderes Programm benutzt gerade die Zwischenablage."
+msgstr "Another program is using the clipboard."
+
+msgid "Die Datei lΣ▀t sich nicht anlegen."
+msgstr "The file cannot be created."
+
+msgid "Fehler beim Schreiben (DatentrΣger voll?)."
+msgstr "Error writing the file (disk full?)."
+
+msgid "Die Datei lΣ▀t sich nicht ÷ffnen."
+msgstr "The file cannot be opened."
+
+msgid "Das ist keine Datei der Zwischenablage."
+msgstr "This is not a clipboard file."
+
+msgid "Inhalt der Zwischenablage ersetzen?"
+msgstr "Replace the clipboard contents?"
+
+msgid "Die Datei enthΣlt nichts Lesbares."
+msgstr "Nothing readable in the file."
+
+msgid "Inhalt der Zwischenablage l÷schen?"
+msgstr "Clear the clipboard contents?"
+
+msgid "╓ffnen"
+msgstr "Open"
+
+msgid "Zeigt, was kopiert wurde, und sichert es als .CLP."
+msgstr "Shows what was copied and saves it as .CLP."
+
+msgid "&Datei"
+msgstr "&File"
+
+msgid "╓&ffnen..."
+msgstr "&Open..."
+
+msgid "Speichern &unter..."
+msgstr "Save &As..."
+
+msgid "&Beenden"
+msgstr "E&xit"
+
+msgid "&Bearbeiten"
+msgstr "&Edit"
+
+msgid "&L÷schen\tEntf"
+msgstr "&Delete\tDel"
+
+msgid "&Anzeige"
+msgstr "&Display"
+
+msgid "&Hilfe"
+msgstr "&Help"
+
+msgid "I&nfo..."
+msgstr "I&nfo..."
+
+msgid "CLIPBRD läuft nur in der Oberfläche (GUI).\r\n"
+msgstr "CLIPBRD runs only in the desktop (GUI).\r\n"
+
+msgid "SYLK"
+msgstr "SYLK"
+
+msgid "DIF"
+msgstr "DIF"
+
+msgid "TIFF"
+msgstr "TIFF"
+
+msgid "Pen"
+msgstr "Pen"
+
+msgid "RIFF"
+msgstr "RIFF"
+
+msgid "DSP Text"
+msgstr "DSP Text"
+
+msgid "DSP Bitmap"
+msgstr "DSP Bitmap"
+
+msgid "DSP Picture"
+msgstr "DSP Picture"
+
+msgid "0123456789ABCDEF"
+msgstr "0123456789ABCDEF"
+
+msgid "CLIPBRD.EXE"
+msgstr "CLIPBRD.EXE"
+
+msgid "CLIPBRD"
+msgstr "CLIPBRD"
+
+msgid "ClipbrdWndClass"
+msgstr "ClipbrdWndClass"

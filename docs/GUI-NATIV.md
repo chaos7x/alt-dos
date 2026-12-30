@@ -538,9 +538,10 @@ Gemeinsame Hilfen (Datum, Zahlen, graue Dialoge, Drucken) in `apps/acc.c`
   einer Schrift, Lupe beim Drücken der Maustaste, Tastenkombination,
   Doppelklick bzw. „Auswählen“ sammelt, „Kopieren“ legt den Text in die
   Zwischenablage.
-- **Ablage-Betrachter** `CLIPBRD.EXE` (`gui/clipbrd/`, Win16-Programm):
-  Text, Bilder, Metadateien, Paletten; Formatwahl, Löschen, `.CLP` öffnen
-  und speichern (Format nach dem SDK von Windows 3.1; zu einem Bild legt
+- **Ablage-Betrachter** `CLIPBRD.EXE` (`apps/task_clipbrd.c`, bis 6.8 ein
+  Win16-Programm, siehe „Ablage-Betrachter als FAPI-Programm“): Text,
+  Bilder, Metadateien, Paletten; Formatwahl, Löschen, `.CLP` öffnen und
+  speichern (Format nach dem SDK von Windows 3.1; zu einem Bild legt
   er zusätzlich ein geräteunabhängiges ab).
 - **Solitär** `SOL.EXE` (`apps/task_sol.c`): eine oder drei Karten,
   Wertung Standard/Vegas/keine, Zeit, Rückgängig (20 Züge), sechs
@@ -764,7 +765,46 @@ if (GuiOpenClipboard(h)) {                /* lesen, 0 = kein Text da */
 Die Aufrufe stehen in `apps/guiclip.c`, getrennt von `atgui.c` (0,5 KB,
 die sonst jedes GUI-Programm mitschleppte); in build.sh wie bei
 `cliptest` dazubinden. Innenleben für solche Teile: `apps/atguiint.h`.
-Server: `GnClipPut`, `GnClipGet`, `GnClipSize` in `gui/clipbd.c`.
+Server: `GnClipPut`, `GnClipGet`, `GnClipSize` in `gui/clipbd.c`, Zeigen und
+Dateiform in `gui/clipvw.c`.
+
+### Ablage-Betrachter als FAPI-Programm (6.9, 30.12.2026)
+
+Entscheidung des Nutzers: `CLIPBRD.EXE` ist kein Win16-Programm mehr. Wer
+nur Text oder ein Bild ansieht, lädt damit `WIN16.DLL` nicht. Bilder,
+Metadateien und Daten auf Abruf bleiben in der Oberfläche, sechs neue
+Aufrufe (`gui/clipvw.c`, `docs/GUI-REFERENZ.md` „Zwischenablage“) genügen:
+
+- **Zeigen**: `GuiDrawClipboard` zeichnet ein Format in das Fenster des
+  Programms, `GuiGetClipboardExtent` nennt die Maße für die Bildlaufleisten.
+  Auch `CF_OWNERDISPLAY` läuft darüber (der Besitzer bekommt
+  `WM_PAINTCLIPBOARD` bzw. `WM_SIZECLIPBOARD`).
+- **Sichern**: `GuiGetClipboardFlat`/`GuiSetClipboardFlat` geben und nehmen
+  jedes Format als Bytes in der Form der `.CLP`-Datei. Die Datei selbst
+  liest und schreibt das Programm.
+- **Name** eines eigenen Formats: `GuiGetClipboardFormatName`.
+
+Kein Aufruf nennt einen Griff oder Zeiger der Oberfläche, und die Bytes
+haben feste Feldbreiten: Die FAPI32 der 7.x kann die Aufrufe unverändert
+übernehmen, dort zeichnet dann der Anzeigedienst.
+
+Metadateien spielt weiter `WIN16.DLL` ab. Liegt eine in der Ablage, ohne
+dass ein Win16-Programm lief (aus einer `.CLP`), holt `w16_need()` sie nach.
+Bild aus 256 Farben als `CF_DIB`: `bmp_dibp` nimmt jetzt die Palette aus der
+Ablage; vorher rechnete der Server mit der Vorgabepalette (betraf auch das
+Einfügen im Schreibprogramm).
+
+Geprüft in QEMU (reine Programmlogik, 16 und 256 Farben, deutsch und
+englisch): `\DEMO\CLIPTEST.EXE` prüft jetzt auch Maße, Zeichnen, Dateiform
+und Namen und läuft samt `CLIPW16.EXE` fehlerfrei; Text mit Bildlauf,
+Bildschirmfoto speichern, löschen und wieder laden, geräteunabhängiges Bild
+mit eigener Palette, Metadatei ohne laufendes Win16-Programm, abgeschnittene
+Datei (Meldung); R_IPC 0 ungeklärt, R_OLE wie vorher. DGROUP von GUI.EXE
+unverändert B130h.
+
+Bekannt, schon vorher so und nicht nur hier: Holt ein zweiter Start das
+vorhandene Fenster nach vorn, bleibt „Ausführen“ des Programm-Managers noch
+etwa 5 Sekunden stehen (Nachrichten und Task-Manager ebenso).
 
 `GuiUnregisterClass(name)` meldet eine Klasse der eigenen Instanz ab und
 gibt 0 zurück, solange es ein Fenster davon gibt. `UnregisterClass` im

@@ -276,3 +276,9 @@ feld fapi_viosnap 6 unsigned char gfx
 feld fapi_viosnap 7 unsigned short scrolled
 feld fapi_viosnap 8 unsigned short bufo
 feld fapi_viosnap 9 unsigned short bufs
+aufruf 189 GetClipboardFormatName
+aufruf 190 GnClipExtent
+aufruf 191 GnClipDraw
+aufruf 192 GnClipFSize
+aufruf 193 GnClipFGet
+aufruf 194 GnClipFPut
