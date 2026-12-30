@@ -2241,6 +2241,10 @@ pal.c, `FrameRect` in user.c, `SELECTOBJECT16` in ordinals.txt; Messreihe R_GD2 
 (359) offen (neue Funktion, nur auf Wort des Nutzers) – Build-Nummer im
   Info-Fenster hinter der Version (main eed5208, `gui/about.c`, eine Zeile;
   `atver.h` -> `version.h`).
+(360) erledigt 30.12.2026 (auch 5.8.1) – Datei-Manager: Strg+Alt+Buchstabe öffnete
+  zugleich ein Menü (main 78a91b48).
+(361) offen (neue Funktion, nur auf Wort des Nutzers) – Datei-Manager: Dateisystem in
+  der Stammzeile des Baums wie NT (main „Dateisystem in der Stammzeile“, `fs_name`).
 (360) offen (neue Funktion, nur auf Wort des Nutzers) – Ablage als
   FAPI-Programm (main 10c1295d: `gui/clipvw.c`, `apps/task_clipbrd.c`,
   sechs Aufrufe in `apps/guiclip.c`, `gui/clipbrd/` entfällt; 286-Code).
