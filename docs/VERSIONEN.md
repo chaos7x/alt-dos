@@ -148,6 +148,12 @@ Teil 11 (30.12.2026), Kernel: Speicherverwaltung und Auslagerung
 Geprüft in QEMU mit 4 MB, dazu R_KRNL mit 4 MB (0 ungeklärt). Skripte auf `main`
 unter `tests/durchsicht/kern/` und `gui/`.
 
+Schreiben auf Netzlaufwerke (30.12.2026, vom Nutzer gemeldet, kein Rückschritt):
+`TCPIP.SYS` wartete nach jedem 4-KB-Block von `COPY` rund 42 ms auf das ACK des
+Servers (Nagle gegen dessen verzögertes ACK). P3B-F in 86Box: 12 MB in 17 statt
+148 s, 386DX/40 mit 4 MB: 1 MB in 18 statt 30 s. Einzelheiten:
+`docs/NETZWERK.md` „Schreiben auf Netzlaufwerke“.
+
 AT-DOS 6.8.1 ist fertig (Auftrag des Nutzers, 28.12.2026: „mach auch eine
 6.8.1 daraus“, Freigabe am selben Tag per Karte: „Beide freigeben“, zusammen
 mit der 5.8): Zweig `6.8` = 6.8 plus Fehlerbehebungen von `main`, keine
