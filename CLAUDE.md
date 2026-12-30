@@ -2147,6 +2147,9 @@ Fehler seitdem ohne Rückfrage in 5.8.1 (Entscheidung des Nutzers).
 (335) erledigt 30.12.2026 (auch 5.8.1) – `NCR5380.SYS` löst einen hängenden
   Bus, CD-Audio in `IDE.SYS`, NTFS in FDISK, Reversi „Experte“ (main
   20b4754e); der Rest (VirtIO, `DRQ_SIZE`, AIC7XXX, AHCI) betrifft nur 6.x.
+(336) erledigt 30.12.2026 (auch 5.8.1) – Durchsicht von `fat.c` (main
+  411301eb, dort `docs/VERSIONEN.md` „Teil 6“), von Hand übertragen; ohne
+  FAT32 und die 4-GB-Grenze. `panic.c` seitdem in KTEXT3 (KTEXT2 voll).
 **Fehlerbehebungen aus 6.8 sind bis (306) übernommen** (28.12.2026; bis
 (292) = main ed91b7df am 27.12.2026). Was darüber „offen“ heißt, sind neue Funktionen oder Tempo
 und kommt nur auf Wort des Nutzers; beim nächsten Durchgang ab (307)

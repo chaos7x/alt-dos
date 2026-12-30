@@ -2751,7 +2751,7 @@ static int in_use(int d, const char *canon, int dirs)
             if (join_drv[k] == d &&
                 path_in(MK_FP(join_sel, JOIN_OFF + k * IFS_PATHLEN), canon))
                 return 1;
-    return 0;
+    return fat_same(d, canon, 1);       /* Kurzname / langer Name        */
 }
 
 /* zum Schreiben offen (anderes Handle)? Wie OS/2 im Normalfall: lesen
@@ -2764,7 +2764,7 @@ static int open_for_write(int d, const char *canon)
         if (files[k].refs && files[k].kind == OF_FILE && files[k].f.drive == d &&
             (files[k].f.flags & IFS_F_WRITE) && scmp(files[k].path, canon) == 0)
             return 1;
-    return 0;
+    return fat_same(d, canon, 0);
 }
 
 static unsigned ifs_err(int rc)
@@ -3645,8 +3645,8 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
         of_sync(k);
         if (t >= 0)
             t = of_werr(k, t);          /* verzoegert: jetzt melden      */
-        if (t < 0)
-            return ifs_err(t);
+        if (t < 0)                      /* (nicht "Datei nicht gefunden") */
+            return ifs_err(t == IFS_ERR ? IFS_WERR : t);
         files[k].pos += t;
         return t;
 
@@ -6985,6 +6985,7 @@ static void config_sys(void)
         }
     }
     cfg_release();
+    fat_lfncfg();                       /* LONGNAMES= gilt auch fuer BASEDEV= */
     mount_mods();                       /* Partitionen fuer IFS-Module   */
     cd_drives();
 }

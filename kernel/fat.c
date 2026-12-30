@@ -276,6 +276,8 @@ static unsigned long clus_lba(struct volume *v, unsigned c)
    setzen. Beim Start prueft COMMAND /P Laufwerke ohne das Bit. */
 #define CLEAN_BIT 0x8000
 
+static const char ea_n83[11];
+static void lfn_mode(int d);
 static int __far fat_mount(int d)
 {
     struct volume *v = &vol[d];
@@ -323,26 +325,7 @@ static int __far fat_mount(int d)
     if (v->fat16 && !IS_FLOPPY(v->blk) && !IS_REM(v->blk) &&
         blk_read(v->blk, v->fat_lba) == 0)
         v->was_dirty = !(rd16(2) & CLEAN_BIT);  /* FAT[1] Bit 15        */
-    v->vfat = lfn_cfg == 1;
-    if (lfn_cfg == 0) {                 /* AUTO: VFAT, wenn der Stamm schon */
-        unsigned i;                     /* lange Eintraege hat (Windows 95) */
-        unsigned char __far *e;
-        dir_cache_reset();
-        for (i = 0; i < v->rootents; i++) {
-            if (blk_read(v->blk, v->root_lba + (i >> 4)))
-                break;
-            e = dma() + ((i & 15) << 5);
-            if (e[0] == 0)
-                break;
-            if (e[0] == 'E' && e[1] == 'A' && e[2] == ' ' && e[3] == 'D' &&
-                e[7] == ' ' && e[8] == 'S' && e[9] == 'F' && e[11] != 0x0F) {
-                v->vfat = 0;            /* EA DATA. SF: eigenes Format    */
-                break;
-            }
-            if (e[11] == 0x0F && e[0] != 0xE5)
-                v->vfat = 1;            /* lange Eintraege (weiter suchen: */
-        }                               /* EA DATA. SF geht vor)          */
-    }
+    lfn_mode(d);
     return 0;
 }
 
@@ -351,6 +334,7 @@ static int __far fat_mount(int d)
 static int lc_drive = -1;
 static unsigned lc_dir, lc_n, lc_clus;
 static unsigned long de_lba;            /* Sektor des letzten dir_entry()  */
+static unsigned char de_err;            /* ... war nicht lesbar (kein Ende) */
 
 static void ea_forget(int d);
 static void dn_change(void);
@@ -371,14 +355,21 @@ static unsigned char __far *dir_entry(int d, unsigned dc, unsigned i)
     struct volume *v = &vol[d];
     unsigned epc, n, c, k;
 
+    de_err = 0;
     if (dc == 0) {
         if (i >= v->rootents)
             return 0;
         de_lba = v->root_lba + (i >> 4);
-        if (blk_read(v->blk, de_lba))
+        if (blk_read(v->blk, de_lba)) {
+            de_err = 1;
             return 0;
+        }
         return dma() + ((i & 15) << 5);
     }
+    if (!valid(v, dc) || i >= 0xFFF0)   /* kaputter Eintrag: laege ausser-
+                                           halb der Partition; FFF0h: Kette
+                                           im Kreis, sonst liefe i um     */
+        return 0;
     epc = (unsigned)v->spc * 16;
     n = i / epc;
     if (lc_drive == d && lc_dir == dc && lc_n <= n) {
@@ -395,8 +386,10 @@ static unsigned char __far *dir_entry(int d, unsigned dc, unsigned i)
     }
     lc_drive = d; lc_dir = dc; lc_n = n; lc_clus = c;
     de_lba = clus_lba(v, c) + ((i % epc) >> 4);
-    if (blk_read(v->blk, de_lba))
+    if (blk_read(v->blk, de_lba)) {
+        de_err = 1;
         return 0;
+    }
     return dma() + ((i & 15) << 5);
 }
 
@@ -435,6 +428,8 @@ static int to83(const char *s, unsigned len, char *n)
             return -1;                  /* zu lang fuer 8.3 */
         n[k++] = c;
     }
+    if ((unsigned char)n[0] == 0xE5)    /* E5h heisst geloescht: wie MS-DOS */
+        n[0] = 0x05;                    /* als 05h ablegen                */
     return k ? 0 : -1;
 }
 
@@ -781,7 +776,7 @@ static void name83(const unsigned char __far *e, char *out)
     for (x = 11; x > 8 && e[x - 1] == ' '; x--)
         ;
     for (k = 0; k < n; k++)
-        out[j++] = (char)e[k];
+        out[j++] = (char)(!k && e[0] == 0x05 ? 0xE5 : e[k]);
     if (x > 8) {
         out[j++] = '.';
         for (k = 8; k < x; k++)
@@ -949,6 +944,7 @@ static int lookup_name(int d, unsigned dc, const char *s, unsigned len,
     int ok;
 
     lfn_have = 0;
+    de_err = 0;
     if (n11 && s[len - 1] != '.' && (h = dn_slot(d, dc, n11)) != 0 &&
         h->drv == d + 1 && h->dc == dc && eq11(h->n, n11)) {
         i = h->idx;
@@ -1338,8 +1334,12 @@ static int dir_slot(int d, unsigned dc, unsigned *idx)
             *idx = i;
             return 0;
         }
-    if (dc == 0)
+    if (de_err)
+        return IFS_ERR;
+    if (dc == 0 || i >= 0xFFF0)
         return IFS_FULL;                /* Stammverzeichnis hat feste Groesse */
+    if (!valid(&vol[d], dc))
+        return IFS_ERR;
     for (c = dc; (n = next_cluster(d, c)) != FAT_END; c = n)
         ;
     n = alloc_cluster(d, c);
@@ -1393,8 +1393,12 @@ static int dir_slots(int d, unsigned dc, unsigned n, unsigned *idx)
     for (i = 0;; i++) {
         e = dir_entry(d, dc, i);
         if (!e) {
-            if (dc == 0)
+            if (de_err)
+                return IFS_ERR;
+            if (dc == 0 || i >= 0xFFF0)
                 return IFS_FULL;
+            if (!valid(&vol[d], dc))
+                return IFS_ERR;
             for (c = dc; (nx = next_cluster(d, c)) != FAT_END; c = nx)
                 ;
             nx = alloc_cluster(d, c);
@@ -1475,8 +1479,10 @@ static int new_entry_lfn(int d, unsigned dc, const char *ln, const char *n83,
     return 0;
 }
 
-/* Kurzname zum langen Namen: NAME~n.EXT, im Verzeichnis eindeutig */
-static void gen_short(int d, unsigned dc, const char *ln, char *n83)
+/* Kurzname zum langen Namen: NAME~n.EXT, im Verzeichnis eindeutig; sind
+   999 vergeben, NAxxxx~n.EXT mit einer Pruefzahl des Namens wie NT (vorher
+   bekam ab da jede Datei ~999). -> 0 oder IFS_FULL */
+static int gen_short(int d, unsigned dc, const char *ln, char *n83)
 {
     static const char bad[] = "\"*+,/:;<=>?[\\]|";
     struct found f;
@@ -1499,8 +1505,8 @@ static void gen_short(int d, unsigned dc, const char *ln, char *n83)
         if (nb < 8)
             base[nb++] = c;
     }
-    if (!nb)
-        base[nb++] = '_';
+    if (!nb || (unsigned char)base[0] == 0xE5)  /* E5h = geloescht        */
+        base[0] = '_', nb += !nb;
     if (dot)
         for (p = dot + 1; *p && ne < 3; p++) {
             c = upc(*p);
@@ -1527,8 +1533,24 @@ static void gen_short(int d, unsigned dc, const char *ln, char *n83)
         for (i = 0; i < ne; i++)
             n83[8 + i] = ext[i];
         if (lookup(d, dc, n83, &f))
-            return;                     /* frei                           */
+            return 0;                   /* frei                           */
     }
+    for (w = 0, p = ln; *p; p++)
+        w = (w << 5) + (w >> 11) + (unsigned char)upc(*p);
+    k = nb < 2 ? nb : 2;
+    n83[k + 4] = '~';
+    if (k < 2)
+        n83[7] = ' ';
+    for (n = 0; n < 2304; n++) {        /* 256 Pruefzahlen, je ~1 bis ~9  */
+        for (i = 0; i < 4; i++)
+            n83[k + i] = "0123456789ABCDEF"[(w >> (12 - 4 * i)) & 15];
+        n83[k + 5] = (char)('1' + n % 9);
+        if (n % 9 == 8)
+            w++;
+        if (lookup(d, dc, n83, &f))
+            return 0;
+    }
+    return IFS_FULL;
 }
 
 /* Namen fuer einen neuen Eintrag bestimmen: n83, ln_buf ("" = kein langer
@@ -1577,7 +1599,8 @@ static int name_for(int d, unsigned dc, const char *comp, unsigned clen, char *n
                 o[i] == '?' || o[i] == '/' || o[i] == ':' || o[i] == '<' ||
                 o[i] == '>' || o[i] == '|' || o[i] == '\\')
                 return IFS_ERR;
-        gen_short(d, dc, o, n83);       /* VFAT und EA: Kurzname NAME~n   */
+        if (gen_short(d, dc, o, n83))   /* VFAT und EA: Kurzname NAME~n   */
+            return IFS_FULL;
     }
     for (i = 0; i < clen; i++)
         ln_buf[i] = o[i];
@@ -1600,6 +1623,15 @@ static int new_entry_n(int d, unsigned dc, const char *n83, unsigned char attr,
     rc = new_entry(d, dc, n83, attr, first, idx);
     if (rc == 0 && ln_buf[0])           /* EA-Laufwerk: Satz anlegen      */
         rc = ea_add(d, dc, n83, ln_buf);
+    else
+        return rc;
+    if (rc) {                           /* kein Platz fuer den Satz: auch */
+        unsigned char __far *e;         /* keinen Eintrag (fat_mkdir gibt */
+        if ((e = dir_entry(d, dc, *idx)) != 0) {    /* den Cluster frei)  */
+            e[0] = 0xE5;
+            wr(d, de_lba);
+        }
+    }
     return rc;
 }
 
@@ -1636,6 +1668,39 @@ static int rem_locate(int d)
         }
     }
     return -1;
+}
+
+/* Wie schreibt Laufwerk d lange Namen? VFAT, wenn LONGNAMES= es sagt oder
+   wenn der Stamm schon lange Eintraege hat (Windows 95); mit
+   EA DATA. SF im Stamm immer dort - ihre Namen saehe sonst niemand mehr */
+static void lfn_mode(int d)
+{
+    struct volume *v = &vol[d];
+    struct found ef;
+    unsigned char __far *e;
+    unsigned i;
+
+    v->vfat = lfn_cfg == 1;
+    if (lfn_cfg == 2)
+        return;
+    dir_cache_reset();
+    if (lookup(d, 0, ea_n83, &ef) == 0) {
+        v->vfat = 0;
+        return;
+    }
+    for (i = 0; !v->vfat && (e = dir_entry(d, 0, i)) != 0 && e[0]; i++)
+        if (e[11] == 0x0F && e[0] != 0xE5)
+            v->vfat = 1;
+}
+/* LONGNAMES= gelesen (kmain): die Platten aus BASEDEV= sind da schon
+   eingehaengt, auf ihnen wirkte die Zeile sonst nie */
+void __far fat_lfncfg(void)
+{
+    int d;
+    if (lfn_cfg)
+        for (d = 0; d < NDRIVE; d++)
+            if (vol[d].used && vol[d].drv == &fat_driver)
+                lfn_mode(d);
 }
 
 /* Diskette und Wechselplatte: vor jeder Operation neu einhaengen, sie
@@ -1693,7 +1758,9 @@ static int __far fat_create(int d, const char *path, struct ifs_file __far *fl)
         stamp(e);
         wr(d, de_lba);
         idx = f.idx;
-    } else {
+    } else if (de_err)                  /* Verzeichnis nicht ganz lesbar: */
+        return IFS_ERR;                 /* den Namen gibt es vielleicht   */
+    else {
         rc = new_entry_n(d, par.first, n, 0x20, 0, &idx);
         if (rc)
             return done_op(rc);
@@ -1751,6 +1818,8 @@ static int __far fat_write(struct ifs_file __far *f, unsigned long pos, unsigned
             return done_op(IFS_FULL);
         cpos += csz;
     }
+    if (!valid(v, c))                   /* kaputter Eintrag: laege ausser- */
+        return done_op(IFS_ERR);        /* halb der Partition             */
     while (done < len && !ferr) {
         so = (unsigned)(pos - cpos);
         lba = clus_lba(v, c) + (so >> 9);
@@ -1782,16 +1851,16 @@ static int __far fat_write(struct ifs_file __far *f, unsigned long pos, unsigned
         f->cache_pos = cpos;
         if (pos - cpos >= csz && done < len) {
             c = next_or_alloc(d, c);
-            if (!c) {
-                fat_flush();
-                return done ? (int)done : (ferr ? ferr : IFS_FULL);
-            }
+            if (!c)
+                break;                  /* voll (done ist nicht 0)        */
             cpos += csz;
         }
     }
-    fat_flush();
-    if (ferr && done == 0)
-        return ferr;
+    /* scheitert das Ende (FAT, Spurpuffer der Diskette), sind auch die
+       schon gezaehlten Byte nicht sicher auf dem Datentraeger - vorher
+       meldete DosWrite sie trotzdem als geschrieben */
+    if (fat_flush() || (ferr && done == 0))
+        return ferr ? ferr : IFS_ERR;
     return (int)done;
 }
 
@@ -2049,6 +2118,7 @@ static void ea_del(int d, unsigned dc, const unsigned char *n83)
 {
     unsigned long pos;
     unsigned u, k;
+    int fe = ferr;                      /* fat_write/fat_close loeschen ihn */
     if (ea_open(d, 0))
         return;
     for (pos = 0; pos + EA_HDR <= ea_f.size; pos += (unsigned long)u << 5) {
@@ -2064,6 +2134,8 @@ static void ea_del(int d, unsigned dc, const unsigned char *n83)
         }
     }
     fat_close(EAF);
+    if (fe)
+        ferr = fe;
     if (ea_cdrv == d && ea_cdc == dc)
         ea_cdrv = -1;
 }
@@ -2072,9 +2144,9 @@ static void ea_del(int d, unsigned dc, const unsigned char *n83)
    genug ist, sonst ans Ende. 0 oder IFS_* */
 static int ea_add(int d, unsigned dc, const char *n83, const char *name)
 {
-    unsigned long pos, at = 0xFFFFFFFFUL;
-    unsigned u, len, need, k, use, uo, w437 = 0;
-    int rc;
+    unsigned long pos, at = 0xFFFFFFFFUL, old;
+    unsigned u, len, need, k, use, uo, w437 = 0, want;
+    int rc, fe = ferr;
 
     ea_del(d, dc, (const unsigned char *)n83);
     if (ea_open(d, 1))
@@ -2098,8 +2170,11 @@ static int ea_add(int d, unsigned dc, const char *n83, const char *name)
             break;
         }
     }
+    old = ea_f.size;
     if (at == 0xFFFFFFFFUL)
-        at = ea_f.size;
+        at = old;
+    /* am Ende ganze Einheiten schreiben, damit der naechste Satz passt */
+    want = at == old ? need << 5 : EA_HDR + (uo || w437 ? 2 * len : len);
     for (k = 0; k < sizeof(ea_rec); k++)
         ea_rec[k] = 0;
     ea_rec[0] = 'L';
@@ -2115,8 +2190,7 @@ static int ea_add(int d, unsigned dc, const char *n83, const char *name)
         ea_rec[0] = 'W';
         for (k = 0; k < (need << 5); k++)
             w[k] = k < EA_HDR ? ea_rec[k] : k < EA_HDR + 2 * len ? src[k - EA_HDR] : 0;
-        rc = fat_write(EAF, at, ea_csel, UNI_WB,
-                       at == ea_f.size ? need << 5 : EA_HDR + 2 * len);
+        rc = fat_write(EAF, at, ea_csel, UNI_WB, want);
     } else if (w437) {                  /* W-Satz aus der Codepage       */
         unsigned char __far *w = ufp(UNI_WB);
         ea_rec[0] = 'W';
@@ -2127,18 +2201,26 @@ static int ea_add(int d, unsigned dc, const char *n83, const char *name)
             w[EA_HDR + 2 * k] = (unsigned char)u;
             w[EA_HDR + 2 * k + 1] = (unsigned char)(u >> 8);
         }
-        rc = fat_write(EAF, at, ea_csel, UNI_WB,
-                       at == ea_f.size ? need << 5 : EA_HDR + 2 * len);
+        rc = fat_write(EAF, at, ea_csel, UNI_WB, want);
     } else {
         for (k = 0; k < len; k++) {     /* 'L' immer in CP437            */
             unsigned char b = (unsigned char)name[k];
             ea_rec[EA_HDR + k] = b >= 0x80 && cp_utab ? uni437(cp2uni(b)) : b;
         }
-        /* am Ende ganze Einheiten schreiben, damit der naechste Satz passt */
-        rc = fat_write(EAF, at, KDATA, (unsigned)ea_rec,
-                       at == ea_f.size ? need << 5 : EA_HDR + len);
+        rc = fat_write(EAF, at, KDATA, (unsigned)ea_rec, want);
+    }
+    /* Datentraeger voll: den halben Satz am Ende wieder weg. Er blieb
+       stehen, und alle spaeteren Saetze lagen neben dem Raster und wurden
+       nie mehr gefunden */
+    if (rc != (int)want) {
+        if (at == old)
+            fat_truncate(EAF, at);
+        if (rc >= 0)
+            rc = IFS_FULL;
     }
     k = fat_close(EAF);
+    if (fe)
+        ferr = fe;
     if (ea_cdrv == d && ea_cdc == dc)
         ea_cdrv = -1;
     return rc < 0 ? rc : (int)k;
@@ -2189,6 +2271,8 @@ static int __far fat_mkdir(int d, const char *path)
         return IFS_ERR;
     if (exists(d, par.first, &f))
         return IFS_EXIST;
+    if (de_err)
+        return IFS_ERR;
     c = alloc_cluster(d, 0);
     if (!c)
         return done_op(IFS_FULL);
@@ -2229,6 +2313,8 @@ static int __far fat_rmdir(int d, const char *path)
         if (kind(e) == 1 && e[0] != '.')
             return IFS_DENIED;          /* nicht leer                   */
     }
+    if (de_err)                         /* unlesbar ist nicht leer      */
+        return IFS_ERR;
     drop_lfn(d, f.dc, f.idx);
     e = dir_entry(d, f.dc, f.idx);
     if (!e)
@@ -2256,6 +2342,7 @@ static int __far fat_move(int d, const char *from, const char *to)
     char n[11];
     unsigned char __far *e;
     unsigned idx, k;
+    unsigned c;
     int rc;
 
     ferr = 0;
@@ -2267,6 +2354,19 @@ static int __far fat_move(int d, const char *from, const char *to)
         return IFS_ERR;
     if (exists(d, par.first, &g) && !(g.dc == f.dc && g.idx == f.idx))
         return IFS_EXIST;               /* (nur Schreibung aendern geht) */
+    if (de_err)
+        return IFS_ERR;
+    /* in sich selbst? Der Kernel vergleicht nur die Namen, LANGER~1 und
+       "Langer Name" sind aber dasselbe Verzeichnis: von unten nachsehen */
+    if (f.attr & ATTR_DIR)
+        for (c = par.first, k = 0; c && k < 256; k++) {
+            if (c == f.first)
+                return IFS_ERR;
+            e = dir_entry(d, c, 1);
+            if (!e || e[0] != '.' || e[1] != '.')
+                break;
+            c = e[26] | ((unsigned)e[27] << 8);
+        }
     if (walk(d, from, &f))              /* lookup hat DMABUF benutzt    */
         return IFS_ERR;
     tun_note(d, f.dc, f.idx);           /* langen Namen merken          */
@@ -2470,8 +2570,7 @@ static int __far fat_namepath(int d, const char *path, char *out, int shortn)
             return -1;
         name83(e, s);
         if (!shortn && !vol[d].vfat) {  /* EA: Name aus dem Zwischenspeicher */
-            unsigned dc2 = f.dc;
-            ea_load(d, dc2);
+            ea_load(d, f.dc);
             e = dir_entry(d, f.dc, f.idx);
             if (e && ea_find(e, ea_tmp)) {
                 uni_take_ea(ea_tmp);
@@ -2546,6 +2645,42 @@ unsigned char ifs_notready;
 
 /* Diskette A: beim Start von Festplatte erst beim ersten Zugriff */
 int floppy_lazy;
+
+/* Ist die Datei canon schon unter ihrem anderen Namen (LANGER~1.TXT statt
+   "Langer Name.txt") offen - zum Schreiben, mit wr ueberhaupt? in_use
+   (kernel.c) vergleicht nur Pfade: DOS-Programme kennen aber nur den
+   Kurznamen, und DEL gab die Cluster einer offenen Datei frei. Ohne '~'
+   in einem der Pfade gibt es keinen zweiten Namen. */
+static int tilde(const char __far *p)
+{
+    while (*p && *p != '~')
+        p++;
+    return *p;
+}
+int __far fat_same(int d, const char *canon, int wr)
+{
+    struct found f;
+    unsigned k, n = 0, pass;
+    if (d < 0 || d >= NDRIVE || !vol[d].used || vol[d].drv != &fat_driver)
+        return 0;
+    for (pass = 0; pass < 2; pass++) {
+        for (k = 1; k < nfiles; k++)
+            if (files[k].refs && files[k].kind == OF_FILE && files[k].f.drive == d &&
+                (wr || (files[k].f.flags & IFS_F_WRITE))) {
+                if (!pass)
+                    n |= tilde(files[k].path) ? 3 : 1;
+                else if (files[k].f.dir_idx == f.idx && files[k].f.dir_clus == f.dc)
+                    return 1;
+            }
+        if (!n || (n == 1 && !tilde(canon)))
+            return 0;
+        if (!pass) {
+            if (revalidate(d) || walk(d, canon, &f) || f.dc == 0xFFFF)
+                return 0;
+        }
+    }
+    return 0;
+}
 
 /* Laufwerk vorhanden (auch unformatiert: FORMAT, DosOpenDrive) */
 int __far vol_present(int d)
@@ -2686,6 +2821,11 @@ int __far ifs_write(struct ifs_file __far *f, unsigned long pos, unsigned sel,
               unsigned off, unsigned len)
 {
     MARK(f->drive);
+    if (len > 0xFFFFFFFFUL - pos) {     /* 4 GB sind voll: die Stelle liefe */
+        len = (unsigned)(0xFFFFFFFFUL - pos);   /* um, und der Rest kaeme */
+        if (!len)                       /* ueber den Anfang der Datei     */
+            return IFS_FULL;
+    }
     return HAS(f->drive, write) ? vol[f->drive].drv->write(f, pos, sel, off, len) : IFS_WP;
 }
 

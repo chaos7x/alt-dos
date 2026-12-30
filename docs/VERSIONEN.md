@@ -32,6 +32,12 @@ Karte dann erst durchprobiert (`sv_listmodes`). Die GUI fragt jetzt schon beim
 Start, solange vorn Text steht. 86Box, 286/25 mit 4 MB und ET4000/W32i: vorher
 1,6 s schwarz, jetzt nicht mehr; dafür dauert der erste Start der Oberfläche
 um diese Zeit länger.
+Dazu 411301eb (30.12.2026), die Durchsicht von `fat.c`, von Hand übertragen (FAT12/16): Schreibfehler der letzten
+Diskettenspur, offene Datei über den Kurznamen löschen, Ordner in sich selbst
+verschieben, voller Datenträger mit `EA DATA. SF`, `LONGNAMES=` auf Platten aus
+`BASEDEV=`, Kurznamen ab 999, E5h als erstes Zeichen, beschädigte
+Verzeichnisse (Einzelheiten auf `main`, „Teil 6“). Geprüft in QEMU, alt gegen
+neu, danach `fsck.fat`. `panic.c` liegt jetzt in KTEXT3 (KTEXT2 war voll).
 
 AT-DOS 5.8 freigegeben (Entscheidung des Nutzers, 28.12.2026: „Beide
 freigeben“, zusammen mit der 6.8.1): Zweig `5.8`, Quellen wie `test-5.8`

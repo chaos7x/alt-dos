@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 /*
- * AT-DOS 5.6 - Absturzprotokoll (KTEXT2), aus 6.3 zurueckportiert
+ * AT-DOS 5.6 - Absturzprotokoll (KTEXT3), aus 6.3 zurueckportiert
  *
  * panic() (kernel.c) legt Meldung, Version, Task und das Ende des
  * DMESG-Rings in einen Puffer (2 KB, beim Start angelegt) und schreibt

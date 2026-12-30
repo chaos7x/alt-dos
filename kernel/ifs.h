@@ -97,6 +97,8 @@ extern struct volume vol[NDRIVE];
 extern struct ifs_driver fat_driver, pre_driver, mod_driver;
 extern int floppy_lazy;
 
+void __far fat_lfncfg(void);             /* fat.c: nach der CONFIG.SYS     */
+int __far fat_same(int d, const char *canon, int wr);   /* fat.c        */
 int __far ifs_mount(int drive, int blk, unsigned long start, struct ifs_driver *drv);
 /* modfs.c (KTEXT3): Partitionen der IFS-Module (HPFS) */
 int __far mod_mount(int drive);
