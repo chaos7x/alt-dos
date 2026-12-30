@@ -105,3 +105,6 @@ msgstr "The drive was not changed.\r\n"
 
 msgid "Schreibfehler während des letzten Schritts - das Laufwerk ist beschädigt.\r\n"
 msgstr "Write error during the last step - the drive is damaged.\r\n"
+
+msgid "Zu viele fehlerhafte Cluster für die Umwandlung."
+msgstr "Too many bad clusters for the conversion."

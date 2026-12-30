@@ -27,7 +27,8 @@ static unsigned ncand;
 static unsigned long root_n;            /* Sektoren des Stammverzeichnisses */
 
 /* ---- Verzeichnis lesen ------------------------------------------------ */
-static unsigned u_first, u_clus, u_left, u_off;
+static unsigned u_first, u_clus, u_left, u_off, u_cnt;
+static int u_err;                       /* Verzeichnis nicht lesbar      */
 static unsigned long u_lba, u_cur;
 
 static void u_open(unsigned first)
@@ -37,6 +38,8 @@ static void u_open(unsigned first)
     u_lba = first ? clus_lba(first) : root_lba;
     u_left = first ? spc : (unsigned)root_n;
     u_off = 512;
+    u_cnt = 0;
+    u_err = 0;
 }
 
 /* naechster Eintrag (in dsec, Sektor u_cur), 0 = Ende */
@@ -49,14 +52,16 @@ static unsigned char *u_next(void)
             if (!u_first)
                 return 0;
             c = fat_get(u_clus);
-            if (!valid(c))
-                return 0;
+            if (!valid(c) || ++u_cnt > (16384U >> shift))
+                return 0;               /* Ende oder Schleife (8 MB)     */
             u_clus = c;
             u_lba = clus_lba(c);
             u_left = spc;
         }
-        if (load_dsec(u_lba))
+        if (load_dsec(u_lba)) {
+            u_err = 1;
             return 0;
+        }
         u_cur = u_lba++;
         u_left--;
         u_off = 0;
@@ -160,7 +165,7 @@ static int chain(const unsigned char *e, int build)
     if (!valid(c) || fat_get(c) != 0)
         return 0;
     bytes = (unsigned long)512 << shift;
-    for (need = 0; size > 0; need++)    /* ohne 32-Bit-Division           */
+    for (need = 0; size > 0 && need <= clusters; need++)    /* ohne Division */
         size = size > bytes ? size - bytes : 0;
     for (n = 0; n < need && c <= maxc; c++) {
         if (fat_get(c) != 0)

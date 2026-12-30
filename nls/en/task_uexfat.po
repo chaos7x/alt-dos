@@ -165,3 +165,6 @@ msgstr "/BOOT is turned off in this edition (exFAT read-only).\n"
 
 msgid "Schreibfehler, nicht alles wurde korrigiert.\n"
 msgstr "Write error, not everything was corrected.\n"
+
+msgid "Verzeichnis nicht lesbar"
+msgstr "Directory not readable"

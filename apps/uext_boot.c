@@ -230,7 +230,7 @@ static int bt_inst(unsigned long hidden, unsigned len)
             c = '_';
         bt[43 + k] = c;
     }
-    if (wr_secs(0, bt, 2) || wr_secs(2, sb, 2))
+    if (wr_secs(0, bt, 2) || wr_secs(2, sb, 2) || !all_written())
         goto ioerr;
     DosClose(hd);
     puts("Startcode f\x81r ext2/ext3 geschrieben.\n");

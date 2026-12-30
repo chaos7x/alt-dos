@@ -126,3 +126,18 @@ msgstr "No errors found.\n"
 
 msgid "Schreibfehler, nicht alles wurde korrigiert.\n"
 msgstr "Write error, not everything was corrected.\n"
+
+msgid "Verzeichnis nicht lesbar oder zu tief - nicht ganz durchsucht."
+msgstr "Directory unreadable or too deep - not fully searched."
+
+msgid "Verlorene Zuordnungseinheiten werden deshalb nicht gesucht.\n"
+msgstr "Lost allocation units are therefore not searched for.\n"
+
+msgid "Schreibfehler.\n"
+msgstr "Write error.\n"
+
+msgid "FAT 1 teilweise nicht lesbar, Kopie 2 wird benutzt.\n"
+msgstr "FAT 1 partly unreadable, using copy 2.\n"
+
+msgid "FAT nicht lesbar.\n"
+msgstr "FAT unreadable.\n"

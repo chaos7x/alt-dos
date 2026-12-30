@@ -57,7 +57,7 @@ static unsigned useds[NBMSEG], nbm, upseg[UPCASE_SEGS], uplen;
 static unsigned long nfiles, ndirs, nhidden, sfiles, sdirs, shidden;
 static unsigned char boot[512], pb[512], fsb[512], db[512], es[MAXSET * 32];
 static unsigned long fs_no = 0xFFFFFFFFUL, db_no = 0xFFFFFFFFUL;
-static unsigned char db_dirty;
+static unsigned char db_dirty, db_err;  /* db_err: Verzeichnis unlesbar  */
 static char args[FAPI_ARGLEN], pathbuf[300];
 
 struct frm {                            /* offenes Verzeichnis           */
@@ -410,8 +410,10 @@ static unsigned char *dent(struct frm *f, unsigned long idx)
         if (db_flush())
             return 0;
         db_no = 0xFFFFFFFFUL;
-        if (rd_secs(sec, db, 1))
+        if (rd_secs(sec, db, 1)) {
+            db_err = 1;
             return 0;
+        }
         db_no = sec;
     }
     return db + 32 * ((unsigned)idx & 15);
@@ -645,7 +647,12 @@ static void walk_all(void)
     while (dep && !broken) {
         f = &stk[dep - 1];
         pathbuf[f->plen] = 0;
+        db_err = 0;
         e = dent(f, f->pos);
+        if (!e && db_err) {
+            report("Verzeichnis nicht lesbar");
+            left = 1;
+        }
         if (!e || e[0] == 0) {
             dep--;
             continue;
@@ -762,7 +769,8 @@ static void load_upcase(void)
 static void check_bitmap(void)
 {
     unsigned long si, nsec = (nclus + 4095) >> 12, c, b, lost = 0, miss = 0, cl;
-    unsigned i, chg;
+    unsigned i, chg, hold = left;       /* nicht alles gesehen: Verlorenes
+                                           koennte benutzt sein          */
     unsigned char m, __far *p;
 
     if (!bm_first) {
@@ -789,8 +797,11 @@ static void check_bitmap(void)
             if (((pb[i >> 3] >> (i & 7)) & 1) != ((*p & m) != 0)) {
                 if (*p & m)
                     miss++;
-                else
+                else {
                     lost++;
+                    if (hold)
+                        continue;
+                }
                 pb[i >> 3] ^= (unsigned char)(1 << (i & 7));
                 chg = 1;
             }
@@ -803,7 +814,7 @@ static void check_bitmap(void)
         problem();
         put_num(lost, 0);
         puts(" verlorene Cluster");
-        puts(fix && !broken ? " freigegeben.\n" : " gefunden.\n");
+        puts(fix && !broken && !hold ? " freigegeben.\n" : " gefunden.\n");
     }
     if (miss) {
         problem();
@@ -953,6 +964,8 @@ static int do_boot(const char *file)
         if (rd_secs(k, pb, 1) || wr_secs(12 + k, pb, 1))
             s = 0;
     boot_sum(12, &bad);
+    if (!all_written())
+        s = 0;
     DosClose(hd);
     if (!s || bad) {
         puts("Fehler beim Schreiben des Bootbereichs.\n");

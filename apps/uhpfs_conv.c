@@ -249,6 +249,47 @@ static void relocate(unsigned long s)
     cv_moved++;
 }
 
+/* Fehlerhafte Cluster der FAT: im HPFS belegt und in der Schadliste.
+   -> Sektoren; w = 0 zaehlen und belegen, 1 Liste schreiben */
+#define CV_NBL 64                       /* Bloecke der Liste             */
+static unsigned long cv_bl[CV_NBL];
+
+static unsigned long cv_bad(int w)
+{
+    unsigned long c, s, k = 0;
+    unsigned i, j = 0, bl = 0;
+    if (w)
+        zero(bb, 2048);
+    for (c = 2; c < f_nclus + 2 && !cv_err; c++) {
+        if (fat_get(c) != F_BAD || cv_err)
+            continue;
+        s = f_data + ((c - 2) << f_sh);
+        for (i = 0; i < f_spc; i++, s++) {
+            if (s >= n)
+                break;
+            k++;
+            if (!w) {
+                if (!getbit(s)) {
+                    setbit(s);
+                    nused++;
+                }
+                continue;
+            }
+            if (j == 511) {
+                wr32(bb, cv_bl[bl + 1]);
+                if (wr_secs(cv_bl[bl++], bb, 4))
+                    cv_err = 1;
+                zero(bb, 2048);
+                j = 0;
+            }
+            wr32(bb + 4 + 4 * j++, s);
+        }
+    }
+    if (w && wr_secs(cv_bl[bl], bb, 4))
+        cv_err = 1;
+    return k;
+}
+
 /* ---- Verzeichnis lesen (Sektor fuer Sektor) ----------------------------- */
 static unsigned long rd_clus, rd_sec, rd_left;
 static unsigned rd_in;
@@ -530,7 +571,7 @@ static void add_rec(const unsigned char *nm, unsigned nl, unsigned long fno, uns
 {
     unsigned ln = (31 + nl + 3) & ~3U, i;
     unsigned char __far *r;
-    if (neoff >= CV_MAXREC || (unsigned long)etop + ln > 0xFFF0UL) {
+    if (neoff >= CV_MAXREC || (unsigned long)etop + ln > 0xFFC0UL) {  /* +36: ^A^A */
         cv_fail("Ein Verzeichnis hat zu viele Eintr\x84ge f\x81r die Umwandlung.");
         return;
     }
@@ -756,7 +797,7 @@ static void fn_head(unsigned char *b, const unsigned char *nm, unsigned nl, unsi
 /* Bereiche der Datei ab Cluster c fuer size Bytes sammeln */
 static void gather(unsigned long c, unsigned long size)
 {
-    unsigned long need = (size + 511) >> 9, fs = 0, s, take, k, guard = 0;
+    unsigned long need = secs_of(size), fs = 0, s, take, k, guard = 0;
     nex = 0;
     while (need && !cv_err) {
         if (c < 2 || c >= f_nclus + 2) {
@@ -1012,7 +1053,7 @@ done:
 static int do_convert(void)
 {
     static struct fapi_fsinfo cfi;
-    unsigned long tot, l, s, nd, mid, cpdir, cpdata, uid, hotfix, spares, sdn[8];
+    unsigned long tot, l, s, nbs2, cut, nd, mid, cpdir, cpdata, uid, hotfix, spares, sdn[8];
     unsigned i, k, nbs;
     unsigned char *b = pb;
 
@@ -1123,20 +1164,35 @@ static int do_convert(void)
     for (l = 0; l < 0x18; l++)
         setbit(l);
     nused = 0x18;
+    tot = n;
+    cut = n = hp_cut(n);
+    nb = (n + BAND - 1) >> 14;
+    for (l = cut; l < tot; l++)         /* faellt weg: nichts dorthin    */
+        setbit(l);
     for (l = 0; l < nb; l++) {
         s = band_loc(l);
         for (i = 0; i < 4; i++)
-            if (s + i < n && !getbit(s + i)) {
+            if (!getbit(s + i)) {
                 setbit(s + i);
                 nused++;
-                relocate(s + i);
             }
     }
     if (!getbit(n - 1)) {
         setbit(n - 1);
         nused++;
     }
-    relocate(n - 1);
+    /* erst wenn alle festen Stellen vergeben sind, umziehen - sonst kaeme
+       ein Cluster auf die Bitmap eines spaeteren Bands */
+    n = tot;
+    for (l = 0; l < nb; l++)
+        for (i = 0; i < 4; i++)
+            relocate(band_loc2(l, cut) + i);
+    for (l = cut - 1; l < tot; l++)
+        relocate(l);
+    n = cut;
+    nbs2 = cv_bad(0);                   /* fehlerhafte Cluster sperren   */
+    if (nbs2 > 511UL * CV_NBL)
+        cv_fail("Zu viele fehlerhafte Cluster f\x81r die Umwandlung.");
     if (cv_err)
         goto fail;
 
@@ -1145,7 +1201,9 @@ static int do_convert(void)
     bmpdir = cv_one(f_data, 4, nbs);
     hotfix = cv_one(f_data, 4, 4);
     spares = cv_one(f_data, 1, 16);
-    badlist = cv_one(f_data, 4, 4);
+    for (l = 0, i = 0; !cv_err && (!i || l < nbs2); l += 511, i++)
+        cv_bl[i] = cv_one(f_data, 4, 4);
+    badlist = cv_bl[0];
     cpdir = cv_one(f_data, 1, 1);
     cpdata = cv_one(f_data, 1, 1);
     uid = cv_one(f_data, 1, 8);
@@ -1198,6 +1256,8 @@ static int do_convert(void)
             first = 0;
         }
     }
+    if (!cv_err && !all_written())
+        cv_fail("Schreibfehler.");
     if (cv_err)
         goto fail;
 
@@ -1208,8 +1268,8 @@ static int do_convert(void)
         wr32(bb + 64 + 4 * i, spares + i);
     if (wr_secs(hotfix, bb, 4) || zero_secs(spares, 16))
         goto werr;
-    zero(bb, 2048);
-    if (wr_secs(badlist, bb, 4) || zero_secs(uid, 8))
+    cv_bad(1);
+    if (cv_err || zero_secs(uid, 8))
         goto werr;
     zero(b, 512);
     wr32(b, 0x894521F7UL);
@@ -1274,6 +1334,7 @@ static int do_convert(void)
     b[9] = 2;
     wr32(b + 12, root);
     wr32(b + 16, n);
+    wr32(b + 20, nbs2);
     wr32(b + 24, bmpdir);
     wr32(b + 32, badlist);
     wr32(b + 40, now);
@@ -1336,7 +1397,7 @@ static int do_convert(void)
     b[511] = 0xAA;
     for (i = 0; i < 62; i++)
         bootcopy[i] = b[i];
-    if (wr_secs(0, b, 1))
+    if (!all_written() || wr_secs(0, b, 1) || !all_written())
         goto werr;
     DosClose(hd);
     if (cfi.flags & FSI_GPT ? gpt_settype(cfi.disk, cfi.hidden, cfi.hidden, GT_DATA, pb)

@@ -89,6 +89,11 @@ vollem Datenträger, EAs von Ordnern, Kurzname von `.profile`; ext2 mit mehr als
 zwei Partitionen, LABEL auf ext3, voller Datenträger, REN auf einen harten Link;
 Kurznamen auf CD; Weiterlesen nach dem Setzen des Datums (Einzelheiten auf
 `main`, „Teil 7“). Geprüft in QEMU, danach `hpfsck.py` und `e2fsck`.
+Dazu ef8daa6b (30.12.2026), die Durchsicht der Prüfprogramme: `CHKDSK /F` bei
+unlesbaren oder sehr tiefen Ordnern, Ordnerketten im Kreis, Schadliste und
+überzähliger Platz auf HPFS, CONVERT FAT nach ext2/ext3 und zurück, HPFS nach FAT
+mit Attributen an Ordnern, Schreibfehler bei FORMAT und CONVERT (Einzelheiten auf
+`main`, „Teil 8“). Geprüft in QEMU, danach `fsck.fat`, `hpfsck.py`, `e2fsck`.
 
 AT-DOS 6.8.1 ist fertig (Auftrag des Nutzers, 28.12.2026: „mach auch eine
 6.8.1 daraus“, Freigabe am selben Tag per Karte: „Beide freigeben“, zusammen

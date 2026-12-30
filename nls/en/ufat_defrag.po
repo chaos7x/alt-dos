@@ -21,3 +21,6 @@ msgstr " file(s) moved"
 
 msgid " fragmentierte Datei(en) blieben (kein freier Bereich gross genug)"
 msgstr " fragmented file(s) left (no free area large enough)"
+
+msgid "Das Dateisystem ist fehlerhaft - zuerst CHKDSK /F. Nichts geändert.\n"
+msgstr "The file system is damaged - run CHKDSK /F first. No change.\n"

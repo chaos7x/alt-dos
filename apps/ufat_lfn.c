@@ -21,6 +21,8 @@ static unsigned fix_off[FIXMAX], nfix;
 static unsigned lfn_orphans, ea_orphans;
 static unsigned long pend_lba[20];
 static unsigned pend_off[20], npend;
+static int fmore;                       /* Liste voll: noch ein Durchgang */
+static int dmore;                       /* mehr als DMAX Verzeichnisse    */
 
 static unsigned char sum83(const unsigned char *e)
 {
@@ -36,6 +38,11 @@ static void orphan_pending(void)
     unsigned i;
     if (!npend)
         return;
+    if (fix && nfix + npend > FIXMAX) {
+        fmore = 1;                      /* erst die Liste abarbeiten     */
+        npend = 0;
+        return;
+    }
     lfn_orphans++;
     for (i = 0; i < npend && nfix < FIXMAX; i++, nfix++) {
         fix_lba[nfix] = pend_lba[i];
@@ -67,7 +74,7 @@ static int is_dir(unsigned dc)
     for (i = 0; i < ndq; i++)
         if (dq[i] == dc)
             return 1;
-    return 0;
+    return dmore;                       /* im Zweifel nachsehen          */
 }
 
 /* Saetze in EA DATA. SF pruefen (Datei bis 64 KB) */
@@ -106,20 +113,23 @@ static void check_ea(void)
         }
     for (k = 0; k < 128; k++)
         dirty[k] = 0;
-    for (pos = 0; pos + 18 <= (unsigned)size; pos += u << 5) {
+    for (pos = 0; pos + 18 <= (unsigned)size; ) {
         u = b[pos + 1];
         if (!u)
             break;
         if (b[pos] != 'L' && b[pos] != 'W')     /* W: UTF-16 (Unicode Stufe 1) */
-            continue;
+            goto next;
         c = b[pos + 2] | ((unsigned)b[pos + 3] << 8);   /* FAT12/16: 16 Bit */
-        if ((c == 0 || is_dir(c)) && dir_has(c, b + pos + 6))
-            continue;
+        if ((c == 0 || is_dir(c)) && (dir_has(c, b + pos + 6) || u_err))
+            goto next;                  /* unlesbar: Namen behalten      */
         ea_orphans++;
         if (fix) {
             b[pos] = 0;                 /* Satz frei                      */
             dirty[pos >> 9] = 1;
         }
+next:   if ((u << 5) > 0xFFFFU - pos)   /* letzter Satz reicht ueber 64 KB */
+            break;
+        pos += u << 5;
     }
     if (!fix || !ea_orphans)
         return;
@@ -144,6 +154,7 @@ static void check_lfn(void)
     for (i = 0; i < ndq; i++) {
         npend = 0;
         nfix = 0;
+        fmore = 0;
         u_open(dq[i]);
         while ((e = u_next()) != 0) {
             if (e[11] == 0x0F && e[0] != 0xE5) {    /* langer Eintrag    */
@@ -179,17 +190,30 @@ static void check_lfn(void)
                 c = rd16(e + 26);
                 for (k = 0; k < ndq && dq[k] != c; k++)
                     ;
-                if (valid(c) && k == ndq && ndq < DMAX)
-                    dq[ndq++] = c;
+                if (valid(c) && k == ndq) {
+                    if (ndq < DMAX)
+                        dq[ndq++] = c;
+                    else
+                        dmore = 1;
+                }
             }
         }
+        if (u_err) {
+            npend = 0;
+            dmore = 1;                  /* Unterverzeichnisse unbekannt   */
+        }
         orphan_pending();
-        if (fix)                        /* erst nach dem Durchlauf        */
+        if (fix) {                      /* erst nach dem Durchlauf        */
             for (k = 0; k < nfix; k++)
                 if (load_dsec(fix_lba[k]) == 0) {
                     dsec[fix_off[k]] = 0xE5;
-                    wr_sec(fix_lba[k], dsec);
-                }
+                    if (wr_sec(fix_lba[k], dsec))
+                        fmore = 0;
+                } else
+                    fmore = 0;
+            if (fmore && nfix)
+                i--;                    /* dasselbe Verzeichnis nochmal   */
+        }
     }
     check_ea();
     if (lfn_orphans) {

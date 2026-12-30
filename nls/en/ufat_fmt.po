@@ -53,3 +53,6 @@ msgstr "Format complete.\r\n\r\n"
 
 msgid "\r\nDatenträger-Seriennummer: "
 msgstr "\r\nVolume serial number: "
+
+msgid "Schreibfehler.\r\n"
+msgstr "Write error.\r\n"
