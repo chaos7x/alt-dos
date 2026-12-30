@@ -142,7 +142,7 @@ für Programme, die den Audio Compression Manager benutzen. Sie sucht den
 Dekoder in derselben Liste (`apps/codreg.c`) und ruft ihn über `codblk.c`,
 bis zu acht Ströme zugleich. Geladen wird sie nur von Programmen, die sie
 brauchen; eine andere `MSACM.DLL` im aktuellen Verzeichnis
-  oder in `\DOS` geht vor.
+oder in `\DOS` geht vor.
 
 - Dekodiert MS- und IMA-ADPCM, A-law, u-law und MP3 nach PCM (8 oder 16 Bit,
   Rate und Kanäle wie die Quelle), rechnet PCM um (Rate ohne Filter).
@@ -151,12 +151,62 @@ brauchen; eine andere `MSACM.DLL` im aktuellen Verzeichnis
 - Verdichtet nicht: `acmStreamOpen` meldet `ACMERR_NOTPOSSIBLE`. Ohne
   Auswahldialog (`acmFormatChoose`: nicht unterstützt), ohne Filter, ohne
   fremde `.ACM`-Treiber.
-- `waveOutOpen`, MCI und der Ton von AVI-Dateien nehmen weiter nur PCM.
+- `waveOutOpen`, MCI und AVI brauchen es nicht: nächster Abschnitt.
 
 Prüfprogramm `ACMTEST` (`gui/demo/acmtest.c`, nur Platte): neun Fälle in QEMU,
 auch in getrenntem Prozess (`SET WIN16PROC=1`), Ergebnis wie ffmpeg; auf
 Pentium 75 und Pentium II in 86Box dasselbe Byte für Byte. Mit einem fremden
 Programm, das ACM benutzt, noch nicht geprüft.
+
+### Tonausgabe der Oberfläche: AVI, waveOut, MCI, Systemklänge
+
+`waveOutOpen` (auch 32 Bit), MCI `waveaudio`, `sndPlaySound` und die
+Tonspur von AVI-Dateien nehmen seit 30.12.2026 außer PCM auch MS- und
+IMA-ADPCM, A-law, u-law, MP3 und MP2. Der Dekoder sitzt an einer Stelle,
+unter dem gemeinsamen Tonstrom in `gui/mmsystem.c`:
+
+    waveOut  sndPlaySound  MCI waveaudio  AVI
+        └────────┴──────┬──────┴───────────┘
+                  st_open, st_write            mmsystem.c
+                   PCM │      │ verdichtet
+                       │   gui/mmdec.c -> WAVEDEC.DLL -> *.COD
+                       └──────┴── AUD_WRITE
+
+- **`WAVEDEC.DLL`** (`gui/wavedec.c`, 4 KB, Diskette 8) hält einen Strom,
+  sucht den Dekoder in der Liste (`apps/codreg.c`, also auch eigene) und
+  wird erst mit dem ersten verdichteten Klang geladen. Aufträge in
+  `gui/wavedec.h`. GUI.EXE wächst in DGROUP nicht.
+- **Zeit**: gerechnet wird mit den gespielten Millisekunden der Karte, nicht
+  mit Byte der Datei. `nAvgBytesPerSec` gilt nur bei MP3 und MP2; bei
+  ADPCM und G.711 rechnet `dec_avg` es aus Blockgröße und Rate aus (viele
+  Dateien tragen dort Falsches ein). Bei MP3 in WAV zählt der Abschnitt
+  `fact`, wenn es ihn gibt (VBR-Dateien nennen 0).
+- **AVI**: `dwSampleSize` 0 heißt ein MP3-Rahmen je Stück; Länge und
+  Springen gehen dann über `dwRate/dwScale`. Bis 131.072 Tonstücke.
+- `waveOut` nimmt Puffer beliebiger Länge, auch mitten im Block. Fertig
+  gemeldet wird ein Puffer, wenn sein Ton gespielt ist.
+- Aufnahme (`waveIn`) bleibt PCM. AAC, FLAC und Vorbis gehen hier nicht,
+  dafür sind PLAY und die Medienwiedergabe da.
+
+Prüfprogramm `WAVETEST` (`gui/demo/wavetest.c`, nur Platte): `waveOut` mit
+Stelle, Abbruch und Neubeginn, MCI mit Teilstück, Stelle und Pause,
+`sndPlaySound`. QEMU: MS-ADPCM gleich bis aufs letzte Bit mit ffmpeg, MP3
+höchstens 2 Stufen daneben, auch in getrenntem Prozess. AVI mit MP3, MP2,
+MS-, IMA-ADPCM, u-law und PCM: ganz, Pause, Springen, Ton und Bild nach
+dem Sprung an derselben Stelle; 14 beschädigte Dateien ohne Absturz.
+86Box: Cinepak 320×240 mit 15 Bildern und MP3 (44,1 kHz stereo) auf dem
+Pentium 75 und dem Pentium II ohne Lücke im aufgenommenen Ton. Win32-Programme und fremde
+Videos mit verdichtetem Ton sind noch nicht geprüft.
+
+### Fenster „Codecs“ in der Systemsteuerung
+
+`CTLCODEC.EXE` (Diskette 8, `apps/task_ctlcodec.c`) zeigt alle Module mit
+Art und Stand, darunter Name, Datei, Formate und Anforderungen des
+gewählten. Ausschalten und Einschalten, Hinzufügen (prüft das Modul, fragt
+vor dem Ersetzen und kopiert es nach `\DOS\SYSTEM`), Entfernen (nur eigene
+Einträge, die Datei bleibt). Änderungen gelten ab der nächsten Datei. Die
+Liste ändert `apps/codedit.c`, dieselbe Quelle wie für `CODECS.EXE`.
+Geprüft in QEMU, deutsch und englisch.
 
 Noch nicht dabei: Video.
 

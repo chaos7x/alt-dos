@@ -284,6 +284,23 @@ def i_cpmidi():
     return p
 
 
+def i_cpcodec():
+    """Codecs: Baustein mit Beinen, darauf eine Note"""
+    p = Pic()
+    for y in range(6, 27, 5):                   # Beine
+        p.rect(1, y, 4, y + 2, LGRY, BLK)
+        p.rect(27, y, 30, y + 2, LGRY, BLK)
+    p.rect(4, 2, 27, 29, DGRY, BLK)
+    p.hline(5, 26, 3, LGRY)
+    p.vline(5, 3, 28, LGRY)
+    p.rect(12, 7, 13, 21, YEL)                  # Note
+    p.rect(20, 7, 21, 19, YEL)
+    p.rect(12, 7, 21, 9, YEL)
+    p.rect(9, 20, 13, 23, YEL)
+    p.rect(17, 18, 21, 21, YEL)
+    return p
+
+
 def i_cpcursor():
     """Cursor: grosser Pfeil, dahinter Sanduhr und Fadenkreuz"""
     p = Pic()
@@ -838,7 +855,7 @@ ICONS = {
     'CPMAUS': i_cpmaus, 'CPTAST': i_cptast, 'CPZEIT': i_cpzeit,
     'CPLAND': i_cpland, 'CPKLANG': i_cpklang, 'CPSCHR': i_cpschr,
     'CPDESK': i_cpdesk, 'CPPORT': i_cpport, 'CPSYS': i_cpsys, 'CPNETZ': i_cpnetz, 'CPCURSOR': i_cpcursor,
-    'CPKONSOL': i_cpkonsol, 'CPDIENST': i_cpdienst, 'CPMIDI': i_cpmidi,
+    'CPKONSOL': i_cpkonsol, 'CPDIENST': i_cpdienst, 'CPMIDI': i_cpmidi, 'CPCODEC': i_cpcodec,
     'CPANZ': i_cpanz, 'CPDRUCK': i_cpdruck, 'SOUNDREC': i_soundrec,
     'CDPLAYER': i_cdplayer, 'POPUP': i_popup, 'MEDIA': i_media,
     'DISKMAN': i_diskman, 'DEVMGR': i_devmgr, 'CFGEDIT': i_cfgedit, 'PIFEDIT': i_pifedit, 'TASKMGR': i_taskmgr,

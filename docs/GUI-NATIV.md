@@ -1562,6 +1562,9 @@ NetBIOS, Registrierung, QEMU-Gastagent (nur 6.x).
 
 **MIDI-Mapper** (`CTLMIDI.EXE`, 26.12.2026): `docs/MULTIMEDIA.md` „Stufe 6“.
 
+**Codecs** (`CTLCODEC.EXE`, 30.12.2026, 6.9): `docs/CODEC.md` „Fenster
+„Codecs“ in der Systemsteuerung“.
+
 **Geräte** ruft den Geräte-Manager `DEVMGR.EXE` auf (nur 6.x). Ab 17
 Bereichen zeigt die Systemsteuerung fünf Symbole je Zeile.
 

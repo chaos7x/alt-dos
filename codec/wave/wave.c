@@ -6,7 +6,8 @@
  * IMA "Recommended Practices", ITU-T G.711).
  *
  * Angaben fuer CX_OPEN: der fmt-Teil der Datei (WAVEFORMATEX samt Anhang).
- * Die Eingabe ist ein Strom ganzer Bloecke (nBlockAlign), je Aufruf einer.
+ * Die Eingabe ist ein Strom ganzer Bloecke (nBlockAlign), je Aufruf einer;
+ * bei A-law und u-law darf er in beliebigen Stuecken kommen.
  */
 #include "../codec.h"
 #include "../codlib.h"
@@ -206,10 +207,13 @@ int codec_main(struct codec_req *r)
     n = r->inlen;
     if (n > t->align)
         n = t->align;
-    if (n < t->align && !(r->opt & CD_LAST))
+    if (t->fmt == CODEC_ID('a','l','a','w') || t->fmt == CODEC_ID('u','l','a','w')) {
+        if (n > t->ch)                  /* kein Block: gleich, was da ist    */
+            n -= n % t->ch;
+    } else if (n < t->align && !(r->opt & CD_LAST))
         return CR_MORE;
-    if (!n)
-        return CR_END;
+    if (!n || (n < t->ch && !(r->opt & CD_LAST)))
+        return r->opt & CD_LAST ? CR_END : CR_MORE;
     if (t->fmt == CODEC_ID('m','s','a','d'))
         r->made = ms(t, f, n, (short *)r->out);
     else if (t->fmt == CODEC_ID('i','m','a','w'))

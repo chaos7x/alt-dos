@@ -1,0 +1,116 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_ctlcodec.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "Codecs"
+msgstr "Codecs"
+
+msgid "Die Datei lΣ▀t sich nicht ÷ffnen."
+msgstr "The file cannot be opened."
+
+msgid "Die Datei ist weder ein Dateileser noch ein Dekoder fⁿr AT-DOS."
+msgstr "The file is neither a reader nor a decoder for AT-DOS."
+
+msgid "Die Liste ist voll."
+msgstr "The list is full."
+
+msgid "CODECS.INI lΣ▀t sich nicht schreiben."
+msgstr "CODECS.INI cannot be written."
+
+msgid "Der Eintrag in der Registry lie▀ sich nicht schreiben."
+msgstr "The registry entry could not be written."
+
+msgid "Der Dateiname ist zu lang."
+msgstr "The file name is too long."
+
+msgid "Die Datei fehlt."
+msgstr "File is missing."
+
+msgid "Braucht einen Pentium."
+msgstr "Needs a Pentium."
+
+msgid "Braucht einen 486 mit Koprozessor."
+msgstr "Needs a 486 with coprocessor."
+
+msgid "Braucht einen 486."
+msgstr "Needs a 486."
+
+msgid "Braucht einen Koprozessor."
+msgstr "Needs a coprocessor."
+
+msgid "&Einschalten"
+msgstr "Turn &on"
+
+msgid "&Ausschalten"
+msgstr "Turn &off"
+
+msgid "aus"
+msgstr "off"
+
+msgid "fehlt"
+msgstr "none"
+
+msgid "eigener"
+msgstr "added"
+
+msgid "mitgeliefert"
+msgstr "built in"
+
+msgid "\tDateileser\t"
+msgstr "\tReader\t"
+
+msgid "\tDekoder\t"
+msgstr "\tDecoder\t"
+
+msgid "Codec hinzufⁿgen"
+msgstr "Add codec"
+
+msgid "Codecs (*.COD;*.RDR)|*.COD;*.RDR|Alle Dateien (*.*)|*.*"
+msgstr "Codecs (*.COD;*.RDR)|*.COD;*.RDR|All files (*.*)|*.*"
+
+msgid " gibt es in \\DOS\\SYSTEM schon. Ersetzen?"
+msgstr " is already in \\DOS\\SYSTEM. Replace?"
+
+msgid "Der DatentrΣger ist voll."
+msgstr "The disk is full."
+
+msgid "Die Datei wird gerade benutzt oder ist schreibgeschⁿtzt."
+msgstr "The file is in use or write-protected."
+
+msgid "Die Datei lΣ▀t sich nicht kopieren."
+msgstr "The file cannot be copied."
+
+msgid " aus der Liste nehmen? Die Datei selbst bleibt erhalten."
+msgstr " - remove from the list? The file itself is kept."
+
+msgid "&Dateileser und Dekoder fⁿr Ton:"
+msgstr "&Readers and decoders for sound:"
+
+msgid "Name:"
+msgstr "Name:"
+
+msgid "Datei:"
+msgstr "File:"
+
+msgid "Formate:"
+msgstr "Format:"
+
+msgid "&Hinzufⁿgen..."
+msgstr "&Add..."
+
+msgid "&Entfernen"
+msgstr "&Remove"
+
+msgid "Schlie▀en"
+msgstr "Close"
+
+msgid "H&ilfe"
+msgstr "&Help"
+
+msgid "CTLCODEC läuft nur in der Oberfläche (GUI). Ohne Oberfläche: CODECS.\r\n"
+msgstr "CTLCODEC only runs in the desktop (GUI). Without it: CODECS.\r\n"
+
+msgid "SYSTEM\\CurrentControlSet\\Control\\MediaCodecs"
+msgstr "SYSTEM\\CurrentControlSet\\Control\\MediaCodecs"
+
+msgid "Modules"
+msgstr "Modules"

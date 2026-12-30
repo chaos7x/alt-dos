@@ -333,11 +333,17 @@ static DWORD cb16(DWORD cb, DWORD fl)
 }
 static DWORD __far __cdecl m_waveOutOpen(DWORD ph, DWORD dev, DWORD pf, DWORD cb, DWORD inst, DWORD fl)
 {
-    PCMWAVEFORMAT f;
+    WAVEFMT f;
     WORD h = 0, r;
     DWORD v;
-    GET(pf, &f, sizeof(f));
-    r = waveOutOpen(ph ? &h : 0, LOWORD(dev), &f, cb16(cb, fl), inst, fl & ~8UL);
+    GET(pf, &f, sizeof(f.f));
+    f.cb = 0;
+    if (f.f.wFormatTag != 1) {          /* WAVEFORMATEX mit Anhang       */
+        GET(pf + 16, &f.cb, 2);
+        if (f.cb)
+            GET(pf + 18, f.x, WAVEFMTN(&f) - 18);
+    }
+    r = waveOutOpen(ph ? &h : 0, LOWORD(dev), &f.f, cb16(cb, fl), inst, fl & ~8UL);
     v = h;
     if (!r && ph && !(fl & WAVE_FORMAT_QUERY))
         PUT(ph, &v, 4);

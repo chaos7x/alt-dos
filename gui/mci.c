@@ -321,7 +321,16 @@ static void notify(WORD id, WORD wnd, WORD code)
 }
 
 /* ---- Zeit: intern Wave = Byte der Daten, Sequenzer = ms ----------------- */
-static DWORD bps(void) { return (DWORD)S->mw_f.nSamplesPerSec * S->mw_f.nBlockAlign; }
+static DWORD bps(void)
+{
+    return S->mw_f.wFormatTag > 1 ? S->mw_f.nAvgBytesPerSec :   /* verdichtet */
+           (DWORD)S->mw_f.nSamplesPerSec * S->mw_f.nBlockAlign;
+}
+/* Werte <-> Byte: verdichtet ueber die mittlere Rate (/ 4: passt so in 32 Bit) */
+static DWORD smp(DWORD v, DWORD von, DWORD nach)
+{
+    return von > 3 ? (v / von) * nach + (v % von) * (nach >> 2) / (von >> 2) : 0;
+}
 /* den Film dieses Geraets waehlen (avi.c kennt mehrere) */
 static void avu(struct mdev FAR *d)
 {
@@ -340,7 +349,7 @@ static DWORD to_int(struct mdev FAR *d, DWORD v)
     if (d->tfmt == MCI_FORMAT_BYTES)
         return v;
     if (d->tfmt == MCI_FORMAT_SAMPLES)
-        return v * S->mw_f.nBlockAlign;
+        return S->mw_f.wFormatTag > 1 ? smp(v, S->mw_f.nSamplesPerSec, b) : v * S->mw_f.nBlockAlign;
     return (v / 1000) * b + (v % 1000) * b / 1000;
 }
 static DWORD from_int(struct mdev FAR *d, DWORD v)
@@ -355,7 +364,8 @@ static DWORD from_int(struct mdev FAR *d, DWORD v)
     if (d->tfmt == MCI_FORMAT_BYTES)
         return v;
     if (d->tfmt == MCI_FORMAT_SAMPLES)
-        return S->mw_f.nBlockAlign ? v / S->mw_f.nBlockAlign : 0;
+        return S->mw_f.wFormatTag > 1 ? smp(v, b, S->mw_f.nSamplesPerSec) :
+               S->mw_f.nBlockAlign ? v / S->mw_f.nBlockAlign : 0;
     return b ? (v / b) * 1000 + (v % b) * 1000 / b : 0;
 }
 static DWORD d_len(struct mdev FAR *d)

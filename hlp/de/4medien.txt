@@ -67,3 +67,21 @@ Manche Bänke bringen eigene Klänge mit, die ins RAM der Karte müssen. Reicht 
 
 == Bei jedem Start
 Die Bank bleibt bis zum Ausschalten in der Karte. Soll sie immer geladen sein, tragen Sie AWELOAD in die AUTOEXEC.CMD ein, bei einer anderen Bank als SYNTHGM.SBK mit deren Namen dahinter.
+
+@thema CTLCODEC Codecs
+@stichwort Codecs; Dekoder; Dateileser; MP3-Dateien; AAC; FLAC; ADPCM; CODECS.INI
+Das Fenster zeigt, womit AT-DOS verdichteten Ton abspielt. Sie öffnen es in der [[CONTROL|Systemsteuerung]] mit dem Symbol „Codecs“.
+
+Dateileser :: öffnet eine Dateiart wie MP3, M4A oder OGG
+Dekoder :: wandelt ein Tonformat in Ton um
+
+Die Module gelten für die [[MEDIA|Medienwiedergabe]], für PLAY, für den Ton von Videos und für Windows-Programme.
+
+== Liste
+„mitgeliefert“ gehört zu AT-DOS, „eigener“ haben Sie hinzugefügt oder geändert, „aus“ ist abgeschaltet. Bei „fehlt“ gibt es die Datei nicht. Unter der Liste stehen Name, Datei und Formate des gewählten Moduls.
+
+Ausschalten :: das Modul wird nicht mehr benutzt, bis Sie es wieder einschalten
+Hinzufügen :: prüft ein Modul (.COD oder .RDR) und kopiert es nach \DOS\SYSTEM
+Entfernen :: nimmt Ihren Eintrag aus der Liste. Die Datei bleibt.
+
+Was Sie hinzufügen, geht vor. Jede Änderung gilt ab der nächsten Datei, die Sie öffnen. Auf der Befehlszeile tut CODECS dasselbe.

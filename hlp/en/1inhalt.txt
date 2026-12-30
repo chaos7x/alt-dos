@@ -39,6 +39,7 @@ Click a green word to open that topic. In most programs F1 takes you straight to
 [[SOUNDREC|Sound Recorder]] :: record sounds
 [[CTLMIDI|MIDI Mapper]] :: assign MIDI channels
 [[CTLAWE|Sound Bank]] :: load sounds into the AWE32/64
+[[CTLCODEC|Codecs]] :: manage sound formats such as MP3
 
 == Managing the computer
 [[SYSINFO|Diagnostics]] :: what is in the computer

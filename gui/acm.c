@@ -28,27 +28,11 @@ typedef WORD HACMDRV;                   /* Kennung = Nummer 1..NDRV; offen:
                                            dieselbe + 100h                   */
 typedef struct strm *PSTRM;
 
-/* ---- Hilfen (util.c braucht SS = DS) ------------------------------------- */
-char up(char c) { return c >= 'a' && c <= 'z' ? c - 32 : c; }
-void scopy(char *d, const char *s, unsigned n)
-{
-    while (n > 1 && *s)
-        *d++ = *s++, n--;
-    if (n)
-        *d = 0;
-}
-void scat(char *d, const char *s, unsigned n)
-{
-    while (n && *d)
-        d++, n--;
-    scopy(d, s, n);
-}
-int same(const char *a, const char *b)
-{
-    while (*a && up(*a) == up(*b))
-        a++, b++;
-    return !*a && !*b;
-}
+/* ---- Hilfen (Zeichenketten: dllutil.c) ------------------------------------- */
+char up(char c);
+void scopy(char *d, const char *s, unsigned n);
+void scat(char *d, const char *s, unsigned n);
+int same(const char *a, const char *b);
 static void fset(void FAR *p, int c, WORD n)
 {
     BYTE FAR *q = p;

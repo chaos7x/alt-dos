@@ -35,6 +35,7 @@
 #define HLP_CDPLAYER  320
 #define HLP_CTLMIDI   330
 #define HLP_CTLAWE    340
+#define HLP_CTLCODEC  350
 #define HLP_SYSINFO   400
 #define HLP_DEVMGR    410
 #define HLP_DISKMAN   420
