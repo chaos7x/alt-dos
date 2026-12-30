@@ -314,6 +314,13 @@ Grafikschnittstelle endgültig fest (Abschnitt „Trennung von Kernel und Subsys
   Befehlen geschätzt, nicht in 86Box gemessen. Über die Hälfte davon ist die
   IDCT, dort lohnt sich ein eigener Kern.
 - Einbau als Dateileser und Dekoder im Codec-Dienst (`docs/CODEC.md`).
+- **Umfang** (Vorschlag, der Nutzer stimmt „im Prinzip“ zu, 30.12.2026): Die
+  6.10 bleibt bei den Formaten der Zeit. Weitere Kandidaten aus libavcodec sind
+  Indeo und die älteren Microsoft-Codecs (Cinepak gibt es schon,
+  `docs/MULTIMEDIA.md`); einzeln weder geprüft noch zugesagt.
+- **H.264/HEVC** aus MKV, MP4 und MOV gehören in die 7.x. Idee des Nutzers:
+  später „vielleicht als Backport“ für die 6.x, gedacht für VMs. Kein Auftrag;
+  vorher Rechenzeit, Speicher und Patente klären.
 - **Falle**: Es gibt `.MPG` mit DivX 3 in der MPEG-1-Hülle, ohne Hinweis im Kopf
   und mit Bildern, die nicht an Paketgrenzen beginnen. Kennzeichen: keine
   Startcodes 000001B3h/00h im Strom E0h. Wo das nächste Bild anfängt, zeigt nur
