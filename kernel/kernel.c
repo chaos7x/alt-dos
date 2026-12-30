@@ -5115,7 +5115,7 @@ void blk_cache_init(unsigned kb)
     for (i = 0; i < bc_minch; i++)      /* so viel, wie der Speicher hergibt */
         if (bc_chunk_get(i))
             break;
-    bc_delay = cache_s > 60 ? 60 * 18 : cache_s * 18 + cache_s / 5;
+    bc_delay = (cache_s > 60 ? 60 : cache_s) * 100;     /* Takte (100 Hz) */
     mem_reclaim = bc_reclaim;
 }
 
@@ -5162,7 +5162,7 @@ static unsigned bc_reclaim(unsigned units)
     return freed;
 }
 
-/* fehlen Stuecke, und ist der letzte Versuch 5 s her? */
+/* fehlen Stuecke, und ist der letzte Versuch 0,9 s her? */
 static int bc_short(void)
 {
     return bc_present != bc_nch && get_ticks() - bc_grow_t >= 91;
@@ -6851,6 +6851,8 @@ static int kw(const char *l, const char *k)
 static unsigned num_arg(const char *v)
 {
     unsigned n = 0;
+    while (*v == ' ')                   /* CACHE=1024, 5                */
+        v++;
     while (*v >= '0' && *v <= '9')
         n = n * 10 + (unsigned)(*v++ - '0');
     return n;

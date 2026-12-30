@@ -59,6 +59,19 @@ Dazu e76e33ce (30.12.2026, vom Nutzer gemeldet): Windows-Programme bekommen
 DOS 6.22 gemeldet statt 6.0 (`GetVersion`, INT 21h 30h/3306h), wie Programme in
 der DOS-Box. Geprüft in QEMU mit der Systeminfo aus Office.
 
+Teil 10 (30.12.2026), Kernel: Start, CONFIG.SYS, Treiberlader und Platten-Cache
+(`kernel.c`, zweite Hälfte). Funde:
+- `CACHE=kb,s`: Die Frist rechnete mit 18 Takten je Sekunde, der Kernel zählt aber
+  100. Aus den eingestellten 5 Sekunden wurde knapp eine, aus 12 gut zwei. Jetzt
+  stimmt sie: Geändertes bleibt in der Vorgabe 5 Sekunden (auf einem ausgelasteten
+  Rechner bis zu 10) nur im Speicher, wie immer beschrieben und von MEM angezeigt.
+- `CACHE=1024, 5` mit Leerzeichen hinter dem Komma schaltete das verzögerte
+  Schreiben ab.
+
+Geprüft in QEMU: Zeit bis zum Schreiben, zwei `XCOPY` nebeneinander mit 4 und
+16 MB und danach abgeschaltet (alle Dateien gleich, `fsck.fat` sauber). Skripte auf
+`main` unter `tests/durchsicht/kern/`.
+
 AT-DOS 5.8 freigegeben (Entscheidung des Nutzers, 28.12.2026: „Beide
 freigeben“, zusammen mit der 6.8.1): Zweig `5.8`, Quellen wie `test-5.8`
 Build 240.789 (070611aa), danach nur CI und Doku. Ein Push dorthin baut per

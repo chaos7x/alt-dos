@@ -2163,6 +2163,10 @@ Fehler seitdem ohne Rückfrage in 5.8.1 (Entscheidung des Nutzers).
   Box und Umgebung je Start gibt es hier nicht.
 (340) erledigt 30.12.2026 (auch 5.8.1) – Win16-Programme sehen DOS 6.22
   statt 6.0 (main e76e33ce, `gui/krnl.c`).
+(340) erledigt 30.12.2026 (auch 5.8.1) – Durchsicht des Kernels, Teil 2
+(main „Teil 10“): Frist von `CACHE=` mit 100 statt 18 Takten je Sekunde,
+Leerzeichen in `CACHE=1024, 5`. SWAPPINESS und `cfg_env` gibt es hier nicht.
+
 **Fehlerbehebungen aus 6.8 sind bis (306) übernommen** (28.12.2026; bis
 (292) = main ed91b7df am 27.12.2026). Was darüber „offen“ heißt, sind neue Funktionen oder Tempo
 und kommt nur auf Wort des Nutzers; beim nächsten Durchgang ab (307)
