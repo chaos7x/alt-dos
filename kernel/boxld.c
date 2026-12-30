@@ -15,6 +15,7 @@
 #include "../include/fx.h"
 #include "ifs.h"
 #include "task.h"
+#include "v86int.h"
 #include "k2.h"
 
 extern int sys_drive, current;
@@ -478,4 +479,76 @@ unsigned __far box_cp(unsigned c, unsigned cp)
     default:  ok = 0;
     }
     return ok ? cp : 850;
+}
+
+#define AL  (*(unsigned char *)&f->eax)
+#define AH  (*((unsigned char *)&f->eax + 1))
+#define AX  (*(unsigned short *)&f->eax)
+#define BX  (*(unsigned short *)&f->ebx)
+#define CL  (*(unsigned char *)&f->ecx)
+#define CX  (*(unsigned short *)&f->ecx)
+#define DX  (*(unsigned short *)&f->edx)
+#define DI  (*(unsigned short *)&f->edi)
+
+/* INT 1Ah B1xxh, PCI-BIOS 2.1 lesend: PCI-Video-BIOSe suchen fuer VBE
+   ihre eigene Karte (Cirrus GD54xx: ohne das scheitert 4F01h in der
+   Box). Ueber die Busdienste des Kernels (bus.c); Schreiben wird nur
+   bestaetigt, eine Box verstellt nichts am Bus. */
+int __far pci_svc(struct v86_frame *f)          /* -> CF */
+{
+    unsigned loc, n, i;
+    unsigned long v;
+    switch (AL) {
+    case 0x01:                                  /* da?                   */
+        /* die Host-Bruecke steht nicht immer auf Platz 0 (SiS 85C496:
+           Platz 5) - dann entscheidet die Klasse 06h (Bruecken) */
+        if (pci_read(0, 0) == 0xFFFFFFFFUL && pci_findclass(0x06FF, 0) == 0xFFFF) {
+            AH = 0x81;
+            return 1;
+        }
+        AX = 0x0001;                            /* Mechanismus 1         */
+        BX = 0x0210;
+        CL = 0;
+        f->edx = 0x20494350UL;                  /* "PCI "                */
+        break;
+    case 0x02:                                  /* Geraet CX, Hersteller DX */
+        loc = pci_find(DX, CX, (unsigned)f->esi);
+        if (loc == 0xFFFF) {
+            AH = 0x86;
+            return 1;
+        }
+        BX = loc;
+        AH = 0;
+        break;
+    case 0x03:                                  /* Klasse ECX            */
+        for (i = 0, n = (unsigned)f->esi; ; i++) {
+            loc = pci_findclass((unsigned)(f->ecx >> 8), i);
+            if (loc == 0xFFFF) {
+                AH = 0x86;
+                return 1;
+            }
+            if ((unsigned char)(pci_read(loc, 8) >> 8) == CL && !n--)
+                break;
+        }
+        BX = loc;
+        AH = 0;
+        break;
+    case 0x08: case 0x09: case 0x0A:            /* lesen Byte/Wort/Dword */
+        v = pci_read(BX, DI & 0xFC) >> ((DI & 3) * 8);
+        if (AL == 0x08)
+            CL = (unsigned char)v;
+        else if (AL == 0x09)
+            CX = (unsigned)v;
+        else
+            f->ecx = v;
+        AH = 0;
+        break;
+    case 0x0B: case 0x0C: case 0x0D:            /* schreiben: nur ja     */
+        AH = 0;
+        break;
+    default:
+        AH = 0x81;
+        return 1;
+    }
+    return 0;
 }

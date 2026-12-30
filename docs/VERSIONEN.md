@@ -334,6 +334,24 @@ Servers (Nagle gegen dessen verzögertes ACK). P3B-F in 86Box: 12 MB in 17 statt
 148 s, 386DX/40 mit 4 MB: 1 MB in 18 statt 30 s. Einzelheiten:
 `docs/NETZWERK.md` „Schreiben auf Netzlaufwerke“.
 
+Teil 13 (30.12.2026), DOS-Box, erste Hälfte (`v86.c` bis zum Monitor, `start.asm`):
+- Wer den Cursor ausschaltet und danach Modus 3 setzt, bekam ihn nicht zurück
+  (jetzt samt Cursorform und Zeichenhöhe 0485h wie beim BIOS).
+- Cursor hinter dem Bild verstecken (Zeile 25 per INT 10h 02h, Position ab 2000
+  oder Bit 5 von Register 0Ah am CRTC) wirkte nicht, er blinkte weiter. Der CRTC
+  verstellt jetzt auch nicht mehr die Schreibposition des BIOS.
+- INT 10h 1130h lieferte im Textmodus keine Adresse des Zeichensatzes, Programme
+  lasen zufällige Bytes.
+- VESA 4F02h mit einem Textmodus meldete aus dem Textmodus heraus einen Fehler.
+- INT 13h 08h nannte mit einem Startabbild (FreeDOS, MS-DOS) eine Festplatte, die
+  es nicht gibt.
+- INT 16h 01h zeigte graue Tasten (Pfeile, Bild auf/ab) als E0h, 00h aber als 0.
+
+Geprüft alt gegen neu in QEMU und in 86Box (386DX/40, P3B-F) mit
+`tests/durchsicht/box/boxbios.sh`, GW-BASIC und COMMAND unverändert.
+`KTEXT3` war voll, das PCI-BIOS der Box (`pci_svc`) liegt deshalb jetzt in
+`boxld.c` (`KTEXT6`).
+
 AT-DOS 6.8.2 zur Prüfung (Entscheidung des Nutzers, 29.12.2026: „Ja, beide als
 Testfassung“, zusammen mit 5.8.1): Zweig `6.8` = 6.8.1 plus die Härtung der
 Netzprogramme von `main` (7bc3923c, 22e220c8, 35d24f8e, 9ce95e76, 6bb10060),
