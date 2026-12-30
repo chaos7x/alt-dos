@@ -2139,6 +2139,9 @@ Fehler seitdem ohne Rückfrage in 5.8.1 (Entscheidung des Nutzers).
   jenes Commits betrifft nur 6.x.
 (332) erledigt 30.12.2026 (auch 5.8.1) – Prüfsumme der Codepage-Tabelle in
   HPFS (main a6f4f6b5): FORMAT, CONVERT, mkhpfs.py; CHKDSK /F trägt sie nach.
+(333) erledigt 30.12.2026 (auch 5.8.1) – „Anzeige“ ohne schwarzes Bild (main
+  1ca0bba2): nur die Abfrage in `gdi_init`; das Merken der Liste in vesa.c ist 6.x,
+  `vbe12.c` merkt sie schon.
 **Fehlerbehebungen aus 6.8 sind bis (306) übernommen** (28.12.2026; bis
 (292) = main ed91b7df am 27.12.2026). Was darüber „offen“ heißt, sind neue Funktionen oder Tempo
 und kommt nur auf Wort des Nutzers; beim nächsten Durchgang ab (307)
