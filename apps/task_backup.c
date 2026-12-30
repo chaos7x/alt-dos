@@ -28,7 +28,8 @@ static char s8[DB_PATHMAX + 14 + 1];        /* 8.3-Pfad (relativ) */
 static char ln[FAPI_PATHLEN];               /* langer Pfad, absolut "X:\..." */
 static char dbpath[DB_PATHMAX + 1];
 static unsigned char buf[CHUNK], hdr[DH_LEN];
-static char nbuf[NMAX + 1];
+static char nbuf[NMAX + 65];            /* + Kopfzeile von NAMES.nnn   */
+static int nfull;                       /* Namen passen nicht mehr     */
 static unsigned nlen;
 
 static char tgt, sdrv;                 /* Laufwerksbuchstaben            */
@@ -47,7 +48,7 @@ static unsigned long a_lastdb;
 static struct fapi_dirent_s e;
 static unsigned lvl_idx[MAXLVL];
 static unsigned char lvl_s8[MAXLVL];
-static unsigned lvl_ln[MAXLVL];
+static unsigned lvl_ln[MAXLVL], lvl_gen[MAXLVL];
 
 /* ---- kleine Hilfen ------------------------------------------------- */
 /* Vergleich ohne Gross/klein, ganze Zeichenkette (util same() endet am
@@ -154,9 +155,9 @@ static void names_add(const char *k, const char *v)
     if (names_has(k))
         return;
     if (nlen + a + b + 3 > NMAX) {
-        if (nlen <= NMAX) {
+        if (!nfull) {
             out("WARNUNG! Zu viele lange Namen auf diesem Datentr\x84ger - weitere nur als 8.3.\r\n");
-            nlen = NMAX + 1;
+            nfull = 1;
         }
         return;
     }
@@ -234,10 +235,9 @@ static void names_write(void)
 {
     static char p[FAPI_PATHLEN], h[32];
     unsigned f, cp;
+    nfull = 0;
     if (!nlen)
         return;
-    if (nlen > NMAX)
-        nlen = NMAX;
     tname(p, "NAMES", disk);
     f = DosCreate(p);
     if (FAPI_FAILED(f)) {
@@ -444,8 +444,10 @@ static void finish_disk(int last)
     if (!open_t)
         return;
     cpoke(DH_LAST, &b, 1);
-    DosClose(hb);
-    DosClose(hc);
+    if (DosClose(hb) | DosClose(hc)) {  /* verzoegert geschrieben: verloren */
+        out("Fehler beim Schreiben der Sicherungsdateien.\r\n");
+        rc = 4;
+    }
     open_t = 0;
     names_write();
     setro("BACKUP");
@@ -544,7 +546,7 @@ static int open_last(void)
     nlen = 0;
     if (!FAPI_FAILED(n)) {
         unsigned i = 0, r;
-        r = DosRead(n, nbuf, NMAX);
+        r = DosRead(n, nbuf, NMAX + 64);
         if (!FAPI_FAILED(r)) {
             while (i < r && nbuf[i] != '\n')
                 i++;
@@ -552,7 +554,7 @@ static int open_last(void)
                 i++;
                 for (k = 0; i + k < r; k++)
                     nbuf[k] = nbuf[i + k];
-                nlen = k;
+                nlen = k > NMAX ? NMAX : k;
             }
         }
         DosClose(n);
@@ -653,17 +655,16 @@ static void make83(char *o, const char *n)
     if (!k)
         o[k++] = '_';
     gen++;
-    i = gen;
     num[0] = '~';
-    num[1] = (char)('0' + i % 10);
-    num[2] = 0;
-    if (i >= 10) {
-        num[1] = (char)('0' + i / 10 % 10);
-        num[2] = (char)('0' + i % 10);
-        num[3] = 0;
-        if (k > 5)
-            k = 5;
-    }
+    i = 1;
+    if (gen >= 100)
+        num[i++] = (char)('0' + gen / 100 % 10);
+    if (gen >= 10)
+        num[i++] = (char)('0' + gen / 10 % 10);
+    num[i++] = (char)('0' + gen % 10);
+    num[i] = 0;
+    if (k + i > 8)
+        k = 8 - i;
     o[k] = 0;
     scat(o, num, 9);
     if (ext) {
@@ -809,6 +810,14 @@ static void backup_file(void)
             break;
     }
     DosClose(h);
+    if (FAPI_FAILED(n)) {               /* Lesefehler: Datei ist nicht ganz */
+        fh_close(FHF_LAST, part);
+        out("WARNUNG! Lesefehler, nicht vollst\x84ndig gesichert: ");
+        out(full);
+        out("\r\n");
+        rc = 4;
+        return;
+    }
     fh_close(FHF_LAST | FHF_OK, part);
     nfiles++;
     if (e.attr & 0x20) {                /* Archivbit loeschen */
@@ -839,8 +848,8 @@ static int wanted(void)
 static void do_dir(void)
 {
     unsigned n;
-    for (n = 0; fapi_call(FAPI_FINDENTRY, (unsigned short)&e, n | FIND_SNAME,
-                          (unsigned short)ln) != FAPI_ERROR; n++)
+    for (n = 0; !FAPI_FAILED(fapi_call(FAPI_FINDENTRY, (unsigned short)&e, n | FIND_SNAME,
+                                       (unsigned short)ln)); n++)
         if (wanted())
             backup_file();
 }
@@ -860,10 +869,11 @@ static void walk(void)
     lvl_ln[0] = slen(ln);
     while (lv >= 0) {
         n = lvl_idx[lv];
-        if (fapi_call(FAPI_FINDENTRY, (unsigned short)&e, n | FIND_SNAME,
-                      (unsigned short)ln) == FAPI_ERROR) {
+        if (FAPI_FAILED(fapi_call(FAPI_FINDENTRY, (unsigned short)&e, n | FIND_SNAME,
+                                  (unsigned short)ln))) {
             lv--;
             if (lv >= 0) {
+                gen = lvl_gen[lv];
                 s8[lvl_s8[lv]] = 0;
                 ln[lvl_ln[lv]] = 0;
             }
@@ -887,7 +897,7 @@ static void walk(void)
         scat(s8, sn, sizeof(s8));
         scat(ln, e.name, sizeof(ln));
         scat(ln, "\\", sizeof(ln));
-        lv++;
+        lvl_gen[lv++] = gen;            /* ~k je Verzeichnis eindeutig  */
         lvl_idx[lv] = 0;
         lvl_s8[lv] = (unsigned char)slen(s8);
         lvl_ln[lv] = slen(ln);
@@ -976,7 +986,7 @@ void main(void)
     static char w[FAPI_PATHLEN], full[FAPI_PATHLEN], dt[16];
     static struct fapi_fsinfo fi;
     static unsigned short now[2];
-    char *a;
+    char *a, *nx;
     int ns = 0;
     unsigned i;
 
@@ -987,12 +997,25 @@ void main(void)
         usage();
         return;
     }
-    for (; *a; a = skip(next_word(a))) {
+    for (; *a; a = skip(nx)) {
+        nx = next_word(a);
         if (*a == '/') {
             char c = up(a[1]);
+            int q = 0, cut = 0;
+            for (i = 1; a[i] && (q || a[i] > ' '); i++) {
+                if (a[i] == '"')
+                    q = !q;
+                if (!q && i > 1 && a[i] == '/' && up(a[i + 1]) >= 'A' && up(a[i + 1]) <= 'Z') {
+                    nx = a + i;         /* "/S/M": zwei Schalter         */
+                    a[i] = 0;
+                    cut = 1;
+                    break;
+                }
+            }
             word(a, w, sizeof(w));
-            if (c == 'S' && !a[2]) o_s = 1;
-            else if (c == 'S' && (a[2] == ' ' || a[2] == '/')) o_s = 1;
+            if (cut)
+                a[i] = '/';
+            if (c == 'S' && !w[2]) o_s = 1;
             else if (c == 'M') o_m = 1;
             else if (c == 'A') o_a = 1;
             else if (c == 'F') {
@@ -1061,8 +1084,8 @@ void main(void)
                 ;
             scopy(part, ln, p + 1);         /* Elternverzeichnis "X:\..\" */
             scopy(w, ln + p, q - p + 1);
-            for (n = 0; fapi_call(FAPI_FINDENTRY, (unsigned short)&e, n | FIND_SNAME,
-                                  (unsigned short)part) != FAPI_ERROR; n++)
+            for (n = 0; !FAPI_FAILED(fapi_call(FAPI_FINDENTRY, (unsigned short)&e,
+                                               n | FIND_SNAME, (unsigned short)part)); n++)
                 if ((e.attr & 0x10) && (eq(e.name, w) || (e.sname[0] && eq(e.sname, w))))
                     break;
             if (!(e.attr & 0x10) || !(eq(e.name, w) || (e.sname[0] && eq(e.sname, w))))
@@ -1073,9 +1096,15 @@ void main(void)
                 scat(s8, "\\", sizeof(s8));
             scat(s8, sn, sizeof(s8));
             /* Originalschreibung in ln uebernehmen */
-            for (n = 0; n < q - p && e.name[n]; n++)
-                ln[p + n] = e.name[n];
-            p = ln[q] ? q + 1 : q;
+            if (p + slen(e.name) + slen(ln + q) >= sizeof(ln))
+                bad("Ung\x81ltiger Pfad");
+            scopy(part, ln + q, sizeof(part));  /* angegeben war evtl. der */
+            ln[p] = 0;                          /* Kurzname               */
+            scat(ln, e.name, sizeof(ln));
+            p = slen(ln);
+            scat(ln, part, sizeof(ln));
+            if (ln[p])
+                p++;
         }
         if (slen(s8) > DB_PATHMAX)
             bad("Ung\x81ltiger Pfad");

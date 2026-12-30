@@ -1,0 +1,22 @@
+w 14
+t FDISK /STATUS > C:\O\ST.TXT
+w 5
+t FDISK
+w 2
+r 5
+k ret
+r 2
+k ret
+w 1
+s a1
+r 4
+k ret
+w 1
+s a2
+k esc
+k esc
+w 1
+t CFDISK
+w 5
+s a3
+w 7

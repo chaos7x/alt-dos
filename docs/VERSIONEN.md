@@ -438,6 +438,28 @@ Teil 16 (30.12.2026), CMD, EDIT, FM, LESS, MSD:
 Geprüft alt gegen neu in QEMU (`cmd/voll.sh`, `cmd/stapel.sh` unter
 `tests/durchsicht/`).
 
+Teil 17 (30.12.2026), SETUP, FDISK, CFDISK, DISKMAN, SYS, BACKUP:
+- FDISK, CFDISK und DISKMAN: Eine FAT-Partition mit der vorgeschlagenen
+  Höchstgröße wurde durch das Runden auf den Zylinder größer als 2 GB, FORMAT
+  lehnte sie ab. Jetzt sind es 2047 MB, und FORMAT nimmt auch die zu großen von früher.
+- FDISK: Ab 64 GB stimmten die Größen nicht (100 GB erschienen als 36 GB, so groß
+  wurde auch der Vorschlag). `FDISK /MBR` ging nie, wenn AT-DOS von dieser Platte
+  lief. Laufwerke mit Leerzeichen oder Umlaut in der Bezeichnung ließen sich nicht
+  löschen. ext2-Partitionen lassen sich aktivieren (SYS macht sie startfähig).
+- Der Startcode im MBR lässt die Datenträgerkennung von Windows NT (Byte 440) stehen.
+- CFDISK und DISKMAN zeigen Bezeichnung und Art auch bei startfähigen
+  ext2/ext3-Partitionen.
+- FORMAT nimmt `/V:"MEIN NAME"` (vorher hieß das Laufwerk `"MEIN`).
+- BACKUP: Nach einem Lesefehler galt die Datei als vollständig gesichert und verlor
+  das Archivbit. Jetzt Warnung, Fehlercode 4, und RESTORE stellt sie nicht her.
+  `/S/M` zusammengeschrieben ließ den zweiten Schalter still weg, ein Startordner mit
+  Kurznamen (`LANGER~1`) ergab eine leere Sicherung.
+- `SETUP /HW` legt die alte CONFIG.SYS zurück, wenn das Schreiben scheitert.
+
+Geprüft alt gegen neu in QEMU mit einer 100-GB-Platte (`platte/` unter
+`tests/durchsicht/`). DISKMAN nutzt dieselbe Planung wie
+CFDISK und lief nicht eigens.
+
 AT-DOS 6.8.2 zur Prüfung (Entscheidung des Nutzers, 29.12.2026: „Ja, beide als
 Testfassung“, zusammen mit 5.8.1): Zweig `6.8` = 6.8.1 plus die Härtung der
 Netzprogramme von `main` (7bc3923c, 22e220c8, 35d24f8e, 9ce95e76, 6bb10060),
