@@ -97,9 +97,17 @@ Ctrl+\ :: nothing
 
 @thema WF_DISK Formatting and labeling disks
 @stichwort Formatting, floppy disk; Copying a disk; Labeling a disk
-The “Disk” menu copies, labels and formats floppy disks.
+The “Disk” menu copies, labels and formats disks. Formatting erases everything on the disk.
 
-Formatting erases everything on the disk. Use the [[DISKMAN|Disk Manager]] to partition hard disks.
+== Format Disk
+Disk In :: the drive. Network drives, CDs and the startup drive are not listed.
+Capacity :: for floppy disks, what the drive can do. Choose the value printed on the disk.
+Label :: a name of up to 11 characters, may be left empty
+File system :: hard disks only
+Quick Format :: only clears the directory and does not check the disk. For floppy disks, this works only if they are already formatted with this capacity.
+Copy system files :: hard disks only; the disk can start AT-DOS afterwards
+
+Use the [[DISKMAN|Disk Manager]] to partition hard disks.
 
 @thema CONTROL Control Panel
 @stichwort Settings; Colors; Screen saver; Mouse, settings; Printers, setup; Fonts, installing; Network, settings; Resolution

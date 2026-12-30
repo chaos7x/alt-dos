@@ -475,6 +475,24 @@ da, wenn kein Dateisystem das Laufwerk erkennt (nicht formatiert oder
 `IFS=`-Zeile fehlt), ohne Datenträger nur `A:\`. Gefragt wird beim Aufbau des
 Baums (Laufwerk wechseln, F5), nicht beim Zeichnen.
 
+**„Datenträger formatieren“ (30.12.2026, Wunsch des Nutzers)**: aufgebaut wie
+unter NT (Datenträger in, Speicherkapazität, Bezeichnung, QuickFormat, OK/
+Abbrechen/Hilfe) statt der Frage nach dem Buchstaben. Die Kapazitäten kommen
+aus der Laufwerksart im CMOS (`DosSysInfo` `fdtype`): 3,5 Zoll 720 KB, 1,44
+und 2,88 MB, 5,25 Zoll 360 KB und 1,2 MB, das größte vorn; 160/180/320 KB
+kann FORMAT nicht. Mehr als NT: Festplatten und Wechselplatten mit Wahl des
+Dateisystems und „Systemdateien übertragen“ (nur Platten: `\DOS\SYSTEM` einer
+vollen Installation passt auf keine Diskette). Startlaufwerk, Netz und CD
+fehlen in der Liste; FAT fehlt bei MBR-Partitionen vom Typ 07h/83h, die der
+Kernel beim nächsten Start nicht als FAT einhängt. Es läuft
+`FORMAT /BACKUP` ohne Fenster über eine Pipe wie im Festplatten-Manager,
+mit Balken und „Abbrechen“ (`PROC_KILL` will den Platz, `EXEC_PID` liefert
+Platz + 1). Vorher wird gefragt, Vorgabe Nein; bei Platten immer, bei
+Disketten nach „Optionen/Bestätigen“. QEMU: 1,44, 1,2 und 2,88 MB
+(`fsck.fat -n` sauber), FAT32 mit Systemdateien, HPFS, QuickFormat, falsche
+Kapazität, Schreibschutz, Abbrechen, `LANG=EN`; reine Programmlogik, daher
+nicht in 86Box.
+
 Strg+Alt+Buchstabe wechselte das Laufwerk und öffnete zugleich das Menü mit
 diesem Buchstaben (Strg+Alt+D: „Datei“, Strg+Alt+F: „Fenster“); behoben
 30.12.2026, `WM_SYSCHAR` mit Strg verfällt jetzt in der Hauptschleife.

@@ -363,7 +363,9 @@ Weiterarbeit der 286-Linie (freigegeben: `5.0` bis `5.8`, neueste: `v5.8`).
   Zwischenablage (Strg+C/X/V), Löschen, Umbenennen (F2), Eigenschaften
   (Alt+Eingabe), Ausführen, Zuordnen (WIN.INI), Verzeichnis erstellen,
   Suchen (Strg+F), Dateien auswählen, Cmd Shell (Strg+K), Gehe zu
-  (Strg+G), Datenträger kopieren/benennen/formatieren; Ansicht Name/alle/
+  (Strg+G), Datenträger kopieren/benennen/formatieren
+  (seit 30.12.2026 Dialog wie NT: Laufwerk, Kapazität nach Laufwerksart,
+  Bezeichnung, Dateisystem, QuickFormat, mit Fortschritt); Ansicht Name/alle/
   bestimmte Angaben, Sortierung nach Name/Typ/Größe/Datum (natürliche
   Sortierung), Angaben auswählen (Muster, Typen, versteckte); Optionen
   Bestätigen, Leisten, Symbol nach Programmstart, Einstellungen und

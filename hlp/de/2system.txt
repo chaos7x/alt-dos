@@ -97,9 +97,17 @@ Strg+\ :: nichts
 
 @thema WF_DISK Datenträger formatieren und benennen
 @stichwort Formatieren, Diskette; Diskette kopieren; Datenträger benennen
-Das Menü „Datenträger“ kopiert, benennt und formatiert Disketten.
+Das Menü „Datenträger“ kopiert, benennt und formatiert Datenträger. Formatieren löscht alles darauf.
 
-Formatieren löscht alles auf dem Datenträger. Festplatten teilen Sie im [[DISKMAN|Festplatten-Manager]] ein.
+== Datenträger formatieren
+Datenträger in :: das Laufwerk. Netzlaufwerke, CDs und das Startlaufwerk stehen nicht in der Liste.
+Speicherkapazität :: bei Disketten, was das Laufwerk kann. Wählen Sie den Wert, der auf der Diskette steht.
+Bezeichnung :: ein Name mit bis zu 11 Zeichen, darf leer bleiben
+Dateisystem :: nur bei Platten
+QuickFormat :: leert nur das Inhaltsverzeichnis und prüft den Datenträger nicht. Geht bei Disketten nur, wenn sie schon in dieser Größe formatiert sind.
+Systemdateien übertragen :: nur bei Festplatten; die Platte kann danach AT-DOS starten
+
+Festplatten teilen Sie im [[DISKMAN|Festplatten-Manager]] ein.
 
 @thema CONTROL Systemsteuerung
 @stichwort Einstellungen; Farben; Bildschirmschoner; Maus, einstellen; Drucker einrichten; Schriftarten, installieren; Netzwerk, einstellen; Auflösung
