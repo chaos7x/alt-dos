@@ -87,3 +87,6 @@ msgstr "Ticket no longer renewable (KINIT)."
 
 msgid "Ticket zu gross."
 msgstr "Ticket too big."
+
+msgid "Kerberos-Ticket abgelaufen (LOGON oder KINIT)."
+msgstr "Kerberos ticket expired (LOGON or KINIT)."

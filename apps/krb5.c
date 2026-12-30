@@ -527,6 +527,7 @@ static const char *kerr_text(void)
     case 18: return "Konto gesperrt oder abgelaufen.";
     case 23: return "Kennwort abgelaufen.";
     case 24: return "Kennwort falsch.";
+    case 32: return "Kerberos-Ticket abgelaufen (LOGON oder KINIT).";
     case 37: return "Uhrzeit weicht zu stark ab.";
     case 68: return "Falsche Dom\x84ne (Realm).";
     }

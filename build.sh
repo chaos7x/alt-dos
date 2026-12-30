@@ -487,6 +487,7 @@ wcc $CFLAGS -DUTIL_KLEIN -fo=$B/utilk.o apps/util.c      # ohne copy_file, walk_
 for t in sshcfg sshpw sshcs sftpsrv sshpty; do wcc $CFLAGS -fo=$B/$t.o apps/$t.c; done
 wcc $CFLAGS -fo=$B/krbcrypt.o apps/krbcrypt.c  # SHA-1, PBKDF2, AES-CTS (Kerberos)
 wcc $CFLAGS -fo=$B/krb5.o apps/krb5.c          # Kerberos v5 (KINIT, SMBCLI)
+wcc $CFLAGS -fo=$B/utf.o apps/utf.c            # UTF-8 <-> CP437 (Kerberos, LDAP)
 wcc $CFLAGS -fo=$B/ldapc.o apps/ldapc.c        # LDAP-Client (DOMJOIN, LOGON)
 wcc $CFLAGS -fo=$B/krbhost.o apps/krbhost.c    # KDC pruefen (LOGON, SSHDOM)
 wcc $CFLAGS -fo=$B/partlib.o apps/partlib.c  # Partitionstabellen (FDISK, CFDISK)
@@ -545,11 +546,11 @@ for t in cmd keyb a b c mem more find grep less chkdsk ufat ufat32 uhpfs uexfat 
     [ $t = sshd ] && U="$U file $B/sshcfg.o"
     [ $t = sshsrv ] && U="file $B/utilk.o file $B/sshs.o file $B/sshcfg.o file $B/sshpw.o file $B/sftpsrv.o file $B/sshpty.o file $B/sshcs.o file $B/ed25519s.o file $B/pki.o file $B/sha512.o file $B/sha5386.o file $B/rnd.o file $B/crypto.o file $B/crypt386.o file $B/arcutil.o file $B/tz.o"
     case " ssh telnet " in *" $t "*) U="$U file $B/wterm.o" ;; esac
-    [ $t = smbcli ] && U="$U file $B/smb3c.o file $B/sha512.o file $B/sha5386.o file $B/krb5.o file $B/krbcrypt.o file $B/sha1386.o file $B/rnd.o file $B/crypto.o file $B/crypt386.o file $B/arcutil.o"
+    [ $t = smbcli ] && U="$U file $B/smb3c.o file $B/sha512.o file $B/sha5386.o file $B/krb5.o file $B/krbcrypt.o file $B/utf.o file $B/sha1386.o file $B/rnd.o file $B/crypto.o file $B/crypt386.o file $B/arcutil.o file $B/tz.o"
     case " domjoin logon net1 gpupdate sshdom " in *" $t "*) U="$U file $B/ldapc.o" ;; esac
     case " logon sshdom " in *" $t "*) U="$U file $B/krbhost.o" ;; esac
     [ $t = sshdom ] && U="$U file $B/sshcfg.o"
-    case " kinit klist kdestroy domjoin logon net1 gpupdate sshdom " in *" $t "*) U="$U file $B/krb5.o file $B/krbcrypt.o file $B/sha1386.o file $B/rnd.o file $B/crypto.o file $B/crypt386.o file $B/arcutil.o" ;; esac
+    case " kinit klist kdestroy domjoin logon net1 gpupdate sshdom " in *" $t "*) U="$U file $B/krb5.o file $B/krbcrypt.o file $B/utf.o file $B/sha1386.o file $B/rnd.o file $B/crypto.o file $B/crypt386.o file $B/arcutil.o" ;; esac
     case " sha256sum atsaver ctldesk " in *" $t "*) U="$U file $B/crypto.o file $B/crypt386.o" ;; esac
     [ $t = corefont ] && U="$U file $B/crypto.o file $B/crypt386.o file $B/lzx.o"
     case " reg hostname firewall regedit " in *" $t "*) U="$U file $B/regcli.o" ;; esac

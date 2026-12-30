@@ -170,3 +170,6 @@ msgstr "ControlSet001\\Control\\MediaCodecs"
 
 msgid "Modules"
 msgstr "Modules"
+
+msgid "hex(1):"
+msgstr "hex(1):"

@@ -59,6 +59,9 @@ teilen sich Zwischendateien).
 | `netz/kabel.sh NAME`, `netz/tcp.sh NAME` | TCPIP.SYS an eigener Gegenstelle: zwei Präfixe, schweigendes DNS, umgezogene Adresse; geschlossenes Fenster (STILL= Sekunden), halb geschlossene Verbindung. `KARTE=ne2000` für 5.x | QEMU |
 | `netz/web.sh NAME` | WGET, CURL, FTP, NC gegen `dienste.py`: Weiterleitungen, 103, Abbruch, fehlende Datei, lange Liste | QEMU |
 | `netz/feuer.sh NAME` | FIREWALL SAVE mit einer Regeldatei über 4 KB | QEMU |
+| `reg/reg.sh NAME` | REG und REGSRV: alle Wertarten, lange Werte, falsche Eingaben, Export nach drei Neuladen gleich | QEMU |
+| `smb/smb.sh NAME NR` | Netzlaufwerk an Samba: 3000 Dateien, Kurznamen, Zeiten, volle Platte; `SCHNITT=BYTES` trennt einmal mitten im Schreiben, `ENC=1` verschlüsselt, `NR` 1 bis 9 für Läufe nebeneinander, `KARTE=ne2000` für 5.x (root, `samba`) | QEMU |
+| `smb/ad.sh NAME` | eigene Samba-Domäne: DOMJOIN, LOGON, NET USER, GPUPDATE mit Umlauten (root, `samba`, `winbind`; belegt die Ports 53, 88, 389, 445) | QEMU |
 | `scsi/vio.sh` | VirtIO-Platten, während der Wirt stillsteht | QEMU |
 | `box/lauf.sh` | beliebige Befehle auf `p3.cfg` (P3B-F) oder `n386.cfg` (386DX/40, 4 MB) | 86Box |
 | `box/scsi.sh` | AHA-2940U und T130B gleichzeitig, Audio-CDs | 86Box |

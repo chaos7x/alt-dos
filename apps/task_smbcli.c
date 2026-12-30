@@ -26,6 +26,7 @@
 #include "tls.h"                        /* tls_random (rnd.c)            */
 #include "arcutil.h"
 #include "krb5.h"
+#include "tz.h"
 
 #define TMO     30000u
 #define CHUNK   16384u
@@ -773,20 +774,48 @@ static u32 c_open(const char *name, u32 access, u32 disp, u32 opt, u32 *size, un
     st = smb(C_CREATE, 56 + (nl ? nl : 1));
     if (st == S_OK) {
         cr_cpy(fid, RB + 64, 16);
-        if (size)
-            *size = get32(RB + 48);
+        if (size)                       /* ueber 4 GB: FFFFFFFFh         */
+            *size = get32(RB + 52) ? 0xFFFFFFFFUL : get32(RB + 48);
         if (attr)
             *attr = get16(RB + 56);
     }
     return st;
 }
 
-static void c_close(void)
+static u32 c_close(void)
 {
     cr_zero(BODY, 24);
     BODY[0] = 24;
     cr_cpy(BODY + 8, fid, 16);
-    smb(C_CLOSE, 24);
+    return smb(C_CLOSE, 24);
+}
+
+/* SET_INFO (Datei, Klasse) mit len Byte ab BODY+32 */
+static u32 setinfo(unsigned cls, unsigned len)
+{
+    BODY[0] = 33;
+    BODY[2] = 1;
+    BODY[3] = (u8)cls;
+    put32(BODY + 4, len);
+    put16(BODY + 8, 64 + 32);
+    BODY[10] = BODY[11] = 0;
+    put32(BODY + 12, 0);
+    cr_cpy(BODY + 16, fid, 16);
+    return smb(0x11, 32 + len);
+}
+
+/* Datei oder Verzeichnis loeschen. Ueber FileDispositionInformation: bei
+   DELETE_ON_CLOSE sagt nicht jeder Server, dass er es nicht getan hat
+   (Verzeichnis nicht leer) */
+static u32 c_rm(const char *n, int dir)
+{
+    u32 st = c_open(n, 0x00110080UL, 1, dir ? 1UL : 0x40UL, 0, 0), c;
+    if (st != S_OK)
+        return st;
+    BODY[32] = 1;
+    st = setinfo(13, 1);
+    c = c_close();
+    return st ? st : c;
 }
 
 static void status(const char *what, u32 st)
@@ -795,8 +824,10 @@ static void status(const char *what, u32 st)
     out(": ");
     if (st == 0xC0000034UL || st == 0xC000003AUL)
         out("nicht gefunden");
-    else if (st == 0xC0000022UL)
+    else if (st == 0xC0000022UL || st == 0xC0000121UL)
         out("Zugriff verweigert");
+    else if (st == 0xC000007FUL || st == 0xC0000044UL)
+        out("Datentr\x84ger voll");
     else if (st == 0xC0000035UL)
         out("gibt es schon");
     else if (st == 0xC0000101UL)
@@ -851,6 +882,7 @@ static int ft2fat(const u8 FAR8 *f, unsigned *fd, unsigned *ft)
 {
     static const unsigned div[2] = { 10000, 1000 };
     unsigned w[4], i, r, k;
+    int dst;
     unsigned long q, lo, hi;
     lo = get32(f);
     hi = get32(f + 4);
@@ -868,6 +900,8 @@ static int ft2fat(const u8 FAR8 *f, unsigned *fd, unsigned *ft)
         hi--;
     lo -= 0xB6109100UL;
     hi -= 2;
+    if ((long)hi >= 0)                  /* UTC -> Ortszeit (TZ)          */
+        lo += tz_off(lo, &dst);
     if ((long)hi < 0 || lo < 315532800UL) {
         *fd = 0x21;
         *ft = 0;
@@ -902,7 +936,7 @@ static void c_dir(const char *pat)
     u32 st, next;
     u8 *e;
     unsigned long tot = 0;
-    if (!pat || !*pat)
+    if (!pat || !*pat || same(pat, "*.*"))      /* wie DOS: alle         */
         pat = "*";
     if ((st = c_open(0, 0x00100081UL, 1, 1, 0, 0)) != S_OK) {
         status("dir", st);
@@ -1051,6 +1085,13 @@ static void c_get(const char *r, const char *l)
         return;
     }
     size = sz;
+    if (sz == 0xFFFFFFFFUL) {
+        c_close();
+        out(r);
+        out(": \x81" "ber 4 GB\r\n");
+        failed = 1;
+        return;
+    }
     h = DosCreate(l);
     if (FAPI_FAILED(h)) {
         c_close();
@@ -1068,16 +1109,18 @@ static void c_get(const char *r, const char *l)
         put32(BODY + 8, off);
         cr_cpy(BODY + 16, fid, 16);
         st = smb(C_READ, 49);
-        if (st == S_EOF)
-            break;
-        if (st != S_OK) {
+        if (st != S_OK && st != S_EOF) {
             status(r, st);
             break;
         }
-        k = (unsigned)get32(RB + 4);
+        k = st == S_EOF ? 0 : (unsigned)get32(RB + 4);
         lb = rx + RB[2];                /* direkt aus der Antwort         */
-        if (!k)
+        if (!k) {                       /* inzwischen gekuerzt            */
+            out(r);
+            out(": unvollst\x84ndig\r\n");
+            failed = 1;
             break;
+        }
         if (!in_rx(RB[2], k) || k > n) {
             status(r, 0xFFFFFFFEUL);
             break;
@@ -1091,7 +1134,11 @@ static void c_get(const char *r, const char *l)
         }
         off += k;
     }
-    DosClose(h);
+    if (DosClose(h)) {
+        out(l);
+        out(": Schreibfehler\r\n");
+        failed = 1;
+    }
     c_close();
     out(r);
     x_report(off, t0);
@@ -1128,7 +1175,13 @@ static void c_put(const char *l, const char *r)
     }
     for (;;) {
         n = DosRead(h, BODY + 48, 0x4000);     /* direkt in die Anfrage   */
-        if (FAPI_FAILED(n) || !n)
+        if (FAPI_FAILED(n)) {
+            out(l);
+            out(": Lesefehler\r\n");
+            failed = 1;
+            break;
+        }
+        if (!n)
             break;
         cr_zero(BODY, 48);
         BODY[0] = 49;
@@ -1143,11 +1196,14 @@ static void c_put(const char *l, const char *r)
         }
         k = (unsigned)get32(RB + 4);
         off += k;
-        if (k != n)
+        if (k != n) {
+            status(r, 0xC000007FUL);
             break;
+        }
     }
     DosClose(h);
-    c_close();
+    if ((st = c_close()) != S_OK && !failed)
+        status(r, st);
     out(r);
     x_report(off, t0);
 }
@@ -1160,12 +1216,8 @@ static void c_del(const char *n, int dir)
         failed = 1;
         return;
     }
-    st = c_open(n, 0x00110080UL, 1, dir ? 0x1001UL : 0x1040UL, 0, 0);  /* DELETE_ON_CLOSE */
-    if (st != S_OK) {
+    if ((st = c_rm(n, dir)) != S_OK)
         status(n, st);
-        return;
-    }
-    c_close();
 }
 
 static void c_md(const char *n)
@@ -1258,8 +1310,13 @@ unsigned long mul16x(unsigned a, unsigned b);
 static struct fapi_ufsreq rq;
 static struct fapi_ufsreg rg;
 static struct ifs_dirent ide;
-static unsigned lseg;                   /* Verzeichnisliste (64 KB, fern) */
-static unsigned lcnt, lend;
+#define NLSEG 8
+static unsigned lsegs[NLSEG];           /* Verzeichnisliste (je 64 KB)    */
+static unsigned lsend[NLSEG];           /* belegt je Segment              */
+static unsigned lsn;                    /* Segment, das gefuellt wird     */
+static unsigned lcnt;
+static unsigned lat_n;                  /* lst_at: letzte Nummer, Stelle  */
+static u32 lat_o;
 static char ldir[FAPI_PATHLEN];         /* Liste gilt fuer dieses Verz.   */
 static unsigned char hu[32];            /* Handles: belegt                */
 static u8 hf[32][16];                   /* FileId je Handle               */
@@ -1268,10 +1325,20 @@ static u8 hsh[32];                      /* ShareAccess beim Oeffnen      */
 static unsigned hseg;                   /* Pfade je Handle, Schreibdaten  */
 #define HREC 264                        /* Pfad je Handle in hseg         */
 #define WOFF (32 * HREC)                /* geretteter WRITE (16 KB)       */
+#define BOFF (WOFF + UFS_DATA)          /* Bitfeld: Kurznamen der Liste   */
+#define BLEN 2048
 static const char *sconnect(void);
 static void die(const char *m, unsigned rc);
 /* Satz: attr(1) size(4) date(2) time(2) nlen(1) alias(13) name(nlen) */
-#define LREC(o) ((u8 __far *)MK_FP(lseg, o))
+#define LREC(o) ((u8 __far *)MK_FP(lsegs[(unsigned)((o) >> 16)], (unsigned)(o)))
+#define LNONE   0xFFFFFFFFUL
+
+/* naechster Satz (gezaehlt wird ueber lcnt) */
+static u32 lnext(u32 o)
+{
+    unsigned s = (unsigned)(o >> 16), k = (unsigned)o + 23 + LREC(o)[9];
+    return k >= lsend[s] ? (u32)(s + 1) << 16 : (u32)s << 16 | k;
+}
 
 static int is83(const char *n)
 {
@@ -1295,24 +1362,45 @@ static int is83(const char *n)
     return b && b <= 8 && e <= 3;
 }
 
-/* 8.3-Ersatzname wie Windows 95 (BASIS~k.EXT) */
+static unsigned nhash(const char *n)
+{
+    unsigned h = 0;
+    for (; *n; n++)
+        h = (h << 5) + h + (u8)up(*n);
+    return h;
+}
+
+static char achr(char c)
+{
+    return (char)(c == '+' || c == ',' || c == ';' || c == '=' ||
+                  c == '[' || c == ']' || c == ' ' ? '_' : up(c));
+}
+
+/* 8.3-Ersatzname wie Windows: BASIS~k.EXT, ab dem fuenften gleichen zwei
+   Zeichen, vier Hexziffern aus dem ganzen Namen und ~1 */
 static void alias(const char *n, char *a, unsigned k)
 {
     const char *d = 0, *p;
-    unsigned i = 0, j;
+    unsigned i = 0, j, h, m = k > 4 ? 2 : 6;
     for (p = n; *p; p++)
         if (*p == '.')
             d = p;
-    for (p = n; *p && p != d && i < 6; p++)
+    for (p = n; *p && p != d && i < m; p++)
         if (*p != ' ' && *p != '.' && (u8)*p > 32)
-            a[i++] = (char)(*p == '+' || *p == ',' || *p == ';' || *p == '=' ||
-                            *p == '[' || *p == ']' ? '_' : up(*p));
+            a[i++] = achr(*p);
+    if (k > 4) {
+        k -= 5;
+        h = nhash(n) + k / 9;
+        k = k % 9 + 1;
+        for (j = 0; j < 4; j++, h <<= 4)
+            a[i++] = (char)((h >> 12) < 10 ? '0' + (h >> 12) : 'A' - 10 + (h >> 12));
+    }
     a[i++] = '~';
-    a[i++] = (char)('0' + (k > 9 ? 9 : k));
+    a[i++] = (char)('0' + k);
     if (d && d[1]) {
         a[i++] = '.';
         for (j = 0, p = d + 1; *p && j < 3; p++, j++)
-            a[i++] = (char)(*p == ' ' ? '_' : up(*p));
+            a[i++] = achr(*p);
     }
     a[i] = 0;
 }
@@ -1334,14 +1422,52 @@ static int cmpi(const char __far *a, const char *b)  /* ohne Gross/klein */
     return *a || *b;
 }
 
+/* Kurzname a in der Liste -> Satz oder LNONE. Das Bitfeld sagt vorweg,
+   dass es ihn nicht gibt: sonst kostete jeder lange Name einen Durchlauf */
+static u32 lfind(const char *a)
+{
+    unsigned h = nhash(a) & (BLEN * 8 - 1), i;
+    u32 o = 0;
+    u8 __far *r;
+    if (!(*(u8 __far *)MK_FP(hseg, BOFF + (h >> 3)) & (1 << (h & 7))))
+        return LNONE;
+    for (i = 0; i < lcnt; i++, o = lnext(o)) {
+        r = LREC(o);
+        if (r[10] ? !cmpi((char __far *)r + 10, a) : !cmpn(r + 23, r[9], a))
+            return o;
+    }
+    return LNONE;
+}
+
+static void lmark(const char *a)
+{
+    unsigned h = nhash(a) & (BLEN * 8 - 1);
+    *(u8 __far *)MK_FP(hseg, BOFF + (h >> 3)) |= (u8)(1 << (h & 7));
+}
+
+/* freien Ersatznamen fuer nm in den Satz r */
+static void lalias(u8 __far *r, const char *nm)
+{
+    static char al[13];
+    unsigned k;
+    for (k = 1; k < 100; k++) {
+        alias(nm, al, k);
+        if (lfind(al) == LNONE)
+            break;
+    }
+    lmark(al);
+    for (k = 0; k < 13; k++)
+        r[10 + k] = al[k];
+}
+
 /* Verzeichnis (SMB-Pfad ohne fuehrenden \) in die Liste lesen -> 0 */
 static unsigned lst_t;                  /* wann gelesen (Takte)          */
 #define LST_OLD 100                     /* 1 s: aelter wird neu geholt    */
 static u32 lst_load(const char *dir)
 {
-    static char nm[260], al[13];
-    unsigned first = 1, i, n, fd, ft, k, j, off;
-    u32 st, next;
+    static char nm[260];
+    unsigned first = 1, i, n, fd, ft, k, off;
+    u32 st, next, o;
     u8 *e;
     u8 __far *r;
     static char sv[FAPI_PATHLEN];
@@ -1355,7 +1481,12 @@ static u32 lst_load(const char *dir)
     scopy(rdir, sv, sizeof(rdir));
     if (st)
         return st;
-    lcnt = lend = 0;
+    lcnt = lat_n = lsend[0] = 0;
+    lat_o = 0;
+    while (lsn)                         /* weitere Segmente einer langen  */
+        DosFreeSeg(lsegs[lsn--]);       /* Liste zurueckgeben             */
+    for (k = 0; k < BLEN; k++)
+        *(u8 __far *)MK_FP(hseg, BOFF + k) = 0;
     for (;;) {
         n = to16("*", ub, 2);
         cr_zero(BODY, 32);
@@ -1374,9 +1505,18 @@ static u32 lst_load(const char *dir)
         for (off = get16(RB + 2); (i = ent_name(off, nm)) != 0xFFFF; off += (unsigned)next) {
             e = rx + off;
             next = get32(e);
-            if (!(dir[0] == 0 && (same(nm, ".") || same(nm, ".."))) &&
-                lend + 23 + i < 0xFF00U) {
-                r = LREC(lend);
+            if (dir[0] == 0 && (same(nm, ".") || same(nm, "..")))
+                i = 0;
+            if (i && lsend[lsn] >= 0xFF00U - 23 - i) {  /* Segment voll   */
+                if (lsn + 1 < NLSEG && !FAPI_FAILED(k = DosAllocSeg(0))) {
+                    lsegs[++lsn] = k;
+                    lsend[lsn] = 0;
+                } else
+                    i = 0;
+            }
+            if (i) {
+                o = (u32)lsn << 16 | lsend[lsn];
+                r = LREC(o);
                 r[0] = (u8)get32(e + 56);
                 r[1] = e[40]; r[2] = e[41]; r[3] = e[42]; r[4] = e[43];
                 if (get32(e + 44))      /* ueber 4 GB                     */
@@ -1385,40 +1525,48 @@ static u32 lst_load(const char *dir)
                 r[5] = (u8)fd; r[6] = (u8)(fd >> 8);
                 r[7] = (u8)ft; r[8] = (u8)(ft >> 8);
                 r[9] = (u8)i;
-                al[0] = 0;
-                if (!is83(nm)) {        /* Nummer: gleiche Grundform davor */
-                    alias(nm, al, 1);
-                    for (k = 1, j = 0; j < lend && k < 9; ) {
-                        u8 __far *q = LREC(j);
-                        if (q[10] && !cmpi((char __far *)q + 10, al))
-                            alias(nm, al, ++k), j = 0;
-                        else
-                            j += 23 + q[9];
-                    }
-                }
-                for (k = 0; k < 13; k++)
-                    r[10 + k] = al[k];
                 for (k = 0; k < i; k++)
                     r[23 + k] = nm[k];
-                lend += 23 + i;
+                o = LNONE;
+                if (is83(nm)) {         /* heisst so wie ein Ersatzname?  */
+                    r[10] = 0;
+                    o = lfind(nm);
+                    lmark(nm);
+                } else
+                    lalias(r, nm);
+                lsend[lsn] += 23 + i;
                 lcnt++;
+                if (o != LNONE && LREC(o)[10]) {
+                    r = LREC(o);        /* der andere weicht aus          */
+                    for (k = 0; k < r[9]; k++)
+                        nm[k] = r[23 + k];
+                    nm[k] = 0;
+                    lalias(r, nm);
+                }
             }
             if (!next || !in_rx(off, next))
                 break;
         }
     }
     c_close();
+    if (st != S_NOMORE && st != 0xC000000FUL) {
+        lcnt = 0xFFFF;                  /* abgebrochen: keine halbe Liste */
+        return st;
+    }
     scopy(ldir, dir, sizeof(ldir));
     return 0;
 }
 
-/* Satz Nummer n der Liste -> Offset, 0xFFFF */
-static unsigned lst_at(unsigned n)
+/* Satz Nummer n (< lcnt) der Liste; der Reihe nach ohne Suchen */
+static u32 lst_at(unsigned n)
 {
-    unsigned o = 0;
-    while (n-- && o < lend)
-        o += 23 + LREC(o)[9];
-    return o < lend ? o : 0xFFFF;
+    if (n < lat_n) {
+        lat_n = 0;
+        lat_o = 0;
+    }
+    for (; lat_n < n; lat_n++)
+        lat_o = lnext(lat_o);
+    return lat_o;
 }
 
 /* Pfad des Kernels (\GROSS\NAME~1) -> SMB-Pfad (ohne \, echte Namen);
@@ -1428,7 +1576,8 @@ static unsigned lst_at(unsigned n)
 static void kpath(const char *k, char *o, int mode)
 {
     static char comp[260], par[FAPI_PATHLEN];
-    unsigned n = 0, c, i, x, need;
+    unsigned n = 0, c, i, need;
+    u32 x, hit;
     u8 __far *r;
     if (*k == '\\')
         k++;
@@ -1444,22 +1593,27 @@ static void kpath(const char *k, char *o, int mode)
                 need = 1;
         if (need) {
             scopy(par, o, sizeof(par));
-            if (lst_load(par) == 0)
-                for (i = 0; i < lcnt; i++) {
-                    x = lst_at(i);
+            hit = LNONE;
+            if (lst_load(par) == 0)     /* echter Name vor Ersatzname     */
+                for (i = 0, x = 0; i < lcnt; i++, x = lnext(x)) {
                     r = LREC(x);
-                    if (!(r[10] && !cmpi((char __far *)r + 10, comp)) &&
-                        cmpn(r + 23, r[9], comp))
-                        continue;
-                    if (mode == 1 && r[10])
-                        for (c = 0; r[10 + c] && c < 12; c++)
-                            comp[c] = r[10 + c];
-                    else
-                        for (c = 0; c < r[9] && c < sizeof(comp) - 1; c++)
-                            comp[c] = r[23 + c];
-                    comp[c] = 0;
-                    break;
+                    if (!cmpn(r + 23, r[9], comp)) {
+                        hit = x;
+                        break;
+                    }
+                    if (hit == LNONE && r[10] && !cmpi((char __far *)r + 10, comp))
+                        hit = x;
                 }
+            if (hit != LNONE) {
+                r = LREC(hit);
+                if (mode == 1 && r[10])
+                    for (c = 0; r[10 + c] && c < 12; c++)
+                        comp[c] = r[10 + c];
+                else
+                    for (c = 0; c < r[9] && c < sizeof(comp) - 1; c++)
+                        comp[c] = r[23 + c];
+                comp[c] = 0;
+            }
         }
         if (n && n < FAPI_PATHLEN - 2)
             o[n++] = '\\';
@@ -1525,11 +1679,11 @@ static u32 share_of(unsigned m)
 
 static short ierr(u32 st)
 {
-    if (st == 0xC0000022UL || st == 0xC00000A2UL)
+    if (st == 0xC0000022UL || st == 0xC00000A2UL || st == 0xC0000121UL)
         return IFS_DENIED;
     if (st == 0xC0000035UL)
         return IFS_EXIST;
-    if (st == 0xC000007FUL)
+    if (st == 0xC000007FUL || st == 0xC0000044UL)       /* auch Kontingent */
         return IFS_FULL;
     if (st == 0xC0000101UL)
         return IFS_DENIED;
@@ -1540,28 +1694,16 @@ static short ierr(u32 st)
     return IFS_ERR;
 }
 
-/* SET_INFO (Datei, Klasse) mit len Byte ab BODY+32 */
-static u32 setinfo(unsigned cls, unsigned len)
-{
-    BODY[0] = 33;
-    BODY[2] = 1;
-    BODY[3] = (u8)cls;
-    put32(BODY + 4, len);
-    put16(BODY + 8, 64 + 32);
-    BODY[10] = BODY[11] = 0;
-    put32(BODY + 12, 0);
-    cr_cpy(BODY + 16, fid, 16);
-    return smb(0x11, 32 + len);
-}
-
 /* FAT -> FILETIME (8 Byte) */
 static void fat2ft(unsigned d, unsigned t, u8 *o)
 {
     unsigned long u = fat2unix(d, t);
     unsigned w[4], c, i;
+    int dst;
     unsigned long p;
     static const unsigned m[2] = { 0x9680, 0x0098 };        /* 10^7      */
     unsigned uw[2];
+    u -= tz_off(u - tz_off(u, &dst), &dst);     /* Ortszeit -> UTC        */
     uw[0] = (unsigned)u;
     uw[1] = (unsigned)(u >> 16);
     w[0] = w[1] = w[2] = w[3] = 0;
@@ -1962,8 +2104,11 @@ static void op(void)
                 put32(BODY + 32 + 32, rq.attr ? (u32)(rq.attr & 0x27) : 0x80);
             setinfo(4, 40);
         }
-        c_close();
-        hu[(unsigned)rq.h - 1] = 0;
+        st = c_close();
+        if (st && hacc[(unsigned)rq.h - 1])
+            rq.status = ierr(st);
+        if (!lost)                      /* sonst noch einmal (reconnect)  */
+            hu[(unsigned)rq.h - 1] = 0;
         lcnt = 0xFFFF;
         break;
     case UFSOP_READDIR:
@@ -1972,13 +2117,15 @@ static void op(void)
            sehen sein; mitten in einer bleibt die Liste, wie sie ist */
         if (!rq.n && (unsigned)DosQTicks() - lst_t > LST_OLD)
             lcnt = 0xFFFF;
-        if (lst_load(sp) || rq.n >= lcnt || (at = lst_at(rq.n)) == 0xFFFF) {
+        if (lst_load(sp) || rq.n >= lcnt) {
             rq.status = -1;
             break;
         }
         {
-            u8 __far *r = LREC(at);
+            u8 __far *r;
             unsigned k;
+            sz = lst_at(rq.n);
+            r = LREC(sz);
             cr_zero(&ide, sizeof(ide));
             for (k = 0; k < r[9] && k < IFS_NAMELEN - 1; k++)
                 ide.name[k] = r[23 + k];
@@ -2006,11 +2153,9 @@ static void op(void)
     case UFSOP_RMDIR:
         kpath(rq.path, sp, 0);
         rdir[0] = 0;
-        st = c_open(sp, 0x00110080UL, 1, rq.op == UFSOP_RMDIR ? 0x1001UL : 0x1040UL, 0, 0);
+        st = c_rm(sp, rq.op == UFSOP_RMDIR);
         if (st)
             rq.status = ierr(st);
-        else
-            c_close();
         lcnt = 0xFFFF;
         break;
     case UFSOP_MKDIR:
@@ -2162,7 +2307,7 @@ static int reconnect(void)
         return 1;
     rdir[0] = 0;
     for (i = 0; i < 32; i++) {
-        if (!hu[i])
+        if (hu[i] != 1)                 /* frei oder schon verloren       */
             continue;
         q = (char __far *)MK_FP(hseg, i * HREC);
         for (k = 0; k < FAPI_PATHLEN - 1 && q[k]; k++)
@@ -2179,6 +2324,14 @@ static int reconnect(void)
     }
     lost = 0;
     return 0;
+}
+
+static void wsave(unsigned n)
+{
+    u8 __far *w = (u8 __far *)MK_FP(hseg, WOFF);
+    unsigned k;
+    for (k = 0; k < n; k++)
+        w[k] = BODY[48 + k];
 }
 
 static void serve(void)
@@ -2200,18 +2353,24 @@ static void serve(void)
         }
         cr_cpy(&rq0, &rq, sizeof(rq));
         lost = 0;
+        /* Daten retten: sconnect braucht tx, und verschluesselt wird an Ort
+           und Stelle - dann muss es vor dem Senden sein */
+        k = encr;
+        if (k && rq0.op == UFSOP_WRITE)
+            wsave(rq0.len);
         op();
         if (lost) {                     /* Verbindung weg: neu und einmal wiederholen */
             u8 __far *w = (u8 __far *)MK_FP(hseg, WOFF);
-            if (rq0.op == UFSOP_WRITE)  /* Daten retten (sconnect braucht tx) */
-                for (k = 0; k < rq0.len; k++)
-                    w[k] = BODY[48 + k];
+            if (!k && rq0.op == UFSOP_WRITE)
+                wsave(rq0.len);
             if (reconnect() == 0) {
                 cr_cpy(&rq, &rq0, sizeof(rq));
                 if (rq0.op == UFSOP_WRITE)
                     for (k = 0; k < rq0.len; k++)
                         BODY[48 + k] = w[k];
                 op();
+                if (rq0.op == UFSOP_CLOSE && rq0.h && rq0.h <= 32)
+                    hu[(unsigned)rq0.h - 1] = 0;
             } else {
                 cr_cpy(&rq, &rq0, sizeof(rq));
                 rq.status = IFS_ERR;
@@ -2495,6 +2654,7 @@ void main(void)
     unsigned k, n;
 
     DosGetArgs(args);
+    tz_init();
     for (a = skip(args); *a; a = next_word(a)) {
         if (*a == '-' && a[1] == 'U' && a[2] <= ' ') {
             a = next_word(a);
@@ -2549,8 +2709,11 @@ void main(void)
             net_fam = AF_INET;
         else if (*a == '-' && a[1] == '6' && a[2] <= ' ')
             net_fam = AF_INET6;
-        else if (*a == '\\' && a[1] == '\\') {
-            word(a + 2, line, sizeof(line));
+        else if ((*a == '\\' && a[1] == '\\') ||
+                 (*a == '"' && a[1] == '\\' && a[2] == '\\')) {
+            word(a, line, sizeof(line));
+            for (k = 2; (line[k - 2] = line[k]) != 0; k++)
+                ;
             for (p = line; *p && *p != '\\' && *p != '/'; p++)
                 ;
             if (*p)
@@ -2595,9 +2758,9 @@ void main(void)
     if (view)
         c_view();
     else if (srv) {                     /* NET USE: Laufwerk anmelden     */
-        lseg = DosAllocSeg(0);
-        hseg = DosAllocSeg(WOFF + UFS_DATA);
-        if (FAPI_FAILED(lseg) || FAPI_FAILED(hseg))
+        lsegs[0] = DosAllocSeg(0);
+        hseg = DosAllocSeg(BOFF + BLEN);
+        if (FAPI_FAILED(lsegs[0]) || FAPI_FAILED(hseg))
             die("Zu wenig Speicher.", 4);
         lcnt = 0xFFFF;
         rg.drive = srv - 1;

@@ -70,6 +70,8 @@ void     re_type(unsigned long t, char *d);
    Hexbytes. dlen: Laenge in RE_DATA. */
 unsigned re_d2t(unsigned long t, unsigned dlen, char RE_FAR *out, unsigned max);
 long     re_t2d(unsigned long t, const char RE_FAR *in, unsigned *dlen);   /* -> 0 ok */
+int      re_fits(unsigned long t, unsigned dlen);   /* passt nach RE_EDIT */
+int      re_lines(void);                /* RE_EDIT hat mehrere Zeilen     */
 long     re_load_val(unsigned node, const char *vname, unsigned long *t, unsigned *dlen);
 long     re_store_val(unsigned node, const char *vname, unsigned long t, unsigned dlen);
 long     re_del_key(unsigned i);        /* samt Unterschluesseln          */

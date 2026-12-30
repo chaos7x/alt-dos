@@ -588,3 +588,15 @@ msgstr "user\r\n"
 
 msgid "Arbeitsgruppe\r\n"
 msgstr "workgroup\r\n"
+
+msgid "NETUSE.LST läßt sich nicht schreiben.\r\n"
+msgstr "NETUSE.LST cannot be written.\r\n"
+
+msgid " --serve LPT"
+msgstr " --serve LPT"
+
+msgid "LPR.EXE nicht gefunden (\\DOS, PATH)."
+msgstr "LPR.EXE not found (\\DOS, PATH)."
+
+msgid "Name der Freigabe und Benutzer sind zusammen zu lang."
+msgstr "Share name and user are too long together."

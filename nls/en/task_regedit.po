@@ -375,3 +375,6 @@ msgstr "REGEDIT: not enough memory.\r\n"
 
 msgid "REGEDIT: der Dienst REGSRV läßt sich nicht starten.\r\n"
 msgstr "REGEDIT: the REGSRV service could not be started.\r\n"
+
+msgid "Der Wert ist zu lang zum Bearbeiten."
+msgstr "The value is too long to edit."
