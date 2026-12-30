@@ -1127,9 +1127,14 @@ unsigned __far rb_run(void)
         if (s1 < 3600 && d > (unsigned)s1 * 19 + 38)
             d = (unsigned)s1 * 18 + (unsigned)s1 / 5;   /* 18,2 je s   */
         ticks += (((unsigned long)d << 3) + ((unsigned long)d << 1) + d) >> 1;
-        uptime_s += d / 18;                 /* 55 ms je BIOS-Takt     */
-        {                                   /* Minuten mitfuehren     */
-            unsigned sec = d / 18 + up60;
+        {                                   /* Laufzeit, Minuten mit  */
+            static unsigned char rest;      /* angefangene Sekunde: mit */
+            unsigned sec;                   /* RBSLICE und beim Lesen  */
+            d += rest;                      /* vom Abbild dauert jeder */
+            sec = d / 18;                   /* Besuch nur 1 bis 4 Takte */
+            rest = (unsigned char)(d % 18);
+            uptime_s += sec;
+            sec += up60;
             uptime_m += sec / 60;
             up60 = (unsigned char)(sec % 60);
         }

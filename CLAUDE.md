@@ -2179,6 +2179,10 @@ Minshall). QEMU 1,5 MB in 2,7 statt 19 s, 286 in 86Box unverändert.
 „Teil 12“): `DIR /O:D` ab 16 Uhr, MIDI-Spur über 32 KB, QUEUE_PEEK, 31.2.
 Die Audio-CD als Dateien gibt es hier nicht.
 
+(344) erledigt 30.12.2026 (auch 5.8.1) – Durchsicht DOS-Box (main „Teil 13“):
+hier nur die Laufzeit neben der Box (`rbox.c`); die Funde in `v86.c` betreffen
+nur 6.x, die Box der 5.x benutzt das BIOS selbst.
+
 **Fehlerbehebungen aus 6.8 sind bis (306) übernommen** (28.12.2026; bis
 (292) = main ed91b7df am 27.12.2026). Was darüber „offen“ heißt, sind neue Funktionen oder Tempo
 und kommt nur auf Wort des Nutzers; beim nächsten Durchgang ab (307)

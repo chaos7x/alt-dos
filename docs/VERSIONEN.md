@@ -107,6 +107,13 @@ Servers (Nagle gegen dessen verzögertes ACK). QEMU: 1,5 MB in 2,7 statt
 19 s; 286 in 86Box: 500 KB unverändert in 69 s (dort bestimmt die CPU das Tempo).
 Einzelheiten auf `main`: `docs/NETZWERK.md` „Schreiben auf Netzlaufwerke“.
 
+Teil 13 (30.12.2026), Kompatibilitätsbox (`rbox.c`, Real-Mode-Teil in `start.asm`):
+- Lief neben der DOS-Box ein anderes Programm, blieb die Laufzeit in der Statuszeile
+  und bei `UPTIME` fast stehen (nach 2¾ Minuten „seit 1 Min.“): Jeder Besuch in der
+  Box dauert dann nur 1 bis 4 Takte, der Rest unter einer Sekunde ging verloren.
+
+Geprüft in QEMU alt gegen neu.
+
 AT-DOS 5.8 freigegeben (Entscheidung des Nutzers, 28.12.2026: „Beide
 freigeben“, zusammen mit der 6.8.1): Zweig `5.8`, Quellen wie `test-5.8`
 Build 240.789 (070611aa), danach nur CI und Doku. Ein Push dorthin baut per
