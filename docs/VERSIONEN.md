@@ -252,13 +252,35 @@ Teil 16 (30.12.2026), CMD, EDIT, FM, LESS, MSD:
   `TYPE` hängt in einer Umleitung nichts an. Rückfragen und `PAUSE` nehmen die
   Antwort aus einer Pipe (`ECHO J| DEL *.*` wartete auf die Tastatur).
 - Laufwerk ohne Datenträger: FM und rund 40 weitere Werkzeuge sahen dort
-  einen Eintrag, den es nicht gab (den zuletzt gelesenen); CAT, MORE, FIND, GREP,
-  MD5SUM und DD hielten den Fehlercode beim Lesen für eine Länge.
+  einen Eintrag, den es nicht gab (den zuletzt gelesenen); CAT, MORE, FIND, GREP und
+  MD5SUM hielten den Fehlercode beim Lesen für eine Länge.
 - LESS: `/` findet auch die oberste Zeile, `n` kommt auf der letzten Seite weiter,
   Pfeiltasten schreiben nichts in die Suche, Namen in Anführungszeichen gehen.
 
 Geprüft alt gegen neu in QEMU (`cmd/voll.sh`, `cmd/stapel.sh` unter
 `tests/durchsicht/` auf `main`).
+
+Teil 17 (30.12.2026), SETUP, FDISK, CFDISK, DISKMAN, SYS, BACKUP:
+- FDISK, CFDISK und DISKMAN: Eine FAT-Partition mit der vorgeschlagenen
+  Höchstgröße wurde durch das Runden auf den Zylinder größer als 2 GB, FORMAT
+  lehnte sie ab. Jetzt sind es 2047 MB, und FORMAT nimmt auch die zu großen von früher.
+- FDISK: Ab 64 GB stimmten die Größen nicht (100 GB erschienen als 36 GB, so groß
+  wurde auch der Vorschlag). `FDISK /MBR` ging nie, wenn AT-DOS von dieser Platte
+  lief. Laufwerke mit Leerzeichen oder Umlaut in der Bezeichnung ließen sich nicht
+  löschen. ext2-Partitionen lassen sich aktivieren (SYS macht sie startfähig).
+- Der Startcode im MBR lässt die Datenträgerkennung von Windows NT (Byte 440) stehen.
+- CFDISK und DISKMAN zeigen Bezeichnung und Art auch bei startfähigen
+  ext2/ext3-Partitionen.
+- FORMAT nimmt `/V:"MEIN NAME"` (vorher hieß das Laufwerk `"MEIN`).
+- BACKUP: Nach einem Lesefehler galt die Datei als vollständig gesichert und verlor
+  das Archivbit. Jetzt Warnung, Fehlercode 4, und RESTORE stellt sie nicht her.
+  `/S/M` zusammengeschrieben ließ den zweiten Schalter still weg, ein Startordner mit
+  Kurznamen (`LANGER~1`) ergab eine leere Sicherung.
+- `SETUP /HW` legt die alte CONFIG.SYS zurück, wenn das Schreiben scheitert.
+
+Geprüft alt gegen neu in QEMU mit einer 100-GB-Platte (`platte/` unter
+`tests/durchsicht/` auf `main`). DISKMAN nutzt dieselbe Planung wie
+CFDISK und lief nicht eigens.
 
 AT-DOS 6.8.1 ist fertig (Auftrag des Nutzers, 28.12.2026: „mach auch eine
 6.8.1 daraus“, Freigabe am selben Tag per Karte: „Beide freigeben“, zusammen

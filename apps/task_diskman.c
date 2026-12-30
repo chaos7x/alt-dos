@@ -977,6 +977,8 @@ static int take(HWND h)
             tmp[i] = up(tmp[i]);
         mx = plan_room(&dr, dv_log, fs);
         dv_size = size_val(tmp, mx);
+        if (dv_size > mx && dv_size - mx < MB)
+            dv_size = mx;               /* "2G" bei FAT                   */
         if (!dv_size || dv_size > mx)
             return bad_field(h, I_SIZE, "Die Gr\xF6\xDF" "e passt nicht. Erlaubt sind MB (500), GB (2G) oder ein Anteil (50%).");
         if (dv_fm == FM_FAT32 && dv_size < 33UL * MB)

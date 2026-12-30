@@ -61,9 +61,10 @@ static int sys_prog(char *out, const char *sub, const char *name)
 void main(void)
 {
     static char prog[16];
+    static struct fapi_label lb;
     char *a;
     unsigned d = 0xFFFF, k, r;
-    int quick = 0, sys = 0, vlab = 0, bk = 0, ext;
+    int quick = 0, sys = 0, vlab = 0, bk = 0, spc = 0, ext;
 
     DosGetArgs(args);
     for (a = skip(args); *a; a = next_word(a)) {
@@ -78,9 +79,15 @@ void main(void)
             sys = 1;
         else if (a[0] == '/' && up(a[1]) == 'V') {
             vlab = 1;
-            if (a[2] == ':')
-                for (k = 0; a[3 + k] && a[3 + k] != ' ' && k < 11; k++)
-                    lbl[k] = up(a[3 + k]);
+            if (a[2] == ':') {          /* /V:"MEIN NAME"               */
+                int q = 0;
+                for (k = 0, r = 3; a[r] && (q || a[r] != ' '); r++)
+                    if (a[r] == '"')
+                        q = !q;
+                    else if (k < 11)
+                        lbl[k++] = up(a[r]);
+                lbl[k] = 0;
+            }
         } else if (a[0] == '/' && up(a[1]) == 'F' && a[2] == ':') {
             fkb = size_kb(a + 3);
             if (!fkb) {
@@ -191,7 +198,13 @@ void main(void)
     }
     if (vlab && lbl[0]) {
         scat(cmd, " /V:", sizeof(cmd));
+        k = slen(cmd);
         scat(cmd, lbl, sizeof(cmd));
+        for (; cmd[k]; k++)
+            if (cmd[k] == ' ') {        /* setzt danach DosLabel        */
+                cmd[k] = '_';
+                spc = 1;
+            }
     }
     r = DosExecPgm(cmd, EXEC_SYNC);
     if (r || DosQChildRC()) {
@@ -199,6 +212,8 @@ void main(void)
             puts("Pr\x81" "fprogramm kann nicht gestartet werden.\r\n");
         DosExit(3);
     }
+    if (spc)
+        DosLabel(d, &lb, lbl);
     if (sys) {
         if (sys_prog(path, "", "SYS.EXE")) {
             puts("SYS.EXE fehlt - System nicht \x81" "bertragen.\r\n");

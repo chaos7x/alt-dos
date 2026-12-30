@@ -58,6 +58,9 @@ msgstr "EA DATA. SF"
 msgid "\r\nWARNUNG! Datei kann nicht gelesen werden: "
 msgstr "\r\nWARNING! Unable to read file: "
 
+msgid "WARNUNG! Lesefehler, nicht vollständig gesichert: "
+msgstr "WARNING! Read error, not backed up completely: "
+
 msgid "Letzte Datei nicht gesichert\r\n"
 msgstr "Last file not backed up\r\n"
 

@@ -2379,7 +2379,10 @@ static void hw_main(void)
     wait_enter();
     mk(to, dst, "CONFIG.SYS");
     mk(bak, dst, "CONFIG.BAK");
-    if (copy_file(to, bak) || gen_cfg(bak, to, dst, 1)) {
+    k = copy_file(to, bak) != 0;
+    if (k || gen_cfg(bak, to, dst, 1)) {
+        if (!k)
+            copy_file(bak, to);         /* nie eine halbe Datei lassen  */
         msg("CONFIG.SYS konnte nicht geschrieben werden.");
         leave();
     }
