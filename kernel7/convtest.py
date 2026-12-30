@@ -66,7 +66,8 @@ def quelle(art, s, voll, mb):
             sys.exit(r.stderr)
     else:
         bits = '32' if art == 'FAT32' else '16'
-        spc = R.choice([1, 2]) if art == 'FAT32' else R.choice([4, 8, 16])
+        # FAT32 mit weniger als 65525 Clustern gilt nicht: bei 48 MB nur 512 Byte je Cluster
+        spc = 1 if art == 'FAT32' else R.choice([4, 8, 16])
         r = lauf('mkfs.fat', '-F', bits, '-s', spc, '-h', 63, '-n', 'TESTPLATTE', '-R', R.choice([1, 2, 5, 8]) if
                  bits == '16' else 32, img)
         if r.returncode:
