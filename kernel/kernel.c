@@ -5352,9 +5352,13 @@ static const char *drv_name(int d)
     return drv[d].name;
 }
 
-/* Auftrag je Treiber (Phase 6): nur der Kopf bis 'count' - READ/WRITE/
-   FLUSH brauchen nicht mehr, die INIT-Felder bleiben in 'req' */
-#define DRQ_SIZE 28
+/* Auftrag je Treiber (Phase 6): nur der Kopf bis blocks[1] - READ/WRITE/
+   FLUSH enden bei 'count', DRV_CDAUDIO uebergibt zwei Werte in blocks[]
+   (bis 30.12.2026 nur 28 Byte: blk_cmd schrieb damit Einheit, Status und
+   Sektornummer im Auftrag der naechsten Gruppe um). Die uebrigen
+   INIT-Felder bleiben in 'req' */
+#define DRQ_SIZE 36
+typedef char drq_passt[(unsigned)&((struct drv_req *)0)->blocks[2] <= DRQ_SIZE ? 1 : -1];
 static unsigned char drq[NDRV + NXG][DRQ_SIZE];   /* [NDRV+x]: Gruppe x+1 */
 #define DRQ(d) ((struct drv_req *)drq[d])
 /* Sperre und Auftrag eines Blockgeraets: je Treiber; meldet der Treiber

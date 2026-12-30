@@ -27,6 +27,7 @@
 #include "drvinfo.h"
 #include "cdaudio.h"
 #include "scsierr.h"
+#define VIO_RESTART
 #include "virtio.h"
 
 #define NCTL        DRV_MAXUNITS
@@ -69,6 +70,14 @@ static void v_irq(unsigned n)
             proc_run(EV(c));
 }
 
+/* Geraet einstellen und freigeben (Start, nach vio_restart) */
+static void conf(unsigned c)
+{
+    vio_w32(io[c], C_SENSE, SENSESZ);
+    vio_w32(io[c], C_CDB, CDBSZ);
+    vio_status(io[c], VS_ACK | VS_DRIVER | VS_DOK);
+}
+
 /* Auftrag an Controller c, Ziel t, LUN l mit cdb (len Byte): Daten an
    buf/len, out = zum Geraet. -> R_* (sk bei R_CHECK) */
 static int run(unsigned c, unsigned t, unsigned l, unsigned cl,
@@ -80,6 +89,8 @@ static int run(unsigned c, unsigned t, unsigned l, unsigned cl,
     unsigned long hp = v->phys + v->bytes;
     static unsigned long dl;            /* (SS ist der Kernelstapel)     */
     unsigned i, t0;
+    unsigned char op = cdb[0];          /* cdb[] gilt nur bis zum Schlafen:
+                                           anderer Controller            */
 
     for (i = 0; i < RSP + 12 + 18; i++)
         h[i] = 0;
@@ -113,14 +124,17 @@ static int run(unsigned c, unsigned t, unsigned l, unsigned cl,
             proc_block(EV(c), 2);       /* kehrt mit STI zurueck         */
         else
             sti();
-        if ((unsigned)(ticks() - t0) > to)
+        if ((unsigned)(ticks() - t0) > to) {
+            vio_restart(v, 0);
+            conf(c);
             return R_TIME;
+        }
     }
     vq_get(v, &dl);
     if (rs[11] != 0)                    /* VIRTIO_SCSI_S_OK              */
         return R_FAIL;
     if (rs[10] == 0)                    /* 4-7: so viel fehlt            */
-        return (cdb[0] == 0x28 || cdb[0] == 0x2A) &&
+        return (op == 0x28 || op == 0x2A) &&
                (rs[4] | rs[5] | rs[6] | rs[7]) ? R_FAIL : R_OK;
     if (rs[10] == 8 || rs[10] == 0x28)  /* BUSY, TASK SET FULL           */
         return R_BUSY;
@@ -307,12 +321,10 @@ static void init(void)
             vio_status(io[c], VS_FAILED);
             continue;
         }
-        vio_w32(io[c], C_SENSE, ((unsigned long)(0) << 16) | (SENSESZ));
-        vio_w32(io[c], C_CDB, ((unsigned long)(0) << 16) | (CDBSZ));
         maxt = vio_c16(io[c], C_MAXT);
         maxl = vio_c32(io[c], C_MAXL);
         iq[c] = (unsigned)pci_rd(loc, 0x3C) & 0xFF;
-        vio_status(io[c], VS_ACK | VS_DRIVER | VS_DOK);
+        conf(c);
         p = scat(p, ", IRQ ");
         p = udec(p, iq[c]);
         scat(p, "\n");
@@ -495,6 +507,7 @@ static void cd_audio(void)
             r->status = DRV_OK;
             return;
         }
+        cda_cdb(cdb, r);                /* cdb[] kann ein anderer haben  */
     }
 }
 

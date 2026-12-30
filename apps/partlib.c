@@ -449,7 +449,9 @@ void vol_info(unsigned long start, char *label, char *sys)
         for (i = 0; i < 8 && sec[0x36 + o + i] != ' '; i++)
             sys[i] = sec[0x36 + o + i];
         sys[i] = 0;
-    } else if (o == 0 && !sec[0x16] && !sec[0x17])
+    } else if (sec[3] == 'N' && sec[4] == 'T' && sec[5] == 'F' && sec[6] == 'S')
+        scopy(sys, "NTFS", 10);         /* hat dort auch keine FAT        */
+    else if (o == 0 && !sec[0x16] && !sec[0x17])
         scopy(sys, "FAT32", 10);
     else
         scopy(sys, "FAT", 10);

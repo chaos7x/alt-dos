@@ -1310,6 +1310,8 @@ static void cd_audio(struct drv_req __far *r)
             return;
         }
         s = atapi_sense(u);
+        cda_cdb(cdc, r);                /* zweites CD-Laufwerk am anderen
+                                           Kanal                          */
     }
     r->status = s >= 0 && (s >> 8) == 2 ? DRV_ERR_NOTREADY : DRV_ERR_IO;
 }

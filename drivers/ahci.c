@@ -640,6 +640,7 @@ static void cd_audio(void)
             r->status = DRV_OK;
             return;
         }
+        cda_cdb(cdc, r);                /* zweites CD-Laufwerk            */
     }
 }
 

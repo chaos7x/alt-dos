@@ -120,7 +120,7 @@ static int run(unsigned id, unsigned cdblen, unsigned len, unsigned tmo)
     unsigned long a;
 
     ecb.cmd = 1;
-    ecb.fl1 = F1_SES;                   /* Sense holt req_sense()         */
+    ecb.fl1 = SCSI_FULL(cdb[0]) ? 0 : F1_SES;   /* Sense holt req_sense()  */
     ecb.fl2 = len && !cdb_out() ? F2_DIR : 0;
     ecb.data = len ? b_phys : 0;
     ecb.len = len;

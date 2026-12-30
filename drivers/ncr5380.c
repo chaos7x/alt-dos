@@ -491,6 +491,15 @@ static int scsi(unsigned id, unsigned cdblen, unsigned sel, unsigned off,
     }
     if (IN(R_BSR) & BSR_PERR)           /* Kabel, Abschluss: wiederholen */
         perr = 1;
+    if (c < 0 && (IN(R_CSBS) & CS_BSY)) {
+        OUT(R_ICR, ICR_RST);            /* mitten im Byte haengen geblieben:
+                                           das Ziel gibt den Bus sonst nie
+                                           frei                          */
+        delay(1);
+        OUT(R_ICR, 0);
+        IN(R_RPI);
+        return SCSI_FAIL;
+    }
     OUT(R_TCR, 0);
     OUT(R_ICR, 0);
     if (perr || (status == 0 && di < len && SCSI_FULL(cdb[0])))

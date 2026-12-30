@@ -108,6 +108,33 @@ ablehnt (Millennium 6.9 und 6.8, Trio3D/2X und Rage Pro 6.8): vorher lief die
 Karte bei Matrox und S3 fast immer noch, nachher nie; bei der Rage Pro war sie
 auch vorher immer schon fertig.
 
+Teil 5 (30.12.2026), SCSI- und VirtIO-Treiber, Funde:
+- `VIOBLK.SYS`, `VIOSCSI.SYS`: stand der Wirt länger still als die Frist (10 s
+  bzw. 30 s), blieb der abgelaufene Auftrag in der Warteschlange. Seine späte
+  Antwort galt dann für den nächsten Auftrag, ab da war alles um einen
+  verschoben: falsche Daten, beide FATs zerstört, COPY meldete Erfolg. Jetzt
+  wird das Gerät nach einer Fristüberschreitung zurückgesetzt und der Auftrag
+  wiederholt (`vio_restart` in `drivers/virtio.h`).
+- Kernel: ein Auftrag je Laufwerk hatte nur 28 Byte, CD-Befehle (`blk_cmd`)
+  schreiben aber 34. Sie änderten Einheit, Status und Sektornummer im Auftrag
+  des nächsten Laufwerks; wiederholte dessen Treiber gerade einen Befehl, traf
+  der die falsche Platte oder den falschen Sektor. `DRQ_SIZE` ist jetzt 36, der
+  Übersetzer prüft es.
+- CD-Audio an `AIC7XXX.SYS`, `IDE.SYS`, `AHCI.SYS`: der zweite Versuch schickte
+  den Befehl, den inzwischen ein anderes Laufwerk gebaut hatte.
+- `NCR5380.SYS`: blieb ein Byte mitten in den Daten hängen, gab das Laufwerk
+  den Bus nie mehr frei, jeder weitere Zugriff scheiterte bis zum Neustart.
+  Jetzt Bus-Reset und Wiederholung.
+- `AHA1740.SYS`: ein READ/WRITE mit zu wenig Daten galt als gut.
+- FDISK nennt NTFS-Partitionen, Reversi nimmt die Stufe „Experte“ an (beides
+  Hinweise aus der 7.x).
+
+Geprüft: QEMU (VirtIO 0.9 und 1.0, Wirt 14 und 36 s angehalten, alt und neu),
+86Box P3B-F mit AHA-2940U, T130B und Audio-CDs an SCSI und IDE, alt und neu mit
+Prüfbauten, die den ersten CD-Versuch bzw. ein Byte scheitern lassen; AIR 54TDP
+mit AHA-1740 (nur der Normalfall, zu kurze Übertragungen kennt 86Box nicht).
+Bei AHCI und IDE ist der zweite Versuch am Code nachgewiesen.
+
 AT-DOS 6.8.2 zur Prüfung (Entscheidung des Nutzers, 29.12.2026: „Ja, beide als
 Testfassung“, zusammen mit 5.8.1): Zweig `6.8` = 6.8.1 plus die Härtung der
 Netzprogramme von `main` (7bc3923c, 22e220c8, 35d24f8e, 9ce95e76, 6bb10060),
