@@ -54,6 +54,8 @@ teilen sich Zwischendateien).
 | `cmd/voll.sh NAME` | FM (Verschieben mit „Nein“, Ordner in sich selbst, leere Diskette), EDIT, LESS, MSD per Tasten, Dateibefehle der CMD mit `bat/DT.CMD` (Soll steht in den Zeilen `==`) | QEMU, Bilder ansehen |
 | `platte/fdisk.sh NAME [GB]` | FDISK, FORMAT, SYS, CFDISK auf einer leeren zweiten Platte (100 GB, belegt nur wenig); `DREH=…/gross.txt` für 2 TB | QEMU, Bilder ansehen |
 | `platte/backup.sh`, `platte/hpfs.sh` | BACKUP: Schalter, Kurznamen, CD, Lesefehler (blkdebug), HPFS samt RESTORE, leeres Diskettenlaufwerk; vom Netzlaufwerk `EIGEN=…/platte/netz.cmd SERVER=ORDNER kern/netz.sh` | QEMU |
+| `packen/packen.sh NAME`, `packen/packdisk.sh NAME` | Packprogramme: Lesefehler (blkdebug), volle Platte, fremde xz-/7z-/tar-Dateien (braucht `7z`, `xz`, `zip`); PACKDISK /CHECK /F mit unlesbarer FAT | QEMU |
+| `packen/unterdos.sh NAME` | dieselben Programme und MOVE unter reinem DOS (FreeDOS aus `build/freedos.img`) | QEMU |
 | `scsi/vio.sh` | VirtIO-Platten, während der Wirt stillsteht | QEMU |
 | `box/lauf.sh` | beliebige Befehle auf `p3.cfg` (P3B-F) oder `n386.cfg` (386DX/40, 4 MB) | 86Box |
 | `box/scsi.sh` | AHA-2940U und T130B gleichzeitig, Audio-CDs | 86Box |

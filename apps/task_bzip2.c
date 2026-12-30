@@ -17,6 +17,7 @@
 #include "util.h"
 #include "bz2.h"
 #include "arcutil.h"
+#include "flist.h"
 
 bu8 bz_work[BZ_WORK];
 
@@ -24,6 +25,8 @@ static char args[FAPI_ARGLEN], spec[FAPI_PATHLEN], dir[FAPI_PATHLEN], pat[FAPI_P
 static char full[FAPI_PATHLEN], tgt[FAPI_PATHLEN];
 static int o_d, o_c, o_k, o_f, o_t, o_v, o_q, o_s, level;
 static unsigned hin, hout, errors;
+static int rderr;                       /* Lesefehler in der Quelle      */
+#define BZ_EREAD -90
 static struct fapi_dirent e;
 
 /* Treffer eines Musters: erst alle sammeln, dann bearbeiten - sonst zaehlt
@@ -32,17 +35,29 @@ static struct fapi_dirent e;
 static unsigned lsel;
 static char __far *list;                /* Datum, Zeit, Name mit 0       */
 
+static void out(const char *s)
+{
+    if (o_c && s)                       /* Daten gehen nach STDOUT       */
+        DosWrite(STDERR, s, slen(s));
+    else if (s)
+        puts(s);
+}
+
 static void say(const char *a, const char *b, const char *c)
 {
-    if (a) puts(a);
-    if (b) puts(b);
-    if (c) puts(c);
+    out(a);
+    out(b);
+    out(c);
 }
 
 static unsigned rd(bu8 *b, unsigned n)
 {
     unsigned r = DosRead(hin, b, n);
-    return FAPI_FAILED(r) ? 0 : r;
+    if (FAPI_FAILED(r)) {
+        rderr = 1;                      /* nicht mit dem Ende verwechseln */
+        return 0;
+    }
+    return r;
 }
 
 static int wr(const bu8 *p, unsigned n)         /* n <= 4096            */
@@ -52,7 +67,8 @@ static int wr(const bu8 *p, unsigned n)         /* n <= 4096            */
 
 static const char *why(int rc)
 {
-    return rc == BZ_EWRITE ? ": Schreibfehler (Datentr\x84ger voll?)\r\n" :
+    return rc == BZ_EREAD ? ": Lesefehler\r\n" :
+           rc == BZ_EWRITE ? ": Schreibfehler (Datentr\x84ger voll?)\r\n" :
            rc == BZ_EMEM ? ": nicht gen\x81gend Arbeitsspeicher\r\n" :
            rc == BZ_EEOF ? ": unerwartetes Ende der Daten\r\n" :
            rc == BZ_EMAGIC ? ": kein bzip2-Format\r\n" :
@@ -181,6 +197,7 @@ static void one(const char *path, unsigned date, unsigned time)
         errors++;
         return;
     }
+    rderr = 0;
     if (o_c)
         hout = STDOUT;
     else if (!o_t) {
@@ -211,11 +228,13 @@ static void one(const char *path, unsigned date, unsigned time)
     else
 #endif
         rc = unpack(path);
-    if (rc == BZ_EMAGIC && o_c && o_f)
+    if (rc == BZ_EMAGIC && o_c && o_f && !rderr)
         rc = copy_raw();
+    if (rderr)
+        rc = BZ_EREAD;
     DosClose(hin);
-    if (!o_c && !o_t)
-        DosClose(hout);
+    if (!o_c && !o_t && end_file(hout, !o_k) && !rc)
+        rc = BZ_EWRITE;
     if (rc) {
         if (o_v && !o_c)
             puts("\r\n");

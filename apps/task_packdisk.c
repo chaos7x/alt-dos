@@ -38,6 +38,16 @@ static unsigned dbl;                    /* /DBL: DoubleSpace 6.0/6.20     */
 #define CVF_NAME (dbl ? "DBLSPACE.000" : "DRVSPACE.000")
 static unsigned short dt[2];            /* Datum, Uhrzeit (FAT-Format)   */
 static struct fapi_dirent de;
+static int blind;                       /* /CHECK: etwas war unlesbar - was
+                                           belegt ist, steht nicht fest  */
+
+/* wie same() aus util.c, aber ganz (Namen mit Leerzeichen) */
+static int eq(const char *a, const char *b)
+{
+    while (*a && up(*a) == up(*b))
+        a++, b++;
+    return !*a && !*b;
+}
 
 static unsigned long mulu(unsigned long a, unsigned b)  /* ohne __U4M   */
 {
@@ -175,11 +185,13 @@ static int mkcvf(unsigned mb, unsigned long tnow, unsigned d3, unsigned ratio);
 static int create(char *rest)
 {
     unsigned ratio, i, d3, mb;
+    unsigned long l;
     char *p, *q;
 
     posw(rest, 0, name, FAPI_PATHLEN);
     posw(rest, 1, tmp, 16);
-    mb = (unsigned)num(tmp);
+    l = num(tmp);
+    mb = l > 65535UL ? 65535U : (unsigned)l;
     d3 = opt(rest, "/DS3") != 0;
     dbl = opt(rest, "/DBL") != 0;
     ratio = (p = opt(rest, "/RATIO:")) != 0 ? (unsigned)num(p) : 2;
@@ -482,8 +494,11 @@ static unsigned fat_get(unsigned cl, int f16)
     unsigned long s = fatc + (o >> 9);
     unsigned v;
     if (s != fat_sec) {
-        if (rd(s, fb, 2))
-            zero(fb, 1024);
+        if (rd(s, fb, 2)) {             /* nicht als "frei" ausgeben     */
+            blind = 1;
+            fat_sec = 0xFFFFFFFFUL;
+            return 1;
+        }
         fat_sec = s;
     }
     o &= 511;
@@ -633,9 +648,10 @@ static void survey(unsigned long ncl)
 static int check(char *rest)
 {
     unsigned long units, tot, din, ncl, used = 0, stor = 0, unp = 0, cl, s, k, bf_bad = 0, bf_lost = 0;
-    unsigned res, nfat, rents, i, fc, n, n2, mk, w, x, f16, packed = 0, frag = 0;
+    unsigned res, nfat, rents, i, fc, n, n2, mk, w, x, f16, packed = 0, frag = 0, fixed;
     unsigned char *e, m, __far *p;
     fix = opt(rest, "/F") != 0;
+    fixed = fix;
     verb = opt(rest, "/V") != 0;
     posw(rest, 0, name, FAPI_PATHLEN);
     if (!name[0]) {
@@ -657,7 +673,7 @@ static int check(char *rest)
         if (slen(tmp) > 3)
             tmp[slen(tmp) - 1] = 0;
         for (i = 0; !FAPI_FAILED(DosFindEntry(&de, i, tmp)); i++)
-            if (same(de.name, (char *)fl)) {
+            if (eq(de.name, (char *)fl)) {
                 units = de.size >> 9;
                 break;
             }
@@ -772,6 +788,7 @@ static int check(char *rest)
     for (cl = 2; cl < ncl + 2; cl++) {
         if ((e = md_ent((unsigned)cl)) == 0) {
             n_err++;
+            blind = 1;
             break;
         }
         if (d3) {
@@ -818,6 +835,7 @@ static int check(char *rest)
         if (rd(s + 1, fl, 1) || !fl[0] || fl[0] > 64 || fl[1] || fl[2] || fl[3]) {
             n_err++;
             say("Cluster ", cl, ": Liste der St\x81" "cke unlesbar.\r\n");
+            blind = 1;
             claim(s + 1, n);
             stor += n;
             continue;
@@ -832,6 +850,11 @@ static int check(char *rest)
     }
     if (md_flush())
         n_err++;
+    if (blind) {                        /* BITFAT nicht anfassen: sonst   */
+        puts("Teile der Verwaltung sind nicht lesbar - die BITFAT bleibt, wie sie ist.\r\n");
+        fixed = 0;
+        n_err++;
+    }
 
     /* Durchgang 2: BITFAT gegen die belegten Sektoren */
     for (k = 0; k < nds; k += 4096) {
@@ -876,7 +899,7 @@ static int check(char *rest)
                 x = 1;
             }
         }
-        if (x && fix && wr(1 + (k >> 12), sec))
+        if (x && fixed && wr(1 + (k >> 12), sec))
             n_err++;
     }
     if (verb) {
@@ -907,7 +930,7 @@ static int check(char *rest)
         say("Sektoren mehrfach belegt: ", n_cross, " (nicht behebbar)\r\n");
     if (n_range)
         say("Sektoren au\xE1" "erhalb des Datenbereichs: ", n_range, "\r\n");
-    if (fix && (n_lost || bf_bad || bf_lost))
+    if (fixed && (n_lost || bf_bad || bf_lost))
         puts("BITFAT und MDFAT wurden berichtigt.\r\n");
     if (!n_err && !n_cross && !n_range && !n_lost && !bf_bad && !bf_lost) {
         puts("Keine Fehler gefunden.\r\n");
@@ -944,7 +967,7 @@ static unsigned long fsize(const char *nm)   /* Groesse aus dem Verzeichnis */
     if (slen(tmp) > 3)
         tmp[slen(tmp) - 1] = 0;
     for (i = 0; !FAPI_FAILED(DosFindEntry(&de, i, tmp)); i++)
-        if (same(de.name, (char *)fl))
+        if (eq(de.name, (char *)fl))
             return de.size;
     return 0;
 }
@@ -1008,13 +1031,17 @@ static int cvf_grow(unsigned long add)  /* -> 1 gewachsen                 */
     sz = nu << 9;
     if (DosNewSize(hd, &sz))
         return 0;
+    zero(fl, 512);                      /* erst das neue Ende, dann das   */
+    fl[0] = 'M'; fl[1] = 'D'; fl[2] = 'R';      /* alte: ohne "MDR" am     */
+    if (!cv_d3)                         /* Schluss gilt er als kaputt     */
+        fl[4] = 0xF8;
+    if (wr(nu - 1, fl)) {
+        sz = cv_units << 9;
+        DosNewSize(hd, &sz);
+        return 0;
+    }
     zero(fl, 512);
     wr(cv_units - 1, fl);               /* altes Ende wird Datenbereich   */
-    fl[0] = 'M'; fl[1] = 'D'; fl[2] = 'R';
-    if (!cv_d3)
-        fl[4] = 0xF8;
-    if (wr(nu - 1, fl))
-        return 0;
     if (cv_d3 && (bf_pad(cv_units - 1 - cv_dst, 0) || bf_pad(nu - 1 - cv_dst, 1)))
         return 0;
     cv_units = nu;
@@ -1059,7 +1086,7 @@ static int c_visit(char *path, struct fapi_dirent *e, int what, int depth)
             return 0;
         return mounted(path) || DosRmDir(path) ? 0 : WT_REMOVED;
     }
-    if ((e->attr & 0x08) || (depth == 0 && (same(e->name, "EA DATA. SF") || same(e->name, base_name(name)))))
+    if ((e->attr & 0x08) || (depth == 0 && (eq(e->name, "EA DATA. SF") || eq(e->name, base_name(name)))))
         return 0;
     if (depth == 0 && what == WT_FILE && (e->attr & 0x04))
         return 0;                       /* Systemdateien im Stamm (Start-
@@ -1106,6 +1133,11 @@ static int c_visit(char *path, struct fapi_dirent *e, int what, int depth)
         DosSetFInfo(path, &fi);
     }
     if (DosDelete(path)) {              /* Original bleibt -> Kopie weg  */
+        if (e->attr & 1) {              /* beide: erst wieder loeschbar bzw. */
+            DosSetFInfo(c_dest, &fi);   /* geschuetzt wie vorher          */
+            fi.attr = e->attr & 0x27;
+            DosSetFInfo(path, &fi);
+        }
         DosDelete(c_dest);
         puts("  \x81" "bersprungen (nicht l\x94schbar): ");
         puts(path);
@@ -1222,6 +1254,7 @@ static int compress(char *rest)
             DosSetFInfo(name, &fi);
         }
     }
+    copy_sync = 1;                      /* Original erst weg, wenn die Kopie steht */
     for (;;) {
         if (cvf_geom()) {
             puts("Container nicht lesbar: ");

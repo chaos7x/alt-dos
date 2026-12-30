@@ -26,6 +26,7 @@ unsigned long mul16(unsigned a, unsigned b);
 static unsigned       rsel[LM_NSEG], rn;
 static unsigned       cseg, coff;       /* Schreibstelle                 */
 static unsigned long  total;            /* erzeugte Bytes des Stroms     */
+static unsigned long  dbase;            /* total beim letzten Leeren des Woerterbuchs */
 static unsigned       uf;               /* noch nicht ausgegeben         */
 static int            bad, werr;
 static unsigned char  ob[2048], bb[276];
@@ -294,7 +295,7 @@ static unsigned rtree(unsigned short *p, unsigned n)
 }
 
 /* ---- LZMA ---------------------------------------------------------------- */
-#define NPROB (1846 + (0x300u << 4))
+#define NPROB (1847 + (0x300u << 4))    /* P_LIT + 16 Kontexte (lc + lp = 4) */
 unsigned short lm_pr[NPROB];            /* auch Platz fuer den Packer (XZ) */
 #define pr lm_pr
 #define P_ISMATCH  0                    /* 192                           */
@@ -352,10 +353,10 @@ static int lzma_run(unsigned long size, int lzma2)
     unsigned short *lit;
 
     while (size && !bad && !werr) {
-        ps = (unsigned)total & ((1u << pb) - 1);
+        ps = (unsigned)(total - dbase) & ((1u << pb) - 1);
         if (!bit(pr + P_ISMATCH + (state << 4) + ps)) {
-            prev = total ? get(1) : 0;
-            lit = pr + P_LIT + 0x300u * ((((unsigned)total & ((1u << lp) - 1)) << lc) + (prev >> (8 - lc)));
+            prev = total != dbase ? get(1) : 0;
+            lit = pr + P_LIT + 0x300u * ((((unsigned)(total - dbase) & ((1u << lp) - 1)) << lc) + (prev >> (8 - lc)));
             sym = 1;
             if (state >= 7) {
                 mb = get(rep0 + 1);
@@ -467,6 +468,8 @@ static int lzma2_run(unsigned long size, unsigned char dprop)
             us = (unsigned long)n + 1;
             if (us > size)
                 return LM_EDATA;
+            if (c == 1)                 /* Woerterbuch leer: Stelle 0, */
+                dbase = total;          /* kein Vorgaengerzeichen       */
             size -= us;
             while (us--) {
                 put((unsigned char)in_byte());
@@ -492,6 +495,8 @@ static int lzma2_run(unsigned long size, unsigned char dprop)
             if (rc)
                 return rc;
             need = 0;
+            if (mode == 3)
+                dbase = total;
         } else if (need)
             return LM_EDATA;
         if (mode >= 1)
@@ -523,7 +528,7 @@ int lm_decode(int kind, const unsigned char *pp, unsigned np, unsigned long size
     if (!rn)
         return LM_EMEM;
     cseg = coff = 0;
-    total = 0;
+    total = dbase = 0;
     uf = 0;
     bad = werr = 0;
     if (!lm_keep)
