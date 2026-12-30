@@ -326,6 +326,9 @@ eigener Code, nichts übernommen.
   „Protected Mode“ davor. Ein 486 ohne CPUID heißt weiter „486 oder
   neuer“. QEMU (Pentium II, Pentium III, 486, Core i7), 86Box
   P3B-F (Pentium II) und 486SP3C (486DX ohne CPUID).
+  Seit 30.12.2026 (6.9, Wunsch des Nutzers) steht hinter der Version die
+  Build-Nummer wie bei `VER`: „AT-DOS Version 6.9 (Build n)“, aus
+  `build/version.h`, also die von `GUI.EXE`. QEMU.
 - **`[Restrictions]`** wie Windows 3.1, aus ATPROG.INI, sonst aus
   PROGMAN.INI im Windows-Verzeichnis: `NoRun=1` (Ausführen grau),
   `NoClose=1` (Beenden grau, Alt+F4 wirkungslos; Umschalt+Beenden

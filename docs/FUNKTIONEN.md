@@ -313,7 +313,8 @@ Weiterarbeit der 286-Linie (freigegeben: `5.0` bis `5.8`, neueste: `v5.8`).
   Programm-Manager und `ShellAbout` der Win16-Programme zeigen Version,
   Prozessor, Arbeitsspeicher gesamt und frei, freie Auslagerung und die
   freien Systemressourcen (`docs/GUI-NATIV.md` „Info-Fenster“); seit
-  26.12.2026 (6.8) mit dem echten Prozessornamen („Pentium II“)
+  26.12.2026 (6.8) mit dem echten Prozessornamen („Pentium II“),
+  seit 30.12.2026 (6.9) mit der Build-Nummer hinter der Version
 - Zubehör aus osFree (21.12.2026, `osfree/README.md`): Kartei
   (`CARDFILE.EXE`), Reversi (`REVERSI.EXE`), Minesweeper (`WINMINE.EXE`)
   und Paintbrush (`PBRUSH.EXE`) – echte Win16-Programme, Quelltext im
