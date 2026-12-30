@@ -836,7 +836,8 @@ struct fapi_npcall {
                                        FAPI_ERR_TIMEOUT, FAPI_ERR_INTR     */
 #define QUEUE_PEEK          4       /* wie READ, Eintrag bleibt; elem ->
                                        Nummer des gezeigten (fuer den
-                                       naechsten PEEK bzw. READ)          */
+                                       naechsten PEEK bzw. READ); gibt es
+                                       den nicht mehr: FAPI_ERROR          */
 #define QUEUE_PURGE         5       /* hq: alle Eintraege weg              */
 #define QUEUE_CLOSE         6       /* hq (Besitzer: Schlange weg)         */
 #define QUEUE_QUERY         7       /* hq -> Zahl der Eintraege            */

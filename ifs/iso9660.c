@@ -336,7 +336,7 @@ static int cdda_mount(unsigned dev)
         return -1;                      /* Datenspur zuerst                */
     acd = b[2];                         /* Nummer der ersten Spur          */
     for (k = 0, b += 4; k <= n; k++, b += 8) {
-        v = ((unsigned long)((b[4] << 8) | b[5]) << 16) | ((b[6] << 8) | b[7]);
+        v = ((unsigned long)((b[4] << 8) | b[5]) << 16) | ((unsigned)b[6] << 8) | b[7];
         trk[k] = v | (b[1] & 4 && k < n ? T_DATA : 0);
     }
     trk[k] = 0xFFFFFFFFUL;              /* Ende                            */

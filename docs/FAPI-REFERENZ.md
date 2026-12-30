@@ -1514,7 +1514,7 @@ Nimmt sie nicht. Fehler wie bei `DosSemWait`.
   anhängen.
 - `r = DosReadQueue(q)`: Eintrag holen, `elem` 0 = der erste. Frist `ms`.
 - `r = DosPeekQueue(q)`: ebenso, aber der Eintrag bleibt; `elem` nennt ihn
-  für den nächsten Aufruf.
+  für den nächsten Aufruf. Gibt es ihn dann nicht mehr: `FAPI_ERROR`.
 - `r = DosPurgeQueue(q)`: alle Einträge verwerfen.
 - `r = DosCloseQueue(q)`: schließen, beim Besitzer verschwindet sie.
 - `n = DosQueryQueue(q)`: Zahl der Einträge.

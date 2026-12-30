@@ -310,6 +310,24 @@ Geprüft in QEMU mit 4 MB alt gegen neu (`tests/durchsicht/kern/speicher.sh`), d
 `kopie.sh`, die Kerneltests mit Box und Pipes und R_KRNL/R_USER mit 4 MB
 (`tests/durchsicht/gui/w16.sh`, 0 ungeklärt).
 
+Teil 12 (30.12.2026), Kernel: Semaphoren, Warteschlangen, Pipes, NetBIOS-Brücke,
+Netzvermittlung, Uhr, Ton, CD-Cache. Funde, die ersten drei aus derselben Ursache
+(aus Bytes zusammengesetzte Zahl, deren unteres Wort ab 8000h als negativ galt und das
+obere überschrieb; im ganzen Quellbaum gesucht):
+- `DIR /O:D` stellte alles mit einer Uhrzeit ab 16:00 ans Ende, das Datum galt nicht.
+- Audio-CD als Dateien: Bei CDs über 7:17 Minuten fehlten Spuren oder hatten 4 GB,
+  `DF` nannte 4 TB, die DOS-Box über MSCDEX ebenso. Betrifft alles seit 6.7.
+- MIDI-Dateien: Hinter einer Spur von mehr als 32 KB fielen alle weiteren weg.
+- Warteschlangen: `QUEUE_PEEK` hinter einem inzwischen gelesenen Eintrag wartete
+  für immer; jetzt meldet es wie `QUEUE_READ`, dass es ihn nicht gibt. OS/2-Programme
+  bekommen dafür 333 (`ERROR_QUE_ELEMENT_NOT_EXIST`) und bei falscher Warteart 433
+  statt 340 (Zahlen aus `bseerr.h`).
+- `DATE 31.02.2026` stellte die Uhr auf einen Tag, den es nicht gibt.
+
+Geprüft alt gegen neu: Audio-CD in 86Box (P3B-F, ATAPI, `tests/durchsicht/box/audiocd.sh`,
+Inhalt der hinteren Spuren verglichen), der Rest in QEMU (`tests/durchsicht/kern/zahlen.sh`,
+IPCTEST, NPTEST).
+
 Schreiben auf Netzlaufwerke (30.12.2026, vom Nutzer gemeldet, kein Rückschritt):
 `TCPIP.SYS` wartete nach jedem 4-KB-Block von `COPY` rund 42 ms auf das ACK des
 Servers (Nagle gegen dessen verzögertes ACK). P3B-F in 86Box: 12 MB in 17 statt
