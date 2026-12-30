@@ -306,6 +306,25 @@ Entscheidung des Nutzers (30.12.2026): „6.9 ist für audio. Video kommt 6.10�
 Noch kein Code, Beginn auf Wort des Nutzers. Daneben legt die 6.10 die
 Grafikschnittstelle endgültig fest (Abschnitt „Trennung von Kernel und Subsystemen“, `docs/DDI.md`).
 
+- **Zuerst die Medien-Bibliothek** (Entscheidung des Nutzers, 30.12.2026: „Ja,
+  als Anfang der 6.10“; Gedanke wie QuickTime, viel kleiner): eine FAPI-Schicht
+  über dem Codec-Dienst mit Öffnen, Abspielen, Anhalten, Springen und Bild in ein
+  Fenster. PLAY, der Player und die Systemklänge nutzen sie, MCI für Win16 und
+  später Win32 sind dünne Hüllen darüber; die 7.x übernimmt sie als FAPI32.
+  Nicht darin: Bearbeiten, Effekte, frei steckbare Bausteine. Grundlage ist
+  `apps/codstr.c`, das heute in PLAY und `MEDIA.EXE` eingebunden wird. Dabei
+  anzupassen (am Code nachgesehen, 30.12.2026):
+  1. Zeitstempel und Spurnummer je Stück im Dateileser (`codec/reader.h`),
+     Takt nach dem Ton.
+  2. Bildausgabe in `codec/codec.h` als eigener Aufruf mit eigener Struktur;
+     `struct codec_req` hat kein Größenfeld, der Block sieht nicht, welche
+     Fassung der Rufer kennt. Die heutigen Dekoder bleiben unverändert.
+  3. Mehrere Ströme: `AV.COD` kann nur einen je geladenem Block (`CF_ONE`),
+     `codstr.c` und `codblk.c` halten eine Datei je Programm in globalen
+     Variablen.
+  4. Lesen auf Vorrat in eigenem Thread, weil der Dateileser auf Platte oder
+     Netz wartet. Je ein Thread für Lesen, Ton und Bild, nicht einer je
+     Baustein (`docs/KERNEL-7X.md` „Ideen aus Haiku“).
 - **MPEG-1** (`.MPG`): Dekoder aus `rmagic/` (PL_MPEG, Festkomma). Pentium II/233
   in 86Box 86 % mit Ton und Farbe bei 352×240 und 1.150 kbit/s
   (`docs/REELMAGIC.md` „Last“).
