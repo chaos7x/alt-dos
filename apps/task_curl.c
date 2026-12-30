@@ -30,12 +30,17 @@
 #define NET_RESOLVE_FN
 #include "net.h"
 #include "tls.h"
+#include "urlrel.h"
 
-static char args[FAPI_ARGLEN], url[FAPI_ARGLEN], host[128], path[FAPI_ARGLEN];
+#define URLLEN 512                      /* Weiterleitungen sind oft lang  */
+#define loc    buf                      /* dann steht dort nichts mehr    */
+
+static char args[FAPI_ARGLEN], url[URLLEN], host[128], path[URLLEN];
 static char ohost[128];
-static char out[FAPI_PATHLEN], ts[48], method[16], ua[64], referer[128], auth[96];
-static char buf[4096], hdr[4096], req[1400], loc[FAPI_ARGLEN], wfmt[64];
-static char hdrs[8][96];
+static char out[FAPI_PATHLEN], ts[48], method[16], ua[FAPI_ARGLEN], referer[128], auth[176];
+static char buf[3584], hdr[4096], req[1600], wfmt[64];
+static char *hdrs[8], hpool[FAPI_ARGLEN + 8];
+static unsigned hpn;
 static unsigned nhdr;
 static char data[2048];
 static unsigned dlen, have_data, data_bin;
@@ -122,7 +127,8 @@ static int parse_url(const char *u)
         if (*p == ']')
             p++;
     } else
-        while (*p && *p != ':' && *p != '/' && *p != '?' && k < sizeof(host) - 1)
+        while (*p && *p != ':' && *p != '/' && *p != '?' && *p != '#' &&
+               k < sizeof(host) - 1)
             host[k++] = *p++;
     host[k] = 0;
     if (!k)
@@ -138,7 +144,7 @@ static int parse_url(const char *u)
     n = 0;
     if (*p != '/')
         path[n++] = '/';
-    while (*p && n < sizeof(path) - 1)
+    while (*p && *p != '#' && n < sizeof(path) - 1)
         path[n++] = *p++;
     path[n] = 0;
     return 0;
@@ -181,20 +187,24 @@ static char *hval(const char *name)
     return 0;
 }
 
-static unsigned bpos, blen, sock;
+static unsigned bpos, blen, sock, lost;  /* lost: Netzfehler, kein Ende  */
 static int rd(void)
 {
     if (bpos >= blen) {
         unsigned r;
         if (tlson) {
             int k = tls_read(buf, sizeof(buf));
-            if (k <= 0)
+            if (k <= 0) {
+                lost = k < 0 && tls_lost;
                 return -1;
+            }
             r = (unsigned)k;
         } else
             r = sio(NET_RECV, sock, buf, sizeof(buf));
-        if (r == 0 || r >= 0xFFF0)
+        if (r == 0 || r >= 0xFFF0) {
+            lost = r;
             return -1;
+        }
         blen = r;
         bpos = 0;
     }
@@ -250,7 +260,7 @@ static int body(int chunked, unsigned long len)
             return 0;
         if (bpos >= blen) {
             if (rd() < 0)
-                return len != 0xFFFFFFFFUL;
+                return len != 0xFFFFFFFFUL || lost;
             bpos--;
         }
         k = blen - bpos;
@@ -350,16 +360,19 @@ static void b64(const char *s, char *o)
 /* -d: Text oder @Datei an data anhaengen (mehrere mit &) */
 static void add_data(const char *w)
 {
+    unsigned r, h;
     if (have_data && dlen < sizeof(data))
         data[dlen++] = '&';
     have_data = 1;
     if (w[0] == '@') {
-        unsigned h = w[1] == '-' && !w[2] ? STDIN : DosOpen(w + 1), r;
+        h = w[1] == '-' && !w[2] ? STDIN : DosOpen(w + 1);
         if (FAPI_FAILED(h))
             die("Datei f\x81r -d nicht gefunden", 26);
         while (dlen < sizeof(data) &&
                (r = DosRead(h, data + dlen, sizeof(data) - dlen)) != 0 && !FAPI_FAILED(r))
             dlen += r;
+        if (dlen == sizeof(data))
+            goto full;
         if (h != STDIN)
             DosClose(h);
         if (!data_bin) {                /* wie curl: Zeilenenden weg    */
@@ -373,6 +386,18 @@ static void add_data(const char *w)
     }
     while (*w && dlen < sizeof(data))
         data[dlen++] = *w++;
+    if (dlen == sizeof(data))
+full:
+        die("zu viele Daten f\x81r -d (h\x94" "chstens 2 KB)", 26);
+}
+
+static void add_hdr(char *w)             /* -H                            */
+{
+    if (nhdr == 8)
+        die("h\x94" "chstens acht -H", 2);
+    hdrs[nhdr++] = hpool + hpn;
+    scopy(hpool + hpn, w, sizeof(hpool) - hpn);
+    hpn += slen(hpool + hpn) + 1;
 }
 
 /* Wert eines Schalters: Rest des Worts oder das naechste Wort */
@@ -453,10 +478,10 @@ void main(void)
             else if (same(w, "--data")) add_data(val(&a, w, sizeof(w)));
             else if (same(w, "--output")) val(&a, out, sizeof(out));
             else if (same(w, "--request")) val(&a, method, sizeof(method));
-            else if (same(w, "--header") && nhdr < 8) val(&a, hdrs[nhdr++], sizeof(hdrs[0]));
+            else if (same(w, "--header")) add_hdr(val(&a, w, sizeof(w)));
             else if (same(w, "--user")) val(&a, w, sizeof(w)), b64(w, auth);
             else if (same(w, "--user-agent")) val(&a, ua, sizeof(ua));
-            else if (same(w, "--help")) a[0] = '-', a[1] = '?';
+            else if (same(w, "--help")) goto help;
             else {
                 msg("curl: unbekannter Schalter ");
                 msg(w);
@@ -481,8 +506,7 @@ void main(void)
             case 'o': val(&a, out, sizeof(out)); goto next;
             case 'X': val(&a, method, sizeof(method)); goto next;
             case 'H':
-                if (nhdr < 8) val(&a, hdrs[nhdr++], sizeof(hdrs[0]));
-                else val(&a, w, sizeof(w));
+                add_hdr(val(&a, w, sizeof(w)));
                 goto next;
             case 'd': add_data(val(&a, w, sizeof(w))); goto next;
             case 'u': val(&a, w, sizeof(w)); b64(w, auth); goto next;
@@ -496,9 +520,12 @@ void main(void)
                     tmo = tmo * 10 + (w[i] - '0');
                 if (!tmo)
                     tmo = 30;
+                if (tmo > 60)           /* 16 Bit Millisekunden           */
+                    tmo = 60;
                 goto next;
             case '?':
             case 'h':
+help:
                 msg("CURL [-o Datei|-O] [-X Methode] [-H Kopf] [-d Daten|@Datei] [-I] [-i] [-L]\r\n"
                     "     [-u Name:Kennwort] [-A Kennung] [-e Herkunft] [-f] [-s] [-S] [-v]\r\n"
                     "     [-w Format] [-k] [-m s] [-4|-6] http[s]://Rechner[:Port]/Pfad\r\n");
@@ -557,7 +584,7 @@ again:
         die(r == FAPI_ERR_TIMEOUT ? "Zeit\x81" "berschreitung beim Verbinden" :
             "Verbindung abgelehnt", r == FAPI_ERR_TIMEOUT ? 28 : 7);
     sock = h;
-    bpos = blen = 0;
+    bpos = blen = lost = 0;
     tlson = 0;
     if (https) {
         int e = tls_open(h, host, tmo, nocheck ? TLS_NOVERIFY : 0);
@@ -639,7 +666,11 @@ again:
             sio(NET_SEND, h, data, dlen) != dlen)
             die("Senden fehlgeschlagen", 55);
     }
-    code = read_head();
+    do
+        code = read_head();
+    while (code >= 100 && code < 200);          /* 100 Continue          */
+    if (!code && lost == FAPI_ERR_TIMEOUT)
+        die("Zeit\x81" "berschreitung beim Warten auf die Antwort", 28);
     if (!code)
         die("keine g\x81ltige HTTP-Antwort", 8);
     if (verbose)
@@ -650,26 +681,38 @@ again:
         DosClose(h);
         if (!p || ++hops > 10)
             die("zu viele Weiterleitungen", 47);
-        for (k = 0; p[k] && p[k] != '\n' && p[k] != '\r' && k < sizeof(loc) - 1; k++)
+        for (k = 0; p[k] && p[k] != '\n' && p[k] != '\r' && k < URLLEN - 1; k++)
             loc[k] = p[k];
         loc[k] = 0;
+        if (p[k] && p[k] != '\n')
+            die("Ziel der Weiterleitung ist zu lang", 3);
         scopy(ohost, host, sizeof(ohost));
         r = port;
         i = https;
-        if (loc[0] == '/' && loc[1] != '/')
-            scopy(path, loc, sizeof(path));
-        else if (parse_url(loc))
-            die("Ziel der Weiterleitung nicht verstanden", 3);
-        else
+        k = url_rel(path, sizeof(path), loc);
+        scopy(req, https ? "https:" : "http:", sizeof(req));
+        if (k == 2) {                   /* //rechner/pfad                 */
+            scat(req, loc, sizeof(req));
+            scopy(url, req, sizeof(url));
+        } else if (k)
             scopy(url, loc, sizeof(url));
+        else {                          /* fuer %{url_effective}          */
+            for (k = 0, p = url; *p && k < 3; p++)
+                k += *p == '/';
+            if (k == 3)
+                p--;
+            *p = 0;
+            scat(url, path, sizeof(url));
+            k = 0;
+        }
+        if (k && parse_url(url))
+            die("Ziel der Weiterleitung nicht verstanden", 3);
         if (!same(ohost, host) || port != r || https != i) {
             /* anderer Server: Anmeldung und Sitzung gehen ihn nichts an */
             auth[0] = 0;
             for (i = k = 0; i < nhdr; i++)
                 if (lcmp(hdrs[i], "Authorization:", 14) && lcmp(hdrs[i], "Cookie:", 7)) {
-                    if (k != i)
-                        scopy(hdrs[k], hdrs[i], sizeof(hdrs[0]));
-                    k++;
+                    hdrs[k++] = hdrs[i];
                 }
             nhdr = k;
         }
@@ -717,8 +760,8 @@ again:
     }
     if (tlson) tls_close();
     DosClose(h);
-    if (fh != STDOUT)
-        DosClose(fh);
+    if (fh != STDOUT && FAPI_FAILED(DosClose(fh)))
+        die("Schreiben fehlgeschlagen", 23);
     if (wfmt[0])
         wout();
     if (r)

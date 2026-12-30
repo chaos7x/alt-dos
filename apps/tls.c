@@ -50,7 +50,8 @@ static struct sha256 th;                /* Verlauf (transcript)           */
 static u8 crnd[32], srnd[32], msec[48], kb[40];
 static u8 cseq[8], sseq[8];
 static struct gcm cg, sg;
-static unsigned cenc, senc, ems, eof;
+static unsigned cenc, senc, ems, eof, rxr;      /* rxr: letztes NET_RECV */
+unsigned tls_lost;
 
 static void put16(u8 *p, unsigned v) { p[0] = (u8)(v >> 8); p[1] = (u8)v; }
 static unsigned get16(const u8 *p) { return (unsigned)p[0] << 8 | p[1]; }
@@ -74,7 +75,7 @@ static int sget(u8 *d, unsigned n)      /* genau n Byte -> 0              */
             sio.len = sizeof(ib);
             sio.flags = 0;
             sio.timeout = tmo;
-            r = fapi_call(FAPI_NET, NET_RECV, (unsigned)&sio, sizeof(sio));
+            rxr = r = fapi_call(FAPI_NET, NET_RECV, (unsigned)&sio, sizeof(sio));
             if (r == 0 || r >= 0xFFF0)
                 return 1;
             ipos = 0;
@@ -742,6 +743,7 @@ int tls_read(void *b, unsigned n)
         if (eof)
             return 0;
         if ((e = rec_next()) != 0) {
+            tls_lost = e != TLSE_NET || rxr != 0;
             fail(e);
             return -1;
         }

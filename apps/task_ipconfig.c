@@ -38,6 +38,26 @@ static void field(const char *name)     /* "   Name . . . . . : "         */
     puts(": ");
 }
 
+/* Adresse a (pl: mit Praefixlaenge); passt sie nicht hinter den Namen,
+   steht sie rechtsbuendig in der naechsten Zeile */
+static void addr(const unsigned char *a, int pl, unsigned plen, int cont)
+{
+    unsigned n;
+    net_ntop(a, ts);
+    n = slen(ts) + (pl ? plen > 99 ? 4 : plen > 9 ? 3 : 2 : 0);
+    if (n > 38 && !cont)
+        puts("\r\n");
+    if (n > 38 || cont)                 /* cont: zweite Zeile eines Felds */
+        for (n = n > 38 ? 79 - n : 41; n; n--)
+            putc(' ');
+    puts(ts);
+    if (pl) {
+        putc('/');
+        put_num(plen, 0, 0);
+    }
+    puts("\r\n");
+}
+
 static void hexb(unsigned char b)
 {
     static const char hx[] = "0123456789ABCDEF";
@@ -132,10 +152,7 @@ static void show(int all)
             puts("\r\n");
         } else {
             field(ni.addr[k].kind == NA_LINK ? "Verbindungslokale IPv6-Adresse" : "IPv6-Adresse");
-            puts(net_ntop(ni.addr[k].a, ts));
-            putc('/');
-            put_num(ni.addr[k].plen, 0, 0);
-            puts("\r\n");
+            addr(ni.addr[k].a, 1, ni.addr[k].plen, 0);
         }
     }
     if (!ni.naddr) {
@@ -144,8 +161,7 @@ static void show(int all)
     }
     field("Standardgateway");
     if (!zero16(ni.gw6)) {
-        puts(net_ntop(ni.gw6, ts));
-        puts("\r\n");
+        addr(ni.gw6, 0, 0, 0);
         if (!zero16(ni.gw4))
             puts("                                         ");
     }
@@ -164,13 +180,11 @@ static void show(int all)
     }
     field("DNS-Server");
     if (!zero16(ni.dns[0]))
-        puts(net_ntop(ni.dns[0], ts));
-    puts("\r\n");
-    if (!zero16(ni.dns[1])) {
-        puts("                                         ");
-        puts(net_ntop(ni.dns[1], ts));
+        addr(ni.dns[0], 0, 0, 0);
+    else
         puts("\r\n");
-    }
+    if (!zero16(ni.dns[1]))
+        addr(ni.dns[1], 0, 0, 1);
     field("Rahmen empfangen/gesendet");
     put_num(ni.rx_ok, 0, 1);
     puts(" / ");

@@ -339,8 +339,10 @@ static void arp_in(int i, fp f, unsigned len)
             cpy(txb + 38, f + 28, 4);
             eth_send(i, 42);
         }
-    } else if (op == 2)
-        arp_upd(i, a16, f + 22);
+    } else                              /* auch eine Anfrage, mit der sich  */
+        arp_upd(i, a16, f + 22);        /* jemand neu bekannt macht: Bekannte
+                                           auffrischen (RFC 826), sonst geht
+                                           es 10 min lang an die alte Karte */
 }
 
 /* Ziel-MAC fuer ip16 in txb eintragen; unbekannt -> Rahmen parken, fragen.
@@ -520,11 +522,29 @@ static struct ping {
     unsigned char  used, done;
     unsigned       id, seq;
     unsigned       t0, t1;              /* Takt, untere 16 Bit           */
+    unsigned       to;                  /* Frist in Takten               */
     unsigned char  from[16], ttl, type, code;
 } pg[NPING];
 
 static void tcp_pmtu(const unsigned char __far *d, unsigned lp, unsigned rp,
                      unsigned long seq, unsigned mtu);  /* tcp.h      */
+
+/* freier Platz oder einer, dessen Programm mitten im Warten beendet wurde
+   (Strg+C): Frist laengst um -> NPING = keiner */
+static unsigned pg_new(unsigned ms)
+{
+    unsigned k;
+    for (k = 0; k < NPING; k++)
+        if (!pg[k].used || (unsigned)ticks() - pg[k].t0 > pg[k].to + 200)
+            break;
+    if (k < NPING) {
+        pg[k].used = 1;
+        pg[k].done = 0;
+        pg[k].t0 = (unsigned)ticks();
+        pg[k].to = ms / 10 + 1;
+    }
+    return k;
+}
 
 static void icmp_in(int i, fp f, unsigned len, unsigned hl)
 {
@@ -654,6 +674,7 @@ static void dhcp_in(int i, fp d, unsigned dl)
 {
     struct nif *n = &nif[i];
     unsigned char type = 0, mask[4], gw[4], dns[2][4], srv[4], ndns = 0;
+    static char dom[32];
     unsigned long lease = 86400UL;
     fp o, e;
     unsigned k;
@@ -662,8 +683,7 @@ static void dhcp_in(int i, fp d, unsigned dl)
         d[236] != 99 || d[237] != 130 || d[238] != 83 || d[239] != 99)
         return;
     zero(mask, 4); zero(gw, 4); zero(dns, 8); zero(srv, 4);
-    if (n->dh6 != 2)                    /* Suffix aus DHCPv6 bleibt, wenn */
-        n->domain[0] = 0;               /* DHCP (v4) keins nennt          */
+    dom[0] = 0;
     for (o = d + 240, e = d + dl; o < e && *o != 255; ) {
         unsigned c = *o, l;
         if (c == 0) { o++; continue; }
@@ -681,8 +701,8 @@ static void dhcp_in(int i, fp d, unsigned dl)
             lease = (unsigned long)G16(o + 2) << 16 | G16(o + 4);
         if (c == 15) {
             for (k = 0; k < l && k < 31; k++)
-                n->domain[k] = (char)o[2 + k];
-            n->domain[k] = 0;
+                dom[k] = (char)o[2 + k];
+            dom[k] = 0;
         }
         o += 2 + l;
     }
@@ -703,7 +723,10 @@ static void dhcp_in(int i, fp d, unsigned dl)
         cpy(n->dns, is_zero4(cfg_dns[0]) ? dns[0] : cfg_dns[0], 8); /* /DNS geht vor */
         if (!is_zero4(srv))
             cpy(n->dsrv, srv, 4);
-        n->lease = lease;
+        if (dom[0] || n->dh6 != 2)      /* Suffix aus DHCPv6 bleibt, wenn */
+            cpy(n->domain, dom, 32);    /* DHCP (v4) keins nennt. Nur aus */
+        n->lease = lease;               /* dem ACK, nicht aus dem Angebot
+                                           eines zweiten Servers          */
         n->lstart = secs;
         n->dstate = D_BOUND;
         n->dnext = secs + (lease >> 1); /* T1: erneuern                  */
@@ -783,7 +806,7 @@ static fp ra_add(const unsigned char __far *key, fp h, unsigned off, fp d, unsig
         }
         ra_free();
     }
-    if ((more && (n & 7)) || off + n > RA_MAX || !n)
+    if ((more && (n & 7)) || off > RA_MAX || n > RA_MAX - off || !n)
         goto bad;
     if (ra_b < 0) {                     /* zwei benachbarte freie Bloecke  */
         for (k = 0; k + 1 < NBLK; k++)
@@ -1207,13 +1230,9 @@ static unsigned net_ping(struct net_call __far *c)
         return FAPI_ERROR;
     if ((i = route4(dst, hop)) < 0)
         return FAPI_ERR_NONET;
-    for (k = 0; k < NPING && pg[k].used; k++)
-        ;
-    if (k == NPING)
+    if ((k = pg_new(u->timeout)) == NPING)
         return FAPI_ERR_FULL;
     q = &pg[k];
-    q->used = 1;
-    q->done = 0;
     q->id = 0x4154 ^ c->task;
     q->seq = u->seq;
     txb[34] = 8;
@@ -1486,12 +1505,12 @@ void strategy(void)
         r->status = DRV_OK;
         break;
     case DRV_DEINIT:                    /* DEVLOAD /U: nur ohne Wartende */
-        if (sk_any() || dns_busy) {
+        if (sk_any() || dns_lock()) {
             r->status = DRV_ERR_IO;
             return;
         }
         for (k = 0; k < NPING; k++)
-            if (pg[k].used) {
+            if (pg[k].used && (unsigned)ticks() - pg[k].t0 <= pg[k].to + 200) {
                 r->status = DRV_ERR_IO;
                 return;
             }
