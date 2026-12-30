@@ -353,6 +353,8 @@ unsigned __far cd_fapi(unsigned usel, int dev, unsigned fn, unsigned p);    /* a
 void __far aud_task_end(int t);
 int __far aud_inuse(void);
 void __far aud_reset(void);
+void __far aud_mixset(void);
+void __far aud_mixboot(int drive);
 extern int aud_drv;
 static void schedule_next(void);
 static void klock_enter(void);
@@ -7331,6 +7333,8 @@ static unsigned drv_fapi(unsigned usel, unsigned a1, unsigned a2, unsigned a3)
     boot_session = task[current].session;
     next_drive = 2;                     /* Luecken von DEVLOAD /U zuerst */
     n = load_driver(fi_buf, a3 & DRVL_IFS);
+    if (aud_drv == d)
+        aud_mixset();                   /* gemerkte Lautstaerken          */
     if (n > 0 && !(a3 & DRVL_IFS))
         for (k = 1; k < nblk; k++)
             if (ld_new & (1u << k))
@@ -8671,6 +8675,7 @@ void __far kmain(void)
     for (i = 0; i < (int)nfiles; i++)
         files[i].owner = -1;                    /* refs = 0: frei        */
     files[CONS].kind = OF_CON;                  /* Eintrag 0: Konsole    */
+    aud_mixboot(sys_drive);                     /* MIXER.INI -> Regler   */
     pn_boot(sys_drive, boot_session, pn_n);     /* letzter Absturz ->    */
                                                 /* \DOS\SYSTEM\PANIC.LOG,  */
                                                 /* PANIC.DAT vorbereiten  */

@@ -3131,7 +3131,9 @@ SETUP erkennt die Karte (`docs/TREIBER.md` „Ältere Soundkarten“).
 `/FM` oder ohne MPU über eigene FM-Instrumente) und IMF (AdLib-Musik aus
 Spielen, `/R:700`) – Beispiele in `\DEMO`: `SOUND.WAV`, `ODE.MID`,
 `ODE.IMF` (Ode an die Freude) –, `MIXER [Regler Wert]`
-stellt die Lautstärke (MASTER, WAVE, FM, CD, LINE, MIC). AWE32/64: den
+stellt die Lautstärke (MASTER, WAVE, FM, CD, LINE, MIC); sie bleibt seit
+6.9 über den Neustart erhalten (`\DOS\SYSTEM\MIXER.INI`,
+`docs/MULTIMEDIA.md` „Lautstärke merken“). AWE32/64: den
 Wavetable-Chip (EMU8000) erkennt `SB16.SYS` mit; `AWELOAD [Datei.SBK|.SF2]`
 lädt eine SoundFont-Bank (1 oder 2, auch große GS-Bänke für Karten mit
 2 MB und mehr) (z. B. `SYNTHGM.SBK` von den Creative-

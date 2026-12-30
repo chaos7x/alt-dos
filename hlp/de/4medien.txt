@@ -8,7 +8,7 @@ Die Medienwiedergabe spielt Videos (.AVI), Klänge (.WAV), MIDI-Dateien (.MID, .
 
 Videos gehen in den Formaten RLE, Video 1 und Cinepak.
 
-Hören Sie nichts, prüfen Sie die Lautstärke in der [[CONTROL|Systemsteuerung]] unter „Klang“. Fehlt der Treiber der Soundkarte, sucht ihn SETUP /HW in der Befehlszeile.
+Hören Sie nichts, prüfen Sie die Lautstärke in der [[CONTROL|Systemsteuerung]] unter „Klang“. Was Sie dort oder mit MIXER in der Befehlszeile einstellen, gilt auch nach dem Neustart. Fehlt der Treiber der Soundkarte, sucht ihn SETUP /HW in der Befehlszeile.
 
 @thema CDPLAYER CD-Spieler
 @stichwort Audio-CD; Musik-CD

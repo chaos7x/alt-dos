@@ -1226,7 +1226,7 @@ Was zu einer späteren Version gehört, nicht vorziehen, sondern nachfragen.
 | `docs/GUI-WIN16.md` | NE-Lader, GUI.EXE, Win16, Office, Drucken, WinG |
 | `docs/GUI-NATIV.md` | eigene GUI-Programme, Zeichenschicht, Tempo |
 | `docs/WIN16-TEST.md` | Testreihe Win16-API: Abdeckung, Vergleich mit Windows 3.1, Prüfsteine, Lücken bis zur 6.8 (R_GAP, 27.12.2026: Schriftdaten in `gui/g16y.c`, sonst `gui/u16y.c`) |
-| `docs/MULTIMEDIA.md` | Multimedia 6.6/5.6: Klang der Systemsteuerung, Systemklänge, Aufnahme, CD-Audio, AVI; 6.8: MIDI-Eingang, MIDI-Mapper (`CTLMIDI`, `MIDIMAP.INI`), Klangbank der AWE (`CTLAWE`, `apps/awebank.c`), Dekoder `gui/vdec.c` (auch über IC*), MCIWnd – Stufen und Stand |
+| `docs/MULTIMEDIA.md` | Multimedia 6.6/5.6: Klang der Systemsteuerung, Systemklänge, Aufnahme, CD-Audio, AVI; 6.8: MIDI-Eingang, MIDI-Mapper (`CTLMIDI`, `MIDIMAP.INI`), Klangbank der AWE (`CTLAWE`, `apps/awebank.c`), Dekoder `gui/vdec.c` (auch über IC*), MCIWnd; 6.9: Lautstärken in `MIXER.INI` (`include/mixini.h`) – Stufen und Stand |
 | `docs/WINHELP.md` | Hilfe WINHELP.EXE: HLP-Format, Anbindung über WinHelp()/GnHelpReq, Stufen, Stand; eigene Hilfe (6.8, 26.12.2026): Texte `hlp/de`, `hlp/en` (Thema je Programm der Oberfläche in beiden, bei neuen Tasten/Menüs nachziehen), `tools/mkhlp.py`, `include/athelp.h` |
 | `docs/REGISTRY.md` | Registry-Dienst |
 | `docs/REGEDIT.md` | REGEDIT.EXE: Kommandozeile, Textmodus, Fenster (6.x und 5.x umgesetzt 15.12.2026) |

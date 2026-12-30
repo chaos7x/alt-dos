@@ -42,6 +42,8 @@ Seit 30.12.2026 gibt es Treiber für Soundkarten am PCI-Bus: `ES137X.SYS`,
 `AC97.SYS`, `HDA.SYS`, `CMI8X38.SYS`, `SOLO1.SYS`, `AWE64D.SYS`,
 `AU8830.SYS` und `YMF7XX.SYS` (Yamaha nur in 86Box, echte Karten brauchen
 Yamahas Mikrocode; `docs/TREIBER.md` „Soundkarten am PCI-Bus“).
+Am selben Tag: die Lautstärken aus MIXER und Systemsteuerung bleiben über den
+Neustart erhalten (`docs/MULTIMEDIA.md` „Lautstärke merken“).
 Ebenfalls seit 29.12.2026 ist `PCMCIA.SYS` in 86Box geprüft (vorher nur nach
 Datenblatt); CompactFlash-Karten nimmt `IDE.SYS` jetzt auch im einfachen
 IDE-Adapter an (`docs/TREIBER.md` „PCMCIA“). SETUP findet den Controller

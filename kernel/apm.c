@@ -225,12 +225,15 @@ void __far gfx_note(int s, unsigned mode, unsigned w, unsigned h,
     drv_far(DRVC_SEL(d), drv[d].entry, DRVD_SEL(d), KDATA, (unsigned)&pr);
 }
 
+void __far aud_mixset(void);            /* audio.c                        */
+
 /* nach dem Aufwachen (auch nach einem Schlaf, den das BIOS allein
    veranlasst hat: Ereignis 0003h/0004h) */
 static void wake_up(void)
 {
     pci_pm(1);
     drv_all(DRV_RESUME);
+    aud_mixset();                       /* Lautstaerken (audio.c)         */
     kf_kbd_rate(kf_kbd_rate(0xFFFFu));  /* Rate neu an die Tastatur       */
     vio_pm(1);
 }

@@ -18,7 +18,7 @@
  *   Klangbank    (Knopf unter Klang) eigenes Programm CTLAWE.EXE (seit 6.8)
  *   System, Netzwerk  eigenes Programm CTLSYS.EXE (apps/task_ctlsys.c)
  *   fremde Module .CPL-Dateien in \DOS\SYSTEM (ctl_cpl.c, CPLRUN.EXE)
- *   Klang         Lautstaerke (AudMixer), Warnton -> WIN.INI
+ *   Klang         Lautstaerke (AudMixer, MIXER.INI), Warnton -> WIN.INI
  *   Schriftarten  TrueType-Schriften in \DOS\FONTS, Core Fonts laden
  *   Drucker       Standarddrucker, Anschluss je Drucker -> WIN.INI [windows]
  *                 device=, [devices], [PrinterPorts] (eingebaute Drucker
@@ -28,6 +28,7 @@
  */
 #include "fapi.h"
 #include "atgui.h"
+#include "mixini.h"
 #include "../include/athelp.h"
 #include "country.h"
 #include "../include/drv.h"
@@ -404,6 +405,7 @@ static void run_app(const char *cmd);
 #define K_DRV   3
 static const BYTE mix_ch[3] = { AUDMIX_MASTER, AUDMIX_WAVE, AUDMIX_FM };
 static WORD mix_old[3];
+static BYTE mix_new[MIX_N];              /* bewegte Regler -> MIXER.INI    */
 static short beep, k_n, k_cur, k_card;
 static char k_key[K_NEV][24], k_file[K_NEV][80], k_desc[K_NEV][40];
 static char k_dir[80];
@@ -593,7 +595,7 @@ static long d_klang(HWND h, WORD m, WORD wp, DWORD lp)
         for (i = 0; i < 3 && c != GuiGetDlgItem(h, 11 + i); i++)
             ;
         if (i < 3 && (v = sb_move(h, wp, lp, 0, 100, 10)) >= 0)
-            AudMixer(mix_ch[i], v);             /* gleich hoeren          */
+            AudMixer(mix_ch[i], mix_new[mix_ch[i]] = (unsigned char)v);  /* gleich hoeren */
         return 1;
     }
     if (m != WM_COMMAND)
@@ -657,6 +659,8 @@ static void a_klang(void)
     struct dlgb d;
     static char info[64];
     short i;
+    for (i = 0; i < MIX_N; i++)
+        mix_new[i] = MIX_NONE;
     for (i = 0; i < 3; i++)
         mix_old[i] = AudMixer(mix_ch[i], 0xFFFF);
     GuiGetProfile("WIN.INI", "windows", "Beep", "yes", tmp, sizeof(tmp));
@@ -693,6 +697,10 @@ static void a_klang(void)
                 AudMixer(mix_ch[i], mix_old[i]);
         return;
     }
+    for (i = 0; i < MIX_N && mix_new[i] == MIX_NONE; i++)
+        ;
+    if (i < MIX_N)                              /* nur was bewegt wurde   */
+        mix_save(mix_new);
     GuiWriteProfile("WIN.INI", "windows", "Beep", beep ? "yes" : "no");
     for (i = 0; i < k_n; i++) {
         scpy(line, k_file[i], sizeof(line));

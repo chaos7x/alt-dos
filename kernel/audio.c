@@ -14,6 +14,8 @@
 #include "ifs.h"
 #include "k2.h"
 #include "task.h"
+#define MIXINI_PARSE
+#include "../include/mixini.h"
 
 extern int current;
 
@@ -68,6 +70,36 @@ static int aud_find(int t)
         if (aud[i].task == t)
             return i;
     return -1;
+}
+
+/* ---- Gemerkte Lautstaerken (6.9) ---- */
+static unsigned char mixv[MIX_N] =      /* zuletzt gestellt, MIX_NONE: nie */
+    { MIX_NONE, MIX_NONE, MIX_NONE, MIX_NONE, MIX_NONE, MIX_NONE };
+
+/* Regler stellen: Treiber beim Start oder spaeter geladen (DEVLOAD, NEWHW,
+   SETUP /HW), Karte nach dem Schlaf neu aufgesetzt (apm.c) */
+void __far aud_mixset(void)
+{
+    unsigned c;
+    if (aud_drv >= 0)
+        for (c = 0; c < MIX_N; c++)
+            if (mixv[c] != MIX_NONE)
+                aud_call(NAUD, AR_MIXER, c, mixv[c], 0);
+}
+
+/* Start: MIXER.INI des Startlaufwerks lesen (include/mixini.h) */
+void __far aud_mixboot(int drive)
+{
+    struct ifs_file f;
+    char b[MIX_MAX];
+    int n;
+    if (ifs_open(drive, "\\DOS\\SYSTEM\\MIXER.INI", &f))
+        return;
+    n = ifs_read(&f, 0, KDATA, (unsigned)b, sizeof(b));
+    ifs_close(&f);
+    if (n > 0)
+        mix_parse(b, (unsigned)n, mixv);
+    aud_mixset();
 }
 
 /* wer ist zu hoeren? Vordergrund, sonst der zuletzt geoeffnete */
@@ -453,6 +485,8 @@ unsigned __far aud_fapi(unsigned usel, unsigned fn, unsigned a, unsigned b)
     case AUD_MIXER:
         if (aud_call(NAUD, AR_MIXER, a, b, 0) != DRV_OK)
             return FAPI_ERROR;
+        if (b != 0xFFFF && a < MIX_N)
+            mixv[a] = (unsigned char)(b > 100 ? 100 : b);
         return areq[NAUD].result;
     case AUD_RECOPEN: {
         struct fapi_audfmt __far *f = MK_FP(usel, a);

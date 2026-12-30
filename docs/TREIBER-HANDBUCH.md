@@ -950,7 +950,7 @@ Treiber spielt einen Datenstrom.
 | `AR_WRITE` (2) | Daten annehmen, `result` = Bytes; wartet auf Platz |
 | `AR_DRAIN` (3) | warten, bis alles gespielt ist |
 | `AR_STOP` (4) | sofort aufhören |
-| `AR_MIXER` (5) | Regler `a1` (`AUDMIX_*`) auf `a2` (0 bis 100, FFFFh = nur lesen) |
+| `AR_MIXER` (5) | Regler `a1` (`AUDMIX_*`) auf `a2` (0 bis 100, FFFFh = nur lesen). Der Kernel ruft ihn seit 6.9 auch selbst, mit den gemerkten Lautstärken: nach dem Laden und nach dem Schlaf |
 | `AR_INFO` (6) | Name der Karte, 64 Byte |
 | `AR_CAPS` (7) | `result` = `AUDCAP_*` |
 | `AR_FMWRITE` (8) | Register des OPL schreiben |

@@ -8,7 +8,7 @@ Media Player plays videos (.AVI), sounds (.WAV), MIDI files (.MID, .RMI) and aud
 
 Videos can be in the formats RLE, Video 1 and Cinepak.
 
-If you hear nothing, check the volume in the [[CONTROL|Control Panel]] under “Sound”. If the driver for the sound card is missing, SETUP /HW at the command line looks for it.
+If you hear nothing, check the volume in the [[CONTROL|Control Panel]] under “Sound”. What you set there, or with MIXER at the command line, is kept after a restart. If the driver for the sound card is missing, SETUP /HW at the command line looks for it.
 
 @thema CDPLAYER CD Player
 @stichwort Audio CD; Music CD
