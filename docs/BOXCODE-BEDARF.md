@@ -101,7 +101,7 @@ sie ist einzeln prüfbar.
   an jeder Basis, nichts muss verschoben werden.
 - Klappt das Holen nicht (kein Speicher), schlägt der Box-Start mit der
   üblichen Meldung „Zu wenig Speicher für die DOS-Box“ fehl; eine Box
-  braucht ohnehin ~660 KB.
+  braucht ohnehin ~660 KB (seit 6.9 ab ~250 KB).
 - **Fehlerbild bei vergessenem Weg:** Ruft doch jemand nach KTEXT3,
   solange es fehlt, gibt es wegen P = 0 ein #NP mit sauberer Panik
   („Box-Code nicht geladen“, Aufrufer aus dem Rahmen) statt eines

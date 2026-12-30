@@ -2242,7 +2242,7 @@ Weiterarbeit der 286-Linie (freigegeben: `5.0` bis `5.8`, neueste: `v5.8`).
   eine eigene Sitzung. Die Box bleibt danach geparkt offen (wie NTVDM bei
   NT): FreeDOS startet nur beim ersten DOS-Programm eines Befehlsinterpreters,
   jedes weitere läuft ohne neuen Start; endet der Befehlsinterpreter, wird
-  ihr Speicher (≈ 660 KB) frei; MEM zeigt ihn als „DOS-Boxen“. In der Box
+  ihr Speicher frei (seit 6.9 nur, was die Programme benutzen, mit COMMAND.COM ≈ 250 KB, vorher ≈ 750 KB); MEM zeigt ihn als „DOS-Boxen“. In der Box
   sind A:/B: die Disketten von AT-DOS (das Startabbild braucht sie nach dem
   Start nicht mehr), PATH ist `X:\DOS\MDOS;X:\DOS` (X: = Startlaufwerk;
   `\DOS\MDOS` ist wie `\OS2\MDOS` bei OS/2 das Verzeichnis der DOS-Seite,

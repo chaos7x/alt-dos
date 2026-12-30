@@ -70,7 +70,7 @@ Eine übliche Ausstattung (IDE, MOUSE, SB16) hätte ~11 KB Startcode, frei
 würde davon, was ganze Seiten füllt – grob 8 KB.
 
 **Einordnung:** Insgesamt 25–30 KB von ~1,6 MB nutzbarem RAM auf der
-2-MB-Maschine, also knapp 2 % – eine DOS-Box kostet ~660 KB. Der Gewinn
+2-MB-Maschine, also knapp 2 % – eine DOS-Box kostet ~660 KB (seit 6.9 ab ~250 KB). Der Gewinn
 im RAM ist nett, aber nicht der Hauptgrund. Wichtiger ist der **Platz in
 den Segmenten**: das erste Codesegment (60.022 von 65.520 Byte) bekäme
 ~10 KB Luft, KTEXT2 ~7,7 KB, DGROUP (61.892 von 65.536) ~2 KB, wenn die

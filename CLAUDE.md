@@ -136,7 +136,7 @@ stabil und ressourcenschonend“): **Hauptmaschine die 486 in 86Box mit
 laufen, auch zwei DOS-Boxen; **386SX mit 2 MB nur noch Rauchtest**
 (starten, FAPI-Programme, Kopieren, CHKDSK, eine Box), Platz und Tempo
 werden nicht mehr darauf zugeschnitten; Obergrenze der P3B-F. Grund:
-eine Box kostet ~660 KB (mit FreeDOS mehr), jeder Trap und jeder TLB-
+eine Box kostet ~660 KB (mit FreeDOS mehr; seit 6.9 nur, was sie benutzt, `docs/DOSBOX.md`), jeder Trap und jeder TLB-
 Verlust beim Taskwechsel (CR3 je Task) kostet auf dem SX spürbar;
 Vorbilder der Zeit (Windows 3.1 erweitert, OS/2 2.0) brauchten real
 4–8 MB. Der Kernel bleibt trotzdem schlank (Leitlinie 6.0).
@@ -1169,6 +1169,8 @@ Was zu einer späteren Version gehört, nicht vorziehen, sondern nachfragen.
   unsigned kürzt ohne Warnung; Konstanten über 32.767 mit `U`, Größen mit
   NTASK als `unsigned long`; `2 * n` mit n = 8000h ist 0;
   `(unsigned)(0x10000UL - 0)` ist 0; `__far` gilt je Zeiger einzeln;
+  lokaler `__far`-Zeiger = `MK_FP(Konstante, 0)` in einer großen Funktion kann ohne
+  Segment bleiben (swap.c `next_p`: `*(… __far *)MK_FP(…)` direkt);
   `c ? ks_1 : ks_2` mit `__based` liest aus DS (auf `__far` casten);
   Eingänge aus LTEXT als `extern char x[]`.
 - Treiber: SS ≠ DS – keine Adressen lokaler Variablen weitergeben, W112

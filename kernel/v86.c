@@ -182,7 +182,8 @@ static void vp_free(int t, pg_t p)
     mem_free(p, 1);
     v86_pg[t]--;
 }
-unsigned long lazy_pg;                  /* reservierte DPMI-Seiten        */
+extern unsigned sw_sel;                 /* swap.c: 0 = keine Datei        */
+unsigned long lazy_pg;                  /* zugesagte Seiten (640 KB, XMS, EMS, DPMI) */
 static void pte_drop(int t, unsigned long e)   /* Seite aus einem Eintrag frei,   */
 {                                       /* auch ausgelagert/reserviert    */
     if (e & PTE_P)
@@ -679,11 +680,22 @@ static unsigned long rtc_ticks(void)
 unsigned long __far v86_create(int t, unsigned kb)
 {
     unsigned long kcr3 = paging_cr3(), e, tk;
-    unsigned i, n = kb >> 2;
+    unsigned i, n = kb >> 2, lz;
     pg_t p;
 
     if (!kcr3 || pd_box[t] || n == 0 || n > 0xA0)
         return 0;
+    /* Mit Auslagerungsdatei bekommt die Box ihren Speicher nur zugesagt
+       (PTE_LAZY wie XMS/EMS, vmem.c); die Seiten holt lazy_in beim ersten
+       Zugriff. COMMAND.COM benutzt 136 von 640 KB. Die ersten 64 KB sind
+       gleich da: der HMA-Umlauf zeigt auf dieselben Seiten. Ohne Datei
+       waere die Zusage nicht einzuloesen - dort alles sofort (6.9) */
+    lz = 0;
+    if (sw_sel && n > 0x10) {
+        if (vm_room() < n)
+            return 0;
+        lz = 1;
+    }
     box_ses[t] = -1;
     box_cm[t] = 0;
     wtr_n[t] = 0;
@@ -728,6 +740,12 @@ unsigned long __far v86_create(int t, unsigned kb)
     for (i = 0; i < 1024; i++)
         put32(SCRATCH2, i, i >= 0xC0 && i < 0x100 && i != 0xF0 ? PG_LIN(i) | PTE_ROM : 0);
     for (i = 0; i <= n + 1; i++) {      /* n: Ersatzseite, n+1: BIOS-Seite */
+        if (lz && i >= 0x10 && i < n) {
+            scratch2_map(PG_LIN(pt_box[t]), 4095);
+            put32(SCRATCH2, i, PTE_LAZY | PTE_W | PTE_U);
+            lazy_pg++;
+            continue;
+        }
         p = vp_alloc_hi(t);
         if (!p) {
             v86_destroy(t);

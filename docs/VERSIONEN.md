@@ -38,6 +38,8 @@ Seit 29.12.2026 lassen sich Win16-Programme getrennt von der Oberfläche
 ausführen, je Programm mit einem Haken wie bei Windows NT oder für alle mit
 `SET WIN16PROC=1` (Vorgabe aus, vorher als Versuch 6.99 geplant,
 `docs/ZWEI-PROZESSE.md`).
+Seit 30.12.2026 belegt eine DOS-Box ihre 640 KB erst bei Benutzung (mit
+COMMAND.COM 252 statt 756 KB, `docs/DOSBOX.md`).
 Seit 30.12.2026 gibt es Treiber für Soundkarten am PCI-Bus: `ES137X.SYS`,
 `AC97.SYS`, `HDA.SYS`, `CMI8X38.SYS`, `SOLO1.SYS`, `AWE64D.SYS`,
 `AU8830.SYS` und `YMF7XX.SYS` (Yamaha nur in 86Box, echte Karten brauchen
@@ -567,6 +569,8 @@ Dazu auf Wort des Nutzers (29.12.2026) die beiden ext-Korrekturen fa8868a6 und
 Ebenso die zweite Durchsicht oben (439a1625, 192691c0, Pipes), in QEMU
 geprüft. Gefundene Fehler kommen seitdem ohne Rückfrage in 6.8.2 und 5.8.1
 (Entscheidung des Nutzers, 29.12.2026); die Freigabe bleibt auf sein Wort.
+Am 30.12.2026 der Stillstand mit vier DOS-Boxen und 2 MB und die lange Suche
+beim Auslagern (`docs/BIGLOCK.md`, `docs/SPEICHER.md`; 5.8 nicht betroffen).
 Ebenso (Entscheidung des Nutzers, 30.12.2026) der `VW_GFX`-Teil von
 c57b0491 (Prüfung `tests/box/gfxt.c`), in QEMU geprüft.
 
