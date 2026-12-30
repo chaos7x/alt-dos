@@ -715,7 +715,7 @@ der Oberfläche laden statt nur mit `AWELOAD`.
   gemeinsam mit `AWELOAD`. Eine unbrauchbare oder zu große Bank wird vor dem
   ersten Schreibzugriff abgelehnt, die alte bleibt geladen. Bricht das Laden
   später ab, ist danach keine Bank geladen.
-- **Treiber**: zwei neue Aufträge in `drivers/awe.h`, `AWE_STATUS` (Speicher,
+- **Treiber**: zwei neue Aufträge in `drivers/awe.h` (seit 6.9 `awesyn.h`), `AWE_STATUS` (Speicher,
   Zahl der Klänge und Zonen, Name) und `AWE_NAME`; ältere Aufträge unverändert.
 - **Grenze**: Karten ohne RAM spielen nur die Klänge aus dem ROM der Karte; das Fenster
   sagt es beim Laden.

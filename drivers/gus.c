@@ -18,6 +18,7 @@
 #define AUD_MAIN
 #define AUD_NOFM
 #define AUD_SYNTH
+#define syn_bye()       ((void)0)
 static void up_add(unsigned k);
 #define AUD_SEGFULL(k)  up_add(k)
 static int  syn_on(void);

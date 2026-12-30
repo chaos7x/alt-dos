@@ -775,7 +775,11 @@ Für Sonderfälle, je ein Treiber im System benutzt sie.
   `DosRandom` beisteuern, bis 256 Byte.
 - `devhlp(DH_PAGES, wert, was, 0)`: 0 holt eine Speicherseite (Nummer in
   die `unsigned long`-Variable), 1 gibt sie zurück, 2 liefert drei Werte
-  in KB: eingebaut, frei, verfügbar. Ergebnis 0 = gut.
+  in KB: eingebaut, frei, verfügbar. Ab 6.9 (`DRV_VERSION` 010Ch) beschreibt
+  3 eine geholte Seite; `wert` zeigt auf drei `unsigned long`: Seitennummer,
+  Versatz und Länge (oben) in Byte, Quelle als Fernzeiger. Ergebnis 0 = gut.
+  So füttert `AWE64D.SYS` die Karte, die ihre Klänge selbst aus dem
+  Hauptspeicher holt.
 - `devhlp(DH_FPUEMU, 0, einsprung, art)`: Gleitkomma-Emulator anmelden
   (`struct emu_req`, `EMU_FORCE`, `EMU_NOBOX`). Ergebnis 0, 1 = es gibt
   einen Koprozessor, 2 = schon einer angemeldet. Nicht entladbar.

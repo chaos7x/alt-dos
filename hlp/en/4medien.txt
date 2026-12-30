@@ -55,7 +55,7 @@ Your choice takes effect the next time something is played.
 The Sound Blaster AWE32 and AWE64 play MIDI music with real instrument sounds. For that they need a sound bank in SoundFont format (.SBK or .SF2). Open the window in the [[CONTROL|Control Panel]] under “Sound” with the sound bank button.
 
 == Getting a bank
-AT-DOS does not come with a sound bank. SYNTHGM.SBK is on the driver disks of the card. Copy the file to \DOS\SYSTEM\SFBANK and it appears in the list.
+AT-DOS does not come with a sound bank. SYNTHGM.SBK is on the driver disks of the card. Copy the file to \DOS\SYSTEM\SFBANK and it appears in the list. The AWE64D (PCI) has no sounds in ROM; it needs an SF2 file that contains all its sounds.
 
 Load :: loads the chosen bank and replaces the previous one
 Browse :: loads a bank from another directory

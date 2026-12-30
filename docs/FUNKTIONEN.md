@@ -2876,7 +2876,7 @@ schläft im Treiber bis zum Ereignis oder zur Frist, andere Tasks laufen
 weiter; die Interruptroutine weckt ihn), `DH_DMABUF` (Puffer für ISA-DMA),
 `DH_KSEG` (gewöhnliches Kernelsegment bis 64 KB, z. B. für Tabellen),
 `DH_PHYSMAP` (Geräteregister im Speicher – PCI-MMIO, auch über 2 GB – als
-Selektor einblenden, ungecacht; z. B. AHCI), `DH_KLOG` (Text nur ins DMESG, auch aus der Interruptroutine), `DH_ENTROPY` (6.6: Bytes in den Pool von DosRandom mischen, VIORNG.SYS), `DH_PAGES` (6.6: einzelne Seiten holen/zurückgeben, Speicherstand; VIOBAL.SYS), `DH_GFXFG` (6.6: Sitzung + 1, wenn die des Aufrufers vorn ist und ihr Grafikbild auf der Karte steht, sonst 0; mit BX = 1 die Sitzung + 1 immer; MGA.SYS), `DH_GFXREG` (6.6: Grafiktreiber an-/abmelden; er bekommt dann `DRV_GFX` bei jedem Wechsel des VESA-Bilds, MGA.SYS), `DH_TZ` (6.6: Wert von `TZ` aus der Umgebung des Aufrufers in den Puffer BX, Größe CX -> Länge; EXT.IFS), `DH_BLKSYNC` (6.6: Blockcache auf die Platte, Schranke fürs Journal; BX = 1 nur vergessen, welcher Sektor im DMA-Puffer steht), `DH_GFXMODE` (6.6: Grafiktreiber meldet bis zu 4 eigene VESA-Modi an, `struct gfx_xmode` mit Grundmodus des BIOS; Programme sehen sie als Modus 3E00h + i hinter denen des BIOS, der Kernel schaltet den Grundmodus ein, `DRV_GFX` meldet die Nummer; MGA.SYS: 1152×864), `DH_VERSION` (6.7: Version des Kernels bzw. der Treiberschnittstelle, `DHV_KERNEL`/`DHV_DDI`; ältere Kernel antworten FFFFh).
+Selektor einblenden, ungecacht; z. B. AHCI), `DH_KLOG` (Text nur ins DMESG, auch aus der Interruptroutine), `DH_ENTROPY` (6.6: Bytes in den Pool von DosRandom mischen, VIORNG.SYS), `DH_PAGES` (6.6: einzelne Seiten holen/zurückgeben, Speicherstand; VIOBAL.SYS; 6.9: beschreiben, AWE64D.SYS), `DH_GFXFG` (6.6: Sitzung + 1, wenn die des Aufrufers vorn ist und ihr Grafikbild auf der Karte steht, sonst 0; mit BX = 1 die Sitzung + 1 immer; MGA.SYS), `DH_GFXREG` (6.6: Grafiktreiber an-/abmelden; er bekommt dann `DRV_GFX` bei jedem Wechsel des VESA-Bilds, MGA.SYS), `DH_TZ` (6.6: Wert von `TZ` aus der Umgebung des Aufrufers in den Puffer BX, Größe CX -> Länge; EXT.IFS), `DH_BLKSYNC` (6.6: Blockcache auf die Platte, Schranke fürs Journal; BX = 1 nur vergessen, welcher Sektor im DMA-Puffer steht), `DH_GFXMODE` (6.6: Grafiktreiber meldet bis zu 4 eigene VESA-Modi an, `struct gfx_xmode` mit Grundmodus des BIOS; Programme sehen sie als Modus 3E00h + i hinter denen des BIOS, der Kernel schaltet den Grundmodus ein, `DRV_GFX` meldet die Nummer; MGA.SYS: 1152×864), `DH_VERSION` (6.7: Version des Kernels bzw. der Treiberschnittstelle, `DHV_KERNEL`/`DHV_DDI`; ältere Kernel antworten FFFFh).
 Dazu: `DH_BLKWRITE` (6.6: Block eines anderen Geräts schreiben, für
 IFS-Module), `DH_CPTAB`/`DH_UNINOTE` (Codepage-Tabelle und verlustbehaftete
 Namen, IFS-Module), `DH_MOUREG`/`DH_MOUEVENT`/`DH_MOUEVENT2` (Maus an-/abmelden, Ereignis, mit Rad
@@ -3124,7 +3124,7 @@ Sound Blaster. Seit 6.8 gibt es dazu `WSS.SYS` (Windows Sound System),
 seit 6.9 für PCI `ES137X.SYS` (Ensoniq AudioPCI, Sound Blaster PCI 64/128),
 `AC97.SYS` (Ton auf der Hauptplatine, Intel) `HDA.SYS` (HD Audio),
 `CMI8X38.SYS` (C-Media CMI8338/8738), `SOLO1.SYS` (ESS Solo-1), `AWE64D.SYS`
-(Sound Blaster AWE64D), `AU8830.SYS` (Aureal Vortex 2) und `YMF7XX.SYS` (Yamaha
+(Sound Blaster AWE64D, MIDI über `AWELOAD Datei.SF2`), `AU8830.SYS` (Aureal Vortex 2) und `YMF7XX.SYS` (Yamaha
 YMF724 bis 754, nur in 86Box) auf Diskette 8;
 SETUP erkennt die Karte (`docs/TREIBER.md` „Ältere Soundkarten“).
 `PLAY Datei` spielt WAV, VOC, MIDI (über den MPU-401, mit

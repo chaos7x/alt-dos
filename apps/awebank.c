@@ -454,7 +454,7 @@ static int make_zone(void)
     si = v[G_SAMP];
     if (si < 0 || (unsigned)si >= nsamp)
         return 0;
-    if (!s_rom(si) && !ab.ram_ok) {
+    if (s_rom(si) ? ab.norom : !ab.ram_ok) {
         ab.skipped++;
         return 0;
     }
@@ -785,6 +785,7 @@ static int load(const char *file, int (*prog)(unsigned))
         struct fapi_awecmd k;
         char s[sizeof(((struct fapi_awestat *)0)->file)];
     } nm;
+    static struct fapi_awestat st;
     unsigned c, p, nram = 0;
     unsigned long ram = awe_ram();
     int r;
@@ -794,6 +795,7 @@ static int load(const char *file, int (*prog)(unsigned))
     r = begin(file, 1);
     if (r)
         return r;
+    ab.norom = (unsigned char)(!awe_stat(&st) && (st.flags & AWEF_NOROM) != 0);
     shsize = ab.ver == 1 ? 16 : 46;
     nsamp = (unsigned)cbytes[C_SHDR] / shsize;
     for (c = 0; c < C_SHDR; c++)

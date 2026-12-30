@@ -207,7 +207,9 @@ static void load(void)                  /* file                          */
     GuiSetFocus(GuiGetDlgItem(hdlg, nbank ? ID_LIST : ID_BROWSE));
     switch (r) {
     case 0:
-        if (part)
+        if (part && ab.norom && !ab.nofit)
+            warn("Diese Karte hat kein ROM mit Kl\xE4ngen. Alles, was die Bank von dort nimmt, fehlt.");
+        else if (part)
             warn("Das RAM der Karte reicht nicht f\xFCr die ganze Bank. "
                  "Geladen sind nur die Kl\xE4nge aus dem ROM.");
         break;
@@ -220,6 +222,10 @@ static void load(void)                  /* file                          */
     case AWE_E_PRESET: warn("Die Karte nimmt die Bank nicht an."); break;
     case AWE_E_ZONES: warn("Die Bank hat zu viele Zonen, oder der Speicher reicht nicht."); break;
     case AWE_E_EMPTY:
+        if (ab.norom && !ab.nofit) {
+            warn("Die Bank braucht das ROM der AWE32, diese Karte hat keines. Es ist keine Klangbank geladen.");
+            break;
+        }
         warn("Die Bank braucht mehr RAM, als die Karte hat. Es ist keine Klangbank geladen.");
         break;
     }

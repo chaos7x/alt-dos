@@ -115,7 +115,7 @@ void main(void)
     if (ab.skipped) {
         puts(", ");
         put_num(ab.skipped, 0, 0);
-        puts(" Zonen ohne Platz \x81""bergangen");
+        puts(ab.norom && !ab.nofit ? " Zonen fehlen (Karte ohne GM-ROM)" : " Zonen ohne Platz \x81""bergangen");
     }
     puts("\r\n");
     if (!ab.presets) {                        /* nichts spielbar: MIDI bleibt  */

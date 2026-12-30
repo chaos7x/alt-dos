@@ -27,6 +27,8 @@ extern struct awe_bank {
     unsigned skipped;           /* Zonen ohne Platz                      */
     unsigned char ram_ok;       /* Samples im RAM der Karte              */
     unsigned char nofit;        /* zu wenig RAM: nur ROM-Klaenge         */
+    unsigned char norom;        /* Karte ohne GM-ROM (AWE64D): deren
+                                   Zonen zaehlen als skipped             */
     char name[64];              /* INAM aus der Datei                    */
 } ab;
 

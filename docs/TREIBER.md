@@ -719,7 +719,7 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   | `HDA.SYS` | HD Audio: Intel ICH6 bis Serie 7, VIA, ATI/AMD, VMware | Register im Speicher (`DH_PHYSMAP`); kein Regler MASTER |
   | `CMI8X38.SYS` | C-Media CMI8338, CMI8738 | acht feste Raten; FM (388h) und MPU-401 (330h) |
   | `SOLO1.SYS` | ESS Solo-1 (ES1938, ES1946) | FM (388h), MPU-401 am Port des BIOS |
-  | `AWE64D.SYS` | Creative Sound Blaster AWE64D (EMU8008) | spielt über zwei Stimmen der Wavetable aus dem Hauptspeicher, eine dritte gibt den Takt; FM und MPU-401; die Wavetable selbst (MIDI) nutzt der Treiber nicht |
+  | `AWE64D.SYS` | Creative Sound Blaster AWE64D (EMU8008) | spielt über zwei Stimmen der Wavetable aus dem Hauptspeicher, eine dritte gibt den Takt; FM und MPU-401; mit einer Klangbank spielen die übrigen 29 Stimmen MIDI, siehe unten |
   | `YMF7XX.SYS` | Yamaha YMF724, 740, 744, 754 (DS-1, WaveForce 192 XG) | nur in 86Box, siehe unten; FM und MPU-401 (330h) |
   | `AU8830.SYS` | Aureal Vortex 2 (SQ2500, Monster Sound MX300) | MPU-401 (330h); keine FM: der Chip merkt sich nur die Register, den Klang rechnet bei Aureal der Treiber |
 
@@ -734,6 +734,22 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   Gemeinsames für PCI: `AUD_PCI` in `audlib.h` (`aud_pci` sucht und belegt,
   IRQ immer geteilt, `hw_dead` meldet eine stumme Karte, `aud_pause` für
   Wartezeiten auch ohne Interrupts).
+  **MIDI auf der AWE64D** (30.12.2026, Anlass: Musik in Doom kam nur mit
+  „Sound Blaster“, also über FM): `AWELOAD Datei.SF2` bzw. `CTLAWE` lädt eine
+  Klangbank wie bei der AWE32, danach geht MIDI – auch „General MIDI“ aus der
+  DOS-Box – an die Wavetable statt an den MIDI-Anschluss (`/MPU` lässt es dort,
+  `/NOAWE` schaltet sie ab). Die Klänge liegen seitenweise im Hauptspeicher
+  (`DH_PAGES`, höchstens 28 MB, dem System bleiben 2 MB bzw. ein Sechzehntel)
+  und werden mit `AWELOAD /U` wieder frei; der Kern `drivers/awesyn.h` ist
+  derselbe wie in `SB16.SYS`. **Die Karte hat kein GM-ROM**: Bänke wie
+  `SYNTHGM.SBK`, die sich dort bedienen, bleiben ganz oder zum Teil stumm
+  (AWELOAD nennt die Zahl), gebraucht wird eine SF2 mit eigenen Klängen. Aus
+  demselben Grund geht in Spielen die Einstellung „AWE32“ nicht. Ohne Bank
+  braucht MIDI ein Gerät am Anschluss (86Box: „MIDI Out Device“).
+  Geprüft in 86Box P3B-F mit einer erzeugten Bank von 5 MB
+  (`tests/durchsicht/ton/mksf2.py`): PLAY, `MPU.COM` in der DOS-Box, Digitalton
+  dazu, `DEVLOAD /U`; Gegenprobe AWE32 (ISA). Doom selbst und fertige
+  GM-Bänke sind auf dieser Karte nicht geprüft.
   **Yamaha auf echter Hardware**: Die beiden Prozessoren im Chip brauchen
   ein Programm (Mikrocode), das Yamaha gehört und das niemand frei
   weitergeben darf; wir legen es nicht bei. Ohne es bleibt eine echte

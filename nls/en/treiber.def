@@ -137,7 +137,8 @@ REM C-Media CMI8338, CMI8738
 @treiber SOLO1.SYS
 REM ESS Solo-1 (ES1938, ES1946)
 @treiber AWE64D.SYS
-REM Creative Sound Blaster AWE64D (PCI), switches as CMI8X38.SYS
+REM Creative Sound Blaster AWE64D (PCI), switches as CMI8X38.SYS,
+REM and /NOAWE, /MPU as in SB16.SYS (sound bank: AWELOAD file.SF2)
 @treiber YMF7XX.SYS
 REM Yamaha YMF724 to YMF754 (in 86Box; real cards: docs/TREIBER.md)
 @treiber AU8830.SYS

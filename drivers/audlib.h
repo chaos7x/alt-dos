@@ -610,6 +610,7 @@ static void mi_read(struct aud_req __far *q)
 #define syn_midi(b)     ((void)0)
 #define syn_reset()     ((void)0)
 #define syn_cmd(q)      1
+#define syn_bye()       ((void)0)
 #endif
 
 static unsigned mix_res;
@@ -1142,6 +1143,9 @@ void strategy(void)
         stop_play();
         if (caps & (AUDCAP_OPL2 | AUDCAP_OPL3))
             opl_reset(OPL3);
+        syn_reset();
+        if (r->cmd == DRV_DEINIT)
+            syn_bye();
         r->status = DRV_OK;
         break;
     case DRV_RESUME:
