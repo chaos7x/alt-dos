@@ -1,12 +1,14 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 
 @thema MEDIA Media Player
-@stichwort Video; AVI files; MIDI files; Playing music
-Media Player plays videos (.AVI), sounds (.WAV), MIDI files (.MID, .RMI) and audio CDs. Videos appear in a window of their own.
+@stichwort Video; AVI files; MIDI files; Playing music; MP3 files; AAC; FLAC; Ogg Vorbis
+Media Player plays videos (.AVI), sounds (.WAV), music (.MP3, .M4A, .AAC, .FLAC, .OGG), MIDI files (.MID, .RMI) and audio CDs. Videos appear in a window of their own.
 
 “File/Open” chooses a file, “File/Audio-CD” the CD. Use the slider to go to another position. “Repeat” starts again at the end.
 
 Videos can be in the formats RLE, Video 1 and Cinepak.
+
+For music the computer should be a Pentium. AAC, FLAC, ALAC and Ogg Vorbis need a coprocessor. Media Player does not play protected songs from the iTunes Store. CODECS at the command line shows which formats are set up.
 
 If you hear nothing, check the volume in the [[CONTROL|Control Panel]] under “Sound”. What you set there, or with MIXER at the command line, is kept after a restart. If the driver for the sound card is missing, SETUP /HW at the command line looks for it.
 

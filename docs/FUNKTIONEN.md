@@ -3135,7 +3135,10 @@ MP2 über den 32-Bit-Dekoder `\DOS\SYSTEM\MP3.COD` (`/H` halbe Abtastrate,
 `/M` Mono, `/T` Rechenzeit messen, `docs/CODEC.md`), ebenso M4A (AAC-LC,
 ALAC), AAC, FLAC und Ogg Vorbis über `\DOS\SYSTEM\AV.COD` (libavcodec aus
 FFmpeg 8.0, LGPL-2.1+, braucht einen 486 mit Koprozessor, flüssig ab
-Pentium, `docs/CODEC-AV.md`); `MIXER [Regler Wert]`
+Pentium, `docs/CODEC-AV.md`). Beide spielt auch die Medienwiedergabe, mit
+Zeit und Springen. Welche Dateileser (`*.RDR`) und Dekoder (`*.COD`) es
+gibt, zeigt und ändert `CODECS` (`/ADD`, `/OFF`, `/DEL`; Registry
+`…\Control\MediaCodecs`, `docs/CODEC.md` „Codec-Dienst“); `MIXER [Regler Wert]`
 stellt die Lautstärke (MASTER, WAVE, FM, CD, LINE, MIC); sie bleibt seit
 6.9 über den Neustart erhalten (`\DOS\SYSTEM\MIXER.INI`,
 `docs/MULTIMEDIA.md` „Lautstärke merken“). AWE32/64: den

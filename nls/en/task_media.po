@@ -7,9 +7,6 @@ msgstr "Media Player"
 msgid " medienw"
 msgstr " medienw"
 
-msgid "Medien|*.AVI;*.WAV;*.MID;*.RMI|Video (AVI)|*.AVI|Klang (WAV)|*.WAV|MIDI|*.MID;*.RMI|Alle Dateien|*.*"
-msgstr "Media|*.AVI;*.WAV;*.MID;*.RMI|Video (AVI)|*.AVI|Sound (WAV)|*.WAV|MIDI|*.MID;*.RMI|All Files|*.*"
-
 msgid ""
 "Ein anderes Programm hat schon eine Datei dieser\n"
 "Art ge÷ffnet, vielleicht eine zweite Medienwiedergabe.\n"
@@ -145,23 +142,6 @@ msgstr "door open"
 msgid "╓ffnen"
 msgstr "Open"
 
-msgid ""
-"Medienwiedergabe der AT-DOS-OberflΣche\n"
-"\n"
-"Spielt Videos (AVI), KlΣnge (WAV), MIDI-Dateien\n"
-"und Audio-CDs ⁿber die MCI-GerΣte der OberflΣche.\n"
-"Videos erscheinen in einem eigenen Fenster.\n"
-"\n"
-"Aufruf auch als MEDIA Datei (spielt gleich)."
-msgstr ""
-"Media Player of the AT-DOS desktop\n"
-"\n"
-"Plays videos (AVI), sounds (WAV), MIDI files\n"
-"and audio CDs through the desktop's MCI devices.\n"
-"Videos appear in a window of their own.\n"
-"\n"
-"Also called as MEDIA file (plays at once)."
-
 msgid "MEDIA läuft nur in der Oberfläche (GUI). Ohne Oberfläche: PLAY.\r\n"
 msgstr "MEDIA runs only in the desktop (GUI). Without desktop: PLAY.\r\n"
 
@@ -191,3 +171,65 @@ msgstr "&File"
 
 msgid "&Hilfe"
 msgstr "&Help"
+
+msgid "Video (AVI)|*.AVI|Klang (WAV)|*.WAV|MIDI|*.MID;*.RMI|Alle Dateien|*.*"
+msgstr "Video (AVI)|*.AVI|Sound (WAV)|*.WAV|MIDI|*.MID;*.RMI|All Files|*.*"
+
+msgid "Die Datei lΣsst sich nicht ÷ffnen."
+msgstr "The file cannot be opened."
+
+msgid "In der Datei ist nichts, was sich hier spielen lΣsst."
+msgstr "There is nothing in the file that plays here."
+
+msgid "Fⁿr dieses Format ist kein Dekoder angemeldet."
+msgstr "No decoder is set up for this format."
+
+msgid "Der Dateileser fehlt:\n"
+msgstr "File reader missing:\n"
+
+msgid "Der Dekoder fehlt:\n"
+msgstr "Decoder missing:\n"
+
+msgid "Dieses Format braucht mindestens einen 486."
+msgstr "This format needs at least a 486."
+
+msgid "Dieses Format braucht einen Koprozessor."
+msgstr "This format needs a coprocessor."
+
+msgid "Der Speicher reicht nicht."
+msgstr "Not enough memory."
+
+msgid "Der Dekoder nimmt die Datei nicht an."
+msgstr "The decoder rejects the file."
+
+msgid "Die Soundkarte fehlt oder ist belegt."
+msgstr "No sound card, or it is in use."
+
+msgid "Vorbis"
+msgstr "Vorbis"
+
+msgid " kbit/s"
+msgstr " kbit/s"
+
+msgid "Medien|"
+msgstr "Media|"
+
+msgid "Musik (MP3, M4A, FLAC, Ogg)|"
+msgstr "Music (MP3, M4A, FLAC, Ogg)|"
+
+msgid ""
+"Medienwiedergabe der AT-DOS-OberflΣche\n"
+"\n"
+"Spielt Videos (AVI), KlΣnge (WAV), Musik (MP3, M4A,\n"
+"FLAC, Ogg), MIDI-Dateien und Audio-CDs.\n"
+"Videos erscheinen in einem eigenen Fenster.\n"
+"\n"
+"Aufruf auch als MEDIA Datei (spielt gleich)."
+msgstr ""
+"Media Player of the AT-DOS desktop\n"
+"\n"
+"Plays videos (AVI), sounds (WAV), music (MP3, M4A,\n"
+"FLAC, Ogg), MIDI files and audio CDs.\n"
+"Videos appear in a window of their own.\n"
+"\n"
+"Also called as MEDIA file (plays at once)."

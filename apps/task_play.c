@@ -10,7 +10,8 @@
  * WAV: unkomprimiertes PCM, 8 Bit (ohne Vorzeichen) oder 16 Bit (mit),
  * mono oder stereo. VOC (Creative): Bloecke 1 (8 Bit, Zeitkonstante),
  * 2 (Fortsetzung) und 9 (Rate, Bits, Kanaele). Esc bricht ab, /Q
- * zeigt nichts an. MP3 (6.9): Dekoderblock MP3.COD, codplay.h; M4A, AAC, FLAC, Ogg: AV.COD. Zu hoeren ist das Programm der Vordergrund-Sitzung;
+ * zeigt nichts an. MP3, M4A, FLAC, Ogg und was sonst
+ * angemeldet ist (6.9): Codec-Dienst, codstr.h. Zu hoeren ist das Programm der Vordergrund-Sitzung;
  * im Hintergrund spielt PLAY weiter, solange vorn niemand Ton hat.
  */
 #include <i86.h>
@@ -198,8 +199,7 @@ static void voc(void)
 }
 
 #include "midiplay.h"
-#include "codblk.h"
-#include "codrd.h"
+#include "codstr.h"
 #include "codplay.h"
 
 void main(void)
@@ -271,19 +271,13 @@ void main(void)
             voc();
         else if (buf[0] == 'M' && buf[1] == 'T' && buf[2] == 'h' && buf[3] == 'd')
             midi_file();
-        else if ((buf[0] == 'I' && buf[1] == 'D' && buf[2] == '3') ||
-                 (buf[0] == 0xFF && (buf[1] & 0xE6) > 0xE0) ||
-                 ext_is(name, "MP3") || ext_is(name, "MP2"))
-            cod_file("MP3.COD", 1);
-        else if ((buf[0] == 'f' && buf[1] == 'L' && buf[2] == 'a' && buf[3] == 'C') ||
-                 (buf[0] == 'O' && buf[1] == 'g' && buf[2] == 'g' && buf[3] == 'S') ||
-                 (buf[4] == 'f' && buf[5] == 't' && buf[6] == 'y' && buf[7] == 'p') ||
-                 (buf[0] == 0xFF && (buf[1] & 0xF6) == 0xF0))
-            cod_file("AV.COD", 0);
         else if (ext_is(name, "IMF") || ext_is(name, "WLF"))
             imf_file();
-        else
-            err("unbekanntes Format - ", name);
+        else {                          /* alles andere: Codec-Dienst        */
+            DosClose(h);
+            cod_file();
+            continue;
+        }
         DosClose(h);
     }
     if (opened) {

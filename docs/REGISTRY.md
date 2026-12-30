@@ -408,6 +408,10 @@ Neustart `HOSTNAME PC4` ohne Dienst → `REG QUERY` zeigt PC4.
   zurück, bleiben deren Kommentare vorn stehen, die Regeln folgen. Wirksam
   wird eine Änderung wie bisher mit `FIREWALL /LOAD` (bzw. beim Start).
   Puffer 4 KB wie in FIREWALL.EXE (DGROUP von REGSRV 33 KB).
+- **Codecs** (6.9, 30.12.2026): `HKLM\SYSTEM\CurrentControlSet\Control\
+  MediaCodecs`, Wert `Modules` (REG_MULTI_SZ, ein Modul je Zeichenkette)
+  ↔ `\DOS\SYSTEM\CODECS.INI`, wie die Firewall-Regeln, aber immer in
+  `\DOS\SYSTEM` statt in `%ETC%` (`docs/CODEC.md` „Codec-Dienst“).
 
 In QEMU geprüft: erster Start mit einer Regel in der Datei → `REG QUERY`
 zeigt sie; `REG ADD … /t REG_MULTI_SZ /s ~ /d "ALLOW A.EXE TCP 1~LOG

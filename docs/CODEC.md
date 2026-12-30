@@ -59,20 +59,70 @@ Rechenzeit nicht, nennt PLAY am Ende die Zahl der Aussetzer.
   `SEG_W32WIN` und wechseln per Fernruf nach 32 Bit. Das Fenster kann
   jedes FAPI-Programm anlegen, ohne Win32s und ohne DOS-Box
   (`RMAGIC.EXE` tut es ebenso, `docs/REELMAGIC.md`).
-- `apps/codplay.h` ist der Teil von PLAY: Dateileser, Ring, Messung.
-  Dateileser und Dekoder sind getrennt; der Dekoder kennt keine Marken und
-  keine Dateinamen.
+- `apps/codstr.c` spielt: Dateileser und Dekoder suchen, Ring, zweiter
+  Thread (unten „Codec-Dienst“). `apps/codplay.h` ist nur noch Anzeige und
+  Messung von PLAY. Der Dekoder kennt keine Marken und keine Dateinamen.
 - Aufteilung des Fensters: Block ab 10000h (bis 1 MB), dahinter je 64 KB für
   Stapel, Eingabe und Ton, dann der Arbeitsspeicher. Belegt wird nur, was
   der Kopf verlangt. AAC, ALAC, FLAC und Vorbis: `docs/CODEC-AV.md`.
 
-Passend zum vorgemerkten Codec-Dienst für 6.x und 7.x: Der Kopf nennt die
+Der Kopf nennt die
 Formate, `CF_PACKET` ist für Behälter wie M4A und Ogg vorgesehen, `CX_OPEN`
 nimmt deren Angaben (AAC, ALAC) entgegen. In der 7.x läuft dieselbe Quelle als
 gewöhnlicher 32-Bit-Code: `tests/codec/gcc.sh` übersetzt sie mit GCC für den
-486, das Ergebnis weicht höchstens 1 Stufe vom Block ab. Der Dienst selbst (Registry,
-Dateileser als Module, Hüllen für ACM und Video für Windows) ist noch
-nicht gebaut.
+486, das Ergebnis weicht höchstens 1 Stufe vom Block ab.
+
+## Codec-Dienst (30.12.2026)
+
+Auftrag des Nutzers: Formate nicht in PLAY fest verdrahten, sondern im
+System anmelden, für 6.x und 7.x gleich, Win16 nur als Hülle darüber.
+
+    PLAY.EXE   MEDIA.EXE        (FAPI-Programme)
+         └──────┬──────┘
+          apps/codstr.c          sucht, liest, dekodiert, gibt aus
+           │         │
+    AUDIO.RDR      MP3.COD, AV.COD
+    Dateileser     Dekoder
+    (reader.h)     (codec.h)
+
+- **Dateileser** (`*.RDR`, `codec/reader.h`): NE-DLL ohne Datensegment mit
+  einem Einsprung `RDRENTRY` und vier Aufträgen (Auskunft, Öffnen, nächstes
+  Stück, Springen). Er kennt Dateien und Marken, aber keine Dekoder; sein
+  Zustand liegt beim Rufer. `AUDIO.RDR` (15 KB, `codec/rd/audio.c`) liest
+  M4A, Ogg, FLAC, ADTS und MPEG-Ton (Layer I bis III mit ID3, Xing und
+  VBRI), nennt die Länge und springt. Dieselbe Quelle läuft auch unter
+  Linux (`tests/codec/avrun.c`), für die 7.x wird sie eine 32-Bit-DLL.
+- **Dekoder** (`*.COD`) wie oben, unverändert.
+- **Anmeldung**: `HKLM\SYSTEM\CurrentControlSet\Control\MediaCodecs`, Wert
+  `Modules` (REG_MULTI_SZ), eine Zeile je Modul:
+
+      READER AUDIO.RDR MP3 M4A FLAC OGG      Endungen
+      DECODER AV.COD aac alac flac vorb      Kennungen (vier Zeichen)
+
+  REGSRV führt den Wert mit `\DOS\SYSTEM\CODECS.INI` zusammen, deshalb
+  braucht PLAY keinen Registry-Dienst. Die mitgelieferten Module gelten
+  immer und stehen hinter den eigenen: Eine eigene Zeile für `mp3 ` geht
+  also vor. Eine Zeile ohne Endungen schaltet das Modul ab.
+- **`CODECS.EXE`** (Diskette 8) zeigt die Liste; `/ADD Datei` meldet an (das
+  Modul nennt Endungen oder Kennungen selbst), `/OFF` schaltet ab, `/DEL`
+  entfernt den eigenen Eintrag.
+- Welcher Leser eine Datei bekommt, entscheidet zuerst die Endung, dann
+  der Inhalt. Eine falsche Endung stört also nicht.
+- Die **Medienwiedergabe** nimmt für alles, was ein Leser nennt, den Dienst,
+  für AVI, WAV, MIDI und CD weiter MCI. Der Dateidialog fragt die Liste ab;
+  ein neues Modul erscheint dort von selbst.
+
+Prüfung: unter Linux 16 Dateien ganz und mit Sprüngen (`tests/codec/seek.py`,
+gemeldete Stelle höchstens 70 ms neben der wirklichen, bei MP3 mit 8 kHz
+240 ms), 3.200 verfälschte Dateien mit ASAN und UBSAN ohne Fund. QEMU mit
+SB16: Aufnahme von PLAY höchstens 2 Stufen neben ffmpeg; Medienwiedergabe
+mit der Maus bedient (Pause, Weiter, Springen, Stopp, von vorn, Wiederholen,
+Dateidialog, fehlender Dekoder) mit MP3, Vorbis, AAC und FLAC; CODECS und
+Registry gleichen sich ab, ein zweiter MP3-Dekoder (minimp3) ging vor.
+86Box: Medienwiedergabe auf dem Pentium 75 (MP3, AAC) und dem Pentium II
+(Vorbis) ohne Lücke in der Aufnahme.
+
+Noch nicht dabei: ACM (`MSACM`) für Win16-Programme, Video.
 
 ## Wahl des Dekoders und Herkunft
 
@@ -118,6 +168,4 @@ enthaltenen Patent. Zu AAC: `docs/CODEC-AV.md`.
 - 86Box rechnet jede Multiplikation auf dem 486 mit gleich vielen Takten;
   ein echter 486 ist bei kleinen Faktoren früher fertig. Die 486-Werte
   sind also eher zu hoch. Auf echter Hardware nicht gemessen.
-- Kein Springen, keine Titelanzeige. Eine ID3v1-Marke am Dateiende zählt
-  bei `/T` als 1 Fehler, ein Xing-Kopf ergibt einen stillen Rahmen (26 ms).
-- Nur `PLAY` spielt MP3, noch nicht die Medienwiedergabe.
+- Keine Titelanzeige. PLAY springt nicht, die Medienwiedergabe schon.

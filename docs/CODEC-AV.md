@@ -62,9 +62,8 @@ rund 0,7 MB (FLAC) bis 1,3 MB (Vorbis). Geprüft auf dem Pentium 75 mit 8 MB.
   (`CF_ONE`). Der Kopf nennt dafür den Platz mit Variablen (`image`,
   Schnittstelle 1.1), `CX_OPEN` bekommt das Format und die Angaben des
   Behälters. Blöcke mit dem Kopf 1.0 lädt `codblk.c` weiter.
-- `apps/codrd.c` ist unser eigener Dateileser (M4A, Ogg, FLAC, ADTS), nicht
-  libavformat. Er kennt weder PLAY noch FAPI und ist für den Codec-Dienst
-  und die 7.x brauchbar.
+- Die Dateien liest unser eigener Dateileser `AUDIO.RDR`
+  (`codec/rd/audio.c`), nicht libavformat (`docs/CODEC.md` „Codec-Dienst“).
 - `apps/codblk.c` teilt das Fenster jetzt nach dem Bedarf des Blocks auf
   und lehnt auf einem 386 Blöcke ab, die einen 486 brauchen.
 
@@ -112,6 +111,6 @@ Keine Rechtsberatung, Stand der Suche 30.12.2026:
 - HE-AAC, LTP und Mehrkanal nicht geprüft (kein Testmaterial); von mehr als zwei
   Kanälen spielt der Block nur die ersten beiden, ohne Mischen.
 - Beschädigte Vorbis-Köpfe lehnt der Dekoder ab, dann bleibt das Lied stumm.
-- `/H` und `/M` kann der Block nicht. Kein Springen, keine Titel.
+- `/H` und `/M` kann der Block nicht. Keine Titel.
 - `BSWAP` im Code: mindestens ein 486, dazu ein Koprozessor.
 - Nur in Emulatoren geprüft.

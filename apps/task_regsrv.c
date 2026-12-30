@@ -893,11 +893,13 @@ static int hive_save(int h)
    fehlt (Uebernahme beim ersten Start). multi = 0: erste Zeile als
    REG_SZ; multi = 1: alle Zeilen ausser Kommentaren (';', REM) und
    Leerzeilen als REG_MULTI_SZ, beim Zurueckschreiben bleiben die
-   Kommentare der Datei vorn stehen. */
+   Kommentare der Datei vorn stehen. multi & 2: immer in \DOS\SYSTEM,
+   nicht in %ETC%. */
 struct mirror { const char *key, *val, *file; WORD multi; };
 static const struct mirror mir[] = {
     { "ControlSet001\\Control\\ComputerName\\ComputerName", "ComputerName", "HOSTNAME", 0 },
     { "ControlSet001\\Services\\ATFW\\Parameters", "Rules", "FIREWALL.INI", 1 },
+    { "ControlSet001\\Control\\MediaCodecs", "Modules", "CODECS.INI", 3 },    /* docs/CODEC.md */
 };
 #define NMIR (sizeof(mir) / sizeof(mir[0]))
 static char mfile[FAPI_PATHLEN], mtxt[64], mold[64];
@@ -905,10 +907,11 @@ static WORD mnam[32], mdat[64];
 static char mbig[4096];                 /* ganze Datei (multi)           */
 static WORD mbn, mw[4096];              /* Regeln als REG_MULTI_SZ       */
 
-static void m_path(const char *f)
+static void m_path(WORD m)
 {
     WORD n;
-    if (FAPI_FAILED(DosGetEnv("ETC", mfile, sizeof(mfile) - 12)) || !mfile[0]) {
+    const char *f = mir[m].file;
+    if ((mir[m].multi & 2) || FAPI_FAILED(DosGetEnv("ETC", mfile, sizeof(mfile) - 12)) || !mfile[0]) {
         scopy(mfile, sysd, sizeof(mfile));          /* X:\DOS\SYSTEM\CONFIG\ */
         mfile[14] = 0;                              /* -> X:\DOS\SYSTEM\      */
     } else {
@@ -1086,7 +1089,7 @@ static void mirror_in(void)
 {
     WORD m, k, nn, n, j;
     for (m = 0; m < NMIR; m++) {
-        m_path(mir[m].file);
+        m_path(m);
         if (mir[m].multi) {
             if (!m_all())
                 continue;
@@ -1125,7 +1128,7 @@ static void mirror_out(void)
         if (k == NONE)
             continue;
         nn = a2w(mir[m].val, mnam);
-        m_path(mir[m].file);
+        m_path(m);
         if (mir[m].multi) {
             m_multi_out(k, nn);
             continue;
