@@ -718,7 +718,7 @@ void init_task_c(void)
 }
 
 WORD API WaitEvent(WORD task) { (void)task; return 0; }
-DWORD API GetVersion(void) { return 0x06000A03UL; }   /* Win 3.10, DOS 6.0 */
+DWORD API GetVersion(void) { return 0x06160A03UL; }   /* Win 3.10, DOS 6.22 */
 
 short API GetModuleFileName(WORD hinst, LPSTR buf, short n)
 {
@@ -2767,7 +2767,7 @@ static void dos_int1(void FAR *rv)
         ok(r);
         return;
     case 0x30:
-        r->ax = 0x0006;                         /* DOS 6.00             */
+        r->ax = 0x1606;                         /* DOS 6.22 (wie Box)   */
         r->bx = 0;
         r->cx = 0;
         return;
@@ -2781,7 +2781,7 @@ static void dos_int1(void FAR *rv)
             r->dx = (r->dx & 0xFF00) | (fbuf[0] & 0x1F);
             break;
         }
-        case 6: r->bx = 0x0006; r->dx = 0; break;
+        case 6: r->bx = 0x1606; r->dx = 0; break;
         default: r->ax |= 0xFF; break;
         }
         r->fl &= ~1;
