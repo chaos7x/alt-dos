@@ -290,6 +290,11 @@ static int do_format(int quick, unsigned fkb)
         for (i = 0; i < 32; i++)
             dsec[i] = 0;
     }
+    if (!all_written()) {                       /* auch verzoegert        */
+        puts("Schreibfehler.\r\n");
+        DosClose(hd);
+        return 3;
+    }
     DosClose(hd);                               /* Kernel liest neu ein   */
 
     puts("Formatierung abgeschlossen.\r\n\r\n");

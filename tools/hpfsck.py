@@ -79,7 +79,20 @@ class Check:
         hf = self.sec(hotfix, 4)
         for i in range(nhot):
             self.use(struct.unpack_from('<I', hf, 64 + 4 * i)[0], 1, 'Ersatzsektor')
-        self.use(self.badlist, 4, 'Schadliste')
+        l = self.badlist                # Kette: naechster Block, 511 Sektoren
+        nbad = 0
+        for i in range(4096):
+            self.use(l, 4, 'Schadliste')
+            bl = struct.unpack('<512I', self.sec(l, 4))
+            for x in bl[1:]:
+                if x:
+                    self.use(x, 1, 'fehlerhafter Sektor')
+                    nbad += 1
+            l = bl[0]
+            if not l:
+                break
+        if nbad != struct.unpack_from('<I', sb, 20)[0]:
+            self.err('Anzahl fehlerhafter Sektoren im Superblock')
         for i in range(nspd):
             self.use(struct.unpack_from('<I', sp, 0x68 + 4 * i)[0], 4, 'Reserve-Dnode')
         self.up = list(range(0x80, 0x100))

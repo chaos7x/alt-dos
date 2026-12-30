@@ -53,6 +53,12 @@ Dazu 7e59e31d (30.12.2026), die Durchsicht der Dateisystem-Module, hier
 `HPFS.IFS` und `ISO9660.IFS`: HPFS bei vollem Datenträger, EAs von Ordnern,
 Kurzname von `.profile`, Kurznamen auf CD, Weiterlesen auf CD nach dem Setzen des
 Datums (Einzelheiten auf `main`, „Teil 7“). Geprüft in QEMU, danach `hpfsck.py`.
+Dazu ef8daa6b (30.12.2026), die Durchsicht der Prüfprogramme, hier `UFAT` und
+`UHPFS`: `CHKDSK /F` bei unlesbaren oder sehr tiefen Ordnern, Ordnerketten im
+Kreis, Schadliste und überzähliger Platz auf HPFS, HPFS nach FAT mit Attributen an
+Ordnern, DEFRAG bei Querverbundenem, Schreibfehler bei FORMAT und CONVERT
+(Einzelheiten auf `main`, „Teil 8“). Geprüft in QEMU, danach `fsck.fat` und
+`hpfsck.py`.
 
 AT-DOS 5.8 freigegeben (Entscheidung des Nutzers, 28.12.2026: „Beide
 freigeben“, zusammen mit der 6.8.1): Zweig `5.8`, Quellen wie `test-5.8`

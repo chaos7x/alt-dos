@@ -23,7 +23,7 @@
 
 #define EOC     0xFFFF
 #define BAD     0xFFF7
-#define MAXDEPTH 24
+#define MAXDEPTH 64
 
 static unsigned hd, drive, fix, verbose, autom, errors, warned;
 static unsigned spc, shift, cshift, nfats, rootents, spf, clusters, maxc, fat16;
@@ -333,6 +333,8 @@ static void name83(const unsigned char *e, char *out)
             out[k++] = (char)e[i];
     }
     out[k] = 0;
+    if (out[0] == 0x05)                 /* steht fuer E5h (wie MS-DOS)   */
+        out[0] = (char)0xE5;
 }
 
 /* ---- Ketten ------------------------------------------------------------ */
@@ -350,6 +352,15 @@ static unsigned alloc_free(void)
             return c;
         }
     }
+    return 0;
+}
+
+/* steht c unter den n Clustern ab first? */
+static int in_chain(unsigned first, unsigned n, unsigned c)
+{
+    for (; n; n--, first = fat_get(first))
+        if (first == c)
+            return 1;
     return 0;
 }
 
@@ -408,6 +419,13 @@ static unsigned walk(const char *name, unsigned *first, int *bad_first, unsigned
             break;
         }
         if (getbit(used, c)) {
+            if (limit == 0xFFFF && in_chain(*first, n, c)) {
+                /* Verzeichnis im Kreis: hinter dem letzten Cluster Schluss */
+                report(name, "Ung\x81ltige Zuordnungseinheit, Datei abgeschnitten.");
+                if (fix)
+                    fat_put(prev, EOC);
+                break;
+            }
             if (!fix || limit == 0xFFFF) {
                 num_msg(m, "Ist mit Zuordnungseinheit ", c, " querverbunden.");
                 report(name, m);
@@ -481,6 +499,8 @@ static struct frame {
     unsigned left;                      /* eigene Cluster (walk), danach Ende */
 } stk[MAXDEPTH];
 static unsigned depth;
+static int incomplete;                  /* nicht alle Verzeichnisse gelesen */
+static const char unread[] = "Verzeichnis nicht lesbar oder zu tief - nicht ganz durchsucht.";
 static unsigned long ent_lba;
 static unsigned ent_off;
 
@@ -508,8 +528,11 @@ static unsigned char *next_ent(void)
                 return 0;
             lba = data_lba + shl((unsigned long)(f->cur - 2), shift) + (f->idx >> 4);
         }
-        if (load_dsec(lba))
+        if (load_dsec(lba)) {
+            report("", unread);
+            incomplete = 1;
             return 0;
+        }
         ent_lba = lba;
         ent_off = (f->idx & 15) << 5;
         f->idx++;
@@ -582,6 +605,11 @@ static void check_tree(void)
             if (badf || !first || !n) {
                 if (!first)
                     report(name, "Ung\x81ltiges Unterverzeichnis.");
+                if (fix) {              /* ohne Inhalt: Eintrag weg    */
+                    e[0] = 0xE5;
+                    save_ent();
+                    ndirs--;
+                }
                 continue;
             }
             if (depth < MAXDEPTH) {
@@ -596,10 +624,13 @@ static void check_tree(void)
                 stk[depth].left = cnt;
                 stk[depth].plen = k;
                 depth++;
+            } else {
+                report(name, unread);
+                incomplete = 1;
             }
             continue;
         }
-        need = shr(size + shl(1, cshift) - 1, cshift);
+        need = shr(size, cshift) + ((size & (shl(1, cshift) - 1)) != 0);
         k = first;
         n = walk(name, &first, &badf, need > 0xFFFEUL ? 0xFFFE : (unsigned)need);
         if (first != k && fix) {        /* Querverbindung: neue Kette   */
@@ -701,6 +732,10 @@ static void lost_chains(void)
     }
     if (!lost)
         return;
+    if (incomplete) {                   /* gehoeren vielleicht zu Dateien */
+        puts("Verlorene Zuordnungseinheiten werden deshalb nicht gesucht.\n");
+        return;
+    }
     for (c = 2; ; c++) {
         v = fat_get(c);
         if (v != 0 && v != BAD && !getbit(used, c) && !getbit(aux, c))
@@ -869,6 +904,17 @@ static void fat_flush(void)
 }
 #include "ufat_e2v.c"
 
+/* Ende von UNDELETE, DEFRAG, /LFN: kam alles auf der Platte an? */
+static unsigned finish(unsigned rc)
+{
+    if (!all_written()) {
+        puts("Schreibfehler.\n");
+        rc = 3;
+    }
+    DosClose(hd);
+    return rc;
+}
+
 void main(void)
 {
     char *a = args;
@@ -985,18 +1031,13 @@ void main(void)
         } else
             r_undel = (unsigned)(lfnmode == 1 ? lfn_tovfat() : lfn_toea());
         fat_flush();
-        DosClose(hd);
-        DosExit(r_undel);
+        DosExit(finish(r_undel));
     }
     if (defrag) {
-        r_undel = do_defrag(donly);
-        DosClose(hd);
-        DosExit(r_undel);
+        DosExit(finish(do_defrag(donly)));
     }
     if (undel) {
-        r_undel = do_undelete(uspec, ulist, uall);
-        DosClose(hd);
-        DosExit(r_undel);
+        DosExit(finish(do_undelete(uspec, ulist, uall)));
     }
     if (fats_differ) {
         problem();
