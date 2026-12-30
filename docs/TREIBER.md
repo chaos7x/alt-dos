@@ -1536,6 +1536,19 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
     um, Sitzungswechsel Text ↔ GUI in 32 Bit; QEMU unverändert. Andere
     Karten berührt das nicht (nur OEM „Matrox“ mit höchstens 2 MB im
     Text).
+    Nachtrag 30.12.2026 (vom Nutzer gemeldet: „Anzeige“ in der
+    Systemsteuerung zeigt etwa 3 s lang ein schwarzes Bild): `vesa_fapi`
+    ging für jeden Modus die ganze Liste von vorn durch, also Hunderte
+    Aufrufe von 4F00h/4F01h, und das BIOS der Matrox zeigt dabei nichts.
+    Jetzt geht `vc_fill` die Liste einmal durch und merkt sie sich (in der
+    Seite der ModeInfo-Blöcke, ab `VC_OFF`); neu geholt wird sie nur, wenn
+    ein Treiber Zusatzmodi oder linearen Bildspeicher meldet oder die
+    Matrox erst danach vermessen wird. Die GUI fragt schon beim Start
+    einmal, solange vorn Text steht, auch bei 16 Farben. 86Box P3B-F,
+    Millennium II AGP: vorher 1,6 s schwarz, jetzt gar nicht (256 und 16
+    Farben, mit und ohne MGA.SYS, Umschalten auf 1280×1024 High Color,
+    1152×864 weiter in der Liste); Trio3D/2X und ViRGE GX waren nie
+    schwarz. QEMU: „Anzeige“ nach 0,04 statt 2,1 s offen.
   - Großes Bild (Stufe 2, 11.12.2026): der Kernel blendet jetzt bis
     16 MB linearen Bildspeicher ein statt 3,375 MB. Bis 864 Seiten
     bleibt es bei den Plätzen der Fenster-Seitentabelle (PDE 1023);

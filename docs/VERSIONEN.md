@@ -50,6 +50,10 @@ Dazu auf Wort des Nutzers (29.12.2026) die beiden ext-Korrekturen fa8868a6 und
 004e8944 (`docs/EXT-SCHREIBEN.md`), in QEMU und 86Box geprüft.
 Ebenso (Entscheidung des Nutzers, 30.12.2026) der `VW_GFX`-Teil von
 c57b0491 (Prüfung `tests/box/gfxt.c`), in QEMU geprüft.
+Ebenso die Modusliste der Grafikkarte (30.12.2026, vom Nutzer gemeldet):
+„Anzeige“ in der Systemsteuerung machte den Bildschirm für Sekunden schwarz
+(`docs/TREIBER.md`, Matrox, Nachtrag 30.12.2026), geprüft in QEMU und 86Box
+P3B-F mit Millennium II.
 Dazu auf Wort des Nutzers (29.12.2026; gefundene Fehler seitdem ohne
 Rückfrage) die Durchsicht nach gewöhnlichen Fehlern: 439a1625, 192691c0 und
 e97b1340 von `main` (MOVE, COPY, XCOPY, IF EXIST, FOR, Pipes, SED, GREP, FIND,
