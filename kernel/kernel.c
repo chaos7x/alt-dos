@@ -5642,13 +5642,13 @@ static pg_t bc_reclaim(unsigned units)
     return freed;
 }
 
-/* letzter Versuch 5 s her? */
+/* letzter Versuch 0,9 s her? */
 static int bc_short(void)
 {
     return get_ticks() - bc_grow_t >= 91;
 }
 
-/* im Leerlauf (mit Kernelsperre, alle 5 s): fehlende Stuecke holen -
+/* im Leerlauf (mit Kernelsperre, alle 0,9 s): fehlende Stuecke holen -
    bis zur Mindestgroesse, solange 256 KB frei bleiben, darueber nur,
    solange die Reserve (bc_rsv) frei bleibt; je Durchgang hoechstens
    1 MB, damit der Cache nach und nach waechst */
@@ -5737,10 +5737,12 @@ static void bc_wb(unsigned i)
     int dev = e->dev, own = current >= 0 && ctx_room(current);
     struct blkdev *b = &blk[dev];
     struct drv_req *r = DRQB(dev);
-    unsigned s, tries, bit, n;
+    unsigned s, tries, bit, n, had;
 
     e->ref |= 0x80;
     drv_lock(DLB(dev));
+    had = e->dirty;                     /* 0: blk_write war schneller und */
+                                        /* hat den Block schon abgezogen */
     for (s = 0; s < 4; s++) {
         bit = 1 << s;
         if (!(e->dirty & bit))
@@ -5787,7 +5789,7 @@ static void bc_wb(unsigned i)
     blk_dirty[dev] = 1;
     drv_unlock(DLB(dev));
     e->ref &= 0x7F;
-    if (!e->dirty && bc_ndirty)
+    if (had && !e->dirty && bc_ndirty)
         bc_ndirty--;
 }
 
@@ -7723,7 +7725,7 @@ void blk_cache_init(unsigned kb)
     for (i = 0; i < bc_minch; i++)      /* so viel, wie der Speicher hergibt */
         if (bc_chunk_get(i))
             break;
-    bc_delay = cache_s > 60 ? 60 * 18 : cache_s * 18 + cache_s / 5;
+    bc_delay = (cache_s > 60 ? 60 : cache_s) * 100;     /* Takte (100 Hz) */
     mem_reclaim = bc_reclaim;
 }
 
@@ -7849,6 +7851,8 @@ static int kw(const char *l, const char __far *k)
 static unsigned num_arg(const char *v)
 {
     unsigned n = 0;
+    while (*v == ' ')                   /* CACHE=1024, 5                */
+        v++;
     while (*v >= '0' && *v <= '9')
         n = n * 10 + (unsigned)(*v++ - '0');
     return n;
@@ -7872,6 +7876,16 @@ static void cfg_nth(char *line, const char *v, unsigned pl, unsigned char *cn,
         line[pl + 1] = '=';
         env_set(-1, line);
     }
+}
+
+/* NAME=v in die Systemumgebung; v steht in line hinter dem "=", auch mit
+   Leerzeichen davor (SWAPPATH = C:\SWAP) */
+static void cfg_env(char *line, unsigned n, const char *v)
+{
+    line[n] = '=';
+    scopy(line + n + 1, v, (int)(FAPI_ARGLEN - n - 1));
+    if (env_set(-1, line))
+        ks_i(boot_session, ks_8);
 }
 
 static void run_boot(int s0)
@@ -8083,9 +8097,7 @@ static void config_sys(void)
         }
         line[i] = 0;                    /* "DEVICEHIGH /L:1 " -> Wort   */
         if (kw(line, ks_lib)) {         /* LIBPATH= wie bei OS/2: DLLs   */
-            line[i] = '=';
-            if (v == line + i + 1 && env_set(-1, line))
-                ks_i(boot_session, ks_8);
+            cfg_env(line, (unsigned)i, v);
             continue;
         }
         if (kw(line, ks_36) || kw(line, ks_37) || !pass) {
@@ -8199,8 +8211,7 @@ static void config_sys(void)
             static unsigned char run_cn;       /* OS/2 -> RUN1..RUN8      */
             cfg_nth(line, v, 3, &run_cn, NRUN);
         } else if (kw(line, ks_54)) {     /* wie OS/2: Ort, KB       */
-            line[8] = '=';
-            env_set(-1, line);
+            cfg_env(line, 8, v);
         } else if (kw(line, ks_swn)) {   /* 0-100, segpg.c sa_soft     */
             unsigned n = 0;
             for (i = 0; v[i] >= '0' && v[i] <= '9' && n <= 100; i++)

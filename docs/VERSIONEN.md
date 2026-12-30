@@ -263,6 +263,28 @@ eigener Sitzung, DETACH, Pipes, Oberfläche und Task-Manager. Nicht nachgestellt
 nur am Code belegt: SETENV, Start mit eigener Umgebung, geparkte Box bei
 Speichermangel, freigegebener Code, Sperren ganzer Platten.
 
+Teil 10 (30.12.2026), Kernel: Start, CONFIG.SYS, Treiberlader und Platten-Cache
+(`kernel.c`, zweite Hälfte). Funde:
+- `CACHE=kb,s`: Die Frist rechnete mit 18 Takten je Sekunde, der Kernel zählt aber
+  100. Aus den eingestellten 5 Sekunden wurde knapp eine, aus 12 gut zwei. Jetzt
+  stimmt sie: Geändertes bleibt in der Vorgabe 5 Sekunden (auf einem ausgelasteten
+  Rechner bis zu 10) nur im Speicher, wie immer beschrieben und von MEM angezeigt.
+  `COPY`, `XCOPY` und das Herunterfahren schreiben weiter sofort.
+- `CACHE=1024, 5` mit Leerzeichen hinter dem Komma schaltete das verzögerte
+  Schreiben ab.
+- `SWAPPATH = C:\SWAP` mit Leerzeichen um das Gleichheitszeichen wurde ohne Meldung
+  übergangen, ebenso `LIBPATH`.
+- `SWAPPINESS=`: Der Cache holte sich seinen Anteil im Leerlauf fünfmal je Sekunde
+  statt einmal zurück (derselbe Rechenfehler).
+- Schrieb ein Programm einen Cache-Block sofort, während ein anderes ihn gerade
+  schreiben wollte, zählte `bc_wb` ihn zweimal ab. Geändertes hätte dann bis zum
+  nächsten Schreiben im Speicher bleiben können (nur am Code belegt).
+
+Geprüft in QEMU: Zeit bis zum Schreiben bei 5 und 12 Sekunden und Ort der
+Auslagerungsdatei alt gegen neu (`tests/durchsicht/kern/frist.py`), zwei `XCOPY`
+nebeneinander mit 3, 4 und 16 MB und danach abgeschaltet (`kopie.sh`: alle Dateien
+gleich, `fsck.fat` sauber), dazu die Kerneltests aus Teil 9.
+
 AT-DOS 6.8.2 zur Prüfung (Entscheidung des Nutzers, 29.12.2026: „Ja, beide als
 Testfassung“, zusammen mit 5.8.1): Zweig `6.8` = 6.8.1 plus die Härtung der
 Netzprogramme von `main` (7bc3923c, 22e220c8, 35d24f8e, 9ce95e76, 6bb10060),

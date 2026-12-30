@@ -43,6 +43,8 @@ teilen sich Zwischendateien).
 | `ifs/xl.sh` | exFAT mit 5-GB-Datei, Bau mit `EXFAT_RW=1` | QEMU |
 | `chk/fl.sh`, `el.sh`, `hl.sh`, `gl.sh`, `rl.sh`, `wl.sh`, `fr.sh` | CHKDSK, CONVERT, DEFRAG, FORMAT, UNDELETE auf beschädigten Platten und bei Lesefehlern | QEMU |
 | `kern/alle.sh` | Strg+C, Sitzungen, SUBST, ersetzte Programme, DOS-Box, Pipes, Oberfläche (`FAELLE="c1 c3"` für einzelne) | QEMU, Bilder ansehen |
+| `kern/frist.py NAME ABBILD "CACHE=1024,5"` | wann verzögerte Daten auf die Platte gehen, Ort der Auslagerungsdatei | QEMU, eine Zeile je Lauf |
+| `kern/kopie.sh` | zwei `XCOPY` nebeneinander mit 3, 4 und 16 MB (`SPEICHER="4"`), danach Strom weg | QEMU, Vergleich und `fsck.fat` |
 | `scsi/vio.sh` | VirtIO-Platten, während der Wirt stillsteht | QEMU |
 | `box/lauf.sh` | beliebige Befehle auf `p3.cfg` (P3B-F) oder `n386.cfg` (386DX/40, 4 MB) | 86Box |
 | `box/scsi.sh` | AHA-2940U und T130B gleichzeitig, Audio-CDs | 86Box |

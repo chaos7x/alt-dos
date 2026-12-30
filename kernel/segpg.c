@@ -415,7 +415,7 @@ void __far sa_soft(unsigned n)
 static void sa_grow(void)
 {
     unsigned c, n = sa_share(), miss = (unsigned)(bc_miss - gr_miss);
-    gr_next = get_ticks() + 18;
+    gr_next = get_ticks() + 100;             /* 1 s                  */
     if (bc_present >= n || miss < 8)
         return;
     gr_miss = bc_miss;
