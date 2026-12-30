@@ -2207,6 +2207,10 @@ Tabulatoren in der CONFIG.SYS, `TITLE` im Vollbild, `hpfsboot.asm`, `bc_full`
 (main „Teil 16“): `nl_make`/`nl_next`, `b_arg`, `sw_split`, `key_in` in task_cmd.c, `op_keep` in
 task_fm.c, `copy_sel` in task_edit.c, `DosFindEntry` überall mit `FAPI_FAILED`, `split_cmd`.
 
+(350) erledigt 30.12.2026 (auch 5.8.1) – Aufklappliste „Laufwerke“ in Word 6
+(main b84a8766): SCROLLBAR nimmt den Fokus nur mit WS_TABSTOP, `child_at`
+übergeht gesperrte Kinder, `pop_click` (`gui/user.c`, `gui/user2.c`).
+
 **Fehlerbehebungen aus 6.8 sind bis (306) übernommen** (28.12.2026; bis
 (292) = main ed91b7df am 27.12.2026). Was darüber „offen“ heißt, sind neue Funktionen oder Tempo
 und kommt nur auf Wort des Nutzers; beim nächsten Durchgang ab (307)
