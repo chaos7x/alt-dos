@@ -2975,8 +2975,9 @@ int __far kf_h2e(unsigned h) { return h2e(h); }        /* werr.c      */
 int __far kf_hmeta(unsigned h, unsigned what, unsigned attr, unsigned date, unsigned time)
 {
     int k = h2e(h);
-    if (k < 0 || files[k].kind != OF_FILE)
-        return -1;
+    if (k < 0 || files[k].kind != OF_FILE ||
+        blk[vol[files[k].f.drive].blk].bsize == 2048)   /* CD: fsdata ist */
+        return -1;                      /* dort der Anfang der Datei      */
     if (what & 1) {
         files[k].f.fsdata = ((unsigned long)date << 16) | time;
         files[k].f.flags |= IFS_F_TIME;

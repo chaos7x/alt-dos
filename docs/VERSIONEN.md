@@ -84,6 +84,11 @@ verschieben, voller Datenträger mit `EA DATA. SF`, `LONGNAMES=` auf Platten aus
 `BASEDEV=`, 4-GB-Grenze, Kurznamen ab 999, E5h als erstes Zeichen, beschädigte
 Verzeichnisse (Einzelheiten auf `main`, „Teil 6“). Geprüft in QEMU, alt gegen
 neu, danach `fsck.fat`.
+Dazu 7e59e31d (30.12.2026), die Durchsicht der Dateisystem-Module: HPFS bei
+vollem Datenträger, EAs von Ordnern, Kurzname von `.profile`; ext2 mit mehr als
+zwei Partitionen, LABEL auf ext3, voller Datenträger, REN auf einen harten Link;
+Kurznamen auf CD; Weiterlesen nach dem Setzen des Datums (Einzelheiten auf
+`main`, „Teil 7“). Geprüft in QEMU, danach `hpfsck.py` und `e2fsck`.
 
 AT-DOS 6.8.1 ist fertig (Auftrag des Nutzers, 28.12.2026: „mach auch eine
 6.8.1 daraus“, Freigabe am selben Tag per Karte: „Beide freigeben“, zusammen

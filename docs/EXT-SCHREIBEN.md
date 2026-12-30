@@ -228,6 +228,19 @@ mit direkten bis doppelt indirekten Lücken und 144 Schreibvorgänge mit `DD`
 16 Dateien falsch, danach in vier QEMU-Läufen und einem in 86Box keine;
 `e2fsck -fn` sauber.
 
+### Nachtrag 30.12.2026 (6.9): voll, mehrere Partitionen, LABEL
+
+- Das Modul hat zwei Plätze (`NSLOT`). Bei einer dritten Partition wird einer
+  neu vergeben und die frühere später frisch eingehängt. Bei ext2 fehlt dann das
+  VALID-Bit, das wir selbst gelöscht haben: `own[]` merkt sich diese Partitionen,
+  sonst wären sie nur noch lesbar. ext3 spielt sein Journal nach wie bisher.
+- Datenträger voll: ein neuer Inode, dessen Name nicht mehr ins Verzeichnis passt,
+  wird ganz zurückgenommen (`unlink_ino`), und der Inode einer Datei geht auch
+  dann auf die Platte, wenn nur noch der Block für Zeiger belegt werden konnte.
+- LABEL auf ext3 schließt seine Transaktion selbst ab (`w_end`).
+- `fsdata` gehört mit `IFS_F_TIME` dem Kernel (Datum/Uhrzeit), der Lese-Merker
+  pausiert dann.
+
 ## Stand Stufe 3 (12.12.2026)
 
 ext3 (Journal ohne Prüfsummen, ohne `64bit`; Journal-Superblock v1

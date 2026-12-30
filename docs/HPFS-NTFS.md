@@ -326,6 +326,21 @@ OS/2 1.2 lief mit HPFS auf 286ern mit 2–4 MB – auch historisch stimmig.
 - Startprüfung eines nicht sauber abgemeldeten HPFS-Laufwerks: seit
   Stufe 2b mit `UHPFS.EXE`.
 
+### Nachtrag 30.12.2026 (6.9): voller Datenträger
+
+Ein Eintrag, der in seinen Dnode nicht passt, teilt ihn; der Trenner kann die
+Teilung bis zur Wurzel weiterreichen. `ins_at` belegte die neuen Dnodes erst
+unterwegs. Ging der Platz auf halbem Weg aus, zeigte nichts mehr auf die linke
+Hälfte, ihre Dateien waren weg. Jetzt zählt `reserve` vorher, wie viele Dnodes
+nötig sind, und belegt sie alle; was übrig bleibt, gibt `rsv_free` am Ende des
+Auftrags zurück. `del_at` macht es ebenso, wenn der Ersatzeintrag eines inneren
+Knotens länger ist als der gelöschte. `do_move` trägt die Datei wieder an der
+alten Stelle ein, wenn das Ziel keinen Platz hat. `do_rmdir` gibt auch EAs
+außerhalb des Fnodes frei (`free_ea`).
+
+Bekannt: Namen mit Punkt am Ende (`FOO.`) sind auf HPFS und ext eigene Namen,
+auf FAT und unter OS/2 dieselben wie ohne Punkt.
+
 ### Stufe 2b – `UHPFS.EXE`: CHKDSK und FORMAT (09.12.2026)
 
 - `CHKDSK X: [/F] [/V]` startet `\DOS\SYSTEM\UHPFS.EXE` (Name aus dem
