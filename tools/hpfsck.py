@@ -91,6 +91,12 @@ class Check:
             cdat = self.sec(cps)
             o, = struct.unpack_from('<H', cdat, 20)
             self.up = list(cdat[o + 6:o + 6 + 128])
+            ps = 0                      # sonst verwirft CHKDSK von NT alles
+            for x in cdat[o:o + 136]:
+                ps = (ps + x) & 0xFFFFFFFF
+                ps = (ps << 7 | ps >> 25) & 0xFFFFFFFF
+            if not ps == struct.unpack_from('<I', cd, 20)[0] == struct.unpack_from('<I', cdat, 8)[0]:
+                self.err('Pruefsumme der Codepage-Tabelle')
         uid, = struct.unpack_from('<I', sb, 96)
         if not uid:                     # Abbilder von mkhpfs vor dem 09.12.2026
             uid, = struct.unpack_from('<I', sb, 104)

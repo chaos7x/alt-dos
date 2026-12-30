@@ -366,6 +366,23 @@ static int use(unsigned long s, unsigned long cnt)
     return 0;
 }
 
+/* ---- Pruefsumme eines Codepage-Eintrags (Verzeichnis +20, Daten +8) ----
+   136 Byte: Land, Codepage, 0, Tabelle, 0. Dasselbe Verfahren wie bei den
+   Pruefsummen im Spareblock; ermittelt am Verhalten von NT 3.51. */
+#define CP_ENT 136
+
+static unsigned long cp_sum(const unsigned char *p)
+{
+    unsigned long c = 0;
+    unsigned i;
+
+    for (i = 0; i < CP_ENT; i++) {
+        c += p[i];
+        c = (c << 7) | (c >> 25);
+    }
+    return c;
+}
+
 /* ---- Namen vergleichen (Codepage-Tabelle aus dem Spareblock) ----------- */
 static unsigned upc(unsigned char c)
 {
@@ -1022,12 +1039,27 @@ static int do_check(void)
         use(cp, 1);
         if (rd_secs(cp, pb, 1) == 0) {
             cd = rd32(pb + 24);
+            l = rd32(pb + 20);
             use(cd, 1);
             if (rd_secs(cd, pb, 1) == 0) {
                 o = rd16(pb + 20);
                 if (o + 6 + 128 <= 512)
                     for (i = 0; i < 128; i++)
                         upt[i] = pb[o + 6 + i];
+                /* Pruefsumme: bis 6.9 fehlte sie, CHKDSK von NT 3.51 haelt
+                   dann jede Datei fuer beschaedigt (kein Fehler fuer uns) */
+                if (o + CP_ENT <= 512 && !keep_open &&
+                    (l != cp_sum(pb + o) || l != rd32(pb + 8))) {
+                    puts("Pr\x81" "fsumme der Codepage-Tabelle fehlt.\n");
+                    if (fix) {
+                        l = cp_sum(pb + o);
+                        wr32(pb + 8, l);
+                        if (!wr_secs(cd, pb, 1) && !rd_secs(cp, pb, 1)) {
+                            wr32(pb + 20, l);
+                            wr_secs(cp, pb, 1);
+                        }
+                    }
+                }
             }
         }
     }

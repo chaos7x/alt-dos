@@ -28,6 +28,9 @@ Werkzeuge gegen Linux, Dateibefehle, volle Diskette, Pipes, eigenes Prüfprogram
 für `DlgDirSelectComboBox`. Nicht auf dem 286 in 86Box.
 Dazu (30.12.2026) aus 3912324d die Aufnahme in SB16.SYS: ein langsamer Leser
 verliert keinen zweiten Abschnitt ungezählt.
+Dazu a6f4f6b5 (30.12.2026): FORMAT und CONVERT nach HPFS schreiben die Prüfsumme
+der Codepage-Tabelle, CHKDSK /F trägt sie nach (sonst verwirft CHKDSK von
+NT 3.51 alle Dateien); in QEMU geprüft.
 
 AT-DOS 5.8 freigegeben (Entscheidung des Nutzers, 28.12.2026: „Beide
 freigeben“, zusammen mit der 6.8.1): Zweig `5.8`, Quellen wie `test-5.8`
