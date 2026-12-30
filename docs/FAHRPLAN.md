@@ -311,7 +311,7 @@ Grafikschnittstelle endgültig fest (Abschnitt „Trennung von Kernel und Subsys
   über dem Codec-Dienst mit Öffnen, Abspielen, Anhalten, Springen und Bild in ein
   Fenster. PLAY, der Player und die Systemklänge nutzen sie, MCI für Win16 und
   später Win32 sind dünne Hüllen darüber; die 7.x übernimmt sie als FAPI32.
-  Nicht darin: Bearbeiten, Effekte, frei steckbare Bausteine. Grundlage ist
+  Nicht darin: Effekte und frei steckbare Bausteine. Grundlage ist
   `apps/codstr.c`, das heute in PLAY und `MEDIA.EXE` eingebunden wird. Dabei
   anzupassen (am Code nachgesehen, 30.12.2026):
   1. Zeitstempel und Spurnummer je Stück im Dateileser (`codec/reader.h`),
@@ -325,6 +325,17 @@ Grafikschnittstelle endgültig fest (Abschnitt „Trennung von Kernel und Subsys
   4. Lesen auf Vorrat in eigenem Thread, weil der Dateileser auf Platte oder
      Netz wartet. Je ein Thread für Lesen, Ton und Bild, nicht einer je
      Baustein (`docs/KERNEL-7X.md` „Ideen aus Haiku“).
+  5. **Bildgenau** (Wunsch des Nutzers, 30.12.2026: „Schnitt, Frame genauer
+     stop“): Die Schnittstelle sieht von Anfang an genaues Anhalten und Springen
+     und das Einzelbild vor und zurück vor. Zeiten als ganze Zahl in der
+     Zeitbasis der Datei (Zähler/Nenner, 29,97 Bilder/s gehen in ms nicht auf),
+     dazu ein Index der Schlüsselbilder; hat die Datei keinen (`.MPG`), entsteht
+     er beim Durchsehen. Springen heißt: zum Schlüsselbild davor und bis zum
+     Ziel dekodieren, ohne zu zeigen. Ein Bild zurück kostet ebenso viel, wenn
+     die letzten Bilder nicht aufgehoben sind.
+- **Schneiden** ist eine Idee für später, kein Auftrag. Ohne neu zu verdichten
+  geht es nur an Schlüsselbildern; bildgenau braucht es einen Verdichter, den
+  es hier noch nicht gibt.
 - **MPEG-1** (`.MPG`): Dekoder aus `rmagic/` (PL_MPEG, Festkomma). Pentium II/233
   in 86Box 86 % mit Ton und Farbe bei 352×240 und 1.150 kbit/s
   (`docs/REELMAGIC.md` „Last“).
