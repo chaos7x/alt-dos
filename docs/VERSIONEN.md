@@ -197,8 +197,9 @@ Teil 18 (30.12.2026), Packprogramme:
   den Inhalt ohne den Ordnernamen ab.
 - EXPAND: unvollständige Dateien und volle Platte ohne halbes Ziel und mit
   Fehlercode; GZIP mit Platzhalter ließ einzelne Dateien aus.
-- Unter reinem DOS meldeten MOVE auf ein anderes Laufwerk und das Speichern in EDIT
-  seit 6.8/5.8 immer einen Schreibfehler (`FAPI_BUFRESET` fehlte im DOS-Stub, `stub/`).
+- Unter reinem DOS meldete MOVE auf ein anderes Laufwerk seit 6.8/5.8 immer einen
+  Schreibfehler (`FAPI_BUFRESET` fehlte im DOS-Stub, `stub/`), EDIT beim Speichern
+  ebenso, das aber nur in den Testfassungen vom 30.12.2026.
 
 Geprüft alt gegen neu in QEMU und unter FreeDOS, Archive mit Linux gegengeprüft
 (`packen/` unter `tests/durchsicht/` auf `main`).
