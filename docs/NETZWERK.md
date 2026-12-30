@@ -147,7 +147,7 @@ im Modul und wachen über `net_kick` bzw. Fristen auf.
   Optionen, Zerlegen/Zusammensetzen (Zusammensetzen bis 8 KB, ein
   Datagramm gleichzeitig), ICMP Echo/Unerreichbar, UDP, TCP nach RFC 793/
   1122: MSS, Fenster, Wiederholung mit RTT-Schätzung (Jacobson/Karels),
-  verzögertes ACK, Nagle, TIME_WAIT gekürzt; kein SACK, keine Fenster-
+  verzögertes ACK, Nagle (Minshall), TIME_WAIT gekürzt; kein SACK, keine Fenster-
   skalierung (16-Bit-Fenster reicht hier).
 - IPv6 umgesetzt 18.11.2026 (`net/ip6.h`), abweichend vom Entwurf
   unten: keine Datenschutzadressen, DHCPv6 nur zustandslos; Kennung
@@ -1841,6 +1841,28 @@ DC) und Testserver mit verfälschten Antworten:
   Port oder von https auf http schickt CURL `-u`, `Authorization` und
   `Cookie` nicht mit. FTP verbindet passiv immer mit der Adresse der
   Steuerverbindung.
+
+## Schreiben auf Netzlaufwerke: Warten auf das ACK (30.12.2026)
+
+Vom Nutzer gemeldet: `COPY` von 11 MB nach N: dauerte anderthalb Minuten, der
+Rückweg 15 Sekunden. `COPY` schreibt in Stücken von 4 KB, ein SMB-Auftrag sind
+damit 4.212 Byte, also zwei volle Segmente und ein kurzer Rest. Den Rest hielt
+Nagle zurück, bis alles davor bestätigt war; Linux bestätigt ein einzelnes
+kurzes Segment aber erst nach rund 40 ms. Das kostete je 4 KB einmal 42 ms und
+war in allen Fassungen so.
+
+Jetzt gilt Nagle in der Fassung von Minshall (wie bei Linux): Ein kurzes
+Segment wartet nur, wenn schon eines unterwegs ist (`snd_sml`). Stücke, die
+mitten in einem `NET_SEND` anfallen, weil der Sendering (4 KB) voll ist,
+zählen dabei nicht (`more`). Kleine Schreibaufrufe (Telnet, SSH) werden weiter
+gebündelt.
+
+Gemessen in 86Box am eigenen Samba-Server mit Signatur: P3B-F mit RTL8139,
+12 MB schreiben 148 -> 17 s, lesen unverändert 18 s; 386DX/40 mit 4 MB und
+NE2000, 1 MB schreiben 30 -> 18 s. Auf dem 286 (5.8.1, 500 KB)
+unverändert 69 s, dort bestimmt die CPU das Tempo; in QEMU schreibt die 5.8.1
+1,5 MB in 2,7 statt 19 s. In QEMU SFTP und SCP
+gleich schnell, dazu 3 % verlorene Rahmen; alle Dateien gleich.
 
 ## Verlauf aus CLAUDE.md
 

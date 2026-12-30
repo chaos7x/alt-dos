@@ -310,6 +310,12 @@ Geprüft in QEMU mit 4 MB alt gegen neu (`tests/durchsicht/kern/speicher.sh`), d
 `kopie.sh`, die Kerneltests mit Box und Pipes und R_KRNL/R_USER mit 4 MB
 (`tests/durchsicht/gui/w16.sh`, 0 ungeklärt).
 
+Schreiben auf Netzlaufwerke (30.12.2026, vom Nutzer gemeldet, kein Rückschritt):
+`TCPIP.SYS` wartete nach jedem 4-KB-Block von `COPY` rund 42 ms auf das ACK des
+Servers (Nagle gegen dessen verzögertes ACK). P3B-F in 86Box: 12 MB in 17 statt
+148 s, 386DX/40 mit 4 MB: 1 MB in 18 statt 30 s. Einzelheiten:
+`docs/NETZWERK.md` „Schreiben auf Netzlaufwerke“.
+
 AT-DOS 6.8.2 zur Prüfung (Entscheidung des Nutzers, 29.12.2026: „Ja, beide als
 Testfassung“, zusammen mit 5.8.1): Zweig `6.8` = 6.8.1 plus die Härtung der
 Netzprogramme von `main` (7bc3923c, 22e220c8, 35d24f8e, 9ce95e76, 6bb10060),
