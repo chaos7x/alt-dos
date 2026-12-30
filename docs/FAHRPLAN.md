@@ -337,6 +337,42 @@ Code, Beginn auf Wort des Nutzers. Zu tun:
    Ein Nachsehen in `\DOS\COMMAND` als Ersatz für alte Pfade in fremden
    Stapeldateien ist nicht nötig (Nutzer, 30.12.2026: keine anderen Benutzer).
 
+#### 6.10: Setup-CD mit einem Ordner für alle Dateien (vorgemerkt)
+
+Wunsch des Nutzers (30.12.2026): „auf der cd sollte es egal sein. windows hatte
+alles in einem verzeichnis liegen (NT)“. Heute ist die CD ein Abbild der
+Disketten: Stamm = Diskette 1, dazu `\DISK2` bis `\DISK8`. Künftig liegen
+alle Dateien in einem Ordner (wie `\I386` bei NT) mit einer Dateiliste; die
+Aufteilung in Teile gilt nur noch für die Disketten. Noch kein Code, Beginn auf
+Wort des Nutzers. Am besten zusammen mit `\DOS\COMMAND`, weil beides eine Liste
+braucht, welche Datei wohin gehört. Umzubauen wäre (am Code nachgesehen,
+Vorschlag):
+
+1. **Dateiliste**: build.sh erzeugt sie aus den vorhandenen Listen
+   (`DOSFILES`, `SYSFILES`, `HDDOS…`, `HDSYS…`): Name, Zielverzeichnis, Größe.
+   Sie ersetzt auf der CD die `SETUP.ID` je Teil (Platzbedarf, Fortschritt,
+   Prüfung auf Vollständigkeit). Gleiche Namen mit verschiedenen Zielen (heute
+   `CONFIG.SYS`, `MEM.EXE` und `README.TXT`, je einmal in `\DOS\MDOS`) brauchen
+   in einem gemeinsamen Ordner einen eigenen Namen auf der CD.
+2. **Startfähiger Teil bleibt**: `ATDOS.SYS`, `CMD.EXE`, `CONFIG.SYS`, Treiber
+   und die Werkzeuge der Eingabeaufforderung (FDISK, FORMAT, CHKDSK) findet
+   das von der CD laufende System nur an ihrem üblichen Platz. Entweder liegen
+   sie doppelt auf der CD, oder Stamm und `\DOS` bleiben wie heute und nur die
+   Teile 2 bis 8 kommen in den Ordner.
+3. **SETUP** (`apps/task_setup.c`): Kopieren nach der Liste statt nach dem
+   Verzeichnisbaum (`copy_disk`, `visit`), CD an der Liste statt an
+   `\DISK2\SETUP.ID` erkennen (auch in `find_cd`), „Teil n“ in der Anzeige
+   fällt weg. Der Weg über Disketten bleibt daneben bestehen.
+4. **Feste Pfade**: die USB-Zeilen `\DISK5\DOS\SYSTEM` in der CONFIG.SYS der CD
+   (build.sh) und die übrigen Stellen mit `\DISKn`.
+5. **SYS von der CD** fände damit auch `BOXCODE.BIN` und die anderen Dateien
+   späterer Disketten; der Hinweis „fehlt noch BOXCODE.BIN“ gälte dann nur
+   noch für Diskette 1.
+
+Zu prüfen: Start von CD in QEMU und 86Box (P3B-F, SCSI und IDE), Einrichten
+und Aktualisieren, dazu der Weg über Diskette 1 mit CD und der über alle
+Disketten.
+
 #### 6.10: Video (vorgemerkt)
 
 Entscheidung des Nutzers (30.12.2026): „6.9 ist für audio. Video kommt 6.10“.
