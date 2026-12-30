@@ -530,7 +530,7 @@ void main(void)
         *b = 0;
         if (slen(dir) > 3)
             dir[slen(dir) - 1] = 0;
-        for (n = 0, found = 0; DosFindEntry(&e, n, dir) != FAPI_ERROR; n++) {
+        for (n = 0, found = 0; !FAPI_FAILED(DosFindEntry(&e, n, dir)); n++) {
             if ((e.attr & 0x18) || !match(e.name, pat))
                 continue;
             found++;

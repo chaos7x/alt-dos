@@ -329,7 +329,7 @@ static void logline(struct job *j, unsigned rc)
     static char d[16], t[8];
     unsigned h, n, big = 0;
 
-    for (n = 0; DosFindEntry(&e, n, sysd) != FAPI_ERROR; n++)
+    for (n = 0; !FAPI_FAILED(DosFindEntry(&e, n, sysd)); n++)
         if (same(e.name, "AT.LOG")) {
             big = e.size > 16384UL;
             break;

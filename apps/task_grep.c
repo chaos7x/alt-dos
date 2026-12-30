@@ -242,7 +242,7 @@ static void grep_handle(unsigned h, const char *name)
 
     for (;;) {
         n = DosRead(h, in, sizeof(in));
-        if (n == FAPI_ERROR)
+        if (FAPI_FAILED(n))
             n = 0;
         if (first) {                    /* Nullbyte am Anfang: Binaerdatei */
             for (i = 0; i < n; i++)
@@ -395,7 +395,7 @@ static void grep_dir(unsigned dl, const char *wild, int depth)
 
     for (n = 0; ; n++) {
         dirbuf[dl] = 0;
-        if (DosFindEntry(&e, n, dl ? dirbuf : 0) == FAPI_ERROR)
+        if (FAPI_FAILED(DosFindEntry(&e, n, dl ? dirbuf : 0)))
             break;
         if (e.attr & 0x06)
             continue;                   /* versteckt, System            */

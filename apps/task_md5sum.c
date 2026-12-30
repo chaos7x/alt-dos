@@ -227,7 +227,7 @@ static int hash_handle(unsigned h)
     unsigned n;
     h_start();
     while ((n = DosRead(h, dbuf, sizeof(dbuf))) != 0) {
-        if (n == FAPI_ERROR)
+        if (FAPI_FAILED(n))
             return -1;
         h_feed(dbuf, n);
     }
@@ -283,7 +283,7 @@ static void sum_file(const char *a)
         *b = 0;
         if (slen(dirp) > 3 && dirp[slen(dirp) - 1] == '\\')
             dirp[slen(dirp) - 1] = 0;
-        for (n = 0; DosFindEntry(&e, n, dirp) != FAPI_ERROR; n++) {
+        for (n = 0; !FAPI_FAILED(DosFindEntry(&e, n, dirp)); n++) {
             if ((e.attr & 0x18) || !match(e.name, pat))
                 continue;
             join(full, dirp, e.name, sizeof(full));

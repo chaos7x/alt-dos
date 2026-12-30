@@ -426,7 +426,7 @@ void main(void)
     *w = 0;
     if (slen(full) > 3)
         full[slen(full) - 1] = 0;
-    for (n = 0; DosFindEntry(&e, n, full) != FAPI_ERROR; n++)
+    for (n = 0; !FAPI_FAILED(DosFindEntry(&e, n, full)); n++)
         if (same(e.name, wbuf) && slen(e.name) == slen(wbuf))
             break;
     if (find_eocd(e.size)) {

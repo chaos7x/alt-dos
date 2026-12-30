@@ -324,7 +324,7 @@ static void delete_all(void)
     static struct fapi_finfo fi;
     unsigned n = 0;
     tpath(dir, "");
-    while (DosFindEntry(&de, n, dir) != FAPI_ERROR) {
+    while (!FAPI_FAILED(DosFindEntry(&de, n, dir))) {
         if (de.attr & 0x18) {           /* Verzeichnis, Bezeichnung     */
             n++;
             continue;
@@ -486,7 +486,7 @@ static int open_last(void)
     unsigned char b4[4];
 
     tpath(dir, "");
-    for (n = 0; DosFindEntry(&de, n, dir) != FAPI_ERROR; n++) {
+    for (n = 0; !FAPI_FAILED(DosFindEntry(&de, n, dir)); n++) {
         char *x = de.name;
         if (up(x[0]) == 'C' && up(x[1]) == 'O' && up(x[2]) == 'N' && up(x[3]) == 'T' &&
             up(x[4]) == 'R' && up(x[5]) == 'O' && up(x[6]) == 'L' && x[7] == '.' &&
@@ -512,7 +512,7 @@ static int open_last(void)
         return -1;
     /* Laengen ueber die Suche (DosSeek meldet keine Stelle) */
     blen = clen = 0;
-    for (n = 0; DosFindEntry(&de, n, dir) != FAPI_ERROR; n++) {
+    for (n = 0; !FAPI_FAILED(DosFindEntry(&de, n, dir)); n++) {
         tname(p, "BACKUP", disk);
         if (eq(base_name(p), de.name))
             blen = de.size;
@@ -1103,7 +1103,7 @@ void main(void)
             scopy(dir, logp, sizeof(dir));
             b = base_name(dir);
             *b = 0;
-            for (i = 0; DosFindEntry(&de, i, dir) != FAPI_ERROR; i++)
+            for (i = 0; !FAPI_FAILED(DosFindEntry(&de, i, dir)); i++)
                 if (eq(de.name, base_name(logp)))
                     sz = de.size;
             seek_to(hl, sz);

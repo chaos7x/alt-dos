@@ -164,7 +164,7 @@ void main(void)
     *b = 0;
     if (slen(sdir) > 3)
         sdir[slen(sdir) - 1] = 0;
-    for (n = 0; DosFindEntry(&e, n, sdir) != FAPI_ERROR; ) {
+    for (n = 0; !FAPI_FAILED(DosFindEntry(&e, n, sdir)); ) {
         if ((e.attr & 0x18) || !match(e.name, pat)) {
             n++;
             continue;

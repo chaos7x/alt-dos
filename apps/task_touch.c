@@ -63,7 +63,7 @@ static int find_one(const char *path, struct fapi_dirent *out)
             *b = 0;
         b = nm;
     }
-    for (n = 0; DosFindEntry(out, n, dirp) != FAPI_ERROR; n++)
+    for (n = 0; !FAPI_FAILED(DosFindEntry(out, n, dirp)); n++)
         if (!(out->attr & 0x18) && same(out->name, b))
             return 1;
     return 0;
@@ -161,7 +161,7 @@ void main(void)
                 b[-1] = 0;
             else
                 *b = 0;
-            for (n = 0; DosFindEntry(&e, n, dirp) != FAPI_ERROR; n++)
+            for (n = 0; !FAPI_FAILED(DosFindEntry(&e, n, dirp)); n++)
                 if (!(e.attr & 0x18) && match(e.name, full)) {
                     char p[FAPI_PATHLEN];
                     join(p, dirp, e.name, sizeof(p));

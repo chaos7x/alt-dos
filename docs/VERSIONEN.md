@@ -140,6 +140,30 @@ Teil 15 (30.12.2026), Bildschirm, Programmlader, Startcode, PnP:
 
 Geprüft in QEMU; die Funde alt gegen neu auf `main` (`tests/durchsicht/`).
 
+Teil 16 (30.12.2026), CMD, EDIT, FM, LESS, MSD:
+- FM: Beim Verschieben auf eine vorhandene Datei löschte „Überschreiben? Nein“
+  die Quelle. Ein Verzeichnis ließ sich in sich selbst kopieren (28 Ebenen tief)
+  oder verschieben; jetzt gibt es eine Meldung.
+- EDIT: Ausschneiden (auch Strg+Y) löschte Text, der nicht in die Zwischenablage
+  passte (über 64 KB oder kein Speicher). Nach einem Lesefehler beim Laden stand nur
+  der Anfang im Editor, und Speichern kürzte die Datei. Schreibfehler beim
+  Schließen werden gemeldet.
+- CMD: `FOR %F IN (*.TMP) DO DEL %F` ließ jede zweite Datei stehen; Namen für
+  `FOR`, `COPY` und `REN` werden jetzt vorher gesammelt. `COPY *.TXT *.BAK` und
+  `REN A.TXT *.BAK` gehen, `?` passt auch hinter das Namensende (`T?.X` findet `T.X`),
+  `SHIFT` kennt mehr als neun Argumente. `"C:\PFAD\PROG.EXE"` und Programme mit
+  Leerzeichen im Pfad starten, `CD..`, `CD\DOS`, `DIR/B` und `DIR /B/ON` ebenso.
+  `DIR C:` nennt das Verzeichnis, das es zeigt; `/P` gilt auch bei `/W` und `/B`;
+  `TYPE` hängt in einer Umleitung nichts an. Rückfragen und `PAUSE` nehmen die
+  Antwort aus einer Pipe (`ECHO J| DEL *.*` wartete auf die Tastatur).
+- Laufwerk ohne Datenträger: FM und rund 40 weitere Werkzeuge sahen dort
+  einen Eintrag, den es nicht gab (den zuletzt gelesenen); CAT, MORE, FIND, GREP
+  und MD5SUM hielten den Fehlercode beim Lesen für eine Länge.
+- LESS: `/` findet auch die oberste Zeile, `n` kommt auf der letzten Seite weiter,
+  Pfeiltasten schreiben nichts in die Suche, Namen in Anführungszeichen gehen.
+
+Geprüft in QEMU; die Funde alt gegen neu auf `main` (`tests/durchsicht/`).
+
 AT-DOS 5.8 freigegeben (Entscheidung des Nutzers, 28.12.2026: „Beide
 freigeben“, zusammen mit der 6.8.1): Zweig `5.8`, Quellen wie `test-5.8`
 Build 240.789 (070611aa), danach nur CI und Doku. Ein Push dorthin baut per

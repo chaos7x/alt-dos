@@ -61,7 +61,7 @@ static void show(const char *p, struct fapi_dirent *d)
 static void in_dir(const char *d, const char *pat)
 {
     unsigned n;
-    for (n = 0; DosFindEntry(&e, n, d) != FAPI_ERROR; n++) {
+    for (n = 0; !FAPI_FAILED(DosFindEntry(&e, n, d)); n++) {
         if (e.attr & 0x18)
             continue;
         if (!match(e.name, pat))

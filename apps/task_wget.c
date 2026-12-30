@@ -193,7 +193,7 @@ static unsigned long file_size(const char *f)
         else
             dir[b - f] = 0;
     }
-    for (n = 0; DosFindEntry(&de, n, dir) != FAPI_ERROR; n++)
+    for (n = 0; !FAPI_FAILED(DosFindEntry(&de, n, dir)); n++)
         if (!(de.attr & 0x18) && same(de.name, b))
             return de.size;
     return 0xFFFFFFFFUL;

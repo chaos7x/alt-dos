@@ -57,7 +57,7 @@ static void die(const char *m)
 static int have(const char *dir, const char *name)
 {
     unsigned n;
-    for (n = 0; DosFindEntry(&e, n, dir) != FAPI_ERROR; n++)
+    for (n = 0; !FAPI_FAILED(DosFindEntry(&e, n, dir)); n++)
         if (!(e.attr & 0x18) && same(e.name, name))
             return 1;
     return 0;
@@ -171,7 +171,7 @@ static void copy_tools(void)
 {
     unsigned n, i, k = 0;
     DosMkDir(tdir);
-    for (n = 0; DosFindEntry(&e, n, tools) != FAPI_ERROR; n++) {
+    for (n = 0; !FAPI_FAILED(DosFindEntry(&e, n, tools)); n++) {
         if (e.attr & 0x18)
             continue;
         for (i = 0; skip_names[i] && !same(e.name, skip_names[i]); i++)

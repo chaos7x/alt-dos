@@ -291,7 +291,7 @@ static void add_arg(const char *arg)
     scopy(wbuf, t, sizeof(wbuf));
     b = base_name(wbuf);
     *b = 0;
-    for (n = 0; DosFindEntry(&e, n, dir) != FAPI_ERROR && !werr; n++) {
+    for (n = 0; !FAPI_FAILED(DosFindEntry(&e, n, dir)) && !werr; n++) {
         if (!match(e.name, pat) || (e.attr & 0x08) || (e.name[0] == '.' &&
             (!e.name[1] || (e.name[1] == '.' && !e.name[2]))))
             continue;
@@ -334,7 +334,7 @@ static int open_old(void)
     *w = 0;
     if (slen(full) > 3)
         full[slen(full) - 1] = 0;
-    for (n = 0; DosFindEntry(&e, n, full) != FAPI_ERROR; n++)
+    for (n = 0; !FAPI_FAILED(DosFindEntry(&e, n, full)); n++)
         if (same(e.name, wbuf) && slen(e.name) == slen(wbuf)) {
             size = e.size;
             break;

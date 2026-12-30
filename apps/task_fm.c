@@ -296,6 +296,15 @@ static void sort_panel(struct panel *p)
                 ent_swap(p, j, j - gap);
 }
 
+/* ohne Gross/klein, aber ganz: same() hoert in a am Leerzeichen auf und
+   haelt "MEINE DATEI" fuer "MEINE" */
+static int same_all(const char *a, const char *b)
+{
+    while (*a && up(*a) == up(*b))
+        a++, b++;
+    return *a == *b;
+}
+
 /* ---- eingehaengte Laufwerke (MOUNT=, JOIN), mnt.c ---- */
 static char mpath[FAPI_PATHLEN];
 
@@ -315,7 +324,7 @@ static void mark_mounts(struct panel *p)
             ;
         if (k == n)
             for (k = 0; k < p->n; k++)
-                if (same(NAME(p, k), mpath + n + 1))
+                if (same_all(NAME(p, k), mpath + n + 1))
                     p->e[k].attr |= E_MNT;
     }
 }
@@ -330,7 +339,7 @@ static void read_panel(struct panel *p, const char *keep)
     p->mbytes = 0;
     if (slen(p->dir) > 3)
         ent_add(p, "..", 0);
-    for (i = 0; DosFindEntry(&d, i, p->dir) != FAPI_ERROR; i++) {
+    for (i = 0; !FAPI_FAILED(DosFindEntry(&d, i, p->dir)); i++) {
         if ((d.name[0] == '.' && (!d.name[1] || (d.name[1] == '.' && !d.name[2]))) ||
             (d.attr & 0x08) ||          /* Bezeichnung                   */
             (!show_hid && (d.attr & 0x06)))     /* versteckt, System     */
@@ -342,7 +351,7 @@ static void read_panel(struct panel *p, const char *keep)
     p->cur = old < p->n ? old : (p->n ? p->n - 1 : 0);
     if (keep && keep[0])
         for (i = 0; i < p->n; i++)
-            if (same(NAME(p, i), keep)) {
+            if (same_all(NAME(p, i), keep)) {
                 p->cur = i;
                 break;
             }
@@ -868,7 +877,7 @@ static void run(const char *cmd, int show_cmd)
     static char cl[FAPI_PATHLEN + 140];
     unsigned k = 0;
 
-    if (DosGetEnv("COMSPEC", cl, sizeof(cl)) == FAPI_ERROR)
+    if (FAPI_FAILED(DosGetEnv("COMSPEC", cl, sizeof(cl))))
         scopy(cl, "CMD.EXE", sizeof(cl));
     scat(cl, " /C ", sizeof(cl));
     scat(cl, cmd, sizeof(cl));
@@ -932,6 +941,7 @@ static void set_mark(struct panel *p, unsigned i, int m)
 static unsigned src_len;            /* Laenge des Quellstamms           */
 static char dst_root[FAPI_PATHLEN];
 static int op_err, op_all;
+static int op_keep;                 /* "Nein": beim Verschieben bleibt die Quelle */
 
 static int confirm_over(const char *dst)
 {
@@ -967,8 +977,10 @@ static int confirm_over(const char *dst)
                 op_all = 1;
                 return 1;
             }
-            if (k == 'N')
+            if (k == 'N') {
+                op_keep = 1;
                 return 0;
+            }
             if (k == 27) {
                 op_abort = 1;           /* abbrechen                    */
                 return 0;
@@ -1024,7 +1036,10 @@ static int copy_visit(char *path, struct fapi_dirent *e, int what, int depth)
         return 0;
     dst_of(path, tmp2);
     if (what == WT_DIR) {
-        DosMkDir(tmp2);
+        if (DosMkDir(tmp2) && !is_dir(tmp2)) {
+            op_err++;                   /* Datentraeger voll, Name belegt */
+            return 0;
+        }
         return skip_mnt && mounted(path) == 1 ? 0 : WT_DESCEND;
     }
     if (e->attr & DIRA_LINK) {
@@ -1078,7 +1093,10 @@ static void copy_tree(const char *src, int isdir, const char *dst)
     scopy(sp, src, sizeof(sp));
     src_len = slen(sp);
     scopy(dst_root, dst, sizeof(dst_root));
-    DosMkDir(dst);
+    if (DosMkDir(dst) && !is_dir(dst)) {
+        op_err++;
+        return;
+    }
     walk_tree(sp, copy_visit);
 }
 
@@ -1128,8 +1146,8 @@ static void do_copy_move(int move)
 {
     static char target[FAPI_PATHLEN], src[FAPI_PATHLEN], dst[FAPI_PATHLEN], nb[12];
     struct panel *p = &pn[act];
-    unsigned n = nsel(), i, werr;
-    int todir;
+    unsigned n = nsel(), i, k, werr;
+    int todir, err0;
 
     if (!n)
         return;
@@ -1173,8 +1191,19 @@ static void do_copy_move(int move)
             join(dst, target, NAME(p, i), sizeof(dst));
         else
             scopy(dst, target, sizeof(dst));
-        if (same(src, dst))
+        if (same_all(src, dst))
             continue;
+        if ((p->e[i].attr & 0x10) && !(p->e[i].attr & DIRA_LINK)) {
+            for (k = 0; src[k] && up(src[k]) == up(dst[k]); k++)
+                ;
+            if (!src[k] && dst[k] == '\\') {   /* der Baum wuechse endlos */
+                ask("Fehler", "Das Ziel liegt im Verzeichnis selbst:", src, 1);
+                draw_all();
+                continue;
+            }
+        }
+        op_keep = 0;
+        err0 = op_err;
         skip_mnt = 0;
         if (p->e[i].attr & 0x10) {
             if (move) {
@@ -1194,7 +1223,7 @@ static void do_copy_move(int move)
             copy_link(src, dst);
         else
             copy_tree(src, (p->e[i].attr & 0x10) != 0, dst);
-        if (move && op_err == 0 && !op_abort)   /* Quelle nur weg, wenn  */
+        if (move && op_err == err0 && !op_keep && !op_abort)    /* nur, wenn */
             remove_tree(src, (p->e[i].attr & 0x10) != 0);   /* alles kam */
         if (abort_check())
             break;
@@ -1265,7 +1294,7 @@ static void do_mkdir(void)
     if (DosMkDir(path))
         ask("Fehler", "Verzeichnis kann nicht angelegt werden:", nm, 1);
     read_panel(&pn[act], nm);
-    if (same(pn[!act].dir, pn[act].dir))
+    if (same_all(pn[!act].dir, pn[act].dir))
         read_panel(&pn[!act], 0);
     draw_all();
 }
@@ -1412,7 +1441,7 @@ static void do_link(int sym)
         return;
     cur_path(src);
     tmp2[0] = 0;                        /* Vorgabe: im anderen Fenster   */
-    if (up(pn[0].dir[0]) == up(pn[1].dir[0]) && !same(pn[0].dir, pn[1].dir))
+    if (up(pn[0].dir[0]) == up(pn[1].dir[0]) && !same_all(pn[0].dir, pn[1].dir))
         join(tmp2, pn[!act].dir, nm, sizeof(tmp2));
     if (!input(sym ? "Symbolischer Link" : "Link", "Name des neuen Links:", tmp2, sizeof(tmp2)) || !tmp2[0])
         return;
@@ -1538,7 +1567,7 @@ static int vb(unsigned long off)
             unsigned i;
             n = VWIN - (unsigned)vlen > sizeof(vbuf) ? sizeof(vbuf) : VWIN - (unsigned)vlen;
             got = DosRead(vh, vbuf, n);
-            if (got == FAPI_ERROR)
+            if (FAPI_FAILED(got))
                 got = 0;
             for (i = 0; i < got; i++)
                 w[(unsigned)vlen + i] = vbuf[i];
@@ -1773,7 +1802,7 @@ static void vgoto(void)
     for (off = 0; line < v && off < vsize; off++)  /* Zeilen zaehlen     */
         if (vb(off) == '\n')
             line++;
-    vtop = off;
+    vtop = off < vsize ? off : vlast_page();    /* hinter dem Ende     */
 }
 
 static void viewer(const char *path, unsigned long size)

@@ -1263,7 +1263,7 @@ static void detail(unsigned k)
                 while (slen(v) < 8)
                     ap(v, " ");
             }
-            for (d = pr.kb; d < 10000; d = d ? d * 10 : 10)
+            for (d = pr.kb; d < 10000; d = !d ? 10 : d < 1000 ? d * 10 : 10000)
                 ap(v, " ");
             apn(v, pr.kb);
             ap(v, " KB  ");
@@ -2208,7 +2208,7 @@ static void full(void)
 static void run(const char *cmd)
 {
     unsigned k;
-    if (DosGetEnv("COMSPEC", tmp, sizeof(tmp)) == FAPI_ERROR)
+    if (FAPI_FAILED(DosGetEnv("COMSPEC", tmp, sizeof(tmp))))
         scopy(tmp, "CMD.EXE", sizeof(tmp));
     scat(tmp, " /C ", sizeof(tmp));
     scat(tmp, cmd, sizeof(tmp));

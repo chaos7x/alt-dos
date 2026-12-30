@@ -289,8 +289,9 @@ static void text_clear(void)
 
 static int ins_char(char c)
 {
-    if (gs == ge && grow())
-        return -1;                  /* Speicher voll                    */
+    if ((gs == ge && grow()) ||     /* Speicher voll                    */
+        (c == '\n' && nlines == 0xFFFFU))   /* Zeilen zaehlen in 16 Bit  */
+        return -1;
     *TBP(gs) = c;
     gs++;
     if (c == '\n') {
@@ -649,6 +650,8 @@ static void draw_frame(void)
     const char *b = fname[0] ? base_name(fname) : "UNBENANNT";
     unsigned n = slen(b), x;
 
+    if (n > 69)                             /* passt sonst nicht        */
+        n = 69;
     row[0] = '\xDA';
     for (x = 1; x < 79; x++)
         row[x] = '\xC4';
@@ -800,7 +803,12 @@ static void box(int r, int c, int h, int w, const char *title)
 
 static void center(int r, const char *s, unsigned char a)
 {
-    VioWrtStrAtt(r, (80 - (int)slen(s)) / 2, s, a);
+    unsigned n = slen(s);
+    if (n > 52) {                           /* langer Pfad: das Ende    */
+        s += n - 52;
+        n = 52;
+    }
+    VioWrtStrAtt(r, (80 - (int)n) / 2, s, a);
 }
 
 /* Knoepfe "< Ja >  < Nein >" zentriert in Zeile r, der mit Nummer foc
@@ -1057,7 +1065,7 @@ static void read_dir(void)
     pool_n = 0;
     if (slen(odir) > 3)                         /* nicht im Stamm: ..   */
         ent_add("..", 1);
-    for (i = 0; nent < NENT && DosFindEntry(&e, i, odir) != FAPI_ERROR; i++) {
+    for (i = 0; nent < NENT && !FAPI_FAILED(DosFindEntry(&e, i, odir)); i++) {
         if ((e.name[0] == '.' && (!e.name[1] || (e.name[1] == '.' && !e.name[2]))) ||
             (e.attr & 0x0E))                    /* ., .., versteckt,
                                                    System, Bezeichnung */
@@ -1365,7 +1373,13 @@ static int load(const char *name)       /* 0 ok, 1 nicht da, -1 Fehler  */
     text_clear();
     for (;;) {
         n = DosRead(h, b, sizeof(b));
-        if (FAPI_FAILED(n) || n == 0)
+        if (FAPI_FAILED(n)) {           /* nicht mit dem Anfang weiter:  */
+            DosClose(h);                /* Speichern kuerzte die Datei   */
+            text_clear();
+            message("Lesefehler:", name);
+            return -1;
+        }
+        if (n == 0)
             break;
         for (i = 0; i < n; i++) {
             c = b[i];
@@ -1424,7 +1438,11 @@ static int save(const char *name)       /* 0 ok                          */
             b[n++] = '\r';
         b[n++] = c;
     }
-    DosClose(h);
+    w = DosBufReset(h);                 /* verzoegert Geschriebenes      */
+    if (FAPI_FAILED(DosClose(h)) || FAPI_FAILED(w)) {
+        message("Fehler beim Schreiben - Datentr\x84ger voll?", 0);
+        return -1;
+    }
     modified = 0;
     return 0;
 }
@@ -1476,16 +1494,17 @@ static int ask_save(void)
 }
 
 /* ---- Zwischenablage ---------------------------------------------------- */
-static void copy_sel(void)
+/* 0 = nicht kopiert: dann darf Ausschneiden nichts loeschen */
+static int copy_sel(void)
 {
     tpos a, b, i;
     char __far *d;
     if (!sel_range(&a, &b))
-        return;
+        return 0;
     if (b - a > 0xFFF0UL) {
         message("Die Markierung ist zu gro\xE1 f\x81r die",
                 "Zwischenablage (h\x94" "chstens 64 KB).");
-        return;
+        return 0;
     }
     if (csel)
         DosFreeSeg(csel);
@@ -1494,7 +1513,7 @@ static void copy_sel(void)
     if (FAPI_FAILED(csel)) {
         csel = 0;
         message("Kein Speicher f\x81r die Zwischenablage.", 0);
-        return;
+        return 0;
     }
     d = MK_FP(csel, 0);
     for (i = a; i < b; i++)
@@ -1502,6 +1521,7 @@ static void copy_sel(void)
     /* gemeinsame Zwischenablage aller Sitzungen (Konsolenmaus); zu gross:
        dort leeren, damit Einfuegen nicht den abgeschnittenen Rest nimmt */
     DosClipPut(csel, 0, clen <= CLIP_MAX ? clen : 0);
+    return 1;
 }
 
 /* Einfuegen: aus der Zwischenablage des Kernels, wenn sie etwas enthaelt
@@ -1653,7 +1673,8 @@ static void do_change(void)
     }
 done:
     selon = 0;
-    follow();
+    top_line = cur_line + 1;            /* top gilt nicht mehr, wenn sich  */
+    follow();                           /* davor etwas geaendert hat       */
     redraw_all();
     num(cnts, cnt, 5);
     cnts[5] = 0;
@@ -1726,8 +1747,8 @@ static void command(int cmd)
             quit = 1;
         break;
     case C_CUT:
-        copy_sel();
-        del_sel();
+        if (copy_sel())
+            del_sel();
         break;
     case C_COPY:
         copy_sel();
@@ -2004,8 +2025,8 @@ static void key(unsigned k)
             return;
         case K_DEL:
             if (st & KBDSHIFT_SHIFT) {
-                copy_sel();
-                del_sel();
+                if (copy_sel())
+                    del_sel();
             } else if (!del_sel() && gs < tlen())
                 del_range(gs, gs + 1);
             want = cur_col();
@@ -2034,9 +2055,9 @@ static void key(unsigned k)
         selon = 1;
         anchor = ls;
         move_to(e);
-        copy_sel();
-        del_sel();
-        want = 0;
+        if (copy_sel())
+            del_sel();
+        want = cur_col();
         return;
     case 27:
         selon = 0;

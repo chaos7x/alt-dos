@@ -210,7 +210,7 @@ static void add_arg(const char *arg)
     }
     if (slen(dirp) > 3 && dirp[slen(dirp) - 1] == '\\')
         dirp[slen(dirp) - 1] = 0;
-    for (n = 0; DosFindEntry(&e, n, dirp) != FAPI_ERROR; n++) {
+    for (n = 0; !FAPI_FAILED(DosFindEntry(&e, n, dirp)); n++) {
         if (!match(e.name, pat) || (e.attr & 0x08) || (e.name[0] == '.' &&
             (!e.name[1] || (e.name[1] == '.' && !e.name[2]))))
             continue;
