@@ -1276,6 +1276,7 @@ static const char SKEY[] = "HKEY_LOCAL_MACHINE\\SOFTWARE\\AT-DOS\\Separate-Proce
 static BYTE dw95, dsep;                 /* angekreuzt beim Oeffnen       */
 static BYTE dnot16;                     /* sicher kein Win16-Programm    */
 static BYTE dnot32;                     /* sicher kein Win32-Programm    */
+static BYTE dfapi;                      /* FAPI: immer im eigenen Bereich */
 static short vname(char *o, const char *c)      /* Befehlszeile -> NAME.EXE */
 {
     short k = 0, j;
@@ -1307,7 +1308,7 @@ static short is95(const char *cmd, const char *dir)
     DWORD v, set;
     WORD h;
     short k, i, r = 0;
-    dnot16 = dnot32 = 0;
+    dnot16 = dnot32 = dfapi = 0;
     if (!vname(p, cmd))
         return 0;
     set = GuiRegGetDword(VKEY, p, 0xFFFFFFFFUL);
@@ -1337,6 +1338,7 @@ static short is95(const char *cmd, const char *dir)
         if (!FAPI_FAILED(DosSeek(h, &v)) && DosRead(h, b, 64) == 64) {
             if (b[0] == 'N' && b[1] == 'E' && b[54] == 2)
                 dnot16 = 0;             /* NE fuer Windows                */
+            dfapi = b[0] == 'C' && b[1] == 'H';     /* include/fx.h      */
             if (b[0] == 'P' && b[1] == 'E' && !b[2]) {
                 dnot32 = 0;
                 if (DosRead(h, b, 12) == 12)
@@ -1348,23 +1350,30 @@ static short is95(const char *cmd, const char *dir)
     return set != 0xFFFFFFFFUL ? set >= 0x400 : r;
 }
 
+/* Haken 24/25 nach dem Programm in d2 (Verzeichnis d4). Ein FAPI-Programm
+   laeuft immer im eigenen Bereich: 25 grau und gesetzt, nur Anzeige - dsep
+   ist gleich dem Haken, OK schreibt also nichts in die Registry */
+static void haken(HWND h)
+{
+    dw95 = (BYTE)is95(d2, d4);
+    GuiCheckDlgButton(h, 24, dw95);
+    GuiEnableWindow(GuiGetDlgItem(h, 24), !dnot32);
+    dsep = (BYTE)(dfapi || (vname(tmp, d2) && GuiRegGetDword(SKEY, tmp, 0)));
+    GuiCheckDlgButton(h, 25, dsep);
+    GuiEnableWindow(GuiGetDlgItem(h, 25), !dnot16);
+}
+
 /* Eigenschaften: Beschreibung 11, Befehlszeile 12, Arbeitsverzeichnis 15,
    Taste 16, Als Symbol 23, Windows 95 24, getrennt 25, Durchsuchen 30, Anderes Symbol 31, Bild 40 */
 static long pproc(HWND h, WORD m, WORD wp, DWORD lp)
 {
-    (void)lp;
     if (m == WM_INITDIALOG) {
         GuiSetDlgItemText(h, 11, d1);
         GuiSetDlgItemText(h, 12, d2);
         GuiSetDlgItemText(h, 15, d4);
         GuiSetDlgItemText(h, 16, d5);
         GuiCheckDlgButton(h, 23, dmin);
-        dw95 = (BYTE)is95(d2, d4);
-        GuiCheckDlgButton(h, 24, dw95);
-        GuiEnableWindow(GuiGetDlgItem(h, 24), !dnot32);
-        dsep = (BYTE)(vname(tmp, d2) && GuiRegGetDword(SKEY, tmp, 0));
-        GuiCheckDlgButton(h, 25, dsep);
-        GuiEnableWindow(GuiGetDlgItem(h, 25), !dnot16);
+        haken(h);
         dhi = 0;
         {                                       /* Vorschau wie im Fenster */
             struct item t;
@@ -1388,6 +1397,18 @@ static long pproc(HWND h, WORD m, WORD wp, DWORD lp)
     }
     if (m != WM_COMMAND)
         return 0;
+    if (wp == 12 && (WORD)(lp >> 16) == 0x0200) {   /* EN_KILLFOCUS: andere */
+        short k;                                    /* Befehlszeile         */
+        GuiGetDlgItemText(h, 12, tmp, sizeof(d2));
+        for (k = 0; tmp[k] && tmp[k] == d2[k]; k++)
+            ;
+        if (tmp[k] != d2[k]) {
+            scpy(d2, tmp, sizeof(d2));
+            GuiGetDlgItemText(h, 15, d4, sizeof(d4));
+            haken(h);
+        }
+        return 1;
+    }
     if (wp == 30) {                             /* Durchsuchen           */
         GuiGetDlgItemText(h, 12, tmp, sizeof(d2));
         if (GuiFileDialog(h, GFD_SHORTNAME, "Durchsuchen", FILT_PRG, tmp, sizeof(d2)) && tmp[0]) {
