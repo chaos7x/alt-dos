@@ -258,6 +258,23 @@ Teil 20 (30.12.2026), Registry, SMB und Domäne:
 Geprüft alt gegen neu in QEMU, gegen Samba (offen und verschlüsselt, mit
 abgeschnittener Verbindung) und eine Samba-Domäne (`reg/`, `smb/` unter `tests/durchsicht/` auf `main`).
 
+Teil 21 (30.12.2026), Zeichenschicht (GDI) gegen ein echtes Windows 3.11:
+- Zeichnen mit gespiegelter oder vergrößerter Abbildung: Rechtecke, Blöcke und Linien lagen bei
+  y nach oben einen Punkt daneben, `FloodFill` füllte zu wenig oder zu viel. Große
+  gerasterte Flächen behielten beim Füllen Löcher, `FloodFill` fehlte in Metadateien.
+- Stifte über 255 Punkte Breite wurden dünn, Vielecke über 256 Punkte und solche mit vielen
+  Teilen blieben unvollständig. Vieleckregionen sind Vielecke, vorher nur ihr Rechteck.
+- `SaveDC` sichert bis 128 Stufen (vorher 16 für alle Programme zusammen) und stellt auch
+  Bitmap und Region wieder her. Eine Bitmap lässt sich wie bei Windows nur in einen DC wählen,
+  und mit einer gelöschten zeichnet ein DC nicht mehr auf den Bildschirm.
+- Die Systemschrift beachtet Abbildung, Zeichenabstand, `lpDx` und Blocksatz.
+- Metadateien und Schwarzweißbilder über 64 KB, Bilder mit Palettennummern
+  (`DIB_PAL_COLORS`), 64 statt 8 Paletten gleichzeitig.
+
+Geprüft gegen Windows 3.11 mit der neuen Messreihe R_GD2 (vorher 106 Abweichungen, jetzt
+keine ungeklärte) und alt gegen neu mit allen übrigen Reihen in QEMU, dazu 86Box
+(386DX/40 mit 4 MB, P3B-F mit Matrox).
+
 AT-DOS 5.8 freigegeben (Entscheidung des Nutzers, 28.12.2026: „Beide
 freigeben“, zusammen mit der 6.8.1): Zweig `5.8`, Quellen wie `test-5.8`
 Build 240.789 (070611aa), danach nur CI und Doku. Ein Push dorthin baut per
