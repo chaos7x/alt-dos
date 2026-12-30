@@ -2458,6 +2458,7 @@ WORD gfx_textw(LPCSTR s, WORD n) { (void)s; return n * FONT_W; }
    genuegend Arbeitsspeicher" (15.12.2026) */
 #define NOBJ     1024
 static struct gobj { BYTE type, stock, style, width; DWORD color; } FAR * __far ob;
+static DWORD __far bm_dim[NOBJ];        /* SetBitmapDimension, Stiftbreite */
 #define HO(i)   ((HGDIOBJ)(0x6000u + ((i) << 2)))
 #define OI(h)   ((((WORD)(h)) - 0x6000u) >> 2)
 static struct gobj FAR *optr(HGDIOBJ h)
@@ -2968,10 +2969,13 @@ static HGDIOBJ bm_new(WORD w, WORD h, BYTE np)
     WORD i, pitch;
     unsigned long sz;
     HGDIOBJ o;
+    BYTE again = 0;
     if (!w) w = 1;
     if (!h) h = 1;
     if (np == 4)                        /* Farbe: wie der Bildschirm    */
         np = NPC;
+    if ((DWORD)w * (np >= 8 ? np >> 3 : 1) > 0xFFF0UL)
+        return 0;                       /* eine Zeile ueber 64 KB        */
     pitch = np == 32 ? w * 4 : np == 16 ? w * 2 : np == 8 ? (w + 1) & ~1 : ((w + 15) >> 4) << 1;
     sz = (unsigned long)pitch * h * (np >= 8 ? 1 : np);
     if (sz > 0xFFF0UL && np != 4 && ((np > 1 && np < 8) || (DWORD)pitch * 2 > 0xFFF0UL))
@@ -2986,6 +2990,7 @@ static HGDIOBJ bm_new(WORD w, WORD h, BYTE np)
         return 0;
     }
     bmgen++;
+nochmal:
     bm[i].used = 1;
     if (sz > 0xFFF0UL && (np >= 8 || np == 1)) {    /* Streifen (auch Druckseite) */
         WORD sh = 0, n, k, r;
@@ -3070,6 +3075,8 @@ static HGDIOBJ bm_new(WORD w, WORD h, BYTE np)
 made:
     bm[i].np = np; bm[i].w = w; bm[i].h = h; bm[i].pitch = pitch;
     o = onew(OB_BITMAP, 0, 0, i);
+    if (o)
+        bm_dim[OI(o)] = 0;
     if (!o) {
         bm_segfree(&bm[i]);
         goto fail;
@@ -3077,6 +3084,11 @@ made:
     return o;
 fail:
     bm[i].used = 0;
+    if (!again) {                       /* Zurueckgelegtes freigeben     */
+        again = 1;
+        bm_keepfree();
+        goto nochmal;
+    }
     return 0;
 }
 
@@ -3254,10 +3266,12 @@ static void tgt(struct dcs FAR *d)
     if (dsn && d->mem && d != blt_src)
         ds_dst(d->bmo);
     ds_y0 = ds_y1 = 0;
-    if (!d->mem || !(b = bptr(d->bmo))) {
+    if (!d->mem) {
         tgt_scr();
         return;
     }
+    if (!(b = bptr(d->bmo)))            /* geloeschte Bitmap: nicht auf  */
+        b = bptr(d->bmo = bm_stock);    /* den Bildschirm zeichnen       */
     bmgen++;                            /* Bitmap wird Ziel: Symbolspeicher alt */
     if (b->np >= 8)                     /* keine Ebenen: einmal genuegt  */
         tb[0] = tb[1] = tb[2] = tb[3] = bpl(b, 0);
@@ -3289,6 +3303,12 @@ static long mdr(long n, short m, short q)
     if (m == q)                         /* 1:1 - der haeufigste Fall     */
         return n;
     h = q < 0 ? -(long)q : q;
+    /* Windows 3.1 rundet mit q >> 1, bei negativem ungeradem Teiler also
+       1 mehr: Faktor 1 : -1 trifft den Nachbarpunkt (R_GD2 GDI.Faktor) */
+    if (q < 0 && (q & 1)) {
+        n *= m;
+        return n < 0 ? (((h + 1) >> 1) - n) / h : -(n + ((h + 1) >> 1)) / h;
+    }
     if (n == (short)n) {                /* passt in 16 Bit: MUL und DIV, */
         WORD a = n < 0 ? (WORD)-n : (WORD)n;    /* 286 ohne Hilfsroutine */
         DWORD u = um16(a, m < 0 ? (WORD)-m : (WORD)m) + ((WORD)h >> 1);
@@ -4029,13 +4049,13 @@ static PIX rop2px(BYTE r2, PIX P, PIX D)
 static short pwid(struct dcs FAR *d, struct gobj FAR *p)
 {
     long w;
-    if (!p || p->width <= 1)
+    if (!p || p->width <= 1)            /* Breite selbst in bm_dim       */
         return 1;
-    w = p->width;
+    w = (short)bm_dim[p - ob];
     if (d->mm != 1 && d->wex)
         w = mdr(w, d->vex, d->wex);
     if (w < 0) w = -w;
-    return w < 1 ? 1 : (short)w;
+    return w < 1 ? 1 : w > 16383 ? 16383 : (short)w;
 }
 static void wline(struct dcs FAR *d, short x0, short y0, short x1, short y1, short w, PIX c); /* acq_TEXT */
 /* Linienstile wie der VGA-Treiber von Windows 3.1 (R_GDI GDI.Stil.*,
@@ -4326,11 +4346,14 @@ HGDIOBJ dc_bitmap(HDC h)
     return d && d->mem ? d->bmo : 0;
 }
 
+short API SelectClipRgn(HDC h, WORD rgn);
 HGDIOBJ API SelectObject(HDC h, HGDIOBJ o)
 {
     struct dcs FAR *d = dptr(h);
     struct gobj FAR *g = optr(o);
     HGDIOBJ old = 0;
+    if (g && g->type == OB_RGN)         /* wie SelectClipRgn, liefert die */
+        return SelectClipRgn(h, o);     /* Art der Region (R_GD2 Wahl)   */
     if (gx_hook && (g || pal_count(o) >= 0)) {
         short a[1];
         a[0] = o;
@@ -4347,10 +4370,24 @@ HGDIOBJ API SelectObject(HDC h, HGDIOBJ o)
         if (!d->mem)
             return 0;
         old = d->bmo; d->bmo = o;
+        g->width = (BYTE)((BYTE)h >> 2);        /* wo gewaehlt (unten)    */
         dc_memclip(d);
         break;
     }
     return old;
+}
+/* Fassung fuer Win16-Programme: eine Bitmap, die schon in einem anderen
+   DC gewaehlt ist, nimmt Windows nicht (0). Unsere eigenen Aufrufe
+   duerfen das weiter */
+HGDIOBJ API SelectObject16(HDC h, HGDIOBJ o)
+{
+    struct gobj FAR *g = optr(o);
+    if (g && g->type == OB_BITMAP && !g->stock) {
+        struct dcs FAR *e = &dcv[g->width & (NDC - 1)];
+        if (e->used && e->mem && e->bmo == o && e->hdl != h)
+            return 0;
+    }
+    return SelectObject(h, o);
 }
 int pal_delete(WORD hp);
 BOOL API DeleteObject(HGDIOBJ o)
@@ -4360,8 +4397,10 @@ BOOL API DeleteObject(HGDIOBJ o)
         gx_delobj(o);
     if (pal_delete(o) || o == GetStockObject(15))   /* DEFAULT_PALETTE:  */
         return 1;                       /* TRUE wie Windows 3.1 (R_PAL)  */
-    if (!g || g->stock)
+    if (!g)
         return 0;
+    if (g->stock)                       /* feste Objekte: TRUE, bleiben  */
+        return 1;
     if (g->type == OB_BITMAP) {
         struct bmp FAR *b = &bm[(WORD)g->color];
         if (dsn)
@@ -4379,12 +4418,15 @@ BOOL API DeleteObject(HGDIOBJ o)
 BOOL API UnrealizeObject(HGDIOBJ o) { (void)o; return 1; }
 HPEN API CreatePen(short style, short width, DWORD color)
 {
-    return onew(OB_PEN, (BYTE)style, (BYTE)width, color);
+    HGDIOBJ o = onew(OB_PEN, (BYTE)style, (BYTE)(width > 1 || width < -1 ? 2 : 0), color);
+    if (o)
+        bm_dim[OI(o)] = (WORD)width;    /* logisch, ganzes Wort (R_GD2)  */
+    return o;
 }
 HPEN API CreatePenIndirect(void FAR *lp)
 {
     WORD FAR *w = lp;
-    return onew(OB_PEN, (BYTE)w[0], (BYTE)w[1], *(DWORD FAR *)(w + 3));
+    return CreatePen(w[0], w[1], *(DWORD FAR *)(w + 3));
 }
 HBRUSH API CreateSolidBrush(DWORD color) { return onew(OB_BRUSH, 0, 0, color); }
 /* Schraffur HS_HORIZONTAL .. HS_DIAGCROSS (0..5) als 8x8-Muster; waag-
@@ -4574,6 +4616,7 @@ WORD API SetTextAlign(HDC h, WORD a)
     o = d->talign; d->talign = a;
     return o;
 }
+short API GetDeviceCaps(HDC h, short i);
 short API SetMapMode(HDC h, short m)
 {
     struct dcs FAR *d = dptr(h);
@@ -4584,7 +4627,8 @@ short API SetMapMode(HDC h, short m)
         if (gx_rec(h, 0x0103, 1, gxa) == 2)
             return 1;
     }
-    if (!d) return 0;
+    if (!d || m < 1 || m > 8)           /* wie Windows: bleibt (R_GD2)   */
+        return 0;
     o = d->mm;
     d->mm = (BYTE)m;
     if (m == 1) {                       /* MM_TEXT                      */
@@ -4597,6 +4641,9 @@ short API SetMapMode(HDC h, short m)
             dpi = 96;
         d->wex = per_in[m]; d->wey = per_in[m];
         d->vex = dpi; d->vey = -dpi;    /* y nach oben                  */
+    } else if (m == 7) {                /* MM_ISOTROPIC beginnt mit 0,1 mm */
+        d->wex = GetDeviceCaps(h, 4) * 10; d->wey = GetDeviceCaps(h, 6) * 10;
+        d->vex = GetDeviceCaps(h, 8); d->vey = -GetDeviceCaps(h, 10);
     }
     return o;
 }
@@ -4799,7 +4846,7 @@ static short tt_width(int t, LPCSTR s, WORD n, short FAR *dx)
     short w = 0;
     WORD i;
     if (!dx)
-        return (short)tt_sum(t, s, n);
+        return t < 0 ? n * FONT_W : (short)tt_sum(t, s, n);
     for (i = 0; i < n; i++)
         w += dx[i];
     return w;
@@ -4958,10 +5005,65 @@ static WORD oem_font(void)
     return osel;
 }
 
+#pragma code_seg("acq_TEXT")
+/* n Zeichen der Systemschrift ab X, Y (Geraet), op: mit Hintergrund */
+static void sys_out(struct dcs FAR *d, short X, short Y, WORD opt, LPRECT r, LPCSTR s,
+                    WORD n, BYTE op, BYTE oem, PIX fg, PIX bg)
+{
+    short k;
+    tgt(d);
+    for (k = 0; k < d->c.n; k++) {
+        RECT c = d->c.r[k];
+        if (r && (opt & 4)) {           /* ETO_CLIPPED                  */
+            RECT q;
+            dev_rect(d, r, &q);
+            rect_and(&c, &q);
+        }
+        if (c.left >= c.right || c.top >= c.bottom ||
+            Y >= c.bottom || Y + FONT_H <= c.top)
+            continue;
+        {                               /* nur Zeichen im Beschnitt (das   */
+            short i0 = 0, i1 = (short)n;    /* Rechteck ist oft ein Teil) */
+            if (c.left > X) i0 = (c.left - X) / FONT_W;
+            if (c.right < X + (short)n * FONT_W) i1 = (c.right - X + FONT_W - 1) / FONT_W;
+            text_run(X, Y, s, (short)n, oem ? TX_OEM : TX_ANSI, fg, bg, op, &c);
+            dirty_in(c.left, c.top, c.right, c.bottom, X + i0 * FONT_W, Y,
+                     X + i1 * FONT_W, Y + FONT_H);
+        }
+    }
+}
+/* dasselbe mit Abstaenden (lpDx, Zeichenabstand, Blocksatz): Grund am
+   Stueck, dann Zeichen fuer Zeichen; w = Breite des Ganzen */
+static void sys_gap(struct dcs FAR *d, HDC h, short X, short Y, WORD opt, LPRECT r, LPCSTR s,
+                    WORD n, short FAR *dx, short w, BYTE op, BYTE oem, PIX fg, PIX bg)
+{
+    short ex = LSX(d, GetTextCharacterExtra(h)), px = X, acc = 0;
+    WORD i;
+    if (op) {
+        RECT q;
+        q.left = X; q.right = X + w; q.top = Y; q.bottom = Y + FONT_H;
+        if (r && (opt & 4)) {
+            RECT e;
+            dev_rect(d, r, &e);
+            rect_and(&q, &e);
+        }
+        if (q.left < q.right && q.top < q.bottom)
+            cfill(d, q.left, q.top, q.right, q.bottom, bg, 0);
+    }
+    for (i = 0; i < n; i++) {
+        sys_out(d, px, Y, opt, r, s + i, 1, 0, oem, fg, bg);
+        if (dx) {
+            acc += dx[i];
+            px = X + LSX(d, acc);
+        } else
+            px += FONT_W + tx_add(d, ex, s, i, n, &d->je);
+    }
+}
+#pragma code_seg("gdi_TEXT")
 BOOL API ExtTextOut(HDC h, short x, short y, WORD opt, LPRECT r, LPCSTR s, WORD n, short FAR *dx)
 {
     struct dcs FAR *d = dptr(h);
-    short k, X, Y;
+    short k, X, Y, w;
     PIX fg, bg;
     BYTE op, oem;
     WORD fsv = fsel;
@@ -4995,10 +5097,14 @@ BOOL API ExtTextOut(HDC h, short x, short y, WORD opt, LPRECT r, LPCSTR s, WORD 
         if (t >= 0)
             return tt_text(d, h, t, l, X, Y, opt, r, s, n, dx);
     }
+    if (dx)                             /* logische Abstaende (R_GD2)    */
+        w = n ? LSX(d, tt_width(-1, s, n - 1, dx)) + FONT_W : 0;
+    else
+        w = tx_width(d, h, -1, s, n);
     if ((d->talign & 6) == 2)           /* TA_RIGHT                     */
-        X -= n * FONT_W;
+        X -= w;
     else if ((d->talign & 6) == 6)      /* TA_CENTER                    */
-        X -= n * FONT_W / 2;
+        X -= w / 2;
     if ((d->talign & 24) == 8)          /* TA_BOTTOM                    */
         Y -= FONT_H;
     else if ((d->talign & 24) == 24)    /* TA_BASELINE                  */
@@ -5013,29 +5119,13 @@ BOOL API ExtTextOut(HDC h, short x, short y, WORD opt, LPRECT r, LPCSTR s, WORD 
     tgt(d);
     if (r && (opt & 2))                 /* ETO_OPAQUE                   */
         cfill(d, LX(d, r->left), LY(d, r->top), LX(d, r->right), LY(d, r->bottom), bg, 0);
-    tgt(d);
-    for (k = 0; k < d->c.n; k++) {
-        RECT c = d->c.r[k];
-        if (r && (opt & 4)) {           /* ETO_CLIPPED                  */
-            RECT q;
-            dev_rect(d, r, &q);
-            rect_and(&c, &q);
-        }
-        if (c.left >= c.right || c.top >= c.bottom ||
-            Y >= c.bottom || Y + FONT_H <= c.top)
-            continue;
-        {                               /* nur Zeichen im Beschnitt (das   */
-            short i0 = 0, i1 = (short)n;    /* Rechteck ist oft ein Teil) */
-            if (c.left > X) i0 = (c.left - X) / FONT_W;
-            if (c.right < X + (short)n * FONT_W) i1 = (c.right - X + FONT_W - 1) / FONT_W;
-            text_run(X, Y, s, (short)n, oem ? TX_OEM : TX_ANSI, fg, bg, op, &c);
-            dirty_in(c.left, c.top, c.right, c.bottom, X + i0 * FONT_W, Y,
-                     X + i1 * FONT_W, Y + FONT_H);
-        }
-    }
+    if (dx || w != (short)n * FONT_W || d->jn)
+        sys_gap(d, h, X, Y, opt, r, s, n, dx, w, op, oem, fg, bg);
+    else
+        sys_out(d, X, Y, opt, r, s, n, op, oem, fg, bg);
     fsel = fsv;
     if (d->talign & 1)
-        d->cx += n * FONT_W;
+        d->cx += (d->talign & 6) == 2 ? -DSX(d, w) : (d->talign & 6) == 6 ? 0 : DSX(d, w);
     return 1;
 }
 BOOL API TextOut(HDC h, short x, short y, LPCSTR s, short n)
@@ -5055,7 +5145,9 @@ DWORD API GetTextExtent(HDC h, LPCSTR s, short n)
     if (t >= 0)
         return MAKELONG(DSX(d, tx_width(d, h, t, s, n) + tt_overhang(t)),
                                      DSY(d, tt_metrics(t)->height));
-    return MAKELONG(n * FONT_W, FONT_H);
+    if (!d)
+        return MAKELONG(n * FONT_W, FONT_H);
+    return MAKELONG(DSX(d, tx_width(d, h, -1, s, n)), DSY(d, FONT_H));
 }
 short API GetTextFace(HDC h, short n, LPSTR buf)
 {
@@ -5123,16 +5215,18 @@ BOOL API GetTextMetrics(HDC h, void FAR *tm)
     struct dcs FAR *d = dptr(h);
     BYTE FAR *l;
     int t = d ? font_tt(d->font, &l) : -1;
-    if (t >= 0) {
+    if (t >= 0)
+        tt_tmfill(t, l, tm);
+    else
+        tm_fill(tm);
+    if (d && d->mm != 1) {
         short FAR *v = (short FAR *)tm;
         short k;
-        tt_tmfill(t, l, tm);
         for (k = 0; k < 5; k++)         /* Hoehen und Breiten logisch   */
             v[k] = DSY(d, v[k]);
         v[5] = DSX(d, v[5]);
         v[6] = DSX(d, v[6]);
-    } else
-        tm_fill(tm);
+    }
     return 1;
 }
 
@@ -5192,14 +5286,40 @@ BOOL API Polyline(HDC h, POINT FAR *p, short n)
     return 1;
 }
 /* gefuelltes Vieleck (Pinsel), Gerade-Ungerade-Regel; Punkte in
-   Geraetekoordinaten, hoechstens PMAX Ecken */
+   Geraetekoordinaten: bis PMAX Ecken in festen Feldern, mehr in einem
+   Segment fuer die Dauer des Aufrufs (pf_want/pf_done, 7 Byte je Ecke;
+   vorher blieben groessere Vielecke leer, R_GD2 Vieleck) */
 #define PMAX 256
-static short __far pfx[PMAX];           /* fern: DGROUP ist voll         */
-static short __far pfy[PMAX];
-static short __far pxs[PMAX];
-static signed char __far pxd[PMAX];     /* Richtung der Kante (WINDING) */
+#define PBIG 9000
+static short __far pf_a[3 * PMAX];      /* fern: DGROUP ist voll         */
+static signed char __far pf_b[PMAX];
+static short FAR * __far pfx, FAR * __far pfy;
+static short FAR * __far pxs_;
+static signed char FAR * __far pxd_;    /* Richtung der Kante (WINDING) */
+static WORD __far pf_sel;
 static BYTE __far pf_wind;              /* 1: WINDING (Polygon setzt es) */
-static short __far pf_rc[32];           /* PolyPolygon: Punkte je Ring   */
+static const short FAR * __far pf_rc;   /* PolyPolygon: Punkte je Ring   */
+static struct clip FAR * __far pf_out;  /* statt zu zeichnen: Region     */
+#pragma code_seg("acq_TEXT")
+static int pf_want(WORD n)
+{
+    if (n <= PMAX) {
+        pfx = pf_a; pfy = pf_a + PMAX; pxs_ = pf_a + 2 * PMAX; pxd_ = pf_b;
+        return 1;
+    }
+    if (n > PBIG || !(pf_sel = seg_new(n * 7)))
+        return 0;
+    pfx = (short FAR *)MKFP(pf_sel, 0); pfy = pfx + n; pxs_ = pfy + n;
+    pxd_ = (signed char FAR *)(pxs_ + n);
+    return 1;
+}
+static void pf_done(void)
+{
+    if (pf_sel)
+        seg_del(pf_sel);
+    pf_sel = 0;
+}
+#pragma code_seg("gdi_TEXT")
 static short __far pf_nr;               /* 0: ein Ring aus n Punkten     */
 static void pfill(struct dcs FAR *d, short n, PIX c, struct gobj FAR *br); /* GDI2_TEXT */
 BOOL API Polygon(HDC h, POINT FAR *p, short n)
@@ -5212,7 +5332,7 @@ BOOL API Polygon(HDC h, POINT FAR *p, short n)
     if (!d || n < 2)
         return 0;
     br = optr(d->brush);
-    if (br && br->style != 1 && n <= PMAX) {
+    if (br && br->style != 1 && pf_want(n)) {
         for (i = 0; i < n; i++) {
             pfx[i] = LX(d, p[i].x);
             pfy[i] = LY(d, p[i].y);
@@ -5220,6 +5340,7 @@ BOOL API Polygon(HDC h, POINT FAR *p, short n)
         pf_wind = GetPolyFillMode(h) == 2;
         pfill(d, n, rpd(d, br->color), br);
         pf_wind = 0;
+        pf_done();
     }
     sl_c = 0;
     for (i = 1; i < n; i++)
@@ -5235,12 +5356,13 @@ BOOL API PolyPolygon(HDC h, POINT FAR *p, short FAR *c, short n)
 {
     struct dcs FAR *d = dptr(h);
     struct gobj FAR *br;
-    short i, k, t = 0, o;
+    short i, k, o;
+    WORD t = 0;
     if (GXMF(h))
         return gx_polypoly(h, p, c, n);
     /* gx_hook gilt fuer alle DCs: nur ein Pfad dieses DCs nimmt den Ring */
     k = n > 0 && gx_hook && gx_rec(h, 0x0324, c[0], (const short FAR *)p);
-    if (k || !d || n <= 0 || n > 32) {          /* Pfad: je Ring         */
+    if (k || !d || n <= 0) {          /* Pfad: je Ring         */
         for (i = 0; i < n; i++) {
             if (i || !k)
                 Polygon(h, p, c[i]);
@@ -5249,20 +5371,20 @@ BOOL API PolyPolygon(HDC h, POINT FAR *p, short FAR *c, short n)
         return 1;
     }
     for (i = 0; i < n; i++)
-        t += c[i];
+        t = c[i] < 0 || t > PBIG ? PBIG + 1 : t + c[i];
     br = optr(d->brush);
-    if (br && br->style != 1 && t <= PMAX) {
-        for (i = 0; i < t; i++) {
+    if (br && br->style != 1 && pf_want(t)) {
+        for (i = 0; i < (short)t; i++) {
             pfx[i] = LX(d, p[i].x);
             pfy[i] = LY(d, p[i].y);
         }
-        for (i = 0; i < n; i++)
-            pf_rc[i] = c[i];
+        pf_rc = c;
         pf_nr = n;
         pf_wind = GetPolyFillMode(h) == 2;
         pfill(d, t, rpd(d, br->color), br);
         pf_wind = 0;
         pf_nr = 0;
+        pf_done();
     }
     for (o = 0, k = 0; k < n; o += c[k++]) {
         POINT FAR *q = p + o;
@@ -6175,6 +6297,7 @@ static int arc_poly(struct dcs FAR *d, short k, short l, short t, short r, short
                     short ox, short oy, int fu, struct gobj FAR *br)
 {
     short n = 0, dx, dy, ax = 2, ay = 2;
+    pf_want(PMAX);
     if (!ew_to(l, t, r, b, an_x[0], an_y[0]))
         return 0;
     for (;;) {
@@ -6524,11 +6647,13 @@ DWORD API GetPixel(HDC h, short x, short y)
 }
 /* SaveDC/RestoreDC: Zustand des DC (Ursprung, Abbildung, Clipping,
    Objekte, Farben) in einem fernen Stapel, Stufen je DC ab 1 */
-#define NSAVE 16
-static struct dcs __far dsave[NSAVE];
+#define NSAVE 128                       /* zusammen fuer alle DCs        */
+#define NSV_B 8                         /* je Segment                    */
+struct dcsv { struct dcs d; struct clip rg; BYTE rh; BYTE x[6]; };
+static WORD __far dsv_sel[NSAVE / NSV_B];       /* bei Bedarf angelegt   */
+#define DSV(k) ((struct dcsv FAR *)MKFP(dsv_sel[(k) / NSV_B], ((k) % NSV_B) * sizeof(struct dcsv)))
 static BYTE __far dsv_dc[NSAVE];        /* DC-Platz + 1, 0 = frei        */
 static BYTE __far dsv_lv[NSAVE], __far dsv_hi;  /* belegt: unter dsv_hi */
-static BYTE __far dsv_x[NSAVE][6];      /* Zustaende aus g16x.c (dca)    */
 static void dsv_drop(WORD slot, short from)
 {
     short k;
@@ -6538,6 +6663,7 @@ static void dsv_drop(WORD slot, short from)
     while (dsv_hi && !dsv_dc[dsv_hi - 1])
         dsv_hi--;
 }
+#pragma code_seg("acq_TEXT")
 /* Vorgaben eines DC, solange WIN16.DLL fehlt (g16x.c da(), dca_get) */
 static void dca_def(BYTE FAR *x)
 {
@@ -6547,22 +6673,30 @@ static void dca_def(BYTE FAR *x)
 short API SaveDC(HDC h)
 {
     struct dcs FAR *d = dptr(h);
+    struct dcsv FAR *v;
     WORD slot = (((WORD)h) & 0xFF) >> 2;
     short k, f = -1, lv = 0;
     if (gx_hook && gx_rec(h, 0x001E, 0, 0) == 2)
         return 1;
     if (!d)
         return 0;
-    for (k = 0; k < NSAVE; k++) {
+    for (k = 0; k < dsv_hi; k++) {
         if (dsv_dc[k] == slot + 1 && dsv_lv[k] > lv)
             lv = dsv_lv[k];
         if (!dsv_dc[k] && f < 0)
             f = k;
     }
     if (f < 0)
+        f = dsv_hi;
+    if (f >= NSAVE || (!dsv_sel[f / NSV_B] &&
+                       !(dsv_sel[f / NSV_B] = seg_new(NSV_B * sizeof(struct dcsv)))))
         return 0;
-    fmemcpy((void FAR *)&dsave[f], (void FAR *)d, sizeof(*d));
-    dca_get(h, dsv_x[f]);
+    v = DSV(f);
+    fmemcpy((void FAR *)&v->d, (void FAR *)d, sizeof(*d));
+    v->rh = dcrh[slot];                 /* mit SelectClipRgn gewaehlt    */
+    if (v->rh)
+        rcpy(&v->rg, DCRG(slot));
+    dca_get(h, v->x);
     dsv_dc[f] = (BYTE)(slot + 1);
     if (f >= dsv_hi)
         dsv_hi = (BYTE)(f + 1);
@@ -6572,6 +6706,7 @@ short API SaveDC(HDC h)
 BOOL API RestoreDC(HDC h, short n)
 {
     struct dcs FAR *d = dptr(h);
+    struct dcsv FAR *v;
     WORD slot = (((WORD)h) & 0xFF) >> 2;
     short k, top = 0;
     BYTE used, paint, mem, client;
@@ -6585,25 +6720,36 @@ BOOL API RestoreDC(HDC h, short n)
     }
     if (!d)
         return 0;
-    for (k = 0; k < NSAVE; k++)
+    for (k = 0; k < dsv_hi; k++)
         if (dsv_dc[k] == slot + 1 && dsv_lv[k] > top)
             top = dsv_lv[k];
     if (n < 0)
         n = top + 1 + n;
-    for (k = 0; k < NSAVE; k++)
+    if (n < 1)                          /* 0 und zu weit zurueck: die    */
+        n = 1;                          /* unterste (R_GD2 DC.Stufe)     */
+    for (k = 0; k < dsv_hi; k++)
         if (dsv_dc[k] == slot + 1 && dsv_lv[k] == n)
             break;
-    if (k == NSAVE)
+    if (k >= dsv_hi)
         return 0;
+    v = DSV(k);
     used = d->used; paint = d->paint; mem = d->mem; client = d->client;
     hw = d->hwnd; bmo = d->bmo;
-    fmemcpy((void FAR *)d, (void FAR *)&dsave[k], sizeof(*d));
+    fmemcpy((void FAR *)d, (void FAR *)&v->d, sizeof(*d));
     d->used = used; d->paint = paint; d->mem = mem; d->client = client;
-    d->hwnd = hw; d->bmo = bmo;
-    dca_set(h, dsv_x[k]);
+    d->hwnd = hw;
+    if (!bptr(d->bmo) || prn_isbm(bmo)) /* sonst auch die Bitmap zurueck */
+        d->bmo = bmo;
+    if (v->rh || dcrh[slot]) {
+        dcrh[slot] = v->rh;
+        if (v->rh)
+            rcpy(DCRG(slot), &v->rg);
+    }
+    dca_set(h, v->x);
     dsv_drop(slot, n);
     return n;                           /* Windows 3.1: die Stufe (R_GDI) */
 }
+#pragma code_seg("gdi_TEXT")
 /* GetDCState/SetDCState (GDI.179/180, nicht dokumentiert, von USER
    benutzt): GetDCState legt einen neuen DC mit dem Zustand von h an
    (freigeben mit DeleteDC), SetDCState uebertraegt den Zustand von src
@@ -6658,7 +6804,8 @@ short API ExcludeClipRect(HDC h, short l, short t, short r, short b)
     }
     if (!d) return 0;
     q.left = LX(d, l); q.top = LY(d, t); q.right = LX(d, r); q.bottom = LY(d, b);
-    clip_sub(&d->c, &q);
+    if (q.left < q.right && q.top < q.bottom)   /* verkehrt = leer        */
+        clip_sub(&d->c, &q);
     /* Reste zusammenfassen: der Multimedia Viewer malt seinen Verlauf mit
        64 wachsenden Rechtecken von oben links und schliesst jedes aus.
        Uebrig bleibt jedes Mal ein Winkel, der sonst je Aufruf um ein
@@ -6722,6 +6869,12 @@ short API OffsetClipRgn(HDC h, short x, short y)
         q = d->client ? w->cr : w->wr;
         clip_and(&d->c, &q);
     }
+    if (d->mem) {                       /* hoechstens die Bitmap         */
+        struct bmp FAR *b = bptr(d->bmo);
+        q.left = q.top = 0;
+        q.right = b ? b->w : 1; q.bottom = b ? b->h : 1;
+        clip_and(&d->c, &q);
+    }
     return d->c.n ? (d->c.n > 1 ? 3 : 2) : 1;
 }
 /* Art eines Griffs wie Windows (1 Stift, 2 Pinsel, 3 Schrift, 4 Palette,
@@ -6755,6 +6908,8 @@ void dc_fillrect(HDC h, const RECT FAR *r, HBRUSH b)
     RECT q;
     if (!d) return;
     dev_rect(d, r, &q);
+    if (q.left > q.right) { short t = q.left; q.left = q.right; q.right = t; }
+    if (q.top > q.bottom) { short t = q.top; q.top = q.bottom; q.bottom = t; }
     if (b > 0 && b <= 31) {             /* COLOR_xxx + 1                */
         bfill(d, q.left, q.top, q.right, q.bottom, GetSysColor_c(b - 1));
         return;
@@ -7484,10 +7639,6 @@ static void bm_setbits(struct bmp FAR *b, BYTE bpp, const BYTE FAR *bits)
 {
     WORD y, x, p;
     bmgen++;
-    if (bpp == 1) {
-        fmemcpy(MKFP(b->sel, 0), bits, b->pitch * b->h);
-        return;
-    }
     if ((bpp == 4 || bpp == 8) && b->np <= 4) { /* Ebenen: 8 Punkte je Byte */
         WORD lp = bpp == 8 ? (b->w + 1) & ~1 : ((b->w * 4 + 15) >> 4) << 1;
         BYTE FAR *q[4];                 /* (PowerPoint auf dem 386: 7 % der
@@ -7570,6 +7721,37 @@ static DWORD __far bm_bits8(struct bmp FAR *b, DWORD n, BYTE FAR *d, int put)
 }
 #pragma code_seg("GDI2_TEXT")
 static DWORD bm_bits4(struct bmp FAR *b, DWORD n, BYTE FAR *d, int put);
+#pragma code_seg("acq_TEXT")
+/* einfarbig: n Byte lesen oder schreiben, nie mehr als der Aufrufer
+   angibt (vorher schrieb SetBitmapBits immer die ganze Bitmap und las
+   hinter dem Puffer weiter; R_GD2 Bits) */
+static DWORD __far bm_bits1(struct bmp FAR *b, DWORD n, BYTE FAR *d, int put)
+{
+    DWORD k = (DWORD)b->pitch * b->h, i;
+    WORD y, m, t;
+    BYTE FAR *q, FAR *z;
+    if (n < k)
+        k = n;
+    bmgen += put;
+    for (y = 0, i = 0; i < k; y++, i += b->pitch) {
+        WORD sh = b->used & 15;
+        z = ISBAND(b) ?
+            (BYTE FAR *)MKFP(((WORD FAR *)MKFP(b->sel, 0))[y >> sh], (y & ((1u << sh) - 1)) * b->pitch) :
+            (BYTE FAR *)MKFP(b->sel, y * b->pitch);
+        m = k - i < b->pitch ? (WORD)(k - i) : b->pitch;
+        q = HPJ(d, i);
+        t = 0 - OFFOF(q);               /* bis zum Ende der Kachel       */
+        if (t && t < m) {
+            if (put) fmemcpy(z, q, t); else fmemcpy(q, z, t);
+            q = MKFP(SELOF(q) + 8, 0);
+            z += t;
+            m -= t;
+        }
+        if (put) fmemcpy(z, q, m); else fmemcpy(q, z, m);
+    }
+    return k;
+}
+#pragma code_seg("GDI2_TEXT")
 HBITMAP API CreateBitmap(short w, short h, BYTE planes, BYTE bpp, const void FAR *bits)
 {
     BYTE np = (BYTE)(planes * bpp == 1 ? 1 : NPC);
@@ -7583,6 +7765,8 @@ HBITMAP API CreateBitmap(short w, short h, BYTE planes, BYTE bpp, const void FAR
             bm_bits4(b, 0x7FFFFFFFUL, (BYTE FAR *)bits, 1);     /* Ebenen,
                        wie GetBitmapBits sie liefert (R_GDI BmBits.neu):
                        Visual Basic 4.0 macht so aus Bildern Symbole    */
+        else if (np == 1)
+            bm_bits1(b, 0x7FFFFFFFUL, (BYTE FAR *)bits, 1);
         else
             bm_setbits(b, (BYTE)(planes * bpp), bits);
     }
@@ -7644,8 +7828,7 @@ DWORD API SetBitmapBits(HBITMAP o, DWORD n, const void FAR *bits)
     }
     if (!b || b->np != 1)
         return 0;
-    bm_setbits(b, 1, bits);
-    return (DWORD)b->pitch * b->h;
+    return bm_bits1(b, n, (BYTE FAR *)bits, 1);
 }
 /* Farbteil eines Symbols: Bitmap -> 4 Bit gepackt (Zeile lp Byte) */
 /* vier Bits einer Ebene -> Bit 0 in vier gepackten Punkten (2 Byte) */
@@ -7722,7 +7905,6 @@ void gdi_bm4(HBITMAP o, BYTE FAR *dst, WORD lp)
 DWORD API GetBitmapBits(HBITMAP o, DWORD n, void FAR *bits)
 {
     struct bmp FAR *b = bptr(o);
-    WORD k;
     if (dsn)
         ds_src(o, 0, 0x7FFF);
     if (b && b->np == 4 && !ISBAND(b))
@@ -7731,10 +7913,7 @@ DWORD API GetBitmapBits(HBITMAP o, DWORD n, void FAR *bits)
         return bm_bits8(b, n, (BYTE FAR *)bits, 0);
     if (!b || b->np != 1)
         return 0;
-    k = b->pitch * b->h;
-    if (n < k) k = (WORD)n;
-    fmemcpy(bits, MKFP(b->sel, 0), k);
-    return k;
+    return bm_bits1(b, n, (BYTE FAR *)bits, 0);
 }
 
 /* Zeilen der aktuellen Flaeche als Farbnummern lesen/schreiben */
@@ -9580,6 +9759,8 @@ static int dib_rlebm(struct bmp FAR *b, const BYTE FAR *src, WORD w, WORD h,
             break;
         else if (v == 2) {
             x += rle_rb();
+            if (x > w)                          /* nicht hinter die Zeile */
+                x = w;
             ny = y + rle_rb();
         } else {
             BYTE t = 0;
@@ -9640,6 +9821,7 @@ HBITMAP gdi_dib(WORD w, WORD h, WORD bpp, const BYTE FAR *map,
 
 /* Kopf eines DIB lesen (BITMAPINFOHEADER oder -COREHEADER): Masse, Bits
    je Punkt, Farbtabelle -> map, -> Stelle der Bits */
+static BYTE __far dib_pal;             /* naechster Kopf: DIB_PAL_COLORS */
 const BYTE FAR *gdi_dibhdr(const BYTE FAR *bi, WORD FAR *w, WORD FAR *h, WORD FAR *bpp, BYTE FAR *map)
 {
     WORD hs = *(const WORD FAR *)bi, ncol, i, k;
@@ -9652,6 +9834,12 @@ const BYTE FAR *gdi_dibhdr(const BYTE FAR *bi, WORD FAR *w, WORD FAR *h, WORD FA
         ncol = *(const WORD FAR *)(bi + 32);
     if (ncol > 256)
         ncol = 256;
+    if (dib_pal) {                      /* DIB_PAL_COLORS: Worte, die    */
+        dib_pal = 0;                    /* Farben bestimmt pal_dmap      */
+        dm16for = 0;
+        dib_rle = core ? 0 : *(const BYTE FAR *)(bi + 16);
+        return bi + hs + ncol * 2;
+    }
     /* dieselbe Farbtabelle wie beim letzten Mal (WinGStretchBlt,
        StretchDIBits in Schleifen): Abbildung aus dem Speicher - jede der
        256 Farben kostete eine Suche ueber die ganze Palette */
@@ -9914,24 +10102,33 @@ short API MulDiv(short a, short b, short c)
         return -32768;
     return (short)p;
 }
-DWORD API SetBitmapDimension(HBITMAP b, short x, short y)
-{
-    (void)b; (void)x; (void)y;
-    return 0;
-}
 BOOL API GetCharWidth(HDC h, WORD first, WORD last, short FAR *buf)
 {
     struct dcs FAR *d = dptr(h);
     int t = d ? font_tt(d->font, 0) : -1;
     WORD c;
     for (c = first; c <= last && c < 256; c++)
-        *buf++ = t >= 0 ? DSX(d, (short)tt_adv(t, (BYTE)c) + tt_overhang(t)) : FONT_W;
+        *buf++ = t >= 0 ? DSX(d, (short)tt_adv(t, (BYTE)c) + tt_overhang(t))
+                       : d ? DSX(d, FONT_W) : FONT_W;
     return 1;
 }
 
 /* CreateDIBitmap: Bitmap wie der Bildschirm, mit CBM_INIT aus DIB-Bits */
 static HBITMAP cdib(HDC dc, const BYTE FAR *bih, DWORD init,
                     const BYTE FAR *bits, const BYTE FAR *bi, WORD use, BYTE np);
+/* DIB_PAL_COLORS: statt der Farben Worte (Nummern in der Palette des
+   DC); nicht hinter das Ende des Blocks lesen */
+static void pal_dmap(HDC dc, const BYTE FAR *bi, WORD bpp, BYTE FAR *map)
+{
+    WORD i, k, o = OFFOF(bi) + *(const WORD FAR *)bi, lim = g_lsl(SELOF(bi));
+    for (i = 0; bpp <= 8 && i < (1u << bpp) && o < lim; i++, o += 2) {
+        long c;
+        k = *(const WORD FAR *)MKFP(SELOF(bi), o);
+        c = dc_palrgb(dc, k);
+        map[i] = c >= 0 ? rgb2c((DWORD)c) : (BYTE)(b8 ? k : k & 15);
+    }
+    dm16for = 0;                        /* Nummern, kein RGB             */
+}
 HBITMAP API CreateDIBitmap(HDC dc, const BYTE FAR *bih, DWORD init,
                            const BYTE FAR *bits, const BYTE FAR *bi, WORD use)
 {
@@ -9943,7 +10140,7 @@ static HBITMAP cdib(HDC dc, const BYTE FAR *bih, DWORD init,
                     const BYTE FAR *bits, const BYTE FAR *bi, WORD use, BYTE np)
 {
     static BYTE map[256];
-    WORD w, h, bpp, i;
+    WORD w, h, bpp;
     if (!bih)
         return 0;
     /* nur die Masse: hinter bih steht keine Farbtabelle (CalcIt reicht den
@@ -9952,15 +10149,10 @@ static HBITMAP cdib(HDC dc, const BYTE FAR *bih, DWORD init,
     h = *(const WORD FAR *)(bih + (*(const WORD FAR *)bih == 12 ? 6 : 8));
     if (!(init & 4) || !bits || !bi)
         return bm_new(w, h, NPC);
+    dib_pal = use == 1;
     gdi_dibhdr(bi, &w, &h, &bpp, map);
     if (use == 1)                                   /* DIB_PAL_COLORS */
-        for (i = 0; i < 256; i++) {
-            WORD k = *(const WORD FAR *)(bi + *(const WORD FAR *)bi + i * 2);
-            long c = dc_palrgb(dc, k);              /* Palette der DC    */
-            map[i] = c >= 0 ? rgb2c((DWORD)c) : (BYTE)(b8 ? k : k & 15);
-            dm16for = 0;                            /* Nummern, kein RGB */
-            if (bpp <= 8 && i + 1 >= (1u << bpp)) break;
-        }
+        pal_dmap(dc, bi, bpp, map);
     return gdi_dib(w, h, bpp, map, bits, np);
 }
 
@@ -10065,19 +10257,36 @@ short API GetKerningPairs(HDC h, short n, void FAR *kp)
     (void)h; (void)n; (void)kp;
     return 0;
 }
-BOOL API GetBitmapDimensionEx(HBITMAP b, SIZE FAR *s) { (void)b; s->cx = s->cy = 0; return 1; }
+/* Masse, die ein Programm an einer Bitmap ablegt (0,1 mm) */
+BOOL API GetBitmapDimensionEx(HBITMAP b, SIZE FAR *s)
+{
+    WORD i = OI(b);
+    if (b < 0x6000u || i >= NOBJ || ob[i].type != OB_BITMAP)
+        return 0;
+    s->cx = LOWORD(bm_dim[i]);
+    s->cy = HIWORD(bm_dim[i]);
+    return 1;
+}
 BOOL API SetBitmapDimensionEx(HBITMAP b, short x, short y, SIZE FAR *s)
 {
-    (void)b; (void)x; (void)y;
-    if (s) s->cx = s->cy = 0;
+    SIZE o;
+    if (!GetBitmapDimensionEx(b, &o))
+        return 0;
+    bm_dim[OI(b)] = MAKELONG(x, y);
+    if (s) *s = o;
     return 1;
+}
+DWORD API SetBitmapDimension(HBITMAP b, short x, short y)
+{
+    SIZE o;
+    return SetBitmapDimensionEx(b, x, y, &o) ? MAKELONG(o.cx, o.cy) : 0;
 }
 
 /* Paletten: eine Palette merkt sich ihre Eintraege; mit 256 Farben bildet
    RealizePalette sie auf die Systempalette ab (pal.c), sonst ohne Wirkung */
-#define NPAL 8
+#define NPAL 64                         /* auch in pal.c; 5800h + i * 4  */
 #define HPAL(i) ((WORD)(0x5800u + ((i) << 2)))
-static WORD pal_sel[NPAL];
+static WORD __far pal_sel[NPAL];
 static BYTE __far pal_rz[NPAL];         /* schon einmal realisiert       */
 /* DEFAULT_PALETTE von Windows 3.1: 20 Eintraege (RGB, R_PAL) */
 static const DWORD __far def_pal[20] = {
@@ -10144,40 +10353,30 @@ int pal_delete(WORD hp)
 }
 /* gewaehlte Palette je DC (fern: DGROUP ist voll) - nur fuer
    DIB_PAL_COLORS (StretchDIBits/CreateDIBitmap, WinG TIMEWING) */
-#define NDCP 16
+#define NDCP NDC                        /* Platz = Platz des DC          */
 static struct { HDC dc; WORD hp; BYTE bg; } __far dcp[NDCP];
 static BYTE __far dcp_on;               /* einer belegt                  */
 WORD API SelectPalette(HDC h, WORD hp, BOOL bg)
 {
-    WORD i, f = NDCP, o = GetStockObject(15);
+    WORD i = (BYTE)h >> 2, o = GetStockObject(15);
     if (GXMF(h))                        /* Metadatei: CREATEPALETTE +
                                            SELECTPALETTE                 */
         return gx_rgnop(h, 0x0234, hp, 0);
-    for (i = 0; i < NDCP; i++) {
-        if (dcp[i].dc == h) {
-            o = dcp[i].hp;
-            dcp[i].hp = hp;
-            dcp[i].bg = (BYTE)(bg != 0);
-            return o;
-        }
-        if (!dcp[i].dc && f == NDCP)
-            f = i;
-    }
-    if (f == NDCP)                              /* voll: aeltesten nehmen */
-        f = 0;
-    dcp[f].dc = h;
+    if ((h & 0xF003u) != 0x7000u)
+        return 0;
+    if (dcp[i].dc == h)
+        o = dcp[i].hp;
+    dcp[i].dc = h;
     dcp_on = 1;
-    dcp[f].hp = hp;
-    dcp[f].bg = (BYTE)(bg != 0);
+    dcp[i].hp = hp;
+    dcp[i].bg = (BYTE)(bg != 0);
     return o;
 }
 /* Nummer der in DC h gewaehlten eigenen Palette, oder -1 */
 static int dc_palj(HDC h)
 {
-    WORD i, j;
-    for (i = 0; i < NDCP && dcp[i].dc != h; i++)
-        ;
-    if (i == NDCP || !h)
+    WORD i = (BYTE)h >> 2, j;
+    if (!h || dcp[i].dc != h)
         return -1;
     j = (dcp[i].hp - 0x5800u) >> 2;
     if ((dcp[i].hp & 0xFF00u) != 0x5800u || j >= NPAL || !pal_sel[j])
@@ -10213,17 +10412,8 @@ static long dc_palrgb(HDC h, WORD k)
 }
 void gdi_dcpal_drop(HDC h)
 {
-    WORD i;
-    BYTE on = 0;
-    if (!dcp_on)
-        return;
-    for (i = 0; i < NDCP; i++) {
-        if (dcp[i].dc == h)
-            dcp[i].dc = 0;
-        if (dcp[i].dc)
-            on = 1;
-    }
-    dcp_on = on;
+    if (dcp_on && dcp[(BYTE)h >> 2].dc == h)
+        dcp[(BYTE)h >> 2].dc = 0;
 }
 /* Vordergrund: Eintraege belegen freie Plaetze der Systempalette (Hardware-
    DAC), Hintergrund (SelectPalette bg): naechste vorhandene Farbe. Danach
@@ -10240,8 +10430,7 @@ WORD API RealizePalette(HDC h)
         pal_rz[j] = 1;                  /* erst danach wirkt AnimatePalette */
     if (j < 0 || !b8 || hc || !d)
         return 0;
-    for (i = 0; i < NDCP && dcp[i].dc != h; i++)
-        ;
+    i = (BYTE)h >> 2;
     r = pal_realize((WORD)j, (BYTE FAR *)MKFP(pal_sel[j], 4),
                     *(WORD FAR *)MKFP(pal_sel[j], 2),
                     (BYTE)(dcp[i].bg || !user_palfg(d->hwnd)));
@@ -10680,6 +10869,7 @@ static void ds_hdr(struct dsec FAR *q)
 {
     WORD w, h, bpp, i;
     const BYTE FAR *hd = MKFP(q->sel, 0);
+    dib_pal = q->use == 1;
     gdi_dibhdr(hd, &w, &h, &bpp, ds_map);
     dib_rle = 0;
     if (q->use == 1) {                  /* DIB_PAL_COLORS                */
@@ -11161,17 +11351,10 @@ WORD API CreateRoundRectRgn(short l, short t, short r, short b, short w, short h
         rrg_build(c, l, t, r, b, (w < 0 ? -w : w) / 2, (h < 0 ? -h : h) / 2);
     return g;
 }
+WORD gdi_prgn(const POINT FAR *p, WORD n, const short FAR *c, short nr, short mode);
 WORD API CreatePolygonRgn(const POINT FAR *p, short n, short mode)
 {
-    short i, l = 32767, t = 32767, r = -32768, b = -32768;
-    (void)mode;
-    for (i = 0; i < n; i++) {
-        if (p[i].x < l) l = p[i].x;
-        if (p[i].x > r) r = p[i].x;
-        if (p[i].y < t) t = p[i].y;
-        if (p[i].y > b) b = p[i].y;
-    }
-    return n ? CreateRectRgn(l, t, r, b) : CreateRectRgn(0, 0, 0, 0);
+    return gdi_prgn(p, n < 0 ? 0 : n, 0, 0, mode);
 }
 BOOL API RectInRegion(WORD rgn, const RECT FAR *q)
 {
@@ -11445,16 +11628,76 @@ WORD gdi_freep(void)
     return p > 100 ? 100 : p;
 }
 
+#pragma code_seg("acq_TEXT")
+/* Zeilenstueck an die Region haengen: setzt ein Rechteck darueber fort
+   oder kommt neu dazu; 0 = Region voll */
+static int pf_add(short l, short t, short r, short b)
+{
+    struct clip FAR *c = pf_out;
+    short i;
+    for (i = c->n - 1; i >= 0 && c->r[i].bottom >= t; i--)
+        if (c->r[i].bottom == t && c->r[i].left == l && c->r[i].right == r) {
+            c->r[i].bottom = b;
+            return 1;
+        }
+    if (c->n == NCLIP)
+        return 0;
+    i = c->n++;
+    c->r[i].left = l; c->r[i].top = t; c->r[i].right = r; c->r[i].bottom = b;
+    return 1;
+}
+/* Vieleck bzw. nr Ringe (c Punkte je Ring) als Region wie Windows 3.1
+   (R_GD2 Region; vorher nur das umschliessende Rechteck). Hoechstens
+   NCLIP Rechtecke: hat die Form mehr, gelten 2, 4, ... Zeilen je Stufe */
+static void pfill(struct dcs FAR *d, short n, PIX c, struct gobj FAR *br);
+WORD gdi_prgn(const POINT FAR *p, WORD n, const short FAR *c, short nr, short mode)
+{
+    WORD h = CreateRectRgn(0, 0, 0, 0), i;
+    struct clip FAR *o = rptr(h);
+    if (!o || !n || !pf_want(n))
+        return h;
+    for (i = 0; i < n; i++) {
+        pfx[i] = p[i].x;
+        pfy[i] = p[i].y;
+    }
+    pf_rc = c;
+    pf_nr = nr;
+    pf_wind = mode == 2;
+    pf_out = o;
+    pfill(0, n, 0, 0);
+    pf_out = 0;
+    pf_nr = 0;
+    pf_wind = 0;
+    pf_done();
+    return h;
+}
+#pragma code_seg("GDI2_TEXT")
 /* Vieleck fuellen (Zeilen, ALTERNATE/WINDING); in GDI2_TEXT, gdi_TEXT voll */
 static void pfill(struct dcs FAR *d, short n, PIX c, struct gobj FAR *br)
 {
-    short y0 = 32767, y1 = -32767, y, i, j, k, m;
+    short y0 = 32767, y1 = -32767, y, i, j, k, m, hh = 1, yy;
+    const short FAR *X = pfx, FAR *Y = pfy;
+    short FAR *pxs = pxs_;
+    signed char FAR *pxd = pxd_;
     for (i = 0; i < n; i++) {
-        if (pfy[i] < y0) y0 = pfy[i];
-        if (pfy[i] > y1) y1 = pfy[i];
+        if (Y[i] < y0) y0 = Y[i];
+        if (Y[i] > y1) y1 = Y[i];
     }
-    for (y = y0; y < y1; y++) {
+    if (d) {                            /* nur Zeilen im Beschnitt       */
+        short t = 32767, u = -32767;
+        for (i = 0; i < d->c.n; i++) {
+            if (d->c.r[i].top < t) t = d->c.r[i].top;
+            if (d->c.r[i].bottom > u) u = d->c.r[i].bottom;
+        }
+        if (y0 < t) y0 = t;
+        if (y1 > u) y1 = u;
+    }
+nochmal:
+    for (yy = y0; yy < y1; yy += hh) {
         short rs = 0, re = pf_nr ? pf_rc[0] : n, ri = 0;
+        y = yy + (hh >> 1);             /* grob: Mitte der Stufe         */
+        if (y >= y1)
+            y = y1 - 1;
         m = 0;
         for (i = rs, j = re - 1; i < n; j = i++) {
             short ya, yb;
@@ -11465,29 +11708,29 @@ static void pfill(struct dcs FAR *d, short n, PIX c, struct gobj FAR *br)
             }
             if (pf_nr && i == rs)               /* Ringe offen (s. u.)   */
                 continue;
-            ya = pfy[j]; yb = pfy[i];
+            ya = Y[j]; yb = Y[i];
             if ((ya <= y && yb > y) || (yb <= y && ya > y)) {
                 /* Kante von oben: steil x gerundet, halbe Punkte nach
                    rechts (floor(x + 1/2); R_MF Flaechen, R_GDI Stern);
                    flach bis zum Ende der Punkte dieser Zeile, die erste
                    Zeile nur der Eckpunkt (R_ELL BOG ohne Stift) */
-                short a = ya < yb ? j : i, o = ya < yb ? i : j, dx = pfx[o] - pfx[a];
-                long dn = (long)pfy[o] - pfy[a], ad = dx < 0 ? -(long)dx : dx, t, v;
+                short a = ya < yb ? j : i, o = ya < yb ? i : j, dx = X[o] - X[a];
+                long dn = (long)Y[o] - Y[a], ad = dx < 0 ? -(long)dx : dx, t, v;
                 pxd[m] = (signed char)(yb > ya ? 1 : -1);
                 v = 0;
                 if (ad > dn) {
-                    if (y != pfy[a]) {
-                        t = ad * (2L * (y - pfy[a]) + 1);
+                    if (y != Y[a]) {
+                        t = ad * (2L * (y - Y[a]) + 1);
                         v = t / (2 * dn);
                         if (v * 2 * dn == t) v--;
                         if (v > ad) v = ad;
                     }
                 } else if (ad) {
-                    t = 2 * ad * (y - pfy[a]) + dn;
+                    t = 2 * ad * (y - Y[a]) + dn;
                     v = t / (2 * dn);
                     if (dx < 0 && v * 2 * dn == t) v--;
                 }
-                pxs[m++] = pfx[a] + (short)(dx < 0 ? -v : v);
+                pxs[m++] = X[a] + (short)(dx < 0 ? -v : v);
             }
         }
         for (i = 1; i < m; i++)               /* einfuegen sortieren   */
@@ -11519,7 +11762,13 @@ static void pfill(struct dcs FAR *d, short n, PIX c, struct gobj FAR *br)
         }
         for (i = 0; i + 1 < m; i += 2)
             if (pxs[i] < pxs[i + 1])
-                if (br)                         /* gerastert wie Rectangle */
+                if (pf_out) {
+                    if (!pf_add(pxs[i], yy, pxs[i + 1], yy + hh > y1 ? y1 : yy + hh)) {
+                        hh <<= 1;       /* passt nicht: groebere Zeilen  */
+                        pf_out->n = 0;
+                        goto nochmal;
+                    }
+                } else if (br)                         /* gerastert wie Rectangle */
                     gfill(d, pxs[i], y, pxs[i + 1], y + 1, br);
                 else
                     cfill(d, pxs[i], y, pxs[i + 1], y + 1, c, 0);
@@ -11592,7 +11841,7 @@ short API GetObject(HGDIOBJ o, short n, void FAR *buf)
     }
     if (g->type == OB_PEN && n >= 10) {
         WORD FAR *w = buf;
-        w[0] = g->style; w[1] = g->width;
+        w[0] = g->style; w[1] = (WORD)bm_dim[OI(o)];
         *(DWORD FAR *)(w + 3) = g->color;
         return 10;
     }
@@ -11929,7 +12178,7 @@ static int vid_dib(HDC hd, short x, short y, short w, short h, short xs, short y
 {
     static BYTE __far map[256];
     struct dcs FAR *d = vid_dc(hd);
-    WORD bw, bh, bpp, i;
+    WORD bw, bh, bpp;
     BYTE FAR *t;
     if (!d || w <= 0 || h <= 0 || xs < 0 || ys < 0 || !SELOF(bits))
         return 0;
@@ -11938,17 +12187,13 @@ static int vid_dib(HDC hd, short x, short y, short w, short h, short xs, short y
     bpp = *(const WORD FAR *)(bi + (*(const WORD FAR *)bi == 12 ? 10 : 14));
     if (bpp != 8 && bpp != 24 && bpp != 4 && bpp != 1 || (t = vj_seg()) == 0)
         return 0;
+    dib_pal = use == 1;
     gdi_dibhdr(bi, &bw, &bh, &bpp, map);
     if ((WORD)xs + (WORD)w > bw || (WORD)ys + (WORD)h > bh)
         return 0;
     if (bpp <= 8) {
         if (use == 1)                   /* DIB_PAL_COLORS wie cdib       */
-            for (i = 0; i < (1u << bpp); i++) {
-                WORD k = *(const WORD FAR *)(bi + *(const WORD FAR *)bi + i * 2);
-                long c = dc_palrgb(hd, k);
-                map[i] = c >= 0 ? rgb2c((DWORD)c) : (BYTE)(b8 ? k : k & 15);
-                dm16for = 0;
-            }
+            pal_dmap(hd, bi, bpp, map);
         vj_map(t, map, 1 << bpp);
     }
     vj.lp = (WORD)((((DWORD)bw * bpp + 31) >> 5) << 2);

@@ -4597,6 +4597,8 @@ void API InvertRect(HDC dc, const RECT FAR *r) { dc_invert(dc, r); }
 short API FrameRect(HDC dc, const RECT FAR *r, HBRUSH b)
 {
     RECT q;
+    if (r->right <= r->left || r->bottom <= r->top)     /* leer oder verkehrt: */
+        return 0;                       /* nichts (R_GD2 Hoch.FrameRect) */
     q = *r; q.bottom = q.top + 1; dc_fillrect(dc, &q, b);
     q = *r; q.top = q.bottom - 1; dc_fillrect(dc, &q, b);
     q = *r; q.right = q.left + 1; dc_fillrect(dc, &q, b);

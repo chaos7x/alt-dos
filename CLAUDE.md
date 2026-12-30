@@ -2233,6 +2233,9 @@ regsrv/regcli, `sk_slot` in net/tcp.h. Nur hier: `kf_ufs_in`, `seg_srv` (kernel.
 öffnen (main 1cd16307): `we_args` in gui/krnl.c, Dateinamen in voller Länge in MCI
 und Zubehör.
 
+(357) erledigt 30.12.2026 (auch 5.8.1) – Durchsicht GDI (main „Teil 21“): gdi.c, g16x.c,
+pal.c, `FrameRect` in user.c, `SELECTOBJECT16` in ordinals.txt; Messreihe R_GD2 nur auf main.
+
 **Fehlerbehebungen aus 6.8 sind bis (306) übernommen** (28.12.2026; bis
 (292) = main ed91b7df am 27.12.2026). Was darüber „offen“ heißt, sind neue Funktionen oder Tempo
 und kommt nur auf Wort des Nutzers; beim nächsten Durchgang ab (307)

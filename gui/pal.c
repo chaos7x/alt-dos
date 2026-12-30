@@ -25,7 +25,7 @@
  */
 #include "gui.h"
 
-#define NPAL 8                          /* wie gdi.c                    */
+#define NPAL 64                         /* wie gdi.c                    */
 #define WFREE0 (sys_pal_use == 2 ? 1 : 10)  /* freie Windows-Plaetze     */
 #define WFREE1 (sys_pal_use == 2 ? 254 : 245)
 WORD __far sys_pal_use = 1;             /* SetSystemPaletteUse (g16x.c) */
@@ -36,7 +36,8 @@ BYTE  __far pal_syschg;                 /* letztes Realisieren aenderte den DAC 
 HDC   __far pal_cur;                    /* DC der laufenden Zeichnung   */
 static BYTE sres[256];                  /* Platz reserviert (Animation) */
 static BYTE sused[256];                 /* freier Platz vergeben        */
-static BYTE lmap[NPAL][256];            /* logisch -> System (h)        */
+static WORD lm_sel;                     /* logisch -> System (h), NPAL x 256 */
+#define lmap(j) ((BYTE FAR *)MKFP(lm_sel, (j) << 8))
 static BYTE lok[NPAL];                  /* lmap gilt                    */
 static signed char pfg = -1;            /* im Vordergrund realisiert    */
 static int fgt = -2;                    /* ... von diesem Task          */
@@ -136,7 +137,7 @@ void pal_clear(void)
 
 WORD pal_map(WORD j, WORD k)
 {
-    return j < NPAL && lok[j] ? lmap[j][k & 0xFF] : 0xFFFF;
+    return j < NPAL && lok[j] ? lmap(j)[k & 0xFF] : 0xFFFF;
 }
 
 /* Palette j (n Eintraege e) realisieren; Zahl der Eintraege, deren Platz
@@ -147,7 +148,7 @@ WORD pal_realize(WORD j, BYTE FAR *e, WORD n, BYTE bg)
     static BYTE nres[256], nused[256], nmap[256], st[256];
     WORD k, s, w, chg = 0, lo = 256, hi = 0, pass = 0, w0, w1;
     BYTE own;
-    if (j >= NPAL)
+    if (j >= NPAL || (!lm_sel && !(lm_sel = seg_new(NPAL * 256))))
         return 0;
     if (n > 256)
         n = 256;
@@ -182,8 +183,8 @@ again:
             nmap[k] = pal_w2h(e[k * 4]);
             continue;
         }
-        if (own && (f & 1) && sres[lmap[j][k]] && !pass) {
-            nmap[k] = lmap[j][k];
+        if (own && (f & 1) && sres[lmap(j)[k]] && !pass) {
+            nmap[k] = lmap(j)[k];
             continue;
         }
         if (!(f & 5)) {                 /* gleiche Farbe schon belegt?  */
@@ -218,9 +219,9 @@ again:
         nmap[k] = (BYTE)s;
     }
     for (k = 0; k < n; k++) {
-        if (!lok[j] || lmap[j][k] != nmap[k])
+        if (!lok[j] || lmap(j)[k] != nmap[k])
             chg++;
-        lmap[j][k] = nmap[k];
+        lmap(j)[k] = nmap[k];
     }
     for (s = 0; s < 256; s++) {
         sres[s] = nres[s];
@@ -260,7 +261,7 @@ void pal_anim(WORD j, BYTE FAR *e, WORD start, WORD n, const BYTE FAR *q, BYTE d
         o[0] = q[k * 4]; o[1] = q[k * 4 + 1]; o[2] = q[k * 4 + 2];
         if (!dev || j >= NPAL || !lok[j])
             continue;
-        s = lmap[j][start + k];
+        s = lmap(j)[start + k];
         if (!sres[s])
             continue;
         sysp[s] = ergb(o);
