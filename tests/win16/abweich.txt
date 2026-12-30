@@ -108,4 +108,3 @@ Hoch.Sicht frei PtVisible: Windows laesst im oberen Byte Reste stehen (257 statt
 Region.Dreieck* gewollt Vieleckregionen aus hoechstens 48 Rechtecken, hier Stufen von zwei Zeilen
 Region.Stern?* gewollt wie Region.Dreieck
 DC.OffsetClip2.Box gewollt Beschnitt eines Speicher-DC auf die Bitmap begrenzt, Windows meldet ihn unbegrenzt
-Fuellen.Gross gewollt Windows meldet bei einer grossen, stark geteilten Flaeche 0, obwohl es sie ganz fuellt
