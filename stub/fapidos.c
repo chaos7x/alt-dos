@@ -1120,6 +1120,10 @@ static unsigned sleep_ms(unsigned ms)
     n = ms / 55u + 1;
     t0 = ticks();
     while ((unsigned)(ticks() - t0) < n) {
+        if (kbd_peek() != 0xFFFF && is_break(kbd_peek())) {
+            kbd_get();                  /* wie nativ: Strg+C bricht auch  */
+            brk_flag = 1;               /* das Warten ab (DMESG -w)       */
+        }
         if (brk_flag && brk())
             return 0;
         yield();
@@ -1211,6 +1215,22 @@ static unsigned net_box(unsigned fn, unsigned p, unsigned n)
     if ((fn == NET_SOCKET || fn == NET_ACCEPT) && rc < FAPI_ERR_FIRST)
         rc |= SOCKTAG;
     return rc;
+}
+
+/* Kernelmeldungen (DMESG): in der DOS-Box INT E0h 34h, sonst gibt es keine.
+   Ein Kernel ohne 34h laesst AX stehen - mehr als verlangt gilt nicht */
+static unsigned klog_box(unsigned p, unsigned n, unsigned pos)
+{
+    if (!in_atbox())
+        return FAPI_ERROR;
+    rclr();
+    r.ax = 0x3400;
+    r.cx = n;
+    r.dx = pos;
+    r.es = app_ds;
+    r.di = p;
+    do_int(0xE0, &r);
+    return n && r.ax > n ? FAPI_ERROR : r.ax;
 }
 
 /* ---- Verteiler ---------------------------------------------------------- */
@@ -1526,6 +1546,7 @@ unsigned fapi_dos(unsigned fn, unsigned a1, unsigned a2, unsigned a3)
     }
     case FAPI_VIOSETANSI:   rc = 0; break;
     case FAPI_NET:          rc = net_box(a1, a2, a3); break;
+    case FAPI_KLOG:         rc = klog_box(a1, a2, a3); break;
     case FAPI_QTICKS:       rc = (unsigned)(ulmul(ticks(), 11) >> 1); break;  /* 55 ms -> 10 ms */
 
     /* Tastatur, Maus */

@@ -905,6 +905,14 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   erscheinen dort ebenso als USB. QEMU: Hub, Tastatur, Maus, Stick; ohne
   USB-Treiber unverändert. 86Box P3B-F: USB-Maus, Stick und die Matrox
   Millennium II AGP (Bus 1).
+  Kernelmeldungen in der Box (30.12.2026, 6.9, vom Nutzer gemeldet: der
+  Menüpunkt zeigte nur „Diese FAPI-Anwendung kann nicht im Real Mode
+  ausgeführt werden“): `DMESG.EXE` ist jetzt gebunden und holt das
+  Protokoll über INT E0h 34h (Stub `klog_box`), alle Schalter gehen, auch
+  von Hand in der Box; unter MS-DOS sagt es, dass es keine gibt. Dabei
+  behoben: Strg+C brach `DosSleep` gebundener Programme nicht ab
+  (`DMESG -w`). QEMU mit 4 und 32 MB: Ausgabe gleich der nativen, `-T`,
+  `-x`, `-l`, `-n`, `-c`, `-w`; 86Box P3B-F und 386DX/40 mit 4 MB: MSD-Menü, `-w`.
   Laufwerke auf der Übersicht (28.12.2026, 6.9, Wunsch des Nutzers) mit
   Doppelpunkt wie im Vorbild, aber alle, auch SUBST: bis 8 mit Lücke, bis
   18 ohne (6 je Zeile, ab 13 dritte Zeile), darüber nur die Buchstaben.

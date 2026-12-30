@@ -87,6 +87,10 @@ static unsigned long mul60(unsigned long v) { return (v << 6) - (v << 2); }
 
 static int leap(unsigned y) { return !(y & 3); }        /* 1980-2099      */
 
+/* in der DOS-Box (gebundener Stub) kennt nur der Monitor die Laufzeit */
+unsigned long b_up(void);
+#pragma aux b_up = "mov ax,3401h" "int 0E0h" __value [__dx __ax] __modify [__bx __cx __si __di];
+
 /* Startzeitpunkt: jetzt - Laufzeit, als Tag seit 1980 und Sekunde */
 static void boot_time(void)
 {
@@ -97,6 +101,8 @@ static void boot_time(void)
             up = pt.now;
             break;
         }
+    if (i == 96)                        /* nur in der Box, main() prueft  */
+        up = b_up();
     divs(&up, 100);
     DosGetDateTime(dt);
     day0 = (dt[0] & 31) - 1;
@@ -324,6 +330,10 @@ void main(void)
             default:
                 goto bad;
             }
+    }
+    if (DosKlog(in, 1, 0) == FAPI_ERROR) {      /* MS-DOS statt AT-DOS    */
+        puts("dmesg: Kernelmeldungen gibt es nur unter AT-DOS und in seinen DOS-Boxen.\r\n");
+        DosExit(1);
     }
     if (o_T)
         boot_time();

@@ -1820,7 +1820,8 @@ Weiterarbeit der 286-Linie (freigegeben: `5.0` bis `5.8`, neueste: `v5.8`).
   Jede Zeile hat eine Stufe (emerg bis debug): `-l warn+` zeigt Warnungen
   und Schwereres, `-x` nennt sie, `-T` Datum und Uhrzeit, `-d` Abstände,
   `-w` wartet auf neue Meldungen, `-W` zeigt nur neue. Anders als bei
-  Linux ist `-n` die Zahl der letzten Zeilen. `DMESG > LOG.TXT` nach einem
+  Linux ist `-n` die Zahl der letzten Zeilen. Läuft seit 6.9 auch in der
+  DOS-Box (gebunden, auch aus MSD). `DMESG > LOG.TXT` nach einem
   Fehler. Nach einer Kernel-Panik genügt eine Taste: Meldung, Task und
   das Ende des DMESG-Rings landen beim nächsten Start in
   `\DOS\SYSTEM\PANIC.LOG` (über den Speicher oder, wenn das BIOS ihn

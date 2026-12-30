@@ -36,3 +36,6 @@ msgstr ""
 
 msgid "dmesg: ungültiger Schalter - "
 msgstr "dmesg: invalid switch - "
+
+msgid "dmesg: Kernelmeldungen gibt es nur unter AT-DOS und in seinen DOS-Boxen.\r\n"
+msgstr "dmesg: kernel messages exist only under AT-DOS and in its DOS boxes.\r\n"

@@ -284,7 +284,10 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   INT E0h = Box-Schnittstelle (00h Befehlszeile der Box nach ES:DI, 01h
   Box beenden; 33h, 6.9: USB-Gerät BX als `struct usb_item` nach ES:DI,
   AX = 0, sonst `FAPI_ERR_*` – fest an `USBD.SYS`, damit eine Box so
-  keinen anderen Treiber erreicht). `apps/boxshell.asm` ist SHELL=: holt die Befehlszeile,
+  keinen anderen Treiber erreicht; 34h, 6.9: Kernelmeldungen, AL = 0 wie
+  `FAPI_KLOG` (ES:DI Puffer, CX Länge, DX Stelle -> AX), AL = 1 Zeit seit
+  dem Start in 10 ms -> DX:AX; beide `redir_diag` in redir.c, KTEXT3 war
+  voll). `apps/boxshell.asm` ist SHELL=: holt die Befehlszeile,
   startet `A:\COMMAND.COM A:\ /E:1024 /K A:\AUTOEXEC.BAT` bzw. `/C
   Befehl`, beendet die Box mit dessen Rückgabewert -> EXIT schließt die
   Box (FreeDOS selbst meldete sonst „Bad or missing Command Interpreter“).

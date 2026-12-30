@@ -103,4 +103,5 @@ int __far mscdex(struct v86_frame *f, int t);   /* INT 2Fh 15xxh */
 int __far pci_svc(struct v86_frame *f);         /* boxld.c: INT 1Ah B1xxh -> CF */
 int __far redir_dinfo(struct v86_frame *f, int t);  /* INT E0h 21h */
 void __far redir_cm(struct v86_frame *f, int t);    /* INT E0h 30h */
+void __far redir_diag(struct v86_frame *f, int t);  /* INT E0h 33h/34h */
 #endif
