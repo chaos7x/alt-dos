@@ -8,6 +8,7 @@
 #include "dev.h"
 #include "fs.h"
 #include "net/net.h"
+#include "drivers/mouse.h"
 
 #define ME (current->proc)
 
@@ -1092,12 +1093,15 @@ static int32_t sys_con_set(const uint32_t *a)
     r = copy_in(&i, a[1], a[2] & NKC_SET_TITLE ? sizeof i
                                                : offsetof(struct nk_coninfo, title));
     i.title[NK_TITLE - 1] = 0;
-    if (!r && (a[2] & ~7UL || (a[2] & 3 && i.flags & ~15UL)))
+    if (!r && (a[2] & ~7UL || (a[2] & 3 && i.flags & ~31UL)))
         r = NK_E_ARG;
-    if (!r && a[2] & NKC_SET_FULL)
-        r = c == ME->con ? cons_full(c, ME, (int)(i.flags & NKC_FULL),
-                                       (i.flags & (NKC_FULL | NKC_RAW)) == (NKC_FULL | NKC_RAW))
-                         : NK_E_DENIED;
+    if (!r && a[2] & NKC_SET_FULL) {
+        int raw = (i.flags & (NKC_FULL | NKC_RAW)) == (NKC_FULL | NKC_RAW) ?
+                  i.flags & NKC_MOUSE ? 3 : 1 : 0;
+        if (raw == 3)
+            mouse_start();
+        r = c == ME->con ? cons_full(c, ME, (int)(i.flags & NKC_FULL), raw) : NK_E_DENIED;
+    }
     if (!r && a[2] & NKC_SET_CURSOR)
         cons_cursor(c, i.row, i.col, (i.flags & NKC_HIDDEN) != 0);
     if (!r && a[2] & NKC_SET_TITLE)
@@ -1325,7 +1329,7 @@ static int32_t sys_fs_ctl(const uint32_t *a)
     return e ? e : copy_out(a[2], &r, sizeof r);
 }
 
-static int32_t sys_vcpu(const uint32_t *a) { return hal_vcpu(a[0]); }
+static int32_t sys_vcpu(const uint32_t *a) { return hal_vcpu(a); }
 
 static int32_t (*const calls[NK_NCALLS])(const uint32_t *) = {
     [NK_EXIT] = sys_exit,               [NK_WRITE] = sys_write,

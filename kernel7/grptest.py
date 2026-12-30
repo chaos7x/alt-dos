@@ -56,7 +56,7 @@ def fuellen(hd):
     dat = {'PROGMAN.INI': b'[Settings]\r\nWindow=1 2 3\r\n[Groups]\r\nGroup1=C:\\WIN\\MAIN.GRP\r\n'
                           b'Group2=KAPUTT.GRP\r\nGroup4=FEHLT.GRP\r\nGroup7=ZUB.GRP\r\n',
            'MAIN.GRP': haupt, 'ZUB.GRP': zub, 'KAPUTT.GRP': bytes(kaputt),
-           'NICHTS.GRP': b'PMCC', 'ALT.EXE': b'MZ' + bytes(200),
+           'NICHTS.GRP': b'PMCC', 'ALT.EXE': b'MZ' + bytes(22) + b'\x40' + bytes(35) + b'\x40\0\0\0NE' + bytes(200),
            'SPERRE.INI': b'[Restrictions]\r\nNoRun=1\r\nEditLevel=3\r\n',
            'ZEILEN.TXT': '\r\n'.join(ZEILEN + ['']).encode()}
     p = hd + '@@32256'
@@ -135,7 +135,7 @@ ok(Bild(v).fenster('Rechner', True), 'Rechner kommt nach vorn')
 v.keys('alt-f4')
 weg('Rechner')                          # es gab nur einen
 v.keys('ctrl-alt-shift-a')
-bild('Dieses Programm ist für DOS oder Windows. Das läuft in der 7.x noch nicht:')
+bild('Dieses Programm ist für Windows oder OS/2. Das läuft in der 7.x noch nicht:')
 v.keys('ret')
 
 v.klick(*Bild(v).finde('Speicher'))     # holt Zubehoer nach vorn

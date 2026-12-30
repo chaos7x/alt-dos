@@ -149,8 +149,8 @@ static void m_poll(unsigned t, struct vmou *o)
     int dx, dy;
     unsigned b, i, ch;
     vs(VS_MOUSE, t, VM_DELTA, 0, 0);
-    dx = (int)ev[0];
-    dy = (int)ev[1];
+    dx = (short)ev[0];
+    dy = (short)ev[1];
     if (dx || dy) {
         o->mcx += dx;
         o->mcy += dy;
@@ -261,8 +261,8 @@ static void p_arm(unsigned t, struct vps2 *p)
 static void p_poll(unsigned t, struct vps2 *p)
 {
     vs(VS_MOUSE, t, VM_DELTA, 0, 0);
-    p->dx += (int)ev[0];
-    p->dy += (int)ev[1];
+    p->dx += (short)ev[0];
+    p->dy += (short)ev[1];
     while (p->nq < sizeof(p->q) && vs(VS_MOUSE, t, VM_READ, 0, 0) == 1)
         p->q[p->nq++] = (unsigned char)(ev[0] & 7);
 }
@@ -410,8 +410,8 @@ static void mou33(struct vdd_call __far *c, unsigned t, struct vmou *o)
         c->dx = (unsigned)m_ry(t, o->y);
         break;
     case 0x04:                          /* Position setzen               */
-        o->x = (int)c->cx;
-        o->y = (int)c->dx;
+        o->x = (short)c->cx;
+        o->y = (short)c->dx;
         m_clip(o);
         m_ptr(t, o);
         break;
@@ -439,7 +439,7 @@ static void mou33(struct vdd_call __far *c, unsigned t, struct vmou *o)
         }
         break;
     case 0x07: case 0x08: {             /* Grenzen                       */
-        int lo = (int)c->cx, hi = (int)c->dx;
+        int lo = (short)c->cx, hi = (short)c->dx;
         if (lo > hi) { int k = lo; lo = hi; hi = k; }
         if (a == 7) { o->xmin = lo; o->xmax = hi; }
         else { o->ymin = lo; o->ymax = hi; }

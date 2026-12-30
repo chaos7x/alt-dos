@@ -552,6 +552,32 @@ static void x_orphans(void)
     }
 }
 
+/* Die Waisendatei gibt es nur mit Journal; hat j_check es entfernt, geht sie mit */
+static unsigned long ino_sec(unsigned long ino, unsigned *off);
+static void x_orph_drop(void)
+{
+    unsigned long s;
+    unsigned off, k;
+    if (!orph_ino || cmp & CMP_JOURNAL)
+        return;
+    problem();
+    puts("Waisendatei ohne Journal\n");
+    if (!fix)
+        return;
+    cmp &= ~0x1000UL;
+    roc &= ~RO_ORPH;
+    wr32(sb + 92, cmp);
+    wr32(sb + 100, roc);
+    wr32(sb + 0x280, 0);
+    if (orph_ino <= ninodes && !rd_secs(s = ino_sec(orph_ino, &off), sec, 1)) {
+        for (k = 0; k < 128; k++)
+            sec[off + k] = 0;
+        if (!wr_sb())
+            wr_secs(s, sec, 1);
+    }
+    orph_ino = 0;
+}
+
 /* Verweise und Geraete, die keine sein koennen: die Art ist kaputt. Als Datei bleibt der
    Inhalt erhalten -> 1 geaendert */
 static int x_mode(unsigned long ino, unsigned char *in)

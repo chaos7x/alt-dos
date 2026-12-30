@@ -109,6 +109,7 @@ Die alte Fassung bleibt als CONFIG.BAK erhalten. Änderungen gelten nach einem N
 == Der Rechner startet nicht mehr richtig
 Drücken Sie beim Start F5. Dann lädt AT-DOS nur die Plattentreiber, und Sie können die Datei berichtigen.
 
+@alle
 @thema PIFEDIT PIF-Editor
 @stichwort PIF-Dateien; DOS-Programme, Einstellungen; Speicher für DOS-Programme; XMS; EMS; DPMI
 Eine PIF-Datei beschreibt, wie ein DOS-Programm startet: in welchem Verzeichnis, mit wie viel Speicher, im Fenster oder im ganzen Bild. Dateien aus Windows 3.x lassen sich öffnen und ändern.
@@ -119,7 +120,11 @@ Eine PIF-Datei beschreibt, wie ein DOS-Programm startet: in welchem Verzeichnis,
 * „Datei/Speichern“ schlägt den Namen des Programms mit der Endung PIF vor.
 * Starten Sie die PIF-Datei wie ein Programm, aus „Dateien“, aus einem Symbol oder in der Befehlszeile.
 
+@nur 6
 Liegt eine PIF-Datei gleichen Namens neben dem Programm oder in \DOS, gilt sie im Fenster auch dann, wenn Sie das Programm selbst starten. _DEFAULT.PIF in \DOS gilt für alle DOS-Programme ohne eigene Datei.
+@nur 7
+In dieser Fassung gelten Speicher, SHARE, Verzeichnis und Parameter. Fenster, DOS-Kern und Leerlauf merkt sich der Editor, sie wirken noch nicht.
+@alle
 
 == Die Felder
 Titel des Fensters :: leer heißt: der Name des Programms
@@ -133,6 +138,7 @@ DOS-Kern :: Standard ist ATDOSCM.SYS, der DOS-Kern von AT-DOS. Die Liste zeigt d
 SHARE :: Sperren für Dateien, die mehrere Programme öffnen
 Weitere :: Einträge wie in der Datei DOSBOX.INI, mit Leerzeichen getrennt, zum Beispiel HW_TIMER=ON
 
+@nur 6
 @thema REGEDIT Registrierungs-Editor
 @stichwort Registrierung; REG-Dateien; Schlüssel
 Die Registrierung enthält Einstellungen des Systems und der Programme. Links stehen die Schlüssel, rechts ihre Werte.

@@ -354,7 +354,7 @@ EXIT schließt die Befehlszeile und ihr Fenster. Läuft darin noch ein Programm,
 
 HELP zeigt in der Befehlszeile die Befehle, HELP und ein Name die Hilfe zu einem Befehl.
 
-DOS- und Windows-Programme laufen in dieser Fassung noch nicht.
+DOS-Programme starten Sie wie jedes andere Programm, COMMAND öffnet die Eingabeaufforderung von DOS. In dieser Fassung laufen Textprogramme, solche mit Grafik noch nicht. Hängt eines, bricht Strg+Alt+Ende es ab. Einstellungen für alle stehen in \DOS\MDOS\DOSBOX.INI, die für ein einzelnes macht der [[PIFEDIT|PIF-Editor]]. Windows-Programme laufen noch nicht.
 
 == Kopieren und Einfügen
 Ziehen Sie mit der Maus über den Text, ein Doppelklick nimmt ein Wort.

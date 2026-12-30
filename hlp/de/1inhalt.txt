@@ -63,8 +63,8 @@ Klicken Sie auf ein grünes Wort, um das Thema zu öffnen. In den meisten Progra
 [[DEVMGR|Geräte-Manager]] :: Geräte und ihre Treiber
 [[DISKMAN|Festplatten-Manager]] :: Partitionen
 [[CFGEDIT|CONFIG.SYS bearbeiten]] :: Startdatei des Systems
-@nur 6
 [[PIFEDIT|PIF-Editor]] :: Einstellungen für DOS-Programme
+@nur 6
 [[REGEDIT|Registrierungs-Editor]] :: Registrierung ansehen und ändern
 @alle
 

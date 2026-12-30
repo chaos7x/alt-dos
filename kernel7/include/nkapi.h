@@ -378,6 +378,11 @@ struct nk_coninfo {
                              * auch beim Loslassen: wie sonst (0 = nichts davon,
                              * NKK_BREAK bei Strg+C) und Satz 1 der Tastatur, Bit 7:
                              * mit E0h davor, Bit 8: losgelassen; 0: unbekannt */
+#define NKC_MOUSE        16 /* mit NKC_RAW: auch die Maus. Ihre Saetze haben NKC_M_IS im
+                             * zweiten Wort: dort Bit 12-14 Tasten, Bit 8-11 Rad
+                             * (-8 bis 7), im ersten je 8 Bit Weg rechts, unten.
+                             * In NK_CON_INFO: es gibt eine */
+#define NKC_M_IS         0x8000
 #define NKC_FRONT        4  /* auf dem Bildschirm, nur NK_CON_INFO */
 #define NKC_SET_CURSOR   1  /* NK_CON_SET: row, col und NKC_HIDDEN gelten */
 #define NKC_SET_FULL     2  /* ... NKC_FULL gilt, nur in der eigenen Sitzung */
@@ -437,6 +442,10 @@ struct nk_session {
  * heraus, sobald das Flag es erlaubt (NKVK_IRQ) oder sofort (NKVK_NOW). */
 #define NKVC_NEW         0
 #define NKVC_RUN         1
+#define NKVC_MAP         2  /* Ziel, Quelle, Seiten (4 KB): zeigt eigenen Speicher
+                             * auch im oberen der Box (A0000h bis 10FFFFh), bis
+                             * etwas anderes dorthin kommt oder er frei wird.
+                             * Quelle: NK_MEM_ALLOC oder unter A0000h, 1 = leer */
 #define NK_VCPU_MEM      0x110000
 #define NKVX_OP          1  /* CS:IP zeigt auf einen Befehl, den der Aufrufer
                              * nachbildet: IN, OUT, HLT, unbekannte */

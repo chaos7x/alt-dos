@@ -26,6 +26,11 @@ static inline u8 *mp(u32 seg, u32 off)
 #define M32(s, o)   (*(u32 *)(void *)mp((s), (o)))
 #define BDA         0x40
 #define VBIOS       0xF000
+/* Stellen darin: Einspruenge und Tabellen */
+#define XMS_STUB    0x500               /* INT 2Fh 4310h */
+#define EMS_RET     0x560               /* EMS 56h kehrt zurueck */
+#define CB_RET      0x570               /* Rueckruf der Maus kehrt zurueck */
+#define XMS_TAB     0x900               /* wie HIMEM, bis A60h */
 
 #define REG16(r)    (*(u16 *)(void *)&cpu->r)
 #define REG8(r, n)  (((u8 *)(void *)&cpu->r)[n])
@@ -44,6 +49,7 @@ static inline u8 *mp(u32 seg, u32 off)
 #define SI  REG16(esi)
 #define DI  REG16(edi)
 #define BP  REG16(ebp)
+#define SP  REG16(esp)
 #define DS  ((u16)cpu->ds)
 #define ES  ((u16)cpu->es)
 #define FL_CF   0x0001UL
@@ -90,6 +96,36 @@ int  kbd_room(void);
 extern u8 kbd_last;
 extern u16 crt_cur;                     /* Cursor der Karte: Zelle */
 u32  fat_now(void);                     /* Datum << 16 | Zeit */
+
+/* mem.c: XMS, HMA, UMBs, Speicher fuer EMS */
+extern u32 xms_kb, ems_kb;              /* Grenzen aus DOSBOX.INI */
+extern u8 ems_frame;
+struct vdd_svc;
+void mem_init(void);
+int  mem_2f(void);
+void xms(void);
+u32  xms_total(void);
+void xms_fresh(void);
+int  a20_get(void);
+int  a20_set(int on);
+unsigned mem_svc(const struct vdd_svc *k);
+
+/* vdd.c: Module der 6.x */
+extern u8 box_mouse;                    /* main.c: Konsole mit Maus oeffnen */
+extern u8 scr_soon;                     /* bios.c: Zeiger bewegt */
+extern int mou_cell;
+void vdd_init(void);
+void vdd_prog(void);
+int  vdd_int(unsigned n, int *cf);
+int  vdd_cb_due(void);
+void vdd_cb(void);
+void vdd_cb_ret(void);
+unsigned box_ini(unsigned max);
+unsigned dev_flop(unsigned d);           /* CMOS-Typ von A:/B:, 0 = fehlt */
+int  vdd_io(unsigned p, int v);         /* v < 0: lesen; -1 = niemand */
+void vdd_flush(void);
+unsigned kf_box_fapi(unsigned fn, unsigned sel, unsigned a, unsigned b, unsigned c);
+void mou_event(int dx, int dy, unsigned btn, int wheel);
 
 /* host.c: INT E0h, dem.c: Dateien */
 void box_call(void);

@@ -24,12 +24,13 @@ static int poke(uint32_t seg, uint32_t off, const void *s, uint32_t n)
     return hal_ucopy((void *)((seg << 4) + (off & 0xFFFF)), s, n);
 }
 
-int32_t hal_vcpu(unsigned op)
+int32_t hal_vcpu(const uint32_t *a)
 {
     struct process *p = current->proc;
     struct vcpu *v = p->vcpu;
-    uint32_t pg;
+    uint32_t pg, op = a[0];
     int32_t at, r;
+    int i;
 
     if (op == NKVC_RUN) {
         if (!v || v->busy)
@@ -38,6 +39,8 @@ int32_t hal_vcpu(unsigned op)
         current->v86 = 1;               /* trap_dispatch ruft v86_enter */
         return 0;
     }
+    if (op == NKVC_MAP)
+        return v ? vm_alias(&p->vm, a[1], a[2], a[3]) : NK_E_ARG;
     if (op != NKVC_NEW || v)
         return NK_E_ARG;
     v = kmalloc(sizeof *v);
@@ -57,6 +60,9 @@ int32_t hal_vcpu(unsigned op)
         kfree(v);
         return at < 0 ? at : NK_E_ARG;
     }
+    for (i = 0; i < VM_NALIAS; i++)
+        v->alias[i] = 1;
+    p->vm.alias = v->alias;
     return at;
 }
 

@@ -8,12 +8,13 @@
  * den ersten dann heraus; gerechnet wird nur im ersten, Sperren gibt es keine. */
 #include "box.h"
 
+#define EMS_SEG 0xF060                  /* dort sucht man EMMXXXX0 */
 #define CM_SEG  0x70                    /* hierher laedt ein DOS seinen Kern */
 
 struct nk_vcpu *cpu;
 u8 *volatile box_mem;
 int32_t con;
-u8 sys_drive;
+u8 sys_drive, box_mouse;
 char box_args[FAPI_ARGLEN];
 int box_redir;
 
@@ -24,7 +25,7 @@ void box_full(int on)
 {
     struct nk_coninfo i;
     memset(&i, 0, sizeof i);
-    i.flags = on ? NKC_FULL | NKC_RAW : 0;
+    i.flags = on ? NKC_FULL | NKC_RAW | (box_mouse ? NKC_MOUSE : 0) : 0;
     nk3(NK_CON_SET, con, &i, NKC_SET_FULL);
 }
 static int32_t box_conset(unsigned what, u32 flags)
@@ -45,6 +46,7 @@ u32 box_us(void) { return (u32)box_us64(); }
 
 void box_exit(unsigned rc)
 {
+    vdd_flush();
     scr_update(1);
     box_conset(NKC_SET_FULL, 0);
     scr_leave();
@@ -107,6 +109,12 @@ void box_poll(void)
     nk_wait1(ev_cpu, 0);
     while (kbd_room() && !nk_wait1(con, 0) &&
            (n = nk4(NK_READ, con, k, 4, 0)) == 4) {
+        got = 1;
+        if (k[1] & NKC_M_IS) {
+            mou_event((signed char)k[0], (signed char)(k[0] >> 8), k[1] >> 12 & 7,
+                      -((int)((k[1] >> 8 & 15) ^ 8) - 8));
+            continue;
+        }
         if (k[0] == NKK_BREAK)
             k[0] = 0x2E03;              /* Strg+C: Sache des DOS */
         else if (k[0] == NKK_ALT)
@@ -128,8 +136,8 @@ void box_poll(void)
         }
         if (k[0])
             kb_put(k[0]);
-        got = 1;
     }
+    vdd_flush();
     dev_time();
     if (++shown & 1 || !wake_ms)
         scr_update(0);
@@ -226,7 +234,7 @@ static void halt(void)
 {
     if (!(cpu->eflags & FL_IF))
         crash("HLT ohne Interrupts");
-    while (!dev_due())
+    while (!dev_due() && !vdd_cb_due())
         box_sleep(1000);
 }
 
@@ -255,9 +263,26 @@ static void op(void)
     p = M8(cpu->cs, ip + 1);
     switch (b) {
     case 0x63:                          /* ARPL: die Eing\x84nge des BIOS */
-        if (cpu->cs != VBIOS)
+        if (cpu->cs != VBIOS && cpu->cs != EMS_SEG)
             break;
         cpu->eip = ip + 2;
+        if (cpu->cs == EMS_SEG) {       /* INT 67h, F060:0020 */
+            if (!vdd_int(0x67, 0))
+                AH = 0x80;
+            return;
+        }
+        if (ip == XMS_STUB) {
+            xms();
+            return;
+        }
+        if (ip == EMS_RET) {
+            vdd_int(0xE6, 0);
+            return;
+        }
+        if (ip == CB_RET) {
+            vdd_cb_ret();
+            return;
+        }
         svc_cf = svc_zf = 0xFF;
         p == 0xE0 ? box_call() : bios_int(p);
         /* die Flags des Aufrufers liegen auf dem Stapel, IRET folgt */
@@ -376,7 +401,10 @@ void main(void)
     if (!FAPI_FAILED(DosGetEnv("COMSPEC", v, sizeof v)) && v[1] == ':')
         sys_drive = (u8)(lib_up(v[0]) - 'A');
     dem_box_init(0);
-    bios_init(640);
+    i = box_ini(640);
+    mem_init();
+    bios_init(i);
+    vdd_init();
     dev_init();
     if (load("ATDOSCM.SYS", CM_SEG << 4, 0xFE00) < 512) {
         puts("DOS-Box: \\DOS\\MDOS\\ATDOSCM.SYS fehlt.\n");

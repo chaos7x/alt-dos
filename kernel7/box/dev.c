@@ -191,6 +191,8 @@ static void kbd_w(u8 v)
 {
     if (karg == 0x60)
         kcmd = v;
+    else if (karg == 0xD1)
+        a20_set(v >> 1 & 1);
     else if (!karg || karg == 0xED || karg == 0xF3) {
         dev_key(0xFA);
         if (v == 0xFF && !karg)
@@ -206,9 +208,11 @@ static void kbd_c(u8 v)
     switch (v) {
     case 0x20: dev_key(kcmd); break;
     case 0x60: case 0xD1: case 0xD4: karg = v; break;
+    case 0xDD: a20_set(0); break;
+    case 0xDF: a20_set(1); break;
     case 0xAA: dev_key(0x55); break;
     case 0xAB: dev_key(0); break;
-    case 0xD0: dev_key(0xDF); break;
+    case 0xD0: dev_key((u8)(0xDD | a20_get() << 1)); break;
     case 0xFE: box_exit(0);             /* Neustart */
     }
 }
@@ -221,8 +225,10 @@ void dev_irqs(void)
     if (pend && !(isr & 1))
         irq(0);
     n = next();
-    if (n < 0)
+    if (n < 0) {
+        vdd_cb();
         return;
+    }
     if (!(cpu->eflags & FL_IF)) {
         box_wantirq();
         return;
@@ -244,6 +250,23 @@ u32 fat_now(void)
 }
 
 static u8 bcd(unsigned v) { return (u8)(v / 10 << 4 | v % 10); }
+/* Disketten des Rechners; gefragt wird erst, wenn es ein Programm wissen will */
+unsigned dev_flop(unsigned d)
+{
+    static u8 ty[2], n, known;
+    struct nk_devinfo i;
+    u32 id = 0;
+    if (!known) {
+        known = 1;
+        while (n < 2 && !nk2(NK_DEV_NEXT, id, &i)) {
+            id = i.id;
+            if (i.cls == NKDC_DRIVE && i.type[0] == 1)
+                ty[n++] = (u8)i.device;
+        }
+    }
+    return d < 2 ? ty[d] : 0;
+}
+
 static u8 cmos, cm[64];
 static u8 cmos_r(void)
 {
@@ -265,9 +288,12 @@ static u8 cmos_r(void)
     case 0x0B: return 2;
     case 0x0C: return 0;
     case 0x0D: return 0x80;
+    case 0x10: return (u8)(dev_flop(0) << 4 | dev_flop(1));
     case 0x14: return 3;
     case 0x15: return 0x80;
     case 0x16: return 2;
+    case 0x17: case 0x30: return (u8)(xms_total() + 64);
+    case 0x18: case 0x31: return (u8)((xms_total() + 64) >> 8);
     }
     return cm[cmos & 0x3F];
 }
@@ -344,7 +370,7 @@ u8 port_in(unsigned p)
 {
     p &= 0xFFFF;
     if (p >= 0x3B0 && p < 0x3E0)
-        return p >= 0x3BC && p < 0x3C0 ? 0xFF : vga_r(p);
+        return p >= 0x3BC && p < 0x3C0 ? (u8)vdd_io(p, -1) : vga_r(p);
     switch (p) {
     case 0x20: case 0xA0:
         return (u8)((rdisr[p >> 7] ? isr : irr) >> (p >> 7) * 8);
@@ -366,16 +392,16 @@ u8 port_in(unsigned p)
             kbd_load();
         return (u8)(0x14 | obf);
     case 0x71: return cmos_r();
-    case 0x92: return 2;
+    case 0x92: return (u8)(a20_get() << 1);
     }
-    return 0xFF;
+    return (u8)vdd_io(p, -1);           /* niemand: FFh */
 }
 
 void port_out(unsigned p, u8 v)
 {
     p &= 0xFFFF;
     if (p >= 0x3B0 && p < 0x3E0) {
-        vga_w(p, v);
+        p >= 0x3BC && p < 0x3C0 ? (void)vdd_io(p, v) : vga_w(p, v);
         return;
     }
     switch (p) {
@@ -390,6 +416,12 @@ void port_out(unsigned p, u8 v)
     case 0x64: kbd_c(v); break;
     case 0x70: cmos = v & 0x7F; break;
     case 0x71: cm[cmos & 0x3F] = v; break;
+    case 0x92:
+        if (v & 1)
+            box_exit(0);
+        a20_set(v >> 1 & 1);
+        break;
+    default: vdd_io(p, v);
     }
 }
 

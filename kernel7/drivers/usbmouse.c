@@ -60,6 +60,7 @@ static int attach(struct usbdev *d, struct usbif *f)
     e->arg = k;
     e->len = e->mps < HR_MAX ? (uint8_t)e->mps : HR_MAX;
     usb_intr(d, e, 1);
+    mouse_there = 1;
     if (!quiet)
         kprintf(k->m.at ? "USB-Zeigegerät\n" : "USB-Maus\n");
     return 0;

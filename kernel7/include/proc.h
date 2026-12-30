@@ -163,6 +163,8 @@ struct vm {
     uint32_t lo;                        /* ab hier gueltig, sonst USER_LO */
     struct list regions;
     struct mutex lock;
+    uint32_t *alias;                    /* DOS-Box: was vm_alias ab VM_ALIAS_LO
+                                         * zeigt, je Seite die Quelle oder 1 */
 };
 
 int      vm_init(struct vm *vm);
@@ -176,6 +178,9 @@ int32_t  vm_device(struct vm *vm, uint32_t phys, uint32_t len, uint32_t dev);
 int      vm_free(struct vm *vm, uint32_t addr, uint32_t len);
 int      vm_protect(struct vm *vm, uint32_t addr, uint32_t len, uint32_t prot);
 void     vm_count(struct vm *vm, struct nk_procstat *s);
+#define VM_ALIAS_LO 0xA0000UL
+#define VM_NALIAS   112                 /* bis 10FFFFh */
+int      vm_alias(struct vm *vm, uint32_t at, uint32_t from, uint32_t n);
 int      vm_fault(struct vm *vm, uint32_t addr, int write);
                                         /* 0 oder NK_E_PTR, _NOMEM, _IO */
 

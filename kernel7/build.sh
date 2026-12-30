@@ -90,6 +90,7 @@ sym sysinfo fenster SYSINFO
 sym devmgr fenster DEVMGR
 sym diskman fenster DISKMAN
 sym cfgedit fenster CFGEDIT
+sym pifedit fenster PIFEDIT
 sym winmine fenster WINMINE
 sym reversi fenster REVERSI
 sym cardfile fenster CARDFILE
@@ -191,12 +192,13 @@ PYEOF
 mkdir -p $B/build/icons $B/inc
 python3 ../tools/mkcards.py $B/build/icons/cards.h
 python3 -c "import sys; sys.path.insert(0, '../tools'); import mkicons; mkicons.devicons('$B/build/icons/devicons.h')"
-WINAPPS="calc sol charmap calendar taskmgr write terminal control printman winhelp ctldesk atsaver cdplayer media sysinfo soundrec devmgr diskman cfgedit popup recorder ctlsys ctlmidi"
+WINAPPS="calc sol charmap calendar taskmgr write terminal control printman winhelp ctldesk atsaver cdplayer media sysinfo soundrec devmgr diskman cfgedit popup recorder ctlsys ctlmidi pifedit"
 for t in $WINAPPS; do
     case $t in calc) u=;; *) u="../apps/acc.c ../apps/util.c";; esac
     case $t in winhelp) u="../apps/hlpfile.c ../apps/util.c";; esac
     case $t in taskmgr) u="$u fapi/policy.c";; esac
     case $t in cfgedit) u=../apps/util.c;; esac
+    case $t in pifedit) u="$u ../apps/pif.c -Wl,-u,med_proc";; esac
     case $t in popup) u="$u fapi/nbapi.c -Wl,-u,med_proc";; recorder) u="$u -Wl,-u,med_proc";; esac
     case $t in diskman) u="../apps/partplan.c ../apps/partlib.c ../apps/gptlib.c ../apps/util.c";; esac
     case $t in devmgr) u="$u -I$B/build/icons";; esac
@@ -211,7 +213,7 @@ for t in $OSF; do
     python3 osfree/rc.py ../osfree/$t/*.rc $B/rc_$t.c -- ${P}gcc -ffreestanding $O
     fapi $t "-include fapi32.h $O -DW_NAME=\"$t\" -funsigned-char -finput-charset=ISO-8859-1 -fexec-charset=ISO-8859-1 -fno-strict-aliasing -std=gnu99 -w -Wl,-u,med_proc" osfree/win.c osfree/gdi.c osfree/commdlg.c ../osfree/$t/*.c $B/rc_$t.c -L$B -lgui32
 done
-fapi cmd "$ALT -Wl,-u,lib_com_open" ../apps/task_cmd.c fapi/policy.c
+fapi cmd "$ALT -Wl,-u,lib_com_open" ../apps/task_cmd.c ../apps/pif.c fapi/policy.c
 fapi cmdhelp "$ALT" ../apps/task_cmdhelp.c
 # Werkzeuge der 6.x, unveraendert neu uebersetzt (Platte, \DOS)
 TOOLS="attrib cdplay eject choice deltree edit fc find kill label less mem mixer more move play ps pstree sleep
@@ -233,8 +235,8 @@ fapi smbcli "$ALT -DCRYPTO_HOST -DCRYPT_C32" fapi/crypt32.c \
     $(printf '../apps/%s.c ' task_smbcli util smb3c sha512 rnd crypto arcutil)
 fapi nc "$ALT" ../apps/task_nc.c ../apps/util.c
 # DOS-Box (docs/BOX-7X.md); -fno-delete-null-pointer-checks: ihr Speicher beginnt bei 0
-fapi dosbox "-include fapi32.h -fno-delete-null-pointer-checks -fno-strict-aliasing -Wno-maybe-uninitialized" box/main.c box/bios.c box/dev.c \
-    box/files.c box/dem.c
+fapi dosbox "-Wl,-u,lib_com_open -include fapi32.h -fno-delete-null-pointer-checks -fno-strict-aliasing -Wno-maybe-uninitialized" box/main.c box/bios.c box/dev.c \
+    box/files.c box/mem.c box/vdd.c box/vems.c box/vmouse.c box/vcom.c box/ini.c box/dem.c
 fapi netbios "$ALT" ../apps/task_netbios.c ../apps/util.c
 fapi lpr "$ALT" ../apps/task_lpr.c ../apps/util.c
 fapi net "$ALT" fapi/nbapi.c $(printf '../apps/%s.c ' task_net util arcutil tz)

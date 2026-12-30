@@ -28,7 +28,8 @@ int vm_init(struct vm *vm)
 static int range_ok(const struct vm *vm, uint32_t addr, uint32_t *len)
 {
     if ((addr & (PAGE_SIZE - 1)) || addr < vm->lo || addr >= USER_HI ||
-        !*len || *len > USER_HI - addr)
+        !*len || *len > USER_HI - addr ||
+        (vm->alias && addr < NK_VCPU_MEM))      /* gehoert der DOS-Box */
         return 0;
     *len = UP(*len);
     return *len <= USER_HI - addr;
@@ -86,7 +87,7 @@ static int32_t place(struct vm *vm, uint32_t addr, uint32_t len, uint32_t prot,
                      uint32_t dev, uint32_t pg)
 {
     struct list *p;
-    uint32_t at = addr ? addr : GRAIN;
+    uint32_t at = addr ? addr : vm->alias ? NK_VCPU_MEM : GRAIN;
     int r = NK_E_NOMEM;
 
     if ((prot & ~7UL) || !range_ok(vm, at, &len))
@@ -178,9 +179,73 @@ static int covered(struct vm *vm, uint32_t lo, uint32_t hi)
     return 1;
 }
 
+/* Seite i des oberen Speichers wieder leer. Eine eigene Seite, die dort lag,
+ * ist damit weg. [lock] */
+static void alias_off(struct vm *vm, uint32_t i)
+{
+    uint32_t at = VM_ALIAS_LO + (i << PAGE_SHIFT), phys;
+    unsigned fl;
+    phys = hal_as_get(&vm->as, at, &fl);
+    if (phys != NOPAGE) {
+        hal_as_clear(&vm->as, at);
+        if (!(fl & HP_SHARED))
+            page_free(phys);
+    }
+    vm->alias[i] = 1;
+}
+
+/* Seite i zeigen, wenn ihre Quelle schon da ist. [lock] */
+static int alias_on(struct vm *vm, uint32_t i)
+{
+    unsigned fl;
+    uint32_t phys = hal_as_get(&vm->as, vm->alias[i], &fl);
+    if (phys == NOPAGE || !(fl & HP_W))
+        return 0;
+    return hal_as_map(&vm->as, VM_ALIAS_LO + (i << PAGE_SHIFT), phys,
+                      HP_W | HP_SHARED) ? 0 : NK_E_NOMEM;
+}
+
+/* n Seiten ab from ein zweites Mal ab at zeigen; from 1: dort ist wieder
+ * nichts. Quelle ist nur Speicher aus vm_alloc und der untere der Box, Ziel nur
+ * ihr oberer: so zeigt nie eine Seite auf eine gezeigte. Quellen, die noch keine
+ * Seite haben, bekommen sie beim ersten Zugriff (vm_fault). */
+int vm_alias(struct vm *vm, uint32_t at, uint32_t from, uint32_t n)
+{
+    uint32_t i = (at - VM_ALIAS_LO) >> PAGE_SHIFT, len = n << PAGE_SHIFT, a;
+    int rc = 0;
+
+    if (!vm->alias || at < VM_ALIAS_LO || at & (PAGE_SIZE - 1) || i >= VM_NALIAS ||
+        !n || n > VM_NALIAS - i)
+        return NK_E_ARG;
+    if (from != 1 && (from & (PAGE_SIZE - 1) || from >= USER_HI || len > USER_HI - from ||
+                      (from < NK_VCPU_MEM && from + len > VM_ALIAS_LO)))
+        return NK_E_ARG;
+    mutex_lock(&vm->lock);
+    for (a = from; from != 1 && a < from + len; ) {
+        struct list *p = find(vm, a);
+        if (p == &vm->regions || reg(p)->lo > a || reg(p)->src || reg(p)->vn ||
+            reg(p)->dev || !(reg(p)->prot & NKP_W)) {
+            rc = NK_E_PTR;
+            break;
+        }
+        a = reg(p)->hi;
+    }
+    for (; n && !rc; n--, i++) {
+        alias_off(vm, i);
+        if (from != 1) {
+            vm->alias[i] = from;
+            rc = alias_on(vm, i);
+            from += PAGE_SIZE;
+        }
+    }
+    mutex_unlock(&vm->lock);
+    return rc;
+}
+
 int vm_free(struct vm *vm, uint32_t addr, uint32_t len)
 {
     struct list *p, *next;
+    uint32_t i;
     int r = NK_E_ARG;
 
     if (!len) {                         /* so gross, wie er angelegt wurde */
@@ -193,6 +258,9 @@ int vm_free(struct vm *vm, uint32_t addr, uint32_t len)
     if (!range_ok(vm, addr, &len))
         return r;
     mutex_lock(&vm->lock);
+    for (i = 0; vm->alias && i < VM_NALIAS; i++)
+        if (vm->alias[i] - addr < len)  /* nichts zeigt auf freie Seiten */
+            alias_off(vm, i);
     if (covered(vm, addr, addr + len) && !(r = split(vm, addr)) &&
         !(r = split(vm, addr + len))) {
         for (p = find(vm, addr); p != &vm->regions && reg(p)->lo < addr + len;
@@ -279,7 +347,7 @@ static int image_page(struct region *r, uint32_t off, uint32_t *phys,
     return rc;
 }
 
-int vm_fault(struct vm *vm, uint32_t addr, int write)
+static int own_fault(struct vm *vm, uint32_t addr, int write)
 {
     struct list *p;
     struct region *r;
@@ -355,6 +423,23 @@ int vm_fault(struct vm *vm, uint32_t addr, int write)
 out:
     if (cp)
         cache_put(cp);
+    mutex_unlock(&vm->lock);
+    return rc;
+}
+
+/* Im oberen Speicher der DOS-Box kann eine Seite auf eine andere zeigen */
+int vm_fault(struct vm *vm, uint32_t addr, int write)
+{
+    uint32_t i = (addr - VM_ALIAS_LO) >> PAGE_SHIFT, from;
+    int rc;
+    if (!vm->alias || i >= VM_NALIAS || (from = vm->alias[i]) == 1)
+        return own_fault(vm, addr, write);
+    rc = own_fault(vm, from, 1);
+    if (rc)
+        return rc;
+    mutex_lock(&vm->lock);
+    if (vm->alias[i] != 1)
+        rc = alias_on(vm, i);
     mutex_unlock(&vm->lock);
     return rc;
 }

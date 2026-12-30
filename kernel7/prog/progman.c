@@ -587,6 +587,7 @@ static void defaults(void)
     def_item(q, "Laufwerk C: pr\x81" "fen", "CHKDSK.EXE C:", "FDISK.EXE", 0);
     def_item(q, "CONFIG.SYS", "CFGEDIT.EXE", "", 0);
     def_item(q, "Netzwerk", "IPCONFIG.EXE", "", 0);
+    def_item(q, "PIF-Editor", "PIFEDIT.EXE", "", 0);
     q = def_group("Zubeh\x94r", 290, 130, 420, 270, 0);
     def_item(q, "Uhr", "CLOCK.EXE", "", 0);
     def_item(q, "Kalender", "CALENDAR.EXE", "", 0);
@@ -615,6 +616,7 @@ static void defaults(void)
     def_item(q, "Systemsteuerung", "CONTROL.EXE", "", 0);
     def_item(q, "Diagnose", "SYSINFO.EXE", "", 0);
     def_item(q, "Ger\x84te-Manager", "DEVMGR.EXE", "", 0);
+    def_item(q, "DOS-Eingabe", "DOSBOX.EXE", "TERM.EXE", 0);
 }
 
 /* --- Gruppen von Windows 3.x -------------------------------------------------------- */

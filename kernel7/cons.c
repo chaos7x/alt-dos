@@ -52,7 +52,7 @@ struct console {
     uint8_t hidden;                     /* NKC_VIEW: nie auf der Karte */
     struct view *view;
     uint8_t head, tail;
-    uint8_t raw;                        /* NKC_RAW */
+    uint8_t raw;                        /* NKC_RAW 1, dazu NKC_MOUSE 2 */
     uint16_t ring[RING];
     char title[NK_TITLE];
 };
@@ -265,10 +265,47 @@ void cons_gfx_end(void)
     hal_irq_restore(f);
 }
 
+uint8_t mouse_there;
+static int raw_to(struct console *c, uint16_t k, uint16_t code);
+
 /* 1 = Tasten und Maus gehoeren dem Anzeigedienst. [I] */
 int cons_gfx_front(void) { return own == OWN_FULL && !frozen; }
 
-/* Maus: nur der Anzeigedienst hat einen Zeiger. at: x, y sind 0-7FFFh. [I] */
+/* Maus fuer eine Konsole mit NKC_MOUSE. Aufeinander folgende Wege werden ein
+ * Satz, damit die Tasten Platz behalten. [I] */
+static void mouse_raw(struct console *c, uint8_t buttons, int x, int y, int wheel, int at)
+{
+    static int lx, ly;
+    static uint8_t was;
+    uint16_t code;
+    unsigned fresh = (c->head + RING - c->tail) % RING, p = (c->head + RING - 2U) % RING;
+    if (at) {                           /* Stellen: 640 x 400 Schritte */
+        int nx = x * 640 >> 15, ny = y * 400 >> 15;
+        x = nx - lx;
+        y = ny - ly;
+    }
+    x = x < -127 ? -127 : x > 127 ? 127 : x;
+    y = y < -127 ? -127 : y > 127 ? 127 : y;
+    code = (uint16_t)(NKC_M_IS | (buttons & 7) << 12 | (wheel & 15) << 8);
+    if (fresh && !(wheel & 15) && c->ring[(p + 1) % RING] == code) {
+        int ox = (int8_t)c->ring[p] + x, oy = (int8_t)(c->ring[p] >> 8) + y;
+        if (ox >= -127 && ox <= 127 && oy >= -127 && oy <= 127) {
+            c->ring[p] = (uint16_t)((ox & 0xFF) | (oy & 0xFF) << 8);
+            goto da;
+        }
+    }
+    if (fresh > RING / 2 && was == (buttons & 7))
+        return;
+    was = buttons & 7;
+    raw_to(c, (uint16_t)((x & 0xFF) | (y & 0xFF) << 8), code);
+da:
+    if (at) {                           /* was fehlt, kommt mit dem naechsten */
+        lx += x;
+        ly += y;
+    }
+}
+
+/* Maus: einen Zeiger hat nur der Anzeigedienst. at: x, y sind 0-7FFFh. [I] */
 void mouse_event(uint8_t buttons, int x, int y, int wheel, int at)
 {
     uint32_t f = hal_irq_save();
@@ -281,7 +318,8 @@ void mouse_event(uint8_t buttons, int x, int y, int wheel, int at)
         e.m.x = (int16_t)x;
         e.m.y = (int16_t)y;
         disp_input(&e);
-    }
+    } else if (front->raw & 2)
+        mouse_raw(front, buttons, x, y, wheel, at);
     hal_irq_restore(f);
 }
 
@@ -616,7 +654,9 @@ int cons_full(struct console *c, const void *owner, int on, int raw)
         c->full_owner = 0;
         c->act = &c->normal;
     }
-    if (c->full_owner == (on ? owner : 0) && c->raw != raw) {
+    if (c->full_owner == (on ? owner : 0) && c->raw && raw)
+        c->raw = (uint8_t)raw;
+    else if (c->full_owner == (on ? owner : 0) && c->raw != raw) {
         c->raw = (uint8_t)raw;          /* halbe Paare soll keiner lesen */
         c->tail = c->head;
         if (!c->closed)
@@ -644,7 +684,7 @@ void cons_info(struct console *c, struct nk_coninfo *i)
     i->col = c->act->col;
     i->flags = (c->act == &c->full ? NKC_FULL : 0) |
                (c->act->hidden ? NKC_HIDDEN : 0) |
-               (c == front ? NKC_FRONT : 0);
+               (c == front ? NKC_FRONT : 0) | (mouse_there ? NKC_MOUSE : 0);
     i->mods = c == front || (c->view && cons_gfx_front()) ? kbd_mods() : 0;
     memcpy(i->title, c->title, sizeof i->title);
     hal_irq_restore(f);

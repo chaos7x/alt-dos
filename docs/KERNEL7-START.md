@@ -1113,7 +1113,7 @@ sechs Verbindungen zugleich, auch mit Paketverlust. Mit Windows selbst nur in de
 
 ## DOS-Box
 
-30.12.2026: `COMMAND` und Textprogramme für DOS laufen, mit `ATDOSCM.SYS` und COMMAND.COM der 6.x. `DOSBOX.EXE` ist
+30.12.2026: `COMMAND` und Textprogramme für DOS laufen, auch mit XMS, EMS, Maus, Drucker und PIF-Dateien, mit `ATDOSCM.SYS` und COMMAND.COM der 6.x. `DOSBOX.EXE` ist
 ein Programm in Ring 3 (`kernel7/box/`), der Kernel führt nur den Real-Mode-Code aus (`NK_VCPU`). Aufbau, Kosten,
 Lücken und Prüfung: `docs/BOX-7X.md`. Zum Bauen von `ATDOSCM.SYS` braucht `kernel7/build.sh` Open Watcom
 (`WATCOM=`); ohne fehlt es im Abbild.
@@ -1771,7 +1771,7 @@ Datei/Standardgruppen.
 **Grenzen:** Paintbrush malt mit höchstens 256 Farben; ein Foto wird beim Öffnen auf 216
 Farben gerastert und auch so gespeichert. Der Zeiger ist immer der Pfeil. Gedruckt wird
 ohne Rückfrage auf dem Standarddrucker. Nicht dabei: Registrierungs-Editor (die 7.x hat
-keine Registrierung), PIF-Editor (die DOS-Box wertet noch keine PIF-Dateien aus).
+keine Registrierung). Der PIF-Editor kam mit Stufe 2 der DOS-Box dazu (`docs/BOX-7X.md`).
 
 ### Makrorecorder
 
@@ -2949,5 +2949,5 @@ Baurechner und in QEMU.
 
 ## Nächste Schritte (Vorschlag)
 
-1. DOS-Box Stufe 2 und 3 (`docs/BOX-7X.md`), danach Benutzer und Rechte.
+1. DOS-Box Stufe 3 (Grafik, Ton, DPMI; `docs/BOX-7X.md`), danach Benutzer und Rechte.
 2. Weitere Grafikkarten (erst nach Rücksprache).

@@ -139,20 +139,28 @@ int run_about(const char *path, unsigned nr, struct symbol *s, uint32_t *flags)
     return r;
 }
 
-static int foreign(const char *path)    /* DOS, Windows, OS/2 */
+static int dos_ext(const char *path)
 {
-    unsigned h;
-    char m[2] = { 0, 0 };
-    if (ends(path, ".COM") || ends(path, ".BAT") || ends(path, ".PIF"))
-        return 1;
+    return ends(path, ".COM") || ends(path, ".BAT") || ends(path, ".PIF");
+}
+
+static int foreign(const char *path)    /* Windows, OS/2; DOS geht in der Box */
+{
+    unsigned h, r = 0;
+    unsigned long at = 0;
+    char m[64];
     if (!ends(path, ".EXE") && !ends(path, ".SCR"))
         return 0;
     h = DosOpen(path);
     if (FAPI_FAILED(h))
         return 0;
-    DosRead(h, m, 2);
+    if (DosRead(h, m, 64) == 64 && m[0] == 'M' && m[1] == 'Z') {
+        memcpy(&at, m + 60, 4);
+        if (*(unsigned short *)(void *)(m + 24) >= 0x40 && !DosSeek(h, &at) && DosRead(h, m, 2) == 2)
+            r = (m[0] == 'N' || m[0] == 'P' || m[0] == 'L') && (m[1] == 'E' || m[1] == 'X');
+    }
     DosClose(h);
-    return m[0] == 'M' && m[1] == 'Z';
+    return (int)r;
 }
 
 /* Programme mit Fenster laufen selbst, andere in einem Textfenster */
@@ -169,11 +177,11 @@ int run_start(struct ui_win *me, const char *who, const char *title, const char 
         return 0;
     }
     if (foreign(p)) {
-        complain(me, who, "Dieses Programm ist f\x81r DOS oder Windows. Das l\x84uft in der 7.x "
+        complain(me, who, "Dieses Programm ist f\x81r Windows oder OS/2. Das l\x84uft in der 7.x "
                  "noch nicht:\n", p);
         return 0;
     }
-    if (ends(p, ".EXE") || ends(p, ".CMD") || ends(p, ".SCR"))
+    if (ends(p, ".EXE") || ends(p, ".CMD") || ends(p, ".SCR") || dos_ext(p))
         ;
     else {                              /* sein Programm, sonst im Editor ansehen */
         static const char *const own[][2] = {
@@ -191,7 +199,7 @@ int run_start(struct ui_win *me, const char *who, const char *title, const char 
         ui_add(line, "\"", sizeof line);
         text = 1;
     }
-    if (!ends(p, ".CMD") && !text)
+    if (!ends(p, ".CMD") && !dos_ext(p) && !text)
         run_about(p, 0, 0, &flags);
     if (!text)
         *line = 0;

@@ -63,8 +63,8 @@ Click a green word to open that topic. In most programs F1 takes you straight to
 [[DEVMGR|Device Manager]] :: devices and their drivers
 [[DISKMAN|Disk Manager]] :: partitions
 [[CFGEDIT|Edit CONFIG.SYS]] :: the system's startup file
-@nur 6
 [[PIFEDIT|PIF Editor]] :: settings for DOS programs
+@nur 6
 [[REGEDIT|Registry Editor]] :: view and change the registry
 @alle
 

@@ -450,6 +450,7 @@ void box_call(void)
         for (i = 0; box_args[i] && i < 120; i++)
             M8(ES, DI + i) = (u8)box_args[i];
         CX = (u16)i;
+        vdd_prog();
         return;
     case 0x01:
     case 0x15:                          /* Programm fertig */
@@ -474,7 +475,18 @@ void box_call(void)
             box_sleep(10);
             AL = 0;
             svc_zf = 0;
-        }
+        } else
+            svc_zf = (u8)mem_2f();
+        return;
+    case 0x16:                          /* DOSBOX.INI, gelesen von BOXSHELL */
+        xms_kb = BX > 63424 ? 63424 : BX;
+        xms_fresh();
+        return;
+    case 0x17:
+        ems_kb = BX > 32768 ? 32768 : BX;
+        return;
+    case 0x18:
+        box_noshare = !(BX & 64);
         return;
     case 0x1D:
         AL = (u8)box_redir;

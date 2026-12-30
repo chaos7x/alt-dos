@@ -90,7 +90,7 @@ static void focus(short id)             /* Feld anwaehlen, Inhalt markiert */
     GuiSendDlgItemMessage(hmain, id, EM_SETSEL, 0, 0xFFFF0000UL);
 }
 /* Zahl aus dem Feld: 0 = falsch (Meldung, Feld angewaehlt) */
-static short get_num(short id, WORD lo, WORD hi, const char *msg, WORD *v)
+static short get_num(short id, WORD lo, WORD hi, const char *msg, unsigned short *v)
 {
     unsigned long n = 0;
     short i;
@@ -102,7 +102,7 @@ static short get_num(short id, WORD lo, WORD hi, const char *msg, WORD *v)
     for (i = 0; t[i] >= '0' && t[i] <= '9' && i < 6; i++)
         n = (n << 3) + (n << 1) + (t[i] - '0');
     if (i && !t[i] && n >= lo && n <= hi) {
-        *v = (WORD)n;
+        *v = (unsigned short)n;
         return 1;
     }
     warn(msg);
@@ -248,7 +248,8 @@ static short collect(void)
 {
     static struct pif n;
     static char v[16], kern[13];
-    WORD d, i;
+    unsigned short d;
+    WORD i;
 
     get_text(E_PROG, n.prog, sizeof(n.prog));
     if (!n.prog[0]) {

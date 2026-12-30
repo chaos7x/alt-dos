@@ -19,9 +19,21 @@
 #define DH_VDDREG       32          /* BX = struct vdd_reg (DS) -> 0 ok   */
 #define DH_VDDSVC       33          /* BX = struct vdd_svc (DS) -> AX     */
 
+/* Adresse im DS des Moduls. Die 7.x uebersetzt dieselben Module als Teil ihrer
+   Box (kernel7/box/vdd.c): flacher Speicher, eine Box je Programm */
+#ifdef VDD_FLAT
+#define vdd_ptr         unsigned long
+#else
+#define vdd_ptr         unsigned short
+#endif
+
 #define VDD_VERSION     1
 #define NVDD            8           /* Module gleichzeitig               */
+#ifdef VDD_FLAT
+#define VDD_NTASK       1
+#else
 #define VDD_NTASK       8           /* Boxen hoechstens (= NTASK, vdd.c prueft) */
+#endif
 #define VDD_NINT        4           /* Interrupts je Modul               */
 
 /* Anmeldung */
@@ -30,11 +42,11 @@ struct vdd_reg {
     unsigned short size;            /* sizeof(struct vdd_reg)            */
     char           name[9];         /* "VCOM"                            */
     unsigned char  flags;           /* VDDF_*                            */
-    unsigned short io_off;          /* Ports: VDD_IN/VDD_OUT, 0 = keine   */
-    unsigned short int_off;         /* Interrupts aus ints[]             */
-    unsigned short ev_off;          /* Ereignisse VDD_EV_*               */
+    vdd_ptr        io_off;          /* Ports: VDD_IN/VDD_OUT, 0 = keine   */
+    vdd_ptr        int_off;         /* Interrupts aus ints[]             */
+    vdd_ptr        ev_off;          /* Ereignisse VDD_EV_*               */
     unsigned char  ints[VDD_NINT];  /* Vektoren (0 = frei)               */
-    unsigned short tick_off;        /* Takt (VS_TICK), 0 = keiner         */
+    vdd_ptr        tick_off;        /* Takt (VS_TICK), 0 = keiner         */
 };
 #define VDDF_ANYPORT    0x01        /* io_off fuer jeden Port, den der
                                        Kernel nicht selbst behandelt (das
@@ -106,8 +118,8 @@ struct vdd_svc {
     unsigned short task;
     unsigned long  lin;             /* VS_RD/VS_WR: Adresse in der Box   */
     unsigned short ffn;             /* VS_FAPI: FAPI-Funktion            */
-    unsigned short a1, a2, a3;      /* VS_FAPI: Argumente (BX, CX, DX)   */
-    unsigned short buf;             /* Puffer im DS des Moduls           */
+    vdd_ptr        a1, a2, a3;      /* VS_FAPI: Argumente (BX, CX, DX)   */
+    vdd_ptr        buf;             /* Puffer im DS des Moduls           */
     unsigned short len;             /* seine Laenge (VS_FAPI hoechstens  */
                                     /* VDD_FBUF)                         */
     unsigned short pa;              /* VS_FAPI: welches Argument (1-3)

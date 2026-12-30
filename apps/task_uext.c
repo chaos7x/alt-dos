@@ -2430,8 +2430,10 @@ static int do_check(void)
     claim_meta();
 #ifdef FAPI32
     x_gdok = !broken;
-    if (!broken)
+    if (!broken) {
         x_orphans();
+        x_orph_drop();
+    }
 #endif
     if (!broken && rd32(sb + 0xE8)) {           /* Waisenliste            */
         problem();

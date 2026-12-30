@@ -109,6 +109,7 @@ The old version is kept as CONFIG.BAK. Changes take effect after a restart.
 == The computer no longer starts properly
 Press F5 during startup. AT-DOS then loads only the disk drivers, and you can correct the file.
 
+@alle
 @thema PIFEDIT PIF Editor
 @stichwort PIF files; DOS programs, settings; Memory for DOS programs; XMS; EMS; DPMI
 A PIF file describes how a DOS program starts: in which directory, with how much memory, in a window or full screen. Files from Windows 3.x can be opened and changed.
@@ -119,7 +120,11 @@ A PIF file describes how a DOS program starts: in which directory, with how much
 * "File/Save" suggests the program's name with the extension PIF.
 * Start the PIF file like a program, from "Files", from an icon or at the command line.
 
+@nur 6
 If a PIF file of the same name is next to the program or in \DOS, it also applies in a window when you start the program itself. _DEFAULT.PIF in \DOS applies to all DOS programs without a file of their own.
+@nur 7
+In this version memory, SHARE, directory and parameters take effect. The editor keeps window, DOS kernel and idle time, but they do nothing yet.
+@alle
 
 == The fields
 Window title :: empty means the program's name
@@ -133,6 +138,7 @@ DOS kernel :: The default is ATDOSCM.SYS, the DOS kernel of AT-DOS. The list als
 SHARE :: locks for files that several programs open
 More :: entries as in the file DOSBOX.INI, separated by spaces, for example HW_TIMER=ON
 
+@nur 6
 @thema REGEDIT Registry Editor
 @stichwort Registry; REG files; Keys, registry
 The registry holds settings of the system and of programs. Keys are on the left, their values on the right.

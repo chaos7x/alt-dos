@@ -10,9 +10,9 @@
 #define COLS    80
 #define ROWS    25
 
-enum { XMS_STUB = 0x410, DPT = 0x800, CFG = 0x890, FUNC = 0x880 };
+enum { DPT = 0x800, CFG = 0x890, FUNC = 0x880 };
 
-u8 svc_cf, svc_zf;
+u8 svc_cf, svc_zf, scr_soon;
 static unsigned crow, ccol;
 static u8 vhide, noblink;
 static u16 seen[ROWS * COLS];           /* zuletzt gezeigt */
@@ -26,15 +26,29 @@ void scr_update(int all)
     unsigned r, a = ROWS, b = 0;
     u32 c;
 
+    static u16 z[COLS];
     if (M8(BDA, 0x49) > 3 && M8(BDA, 0x49) != 7)
         return;
-    for (r = 0; r < ROWS; r++)
+    scr_soon = 0;
+    for (r = 0; r < ROWS; r++) {
+        if (mou_cell >= 0 && (unsigned)mou_cell / COLS == r) {      /* der Mauszeiger */
+            memcpy(z, v + r * COLS, sizeof z);
+            z[(unsigned)mou_cell % COLS] ^= 0x7700;
+            if (all || memcmp(seen + r * COLS, z, sizeof z)) {
+                memcpy(seen + r * COLS, z, sizeof z);
+                if (a == ROWS)
+                    a = r;
+                b = r + 1;
+            }
+            continue;
+        }
         if (all || memcmp(seen + r * COLS, v + r * COLS, COLS * 2)) {
             memcpy(seen + r * COLS, v + r * COLS, COLS * 2);
             if (a == ROWS)
                 a = r;
             b = r + 1;
         }
+    }
     if (a < b)
         nk4(NK_CON_DRAW, con, seen + a * COLS, (b - a) * COLS, a * COLS);
     c = crt_cur | (u32)(vhide || crt_cur >= ROWS * COLS) << 16;
@@ -463,9 +477,20 @@ static u8 bcd(unsigned v) { return (u8)(v / 10 << 4 | v % 10); }
 
 static void int13(void)
 {
+    static const u8 cyl[6] = { 39, 79, 79, 79, 79, 79 }, spt[6] = { 9, 15, 9, 18, 36, 36 };
+    unsigned ty;
     if (AH == 1)
         AX = (u16)(M8(BDA, 0x41) << 8);
-    else if (AH == 8 && DL >= 0x80) {
+    else if (AH == 8 && DL < 2 && (ty = dev_flop(DL)) != 0 && ty <= 6) {
+        BX = (u16)ty;                   /* fuer MSD und INSTALL-Programme */
+        CX = (u16)(cyl[ty - 1] << 8 | spt[ty - 1]);
+        DX = (u16)(0x100 | (dev_flop(1) ? 2 : 1));
+        cpu->es = VBIOS;
+        DI = DPT;
+        AX = 0;
+        svc_cf = 0;
+        return;
+    } else if (AH == 8 && DL >= 0x80) {
         CX = DX = 0;
         AH = 1;
     } else
@@ -487,13 +512,23 @@ static void int15(void)
     case 0xC0: cpu->es = VBIOS; BX = CFG; AH = 0; break;
     case 0x90: case 0x91: AH = 0; break;
     case 0x24:
-        if (AL == 2)
-            AL = 1;
+        if (AL < 2)
+            a20_set(AL);
+        else if (AL == 2)
+            AL = (u8)a20_get();
         else if (AL == 3)
             BX = 0;
         AH = 0;
         break;
     case 0x4F: svc_cf = 0xFF; break;
+    case 0xC2: {                        /* Maus des PS/2-BIOS */
+        int cf;
+        if (vdd_int(0x15, &cf)) {
+            svc_cf = (u8)cf;
+            break;
+        }
+    }
+        /* fallthrough */
     default:   AH = 0x86; svc_cf = 1;
     }
 }
@@ -559,10 +594,16 @@ void bios_int(unsigned n)
     case 0x11: AX = M16(BDA, 0x10); break;
     case 0x12: AX = M16(BDA, 0x13); break;
     case 0x13: int13(); break;
-    case 0x14: AH = 0x80; break;
+    case 0x14:
+        if (!vdd_int(0x14, 0))
+            AH = 0x80;
+        break;
     case 0x15: int15(); break;
     case 0x16: int16(); break;
-    case 0x17: AH = 0x30; break;
+    case 0x17:
+        if (!vdd_int(0x17, 0))
+            AH = 0x30;
+        break;
     case 0x18: case 0x19: case 0x20: box_exit(0);
     case 0x1A: int1a(); break;
     case 0x28: box_sleep(10); break;
@@ -575,8 +616,20 @@ void bios_int(unsigned n)
         if (AX == 0x1680) {
             box_sleep(10);
             AL = 0;
-        }
+        } else
+            mem_2f();
         break;
+    case 0x33: {                        /* fragt es nur ab, darf es schlafen */
+        static u32 was;
+        int ask = AX == 3;
+        u32 now;
+        vdd_int(0x33, 0);
+        now = BX ^ (u32)CX << 8 ^ (u32)DX << 20;
+        if (ask && now == was)
+            idle_poll();
+        was = now;
+        break;
+    }
     case 0x21:                          /* bis das DOS steht */
         if (AH == 0x4C)
             box_exit(AL);
@@ -616,6 +669,14 @@ void bios_init(unsigned kb)
     M32(VBIOS, 0x2A * 4) = 0xCF;
     M32(VBIOS, 0x400) = 0x1CCD0863;     /* ARPL 8; INT 1Ch; IRET */
     M32(VBIOS, 0x404) = 0xCF;
+    M32(VBIOS, XMS_STUB) = 0x90CBE163;
+    M32(VBIOS, EMS_RET) = 0x90CBE663;
+    M32(VBIOS, CB_RET) = 0x9090E763;
+    if (ems_frame) {                    /* sonst meldet MEM einen EMS-Fehler */
+        memcpy(mp(VBIOS, 0x60A), "EMMXXXX0", 8);
+        M32(VBIOS, 0x620) = 0x90CF6763;
+        M32(0, 0x67 * 4) = 0xF0600020;
+    }
     memcpy(mp(VBIOS, DPT), dpt, sizeof dpt);
     memcpy(mp(VBIOS, CFG), cfg, sizeof cfg);
     memcpy(mp(VBIOS, FUNC), fun, sizeof fun);

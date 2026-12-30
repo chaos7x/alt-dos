@@ -8,6 +8,7 @@ void mouse_start(void);                 /* [T] mit der ersten Anzeige */
 /* [I] Bewegung an den Anzeigedienst; at: x, y sind 0-7FFFh vom Bild */
 void mouse_event(uint8_t buttons, int x, int y, int wheel, int at);
 
+extern uint8_t mouse_there;             /* cons.c: es gibt eine */
 extern void (*kbd_aux)(uint8_t b);      /* kbd.c: Byte der Maus */
 void kbd_irq(void *arg);
 #endif

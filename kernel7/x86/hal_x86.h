@@ -69,6 +69,7 @@ struct vcpu {
     struct nk_vcpu *pg;                 /* Seite, die auch der Prozess sieht */
     struct trapframe mon;               /* der Aufrufer, solange es laeuft */
     uint8_t busy, vif;
+    uint32_t alias[112];                /* VM_NALIAS */
 };
 void v86_enter(struct trapframe *f);
 void v86_exit(struct trapframe *f, uint32_t reason);

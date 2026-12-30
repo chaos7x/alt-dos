@@ -38,7 +38,9 @@ def asm(q):
 
 T = 'tests/durchsicht/box/'
 for n, q in ('DOSTEST', T + 'dostest.asm'), ('BOXBIOS', T + 'boxbios.asm'), \
-        ('BOXTEST', 'apps/boxtest.asm'), ('DOSBENCH', 'tools/dosbench.asm'):
+        ('BOXTEST', 'apps/boxtest.asm'), ('DOSBENCH', 'tools/dosbench.asm'), \
+        ('MEMTEST', 'tests/box/memtest.asm'), ('MOUTEST', 'tests/box/moutest.asm'), \
+        ('BOXINI', 'tests/box/boxini.asm'), ('PORTS', 'tests/box/ports.asm'):
     hin(n + '.COM', asm(q))
 hin('GWBASIC.EXE', open('../gwbasic/GWBASIC.EXE', 'rb').read())
 hin('RECHNE.BAS', b'10 PRINT "Summe";\r\n20 FOR I=1 TO 1000:S=S+I:NEXT\r\n30 PRINT S;SQR(2)\r\n40 SYSTEM\r\n')
@@ -46,17 +48,25 @@ hin('STAPEL.BAT', b'@echo off\r\necho Stapel %1 %2\r\nif exist C:\\AUTOEXEC.CMD 
     b'for %%i in (1 2 3) do echo Zahl %%i\r\nset BOXVAR=wert\r\necho [%BOXVAR%]\r\n')
 hin('UM.BAT', b'@echo off\r\nmd C:\\U\r\nfor %%i in (A B C D E) do echo %%i > C:\\U\\%%i.TXT\r\n'
     b'cd \\U\r\nfor %%i in (*.TXT) do ren %%i *.DAT\r\ndir /b C:\\U\r\ncd \\\r\n')
+pif = open('../tests/box/boxini.pif', 'rb').read()
+hin('BOXINI.PIF', pif)
 hin('EIN.TXT', b'echo gelesen\r\nexit\r\n')
 hin('HAENGT.COM', bytes.fromhex('faebfe'))
 hin('ENDE7.COM', bytes.fromhex('b8074ccd21'))
 
 a, b = ort(0)
-v.start('-drive', f'file={C},{a},format=raw', *b, *rest, bis=r'[A-Z]:\\>')
+v.start('-drive', f'file={C},{a},format=raw', *b, '-parallel', f'file:{v.T}/lpt',
+        '-serial', f'file:{v.T}/com', *rest, bis=r'[A-Z]:\\>')
 
 
 def fertig(line, want, sek=30):
     v.cmd(line, want, sek=sek)
     v.wait(P, line + ': Ende', sek)
+
+
+def mon(z):
+    v.s.sendall(z.encode() + b'\n')
+    time.sleep(.2)
 
 
 def box():
@@ -87,7 +97,33 @@ fertig('copy c:\\stapel.bat "c:\\Langer Ordner\\Mein Stapel.bat"', '1')
 fertig('"c:\\Langer Ordner\\Mein Stapel.bat" x y', 'Stapel x y')
 fertig('command /c dir /b c:\\langer~1', r'(?i)MEINST~1\.BAT|Mein Stapel')
 
+# XMS, HMA, UMBs, EMS; Anschluesse; was vor dem Start aus BOXINI= bzw. PIF kommt
+fertig('memtest', 'alles gut', 60)
+fertig('ports', r'9000 9041 0378 03F8 4227 6042')
+fertig('echo gedruckt > c:\\o\\p.txt', '')
+fertig('command /c copy c:\\o\\p.txt lpt1', 'p.txt')
+for f, w in ('lpt', b'Agedruckt'), ('com', b'B'):
+    if w not in open(f'{v.T}/{f}', 'rb').read():
+        v.fehler(f'{f}: nichts angekommen')
+fertig('boxini', '640C5')
+fertig('set BOXINI=RMSIZE=512', '')
+fertig('boxini', '512C5')
+fertig('set BOXINI=EMS_MEMORY_LIMIT=0', '')
+fertig(r'c:\dos\mdos\mem', r'(?s)Hoch +160K(?!.*EMS)')
+fertig('set BOXINI=', '')
+fertig('boxini.pif', '576C5')
+
 # am Bildschirm
+v.type('moutest')
+v.keys('ret')
+v.sieht(r'0140 0060 0000', 'Maus: Mitte')
+mon('mouse_move 40 16')
+mon('mouse_button 1')
+v.sieht(r'0168 0068 0001', 'Maus: Lage und Taste')
+mon('mouse_button 0')
+v.sieht(r'0168 0068 0000', 'Maus: losgelassen')
+v.keys('esc')
+v.wait(P, 'MOUTEST', 10)
 box()
 v.type('set')
 v.keys('ret')
