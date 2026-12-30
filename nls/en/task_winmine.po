@@ -1,0 +1,74 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_winmine.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "&Neu\tF2"
+msgstr "&New\tF2"
+
+msgid "&AnfΣnger"
+msgstr "&Beginner"
+
+msgid "&Fortgeschrittene"
+msgstr "&Intermediate"
+
+msgid "&Experten"
+msgstr "&Expert"
+
+msgid "Benutzer&definiert..."
+msgstr "&Custom..."
+
+msgid "&Merker (?)"
+msgstr "&Marks (?)"
+
+msgid "Best&zeiten..."
+msgstr "Best &Times..."
+
+msgid "&Beenden\tAlt+X"
+msgstr "E&xit\tAlt+X"
+
+msgid "&Spiel"
+msgstr "&Game"
+
+msgid "I&nfo...\000"
+msgstr "&About..."
+
+msgid "&Hilfe"
+msgstr "&Help"
+
+msgid "Niemand"
+msgstr "Nobody"
+
+msgid "AnfΣnger"
+msgstr "Beginner"
+
+msgid "Fortgeschrittene"
+msgstr "Intermediate"
+
+msgid "Experten"
+msgstr "Expert"
+
+msgid "Bestzeiten"
+msgstr "Best Times"
+
+msgid "Neue Bestzeit!"
+msgstr "New best time!"
+
+msgid "Bitte geben Sie Ihren Namen ein:"
+msgstr "Please enter your name:"
+
+msgid "Benutzerdefiniert"
+msgstr "Custom Game"
+
+msgid "&Zeilen:"
+msgstr "&Rows:"
+
+msgid "&Spalten:"
+msgstr "&Cols:"
+
+msgid "&Minen:"
+msgstr "&Mines:"
+
+msgid "Abbrechen"
+msgstr "Cancel"
+
+msgid "WINMINE läuft nur in der Oberfläche (GUI).\r\n"
+msgstr "WINMINE only runs in the desktop (GUI).\r\n"

@@ -5704,7 +5704,9 @@ osFree-Projekts mitliefern. Quellen, Herkunft, Lizenzen (BSD-3-Clause,
 LGPL-2.1-or-later) und die kleinen Änderungen stehen in
 `osfree/README.md`. Es sind echte Win16-Programme (NE), sie laufen über
 denselben Weg wie Programme von Windows 3.1 – ein Prüfstein für die
-Win16-Schicht, der Quelltext ist da.
+Win16-Schicht, der Quelltext ist da. Reversi und Minesweeper sind seit
+der 6.9 FAPI-Programme (30.12.2026, `docs/GUI-NATIV.md`), hier gilt der
+Abschnitt für sie nur noch bis zur 6.8.
 
 - Bau ohne Watcom-Bibliotheken wie die Testprogramme (`-zl`,
   `gui/demo/w16crt.asm`, Importe über `tools/w16imp.py`), kleines

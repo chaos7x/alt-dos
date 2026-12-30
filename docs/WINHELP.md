@@ -225,8 +225,7 @@ gehört in die 6.8. Eine Datei je Sprache, `\DOS\ATDOSDE.HLP` und
   Menü), ein Knopf mit der Nummer `GUI_IDHELP` geht ebenso. Terminal hat
   nur den Menüpunkt, F1 gehört dort der Gegenstelle. Den Dateinamen
   tauscht `nls/en/guihelp.po`.
-- **Win16-Programme** (Paintbrush, Kartei, Minesweeper, Reversi, Ablage,
-  Objekt-Manager): `AtHelp()` in `osfree/w16libc.c`, Menüpunkt
+- **Win16-Programme** (Paintbrush, Kartei, Objekt-Manager): `AtHelp()` in `osfree/w16libc.c`, Menüpunkt
   `AT_IDHELP` aus `osfree/athelp16.h`.
 - Fremde Programme nehmen `GuiWinHelp()` mit eigener Datei
   (`docs/GUI-REFERENZ.md`).

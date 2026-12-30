@@ -318,9 +318,10 @@ Weiterarbeit der 286-Linie (freigegeben: `5.0` bis `5.8`, neueste: `v5.8`).
   26.12.2026 (6.8) mit dem echten Prozessornamen („Pentium II“),
   seit 30.12.2026 (6.9) mit der Build-Nummer hinter der Version
 - Zubehör aus osFree (21.12.2026, `osfree/README.md`): Kartei
-  (`CARDFILE.EXE`), Reversi (`REVERSI.EXE`), Minesweeper (`WINMINE.EXE`)
-  und Paintbrush (`PBRUSH.EXE`) – echte Win16-Programme, Quelltext im
-  Repository (BSD-3-Clause bzw. LGPL-2.1-or-later). Im
+  (`CARDFILE.EXE`) und Paintbrush (`PBRUSH.EXE`) – echte Win16-Programme –,
+  Reversi (`REVERSI.EXE`) und Minesweeper (`WINMINE.EXE`), seit 6.9
+  (30.12.2026) eigene Programme der Oberfläche auf Deutsch und Englisch.
+  Quelltext im Repository (BSD-3-Clause bzw. LGPL-2.1-or-later). Im
   Programm-Manager unter „Zubehör“ und „Spiele“. Auf der Platte und
   Setup-Diskette 8 (Paintbrush 5). Kartei und (seit 6.8) Paintbrush sind deutsch, mit
   `SET LANG=EN` Paintbrush englisch
@@ -2489,7 +2490,7 @@ Denselben Hinweis tragen seit 6.8 auch die NE- und PE-Dateien des Systems
 (GUI.EXE, WIN16.DLL, WIN32S.DLL, die OS/2-DLLs, die Druckmodule, KERNEL32.DLL
 und die übrigen 32-Bit-DLLs; `tools/nestub.asm`, `option stub=` in build.sh)
 statt „This is an OS/2 executable“ aus wlink. Win16-Programme wie Kartei
-und Reversi behalten den Hinweis auf Windows, denn dort laufen sie auch.
+und Paintbrush behalten den Hinweis auf Windows, denn dort laufen sie auch.
 
 **Gebundene Programme laufen auch unter MS-DOS** – wie die Family API von
 OS/2 mit `BIND`: Statt der Meldung tragen sie den FAPI-Stub (`stub/`,

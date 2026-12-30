@@ -23,20 +23,22 @@ Uncover all squares that hide no mine. A number tells how many mines are in the 
 
 Left mouse button :: uncover a square
 Right mouse button :: mark a mine, then a question mark, then nothing
-Both buttons :: on a number: uncover all neighbors if the mines are marked
-F2 :: new game
+Both buttons :: on a number: uncover all neighbors if the mines are marked; so do the middle button and Shift+left
+F2, click the face :: new game
+Alt+X :: exit
 
-The “Game” menu sets the size of the field.
+The “Game” menu sets the size of the field and shows the best times. “Marks (?)” turns the question mark off.
 
 @thema REVERSI Reversi
 @stichwort Othello; Board game
 The player with more pieces at the end wins.
 
-Place your piece so that only the other player's pieces lie between it and one of yours, across, down or diagonally. Those turn over. If you have no such move, you must “Pass”.
+Place your piece so that only the other player's pieces lie between it and one of yours, across, down or diagonally. Those turn over. If you have no such move, you must choose “Pass” from the “Game” menu.
 
-Click, Space :: place a piece
-Arrow keys :: choose a square
-Ctrl+H :: hint
+Click :: place a piece
+Arrow keys :: choose a square, a frame shows it
+Space, Enter :: place a piece on the chosen square
+Ctrl+H :: hint, the frame shows the square
 Ctrl+N :: new game
 
-The “Options” menu sets the level and who starts. Corners are valuable, because they never turn over.
+The “Options” menu sets the level, the color, the sound and who starts. Corners are valuable, because they never turn over.

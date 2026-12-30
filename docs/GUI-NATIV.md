@@ -850,6 +850,36 @@ Programm-Managers 5 Sekunden stehen. `WinExec` wartet auf das erste
 Fenster des neuen Programms (`fx_wait`); endet es ohne eins, beendet
 `px_kill` in `gui/gsrv.c` das Warten jetzt gleich (auch 6.8.2 und 5.8.1).
 
+### Reversi und Minesweeper als FAPI-Programme (6.9, 30.12.2026)
+
+Entscheidung des Nutzers: Auch die beiden Spiele aus osFree sind keine
+Win16-Programme mehr, `WIN16.DLL` bleibt beim Spielen draußen. Beide sind
+jetzt deutsch, mit `SET LANG=EN` englisch.
+
+- **Reversi** `REVERSI.EXE` (`apps/task_reversi.c`, Rechner
+  `apps/othello.c`): Aussehen, vier Spielstärken und `REVERSI.INI` wie
+  bisher. Beim Rechnen holt `oth_idle` die Nachrichten ab: Das Fenster
+  bleibt bedienbar, „Neu“ und „Beenden“ brechen die Suche ab. Anders als
+  vorher: Tipp und Pfeiltasten zeigen das Feld mit einem Rahmen, denn die
+  FAPI versetzt den Mauszeiger nicht (die Pfeiltasten taten in der
+  Win16-Fassung gar nichts); Leertaste oder Eingabe setzt dort. Die
+  Hintergrundfarbe steht mit Namen statt Farbfeldern im Menü, der Ton ist
+  abschaltbar.
+- **Minesweeper** `WINMINE.EXE` (`apps/task_winmine.c`): Regeln, Bilder und
+  WIN.INI `[WineMine]` samt Bestzeiten wie bisher. Was ein Feld zeigt,
+  rechnet `look()` aus dem Spielstand, `update()` zeichnet nur
+  Geändertes, je Zeile ein Bildstreifen. Leere Flächen deckt es ohne
+  Rekursion auf. Eine neue Bestzeit steht sofort in der WIN.INI. Das Fenster
+  bleibt auf dem Bildschirm. Die Bilder macht `tools/mkmines.py` beim Bauen
+  aus `osfree/winmine/rc/`.
+- Zufall für Spiele: `acc_rnd()` in `apps/acc.c`.
+
+Geprüft in QEMU (reine Programmlogik, 16 Farben): beide Fenster pixelgleich
+mit der Win16-Fassung, eine ganze Partie Reversi, Maus und Tasten,
+Einstellungen nach dem Neustart, Englisch; Minesweeper bis zu Gewinn und
+Bestzeit (`tests/spiele/minen.py`), vorhandene Bestzeiten blieben stehen,
+30×24 Felder. Der Rechner gegen die alte Fassung: `tests/spiele/othtest.sh`.
+
 `GuiUnregisterClass(name)` meldet eine Klasse der eigenen Instanz ab und
 gibt 0 zurück, solange es ein Fenster davon gibt. `UnregisterClass` im
 Kern beachtet dafür jetzt den Besitzer (auch für Win16): vorher nahm es

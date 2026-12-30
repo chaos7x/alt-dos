@@ -15,7 +15,7 @@ Projekt, wie der FreeDOS-Kernel (`LICENSE`, SPDX-Zeile in jeder Quelldatei
 – neue Dateien bekommen sie auch). Grund: Ableger sollen offen bleiben,
 die Arbeit geht nicht verloren, wenn jemand anderes fortsetzt. Fremder
 Code darf übernommen werden – Herkunft je Übernahme vermerken (Datei,
-Projekt, Lizenz): FreeDOS (meist GPLv2+), 86Box (Lizenz je Datei prüfen), bzip2 (BSD-artig, `LICENSES/bzip2-1.0.6.txt`, `apps/bz2*.c`), libmad (GPLv2+) und minimp3 (CC0), beide `codec/mp3/`, FFmpeg (LGPL-2.1+, nur ohne GPL-Teile, `codec/av/`),
+Projekt, Lizenz): FreeDOS (meist GPLv2+), 86Box (Lizenz je Datei prüfen), bzip2 (BSD-artig, `LICENSES/bzip2-1.0.6.txt`, `apps/bz2*.c`), osFree (BSD-3, `apps/othello.c`), libmad (GPLv2+) und minimp3 (CC0), beide `codec/mp3/`, FFmpeg (LGPL-2.1+, nur ohne GPL-Teile, `codec/av/`),
 Linux (GPLv2-only: nicht zusammen mit GPLv3-Code), GRUB (GPLv3+: macht das
 Ganze zu v3 – vorher fragen). Wine (LGPL) als abgegrenztes Teilsystem
 neben dem Kernel. Grundsatz bleibt: fremder Code passt selten zum
@@ -346,8 +346,8 @@ Wiederaufnahme“ (`docs/TREIBER.md` „APM-Schlaf“).
   am Format in beiden),
   `mkkbl.py` (alle Tastaturbelegungen: `.KBL`-Dateien und `kbd_gr.h` für den
   Kernel – Belegungen nur dort ändern)
-- `osfree/` – Win16-Zubehör aus osFree (Kartei, Reversi, Minesweeper,
-  Paintbrush; BSD-3/LGPL-2.1+, Herkunft und Änderungen in
+- `osfree/` – Win16-Zubehör aus osFree (Kartei, Paintbrush; Reversi und
+  Minesweeper seit 6.9 in `apps/`; BSD-3/LGPL-2.1+, Herkunft und Änderungen in
   `osfree/README.md`), gebaut ohne Watcom-Bibliotheken (`osf_app` in
   build.sh, `osfree/w16libc.c`), Diskette 5. Im kleinen Modell Zeiger
   an `LPARAM`/`wsprintf` immer `(LPSTR)` (21.12.2026)

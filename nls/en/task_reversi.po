@@ -1,0 +1,128 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_reversi.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "&Neu\tStrg+N"
+msgstr "&New\tCtrl+N"
+
+msgid "&Tipp\tStrg+H"
+msgstr "&Hint\tCtrl+H"
+
+msgid "&Aussetzen"
+msgstr "&Pass"
+
+msgid "&Beenden"
+msgstr "E&xit"
+
+msgid "&Spiel"
+msgstr "&Game"
+
+msgid "&AnfΣnger"
+msgstr "&Beginner"
+
+msgid "&Fortgeschrittener"
+msgstr "&Intermediate"
+
+msgid "&Meister"
+msgstr "&Master"
+
+msgid "&Experte"
+msgstr "&Expert"
+
+msgid "&Spieler beginnt"
+msgstr "&Player starts"
+
+msgid "&Computer beginnt"
+msgstr "&Computer starts"
+
+msgid "&Hintergrundfarbe"
+msgstr "&Background color"
+
+msgid "&Ton\000\000\000"
+msgstr "&Sound"
+
+msgid "&Optionen"
+msgstr "&Options"
+
+msgid "I&nfo...\000"
+msgstr "&About..."
+
+msgid "&Hilfe"
+msgstr "&Help"
+
+msgid "Schwarz"
+msgstr "Black"
+
+msgid "Blau"
+msgstr "Blue"
+
+msgid "Rot"
+msgstr "Red"
+
+msgid "Magenta"
+msgstr "Magenta"
+
+msgid "Grⁿn\000"
+msgstr "Green"
+
+msgid "Zyan"
+msgstr "Cyan"
+
+msgid "Gelb\000\000"
+msgstr "Yellow"
+
+msgid "Wei▀\000"
+msgstr "White"
+
+msgid "Dunkelgrau"
+msgstr "Dark gray"
+
+msgid "Dunkelblau"
+msgstr "Dark blue"
+
+msgid "Dunkelrot"
+msgstr "Dark red"
+
+msgid "Violett"
+msgstr "Purple"
+
+msgid "Dunkelgrⁿn"
+msgstr "Dark green"
+
+msgid "Blaugrⁿn"
+msgstr "Teal"
+
+msgid "Oliv\000"
+msgstr "Olive"
+
+msgid "Hellgrau"
+msgstr "Gray"
+
+msgid "Das Spiel ist unentschieden."
+msgstr "The game is a draw."
+
+msgid "Sie haben um # Punkte verloren."
+msgstr "You lost by # points."
+
+msgid "Sie haben um # Punkte gewonnen."
+msgstr "You won by # points."
+
+msgid "Sie mⁿssen aussetzen."
+msgstr "You must pass."
+
+msgid "Ich muss aussetzen."
+msgstr "I must pass."
+
+msgid "Sie setzen aus."
+msgstr "You pass."
+
+msgid "Sie spielen mit den schwarzen Steinen."
+msgstr "You place the black markers."
+
+msgid "Sie spielen mit den blauen Steinen."
+msgstr "You place the blue markers."
+
+msgid "Nach Othello von Peter Wansch (1994), osFree"
+msgstr "After Othello by Peter Wansch (1994), osFree"
+
+msgid "REVERSI läuft nur in der Oberfläche (GUI).\r\n"
+msgstr "REVERSI only runs in the desktop (GUI).\r\n"
