@@ -147,3 +147,6 @@ msgstr " byte)"
 
 msgid "Verbindung vorzeitig beendet (mit -c fortsetzen)."
 msgstr "Connection ended early (continue with -c)."
+
+msgid "Ziel der Weiterleitung ist zu lang."
+msgstr "Redirect target is too long."

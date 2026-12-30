@@ -56,6 +56,9 @@ teilen sich Zwischendateien).
 | `platte/backup.sh`, `platte/hpfs.sh` | BACKUP: Schalter, Kurznamen, CD, Lesefehler (blkdebug), HPFS samt RESTORE, leeres Diskettenlaufwerk; vom Netzlaufwerk `EIGEN=…/platte/netz.cmd SERVER=ORDNER kern/netz.sh` | QEMU |
 | `packen/packen.sh NAME`, `packen/packdisk.sh NAME` | Packprogramme: Lesefehler (blkdebug), volle Platte, fremde xz-/7z-/tar-Dateien (braucht `7z`, `xz`, `zip`); PACKDISK /CHECK /F mit unlesbarer FAT | QEMU |
 | `packen/unterdos.sh NAME` | dieselben Programme und MOVE unter reinem DOS (FreeDOS aus `build/freedos.img`) | QEMU |
+| `netz/kabel.sh NAME`, `netz/tcp.sh NAME` | TCPIP.SYS an eigener Gegenstelle: zwei Präfixe, schweigendes DNS, umgezogene Adresse; geschlossenes Fenster (STILL= Sekunden), halb geschlossene Verbindung. `KARTE=ne2000` für 5.x | QEMU |
+| `netz/web.sh NAME` | WGET, CURL, FTP, NC gegen `dienste.py`: Weiterleitungen, 103, Abbruch, fehlende Datei, lange Liste | QEMU |
+| `netz/feuer.sh NAME` | FIREWALL SAVE mit einer Regeldatei über 4 KB | QEMU |
 | `scsi/vio.sh` | VirtIO-Platten, während der Wirt stillsteht | QEMU |
 | `box/lauf.sh` | beliebige Befehle auf `p3.cfg` (P3B-F) oder `n386.cfg` (386DX/40, 4 MB) | 86Box |
 | `box/scsi.sh` | AHA-2940U und T130B gleichzeitig, Audio-CDs | 86Box |

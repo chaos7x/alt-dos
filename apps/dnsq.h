@@ -339,6 +339,8 @@ static unsigned dq_udp(const unsigned char *srv, unsigned port,
     static struct fapi_socket so;
     static struct fapi_sockio io;
     unsigned h, r, k, t;
+    if (dq_tmo > 60)
+        dq_tmo = 60;
     so.family = AF_INET6;
     so.type = SOCK_DGRAM;
     so.proto = 0;
@@ -365,7 +367,7 @@ static unsigned dq_udp(const unsigned char *srv, unsigned port,
             io.buf = (unsigned)dq_msg;
             io.len = DQ_MAX;
             io.flags = 0;
-            io.timeout = dq_tmo * 1000;
+            io.timeout = dq_tmo * 1000;         /* 16 Bit: hoechstens 65 s */
             r = DosNet(NET_RECVFROM, &io, sizeof(io));
             if (FAPI_FAILED(r))
                 break;

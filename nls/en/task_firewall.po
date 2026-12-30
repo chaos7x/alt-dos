@@ -259,3 +259,12 @@ msgstr ""
 
 msgid "Firewall-Regeln geladen.\r\n"
 msgstr "Firewall rules loaded.\r\n"
+
+msgid " ist nicht lesbar.\r\n"
+msgstr " cannot be read.\r\n"
+
+msgid " ist zu groß (höchstens 16 KB).\r\n"
+msgstr " is too large (16 KB at most).\r\n"
+
+msgid "Schreiben fehlgeschlagen (Datenträger voll?).\r\n"
+msgstr "Write failed (disk full?).\r\n"

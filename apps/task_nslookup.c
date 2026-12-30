@@ -138,6 +138,19 @@ static unsigned ask(const char *n, unsigned t)
     return r;
 }
 
+/* Der Server kann nicht antworten (SERVFAIL, REFUSED ...) */
+static int refused(const char *n)
+{
+    out("*** ");
+    out(sname);
+    out(" kann ");
+    out(n);
+    out(" nicht finden: ");
+    out((dq_msg[3] & 15) < 6 ? dq_rcodes[dq_msg[3] & 15] : "Fehler");
+    out("\r\n");
+    return 1;
+}
+
 /* A + AAAA zusammen ausgeben (ohne -type) */
 static int addresses(const char *n)
 {
@@ -154,6 +167,8 @@ static int addresses(const char *n)
             nx = 1;
             break;
         }
+        if (pass && !na && (dq_msg[3] & 15))
+            return refused(n);
         if (!pass && !(dq_msg[2] & 4))
             any |= 2;                   /* nicht autorisierend          */
         an = dq_g16(6);
@@ -230,16 +245,8 @@ static int records(const char *n, unsigned t)
         out(" nicht gefunden: Non-existent domain\r\n");
         return 1;
     }
-    if (dq_msg[3] & 15) {
-        out("*** ");
-        out(sname);
-        out(" kann ");
-        out(n);
-        out(" nicht finden: ");
-        out((dq_msg[3] & 15) < 6 ? dq_rcodes[dq_msg[3] & 15] : "Fehler");
-        out("\r\n");
-        return 1;
-    }
+    if (dq_msg[3] & 15)
+        return refused(n);
     an = dq_g16(6);
     ns = dq_g16(8);
     if (!(dq_msg[2] & 4))

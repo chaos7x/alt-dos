@@ -894,7 +894,7 @@ static void tcp(void)
                 to_str(" ecr ");
                 pn(b32(o + 6));
             } else if (t == 5) {
-                unsigned q, m = (b8(o + 1) - 2) >> 3;
+                unsigned q, m = b8(o + 1) > 2 ? (b8(o + 1) - 2) >> 3 : 0;   /* -s! */
                 to_str("sack ");
                 pn(m);
                 to_put(' ');
