@@ -150,17 +150,18 @@ try:
     if '-abbruch' not in opt:
         c('dir n:', r'(?i)(?=[\s\S]*3\.000\.000 gross\.bin)[\s\S]*Ordner mit langem Namen')
         c('type n:text.txt', 'Hallo aus dem Netz')
-        c('net use lpt2: \\\\10.0.2.2\\laser geheim /user:test', 'verbunden')
-        c('copy /b n:gross.bin lpt2', '1 Datei', sek=60)
-        for _ in range(100):
-            if os.path.exists(smb.T + '/auftrag'):
-                break
-            time.sleep(.1)
-        else:
-            m.fehler('Drucker: kein Auftrag')
-        if m.bad == 0 and open(smb.T + '/auftrag', 'rb').read() != DATEN:
-            m.fehler('Drucker: Auftrag falsch')
-        c('net use lpt2: /delete', 'getrennt')
+        if mb != '2':                   # je Verbindung ein SMBCLI, dafuer reichen 2 MB nicht
+            c('net use lpt2: \\\\10.0.2.2\\laser geheim /user:test', 'verbunden')
+            c('copy /b n:gross.bin lpt2', '1 Datei', sek=60)
+            for _ in range(100):
+                if os.path.exists(smb.T + '/auftrag'):
+                    break
+                time.sleep(.1)
+            else:
+                m.fehler('Drucker: kein Auftrag')
+            if m.bad == 0 and open(smb.T + '/auftrag', 'rb').read() != DATEN:
+                m.fehler('Drucker: Auftrag falsch')
+            c('net use lpt2: /delete', 'getrennt')
         c('dir n:viele', r' 300 Datei\(en\), +44\.850 ')
         t = time.time()
         c('copy n:gross.bin c:', '1 Datei', sek=60)

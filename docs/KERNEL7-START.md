@@ -1936,6 +1936,8 @@ LPT1 bis LPT3; Programme, Seitendatei und Druckmodule merken davon nichts.
   Server mit SMB, `NET USE LPT2: \\server\drucker`) startet wie in der 6.9 einen Dienst in
   Ring 3 (`LPR`, `SMBCLI`), der den Namen bedient. Der Kernel weiß vom Protokoll nichts: es ist
   derselbe Weg wie bei den Netzlaufwerken, nur mit `NKFS_LPT` statt eines Buchstabens.
+  Jede Verbindung ist ein eigener Dienst mit rund 160 KB: Laufwerk und Netzdrucker zugleich brauchen
+  3 MB RAM, mit 2 MB geht nur eines von beiden (Prüfung `smbtest.py`).
   Jedes Öffnen bis Schließen ist ein Auftrag. `LPR Ziel Datei` druckt ohne Namen.
 - **Anzeige:** Die Systemsteuerung sagt unter „Drucker“ neben dem Anschluss, was daran hängt,
   die Diagnose nennt den Namen beim USB-Gerät.
