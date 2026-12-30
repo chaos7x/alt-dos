@@ -1513,8 +1513,8 @@ static void swap_boot(const char *spec)
         p[j++] = up(spec[i++]);
     while (spec[i] == ' ')
         i++;
-    while (spec[i] >= '0' && spec[i] <= '9' && kb < 6553)
-        kb = kb * 10 + (spec[i++] - '0');
+    for (; spec[i] >= '0' && spec[i] <= '9'; i++)      /* bis 8192      */
+        kb = kb < 6553 ? kb * 10 + (spec[i] - '0') : 0xFFFF;
     if (!kb)
         kb = mem_free_kb() * 2;
     if (kb < 1024)
@@ -1544,8 +1544,13 @@ static void swap_boot(const char *spec)
     f->flags |= IFS_F_WRITE;
     far_copy(FP_SEG(files), FP_OFF(files[k].path), KDATA, (unsigned)p, IFS_PATHLEN);
     if (f->size != (unsigned long)kb << 10) {
-        if (ifs_setsize(f, (unsigned long)kb << 10))
+        if (ifs_setsize(f, (unsigned long)kb << 10)) {
+            ifs_setsize(f, 0);          /* halb angelegt belegte sie den */
+            ifs_close(f);               /* ganzen freien Platz           */
+            files[k].refs = 0;
+            ifs_remove(d, p);
             goto bad;
+        }
         ifs_close(f);
         ifs_setinfo(d, p, 1, 0x06, 0, 0);   /* versteckt + System    */
         if (ifs_open(d, p, f))

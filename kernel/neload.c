@@ -1915,7 +1915,11 @@ unsigned __far ne_segctl(int t, unsigned op, unsigned a, unsigned b, unsigned ds
             return FAPI_ERROR;          /* nur Daten                       */
         oldn = PAGES((unsigned long)d->limit + 1);
         newn = b ? PAGES(b) : (unsigned)(0x10000UL / MEM_PAGE);   /* 0 = 64 KB */
-        if (newn != oldn) {
+        if (newn < oldn && (a >> 3) != 1) {     /* an Ort und Stelle: ohne */
+            mem_free((unsigned)(dbase(d) >> 8) + newn, oldn - newn);    /* Kopie */
+            alloc_units -= oldn - newn;         /* und auch, wenn nichts  */
+            d->limit = b - 1;                   /* mehr frei ist          */
+        } else if (newn != oldn) {
             bkl_hold++;
             u = kf_mem_get_cur(newn, 0);
             if (!u) {
