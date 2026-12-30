@@ -27,7 +27,7 @@
 #define EOC      0x0FFFFFFFUL
 #define BAD      0x0FFFFFF7UL
 #define MASK     0x0FFFFFFFUL
-#define MAXDEPTH 24
+#define MAXDEPTH 64
 #define NBMSEG   7                      /* je Bitmap (LDT hat 14 freie Plaetze): 3,6 Mio. Cluster */
 
 static unsigned hd, drive, fix, verbose, autom, errors, warned;
@@ -181,16 +181,38 @@ static void fc_wb(unsigned i)
     fc_dirty[i] = 0;
 }
 
+static int fat_abort;                   /* unlesbare FAT: Schluss        */
+static void fat_flush(void);
+
 static unsigned char *fc_get(unsigned long s)
 {
-    unsigned i = (unsigned)s & (NFC - 1);
+    static int told;
+    unsigned i = (unsigned)s & (NFC - 1), rep = 0;
     if (fc_tag[i] != s) {
         if (fc_dirty[i])
             fc_wb(i);
         fc_tag[i] = 0xFFFFFFFFUL;
-        if (rd_secs(fat_lba + s, fc[i], 1))
-            return 0;
+        if (rd_secs(fat_lba + s, fc[i], 1)) {
+            if (nfats < 2 || rd_secs(fat_lba + spf + s, fc[i], 1)) {
+                if (fat_abort) {        /* sonst saehen Dateien gekuerzt aus */
+                    puts("FAT nicht lesbar.\n");
+                    fat_flush();
+                    DosClose(hd);
+                    DosExit(3);
+                }
+                return 0;
+            }
+            if (!told)
+                puts("FAT 1 teilweise nicht lesbar, Kopie 2 wird benutzt.\n");
+            told = 1;
+            errors++;
+            rep = fix;                  /* mit /F neu schreiben          */
+        }
         fc_tag[i] = s;
+        if (rep) {
+            fc_dirty[i] = 1;
+            fat_changed = 1;
+        }
     }
     return fc[i];
 }
@@ -284,6 +306,8 @@ static void name83(const unsigned char *e, char *out)
             out[k++] = (char)e[i];
     }
     out[k] = 0;
+    if (out[0] == 0x05)                 /* steht fuer E5h (wie MS-DOS)   */
+        out[0] = (char)0xE5;
 }
 
 static unsigned long ent_first(const unsigned char *e)
@@ -303,6 +327,15 @@ static unsigned long clus_lba(unsigned long c)
 }
 
 /* ---- Ketten ------------------------------------------------------------ */
+/* steht c unter den n Clustern ab first? */
+static int in_chain(unsigned long first, unsigned long n, unsigned long c)
+{
+    for (; n; n--, first = fat_get(first))
+        if (first == c)
+            return 1;
+    return 0;
+}
+
 /* Kette ab first ablaufen und belegen -> Laenge. *badf: erster Cluster
    ungueltig. limit: so viele Cluster braucht die Datei (0xFFFFFFFF bei
    Verzeichnissen). Querverbindungen: mit /F wird die Kette davor beendet. */
@@ -326,8 +359,15 @@ static unsigned long walk(const char *name, unsigned long first, int *badf, unsi
             break;
         }
         if (getbit(useds, c)) {
-            report(name, fix && prev ? "Ist querverbunden - Kette davor beendet."
-                                     : "Ist querverbunden.");
+            if (limit == 0xFFFFFFFFUL && in_chain(first, n, c)) {
+                /* Verzeichnis im Kreis: hinter dem letzten Cluster Schluss */
+                report(name, "Ung\x81ltige Zuordnungseinheit, Datei abgeschnitten.");
+                if (fix)
+                    fat_put(prev, EOC);
+                break;
+            }
+            report(name, fix && prev && limit != 0xFFFFFFFFUL ? "Ist querverbunden - Kette davor beendet."
+                                     : "Ist querverbunden.");   /* Verzeichnis: nur melden */
             if (fix && prev && limit != 0xFFFFFFFFUL)
                 fat_put(prev, EOC);
             else if (!prev)
@@ -375,6 +415,8 @@ static struct frame {
     unsigned idx, plen;
 } stk[MAXDEPTH];
 static unsigned depth;
+static int incomplete;                  /* nicht alle Verzeichnisse gelesen */
+static const char unread[] = "Verzeichnis nicht lesbar oder zu tief - nicht ganz durchsucht.";
 static unsigned long ent_lba;
 static unsigned ent_off;
 
@@ -394,8 +436,11 @@ static unsigned char *next_ent(void)
         if (!valid(f->cur))
             return 0;
         lba = clus_lba(f->cur) + (f->idx >> 4);
-        if (load_dsec(lba))
+        if (load_dsec(lba)) {
+            report("", unread);
+            incomplete = 1;
             return 0;
+        }
         ent_lba = lba;
         ent_off = (f->idx & 15) << 5;
         f->idx++;
@@ -428,6 +473,7 @@ static void check_tree(void)
     if (badf || !n) {
         puts("Stammverzeichnis besch\x84" "digt - Pr\x81" "fung abgebrochen.\n");
         problem();
+        incomplete = 1;                 /* sonst waere alles "verloren"  */
         return;
     }
     cdirs += n;
@@ -473,6 +519,11 @@ static void check_tree(void)
             }
             if (badf || !first || !n) {
                 report(name, "Ung\x81ltiges Unterverzeichnis.");
+                if (fix) {              /* ohne Inhalt: Eintrag weg      */
+                    e[0] = 0xE5;
+                    save_ent();
+                    ndirs--;
+                }
                 continue;
             }
             if (depth < MAXDEPTH) {
@@ -486,6 +537,9 @@ static void check_tree(void)
                 stk[depth].left = cnt;
                 stk[depth].plen = k;
                 depth++;
+            } else {
+                report(name, unread);
+                incomplete = 1;
             }
             continue;
         }
@@ -588,6 +642,10 @@ static void lost_chains(void)
         }
     if (!lost)
         return;
+    if (incomplete) {                   /* gehoeren vielleicht zu Dateien */
+        puts("Verlorene Zuordnungseinheiten werden deshalb nicht gesucht.\n");
+        return;
+    }
     for (c = 2; c <= maxc; c++)
         if (lost_at(c, &v) && !getbit(auxs, c))
             heads++;
@@ -667,7 +725,7 @@ static void cmp_fats(void)
         return;
     for (s = 0; s < spf; s++) {
         if (rd_secs(fat_lba + s, sec, 1) || rd_secs(fat_lba + spf + s, cmpb, 1))
-            break;
+            continue;                   /* unlesbar: fc_get nimmt die andere */
         for (i = 0; i < 512 && sec[i] == cmpb[i]; i++)
             ;
         if (i < 512) {
@@ -789,6 +847,17 @@ static char flabel[12];
 #include "ufat32_conv.c"
 #include "ufat32_to16.c"
 
+/* Ende von UNDELETE, DEFRAG, /LFN: kam alles auf der Platte an? */
+static unsigned finish(unsigned rc)
+{
+    if (!all_written()) {
+        puts("Schreibfehler.\n");
+        rc = 3;
+    }
+    DosClose(hd);
+    return rc;
+}
+
 void main(void)
 {
     char *a = args;
@@ -901,13 +970,13 @@ void main(void)
         DosClose(hd);
         DosExit(3);
     }
+    fat_abort = 1;
     if (lfnmode) {                      /* lange Namen EA <-> VFAT       */
         int rc;
         fc_init();
         rc = lfnmode == 1 ? lfn_tovfat() : lfn_toea();
         fat_flush();
-        DosClose(hd);
-        DosExit(rc);
+        DosExit(finish((unsigned)rc));
     }
     if (to16) {                         /* FAT32 -> FAT16                 */
         int rc;
@@ -919,7 +988,7 @@ void main(void)
         DosExit(rc);
     }
     nbm = (unsigned)((maxc >> 19) + 1);
-    if (nbm > NBMSEG || bm_alloc(useds) || (!undel && !defrag && bm_alloc(auxs))) {
+    if (nbm > NBMSEG || bm_alloc(useds) || (!undel && bm_alloc(auxs))) {
         puts("Zu wenig Arbeitsspeicher f\x81r die Pr\x81" "fung.\n");
         DosClose(hd);
         DosExit(3);
@@ -933,8 +1002,7 @@ void main(void)
         rc = undel ? do_undelete(spec[0] ? spec : "\\*.*", ulist, uall)
                    : do_defrag(quick);
         fat_flush();
-        DosClose(hd);
-        DosExit(rc);
+        DosExit(finish((unsigned)rc));
     }
     cmp_fats();
     check_tree();

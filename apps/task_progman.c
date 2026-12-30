@@ -2475,7 +2475,15 @@ void main(void)
         }
         GuiShowWindow(hframe, v[4] == 3 ? SW_SHOWMAXIMIZED : SW_SHOWNORMAL);
     }
+    /* alles zeichnen, bevor der Autostart Programme laedt: GuiUpdateWindow
+       meint wie UpdateWindow nur das Fenster selbst. Der Grund des MDI-
+       Fensters kam sonst erst aus GuiRun - bis das Programm geladen war,
+       stand der Rahmen leer da (vom Nutzer gemeldet, 30.12.2026) */
     GuiUpdateWindow(hframe);
+    GuiUpdateWindow(hclient);
+    for (i = 0; i < ng; i++)
+        if (g[i].h)
+            GuiUpdateWindow(g[i].h);
     hk_all();
     autostart();
     GuiRun();

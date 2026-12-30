@@ -1,0 +1,18 @@
+w 14
+t start cmd
+w 2
+t copy con zwei.txt
+r hallo welt
+k alt-esc
+w 1
+t copy con eins.txt
+r abcdef
+k alt-esc
+w 1
+t 
+k ctrl-y
+k ret
+w 1
+t type zwei.txt
+w 1
+s con

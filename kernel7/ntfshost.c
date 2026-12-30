@@ -8,7 +8,7 @@
  *                                Strom aus: von dem, was seit dem letzten flush kam, bleibt
  *                                eine zufaellige Auswahl (s); p = Seiten Speicher
  *
- * uebersetzt cache.c, file.c, fs.c, utf.c und ntfs.c (mit -DHOST_EXT ext.c), wie sie im Kernel stehen; nur
+ * uebersetzt cache.c, file.c, fs.c, utf.c und ntfs.c (mit -DHOST_EXT ext.c, -DHOST_HPFS hpfs.c), wie sie im Kernel stehen; nur
  * Speicher, Sperren und Platte sind nachgemacht. Mit ASan gebaut, prueft es auch
  * beschaedigte Laufwerke: es darf Fehler melden, aber nicht danebengreifen.
  *
@@ -156,6 +156,8 @@ void (*blk_bye)(void);
 char __ext_start[1], __hpfs_start[1], __exfat_start[1], __ntfs_start[1], __ntfs_end[1], __ext_end[1];
 #ifdef HOST_EXT                         /* dasselbe mit ext.c */
 const struct fs_ops ntfs_ops, hpfs_ops, exfat_ops;
+#elif defined HOST_HPFS
+const struct fs_ops ntfs_ops, ext_ops, exfat_ops;
 #else
 const struct fs_ops ext_ops, hpfs_ops, exfat_ops;
 #endif
@@ -268,7 +270,7 @@ static void walk(struct vnode *dir, char *path, uint32_t l, int depth)
                 path[l + k] = 0;
             }
         } else {
-            r = fs->open(vn, 0);
+            r = fs->open ? fs->open(vn, 0) : 0;
             k = r ? 0 : sum(vn, &r);
             if (r)
                 printf("FEHLER %d %s\n", r, path);

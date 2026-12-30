@@ -240,6 +240,8 @@ static int do_format32(int quick)
             wr_sec(7, b);
         }
     }
+    if (ferr || !all_written())         /* auch verzoegert Geschriebenes */
+        goto werr;
     DosClose(hd);
     puts("Formatieren beendet (FAT32, ");
     put_num(shl(1, cshift), 0);

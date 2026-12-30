@@ -393,10 +393,6 @@ static const char *connect(unsigned drive)
 {
     unsigned kerb, h, n, t;
 
-#ifdef FAPI32
-    if (drive >= UFS_LPT)
-        return "Netzdrucker gibt es in dieser Version noch nicht.";
-#endif
     if (!fapi_call(FAPI_UFS, UFS_INFO, drive, (unsigned)&rg)) {
         if (same(rg.name, unc))
             return 0;                           /* schon so verbunden      */

@@ -131,3 +131,6 @@ msgstr ""
 
 msgid "Das Laufwerk ist unverändert FAT.\n"
 msgstr "The drive is unchanged FAT.\n"
+
+msgid "Schreibfehler während des letzten Schritts - das Laufwerk ist beschädigt.\n"
+msgstr "Write error during the last step - the drive is damaged.\n"

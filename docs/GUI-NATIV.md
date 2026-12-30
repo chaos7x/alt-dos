@@ -384,7 +384,12 @@ eigener Code, nichts übernommen.
 - **Autostart-Gruppe**: beim Start der Shell startet PROGMAN alle
   Einträge der Gruppe aus `[Settings] Startup=` (Vorgabe „Autostart“);
   mit gedrückter Umschalttaste nicht. Neue Installationen bekommen die
-  leere Gruppe minimiert.
+  leere Gruppe minimiert. Vorher zeichnet PROGMAN sein Fenster samt
+  Gruppen fertig (30.12.2026): `GuiUpdateWindow` meint wie `UpdateWindow` nur
+  das Fenster selbst, der Grund des MDI-Fensters kam erst aus `GuiRun` –
+  bis der Autostart geladen war, stand der Rahmen leer da (86Box P3B-F mit
+  Matrox, Kartei im Autostart: vorher rund 0,2 s auf 6.8.2, 0,1 s auf 6.9,
+  jetzt nicht mehr zu sehen).
 - Der DDE-Befehl `AddItem` übernimmt jetzt auch das Arbeitsverzeichnis
   (7. Argument, gui/ddeprog.c).
 

@@ -109,6 +109,19 @@ static unsigned vb_ver;                 /* VBE-Version (aus vbe_info)    */
 #define MX_N 32
 static unsigned char vb_mx;
 static unsigned mx_kb, mx_probe, mx_sel;
+/* Brauchbare Modi, einmal geholt (30.12.2026): jede Abfrage ging sonst
+   die Liste von vorn durch, also Hunderte BIOS-Aufrufe fuer "Anzeige"
+   in der Systemsteuerung - und manche Karte zeigt solange nichts. Liegt
+   mit den ModeInfo-Bloecken der Matrox in einer Seite: 0 Bloecke, ab
+   VC_OFF Eintraege struct fapi_vesamode. */
+#define VC_OFF 2048u
+#define VC_N   ((4096u - VC_OFF) / sizeof(struct fapi_vesamode))
+static unsigned vc_n;
+static unsigned char vc_ok;             /* Liste gilt                    */
+static int mx_seg(void)
+{
+    return mx_sel || (mx_sel = kseg_alloc(4096)) != 0;
+}
 static unsigned mx_list[MX_N + 1];
 static unsigned long vb_phys;           /* vbe_mode: linearer Bildspeicher */
 static unsigned vb_gmul;                /* ... sonst Fenster: Schritte je 64 KB */
@@ -223,6 +236,7 @@ unsigned __far vesa_linreg(unsigned hi, unsigned lo, unsigned kb)
         return 1;
     lin_ph = kb ? ((unsigned long)hi << 16) | lo : 0;
     lin_kb = kb;
+    vc_ok = 0;                          /* linear statt Fenster          */
     return 0;
 }
 
@@ -242,6 +256,7 @@ unsigned __far vesa_xmodes(unsigned sel, unsigned off, unsigned n)
     for (i = 0; i < n * sizeof(struct gfx_xmode); i++)
         ((unsigned char *)xm)[i] = t[i];
     nxm = (unsigned char)n;
+    vc_ok = 0;
     if (!n) {                           /* Treiber weg: auch seine        */
         gfx_map(0, 0);                  /* Register in Ring 3 (DH_GFXMAP) */
         lin_ph = 0;                     /* und der lineare Bildspeicher   */
@@ -357,6 +372,7 @@ static void vbe_size(void)
     if (vb_sized || !gfx_textfg() || !vbe_info(&list, &mem_kb))
         return;
     vb_sized = 1;
+    vc_ok = 0;
     oem = ((unsigned long)rd16(RM_BUF + 8) << 4) + rd16(RM_BUF + 6);
     for (i = 0; i < 6; i++)
         if (rd8(oem + i) != (unsigned char)mx[i])
@@ -374,7 +390,7 @@ static void vbe_size(void)
         return;
     vesa_bios(m | 0x4000);
     if (vbe_info(&list, &kb) && kb > mem_kb &&  /* im Grafikmodus: alles */
-        (mx_sel || (mx_sel = kseg_alloc(MX_N * 64UL)) != 0)) {
+        mx_seg()) {
         for (i = 0; i < MX_N && (mx_list[i] = rd16(list + i * 2)) != 0xFFFF; i++)
             ;
         mx_list[i] = 0xFFFF;
@@ -397,11 +413,53 @@ static void vbe_size(void)
         klog(KDATA, (unsigned)"VESA: Matrox bleibt bei 2 MB\n", 29);
 }
 
+/* passt der Modus ins Fenster des Kernels (16 MB, paging.c)? */
+static int vc_fit(struct fapi_vesamode __far *o)
+{
+    return ((mul16(o->pitch, o->height) + 4095) >> 12) <= 4096;
+}
+
+static void vc_copy(struct fapi_vesamode __far *d, struct fapi_vesamode __far *o)
+{
+    unsigned i;
+    for (i = 0; i < sizeof(*d) / 2; i++)
+        ((unsigned short __far *)d)[i] = ((unsigned short __far *)o)[i];
+}
+
+/* Liste einmal durchgehen: Modi des BIOS, dahinter die Zusatzmodi */
+static void vc_fill(void)
+{
+    struct fapi_vesamode __far *c = MK_FP(mx_sel, VC_OFF);
+    unsigned long list;
+    unsigned mem_kb, ver, m, i;
+    vc_n = 0;
+    if (!(ver = vbe_info(&list, &mem_kb)))
+        return;
+    for (i = 0; i < 256u + nxm && vc_n < VC_N; i++) {
+        if (i < 256) {
+            m = rd16(list + i * 2);
+            if (m == 0xFFFF) {
+                i = 255;
+                continue;
+            }
+            if (!vbe_mode(m, &vb_tmp))
+                continue;
+        } else if (!xm_desc(i - 256, mem_kb, &vb_tmp))
+            continue;
+        if (!vc_fit(&vb_tmp))
+            continue;
+        vb_tmp.mem_kb = mem_kb;
+        vb_tmp.version = ver;
+        vc_copy(&c[vc_n++], &vb_tmp);
+    }
+    vc_ok = 1;
+}
+
 unsigned __far vesa_fapi(int s, int t, unsigned sub, unsigned n,
                          struct fapi_vesamode __far *o)
 {
     unsigned long list;
-    unsigned mem_kb, ver, m, k = 0, i, pages;
+    unsigned mem_kb, pages;
     vbe_size();
     if (sub == VESA_SET || sub == VESA_SETNS) {
         if (!vbe_info(&list, &mem_kb) ||
@@ -411,31 +469,20 @@ unsigned __far vesa_fapi(int s, int t, unsigned sub, unsigned n,
         if (pages > 4096 || (vb_phys && !pg_lfb_tab(pages)) ||
             vio_setvesa(s, t, o, pages, vb_phys, vb_gmul, sub == VESA_SETNS))
             return FAPI_ERROR;
+        if (!vb_sized)                  /* Liste stammt aus der Grafik:  */
+            vc_ok = 0;                  /* Matrox meldet jetzt mehr      */
         o->mem_kb = mem_kb;
         o->version = 0;
         return 0;
     }
-    if (sub != VESA_MODE || !(ver = vbe_info(&list, &mem_kb)))
+    if (sub != VESA_MODE || !mx_seg())
         return FAPI_ERROR;
-    for (i = 0; i < 256; i++) {
-        m = rd16(list + i * 2);
-        if (m == 0xFFFF)
-            break;
-        if (vbe_mode(m, o) && ((mul16(o->pitch, o->height) + 4095) >> 12) <= 4096 &&  /* 16 MB, paging.c */
-            k++ == n) {
-            o->mem_kb = mem_kb;
-            o->version = ver;
-            return 0;
-        }
-    }
-    for (i = 0; i < nxm; i++)                   /* dahinter die Zusatzmodi */
-        if (xm_desc(i, mem_kb, o) && ((mul16(o->pitch, o->height) + 4095) >> 12) <= 4096 &&
-            k++ == n) {
-            o->mem_kb = mem_kb;
-            o->version = ver;
-            return 0;
-        }
-    return FAPI_ERROR;
+    if (!vc_ok)
+        vc_fill();
+    if (n >= vc_n)
+        return FAPI_ERROR;
+    vc_copy(o, (struct fapi_vesamode __far *)MK_FP(mx_sel, VC_OFF) + n);
+    return 0;
 }
 
 /* ---- SVGA-Zustand der DOS-Boxen (vgagfx.c raw_out/raw_in) -------------

@@ -746,7 +746,12 @@ struct nk_netif {
  * Pfade beginnen mit \, UTF-8, stehen im Puffer, der zweite direkt hinter dem
  * ersten. Dauert eine Antwort ueber 30 s, gibt der Kernel auf: NK_FS_PUT
  * liefert dann NK_E_NOTFOUND, was der Auftrag geoeffnet hat, schliesst das
- * Programm selbst. Auf sein eigenes Laufwerk darf es nicht zugreifen. */
+ * Programm selbst. Auf sein eigenes Laufwerk darf es nicht zugreifen.
+ *
+ * NKFS_LPT + n statt des Buchstabens (auch bei NK_FS_CTL): der Drucker LPTn+1.
+ * Er geht einem Anschluss dieses Namens vor. Es kommen nur NKFS_WRITE (file =
+ * Nummer des Auftrags; len darf kleiner sein, auch 0), NKFS_CLOSE und NKFS_QUIT. */
+#define NKFS_LPT     0x100
 struct nk_fsreg {
     char     fs[8];         /* wie nk_volinfo.fs */
     char     label[12];     /* CP437 */

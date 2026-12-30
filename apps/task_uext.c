@@ -1337,7 +1337,7 @@ static int dir_fill(unsigned long dir, unsigned long lb)
 static int check_dir(unsigned long __far *de)
 {
     unsigned long dir = de[0], nb, lb, b, t;
-    unsigned off, rl, nl, need, k, ch;
+    unsigned off, poff, rl, nl, need, k, ch;
     unsigned char *e;
     int dots = 0;
 
@@ -1372,7 +1372,7 @@ static int check_dir(unsigned long __far *de)
             sum_bad("Verzeichnis-Inode", dir);
 #endif
         rl = rd16(db + 4);
-        if (rl < 8 || (rl & 3) || rl > bs)
+        if (rl < 12 || (rl & 3) || rl > bs)
             rl = rd32(db) ? 0 : bs;
         if (fix && !lb && !rd32(db) && rl >= 24) {
             /* Strom weg, bevor der erste Block auf der Platte war (ext2):
@@ -1391,17 +1391,21 @@ static int check_dir(unsigned long __far *de)
             db[8] = db[20] = db[21] = '.';
             ch = 1;
         }
-        for (off = 0; off < bs; off += rl) {
+        for (poff = off = 0; off < bs; poff = off, off += rl) {
             e = db + off;
             rl = rd16(e + 4);
             nl = e[6];
-            if (rl < 8 || (rl & 3) || off + rl > bs || (rd32(e) && nl + 8 > rl) ||
+            if (rl < 12 || (rl & 3) || off + rl > bs || (rd32(e) && nl + 8 > rl) ||
                 (rd32(e) && !nl)) {
                 ent_msg(dir, e, "Eintrag besch\x84" "digt - Rest des Blocks wird gel\x94scht");
                 if (fix) {
-                    wr32(e, 0);
-                    wr16(e + 4, bs - off);
-                    e[6] = e[7] = 0;
+                    if (bs - off < 12)          /* zu kurz: zum Vorgaenger */
+                        wr16(db + poff + 4, bs - poff);
+                    else {
+                        wr32(e, 0);
+                        wr16(e + 4, bs - off);
+                        e[6] = e[7] = 0;
+                    }
                     ch = 1;
                 }
                 break;
@@ -1749,6 +1753,11 @@ static int pass4(void)
                     }
                     c = 1;
                     cnt_add(ino, 1);
+                    /* lf_link hat lost+found linear gemacht: steht sein
+                       Inode hier im Puffer, dort ebenso                   */
+                    ip = lf_ino - 1 - base - mul16(k, ipb);
+                    if (lf_ino > base && ip < ipb)
+                        itb[(unsigned)ip * isize + 33] &= (unsigned char)~(IF_INDEX >> 8);
                 }
 #ifdef FAPI32
                 if (mode == S_IFDIR && roc & RO_NLINK && c > 65000U)
@@ -1815,8 +1824,8 @@ static int pass5(void)
 {
     unsigned long g, start, cnt, k, fb, fi, ndg, tfb = 0, tfi = 0, ino0 = 1;
     unsigned char m, *bp;
-    int ch, bad;
-    unsigned dch = 0;
+    unsigned bad, dch = 0;
+    int ch;
 
     for (g = 0; g < ngrp; g++, ino0 += ipg) {
         start = first_data + (g << bpgsh);
@@ -2132,6 +2141,8 @@ static int j_replay(void)
             return -1;
     } else
         j_end = j_seq;
+    if (!all_written())                 /* erst dann das Journal leeren  */
+        return -1;
     v = j_phys(0);
     if (rd_blk(v, jdb))
         return -1;
@@ -2190,10 +2201,6 @@ static void j_check(void)
     s = ino_sec(jino, &off);
     if (rd_secs(s, sec, 1))
         return;
-    for (k = 0; k < 128; k++)
-        sec[off + k] = 0;
-    if (wr_secs(s, sec, 1))
-        return;
     cmp &= ~CMP_JOURNAL;
     wr32(sb + 92, cmp);
     inc &= ~INC_RECOVER;
@@ -2203,6 +2210,14 @@ static void j_check(void)
         sb[0x10C + k] = 0;
     jino = 0;
     wr32(sb + 0xE0, 0);
+    /* erst der Superblock, dann der Inode: ext3 ohne Journal-Inode haengt
+       sonst niemand mehr ein, wenn die Pruefung danach nicht fertig wird */
+    wr16(sb + 58, rd16(sb + 58) & ~1u);
+    if (wr_sb() || !all_written())
+        return;
+    for (k = 0; k < 128; k++)
+        sec[off + k] = 0;
+    wr_secs(s, sec, 1);
 }
 
 /* ---- Zusammenfassung ---------------------------------------------------- */
@@ -2451,11 +2466,13 @@ static int do_check(void)
 #endif
     if (broken)
         puts("Schwere Fehler: Bitmaps und Z\x84hler wurden nicht ver\x84ndert.\n");
-    if (fix && !broken && !left && all_written()) {
-        st = (st & ~2u) | 1;                    /* sauber, ohne Fehler   */
-        wr16(sb + 58, st);
-        wr32(sb + 64, now);                     /* s_lastcheck           */
-        wr16(sb + 52, 0);                       /* s_mnt_count           */
+    if (fix && !broken && all_written()) {
+        if (!left) {
+            st = (st & ~2u) | 1;                /* sauber, ohne Fehler   */
+            wr32(sb + 64, now);                 /* s_lastcheck           */
+            wr16(sb + 52, 0);                   /* s_mnt_count           */
+        }
+        wr16(sb + 58, st);                      /* Zaehler auf jeden Fall */
         wr_sb();
     }
     if (fix && !all_written())

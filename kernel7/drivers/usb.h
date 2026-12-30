@@ -26,6 +26,8 @@ struct usbep {
     uint8_t burst;
     uint16_t mps;
     uint8_t toggle;
+    uint16_t sent;                      /* UT_BULK: Bytes des letzten Auftrags,
+                                         * auch wenn er gescheitert ist (bis 64 KB) */
     uint8_t slot;                       /* gehoert dem Controllertreiber */
     /* UT_INTR: Dauerauftrag, fn laeuft im Interrupt, n = Bytes in buf. dead:
      * angehalten, der USB-Thread setzt ihn wieder in Gang */
@@ -55,6 +57,7 @@ struct usbclass {
     const char *drv;                    /* Name im Verzeichnis */
     int (*attach)(struct usbdev *d, struct usbif *i);
     void (*detach)(struct usbdev *d, struct usbif *i);
+    uint8_t out;                        /* nur Endpunkte zum Geraet */
 };
 
 struct usbdev {
@@ -150,7 +153,7 @@ int  usb_bulk(struct usbdev *d, struct usbep *ep, const struct dmaseg *s,
 int  usb_clear_halt(struct usbdev *d, struct usbep *ep);
 int  usb_intr(struct usbdev *d, struct usbep *ep, int on);
 
-extern const struct usbclass usb_mouse, usb_kbd, usb_stor;
+extern const struct usbclass usb_mouse, usb_kbd, usb_stor, usb_prn;
 void usb_leds(void);                    /* [T] Leuchten nachstellen */
 
 /* Eintraege einer Seite, wie sie der Controller liest */

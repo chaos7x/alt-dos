@@ -415,7 +415,7 @@ void __far sa_soft(unsigned n)
 static void sa_grow(void)
 {
     unsigned c, n = sa_share(), miss = (unsigned)(bc_miss - gr_miss);
-    gr_next = get_ticks() + 18;
+    gr_next = get_ticks() + 100;             /* 1 s                  */
     if (bc_present >= n || miss < 8)
         return;
     gr_miss = bc_miss;
@@ -472,6 +472,8 @@ static unsigned long sa_mk(unsigned s, unsigned n, int lazy)
             sa_lazy++;
             if (e) {                    /* Rest eines alten Zugriffs      */
                 sa_drop(e, lp + i);
+                if (e & PTE_P)          /* sonst zeigt der TLB noch dahin */
+                    sa_inv(lp + i, 1);
                 scratch2_map(PG_LIN(pt), 4095);
             }
         }
@@ -486,10 +488,12 @@ static unsigned long sa_mk(unsigned s, unsigned n, int lazy)
         }
         scratch2_map(PG_LIN(p), 4095);
         zero_seg(SCRATCH2, 2048);
-        e = PG_LIN(p) | PTE_P | PTE_W | PTE_U;
         sa_res++;
-        sa_drop(sa_pte(lp + i, &pt), lp + i);   /* Rest eines alten Zugriffs     */
-        sa_put(pt, lp + i, e);
+        e = sa_pte(lp + i, &pt);        /* Rest eines alten Zugriffs      */
+        sa_drop(e, lp + i);
+        sa_put(pt, lp + i, PG_LIN(p) | PTE_P | PTE_W | PTE_U);
+        if (e & PTE_P)
+            sa_inv(lp + i, 1);
     }
     win_restore(w);
     return lp;
@@ -618,15 +622,20 @@ void __far sa_free(unsigned long lp)
 /* auf n Seiten bringen (SEG_REALLOC): mehr -> reserviert, weniger -> frei */
 int __far sa_resize(unsigned long lp, unsigned n)
 {
-    unsigned i;
+    unsigned i, k = 0;
     unsigned long e;
     unsigned short w[8];
     pg_t pt;
     if (n > 16)
         n = 16;
-    if (!sa_room(n))                    /* grob: alle als neu gerechnet */
-        return -1;
     win_save(w);
+    for (i = 0; i < n; i++)             /* nur neue brauchen eine Zusage: */
+        if (!sa_pte(lp + i, &pt))       /* bei vollem Speicher gab ein    */
+            k++;                        /* Verkleinern sonst nichts frei  */
+    if (k && !sa_room(k)) {
+        win_restore(w);
+        return -1;
+    }
     for (i = 0; i < n; i++) {
         e = sa_pte(lp + i, &pt);
         if (pt && !e) {
@@ -646,6 +655,7 @@ static int sa_in(unsigned long lp)
     pg_t pt, p;
     unsigned s;
 
+nochmal:
     e = sa_pte(lp, &pt);
     s = (unsigned)((lp - SA_LP) >> 4);
     if (pt && (SA_WB(s) & (1 << (s & 7)))) {    /* Win32-Fenster          */
@@ -718,7 +728,9 @@ static int sa_in(unsigned long lp)
         e = sa_pte(lp, &pt);            /* derweil geaendert?            */
         if (!(e & PTE_SWP) || (unsigned)(e >> 12) != s) {
             mem_free(p, 1);
-            return (e & PTE_P) != 0;
+            if (e & PTE_P)
+                return 1;
+            goto nochmal;               /* schon wieder draussen         */
         }
         if (ps_sel && p < ps_n) {       /* Platz behalten (A1)           */
             PS(p) = s + 1;
@@ -1176,11 +1188,17 @@ static unsigned sa_outr(unsigned n, unsigned rounds)
         if (swap_run_io((unsigned)sl, f, m, 1)) {
             for (i = 0; i < m; i++) {
                 unsigned long e2 = sa_pte(lp + i, &pt);
-                if ((e2 & PTE_SWP) && (unsigned)(e2 >> 12) == (unsigned)sl + i)
+                if ((e2 & PTE_SWP) && (unsigned)(e2 >> 12) == (unsigned)sl + i) {
                     sa_put(pt, lp + i, ev[i]);      /* bleibt da (war
                                                        nicht da: kein TLB) */
+                    swap_run_free((unsigned)sl + i, 1);
+                } else {                            /* derweil freigegeben,
+                                                       samt Platz (sa_drop) */
+                    mem_free(f[i], 1);
+                    sa_res--;
+                    sa_swp++;
+                }
             }
-            swap_run_free((unsigned)sl, m);
             break;
         }
         for (i = 0; i < m; i++)

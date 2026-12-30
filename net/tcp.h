@@ -8,7 +8,8 @@
  * (4 KB) aus dem Pufferpool. Sendepuffer enthaelt die Daten ab tx_seq
  * (SYN/FIN belegen nur Folgenummern). Wiederholung Go-back-N ab snd_una,
  * RTO nach Jacobson/Karels in Takten, Langsamer Start und Ueberlast-
- * vermeidung (cwnd), schnelle Wiederholung nach 3 doppelten ACKs, Nagle,
+ * vermeidung (cwnd), schnelle Wiederholung nach 3 doppelten ACKs, Nagle
+ * in der Fassung von Minshall (hoechstens ein kurzes Segment unterwegs),
  * verzoegertes ACK (200 ms bzw. jedes zweite Segment), TIME_WAIT 2 s.
  * Keine Fensterskalierung, kein SACK, keine Zeitstempel (Fenster 4 KB).
  * Die Firewall: Verbindungen von aussen nur mit /NOFW (Regeln folgen).
@@ -242,8 +243,14 @@ static void tcp_output(struct sock *s, int force)
                 tcp_timer_on(s);
                 break;
             }
-            if (n < s->mss && inflight && !s->finq && n == avail)
-                break;                  /* Nagle: auf ACK warten           */
+            /* Nagle, kurzer Rest: wartet auf ein ACK, solange tcp_send noch
+               mehr hat (more) oder schon ein kurzes Segment unterwegs ist -
+               nicht auf volle davor: deren ACK haelt die Gegenseite bis
+               40 ms zurueck, bei jedem Auftrag (COPY auf ein Netzlaufwerk
+               schrieb deshalb nur 80 KB/s)                               */
+            if (n < s->mss && inflight && !s->finq && n == avail &&
+                (s->more || SEQ_GT(s->snd_sml, s->snd_una)))
+                break;
             fl = TF_ACK | (n == avail ? TF_PSH : 0);
             tcp_seg(s, fl, s->snd_nxt, off, n);
             if (!s->rtt_on) {
@@ -252,6 +259,8 @@ static void tcp_output(struct sock *s, int force)
                 s->rtt_t = (unsigned)now;
             }
             s->snd_nxt += n;
+            if (n < s->mss && !s->more) /* mitten im Aufruf zaehlt nicht:  */
+                s->snd_sml = s->snd_nxt;        /* sonst wartet sein Ende  */
             if (SEQ_GT(s->snd_nxt, s->snd_max))
                 s->snd_max = s->snd_nxt;
             tcp_timer_on(s);
@@ -464,7 +473,7 @@ static void tcp_in(int i, fp t, unsigned tl)
         s->cwnd = 2 * s->mss;
         s->snd_wnd = w;
         s->iss = isn_new(s);
-        s->snd_una = s->iss;
+        s->snd_una = s->snd_sml = s->iss;
         s->tx_seq = s->iss + 1;
         s->st = TS_SYNRCVD;
         tcp_seg(s, TF_SYN | TF_ACK, s->iss, 0, 0);
@@ -556,6 +565,8 @@ static void tcp_in(int i, fp t, unsigned tl)
         s->snd_una = ack;
         if (SEQ_LT(s->snd_nxt, s->snd_una))
             s->snd_nxt = s->snd_una;
+        if (SEQ_LT(s->snd_sml, ack))
+            s->snd_sml = ack;           /* nachziehen (Umlauf der Nummern) */
         if (s->rtt_on && SEQ_GE(ack, s->rtt_seq)) {
             rtt_sample(s, (unsigned)now - s->rtt_t);
             s->rtt_on = 0;
@@ -709,7 +720,7 @@ static unsigned tcp_connect(int k, unsigned ms)
     if (!s->lport && !(s->lport = port_new(SOCK_STREAM)))
         return FAPI_ERR_FULL;
     s->iss = isn_new(s);
-    s->snd_una = s->iss;
+    s->snd_una = s->snd_sml = s->iss;
     s->snd_nxt = s->snd_max = s->iss + 1;
     s->tx_seq = s->iss + 1;
     s->snd_wnd = 1;
@@ -771,7 +782,7 @@ static unsigned tcp_accept(int k, unsigned ms, struct fapi_sockaddr __far *from)
     return c;
 }
 
-static unsigned tcp_send(int k, unsigned usel, unsigned buf, unsigned len)
+static unsigned tcp_put(int k, unsigned usel, unsigned buf, unsigned len)
 {
     struct sock *s = &sk[k];
     const unsigned char __far *src;
@@ -810,9 +821,20 @@ static unsigned tcp_send(int k, unsigned usel, unsigned buf, unsigned len)
             cpy(BP(s->tb), src + done + m, n - m);
         s->tq += n;
         done += n;
+        s->more = done < len;
         tcp_output(s, 0);
     }
     return done;
+}
+
+static unsigned tcp_send(int k, unsigned usel, unsigned buf, unsigned len)
+{
+    unsigned r = tcp_put(k, usel, buf, len);
+    if (sk[k].more) {                   /* abgebrochen: was da ist, geht   */
+        sk[k].more = 0;
+        tcp_output(&sk[k], 0);
+    }
+    return r;
 }
 
 static unsigned tcp_recv(int k, unsigned usel, unsigned buf, unsigned len, unsigned flags,

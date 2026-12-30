@@ -102,7 +102,7 @@ static int32_t sys_write(const uint32_t *a)
         kobj_put(k);
         return r;
     } else if (k->kind == KO_PARALLEL) {
-        r = parport_write(k, a[1], a[2], a[3] == NK_TRY && a[4] == NK_TRY);
+        r = lpt_write(k, a[1], a[2], a[3] == NK_TRY && a[4] == NK_TRY);
         kobj_put(k);
         return r;
     } else if (k->kind == KO_VIEW) {
@@ -170,7 +170,7 @@ static int32_t sys_create(const uint32_t *a)
     }
     if (a[0] == NKO_SERIAL || a[0] == NKO_PARALLEL) {
         int32_t r;
-        struct kobj *k = (a[0] == NKO_SERIAL ? serial_open : parport_open)(a[1], &r);
+        struct kobj *k = (a[0] == NKO_SERIAL ? serial_open : lpt_open)(a[1], &r);
         return k ? give(k) : r;
     }
     if (a[0] == NKO_SOUND) {
@@ -1250,7 +1250,7 @@ static int32_t sys_fs_attach(const uint32_t *a)
     int32_t e = copy_in(&r, a[1], sizeof r);
     if (e)
         return e;
-    k = ufs_attach((a[0] | 0x20) - 'a', &r, &e);
+    k = ufs_attach(a[0] & NKFS_LPT ? a[0] : (a[0] | 0x20) - 'a', &r, &e);
     return k ? give(k) : e;
 }
 
@@ -1281,6 +1281,12 @@ static int32_t sys_fs_ctl(const uint32_t *a)
     uint32_t n = (a[0] | 0x20) - 'a';
     struct nk_fsreg r;
     int32_t e;
+    if (a[0] & NKFS_LPT) {
+        if (a[1] > NKFC_STOP)
+            return NK_E_ARG;
+        e = prn_ctl(a[0] & ~NKFS_LPT, a[1], &r);
+        return e || a[1] ? e : copy_out(a[2], &r, sizeof r);
+    }
     if (n >= 26 || !volumes[n])
         return NK_E_NOTFOUND;
     if (a[1] == NKFC_STOP)

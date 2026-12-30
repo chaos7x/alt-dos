@@ -132,6 +132,7 @@ static const struct { const char *drv, *text; } about[] = {
     { "RTL8139", "Realtek RTL8139" }, { "E100", "Intel PRO/100" }, { "UHCI", "USB 1.1 (UHCI)" },
     { "OHCI", "USB 1.1 (OHCI)" }, { "EHCI", "USB 2.0 (EHCI)" }, { "XHCI", "USB 3.0 (xHCI)" },
     { "USBHUB", "USB-Hub" }, { "USBHID", "USB-Tastatur und -Maus" }, { "USBSTOR", "USB-Speicher" },
+    { "USBPRINT", "Drucker an USB" },
     { "FLOPPY", "Diskettenlaufwerke" }, { "KBD", "Tastatur" }, { "MOUSE", "PS/2-Maus" },
     { "SERIAL", "Serielle Anschl\x81sse" }, { "PARPORT", "Druckeranschl\x81sse" },
     { "DISPLAY", "Anzeigedienst" }, { "SB", "Sound Blaster, AdLib, MPU-401" },
@@ -253,7 +254,7 @@ unsigned DosSysInfo(struct fapi_sysinfo *s)
             s->vga = 1;
         else if (d->cls == NKDC_SERIAL && n < 4)
             s->com[n] = (unsigned short)d->res[0];
-        else if (d->cls == NKDC_PARALLEL && n < 3)
+        else if (d->cls == NKDC_PARALLEL && d->bus != NKDB_USB && n < 3)
             s->lpt[n] = (unsigned short)d->res[0];
         else if (d->cls == NKDC_DRIVE && d->type[0] == 1 && fd < 2)
             s->fdtype[fd++] = (unsigned char)d->device;

@@ -81,10 +81,10 @@ void     serial_close(struct kobj *k);
 int32_t  serial_read(struct kobj *k, uint32_t buf, uint32_t len, int nowait);
 int32_t  serial_write(struct kobj *k, uint32_t buf, uint32_t len, int nowait);
 int32_t  serial_ctl(struct kobj *k, uint32_t p, uint32_t set);
-struct kobj *parport_open(uint32_t n, int32_t *err);    /* drivers/parport.c */
+struct kobj *lpt_open(uint32_t n, int32_t *err);        /* drivers/parport.c */
 int  parport_there(uint16_t port);
-void     parport_close(struct kobj *k);
-int32_t  parport_write(struct kobj *k, uint32_t buf, uint32_t len, int nowait);
+void     lpt_close(struct kobj *k);
+int32_t  lpt_write(struct kobj *k, uint32_t buf, uint32_t len, int nowait);
 
 /* sound.c: nur aufrufen, solange es eine Karte gibt */
 extern uint8_t snd_there;

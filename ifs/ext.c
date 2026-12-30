@@ -193,6 +193,35 @@ struct st {
 };
 static struct st st_tab[NSLOT];
 static struct st *S;
+
+/* ext2-Partitionen, die wir selbst als "in Benutzung" gekennzeichnet haben
+   (do_state): bei mehr Partitionen als Plaetzen haengt mount() sie neu ein
+   und hielte das fehlende VALID-Bit sonst fuer einen Absturz - das Laufwerk
+   waere bis zum Neustart nur noch lesbar */
+#define NOWN 16
+static struct { unsigned dev; unsigned long start; } own[NOWN];  /* start 0: frei */
+
+static int own_is(unsigned dev, unsigned long start)
+{
+    unsigned k;
+    for (k = 0; k < NOWN; k++)
+        if (own[k].start == start && own[k].dev == dev)
+            return 1;
+    return 0;
+}
+
+static void own_set(unsigned dev, unsigned long start, int on)
+{
+    unsigned k;
+    if (on && own_is(dev, start))
+        return;
+    for (k = 0; k < NOWN; k++)
+        if (on ? !own[k].start : own[k].start == start && own[k].dev == dev) {
+            own[k].dev = dev;
+            own[k].start = on ? start : 0;
+            return;
+        }
+}
 static unsigned clock_;
 static unsigned char ro_all;            /* /RO: alles nur lesend          */
 static unsigned uid_new, gid_new;       /* /UID: /GID: fuer neue Dateien  */
@@ -491,6 +520,8 @@ static int mount(void)
         p = dma();
     }
     lb = p[58] | ((unsigned)p[59] << 8);    /* s_state: 1 sauber, 2 Fehler */
+    if (own_is(S->dev, S->start))
+        lb |= 1;                            /* von uns, Platz war vergeben */
     S->dirty = (unsigned char)((lb & 3) != 1);
     S->rw = (unsigned char)(!ro_all && !S->dirty && !(inc & ~INC_RW) &&
             le32f(p + 76) <= 1 &&
@@ -836,15 +867,19 @@ static void do_read(struct ifs_req __far *r)
             far_cpy(MK_FP(r->sel, r->off + done), S->in + I_BLOCK + (unsigned)pos, n);
         } else {
             fb = pos >> S->bshift;
-            if (f->cache_clus && fb >= f->cache_pos && fb - f->cache_pos < f->cache_clus) {
+            /* fsdata gehoert mit IFS_F_TIME dem Kernel (Datum/Uhrzeit, 5701h) */
+            if (f->cache_clus && !(f->flags & IFS_F_TIME) && fb >= f->cache_pos &&
+                fb - f->cache_pos < f->cache_clus) {
                 b = f->fsdata ? f->fsdata + (fb - f->cache_pos) : 0;
             } else {
                 b = bmap(S->in, fb);
                 if (b == 0xFFFFFFFFUL)
                     return;
-                f->cache_pos = fb;
-                f->cache_clus = S->got;
-                f->fsdata = b;
+                if (!(f->flags & IFS_F_TIME)) {
+                    f->cache_pos = fb;
+                    f->cache_clus = S->got;
+                    f->fsdata = b;
+                }
             }
             if (!b) {                       /* Loch: Nullen             */
                 unsigned char __far *d = MK_FP(r->sel, r->off + done);
@@ -1885,8 +1920,8 @@ static int dir_add(unsigned long dir, unsigned long ino, unsigned char ft)
         return IFS_ERR;
     b = nb ? bmap(S->din, nb - 1) : 0;
     b = map_alloc(S->din, nb, b ? b + 1 : 0);
-    if (!b)
-        return S->err ? IFS_ERR : IFS_FULL;
+    if (!b)                                 /* (Block fuer Zeiger: do_write) */
+        return S->err || wr_inode(dir, S->din) ? IFS_ERR : IFS_FULL;
     S->db_ino = 0;
     mset0(S->db, bs);
     put32(S->db, ino);
@@ -2029,6 +2064,8 @@ static void set_ro(unsigned char *in, int ro)
     put16(in + I_MODE, m);
 }
 
+static int unlink_ino(unsigned long ino, int isdir);
+
 static int do_create(struct ifs_req __far *r)
 {
     unsigned long dir, ino;
@@ -2066,7 +2103,8 @@ static int do_create(struct ifs_req __far *r)
         S->in_no = ino;
         k = dir_add(dir, ino, 1);
         if (k) {
-            ino_free(ino, 0);
+            if (k == IFS_FULL)
+                unlink_ino(ino, 0);
             return k;
         }
     }
@@ -2113,9 +2151,10 @@ static void do_write(struct ifs_req __far *r)
                 goal = bmap(S->in, fb - 1);
             b = map_alloc(S->in, fb, goal ? goal + 1 : S->first_data +
                           (udivmod(f->first - 1, S->ipg) << S->bpgsh));
-            if (!b) {
-                full = !S->err;
-                break;
+            if (!b) {                       /* der Inode geht trotzdem auf */
+                full = !S->err;             /* die Platte: ein Block fuer  */
+                chg = 1;                    /* Zeiger kann schon belegt    */
+                break;                      /* sein                        */
             }
             chg = 1;
             if ((fb << S->bshift) < f->size) {
@@ -2283,9 +2322,13 @@ static int do_mkdir(struct ifs_req __far *r)
     S->db[20] = S->db[21] = '.';
     if (wr_blk(b, S->db) || wr_inode(ino, S->in))
         return IFS_ERR;
+    S->in_no = ino;
     k = dir_add(dir, ino, 2);
-    if (k)
-        return k;                           /* (Inode bleibt: e2fsck)   */
+    if (k) {
+        if (k == IFS_FULL)                  /* sonst bliebe ein Verzeichnis */
+            unlink_ino(ino, 1);             /* ohne Namen zurueck           */
+        return k;
+    }
     return links_add(dir, 1) ? IFS_ERR : 0;
 }
 
@@ -2339,8 +2382,13 @@ static int do_move(struct ifs_req __far *r)
     if (split_path(r->path2, r->de.name))
         return IFS_ERR;
     ddir = S->ent.ino;
-    if (find_last(ddir) == 0 && S->ent.ino != ino)
-        return IFS_EXIST;
+    if (find_last(ddir) == 0) {
+        if (S->ent.ino != ino || ddir != sdir || S->ent.rawl != rl)
+            return IFS_EXIST;
+        for (k = 0; k < rl; k++)            /* nur derselbe Eintrag (Gross/ */
+            if (S->ent.raw[k] != raw[k])    /* Klein), kein harter Link     */
+                return IFS_EXIST;
+    }
     if (isdir)                              /* nicht in sich selbst     */
         for (up = ddir, k = 0; up != ROOT_INO; k++) {
             if (up == ino || k > 64)
@@ -2349,8 +2397,9 @@ static int do_move(struct ifs_req __far *r)
                 return IFS_ERR;
             up = S->ent.ino;
         }
-    if (dir_add(ddir, ino, ft))
-        return IFS_ERR;
+    k = dir_add(ddir, ino, ft);
+    if (k)
+        return (int)k;
     if (find_raw(sdir, ino, raw, rl) || dir_del(sdir))
         return IFS_ERR;
     if (isdir && sdir != ddir) {            /* ".." umsetzen            */
@@ -2475,10 +2524,8 @@ static int do_link(struct ifs_req __far *r)
         return IFS_ERR;
     S->in_no = ino;
     k = dir_add(dir, ino, 7);
-    if (k) {
-        trunc_blocks(S->in, 0);
-        ino_free(ino, 0);
-    }
+    if (k == IFS_FULL)
+        unlink_ino(ino, 0);
     return k;
 }
 
@@ -2575,7 +2622,10 @@ static int do_state(unsigned on)
     put32f(p + 48, S->now);                 /* s_wtime                */
     p[58] = (unsigned char)st;
     p[59] = (unsigned char)(st >> 8);
-    return wr(2) ? IFS_ERR : 0;
+    if (wr(2))
+        return IFS_ERR;
+    own_set(S->dev, S->start, on);
+    return 0;
 }
 
 /* Abschnitte der Datei f (8 Byte je: Stelle, Sektor; 512-Byte-Einheiten) */
@@ -3221,6 +3271,8 @@ static void request(void)
     S->busy = 1;
     cp_fetch();
     tz_fetch();
+    if (r->cmd == IFSM_PROBE || (r->cmd == IFSM_MOUNT && r->n == 1))
+        own_set(r->dev, r->start, 0);       /* die Platte zaehlt        */
     if (r->cmd == IFSM_PROBE) {
         if (mount() == 0) {
             r->result = S->dirty;           /* Bit 0: AUTOCHECK (UEXT) */
@@ -3284,8 +3336,9 @@ static void request(void)
             break;
         copy_name(r->de.name, S->ent.name, IFS_NAMELEN);
         make_alias((unsigned char *)S->ent.name, S->ent.nlen, S->ent.u, S->alias);
-        if (S->ent.name[0] == '.' && S->ent.nlen <= 2)
-            S->alias[0] = 0;
+        if (S->ent.name[0] == '.' &&
+            (S->ent.nlen == 1 || (S->ent.nlen == 2 && S->ent.name[1] == '.')))
+            S->alias[0] = 0;                /* nicht ".a"                */
         copy_name(r->de.sname, S->alias, 13);
         r->de.attr = attr_of();
         r->de.size = (r->de.attr & ATTR_DIR) ? 0 : i_size(S->in);
@@ -3319,7 +3372,11 @@ static void request(void)
                 r->result = (unsigned short)IFS_WP;
                 break;
             }
+            S->err = 0;
             k = do_label(r);
+            if (w_end())                    /* ext3: ins Journal, sonst ist */
+                k = IFS_ERR;                /* der Name beim Abmelden weg   */
+            S->err = 0;
             if (k)
                 r->result = (unsigned short)k;
             else

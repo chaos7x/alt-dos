@@ -622,6 +622,8 @@ static int do_to16(void)
         goto werr;
     for (i = 0; i < 512; i++)           /* zum Wiederfinden (set_ptype) */
         ob[i] = b[i];
+    if (!all_written())
+        goto werr;
     DosClose(hd);
     if (fi.flags & FSI_GPT ? gpt_settype(fi.disk, fi.hidden, fi.hidden, GT_DATA, sec)
                            : set_ptype2(fi.hidden))

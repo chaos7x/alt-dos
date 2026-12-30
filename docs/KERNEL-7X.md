@@ -219,7 +219,8 @@ vor dem Bauen je Punkt nachlesen.
 | Subsysteme bei Bedarf | Dienststart beim ersten Zugriff (inetd) | OS/2 und POSIX erst beim ersten Programm | wie NT |
 | CPU-Varianten | Befehle beim Start einsetzen (`alternatives`) | eigene HAL und Kernel je Rechnerart | wenige Stellen beim Start festlegen, keine Abfrage im laufenden Weg |
 
-**WOW, beim Entwurf zu entscheiden:** NT startet Win16-Programme in der
+**WOW, ein Prozess oder mehrere** (offen; der Weg selbst steht fest, siehe
+„Win16 und DOS-Box“): NT startet Win16-Programme in der
 Vorgabe **gemeinsam** in einem Prozess und nur auf Wunsch getrennt
 (`START /SEPARATE`). Das spart RAM, dafür reißt ein Absturz die anderen
 Win16-Programme mit. Der Fahrplan sieht bisher eigene Prozesse vor; mit
@@ -280,6 +281,43 @@ Kernel: native API (neutral, nur für Subsysteme, wie ntdll bei NT)
 Offen ist, wo genau die Grenze liegt: Viele Wine-DLLs setzen auf
 `ntdll`-Funktionen und auf Interna von Wines eigenem USER32/GDI32. Welche
 DLLs sich ohne diese einsetzen lassen, ist je DLL zu prüfen.
+
+## Win16 und DOS-Box: vorbereitet für 64 Bit
+
+Entscheidung des Nutzers (30.12.2026). Ein 64-Bit-Kernel (8.x) kann 16-Bit-Code
+im Protected Mode weiter direkt ausführen, den V86-Modus gibt es dort nicht mehr.
+Win16 kommt also ohne Umbau mit, die DOS-Box nur, wenn sie richtig geschnitten
+ist. Gebaut ist davon noch nichts.
+
+**Win16 (WOW)** ist ein gewöhnlicher 32-Bit-Prozess über Win32. In der 8.x läuft
+er wie jedes 32-Bit-Programm über WOW64.
+
+Der Weg ist entschieden (ebenfalls 30.12.2026): **erst Win32, darauf Win16.** USER und
+GDI gibt es nur einmal, als Win32; die 16-Bit-Fassungen sind dünne Hüllen, die
+durchreichen. Lader, OLE 2, DDE, Dialoge und Multimedia der 6.x kommen mit, soweit sie
+passen, ebenso die Eigenheiten, auf die Word, Excel und Corel angewiesen sind. Das
+USER/GDI der 6.x ist Vorlage für die Win32-Fassung, und die Testreihe gegen Windows
+3.1 (`docs/WIN16-TEST.md`) prüft, was beim Umsetzen abweicht. In der 6.x ändert sich
+nichts.
+
+Vier Regeln:
+
+1. Fenster- und GDI-Handles bleiben so klein, dass sie in 16 Bit passen, sonst
+   führt WOW eine Umsetzungstabelle.
+2. WOW setzt weder den V86-Modus noch die DOS-Box voraus. DOS-Aufrufe der
+   Win16-Programme beantwortet es selbst.
+3. Der Kernel hat eine LDT je Prozess, auch später mit 64 Bit.
+4. WOW ruft nur Win32 auf, nie den Kernel.
+
+**Die DOS-Box** hat zwei Teile mit einer festen Schnittstelle dazwischen:
+
+| Teil | Inhalt | 7.x | 8.x |
+|---|---|---|---|
+| Ausführer (austauschbar) | führt den Real-Mode-Code aus und meldet Fallen, Ports und Interrupts nach oben | V86-Modus | VT-x/AMD-V, ohne das ein Emulator |
+| Umgebung (bleibt) | Falle zum System (DEM), nachgebildete Geräte, `ATDOSCM.SYS` | dieselbe | dieselbe |
+
+Die Umgebung darf deshalb nie selbst in den V86-Rahmen oder die Seitentabellen
+greifen: Register, Speicher der Box und Interrupts gibt es nur über den Ausführer.
 
 ## Laufwerksbuchstaben
 

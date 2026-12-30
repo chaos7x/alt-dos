@@ -117,7 +117,7 @@ Befehlszeile. Neues nur hinten.
 | `drivers/netcard.h`, dazu `tulip.c`, `pcnet.c`, `rhine.c`, `epic.c`, `dp83815.c`, `e1000.c`, `ne2000.c`, `el3.c`, `wd8003.c`, `el2.c` | weitere Netzkarten: gemeinsame Hülle und je Karte Suche und Start (siehe „Netz“) |
 | `../drivers/chip/` | Kartenkerne, gemeinsam mit 5.x und 6.x |
 | `fapi/` | FAPI32: `fapi32.h` und die Bibliothek `libfapi32.a` |
-| `print/`, `drivers/parport.c`, `include/page.h` | Drucken: Einstellungen, Seitendatei, Bild daraus; LPT1 bis LPT3 (siehe „Drucken“) |
+| `print/`, `drivers/parport.c`, `drivers/usbprn.c`, `include/lpt.h`, `include/page.h` | Drucken: Einstellungen, Seitendatei, Bild daraus; LPT1 bis LPT3 (siehe „Drucken“) |
 | `sound.c`, `drivers/sb.c`, `isasnd.c`, `ac97.c`, `es137x.c`, `hda.c`, `snd.h` | Mischer und Hüllen der Soundkarten (siehe „Klang“) |
 | `gui/`, `mkres.py` | Fenster für Programme der FAPI32 (`Gui...` wie in der 6.x), Bibliothek `libgui32.a` |
 | `winfile/` | Datei-Manager von Microsoft (MIT) |
@@ -125,7 +125,7 @@ Befehlszeile. Neues nur hinten.
 | `chk/` | Prüfkern für FAT mit `CHKDSK.EXE` und `AUTOCHK.EXE`; `host.c` macht daraus ein Programm für den Baurechner |
 | `config.c`, `CONFIG.SYS`, `AUTOEXEC.CMD` | CONFIG.SYS lesen, AUTOCHK starten (danach freigegeben); Startdateien des Plattenabbilds |
 | `prog/`, `progs.asm` | Programme in Ring 3: Befehlszeile `SHELL` (im Kernel), Konsolendienst `CONHOST`, `HALLO`, `PTEST` (auf der Platte), `DTEST` (nur auf den Testplatten) |
-| `selftest.c`, `testsched.c`, `prog/ptest.c`, `prog/dtest.c`, `prog/wtest.c`, `mkdisk.py`, `qemutty.py`, `shelltest.py`, `cmdtest.py`, `sesstest.py`, `tasktest.py`, `starttest.py`, `writetest.py`, `chktest.py`, `chkboot.py`, `fmttest.py`, `fmtboot.py`, `guitty.py`, `guitest.py`, `pmtest.py`, `filetest.py`, `apptest.py`, `osftest.py`, `diskmantest.py`, `termtest.py`, `ctltest.py`, `printtest.py`, `helptest.py`, `soundtest.py`, `soundui.py`, `pulse.py`, `rectest.py`, `recui.py`, `prog/mcitest.c`, `test.sh` | Prüfungen |
+| `selftest.c`, `testsched.c`, `prog/ptest.c`, `prog/dtest.c`, `prog/wtest.c`, `mkdisk.py`, `qemutty.py`, `shelltest.py`, `cmdtest.py`, `sesstest.py`, `tasktest.py`, `starttest.py`, `writetest.py`, `chktest.py`, `chkboot.py`, `fmttest.py`, `fmtboot.py`, `guitty.py`, `guitest.py`, `pmtest.py`, `filetest.py`, `apptest.py`, `osftest.py`, `diskmantest.py`, `termtest.py`, `ctltest.py`, `printtest.py`, `lpttest.py`, `helptest.py`, `soundtest.py`, `soundui.py`, `pulse.py`, `rectest.py`, `recui.py`, `prog/mcitest.c`, `test.sh` | Prüfungen |
 
 Ausnahme von der Grenze: `memcpy`/`memset` in `print.c` enthalten
 x86-Befehle.
@@ -1096,7 +1096,9 @@ auch mit https. Die Programme sind die Quellen der 6.x.
   nach.
 - **TCP:** Neuversand nach gemessener Laufzeit, schneller Neuversand
   (NewReno), Lücken im Empfang werden aufgehoben, verzögerte Bestätigung,
-  Nagle, zufällige Sequenznummern und Ports, Schutz gegen untergeschobene
+  Nagle in der Fassung von Minshall (ein kurzes Paket wartet nur auf ein früheres
+  kurzes; ein ACK, das Linux 40 ms zurückhält, bremst so das Schreiben auf Netzlaufwerke
+  nicht mehr), zufällige Sequenznummern und Ports, Schutz gegen untergeschobene
   Pakete nach RFC 5961. Der Empfangspuffer fasst 60 KB, unter 8 MB RAM 16 KB;
   Seiten bekommt er erst, wenn Daten da sind.
 - **Native API:** `NK_SOCKET`, `NK_SOCKCTL`, `NK_SENDTO`, `NK_RECVFROM`,
@@ -1183,7 +1185,7 @@ auf beiden Linien.
   Überschreiben.
 
 **Grenzen:** kein Kerberos (also Anmeldung mit Kennwort, nicht über
-`LOGON`), keine Netzdrucker, keine Sperren über das Netz hinweg, keine Dateien
+`LOGON`), keine Sperren über das Netz hinweg, keine Dateien
 über 4 GB. Namen, die es in Codepage 437 nicht gibt, sind nicht erreichbar.
 
 **Kosten:** `ATDOS.SYS` hat 185,2 KB (vorher 177,2), SMBCLI 52, NET 36 KB
@@ -1203,6 +1205,10 @@ der ersten Fassung des AES-Kerns waren es 280 KB/s, die Runden stehen seitdem in
 Assembler (`fapi/crypt32.c`). Wo es auf Tempo ankommt und das Netz
 vertrauenswürdig ist, hilft `NET USE … /NOSIGN`, sofern der Server keine
 Signatur verlangt.
+
+Schreiben auf einen echten Linux-Rechner (nicht das Netz von QEMU, `smbtest.py -tap`), 3 MB
+in QEMU: 1,4 s, vor dem 30.12.2026 5,4 s. Den Fehler hatte die 6.x auch
+(`docs/NETZWERK.md`).
 
 ## USB
 
@@ -1775,9 +1781,28 @@ Der Weg einer Seite:
 3. **Der Anschluss ist nur ein Name.** `LPT1` bis `LPT3` öffnet `DosCreate` als `NKO_PARALLEL`
    (`drivers/parport.c`), `FILE:` schreibt nach `\DOS\DRUCK.PRN`.
 
-**Für später:** Ein Drucker an USB oder im Netz ist ein weiterer Name neben LPT1. Zu ändern
-sind dann die Liste der Anschlüsse in der Systemsteuerung und die Stelle, die den Namen öffnet
-(`lib_com_open`); Programme, Seitendatei und Druckmodule bleiben, wie sie sind.
+**Drucker an USB und im Netz** (30.12.2026, Auftrag des Nutzers) sind weitere Namen
+LPT1 bis LPT3; Programme, Seitendatei und Druckmodule merken davon nichts.
+
+- **Ein Name, zwei Belegungen** (`include/lpt.h`, Tabelle in `drivers/parport.c`): unten die
+  Hardware, darüber ein Programm, das den Namen umlenkt. Parallelanschlüsse kommen zuerst,
+  ein USB-Drucker bekommt beim Stecken den ersten freien Namen und gibt ihn beim Abziehen
+  zurück. Einzutragen ist nichts.
+- **USB** (`drivers/usbprn.c`, an UHCI, OHCI, EHCI und xHCI): Drucker, die PCL, PostScript,
+  ESC/P oder Text verstehen. Reine Windows-Drucker („GDI“) meldet der Treiber mit einer Warnung.
+  Nimmt der Drucker nichts an, bleibt der Bus frei, und kein Byte geht verloren oder doppelt
+  hinaus. Wird er mitten im Auftrag abgezogen, wartet PRINT und druckt nach dem
+  Wiederanstecken weiter; PRINT sendet dabei nur den Rest, ein Drucker, der ausgeschaltet
+  war, hat den Anfang der Seite also nicht mehr.
+- **Netz:** `NET USE LPT2: tcp://…`, `lpr://…` oder `ipp://…` (und Netzdrucker auf einem
+  Server mit SMB, `NET USE LPT2: \\server\drucker`) startet wie in der 6.9 einen Dienst in
+  Ring 3 (`LPR`, `SMBCLI`), der den Namen bedient. Der Kernel weiß vom Protokoll nichts: es ist
+  derselbe Weg wie bei den Netzlaufwerken, nur mit `NKFS_LPT` statt eines Buchstabens.
+  Jedes Öffnen bis Schließen ist ein Auftrag. `LPR Ziel Datei` druckt ohne Namen.
+- **Anzeige:** Die Systemsteuerung sagt unter „Drucker“ neben dem Anschluss, was daran hängt,
+  die Diagnose nennt den Namen beim USB-Gerät.
+- `ECHO` schreibt wie in der 6.x nur einen Zeilenvorschub; Drucker im Textbetrieb machen
+  daraus Treppen. `PRINT` und die Oberfläche sind nicht betroffen.
 
 - **Einstellungen** stehen wie in der 6.x in der WIN.INI (Drucker, Anschluss, Papier, Lage,
   Auflösung, Farbe). Die Liste der Drucker entsteht beim Bauen aus den Modulen
@@ -1796,7 +1821,8 @@ sind dann die Liste der Anschlüsse in der Systemsteuerung und die Stelle, die d
 
 **Grenzen:** kein Drucken aus der Textoberfläche außer mit `PRINT` und `COPY … LPT1`; kein
 Auswahldialog je Auftrag, es gilt der Standarddrucker. Ohne Interrupt: PRINT fragt den Drucker
-ab und schläft dazwischen. Keine EPP-/ECP-Betriebsarten, keine Rückmeldung vom Drucker.
+ab und schläft dazwischen. Keine EPP-/ECP-Betriebsarten, keine Rückmeldung vom Drucker
+(Papier, Tinte), auch nicht an USB. Kein Drucker, der nur IPP über USB oder TLS kann.
 
 ## Hilfe
 
@@ -2544,7 +2570,12 @@ hoch und quer, liest PCL, PostScript (Ghostscript) und die Nadeldaten zurück un
 Lage und Farben; dann zwei Aufträge aus dem Editor, einen davon im Druck-Manager gelöscht,
 beim anderen jede Zeile gezählt. QEMU: 486 mit 4 MB, 32 MB, UEFI. Von Hand dazu
 Schreibprogramm (vier Seiten mit Bildern), Terminal, Kalender, `FILE:` und ein Rechner ohne
-Druckeranschluss. 86Box: 486SP3C mit Epson-Nadeldrucker und P3B-F mit PostScript-Drucker,
+Druckeranschluss. `lpttest.py` (30.12.2026) druckt über USB auf einen nachgebildeten
+Drucker (`tools/usbprn.py`), der stockt, wird abgezogen und wieder gesteckt, an allen vier
+Arten von Controllern, dazu über Port 9100, LPR und IPP; jedes Byte muss genau einmal
+ankommen. Einen USB-Drucker hat 86Box nicht; dort liefen
+nach dem Umbau USB-Tastatur, Stick (12 MB hin und zurück, gleich) und LPT1 am 486SP3C
+(OPTi, OHCI) und am P3B-F (UHCI). 86Box: 486SP3C mit Epson-Nadeldrucker und P3B-F mit PostScript-Drucker,
 beide Seiten wie in QEMU. Nicht geprüft: echte Hardware und echte Drucker.
 
 **Hilfe** (28.12.2026): `helptest.py` drückt `F1` in zehn Programmen und im
@@ -2746,9 +2777,19 @@ an. Beide 0 Fehler, ebenso die übrigen Prüfungen der Oberfläche. 86Box (486DX
 4 MB, P3B-F): Paintbrush, Einfügen ins Schreibprogramm, Reversi, Festplatten-Manager.
 Der 16-Bit-Bau läuft weiter durch.
 
+**Abgleich mit der Durchsicht der 6.x** (30.12.2026, `main` bis `fd2c105c`): Die
+gemeinsamen Quellen sind übernommen. Eigene Stellen der 7.x, die dort Fehler hatten, sind
+gegengelesen (FAT, CHKDSK, ISO 9660, Audio-CD, MIDI). Gefunden und behoben: Auf einer
+ganz vollen HPFS-Platte konnten beim Löschen und Umbenennen andere Namen desselben Verzeichnisses verloren
+gehen, weil zum Teilen eines Knotens kein Platz mehr da war. Jetzt belegt der Kernel ihn vorher
+(`hold` in `hpfs.c`) und meldet sonst „voll“, ohne etwas zu ändern. `kernel7/hpfsvoll.py`
+füllt dazu Platten bis zum letzten Sektor, löscht und benennt um: 600 Läufe ohne Fehler, die
+alte Fassung verlor in 2 von 12 Läufen Namen. Reine Programmlogik, geprüft auf dem
+Baurechner und in QEMU.
+
 ## Nächste Schritte (Vorschlag)
 
-1. Makrorecorder und die fehlenden Seiten der Systemsteuerung. Drucker an
-   USB (`USBPRINT`) und im Netz (Port 9100, LPR) nach der 6.9.
+1. Nachrichten im Netz (`NET SEND`), Makrorecorder und die fehlenden Seiten
+   der Systemsteuerung.
 2. Weitere Grafikkarten (erst nach Rücksprache); Sektoren zu 4 KB.
 3. CFDISK, für Platten, die andere Systeme mit GPT angelegt haben.

@@ -21,6 +21,7 @@
  */
 #include "drvlib.h"
 #include "drvinfo.h"
+#define VIO_RESTART
 #include "virtio.h"
 
 #define F_RO        0x00000020UL        /* VIRTIO_BLK_F_RO               */
@@ -80,9 +81,12 @@ static int req(unsigned u, unsigned t, unsigned long l, unsigned long buf, unsig
             proc_block(EV(u), 2);       /* kehrt mit STI zurueck         */
         else
             sti();
-        if ((unsigned)(ticks() - t0) > (t == T_FLUSH ? 3000 : 1000))
-            return 1;                   /* Frist: 10 s, FLUSH 30 s (fsync
-                                           des Wirts)                    */
+        if ((unsigned)(ticks() - t0) > 3000) {
+            vio_restart(v, F_RO | F_FLUSH);     /* Frist: 30 s, der    */
+            vio_status(v->io, VS_ACK | VS_DRIVER | VS_DOK);     /* Wirt     */
+            h[16] = 0xFF;                       /* sichert evtl. gerade  */
+            return 1;
+        }
     }
     vq_get(v, &ln);
     return h[16] != 0;

@@ -270,6 +270,7 @@ void set_time(uint32_t t);
 /* --- ufs.c: Laufwerke, die ein Programm bedient (nkapi.h) ---------------- */
 
 struct nk_fsreg;
+int  prn_ctl(uint32_t n, uint32_t what, struct nk_fsreg *r);    /* NKFS_LPT + n */
 struct kobj *ufs_attach(uint32_t letter, const struct nk_fsreg *r, int32_t *err);
 void ufs_close(struct kobj *k);         /* [I] letzter Verweis des Dienstes */
 int  ufs_get(struct kobj *k, uint32_t rq, uint32_t buf, uint32_t ms);

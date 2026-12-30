@@ -674,6 +674,8 @@ static int do_convert(void)
         goto werr;
     for (i = 0; i < 512; i++)           /* zum Wiederfinden (set_ptype) */
         ob[i] = b[i];
+    if (!all_written())
+        cv_err = 1;
     DosClose(hd);
     if (cv_err) {
         puts("Fehler beim Umwandeln - das Laufwerk ist besch\x84" "digt.\n");

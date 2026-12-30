@@ -53,6 +53,13 @@ Dateizeiger und Pipes mehrerer Threads in OS/2-Programmen
 (`docs/OS2-1X.md`); `FAPI_SEEK` prüfte die Adresse des Ergebnisses nur auf
 Lesen.
 
+„Anzeige“ in der Systemsteuerung (30.12.2026, vom Nutzer gemeldet, auch in
+6.8.2 und 5.8.1): der Bildschirm wurde beim Öffnen für Sekunden schwarz, weil
+die Modi der Karte erst dann abgefragt wurden (6.x: Hunderte BIOS-Aufrufe,
+bei denen eine Matrox nichts zeigt; 5.x: die Modi werden dabei probeweise
+eingestellt). Die Oberfläche fragt jetzt schon beim Start, der Kernel merkt
+sich die Liste (`docs/TREIBER.md`, Matrox, Nachtrag 30.12.2026).
+
 Zweite Durchsicht nach gewöhnlichen Fehlern (29.12.2026, auf Wort des Nutzers
 auch in 6.8.2 und 5.8.1; alle stecken auch in 6.8.1 und 5.8), dazu rund
 360 Aufrufe der Textwerkzeuge mit Linux verglichen, geprüft in QEMU:
@@ -107,6 +114,225 @@ und `MACH64.SYS`. 86Box P3B-F mit einem Prüfbau, der jede Liste am Ende
 ablehnt (Millennium 6.9 und 6.8, Trio3D/2X und Rage Pro 6.8): vorher lief die
 Karte bei Matrox und S3 fast immer noch, nachher nie; bei der Rage Pro war sie
 auch vorher immer schon fertig.
+
+Teil 5 (30.12.2026), SCSI- und VirtIO-Treiber, Funde:
+- `VIOBLK.SYS`, `VIOSCSI.SYS`: stand der Wirt länger still als die Frist (10 s
+  bzw. 30 s), blieb der abgelaufene Auftrag in der Warteschlange. Seine späte
+  Antwort galt dann für den nächsten Auftrag, ab da war alles um einen
+  verschoben: falsche Daten, beide FATs zerstört, COPY meldete Erfolg. Jetzt
+  wird das Gerät nach einer Fristüberschreitung zurückgesetzt und der Auftrag
+  wiederholt (`vio_restart` in `drivers/virtio.h`), Frist jetzt bei beiden 30 s.
+- Kernel: ein Auftrag je Laufwerk hatte nur 28 Byte, CD-Befehle (`blk_cmd`)
+  schreiben aber 34. Sie änderten Einheit, Status und Sektornummer im Auftrag
+  des nächsten Laufwerks; wiederholte dessen Treiber gerade einen Befehl, traf
+  der die falsche Platte oder den falschen Sektor. `DRQ_SIZE` ist jetzt 36, der
+  Übersetzer prüft es.
+- CD-Audio an `AIC7XXX.SYS`, `IDE.SYS`, `AHCI.SYS`: der zweite Versuch schickte
+  den Befehl, den inzwischen ein anderes Laufwerk gebaut hatte.
+- `NCR5380.SYS`: blieb ein Byte mitten in den Daten hängen, gab das Laufwerk
+  den Bus nie mehr frei, jeder weitere Zugriff scheiterte bis zum Neustart.
+  Jetzt Bus-Reset und Wiederholung.
+- `AHA1740.SYS`: ein READ/WRITE mit zu wenig Daten galt als gut.
+- FDISK nennt NTFS-Partitionen, Reversi nimmt die Stufe „Experte“ an (beides
+  Hinweise aus der 7.x).
+
+Geprüft: QEMU (VirtIO 0.9 und 1.0, Wirt 14 und 36 s angehalten, alt und neu),
+86Box P3B-F mit AHA-2940U, T130B und Audio-CDs an SCSI und IDE, alt und neu mit
+Prüfbauten, die den ersten CD-Versuch bzw. ein Byte scheitern lassen; AIR 54TDP
+mit AHA-1740 (nur der Normalfall, zu kurze Übertragungen kennt 86Box nicht).
+Bei AHCI und IDE ist der zweite Versuch am Code nachgewiesen.
+
+Teil 6 (30.12.2026), Dateisysteme im Kernel (`fat.c`, `blkmnt.c`, `floppy.c`,
+`werr.c`, `dncache.c`), Funde, alle in `fat.c`:
+- Diskette: scheiterte das Schreiben der letzten Spur eines DosWrite, meldete
+  der Aufruf Erfolg. COPY sagte „1 Datei(en) kopiert“, die Datei war kaputt.
+- Eine offene Datei ließ sich über ihren Kurznamen (`LANGER~1.TXT`) löschen
+  oder umbenennen, ihre Cluster waren dann frei. DOS-Programme kennen nur den
+  Kurznamen. Jetzt „wird benutzt“ (`fat_same`).
+- `MOVE "Langer Ordner" LANGER~1\U\X` schob einen Ordner in sich selbst, sein
+  ganzer Inhalt war weg. Jetzt ein Fehler.
+- Datenträger voll, lange Namen in `EA DATA. SF`: ein halber Satz blieb stehen,
+  alle späteren langen Namen gingen verloren; MD ließ einen Ordner zurück,
+  dessen Cluster frei war.
+- `LONGNAMES=` wirkte nicht auf Platten aus `BASEDEV=` (sie sind vor der Zeile
+  eingehängt), und mit `VFAT` waren Namen in `EA DATA. SF` nicht mehr zu sehen. Jetzt
+  gilt die Zeile überall (`fat_lfncfg`), ein Laufwerk mit `EA DATA. SF` bleibt
+  dabei.
+- Eine Datei über 4 GB hinaus verlängern überschrieb ihren Anfang.
+- Ab 999 ähnlichen langen Namen in einem Ordner bekamen alle weiteren denselben
+  Kurznamen. Jetzt danach `NAxxxx~n` mit Prüfzahl wie NT.
+- Namen, die mit dem Zeichen E5h beginnen (CP437 „σ“, CP850 „Õ“), waren gleich
+  nach dem Anlegen unsichtbar. Jetzt steht dort 05h wie bei MS-DOS.
+- Beschädigte Laufwerke: ein Ordner mit unmöglichem Startcluster schrieb außer-
+  halb der Partition, eine Kette im Kreis hielt das System an, RD löschte einen
+  Ordner, dessen Inhalt nicht lesbar war.
+
+`blkmnt.c` liegt jetzt in KTEXT4 (KTEXT2 war voll). Geprüft in QEMU, alt und neu
+nebeneinander, mit Schreib- und Lesefehlern aus `blkdebug`, danach `fsck.fat`.
+
+Teil 7 (30.12.2026), Dateisystem-Module (`HPFS.IFS`, `EXT.IFS`, `EXFAT.IFS`,
+`ISO9660.IFS`), `modfs.c`, `ufs.c`, `loop.c`. Funde:
+- HPFS, Laufwerk fast voll: brauchte ein Eintrag mehr Platz im Verzeichnisbaum,
+  als frei war, verschwanden Dateien aus dem Ordner bzw. beim MOVE die Datei
+  selbst (im Test 5 von 20), dazu verlorene Sektoren. Jetzt wird der Platz
+  vorher geholt (`reserve`), und scheitert es, bleibt alles, wie es war.
+- HPFS: RD eines Ordners mit erweiterten Attributen (Ordner aus OS/2) ließ deren
+  Sektoren belegt; ein Lesefehler wurde als „gibt es nicht“ gemerkt; `.profile`
+  hieß in der DOS-Box „.“ (Kurzname fehlte, bei ext und exFAT für `.a`).
+- ext2, mehr als zwei Partitionen: das zuerst beschriebene Laufwerk war danach bis
+  zum Neustart schreibgeschützt und galt beim nächsten Start als nicht sauber
+  (`own_is`).
+- ext3: LABEL ging beim Herunterfahren verloren (stand nur im Journalpuffer).
+- ext2/ext3 voll: MD und das Anlegen einer Datei ließen einen Inode ohne Namen
+  zurück, Anhängen an eine Datei einen belegten Block ohne Datei.
+- ext2/ext3: REN auf den Namen eines anderen harten Links derselben Datei legte
+  zwei gleiche Einträge an. Jetzt „existiert bereits“.
+- ext2/ext3 und CD: nach dem Setzen von Datum und Uhrzeit über das Handle
+  (`DosSetFileInfo`) scheiterte das Weiterlesen derselben Datei. CDs lehnen es
+  jetzt ab.
+- CD mit langen Namen: `ABC~1.TXT` konnte `abc defghi.txt` öffnen statt der Datei
+  mit diesem Kurznamen.
+- exFAT mit Schreibteil (`EXFAT_RW`, nicht in den Abbildern): Löschen einer Datei
+  über 4 GB gab nur einen Teil frei; solche Dateien sind jetzt nur lesbar.
+
+`modfs.c`, `ufs.c` und `loop.c` ohne Fund. Geprüft in QEMU, bis auf den
+Lesefehler und exFAT alt und neu nebeneinander, danach `hpfsck.py`, `e2fsck -fn`,
+`fsck.exfat -n`; dazu CONVERT FAT ↔ HPFS und XCOPY hin und zurück.
+
+Teil 8 (30.12.2026), Prüfprogramme (`UFAT`, `UFAT32`, `UHPFS`, `UEXT`, `UEXFAT`
+mit CHKDSK, FORMAT, CONVERT, DEFRAG, UNDELETE) und `UGROW`. Funde:
+- `CHKDSK /F` auf FAT und FAT32: war ein Sektor eines Ordners nicht lesbar oder
+  waren Ordner mehr als 24 Ebenen tief, galt alles darunter als verloren und wurde
+  freigegeben. Jetzt sucht CHKDSK dann nicht nach Verlorenem und sagt es; die
+  Tiefe reicht bis 64. exFAT (`EXFAT_RW`) ebenso.
+- `CHKDSK /F` auf FAT: im Kreis laufende Ordnerketten und ungültige
+  Unterordner wurden gemeldet, aber nie behoben; mehr als 64 verwaiste
+  Namensketten galten als entfernt, waren es aber nicht.
+- HPFS: `CHKDSK /F` gab die bei FORMAT gefundenen fehlerhaften Sektoren wieder
+  frei; CONVERT FAT nach HPFS und zurück vergaß sie auch. Datei mit mehr Platz als
+  Größe (Strom weg beim Kopieren) wurde nie behoben, das Laufwerk bei jedem Start
+  geprüft; jetzt wird der Rest frei (`bt_trim`).
+- HPFS nach FAT: erweiterte Attribute von Ordnern gingen ohne Meldung verloren.
+- FAT nach ext2/ext3: fiel die letzte, zu kurze Blockgruppe weg, stimmte die Zahl
+  der Inodes nicht, `e2fsck` lehnte das Ergebnis ab.
+- ext2/ext3 nach FAT brach bei Namen wie `x1Q` und `x20` ab (gleiche Prüfzahl).
+- ext3 mit beschädigtem Journal und einem weiteren Fehler: der Journal-Inode war
+  gelöscht, der Superblock verlangte ihn noch. Beschädigter letzter Eintrag eines
+  Ordners mit weniger als 12 Byte Rest wurde nie repariert.
+- Verzögerte Schreibfehler: FORMAT meldete Erfolg, obwohl Sektoren nicht
+  geschrieben wurden, CONVERT, SYS und UGROW fragten auch nicht danach; CONVERT prüft jetzt vor dem letzten Schritt.
+- DEFRAG auf FAT mit querverbundenen Dateien konnte Cluster verschieben, die zwei
+  Dateien gehören; jetzt erst `CHKDSK /F`. Lange Namen: mehr als 1.024 Ordner bei
+  `CONVERT /LFN:EA`; Dateien knapp unter 4 GB in mehreren Umwandlungen.
+
+Geprüft in QEMU: Reparatur, Lese- und Schreibfehler (`blkdebug`), CONVERT und
+DEFRAG alt gegen neu, danach alle Richtungen von CONVERT, `/GROW` für FAT, HPFS
+und ext, Inhalte verglichen, `fsck.fat`, `hpfsck.py` (prüft jetzt auch die
+Schadliste) und `e2fsck -fn` sauber. Schreibfehler nur bei FORMAT
+nachgestellt. Nicht nachgestellt: exFAT, lost+found mit
+Index, letztes HPFS-Band unter vier Sektoren.
+
+Teil 9 (30.12.2026), Kernel: Tasks, Sperren, Handles, Signale (`kernel.c`, erste
+Hälfte). Funde:
+- Strg+C traf in einer Sitzung das Programm mit dem kleinsten Platz. Lief dort
+  ein losgelöstes (DETACH, Dienst aus `RUN=`), endete dieses und das Programm im
+  Vordergrund lief weiter, oder es geschah gar nichts. `do_break` übergeht jetzt
+  Programme ohne Konsole.
+- Lasen zwei Sitzungen zugleich Zeilen von der Tastatur (`COPY CON`, `SORT`),
+  teilten sie sich einen Puffer: aus „hallo welt“ wurde „abcdefwelt“.
+- Wurde die Datei eines laufenden Programms durch eine gleich große ersetzt, lief
+  der nächste Start mit dem alten Code und den neuen Daten. Der geteilte Code
+  wird jetzt auch an einer Summe über den Code erkannt (`code_sum`). Endete der
+  letzte Benutzer, während ein Start auf Speicher wartete, war der Code frei.
+- `SUBST X: /D` ließ das gemerkte Verzeichnis stehen, es galt für das nächste
+  Ziel weiter. `RD` und `MOVE` lassen das Ziel eines SUBST jetzt stehen.
+- Gemerkte Verzeichnisse anderer Laufwerke (vier Plätze je Programm): der Stamm
+  belegt keinen mehr, und beim Wechsel fiel das gerade gesuchte heraus.
+- `SET` benutzte ohne Kernelsperre den Puffer, in dem ein anderes Programm
+  seinen Pfad hielt (`FAPI_SETENV`). Beim Starten galten Umgebung und DETACH über
+  gemeinsame Variablen, während der Aufruf schlief (`exec_new`).
+- DOS-Box: eine geparkte Box konnte bei Speichermangel aufgegeben werden, während
+  das nächste Programm sie gerade übernahm; `BOX_PARK` schloss Dateien ohne Sperre.
+- `DosOpenDisk` mit `DRV_OPEN_TABLE` hob beim Schließen fremde
+  Laufwerkssperren derselben Platte auf; JOIN, EJECT und das Sperren eines
+  Laufwerks hielten eine ganze Platte für das Laufwerk gleicher Nummer.
+
+Geprüft in QEMU: Strg+C, Eingabe in zwei Sitzungen, ersetztes Programm, SUBST und
+gemerkte Verzeichnisse alt gegen neu; danach DOS-Box mit Umleitung, Pipe und
+eigener Sitzung, DETACH, Pipes, Oberfläche und Task-Manager. Nicht nachgestellt,
+nur am Code belegt: SETENV, Start mit eigener Umgebung, geparkte Box bei
+Speichermangel, freigegebener Code, Sperren ganzer Platten.
+
+Teil 10 (30.12.2026), Kernel: Start, CONFIG.SYS, Treiberlader und Platten-Cache
+(`kernel.c`, zweite Hälfte). Funde:
+- `CACHE=kb,s`: Die Frist rechnete mit 18 Takten je Sekunde, der Kernel zählt aber
+  100. Aus den eingestellten 5 Sekunden wurde knapp eine, aus 12 gut zwei. Jetzt
+  stimmt sie: Geändertes bleibt in der Vorgabe 5 Sekunden (auf einem ausgelasteten
+  Rechner bis zu 10) nur im Speicher, wie immer beschrieben und von MEM angezeigt.
+  `COPY`, `XCOPY` und das Herunterfahren schreiben weiter sofort.
+- `CACHE=1024, 5` mit Leerzeichen hinter dem Komma schaltete das verzögerte
+  Schreiben ab.
+- `SWAPPATH = C:\SWAP` mit Leerzeichen um das Gleichheitszeichen wurde ohne Meldung
+  übergangen, ebenso `LIBPATH`.
+- `SWAPPINESS=`: Der Cache holte sich seinen Anteil im Leerlauf fünfmal je Sekunde
+  statt einmal zurück (derselbe Rechenfehler).
+- Schrieb ein Programm einen Cache-Block sofort, während ein anderes ihn gerade
+  schreiben wollte, zählte `bc_wb` ihn zweimal ab. Geändertes hätte dann bis zum
+  nächsten Schreiben im Speicher bleiben können (nur am Code belegt).
+
+Geprüft in QEMU: Zeit bis zum Schreiben bei 5 und 12 Sekunden und Ort der
+Auslagerungsdatei alt gegen neu (`tests/durchsicht/kern/frist.py`), zwei `XCOPY`
+nebeneinander mit 3, 4 und 16 MB und danach abgeschaltet (`kopie.sh`: alle Dateien
+gleich, `fsck.fat` sauber), dazu die Kerneltests aus Teil 9.
+
+Teil 11 (30.12.2026), Kernel: Speicherverwaltung und Auslagerung
+(`segpg.c`, `paging.c`, `mem.c`, `vmem.c`, `swap.c`, `shrseg.c`, `VEMS.SYS`). Funde:
+- Passte `SWAPPER.DAT` nicht auf die Platte, blieb sie halb angelegt liegen: ihr
+  gehörte der ganze freie Platz, im Verzeichnis stand sie mit 0 Byte, und AT-DOS
+  meldete nur „Keine Auslagerungsdatei“. Jetzt verschwindet sie wieder. Ohne
+  `SWAPPATH=` nimmt der Start bei wenig Platz 4 oder 2 MB (512 KB bleiben frei, wie
+  5.8), mit `SWAPPATH=` notfalls die Größe vom letzten Mal.
+- `SWAPPATH=C:\SWAP 65532` gab 6,5 MB, `100000` gab 10 MB: ab 65.530 wurden die
+  letzten Ziffern übergangen. Jetzt gelten bis 65.532 KB, Größeres wird darauf
+  begrenzt.
+- War der Speicher ganz zugesagt, gab das Verkleinern eines Segments nichts frei
+  (`SEG_REALLOC`, also `GlobalReAlloc`): gerade dann fehlte er weiter, und beim
+  Vergrößern danach stand der alte Inhalt statt Nullen darin.
+- EMS, INT 67h AH=57h: Lag das Ziel überlappend hinter der Quelle, kopierte
+  `VEMS.SYS` von vorn und zerstörte die Daten. Jetzt von hinten, mit der Antwort
+  92h; überlappt tauschen lehnt es mit 97h ab (EMS 4.0).
+- Nur am Code belegt: Nach einem Zugriff auf ein freigegebenes Segment konnte die
+  CPU dessen Seite noch im TLB haben, wenn der Platz neu vergeben wurde; eine
+  Seite, die während des Einlesens schon wieder hinausging, beendete das Programm;
+  ein Schreibfehler der Auslagerungsdatei verlor eine derweil freigegebene Seite.
+
+Geprüft in QEMU mit 4 MB alt gegen neu (`tests/durchsicht/kern/speicher.sh`), dazu
+`kopie.sh`, die Kerneltests mit Box und Pipes und R_KRNL/R_USER mit 4 MB
+(`tests/durchsicht/gui/w16.sh`, 0 ungeklärt).
+
+Teil 12 (30.12.2026), Kernel: Semaphoren, Warteschlangen, Pipes, NetBIOS-Brücke,
+Netzvermittlung, Uhr, Ton, CD-Cache. Funde, die ersten drei aus derselben Ursache
+(aus Bytes zusammengesetzte Zahl, deren unteres Wort ab 8000h als negativ galt und das
+obere überschrieb; im ganzen Quellbaum gesucht):
+- `DIR /O:D` stellte alles mit einer Uhrzeit ab 16:00 ans Ende, das Datum galt nicht.
+- Audio-CD als Dateien: Bei CDs über 7:17 Minuten fehlten Spuren oder hatten 4 GB,
+  `DF` nannte 4 TB, die DOS-Box über MSCDEX ebenso. Betrifft alles seit 6.7.
+- MIDI-Dateien: Hinter einer Spur von mehr als 32 KB fielen alle weiteren weg.
+- Warteschlangen: `QUEUE_PEEK` hinter einem inzwischen gelesenen Eintrag wartete
+  für immer; jetzt meldet es wie `QUEUE_READ`, dass es ihn nicht gibt. OS/2-Programme
+  bekommen dafür 333 (`ERROR_QUE_ELEMENT_NOT_EXIST`) und bei falscher Warteart 433
+  statt 340 (Zahlen aus `bseerr.h`).
+- `DATE 31.02.2026` stellte die Uhr auf einen Tag, den es nicht gibt.
+
+Geprüft alt gegen neu: Audio-CD in 86Box (P3B-F, ATAPI, `tests/durchsicht/box/audiocd.sh`,
+Inhalt der hinteren Spuren verglichen), der Rest in QEMU (`tests/durchsicht/kern/zahlen.sh`,
+IPCTEST, NPTEST).
+
+Schreiben auf Netzlaufwerke (30.12.2026, vom Nutzer gemeldet, kein Rückschritt):
+`TCPIP.SYS` wartete nach jedem 4-KB-Block von `COPY` rund 42 ms auf das ACK des
+Servers (Nagle gegen dessen verzögertes ACK). P3B-F in 86Box: 12 MB in 17 statt
+148 s, 386DX/40 mit 4 MB: 1 MB in 18 statt 30 s. Einzelheiten:
+`docs/NETZWERK.md` „Schreiben auf Netzlaufwerke“.
 
 AT-DOS 6.8.2 zur Prüfung (Entscheidung des Nutzers, 29.12.2026: „Ja, beide als
 Testfassung“, zusammen mit 5.8.1): Zweig `6.8` = 6.8.1 plus die Härtung der

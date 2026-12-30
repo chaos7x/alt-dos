@@ -15,6 +15,7 @@
  * dort reicht u->m. Das Programm darf nie auf volume.lock warten. */
 #include "proc.h"
 #include "fs.h"
+#include "lpt.h"
 
 #define ANSWER  30000                   /* ms bis der Kernel aufgibt */
 #define FRESH   2                       /* s */
@@ -67,6 +68,12 @@ struct ufs {
     uint32_t rnext, roff, rlen;         /* naechster Eintrag und seine Stelle */
 
     struct nk_fsreg reg;
+
+    struct lpt lpt;                     /* ist gar kein Laufwerk, sondern ein ... */
+    uint8_t prn;                        /* ... Drucker: hiervon gilt nur, was der
+                                         * Auftrag braucht */
+    uint8_t wrote;
+    uint32_t job;                       /* zaehlt, wie oft er geoeffnet wurde */
 };
 #define U(v) ((struct ufs *)(v)->priv)
 
@@ -109,7 +116,9 @@ static int ask(struct ufs *u, uint32_t op, int kill)
             } else if (u->state != Q_LEFT || !k) {
                 event_reset(&u->post);
                 u->state = k ? Q_LEFT : Q_LATE;
-                if (!k)
+                if (!k && u->prn)
+                    kprintf("%s antwortet nicht.\n", u->reg.source);
+                else if (!k)
                     kprintf("%c: %s antwortet nicht.\n", u->v.letter, u->reg.source);
             }
             break;
@@ -920,6 +929,111 @@ static struct ufs *ufs_alloc(void)
     return kmalloc(sizeof *u);
 }
 
+/* --- Drucker: NKFS_LPT ---------------------------------------------------- */
+
+static int32_t prn_write(struct lpt *l, uint32_t buf, uint32_t len, int nowait)
+{
+    struct ufs *u = list_entry(l, struct ufs, lpt);
+    void *page;
+    uint32_t p = page_alloc(), done = 0, n;
+    int32_t r = 0;
+
+    if (p == NOPAGE)
+        return NK_E_NOMEM;
+    page = hal_p2v(p);
+    mutex_lock(&l->lock);
+    while (done < len && !r && !current->proc->dying) {
+        n = min(len - done, PAGE_SIZE);
+        r = copy_in(page, buf + done, n);
+        if (!r && prep(u, 0, 0, 0))
+            r = NK_E_NOTFOUND;
+        if (r)
+            break;
+        if (!u->wrote)
+            u->job++;
+        u->wrote = 1;
+        u->q.file = u->job;
+        u->q.len = n;
+        u->pg = &page;
+        u->pg_off = 0;
+        r = ask(u, NKFS_WRITE, 1);
+        if (r || (!u->q.len && nowait))
+            break;
+        done += u->q.len;
+        if (!u->q.len)
+            thread_sleep(100);
+    }
+    mutex_unlock(&l->lock);
+    page_free(p);
+    return r && !done ? r : (int32_t)done;
+}
+
+/* Der Auftrag ist zu Ende. Ob er ankommt, erfaehrt der Rufer nicht mehr */
+static void prn_close(struct lpt *l)
+{
+    struct ufs *u = list_entry(l, struct ufs, lpt);
+    if (!u->wrote)
+        return;
+    u->wrote = 0;
+    if (prep(u, 0, 0, 0))
+        return;
+    u->q.file = u->job;
+    ask(u, NKFS_CLOSE, 0);
+}
+
+static void prn_free(struct lpt *l) { kfree(list_entry(l, struct ufs, lpt)); }
+
+static const struct lpt_ops prn_ops = { prn_write, prn_close, prn_free };
+
+static struct kobj *prn_attach(uint32_t n, const struct nk_fsreg *r, int32_t *err)
+{
+    struct ufs *u;
+    *err = NK_E_ARG;
+    if (n >= NLPT)
+        return 0;
+    *err = NK_E_NOMEM;
+    u = kmalloc(sizeof *u);
+    if (!u)
+        return 0;
+    memset(u, 0, sizeof *u);
+    memcpy(&u->reg, r, sizeof *r);
+    u->reg.source[sizeof r->source - 1] = 0;
+    u->prn = 1;
+    u->k.refs = 1;
+    u->k.kind = KO_FS;
+    u->k.wo = &u->post;
+    mutex_init(&u->m);
+    event_init(&u->post, WO_MANUAL, 0);
+    event_init(&u->done, WO_AUTO, 0);
+    u->lpt.ops = &prn_ops;
+    if (lpt_add(&u->lpt, (int)n, 1) < 0) {
+        *err = NK_E_EXISTS;
+        kfree(u);
+        return 0;
+    }
+    return &u->k;
+}
+
+int prn_ctl(uint32_t n, uint32_t what, struct nk_fsreg *r)
+{
+    uint32_t f = hal_irq_save();
+    struct lpt *l = lpt_served(n);
+    struct ufs *u = l ? list_entry(l, struct ufs, lpt) : 0;
+    int e = 0;
+    if (!u)
+        e = NK_E_NOTFOUND;
+    else if (what == NKFC_INFO)
+        memcpy(r, &u->reg, sizeof *r);
+    else if (l->open)
+        e = NK_E_BUSY;
+    else {
+        u->quit = 1;
+        event_set(&u->post);
+    }
+    hal_irq_restore(f);
+    return e;
+}
+
 struct kobj *ufs_attach(uint32_t letter, const struct nk_fsreg *r, int32_t *err)
 {
     static const struct fsnode root = { .id = ID_ROOT, .attr = NKA_DIR };
@@ -927,6 +1041,8 @@ struct kobj *ufs_attach(uint32_t letter, const struct nk_fsreg *r, int32_t *err)
     struct volume *v;
     uint32_t i;
 
+    if (letter & NKFS_LPT)
+        return prn_attach(letter & ~NKFS_LPT, r, err);
     *err = NK_E_ARG;
     if (letter >= 26 || r->max < PAGE_SIZE || r->max > 65536 ||
         r->max & (PAGE_SIZE - 1))
@@ -985,7 +1101,14 @@ struct kobj *ufs_attach(uint32_t letter, const struct nk_fsreg *r, int32_t *err)
 void ufs_close(struct kobj *k)
 {
     struct ufs *u = (struct ufs *)k;
-    uint32_t f = hal_irq_save();
+    uint32_t f;
+    if (u->prn) {
+        u->dead = 1;
+        event_set(&u->done);
+        lpt_drop(&u->lpt);
+        return;
+    }
+    f = hal_irq_save();
     u->dead = 1;
     volumes[u->v.letter - 'A'] = 0;
     list_add_tail(&dead, &u->dead_link);

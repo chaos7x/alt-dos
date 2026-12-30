@@ -1,0 +1,5 @@
+COPY C:\F.BIN A:\ > C:\O\C.TXT
+IF ERRORLEVEL 1 ECHO COPY meldet Fehler > C:\O\E1.TXT
+TYPE C:\Z.TXT > A:\Z.TXT
+IF ERRORLEVEL 1 ECHO TYPE meldet Fehler > C:\O\E2.TXT
+DIR A: > C:\O\D.TXT

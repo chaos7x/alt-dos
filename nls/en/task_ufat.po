@@ -138,3 +138,12 @@ msgstr "No errors found.\n"
 
 msgid "Schreibfehler, nicht alles wurde korrigiert.\n"
 msgstr "Write error, not everything was corrected.\n"
+
+msgid "Verzeichnis nicht lesbar oder zu tief - nicht ganz durchsucht."
+msgstr "Directory unreadable or too deep - not fully searched."
+
+msgid "Verlorene Zuordnungseinheiten werden deshalb nicht gesucht.\n"
+msgstr "Lost allocation units are therefore not searched for.\n"
+
+msgid "Schreibfehler.\n"
+msgstr "Write error.\n"

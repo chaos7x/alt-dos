@@ -264,7 +264,7 @@ static int bt_inst(unsigned long hidden, unsigned len)
             c = '_';
         bt[43 + k] = c;
     }
-    if (wr_secs(0, bt, 2) || wr_sb())
+    if (wr_secs(0, bt, 2) || wr_sb() || !all_written())
         goto ioerr;
     DosClose(hd);
 #ifdef FAPI32

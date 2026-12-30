@@ -158,7 +158,8 @@ struct tcb {                            /* TCP, RFC 9293 */
     uint32_t rto, srtt, rttv, rtt_seq, rtt_t;       /* ms */
     uint32_t t_rto, t_ack, t_end;       /* net_ms, 0 = laeuft nicht */
     uint32_t fin_at;                    /* Folgenummer seines FIN, wenn has_fin */
-    uint8_t has_fin;
+    uint8_t has_fin, more;              /* more: sock_send bringt noch mehr */
+    uint32_t small;                     /* Ende des letzten kurzen Stuecks */
     struct { uint32_t lo, hi; } ooo[4]; /* Stuecke hinter einer Luecke */
     struct ring rx, tx;
 };

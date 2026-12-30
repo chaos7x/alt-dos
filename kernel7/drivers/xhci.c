@@ -42,6 +42,7 @@ enum { T_NORMAL = 1, T_SETUP, T_DATA, T_STATUS, T_LINK = 6, T_ENABLE = 9,
 #define CC_OK    1
 #define CC_STALL 6
 #define CC_SHORT 13
+#define CC_STOPPED 26                   /* 27: ohne Angabe, wie weit */
 
 /* Seite des Controllers */
 #define SLOTS   32
@@ -83,6 +84,7 @@ struct xhci {
     uint8_t slot, dci, cc, ctl, res;
     volatile uint8_t fin;
     uint32_t left, ptr;
+    uint32_t halt, hleft;               /* hier hat ihn STOPEP angehalten */
 };
 
 /* Eintrag anhaengen; seine Adresse. cyc = 0: noch nicht uebergeben */
@@ -155,6 +157,11 @@ static void event(struct xhci *x, const uint8_t *t)
             }
             usb_report(e, e->len - (int)(c & 0xFFFFFF));
             arm(x, slot, e);
+            return;
+        }
+        if (cc >= CC_STOPPED && slot == x->slot && ep == x->dci) {
+            x->halt = le(t, 0);
+            x->hleft = cc == CC_STOPPED ? c & 0xFFFFFF : ~0UL;
             return;
         }
         if (!x->ptr || slot != x->slot || ep != x->dci || x->fin)
@@ -421,6 +428,7 @@ static int xhci_xfer(struct usbdev *d, struct usbep *ep, const uint8_t *setup,
     x->ctl = !ep;
     x->left = 0;
     x->fin = 0;
+    x->halt = 0;
     x->ptr = 1;
     /* erst jetzt gilt der erste Eintrag und damit alles */
     sl(start, 12, (le(start, 12) & ~1UL) | cyc);
@@ -431,6 +439,14 @@ static int xhci_xfer(struct usbdev *d, struct usbep *ep, const uint8_t *setup,
     if (i || (x->cc != CC_OK && x->cc != CC_SHORT)) {
         first = i ? 0 : x->cc;
         restart(x, d->slot, x->dci, r);
+        if (ep) {                       /* wie viel war schon draussen? Angehalten und
+                                         * doch alles kann nicht sein, dann waere er
+                                         * fertig: QEMU zaehlt Abgebrochenes als gesendet */
+            for (ep->sent = 0, i = 0; i < n; i++)
+                if (trb[i].p == x->halt && x->hleft)
+                    ep->sent = (uint16_t)(x->hleft != ~0UL ? trb[i].end - x->hleft :
+                                          i ? trb[i - 1].end : 0);
+        }
         return first == CC_STALL ? UE_STALL : UE_FAIL;
     }
     if (ep)                             /* wie weit ist er gekommen? */

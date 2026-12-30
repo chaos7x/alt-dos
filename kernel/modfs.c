@@ -350,7 +350,7 @@ int __far mod_same(int d, const char *canon, int wr)
 {
     unsigned k;
     if (!ISMOD(d))
-        return 0;
+        return fat_same(d, canon, wr);  /* FAT: Kurzname / langer Name   */
     for (k = 0; ; k++) {                /* meist ist nichts offen        */
         if (k >= nfiles)
             return 0;
@@ -519,7 +519,7 @@ int __far mod_reprobe(int d)
 /* ---- Partitionen einhaengen (6.6) ------------------------------------- */
 /* Partition 07h/83h, die kein Modul und kein FAT nimmt: Buchstabe ohne
    Dateisystem fuer FORMAT behalten? (mount_ent in blkmnt.c, liegt hier
-   wegen des Platzes in KTEXT2) 07h: ohne Bootsektor (frisch aus FDISK);
+   wegen des Platzes) 07h: ohne Bootsektor (frisch aus FDISK);
    83h: Anfang, Superblock (ext) und 64 KB (btrfs) nur Nullen - sonst
    gehoert sie einem fremden Dateisystem */
 int __far mod_rawok(int dev, unsigned long st, unsigned long sz, unsigned char t)

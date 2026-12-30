@@ -195,6 +195,10 @@ static int dev_place(const struct dev *d)       /* -> line, 0 = wie immer */
         add(line, ", ");
         add(line, tempo[x->loc & 3]);
         add(line, " Mbit/s");
+        if (x->cls == DEVC_PARALLEL && x->unit[0]) {
+            add(line, ", ");
+            add(line, x->unit);
+        }
         return 1;
     }
     if (x->cls == DEVC_DRIVE && x->unit[0]) {

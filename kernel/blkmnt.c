@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 /*
- * AT-DOS 6.1 - Partitionen einhaengen (KTEXT2; aus kernel.c, dort war das
+ * AT-DOS 6.1 - Partitionen einhaengen (KTEXT4; aus kernel.c, dort war das
  * erste Codesegment voll): mount_disk liest die Partitionstabelle eines
  * Blockgeraets (primaer, dann logische Laufwerke der erweiterten
  * Partition), mount_one haengt eine FAT-Partition ein, nd_free sucht den

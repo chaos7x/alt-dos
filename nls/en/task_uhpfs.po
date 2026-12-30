@@ -82,8 +82,8 @@ msgstr "Entry is not in the correct order."
 msgid "Datei ist größer als ihr belegter Platz - wird gekürzt."
 msgstr "File is larger than its allocated space - truncated."
 
-msgid "Datei belegt mehr Platz als ihre Größe (nicht behoben)."
-msgstr "File occupies more space than its size (not fixed)."
+msgid "Datei belegt mehr Platz als ihre Größe - der Rest wird frei."
+msgstr "File occupies more space than its size - rest freed."
 
 msgid "Größe im Verzeichniseintrag falsch."
 msgstr "Size in directory entry wrong."
@@ -192,3 +192,6 @@ msgstr "No errors found.\n"
 
 msgid "Schreibfehler, nicht alles wurde korrigiert.\n"
 msgstr "Write error, not everything was corrected.\n"
+
+msgid "Schadliste nicht lesbar: Sektor "
+msgstr "Bad list unreadable: sector "

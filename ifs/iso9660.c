@@ -301,15 +301,6 @@ static int strcmp_n(const char *a, const char *b)  /* 0 = gleich */
     return *a != *b;
 }
 
-static const char *ext_of(const char *s)
-{
-    const char *e = "";
-    for (; *s; s++)
-        if (*s == '.')
-            e = s;
-    return e;
-}
-
 /* ---- Audio-CD ---------------------------------------------------------- */
 #define WAVHDR  44
 
@@ -345,7 +336,7 @@ static int cdda_mount(unsigned dev)
         return -1;                      /* Datenspur zuerst                */
     acd = b[2];                         /* Nummer der ersten Spur          */
     for (k = 0, b += 4; k <= n; k++, b += 8) {
-        v = ((unsigned long)((b[4] << 8) | b[5]) << 16) | ((b[6] << 8) | b[7]);
+        v = ((unsigned long)((b[4] << 8) | b[5]) << 16) | ((unsigned)b[6] << 8) | b[7];
         trk[k] = v | (b[1] & 4 && k < n ? T_DATA : 0);
     }
     trk[k] = 0xFFFFFFFFUL;              /* Ende                            */
@@ -926,11 +917,12 @@ static int scan(unsigned dev, unsigned long ext, unsigned long len,
                 return 0;
             }
             if (kw && !basis(ent.name, eb)) {
-                /* Ersatzname: Stamm (vor ~) und Endung muessen passen */
-                for (k = 0; k < t && eb[k] == nm[k]; k++)
-                    ;
-                if (k == t && !strcmp_n(ext_of(eb), ext_of(nm)) &&
-                    (!cand[0] || !strcmp_n(eb, cand))) {
+                /* Ersatzname: genau der, den fill_alias bildet - der Stamm
+                   allein reicht nicht (ABC~1 passte auch auf ABCDEFGHI)  */
+                alias_of(eb, kw, ent.alias);
+                k = strcmp_n(ent.alias, nm);
+                ent.alias[0] = 0;
+                if (!k && (!cand[0] || !strcmp_n(eb, cand))) {
                     if (!cand[0])
                         for (k = 0; (cand[k] = eb[k]) != 0; k++)
                             ;

@@ -7,6 +7,8 @@ auf dem Baurechner (Paket samba, als root, eigener Netz-Namensraum).
              [-smb=SMB2_02|SMB2_10|SMB3_00|SMB3_11] [-krypt]
              [-kurz]     ohne den Teil, in dem der Server verschwindet
              [-abbruch]  nur diesen
+             [-tap]      echtes Netz (tap) statt des eingebauten von QEMU: nur dort
+                         verzoegert Linux seine Quittungen wie ein Server im Haus
 """
 import fcntl, os, random, shutil, signal, socket, struct, subprocess, sys
 import tempfile, time
@@ -25,11 +27,11 @@ class Samba:
     def __init__(self):
         self.T = tempfile.mkdtemp()
         self.F = self.T + '/frei'
-        for n in 'frei', 'l', 's', 'c', 'p', 'd', 'n':
+        for n in 'frei', 'druck', 'l', 's', 'c', 'p', 'd', 'n':
             os.mkdir(f'{self.T}/{n}')
         open(self.T + '/map', 'w').write('root = test\n')
         open(self.T + '/conf', 'w').write(f'''[global]
-interfaces = lo
+interfaces = lo{' 10.0.2.2/24' if '-tap' in opt else ''}
 bind interfaces only = yes
 smb ports = 445
 disable netbios = yes
@@ -54,6 +56,12 @@ read only = no
 [nurlesen]
 path = {self.F}
 read only = yes
+[laser]
+path = {self.T}/druck
+printable = yes
+print command = mv %s {self.T}/auftrag.neu; mv {self.T}/auftrag.neu {self.T}/auftrag
+lpq command = true
+lprm command = true
 ''')
         subprocess.run(['smbpasswd', '-c', self.T + '/conf', '-L', '-a', '-s', 'root'],
                        input=b'geheim\ngeheim\n', check=True, capture_output=True)
@@ -93,6 +101,15 @@ def ist(name, d, was):
 os.unshare(os.CLONE_NEWNET)
 with socket.socket() as so:             # lo einschalten: SIOCSIFFLAGS, IFF_UP
     fcntl.ioctl(so, 0x8914, struct.pack('16sH14x', b'lo', 0x41))
+    if '-tap' in opt:
+        tun = os.open('/dev/net/tun', os.O_RDWR)
+        fcntl.ioctl(tun, 0x400454CA, struct.pack('16sH22x', b'tap9', 0x1002))
+        fcntl.ioctl(tun, 0x400454CB, 1)         # bleibt, bis der Namensraum endet
+        os.close(tun)
+        ip = lambda x: struct.pack('16sHH4s16x', b'tap9', 2, 0, socket.inet_aton(x))
+        fcntl.ioctl(so, 0x8916, ip('10.0.2.2'))
+        fcntl.ioctl(so, 0x891C, ip('255.255.255.0'))
+        fcntl.ioctl(so, 0x8914, struct.pack('16sH14x', b'tap9', 0x1043))
 signal.signal(signal.SIGTERM, lambda *a: sys.exit('abgebrochen nach:\n' + m.rest()))   # auch dann aufraeumen
 smb = Samba()
 m = Maschine()
@@ -109,7 +126,8 @@ try:
     img = m.T + '/hd.img'
     shutil.copy(hd, img)
     m.start('-m', mb, '-drive', f'file={img},format=raw,if=ide', '-nic', 'none',
-            '-netdev', 'user,id=n', '-device',
+            '-netdev', 'tap,id=n,ifname=tap9,script=no,downscript=no' if '-tap' in opt
+            else 'user,id=n', '-device',
             GERAET[wert.get('-nic', 'virtio')] + ',netdev=n',
             *(['-cpu', '486'] if '486' in opt else []),
             *(['-uefi'] if '-uefi' in opt else []))
@@ -121,6 +139,8 @@ try:
             sys.exit('zu viele Fehler')
         return r
 
+    if '-tap' in opt:
+        c('dhcp /ip:10.0.2.15/24', '')
     c('ipconfig /wait:30', r'10\.0\.2\.15')
     c('net use', 'Keine Netzlaufwerke')
     c('net use n: \\\\10.0.2.2\\frei falsch /user:test', 'Anmeldung abgelehnt')
@@ -130,6 +150,17 @@ try:
     if '-abbruch' not in opt:
         c('dir n:', r'(?i)(?=[\s\S]*3\.000\.000 gross\.bin)[\s\S]*Ordner mit langem Namen')
         c('type n:text.txt', 'Hallo aus dem Netz')
+        c('net use lpt2: \\\\10.0.2.2\\laser geheim /user:test', 'verbunden')
+        c('copy /b n:gross.bin lpt2', '1 Datei', sek=60)
+        for _ in range(100):
+            if os.path.exists(smb.T + '/auftrag'):
+                break
+            time.sleep(.1)
+        else:
+            m.fehler('Drucker: kein Auftrag')
+        if m.bad == 0 and open(smb.T + '/auftrag', 'rb').read() != DATEN:
+            m.fehler('Drucker: Auftrag falsch')
+        c('net use lpt2: /delete', 'getrennt')
         c('dir n:viele', r' 300 Datei\(en\), +44\.850 ')
         t = time.time()
         c('copy n:gross.bin c:', '1 Datei', sek=60)

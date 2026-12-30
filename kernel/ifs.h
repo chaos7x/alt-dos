@@ -139,6 +139,8 @@ unsigned __far buf_reset(unsigned h);
 void __far loop_werr(int d);            /* loop.c                           */
 unsigned __far lnk_fapi(unsigned usel, unsigned op, unsigned p1, unsigned p2);  /* modfs.c */
 int __far mod_same(int d, const char *canon, int wr);
+void __far fat_lfncfg(void);             /* fat.c: nach der CONFIG.SYS     */
+int __far fat_same(int d, const char *canon, int wr);   /* fat.c        */
 int __far ifs_mount(int drive, int blk, unsigned long start, struct ifs_driver *drv);
 void __far vol_move(int from, int to);
 /* Namensgedaechtnis (fat.c, Unicode Stufe 1): CP437-Name <- UCS-2 */

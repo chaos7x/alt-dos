@@ -102,8 +102,10 @@ static int host_xfer(struct usbdev *d, struct usbep *ep, const uint8_t *setup,
             settle(u);
         }
     } while (K(end)(&u->c));
-    if (ep)
+    if (ep) {
         ep->toggle = x->toggle;
+        ep->sent = (uint16_t)x->actual;
+    }
     return !x->status ? (int)x->actual :
            x->status == UX_STALL ? UE_STALL : UE_FAIL;
 }

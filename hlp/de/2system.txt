@@ -276,6 +276,16 @@ Das Kennwort des Bildschirmschoners schützt nur die Oberfläche. Mit Alt+Esc ko
 @thema PRINTMAN Druck-Manager
 @stichwort Drucken, anhalten; Druckauftrag löschen; Warteschlange
 Der Druck-Manager zeigt für jeden Anschluss den Drucker und die wartenden Aufträge.
+@nur 7
+
+Ein Drucker am USB bekommt beim Anstecken von selbst den ersten freien Namen von LPT1 bis LPT3. Er muss PCL, PostScript oder ESC/P verstehen. Einen Drucker im Netz verbinden Sie in der Befehlszeile:
+
+NET USE LPT2: tcp://Adresse :: Drucker mit Netzanschluss (Port 9100)
+NET USE LPT2: lpr://Adresse/Name :: Druckserver mit LPR
+NET USE LPT2: \\Server\Drucker :: Freigabe auf einem Server
+
+In der [[CONTROL|Systemsteuerung]] steht unter „Drucker“ neben jedem Anschluss, was daran hängt.
+@alle
 
 Anhalten, Fortsetzen :: den Anschluss der markierten Zeile
 Löschen :: den markierten Auftrag

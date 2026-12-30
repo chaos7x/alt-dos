@@ -1275,6 +1275,9 @@ static void pr_showdef(HWND h)
     pr_text(pr_def);
     GuiSetDlgItemText(h, 10, line);
 }
+#ifdef FAPI32
+static void pr_where(HWND h, short k);
+#endif
 static void pr_selport(HWND h, short i)
 {
     short k;
@@ -1282,8 +1285,36 @@ static void pr_selport(HWND h, short i)
         if (upc(pr_port[i][0]) == prn_ports[k][0] && upc(pr_port[i][1]) == prn_ports[k][1] &&
             upc(pr_port[i][2]) == prn_ports[k][2] && pr_port[i][3] == prn_ports[k][3])
             GuiSendDlgItemMessage(h, 12, CB_SETCURSEL, k, 0);
+#ifdef FAPI32
+    pr_where(h, (short)GuiSendDlgItemMessage(h, 12, CB_GETCURSEL, 0, 0));
+#endif
 }
 #ifdef FAPI32
+/* was an dem Anschluss haengt: Parallelanschluss, Drucker an USB oder im Netz */
+static void pr_where(HWND h, short k)
+{
+    static struct fapi_ufsreg r;
+    struct fapi_devinfo d;
+    short n = 0;
+    unsigned i;
+    line[0] = 0;
+    if (k >= 0 && k < 3) {
+        if (!DosUfs(UFS_INFO, UFS_LPT + k, (unsigned)&r))
+            scpy(line, r.name, sizeof(line));
+        for (i = 0; !line[0] && !DosDevInfo(i, &d); i++) {
+            if (d.cls != DEVC_PARALLEL)
+                continue;
+            if (d.bus == DEVB_USB) {
+                if (d.unit[3] == '1' + k)
+                    scpy(line, d.name[0] ? d.name : "USB-Drucker", sizeof(line));
+            } else if (n++ == k)
+                scpy(line, "Parallelanschluss", sizeof(line));
+        }
+        if (!line[0])
+            scpy(line, "nicht vorhanden", sizeof(line));
+    }
+    GuiSetDlgItemText(h, 15, line);
+}
 /* Papier, Lage, Aufloesung: [Name,LPT1] in WIN.INI, wie in der 6.x der Dialog des
    Treibers */
 static struct prn_set pr_s;
@@ -1372,6 +1403,9 @@ static long d_druck(HWND h, WORD m, WORD wp, DWORD lp)
         k = (short)GuiSendDlgItemMessage(h, 12, CB_GETCURSEL, 0, 0);
         if (k >= 0 && k < NPORT) {
             scpy(pr_port[i], prn_ports[k], sizeof(pr_port[i]));
+#ifdef FAPI32
+            pr_where(h, k);
+#endif
             pr_text(i);
             GuiSendDlgItemMessage(h, 11, LB_DELETESTRING, i, 0);
             GuiSendMessageStr(GuiGetDlgItem(h, 11), LB_INSERTSTRING, i, line);
@@ -1435,6 +1469,7 @@ static void a_druck(void)
             "Als &Standarddrucker");
 #ifdef FAPI32                           /* die 7.x druckt immer nebenher  */
     DlgItem(&d, 124, 123, 88, 14, 14, BS_PUSHBUTTON | WS_TABSTOP, "BUTTON", "&Einrichten...");
+    DlgItem(&d, 8, 126, 112, 18, 15, SS_LEFT | SS_NOPREFIX, "STATIC", "");
 #else
     DlgItem(&d, 8, 126, 204, 12, 14, BS_AUTOCHECKBOX | WS_TABSTOP, "BUTTON",
             "&Druck-Manager verwenden (Spooler)");

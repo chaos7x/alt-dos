@@ -1,0 +1,23 @@
+w 14
+t command /c ver
+w 6
+t cd dos
+t command /c dir *.txt > c:\o\d1
+w 3
+t \dos\mdos\mem.exe > c:\o\d2
+w 3
+t command /c ver | find "x" 
+w 3
+t ps -e
+w 1
+s box1
+t cd \
+t start command
+w 6
+s box2
+t exit
+w 3
+s box3
+t set x=1
+t cmd /c set x
+t exit

@@ -5,7 +5,7 @@
  * dann abwechselnd UFS_GET und UFS_PUT. Hier werden aus UTF-8 und Sekunden
  * CP437 und FAT-Zeiten. Ein Verzeichnis will der Kernel seitenweise, der Dienst
  * kennt nur einzelne Eintraege: UFS_GET reicht ihm n, n + 1, ..., bis die Seite
- * voll ist, ohne den Kernel zu fragen. Drucker (UFS_LPT) fehlen noch.
+ * voll ist, ohne den Kernel zu fragen. UFS_LPT + n ist ein Drucker (LPR).
  *
  * Mehr als in der 6.x darf er antworten (fapi_abi.h, bei UFSOP_*): Groesse,
  * Zeit und eine Kennung des Inhalts. Fehlt das, gilt die Datei nach jedem
@@ -231,15 +231,19 @@ static unsigned put(const struct fapi_ufsreq *r, const void *buf)
     return lib_err(nk3(NK_FS_PUT, srv, &q, buf));
 }
 
+/* Laufwerk bzw. UFS_LPT + n, wie es der Kernel nennt; 0 = gibt es nicht */
+static uint32_t where(unsigned d)
+{
+    return d < 26 ? 'A' + d : d >= UFS_LPT && d < UFS_LPT + 3 ? NKFS_LPT + d - UFS_LPT : 0;
+}
+
 static unsigned reg(const struct fapi_ufsreg *g)
 {
     struct nk_fsreg r;
     const char *p, *b;
     unsigned i;
 
-    if (g->drive >= UFS_LPT)
-        return FAPI_ERR_NOSUPPORT;
-    if (g->drive >= 26 || srv >= 0)
+    if (!where(g->drive) || srv >= 0)
         return FAPI_ERR_ARG;
     memset(&r, 0, sizeof r);
     memcpy(r.fs, "SMB", 4);
@@ -250,15 +254,15 @@ static unsigned reg(const struct fapi_ufsreg *g)
     for (i = 0; i < 11 && b[i]; i++)
         r.label[i] = lib_up(b[i]);
     r.max = UFS_DATA;
-    srv = nk2(NK_FS_ATTACH, 'A' + g->drive, &r);
+    srv = nk2(NK_FS_ATTACH, where(g->drive), &r);
     return srv < 0 ? lib_err(srv) : 0;
 }
 
 static unsigned info(unsigned drive, struct fapi_ufsreg *g)
 {
     struct nk_fsreg r;
-    int32_t e = drive < 26 ? nk3(NK_FS_CTL, 'A' + drive, NKFC_INFO, &r)
-                           : NK_E_NOTFOUND;
+    int32_t e = where(drive) ? nk3(NK_FS_CTL, where(drive), NKFC_INFO, &r)
+                             : NK_E_NOTFOUND;
     if (e)
         return lib_err(e);
     memset(g, 0, sizeof *g);
@@ -280,8 +284,8 @@ unsigned DosUfs(unsigned fn, unsigned a, unsigned b)
     case UFS_PUT:
         return put(r, (const void *)b);
     case UFS_DEL:
-        return a < 26 ? lib_err(nk3(NK_FS_CTL, 'A' + a, NKFC_STOP, 0))
-                      : FAPI_ERR_NODRIVE;
+        return where(a) ? lib_err(nk3(NK_FS_CTL, where(a), NKFC_STOP, 0))
+                        : FAPI_ERR_NODRIVE;
     case UFS_INFO:
         return info(a, (struct fapi_ufsreg *)b);
     }

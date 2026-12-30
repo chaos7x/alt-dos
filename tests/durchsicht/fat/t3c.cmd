@@ -1,0 +1,5 @@
+TYPE C:\K.TXT > D:\KAPUTT\NEU.TXT
+DIR D:\KAPUTT > C:\O\KA.TXT
+ECHO vor > C:\O\VOR
+ECHO danach > C:\O\NACH
+DIR D:\ > C:\O\D.TXT

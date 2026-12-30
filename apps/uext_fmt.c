@@ -710,6 +710,8 @@ static int do_format(int quick)
         }
     }
     wr16(sb + 90, 0);
+    if (!all_written())                         /* verzoegert Geschriebenes */
+        goto werr;
     DosClose(hd);                               /* Kernel haengt neu ein */
     if (ffi.ptype && ffi.ptype != 0x83 &&
         (ffi.flags & FSI_GPT ? gpt_settype(ffi.disk, ffi.hidden, ffi.hidden, GT_LINUX, isec)

@@ -353,8 +353,8 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   Platzmangel `mem_reclaim` (= `bc_reclaim`: saubere Stücke von hinten
   freigeben, nur Tabellen, keine Plattenzugriffe – mem_alloc kommt auch
   ohne Kernelsperre), `bc_regrow` holt sie in `sleep_ticks` zurück (seit 28.12.2026 auch
-  aus der ruhenden Oberfläche ohne verzögerte Daten, `bc_short`) (alle
-  5 s, 256 KB bleiben frei; `bc_growing` verhindert Rückruf in sich
+  aus der ruhenden Oberfläche ohne verzögerte Daten, `bc_short`) (etwa
+  jede Sekunde, 256 KB bleiben frei; `bc_growing` verhindert Rückruf in sich
   selbst). MEM zeigt die aktuelle Größe. In QEMU geprüft (3 MB, CACHE=
   1536, TASKB: Cache 1.536 -> 1.472 KB, danach wieder 1.536; XCOPY,
   SHUTDOWN, fsck sauber).
@@ -1074,3 +1074,20 @@ Geprüft in QEMU mit 4 und 16 MB: 900 Dateien mit langen Namen in einem Ordner
 (95 KB Namen), alle angezeigt und die letzte unter ihrem Namen gelesen.
 WinZip 6.3 mit 4 MB entpackt in QEMU (vorher zweimal abgebrochen, danach
 zweimal vollständig) und in 86Box auf dem 386DX/40.
+
+## Durchsicht von `fat.c` (30.12.2026)
+
+Funde und Prüfung in `docs/VERSIONEN.md` „Teil 6“. Was daraus für neuen Code
+folgt:
+
+- `dir_entry` liefert 0 am Ende **und** bei einem Lesefehler. Wer daraus „gibt
+  es nicht“ oder „leer“ schließt und dann schreibt, fragt vorher `de_err`.
+- Ob eine Datei offen ist, sagt der Pfad allein nicht: `in_use` vergleicht Namen,
+  `mod_same`/`fat_same` den Verzeichnisplatz. Neue Aufrufe brauchen beides.
+- `ea_del`/`ea_add` laufen mitten in einer anderen Operation; `fat_write` und
+  `fat_close` löschen dabei `ferr`, deshalb sichern beide ihn.
+- `LONGNAMES=`: `lfn_mode` entscheidet je Laufwerk, beim Einhängen und noch
+  einmal nach der CONFIG.SYS. `EA DATA. SF` im Stamm geht immer vor.
+- Bekannt, nicht geändert: Kleine Umlaute stehen im Kurznamen klein (`üBUNG.TXT`).
+  AT-DOS findet solche Dateien, MS-DOS 6 macht den Buchstaben groß und findet
+  sie nicht.

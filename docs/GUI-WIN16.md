@@ -3526,6 +3526,12 @@ Oberfläche.
   INT 11h (Ausstattung 0021h) und INT 12h (640) wie 0040:0010/0013.
   Geprüft in QEMU (8 MB: 7168 KB Erweiterungsspeicher) und in 86Box
   asus386 (386DX/40, 4 MB, AHA-154xC: 3072 KB wie im BIOS).
+- **DOS-Version für Win16-Programme** (30.12.2026, vom Nutzer gemeldet):
+  MSINFO zeigte „MS-DOS Version: 6.0“, die DOS-Box meldet 6.22
+  (`docs/DOSKERN.md`). `GetVersion` (oberes Wort 0616h) und INT 21h
+  AH=30h/AX=3306h (1606h) in `gui/krnl.c` melden jetzt ebenfalls 6.22, wie
+  Windows 3.1 auf MS-DOS 6.22. Geprüft in QEMU: MSINFO zeigt 6.22, `R_KRNL`
+  0 ungeklärt.
 - **LoadResource über 64 KB** (14.12.2026): das Setup von Yeah Write 1.5
   (Simtel-Archiv, `docs/WIN16-TEST.md` Teil C) trägt sein Archiv als
   Ressource mit 806 KB; LoadResource lieferte über 64 KB 0, das Setup

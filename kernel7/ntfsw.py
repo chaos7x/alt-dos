@@ -6,7 +6,8 @@ ntfsresize) stimmen.
 
   ntfsw.py ntfshost ABBILD [-n auftraege] [-s zahl] [-p seiten] [-k abstuerze] [-m]
 
-ntfshost mit -DHOST_EXT und ABBILD mit ext2/3/4: der Aufbau wird dann mit e2fsck geprueft.
+ntfshost mit -DHOST_EXT und ABBILD mit ext2/3/4: der Aufbau wird dann mit e2fsck geprueft;
+mit -DHOST_HPFS und HPFS mit tools/hpfsck.py.
 
 ABBILD bleibt, wie es ist (auch was schon darauf ist, muss bleiben). -k: so oft faellt
 unterwegs der Strom aus; danach muss alles da sein, was vor dem letzten Sichern stand, und
@@ -33,7 +34,9 @@ import ntfsck
 # Windows fuehrt Groessen im Verzeichnis nicht immer nach
 with open(a.abbild, 'rb') as h:
     EXT = h.read(1082)[1080:] == b'\x53\xef'
-VORHER = set() if EXT else set(ntfsck.Vol(a.abbild).check())
+with open(a.abbild, 'rb') as h:
+    HPFS = h.read(16 * 512 + 4)[-4:] == b'\x49\xe8\x95\xf9'
+VORHER = set() if EXT or HPFS else set(ntfsck.Vol(a.abbild).check())
 R = random.Random(a.s)
 IDX = np.arange(1 << 25, dtype=np.uint32) * np.uint32(0x9E3779B1)
 
@@ -66,6 +69,11 @@ def pruefe(img, dirty=False):
         if r.returncode:
             print(r.returncode, r.stdout[-3000:], r.stderr[-600:])
         return not r.returncode
+    if HPFS:
+        r = subprocess.run(['python3', TOOLS + '/hpfsck.py', img], capture_output=True, text=True)
+        if r.returncode:
+            print(r.stdout[-2000:], r.stderr[-600:])
+        return not r.returncode
     v = ntfsck.Vol(img)
     e = [x for x in v.check(dirty) if x not in VORHER]
     if e:
@@ -79,6 +87,8 @@ def pruefe(img, dirty=False):
 
 
 ZEICHEN = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-äöüßÄÖÜéñЖжΩ中'
+if HPFS:                                # Codepage 850 bzw. 437
+    ZEICHEN = ZEICHEN[:-4]
 
 
 def name():
@@ -239,6 +249,9 @@ def runde(img, nach):
             r = tu('D C:/' + q)
             if r is None:
                 break
+            if r == -13 and HPFS:       # kein Platz zum Umhaengen: es bleibt alles
+                voll += 1
+                continue
             if r:
                 raise SystemExit('D %s: %d' % (q, r))
             files.pop(q, 0)
@@ -254,6 +267,9 @@ def runde(img, nach):
             r = tu('D C:/' + q)
             if r is None:
                 break
+            if r == -13 and HPFS:
+                voll += 1
+                continue
             if r:
                 raise SystemExit('D %s: %d' % (q, r))
             dirs.discard(q)

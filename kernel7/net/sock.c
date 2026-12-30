@@ -407,6 +407,7 @@ int32_t sock_send(struct sock *s, uint32_t buf, uint32_t len, uint32_t to)
             net_enter();
             if (!t->finq)               /* sonst ist die Nummer sein FIN */
                 t->tx_end += n;
+            t->more = done + n < len;
             tcp_output(s);
             sock_wake(s);
             net_leave();
@@ -415,6 +416,12 @@ int32_t sock_send(struct sock *s, uint32_t buf, uint32_t len, uint32_t to)
         mutex_unlock(&s->wlock);
         if (e)
             break;
+    }
+    if (t->more && e) {                 /* abgebrochen: was da ist, geht */
+        net_enter();
+        t->more = 0;
+        tcp_output(s);
+        net_leave();
     }
     return done ? (int32_t)done : e;    /* der Fehler kommt beim naechsten */
 }

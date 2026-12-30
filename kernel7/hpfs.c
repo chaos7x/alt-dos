@@ -87,6 +87,7 @@ struct wbuf {                           /* genau eine Seite */
     uint8_t dn[DN_SIZE];
     uint8_t tde[300];                   /* einzufuegender Eintrag */
     uint8_t fn[512], an[512];
+    uint32_t rsv[6], nrsv;              /* hold: vorab belegte Dnodes */
 };
 _Static_assert(sizeof(struct wbuf) <= PAGE_SIZE, "wbuf");
 
@@ -1255,6 +1256,44 @@ static int set_root(struct volume *v, uint32_t s)
     return 0;
 }
 
+/* Loeschen und Umbenennen haengen Eintraege um und koennen dabei Dnodes
+ * teilen. Der Platz dafuer wird vorher belegt: ginge er erst unterwegs aus,
+ * stuende ein anderer Name des Verzeichnisses nirgends mehr. need Stueck
+ * muessen es sein, sonst NK_E_FULL, bevor etwas geschehen ist. */
+static int hold(struct volume *v, uint32_t need)
+{
+    struct wbuf *w = HP(v)->w;
+    uint32_t max = sizeof w->rsv / sizeof *w->rsv;
+    int r = 0, mal = 0;
+    if (need > max)
+        need = max;
+    while (!r && w->nrsv < max) {
+        r = alloc_dnode(v, w->dir, &w->rsv[w->nrsv]);
+        w->nrsv += !r;
+        if (r == NK_E_FULL && HP(v)->npend && !mal++)
+            r = hpfs_commit(v);         /* Geloeschtes wird frei */
+    }
+    return r == NK_E_FULL && w->nrsv >= need ? 0 : r;
+}
+static int unhold(struct volume *v, int r)
+{
+    struct wbuf *w = HP(v)->w;
+    while (w->nrsv) {
+        int e = give_back(v, w->rsv[--w->nrsv], 4);
+        r = r ? r : e;
+    }
+    return r;
+}
+
+/* Laesst sich der Eintrag herausnehmen, ohne andere umzuhaengen? Nicht innen im
+ * Baum, und nicht, wenn das Blatt dabei leer wird. */
+static int easy(struct volume *v, uint32_t dno, uint32_t off)
+{
+    const uint8_t *p = dnode(v, dno);
+    return p && !(p[off + DE_FLAGS] & DF_DOWN) &&
+           (p[8] & 1 || used(p) - rd16(p + off) >= 20 + 2 * 32);
+}
+
 /* Eintrag tde an stk[k] einfuegen; volle Dnodes teilen, die Mitte wandert hoch */
 static int insert(struct volume *v, int k)
 {
@@ -1275,7 +1314,10 @@ static int insert(struct volume *v, int k)
     }
     n += i < 0;
     for (i = 0; !r && i < (int)n; i++)
-        r = alloc_dnode(v, w->stk[k].dno, &neu[i]);
+        if (w->nrsv)
+            neu[i] = w->rsv[--w->nrsv];
+        else
+            r = alloc_dnode(v, w->stk[k].dno, &neu[i]);
     if (r) {
         for (i--; i-- > 0; )
             give_back(v, neu[i], 4);
@@ -1651,7 +1693,7 @@ static int hpfs_create(struct vnode *dir, const char *name, uint32_t len,
     return r;
 }
 
-static int hpfs_remove(struct vnode *dir, struct vnode *vn)
+static int remove1(struct vnode *dir, struct vnode *vn)
 {
     struct volume *v = dir->vol;
     struct hpfs *f = HP(v);
@@ -1677,6 +1719,11 @@ static int hpfs_remove(struct vnode *dir, struct vnode *vn)
         r = descend(v, f->want, f->wlen);
     if (r != 1)
         return r ? r : NK_E_IO;
+    if (!f->w->nrsv && !easy(v, dno, off)) {
+        r = hold(v, (uint32_t)f->w->dep + 2);
+        if (r)
+            return r;
+    }
     r = must(v, delete(v));
     if (!r && d) {
         later(v, d, 4);
@@ -1685,8 +1732,13 @@ static int hpfs_remove(struct vnode *dir, struct vnode *vn)
         later(v, vn->n.id, 0);
     return r;
 }
+static int hpfs_remove(struct vnode *dir, struct vnode *vn)
+{
+    int r = remove1(dir, vn);
+    return unhold(dir->vol, r);
+}
 
-static int hpfs_rename(struct vnode *dir, struct vnode *vn, struct vnode *dir2,
+static int rename1(struct vnode *dir, struct vnode *vn, struct vnode *dir2,
                        const char *name, uint32_t len, struct vnode *ziel)
 {
     struct volume *v = dir->vol;
@@ -1699,8 +1751,28 @@ static int hpfs_rename(struct vnode *dir, struct vnode *vn, struct vnode *dir2,
 
     if (!r)
         r = hpfs_commit(v);             /* der alte Eintrag stimmt jetzt */
+    w->dir = nach;
+    if (!r)
+        r = hold(v, 4);
+    if (r == NK_E_FULL) {               /* geht es auch ohne? */
+        r = find_fno(v, von, vn->n.id, &dno, &off);
+        al = !r && easy(v, dno, off);
+        if (!r && ziel) {
+            r = find_fno(v, nach, ziel->n.id, &dno, &off);
+            al &= !r && easy(v, dno, off);
+        } else if (!r) {
+            r = take_name(f, name, len, 1);
+            if (!r)
+                r = descend(v, f->want, f->wlen);
+            e = r ? 0 : dnode(v, w->stk[w->dep].dno);
+            al &= r > 0 || (e && used(e) + ((DE_NAME + f->wlen + 3) & ~3UL) <= DN_SIZE);
+            r = r > 0 ? 0 : r;          /* nur anders geschrieben, oder unten */
+        }
+        if (!r && !al)
+            r = NK_E_FULL;
+    }
     if (!r && ziel) {
-        r = hpfs_remove(dir2, ziel);
+        r = remove1(dir2, ziel);
         if (r)
             return r;
     }
@@ -1748,6 +1820,12 @@ static int hpfs_rename(struct vnode *dir, struct vnode *vn, struct vnode *dir2,
         return must(v, f->m.err);
     name_fnode(p, f, nach);
     return 0;
+}
+static int hpfs_rename(struct vnode *dir, struct vnode *vn, struct vnode *dir2,
+                       const char *name, uint32_t len, struct vnode *ziel)
+{
+    int r = rename1(dir, vn, dir2, name, len, ziel);
+    return unhold(dir->vol, r);
 }
 
 /* --- Auf die Platte -------------------------------------------------------- */
@@ -1804,7 +1882,7 @@ static int put_node(struct volume *v, const struct fsnode *n)
         p = sector_w(v, dno, 4);
         if (!p)
             return f->m.err;
-        f->w->dn_sec = 0;
+        f->w->dn_sec = f->w->nrsv = 0;
         p += off;
         p[DE_ATTR] = (uint8_t)((p[DE_ATTR] & 0x50) | (n->attr & 0x27));
         wr32(p + DE_MTIME, n->mtime);
@@ -1884,7 +1962,7 @@ static int hpfs_prepare(struct volume *v)
         if (page == NOPAGE)
             return NK_E_NOMEM;
         f->w = hal_p2v(page);
-        f->w->dn_sec = 0;
+        f->w->dn_sec = f->w->nrsv = 0;
     }
     r = mark(v, 0);
     if (!r)

@@ -314,8 +314,10 @@ unsigned DosComCtl(unsigned n, struct fapi_comcfg *c, unsigned set)
  * gibt nach 30 s ohne Fortschritt auf */
 static unsigned com_io(unsigned h, const void *buf, unsigned n, int out)
 {
-    unsigned i, done = 0, t = 0;
+    unsigned i, done = 0;
+    uint64_t t0, t;
     int32_t r;
+    nk1(NK_CLOCK, &t0);
     for (i = 0; i < NCOM && com[i].h != h; i++)
         ;
     for (;;) {
@@ -331,8 +333,10 @@ static unsigned com_io(unsigned h, const void *buf, unsigned n, int out)
         done += (unsigned)r;
         if (!out || done == n || com[i].retry & 2)
             return done;
-        t = r ? 0 : t + 1;
-        if (t > 3000 && !(com[i].retry & 1))
+        nk1(NK_CLOCK, &t);
+        if (r)
+            t0 = t;
+        if (t - t0 > 30000000 && !(com[i].retry & 1))
             return done ? done : FAPI_ERR(21);          /* NOT_READY */
         if (lib_brk_poll())
             return FAPI_ERR_INTR;

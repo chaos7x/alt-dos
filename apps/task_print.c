@@ -180,7 +180,7 @@ static void worker(void)
         while (!FAPI_FAILED(hd) && (n = src_read(hs, buf, sizeof(buf))) != 0 && !FAPI_FAILED(n)) {
             off = 0;                    /* Drucker nimmt nur einen Teil  */
             while (off < n) {           /* (aus, Papier): Rest spaeter,  */
-                w = DosWrite(hd, buf + off, n - off);   /* nicht von vorn */
+                w = FAPI_FAILED(hd) ? hd : DosWrite(hd, buf + off, n - off);   /* nicht von vorn */
                 if (!FAPI_FAILED(w) && w) {
                     off += w;
                     continue;
@@ -197,6 +197,13 @@ static void worker(void)
                 stuck = 0;
 #endif
                 DosSleep(5000);
+#ifdef FAPI32                           /* abgezogen: neu, sobald er da ist */
+                if (w == FAPI_ERR_NOFILE || FAPI_FAILED(hd)) {
+                    if (!FAPI_FAILED(hd))
+                        DosClose(hd);
+                    hd = DosCreate(dev);
+                }
+#endif
                 if (!in_queue(line)) {
                     abort = 1;
                     break;
@@ -216,6 +223,8 @@ static void worker(void)
             }
         }
 #ifdef FAPI32
+        if (abort && FAPI_FAILED(hd))
+            hd = DosCreate("NUL");      /* der Drucker blieb weg          */
         while (abort && (n = src_abort(buf, sizeof(buf))) != 0)
             if (DosWrite(hd, buf, n) != n)
                 break;                  /* der Drucker ist aus            */

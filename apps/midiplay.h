@@ -186,7 +186,8 @@ static void midi_file(void)
     }
     o = 8 + ((MB(6) << 8) | MB(7));
     for (ntrk = 0; ntrk < NTRK && (unsigned long)o + 8 <= msize; ) {
-        n = ((unsigned long)((MB(o + 4) << 8) | MB(o + 5)) << 16) | ((MB(o + 6) << 8) | MB(o + 7));
+        n = ((unsigned long)((MB(o + 4) << 8) | MB(o + 5)) << 16) |
+            ((unsigned)MB(o + 6) << 8) | MB(o + 7);
         if (MB(o) == 'M' && MB(o + 1) == 'T' && MB(o + 2) == 'r' && MB(o + 3) == 'k') {
             trk[ntrk].pos = o + 8;
             trk[ntrk].end = (unsigned long)o + 8 + n > msize ? (unsigned)msize : (unsigned)(o + 8 + n);

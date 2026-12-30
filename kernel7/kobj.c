@@ -65,7 +65,7 @@ void kobj_put(struct kobj *k)
         return;
     }
     if (last && k->kind == KO_PARALLEL) {
-        parport_close(k);
+        lpt_close(k);
         return;
     }
     if (last && k->kind == KO_SOUND) {

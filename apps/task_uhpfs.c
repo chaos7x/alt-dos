@@ -19,7 +19,8 @@
  * 64 KB (je 524.288 Sektoren = 256 MB).
  *
  * /F behebt: Groesse im Verzeichniseintrag (nach dem Fnode), up/Name im
- * Fnode, Groesse ueber die belegten Sektoren hinaus (gekuerzt), Bitmaps
+ * Fnode, Groesse ueber die belegten Sektoren hinaus (gekuerzt), Platz
+ * hinter dem Dateiende (freigegeben; Strom weg beim Schreiben), Bitmaps
  * (verlorene Sektoren werden frei, benutzte belegt) und setzt danach die
  * Kennung "sauber" im Spareblock. Ist ein Baum zerstoert (Magie, Zeiger
  * ausserhalb, doppelt belegte Sektoren), schreibt /F keine Bitmaps - was
@@ -236,6 +237,10 @@ static unsigned char __far *bm(unsigned long s, unsigned char *mask)
 }
 static int getbit(unsigned long s) { unsigned char m; return (*bm(s, &m) & m) != 0; }
 static void setbit(unsigned long s) { unsigned char m, __far *p = bm(s, &m); *p |= m; }
+static void clrbit(unsigned long s) { unsigned char m, __far *p = bm(s, &m); *p &= (unsigned char)~m; }
+
+/* Sektoren zu v Byte (ohne Ueberlauf knapp unter 4 GB) */
+static unsigned long secs_of(unsigned long v) { return (v >> 9) + ((v & 511) != 0); }
 
 /* Segment i einer Bitmap: so gross, wie die Baender des Laufwerks
    brauchen (2 KB je Band zu 16.384 Sektoren), hoechstens 64 KB - mit
@@ -485,6 +490,72 @@ static void btree(unsigned char *b, unsigned ho, unsigned eo, unsigned lcap, uns
     }
 }
 
+/* Baum im Puffer b (wie btree) hinter Sektor need der Datei abschneiden:
+   Bereiche und Anodes dahinter werden frei; all = ganzer Teilbaum weg */
+static void unuse(unsigned long s, unsigned long cnt)
+{
+    for (; cnt--; s++) {
+        clrbit(s);
+        nused--;
+    }
+}
+
+static int bt_trim(unsigned char *b, unsigned ho, unsigned eo, unsigned lcap, unsigned icap,
+                   unsigned depth, unsigned long need, int all)
+{
+    unsigned nu = b[ho + 5], i;
+    unsigned long a, f, ln;
+    unsigned char *c;
+    int gone;
+
+    if (b[ho] & 0x80) {
+        for (i = nu; i-- > 0; ) {
+            a = rd32(b + eo + 8 * i + 4);
+            gone = all || (i && rd32(b + eo + 8 * (i - 1)) >= need);
+            c = ab[depth];
+            if (depth >= MAXAN || rd_secs(a, c, 1) || rd32(c) != AN_MAGIC ||
+                bt_trim(c, 12, 20, 40, 60, depth + 1, need, gone) ||
+                (!gone && wr_secs(a, c, 1)))
+                return -1;
+            if (!gone)
+                break;                  /* davor bleibt alles            */
+            unuse(a, 1);
+            wr32(b + eo + 8 * i, 0);
+            wr32(b + eo + 8 * i + 4, 0);
+            nu = i;
+        }
+        if (nu) {
+            wr32(b + eo + 8 * (nu - 1), 0xFFFFFFFFUL);
+            b[ho + 4] = (unsigned char)(icap - nu);
+            b[ho + 5] = (unsigned char)nu;
+            wr16(b + ho + 6, 8 + 8 * nu);
+            return 0;
+        }
+        b[ho] &= 0x7F;                  /* nichts mehr da: leeres Blatt  */
+    } else
+        for (i = nu; i-- > 0; ) {
+            f = rd32(b + eo + 12 * i);
+            ln = rd32(b + eo + 12 * i + 4);
+            a = rd32(b + eo + 12 * i + 8);
+            if (!all && f < need) {
+                if (f + ln > need) {
+                    unuse(a + (need - f), ln - (need - f));
+                    wr32(b + eo + 12 * i + 4, need - f);
+                }
+                break;
+            }
+            unuse(a, ln);
+            wr32(b + eo + 12 * i, 0);
+            wr32(b + eo + 12 * i + 4, 0);
+            wr32(b + eo + 12 * i + 8, 0);
+            nu = i;
+        }
+    b[ho + 4] = (unsigned char)(lcap - nu);
+    b[ho + 5] = (unsigned char)nu;
+    wr16(b + ho + 6, 8 + 12 * nu);
+    return 0;
+}
+
 /* EAs oder ACLs eines Fnodes: direkt (Sektoren) oder ueber einen Anode */
 static void side_data(unsigned long len, unsigned long s, int anode, unsigned long dfn,
                       const unsigned char *nm, unsigned nl)
@@ -644,6 +715,7 @@ static void entry(unsigned long dfn, struct frm *f, unsigned o)
     unsigned char *e = dn + o;
     unsigned nl = e[30], at = e[3];
     unsigned long fno = rd32(e + 4), size = rd32(e + 12), fsz, need;
+    unsigned was = left;
     const unsigned char *nm = e + 31;
     static unsigned char name[256];
     unsigned i;
@@ -687,11 +759,7 @@ static void entry(unsigned long dfn, struct frm *f, unsigned o)
         return;
     if (rd_secs(fno, fb, 1))
         return;
-    if (at & 2)
-        shidden += bt_pos;
-    else
-        sfiles += bt_pos;
-    need = (fsz + 511) >> 9;
+    need = secs_of(fsz);
     if (need > bt_pos) {
         report(dfn, nm, nl, "Datei ist gr\x94\xE1" "er als ihr belegter Platz - wird gek\x81rzt.");
         if (fix) {
@@ -702,9 +770,18 @@ static void entry(unsigned long dfn, struct frm *f, unsigned o)
         } else
             left = 1;
     } else if (need < bt_pos) {
-        report(dfn, nm, nl, "Datei belegt mehr Platz als ihre Gr\x94\xE1" "e (nicht behoben).");
-        left = 1;
+        /* Strom weg beim Schreiben: Platz schon belegt, Groesse noch alt */
+        report(dfn, nm, nl, "Datei belegt mehr Platz als ihre Gr\x94\xE1" "e - der Rest wird frei.");
+        if (fix && left == was && bt_trim(fb, 56, 64, 8, 12, 0, need, !need) == 0 &&
+            wr_secs(fno, fb, 1) == 0)
+            bt_pos = need;
+        else
+            left = 1;
     }
+    if (at & 2)
+        shidden += bt_pos;
+    else
+        sfiles += bt_pos;
     if (fsz != size) {
         report(dfn, nm, nl, "Gr\x94\xE1" "e im Verzeichniseintrag falsch.");
         if (fix && load_dn(f->d) == 0) {
@@ -809,17 +886,46 @@ static void walk_all(void)
     }
 }
 
+/* ---- Schadliste (Kette zu 4 Sektoren: naechster Block, 511 Sektoren) ---- */
+static void bad_each(void (*f)(unsigned long s), int chain)
+{
+    unsigned long l = badlist, k = 0;
+    unsigned i;
+    while (l && l + 4 <= n && k++ < 4096) {
+        if (chain && k > 1 && (getbit(l) || use(l, 4)))
+            return;
+        if (rd_secs(l, bb, 4)) {
+            fatal("Schadliste nicht lesbar: Sektor ", l);
+            return;
+        }
+        for (i = 1; i < 512; i++)
+            if (rd32(bb + 4 * i) && rd32(bb + 4 * i) < n)
+                f(rd32(bb + 4 * i));
+        l = rd32(bb);
+    }
+}
+
+/* fehlerhafter Sektor: belegt lassen (sonst gaelte er als verloren) */
+static void bad_mark(unsigned long s)
+{
+    if (!getbit(s)) {
+        setbit(s);
+        nused++;
+    }
+}
+
 /* ---- Bitmaps -------------------------------------------------------------- */
-static unsigned long band_loc(unsigned long b)
+static unsigned long band_loc2(unsigned long b, unsigned long size)
 {
     if (!b)
         return 0x18;
     if (b & 1) {
         unsigned long e = (b + 1) << 14;
-        return (e < n ? e : n) - 4;
+        return (e < size ? e : size) - 4;
     }
     return b << 14;
 }
+static unsigned long band_loc(unsigned long b) { return band_loc2(b, n); }
 
 /* Bitmaps der Baender mit dem Benutzten vergleichen, /F schreibt neu */
 static void check_bitmaps(void)
@@ -1089,6 +1195,7 @@ static int do_check(void)
         return 3;
     }
     walk_all();
+    bad_each(bad_mark, 1);
     check_bitmaps();
     if (keep_open) {                    /* /TO16, /TO32: weiter offen    */
         if (errors || broken) {

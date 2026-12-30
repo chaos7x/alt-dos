@@ -15,7 +15,7 @@ static uint8_t early;                   /* erste Durchgaenge */
 
 static const struct usbclass usb_hub;
 static const struct usbclass *const classes[] = {
-    &usb_hub, &usb_kbd, &usb_stor, &usb_mouse
+    &usb_hub, &usb_kbd, &usb_stor, &usb_mouse, &usb_prn
 };
 
 /* --- Auftraege ---------------------------------------------------------- */
@@ -169,7 +169,8 @@ static void parse(struct usbdev *d, const uint8_t *p, unsigned len)
         } else if (b[1] == 5 && b[0] >= 7) {    /* Endpunkt */
             e = 0;
             if (!i || (b[3] & 3) != i->c->want || i->nep == i->c->nep ||
-                (i->c->want == UT_INTR && !(b[2] & 0x80)))
+                (i->c->want == UT_INTR && !(b[2] & 0x80)) ||
+                (i->c->out && b[2] & 0x80))
                 continue;
             e = &d->ep[i->ep + i->nep++];
             memset(e, 0, sizeof *e);
@@ -548,7 +549,7 @@ static void hub_detach(struct usbdev *d, struct usbif *f)
 }
 
 static const struct usbclass usb_hub = {
-    9, 0xFF, 0xFF, UT_INTR, 1, NKDC_HUB, 0, "USBHUB", hub_attach, hub_detach
+    9, 0xFF, 0xFF, UT_INTR, 1, NKDC_HUB, 0, "USBHUB", hub_attach, hub_detach, 0
 };
 
 /* --- Betrieb ------------------------------------------------------------ */

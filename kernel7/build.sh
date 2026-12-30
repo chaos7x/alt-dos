@@ -164,6 +164,23 @@ fapi winfile "-include fapi32.h -Igui -Iwinfile -fcommon -funsigned-char $WFWARN
 ALT="-include fapi32.h -include atver.h -I. -I$B -funsigned-char -Wno-all -Wno-extra"
 fapi print "$ALT -Igui -Wl,-u,lib_com_open" ../apps/task_print.c print/render.c ../apps/util.c $B/print/pcl.o $B/print/ps.o \
     $B/print/dotmatrx.o -L$B -lgui32
+# Bootsektoren der 6.x, fuer die Abbilder unten und als C-Feld fuer SYS
+sed -n 's/^#define \(G[HEA]_[A-Z]*\) *\([0-9A-Fa-fx]*\).*/\1 equ \2/p' ../include/gpt.h > $B/gptoff.inc
+for f in boot hdboot fat32boot mbr gptmbr cdboot hpfsboot extboot ntfsboot convboot; do
+    nasm -f bin -I$B/ -I../boot/ ../boot/$f.asm -o $B/$f.bin
+done
+python3 - $B > $B/bootcode.h <<'PYEOF'
+import sys
+for name, f, at in ("boot_fd", "boot", 0), ("boot_hd", "hdboot", 0), \
+        ("boot_32", "fat32boot", 0), ("boot_32b", "fat32boot", 512), \
+        ("conv_boot", "convboot", 0):
+    d = open(f"{sys.argv[1]}/{f}.bin", "rb").read()[at:at + 512]
+    print(f"static const unsigned char {name}[512] = {{ {', '.join(map(str, d))} }};")
+with open(sys.argv[1] + "/mbrcode.h", "w") as g:        # FDISK und SETUP
+    for name, f, n in ("mbr_code", "mbr", 446), ("gpt_code", "gptmbr", 440):
+        d = open(f"{sys.argv[1]}/{f}.bin", "rb").read()[:n]
+        print(f"static const unsigned char {name}[{n}] = {{ {', '.join(map(str, d))} }};", file=g)
+PYEOF
 # Programme der 6.x mit Fenster; ihre Texte sind ANSI. Der Pfad ../build der Quellen
 # fuehrt nach $B/build
 mkdir -p $B/build/icons $B/inc
@@ -189,23 +206,6 @@ for t in $OSF; do
     fapi $t "-include fapi32.h $O -DW_NAME=\"$t\" -funsigned-char -finput-charset=ISO-8859-1 -fexec-charset=ISO-8859-1 -fno-strict-aliasing -std=gnu99 -w -Wl,-u,med_proc" osfree/win.c osfree/gdi.c osfree/commdlg.c ../osfree/$t/*.c $B/rc_$t.c -L$B -lgui32
 done
 fapi cmd "$ALT -Wl,-u,lib_com_open" ../apps/task_cmd.c fapi/policy.c
-# Bootsektoren der 6.x, fuer die Abbilder unten und als C-Feld fuer SYS
-sed -n 's/^#define \(G[HEA]_[A-Z]*\) *\([0-9A-Fa-fx]*\).*/\1 equ \2/p' ../include/gpt.h > $B/gptoff.inc
-for f in boot hdboot fat32boot mbr gptmbr cdboot hpfsboot extboot ntfsboot convboot; do
-    nasm -f bin -I$B/ -I../boot/ ../boot/$f.asm -o $B/$f.bin
-done
-python3 - $B > $B/bootcode.h <<'PYEOF'
-import sys
-for name, f, at in ("boot_fd", "boot", 0), ("boot_hd", "hdboot", 0), \
-        ("boot_32", "fat32boot", 0), ("boot_32b", "fat32boot", 512), \
-        ("conv_boot", "convboot", 0):
-    d = open(f"{sys.argv[1]}/{f}.bin", "rb").read()[at:at + 512]
-    print(f"static const unsigned char {name}[512] = {{ {', '.join(map(str, d))} }};")
-with open(sys.argv[1] + "/mbrcode.h", "w") as g:        # FDISK und SETUP
-    for name, f, n in ("mbr_code", "mbr", 446), ("gpt_code", "gptmbr", 440):
-        d = open(f"{sys.argv[1]}/{f}.bin", "rb").read()[:n]
-        print(f"static const unsigned char {name}[{n}] = {{ {', '.join(map(str, d))} }};", file=g)
-PYEOF
 # Werkzeuge der 6.x, unveraendert neu uebersetzt (Platte, \DOS)
 TOOLS="attrib cdplay eject choice deltree edit fc find kill label less mem mixer more move play ps pstree sleep
  lspci sort taskman top tree xcopy"
@@ -224,12 +224,13 @@ fapi wget "$ALT -DCRYPTO_HOST -DCRYPT_C32" fapi/crypt32.c ../apps/task_wget.c ..
 # Netzlaufwerke: SMBCLI bedient sie (kernel7/ufs.c), NET verbindet
 fapi smbcli "$ALT -DCRYPTO_HOST -DCRYPT_C32" fapi/crypt32.c \
     $(printf '../apps/%s.c ' task_smbcli util smb3c sha512 rnd crypto arcutil)
+fapi lpr "$ALT" ../apps/task_lpr.c ../apps/util.c
 fapi net "$ALT" fapi/nomsg.c $(printf '../apps/%s.c ' task_net util arcutil tz)
 fapi telnet "$ALT" $(printf '../apps/%s.c ' task_telnet wterm util)
 python3 ../tools/mkblow.py | sed -n 's/^ *dd \(.*\)/\1,/p' > $B/inc/blowpi.h
 fapi ssh "$ALT -DCRYPTO_HOST -DCRYPT_C32 -DED_SIGN -I$B/inc" fapi/crypt32.c fapi/blow32.c \
     $(printf '../apps/%s.c ' task_ssh ssh wterm util crypto pki sha512 rnd ed25519 keyfile)
-TOOLS="$TOOLS ping ipconfig tracert nslookup wget telnet ssh smbcli net"
+TOOLS="$TOOLS ping ipconfig tracert nslookup wget telnet ssh smbcli net lpr"
 
 # Laufwerke umwandeln: die Dateisysteme des Kernels noch einmal, mit -DCONVERT (conv/conv.c)
 mkdir -p $B/conv
@@ -293,7 +294,7 @@ grp ne2k drivers/ne2000
 grp el3 drivers/el3
 grp wd drivers/wd8003
 grp el2 drivers/el2
-grp usb drivers/usb drivers/usbkbd drivers/usbmouse drivers/usbstor
+grp usb drivers/usb drivers/usbkbd drivers/usbmouse drivers/usbstor drivers/usbprn
 for h in uhci ohci ehci xhci; do grp $h drivers/$h; done
 grp cd iso9660 cdaudio
 grp hpfs hpfs

@@ -28,6 +28,9 @@ gcc -m32 -g -O1 -w -fsanitize=address,undefined -fno-sanitize=alignment -funsign
 gcc -m32 -g -O1 -w -fsanitize=address,undefined -fno-sanitize=alignment -funsigned-char \
     -fno-builtin -Ihost -Iinclude -Ix86 -I$T/b -I. -DHOST_EXT -o $T/exthost ntfshost.c cache.c \
     file.c fs.c utf.c ext.c || exit 1
+gcc -m32 -g -O1 -w -fsanitize=address,undefined -fno-sanitize=alignment -funsigned-char \
+    -fno-builtin -Ihost -Iinclude -Ix86 -I$T/b -I. -DHOST_HPFS -o $T/hpfshost ntfshost.c cache.c \
+    file.c fs.c utf.c hpfs.c || exit 1
 gcc -D_FILE_OFFSET_BITS=64 -O2 -g -Wall -Wextra -Werror -Wno-unused-function -fsanitize=address,undefined \
     -fno-sanitize=alignment -Ifmt -Iinclude -Ihost -Ix86 -I$T/b -I. -o $T/fmthost fmt/host.c fmt/mkfat.c \
     fmt/mkntfs.c utf.c || exit 1
@@ -245,6 +248,12 @@ py "Terminal, UEFI"                     termtest.py $T/b -maus=tablett -uefi -m 
 py "Systemsteuerung, 486, 4 MB"         ctltest.py $T/b -maus=usb -cpu 486 -m 4
 py "Systemsteuerung, UEFI"              ctltest.py $T/b -maus=tablett -uefi -m 128
 py "Drucken, 486, 4 MB"                 printtest.py $T/b -maus=usb -cpu 486 -m 4
+py "Drucker an USB, UHCI, 486"          lpttest.py $T/b usb uhci -cpu 486 -m 4
+py "Drucker an USB und LPT1, OHCI"      lpttest.py $T/b usb ohci -par
+py "Drucker an USB, EHCI"               lpttest.py $T/b usb ehci
+py "Drucker an USB und LPT1, xHCI"      lpttest.py $T/b usb xhci -par
+py "Drucker an USB, xHCI (NEC)"         lpttest.py $T/b usb nec
+py "Drucker im Netz"                    lpttest.py $T/b netz
 py "Drucken, UEFI"                      printtest.py $T/b -maus=tablett -uefi -m 128
 py "Hilfe, 486, 4 MB"                   helptest.py $T/b -maus=usb -cpu 486 -m 4
 py "Hilfe, UEFI"                        helptest.py $T/b -maus=tablett -uefi -m 128
@@ -276,6 +285,7 @@ py "Spiele und Zubehör, UEFI"           osftest.py $T/b -maus=tablett -uefi -m 
 if command -v smbd >/dev/null; then     # Paket samba
 py "Netzlaufwerke, 486, 2 MB, SMB 2.1"  smbtest.py $T/b -kurz -nic=rtl8139 -cpu 486 -m 2 -smb=SMB2_10
 py "Netzlaufwerke, UEFI, verschluesselt" smbtest.py $T/b -kurz -nic=e100 -uefi -m 128 -krypt
+py "Netzlaufwerke, tap"                 smbtest.py $T/b -kurz -tap -nic=e100 -m 64
 py "Netzlaufwerke, Server weg"          smbtest.py $T/b -abbruch
 else echo "Netzlaufwerke nicht geprueft: Paket samba fehlt"; fi
 py "12-mal mittendrin ausgeschaltet"    writetest.py absturz $T/bCRASH/atdos7-fd.img $T/p 12 -cpu 486 -m 8
@@ -291,6 +301,7 @@ py "ext3 schreiben, 4-KB-Bloecke, virtio" fstest.py voll ext3 $W1 -kb=4 -bus=blk
 py "ext4 schreiben, 486, 4 MB"            fstest.py voll ext4 $W1 -cpu 486 -m 4
 py "ext4 schreiben, 4-KB-Bloecke, AHCI"   fstest.py voll ext4 $W1 -kb=4 -bus=ahci -m 64
 py "ext4 schreiben, Zufall, 68 Laeufe"    ext4test.py $T/exthost $T/chkhost
+py "HPFS bis zum letzten Sektor voll"    hpfsvoll.py $T/hpfshost 150
 py "HPFS, 6-mal ausgeschaltet"            fstest.py absturz hpfs $W2 6 -m 16
 py "ext2, 6-mal ausgeschaltet"            fstest.py absturz ext2 $W2 6 -m 16
 py "ext3, 6-mal ausgeschaltet"            fstest.py absturz ext3 $W2 6 -m 16

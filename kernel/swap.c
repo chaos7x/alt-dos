@@ -60,6 +60,7 @@ extern unsigned char dl_owner[];        /* kernel.c: Sperren je Treiber  */
 void __far kf_klock_leave(void);
 int __far kf_swap_rw(int dev, unsigned long lba, unsigned n, unsigned off, int wr);
 struct ifs_file __far * __far kf_kopen(int d, const char *canon, int create);
+void __far kf_kclose(struct ifs_file __far *f);
 
 /* Kopf im Kernelsegment sw_sel, dahinter die Bereiche (8 Byte: Stelle in
    der Datei, Sektor auf dem Geraet, in 512er-Einheiten), dahinter die
@@ -560,9 +561,9 @@ static const char nomsg[] = "\xFE Keine Auslagerungsdatei (Laufwerk, Platz?)\n";
    1 KB, mit dem Pfad darauf lief er beim Anlegen der Datei ueber */
 void __far swap_boot(const char __far *spec, int sys, char *msg, char *sw_path)
 {
-    unsigned long kb = 0, ram = mem_ram_kb(), sz;
+    unsigned long kb = 0, ram = mem_ram_kb(), sz, neu, fr[2];
     struct ifs_file __far *f;
-    unsigned i = 0, j = 0, slots, bmb, kv = 0;
+    unsigned i = 0, j = 0, slots, bmb;
     int d = sys, n;
 
     msg[0] = 0;
@@ -584,11 +585,10 @@ void __far swap_boot(const char __far *spec, int sys, char *msg, char *sw_path)
         while (spec[i] == ' ')
             i++;
         while (spec[i] >= '0' && spec[i] <= '9') {
-            if (kv < 6553)
-                kv = kv * 10 + (unsigned)(spec[i] - '0');
+            if (kb < 100000UL)          /* darueber gilt die Grenze unten */
+                kb = (kb << 3) + (kb << 1) + (unsigned)(spec[i] - '0');
             i++;
         }
-        kb = kv;
     } else {
         if (ram > 16384UL || sys < 2)
             return;
@@ -620,15 +620,30 @@ void __far swap_boot(const char __far *spec, int sys, char *msg, char *sw_path)
         sw_path[j] = '\\';
     }
     f = kf_kopen(d, sw_path, 0);
+    neu = f ? f->size : 0;
     if (!f && !(f = kf_kopen(d, sw_path, 1))) {
         mcat(msg, nomsg);
         return;
     }
-    if (f->size != sz) {
-        if (ifs_setsize(f, sz) || f->size != sz) {
-            mcat(msg, nomsg);
-            return;
-        }
+    /* passt sie nicht auf die Platte: ohne Angabe 4 oder 2 MB (512 KB
+       bleiben frei), sonst die Groesse vom letzten Mal */
+    if (f->size < sz && !ifs_space(d, fr)) {
+        fr[1] += f->size >> 10;
+        while (!spec && kb > 2048 && kb + 512 > fr[1])
+            kb = kb > 4096 ? 4096 : 2048;
+        if (kb + (spec ? 0 : 512) > fr[1])
+            kb = (f->size >> 10) & ~3UL;
+        sz = kb << 10;
+    }
+    if (kb < 2048 || (f->size != sz && (ifs_setsize(f, sz) || f->size != sz))) {
+        /* halb angelegt belegte sie sonst den ganzen freien Platz */
+        ifs_setsize(f, 0);
+        kf_kclose(f);
+        ifs_remove(d, sw_path);
+        mcat(msg, nomsg);
+        return;
+    }
+    if (neu != f->size) {
         ifs_close(f);                   /* Groesse in den Verzeichnis-   */
         ifs_setinfo(d, sw_path, 1, ATTR_HIDDEN | ATTR_SYSTEM, 0, 0);
         if (ifs_open(d, sw_path, f)) {  /* eintrag (sonst 0 Byte mit     */

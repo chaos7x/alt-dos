@@ -276,6 +276,16 @@ The password of the screen saver protects only the desktop. Alt+Esc still leads 
 @thema PRINTMAN Print Manager
 @stichwort Printing, pausing; Deleting a print job; Print queue
 Print Manager shows the printer and the waiting jobs for each port.
+@nur 7
+
+A USB printer gets the first free name from LPT1 to LPT3 when you plug it in. It has to understand PCL, PostScript or ESC/P. Connect a network printer from the command line:
+
+NET USE LPT2: tcp://address :: printer with a network port (port 9100)
+NET USE LPT2: lpr://address/name :: print server with LPR
+NET USE LPT2: \\server\printer :: share on a server
+
+“Printers” in the [[CONTROL|Control Panel]] shows next to each port what is connected to it.
+@alle
 
 Pause, Resume :: the port of the selected line
 Delete :: the selected job

@@ -184,6 +184,33 @@ static void mc_w64(unsigned io, unsigned o, unsigned long a)
     mwr32(VMP(io, VM(io).com + o + 4), 0, 0);
 }
 
+/* leere Ringe beim Geraet anmelden (Speicher und Groesse stehen); fl =
+   Merkmale des verfuegbaren Rings */
+static void vq_attach(struct vq *v, unsigned fl)
+{
+    unsigned char __far *p = MK_FP(v->sel, 0);
+    unsigned i;
+    volatile unsigned short __far *c;
+
+    for (i = 0; i < v->bytes; i++)
+        p[i] = 0;
+    ((unsigned short __far *)p)[v->avo / 2] = fl;
+    v->last = 0;
+    if (VIO_MOD(v->io)) {
+        c = VMP(v->io, VM(v->io).com);
+        c[MC_QSEL / 2] = v->qn;
+        c[MC_QS / 2] = v->n;            /* gilt nach einem Reset nicht mehr */
+        c[MC_QMSIX / 2] = 0xFFFF;       /* kein MSI-X: INTx               */
+        mc_w64(v->io, MC_QDESC, v->phys);
+        mc_w64(v->io, MC_QAV, v->phys + v->avo);
+        mc_w64(v->io, MC_QUS, v->phys + v->uso);
+        c[MC_QEN / 2] = 1;
+        return;
+    }
+    outw(v->io + VIO_QSEL, v->qn);
+    outl(v->io + VIO_QA, (unsigned)(v->phys >> 12), (unsigned)(v->phys >> 28));
+}
+
 /* Schlange q des Geraets an io anlegen; extra Byte dahinter fuer den
    Treiber (Koepfe, Puffer). 0 = ok, 1 = Groesse 0/zu gross, 2 = kein Speicher */
 static int vq_setup(unsigned io, unsigned q, struct vq *v, unsigned extra)
@@ -213,24 +240,12 @@ static int vq_setup(unsigned io, unsigned q, struct vq *v, unsigned extra)
     if (!v->sel)
         return 2;
     p = MK_FP(v->sel, 0);
-    for (i = 0; i < total; i++)
+    for (i = v->bytes; i < total; i++)
         p[i] = 0;
     /* VRING_AVAIL_F_NO_INTERRUPT, bis der Treiber seine Routine hat
        (vq_irq): sonst meldet das Geraet waehrend der Probe auf einer
        geteilten, schon freigegebenen Leitung - Interruptsturm */
-    ((unsigned short __far *)p)[v->avo / 2] = 1;
-    v->last = 0;
-    if (c) {
-        c[MC_QSEL / 2] = q;
-        c[MC_QMSIX / 2] = 0xFFFF;       /* kein MSI-X: INTx               */
-        mc_w64(io, MC_QDESC, v->phys);
-        mc_w64(io, MC_QAV, v->phys + v->avo);
-        mc_w64(io, MC_QUS, v->phys + v->uso);
-        c[MC_QEN / 2] = 1;
-        return 0;
-    }
-    outw(io + VIO_QSEL, q);
-    outl(io + VIO_QA, (unsigned)(v->phys >> 12), (unsigned)(v->phys >> 28));
+    vq_attach(v, 1);
     return 0;
 }
 
@@ -312,6 +327,20 @@ static unsigned long vio_begin(unsigned io, unsigned long want)
         *st = VS_FAILED;                /* Geraet lehnt ab               */
     return hf;
 }
+
+#ifdef VIO_RESTART                     /* VIOBLK, VIOSCSI                */
+/* Frist um: der Auftrag liegt noch beim Geraet. Er darf dort nicht bleiben -
+   er schriebe spaeter in den Puffer eines anderen, und seine Meldung gaelte
+   als die des naechsten Auftrags. Nur ein Reset nimmt ihn zurueck (der Wirt
+   beendet dabei, was schon laeuft). want = Merkmale wie bei vio_begin; der
+   Treiber setzt danach seine Geraetekonfiguration und VS_DOK */
+static void vio_restart(struct vq *v, unsigned long want)
+{
+    unsigned fl = VQ_AV(v)[0];
+    vio_begin(v->io, want);
+    vq_attach(v, fl);
+}
+#endif
 
 /* Legacy- (lid) oder 1.0-Geraet (mid), n-tes insgesamt -> loc, FFFFh */
 static unsigned vio_find(unsigned lid, unsigned mid, unsigned n)

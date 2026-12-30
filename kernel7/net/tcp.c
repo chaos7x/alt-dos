@@ -2,7 +2,7 @@
  * AT-DOS 7.x - TCP (RFC 9293), nur ausgehende Verbindungen
  *
  * Mit: Staukontrolle und schnelle Wiederholung (RFC 5681, 6582), Zeitmessung
- * (RFC 6298), Nagle, verzoegerte Quittungen, Schutz vor untergeschobenen
+ * (RFC 6298), Nagle nach Minshall, verzoegerte Quittungen, Schutz vor untergeschobenen
  * RST und SYN (RFC 5961). Ohne: Fensterskalierung, SACK, Zeitstempel - bei
  * 60 KB Fenster bringen sie nichts. Pakete gehen ohne DF hinaus: die
  * Pfad-MTU ist Sache der Router.
@@ -92,8 +92,12 @@ static void out(struct sock *s, int probe)
             wnd = 1;
         len = min(min(left, t->mss), wnd);
         fin = t->finq && len == left && !BEFORE(t->tx_end, t->snd_nxt);
-        /* Nagle: Angefangenes nur, wenn nichts unterwegs ist */
-        if (!fin && (!len || (len < t->mss && off && !probe)))
+        /* Nagle nach Minshall: ein kurzes Stueck wartet nur, wenn schon eines
+         * unterwegs ist oder sock_send noch mehr bringt. Auf volle davor zu
+         * warten kostet je Auftrag die 40 ms, um die der Server sein ACK
+         * verzoegert (COPY auf ein Netzlaufwerk). */
+        if (!fin && (!len || (len < t->mss && off && !probe &&
+                              (len < left || t->more || BEFORE(t->snd_una, t->small)))))
             break;
         if (!seg(s, t->snd_nxt, len, F_ACK | (fin ? F_FIN : 0) |
                                      (len && len == left ? F_PSH : 0))) {
@@ -108,6 +112,8 @@ static void out(struct sock *s, int probe)
             t->rtt_t = net_ms;
         }
         t->snd_nxt += len + fin;
+        if (len < t->mss && !t->more)   /* mitten im Aufruf zaehlt nicht */
+            t->small = t->snd_nxt;
         if (BEFORE(t->snd_max, t->snd_nxt))
             t->snd_max = t->snd_nxt;
         if (!t->t_rto)
@@ -297,6 +303,8 @@ static void take_ack(struct sock *s, uint32_t seq, uint32_t ack, uint32_t win,
     t->snd_una = ack;
     if (BEFORE(t->snd_nxt, ack))
         t->snd_nxt = ack;
+    if (BEFORE(t->small, ack))
+        t->small = ack;
     if (t->recov && BEFORE(ack, t->recover)) {
         resend(s);                      /* die naechste Luecke */
         t->cwnd = (t->cwnd > n ? t->cwnd - n : 0) + t->mss;
@@ -441,7 +449,7 @@ static void synsent(struct sock *s, struct ippkt *p, uint32_t seq, uint32_t ack,
         rtt(t, net_ms - t->rtt_t);
     set_rto(t);
     t->retries = 0;
-    t->snd_una = t->snd_nxt = t->snd_max = ack;
+    t->snd_una = t->snd_nxt = t->snd_max = t->small = ack;
     t->rcv_nxt = t->rd = seq + 1;
     t->adv = t->rcv_nxt + min(t->rmax, 0xFFFF);
     t->snd_wnd = N16(p->d + 14);

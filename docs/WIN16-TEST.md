@@ -14,6 +14,9 @@ Dieses Dokument plant die Testreihe (freigegeben 11.12.2026).
 es misst und prüft den Übergang zu getrennten Win16-Programmen
 (`docs/ZWEI-PROZESSE.md`).
 
+Was man für einen Lauf braucht (Windows 3.1, 86Box, woher die ROMs kommen),
+steht kurz in `tests/durchsicht/README.md`.
+
 ## Was es schon gibt
 
 - `\DEMO\W16TEST.EXE` (`gui/demo/w16test.c`, ~1.300 Zeilen): Funktions-
