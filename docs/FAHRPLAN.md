@@ -333,6 +333,12 @@ Grafikschnittstelle endgültig fest (Abschnitt „Trennung von Kernel und Subsys
      er beim Durchsehen. Springen heißt: zum Schlüsselbild davor und bis zum
      Ziel dekodieren, ohne zu zeigen. Ein Bild zurück kostet ebenso viel, wenn
      die letzten Bilder nicht aufgehoben sind.
+- **Vorschaubilder im Dateimanager** (Nutzer, 30.12.2026: „Vorschau passt noch
+  zur 6.10“): ein Bild aus dem Video über die Medien-Bibliothek (Schlüsselbild
+  suchen, eines dekodieren, verkleinern). Nur auf Anforderung oder im Leerlauf,
+  in eigenem Thread und abbrechbar, damit WINFILE auf langsamen Rechnern und
+  Netzlaufwerken nicht stockt. Beim Entwurf zu klären: wo die Vorschau
+  erscheint und ob fertige Bilder aufgehoben werden.
 - **Schneiden und Export** gehören zusammen und in die 7.x (Nutzer,
   30.12.2026: „Das erwarte ich auch nicht von der 6“, „Export gehört auch
   dazu“); kein Auftrag. Ohne neu zu verdichten geht Schneiden nur an
