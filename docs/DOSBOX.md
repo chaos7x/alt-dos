@@ -245,7 +245,8 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   Zeiger auf EIP im Rahmen), nur bei virtuellem IF, `vimr`/`visr`
   (EOI an Port 20h löscht das niedrigste Bit, die Standard-Stummel für 8/9
   auch). Ports: 20h/21h, 60h/64h, 61h (Refresh-Bit kippt), 40h–43h
-  (Zähler läuft), 3DAh/3BAh (Rücklauf kippt), 3D4h/3D5h Cursor 0Eh/0Fh;
+  (Zähler läuft), 3DAh/3BAh (Rücklauf kippt), 3D4h/3D5h Cursor 0Ah, 0Eh/0Fh (`crt_pos`, getrennt
+  von 450h, hinter dem Bild = versteckt);
   Rest FFh/verpufft. BIOS: INT 10h 00/01/02/03/05/06/07/08/09/0A/0E/0F/
   11/12/13/1A, 11h, 12h, 13h (CF), 15h (86h warten, 88h = 0), 16h (00h
   liefert graue Tasten mit AL 0 wie das AT-BIOS), 1Ah 00–04, 33h AX=0;

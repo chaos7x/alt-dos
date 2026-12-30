@@ -293,6 +293,7 @@ struct boxdat {
     pg_t hma_pg[NBOX][16];
     unsigned char dp_lmap[NBOX][LDT_N / 8];
     pg_t dp_nest[NBOX];                 /* wartendes DPMI-Elternprogramm */
+    unsigned short crt_pos[NBOX];       /* Cursor der Karte (CRTC 0Eh/0Fh) */
 };
 typedef char boxdat_chk[sizeof(struct boxdat) <= BOXDAT_SIZE ? 1 : -1];
 /* Variable statt Konstante: die Adresse eines Feldes hinter einem
@@ -306,6 +307,7 @@ static struct boxdat __far *bd_p = (struct boxdat __far *)MK_FP(BOXDAT, 0);
 #define hma_pg   (bd_p->hma_pg)
 #define dp_lmap  (bd_p->dp_lmap)
 #define dp_nest  (bd_p->dp_nest)
+#define crt_pos  (bd_p->crt_pos)
 #define NCLID 16                        /* untersuchte CLI-Stellen       */
 static unsigned long cli_done[NCLID];
 static unsigned char cli_nd;
@@ -928,6 +930,7 @@ void __far v86_park(int t)
         capture(t);
     kf_vio_mou_close(s, t);
     box_ses[t] = -1;
+    vhide[t] = 0;                       /* naechstes Programm mit Cursor */
     kq_h[t] = kq_t[t] = 0;
     kf_vio_setmode(s, 0, -1);
     v86_replay(s);
@@ -1871,11 +1874,22 @@ static void cur_get(void)
     if (crow >= ROWS) crow = ROWS - 1;
 }
 
+/* Cursor der Karte auf Zelle pos; hinter dem Bild (Zeile 25, der uebliche
+   Weg, ihn zu verstecken) oder abgeschaltet: keiner. Der BIOS-Cursor 450h
+   ist davon getrennt - wer den CRTC selbst stellt, aendert ihn nicht. */
+static void cur_hw(int t, unsigned pos)
+{
+    crt_pos[t] = (unsigned short)pos;
+    if (vhide[t] || pos >= ROWS * COLS)
+        kf_vio_setcur(box_ses[t], 0xFF, 0);
+    else
+        kf_vio_setcur(box_ses[t], pos / COLS, pos % COLS);
+}
+
 static void cur_put(int t)
 {
     wr16(BDA, 0x50, (crow << 8) | ccol);
-    if (!vhide[t])
-        kf_vio_setcur(box_ses[t], crow, ccol);
+    cur_hw(t, crow * COLS + ccol);
 }
 
 static unsigned vcell(unsigned r, unsigned c)
@@ -1988,6 +2002,9 @@ static void int10(struct v86_frame *f, int t)
             wr16(BDA, 0x4A, COLS);
             wr16(BDA, 0x4C, 4096);
             wr8(BDA, 0x84, ROWS - 1);
+            wr16(BDA, 0x85, 16);                /* (8 nach 13h)          */
+            wr16(BDA, 0x60, 0x0607);            /* Cursor wieder da      */
+            vhide[t] = 0;
             if (!(AL & 0x80))
                 vscroll(1, 0, 0, 0, ROWS - 1, COLS - 1, 7);
             crow = ccol = 0;
@@ -1996,19 +2013,18 @@ static void int10(struct v86_frame *f, int t)
     case 0x01:                                  /* Cursorform            */
         wr16(BDA, 0x60, CX);
         vhide[t] = (CH & 0x20) != 0;
-        if (vhide[t])
-            kf_vio_setcur(box_ses[t], 0xFF, 0);
-        break;
+        cur_hw(t, crt_pos[t]);
+        return;
     case 0x02:                                  /* Cursor setzen         */
-        if (BH == 0 && DH < ROWS && DL < COLS) {
-            crow = DH;
-            ccol = DL;
+        if (BH == 0) {
+            wr16(BDA, 0x50, DX);
+            cur_hw(t, DH * COLS + DL);
         }
-        break;
+        return;
     case 0x03:
-        DX = (crow << 8) | ccol;
+        DX = rd16(BDA, 0x50);
         CX = rd16(BDA, 0x60);
-        break;
+        return;
     case 0x05:                                  /* nur Seite 0           */
         break;
     case 0x06: case 0x07:
@@ -2091,7 +2107,7 @@ static void int10(struct v86_frame *f, int t)
             }
         }
         AL = 0x1C;
-        break;
+        return;
     case 0x13:                                  /* Zeichenkette ES:BP    */
         if (DH >= ROWS || DL >= COLS)
             break;
@@ -2152,7 +2168,8 @@ static void int10(struct v86_frame *f, int t)
         }
         return;
     }
-    cur_put(t);
+    if (AH == 0x00 || AH == 0x0E || AH == 0x13) /* die uebrigen lassen den */
+        cur_put(t);                             /* Cursor, wo er ist     */
 }
 
 /* Leerlauf wie IDLE_SENSITIVITY bei OS/2 (0-100, Vorgabe 75, 100 = aus):
@@ -2424,7 +2441,9 @@ static void int13x(struct v86_frame *f, int t)
         flop_geo(f);                            /* Laufwerke von AT-DOS  */
         return;
     }
-    if (!img_secs[t] || (DL != 0 && AH != 0x08)) {
+    if (!img_secs[t] || DL != 0) {
+        if (AH == 0x08)                         /* Zahl der Platten: 0   */
+            CX = DX = 0;
         AH = DL >= 0x80 && AH == 0x15 ? 0 : 1;  /* keine Platte         */
         svc_cf = 1;
         return;
@@ -2683,6 +2702,8 @@ static void svc(int n, struct v86_frame *f, int t)
             long kk = key(t, 0);
             svc_zf = kk < 0;
             if (kk >= 0) {
+                if (AH == 0x01 && (kk & 0xFF) == 0xE0 && kk >= 0x4700)
+                    kk &= 0xFF00;       /* graue Tasten wie bei 00h      */
                 AX = (unsigned)kk;
                 idle_n[t] = 0;
             } else
@@ -3494,6 +3515,13 @@ static int vga_want(struct v86_frame *f, int t)
     txt = (AH == 0x00 && ((m >= 2 && m <= 3) || m == 7)) ||
               (AX == 0x4F02 && (BX & 0x1FF) < 0x100 &&
                (((BX & 0x7F) >= 2 && (BX & 0x7F) <= 3) || (BX & 0x7F) == 7));
+    if (txt && AH == 0x4F) {                    /* Textmodus ueber VESA: */
+        vga_leave(t);                           /* wie 00h (BX Bit 15:   */
+        AX = (BX & 0x7F) | (BX & 0x8000U ? 0x80 : 0);   /* Bild behalten) */
+        int10(f, t);
+        AX = 0x004F;
+        return 2;
+    }
     if (vga_raw[t]) {
         if (!txt) {
             if (vga_bgk[t] && vga_ok && vga_bgint(f, t))
@@ -3504,12 +3532,6 @@ static int vga_want(struct v86_frame *f, int t)
             return 1;
         }
         vga_leave(t);                           /* Nachbildung macht 03h */
-        if (AH == 0x4F) {
-            AX = 0x0003;
-            int10(f, t);
-            AX = 0x004F;
-            return 2;
-        }
         return 0;
     }
     if (AH == 0x00 || AX == 0x4F02) {
@@ -3523,7 +3545,8 @@ static int vga_want(struct v86_frame *f, int t)
         vbe_box(f);
         return 2;
     }
-    return AH == 0x4F;                          /* VESA-Abfragen: BIOS   */
+    return AH == 0x4F ||                        /* VESA-Abfragen: BIOS,  */
+           (AX == 0x1130 && vga_ok);            /* Zeichensatz -> ES:BP  */
 }
 
 static void vga_bios(struct v86_frame *f)
@@ -3804,12 +3827,13 @@ static unsigned char port_in(int t, unsigned p)
         tgl[t] ^= 0x09;                         /* Ruecklauf kommt und geht */
         return (unsigned char)(tgl[t] & 0x09);
     case 0x3D5:
-        if (crt_idx[t] == 0x0E || crt_idx[t] == 0x0F) {
-            unsigned v = rd16(BDA, 0x50);
-            unsigned o = (v >> 8) * COLS + (v & 0xFF);
-            return (unsigned char)(crt_idx[t] == 0x0E ? o >> 8 : o);
-        }
-        return 0;
+        if (crt_idx[t] == 0x0E)
+            return (unsigned char)(crt_pos[t] >> 8);
+        if (crt_idx[t] == 0x0F)
+            return (unsigned char)crt_pos[t];
+        if (crt_idx[t] == 0x0A)                 /* Bit 5: Cursor aus     */
+            return (unsigned char)((rd8(BDA, 0x61) & 0x1F) | (vhide[t] ? 0x20 : 0));
+        return crt_idx[t] == 0x0B ? rd8(BDA, 0x60) : 0;
     case 0x3CC:
         return 0x67;
     case 0x201:                                 /* Gameport: vorn direkt, */
@@ -3887,7 +3911,7 @@ static void port_outw(int t, unsigned p, unsigned v)
 
 static void port_out(int t, unsigned p, unsigned char v)
 {
-    unsigned o, cur;
+    unsigned o;
     if (p >= 0x3B0 && p <= 0x3DF && vga_raw[t]) {
         if (vga_bgk[t] && vga_bgk[t] != 4) {
             vga_pout(t, p, v);
@@ -3975,14 +3999,14 @@ static void port_out(int t, unsigned p, unsigned char v)
         crt_idx[t] = v;
         break;
     case 0x3D5:                                 /* Cursor ueber den CRTC */
-        if (crt_idx[t] == 0x0E || crt_idx[t] == 0x0F) {
-            cur = rd16(BDA, 0x50);
-            o = (cur >> 8) * COLS + (cur & 0xFF);
-            o = crt_idx[t] == 0x0E ? (o & 0xFF) | (v << 8) : (o & 0xFF00) | v;
-            crow = (unsigned char)(o / COLS);
-            ccol = (unsigned char)(o % COLS);
-            if (crow < ROWS)
-                cur_put(t);
+        o = crt_pos[t];
+        if (crt_idx[t] == 0x0E)
+            cur_hw(t, (o & 0xFF) | (v << 8));
+        else if (crt_idx[t] == 0x0F)
+            cur_hw(t, (o & 0xFF00) | v);
+        else if (crt_idx[t] == 0x0A) {
+            vhide[t] = (v & 0x20) != 0;
+            cur_hw(t, o);
         }
         break;
     }
