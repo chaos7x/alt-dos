@@ -76,6 +76,8 @@ static void px_kill(int t)
         if (w16_trace)
             glogn("Kunde weg, Vertreter ", t);
         wt[t].state = WT_DEAD;              /* Hauptschleife raeumt auf   */
+        if (wt[t].show0)        /* endet, ohne ein Fenster zu zeigen      */
+            fx_wait = 0;        /* (laeuft schon): WinExec darf zurueck   */
     }
 }
 
