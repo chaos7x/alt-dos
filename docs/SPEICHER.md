@@ -41,7 +41,9 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   eigenes Verzeichnis – nicht im Stamm, nicht in \DOS\SYSTEM, das SYS/
   ATSYS ganz kopieren und das später schreibgeschützt werden soll;
   angelegt, wenn es fehlt, dann seit 6.9 versteckt+System; ein
-  vorhandenes bleibt, wie es ist), 2×RAM, 2–8 MB, `OFF`; SYS und ATSYS lassen
+  vorhandenes bleibt, wie es ist), 2×RAM, 2–8 MB, `OFF`; passt sie nicht
+  auf die Platte, seit 30.12.2026 ohne Angabe 4 oder 2 MB (512 KB bleiben
+  frei), sonst die Größe vom letzten Mal, zuletzt keine; SYS und ATSYS lassen
   Systemdateien aus den Unterverzeichnissen weg (falls jemand SWAPPATH
   doch dorthin legt). Nach dem Anlegen schließt swap_boot die Datei
   einmal und öffnet sie neu – sonst stand bis zum Herunterfahren 0 Byte

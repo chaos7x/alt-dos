@@ -602,7 +602,8 @@ Weiterarbeit der 286-Linie (freigegeben: `5.0` bis `5.8`, neueste: `v5.8`).
   Auslagerungsdatei `SWAPPER.DAT` für die DOS-Boxen; ohne Angabe auf
   Rechnern bis 16 MB in `\SWAP` des Startlaufwerks (eigenes Verzeichnis:
   nicht im Stamm, nicht bei den Systemdateien), doppelte
-  RAM-Größe, 2–8 MB; `SWAPPATH=OFF` schaltet ab. Legt der Kernel das
+  RAM-Größe, 2–8 MB, bei wenig Platz auf der Platte weniger;
+  `SWAPPATH=OFF` schaltet ab. Legt der Kernel das
   Verzeichnis selbst an, ist es seit 6.9 versteckt und System; BACKUP, ZIP,
   TAR, LHA und 7ZA lassen `SWAPPER.DAT` weg (`is_swapfile` in
   `apps/util.h`). Den Code der DOS-Box
