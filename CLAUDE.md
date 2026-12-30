@@ -2157,6 +2157,10 @@ Fehler seitdem ohne Rückfrage in 5.8.1 (Entscheidung des Nutzers).
   (main ef8daa6b, dort `docs/VERSIONEN.md` „Teil 8“): `ufat*.c`, `uhpfs*.c`
   gleich wie auf `main` (in `lfn_toea` bleibt der Weg ohne leere EA DATA. SF);
   FAT32, ext, exFAT und UGROW gibt es hier nicht.
+(339) erledigt 30.12.2026 (auch 5.8.1) – Durchsicht des Kernels, Teil 1
+  (main 624039c8, dort `docs/VERSIONEN.md` „Teil 9“): Strg+C, Eingabepuffer,
+  Codeteilung (Summe steckt hier in `ld_key`), SUBST, SETENV, ganze Platten;
+  Box und Umgebung je Start gibt es hier nicht.
 **Fehlerbehebungen aus 6.8 sind bis (306) übernommen** (28.12.2026; bis
 (292) = main ed91b7df am 27.12.2026). Was darüber „offen“ heißt, sind neue Funktionen oder Tempo
 und kommt nur auf Wort des Nutzers; beim nächsten Durchgang ab (307)

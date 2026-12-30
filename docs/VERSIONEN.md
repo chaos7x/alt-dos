@@ -49,6 +49,12 @@ Ordnern, DEFRAG bei Querverbundenem, Schreibfehler bei FORMAT und CONVERT
 (Einzelheiten auf `main`, „Teil 8“). Geprüft in QEMU, danach `fsck.fat` und
 `hpfsck.py`.
 
+Dazu 624039c8 (30.12.2026), die Durchsicht des Kernels (Tasks, Handles, Signale):
+Strg+C neben losgelösten Programmen, Eingabe in zwei Sitzungen, ersetzte Datei
+eines laufenden Programms, `SUBST` und gemerkte Verzeichnisse, dazu Sperren bei
+`SET`, Programmstart und ganzen Platten (Einzelheiten auf `main`, „Teil 9“).
+Geprüft in QEMU alt gegen neu.
+
 AT-DOS 5.8 freigegeben (Entscheidung des Nutzers, 28.12.2026: „Beide
 freigeben“, zusammen mit der 6.8.1): Zweig `5.8`, Quellen wie `test-5.8`
 Build 240.789 (070611aa), danach nur CI und Doku. Ein Push dorthin baut per
