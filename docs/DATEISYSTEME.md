@@ -324,7 +324,8 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   eines FAPI-Aufrufs erst nach der doppelten Frist (`bc_late`): sonst
   zahlte ein Programmstart für die Daten davor. Ungeschrieben bleiben
   Daten auf einem ausgelasteten Rechner damit bis zu 10 statt 5 s
-  (Vorgabe `CACHE=n,5`), im Leerlauf wie bisher. `bc_since` rückt mit jeder
+  (Vorgabe `CACHE=n,5`), im Leerlauf wie bisher; ohne Frist, sobald
+  mehr als die Hälfte des Caches wartet (`bc_full`, 30.12.2026). `bc_since` rückt mit jeder
   Runde von `bc_flush_some` nach.
   `bc_wb` schreibt direkt aus dem Cache (buf_phys/buf_sel aufs
   Fenster), DMABUF bleibt unberührt. Vorausgelesenes überschreibt nie

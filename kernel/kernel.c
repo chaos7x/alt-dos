@@ -1105,28 +1105,24 @@ static unsigned long code_sum(unsigned sel, unsigned off, unsigned n);
     "mov ax,bx" "pop ds" \
     __parm [__ax] [__si] [__cx] __value [__dx __ax] __modify [__bx __cx __si];
 
-static int load_image(int drive, const char *path, struct fx_header *h,
-                      pg_t *unit, unsigned *cnt, unsigned long *segsize)
+/* Datei ganz in einen Zwischenpuffer (*bu, *bn) lesen -> 0, EXEC_ERR_* */
+static int img_read(struct ifs_file *f, pg_t *bu, unsigned *bn, unsigned *bl)
 {
-    struct ifs_file f;
-    unsigned long base, seg;
-    pg_t tu, u;
-    unsigned tn, n, fx, csz, lang, len;
-    int err = 0, k;
+    pg_t tu;
+    unsigned tn, fx, len;
+    int err;
 
-    if (ifs_open(drive, path, &f))
-        return EXEC_ERR_NOTFOUND;
-    if (f.size < 64)
+    if (f->size < 64)
         return EXEC_ERR_FORMAT;
-    len = f.size > FX_LOADMAX ? FX_LOADMAX : (unsigned)f.size;
-    if (f.size > FX_LOADMAX) {          /* groesser: nur FX mit Ressourcen */
+    len = f->size > FX_LOADMAX ? FX_LOADMAX : (unsigned)f->size;
+    if (f->size > FX_LOADMAX) {          /* groesser: nur FX mit Ressourcen */
         tu = mem_get(1);                /* (Symbole hinter FX_LOADMAX) -  */
         if (tu == 0)                    /* erst der Kopf, damit DOS- und  */
             return EXEC_ERR_NOMEM;      /* NE-Programme nicht umsonst     */
         scratch_map(PG_LIN(tu), MEM_PAGE - 1);      /* gelesen werden     */
-        err = ifs_read(&f, 0, SCRATCH, 0, 64) != 64 || rd16(SCRATCH, 0) != 0x5A4D ||
-              rd16(SCRATCH, 0x3E) || (fx = rd16(SCRATCH, 0x3C)) > FX_LOADMAX - sizeof(*h) ||
-              ifs_read(&f, fx, SCRATCH, 0, sizeof(*h)) != sizeof(*h) ||
+        err = ifs_read(f, 0, SCRATCH, 0, 64) != 64 || rd16(SCRATCH, 0) != 0x5A4D ||
+              rd16(SCRATCH, 0x3E) || (fx = rd16(SCRATCH, 0x3C)) > FX_LOADMAX - sizeof(struct fx_header) ||
+              ifs_read(f, fx, SCRATCH, 0, sizeof(struct fx_header)) != sizeof(struct fx_header) ||
               rd16(SCRATCH, 0) != (FX_SIG0 | FX_SIG1 << 8) ||
               !(rd16(SCRATCH, 14) & FX_FLAG_RES);
         mem_free(tu, 1);
@@ -1139,10 +1135,32 @@ static int load_image(int drive, const char *path, struct fx_header *h,
     if (tu == 0)
         return EXEC_ERR_NOMEM;
     scratch_map(PG_LIN(tu), tn * MEM_PAGE - 1);
-    if (ifs_read(&f, 0, SCRATCH, 0, len) != (int)len) {
+    if (ifs_read(f, 0, SCRATCH, 0, len) != (int)len) {
         mem_free(tu, tn);
         return EXEC_ERR_NOTFOUND;
     }
+    *bu = tu;
+    *bn = tn;
+    *bl = len;
+    return 0;
+}
+
+static int load_image(int drive, const char *path, struct fx_header *h,
+                      pg_t *unit, unsigned *cnt, unsigned long *segsize)
+{
+    struct ifs_file f;
+    unsigned long base, seg;
+    pg_t tu, u;
+    unsigned tn, n, fx, csz, lang, len;
+    int err = 0, k;
+
+    if (ifs_open(drive, path, &f))
+        return EXEC_ERR_NOTFOUND;
+    err = img_read(&f, &tu, &tn, &len);
+    ifs_close(&f);                      /* Netzlaufwerk: Handle am Server; */
+    if (err)                            /* nicht spaeter (kann schlafen)  */
+        return err;
+    scratch_map(PG_LIN(tu), tn * MEM_PAGE - 1);
     fx = rd16(SCRATCH, 0x3C);
     if (rd16(SCRATCH, 0) != 0x5A4D || fx > len - sizeof(*h)) {
         mem_free(tu, tn);
@@ -5949,10 +5967,20 @@ static void bc_flush_some(unsigned max)
     }
 }
 
+/* Mehr als die Haelfte der Bloecke wartet auf das Schreiben (bc_present zaehlt
+   Stuecke zu zwei Bloecken): nicht erst die Frist abwarten. Sonst fuellte
+   beim Kopieren mit 4 MB Ungeschriebenes den ganzen Cache, FAT und
+   Verzeichnisse flogen hinaus und wurden dauernd neu gelesen (386DX/40 in
+   86Box, 30.12.2026: 146 Dateien 32 statt 14 s) */
+static int bc_full(void)
+{
+    return bc_ndirty > bc_present;
+}
+
 /* Frist abgelaufen? Dann schreiben (mit Kernelsperre gerufen) */
 static int bc_due(void)
 {
-    return bc_ndirty && get_ticks() - bc_since >= bc_delay;
+    return bc_ndirty && (bc_full() || get_ticks() - bc_since >= bc_delay);
 }
 
 /* Am Ende eines FAPI-Aufrufs erst nach der doppelten Frist: im Leerlauf
@@ -5961,7 +5989,7 @@ static int bc_due(void)
    (NOTEPAD auf dem P3B-F 40 statt 31 ms). */
 static int bc_late(void)
 {
-    return bc_ndirty && get_ticks() - bc_since >= 2UL * bc_delay;
+    return bc_ndirty && (bc_full() || get_ticks() - bc_since >= 2UL * bc_delay);
 }
 
 static int bc_writeback(int dev)
@@ -7792,7 +7820,7 @@ static int next_line(unsigned *p, unsigned len, char *out)
             (*p)++;
         while (*p < len && startup[*p] != '\r' && startup[*p] != '\n') {
             if (k < FAPI_ARGLEN - 1)
-                out[k++] = startup[*p];
+                out[k++] = startup[*p] == '\t' ? ' ' : startup[*p];
             (*p)++;
         }
         while (*p < len && (startup[*p] == '\r' || startup[*p] == '\n'))

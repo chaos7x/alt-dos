@@ -73,17 +73,27 @@ static char up(char c)
    64-KB-Segments mit 0 obenauf (RET -> INT 20h im PSP). */
 #define BOX_SEG 0x1000
 #define psp lcm_psp
+static int load_com_(int t, struct ifs_file *fp);
 static int load_com(int t, int drive, const char *path)
 {
     struct ifs_file f;
+    int err;
+    if (ifs_open(drive, path, &f))
+        return EXEC_ERR_NOTFOUND;
+    err = load_com_(t, &f);
+    ifs_close(&f);
+    return err;
+}
+
+#define f (*fp)
+static int load_com_(int t, struct ifs_file *fp)
+{
     struct tss386 __far *ts;
     unsigned long cr3;
     pg_t tu;
     unsigned tn, i;
     const char __far *a;
 
-    if (ifs_open(drive, path, &f))
-        return EXEC_ERR_NOTFOUND;
     if (f.size == 0 || f.size > 0xFF00UL - 0x100)
         return EXEC_ERR_FORMAT;
     cr3 = v86_create(t, BOX_KB);
@@ -132,6 +142,7 @@ static int load_com(int t, int drive, const char *path)
     return 0;                           /* fuehrt v86.c), IOPL 0         */
 }
 #undef psp
+#undef f
 
 static int ini_key(const char __far *l, const char *k)
 {
@@ -272,14 +283,23 @@ static int ini_noframe(void)
     return res;
 }
 
+static int img_start(int t);
 int __far load_img(int t, int drive, const char *path)
+{
+    int err;
+    if (ifs_open(drive, path, &box_img[t]))
+        return EXEC_ERR_NOTFOUND;
+    if ((err = img_start(t)) != 0)
+        ifs_close(&box_img[t]);
+    return err;
+}
+
+static int img_start(int t)
 {
     struct tss386 __far *ts;
     unsigned long cr3;
     int i;
 
-    if (ifs_open(drive, path, &box_img[t]))
-        return EXEC_ERR_NOTFOUND;
     if (box_img[t].size < 40UL * 512)
         return EXEC_ERR_FORMAT;
     if (ifs_read(&box_img[t], 0, KDATA, (unsigned)box_sec, 512) != 512)

@@ -210,7 +210,9 @@ static void want_irq(struct cfg *c, unsigned mask, unsigned info)
     c->ok = 0;
 }
 
-static const unsigned char dma_pref[] = { 1, 3, 5, 6, 7, 0 };
+/* 7 vor 6: alte Karten ohne PnP kennt der Kernel hier noch nicht, und ein
+   Adaptec 154x sitzt meist auf 5 oder 6 */
+static const unsigned char dma_pref[] = { 1, 3, 5, 7, 6, 0 };
 
 static void want_dma(struct cfg *c, unsigned mask)
 {
@@ -287,7 +289,7 @@ static void ld_done(unsigned csn, unsigned ldn, const unsigned char *vid,
             d->dma[k] = (unsigned char)(rd(0x74 + k) & 7);
             if (d->irq[k])
                 irq_used |= 1u << d->irq[k];
-            if (d->dma[k] < 4)
+            if (d->dma[k] != 4)
                 dma_used |= 1u << d->dma[k];
         }
         npnp++;
@@ -313,7 +315,7 @@ static void ld_done(unsigned csn, unsigned ldn, const unsigned char *vid,
         wr(0x74 + k, d->dma[k]);
         if (d->irq[k])
             irq_used |= 1u << d->irq[k];
-        if (d->dma[k] < 4)
+        if (d->dma[k] != 4)
             dma_used |= 1u << d->dma[k];
     }
     wr(0x31, 0);                        /* keine Bereichspruefung        */

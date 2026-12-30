@@ -47,6 +47,8 @@ teilen sich Zwischendateien).
 | `kern/kopie.sh` | zwei `XCOPY` nebeneinander mit 3, 4 und 16 MB (`SPEICHER="4"`), danach Strom weg | QEMU, Vergleich und `fsck.fat` |
 | `kern/speicher.sh` | voller Speicher und Verkleinern, Größe und Platz der Auslagerungsdatei, EMS mit überlappten Bereichen (4 MB) | QEMU |
 | `kern/zahlen.sh` | `DIR /O:D` nach 16 Uhr, lange MIDI-Spur, Warteschlange, unmögliches Datum | QEMU |
+| `kern/lader.sh` | DLL mit zehn Importen, Tabulatoren in der CONFIG.SYS, `TITLE` im Vollbild, Markieren mit der Maus | QEMU, Bilder ansehen |
+| `kern/netz.sh` | 40 Programmstarts vom Netzlaufwerk, offene Dateien am Server (braucht root und `samba`) | QEMU |
 | `gui/w16.sh NAME R_KRNL …` | einzelne Reihen der Win16-Testreihe nebeneinander (`MB=4`, `BPP=8`), Vergleich mit Windows 3.11 | QEMU |
 | `cmd/stapel.sh NAME` | Stapelsprache der CMD (Blöcke, `CALL :Marke`, `%~`, `2>`) gegen `cmd/soll/`, Eingabezeile und Verlauf als Bilder; `SOLL=neu` schreibt die Sollwerte neu | QEMU |
 | `scsi/vio.sh` | VirtIO-Platten, während der Wirt stillsteht | QEMU |
@@ -56,6 +58,8 @@ teilen sich Zwischendateien).
 | `box/boxbios.sh` | BIOS-Dienste der DOS-Box (Cursor, INT 10h/13h/16h) | 86Box |
 | `box/dos.sh` | DOS-Aufrufe, DPMI und VGA-Register nach einem Sitzungswechsel in der DOS-Box | QEMU, mit Anzeige und Maschine 86Box |
 | `ton/mksf2.py`, `ton/mpu.asm` | Klangbank `BANK.SF2` und `BANK.MID` erzeugen, MIDI aus der DOS-Box; mit `MEHR=` und `ZEILE=` an `ton/start.sh` | 86Box |
+| `box/es08.sh` | Start von FAT16, FAT32 und HPFS mit einem BIOS, das bei INT 13h/08h ES:DI verändert | QEMU, Bilder ansehen |
+| `box/lauf.sh` mit `CFG2=pnp2.cfg` | zwei ISA-PnP-Soundkarten auf `n386.cfg`: DMA und IRQ in den Startmeldungen (ROMs `sound/creative`) | 86Box |
 | `ton/start.sh` | Soundkarten: fünf Formate spielen und aufnehmen, Töne ausgewertet (braucht `pulseaudio`, numpy) | QEMU, 86Box |
 | `box/gfx.sh` | Grafiktreiber über R_CTL, R_GDI, R_USER | 86Box |
 

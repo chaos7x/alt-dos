@@ -1,0 +1,28 @@
+w 22
+t dmesg > c:\o\dmesg.txt
+w 2
+t cd \
+t dllz > c:\o\dll.txt
+w 3
+t dllz >> c:\o\dll.txt
+w 3
+t vb v
+w 2
+s voll
+w 4
+t vb m > c:\o\clip.txt
+w 2
+m mouse_move -900 -500
+w 2
+m mouse_move 0 20
+w 1
+m mouse_button 1
+w 1
+m mouse_move 60 30
+w 1
+w 1
+s maus
+m mouse_button 0
+w 1
+k spc
+w 5

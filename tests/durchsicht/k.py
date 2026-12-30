@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-or-later
 # k.py NAME IMG SCHRITTE : startet IMG (Kopie) in QEMU und spielt Tasten ab
-# Schritte je Zeile: "t text" tippen + Enter, "r text" tippen ohne Enter, "k taste", "w s", "s name" Bild, "p datei ziel"
+# Schritte je Zeile: "t text" tippen + Enter, "r text" tippen ohne Enter, "k taste", "w s", "s name" Bild, "p datei ziel", "m befehl" QEMU-Monitor (mouse_move ...)
 import sys,os,subprocess,socket,time,tempfile
 from PIL import Image
 N,IMG,ST=sys.argv[1:4]
@@ -28,6 +28,7 @@ for l in S:
     if a=='t': typ(b); mon('sendkey ret'); time.sleep(.5)
     elif a=='r': typ(b)
     elif a=='k': mon('sendkey '+b); time.sleep(.4)
+    elif a=='m': mon(b)
     elif a=='w': time.sleep(float(b))
     elif a=='s':
         mon('screendump %s/%s.ppm'%(D,b)); time.sleep(.5)
