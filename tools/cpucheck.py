@@ -27,7 +27,7 @@ hlt idiv imul in inc ins int int3 into invd invlpg iret iretd iretw jmp
 ja jae jb jbe jc jcxz je jecxz jg jge jl jle jna jnae jnb jnbe jnc jne jng
 jnge jnl jnle jno jnp jns jnz jo jp jpe jpo js jz lahf lar lcall lds lea
 leave les lfs lgdt lgdtd lgs lidt lidtd ljmp lldt lmsw lods loop loope loopne
-lret lsl lss ltr mov movs movsx movzx mul neg nop not or out outs pop popa
+retfw lret lsl lss ltr mov movs movsx movzx mul neg nop not or out outs pop popa
 popad popaw popf popfd popfw push pusha pushad pushaw pushf pushfd pushfw
 rcl rcr ret retf retw rol ror sahf sal salc sar sbb scas seta setae setb
 setbe setc sete setg setge setl setle setna setnae setnb setnbe setnc setne

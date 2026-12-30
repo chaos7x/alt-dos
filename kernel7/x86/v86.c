@@ -83,7 +83,7 @@ int32_t hal_vcpu(const uint32_t *a)
     if (op == NKVC_MAP)
         return v ? vm_alias(&p->vm, a[1], a[2], a[3]) : NK_E_ARG;
     if (op == NKVC_LDT)
-        return v && !v->busy ? ldt_set(&p->vm.as, a[1], a[2], a[3]) : NK_E_ARG;
+        return !v || !v->busy ? ldt_set(&p->vm.as, a[1], a[2], a[3]) : NK_E_ARG;
     if (op != NKVC_NEW || v)
         return NK_E_ARG;
     v = kmalloc(sizeof *v);

@@ -224,6 +224,8 @@ for t in $TOOLS; do
     fapi $t "$ALT" ../apps/task_$t.c $u
 done
 
+# Programme der 5.x und 6.x, wie sie sind (docs/FAPI16-7X.md)
+fapi fapi16 "-include fapi32.h -include atver.h -I$B -Wl,-u,lib_com_open" fapi16/main.c fapi16/calls.c fapi16/ipc.c fapi16/low.c
 fapi rec "$ALT -I../apps" prog/rec.c ../apps/util.c
 for t in ping ipconfig tracert nslookup; do
     fapi $t "$ALT" ../apps/task_$t.c ../apps/util.c
@@ -244,7 +246,7 @@ fapi telnet "$ALT" $(printf '../apps/%s.c ' task_telnet wterm util)
 python3 ../tools/mkblow.py | sed -n 's/^ *dd \(.*\)/\1,/p' > $B/inc/blowpi.h
 fapi ssh "$ALT -DCRYPTO_HOST -DCRYPT_C32 -DED_SIGN -I$B/inc" fapi/crypt32.c fapi/blow32.c \
     $(printf '../apps/%s.c ' task_ssh ssh wterm util crypto pki sha512 rnd ed25519 keyfile)
-TOOLS="$TOOLS ping ipconfig tracert nslookup wget telnet ssh smbcli net lpr netbios nc dosbox"
+TOOLS="$TOOLS ping ipconfig tracert nslookup wget telnet ssh smbcli net lpr netbios nc dosbox fapi16"
 
 # Laufwerke umwandeln: die Dateisysteme des Kernels noch einmal, mit -DCONVERT (conv/conv.c)
 mkdir -p $B/conv

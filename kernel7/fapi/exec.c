@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later WITH eCos-exception-2.0
  * AT-DOS 7.x - FAPI32: Programme starten */
 #include "lib.h"
+#include "../../include/fx.h"
 
 static uint16_t child_rc;               /* Bit 8: abgebrochen */
 static int32_t bg[8];                   /* EXEC_BG, 0 = frei */
@@ -44,12 +45,27 @@ static void wait_child(int32_t h)
         child_rc = (uint16_t)(i.rc & 0xFF);
 }
 
-/* .COM, .BAT und .EXE mit MZ gehoeren dem DOS: DOSBOX.EXE startet sie. s->name
- * und args wie fuer das Programm selbst, 0 = es ist keins davon */
+/* Programm der 5.x oder 6.x (include/fx.h)? Der Kopf des DOS davor ist nur fuer
+ * MS-DOS. 0 = nein, 1 = Text, 2 = Fenster */
+static int fx_kind(int32_t h, const uint8_t *mz)
+{
+    struct fx_header x;
+    uint32_t at = *(const uint32_t *)(mz + 60);
+    if (nk5(NK_READ, (uint32_t)h, NK_U(&x), sizeof x, at, 0) != sizeof x || x.sig[0] != FX_SIG0 ||
+        x.sig[1] != FX_SIG1 || x.version != FX_VERSION2 || x.flags & FX_FLAG_DRIVER)
+        return 0;
+    return x.flags & FX_FLAG_GUI ? 2 : 1;
+}
+
+/* .COM, .BAT und .EXE mit MZ gehoeren dem DOS: DOSBOX.EXE startet sie, FAPI16.EXE
+ * die der 5.x und 6.x. s->name und args wie fuer das Programm selbst, 0 = keins davon */
 static int in_box(struct nk_start *s, char *args, char *box)
 {
     static char neu[NK_ARGMAX];
-    char v[80], k[2];
+    static const char host[3][20] = { "C:\\DOS\\DOSBOX.EXE", "C:\\DOS\\FAPI16.EXE", "C:\\DOS\\FAPI16W.EXE" };
+    char v[80];
+    uint8_t k[64];
+    int fx = 0;
     const char *e;
     unsigned n = s->name_len, l = s->args_len;
     int32_t h;
@@ -62,8 +78,9 @@ static int in_box(struct nk_start *s, char *args, char *box)
         h = nk3(NK_OPEN, s->name, n, 0);
         if (h < 0)
             return 0;
-        k[0] = 0;
-        nk5(NK_READ, (uint32_t)h, (uint32_t)k, 2, 0, 0);
+        memset(k, 0, sizeof k);
+        nk5(NK_READ, (uint32_t)h, (uint32_t)k, sizeof k, 0, 0);
+        fx = k[0] == 'M' && k[1] == 'Z' ? fx_kind(h, k) : 0;
         nk1(NK_CLOSE, h);
         if (k[0] != 'M' || k[1] != 'Z')
             return 0;
@@ -76,11 +93,11 @@ static int in_box(struct nk_start *s, char *args, char *box)
     memcpy(neu + 3 + n, args, l);
     memcpy(args, neu, n + 3 + l);
     s->args_len = n + 3 + l;
-    memcpy(box, "C:\\DOS\\DOSBOX.EXE", 18);
+    memcpy(box, host[fx], sizeof host[0]);
     if (!FAPI_FAILED(DosGetEnv("COMSPEC", v, sizeof v)) && v[1] == ':')
         box[0] = lib_up(v[0]);
     s->name = box;
-    s->name_len = 17;
+    s->name_len = lib_len(box);
     return 1;
 }
 

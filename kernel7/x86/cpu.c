@@ -368,7 +368,14 @@ static struct trapframe *trap_back(struct trapframe *f)
     }
     if ((f->eip >= (uint32_t)trap_pop && f->eip < (uint32_t)trap_popa) ||
         (f->eip >= (uint32_t)trap_fpop && f->eip < (uint32_t)trap_fpopa)) {
+        uint32_t at = f->eip - (f->eip < (uint32_t)trap_fpop ? (uint32_t)trap_pop : (uint32_t)trap_fpop);
         f->uesp = 0;                    /* dort liegt der Selektor */
+        /* derselbe steht oft noch im Register, weil der Kernel FS und GS nicht
+         * anfasst: der Rahmen dieses Fehlers liesse sich sonst auch nicht laden */
+        if (at <= 2)
+            f->fs = 0;
+        if (!at)
+            f->gs = 0;
         return f;
     }
     return 0;
