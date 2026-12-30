@@ -49,6 +49,8 @@ short API GetObject(HGDIOBJ o, short n, void FAR *buf);
 short API GetDIBits(HDC hd, HBITMAP hb, WORD start, WORD n, void FAR *bits, void FAR *bi, WORD use);
 WORD  API GetSystemPaletteEntries(HDC h, WORD start, WORD n, void FAR *out);
 WORD  API CreatePalette(const void FAR *lp);
+WORD  API SelectPalette(HDC h, WORD hp, BOOL bg);
+WORD  API RealizePalette(HDC h);
 void taskmgr_key(void);                 /* user2.c                       */
 
 #define WM_RENDERFORMAT     0x0305
@@ -461,8 +463,8 @@ static DWORD clen(WORD f, WORD h)
     return n;
 }
 
-/* Bitmap -> DIB am Stueck (auch fuer OleCreateStaticFromData, oledh.c) */
-WORD bmp_dib(HBITMAP hb)
+/* Bitmap -> DIB am Stueck, pal: Palette zu 256 Farben oder 0 (auch fuer OleCreateStaticFromData, oledh.c) */
+static WORD bmp_dibp(HBITMAP hb, WORD pal)
 {
     WORD bm[7], h, bpp, nc;
     DWORD row;
@@ -485,7 +487,13 @@ WORD bmp_dib(HBITMAP hb)
     b[12] = 1;
     b[14] = (BYTE)bpp;
     dc = GetDC(0);
+    if (pal) {
+        pal = SelectPalette(dc, pal, 0);
+        RealizePalette(dc);
+    }
     n = GetDIBits(dc, hb, 0, bm[2], b + 40 + nc * 4, b, 0);
+    if (pal)
+        SelectPalette(dc, pal, 0);
     ReleaseDC(0, dc);
     if (n <= 0) {
         GlobalFree(h);
@@ -493,6 +501,8 @@ WORD bmp_dib(HBITMAP hb)
     }
     return h;
 }
+
+WORD bmp_dib(HBITMAP hb) { return bmp_dibp(hb, 0); }
 
 /* CF_DIB fuer FAPI-Programme aus CF_BITMAP bilden (Schreibprogramm: Bild aus
    Paintbrush einfuegen). Win16-Programme sehen es wie unter Windows 3.1
@@ -515,7 +525,7 @@ static WORD cdata(WORD f)
     if (b != d_bmp || !d_h) {
         dib_free();
         d_bmp = b;
-        d_h = b ? bmp_dib(b) : 0;
+        d_h = b ? bmp_dibp(b, cf_find(CF_PALETTE) >= 0 ? GetClipboardData(CF_PALETTE) : 0) : 0;
     }
     return d_h;
 }
