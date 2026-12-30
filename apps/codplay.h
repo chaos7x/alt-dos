@@ -23,7 +23,7 @@ static void cod_show(void)              /* erstes Stueck Ton                */
     puts(cb_head.name);
     puts(", ");
     for (k = 0; k < 4; k++)
-        one[k] = ((char *)&cs.format)[k];
+        one[k] = ((char *)&cs.format)[k] == ' ' ? 0 : ((char *)&cs.format)[k];
     puts(one);
     puts(", ");
     if (cb_req->bitrate || cs.bitrate) {

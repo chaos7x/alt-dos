@@ -1,14 +1,14 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 
 @thema MEDIA Medienwiedergabe
-@stichwort Video; AVI-Dateien; MIDI-Dateien; Musik abspielen; MP3-Dateien; AAC; FLAC; Ogg Vorbis
-Die Medienwiedergabe spielt Videos (.AVI), Klänge (.WAV), Musik (.MP3, .M4A, .AAC, .FLAC, .OGG), MIDI-Dateien (.MID, .RMI) und Audio-CDs. Videos erscheinen in einem eigenen Fenster.
+@stichwort Video; AVI-Dateien; MIDI-Dateien; Musik abspielen; MP3-Dateien; AAC; FLAC; Ogg Vorbis; Opus; WMA; AIFF
+Die Medienwiedergabe spielt Videos (.AVI), Klänge (.WAV, .AIF), Musik (.MP3, .M4A, .AAC, .FLAC, .OGG, .OPUS, .WMA), MIDI-Dateien (.MID, .RMI) und Audio-CDs. Videos erscheinen in einem eigenen Fenster.
 
 „Datei/Öffnen“ wählt eine Datei, „Datei/Audio-CD“ die CD. Mit der Leiste springen Sie an eine Stelle. „Wiederholen“ beginnt am Ende von vorn.
 
 Videos gehen in den Formaten RLE, Video 1 und Cinepak.
 
-Für Musik sollte der Rechner ein Pentium sein. AAC, FLAC, ALAC und Ogg Vorbis brauchen einen Koprozessor. Geschützte Lieder aus dem iTunes Store spielt die Medienwiedergabe nicht. Welche Formate angemeldet sind, zeigt CODECS in der Befehlszeile.
+Für Musik sollte der Rechner ein Pentium sein. AAC, FLAC, ALAC, Ogg Vorbis, Opus und WMA brauchen einen Koprozessor. Geschützte Lieder aus dem iTunes Store und geschützte WMA-Dateien spielt die Medienwiedergabe nicht, ebenso WMA Pro, Lossless und Voice. Aufnahmen mit mehr als zwei Kanälen werden auf Stereo gemischt. Welche Formate angemeldet sind, zeigt CODECS in der Befehlszeile.
 
 Hören Sie nichts, prüfen Sie die Lautstärke in der [[CONTROL|Systemsteuerung]] unter „Klang“. Was Sie dort oder mit MIXER in der Befehlszeile einstellen, gilt auch nach dem Neustart. Fehlt der Treiber der Soundkarte, sucht ihn SETUP /HW in der Befehlszeile.
 

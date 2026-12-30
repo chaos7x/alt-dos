@@ -3136,14 +3136,15 @@ Spielen, `/R:700`) – Beispiele in `\DEMO`: `SOUND.WAV`, `ODE.MID`,
 `ODE.IMF` (Ode an die Freude) –, dazu (6.9, 30.12.2026) MP3 und
 MP2 über den 32-Bit-Dekoder `\DOS\SYSTEM\MP3.COD` (`/H` halbe Abtastrate,
 `/M` Mono, `/T` Rechenzeit messen, `docs/CODEC.md`), ebenso M4A (AAC-LC,
-ALAC), AAC, FLAC und Ogg Vorbis über `\DOS\SYSTEM\AV.COD` (libavcodec aus
+ALAC), AAC, FLAC, Ogg Vorbis, Opus und WMA 1/2 über `\DOS\SYSTEM\AV.COD` (libavcodec aus
 FFmpeg 8.0, LGPL-2.1+, braucht einen 486 mit Koprozessor, flüssig ab
 Pentium, `docs/CODEC-AV.md`). Beide spielt auch die Medienwiedergabe, mit
 Zeit und Springen. Welche Dateileser (`*.RDR`) und Dekoder (`*.COD`) es
 gibt, zeigt und ändert `CODECS` (`/ADD`, `/OFF`, `/DEL`; Registry
 `…\Control\MediaCodecs`, `docs/CODEC.md` „Codec-Dienst“). Verdichtete
 WAV-Dateien (MS- und IMA-ADPCM, A-law, u-law, MP3) spielen beide ebenso
-(`WAVE.COD`); Win16-Programme bekommen dieselben Dekoder über den Audio
+(`WAVE.COD`), auch WAV und AIFF mit PCM bis 32 Bit und Gleitkomma, bis
+acht Kanäle und über 48 kHz (ausgegeben wird 16 Bit Stereo); Win16-Programme bekommen dieselben Dekoder über den Audio
 Compression Manager (`MSACM.DLL`, nur dekodieren). Dieselben Formate
 nehmen auch der Ton von AVI-Videos, `waveOut`, MCI und die Systemklänge
 (`WAVEDEC.DLL`), und die Systemsteuerung verwaltet die Module mit dem Symbol

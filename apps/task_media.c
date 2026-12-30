@@ -9,7 +9,7 @@
  * MCI-Befehle als Text (GuiMciSend = mciSendString), viermal je Sekunde
  * fragt das Programm Stelle und Zustand ab; nie mit "wait" (der Server
  * wartete sonst mit). Videos laufen im eigenen Fenster des Geraets.
- * MP3, M4A, FLAC, Ogg und was sonst angemeldet ist (6.9): Codec-Dienst
+ * MP3, M4A, FLAC, Ogg, Opus, WMA, AIFF und was sonst angemeldet ist (6.9): Codec-Dienst
  * (codstr.h) in eigenen Threads, ohne MCI.
  * Aufruf: MEDIA [Datei] - mit Datei spielt es gleich. FX-Prozess.
  */
@@ -285,6 +285,8 @@ static unsigned cod_open(const char *path)
     len = cs.total;
     if (cs.format == CODEC_ID('v','o','r','b'))
         scopy(kind, "Vorbis", sizeof(kind));
+    else if ((cs.format & 0xFFFFFFUL) == CODEC_ID('p','c','m',0))
+        scopy(kind, "PCM", sizeof(kind));
     else if (cs.format == CODEC_ID('m','s','a','d') || cs.format == CODEC_ID('i','m','a','w'))
         scopy(kind, "ADPCM", sizeof(kind));
     else {
@@ -437,7 +439,7 @@ static void paint(HWND h)
 static long mainproc(HWND h, WORD m, WORD wp, DWORD lp)
 {
     static const char *lab[4] = { "Spielen", "Pause", "Stopp", "Auswurf" };
-    static char file[260], ex[160], fl[480];
+    static char file[260], ex[200], fl[560];
     short i;
     switch (m) {
     case WM_CREATE:
@@ -508,7 +510,7 @@ static long mainproc(HWND h, WORD m, WORD wp, DWORD lp)
             scopy(fl, "Medien|", sizeof(fl));
             scat(fl, ex, sizeof(fl));
             scat(fl, ";*.AVI;*.WAV;*.MID;*.RMI|", sizeof(fl));
-            scat(fl, "Musik (MP3, M4A, FLAC, Ogg)|", sizeof(fl));
+            scat(fl, "Musik (MP3, FLAC, WMA usw.)|", sizeof(fl));
             scat(fl, ex, sizeof(fl));
             scat(fl, "|", sizeof(fl));
             scat(fl, filt, sizeof(fl));
@@ -531,8 +533,8 @@ static long mainproc(HWND h, WORD m, WORD wp, DWORD lp)
             return 0;
         case ID_INFO:
             GuiMessageBox(h, "Medienwiedergabe der AT-DOS-Oberfl\xE4" "che\n\n"
-                          "Spielt Videos (AVI), Kl\xE4nge (WAV), Musik (MP3, M4A,\n"
-                          "FLAC, Ogg), MIDI-Dateien und Audio-CDs.\n"
+                          "Spielt Videos (AVI), Kl\xE4nge (WAV), Musik (MP3, AAC,\n"
+                          "FLAC, Ogg, Opus, WMA, AIFF), MIDI-Dateien und Audio-CDs.\n"
                           "Videos erscheinen in einem eigenen Fenster.\n\n"
                           "Aufruf auch als MEDIA Datei (spielt gleich).",
                           app, MB_OK | MB_ICONINFORMATION);

@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 /*
- * AT-DOS GUI - MMSYSTEM: Anbindung von WAVEDEC.DLL (verdichteter Ton, 6.9,
+ * AT-DOS GUI - MMSYSTEM: Anbindung von WAVEDEC.DLL (verdichteter Ton
+ * und PCM, das die Karte nicht nimmt: 24/32 Bit, mehr Kanaele; 6.9,
  * gui/wavedec.h, docs/CODEC.md "Tonausgabe der Oberflaeche"). Die DLL kommt
  * mit dem ersten verdichteten Ton in den Speicher und bleibt; der Dekoder
  * selbst (bis 1,3 MB) geht mit dem, der ihn gebraucht hat.
@@ -40,7 +41,7 @@ static int wd_load(void)
 }
 static WORD wfmt(WORD fn, const WAVEFMT FAR *f)
 {
-    if (f->f.wFormatTag == 1 || !wd_load())
+    if (!wd_load())
         return 0;
     rq.fn = fn;
     rq.in = (const BYTE FAR *)f;
@@ -55,6 +56,8 @@ DWORD dec_avg(const WAVEFMT FAR *f)
 {
     DWORD r = f->f.nSamplesPerSec, b = f->f.nBlockAlign;
     WORD spb = *(const WORD FAR *)f->x;
+    if (f->f.wFormatTag == 1 || f->f.wFormatTag == 3 || f->f.wFormatTag == 0xFFFE)
+        return r * f->f.nBlockAlign;
     if (f->f.wFormatTag == 6 || f->f.wFormatTag == 7)
         return r * f->f.nChannels;
     if ((f->f.wFormatTag == 2 || f->f.wFormatTag == 0x11) && f->cb >= 2 && spb > 8)

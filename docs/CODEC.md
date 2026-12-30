@@ -89,11 +89,12 @@ System anmelden, für 6.x und 7.x gleich, Win16 nur als Hülle darüber.
 - **Dateileser** (`*.RDR`, `codec/reader.h`): NE-DLL ohne Datensegment mit
   einem Einsprung `RDRENTRY` und vier Aufträgen (Auskunft, Öffnen, nächstes
   Stück, Springen). Er kennt Dateien und Marken, aber keine Dekoder; sein
-  Zustand liegt beim Rufer. `AUDIO.RDR` (15 KB, `codec/rd/audio.c`) liest
-  M4A, Ogg, FLAC, ADTS und MPEG-Ton (Layer I bis III mit ID3, Xing und
+  Zustand liegt beim Rufer. `AUDIO.RDR` (23 KB, `codec/rd/audio.c`) liest
+  M4A, Ogg (Vorbis, Opus), FLAC, ADTS, WAV, AIFF, ASF (WMA) und MPEG-Ton (Layer I bis III mit ID3, Xing und
   VBRI), nennt die Länge und springt. Dieselbe Quelle läuft auch unter
   Linux (`tests/codec/avrun.c`), für die 7.x wird sie eine 32-Bit-DLL.
-- **Dekoder** (`*.COD`) wie oben, unverändert.
+- **Dekoder** (`*.COD`) wie oben. Der Kopf 1.2 kann weitere Kennungen in
+  `more` nennen; ältere Köpfe gelten weiter.
 - **Anmeldung**: `HKLM\SYSTEM\CurrentControlSet\Control\MediaCodecs`, Wert
   `Modules` (REG_MULTI_SZ), eine Zeile je Modul:
 
@@ -110,7 +111,8 @@ System anmelden, für 6.x und 7.x gleich, Win16 nur als Hülle darüber.
 - Welcher Leser eine Datei bekommt, entscheidet zuerst die Endung, dann
   der Inhalt. Eine falsche Endung stört also nicht.
 - Die **Medienwiedergabe** nimmt für alles, was ein Leser nennt, den Dienst,
-  für AVI, WAV, MIDI und CD weiter MCI. Der Dateidialog fragt die Liste ab;
+  für AVI, WAV, MIDI und CD weiter MCI (das PCM jenseits von 16 Bit Stereo
+  über `WAVEDEC.DLL` umrechnen lässt). Der Dateidialog fragt die Liste ab;
   ein neues Modul erscheint dort von selbst.
 
 Prüfung: unter Linux 16 Dateien ganz und mit Sprüngen (`tests/codec/seek.py`,
@@ -125,15 +127,56 @@ Registry gleichen sich ab, ein zweiter MP3-Dekoder (minimp3) ging vor.
 
 ### ADPCM und verdichtete WAV-Dateien
 
-`WAVE.COD` (2,5 KB, `codec/wave/wave.c`, eigener Code, ab 386) dekodiert
+`WAVE.COD` (4,5 KB, `codec/wave/wave.c`, eigener Code, ab 386) dekodiert
 MS-ADPCM (`msad`), IMA-ADPCM (`imaw`), A-law und u-law. `AUDIO.RDR` liest
 dafür WAV-Dateien, die nicht PCM enthalten, auch MP3 in WAV. PLAY und die
-Medienwiedergabe spielen sie; PCM geht weiter den bisherigen Weg.
+Medienwiedergabe spielen sie; PCM mit 8 und 16 Bit, Mono und Stereo, bis
+48 kHz geht weiter den bisherigen Weg.
 
 Geprüft mit `tests/codec/wave.sh`: MS-ADPCM, A-law und u-law Bit für Bit wie
 ffmpeg, dazu 360 verfälschte Dateien. IMA-ADPCM weicht im Mittel 30 bis 110
 Stufen ab, weil ffmpeg den Schritt anders rundet; wir rechnen wie in der
 IMA-Beschreibung. Rechenzeit auf dem Pentium 75: 6 % (IMA), 12 % (MS).
+
+### PCM, AIFF, Opus und WMA
+
+Entscheidung des Nutzers, 30.12.2026: „PCM, AIFF, Opus und WMA“ kommen noch
+in die 6.9, AC-3 mit dem Video in der 6.10.
+
+| Format | Dateien | Dekoder |
+|---|---|---|
+| PCM 8 bis 32 Bit, Gleitkomma 32 und 64 Bit, Little und Big Endian | `.WAV` (auch Kopf FFFEh), `.AIF`, `.AIFF`, `.AIFC` | `WAVE.COD`, Kennungen `pcm ` und `pcmb` (Big Endian) |
+| Opus | `.OPUS`, `.OPU` (Ogg) | `AV.COD`, `opus` |
+| WMA 1 und 2 | `.WMA`, `.ASF`, WMA in WAV | `AV.COD`, `wma1`, `wma2` |
+
+- **Mehrkanal und hohe Abtastraten** (`codec/pcmout.h`, in `WAVE.COD` und
+  `AV.COD`, also auch für FLAC, ALAC, AAC und Vorbis): Drei bis acht Kanäle
+  werden zu Stereo gemischt (Mitte und hinten mit 0,71, ohne Tiefbass, so
+  gedämpft, dass nichts übersteuert). Über 48 kHz wird die Rate halbiert, bis
+  384 kHz, mit Tiefpass davor. Ausgegeben werden immer 16 Bit.
+- `waveOut`, MCI und `sndPlaySound` nehmen dieselben PCM-Formate. ACM
+  (`MSACM.DLL`) bleibt bei 8 und 16 Bit.
+- Der Ring in `apps/codstr.c` legt die Stücke seitdem dicht hintereinander
+  und lernt die Tiefe der Karte aus den ersten Stücken. Vorher meldete PLAY bei
+  Formaten mit kleinen Rahmen Aussetzer, die es nicht gab.
+- Nicht dabei: WMA Pro, Lossless und Voice, geschützte Dateien (DRM; PLAY
+  und Medienwiedergabe lehnen sie ab), AC-3. ALAC mit 5.1 endet zu früh, wenn
+  ein Rahmen über 40 KB groß ist.
+
+Rechenzeit in 86Box (20 s Lied, `PLAY /T`, Anteil an der Spieldauer):
+
+| Rechner | Opus 128 | Opus 24, Mono | WMA 1/2, 128 | WAV 24 Bit | AIFF 24 Bit, 96 kHz |
+|---|---|---|---|---|---|
+| Pentium 75 | 53 % | 23 % | 25 % | 16 % | 81 % |
+| Pentium II 233 | 12 % | 5 % | 6 % | 4 % | 18 % |
+
+Geprüft mit `tests/codec/pcm.sh` gegen ffmpeg: alle PCM-Breiten gleich, 5.1
+gemischt 62 dB Abstand (Rundung der Gewichte), 96 kHz 66 dB, Opus über 98 dB,
+WMA über 105 dB und auf den Abtastwert gleich lang; Springen höchstens 6 ms
+daneben (WMA in WAV 27 ms); 780 verfälschte Dateien ohne Absturz. QEMU mit
+SB16: PLAY, Medienwiedergabe, `waveOut`, MCI und `sndPlaySound`, Aufnahme
+gleich der Quelle. Keine Dateien aus fremden Programmen geprüft, alles mit
+ffmpeg erzeugt.
 
 ### ACM für Win16-Programme
 
@@ -162,7 +205,8 @@ Programm, das ACM benutzt, noch nicht geprüft.
 
 `waveOutOpen` (auch 32 Bit), MCI `waveaudio`, `sndPlaySound` und die
 Tonspur von AVI-Dateien nehmen seit 30.12.2026 außer PCM auch MS- und
-IMA-ADPCM, A-law, u-law, MP3 und MP2. Der Dekoder sitzt an einer Stelle,
+IMA-ADPCM, A-law, u-law, MP3 und MP2 (PCM über 16 Bit: Abschnitt „PCM,
+AIFF, Opus und WMA“). Der Dekoder sitzt an einer Stelle,
 unter dem gemeinsamen Tonstrom in `gui/mmsystem.c`:
 
     waveOut  sndPlaySound  MCI waveaudio  AVI

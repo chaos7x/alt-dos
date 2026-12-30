@@ -297,7 +297,9 @@ Entscheidungen des Nutzers (27./28.12.2026), auf `main` seit der Freigabe der
 
 - Verdichteter Ton (30.12.2026 auf `main`, `docs/CODEC.md`,
   `docs/CODEC-AV.md`): MP3, AAC, ALAC, FLAC, Vorbis und ADPCM in PLAY,
-  Medienwiedergabe und Win16. Neue Videoformate kommen nicht in die 6.9
+  Medienwiedergabe und Win16. Dazu am selben Tag (Entscheidung des Nutzers:
+  „PCM, AIFF, Opus und WMA“) PCM mit 24 und 32 Bit und Gleitkomma in beiden
+  Bytefolgen, AIFF, Opus und WMA 1/2. Neue Videoformate kommen nicht in die 6.9
   (siehe 6.10).
 
 #### 6.10: Video (vorgemerkt)
@@ -348,16 +350,9 @@ Grafikschnittstelle endgültig fest (Abschnitt „Trennung von Kernel und Subsys
      Drop-Frame), sonst ab 00:00:00:00 zählen. Der Player zeigt wahlweise Zeit
      oder Timecode und springt nach Eingabe. Bei 29,97 Bildern/s auch Drop-Frame
      (es werden nur Nummern übersprungen, keine Bilder).
-  8. **PCM als eigener Eintrag** im Codec-Dienst (Nutzer, 30.12.2026: „in die
-     Codec Bibliothek mit aufnehmen“). Vorschlag: in `WAVE.COD`, 8, 16, 24 und
-     32 Bit und Gleitkomma, auch mehr als zwei Kanäle, beide Bytefolgen: Big
-     Endian vor allem für AIFF und MOV (dort `twos`, Little Endian heißt `sowt`),
-     Little Endian für WAV und MXF; umgerechnet auf das, was die Karte kann, wird erst bei der
-     Ausgabe. Heute (am Code nachgesehen) spielen PLAY und MCI PCM am Dienst
-     vorbei, nur 8 und 16 Bit, Mono und Stereo. WAV mit 24 oder 32 Bit,
-     Gleitkomma (Kennung 3) oder erweitertem Kopf (FFFEh) spielen sie nicht.
-     Die Dekoder liefern nur 16 Bit und höchstens zwei Kanäle, auch bei FLAC
-     und ALAC mit 24 Bit.
+  8. **AC-3** kommt mit dem Video (Entscheidung des Nutzers, 30.12.2026); der
+     Dekoder steckt in derselben FFmpeg-Quelle, das Mischen auf Stereo gibt es
+     schon (`codec/pcmout.h`).
 - **Vorschaubilder im Dateimanager** (Nutzer, 30.12.2026: „Vorschau passt noch
   zur 6.10“): ein Bild aus dem Video über die Medien-Bibliothek (Schlüsselbild
   suchen, eines dekodieren, verkleinern). Nur auf Anforderung oder im Leerlauf,

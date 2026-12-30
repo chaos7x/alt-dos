@@ -3,7 +3,9 @@
  * wave.c - WAVE.COD: die kleinen Formate aus WAV- und AVI-Dateien
  * (docs/CODEC.md "ADPCM"): MS-ADPCM, IMA-ADPCM, A-law und u-law. Eigener
  * Code nach den Formatbeschreibungen (Microsoft "New Multimedia Data Types",
- * IMA "Recommended Practices", ITU-T G.711).
+ * IMA "Recommended Practices", ITU-T G.711). Dazu PCM: 8 bis 32 Bit und
+ * Gleitkomma (ohne Koprozessor), "pcm " wie in WAV, "pcmb" mit dem hohen Byte
+ * vorn und 8 Bit mit Vorzeichen (AIFF), bis acht Kanaele, bis 384 kHz.
  *
  * Angaben fuer CX_OPEN: der fmt-Teil der Datei (WAVEFORMATEX samt Anhang).
  * Die Eingabe ist ein Strom ganzer Bloecke (nBlockAlign), je Aufruf einer;
@@ -11,6 +13,7 @@
  */
 #include "../codec.h"
 #include "../codlib.h"
+#include "../pcmout.h"
 
 #define MAXBLK  4096                    /* CO_IN; CO_OUT = 4 Byte je Byte    */
 
@@ -18,6 +21,8 @@ struct st {
     unsigned fmt, ch, rate, align, spb, avg;
     unsigned errors, nc;
     short    co[32][2];
+    unsigned tag, by;                   /* PCM: 1 ganz, 3 Gleitkomma; Byte je Wert */
+    struct pcmout o;
 };
 
 static unsigned g2(const unsigned char *p) { return p[0] | p[1] << 8; }
@@ -153,6 +158,96 @@ static int law(struct st *t, const unsigned char *p, unsigned n, short *o)
     return n * 2;
 }
 
+/* ---- PCM ------------------------------------------------------------------ */
+#define PCM_OUT 16384
+
+static int fl(unsigned u)               /* 32-Bit-Gleitkomma -> 20 Bit       */
+{
+    unsigned e = u >> 23 & 255, m = (u & 0x7FFFFF) | 0x800000;
+    int v;
+    if (e >= 127)                       /* 1,0 und mehr; NaN: still          */
+        v = e == 255 && (u & 0x7FFFFF) ? 0 : PO_MAX;
+    else if (e < 107)
+        v = 0;
+    else {
+        v = (int)(m + (1 << (130 - e)) >> (131 - e));
+        if (v > PO_MAX)
+            v = PO_MAX;
+    }
+    return u >> 31 ? -v : v;
+}
+static int one(const struct st *t, const unsigned char *p)
+{
+    unsigned a = 0, b = 0, i, n = t->by;
+    int e;
+    if (t->fmt == CODEC_ID('p','c','m','b')) {
+        if (n == 1)
+            return (signed char)p[0] << 12;
+        if (n == 8) {
+            for (i = 0; i < 4; i++, p++) {
+                a = a << 8 | p[0];
+                b = b << 8 | p[4];
+            }
+        } else
+            for (i = 0; i < 4; i++)
+                a = a << 8 | (i < n ? p[i] : 0);
+    } else {
+        if (n == 1)
+            return ((int)p[0] - 128) << 12;
+        if (n == 8) {
+            b = g4(p);
+            p += 4;
+        }
+        if (n >= 4)
+            a = g4(p);
+        else
+            for (i = 0; i < n; i++)
+                a = a >> 8 | (unsigned)p[i] << 24;
+    }
+    if (t->tag == 1)
+        return (int)a >> 12;
+    if (n == 8) {                       /* 64 Bit: erst zu 32                */
+        e = (int)(a >> 20 & 2047) - 1023 + 127;
+        i = a & 0x80000000u;
+        if (e >= 2047 - 1023 + 127)
+            a = i | 0x7F800000 | (a & 0xFFFFF) | (b != 0);
+        else if (e >= 255)
+            a = i | 0x7F800000;
+        else
+            a = e <= 0 ? i : i | (unsigned)e << 23 | (a & 0xFFFFF) << 3 | b >> 29;
+    }
+    return fl(a);
+}
+static int pcm_open(struct st *t, const unsigned char *f, unsigned n)
+{
+    unsigned mask = 0;
+    t->tag = g2(f);
+    if (t->tag == 0xFFFE) {             /* WAVEFORMATEXTENSIBLE              */
+        if (n < 26)
+            return CR_BAD;
+        mask = g4(f + 20);
+        t->tag = g2(f + 24);
+    }
+    if (!t->ch || !t->rate || t->align % t->ch)
+        return CR_BAD;
+    t->by = t->align / t->ch;
+    if (t->tag == 1 ? t->by < 1 || t->by > 4 : t->tag != 3 || (t->by != 4 && t->by != 8))
+        return CR_BAD;
+    return po_init(&t->o, t->ch, mask, t->rate) ? CR_OK : CR_BAD;
+}
+static unsigned pcm(struct st *t, const unsigned char *p, unsigned n, short *q)
+{
+    int x[PO_CH];
+    short *o = q;
+    unsigned c;
+    for (; n; n--) {
+        for (c = 0; c < t->ch; c++, p += t->by)
+            x[c] = one(t, p);
+        o += po_put(&t->o, x, o);
+    }
+    return (unsigned)((char *)o - (char *)q);
+}
+
 int codec_main(struct codec_req *r)
 {
     struct st *t = (struct st *)r->work;
@@ -170,6 +265,8 @@ int codec_main(struct codec_req *r)
         t->rate = g4(f + 4);
         t->avg = g4(f + 8);
         t->align = g2(f + 12);
+        if (t->fmt == CODEC_ID('p','c','m',' ') || t->fmt == CODEC_ID('p','c','m','b'))
+            return pcm_open(t, f, r->inlen);
         if (t->ch < 1 || t->ch > 2 || !t->align || t->align > MAXBLK || !t->rate)
             return CR_BAD;
         if (r->inlen >= 20)
@@ -200,11 +297,31 @@ int codec_main(struct codec_req *r)
             return CR_BAD;
         return CR_OK;
     }
-    if (r->fn == CX_FLUSH)
-        return CR_OK;                   /* jeder Block steht fuer sich       */
+    if (r->fn == CX_FLUSH) {
+        if (t->tag)
+            po_flush(&t->o);
+        return CR_OK;                   /* sonst steht jeder Block fuer sich */
+    }
     if (r->fn != CX_DECODE)
         return CR_BAD;
     n = r->inlen;
+    if (t->tag) {                       /* PCM: so viel, wie hineinpasst     */
+        n /= t->align;
+        i = (PCM_OUT >> t->o.ch << t->o.half) - 8;
+        if (n > i)
+            n = i;
+        if (!n) {
+            r->used = r->opt & CD_LAST ? r->inlen : 0;
+            return r->opt & CD_LAST ? CR_END : CR_MORE;
+        }
+        r->made = pcm(t, f, n, (short *)r->out);
+        r->used = n * t->align;
+        r->rate = t->rate >> t->o.half;
+        r->chans = t->o.ch;
+        r->bitrate = t->rate * t->align * 8;
+        r->errors = 0;
+        return CR_OK;
+    }
     if (n > t->align)
         n = t->align;
     if (t->fmt == CODEC_ID('a','l','a','w') || t->fmt == CODEC_ID('u','l','a','w')) {

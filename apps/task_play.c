@@ -10,8 +10,8 @@
  * WAV: unkomprimiertes PCM, 8 Bit (ohne Vorzeichen) oder 16 Bit (mit),
  * mono oder stereo. VOC (Creative): Bloecke 1 (8 Bit, Zeitkonstante),
  * 2 (Fortsetzung) und 9 (Rate, Bits, Kanaele). Esc bricht ab, /Q
- * zeigt nichts an. MP3, M4A, FLAC, Ogg und was sonst
- * angemeldet ist (6.9): Codec-Dienst, codstr.h. Zu hoeren ist das Programm der Vordergrund-Sitzung;
+ * zeigt nichts an. MP3, M4A, FLAC, Ogg, Opus, WMA, AIFF, WAV mit
+ * 24/32 Bit und was sonst angemeldet ist (6.9): Codec-Dienst, codstr.h. Zu hoeren ist das Programm der Vordergrund-Sitzung;
  * im Hintergrund spielt PLAY weiter, solange vorn niemand Ton hat.
  */
 #include <i86.h>
@@ -140,12 +140,14 @@ static void wav(void)
             if (sz < 16 || !rd(buf, 16))
                 break;
             tag = buf[0] | (buf[1] << 8);
-            ch = buf[2];
+            ch = buf[2] | (buf[3] << 8);
             rate = le32(buf + 4) > 0xFFFFUL ? 0 : (unsigned)le32(buf + 4);
             bits = buf[14];
             skipn(sz - 16 + (sz & 1));
         } else if (buf[0] == 'd' && buf[1] == 'a' && buf[2] == 't' && buf[3] == 'a') {
-            if (tag != 1) {             /* ADPCM, MP3 ...: Codec-Dienst   */
+            if (tag != 1 || !ch || ch > 2 || !rate || rate > 48000U ||
+                (bits != 8 && bits != 16)) {    /* 24 Bit, ADPCM, MP3 ...:
+                                                   Codec-Dienst              */
                 DosClose(h);
                 h = 0;
                 cod_file();
@@ -213,7 +215,7 @@ void main(void)
     DosGetArgs(args);
     for (a = skip(args); *a; a = next_word(a)) {
         if (a[0] == '/' && a[1] == '?') {
-            puts("Spielt WAV, VOC, MIDI, IMF, MP3, M4A/AAC, FLAC und Ogg Vorbis ab.\r\n\r\n"
+            puts("Spielt WAV, AIFF, VOC, MIDI, IMF, MP3, AAC, FLAC, Ogg, Opus, WMA ab.\r\n\r\n"
                  "PLAY [/Q] [/FM] [/R:700] [/H] [/M] [/T] Datei...\r\n\r\n"
                  "  /Q      keine Anzeige            Esc bricht ab.\r\n"
                  "  /FM     MIDI \x81" "ber die FM-Synthese statt den MPU-401\r\n"

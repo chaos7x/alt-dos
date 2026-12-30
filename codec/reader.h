@@ -33,7 +33,9 @@ struct rdr_info {                       /* RD_INFO -> buf                    */
     unsigned short abi;                 /* RDR_ABI                           */
     unsigned short state;               /* Zustand je Datei in Byte          */
     char           name[32];            /* fuer den Benutzer                 */
-    char           exts[64];            /* Endungen, mit Leerzeichen getrennt */
+    char           exts[128];           /* Endungen, mit Leerzeichen getrennt; der
+                                           Rufer nennt in bufsize, wie viel Platz
+                                           er hat (mindestens 64)            */
 };
 struct rdr_req {
     unsigned short size;                /* sizeof(struct rdr_req)            */

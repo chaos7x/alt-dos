@@ -17,7 +17,7 @@ struct wd_req {
 };
 #pragma pack(pop)
 /* Ergebnis: OPEN und QUERY 1 = geht, PUT angenommene Byte, GET fertige Byte
-   (PCM 16 Bit, Rate und Kanaele wie die Quelle; 0 = braucht Daten) */
+   (PCM 16 Bit, hoechstens zwei Kanaele, die Rate halbiert bis 48 kHz; 0 = braucht Daten) */
 #define WD_QUERY    1                   /* gibt es einen Dekoder dafuer?     */
 #define WD_OPEN     2                   /* derselbe wie eben: nur neu beginnen */
 #define WD_PUT      3

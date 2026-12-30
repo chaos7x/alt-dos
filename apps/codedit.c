@@ -10,7 +10,7 @@
 #define CK "SYSTEM\\CurrentControlSet\\Control\\MediaCodecs"
 
 char ce_path[FAPI_PATHLEN];
-static char line[160], old[2048];
+static char line[224], old[2048];
 static unsigned short mu[2048];
 
 int ce_probe(const char *file, struct ce_info *ci)
@@ -28,13 +28,18 @@ int ce_probe(const char *file, struct ce_info *ci)
         return CE_OPEN;
     n = DosRead(h, &hd, sizeof(hd));
     DosClose(h);
-    if (!FAPI_FAILED(n) && n >= sizeof(hd) - 4 && hd.magic[0] == 'A' &&
+    if (!FAPI_FAILED(n) && n >= CODEC_HEADMIN && hd.magic[0] == 'A' &&
         hd.magic[1] == 'T' && hd.magic[2] == 'C' && hd.magic[3] == 'D') {
         ci->kind = 'D';
         hd.name[sizeof(hd.name) - 1] = 0;
         hd.formats[sizeof(hd.formats) - 1] = 0;
         scopy(ci->name, hd.name, sizeof(ci->name));
         scopy(ci->what, hd.formats, sizeof(ci->what));
+        if (n >= sizeof(hd) && hd.size >= sizeof(hd) && hd.more[0]) {
+            hd.more[sizeof(hd.more) - 1] = 0;
+            scat(ci->what, " ", sizeof(ci->what));
+            scat(ci->what, hd.more, sizeof(ci->what));
+        }
         ci->cpu = hd.cpu;
         ci->fpu = hd.flags & CF_FPU;
         return CE_OK;

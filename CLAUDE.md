@@ -1162,6 +1162,9 @@ Was zu einer späteren Version gehört, nicht vorziehen, sondern nachfragen.
 - NASM: in Makros ist `%4` ein Parameter, kein Modulo (`& 3`);
   32-Bit-Adressen mit Fixup (`[ebx*4+tab]`) setzt wlink falsch –
   Tabellenadresse 16 Bit in ein Register (`docs/KERNEL.md`).
+- Watcom: `p.x >>= 1` auf einem 32-Bit-Feld einer `static __far`-Struktur
+  verliert beim zweiten Befehl das ES-Präfix und verändert DS (gui/mmsystem.c,
+  30.12.2026) – über eine lokale Variable schieben;
 - Watcom: `switch` im Startcode (ITEXT) wird eine Sprungtabelle relativ
   zu ITEXT statt CGROUPI (PTEXT davor) – if-Kette, build.sh prüft
   (pnp.c, `docs/INIT-SEGMENT.md`); `"\x94\xE1e"` – Escape vor Hex-Buchstaben mit `" "` trennen;
@@ -1229,8 +1232,8 @@ Was zu einer späteren Version gehört, nicht vorziehen, sondern nachfragen.
 | `docs/GUI-NATIV.md` | eigene GUI-Programme, Zeichenschicht, Tempo |
 | `docs/WIN16-TEST.md` | Testreihe Win16-API: Abdeckung, Vergleich mit Windows 3.1, Prüfsteine, Lücken bis zur 6.8 (R_GAP, 27.12.2026: Schriftdaten in `gui/g16y.c`, sonst `gui/u16y.c`) |
 | `docs/MULTIMEDIA.md` | Multimedia 6.6/5.6: Klang der Systemsteuerung, Systemklänge, Aufnahme, CD-Audio, AVI; 6.8: MIDI-Eingang, MIDI-Mapper (`CTLMIDI`, `MIDIMAP.INI`), Klangbank der AWE (`CTLAWE`, `apps/awebank.c`), Dekoder `gui/vdec.c` (auch über IC*), MCIWnd; 6.9: Lautstärken in `MIXER.INI` (`include/mixini.h`) – Stufen und Stand |
-| `docs/CODEC.md` | 6.9 (30.12.2026): MP3-Dekoder als flacher 32-Bit-Block `MP3.COD` für `PLAY`; Schnittstelle `codec/codec.h` (6.x und 7.x), Lader `apps/codblk.c`, Bau `codec/build.sh`, Wahl des Dekoders, Messwerte, Prüfung `tests/codec/`; Codec-Dienst: Dateileser `*.RDR` (`codec/reader.h`, `codec/rd/`), Programmseite `apps/codstr.c` (PLAY, MEDIA), Anmeldung `CODECS.INI` = Registry `Control\MediaCodecs`, `CODECS.EXE`; ADPCM `codec/wave/` (`WAVE.COD`), ACM für Win16 `MSACM.DLL` (`gui/acm.c`, Exporte `gui/msacm.txt`, Prüfprogramm ACMTEST); verdichteter Ton unter waveOut, MCI, sndPlaySound und AVI `gui/mmdec.c` + `WAVEDEC.DLL` (Prüfprogramm WAVETEST), Fenster `CTLCODEC.EXE`, Liste ändern `apps/codedit.c` |
-| `docs/CODEC-AV.md` | 6.9 (30.12.2026): libavcodec (FFmpeg 8.0, LGPL-2.1+) als fertiger Block `codec/av/AV.COD` (AAC-LC, ALAC, FLAC, Vorbis) auf Diskette 8, neu bauen mit `codec/av/build-av.sh` (nach jeder Änderung in `codec/av/` oder an `codec.h`), Größe, Speicher, Rechenzeit, Lizenz, AAC-Patente |
+| `docs/CODEC.md` | 6.9 (30.12.2026): MP3-Dekoder als flacher 32-Bit-Block `MP3.COD` für `PLAY`; Schnittstelle `codec/codec.h` (6.x und 7.x), Lader `apps/codblk.c`, Bau `codec/build.sh`, Wahl des Dekoders, Messwerte, Prüfung `tests/codec/`; Codec-Dienst: Dateileser `*.RDR` (`codec/reader.h`, `codec/rd/`), Programmseite `apps/codstr.c` (PLAY, MEDIA), Anmeldung `CODECS.INI` = Registry `Control\MediaCodecs`, `CODECS.EXE`; PCM (8–32 Bit, Gleitkomma, beide Bytefolgen) und ADPCM `codec/wave/` (`WAVE.COD`), AIFF/ASF im Dateileser, Mischen auf Stereo und Halbieren der Rate `codec/pcmout.h`, ACM für Win16 `MSACM.DLL` (`gui/acm.c`, Exporte `gui/msacm.txt`, Prüfprogramm ACMTEST); verdichteter Ton unter waveOut, MCI, sndPlaySound und AVI `gui/mmdec.c` + `WAVEDEC.DLL` (Prüfprogramm WAVETEST), Fenster `CTLCODEC.EXE`, Liste ändern `apps/codedit.c` |
+| `docs/CODEC-AV.md` | 6.9 (30.12.2026): libavcodec (FFmpeg 8.0, LGPL-2.1+) als fertiger Block `codec/av/AV.COD` (AAC-LC, ALAC, FLAC, Vorbis, Opus, WMA 1/2) auf Diskette 8, neu bauen mit `codec/av/build-av.sh` (nach jeder Änderung in `codec/av/` oder an `codec.h`), Größe, Speicher, Rechenzeit, Lizenz, AAC-Patente |
 | `docs/WINHELP.md` | Hilfe WINHELP.EXE: HLP-Format, Anbindung über WinHelp()/GnHelpReq, Stufen, Stand; eigene Hilfe (6.8, 26.12.2026): Texte `hlp/de`, `hlp/en` (Thema je Programm der Oberfläche in beiden, bei neuen Tasten/Menüs nachziehen), `tools/mkhlp.py`, `include/athelp.h` |
 | `docs/REGISTRY.md` | Registry-Dienst |
 | `docs/REGEDIT.md` | REGEDIT.EXE: Kommandozeile, Textmodus, Fenster (6.x und 5.x umgesetzt 15.12.2026) |

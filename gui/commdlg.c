@@ -208,13 +208,14 @@ static struct {
     BYTE  lng;                  /* FD_*                                  */
     DWORD hook;
     WORD  hinst;
-    char  pat[80];
     char  cur[FAPI_PATHLEN + 2];
     char  buf[FAPI_PATHLEN + 2];
     HWND  list;
     BYTE  multi;                /* mehrere Dateien in der Liste gewaehlt */
     BYTE  up;                   /* Eintraege des Pfads vorn in lst2      */
 } fd;
+static char __far fd_pat[256];          /* "*.MP3;*.M4A;...": Medien haben ueber
+                                           20 Endungen                   */
 struct fapi_dirent_s fd_e;     /* auch pdi.c */
 
 /* Lange Dateinamen (6.8/5.8, docs/GUI-WIN16.md "Lange Dateinamen"): die
@@ -549,12 +550,14 @@ static void fd_fill(HWND d)
             if (dc && (x = LOWORD(GetTextExtent(dc, line, fstrlen(line)))) > wdir)
                 wdir = x;
             send_msg(ld, LB_ADDSTRING, 0, (DWORD)(void FAR *)line);
-        } else if (fd.pat[0]) {
-            char *p = fd.pat, *q;
+        } else if (fd_pat[0]) {
+            LPCSTR p = fd_pat;
+            char *q;
             static char one[80];
             while (*p) {                        /* "*.TXT;*.INI"         */
-                for (q = one; *p && *p != ';'; )
-                    *q++ = *p++;
+                for (q = one; *p && *p != ';'; p++)
+                    if (q < one + sizeof(one) - 1)
+                        *q++ = *p;
                 *q = 0;
                 if (*p) p++;
                 if (wmatch(one, fd_e.name) || (fd_e.sname[0] && wmatch(one, fd_e.sname))) {
@@ -626,7 +629,7 @@ static void fd_godir(HWND d)
     }
     DosChDir(fd.buf);
     cd_note();
-    SetDlgItemText(d, ID_NAME, fd.pat);         /* wie Windows: Muster   */
+    SetDlgItemText(d, ID_NAME, fd_pat);         /* wie Windows: Muster   */
     fd_fill(d);
     fd_notify(d, ID_DIRS, s);
 }
@@ -638,7 +641,7 @@ static void fd_types(HWND d)
     WORD idx = *(WORD FAR *)(fd.ofn + 20), k = 0;
     HWND c = GetDlgItem(d, ID_TYPES);
     send_msg(c, CB_RESETCONTENT, 0, 0);
-    fstrncpy(fd.pat, "*.*", sizeof(fd.pat));
+    fstrncpy(fd_pat, "*.*", sizeof(fd_pat));
     if (!idx) idx = 1;
     while (f && *f) {
         LPCSTR desc = f, pat;
@@ -649,7 +652,7 @@ static void fd_types(HWND d)
         f += fstrlen(f) + 1;
         send_msg(c, CB_ADDSTRING, 0, (DWORD)desc);
         if (++k == idx)
-            fstrncpy(fd.pat, pat, sizeof(fd.pat));
+            fstrncpy(fd_pat, pat, sizeof(fd_pat));
     }
     if (!k) {
         send_msg(c, CB_ADDSTRING, 0, (DWORD)(void FAR *)"Alle Dateien (*.*)");
@@ -670,7 +673,7 @@ static void fd_type_sel(HWND d)                 /* anderer Typ gewaehlt  */
             break;
         f += fstrlen(f) + 1;
         if (k++ == s) {
-            fstrncpy(fd.pat, pat, sizeof(fd.pat));
+            fstrncpy(fd_pat, pat, sizeof(fd_pat));
             *(DWORD FAR *)(fd.ofn + 20) = (DWORD)(s + 1);
             break;
         }
@@ -759,7 +762,7 @@ static int fd_ok(HWND d)
             DosClose(h);
     }
     if (has_wild(fd.buf)) {
-        fstrncpy(fd.pat, fd.buf, sizeof(fd.pat));
+        fstrncpy(fd_pat, fd.buf, sizeof(fd_pat));
         fd_fill(d);
         /* wie Windows: das Muster bleibt stehen und ist markiert. WordStar
            fuer Windows setzt beim Oeffnen "*.wsd" und schickt IDOK, der
@@ -968,12 +971,12 @@ static BOOL fd_proc(HWND d, WORD m, WORD wp, DWORD lp)
         fd_types(d);
         if (file && *file) {
             if (has_wild(file))
-                fstrncpy(fd.pat, file, sizeof(fd.pat));
+                fstrncpy(fd_pat, file, sizeof(fd_pat));
             else
                 fd_init(d, file);
         }
         if (!GetWindowTextLength(GetDlgItem(d, ID_NAME)))
-            SetDlgItemText(d, ID_NAME, fd.pat);
+            SetDlgItemText(d, ID_NAME, fd_pat);
         fd_fill(d);
         SetFocus(GetDlgItem(d, ID_NAME));
         SendDlgItemMessage(d, ID_NAME, 0x0401, 0, MAKELONG(0, 0x7FFF));
@@ -1021,7 +1024,7 @@ static BOOL fd_proc(HWND d, WORD m, WORD wp, DWORD lp)
                 else
                     cd_note();
             }
-            SetDlgItemText(d, ID_NAME, fd.pat);
+            SetDlgItemText(d, ID_NAME, fd_pat);
             fd_fill(d);
             fd_notify(d, ID_DRIVES, s);
         }

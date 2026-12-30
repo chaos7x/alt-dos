@@ -21,7 +21,7 @@
 struct ce_info {
     char     kind;                      /* 'R', 'D'                          */
     char     name[33];                  /* wie das Modul sich nennt          */
-    char     what[64];                  /* Endungen bzw. Kennungen           */
+    char     what[CS_WHAT];                /* Endungen bzw. Kennungen           */
     unsigned cpu, fpu;                  /* mindestens; braucht Koprozessor   */
 };
 extern char ce_path[FAPI_PATHLEN];      /* zuletzt angefasste Datei          */

@@ -67,7 +67,7 @@ static WORD fmt_ok(const PCMWAVEFORMAT FAR *f)
 WORD mm_fmtchk(const PCMWAVEFORMAT FAR *f) { return fmt_ok(f); }
 WORD mm_fmtany(const WAVEFMT FAR *f)
 {
-    return f->f.wFormatTag == 1 ? fmt_ok(&f->f) : dec_can(f) ? 0 : WAVERR_BADFORMAT;
+    return !fmt_ok(&f->f) || dec_can(f) ? 0 : WAVERR_BADFORMAT;
 }
 /* Karte oeffnen, f = PCM */
 static int st_card(const PCMWAVEFORMAT FAR *f, BYTE who)
@@ -108,8 +108,9 @@ static int st_card(const PCMWAVEFORMAT FAR *f, BYTE who)
 static int st_open(const WAVEFMT FAR *f, BYTE who)
 {
     static PCMWAVEFORMAT __far p;
+    DWORD hz;
     int r;
-    if (f->f.wFormatTag == 1) {
+    if (!fmt_ok(&f->f)) {
         S->dec = 0;
         r = st_card(&f->f, who);
         S->cbps = S->bps;
@@ -120,6 +121,12 @@ static int st_open(const WAVEFMT FAR *f, BYTE who)
     fmemcpy(&p, f, sizeof(p));
     p.wFormatTag = 1;                   /* der Dekoder liefert 16 Bit    */
     p.wBitsPerSample = 16;
+    if (p.nChannels > 2)                /* codec/pcmout.h                */
+        p.nChannels = 2;
+    for (hz = f->f.nSamplesPerSec; hz > 48000UL; )
+        hz >>= 1;                       /* nicht in p: Watcom schiebt ein
+                                           fernes DWORD ohne ES           */
+    p.nSamplesPerSec = hz;
     r = st_card(&p, who);
     S->dec = r == 0;
     if (r)

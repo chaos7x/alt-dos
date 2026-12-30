@@ -12,10 +12,11 @@ char cs_mod_path[FAPI_PATHLEN];
 struct cs_mod cs_mods[CS_NMOD];
 unsigned cs_nmod;
 static const char *const stock[] = {
-    "READER AUDIO.RDR MP3 MP2 MPA M4A M4B MP4 AAC FLAC FLA OGG OGA",
+    "READER AUDIO.RDR MP3 MP2 MPA M4A M4B MP4 AAC FLAC FLA OGG OGA "
+    "OPUS OPU AIF AIFF AIFC WMA ASF",
     "DECODER MP3.COD mp3 mp2 mp1",
-    "DECODER WAVE.COD msad imaw alaw ulaw",
-    "DECODER AV.COD aac alac flac vorb"
+    "DECODER WAVE.COD msad imaw alaw ulaw pcm pcmb",
+    "DECODER AV.COD aac alac flac vorb opus wma1 wma2"
 };
 
 void cs_path(char *out, const char *file)

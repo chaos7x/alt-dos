@@ -14,11 +14,12 @@
 #include "codblk.h"
 #include "../codec/reader.h"
 
+#define CS_WHAT 128
 struct cs_mod {
     char kind;                          /* 'R' Dateileser, 'D' Dekoder       */
     char own;                           /* 1 = aus CODECS.INI                */
     char file[64];                      /* ohne Pfad: \DOS\SYSTEM            */
-    char what[64];                      /* Endungen bzw. Kennungen; leer =
+    char what[CS_WHAT];                 /* Endungen bzw. Kennungen; leer =
                                            abgeschaltet                      */
 };
 #define CS_NMOD 16
