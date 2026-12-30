@@ -321,6 +321,13 @@ Grafikschnittstelle endgültig fest (Abschnitt „Trennung von Kernel und Subsys
 - **H.264/HEVC** aus MKV, MP4 und MOV gehören in die 7.x. Idee des Nutzers:
   später „vielleicht als Backport“ für die 6.x, gedacht für VMs. Kein Auftrag;
   vorher Rechenzeit, Speicher und Patente klären.
+- **Eigener Player** (Entscheidung des Nutzers, 30.12.2026: „Für 6.10 und
+  7.x“), Programm der Oberfläche über die FAPI, in der 7.x über FAPI32, beide aus
+  gemeinsamen Quellen. Aufbau: Menüleiste, Bild, schmale Leiste unten (wie
+  MPC-HC); im Vollbild blendet sich alles aus (wie IINA). Beide dienen nur als
+  Anschauung, kein Code daraus. Die 6.10 bekommt eine schlanke Fassung für die
+  alten Formate, die 7.x die große mit MKV, MP4 und MOV. Offen: ob er
+  `MEDIA.EXE` ersetzt oder daneben steht.
 - **Falle**: Es gibt `.MPG` mit DivX 3 in der MPEG-1-Hülle, ohne Hinweis im Kopf
   und mit Bildern, die nicht an Paketgrenzen beginnen. Kennzeichen: keine
   Startcodes 000001B3h/00h im Strom E0h. Wo das nächste Bild anfängt, zeigt nur
