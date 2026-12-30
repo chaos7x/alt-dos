@@ -157,6 +157,8 @@ jede Datei für beschädigt und legt mit `/F` alles ohne Namen in `FOUND.000` ab
 - Abgelegt im Codepage-Verzeichnis bei +20 (je Eintrag) und im Datensektor bei +8. Dasselbe Verfahren gilt für die Prüfsummen von
   Super- und Spareblock (Spareblock +28h/+2Ch), die NT schreibt, aber nicht verlangt. Ermittelt aus den Werten, die NT schreibt.
 - Ältere Laufwerke: CHKDSK meldet „Prüfsumme der Codepage-Tabelle fehlt“ (kein Fehler), `CHKDSK /F` trägt sie nach.
+- Geprüft in QEMU (6.9): FAT16 -> HPFS -> FAT16 mit langen Namen (Inhalte gleich), FORMAT, Nachtragen bei auf 0 gesetzter Summe;
+  `tools/hpfsck.py` rechnet sie nach.
 
 ## Lange Namen, Codepages, EAs, DOS-Box
 
