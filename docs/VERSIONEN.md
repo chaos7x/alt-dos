@@ -285,6 +285,29 @@ Geprüft gegen Windows 3.11 mit der neuen Messreihe R_US2 (316 Werte gleich, kei
 Abweichung), alt gegen neu mit allen übrigen Reihen und mit Word 6, Excel 5 und
 PowerPoint 4 in QEMU, dazu 86Box (386DX/40, P3B-F mit Matrox).
 
+Teil 23 (30.12.2026), Win16-Kernel, Programmlader, Zwischenablage, DDE und Registrierung
+gegen ein echtes Windows 3.11:
+- Lokale Halde: ging nach dem Volllaufen nie wieder auf, doppeltes Freigeben beschädigte den
+  Nachbarn, Verkleinern und Vergrößern an Ort und Stelle, verwerfbare Blöcke.
+- Globaler Speicher: Blöcke bis 16 MB (vorher 4), Merkmale (verwerfbar, geteilt) je Block statt
+  in einer Liste mit 16 Plätzen, `GlobalReAlloc` ändert bei einem Fehler nichts mehr.
+- Dateien: `OpenFile` mit richtigen Fehlernummern, Datum, Laufwerksart; „.“ und „..“ in
+  Pfaden; Attribute beim Anlegen; Zeit und Attribut über das Handle; Fehler beim Schließen
+  kommen an.
+- Dateisuche: bis 32 Suchen gleichzeitig, ohne sich zu stören.
+- INT 21h: Datum und Uhrzeit stellen, Landesdaten, PSP, Fehlerklassen, Fehler 6 bei
+  ungültigem Handle.
+- Endet ein Programm oder eine DLL, bleiben keine Zeitgeber, Rückrufe und
+  `MakeProcInstance`-Plätze zurück.
+- Lader: Importnamen bis 127 Zeichen.
+- Registrierung der Oberfläche: wird erst neben der alten Datei geschrieben und dann getauscht;
+  bei voller Platte bleibt die alte.
+- Zwischenablage und DDE: nicht gelieferte Formate verschwinden, abgelehnte Blöcke werden
+  freigegeben.
+
+Geprüft gegen Windows 3.11 mit der neuen Messreihe R_KR2 (155 Werte gleich, 5 gewollt
+anders, keiner ungeklärt), alt gegen neu mit allen übrigen Reihen in QEMU.
+
 AT-DOS 5.8 freigegeben (Entscheidung des Nutzers, 28.12.2026: „Beide
 freigeben“, zusammen mit der 6.8.1): Zweig `5.8`, Quellen wie `test-5.8`
 Build 240.789 (070611aa), danach nur CI und Doku. Ein Push dorthin baut per

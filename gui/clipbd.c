@@ -340,7 +340,8 @@ WORD API SetClipboardData(WORD f, WORD h)
     }
     i = cf_find(f);
     if (i >= 0) {
-        cf_freeh(i);
+        if (cft[i].h != h)              /* derselbe Griff noch einmal     */
+            cf_freeh(i);
         cft[i].h = h;
         cft[i].synth = 0;
     } else
@@ -581,7 +582,7 @@ BOOL API ChangeClipboardChain(HWND h, HWND next)
    Formaten bekommt WM_RENDERALLFORMATS */
 void clip_wdestroy(HWND h)
 {
-    short i;
+    short i, k;
     if (h == c_own) {
         for (i = 0; i < cfn; i++)
             if (!cft[i].h && !cft[i].synth)
@@ -590,6 +591,10 @@ void clip_wdestroy(HWND h)
             c_rend++;
             SendMessage(h, WM_RENDERALLFORMATS, 0, 0);
             c_rend--;
+            for (i = k = 0; i < cfn; i++)       /* nicht geliefert: weg   */
+                if (cft[i].h || cft[i].synth)   /* wie Windows (R_KR2)    */
+                    cft[k++] = cft[i];
+            cfn = k;
         }
         c_own = 0;
     }

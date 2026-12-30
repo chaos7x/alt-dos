@@ -493,8 +493,8 @@ static int reloc_seg(struct w16mod FAR *w, int s)
                 break;
             case 2: {                           /* Import Name           */
                 WORD o = W(nh + 0x2A) + b, l = TB(o), q;
-                static char nm[40];
-                for (q = 0; q < l && q < 39; q++)
+                static char __far nm[128];      /* C++-Namen von Borland */
+                for (q = 0; q < l && q < sizeof(nm) - 1; q++)   /* sind lang */
                     nm[q] = TB(o + 1 + q);
                 nm[q] = 0;
                 modname(a, mn);
@@ -541,7 +541,7 @@ static int reloc_seg(struct w16mod FAR *w, int s)
    WWINTL.DLL ruft 54 Funktionen von WINWORD.EXE). Windows legt das Modul
    des Programms vor seinen DLLs an; hier laden die DLLs zuerst, also
    merken und nach dem Laden des Programms eintragen (pend_apply) */
-struct pend { WORD sel, cur, ord; BYTE src, fl, code, who; char nm[32]; };
+struct pend { WORD sel, cur, ord; BYTE src, fl, code, who; char nm[80]; };
 #define NPEND 256
 static WORD pend_sel, pend_n;
 static void pend_add(WORD sel, WORD cur, BYTE src, BYTE fl, WORD ord, BYTE code, BYTE who)
@@ -549,8 +549,10 @@ static void pend_add(WORD sel, WORD cur, BYTE src, BYTE fl, WORD ord, BYTE code,
     struct pend FAR *p;
     if (!pend_sel && !(pend_sel = seg_new(NPEND * sizeof(struct pend))))
         return;
-    if (pend_n >= NPEND)
+    if (pend_n >= NPEND) {
+        glogn("Zu viele Importe aus einem Modul, das noch laedt: ", ord);
         return;
+    }
     p = (struct pend FAR *)MKFP(pend_sel, pend_n * sizeof(struct pend));
     p->sel = sel; p->cur = cur; p->ord = ord;
     p->src = src; p->fl = fl; p->code = code; p->who = who;
@@ -1899,6 +1901,7 @@ void w16_free(int m)
     for (s = 0; w->seg_sel && s < w->nseg; s++)
         if (w->seg[s].sel) {
             th_drop_sel(w->seg[s].sel);
+            kx_drop_sel(w->seg[s].sel);
             if (lar_p(w->seg[s].sel) & 0x8000u)     /* sonst schon frei  */
                 fapi_call(NK_SEGCTL, SEG_TODATA, w->seg[s].sel, 0);
             seg_del(w->seg[s].sel);
