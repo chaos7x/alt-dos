@@ -87,6 +87,20 @@ Geprüft in QEMU mit 2, 4 und 8 MB (42 gescheiterte Verkleinerungen vorher, kein
 nachher), zwei `XCOPY` nebeneinander, R_KRNL mit 4 MB, die Seitensuche in `mem.c` mit
 12 Zufallsläufen gegen eine Referenz. Skripte auf `main` unter `tests/durchsicht/`.
 
+Teil 12 (30.12.2026), Kernel: Semaphoren, Warteschlangen, Pipes, NetBIOS-Brücke,
+Netzvermittlung, Uhr, Ton. Funde, die ersten beiden aus derselben Ursache
+(aus Bytes zusammengesetzte Zahl, deren unteres Wort ab 8000h als negativ galt und das
+obere überschrieb; im ganzen Quellbaum gesucht):
+- `DIR /O:D` stellte alles mit einer Uhrzeit ab 16:00 ans Ende, das Datum galt nicht.
+- MIDI-Dateien: Hinter einer Spur von mehr als 32 KB fielen alle weiteren weg.
+- Warteschlangen: `QUEUE_PEEK` hinter einem inzwischen gelesenen Eintrag wartete
+  für immer; jetzt meldet es wie `QUEUE_READ`, dass es ihn nicht gibt. OS/2-Programme
+  bekommen dafür 333 (`ERROR_QUE_ELEMENT_NOT_EXIST`) und bei falscher Warteart 433
+  statt 340 (Zahlen aus `bseerr.h`).
+- `DATE 31.02.2026` stellte die Uhr auf einen Tag, den es nicht gibt.
+
+Geprüft in QEMU, Skript auf `main`: `tests/durchsicht/kern/zahlen.sh`.
+
 Schreiben auf Netzlaufwerke (30.12.2026, vom Nutzer gemeldet, kein Rückschritt):
 `TCPIP.SYS` wartete nach jedem 4-KB-Block von `COPY` rund 42 ms auf das ACK des
 Servers (Nagle gegen dessen verzögertes ACK). QEMU: 1,5 MB in 2,7 statt

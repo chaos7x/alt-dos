@@ -2175,6 +2175,10 @@ Leerzeichen in `CACHE=1024, 5`. SWAPPINESS und `cfg_env` gibt es hier nicht.
 Netzlaufwerke wartete je Block rund 42 ms auf das ACK (`net/tcp.h`, Nagle nach
 Minshall). QEMU 1,5 MB in 2,7 statt 19 s, 286 in 86Box unverändert.
 
+(343) erledigt 30.12.2026 (auch 5.8.1) – Durchsicht IPC, Uhr, Ton (main
+„Teil 12“): `DIR /O:D` ab 16 Uhr, MIDI-Spur über 32 KB, QUEUE_PEEK, 31.2.
+Die Audio-CD als Dateien gibt es hier nicht.
+
 **Fehlerbehebungen aus 6.8 sind bis (306) übernommen** (28.12.2026; bis
 (292) = main ed91b7df am 27.12.2026). Was darüber „offen“ heißt, sind neue Funktionen oder Tempo
 und kommt nur auf Wort des Nutzers; beim nächsten Durchgang ab (307)

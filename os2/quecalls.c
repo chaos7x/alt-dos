@@ -15,8 +15,8 @@ const char os2_mod[] = "QUECALLS";
 #define ERROR_QUE_INVALID_HANDLE  337
 #define ERROR_QUE_EMPTY           342
 #define ERROR_QUE_NAME_NOT_EXIST  343
-#define ERROR_QUE_INVALID_WAIT    340
-#define ERROR_QUE_ELEMENT_NOT_EXIST 341
+#define ERROR_QUE_INVALID_WAIT    433
+#define ERROR_QUE_ELEMENT_NOT_EXIST 333
 
 static struct fapi_queue q;
 static char nm[FAPI_PATHLEN];
@@ -86,7 +86,8 @@ static USHORT rd(unsigned op, USHORT hq, PUSHORT res, PUSHORT cb, PULONG data,
     if (r == NK_E_INTR)
         return ERROR_INTERRUPT;
     if (r)
-        return ERROR_QUE_INVALID_HANDLE;
+        return elem && F(NK_QUEUE, QUEUE_QUERY, OWN(&q), 0) < NK_E_FIRST ?
+               ERROR_QUE_ELEMENT_NOT_EXIST : ERROR_QUE_INVALID_HANDLE;
     res[0] = q.pid + 1;
     res[1] = q.request;
     *cb = q.len;
