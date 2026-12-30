@@ -232,6 +232,37 @@ Schadliste) und `e2fsck -fn` sauber. Schreibfehler nur bei FORMAT
 nachgestellt. Nicht nachgestellt: exFAT, lost+found mit
 Index, letztes HPFS-Band unter vier Sektoren.
 
+Teil 9 (30.12.2026), Kernel: Tasks, Sperren, Handles, Signale (`kernel.c`, erste
+Hälfte). Funde:
+- Strg+C traf in einer Sitzung das Programm mit dem kleinsten Platz. Lief dort
+  ein losgelöstes (DETACH, Dienst aus `RUN=`), endete dieses und das Programm im
+  Vordergrund lief weiter, oder es geschah gar nichts. `do_break` übergeht jetzt
+  Programme ohne Konsole.
+- Lasen zwei Sitzungen zugleich Zeilen von der Tastatur (`COPY CON`, `SORT`),
+  teilten sie sich einen Puffer: aus „hallo welt“ wurde „abcdefwelt“.
+- Wurde die Datei eines laufenden Programms durch eine gleich große ersetzt, lief
+  der nächste Start mit dem alten Code und den neuen Daten. Der geteilte Code
+  wird jetzt auch an einer Summe über den Code erkannt (`code_sum`). Endete der
+  letzte Benutzer, während ein Start auf Speicher wartete, war der Code frei.
+- `SUBST X: /D` ließ das gemerkte Verzeichnis stehen, es galt für das nächste
+  Ziel weiter. `RD` und `MOVE` lassen das Ziel eines SUBST jetzt stehen.
+- Gemerkte Verzeichnisse anderer Laufwerke (vier Plätze je Programm): der Stamm
+  belegt keinen mehr, und beim Wechsel fiel das gerade gesuchte heraus.
+- `SET` benutzte ohne Kernelsperre den Puffer, in dem ein anderes Programm
+  seinen Pfad hielt (`FAPI_SETENV`). Beim Starten galten Umgebung und DETACH über
+  gemeinsame Variablen, während der Aufruf schlief (`exec_new`).
+- DOS-Box: eine geparkte Box konnte bei Speichermangel aufgegeben werden, während
+  das nächste Programm sie gerade übernahm; `BOX_PARK` schloss Dateien ohne Sperre.
+- `DosOpenDisk` mit `DRV_OPEN_TABLE` hob beim Schließen fremde
+  Laufwerkssperren derselben Platte auf; JOIN, EJECT und das Sperren eines
+  Laufwerks hielten eine ganze Platte für das Laufwerk gleicher Nummer.
+
+Geprüft in QEMU: Strg+C, Eingabe in zwei Sitzungen, ersetztes Programm, SUBST und
+gemerkte Verzeichnisse alt gegen neu; danach DOS-Box mit Umleitung, Pipe und
+eigener Sitzung, DETACH, Pipes, Oberfläche und Task-Manager. Nicht nachgestellt,
+nur am Code belegt: SETENV, Start mit eigener Umgebung, geparkte Box bei
+Speichermangel, freigegebener Code, Sperren ganzer Platten.
+
 AT-DOS 6.8.2 zur Prüfung (Entscheidung des Nutzers, 29.12.2026: „Ja, beide als
 Testfassung“, zusammen mit 5.8.1): Zweig `6.8` = 6.8.1 plus die Härtung der
 Netzprogramme von `main` (7bc3923c, 22e220c8, 35d24f8e, 9ce95e76, 6bb10060),

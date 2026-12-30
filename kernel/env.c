@@ -81,3 +81,50 @@ int __far env_set(int t, const char *entry)
     return 0;
 }
 int __far kf_env_set(const char *e) { return env_set(-1, e); }   /* cfgboot.c */
+
+/* Geraetenamen wie bei MS-DOS (in jedem Verzeichnis, Endung egal):
+   PRN/LPT1 -> 1, LPT2 -> 2, LPT3 -> 3, NUL -> 9, COM1-9 -> 11-14 bzw.
+   20-24, CON -> 15, sonst 0 */
+int __far dev_name(const char *canon)
+{
+    const char *b = canon, *p;
+    for (p = canon; *p; p++)
+        if (*p == '\\')
+            b = p + 1;
+    if (b[0] == 'P' && b[1] == 'R' && b[2] == 'N' && (!b[3] || b[3] == '.'))
+        return 1;
+    if (b[0] == 'N' && b[1] == 'U' && b[2] == 'L' && (!b[3] || b[3] == '.'))
+        return 9;
+    if (b[0] == 'L' && b[1] == 'P' && b[2] == 'T' && b[3] >= '1' && b[3] <= '3' &&
+        (!b[4] || b[4] == '.'))
+        return b[3] - '0';
+    if (b[0] == 'A' && b[1] == 'U' && b[2] == 'X' && (!b[3] || b[3] == '.'))
+        return 11;                          /* AUX = COM1                */
+    if (b[0] == 'C' && b[1] == 'O' && b[2] == 'M' && b[3] >= '1' && b[3] <= '9' &&
+        (!b[4] || b[4] == '.'))             /* COM5-9: Treiber (comreg.c) */
+        return b[3] - '0' + (b[3] <= '4' ? 10 : 15);
+    if (b[0] == 'C' && b[1] == 'O' && b[2] == 'N' && (!b[3] || b[3] == '.'))
+        return 15;                          /* CON (COPY CON, TYPE CON)  */
+    return 0;
+}
+
+/* Geraetename wie MS-DOS/Windows (auch mit Endung): CON PRN AUX NUL,
+   COM1-9, LPT1-9 - als Datei- oder Verzeichnisname verboten */
+int __far res_name(const char *canon)
+{
+    const char *b = canon, *p;
+    unsigned n;
+    for (p = canon; *p; p++)
+        if (*p == '\\')
+            b = p + 1;
+    for (n = 0; b[n] && b[n] != '.'; n++)
+        ;
+    if (n == 3)
+        return (b[0] == 'C' && b[1] == 'O' && b[2] == 'N') ||
+               (b[0] == 'P' && b[1] == 'R' && b[2] == 'N') ||
+               (b[0] == 'A' && b[1] == 'U' && b[2] == 'X') ||
+               (b[0] == 'N' && b[1] == 'U' && b[2] == 'L');
+    return n == 4 && b[3] >= '1' && b[3] <= '9' &&
+           ((b[0] == 'C' && b[1] == 'O' && b[2] == 'M') ||
+            (b[0] == 'L' && b[1] == 'P' && b[2] == 'T'));
+}
