@@ -3182,6 +3182,7 @@ static int lpte_set(int t, unsigned long lp, unsigned long e);
 #define ST_WC     5                             /*   Anteil              */
 #define ST_RI     6                             /* DAC lesen             */
 #define ST_RC     7
+#define ST_CRTC   8                             /* Index CRTC (RAW_CRTC)  */
 
 /* Registerkopie im Puffer der Sitzung (SCRATCH, Interrupts aus) */
 static unsigned char __far *vga_vr(int t)
@@ -3669,8 +3670,8 @@ static unsigned char vga_pin(int t, unsigned p)
     case 0x3CC: return q[0];
     case 0x3CE: return st[ST_GC];
     case 0x3CF: return st[ST_GC] < 9 ? q[31 + st[ST_GC]] : 0xFF;
-    case 0x3D4: return crt_idx[t];
-    case 0x3D5: return crt_idx[t] < 25 ? q[6 + crt_idx[t]] : 0xFF;
+    case 0x3D4: return st[ST_CRTC];
+    case 0x3D5: return st[ST_CRTC] < 25 ? q[6 + st[ST_CRTC]] : 0xFF;
     case 0x3DA:
         st[ST_AFF] = 0;
         idle_poll(t, 1);
@@ -3733,10 +3734,10 @@ static void vga_pout(int t, unsigned p, unsigned char v)
         } else if (i < 9)
             q[31 + i] = v;
         return;
-    case 0x3D4: crt_idx[t] = v; return;
+    case 0x3D4: st[ST_CRTC] = v; return;
     case 0x3D5:
-        if (crt_idx[t] < 25)
-            q[6 + crt_idx[t]] = v;
+        if (st[ST_CRTC] < 25)
+            q[6 + st[ST_CRTC]] = v;
         return;
     }
 }
@@ -6073,7 +6074,9 @@ static unsigned dp31(struct v86_frame *f, int t)
         return 0;
     }
     case 0x0300: case 0x0301: case 0x0302: {    /* Real Mode aufrufen    */
-        unsigned fn = AX, rcs, rip, rss, rsp;
+        unsigned fn = AX, rcs, rip, rss, rsp, nw = CX;
+        unsigned long st = sel_base(t, (unsigned)f->r.ss) +
+                           (dp_32[t] ? f->r.esp : (unsigned)f->r.esp);
         s = BL;
         lin = sel_base(t, es_[0]) + EDI32;
         if (!(c = ctx_push(f, t, CT_CALL)))
@@ -6095,6 +6098,15 @@ static unsigned dp31(struct v86_frame *f, int t)
             rcs = rd16(0, s * 4 + 2);
             rip = rd16(0, s * 4);
         }
+        if (!rss) {                             /* Stapel des Hosts      */
+            rss = dp_rmseg[t];
+            rsp = DP_RMSTK - (dp_dep[t] - 1) * 128;
+            if (nw > 32)
+                nw = 0;
+        }
+        if (nw < rsp >> 1)                      /* CX Worte vom PM-Stapel */
+            for (rsp -= 2 * nw, i = 0; i < nw; i++)
+                wr16(rss, rsp + 2 * i, (unsigned)lrd(st + 2 * i, 2));
         return rm_go(f, t, rcs, rip, rss, rsp, fn != 0x0301);
     }
     case 0x0305:                                /* Zustand sichern: keiner */
@@ -6133,8 +6145,8 @@ static unsigned dp31(struct v86_frame *f, int t)
            des RAM (Bildspeicher, Karten) - nie Speicher des Systems */
         unsigned long ph = ((unsigned long)BX << 16) | CX;
         unsigned long sz = ((unsigned long)SI << 16) | DI, pp, np;
-        if (!sz || ph + sz - 1 < ph)
-            DERR(0x8021);
+        if (!sz || ph + sz - 1 < ph || sz >= 0x10000000UL)
+            DERR(0x8021);                       /* ab 256 MB: i laeuft ueber */
         pp = ph >> 12;
         np = ((ph & 0xFFF) + sz + 4095) >> 12;
         if (pp < mem_top_pg())
@@ -6581,7 +6593,15 @@ static unsigned dp_cbcall(struct v86_frame *f, int t, unsigned k)
         dp_cbss[t] = SEL(k2);
     }
     ldesc(t, IDX(dp_cbss[t]), (unsigned long)(unsigned)f->r.ss << 4, 0xFFFF, 0xF2, 0);
-    sp = 0x800 - 3 * w;                         /* IRET-Rahmen           */
+    sp = 0x800;                                 /* unter einem Callback, */
+    for (i = 0; i < dp_dep[t]; i++) {           /* der gerade im Real    */
+        struct dpctx __far *c = ctx(t, i);      /* Mode wartet           */
+        if (!(c->eflags & 0x20000UL) && c->ss == dp_exss[t] && (unsigned)c->esp < sp)
+            sp = (unsigned)c->esp & ~3;
+    }
+    if (sp < 0x100)
+        return 1;
+    sp -= 3 * w;                                /* IRET-Rahmen           */
     b = sel_base(t, dp_exss[t]);
     lwr(b + sp, DP_CBRET, w);
     lwr(b + sp + w, dp_stub[t], w);
@@ -6850,7 +6870,7 @@ static void al_more(struct v86_frame *f, int t)
         ;
 }
 
-/* Port aus dem Protected Mode lesen/schreiben, w = Wort */
+/* Port lesen/schreiben, w = Wort */
 static unsigned dp_in(int t, unsigned p, unsigned w)
 {
     if (vbe_io(t, p))                           /* Bochs-VBE: vorn, Wort */
@@ -6886,6 +6906,47 @@ unsigned __far v86_pio(int t, unsigned p, unsigned v, unsigned w)
     return 0;
 }
 
+/* IN/OUT der Box im V86- und im Protected Mode; w = Wort, dazu o32 =
+   Doppelwort (auch PCI-Konfiguration, ueber 3FFh zwei Worte) */
+static void io_in(struct v86_frame *f, int t, unsigned p, unsigned w, unsigned o32)
+{
+    if (p >= 0xCF8 && p <= 0xCFF) {             /* PCI-Konfiguration     */
+        unsigned long pv = pci_pin(t, p);
+        if (!w)
+            AL = (unsigned char)pv;
+        else if (o32)
+            f->eax = pv;
+        else
+            AX = (unsigned)pv;
+    } else if (!w)
+        AL = (unsigned char)dp_in(t, p, 0);
+    else {
+        AX = dp_in(t, p, 1);
+        if (o32)
+            f->eax = AX | (p >= 0x400 ? (unsigned long)dp_in(t, p + 2, 1) << 16
+                                      : 0xFFFF0000UL);
+    }
+}
+
+static void io_out(struct v86_frame *f, int t, unsigned p, unsigned w, unsigned o32)
+{
+    if (p >= 0xCF8 && p <= 0xCFB) {             /* PCI-Adresse merken    */
+        if (w && o32 && p == 0xCF8)
+            pci_cfg[t] = f->eax;
+        else {
+            unsigned sh = (p - 0xCF8) * 8;
+            unsigned long m = (w ? 0xFFFFUL : 0xFFUL) << sh;
+            pci_cfg[t] = (pci_cfg[t] & ~m) | (((unsigned long)AX << sh) & m);
+        }
+    } else if (p >= 0xCFC && p <= 0xCFF)
+        ;                                       /* schreiben: verpufft   */
+    else {
+        dp_out(t, p, AX, w);
+        if (w && o32 && p >= 0x400)
+            dp_out(t, p + 2, (unsigned)(f->eax >> 16), 1);
+    }
+}
+
 /* Selektor s des Programms: v[0] Basis, v[1] Grenze (abwaerts: ungeprueft)
    -> Zugriffsbyte, Bit 14 = 32 Bit (D/B), 0 = keiner aus der LDT oder
    nicht da */
@@ -6908,11 +6969,16 @@ unsigned __far v86_seld(int t, unsigned s, unsigned long *v)
     return a | ((d[6] & 0x40U) << 8);
 }
 
+/* Codesegment der laufenden Box mit D-Bit (32 Bit)? */
+static unsigned cs_big(unsigned sel);
+#pragma aux cs_big = "movzx eax,ax" "lar eax,eax" "shr eax,16" "and ax,40h" \
+    __parm [__ax] __value [__ax];
+
 static unsigned dp_trap(struct v86_frame *f, int t)
 {
     unsigned long lin;
     unsigned char op;
-    unsigned n, cs = (unsigned)f->r.cs;
+    unsigned n, cs = (unsigned)f->r.cs, o32 = 0;
 
     if (f->vec == 14 && (swap_pf() || vga_pf(t)))
         return 0;                               /* ausgelagert, Bild hinten, */
@@ -7003,11 +7069,11 @@ static unsigned dp_trap(struct v86_frame *f, int t)
         return dp_reflect(f, t, n);
     }
     {                                           /* Praefixe uebergehen   */
-        unsigned pl = 0, o16 = 0;
+        unsigned pl = 0;
         while ((op == 0x66 || op == 0x67 || op == 0xF2 || op == 0xF3 || op == 0x2E ||
                 op == 0x3E || op == 0x26 || op == 0x36 || op == 0x64 || op == 0x65) && pl < 8) {
             if (op == 0x66)
-                o16 ^= 1;
+                o32 = 1;
             pl++;
             op = (unsigned char)lrd(lin + pl, 1);
         }
@@ -7015,7 +7081,8 @@ static unsigned dp_trap(struct v86_frame *f, int t)
             return vdd_psio(f, t, lin) ? 0 : dp_exc(f, t);
         f->r.eip += pl;
         lin += pl;
-        (void)o16;
+        if (cs_big(cs))                         /* 66h dreht die Groesse */
+            o32 ^= 1;                           /* des Segments          */
     }
     switch (op) {
     case 0xFA:                                  /* CLI/STI: virtuell     */
@@ -7032,7 +7099,7 @@ static unsigned dp_trap(struct v86_frame *f, int t)
     case 0xF4:                                  /* HLT: abgeben          */
         if (dp_patched(t, lin)) {               /* gepatchtes POPF(D)    */
             unsigned long sb_ = sel_base(t, (unsigned)f->r.ss), sp, v;
-            unsigned o32 = dp_32[t] ^ (lrd(lin - 1, 1) == 0x66);
+            o32 = (cs_big(cs) != 0) ^ (lrd(lin - 1, 1) == 0x66);
             sp = dp_32[t] ? f->r.esp : (f->r.esp & 0xFFFF);
             v = lrd(sb_ + sp, o32 ? 4 : 2);
             if (dp_32[t])
@@ -7050,16 +7117,12 @@ static unsigned dp_trap(struct v86_frame *f, int t)
         return 0;
     case 0xE4: case 0xE5: case 0xEC: case 0xED: /* IN                    */
         n = op <= 0xE5 ? (unsigned)lrd(lin + 1, 1) : DX;
-        n = dp_in(t, n, op & 1);
-        if (op & 1)
-            AX = n;
-        else
-            AL = (unsigned char)n;
+        io_in(f, t, n, op & 1, o32);
         f->r.eip += op <= 0xE5 ? 2 : 1;
         return 0;
     case 0xE6: case 0xE7: case 0xEE: case 0xEF: /* OUT                   */
         n = op <= 0xE7 ? (unsigned)lrd(lin + 1, 1) : DX;
-        dp_out(t, n, AX, op & 1);
+        io_out(f, t, n, op & 1, o32);
         f->r.eip += op <= 0xE7 ? 2 : 1;
         return 0;
     case 0x0F:
@@ -7088,8 +7151,9 @@ static int dp_more(struct v86_frame *f, int t)
 {
     unsigned long lin = sel_base(t, (unsigned)f->r.cs) + f->r.eip, v;
     unsigned k, op, p;
-    if (!dp_32[t] || (f->r.eflags & FL_TF))
-        return 0;
+    if (!dp_32[t] || (f->r.eflags & FL_TF) || !cs_big((unsigned)f->r.cs))
+        return 0;                       /* (auch 32-Bit-Programme haben */
+                                        /* 16-Bit-Segmente)             */
     for (k = 0; ; k++) {
         if (((unsigned)lin & 0xFFF) > 0xFF7)    /* nicht ueber die Seite */
             return 0;                           /* hinaus lesen          */
@@ -7392,60 +7456,11 @@ static unsigned monitor(struct v86_frame *f, int t)
         return 0;
     case 0xE4: case 0xE5: case 0xEC: case 0xED: /* IN                    */
         p = op <= 0xE5 ? rd8(cs, ip++) : DX;
-        if (p >= 0xCF8 && p <= 0xCFF) {         /* PCI-Konfiguration     */
-            unsigned long pv = pci_pin(t, p);
-            if (!(op & 1))
-                AL = (unsigned char)pv;
-            else if (o32)
-                f->eax = pv;
-            else
-                AX = (unsigned)pv;
-        } else if (vbe_io(t, p)) {              /* Bochs-VBE: vorn, Wort */
-            if (op & 1)
-                AX = k3_inw(p);
-            else
-                AL = (unsigned char)inb(p);
-        } else if (p >= 0x400 && (op & 1)) {   /* ueber 3FFh als Wort an */
-            unsigned fb = box_fg(t), lo;        /* die Module (EMU8000); */
-            lo = vdd_io(t, VDD_INW, p, 0, fb);  /* 32 Bit = zwei Worte   */
-            if (o32)
-                f->eax = ((unsigned long)vdd_io(t, VDD_INW, p + 2, 0, fb) << 16) | lo;
-            else
-                AX = lo;
-        } else if (op & 1) {
-            AX = port_inw(t, p);
-            if (o32)
-                f->eax = AX | 0xFFFF0000UL;
-        } else
-            AL = port_in(t, p);
+        io_in(f, t, p, op & 1, o32);
         break;
     case 0xE6: case 0xE7: case 0xEE: case 0xEF: /* OUT                   */
         p = op <= 0xE7 ? rd8(cs, ip++) : DX;
-        if (p >= 0xCF8 && p <= 0xCFB) {         /* PCI-Adresse merken    */
-            if ((op & 1) && o32 && p == 0xCF8)
-                pci_cfg[t] = f->eax;
-            else {
-                unsigned sh = (p - 0xCF8) * 8, w = op & 1 ? 16 : 8;
-                unsigned long m = (w == 16 ? 0xFFFFUL : 0xFFUL) << sh;
-                pci_cfg[t] = (pci_cfg[t] & ~m) |
-                             (((unsigned long)(op & 1 ? AX : AL) << sh) & m);
-            }
-        } else if (p >= 0xCFC && p <= 0xCFF) {
-            ;                                   /* schreiben: verpufft   */
-        } else if (vbe_io(t, p)) {
-            if (op & 1)
-                k3_outw(p, AX);
-            else
-                outb(p, AL);
-        } else if (p >= 0x400 && (op & 1)) {
-            unsigned fb = box_fg(t);
-            vdd_io(t, VDD_OUTW, p, AX, fb);
-            if (o32)
-                vdd_io(t, VDD_OUTW, p + 2, (unsigned)(f->eax >> 16), fb);
-        } else if (op & 1)
-            port_outw(t, p, AX);
-        else
-            port_out(t, p, AL);
+        io_out(f, t, p, op & 1, o32);
         break;
     case 0x6C: case 0x6D: case 0x6E: case 0x6F: /* INS/OUTS: an die Module */
         vdd_sio(f, t, op, rep, pfx, op & 1 ? (o32 ? 4 : 2) : 1, box_fg(t));

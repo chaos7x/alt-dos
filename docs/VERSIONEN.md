@@ -187,6 +187,33 @@ Teil 13 (30.12.2026), DOS-Box, erste Hälfte (`v86.c` bis zum Monitor, `start.as
 Geprüft alt gegen neu in QEMU und in 86Box (386DX/40, P3B-F) mit
 `tests/durchsicht/box/boxbios.sh` auf `main`, GW-BASIC und COMMAND unverändert.
 
+Teil 14 (30.12.2026), DOS-Box, zweite Hälfte (`v86.c` ab dem Monitor, `dem.c`,
+`redir.c`, `vgagfx.c`, Box-Module, `atdoscm/`):
+- DPMI: Ein 32-Bit-Programm mit 16-Bit-Codesegment stürzte ab oder hing, wenn auf
+  IN/OUT ein `MOV DX,n` folgte (`dp_more` las es als 32-Bit-Befehl).
+- DPMI 0300h–0302h übergab die CX Worte vom Stapel nicht; ein Callback (0303h) aus
+  dem Real-Mode-Teil eines anderen überschrieb dessen Stapel; `IN EAX,DX` und
+  `OUT DX,EAX` bewegten im Protected Mode nur 16 Bit und kannten die
+  PCI-Konfiguration nicht; 0800h ab 256 MB hängte die Box auf.
+- Nach einem Sitzungswechsel standen die Indexregister der VGA (3C4h, 3CEh, 3D4h)
+  falsch: Programme, die sie nur einmal setzen, zeichneten danach Unsinn.
+- Der Grafikmodus einer Box schrieb ein paar Nullbytes in fremden Speicher bei
+  40000h, solange es noch keinen Puffer gab (gelesen, nicht nachgestellt); beim
+  Wechsel aus einem VESA-Modus blieb dessen Bildkopie belegt.
+- FCB 27h/28h mit mehr, als ins Segment passt (üblich: Satz 1 Byte, CX = FFFFh), tat
+  gar nichts; 28h auf voller Diskette meldete Erfolg.
+- `FOR %F IN (*.*) DO REN %F ...` fand umbenannte Dateien noch einmal.
+- Höchstens vier Dateisperren je Box, jetzt 20 wie bei SHARE.
+- CHDIR in einen Pfad über 66 Zeichen landete im falschen Verzeichnis (jetzt 03h).
+- Lange Namen: Das Muster `*.` fand alles statt nur Namen ohne Endung.
+- INT 21h 67h gab beim zweiten Vergrößern die alte Tabelle nicht frei; Strg+Z am
+  Zeilenanfang lieferte Daten statt Dateiende; F5 nach über 130 Zeichen schrieb
+  über seinen Puffer; EXE-Dateien, denen laut Kopf wenige Byte fehlen, starteten nicht.
+
+Geprüft alt gegen neu in QEMU, neu in 86Box (386DX/40, P3B-F) mit
+`tests/durchsicht/box/dos.sh` auf `main`, dazu `tests/box/dpmi10.asm` und `insout.asm`.
+Die 5.x hat diesen Code nicht. Offen: XMS 0Fh vergrößert nur an Ort und Stelle.
+
 AT-DOS 6.8.1 ist fertig (Auftrag des Nutzers, 28.12.2026: „mach auch eine
 6.8.1 daraus“, Freigabe am selben Tag per Karte: „Beide freigeben“, zusammen
 mit der 5.8): Zweig `6.8` = 6.8 plus Fehlerbehebungen von `main`, keine

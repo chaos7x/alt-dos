@@ -31,6 +31,7 @@ static unsigned vtw[NBOX];              /* VS_TICK je Modul, 2 Bit       */
 unsigned char vt_drv[NVDD];             /* Treiber + 1, 0 = frei         */
 unsigned char vd_any;                   /* ein Modul will "alle Ports"   */
 unsigned char vd_word;                  /* eins will Worte (VDDF_WORDIO)  */
+extern unsigned char vga_ok;            /* start.asm                     */
 unsigned char vid_class;                /* Grafikmodul da: 1 CGA, 2 EGA  */
 static unsigned char vid_drv;           /* dessen Treiber + 1            */
 unsigned char vid_regs[64];             /* VS_VREGS (vgagfx.c raw_out)   */
@@ -42,6 +43,24 @@ static void fcopy(void __far *d, const void __far *s, unsigned n)
     const unsigned char __far *b = s;
     while (n--)
         *a++ = *b++;
+}
+
+/* Grafikklasse der Karte: 3 VGA, 2 EGA (BDA 0487h: EGA da und aktiv),
+   1 CGA, 0 MDA (Ausstattungswort Bits 4-5) */
+unsigned __far vid_hwclass(void)
+{
+    unsigned short w[8];
+    unsigned char e, q;
+    if (vga_ok)
+        return 3;
+    win_save(w);
+    scratch_map(0x400UL, 0xFF);
+    e = *(unsigned char __far *)MK_FP(SCRATCH, 0x87);
+    q = *(unsigned char __far *)MK_FP(SCRATCH, 0x10);
+    win_restore(w);
+    if (e && !(e & 0x08))
+        return 2;
+    return (q & 0x30) == 0x30 ? 0 : 1;
 }
 
 static void vdd_flags(void)

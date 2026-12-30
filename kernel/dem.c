@@ -224,7 +224,7 @@ static unsigned nf(const char *p)
    des Kernels bzw. des Servers. DEM-Handle = E000h | Platz (sonst Handle
    des Kernels, wenn die Tabelle voll ist: dann ohne Freigabepruefung). */
 #define NSH 12
-#define NLK 4
+#define NLK 20                          /* wie die Vorgabe von SHARE    */
 #define SH_MARK 0xE000
 struct shf {
     unsigned       h1;                  /* Handle des Kernels + 1, 0 frei */
@@ -247,6 +247,7 @@ struct rbx {
     struct shl     lk[NLK];
     unsigned       dlk[26];             /* Laufwerkssperre: Handle + 1    */
     unsigned char  dfl[26];             /* dazu Bit 0 FAT32, 1 ueber 32 MB */
+    unsigned       rnold, rnnew;        /* zuletzt umbenannt: Pruefsummen */
 };
 static unsigned rb_sel;
 static struct fapi_lock rlk;            /* Auftrag an NK_FILELOCK       */
@@ -357,6 +358,23 @@ static struct fapi_label fn_lb;
 static unsigned g16(const dem_u8 *p) { return p[0] | (p[1] << 8); }
 static void p16(dem_u8 *p, unsigned v) { p[0] = (dem_u8)v; p[1] = (dem_u8)(v >> 8); }
 
+/* Umbenennen (FOR %F IN (*.*) DO REN ...) laesst den Eintrag, wo er ist;
+   nur Loeschen rueckt die folgenden nach vorn. Dafuer merkt sich
+   DEM_RENAME die Pruefsummen des letzten Namenspaars */
+static unsigned h_last(const char *p)
+{
+    const char *n = p;
+    for (; *p; p++)
+        if (*p == '\\')
+            n = p + 1;
+    to_fcb(n, fn_fcb);
+    return h11(fn_fcb);
+}
+static int renamed(int t, unsigned from, unsigned to)
+{
+    return from == RBX(t)->rnold && to == RBX(t)->rnnew;
+}
+
 static unsigned find_next(int t, struct dem_req *q)
 {
     dem_u8 *s = q->find;
@@ -397,7 +415,8 @@ static unsigned find_next(int t, struct dem_req *q)
     if (n && n < 0xFFFE &&
         !FAILED(FAPI(NK_FINDENTRY, KDATA, (unsigned)&de, n - 1, (unsigned)fn_dir))) {
         to_fcb(de.name, fn_fcb);
-        if (h11(fn_fcb) != lh)
+        k = h11(fn_fcb);
+        if (k != lh && !renamed(t, lh, k))
             n--;
     }
     for (;; n++) {
@@ -703,6 +722,9 @@ static unsigned d_rw(int t, struct dem_req *q)
     unsigned h = dh(t, q->handle, &e), r, k, err;
     if (h == 0xFFFF)
         return E_HANDLE;
+    if (e && q->fn == DEM_WRITE && e->size > q->size)
+        q->size = e->size;                  /* inzwischen anders verlaengert:
+                                               sonst kuerzt "voll" unten  */
     l32 = q->pos;
     if (FAILED(FAPI(NK_SEEK, KDATA, h, (unsigned)&l32, 0)))
         return E_DENIED;
@@ -770,7 +792,7 @@ static unsigned d_lock(int t, struct dem_req *q)
             if (un) {                       /* entsperren: genau der  */
                 if (l->ofs == o && l->len == n)     /* Bereich       */
                     break;
-            } else if (o < l->ofs + l->len && l->ofs < o + n)
+            } else if (o >= l->ofs ? o - l->ofs < l->len : l->ofs - o < n)
                 return E_LOCK;              /* ueberschneidet sich    */
         }
         if (un && r == NLK)
@@ -1020,7 +1042,7 @@ static int ieq(const char *a, const char *b)
 /* Muster (* ?) gegen Namen ohne Gross/klein; "*.*" wie "*" (Windows) */
 static int wm(const char *p, const char *n)
 {
-    const char *sp = 0, *sn = 0;
+    const char *sp = 0, *sn = 0, *n0 = n;
     if (p[0] == '*' && p[1] == '.' && p[2] == '*' && !p[3])
         p += 2;
     while (*n) {
@@ -1038,6 +1060,14 @@ static int wm(const char *p, const char *n)
     }
     while (*p == '*' || (*p == '.' && p[1] == '*'))
         p++;
+    if (*p == '.' && !p[1] && sp) {         /* "*.": nur ohne Endung     */
+        for (; *n0 == '.'; n0++)            /* (und "." und "..")        */
+            ;
+        for (; *n0; n0++)
+            if (*n0 == '.')
+                return 0;
+        return 1;
+    }
     return !*p;
 }
 
@@ -1131,7 +1161,7 @@ miss:                                       /* letzter Teil fehlt        */
     return E_NOFILE;
 }
 
-static unsigned d_lfind(struct dem_req *q)
+static unsigned d_lfind(int t, struct dem_req *q)
 {
     unsigned i, k, last = 2, r;
     unsigned char al = (unsigned char)q->attr, rq2 = (unsigned char)(q->attr >> 8), a;
@@ -1152,7 +1182,8 @@ static unsigned d_lfind(struct dem_req *q)
        jetzt ein anderer, ist alles eins nach vorn gerueckt (wie find_next) */
     if (i && q->find[4] && !FAILED(both(i - 1, lp_in))) {
         to_fcb(lp_sn, (char *)q->name);
-        if (h11((char *)q->name) != g16(q->find + 2))
+        k = h11((char *)q->name);
+        if (k != g16(q->find + 2) && !renamed(t, g16(q->find + 2), k))
             i--;
     }
     for (; ; i++) {
@@ -1322,8 +1353,13 @@ unsigned __far dem_call(int t, struct dem_req *q)
         r = FAPI(NK_MOVE, KDATA, (unsigned)q->path, (unsigned)q->path2, 0);
         if (r == NK_E_EXIST)
             r = E_DENIED;                   /* Ziel gibt es: 05h     */
-        else
-            r = FAILED(r) ? errmap(r, nf(q->path)) : 0;
+        else if (FAILED(r))
+            r = errmap(r, nf(q->path));
+        else {
+            RBX(t)->rnold = h_last(q->path);    /* fuer renamed()        */
+            RBX(t)->rnnew = h_last(q->path2);
+            r = 0;
+        }
         break;
     case DEM_DELETE:
         if (has_wild(q->path)) {
@@ -1341,7 +1377,7 @@ unsigned __far dem_call(int t, struct dem_req *q)
     case DEM_ABSWRITE:  r = d_abs(t, q, 1); break;
     case DEM_DLOCK:     r = d_dlock(t, q); break;
     case DEM_LPATH:     r = d_lpath(q); break;
-    case DEM_LFIND:     r = d_lfind(q); break;
+    case DEM_LFIND:     r = d_lfind(t, q); break;
     case DEM_FCLUS:     r = d_fclus(q); break;
     case DEM_NETINFO:   r = d_netinfo(q); break;
     case DEM_LABEL: {                           /* Bezeichnung setzen    */
