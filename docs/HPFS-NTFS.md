@@ -144,6 +144,19 @@ beschreiben – gut zum Gegenprüfen der Abbilder). Setup: `FORMAT /FS:HPFS`.
   NT-Linie dorthin – NTFS als Startlaufwerk ist damit ein natürliches
   7.0-Merkmal, HPFS das der 6.x.
 
+## Prüfsumme der Codepage-Tabelle
+
+Gefunden 30.12.2026 bei der Gegenprobe der 7.x mit NT 3.51 in 86Box: Unser FORMAT, CONVERT und `mkhpfs.py` ließen die Prüfsumme
+der Codepage-Tabelle auf 0. Linux und AT-DOS stört das nicht (OS/2 ungeprüft), NT liest und schreibt auch. Aber **CHKDSK von NT 3.51 hält dann
+jede Datei für beschädigt und legt mit `/F` alles ohne Namen in `FOUND.000` ab.** Jetzt steht sie drin:
+
+- Verfahren je Byte: `s = rol32(s + b, 7)`, Anfang 0, über die 136 Byte des Eintrags (Land, Codepage, 0, 128 Byte Tabelle, 0).
+- Abgelegt im Codepage-Verzeichnis bei +20 (je Eintrag) und im Datensektor bei +8. Dasselbe Verfahren gilt für die Prüfsummen von
+  Super- und Spareblock (Spareblock +28h/+2Ch), die NT schreibt, aber nicht verlangt. Ermittelt aus den Werten, die NT schreibt.
+- Ältere Laufwerke: CHKDSK meldet „Prüfsumme der Codepage-Tabelle fehlt“ (kein Fehler), `CHKDSK /F` trägt sie nach.
+- Geprüft in QEMU (6.9): FAT16 -> HPFS -> FAT16 mit langen Namen (Inhalte gleich), FORMAT, Nachtragen bei auf 0 gesetzter Summe;
+  `tools/hpfsck.py` rechnet sie nach.
+
 ## Lange Namen, Codepages, EAs, DOS-Box
 
 - HPFS-Namen bis 254 Zeichen in der Codepage des Erzeugers, Vergleich

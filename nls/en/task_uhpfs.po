@@ -181,6 +181,9 @@ msgstr "Bitmap of the directory band unreadable: sector "
 msgid "Grundstrukturen beschädigt - Prüfung abgebrochen.\n"
 msgstr "Basic structures damaged - check aborted.\n"
 
+msgid "Prüfsumme der Codepage-Tabelle fehlt.\n"
+msgstr "Checksum of code page table missing.\n"
+
 msgid "Schwere Fehler: die Bitmaps wurden nicht verändert.\n"
 msgstr "Serious errors: the bitmaps were not changed.\n"
 

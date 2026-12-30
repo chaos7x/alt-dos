@@ -1212,20 +1212,23 @@ static int do_convert(void)
     if (wr_secs(badlist, bb, 4) || zero_secs(uid, 8))
         goto werr;
     zero(b, 512);
-    wr32(b, 0x494521F7UL);
-    wr32(b + 4, 1);
-    wr16(b + 18, 437);
-    wr32(b + 24, cpdata);
-    if (wr_secs(cpdir, b, 1))
-        goto werr;
-    zero(b, 512);
     wr32(b, 0x894521F7UL);
     wr32(b + 4, 1);
     wr16(b + 20, 26);
     wr16(b + 28, 437);
     for (i = 0; i < 128; i++)
         b[32 + i] = upt[i];
+    l = cp_sum(b + 26);
+    wr32(b + 8, l);
     if (wr_secs(cpdata, b, 1))
+        goto werr;
+    zero(b, 512);
+    wr32(b, 0x494521F7UL);
+    wr32(b + 4, 1);
+    wr16(b + 18, 437);
+    wr32(b + 20, l);
+    wr32(b + 24, cpdata);
+    if (wr_secs(cpdir, b, 1))
         goto werr;
     if (wr_secs(dbbmp, dbmap, 4))
         goto werr;
