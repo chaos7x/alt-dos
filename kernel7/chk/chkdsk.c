@@ -1,9 +1,10 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later
  * AT-DOS 7.x - CHKDSK.EXE: Datentraeger pruefen, wie in der 6.x
  *
- *   CHKDSK [Laufwerk:] [/F] [/V]
+ *   CHKDSK [Laufwerk:] [/F] [/V] [/R]
  *
- * /F braucht das Laufwerk fuer sich. Geht das nicht (auf C: laeuft immer
+ * /R (nur FAT) liest dazu jeden Sektor, sperrt defekte und rettet, was darin
+ * noch lesbar ist. /F braucht das Laufwerk fuer sich. Geht das nicht (auf C: laeuft immer
  * etwas), traegt CHKDSK es auf Wunsch in C:\AUTOCHK.LST ein, und AUTOCHK.EXE
  * prueft es beim naechsten Start. ERRORLEVEL: siehe chk.h. */
 #include "chk.h"
@@ -57,16 +58,20 @@ int chk_yes(void)
 
 /* --- Programm --- */
 
-static void schedule(char drive)
+static void schedule(char drive, int scan)
 {
-    char l[] = "C: /F\r\n";
-    unsigned h = DosAppend("C:\\AUTOCHK.LST"), n = 0;
+    char l[] = "C: /F /R\r\n";
+    unsigned h = DosAppend("C:\\AUTOCHK.LST"), n = 0, len = sizeof l - 1;
     l[0] = drive;
+    if (!scan) {
+        l[5] = '\r', l[6] = '\n';
+        len = 7;
+    }
     if (!FAPI_FAILED(h)) {
-        n = DosWrite(h, l, sizeof l - 1);
+        n = DosWrite(h, l, len);
         DosClose(h);
     }
-    puts(n == sizeof l - 1 ?
+    puts(n == len ?
          "Das Laufwerk wird beim n\x84" "chsten Neustart gepr\x81" "ft.\n" :
          "AUTOCHK.LST kann nicht geschrieben werden.\n");
 }
@@ -77,7 +82,7 @@ static void __attribute__((noreturn)) stop(const char *msg)
     DosExit(3);
 }
 
-static void open_drive(unsigned d, int fix)
+static void open_drive(unsigned d, int fix, int scan)
 {
     hd = DosOpenDrive(d, DRV_OPEN_LBA | (fix ? DRV_OPEN_LOCK : DRV_OPEN_READ));
     if (!FAPI_FAILED(hd))
@@ -93,7 +98,7 @@ static void open_drive(unsigned d, int fix)
     puts("Das Laufwerk kann nicht gesperrt werden, weil Dateien darauf\n"
          "ge\x94" "ffnet sind. Soll es beim n\x84" "chsten Neustart gepr\x81" "ft werden (J/N)? ");
     if (chk_yes())
-        schedule((char)('A' + d));
+        schedule((char)('A' + d), scan);
     DosExit(3);
 }
 
@@ -132,12 +137,13 @@ void main(void)
         else if (*a == '/' && up(a[1]) == 'A')
             autom = 1;                  /* /AUTO: nie fragen */
         else if (*a == '/' && up(a[1]) == 'R')
-            stop("CHKDSK /R (fehlerhafte Sektoren suchen) gibt es in der 7.x noch nicht.\n");
+            c.fix = c.scan = 1;
         else if (*a == '/' && a[1] == '?') {
             puts("Pr\x81" "ft einen Datentr\x84ger und zeigt einen Statusbericht an.\n\n"
-                 "CHKDSK [Laufwerk:] [/F] [/V]\n\n"
+                 "CHKDSK [Laufwerk:] [/F] [/V] [/R]\n\n"
                  "  /F  Fehler auf dem Datentr\x84ger beheben\n"
-                 "  /V  jede Datei mit Pfad anzeigen\n");
+                 "  /V  jede Datei mit Pfad anzeigen\n"
+                 "  /R  defekte Sektoren suchen und Daten daraus retten (mit /F, nur FAT)\n");
             return;
         } else
             stop("Ung\x81ltiger Parameter. Hilfe: CHKDSK /?\n");
@@ -145,7 +151,9 @@ void main(void)
             a++;
     }
     k = !DosQFSInfo(d, &fi);
-    open_drive(d, c.fix);
+    if (c.scan && k && fi.fsname[0] && fi.fsname[0] != 'F')
+        stop("CHKDSK /R gibt es nur f\x81r FAT-Laufwerke.\n");
+    open_drive(d, c.fix, c.scan);
     if (k) {
         puts("Der Typ des Dateisystems ist ");  /* wie Windows NT/95 */
         puts(fi.fsname);

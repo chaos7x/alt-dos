@@ -3,7 +3,7 @@
  *
  * Der Kernel startet es nach der CONFIG.SYS und vor allem anderen, aber nur,
  * wenn ein Laufwerk nicht sauber abgemeldet wurde (dessen Buchstaben sind das
- * Argument) oder C:\AUTOCHK.LST wartet (von CHKDSK, je Zeile "X: /F"). Er laedt
+ * Argument) oder C:\AUTOCHK.LST wartet (von CHKDSK, je Zeile "X: /F" oder "X: /F /R"). Er laedt
  * es ganz in den Speicher, damit auch C: frei ist. Nur native API. */
 #include "nk.h"
 #include "chk.h"
@@ -86,12 +86,12 @@ static uint32_t stamp(uint32_t t)
 
 /* Vorgemerkte Laufwerke; die Liste ist danach weg, damit eine Pruefung, die
  * scheitert, nicht jeden Start aufhaelt */
-static uint32_t read_list(void)
+static uint32_t read_list(uint32_t *scan)
 {
     static const char name[] = "C:/AUTOCHK.LST";
     static char b[512];
     uint32_t todo = 0;
-    int32_t h = nk3(NK_OPEN, name, sizeof name - 1, 0), n, i;
+    int32_t h = nk3(NK_OPEN, name, sizeof name - 1, 0), n, i, k;
     if (h < 0)
         return 0;
     n = nk5(NK_READ, NK_U(h), NK_U(b), sizeof b, 0, 0);
@@ -99,16 +99,20 @@ static uint32_t read_list(void)
     nk2(NK_REMOVE, name, sizeof name - 1);
     for (i = 0; i + 1 < n; i++)
         if (b[i + 1] == ':' && (!i || b[i - 1] == '\n') &&
-            (b[i] | 32) >= 'a' && (b[i] | 32) <= 'z')
+            (b[i] | 32) >= 'a' && (b[i] | 32) <= 'z') {
             todo |= 1UL << ((b[i] | 32) - 'a');
+            for (k = i + 2; k + 1 < n && b[k] != '\n'; k++)
+                if (b[k] == '/' && (b[k + 1] | 32) == 'r')
+                    *scan |= 1UL << ((b[i] | 32) - 'a');
+        }
     return todo;
 }
 
-static int check(char drive, uint32_t now, uint32_t free_kb)
+static int check(char drive, uint8_t scan, uint32_t now, uint32_t free_kb)
 {
     char name[4] = { drive, ':', 0, 0 };
     struct nk_fileinfo i;
-    struct chk c = { .drive = drive, .fix = 1, .stamp = now, .free_kb = free_kb };
+    struct chk c = { .drive = drive, .fix = 1, .scan = scan, .stamp = now, .free_kb = free_kb };
     int r;
 
     chk_out("Pr\x81" "fung beim Start: Laufwerk ");
@@ -149,7 +153,7 @@ static __attribute__((noinline)) void *reset(void *keep)
 void _start(const char *args)
 {
     struct nk_sysinfo s;
-    uint32_t todo = 0, d;
+    uint32_t todo = 0, scan = 0, d;
     char t[] = "Laufwerk C: wurde nicht ordnungsgem\x84\xE1 abgemeldet.\n";
     int r = 0, k;
     void *keep = 0;
@@ -159,14 +163,14 @@ void _start(const char *args)
         t[9] = *args;
         chk_out(t);
     }
-    todo |= read_list();
+    todo |= read_list(&scan);
     nk1(NK_SYSINFO, &s);
     for (d = 0; d < 26; d++)
         if (todo >> d & 1) {
             if (todo & (todo - 1) || keep)
                 keep = reset(keep);
             asm volatile("" : : : "memory");
-            k = check((char)('A' + d), stamp(s.time), s.free_pages * 4);
+            k = check((char)('A' + d), scan >> d & 1, stamp(s.time), s.free_pages * 4);
             r = k > r ? k : r;
         }
     nk_exit(r);

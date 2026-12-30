@@ -212,6 +212,7 @@ void cache_put(struct cpage *p)
 void cache_dirty(struct cpage *p, uint8_t mask)
 {
     uint32_t f = hal_irq_save();
+    p->bad &= (uint8_t)~mask;           /* wird ja neu geschrieben */
     if (p->vn) {
         if (!p->dirty) {
             struct volume *v = p->vn->vol;
@@ -297,7 +298,7 @@ static struct cpage *page_new(struct vnode *vn, uint32_t idx)
     p->vn = vn;
     p->idx = idx;
     p->refs = 1;
-    p->dirty = 0;
+    p->dirty = p->bad = 0;
     return p;
 }
 
@@ -363,8 +364,10 @@ void cache_patch(struct volume *v, uint32_t sec, const void *data)
 {
     uint32_t f = hal_irq_save();
     struct cpage *p = find(v->meta, sec >> 3);
-    if (p)
+    if (p) {
         memcpy((char *)hal_p2v(p->phys) + ((sec & 7) << 9), data, 512);
+        p->bad &= (uint8_t)~(1 << (sec & 7));
+    }
     hal_irq_restore(f);
 }
 
@@ -556,9 +559,26 @@ int cache_relief(void)
     return (int)r;
 }
 
-/* unter der Sperre des Laufwerks: nur hier kommen Seiten dazu */
-static int load(struct vnode *vn, uint32_t idx, struct cpage **out)
+/* Seite idx des Laufwerks Sektor fuer Sektor; *bad: was nicht geht */
+static int pieces(struct volume *v, uint32_t idx, void *pg, uint8_t *bad)
 {
+    uint32_t i, s = idx << 3;
+    if (v->dev->kind != BK_DISK && v->dev->kind != BK_FLOPPY)
+        return NK_E_IO;
+    for (i = 0; i < 8 && !v->dev->changed; i++)
+        if (s + i >= v->sectors)
+            memset((char *)pg + (i << 9), 0, 512);
+        else if (v->dev->read(v->dev, v->start + s + i, 1, &pg, i)) {
+            memset((char *)pg + (i << 9), 0, 512);
+            *bad |= (uint8_t)(1 << i);
+        }
+    return v->dev->changed ? NK_E_IO : 0;
+}
+
+/* unter der Sperre des Laufwerks: nur hier kommen Seiten dazu */
+static int load(struct vnode *vn, uint32_t idx, struct cpage **out, int single)
+{
+    struct blkdev *b = vn->vol->dev;
     struct cpage *p[AHEAD];
     void *v[AHEAD];
     uint32_t n = 1, i, f, end;
@@ -587,14 +607,20 @@ static int load(struct vnode *vn, uint32_t idx, struct cpage **out)
         }
         return 0;
     }
+    b->quiet += n > 1 || single;        /* der letzte Versuch meldet es genau */
     r = vn->vol->fs->read(vn, idx, n, v);
+    b->quiet -= n > 1 || single;
     if (r && n > 1) {                   /* gelesen werden muss nur die erste */
         while (n > 1) {
             page_free(p[--n]->phys);
             kfree(p[n]);
         }
+        b->quiet += single;
         r = vn->vol->fs->read(vn, idx, 1, v);
+        b->quiet -= single;
     }
+    if (r == NK_E_IO && single)
+        r = pieces(vn->vol, idx, v[0], &p[0]->bad);
     if (r) {
         for (i = 0; i < n; i++) {
             page_free(p[i]->phys);
@@ -619,7 +645,7 @@ struct cpage *cache_peek(struct vnode *vn, uint32_t idx)
     return hold(vn, idx);
 }
 
-int cache_get(struct vnode *vn, uint32_t idx, struct cpage **out)
+static int get(struct vnode *vn, uint32_t idx, struct cpage **out, int single)
 {
     int r = 0;
     *out = hold(vn, idx);
@@ -631,7 +657,27 @@ int cache_get(struct vnode *vn, uint32_t idx, struct cpage **out)
     mutex_lock(&vn->vol->lock);
     *out = hold(vn, idx);               /* war ein anderer schneller? */
     if (!*out)
-        r = load(vn, idx, out);
+        r = load(vn, idx, out, single);
     mutex_unlock(&vn->vol->lock);
+    return r;
+}
+
+int cache_get(struct vnode *vn, uint32_t idx, struct cpage **out)
+{
+    int r = get(vn, idx, out, 0);
+    if (!r && (*out)->bad) {
+        cache_put(*out);
+        r = NK_E_IO;
+    }
+    return r;
+}
+
+int cache_sector(struct volume *v, uint32_t sec, struct cpage **out)
+{
+    int r = get(v->meta, sec >> 3, out, 1);
+    if (!r && (*out)->bad >> (sec & 7) & 1) {
+        cache_put(*out);
+        r = NK_E_IO;
+    }
     return r;
 }

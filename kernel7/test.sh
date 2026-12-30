@@ -21,7 +21,7 @@ for f in chk/ntfs.c utf.c; do           # Pruefkern fuer NTFS: Quellen des Kerne
     gcc $F -fno-builtin -Ihost -Iinclude -Ix86 -I$T/b -I. -Ichk -c $f -o $T/chk${n%.c}.o || exit 1
 done
 gcc $F -fexec-charset=CP437 -Ifapi -Iinclude -Ichk -I$T/b -include atver.h -o $T/chkhost chk/host.c \
-    chk/kind.c chk/fat.c chk/mini.c chk/uhpfs.c chk/uext.c $T/chkntfs.o $T/chkutf.o || exit 1
+    chk/kind.c chk/fat.c chk/scan.c chk/mini.c chk/uhpfs.c chk/uext.c $T/chkntfs.o $T/chkutf.o || exit 1
 gcc -m32 -g -O1 -w -fsanitize=address,undefined -fno-sanitize=alignment -funsigned-char \
     -fno-builtin -Ihost -Iinclude -Ix86 -I$T/b -I. -o $T/ntfshost ntfshost.c cache.c file.c \
     fs.c utf.c ntfs.c || exit 1
@@ -48,7 +48,7 @@ S="-m32 -g -O1 -w -fsanitize=address,undefined -fno-sanitize=alignment -funsigne
 for f in fat hpfs ext ntfs cache utf fs conv/kern conv/conv fmt/mkfat fmt/mkntfs chk/ntfs; do
     echo "gcc $S -DCONVERT -Ihost -Iinclude -Ix86 -I$T/b -Ifmt -Ichk -I. -Iconv -c $f.c -o $T/cv/${f//\//_}.o"
 done > $T/cv/l
-for f in chk/fat chk/uhpfs chk/uext chk/kind conv/dos conv/host; do
+for f in chk/fat chk/scan chk/uhpfs chk/uext chk/kind conv/dos conv/host; do
     echo "gcc $S -Ifapi -Iinclude -I$T/b -Ichk -Iconv -include atver.h -c $f.c -o $T/cv/${f//\//_}.o"
 done >> $T/cv/l
 xargs -P4 -d '\n' -n1 sh -c < $T/cv/l || exit 1
@@ -178,6 +178,7 @@ done
 py "CMD und Werkzeuge, UEFI, virtio-scsi, q35" cmdtest.py $T/b -uefi -bus=scsi -M q35 -m 128
 py "CMD und Werkzeuge, UEFI, AHCI"      cmdtest.py $T/b -uefi -bus=ahci -m 128
 py "Pruefkern, gezielte Schaeden"       chktest.py $T/chkhost faelle
+py "Pruefkern, /R, defekte Sektoren"    chktest.py $T/chkhost defekt
 for i in 1 2 3; do
     py "Pruefkern, 300 zufaellige Schaeden" chktest.py $T/chkhost zufall 300 $((RANDOM * 1000))
 done

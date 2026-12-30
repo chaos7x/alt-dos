@@ -191,6 +191,74 @@ def defekt(sektor, folge):
     return f
 
 
+def lauf_defekt(v, wer, sektoren):
+    """wie an(), aber Platte wer hat Sektoren, die sich nicht lesen lassen"""
+    k = []
+    for i, p in enumerate(v.p):
+        a, b = ort(i)
+        k += ['-drive', f'{a},driver=raw,file.driver=blkdebug,file.image.driver=file,file.image.filename={p}'
+              + ''.join(f',file.inject-error.{j}.event=read_aio,file.inject-error.{j}.sector={63 + x}'
+                        for j, x in enumerate(sektoren)) if i == wer else f'file={p},{a},format=raw', *b]
+    v.at = 0
+    for f in 'mon', 'log':
+        if os.path.exists(f'{v.T}/{f}'):
+            os.remove(f'{v.T}/{f}')
+    v.start(*k, *rest, bis='AT-DOS')
+
+
+def stellen(img):
+    """je ein Sektor vorn und in der Mitte von GROSS.BIN und ein freier"""
+    d, a, n = part(img)
+    f = Fs(d[a:a + n])
+    c = f.chain(f.start(f.find('GROSS.BIN')))
+    frei = [x for x in range(2, f.nclus + 2) if not f.get(x)][-1]
+    return [f.off(c[0]) // 512, f.off(c[len(c) // 2]) // 512 + 1, f.off(frei) // 512]
+
+
+def gerettet(v, img, weg):
+    f = fsck(v, img)
+    if any(f.get((s * 512 - f.data) // f.c + 2) != (1 << min(f.bits, 28)) - 9 for s in weg):
+        v.fehler('defekter Sektor nicht gesperrt')
+    b = b''.join(f.b[f.off(c):f.off(c) + f.c] for c in f.chain(f.start(f.find('GROSS.BIN'))))[:102400]
+    x = bytes(range(256)) * 400
+    if sum(b[i:i + 512] != x[i:i + 512] for i in range(0, 102400, 512)) != 2:
+        v.fehler('GROSS.BIN: nicht genau zwei Sektoren verloren')
+
+
+def suche(bits):
+    """CHKDSK D: /R; der zweite Lauf findet nichts mehr"""
+    def f():
+        v = maschine(bits)
+        s = stellen(v.p[1])
+        lauf_defekt(v, 1, s)
+        v.wait(P, 'Start', 40)
+        v.cmd('chkdsk d: /r', r'GROSS\.BIN\n +1\.024 Byte waren nicht mehr(.*\n)*3 defekte .* davon 1 ohne(.*\n)*' + P)
+        v.cmd('chkdsk d: /r', r'Keine neuen defekten(.*\n)*' + P)
+        v.cmd('copy d:\\gross.bin nul', r'1 Datei(.*\n)*' + P)
+        aus(v)
+        gerettet(v, v.p[1], s)
+        return v
+    return f
+
+
+def suche_start():
+    """CHKDSK C: /R macht AUTOCHK beim naechsten Start"""
+    v = maschine()
+    s = stellen(v.p[0])
+    lauf_defekt(v, 0, s)
+    v.wait(P, 'Start', 40)
+    v.cmd('chkdsk c: /r', r'\(J/N\)\? ')
+    v.keys('j')
+    v.wait(r'beim nächsten Neustart geprüft\.\n(.*\n)*' + P, 'Vormerken')
+    aus(v, False)
+    lauf_defekt(v, 0, s)
+    v.wait(r'Start: Laufwerk C:(.*\n)*.*GROSS\.BIN\n +1\.024 Byte waren nicht(.*\n)*3 defekte(.*\n)*' + P, 'AUTOCHK /R', 60)
+    v.cmd('dir c:\\autochk.lst', r'nicht gefunden(.*\n)*' + P)
+    aus(v)
+    gerettet(v, v.p[0], s)
+    return v
+
+
 def gesperrt():
     """waehrend CHKDSK D: /F fragt, bekommt niemand sonst etwas von D:"""
     v = maschine(16, d=(verloren,))
@@ -276,6 +344,7 @@ def fremde():
         v.cmd(f'copy c:\\gross.bin {l}:\\neu.bin', r'1 Datei(.*\n)*' + P)
         v.cmd(f'chkdsk {l}: /f', r'Keine Fehler(.*\n)*' + P)
         v.cmd(f'fc /b {l}:\\alt.bin {l}:\\neu.bin', r'[Kk]eine Unterschiede(.*\n)*' + P)
+    v.cmd('chkdsk e: /r', r'nur für FAT(.*\n)*' + P)
     aus(v, False)
     b = open(d, 'rb').read()
     for art, a, n, _ in lage[:3]:
@@ -301,7 +370,8 @@ def lauf(f):
 ALLE = [absturz, vormerken, andere(12), andere(16), andere(32), aus_config, ohne, gesperrt,
         defekt(10, r'Kopien der FAT sind verschieden.*\n(.*\n)*.*FAT waren nur in der Kopie'),
         # Stamm: 4 reservierte Sektoren sind es bei mkfs.fat -s 4
-        defekt(4 + 2 * 80 + 3, r'nicht ganz lesbar.*\n(.*\n)*.*bleiben, wie sie sind'), fremde]
+        defekt(4 + 2 * 80 + 3, r'nicht ganz lesbar.*\n(.*\n)*.*bleiben, wie sie sind'), fremde,
+        suche(12), suche(16), suche(32), suche_start]
 FAELLE = [f for i, f in enumerate(ALLE) if not NUR or i in NUR]
 alle = [threading.Thread(target=lauf, args=(f,)) for f in FAELLE]
 for i in range(0, len(alle), 4):

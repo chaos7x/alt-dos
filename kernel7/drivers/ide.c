@@ -229,7 +229,8 @@ static int ide_read(struct blkdev *b, uint64_t lba, uint32_t n,
         } else if (++tries < 4)           /* ab dem kaputten Sektor nochmal */
             reset(u);
         else {
-            kprintf("%s: ab Sektor %llu nicht lesbar (Status %02x, Fehler %02x)\n",
+            if (!b->quiet)
+                kprintf("%s: ab Sektor %llu nicht lesbar (Status %02x, Fehler %02x)\n",
                     b->name, lba, hw_rd8(c->a.ctl, 0),
                     hw_rd8(c->a.base, ATA_ERROR));
             r = NK_E_IO;

@@ -8,6 +8,8 @@
  *   3. Eintraege, deren Anfang schon jemand hat: nach einem Absturz beim
  *      Umbenennen steht dieselbe Datei zweimal da
  *   4. verlorene Ketten -> DIRnnnn.CHK, FILEnnnn.CHK
+ *   5. mit /R: alle Cluster lesen. Defekte sperren, was darin liegt, vorher in einen
+ *      freien Cluster retten (Unlesbares wird Null)
  * Ist etwas nicht lesbar, bleiben verlorene Ketten unberuehrt: sie koennten
  * dorthin gehoeren. Als sauber gilt das Laufwerk erst nach dem letzten
  * Schreiben; bricht die Reparatur ab, prueft der naechste Start wieder.
@@ -46,6 +48,8 @@ static struct state {
     uint8_t warned, errors, left;       /* left: etwas bleibt offen */
     uint8_t unsafe;                     /* nicht als sauber melden */
     uint8_t open, badfat, say;
+    uint8_t wfail, again;
+    uint32_t hint, sbad, scut;          /* /R: freier Platz ab hier; defekte Cluster, verlorene Sektoren */
     uint32_t cshift;
     uint32_t *used, *aux;
     struct dir *dirs;
@@ -207,7 +211,7 @@ static void wr(uint32_t sec, const void *p)
     if (chk_write(sec, 1, p)) {
         if (!S.unsafe)
             chk_out("Fehler beim Schreiben auf den Datentr\x84ger.\n");
-        S.unsafe = S.left = 1;
+        S.unsafe = S.left = S.wfail = 1;
     }
 }
 
@@ -1159,6 +1163,198 @@ static void check_lost(void)
     chk_out("\n");
 }
 
+/* --- 5. defekte Sektoren (/R) ------------------------------------------- */
+
+static void bad_part(uint32_t sec, uint32_t n)  /* fuer chk_scan */
+{
+    uint32_t c = ((sec - S.data) >> S.shift) + 2, i;
+    if (get(c) == BAD || bit(S.aux, c))
+        return;
+    for (i = 0; i < n && !chk_read(sec + i, 1, one); i++)
+        ;
+    if (i < n) {
+        set(S.aux, c);
+        S.sbad++;
+    }
+}
+
+/* Cluster c an einen freien Platz; 0 = keiner. In Verzeichnissen wird aus
+ * Unlesbarem geloeschte Eintraege statt Nullen, die das Ende bedeuten */
+static uint32_t rescue(uint32_t c, int dir)
+{
+    uint32_t n, i, k;
+    for (n = S.hint; n <= S.maxc && (get(n) || bit(S.used, n) || bit(S.aux, n)); n++)
+        ;
+    if (n > S.maxc)
+        return 0;
+    S.hint = n + 1;
+    begin_write();
+    for (i = 0; i < 1UL << S.shift; i++) {
+        if (chk_read(csec(c) + i, 1, one)) {
+            memset(one, 0, 512);
+            for (k = 0; dir && k < 512; k += 32)
+                one[k] = 0xE5;
+            S.scut++;
+        }
+        wr(csec(n) + i, one);
+    }
+    put(n, get(c));
+    put(c, BAD);
+    set(S.used, n);
+    clr(S.used, c);
+    clr(S.aux, c);
+    S.dtag = NONE;
+    return n;
+}
+
+/* Kette ab first; liefert ihren Anfang danach. *lost: Sektoren verloren, *moved: Cluster */
+static uint32_t mend(uint32_t first, int dir, uint32_t *lost, uint32_t *moved)
+{
+    uint32_t c, n, prev = 0, i, was = S.scut;
+    *moved = 0;
+    for (c = first, i = 0; valid(c) && i < S.nclus; i++, prev = c, c = get(c)) {
+        if (!bit(S.aux, c) || (n = rescue(c, dir)) == 0)
+            continue;
+        ++*moved;
+        if (prev)
+            put(prev, n);
+        else
+            first = n;
+        c = n;
+    }
+    *lost = S.scut - was;
+    return first;
+}
+
+static void told(uint32_t d, const uint8_t *e, uint32_t lost)
+{
+    char n[14];
+    chk_out(path(d));
+    if (e) {
+        name83(n, e);
+        chk_out(n);
+    }
+    chk_out("\n   ");
+    if (lost) {
+        num((uint64_t)lost << 9, 0);
+        chk_out(" Byte waren nicht mehr lesbar, der Rest ist gerettet.\n");
+    } else
+        chk_out("Defekter Bereich, Inhalt gerettet.\n");
+}
+
+/* "." (i = 0) oder ".." zeigt auf to; war der Sektor unlesbar, neu */
+static void set_dot(uint32_t first, uint32_t i, uint32_t to)
+{
+    struct pos at = { csec(first), i * 32 };
+    uint8_t e[32];
+    const uint8_t *p = dsec(at.sec);
+    if (!p)
+        return;
+    memcpy(e, p + at.off, 32);
+    if (e[0] == 0xE5 && !e[11]) {
+        memset(e, ' ', 11);
+        memset(e + 11, 0, 21);
+        e[0] = e[i] = '.';
+        e[11] = 0x10;
+        wr16(e + 22, (uint16_t)S.c.stamp);
+        wr16(e + 24, (uint16_t)(S.c.stamp >> 16));
+    } else if (!dot(e, i + 1))
+        return;
+    set_start(e, to);
+    put_entry(at, e);
+}
+
+/* Der Anfang eines Verzeichnisses in up ist umgezogen: ".", ".." und die Liste */
+static void moved_dir(uint32_t old, uint32_t now, uint32_t up)
+{
+    uint32_t d, i;
+    set_dot(now, 0, now);
+    set_dot(now, 1, up ? S.dirs[up].first : 0);
+    for (d = 1; d < S.ndir && S.dirs[d].first != old; d++)
+        ;
+    if (d == S.ndir)
+        return;
+    S.dirs[d].first = now;
+    for (i = d + 1; i < S.ndir; i++)
+        if (S.dirs[i].parent == d)
+            set_dot(S.dirs[i].first, 1, now);
+}
+
+static void surface(void)
+{
+    uint8_t e[32];
+    struct iter t;
+    uint32_t c, d, n, lost, moved, nfree = 0, keep = 0;
+    uint8_t err = S.errors;
+
+    for (c = 0; c <= S.maxc >> 5; c++)
+        S.aux[c] = 0;
+    flush();
+    chk_scan(S.data, csec(S.maxc) + (1UL << S.shift), 1UL << S.shift, bad_part);
+    if (!S.sbad) {
+        chk_out("Keine neuen defekten Sektoren gefunden.\n\n");
+        return;
+    }
+    S.errors = 1;
+    S.hint = 2;
+    for (c = 2; c <= S.maxc; c++)
+        if (bit(S.aux, c) && !get(c)) {
+            put(c, BAD);
+            clr(S.aux, c);
+            nfree++;
+        }
+    if (S.rootc) {
+        n = mend(S.rootc, 1, &lost, &moved);
+        if (moved)
+            told(0, 0, lost);
+        if (n != S.rootc) {             /* steht im Bootsektor und in dessen Kopie */
+            S.dirs[0].first = n;
+            for (c = 0, d = 0; d < 2; d++) {
+                if (!chk_read(c, 1, one) && rd32(one + 44) == S.rootc) {
+                    lost = rd16(one + 50);
+                    wr32(one + 44, n);
+                    wr(c, one);
+                    c = lost;
+                }
+                if (!c || c >= S.fat)
+                    break;
+            }
+            S.rootc = n;
+        }
+    }
+    for (d = 0; d < S.ndir; d++) {      /* Eltern stehen vor ihren Kindern */
+        iter_dir(&t, d);
+        while (next_entry(&t, e, d, 0)) {
+            if (e[11] & 8 || dot(e, 1) || dot(e, 2) || !valid(c = start_of(e)))
+                continue;
+            n = mend(c, e[11] & 0x10, &lost, &moved);
+            if (moved)
+                told(d, e, lost);
+            if (n != c) {
+                set_start(e, n);
+                put_entry(t.at, e);
+                if (e[11] & 0x10)
+                    moved_dir(c, n, d);
+            }
+        }
+    }
+    for (c = 2; c <= S.maxc; c++)
+        keep += bit(S.aux, c);
+    S.lastdir = NONE;
+    S.errors = (uint8_t)(err | 1);
+    num(S.sbad - keep, 0);
+    chk_out(" defekte Zuordnungseinheiten gesperrt, davon ");
+    num(nfree, 0);
+    chk_out(" ohne Inhalt.\n");
+    if (keep) {
+        num(keep, 0);
+        chk_out(" bleiben in Benutzung, weil kein Platz frei ist oder ihr Besitzer fehlt.\n");
+        S.left = 1;
+    }
+    chk_out("\n");
+    S.again = S.unsafe && !S.wfail;     /* jetzt ist alles lesbar */
+}
+
 /* --- Ergebnis ----------------------------------------------------------- */
 
 static void count(void)
@@ -1345,6 +1541,12 @@ static void check(void)
     free_tails();
     check_dups();
     check_lost();
+    if (S.c.scan)
+        surface();
+    if (S.again) {
+        flush();
+        return;
+    }
     if (S.badfat) {
         problem();
         chk_out("Teile der FAT waren nur in der Kopie lesbar.\n");
@@ -1359,9 +1561,11 @@ static void check(void)
 
 int chk_fat(const struct chk *c)
 {
-    volatile int r = 3;
+    volatile int r = 3, again = 0;
+nochmal:
     memset(&S, 0, sizeof S);
     S.c = *c;
+    S.c.scan &= !again;
     if (!__builtin_setjmp(jump)) {
         check();
         r = S.left || (S.errors && !S.c.fix) ? 3 : S.errors;
@@ -1370,5 +1574,11 @@ int chk_fat(const struct chk *c)
     chk_free(S.aux);
     chk_free(S.dirs);
     chk_free(S.dups);
-    return r;
+    if (S.again) {
+        chk_out("Verzeichnisse waren besch\x84" "digt, die Pr\x81" "fung beginnt noch einmal.\n\n");
+        again = 1;
+        r = 3;
+        goto nochmal;
+    }
+    return again && !r ? 1 : r;
 }

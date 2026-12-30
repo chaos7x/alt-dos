@@ -76,7 +76,7 @@ static const uint8_t *sector(struct volume *v, uint32_t s)
     }
     if (!f->pg || f->pg_idx != idx) {
         struct cpage *p;
-        int r = cache_get(v->meta, idx, &p);
+        int r = cache_sector(v, s, &p);
         if (r) {
             f->err = r;
             return 0;
@@ -85,6 +85,10 @@ static const uint8_t *sector(struct volume *v, uint32_t s)
             cache_put(f->pg);
         f->pg = p;
         f->pg_idx = idx;
+    }
+    if (f->pg->bad >> (s & 7) & 1) {
+        f->err = NK_E_IO;
+        return 0;
     }
     return (const uint8_t *)hal_p2v(f->pg->phys) + (s & 7) * 512;
 }

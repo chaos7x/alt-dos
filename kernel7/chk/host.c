@@ -1,7 +1,8 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later
  * Pruefkerne auf dem Baurechner, fuer chktest.py (mit -m32: uhpfs.c und uext.c
  * merken sich Adressen in 32 Bit):
- *   chkhost abbild [/F] [/V]          Ergebnis wie CHKDSK
+ *   chkhost abbild [/F] [/V] [/R]     Ergebnis wie CHKDSK; CHKBAD="100 200-207": defekte
+ *                                     Sektoren, die sich nicht lesen und nicht schreiben lassen
  *   chkhost abbild hpfs|ext2|ext3|ext4 [Bezeichnung]   anlegen, FMTHID = davor */
 #include <stdio.h>
 #include <stdlib.h>
@@ -11,13 +12,31 @@
 static FILE *f;
 static unsigned long writes;
 
+static int broken(uint32_t sec, uint32_t n)
+{
+    const char *p = getenv("CHKBAD");
+    while (p && *p) {
+        char *q;
+        unsigned long a = strtoul(p, &q, 10), b = a;
+        if (*q == '-')
+            b = strtoul(q + 1, &q, 10);
+        if (sec <= b && a < sec + n)
+            return 1;
+        p = *q ? q + 1 : q;
+    }
+    return 0;
+}
 int chk_read(uint32_t sec, uint32_t n, void *buf)
 {
+    if (broken(sec, n))
+        return 1;
     return fseeko(f, (off_t)sec * 512, SEEK_SET) || fread(buf, 512, n, f) != n;
 }
 int chk_write(uint32_t sec, uint32_t n, const void *buf)
 {
     static long stop = -1;
+    if (broken(sec, n))
+        return 1;
     if (stop < 0)                       /* Stromausfall nach so vielen */
         stop = getenv("CHKSTOP") ? atol(getenv("CHKSTOP")) : 0;
     if (stop && (long)(writes += n) > stop) {
@@ -67,6 +86,8 @@ int main(int n, char **a)
     for (i = 2; i < n; i++)
         if (a[i][1] == 'F')
             c.fix = 1;
+        else if (a[i][1] == 'R')
+            c.fix = c.scan = 1;
         else
             c.verbose = 1;
     if (c.fix)

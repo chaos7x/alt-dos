@@ -214,7 +214,7 @@ ext2, ext3, ext4 (Linux) :: read, write, check, format, start
 NTFS (Windows) :: read, write, check, format and start from it
 exFAT (large USB sticks) :: read only
 Such drives get a letter automatically. Formatting from the “Disk” menu turns them into FAT drives. To format with HPFS, NTFS or ext2 to ext4, use the command line, for example FORMAT D: /FS:HPFS.
-If a drive was not shut down cleanly, for example after a power failure, AT-DOS checks and repairs it at the next start. CHKDSK D: /F does this by hand.
+If a drive was not shut down cleanly, for example after a power failure, AT-DOS checks and repairs it at the next start. CHKDSK D: /F does this by hand. CHKDSK D: /R also looks for bad spots on FAT drives, locks them and saves what can still be read.
 To convert a drive without losing files, use the command line: CONVERT D: /FS:NTFS. FAT, FAT32, HPFS, NTFS and ext2 to ext4 work in every direction. AT-DOS converts drive C: at the next start. A backup beforehand is still a good idea.
 AT-DOS also starts from HPFS, NTFS and ext2 to ext4. SETUP asks for the file system.
 @alle

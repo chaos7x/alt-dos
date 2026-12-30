@@ -35,7 +35,7 @@ python3 ../tools/mkkbl.py $B                    # kbd_gr.h
 # Programme (Ring 3). Die Befehlszeile steckt im Kernel, damit auch die
 # Diskette bedienbar ist, PTEST nur fuer seine Pruefung; die anderen liegen
 # auf der Platte (DTEST und WTEST nur auf den Testplatten von mkdisk.py).
-CHK="chk/fat.c chk/uhpfs.c chk/uext.c"   # Pruefkerne; die Quellen der 6.x sind nicht unser Stil
+CHK="chk/fat.c chk/scan.c chk/uhpfs.c chk/uext.c"   # Pruefkerne; die Quellen der 6.x sind nicht unser Stil
 # NTFS nimmt den Treiber des Kernels samt dessen Headern
 ${P}gcc ${CF/-mgeneral-regs-only/} -Ichk -I. -funsigned-char -ffunction-sections -fdata-sections \
     -c chk/ntfs.c -o $B/chkntfs.o
@@ -251,7 +251,7 @@ ${P}gcc ${CF/-mgeneral-regs-only/} -Ifapi -include fapi32.h -include atver.h -Wn
     -c ../apps/gptlib.c -o $B/conv/gptlib.o
 ${P}objcopy --keep-global-symbol=chk_ntfs $B/chkntfs.o $B/conv/chkntfs.o
 ${P}gcc ${CF/-mgeneral-regs-only/} -include atver.h -nostdlib -static -Iprog -Ifapi -Ichk -Iconv -funsigned-char $CW \
-    -Wl,-z,max-page-size=4096 -Wl,-z,noexecstack -T prog/prog.ld conv/autoconv.c conv/dos.c chk/fat.c chk/uhpfs.c \
+    -Wl,-z,max-page-size=4096 -Wl,-z,noexecstack -T prog/prog.ld conv/autoconv.c conv/dos.c chk/fat.c chk/scan.c chk/uhpfs.c \
     chk/uext.c chk/kind.c $B/conv/*.o -lgcc -o $B/autoconv.elf
 python3 ../tools/cpucheck.py $B/autoconv.elf
 cp $B/autoconv.elf $B/autoconv.sym

@@ -3,12 +3,13 @@
 """Prueft den Pruefkern von CHKDSK und AUTOCHK (chk/fat.c) auf dem Baurechner.
 
   chktest.py chkhost faelle        gezielte Schaeden auf FAT12, FAT16, FAT32
+  chktest.py chkhost defekt        /R mit defekten Sektoren an jeder Stelle
   chktest.py chkhost zufall N [S]  N zufaellige Schaeden, Startwert S
 
 Nach /F muss fsck.fat -n ohne Befund sein, ein zweiter Lauf auch, und ohne /F
 darf sich kein Byte aendern. Dateien, die der Schaden nicht trifft, muessen
 Byte fuer Byte stimmen."""
-import os, random, shutil, struct, subprocess, sys, tempfile
+import os, random, re, shutil, struct, subprocess, sys, tempfile
 
 host = art = ''
 T = tempfile.mkdtemp()
@@ -318,11 +319,98 @@ def zufall(n, seed):
             break
 
 
+def defekt(bits):
+    """Sektoren, die sich nicht lesen lassen (CHKBAD), ueberall einmal"""
+    global bad
+    fs0 = make(bits)
+    lang = b'lang' * 1000
+
+    def fall(name, secs, weg=(), text='', voll=0):
+        """weg: Datei -> verlorene Bereiche (Anfang, Laenge)"""
+        global bad
+        err, fs, p = [], Fs(fs0.b), T + '/t.img'
+        if voll:                        # kein freier Platz
+            v = 2
+            for c in range(2, fs.nclus + 2):
+                if not fs.get(c):
+                    fs.put(c, 0xFFFFFFF if v < 0 else v)
+                    v = c
+            o = fs.leer(fs.rootc)
+            fs.b[o:o + 32] = b'VOLL    BIN\x20' + bytes(20)
+            n = [c for c in range(2, fs.nclus + 2) if not fs0.get(c)]
+            for a, b in zip(n, n[1:] + [0xFFFFFFF]):
+                fs.put(a, b)
+            fs.set(o, n[0], len(n) * fs.c)
+        open(p, 'wb').write(fs.b)
+        k = ' '.join(map(str, secs))
+        a = run(host, p, '/R', CHKBAD=k)
+        b = run(host, p, '/R', CHKBAD=k)
+        f = run('fsck.fat', '-n', p)
+        if a.returncode != (3 if voll else 1 if secs else 0) or a.stderr:
+            err.append(f'/R: {a.returncode}')
+        if b.returncode != (3 if voll else 0) or b.stderr:
+            err.append(f'zweites /R: {b.returncode}')
+        if f.returncode:
+            err.append('fsck.fat: ' + f.stdout.decode('latin-1'))
+        t = re.sub('.*\r', '', a.stdout.decode('cp437'))
+        if text not in t:
+            err.append('Text fehlt: ' + text)
+        g, r = Fs(open(p, 'rb').read()), files(p)
+        for s in secs:
+            if voll:
+                continue
+            if g.get((s * 512 - g.data) // g.c + 2) != (1 << min(bits, 28)) - 9:
+                err.append(f'Sektor {s} nicht gesperrt')
+        for n, d in data.items():
+            w = dict(weg).get(n, ())
+            e = bytearray(d)
+            for o, l in w or ():
+                e[o:o + l] = bytes(len(e[o:o + l]))
+            if w is not None and r[n] != bytes(e):
+                err.append(f'{n} anders')
+        m = run('mtype', '-i', p, '::D3/Ein langer Name mit Ümlaut.txt').stdout
+        if m != lang and 'lang' not in dict(weg):
+            err.append('langer Name anders')
+        if err:
+            bad += 1
+            print(f'FAT{bits} {name}:', '; '.join(err))
+            print(t, re.sub('.*\r', '', b.stdout.decode('cp437')), a.stderr.decode()[-2000:])
+
+    sec = lambda c, i=0: fs0.off(c) // 512 + i
+    ch = lambda n: fs0.chain(fs0.start(fs0.find(n)))
+    per = fs0.c // 512
+    frei = [c for c in range(2, fs0.nclus + 2) if not fs0.get(c)]
+    fall('heil', [], text='Keine neuen defekten')
+    fall('frei', [sec(frei[0]), sec(frei[50], per - 1), sec(fs0.nclus + 1)], text='3 defekte')
+    c = ch('A.BIN')
+    fall('Datei Mitte', [sec(c[4], per - 1)], {'A.BIN': [((4 * per + per - 1) * 512, 512)]}, text='A.BIN')
+    fall('Datei Anfang', [sec(c[0])], {'A.BIN': [(0, 512)]}, text='512 Byte waren')
+    fall('Datei Ende', [sec(c[-1])], {'A.BIN': [((len(c) - 1) * per * 512, 512)]})
+    fall('Datei, zwei hintereinander', [sec(c[1]), sec(c[2])],
+         {'A.BIN': [(per * 512, 512), (2 * per * 512, 512)]})
+    fall('zwei Dateien, frei', [sec(ch('D1/C.BIN')[0]), sec(ch('D1/D2/E.BIN')[1]), sec(frei[0])],
+         {'D1/C.BIN': [(0, 512)], 'D1/D2/E.BIN': [(per * 512, 512)]}, text='davon 1 ohne')
+    fall('voll', [sec(c[1])], text='bleiben in Benutzung', voll=1)
+    if per > 1:                         # hinterer Teil des Verzeichnisses, leer
+        for n in 'D1', 'D1/D2', 'D3':
+            fall('Verzeichnis ' + n, [sec(ch(n)[0], per - 1)])
+    if bits == 32:
+        fall('Stamm hinten', [sec(fs0.rootc)] if len(ch0 := fs0.chain(fs0.rootc)) < 2 else [sec(ch0[-1])],
+             dict.fromkeys([*data, 'lang']), text='nicht mehr lesbar')
+    # Verzeichnis mit Inhalt: seine Dateien kommen als verlorene Ketten zurueck
+    fall('D3 vorn', [sec(ch('D3')[0])], {'D3/F.BIN': None, 'lang': None}, text='noch einmal')
+    fall('D1/D2 vorn', [sec(ch('D1/D2')[0])], {'D1/D2/D.BIN': None, 'D1/D2/E.BIN': None}, text='noch einmal')
+    fall('D1 vorn', [sec(ch('D1')[0])], dict.fromkeys(['D1/C.BIN', 'D1/D2/D.BIN', 'D1/D2/E.BIN']), text='noch einmal')
+
+
 if __name__ == '__main__':
     host, art = sys.argv[1:3]
     if art == 'faelle':
         for b in 12, 16, 32:
             faelle(b)
+    elif art == 'defekt':
+        for b in 12, 16, 32:
+            defekt(b)
     else:
         zufall(int(sys.argv[3]), int(sys.argv[4]) if len(sys.argv) > 4 else 1)
     shutil.rmtree(T)

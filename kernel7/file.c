@@ -115,6 +115,7 @@ static int lock_out(struct volume *v)
     if (cache_forget(v))                /* liest noch jemand */
         return NK_E_BUSY;
     v->locked = VL_LOCKED;
+    v->dev->quiet++;                    /* CHKDSK zeigt selbst, was es nicht lesen kann */
     return 0;
 }
 
@@ -158,8 +159,10 @@ int vol_open(const char *path, uint32_t len, uint32_t flags,
         r = v->locked == VL_LOCKED ? NK_E_BUSY :
             v->locked == VL_GONE ? NK_E_NOTFOUND :
             flags & NKF_WRITE && v->dev->ro ? NK_E_DENIED : 0;
-        if (!r && flags & NKF_WRITE)
+        if (!r && flags & NKF_WRITE) {
             v->locked = VL_LOCKED;
+            v->dev->quiet++;
+        }
         if (r)
             mutex_unlock(&v->lock);
     } else if (!r) {
@@ -278,19 +281,17 @@ int32_t vol_read(struct volume *v, uint32_t buf, uint32_t len, uint64_t pos)
         len = (uint32_t)(end - pos);
     while (done < len && !current->proc->dying) {
         struct cpage *p;
-        uint32_t o = (uint32_t)(pos + done) & (PAGE_SIZE - 1), n = PAGE_SIZE - o;
+        uint32_t o = (uint32_t)(pos + done) & (PAGE_SIZE - 1), n = PAGE_SIZE - o, k;
         if (n > len - done)
             n = len - done;
         mutex_lock(&v->lock);           /* nicht neben put_meta einlesen */
-        /* Einzelne Sektoren will nur, wem die ganze Seite nicht gelang: dann
-         * nicht jedes Mal den defekten daneben mit einlesen */
-        if (len <= 512)
-            r = (p = cache_peek(v->meta, (uint32_t)((pos + done) >> PAGE_SHIFT)))
-                ? 0 : NK_E_IO;
-        else
-            r = cache_get(v->meta, (uint32_t)((pos + done) >> PAGE_SHIFT), &p);
+        r = cache_sector(v, (uint32_t)((pos + done) >> 9), &p);
         mutex_unlock(&v->lock);
-        if (r == NK_E_IO)
+        if (!r)                         /* bis zum naechsten defekten Sektor */
+            for (k = o >> 9; k <= (o + n - 1) >> 9; k++)
+                if (p->bad >> k & 1)
+                    n = (k << 9) - o;
+        if (r == NK_E_IO && v->dev->kind != BK_DISK && v->dev->kind != BK_FLOPPY)
             r = read_sectors(v, buf + done, n = MIN_SEC(n, o),
                              (uint32_t)((pos + done) >> 9), o & 511);
         else if (!r) {
@@ -335,11 +336,15 @@ int32_t vol_write(struct volume *v, uint32_t buf, uint32_t len, uint64_t pos)
             void *pg = hal_p2v(page);
             r = v->dev->write(v->dev, v->start + (idx << 3) + (o >> 9), n >> 9,
                               &pg, 0);
+            for (o >>= 9; !r && o < (((uint32_t)(pos + done) & (PAGE_SIZE - 1)) + n) >> 9; o++)
+                cache_patch(v, (idx << 3) + o, (char *)pg + (o << 9) - ((uint32_t)(pos + done) & (PAGE_SIZE - 1)));
         } else if (!r) {
             void *pg = hal_p2v(p->phys);
             memcpy((char *)pg + o, hal_p2v(page), n);
             r = v->dev->write(v->dev, v->start + (idx << 3) + (o >> 9), n >> 9,
                               &pg, o >> 9);
+            if (!r && n == PAGE_SIZE)
+                p->bad = 0;
             cache_put(p);
         }
         mutex_unlock(&v->lock);
@@ -453,8 +458,10 @@ void file_close(struct vnode *vn, uint32_t flags)
     if (u)
         --*u;
     if (vn->n.id == ID_META && flags & NKF_WRITE &&
-        vn->vol->locked == VL_LOCKED)
+        vn->vol->locked == VL_LOCKED) {
         vn->vol->locked = VL_FREE;
+        vn->vol->dev->quiet--;
+    }
     if (vn->vol->dev->kind == BK_SERVED)
         vol_wake(vn->vol);              /* dort auch schliessen */
     vnode_put(vn);

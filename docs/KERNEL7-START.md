@@ -510,6 +510,10 @@ dieses Dokuments.
   /F es geprüft hat. Scheitern drei Seiten nacheinander, die FAT oder ein
   Verzeichnis, oder ist der Stick abgezogen, nimmt das Laufwerk wie bisher bis
   zum Neustart nichts mehr an. Lesen geht weiter, die anderen Laufwerke auch.
+- **Lesefehler** (30.12.2026): Der Cache liest Seiten zu 4 KB. Ist darin nur ein Sektor defekt, gelten
+  bei FAT und beim rohen Laufwerk die übrigen sieben weiter (`cache_sector`, ein Bit je Sektor); vorher
+  konnte ein defekter Datensektor das Stammverzeichnis daneben unlesbar machen. Solange CHKDSK ein
+  Laufwerk für sich hat, meldet der Treiber Lesefehler nicht selbst.
 - **Schutz:** Offene Dateien lassen sich nicht löschen, laufende Programme
   nicht ändern (`NK_E_BUSY`), Dateien mit Schreibschutz weder noch
   (`NK_E_DENIED`). Namen mit Punkt oder Leerzeichen am Ende lehnt der
@@ -529,12 +533,21 @@ zwei Hüllen, wie in `docs/KERNEL-7X.md` beschlossen: `CHKDSK.EXE` ist ein FAPI3
 `AUTOCHK.EXE` benutzt nur die native API und läuft beim Start vor allem
 anderen.
 
-- **`CHKDSK [LW:] [/F] [/V]`** wie in der 6.x, mit denselben Texten und
+- **`CHKDSK [LW:] [/F] [/V] [/R]`** wie in der 6.x, mit denselben Texten und
   denselben Rückgabewerten (0 keine Fehler, 1 behoben, 3 nicht behoben oder
   nicht prüfbar). Ohne `/F` ändert es nichts und läuft neben allem anderen.
   `/F` braucht das Laufwerk für sich. Auf `C:` läuft immer etwas; dann
   bietet CHKDSK an, beim nächsten Start zu prüfen, und trägt das Laufwerk in
-  `C:\AUTOCHK.LST` ein. `/R` (fehlerhafte Sektoren suchen) fehlt noch.
+  `C:\AUTOCHK.LST` ein.
+- **`/R`** (30.12.2026, `chk/scan.c`, nur FAT12/16/32, schließt `/F` ein): liest nach der Prüfung
+  den ganzen Datenbereich in Stücken zu 64 KB. Freie Cluster mit einem defekten Sektor werden
+  gesperrt. Belegte bekommen einen neuen Platz mit allem, was sich noch lesen lässt; der Rest wird
+  mit Nullen gefüllt, und CHKDSK nennt die Datei und wie viele Byte fehlen. Anders als in der 6.x
+  geht das auch mit dem Anfang einer Datei und mit Verzeichnissen samt Stamm von FAT32. War der
+  Anfang eines Verzeichnisses verloren, beginnt die Prüfung von vorn: Seine Dateien und
+  Unterverzeichnisse kommen als `FILEnnnn.CHK` und `DIRnnnn.CHK` in den Stamm. `C:` prüft AUTOCHK beim
+  nächsten Start ebenso (`C: /F /R` in der Liste). Ist kein Platz frei, bleibt der Cluster, wo er
+  ist, und das Ergebnis ist 3.
 - **Beim Start:** Der Kernel sieht nach der CONFIG.SYS nach, ob ein Laufwerk
   nicht sauber abgemeldet wurde oder `C:\AUTOCHK.LST` da ist. Nur dann lädt
   er `C:\DOS\SYSTEM\AUTOCHK.EXE`, und zwar ganz in den Speicher, damit auch
@@ -2404,6 +2417,10 @@ zu Ende). In 86Box auf 486SP3C und P3B-F über IDE: beschädigtes `C:` (nicht
 abgemeldet, verlorene Kette) beim Start repariert, Vormerken mit `CHKDSK C:
 /F` und Prüfung beim nächsten Start, `CHKDSK E: /F` im Betrieb, SHUTDOWN;
 danach `fsck.fat` ohne Befund.
+`/R` (30.12.2026): `chktest.py … defekt` macht auf dem Baurechner Sektoren an jeder Stelle unlesbar (frei,
+Anfang, Mitte und Ende von Dateien, Verzeichnisse, Stamm, volles Laufwerk) und vergleicht danach jede Datei;
+`chkboot.py` wiederholt es in QEMU mit echten Lesefehlern des Laufwerks, auch für `C:` beim Start. Nicht
+geprüft: eine wirklich defekte Platte (86Box kann keine Lesefehler).
 
 **VirtIO und AHCI** (nur QEMU): Start bis zum CMD von virtio-blk (Fassung 1.0
 und alte Fassung), virtio-scsi und AHCI, mit BIOS und mit UEFI (i440fx, q35,
@@ -2887,6 +2904,6 @@ Baurechner und in QEMU.
 
 ## Nächste Schritte (Vorschlag)
 
-1. CHKDSK mit Suche nach defekten Sektoren (`/R`).
+1. Platten mit Sektoren zu 4 KB.
 2. DOS-Box mit `ATDOSCM`.
-3. Weitere Grafikkarten (erst nach Rücksprache); Sektoren zu 4 KB.
+3. Weitere Grafikkarten (erst nach Rücksprache).

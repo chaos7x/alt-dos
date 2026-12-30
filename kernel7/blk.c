@@ -669,8 +669,10 @@ int blk_open(const char *name, uint32_t len, uint32_t flags, struct vnode **out)
     else if (flags & NKF_WRITE && d->locked == VL_LOCKED)
         r = NK_E_BUSY;
     if (!r) {
-        if (flags & NKF_WRITE)
+        if (flags & NKF_WRITE) {
             d->locked = VL_LOCKED;      /* bis file_close */
+            d->dev->quiet++;
+        }
         file_use(d->meta, flags);
         *out = d->meta;
     }

@@ -75,7 +75,8 @@ static int xfer(struct blkdev *b, int op, uint64_t lba, uint32_t n,
         if (r && b->changed)            /* anderer oder kein Datentraeger */
             r = NK_E_IO;
         else if (r) {
-            kprintf("%s: ab Sektor %llu nicht %s (Fehler %02x)\n", b->name,
+            if (op != D_READ || !b->quiet)
+                kprintf("%s: ab Sektor %llu nicht %s (Fehler %02x)\n", b->name,
                     lba, op == D_READ ? "lesbar" : "beschreibbar",
                     d->err);
             r = NK_E_IO;

@@ -12,6 +12,7 @@ struct chk {
     uint32_t free_kb;                   /* Speicher, den es geben darf; 0 = egal */
     char     drive;                     /* 'C' */
     uint8_t  fix, verbose;
+    uint8_t  scan;                      /* /R: jeden Sektor lesen, nur mit fix */
 };
 /* 0 keine Fehler, 1 behoben, 3 nicht (alle) behoben oder nicht pruefbar */
 int   chk_fat(const struct chk *c);
@@ -26,6 +27,9 @@ int   fmt_ext(unsigned drive, int art /* 0 ext2, 1 ext3, 2 ext4 */, int quick, c
 void  ext_bsize(unsigned shift);        /* fuer fmt_ext: Bloecke zu 1 << shift, 0 = passend */
 int   boot_ext(unsigned drive, const char *file);   /* Startcode, fuer SYS */
 void  chk_num(uint64_t v, const char *text);    /* Zeile der Uebersicht */
+
+/* /R (scan.c): bad(erster, Zahl) je Bereich, der sich nicht lesen laesst, step Sektoren am Stueck */
+void  chk_scan(uint32_t from, uint32_t end, uint32_t step, void (*bad)(uint32_t sec, uint32_t n));
 
 /* Liefert die Huelle. Sektoren ab Laufwerksanfang, 0 = gut */
 int   chk_read(uint32_t sec, uint32_t n, void *buf);

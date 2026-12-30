@@ -30,6 +30,7 @@ struct blkdev {
     uint64_t sectors;                   /* zu 512 Byte */
     char name[12];
     uint8_t ro;                         /* nimmt nichts an */
+    volatile uint8_t quiet;             /* Lesefehler nicht melden: der Rufer tut es */
     uint8_t kind;                       /* BK_* */
     uint8_t spt, heads;                 /* Disketten */
     /* Wechselmedien (sonst 0): liegt etwas darin? 0 oder NK_E_NOMEDIA. Ist es
@@ -196,6 +197,7 @@ struct cpage {
     uint32_t phys;
     uint32_t refs;
     uint8_t dirty;                      /* 1 Bit je Sektor, Daten: 255 */
+    uint8_t bad;                        /* ebenso: nicht lesbar (cache_sector) */
 };
 
 struct vnode *vnode_get(struct volume *v, const struct fsnode *n); /* 0: RAM */
@@ -205,6 +207,8 @@ void vnode_put(struct vnode *vn);
 /* Seite idx der Datei, notfalls von der Platte. [T] 0 oder NK_E_* */
 struct cpage *cache_peek(struct vnode *vn, uint32_t idx);        /* 0 = nicht da */
 int  cache_get(struct vnode *vn, uint32_t idx, struct cpage **out);
+/* Seite mit Sektor sec des Laufwerks; ein defekter daneben stoert nicht [T] */
+int  cache_sector(struct volume *v, uint32_t sec, struct cpage **out);
 void cache_put(struct cpage *p);
 void cache_put_idx(struct vnode *vn, uint32_t idx);     /* gehaltene Seite */
 void cache_dirty(struct cpage *p, uint8_t mask);        /* [I] gehalten */
