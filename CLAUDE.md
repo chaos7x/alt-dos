@@ -2245,6 +2245,8 @@ pal.c, `FrameRect` in user.c, `SELECTOBJECT16` in ordinals.txt; Messreihe R_GD2 
   zugleich ein Menü (main 78a91b48).
 (361) offen (neue Funktion, nur auf Wort des Nutzers) – Datei-Manager: Dateisystem in
   der Stammzeile des Baums wie NT (main „Dateisystem in der Stammzeile“, `fs_name`).
+(366) offen (neue Funktion, nur auf Wort des Nutzers) – Datei-Manager: Dialog
+  „Datenträger formatieren“ wie NT (main 5386f39e, `cmd_format`).
 (360) offen (neue Funktion, nur auf Wort des Nutzers) – Ablage als
   FAPI-Programm (main 10c1295d: `gui/clipvw.c`, `apps/task_clipbrd.c`,
   sechs Aufrufe in `apps/guiclip.c`, `gui/clipbrd/` entfällt; 286-Code).
