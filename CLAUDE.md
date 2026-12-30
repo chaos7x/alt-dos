@@ -2246,6 +2246,8 @@ pal.c, `FrameRect` in user.c, `SELECTOBJECT16` in ordinals.txt; Messreihe R_GD2 
   sechs Aufrufe in `apps/guiclip.c`, `gui/clipbrd/` entfällt; 286-Code).
 (361) erledigt 30.12.2026 (auch 5.8.1) – `bmp_dibp` in `gui/clipbd.c`:
   Bild mit 256 Farben als CF_DIB mit der Palette der Ablage (main 10c1295d).
+(364) erledigt 30.12.2026 (auch 5.8.1) – `px_kill` in `gui/gsrv.c`: WinExec wartet nicht
+  mehr 5 s auf ein Programm, das ohne Fenster endet.
 (362) erledigt 30.12.2026 (auch 5.8.1) – Leerzeichen im Programmpfad, Umlaute in der
   Befehlszeile von GUI.EXE (main 17aa6137): gui/main.c, krnl.c, gsrv.c.
 (363) offen (neue Funktion, nur auf Wort des Nutzers) – grafische FAPI-Programme
