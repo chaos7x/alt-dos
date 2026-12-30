@@ -203,6 +203,8 @@ py "Platte ueber 2 TB, GPT, NVMe"       bigtest.py $T/b -gpt -bus=nvme -m 64
 py "Platte ueber 2 TB, GPT, AHCI"       bigtest.py $T/b -gpt -bus=ahci -m 64
 py "SETUP, FDISK, 486"                  setuptest.py $T/b -cpu 486 -m 4
 py "SETUP, FDISK, UEFI"                 setuptest.py $T/b -uefi -m 128
+py "CFDISK, 486, 4 MB"                  cfdisktest.py $T/b -cpu 486 -m 4
+py "CFDISK, UEFI"                       cfdisktest.py $T/b -uefi -m 128
 py "SETUP, FDISK, AHCI"                 setuptest.py $T/b -bus=ahci -m 64
 py "Diskette und CD, 486, IDE"          cdtest.py $T/b -cpu 486 -m 4
 py "Diskette und CD, VirtIO-SCSI"       cdtest.py $T/b -bus=scsi -m 64
@@ -248,6 +250,8 @@ py "Terminal, 486, 4 MB"                termtest.py $T/b -maus=usb -cpu 486 -m 4
 py "Terminal, UEFI"                     termtest.py $T/b -maus=tablett -uefi -m 128
 py "Systemsteuerung, 486, 4 MB"         ctltest.py $T/b -maus=usb -cpu 486 -m 4
 py "Systemsteuerung, UEFI"              ctltest.py $T/b -maus=tablett -uefi -m 128
+py "Seiten der Systemsteuerung, 486"    pagetest.py $T/b -maus=usb -cpu 486 -m 4
+py "Seiten der Systemsteuerung, UEFI"   pagetest.py $T/b -maus=tablett -uefi -m 128
 py "Drucken, 486, 4 MB"                 printtest.py $T/b -maus=usb -cpu 486 -m 4
 py "Drucker an USB, UHCI, 486"          lpttest.py $T/b usb uhci -cpu 486 -m 4
 py "Drucker an USB und LPT1, OHCI"      lpttest.py $T/b usb ohci -par

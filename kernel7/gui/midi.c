@@ -4,9 +4,10 @@
  * Ein Thread fuehrt die Spuren zusammen und gibt aus, was faellig ist: ueber den
  * MPU-401, sonst ueber den OPL mit den Instrumenten von PLAY (apps/oplvoice.h, daher
  * GPL ohne Ausnahme). Springen spielt bis zur Stelle still durch, damit Programme und
- * Regler stimmen. */
+ * Regler stimmen. Dazwischen sitzt der MIDI-Mapper, wenn einer eingestellt ist. */
 #include "media.h"
 #include "../../apps/oplvoice.h"
+#include "midimap.h"
 
 #define NTRK    64
 #define MAXF    (1024 * 1024)
@@ -21,7 +22,8 @@ static struct {
     struct job j;
     uint64_t t0;                        /* Uhr bei Stelle 0 */
     uint32_t to, pos;                   /* ms */
-    uint8_t mpu;
+    uint8_t kind;                       /* offen: 1 Anschluss, 2 FM */
+    struct midimap *map;
     volatile uint8_t play;
     uint8_t mb[256];
     unsigned mbn;
@@ -50,9 +52,9 @@ static uint32_t be32(uint32_t o)
 static uint8_t next(struct trk *k) { return k->pos < k->end ? m.b[k->pos++] : 0; }
 static void flush(void)
 {
-    if (!m.mpu)
+    if (m.kind & 2)
         fm_flush();
-    else if (m.mbn)
+    if (m.mbn)
         MidiWrite(m.mb, m.mbn);
     m.mbn = 0;
 }
@@ -62,14 +64,14 @@ static void put(uint8_t c)
         flush();
     m.mb[m.mbn++] = c;
 }
-static void message(uint8_t st, uint8_t d1, uint8_t d2)
+static void dev_msg(unsigned dev, unsigned st, unsigned d1, unsigned d2)
 {
     unsigned ch = st & 15;
-    if (m.mpu) {
-        put(st);
-        put(d1);
+    if (dev == 1) {
+        put((uint8_t)st);
+        put((uint8_t)d1);
         if ((st & 0xE0) != 0xC0)
-            put(d2);
+            put((uint8_t)d2);
         return;
     }
     switch (st & 0xF0) {
@@ -84,13 +86,52 @@ static void message(uint8_t st, uint8_t d1, uint8_t d2)
         break;
     case 0xB0:
         if (d1 == 7)
-            vol[ch] = d2;
+            vol[ch] = (uint8_t)d2;
         else if (d1 == 120 || d1 == 123)
             all_off(ch);
         break;
     case 0xC0:
-        prog[ch] = d1;
+        prog[ch] = (uint8_t)d1;
     }
+}
+static unsigned scale(unsigned v, unsigned pct)
+{
+    v = v * pct / 100;
+    return v > 127 ? 127 : v;
+}
+static void message(unsigned st, unsigned d1, unsigned d2)
+{
+    struct midimap *p = m.map;
+    unsigned c = st & 15, dev, to, t, was, k;
+    if (!p) {
+        dev_msg(m.kind, st, d1, d2);
+        return;
+    }
+    dev = p->dev[c];
+    if (!(dev & m.kind))                /* Kanal aus oder Geraet fehlt */
+        return;
+    to = p->ch[c];
+    st &= 0xF0;
+    if ((t = p->pm[c]) != 0xFF) {
+        was = p->cprog[c];
+        if (st == 0xC0) {
+            p->cprog[c] = (uint8_t)d1;
+            if (p->key[t][was] != p->key[t][d1])        /* andere Tasten: nichts haengt */
+                dev_msg(dev, 0xB0 | to, 123, 0);
+            dev_msg(dev, 0xC0 | to, p->prog[t][d1], 0);
+            if (p->vol[t][d1] != p->avol[c]) {
+                p->avol[c] = p->vol[t][d1];
+                dev_msg(dev, 0xB0 | to, 7, scale(p->cvol[c], p->avol[c]));
+            }
+            return;
+        }
+        if (st == 0xB0 && d1 == 7) {
+            p->cvol[c] = (uint8_t)d2;
+            d2 = scale(d2, p->vol[t][was]);
+        } else if (st <= 0xA0 && (k = p->key[t][was]) != 0xFF)
+            d1 = p->km[k][d1];
+    }
+    dev_msg(dev, st | to, d1, d2);
 }
 static void rewind(void)
 {
@@ -152,7 +193,7 @@ static void step(struct trk *k, int out)
         len = vlq(k);
         if (len > k->end - k->pos)
             len = k->end - k->pos;
-        if (out && m.mpu) {
+        if (out && (m.kind & 1)) {
             if (st == 0xF0)
                 put(st);
             for (i = 0; i < len; i++)
@@ -197,26 +238,44 @@ static void run(void *who)
     if (!m.j.stop)
         m.play = 0;
 }
+static void out_close(void)
+{
+    if (m.kind & 1)
+        MidiClose();
+    if (m.kind & 2)
+        FmClose();
+    GuiFree(m.map);
+    m.map = 0;
+}
 static unsigned out_open(void)
 {
     unsigned r = AudCaps(), k;
-    m.mpu = !FAPI_FAILED(r) && (r & AUDCAP_MPU401);
-    r = m.mpu ? MidiOpen() : FmOpen();
+    uint8_t have = FAPI_FAILED(r) ? 0 : (uint8_t)((r & AUDCAP_MPU401 ? 1 : 0) | (r & (AUDCAP_OPL2 | AUDCAP_OPL3) ? 2 : 0));
+    m.map = mm_load();
+    m.kind = m.map ? m.map->used & have : 0;
+    if (!m.kind) {                      /* nichts eingestellt oder eine andere Karte */
+        GuiFree(m.map);
+        m.map = 0;
+        m.kind = have & 1 ? 1 : 2;
+    }
+    r = m.kind & 1 ? MidiOpen() : 0;
     if (FAPI_FAILED(r))
+        m.kind = 0;
+    else if (m.kind & 2) {
+        r = FmOpen();
+        if (FAPI_FAILED(r))
+            m.kind &= 1;
+    }
+    if (FAPI_FAILED(r)) {
+        out_close();
         return r == FAPI_ERR_INUSE ? MCIERR_SEQ_PORT_INUSE : MCIERR_SEQ_PORT_NONEXISTENT;
+    }
     for (k = 0; k < 16; k++)
         prog[k] = 0, vol[k] = 100;
-    if (!m.mpu)
-        fm_init(1);
     m.mbn = 0;
+    if (m.kind & 2)
+        fm_init(1);
     return 0;
-}
-static void out_close(void)
-{
-    if (m.mpu)
-        MidiClose();
-    else
-        FmClose();
 }
 
 uint32_t sq_length(void) { return (uint32_t)(m.len / 1000); }

@@ -47,7 +47,7 @@ def fuellen(hd):
             'DOS/SYSTEM.INI': b'[boot]\r\nSCRNSAVE.EXE=C:\\DOS\\ATSAVER.SCR\r\n',
             'DOS/CONTROL.INI': b'[Schoner.AT-DOS]\r\nArt=0\r\nSchutz=1\r\nKennwort=' +
                                hash_().encode() + b'\r\n',
-            'DOS/BILD24.BMP': bmp(101, 40, 24), 'DOS/KLEIN.BMP': bmp(32, 32, 1),
+            'DOS/BILD24.BMP': bmp(101, 160, 24), 'DOS/KLEIN.BMP': bmp(32, 32, 1),
             'NEU.TTF': TTF}.items():
         open(t + '/x', 'wb').write(d)
         subprocess.run(['mcopy', '-o', '-i', hd + '@@32256', t + '/x', '::' + name], check=True)
@@ -95,9 +95,9 @@ v.da(warte(lambda b: b.finde('Systemsteuerung', 1, TITEL) and b, 'Systemsteuerun
 b = Bild(v)
 spalte = [b.p(b.w - 40, y) for y in range(b.h - 48, b.h - 40)]
 ok(sorted(spalte) == [(0, 0, 0)] * 2 + [PETROL] * 6, f'Muster und Farbe: {spalte}')
-x, y = (b.w - 101) // 2, (b.h - 40) // 2
-ok(b.p(x, y) == b.p(x + 100, y + 19) == LILA and b.p(x, y + 20) == (255,) * 3 and
-   b.p(x - 1, y) != LILA != b.p(x + 101, y), f'Bild mit 24 Bit: {b.p(x, y)}')
+x, y = (b.w - 101) // 2, (b.h - 160) // 2 + 79          # letzte lila Zeile, unter dem Fenster
+warte(lambda b: b.p(x, y) == b.p(x + 100, y) == LILA and b.p(x, y + 1) == (255,) * 3 and
+      b.p(x - 1, y) != LILA != b.p(x + 101, y), 'Bild mit 24 Bit', 3)
 warte(schwarz, 'der Bildschirmschoner startet nicht', 10)
 v.keys('ctrl')
 warte(lambda b: b.finde('Der Bildschirm ist gesperrt.'), 'keine Frage nach dem Kennwort')

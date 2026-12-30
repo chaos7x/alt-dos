@@ -54,7 +54,7 @@ The menu “Aufnahme” sets the quality of a new sound and whether it comes fro
 Set the recording level at the command line, for example with MIXER MIC 60. REC records there too, and REC file.MID records what you play on a MIDI keyboard.
 
 A Sound Blaster can only record or play. While it records, you cannot hear other sounds.
-@nur 6
+@alle
 
 @thema CTLMIDI MIDI Mapper
 @stichwort MIDI; Synthesizer; General MIDI; MT-32; Patch map
@@ -73,6 +73,10 @@ MT-32 :: for a Roland MT-32 at the port
 A patch map swaps sounds and changes their volume. A key map swaps notes, mostly for percussion. Maps that are still in use cannot be deleted.
 
 Your choice takes effect the next time something is played.
+@nur 7
+
+This version knows only the FM synthesizer of the sound card. Channels meant for the MIDI port stay silent if others use FM. If none uses FM, everything goes to the sound card.
+@nur 6
 
 @thema CTLAWE Sound Bank
 @stichwort AWE32; AWE64; SoundFont; Wavetable; SBK files; SF2 files; Sound bank

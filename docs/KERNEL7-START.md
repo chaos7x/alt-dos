@@ -125,7 +125,7 @@ Befehlszeile. Neues nur hinten.
 | `chk/` | Prüfkern für FAT mit `CHKDSK.EXE` und `AUTOCHK.EXE`; `host.c` macht daraus ein Programm für den Baurechner |
 | `config.c`, `CONFIG.SYS`, `AUTOEXEC.CMD` | CONFIG.SYS lesen, AUTOCHK starten (danach freigegeben); Startdateien des Plattenabbilds |
 | `prog/`, `progs.asm` | Programme in Ring 3: Befehlszeile `SHELL` (im Kernel), Konsolendienst `CONHOST`, `HALLO`, `PTEST` (auf der Platte), `DTEST` (nur auf den Testplatten) |
-| `selftest.c`, `testsched.c`, `prog/ptest.c`, `prog/dtest.c`, `prog/wtest.c`, `mkdisk.py`, `qemutty.py`, `shelltest.py`, `cmdtest.py`, `stapeltest.py`, `sesstest.py`, `tasktest.py`, `starttest.py`, `writetest.py`, `chktest.py`, `chkboot.py`, `fmttest.py`, `fmtboot.py`, `guitty.py`, `guitest.py`, `pmtest.py`, `filetest.py`, `apptest.py`, `osftest.py`, `macrotest.py`, `diskmantest.py`, `termtest.py`, `ctltest.py`, `printtest.py`, `lpttest.py`, `helptest.py`, `soundtest.py`, `soundui.py`, `pulse.py`, `rectest.py`, `recui.py`, `prog/mcitest.c`, `test.sh` | Prüfungen |
+| `selftest.c`, `testsched.c`, `prog/ptest.c`, `prog/dtest.c`, `prog/wtest.c`, `mkdisk.py`, `qemutty.py`, `shelltest.py`, `cmdtest.py`, `stapeltest.py`, `sesstest.py`, `tasktest.py`, `starttest.py`, `writetest.py`, `chktest.py`, `chkboot.py`, `fmttest.py`, `fmtboot.py`, `guitty.py`, `guitest.py`, `pmtest.py`, `filetest.py`, `apptest.py`, `osftest.py`, `macrotest.py`, `cfdisktest.py`, `diskmantest.py`, `termtest.py`, `ctltest.py`, `printtest.py`, `lpttest.py`, `helptest.py`, `soundtest.py`, `soundui.py`, `pulse.py`, `rectest.py`, `recui.py`, `prog/mcitest.c`, `test.sh` | Prüfungen |
 
 Ausnahme von der Grenze: `memcpy`/`memset` in `print.c` enthalten
 x86-Befehle.
@@ -799,7 +799,7 @@ eine zweite.
 - **`FDISK`** ist die Quelle der 6.x samt `partlib.c` und `gptlib.c`. In der
   7.x bietet es dieselben Dateisysteme an wie dort. Es bearbeitet auch die Platte, von der
   das System läuft; nur das Startlaufwerk selbst lässt es nicht löschen. GPT
-  zeigt es an, bearbeitet sie aber nicht (CFDISK gibt es noch nicht).
+  zeigt es an und verweist zum Bearbeiten auf CFDISK.
 - **Ohne Neustart:** Nach jeder Änderung liest der Kernel die Partitionen neu
   ein. Unveränderte und verlängerte behalten Buchstaben und offene Dateien,
   neue bekommen den nächsten freien. Nur wer ein Laufwerk mit offenen Dateien
@@ -819,9 +819,14 @@ eine zweite.
 - **Aus der 6.x übernommen:** Beim Vergleich mit den Fehlerlisten der 6.x fiel
   auf, dass die 7.x NumLock beim Start immer einschaltete. Jetzt gilt der
   Zustand des BIOS (0040:0017); über UEFI bleibt NumLock an.
-- **Grenzen:** Platten mit GPT liest der Kernel, ändern können FDISK und SETUP
-  sie nicht, und mit einem MBR erreichen sie nur die ersten 2 TB. Wechselplatten am SCSI
-  (ZIP) kennt er noch nicht.
+- **`CFDISK`** (30.12.2026) ist ebenfalls die Quelle der 6.x samt `partplan.c`: alle
+  Platten im Vollbild, MBR und GPT, geschrieben wird erst nach „Schreiben“ und „JA“.
+  Neue Laufwerke lassen sich ohne Neustart formatieren. 62 KB im Speicher. Prüfung
+  `kernel7/cfdisktest.py` (Partitionen anlegen, verwerfen, formatieren, löschen, GPT; die
+  Tabellen liest der Baurechner), QEMU, 486 mit 4 MB, 128 MB und UEFI, 0 Fehler.
+- **Grenzen:** Platten mit GPT ändern nur CFDISK und der Festplatten-Manager. Mit einem
+  MBR sind nur die ersten 2 TB erreichbar. Wechselplatten am SCSI (ZIP) kennt FDISK noch
+  nicht.
 
 **Kosten:** `ATDOS.SYS` wächst um 4,1 KB auf 124,3 KB. Eine geöffnete ganze
 Platte braucht einmalig unter 1 KB, sonst kommt im Speicher nichts dazu.
@@ -1710,7 +1715,7 @@ Datei/Standardgruppen.
 **Grenzen:** Paintbrush malt mit höchstens 256 Farben; ein Foto wird beim Öffnen auf 216
 Farben gerastert und auch so gespeichert. Der Zeiger ist immer der Pfeil. Gedruckt wird
 ohne Rückfrage auf dem Standarddrucker. Nicht dabei: Registrierungs-Editor (die 7.x hat
-keine Registrierung), PIF-Editor (keine DOS-Box), MIDI-Mapper.
+keine Registrierung), PIF-Editor (keine DOS-Box).
 
 ### Makrorecorder
 
@@ -1803,6 +1808,11 @@ Hardware geht, ist nicht geprüft.
 | Schriftarten | TrueType-Dateien ansehen, dazulegen, entfernen |
 | Desktop | Muster, Hintergrundbild, Bildschirmschoner mit Kennwort |
 | Anschlüsse | COM1 bis COM4 |
+| Netzwerk (30.12.2026) | Karte, Verbindung und Adresse; DHCP oder feste Adresse, DNS-Server, Rechnername |
+| Dienste (30.12.2026) | Programme mit `RUN=` starten, beenden, beim Start weglassen |
+| Konsole (30.12.2026) | Farben und Cursor der Befehlszeile im Fenster, Rückfrage beim Schließen |
+| Geräte | öffnet den Geräte-Manager |
+| MIDI-Mapper (30.12.2026) | `CTLMIDI.EXE`: Kanäle, Klänge, Lautstärke und Tasten umsetzen |
 
 - **Gemerkt** wird alles in `C:\DOS\WIN.INI` und `SYSTEM.INI` mit den Schlüsseln der 6.x
   (`[colors]`, `[windows]`, `[desktop]`, `[boot] SCRNSAVE.EXE`). Der Dienst liest sie beim
@@ -1818,6 +1828,16 @@ Hardware geht, ist nicht geprüft.
   gelesen und steht nie als Ganzes im Speicher.
 - **Tastenwiederholung** stellt der Kernel ein (`NK_KEYRATE`, Zählung wie Tastaturbefehl
   F3h). Eine USB-Tastatur wiederholt nicht selbst, das macht dort der Treiber.
+- **Netzwerk** schreibt die Zeile `RUN=DHCP.EXE …` und `SET HOSTNAME=` in die CONFIG.SYS und
+  ruft danach selbst `DHCP.EXE`, die Adresse gilt also sofort. Der Rechnername gilt nach
+  einem Neustart, weil ihn laufende Programme schon gelesen haben. Die Quelle ist die der
+  6.x (`apps/task_ctlsys.c`), dort steht dieselbe Seite in der `TCPIP.SYS`-Zeile.
+- **Konsole** steht wie in der 6.x in `WIN.INI` `[Conhost]`; `TERM.EXE` liest sie beim Öffnen.
+  Den Leser für solche Dateien teilen sich Dienst und `TERM` (`include/ini.h`).
+- **MIDI-Mapper** steht in `MIDIMAP.INI`, Aufbau wie in der 6.x. Umgesetzt wird beim Spielen
+  (`gui/midimap.h`), die Tabellen (6 KB) liegen nur so lange im Speicher. Die 7.x kennt
+  bisher nur FM. Nennt die Einstellung gar kein vorhandenes Gerät, geht alles unverändert
+  an die Karte. `PLAY` spielt wie in der 6.x ohne Mapper.
 - **Zeitgeber:** `GuiGetMessage` sieht vor jedem fälligen Zeitgeber nach Eingaben. Vorher
   bekam ein Programm, das länger zeichnet als sein Takt, keine Taste mehr; in 86Box ließ
   sich der Schoner auf dem 486 so nicht beenden. QEMU zeigt das nicht.
@@ -1828,9 +1848,10 @@ Hardware geht, ist nicht geprüft.
 | Desktop, Schriftarten | 164 bis 176 |
 | Dienst (vorher 68 bis 72) | 80 bis 84 |
 
-**Grenzen:** Die Seiten Anzeige, Cursor, System, Netzwerk, Konsole, Dienste,
-Geräte und MIDI der 6.x fehlen, ebenso Module (`.CPL`); im Desktop der Abstand der Symbole
-und das Raster. Hintergrundbilder nur als ungepacktes BMP mit 1, 4, 8 oder 24 Bit. Das Kennwort
+**Grenzen:** Die Seiten Anzeige (noch keine wählbaren Modi), Cursor (der Zeiger ist immer der
+Pfeil) und System der 6.x fehlen, ebenso die Klangbank der AWE und Module (`.CPL`). „Netzwerk“
+kennt weder IPv6 noch Firewall und Domäne, weil es sie in der 7.x noch nicht gibt. Im
+Desktop fehlen der Abstand der Symbole und das Raster. Hintergrundbilder nur als ungepacktes BMP mit 1, 4, 8 oder 24 Bit. Das Kennwort
 des Schoners schützt nur die Oberfläche: Mit `Alt+Esc` kommt man in die Textsitzungen.
 
 ## Drucken
@@ -2632,6 +2653,10 @@ Seiten, ändert Farben, Muster, Bild, Schriften, Maus, Tastatur, Uhr und Land un
 Bildschirm und Dateien. QEMU: 486 mit 4 MB, 32 MB, UEFI, mit PS/2-,
 USB-Maus und Tablett. 86Box: 486SP3C mit Millennium und P3B-F mit Millennium II:
 Wiederholrate, Zeigergeschwindigkeit, Muster, Schoner. Nicht geprüft: echte Hardware.
+`pagetest.py` (30.12.2026) prüft Netzwerk, Dienste, Konsole und MIDI-Mapper: feste Adresse
+sofort und nach dem Neustart, Rechnername, NetBIOS beenden, starten und weglassen, Weiß auf
+Blau im Fenster der Befehlszeile und ein Lied, das der Mapper eine Oktave höher spielt.
+QEMU: 486 mit 4 MB, 32 MB, UEFI. Reine Programmlogik, daher ohne 86Box.
 Dabei gefunden: Der Prüfkern ohne Plattentreiber (`TEST=PROC`) stürzte etwa einmal in
 40 Läufen ab, weil ein Zufallsaufruf eine nie angelegte Sperre traf (`MUTEX_INIT`); der
 ausgelieferte Kernel legt sie beim Start an. Danach 100 Läufe ohne Fehler.
@@ -2860,6 +2885,6 @@ Baurechner und in QEMU.
 
 ## Nächste Schritte (Vorschlag)
 
-1. Die fehlenden Seiten der Systemsteuerung.
-2. Weitere Grafikkarten (erst nach Rücksprache); Sektoren zu 4 KB.
-3. CFDISK, für Platten, die andere Systeme mit GPT angelegt haben.
+1. CHKDSK mit Suche nach defekten Sektoren (`/R`).
+2. DOS-Box mit `ATDOSCM`.
+3. Weitere Grafikkarten (erst nach Rücksprache); Sektoren zu 4 KB.

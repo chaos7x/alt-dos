@@ -18,7 +18,7 @@ Click a green word to open that topic. In most programs F1 takes you straight to
 @nur 7
 [[PROGMAN|Program Manager]] :: arrange programs in groups and start them
 [[WINFILE|File Manager]] :: files and directories
-[[CONTROL|Control Panel]] :: appearance and devices
+[[CONTROL|Control Panel]] :: appearance, devices and network
 @alle
 [[PRINTMAN|Print Manager]] :: waiting print jobs
 [[TASKMGR|Task Manager]] :: running programs, system load
@@ -53,8 +53,8 @@ Click a green word to open that topic. In most programs F1 takes you straight to
 [[MEDIA|Media Player]] :: video, sound and MIDI
 [[CDPLAYER|CD Player]] :: audio CDs
 [[SOUNDREC|Sound Recorder]] :: record sounds
-@nur 6
 [[CTLMIDI|MIDI Mapper]] :: assign MIDI channels
+@nur 6
 [[CTLAWE|Sound Bank]] :: load sounds into the AWE32/64
 
 @alle

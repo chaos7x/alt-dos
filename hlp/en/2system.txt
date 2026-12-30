@@ -223,7 +223,7 @@ AT-DOS also starts from HPFS, NTFS and ext2 to ext4. SETUP asks for the file sys
 @nur 6
 @stichwort Settings; Colors; Screen saver; Mouse, settings; Printers, setup; Fonts, installing; Network, settings; Resolution
 @nur 7
-@stichwort Settings; Colors; Screen saver; Mouse, settings; Printers, setup; Fonts, installing; Wallpaper
+@stichwort Settings; Colors; Screen saver; Mouse, settings; Printers, setup; Fonts, installing; Network, settings; IP address; Services; Wallpaper
 @alle
 Each icon opens one area. Most changes take effect at once.
 
@@ -253,7 +253,9 @@ Printers :: default printer, port and paper
 Ports :: serial ports COM1 to COM4
 Sound :: volume and system sounds
 @nur 6
+@alle
 [[CTLMIDI|MIDI Mapper]] :: assign MIDI channels
+@nur 6
 [[CTLAWE|Sound Bank]] :: sounds for the AWE32/64, button in “Sound”
 [[DEVMGR|Devices]] :: list of devices and drivers
 
@@ -265,6 +267,16 @@ Services :: programs that start in the background
 
 The country and entries in CONFIG.SYS take effect after a restart. Windows modules (.CPL) in the directory \DOS\SYSTEM appear as extra icons.
 @nur 7
+[[DEVMGR|Devices]] :: list of devices and drivers
+
+== System
+Network :: address, DNS servers, computer name
+Console :: colors and cursor of the command window
+Services :: programs that run in the background
+
+“Network” takes effect at once and after every restart. The automatic setting gets the address from your router. The computer name takes effect after a restart.
+
+Under “Services” you start and stop background programs. The check box for the system start adds them to CONFIG.SYS.
 
 The country takes effect after a restart.
 

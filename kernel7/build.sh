@@ -75,7 +75,9 @@ sym write fenster WRITE
 sym terminal fenster TERMINAL
 sym calendar fenster CALENDAR
 sym taskmgr fenster TASKMGR
-sym control fenster CONTROL CPFARBE CPMAUS CPTAST CPZEIT CPLAND CPSCHR CPDESK CPPORT CPDRUCK CPKLANG
+sym control fenster CONTROL CPFARBE CPMAUS CPTAST CPZEIT CPLAND CPSCHR CPDESK CPPORT CPDRUCK CPKLANG CPNETZ CPKONSOL CPDIENST DEVMGR CPMIDI
+sym ctlsys fenster CPNETZ CPDIENST CPKONSOL
+sym ctlmidi fenster CPMIDI
 sym printman fenster CPDRUCK
 sym winhelp fenster WINHELP
 sym ctldesk fenster CPDESK CPSCHR
@@ -96,6 +98,7 @@ sym recorder fenster RECORDER
 sym pbrush fenster ../osfree/pbrush/paint.ico
 sym ipconfig text CPNETZ
 sym fdisk text DISKMAN
+sym cfdisk text DISKMAN
 sym chkdsk text DISKMAN
 nat term prog/term.c prog/ui.c prog/dsp.c $B/sym_term.c
 for f in clock wintest; do nat $f prog/$f.c prog/dsp.c $B/sym_$f.c; done
@@ -188,7 +191,7 @@ PYEOF
 mkdir -p $B/build/icons $B/inc
 python3 ../tools/mkcards.py $B/build/icons/cards.h
 python3 -c "import sys; sys.path.insert(0, '../tools'); import mkicons; mkicons.devicons('$B/build/icons/devicons.h')"
-WINAPPS="calc sol charmap calendar taskmgr write terminal control printman winhelp ctldesk atsaver cdplayer media sysinfo soundrec devmgr diskman cfgedit popup recorder"
+WINAPPS="calc sol charmap calendar taskmgr write terminal control printman winhelp ctldesk atsaver cdplayer media sysinfo soundrec devmgr diskman cfgedit popup recorder ctlsys ctlmidi"
 for t in $WINAPPS; do
     case $t in calc) u=;; *) u="../apps/acc.c ../apps/util.c";; esac
     case $t in winhelp) u="../apps/hlpfile.c ../apps/util.c";; esac
@@ -259,10 +262,11 @@ fapi format "-include fapi32.h -include atver.h -I$B -Ifmt -Ichk -funsigned-char
     chk/uhpfs.c chk/uext.c ../apps/gptlib.c ../apps/util.c
 PART="../apps/partlib.c ../apps/gptlib.c ../apps/util.c"
 fapi fdisk "$ALT -I../apps" ../apps/task_fdisk.c $PART
+fapi cfdisk "$ALT -I../apps" ../apps/task_cfdisk.c ../apps/partplan.c $PART
 fapi setup "$ALT -I../apps" setup/setup.c $PART
 fapi sys "$ALT -Ichk -Dchk_out=puts" \
     ../apps/task_sys.c chk/uext.c ../apps/gptlib.c ../apps/util.c
-TOOLS="$TOOLS chkdsk convert format fdisk setup sys"
+TOOLS="$TOOLS chkdsk convert format fdisk cfdisk setup sys"
 
 O=
 for f in x86/entry x86/trap progs; do

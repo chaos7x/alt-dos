@@ -501,13 +501,13 @@ static WORD e_num(HWND h, short id, WORD max)
 }
 static long d_edit(HWND h, WORD m, WORD wp, DWORD lp)
 {
-    static const short tabs[3][3] = { { 24, 52, 130 }, { 20, 120, 146 }, { 20, 48, 150 } };
+    static const int tabs[3][3] = { { 24, 52, 130 }, { 20, 120, 146 }, { 20, 48, 150 } };
     short i;
     BYTE v;
     if (m == WM_INITDIALOG) {
         HWND l = GuiGetDlgItem(h, 11);
         center(h);
-        GuiSendMessageBuf(l, LB_SETTABSTOPS, 3, (void *)tabs[art], 6, 0);
+        GuiSendMessageBuf(l, LB_SETTABSTOPS, 3, (void *)tabs[art], sizeof(tabs[art]), 0);
         for (i = 0; i < (art ? 128 : 16); i++)
             GuiSendMessageStr(l, LB_ADDSTRING, 0, e_row(i));
         GuiSetDlgItemText(h, 10, e_text);

@@ -5,7 +5,8 @@
  * oder DOS-Programm. Ablage WIN.INI [Conhost], gelesen von CONHOST.EXE beim
  * Start: FullScreen=, Lines=, TextColor=, BackColor= (Farben 0-15 des
  * Textmodus, stehen fuer Attribut 7 auf 0), BlockCursor=, AskClose=
- * (englisch, damit die Uebersetzung sie nicht trifft).
+ * (englisch, damit die Uebersetzung sie nicht trifft). In der 7.x liest sie TERM.EXE,
+ * dort ohne FullScreen= und Lines=.
  */
 static const char *const co_name[16] = {
     "Schwarz", "Blau", "Gr\xFCn", "T\xFCrkis", "Rot\0", "Violett", "Braun", "Hellgrau",
@@ -55,12 +56,17 @@ static WORD con_get(const char *key, WORD def)
 
 static long d_con(HWND h, WORD m, WORD wp, DWORD lp)
 {
-    short i, z;
+    short i;
+#ifndef FAPI32
+    short z;
+#endif
     if (m == WM_INITDIALOG) {
         center(h);
+#ifndef FAPI32
         z = con_get("Lines", 25);
         chk(h, con_get("FullScreen", 0) ? 11 : 10, 1);
         chk(h, z == 50 ? 22 : z == 43 ? 21 : 20, 1);
+#endif
         chk(h, co_blk ? 31 : 30, 1);
         for (i = 0; i < 16; i++) {
             cb_add(h, 40, co_name[i]);
@@ -83,8 +89,10 @@ static long d_con(HWND h, WORD m, WORD wp, DWORD lp)
             warn(h, "Text und Hintergrund haben dieselbe Farbe.", 0);
             return 1;
         }
+#ifndef FAPI32
         con_put("FullScreen", is(h, 11));
         con_put("Lines", is(h, 22) ? 50 : is(h, 21) ? 43 : 25);
+#endif
         con_put("TextColor", co_t);
         con_put("BackColor", co_g);
         con_put("BlockCursor", co_blk);
@@ -108,6 +116,22 @@ static void a_con(void)
     co_g = con_get("BackColor", 0) & 15;
     co_blk = con_get("BlockCursor", 0) == 1;
     GuiRegisterClass("CpKonsole", con_bild, 0, 0, 0, 0);
+#ifdef FAPI32
+    DlgBegin(&d, tpl, sizeof(tpl), WS_POPUP | WS_CAPTION | WS_SYSMENU, 40, 20, 240, 130, title);
+    GROUP(6, 4, 228, 48, "Farben");
+    DlgItem(&d, 14, 18, 46, 10, 0xFFFF, SS_LEFT | WS_GROUP, "STATIC", "&Text:");
+    COMBO(62, 16, 74, 90, 40);
+    LBL(14, 35, 46, "&Grund:");
+    COMBO(62, 33, 74, 90, 41);
+    DlgItem(&d, 144, 16, 82, 29, 42, WS_BORDER, "CpKonsole", "");
+    GROUP(6, 56, 228, 24, "Cursor");
+    RADIO1(14, 66, 90, 30, "&Strich");
+    RADIO(132, 66, 90, 31, "&Block");
+    DlgItem(&d, 8, 85, 224, 12, 50, BS_AUTOCHECKBOX | WS_TABSTOP | WS_GROUP, "BUTTON",
+            "Vor dem Schlie\xDF" "en &nachfragen, wenn ein Programm l\xE4uft");
+    LBL(8, 98, 224, "Gilt f\xFCr neue Fenster.");
+    okcancel(&d, 111, 240);
+#else
     DlgBegin(&d, tpl, sizeof(tpl), WS_POPUP | WS_CAPTION | WS_SYSMENU, 40, 20, 240, 174, title);
     GROUP(6, 4, 110, 36, "Anzeige");
     RADIO1(14, 14, 90, 10, "&Fenster");
@@ -129,5 +153,6 @@ static void a_con(void)
             "Vor dem &Schlie\xDF" "en nachfragen, wenn ein Programm l\xE4uft");
     LBL(8, 140, 224, "Gilt f\xFCr neue Fenster. 43 Zeilen ab 1024x768, 50 ab 1280x1024.");
     okcancel(&d, 154, 240);
+#endif
     GuiDialogBox(tpl, d.n, 0, d_con, 0);
 }

@@ -1081,11 +1081,7 @@ void main(void)
             continue;
         }
         if (k >= 1 && k <= 3 && nopart) {
-#ifdef FAPI32                           /* CFDISK gibt es dort noch nicht */
-            error("Datentr\x84ger ohne Partitionen: Neu aufteilen kann ihn SETUP.");
-#else
             error("Datentr\x84ger ohne Partitionen: Neu aufteilen kann ihn CFDISK.");
-#endif
             wait_esc(0);
             continue;
         }

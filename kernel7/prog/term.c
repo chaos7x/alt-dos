@@ -13,6 +13,7 @@
  * Eingabe, Strg+C oder Strg+Umschalt+C kopieren, Strg+Umschalt+V fuegt ein; die
  * anderen Tasten bekommt immer das Programm. */
 #include "ui.h"
+#include "../include/ini.h"
 
 #define COLS 80
 #define ROWS 25
@@ -28,6 +29,24 @@ static const uint32_t color[16] = {
     0x000000, 0x0000AA, 0x00AA00, 0x00AAAA, 0xAA0000, 0xAA00AA, 0xAA5500, 0xAAAAAA,
     0x555555, 0x5555FF, 0x55FF55, 0x55FFFF, 0xFF5555, 0xFF55FF, 0xFFFF55, 0xFFFFFF
 };
+/* Seite "Konsole" der Systemsteuerung: Farben fuer Grau auf Schwarz, Cursor, Rueckfrage */
+static uint8_t text = 7, back, block, ask = 1;
+static uint32_t ink(unsigned at) { return color[(at & 0xFF) == 7 ? text : at & 15]; }
+static uint32_t paper(unsigned at) { return color[(at & 0xFF) == 7 ? back : at >> 4 & 7]; }
+static void settings(void)
+{
+    static const char win[] = "C:/DOS/WIN.INI", *const key[4] = {
+        "TextColor", "BackColor", "BlockCursor", "AskClose" };
+    static uint8_t *const to[4] = { &text, &back, &block, &ask };
+    uint32_t n, v, i;
+    char t[16], *b = load(win, sizeof win - 1, &n);
+    if (!b)
+        return;
+    for (i = 0; i < 4; i++)
+        if (get(b, b + n, "Conhost", key[i], t, sizeof t) && numbers(t, &v, 1) && v < 16)
+            *to[i] = (uint8_t)v;
+    nk2(NK_MEM_FREE, b, 0);
+}
 
 /* markiertes Rechteck, einschliesslich; m0 ist die Ecke, an der es begann */
 static struct { int r, c; } m0, m1;
@@ -51,7 +70,7 @@ static void run(unsigned r, unsigned a, unsigned b)     /* Zellen a bis b - 1 */
     char t[COLS + 1];
     while (a < b) {
         unsigned n = 0, at = look_of(r, a);
-        uint32_t fg = color[at & 15], bg = color[at >> 4 & 7];
+        uint32_t fg = ink(at), bg = paper(at);
         while (a + n < b && look_of(r, a + n) == at) {
             char c = (char)cell[r][a + n];
             t[n++] = c ? c : ' ';
@@ -69,7 +88,14 @@ static void cursor(void)
     cr = r;
     cc = c;
     if (r >= 0)
-        dsp_fill(1, c * 8, r * 16 + 13, 8, 2, color[cell[r][c] >> 8 & 15]);
+        {
+        unsigned at = cell[r][c] >> 8;
+        char t[2] = { (char)cell[r][c], 0 };
+        if (block)
+            dsp_text(1, c * 8, r * 16, t[0] ? t : " ", paper(at), ink(at));
+        else
+            dsp_fill(1, c * 8, r * 16 + 13, 8, 2, ink(at));
+    }
 }
 static void expose(const struct de *e)
 {
@@ -168,7 +194,7 @@ static int busy(char *s)
 static void shut(void)
 {
     char t[96] = "In diesem Fenster l\x84uft noch ", n[17] = "";
-    if (!over && busy(n)) {
+    if (ask && !over && busy(n)) {
         ui_add(t, n, sizeof t);
         ui_add(t, ".\nTrotzdem schlie\xE1" "en?", sizeof t);
         if (ui_message(&me, "Textfenster", t, UM_YESNO) != UI_YES) {
@@ -434,6 +460,7 @@ void _start(const char *args, const char *env, uint32_t env_len)
         while (*args == ' ')
             args++;
     }
+    settings();
     dsp_start();
     con = nk2(NK_CREATE, NKO_CONSOLE, NKC_VIEW);
     view = con < 0 ? con : nk2(NK_CREATE, NKO_VIEW, con);
@@ -443,7 +470,7 @@ void _start(const char *args, const char *env, uint32_t env_len)
     h[1] = view;
     me.paint = paint;
     me.event = event;
-    ui_open(&me, color[0], 0, title, 0, 0, 0);
+    ui_open(&me, color[back], 0, title, 0, 0, 0);
     start(args, env, env_len, con);
     nk1(NK_CLOSE, con);
     for (;;) {

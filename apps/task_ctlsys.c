@@ -15,6 +15,8 @@
  *                     DOMJOIN, Anmeldung beim Start (LOGON in AUTOEXEC.CMD)
  *   CTLSYS KONSOLE    Vorgaben fuer CONHOST-Fenster (ctl_con.c, seit 6.8)
  *   CTLSYS DIENSTE    RUN=-Programme starten, beenden, abschalten (ctl_svc.c)
+ * 7.x (FAPI32): ohne SYSTEM (nichts auszulagern, Cache regelt der Kernel); NETZWERK
+ * schreibt die Zeile RUN=DHCP.EXE und SET HOSTNAME=, Adressen gelten dort sofort.
  * Was in der CONFIG.SYS steht, gilt ab dem naechsten Start; die alte
  * Fassung wird CONFIG.BAK.
  */
@@ -137,6 +139,16 @@ static void finish(HWND h, const char *extra)
                       MB_OK | MB_ICONINFORMATION);
 }
 
+#define RADIO(x, y, w, id, t) DlgItem(&d, x, y, w, 10, id, BS_AUTORADIOBUTTON | WS_TABSTOP, "BUTTON", t)
+#define RADIO1(x, y, w, id, t) DlgItem(&d, x, y, w, 10, id, BS_AUTORADIOBUTTON | WS_TABSTOP | \
+                                       WS_GROUP, "BUTTON", t)       /* erster der Gruppe */
+#define EDIT(x, y, w, id) DlgItem(&d, x, y, w, 12, id, ES_LEFT | ES_AUTOHSCROLL | WS_BORDER | \
+                                  WS_TABSTOP, "EDIT", "")
+#define COMBO(x, y, w, hh, id) DlgItem(&d, x, y, w, hh, id, CBS_DROPDOWNLIST | WS_VSCROLL | \
+                                       WS_TABSTOP, "COMBOBOX", "")
+#define GROUP(x, y, w, hh, t) DlgItem(&d, x, y, w, hh, 0xFFFF, BS_GROUPBOX | WS_GROUP, "BUTTON", t)
+
+#ifndef FAPI32
 /* ---- System -------------------------------------------------------------- */
 #ifdef CPU386
 #define SW_MIN  2048                    /* wie swap_boot im Kernel        */
@@ -425,14 +437,6 @@ static long d_sys(HWND h, WORD m, WORD wp, DWORD lp)
     }
     return 0;
 }
-#define RADIO(x, y, w, id, t) DlgItem(&d, x, y, w, 10, id, BS_AUTORADIOBUTTON | WS_TABSTOP, "BUTTON", t)
-#define RADIO1(x, y, w, id, t) DlgItem(&d, x, y, w, 10, id, BS_AUTORADIOBUTTON | WS_TABSTOP | \
-                                       WS_GROUP, "BUTTON", t)       /* erster der Gruppe */
-#define EDIT(x, y, w, id) DlgItem(&d, x, y, w, 12, id, ES_LEFT | ES_AUTOHSCROLL | WS_BORDER | \
-                                  WS_TABSTOP, "EDIT", "")
-#define COMBO(x, y, w, hh, id) DlgItem(&d, x, y, w, hh, id, CBS_DROPDOWNLIST | WS_VSCROLL | \
-                                       WS_TABSTOP, "COMBOBOX", "")
-#define GROUP(x, y, w, hh, t) DlgItem(&d, x, y, w, hh, 0xFFFF, BS_GROUPBOX | WS_GROUP, "BUTTON", t)
 static void a_sys(void)
 {
     struct dlgb d;
@@ -531,6 +535,8 @@ static void a_sys(void)
               ? " Die bisherige Datei \\SWAP\\SWAPPER.DAT l\xE4\xDFt sich danach l\xF6schen." : 0);
 }
 
+#endif
+
 /* ---- Netzwerk ------------------------------------------------------------ */
 static struct fapi_netif ni;
 static struct fapi_netcmd nc;
@@ -594,17 +600,30 @@ static const char *sw(const char *s, const char *k)
         s++, k++;
     return *k ? 0 : s;
 }
-/* letzte DEVICE-Zeile mit TCPIP.SYS -> 1; zerlegt sie */
+/* letzte DEVICE-Zeile mit TCPIP.SYS -> 1; zerlegt sie. In der 7.x die Zeile
+   RUN=DHCP.EXE, die fuer Karte 0 gilt; ohne sie bleibt t_s 0 */
+#ifdef FAPI32
+#define TCP_KEYS 1
+#define TCP_PROG "DHCP.EXE"
+#else
+#define TCP_KEYS 3
+#define TCP_PROG "TCPIP.SYS"
+#endif
+#define TCP_LEN (sizeof(TCP_PROG) - 1)
 static short tcp_load(void)
 {
-    static const char *const key[3] = { "DEVICE", "DEVICEHIGH", "BASEDEV" };
+#ifdef FAPI32
+    static const char *const key[TCP_KEYS] = { "RUN" };
+#else
+    static const char *const key[TCP_KEYS] = { "DEVICE", "DEVICEHIGH", "BASEDEV" };
+#endif
     WORD i, z, v, e;
     const char *a, *s;
     short k, found = 0;
     char __far *b = CFGB;
     for (i = 0; i < cfg_n; i = cfg_next(z)) {
         z = cfg_eol(i);
-        for (k = 0, v = 0; k < 3 && !v; k++)
+        for (k = 0, v = 0; k < TCP_KEYS && !v; k++)
             v = cfg_kw(i, z, key[k]);
         if (!v)
             continue;
@@ -614,20 +633,37 @@ static short tcp_load(void)
             e++;
         cfg_cut(tmp, v, e, sizeof(tmp));
         k = slen(tmp);
-        if (k < 9 || !s_eq(tmp + k - 9, "TCPIP.SYS") ||
-            (k > 9 && tmp[k - 10] != '\\' && tmp[k - 10] != ' ' && tmp[k - 10] != ':'))
+        if (k < (short)TCP_LEN || !s_eq(tmp + k - TCP_LEN, TCP_PROG) ||
+            (k > (short)TCP_LEN && tmp[k - TCP_LEN - 1] != '\\' && tmp[k - TCP_LEN - 1] != ' ' &&
+             tmp[k - TCP_LEN - 1] != ':'))
             continue;
+#ifdef FAPI32                           /* Zeile einer weiteren Karte     */
+        cfg_cut(line, e, z, 130);
+        for (a = line; *a && !sw(a, "/IF:"); a++)
+            ;
+        if (*a && a[4] != '0')
+            continue;
+#endif
         t_s = i;
         t_e = z;
         cfg_cut(n_dev, i, e, sizeof(n_dev));
         cfg_cut(line, e, z, 130);
         found = 1;
     }
-    if (!found)
+    if (!found) {
+#ifdef FAPI32
+        scpy(n_dev, "RUN=DHCP.EXE", sizeof(n_dev));
+        line[0] = 0;
+#else
         return 0;
+#endif
+    }
     n_dhcp = n_fw = n_v6 = 1;
     n_mask = 24;
     n_keep[0] = 0;
+#ifdef FAPI32
+    n_v6 = 0;
+#endif
     for (s = line; *s; ) {              /* Schalter: unsere und fremde    */
         while (*s == ' ' || *s == '\t')
             s++;
@@ -683,6 +719,10 @@ static short first4(void)               /* erste IPv4-Adresse, -1 = keine */
    drei mehr (NET_MAXADDR - 1 Adressen), was uebrig ist, bleibt leer */
 #define N_ST    30
 static short n_row, n_rows;
+#ifdef FAPI32
+static char n_line[300];
+static BYTE h_neu;                      /* anderer Rechnername: Neustart  */
+#endif
 static void row(HWND h)
 {
     if (n_row < n_rows)
@@ -773,6 +813,10 @@ static void net_en(HWND h)
     en(h, 22, f);
     en(h, 23, f);
     en(h, 24, f);
+#ifdef FAPI32                           /* sonst nennt sie der DHCP-Server */
+    en(h, 25, f);
+    en(h, 26, f);
+#endif
 }
 static void put4(HWND h, short id, const BYTE *a)
 {
@@ -842,7 +886,11 @@ static short net_take(HWND h)
             return 0;
         }
     }
+#ifdef FAPI32
+    for (k = 0; k < (n_dhcp ? 0 : 2); k++)
+#else
     for (k = 0; k < 2; k++)
+#endif
         if (!get4(h, 25 + k, n_dns[k])) {
             warn(h, "Die Adresse des DNS-Servers ist ung\xFCltig.", 25 + k);
             return 0;
@@ -862,10 +910,36 @@ static short net_take(HWND h)
         warn(h, "Rechnername: nur Buchstaben, Ziffern und Bindestrich, bis 31 Zeichen.", 27);
         return 0;
     }
+#ifndef FAPI32
     n_fw = is(h, 28);
     n_v6 = is(h, 29);
+#endif
     return 1;
 }
+#ifdef FAPI32
+static void set_host(void)              /* fuer den naechsten Start       */
+{
+    scpy(tmp, "SET HOSTNAME=", 60);
+    scat(tmp, n_host);
+    cfg_put("SET HOSTNAME", tmp);
+}
+/* die Adresse gilt gleich: DHCP.EXE traegt sie ein bzw. holt eine neue */
+static void net_now2(const char *arg)
+{
+    short k;
+    scpy(tmp, "C:\\DOS\\DHCP.EXE ", 60);
+    tmp[0] = cfg_path[0];
+    scat(tmp, n_dhcp ? "/RENEW:0" : arg);
+    DosExecPgm(tmp, EXEC_DETACH);
+    sv_load();
+    k = sv_find("DHCP.EXE");
+    if (n_dhcp && k < sv_n && !sv_pid(k)) {     /* der Dienst erneuert sie */
+        scpy(sv[k].cmd, "DHCP.EXE", sizeof(sv[0].cmd));
+        if (sv_path(k))
+            DosExecPgm(tmp, EXEC_DETACH);
+    }
+}
+#else
 /* /HOST: fuer den naechsten Start; HOSTNAME.EXE setzt den Namen gleich und
    schreibt die Datei HOSTNAME, die ein HOSTNAME /LOAD in der AUTOEXEC.CMD
    vorzieht (5.x hat das Programm nur auf der Platte: fehlt es, reicht
@@ -1328,6 +1402,7 @@ static void a_dom(HWND own)
         GuiSetDlgItemText(own, 27, n_host);
     en(own, 27, !n_dom);
 }
+#endif
 
 static long d_net(HWND h, WORD m, WORD wp, DWORD lp)
 {
@@ -1355,6 +1430,10 @@ static long d_net(HWND h, WORD m, WORD wp, DWORD lp)
             for (wp = 0; wp < 4; wp++) {        /* Vorschlag: was DHCP gab */
                 n_ip[wp] = ni.addr[k].a[12 + wp];
                 n_gw[wp] = net_is4(ni.gw4) ? ni.gw4[12 + wp] : 0;
+#ifdef FAPI32
+                n_dns[0][wp] = net_is4(ni.dns[0]) ? ni.dns[0][12 + wp] : 0;
+                n_dns[1][wp] = net_is4(ni.dns[1]) ? ni.dns[1][12 + wp] : 0;
+#endif
             }
             mask4(mk, ni.addr[k].plen - 96);
         }
@@ -1368,8 +1447,10 @@ static long d_net(HWND h, WORD m, WORD wp, DWORD lp)
         GuiSendDlgItemMessage(h, 27, EM_LIMITTEXT, 31, 0);
         GuiSetDlgItemText(h, 27, n_host);
         en(h, 27, !n_dom);
+#ifndef FAPI32
         chk(h, 28, n_fw);
         chk(h, 29, n_v6);
+#endif
         net_en(h);
         net_now(h);
         center(h);
@@ -1395,17 +1476,23 @@ static long d_net(HWND h, WORD m, WORD wp, DWORD lp)
         case 20: case 21:
             net_en(h);
             return 1;
+#ifndef FAPI32
         case 17:
             a_dom(h);
             return 1;
+#endif
         case IDOK:
             if (!net_take(h))
                 return 1;
             scpy(ts, n_host, sizeof(ts));
             if (!n_dom)
                 GuiGetDlgItemText(h, 27, n_host, sizeof(n_host));
+#ifdef FAPI32
+            h_neu = !s_eq(ts, n_host);  /* erst nach der Zeile RUN=       */
+#else
             if (!n_dom && !s_eq(ts, n_host))
                 set_host();
+#endif
         case IDCANCEL:
             GuiEndDialog(h, wp);
             return 1;
@@ -1424,21 +1511,38 @@ static void a_net(void)
     }
     for (n_if = 0; n_if < 4 && ifget(n_if); n_if++)
         ;
+#ifdef FAPI32
+    if (!n_if) {
+        cfg_free();
+        warn(0, "Dieser Rechner hat keine Netzwerkkarte, die AT-DOS kennt.", 0);
+        return;
+    }
+    tcp_load();
+#else
     if (!tcp_load()) {
         cfg_free();
         warn(0, "Auf diesem Rechner ist kein Netzwerk eingerichtet.\n\nSETUP /HW sucht "
                 "Netzwerkkarten und tr\xE4gt die Treiber in die CONFIG.SYS ein.", 0);
         return;
     }
+#endif
     if (n_if && ifget(0))
         scpy(n_host, ni.host, sizeof(n_host));
     if (!n_host[0] && FAPI_FAILED(DosGetEnv("COMPUTERNAME", n_host, sizeof(n_host))))
         scpy(n_host, "ATDOS", sizeof(n_host));
+#ifndef FAPI32
     dom_load();                 /* Mitglied: Name steht im Rechnerkonto   */
+#endif
     n_rows = n_v6 ? 4 + NET_MAXADDR - 1 : 4;
     y = 9 * (n_rows - 4);                   /* eng gesetzt: muss auf      */
                                             /* 640x480 passen (480 = 240)  */
-    DlgBegin(&d, tpl, sizeof(tpl), WS_POPUP | WS_CAPTION | WS_SYSMENU, -1, -1, 250, 199 + y, title);
+    DlgBegin(&d, tpl, sizeof(tpl), WS_POPUP | WS_CAPTION | WS_SYSMENU, -1, -1, 250,
+#ifdef FAPI32
+             174 + y,
+#else
+             199 + y,
+#endif
+             title);
     COMBO(8, 6, 118, 60, 10);
     DlgItem(&d, 132, 5, 52, 14, 15, BS_PUSHBUTTON | WS_TABSTOP, "BUTTON", "&Erneuern");
     DlgItem(&d, 190, 5, 52, 14, 16, BS_PUSHBUTTON | WS_TABSTOP, "BUTTON", "Frei&geben");
@@ -1456,15 +1560,26 @@ static void a_net(void)
     DlgItem(&d, 8, 129 + y, 56, 10, 0xFFFF, SS_LEFT | WS_GROUP, "STATIC", "&DNS-Server:");
     EDIT(66, 127 + y, 84, 25);
     EDIT(158, 127 + y, 84, 26);
+#ifndef FAPI32
     LBL(66, 140 + y, 178, "Leer: DNS-Server vom DHCP nehmen.");
+#endif
+#ifdef FAPI32
+    LBL(8, 142 + y, 56, "&Rechnername:");
+    EDIT(66, 140 + y, 84, 27);
+#else
     LBL(8, 154 + y, 56, "&Rechnername:");
     EDIT(66, 152 + y, 84, 27);
+#endif
+#ifdef FAPI32
+    okcancel(&d, 156 + y, 250);
+#else
     DlgItem(&d, 158, 151 + y, 84, 14, 17, BS_PUSHBUTTON | WS_TABSTOP, "BUTTON", "D&om\xE4ne...");
     DlgItem(&d, 8, 168 + y, 110, 10, 28, BS_AUTOCHECKBOX | WS_TABSTOP, "BUTTON",
             "Fire&wall einschalten");
     DlgItem(&d, 124, 168 + y, 118, 10, 29, BS_AUTOCHECKBOX | WS_TABSTOP, "BUTTON",
             "IPv&6 verwenden");
     okcancel(&d, 181 + y, 250);
+#endif
     if (GuiDialogBox(tpl, d.n, 0, d_net, 0) != IDOK) {
         cfg_free();
         return;
@@ -1480,7 +1595,11 @@ static void a_net(void)
             cat4(line, n_gw);
         }
     }
+#ifdef FAPI32
+    if (!n_dhcp && !zero(n_dns[0], 4)) {
+#else
     if (!zero(n_dns[0], 4)) {
+#endif
         scat(line, " /DNS:");
         cat4(line, n_dns[0]);
         if (!zero(n_dns[1], 4)) {
@@ -1488,6 +1607,7 @@ static void a_net(void)
             cat4(line, n_dns[1]);
         }
     }
+#ifndef FAPI32
     if (n_hsw[0]) {
         scat(line, " /HOST:");
         scat(line, n_hsw);
@@ -1496,7 +1616,26 @@ static void a_net(void)
         scat(line, " /NOFW");
     if (!n_v6)
         scat(line, " /NOIPV6");
+#endif
     scat(line, n_keep);
+#ifdef FAPI32
+    scpy(n_line, line, sizeof(n_line));     /* finish braucht line    */
+    for (k = t_s; k < (short)t_e && CFGB[k] == n_line[k - t_s]; k++)
+        ;
+    y = !t_e || k < (short)t_e || n_line[t_e - t_s];
+    if (t_e)
+        cfg_line(t_s, t_e, line);
+    else
+        cfg_put("RUN=DHCP.EXE", line);
+    if (y)
+        net_now2(n_line + slen(n_dev) + 1);
+    if (h_neu) {
+        set_host();
+        finish(0, 0);
+    } else if (cfg_save())
+        warn(0, "Die CONFIG.SYS lie\xDF sich nicht schreiben. Die Adresse gilt nur bis zum "
+                "Ausschalten.", 0);
+#else
     if (slen(line) > 127) {
         warn(0, "Die Zeile DEVICE=TCPIP.SYS w\xFCrde l\xE4nger als 127 Zeichen. Es wurde "
                 "nichts ge\xE4ndert.", 0);
@@ -1505,6 +1644,7 @@ static void a_net(void)
     }
     cfg_line(t_s, t_e, line);
     finish(0, 0);
+#endif
 }
 
 #include "ctl_con.c"
@@ -1527,8 +1667,10 @@ void main(void)
         a_con();
     else if (upc(*a) == 'D')
         a_svc();
+#ifndef FAPI32
     else
         a_sys();
+#endif
     GuiTerm();
     DosExit(0);
 }

@@ -33,7 +33,7 @@
 #include "../include/drv.h"
 
 #ifdef FAPI32                           /* 7.x: was es dort schon gibt    */
-#define NAPP    10
+#define NAPP    15
 #elif defined(CPU386)
 #define NAPP    18
 #else
@@ -58,7 +58,8 @@ static BYTE tpl[2200];
 #ifdef FAPI32
 static const char *const app_name[NAPP] = {
     "Farben", "Maus", "Tastatur", "Datum/Uhrzeit", "L\xE4ndereinst.", "Schriftarten",
-    "Desktop", "Anschl\xFCsse", "Drucker", "Klang" };
+    "Desktop", "Anschl\xFCsse", "Drucker", "Klang",
+    "Netzwerk", "Konsole", "Dienste\0", "Ger\xE4te", "MIDI-Mapper" };
 static const char *const app_info[NAPP] = {
     "\xC4ndert die Farben, speichert eigene Schemata.",
     "Stellt Geschwindigkeit und Tasten der Maus ein.",
@@ -69,7 +70,12 @@ static const char *const app_info[NAPP] = {
     "Hintergrundbild, Muster, Bildschirmschoner.",
     "Stellt die seriellen Anschl\xFCsse ein.",
     "W\xE4hlt Standarddrucker, Anschluss und Papier.",
-    "Kl\xE4nge f\xFCr Ereignisse und Lautst\xE4rke." };
+    "Kl\xE4nge f\xFCr Ereignisse und Lautst\xE4rke.",
+    "IP-Adresse, DNS, Rechnername.",
+    "Farben und Cursor der Befehlszeile.",
+    "Startet und beendet Hintergrundprogramme.",
+    "Zeigt Ger\xE4te und ihre Treiber.",
+    "Verteilt MIDI-Kan\xE4le auf Ger\xE4te und Kl\xE4nge." };
 #else
 static const char *const app_name[NAPP] = {
     "Farben", "Anzeige", "Maus\0", "Tastatur", "Datum/Uhrzeit",
@@ -1516,7 +1522,10 @@ static void open_app(short i)
     if (f[i])
         f[i]();
     else
-        run_app(i == 5 ? "CTLDESK.EXE SCHRIFTEN" : "CTLDESK.EXE DESKTOP");
+        run_app(i == 5 ? "CTLDESK.EXE SCHRIFTEN" : i == 6 ? "CTLDESK.EXE DESKTOP" :
+                i == 10 ? "CTLSYS.EXE NETZWERK" : i == 11 ? "CTLSYS.EXE KONSOLE" :
+                i == 12 ? "CTLSYS.EXE DIENSTE" :
+                i == 13 ? "DEVMGR.EXE" : "CTLMIDI.EXE");
 }
 #else
 #include "ctl_cpl.c"                    /* fremde Module (.CPL)           */

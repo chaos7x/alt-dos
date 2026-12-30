@@ -18,7 +18,7 @@ Klicken Sie auf ein grünes Wort, um das Thema zu öffnen. In den meisten Progra
 @nur 7
 [[PROGMAN|Programm-Manager]] :: Programme in Gruppen ordnen und starten
 [[WINFILE|Datei-Manager]] :: Dateien und Verzeichnisse
-[[CONTROL|Systemsteuerung]] :: Aussehen und Geräte einstellen
+[[CONTROL|Systemsteuerung]] :: Aussehen, Geräte und Netzwerk einstellen
 @alle
 [[PRINTMAN|Druck-Manager]] :: wartende Druckaufträge
 [[TASKMGR|Task-Manager]] :: laufende Programme, Auslastung
@@ -53,8 +53,8 @@ Klicken Sie auf ein grünes Wort, um das Thema zu öffnen. In den meisten Progra
 [[MEDIA|Medienwiedergabe]] :: Videos, Klänge und MIDI
 [[CDPLAYER|CD-Spieler]] :: Audio-CDs
 [[SOUNDREC|Klangrecorder]] :: Klänge aufnehmen
-@nur 6
 [[CTLMIDI|MIDI-Mapper]] :: MIDI-Kanäle zuordnen
+@nur 6
 [[CTLAWE|Klangbank]] :: Klänge für die AWE32/64 laden
 
 @alle

@@ -54,7 +54,7 @@ Unter „Aufnahme“ wählen Sie, wie gut ein neuer Klang wird und ob er vom Mik
 Wie laut aufgenommen wird, stellen Sie in der Befehlszeile ein, zum Beispiel mit MIXER MIC 60. Dort nimmt auch REC auf, mit REC Datei.MID das Spiel auf einem MIDI-Keyboard.
 
 Eine Sound Blaster kann nur aufnehmen oder spielen. Während der Aufnahme sind andere Klänge dort nicht zu hören.
-@nur 6
+@alle
 
 @thema CTLMIDI MIDI-Mapper
 @stichwort MIDI; Synthesizer; General MIDI; MT-32; Klangtabelle
@@ -73,6 +73,10 @@ MT-32 :: für einen Roland MT-32 am Anschluss
 Eine Klangtabelle tauscht Klänge und ändert ihre Lautstärke. Eine Tastentabelle tauscht Noten, meist für das Schlagzeug. Tabellen, die noch benutzt werden, lassen sich nicht löschen.
 
 Die Wahl gilt ab dem nächsten Abspielen.
+@nur 7
+
+Diese Fassung kennt nur die FM-Synthese der Soundkarte. Kanäle, die an den MIDI-Anschluss gehen sollen, bleiben stumm, wenn andere auf FM stehen. Steht gar keiner auf FM, geht alles an die Soundkarte.
+@nur 6
 
 @thema CTLAWE Klangbank
 @stichwort AWE32; AWE64; SoundFont; Wavetable; SBK-Dateien; SF2-Dateien; Klangbank

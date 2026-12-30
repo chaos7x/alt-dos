@@ -223,7 +223,7 @@ AT-DOS startet auch von HPFS, NTFS und ext2 bis ext4. SETUP fragt beim Einrichte
 @nur 6
 @stichwort Einstellungen; Farben; Bildschirmschoner; Maus, einstellen; Drucker einrichten; Schriftarten, installieren; Netzwerk, einstellen; Auflösung
 @nur 7
-@stichwort Einstellungen; Farben; Bildschirmschoner; Maus, einstellen; Drucker einrichten; Schriftarten, installieren; Hintergrundbild
+@stichwort Einstellungen; Farben; Bildschirmschoner; Maus, einstellen; Drucker einrichten; Schriftarten, installieren; Netzwerk, einstellen; IP-Adresse; Dienste; Hintergrundbild
 @alle
 Jedes Symbol öffnet einen Bereich. Die meisten Änderungen gelten sofort.
 
@@ -253,7 +253,9 @@ Drucker :: Standarddrucker, Anschluss und Papier
 Anschlüsse :: serielle Anschlüsse COM1 bis COM4
 Klang :: Lautstärke und Systemklänge
 @nur 6
+@alle
 [[CTLMIDI|MIDI-Mapper]] :: MIDI-Kanäle zuordnen
+@nur 6
 [[CTLAWE|Klangbank]] :: Klänge für die AWE32/64, Knopf im Bereich „Klang“
 [[DEVMGR|Geräte]] :: Liste der Geräte und Treiber
 
@@ -265,6 +267,16 @@ Dienste :: Programme, die beim Start im Hintergrund laufen
 
 Das Land und Einträge der CONFIG.SYS gelten erst nach einem Neustart. Module von Windows (.CPL) im Verzeichnis \DOS\SYSTEM erscheinen als weitere Symbole.
 @nur 7
+[[DEVMGR|Geräte]] :: Liste der Geräte und Treiber
+
+== System
+Netzwerk :: Adresse, DNS-Server, Rechnername
+Konsole :: Farben und Cursor der Befehlszeile im Fenster
+Dienste :: Programme, die im Hintergrund laufen
+
+„Netzwerk“ gilt sofort und nach jedem Neustart. „Automatisch beziehen“ holt die Adresse vom Router. Der Rechnername gilt nach einem Neustart.
+
+Unter „Dienste“ starten und beenden Sie Hintergrundprogramme. „Beim Systemstart starten“ trägt sie in die CONFIG.SYS ein.
 
 Das Land gilt erst nach einem Neustart.
 

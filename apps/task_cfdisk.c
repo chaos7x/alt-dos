@@ -572,7 +572,12 @@ static int editable(unsigned d)
 }
 
 static const char *const fsn[] = {
-#ifdef CPU386
+#ifdef FAPI32
+    "FAT    bis 2 GB, auch f\x81r MS-DOS und Windows",
+    "FAT32  gro\xE1" "e Partitionen, ab Windows 95 OSR2",
+    "HPFS   lange Namen, oder NTFS",
+    "ext2   Linux (ext2, ext3 oder ext4)"
+#elif defined(CPU386)
     "FAT    bis 2 GB, auch f\x81r MS-DOS und Windows",
     "FAT32  gro\xE1" "e Partitionen, ab Windows 95 OSR2",
     "HPFS   lange Namen, wie OS/2",
@@ -611,7 +616,7 @@ static void cmd_new(void)
         log = k;
     }
     fs = choose(" Dateisystem ", fsn, sizeof(fsn) / sizeof(fsn[0]),
-#ifdef CPU386
+#if defined(CPU386) || defined(FAPI32)
                 r->size >= 512UL * MB ? 1 : 0);
 #else
                 0);
@@ -619,7 +624,7 @@ static void cmd_new(void)
     draw_all();
     if (fs < 0)
         return;
-#ifndef CPU386
+#if !defined(CPU386) && !defined(FAPI32)
     if (fs)
         fs = FS_HPFS;
 #endif
