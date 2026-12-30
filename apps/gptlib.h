@@ -31,6 +31,10 @@ struct gpt {
     unsigned long  start, size;         /* gpt_get                       */
 };
 
+#ifdef FAPI32
+extern unsigned char gpt_ss;            /* vorher setzen: 512 << gpt_ss Byte je Sektor */
+#endif
+
 /* MBR (Sektor 0) muss in b stehen -> GPT_* */
 int gpt_open(struct gpt *g, unsigned h, unsigned char *b, unsigned long total);
 /* Eintrag i; 0 = leer. Hinter 2 TB: size = 0 */

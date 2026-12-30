@@ -39,23 +39,68 @@ int irqwait(struct irqwait *w, int (*done)(void *), void *arg, uint32_t ms)
     return 0;
 }
 
+static int send(struct dmadev *d, int op, uint64_t lba, uint32_t n,
+                const struct dmaseg *s, unsigned ns)
+{
+    struct blkdev *b = &d->b;
+    int r, tries = 0;
+
+    while ((r = b->changed ? -1 : d->go(d, op, lba >> b->ss, n >> b->ss, s, ns)) != 0 &&
+           !b->changed && ++tries < 3)
+        ;
+    if (!r)
+        return 0;
+    if (!b->changed && (op != D_READ || !b->quiet))     /* sonst: anderer oder kein */
+        kprintf("%s: ab Sektor %llu nicht %s (Fehler %02x)\n", b->name,    /* Datentraeger */
+                lba >> b->ss, op == D_READ ? "lesbar" : "beschreibbar", d->err);
+    return NK_E_IO;
+}
+
+/* Ein Stueck eines groesseren Sektors: ganz lesen, zum Schreiben aendern und
+ * zurueck. *n: so weit kommt es */
+static int edge(struct dmadev *d, int op, uint64_t lba, uint32_t *n,
+                void *const *pg, uint32_t sec)
+{
+    uint32_t all = 1UL << d->b.ss, o = (uint32_t)lba & (all - 1), i;
+    struct dmaseg s = { hal_v2p(d->edge), all * 512 };
+    int r;
+
+    if (*n > all - o)
+        *n = all - o;
+    r = send(d, D_READ, lba - o, all, &s, 1);
+    if (r)
+        return r;
+    for (i = 0; i < *n; i++) {
+        uint8_t *p = (uint8_t *)pg[(sec + i) >> 3] + ((sec + i) & 7) * 512;
+        uint8_t *q = (uint8_t *)d->edge + (o + i) * 512;
+        memcpy(op == D_READ ? p : q, op == D_READ ? q : p, 512);
+    }
+    return op == D_READ ? 0 : send(d, D_WRITE, lba - o, all, &s, 1);
+}
+
 static int xfer(struct blkdev *b, int op, uint64_t lba, uint32_t n,
                 void *const *pg, uint32_t sec)
 {
     struct dmadev *d = (struct dmadev *)b;
     struct dmaseg s[DMA_SEGS];
+    uint32_t part = (1UL << b->ss) - 1;
     int r = 0;
 
     if (lba >= b->sectors || n > b->sectors - lba)
         return NK_E_IO;
     mutex_lock(d->lock);
     while (n && !r) {
-        uint32_t k = 0, ns = 0, m, p, tries = 0;
-        while (k < n && k < d->maxsec) {
+        uint32_t k = 0, ns = 0, m, p, end = n & ~part;
+        if (part && (!end || (lba | sec) & part)) {
+            k = n;
+            r = edge(d, op, lba, &k, pg, sec);
+            end = 0;                    /* mehr nicht in dieser Runde */
+        }
+        while (k < end && k < d->maxsec) {
             uint32_t at = sec + k, o = at & 7;
             m = 8 - o;
-            if (m > n - k)
-                m = n - k;
+            if (m > end - k)
+                m = end - k;
             if (m > d->maxsec - k)
                 m = d->maxsec - k;
             p = hal_v2p(pg[at >> 3]) + o * 512;
@@ -69,18 +114,8 @@ static int xfer(struct blkdev *b, int op, uint64_t lba, uint32_t n,
             }
             k += m;
         }
-        while ((r = b->changed ? -1 : d->go(d, op, lba, k, s, ns)) != 0 &&
-               !b->changed && ++tries < 3)
-            ;
-        if (r && b->changed)            /* anderer oder kein Datentraeger */
-            r = NK_E_IO;
-        else if (r) {
-            if (op != D_READ || !b->quiet)
-                kprintf("%s: ab Sektor %llu nicht %s (Fehler %02x)\n", b->name,
-                    lba, op == D_READ ? "lesbar" : "beschreibbar",
-                    d->err);
-            r = NK_E_IO;
-        }
+        if (ns)
+            r = send(d, op, lba, k, s, ns);
         lba += k;
         sec += k;
         n -= k;
@@ -251,16 +286,30 @@ void cd_add(struct cdrom *c, const char *what)
     }
 }
 
+int dma_ssize(struct dmadev *d, uint32_t bytes)
+{
+    for (d->b.ss = 0; d->b.ss < 4; d->b.ss++)
+        if (bytes == 512UL << d->b.ss)
+            return 0;
+    return -1;
+}
+
 void dma_add(struct dmadev *d, uint64_t sectors, const char *what)
 {
     setup(d);
-    d->b.sectors = sectors;
+    if (d->b.ss) {
+        uint32_t p = page_alloc();
+        if (p == NOPAGE)
+            return;
+        d->edge = hal_p2v(p);
+    }
+    d->b.sectors = sectors <<= d->b.ss;
     d->b.dev = dev_disk(&d->b, what);
     if (d->b.release) {
         blk_plug(&d->b, what);
         return;
     }
-    kprintf("%s: %s, %u MB%s\n", d->b.name, what,
-            (unsigned)(sectors >> 11), d->b.ro ? ", nur lesbar" : "");
+    kprintf("%s: %s, %u MB%s%s\n", d->b.name, what, (unsigned)(sectors >> 11),
+            d->b.ss == 3 ? ", Sektoren zu 4 KB" : "", d->b.ro ? ", nur lesbar" : "");
     blk_add(&d->b);
 }

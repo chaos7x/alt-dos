@@ -222,14 +222,15 @@ static struct blkdev *add_disk(struct sdev *d, uint8_t *buf, const char *what)
         } else
             n--;                        /* so weit reichen 10 Byte */
     }
-    if (bs != 512) {
-        kprintf("SCSI %u:%u: %s, %u Byte je Sektor gehen noch nicht\n", d->t,
-                d->l, what, (unsigned)bs);
-        return 0;
-    }
     if (!(k = kmalloc(sizeof *k)))
         return 0;
     memset(k, 0, sizeof *k);
+    if (dma_ssize(&k->m, bs)) {
+        kprintf("SCSI %u:%u: %s, %u Byte je Sektor gehen nicht\n", d->t,
+                d->l, what, (unsigned)bs);
+        kfree(k);
+        return 0;
+    }
     scsi_cdb(d, 0x1A);                  /* MODE SENSE(6): schreibgeschuetzt? */
     d->cdb[2] = 0x3F;                   /* Der Kopf genuegt. Genau so viel */
     d->cdb[4] = s.len = 4;              /* wie angefordert: der AHA-1542 */

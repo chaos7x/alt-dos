@@ -43,6 +43,7 @@ void main(void)
 {
     static struct fapi_fsinfo fi;
     static struct fapi_sysinfo si;
+    static struct fapi_diskinfo di;
     char efi[] = "X:\\EFI\\BOOT\\BOOTX64.EFI";
     static char what[FAPI_ARGLEN];
     const char *kind = 0;
@@ -95,6 +96,8 @@ void main(void)
         stop(1, "Nur Festplatten und Sticks lassen sich umwandeln.\n");
     if (!FAPI_FAILED(h) && same(fi.fsname, kind))
         stop(1, "Das Laufwerk hat dieses Dateisystem schon.\n");
+    if (!FAPI_FAILED(h) && fi.disk && !DosDiskInfo(fi.disk - 1U, &di) && di.bsize > 512)
+        stop(1, "CONVERT geht nur auf Platten mit Sektoren zu 512 Byte.\n");
 
     efi[0] = (char)('A' + d);
     if (kind[0] != 'F' && !DosSysInfo(&si) && same(si.bios_name, "UEFI") && !FAPI_FAILED(h = DosOpen(efi))) {

@@ -246,6 +246,9 @@ Kernel: native API (neutral, nur für Subsysteme, wie ntdll bei NT)
   wie FAPI16, aber 32 Bit mit flachen Zeigern. Vorbild OS/2 2.0
   (`Dos32*`-Aufrufe, alte 16-Bit-Programme über Thunks). Gewinn: die
   Werkzeuge aus 6.x müssen großteils nur neu übersetzt werden.
+- **Eigene FAPI32-Fassung vor Win32** (Leitlinie des Nutzers, 30.12.2026):
+  Win32 ist eher für die großen Programme da; wo wir ein Programm selbst
+  als FAPI32-Fassung machen können, tun wir das.
 - **FAPI16** bleibt für FX-2-Programme und wird per Thunk auf FAPI32
   umgesetzt.
 - **FAPI32 nimmt Namen und Fehlernummern der `Dos*`-Aufrufe von OS/2

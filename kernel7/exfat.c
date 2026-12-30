@@ -307,20 +307,21 @@ static int exfat_mount(struct volume *v)
     struct exfat *f = kmalloc(sizeof *f);
     const uint8_t *p;
     struct walk w;
-    uint32_t i;
+    uint32_t i, ss;
 
     if (!f)
         return NK_E_NOMEM;
     memset(f, 0, sizeof *f);
     v->priv = f;
     p = fs_sector(v, &f->m, 0);
-    if (!p || p[108] != 9 || p[109] > 16 || rd32(p + 76))
-        goto nein;                      /* nur Sektoren zu 512 Byte, unter 2 TB */
-    f->fat = rd32(p + 80);
-    f->heap = rd32(p + 88);
+    if (!p || p[108] < 9 || p[108] > 12 || p[108] + p[109] > 25 || rd32(p + 76))
+        goto nein;                      /* Sektoren zu 512 bis 4096 Byte, unter 2 TB */
+    ss = p[108] - 9U;
+    f->fat = rd32(p + 80) << ss;
+    f->heap = rd32(p + 88) << ss;
     f->nclus = rd32(p + 92);
     n.start = rd32(p + 96);
-    f->csh = p[109];
+    f->csh = (uint8_t)(p[109] + ss);
     v->serial = rd32(p + 100);
     if (n.start - 2 >= f->nclus || f->nclus >= 0x7FFFFFF0UL || f->heap >= v->sectors ||
         f->nclus > (v->sectors - f->heap) >> f->csh)

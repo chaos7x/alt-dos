@@ -11,6 +11,8 @@ struct fmt {
     uint16_t heads, spt;
     uint8_t  bits;                      /* 12, 16, 32; 0 = passend zur Groesse */
     uint8_t  floppy;                    /* Aufbau wie MS-DOS auf Disketten */
+    uint8_t  ss;                        /* Sektoren der Platte: 512 << ss Byte; alles hier
+                                         * zaehlt zu 512 */
     uint8_t  quick;                     /* Oberflaeche nicht pruefen */
     uint32_t serial, stamp;             /* stamp: FAT-Datum << 16 | Zeit */
     char     label[12];                 /* gross; "" = keine */

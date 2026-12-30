@@ -1798,6 +1798,8 @@ static int boot_ok(const uint8_t *b)
 static uint32_t boot_copy(uint8_t *b)
 {
     uint32_t i, s;
+    if (!chk_read(vol.sectors - 8, 1, b) && boot_ok(b) && rd16(b + 11) == 4096)
+        return vol.sectors - 8;         /* Platte mit Sektoren zu 4 KB */
     for (i = 0; i <= 8; i = i ? i * 2 : 1) {
         s = !i ? vol.sectors - 1 : (vol.sectors - 1) / i / 2 * i;
         if (!chk_read(s, 1, b) && boot_ok(b))
@@ -1899,7 +1901,7 @@ static int copies(void)
         s = 1;
     if (s && !rd32(b + 0x2C) && alle < vol.sectors &&
         bad(NONE, "Die Kopie des Bootsektors weicht ab")) {
-        if (chk_write(vol.sectors - 1, 1, b))
+        if (chk_write(vol.sectors - (rd16(b + 11) == 4096 ? 8 : 1), 1, b))
             r = NK_E_IO;
         fixed += !r;
     }

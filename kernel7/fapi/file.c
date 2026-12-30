@@ -279,7 +279,7 @@ unsigned DosDiskInfo(unsigned n, struct fapi_diskinfo *di)
         return r == NK_E_NOTFOUND ? FAPI_ERR_NODRIVE : lib_err(r);
     memset(di, 0, sizeof *di);
     di->sectors = d.sectors_hi ? 0xFFFFFFFFUL : d.sectors_lo;  /* bis 2 TB */
-    di->bsize = 512;
+    di->bsize = d.sector ? d.sector : 512;
     memcpy(di->driver, d.name, sizeof d.name);
     di->nvol = (unsigned char)d.volumes;
     di->heads = d.heads;
@@ -715,6 +715,8 @@ unsigned DosQFSInfo(unsigned d, struct fapi_fsinfo *fi)
         fi->flags |= FSI_READONLY;
     if (v.flags & NKV_SERVED)
         fi->flags |= FSI_REMOTE;
+    if (v.flags & NKV_GPT)
+        fi->flags |= FSI_GPT;
     if (v.flags & NKV_FLOPPY)
         fi->flags |= FSI_REMOVABLE;
     if (v.flags & NKV_NOMEDIA)

@@ -120,6 +120,16 @@ void wipe83(unsigned long start, unsigned char type)
     rw(start + 128, 1);
 }
 
+/* In den Tabellen stehen Sektoren der Platte, hier zaehlt alles zu 512 */
+#ifdef FAPI32
+#define IN(v)     ((unsigned long)(v) << gpt_ss)
+#define OUT(v)    ((unsigned long)(v) >> gpt_ss)
+#else
+#define gpt_ss    0
+#define IN(v)     (v)
+#define OUT(v)    (v)
+#endif
+
 /* LBA -> CHS-Feld (3 Byte); ueber 1023 Zylindern die Grenzwerte */
 static void chs(unsigned char *p, unsigned long lba)
 {
@@ -139,7 +149,7 @@ static void set_entry(unsigned char *e, unsigned char boot, unsigned char type,
                       unsigned long rel, unsigned long abs, unsigned long size)
 {
     unsigned i;
-    if (type && e[4] == type && get32(e + 8) == rel && get32(e + 12) == size) {
+    if (type && e[4] == type && get32(e + 8) == OUT(rel) && get32(e + 12) == OUT(size)) {
         e[0] = boot;                    /* unveraendert: CHS bleibt      */
         return;
     }
@@ -151,8 +161,8 @@ static void set_entry(unsigned char *e, unsigned char boot, unsigned char type,
     chs(e + 1, abs);
     e[4] = type;
     chs(e + 5, abs + size - 1);
-    put32(e + 8, rel);
-    put32(e + 12, size);
+    put32(e + 8, OUT(rel));
+    put32(e + 12, OUT(size));
 }
 
 /* Beginnt das Medium gleich mit einem Dateisystem (viele Sticks), stehen
@@ -170,7 +180,7 @@ static int no_table(void)
     }
     if (x == 8 || n == 8)
         return 1;
-    if (sec[11] || sec[12] != 2 || !sec[13] || !sec[16] || sec[16] > 2 || sec[21] < 0xF0)
+    if (sec[11] || sec[12] != 2 << gpt_ss || !sec[13] || !sec[16] || sec[16] > 2 || sec[21] < 0xF0)
         return 0;
     for (i = 0, e = sec + 0x1BE; i < 4; i++, e += 16) {
         if (e[0] & 0x7F)
@@ -204,8 +214,8 @@ int load_disk(void)
         }
         pt[i].boot = e[0];
         pt[i].type = e[4];
-        pt[i].start = get32(e + 8);
-        pt[i].size = get32(e + 12);
+        pt[i].start = IN(get32(e + 8));
+        pt[i].size = IN(get32(e + 12));
         if (!pt[i].type)
             continue;
         if (e[5] > mh) mh = e[5];       /* Geometrie aus den Endwerten  */
@@ -213,6 +223,12 @@ int load_disk(void)
         if (is_ext(pt[i].type) && ext == 4)
             ext = i;
     }
+#ifdef FAPI32
+    if (gpt_ss) {                       /* dort muss jede Spur passen   */
+        heads = 64;
+        spt = 32;
+    } else
+#endif
     if (di.heads && di.spt) {           /* Geometrie des BIOS (wie FreeDOS
                                            und MS-DOS per INT 13h/08h)  */
         heads = di.heads;
@@ -228,7 +244,7 @@ int load_disk(void)
         spt = 63;
     }
     cylsz = heads * spt;
-    if (di.heads) {                     /* wie MS-DOS nur ganze Zylinder
+    if (di.heads && !gpt_ss) {          /* wie MS-DOS nur ganze Zylinder
                                            bis zum letzten des BIOS -
                                            dahinter liest MS-DOS per INT 13h
                                            nicht (angebrochener Zylinder am
@@ -283,8 +299,8 @@ int load_disk(void)
                 lg[nlg].ebr = ebr;
                 lg[nlg].boot = e[0];
                 lg[nlg].type = e[4];
-                lg[nlg].start = ebr + get32(e + 8);
-                lg[nlg].size = get32(e + 12);
+                lg[nlg].start = ebr + IN(get32(e + 8));
+                lg[nlg].size = IN(get32(e + 12));
                 /* der erste EBR liegt fest am Anfang der erweiterten
                    Partition; rueckt das Laufwerk in der Kette nach hinten,
                    kommt sein EBR eine Spur davor */
@@ -293,7 +309,7 @@ int load_disk(void)
                 nlg++;
             }
             e += 16;
-            next = get32(e + 8);
+            next = IN(get32(e + 8));
             if (!is_ext(e[4]) || !next || pt[ext].start + next == ebr)
                 break;
             ebr = pt[ext].start + next;
@@ -326,15 +342,15 @@ static void gpt_entry(unsigned i, unsigned char *e)
     unsigned k, n;
     for (k = 0; k < nlg && lg[k].ebr != i; k++)
         ;
-    if (k == nlg || get32(e + GE_START) != lg[k].start ||
-        get32(e + GE_END) != lg[k].start + lg[k].size - 1) {
+    if (k == nlg || get32(e + GE_START) != OUT(lg[k].start) ||
+        get32(e + GE_END) != OUT(lg[k].start + lg[k].size) - 1) {
         for (n = 0; n < gp.esize; n++)
             e[n] = 0;
         if (k == nlg)
             return;
         gpt_guid(e + GE_GUID);
-        gpt_put32(e + GE_START, lg[k].start);
-        gpt_put32(e + GE_END, lg[k].start + lg[k].size - 1);
+        gpt_put32(e + GE_START, OUT(lg[k].start));
+        gpt_put32(e + GE_END, OUT(lg[k].start + lg[k].size) - 1);
     }
     gpt_kind(e, lg[k].type);            /* GT_OTHER laesst die Art stehen */
     e[GE_ATTR] = (unsigned char)((e[GE_ATTR] & ~GA_BOOT) | (lg[k].boot ? GA_BOOT : 0));
@@ -357,7 +373,7 @@ int write_gpt(void)
         e[4] = GPT_PROT;
         e[5] = e[6] = e[7] = 0xFF;
         e[8] = 1;
-        put32(e + 12, raw_secs - 1);
+        put32(e + 12, OUT(raw_secs) - 1);
         sec[510] = 0x55;
         sec[511] = 0xAA;
         return rw(0, 1);
@@ -688,6 +704,10 @@ int open_disk(unsigned n, int lock)
     close_disk();
     if (DosDiskInfo(n, &di) != 0)
         return -1;
+#ifdef FAPI32
+    for (gpt_ss = 0; di.bsize > 512U << gpt_ss; gpt_ss++)
+        ;
+#endif
     hd = DosOpenDisk(n, (lock == 2 ? DRV_OPEN_TABLE : lock ? DRV_OPEN_LOCK :
                          DRV_OPEN_READ) | DRV_OPEN_LBA);
     if (FAPI_FAILED(hd)) {

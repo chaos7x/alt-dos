@@ -171,8 +171,10 @@ struct nk_diskinfo {        /* NK_DISKINFO; NK_E_NOTFOUND = keine solche */
     char name[12];          /* Anschluss, "IDE 0" */
     uint32_t flags;         /* NKDF_* */
     uint32_t volumes;       /* Laufwerke mit Buchstaben darauf */
-    uint16_t cyls, heads, spt, rsv;     /* wie das BIOS sie sieht, 0 = nicht;
+    uint16_t cyls, heads, spt;          /* wie das BIOS sie sieht, 0 = nicht;
                                          * cyls hoechstens 1024 */
+    uint16_t sector;        /* Byte je Sektor der Platte; danach zaehlen die
+                             * Partitionstabellen und Bootsektoren darauf */
 };
 #define NKDF_READONLY    1
 #define NKDF_SYSTEM      2  /* das Startlaufwerk liegt darauf */
@@ -264,6 +266,7 @@ struct nk_volinfo {
 #define NKV_CD          64
 #define NKV_SERVED     128  /* ein Programm bedient es (NK_FS_ATTACH) */
 #define NKV_LOST       256  /* Schreibfehler, einzelne Daten gingen verloren */
+#define NKV_GPT       1024  /* steht in einer GUID-Tabelle, type nennt nur die Art */
 #define NKV_FSRO       512  /* dieses Dateisystem wird nur gelesen; formatieren geht */
 
 /* Einsprung eines Programms: _start(args, env, env_len), beides auf seinem

@@ -1230,7 +1230,7 @@ static int fat_label(struct volume *v, const char *name)
         e = sector_w(v, at);
         if (!e)
             return f->err;
-        i = f->bits == 32 ? rd16(e + 50) : 0;
+        i = f->bits == 32 ? rd16(e + 50) * (rd16(e + 11) >> 9) : 0;
         if (e[bs - 5] == 0x29 && rd16(e + 510) == 0xAA55)
             memcpy(e + bs, *name ? l : "NO NAME    ", 11);
         if (at || !i || i >= f->fat)
@@ -1270,7 +1270,7 @@ static int fat_mount(struct volume *v)
     struct fsnode n = { .id = ID_ROOT, .attr = NKA_DIR };
     struct fat *f = kmalloc(sizeof *f);
     const uint8_t *b;
-    uint32_t spc, res, nfat, rootent, total, per, i;
+    uint32_t spc, res, nfat, rootent, total, per, i, ss;
 
     if (!f)
         return NK_E_NOMEM;
@@ -1279,20 +1279,27 @@ static int fat_mount(struct volume *v)
     b = sector(v, 0);
     if (!b)
         goto nein;
-    spc = b[13];
-    res = rd16(b + 14);
+    ss = rd16(b + 11) >> 9;             /* groessere Sektoren: hier zaehlt alles zu 512 */
+    if (b[510] != 0x55 || b[511] != 0xAA || rd16(b + 11) & 511 || !ss || ss > 8 || ss & (ss - 1))
+        goto nein;
+    spc = b[13] * ss;
+    res = rd16(b + 14) * ss;
     nfat = b[16];
     rootent = rd16(b + 17);
     total = rd16(b + 19) ? rd16(b + 19) : rd32(b + 32);
     per = rd16(b + 22) ? rd16(b + 22) : rd32(b + 36);
-    if (b[510] != 0x55 || b[511] != 0xAA || rd16(b + 11) != 512 || !spc ||
+    if (total > v->sectors / ss || per > total)
+        goto nein;
+    total *= ss;
+    per *= ss;
+    if (!spc ||
         (spc & (spc - 1)) || !res || !nfat || nfat > 2 || !per ||
-        total > v->sectors || per > total / nfat)
+        per > total / nfat)
         goto nein;
     f->shift = (uint8_t)__builtin_ctzl(spc);
     f->fat = res;
     f->root = res + nfat * per;
-    f->root_n = (rootent * 32 + 511) >> 9;
+    f->root_n = (rootent * 32 + ss * 512 - 1) / (ss * 512) * ss;
     f->data = f->root + f->root_n;
     if (f->data >= total)
         goto nein;
@@ -1328,7 +1335,7 @@ static int fat_mount(struct volume *v)
             f->fat += (b[40] & 15U) * per;
             f->copies = 1;
         }
-        i = rd16(b + 48);
+        i = rd16(b + 48) * ss;
         if (i && i < res && (b = sector(v, i)) != 0 &&
             rd32(b) == 0x41615252UL && rd32(b + 484) == 0x61417272UL) {
             f->info = i;

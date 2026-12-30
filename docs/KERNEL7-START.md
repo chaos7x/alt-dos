@@ -386,8 +386,41 @@ nicht. AHCI, VirtIO und NVMe rechnen selbst so, SCSI-Platten ab 2 TB bekommen
 an virtio-scsi und USB die Befehle mit 16 Byte. Die alten SCSI-Karten enden bei
 2 TB, ihre Kerne kennen nur kurze Befehle.
 
-Grenzen: nur Sektoren zu 512 Byte (sonst Meldung; bei NVMe häufig 4 KB, wenn
-jemand die Platte umgestellt hat), kein Umstecken der Platten im Betrieb. Eine nur lesbare Platte lehnt Schreiben ab.
+Grenzen: kein Umstecken der Platten im Betrieb. Eine nur lesbare Platte lehnt Schreiben ab.
+
+### Platten mit Sektoren zu 4 KB
+
+Seit 30.12.2026 gehen auch Platten, die nach außen Sektoren zu 1, 2 oder 4 KB haben
+(„4Kn“, bei NVMe oft nur umgestellt), an VirtIO, SCSI, USB, NVMe und AHCI (dort ungeprüft, QEMU hat
+keine solche Platte):
+
+- **Eine Stelle rechnet um.** Im ganzen System zählen Sektornummern weiter zu 512 Byte;
+  `blkdev.ss` nennt den Faktor (512 << ss). `drivers/dma.c` teilt ihn vor dem Treiber
+  heraus. Da der Cache in Seiten zu 4 KB arbeitet, passen fast alle Aufträge von selbst.
+  Was nur ein Stück eines großen Sektors trifft, wird über eine eigene Seite gelesen,
+  geändert und zurückgeschrieben (`edge`).
+- **Zahlen auf der Platte** in MBR, EBR, GUID-Tabelle und Bootsektor stehen in Sektoren
+  der Platte. Umgerechnet wird beim Lesen und Schreiben der Tabellen (`blk.c`,
+  `apps/partlib.c`, `apps/gptlib.c`, nur unter `FAPI32`), im Bootsektor in `fat.c`,
+  `exfat.c`, `chk/` und `fmt/`. Programme sehen die Größe in `DosDiskInfo` (`bsize`).
+- **FORMAT** legt FAT, NTFS und ext darauf an, Cluster und MFT-Sätze sind dann mindestens
+  einen Sektor groß; FAT32 braucht damit etwa 260 MB. HPFS kennt nur 512 Byte und wird
+  abgelehnt, ebenso CONVERT.
+- **Start** nur mit UEFI, das BIOS kann solche Platten nicht. SETUP sagt das, bevor es
+  etwas ändert, SYS lässt den Startcode weg.
+
+Kosten: rund 1 KB Code im Kernel, eine Seite je solcher Platte, sonst nichts; der Weg für
+512 Byte rechnet nur einen Schiebebefehl mehr. Geprüft in QEMU mit `kernel7/sectest.py`
+(MBR und GUID-Tabelle mit beschädigter vorderer Kopie; FAT32, NTFS, ext4 und FAT16 mit
+`fsck.fat`, `ntfsck.py`, `e2fsck` und Lesen der Dateien unter Linux; VirtIO, SCSI, NVMe, USB; Start
+von FAT32 und NTFS). In 86Box und auf echter Hardware ungeprüft, 86Box hat keine solchen Platten.
+
+Dabei gefunden: Laufwerke in einer GUID-Tabelle waren für Programme nicht als solche zu
+erkennen (`FSI_GPT` fehlte), FORMAT ließ deshalb bei ext die alte Art stehen.
+
+Regression mit Sektoren zu 512 Byte: FORMAT, SYS, SETUP, FDISK, CFDISK, Festplatten-Manager,
+große Platten, USB und Start von NTFS in QEMU, dazu Kopieren und CHKDSK in 86Box (486 mit AHA-1542, P3B-F
+mit IDE).
 
 ## SCSI-Controller
 
@@ -2904,6 +2937,5 @@ Baurechner und in QEMU.
 
 ## Nächste Schritte (Vorschlag)
 
-1. Platten mit Sektoren zu 4 KB.
-2. DOS-Box mit `ATDOSCM`.
-3. Weitere Grafikkarten (erst nach Rücksprache).
+1. DOS-Box mit `ATDOSCM`.
+2. Weitere Grafikkarten (erst nach Rücksprache).

@@ -202,6 +202,12 @@ py "NVMe, UEFI, q35, CMD und Werkzeuge" cmdtest.py $T/b -uefi -bus=nvme -M q35 -
 py "Platte ueber 128 GB, IDE, 486"      bigtest.py $T/b -cpu 486 -m 4
 py "Platte ueber 2 TB, GPT, NVMe"       bigtest.py $T/b -gpt -bus=nvme -m 64
 py "Platte ueber 2 TB, GPT, AHCI"       bigtest.py $T/b -gpt -bus=ahci -m 64
+py "Sektoren zu 4 KB, VirtIO"          sectest.py $T/b -bus=blk -m 32
+py "Sektoren zu 4 KB, GPT, NVMe"       sectest.py $T/b -gpt -bus=nvme -m 32
+py "Sektoren zu 4 KB, USB"             sectest.py $T/b -bus=usb -m 32
+py "Sektoren zu 2 KB, SCSI"            sectest.py $T/b -bus=scsi -sek=2048 -m 32
+py "Sektoren zu 4 KB, Start von NTFS"  sectest.py $T/b -start=ntfs -bus=scsi -uefi -m 128
+py "Sektoren zu 4 KB, Start von FAT32" sectest.py $T/b -start=fat32 -bus=nvme -uefi -M q35 -m 128
 py "SETUP, FDISK, 486"                  setuptest.py $T/b -cpu 486 -m 4
 py "SETUP, FDISK, UEFI"                 setuptest.py $T/b -uefi -m 128
 py "CFDISK, 486, 4 MB"                  cfdisktest.py $T/b -cpu 486 -m 4

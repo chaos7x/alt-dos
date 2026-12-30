@@ -311,14 +311,14 @@ const char *ntfs_plan(struct fmt *f)
         return "NTFS braucht mindestens 3 MB.\n";
     /* Ab 2 GB wie NT 4 KB: weniger Verwaltung, und Seiten passen genau */
     if (!f->spc)
-        f->spc = mb < 512 ? 1 : mb < 2048 ? 2 : 8;
+        f->spc = mb < 512 && !f->ss ? 1 : mb < 2048 && f->ss < 2 ? 2 : 8;
     for (csh = 0; 1UL << csh < f->spc; csh++)
         ;
     /* NT 3.51 kennt nur Saetze, in die mindestens ein Cluster passt, sonst heisst das
      * Laufwerk dort RAW; es legt sie selbst so gross wie den Cluster an */
     rsize = csh > 1 && csh <= 3 ? 512UL << csh : 1024;
     isize = csh == 3 ? 4096 : 2048;
-    f->nclus = nclus = (f->sectors - 1) >> csh;
+    f->nclus = nclus = (f->sectors - (1UL << f->ss)) >> csh;
     log = f->sectors >> 6 & ~127UL;            /* in Sektoren, 256 KB bis 4 MB */
     log = log < 512 ? 512 : log > 8192 ? 8192 : log;
 
@@ -491,14 +491,14 @@ static void boot_sector(const struct fmt *f)
     b[1] = 0x58;
     b[2] = 0x90;
     memcpy(b + 3, "NTFS    ", 8);
-    wr16(b + 11, 512);
-    b[13] = (uint8_t)f->spc;
+    wr16(b + 11, 512UL << f->ss);       /* Clusternummern gelten ohnehin */
+    b[13] = (uint8_t)(f->spc >> f->ss);
     b[21] = 0xF8;
     wr16(b + 24, f->spt);
     wr16(b + 26, f->heads);
-    wr32(b + 28, f->hidden);
+    wr32(b + 28, f->hidden >> f->ss);
     b[36] = b[38] = 0x80;
-    wr32(b + 40, f->sectors - 1);
+    wr32(b + 40, (f->sectors >> f->ss) - 1);
     wr32(b + 48, file[MFT].lcn);
     wr32(b + 56, file[MIRR].lcn);
     b[64] = (uint8_t)(512UL << csh > rsize ? 256 - 10 : rsize / 512 >> csh);
@@ -529,7 +529,7 @@ const char *fmt_ntfs(struct fmt *f)
     nbad = 0;
     now = (uint64_t)seconds(f->stamp) * 10000000UL + 116444736000000000ULL;
     memset(fmt_buf, 0, 16 * 512);
-    if (fmt_write(0, 16, fmt_buf) || fmt_write(f->sectors - 1, 1, fmt_buf) || fmt_sync())
+    if (fmt_write(0, 16, fmt_buf) || fmt_write(f->sectors - (1UL << f->ss), 1, fmt_buf) || fmt_sync())
         return wr;
     e = f->quick ? 0 : surface(f);
     if (e)
@@ -551,7 +551,7 @@ const char *fmt_ntfs(struct fmt *f)
             return wr;
     }
     boot_sector(f);
-    if (fmt_write(f->sectors - 1, 1, rec) || put(mid, 0, 1, rec) || fmt_sync() || fmt_write(0, 1, rec) || fmt_sync())
+    if (fmt_write(f->sectors - (1UL << f->ss), 1, rec) || put(mid, 0, 1, rec) || fmt_sync() || fmt_write(0, 1, rec) || fmt_sync())
         return wr;
     return 0;
 }

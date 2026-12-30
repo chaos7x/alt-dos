@@ -34,11 +34,15 @@ struct dmadev {
     uint16_t maxsec;
     uint8_t maxseg;                     /* hoechstens DMA_SEGS */
     uint8_t err;                        /* fuer die Meldung */
-    /* 0 oder -1. n Sektoren in ns Stuecken, bei D_FLUSH beides 0 */
+    void *edge;                         /* b.ss: Seite fuer angeschnittene Sektoren */
+    /* 0 oder -1. n Sektoren in ns Stuecken, bei D_FLUSH beides 0. lba und n zaehlen
+     * Sektoren der Platte (512 << b.ss) */
     int (*go)(struct dmadev *d, int op, uint64_t lba, uint32_t n,
               const struct dmaseg *s, unsigned ns);
 };
-/* melden, eintragen */
+/* melden, eintragen; sectors zu 512 << b.ss Byte */
+/* vorher, wenn es andere als 512 sein koennen: b.ss setzen; -1 = zu gross (> 4096) */
+int  dma_ssize(struct dmadev *d, uint32_t bytes);
 void dma_add(struct dmadev *d, uint64_t sectors, const char *what);
 
 /* CD-Laufwerk: Pakete nach SCSI (MMC), der Treiber bringt sie hin */

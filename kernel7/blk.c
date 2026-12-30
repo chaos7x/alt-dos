@@ -59,6 +59,7 @@ struct part {
     uint32_t sectors;
     uint8_t type, spt;                  /* spt, heads: aus ihrem Ende */
     uint16_t heads;
+    uint8_t gpt;                        /* aus einer GUID-Tabelle */
 };
 #define NPART ((PAGE_SIZE - 512) / sizeof(struct part))
 struct work {                           /* genau eine Seite */
@@ -67,16 +68,18 @@ struct work {                           /* genau eine Seite */
 };
 _Static_assert(sizeof(struct work) <= PAGE_SIZE, "work");
 
-/* t: Eintrag der Partitionstabelle, seine Sektornummern zaehlen ab base */
+/* t: Eintrag der Partitionstabelle, seine Sektornummern zaehlen ab base. In den Tabellen
+ * sind es die Sektoren der Platte, sonst ueberall 512 Byte */
 static uint32_t take(const struct blkdev *b, struct work *w, uint32_t n,
                      uint32_t base, const uint8_t *t)
 {
     struct part *p = &w->p[n];
     if (n == NPART)
         return n;
-    p->start = base + rd32(t + 8);
-    p->sectors = rd32(t + 12);
+    p->start = base + ((uint64_t)rd32(t + 8) << b->ss);
+    p->sectors = rd32(t + 12) << b->ss >> b->ss == rd32(t + 12) ? rd32(t + 12) << b->ss : 0;
     p->type = t[4];
+    p->gpt = 0;
     p->heads = 255;                     /* wie das BIOS bei grossen Platten */
     p->spt = 63;
     if (t[5] && t[5] < 255 && t[6] & 63) {
@@ -159,6 +162,7 @@ static struct volume *mount(struct blkdev *b, const struct part *p)
     v->start = p->start;
     v->sectors = p->sectors;
     v->ptype = p->type;
+    v->gpt = p->gpt;
     v->heads = p->heads;
     v->spt = p->spt;
     r = fs_mount(v);
@@ -232,9 +236,9 @@ static int gpt(struct blkdev *b, struct work *w, uint32_t n, uint64_t lba)
     k = rd32(s + GH_SIZE);
     want = rd32(s + GH_CRC);
     memset(s + GH_CRC, 0, 4);
-    if (k < 92 || k > 512 || ~crc(~0UL, s, k) != want || rd64(s + GH_MY) != lba)
+    if (k < 92 || k > 512 || ~crc(~0UL, s, k) != want || rd64(s + GH_MY) << b->ss != lba)
         return -1;
-    at = rd64(s + GH_ENT);
+    at = rd64(s + GH_ENT) << b->ss;
     num = rd32(s + GH_NUM);
     es = rd32(s + GH_ESIZE);
     want = rd32(s + GH_ECRC);
@@ -249,11 +253,12 @@ static int gpt(struct blkdev *b, struct work *w, uint32_t n, uint64_t lba)
         c = crc(c, e, es);
         if (n == NPART || !memcmp(e, none, 16))
             continue;
-        start = rd64(e + GE_START);
-        end = rd64(e + GE_END);
+        start = rd64(e + GE_START) << b->ss;
+        end = ((rd64(e + GE_END) + 1) << b->ss) - 1;
         if (start < 2 || end < start || end >= b->sectors)
             continue;
         p->type = GT_OTHER;
+        p->gpt = 1;
         for (k = 0; k < GPT_NKIND; k++)
             if (!memcmp(e, kind[k] + 1, 16))
                 p->type = kind[k][0];
@@ -281,8 +286,8 @@ static int scan(struct blkdev *b, struct work *w, uint32_t n, int log)
         if (t[i * 16 + 4] == GPT_PROT) {
             if (log)
                 return (int)n;
-            if ((r = gpt(b, w, n, 1)) >= 0 ||
-                (r = gpt(b, w, n, b->sectors - 1)) >= 0)
+            if ((r = gpt(b, w, n, 1UL << b->ss)) >= 0 ||
+                (r = gpt(b, w, n, b->sectors - (1UL << b->ss))) >= 0)
                 return r;
             kprintf("%s: GUID-Tabelle beschädigt\n", b->name);
             if (table(b, 0, w) != 1)
@@ -291,13 +296,13 @@ static int scan(struct blkdev *b, struct work *w, uint32_t n, int log)
         }
     for (k = i = 0; i < 4; i++, t += 16)
         if (is_ext(t[4]))
-            ext[k++] = rd32(t + 8);
+            ext[k++] = rd32(t + 8) << b->ss;
         else if (t[4] && !log)
             n = take(b, w, n, 0, t);
     t = w->sec + 446;
     for (i = 0; log && i < k; i++)
         for (at = ext[i], r = 0; r < 64 && table(b, at, w) == 1; r++) {
-            next = is_ext(t[16 + 4]) ? rd32(t + 16 + 8) : 0;
+            next = is_ext(t[16 + 4]) ? rd32(t + 16 + 8) << b->ss : 0;
             if (t[4] && !is_ext(t[4]))
                 n = take(b, w, n, at, t);
             if (!next)
@@ -316,12 +321,13 @@ static int parts(struct blkdev *b, struct work *w)
     if (n < 0)
         return n;
     if (!n || (b->release && (s[0] == 0xEB || s[0] == 0xE9) && !s[11] &&
-               s[12] == 2 && s[13] && s[16] - 1U < 2 && s[21] >= 0xF0) ||
+               s[12] == 2U << b->ss && s[13] && s[16] - 1U < 2 && s[21] >= 0xF0) ||
         (b->release && (!memcmp(s + 3, "EXFAT   ", 8) || !memcmp(s + 3, "NTFS    ", 8) ||
          !memcmp(s + 54, "HPFS", 4)))) {
         w->p[0].start = 0;
         w->p[0].sectors = b->sectors >> 32 ? ~0UL : (uint32_t)b->sectors;
         w->p[0].type = 0x0C;
+        w->p[0].gpt = 0;
         w->p[0].spt = 63;
         w->p[0].heads = 255;
         return 1;
@@ -619,6 +625,7 @@ int blk_info(uint32_t nr, struct nk_diskinfo *d)
     d->sectors_hi = (uint32_t)(disk[nr]->sectors >> 32);
     memcpy(d->name, disk[nr]->name, sizeof d->name);
     d->flags = disk[nr]->ro ? NKDF_READONLY : 0;
+    d->sector = (uint16_t)(512U << disk[nr]->ss);
     for (i = 0; i < 26; i++) {
         const struct volume *v = volumes[i];
         if (v && v->dev == disk[nr]) {
@@ -721,6 +728,7 @@ int blk_rescan(struct volume *d)
                 cache_forget(v);
             v->sectors = p->sectors;
             v->ptype = p->type;
+            v->gpt = p->gpt;
             v->heads = p->heads;
             v->spt = p->spt;
             p->type = 0;                /* hat schon einen Buchstaben */

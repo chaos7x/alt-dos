@@ -29,6 +29,7 @@ static int go(struct dmadev *m, int op, uint64_t lba, uint32_t n,
     if (op == D_FLUSH && !k->flush)
         return 0;                       /* der Wirt schreibt sofort durch */
     h->type = op == D_READ ? 0 : op == D_WRITE ? 1 : 4;
+    lba <<= m->b.ss;                    /* zaehlt hier immer zu 512 */
     h->lba = (uint32_t)lba;
     h->lba_hi = (uint32_t)(lba >> 32);
     h->status = 0xFF;
@@ -62,8 +63,8 @@ void vblk_probe(uint32_t loc)
     bs = f & F_BLK_SIZE ? virtio_cfg(&k->d, 20, 4) : 512;
     if (f & F_SEG_MAX && virtio_cfg(&k->d, 12, 4) < seg)
         seg = virtio_cfg(&k->d, 12, 4);
-    if (bs != 512 || !seg || virtio_queue(&k->d, 0, &k->q)) {
-        kprintf(bs != 512 ? "VirtIO: Platte mit %u Byte je Sektor geht noch "
+    if (dma_ssize(&k->m, bs) || !seg || virtio_queue(&k->d, 0, &k->q)) {
+        kprintf(k->m.b.ss > 3 ? "VirtIO: Platte mit %u Byte je Sektor geht "
                 "nicht\n" : "VirtIO: Platte nicht nutzbar\n", (unsigned)bs);
         virtio_stop(&k->d);
         return;
@@ -78,7 +79,7 @@ void vblk_probe(uint32_t loc)
     k->m.b.ro = (f & F_RO) != 0;
     ksnprintf(k->m.b.name, sizeof k->m.b.name, "VirtIO %u", count++);
     dev_use("VIOBLK");
-    dma_add(&k->m, virtio_cfg(&k->d, 0, 4) |
-                   (uint64_t)virtio_cfg(&k->d, 4, 4) << 32,
+    dma_add(&k->m, (virtio_cfg(&k->d, 0, 4) |
+                    (uint64_t)virtio_cfg(&k->d, 4, 4) << 32) >> k->m.b.ss,
             k->d.com ? "virtio-blk 1.0" : "virtio-blk");
 }

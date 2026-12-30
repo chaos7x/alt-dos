@@ -253,8 +253,9 @@ static int identify(struct port *t, unsigned nr, uint16_t *id)
         return 0;
     }
     /* Wort 106: Sektoren groesser als 512 Byte */
-    if (!n || (id[106] & 0xD000) == 0x5000) {
-        kprintf("SATA %u: %s, Sektorgröße geht noch nicht\n", nr, model);
+    if (!n || ((id[106] & 0xD000) == 0x5000 &&
+               dma_ssize(&t->m, (id[117] | (uint32_t)id[118] << 16) * 2))) {
+        kprintf("SATA %u: %s, Sektorgröße geht nicht\n", nr, model);
         return -1;
     }
     t->m.go = go;

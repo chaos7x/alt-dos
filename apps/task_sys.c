@@ -390,6 +390,14 @@ void main(void)
         puts("Laufwerk kann nicht gesperrt werden - Bootsektor nicht ge\x84ndert.\r\n");
         DosExit(1);
     }
+#ifdef FAPI32
+    if (bs[12] > 2) {                   /* Sektoren ueber 512 Byte: das BIOS kann es
+                                           nicht, der Lader von UEFI braucht nichts */
+        DosClose(h);
+        puts("System \x81" "bertragen, es startet nur mit UEFI.\r\n");
+        DosExit(0);
+    }
+#endif
     f32 = fi.fsname[3] == '3' && fi.fsname[4] == '2';  /* "FAT32"   */
     for (i = 0; i < 512; i++)           /* FAT32: BPB bis 59h            */
         if (i < 3 || i >= (nt ? 0x54 : f32 ? 0x5A : 0x3E))

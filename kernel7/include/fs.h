@@ -30,6 +30,8 @@ struct blkdev {
     uint64_t sectors;                   /* zu 512 Byte */
     char name[12];
     uint8_t ro;                         /* nimmt nichts an */
+    uint8_t ss;                         /* Sektoren der Platte: 512 << ss Byte. Alle Nummern
+                                         * hier zaehlen trotzdem zu 512 */
     volatile uint8_t quiet;             /* Lesefehler nicht melden: der Rufer tut es */
     uint8_t kind;                       /* BK_* */
     uint8_t spt, heads;                 /* Disketten */
@@ -132,6 +134,7 @@ struct volume {
     uint8_t dirty_mount;                /* war nicht sauber abgemeldet */
     char letter;
     uint8_t ro;                         /* das Dateisystem nur lesen */
+    uint8_t gpt;                        /* steht in einer GUID-Tabelle */
     uint8_t locked;                     /* VL_*: gerade nicht eingehaengt */
     struct volume *old;                 /* blk.c: nicht mehr in volumes[] ... */
     uint64_t since;                     /* ... seit (hal_clock) */

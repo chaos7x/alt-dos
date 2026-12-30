@@ -44,6 +44,10 @@ int main(int n, char **a)
     m.floppy = getenv("FMTFLOPPY") != 0;
     m.hidden = m.floppy ? 0 : 63;
     m.spc = getenv("FMTSPC") ? (uint32_t)atoi(getenv("FMTSPC")) : 0;     /* nur NTFS */
+    while (getenv("FMTSS") && 512 << m.ss < atoi(getenv("FMTSS")))
+        m.ss++;
+    if (m.ss)
+        m.hidden = 2048;
     m.heads = 16;
     m.spt = 63;
     m.bits = (uint8_t)atoi(a[2]);

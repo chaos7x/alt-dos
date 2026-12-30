@@ -140,10 +140,12 @@ static void ask_label(void)
 }
 
 /* Typ der Partition ab Sektor start auf 07h; -1 = nicht gefunden oder nicht gegangen */
+static struct fapi_diskinfo di;         /* der Platte, auf der das Laufwerk liegt */
+
 static int set_type(unsigned disk, uint32_t start)
 {
     static uint8_t b[512];
-    unsigned h = DosOpenDisk(disk, DRV_OPEN_LOCK | DRV_OPEN_LBA), i, k;
+    unsigned h = DosOpenDisk(disk, DRV_OPEN_LOCK | DRV_OPEN_LBA), i, k, ss = di.bsize / 512U;
     unsigned long pos = 0, ebr = 0, first = 0, next;
     int r = -1;
     if (FAPI_FAILED(h))                 /* andere Laufwerke der Platte benutzt */
@@ -156,7 +158,7 @@ static int set_type(unsigned disk, uint32_t start)
             break;
         for (i = 0, next = 0; i < 4; i++) {
             uint8_t *t = b + 446 + 16 * i;
-            uint32_t s = *(uint32_t *)(t + 8);
+            uint32_t s = *(uint32_t *)(t + 8) * ss;
             if (t[4] == 5 || t[4] == 0x0F)
                 next = first + s;
             else if (t[4] && ebr + s == start) {
@@ -267,6 +269,13 @@ void main(void)
     if (fi.flags & FSI_READONLY)
         stop(3, "Der Datentr\x84ger ist schreibgesch\x81tzt.\n");
     DosQGeometry(drive, &heads, &spt);
+    if (fi.disk && !f.floppy && !DosDiskInfo(fi.disk - 1U, &di))
+        while (512U << f.ss < di.bsize)
+            f.ss++;
+    if (f.ss && want == HPFS)
+        stop(3, "HPFS geht nur auf Platten mit Sektoren zu 512 Byte.\n");
+    if (f.ss == 3)
+        ext_bsize(12);
     f.sectors = fi.sectors;
     f.hidden = fi.hidden;
     f.heads = (uint16_t)heads;

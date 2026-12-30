@@ -262,6 +262,13 @@ static unsigned mk_dent(unsigned char *p, unsigned long ino, unsigned rec,
     return rec;
 }
 
+#ifdef FAPI32                           /* Tabellen zaehlen Sektoren der Platte, wir zu 512 */
+static unsigned ex_ss = 1;
+#define EXREL(p)  (rd32(p) * ex_ss)
+#else
+#define EXREL(p)  rd32(p)
+#endif
+
 /* Partitionstyp auf 83h (wie hp_ptype in UHPFS): Eintrag mit Anfang start,
    dessen Superblock unsere UUID traegt */
 static int ex_patch(unsigned h, unsigned long at, unsigned long base, unsigned cnt,
@@ -272,7 +279,7 @@ static int ex_patch(unsigned h, unsigned long at, unsigned long base, unsigned c
     unsigned char *t;
     for (i = 0; i < cnt; i++) {
         t = isec + 446 + i * 16;
-        if (!t[4] || t[4] == 5 || t[4] == 0x0F || base + rd32(t + 8) != start)
+        if (!t[4] || t[4] == 5 || t[4] == 0x0F || base + EXREL(t + 8) != start)
             continue;
         pos = start + 2;
         if (DosSeek(h, &pos) || DosRead(h, sec, 512) != 512)
@@ -307,8 +314,14 @@ static int ex_ptype(unsigned long start)
     unsigned char *t;
 
     for (d = 0; DosDiskInfo(d, &di) == 0; d++) {
+#ifdef FAPI32
+        if (di.bsize < 512 || !di.nvol)
+            continue;
+        ex_ss = di.bsize / 512U;
+#else
         if (di.bsize != 512 || !di.nvol)
             continue;
+#endif
         h = DosOpenDisk(d, DRV_OPEN_LOCK | DRV_OPEN_LBA);
         if (FAPI_FAILED(h))
             continue;
@@ -318,7 +331,7 @@ static int ex_ptype(unsigned long start)
             for (i = 0; i < 4; i++) {
                 t = isec + 446 + i * 16;
                 if (t[4] == 5 || t[4] == 0x0F)
-                    ext = rd32(t + 8);
+                    ext = EXREL(t + 8);
             }
             r = ex_patch(h, 0, 0, 4, start);
             for (ebr = ext, k = 0; !r && ext && k < 64; k++) {
@@ -328,7 +341,7 @@ static int ex_ptype(unsigned long start)
                 t = isec + 446 + 16;
                 if (t[4] != 5 && t[4] != 0x0F)
                     break;
-                ebr = ext + rd32(t + 8);
+                ebr = ext + EXREL(t + 8);
             }
         }
         DosClose(h);

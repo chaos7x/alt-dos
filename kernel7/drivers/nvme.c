@@ -286,13 +286,14 @@ static void add(struct nvme *n, uint32_t id, uint8_t *b, unsigned maxsec,
     if (!size)
         return;
     memcpy(&f, b + 128 + (b[26] & 15) * 4, sizeof f);   /* Format: Extras, */
-    if ((f >> 16 & 0xFF) != 9 || f & 0xFFFF) {          /* Zweierpotenz */
-        kprintf("NVMe %u: %s, Sektorgröße geht noch nicht\n", count++, model);
-        return;
-    }
-    if (!(d = kmalloc(sizeof *d)))
+    if (!(d = kmalloc(sizeof *d)))                      /* Zweierpotenz */
         return;
     memset(d, 0, sizeof *d);
+    if (f & 0xFFFF || (f >> 16 & 0xFF) > 12 || dma_ssize(&d->m, 1UL << (f >> 16 & 0xFF))) {
+        kprintf("NVMe %u: %s, Sektorgröße geht nicht\n", count++, model);
+        kfree(d);
+        return;
+    }
     d->n = n;
     d->id = id;
     d->m.lock = &n->lock;

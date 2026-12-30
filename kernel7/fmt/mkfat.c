@@ -33,21 +33,23 @@ static int layout(struct fmt *f)
 {
     uint32_t n, need, meta;
     unsigned sh = (unsigned)__builtin_ctzl(f->spc);
-    f->res = f->bits == 32 ? 32 : 1;
+    uint32_t up = (1UL << f->ss) - 1;           /* Teile fangen mit einem Sektor der Platte an */
+    f->res = (f->bits == 32 ? 32UL : 1UL) << f->ss;
     if (!f->floppy)
         f->root_n = f->bits == 32 ? 0 : 32;     /* 512 Eintraege */
-    for (f->per = 1;; f->per = need) {
+    for (f->per = up + 1;; f->per = need) {
         meta = f->res + f->root_n + 2 * f->per;
         if (meta >= f->sectors)
             return 0;
         n = ((f->sectors - meta) >> sh) + 2;    /* Eintraege der FAT */
         need = f->bits == 32 ? (n + 127) >> 7 : f->bits == 16 ? (n + 255) >> 8 :
                ((n * 3 + 1) / 2 + 511) >> 9;
+        need = (need + up) & ~up;
         if (need <= f->per)
             break;
     }
     /* FAT32: Cluster beginnen auf der Platte an einer 4-KB-Grenze */
-    if (f->bits == 32 || f->mod) {
+    if (f->bits == 32 || f->mod) {      /* mit f->ss passt es schon */
         need = f->mod ? (f->phase - meta) & (f->mod - 1U) : -(f->hidden + meta) & 7;
         f->res += need;
         meta += need;
@@ -68,16 +70,16 @@ static int plan(struct fmt *f)
                              f->bits == 16 ? f->nclus >= 4085 && f->nclus < 65525 : f->nclus < 4085);
     }
     if (f->bits == 32) {
-        f->spc = mb < 260 ? 1 : mb <= 8192 ? 8 : mb <= 16384 ? 16 :
+        f->spc = mb < 260 && !f->ss ? 1 : mb <= 8192 ? 8 : mb <= 16384 ? 16 :
                  mb <= 32768 ? 32 : 64;
-        while (layout(f) && f->nclus < 65525 && f->spc > 1)
+        while (layout(f) && f->nclus < 65525 && f->spc > 1UL << f->ss)
             f->spc >>= 1;
         return f->nclus >= 65525 && f->nclus <= 0x0FFFFFF4;
     }
     if (f->bits == 16) {
-        f->spc = mb <= 128 ? 4 : mb <= 256 ? 8 : mb <= 512 ? 16 :
+        f->spc = mb <= 128 && f->ss < 3 ? 4 : mb <= 256 ? 8 : mb <= 512 ? 16 :
                  mb <= 1024 ? 32 : 64;
-        while (layout(f) && f->nclus < 4085 && f->spc > 1)
+        while (layout(f) && f->nclus < 4085 && f->spc > 1UL << f->ss)
             f->spc >>= 1;
         /* genau 2 GB sind ein paar Cluster zu viel: die bleiben ungenutzt */
         if (f->nclus > 65524 && f->nclus < 65524 + 32) {
@@ -86,7 +88,7 @@ static int plan(struct fmt *f)
         }
         return f->nclus >= 4085 && f->nclus < 65525;
     }
-    for (f->spc = 1; f->spc <= 64; f->spc <<= 1)
+    for (f->spc = 1UL << f->ss; f->spc <= 64; f->spc <<= 1)
         if (!layout(f))
             return 0;
         else if (f->nclus < 4085)
@@ -120,7 +122,8 @@ const char *fmt_plan(struct fmt *f)
     }
     if (plan(f))
         return 0;
-    return f->bits == 32 ? "FAT32 braucht mindestens etwa 33 MB.\n" :
+    return f->bits == 32 ? f->ss ? "FAT32 braucht auf dieser Platte mindestens etwa 260 MB.\n" :
+               "FAT32 braucht mindestens etwa 33 MB.\n" :
            f->bits == 16 ? f->sectors > 1UL << 20 ?
                "FAT16 geht nur bis 2 GB, dar\x81" "ber FAT32 (/FS:FAT32).\n" :
                "FAT16 braucht mindestens etwa 2 MB.\n" :
@@ -210,32 +213,33 @@ static void name(uint8_t *d, const char *s)
 
 static void boot_sector(const struct fmt *f)
 {
+    unsigned ss = f->ss;                /* Zahlen im BPB: Sektoren der Platte */
     uint8_t *b = sec, *x = b + (f->bits == 32 ? 64 : 36);
     memset(b, 0, 512);
     b[0] = 0xEB;                        /* jmp 5Ah */
     b[1] = 0x58;
     b[2] = 0x90;
     memcpy(b + 3, "MSDOS5.0", 8);       /* manche pruefen darauf */
-    wr16(b + 11, 512);
-    b[13] = (uint8_t)f->spc;
-    wr16(b + 14, f->res);
+    wr16(b + 11, 512UL << ss);
+    b[13] = (uint8_t)(f->spc >> ss);
+    wr16(b + 14, f->res >> ss);
     b[16] = 2;
     wr16(b + 17, f->root_n * 16);
-    if (f->bits != 32 && f->sectors < 65536)
-        wr16(b + 19, f->sectors);
+    if (f->bits != 32 && f->sectors >> ss < 65536)
+        wr16(b + 19, f->sectors >> ss);
     else
-        wr32(b + 32, f->sectors);
+        wr32(b + 32, f->sectors >> ss);
     b[21] = f->media;
     wr16(b + 24, f->spt);
     wr16(b + 26, f->heads);
-    wr32(b + 28, f->hidden);
+    wr32(b + 28, f->hidden >> ss);
     if (f->bits == 32) {
-        wr32(b + 36, f->per);
+        wr32(b + 36, f->per >> ss);
         b[44] = 2;                      /* Stammverzeichnis */
         b[48] = 1;                      /* FSInfo */
         b[50] = 6;                      /* Kopie des Bootsektors */
     } else
-        wr16(b + 22, f->per);
+        wr16(b + 22, f->per >> ss);
     x[0] = f->floppy ? 0 : 0x80;
     x[2] = 0x29;
     wr32(x + 3, f->serial);
@@ -287,11 +291,11 @@ const char *fmt_fat(struct fmt *f)
         wr32(sec + 488, f->nclus - 1 - f->bad);
         wr32(sec + 492, 3);
         wr32(sec + 508, 0xAA550000);
-        if (fmt_write(1, 1, sec) || fmt_write(7, 1, sec))
+        if (fmt_write(1UL << f->ss, 1, sec) || fmt_write(7UL << f->ss, 1, sec))
             return wr;
     }
     boot_sector(f);
-    if ((f->bits == 32 && fmt_write(6, 1, sec)) || fmt_sync() ||
+    if ((f->bits == 32 && fmt_write(6UL << f->ss, 1, sec)) || fmt_sync() ||
         fmt_write(0, 1, sec) || fmt_sync())
         return wr;
     return 0;

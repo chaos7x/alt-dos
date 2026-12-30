@@ -245,7 +245,7 @@ void main(void)
     static struct fapi_sysinfo si;
     char fmt[] = "C:\\DOS\\FORMAT.EXE X: /Q /BACKUP /V:ATDOS7 /FS:EXT32";
     char sys[] = "C:\\DOS\\SYS.EXE C: X: /A";
-    unsigned n, k, c, full = 0, can = 0, pick = 0;
+    unsigned n, k, c, full = 0, can = 0, pick = 0, uefi;
     char d;
 
     DosGetArgs(args);
@@ -284,6 +284,10 @@ void main(void)
     DosDiskInfo(pick, &di);
     if (di.sectors < MINSEC)
         stop(1, "\nDie Festplatte ist zu klein (mindestens 8 MB).\n");
+    uefi = !DosSysInfo(&si) && same(si.bios_name, "UEFI");
+    if (di.bsize > 512 && !uefi)
+        stop(1, "\nVon dieser Festplatte kann der Rechner nur mit UEFI starten. FDISK und FORMAT\n"
+                "richten sie f\x81r Daten ein.\n");
     puts("\n");
     if (full >> pick & 1) {
         puts("ACHTUNG: ALLE DATEN AUF ");
@@ -294,7 +298,9 @@ void main(void)
         puts(" wird ganz f\x81r AT-DOS benutzt.\n");
     }
     ask_fs(di.sectors);
-    esp = want >= HPFS && !DosSysInfo(&si) && same(si.bios_name, "UEFI");
+    esp = want >= HPFS && uefi;
+    if (di.bsize > 512 && want == HPFS)
+        stop(1, "HPFS geht nur auf Platten mit Sektoren zu 512 Byte.\n");
     puts("\nFortfahren (J/N)? ");
     if (!ask_yn())
         stop(3, "Es wurde nichts ge\x84ndert.\n");

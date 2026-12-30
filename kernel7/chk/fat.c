@@ -1311,7 +1311,7 @@ static void surface(void)
             S.dirs[0].first = n;
             for (c = 0, d = 0; d < 2; d++) {
                 if (!chk_read(c, 1, one) && rd32(one + 44) == S.rootc) {
-                    lost = rd16(one + 50);
+                    lost = rd16(one + 50) * (rd16(one + 11) >> 9);
                     wr32(one + 44, n);
                     wr(c, one);
                     c = lost;
@@ -1451,26 +1451,33 @@ static void finish(void)
 static int geometry(uint32_t *serial)
 {
     const uint8_t *b = one;
-    uint32_t spc, res, nfat, rootent, total, i;
+    uint32_t spc, res, nfat, rootent, total, i, ss;
 
     if (chk_read(0, 1, one))
         return 0;
-    spc = b[13];
-    res = rd16(b + 14);
+    ss = rd16(b + 11) >> 9;             /* groessere Sektoren: hier zaehlt alles zu 512 */
+    if (b[510] != 0x55 || b[511] != 0xAA || rd16(b + 11) & 511 || !ss || ss > 8 || ss & (ss - 1))
+        return 0;
+    spc = b[13] * ss;
+    res = rd16(b + 14) * ss;
     nfat = b[16];
     rootent = rd16(b + 17);
     total = rd16(b + 19) ? rd16(b + 19) : rd32(b + 32);
     S.per = rd16(b + 22) ? rd16(b + 22) : rd32(b + 36);
-    if (b[510] != 0x55 || b[511] != 0xAA || rd16(b + 11) != 512 || !spc ||
+    if (total > S.c.sectors / ss || S.per > total)
+        return 0;
+    total *= ss;
+    S.per *= ss;
+    if (!spc ||
         spc & (spc - 1) || !res || !nfat || nfat > 2 || !S.per ||
-        total > S.c.sectors || S.per > total / nfat)
+        S.per > total / nfat)
         return 0;
     S.shift = (uint8_t)__builtin_ctzl(spc);
     S.cshift = S.shift + 9U;
     S.fat = res;
     S.copies = (uint8_t)nfat;
     S.root = res + nfat * S.per;
-    S.root_n = (rootent * 32 + 511) >> 9;
+    S.root_n = (rootent * 32 + ss * 512 - 1) / (ss * 512) * ss;
     S.data = S.root + S.root_n;
     if (S.data >= total)
         return 0;
@@ -1489,7 +1496,7 @@ static int geometry(uint32_t *serial)
             S.fat += (b[40] & 15U) * S.per;
             S.copies = 1;
         }
-        i = rd16(b + 48);
+        i = rd16(b + 48) * ss;
         S.info = i < res ? i : 0;
         b += 28;
     }
