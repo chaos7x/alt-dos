@@ -313,7 +313,8 @@ static void entry(void)
         }
     }
     if (hout != 0xFFFF) {
-        DosClose(hout);
+        if (FAPI_FAILED(DosClose(hout)) && !rc)
+            rc = FL_EWRITE;
         if (!rc && crc == ecrc) {
             fi.mask = 3;
             fi.attr = attr & 0x27;

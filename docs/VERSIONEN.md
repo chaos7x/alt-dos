@@ -170,6 +170,28 @@ Teil 17 (30.12.2026), SETUP, FDISK, SYS, BACKUP:
 
 Geprüft in QEMU; die Funde alt gegen neu auf `main` (`tests/durchsicht/platte/`).
 
+Teil 18 (30.12.2026), Packprogramme:
+- GZIP, ZIP, 7ZA, LHA, ARJ, ZOO: Ein Lesefehler galt als Dateiende. Das halbe
+  Archiv wurde fertig geschrieben, GZIP und LHA `m` löschten danach die Quelle.
+  Jetzt Meldung und Fehlercode, die Quelle bleibt, das vorhandene Archiv auch.
+- ZIP: Reichte beim Ergänzen der Platz nicht oder kam Strg+C, war das ganze Archiv
+  verloren. Jetzt ist es danach wie vorher.
+- PACKDISK `/CHECK /F`: War ein Sektor der inneren FAT nicht lesbar, wurden die
+  Dateien darin freigegeben. Jetzt bleibt der Container unverändert.
+  `/COMPRESS` löscht ein Original erst, wenn die Kopie auf der Platte steht.
+- 7ZDEC: 7z-Archive, die mit mehreren Threads gepackt sind (LZMA2 in
+  Blöcken), brachen mit „Daten fehlerhaft“ ab.
+- TAR: Ein abgeschnittenes Archiv wird gemeldet, `-C D:\ZIEL` wirkt auch auf einem
+  anderen Laufwerk, `UNTER\` geht wie `UNTER` (ZIP ebenso), `ZIP -r A.ZIP .` legt
+  den Inhalt ohne den Ordnernamen ab.
+- EXPAND: unvollständige Dateien und volle Platte ohne halbes Ziel und mit
+  Fehlercode; GZIP mit Platzhalter ließ einzelne Dateien aus.
+- Unter reinem DOS meldeten MOVE auf ein anderes Laufwerk und das Speichern in EDIT
+  seit 6.8/5.8 immer einen Schreibfehler (`FAPI_BUFRESET` fehlte im DOS-Stub, `stub/`).
+
+Geprüft alt gegen neu in QEMU und unter FreeDOS, Archive mit Linux gegengeprüft
+(`packen/` unter `tests/durchsicht/` auf `main`).
+
 AT-DOS 5.8 freigegeben (Entscheidung des Nutzers, 28.12.2026: „Beide
 freigeben“, zusammen mit der 6.8.1): Zweig `5.8`, Quellen wie `test-5.8`
 Build 240.789 (070611aa), danach nur CI und Doku. Ein Push dorthin baut per

@@ -2215,6 +2215,10 @@ task_fm.c, `copy_sel` in task_edit.c, `DosFindEntry` überall mit `FAPI_FAILED`,
 „Teil 17“): `fat_end`/`FAT_MAX`, `MBR_LEN` in partlib.c und task_cfdisk.c, `mb()` 32 Bit, `same_label` in
 task_fdisk.c, `/V:"…"` in task_format.c, Lesefehler und Schalter in task_backup.c.
 
+(352) erledigt 30.12.2026 (auch 5.8.1) – Durchsicht Packprogramme (main „Teil 18“):
+`flist.c`, `rderr` je Packer, `restore` in task_zip.c, `dbase`/`NPROB` in lzma.c, `blind` in
+task_packdisk.c, lzpack.c, `FAPI_BUFRESET` in stub/fapidos.c.
+
 **Fehlerbehebungen aus 6.8 sind bis (306) übernommen** (28.12.2026; bis
 (292) = main ed91b7df am 27.12.2026). Was darüber „offen“ heißt, sind neue Funktionen oder Tempo
 und kommt nur auf Wort des Nutzers; beim nächsten Durchgang ab (307)

@@ -27,7 +27,10 @@ static unsigned harc, hin, errors, added, fbase;
 static unsigned long apos;              /* Schreibstelle im Archiv       */
 static unsigned long crc, usize;
 static unsigned char lh[30], db[2048];
-static int werr;
+static int werr, rderr;                 /* rderr: Lesefehler in der Quelle */
+static volatile int brk;                /* Strg+C                         */
+static unsigned long cd0len, end0;      /* vorhandenes Archiv: Verzeichnis, Dateiende */
+static unsigned nent0;
 
 /* Zentralverzeichnis: Saetze (46 Byte + Name) in bis zu 8 Segmenten */
 #define NCS 8
@@ -79,7 +82,7 @@ static int arc_wr(const unsigned char *p, unsigned n)
     unsigned k;
     while (n) {
         k = n > 4096 ? 4096 : n;
-        if (DosWrite(harc, p, k) != k) {
+        if (brk || DosWrite(harc, p, k) != k) {
             werr = 1;
             return 1;
         }
@@ -100,8 +103,10 @@ static int arc_seek(unsigned long pos)
 static unsigned rd_in(unsigned char *b, unsigned n)
 {
     unsigned r = DosRead(hin, b, n);
-    if (FAPI_FAILED(r))
+    if (FAPI_FAILED(r)) {
+        rderr = 1;                      /* nicht mit dem Ende verwechseln */
         return 0;
+    }
     crc = crc32(crc, b, r);
     usize += r;
     return r;
@@ -112,24 +117,23 @@ static unsigned w16cd(unsigned long off)
     return *cd_at(off) | ((unsigned)*cd_at(off + 1) << 8);
 }
 
-/* Eintrag gleichen Namens im Zentralverzeichnis streichen */
+/* Eintrag gleichen Namens im Zentralverzeichnis streichen: nur kenntlich
+   machen (Kennung 0), damit sich das alte Verzeichnis nach einem Fehler
+   zurueckschreiben laesst (restore) */
 static void cd_drop(const char *name)
 {
-    unsigned long off = 0, rec, end, j;
+    unsigned long off = 0, rec;
     unsigned n, i, k = slen(name);
 
     while (off < cdlen) {
         rec = 46UL + w16cd(off + 28) + w16cd(off + 30) + w16cd(off + 32);
         n = w16cd(off + 28);
-        if (n == k) {
+        if (n == k && *cd_at(off)) {
             for (i = 0; i < n; i++)
                 if (up(*cd_at(off + 46 + i)) != up(name[i]))
                     break;
             if (i == n) {
-                end = off + rec;
-                for (j = off; end < cdlen; j++, end++)
-                    *cd_at(j) = *cd_at(end);
-                cdlen -= rec;
+                *cd_at(off) = 0;
                 nent--;
                 return;
             }
@@ -173,6 +177,7 @@ static void add_file(const char *path, const char *name, struct fapi_dirent *d, 
     arc_wr((const unsigned char *)name, nl);
     crc = 0;
     usize = 0;
+    rderr = 0;
     if (!isdir) {
         if (meth == 8) {
             fl_reset();
@@ -188,6 +193,14 @@ static void add_file(const char *path, const char *name, struct fapi_dirent *d, 
     }
     if (rc || werr) {
         werr = 1;
+        return;
+    }
+    if (rderr) {                        /* Eintrag zuruecknehmen         */
+        say("zip: ", path, ": Lesefehler\r\n");
+        errors++;
+        apos = hpos;
+        if (arc_seek(apos))
+            werr = 1;
         return;
     }
     csize = apos - hpos - 30 - nl;
@@ -272,14 +285,39 @@ static int visit(char *path, struct fapi_dirent *d, int what, int depth)
     return 0;
 }
 
-static void add_arg(const char *arg)
+/* letzter Teil der Angabe "." oder "..": der Inhalt des Verzeichnisses */
+static int is_dots(const char *a)
+{
+    const char *b = base_name((char *)a);
+    if (b[0] && b[1] == ':')
+        b += 2;
+    return b[0] == '.' && (!b[1] || (b[1] == '.' && !b[2]));
+}
+
+static void add_arg(char *arg)
 {
     static struct fapi_dirent e;
-    unsigned n, found = 0;
+    unsigned n, found = 0, k;
     char *b;
     const char *t;
 
+    k = slen(arg);                      /* SUB\ wie SUB                  */
+    if (k > 1 && arg[k - 1] == '\\' && arg[k - 2] != ':')
+        arg[k - 1] = 0;
     abs_path(arg, dir);
+    if (o_r && (is_dots(arg) || slen(dir) == 3)) {
+        scopy(tree, dir, sizeof(tree)); /* Stamm, "." oder "..": Inhalt  */
+        k = slen(tree);
+        if (k > 3 && tree[k - 1] == '.' && tree[k - 2] == '\\') {
+            tree[--k] = 0;
+            if (k > 3)
+                tree[--k] = 0;
+        }
+        abase[0] = 0;
+        fbase = k + (tree[k - 1] == '\\' ? 0 : 1);
+        walk_tree(tree, visit);
+        return;
+    }
     b = base_name(dir);
     scopy(pat, b, sizeof(pat));
     *b = 0;
@@ -319,6 +357,45 @@ static void add_arg(const char *arg)
     }
 }
 
+/* Fehler beim Ergaenzen: das alte Verzeichnis steht noch im Speicher und
+   passt an seine alte Stelle, das Archiv ist danach wie vorher */
+static int restore(unsigned long at)
+{
+    static unsigned char eo[22];
+    unsigned long off = 0;
+    unsigned n, i;
+
+    while (off < cd0len) {
+        *cd_at(off) = 'P';
+        off += 46UL + w16cd(off + 28) + w16cd(off + 30) + w16cd(off + 32);
+    }
+    brk = 0;
+    if (arc_seek(at))
+        return -1;
+    for (off = 0; off < cd0len; off += n) {
+        n = cd0len - off > sizeof(db) ? sizeof(db) : (unsigned)(cd0len - off);
+        for (i = 0; i < n; i++)
+            db[i] = *cd_at(off + i);
+        if (DosWrite(harc, db, n) != n)
+            return -1;
+    }
+    p32(eo, 0x06054B50UL);
+    p16(eo + 8, nent0);
+    p16(eo + 10, nent0);
+    p32(eo + 12, cd0len);
+    p32(eo + 16, at);
+    if (DosWrite(harc, eo, 22) != 22)
+        return -1;
+    end0 = at + cd0len + 22;
+    return FAPI_FAILED(DosNewSize(harc, &end0)) ? -1 : 0;
+}
+
+static void on_signal(unsigned sig)
+{
+    (void)sig;
+    brk = 1;
+}
+
 /* vorhandenes Archiv: Zentralverzeichnis einlesen, dort weiterschreiben */
 static int open_old(void)
 {
@@ -352,7 +429,9 @@ static int open_old(void)
                 nent = w16(db + i + 10);
                 cdsz = w32(db + i + 12);
                 cdoff = w32(db + i + 16);
-                if (arc_seek(cdoff))
+                /* Verzeichnis genau vor dem Ende? (sonst z. B. ein Selbst-
+                   entpacker mit eigener Zaehlung) */
+                if (cdoff + cdsz != pos + i || arc_seek(cdoff))
                     return -1;
                 for (pos = 0; pos < cdsz;) {        /* einlesen          */
                     n = cdsz - pos > sizeof(db) ? sizeof(db) : (unsigned)(cdsz - pos);
@@ -360,6 +439,16 @@ static int open_old(void)
                         return -1;
                     pos += n;
                 }
+                for (pos = 0, n = 0; pos + 46 <= cdsz; n++) {
+                    if (*cd_at(pos) != 'P' || *cd_at(pos + 1) != 'K' ||
+                        *cd_at(pos + 2) != 1 || *cd_at(pos + 3) != 2)
+                        return -1;
+                    pos += 46UL + w16cd(pos + 28) + w16cd(pos + 30) + w16cd(pos + 32);
+                }
+                if (pos != cdsz || n != nent)
+                    return -1;
+                cd0len = cdsz;
+                nent0 = nent;
                 apos = cdoff;           /* neue Daten ab dort            */
                 return arc_seek(apos);
             }
@@ -387,7 +476,8 @@ void main(void)
     static char rest[FAPI_ARGLEN];
     char *a, *w;
     unsigned k, rl = 0, h;
-    unsigned long cdstart, off;
+    int old = 0;
+    unsigned long cdstart, off, cdat = 0, live = 0;
 
     DosGetArgs(args);
     a = skip(args);
@@ -461,6 +551,8 @@ void main(void)
             DosClose(harc);
             DosExit(3);
         }
+        old = 1;
+        cdat = apos;
     } else {
         harc = DosCreate(arcfull);
         if (FAPI_FAILED(harc)) {
@@ -468,6 +560,7 @@ void main(void)
             DosExit(15);
         }
     }
+    DosSetSigHandler(on_signal, SIG_BREAK);
     for (a = rest; *a && !werr; a = next_word(a)) {
         word(a, wbuf, sizeof(wbuf));
         scopy(full, wbuf, sizeof(full));
@@ -475,32 +568,52 @@ void main(void)
     }
     /* Zentralverzeichnis + Ende schreiben */
     cdstart = apos;
-    for (off = 0; off < cdlen && !werr;) {
-        unsigned n = cdlen - off > sizeof(db) ? sizeof(db) : (unsigned)(cdlen - off), i;
-        for (i = 0; i < n; i++)
-            db[i] = *cd_at(off + i);
-        arc_wr(db, n);
-        off += n;
+    for (off = 0, k = 0; off < cdlen && !werr;) {
+        unsigned long rec = 46UL + w16cd(off + 28) + w16cd(off + 30) + w16cd(off + 32);
+        if (!*cd_at(off)) {             /* gestrichen                    */
+            off += rec;
+            continue;
+        }
+        live += rec;
+        while (rec--) {
+            db[k++] = *cd_at(off++);
+            if (k == sizeof(db)) {
+                arc_wr(db, k);
+                k = 0;
+            }
+        }
     }
+    arc_wr(db, k);
     p32(eo, 0x06054B50UL);
     p16(eo + 4, 0);
     p16(eo + 6, 0);
     p16(eo + 8, nent);
     p16(eo + 10, nent);
-    p32(eo + 12, cdlen);
+    p32(eo + 12, live);
     p32(eo + 16, cdstart);
     p16(eo + 20, 0);
     arc_wr(eo, 22);
     {
         static unsigned long ns;
         ns = apos;                      /* altes Ende abschneiden        */
-        DosNewSize(harc, &ns);
+        if (!werr && FAPI_FAILED(DosNewSize(harc, &ns)))
+            werr = 1;
     }
-    DosClose(harc);
+    h = brk;
+    if (werr && old && !restore(cdat))
+        werr = 2;                       /* Archiv wie vorher             */
+    if (FAPI_FAILED(DosClose(harc)))
+        werr = 1;
+    if (!old && (werr || !nent)) {      /* kein halbes, kein leeres      */
+        DosDelete(arcfull);
+        werr = werr ? 3 : 0;
+    }
     if (level)
         deflate_close();
     if (werr) {
-        puts("zip: Schreibfehler (Datentr\x84ger voll?) - Archiv unvollst\x84ndig\r\n");
+        puts(h ? "zip: abgebrochen" : "zip: Schreibfehler (Datentr\x84ger voll?)");
+        puts(werr == 1 ? " - Archiv unvollst\x84ndig\r\n" : werr == 2 ?
+             " - Archiv unver\x84ndert\r\n" : " - kein Archiv\r\n");
         DosExit(14);
     }
     if (!added && !errors)

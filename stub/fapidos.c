@@ -1249,6 +1249,17 @@ unsigned fapi_dos(unsigned fn, unsigned a1, unsigned a2, unsigned a3)
         }
         rc = (r.flags & CF) ? FAPI_ERROR : 0;
         break;
+    case FAPI_BUFRESET:                     /* DOS schreibt Daten sofort, */
+        rclr();                             /* offen ist nur, was es selbst */
+        r.ax = 0x0D00;                      /* puffert: Commit (ab 3.3)     */
+        if (a1 < BUFR_LAST) {               /* bzw. Disk Reset; Schreib-    */
+            r.ax = 0x6800;                  /* fehler zaehlt DOS keine      */
+            r.bx = a1;
+        }
+        dos();
+        rc = (r.flags & CF) && a1 < BUFR_LAST && (r.ax & 0xFF) != 1 ?
+             FAPI_ERR_WRITE : 0;
+        break;
     case FAPI_DELETE:       rc = dos_path(0x4100, a1, 0); break;
     case FAPI_MKDIR:        rc = dos_path(0x3900, a1, 0); break;
     case FAPI_RMDIR:        rc = dos_path(0x3A00, a1, 0); break;

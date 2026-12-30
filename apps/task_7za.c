@@ -226,8 +226,10 @@ static void add_arg(const char *arg)
         } else if (collect(full, &e))
             return;
     }
-    if (!found)
+    if (!found) {
         say("7za: ", arg, ": nicht gefunden\r\n");
+        errors++;
+    }
 }
 
 /* ---- CRC-32 -------------------------------------------------------------- */
@@ -258,7 +260,9 @@ static unsigned long apos;              /* Schreibstelle im Archiv       */
 
 static int wr_arc(const unsigned char *p, unsigned n)
 {
-    if (werr || DosWrite(harc, p, n) != n) {
+    if (werr)                          /* Ursache behalten              */
+        return 1;
+    if (DosWrite(harc, p, n) != n) {
         werr = 1;
         return 1;
     }
@@ -503,6 +507,11 @@ static int pack_all(void)
                 feed(p, db, n);
             }
             DosClose(h);
+            if (FAPI_FAILED(n)) {       /* im Strom nicht zuruecknehmbar */
+                say("7za: ", full, ": Lesefehler\r\n");
+                werr = 2;
+                return 1;
+            }
             nfl[i].size = got;
             nfl[i].crc = crc;
             tot[nfold] += got;
@@ -835,8 +844,7 @@ void main(void)
             say("7za: ", arcfull, ": gibt es schon (Erg\x84nzen geht noch nicht, -y ersetzt)\r\n");
             DosExit(9);
         }
-        DosDelete(arcfull);
-    }
+    }                                   /* DosCreate ersetzt es, sobald  */
     nfsel = DosAllocSeg(0);
     if (FAPI_FAILED(nfsel) || !nfsel || (level && lme_open(level))) {
         puts("7za: zu wenig Speicher\r\n");
@@ -898,10 +906,12 @@ void main(void)
         else
             wr_arc(sh, 32);
     }
-    DosClose(harc);
+    if (FAPI_FAILED(DosClose(harc)) && !werr)
+        werr = 1;
     if (werr) {
         DosDelete(arcfull);
-        puts("7za: Schreibfehler (Datentr\x84ger voll?) -- kein Archiv\r\n");
+        puts(werr == 1 ? "7za: Schreibfehler (Datentr\x84ger voll?) -- kein Archiv\r\n" :
+                         "7za: kein Archiv\r\n");
         DosExit(1);
     }
     if (!o_q) {

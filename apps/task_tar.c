@@ -58,7 +58,7 @@ static int arc_out(const unsigned char *p, unsigned n)   /* fl_write  */
 /* ======================================================================== */
 /* Anlegen                                                                  */
 /* ======================================================================== */
-static int werr;
+static int werr, rderr;                 /* rderr: Lesefehler im Archiv    */
 
 static void arc_write(const unsigned char *p, unsigned n)
 {
@@ -234,21 +234,33 @@ static int visit(char *path, struct fapi_dirent *d, int what, int depth)
     return 0;
 }
 
-static void add_arg(const char *arg)
+/* letzter Teil der Angabe "." oder "..": der Inhalt des Verzeichnisses */
+static int is_dots(const char *a)
+{
+    const char *b = base_name((char *)a);
+    if (b[0] && b[1] == ':')
+        b += 2;
+    return b[0] == '.' && (!b[1] || (b[1] == '.' && !b[2]));
+}
+
+static void add_arg(char *arg)
 {
     static char tree[FAPI_PATHLEN];
     unsigned n, found = 0, k;
     char *b;
     const char *t;
 
+    k = slen(arg);                      /* SUB\ wie SUB                  */
+    if (k > 1 && arg[k - 1] == '\\' && arg[k - 2] != ':')
+        arg[k - 1] = 0;
     abs_path(arg, tree);
     k = slen(tree);
-    if (k >= 2 && tree[k - 1] == '.' && (tree[k - 2] == '\\' || tree[k - 2] == ':')) {
+    if (is_dots(arg) && tree[k - 1] == '.' && (tree[k - 2] == '\\' || tree[k - 2] == ':')) {
         tree[--k] = 0;                  /* "." = Inhalt des Verzeichnisses */
         if (k > 3)
             tree[--k] = 0;
     }
-    if (k == 3 || (k && arg[slen(arg) - 1] == '.') ) {
+    if (k == 3 || is_dots(arg)) {
         abase[0] = 0;                   /* Stamm oder ".": nur Inhalt   */
         fbase = k + (tree[k - 1] == '\\' ? 0 : 1);
         walk_tree(tree, visit);
@@ -326,6 +338,8 @@ static void create(char *a)
         say("tar: ", cdir, ": Verzeichnis nicht gefunden\r\n");
         DosExit(2);
     }
+    if (cdir[0])                        /* DosChDir wechselt das Laufwerk nicht */
+        DosSelectDisk(cdir[0] - 'A');
     for (; *a && !werr; a = next_word(a)) {
         word(a, word_buf, sizeof(word_buf));
         scopy(full, word_buf, sizeof(full));
@@ -358,9 +372,11 @@ static void create(char *a)
             werr = 1;
         deflate_close();
     }
-    if (harc != STDOUT)
-        DosClose(harc);
+    if (harc != STDOUT && FAPI_FAILED(DosClose(harc)))
+        werr = 1;
     if (werr) {
+        if (arcfull[0])
+            DosDelete(arcfull);
         puts("tar: Schreibfehler (Datentr\x84ger voll?)\r\n");
         errors++;
     }
@@ -480,6 +496,10 @@ static void header(void)
         size = 0;
     dleft = size;
     pleft = (512 - (unsigned)(size & 511)) & 511;
+    if (etype == 'g' || etype == 'K') { /* pax fuers ganze Archiv, langes */
+        skipping = 1;                   /* Verweisziel: uebergehen        */
+        return;
+    }
     if (etype == 'L' || etype == 'x') { /* langer Name folgt als Daten  */
         want_ln = etype == 'L';
         want_px = etype == 'x';
@@ -564,7 +584,12 @@ static void header(void)
 static void file_done(void)
 {
     static struct fapi_finfo fi;
-    DosClose(hfile);
+    skipping = 1;
+    if (FAPI_FAILED(DosClose(hfile))) {
+        say("tar: ", ename, ": Schreibfehler (Datentr\x84ger voll?)\r\n");
+        errors++;
+        return;
+    }
     fi.mask = 2;
     fi.date = edate;
     fi.time = etime;
@@ -583,6 +608,8 @@ static int feed(const unsigned char *p, unsigned n)
                     say("tar: ", ename, ": Schreibfehler (Datentr\x84ger voll?)\r\n");
                     DosClose(hfile);
                     errors++;
+                    skipping = 1;
+                    ended = 1;
                     return 1;
                 }
             } else if (skipping == 2) {
@@ -658,7 +685,11 @@ static int feed(const unsigned char *p, unsigned n)
 static unsigned rd_arc(unsigned char *b, unsigned n)
 {
     unsigned r = DosRead(harc, b, n);
-    return FAPI_FAILED(r) ? 0 : r;
+    if (FAPI_FAILED(r)) {
+        rderr = 1;
+        return 0;
+    }
+    return r;
 }
 
 static int feed_cb(const unsigned char *p, unsigned n)
@@ -687,6 +718,8 @@ static void extract(char *a)
         say("tar: ", cdir, ": Verzeichnis nicht gefunden\r\n");
         DosExit(2);
     }
+    if (cdir[0])                        /* DosChDir wechselt das Laufwerk nicht */
+        DosSelectDisk(cdir[0] - 'A');
     fl_reset();
     fl_read = rd_arc;
     c = fl_getc();
@@ -747,13 +780,21 @@ static void extract(char *a)
                 fl_ungetc(f);
             fl_ungetc(c);
         }
-        while (!ended && (n = fl_readbuf(buf, sizeof(buf))) != 0)
-            if (feed(buf, n))
+        /* nicht nach buf: dort sammelt feed() lange Namen */
+        while (!ended && (n = fl_readbuf(fl_win, sizeof(buf))) != 0)
+            if (feed(fl_win, n))
                 break;
     }
     if (dleft && skipping == 0) {
         DosClose(hfile);
         say("tar: ", ename, ": Archiv endet mitten in der Datei\r\n");
+        errors++;
+    } else if (!ended && !errors && (dleft || hpos)) {
+        puts("tar: unerwartetes Ende des Archivs\r\n");
+        errors++;
+    }
+    if (rderr) {
+        say("tar: ", arcname, ": Lesefehler\r\n");
         errors++;
     }
     if (harc != STDIN)

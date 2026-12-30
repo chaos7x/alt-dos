@@ -782,8 +782,8 @@ static void out_close(void)
     if (!oopen)
         return;
     oopen = 0;
-    if (hout != 0xFFFF)
-        DosClose(hout);
+    if (hout != 0xFFFF && FAPI_FAILED(DosClose(hout)))
+        ofail = 1;
     get_name(cur);
     if (ofail) {
         say("7zdec: ", ename, ": Schreibfehler (Datentr\x84ger voll?)\r\n");
