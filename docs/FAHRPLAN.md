@@ -336,6 +336,21 @@ Code, Beginn auf Wort des Nutzers. Zu tun:
    WINHELP bleiben in `\DOS`; POPUP und REGEDIT können beides.
    Ein Nachsehen in `\DOS\COMMAND` als Ersatz für alte Pfade in fremden
    Stapeldateien ist nicht nötig (Nutzer, 30.12.2026: keine anderen Benutzer).
+4. **DOS-Box** (Nachfrage des Nutzers, 30.12.2026): `\DOS\MDOS` bleibt, wie es
+   ist (Box-Kern, FreeCOM, MEM von FreeDOS, Abbilder, DOSBOX.INI). Die
+   gebundenen Programme mit DOS-Teil (`BINDAPPS`: MSD, DMESG, EDIT, FM, XCOPY …)
+   ziehen mit nach `\DOS\COMMAND`, eine Datei für beide Welten wie bisher.
+   Suchpfad der Box (Vorschlag, am Code nachgesehen): statt
+   `X:\DOS\MDOS;X:\DOS` künftig `X:\DOS\MDOS;X:\DOS\COMMAND`. `\DOS\MDOS` muss
+   vorn bleiben, denn das MEM von AT-DOS läuft in der Box nicht. `\DOS` kann
+   entfallen, dort liegt dann kein gebundenes Programm mehr. Dagegen spricht
+   nichts, zu ändern ist `apps/boxshell.asm`:
+   - `t_path`; `drvpos` passt weiter (Laufwerk bei `t_path+17`), `t_path2`
+     (60 Byte, Abbilder anderer DOS) reicht auch mit längstem Namen.
+   - Ein PATH aus der `AUTOEXEC.BAT` ersetzt den der Box. BOXSHELL stellt dann
+     nur `\DOS\MDOS` wieder voran (`ab_mdos`, `ab_pchk`, `t_bpath` mit
+     `BOXAUTO.BAT`). `\DOS\COMMAND` muss dort dazu, sonst fehlen in der Box
+     alle gebundenen Programme, auch wenn die `AUTOEXEC.BAT` `C:\DOS` nennt.
 
 #### 6.10: Setup-CD mit einem Ordner für alle Dateien (vorgemerkt)
 
