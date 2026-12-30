@@ -50,6 +50,8 @@ teilen sich Zwischendateien).
 | `kern/lader.sh` | DLL mit zehn Importen, Tabulatoren in der CONFIG.SYS, `TITLE` im Vollbild, Markieren mit der Maus | QEMU, Bilder ansehen |
 | `kern/netz.sh` | 40 Programmstarts vom Netzlaufwerk, offene Dateien am Server (braucht root und `samba`) | QEMU |
 | `gui/w16.sh NAME R_KRNL …` | einzelne Reihen der Win16-Testreihe nebeneinander (`MB=4`, `BPP=8`), Vergleich mit Windows 3.11 | QEMU |
+| `gui/w311ein.sh WINDOWS-ORDNER DOS1.img ZIEL` | richtet das eigene Windows 3.11 ohne Eingabe in QEMU ein (rund eine Minute): `win.img`, `boot.img` | QEMU |
+| `W311=win.img DOS=boot.img gui/w311.sh NAME R_GD2 …` | dieselben Reihen unter echtem Windows 3.11, liefert neue Sollwerte | QEMU |
 | `cmd/stapel.sh NAME` | Stapelsprache der CMD (Blöcke, `CALL :Marke`, `%~`, `2>`) gegen `cmd/soll/`, Eingabezeile und Verlauf als Bilder; `SOLL=neu` schreibt die Sollwerte neu | QEMU |
 | `cmd/voll.sh NAME` | FM (Verschieben mit „Nein“, Ordner in sich selbst, leere Diskette), EDIT, LESS, MSD per Tasten, Dateibefehle der CMD mit `bat/DT.CMD` (Soll steht in den Zeilen `==`) | QEMU, Bilder ansehen |
 | `platte/fdisk.sh NAME [GB]` | FDISK, FORMAT, SYS, CFDISK auf einer leeren zweiten Platte (100 GB, belegt nur wenig); `DREH=…/gross.txt` für 2 TB | QEMU, Bilder ansehen |
@@ -147,7 +149,9 @@ liegt nicht bei und kommt nie ins Repository, jeder nimmt sein eigenes:
 
 - MS-DOS 6.22 (Disketten) und Windows 3.1 oder Windows für Workgroups 3.11,
   deutsch; die vorhandenen Werte stammen aus WfW 3.11.
-- Platte 127 MB (260/16/63), FAT16; von Diskette 1 starten, `FDISK /MBR`,
+- Am einfachsten mit `gui/w311ein.sh` und `gui/w311.sh` (Tabelle oben): nur der
+  Ordner mit den Windows-Dateien und das Abbild von DOS-Diskette 1 sind nötig.
+- Von Hand: Platte 127 MB (260/16/63), FAT16; von Diskette 1 starten, `FDISK /MBR`,
   `SYS C:`, Dateien kopieren, Setup „Express“. Einzelheiten samt Drucker
   für R_PRN und 256 Farben für R_PAL8:
   `.claude/skills/atdos-qemu-testaufbau/SKILL.md`, `docs/WIN16-TEST.md`.

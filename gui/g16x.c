@@ -115,7 +115,7 @@ DWORD API _llseek(WORD h, DWORD pos, short how);
 short API EnumFontFamilies(HDC h, LPCSTR fam, DWORD proc, DWORD data);
 
 /* ---- Merker je DC -------------------------------------------------------- */
-#define NDCA 32
+#define NDCA 64                                 /* = NDC in gdi.c            */
 static struct dca {
     HDC   h;                                /* 0 = Vorgaben              */
     BYTE  poly, relabs, stretch, arcdir;
@@ -128,7 +128,7 @@ static struct dca {
 } dca[NDCA];
 static struct dca *da(HDC h)
 {
-    struct dca *a = &dca[((WORD)h & 0x7F) >> 2];
+    struct dca *a = &dca[((WORD)h & 0xFF) >> 2];
     if (a->h != h) {
         fmemset(a, 0, sizeof(*a));
         a->h = h;
@@ -169,7 +169,7 @@ static int gx_in;                               /* in eigenem Aufruf        */
 static struct mfr {
     HDC   h;                                /* Metadatei-DC, 0 = frei    */
     WORD  mem;                              /* Globaler Block (Saetze)   */
-    WORD  len;                              /* belegte Worte (mit Kopf)  */
+    DWORD len;                              /* belegte Worte (mit Kopf)  */
     WORD  maxrec;                           /* laengster Satz (Worte)    */
     WORD  nob;                              /* Objekte im Handle-Feld    */
     HGDIOBJ ob[NMOB];
@@ -190,33 +190,53 @@ static struct mfr *mf_of(HDC h)
             return &mfr[i];
     return 0;
 }
+/* Stelle o in einem Block ueber 64 KB (Kacheln im Abstand 8) */
+#define HP(sel, o) ((BYTE FAR *)MKFP((sel) + (WORD)((o) >> 16) * 8, (WORD)(o)))
+/* n Byte zwischen zwei Bloecken, beide duerfen ueber 64 KB gross sein */
+static void hcpy(WORD ds, DWORD d, WORD ss, DWORD s, DWORD n)
+{
+    while (n) {
+        WORD k = n > 0x4000 ? 0x4000 : (WORD)n, r = 0 - (WORD)d;
+        if (r && k > r) k = r;                  /* bis zum Kachelende     */
+        r = 0 - (WORD)s;
+        if (r && k > r) k = r;
+        fmemcpy(HP(ds, d), HP(ss, s), k);
+        d += k; s += k; n -= k;
+    }
+}
 /* Satz anhaengen: Nummer fn, n Worte aus p (schon in Satzreihenfolge) */
 static int mf_put(struct mfr *m, WORD fn, WORD n, const WORD FAR *p)
 {
-    WORD FAR *w;
-    WORD need = m->len + 3 + n, i;
-    DWORD sz = GlobalSize(m->mem);
-    if ((DWORD)need * 2 > sz) {
-        DWORD ns = sz + 4096 > 0xFFF0UL ? 0xFFF0UL : sz + 4096;
-        if ((DWORD)need * 2 > ns && m->emf && m->nvoll < NVOLL && (i = GlobalAlloc(0x0042, 4096)) != 0) {
+    WORD hd[3], i;
+    DWORD need = m->len + 3 + n, sz = GlobalSize(m->mem);
+    if (need * 2 > sz) {
+        DWORD ns = need * 2 + (sz > 0xFFFFUL ? sz / 2 : 4096);
+        if (m->emf && ns > 0xFFF0UL)            /* Win32: Bloecke         */
+            ns = 0xFFF0UL;
+        if (need * 2 > ns && m->emf && m->nvoll < NVOLL && (i = GlobalAlloc(0x0042, 4096)) != 0) {
             m->voll[m->nvoll] = m->mem;         /* naechster Block        */
-            m->vlen[m->nvoll++] = m->len;
+            m->vlen[m->nvoll++] = (WORD)m->len;
             m->mem = i;
             m->len = 0;
             need = 3 + n;
             sz = 4096;
-            ns = (DWORD)need * 2 + 4096 > 0xFFF0UL ? 0xFFF0UL : (DWORD)need * 2 + 4096;
+            ns = need * 2 + 4096 > 0xFFF0UL ? 0xFFF0UL : need * 2 + 4096;
         }
-        if ((DWORD)need * 2 > ns || ((DWORD)need * 2 > sz && !GlobalReAlloc(m->mem, ns, 0x0002)))
+        if (need * 2 > ns)
             return 0;
+        if (need * 2 > sz) {                    /* ueber 64 KB: anderer   */
+            if ((i = GlobalReAlloc(m->mem, ns, 0x0002)) == 0)   /* Griff  */
+                return 0;
+            m->mem = i;
+        }
     }
-    w = (WORD FAR *)GlobalLock(m->mem);
-    w += m->len;
-    w[0] = 3 + n;
-    w[1] = 0;
-    w[2] = fn;
-    for (i = 0; i < n; i++)
-        w[3 + i] = p[i];
+    i = SELOF(GlobalLock(m->mem));
+    hd[0] = 3 + n;
+    hd[1] = 0;
+    hd[2] = fn;
+    hcpy(i, m->len * 2, SELOF((void FAR *)hd), OFFOF((void FAR *)hd), 6);
+    if (n)
+        hcpy(i, m->len * 2 + 6, SELOF(p), OFFOF(p), (DWORD)n * 2);
     m->len = need;
     if (3 + n > m->maxrec)
         m->maxrec = 3 + n;
@@ -635,6 +655,11 @@ int gx_rec(HDC h, WORD fn, WORD n, const short FAR *p)
         GlobalFree(g);
         break;
     }
+    case 0x0548:                                /* ExtFloodFill: Art, Farbe,
+                                                   y, x (R_GD2 Meta.Fuell) */
+        w[0] = p[4]; w[1] = p[2]; w[2] = p[3]; w[3] = p[1]; w[4] = p[0];
+        mf_put(m, fn, 5, (const WORD FAR *)w);
+        break;
     default:                                    /* nur Worte: umgekehrt   */
         for (i = 0; i < (short)n && i < 8; i++)
             w[i] = p[n - 1 - i];
@@ -928,7 +953,7 @@ static WORD mf_aus(HDC h, WORD op, WORD FAR *n)
             return r;
         }
         r = m->mem;
-        *n = m->len;
+        *n = (WORD)m->len;
         m->mem = 0;
         return r;
     case 6:
@@ -960,7 +985,7 @@ WORD API CloseMetaFile(HDC h)
     mf_put(m, 0, 0, 0);                         /* Ende                   */
     w = (WORD FAR *)GlobalLock(m->mem);
     w[0] = 1; w[1] = 9; w[2] = 0x0300;
-    w[3] = m->len; w[4] = 0;
+    w[3] = LOWORD(m->len); w[4] = HIWORD(m->len);
     w[5] = m->nob;
     w[6] = m->maxrec; w[7] = 0;
     w[8] = 0;
@@ -968,7 +993,7 @@ WORD API CloseMetaFile(HDC h)
     if (m->file[0]) {                           /* Datei-Metadatei        */
         WORD f = _lcreat(m->file, 0);
         if (f != 0xFFFF) {
-            _hwrite(f, w, (DWORD)m->len * 2);
+            _hwrite(f, w, m->len * 2);
             f_shut(f);
         }
     }
@@ -992,7 +1017,7 @@ WORD API GetMetaFile(LPCSTR name)
     _hread(f, (void FAR *)&key, 4);
     if (key == 0x9AC6CDD7UL)
         off = 22;
-    if (sz > off && sz - off <= 0xFFF0UL && (g = GlobalAlloc(0x0042, sz - off)) != 0) {
+    if (sz > off && sz - off <= 0x1000000UL && (g = GlobalAlloc(0x0042, sz - off)) != 0) {
         _llseek(f, off, 0);
         _hread(f, (void FAR *)GlobalLock(g), sz - off);
         ((WORD FAR *)GlobalLock(g))[0] = 2;     /* Datei-Metadatei         */
@@ -1005,10 +1030,10 @@ WORD API CopyMetaFile(WORD mf, LPCSTR name)
 {
     DWORD n = GlobalSize(mf);
     WORD c, FAR *w;
-    if (!n || n > 0xFFF0UL || (c = GlobalAlloc(0x0042, n)) == 0)
+    if (!n || (c = GlobalAlloc(0x0042, n)) == 0)
         return 0;
     w = (WORD FAR *)GlobalLock(c);
-    fmemcpy(w, (void FAR *)GlobalLock(mf), (WORD)n);
+    hcpy(SELOF(w), 0, SELOF(GlobalLock(mf)), 0, n);
     if (w[0] == 2 && !name)                     /* aus Datei-Metadatei:   */
         *(DWORD FAR *)(w + 3) += 3;             /* Windows 3.1 zaehlt 3
                                                    Worte mehr (R_MF)      */
@@ -1062,18 +1087,19 @@ static void ob_put(WORD FAR *tab, WORD n, WORD o)
     if (o)
         DeleteObject(o);                        /* kein Platz: weg        */
 }
-/* DIB im Satz ab q: BITMAPINFO und die Bits dahinter */
-static const BYTE FAR *dib_bits(const BYTE FAR *bi)
+/* DIB im Satz ab q: BITMAPINFO und die Bits dahinter; use 1 = Palettennummern
+   (Worte) statt Farben, 2 = keine Tabelle */
+static const BYTE FAR *dib_bits(const BYTE FAR *bi, WORD use)
 {
     DWORD hs = *(const DWORD FAR *)bi, nc = *(const DWORD FAR *)(bi + 32);
     WORD bc = *(const WORD FAR *)(bi + 14);
     if (hs == 12) {                             /* BITMAPCOREHEADER       */
         bc = *(const WORD FAR *)(bi + 10);
-        return bi + 12 + (bc <= 8 ? (3U << bc) : 0);
+        return bi + 12 + (bc > 8 || use == 2 ? 0 : (use ? 2U : 3U) << bc);
     }
     if (!nc && bc <= 8)
         nc = 1U << bc;
-    return bi + (WORD)hs + (WORD)nc * 4;
+    return bi + (WORD)hs + (use == 2 ? 0 : (WORD)nc * (use ? 2 : 4));
 }
 void API PlayMetaFileRecord(HDC h, WORD FAR *tab, const WORD FAR *mr, WORD nh)
 {
@@ -1204,14 +1230,14 @@ void API PlayMetaFileRecord(HDC h, WORD FAR *tab, const WORD FAR *mr, WORD nh)
     case 0x0F43: {                              /* StretchDIBits          */
         const BYTE FAR *bi = (const BYTE FAR *)(p + 11);
         StretchDIBits(h, p[10], p[9], p[8], p[7], p[6], p[5], p[4], p[3],
-                      dib_bits(bi), bi, p[2], *(const DWORD FAR *)p);
+                      dib_bits(bi, p[2]), bi, p[2], *(const DWORD FAR *)p);
         break;
     }
     case 0x0B41: {                              /* DIBStretchBlt          */
         const BYTE FAR *bi = (const BYTE FAR *)(p + 10);
         if (rsz > 3 + 10)                       /* mit DIB: laenger als 13 */
             StretchDIBits(h, p[9], p[8], p[7], p[6], p[5], p[4], p[3], p[2],
-                          dib_bits(bi), bi, 0, *(const DWORD FAR *)p);
+                          dib_bits(bi, 0), bi, 0, *(const DWORD FAR *)p);
         else
             PatBlt(h, p[9], p[8], p[7], p[6], *(const DWORD FAR *)p);
         break;
@@ -1220,7 +1246,7 @@ void API PlayMetaFileRecord(HDC h, WORD FAR *tab, const WORD FAR *mr, WORD nh)
         const BYTE FAR *bi = (const BYTE FAR *)(p + 8);
         if (rsz > 3 + 9)                        /* mit DIB: laenger als 12 */
             StretchDIBits(h, p[7], p[6], p[5], p[4], p[3], p[2], p[5], p[4],
-                          dib_bits(bi), bi, 0, *(const DWORD FAR *)p);
+                          dib_bits(bi, 0), bi, 0, *(const DWORD FAR *)p);
         else                                    /* ohne Quelle: 1 Wort mehr */
             PatBlt(h, p[8], p[7], p[6], p[5], *(const DWORD FAR *)p);
         break;
@@ -1228,7 +1254,7 @@ void API PlayMetaFileRecord(HDC h, WORD FAR *tab, const WORD FAR *mr, WORD nh)
     case 0x0D33: {                              /* SetDIBitsToDevice      */
         const BYTE FAR *bi = (const BYTE FAR *)(p + 9);
         SetDIBitsToDevice(h, p[8], p[7], p[6], p[5], p[4], p[3], p[2], p[1],
-                          dib_bits(bi), bi, p[0]);
+                          dib_bits(bi, p[0]), bi, p[0]);
         break;
     }
     }
@@ -1237,8 +1263,8 @@ void API PlayMetaFileRecord(HDC h, WORD FAR *tab, const WORD FAR *mr, WORD nh)
 static BOOL mf_walk(HDC h, WORD mf, DWORD proc, DWORD lp)
 {
     WORD FAR *w, FAR *tab;
-    WORD nh, g, o;
-    DWORD len, sz;
+    WORD nh, g, k, sel;
+    DWORD len, sz, o;
     BOOL ok = 1;
     if (!mf || (sz = GlobalSize(mf)) < 18)
         return 0;
@@ -1250,11 +1276,22 @@ static BOOL mf_walk(HDC h, WORD mf, DWORD proc, DWORD lp)
     tab = (WORD FAR *)GlobalLock(g);
     if (!proc)
         SaveDC(h);
-    for (o = w[1] * 2; (DWORD)o + 6 <= sz; ) {
-        WORD FAR *mr = (WORD FAR *)((BYTE FAR *)w + o);
-        len = *(DWORD FAR *)mr;
-        if (len < 3 || mr[2] == 0 || (DWORD)o + len * 2 > sz)
+    sel = SELOF(w);
+    for (o = w[1] * 2; o + 6 <= sz; o += len * 2) {
+        WORD FAR *mr = (WORD FAR *)HP(sel, o);
+        WORD hd[3], t = 0;
+        hcpy(SELOF((void FAR *)hd), OFFOF((void FAR *)hd), sel, o, 6);
+        len = *(DWORD *)hd;
+        if (len < 3 || hd[2] == 0 || len > (sz - o) / 2)
             break;
+        if ((WORD)o + len * 2 > 0x10000UL) {    /* ueber eine Grenze von  */
+            if ((t = GlobalAlloc(0x0042, len * 2)) == 0) {      /* 64 KB: */
+                ok = 0;                         /* Kopie am Stueck        */
+                break;
+            }
+            mr = (WORD FAR *)GlobalLock(t);
+            hcpy(SELOF(mr), 0, sel, o, len * 2);
+        }
         if (proc) {
             WORD a[8];
             a[0] = h;
@@ -1262,21 +1299,20 @@ static BOOL mf_walk(HDC h, WORD mf, DWORD proc, DWORD lp)
             a[3] = SELOF(mr); a[4] = OFFOF(mr);
             a[5] = nh;
             a[6] = HIWORD(lp); a[7] = LOWORD(lp);
-            if (!call16f((void FAR *)proc, cur_task >= 0 ? wt[cur_task].hinst : gui_ds, 8, a)) {
+            if (!call16f((void FAR *)proc, cur_task >= 0 ? wt[cur_task].hinst : gui_ds, 8, a))
                 ok = 0;
-                break;
-            }
         } else
             PlayMetaFileRecord(h, tab, mr, nh);
-        if (len > 0x7FFFUL)
+        if (t)
+            GlobalFree(t);
+        if (!ok)
             break;
-        o += (WORD)len * 2;
     }
     if (!proc) {
         RestoreDC(h, -1);
-        for (o = 0; o < nh; o++)
-            if (tab[o])
-                DeleteObject(tab[o]);
+        for (k = 0; k < nh; k++)
+            if (tab[k])
+                DeleteObject(tab[k]);
     }
     GlobalFree(g);
     return ok;
@@ -1553,21 +1589,14 @@ static WORD arc_pts(short l, short t, short r, short b, short x1, short y1,
     ell_pts(l, t, r, b, a0, a1, o, &n);
     return n;
 }
+WORD gdi_prgn(const POINT FAR *p, WORD n, const short FAR *c, short nr, short mode); /* gdi.c */
 WORD API CreatePolyPolygonRgn(const POINT FAR *p, const short FAR *c, short n, short mode)
 {
-    WORD r = 0, q;
+    WORD t = 0;
     short i;
-    for (i = 0; i < n; i++) {
-        q = CreatePolygonRgn(p, c[i], mode);
-        p += c[i];
-        if (!r)
-            r = q;
-        else {
-            CombineRgn(r, r, q, 2);             /* RGN_OR                 */
-            DeleteObject(q);
-        }
-    }
-    return r ? r : CreateRectRgn(0, 0, 0, 0);
+    for (i = 0; i < n; i++)
+        t += c[i];
+    return gdi_prgn(p, t, c, n, mode);
 }
 WORD API CreateEllipticRgn(short l, short t, short r, short b)
 {
@@ -1618,8 +1647,9 @@ BOOL API PolyBezierTo(HDC h, POINT FAR *p, short n)
 }
 
 /* ---- Fuellen (FloodFill): Zeilen ueber GetPixel/PatBlt ------------------ */
-#define NFS 512
-static short fsx[NFS], fsy[NFS];
+#define NFS 16000                       /* offene Stellen: Raster und Schraffur
+                                           brauchen Tausende, mit 512 blieben
+                                           Loecher (R_GD2 Fuellen.Gross)     */
 /* Merkliste von ExtFloodFill: Bit je Punkt (x, y) der Flaeche cb */
 static BOOL seen(WORD bm, WORD bw, const RECT FAR *cb, short x, short y)
 {
@@ -1627,7 +1657,7 @@ static BOOL seen(WORD bm, WORD bw, const RECT FAR *cb, short x, short y)
     if (!bm || x < cb->left || y < cb->top || x >= cb->right || y >= cb->bottom)
         return 0;
     i = (DWORD)(WORD)(y - cb->top) * bw + (WORD)(x - cb->left);
-    return (((BYTE FAR *)MKFP(bm, 0))[(WORD)(i >> 3)] & (1 << ((WORD)i & 7))) != 0;
+    return (*HP(bm, i >> 3) & (1 << ((WORD)i & 7))) != 0;
 }
 static void mark(WORD bm, WORD bw, const RECT FAR *cb, short l, short r, short y)
 {
@@ -1638,14 +1668,15 @@ static void mark(WORD bm, WORD bw, const RECT FAR *cb, short l, short r, short y
         if (l < cb->left || l >= cb->right || y < cb->top || y >= cb->bottom)
             continue;
         i = (DWORD)(WORD)(y - cb->top) * bw + (WORD)(l - cb->left);
-        ((BYTE FAR *)MKFP(bm, 0))[(WORD)(i >> 3)] |= (BYTE)(1 << ((WORD)i & 7));
+        *HP(bm, i >> 3) |= (BYTE)(1 << ((WORD)i & 7));
     }
 }
-BOOL API ExtFloodFill(HDC h, short x, short y, DWORD c, WORD type)
+static BOOL ff_do(HDC h, short x, short y, DWORD c, WORD type)
 {
     RECT cb;
-    short sp = 0, l, r, xx;
-    WORD bw, bh, bm = 0;
+    short l, r, xx;
+    WORD bw, bh, bm = 0, st, sp = 0, nfs = NFS;
+    POINT FAR *fs;
     DWORD v, bits;
     long guard = 0;
     GetClipBox(h, &cb);
@@ -1656,18 +1687,22 @@ BOOL API ExtFloodFill(HDC h, short x, short y, DWORD c, WORD type)
     bw = cb.right > cb.left ? cb.right - cb.left : 0;
     bh = cb.bottom > cb.top ? cb.bottom - cb.top : 0;
     bits = (DWORD)bw * bh;
-    if (bits && bits <= 0x7FFF8UL)
-        bm = seg_new((WORD)((bits + 7) >> 3));
+    if (bits && (bm = GlobalAlloc(0x0042, (bits + 7) >> 3)) != 0)       /* ab  */
+        bm = SELOF(GlobalLock(bm));             /* 1024x768 ueber 64 KB   */
 #define FILLABLE(px, py) (!seen(bm, bw, &cb, px, py) && \
                           (v = GetPixel(h, px, py)) != 0xFFFFFFFFUL && \
                           (type ? v == c : v != c))
-    if (!FILLABLE(x, y)) {
-        if (bm) seg_del(bm);
+    if ((st = GlobalAlloc(0, NFS * 4UL)) == 0)
+        st = GlobalAlloc(0, (nfs = 500) * 4UL);
+    if (!st || !FILLABLE(x, y)) {
+        if (st) GlobalFree(st);
+        if (bm) GlobalFree(bm);
         return 0;
     }
-    fsx[sp] = x; fsy[sp++] = y;
-    while (sp && guard++ < 20000) {
-        x = fsx[--sp]; y = fsy[sp];
+    fs = (POINT FAR *)GlobalLock(st);
+    fs[sp].x = x; fs[sp++].y = y;
+    while (sp && (bm || guard++ < 20000)) {
+        x = fs[--sp].x; y = fs[sp].y;
         if (!FILLABLE(x, y))
             continue;
         for (l = x; l > cb.left && FILLABLE(l - 1, y); l--)
@@ -1682,20 +1717,49 @@ BOOL API ExtFloodFill(HDC h, short x, short y, DWORD c, WORD type)
         if (!bm && type && GetPixel(h, l, y) == c)
             break;
         for (xx = l; xx <= r; xx++) {
-            if (y > cb.top && sp < NFS - 1 && FILLABLE(xx, y - 1) &&
+            if (y > cb.top && sp < nfs && FILLABLE(xx, y - 1) &&
                 (xx == l || !FILLABLE(xx - 1, y - 1))) {
-                fsx[sp] = xx; fsy[sp++] = y - 1;
+                fs[sp].x = xx; fs[sp++].y = y - 1;
             }
-            if (y + 1 < cb.bottom && sp < NFS - 1 && FILLABLE(xx, y + 1) &&
+            if (y + 1 < cb.bottom && sp < nfs && FILLABLE(xx, y + 1) &&
                 (xx == l || !FILLABLE(xx - 1, y + 1))) {
-                fsx[sp] = xx; fsy[sp++] = y + 1;
+                fs[sp].x = xx; fs[sp++].y = y + 1;
             }
         }
     }
 #undef FILLABLE
+    GlobalFree(st);
     if (bm)
-        seg_del(bm);
+        GlobalFree(bm);
     return 1;
+}
+/* gefuellt wird in Geraetepunkten: mit Abbildungsmodus (y nach oben,
+   Massstab) lief die Suche sonst ueber logische Einheiten und fand nichts
+   oder liess Luecken */
+short API GetMapMode(HDC h);
+BOOL API ExtFloodFill(HDC h, short x, short y, DWORD c, WORD type)
+{
+    POINT p;
+    BOOL r;
+    BYTE in = gx_in;
+    if (gx_hook) {
+        WORD v[5];
+        v[0] = x; v[1] = y; v[2] = LOWORD(c); v[3] = HIWORD(c); v[4] = type;
+        if (gx_rec(h, 0x0548, 5, (const short FAR *)v) == 2)
+            return 1;
+    }
+    p.x = x; p.y = y;
+    LPtoDP(h, &p, 1);
+    if ((p.x == x && p.y == y && GetMapMode(h) == 1) || !SaveDC(h))
+        return ff_do(h, x, y, c, type);
+    gx_in = 1;
+    SetMapMode(h, 1);
+    SetWindowOrg(h, 0, 0);
+    SetViewportOrg(h, 0, 0);
+    r = ff_do(h, p.x, p.y, c, type);
+    RestoreDC(h, -1);
+    gx_in = in;
+    return r;
 }
 BOOL API FloodFill(HDC h, short x, short y, DWORD c) { return ExtFloodFill(h, x, y, c, 0); }
 

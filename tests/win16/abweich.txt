@@ -103,3 +103,9 @@ USER.Vb.SetMenuWeg.an frei WM_SIZE an ein nie gezeigtes Fenster kommt bei AT-DOS
 USER.Vb.SetMenuWeg.ab frei wie USER.Vb.SetMenuWeg.an
 USER.Ctl.ListRand.Senk.0.voll frei Liste ohne Rand: Bildlaufleiste in AT-DOS 16 statt 17 Punkte breit (mit Rand gleich)
 USER.Ctl.ListRand.Senk.60.voll frei wie USER.Ctl.ListRand.Senk.0.voll
+# Zweite GDI-Reihe (R_GD2, 30.12.2026)
+Hoch.Sicht frei PtVisible: Windows laesst im oberen Byte Reste stehen (257 statt 1)
+Region.Dreieck* gewollt Vieleckregionen aus hoechstens 48 Rechtecken, hier Stufen von zwei Zeilen
+Region.Stern?* gewollt wie Region.Dreieck
+DC.OffsetClip2.Box gewollt Beschnitt eines Speicher-DC auf die Bitmap begrenzt, Windows meldet ihn unbegrenzt
+Fuellen.Gross gewollt Windows meldet bei einer grossen, stark geteilten Flaeche 0, obwohl es sie ganz fuellt
