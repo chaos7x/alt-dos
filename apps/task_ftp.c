@@ -407,6 +407,7 @@ static unsigned data_connect(const unsigned char *a, unsigned port)
    lsock (0 zurueck); 0xFFFF = Fehler */
 static unsigned data_open(void)
 {
+    static char pb[64];
     unsigned r, k, port, h[6];
     char *p;
     if (passive) {
@@ -461,7 +462,7 @@ static unsigned data_open(void)
     DosNet(NET_GETNAME, &io, sizeof(io));
     port = ntohs(io.addr.port);
     if (net_is4(cad)) {
-        p = a1;
+        p = pb;                         /* a1/a2 stehen noch im Auftrag   */
         for (k = 12; k < 16; k++) {
             p = ldec(ad[k], p);
             *p++ = ',';
@@ -469,16 +470,16 @@ static unsigned data_open(void)
         p = ldec(port >> 8, p);
         *p++ = ',';
         ldec(port & 0xFF, p);
-        r = command("PORT", a1);
+        r = command("PORT", pb);
     } else {
-        scopy(a1, "|2|", sizeof(a1));
-        net_ntop(ad, a1 + 3);
-        p = a1 + slen(a1);
+        scopy(pb, "|2|", sizeof(pb));
+        net_ntop(ad, pb + 3);
+        p = pb + slen(pb);
         *p++ = '|';
         p = ldec(port, p);
         *p++ = '|';
         *p = 0;
-        r = command("EPRT", a1);
+        r = command("EPRT", pb);
     }
     if (r == 200)
         return 0;
@@ -514,12 +515,19 @@ static void data_abort(unsigned d)
     }
 }
 
-static unsigned long xbytes;
+static unsigned long xbytes, xt;         /* xt: 10-ms-Schritte bisher     */
 static unsigned xt0;
+
+static void x_time(void)                /* der Takt laeuft nach 11 min um */
+{
+    unsigned t = (unsigned)DosQTicks();
+    xt += (unsigned)(t - xt0);
+    xt0 = t;
+}
 
 static void x_start(void)
 {
-    xbytes = 0;
+    xbytes = xt = 0;
     xt0 = (unsigned)DosQTicks();
 }
 
@@ -527,6 +535,7 @@ static void x_count(unsigned n)
 {
     unsigned long o = xbytes;
     xbytes += n;
+    x_time();
     if (hashing)
         while ((o >> 11) != (xbytes >> 11)) {
             out("#");
@@ -537,9 +546,11 @@ static void x_count(unsigned n)
 static void x_report(const char *what)
 {
     char t[80], *p;
-    unsigned long dt = (unsigned)((unsigned)DosQTicks() - xt0);   /* 10 ms */
+    unsigned long dt;
     if (!verbose)
         return;
+    x_time();
+    dt = xt;
     p = t;
     scopy(p, "ftp: ", 6);
     p += 5;
@@ -572,14 +583,19 @@ static void x_report(const char *what)
     out(t);
 }
 
-/* Datenbefehl ausfuehren: Empfang nach Handle oh (0xFFFF = in names
-   sammeln) bzw. Senden aus ih. -> 0 ok */
-static unsigned nlen;
+/* Datenbefehl ausfuehren: Empfang nach Handle oh (OH_NAMES = in names
+   sammeln, OH_FILE = Datei dst anlegen, sobald der Server sendet) bzw. Senden aus ih. -> 0 ok */
+#define OH_NAMES 0xFFFF
+#define OH_FILE  0xFFFE
+static unsigned nlen, nfull;
+static const char *dst;
+static unsigned dh;                     /* Handle zu OH_FILE, FFFFh = keins */
 
 static int transfer(const char *c, const char *arg, unsigned oh, unsigned ih, const char *what)
 {
-    unsigned d, r, n;
-    nlen = 0;
+    unsigned d, r, n, bad = 0;
+    nlen = nfull = 0;
+    dh = 0xFFFF;
     d = data_open();
     if (d == 0xFFFF) {
         out("Datenverbindung fehlgeschlagen.\r\n");
@@ -595,12 +611,32 @@ static int transfer(const char *c, const char *arg, unsigned oh, unsigned ih, co
         reply();
         return 1;
     }
+    if (oh == OH_FILE && ih == 0xFFFF) {
+        dh = DosCreate(dst);
+        if (FAPI_FAILED(dh)) {
+            dh = 0xFFFF;
+            out("Datei l\x84\xE1t sich nicht anlegen: ");
+            out(dst);
+            out("\r\n");
+            DosClose(d);
+            reply();
+            return 1;
+        }
+        oh = dh;
+    }
     x_start();
     if (ih != 0xFFFF) {
         while ((n = DosRead(ih, buf, sizeof(buf))) != 0 && !FAPI_FAILED(n)) {
-            if (sendall(d, buf, n))
+            if (sendall(d, buf, n)) {
+                out("Datenverbindung abgebrochen.\r\n");
+                bad = 1;
                 break;
+            }
             x_count(n);
+        }
+        if (!bad && FAPI_FAILED(n)) {
+            out("Die Datei ist nicht lesbar, sie ist nur teilweise gesendet.\r\n");
+            bad = 1;
         }
         sio(NET_SHUTDOWN, d, 0, 1, 0);
         while ((n = sio(NET_RECV, d, buf, sizeof(buf), TMO)) != 0 && !FAPI_FAILED(n))
@@ -608,12 +644,19 @@ static int transfer(const char *c, const char *arg, unsigned oh, unsigned ih, co
     } else
         for (;;) {
             n = sio(NET_RECV, d, buf, sizeof(buf), TMO);
-            if (n == 0 || FAPI_FAILED(n))
+            if (n == 0)
                 break;
-            if (oh == 0xFFFF) {
+            if (FAPI_FAILED(n)) {
+                out("Datenverbindung abgebrochen.\r\n");
+                bad = 1;
+                break;
+            }
+            if (oh == OH_NAMES) {
                 unsigned k;
                 for (k = 0; k < n && nlen < sizeof(names) - 1; k++)
                     names[nlen++] = buf[k];
+                if (k < n)
+                    nfull = 1;
             } else if (DosWrite(oh, buf, n) != n) {
                 out("Schreiben fehlgeschlagen (Datentr\x84ger voll?).\r\n");
                 DosClose(d);
@@ -627,7 +670,7 @@ static int transfer(const char *c, const char *arg, unsigned oh, unsigned ih, co
         out("\r\n");
     r = reply();
     names[nlen] = 0;
-    if (r / 100 != 2)
+    if (bad || r / 100 != 2)
         return 1;
     if (what)
         x_report(what);
@@ -671,17 +714,15 @@ static void local_name(const char *r, char *l)
 
 static int get_file(const char *r, const char *l)
 {
-    unsigned h;
     int rc;
-    h = DosCreate(l);
-    if (FAPI_FAILED(h)) {
-        out("Datei l\x84\xE1t sich nicht anlegen: ");
-        out(l);
-        out("\r\n");
-        return 1;
+    dst = l;                            /* fehlt sie auf dem Server, bleibt */
+    rc = transfer("RETR", r, OH_FILE, 0xFFFF, "empfangen"); /* eine alte    */
+    if (dh == 0xFFFF)
+        return rc;
+    if (FAPI_FAILED(DosClose(dh)) && !rc) {
+        out("Schreiben fehlgeschlagen (Datentr\x84ger voll?).\r\n");
+        rc = 1;
     }
-    rc = transfer("RETR", r, h, 0xFFFF, "empfangen");
-    DosClose(h);
     if (rc)
         DosDelete(l);
     return rc;
@@ -784,10 +825,16 @@ static unsigned nlst(const char *pat)
     if (w)
         scopy(ndir, a2, sizeof(ndir));
     verbose = 0;
-    k = transfer("NLST", w ? (a2[0] ? a2 : 0) : pat, 0xFFFF, 0xFFFF, 0);
+    k = transfer("NLST", w ? (a2[0] ? a2 : 0) : pat, OH_NAMES, 0xFFFF, 0);
     verbose = sv;
     if (k)
         return 0;
+    if (nfull) {                        /* nie einen halben Namen nehmen  */
+        while (nlen && names[nlen - 1] != '\n')
+            nlen--;
+        out("Die Liste ist zu lang, die letzten Dateien fehlen.\r\n");
+        failed = 1;
+    }
     for (k = 0; k < nlen; k++)
         if (names[k] == '\r' || names[k] == '\n')
             names[k] = 0;
@@ -900,8 +947,8 @@ static void c_list(int full)
     }
     if (transfer(full ? "LIST" : "NLST", a1[0] ? a1 : 0, h, 0xFFFF, "empfangen"))
         failed = 1;
-    if (h != STDOUT)
-        DosClose(h);
+    if (h != STDOUT && FAPI_FAILED(DosClose(h)))
+        failed = 1;
 }
 
 static void c_lcd(void)
@@ -1076,7 +1123,7 @@ static int run(char *l)
                     continue;
                 r = (unsigned)confirm("mdelete", p);
                 if (r == 0xFFFF)
-                    break;
+                    return 0;
                 if (r) {
                     scopy(a2, rname(p), sizeof(a2));
                     code2ok(command("DELE", a2));

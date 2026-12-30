@@ -2219,6 +2219,10 @@ task_fdisk.c, `/V:"…"` in task_format.c, Lesefehler und Schalter in task_backu
 `flist.c`, `rderr` je Packer, `restore` in task_zip.c, `dbase`/`NPROB` in lzma.c, `blind` in
 task_packdisk.c, lzpack.c, `FAPI_BUFRESET` in stub/fapidos.c.
 
+(353) erledigt 30.12.2026 (auch 5.8.1) – Durchsicht Netz (main „Teil 19“):
+`nd_prefix`, `pg_new`, `dns_t`, FINW2/Fenster in tcp.h, `apps/urlrel.h`, `pb`/`OH_FILE` in
+task_ftp.c, `hpool` in task_curl.c, `fbuf` in task_firewall.c.
+
 **Fehlerbehebungen aus 6.8 sind bis (306) übernommen** (28.12.2026; bis
 (292) = main ed91b7df am 27.12.2026). Was darüber „offen“ heißt, sind neue Funktionen oder Tempo
 und kommt nur auf Wort des Nutzers; beim nächsten Durchgang ab (307)

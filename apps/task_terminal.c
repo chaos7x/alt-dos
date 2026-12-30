@@ -170,6 +170,10 @@ static void hist_add(void)
     hist_p = (hist_p + 1) % HIST;
     if (hist_n < HIST)
         hist_n++;
+    else {                              /* Rueckblick voll: Auswahl wandert mit */
+        if (sy0) sy0--;
+        if (sy1) sy1--;
+    }
     if (back && back < HIST)            /* wer zurueckblaettert, bleibt stehen */
         back++;
 }
@@ -629,8 +633,8 @@ static void menus(void)
 static void t_end(const char *msg)
 {
     BYTE x = tmode >= T_XSEND;
-    if (fh)
-        DosClose(fh);
+    if (fh && FAPI_FAILED(DosClose(fh)) && (tmode == T_TRECV || tmode == T_XRECV))
+        msg = "Schreiben nicht m\xF6glich - ist der Datentr\xE4ger voll?";
     fh = 0;
     tmode = T_NONE;
     xtry = 0;

@@ -270,6 +270,16 @@ static unsigned char dns_r[512];
 static unsigned dns_rlen, dns_id, dns_lport;
 static unsigned char dns_cur[16];      /* gefragter Server               */
 static volatile unsigned char dns_done, dns_busy;
+static unsigned dns_t;                  /* Takt: letztes Lebenszeichen der Anfrage */
+
+/* laeuft eine Anfrage? Wer mitten darin beendet wurde (Strg+C), meldet sich
+   nicht mehr - nach 5 s gilt die Sperre nicht laenger */
+static int dns_lock(void)
+{
+    if (dns_busy && (unsigned)(ticks() - dns_t) > 500)
+        dns_busy = 0;
+    return dns_busy;
+}
 static struct {
     char           n[64];
     unsigned char  a[4][16];
@@ -387,7 +397,8 @@ static int dns_query(const char __far *name, unsigned qt)
         dns_done = 0;
         if (udp_tx(srv[try % ns], dns_lport, 53, q, ql) < 0)
             continue;
-        t0 = ticks();
+        dns_t = ticks();
+        t0 = dns_t;
         while (!dns_done && (w = ticks() - t0) < 200) {
             cli();
             if (!dns_done)
@@ -408,6 +419,14 @@ static int dns_query(const char __far *name, unsigned qt)
     return -1;
 }
 
+/* Gueltigkeit des Satzes ab dns_r[p]: es zaehlt die kuerzeste */
+static void ttl_min(unsigned long __far *ttl, unsigned p)
+{
+    unsigned long t = (unsigned long)G16(dns_r + p + 4) << 16 | G16(dns_r + p + 6);
+    if (t < *ttl)
+        *ttl = t;
+}
+
 /* A/AAAA; -> Zahl der Adressen (in out, je 16 Byte, hoechstens max),
    0 = Name unbekannt, -1 = keine Antwort/kein Server */
 static int dns_ask(const char __far *name, unsigned qt, unsigned char __far *out, int max,
@@ -420,7 +439,6 @@ static int dns_ask(const char __far *name, unsigned qt, unsigned char __far *out
     an = G16(dns_r + 6);
     p = dns_skip(12) + 4;               /* Frage ueberspringen             */
     cnt = 0;
-    *ttl = 3600;
     for (k = 0; k < an && p + 10 <= dns_rlen; k++) {
         p = dns_skip(p);
         if (p + 10 > dns_rlen)
@@ -435,7 +453,7 @@ static int dns_ask(const char __far *name, unsigned qt, unsigned char __far *out
             else
                 cpy(out + 16 * cnt, dns_r + p + 10, 16);
             cnt++;
-            *ttl = (unsigned long)G16(dns_r + p + 4) << 16 | G16(dns_r + p + 6);
+            ttl_min(ttl, p);
         }
         p += 10 + rl;
     }
@@ -481,7 +499,6 @@ static int dns_srv(const char __far *name, unsigned char __far *out, int max,
         return r;
     an = G16(dns_r + 6);
     p = dns_skip(12) + 4;
-    *ttl = 3600;
     for (k = 0; k < an && p + 10 <= dns_rlen && nt < 4; k++) {
         p = dns_skip(p);
         if (p + 10 > dns_rlen)
@@ -492,7 +509,7 @@ static int dns_srv(const char __far *name, unsigned char __far *out, int max,
         if (G16(dns_r + p) == 33 && G16(dns_r + p + 2) == 1 && rl > 6 &&
             dns_name(p + 16, tg[nt], sizeof(tg[0])) == 0 && tg[nt][0]) {
             pr[nt] = G16(dns_r + p + 10);
-            *ttl = (unsigned long)G16(dns_r + p + 4) << 16 | G16(dns_r + p + 6);
+            ttl_min(ttl, p);
             nt++;
         }
         p += 10 + rl;
@@ -552,7 +569,7 @@ static unsigned net_resolve(struct net_call __far *c)
             u->ttl = dcache[k].exp - secs;
             return 0;
         }
-    for (w = 0; dns_busy && w < 500; w++) {  /* eine Anfrage zur Zeit      */
+    for (w = 0; dns_lock() && w < 500; w++) {  /* eine Anfrage zur Zeit      */
         cli();
         if (dns_busy)
             proc_block(DNS_EV + 1, 2);
@@ -562,13 +579,15 @@ static unsigned net_resolve(struct net_call __far *c)
     if (dns_busy)
         return FAPI_ERR_TIMEOUT;
     dns_busy = 1;
+    dns_t = ticks();
+    ttl = 86400UL;                      /* laenger merkt der Cache nichts */
     for (l = 0; u->name[l]; l++)
         ;
     /* ohne Punkt: erst mit dem Suffix aus DHCP */
     full[0] = 0;
     for (k = 0; k < l && u->name[k] != '.'; k++)
         ;
-    if (k == l) {
+    if (k == l && l < sizeof(full) - 1) {
         int i;
         for (i = 0; i < NNETIF && !(nif[i].up && nif[i].domain[0]); i++)
             ;
@@ -594,7 +613,6 @@ static unsigned net_resolve(struct net_call __far *c)
         ;
     want6 = u->family == AF_INET6 || (u->family == 0 && k < NNETIF);
     n = 0;
-    ttl = 3600;
     for (j = want6 ? 0 : 1; j < (u->family == AF_INET6 ? 1 : 2) && n < 4; j++) {
         int r = -1;
         if (full[0])

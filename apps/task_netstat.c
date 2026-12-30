@@ -34,8 +34,9 @@ static void col(const char *s, unsigned w)
 {
     unsigned n = slen(s);
     puts(s);
-    while (n++ < w)
+    do                                  /* lange IPv6-Adressen: Abstand   */
         putc(' ');
+    while (++n < w);
 }
 
 static char *cat(char *p, const char *s)

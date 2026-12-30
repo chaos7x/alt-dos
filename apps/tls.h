@@ -16,6 +16,8 @@
 
 #define TLS_NOVERIFY    1               /* Server nicht pruefen           */
 
+extern unsigned tls_lost;                /* tls_read < 0: Netzfehler, nicht nur
+                                           ein Ende ohne close_notify     */
 #define TLSE_OK         0
 #define TLSE_NET        1               /* Verbindung/Frist              */
 #define TLSE_PROTO      2               /* unerwartete Nachricht         */

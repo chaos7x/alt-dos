@@ -193,6 +193,27 @@ Teil 18 (30.12.2026), Packprogramme:
 Geprüft alt gegen neu in QEMU und unter FreeDOS, Archive mit Linux gegengeprüft
 (`packen/` unter `tests/durchsicht/` auf `main`).
 
+Teil 19 (30.12.2026), Netz:
+- TCPIP.SYS: Nennt der Router zwei IPv6-Präfixe, wechselte die eigene Adresse mit
+  jeder seiner Meldungen. Nach Strg+C während einer Namenssuche schlug jede weitere
+  fehl. Zog eine Adresse auf eine andere Karte um, blieb sie bis zu mehreren Minuten
+  unerreichbar. Hatte ein Programm seine Senderichtung schon geschlossen, stockte der
+  Empfang; liest die Gegenseite lange nichts, bleibt die Verbindung jetzt bestehen.
+- FTP: `get` einer Datei, die es auf dem Server nicht gibt, löschte die gleichnamige
+  auf der Platte. Aktiver Modus holte statt des Dateinamens die eigene Portangabe.
+  Abgebrochene Übertragungen galten als fertig, lange Listen endeten mit einem halben Namen.
+- WGET und CURL: Weiterleitungen mit kurzem Ziel (`neu/datei`, `../x`, `//host`),
+  in CURL auch solche über 127 Zeichen, Zwischenantworten (103), abgebrochene
+  Übertragungen ohne Längenangabe (jetzt Fehlercode) und Fristen über 65 Sekunden.
+  CURL `-d` über 2 KB meldet das.
+- NC `-w` gilt auch für die Antwort, Fehler ergeben ERRORLEVEL 1. NSLOOKUP nennt
+  „verweigert“ und Serverfehler. TERMINAL meldet Schreibfehler beim Empfang.
+- FIREWALL `SAVE` schnitt eine Regeldatei über 4 KB ab. IPCONFIG setzt lange
+  IPv6-Adressen in die nächste Zeile, NETSTAT trennt sie vom Zustand.
+
+Geprüft alt gegen neu in QEMU mit eigener Gegenstelle, auch 900 s ohne Abnahme
+(`netz/` unter `tests/durchsicht/` auf `main`).
+
 AT-DOS 5.8 freigegeben (Entscheidung des Nutzers, 28.12.2026: „Beide
 freigeben“, zusammen mit der 6.8.1): Zweig `5.8`, Quellen wie `test-5.8`
 Build 240.789 (070611aa), danach nur CI und Doku. Ein Push dorthin baut per
