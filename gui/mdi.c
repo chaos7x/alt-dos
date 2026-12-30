@@ -206,6 +206,14 @@ HWND API GetActiveWindow(void);
    bekam danach ueber WM_MDIGETACTIVE ein Fenster, das es nicht mehr gibt
    (MFC 4: Absturz beim Schliessen des letzten Fensters) */
 static HWND __far mdi_dead;
+/* Tastatur zum aktiven Kind h. Ein Symbol nimmt keinen Fokus an (foc_off):
+   dann bekommt ihn der Client, der die Tasten weitergibt - sonst blieb er
+   beim vorigen Kind, und die Eingabetaste startete im Programm-Manager ein
+   Programm der vorher aktiven Gruppe (31.12.2026) */
+static void mdi_foc(struct mdi *m, HWND h)
+{
+    SetFocus(IsIconic(h) ? m->client : h);
+}
 static void mdi_act(struct mdi *m, HWND h)
 {
     HWND o = m->act;
@@ -239,7 +247,7 @@ static void mdi_act(struct mdi *m, HWND h)
     ow = wptr(GetActiveWindow());
     w = wptr(h);
     if (!ow || !w || ow->task == w->task)
-        SetFocus(h);
+        mdi_foc(m, h);
 }
 
 /* Klick auf ein Kind (user.c): wie Windows ohne WM_MDIACTIVATE an den
@@ -555,6 +563,17 @@ LONG WPROC mdi_client_proc(HWND h, WORD msg, WORD wp, DWORD lp)
         mdi_menu(m);
         return 0;
     }
+    case 0x0100:                                /* WM_KEYDOWN: das aktive */
+    case 0x0104:                                /* Kind ist ein Symbol    */
+        if (m && m->act && IsIconic(m->act)) {
+            if (msg == 0x0100 && wp == 0x0D) {  /* Eingabe oeffnet es     */
+                send_msg(m->act, WM_SYSCOMMAND, 0xF120, 0);
+                return 0;
+            }
+            if ((msg == 0x0100 || wp == 0x0D) && px_is(wptr(m->act)->task))
+                return send_msg(m->act, msg, wp, lp);   /* Strg+F6, Entf  */
+        }
+        break;
     case WM_MDIACTIVATE:
         if (m && wptr(wp))
             mdi_act(m, wp);
@@ -653,7 +672,7 @@ LONG API DefFrameProc(HWND h, HWND client, WORD msg, WORD wp, DWORD lp)
         return 0;
     case WM_SETFOCUS:
         if (m && m->act)
-            SetFocus(m->act);
+            mdi_foc(m, m->act);
         else if (client)
             SetFocus(client);
         return 0;
@@ -684,6 +703,9 @@ LONG API DefMDIChildProc(HWND h, WORD msg, WORD wp, DWORD lp)
     case WM_SIZE:
         if (m)
             mdi_calcscroll(m->client);
+        /* kein Symbol mehr: der Client gibt den Fokus zurueck */
+        if (m && msg == WM_SIZE && wp != 1 && m->act == h && GetFocus() == m->client)
+            SetFocus(h);
         break;
     case WM_CLOSE:
         if (m) {

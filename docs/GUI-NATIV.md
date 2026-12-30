@@ -334,6 +334,15 @@ eigener Code, nichts übernommen.
   Setup per DDE vor dem ersten Start der Shell Gruppen anlegt; dort
   fehlten bis dahin Kartei, Paintbrush, Autostart und Spiele. QEMU
   (deutsch, englisch, alte ATPROG.INI, DDE `CreateGroup` ohne INI).
+- **Gruppe als Symbol und Tastatur** (31.12.2026): ein verkleinertes
+  MDI-Kind nimmt keinen Fokus an (`foc_off`), er blieb beim vorigen – nach
+  Fenster/„Verwaltung“ startete die Eingabetaste ein Programm der vorher
+  aktiven Gruppe. Jetzt bekommt ihn der MDI-Client (`mdi_foc` in
+  `gui/mdi.c`): Eingabe öffnet das Symbol, die übrigen Tasten gehen bei
+  eigenen Programmen an das aktive Kind; wird es geöffnet, erhält es den
+  Fokus zurück. Öffnen, Eigenschaften und Löschen gelten im
+  Programm-Manager dann der Gruppe, nicht einem unsichtbaren Programm
+  (`sel_of`). QEMU, dazu R_MSG, R_US2, R_DLG, R_CTL.
 - **Info-Fenster** (Hilfe/Info, 24.12.2026, Wunsch des Nutzers, 6.7;
   `gui/about.c`): `ShellAbout` (SHELL.22) und für eigene Programme
   `GuiAbout`. Aufbau wie Windows 3.1 („Titel#Zeile“, Text und Symbol des
