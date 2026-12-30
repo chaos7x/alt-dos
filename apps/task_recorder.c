@@ -43,7 +43,13 @@
 #define FIND_N    40                    /* 10 s                           */
 #define WM_ENDREC (WM_USER + 100)       /* Klick auf den Recorder         */
 
+#undef MK_FP
+#ifdef FAPI32
+#define MK_FP(s, o) ((void *)((s) + (o)))
+#else
 #define MK_FP(s, o) ((void __far *)((unsigned long)(s) << 16 | (WORD)(o)))
+#endif
+typedef unsigned short U2;              /* in Dateien, auch in der 7.x    */
 #define WM_SETREDRAW 0x000B
 
 #define NMAC      48
@@ -55,7 +61,7 @@
 #define DEEP      5                     /* Makros in Makros               */
 
 /* ein Ereignis; mt: 0 = Taste, sonst Mausmeldung - 01FFh */
-struct ev { BYTE mt, sh; WORD k; short x, y; WORD t; BYTE win, pad; };
+struct ev { BYTE mt, sh; U2 k; short x, y; U2 t; BYTE win, pad; };
 #define EVMAX     5000
 
 /* fl */
@@ -68,11 +74,18 @@ struct ev { BYTE mt, sh; WORD k; short x, y; WORD t; BYTE win, pad; };
 struct meta {
     char name[41];
     BYTE fl;
-    WORD key;                           /* GuiSetHotKey                   */
-    WORD nwin, nev;
-    WORD sel;                           /* DESC, nwin * WDESC, nev * ev   */
-    WORD pad[2];
+    U2 key;                             /* GuiSetHotKey                   */
+    U2 nwin, nev;
+    U2 sel;                             /* DESC, nwin * WDESC, nev * ev   */
+    U2 pad[2];
 };
+#ifdef FAPI32                           /* dort eine Adresse              */
+#define SEL(m)       ((WORD)(m)->sel | (WORD)(m)->pad[0] << 16)
+#define SETSEL(m, v) ((m)->sel = (U2)(v), (m)->pad[0] = (U2)((v) >> 16))
+#else
+#define SEL(m)       ((m)->sel)
+#define SETSEL(m, v) ((m)->sel = (v))
+#endif
 static struct meta mac[NMAC];
 static WORD nmac;
 static const BYTE magic[8] = { 'A', 'T', 'R', 'E', 'C', 26, 1, 0 };
@@ -130,7 +143,7 @@ static void keyname(WORD k, char *b)
 #define EVOFF(nw) (DESC + (nw) * WDESC)
 static struct ev __far *evp(const struct meta *m, WORD i)
 {
-    return (struct ev __far *)P(m->sel, EVOFF(m->nwin) + i * sizeof(struct ev));
+    return (struct ev __far *)P(SEL(m), EVOFF(m->nwin) + i * sizeof(struct ev));
 }
 static WORD mbytes(const struct meta *m) { return EVOFF(m->nwin) + m->nev * sizeof(struct ev); }
 static void fcpy(BYTE __far *d, const BYTE __far *s, WORD n) { while (n--) *d++ = *s++; }
@@ -175,7 +188,7 @@ static void title(void)
 }
 static void drop(WORD i)
 {
-    DosFreeSeg(mac[i].sel);
+    DosFreeSeg(SEL(&mac[i]));
     nmac--;
     for (; i < nmac; i++)
         fcpy((BYTE __far *)&mac[i], (BYTE __far *)&mac[i + 1], sizeof(mac[0]));
@@ -208,12 +221,12 @@ static BOOL write_rec(void)
     h = DosCreate(ofile);
     if (FAPI_FAILED(h)) return 0;
     for (i = 0; i < 8; i++) hd[i] = magic[i];
-    *(WORD *)(hd + 8) = nmac;
-    *(WORD *)(hd + 10) = sizeof(struct meta);
+    *(U2 *)(hd + 8) = nmac;
+    *(U2 *)(hd + 10) = sizeof(struct meta);
     ok = DosWrite(h, hd, 16) == 16;
     for (i = 0; i < nmac && ok; i++)
         ok = DosWrite(h, &mac[i], sizeof(mac[0])) == sizeof(mac[0]) &&
-             fio(h, mac[i].sel, 0, mbytes(&mac[i]), 1);
+             fio(h, SEL(&mac[i]), 0, mbytes(&mac[i]), 1);
     DosClose(h);
     return ok;
 }
@@ -223,10 +236,10 @@ static BOOL valid(struct meta *m)
     WORD i, n;
     struct ev __far *e;
     m->name[sizeof(m->name) - 1] = 0;
-    *P(m->sel, DESC - 1) = 0;
+    *P(SEL(m), DESC - 1) = 0;
     for (i = 0; i < m->nwin; i++) {
-        n = *(WORD __far *)P(m->sel, DESC + i * WDESC);
-        if (n < 3 || n > WLEN || *P(m->sel, DESC + i * WDESC + 1 + n)) return 0;
+        n = *(U2 __far *)P(SEL(m), DESC + i * WDESC);
+        if (n < 3 || n > WLEN || *P(SEL(m), DESC + i * WDESC + 1 + n)) return 0;
     }
     for (i = 0; i < m->nev; i++) {
         e = evp(m, i);
@@ -246,8 +259,8 @@ static WORD read_rec(const char *f)
     if (DosRead(h, hd, 16) != 16) r = 2;
     for (i = 0; i < 8 && !r; i++)
         if (hd[i] != magic[i]) r = 2;
-    if (!r && *(WORD *)(hd + 10) != sizeof(struct meta)) r = 2;
-    n = *(WORD *)(hd + 8);
+    if (!r && *(U2 *)(hd + 10) != sizeof(struct meta)) r = 2;
+    n = *(U2 *)(hd + 8);
     for (i = 0; i < n && !r; i++) {
         if (nmac == NMAC) { r = 3; break; }
         m = &mac[nmac];
@@ -255,10 +268,11 @@ static WORD read_rec(const char *f)
             r = 2;
             break;
         }
-        m->sel = DosAllocSeg(mbytes(m));
-        if (FAPI_FAILED(m->sel)) { r = 3; break; }
-        if (!fio(h, m->sel, 0, mbytes(m), 0) || !valid(m)) {
-            DosFreeSeg(m->sel);
+        j = DosAllocSeg(mbytes(m));
+        if (FAPI_FAILED(j)) { r = 3; break; }
+        SETSEL(m, j);
+        if (!fio(h, SEL(m), 0, mbytes(m), 0) || !valid(m)) {
+            DosFreeSeg(SEL(m));
             r = 2;
             break;
         }
@@ -547,8 +561,8 @@ static BYTE win_id(HWND h)
     n = GuiJournalWindow(h, w, WLEN);
     if (n < 3 || n > WLEN) return NOWIN;
     for (i = 0; i < rwin; i++) {        /* gleiche Beschreibung           */
-        p = P(rm.sel, DESC + i * WDESC);
-        if (*(WORD __far *)p != n) continue;
+        p = P(SEL(&rm), DESC + i * WDESC);
+        if (*(U2 __far *)p != n) continue;
         for (j = 0; j < n && p[2 + j] == (BYTE)w[j]; j++) ;
         if (j == n) {
             rh[i] = h;
@@ -556,8 +570,8 @@ static BYTE win_id(HWND h)
         }
     }
     if (rwin == NWIN) return NOWIN;
-    p = P(rm.sel, DESC + rwin * WDESC);
-    *(WORD __far *)p = n;
+    p = P(SEL(&rm), DESC + rwin * WDESC);
+    *(U2 __far *)p = n;
     fcpy(p + 2, (BYTE __far *)w, n);
     rh[rwin] = h;
     return (BYTE)rwin++;
@@ -605,7 +619,7 @@ static void rec_read(void)
             }
             t = g->t - rt;
             rt = g->t;
-            e->t = t > 0xFFFFUL ? 0xFFFF : (WORD)t;
+            e->t = t > 0xFFFFUL ? 0xFFFF : (U2)t;
         }
 }
 static void rec_go(void)
@@ -615,7 +629,7 @@ static void rec_go(void)
     GuiSetWindowText(hmain, "Aufnahme\0");
     if (!GuiJournalRecord(hmain)) {
         rec = 0;
-        DosFreeSeg(rm.sel);
+        DosFreeSeg(SEL(&rm));
         title();
         err("Es zeichnet schon ein anderes Programm auf.");
         return;
@@ -636,11 +650,12 @@ static void rec_new(void)
     if (!prop(&rm, NMAC))
         return;
     rm.nwin = NWIN;
-    rm.sel = DosAllocSeg(EVOFF(NWIN) + EVMAX * sizeof(struct ev));
-    if (FAPI_FAILED(rm.sel)) {
+    i = DosAllocSeg(EVOFF(NWIN) + EVMAX * sizeof(struct ev));
+    if (FAPI_FAILED(i)) {
         err("Zu wenig Speicher.");
         return;
     }
+    SETSEL(&rm, i);
     rmouse = (BYTE)dmouse;
     rwin = 0;
     rfull = 0;
@@ -651,23 +666,24 @@ static void rec_keep(void)              /* fertig: passend umkopieren     */
     WORD i;
     struct meta *m = &mac[nmac];
     if (!rm.nev) {
-        DosFreeSeg(rm.sel);
+        DosFreeSeg(SEL(&rm));
         err("Es wurde nichts aufgezeichnet.");
         return;
     }
     fcpy((BYTE __far *)m, (BYTE __far *)&rm, sizeof(*m));
     m->nwin = rwin;
-    m->sel = DosAllocSeg(mbytes(m));
-    if (FAPI_FAILED(m->sel)) {
-        DosFreeSeg(rm.sel);
+    i = DosAllocSeg(mbytes(m));
+    if (FAPI_FAILED(i)) {
+        DosFreeSeg(SEL(&rm));
         err("Zu wenig Speicher.");
         return;
     }
-    fcpy(P(m->sel, 0), (BYTE __far *)ddesc, DESC);
-    fcpy(P(m->sel, DESC), P(rm.sel, DESC), rwin * WDESC);
+    SETSEL(m, i);
+    fcpy(P(SEL(m), 0), (BYTE __far *)ddesc, DESC);
+    fcpy(P(SEL(m), DESC), P(SEL(&rm), DESC), rwin * WDESC);
     for (i = 0; i < m->nev; i++)
         fcpy((BYTE __far *)evp(m, i), (BYTE __far *)evp(&rm, i), sizeof(struct ev));
-    DosFreeSeg(rm.sel);
+    DosFreeSeg(SEL(&rm));
     nmac++;
     dirty = 1;
     fill(nmac - 1);
@@ -719,7 +735,7 @@ static void rec_stop(void)
     if (r == 1)
         rec_keep();
     else
-        DosFreeSeg(rm.sel);
+        DosFreeSeg(SEL(&rm));
     GuiSetFocus(hlist);
 }
 
@@ -771,8 +787,8 @@ static void feed(void)
     }
     id = evp(m, pos)->win;
     if (id != NOWIN && !(m->fl & F_ANY)) {
-        p = P(m->sel, DESC + id * WDESC);
-        n = *(WORD __far *)p;
+        p = P(SEL(m), DESC + id * WDESC);
+        n = *(U2 __far *)p;
         fcpy((BYTE __far *)w, p + 2, n);
         top = GuiJournalFind(w, n);
         if (!top) {
@@ -851,7 +867,7 @@ static WORD sel(void) { return (WORD)GuiSendMessage(hlist, LB_GETCURSEL, 0, 0); 
 static void about(void)
 {
     GuiAbout(hmain, "Makrorecorder", "Zeichnet Tasten und Maus auf und spielt sie ab.",
-             GuiCmdIcon("RECORDER.EXE"));
+             GuiExtractIcon("RECORDER.EXE", 0));
 }
 static void command(WORD id)
 {
@@ -889,9 +905,9 @@ static void command(WORD id)
         break;
     case ID_PROP:
         if (i >= nmac) break;
-        fcpy((BYTE __far *)ddesc, P(mac[i].sel, 0), DESC);
+        fcpy((BYTE __far *)ddesc, P(SEL(&mac[i]), 0), DESC);
         if (prop(&mac[i], i)) {
-            fcpy(P(mac[i].sel, 0), (BYTE __far *)ddesc, DESC);
+            fcpy(P(SEL(&mac[i]), 0), (BYTE __far *)ddesc, DESC);
             dirty = 1;
             fill(i);
         }
@@ -987,7 +1003,7 @@ static long mainproc(HWND h, WORD m, WORD wp, DWORD lp)
         if (rec) {
             GuiJournalRecord(0);
             rec = 0;
-            DosFreeSeg(rm.sel);
+            DosFreeSeg(SEL(&rm));
         }
         play_stop();
         if (ask_save()) GuiDestroyWindow(h);
@@ -1028,7 +1044,11 @@ static WORD parse_key(const char *s)
 void main(void)
 {
     static char args[FAPI_ARGLEN], a[128];
+#ifdef FAPI32
+    static int tab = 92;
+#else
     static short tab = 92;
+#endif
     HMENU mb, m;
     MSG msg;
     WORD key = 0, i;
@@ -1071,7 +1091,7 @@ void main(void)
                             70, 60, 400, 240, 0, mb, 0);
     hlist = GuiCreateWindow(0, "LISTBOX", "", WS_CHILD | WS_VISIBLE | WS_VSCROLL | WS_BORDER | 0x0100L |
                             LBS_NOTIFY | LBS_USETABSTOPS, -1, -1, 394, 200, hmain, ID_LIST, 0);
-    GuiSendMessageBuf(hlist, LB_SETTABSTOPS, 1, &tab, 2, 0);
+    GuiSendMessageBuf(hlist, LB_SETTABSTOPS, 1, &tab, sizeof(tab), 0);
     DosGetArgs(args);
     p = word(skip(args), a, sizeof(a));
     if (same(a, "-h") || same(a, "/h")) {

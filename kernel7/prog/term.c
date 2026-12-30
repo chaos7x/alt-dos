@@ -447,8 +447,10 @@ void _start(const char *args, const char *env, uint32_t env_len)
     start(args, env, env_len, con);
     nk1(NK_CLOSE, con);
     for (;;) {
-        if (!dsp_more())
+        if (!dsp_more()) {
+            dsp_idle();
             dsp_flush();
+        }
         if (!dsp_more() && nk4(NK_WAIT, h, over ? 1 : 2, NKW_ANY,
                                paste ? pause : NK_FOREVER) == 1) {
             update();

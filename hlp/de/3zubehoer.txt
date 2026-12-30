@@ -208,6 +208,7 @@ Ein Doppelklick auf das Symbol im Dokument öffnet die Datei. Vor dem Start eine
 
 Das Zielprogramm muss OLE können. Das Schreibprogramm und die Kartei können das nicht.
 
+@alle
 @thema RECORDER Makrorecorder
 @stichwort Makro; Tasten aufzeichnen; Automatisieren
 Der Makrorecorder zeichnet Tasten und Maus auf und spielt sie auf ein Tastenkürzel wieder ab.
@@ -223,7 +224,10 @@ Benutzen Sie besser Tasten als die Maus: Fenster liegen nicht immer an derselben
 Drücken Sie das Tastenkürzel oder wählen Sie das Makro und die Eingabetaste. Strg+Untbr bricht ab. Der Recorder muss laufen, darf aber ein Symbol sein.
 
 == Gut zu wissen
+@nur 6
 Tasten in Textfenstern und DOS-Programmen zeichnet er nicht auf. Dateien des Recorders von Windows (.REC) liest er nicht. Schreiben Sie keine Kennwörter in Makros.
+@nur 7
+Er zeichnet auch in Textfenstern auf, in Sitzungen im ganzen Bild nicht. Dateien des Recorders von Windows (.REC) liest er nicht. Schreiben Sie keine Kennwörter in Makros.
 @alle
 
 @thema TERMINAL Terminal

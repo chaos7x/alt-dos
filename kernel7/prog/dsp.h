@@ -86,6 +86,11 @@ void dsp_flush(void);
 int dsp_event(struct de *e, uint32_t ms);
 /* 1: das naechste ist schon gelesen; vor eigenem NK_WAIT auf dsp_in fragen */
 int dsp_more(void);
+/* das Programm hat nichts zu tun: vor eigenem NK_WAIT rufen (DE_SYNC) */
+void dsp_idle(void);
+/* Eingaben aufzeichnen und abspielen: DM_JOURNAL, DM_PLAY; n = 0 hoert auf */
+void dsp_journal(uint8_t win, uint32_t on);
+void dsp_play(uint8_t win, const struct dm_play *p, unsigned n);
 
 void *memcpy(void *a, const void *b, size_t n);
 void *memset(void *a, int c, size_t n);

@@ -92,6 +92,7 @@ sym winmine fenster WINMINE
 sym reversi fenster REVERSI
 sym cardfile fenster CARDFILE
 sym popup fenster POPUP
+sym recorder fenster RECORDER
 sym pbrush fenster ../osfree/pbrush/paint.ico
 sym ipconfig text CPNETZ
 sym fdisk text DISKMAN
@@ -122,7 +123,7 @@ fapi() {                                        # Name, Schalter, Quellen
 }
 # Fenster der FAPI32 (gui/): dieselbe Schnittstelle wie apps/atgui.h
 L=
-for f in base core print draw bitmap menu ctl edit list mdi dlg misc pcm sound midi avi mci setting filedlg font fontdlg help helpreq helpsrv; do
+for f in base core print draw bitmap menu ctl edit list mdi dlg misc pcm sound midi avi mci setting filedlg font fontdlg help helpreq helpsrv journal; do
     ${P}gcc $FF -include fapi32.h -Ifapi -Iprog -Igui -c gui/$f.c -o $B/fapi/gui_$f.o
     L="$L $B/fapi/gui_$f.o"
 done
@@ -187,13 +188,13 @@ PYEOF
 mkdir -p $B/build/icons $B/inc
 python3 ../tools/mkcards.py $B/build/icons/cards.h
 python3 -c "import sys; sys.path.insert(0, '../tools'); import mkicons; mkicons.devicons('$B/build/icons/devicons.h')"
-WINAPPS="calc sol charmap calendar taskmgr write terminal control printman winhelp ctldesk atsaver cdplayer media sysinfo soundrec devmgr diskman cfgedit popup"
+WINAPPS="calc sol charmap calendar taskmgr write terminal control printman winhelp ctldesk atsaver cdplayer media sysinfo soundrec devmgr diskman cfgedit popup recorder"
 for t in $WINAPPS; do
     case $t in calc) u=;; *) u="../apps/acc.c ../apps/util.c";; esac
     case $t in winhelp) u="../apps/hlpfile.c ../apps/util.c";; esac
     case $t in taskmgr) u="$u fapi/policy.c";; esac
     case $t in cfgedit) u=../apps/util.c;; esac
-    case $t in popup) u="$u fapi/nbapi.c -Wl,-u,med_proc";; esac
+    case $t in popup) u="$u fapi/nbapi.c -Wl,-u,med_proc";; recorder) u="$u -Wl,-u,med_proc";; esac
     case $t in diskman) u="../apps/partplan.c ../apps/partlib.c ../apps/gptlib.c ../apps/util.c";; esac
     case $t in devmgr) u="$u -I$B/build/icons";; esac
     case $t in control) u=;; ctldesk|atsaver) u="-Wl,-u,tt_use -DCRYPTO_HOST -DCRYPT_C32 fapi/crypt32.c ../apps/crypto.c ../apps/util.c";; esac

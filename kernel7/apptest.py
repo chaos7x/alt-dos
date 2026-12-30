@@ -209,7 +209,11 @@ v.beiseite()
 b = bild('Prüfbild')
 x, y = b.fenster('Task-Manager')
 def zeile(was):
-    p = [q for q in bild(was).suche(was, 1) if q[1] > y + 50 and q[0] < x + 40]
+    for _ in range(25):                 # die Liste zeichnet sich gerade neu
+        p = [q for q in bild(was).suche(was, 1) if q[1] > y + 50 and q[0] < x + 40]
+        if p:
+            break
+        time.sleep(.2)
     ok(p, f'Task-Manager: {was} fehlt')
     v.klick(p[0][0] + 8, p[0][1] + 8)
 

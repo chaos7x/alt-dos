@@ -44,8 +44,8 @@ Klicken Sie auf ein grünes Wort, um das Thema zu öffnen. In den meisten Progra
 @nur 6
 [[CLIPBRD|Ablage-Betrachter]] :: Inhalt der Zwischenablage
 [[PACKAGER|Objekt-Manager]] :: Dateien in Dokumente einpacken
-[[RECORDER|Makrorecorder]] :: Tasten und Maus aufzeichnen
 @alle
+[[RECORDER|Makrorecorder]] :: Tasten und Maus aufzeichnen
 [[TERMINAL|Terminal]] :: SSH, Telnet, serielle Verbindung und Modem
 [[MESSAGES|Nachrichten]] :: kurze Mitteilungen an andere Rechner im Netz
 

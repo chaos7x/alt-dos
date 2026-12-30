@@ -154,6 +154,11 @@ void dsp_point(uint8_t win, int x, int y)
 {
     *(struct dm_point *)rec(DM_POINT, win, sizeof(struct dm_point)) = (struct dm_point){ (int16_t)x, (int16_t)y };
 }
+void dsp_journal(uint8_t win, uint32_t on) { *(uint32_t *)rec(DM_JOURNAL, win, 4) = on; }
+void dsp_play(uint8_t win, const struct dm_play *p, unsigned n)
+{
+    memcpy(rec(DM_PLAY, win, n * sizeof *p), p, n * sizeof *p);
+}
 void dsp_look(uint32_t n) { *(uint32_t *)rec(DM_LOOK, 0, 4) = n; }
 
 static int all(int32_t h, void *b, uint32_t n)  /* genau n Byte lesen */
@@ -450,11 +455,23 @@ void dsp_copy(uint8_t win, int sx, int sy, int dx, int dy, unsigned w, unsigned 
 
 int dsp_more(void) { return evi != evn; }
 
+static uint8_t owe;                     /* DE_SYNC ist unbeantwortet */
+void dsp_idle(void)
+{
+    if (owe && evi == evn) {
+        owe = 0;
+        rec(DM_SYNC, 0, 0);
+        dsp_flush();
+    }
+}
+
 int dsp_event(struct de *e, uint32_t ms)
 {
     int32_t n;
 again:
     if (evi == evn) {
+        if (ms)
+            dsp_idle();
         dsp_flush();
         n = nk_wait1(dsp_in, ms);
         if (n == NK_E_TIMEOUT)
@@ -478,6 +495,10 @@ again:
     if (e->type == DE_PING) {           /* gleich hinaus, das Programm rechnet vielleicht */
         rec(DM_PONG, 0, 0);
         dsp_flush();
+        goto again;
+    }
+    if (e->type == DE_SYNC) {
+        owe = 1;
         goto again;
     }
     if (e->type == DE_COLOR) {          /* DE_LOOK folgt */

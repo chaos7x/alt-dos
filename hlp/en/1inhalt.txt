@@ -44,8 +44,8 @@ Click a green word to open that topic. In most programs F1 takes you straight to
 @nur 6
 [[CLIPBRD|Clipboard Viewer]] :: contents of the clipboard
 [[PACKAGER|Object Packager]] :: put files into documents
-[[RECORDER|Recorder]] :: record keys and mouse
 @alle
+[[RECORDER|Recorder]] :: record keys and mouse
 [[TERMINAL|Terminal]] :: SSH, Telnet, serial connection and modem
 [[MESSAGES|Messages]] :: short notes to other computers on the network
 

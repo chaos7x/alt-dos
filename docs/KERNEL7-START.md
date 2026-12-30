@@ -125,7 +125,7 @@ Befehlszeile. Neues nur hinten.
 | `chk/` | Prüfkern für FAT mit `CHKDSK.EXE` und `AUTOCHK.EXE`; `host.c` macht daraus ein Programm für den Baurechner |
 | `config.c`, `CONFIG.SYS`, `AUTOEXEC.CMD` | CONFIG.SYS lesen, AUTOCHK starten (danach freigegeben); Startdateien des Plattenabbilds |
 | `prog/`, `progs.asm` | Programme in Ring 3: Befehlszeile `SHELL` (im Kernel), Konsolendienst `CONHOST`, `HALLO`, `PTEST` (auf der Platte), `DTEST` (nur auf den Testplatten) |
-| `selftest.c`, `testsched.c`, `prog/ptest.c`, `prog/dtest.c`, `prog/wtest.c`, `mkdisk.py`, `qemutty.py`, `shelltest.py`, `cmdtest.py`, `stapeltest.py`, `sesstest.py`, `tasktest.py`, `starttest.py`, `writetest.py`, `chktest.py`, `chkboot.py`, `fmttest.py`, `fmtboot.py`, `guitty.py`, `guitest.py`, `pmtest.py`, `filetest.py`, `apptest.py`, `osftest.py`, `diskmantest.py`, `termtest.py`, `ctltest.py`, `printtest.py`, `lpttest.py`, `helptest.py`, `soundtest.py`, `soundui.py`, `pulse.py`, `rectest.py`, `recui.py`, `prog/mcitest.c`, `test.sh` | Prüfungen |
+| `selftest.c`, `testsched.c`, `prog/ptest.c`, `prog/dtest.c`, `prog/wtest.c`, `mkdisk.py`, `qemutty.py`, `shelltest.py`, `cmdtest.py`, `stapeltest.py`, `sesstest.py`, `tasktest.py`, `starttest.py`, `writetest.py`, `chktest.py`, `chkboot.py`, `fmttest.py`, `fmtboot.py`, `guitty.py`, `guitest.py`, `pmtest.py`, `filetest.py`, `apptest.py`, `osftest.py`, `macrotest.py`, `diskmantest.py`, `termtest.py`, `ctltest.py`, `printtest.py`, `lpttest.py`, `helptest.py`, `soundtest.py`, `soundui.py`, `pulse.py`, `rectest.py`, `recui.py`, `prog/mcitest.c`, `test.sh` | Prüfungen |
 
 Ausnahme von der Grenze: `memcpy`/`memset` in `print.c` enthalten
 x86-Befehle.
@@ -1710,7 +1710,37 @@ Datei/Standardgruppen.
 **Grenzen:** Paintbrush malt mit höchstens 256 Farben; ein Foto wird beim Öffnen auf 216
 Farben gerastert und auch so gespeichert. Der Zeiger ist immer der Pfeil. Gedruckt wird
 ohne Rückfrage auf dem Standarddrucker. Nicht dabei: Registrierungs-Editor (die 7.x hat
-keine Registrierung), PIF-Editor (keine DOS-Box), Makrorecorder, MIDI-Mapper.
+keine Registrierung), PIF-Editor (keine DOS-Box), MIDI-Mapper.
+
+### Makrorecorder
+
+30.12.2026: `RECORDER.EXE` der 6.x aus derselben Quelle (`apps/task_recorder.c`). Seine
+`.REC`-Dateien sind in beiden Linien gleich und laufen hier wie dort.
+
+- **Aufzeichnen und Abspielen macht der Anzeigedienst** (`display/server.c`, Aufträge
+  `DM_JOURNAL`, `DM_PLAY`, Meldungen `DE_JTOP`, `DE_JMOUSE`, `DE_JKEY`, `DE_JEND`), an der
+  Stelle, an der die Eingaben des Kernels ankommen. So gilt es für jedes Fenster, auch für
+  Textfenster (`TERM`); in der 6.x geht das dort nicht. Die `GuiJournal*`-Aufrufe setzt
+  `gui/journal.c` darauf um, samt den Tastennummern der 6.x.
+- **Kein Überholen:** Nach jeder Eingabe fragt der Dienst das Programm im Vordergrund
+  (`DE_SYNC`), und es antwortet (`DM_SYNC`), sobald es nichts mehr zu tun hat. Erst dann
+  kommt die nächste, höchstens 3 s später. Ein Makro im Tempo „schnell“ läuft so auf einem
+  486 ohne feste Wartezeiten und ohne verlorene Tasten.
+- **Abbruch:** Strg+Untbr nimmt der Dienst selbst an, auch wenn das Programm hängt. Endet
+  der Recorder oder stürzt er ab, hören Aufnahme und Wiedergabe auf, gedrückte Maustasten
+  werden losgelassen. Während der Wiedergabe gelten Maus und Tastatur nicht.
+- **Fenster wiederfinden:** über Programm und Titel. Stimmt der Titel nicht genau, nimmt
+  er das vorderste Fenster des Programms (die Klasse aus der 6.x zählt nicht).
+- **Kosten:** im Dienst 2 KB Code und 1,2 KB Daten, ohne laufende Aufnahme je Eingabe ein
+  Vergleich; der Recorder selbst belegt 212 KB, solange er läuft.
+- **Grenzen:** Sitzungen im ganzen Bild (Alt+Esc) werden nicht aufgezeichnet. Es kann nur
+  ein Recorder zugleich aufnehmen oder abspielen. Kennwörter gehören nicht in Makros: Sie
+  stehen lesbar in der Datei.
+
+Prüfung `kernel7/macrotest.py`: aufnehmen mit Tasten und Maus, Fenster verschieben,
+abspielen, sichern, eine Datei nach Art der 6.x laden, Endlosschleife abbrechen, Aufnahme
+verwerfen, Text und `.REC` auf der Platte ansehen. QEMU, 486 mit 4 MB und UEFI, 0 Fehler;
+reine Programmlogik, daher ohne 86Box.
 
 ## Schreibprogramm, Terminal, Schriften
 
@@ -2830,6 +2860,6 @@ Baurechner und in QEMU.
 
 ## Nächste Schritte (Vorschlag)
 
-1. Makrorecorder und die fehlenden Seiten der Systemsteuerung.
+1. Die fehlenden Seiten der Systemsteuerung.
 2. Weitere Grafikkarten (erst nach Rücksprache); Sektoren zu 4 KB.
 3. CFDISK, für Platten, die andere Systeme mit GPT angelegt haben.

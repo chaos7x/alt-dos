@@ -601,6 +601,7 @@ static void defaults(void)
     def_item(q, "Paintbrush", "PBRUSH.EXE", "", 0);
     def_item(q, "Kartei", "CARDFILE.EXE", "", 0);
     def_item(q, "Nachrichten", "POPUP.EXE", "", 0);
+    def_item(q, "Makrorecorder", "RECORDER.EXE", "", 0);
     q = def_group("Spiele", 190, 170, 420, 130, 1);
     def_item(q, "Solit\x84r", "SOL.EXE", "", 0);
     def_item(q, "Minesweeper", "WINMINE.EXE", "", 0);

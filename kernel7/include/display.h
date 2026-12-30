@@ -104,6 +104,31 @@ struct dm_key {
 #define DM_POINT    28
 struct dm_point { int16_t x, y; };
 
+/* Eingaben aufzeichnen: uint32_t 1 = ab jetzt, 0 = Schluss; immer nur ein Programm
+ * (das naechste bekommt DE_JEND JR_BUSY). Es sieht, was Maus und Tasten den Fenstern
+ * aller anderen schicken: DE_JTOP, DE_JMOUSE, DE_JKEY. Ein Klick auf eines der eigenen
+ * Fenster und Strg+Untbr kommen als DE_JEND JR_STOP und erreichen sonst niemanden */
+#define DM_JOURNAL  29
+/* Eingaben abspielen: n mal struct dm_play, hinten angehaengt, hoechstens NPLAY zugleich;
+ * n = 0: Schluss. Bis dahin verfaellt, was wirklich getippt wird. Der Dienst gibt das
+ * naechste erst weiter, wenn das vordere Programm wieder wartet (DE_SYNC), nach 3 s
+ * trotzdem. Sind alle durch: DE_JEND JR_EMPTY, Strg+Untbr: JR_BREAK, das ist auch Schluss */
+#define DM_PLAY     30
+#define NPLAY       64
+#define DM_SYNC     31          /* Antwort auf DE_SYNC, macht dsp_event selbst */
+struct dm_play {
+    uint32_t top;               /* Fenster (struct dm_task), 0 = das vordere */
+    uint16_t wait;              /* ms nach dem vorigen */
+    uint8_t what;               /* DP_* */
+    uint8_t mods;               /* NKM_* */
+    int16_t x, y;               /* Maus */
+    uint16_t key;               /* Taste wie w bei DE_KEY; Maus: gedrueckte Tasten */
+    uint8_t code, rsv;          /* Taste wie h bei DE_KEY */
+};
+#define DP_KEY      0           /* druecken und loslassen */
+#define DP_MOUSE    1           /* x, y auf dem Bildschirm */
+#define DP_WINDOW   2           /* x, y ab der Ecke von top, mit Rahmen */
+
 struct dm_open {
     uint16_t w, h;              /* Inhalt */
     uint32_t ground;            /* Grundfarbe oder DC_ROLE + Nummer */
@@ -237,6 +262,18 @@ struct de {
                                  * Aussehen); vor DE_SCREEN und DE_LOOK */
 #define DE_CLICKS   13          /* w: Doppelklick in ms. Beide verarbeitet dsp_event */
 #define DE_HOT      14          /* w: id aus struct dm_key, einmal je Druck */
+#define DE_JTOP     15          /* was folgt, gilt diesem Fenster: w | h << 16 = key (0 =
+                                 * keinem), x, y seine Ecke auf dem Bildschirm */
+#define DE_JMOUSE   16          /* x, y auf dem Bildschirm, buttons, mods; w: ms seit der
+                                 * vorigen Eingabe, hoechstens FFFFh */
+#define DE_JKEY     17          /* w, h wie bei DE_KEY, nur gedrueckte; x: ms, ohne Vorzeichen */
+#define DE_JEND     18          /* w: JR_* */
+#define JR_STOP     1
+#define JR_EMPTY    2
+#define JR_BREAK    3
+#define JR_BUSY     4
+#define DE_SYNC     19          /* DM_SYNC, sobald das Programm nichts mehr zu tun hat und auf
+                                 * Eingaben wartet; verarbeitet dsp_event */
 #define DE_END      9           /* w: 0 = niemand mehr da, 1 = einer will bleiben,
                                  * 3, 4 = jemand moechte es (DM_END) */
 

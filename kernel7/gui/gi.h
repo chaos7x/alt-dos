@@ -249,6 +249,8 @@ void ctl_init(void);            /* eingebaute Klassen */
 void menu_event(const struct de *e);
 extern uint8_t pop_wid;         /* offenes Klappmenue */
 struct wnd *by_wid(unsigned id);
+struct de;
+extern BOOL (*gui_journal)(struct wnd *w, const struct de *e);   /* 1 = erledigt */
 uint8_t new_wid(void);
 void wid_free(uint8_t id);
 char *dup(const char *s);

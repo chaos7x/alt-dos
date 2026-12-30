@@ -289,6 +289,7 @@ static uint32_t timer_left(void)
     return best;
 }
 
+BOOL (*gui_journal)(struct wnd *w, const struct de *e);   /* journal.c */
 static void event(struct de *e);
 int pump(unsigned ms)
 {
@@ -297,6 +298,7 @@ int pump(unsigned ms)
     int32_t h[2], r;
     int any = 0;
     if (ms && !dsp_more()) {
+        dsp_idle();
         h[0] = dsp_in;
         h[1] = me->ev;
         t = leave();
@@ -319,6 +321,7 @@ BOOL GuiPeekMessage(MSG *m, HWND h, WORD lo, WORD hi, WORD remove)
     pump(0);
     if (next_msg(m, h, lo, hi, (int)(remove & 1)))
         return 1;
+    dsp_idle();
     dsp_flush();
     if (thrs->next) {                   /* wer nur nachsieht, gibt trotzdem ab */
         struct thr *t = leave();
@@ -355,6 +358,8 @@ int GuiWait(int32_t *h, unsigned n, unsigned ms, BOOL msg)
         i = timer_left();
         ms = i < ms ? i : ms;
     }
+    if (msg)
+        dsp_idle();
     t = leave();
     r = nk4(NK_WAIT, k, c, NKW_ANY, ms);
     enter(t);
@@ -1579,6 +1584,8 @@ static void event(struct de *e)
     }
     w = by_wid(e->win);
     if (!w)
+        return;
+    if (gui_journal && gui_journal(w, e))
         return;
     switch (e->type) {
     case DE_EXPOSE:

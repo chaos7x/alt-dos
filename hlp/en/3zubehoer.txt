@@ -208,6 +208,7 @@ Double-click the icon in the document to open the file. You are asked before a p
 
 The other program must support OLE. Write and Cardfile do not.
 
+@alle
 @thema RECORDER Recorder
 @stichwort Macro; Recording keys; Automation
 Recorder records keys and mouse and plays them back when you press a shortcut key.
@@ -223,7 +224,10 @@ Use keys rather than the mouse: windows are not always in the same place.
 Press the shortcut key, or select the macro and press Enter. Ctrl+Break stops it. Recorder must be running, but may be an icon.
 
 == Good to know
+@nur 6
 Recorder does not record keys in text windows and DOS programs. It does not read files from the Windows Recorder (.REC). Never put passwords into macros.
+@nur 7
+It also records in text windows, but not in full-screen sessions. It does not read files from the Windows Recorder (.REC). Never put passwords into macros.
 @alle
 
 @thema TERMINAL Terminal

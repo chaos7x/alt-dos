@@ -32,6 +32,7 @@ struct client {
     uint8_t small;                      /* erstes Fenster als Symbol (DS_NEXT) */
     uint8_t due;                        /* DE_COLOR und DE_CLICKS stehen aus */
     uint8_t asked;                      /* DE_PING: 1 geschickt, 2 passte nicht */
+    uint8_t busy;                       /* DE_SYNC ist unbeantwortet */
     uint32_t proc;                      /* Nummer des Programms */
     uint64_t since;                     /* seit wann gefragt */
 };
@@ -85,7 +86,7 @@ static unsigned nwin;
 static uint32_t last_key;
 static struct { struct win *w; struct dm_key k; } hot[NHOT];     /* DM_KEYS */
 static unsigned nhot;
-static struct win *shell;               /* schickte DM_KEYS: der Programm-Manager */
+static struct win *shell;               /* schickte zuerst DM_KEYS: der Programm-Manager */
 static int32_t port, kid[NKID];
 static unsigned nkid;
 static uint8_t had;                     /* es war schon jemand da */
@@ -1252,9 +1253,11 @@ static void copy_win(struct win *w, const struct dm_copy *o)
     }
 }
 
+static void journal_gone(struct client *c);
 static void leave(struct client *c)
 {
     unsigned i;
+    journal_gone(c);
     if (c == ending)
         ending = 0;
     for (i = 0; i < nwin; )
@@ -1511,6 +1514,8 @@ static void task_do(uint32_t key, uint32_t what)
 }
 
 static void put_pointer(struct win *w, const struct dm_point *p);
+static void rec_set(struct win *w, int on);
+static int play_set(struct win *w, const struct dm_play *p, unsigned n);
 /* 0 = Satz falsch */
 static int order_one(struct client *c, const struct dm *m)
 {
@@ -1544,6 +1549,10 @@ static int order_one(struct client *c, const struct dm *m)
         if (n < 8)
             return 0;
         task_do(((const uint32_t *)b)[0], ((const uint32_t *)b)[1]);
+        return 1;
+    }
+    if (m->op == DM_SYNC) {
+        c->busy = 0;
         return 1;
     }
     if (m->op == DM_PONG) {
@@ -1684,8 +1693,16 @@ static int order_one(struct client *c, const struct dm *m)
         if (n % sizeof(struct dm_key) || n > NHOT * sizeof(struct dm_key))
             return 0;
         hot_set(w, b, n / sizeof(struct dm_key));
-        shell = w;
+        if (!shell)                     /* der erste ist der Programm-Manager, danach */
+            shell = w;                  /* kommt hoechstens der Makrorecorder */
         return 1;
+    case DM_JOURNAL:
+        if (n < 4)
+            return 0;
+        rec_set(w, *(const uint32_t *)b != 0);
+        return 1;
+    case DM_PLAY:
+        return n % sizeof(struct dm_play) ? 0 : play_set(w, b, n / sizeof(struct dm_play));
     case DM_STATE:
         if (n < 4)
             return 0;
@@ -1761,7 +1778,7 @@ static void welcome(void)
     c->wr = h[1];
     c->have = 0;
     c->proc = (uint32_t)who;
-    c->asked = 0;
+    c->asked = c->busy = 0;
     c->small = small_next;
     small_next = 0;
     had = 1;
@@ -2109,17 +2126,23 @@ static void put_pointer(struct win *w, const struct dm_point *p)
     e.type = NKIN_MOVE;
     mouse(&e);
 }
-static void mouse(const struct nk_input *e)
+static uint8_t swapped(uint8_t b)       /* linke und rechte Taste vertauscht? */
 {
-    uint8_t b = e->m.buttons,
-            now = set.swap ? (uint8_t)((b & 4) | (b & 1) << 1 | (b >> 1 & 1)) : b,
-            diff = now ^ buttons;
-    struct win *w = 0;
-
+    return set.swap ? (uint8_t)((b & 4) | (b & 1) << 1 | (b >> 1 & 1)) : b;
+}
+static void aim(const struct nk_input *e)
+{
     if (e->type == NKIN_AT)
         pointer_to((e->m.x * W) >> 15, (e->m.y * H) >> 15);
     else
         pointer_to(px + faster(e->m.x), py + faster(e->m.y));
+}
+/* was sich am Zeiger geaendert hat, steht schon in px und py */
+static void mouse(const struct nk_input *e)
+{
+    uint8_t now = swapped(e->m.buttons), diff = now ^ buttons;
+    struct win *w = 0;
+
     if (!buttons && now)
         press(1, now);
     if (sys && (now || inside(&sys->f, px, py)))
@@ -2234,6 +2257,206 @@ static void key(const struct nk_input *e)
          e->mods, buttons);
 }
 
+/* --- Eingaben aufzeichnen und abspielen (DM_JOURNAL, DM_PLAY) ------------------
+ * Aufgezeichnet und abgespielt wird an derselben Stelle: das, was der Kernel meldet,
+ * ehe es ein Fenster bekommt. */
+
+static struct client *rec, *player;
+static struct win *rec_w, *play_w;      /* bekommen die Meldungen */
+static uint64_t rec_t, play_t;          /* Zeit der vorigen Eingabe */
+static uint32_t rec_top;
+static int16_t rec_x, rec_y;
+static uint8_t rec_new;                 /* DE_JTOP steht noch aus */
+static uint8_t skip;                    /* der Klick, der die Aufnahme beendet */
+static struct dm_play play[NPLAY];
+static unsigned nplay, iplay;
+static uint8_t told;                    /* JR_EMPTY gemeldet */
+
+static uint16_t rec_wait(void)
+{
+    uint64_t t = now_us(), d = (t - rec_t) >> 3;       /* ohne 64-Bit-Division */
+    uint32_t ms = d > 0x800000 ? 0xFFFF : (uint32_t)d / 125;
+    rec_t = t;
+    return ms > 0xFFFF ? 0xFFFF : (uint16_t)ms;
+}
+/* wem die naechste Eingabe gilt */
+static void rec_for(struct win *w)
+{
+    struct win *r = w ? root(w) : 0;
+    uint32_t k = r ? r->key : 0;
+    int16_t x = r ? r->f.x0 : 0, y = r ? r->f.y0 : 0;
+    if (!rec_new && k == rec_top && x == rec_x && y == rec_y)
+        return;
+    rec_new = (uint8_t)!tell(rec_w, DE_JTOP, x, y, (uint16_t)k, k >> 16, 0, 0);
+    rec_top = k;
+    rec_x = x;
+    rec_y = y;
+}
+static int ours(struct win *w) { return w && root(w)->c == rec; }
+static int rec_mouse(const struct nk_input *e)          /* 1 = verbraucht */
+{
+    uint8_t now = swapped(e->m.buttons);
+    struct win *w = drag ? drag : under_pointer();
+    if (skip) {
+        skip = now != 0;
+        return 1;
+    }
+    if (!rec)
+        return 0;
+    if (ours(w)) {
+        if (buttons || !now)
+            return 0;
+        skip = 1;
+        tell(rec_w, DE_JEND, 0, 0, JR_STOP, 0, 0, 0);
+        return 1;
+    }
+    rec_for(w);
+    tell(rec_w, DE_JMOUSE, px, py, rec_wait(), 0, e->mods, now);
+    return 0;
+}
+static int is_break(const struct nk_input *e)
+{
+    return (e->k.code & 0x7F) == 0x46 && e->mods & NKM_CTRL;
+}
+static int rec_key(const struct nk_input *e)
+{
+    uint8_t c = e->k.code & 0x7F;
+    if (!rec)
+        return 0;
+    if (is_break(e)) {
+        if (!e->k.up)
+            tell(rec_w, DE_JEND, 0, 0, JR_STOP, 0, 0, 0);
+        return 1;
+    }
+    /* Umschalttasten stehen bei jeder Taste dabei; Alt allein kommt beim Loslassen */
+    if (e->k.key != NKK_ALT && (e->k.up || c == 0x1D || c == 0x2A || c == 0x36 || c == 0x38))
+        return 0;
+    if (ours(focus))
+        return 0;
+    rec_for(focus);
+    tell(rec_w, DE_JKEY, rec_wait(), 0, e->k.key, e->k.code, e->mods, 0);
+    return 0;
+}
+static void rec_set(struct win *w, int on)
+{
+    if (on && rec && rec != w->c)
+        tell(w, DE_JEND, 0, 0, JR_BUSY, 0, 0, 0);
+    else if (on) {
+        rec = w->c;
+        rec_w = w;
+        rec_t = now_us();
+        rec_new = 1;
+    } else if (rec == w->c)
+        rec = 0;
+}
+
+static void play_end(unsigned why)
+{
+    struct nk_input e;
+    if (!player)
+        return;
+    player = 0;
+    nplay = iplay = 0;
+    if (buttons) {                      /* nichts bleibt gedrueckt */
+        memset(&e, 0, sizeof e);
+        e.type = NKIN_MOVE;
+        mouse(&e);
+    }
+    if (why)
+        tell(play_w, DE_JEND, 0, 0, why, 0, 0, 0);
+}
+static int play_set(struct win *w, const struct dm_play *p, unsigned n)
+{
+    if (player && player != w->c) {
+        if (n)
+            tell(w, DE_JEND, 0, 0, JR_BUSY, 0, 0, 0);
+        return 1;
+    }
+    if (!n) {
+        play_end(0);
+        return 1;
+    }
+    if (!player)
+        play_t = now_us();
+    memmove(play, play + iplay, (nplay - iplay) * sizeof *play);
+    nplay -= iplay;
+    iplay = 0;
+    if (n > NPLAY - nplay)
+        return 0;
+    memcpy(play + nplay, p, n * sizeof *p);
+    nplay += n;
+    player = w->c;
+    play_w = w;
+    told = 0;
+    return 1;
+}
+static void play_one(const struct dm_play *p)
+{
+    struct nk_input e;
+    struct win *w = focus ? root(focus) : 0;
+    int x = p->x, y = p->y;
+    unsigned i;
+    memset(&e, 0, sizeof e);
+    e.mods = p->mods;
+    if (p->what == DP_KEY) {
+        e.type = NKIN_KEY;
+        e.k.key = p->key;
+        e.k.code = p->code;
+        if (p->key != NKK_ALT)
+            key(&e);
+        e.k.up = 1;
+        e.k.key = p->key == NKK_ALT ? NKK_ALT : 0;
+        key(&e);
+        return;
+    }
+    for (i = 0; p->top && i < nwin; i++)
+        if (order[i]->key == p->top)
+            w = order[i];
+    if (p->what == DP_WINDOW && w) {
+        x += w->f.x0;
+        y += w->f.y0;
+    }
+    pointer_to(x, y);
+    e.type = NKIN_MOVE;
+    e.m.buttons = swapped((uint8_t)p->key);     /* mouse tauscht zurueck */
+    mouse(&e);
+}
+/* faellige Eingaben weitergeben; ms bis zur naechsten */
+static uint32_t play_step(void)
+{
+    while (player && shown) {
+        const struct dm_play *p = play + iplay;
+        struct client *c = focus ? focus->c : 0;
+        uint32_t want = iplay < nplay ? p->wait : 0;
+        uint64_t t = now_us() - play_t;
+        if (c && c != &self && c->busy)
+            want += 3000;               /* so lange rechnet es hoechstens */
+        if (t < want * 1000ULL)
+            return (uint32_t)(want * 1000 - (uint32_t)t) / 1000 + 1;
+        if (iplay == nplay) {
+            if (!told)
+                tell(play_w, DE_JEND, 0, 0, JR_EMPTY, 0, 0, 0);
+            told = 1;
+            return NK_FOREVER;
+        }
+        iplay++;
+        last_in = play_t = now_us();
+        play_one(p);
+        report();                       /* DE_SYNC kommt hinter allem anderen an */
+        c = focus ? focus->c : 0;
+        if (c && c != &self)
+            c->busy = (uint8_t)tell(focus, DE_SYNC, 0, 0, 0, 0, 0, 0);
+    }
+    return NK_FOREVER;
+}
+static void journal_gone(struct client *c)
+{
+    if (rec == c)
+        rec = 0;
+    if (player == c)
+        play_end(0);
+}
+
 static void input(void)
 {
     struct nk_input e[32];
@@ -2261,10 +2484,18 @@ static void input(void)
                 nk2(NK_DISPLAY, dsp, NKDI_HIDDEN);
                 break;
             case NKIN_KEY:
-                key(&e[i]);
+                if (player) {
+                    if (is_break(&e[i]) && !e[i].k.up)
+                        play_end(JR_BREAK);
+                } else if (!rec_key(&e[i]))
+                    key(&e[i]);
                 break;
             default:
-                mouse(&e[i]);
+                if (player)
+                    break;
+                aim(&e[i]);
+                if (!rec_mouse(&e[i]))
+                    mouse(&e[i]);
             }
     }
 }
@@ -2393,6 +2624,10 @@ static void run(void)
         if (ending)
             end_check();
         ms = idle();
+        if (player) {
+            uint32_t t = play_step();
+            ms = t < ms ? t : ms;
+        }
         report();
         if (was != (unsigned)quiet()) {
             was = !was;
