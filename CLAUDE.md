@@ -2222,7 +2222,7 @@ task_packdisk.c, lzpack.c, `FAPI_BUFRESET` in stub/fapidos.c.
 (353) erledigt 30.12.2026 (auch 5.8.1) – Durchsicht Netz (main „Teil 19“):
 `nd_prefix`, `pg_new`, `dns_t`, FINW2/Fenster in tcp.h, `apps/urlrel.h`, `pb`/`OH_FILE` in
 task_ftp.c, `hpool` in task_curl.c, `fbuf` in task_firewall.c.
-(354) offen (neue Funktion, nur auf Wort des Nutzers) – Farbschema „Windows 2000“ (main
+(354) offen (neue Funktion, nur auf Wort des Nutzers) – Farbschema „Redmond“ (Fortsetzung main 049d41e8: Menüs/Dialoge folgen dem Schema, Vorgabe „AT-DOS“ mit demselben Blau, `ctl_def`/`face_br`/`GetSysColorBrush` in gui/desk.c; zuerst main
 6d069333, 30.12.2026): task_control.c, `c2k`/`C2K_FACE` in gui/gdi.c, `desk_paint` in gui/desk.c.
 
 **Fehlerbehebungen aus 6.8 sind bis (306) übernommen** (28.12.2026; bis
