@@ -125,9 +125,9 @@ static uint8_t wss_mixer(struct wss *c, uint8_t n, uint8_t v)
     }
     if (n == 5) {                       /* Verstaerkung der Aufnahme      */
         if (v != 0xFF) {
-            x = 0x80 | (uint8_t)(v * 3U / 20);
-            wss_w(c, 0, x);
-            wss_w(c, 1, x);
+            x = (uint8_t)(v * 3U / 20);     /* Eingang bleibt (wss_source) */
+            wss_w(c, 0, (wss_r(c, 0) & 0xC0) | x);
+            wss_w(c, 1, (wss_r(c, 1) & 0xC0) | x);
         }
         return (uint8_t)(((wss_r(c, 0) & 15) * 20U + 2) / 3);
     }

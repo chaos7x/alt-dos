@@ -122,7 +122,7 @@ static unsigned msel;                   /* Selektor des Attributfensters   */
 static unsigned mpage = 0xD0;           /* Fenster in 4-KB-Seiten (D0000h) */
 static unsigned cur_card;               /* eingeblendete Kartenseite       */
 static unsigned nconf;
-static char line[128];
+static char line[160];                  /* Meldung (61) + Name (47)       */
 
 /* ---- Registerzugriff --------------------------------------------------- */
 static unsigned char xr(struct sock *s, unsigned char r)
@@ -666,7 +666,7 @@ static void card_init(unsigned i, unsigned net_irq, int verbose)
     struct sock *s = &sk[i];
     unsigned c;
     char *p;
-    static char tmp[48];                /* -zu: nicht auf dem Stapel       */
+    static char tmp[64];                /* -zu: nicht auf dem Stapel       */
 
     vers[0] = 0;                        /* Name der vorigen Karte         */
     if ((xr(s, X_STATUS) & ST_DETECT) != ST_DETECT) {

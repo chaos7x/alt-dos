@@ -86,7 +86,9 @@ static short slot_read(unsigned long ms)
     }
     r = DosReadMailslot(slot, rb, &n, &nx, &pr, ms);
     if (r) {
-        if (r != NBME_TIMEOUT)          /* Dienst neu gestartet           */
+        /* Dienst neu gestartet. Andere Fehler (gerade kein Platz) gehen
+           vorbei, der Mailslot bleibt */
+        if (r == NBME_HANDLE || r == NBME_NETDOWN)
             slot = 0;
         return 0;
     }
