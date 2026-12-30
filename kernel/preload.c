@@ -373,6 +373,9 @@ cfg:
        (config_sys, cfg_drvpath) */
     c = MK_FP(PRE_SEG + pre[0].off, 0);
     n = pre[0].size;
+    for (i = 0; i < n; i++)             /* Tabulator trennt wie Leerzeichen */
+        if (c[i] == '\t')
+            c[i] = ' ';
     boot_lang = lang_line(c, n);
     for (pass = 0; pass < 3; pass++) {
     static const char hn[12] = "HPFS    IFS";

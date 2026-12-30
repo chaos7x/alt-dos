@@ -214,6 +214,27 @@ Geprüft alt gegen neu in QEMU, neu in 86Box (386DX/40, P3B-F) mit
 `tests/durchsicht/box/dos.sh` auf `main`, dazu `tests/box/dpmi10.asm` und `insout.asm`.
 Die 5.x hat diesen Code nicht. Offen: XMS 0Fh vergrößert nur an Ort und Stelle.
 
+Teil 15 (30.12.2026), Bildschirm, Programmlader, Startcode, PnP:
+- Rückschritt aus Teil 10 behoben: Mit der längeren Frist von `CACHE=` füllte beim
+  Kopieren mit wenig Speicher Ungeschriebenes den ganzen Cache. Jetzt wird schon
+  geschrieben, sobald mehr als die Hälfte wartet (`bc_full`). 386DX/40, 4 MB, 146
+  Dateien: vor Teil 10 14 s, danach 32 s, jetzt 8 s.
+- Jeder Programmstart ließ die Programmdatei offen. Auf einem Netzlaufwerk blieb
+  sie am Server offen, nach 32 Starts ging dort nichts mehr auf.
+- Tabulatoren in der CONFIG.SYS gehörten zum Dateinamen, der Treiber fehlte.
+- `TITLE` malte bei einem Vollbildprogramm die Titelleiste in dessen erste Zeile;
+  eine leere Zeile in der Maus-Markierung behielt ein Leerzeichen.
+- DLLs mit mehr als acht importierten DLLs ließen sich nicht laden (jetzt 16); ein
+  Verweis an Offset FFFFh des Segments las beim Lader über das Ende hinaus.
+- Zwei ISA-PnP-Karten bekamen denselben 16-Bit-DMA-Kanal (5). Die zweite nimmt jetzt
+  erst 7, dann 6: Karten ohne PnP kennt der Kernel an dieser Stelle nicht, und ein
+  Adaptec 154x sitzt meist auf 5 oder 6. Dagegen hilft weiter nur Umstecken oder `PNP=OFF`.
+- Start von FAT32 und HPFS hing, wenn das BIOS bei INT 13h/08h ES:DI verändert.
+
+Geprüft alt gegen neu in QEMU (`kern/netz.sh`, `kern/lader.sh`, `box/es08.sh` unter
+`tests/durchsicht/` auf `main`) und in 86Box (386DX/40 mit 4 MB, P3B-F; PnP mit SB16 PnP
+und AWE32 PnP, `box/pnp2.cfg`).
+
 AT-DOS 6.8.1 ist fertig (Auftrag des Nutzers, 28.12.2026: „mach auch eine
 6.8.1 daraus“, Freigabe am selben Tag per Karte: „Beide freigeben“, zusammen
 mit der 5.8): Zweig `6.8` = 6.8 plus Fehlerbehebungen von `main`, keine

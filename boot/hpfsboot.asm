@@ -83,6 +83,8 @@ reloc:
         mov     [drive], dl
         mov     ah, 0x08                ; Geometrie vom BIOS
         int     0x13
+        push    ds                      ; 08h setzt bei manchem BIOS ES:DI
+        pop     es                      ; (laesst CF)
         jc      .geo_bpb
         and     cx, 0x3F
         mov     [spt], cx

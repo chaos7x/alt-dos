@@ -26,9 +26,11 @@ static int ext_is(const char *e, char a, char b, char c)
     return e[0] == '.' && e[1] == a && e[2] == b && e[3] == c;
 }
 
+static unsigned kind(unsigned dos);
+
 unsigned __far prog_kind(int drive, const char *path)
 {
-    unsigned n, fx, dos = PK_FX;
+    unsigned n, dos = PK_FX;
     const char *e;
 
     for (n = 0; path[n]; n++)
@@ -44,6 +46,16 @@ unsigned __far prog_kind(int drive, const char *path)
     }
     if (ifs_open(drive, path, &dk_f))
         return PK_FX;
+    n = kind(dos);
+    ifs_close(&dk_f);                   /* Netzlaufwerk: Handle am Server */
+    return n;
+}
+
+/* Kopf der offenen Datei dk_f; dos = Art, wenn sie kein FX/NE ist */
+static unsigned kind(unsigned dos)
+{
+    unsigned n, fx;
+
     if (ifs_read(&dk_f, 0, KDATA, (unsigned)dk_hb, 64) != 64 ||
         dk_hb[0] != 'M' || dk_hb[1] != 'Z')
         return dos;
