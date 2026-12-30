@@ -81,10 +81,10 @@ static int req(unsigned u, unsigned t, unsigned long l, unsigned long buf, unsig
             proc_block(EV(u), 2);       /* kehrt mit STI zurueck         */
         else
             sti();
-        if ((unsigned)(ticks() - t0) > (t == T_FLUSH ? 3000 : 1000)) {
-            vio_restart(v, F_RO | F_FLUSH);     /* Frist: 10 s, FLUSH 30 s */
-            vio_status(v->io, VS_ACK | VS_DRIVER | VS_DOK);     /* (fsync  */
-            h[16] = 0xFF;                       /* des Wirts)            */
+        if ((unsigned)(ticks() - t0) > 3000) {
+            vio_restart(v, F_RO | F_FLUSH);     /* Frist: 30 s, der    */
+            vio_status(v->io, VS_ACK | VS_DRIVER | VS_DOK);     /* Wirt     */
+            h[16] = 0xFF;                       /* sichert evtl. gerade  */
             return 1;
         }
     }

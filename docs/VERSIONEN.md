@@ -121,7 +121,7 @@ Teil 5 (30.12.2026), SCSI- und VirtIO-Treiber, Funde:
   Antwort galt dann für den nächsten Auftrag, ab da war alles um einen
   verschoben: falsche Daten, beide FATs zerstört, COPY meldete Erfolg. Jetzt
   wird das Gerät nach einer Fristüberschreitung zurückgesetzt und der Auftrag
-  wiederholt (`vio_restart` in `drivers/virtio.h`).
+  wiederholt (`vio_restart` in `drivers/virtio.h`), Frist jetzt bei beiden 30 s.
 - Kernel: ein Auftrag je Laufwerk hatte nur 28 Byte, CD-Befehle (`blk_cmd`)
   schreiben aber 34. Sie änderten Einheit, Status und Sektornummer im Auftrag
   des nächsten Laufwerks; wiederholte dessen Treiber gerade einen Befehl, traf
