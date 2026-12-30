@@ -178,6 +178,31 @@ BOOL API IsZoomed(HWND h);
 static WORD zl_lo = 0x8000u, zl_hi = 0x8000u;
 void zl_front(struct wnd FAR *w) { w->zl = --zl_lo; }
 void zl_back(struct wnd FAR *w)  { w->zl = ++zl_hi; }
+/* Zaehler laufen nie ueber: neu nummerieren, Reihenfolge bleibt */
+void zl_pack(void)
+{
+    WORD last = 0, n = 0, best, i;
+    if (zl_lo > 0x1000u && zl_hi < 0xFF00u)
+        return;
+    for (;;) {
+        best = 0;
+        for (i = 0; i < ww_top; i++)
+            if (ww[i].used && ww[i].zl > last && (!best || ww[i].zl < best))
+                best = ww[i].zl;
+        if (!best)
+            break;
+        last = best;
+        n++;                            /* n <= best: nichts doppelt      */
+        for (i = 0; i < ww_top; i++)
+            if (ww[i].used && ww[i].zl == best)
+                ww[i].zl = n;
+    }
+    for (i = 0; i < ww_top; i++)
+        if (ww[i].used && ww[i].zl)
+            ww[i].zl += 0x7000u;
+    zl_lo = 0x7000u;
+    zl_hi = 0x7000u + n;
+}
 void zl_after(struct wnd FAR *w, struct wnd FAR *a)
 {
     WORD i, t = a->zl;
@@ -508,12 +533,62 @@ void API DrawFocusRect(HDC dc, const RECT FAR *r)
 }
 /* grauer Text; mit eigener Ausgabe (proc) ruft Windows sie auf - hier
    nur der Fall ohne (Text) */
+HDC  API CreateCompatibleDC(HDC h);
+BOOL API DeleteDC(HDC h);
+BOOL API DeleteObject(HGDIOBJ o);
+HGDIOBJ API GetStockObject(short i);
+DWORD API SetBkColor(HDC h, DWORD c);
+DWORD API GetTextExtent(HDC h, LPCSTR s, short n);
+BOOL API BitBlt(HDC hd, short x, short y, short w, short h, HDC hs, short sx, short sy, DWORD rop);
 BOOL API GrayString(HDC dc, HBRUSH br, void FAR *proc, LPCSTR s, short n,
                     short x, short y, short cx, short cy)
 {
-    DWORD tc;
-    (void)br; (void)cx; (void)cy;
-    if (proc || !s)
+    DWORD tc, bk;
+    (void)br;
+    if (proc) {
+        /* das Programm zeichnet selbst (s sind seine Daten): in eine
+           Schwarzweiss-Bitmap, deren Schwarz dann grau erscheint */
+        HDC md;
+        HBITMAP bm, ob;
+        HFONT f;
+        WORD q[4];
+        short r = 0;
+        if (!n && s)
+            n = fstrlen(s);
+        if (!cx || !cy) {
+            DWORD e = s ? GetTextExtent(dc, s, n) : 0;
+            if (!cx) cx = LOWORD(e);
+            if (!cy) cy = HIWORD(e);
+        }
+        if ((md = CreateCompatibleDC(dc)) == 0)
+            return 0;
+        if ((bm = CreateBitmap(cx, cy, 1, 1, 0)) != 0) {
+            ob = SelectObject(md, bm);
+            f = SelectObject(dc, GetStockObject(13));   /* SYSTEM_FONT:   */
+            SelectObject(dc, f);                        /* Schrift von dc */
+            f = SelectObject(md, f);
+            PatBlt(md, 0, 0, cx, cy, 0x00FF0062UL);     /* WHITENESS      */
+            q[0] = md; q[1] = SELOF(s); q[2] = OFFOF(s); q[3] = n;
+            r = (short)call16f(proc, cur_task >= 0 ? wt[cur_task].hinst : gui_ds,
+                               4, (const WORD FAR *)q);
+            if (r) {
+                tc = SetTextColor(dc, 0);
+                bk = SetBkColor(dc, 0xFFFFFFUL);
+                BitBlt(dc, x, y, cx, cy, md, 0, 0, 0x008800C6UL);   /* SRCAND   */
+                SetTextColor(dc, 0x808080UL);
+                SetBkColor(dc, 0);
+                BitBlt(dc, x, y, cx, cy, md, 0, 0, 0x00EE0086UL);   /* SRCPAINT */
+                SetTextColor(dc, tc);
+                SetBkColor(dc, bk);
+            }
+            SelectObject(md, f);
+            SelectObject(md, ob);
+            DeleteObject(bm);
+        }
+        DeleteDC(md);
+        return r != 0;
+    }
+    if (!s)
         return 0;
     if (!n)
         n = fstrlen(s);
@@ -2159,7 +2234,7 @@ DWORD API GetTextExtent(HDC h, LPCSTR s, short n);
 BOOL  API GetTextMetrics(HDC h, void FAR *tm);
 DWORD API MoveTo(HDC h, short x, short y);
 BOOL  API LineTo(HDC h, short x, short y);
-#define DTL_MAX 160
+#define DTL_MAX 1024                    /* laengste Zeile (vorher 160)   */
 DWORD API GetTabbedTextExtent(HDC dc, LPCSTR s, short n, short nt, short FAR *tabs);
 static short dt_line(LPCSTR s, short n, WORD fmt, char FAR *o, short FAR *ul)
 {
@@ -2199,7 +2274,7 @@ static void dt_out(HDC dc, short x, short y, LPCSTR s, short n, short tw, WORD o
    ein zu langes Wort wird nicht geteilt. Zentriert wird abgerundet. */
 short API DrawText(HDC dc, LPCSTR s, short n, LPRECT r, WORD fmt)
 {
-    char lb[DTL_MAX];
+    static char __far lb[DTL_MAX];
     short tm[16], lh, y, wmax = 0, maxw = r->right - r->left, total = 0, tw = 0;
     BYTE single, wrap;
     if (fmt & 0x80) {                           /* DT_TABSTOP: Hochbyte  */

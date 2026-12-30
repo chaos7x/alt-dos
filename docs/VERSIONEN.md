@@ -265,6 +265,26 @@ Geprüft gegen Windows 3.11 mit der neuen Messreihe R_GD2 (vorher 106 Abweichung
 keine ungeklärte) und alt gegen neu mit allen übrigen Reihen in QEMU, dazu 86Box
 (386DX/40 mit 4 MB, P3B-F mit Matrox).
 
+Teil 22 (30.12.2026), Fenster, Menüs, Textfelder und Dialoge gegen ein echtes Windows 3.11:
+- Textfelder: sehr lange Texte (nahe 64 KB) liefen über, Rückgängig und Einfügen meldeten
+  sich nicht beim Programm, Doppelklick nimmt das Leerzeichen dahinter mit.
+- Listen: keine Grenze bei 500 Einträgen mehr, lange Einträge kommen ganz zurück, Meldungen
+  kommen erst beim Loslassen der Maus, Umlaute beim Suchen mit der Tastatur.
+- Menüs bis 250 Einträge und mit langen Texten; `ModifyMenu` gab das alte Untermenü nicht frei.
+- Knöpfe: Herausziehen, Verlust des Fokus, Leertaste und Doppelklick wie unter Windows. Der
+  schwarze Rand des Vorgabeknopfs lag außerhalb des Fensters und war nie zu sehen.
+- Meldungsfenster: zweiter und dritter Knopf als Vorgabe, Tab, Pfeiltasten, Kürzel aus dem
+  Text; zwei Programme können gleichzeitig fragen, ohne ihre Antworten zu vertauschen.
+- Fenster: Reihenfolge samt zugehöriger Fenster, `SetWindowPos` hinter ein anderes Fenster,
+  Aufräumen nach abgelehntem `CreateWindow`, `FindWindow` nennt das oberste.
+- Bildlaufleisten mit großen Bereichen und beim Ziehen; Mausbewegungen stauen sich nicht mehr.
+- `DrawText` bis 1024 Zeichen je Zeile (vorher 160), `SetCommState` mit `CBR_*` und
+  Markierungs-Parität.
+
+Geprüft gegen Windows 3.11 mit der neuen Messreihe R_US2 (316 Werte gleich, keine
+Abweichung), alt gegen neu mit allen übrigen Reihen und mit Word 6, Excel 5 und
+PowerPoint 4 in QEMU, dazu 86Box (386DX/40, P3B-F mit Matrox).
+
 AT-DOS 5.8 freigegeben (Entscheidung des Nutzers, 28.12.2026: „Beide
 freigeben“, zusammen mit der 6.8.1): Zweig `5.8`, Quellen wie `test-5.8`
 Build 240.789 (070611aa), danach nur CI und Doku. Ein Push dorthin baut per
