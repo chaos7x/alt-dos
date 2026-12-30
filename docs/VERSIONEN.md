@@ -114,6 +114,21 @@ Teil 13 (30.12.2026), Kompatibilitätsbox (`rbox.c`, Real-Mode-Teil in `start.as
 
 Geprüft in QEMU alt gegen neu.
 
+Teil 15 (30.12.2026), Bildschirm, Programmlader, Startcode, PnP:
+- Rückschritt aus Teil 10 behoben: Mit der längeren Frist von `CACHE=` füllte beim
+  Kopieren mit wenig Speicher Ungeschriebenes den ganzen Cache. Jetzt wird schon
+  geschrieben, sobald mehr als die Hälfte wartet (`bc_full`).
+- Jeder Programmstart ließ die Programmdatei offen. Auf einem Netzlaufwerk blieb
+  sie am Server offen, nach 32 Starts ging dort nichts mehr auf.
+- Tabulatoren in der CONFIG.SYS gehörten zum Dateinamen, der Treiber fehlte.
+- `TITLE` malte bei einem Vollbildprogramm die Titelleiste in dessen erste Zeile;
+  eine leere Zeile in der Maus-Markierung behielt ein Leerzeichen.
+- DLLs mit mehr als acht importierten DLLs ließen sich nicht laden (jetzt 16); ein
+  Verweis an Offset FFFFh des Segments las beim Lader über das Ende hinaus.
+- Start von HPFS hing, wenn das BIOS bei INT 13h/08h ES:DI verändert.
+
+Geprüft in QEMU; die Funde alt gegen neu auf `main` (`tests/durchsicht/`).
+
 AT-DOS 5.8 freigegeben (Entscheidung des Nutzers, 28.12.2026: „Beide
 freigeben“, zusammen mit der 6.8.1): Zweig `5.8`, Quellen wie `test-5.8`
 Build 240.789 (070611aa), danach nur CI und Doku. Ein Push dorthin baut per

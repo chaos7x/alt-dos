@@ -2198,6 +2198,11 @@ sich nützlich: Strg+C bricht `DosSleep` im Stub ab (`stub/fapidos.c`).
 übersetzt mit `-2`, braucht keinen neuen Kernelaufruf. Prüfung
 `tests/durchsicht/cmd/stapel.sh`.
 
+(348) erledigt 30.12.2026 (auch 5.8.1) – Durchsicht Bildschirm, Lader, Start
+(main „Teil 15“): `img_read`/`ifs_close` in `load_image` und im NE-Lader, `NEDEP` 16,
+Tabulatoren in der CONFIG.SYS, `TITLE` im Vollbild, `hpfsboot.asm`, `bc_full`
+(Schreibcache höchstens halb ungeschrieben). PnP und FAT32 gibt es hier nicht.
+
 **Fehlerbehebungen aus 6.8 sind bis (306) übernommen** (28.12.2026; bis
 (292) = main ed91b7df am 27.12.2026). Was darüber „offen“ heißt, sind neue Funktionen oder Tempo
 und kommt nur auf Wort des Nutzers; beim nächsten Durchgang ab (307)
