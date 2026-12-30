@@ -31,8 +31,8 @@ msgstr "\r\nNew hardware found:\r\n"
 msgid "), Treiber "
 msgstr "), driver "
 
-msgid "Treiber in die CONFIG.SYS eintragen und neu starten (J/N)? "
-msgstr "Add driver to CONFIG.SYS and restart (Y/N)? "
+msgid "Treiber in die CONFIG.SYS eintragen und laden (J/N)? "
+msgstr "Add driver to CONFIG.SYS and load it (Y/N)? "
 
 msgid "SETUP /HW holt das jederzeit nach.\r\n\r\n"
 msgstr "SETUP /HW does this at any time.\r\n\r\n"
@@ -42,3 +42,6 @@ msgstr "CONFIG.SYS could not be changed (SETUP /HW).\r\n\r\n"
 
 msgid "Neustart ...\r\n"
 msgstr "Restart ...\r\n"
+
+msgid "Nicht alles ließ sich im Betrieb laden, die CONFIG.SYS ist aber fertig.\r\nJetzt neu starten (J/N)? "
+msgstr "Not everything could be loaded now, but CONFIG.SYS is ready.\r\nRestart now (Y/N)? "

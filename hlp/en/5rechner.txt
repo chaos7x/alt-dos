@@ -23,7 +23,7 @@ Double-click a device to see its driver, port, IRQ and DMA. A yellow sign means 
 “View” sorts by type, by connection or shows the resources in use. F5 reads everything again.
 
 == Setting up a new card
-AT-DOS notices a new PCI card at startup and asks whether to add the driver (Y/N). Otherwise enter SETUP /HW at the command line. It looks for cards and adds the drivers to CONFIG.SYS. You can also do that by hand with [[CFGEDIT|Edit CONFIG.SYS]].
+AT-DOS notices a new PCI card at startup and asks whether to add and load the driver (Y/N). Otherwise enter SETUP /HW at the command line. It looks for cards and adds the drivers to CONFIG.SYS and loads them at once. You only need to restart if the program asks for it. You can also do that by hand with [[CFGEDIT|Edit CONFIG.SYS]].
 
 @thema DISKMAN Disk Manager
 @stichwort Partition; Partitioning a hard disk; Formatting, hard disk; Drive letter; GPT

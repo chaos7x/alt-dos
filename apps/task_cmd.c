@@ -5231,12 +5231,19 @@ static void run_late(void)
 }
 
 /* neue PCI-Karte seit dem letzten Start? NEWHW.EXE fragt, ob der Treiber in
-   die CONFIG.SYS soll; ohne PCI-Bus wird es gar nicht erst geladen */
+   die CONFIG.SYS soll, und laedt ihn; ohne PCI-Bus wird es gar nicht erst
+   geladen. ERRORLEVEL 4: neue Laufwerke, auch die pruefen (FSI_DIRTY) */
+static void autochk(void);
 static void newhw(void)
 {
     static struct fapi_pcidev pd;
     if (DosBusInfo(BUS_PCI, 0, &pd) == 0 && exists("\\DOS\\SYSTEM\\NEWHW.EXE"))
         run_program("\\DOS\\SYSTEM\\NEWHW.EXE", 1, 0);
+    else
+        return;
+    if (errorlevel == 4)
+        autochk();
+    errorlevel = 0;
 }
 
 static void autochk(void)

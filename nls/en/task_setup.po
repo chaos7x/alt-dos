@@ -307,8 +307,23 @@ msgstr "\\DOS\\CONFIGEN.TXT is missing or too big - CONFIG.SYS remains"
 msgid "unverändert."
 msgstr "unchanged."
 
-msgid "CONFIG.SYS ist neu geschrieben. Die Treiber wirken nach dem Neustart."
-msgstr "CONFIG.SYS was rewritten. The drivers take effect after a restart."
+msgid "CONFIG.SYS ist neu geschrieben (vorher: CONFIG.BAK).\r\n"
+msgstr "CONFIG.SYS was rewritten (before: CONFIG.BAK).\r\n"
+
+msgid "Alle Treiber sind geladen, ein Neustart ist nicht nötig.\r\n"
+msgstr "All drivers are loaded, no restart is needed.\r\n"
+
+msgid "Nicht alles läßt sich im Betrieb laden. Jetzt neu starten (J/N)? "
+msgstr "Not everything can be loaded now. Restart now (Y/N)? "
+
+msgid " bedient schon eine Soundkarte, mehr als einen Tontreiber gibt es nicht.\r\n"
+msgstr " already drives a sound card, only one sound driver can be active.\r\n"
+
+msgid "  Neue Laufwerke:"
+msgstr "  New drives:"
+
+msgid "  Beim nächsten Start können sich Laufwerksbuchstaben ändern.\r\n"
+msgstr "  Drive letters may change at the next start.\r\n"
 
 msgid ""
 "Richtet AT-DOS von den Setup-Disketten auf der Festplatte ein.\r\n"
@@ -318,7 +333,7 @@ msgid ""
 "\r\n"
 "  Quelle  Laufwerk mit der Setup-Diskette 1 (Vorgabe: Startlaufwerk)\r\n"
 "  /HW     Hardware neu suchen (nach einem Kartentausch) und die\r\n"
-"          Treiberteile der CONFIG.SYS neu schreiben\r\n"
+"          Treiberteile der CONFIG.SYS neu schreiben und laden\r\n"
 msgstr ""
 "Installs AT-DOS from the Setup diskettes on the hard disk.\r\n"
 "\r\n"
@@ -327,7 +342,7 @@ msgstr ""
 "\r\n"
 "  source  drive with Setup diskette 1 (default: startup drive)\r\n"
 "  /HW     detect the hardware again (after changing a card) and\r\n"
-"          rewrite the driver parts of CONFIG.SYS\r\n"
+"          rewrite the driver parts of CONFIG.SYS, load them\r\n"
 
 msgid "SETUP läuft nur von der AT-DOS-Setup-Diskette 1 (SETUP.ID fehlt).\r\n"
 msgstr "SETUP runs only from AT-DOS Setup diskette 1 (no SETUP.ID).\r\n"

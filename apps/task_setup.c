@@ -36,7 +36,8 @@
  * ruft die Auswahl (/PICK), kopiert wird am Ende (/COPY). Ist auf
  * der Platte schon ein AT-DOS, kommt vorher ein Menue: einrichten, nur
  * Zusatz-Programme, neu starten (cd_menu).
- * SETUP /HW laeuft auf dem eingerichteten System (nach einem Kartentausch):
+ * SETUP /HW laeuft auf dem eingerichteten System (nach einem Kartentausch);
+ * neue Treiber laedt es seit 30.12.2026 gleich selbst (load_new):
  * gleiche Erkennung, ersetzt nur, was in der CONFIG.SYS zwischen den
  * Marken steht (alte Fassung CONFIG.BAK).
  */
@@ -2482,8 +2483,189 @@ static void show_list(int r)            /* hw_list auf zwei Zeilen      */
     }
 }
 
+/* ---- Neue Treiber gleich laden (6.9, 30.12.2026) ----
+   Nach gen_cfg: was in der neuen CONFIG.SYS (to) aktiv steht, in der alten
+   nicht (hw[].st), kommt sofort dazu, wie DEVLOAD und in der Reihenfolge
+   des Kernels (BASEDEV= zuerst). TCPIP.SYS, USBD.SYS und die anderen, die
+   auf eine Karte warten, auch dann, wenn ihre Zeile schon da war. */
+#define LN_REST   2                     /* Neustart noetig               */
+#define LN_DRIVES 4                     /* neue Laufwerke                */
+#define H_BACK    16                    /* Tontreiber, macht Platz       */
+static unsigned ln_net;                 /* TCPIP.SYS eben geladen        */
+
+/* aktive Treiberzeile ab buf[i]? -> Eintrag in hw[] und Anfang *s, sonst 0 */
+static struct hwe *act_line(unsigned i, unsigned *s)
+{
+    static char nm[16];
+    while (buf[i] == ' ' || buf[i] == '\t')
+        i++;
+    *s = i;
+    return !pre((char *)buf + i, "REM ") && cfg_drv((char *)buf + i, nm) ? hw_find(nm) : 0;
+}
+
+static unsigned long drv_drives(void)   /* Laufwerke aller Treiber ab D: */
+{
+    unsigned long m = 0;
+    unsigned i;
+    for (i = 0; DosDrvInfo(i, &dv) == 0; i++)
+        if (dv.kind == 1)
+            m |= dv.drives;
+    return m & ~7UL;
+}
+
+/* Tontreiber x: nur einer kann gemeldet sein. Steht der geladene weiter
+   hinten (SB16.SYS), macht er Platz wie beim naechsten Start; er kommt
+   an seiner Zeile wieder dran, falls x seine Karte nicht findet. n, i:
+   Laenge und Zeile von x in buf. 0 = x laden */
+static int snd_swap(unsigned i, unsigned n)
+{
+    struct hwe *e = snd_loaded();
+    unsigned s;
+    if (!e)
+        return 0;
+    for (; i < n; i = line_end((char *)buf, i, n))
+        if (act_line(i, &s) == e) {
+            if (FAPI_FAILED(DosUnloadDriver(e->name)))
+                return LN_REST;
+            e->fl |= H_BACK;
+            return 0;
+        }
+    puts(e->name);
+    puts(" bedient schon eine Soundkarte, mehr als einen Tontreiber gibt es nicht.\r\n");
+    return 1;
+}
+
+static int load_line(unsigned i, unsigned n)    /* eine Zeile von buf    */
+{
+    static char l[FAPI_ARGLEN];
+    static const char *const dirs[2] = { "DOS\\SYSTEM\\", "DOS\\" };
+    const char *p = (char *)buf + i;
+    unsigned k, j, full = 0, ifs = pre(p, "IFS="), r;
+    unsigned long old = drv_drives();
+    for (k = 0; i + k < n && (unsigned char)p[k] >= ' '; k++)
+        putc(p[k]);
+    puts("\r\n");
+    while (*p != '=')
+        p++;
+    for (p++; *p == ' '; p++)
+        ;
+    if (*p == '/')                      /* DEVICEHIGH /L:...             */
+        return LN_REST;
+    for (k = 0; (unsigned char)p[k] > ' '; k++)
+        if (p[k] == ':' || p[k] == '\\')
+            full = 1;
+    for (r = 0; r < 2; r++) {
+        l[0] = 0;
+        if (!full)
+            mk(l, dst, dirs[r]);
+        j = slen(l);
+        scopy(l + j, p, k + 1 < sizeof(l) - j ? k + 1 : sizeof(l) - j);
+        if (full || exists(l))
+            break;
+    }
+    for (j = slen(l); (unsigned char)p[k] >= ' ' && j < sizeof(l) - 1; )
+        l[j++] = p[k++];
+    l[j] = 0;
+    r = DosLoadDriver(l, ifs ? DRVL_IFS : 0);
+    if (r == FAPI_ERR_EXIST)
+        return 0;
+    if (FAPI_FAILED(r))
+        return LN_REST;
+    if (ifs || DosDrvInfo(r, &dv) || !dv.drives)
+        return 0;
+    puts("  Neue Laufwerke:");
+    for (k = 0; k < 26; k++)
+        if (dv.drives & (1UL << k)) {
+            putc(' ');
+            putc((char)('A' + k));
+            putc(':');
+        }
+    puts("\r\n");
+    if (old)                            /* neue Platten kommen dann vor  */
+        puts("  Beim n\x84" "chsten Start k\x94nnen sich Laufwerksbuchstaben \x84ndern.\r\n");
+    return LN_DRIVES;
+}
+
+/* Dienst hinter dem Netz, beim Start ohne Karte gleich wieder zu
+   Ende; laeuft er noch, geht der zweite von selbst */
+static void start_nb(unsigned n)
+{
+    static char c[FAPI_PATHLEN];
+    unsigned i, k;
+    for (i = 0; i < n; i = line_end((char *)buf, i, n))
+        if (!pre((char *)buf + i, "REM ") && has_nb((char *)buf + i))
+            break;
+    mk(c, dst, "DOS\\NETBIOS.EXE");
+    if (i >= n || !exists(c))
+        return;
+    k = DosOpen("NUL");                 /* Ausgaben des Dienstes         */
+    if (!FAPI_FAILED(k)) {
+        DosDup2(k, 1);
+        DosDup2(k, 2);
+        DosClose(k);
+    }
+    DosExecPgm(c, EXEC_DETACH);
+    DosDup2(0xFFFF, 1);
+    DosDup2(0xFFFF, 2);
+}
+
+/* -> LN_REST | LN_DRIVES */
+static int load_new(void)
+{
+    unsigned h, n, i, s, pass, net = 0, usb = 0, bad;
+    int r = 0, k;
+    struct hwe *x;
+    h = DosOpen(to);
+    if (FAPI_FAILED(h))
+        return LN_REST;
+    n = DosRead(h, buf, sizeof(buf) - 1);
+    bad = DosBufReset(h);               /* erst auf die Platte: haengt   */
+    DosClose(h);                        /* ein Treiber, bleibt die Datei */
+    if (FAPI_FAILED(n) || FAPI_FAILED(bad))
+        return LN_REST;
+    buf[n] = 0;
+    for (i = 0; i < n; i = line_end((char *)buf, i, n))
+        if ((x = act_line(i, &s)) != 0 && x->st != 2) {
+            net |= x->cls == C_NETZ;
+            usb |= x->cls == C_USB;
+        }
+    for (pass = 0; pass < 2; pass++)
+        for (i = 0; i < n; i = line_end((char *)buf, i, n)) {
+            x = act_line(i, &s);
+            if (!x || pre((char *)buf + s, "BASEDEV=") == (int)pass)
+                continue;
+            if (x->st == 2 && !(x->fl & H_BACK) &&
+                !(net && x->erk == E_NETZ) && !(usb && x->erk == E_USB))
+                continue;
+            if (drv_loaded(x->name))
+                continue;
+            if (x->cls == C_CPU) {      /* EMU387: nur beim Start        */
+                r |= LN_REST;
+                continue;
+            }
+            if (x->cls == C_TON) {
+                if ((x->fl & H_BACK) && snd_loaded())
+                    continue;
+                k = x->fl & H_BACK ? 0 : snd_swap(i, n);
+                if (k) {
+                    r |= k & LN_REST;
+                    continue;
+                }
+            }
+            k = load_line(s, n);
+            if (!(x->fl & H_BACK))
+                r |= k;
+            if (!(k & LN_REST) && same(x->name, "TCPIP.SYS"))
+                ln_net = 1;
+        }
+    if (net)                            /* TCPIP.SYS nimmt eine weitere  */
+        start_nb(n);                    /* Karte von selbst (link_tell)  */
+    return r;
+}
+
 /* SETUP /HW /NEU Treiber ... (von NEWHW.EXE beim Start, ohne Dialog): nur
-   diese Treiber dazu, sonst bleibt die Datei, wie sie ist. 0 = ok */
+   diese Treiber dazu, sonst bleibt die Datei, wie sie ist; danach laden.
+   1 = Fehler, sonst LN_REST | LN_DRIVES */
 static int neu_main(void)
 {
     static char bak[FAPI_PATHLEN];
@@ -2514,7 +2696,36 @@ static int neu_main(void)
         copy_file(bak, to);             /* nie eine halbe Datei lassen  */
         return 1;
     }
-    return 0;
+    return load_new();
+}
+
+/* TCPIP.SYS kam erst nach der AUTOEXEC.CMD: deren Zeilen "HOSTNAME /LOAD"
+   und "FIREWALL /LOAD" liefen ins Leere, also noch einmal - sonst stuende
+   das Netz bis zum naechsten Start ohne die eigenen Regeln da */
+static void net_auto(void)
+{
+    static char c[FAPI_ARGLEN];
+    unsigned h, n, i, k, j;
+    mk(path, dst, "AUTOEXEC.CMD");
+    h = DosOpen(path);
+    if (FAPI_FAILED(h))
+        return;
+    n = DosRead(h, buf, sizeof(buf) - 1);
+    DosClose(h);
+    if (FAPI_FAILED(n))
+        return;
+    buf[n] = 0;
+    for (i = 0; i < n; i = line_end((char *)buf, i, n)) {
+        for (k = i; buf[k] == ' ' || buf[k] == '@'; k++)
+            ;
+        if (!pre((char *)buf + k, "HOSTNAME /LOAD") && !pre((char *)buf + k, "FIREWALL /LOAD"))
+            continue;
+        mk(c, dst, "CMD.EXE /C ");
+        for (j = slen(c); buf[k] >= ' ' && j < sizeof(c) - 1; )
+            c[j++] = (char)buf[k++];
+        c[j] = 0;
+        DosExecPgm(c, EXEC_SYNC);
+    }
 }
 
 /* SETUP /HW: auf dem eingerichteten System neu suchen */
@@ -2553,17 +2764,29 @@ static void hw_main(void)
         leave();
     }
     quit_rc = 0;
-    screen("EINGABE=Neu starten  F3=Zur Eingabeaufforderung");
     if (!n_marks) {
+        screen("EINGABE=Weiter");
         at(5, 4, "\\DOS\\CONFIG.TXT fehlt oder ist zu gro\xE1 - die CONFIG.SYS bleibt");
         at(6, 4, "unver\x84ndert.");
         wait_enter();
         leave();
     }
-    at(5, 4, "CONFIG.SYS ist neu geschrieben. Die Treiber wirken nach dem Neustart.");
-    wait_enter();
-    VioSetMode(0);
-    DosShutdown(1);
+    VioSetMode(0);                      /* Meldungen der Treiber zeigen  */
+    puts("CONFIG.SYS ist neu geschrieben (vorher: CONFIG.BAK).\r\n");
+    k = load_new();
+    if (ln_net)
+        net_auto();
+    if (!(k & LN_REST)) {
+        puts("Alle Treiber sind geladen, ein Neustart ist nicht n\x94tig.\r\n");
+        return;
+    }
+    puts("Nicht alles l\x84\xE1t sich im Betrieb laden. Jetzt neu starten (J/N)? ");
+    do {
+        k = key();
+    } while (k != 'J' && k != 'Y' && k != 'N' && k != 27);
+    puts(k == 'N' || k == 27 ? "N\r\n" : "J\r\n");
+    if (k != 'N' && k != 27)
+        DosShutdown(1);
 }
 
 /* ---- Disketten oder CD ---- */
@@ -2695,7 +2918,7 @@ void main(void)
                  "SETUP /HW\r\n\r\n"
                  "  Quelle  Laufwerk mit der Setup-Diskette 1 (Vorgabe: Startlaufwerk)\r\n"
                  "  /HW     Hardware neu suchen (nach einem Kartentausch) und die\r\n"
-                 "          Treiberteile der CONFIG.SYS neu schreiben\r\n");
+                 "          Treiberteile der CONFIG.SYS neu schreiben und laden\r\n");
             return;
         }
         if (a[0] == '/' && pre(a, "/START"))

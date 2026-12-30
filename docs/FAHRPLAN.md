@@ -292,7 +292,8 @@ Entscheidungen des Nutzers (27./28.12.2026), auf `main` seit der Freigabe der
 - Drucker an USB und im Netz (TCP/IP).
 - MSD zeigt auch in der DOS-Box USB-Geräte.
 - Neue PCI-Karten beim Start erkennen und den Treiber anbieten (`NEWHW.EXE`,
-  28.12.2026, `docs/FUNKTIONEN.md`).
+  28.12.2026, `docs/FUNKTIONEN.md`), seit 30.12.2026 ohne Neustart
+  („Laden ohne Neustart“).
 
 #### Trennung von Kernel und Subsystemen (6.8, vorgemerkt)
 
