@@ -829,9 +829,11 @@ mit eigener Palette, Metadatei ohne laufendes Win16-Programm, abgeschnittene
 Datei (Meldung); R_IPC 0 ungeklärt, R_OLE wie vorher. DGROUP von GUI.EXE
 unverändert B130h.
 
-Bekannt, schon vorher so und nicht nur hier: Holt ein zweiter Start das
-vorhandene Fenster nach vorn, bleibt „Ausführen“ des Programm-Managers noch
-etwa 5 Sekunden stehen (Nachrichten und Task-Manager ebenso).
+Nebenbei behoben: Holt ein zweiter Start nur das vorhandene Fenster nach
+vorn (Ablage, Task-Manager, Nachrichten), blieb „Ausführen“ des
+Programm-Managers 5 Sekunden stehen. `WinExec` wartet auf das erste
+Fenster des neuen Programms (`fx_wait`); endet es ohne eins, beendet
+`px_kill` in `gui/gsrv.c` das Warten jetzt gleich (auch 6.8.2 und 5.8.1).
 
 `GuiUnregisterClass(name)` meldet eine Klasse der eigenen Instanz ab und
 gibt 0 zurück, solange es ein Fenster davon gibt. `UnregisterClass` im
