@@ -9,6 +9,10 @@ Sprache im Projekt: Deutsch (Kommentare, Commits, Doku).
 
 Keinen Klarnamen des Nutzers in Doku, Code oder Commits (Wunsch des
 Nutzers, 19.11.2026) – „der Nutzer“ bzw. GitHub-Name `chaos7x`.
+Seit 30.12.2026 strenger (gewünscht): in Doku, Quelltext-Kommentaren,
+Release-Texten und Commit-Beschreibungen keine Namen von Personen und keine
+wörtlichen Zitate mit Namen, sondern neutral („gewünscht“, „entschieden am …“).
+Ausnahme: Urheber- und Lizenzvermerke fremden Codes bleiben vollständig.
 
 Lizenz (Entscheidung des Nutzers): **GPL-2.0-or-later** für das ganze
 Projekt, wie der FreeDOS-Kernel (`LICENSE`, SPDX-Zeile in jeder Quelldatei
