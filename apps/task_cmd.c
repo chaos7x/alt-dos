@@ -5576,6 +5576,14 @@ static int run_win(char *path, char *args, int sync, char *cl)
         scopy(in, path, FAPI_PATHLEN);
     dir_abs(in, cl);
     no_dots(cl);
+    for (k = 0; cl[k] && cl[k] != ' '; k++)
+        ;
+    if (cl[k]) {                        /* Leerzeichen im Pfad: "..."     */
+        scopy(in, cl, FAPI_PATHLEN);
+        cl[0] = '"';
+        scopy(cl + 1, in, CLSZ - 1);
+        scat(cl, "\"", CLSZ);
+    }
     k = slen(cl);
     if (gui_open()) {
         if (*args) {
@@ -5599,7 +5607,7 @@ static int run_win(char *path, char *args, int sync, char *cl)
         errorlevel = 1;
         return 1;
     }
-    scopy(in, cl, FAPI_PATHLEN);
+    scopy(in, cl, FAPI_PATHLEN + 2);
     if (FAPI_FAILED(DosGetEnv("COMSPEC", cl, CLSZ)) || cl[1] != ':')
         scopy(cl, "C:", CLSZ);
     scopy(cl + 2, "\\DOS\\GUI.EXE", CLSZ - 2);
