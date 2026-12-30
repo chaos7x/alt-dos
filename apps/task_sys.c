@@ -88,10 +88,16 @@ static int cp_kernel(void)
 
 /* BOXCODE.BIN gehoert zu genau einer ATDOS.SYS (6.8); auf der Setup-
    Diskette 1 ist dafuer kein Platz - dann Bescheid sagen. Gleich nach dem
-   Kopieren: am Startlaufwerk endet SYS ohne den Bootsektor */
+   Kopieren: am Startlaufwerk endet SYS ohne den Bootsektor. SETUP ruft
+   SYS mit /SETUP: es kopiert Diskette 7 (CD: \DISK7) erst danach und
+   listet Fehlendes selbst auf */
+static unsigned char from_setup;
+
 static void box_hint(void)
 {
     unsigned h;
+    if (from_setup)
+        return;
     mk(from, src, "DOS\\SYSTEM\\BOXCODE.BIN");
     if (!FAPI_FAILED(h = DosOpen(from)))
         DosClose(h);
@@ -224,6 +230,10 @@ void main(void)
         }
         if (a[0] == '/' && up(a[1]) == 'A') {
             all = 1;
+            continue;
+        }
+        if (a[0] == '/' && up(a[1]) == 'S') {   /* /SETUP: siehe box_hint */
+            from_setup = 1;
             continue;
         }
         if (a[1] == ':') {

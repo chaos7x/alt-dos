@@ -75,6 +75,11 @@ bei denen eine Matrox nichts zeigt; 5.x: die Modi werden dabei probeweise
 eingestellt). Die Oberfläche fragt jetzt schon beim Start, der Kernel merkt
 sich die Liste (`docs/TREIBER.md`, Matrox, Nachtrag 30.12.2026).
 
+Hinweis „Für DOS-Programme fehlt noch BOXCODE.BIN“ am Ende von SETUP
+(30.12.2026, vom Nutzer gemeldet, auch in 6.8.2; 5.8 nicht betroffen): er war
+falsch, SETUP kopiert die Datei gleich nach `SYS`. Geprüft in QEMU von der
+Setup-CD (FAT neu und aktualisiert, HPFS), DOS-Box danach in Ordnung.
+
 Lange Pfade beim Öffnen aus der Oberfläche (30.12.2026, vom Nutzer gemeldet:
 MP3 in einem tiefen Ordner, 163 Zeichen; auch in 6.8.2 und 5.8.1): ein Programm
 bekommt höchstens 127 Zeichen, der Rest samt Endung fehlte ohne Meldung.
