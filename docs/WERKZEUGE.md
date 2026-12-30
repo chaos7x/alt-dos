@@ -1270,6 +1270,12 @@ oder Systemsteuerung, „System“, „Geräte-Manager...“.
   Nutzers, P3B-F mit reinem SCSI, 25.12.2026), nur bei „Ausgeblendete
   Geräte anzeigen“, dort ohne Warnzeichen: `IDE.SYS` und `AHCI.SYS`
   bleiben ohne Laufwerk nicht geladen, es fehlt also nichts.
+  Ebenso der IDE-Anschluss einer PnP-Soundkarte (AWE32, SB16:
+  `CTL2011`), bis 30.12.2026 als „Creative IDE-Controller“ ohne
+  Treiber gemeldet. Einen eigenen Treiber braucht er nicht: Hängt ein
+  CD-Laufwerk daran, findet `IDE.SYS` es als dritten oder vierten Kanal
+  (1E8h/IRQ 11, 168h/IRQ 10). In 86Box geprüft (P3B-F, AWE32 PnP, mit
+  und ohne CD-Laufwerk, 900-KB-Datei gelesen und verglichen).
   USB-Geräte (Hub, Tastatur, Maus, Massenspeicher, seriell) stehen nur
   da, wenn sie stecken (`UQ_LIST`, `docs/USB.md`), Maus und Tastatur
   wie bei NT unter „Eingabegeräte (HID)“ und als HID-Maus bzw.
