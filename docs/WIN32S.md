@@ -295,7 +295,7 @@ abgedeckt.
 nur, wenn ein Programm sie braucht; ein Programm darf eine eigene Fassung
 mitbringen. Sie liegen in `\DOS\SYSTEM`, auf der Platte sofort, bei den
 Setup-Disketten auf Diskette 6 (WSOCK32, VERSION, RICHED32 und COMCTL32 seit
-26.12.2026 auf Diskette 3, die 6 war voll).
+26.12.2026 auf Diskette 3, RICHED32 seit 30.12.2026 auf Diskette 8, die 6 war voll).
 
 - **Universal Thunk arbeitet mit Kopien.** Selektoren auf das Fenster eines
   Win32-Programms verweigert der Kernel. Speicher, den ein Programm mit

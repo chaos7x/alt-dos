@@ -464,6 +464,14 @@ void ui_bevel(HDC dc, short l, short t, short r, short b, int down)
     }
 }
 
+/* Bildlaufleiste: Klick, Wiederholen beim Halten, Schieber ziehen; pos =
+   gezogene Lage. sb[v][2] bleibt dabei die alte, bis das Programm
+   SetScrollPos ruft; GetScrollPos meldet waehrenddessen die gezogene
+   (sbz_*, Windows 3.1, R_US2 "Bildlauf.Zug*") */
+static struct { HWND h; BYTE v, code, drag, ctl; short off, pos; DWORD next; } sbm;
+static HWND sbz_h;
+static short __far sbz_pos;
+static BYTE __far sbz_v;
 /* Bildlaufleisten im Rahmen: Lage des Schiebers */
 static short sb_thumb(struct wnd FAR *w, int v, short len)
 {
@@ -471,7 +479,9 @@ static short sb_thumb(struct wnd FAR *w, int v, short len)
     long r = (long)s[1] - s[0];
     if (len <= 0 || r <= 0)
         return 0;
-    return (short)((long)(s[2] - s[0]) * len / r);
+    if (sbm.drag && sbm.v == v && sbm.h == HW(w - ww))
+        return (short)(((long)sbm.pos - s[0]) * len / r);
+    return (short)(((long)s[2] - s[0]) * len / r);
 }
 static void arrow(HDC dc, short x, short y, int dir, BYTE c)   /* 0 hoch 1 runter 2 links 3 rechts */
 {
@@ -1424,6 +1434,114 @@ static void owned_up(HWND h)
             self_new(&ww[f]);
     }
 }
+#pragma code_seg("acq_TEXT")            /* user_TEXT ist voll           */
+/* oberster Besitzer in der Kette (Besitzer kann ein Kind sein) */
+static struct wnd FAR *root_of(struct wnd FAR *w)
+{
+    short n;
+    struct wnd FAR *o;
+    for (n = 0; n < 16 && w->owner && (o = wptr(w->owner)) != 0 &&
+         (o = top_of(o)) != 0 && o != w; n++)
+        w = o;
+    return w;
+}
+/* Raenge neu vergeben, bevor der Zaehler ueberlaeuft (er waechst mit jedem
+   angelegten und aktivierten Fenster): Reihenfolge bleibt */
+static void z_pack(void)
+{
+    WORD last = 0, n = 0, best;
+    short i;
+    for (;;) {
+        best = 0;
+        for (i = 0; i < ww_top; i++)
+            if (ww[i].used && ww[i].z > last && (!best || ww[i].z < best))
+                best = ww[i].z;
+        if (!best)
+            break;
+        last = best;
+        n++;
+        for (i = 0; i < ww_top; i++)
+            if (ww[i].used && ww[i].z == best)
+                ww[i].z = n;
+    }
+    zmax = n;
+}
+/* Fenster samt Besitzer und deren Popups bleiben beisammen (Windows 3.1,
+   R_US2 "Mehr.Bes.*"): die ganze Gruppe nach vorn, Reihenfolge darin wie
+   vorher; alle = auch dann, wenn nichts Fremdes darueber liegt */
+static short grp_up(struct wnd FAR *w, int alle)
+{
+    struct wnd FAR *r = root_of(w);
+    short i, f, n = 0;
+    WORD z0 = zmax, lo = 0, best;
+    if (!alle) {
+        for (i = 0; i < ww_top; i++)
+            if (ww[i].used && ww[i].visible && !(ww[i].style & WS_CHILD) &&
+                ww[i].z > r->z && root_of(&ww[i]) != r)
+                break;
+        if (i == ww_top)
+            return 0;
+    }
+    for (;;) {
+        best = 0xFFFFu; f = -1;
+        for (i = 0; i < ww_top; i++)
+            if (ww[i].used && !(ww[i].style & WS_CHILD) && ww[i].z > lo &&
+                ww[i].z <= z0 && ww[i].z < best && root_of(&ww[i]) == r)
+                best = ww[i].z, f = i;
+        if (f < 0)
+            break;
+        lo = best;
+        ww[f].z = ++zmax; n++;
+        if (ww[f].visible && !alle)
+            self_new(&ww[f]);
+    }
+    win_gen++;
+    return n;
+}
+/* SetWindowPos fuer oberste Fenster: after 0 vorn, 1 hinten, sonst hinter a */
+static void z_put(struct wnd FAR *w, struct wnd FAR *a)
+{
+    struct wnd FAR *r = root_of(w), FAR *o;
+    short i, n;
+    WORD t = 0xFFFFu, z;
+    win_gen++;
+    if (a && root_of(a) == r) {         /* in der eigenen Gruppe: nur w,  */
+        t = a->z;                       /* nie unter den Besitzer         */
+        if (w->owner && (o = wptr(w->owner)) != 0 && (o = top_of(o)) != 0 && o->z >= t)
+            t = o->z + 1;
+        n = 1;
+        w->z = 0;
+    } else {
+        z = zmax;
+        n = grp_up(w, 1);               /* Gruppe steht jetzt auf z+1..   */
+        for (i = 0; i < ww_top; i++)
+            if (ww[i].used && !(ww[i].style & WS_CHILD) && ww[i].z <= z &&
+                (a ? &ww[i] == a : ww[i].z < t))
+                t = ww[i].z;
+        if (t == 0xFFFFu)
+            return;                     /* sonst kein Fenster da          */
+        for (i = 0; i < ww_top; i++)
+            if (ww[i].used && !(ww[i].style & WS_CHILD) && ww[i].z > z)
+                ww[i].z -= z + 1;       /* 0..n-1                         */
+            else if (ww[i].used && !(ww[i].style & WS_CHILD) && ww[i].z >= t)
+                ww[i].z += n;
+        for (i = 0; i < ww_top; i++)
+            if (ww[i].used && !(ww[i].style & WS_CHILD) && root_of(&ww[i]) == r) {
+                ww[i].z += t;
+                if (ww[i].visible)
+                    expose(&ww[i].wr);
+            }
+        return;
+    }
+    for (i = 0; i < ww_top; i++)
+        if (ww[i].used && !(ww[i].style & WS_CHILD) && ww[i].z >= t)
+            ww[i].z++;
+    zmax++;
+    w->z = t;
+    if (w->visible)
+        expose(&w->wr);
+}
+#pragma code_seg("user_TEXT")
 /* liegt ueber z ein Fenster, das nicht h gehoert? (die eigenen liegen nach
    owned_up immer darueber - h gilt dann trotzdem als oben) */
 static int above_foreign(HWND h, WORD z)
@@ -1457,12 +1575,16 @@ static void activate(HWND h)
     if (!w || no_act(w))
         return;
     h = HW(w - ww);
+    if (zmax > 0xF000u)
+        z_pack();
     if (h == active) {
         /* schon aktiv: nur nach vorn holen, kein neues WM_ACTIVATE (R_MSG
            "Oben.*"). Excel 5 schloss sonst beim Klick auf den Pfeil die
            offene Schriftliste (ohne Besitzer, liegt ueber dem Haupt-
            fenster) und klappte sie mit demselben Klick wieder auf */
         if (w->z != zmax && above_foreign(h, w->z)) {
+            if (w->owner)
+                grp_up(w, 0);           /* der Besitzer kommt mit         */
             w->z = ++zmax; win_gen++;
             self_new(w);
             owned_up(h);
@@ -1494,6 +1616,8 @@ static void activate(HWND h)
     if (o)                              /* Titel der Kinder (MDI): aktiv/  */
         nc_kids(o);                     /* inaktiv wechselt mit            */
     nc_kids(w);
+    if (w->owner && w->z != zmax)
+        grp_up(w, 0);                   /* der Besitzer kommt mit         */
     if (w->z != zmax) {
         w->z = ++zmax; win_gen++;
         self_new(w);                    /* nur es selbst: was darunter liegt,
@@ -1811,6 +1935,18 @@ BOOL post_msg(HWND h, WORD m, WORD wp, DWORD lp)
         return 1;
     }
     k = &wt[t];
+    if (m == WM_MOUSEMOVE && k->qt != k->qh) {  /* wie Windows: steht hinten */
+        WORD l = (k->qt + NQ - 1) % NQ;     /* schon eine Bewegung, zaehlt  */
+        MSG FAR *q = &TQ(k)[l];             /* nur die neue Stelle - sonst  */
+        if (q->hwnd == h && q->message == m && q->wParam == wp) {
+            q->lParam = lp;                 /* fuellt Ziehen die Schlange   */
+            q->time = (mev_t ? mev_t : ticks()) * 10;   /* und das Loslassen */
+            q->pt = mpos;                   /* geht verloren                */
+            if (k->rt == k->qt)
+                k->rt = l;                  /* Ziel neu bestimmen           */
+            return 1;
+        }
+    }
     if ((WORD)(k->qt + 1) % NQ == k->qh)
         return 0;                       /* voll                          */
     TQ(k)[k->qt].hwnd = h;
@@ -2143,6 +2279,16 @@ static int click_notify(MSG FAR *m)
 }
 
 extern BYTE __far dy_next;              /* krnl.c DirectedYield           */
+/* Stelle und Zeit der zuletzt geholten Nachricht (GetMessagePos/-Time) */
+static struct { DWORD pos, zeit; } __far lmsg[NWT];
+static void lm_set(int t, MSG FAR *m)
+{
+    lmsg[t].pos = MAKELONG(m->pt.x, m->pt.y);
+    lmsg[t].zeit = m->time;
+    if (sbz_h && m->wParam == 8 && (m->message == WM_VSCROLL || m->message == WM_HSCROLL) &&
+        (sbz_h == m->hwnd || sbz_h == HIWORD(m->lParam)))
+        sbz_h = 0;                      /* SB_ENDSCROLL: wieder die echte */
+}
 BOOL user_get_msg(MSG FAR *m, HWND filt, WORD lo, WORD hi, int remove, int wait)
 {
     int t = cur_task;
@@ -2237,6 +2383,8 @@ BOOL user_get_msg(MSG FAR *m, HWND filt, WORD lo, WORD hi, int remove, int wait)
                         continue;               /* ...ANDEAT: verworfen   */
                 }
             }
+            if (remove)
+                lm_set(t, m);
             return m->message != WM_QUIT;
         }
     no_q:
@@ -2251,10 +2399,14 @@ BOOL user_get_msg(MSG FAR *m, HWND filt, WORD lo, WORD hi, int remove, int wait)
         if ((w = paint_win(t)) != 0 && msg_ok(filt, lo, hi, HW(w - ww), WM_PAINT)) {
             m->hwnd = HW(w - ww); m->message = WM_PAINT; m->wParam = 0; m->lParam = 0;
             m->time = ticks() * 10; m->pt = mpos;
+            if (remove)
+                lm_set(t, m);
             return 1;
         }
         if (msg_ok(0, lo, hi, 0, WM_TIMER) && timer_due(t, filt, remove, &tmsg)) {
             *m = tmsg;
+            if (remove)
+                lm_set(t, m);
             return 1;
         }
         if (!wait)
@@ -2524,43 +2676,62 @@ static void drag_xor(void)
     dc_release(dc);
 }
 
-/* Bildlaufleiste: Klick, Wiederholen beim Halten, Schieber ziehen */
-static struct { HWND h; BYTE v, code, drag, ctl; short off; DWORD next; } sbm;
 static void sb_post(void)
 {
     struct wnd FAR *w = wptr(sbm.h);
     WORD pos;
     if (!w)
         return;
-    pos = sbm.code == 4 || sbm.code == 5 ? w->sb[sbm.v][2] : 0;
+    pos = sbm.code == 4 || sbm.code == 5 ? sbm.pos : 0;
     if (sbm.ctl)                /* Steuerelement: an das Elternfenster */
         post_msg(w->parent, sbm.v ? WM_VSCROLL : WM_HSCROLL, sbm.code,
                  MAKELONG(pos, sbm.h));
     else
         post_msg(sbm.h, sbm.v ? WM_VSCROLL : WM_HSCROLL, sbm.code, MAKELONG(pos, 0));
 }
-static void sb_down(struct wnd FAR *w, int v, short x, short y, int ctl)
+/* Stelle x, y der Leiste: 0/1 Pfeile, 2/3 Schaft, 5 Schieber, -1 nichts */
+static short sb_part(struct wnd FAR *w, int v, short x, short y)
 {
     short a = v ? y - w->cr.top : x - w->cr.left;
     short len = v ? w->cr.bottom - w->cr.top : w->cr.right - w->cr.left;
-    short th = SBW + sb_thumb(w, v, len - 3 * SBW);
+    short th;
+    if ((SBDIS(w, v) & 1) && a < SBW || (SBDIS(w, v) & 2) && a >= len - SBW ||
+        SBDIS(w, v) == 3)                               /* gesperrt      */
+        return -1;
+    if (a < SBW) return 0;                              /* SB_LINEUP     */
+    if (a >= len - SBW) return 1;                       /* SB_LINEDOWN   */
+    if (w->sb[v][1] <= w->sb[v][0]) return -1;
+    th = SBW + sb_thumb(w, v, len - 3 * SBW);
+    if (a < th) return 2;                               /* SB_PAGEUP     */
+    if (a >= th + SBW) return 3;                        /* SB_PAGEDOWN   */
+    sbm.off = a - th;
+    return 5;
+}
+static void sb_down(struct wnd FAR *w, int v, short x, short y, int ctl)
+{
+    short c;
+    sbm.drag = 0;
+    sbm.h = 0;
+    if ((c = sb_part(w, v, x, y)) < 0)
+        return;
     sbm.h = HW(w - ww);
     sbm.v = (BYTE)v;
-    sbm.drag = 0;
     sbm.ctl = (BYTE)ctl;
-    if ((SBDIS(w, v) & 1) && a < SBW || (SBDIS(w, v) & 2) && a >= len - SBW ||
-        SBDIS(w, v) == 3) {                             /* gesperrt      */
-        sbm.h = 0;
+    sbm.code = (BYTE)c;
+    if (c == 5) {
+        sbm.pos = w->sb[v][2];
+        sbm.drag = 1;
         return;
     }
-    if (a < SBW) sbm.code = 0;                          /* SB_LINEUP     */
-    else if (a >= len - SBW) sbm.code = 1;              /* SB_LINEDOWN   */
-    else if (w->sb[v][1] <= w->sb[v][0]) { sbm.h = 0; return; }
-    else if (a < th) sbm.code = 2;                      /* SB_PAGEUP     */
-    else if (a >= th + SBW) sbm.code = 3;               /* SB_PAGEDOWN   */
-    else { sbm.code = 5; sbm.drag = 1; sbm.off = a - th; return; }
     sb_post();
     sbm.next = 0;
+}
+static void sb_neu(struct wnd FAR *w)           /* Leiste neu zeichnen   */
+{
+    if (sbm.ctl)
+        invalidate(w, 0, 0);
+    else
+        w->need_ncpaint = 1, w->ncsub = 0, pend_any = 1;
 }
 static int sb_mouse(short x, short y, BYTE btn, int moved)
 {
@@ -2571,20 +2742,25 @@ static int sb_mouse(short x, short y, BYTE btn, int moved)
         sbm.h = 0;
         return 0;
     }
-    if (sbm.drag && moved) {
+    (void)moved;                        /* immer rechnen: SetCursorPos und
+                                           schnelles Loslassen bringen die
+                                           neue Stelle erst mit dem Knopf    */
+    if (sbm.drag) {
         short v = sbm.v, len = (v ? w->cr.bottom - w->cr.top : w->cr.right - w->cr.left) - 3 * SBW;
         short a = (v ? y - w->cr.top : x - w->cr.left) - SBW - sbm.off;
         short FAR *s = w->sb[v];
         if (a < 0) a = 0;
         if (a > len) a = len;
         if (len > 0) {
-            short np = s[0] + (short)((long)a * (s[1] - s[0]) / len);
-            if (np != s[2]) {
-                s[2] = np;
-                if (sbm.ctl)
-                    invalidate(w, 0, 0);
-                else
-                    w->need_ncpaint = 1, w->ncsub = 0, pend_any = 1;
+            short np = s[0] + (short)((long)a * ((long)s[1] - s[0]) / len);
+            if (np != sbm.pos) {
+                sbm.pos = np;
+                if (w->task < 0 || px_is(w->task))
+                    s[2] = np;                  /* eigene Programme       */
+                else {
+                    sbz_h = sbm.h; sbz_v = sbm.v; sbz_pos = np;
+                }
+                sb_neu(w);
                 sbm.code = 5;
                 sb_post();
             }
@@ -2594,16 +2770,35 @@ static int sb_mouse(short x, short y, BYTE btn, int moved)
         if (sbm.drag) {
             sbm.code = 4;                               /* THUMBPOSITION */
             sb_post();
+            if (sbm.pos != w->sb[sbm.v][2])             /* zurueck, falls das */
+                sb_neu(w);                              /* Programm nichts tut */
         }
         sbm.code = 8;                                   /* SB_ENDSCROLL  */
         sb_post();
         sbm.h = 0;
+        sbm.drag = 0;
     }
     return 1;
+}
+/* steht die vorige Meldung der Leiste noch in der Schlange? Dann keine
+   weitere: ein langsames Programm rollte sonst nach dem Loslassen weiter */
+static int sb_wartet(struct wnd FAR *w)
+{
+    HWND h = sbm.ctl ? w->parent : sbm.h;
+    WORD i, m = sbm.v ? WM_VSCROLL : WM_HSCROLL;
+    struct wtask *k;
+    if ((w = wptr(h)) == 0 || w->task < 0)
+        return 0;
+    k = &wt[w->task];
+    for (i = k->qh; i != k->qt; i = (i + 1) % NQ)
+        if (TQ(k)[i].hwnd == h && TQ(k)[i].message == m)
+            return 1;
+    return 0;
 }
 static void sb_repeat(void)
 {
     DWORD now = ticks();
+    struct wnd FAR *w;
     if (!sbm.h || sbm.drag || !(mbtn & 1))
         return;
     if (!sbm.next) {
@@ -2612,7 +2807,12 @@ static void sb_repeat(void)
     }
     if ((long)(now - sbm.next) >= 0) {
         sbm.next = now + 6;
-        sb_post();
+        /* nur solange die Maus noch auf demselben Teil steht: der Schieber
+           haelt beim Blaettern unter ihr an (wie Windows) */
+        if ((w = wptr(sbm.h)) != 0 && rhit(&w->wr, mpos.x, mpos.y) &&
+            (sbm.ctl || !rhit(&w->cr, mpos.x, mpos.y)) &&
+            sb_part(w, sbm.v, mpos.x, mpos.y) == sbm.code && !sb_wartet(w))
+            sb_post();
     }
 }
 
@@ -3785,6 +3985,37 @@ HWND API CreateWindowEx(DWORD ex, LPCSTR cname, LPCSTR title, DWORD style,
     return cw_body((struct crs FAR *)&cs, ex, cname, title, style, x, y, cx, cy,
                    parent, menu, hinst, param);
 }
+void zl_pack(void);                     /* user2.c                       */
+static void dw_destroy(HWND h);
+static void dw_free(HWND h);
+/* CreateWindowEx gescheitert: wie Windows 3.1 aufraeumen (R_US2
+   "Fenster.Create.-1", "NCCreate.0"): how 0 nur freigeben, 1 mit
+   WM_NCDESTROY, 2 vorher WM_DESTROY. Vorher blieben Menue, Text, Kinder und
+   Nachrichten des Fensters stehen */
+#pragma code_seg("acq_TEXT")            /* user_TEXT ist voll           */
+static HWND cw_fail(HWND h, int how, HMENU menu)
+{
+    struct wnd FAR *w = wptr(h);
+    short i;
+    if (!w)
+        return 0;
+    if (how == 2) {
+        for (i = 0; i < ww_top; i++)            /* eigene Popups zuerst  */
+            if (ww[i].used && ww[i].owner == h && !(ww[i].style & WS_CHILD))
+                DestroyWindow(HW(i));
+        dw_destroy(h);
+        if ((w = wptr(h)) == 0)
+            return 0;
+    }
+    if (how == 0) {
+        w->proc = (WNDPROC)DefWindowProc;
+        if (menu && !(w->style & WS_CHILD))
+            w->menu = 0;                        /* gehoert dem Programm  */
+    }
+    dw_free(h);
+    return 0;
+}
+#pragma code_seg("user_TEXT")
 static HWND cw_body(struct crs FAR *cs, DWORD ex, LPCSTR cname, LPCSTR title,
                     DWORD style, short x, short y, short cx, short cy,
                     HWND parent, HMENU menu, WORD hinst, LPVOID param)
@@ -3805,6 +4036,9 @@ static HWND cw_body(struct crs FAR *cs, DWORD ex, LPCSTR cname, LPCSTR title,
        Elternfenster - children_move lief endlos (Setup von Lotus 1-2-3) */
     if (parent && !wptr(parent))
         return 0;
+    if (zmax > 0xF000u)
+        z_pack();
+    zl_pack();
     for (i = 0; i < ww_top && ww[i].used; i++)
         ;
     if (i >= ww_n && !w_grow())
@@ -3885,10 +4119,8 @@ static HWND cw_body(struct crs FAR *cs, DWORD ex, LPCSTR cname, LPCSTR title,
     cs->cy = cy; cs->cx = cx; cs->style = style;
     if (!(style & WS_CHILD)) { cs->x = x; cs->y = y; }
     cs->name = title; cs->cls = cname; cs->exstyle = ex;
-    if (hook_cbt_create(h, (void FAR *)cs)) {  /* WH_CBT: abgelehnt     */
-        w->used = 0, cw_gen++;
-        return 0;
-    }
+    if (hook_cbt_create(h, (void FAR *)cs))    /* WH_CBT: abgelehnt     */
+        return cw_fail(h, 0, menu);
     if ((w = wptr(h)) == 0)
         return 0;
     /* wie Windows 3.1 (R_MSG): Hauptfenster (nicht Popup ohne Rahmen
@@ -3899,8 +4131,10 @@ static HWND cw_body(struct crs FAR *cs, DWORD ex, LPCSTR cname, LPCSTR title,
         if ((w = wptr(h)) == 0)
             return 0;
     }
-    if (!send_msg(h, WM_NCCREATE, 0, (DWORD)(void FAR *)cs) && !w->internal) {
-        /* DefWindowProc liefert 1 - 0 heisst abbrechen */
+    if (!send_msg(h, WM_NCCREATE, 0, (DWORD)(void FAR *)cs) &&
+        (w = wptr(h)) != 0 && !w->internal && !px_is_inst(w->hinst)) {
+        glogs("WM_NCCREATE lehnt ab: ", cl[w->cls - 1].name);
+        return cw_fail(h, 1, menu);             /* DefWindowProc: 1      */
     }
     if ((w = wptr(h)) == 0)
         return 0;
@@ -3911,8 +4145,7 @@ static HWND cw_body(struct crs FAR *cs, DWORD ex, LPCSTR cname, LPCSTR title,
     if (send_msg(h, WM_CREATE, 0, (DWORD)(void FAR *)cs) == -1) {
         glogs("WM_CREATE meldet Fehler: ", w_text(w));
         glogs("  Klasse ", cl[w->cls - 1].name);
-        w->used = 0, cw_gen++;
-        return 0;
+        return cw_fail(h, 2, menu);
     }
     /* wie Windows (Wine: WIN_NEED_SIZE): Kind- und Popup-Fenster bekommen
        WM_SIZE/WM_MOVE gleich nach WM_CREATE, Hauptfenster erst beim
@@ -4398,10 +4631,18 @@ BOOL API SetWindowPos(HWND h, HWND after, short x, short y, short cx, short cy, 
        Symbolleiste selbst auf (MoveWindow, SetWindowPos, ShowWindow ohne
        Aktivieren, SetCapture) - die Liste lag unter dem Hauptfenster */
     else if (!(f & 4) && (after == 0 || after == 0xFFFFu) && w->z != zmax) {
-        w->z = ++zmax; win_gen++;
-        if (w->visible)
-            self_new(w);
-    }
+        grp_up(w, 0);                   /* Besitzer und deren Popups mit  */
+        if (w->z != zmax && (w->owner || above_foreign(h, w->z))) {
+            w->z = ++zmax; win_gen++;
+            if (w->visible)
+                self_new(w);
+            owned_up(h);
+        }
+    } else if (!(f & 4) && !p && after == 1)
+        z_put(w, 0);
+    else if (!(f & 4) && !p && after > 1 && after < 0xFFFEu && wptr(after) &&
+             !(wptr(after)->style & WS_CHILD) && wptr(after) != w)
+        z_put(w, wptr(after));
     /* nur Zeigen/Verstecken: das meldet ShowWindow selbst */
     if (!((f & 0xC0) && (f & 0x27) == 7))
         wpos_geo(h, x, y, cx, cy, f, !(f & 4));
@@ -4421,6 +4662,12 @@ BOOL API SetWindowPos(HWND h, HWND after, short x, short y, short cx, short cy, 
     if (f & 0x40) ShowWindow(h, (f & 0x10) ? 8 : 5);
     if (f & 0x80) ShowWindow(h, 0);
     sw_nored = 0;
+    /* Windows 3.1 aktiviert ein sichtbares Hauptfenster bei jedem Aufruf
+       ohne SWP_NOACTIVATE, auch mit SWP_NOZORDER oder HWND_BOTTOM (R_US2
+       "Mehr.Bes.nurakt", "unten.akt2", "Lage.akt") */
+    if (!(f & 0xD0) && !p && h != active && (w = wptr(h)) != 0 && w->visible &&
+        w->enabled && !(w->style & WS_CHILD) && w->task >= 0 && !px_is_inst(w->hinst))
+        activate(h);
     return 1;
 }
 
@@ -4666,7 +4913,7 @@ DWORD API GetTextExtent(HDC h, LPCSTR s, short n);
 BOOL  API GetTextMetrics(HDC h, void FAR *tm);
 DWORD API MoveTo(HDC h, short x, short y);
 BOOL  API LineTo(HDC h, short x, short y);
-#define DTL_MAX 160
+#define DTL_MAX 1024                    /* laengste Zeile (vorher 160)   */
 DWORD API GetTabbedTextExtent(HDC dc, LPCSTR s, short n, short nt, short FAR *tabs);
 static short dt_line(LPCSTR s, short n, WORD fmt, char FAR *o, short FAR *ul)
 {
@@ -4706,7 +4953,7 @@ static void dt_out(HDC dc, short x, short y, LPCSTR s, short n, short tw, WORD o
    ein zu langes Wort wird nicht geteilt. Zentriert wird abgerundet. */
 short API DrawText(HDC dc, LPCSTR s, short n, LPRECT r, WORD fmt)
 {
-    char lb[DTL_MAX];
+    static char __far lb[DTL_MAX];
     short tm[16], lh, y, wmax = 0, maxw = r->right - r->left, total = 0, tw = 0;
     BYTE single, wrap;
     if (fmt & 0x80) {                           /* DT_TABSTOP: Hochbyte  */
@@ -5660,6 +5907,8 @@ short API SetScrollPos(HWND h, short bar, short pos, BOOL redraw)
 {
     short FAR *s = sbp(h, bar), o;
     if (!s) return 0;
+    if (sbz_h == h && s == wptr(h)->sb[sbz_v])
+        sbz_h = 0;
     o = s[2];
     if (pos < s[0]) pos = s[0];
     if (pos > s[1]) pos = s[1];
@@ -5667,7 +5916,15 @@ short API SetScrollPos(HWND h, short bar, short pos, BOOL redraw)
     if (redraw && o != pos) sb_redraw(h, bar);
     return o;
 }
-short API GetScrollPos(HWND h, short bar) { short FAR *s = sbp(h, bar); return s ? s[2] : 0; }
+/* beim Ziehen die gezogene Lage, bis das Programm SetScrollPos ruft oder
+   SB_ENDSCROLL holt */
+short API GetScrollPos(HWND h, short bar)
+{
+    short FAR *s = sbp(h, bar);
+    if (sbz_h && sbz_h == h && s && s == wptr(h)->sb[sbz_v])
+        return sbz_pos;
+    return s ? s[2] : 0;
+}
 /* intern (EDIT, LISTBOX): nur die Werte, Leiste bleibt wie sie ist */
 void sb_setrange(HWND h, short bar, short lo, short hi, BOOL redraw)
 {
@@ -5822,6 +6079,7 @@ short API GetAsyncKeyState(short vk)
 DWORD API GetTickCount(void) { return ticks() * 10; }
 DWORD API GetCurrentTime(void) { return ticks() * 10; }
 
+#pragma code_seg("acq_TEXT")            /* user_TEXT ist voll           */
 WORD API GetWindowWord(HWND h, short i)
 {
     struct wnd FAR *w = wptr(h);
@@ -5864,6 +6122,13 @@ WORD API SetWindowWord(HWND h, short i, WORD v)
         return o;                               /* eigenes Segment        */
     }
     if (w && i == -12) { o = w->id; w->id = v; return o; }
+    if (w && i == -8) {                         /* GWW_HWNDPARENT: neuer  */
+        if (w->style & WS_CHILD)                /* Besitzer eines Popups  */
+            return w->parent;                   /* (R_US2 "GWW.Eltern.*") */
+        o = w->owner;
+        w->owner = v != h ? v : 0;
+        return o;
+    }
     /* Haelften von GWL_STYLE/GWL_EXSTYLE: Programme fuer Windows 3.0
        setzen oft nur das hohe Wort (GWL_STYLE + 2) */
     if (w && (i == -16 || i == -14)) {
@@ -5893,6 +6158,7 @@ LONG API GetWindowLong(HWND h, short i)
     if (i == -4) return px_pout((DWORD)w->proc);          /* GWL_WNDPROC          */
     if (i == -16) return w->style;
     if (i == -20) return w->exstyle;
+    if (i == -8) return GetWindowWord(h, i);    /* auch als Long gefragt */
     if (i == 4) {                               /* DWL_DLGPROC          */
         DWORD v;
         if (dlg_dwlproc(h, 0, &v))
@@ -5915,6 +6181,7 @@ LONG API SetWindowLong(HWND h, short i, LONG v)
     if (i == -4) { o = px_pout((DWORD)w->proc); w->proc = (WNDPROC)px_pin(v); return o; }
     if (i == -16) { o = w->style; w->style = v; cw_gen++; vis_sync(w); return o; }
     if (i == -20) { o = w->exstyle; w->exstyle = v; return o; }
+    if (i == -8) return SetWindowWord(h, i, LOWORD(v));
     if (i == 4) {                               /* DWL_DLGPROC          */
         DWORD q = (DWORD)v;
         if (dlg_dwlproc(h, 1, &q))
@@ -5929,7 +6196,9 @@ WORD API GetClassWord(HWND h, short i)
     if (h && h == desktop)
         return i == -32 ? 0x8001 : 0;           /* GCW_ATOM: #32769     */
     if (!w || !w->cls) return 0;
-    if (i == -10) return cl[w->cls - 1].bg;
+    if (i == -32)                               /* GCW_ATOM: wie die     */
+        return w->cls == 6 ? 0x8002u : 0xC000u + (w->cls - 1);  /* Griffe von */
+    if (i == -10) return cl[w->cls - 1].bg;     /* RegisterClass         */
     if (i == -12) return cl[w->cls - 1].cursor;
     if (i == -14) return cl[w->cls - 1].icon;
     if (i == -16) return cl[w->cls - 1].hinst;
@@ -5979,10 +6248,12 @@ LONG API GetClassLong(HWND h, short i)
     struct wnd FAR *w = wptr(h);
     if (!w || !w->cls) return 0;
     if (i == -24) return px_pout((DWORD)cl[w->cls - 1].proc);
+    if (i == -8) return (LONG)cl[w->cls - 1].menu;      /* GCL_MENUNAME  */
     if (i >= 0 && i + 4 <= CXN && i + 4 <= cl[w->cls - 1].cbcls)
         return *(LONG FAR *)(cl[w->cls - 1].cx + i);
     return 0;
 }
+#pragma code_seg("user_TEXT")
 short API GetClassName(HWND h, LPSTR s, short n)
 {
     struct wnd FAR *w = wptr(h);
@@ -6005,7 +6276,27 @@ LPSTR API AnsiNext(LPCSTR s) { return (LPSTR)(*s ? s + 1 : s); }
 LPSTR API AnsiPrev(LPCSTR a, LPCSTR s) { return (LPSTR)(s > a ? s - 1 : a); }
 
 /* ---- MessageBox ----------------------------------------------------- */
-static short mb_result;
+#pragma code_seg("acq_TEXT")            /* user_TEXT ist voll           */
+/* extra[]: 0-3 Text, 5 Nummer fuer Esc/Schliessen (0: keine), 6-7 Symbol,
+   8 Ergebnis, 9 Nummer des Knopfs, den die Eingabetaste nimmt - je Fenster,
+   damit zwei Programme zugleich fragen koennen */
+#define MBE(w)  ((w)->extra[5])
+#define MBR(w)  ((w)->extra[8])
+#define MBC(w)  ((w)->extra[9])
+LPSTR API AnsiUpper(LPSTR s);
+HWND API GetNextDlgTabItem(HWND d, HWND c, BOOL prev);
+static char mb_up(char c) { return (char)OFFOF(AnsiUpper((LPSTR)MKFP(0, (BYTE)c))); }
+/* Knopf d Plaetze weiter (d = 0: Knopf mit Nummer id) wird der aktuelle */
+static void mb_cur(HWND h, short d, WORD id)
+{
+    struct wnd FAR *w = wptr(h);
+    HWND o = GetDlgItem(h, MBC(w)), n = d ? GetNextDlgTabItem(h, o, d < 0) : GetDlgItem(h, id);
+    if (!n || n == o || !wptr(n))
+        return;
+    MBC(w) = (BYTE)wptr(n)->id;
+    send_msg(o, 0x0404, 0, 1);                  /* BM_SETSTYLE: PUSH     */
+    send_msg(n, 0x0404, 1, 1);                  /* DEFPUSH               */
+}
 static LONG WPROC mb_proc(HWND h, WORD m, WORD wp, DWORD lp)
 {
     struct wnd FAR *w = wptr(h);
@@ -6039,23 +6330,34 @@ static LONG WPROC mb_proc(HWND h, WORD m, WORD wp, DWORD lp)
         return 0;
     }
     case WM_COMMAND:
-        mb_result = wp;
+        MBR(w) = (BYTE)wp;
         return 0;
-    case WM_KEYDOWN:
-        if (wp == 0x0D) mb_result = w->extra[4];
-        if (wp == 0x1B) mb_result = w->extra[5];
+    case WM_KEYDOWN:                    /* wie ein Dialog (R_US2 "Meldung.*") */
+        if (wp == 0x0D) MBR(w) = MBC(w);
+        if (wp == 0x1B) MBR(w) = MBE(w);
+        if (wp == 0x09) mb_cur(h, GetKeyState(0x10) < 0 ? -1 : 1, 0);
+        if (wp == 0x25 || wp == 0x26) mb_cur(h, -1, 0);
+        if (wp == 0x27 || wp == 0x28) mb_cur(h, 1, 0);
+        /* Leertaste: drueckt den Knopf */
+    case WM_KEYUP:
+        if (wp == 0x20)
+            send_msg(GetDlgItem(h, MBC(w)), m, wp, lp);
         return 0;
-    case WM_CHAR:                       /* Kuerzel wie Windows: J, N, W, I */
+    case WM_CHAR:                       /* Buchstabe hinter dem & des Knopfs */
     case WM_SYSCHAR: {
-        static const char __far mk[] = "wijn";
         WORD i;
-        for (i = 0; i < 4; i++)
-            if ((wp | 0x20) == (BYTE)mk[i] && GetDlgItem(h, i + 4))
-                mb_result = i + 4;
+        LPCSTR t;
+        HWND b;
+        char c = mb_up((char)wp);
+        for (i = 1; i < 8; i++)
+            if ((b = GetDlgItem(h, i)) != 0 && wptr(b))
+                for (t = w_text(wptr(b)); *t; t++)
+                    if (*t == '&' && mb_up(t[1]) == c)
+                        MBR(w) = (BYTE)i;
         return 0;
     }
     case WM_CLOSE:
-        mb_result = w->extra[5];
+        MBR(w) = MBE(w);
         return 0;
     }
     return DefWindowProc(h, m, wp, lp);
@@ -6065,15 +6367,17 @@ static const char *mbt[] = { "OK", "Abbrechen", "Abbruch", "&Wiederholen", "&Ign
 
 /* Zeilen wie Windows an Wortgrenzen umbrechen, damit das Fenster auf
    den Bildschirm passt (Write meldet einen Satz ueber 90 Zeichen) */
-#define MB_TXTN 1024
-static WORD mb_sel;                     /* Puffer, eigenes Segment (DGROUP voll) */
+#define MB_TXTN 2048
+static WORD mb_sel;                     /* Puffer des letzten Aufrufs, eigenes
+                                           Segment; der Aufrufer gibt es frei */
 static LPCSTR mb_wrap(LPCSTR t, WORD icon)    /* icon: Platz fuers Symbol */
 {
     WORD i = 0, col = 0, sp = 0xFFFF, lim = (SCR_W - 60 - icon) / FONT_W;
     char FAR *o;
+    mb_sel = 0;
     if (!t)
         return "";
-    if (!mb_sel && (mb_sel = seg_new(MB_TXTN)) == 0)
+    if ((mb_sel = seg_new(MB_TXTN)) == 0)
         return t;                       /* ohne Umbruch                  */
     o = (char FAR *)MKFP(mb_sel, 0);
     for (; *t && i < MB_TXTN - 1; t++) {
@@ -6106,26 +6410,28 @@ static LPCSTR mb_wrap(LPCSTR t, WORD icon)    /* icon: Platz fuers Symbol */
 }
 short API MessageBox(HWND owner, LPCSTR text, LPCSTR cap, WORD type)
 {
-    short lines = 1, wmax = 0, n = 0, bw, cx, cy, x, y, i, nb;
-    static BYTE ids[3];
+    static const BYTE __far mbi[6][4] = {       /* Knoepfe, Nummer fuer Esc */
+        { 1, 0, 0, 1 }, { 1, 2, 0, 2 }, { 3, 4, 5, 0 },
+        { 6, 7, 2, 2 }, { 6, 7, 0, 0 }, { 4, 2, 0, 2 } };
+    short lines = 1, wmax = 0, n = 0, bw, cx, cy, x, y, i, nb, def, res = 0;
+    const BYTE FAR *ids = mbi[(type & 15) < 6 ? type & 15 : 0];
+    WORD ts;
+    BYTE war = 0;                               /* Besitzer war gesperrt  */
     LPCSTR p;
     HWND h, b;
     struct wnd FAR *w, FAR *ow = wptr(owner);
-    static MSG msg;
+    MSG msg;
     tr_dump("Aufrufspur vor MessageBox:");
     if (w16_trace && text) {
         static const char __far mbt[] = "MessageBox: ";
         glogfs(mbt, text);
     }
-    switch (type & 15) {
-    case 1: ids[0] = 1; ids[1] = 2; nb = 2; break;       /* OKCANCEL    */
-    case 2: ids[0] = 3; ids[1] = 4; ids[2] = 5; nb = 3; break;
-    case 3: ids[0] = 6; ids[1] = 7; ids[2] = 2; nb = 3; break;
-    case 4: ids[0] = 6; ids[1] = 7; nb = 2; break;
-    case 5: ids[0] = 4; ids[1] = 2; nb = 2; break;
-    default: ids[0] = 1; nb = 1; break;
-    }
+    nb = ids[2] ? 3 : ids[1] ? 2 : 1;
+    def = (type >> 8) & 3;                      /* MB_DEFBUTTON2/3        */
+    if (def >= nb)
+        def = 0;
     text = mb_wrap(text, type & 0x70 ? 48 : 0);
+    ts = mb_sel;
     for (p = text; ; p++) {
         if (!*p || *p == '\n') {
             if (n > wmax) wmax = n;
@@ -6145,31 +6451,36 @@ short API MessageBox(HWND owner, LPCSTR text, LPCSTR cap, WORD type)
     cy = lines * FONT_H + 28 + 40 + CAPH + 6;
     if ((type & 0x70) && lines * FONT_H < 36)
         cy += 36 - lines * FONT_H;
+    if (cy > SCR_H)                             /* Knoepfe bleiben zu sehen */
+        cy = SCR_H;
     x = (SCR_W - cx) / 2;
     y = (SCR_H - cy) / 2;
     h = CreateWindowEx(0, MKFP(0, 0xC000 + 2), cap ? cap : "Fehler",
                        WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_DLGFRAME, x, y, cx, cy,
                        owner, 0, 0, 0);
     w = wptr(h);
-    if (!w)
+    if (!w) {
+        if (ts)
+            seg_del(ts);
         return 0;
+    }
     if (w->task < 0)
         w->task = cur_task;
     *(LPCSTR FAR *)w->extra = text;
     *(WORD FAR *)(w->extra + 6) = (type & 0x70) && (type & 0x70) <= 0x40 ?
         LoadIcon(0, MKFP(0, 32512 + ((type >> 4) & 7))) : 0;  /* IDI_HAND.. */
-    w->extra[4] = ids[0];
-    w->extra[5] = (type & 15) == 0 ? 1 : (type & 15) == 4 ? 7 : 2;
-    if ((type & 15) == 2) w->extra[5] = 3;
+    MBC(w) = ids[def];
+    MBE(w) = ids[3];
+    MBR(w) = 0;
     for (i = 0; i < nb; i++) {
         short bx = (cx - 6 - nb * bw - (nb - 1) * 12) / 2 + i * (bw + 12);
         b = CreateWindowEx(0, MKFP(0, 0xC000 + 0), mbt[ids[i] - 1],
-                           WS_CHILD | WS_VISIBLE | (i == 0 ? 1 : 0),
+                           WS_CHILD | WS_VISIBLE | 0x00010000UL | (i == def ? 1 : 0),
                            bx, w->cr.bottom - w->cr.top - 34, bw, 24, h, ids[i], 0, 0);
         if (wptr(b)) wptr(b)->task = w->task;
     }
     if (ow)
-        EnableWindow(owner, 0);
+        war = EnableWindow(owner, 0) != 0;
     ShowWindow(h, 1);
     focus = h;
     if (cur_task < 0)                           /* Meldung der GUI selbst: */
@@ -6177,8 +6488,13 @@ short API MessageBox(HWND owner, LPCSTR text, LPCSTR cap, WORD type)
                                                    nicht und gaebe die Tasten
                                                    seines Fensters nicht ab */
     mm_beep(type & 0x70);                       /* wie Windows: Klang zum */
-    mb_result = 0;                              /* Symbol (WIN.INI [sounds]) */
-    while (!mb_result && wptr(h)) {
+    while ((w = wptr(h)) != 0) {                /* Symbol (WIN.INI [sounds]) */
+        if ((res = MBR(w)) != 0)
+            break;
+        if (focus && focus != h && !capture && wptr(focus) && wptr(focus)->parent == h) {
+            mb_cur(h, 0, wptr(focus)->id);      /* Knopf angeklickt und wieder */
+            SetFocus(h);                        /* losgelassen: Tasten hierher */
+        }
         if (cur_task >= 0) {
             if (!user_get_msg(&msg, 0, 0, 0, 1, 1)) {
                 PostQuitMessage(msg.wParam);
@@ -6193,13 +6509,16 @@ short API MessageBox(HWND owner, LPCSTR text, LPCSTR cap, WORD type)
             DosSleep(10);
         }
     }
-    if (ow)
+    if (ow && !war)                             /* gesperrt bleibt gesperrt */
         EnableWindow(owner, 1);
     DestroyWindow(h);
-    if (ow)
+    if (ts)
+        seg_del(ts);
+    if (ow && !war)
         activate(owner);
-    return mb_result;
+    return res;
 }
+#pragma code_seg("user_TEXT")
 
 /* Einstellungen der Systemsteuerung aus WIN.INI wie Windows 3.1: [colors]
    (Namen in der Reihenfolge der COLOR_-Nummern, Wert "R G B"), [windows]
@@ -6365,9 +6684,19 @@ WORD API ArrangeIconicWindows(HWND h)
     return k ? ICH + 4 : 0;
 }
 
-/* Mausstelle der letzten Nachricht - hier die aktuelle */
-DWORD API GetMessagePos(void) { return MAKELONG(mpos.x, mpos.y); }
-DWORD API GetMessageTime(void) { return ticks() * 10; }  /* Word 6: ungefaehr */
+/* Mausstelle und Zeit der zuletzt geholten Nachricht (R_US2 "Pos.gleich") */
+DWORD API GetMessagePos(void)
+{
+    if (cur_task >= 0 && lmsg[cur_task].zeit)
+        return lmsg[cur_task].pos;
+    return MAKELONG(mpos.x, mpos.y);
+}
+DWORD API GetMessageTime(void)
+{
+    if (cur_task >= 0 && lmsg[cur_task].zeit)
+        return lmsg[cur_task].zeit;
+    return ticks() * 10;
+}
 void API GetCursorPos(POINT FAR *p)
 {
     if (p) mou_now(p);
@@ -6559,19 +6888,19 @@ BOOL API ScrollDC(HDC dc, short dx, short dy, const RECT FAR *scr,
 /* ---- fuer Excel/Word (Office 4.x) ---------------------------------- */
 HWND API FindWindow(LPCSTR cls, LPCSTR title)
 {
-    short i;
+    short i, b = -1;                            /* das vorderste (Windows) */
     for (i = 0; i < ww_top; i++) {
         struct wnd FAR *w = &ww[i];
-        if (!w->used || (w->style & WS_CHILD))
+        if (!w->used || (w->style & WS_CHILD) || (b >= 0 && w->z < ww[b].z))
             continue;
         if (cls && (SELOF(cls) ? (!w->cls || fstricmp(cl[w->cls - 1].name, cls))
                                : w->cls != OFFOF(cls) - 0xC000 + 1))
             continue;
         if (title && SELOF(title) && fstricmp(w_text(w), title))
             continue;
-        return HW(i);
+        b = i;
     }
-    return 0;
+    return b >= 0 ? HW(b) : 0;
 }
 /* neues Elternfenster: Lage bleibt auf dem Bildschirm gleich */
 HWND API SetParent(HWND h, HWND np)
