@@ -155,6 +155,10 @@ static int do_format(int quick, unsigned fkb)
                   n <= 2097152UL ? 32 : 64;
         else
             spc = 1;
+        /* 2 GB, beim Aufteilen auf den Zylinder aufgerundet: der Rest
+           bleibt frei (FAT16 zaehlt hoechstens 65524 Einheiten) */
+        if (fat16 && spc == 64 && n > 4194080UL && n - 4194080UL < 65536UL)
+            n = 4194080UL;
     }
     for (shift = 0; (1U << shift) < spc; shift++)
         ;

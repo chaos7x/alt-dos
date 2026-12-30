@@ -509,10 +509,10 @@ static void draw_row(unsigned i)
             }
             if (is_active(r))
                 lput(9, "A");
-            lput(11, ns(r->start, 10));
-            lput(22, ns(r->start + r->size - 1, 10));
+            lput(10, ns(r->start, 10));
+            lput(21, ns(r->start + r->size - 1, 10));
             size_str(r->size);
-            lput(40 - slen(tb2) - 1, tb2);
+            lput(40 - slen(tb2), tb2);
             if (is_part(r)) {
                 if (mount_str(r)) {
                     tb[10] = 0;
@@ -696,9 +696,9 @@ static void draw_all(void)
     center(0, "AT-DOS " ATDOS_VER " - Partitionen der Festplatten", A_HI);
     lclr();
     lput(4, "Nr.  A");
-    lput(15, "Anfang");
-    lput(28, "Ende");
-    lput(34, "Gr\x94\xE1" "e");
+    lput(14, "Anfang");
+    lput(27, "Ende");
+    lput(35, "Gr\x94\xE1" "e");
     lput(41, "Typ");
     lput(58, "Laufwerk");
     lput(69, "Name");
@@ -1043,6 +1043,7 @@ static void cmd_new(void)
     end = align_up((log ? a + spt : a) + size);     /* Zylinderende     */
     if (end > a + room)
         end = a + room;
+    end = fat_end(fs, log ? a + spt : a, end);
     t = fat_type(fs, end - a - (log ? spt : 0), end);
     if (log) {
         k = add_logical(a, end, t);

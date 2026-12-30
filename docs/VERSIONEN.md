@@ -164,6 +164,23 @@ Teil 16 (30.12.2026), CMD, EDIT, FM, LESS, MSD:
 
 Geprüft in QEMU; die Funde alt gegen neu auf `main` (`tests/durchsicht/`).
 
+Teil 17 (30.12.2026), SETUP, FDISK, SYS, BACKUP:
+- FDISK und CFDISK: Eine FAT-Partition mit der vorgeschlagenen Höchstgröße wurde durch das Runden auf den Zylinder größer als 2 GB, FORMAT
+  lehnte sie ab. Jetzt sind es 2047 MB, und FORMAT nimmt auch die zu großen von früher.
+- FDISK: Ab 64 GB stimmten die Größen nicht (100 GB erschienen als 36 GB, so groß
+  wurde auch der Vorschlag). Laufwerke mit Leerzeichen oder Umlaut in der Bezeichnung ließen sich nicht
+  löschen.
+- CFDISK: Ende und Größe klebten bei großen Platten aneinander.
+- Der Startcode im MBR lässt die Datenträgerkennung von Windows NT (Byte 440) stehen.
+- FORMAT nimmt `/V:"MEIN NAME"` (vorher hieß das Laufwerk `"MEIN`).
+- BACKUP: Nach einem Lesefehler galt die Datei als vollständig gesichert und verlor
+  das Archivbit. Jetzt Warnung, Fehlercode 4, und RESTORE stellt sie nicht her.
+  `/S/M` zusammengeschrieben ließ den zweiten Schalter still weg, ein Startordner mit
+  Kurznamen (`LANGER~1`) ergab eine leere Sicherung.
+- `SETUP /HW` legt die alte CONFIG.SYS zurück, wenn das Schreiben scheitert.
+
+Geprüft in QEMU; die Funde alt gegen neu auf `main` (`tests/durchsicht/platte/`).
+
 AT-DOS 5.8 freigegeben (Entscheidung des Nutzers, 28.12.2026: „Beide
 freigeben“, zusammen mit der 6.8.1): Zweig `5.8`, Quellen wie `test-5.8`
 Build 240.789 (070611aa), danach nur CI und Doku. Ein Push dorthin baut per
