@@ -2150,6 +2150,9 @@ Fehler seitdem ohne Rückfrage in 5.8.1 (Entscheidung des Nutzers).
 (336) erledigt 30.12.2026 (auch 5.8.1) – Durchsicht von `fat.c` (main
   411301eb, dort `docs/VERSIONEN.md` „Teil 6“), von Hand übertragen; ohne
   FAT32 und die 4-GB-Grenze. `panic.c` seitdem in KTEXT3 (KTEXT2 voll).
+(337) erledigt 30.12.2026 (auch 5.8.1) – Durchsicht der Dateisystem-Module
+  (main 7e59e31d, dort `docs/VERSIONEN.md` „Teil 7“): `hpfs.c` gleich wie auf
+  `main`, `iso9660.c` und FAPI_FHINFO von Hand; ext und exFAT gibt es hier nicht.
 **Fehlerbehebungen aus 6.8 sind bis (306) übernommen** (28.12.2026; bis
 (292) = main ed91b7df am 27.12.2026). Was darüber „offen“ heißt, sind neue Funktionen oder Tempo
 und kommt nur auf Wort des Nutzers; beim nächsten Durchgang ab (307)
