@@ -115,3 +115,6 @@ msgstr "Read error. No change.\r\n"
 
 msgid "Schreibfehler - das Laufwerk ist beschädigt.\r\n"
 msgstr "Write error - the drive is damaged.\r\n"
+
+msgid "Fehlerhafte Sektoren am Anfang des Laufwerks - nicht möglich."
+msgstr "Bad sectors at the start of the drive - not possible."

@@ -98,7 +98,12 @@ static int wr_secs(unsigned long lba, const void *buf, unsigned n)
 /* Cache auf die Platte: der Kernel schreibt verzoegert und in beliebiger
    Reihenfolge, was hier vorher kam, muss aber vor dem Folgenden dort sein
    (DosWrite mit 0 Byte auf ein gesperrtes Laufwerk, 6.7) */
-static void flush(void) { DosWrite(hd, zb, 0); }
+/* alles auf die Platte; -1: verzoegert Geschriebenes ging verloren */
+static int flush(void)
+{
+    DosWrite(hd, zb, 0);
+    return DosBufReset(hd) == FAPI_ERR_WRITE ? -1 : 0;
+}
 
 static int copy_secs(unsigned long from, unsigned long to, unsigned long n)
 {
@@ -257,7 +262,8 @@ static int j_apply(void)
     zcnt = rd32(hdr + H_ZERN);
     if (rd32(hdr + H_INV) && wr_secs(rd32(hdr + H_INV), zb, 1))
         return -1;
-    flush();
+    if (flush())
+        return -1;
     for (z = 0; z < zcnt; z += k) {
         k = zcnt - z > 8 ? 8 : (unsigned)(zcnt - z);
         if (w_dup(zfrom + z, zb, k))
@@ -276,8 +282,8 @@ static int j_apply(void)
                 ;
             if (dupo && t < dupa + dupn && t + k > dupa && (t < dupa || t + k > dupa + dupn))
                 k = 1;                  /* Rand des doppelten Bereichs    */
-            if (!t)
-                flush();                /* Bootsektor: alles andere steht */
+            if (!t && flush())          /* Bootsektor: alles andere steht */
+                return -1;
             if (rd_secs(at + 1 + i, cb, k) || w_dup(t, cb, k))
                 return -1;
             done += k;
@@ -286,7 +292,7 @@ static int j_apply(void)
         at = next;
     }
     puts("\r\n");
-    return 0;
+    return flush();
 }
 
 /* Protokoll abschliessen und scharf schalten: Bootsektor nb als letzter
@@ -314,8 +320,7 @@ static int j_commit(const unsigned char *nb)
     wr32(hdr + H_INV, jinv);
     hdr[510] = 0x55; hdr[511] = 0xAA;
     wr32(hdr + H_SUM, h_sum());
-    flush();
-    if (wr_secs(0, hdr, 1))
+    if (flush() || wr_secs(0, hdr, 1))
         return -1;
     flush();
     puts("\r\x9A" "bertrage das neue Dateisystem ...\r\n");

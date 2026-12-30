@@ -199,6 +199,39 @@ Teil 7 (30.12.2026), Dateisystem-Module (`HPFS.IFS`, `EXT.IFS`, `EXFAT.IFS`,
 Lesefehler und exFAT alt und neu nebeneinander, danach `hpfsck.py`, `e2fsck -fn`,
 `fsck.exfat -n`; dazu CONVERT FAT ↔ HPFS und XCOPY hin und zurück.
 
+Teil 8 (30.12.2026), Prüfprogramme (`UFAT`, `UFAT32`, `UHPFS`, `UEXT`, `UEXFAT`
+mit CHKDSK, FORMAT, CONVERT, DEFRAG, UNDELETE) und `UGROW`. Funde:
+- `CHKDSK /F` auf FAT und FAT32: war ein Sektor eines Ordners nicht lesbar oder
+  waren Ordner mehr als 24 Ebenen tief, galt alles darunter als verloren und wurde
+  freigegeben. Jetzt sucht CHKDSK dann nicht nach Verlorenem und sagt es; die
+  Tiefe reicht bis 64. exFAT (`EXFAT_RW`) ebenso.
+- `CHKDSK /F` auf FAT: im Kreis laufende Ordnerketten und ungültige
+  Unterordner wurden gemeldet, aber nie behoben; mehr als 64 verwaiste
+  Namensketten galten als entfernt, waren es aber nicht.
+- HPFS: `CHKDSK /F` gab die bei FORMAT gefundenen fehlerhaften Sektoren wieder
+  frei; CONVERT FAT nach HPFS und zurück vergaß sie auch. Datei mit mehr Platz als
+  Größe (Strom weg beim Kopieren) wurde nie behoben, das Laufwerk bei jedem Start
+  geprüft; jetzt wird der Rest frei (`bt_trim`).
+- HPFS nach FAT: erweiterte Attribute von Ordnern gingen ohne Meldung verloren.
+- FAT nach ext2/ext3: fiel die letzte, zu kurze Blockgruppe weg, stimmte die Zahl
+  der Inodes nicht, `e2fsck` lehnte das Ergebnis ab.
+- ext2/ext3 nach FAT brach bei Namen wie `x1Q` und `x20` ab (gleiche Prüfzahl).
+- ext3 mit beschädigtem Journal und einem weiteren Fehler: der Journal-Inode war
+  gelöscht, der Superblock verlangte ihn noch. Beschädigter letzter Eintrag eines
+  Ordners mit weniger als 12 Byte Rest wurde nie repariert.
+- Verzögerte Schreibfehler: FORMAT meldete Erfolg, obwohl Sektoren nicht
+  geschrieben wurden, CONVERT, SYS und UGROW fragten auch nicht danach; CONVERT prüft jetzt vor dem letzten Schritt.
+- DEFRAG auf FAT mit querverbundenen Dateien konnte Cluster verschieben, die zwei
+  Dateien gehören; jetzt erst `CHKDSK /F`. Lange Namen: mehr als 1.024 Ordner bei
+  `CONVERT /LFN:EA`; Dateien knapp unter 4 GB in mehreren Umwandlungen.
+
+Geprüft in QEMU: Reparatur, Lese- und Schreibfehler (`blkdebug`), CONVERT und
+DEFRAG alt gegen neu, danach alle Richtungen von CONVERT, `/GROW` für FAT, HPFS
+und ext, Inhalte verglichen, `fsck.fat`, `hpfsck.py` (prüft jetzt auch die
+Schadliste) und `e2fsck -fn` sauber. Schreibfehler nur bei FORMAT
+nachgestellt. Nicht nachgestellt: exFAT, lost+found mit
+Index, letztes HPFS-Band unter vier Sektoren.
+
 AT-DOS 6.8.2 zur Prüfung (Entscheidung des Nutzers, 29.12.2026: „Ja, beide als
 Testfassung“, zusammen mit 5.8.1): Zweig `6.8` = 6.8.1 plus die Härtung der
 Netzprogramme von `main` (7bc3923c, 22e220c8, 35d24f8e, 9ce95e76, 6bb10060),

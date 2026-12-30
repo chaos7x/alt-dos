@@ -182,6 +182,12 @@ static int hp_ptype(unsigned long start)
     return -1;
 }
 
+/* ein letztes Band von 1 bis 3 Sektoren traegt keine Bitmap: weglassen */
+static unsigned long hp_cut(unsigned long k)
+{
+    return (k & (2 * BAND - 1)) < 4 ? k & ~(2 * BAND - 1) : k;
+}
+
 static int do_format(int quick)
 {
     static unsigned short dt[2];
@@ -203,6 +209,7 @@ static int do_format(int quick)
         puts("Das Laufwerk ist f\x81r HPFS zu gro\xE1 (h\x94" "chstens 32 GB).\r\n");
         return 3;
     }
+    n = hp_cut(n);
     nb = (n + BAND - 1) >> 14;
     if (bm_alloc()) {
         puts("Zu wenig Arbeitsspeicher.\r\n");
@@ -478,6 +485,8 @@ static int do_format(int quick)
         if (wr_secs(bmpdir + k, bb, 4))
             goto werr;
     }
+    if (!all_written())                 /* verzoegert Geschriebenes      */
+        goto werr;
     DosClose(hd);                       /* Kernel haengt neu ein          */
     if (ffi.flags & FSI_GPT ? gpt_settype(ffi.disk, ffi.hidden, ffi.hidden, GT_DATA, pb)
                             : hp_ptype(ffi.hidden))

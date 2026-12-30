@@ -25,6 +25,7 @@ struct drec {
 };
 static unsigned rec_sel, nrec, dq[DMAX], ndq;
 static unsigned nfrag0, nmovedf;
+static int crossed;                     /* Cluster gehoert zu zwei Ketten */
 
 static struct drec __far *rec(unsigned i)
 {
@@ -72,10 +73,10 @@ static int move_file(struct drec __far *r, unsigned to)
     write_fat();
     for (i = 0; i < 32; i++)
         fdirty[i] = 0;
-    if (load_dsec(r->lba))                          /* 3. Eintrag        */
+    if (!all_written() || load_dsec(r->lba))        /* 3. Eintrag        */
         return -1;
     wr16(dsec + r->off + 26, to);
-    if (wr_sec(r->lba, dsec))
+    if (wr_sec(r->lba, dsec) || !all_written())
         return -1;
     for (i = 0, c = r->first; i < r->n && valid(c); i++) {  /* 4. alt frei */
         nx = fat_get(c);
@@ -90,6 +91,15 @@ static int move_file(struct drec __far *r, unsigned to)
     r->frag = 0;
     nmovedf++;
     return 0;
+}
+
+/* Cluster c gehoert zu einer Kette (aux); zum zweiten Mal: querverbunden,
+   das Verlegen gaebe Cluster der anderen Datei frei */
+static void claim(unsigned c)
+{
+    if (getbit(aux, c))
+        crossed = 1;
+    setbit(aux, c);
 }
 
 /* Verzeichnisbaum ablaufen und Dateien sammeln */
@@ -110,6 +120,8 @@ static int collect(void)
             if (e[11] & 0x10) {
                 if (valid(c) && ndq < DMAX)
                     dq[ndq++] = c;
+                for (n = 0; valid(c) && n <= clusters; n++, c = fat_get(c))
+                    claim(c);
                 continue;
             }
             if (!valid(c) || !rd32(e + 28))
@@ -117,6 +129,7 @@ static int collect(void)
             for (n = 0, fr = 0, prev = 0; valid(c) && n <= clusters; n++) {
                 if (prev && c != prev + 1)
                     fr++;
+                claim(c);
                 prev = c;
                 c = fat_get(c);
             }
@@ -169,11 +182,15 @@ static int do_defrag(int only_frag)
         return 3;
     }
     for (i = 0; i < 8192; i++)
-        used[i] = 0;
+        used[i] = aux[i] = 0;
     for (c = 2; c <= maxc; c++)                 /* Belegung aus der FAT   */
         if (fat_get(c) != 0)
             setbit(used, c);
     collect();
+    if (crossed) {
+        puts("Das Dateisystem ist fehlerhaft - zuerst CHKDSK /F. Nichts ge\x84ndert.\n");
+        return 3;
+    }
     puts("Dateien: ");
     put_num(nrec, 0);
     puts(", davon fragmentiert: ");

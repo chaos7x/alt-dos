@@ -128,10 +128,10 @@ static int grow_hpfs(void)
     }
     wr32(sb + 16, h_n);                 /* umschalten                    */
     wr32(sb + 24, hx_dir);
-    flush();
-    if (wr_secs(16, sb, 1))
+    if (flush())
+        return ioerr();
+    if (wr_secs(16, sb, 1) || flush())
         return fail("Schreibfehler am Superblock, bitte CHKDSK ausf\x81hren.");
-    flush();
     puts("\r\n");
     /* altes Verzeichnis in einem anderen Band freigeben (bleibt der
        Rechner vorher stehen, findet CHKDSK es als verlorene Sektoren) */

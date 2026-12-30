@@ -822,7 +822,7 @@ static void push_d(unsigned long clus, unsigned long ino, unsigned long up_,
 /* Datei: Clusterkette -> Blockliste in cin; sz Byte */
 static int map_file(unsigned long c, unsigned long sz)
 {
-    unsigned long nb = (sz + bs - 1) >> bshift, done = 0, b, guard = 0;
+    unsigned long nb = (sz >> bshift) + ((sz & (bs - 1)) != 0), done = 0, b, guard = 0;
     unsigned j;
     pm_begin();
     while (done < nb) {
@@ -1266,6 +1266,12 @@ static int do_conv(const char *bootf)
             if (g + 1 == ngrp && g && ws >= c_last) {   /* Rest zu kurz: */
                 nblk = gs;                              /* weglassen     */
                 ngrp--;
+                ninodes = mul16(ipg, (unsigned)ngrp);
+                rblk = udivmod(nblk, 20);
+                if (ninodes < need + 11) {
+                    puts("Zu viele Dateien f\x81r ext2 auf diesem Laufwerk.\n");
+                    goto out;
+                }
                 break;
             }
             puts(ws >= ge && gs < c_dblk ?
@@ -1449,10 +1455,13 @@ static int do_conv(const char *bootf)
     wr16(sb + 0x15E, 32);
     sb[0x160] = 1;
 
+    fzero(ZB, 3 * MAXBS);               /* fuer zero_blks in cv_sbgd     */
     /* Kopien in den Gruppen 1, 3^n, 5^n, 7^n (Stellen sind frei) */
     for (g = 1; g < ngrp; g++)
         if (has_super(g) && cv_sbgd(g))
             goto werr;
+    if (!all_written())                 /* Verzoegertes: noch ist es FAT */
+        goto werr;
 
     /* ab hier nicht mehr abgesichert: alter Bootsektor weg, Superblock
        und Deskriptoren der Gruppe 0 in den alten FAT-Bereich */
@@ -1460,9 +1469,9 @@ static int do_conv(const char *bootf)
     fzero(sec, 512);
     for (s = 0; s < c_po + 8; s++)
         if (old_wr(s, sec, 1))
-            goto werr;
-    if (cv_sbgd(0))
-        goto werr;
+            goto kaputt;
+    if (cv_sbgd(0) || !all_written())
+        goto kaputt;
     if (bt_len) {                       /* Startcode (Inode 5, Sektor 0/1) */
         for (k = 0; k < bt_len; k++)
             bt[k] = ((unsigned char __far *)MK_FP(bt_sel, 0))[k];
@@ -1485,6 +1494,10 @@ static int do_conv(const char *bootf)
         puts("Der Anfang der Partition ist um wenige Sektoren gewandert - bitte neu\n"
              "starten, erst danach ist das Laufwerk als ext2/ext3 da.\n");
     return 0;
+kaputt:
+    puts("Schreibfehler w\x84hrend des letzten Schritts - das Laufwerk ist besch\x84" "digt.\n");
+    DosClose(hd);
+    return 3;
 werr:
     puts("Schreibfehler.\n");
 out:

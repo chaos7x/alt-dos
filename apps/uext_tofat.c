@@ -134,7 +134,7 @@ static unsigned long tf_phys(unsigned long L, unsigned want, unsigned *run)
    bauen und kopieren (pass 3) -> erster Cluster (0 = leer) */
 static unsigned long tf_file(unsigned long ino, unsigned long size, int pass)
 {
-    unsigned long secs = (size + 511) >> 9, L, p, c, first = 0, prev = 0, d, k;
+    unsigned long secs = (size >> 9) + ((size & 511) != 0), L, p, c, first = 0, prev = 0, d, k;
     unsigned cnt, m, run, i;
 
     if (ino_read(ino)) {
@@ -375,32 +375,74 @@ static void gen_short(const unsigned char *nm, unsigned nl)
         sn[keep] = '~';
         for (i = 0; i < nd; i++)
             sn[keep + 1 + i] = (unsigned char)dg[nd - 1 - i];
+        if (sn[0] == 0xE5)
+            sn[0] = 0x05;
         if (!sn_have(sn))
             break;
     }
     for (k = 0; k < 11; k++)
         lastb[k] = bs_[k];
     lastk = kk;
-    if (sn[0] == 0xE5)
-        sn[0] = 0x05;
+}
+
+static unsigned tf_fold(unsigned c)
+{
+    return (c >= 'a' && c <= 'z') || (c >= 0xE0 && c <= 0xFE && c != 0xF7) ? c - 32 : c;
+}
+
+/* gleiche Pruefzahl: steht der Name nm wirklich schon weiter vorn im
+   Verzeichnis (vor Block tf_lb, Stelle tf_off)? Liest nach xb */
+static unsigned long tf_lb;
+static unsigned tf_off;
+
+static int tf_same(const unsigned char *nm, unsigned nl)
+{
+    static unsigned short me[256];
+    unsigned long lb, b;
+    unsigned off, rl, i, k = tf_nl;
+    int r = 0;
+
+    for (i = 0; i < k; i++)
+        me[i] = (unsigned short)tf_fold(lfn[i]);
+    for (lb = 0; lb <= tf_lb && !r; lb++) {
+        b = bmap(din, lb);
+        if (!b)
+            continue;
+        if (b >= nblk || rd_blk(b, xb)) {
+            tf_fail("Verzeichnisblock nicht lesbar.");
+            return 0;
+        }
+        for (off = 0; off + 8 <= bs && !r; off += rl) {
+            if (lb == tf_lb && off >= tf_off)
+                break;
+            rl = rd16(xb + off + 4);
+            if (rl < 8 || off + rl > bs)
+                break;
+            if (!rd32(xb + off) || !xb[off + 6])
+                continue;
+            tf_name(xb + off + 8, xb[off + 6], 0);
+            for (i = 0; i < k && tf_nl == k && tf_fold(lfn[i]) == me[i]; i++)
+                ;
+            r = tf_nl == k && i == k;
+        }
+    }
+    tf_name(nm, nl, 0);                 /* lfn, nmb, tf_nl wie vorher    */
+    return r;
 }
 
 /* lange Namen, die sich nur in Gross-/Kleinschreibung unterscheiden */
-static int tf_dupname(void)
+static int tf_dupname(const unsigned char *nm, unsigned nl)
 {
     unsigned long h = 0;
-    unsigned i, c;
+    unsigned i;
     unsigned long __far *t = (unsigned long __far *)MK_FP(tf_hsel, 0);
     for (i = 0; i < tf_nl; i++) {
-        c = lfn[i];
-        if ((c >= 'a' && c <= 'z') || (c >= 0xE0 && c <= 0xFE && c != 0xF7))
-            c -= 32;
-        h = (h << 5) + h + c;
+        h = (h << 5) + h + tf_fold(lfn[i]);
     }
     h = (h << 8) | tf_nl;
     for (i = 0; i < tf_nh; i++)
         if (t[i] == h)
-            return 1;
+            return tf_same(nm, nl);
     if (tf_nh < 16384U)
         t[tf_nh++] = h;
     return 0;
@@ -589,7 +631,7 @@ static void tf_ent(unsigned long ino, const unsigned char *nm, unsigned nl, int 
     direct = !i && is83(nmb, tf_nl, sn, &nt);
     nlfn = direct ? 0 : (tf_nl + 12) / 13;
     if (pass == 1) {
-        if (tf_dupname()) {
+        if (tf_dupname(nm, nl)) {
             puts("Namen unterscheiden sich nur in Gro\xE1-/Kleinschreibung: ");
             puts((char *)nmb);
             puts("\n");
@@ -698,6 +740,8 @@ static void tf_walkdir(unsigned long ino, int pass)
                 tf_fail("Verzeichnis besch\x84" "digt - zuerst CHKDSK /F ausf\x81hren.");
                 return;
             }
+            tf_lb = lb;
+            tf_off = off;
             if (rd32(db + off) && nl)
                 tf_ent(rd32(db + off), db + off + 8, nl, pass);
         }
@@ -1044,6 +1088,8 @@ big:
         tf_walkdir(l, 3);
         dw_end();
     }
+    if (!tf_err && !all_written())
+        tf_fail("Schreibfehler - das Laufwerk ist unver\x84ndert ext2/ext3.");
     if (tf_err)
         goto fail;
 
@@ -1142,7 +1188,7 @@ big:
     b[511] = 0xAA;
     if (want == 32 && wr_secs(6, b, 1))
         goto werr;
-    if (wr_secs(0, b, 1))
+    if (!all_written() || wr_secs(0, b, 1) || !all_written())
         goto werr;
     DosClose(hd);
     l = s + total > 16450560UL;         /* hinter 1024 Zylindern: LBA    */

@@ -289,6 +289,17 @@ static int e2v_dir(unsigned long dc, int write)
 
     if ((bytes = e2v_dread(dc, e2v_old, &n)) == E2V_ERR)
         return -1;
+    if (dc) {                           /* Satz zu einem geloeschten Ver-
+                                           zeichnis (z. B. unter MS-DOS):
+                                           der Cluster ist frei oder gehoert
+                                           laengst einer Datei           */
+        if (!bytes || !fat_get(dc))
+            return 0;
+        if (!(e = hp(e2v_old, 0)))
+            return -1;
+        if (e[0] != '.' || e[1] != ' ' || !(e[11] & 0x10))
+            return 0;
+    }
     for (i = 0; i + 32 <= bytes; i += 32) {
         if (!(e = hp(e2v_old, i)))
             return -1;
@@ -351,7 +362,7 @@ static int e2v_dir(unsigned long dc, int write)
             e2v_need += nb - n;
         return 0;
     }
-    for (i = o; i < shl(nb, cshift); i += 32) {
+    for (i = o; i < shl(nb > n ? nb : n, cshift); i += 32) {     /* bis zum Ende */
         if (!(d = hp(e2v_new, i)))
             return -1;
         for (k = 0; k < 32; k++)
@@ -630,7 +641,7 @@ static int v2e_dir(unsigned long dc, int phase)
                     nm[k] = 0;
             }
             k = e[0] & 0x1F;
-            if (!parts || !k || k > parts || e[13] != chk || k > 19)
+            if (!parts || !k || k > parts || e[13] != chk || k > 20)
                 parts = 0;
             else {
                 static const unsigned char pos[13] = { 1, 3, 5, 7, 9, 14, 16, 18, 20, 22, 24, 28, 30 };
@@ -708,13 +719,30 @@ static int v2e_all(int phase)
     return 0;
 }
 
-/* EA DATA. SF anlegen: Kette fuer v2e_nd Byte, Inhalt, Eintrag im Stamm */
+/* EA DATA. SF anlegen: Kette fuer v2e_nd Byte, Inhalt, Eintrag im Stamm;
+   -3 = kein Platz, nichts geaendert */
 static int v2e_write(void)
 {
     unsigned long c, prev = 0, first = 0, hint = 2;
     unsigned long cb = (unsigned long)spc << 9, bytes, slot;
     unsigned nc = (unsigned)shr((unsigned long)v2e_nd + cb - 1, cshift), k, s, b;
     unsigned n;
+    for (c = 2, k = 0; c <= maxc && k < nc; c++)
+        if (fat_get(c) == 0)
+            k++;
+    if (k < nc)
+        return -3;
+    if ((bytes = e2v_dread(0, e2v_old, &n)) == E2V_ERR)
+        return -3;
+    for (slot = 0; slot + 32 <= bytes; slot += 32) {
+        unsigned char __far *x = hp(e2v_old, slot);
+        if (!x)
+            return -3;
+        if (x[0] == 0 || x[0] == 0xE5)
+            break;
+    }
+    if (slot + 32 > bytes)
+        return -3;                      /* Stamm voll (selten)            */
     for (k = 0; k < nc; k++) {
         for (c = hint; c <= maxc && fat_get(c) != 0; c++)
             ;
@@ -735,17 +763,6 @@ static int v2e_write(void)
                 return -1;
         }
     }
-    if ((bytes = e2v_dread(0, e2v_old, &n)) == E2V_ERR)
-        return -1;
-    for (slot = 0; slot + 32 <= bytes; slot += 32) {
-        unsigned char __far *x = hp(e2v_old, slot);
-        if (!x)
-            return -1;
-        if (x[0] == 0 || x[0] == 0xE5)
-            break;
-    }
-    if (slot + 32 > bytes)
-        return -1;                      /* Stamm voll (selten)            */
     if (rd_secs(e2v_slba(0, slot), sec, 1))
         return -1;
     b = (unsigned)slot & 511;
@@ -794,7 +811,10 @@ static int lfn_toea(void)
         goto out;
     }
     if (!e2v_names) {                   /* leere EA DATA. SF als Merker: */
-        rc = v2e_write() ? 3 : 0;       /* AUTO nimmt dann EA (sonst bei  */
+        rc = v2e_write();               /* AUTO nimmt dann EA (sonst bei  */
+        if (rc == -3)
+            goto full;
+        rc = rc ? 3 : 0;
         fat_flush();                    /* FAT32 VFAT)                    */
         puts(rc ? "Schreibfehler.\n" :
              "Keine VFAT-Namen gefunden. Leere EA DATA. SF angelegt - neue lange\n"
@@ -816,7 +836,12 @@ static int lfn_toea(void)
             goto out;
         }
     }
-    if (v2e_write() || v2e_all(1)) {
+    if ((rc = v2e_write()) == -3) {
+full:   puts("Nicht m\x94glich (Verzeichnis \x81" "ber 512 KB oder zu wenig Platz) - nichts ge\x84ndert.\n");
+        rc = 3;
+        goto out;
+    }
+    if (rc || v2e_all(1)) {
         puts("Schreibfehler - das Laufwerk ist besch\x84" "digt.\n");
         rc = 3;
     } else

@@ -341,6 +341,16 @@ außerhalb des Fnodes frei (`free_ea`).
 Bekannt: Namen mit Punkt am Ende (`FOO.`) sind auf HPFS und ext eigene Namen,
 auf FAT und unter OS/2 dieselben wie ohne Punkt.
 
+### Nachtrag 30.12.2026 (6.9): Schadliste und zu viel Platz
+
+Die Schadliste ist eine Kette aus Blöcken zu vier Sektoren (vorn der nächste
+Block, dann bis zu 511 Sektornummern), ihre Zahl steht im Superblock bei 20.
+`UHPFS` hält die genannten Sektoren belegt (`bad_each`), CONVERT übernimmt
+fehlerhafte Cluster der FAT dorthin und zurück. Platz hinter dem Dateiende gibt
+`/F` frei: `bt_trim` kürzt den Baum von hinten, Anodes ohne Inhalt fallen weg.
+Beim Umwandeln werden erst alle festen Stellen vergeben und dann Cluster
+verlegt, sonst konnte ein verlegter Cluster auf einer späteren Bitmap landen.
+
 ### Stufe 2b – `UHPFS.EXE`: CHKDSK und FORMAT (09.12.2026)
 
 - `CHKDSK X: [/F] [/V]` startet `\DOS\SYSTEM\UHPFS.EXE` (Name aus dem
