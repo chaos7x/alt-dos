@@ -142,6 +142,34 @@ Prüfbauten, die den ersten CD-Versuch bzw. ein Byte scheitern lassen; AIR 54TDP
 mit AHA-1740 (nur der Normalfall, zu kurze Übertragungen kennt 86Box nicht).
 Bei AHCI und IDE ist der zweite Versuch am Code nachgewiesen.
 
+Teil 6 (30.12.2026), Dateisysteme im Kernel (`fat.c`, `blkmnt.c`, `floppy.c`,
+`werr.c`, `dncache.c`), Funde, alle in `fat.c`:
+- Diskette: scheiterte das Schreiben der letzten Spur eines DosWrite, meldete
+  der Aufruf Erfolg. COPY sagte „1 Datei(en) kopiert“, die Datei war kaputt.
+- Eine offene Datei ließ sich über ihren Kurznamen (`LANGER~1.TXT`) löschen
+  oder umbenennen, ihre Cluster waren dann frei. DOS-Programme kennen nur den
+  Kurznamen. Jetzt „wird benutzt“ (`fat_same`).
+- `MOVE "Langer Ordner" LANGER~1\U\X` schob einen Ordner in sich selbst, sein
+  ganzer Inhalt war weg. Jetzt ein Fehler.
+- Datenträger voll, lange Namen in `EA DATA. SF`: ein halber Satz blieb stehen,
+  alle späteren langen Namen gingen verloren; MD ließ einen Ordner zurück,
+  dessen Cluster frei war.
+- `LONGNAMES=` wirkte nicht auf Platten aus `BASEDEV=` (sie sind vor der Zeile
+  eingehängt), und mit `VFAT` waren Namen in `EA DATA. SF` nicht mehr zu sehen. Jetzt
+  gilt die Zeile überall (`fat_lfncfg`), ein Laufwerk mit `EA DATA. SF` bleibt
+  dabei.
+- Eine Datei über 4 GB hinaus verlängern überschrieb ihren Anfang.
+- Ab 999 ähnlichen langen Namen in einem Ordner bekamen alle weiteren denselben
+  Kurznamen. Jetzt danach `NAxxxx~n` mit Prüfzahl wie NT.
+- Namen, die mit dem Zeichen E5h beginnen (CP437 „σ“, CP850 „Õ“), waren gleich
+  nach dem Anlegen unsichtbar. Jetzt steht dort 05h wie bei MS-DOS.
+- Beschädigte Laufwerke: ein Ordner mit unmöglichem Startcluster schrieb außer-
+  halb der Partition, eine Kette im Kreis hielt das System an, RD löschte einen
+  Ordner, dessen Inhalt nicht lesbar war.
+
+`blkmnt.c` liegt jetzt in KTEXT4 (KTEXT2 war voll). Geprüft in QEMU, alt und neu
+nebeneinander, mit Schreib- und Lesefehlern aus `blkdebug`, danach `fsck.fat`.
+
 AT-DOS 6.8.2 zur Prüfung (Entscheidung des Nutzers, 29.12.2026: „Ja, beide als
 Testfassung“, zusammen mit 5.8.1): Zweig `6.8` = 6.8.1 plus die Härtung der
 Netzprogramme von `main` (7bc3923c, 22e220c8, 35d24f8e, 9ce95e76, 6bb10060),
