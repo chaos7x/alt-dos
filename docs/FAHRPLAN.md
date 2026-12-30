@@ -333,9 +333,14 @@ Grafikschnittstelle endgültig fest (Abschnitt „Trennung von Kernel und Subsys
      er beim Durchsehen. Springen heißt: zum Schlüsselbild davor und bis zum
      Ziel dekodieren, ohne zu zeigen. Ein Bild zurück kostet ebenso viel, wenn
      die letzten Bilder nicht aufgehoben sind.
-- **Schneiden** ist eine Idee für später, kein Auftrag. Ohne neu zu verdichten
-  geht es nur an Schlüsselbildern; bildgenau braucht es einen Verdichter, den
-  es hier noch nicht gibt.
+- **Schneiden und Export** gehören zusammen und in die 7.x (Nutzer,
+  30.12.2026: „Das erwarte ich auch nicht von der 6“, „Export gehört auch
+  dazu“); kein Auftrag. Ohne neu zu verdichten geht Schneiden nur an
+  Schlüsselbildern; bildgenau und für den Export in ein anderes Format braucht
+  es Verdichter. Die 6.10 hält dafür nur den Platz frei: Neben Dateileser und
+  Dekoder sind Dateischreiber und Verdichter als weitere Modularten in der
+  Anmeldung (`CODECS.INI`, Registry) und in den Schnittstellen vorgesehen,
+  gebaut werden sie dort nicht. Patente und Lizenzen je Verdichter vorher klären.
 - **MPEG-1** (`.MPG`): Dekoder aus `rmagic/` (PL_MPEG, Festkomma). Pentium II/233
   in 86Box 86 % mit Ton und Farbe bei 352×240 und 1.150 kbit/s
   (`docs/REELMAGIC.md` „Last“).
