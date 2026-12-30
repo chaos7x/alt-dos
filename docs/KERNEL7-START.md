@@ -1071,6 +1071,10 @@ mit AHA-1542 und P3B-F mit BT-958, je C: und zwei Datenlaufwerke, danach davon g
 `$MFT` konnte nicht wachsen, wenn gleich dahinter genau ein 512-Byte-Cluster frei war (`ntfsw.h`, traf auch gewöhnliches
 Schreiben). Nicht geprüft: echte Hardware, Windows ab 2000.
 
+**Gegenprobe mit NT 3.51** (86Box): NT liest, kopiert und beschreibt die umgewandelten Laufwerke. Sein CHKDSK findet bei NTFS
+nur die kurze `$AttrDef` (siehe oben), bei HPFS nichts, seit der Tabelle für Groß- und Kleinschreibung die Prüfsumme nicht mehr
+fehlt (`docs/HPFS-NTFS.md` „Prüfsumme der Codepage-Tabelle“; betraf auch FORMAT).
+
 ## Netz
 
 TCP/IP nach IPv4 mit Treibern für VirtIO, RTL8139 und Intel PRO/100 (Auftrag
