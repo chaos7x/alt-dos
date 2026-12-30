@@ -141,7 +141,8 @@ IMA-Beschreibung. Rechenzeit auf dem Pentium 75: 6 % (IMA), 12 % (MS).
 für Programme, die den Audio Compression Manager benutzen. Sie sucht den
 Dekoder in derselben Liste (`apps/codreg.c`) und ruft ihn über `codblk.c`,
 bis zu acht Ströme zugleich. Geladen wird sie nur von Programmen, die sie
-brauchen; eine andere `MSACM.DLL` im Programmverzeichnis geht vor.
+brauchen; eine andere `MSACM.DLL` im aktuellen Verzeichnis
+  oder in `\DOS` geht vor.
 
 - Dekodiert MS- und IMA-ADPCM, A-law, u-law und MP3 nach PCM (8 oder 16 Bit,
   Rate und Kanäle wie die Quelle), rechnet PCM um (Rate ohne Filter).
