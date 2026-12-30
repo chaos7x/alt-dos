@@ -285,6 +285,8 @@ static unsigned cod_open(const char *path)
     len = cs.total;
     if (cs.format == CODEC_ID('v','o','r','b'))
         scopy(kind, "Vorbis", sizeof(kind));
+    else if (cs.format == CODEC_ID('m','s','a','d') || cs.format == CODEC_ID('i','m','a','w'))
+        scopy(kind, "ADPCM", sizeof(kind));
     else {
         for (i = 0; i < 4; i++)
             kind[i] = up(((char *)&cs.format)[i]);

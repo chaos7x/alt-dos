@@ -233,3 +233,6 @@ msgstr ""
 "Videos appear in a window of their own.\n"
 "\n"
 "Also called as MEDIA file (plays at once)."
+
+msgid "ADPCM"
+msgstr "ADPCM"

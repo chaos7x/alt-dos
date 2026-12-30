@@ -158,3 +158,45 @@ int cb_run(unsigned fn)
     cb_req->fn = fn;
     return cb_far();
 }
+
+#ifdef CB_MULTI
+void cb_get(struct cb_ctx *c)
+{
+    unsigned i;
+    for (i = 0; i < sizeof(cb_head); i++)
+        ((char *)&c->head)[i] = ((char *)&cb_head)[i];
+    c->req = cb_req;
+    c->insel = cb_insel;
+    c->pcmsel = cb_pcmsel;
+    c->inlen = cb_inlen;
+    c->csel = cb_csel;
+    c->dsel = cb_dsel;
+    c->in = cb_in;
+    c->pcm = cb_pcm;
+    c->work = work;
+    c->entry = cb_entry;
+    c->esp = cb_esp;
+    c->arg = cb_arg;
+}
+void cb_set(const struct cb_ctx *c)
+{
+    unsigned i;
+    cb_insel = cb_pcmsel = cb_dsel = 0;
+    if (!c)
+        return;
+    for (i = 0; i < sizeof(cb_head); i++)
+        ((char *)&cb_head)[i] = ((char *)&c->head)[i];
+    cb_req = c->req;
+    cb_insel = c->insel;
+    cb_pcmsel = c->pcmsel;
+    cb_inlen = c->inlen;
+    cb_csel = c->csel;
+    cb_dsel = c->dsel;
+    cb_in = c->in;
+    cb_pcm = c->pcm;
+    work = c->work;
+    cb_entry = c->entry;
+    cb_esp = c->esp;
+    cb_arg = c->arg;
+}
+#endif

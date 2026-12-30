@@ -24,7 +24,7 @@ Video (AVI) und eine Klangauswahl in der eigenen Systemsteuerung.
 | 6 | Einstellbarer MIDI-Mapper `CTLMIDI.EXE` (nur 6.8) | erledigt (26.12.2026) |
 | 7 | Dekompressoren für fremde Programme (IC*), DrawDib mit verdichteten Bildern, installierbare Treiber, MCIWnd (nur 6.8) | erledigt (26.12.2026) |
 | 8 | Klangbank der AWE32/AWE64 im Fenster laden: `CTLAWE.EXE` (nur 6.8) | erledigt (26.12.2026) |
-| 9 | Codec-Dienst: MP3, AAC, ALAC, FLAC und Ogg Vorbis in PLAY und Medienwiedergabe, anmeldbare Dateileser und Dekoder (6.9) | erledigt (30.12.2026), `docs/CODEC.md`; ACM für Win16 folgt |
+| 9 | Codec-Dienst: MP3, AAC, ALAC, FLAC und Ogg Vorbis in PLAY und Medienwiedergabe, anmeldbare Dateileser und Dekoder (6.9) | erledigt (30.12.2026), `docs/CODEC.md`; verdichtete WAV-Dateien (ADPCM) und ACM für Win16 (`MSACM.DLL`) ebenso |
 
 Lizenz: alles eigener Code (GPL-2.0-or-later). Wine bis 20020228 darf
 übernommen werden, Neueres nur nach Einzelfallentscheid des Nutzers.

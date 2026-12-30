@@ -79,9 +79,10 @@ System anmelden, für 6.x und 7.x gleich, Win16 nur als Hülle darüber.
 
     PLAY.EXE   MEDIA.EXE        (FAPI-Programme)
          └──────┬──────┘
-          apps/codstr.c          sucht, liest, dekodiert, gibt aus
+          apps/codstr.c          liest, dekodiert, gibt aus
+          apps/codreg.c          Liste der Module (auch MSACM.DLL)
            │         │
-    AUDIO.RDR      MP3.COD, AV.COD
+    AUDIO.RDR      MP3.COD, AV.COD, WAVE.COD
     Dateileser     Dekoder
     (reader.h)     (codec.h)
 
@@ -122,7 +123,41 @@ Registry gleichen sich ab, ein zweiter MP3-Dekoder (minimp3) ging vor.
 86Box: Medienwiedergabe auf dem Pentium 75 (MP3, AAC) und dem Pentium II
 (Vorbis) ohne Lücke in der Aufnahme.
 
-Noch nicht dabei: ACM (`MSACM`) für Win16-Programme, Video.
+### ADPCM und verdichtete WAV-Dateien
+
+`WAVE.COD` (2,5 KB, `codec/wave/wave.c`, eigener Code, ab 386) dekodiert
+MS-ADPCM (`msad`), IMA-ADPCM (`imaw`), A-law und u-law. `AUDIO.RDR` liest
+dafür WAV-Dateien, die nicht PCM enthalten, auch MP3 in WAV. PLAY und die
+Medienwiedergabe spielen sie; PCM geht weiter den bisherigen Weg.
+
+Geprüft mit `tests/codec/wave.sh`: MS-ADPCM, A-law und u-law Bit für Bit wie
+ffmpeg, dazu 360 verfälschte Dateien. IMA-ADPCM weicht im Mittel 30 bis 110
+Stufen ab, weil ffmpeg den Schritt anders rundet; wir rechnen wie in der
+IMA-Beschreibung. Rechenzeit auf dem Pentium 75: 6 % (IMA), 12 % (MS).
+
+### ACM für Win16-Programme
+
+`MSACM.DLL` (`gui/acm.c`, 14 KB, Diskette 8, `\DOS\SYSTEM`) ist die Hülle
+für Programme, die den Audio Compression Manager benutzen. Sie sucht den
+Dekoder in derselben Liste (`apps/codreg.c`) und ruft ihn über `codblk.c`,
+bis zu acht Ströme zugleich. Geladen wird sie nur von Programmen, die sie
+brauchen; eine andere `MSACM.DLL` im Programmverzeichnis geht vor.
+
+- Dekodiert MS- und IMA-ADPCM, A-law, u-law und MP3 nach PCM (8 oder 16 Bit,
+  Rate und Kanäle wie die Quelle), rechnet PCM um (Rate ohne Filter).
+- Nennt Treiber, Formatarten und Formate (`acmDriverEnum`, `acmFormatEnum`,
+  `acmFormatSuggest` usw.), Ordinalzahlen in `gui/msacm.txt`.
+- Verdichtet nicht: `acmStreamOpen` meldet `ACMERR_NOTPOSSIBLE`. Ohne
+  Auswahldialog (`acmFormatChoose`: nicht unterstützt), ohne Filter, ohne
+  fremde `.ACM`-Treiber.
+- `waveOutOpen`, MCI und der Ton von AVI-Dateien nehmen weiter nur PCM.
+
+Prüfprogramm `ACMTEST` (`gui/demo/acmtest.c`, nur Platte): neun Fälle in QEMU,
+auch in getrenntem Prozess (`SET WIN16PROC=1`), Ergebnis wie ffmpeg; auf
+Pentium 75 und Pentium II in 86Box dasselbe Byte für Byte. Mit einem fremden
+Programm, das ACM benutzt, noch nicht geprüft.
+
+Noch nicht dabei: Video.
 
 ## Wahl des Dekoders und Herkunft
 

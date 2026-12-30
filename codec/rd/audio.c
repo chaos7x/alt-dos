@@ -1,7 +1,8 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later WITH eCos-exception-2.0 */
 /*
  * audio.c - Dateileser AUDIO.RDR (codec/reader.h, docs/CODEC.md): M4A (AAC,
- * ALAC), Ogg Vorbis, FLAC, ADTS (AAC ohne Behaelter) und MPEG-Ton (MP1-MP3),
+ * ALAC), Ogg Vorbis, FLAC, ADTS (AAC ohne Behaelter), MPEG-Ton (MP1-MP3) und
+ * verdichtete WAV-Dateien (PCM nicht: das spielt jeder selbst),
  * jeweils mit Laenge und Springen. Eigener Code nach den Formatbeschreibungen.
  *
  * Keine Variablen ausser struct st (Zustand je Datei), keine Bibliothek.
@@ -20,6 +21,7 @@ typedef cod_u32 u32;
 #define K_ADTS  3
 #define K_FLAC  4
 #define K_MPEG  5
+#define K_WAV   6
 
 /* Tabelle in der Datei, je 64 Byte auf einmal gelesen; at = Stelle von b[0] */
 struct tab { u32 pos, at; u8 b[64]; };
@@ -46,6 +48,8 @@ struct st {
     u32 avg, spf;                       /* Byte je 256 Rahmen; Werte je Rahmen */
     u8  toc[100], vbr;                  /* 0 fest, 1 TOC, 2 nur Mittelwert   */
     u32 hdr;                            /* MPEG: erster Kopf                 */
+    /* WAV */
+    u32 align;                          /* Byte je Block (Werte: spf)        */
 };
 #define S struct st RD_FAR
 #define BUF u8 RD_FAR
@@ -814,6 +818,79 @@ static u32 mpeg_seek(S *s, u32 want)
     return want;
 }
 
+/* ---- WAV (verdichtet) ---------------------------------------------------- */
+static u32 le(const u8 RD_FAR *p)
+{
+    return (u32)(p[2] | (unsigned)p[3] << 8) << 16 | (p[0] | (unsigned)p[1] << 8);
+}
+static int wav(S *s, struct rdr_req RD_FAR *r, int look)
+{
+    u8 RD_FAR *t = s->t;
+    BUF *b = r->buf;
+    u32 p = s->gpos + 12, n, fact = 0;
+    unsigned tag = 0, len = 0, i;
+    if (rd(s, s->gpos, t, 12) < 12 || be(t + 8) != ID('W','A','V','E'))
+        return RDR_NOTMINE;
+    for (;;) {
+        if (p >= s->end || rd(s, p, t, 12) < 8)
+            return RDR_NOTMINE;
+        n = le(t + 4);
+        p += 8;
+        if (be(t) == ID('d','a','t','a'))
+            break;
+        if (be(t) == ID('f','a','c','t') && n >= 4)
+            fact = le(t + 8);
+        if (be(t) == ID('f','m','t',' ')) {
+            len = n > 256 ? 256 : (unsigned)n;
+            if (len < 16 || rd(s, p, b, len) < len)
+                return RDR_NOTMINE;
+            tag = b[0] | (unsigned)b[1] << 8;
+        }
+        n += n & 1;
+        if (n > s->end - p)
+            return RDR_NOTMINE;
+        p += n;
+    }
+    if (!len || tag == 1)
+        return RDR_NOTMINE;
+    if (n < s->end - p && n)
+        s->end = p + n;
+    s->gpos = s->data = p;
+    if (tag == 0x55 || tag == 0x50) {
+        s->kind = K_MPEG;
+        return mpeg(s, r, look);
+    }
+    r->format = tag == 2 ? LID('m','s','a','d') : tag == 0x11 ? LID('i','m','a','w') :
+                tag == 6 ? LID('a','l','a','w') : tag == 7 ? LID('u','l','a','w') : 0;
+    if (!r->format)
+        return RDR_EMPTY;
+    r->chans = b[2];
+    r->rate = le(b + 4);
+    s->align = b[12] | (unsigned)b[13] << 8;
+    if (!r->chans || !s->align || !r->rate)
+        return RDR_ERR;
+    s->spf = 1;
+    if (s->align < 64 && tag != 2 && tag != 0x11) {
+        s->align = 64U * r->chans;      /* A-law, u-law: Raten je 64 Werte   */
+        s->spf = 64;
+    }
+    if (tag == 2 || tag == 0x11) {
+        s->spf = len >= 20 ? b[18] | (unsigned)b[19] << 8 : 0;
+        i = (tag == 2 ? 7 : 4) * r->chans;
+        if (s->align <= i)
+            return RDR_ERR;
+        if (!s->spf)
+            s->spf = muldiv((unsigned)s->align - i, 2, r->chans) + (tag == 2 ? 2 : 1);
+    }
+    r->len = (unsigned short)len;
+    r->flags = RF_SEEK;
+    r->total = muldiv(s->end - p, s->spf, s->align);
+    if (fact && fact < r->total)
+        r->total = fact;
+    r->bitrate = muldiv(muldiv(r->rate, s->align, s->spf), 8, 1);
+    return RDR_OK;
+}
+
 /* ---- Einsprung ----------------------------------------------------------- */
 static void scpy(char RD_FAR *d, const char RD_FAR *t)
 {
@@ -852,6 +929,10 @@ static int r_open(S *s, struct rdr_req RD_FAR *r)
     if (be(t) == ID('O','g','g','S')) {
         s->kind = K_OGG;
         return ogg(s, r);
+    }
+    if (be(t) == ID('R','I','F','F')) {
+        s->kind = K_WAV;
+        return wav(s, r, 1);
     }
     s->kind = K_ADTS;
     rc = adts(s, r);
@@ -919,6 +1000,11 @@ short RDRENTRY(struct rdr_req *r)
             while (r->pos && s->gpos < s->end &&
                    (!(n = adts_hdr(s, s->gpos)) || (s->gpos + n < s->end && !adts_hdr(s, s->gpos + n))))
                 s->gpos++;
+            break;
+        case K_WAV:
+            r->pos = muldiv(r->pos, 1, s->spf);
+            s->gpos = s->data + muldiv(r->pos, s->align, 1);
+            r->pos = muldiv(r->pos, s->spf, 1);
             break;
         default:
             r->pos = mpeg_seek(s, r->pos);

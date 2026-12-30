@@ -450,6 +450,7 @@ wcc $CFLAGS -fo=$B/acc.o apps/acc.c            # Zubehoer: Datum, Drucken
 nasm -f obj apps/codthk.asm -o $B/codthk.o
 wcc $CFLAGS -fo=$B/codblk.o apps/codblk.c
 wcc $CFLAGS -fo=$B/codstr.o apps/codstr.c
+wcc $CFLAGS -fo=$B/codreg.o apps/codreg.c
 sh codec/build.sh
 nasm -f obj sdk/lmath.asm -o $B/lmath.o        # long * und / fuer das Zubehoer
 wcc $CFLAGS -fo=$B/flate.o apps/flate.c      # Deflate, CRC-32 (Packprogramme)
@@ -564,7 +565,7 @@ for t in cmd keyb a b c mem more find grep less chkdsk ufat ufat32 uhpfs uexfat 
     case " $HELPAPPS " in *" $t "*) U="$U file $B/guihelp.o" ;; esac
     case " $ACCAPPS " in *" $t "*) U="$U file $B/acc.o file $B/lmath.o" ;; esac      # Zubehoer (acc.h)
     case " net logon popup nbftest " in *" $t "*) U="$U file $B/nbapi.o" ;; esac        # NetBios*, Mailslots (docs/NETBIOS-BOX.md)
-    case " play media codecs " in *" $t "*) U="$U file $B/codstr.o file $B/codblk.o file $B/codthk.o file $B/lmath.o" ;; esac   # Codec-Dienst (docs/CODEC.md)
+    case " play media codecs " in *" $t "*) U="$U file $B/codstr.o file $B/codreg.o file $B/codblk.o file $B/codthk.o file $B/lmath.o" ;; esac   # Codec-Dienst (docs/CODEC.md)
     [ $t = codecs ] && U="$U file $B/regcli.o"
     [ $t = 7za ] && U="$U file $B/lzmaenc.o file $B/bcj.o file $B/arcutil.o file $B/arc386.o"  # 7z-Packer
     X=""; [ $t = uexfat ] && X="$XFRW"
@@ -1173,6 +1174,25 @@ python3 tools/w16imp.py $B/vfwdrv.o $B/w16dll.o > $B/vfwdrv.lnk
 wlink option quiet format windows dll name $B/vfwdrv.dll \
       option heapsize=1024 option nodefaultlibs \
       file $B/w16dll.o,$B/vfwdrv.o @$B/vfwdrv.lnk
+# MSACM.DLL: ACM fuer Win16-Programme (gui/acm.c, docs/CODEC.md), 386-Code
+# wegen der Dekoderbloecke; codreg/codblk noch einmal fuer SS ungleich DS
+A="-q -bt=windows -zW -zu -ms -s -zl -zls -3 -DCPU386 -DCB_MULTI -os -wx -we -wcd=202 -i=$WATCOM/h/win"
+wcc $A -zp2 -fo=$B/acm.o gui/acm.c
+wcc $A -fo=$B/acmreg.o apps/codreg.c
+wcc $A -fo=$B/acmblk.o apps/codblk.c
+python3 tools/w16imp.py $B/acm.o $B/w16dll.o > $B/acm.lnk
+awk '!/^#/{print "export " $1 "." $2}' gui/msacm.txt >> $B/acm.lnk
+wlink disable 1121 option quiet format windows dll name $B/msacm.dll option stub=$B/nestub.exe, map=$B/acm.map \
+      option modname=MSACM option nodefaultlibs @$B/acm.lnk \
+      file $B/w16dll.o,$B/acm.o,$B/acmreg.o,$B/acmblk.o,$B/codthk.o
+# Pruefprogramm dazu (nur Platte)
+wcc -q -bt=windows -zW -ms -s -zl -zls -3 -ox -wx -we -zp2 -i=$WATCOM/h/win \
+    -fo=$B/acmtest.o gui/demo/acmtest.c
+{ python3 tools/w16imp.py $B/acmtest.o $B/w16crt.o
+  awk '!/^#/{print "import " $1 " MSACM." $2}' gui/msacm.txt; } > $B/acmtest.lnk
+wlink option quiet format windows name $B/acmtest.exe \
+      option stack=8192, heapsize=4096 option nodefaultlibs \
+      file $B/w16crt.o,$B/acmtest.o @$B/acmtest.lnk
 # Pruefprogramm fuer NetBIOSCall (nur Platte, docs/NETBIOS-BOX.md N2e)
 wcc -q -bt=windows -zW -ms -s -zl -zls -2 -ox -wx -we -i=$WATCOM/h/win \
     -fo=$B/nbw16.o gui/demo/nbw16.c
@@ -1511,7 +1531,7 @@ HDDOS7="$B/task_route.exe ROUTE.EXE  $B/task_arp.exe ARP.EXE  $B/task_msd.exe MS
        $B/atdosde.hlp ATDOSDE.HLP  $B/atdosen.hlp ATDOSEN.HLP"
 # Diskette 8 (29.12.2026, 6.9): 1 bis 7 waren voll; S3-Treiber, dazu Zubehoer,
 # Ton, SSH-Server und Netzwerkzeuge von 1 und 3 bis 7. Neues zuerst hierher
-HDSYS8="$B/cl.gdr CL.GDR  $B/m64.gdr M64.GDR  $B/drv_au8830.sys AU8830.SYS  $B/drv_ymf7xx.sys YMF7XX.SYS  $B/drv_awe64d.sys AWE64D.SYS  $B/drv_solo1.sys SOLO1.SYS  $B/drv_cmi8x38.sys CMI8X38.SYS  $B/drv_es137x.sys ES137X.SYS  $B/drv_ac97.sys AC97.SYS  $B/drv_hda.sys HDA.SYS  $B/drv_s3.sys S3.SYS  $B/s3.gdr S3.GDR  $B/drv_vmsvga.sys VMSVGA.SYS  $B/drv_tdfx.sys TDFX.SYS  $B/tdfx.gdr TDFX.GDR  $B/s3v.gdr S3V.GDR  $B/w32.gdr W32.GDR  $B/codec/mp3.cod MP3.COD  $B/audio.rdr AUDIO.RDR  codec/av/AV.COD AV.COD  codec/av/README.txt AVCODEC.TXT  LICENSES/LGPL-2.1.txt AVCODEC.LIC"
+HDSYS8="$B/cl.gdr CL.GDR  $B/m64.gdr M64.GDR  $B/drv_au8830.sys AU8830.SYS  $B/drv_ymf7xx.sys YMF7XX.SYS  $B/drv_awe64d.sys AWE64D.SYS  $B/drv_solo1.sys SOLO1.SYS  $B/drv_cmi8x38.sys CMI8X38.SYS  $B/drv_es137x.sys ES137X.SYS  $B/drv_ac97.sys AC97.SYS  $B/drv_hda.sys HDA.SYS  $B/drv_s3.sys S3.SYS  $B/s3.gdr S3.GDR  $B/drv_vmsvga.sys VMSVGA.SYS  $B/drv_tdfx.sys TDFX.SYS  $B/tdfx.gdr TDFX.GDR  $B/s3v.gdr S3V.GDR  $B/w32.gdr W32.GDR  $B/codec/mp3.cod MP3.COD  $B/codec/wave.cod WAVE.COD  $B/msacm.dll MSACM.DLL  $B/audio.rdr AUDIO.RDR  codec/av/AV.COD AV.COD  codec/av/README.txt AVCODEC.TXT  LICENSES/LGPL-2.1.txt AVCODEC.LIC"
 HDDOS8="$B/task_defrag.exe DEFRAG.EXE  $B/task_zoo.exe ZOO.EXE  $B/task_watch.exe WATCH.EXE  $B/task_whois.exe WHOIS.EXE  $B/task_nc.exe NC.EXE  $B/task_play.exe PLAY.EXE  $B/task_codecs.exe CODECS.EXE  $B/task_popup.exe POPUP.EXE
        $B/task_mixer.exe MIXER.EXE  $B/task_soundrec.exe SOUNDREC.EXE  $B/task_cdplayer.exe CDPLAYER.EXE  $B/task_media.exe MEDIA.EXE  $B/task_tcpdump.exe TCPDUMP.EXE
        $B/task_curl.exe CURL.EXE  $B/task_gpupdate.exe GPUPDATE.EXE  $B/task_domjoin.exe DOMJOIN.EXE  $B/task_sshd.exe SSHD.EXE  $B/task_sshsrv.exe SSHSRV.EXE
@@ -1732,7 +1752,7 @@ TARGET="" TO="c:" copy_list "$HDSYS6" "DOS/SYSTEM/"
 TARGET="" TO="c:" copy_list "$HDSYS7" "DOS/SYSTEM/"
 TARGET="" TO="c:" copy_list "$HDSYS8" "DOS/SYSTEM/"
 TARGET="" TO="c:" copy_list "$HDGUI3" "DOS/"
-TARGET="" TO="c:" copy_list "$B/avitest.avi AVITEST.AVI  $B/cvtest.avi CVTEST.AVI  $B/vfwtest.exe VFWTEST.EXE  $B/vfwdrv.dll VFWDRV.DLL" "DEMO/"   # nur Platte (133 KB)
+TARGET="" TO="c:" copy_list "$B/avitest.avi AVITEST.AVI  $B/cvtest.avi CVTEST.AVI  $B/vfwtest.exe VFWTEST.EXE  $B/vfwdrv.dll VFWDRV.DLL  $B/acmtest.exe ACMTEST.EXE" "DEMO/"   # nur Platte (133 KB)
 TARGET="" TO="c:" copy_list "$B/os2test.exe OS2TEST.EXE  $B/clibtest.exe CLIBTEST.EXE  $B/os2thr.exe OS2THR.EXE  $B/os2neu.exe OS2NEU.EXE  $B/os2race.exe OS2RACE.EXE" "DEMO/"   # nur Platte (Diskette 2 voll)
 TARGET="" TO="c:" copy_list "$B/w32ktest.exe W32KTEST.EXE  $B/w32kdll.dll W32KDLL.DLL  $B/w32utest.exe W32UTEST.EXE  $B/w32ctest.exe W32CTEST.EXE $B/w32vtest.exe W32VTEST.EXE  $B/w32ltest.exe W32LTEST.EXE  $B/w32otest.exe W32OTEST.EXE  $B/w32atest.exe W32ATEST.EXE  $B/w32gtest.exe W32GTEST.EXE  $B/w32ttest.exe W32TTEST.EXE  $B/w32ntest.exe W32NTEST.EXE  $B/w32rtest.exe W32RTEST.EXE  $B/w32ptest.exe W32PTEST.EXE  $B/w32pcon.exe W32PCON.EXE" "DEMO/"   # nur Platte (Diskette 2 voll), Win32s
 TARGET="" TO="c:" copy_list "$B/nbw16.exe NBW16.EXE  $B/task_nbftest.exe NBFTEST.EXE  $B/nbos2.exe NBOS2.EXE  $B/task_cliptest.exe CLIPTEST.EXE  $B/clipw16.exe CLIPW16.EXE" "DEMO/"   # nur Platte (Diskette 2 voll), NetBIOSCall/NetBios*

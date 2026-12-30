@@ -16,9 +16,6 @@ msgstr " bit, mono"
 msgid "keine WAV-Datei - "
 msgstr "not a WAV file - "
 
-msgid "nur unkomprimiertes PCM - "
-msgstr "uncompressed PCM only - "
-
 msgid "gepackte VOC-Daten werden nicht unterstützt"
 msgstr "packed VOC data is not supported"
 

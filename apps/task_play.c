@@ -125,6 +125,7 @@ static void play(unsigned long n)
     }
 }
 
+static void cod_file(void);
 static void wav(void)
 {
     unsigned long sz;
@@ -144,8 +145,10 @@ static void wav(void)
             bits = buf[14];
             skipn(sz - 16 + (sz & 1));
         } else if (buf[0] == 'd' && buf[1] == 'a' && buf[2] == 't' && buf[3] == 'a') {
-            if (tag != 1) {
-                err("nur unkomprimiertes PCM - ", name);
+            if (tag != 1) {             /* ADPCM, MP3 ...: Codec-Dienst   */
+                DosClose(h);
+                h = 0;
+                cod_file();
                 return;
             }
             if (open_fmt(rate, ch, bits))
@@ -267,6 +270,8 @@ void main(void)
         else if (buf[0] == 'R' && buf[1] == 'I' && buf[2] == 'F' && buf[3] == 'F') {
             DosSeek(h, &zero);
             wav();
+            if (!h)
+                continue;
         } else if (buf[0] == 'C' && buf[1] == 'r' && buf[9] == 'V')
             voc();
         else if (buf[0] == 'M' && buf[1] == 'T' && buf[2] == 'h' && buf[3] == 'd')

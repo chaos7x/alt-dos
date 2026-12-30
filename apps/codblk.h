@@ -36,6 +36,17 @@ unsigned cb_start(unsigned opt, unsigned long format, unsigned long rate,
 void cb_close(void);
 int  cb_run(unsigned fn);               /* cb_req ist gefuellt -> CR_*       */
 
+#ifdef CB_MULTI                         /* mehrere Bloecke im Wechsel (MSACM.DLL) */
+struct cb_ctx {
+    struct codec_head head;
+    struct codec_req __far *req;
+    unsigned insel, pcmsel, inlen, csel, dsel;
+    unsigned long in, pcm, work, entry, esp, arg;
+};
+void cb_get(struct cb_ctx *c);          /* Variablen dieses Blocks sichern   */
+void cb_set(const struct cb_ctx *c);    /* und wieder einsetzen; 0: keiner   */
+#endif
+
 /* FAPI-Aufruf mit DS = sel (Lesen und Ton direkt im Fenster) */
 unsigned fapi_far(unsigned fn, unsigned sel, unsigned a1, unsigned a2, unsigned a3);
 #pragma aux fapi_far = \

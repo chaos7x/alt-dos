@@ -3138,7 +3138,10 @@ FFmpeg 8.0, LGPL-2.1+, braucht einen 486 mit Koprozessor, flüssig ab
 Pentium, `docs/CODEC-AV.md`). Beide spielt auch die Medienwiedergabe, mit
 Zeit und Springen. Welche Dateileser (`*.RDR`) und Dekoder (`*.COD`) es
 gibt, zeigt und ändert `CODECS` (`/ADD`, `/OFF`, `/DEL`; Registry
-`…\Control\MediaCodecs`, `docs/CODEC.md` „Codec-Dienst“); `MIXER [Regler Wert]`
+`…\Control\MediaCodecs`, `docs/CODEC.md` „Codec-Dienst“). Verdichtete
+WAV-Dateien (MS- und IMA-ADPCM, A-law, u-law, MP3) spielen beide ebenso
+(`WAVE.COD`); Win16-Programme bekommen dieselben Dekoder über den Audio
+Compression Manager (`MSACM.DLL`, nur dekodieren); `MIXER [Regler Wert]`
 stellt die Lautstärke (MASTER, WAVE, FM, CD, LINE, MIC); sie bleibt seit
 6.9 über den Neustart erhalten (`\DOS\SYSTEM\MIXER.INI`,
 `docs/MULTIMEDIA.md` „Lautstärke merken“). AWE32/64: den

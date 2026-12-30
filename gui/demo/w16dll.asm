@@ -9,7 +9,8 @@ group DGROUP _NULL _DATA _BSS
 segment _TEXT  public class=CODE align=1 use16
 extern LOCALINIT, LIBMAIN
 segment _NULL
-        times 16 db 0
+        dw      0, 0, 0023h             ; DS:2 = FAPI-Gate wie bei crt0 (fapi.h)
+        times 10 db 0
 segment _TEXT
 ..start:
         push    di

@@ -28,6 +28,8 @@ void cs_list(void);                     /* einlesen (cs_open tut es selbst)  */
 void cs_path(char *out, const char *file);      /* voller Pfad, FAPI_PATHLEN */
 int  cs_known(const char *name);        /* 1 = ein Leser nennt diese Endung  */
 void cs_exts(char *out, unsigned n);     /* "*.MP3;*.M4A..." fuer Dateidialoge */
+int  cs_has(const char *list, const char *w);      /* w in der Liste?       */
+const char *cs_ext(const char *name);
 unsigned cs_rdinfo(const char *path, struct rdr_info *ri);      /* Leser fragen */
 
 /* Datei: cs_open -> CB_* (codblk.h) oder CS_* */

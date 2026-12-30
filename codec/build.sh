@@ -29,6 +29,9 @@ for f in mp3mad mad/bit mad/stream mad/frame mad/layer12 mad/layer3 mad/huffman 
     $C -fpc $D -dMP3_WORK=65536 -wcd=200 -fo=$o codec/mp3/$f.c
 done
 block mp3 65536 codec/mp3/mp3mad.asm $O
+# ADPCM, A-law, u-law
+$C -fpc -fo=$B/wave.o codec/wave/wave.c
+block wave 4096 codec/wave/wave.asm $B/wave.o
 # Gleitkomma: minimp3 (nur Vergleich)
 $C -fp5 -fpi87 -zro -zp8 -dMP3_WORK=8192 -fo=$B/mp3mini.o codec/mp3/mp3mini.c
 block mp3f 8192 codec/mp3/mp3mini.asm $B/mp3mini.o
