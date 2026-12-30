@@ -116,9 +116,10 @@ Begründung in `tests/win16/abweich.txt`.
 | R_DISP | OLE-Automatisierung | 1.446 | 8 | 0 |
 | R_GAP | Restliche Lücken (mit Arial, 27.12.2026) | 353 | 22 | 0 |
 | R_GD2 | GDI, zweite Reihe: Stifte, Abbildung, Füllen, Vielecke, Regionen, SaveDC, Paletten, große Metadateien (30.12.2026) | 321 | 11 | 0 |
+| R_US2 | USER, zweite Reihe: Menüs, Textfelder, Listen, Knöpfe, Fenster, Bildlauf, Meldungsfenster (30.12.2026) | 316 | 0 | 0 |
 | R_LIB | Startcode und Ende von DLLs (LibEntry, WEP), Nummern, Ressourcen, Klassen | 28 | 0 | 0 |
 | R_WAIT | Was WaitMessage weckt, TaskSwitch, Fokus neben einem aktiven fremden Programm, Zeitgeber | 52 | 0 | 0 |
-| **Summe** | | **8.528** | **140** | **0** |
+| **Summe** | | **8.844** | **140** | **0** |
 
 Die letzten 20 ungeklärten Werte (Ellipsen mit breitem Stift) sind seit
 24.12.2026 erledigt (Abschnitte „Ringe“ und „Bögen“ unter „Stand Stufe 4“).

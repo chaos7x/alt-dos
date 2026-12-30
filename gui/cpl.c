@@ -580,7 +580,7 @@ BOOL API DlgDirSelect(HWND d, LPSTR out, short idl)
     out[0] = 0;
     if (i < 0)
         return 0;
-    SendMessage(lb, LB_GETTEXT, i, (DWORD)(void FAR *)dd_ln);
+    lb_text(lb, i, (LPSTR)dd_ln, sizeof(dd_ln));
     if (dd_ln[0] == '[' && dd_ln[1] == '-') {
         out[0] = dd_ln[2]; out[1] = ':'; out[2] = 0;
         return 1;

@@ -28,9 +28,6 @@ msgstr "Nex&t\tCtrl+F6"
 msgid "&Wechseln zu...\tStrg+Esc"
 msgstr "S&witch To...\tCtrl+Esc"
 
-msgid "wijn"
-msgstr "riyn"
-
 msgid "Abbrechen"
 msgstr "Cancel"
 

@@ -19,8 +19,14 @@
 #define MSEGS   8                       /* bei Bedarf; 128 Menues fuellten Word,
                                            Excel, PowerPoint und Access       */
 #define NMENU   (MPERSEG * MSEGS)       /* Excel 5 braucht ueber 32       */
-#define NMI     32
-#define MTXT    40
+#define NMI     32                      /* Eintraege im Platz des Menues  */
+#define NMIMAX  250                     /* mit eigenem Segment (Fensterlisten,
+                                           Schriften: Windows kennt keine enge
+                                           Grenze, R_US2 Menue.viele)         */
+#define MTXT    40                      /* laengerer Text: eigenes Segment,
+                                           text[MTXT - 1] = 1, vorn der
+                                           Selektor (wie w_settext)           */
+#define MTSHOW  200                     /* so viel davon wird gezeichnet      */
 /* Trenner zum Kuerzel: Tab oder \b (08h, Win16 "Rest rechtsbuendig" -
    Word 6 schreibt "Neu...\bStrg+N"); der Text bleibt fuer
    GetMenuString unveraendert */
@@ -30,7 +36,19 @@
 struct mitem { WORD flags, id; char text[MTXT]; WORD bu, bc; };
 struct mdat { DWORD data; short w, h; BYTE ok; };   /* ok: ausgemessen    */
 #define MDAT(it) ((struct mdat FAR *)((it)->text + 2))
-struct menu { BYTE used, n; short task; struct mitem it[NMI]; };
+struct menu { BYTE used, n; short task; struct mitem FAR *it; WORD big; struct mitem its[NMI]; };
+/* Text eines Eintrags */
+static LPCSTR itx(struct mitem FAR *it)
+{
+    return it->text[MTXT - 1] ? (LPCSTR)MKFP(*(WORD FAR *)it->text, 0) : (LPCSTR)it->text;
+}
+static void itx_free(struct mitem FAR *it)
+{
+    WORD s = it->text[MTXT - 1] ? *(WORD FAR *)it->text : 0;
+    it->text[0] = it->text[MTXT - 1] = 0;
+    if (s)
+        seg_del(s);
+}
 static struct menu FAR *mts[MSEGS];
 #define MT(i)   (&mts[(i) / MPERSEG][(i) % MPERSEG])
 #define HM(i)   ((HMENU)(0x8000u + ((i) << 2)))
@@ -88,12 +106,26 @@ static HMENU mnew(void)
         if (!MT(i)->used) {
             fmemset(MT(i), 0, sizeof(struct menu));
             MT(i)->used = 1;
+            MT(i)->it = MT(i)->its;
             MT(i)->task = own_task();
             return HM(i);
         }
     }
     glog("Menue: kein Platz mehr");
     return 0;
+}
+
+/* Texte und eigenes Segment eines Menues frei (used ist schon 0) */
+static void mdrop(struct menu FAR *m)
+{
+    short i;
+    for (i = 0; i < m->n; i++)
+        itx_free(&m->it[i]);
+    m->n = 0;
+    m->it = m->its;
+    if (m->big)
+        seg_del(m->big);
+    m->big = 0;
 }
 
 void menu_free(HMENU h)
@@ -106,34 +138,55 @@ void menu_free(HMENU h)
     for (i = 0; i < m->n; i++)
         if (m->it[i].flags & MF_POPUP)
             menu_free(m->it[i].id);
+    mdrop(m);
 }
 
 static void iset(struct mitem FAR *it, WORD fl, WORD id, LPCSTR s)
 {
+    WORD old = it->text[MTXT - 1] ? *(WORD FAR *)it->text : 0, n, sel;
     it->flags = fl;
     it->id = id;
-    it->text[0] = 0;
+    it->text[0] = it->text[MTXT - 1] = 0;
     if (fl & (MF_BITMAP | MF_OWNERDRAW)) {
         MDAT(it)->data = (DWORD)s;
         MDAT(it)->ok = 0;
     }
-    if (!(fl & (MF_SEPARATOR | MF_BITMAP | MF_OWNERDRAW)) && s && SELOF(s))
-        fstrncpy(it->text, s, MTXT);
-    if (!(fl & MF_POPUP) && !it->text[0] && !(fl & (MF_BITMAP | MF_OWNERDRAW)))
+    if (!(fl & (MF_SEPARATOR | MF_BITMAP | MF_OWNERDRAW)) && s && SELOF(s)) {
+        n = fstrlen(s);
+        if (n >= MTXT - 1 && n < 0x7FFF && (sel = seg_new(n + 1)) != 0) {
+            fmemcpy(MKFP(sel, 0), s, n + 1);
+            *(WORD FAR *)it->text = sel;
+            it->text[MTXT - 1] = 1;
+        } else {
+            fstrncpy(it->text, s, MTXT - 1);
+            it->text[MTXT - 1] = 0;
+        }
+    }
+    if (old)                                    /* erst jetzt: s zeigt     */
+        seg_del(old);                           /* vielleicht hinein       */
+    if (!(fl & MF_POPUP) && !itx(it)[0] && !(fl & (MF_BITMAP | MF_OWNERDRAW)))
         it->flags |= MF_SEPARATOR;
 }
 
+static int lr_grow(void);
 static int madd(HMENU h, WORD fl, WORD id, LPCSTR s, short pos)
 {
     struct menu FAR *m = mptr(h);
     short i;
-    if (!m || m->n >= NMI)
+    if (!m || m->n >= NMIMAX)
         return 0;
+    if (m->n >= NMI && !m->big) {
+        if (!lr_grow() || !(m->big = seg_new(NMIMAX * sizeof(struct mitem))))
+            return 0;
+        fmemcpy(MKFP(m->big, 0), m->its, NMI * sizeof(struct mitem));
+        m->it = MKFP(m->big, 0);
+    }
     if (pos < 0 || pos > m->n)
         pos = m->n;
     for (i = m->n; i > pos; i--)
         m->it[i] = m->it[i - 1];
     m->n++;
+    m->it[pos].text[MTXT - 1] = 0;              /* gehoert jetzt pos + 1   */
     iset(&m->it[pos], fl & ~(MF_BYPOSITION | MF_END), id, s);
     m->it[pos].bu = m->it[pos].bc = 0;
     return 1;
@@ -196,7 +249,13 @@ HMENU API LoadMenu(WORD hinst, LPCSTR name)
 
 HMENU API CreateMenu(void) { return mnew(); }
 HMENU API CreatePopupMenu(void) { return mnew(); }
-BOOL API DestroyMenu(HMENU h) { menu_free(h); return 1; }
+BOOL API DestroyMenu(HMENU h)
+{
+    if (!mptr(h))
+        return 0;
+    menu_free(h);
+    return 1;
+}
 BOOL API AppendMenu(HMENU h, WORD fl, WORD id, LPCSTR s) { return madd(h, fl, id, s, -1); }
 
 /* Eintrag nach Kennung (auch in Untermenues) oder Stelle */
@@ -251,6 +310,8 @@ BOOL API ModifyMenu(HMENU h, WORD pos, WORD fl, WORD id, LPCSTR s)
     struct mitem FAR *it = mfind(h, pos, fl, 0);
     if (!it)
         return 0;
+    if ((it->flags & MF_POPUP) && !((fl & MF_POPUP) && id == it->id))
+        menu_free(it->id);                      /* wie Windows (R_US2)     */
     iset(it, fl & ~(MF_BYPOSITION | MF_END), id, s);
     return 1;
 }
@@ -264,6 +325,7 @@ static BOOL mremove(HMENU h, WORD pos, WORD fl, int destroy)
         return 0;
     if (destroy && (it->flags & MF_POPUP))
         menu_free(it->id);
+    itx_free(it);
     for (i = (short)(it - m->it); i + 1 < m->n; i++)
         m->it[i] = m->it[i + 1];
     m->n--;
@@ -325,7 +387,7 @@ short API GetMenuString(HMENU h, WORD id, LPSTR s, short n, WORD fl)
     struct mitem FAR *it = mfind(h, id, fl, 0);
     if (!it || n <= 0)
         return 0;
-    fstrncpy(s, it->text, n);
+    fstrncpy(s, itx(it), n);
     return fstrlen(s);
 }
 /* Eintrag der Leiste hervorheben (Tastenkuerzel): bleibt, bis das
@@ -431,10 +493,10 @@ static WORD tlen(LPCSTR s, int left)             /* Zeichen ohne '&'      */
 /* Text mit '&' zeichnen: Buchstabe dahinter unterstrichen */
 static void mtext(HDC dc, short x, short y, LPCSTR s, BYTE fg, int left)
 {
-    static char b[MTXT];
+    static char __far b[MTSHOW];
     WORD n = 0;
     short ul = -1;
-    for (; *s && !(left && ISSEP(*s)) && n < MTXT; s++) {
+    for (; *s && !(left && ISSEP(*s)) && n < MTSHOW; s++) {
         if (*s == 8)
             continue;
         if (*s == '&' && s[1] && s[1] != '&') {
@@ -471,7 +533,7 @@ static short mletter(struct menu FAR *m, BYTE u)
     short k, p;
     for (p = 0; p < 2; p++)
         for (k = 0; k < m->n; k++) {
-            LPCSTR t = m->it[k].text;
+            LPCSTR t = itx(&m->it[k]);
             BYTE c;
             if (m->it[k].flags & (MF_BITMAP | MF_OWNERDRAW | MF_SEPARATOR))
                 continue;
@@ -512,7 +574,7 @@ static short bar_wd(struct mitem FAR *it)
             md_size(0, it);
         return MDAT(it)->ok ? MDAT(it)->w - CHKW : CAPH;
     }
-    return tlen(it->text, 0) * FONT_W + 16;
+    return tlen(itx(it), 0) * FONT_W + 16;
 }
 static short bar_item(struct wnd FAR *w, short i, short FAR *x0)
 {
@@ -523,7 +585,7 @@ static short bar_item(struct wnd FAR *w, short i, short FAR *x0)
     x = r.left + ((m && m->n && (m->it[0].flags & MF_BITMAP)) ? 0 : 4);
     for (k = 0; m && k < m->n; k++) {
         if (k0 < 0 && ((m->it[k].flags & MF_HELP) ||
-                       m->it[k].text[0] == 8))
+                       itx(&m->it[k])[0] == 8))
             k0 = k;
         if (k0 >= 0)
             tail += bar_wd(&m->it[k]);
@@ -609,7 +671,7 @@ void menu_bar_paint(HDC dc, struct wnd FAR *w)
             dc_rawfill(dc, x0, r.top + 1, x1, r.bottom - 2, 4);
             fg = 15;
         }
-        mtext(dc, x0 + 8, r.top + 2, m->it[k].text, fg, 0);
+        mtext(dc, x0 + 8, r.top + 2, itx(&m->it[k]), fg, 0);
     }
 }
 
@@ -632,8 +694,24 @@ static short nlv;                               /* offene Ebenen          */
 /* Lage der Eintraege je Ebene (Arbeitsbereich des Menuefensters): Spalten
    mit MF_MENUBREAK/MF_MENUBARBREAK und, wenn das Menue sonst hoeher als
    der Bildschirm waere, von selbst */
-static RECT __far lr[NLV][NMI];
+static RECT __far lr_[NLV * NMI];
+static WORD __far lr_sel;               /* mit Menues ueber NMI Eintraege  */
 static short __far lrn[NLV];
+static RECT FAR *lr(short l)            /* Rechtecke der Ebene l           */
+{
+    return lr_sel ? (RECT FAR *)MKFP(lr_sel, l * (NMIMAX * sizeof(RECT)))
+                  : (RECT FAR *)&lr_[l * NMI];
+}
+static int lr_grow(void)
+{
+    short l;
+    if (!lr_sel) {
+        lr_sel = seg_new(NLV * NMIMAX * sizeof(RECT));
+        for (l = 0; l < NLV; l++)       /* offene Menues neu auslegen      */
+            lrn[l] = -1;
+    }
+    return lr_sel != 0;
+}
 
 static short item_h(struct mitem FAR *it)
 {
@@ -657,6 +735,7 @@ static void pop_lay(HWND own, HMENU h, short FAR *cx, short FAR *cy, RECT FAR *q
                 md_size(own, it);
                 if (mptr(h) != m || k >= m->n)
                     break;
+                it = &m->it[k];
             }
             ih = item_h(it);
         }
@@ -685,7 +764,7 @@ static void pop_lay(HWND own, HMENU h, short FAR *cx, short FAR *cy, RECT FAR *q
             if (MDAT(it)->w > dw)
                 dw = MDAT(it)->w;
         } else {
-            s = t = it->text;
+            s = t = itx(it);
             a = tlen(s, 1);
             while (*t && !ISSEP(*t))
                 t++;
@@ -727,9 +806,9 @@ static RECT FAR *pop_rc(short l, short k)
         return 0;
     if (lrn[l] != m->n) {
         lrn[l] = m->n;
-        pop_lay(mt_h, pm_[l], &cx, &cy, lr[l]);
+        pop_lay(mt_h, pm_[l], &cx, &cy, lr(l));
     }
-    return &lr[l][k];
+    return lr(l) + k;
 }
 
 static short pop_top(short l, short k)          /* Oberkante Eintrag k   */
@@ -783,7 +862,7 @@ static void od_draw(HDC dc, short l, short k)
             (it->flags & MF_DISABLED ? 4 : 0) | (it->flags & MF_CHECKED ? 8 : 0);
     ds.item = pm_[l];
     ds.hdc = dc;
-    ds.rc = lr[l][k];
+    ds.rc = lr(l)[k];
     ds.data = MDAT(it)->data;
     send_msg(mt_h, 0x002B, 0, (DWORD)(void FAR *)&ds);
 }
@@ -805,7 +884,7 @@ LONG WPROC menu_pop_proc(HWND h, WORD msg, WORD wp, DWORD lp)
         for (k = 0; (m = mptr(pm_[l])) != 0 && k < m->n; k++) {
             struct mitem FAR *it = &m->it[k];
             RECT FAR *r = pop_rc(l, k);
-            LPCSTR t = it->text;
+            LPCSTR t = itx(it);
             BYTE fg;
             int sel = k == ps_[l];
             if (!r)
@@ -818,8 +897,8 @@ LONG WPROC menu_pop_proc(HWND h, WORD msg, WORD wp, DWORD lp)
                 short j;                        /* Tab-Spalte, Trennlinie */
                 c0 = r->left;
                 rw = 0;
-                for (j = k; j < m->n && lr[l][j].left == c0; j++) {
-                    LPCSTR u = m->it[j].text;
+                for (j = k; j < m->n && lr(l)[j].left == c0; j++) {
+                    LPCSTR u = itx(&m->it[j]);
                     while (*u && *u != '\t')
                         u++;
                     if (*u && (short)fstrlen(u + 1) > rw)
@@ -957,7 +1036,7 @@ static int lv_open(HWND h, HMENU hm, short x, short y)
     HWND p;
     if (nlv >= NLV)
         return 0;
-    pop_lay(h, hm, &cx, &cy, lr[nlv]);
+    pop_lay(h, hm, &cx, &cy, lr(nlv));
     lrn[nlv] = mptr(hm) ? mptr(hm)->n : 0;
     if (x + cx > SCR_W) x = SCR_W - cx;
     if (y + cy > SCR_H) y = SCR_H - cy;
@@ -993,9 +1072,9 @@ static int sub_open(HWND own)
     sm = m->it[k].id;
     send_msg(own, WM_INITMENUPOPUP, sm, MAKELONG(k, 0));
     pop_lay(own, sm, &cx, &cy, 0);
-    x = w->cr.left + lr[l][k].right - 2;        /* rechts neben der Spalte */
-    if (x + cx > SCR_W && w->cr.left + lr[l][k].left - cx + 2 >= 0)
-        x = w->cr.left + lr[l][k].left - cx + 2;        /* links daneben */
+    x = w->cr.left + lr(l)[k].right - 2;        /* rechts neben der Spalte */
+    if (x + cx > SCR_W && w->cr.left + lr(l)[k].left - cx + 2 >= 0)
+        x = w->cr.left + lr(l)[k].left - cx + 2;        /* links daneben */
     y = pop_top(l, k) - 3;
     return lv_open(own, sm, x, y);
 }
@@ -1064,7 +1143,7 @@ static int pop_side(short l, short d)
         return 0;
     y = r->top;
     for (k = 0; k < m->n; k++) {
-        q = &lr[l][k];
+        q = lr(l) + k;
         if ((m->it[k].flags & MF_SEPARATOR) || (d > 0 ? q->left <= r->left : q->left >= r->left))
             continue;
         if (b < 0 || (d > 0 ? q->left < x : q->left > x) || q->left == x && q->top <= y) {
@@ -1449,8 +1528,10 @@ void menu_task_end(int t)
 {
     short i;
     for (i = 0; i < NMENU; i++)
-        if (mts[i / MPERSEG] && MT(i)->used && MT(i)->task == t)
+        if (mts[i / MPERSEG] && MT(i)->used && MT(i)->task == t) {
             MT(i)->used = 0;
+            mdrop(MT(i));
+        }
     /* mitten im Verfolgen beendet (Absturz, Task-Manager): seine Fenster
        sind schon weg. Sonst gingen Maus und Tasten weiter an das tote
        Menue, auch das OK der Fehlermeldung blieb wirkungslos */

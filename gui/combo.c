@@ -112,7 +112,7 @@ static void sel_to_field(struct cb FAR *c, int all)
     if (c->ed) {
         t[0] = 0;
         if (s >= 0)
-            send_msg(c->lb, 0x040A, s, (DWORD)(void FAR *)t);
+            lb_text(c->lb, s, (LPSTR)t, 260);
         SetWindowText(c->ed, t);
         if (all || GetFocus() == c->ed)         /* CB_SETCURSEL: nur mit Fokus */
             send_msg(c->ed, 0x0401, 0, MAKELONG(0, 0x7FFF));  /* EM_SETSEL */
@@ -478,7 +478,7 @@ LONG WPROC combo_proc(HWND h, WORD m, WORD wp, DWORD lp)
                 return 0;
             }
             if (s >= 0)
-                send_msg(c->lb, 0x040A, s, (DWORD)(void FAR *)t);
+                lb_text(c->lb, s, (LPSTR)t, 260);
             n = (short)fstrlen(t);
             if (n > mx && !w->font) n = mx;
             if (foc)
@@ -611,7 +611,7 @@ LONG WPROC combo_proc(HWND h, WORD m, WORD wp, DWORD lp)
         }
         {
             char *t = cbuf;
-            send_msg(c->lb, 0x040A, cursel(c), (DWORD)(void FAR *)t);
+            lb_text(c->lb, cursel(c), (LPSTR)t, 260);
             fstrncpy((LPSTR)lp, t, wp);
             ((LPSTR)lp)[wp - 1] = 0;
             return fstrlen((LPSTR)lp);

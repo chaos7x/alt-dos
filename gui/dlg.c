@@ -30,6 +30,7 @@ HGDIOBJ API SelectObject(HDC h, HGDIOBJ o);
 #define WM_LBUTTONDOWN  0x0201
 #define WM_LBUTTONUP    0x0202
 #define WM_LBUTTONDBLCLK 0x0203
+#define WM_MOUSEMOVE_   0x0200
 #define WM_MOUSEMOVE    0x0200
 #define WM_VSCROLL      0x0115
 #define WM_DESTROY      0x0002
@@ -804,8 +805,8 @@ static HWND dlg_from(WORD hinst, BYTE FAR *p, HWND owner, DWORD proc, DWORD para
         if (wptr(f) && (WORD)send_msg(f, WM_GETDLGCODE, 0, 0) & DLGC_HASSETSEL)
             send_msg(f, 0x0401, 0, MAKELONG(0, 0x7FFF));
     }
-    if (vis && wptr(h))                 /* wie Windows: WS_VISIBLE der   */
-        ShowWindow(h, 1);               /* Vorlage nach WM_INITDIALOG    */
+    if (vis && wptr(h) && !(d->ended & 1))  /* wie Windows: WS_VISIBLE   */
+        ShowWindow(h, 1);               /* der Vorlage nach WM_INITDIALOG */
     return h;
 }
 
@@ -827,7 +828,7 @@ HWND dlg_tpl(const BYTE FAR *tpl, WORD hinst, HWND owner, IDLGPROC proc, DWORD p
 
 short dlg_run(HWND h, HWND owner)
 {
-    static MSG msg;
+    MSG msg;                            /* je Aufruf: mehrere Programme */
     struct dlg *d = dptr_(h);
     struct wnd FAR *ow = wptr(owner);
     short r;
@@ -836,8 +837,11 @@ short dlg_run(HWND h, HWND owner)
         return -1;
     if (ow)
         EnableWindow(owner, 0);
-    ShowWindow(h, 1);
-    if (!GetFocus() || !wptr(GetFocus()) || wptr(GetFocus())->parent != h) {
+    if (!(d->ended & 1))                        /* EndDialog schon in     */
+        ShowWindow(h, 1);                       /* WM_INITDIALOG: nie zu  */
+    if (d->ended & 1)                           /* sehen (R_US2 "Dlg*")   */
+        ;
+    else if (!GetFocus() || !wptr(GetFocus()) || wptr(GetFocus())->parent != h) {
         HWND f = GetNextDlgTabItem(h, 0, 0);
         if (f) SetFocus(f);
     }
@@ -887,9 +891,15 @@ short API DialogBoxParam(WORD hinst, LPCSTR name, HWND owner, DWORD proc, DWORD 
         glogn(" Nr ", OFFOF(name)); glogn(" hinst ", hinst); glogn(" mod ", (WORD)mod_of_inst(hinst)); glogn(" task ", (WORD)task_of_inst(hinst)); glogn(" find ", (WORD)w16_res_find(mod_of_inst(hinst), MKFP(0, 5), name));
         return -1;
     }
+    if (owner)                                  /* schon in WM_INITDIALOG */
+        EnableWindow(owner, 0);                 /* gesperrt (R_US2)       */
     h = dlg_from(hinst, MKFP(sel, 0), owner, proc, param, 0);
     seg_del(sel);
-    return h ? dlg_run(h, owner) : -1;
+    if (h)
+        return dlg_run(h, owner);
+    if (owner)
+        EnableWindow(owner, 1);
+    return -1;
 }
 short API DialogBox(WORD hinst, LPCSTR name, HWND owner, DWORD proc)
 {
@@ -900,8 +910,14 @@ short API DialogBoxIndirectParam(WORD hinst, WORD tpl, HWND owner, DWORD proc, D
     HWND h;
     if (!tpl)                                   /* 3.1 (R_DLG): 0 */
         return 0;
+    if (owner)
+        EnableWindow(owner, 0);
     h = dlg_from(hinst, MKFP(tpl, 0), owner, proc, param, 0);
-    return h ? dlg_run(h, owner) : -1;
+    if (h)
+        return dlg_run(h, owner);
+    if (owner)
+        EnableWindow(owner, 1);
+    return -1;
 }
 short API DialogBoxIndirect(WORD hinst, WORD tpl, HWND owner, DWORD proc)
 {
@@ -1077,9 +1093,9 @@ static void frame(HDC dc, short l, short t, short r, short b, BYTE c)
 }
 static void mtxt(HDC dc, HGDIOBJ f, short x, short y, LPCSTR s, BYTE fg)
 {
-    static char b[96];                  /* wie lb in static_proc       */
+    static char __far b[256];           /* wie lb in static_proc       */
     short n = 0, ul = -1;
-    for (; *s && n < 95; s++) {
+    for (; *s && n < 255; s++) {
         if (*s == '&' && s[1] && s[1] != '&') { ul = n; continue; }
         if (*s == '&') s++;
         b[n++] = *s;
@@ -1093,9 +1109,9 @@ static void mtxt(HDC dc, HGDIOBJ f, short x, short y, LPCSTR s, BYTE fg)
 /* Breite in Punkten ohne die &-Zeichen (proportional wie mtxt) */
 static short mwid(HGDIOBJ f, LPCSTR s)
 {
-    static char b[96];
+    static char __far b[256];
     short n = 0;
-    for (; *s && n < 95; s++) {
+    for (; *s && n < 255; s++) {
         if (*s == '&' && s[1] && s[1] != '&') continue;
         if (*s == '&') s++;
         b[n++] = *s;
@@ -1348,9 +1364,11 @@ LONG WPROC button_proc(HWND h, WORD m, WORD wp, DWORD lp)
         default:                                            /* Druckknopf    */
             if (BS_TYPE(w) > 1 && ck)
                 dn = 1;                         /* BS_PUSHLIKE: gewaehlt  */
-            ui_bevel(dc, l, t, r, b, dn);
-            if (BS_TYPE(w) == 1 || foc)
-                frame(dc, l - 1, t - 1, r + 1, b + 1, 0);
+            if (BS_TYPE(w) == 1 || foc) {       /* Vorgabe: schwarzer Rand wie */
+                frame(dc, l, t, r, b, 0);       /* Windows; er lag ausserhalb  */
+                ui_bevel(dc, l + 1, t + 1, r - 1, b - 1, dn);   /* des Fensters */
+            } else                              /* und war nie zu sehen        */
+                ui_bevel(dc, l, t, r, b, dn);
             if ((w->style & (BS_IMG | BS_MULTI)) && is_w32(w)) {
                 if (w->style & BS_IMG) {
                     img_draw(dc, &rc, IMGW(w), (w->style & 0x80) != 0, 1, dn);
@@ -1382,11 +1400,21 @@ LONG WPROC button_proc(HWND h, WORD m, WORD wp, DWORD lp)
         ctl_ep(h, wp, (void FAR *)&ps);
         return 0;
     }
+    case WM_KILLFOCUS: {                        /* gedrueckt und Fokus weg: */
+        BYTE o = w->extra[0];                   /* losgelassen; mit der     */
+        if (o & 6) {                            /* Leertaste zaehlt es als  */
+            w->extra[0] = 0;                    /* Klick (R_US2 "Knopf")    */
+            ReleaseCapture();
+            if ((o & 5) == 5)
+                btn_click(h, w);
+        }
+        InvalidateRect(h, 0, 0);
+        return 0;
+    }
     case WM_SETFOCUS:                           /* 3.1 (R_DLG): Optionsfeld */
         if ((BS_TYPE(w) == 4 || BS_TYPE(w) == 9) && !(w->extra[0] & 2) &&    /* meldet */
             !w->extra[1])                       /* ungewaehlt BN_CLICKED */
             send_msg(w->parent, WM_COMMAND, w->id, MAKELONG(h, 0));
-    case WM_KILLFOCUS:
     case WM_ENABLE:
         InvalidateRect(h, 0, 0);
         return 0;
@@ -1394,34 +1422,52 @@ LONG WPROC button_proc(HWND h, WORD m, WORD wp, DWORD lp)
         if (BS_TYPE(w) == 7) return DLGC_STATIC;
         if (BS_TYPE(w) == 4 || BS_TYPE(w) == 9) return DLGC_BUTTON | DLGC_RADIO;
         return DLGC_BUTTON | (BS_TYPE(w) == 1 ? DLGC_DEFPUSH : BS_TYPE(w) == 0 ? DLGC_UNDEFPUSH : 0);
+    case WM_LBUTTONDBLCLK:                      /* Optionsfeld, Eigenzeichner: */
+        if ((BS_TYPE(w) == 4 || BS_TYPE(w) == 8 || BS_TYPE(w) == 0x0B) && !px_is(w->task)) {
+            if (GetFocus() != h) SetFocus(h);   /* BN_DOUBLECLICKED statt   */
+            send_msg(w->parent, WM_COMMAND, w->id, MAKELONG(h, 5)); /* Klick */
+            return 0;
+        }
     case WM_LBUTTONDOWN:                        /* extra[0]: Bit 0 gedrueckt, */
-    case WM_LBUTTONDBLCLK:                      /* Bit 1 Maus verfolgt (3.1: 60h) */
+                                                /* Bit 1 Maus verfolgt (3.1: 60h), */
+                                                /* Bit 2 Leertaste (20h)  */
         w->extra[0] = 3;                        /* auch der Gruppenrahmen (R_CTL) */
         SetCapture(h);
         if (GetFocus() != h) SetFocus(h);
         InvalidateRect(h, 0, 0);
         return 0;
+    case WM_MOUSEMOVE_:                         /* hinausgezogen: nicht    */
+        if (w->extra[0] & 2) {                  /* mehr gedrueckt; was beim */
+            short x = LOWORD(lp), y = HIWORD(lp);   /* Loslassen zaehlt    */
+            BYTE in = x >= 0 && y >= 0 && x < w->cr.right - w->cr.left && y < w->cr.bottom - w->cr.top;
+            if ((w->extra[0] & 1) != in) {
+                w->extra[0] ^= 1;
+                InvalidateRect(h, 0, 0);
+            }
+        }
+        return 0;
     case WM_LBUTTONUP: {
-        short x = LOWORD(lp), y = HIWORD(lp);
-        int in = x >= 0 && y >= 0 && x < w->cr.right - w->cr.left && y < w->cr.bottom - w->cr.top;
+        BYTE o = w->extra[0];
         ReleaseCapture();
-        if (w->extra[0]) {
+        if (o) {
             w->extra[0] = 0;
             InvalidateRect(h, 0, 0);
-            if (in)
+            if ((o & 3) == 3)
                 btn_click(h, w);
         }
         return 0;
     }
     case WM_KEYDOWN:                            /* Leertaste: druecken ... */
-        if (wp == 0x20 && BS_TYPE(w) != 7 && !(w->extra[0] & 1)) {
-            w->extra[0] |= 1;
+        if (wp == 0x20 && BS_TYPE(w) != 7 && !(w->extra[0] & 3)) {
+            w->extra[0] |= 5;
+            SetCapture(h);
             InvalidateRect(h, 0, 0);
         }
         return 0;
     case WM_KEYUP:                              /* ... und beim Loslassen klicken */
-        if (wp == 0x20 && (w->extra[0] & 1)) {
+        if (wp == 0x20 && (w->extra[0] & 5) == 5) {
             w->extra[0] = 0;
+            ReleaseCapture();
             InvalidateRect(h, 0, 0);
             btn_click(h, w);
         }
@@ -1440,9 +1486,9 @@ LONG WPROC button_proc(HWND h, WORD m, WORD wp, DWORD lp)
     }
     case 0x0402:                                            /* BM_GETSTATE   */
         return w->extra[1] | (w->extra[0] & 1 ? 4 : 0) | (GetFocus() == h ? 8 : 0)
-               | (w->extra[0] & 2 ? 0x60 : 0);
+               | (w->extra[0] & 2 ? 0x60 : w->extra[0] & 4 ? 0x20 : 0);
     case 0x0403:                                            /* BM_SETSTATE   */
-        w->extra[0] = (w->extra[0] & 2) | (wp ? 1 : 0);
+        w->extra[0] = (w->extra[0] & 6) | (wp ? 1 : 0);
         InvalidateRect(h, 0, 0);
         return 0;
     case 0x0404:                                            /* BM_SETSTYLE   */
@@ -1672,9 +1718,9 @@ LONG WPROC static_proc(HWND h, WORD m, WORD wp, DWORD lp)
             } else
                 dc_rawfill(dc, l, t, r, b, 15);
             {                                   /* erstes Wort (bei einer Zeile: */
-                static char wb[96];             /* die Zeile) passt nicht: eng  */
+                static char __far wb[256];             /* die Zeile) passt nicht: eng  */
                 short k;
-                for (k = 0; s[k] && (one || s[k] != ' ') && s[k] != '\n' && k < 95; k++)
+                for (k = 0; s[k] && (one || s[k] != ' ') && s[k] != '\n' && k < 255; k++)
                     wb[k] = s[k];
                 wb[k] = 0;
                 gfx_ptight(mwid(f, wb) > maxw);
@@ -1695,8 +1741,8 @@ LONG WPROC static_proc(HWND h, WORD m, WORD wp, DWORD lp)
                     n++;
                 }
                 {
-                    static char lb[96];
-                    for (k = 0; k < n && k < 95; k++) lb[k] = q[k];
+                    static char __far lb[256];
+                    for (k = 0; k < n && k < 255; k++) lb[k] = q[k];
                     lb[k] = 0;
                     if (tw && ss != 1 && ss != 2) {     /* vor dem letzten */
                         short i, a = 0, x = 0;          /* Tabulator       */
@@ -1739,15 +1785,21 @@ LONG WPROC static_proc(HWND h, WORD m, WORD wp, DWORD lp)
 }
 
 /* ---- LISTBOX: Eintraege in einem eigenen Segment ----
-   Segment: 512 Worte Stellen der Texte, ab 1024 die Daten (LB_SETITEMDATA,
-   je 4 Byte), ab 3072 die Auswahl (Bit je Eintrag), ab LB_TXT die Texte.
+   Segment: Kopf (LBPS ... LBHS), ab LB_REC je Eintrag ein struct lbr nach
+   oben, die Texte vom Ende (LB_END) nach unten bis l->lo. Geloeschte Texte
+   (l->dead) raeumt lb_pack weg, wenn der Platz ausgeht: vorher war eine
+   Liste, der laufend Zeilen vorn genommen und hinten angehaengt wurden,
+   irgendwann voll, und bei 500 Eintraegen war Schluss (R_US2 "Liste").
    Owner-Draw (LBS_OWNERDRAWFIXED/VARIABLE): das Elternfenster zeichnet
    (WM_DRAWITEM), ohne LBS_HASSTRINGS ist lParam von LB_ADDSTRING nur ein
    Datenwert, sortiert wird dann ueber WM_COMPAREITEM. Mehrfachauswahl
    (LBS_MULTIPLESEL/EXTENDEDSEL) und mehrere Spalten (LBS_MULTICOLUMN). */
 #define NLB     64              /* fuer alle Programme zusammen: Optionen > Umgebung
                                    in Delphi 1.0 kam mit 16 nicht aus */
-#define LBMAX   500
+#define LB_REC  48
+#define LB_END  0xFF00u
+#define LB_LEER 46                              /* Stelle eines leeren Textes */
+struct lbr { WORD off; BYTE ih, sel; DWORD data; };
 #ifndef WS_HSCROLL
 #define WS_HSCROLL 0x00100000UL
 #endif
@@ -1763,26 +1815,26 @@ LONG WPROC static_proc(HWND h, WORD m, WORD wp, DWORD lp)
 #define LBS_EXTSEL      0x0800
 struct lb {
     HWND h;
-    WORD seg, n, used, cur, top, anchor;
+    WORD seg, n, lo, dead, cur, top, anchor;
+    WORD car;                                   /* Schreibmarke ohne Auswahl  */
+    BYTE trk;                                   /* Maus: 1 gedrueckt, 2 doppelt,
+                                                   4 Uhr zum Rollen laeuft    */
     WORD ih, colw;                              /* Zeilenhoehe, Spaltenbreite */
     WORD hext, xoff;                            /* waagerecht: Breite, Versatz */
-    DWORD last;
     HWND par;                                   /* Elternteil beim Anlegen */
 };
 static struct lb __far lbt[NLB];
-#define LBO(l)  ((WORD FAR *)MKFP((l)->seg, 0))
-#define LBS(l, i) ((char FAR *)MKFP((l)->seg, LBO(l)[i]))
-#define LBD(l)  ((DWORD FAR *)MKFP((l)->seg, 1024))      /* Elementdaten  */
-#define LBSEL(l) ((BYTE FAR *)MKFP((l)->seg, 3072))      /* Auswahl-Bits  */
-#define LBPS(l) ((WORD FAR *)MKFP((l)->seg, 3136))  /* letztes Bild: oben, */
+#define LBR(l)  ((struct lbr FAR *)MKFP((l)->seg, LB_REC))
+#define LBS(l, i) ((char FAR *)MKFP((l)->seg, LBR(l)[i].off))
+#define LBD(l, i) (LBR(l)[i].data)                  /* LB_SETITEMDATA      */
+#define LBPS(l) ((WORD FAR *)MKFP((l)->seg, 0))     /* letztes Bild: oben, */
                                                 /* Caret, gueltig         */
-#define LBTAB(l) ((WORD FAR *)MKFP((l)->seg, 3144))  /* Tabstopps: Zahl, bis */
+#define LBTAB(l) ((WORD FAR *)MKFP((l)->seg, 8))  /* Tabstopps: Zahl, bis */
                                                 /* 16 Stellen in Pixeln   */
-#define LBVS(l) ((BYTE FAR *)MKFP((l)->seg, 3178))  /* WS_VSCROLL bestellt */
-#define LBHS(l) ((BYTE FAR *)MKFP((l)->seg, 3179))  /* WS_HSCROLL bestellt */
-#define LBIH(l) ((WORD FAR *)MKFP((l)->seg, 3180))  /* Hoehe je Eintrag     */
+#define LBVS(l) ((BYTE FAR *)MKFP((l)->seg, 44))  /* WS_VSCROLL bestellt */
+#define LBHS(l) ((BYTE FAR *)MKFP((l)->seg, 45))  /* WS_HSCROLL bestellt */
+#define LBIH(l, i) (LBR(l)[i].ih)               /* Hoehe je Eintrag       */
                                                 /* (OWNERDRAWVARIABLE)    */
-#define LB_TXT  4180                            /* Texte dahinter        */
 #define LBS_USETABS     0x0080
 #define LB_OD(w)   ((w)->style & (LBS_ODFIXED | LBS_ODVAR))
 #define LB_VAR(w)  (((w)->style & (LBS_ODVAR | LBS_ODFIXED | LBS_MULTICOL)) == LBS_ODVAR)
@@ -1817,11 +1869,11 @@ static WORD lb_vpage(struct lb FAR *l, struct wnd FAR *w, WORD oben, BYTE teil)
     short y = 0, h = w->cr.bottom - w->cr.top;
     WORD i;
     for (i = oben; i < l->n && y < h; i++) {
-        if (LBIH(l)[i] > (WORD)(h - y)) {
+        if (LBIH(l, i) > (WORD)(h - y)) {
             i += teil;
             break;
         }
-        y += LBIH(l)[i];
+        y += LBIH(l, i);
     }
     return i > oben ? i - oben : 1;
 }
@@ -1841,8 +1893,8 @@ static WORD lb_maxtop(struct lb FAR *l, struct wnd FAR *w)
     WORD i = l->n;
     if (!LB_VAR(w))
         return i > (WORD)lb_rows(l, w) ? i - lb_rows(l, w) : 0;
-    while (i && (short)LBIH(l)[i - 1] <= h)
-        h -= LBIH(l)[--i];
+    while (i && (short)LBIH(l, i - 1) <= h)
+        h -= LBIH(l, --i);
     return i < l->n ? i : i ? i - 1 : 0;
 }
 /* Abstand der Oberkante von Eintrag i zur oberen Kante der Liste */
@@ -1850,8 +1902,8 @@ static short lb_vtop(struct lb FAR *l, WORD i)
 {
     short y = 0;
     WORD k;
-    for (k = l->top; k < i; k++) y += LBIH(l)[k];
-    for (k = i; k < l->top; k++) y -= LBIH(l)[k];
+    for (k = l->top; k < i; k++) y += LBIH(l, k);
+    for (k = i; k < l->top; k++) y -= LBIH(l, k);
     return y;
 }
 /* WM_MEASUREITEM: eine Hoehe fuer alle (i = FFFFh) oder je Eintrag */
@@ -1861,19 +1913,16 @@ static void lb_meas(struct lb FAR *l, struct wnd FAR *w, WORD i)
     WORD mi[7];
     HWND h = l->h;
     mi[0] = 2; mi[1] = w->id; mi[2] = i == 0xFFFF ? 0 : i; mi[3] = 0; mi[4] = l->ih;
-    *(DWORD FAR *)&mi[5] = i == 0xFFFF ? 0 : LBD(l)[i];
+    *(DWORD FAR *)&mi[5] = i == 0xFFFF ? 0 : LBD(l, i);
     send_msg(lb_own(l, w), 0x002C, w->id, (DWORD)(void FAR *)mi);
     if (l->h != h || !mi[4] || mi[4] > 255)
         return;
     if (i == 0xFFFF) l->ih = mi[4];
-    else if (i < l->n) LBIH(l)[i] = mi[4];
+    else if (i < l->n) LBIH(l, i) = (BYTE)mi[4];
 }
-static BYTE lb_issel(struct lb FAR *l, WORD i) { return (LBSEL(l)[i >> 3] >> (i & 7)) & 1; }
-static void lb_setsel(struct lb FAR *l, WORD i, BYTE on)
-{
-    if (on) LBSEL(l)[i >> 3] |= 1 << (i & 7);
-    else LBSEL(l)[i >> 3] &= ~(1 << (i & 7));
-}
+#define LB_UP(c) (BYTE)(((c) >= 'a' && (c) <= 'z') || ((c) >= 0xE0 && (c) != 0xF7 && (c) != 0xFF) ? (c) - 32 : (c))
+#define lb_issel(l, i) (LBR(l)[i].sel)
+#define lb_setsel(l, i, on) (LBR(l)[i].sel = (on) ? 1 : 0)
 static void lb_sb(struct lb FAR *l, struct wnd FAR *w)
 {
     short r = lb_rows(l, w), mx;
@@ -2009,7 +2058,7 @@ static int lb_rect(struct lb FAR *l, struct wnd FAR *w, WORD i, RECT FAR *rc)
         rc->right = ((short)l->hext > wd ? (short)l->hext : wd) - (short)l->xoff;
     }
     rc->top = LB_VAR(w) ? lb_vtop(l, i) : (k % r) * l->ih;
-    rc->bottom = rc->top + (LB_VAR(w) ? LBIH(l)[i] : l->ih);
+    rc->bottom = rc->top + (LB_VAR(w) ? LBIH(l, i) : l->ih);
     return 1;
 }
 static WORD lb_hit(struct lb FAR *l, struct wnd FAR *w, short x, short y)
@@ -2017,8 +2066,8 @@ static WORD lb_hit(struct lb FAR *l, struct wnd FAR *w, short x, short y)
     WORD r = lb_rows(l, w), c = 0;
     if (y < 0) y = 0;
     if (LB_VAR(w)) {
-        for (c = l->top; c < l->n && y >= (short)LBIH(l)[c]; c++)
-            y -= LBIH(l)[c];
+        for (c = l->top; c < l->n && y >= (short)LBIH(l, c); c++)
+            y -= LBIH(l, c);
         return c;
     }
     if ((w->style & LBS_MULTICOL) && x > 0)
@@ -2042,7 +2091,7 @@ static short lb_cmp(struct lb FAR *l, struct wnd FAR *w, WORD i, LPCSTR s)
     if (LB_NOSTR(w)) {                          /* WM_COMPAREITEM        */
         static WORD ci[9];
         ci[0] = 2; ci[1] = w->id; ci[2] = l->h;
-        ci[3] = i; *(DWORD *)&ci[4] = LBD(l)[i];
+        ci[3] = i; *(DWORD *)&ci[4] = LBD(l, i);
         ci[6] = 0xFFFF; *(DWORD *)&ci[7] = (DWORD)s;
         return (short)send_msg(lb_own(l, w), 0x0039, w->id, (DWORD)(void FAR *)ci);
     }
@@ -2062,39 +2111,74 @@ static short lb_gone(struct lb FAR *l, HWND h, WORD von, WORD bis)
         if (!LB_OD(w) || bis >= l->n)
             continue;
         di[0] = 2; di[1] = w->id; di[2] = bis; di[3] = h;
-        *(DWORD FAR *)&di[4] = LBD(l)[bis];
+        *(DWORD FAR *)&di[4] = LBD(l, bis);
         send_msg(lb_own(l, w), 0x002D, w->id, (DWORD)(void FAR *)di);
     }
     return l->h == h;
 }
+/* Texte dicht an das Ende: neues Segment, damit die Reihenfolge egal ist */
+static int lb_pack(struct lb FAR *l)
+{
+    WORD s = seg_new(LB_END), i, n, lo = LB_END;
+    struct lbr FAR *q;
+    if (!s)
+        return 0;
+    fmemcpy(MKFP(s, 0), MKFP(l->seg, 0), LB_REC + l->n * sizeof(struct lbr));
+    q = MKFP(s, LB_REC);
+    for (i = 0; i < l->n; i++, q++)
+        if (q->off != LB_LEER) {
+            n = fstrlen(MKFP(l->seg, q->off)) + 1;
+            lo -= n;
+            fmemcpy(MKFP(s, lo), MKFP(l->seg, q->off), n);
+            q->off = lo;
+        }
+    seg_del(l->seg);
+    l->seg = s;
+    l->lo = lo;
+    l->dead = 0;
+    return 1;
+}
+static void lb_empty(struct lb FAR *l)
+{
+    l->n = 0; l->lo = LB_END; l->dead = 0; l->cur = 0xFFFF; l->car = 0;
+    l->top = 0; l->anchor = 0xFFFF; l->xoff = 0;
+    LBPS(l)[2] = 0;
+}
 static short lb_insert(struct lb FAR *l, struct wnd FAR *w, short at, LPCSTR s)
 {
     BYTE nostr = LB_NOSTR(w) ? 1 : 0;
-    WORD n = nostr ? 1 : fstrlen(s) + 1, i;
-    if (l->n >= LBMAX || l->used + n > 0xFF00u)
+    WORD n = nostr || !*s ? 0 : fstrlen(s) + 1, i;
+    DWORD need = (DWORD)LB_REC + (l->n + 1) * sizeof(struct lbr) + n;
+    if (need > l->lo && (need > (DWORD)l->lo + l->dead || !lb_pack(l)))
         return -2;                              /* LB_ERRSPACE           */
     if (at > (short)l->n)                       /* 3.1: hinter dem Ende   */
         return -1;                              /* LB_ERR                 */
     if (at < 0) {
         at = l->n;
-        if (w->style & LBS_SORT_)               /* Gleiche: davor (3.1)   */
+        if (!(w->style & LBS_SORT_))
+            ;                                   /* Gleiche: davor (3.1)   */
+        else if (nostr)                         /* WM_COMPAREITEM         */
             for (at = 0; at < (short)l->n && lb_cmp(l, w, at, s) < 0; at++)
                 ;
+        else                                    /* Texte: halbieren       */
+            for (at = 0, i = l->n; (WORD)at < i;) {
+                WORD k = ((WORD)at + i) >> 1;
+                if (lb_cmp(l, w, k, s) < 0) at = k + 1;
+                else i = k;
+            }
     }
-    for (i = l->n; i > (WORD)at; i--) {
-        LBO(l)[i] = LBO(l)[i - 1];
-        LBD(l)[i] = LBD(l)[i - 1];
-        LBIH(l)[i] = LBIH(l)[i - 1];
-        lb_setsel(l, i, lb_issel(l, i - 1));
-    }
+    for (i = l->n; i > (WORD)at; i--)
+        LBR(l)[i] = LBR(l)[i - 1];
     lb_setsel(l, at, 0);
-    LBO(l)[at] = l->used;
-    LBD(l)[at] = nostr ? (DWORD)s : 0;
-    if (nostr) *(char FAR *)MKFP(l->seg, l->used) = 0;
-    else fmemcpy(MKFP(l->seg, l->used), s, n);
-    l->used += n;
+    LBD(l, at) = nostr ? (DWORD)s : 0;
+    LBR(l)[at].off = LB_LEER;
+    if (n) {
+        l->lo -= n;
+        LBR(l)[at].off = l->lo;
+        fmemcpy(MKFP(l->seg, l->lo), s, n);
+    }
     l->n++;
-    LBIH(l)[at] = l->ih;
+    LBIH(l, at) = (BYTE)l->ih;
     if (LB_VAR(w)) {
         lb_meas(l, w, at);
         if (!l->h)
@@ -2104,23 +2188,53 @@ static short lb_insert(struct lb FAR *l, struct wnd FAR *w, short at, LPCSTR s)
     lb_show(l, w);                              /* Bild fehlte der Eintrag */
     return at;
 }
-static void lb_delete(struct lb FAR *l, WORD at)
+static void lb_delete(struct lb FAR *l, struct wnd FAR *w, WORD at)
 {
     WORD i;
     if (at >= l->n)
         return;
-    for (i = at; i + 1 < l->n; i++) {
-        LBO(l)[i] = LBO(l)[i + 1];
-        LBD(l)[i] = LBD(l)[i + 1];
-        LBIH(l)[i] = LBIH(l)[i + 1];
-        lb_setsel(l, i, lb_issel(l, i + 1));
+    if (LBR(l)[at].off != LB_LEER) {
+        i = fstrlen(LBS(l, at)) + 1;
+        if (LBR(l)[at].off == l->lo) l->lo += i;
+        else l->dead += i;
     }
-    l->n--;
-    lb_setsel(l, l->n, 0);
-    if (l->cur != 0xFFFF && l->cur >= l->n)
-        l->cur = l->n ? l->n - 1 : 0xFFFF;
+    for (i = at; i + 1 < l->n; i++)
+        LBR(l)[i] = LBR(l)[i + 1];
+    if (!--l->n)
+        l->lo = LB_END, l->dead = 0;
+    if (LB_MSEL(w) || px_is(w->task)) {         /* eigene Programme: der   */
+        if (l->cur != 0xFFFF && l->cur >= l->n) /* naechste ist gewaehlt   */
+            l->cur = l->n ? l->n - 1 : 0xFFFF;
+        return;
+    }
+    /* Windows (R_US2 "Liste.Loe"): die Nummer bleibt, der gewaehlte
+       Eintrag selbst laesst keine Auswahl zurueck */
+    if (l->cur != 0xFFFF)
+        l->car = l->cur;
+    if (l->car == at && at)
+        l->car--;
+    if (l->car >= l->n)
+        l->car = l->n ? l->n - 1 : 0;
+    if (l->cur == at || l->cur >= l->n)
+        l->cur = 0xFFFF;
 }
-static void lb_selnone(struct lb FAR *l) { fmemset(LBSEL(l), 0, 64); }
+static void lb_selnone(struct lb FAR *l)
+{
+    WORD i;
+    for (i = 0; i < l->n; i++)
+        lb_setsel(l, i, 0);
+}
+/* Text i, hoechstens n - 1 Zeichen (LB_GETTEXT kopiert alles) */
+void lb_text(HWND h, short i, LPSTR d, WORD n)
+{
+    struct lb FAR *l = lbp(h);
+    struct wnd FAR *w = wptr(h);
+    d[0] = 0;
+    if (l && w && !LB_NOSTR(w) && (WORD)i < l->n && fstrlen(LBS(l, i)) >= n)
+        fstrncpy(d, LBS(l, i), n);
+    else
+        send_msg(h, 0x040A, i, (DWORD)d);
+}
 static void lb_notify(struct wnd FAR *w, struct lb FAR *l, WORD code)
 {
     if (w->style & 1)                           /* LBS_NOTIFY: wie Windows */
@@ -2137,7 +2251,7 @@ static void lb_draw(struct lb FAR *l, struct wnd FAR *w, HDC dc, WORD i, WORD ac
     di[0] = 2; di[1] = w->id; di[2] = i; di[3] = act; di[4] = st;
     di[5] = l->h; di[6] = dc;
     di[7] = rc.left; di[8] = rc.top; di[9] = rc.right; di[10] = rc.bottom;
-    *(DWORD FAR *)&di[11] = LBD(l)[i];
+    *(DWORD FAR *)&di[11] = LBD(l, i);
     send_msg(lb_own(l, w), 0x002B, w->id, (DWORD)(void FAR *)di);
 }
 static WORD lb_st(struct lb FAR *l, struct wnd FAR *w, WORD i)
@@ -2258,6 +2372,67 @@ static void lb_move(struct lb FAR *l, struct wnd FAR *w, WORD c, WORD keys)
     lb_show(l, w);
 }
 
+#define LB_TIMER 0x7FF1
+WORD API SetTimer(HWND h, WORD id, WORD ms, DWORD proc);
+BOOL API KillTimer(HWND h, WORD id);
+void API GetCursorPos(POINT FAR *p);
+/* Maus gedrueckt ueber x, y: Auswahl zieht mit, darueber und darunter
+   rollt die Liste (auch bei stehendem Zeiger: Uhr) */
+static void lb_drag(struct lb FAR *l, struct wnd FAR *w, short x, short y, WORD keys)
+{
+    WORD i, pg = lb_page(l, w);
+    BYTE aus = !(w->style & LBS_MULTICOL) && (y < 0 || y >= w->cr.bottom - w->cr.top);
+    if (!l->n)
+        return;
+    i = lb_hit(l, w, x, y);
+    if (aus) {
+        if (y < 0) i = l->top ? l->top - 1 : 0;
+        else i = l->top + pg;
+    }
+    if (i >= l->n)
+        i = l->n - 1;
+    if (aus && !(l->trk & 4)) {
+        l->trk |= 4;
+        SetTimer(l->h, LB_TIMER, 100, 0);
+    } else if (!aus && (l->trk & 4)) {
+        l->trk &= ~4;
+        KillTimer(l->h, LB_TIMER);
+    }
+    if (i == l->cur)
+        return;
+    lb_move(l, w, i, w->style & LBS_EXTSEL ? 0x8004 | (keys & 8) :
+                     w->style & LBS_MULTISEL_ ? 0 : 0x8000);
+}
+static void lb_up(struct lb FAR *l, struct wnd FAR *w)
+{
+    BYTE t = l->trk;
+    HWND h = l->h;
+    if (t & 4)
+        KillTimer(h, LB_TIMER);
+    l->trk = 0;
+    ReleaseCapture();
+    if (lbp(h) == l)
+        lb_notify(w, l, 1);                     /* LBN_SELCHANGE          */
+    if ((t & 2) && lbp(h) == l)
+        lb_notify(w, l, 2);                     /* LBN_DBLCLK             */
+}
+/* LBS_WANTKEYBOARDINPUT: Elternteil fragen; 1 = erledigt */
+static int lb_ask(struct lb FAR *l, struct wnd FAR *w, WORD m, WORD wp)
+{
+    HWND h = l->h;
+    short r = (short)send_msg(lb_own(l, w), m, wp,
+                              MAKELONG(h, l->cur != 0xFFFF ? l->cur : l->car));
+    if (lbp(h) != l || r == -2)
+        return 1;
+    if (r < 0)
+        return 0;
+    if (r < (short)l->n) {
+        lb_move(l, w, r, 0);
+        lb_notify(w, l, 1);
+    }
+    return 1;
+}
+
 LONG WPROC listbox_proc(HWND h, WORD m, WORD wp, DWORD lp)
 {
     struct wnd FAR *w = wptr(h);
@@ -2288,9 +2463,10 @@ LONG WPROC listbox_proc(HWND h, WORD m, WORD wp, DWORD lp)
             return -1;
         l->h = h;
         l->par = w->parent;
-        l->n = 0; l->used = LB_TXT; LBPS(l)[2] = 0; l->cur = 0xFFFF; l->top = 0; l->last = 0;
-        l->anchor = 0xFFFF; l->ih = FONT_H; l->colw = 15 * FONT_W; l->hext = 0; l->xoff = 0;
-        lb_selnone(l);
+        fmemset(MKFP(l->seg, 0), 0, LB_REC);
+        lb_empty(l);
+        l->trk = 0;
+        l->ih = FONT_H; l->colw = 15 * FONT_W; l->hext = 0;
         if (LB_OD(w) && !LB_VAR(w))             /* sonst je Eintrag      */
             lb_meas(l, w, 0xFFFF);
         *LBVS(l) = (w->style & WS_VSCROLL) != 0;
@@ -2394,6 +2570,11 @@ LONG WPROC listbox_proc(HWND h, WORD m, WORD wp, DWORD lp)
         if (!LB_OD(w)) InvalidateRect(h, 0, 0);
         else if (l->cur < l->n)
             lb_item(l, w, l->cur, 4, lb_st(l, w, l->cur) | (m == WM_SETFOCUS ? 0x10 : 0));
+        if (m != WM_SETFOCUS && l->trk) {       /* noch gedrueckt: gilt    */
+            lb_up(l, w);
+            if (lbp(h) != l)
+                return 0;
+        }
         lb_notify(w, l, m == WM_SETFOCUS ? 4 : 5);  /* LBN_SET/KILLFOCUS */
         return 0;
     case WM_GETDLGCODE:
@@ -2409,36 +2590,52 @@ LONG WPROC listbox_proc(HWND h, WORD m, WORD wp, DWORD lp)
         }
         return 0;
     }
-    case WM_LBUTTONDOWN: {
-        WORD i = lb_hit(l, w, (short)LOWORD(lp), (short)HIWORD(lp));
-        DWORD now = GetTickCount();
+    /* wie Windows 3.1 (R_US2 "Liste.Zieh"): beim Druecken nur markieren,
+       gezogen wandert die Auswahl mit, LBN_SELCHANGE und nach einem
+       Doppelklick LBN_DBLCLK kommen beim Loslassen */
+    case WM_LBUTTONDOWN:
+    case WM_LBUTTONDBLCLK: {
+        WORD i;
         if (GetFocus() != h) SetFocus(h);
+        if (lbp(h) != l)
+            return 0;
+        i = lb_hit(l, w, (short)LOWORD(lp), (short)HIWORD(lp));
         if (i >= l->n)
             return 0;
-        if (i == l->cur && now - l->last < 500) {
-            lb_notify(w, l, 2);                 /* LBN_DBLCLK            */
-            l->last = 0;
-            return 0;
-        }
-        l->last = now;
-        if (i != l->cur || LB_MSEL(w)) {
+        l->trk = m == WM_LBUTTONDBLCLK ? 3 : 1;
+        SetCapture(h);
+        if (i != l->cur || LB_MSEL(w))
             lb_move(l, w, i, wp | 0x8000);
-            lb_notify(w, l, 1);                 /* LBN_SELCHANGE         */
-        }
         return 0;
     }
-    case WM_LBUTTONDBLCLK:
-        lb_notify(w, l, 2);
+    case WM_MOUSEMOVE_:
+        if (l->trk)
+            lb_drag(l, w, (short)LOWORD(lp), (short)HIWORD(lp), wp);
+        return 0;
+    case 0x0113:                                /* WM_TIMER: Zeiger steht  */
+        if ((l->trk & 4) && wp == LB_TIMER) {   /* ausserhalb, weiterrollen */
+            static POINT pt;
+            GetCursorPos((POINT FAR *)&pt);
+            lb_drag(l, w, pt.x - w->cr.left, pt.y - w->cr.top, 1);
+            return 0;
+        }
+        break;
+    case WM_LBUTTONUP:
+        if (l->trk)
+            lb_up(l, w);
         return 0;
     case WM_KEYDOWN: {
-        long c = l->cur == 0xFFFF ? -1L : (long)l->cur;   /* -1 sonst unsigned */
+        BYTE ohne = l->cur == 0xFFFF;
+        long c = ohne ? l->car : l->cur;
         short r = lb_rows(l, w), pg = lb_page(l, w);
         WORD keys = (GetKeyState(0x10) < 0 ? 4 : 0) | (GetKeyState(0x11) < 0 ? 8 : 0);
+        if ((w->style & 0x0400) && lb_ask(l, w, 0x002E, wp))    /* WM_VKEYTOITEM */
+            return 0;
         switch (wp) {
-        case 0x26: c--; break;
-        case 0x28: c++; break;
-        case 0x25: c -= (w->style & LBS_MULTICOL) ? r : 1; break;
-        case 0x27: c += (w->style & LBS_MULTICOL) ? r : 1; break;
+        case 0x26: c -= ohne ? 0 : 1; break;    /* ohne Auswahl: der, auf */
+        case 0x28: c += ohne ? 0 : 1; break;    /* dem die Marke steht    */
+        case 0x25: c -= ohne ? 0 : (w->style & LBS_MULTICOL) ? r : 1; break;
+        case 0x27: c += ohne ? 0 : (w->style & LBS_MULTICOL) ? r : 1; break;
         case 0x21: c -= pg > 1 ? pg - 1 : 1; break;
         case 0x22: c += pg > 1 ? pg - 1 : 1; break;
         case 0x24: c = 0; break;
@@ -2472,17 +2669,20 @@ LONG WPROC listbox_proc(HWND h, WORD m, WORD wp, DWORD lp)
     }
     case WM_CHAR: {                             /* Anfangsbuchstabe      */
         WORD i, k;
-        BYTE u = (BYTE)wp;
-        if (LB_NOSTR(w) || !l->n)
+        BYTE u = LB_UP((BYTE)wp);
+        if (LB_NOSTR(w)) {
+            if (w->style & 0x0400)              /* WM_CHARTOITEM          */
+                lb_ask(l, w, 0x002F, wp);
             return 0;
-        if (u >= 'a' && u <= 'z') u -= 32;
+        }
+        if (!l->n)
+            return 0;
         for (k = 1; k <= l->n; k++) {
             BYTE c;
             i = (l->cur == 0xFFFF ? k - 1 : l->cur + k) % l->n;
             c = LBS(l, i)[0];
             if (c == '[' ) c = LBS(l, i)[1];
-            if (c >= 'a' && c <= 'z') c -= 32;
-            if (c == u) {
+            if (LB_UP(c) == u) {
                 lb_move(l, w, i, 0);
                 lb_notify(w, l, 1);
                 break;
@@ -2543,15 +2743,14 @@ LONG WPROC listbox_proc(HWND h, WORD m, WORD wp, DWORD lp)
             return -1;
         if (!lb_gone(l, h, wp, wp + 1) || wp >= l->n)
             return l->n;
-        lb_delete(l, wp);
+        lb_delete(l, w, wp);
         LBPS(l)[2] = 0;
         lb_show(l, w);
         return l->n;
     case 0x0405:                                /* LB_RESETCONTENT       */
         if (!lb_gone(l, h, 0, l->n))
             return 0;
-        l->n = 0; l->used = LB_TXT; LBPS(l)[2] = 0; l->cur = 0xFFFF; l->top = 0; l->anchor = 0xFFFF; l->xoff = 0;
-        lb_selnone(l);
+        lb_empty(l);
         lb_show(l, w);
         return 0;
     case 0x0406:                                /* LB_SETSEL             */
@@ -2574,6 +2773,8 @@ LONG WPROC listbox_proc(HWND h, WORD m, WORD wp, DWORD lp)
         if (LB_MSEL(w)) return -1;
         if (wp != 0xFFFF && wp >= l->n)         /* 3.1: Auswahl bleibt    */
             return -1;
+        if (l->cur != 0xFFFF)
+            l->car = l->cur;
         if (LB_OD(w)) lb_odcur(l, w, wp);
         else {
             l->cur = wp;
@@ -2588,10 +2789,13 @@ LONG WPROC listbox_proc(HWND h, WORD m, WORD wp, DWORD lp)
     case 0x040A:                                /* LB_GETTEXT            */
         if (wp >= l->n) return -1;
         if (LB_NOSTR(w)) {
-            *(DWORD FAR *)lp = LBD(l)[wp];
+            *(DWORD FAR *)lp = LBD(l, wp);
             return 4;
         }
-        fstrncpy((LPSTR)lp, LBS(l, wp), 260);
+        if (px_is(w->task))                     /* Austauschbereich        */
+            fstrncpy((LPSTR)lp, LBS(l, wp), 260);
+        else                                    /* Windows: der ganze Text */
+            fmemcpy((LPSTR)lp, LBS(l, wp), fstrlen(LBS(l, wp)) + 1);
         return fstrlen((LPSTR)lp);
     case 0x040B:                                /* LB_GETTEXTLEN         */
         if (wp >= l->n) return -1;
@@ -2604,7 +2808,7 @@ LONG WPROC listbox_proc(HWND h, WORD m, WORD wp, DWORD lp)
                                                 /* lp ist kein Zeiger!   */
             for (k = 0; k < l->n; k++) {
                 i = (WORD)((short)wp + 1 + k) % l->n;
-                if (LBD(l)[i] == lp) {
+                if (LBD(l, i) == lp) {
                     if (m == 0x040D) lb_move(l, w, i, 0);
                     return i;
                 }
@@ -2620,10 +2824,8 @@ LONG WPROC listbox_proc(HWND h, WORD m, WORD wp, DWORD lp)
                 LPCSTR a = LBS(l, i), b = (LPCSTR)lp;
                 WORD j;
                 for (j = 0; j < n; j++) {
-                    char x = a[j], y = b[j];
-                    if (x >= 'a' && x <= 'z') x -= 32;
-                    if (y >= 'a' && y <= 'z') y -= 32;
-                    if (x != y) break;
+                    BYTE x = a[j], y = b[j];
+                    if (LB_UP(x) != LB_UP(y)) break;
                 }
                 if (j == n) {
                     if (m == 0x040D) lb_move(l, w, i, 0);
@@ -2685,23 +2887,24 @@ LONG WPROC listbox_proc(HWND h, WORD m, WORD wp, DWORD lp)
         if (!lb_rect(l, w, wp, &t)) {
             t.left = 0; t.right = w->cr.right - w->cr.left;
             t.top = LB_VAR(w) ? lb_vtop(l, wp) : ((short)wp - (short)l->top) * (short)l->ih;
-            t.bottom = t.top + (LB_VAR(w) && wp < l->n ? LBIH(l)[wp] : l->ih);
+            t.bottom = t.top + (LB_VAR(w) && wp < l->n ? LBIH(l, wp) : l->ih);
         }
         *rc = t;
         return 1;
     }
     case 0x041A:                                /* LB_GETITEMDATA        */
-        return wp < l->n ? (LONG)LBD(l)[wp] : -1L;
+        return wp < l->n ? (LONG)LBD(l, wp) : -1L;
     case 0x041B:                                /* LB_SETITEMDATA        */
         if (wp >= l->n) return -1;
-        LBD(l)[wp] = lp;
+        LBD(l, wp) = lp;
         return 0;
     case 0x041C: {                              /* LB_SELITEMRANGE       */
         WORD i, a = LOWORD(lp), b = HIWORD(lp);
         if (!LB_MSEL(w)) return -1;
-        for (i = a; i <= b && i < l->n; i++) lb_setsel(l, i, (BYTE)(wp != 0));
+        if (a > b) { i = a; a = b; b = i; }     /* 3.1 nimmt beide Richtungen */
+        for (i = a; i <= b && i < l->n; i++) lb_setsel(l, i, wp != 0);
         InvalidateRect(h, 0, 0);
-        return 0;
+        return 1;
     }
     case 0x041F:                                /* LB_SETCARETINDEX      */
         if (wp >= l->n) return -1;
@@ -2718,23 +2921,23 @@ LONG WPROC listbox_proc(HWND h, WORD m, WORD wp, DWORD lp)
         lb_show(l, w);
         return 0;
     case 0x0420:                                /* LB_GETCARETINDEX      */
-        return l->cur == 0xFFFF ? 0 : l->cur;
+        return l->cur == 0xFFFF ? l->car : l->cur;
     case 0x0421:                                /* LB_SETITEMHEIGHT      */
         if (LB_VAR(w)) {                        /* 3.1: nur dieser Eintrag */
             if (wp >= l->n) return -1;
-            if (LOWORD(lp) < 256) LBIH(l)[wp] = LOWORD(lp);
+            if (LOWORD(lp) < 256) LBIH(l, wp) = (BYTE)lp;
             LBPS(l)[2] = 0;
         } else if (LOWORD(lp) > 0 && LOWORD(lp) < 256) l->ih = LOWORD(lp);
         lb_show(l, w);
         return 0;
     case 0x0422:                                /* LB_GETITEMHEIGHT      */
-        return LB_VAR(w) && wp < l->n ? LBIH(l)[wp] : l->ih;
+        return LB_VAR(w) && wp < l->n ? LBIH(l, wp) : l->ih;
     case 0x0423: {                              /* LB_FINDSTRINGEXACT    */
         WORD i, k;
         if (!l->n) return -1;
         for (k = 0; k < l->n; k++) {
             i = (WORD)((short)wp + 1 + k) % l->n;
-            if (LB_NOSTR(w) ? LBD(l)[i] == lp : !fstricmp(LBS(l, i), (LPCSTR)lp))
+            if (LB_NOSTR(w) ? LBD(l, i) == lp : !fstricmp(LBS(l, i), (LPCSTR)lp))
                 return i;
         }
         return -1;

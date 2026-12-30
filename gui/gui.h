@@ -774,6 +774,7 @@ short API MessageBox(HWND owner, LPCSTR text, LPCSTR cap, WORD type);
 BYTE  ansi2oem(BYTE c);
 void  clip_wdestroy(HWND h);                    /* clipbd.c */
 char FAR *clip_text(void);
+void  lb_text(HWND h, short i, LPSTR d, WORD n);    /* dlg.c */
 extern BYTE ew_down;                    /* ExitWindows: 1 aus, 2 Neustart */
 int   sys_key(WORD k);                  /* Tasten vom Kernel (clipbd.c)   */
 void  cad_key(void);                    /* Strg+Alt+Entf (user2.c)       */

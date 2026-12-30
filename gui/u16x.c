@@ -875,7 +875,7 @@ short API OpenComm(LPCSTR name, WORD inq, WORD outq)
         cm_dcb[k].baud = cm_cf.divisor ? (WORD)(115200UL / cm_cf.divisor) : 9600;
         cm_dcb[k].bytesize = (BYTE)((cm_cf.lcr & 3) + 5);
         cm_dcb[k].stopbits = (cm_cf.lcr & 4) ? 2 : 0;
-        cm_dcb[k].parity = (cm_cf.lcr & 8) ? ((cm_cf.lcr & 0x10) ? 2 : 1) : 0;
+        cm_dcb[k].parity = (cm_cf.lcr & 8) ? ((cm_cf.lcr >> 4) & 3) + 1 : 0;
     }
     return k;
 }
@@ -894,16 +894,18 @@ short API CloseComm(short id)
 }
 short API SetCommState(const struct dcb16 FAR *d)
 {
+    static const WORD __far cbr[16] = {                 /* CBR_110 = FF10h */
+        110, 300, 600, 1200, 2400, 4800, 9600, 14400, 19200, 0, 0, 38400, 0, 0, 0, 56000 };
     WORD b = d->baud;
     if (!cm_ok(d->id) || !cm_cfg(d->id, 0))
         return -1;
     if (b >= 0xFF00u)                                   /* CBR_110 ... codes */
-        b = 9600;
+        b = b >= 0xFF10u && b < 0xFF20u ? cbr[b & 15] : 0;
     if (!b)
         return -12;                                     /* IE_BAUDRATE     */
     cm_cf.divisor = (WORD)(115200UL / b);
     cm_cf.lcr = (BYTE)(((d->bytesize - 5) & 3) | (d->stopbits ? 4 : 0) |
-                       (d->parity == 1 ? 0x08 : d->parity == 2 ? 0x18 : 0));
+                       (d->parity && d->parity < 5 ? d->parity * 0x10 - 8 : 0));   /* O E M S */
     cm_cf.retry = 2;
     if (!cm_cfg(d->id, 1))
         return -10;
@@ -1100,7 +1102,7 @@ short API BuildCommDCB(LPCSTR s, struct dcb16 FAR *d)
                 d->stopbits = 2;
             else
                 return -1;
-        } else
+        } else if (k != 4 || c != 'P')          /* ",P": Wiederholen (MODE) */
             return -1;
     }
     d->flags1 = 1;                              /* fBinary               */
