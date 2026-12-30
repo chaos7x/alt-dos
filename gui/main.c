@@ -353,6 +353,7 @@ WORD API WinExec(LPCSTR cmd, WORD show);
 /* Zweite Oberflaeche: nur eine kann \QUEUES\ATGUI anlegen, ohne sie faenden
    die eigenen Programme keine Verbindung. Vorher hielt der Start das fuer
    Speichermangel und lief mit 640x480 weiter (27.12.2026) */
+BOOL API OemToAnsi(LPCSTR o, LPSTR a);
 static void gui_twice(void)
 {
     static const char __far k_up[] =
@@ -365,7 +366,7 @@ static void gui_twice(void)
 
 void gui_main(void)
 {
-    char *p, *q;
+    char *p, *q, qu;
     int up, any, t, isprg, busy = 0, ran = 0, kurz;
     DWORD bg_t = 0;                             /* zuletzt gerechnet      */
     int bg_n = 0, bg;
@@ -450,12 +451,16 @@ void gui_main(void)
         if (!*p)
             p = "PROGMAN.EXE";
         glogs("Shell aus SYSTEM.INI: ", p);
-    }
+    } else
+        OemToAnsi(p, p);                        /* alles Weitere ist ANSI */
     q = prog;
-    while (*p && *p != ' ' && q < prog + sizeof(prog) - 5) {
+    qu = *p == '"' ? *p++ : ' ';                /* "C:\X Y\PROG.EXE"      */
+    while (*p && *p != qu && q < prog + sizeof(prog) - 5) {
         *q++ = *p == '/' ? '\\' : *p;         /* wie WinExec            */
         p++;
     }
+    if (qu != ' ' && *p)
+        p++;
     *q = 0;
     for (q = prog; *q && *q != '.'; q++)
         ;
