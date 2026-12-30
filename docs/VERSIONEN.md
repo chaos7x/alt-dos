@@ -170,6 +170,35 @@ Teil 6 (30.12.2026), Dateisysteme im Kernel (`fat.c`, `blkmnt.c`, `floppy.c`,
 `blkmnt.c` liegt jetzt in KTEXT4 (KTEXT2 war voll). Geprüft in QEMU, alt und neu
 nebeneinander, mit Schreib- und Lesefehlern aus `blkdebug`, danach `fsck.fat`.
 
+Teil 7 (30.12.2026), Dateisystem-Module (`HPFS.IFS`, `EXT.IFS`, `EXFAT.IFS`,
+`ISO9660.IFS`), `modfs.c`, `ufs.c`, `loop.c`. Funde:
+- HPFS, Laufwerk fast voll: brauchte ein Eintrag mehr Platz im Verzeichnisbaum,
+  als frei war, verschwanden Dateien aus dem Ordner bzw. beim MOVE die Datei
+  selbst (im Test 5 von 20), dazu verlorene Sektoren. Jetzt wird der Platz
+  vorher geholt (`reserve`), und scheitert es, bleibt alles, wie es war.
+- HPFS: RD eines Ordners mit erweiterten Attributen (Ordner aus OS/2) ließ deren
+  Sektoren belegt; ein Lesefehler wurde als „gibt es nicht“ gemerkt; `.profile`
+  hieß in der DOS-Box „.“ (Kurzname fehlte, bei ext und exFAT für `.a`).
+- ext2, mehr als zwei Partitionen: das zuerst beschriebene Laufwerk war danach bis
+  zum Neustart schreibgeschützt und galt beim nächsten Start als nicht sauber
+  (`own_is`).
+- ext3: LABEL ging beim Herunterfahren verloren (stand nur im Journalpuffer).
+- ext2/ext3 voll: MD und das Anlegen einer Datei ließen einen Inode ohne Namen
+  zurück, Anhängen an eine Datei einen belegten Block ohne Datei.
+- ext2/ext3: REN auf den Namen eines anderen harten Links derselben Datei legte
+  zwei gleiche Einträge an. Jetzt „existiert bereits“.
+- ext2/ext3 und CD: nach dem Setzen von Datum und Uhrzeit über das Handle
+  (`DosSetFileInfo`) scheiterte das Weiterlesen derselben Datei. CDs lehnen es
+  jetzt ab.
+- CD mit langen Namen: `ABC~1.TXT` konnte `abc defghi.txt` öffnen statt der Datei
+  mit diesem Kurznamen.
+- exFAT mit Schreibteil (`EXFAT_RW`, nicht in den Abbildern): Löschen einer Datei
+  über 4 GB gab nur einen Teil frei; solche Dateien sind jetzt nur lesbar.
+
+`modfs.c`, `ufs.c` und `loop.c` ohne Fund. Geprüft in QEMU, bis auf den
+Lesefehler und exFAT alt und neu nebeneinander, danach `hpfsck.py`, `e2fsck -fn`,
+`fsck.exfat -n`; dazu CONVERT FAT ↔ HPFS und XCOPY hin und zurück.
+
 AT-DOS 6.8.2 zur Prüfung (Entscheidung des Nutzers, 29.12.2026: „Ja, beide als
 Testfassung“, zusammen mit 5.8.1): Zweig `6.8` = 6.8.1 plus die Härtung der
 Netzprogramme von `main` (7bc3923c, 22e220c8, 35d24f8e, 9ce95e76, 6bb10060),

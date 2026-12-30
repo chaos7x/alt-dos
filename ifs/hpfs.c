@@ -111,6 +111,8 @@ struct st {
     unsigned char al_depth;
     int           pdep;         /* descend: Weg von der Wurzel         */
     struct { unsigned long dno; unsigned off; } pstk[MAXDEPTH];
+    unsigned char nrsv;         /* reserve: vorab belegte Dnodes       */
+    unsigned long rsv[MAXDEPTH + 1];
     unsigned char bm[512];      /* Bitmap-Sektor                       */
     unsigned char bd[512];      /* Sektor des Bitmap-Verzeichnisses    */
     unsigned char sb[512];      /* einzelner Sektor (Zeiger "up")      */
@@ -170,6 +172,8 @@ static int rd(unsigned long sec)
     if (sec >= me->nsec && me->nsec)
         return -1;
     r = devhlp(DH_BLKREAD, (unsigned)(lba >> 16), me->dev, (unsigned)lba) ? -1 : 0;
+    if (r)
+        nc_err = 1;                     /* "gibt es nicht" nicht merken  */
     S = me;
     return r;
 }
@@ -868,6 +872,7 @@ static int wr_from(unsigned long sec, const unsigned char *p)
 static int wr_dnode(unsigned long sec)
 {
     unsigned i;
+    S->dn_sec = 0;                      /* scheitert es, steht dort anderes */
     for (i = 0; i < 4; i++)
         if (wr_from(sec + i, S->dn + i * 512))
             return -1;
@@ -1262,11 +1267,12 @@ static int cut(unsigned long sec, int isf, unsigned long keep, int depth)
     }
 }
 
-/* Fnode mit Bereichen, EAs und dem Sektor selbst freigeben */
-static int free_fnode(unsigned long fno)
+/* EAs ausserhalb des Fnodes (Ordner von OS/2 haben sie auch: Symbole der
+   Workplace Shell) und den Fnode selbst freigeben */
+static int free_ea(unsigned long fno)
 {
     unsigned long es, el;
-    if (cut(fno, 1, 0, 0) || rd_fnode(fno))
+    if (rd_fnode(fno))
         return -1;
     el = le32(S->fn + 44);
     es = le32(S->fn + 48);
@@ -1278,6 +1284,12 @@ static int free_fnode(unsigned long fno)
             free_run(es, (el + 511) >> 9);
     }
     return free_run(fno, 1);
+}
+
+/* Datei: Bereiche, EAs, Fnode */
+static int free_fnode(unsigned long fno)
+{
+    return cut(fno, 1, 0, 0) || free_ea(fno) ? -1 : 0;
 }
 
 /* Fnode anlegen (Puffer fn) */
@@ -1407,6 +1419,41 @@ static int set_root(unsigned long r)
     return wr_from(S->curdir, S->fn);
 }
 
+/* Eintrag mit elen Byte an pstk[k]: Dnodes fuer alle Teilungen bis zur
+   Wurzel vorher belegen. Ging der Platz erst mitten im Teilen aus, hing die
+   linke Haelfte an keinem Zeiger mehr, ihre Dateien waren verschwunden.
+   Der Rest wird am Ende des Auftrags frei (rsv_free). Zerstoert dn */
+static int reserve(int k, unsigned elen)
+{
+    unsigned long x;
+    unsigned n = 0;
+    for (;; k--) {
+        if (rd_dnode(S->pstk[k].dno))
+            return IFS_ERR;
+        if ((unsigned)le32(S->dn + 4) + elen <= 2048)
+            break;
+        n++;
+        if (!k) {
+            n++;                        /* neue Wurzel                   */
+            break;
+        }
+        elen = 296;                     /* laengster Trenner mit Zeiger  */
+    }
+    while (S->nrsv < n) {
+        x = alloc_dnode(S->pstk[0].dno);
+        if (!x)
+            return IFS_FULL;
+        S->rsv[S->nrsv++] = x;
+    }
+    return 0;
+}
+
+static void rsv_free(void)
+{
+    while (S->nrsv)
+        free_dnode(S->rsv[--S->nrsv]);
+}
+
 /* Eintrag tde (Laenge elen) an pstk[k] einfuegen; volle Dnodes teilen */
 static int ins_at(int k, unsigned elen)
 {
@@ -1427,6 +1474,13 @@ static int ins_at(int k, unsigned elen)
             put32(dn + 4, ff + elen);
             return wr_dnode(dno) ? IFS_ERR : 0;
         }
+        if (!S->nrsv) {
+            int e = reserve(k, elen);
+            if (e)
+                return e;
+            if (rd_dnode(dno))
+                return IFS_ERR;
+        }
         /* teilen: alle Eintraege mit dem neuen in big */
         t = ff - 20 + elen;
         mmove(b, dn + 20, off - 20);
@@ -1439,17 +1493,10 @@ static int ins_at(int k, unsigned elen)
             if (p + l > t / 2 && !(b[p + DE_FLAGS] & DEF_FIRST))
                 break;
         }
-        L = alloc_dnode(dno);
-        if (!L)
-            return IFS_FULL;
-        R = 0;
-        if (k == 0) {
-            R = alloc_dnode(dno);
-            if (!R) {
-                free_dnode(L);
-                return IFS_FULL;
-            }
-        }
+        if (S->nrsv < (k ? 1 : 2))
+            return IFS_ERR;
+        L = S->rsv[--S->nrsv];
+        R = k ? 0 : S->rsv[--S->nrsv];
         up = k ? S->pstk[k - 1].dno : R;
         md = (b[p + DE_FLAGS] & DEF_DOWN) ? le32(b + p + l - 4) : 0;
         /* linke Haelfte -> neuer Dnode L */
@@ -1608,7 +1655,7 @@ static int fix_empty(unsigned long L)
 static int del_at(void)
 {
     int k = S->pdep, i;
-    unsigned off = S->pstk[k].off, l, ff, q, po, pl;
+    unsigned off = S->pstk[k].off, l, ff, q, po, pl, ff0;
     unsigned long dno = S->pstk[k].dno, child, d;
     unsigned char *dn = S->dn;
 
@@ -1628,6 +1675,7 @@ static int del_at(void)
             return fix_empty(dno);
         return 0;
     }
+    ff0 = ff;
     /* innerer Knoten: Vorgaenger (rechts unten links) an seine Stelle */
     child = le32(dn + off + l - 4);
     d = child;
@@ -1669,6 +1717,13 @@ static int del_at(void)
         ff = (unsigned)le32(dn + 4);
     }
     pl = le16(dn + po);
+    if (ff0 - l + pl + 4 > 2048) {      /* teilt sich: Platz vorher holen */
+        i = reserve(k, pl + 4 - l);
+        if (i)
+            return i;
+        if (rd_dnode(d))
+            return IFS_ERR;
+    }
     mmove(S->tde, dn + po, pl);
     mmove(dn + po, dn + po + pl, ff - po - pl);
     ff -= pl;
@@ -2091,7 +2146,12 @@ static int do_mkdir(struct ifs_req __far *r, const char __far *path)
     if (wr_from(fno, S->fn))
         return IFS_ERR;
     q = mk_de(S->tde, (unsigned char *)S->nm, S->nml, 0, ATTR_DIR, fno, S->now, 0);
-    return ins_at(S->pdep, q);
+    k = ins_at(S->pdep, q);
+    if (k == IFS_FULL) {
+        free_dnode(d);
+        free_run(fno, 1);
+    }
+    return k;
 }
 
 static int do_rmdir(const char __far *path)
@@ -2117,7 +2177,7 @@ static int do_rmdir(const char __far *path)
     k = del_at();
     if (k)
         return k;
-    if (free_dnode(d) || free_run(fno, 1))
+    if (free_dnode(d) || free_ea(fno))
         return IFS_ERR;
     return 0;
 }
@@ -2168,8 +2228,20 @@ static int do_move(struct ifs_req __far *r)
     if (descend(ddir, (unsigned char *)S->nm, S->nml) != 0)
         return IFS_ERR;
     k = ins_at(S->pdep, l);
-    if (k)
+    if (k) {                            /* kein Platz: Eintrag zurueck   */
+        rsv_free();
+        l = le16(s);
+        if (s[DE_FLAGS] & DEF_DOWN) {
+            l -= 4;
+            put16(s, l);
+            s[DE_FLAGS] &= (unsigned char)~DEF_DOWN;
+        }
+        mmove(S->tde, s, l);
+        S->curdir = sdir;
+        if (k == IFS_FULL && descend(sdir, s + DE_NAME, s[DE_NLEN]) == 0)
+            ins_at(S->pdep, l);
         return k;
+    }
     if (rd_fnode(fno))
         return IFS_ERR;
     mset0(S->fn + 12, 16);
@@ -2345,10 +2417,12 @@ static void request(void)
         return;
     }
     S->err = 0;
+    S->nrsv = 0;
     if (r->cmd >= IFSM_CREATE && r->cmd != IFSM_SPACE && r->cmd != IFSM_BMAP &&
         r->cmd != IFSM_STATE && r->cmd != IFSM_READ) {
         S->now = from_fat(r->ftime);
         k = write_cmd(r);
+        rsv_free();
         if (bm_flush() || S->err)
             k = IFS_ERR;
         S->err = 0;
@@ -2392,8 +2466,9 @@ static void request(void)
             break;
         copy_name(r->de.name, S->ent.name, IFS_NAMELEN);
         make_alias((unsigned char *)S->ent.name, S->ent.nlen, S->alias);
-        if (S->ent.name[0] == '.')
-            S->alias[0] = 0;
+        if (S->ent.name[0] == '.' &&
+            (S->ent.nlen == 1 || (S->ent.nlen == 2 && S->ent.name[1] == '.')))
+            S->alias[0] = 0;            /* "." und "..", nicht ".profile" */
         copy_name(r->de.sname, S->alias, 13);
         r->de.attr = (unsigned char)(S->ent.attr & 0x37);
         r->de.size = (S->ent.attr & ATTR_DIR) ? 0 : S->ent.size;

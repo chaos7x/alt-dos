@@ -103,6 +103,7 @@ struct st {
         unsigned char  lossy, attr, nofat;
         unsigned long  first, size, valid, mtime;
         unsigned long  dpos;            /* Nummer des 85h-Eintrags       */
+        unsigned long  ncl;             /* Cluster (auch ueber 4 GB)     */
     } ent;
     struct cur    rc, fc, dc;           /* READDIR, Suchen, walk-Ziel    */
     struct cur    wc, pc;               /* Schreiben: Ziel, dessen Eltern */
@@ -356,7 +357,13 @@ static int dir_next(struct cur *c)
         nl = e[3];
         S->ent.valid = le32(e + 12) ? 0xFFFFFFFFUL : le32(e + 8);
         S->ent.first = le32(e + 20);
-        S->ent.size = le32(e + 28) ? 0xFFFFFFFFUL : le32(e + 24);
+        S->ent.size = le32(e + 24);
+        j = 9 + S->csh;
+        S->ent.ncl = (S->ent.size >> j) + ((S->ent.size & ((1UL << j) - 1)) != 0);
+        if (le32(e + 28)) {
+            S->ent.size = 0xFFFFFFFFUL;
+            S->ent.ncl += le32(e + 28) << (32 - j);
+        }
         S->ent.nlen = 0;
         for (k = 0; k + 1 < sc && S->ent.nlen < nl; k++) {
             e = dent(c, c->pos + 1 + k);
@@ -378,7 +385,7 @@ static int mount(void)
 {
     unsigned char __far *p;
     unsigned char *e;
-    unsigned k;
+    unsigned k, up;
     static const char sig[] = "EXFAT   ";
 
     S->ok = 0;
@@ -412,7 +419,7 @@ static int mount(void)
     if (S->root < 2 || S->root - 2 >= S->nclus)
         return -1;
     S->wok = k == 1 && S->nclus < 0x7FFFFFF0UL && S->csh <= 16;
-    k = 0;                              /* Grossbuchstaben-Tabelle gesehen */
+    up = 0;                             /* Grossbuchstaben-Tabelle gesehen */
     S->label[0] = 0;
     cur_start(&S->dc, S->root, 0, 0);   /* Stamm: Bezeichnung, Bitmap    */
     while ((e = dent(&S->dc, S->dc.pos)) != 0 && e[0]) {
@@ -427,11 +434,11 @@ static int mount(void)
             S->bm_first = le32(e + 20);
             S->bm_len = le32(e + 24);
         } else if (e[0] == 0x82)
-            k = le32(e + 4) == UPCASE_STD;
+            up = le32(e + 4) == UPCASE_STD;
         if (S->dc.pos > 256)
             break;
     }
-    if (!k || !S->bm_first)
+    if (!up || !S->bm_first)
         S->wok = 0;
 #ifndef EXFAT_RW
     S->wok = 0;                         /* ohne EXFAT_RW nur lesend      */
@@ -1077,7 +1084,7 @@ static int do_create(struct ifs_req __far *r, int dir)
             return IFS_DENIED;
         S->gf = S->ent.first;
         S->gn = S->ent.nofat;
-        if (shrink(0, nclus_of(S->ent.size)) || es_load(&S->wc, S->ent.dpos))
+        if (shrink(0, S->ent.ncl) || es_load(&S->wc, S->ent.dpos))
             return IFS_ERR;
         S->es[4] |= 0x20;
         put32(S->es + 12, S->now);
@@ -1203,6 +1210,8 @@ static void do_write(struct ifs_req __far *r)
     have = nclus_of(f->size);
     need = nclus_of(end);
     lim = have << (9 + S->csh);
+    if (have && !lim)
+        lim = 0xFFFFFFFFUL;             /* genau 4 GB                    */
     if (need > have) {
         g_from(f);
         e = grow(have, need);
@@ -1343,7 +1352,7 @@ static int del_ent(void)
     cur_start(&S->wc, S->dc.first, S->dc.nofat, S->dc.len);
     S->gf = S->ent.first;
     S->gn = S->ent.nofat;
-    if (es_load(&S->wc, S->ent.dpos) || shrink(0, nclus_of(S->ent.size)))
+    if (es_load(&S->wc, S->ent.dpos) || shrink(0, S->ent.ncl))
         return IFS_ERR;
     for (k = 0; k < S->es_n; k++)
         S->es[32 * k] &= 0x7F;
@@ -1359,7 +1368,7 @@ static int do_remove(struct ifs_req __far *r, int dir)
     if (!dir && (S->ent.attr & ATTR_RO))
         return IFS_DENIED;
     if (dir) {                          /* leer? (dir_next aendert ent)  */
-        unsigned long f = S->ent.first, sz = S->ent.size, dp = S->ent.dpos;
+        unsigned long f = S->ent.first, sz = S->ent.size, dp = S->ent.dpos, nc = S->ent.ncl;
         unsigned char nf = S->ent.nofat, at = S->ent.attr;
         cur_start(&S->fc, f, nf, sz);
         if (dir_next(&S->fc) == 0)
@@ -1367,6 +1376,7 @@ static int do_remove(struct ifs_req __far *r, int dir)
         S->ent.first = f;
         S->ent.size = sz;
         S->ent.dpos = dp;
+        S->ent.ncl = nc;
         S->ent.nofat = nf;
         S->ent.attr = at;
     }
@@ -1647,7 +1657,8 @@ static void request(void)
         r->f.dir_idx = (unsigned)S->ent.dpos;
         r->f.cache_clus = 0;
         r->f.cache_pos = (S->ent.nofat ? FL_NOFAT : 0) |
-                         (S->ent.dpos > 0xFFFFUL ? FL_NOWR : 0) |
+                         (S->ent.dpos > 0xFFFFUL || S->ent.size == 0xFFFFFFFFUL ?
+                          FL_NOWR : 0) |  /* ueber 4 GB: nur lesen      */
                          (S->ent.valid >= S->ent.size ? FL_FULL : 0);
         r->status = 0;
         break;
@@ -1659,8 +1670,9 @@ static void request(void)
             break;
         copy_name(r->de.name, S->ent.name, IFS_NAMELEN);
         make_alias((unsigned char *)S->ent.name, S->ent.nlen, S->ent.u, S->alias);
-        if (S->ent.name[0] == '.' && S->ent.nlen <= 2)
-            S->alias[0] = 0;
+        if (S->ent.name[0] == '.' &&
+            (S->ent.nlen == 1 || (S->ent.nlen == 2 && S->ent.name[1] == '.')))
+            S->alias[0] = 0;                /* nicht ".a"                */
         copy_name(r->de.sname, S->alias, 13);
         r->de.attr = S->ent.attr;
         r->de.size = (S->ent.attr & ATTR_DIR) ? 0 : S->ent.size;
