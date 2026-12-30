@@ -2211,6 +2211,10 @@ task_fm.c, `copy_sel` in task_edit.c, `DosFindEntry` überall mit `FAPI_FAILED`,
 (main b84a8766): SCROLLBAR nimmt den Fokus nur mit WS_TABSTOP, `child_at`
 übergeht gesperrte Kinder, `pop_click` (`gui/user.c`, `gui/user2.c`).
 
+(351) erledigt 30.12.2026 (auch 5.8.1) – Durchsicht SETUP, FDISK, SYS, BACKUP (main
+„Teil 17“): `fat_end`/`FAT_MAX`, `MBR_LEN` in partlib.c und task_cfdisk.c, `mb()` 32 Bit, `same_label` in
+task_fdisk.c, `/V:"…"` in task_format.c, Lesefehler und Schalter in task_backup.c.
+
 **Fehlerbehebungen aus 6.8 sind bis (306) übernommen** (28.12.2026; bis
 (292) = main ed91b7df am 27.12.2026). Was darüber „offen“ heißt, sind neue Funktionen oder Tempo
 und kommt nur auf Wort des Nutzers; beim nächsten Durchgang ab (307)

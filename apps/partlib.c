@@ -17,6 +17,9 @@
 #include "partlib.h"
 #include "../build/mbrcode.h"
 
+/* ab 440 stehen die Datentraegerkennung von Windows NT und die Tabelle */
+#define MBR_LEN 440U
+
 struct part pt[4], lg[MAXLOG];
 unsigned nlg, ext = 4, disk, hd, heads, spt, cylsz;
 int lg_more, changed, hd_lock_state;
@@ -163,13 +166,15 @@ static int no_table(void)
 
 int load_disk(void)
 {
-    unsigned i, mh = 0, ms = 0;
+    unsigned i, mh = 0, ms = 0, empty = 0;
     unsigned long ebr, next;
     unsigned char *e;
 
     nlg = 0;
     ext = 4;
     lg_more = 0;
+    for (i = 0; i < 4; i++)             /* unlesbar: nicht die der vorigen */
+        pt[i].type = pt[i].boot = 0;
     if (rw(0, 0))
         return -1;
     nopart = no_table();
@@ -185,8 +190,10 @@ int load_disk(void)
         pt[i].size = get32(e + 12);
         if (!pt[i].type)
             continue;
-        if (e[5] > mh) mh = e[5];       /* Geometrie aus den Endwerten  */
-        if ((e[6] & 0x3F) > ms) ms = e[6] & 0x3F;
+        if (e[5] != 0xFF) {             /* Geometrie aus den Endwerten, */
+            if (e[5] > mh) mh = e[5];   /* FFh = "nicht angegeben"      */
+            if ((e[6] & 0x3F) > ms) ms = e[6] & 0x3F;
+        }
         if (is_ext(pt[i].type) && ext == 4)
             ext = i;
     }
@@ -211,7 +218,7 @@ int load_disk(void)
                                            nicht (angebrochener Zylinder am
                                            Ende, rsv = fehlende ganze)    */
         unsigned long c = 0;
-        while (c + cylsz <= di.sectors)
+        while (di.sectors - c >= cylsz)
             c += cylsz;
         for (i = 0; i < di.rsv && c >= cylsz; i++)
             c -= cylsz;
@@ -237,6 +244,9 @@ int load_disk(void)
                 if (!nlg && lg[nlg].start >= ebr + spt)
                     lg[nlg].ebr = lg[nlg].start - spt;
                 nlg++;
+            } else if (++empty > 64) {  /* Kette im Kreis ohne Laufwerk */
+                lg_more = 1;
+                break;
             }
             e += 16;
             next = get32(e + 8);
@@ -255,7 +265,7 @@ int write_mbr(void)
         return -1;
     if (sec[510] != 0x55 || sec[511] != 0xAA)   /* leere Platte: Startcode */
         for (i = 0; i < 510; i++)
-            sec[i] = i < 446 ? mbr_code[i] : 0;
+            sec[i] = i < MBR_LEN ? mbr_code[i] : 0;
     for (i = 0; i < 4; i++)
         set_entry(sec + 0x1BE + 16 * i, pt[i].boot, pt[i].type, pt[i].start,
                   pt[i].start, pt[i].size);
@@ -343,6 +353,8 @@ void vol_info(unsigned long start, char *label, char *sys)
         scopy(sys, "HPFS", 10);
         return;
     }
+    if (sec[0x36] == 'E' && sec[0x37] == 'X')   /* Startblock auf ext2: */
+        return;                         /* zaehlt der Superblock        */
     /* erweiterter BPB: FAT12/16 bei 26h, FAT32 (Sektoren je FAT 16 Bit
        = 0) bei 42h - Bezeichnung und Dateisystem liegen dort 1Ch weiter */
     o = !sec[0x16] && !sec[0x17] && sec[0x42] == 0x29 ? 0x1C : 0;
@@ -383,7 +395,19 @@ unsigned long align_up(unsigned long lba)
 {
     unsigned r;
     unsigned long q = div32(lba, cylsz, &r);
-    return r ? mul32(q + 1, cylsz) : lba;
+    if (!r)
+        return lba;
+    q = mul32(q + 1, cylsz);
+    return q < lba ? lba : q;           /* ueber 2 TB hinaus             */
+}
+
+/* Ende einer Partition fuer fs: FAT darf durch das Runden auf den Zylinder
+   nicht ueber seine 2 GB kommen, sonst lehnt FORMAT sie ab */
+unsigned long fat_end(int fs, unsigned long start, unsigned long end)
+{
+    while (fs == FS_FAT && end - start > FAT_MAX)
+        end -= cylsz;
+    return end;
 }
 
 /* Bereich i als belegt: MBR-Eintrag bzw. logisches Laufwerk samt EBR */
@@ -505,7 +529,7 @@ int own_mbr(void)
     unsigned i;
     if (rw(0, 0))
         return 0;
-    for (i = 0; i < 446; i++)
+    for (i = 0; i < MBR_LEN; i++)
         if (sec[i] != mbr_code[i])
             return 0;
     return 1;
@@ -519,7 +543,7 @@ int put_code(void)
     if (sec[510] != 0x55 || sec[511] != 0xAA)
         for (i = 446; i < 510; i++)     /* leere Platte: leere Tabelle  */
             sec[i] = 0;
-    for (i = 0; i < 446; i++)
+    for (i = 0; i < MBR_LEN; i++)
         sec[i] = mbr_code[i];
     sec[510] = 0x55;
     sec[511] = 0xAA;

@@ -206,9 +206,10 @@ fail:   lodsb
 
 msg_noact db "Keine aktive Partition", 0
 msg_err   db "Lesefehler", 0
-msg_nosys db "Kein Betriebssystem", 0
+msg_nosys db "Kein System", 0
 
 
+        times 440-($-$$) db 0   ; 440: Kennung der Platte (Windows NT)
         times 0x1BE-($-$$) db 0
 table:  times 64 db 0
         dw 0xAA55

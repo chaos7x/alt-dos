@@ -9,7 +9,7 @@
 
 #define MAXLOG  24                      /* wie der Kernel (mount_disk)  */
 #define MB      2048UL                  /* Sektoren je MB               */
-#define FAT_MAX 4194304UL               /* 2 GB: Grenze von FAT16       */
+#define FAT_MAX 4194080UL               /* 2 GB: groesstes FAT16 mit 65524 Zuordnungseinheiten */
 
 struct part {
     unsigned char boot, type;
@@ -63,6 +63,7 @@ void vol_info(unsigned long start, char *label, char *sys);  /* 12, 10 Byte */
 char letter(unsigned long start, unsigned long size);
 
 unsigned long align_up(unsigned long lba);
+unsigned long fat_end(int fs, unsigned long start, unsigned long end);
 /* naechste freie Luecke ab *pos (0 = von vorn), log: in der erweiterten
    Partition -> Laenge (0 = keine mehr), Anfang in *start; *pos rueckt vor */
 unsigned long next_gap(int log, unsigned long *pos, unsigned long *start);
