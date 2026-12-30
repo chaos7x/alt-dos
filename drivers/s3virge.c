@@ -389,7 +389,7 @@ static void img(unsigned x, unsigned y, unsigned w, unsigned h,
 static void list(struct drv_ioc __far *q)
 {
     const unsigned char __far *u = MK_FP(q->sel, q->off);
-    unsigned n = q->len, o = 0;
+    unsigned n = q->len, r, o = 0;
     unsigned long l;
     q->status = DRV_ERR_CMD;
     while (o < n && ready) {
@@ -397,7 +397,7 @@ static void list(struct drv_ioc __far *q)
             const struct ddi_lfill __far *f = (const struct ddi_lfill __far *)(u + o);
             if (!f->w || !f->h || f->x >= scr_w || f->y >= scr_h ||
                 f->w > scr_w - f->x || f->h > scr_h - f->y)
-                return;
+                break;
             rect(f->x, f->y, f->w, f->h, f->c, f->fl ? C_XOR : C_PAT);
             o += sizeof(struct ddi_lfill);
         } else if (u[o] == DDIL_MONO && n - o >= sizeof(struct ddi_lmono)) {
@@ -411,12 +411,12 @@ static void list(struct drv_ioc __far *q)
                 m->w > scr_w - m->x || m->h > scr_h - m->y ||
                 m->cx0 >= m->cx1 || m->cy0 >= m->cy1 || m->cx0 < m->x || m->cy0 < m->y ||
                 m->cx1 > m->x + m->w || m->cy1 > m->y + m->h)
-                return;
+                break;
             dw = (m->w + 31) >> 5;
             dw2 = (m->w + 15) >> 4;
             l = mul16(dw << 2, m->h);
             if (l > n - o)
-                return;
+                break;
             s = u + o + ((m->cy0 - m->y) * dw << 2);
             h = m->cy1 - m->cy0;
             if (xsh && !tr) {
@@ -439,20 +439,21 @@ static void list(struct drv_ioc __far *q)
             o += sizeof(struct ddi_lcolor);
             if (!m->w || !m->h || m->x >= scr_w || m->y >= scr_h ||
                 m->w > scr_w - m->x || m->h > scr_h - m->y)
-                return;
+                break;
             dw = ((m->w << (ush + xsh)) + 3) >> 2;
             l = mul16(dw << 2, m->h);
             if (l > n - o)
-                return;
+                break;
             state(C_COPY | C_XP | C_YP | C_CPU | C_DW | C_CLIP);
             img(m->x << xsh, m->y, m->w << xsh, m->h, m->x << xsh, (m->x + m->w) << xsh,
                 u + o, 0);
             o += (unsigned)l;
         } else
-            return;
+            break;
     }
-    if (o >= n)
-        q->status = done();
+    r = done();                         /* auch nach einer falschen An-   */
+    if (o >= n)                         /* gabe mitten in der Liste: was  */
+        q->status = r;                  /* davor steht, laeuft noch       */
 }
 
 static unsigned copy(void)

@@ -292,7 +292,7 @@ static void img(unsigned x, unsigned y, unsigned w, unsigned h,
 static void list(struct drv_ioc __far *q)
 {
     const unsigned char __far *u = MK_FP(q->sel, q->off);
-    unsigned n = q->len, o = 0, dw;
+    unsigned n = q->len, r, o = 0, dw;
     unsigned long l;
     q->status = DRV_ERR_CMD;
     while (o < n && ready) {
@@ -300,7 +300,7 @@ static void list(struct drv_ioc __far *q)
             const struct ddi_lfill __far *f = (const struct ddi_lfill __far *)(u + o);
             if (!f->w || !f->h || f->x >= scr_w || f->y >= scr_h ||
                 f->w > scr_w - f->x || f->h > scr_h - f->y)
-                return;
+                break;
             rect(f->x, f->y, f->w, f->h, f->c, f->fl ? M_XOR : M_COPY);
             o += sizeof(struct ddi_lfill);
         } else if (u[o] == DDIL_MONO && n - o >= sizeof(struct ddi_lmono)) {
@@ -310,11 +310,11 @@ static void list(struct drv_ioc __far *q)
                 m->w > scr_w - m->x || m->h > scr_h - m->y ||
                 m->cx0 >= m->cx1 || m->cy0 >= m->cy1 || m->cx0 < m->x || m->cy0 < m->y ||
                 m->cx1 > m->x + m->w || m->cy1 > m->y + m->h)
-                return;
+                break;
             dw = (m->w + 31) >> 5;
             l = mul16(dw << 2, m->h);
             if (l > n - o)
-                return;
+                break;
             state(S_MONO, m->fl & 1 ? M_COPY : M_BOTH, 0);
             room(2);
             W(DP_FRGD, m->fg);
@@ -327,19 +327,20 @@ static void list(struct drv_ioc __far *q)
             o += sizeof(struct ddi_lcolor);
             if (!m->w || !m->h || m->x >= scr_w || m->y >= scr_h ||
                 m->w > scr_w - m->x || m->h > scr_h - m->y)
-                return;
+                break;
             dw = ((m->w << bsh) + 3) >> 2;
             l = mul16(dw << 2, m->h);
             if (l > n - o)
-                return;
+                break;
             state(S_HOST, M_COPY, pw);
             img(m->x, m->y, (dw << 2) >> bsh, m->h, m->x, m->x + m->w, u + o, dw);
             o += (unsigned)l;
         } else
-            return;
+            break;
     }
-    if (o >= n)
-        q->status = done();
+    r = done();                         /* auch nach einer falschen An-   */
+    if (o >= n)                         /* gabe mitten in der Liste: was  */
+        q->status = r;                  /* davor steht, laeuft noch       */
 }
 
 /* ein Bereich, Ecke je nach Richtung schon eingerechnet. Ab VT-B beginnt

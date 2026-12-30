@@ -63,6 +63,10 @@ Sendezähler der 3C509, Sendeeinträge der VIA Rhine; in 86Box (P3B-F) geprüft.
 Dazu a6f4f6b5 (30.12.2026): FORMAT und CONVERT nach HPFS schreiben die Prüfsumme
 der Codepage-Tabelle, CHKDSK /F trägt sie nach (sonst verwirft CHKDSK von
 NT 3.51 alle Dateien); in QEMU geprüft.
+Dazu 86f9b476 (30.12.2026), hier auch in `S3VIRGE.SYS` und `MACH64.SYS`:
+nach einer abgelehnten Auftragsliste wartet `DDI_SYNC` auf die Aufträge davor
+(im Alltag nicht zu sehen); in 86Box (P3B-F mit Millennium, Trio3D/2X und
+Rage Pro) geprüft.
 
 AT-DOS 6.8.1 ist fertig (Auftrag des Nutzers, 28.12.2026: „mach auch eine
 6.8.1 daraus“, Freigabe am selben Tag per Karte: „Beide freigeben“, zusammen

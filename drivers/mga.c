@@ -355,7 +355,7 @@ void dout(const void __far *s, void __far *d, unsigned n);
 static void list(struct drv_ioc __far *q)
 {
     const unsigned char __far *u = MK_FP(q->sel, q->off);
-    unsigned n = q->len, o = 0, clip = 0;
+    unsigned n = q->len, o = 0, clip = 0, r;
     unsigned long ctl = 0, k;
 
     q->status = DRV_ERR_CMD;
@@ -457,8 +457,9 @@ static void list(struct drv_ioc __far *q)
         } else
             break;
     }
-    if (o >= n)
-        q->status = done();
+    r = done();                         /* auch nach einer falschen An-   */
+    if (o >= n)                         /* gabe mitten in der Liste: was  */
+        q->status = r;                  /* davor steht, laeuft noch       */
 }
 
 static unsigned fill(void)
