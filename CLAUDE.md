@@ -2187,6 +2187,11 @@ nur 6.x, die Box der 5.x benutzt das BIOS selbst.
 Einträge statt fest 32 (main 6b5d89e6, `gui/krnl.c`): Access 2.0 meldete
 „Anzahl der MS-DOS-Dateisperrungen überschritten“.
 
+(346) offen – `DMESG` in der DOS-Box (main „DMESG läuft in der DOS-Box, auch
+aus MSD“): gebunden, holt das Protokoll über INT E0h 34h. Die Box der 5.x
+(RBOX) hat diesen Aufruf nicht, dort bräuchte es einen eigenen Weg. Für
+sich nützlich: Strg+C bricht `DosSleep` im Stub ab (`stub/fapidos.c`).
+
 **Fehlerbehebungen aus 6.8 sind bis (306) übernommen** (28.12.2026; bis
 (292) = main ed91b7df am 27.12.2026). Was darüber „offen“ heißt, sind neue Funktionen oder Tempo
 und kommt nur auf Wort des Nutzers; beim nächsten Durchgang ab (307)
