@@ -2955,8 +2955,19 @@ void main(void)
     DosGetArgs(args);
     a = skip(args);
     if (*a) {                                   /* datei [-i n | -k wort] */
-        static char f[128], opt[160];
-        char *p = word(a, tmp, sizeof(tmp));
+        static char f[FAPI_PATHLEN], opt[160];
+        char *p = a;
+        if (*a == '"')
+            p = word(a, tmp, sizeof(tmp));
+        else {                                  /* Name mit Leerzeichen  */
+            for (i = 0; *p; p++) {
+                if (*p == ' ' && (p[1] == '-' || p[1] == '/') &&
+                    (up(p[2]) == 'I' || up(p[2]) == 'K'))
+                    break;
+                tmp[i++] = *p;
+            }
+            tmp[i] = 0;
+        }
         GuiOemToAnsi(tmp, f);
         p = skip(p);
         for (i = 0; i < (short)sizeof(rq); i++)

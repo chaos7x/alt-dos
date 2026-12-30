@@ -73,6 +73,15 @@ bei denen eine Matrox nichts zeigt; 5.x: die Modi werden dabei probeweise
 eingestellt). Die Oberfläche fragt jetzt schon beim Start, der Kernel merkt
 sich die Liste (`docs/TREIBER.md`, Matrox, Nachtrag 30.12.2026).
 
+Lange Pfade beim Öffnen aus der Oberfläche (30.12.2026, vom Nutzer gemeldet:
+MP3 in einem tiefen Ordner, 163 Zeichen; auch in 6.8.2 und 5.8.1): ein Programm
+bekommt höchstens 127 Zeichen, der Rest samt Endung fehlte ohne Meldung.
+WinExec wechselt dann in das Verzeichnis der Datei und übergibt nur den Namen
+(`docs/GUI-NATIV.md` „Dateien“). Dazu waren die Puffer für Dateinamen in MCI,
+Schreibprogramm, Kalender, Terminal, Makro- und Klangrecorder nur 128 Zeichen
+lang, und fünf Programme nahmen vom Namen in der Befehlszeile nur den Teil bis
+zum ersten Leerzeichen. Geprüft in QEMU.
+
 Zweite Durchsicht nach gewöhnlichen Fehlern (29.12.2026, auf Wort des Nutzers
 auch in 6.8.2 und 5.8.1; alle stecken auch in 6.8.1 und 5.8), dazu rund
 360 Aufrufe der Textwerkzeuge mit Linux verglichen, geprüft in QEMU:

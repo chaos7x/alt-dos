@@ -412,6 +412,14 @@ erweiterte Fassung von H. Schinagl (schinagl.priv.at/nt/winfile:
 Kontextmenü, natürliche Sortierung, Gehe zu, Strg+K, Zwischenablage für
 Dateien). Der Code ist eigen (16-Bit-Oberfläche, FX-Prozess).
 
+Lange Pfade (30.12.2026): `FAPI_ARGLEN` bleibt bei 128 (127 Zeichen und die 0).
+Ist der Pfad hinter dem Programm länger, wechselt `we_args` (gui/krnl.c, in
+WinExec, gilt also auch für Ziehen und ShellExecute) in das Verzeichnis der
+Datei und übergibt nur den Namen. Ein Name über 126 Zeichen wird weiter
+abgeschnitten. Programme halten Dateinamen in `FAPI_PATHLEN` und nehmen ohne
+Anführungszeichen den ganzen Rest der Befehlszeile als Namen. In CMD meldet
+eine solche Zeile „Befehlszeile zu lang“ (vorher `CD` in den Ordner).
+
 Aufbau: Rahmen mit Laufwerksleiste (gezeichnet; Klick wechselt, Doppelklick
 öffnet ein neues Fenster, Strg+Buchstabe bzw. Strg+Alt+Buchstabe) und
 Statuszeile („C: n KB von m KB frei“ | „Insgesamt n Datei(en)“ bzw.
