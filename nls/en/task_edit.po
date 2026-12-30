@@ -228,3 +228,6 @@ msgstr "Not enough memory for EDIT.\r\n"
 
 msgid "Vollbild nicht verfügbar.\r\n"
 msgstr "Full screen not available\r\n"
+
+msgid "Lesefehler:"
+msgstr "Read error:"

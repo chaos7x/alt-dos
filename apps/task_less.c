@@ -80,7 +80,7 @@ static void read_all(unsigned h)
         return;
     for (;;) {
         n = DosRead(h, in, sizeof(in));
-        if (n == 0 || n == FAPI_ERROR)
+        if (n == 0 || FAPI_FAILED(n))
             break;
         for (i = 0; i < n; i++) {
             c = in[i];
@@ -271,11 +271,17 @@ static int line_has(unsigned i)
     return 0;
 }
 
-static void search(int dir)
+static unsigned hit = 0xFFFF;           /* Zeile des letzten Treffers    */
+
+/* neu: / und ? fangen bei der obersten Zeile an, n und N hinter dem letzten
+   Treffer, solange er zu sehen ist (am Ende bleibt top stehen) */
+static void search(int dir, int neu)
 {
-    unsigned i = top;
+    unsigned i = !neu && hit >= top && hit - top < ROWS ? hit : top;
     if (!plen())
         return;
+    if (neu && dir > 0)
+        i--;
     for (;;) {
         if (dir > 0) {
             if (++i >= nlines)
@@ -286,9 +292,8 @@ static void search(int dir)
             i--;
         }
         if (line_has(i)) {
+            hit = i;
             top = i > max_top() ? max_top() : i;
-            if (i > top)                /* Treffer nahe am Ende: sichtbar */
-                ;
             draw();
             return;
         }
@@ -299,19 +304,27 @@ static void search(int dir)
     show_status(0);
 }
 
-/* Text auf der Statuszeile eingeben; 0 = abgebrochen */
-static int prompt(char lead, char *out, unsigned max)
+/* Text auf der Statuszeile eingeben; 0 = abgebrochen (out bleibt), leer =
+   das vorige Muster noch einmal */
+static int prompt(char lead, char *to, unsigned max)
 {
-    unsigned n = 0, k;
+    static char out[sizeof(pat)];
+    unsigned n = 0, k, sc;
     for (;;) {
         status[0] = lead;
         for (k = 0; k < n; k++)
             status[k + 1] = out[k];
         status[n + 1] = 0;
         show_status(status);
-        k = KbdCharIn() & 0xFF;
+        k = KbdCharIn();
+        sc = k >> 8;
+        k &= 0xFF;
+        if KEY_EXT(k, sc)
+            continue;                   /* Pfeile sind kein Text         */
         if (k == 13) {
             out[n] = 0;
+            for (k = 0; n && k <= n; k++)
+                to[k] = out[k];
             return 1;
         }
         if (k == 27)
@@ -376,8 +389,12 @@ void main(void)
                 opt_i = 1;
     }
     f = a;
-    while (*a && *a != ' ')
-        a++;
+    if (*a == '"')                      /* "Name mit Leerzeichen"        */
+        for (f = ++a; *a && *a != '"'; a++)
+            ;
+    else
+        while (*a && *a != ' ')
+            a++;
     *a = 0;
     if (*f) {
         unsigned k;
@@ -468,17 +485,17 @@ void main(void)
         case '/': case '?':
             if (prompt((char)ch, pat, sizeof(pat))) {
                 last_dir = ch == '/' ? 1 : -1;
-                search(last_dir);
+                search(last_dir, 1);
             } else
                 draw();
             count = 0;
             continue;
         case 'n':
-            search(last_dir);
+            search(last_dir, 0);
             count = 0;
             continue;
         case 'N':
-            search(-last_dir);
+            search(-last_dir, 0);
             count = 0;
             continue;
         case '-':

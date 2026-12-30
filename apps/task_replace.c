@@ -78,7 +78,7 @@ static int visit(char *path, struct fapi_dirent *e, int what, int depth)
 static int find_in(const char *dir, const char *name, struct fapi_dirent *out)
 {
     unsigned n;
-    for (n = 0; DosFindEntry(out, n, dir) != FAPI_ERROR; n++)
+    for (n = 0; !FAPI_FAILED(DosFindEntry(out, n, dir)); n++)
         if (!(out->attr & 0x18) && same(out->name, name))
             return 1;
     return 0;
@@ -152,7 +152,7 @@ void main(void)
         puts("\r\n");
         DosExit(3);
     }
-    for (n = 0; DosFindEntry(&se, n, srcdir) != FAPI_ERROR; n++) {
+    for (n = 0; !FAPI_FAILED(DosFindEntry(&se, n, srcdir)); n++) {
         if ((se.attr & 0x18) || !match(se.name, pat))
             continue;
         any = 1;

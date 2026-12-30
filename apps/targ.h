@@ -139,7 +139,7 @@ static void each_file(void (*fn)(const char *))
         scopy(dir, path, sizeof(dir));
         dir[b - path] = 0;              /* mit \ bzw. : am Ende          */
         abs_path(dir[0] ? dir : ".", path);
-        for (n = 0, any = 0; DosFindEntry(&de, n, path) != FAPI_ERROR; n++) {
+        for (n = 0, any = 0; !FAPI_FAILED(DosFindEntry(&de, n, path)); n++) {
             if ((de.attr & 0x18) || !match(de.name, pat))
                 continue;
             any = 1;

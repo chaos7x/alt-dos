@@ -131,7 +131,7 @@ static void file(const char *name)
     *b = 0;
     if (slen(dir) > 3)
         dir[slen(dir) - 1] = 0;
-    for (n = 0; DosFindEntry(&d, n, dir) != FAPI_ERROR; n++) {
+    for (n = 0; !FAPI_FAILED(DosFindEntry(&d, n, dir)); n++) {
         if ((d.attr & 8) || !match(d.name, pat))
             continue;
         if (d.name[0] == '.' && (!d.name[1] || d.name[1] == '.'))
