@@ -1644,18 +1644,34 @@ außer die Datei liegt schon in `\DOS\FONTS`. Liste sortiert (`LBS_SORT`),
 nennt beides. Geprüft in QEMU: AT-Schriften mit Namen, `[fonts]`-Einträge
 dazu, doppelte Datei ausgeblendet, Schlüssel entfernt, Datei gelöscht.
 
-Schema „Windows 2000“ (6.9, 30.12.2026, Wunsch des Nutzers wegen des
-Blaus der Arbeitsfläche): Farbwerte des Standardschemas von Windows 2000
-(Desktop 58 110 165, Flächen 212 208 200, Titel 10 36 106), Vorgabe bleibt
-„AT-DOS“. Dafür in `gui/gdi.c`: in High und True Color stehen die sonst
-ungenutzten Nummern 251–253 für diese drei Farben (`c2k`), damit auch
-Rahmen, Knöpfe und Desktop (`dc_rawfill`, `gfx_fill`) sie genau treffen;
-mit 256 Farben gilt die nächste Farbe des Würfels (51 102 153). Mit 16
-Farben wird 212 208 200 zu Hellgrau (die Regel von Windows 3.1 ergäbe
-Weiß), und `desk_paint` rastert eine Desktopfarbe, die keine Grundfarbe
-ist. Menüleiste und Dialogflächen bleiben weiß (fest im Entwurf). Geprüft
-in QEMU mit 16 und 256 Farben, High und True Color, High Color auch nach
-dem Neustart.
+Schema „Redmond“ (6.9, 30.12.2026, Wunsch des Nutzers wegen des Blaus der
+Arbeitsfläche; Name von ihm): Farbwerte des Standardschemas von Windows 2000
+(Desktop 58 110 165, Flächen 212 208 200, Titel 10 36 106). Dasselbe Blau
+hat seitdem auch die Vorgabe „AT-DOS“ (`syscol[1]`, vorher Türkis); wer
+schon Farben gespeichert hat (WIN.INI `[colors]`), behält sie. Dafür in
+`gui/gdi.c`: in High und True Color stehen die sonst ungenutzten Nummern
+251–253 für diese drei Farben (`c2k`), damit auch Rahmen, Knöpfe und
+Desktop (`dc_rawfill`, `gfx_fill`) sie genau treffen; mit 256 Farben gilt
+die nächste Farbe des Würfels (51 102 153). Mit 16 Farben wird 212 208 200
+zu Hellgrau (die Regel von Windows 3.1 ergäbe Weiß) und das Blau zu glattem
+Türkis – gerastert wäre es unruhig und auf dem 386 langsam; andere
+Desktopfarben, die keine Grundfarbe sind, rastert `desk_paint`.
+
+**Menüs und Dialoge folgen dem Schema** (6.9, 30.12.2026, Entscheidung des
+Nutzers): Menüs nehmen COLOR_MENU/MENUTEXT/HIGHLIGHT/GRAYTEXT, Dialoge und
+Meldungen COLOR_MENU als Grund (`ctl_def` und `face_br` in `gui/desk.c`,
+WM_CTLCOLOR-Vorgabe in DefWindowProc). Bei „AT-DOS“ ist COLOR_MENU weiß,
+dort sieht alles aus wie vorher und wie Windows 3.1. Ist der Grund farbig,
+stehen Kästchen und Optionsfelder weiß und vertieft darauf. Eingabefelder
+und Listen bleiben bei COLOR_WINDOW, Knöpfe nehmen COLOR_BTNTEXT.
+`GetSysColorBrush` gibt feste Griffe je Farbe, `SetSysColors` färbt sie um
+(`sysbr_upd`) – ein Programm darf sie behalten. Eigene Programme, die ihren
+Grund selbst malen, holen die Farbe bei WM_CREATE und `WM_SYSCOLORCHANGE`
+neu (`c_face` in DEVMGR, SYSINFO, DISKMAN, TASKMGR). Der Teil „Menü“ in
+„Farben“ heißt deshalb „Menü und Dialoge“. Geprüft in QEMU mit 16 und 256
+Farben und High Color, auch „Hoher Kontrast“, englisch und Minesweeper
+(Win16); Win16-Testreihe (R_KRNL, R_USER, R_MSG, R_CTL, R_DLG, R_GDI,
+R_TXT, R_MF, R_PAL, R_PRN, R_IPC, R_GAP) mit 0 ungeklärten Abweichungen.
 
 Geprüft in QEMU: alle Dialoge, Schema „Ozean“ sofort und nach dem Neustart
 der GUI, WIN.INI-Einträge, COUNTRY=043 an Stelle von COUNTRY=049, Datum

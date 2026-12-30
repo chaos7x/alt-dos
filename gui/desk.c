@@ -47,9 +47,10 @@ DWORD API SetTextColor(HDC h, DWORD c);
 DWORD API SetBkColor(HDC h, DWORD c);
 BOOL  API PatBlt(HDC h, short x, short y, short w, short hh, DWORD rop);
 BOOL  API BitBlt(HDC hd, short x, short y, short w, short h, HDC hs, short sx, short sy, DWORD rop);
-DWORD API GetSysColor(short i);
 HBRUSH API CreateSolidBrush(DWORD c);
 DWORD pal_rgb(BYTE i);
+HGDIOBJ API GetStockObject(short i);
+BOOL  API SetSolidBrush(HBRUSH h, DWORD c);
 short API GetSystemMetrics(short i);
 short API GetDeviceCaps(HDC h, short i);
 void  API InvalidateRect(HWND h, const RECT FAR *r, BOOL erase);
@@ -344,6 +345,44 @@ static void load_desk(void)
         load_wp(v);
 }
 
+/* ---- Systemfarben fuer Menues und Dialoge (30.12.2026) --------------------- */
+/* Der Grund von Dialogen und Meldungen ist die Menuefarbe (COLOR_MENU):
+   im Schema "AT-DOS" weiss wie bei Windows 3.1, bei "Redmond" grau.
+   Felder und Listen behalten COLOR_WINDOW, ebenso alles in Fenstern, die
+   kein Dialog sind (Win16-Programme mit weissem Grund). */
+static HBRUSH sysbr[21];
+HBRUSH API GetSysColorBrush(WORD i)
+{
+    if (i > 20)
+        return 0;
+    if (!sysbr[i]) {
+        sysbr[i] = CreateSolidBrush(GetSysColor(i));
+        gdi_brkeep(sysbr[i]);
+    }
+    return sysbr[i];
+}
+/* nach SetSysColors: dieselben Griffe, neue Farben */
+void sysbr_upd(void)
+{
+    WORD i;
+    for (i = 0; i <= 20; i++)
+        if (sysbr[i])
+            SetSolidBrush(sysbr[i], GetSysColor(i));
+}
+BYTE sysc(WORD i) { return rgb2c(GetSysColor(i)); }
+HBRUSH face_br(void)
+{
+    return GetSysColor(4) == 0xFFFFFFUL ? 0 : GetSysColorBrush(4);
+}
+LONG ctl_def(HWND h, HDC dc, WORD type)
+{
+    WORD k = type != 1 && type != 2 && dlg_is(h) ? 4 : 5;   /* nicht EDIT, LISTBOX */
+    DWORD c = GetSysColor(k);
+    SetBkColor(dc, c);
+    SetTextColor(dc, GetSysColor(8));           /* COLOR_WINDOWTEXT       */
+    return c == 0xFFFFFFUL ? GetStockObject(0) : GetSysColorBrush(k);
+}
+
 /* ---- Zeichnen (user_paint_pending) ---------------------------------------- */
 static void pic(HDC dc, HDC m, const RECT FAR *r, short x, short y)
 {
@@ -373,6 +412,7 @@ void desk_paint(HDC dc, struct clip FAR *c, BYTE col)
         SetTextColor(dc, GetSysColor(8));       /* COLOR_WINDOWTEXT       */
         SetBkColor(dc, GetSysColor(1));         /* COLOR_BACKGROUND       */
     } else if (!full && col < 16 && pal_rgb(col) != GetSysColor(1) &&
+               GetSysColor(1) != 0xA56E3AUL &&  /* Vorgabe: glatt (rgb2c) */
                (fb = CreateSolidBrush(GetSysColor(1))) != 0)
         ob = SelectObject(dc, fb);              /* 16 Farben: gerastert   */
     for (k = 0; k < c->n; k++) {

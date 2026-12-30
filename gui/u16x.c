@@ -241,15 +241,7 @@ void API ScrollChildren(HWND h, WORD msg, WORD wp, DWORD lp)
 }
 
 /* ---- Pinsel/Steuerelemente ----------------------------------------------- */
-static HBRUSH sysbr[21];
-HBRUSH API GetSysColorBrush(WORD i)
-{
-    if (i > 20)
-        return 0;
-    if (!sysbr[i])
-        sysbr[i] = CreateSolidBrush(GetSysColor(i));
-    return sysbr[i];
-}
+HBRUSH API GetSysColorBrush(WORD i);           /* desk.c: braucht auch GUI.EXE */
 HBRUSH API GetControlBrush(HWND h, HDC dc, WORD type)
 {
     HWND p = GetParent(h);

@@ -1004,7 +1004,8 @@ static void text(HDC dc, short l, short t, short r, short b, const char *s, WORD
         GuiDrawTextB(dc, s, slen(s), &q, fl | DT_NOPREFIX);
 }
 #define C_WHITE RGB(255, 255, 255)
-#define C_LGRAY RGB(192, 192, 192)
+static DWORD c_face = RGB(192, 192, 192);        /* COLOR_BTNFACE        */
+#define C_LGRAY c_face
 #define C_GRAY  RGB(128, 128, 128)
 #define C_BLACK RGB(0, 0, 0)
 static void edge(HDC dc, short l, short t, short r, short b, DWORD a, DWORD c)
@@ -1796,6 +1797,8 @@ static long mainproc(HWND h, WORD m, WORD wp, DWORD lp)
     RECT r;
     HDC dc;
     short i, n, b;
+    if (m == WM_CREATE || m == WM_SYSCOLORCHANGE)
+        c_face = GuiGetSysColor(COLOR_BTNFACE);
     switch (m) {
     case WM_PAINT:
         dc = GuiBeginPaint(h, &ps);

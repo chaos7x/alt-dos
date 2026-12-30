@@ -395,7 +395,7 @@ Weiterarbeit der 286-Linie (freigegeben: `5.0` bis `5.8`, neueste: `v5.8`).
   INT 33h der DOS-Box, z. B. MSD; `VW_MOUSE`, 18.12.2026)
 - Systemsteuerung (`CONTROL.EXE`, 6.6, eigener Entwurf, FX-Prozess):
   Farben (Schemata, seit 6.7 auch eigene, jedes Element einzeln, seit 6.9
-  auch „Windows 2000“), Desktop
+  auch „Redmond“; Menüs und Dialoge folgen seitdem dem Schema), Desktop
   (6.7: Hintergrundbild, Muster, Bildschirmschoner mit `ATSAVER.SCR`,
   Blinkrate), Maus (seit 6.7 Zeigergeschwindigkeit, Doppelklick, Tasten
   tauschen), Tastatur (Verzögerung, Wiederholrate), Datum/Uhrzeit,

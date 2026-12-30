@@ -22,6 +22,8 @@ void user_sent(int t);
 short API DialogBoxIndirectParam(WORD hinst, WORD tpl, HWND owner, DWORD proc, DWORD param);
 LONG API SendMessage(HWND h, WORD m, WORD wp, DWORD lp);
 DWORD API GetTickCount(void);
+HGDIOBJ API GetStockObject(short i);
+HBRUSH API GetSysColorBrush(WORD i);
 BOOL API PostMessage(HWND h, WORD m, WORD wp, DWORD lp);
 void API TerminateApp(WORD h, WORD fl);
 int  user_task_hung(int t);
@@ -174,7 +176,12 @@ static long px_exec(struct px FAR *p, WORD off, WORD end)
     }
     {
         void FAR *q = (void FAR *)gnat[fn].f;
-        long r = call16a(q, gui_ds, nw, cw);
+        long r;
+        /* LTGRAY_BRUSH ist bei eigenen Programmen die Flaeche grauer
+           Fenster: folgt dem Farbschema (COLOR_BTNFACE)                 */
+        if (q == (void FAR *)GetStockObject && cw[0] == 1)
+            return GetSysColorBrush(15);
+        r = call16a(q, gui_ds, nw, cw);
         return q == (void FAR *)GetWindowLong || q == (void FAR *)SetWindowLong ?
                (long)px_pin(r) : r;
     }

@@ -1281,7 +1281,8 @@ static short report(const char *file)
 #define PAGEY (TABY + 2 * TABH)
 #define BOTH 38                         /* Knopfzeile                     */
 #define C_WHITE RGB(255, 255, 255)
-#define C_LGRAY RGB(192, 192, 192)
+static DWORD c_face = RGB(192, 192, 192);        /* COLOR_BTNFACE        */
+#define C_LGRAY c_face
 #define C_GRAY  RGB(128, 128, 128)
 #define C_BLACK RGB(0, 0, 0)
 static HWND hmain, hlist, hbtn[4];
@@ -1641,6 +1642,8 @@ static long mainproc(HWND h, WORD m, WORD wp, DWORD lp)
     RECT r, q;
     HDC dc;
     short i, x, y;
+    if (m == WM_CREATE || m == WM_SYSCOLORCHANGE)
+        c_face = GuiGetSysColor(COLOR_BTNFACE);
     switch (m) {
     case WM_TIMER:                      /* was sich von selbst aendert;   */
         if (!GuiIsIconic(h) && (pg == P_VER || pg == P_MEM || pg == P_SVC || pg == P_NET))

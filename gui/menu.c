@@ -377,8 +377,8 @@ static void bm_draw(HDC dc, HBITMAP b, short x, short y, short w, short h, int i
     HGDIOBJ o;
     if (!md)
         return;
-    SetTextColor(dc, sel ? 0xFFFFFFUL : 0);
-    SetBkColor(dc, sel ? 0x800000UL : 0xFFFFFFUL);
+    SetTextColor(dc, GetSysColor_c(sel ? 14 : 7));      /* HIGHLIGHT-, MENUTEXT */
+    SetBkColor(dc, GetSysColor_c(sel ? 13 : 4));        /* HIGHLIGHT, MENU      */
     o = SelectObject(md, b);
     BitBlt(dc, x, y, w, h, md, 0, 0, inv ? 0x00330008UL : 0x00CC0020UL);
     SelectObject(md, o);
@@ -568,14 +568,14 @@ void menu_bar_paint(HDC dc, struct wnd FAR *w)
     RECT r;
     short k, x0, x1;
     menu_bar_rect(w, &r);
-    dc_rawfill(dc, r.left, r.top, r.right, r.bottom - 1, 15);
-    dc_rawfill(dc, r.left, r.bottom - 1, r.right, r.bottom, 0);
+    dc_rawfill(dc, r.left, r.top, r.right, r.bottom - 1, sysc(4));
+    dc_rawfill(dc, r.left, r.bottom - 1, r.right, r.bottom, sysc(6));
     if (!m)
         return;
     for (k = 0; k < m->n; k++) {
         int hi = mt_on && HW(w - ww) == mt_h ? k == mt_cur :
                  (m->it[k].flags & 0x0080) != 0;        /* HiliteMenuItem */
-        BYTE fg = (m->it[k].flags & MF_GRAYED) ? 8 : 0;
+        BYTE fg = (m->it[k].flags & MF_GRAYED) ? sysc(17) : sysc(7);
         x1 = bar_item(w, k, &x0);
         if (x0 >= r.right)
             break;
@@ -606,8 +606,8 @@ void menu_bar_paint(HDC dc, struct wnd FAR *w)
             continue;
         }
         if (hi) {
-            dc_rawfill(dc, x0, r.top + 1, x1, r.bottom - 2, 4);
-            fg = 15;
+            dc_rawfill(dc, x0, r.top + 1, x1, r.bottom - 2, sysc(13));
+            fg = sysc(14);
         }
         mtext(dc, x0 + 8, r.top + 2, m->it[k].text, fg, 0);
     }
@@ -801,7 +801,7 @@ LONG WPROC menu_pop_proc(HWND h, WORD msg, WORD wp, DWORD lp)
         struct { HDC hdc; BOOL e; RECT rc; BOOL r, i; BYTE x[16]; } ps;
         HDC dc = BeginPaint(h, (void FAR *)&ps);
         short k, y, x, xr, rw = 0, ih, c0 = -1;
-        dc_rawfill(dc, w->cr.left, w->cr.top, w->cr.right, w->cr.bottom, 15);
+        dc_rawfill(dc, w->cr.left, w->cr.top, w->cr.right, w->cr.bottom, sysc(4));
         for (k = 0; (m = mptr(pm_[l])) != 0 && k < m->n; k++) {
             struct mitem FAR *it = &m->it[k];
             RECT FAR *r = pop_rc(l, k);
@@ -826,23 +826,23 @@ LONG WPROC menu_pop_proc(HWND h, WORD msg, WORD wp, DWORD lp)
                         rw = fstrlen(u + 1);
                 }
                 if (k && (it->flags & MF_MENUBARBREAK))
-                    dc_rawfill(dc, x, w->cr.top, x + 1, w->cr.bottom, 0);
+                    dc_rawfill(dc, x, w->cr.top, x + 1, w->cr.bottom, sysc(6));
             }
             if (it->flags & MF_SEPARATOR) {
-                dc_rawfill(dc, x + 2, y + SEPH / 2 - 1, xr - 2, y + SEPH / 2, 0);
+                dc_rawfill(dc, x + 2, y + SEPH / 2 - 1, xr - 2, y + SEPH / 2, sysc(6));
                 continue;
             }
-            fg = (it->flags & MF_GRAYED) ? (sel ? 7 : 8) : sel ? 15 : 0;
+            fg = (it->flags & MF_GRAYED) ? (sel ? 7 : sysc(17)) : sysc(sel ? 14 : 7);
             if (it->flags & MF_OWNERDRAW) {
                 od_draw(dc, l, k);
                 if (!(m = mptr(pm_[l])) || !(it->flags & MF_POPUP))
                     continue;
-                fg = sel ? 15 : 0;              /* Pfeil dazu            */
+                fg = sysc(sel ? 14 : 7);              /* Pfeil dazu            */
             } else {
                 WORD b;
                 short bw, bh;
                 if (sel)
-                    dc_rawfill(dc, x + 1, y, xr - 1, y + ih, 4);
+                    dc_rawfill(dc, x + 1, y, xr - 1, y + ih, sysc(13));
                 if (it->flags & MF_BITMAP) {
                     if (sel)
                         dc_rawfill(dc, x + 1, y, xr - 1, y + ih, 0);

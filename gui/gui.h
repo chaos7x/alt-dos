@@ -482,6 +482,13 @@ void gfx_text(short x, short y, LPCSTR s, WORD n, BYTE fg, BYTE bg, BYTE opaque)
 WORD gfx_textw(LPCSTR s, WORD n);
 #define FONT_H  16
 #define FONT_W  8
+BYTE sysc(WORD i);                               /* Systemfarbe -> Nummer (desk.c) */
+DWORD API GetSysColor(short i);
+LONG ctl_def(HWND h, HDC dc, WORD type);         /* WM_CTLCOLOR, Vorgabe (desk.c) */
+HBRUSH face_br(void);                            /* Pinsel fuer Dialoggrund (0 = Weiss) */
+void sysbr_upd(void);                            /* Systemfarben geaendert (desk.c) */
+void gdi_brkeep(HBRUSH b);                       /* Pinsel bleibt trotz DeleteObject */
+int  dlg_is(HWND h);
 BYTE rgb2c(DWORD rgb);                           /* -> Palettennummer (16: 0-15) */
 HBRUSH ctl_color(HWND h, HDC dc, WORD type, const RECT FAR *rc, BYTE FAR *fg);   /* dlg.c */
 void dc_clip_update(HDC h, const RECT FAR *r);  /* Bildschirmkoordinaten */
