@@ -54,6 +54,7 @@ teilen sich Zwischendateien).
 | `box/audiocd.sh` | Audio-CD von 12 Minuten: Verzeichnis, `DF`, Inhalt der hinteren Spuren | 86Box |
 | `box/boxbios.sh` | BIOS-Dienste der DOS-Box (Cursor, INT 10h/13h/16h) | 86Box |
 | `box/dos.sh` | DOS-Aufrufe, DPMI und VGA-Register nach einem Sitzungswechsel in der DOS-Box | QEMU, mit Anzeige und Maschine 86Box |
+| `ton/start.sh` | Soundkarten: fünf Formate spielen und aufnehmen, Töne ausgewertet (braucht `pulseaudio`, numpy) | QEMU, 86Box |
 | `box/gfx.sh` | Grafiktreiber über R_CTL, R_GDI, R_USER | 86Box |
 
 Bausteine: `ft.sh` (ein Lauf in QEMU mit einer Befehlsdatei), `k.py` (Tasten

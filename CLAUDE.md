@@ -931,7 +931,7 @@ ELF und Subsystem-Formate seit 17.12.2026 ebenda. Offen bzw. vorgemerkt:
   `AIC7XXX.SYS`, `AHA1740.SYS` (EISA über `drivers/eisa.h`), `WD33C93.SYS`,
   HighPoint und `/CMD640` in `IDE.SYS` (erledigt 26.12.2026). Tontreiber
   seit 6.8 auf `drivers/audlib.h` aufsetzen (nur `hw_*` schreiben, die Karte selbst seit 6.9 als Kern in `drivers/chip/`,
-  `docs/TREIBER.md` „Ältere Soundkarten“), in treiber.def vor SB16.SYS. `ECC.SYS` zählt
+  `docs/TREIBER.md` „Ältere Soundkarten“), in treiber.def vor SB16.SYS; PCI-Karten mit `AUD_PCI` (6.9, `ES137X.SYS`, `AC97.SYS`, `HDA.SYS`, Prüfung `tests/durchsicht/ton/start.sh`). `ECC.SYS` zählt
   Speicherfehler (440BX/GX, 26.12.2026, `docs/TREIBER.md` „ECC-Speicher“). Neue
   Plattentreiber belegen ihre Ports bzw. `RES_MEM`/`RES_PCI` per `claim()`,
   bevor sie die Karte anfassen (doppelte Zeile = Datenverlust).

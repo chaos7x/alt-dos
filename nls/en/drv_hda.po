@@ -1,0 +1,35 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# drivers/hda.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "HDA.SYS: ein anderer Tontreiber ist schon geladen\n"
+msgstr "HDA.SYS: another sound driver is loaded\n"
+
+msgid "HDA.SYS: kein Speicher für den DMA-Puffer\n"
+msgstr "HDA.SYS: no memory for the DMA buffer\n"
+
+msgid "HDA.SYS: Ton ist gerade in Benutzung\n"
+msgstr "HDA.SYS: sound is in use\n"
+
+msgid "HDA.SYS: keine passende PCI-Karte gefunden\n"
+msgstr "HDA.SYS: no matching PCI card found\n"
+
+msgid "HDA.SYS: das BIOS hat der Karte keine Ports gegeben\n"
+msgstr "HDA.SYS: the BIOS gave the card no ports\n"
+
+msgid "HDA.SYS: das BIOS hat der Karte keinen IRQ gegeben\n"
+msgstr "HDA.SYS: the BIOS gave the card no IRQ\n"
+
+msgid "HDA.SYS: die Karte gehört schon einem anderen Treiber\n"
+msgstr "HDA.SYS: another driver owns the card\n"
+
+msgid "HDA.SYS: die Karte antwortet nicht\n"
+msgstr "HDA.SYS: the card does not answer\n"
+
+msgid "HDA.SYS: IRQ belegt\n"
+msgstr "HDA.SYS: IRQ in use\n"
+
+msgid "HDA.SYS: Register liegen über 4 GB\n"
+msgstr "HDA.SYS: registers are above 4 GB\n"
+
+msgid "HDA.SYS: kein Platz zum Einblenden der Register\n"
+msgstr "HDA.SYS: no room to map the registers\n"

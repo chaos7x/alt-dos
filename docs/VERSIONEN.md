@@ -38,6 +38,8 @@ Seit 29.12.2026 lassen sich Win16-Programme getrennt von der Oberfläche
 ausführen, je Programm mit einem Haken wie bei Windows NT oder für alle mit
 `SET WIN16PROC=1` (Vorgabe aus, vorher als Versuch 6.99 geplant,
 `docs/ZWEI-PROZESSE.md`).
+Seit 30.12.2026 gibt es Treiber für Soundkarten am PCI-Bus: `ES137X.SYS`,
+`AC97.SYS` und `HDA.SYS` (`docs/TREIBER.md` „Soundkarten am PCI-Bus“).
 Ebenfalls seit 29.12.2026 ist `PCMCIA.SYS` in 86Box geprüft (vorher nur nach
 Datenblatt); CompactFlash-Karten nimmt `IDE.SYS` jetzt auch im einfachen
 IDE-Adapter an (`docs/TREIBER.md` „PCMCIA“). SETUP findet den Controller

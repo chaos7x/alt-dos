@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# drivers/ac97.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "AC97.SYS: ein anderer Tontreiber ist schon geladen\n"
+msgstr "AC97.SYS: another sound driver is loaded\n"
+
+msgid "AC97.SYS: kein Speicher für den DMA-Puffer\n"
+msgstr "AC97.SYS: no memory for the DMA buffer\n"
+
+msgid "AC97.SYS: Ton ist gerade in Benutzung\n"
+msgstr "AC97.SYS: sound is in use\n"
+
+msgid "AC97.SYS: keine passende PCI-Karte gefunden\n"
+msgstr "AC97.SYS: no matching PCI card found\n"
+
+msgid "AC97.SYS: das BIOS hat der Karte keine Ports gegeben\n"
+msgstr "AC97.SYS: the BIOS gave the card no ports\n"
+
+msgid "AC97.SYS: das BIOS hat der Karte keinen IRQ gegeben\n"
+msgstr "AC97.SYS: the BIOS gave the card no IRQ\n"
+
+msgid "AC97.SYS: die Karte gehört schon einem anderen Treiber\n"
+msgstr "AC97.SYS: another driver owns the card\n"
+
+msgid "AC97.SYS: die Karte antwortet nicht\n"
+msgstr "AC97.SYS: the card does not answer\n"
+
+msgid "AC97.SYS: IRQ belegt\n"
+msgstr "AC97.SYS: IRQ in use\n"

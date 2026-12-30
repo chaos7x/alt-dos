@@ -708,6 +708,31 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   alten SB16.SYS genauso); `SETUP /HW` mit WSS, ESS, GUS MAX, PAS16, SB Pro.
   Nicht geprüft: MIDI am Ausgang (86Box ohne MIDI-Gerät), APM-Schlaf,
   PnP-Karten mit CS4231 (nur von Hand mit `/A /I /D` oder als SB Pro).
+- **Soundkarten am PCI-Bus** (Wunsch des Nutzers, 30.12.2026, 6.9; „die
+  vorhandenen zurückportieren“): Die Kartenkerne `chip/es137x.h`, `ac97.h`
+  und `hda.h` kamen aus der 7.x, in der 6.9 fehlten nur die Hüllen.
+
+  | Treiber | Karten | Besonderes |
+  |---|---|---|
+  | `ES137X.SYS` | Ensoniq AudioPCI (ES1370, ES1371), Sound Blaster PCI 64/128 (ES1373, CT5880), Ton von VMware | der ES1370 nimmt nur mit 44,1 kHz auf (ein Takt für beide Richtungen) |
+  | `AC97.SYS` | Ton auf der Hauptplatine: Intel ICH bis ICH7, 440MX | |
+  | `HDA.SYS` | HD Audio: Intel ICH6 bis Serie 7, VIA, ATI/AMD, VMware | Register im Speicher (`DH_PHYSMAP`); kein Regler MASTER |
+
+  Alle spielen und nehmen mit 16 Bit stereo auf, den Rest rechnet
+  `audlib.h` um – seit 6.9 auch bei der Aufnahme (`AUD_RECCONV`, dieselbe
+  `conv()` andersherum; die ISA-Karten lehnen Fremdes weiter ab). `/LINE`
+  nimmt vom Line-Eingang statt vom Mikrofon auf. FM und MIDI haben diese
+  Karten nicht, und in der DOS-Box spielt die nachgebildete Sound Blaster
+  über sie. SETUP findet sie an der PCI-Kennung, ohne den Treiber zu laden
+  (vor `SB16.SYS`; der erste geladene gilt). Diskette 8.
+  Gemeinsames für PCI: `AUD_PCI` in `audlib.h` (`aud_pci` sucht und belegt,
+  IRQ immer geteilt, `hw_dead` meldet eine stumme Karte, `aud_pause` für
+  Wartezeiten auch ohne Interrupts).
+  Geprüft mit `tests/durchsicht/ton/start.sh` (fünf Formate spielen, fünf
+  aufnehmen, Frequenzen ausgewertet): QEMU ES1370, AC'97, HD Audio; 86Box
+  P3B-F ES1370, ES1371, ES1373, CT5880; Gegenprobe SB16 und SB Pro;
+  `SETUP /HW`. AC'97 und HD Audio kennt 86Box nicht. Nicht geprüft:
+  APM-Schlaf, `/LINE` mit Signal, echte Hardware.
 - Ton (Wunsch des Nutzers: lieber SB16 als AIC-6360; Vorrang Vordergrund
   für Spiele), Stufe 1 und 2 erledigt, in QEMU mit `-device sb16` und
   `-audiodev wav` geprüft (Mitschnitt nach Frequenz je Viertelsekunde

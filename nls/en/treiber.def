@@ -129,6 +129,13 @@ REM Pro Audio Spectrum 16/Plus: finds itself, /I:7 /D:1 by hand
 REM ESS AudioDrive ES688/ES1688 with 16 bits (SB16.SYS only 8)
 @treiber GUS.SYS
 REM Gravis Ultrasound, also MAX: /A:220 /I:7 /D:1 by hand
+@treiber ES137X.SYS
+REM Ensoniq AudioPCI, Sound Blaster PCI 64/128/4.1 (all PCI cards: /LINE =
+REM record from line input instead of the microphone)
+@treiber AC97.SYS
+REM Sound on the mainboard (Intel 810 to 945, AC'97)
+@treiber HDA.SYS
+REM Sound on the mainboard since 2004 (HD Audio), VMware, Proxmox
 @treiber SB16.SYS
 REM Sound Blaster 1.0-AWE64, OPL, MPU. /A:220 /I:5 /D:1 /H:5 /M:330
 REM set by hand, /NOFM /NOMPU /NOAWE turn off, /MPU = MIDI to the MPU-401

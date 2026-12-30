@@ -66,7 +66,8 @@ Darüber hinaus:
 - **Viel Hardware**: Disketten, IDE-, SATA- und SCSI-Platten, CD-ROM,
   USB-Sticks, USB-Tastaturen und -Mäuse (USB 1.1 und 2.0, ab 6.7), zahlreiche Netzwerkkarten,
   Soundkarten (Sound Blaster, ab 6.8 auch Gravis Ultrasound, Pro Audio
-  Spectrum, Windows Sound System und ESS), Grafikkarten bis
+  Spectrum, Windows Sound System und ESS, ab 6.9 auch Karten am PCI-Bus und
+  der Ton auf der Hauptplatine), Grafikkarten bis
   1024×768 in Echtfarben (Karten von Matrox, Tseng, Cirrus, S3, ATI und
   3dfx helfen beim Zeichnen mit). Auch in modernen virtuellen Maschinen (QEMU,
   Proxmox, VirtualBox) läuft es.

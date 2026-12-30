@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# drivers/es137x.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "ES137X.SYS: ein anderer Tontreiber ist schon geladen\n"
+msgstr "ES137X.SYS: another sound driver is loaded\n"
+
+msgid "ES137X.SYS: kein Speicher für den DMA-Puffer\n"
+msgstr "ES137X.SYS: no memory for the DMA buffer\n"
+
+msgid "ES137X.SYS: Ton ist gerade in Benutzung\n"
+msgstr "ES137X.SYS: sound is in use\n"
+
+msgid "ES137X.SYS: keine passende PCI-Karte gefunden\n"
+msgstr "ES137X.SYS: no matching PCI card found\n"
+
+msgid "ES137X.SYS: das BIOS hat der Karte keine Ports gegeben\n"
+msgstr "ES137X.SYS: the BIOS gave the card no ports\n"
+
+msgid "ES137X.SYS: das BIOS hat der Karte keinen IRQ gegeben\n"
+msgstr "ES137X.SYS: the BIOS gave the card no IRQ\n"
+
+msgid "ES137X.SYS: die Karte gehört schon einem anderen Treiber\n"
+msgstr "ES137X.SYS: another driver owns the card\n"
+
+msgid "ES137X.SYS: die Karte antwortet nicht\n"
+msgstr "ES137X.SYS: the card does not answer\n"
+
+msgid "ES137X.SYS: IRQ belegt\n"
+msgstr "ES137X.SYS: IRQ in use\n"
