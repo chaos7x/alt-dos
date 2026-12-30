@@ -3640,10 +3640,13 @@ WORD API WinExec(LPCSTR cmd, WORD show)
 {
     LPCSTR a;
     short i = 0, dot = 0;
+    char q = ' ';
     cd_sync();
     while (*cmd == ' ')
         cmd++;
-    for (a = cmd; *a && *a != ' ' && i < FAPI_PATHLEN - 5; a++) {
+    if (*cmd == '"')                            /* "C:\X Y\PROG.EXE" (CMD) */
+        q = *cmd++;
+    for (a = cmd; *a && *a != q && i < FAPI_PATHLEN - 5; a++) {
         if (*a == '.') dot = 1;
         we_path[i] = *a;
         if (*a == '/')                  /* GetModuleFileName meldet immer
@@ -3655,6 +3658,8 @@ WORD API WinExec(LPCSTR cmd, WORD show)
         we_path[i++] = '.'; we_path[i++] = 'E'; we_path[i++] = 'X'; we_path[i++] = 'E';
     }
     we_path[i] = 0;
+    if (q != ' ' && *a)
+        a++;
     while (*a == ' ')
         a++;
     /* erst die Datei suchen (wie LoadModule: aktuelles Verzeichnis,

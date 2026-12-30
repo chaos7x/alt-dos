@@ -2246,6 +2246,11 @@ pal.c, `FrameRect` in user.c, `SELECTOBJECT16` in ordinals.txt; Messreihe R_GD2 
   sechs Aufrufe in `apps/guiclip.c`, `gui/clipbrd/` entfällt; 286-Code).
 (361) erledigt 30.12.2026 (auch 5.8.1) – `bmp_dibp` in `gui/clipbd.c`:
   Bild mit 256 Farben als CF_DIB mit der Palette der Ablage (main 10c1295d).
+(362) erledigt 30.12.2026 (auch 5.8.1) – Leerzeichen im Programmpfad, Umlaute in der
+  Befehlszeile von GUI.EXE (main 17aa6137): gui/main.c, krnl.c, gsrv.c.
+(363) offen (neue Funktion, nur auf Wort des Nutzers) – grafische FAPI-Programme
+  starten aus CMD die Oberfläche mit (main b6a97063: `FX_FLAG_GUITEXT`,
+  `mkfx --text`); braucht `run_win`/`GQ_EXEC` aus 6.8, das hier fehlt.
 
 **Fehlerbehebungen aus 6.8 sind bis (306) übernommen** (28.12.2026; bis
 (292) = main ed91b7df am 27.12.2026). Was darüber „offen“ heißt, sind neue Funktionen oder Tempo
