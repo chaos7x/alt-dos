@@ -1,0 +1,5 @@
+@ECHO OFF
+:A
+ECHO d
+CALL :A
+ECHO falsch

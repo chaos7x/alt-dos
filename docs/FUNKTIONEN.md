@@ -1543,7 +1543,7 @@ Weiterarbeit der 286-Linie (freigegeben: `5.0` bis `5.8`, neueste: `v5.8`).
   `PROTSHELL=COMMAND.EXE` startet trotzdem (der Kernel nimmt dann `CMD.EXE /P`)
 - `CMD.EXE`: Zeileneditor und Befehlsspeicher wie DOSKEY eingebaut
   (Pfeil auf/ab, links/rechts, Pos1/Ende, Einfg/Entf, F3, Esc, Bild auf/ab;
-  `DOSKEY /HISTORY` listet die letzten 16 Befehle); Makros wie MS-DOS 6: `DOSKEY name=text` mit
+  `DOSKEY /HISTORY` listet die letzten Befehle, seit 6.9 rund 8 KB statt 16 Stück; steht schon Text da, holt Pfeil auf nur Befehle, die so anfangen, Bild auf zeigt sie als Liste zum Auswählen); Makros wie MS-DOS 6: `DOSKEY name=text` mit
   `$1`–`$9`, `$*`, `$T`, `$G`/`$G$G`/`$L`/`$B`, `DOSKEY name=` löscht,
   `/MACROS` zeigt, `/MACROFILE=datei` lädt Zeilen `name=text`; nur für
   getippte Zeilen, je Sitzung, mit START gestartete CMD-Sitzungen erben
@@ -1581,6 +1581,13 @@ Weiterarbeit der 286-Linie (freigegeben: `5.0` bis `5.8`, neueste: `v5.8`).
   am Dateiende automatisch), `EXTPROC` in der ersten Zeile, Verketten mit
   `&`, `&&`, `||` und `^` zum Maskieren, Argumente in Anführungszeichen
   bleiben ein Wort; Strg+C fragt „Stapelverarbeitung abbrechen (J/N)?“.
+  Seit 6.9 (30.12.2026) auch die Schreibweise von NT: `IF … ELSE`,
+  Klammerblöcke `( … )` auch über mehrere Zeilen, `CALL :Marke`,
+  `EXIT /B [n]`, `%*`, `%~dpnxz1` und `%%~nI`, `%ERRORLEVEL%`, `%CD%`,
+  Fehlerkanal `2>`, `2>>`, `2>&1`, `>&2` (Meldungen von CMD selbst; die
+  meisten Programme schreiben Fehler noch auf die normale Ausgabe); an der
+  Eingabe `CD -` (voriges Verzeichnis) und `TEXTE\` (hineinwechseln),
+  `docs/WERKZEUGE.md` „CMD wie NT und 4DOS“.
   Außerdem `TRUENAME` (echter Pfad hinter SUBST/JOIN), `BREAK`, `VERIFY`,
   `CHCP`, `CTTY COM1` (Bedienung über die serielle Leitung), `KEYS
   ON|OFF|LIST`, `LH`, `EXEC Programm` (wie bash: das Programm tritt an die Stelle von CMD, Sitzung und Umleitungen bleiben; DosExecPgm `EXEC_REPLACE`), `EXIT n` (wie NT: Rückgabewert an den Aufrufer, z. B. `CMD /C EXIT 7`), `DETACH` (Programm im Hintergrund, ohne Konsole: es nimmt keine Tasten weg, liest von der Tastatur Dateiende wie `< NUL`; bei `DETACH Prog > Datei` gehört die Umleitung dem Programm, die Meldung von CMD kommt auf den Bildschirm), `CD A:\X` von C:

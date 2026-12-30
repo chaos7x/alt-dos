@@ -20,7 +20,7 @@ m=D+'/mon'
 q=subprocess.Popen(['qemu-system-i386','-m','16','-display','none','-monitor','unix:%s,server,nowait'%m,'-drive','file=%s,format=raw,if=ide,cache=unsafe'%hd,'-boot','c']+sys.argv[4:])
 time.sleep(1); c=socket.socket(socket.AF_UNIX); c.connect(m)
 def mon(x): c.sendall((x+'\n').encode()); time.sleep(.06)
-K={'"':'shift-2','*':'shift-bracket_right','=':'shift-0',"_":"shift-slash",' ':'spc','.':'dot','-':'slash','>':'shift-less','&':'shift-6',':':'shift-dot','\\':'alt_r-minus','y':'z','z':'y','/':'shift-7','%':'shift-5','|':'alt_r-less','+':'bracket_right'}
+K={'"':'shift-2','*':'shift-bracket_right','=':'shift-0',"_":"shift-slash",' ':'spc','.':'dot','-':'slash','>':'shift-less','&':'shift-6',':':'shift-dot','\\':'alt_r-minus','y':'z','z':'y','/':'shift-7','%':'shift-5','(':'shift-8',')':'shift-9','|':'alt_r-less','+':'bracket_right'}
 def typ(s):
     for ch in s: mon('sendkey '+K.get(ch, ch.lower()))
 for l in S:
