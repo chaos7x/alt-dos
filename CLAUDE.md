@@ -2270,6 +2270,8 @@ Messreihe R_KR2 und WIN.INI [Compatibility] nur auf main.
 (368) offen (neue Funktion, nur auf Wort des Nutzers) – Registrierungs-Editor in der
   Gruppe „Verwaltung“ mit eigenem Symbol (main b762bd47: `tools/mkicons.py`,
   `icons_of` in build.sh, `apps/task_progman.c`, `gui/ddeprog.c`, `nls/en/`).
+(369) erledigt 31.12.2026 (auch 5.8.1) – Eingabetaste bei verkleinerter Gruppe startete ein
+  Programm der vorher aktiven (main b0014cfb: `mdi_foc` in `gui/mdi.c`, `sel_of` in PROGMAN).
 
 **Fehlerbehebungen aus 6.8 sind bis (306) übernommen** (28.12.2026; bis
 (292) = main ed91b7df am 27.12.2026). Was darüber „offen“ heißt, sind neue Funktionen oder Tempo

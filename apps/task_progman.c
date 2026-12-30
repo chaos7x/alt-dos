@@ -914,6 +914,15 @@ static short hit(HWND h, short gi, short x, short y)
     return i;
 }
 
+/* gewaehltes Programm; -1 = keins oder die Gruppe ist ein Symbol: dann
+   gelten Oeffnen, Eigenschaften und Loeschen der Gruppe wie bei Windows
+   3.1, nicht einem Programm, das man nicht sieht (31.12.2026) */
+static short sel_of(short gi)
+{
+    short s = g[gi].sel;
+    return s >= g[gi].n || GuiIsIconic(g[gi].h) ? -1 : s;
+}
+
 static HMENU hitem, hfree;              /* rechte Taste: Symbol, daneben  */
 static long grpproc(HWND h, WORD m, WORD wp, DWORD lp)
 {
@@ -962,6 +971,13 @@ static long grpproc(HWND h, WORD m, WORD wp, DWORD lp)
         }
         if ((wp == VK_F5 || wp == VK_F4) && GuiGetKeyState(VK_SHIFT) < 0) {
             GuiPostMessage(hframe, WM_COMMAND, wp == VK_F5 ? ID_UEBER : ID_NEBEN, 0);
+            return 0;
+        }
+        if (GuiIsIconic(h)) {                   /* Gruppe als Symbol      */
+            if (wp == VK_RETURN)
+                GuiShowWindow(h, SW_RESTORE);
+            else if (wp == VK_DELETE)
+                GuiPostMessage(hframe, WM_COMMAND, ID_LOESCHEN, 0);
             return 0;
         }
         if (!n)
@@ -1547,8 +1563,8 @@ static void cmd_eigen(void)
     struct item *it;
     if (gi < 0)
         return;
-    s = g[gi].sel;
-    if (s < 0 || s >= g[gi].n) {               /* Gruppe umbenennen     */
+    s = sel_of(gi);
+    if (s < 0) {                                /* Gruppe umbenennen     */
         if (r_edit >= 1) {
             denied();
             return;
@@ -1581,12 +1597,12 @@ static void cmd_loeschen(void)
     short gi = active_grp(), s, i;
     if (gi < 0)
         return;
-    s = g[gi].sel;
-    if (s >= 0 && s < g[gi].n ? r_edit >= 2 : r_edit >= 1) {
+    s = sel_of(gi);
+    if (s >= 0 ? r_edit >= 2 : r_edit >= 1) {
         denied();
         return;
     }
-    if (s >= 0 && s < g[gi].n) {
+    if (s >= 0) {
         scpy(tmp, "Programm \"", sizeof(tmp));
         scat(tmp, IT(gi, s).title);
         scat(tmp, "\" l\xF6schen?");
@@ -1627,7 +1643,7 @@ static void cmd_movecopy(short copy)
 {
     struct dlgb d;
     short gi = active_grp(), s, to;
-    if (gi < 0 || (s = g[gi].sel) < 0 || s >= g[gi].n)
+    if (gi < 0 || (s = sel_of(gi)) < 0)
         return;
     if (r_edit >= 2) {
         denied();
@@ -2152,7 +2168,9 @@ static long frameproc(HWND h, WORD m, WORD wp, DWORD lp)
         case ID_NEU: cmd_neu(); return 0;
         case ID_OEFFNEN:
             gi = active_grp();
-            if (gi >= 0 && g[gi].sel >= 0 && g[gi].sel < g[gi].n)
+            if (gi >= 0 && GuiIsIconic(g[gi].h))
+                GuiShowWindow(g[gi].h, SW_RESTORE);
+            else if (gi >= 0 && sel_of(gi) >= 0)
                 start(&IT(gi, g[gi].sel));
             return 0;
         case ID_EIGEN: cmd_eigen(); return 0;
