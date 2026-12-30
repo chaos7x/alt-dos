@@ -781,6 +781,9 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   `stk_in` in `v86.c` holt die Stapelseite deshalb vor jedem Rücksprung in
   die Box (Falle und Takt). Watcom wirft Lesezugriffe ohne Ziel trotz
   `volatile` weg, daher `#pragma aux touch2`.
+  30.12.2026 (6.8.2): (8) Stillstand mit vier Boxen und 2 MB,
+  weil ein Task ohne Kontext `klock` nicht abgab (`docs/BIGLOCK.md`,
+  „Auslagerungsdatei“).
 
 ## Arbeitspuffer zurückgeben (`SEG_FRESH`, 6.7, 24.12.2026)
 
