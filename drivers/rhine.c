@@ -180,7 +180,7 @@ static unsigned r_send(void __far *v)
     while (len < 60)
         b[len++] = 0;
     d = TD(i);
-    d->ctl = 0x00E00000UL | len;        /* IC, EDP, STP                    */
+    d->ctl = 0x00E08000UL | len;        /* IC, EDP, STP, Bit 15 wie Linux  */
     d->st_lo = 0;
     d->st_hi = OWN_HI;
     txtail = (txtail + 1) % NTX;

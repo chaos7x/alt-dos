@@ -138,13 +138,13 @@ static void tx_status(void)
     for (k = 0; k < 32 && ((s = inp(io + R_TXSTAT)) & 0x80); k++) {
         if (s & 0x38) {                 /* Jabber, Unterlauf, Kollisionen  */
             st.tx_err++;
+            st.tx_ok--;                 /* beim Senden mitgezaehlt         */
             if (s & 0x08)
                 st.tx_coll++;
             if (s & 0x30)
                 cmd_wait(C_TXRESET);
             cmd(C_TXEN);
-        } else
-            st.tx_ok++;
+        }
         outp(io + R_TXSTAT, 0);         /* naechsten Status nach vorn      */
     }
 }
@@ -196,6 +196,7 @@ static unsigned card_send(void __far *v)
     outw(io + R_DATA, n);               /* Vorspann: Laenge, reserviert    */
     outw(io + R_DATA, 0);
     outsw_far(io + R_DATA, getds(), (unsigned)txb, len >> 1);
+    st.tx_ok++;                         /* die Karte meldet nur Fehler     */
     return NS_OK;
 }
 

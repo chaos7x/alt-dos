@@ -1632,7 +1632,7 @@ static void node_status(const unsigned char *from, unsigned port, unsigned id)
     pb16(p + 6, 0);
     p += 10;                            /* RDLENGTH folgt                 */
     cnt = p++;
-    for (i = 0; i < NNM && c < 30; i++) {
+    for (i = 0; i < NNM && c < 26; i++) {
         if (!nm[i].used)
             continue;
         for (j = 0; j < i && !(nm[j].used && same16(nm[j].n, nm[i].n)); j++)

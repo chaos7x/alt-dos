@@ -57,6 +57,9 @@ DIFF, PATCH, SEQ, UNIQ, TEE, TOUCH, Registry-Dienst, `DlgDirSelectComboBox`;
 Liste dort in `docs/VERSIONEN.md`). Geprüft in QEMU: 322 Aufrufe der
 Werkzeuge gegen Linux, Dateibefehle, volle Diskette, Pipes, R_CTL, R_DLG, R_USER 0
 ungeklärt.
+Dritter Teil (30.12.2026) aus 3912324d: Aufnahme mit langsamem Leser,
+Meldungspuffer von PCMCIA.SYS, Knotenstatus von NETBIOS.EXE mit über 27 Namen,
+Sendezähler der 3C509, Sendeeinträge der VIA Rhine; in 86Box (P3B-F) geprüft.
 
 AT-DOS 6.8.1 ist fertig (Auftrag des Nutzers, 28.12.2026: „mach auch eine
 6.8.1 daraus“, Freigabe am selben Tag per Karte: „Beide freigeben“, zusammen
