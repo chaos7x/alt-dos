@@ -4,12 +4,12 @@
 # Soll: C:\Q\V.TXT ist nach "Nein" noch da und C:\Q\ORD hat keine Kopie von
 # sich; mit leerer Diskette laeuft FM weiter (LEBT.TXT); GROSS.TXT bleibt
 # ganz, wenn das Ausgeschnittene nicht in die Ablage passt; LESS zeigt den
-# Treffer der obersten Zeile. Bilder in $DURCHSICHT/cmd/r_NAME_*
+# Treffer der obersten Zeile. ERR= fuer die CMD bis 6.8 (kennt kein 2>). Bilder in $DURCHSICHT/cmd/r_NAME_*
 . "$(dirname "$0")/../umgebung.sh"
 N=${1:-neu}; I=$BAUM/build/atdos-hd.img
 mkdir -p bat2
 for f in DT ZAEHL ZX FMV; do sed 's/$/\r/' "$T/bat/$f.CMD" > bat2/$f.CMD; done
-printf 'CALL C:\\DT.CMD > C:\\O\\DT.TXT 2>&1\n' > dt.txt
+printf 'CALL C:\\DT.CMD > C:\\O\\DT.TXT%s\n' "${ERR- 2>&1}" > dt.txt
 python3 - <<'P'
 open('gross.txt','w',newline='').write(''.join('Zeile %05d %s\r\n'%(i,'x'*40) for i in range(1800)))
 open('l.txt','w',newline='').write(''.join('%d %s\r\n'%(i,'alpha' if i in (1,40,98) else 'beta') for i in range(1,101)))
