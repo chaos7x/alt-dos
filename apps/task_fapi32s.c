@@ -5,7 +5,8 @@
  * Der Kernel startet statt eines ELF-Programms diesen Wirt (PK_ELF,
  * kernel/progkind.c). Er legt ein flaches Fenster an, laedt das Programm an
  * seine Adresse und beantwortet dessen Aufrufe der nativen API (INT C0h) mit
- * der FAPI der 6.x. Nur Textprogramme: was fehlt, meldet NK_E_NOCALL.
+ * der FAPI der 6.x. Programme mit Fenstern bekommen FAPI32W.EXE, dieselbe Quelle
+ * mit F32W (task_fapi32w.c). Was fehlt, meldet NK_E_NOCALL.
  *
  * Alles vom Programm ist ungeprueft: Zeiger nur ueber f_in/f_out, Handles nur
  * ueber obj().
@@ -16,6 +17,9 @@
 #include "utf.h"
 #include "codblk.h"                     /* fapi_far                          */
 #include "f32.h"
+#ifdef F32W
+#include "f32disp.h"
+#endif
 
 typedef char chk_start[sizeof(struct nk_start) == 56 ? 1 : -1];
 typedef char chk_stat[sizeof(struct nk_procstat) == 144 ? 1 : -1];
@@ -166,6 +170,8 @@ static int grow(u32 at)
 #define O_PROC   6
 #define O_SYNC   7
 #define O_BREAK  8
+#define O_THR    10                     /* Thread: done = beendet            */
+#define O_DSP    9                      /* Anzeigedienst: state 0 liest, 1 schreibt */
 
 #define NOBJ     40
 #define NHND     64
@@ -190,7 +196,14 @@ static struct fapi_dirent_s de;
 static unsigned kahead, full;
 static unsigned nbrk;                   /* Zahl der NKO_BREAK                */
 static volatile unsigned char brk;
+#ifdef F32W
+static u8 gui;                          /* Oberflaeche ist verbunden         */
+#endif
 static u32 filter[2] = { 0xFFFFFFFFUL, 0xFFFFFFFFUL };
+
+#ifdef F32W
+static u8 dspn[8];                      /* Handles je Verbindung zum Dienst  */
+#endif
 
 static struct obj *obj(u32 h)
 {
@@ -218,8 +231,12 @@ static void oput(struct obj *o)
         return;
     if (o->path != 0xFF)
         pused[o->path] = 0;
-    if (o->fh != NOH && o->fh > STDERR && o->kind != O_PROC)
+    if (o->fh != NOH && o->fh > STDERR && o->kind != O_PROC && o->kind != O_DSP)
         DosClose(o->fh);
+#ifdef F32W
+    if (o->kind == O_DSP && !--dspn[o->fh])
+        dsp_shut(o->fh);
+#endif
     if (o->kind == O_BREAK && !--nbrk)
         fapi_call(FAPI_SETSIGHANDLER, 0, 0, 0);
 }
@@ -1006,7 +1023,11 @@ static int ready(struct obj *o)
     case O_BREAK: return brk;
     case O_PROC:  return procdone(o, 0);
     case O_SYNC:  return o->rc > 0;
+    case O_THR:   return o->done;
     case O_PIPE:  return 1;             /* fragen kann man die Pipe nicht    */
+#ifdef F32W
+    case O_DSP:   return o->state || dsp_ready(o->fh);
+#endif
     }
     return -1;
 }
@@ -1018,10 +1039,90 @@ static void taken(struct obj *o)
         o->rc = o->flags == NKO_EVENT_AUTO ? 0 : o->rc - 1;
 }
 
+/* ---- Threads -------------------------------------------------------------
+   Gewechselt wird nur bei Aufrufen: dann stehen alle Register in f_rg. Wer
+   warten muss, macht den Aufruf spaeter noch einmal (AGAIN), so lange laufen
+   die anderen. Einer, der nur rechnet, haelt sie also auf. */
+#define NTHR     8
+#define AGAIN    0x7FFFFFFEL
+static struct thr {
+    u8  used, wait;                     /* wait: der Aufruf ist wiederholt   */
+    struct obj *o;
+    unsigned t0;                        /* NK_WAIT: seit, noch so lange      */
+    u32 left;
+    struct fapi_xcpt_info rg;
+} thr[NTHR];
+static unsigned cur, nthr = 1, idle, turn;
+
+static void regs(struct fapi_xcpt_info *d, const struct fapi_xcpt_info *s)
+{
+    unsigned i;
+    for (i = 0; i < sizeof(*d) / 2; i++)
+        ((unsigned *)d)[i] = ((const unsigned *)s)[i];
+}
+static void t_next(void)                /* weiter mit dem naechsten          */
+{
+    if (!cur || thr[cur].used)
+        regs(&thr[cur].rg, &f_rg);
+    do
+        cur = (cur + 1) % NTHR;
+    while (cur && !thr[cur].used);
+    regs(&f_rg, &thr[cur].rg);
+    turn = 0;
+}
+static long t_start(const u32 *a)
+{
+    unsigned i;
+    struct obj *o;
+    struct thr *t;
+    u32 fr[4];
+    long h;
+    if (a[0] < 0x400000UL || a[0] >= WEND || !a[3])
+        return NK_E_ARG;
+    for (i = 1; i < NTHR && thr[i].used; i++)
+        ;
+    o = i < NTHR ? onew(O_THR) : 0;
+    if (!o)
+        return NK_E_NOMEM;
+    fr[0] = fr[2] = fr[3] = 0;
+    fr[1] = a[2];
+    t = &thr[i];
+    regs(&t->rg, &f_rg);
+    t->rg.eip = a[0];
+    t->rg.esp = (a[1] & ~3UL) - sizeof(fr);
+    t->rg.eflags = 0x202;
+    if (f_out(t->rg.esp, fr, sizeof(fr), 0)) {
+        oput(o);
+        return NK_E_PTR;
+    }
+    h = give(o);
+    if (h < 0)
+        return h;
+    o->refs++;                          /* bis er endet                      */
+    t->o = o;
+    t->used = 1;
+    t->wait = 0;
+    nthr++;
+    return h;
+}
+static void t_exit(void)
+{
+    if (!cur)                           /* der erste geht: alle (7.x: der letzte) */
+        quit(0);
+    thr[cur].o->done = 1;
+    oput(thr[cur].o);
+    thr[cur].used = 0;
+    nthr--;
+    idle = 0;
+}
+
 static long n_wait(const u32 *a)
 {
     static long h[64];
     unsigned n = (unsigned)a[1], i, k, con = 0, proc = 0, other = 0, step = 10, t0, t;
+#ifdef F32W
+    unsigned dsp = 0;
+#endif
     struct obj *o, *pr = 0;
     u32 left = a[3];
     int r;
@@ -1037,6 +1138,11 @@ static long n_wait(const u32 *a)
         else if (o->kind == O_PROC) {
             proc++;
             pr = o;
+#ifdef F32W
+        } else if (o->kind == O_DSP) {
+            dsp++;
+            other++;
+#endif
         } else if (o->kind != O_BREAK)
             other++;
     }
@@ -1057,6 +1163,21 @@ static long n_wait(const u32 *a)
                 taken(obj((u32)h[i]));
             return 0;
         }
+        if (nthr > 1) {
+            struct thr *th = &thr[cur];
+            t = DosQTicks();
+            if (!th->wait) {
+                th->wait = 1;
+                th->t0 = t;
+                th->left = left;
+            } else if (left != NK_FOREVER) {
+                th->left = th->left > (u32)(t - th->t0) * 10 ? th->left - (u32)(t - th->t0) * 10 : 0;
+                th->t0 = t;
+            }
+            if (th->left)
+                return AGAIN;
+            left = 0;
+        }
         if (!left)
             return n ? NK_E_TIMEOUT : 0;
         if (left == NK_FOREVER && !a[2] && !other && proc == 1 && !con && pr->state) {
@@ -1073,6 +1194,12 @@ static long n_wait(const u32 *a)
             step = 0xE000;
         else if (!n)
             step = (unsigned)left;
+#ifdef F32W
+        /* nur Fenster: schlafen, bis die Oberflaeche etwas schickt */
+        if (dsp)
+            dsp_wait(n == dsp ? left : left < step ? left : (u32)step);
+        else
+#endif
         DosSleep(left < step ? (unsigned)left : step);
         if (step < 50)
             step += 10;
@@ -1159,6 +1286,42 @@ static long n_dup(u32 h, u32 to)
     return (long)to;
 }
 
+#ifdef F32W
+static long n_connect(const u32 *a)
+{
+    static char n[8];
+    struct obj *o;
+    long q[2];
+    int c, i;
+    if (a[1] != 7)
+        return NK_E_NOTFOUND;
+    if (f_in(n, a[0], 7, 0))
+        return NK_E_PTR;
+    n[7] = 0;
+    if (!same(n, "DISPLAY"))
+        return NK_E_NOTFOUND;
+    c = dsp_connect();
+    if (c < 0)
+        return NK_E_BUSY;
+    for (i = 0; i < 2; i++) {
+        o = onew(O_DSP);
+        if (o) {
+            o->fh = c;
+            o->state = (u8)i;
+            dspn[c]++;
+        }
+        q[i] = give(o);
+    }
+    if (q[0] >= 0 && q[1] >= 0)
+        return f_out(a[2], q, 8, 0) ? NK_E_PTR : 0;
+    if (q[0] >= 0) {
+        oput(obj((u32)q[0]));
+        hnd[(unsigned)q[0]] = 0;
+    }
+    return NK_E_NOMEM;
+}
+#endif
+
 static long nk(unsigned nr, const u32 *a)
 {
     struct obj *o = obj(a[0]);
@@ -1181,6 +1344,10 @@ static long nk(unsigned nr, const u32 *a)
             return fio(o, a, 1);
         if (o->kind == O_NULL && o->fh == NOH)
             return (long)a[2];
+#ifdef F32W
+        if (o->kind == O_DSP)
+            return o->state ? dsp_write(o->fh, a[1], a[2]) : NK_E_HANDLE;
+#endif
         return o->kind == O_PIPE || o->kind == O_NULL ? io(o, a[1], a[2], 1) : NK_E_HANDLE;
     case NK_READ:
         if (!o)
@@ -1193,6 +1360,10 @@ static long nk(unsigned nr, const u32 *a)
             return fio(o, a, 0);
         if (o->kind == O_NULL && o->fh == NOH)
             return 0;
+#ifdef F32W
+        if (o->kind == O_DSP)
+            return o->state ? NK_E_HANDLE : dsp_read(o->fh, a[1], a[2]);
+#endif
         return o->kind == O_PIPE || o->kind == O_NULL ? io(o, a[1], a[2], 0) : NK_E_HANDLE;
     case NK_CLOSE:
         if (!o)
@@ -1233,7 +1404,11 @@ static long nk(unsigned nr, const u32 *a)
         i.rc = o->done ? o->rc & 255 : 0;
         return f_out(a[1], &i, sizeof(i), 0) ? NK_E_PTR : 0;
     }
-    case NK_YIELD:       DosYield(); return 0;
+    case NK_THREAD_START: return t_start(a);
+    case NK_YIELD:
+        DosYield();
+        turn = 99;
+        return 0;
     case NK_MEM_ALLOC:   return m_alloc(a[0], a[1], (unsigned)a[2]);
     case NK_MEM_FREE:    return m_free(a[0], a[1]);
     case NK_MEM_PROTECT: return m_prot(a[0], a[1], (unsigned)a[2]);
@@ -1311,7 +1486,11 @@ static long nk(unsigned nr, const u32 *a)
         d.sector = i.bsize;
         return f_out(a[1], &d, sizeof(d), 0) ? NK_E_PTR : 0;
     }
+#ifdef F32W
+    case NK_CONNECT:     return n_connect(a);
+#else
     case NK_CONNECT:     return NK_E_NOTFOUND;  /* Dienste der 7.x gibt es nicht */
+#endif
     case NK_KEYRATE:     return KbdRate(a[0] > 0x7F ? 0xFFFF : (unsigned)a[0]);
     case NK_CON_INFO:
     case NK_CON_SET:
@@ -1326,6 +1505,7 @@ static long nk(unsigned nr, const u32 *a)
 }
 
 /* ---- Ausnahmen des Programms --------------------------------------------- */
+static char msg[80];                    /* Meldung samt Zahlen               */
 static void hex(u32 v)
 {
     char t[9];
@@ -1333,7 +1513,18 @@ static void hex(u32 v)
     for (i = 8; i--; v >>= 4)
         t[i] = "0123456789ABCDEF"[(unsigned)v & 15];
     t[8] = 0;
-    puts(t);
+    scat(msg, t, sizeof(msg));
+}
+static void say(const char *s)
+{
+#ifdef F32W
+    if (gui) {
+        dsp_say(s);
+        return;
+    }
+#endif
+    puts(s);
+    puts("\r\n");
 }
 
 /* BSWAP gibt es erst ab dem 486; sonst enthalten die Programme nichts Neueres */
@@ -1354,16 +1545,40 @@ static int bswap(void)
 void f32_main(void)                     /* aus f32thk.asm, Register in f_rg  */
 {
     u32 a[5];
+    long r;
+    unsigned i;
     f_rg.cr2 -= wbase;
-    if (!grow(f_rg.esp - 64)) {
+    if (cur || !grow(f_rg.esp - 64)) {
         if ((f_rg.vec == 13 || f_rg.vec == 11) && f_rg.err == NK_INT * 8 + 2) {
             a[0] = f_rg.ebx;
             a[1] = f_rg.ecx;
             a[2] = f_rg.edx;
             a[3] = f_rg.esi;
             a[4] = f_rg.edi;
+            if (f_rg.eax == NK_THREAD_EXIT) {
+                t_exit();
+                t_next();
+                return;
+            }
+            r = f_rg.eax > 0xFFFF ? NK_E_NOCALL : nk((unsigned)f_rg.eax, a);
+            if (r == AGAIN) {
+                if (++idle >= nthr) {   /* alle warten                       */
+                    idle = 0;
+#ifdef F32W
+                    dsp_wait(50);
+#else
+                    DosSleep(20);
+#endif
+                }
+                t_next();
+                return;
+            }
             f_rg.eip += 2;
-            f_rg.eax = (u32)(f_rg.eax > 0xFFFF ? NK_E_NOCALL : nk((unsigned)f_rg.eax, a));
+            f_rg.eax = (u32)r;
+            thr[cur].wait = 0;
+            idle = 0;
+            if (nthr > 1 && ++turn > 4)
+                t_next();
             return;
         }
         if (f_rg.vec == 14 && f_rg.cr2 < stk && f_rg.cr2 >= STKLOW &&
@@ -1374,15 +1589,19 @@ void f32_main(void)                     /* aus f32thk.asm, Register in f_rg  */
         if (f_rg.vec == 6 && bswap())
             return;
     }
-    puts("Programm abgebrochen: Ausnahme ");
-    put_num(f_rg.vec, 0, 0);
-    puts(" bei ");
+    scopy(msg, "Programm abgebrochen: Ausnahme ", sizeof(msg));
+    i = slen(msg);
+    if (f_rg.vec > 9)
+        msg[i++] = (char)('0' + f_rg.vec / 10);
+    msg[i++] = (char)('0' + f_rg.vec % 10);
+    msg[i] = 0;
+    scat(msg, " bei ", sizeof(msg));
     hex(f_rg.eip);
     if (f_rg.vec == 14) {
-        puts(", Adresse ");
+        scat(msg, ", Adresse ", sizeof(msg));
         hex(f_rg.cr2);
     }
-    puts("\r\n");
+    say(msg);
     quit(255);
 }
 
@@ -1391,7 +1610,9 @@ void f32_main(void)                     /* aus f32thk.asm, Register in f_rg  */
 static struct { u8 id[16]; u16 type, mach; u32 ver, entry, phoff, shoff, flags;
                 u16 ehsize, phsize, phnum, shsize, shnum, shstr; } eh;
 static struct { u32 type, off, va, pa, fsz, msz, flags, align; } ph[16];
+#ifndef F32W
 static struct { u32 name, type, flags, addr, off, size, link, info, align, ent; } sh;
+#endif
 #pragma pack(pop)
 
 static int rd(unsigned h, u32 at, void *d, unsigned n)
@@ -1417,11 +1638,11 @@ static int part(unsigned h, u32 off, u32 va, u32 n)
 
 static void raus(const char *was)
 {
-    puts(was);
-    puts("\r\n");
+    say(was);
     DosExit(255);
 }
 
+#ifndef F32W
 /* Fensterprogramm? Abschnitt .atdos: "ATS1", dann 1 (kernel7/mksym.py) */
 static int fenster(unsigned h)
 {
@@ -1438,12 +1659,32 @@ static int fenster(unsigned h)
             return k[0] == 0x31535441UL && k[1] == 1;
     return 0;
 }
+#else
+/* Verbindung unter dem Namen des Programms (in p1) */
+static void verbinden(void)
+{
+    char n[10], *b = p1, *p;
+    unsigned i;
+    for (p = p1; *p; p++)
+        if (*p == '\\')
+            b = p + 1;
+    for (i = 0; i < 8 && b[i] && b[i] != '.'; i++)
+        n[i] = b[i];
+    n[i] = 0;
+    gui = dsp_init(n);
+    if (!gui)
+        raus("Dieses Programm braucht die Oberfl\x84" "che.");
+}
+#endif
 
 static void load(void)
 {
     unsigned h, i, s;
     u32 end = 0x400000UL, z;
     fapi_call(FAPI_MODULE, MODULE_NAME, 0, (unsigned)p1);
+#ifdef F32W
+    verbinden();
+#endif
     h = DosOpen(p1);
     if (FAPI_FAILED(h) || DosRead(h, &eh, sizeof(eh)) != sizeof(eh))
         raus("Lesefehler.");
@@ -1464,8 +1705,10 @@ static void load(void)
         if (z > end)
             end = z;
     }
+#ifndef F32W
     if (fenster(h))
-        raus("Dieses Programm braucht die Oberfl\x84" "che von AT-DOS 7.");
+        raus("Dieses Programm braucht FAPI32W.EXE.");
+#endif
     s = fapi_call(FAPI_SEGCTL, SEG_W32WIN, SLOTS, 0);
     if (FAPI_FAILED(s))
         raus("Zu wenig Speicher.");

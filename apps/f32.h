@@ -24,6 +24,8 @@ typedef unsigned char  u8;
 #define NK_PROC_START    7
 #define NK_PROC_KILL     8
 #define NK_PROC_INFO     9
+#define NK_THREAD_START 10
+#define NK_THREAD_EXIT  11
 #define NK_YIELD        12
 #define NK_MEM_ALLOC    13
 #define NK_MEM_FREE     14

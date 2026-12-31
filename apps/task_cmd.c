@@ -5475,11 +5475,24 @@ static void autochk(void)
 static int gui_kind(const char *path)
 {
     unsigned char *b = (unsigned char *)cbuf;
-    unsigned h = DosOpen(path);
+    unsigned h = DosOpen(path), k;
     int r = 0;
     if (FAPI_FAILED(h))
         return 0;
-    if (DosRead(h, b, 64) == 64 && b[0] == 'M' && b[1] == 'Z') {
+    k = DosRead(h, b, 64);
+    if (k == 64 && *(unsigned long *)b == 0x464C457FUL && b[46] == 40) {
+        /* FAPI32 (7.x): mit Fenstern, wenn ein Abschnitt "ATS1", 1 enthaelt */
+        unsigned long at = *(unsigned long *)(b + 32) + 16, pos;
+        for (k = b[48]; k && !r; k--, at += 40) {
+            pos = at;
+            if (FAPI_FAILED(DosSeek(h, &pos)) || DosRead(h, b, 4) != 4)
+                break;
+            pos = *(unsigned long *)b;
+            if (pos && !FAPI_FAILED(DosSeek(h, &pos)) && DosRead(h, b, 8) == 8 &&
+                *(unsigned long *)b == 0x31535441UL && b[4] == 1)
+                r = GK_WIN;
+        }
+    } else if (k == 64 && b[0] == 'M' && b[1] == 'Z') {
         unsigned long pos = *(unsigned long *)(b + 0x3C);
         unsigned n = FAPI_FAILED(DosSeek(h, &pos)) ? 0 : DosRead(h, b, 96);
         if (FAPI_FAILED(n) || n < 16)

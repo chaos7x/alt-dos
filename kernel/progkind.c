@@ -51,6 +51,27 @@ unsigned __far prog_kind(int drive, const char *path)
     return n;
 }
 
+/* ELF: ein Programm mit Fenstern hat einen Abschnitt, der mit "ATS1" und einer
+   1 beginnt (.atdos, kernel7/mksym.py). Jeder Abschnittskopf nennt bei 16 die
+   Stelle in der Datei */
+static unsigned elf_kind(void)
+{
+    unsigned long at = *(unsigned long *)(dk_hb + 32), off;
+    unsigned n = *(unsigned *)(dk_hb + 48);
+
+    if (*(unsigned *)(dk_hb + 46) != 40 || n > 64)
+        return PK_ELF;
+    for (; n; n--, at += 40) {
+        if (at > dk_f.size || ifs_read(&dk_f, at + 16, KDATA, (unsigned)dk_hb, 4) != 4)
+            break;
+        off = *(unsigned long *)dk_hb;
+        if (off && off < dk_f.size && ifs_read(&dk_f, off, KDATA, (unsigned)dk_hb, 8) == 8 &&
+            *(unsigned long *)dk_hb == 0x31535441UL && *(unsigned long *)(dk_hb + 4) == 1)
+            return PK_ELFW;
+    }
+    return PK_ELF;
+}
+
 /* Kopf der offenen Datei dk_f; dos = Art, wenn sie kein FX/NE ist */
 static unsigned kind(unsigned dos)
 {
@@ -59,10 +80,10 @@ static unsigned kind(unsigned dos)
     if (ifs_read(&dk_f, 0, KDATA, (unsigned)dk_hb, 64) != 64)
         return dos;
     /* ELF, 32 Bit, i386, feste Adresse: FAPI32-Programm der 7.x, der Wirt
-       FAPI32S.EXE startet es (docs/FAPI32S.md) */
+       FAPI32S.EXE startet es, eins mit Fenstern FAPI32W.EXE (docs/FAPI32S.md) */
     if (dk_hb[0] == 0x7F && dk_hb[1] == 'E' && dk_hb[2] == 'L' && dk_hb[3] == 'F')
         return dk_hb[4] == 1 && dk_hb[5] == 1 && dk_hb[16] == 2 && dk_hb[18] == 3 &&
-               !dk_hb[19] ? PK_ELF : PK_FX;
+               !dk_hb[19] ? elf_kind() : PK_FX;
     if (dk_hb[0] != 'M' || dk_hb[1] != 'Z')
         return dos;
     fx = dk_hb[0x3C] | (dk_hb[0x3D] << 8);

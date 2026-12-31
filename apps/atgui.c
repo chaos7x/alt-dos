@@ -30,6 +30,7 @@ static char qname[32];
 /* laufender Rahmen */
 static WORD fo, fd, fi, fnw;
 static BYTE fbat;
+WORD guii_room = 300;                   /* so viel hat ein Rahmen im Buendel */
 
 #define FW(o)    ((WORD __far *)FP(o))
 #define FR(o)    ((struct gnfr __far *)FP(o))
@@ -147,7 +148,7 @@ static void doproc(WORD off)
 /* ---- Rahmen bauen ----------------------------------------------------- */
 void gb(WORD fn, WORD nw, BYTE batch)
 {
-    if (batch && !flying && bat + GN_FRHDR + nw * 2 + 300 <= GN_BATCHEND) {
+    if (batch && !flying && bat + GN_FRHDR + nw * 2 + guii_room <= GN_BATCHEND) {
         fbat = 1;
         fo = bat;
     } else {
@@ -220,7 +221,7 @@ DWORD gcall(void)
     csp = o;
     return FR(o)->res;
 }
-static void gv(void)
+void gv(void)
 {
     if (fbat) {
         FR(fo)->size = fd - fo;

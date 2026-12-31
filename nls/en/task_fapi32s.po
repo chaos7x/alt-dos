@@ -22,8 +22,8 @@ msgstr "FAPI32S runs 7.x programs automatically."
 msgid "Kein FAPI32-Programm."
 msgstr "No FAPI32 program."
 
-msgid "Dieses Programm braucht die Oberfläche von AT-DOS 7."
-msgstr "This program needs the desktop of AT-DOS 7."
+msgid "Dieses Programm braucht FAPI32W.EXE."
+msgstr "This program needs FAPI32W.EXE."
 
 msgid "Zu wenig Speicher."
 msgstr "Out of memory."
