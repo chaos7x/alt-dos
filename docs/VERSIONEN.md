@@ -501,7 +501,7 @@ kommt erst in die 5.10, der SSH-Server gar nicht.
 | Nr. | Neuerung | Merkliste | Stand |
 |---|---|---|---|
 | 1 | CMD wie NT/4DOS: Verlauf mit Suche, Blöcke, `CALL :Marke`, `2>`, Strg+D (auch COMMAND.COM der Box) | 347, 307 | fertig 31.12.2026, QEMU |
-| 2 | Hängende Laufwerke und Karten zurücksetzen und wiederholen | 308 | offen |
+| 2 | Hängende Laufwerke und Karten zurücksetzen und wiederholen | 308 | fertig 31.12.2026, QEMU und 86Box (286) |
 | 3 | Tempo der Oberfläche: Word/Excel neu zeichnen, StretchBlt zeilenweise | 329, 320c | offen |
 | 4 | Lautstärken über den Neustart merken (`MIXER.INI`) | – | offen |
 | 5 | Netzwerkdrucker `LPR`, `NET USE LPTn` | 309 | offen |
@@ -514,7 +514,8 @@ kommt erst in die 5.10, der SSH-Server gar nicht.
 Fehler, die auch in der 5.8.1 stecken, behoben am 31.12.2026: CompactFlash
 an `IDE.SYS` (848Ah), mehrere Zeilen eines Treibers und fremde Treiber in
 SETUP, Interrupts ohne Ursache in `SB16.SYS`, Tabelle der Verknüpfung in
-StretchBlt (hier ohne Folgen), Grundstellung der Tseng-Einheit in `W32.SYS`.
+StretchBlt (hier ohne Folgen), Grundstellung der Tseng-Einheit in `W32.SYS`,
+Fehlercode von DosWrite auf eine nur zum Lesen geöffnete Datei (379).
 Prüfung: SETUP in QEMU, die übrigen in 86Box (`mr286`, 286/25, 4 MB).
 
 ## 5.8 (Weiterarbeit auf `5.x`, seit 25.12.2026)

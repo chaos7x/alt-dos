@@ -12,6 +12,17 @@
  *   hw_get16(p)         Wort aus dem DMA-Puffer, das die Karte schreibt
  *   hw_ins8/16, hw_outs8/16 (port, zeiger, anzahl)
  *                       Block ueber einen Datenport (nur Ports)
+ *   hw_outs32           ebenso, Doppelworte (286: zwei Worte an denselben
+ *                       Port)
+ *   HWREGS, hm_rd8/32, hm_wr8/16/32
+ *                       Register, die es nur im Speicher gibt (Grafik):
+ *                       Zeiger auf das eingeblendete Fenster
+ *   hm_outs32(p, s, n)  n Doppelworte dorthin, p laeuft mit (Datenfenster)
+ *   hm_copy(z, q, n)    n Byte aus einem oder in ein Speicherfenster der
+ *                       Karte, wortweise
+ *   hw_mul16(a, b)      16 x 16 = 32 Bit
+ *   hw_div16(x, d)      Rest << 16 | Quotient, beides 16 Bit: x >> 16 muss
+ *                       kleiner als d sein
  *   HW_ITEXT            16 Bit: setzt die Huelle, wenn der Speicher dessen,
  *                       was nur beim Start laeuft, danach frei wird
  *                       (Segment ITEXT)
@@ -29,6 +40,9 @@
 #pragma disable_message(202)           /* nicht jeder Kern braucht alles */
 typedef unsigned char  uint8_t;
 typedef unsigned short uint16_t;
+typedef signed short   int16_t;
+typedef signed char    int8_t;
+typedef long           int32_t;
 typedef unsigned long  uint32_t;
 typedef unsigned       hwreg_t;
 #define HWPTR   __far *
@@ -73,6 +87,15 @@ void hw_outs8(unsigned p, const HWMEM s, uint16_t n);
 void hw_outs16(unsigned p, const HWMEM s, uint16_t n);
 #pragma aux hw_outs16 = "push ds" "push es" "pop ds" "cld" "rep outsw" "pop ds" \
     __parm [__dx] [__es __si] [__cx] __modify __exact [__si __cx];
+#ifdef CPU386
+void hw_outs32(unsigned p, const HWMEM s, uint16_t n);
+#pragma aux hw_outs32 = "push ds" "push es" "pop ds" "cld" 0xF3 0x66 0x6F "pop ds" \
+    __parm [__dx] [__es __si] [__cx] __modify __exact [__si __cx];
+#else
+void hw_outs32(unsigned p, const HWMEM s, uint16_t n);
+#pragma aux hw_outs32 = "push ds" "push es" "pop ds" "cld" "shl cx,1" "rep outsw" \
+    "pop ds" __parm [__dx] [__es __si] [__cx] __modify __exact [__si __cx];
+#endif
 #define hw_rd8(b, r)        hw_in8((b) + (r))
 #define hw_rd16(b, r)       hw_in16((b) + (r))
 #define hw_rd32(b, r)       hw_in32((b) + (r))
@@ -80,6 +103,43 @@ void hw_outs16(unsigned p, const HWMEM s, uint16_t n);
 #define hw_wr16(b, r, v)    hw_out16((b) + (r), (uint16_t)(v))
 #define hw_wr32(b, r, v)    hw_out32((b) + (r), (v))
 #define hw_get16(p)         (*(volatile uint16_t __far *)(p))
+
+/* Register im Speicher: ein Segment. 32 Bit in einem Zug, denn viele
+   Register starten etwas - daher erst ab dem 386                        */
+#define HWREGS  volatile uint8_t __far *
+#define hm_rd8(b, r)        (*(volatile uint8_t __far *)((b) + (r)))
+#define hm_wr8(b, r, v)     (*(volatile uint8_t __far *)((b) + (r)) = (uint8_t)(v))
+#define hm_wr16(b, r, v)    (*(volatile uint16_t __far *)((b) + (r)) = (uint16_t)(v))
+#ifdef CPU386
+uint32_t hm_in32(volatile void __far *p);
+#pragma aux hm_in32 = "mov edx,es:[bx]" "mov ax,dx" "shr edx,16" \
+    __parm [__es __bx] __value [__dx __ax] __modify __exact [__ax __dx];
+void hm_out32(volatile void __far *p, uint32_t v);
+#pragma aux hm_out32 = "push ecx" "mov cx,dx" "shl ecx,16" "mov cx,ax" \
+    "mov es:[bx],ecx" "pop ecx" \
+    __parm [__es __bx] [__dx __ax] __modify __exact [];
+void hm_outs32(volatile void __far *p, const void __far *s, uint16_t n);
+#pragma aux hm_outs32 = "push ds" "mov ds,dx" 0xF3 0x66 0xA5 "pop ds" \
+    __parm [__es __di] [__dx __si] [__cx] __modify __exact [__si __di __cx];
+#define hm_rd32(b, r)       hm_in32((b) + (r))
+#define hm_wr32(b, r, v)    hm_out32((b) + (r), (v))
+#else
+void hm_outs32(volatile void __far *p, const void __far *s, uint16_t n);
+#pragma aux hm_outs32 = "push ds" "mov ds,dx" "shl cx,1" "rep movsw" "pop ds" \
+    __parm [__es __di] [__dx __si] [__cx] __modify __exact [__si __di __cx];
+#define hm_rd32(b, r)       (*(volatile uint32_t __far *)((b) + (r)))
+#define hm_wr32(b, r, v)    (*(volatile uint32_t __far *)((b) + (r)) = (v))
+#endif
+void hm_copy(HWMEM d, const HWMEM s, uint16_t n);
+#pragma aux hm_copy = "push ds" "mov ds,dx" "cld" "shr cx,1" "rep movsw" \
+    "adc cx,cx" "rep movsb" "pop ds" \
+    __parm [__es __di] [__dx __si] [__cx] __modify __exact [__si __di __cx];
+uint32_t hw_mul16(uint16_t a, uint16_t b);
+#pragma aux hw_mul16 = "mul dx" __parm [__ax] [__dx] __value [__dx __ax] \
+    __modify __exact [__ax __dx];
+uint32_t hw_div16(uint32_t x, uint16_t d);
+#pragma aux hw_div16 = "div bx" __parm [__dx __ax] [__bx] __value [__dx __ax] \
+    __modify __exact [__ax __dx];
 
 #else                                   /* 7.x: GCC, 32 Bit flach         */
 
@@ -130,7 +190,30 @@ static inline void hw_outs##n(hwreg_t p, const HWMEM d, uint16_t k) \
 }
 HW_BLK(8, "b")
 HW_BLK(16, "w")
+HW_BLK(32, "l")
 #undef HW_BLK
+
+#define HWREGS  volatile uint8_t *
+#define hm_rd8(b, r)        (*(volatile uint8_t *)((b) + (r)))
+#define hm_rd32(b, r)       (*(volatile uint32_t *)((b) + (r)))
+#define hm_wr8(b, r, v)     (*(volatile uint8_t *)((b) + (r)) = (uint8_t)(v))
+#define hm_wr16(b, r, v)    (*(volatile uint16_t *)((b) + (r)) = (uint16_t)(v))
+#define hm_wr32(b, r, v)    (*(volatile uint32_t *)((b) + (r)) = (v))
+#define hw_mul16(a, b)      ((uint32_t)(uint16_t)(a) * (uint16_t)(b))
+static inline uint32_t hw_div16(uint32_t x, uint16_t d)
+{
+    return (x % d) << 16 | x / d;
+}
+static inline void hm_outs32(volatile void *p, const void *s, uint32_t n)
+{
+    __asm__ volatile("rep movsl" : "+D"(p), "+S"(s), "+c"(n) : : "memory");
+}
+static inline void hm_copy(HWMEM d, const HWMEM s, uint16_t n)
+{
+    uint32_t c = n >> 1;
+    __asm__ volatile("cld; rep movsw; movl %3, %%ecx; rep movsb"
+                     : "+D"(d), "+S"(s), "+c"(c) : "r"((uint32_t)n & 1) : "memory");
+}
 
 typedef uint16_t __attribute__((may_alias, aligned(1))) hw_u16;
 #define hw_get16(p)         (*(volatile hw_u16 *)(p))

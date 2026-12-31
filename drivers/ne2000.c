@@ -19,6 +19,7 @@
  * /NOIRQ: Abfragebetrieb (Empfang beim Senden und aus dem Nachlauf).
  */
 #include "drvlib.h"
+#define NET_WATCH "NE2000"
 #include "netlib.h"
 #include "drvinfo.h"
 
@@ -90,6 +91,8 @@ static unsigned card_send(void __far *v)
         ne_send(&card, MK_FP(p->sel, p->off), p->len);
         rc = NS_OK;
     }
+    if (tx_stuck(rc != NS_OK))
+        ne_start(&card);
     ne_unmask(&card, 0);
     return rc;
 }

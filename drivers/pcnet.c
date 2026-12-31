@@ -28,6 +28,11 @@
  * PCNETISA.SYS dazu /P:300 (Port), /I:n (IRQ), /D:n (DMA-Kanal).
  */
 #include "drvlib.h"
+#ifdef ISA
+#define NET_WATCH "PCNETISA"
+#else
+#define NET_WATCH "PCNET"
+#endif
 #include "netlib.h"
 #include "drvinfo.h"
 
@@ -156,14 +161,6 @@ static void rx_give(unsigned i)         /* Empfangsplatz an die Karte       */
     d->stat = D_OWN;
 }
 
-#pragma code_seg("ITEXT", "ICODE")   /* nur beim INIT */
-static unsigned csr_rd(unsigned r)
-{
-    outw(io + RAP, r);
-    return inw(io + RDP);
-}
-#pragma code_seg("_TEXT", "CODE")
-
 static void csr_wr(unsigned r, unsigned v)
 {
     outw(io + RAP, r);
@@ -244,6 +241,96 @@ static void pc_irq(unsigned n)
     }
 }
 
+static unsigned csr_rd(unsigned r)
+{
+    outw(io + RAP, r);
+    return inw(io + RDP);
+}
+
+/* Ringe leeren und neu anfangen; CSR4 und Software-Stil bleiben beim
+   Anhalten stehen */
+static void build_rings(void)
+{
+    unsigned i;
+#ifdef ISA
+    if (sw0) {
+        unsigned __far *ib = MK_FP(bsel, O_IB);
+        for (i = 0; i < NRX; i++) {
+            RX0(i)[0] = (unsigned)RBUF(i);
+            rx_give(i);
+        }
+        for (i = 0; i < NTX; i++) {
+            unsigned __far *w = TX0(i);
+            w[0] = (unsigned)TBUF(i);
+            w[1] = (unsigned)(TBUF(i) >> 16) & 0xFF;
+            w[2] = w[3] = 0;
+        }
+        ib[0] = promisc ? 0x8000 : 0;
+        for (i = 0; i < 3; i++)
+            ib[1 + i] = reg.mac[2 * i] | (unsigned)reg.mac[2 * i + 1] << 8;
+        for (i = 0; i < 4; i++)
+            ib[4 + i] = 0xFFFF;         /* alle Mehrfachadressen           */
+        ib[8] = (unsigned)(bphys + O_RX);
+        ib[9] = 4 << 13 | ((unsigned)((bphys + O_RX) >> 16) & 0xFF);
+        ib[10] = (unsigned)(bphys + O_TX);
+        ib[11] = 3 << 13 | ((unsigned)((bphys + O_TX) >> 16) & 0xFF);
+    } else
+#endif
+    {
+        struct initblk __far *ib = MK_FP(bsel, O_IB);
+        for (i = 0; i < NRX; i++) {
+            struct desc __far *d = RXD(i);
+            d->base = RBUF(i);
+            d->rsv = 0;
+            rx_give(i);
+        }
+        for (i = 0; i < NTX; i++) {
+            struct desc __far *d = TXD(i);
+            d->base = TBUF(i);
+            d->blen = 0;
+            d->stat = 0;
+            d->mcnt = d->rsv = 0;
+        }
+        ib->mode = promisc ? 0x8000 : 0;
+        ib->lens = 4 << 4 | 3 << 12;    /* 16 Empfang, 8 Senden            */
+        for (i = 0; i < 6; i++)
+            ib->padr[i] = reg.mac[i];
+        ib->rsv = 0;
+        for (i = 0; i < 8; i++)
+            ib->ladrf[i] = 0xFF;        /* alle Mehrfachadressen           */
+        ib->rdra = bphys + O_RX;
+        ib->tdra = bphys + O_TX;
+    }
+    rxi = txi = txd = txn = 0;
+}
+
+/* Initialisierung anstossen; intr: IDON als Interrupt (IRQ-Suche).
+   Zaehlt statt ticks() - laeuft auch unter CLI. -> 1 = IDON */
+static unsigned try_init(unsigned intr)
+{
+    unsigned i, j;
+    csr_wr(0, C0_STOP);
+    csr_wr(1, (unsigned)(bphys + O_IB));
+    csr_wr(2, (unsigned)((bphys + O_IB) >> 16));
+    csr_wr(3, intr ? 0 : 0x0100);
+    csr_wr(0, C0_INIT | (intr ? C0_IENA : 0));
+    for (j = 0; j < 8; j++)
+        for (i = 0; i < 8000; i++)
+            if (csr_rd(0) & C0_IDON)
+                return 1;
+    csr_wr(0, C0_STOP);
+    return 0;
+}
+
+static void restart(void)
+{
+    csr_wr(0, C0_STOP);
+    build_rings();
+    if (try_init(0))
+        csr_wr(0, C0_IDON | C0_STRT | (irq_on ? C0_IENA : 0));
+    outw(io + RAP, 0);
+}
+
 static unsigned pc_send(void __far *v)
 {
     struct net_pkt __far *p = v;
@@ -257,8 +344,11 @@ static unsigned pc_send(void __far *v)
     tx_reap();
     if (txn >= NTX) {
         sti();
+        if (tx_stuck(1))
+            restart();
         return NS_FULL;
     }
+    (void)tx_stuck(0);
     t = MK_FP(bsel, O_TBUF + txi * BSZ);
     fmove(t, MK_FP(p->sel, p->off), len);
     while (len < 60)
@@ -394,23 +484,6 @@ static int reset_ok(void)               /* Reset, danach 16-Bit-Betrieb     */
     return csr_rd(0) == C0_STOP;
 }
 
-/* Initialisierung anstossen; intr: IDON als Interrupt (IRQ-Suche).
-   Zaehlt statt ticks() - laeuft auch unter CLI. -> 1 = IDON */
-static unsigned try_init(unsigned intr)
-{
-    unsigned i, j;
-    csr_wr(0, C0_STOP);
-    csr_wr(1, (unsigned)(bphys + O_IB));
-    csr_wr(2, (unsigned)((bphys + O_IB) >> 16));
-    csr_wr(3, intr ? 0 : 0x0100);
-    csr_wr(0, C0_INIT | (intr ? C0_IENA : 0));
-    for (j = 0; j < 8; j++)
-        for (i = 0; i < 8000; i++)
-            if (csr_rd(0) & C0_IDON)
-                return 1;
-    csr_wr(0, C0_STOP);
-    return 0;
-}
 
 /* Initialisierung mit Interrupt: IDON zieht die Leitung, IRR zeigt sie */
 #ifdef ISA
@@ -444,60 +517,6 @@ static unsigned init_irq(void)
 #endif
 
 /* Ringe und Initialisierungsblock im Stil der Karte anlegen */
-static void build_rings(void)
-{
-    unsigned i;
-#ifdef ISA
-    if (sw0) {
-        unsigned __far *ib = MK_FP(bsel, O_IB);
-        for (i = 0; i < NRX; i++) {
-            RX0(i)[0] = (unsigned)RBUF(i);
-            rx_give(i);
-        }
-        for (i = 0; i < NTX; i++) {
-            unsigned __far *w = TX0(i);
-            w[0] = (unsigned)TBUF(i);
-            w[1] = (unsigned)(TBUF(i) >> 16) & 0xFF;
-            w[2] = w[3] = 0;
-        }
-        ib[0] = promisc ? 0x8000 : 0;
-        for (i = 0; i < 3; i++)
-            ib[1 + i] = reg.mac[2 * i] | (unsigned)reg.mac[2 * i + 1] << 8;
-        for (i = 0; i < 4; i++)
-            ib[4 + i] = 0xFFFF;         /* alle Mehrfachadressen           */
-        ib[8] = (unsigned)(bphys + O_RX);
-        ib[9] = 4 << 13 | ((unsigned)((bphys + O_RX) >> 16) & 0xFF);
-        ib[10] = (unsigned)(bphys + O_TX);
-        ib[11] = 3 << 13 | ((unsigned)((bphys + O_TX) >> 16) & 0xFF);
-    } else
-#endif
-    {
-        struct initblk __far *ib = MK_FP(bsel, O_IB);
-        for (i = 0; i < NRX; i++) {
-            struct desc __far *d = RXD(i);
-            d->base = RBUF(i);
-            d->rsv = 0;
-            rx_give(i);
-        }
-        for (i = 0; i < NTX; i++) {
-            struct desc __far *d = TXD(i);
-            d->base = TBUF(i);
-            d->blen = 0;
-            d->stat = 0;
-            d->mcnt = d->rsv = 0;
-        }
-        ib->mode = promisc ? 0x8000 : 0;
-        ib->lens = 4 << 4 | 3 << 12;    /* 16 Empfang, 8 Senden            */
-        for (i = 0; i < 6; i++)
-            ib->padr[i] = reg.mac[i];
-        ib->rsv = 0;
-        for (i = 0; i < 8; i++)
-            ib->ladrf[i] = 0xFF;        /* alle Mehrfachadressen           */
-        ib->rdra = bphys + O_RX;
-        ib->tdra = bphys + O_TX;
-    }
-    rxi = txi = txd = txn = 0;
-}
 
 static unsigned chip(void)              /* CSR88/89 -> Index in names      */
 {

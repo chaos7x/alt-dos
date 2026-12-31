@@ -2018,9 +2018,9 @@ ersetzen, wenn es leer ist und `is_shell` zutrifft.
 fd1a670, apps/task_cmd.c `line_eof`/`read_line`, 286-tauglich) und ebenso
 COMMAND.COM der DOS-Box (main 2ff03b6, `freedos/COMMAND.COM` samt
 `freedos/patches/freecom-strg-d.patch`). Neue Funktion.
-(308) teilweise (28.12.2026: `dma_xfer` in ide.c liest den Status vor dem
+(308) erledigt 31.12.2026 (5.9, `docs/TREIBER.md` „Wenn ein Laufwerk hängt“; zuerst 28.12.2026: `dma_xfer` in ide.c liest den Status vor dem
   Anhalten, DF gilt als Fehler, auch beim Schreiben per PIO; 5.x kennt kein PCI,
-  der DMA-Weg läuft dort nie), Rest offen – Treiber setzen hängende Laufwerke und Karten zurück (main
+  der DMA-Weg läuft dort nie) – Treiber setzen hängende Laufwerke und Karten zurück (main
   52866041, 6.9; `docs/TREIBER.md` „Wenn ein Laufwerk hängt oder Fehler
   meldet“, `docs/NETZWERK.md` „Wenn eine Karte nicht mehr sendet“): IDE.SYS,
   `drivers/scsierr.h` und alle SCSI-Treiber, USB (`UD_RESET`), `tx_stuck` in
@@ -2300,7 +2300,7 @@ FX-Programmen ihren eigenen Pfad (main 45e6e2f7: `fx_setpath`/`ne_modname` in
 `kernel/neload.c`, `start_fx`; hier gibt es keinen Taskbereich `TD_PATH`, der Pfad
 braucht ein eigenes Kernelsegment wie `NEX()`).
 
-(379) offen (kleine Fehlerbehebung) – `DosWrite` auf eine nur zum Lesen geöffnete
+(379) erledigt 31.12.2026 (5.9) (kleine Fehlerbehebung) – `DosWrite` auf eine nur zum Lesen geöffnete
 Datei meldet FAPI_ERR_WRITE statt FAPI_ERROR (main be711b8a: `FAPI_WRITE` in kernel.c,
 dazu der Prüffall und die Referenz zu `DosGetEnv`); in 5.8.1 und 6.8.2 noch so.
 

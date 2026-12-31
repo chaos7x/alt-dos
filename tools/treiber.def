@@ -39,7 +39,8 @@ BASEDEV=AHA154X.SYS
 REM IDE/ATAPI, MFM/RLL/ESDI. /NOIRQ = Abfragebetrieb
 BASEDEV=IDE.SYS
 @treiber NCR5380.SYS PLATTE AN
-REM Trantor T130B (NCR 53C400). /P:350|340|250|240 Port, /PIO ohne Block
+REM Trantor T130B (NCR 53C400). /P:350|340|250|240 Port, /PIO ohne Block,
+REM /NOPAR = Paritaet nicht pruefen (sehr alte Laufwerke)
 BASEDEV=NCR5380.SYS
 @treiber MOUSE.SYS MAUS AN
 REM Maus: sucht PS/2, seriell, Bus. /PS2 /COM1 /COM2 /BUS legt fest,

@@ -149,7 +149,9 @@ static void dor(void)
     outb(DOR, DOR_RUN | sel_drv | (motors << 4));
 }
 
-/* Laufwerk waehlen, Motor an (Anlauf 300 ms schlafend), Datenrate */
+/* Laufwerk waehlen, Motor an (Anlauf schlafend: 300 ms, 5,25 Zoll 500 ms -
+   vorher dreht die Scheibe zu langsam, Schreiben wuerde Spuren verderben),
+   Datenrate */
 static void select(int d)
 {
     const struct ffmt *f = F(d);
@@ -160,7 +162,7 @@ static void select(int d)
         motors |= (unsigned char)(1 << d);
         dor();
         irq_off();
-        proc_block(SLEEP_EVENT, 30);            /* andere laufen weiter  */
+        proc_block(SLEEP_EVENT, fd[d].type <= 2 ? 50 : 30);     /* andere laufen weiter  */
     } else
         dor();
     if (f->rate != cur_rate) {
@@ -201,8 +203,10 @@ static int recalibrate(int d)
         fdc_irq = 0;
         fdc_out(0x07);
         fdc_out((unsigned char)d);
-        if (wait_irq(300))
+        if (wait_irq(300)) {                    /* haengt: sonst bliebe   */
+            ctl_reset();                        /* er fuer immer stehen   */
             return -1;
+        }
         sense_int(&st0, &cyl);
         if (cyl == 0) {
             fd[d].pcyl = 0;
@@ -212,8 +216,10 @@ static int recalibrate(int d)
     return -1;
 }
 
-/* Kopf auf den (logischen) Zylinder; Doppelschritt bei 360 KB im 1,2 MB */
-static int seek(int d, unsigned cyl, unsigned head)
+/* Kopf auf den (logischen) Zylinder; Doppelschritt bei 360 KB im 1,2 MB.
+   Vor dem Schreiben darf der Kopf 15 ms zur Ruhe kommen (beim Lesen
+   faellt ein zu frueher Versuch an der Pruefsumme auf) */
+static int seek(int d, unsigned cyl, unsigned head, int write)
 {
     int st0, c;
     unsigned p = cyl << F(d)->dstep;
@@ -223,14 +229,20 @@ static int seek(int d, unsigned cyl, unsigned head)
     fdc_out(0x0F);
     fdc_out((unsigned char)((head << 2) | d));
     fdc_out((unsigned char)p);
-    if (wait_irq(300))
+    if (wait_irq(300)) {
+        ctl_reset();
         return -1;
+    }
     sense_int(&st0, &c);
     if (c != (int)p) {
         fd[d].pcyl = 0xFF;
         return -1;
     }
     fd[d].pcyl = (unsigned char)p;
+    if (write) {
+        irq_off();
+        proc_block(SLEEP_EVENT, 3);
+    }
     return 0;
 }
 
@@ -267,7 +279,7 @@ static int xfer_once(int d, unsigned cyl, unsigned head, unsigned s, unsigned e,
                      int write)
 {
     const struct ffmt *f = F(d);
-    if (seek(d, cyl, head))
+    if (seek(d, cyl, head, write))
         return -1;
     dma_setup(tb_lin + ((unsigned long)(s - 1) << 9), (e - s + 1) << 9, write);
     fdc_irq = 0;
@@ -470,8 +482,9 @@ int __far fd_check(int d)
         fdc_out(0x0F);
         fdc_out((unsigned char)d);
         fdc_out(1);
-        wait_irq(300);
-        {
+        if (wait_irq(300))
+            ctl_reset();
+        else {
             int st0, c;
             sense_int(&st0, &c);
         }
@@ -536,7 +549,7 @@ int __far fd_format(int d, unsigned cyl, unsigned head, unsigned blocks)
             t[i * 4 + 2] = (unsigned char)(i + 1);
             t[i * 4 + 3] = 2;
         }
-        if (seek(d, cyl, head)) {
+        if (seek(d, cyl, head, 1)) {
             recalibrate(d);
             continue;
         }
@@ -548,7 +561,11 @@ int __far fd_format(int d, unsigned cyl, unsigned head, unsigned blocks)
         fdc_out(f->spt);
         fdc_out(f->fgap);
         fdc_out(0xF6);                          /* Fuellbyte              */
-        rc = wait_irq(300) ? -1 : result();
+        if (wait_irq(300)) {
+            ctl_reset();
+            rc = -1;
+        } else
+            rc = result();
         if (rc == 0 || rc == WP_ERR)
             break;
         recalibrate(d);

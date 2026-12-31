@@ -32,6 +32,11 @@
  * Linux wd.c/3c503.c und 86Box net_wd8003.c/net_3c503.c nur gelesen.
  */
 #include "drvlib.h"
+#ifdef EL2
+#define NET_WATCH "3C503"
+#else
+#define NET_WATCH "WD8003"
+#endif
 #include "netlib.h"
 #include "drvinfo.h"
 
@@ -257,10 +262,19 @@ static unsigned card_send(void __far *v)
     if (!irq_on)
         service();                      /* ohne IRQ: hier nachsehen        */
     if (txbusy) {
-        if (rd(CR) & C_TXP)
+        if (rd(CR) & C_TXP) {
+            if (tx_stuck(1)) {          /* Sender steht: Karte anhalten,  */
+                wr(CR, C_NODMA | C_STOP);       /* Empfangsring bleibt    */
+                for (n = 0; n < 5000; n++)
+                    (void)rd(ISR);
+                txbusy = 0;
+                wr(CR, C_NODMA | C_START);
+            }
             return NS_FULL;
+        }
         txbusy = 0;                     /* fertig, IRQ kam nicht           */
     }
+    (void)tx_stuck(0);
     t = win(txpage);
     mem16_on();
     fmove(t, MK_FP(p->sel, p->off), len);

@@ -366,3 +366,40 @@ CLAUDE.md nur noch mit Regeln und Verweisen). Text unverändert.
   findet jeweils genau die gesteckte: WD8003EB
   280h/IRQ 3, 3C503 300h/IRQ 3, 3C509B 300h/IRQ 10, Am79C960 300h/IRQ 3/
   DMA 5.
+
+## Wenn ein Laufwerk hängt oder Fehler meldet (5.9, 31.12.2026, aus 6.9)
+
+Grundsatz: lange genug warten, dann zurücksetzen und wiederholen, und jeden
+Rest als Fehler melden (Abgleich mit Linux 6.12, nur gelesen).
+
+**IDE.SYS**: Lesen und Schreiben warten 30 s (vorher 3 s: eine Platte, die
+Sektoren umlagert oder anläuft, galt als kaputt), das Leeren des Caches 60 s.
+Danach setzt der Treiber den Kanal zurück (SRST), wartet bis 31 s, stellt alle
+Geräte daran neu ein und wiederholt. Hilft das nicht, gelten für den Kanal
+kurze Fristen, bis wieder ein Auftrag gelingt. DF (Gerätefehler) zählt als
+Fehler.
+
+**SCSI** (`drivers/scsierr.h`, AHA154X und NCR5380): 30 s je Befehl. BUSY und
+voller Befehlspuffer werden bis zu 30 s lang wiederholt. Sense Key 1 (Laufwerk
+hat selbst berichtigt) ist kein Fehler mehr und steht im DMESG: häuft es sich,
+stirbt die Platte. Fehlen bei READ/WRITE Daten, ist das ein Fehler.
+`NCR5380.SYS` prüft die Parität am Bus, `/NOPAR` schaltet das ab (sehr alte
+Laufwerke ohne Parität), und befreit beim Start einen Bus, den das BIOS
+belegt hinterließ.
+
+**Disketten** (`kernel/floppy.c`): Bleibt der Controller beim Suchen,
+Rückstellen oder Formatieren stehen, wird er zurückgesetzt (vorher ging bis
+zum Neustart nichts mehr). 5,25-Zoll-Laufwerke bekommen 500 ms Anlauf, vor dem
+Schreiben ruht der Kopf nach einem Spurwechsel.
+
+**Netzkarten** (`tx_stuck()` in `drivers/netlib.h`: NE2000, WD8003, 3C503,
+3C509, PCNETISA): Sind die Sendepuffer 3 Sekunden lang voll, obwohl gesendet
+werden soll, richtet der Treiber den Sender neu ein. Der 1., 2., 4. … Neustart
+steht im DMESG. Was in den Puffern lag, geht verloren; TCP holt es nach.
+
+Geprüft in QEMU: Kopieren mit einmaligem und dauerndem Schreibfehler, dazu ein
+Testbau, der jeden 60. IDE-Befehl verschluckt, und einer, der die NE2000 immer
+wieder neu einrichtet. In 86Box (`mr286`, 286/25, 4 MB): AHA-154xC, Trantor
+T130B, Diskette 1,44 MB, IDE mit verschluckten Befehlen und alle fünf
+Netzkarten mit erzwungenen Neustarts, Dateien jedes Mal gleich. Nicht prüfbar:
+Parität, BUSY, Reset des SCSI-Busses nach einem echten Hänger.
