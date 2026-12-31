@@ -1,7 +1,6 @@
-# alt-dos – AT-DOS 5.8.2 (Zweig `5.8`, Release `v5.8.2`; Weiterarbeit auf `5.x`): grafische Oberfläche mit Windows-3.1-Programmen auf dem 286
+# alt-dos – AT-DOS 5.9 (Zweig `5.9`, Release `v5.9`; Weiterarbeit auf `5.x`): grafische Oberfläche mit Windows-3.1-Programmen auf dem 286
 
-Zum Ausprobieren gibt es die **5.9 als Testfassung** (Release `test-5.9`,
-Zweig `5.9`), was neu ist, steht in `docs/releases/5.9.md`.
+Was in der 5.9 neu ist, steht in `docs/releases/5.9.md`.
 
 **AT-DOS** ist ein Hobby-Betriebssystem aus einer alternativen Zeitlinie.
 1986 zeigte Microsoft mit dem „Multitasking-DOS 4.0“ einen eigenen Weg zu
