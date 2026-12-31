@@ -8,7 +8,9 @@ startet sogar Programme für Windows 3.1.**
 Aktuelle Version: **6.8.1** (fertig, zum Herunterladen,
 [was neu ist](docs/releases/6.8.md),
 [Korrekturen in 6.8.1](docs/releases/6.8.1.md)), für den 286 **5.8**
-([was neu ist](https://github.com/chaos7x/alt-dos/releases/tag/v5.8)).
+([was neu ist](https://github.com/chaos7x/alt-dos/releases/tag/v5.8)). Als
+Nächstes kommt **6.9**, die Testfassung `test-6.9` liegt schon bereit
+([was neu ist](docs/releases/6.9.md)).
 Geprüft ist AT-DOS in den Emulatoren 86Box und QEMU. Auf echten Rechnern
 bitte nur mit einer Datensicherung.
 
@@ -132,8 +134,9 @@ heraus, was der 386 kann.
 
 Fertige Abbilder (Disketten und Festplatte) liegen unter
 [Releases](https://github.com/chaos7x/alt-dos/releases): **v6.8.1** ist die
-fertige Version, **v5.8** die für den 286 und **latest** der neueste
-Zwischenstand der nächsten Version (kann Fehler enthalten).
+fertige Version, **v5.8** die für den 286, **test-6.9** die Testfassung der
+nächsten Version und **latest** der neueste Zwischenstand (beide können Fehler
+enthalten).
 
 Was im Release liegt:
 
@@ -199,7 +202,7 @@ Welche nachgebildeten Maschinen genau getestet werden, steht in
 | 6.6 / 6.6.1 / 6.6.2 | 386 | fertig: schnellere Oberfläche, HPFS, USB, mehr Windows-Programme |
 | 6.7 / 6.7.1 | 386 | fertig: Deutsch und Englisch, Festplatten- und Geräte-Manager, USB-Tastatur, -Maus und serielle USB-Adapter, Textprogramme für OS/2 1.x, mehr Zubehör |
 | **6.8 / 6.8.1** | 386 | **fertig, aktuelle Version**: erste 32-Bit-Windows-Programme wie FreeCell, WinImage und WinZip; neues Zubehör (Schreibprogramm, Terminal, Kalender …); eine Hilfe zu jedem Programm der Oberfläche (F1); Mausrad und rechte Maustaste |
-| 6.9 | 386 | in Arbeit: Treiber, die mit Fehlern echter Platten, Kabel und Karten besser umgehen; SSH-Server; Anmeldung per SSH mit Schlüsseldatei; Disketten und Platten blockweise kopieren (DD), Netzverkehr ansehen (TCPDUMP); kurze Nachrichten an andere Rechner im Netz, auch an WinPopup von Windows für Workgroups; neu eingebaute PCI-Karten beim Start erkennen und den Treiber anbieten; Befehlszeile mit langem, durchsuchbarem Verlauf und Stapeldateien wie unter Windows NT |
+| 6.9 | 386 | in Prüfung (Testfassung *test-6.9*): Musik in vielen Formaten (MP3, AAC, FLAC …); Treiber für PCI-Soundkarten und mehr Grafikkarten; Treiber, die mit Fehlern echter Platten, Kabel und Karten besser umgehen; SSH-Server; Anmeldung per SSH mit Schlüsseldatei; Disketten und Platten blockweise kopieren (DD), Netzverkehr ansehen (TCPDUMP); kurze Nachrichten an andere Rechner im Netz, auch an WinPopup von Windows für Workgroups; neu eingebaute PCI-Karten beim Start erkennen und den Treiber anbieten; Befehlszeile mit langem, durchsuchbarem Verlauf und Stapeldateien wie unter Windows NT |
 | 7.0 | 486 und neuer | geplant: 32 Bit |
 
 Was in welcher Version dazukam, steht in

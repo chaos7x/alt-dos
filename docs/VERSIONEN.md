@@ -27,6 +27,11 @@ AT-DOS 6.9 (seit 28.12.2026 auf `main`, nach der Freigabe der 6.8):
 `VERSION` auf `main` steht auf 6.9 (`FAPI_VERSION` 065Ah, OEM „ATDOS6.9“).
 Fehlerbehebungen für 6.8 weiter auf `main`, auf Wort des Nutzers per
 `cherry-pick -x` auf `6.8`. Vorgesehen: `docs/FAHRPLAN.md` „6.9“.
+Zur Prüfung seit 31.12.2026: Zweig `6.9` = Stand von `main` nach der
+Durchsicht der Quellen (Teile 1 bis 31). Ein Push dorthin baut per CI nur die
+Testfassung `test-6.9` (Vorabversion), `v6.8.1` bleibt die neueste. Text:
+`docs/releases/6.9.md`. Fehlerbehebungen auf `main` und per
+`cherry-pick -x` auf `6.9`.
 Seit 28.12.2026 setzen die Treiber hängende Platten, Netzkarten und
 Diskettencontroller zurück und wiederholen (Abgleich mit Linux 6.12, Pakete B
 bis D, F, G und I: `docs/TREIBER.md` „Wenn ein Laufwerk hängt oder Fehler

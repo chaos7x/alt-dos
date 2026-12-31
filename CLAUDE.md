@@ -63,6 +63,12 @@ Gefundene Fehler auf `main` beheben und ohne Rückfrage per
 (Entscheidung des Nutzers, 29.12.2026). Geprüft nur in 86Box und QEMU, das steht so im
 Release-Text (`docs/releases/6.8.md`, `6.8.1.md`).
 
+**6.9 in Prüfung** (seit 31.12.2026): Zweig `6.9` = `main` nach der
+Durchsicht der Quellen, ein Push dorthin baut nur `test-6.9`
+(Vorabversion). Fehlerbehebungen auf `main` und per `cherry-pick -x` auf
+`6.9` (dazu wie bisher `6.8` und `5.8`), nichts Neues. Freigabe als `v6.9`
+erst auf Wort des Nutzers, 6.10 beginnt danach (`docs/VERSIONEN.md`).
+
 AT-DOS 6.6 ist fertig (Entscheidung des Nutzers, 23.12.2026: „Beide
 freigeben“): Zweig `6.6` = Stand der Freigabe, ein Push dorthin baut per
 CI das Release `v6.6` (neueste, löscht `test-6.6`); `v6.5.1` seitdem mit
