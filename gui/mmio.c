@@ -385,7 +385,7 @@ WORD API mmioOpen(LPSTR name, struct minfo FAR *in, DWORD fl)
     }
     if (in && in->fccIOProc == FOURCC_MEM) {
         /* Speicherdatei: der ganze Inhalt ist der Puffer */
-        if (!in->pchBuffer) {
+        if (!in->pchBuffer && in->cchBuffer) {
             in->wErrorRet = MMIOERR_OUTOFMEMORY;
             return 0;
         }
@@ -451,7 +451,7 @@ long API mmioRead(WORD h, PB p, long n)
     if (!m)
         return -1;
     if (!buffered(m))
-        return raw_rw(m, 0, p, n);
+        return m->mem ? 0 : raw_rw(m, 0, p, n);
     while (n > 0) {
         WORD av = OFFOF(m->i.pchEndRead) > OFFOF(m->i.pchNext) ?
                   OFFOF(m->i.pchEndRead) - OFFOF(m->i.pchNext) : 0, k;
@@ -482,7 +482,9 @@ long API mmioWrite(WORD h, const char FAR *src, long n)
     if (!m)
         return -1;
     if (!buffered(m))
-        return raw_rw(m, 1, p, n);
+        return m->mem ? -1 : raw_rw(m, 1, p, n);
+    if (m->mem && n > (long)(OFFOF(m->i.pchEndWrite) - OFFOF(m->i.pchNext)))
+        return -1;                      /* passt nicht: gar nichts        */
     while (n > 0) {
         WORD room = OFFOF(m->i.pchEndWrite) - OFFOF(m->i.pchNext), k;
         if (!room) {
@@ -717,7 +719,8 @@ WORD API mmioDescend(WORD h, struct mmck FAR *ck, const struct mmck FAR *par, WO
                 return MMIOERR_CHUNKNOTFOUND;
         if (!want || (ck0.ckid == want && (!wtype || ck0.fccType == wtype)))
             break;
-        if (mmioSeek(h, ck0.dwDataOffset + ck0.cksize + (ck0.cksize & 1), 0) < 0)
+        if (ck0.cksize > 0x7FFFFFF0UL - ck0.dwDataOffset ||     /* kaputt */
+            mmioSeek(h, ck0.dwDataOffset + ck0.cksize + (ck0.cksize & 1), 0) < 0)
             return MMIOERR_CHUNKNOTFOUND;
     }
     fmemcpy(ck, &ck0, sizeof(ck0));

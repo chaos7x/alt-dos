@@ -13,12 +13,13 @@
  * Der Kernel gibt je AT-DOS-Task einen MIDI- und einen FM-Platz her - die
  * GUI ist ein Task: ein Programm (oder der Sequenzer) zur Zeit.
  *
- * Sequenzer: Datei bis 48 KB in einem Segment, Spuren zusammengefuehrt,
+ * Sequenzer: Datei bis knapp 64 KB in einem Segment, Spuren zusammengefuehrt,
  * Tempo-Wechsel, Zeit in Mikrosekunden. Gespielt wird aus mm_pump nach
  * timeGetTime; Springen spielt die Datei stumm bis zur Stelle durch
  * (Programme und Regler gehen dabei hinaus, Noten nicht).
  */
 #include "mm.h"
+BOOL API IsWindow(HWND h);
 
 #define HMO     0x0D01
 #define MHDR_DONE       0x01
@@ -63,6 +64,10 @@ static const struct patch __far drum[5] = {
     { 0x0E, 0x0F, 0x00, 0x04, 0xF2, 0xF2, 0x63, 0x64, 0, 0, 0x0E }
 };
 static const char __far s_busy[] = "Das MIDI-Ger\xE4t ist noch besch\xE4" "ftigt.";
+static const char __far s_unprep[] = "Der Puffer ist nicht vorbereitet.";
+static const char __far s_still[] = "Es wird noch abgespielt.";
+static const char __far s_nomap[] = "Die aktuelle MIDI-Einrichtung fehlt.";
+static const char __far s_nodev[] = "Ein MIDI-Ger\xE4t der Einrichtung ist nicht installiert.";
 static const char __far s_map[] = "MIDI-Mapper";
 static const char __far s_port[] = "AT-DOS MIDI-Anschluss";
 static const char __far s_fm[] = "AT-DOS FM-Synthese";
@@ -87,8 +92,6 @@ static const WORD __far fntab[128] = {
     0x1FFF, 0x1FFF, 0x1FFF, 0x1FFF, 0x1FFF, 0x1FFF, 0x1FFF, 0x1FFF
 };
 
-#define NTRK    32
-struct trk { WORD pos, end; DWORD next; BYTE rs, done; };
 struct mdst {
     /* Ausgabe */
     BYTE  who;                          /* 0 zu, 1 Programm, 2 Sequenzer  */
@@ -104,17 +107,7 @@ struct mdst {
     BYTE  prog[16], vol[16];
     BYTE  mb[256];
     WORD  mbn;
-    /* Sequenzer */
-    WORD  fsel;                         /* Datei                          */
-    WORD  fsize;
-    WORD  div;                          /* Ticks je Viertel               */
-    DWORD lenus;                        /* Laenge in Mikrosekunden        */
-    BYTE  ntrk, play, ended, mute;
-    struct trk t[NTRK];
-    DWORD tick, us, tempo;              /* Stand der Auswertung           */
-    DWORD t0;                           /* timeGetTime bei Stelle 0       */
-    DWORD pos;                          /* Stelle (ms), wenn angehalten   */
-    DWORD to;                           /* Ende der Wiedergabe (ms)       */
+    struct sqst q;                      /* Sequenzer: Geraet am Zug       */
     char  path[264];
     BYTE  caps[52];
 };
@@ -362,6 +355,10 @@ void md_short(DWORD m)
     if (st >= 0xF0) {                   /* System: nur an den Anschluss */
         if (M->kind == 1) {
             mpu_byte(st);
+            if (st >= 0xF1 && st <= 0xF3)       /* F1/F3 ein, F2 zwei Byte */
+                mpu_byte(d1);
+            if (st == 0xF2)
+                mpu_byte(d2);
             mpu_flush();
         }
         return;
@@ -405,17 +402,22 @@ WORD API midiOutGetDevCaps(WORD dev, void FAR *p, WORD sz)
 }
 WORD API midiOutGetErrorText(WORD e, LPSTR buf, WORD n)
 {
-    if (e == MIDIERR_NOTREADY && buf && n) {
-        fstrncpy(buf, s_busy, n);
+    if (e >= 64 && e <= 68 && buf && n) {       /* MIDIERR_BASE + 0..4   */
+        fstrncpy(buf, e == 64 ? s_unprep : e == 65 ? s_still : e == 66 ? s_nomap :
+                      e == MIDIERR_NOTREADY ? s_busy : s_nodev, n);
         return 0;
     }
+    if (e >= 32)                                /* WAVERR_* nicht hier    */
+        e = 0xFFFF;
     return mm_errtext(e, buf, n);
 }
 static WORD midiOutOpen_u(WORD FAR *ph, WORD dev, DWORD cb, DWORD inst, DWORD flags)
 {
     WORD r;
-    if (md_sel && M->who == 2)          /* Sequenzer haelt ihn          */
-        sq_halt();
+    if ((flags & CALLBACK_TYPEMASK) == CALLBACK_WINDOW && !IsWindow(LOWORD(cb)))
+        return MMSYSERR_INVALPARAM;
+    if (md_sel && M->who == 2)          /* Sequenzer haelt ihn: mci_poll */
+        sq_halt();                      /* meldet es                     */
     if ((r = md_open(dev, 1)) != 0)
         return r;
     M->task = cur_task;
@@ -453,9 +455,10 @@ WORD API midiOutClose(WORD h)
 }
 WORD API midiOutPrepareHeader(WORD h, MIDIHDR FAR *m, WORD sz)
 {
-    (void)sz;
     if (!mo_ok(h))
         return MMSYSERR_INVALHANDLE;
+    if (!m || sz < sizeof(MIDIHDR))
+        return MMSYSERR_INVALPARAM;
     m->dwFlags |= MHDR_PREPARED;
     return 0;
 }
@@ -464,6 +467,8 @@ WORD API midiOutUnprepareHeader(WORD h, MIDIHDR FAR *m, WORD sz)
     (void)sz;
     if (!mo_ok(h))
         return MMSYSERR_INVALHANDLE;
+    if (!m)
+        return MMSYSERR_INVALPARAM;
     m->dwFlags &= ~MHDR_PREPARED;
     return 0;
 }
@@ -489,6 +494,8 @@ static WORD midiOutLongMsg_u(WORD h, MIDIHDR FAR *m, WORD sz)
     (void)sz;
     if (!mo_ok(h))
         return MMSYSERR_INVALHANDLE;
+    if (!m)
+        return MMSYSERR_INVALPARAM;
     if (!(m->dwFlags & MHDR_PREPARED))
         return 64;                      /* MIDIERR_UNPREPARED          */
     if (M->kind == 1) {
@@ -546,7 +553,7 @@ void md_task_end(int t)
 }
 
 /* ---- Sequenzer ----------------------------------------------------------- */
-#define FB(o)   (((BYTE FAR *)MKFP(M->fsel, 0))[o])
+#define FB(o)   (((BYTE FAR *)MKFP(M->q.fsel, 0))[o])
 
 static DWORD vlq(struct trk FAR *k)
 {
@@ -558,7 +565,12 @@ static DWORD vlq(struct trk FAR *k)
         b = FB(k->pos++);
         v = (v << 7) | (b & 0x7F);
     } while (b & 0x80);
-    return v;
+    return v & 0x0FFFFFFFUL;            /* mehr als vier Byte: kaputt    */
+}
+/* Daten eines Ereignisses ueberspringen, nie ueber die Spur hinaus */
+static void skip(struct trk FAR *k, DWORD n)
+{
+    k->pos = n < (DWORD)(k->end - k->pos) ? k->pos + (WORD)n : k->end;
 }
 static DWORD be32(WORD o)
 {
@@ -568,14 +580,14 @@ static DWORD be32(WORD o)
 static void sq_rewind(void)
 {
     WORD i, o = 14;
-    M->ntrk = 0;
-    for (i = 0; o + 8 <= M->fsize && M->ntrk < NTRK; i++) {
+    M->q.ntrk = 0;
+    for (i = 0; o + 8 <= M->q.fsize && M->q.ntrk < NTRK; i++) {
         DWORD len = be32(o + 4);
         struct trk FAR *k;
-        if (o + 8 + len > M->fsize)
-            len = M->fsize - o - 8;
+        if (o + 8 + len > M->q.fsize)
+            len = M->q.fsize - o - 8;
         if (be32(o) == 0x4D54726BUL) {          /* "MTrk" */
-            k = &M->t[M->ntrk++];
+            k = &M->q.t[M->q.ntrk++];
             k->pos = o + 8;
             k->end = (WORD)(o + 8 + len);
             k->rs = 0;
@@ -584,9 +596,9 @@ static void sq_rewind(void)
         }
         o += 8 + (WORD)len;
     }
-    M->tick = M->us = 0;
-    M->tempo = 500000UL;
-    M->ended = 0;
+    M->q.tick = M->q.us = 0;
+    M->q.tempo = M->q.smpte ? 1000000UL : 500000UL;
+    M->q.ended = 0;
 }
 /* naechstes Ereignis auswerten; -> 0 Ende. out: Noten ausgeben */
 static int sq_step(int out)
@@ -595,14 +607,14 @@ static int sq_step(int out)
     WORD i;
     BYTE st, d1, d2;
     DWORD dt;
-    for (i = 0; i < M->ntrk; i++)
-        if (!M->t[i].done && (!k || M->t[i].next < k->next))
-            k = &M->t[i];
+    for (i = 0; i < M->q.ntrk; i++)
+        if (!M->q.t[i].done && (!k || M->q.t[i].next < k->next))
+            k = &M->q.t[i];
     if (!k)
         return 0;
-    dt = k->next - M->tick;
-    M->us += dt * (M->tempo / M->div) + dt * (M->tempo % M->div) / M->div;
-    M->tick = k->next;
+    dt = k->next - M->q.tick;
+    M->q.us += dt * (M->q.tempo / M->q.div) + dt * (M->q.tempo % M->q.div) / M->q.div;
+    M->q.tick = k->next;
     if (k->pos >= k->end) {
         k->done = 1;
         return 1;
@@ -613,16 +625,16 @@ static int sq_step(int out)
     else
         st = k->rs;
     if (st == 0xFF) {                           /* Meta                 */
-        BYTE ty = FB(k->pos++);
+        BYTE ty = k->pos < k->end ? FB(k->pos++) : 0x2F;
         DWORD len = vlq(k);
-        if (ty == 0x51 && len >= 3)
-            M->tempo = ((DWORD)FB(k->pos) << 16) | ((WORD)FB(k->pos + 1) << 8) | FB(k->pos + 2);
+        if (ty == 0x51 && len >= 3 && len <= (DWORD)(k->end - k->pos) && !M->q.smpte)
+            M->q.tempo = ((DWORD)FB(k->pos) << 16) | ((WORD)FB(k->pos + 1) << 8) | FB(k->pos + 2);
         if (ty == 0x2F)
             k->done = 1;
-        k->pos += (WORD)len;
+        skip(k, len);
     } else if (st == 0xF0 || st == 0xF7) {      /* System-Exklusiv      */
         DWORD len = vlq(k);
-        k->pos += (WORD)len;
+        skip(k, len);
     } else if (st >= 0x80) {
         k->rs = st;
         d1 = FB(k->pos++) & 0x7F;
@@ -650,13 +662,13 @@ static DWORD sq_nextus(void)
 {
     DWORD best = 0xFFFFFFFFUL, dt;
     WORD i;
-    for (i = 0; i < M->ntrk; i++)
-        if (!M->t[i].done && M->t[i].next < best)
-            best = M->t[i].next;
+    for (i = 0; i < M->q.ntrk; i++)
+        if (!M->q.t[i].done && M->q.t[i].next < best)
+            best = M->q.t[i].next;
     if (best == 0xFFFFFFFFUL)
         return best;
-    dt = best - M->tick;
-    return M->us + dt * (M->tempo / M->div) + dt * (M->tempo % M->div) / M->div;
+    dt = best - M->q.tick;
+    return M->q.us + dt * (M->q.tempo / M->q.div) + dt * (M->q.tempo % M->q.div) / M->q.div;
 }
 
 WORD sq_load(LPCSTR path)
@@ -669,13 +681,13 @@ WORD sq_load(LPCSTR path)
     h = fapi_sel(NK_OPEN, md_sel, OFFOF(M->path), 0, 0);
     if (NK_FAILED(h))
         return MCIERR_FILE_NOT_FOUND;
-    M->fsel = seg_new(0);                       /* 64 KB              */
-    if (!M->fsel) {
+    M->q.fsel = seg_new(0);                       /* 64 KB              */
+    if (!M->q.fsel) {
         DosClose(h);
         return MCIERR_OUT_OF_MEMORY;
     }
-    for (n = 0; n < 0xC000; ) {                 /* hoechstens 48 KB    */
-        WORD r = fapi_sel(NK_READ, M->fsel, h, n, 0x4000);
+    for (n = 0; n < 0xFFF0U; ) {
+        WORD r = fapi_sel(NK_READ, M->q.fsel, h, n, 0xFFF0U - n < 0x4000 ? 0xFFF0U - n : 0x4000);
         if (NK_FAILED(r) || !r)
             break;
         n += r;
@@ -685,7 +697,7 @@ WORD sq_load(LPCSTR path)
         WORD o;
         for (o = 12; o + 4 < 256 && o + 4 < n; o++)
             if (be32(o) == 0x4D546864UL) {
-                fmemmove(MKFP(M->fsel, 0), MKFP(M->fsel, o), n - o);
+                fmemmove(MKFP(M->q.fsel, 0), MKFP(M->q.fsel, o), n - o);
                 n -= o;
                 break;
             }
@@ -694,41 +706,52 @@ WORD sq_load(LPCSTR path)
         sq_unload();
         return MCIERR_INVALID_FILE;
     }
-    M->fsize = n;
-    M->div = ((WORD)FB(12) << 8) | FB(13);
-    if (M->div & 0x8000) {                      /* SMPTE: Ticks je s    */
-        WORD fps = 256 - (M->div >> 8);
+    M->q.fsize = n;
+    M->q.div = ((WORD)FB(12) << 8) | FB(13);
+    if (M->q.div & 0x8000) {                      /* SMPTE: Ticks je s    */
+        WORD fps = 256 - (M->q.div >> 8);
         /* Tempo 1 s je "Viertel": div = Ticks je Sekunde */
-        M->div = fps * (M->div & 0xFF);
-        M->tempo = 1000000UL;
-    }
-    if (!M->div)
-        M->div = 96;
+        M->q.div = fps * (M->q.div & 0xFF);
+        M->q.smpte = 1;                         /* Tempo-Ereignisse zaehlen
+                                                   hier nicht          */
+    } else
+        M->q.smpte = 0;
+    if (!M->q.div)
+        M->q.div = 96;
     /* Laenge: einmal durchrechnen */
     sq_rewind();
     while (sq_step(0))
         ;
-    M->lenus = M->us;
+    M->q.lenus = M->q.us;
     sq_rewind();
-    M->pos = 0;
+    M->q.pos = 0;
     return 0;
+}
+/* ein anderes Geraet kommt an die Reihe (mci.c) */
+void sq_swap(struct sqst FAR *alt, struct sqst FAR *neu)
+{
+    if (!md_init())
+        return;
+    if (alt)
+        fmemcpy(alt, &M->q, sizeof(struct sqst));
+    fmemcpy(&M->q, neu, sizeof(struct sqst));
 }
 void sq_unload(void)
 {
     if (!md_sel)
         return;
     sq_halt();
-    if (M->fsel)
-        seg_del(M->fsel);
-    M->fsel = 0;
-    M->fsize = 0;
+    if (M->q.fsel)
+        seg_del(M->q.fsel);
+    M->q.fsel = 0;
+    M->q.fsize = 0;
 }
-DWORD sq_length(void) { return md_sel && M->fsel ? M->lenus / 1000 : 0; }
-int sq_playing(void) { return md_sel && M->play; }
+DWORD sq_length(void) { return md_sel && M->q.fsel ? M->q.lenus / 1000 : 0; }
+int sq_playing(void) { return md_sel && M->q.play; }
 WORD sq_play(DWORD from, DWORD to)
 {
     WORD r;
-    if (!md_sel || !M->fsel)
+    if (!md_sel || !M->q.fsel)
         return MCIERR_FILE_NOT_FOUND;
     sq_halt();
     if (M->who)
@@ -744,10 +767,10 @@ WORD sq_play(DWORD from, DWORD to)
     while (sq_nextus() / 1000 < from && sq_step(2))
         ;
     out_flush();
-    M->t0 = timeGetTime() - from;
-    M->to = to;
-    M->play = 1;
-    M->ended = 0;
+    M->q.t0 = timeGetTime() - from;
+    M->q.to = to;
+    M->q.play = 1;
+    M->q.ended = 0;
     sq_pump();
     return 0;
 }
@@ -756,34 +779,34 @@ DWORD sq_where(void)
     DWORD p;
     if (!md_sel)
         return 0;
-    if (!M->play)
-        return M->pos;
-    p = timeGetTime() - M->t0;
-    return p > M->to ? M->to : p;
+    if (!M->q.play)
+        return M->q.pos;
+    p = timeGetTime() - M->q.t0;
+    return p > M->q.to ? M->q.to : p;
 }
 void sq_halt(void)
 {
-    if (!md_sel || !M->play)
+    if (!md_sel || !M->q.play)
         return;
-    M->pos = sq_where();
-    M->play = 0;
+    M->q.pos = sq_where();
+    M->q.play = 0;
     md_close();
 }
 /* aus mm_pump: faellige Ereignisse spielen; 1 = eben am Ende */
 int sq_pump(void)
 {
     DWORD now, nx;
-    if (!md_sel || !M->play)
+    if (!md_sel || !M->q.play)
         return 0;
-    now = timeGetTime() - M->t0;
-    while ((nx = sq_nextus()) != 0xFFFFFFFFUL && nx / 1000 <= now && nx / 1000 <= M->to)
+    now = timeGetTime() - M->q.t0;
+    while ((nx = sq_nextus()) != 0xFFFFFFFFUL && nx / 1000 <= now && nx / 1000 <= M->q.to)
         sq_step(1);
     out_flush();
-    if (now < M->to)
+    if (now < M->q.to)
         return 0;
-    M->pos = M->to;
-    M->play = 0;
-    M->ended = 1;
+    M->q.pos = M->q.to;
+    M->q.play = 0;
+    M->q.ended = 1;
     md_close();
     return 1;
 }
@@ -792,14 +815,14 @@ void sq_seek(DWORD ms)
     if (!md_sel)
         return;
     sq_halt();
-    M->pos = ms > sq_length() ? sq_length() : ms;
+    M->q.pos = ms > sq_length() ? sq_length() : ms;
 }
 int sq_ended(void)
 {
     int e;
     if (!md_sel)
         return 0;
-    e = M->ended;
-    M->ended = 0;
+    e = M->q.ended;
+    M->q.ended = 0;
     return e;
 }

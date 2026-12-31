@@ -33,6 +33,7 @@ th_drop_task_
 th_notify_
 dde_task_end_
 ws_task_end_
+vid_task_end_
 ole_task_end_
 ole_unloan_
 exp_builtin_

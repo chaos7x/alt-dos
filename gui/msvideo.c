@@ -37,6 +37,7 @@ static struct {
     WORD  pal;
     WORD  nc;                           /* Farben in ct                   */
     BYTE  ct[1024];
+    WORD  task;                         /* wem der Griff gehoert          */
 } dd[NDD];
 
 DWORD API VideoForWindowsVersion(void)
@@ -52,6 +53,7 @@ WORD API DrawDibOpen(void)
         if (!dd[i].used) {
             fmemset(&dd[i], 0, sizeof(dd[i]));
             dd[i].used = 1;
+            dd[i].task = cur_task;
             return i + 1;
         }
     return 0;
@@ -205,6 +207,15 @@ WORD API DrawDibProfileDisplay(const BYTE FAR *bi)
 {
     (void)bi;
     return 0;
+}
+
+/* Programm endet (krnl.c): seine Griffe werden frei */
+void vid_task_end(int t)
+{
+    WORD i;
+    for (i = 0; i < NDD; i++)
+        if (dd[i].used && dd[i].task == (WORD)t)
+            DrawDibClose(i + 1);
 }
 
 /* ---- Dekompressoren: keine eingebauten ---------------------------------- */

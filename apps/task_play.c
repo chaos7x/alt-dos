@@ -175,6 +175,8 @@ static void voc(void)
                 err("gepackte VOC-Daten werden nicht unterst\x81tzt", "");
                 return;
             }
+            if (buf[0] > 240)           /* ueber 62500 Hz: nicht darstellbar */
+                buf[0] = 240;
             if (open_fmt(div32(1000000UL, 256 - buf[0]), 1, 8))
                 return;
             play(n - 2);
