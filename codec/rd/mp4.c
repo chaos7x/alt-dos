@@ -38,10 +38,12 @@ struct trk {
     s32 shift;                          /* zu jeder Zeit                     */
     u32 vd, total;                      /* Dauer eines Bilds; Laenge in Werten */
     u32 rate, bitrate, anum, aden;
+    u8 rot;                             /* Viertel im Uhrzeigersinn          */
     u16 chans, bits, w, h, depth;
     u8  vfr, rsv, nokey;                /* nokey: Datei nennt keine I-Bilder */
     u32 fix;                            /* alle Eintraege gleich gross       */
     u32 per;                            /* PCM: Byte je Eintrag, sonst 0     */
+    u16 spp;                            /* QuickTime: Werte je Paket         */
     struct tab t[NTAB];
     /* Zeiger: der naechste Eintrag */
     u32 n, time, off, len, chunk;       /* Nummer (ab 0), Dekodierzeit, Stelle */
@@ -739,10 +741,17 @@ static int describe(S *s, T *t, u32 p, u32 e, u32 c, BUF *b)
             t->fpos = q;
             t->flen = qe - q;
         }
+        t->spp = 1;
+        break;
+    case ID('M','A','C','3'): case ID('M','A','C','6'): case ID('a','g','s','m'):
+        t->format = lower(c);
+        t->per = c == ID('a','g','s','m') ? 33 : c == ID('M','A','C','3') ? 2 : 1;
+        t->spp = c == ID('a','g','s','m') ? 160 : 6;
         break;
     case ID('i','m','a','4'):
         t->format = ID('i','m','a','q');
         t->per = 34;                    /* je Kanal 34 Byte fuer 64 Werte    */
+        t->spp = 64;
         k = 0;
         break;
     case ID('u','l','a','w'): case ID('a','l','a','w'):
@@ -776,7 +785,13 @@ static int describe(S *s, T *t, u32 p, u32 e, u32 c, BUF *b)
                 t->format = ID('p','c','m','b');
         }
     }
-    if (t->per) {
+    if (t->spp == 1) {                  /* QDesign: steht nur in der Fassung 1 */
+        t->spp = 0;
+        if (v == 1 && rdf(s, p + 28, b, 12) == 12 && be(b) - 1 < 0x7FFF && be(b + 8) - 1 < 0x3FFF) {
+            t->spp = (u16)be(b);
+            t->per = be(b + 8);
+        }
+    } else if (t->per) {
         t->pack = 0;
         if (t->per == 34 || t->chans)
             t->per = MUL(t->per, t->chans ? t->chans : 1);
@@ -812,6 +827,16 @@ static void track(S *s, u32 p, u32 end, u32 mscale, BUF *b)
     if ((q = find(s, p, end, ID('t','k','h','d'), &e)) == 0)
         return;
     t->id = g4(s, q) >> 24 ? g4(s, q + 20) : g4(s, q + 12);
+    /* Abbildungsmatrix: nur ganze Vierteldrehungen, Zeile 1 ist (a, b, u) */
+    q += g4(s, q) >> 24 ? 52 : 40;
+    if (q + 20 <= e) {
+        k = g4(s, q);
+        x = g4(s, q + 4);
+        if (!k && !g4(s, q + 16))
+            t->rot = x == 0x10000UL ? 1 : x == 0xFFFF0000UL ? 3 : 0;
+        else if (!x && k == 0xFFFF0000UL && g4(s, q + 16) == k)
+            t->rot = 2;
+    }
     if ((m = find(s, p, end, ID('m','d','i','a'), &me)) == 0 ||
         (q = find(s, m, me, ID('m','d','h','d'), &e)) == 0)
         return;
@@ -856,11 +881,11 @@ static void track(S *s, u32 p, u32 end, u32 mscale, BUF *b)
     }
     if (t->per) {                       /* PCM: QuickTime nennt oft 1        */
         t->fix = t->per;
-        if (t->per >= 34 && t->format == ID('i','m','a','q') && t->t[T_STTS].n &&
+        if (t->spp && t->t[T_STTS].n &&
             cell(s, &t->t[T_STTS], 0, 4) == 1) {
-            /* gezaehlt sind Werte: auf Pakete zu 64 umrechnen geht nur ueber die
+            /* gezaehlt sind Werte: auf Pakete umrechnen geht nur ueber die
                Chunks */
-            t->t[T_STSZ].n = DIV(t->t[T_STSZ].n, 64);
+            t->t[T_STSZ].n = DIV(t->t[T_STSZ].n, t->spp);
             t->rsv = 1;
         }
     }
@@ -948,7 +973,7 @@ static int r_open(S *s, struct rdr_req RD_FAR *r)
                     t->xfl = g4(s, q + 20);
                 } else if (k == ID('m','e','h','d') && !mdur)
                     mdur = g4(s, q + (g4(s, q) >> 24 ? 8 : 4));
-            t->fix = t->per = 0;
+            t->fix = t->per = t->spp = 0;
             f_start(s, t, 0);
             if (t->live) {
                 t->vd = t->tdelta;
@@ -1045,7 +1070,7 @@ static int r_track(S *s, struct rdr_req RD_FAR *r)
             i = x[12]; x[12] = x[15]; x[15] = (u8)i;
             i = x[13]; x[13] = x[14]; x[14] = (u8)i;
             i = x[16]; x[16] = x[17]; x[17] = (u8)i;
-        } else if (t->per) {            /* WAVEFORMATEX                      */
+        } else if (t->per && !t->pack) { /* WAVEFORMATEX                     */
             le(x, t->bits > 32 || t->tag == ID('f','l','3','2') ? 3 : 1, 2);
             le(x + 2, t->chans, 2);
             le(x + 4, t->rate, 4);
@@ -1060,6 +1085,7 @@ static int r_track(S *s, struct rdr_req RD_FAR *r)
     q->tden = q->fnum = t->scale;
     q->width = t->w;
     q->height = t->h;
+    q->rot = t->rot;
     q->anum = t->anum && t->aden ? t->anum : 1;
     q->aden = t->anum && t->aden ? t->aden : 1;
     q->dur = 1;
@@ -1116,22 +1142,22 @@ static void r_next(S *s, struct rdr_req RD_FAR *r)
         if (t->per && t->kind == RK_AUDIO) {    /* viele auf einmal          */
             k = DIV(r->bufsize > 0x4000 ? 0x4000 : r->bufsize, t->per);
             if (t->rsv)
-                k = k > t->cin >> 6 ? t->cin >> 6 : k;
+                m = DIV(t->cin, t->spp), k = k > m ? m : k;
             else if (k > t->cin)
                 k = t->cin;
-            if (!k)
+            if (!k || t->pack)
                 k = 1;
             m = MUL(k, t->per);
         }
         s->left = m;
         i = (unsigned)t->chunk;
-        k = t->rsv ? k << 6 : k;
-        if (t->rsv) {                   /* ima4 nach Werten gezaehlt         */
+        if (t->rsv) {                   /* nach Werten gezaehlt              */
+            t->n += k;
+            k = MUL(k, t->spp);
             t->time += k;
             t->off += m;
             t->cin -= k > t->cin ? t->cin : k;
-            t->n += k >> 6;
-            if (t->cin < 64) {
+            if (t->cin < t->spp) {
                 t->chunk++;
                 t->live = (u8)(t->n < t->t[T_STSZ].n && t_chunk(s, t));
             }
@@ -1228,7 +1254,7 @@ static void t_seek(S *s, T *t, u32 want)
         t_goto(s, t, 0);
         while (t->live && t->time + t->cin <= want) {
             t->time += t->cin;
-            t->n += t->cin >> 6;
+            t->n += DIV(t->cin, t->spp);
             t->chunk++;
             t->live = (u8)t_chunk(s, t);
         }

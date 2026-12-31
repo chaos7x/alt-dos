@@ -616,7 +616,7 @@ static void audio(void)
     struct md *m = md_booted();
     struct codec_req __far *q = m->aa.req;
     struct rec __far *p;
-    unsigned have = 0, off = 0, part = 0, i, n, k, got = 0, eof = 0, packet, t;
+    unsigned have = 0, off = 0, part = 0, i, n, k, got = 0, eof = 0, packet, t, more = 0;
     unsigned inmin = (unsigned)m->aa.head.inmin, haspts = !m->rq.ntracks;
     unsigned long pos = m->apos, d;     /* Stelle des naechsten Werts        */
     unsigned char run = 0, idle = 0;
@@ -638,6 +638,7 @@ static void audio(void)
                     pos = p->pts;
                 }
                 n = p->len - part;
+                more = !(p->flags & CP_END) && m->rq.ntracks ? CD_PART : 0;
                 if (n > m->aa.inlen - have)
                     n = m->aa.inlen - have;
                 seg_copy(FP_SEG(p), FP_OFF(p) + sizeof(struct rec) + part, m->aa.insel, have, n);
@@ -668,7 +669,7 @@ static void audio(void)
         q->in = m->aa.in + off;
         q->inlen = have;
         q->out = m->aa.pcm + m->rpos;
-        q->opt = eof ? CD_LAST : 0;
+        q->opt = eof ? CD_LAST : packet ? more : 0;
         t = DosQTicks();
         rc = cbx_run(&m->aa, CX_DECODE);
         m->ticks += (unsigned)(DosQTicks() - t);
@@ -1031,7 +1032,8 @@ static unsigned decoder(struct md *m, struct cb_ctx *c, struct rdr_track *t, con
                 q->height = t->height;
                 q->wlen = c->wlen;
                 q->opt = (c->sse ? CV_SSE : 0) | (t->flags & RT_PACKET ? 0 : CV_STREAM) |
-                         (t->flags & RT_BMIH ? CV_BPP : 0) | (t->flags & RT_DTS ? CV_DTS : 0);
+                         (t->flags & RT_BMIH ? CV_BPP : 0) | (t->flags & RT_DTS ? CV_DTS : 0) |
+                         CV_ROT(t->rot & 3);
                 r = cbx_run(c, CX_VOPEN) == CR_OK ? 0 : CB_FORMAT;
             }
         }
@@ -1133,7 +1135,7 @@ static unsigned vsize(struct md *m)
 unsigned md_open(struct md *m, const char *path)
 {
     struct rdr_track t;
-    unsigned i, r;
+    unsigned i, r, x;
     md_close(m);
     clear(&m->vt, sizeof(m->vt));
     clear(&m->at, sizeof(m->at));
@@ -1201,8 +1203,15 @@ unsigned md_open(struct md *m, const char *path)
             if (t.kind == RK_VIDEO && m->show && !m->hasv) {
                 m->vt = t;
                 m->vno = i;
+                x = t.rot & 1;
                 m->verr = t.width > 4096 || t.height > 4096 || !t.tden ? MDE_SIZE :
                           decoder(m, &m->va, &m->vt, 0);
+                if (!m->verr && x) {    /* der Dekoder dreht das Bild        */
+                    m->vt.width = t.height;
+                    m->vt.height = t.width;
+                    m->vt.anum = t.aden;
+                    m->vt.aden = t.anum;
+                }
                 if (!m->verr && !t.width)
                     m->verr = vsize(m);
                 if (!m->verr)

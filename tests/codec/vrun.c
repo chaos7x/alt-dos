@@ -69,7 +69,7 @@ static int vopen(void)
     q.width = tr.width;
     q.height = tr.height;
     q.wlen = WORK;
-    q.opt = OPT | (tr.flags & RT_PACKET ? 0 : CV_STREAM) | (tr.flags & RT_BMIH ? CV_BPP : 0) | (tr.flags & RT_DTS ? CV_DTS : 0);
+    q.opt = OPT | (tr.flags & RT_PACKET ? 0 : CV_STREAM) | (tr.flags & RT_BMIH ? CV_BPP : 0) | (tr.flags & RT_DTS ? CV_DTS : 0) | CV_ROT(tr.rot & 3);
     if (call(CX_VOPEN) != CR_OK) {
         if (fuzz)
             return 0;

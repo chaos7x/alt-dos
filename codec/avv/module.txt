@@ -2,7 +2,8 @@
 # NAME Art WORK WPIX Dekoder:Kennung ...
 #   Art   = F (frei, kommt mit AT-DOS) oder P (Patente laufen noch irgendwo,
 #           nur im getrennten Paket)
-#   WORK  = Arbeitsspeicher ohne die Bilder, WPIX = dazu Byte je Bildpunkt
+#   WORK  = Arbeitsspeicher ohne die Bilder, WPIX = dazu Byte je Bildpunkt; 0 =
+#           Tondekoder (sndblk.c)
 AVMPEG  F 0x200000 10 mpeg4:mp4v mpeg2video:mpg2 h263:h263 h263i:i263 h261:h261 flv:flv1 wmv1:wmv1 wmv2:wmv2 rv10:rv10 rv20:rv20 svq1:svq1 msmpeg4v1:mp41
 AVVPX   F 0x300000 20 vp9:vp9 vp8:vp8 theora:theo vp3:vp3 vp4:vp4 vp5:vp5 vp6:vp6 vp6a:vp6a vp6f:vp6f vp7:vp7
 AVPRO   F 0x300000 14 prores:pror dnxhd:dnxh dvvideo:dvsd mjpeg:mjpg jpeg2000:mjp2 v210:v210 r210:r210 rawvideo:rawv hap:hap1
@@ -19,3 +20,7 @@ AVRAR3  F 0x300000 16 kgv1:kgv1 rscc:rscc screenpresso:spv1 srgc:srgc wcmv:wcmv 
 AVRAR4  F 0x300000 16 kmvc:kmvc lscr:lscr loco:loco zerocodec:zeco vble:vble ylc:ylc0 mimic:lm20 mv30:mv30 aura:aura aura2:aur2 targa_y216:y216 mvdv:mvdv
 AVRAR5  F 0x200000 14 qdraw:qdrw prosumer:bt20 zero12v:012v gif:gif y41p:y41p tiff:tiff avrn:avrn avrp:avrp avui:avui
 AVEXTRA P 0x400000 20 cfhd:cfhd fraps:fps1 magicyuv:magy sheervideo:shr0 cllc:cllc dxv:dxd3 fic:ficv g2m:g2m2 notchlc:nlc1 pixlet:pxlt mss2:mss2 cavs:cavs
+AVSND   F 0x200000 0 aac:adts aac_latm:latm dca:dts truehd:trhd mlp:mlp speex:spx nellymoser:nell adpcm_swf:aswf amrnb:amrn amrwb:amrw tta:tta1 wavpack:wvpk wmavoice:wmav
+AVSNDO  F 0x100000 0 cook:cook sipr:sipr atrac3:atr3 ra_144:ra14 ra_288:ra28 qdm2:qdm2 qdmc:qdmc mace3:mac3 mace6:mac6 gsm:agsm
+AVSNDW  F 0x100000 0 imc:imc iac:iac metasound:meta adpcm_yamaha:yama adpcm_ima_qt:imaq truespeech:tspc gsm_ms:gsms g723_1:g723
+AVSNDX  P 0x200000 0 eac3:eac3 wmapro:wmap wmalossless:wmal

@@ -130,6 +130,9 @@ static void colors(void)
 #undef BE
 }
 
+static int rot;                         /* CV_ROT                            */
+static void line8(const AVPixFmtDescriptor *d, int c, unsigned y, unsigned char *o, unsigned w);
+
 static int start(struct codec_vreq *r)
 {
     const FFCodec *c = NULL;
@@ -143,6 +146,7 @@ static int start(struct codec_vreq *r)
     full = eof = sent = have = akey = resync = 0;
     apts = lastpts = sentdts = AV_NOPTS_VALUE;
     bydts = (r->opt & CV_DTS) != 0;
+    rot = (r->opt & CV_ROTM) >> 12;
     errs = shown = 0;
     memset(&vo, 0, sizeof(vo));
     for (i = 0; i < sizeof(decs) / sizeof(decs[0]) && !c; i++)
@@ -403,6 +407,66 @@ static int describe(struct codec_vreq *r)
     return 1;
 }
 
+/* Bild in fr um rot Viertel im Uhrzeigersinn drehen (Filme vom Telefon): 8 Bit
+   je Punkt genuegen, 4:2:0 und 4:4:4 bleiben, anderes dreht nur um 180 Grad
+   oder gar nicht. 0 = blieb, wie es ist */
+static int turn(void)
+{
+    const AVPixFmtDescriptor *d = av_pix_fmt_desc_get(fr->format);
+    AVFrame *o;
+    unsigned w = (unsigned)fr->width, h = (unsigned)fr->height, c, x, y, cw, ch;
+    unsigned char *a, *q;
+    int st, sp, f;
+    if (!d || d->flags & (AV_PIX_FMT_FLAG_RGB | AV_PIX_FMT_FLAG_PAL | AV_PIX_FMT_FLAG_HWACCEL) ||
+        d->nb_components < 3 || d->log2_chroma_w > 1 || d->log2_chroma_h > d->log2_chroma_w ||
+        (rot != 2 && d->log2_chroma_w != d->log2_chroma_h) || w > 4096 || h > 4096)
+        return 0;
+    if (!(o = av_frame_alloc()))
+        return 0;
+    f = d->log2_chroma_h ? AV_PIX_FMT_YUV420P : d->log2_chroma_w ? AV_PIX_FMT_YUV422P : AV_PIX_FMT_YUV444P;
+    o->format = f;
+    o->width = rot & 1 ? (int)h : (int)w;
+    o->height = rot & 1 ? (int)w : (int)h;
+    if (!(a = av_malloc(w + 64)) || av_frame_get_buffer(o, 0) < 0) {
+        av_free(a);
+        av_frame_free(&o);
+        return 0;
+    }
+    for (c = 0; c < 3; c++) {
+        cw = c ? (w + (1u << d->log2_chroma_w) - 1) >> d->log2_chroma_w : w;
+        ch = c ? (h + (1u << d->log2_chroma_h) - 1) >> d->log2_chroma_h : h;
+        st = o->linesize[c];
+        for (y = 0; y < ch; y++) {
+            line8(d, (int)c, c ? y << d->log2_chroma_h : y, a, w);
+            q = o->data[c];
+            if (rot == 1)
+                q += ch - 1 - y, sp = st;
+            else if (rot == 2)
+                q += (int)(ch - 1 - y) * st + (int)cw - 1, sp = -1;
+            else
+                q += y + (int)(cw - 1) * st, sp = -st;
+            for (x = 0; x < cw; x++, q += sp)
+                *q = a[x];
+        }
+    }
+    av_free(a);
+    o->pts = fr->pts;
+    o->pict_type = fr->pict_type;
+    o->colorspace = fr->colorspace == AVCOL_SPC_UNSPECIFIED ?
+                    (h >= 720 ? AVCOL_SPC_BT709 : AVCOL_SPC_SMPTE170M) : fr->colorspace;
+    o->color_range = fr->format == AV_PIX_FMT_YUVJ420P || fr->format == AV_PIX_FMT_YUVJ422P ||
+                     fr->format == AV_PIX_FMT_YUVJ444P ? AVCOL_RANGE_JPEG : fr->color_range;
+    o->sample_aspect_ratio = fr->sample_aspect_ratio;
+    if (rot & 1 && fr->sample_aspect_ratio.num > 0) {
+        o->sample_aspect_ratio.num = fr->sample_aspect_ratio.den;
+        o->sample_aspect_ratio.den = fr->sample_aspect_ratio.num;
+    }
+    av_frame_unref(fr);
+    av_frame_move_ref(fr, o);
+    av_frame_free(&o);
+    return 1;
+}
+
 /* Bild in fr melden; 0 = liegt vor der gesuchten Stelle */
 static int ready(struct codec_vreq *r)
 {
@@ -424,6 +488,8 @@ static int ready(struct codec_vreq *r)
     resync = 0;
     if (r->opt & CV_CATCH && t < t64(r->pts))
         return 0;
+    if (rot)
+        turn();
     if (!describe(r)) {
         errs++;
         return 1;

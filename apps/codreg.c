@@ -14,9 +14,14 @@ unsigned cs_nmod;
 static const char *const stock[] = {
     "READER MP4.RDR MP4 M4V MOV QT 3GP 3G2 F4V",  /* vor AUDIO.RDR (MP4)      */
     "READER MKV.RDR MKV WEBM MKA MK3D",
+    "READER ASF.RDR WMV ASF WM WMA",    /* beide geben reinen Ton, den       */
+    "READER OGV.RDR OGV OGM OGX OGG OGA SPX",   /* AUDIO.RDR kennt, weiter   */
     "READER AUDIO.RDR MP3 MP2 MPA M4A M4B MP4 AAC FLAC FLA OGG OGA "
     "OPUS OPU AIF AIFF AIFC WMA ASF",
-    "READER MPEG.RDR MPG MPEG MPE M1V DAT",
+    "READER TS.RDR TS M2TS MTS M2T TP TRP MPG",
+    "READER MPEG.RDR MPG MPEG MPE M1V DAT VOB M2V M2P VRO",
+    "READER FLV.RDR FLV",
+    "READER RM.RDR RM RMVB RV RA",
     "DECODER MPEG1.COD mpg1",
     "READER AVI.RDR AVI DIVX",
     "DECODER MSMPEG4.COD div3 mp42",
@@ -41,7 +46,11 @@ static const char *const stock[] = {
     "DECODER AVRAR3.COD kgv1 rscc spv1 srgc wcmv tdsc mss1 msa1 mts2 mvha mwsc rasc",
     "DECODER AVRAR4.COD kmvc lscr loco zeco vble ylc0 lm20 mv30 aura aur2 y216 mvdv",
     "DECODER AVRAR5.COD qdrw bt20 012v gif y41p tiff avrn avrp avui",
-    "DECODER AVEXTRA.COD cfhd fps1 magy shr0 cllc dxd3 ficv g2m2 nlc1 pxlt mss2 cavs"
+    "DECODER AVEXTRA.COD cfhd fps1 magy shr0 cllc dxd3 ficv g2m2 nlc1 pxlt mss2 cavs",
+    "DECODER AVSND.COD adts latm dts trhd mlp spx nell aswf amrn amrw tta1 wvpk wmav",
+    "DECODER AVSNDO.COD cook sipr atr3 ra14 ra28 qdm2 qdmc mac3 mac6 agsm",
+    "DECODER AVSNDW.COD imc iac meta yama imaq tspc gsms g723",
+    "DECODER AVSNDX.COD eac3 wmap wmal"
 };
 
 void cs_path(char *out, const char *file)

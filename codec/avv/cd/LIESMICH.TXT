@@ -1,0 +1,21 @@
+Codec-CD für AT-DOS 6.10
+========================
+
+Dekoder für den Medienplayer, die nicht mit AT-DOS kommen, weil auf den
+Verfahren noch Patente laufen: H.264, HEVC, VC-1/WMV 3, VVC, RealVideo 3 bis 6,
+Sorenson 3, einige Schnitt- und Aufnahmeformate, dazu der Ton Dolby Digital Plus
+(E-AC-3), WMA Pro und WMA Lossless. Nur zum eigenen Gebrauch,
+bitte nicht weitergeben.
+
+Nötig: AT-DOS 6.10 ab Build @BUILD@ (Befehl VER), 486 mit Koprozessor,
+13 MB Platz.
+
+Einrichten: INSTALL.CMD im Datei-Manager doppelt anklicken oder
+
+  D:\INSTALL        (D: = das CD-Laufwerk)
+
+Fehlen auch die freien Dekoder, etwa nach dem Einrichten von Disketten,
+kopiert INSTALL sie mit. Nach dem Aktualisieren von AT-DOS muss die CD nicht
+noch einmal gestartet werden.
+
+Lizenz und Herkunft (FFmpeg, LGPL 2.1): AVVIDEO.TXT und AVCODEC.LIC.

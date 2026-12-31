@@ -60,7 +60,8 @@ struct rdr_track {
     cod_u32        tcode, tcflags;      /* Timecode des ersten Bildes, wie in
                                            struct codec_vreq                 */
     unsigned short flags;               /* RT_*                              */
-    unsigned short rsv0;
+    unsigned short rot;                 /* 1.2, Bild: so viele Viertel im Uhrzeiger-
+                                           sinn gedreht zeigen (CV_ROT)      */
     cod_u32        rsv[16];
 };
 #define RK_VIDEO    1

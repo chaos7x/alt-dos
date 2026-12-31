@@ -20,6 +20,8 @@ wie die Teile zusammenhängen, was fertig ist und wie geprüft wird.
 | Dateileser AVI | `codec/rd/avi.c` → `AVI.RDR` | fertig, QEMU |
 | AC-3 | `codec/av/` → `AV.COD` | fertig, QEMU und 86Box (`docs/CODEC-AV.md`) |
 | Bilddekoder aus libavcodec (H.264, HEVC, VP9, MPEG-2/4 …) | `codec/avv/` → `AV….COD`, nur Setup-CD | fertig, QEMU und 86Box (`docs/CODEC-AVV.md`) |
+| Dateileser FLV, TS/M2TS, WMV/ASF, Ogg/OGM, RealMedia; MPEG-2 in `mpeg.c` | `codec/rd/flv.c`, `ts.c`, `asf.c`, `ogv.c`, `rm.c`, nur Setup-CD | fertig, QEMU |
+| Tondekoder aus libavcodec (DTS, TrueHD, WavPack, RealAudio …) | `codec/avv/sndblk.c` → `AVSND*.COD`, nur Setup-CD | fertig, QEMU |
 | Dateileser MP4/MOV und MKV/WebM | `codec/rd/mp4.c`, `mkv.c` → `MP4.RDR`, `MKV.RDR` | fertig, QEMU |
 | Vorschaubilder im Datei-Manager | `apps/task_thumb.c` → `THUMB.EXE`, `apps/task_winfile.c` | fertig, QEMU und 86Box |
 

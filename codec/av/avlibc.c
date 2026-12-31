@@ -316,6 +316,12 @@ float log2f(float x) { return l2(x); }
 double exp2(double x) { return e2(x); }
 float exp2f(float x) { return e2(x); }
 double exp(double x) { return e2(x / ln2()); }
+float expf(float x) { return e2(x / ln2()); }
+double log10(double x) { return l2(x) * (ld)0.30102999566398119521L; }
+float log10f(float x) { return l2(x) * (ld)0.30102999566398119521L; }
+float logf(float x) { return l2(x) * ln2(); }
+float atan2f(float y, float x) { return at2(y, x); }
+float atanf(float x) { return at2(x, 1); }
 double floor(double x)
 {
     ld r = X1("frndint", x);

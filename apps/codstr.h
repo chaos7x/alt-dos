@@ -23,7 +23,7 @@ struct cs_mod {
     const char *what;                   /* Endungen bzw. Kennungen; leer =
                                            abgeschaltet                      */
 };
-#define CS_NMOD 40
+#define CS_NMOD 52
 extern struct cs_mod cs_mods[CS_NMOD];
 extern unsigned cs_nmod;
 void cs_list(void);                     /* einlesen (cs_open tut es selbst)  */

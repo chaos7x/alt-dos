@@ -108,6 +108,8 @@ struct codec_req {
 #define CO_HALF     0x0001              /* halbe Abtastrate, weniger Last    */
 #define CO_MONO     0x0002              /* Stereo zu Mono gemischt, ebenso    */
 #define CD_LAST     0x0001              /* dahinter kommt nichts mehr        */
+#define CD_PART     0x0002              /* CX_DECODE: Paket geht im naechsten Aufruf
+                                           weiter (6.10; darf man uebergehen) */
 
 /* ---- Bild (1.3, docs/MEDIEN.md) ------------------------------------------
    Eigener Auftrag mit eigener Struktur; EAX zeigt darauf, fn steht an
@@ -183,6 +185,10 @@ struct codec_vreq {
                                            Reihenfolge der Pakete (RT_DTS)   */
 #define CV_BPP      0x0400              /* CX_VOPEN: in beginnt mit einem
                                            BITMAPINFOHEADER                  */
+#define CV_ROT(n)   ((n) << 12)         /* 1.5, CX_VOPEN: Bild um n Viertel im Uhr-
+                                           zeigersinn drehen; Breite, Hoehe und
+                                           Seitenverhaeltnis kommen gedreht  */
+#define CV_ROTM     0x3000
 #define CV_SKIPB    0x0001              /* Bilder auslassen, auf die sich keines
                                            bezieht (Rechner zu langsam)      */
 #define CV_SKIPREF  0x0002              /* alles bis zum naechsten I-Bild    */

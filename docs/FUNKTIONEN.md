@@ -1812,7 +1812,7 @@ Weiterarbeit der 286-Linie (freigegeben: `5.0` bis `5.8.2`, neueste: `v5.8.2`).
   wie DOOM.EXE). 7-Zip liest die Archive. Nur
   neue Archive (`-y` überschreibt), noch kein gepackter Kopf
 - Kleine Werkzeuge nach Linux (6.8, 27.12.2026, Auswahl des Nutzers, eigener
-  Code, Setup-Diskette 7 (WATCH 8); bis auf STAT, WATCH und LSPCI gebunden, laufen also
+  Code, Setup-Diskette 7 (WATCH 5); bis auf STAT, WATCH und LSPCI gebunden, laufen also
   auch unter MS-DOS; `Befehl /?` zeigt die Schalter):
   `FILE` nennt die Art von Dateien nach ihrem Inhalt (Programme samt
   Zielsystem, Archive, Bilder mit Maßen, Klänge, Texte samt Zeichensatz und
@@ -3269,7 +3269,7 @@ maßgeblich sind die Listen in build.sh):
 | 6 `atdos-fd6.img` | seit 23.12.2026 (Platz für die englischen Texte): PROGMAN, BACKUP/RESTORE, Domänenanmeldung (LOGON, KINIT), DIG, COREFONT, Systemklänge, seit 6.9 SNTP und UPTIME; seit 6.8 WIN16.DLL, seit 6.9 W16PROC |
 | 7 `atdos-fd7.img` | seit 26.12.2026 (6.8, die anderen waren voll): Zubehör der Oberfläche – WRITE, RECORDER, CALENDAR, TERMINAL, CHARMAP, SOL, CLIPBRD, PACKAGER, CTLMIDI, CTLAWE, die Hilfe ATDOSDE.HLP/ATDOSEN.HLP; dazu DISKMAN und DEVMGR, seit 6.10 `VMTOOLS.SYS` und `VMTOOLS.EXE` |
 | 8 `atdos-fd8.img` | seit 29.12.2026 (6.9, die anderen waren voll): `S3.SYS` und `S3.GDR` für die älteren S3-Karten, `VMSVGA.SYS`, `TDFX.SYS` und `TDFX.GDR` für 3dfx; von den anderen herüber, damit dort wieder Platz ist: Ton und Medien (PLAY, MIXER, SOUNDREC, CDPLAYER, MEDIA, CODECS, CTLCODEC, die Dekoder), SSH-Server, CURL, TCPDUMP, WHOIS, NC, WATCH, POPUP, DOMJOIN, GPUPDATE, Kartei, Reversi, Minesweeper; Neues hierher |
-| `\DISK9` | keine Diskette, nur auf der Setup-CD (6.10, 31.12.2026): die Bilddekoder aus libavcodec, `MP4.RDR` und `MKV.RDR` (rund 6 MB, `docs/CODEC-AVV.md`); SETUP kopiert sie ab 486 mit Koprozessor und genug Platz |
+| `\DISK9` | keine Diskette, nur auf der Setup-CD (6.10, 31.12.2026): die Bild- und Tondekoder aus libavcodec und die Leser für MP4, MKV, FLV, TS, WMV, Ogg und RealMedia (rund 8 MB, `docs/CODEC-AVV.md`); SETUP kopiert sie ab 486 mit Koprozessor und genug Platz |
 
 In der 6.10 umgezogen, weil `ATDOS.SYS` und die Medienteile wuchsen: `TREE.EXE`
 auf Diskette 2, `WHOIS.EXE` auf 7 (mit `VMTOOLS` auf 5), `AVI.RDR` auf 4.

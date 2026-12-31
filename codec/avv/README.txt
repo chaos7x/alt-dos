@@ -1,8 +1,9 @@
-AV*.COD - Bilddekoder aus libavcodec
-====================================
+AV*.COD - Bild- und Tondekoder aus libavcodec
+=============================================
 
 Die Dateien AVMPEG.COD, AVVPX.COD, AVPRO.COD, AVLOSS.COD, AVSCRN.COD,
-AVOLD.COD und AVRAR1.COD bis AVRAR5.COD (\DOS\SYSTEM) sind libavcodec aus
+AVOLD.COD, AVRAR1.COD bis AVRAR5.COD (Bild), AVSND.COD, AVSNDO.COD und
+AVSNDW.COD (Ton) in \DOS\SYSTEM sind libavcodec aus
 FFmpeg 8.0 als 32-Bit-Bloecke fuer den Medienplayer. Der Player laedt nur den
 Block, den ein Film braucht. FFmpeg steht unter der GNU Lesser General Public
 License 2.1 oder neuer (LGPL-2.1.txt bzw. AVCODEC.LIC), gebaut ist es ohne
@@ -41,12 +42,13 @@ zlib 1.3.1:
             9a93b2b7dfdac77ceba5a558a580e74667dd6fede4585b91eefb60f03b72df23
 
 ffmpeg-8.0-bild.tar.xz enthaelt beide unveraendert, nur die noetigen Dateien.
+build-avv.sh aendert beim Bauen eine Stelle in tta.c (Ende des letzten Rahmens).
 
 Neu bauen (GCC mit -m32, NASM, make, python3), legt die freien Bloecke hier ab:
 
   codec/avv/build-avv.sh
 
-Dekoder, auf deren Verfahren noch Patente laufen (H.264, HEVC, VC-1, VVC u. a.,
+Dekoder, auf deren Verfahren noch Patente laufen (H.264, HEVC, VC-1, VVC, E-AC-3 u. a.,
 Art P in module.txt), kommen nicht mit AT-DOS. Fertig liegen sie nicht im
 Repository; aus derselben Quelle baut sie "codec/avv/build-avv.sh" mit nach
 codec/avv/pat.

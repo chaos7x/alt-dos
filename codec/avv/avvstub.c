@@ -52,8 +52,13 @@ const AVCodecDescriptor *avcodec_descriptor_get(enum AVCodecID id)
 {
     static AVCodecDescriptor d;
     d.id = id;
+#ifdef SND
+    d.type = AVMEDIA_TYPE_AUDIO;
+    d.props = AV_CODEC_PROP_LOSSY;
+#else
     d.type = AVMEDIA_TYPE_VIDEO;
     d.props = AV_CODEC_PROP_REORDER | AV_CODEC_PROP_LOSSY;
+#endif
     return &d;
 }
 const char *avcodec_get_name(enum AVCodecID id) { return ""; }

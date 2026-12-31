@@ -19,7 +19,7 @@ Z=$(echo "$(dirname "$S")"/zlib-1.3.1)
     gcc $F -O2 -w -DNO_GZIP -c "$Z/$f.c" -o zl/$f.o; done; ar rcs zl/libz.a zl/*.o; }
 D=$(liste | tr ' ' '\n' | sed -n 's/^\([a-z0-9_]*\):.*/\1/p' | paste -sd,)
 [ "$(cat fertig 2>/dev/null)" = "$D" ] || {
-P=h264,hevc,mpeg4video,mpegvideo,vp8,vp9,vc1,vvc,mjpeg,dnxhd,h263,h261,flv
+P=aac,aac_latm,ac3,dca,mlp,amr,gsm,h264,hevc,mpeg4video,mpegvideo,vp8,vp9,vc1,vvc,mjpeg,dnxhd,h263,h261,flv
 "$S/configure" --enable-cross-compile --target-os=linux --arch=x86_32 --cc="gcc -m32" --extra-cflags="$F -I$Z" \
     --optflags=-O2 --extra-ldflags="-m32 -no-pie -L$B/zl" --enable-zlib --disable-everything --disable-autodetect --disable-programs \
     --disable-doc --disable-avdevice --disable-avformat --disable-avfilter --disable-swscale --disable-swresample \
@@ -36,6 +36,7 @@ liste | while read N ART W X L; do
 import sys
 # Parser je Dekoder: der von libavcodec haette alle in jedem Modul
 P = dict(h264='h264', svq3='', hevc='hevc', mpeg4='mpeg4video', mpeg2video='mpegvideo', vp8='vp8', vp9='vp9',
+         aac='aac', aac_latm='aac_latm', dca='dca', truehd='mlp', eac3='ac3', amrnb='amr', amrwb='amr',
          vc1='vc1', vvc='vvc', mjpeg='mjpeg', dnxhd='dnxhd', h263='h263', h261='h261')
 print("/* erzeugt von build-avv.sh */\n#define DECS", end='')
 ps = []
@@ -45,16 +46,21 @@ for a in sys.argv[2:]:
     print(" \\\n    D(%s, CODEC_ID('%s','%s','%s','%s'), 0)" % (d, *c), end='')
     if P.get(d):
         ps.append(P[d])
-print("\n#define PARS" + "".join(" P(%s)" % p for p in ps))
+print("\n#define PARS" + "".join(" P(%s)" % p for p in dict.fromkeys(ps)))
 P
     K=$(echo $L | tr ' ' '\n' | sed 's/.*://' | paste -sd' ')
     K1=; K2=; for k in $K; do [ -z "$K2" ] && [ $((${#K1} + ${#k})) -lt 23 ] && K1="$K1 $k" || K2="$K2 $k"; done
     [ ${#K2} -le 40 ] || { echo "FEHLER: $N hat zu viele Kennungen"; exit 1; }
-    gcc $G -Im_$N -c "$A/vidblk.c" -o m_$N/vidblk.o
-    gcc $G -Im_$N -c "$A/avvstub.c" -o m_$N/stub.o
-    nasm -f elf32 -dAV_WORK=$W -dAV_WPIX=$X -dAV_NAME="'$N'" -dAV_FMTS="'${K1# }'" -dAV_MORE="'${K2# }'" "$A/avvstart.asm" -o m_$N/start.o
+    H=vidblk; E=; [ $X != 0 ] || { H=sndblk; E=SND; }
+    gcc $G ${E:+-D$E} -Im_$N -c "$A/$H.c" -o m_$N/huelle.o
+    gcc $G ${E:+-D$E} -Im_$N -c "$A/avvstub.c" -o m_$N/stub.o
+    nasm -f elf32 ${E:+-dAV_$E} -dAV_WORK=$W -dAV_WPIX=$X -dAV_NAME="'$N'" -dAV_FMTS="'${K1# }'" -dAV_MORE="'${K2# }'" "$A/avvstart.asm" -o m_$N/start.o
+    O=                      # TTA in Matroska nennt die Laenge nicht: Ende des letzten Rahmens am Rest erkennen
+    case $L in *tta:*) O=m_$N/tta.o
+        sed 's/if (i == s->last_frame_length &&/if ((i == s->last_frame_length || framelen - i > 7) \&\&/; s/framelen = s->last_frame_length;/framelen = i;/' "$S/libavcodec/tta.c" > m_$N/tta.c
+        grep -q 'framelen - i > 7' m_$N/tta.c && gcc $G -I$S/libavcodec -c m_$N/tta.c -o $O ;; esac
     ld -m elf_i386 -z noexecstack -T "$A/../av/av.ld" --gc-sections -z muldefs --no-warn-rwx-segments -Map m_$N/map -o m_$N/elf m_$N/start.o \
-        m_$N/vidblk.o m_$N/stub.o x_mmx.o --start-group libavcodec/libavcodec.a libavutil/libavutil.a zl/libz.a x_libc.o --end-group
+        m_$N/huelle.o m_$N/stub.o $O x_mmx.o --start-group libavcodec/libavcodec.a libavutil/libavutil.a zl/libz.a x_libc.o --end-group
     objcopy -O binary -j .all m_$N/elf $N.COD
     size m_$N/elf | awk -v n=$N 'NR == 2 {printf "%-8s %5d KB, im Speicher %5d KB\n", n, $1 / 1024, $4 / 1024}'
     [ -z "$T" ] || { [ $ART = P ] && { mkdir -p "$A/pat"; cp $N.COD "$A/pat/"; } || cp $N.COD "$A/"; }
