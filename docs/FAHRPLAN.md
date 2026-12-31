@@ -312,7 +312,8 @@ Entschieden am 30.12.2026, umgesetzt am 31.12.2026. Vorbild ist Windows 9x: In
 in `\DOS\COMMAND`. `\DOS\SYSTEM`, `\DOS\FONTS` und `\DOS\MDOS` bleiben. Ein
 Nachsehen am neuen Ort für alte Pfade in fremden Stapeldateien gibt es
 absichtlich nicht. Regel, Suchpfade, Aufräumen beim Aktualisieren und Prüfung:
-`docs/SYSTEM-DATEN.md` „Textprogramme“. Für die 5.x erst mit der 5.10.
+`docs/SYSTEM-DATEN.md` „Textprogramme“. Auf der
+286-Linie ebenso in der 5.10 (erledigt 31.12.2026).
 
 #### 6.10: FAPI-Programme erfahren ihren eigenen Pfad (erledigt 31.12.2026)
 
