@@ -1280,13 +1280,14 @@ static void type(BYTE c)
 }
 
 /* ---- Zwischenablage -------------------------------------------------------------------------- */
-static void copy(void)
+static BOOL copy(void)                  /* 0 = nicht in der Ablage        */
 {
     WORD i, n, s, k = 0;
+    BOOL ok = 0;
     char __far *d;
     sel();
     n = s2 - s1;
-    if (!n) return;
+    if (!n) return 0;
     if (clseg) DosFreeSeg(clseg);
     clseg = cln = 0;
     if (n <= 32700) {
@@ -1298,17 +1299,19 @@ static void copy(void)
         }
     }
     s = DosAllocSeg(n + 1);
-    if (FAPI_FAILED(s)) { err("Zu wenig Speicher."); return; }
+    if (FAPI_FAILED(s)) { err("Zu wenig Speicher."); return 0; }
     d = (char __far *)MK_FP(s, 0);
     for (i = 0; i < n; i++)
         if (tx[s1 + i] != C_PIC && tx[s1 + i] != C_HYP) d[k++] = tx[s1 + i];
     d[k++] = 0;
     if (GuiOpenClipboard(hmain)) {
         GuiEmptyClipboard();
-        GuiSetClipboardData(CF_TEXT, d, k);
+        ok = GuiSetClipboardData(CF_TEXT, d, k) != 0;
         GuiCloseClipboard();
     }
     DosFreeSeg(s);
+    if (!ok) GuiMessageBeep(0);
+    return ok;
 }
 
 static void addrec(BYTE *b, WORD *o, WORD fnr, WORD n, const WORD *v)
@@ -1996,7 +1999,7 @@ static WORD rd_wri(WORD h)
                 at[tn++] = (BYTE)npic++;
                 endpara(0, p);
             } else {
-                if (lim - fc > TMAX - tn) return 3;
+                if (tn >= TMAX || lim - fc > TMAX - tn) return 3;
                 for (o = fc; o < lim; o += n) {
                     n = lim - o > sizeof(rb) ? sizeof(rb) : (WORD)(lim - o);
                     if (!rd(h, o, rb, n)) return 4;
@@ -3263,7 +3266,7 @@ static void cmd(WORD id)
     case ID_PAGES: repage(); after(); break;
     case ID_EXIT: GuiPostMessage(hmain, WM_CLOSE, 0, 0); break;
     case ID_UNDO: undo(); break;
-    case ID_CUT: copy(); if (delsel()) { take_cf(); after(); } break;
+    case ID_CUT: if (copy() && delsel()) { take_cf(); after(); } break;
     case ID_COPY: copy(); break;
     case ID_PASTE: paste(); break;
     case ID_PIC: dlg_pic(); break;

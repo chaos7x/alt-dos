@@ -291,12 +291,12 @@ static short item_find(LPCSTR title)
     return -1;
 }
 
-/* Feld mit Grenze (wie struct item der Shell), | wird zu Leerzeichen */
+/* Feld mit Grenze (wie struct item der Shell), | steht als 01h (put_fld dort) */
 static LPSTR put_field(LPSTR p, LPCSTR s, short max)
 {
     short i;
     for (i = 0; s[i] && i < max - 1; i++)
-        *p++ = s[i] == '|' ? ' ' : s[i];
+        *p++ = s[i] == '|' ? 1 : s[i];
     return p;
 }
 
@@ -309,9 +309,12 @@ static void cmd_additem(short na)
         return;
     if (na < 2 || !*title) {                    /* Titel: Dateiname     */
         LPCSTR b = cmd, q;
-        for (q = cmd; *q && *q != ' '; q++)
+        char e = ' ';
+        if (*b == '"')                          /* "C:\X Y\PROG.EXE"     */
+            e = *b++;
+        for (q = b; *q && *q != e; q++)
             if (*q == '\\' || *q == ':') b = q + 1;
-        for (k = 0; b[k] && b[k] != '.' && b[k] != ' ' && k < 23; k++)
+        for (k = 0; b[k] && b[k] != '.' && b[k] != e && k < 23; k++)
             TB[k] = b[k];
         TB[k] = 0;
         title = TB;
@@ -412,7 +415,9 @@ static BYTE execute(LPCSTR p)
         else if (is(c, "ADDITEM"))
             cmd_additem(na);
         else if (is(c, "REPLACEITEM") || is(c, "DELETEITEM")) {
-            short k = item_find(ARG(0));
+            short k;
+            ARG(0)[39] = 0;                     /* so lang ist ein Titel */
+            k = item_find(ARG(0));
             if (k >= 0) {
                 item_del(k);
                 if (is(c, "REPLACEITEM")) dd_repl = k;
