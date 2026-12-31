@@ -138,3 +138,23 @@ Zus.B* gewollt Massstab je Bauteil nach der TrueType-Spezifikation (wie FreeType
 Zus.C* gewollt wie Zus.B
 Zus.D* gewollt wie Zus.B
 Zus.G* gewollt wie Zus.B (verschachtelt)
+# OLE 2 (R_OL2 und R_STG, 31.12.2026; Soll aus Windows 3.11 mit den OLE-2-DLLs)
+oadv.enum* gewollt IOleAdviseHolder::EnumAdvise liefert die Senken; OLE 2.0x hat dort E_NOTIMPL
+mk.prefix.datei.halb gewollt C:\AB\X und C:\AC\X: gemeinsam ist "C:"; OLE 2 schneidet den Doppelpunkt ab
+mk.prefix.verbund.anders gewollt gemeinsames Verzeichnis der beiden Dateien; OLE 2 meldet S_OK ohne Objekt
+bc.param.ersetzen.refs gewollt der Bindekontext gibt das ersetzte Objekt frei; OLE 2 behaelt einen Verweis
+bc.param.weg.refs gewollt wie oben
+bc.gebunden.refs gewollt wie oben
+bc.loesen* gewollt RevokeObjectBound loest das gebundene Objekt; OLE 2 meldet MK_E_NOTBOUND
+bc.alle.refs gewollt wie bc.param.ersetzen.refs
+datum.de.65537.1.1994 gewollt Zahlen ueber 16 Bit sind kein Datum; OLE 2 kuerzt sie
+datum.de.1.65537.1994 gewollt wie oben
+datum.de.1.1.65600 gewollt wie oben
+datum.de.1.1.0 gewollt zweistellige Jahre 00 bis 29 gelten als 2000 bis 2029, wie im spaeteren OLEAUT32; OLE 2 nimmt immer 19xx
+datum.de.1.1.29 gewollt wie oben
+datum.en.1.1.0 frei letztes Bit der Uhrzeit (1:01:00)
+datum.en.1.1.29 frei letztes Bit der Uhrzeit (1:01:29)
+dosdatum.40F28540 gewollt der 11.9.2107 passt in ein DOS-Datum; OLE 2 lehnt Jahre ab 2100 ab
+t1..klein.seekneg gewollt vor den Anfang eines Stroms im Speicher zeigen ist ein Fehler; OLE 2 meldet S_OK
+reg..classfile.ext* gewollt Klasse ueber die Endung auch, wenn es die Datei nicht gibt; OLE 2 meldet MK_E_CANTOPENFILE
+reg..classfile.unbekannt gewollt wie oben (unbekannte Endung)

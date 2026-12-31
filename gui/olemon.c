@@ -54,7 +54,9 @@ HRES API CoGetClassObject(const GUID16 FAR *id, DWORD ctx, void FAR *r, const GU
 #define MK_E_NOINVERSE        0x800401ECUL
 #define MK_E_NOPREFIX         0x800401EEUL
 #define MK_S_REDUCED_TO_SELF  0x000401E2UL
+#define MK_S_ME               0x000401E4UL
 #define MK_S_HIM              0x000401E5UL
+#define MK_S_US               0x000401E6UL
 #define MK_S_MONIKERALREADYREGISTERED 0x000401E7UL
 #define STG_E_READFAULT2      0x8003001EUL
 
@@ -73,19 +75,23 @@ HRES API CoGetClassObject(const GUID16 FAR *id, DWORD ctx, void FAR *r, const GU
 #define K_ANTI  3
 #define K_ITEM  4
 #define K_PTR   5
-#define NCOMP   8
 #define NPATH   260
 #define NITEM   128
+#define NCOMP   ((NPATH + NITEM) / 4)           /* Teile: statt der Namen  */
 
 struct mk {
     const void __far *vt;
     WORD  refs;
     WORD  kind;
     WORD  n;                                    /* Anti: Zahl; zusammengesetzt: Teile */
-    PUNK  comp[NCOMP];
     PUNK  ptr;                                  /* Zeigermoniker            */
-    char  a[NPATH];                             /* Pfad bzw. Trennzeichen   */
-    char  b[NITEM];                             /* Element                  */
+    union {
+        PUNK comp[NCOMP];
+        struct {
+            char a[NPATH];                      /* Pfad bzw. Trennzeichen   */
+            char b[NITEM];                      /* Element                  */
+        };
+    };
 };
 typedef struct mk FAR *MK;
 static const void __far *mk_vtp(void);
@@ -113,6 +119,7 @@ static void m_rel(PUNK o)
     if (o)
         ole_meth(o, 2, 2, w);
 }
+static char up1(char c) { return c >= 'a' && c <= 'z' ? c - 32 : c; }
 static char FAR *sdup(LPCSTR s)
 {
     WORD n = fstrlen(s) + 1;
@@ -279,7 +286,7 @@ static HRES APIC bc_revparam(BC t, LPCSTR k)
 {
     short i = pfind(t, k);
     if (i < 0)
-        return S_FALSE;
+        return E_FAIL;
     ole_mfree(t->pkey[i]);
     t->pkey[i] = 0;
     m_rel(t->pval[i]);
@@ -595,6 +602,14 @@ static HRES skip(PUNK s, DWORD n)
 HRES API Ole2SaveToStream(PUNK ps, PUNK st);
 HRES API Ole2LoadFromStream(PUNK st, const GUID16 FAR *iid, void FAR * FAR *pv);
 
+/* Laenge der "..\" am Anfang */
+static WORD f_dots(LPCSTR p)
+{
+    WORD i = 0;
+    while (p[i] == '.' && p[i + 1] == '.' && p[i + 2] == '\\')
+        i += 3;
+    return i;
+}
 static HRES APIC mk_load(MK t, PUNK s)
 {
     WORD i, ca;
@@ -624,7 +639,7 @@ static HRES APIC mk_load(MK t, PUNK s)
     case K_COMP:
         if ((r = sio(s, 3, &n, 4)) != 0)
             return r;
-        if (n < 2 || n > NCOMP)
+        if (n < 2 || n > NCOMP || t->n)
             return STG_E_READFAULT2;
         for (i = 0; i < (WORD)n; i++) {
             GUID16 g;
@@ -639,7 +654,7 @@ static HRES APIC mk_load(MK t, PUNK s)
 }
 static HRES APIC mk_save(MK t, PUNK s, BOOL clr)
 {
-    WORD i, ca = t->n, ff[2];
+    WORD i, ca, ff[2];
     DWORD n;
     BYTE z[20];
     HRES r;
@@ -648,6 +663,7 @@ static HRES APIC mk_save(MK t, PUNK s, BOOL clr)
         return E_INVALIDARG;
     switch (t->kind) {
     case K_FILE:
+        ca = f_dots(t->a) / 3;                  /* so viele "..\" vorn       */
         if ((r = sio(s, 4, &ca, 2)) != 0 || (r = s_str(s, t->a)) != 0)
             return r;
         ff[0] = 0xFFFF; ff[1] = 0xDEAD;
@@ -832,9 +848,10 @@ static HRES APIC mk_compose(MK t, PUNK right, BOOL only, PUNK FAR *pp)
     *pp = 0;
     if (!right)
         return E_INVALIDARG;
-    if (mksys(right) == K_ANTI && t->kind != K_COMP)
-        return S_OK;                            /* hebt sich auf            */
-    if (only)
+    /* Anti hebt auf, zwei Dateinamen werden einer: das kann der Moniker
+       selbst, alles andere braucht einen Verbund */
+    if (only && (t->kind == K_COMP || mksys(right) != K_ANTI)
+        && (t->kind != K_FILE || mksys(right) != K_FILE))
         return MK_E_NEEDGENERIC;
     return CreateGenericComposite((PUNK)t, right, (void FAR * FAR *)pp);
 }
@@ -842,15 +859,15 @@ static HRES APIC mk_compose(MK t, PUNK right, BOOL only, PUNK FAR *pp)
 struct em {
     const void __far *vt;
     WORD refs, n, pos;
-    PUNK m[NROT];                               /* je eine Referenz        */
+    PUNK m[1];                                  /* je eine Referenz, so viele wie noetig */
 };
 typedef struct em FAR *EM;
 static const void __far *em_vtp(void);
-static EM em_new(void)
+static EM em_new(WORD n)
 {
-    EM e = (EM)ole_malloc(sizeof(struct em));
+    EM e = (EM)ole_malloc(sizeof(struct em) + n * 4);
     if (e) {
-        fmemset(e, 0, sizeof(struct em));
+        fmemset(e, 0, sizeof(struct em) + n * 4);
         e->vt = em_vtp();
         e->refs = 1;
     }
@@ -911,7 +928,7 @@ static HRES APIC em_clone(EM t, PUNK FAR *pp)
     if (!pp)
         return E_INVALIDARG;
     *pp = 0;
-    if ((e = em_new()) == 0)
+    if ((e = em_new(t->n)) == 0)
         return E_OUTOFMEMORY;
     for (i = 0; i < t->n; i++) {
         m_add(t->m[i]);
@@ -931,7 +948,7 @@ static HRES APIC mk_enum(MK t, BOOL fwd, PUNK FAR *pp)
     *pp = 0;
     if (t->kind != K_COMP)                      /* einfach: S_OK ohne Aufzaehler */
         return S_OK;
-    if ((e = em_new()) == 0)
+    if ((e = em_new(t->n)) == 0)
         return E_OUTOFMEMORY;
     for (i = 0; i < t->n; i++) {
         PUNK c = t->comp[fwd ? i : t->n - 1 - i];
@@ -962,9 +979,9 @@ static MK mk_dup(MK s)
     WORD i;
     if (!d)
         return 0;
-    fmemcpy(d->a, s->a, NPATH);
-    fmemcpy(d->b, s->b, NITEM);
     if (s->kind != K_COMP) {
+        fmemcpy(d->a, s->a, NPATH);
+        fmemcpy(d->b, s->b, NITEM);
         d->n = s->n;
         return d;
     }
@@ -986,7 +1003,7 @@ static HRES APIC rot_enum(PUNK t, PUNK FAR *pp)
     if (!pp)
         return E_INVALIDARG;
     *pp = 0;
-    if ((e = em_new()) == 0)
+    if ((e = em_new(NROT)) == 0)
         return E_OUTOFMEMORY;
     for (i = 0; i < NROT; i++) {
         PUNK m = 0;
@@ -1075,30 +1092,198 @@ static HRES APIC mk_time(MK t, PUNK bc, PUNK left, DWORD FAR *ft)
     ft[1] = rt[i].ft[1];
     return S_OK;
 }
-HRES API CreateAntiMoniker(void FAR * FAR *pv);
+HRES API CreateFileMoniker(LPCSTR fn, void FAR * FAR *pv);
+/* n Teile auf einmal aufheben */
+static MK anti_n(WORD n)
+{
+    MK m = mk_new(K_ANTI);
+    if (m)
+        m->n = n;
+    return m;
+}
 static HRES APIC mk_inverse(MK t, PUNK FAR *pp)
 {
     *pp = 0;
-    if (t->kind == K_ANTI)
+    if (t->kind == K_ANTI || (t->kind == K_COMP && mksys(t->comp[0]) == K_ANTI))
         return MK_E_NOINVERSE;
-    return CreateAntiMoniker((void FAR * FAR *)pp);
+    return mk_out(anti_n(t->kind == K_COMP ? t->n : 1), (void FAR * FAR *)pp);
+}
+/* Gemeinsamer Anfang zweier Pfade bis zu einer Verzeichnisgrenze (Zahl der
+   Zeichen, 0 = nichts gemeinsam); bei \\server\freigabe zaehlt erst, was
+   die Freigabe einschliesst */
+static WORD f_common(LPCSTR a, LPCSTR b)
+{
+    WORD i, k = 0, n = a[0] == '\\' && a[1] == '\\' ? 4 : 1;
+    for (i = 0; ; i++) {
+        if ((!a[i] || a[i] == '\\') && (!b[i] || b[i] == '\\') && !(n && --n) && i)
+            k = i;
+        if (!a[i] || !b[i] || up1(a[i]) != up1(b[i]))
+            return k;
+    }
+}
+/* Zahl der Teile in einem Restpfad; FFFFh, wenn ".." darin steht */
+static WORD f_up(LPCSTR p)
+{
+    WORD n = 0;
+    while (*p) {
+        while (*p == '\\')
+            p++;
+        if (!*p)
+            break;
+        if (p[0] == '.' && p[1] == '.' && (!p[2] || p[2] == '\\'))
+            return 0xFFFF;
+        n++;
+        while (*p && *p != '\\')
+            p++;
+    }
+    return n;
+}
+static HRES f_prefix(MK a, MK b, PUNK FAR *pp)
+{
+    WORD c = f_common(a->a, b->a), ua, ub;
+    MK m;
+    if (!c)
+        return MK_E_NOPREFIX;
+    ua = f_up(a->a + c);
+    ub = f_up(b->a + c);
+    if (!ua || !ub) {
+        m = ua ? b : a;
+        m->refs++;
+        *pp = (PUNK)m;
+        return ua ? MK_S_HIM : ub ? MK_S_ME : MK_S_US;
+    }
+    if ((m = mk_new(K_FILE)) != 0)
+        fmemcpy(m->a, a->a, c);
+    return mk_out(m, (void FAR * FAR *)pp);
+}
+static HRES him(PUNK o, PUNK FAR *pp)           /* absolut: der andere selbst */
+{
+    *pp = o;
+    m_add(o);
+    return MK_S_HIM;
+}
+static HRES f_relpath(MK a, MK b, PUNK FAR *pp)
+{
+    WORD c = f_common(a->a, b->a), u, n = 0;
+    LPCSTR q = b->a + c;
+    MK m;
+    u = c ? f_up(a->a + c) : 0xFFFF;
+    while (*q == '\\')
+        q++;
+    if (u >= NPATH / 3 || u * 3 + fstrlen(q) >= NPATH)
+        return him((PUNK)b, pp);
+    if ((m = mk_new(K_FILE)) != 0) {
+        for (; u; u--, n += 3)
+            fmemcpy(m->a + n, "..\\", 3);
+        fstrncpy(m->a + n, q, NPATH - n);
+    }
+    return mk_out(m, (void FAR * FAR *)pp);
+}
+/* Teile eines Monikers (ein einfacher ist sein eigener einziger) */
+static WORD parts(PUNK FAR *m, PUNK FAR * FAR *v)
+{
+    if (IS_MK(*m) && ((MK)*m)->kind == K_COMP) {
+        *v = ((MK)*m)->comp;
+        return ((MK)*m)->n;
+    }
+    *v = m;
+    return 1;
+}
+static int is_file(PUNK m) { return IS_MK(m) && ((MK)m)->kind == K_FILE; }
+/* Zahl der gleichen Teile am Anfang */
+static WORD same_parts(PUNK FAR *a, WORD na, PUNK FAR *b, WORD nb)
+{
+    WORD k, w[4];
+    for (k = 0; k < na && k < nb; k++) {
+        w[2] = OFFOF(b[k]); w[3] = SELOF(b[k]);
+        if (ole_meth(a[k], 13, 4, w) != S_OK)
+            break;
+    }
+    return k;
 }
 static HRES APIC mk_prefix(MK t, PUNK o, PUNK FAR *pp)
 {
+    PUNK a = (PUNK)t, b = o;
+    PUNK FAR *va, FAR *vb;
+    WORD na, nb, k;
+    if (!pp)
+        return E_INVALIDARG;
     *pp = 0;
-    if (mk_equal(t, o) == S_OK) {
-        t->refs++;
-        *pp = (PUNK)t;
-        return 0x000401E6UL;                    /* MK_S_US */
+    if (!o)
+        return E_INVALIDARG;
+    if (is_file(a) && is_file(b))
+        return f_prefix(t, (MK)o, pp);
+    na = parts((PUNK FAR *)&a, (PUNK FAR * FAR *)&va);
+    nb = parts((PUNK FAR *)&b, (PUNK FAR * FAR *)&vb);
+    k = same_parts(va, na, vb, nb);
+    if (k == na || k == nb) {
+        *pp = k == na ? a : b;
+        m_add(*pp);
+        /* zwei gleiche Verbunde: S_OK statt MK_S_US, so misst man es */
+        return k < nb ? MK_S_ME : k < na ? MK_S_HIM : t->kind == K_COMP ? S_OK : MK_S_US;
+    }
+    /* schon der Dateiname trennt sich: gemeinsames Verzeichnis */
+    if (!k && is_file(va[0]) && is_file(vb[0])) {
+        HRES r = f_prefix((MK)va[0], (MK)vb[0], pp);
+        return r & 0x80000000UL ? r : S_OK;
     }
     return MK_E_NOPREFIX;
 }
 static HRES APIC mk_relpath(MK t, PUNK o, PUNK FAR *pp)
 {
-    (void)t;
-    *pp = o;                                    /* absolut: der andere selbst */
-    m_add(o);
-    return MK_S_HIM;
+    PUNK a = (PUNK)t, b = o, rel = 0;
+    PUNK FAR *va, FAR *vb;
+    WORD na, nb, k, i;
+    MK m;
+    HRES r = S_OK;
+    if (!pp)
+        return E_INVALIDARG;
+    *pp = 0;
+    if (!o)
+        return E_INVALIDARG;
+    if (t->kind != K_FILE && t->kind != K_COMP)
+        return MK_E_NOTBINDABLE;                /* kein eigener Weg         */
+    if (is_file(a) && is_file(b))
+        return f_relpath(t, (MK)o, pp);
+    na = parts((PUNK FAR *)&a, (PUNK FAR * FAR *)&va);
+    nb = parts((PUNK FAR *)&b, (PUNK FAR * FAR *)&vb);
+    k = same_parts(va, na, vb, nb);
+    if (k == na && k == nb)
+        return S_FALSE;
+    if (!k) {
+        if (!is_file(va[0]) || !is_file(vb[0]))
+            return him(o, pp);
+        r = f_relpath((MK)va[0], (MK)vb[0], (PUNK FAR *)&rel);
+        if (r) {                                /* anderes Laufwerk         */
+            m_rel(rel);
+            return r == MK_S_HIM ? him(o, pp) : r;
+        }
+        k = 1;
+    } else if (k < na && k < nb)
+        r = S_FALSE;                            /* so misst man es          */
+    if ((m = mk_new(K_COMP)) == 0) {
+        m_rel(rel);
+        return E_OUTOFMEMORY;
+    }
+    if (k < na && (m->comp[m->n] = (PUNK)anti_n(na - k)) != 0)
+        m->n++;
+    if (rel)
+        m->comp[m->n++] = rel;
+    for (i = k; i < nb && m->n < NCOMP; i++) {
+        m_add(vb[i]);
+        m->comp[m->n++] = vb[i];
+    }
+    if (i < nb) {
+        mk_rel(m);
+        return him(o, pp);
+    }
+    if (m->n == 1) {                            /* ein Teil steht fuer sich */
+        *pp = m->comp[0];
+        m_add(*pp);
+        mk_rel(m);
+    } else
+        *pp = (PUNK)m;
+    return r;
 }
 static HRES APIC mk_dname(MK t, PUNK bc, PUNK left, char FAR * FAR *pp)
 {
@@ -1117,22 +1302,29 @@ static HRES APIC mk_dname(MK t, PUNK bc, PUNK left, char FAR * FAR *pp)
         break;
     case K_ANTI:
         for (i = 0; i < t->n && n < sizeof(buf) - 4; i++) {
-            fmemcpy(buf + n, "\\..", 3);
+            fmemcpy(buf + n, "..\\", 3);
             n += 3;
         }
         buf[n] = 0;
         break;
-    case K_COMP:
-        buf[0] = 0;
+    case K_COMP:                                /* Laenge steht nicht fest  */
         for (i = 0; i < t->n; i++) {
-            char FAR *s = dname(t->comp[i], bc);
-            if (!s)
-                return MK_E_UNAVAILABLE;
-            n = fstrlen(buf);
-            fstrncpy(buf + n, s, sizeof(buf) - n);
+            char FAR *s = dname(t->comp[i], bc), FAR *q;
+            WORD k = s ? fstrlen(s) : 0;
+            q = s ? (char FAR *)ole_malloc(n + k + 1) : 0;
+            if (q) {
+                if (n)
+                    fmemcpy(q, *pp, n);
+                fmemcpy(q + n, s, k + 1);
+            }
+            ole_mfree(*pp);
+            *pp = q;
             ole_mfree(s);
+            if (!q)
+                return s ? E_OUTOFMEMORY : MK_E_UNAVAILABLE;
+            n += k;
         }
-        break;
+        return S_OK;
     default:
         return E_NOTIMPL;
     }
@@ -1264,18 +1456,66 @@ HRES API CreatePointerMoniker(PUNK o, void FAR * FAR *pv)
     }
     return mk_out(m, pv);
 }
+/* Zwei Dateinamen zu einem: jedes "..\" rechts nimmt links einen Teil weg.
+   Geht es nicht auf (Laufwerk erreicht, zu lang), bleiben es zwei Teile. */
+static MK f_join(MK a, MK b)
+{
+    WORD n = fstrlen(a->a), k;
+    LPCSTR q = b->a;
+    MK m;
+    if (n && a->a[n - 1] == '\\' && f_dots(a->a) != n)
+        n--;
+    while (n && f_dots(q)) {
+        for (k = n; k && a->a[k - 1] != '\\'; k--)
+            ;
+        if (a->a[n - 1] == ':' || (n - k == 2 && a->a[k] == '.' && a->a[k + 1] == '.')
+            || n == k || k == 1)                /* "\\A": Stamm bleibt */
+            return 0;
+        n = k ? k - 1 : 0;
+        q += 3;
+    }
+    if (n + 1 + fstrlen(q) >= NPATH || (m = mk_new(K_FILE)) == 0)
+        return 0;
+    fmemcpy(m->a, a->a, n);
+    if (n && *q && m->a[n - 1] != '\\')
+        m->a[n++] = '\\';
+    fstrncpy(m->a + n, q, NPATH - n);
+    return m;
+}
 /* Teile von x (zusammengesetzt: seine Teile, sonst x) anhaengen */
 static int add_parts(MK m, PUNK x)
 {
-    WORD i;
+    WORD i, k;
+    PUNK l;
+    MK j;
     if (IS_MK(x) && ((MK)x)->kind == K_COMP) {
         for (i = 0; i < ((MK)x)->n; i++)
             if (!add_parts(m, ((MK)x)->comp[i]))
                 return 0;
         return 1;
     }
-    if (mksys(x) == K_ANTI && m->n && mksys(m->comp[m->n - 1]) != K_ANTI) {
-        m_rel(m->comp[--m->n]);                 /* Anti hebt den letzten auf */
+    if (mksys(x) == K_ANTI) {                   /* hebt die letzten auf     */
+        k = IS_MK(x) ? ((MK)x)->n : 1;
+        while (k && m->n && mksys(m->comp[m->n - 1]) != K_ANTI) {
+            m_rel(m->comp[--m->n]);
+            k--;
+        }
+        if (!k)
+            return 1;
+        l = m->n ? m->comp[m->n - 1] : 0;
+        if (l && !IS_MK(l))
+            return m->n < NCOMP && (m->comp[m->n] = (PUNK)anti_n(k)) != 0 && ++m->n;
+        if ((j = anti_n(l ? ((MK)l)->n + k : k)) == 0)
+            return 0;
+        if (l)
+            m_rel(m->comp[--m->n]);
+        m->comp[m->n++] = (PUNK)j;
+        return 1;
+    }
+    if (m->n && is_file(x) && is_file(m->comp[m->n - 1])
+        && (j = f_join((MK)m->comp[m->n - 1], (MK)x)) != 0) {
+        m_rel(m->comp[m->n - 1]);
+        m->comp[m->n - 1] = (PUNK)j;
         return 1;
     }
     if (m->n == NCOMP)
@@ -1495,8 +1735,16 @@ HRES API MonikerRelativePathTo(PUNK a, PUNK b, void FAR * FAR *pp, BOOL dummy)
 HRES API MonikerCommonPrefixWith(PUNK a, PUNK b, void FAR * FAR *pp)
 {
     WORD w[6];
-    if (!pp || !a)
+    if (!pp || !a || !b)
         return E_INVALIDARG;
+    *pp = 0;
+    /* nur fuer Verbunde gedacht: zwei einfache verschiedene haben fuer sie
+       nichts gemeinsam */
+    if (mksys(a) != K_COMP && mksys(b) != K_COMP) {
+        w[2] = OFFOF(b); w[3] = SELOF(b);
+        if (ole_meth(a, 13, 4, w) != S_OK)
+            return MK_E_NOPREFIX;
+    }
     w[2] = OFFOF(b); w[3] = SELOF(b);
     w[4] = OFFOF(pp); w[5] = SELOF(pp);
     return ole_meth(a, 18, 6, w);
