@@ -674,7 +674,17 @@ static const struct { char id[5]; const char *name; } cnames[] = {
     { "wma ", "Windows Media Audio" }, { "wma1", "Windows Media Audio 1" },
     { "wma2", "Windows Media Audio 2" }, { "pcm ", "PCM" }, { "pcmb", "PCM (Big Endian)" },
     { "msad", "Microsoft ADPCM" }, { "imaw", "IMA ADPCM" }, { "alaw", "G.711 A-law" },
-    { "ulaw", "G.711 \xB5-law" }, { "", 0 }
+    { "ulaw", "G.711 \xB5-law" },
+    { "h264", "H.264 (AVC)" }, { "hevc", "H.265 (HEVC)" }, { "vp8 ", "VP8" },
+    { "vp9 ", "VP9" }, { "theo", "Theora" }, { "mp4v", "MPEG-4 (DivX, Xvid)" },
+    { "mpg2", "MPEG-1/2 Video" }, { "wmv1", "Windows Media Video 7" },
+    { "wmv2", "Windows Media Video 8" }, { "wmv3", "Windows Media Video 9" },
+    { "wvc1", "VC-1" }, { "pror", "Apple ProRes" }, { "mjpg", "Motion JPEG" },
+    { "flv1", "Sorenson Spark" }, { "rv10", "RealVideo 1" }, { "rv20", "RealVideo G2" },
+    { "rv30", "RealVideo 8" }, { "rv40", "RealVideo 9/10" }, { "adts", "AAC (ADTS)" },
+    { "latm", "AAC (LATM)" }, { "eac3", "Dolby Digital Plus (E-AC-3)" },
+    { "dts ", "DTS" }, { "trhd", "Dolby TrueHD" }, { "wmap", "Windows Media Audio Pro" },
+    { "cook", "RealAudio Cook" }, { "wvpk", "WavPack" }, { "spx ", "Speex" }, { "", 0 }
 };
 static void num(char *d, unsigned long v)
 {
