@@ -28,6 +28,7 @@ import sys
 import time
 
 BS = 2048
+AUSLAUF = 150                           # Bloecke, 300 KB
 
 
 def both16(v):
@@ -225,7 +226,11 @@ def main():
         lba += (f.size + BS - 1) // BS
     total = lba
 
-    img = bytearray(total * BS)
+    # Auslauf hinter den Daten wie bei mkisofs -pad: wer beim Vorauslesen
+    # zu weit greift (BIOS, aeltere AT-DOS-Fassungen), liest Nullen statt
+    # hinter das Ende des Abbilds, sonst warnt VMware (31.12.2026). Die
+    # Groesse im PVD bleibt ohne Auslauf.
+    img = bytearray((total + AUSLAUF) * BS)
 
     def put(blk, data):
         img[blk * BS:blk * BS + len(data)] = data
@@ -299,7 +304,7 @@ def main():
     with open(a.image, 'wb') as fh:
         fh.write(img)
     print('  %s: %d KB, %d Dateien, %d Verzeichnisse, Start ab Block %d' %
-          (os.path.basename(a.image), total * 2, len(files), len(dirs), boot_lba))
+          (os.path.basename(a.image), (total + AUSLAUF) * 2, len(files), len(dirs), boot_lba))
 
 
 if __name__ == '__main__':
