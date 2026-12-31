@@ -12,7 +12,7 @@
 ; 1. sich nach 0000:B000 verlegen (wie der HPFS-Bootblock; B000h-FFFFh
 ;    gibt der Kernel erst nach CONFIG.SYS frei);
 ; 2. startfaehige Festplatte (80h: MBR mit aktiver Partition, deren erster
-;    Sektor mit 55AAh endet)? Dann wie NT: "Taste druecken, um von CD zu
+;    Sektor mit 55AAh endet, beide mit Code am Anfang)? Dann wie NT: "Taste druecken, um von CD zu
 ;    starten" - ohne Taste nach 5 s den MBR der Platte starten. Eine
 ;    frisch partitionierte, noch leere Platte (SETUP nach FDISK) startet
 ;    so ohne Rueckfrage wieder von der CD;
@@ -175,6 +175,8 @@ hd_check:
         jc      .no
         cmp     word [BOUNCE + 510], 0xAA55
         jne     .no
+        cmp     word [BOUNCE], 0        ; Tabelle ohne Startcode (sfdisk):
+        je      .no                     ; der Sprung liefe in Nullen
         mov     si, BOUNCE + 446
         mov     cx, 4
 .p:     cmp     byte [si], 0x80
@@ -218,7 +220,9 @@ hd_check:
 .rd:    jc      .no
         cmp     word [BOUNCE + 512 + 510], 0xAA55
         jne     .no
-.ask:   mov     si, msg_key
+.ask:   cmp     word [BOUNCE + 512], 0  ; Partition ohne Startcode
+        je      .no
+        mov     si, msg_key
         call    puts
         call    kbc_ff                  ; sonst schweigt die USB-Tastatur
         mov     bx, [0x46C]             ; BIOS-Takt, 18,2 je Sekunde
