@@ -3371,7 +3371,8 @@ Nutzer gemeldet – vorher wartete die Seite trotz des Textes endlos auf
 EINGABE); von Disketten wartet es weiter, bis die Diskette heraus ist.
 Das Abbild baut `tools/mkiso.py` (eigener Code, ISO 9660 Stufe 1 plus
 Joliet für lange Namen, Boot-Katalog; die CI braucht kein weiteres
-Paket). SETUP gehört seitdem zu den Programmen mit langen Namen
+Paket; seit 31.12.2026 mit 300 KB Auslauf hinter den Daten, damit niemand
+beim Vorauslesen hinter das Ende greift). SETUP gehört seitdem zu den Programmen mit langen Namen
 (`LFNAPPS`) – vorher kam z. B. `SHA256SUM.EXE` von Diskette wie von CD
 als `SHA256~1.EXE` auf die Platte.
 Geprüft: QEMU (SeaBIOS) und 86Box P3B-F (Award, ATAPI-CD am zweiten
