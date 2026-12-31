@@ -1,0 +1,516 @@
+# R_MM, Windows 3.10, DOS 6.22, WinFlags 0C29
+.fenster ja
+# Teil 1
+mmio.fourcc 65766177
+mmio.fourcc.gross 45564157
+mmio.fourcc.kurz 66206261
+mmio.fourcc.lang 64636261
+mmio.open.fehlt nein
+mmio.open.fehlt.info nein
+mmio.open.fehlt.err 257
+mmio.exist.fehlt 0
+mmio.delete.fehlt 0
+mmio.parse 1
+mmio.parse.voll ja
+mmio.create ja
+mmio.neu fl=11002 err=0 buf=8192 next=0 rd=0 wr=8192 off=0 disk=0
+mmio.riff rc=0 id=46464952 size=0 form=54534554 off=8 fl=10000000
+mmio.eins rc=0 id=736E6965 size=0 form=0 off=20 fl=10000000
+mmio.write 5
+mmio.ascend 0
+mmio.eins.nach rc=0 id=736E6965 size=5 form=0 off=20 fl=10000000
+mmio.write2 4
+mmio.ascend2 0
+mmio.liste rc=0 id=5453494C size=0 form=4F464E49 off=46 fl=10000000
+mmio.ascend.liste 0
+mmio.vor.riff fl=10011002 err=0 buf=8192 next=62 rd=62 wr=8192 off=0 disk=0
+mmio.ascend.riff 0
+mmio.riff.nach rc=0 id=46464952 size=54 form=54534554 off=8 fl=10000000
+mmio.nach.riff fl=10011002 err=0 buf=8192 next=62 rd=62 wr=8192 off=0 disk=0
+mmio.tell 62
+mmio.close 0
+mmio.ro fl=0 err=0 buf=0 next=-1 rd=-1 wr=-1 off=0 disk=0
+mmio.read 60
+mmio.datei 52 49 46 46 36 00 00 00 54 45 53 54 65 69 6E 73 05 00 00 00 41 42 43 44 45 00 7A 77 65 69 04 00 00 00 57 58 59 5A 4C 49 53 54 10 00 00 00 49 4E 46 4F 64 72 65 69 03 00 00 00 31 32
+mmio.read2 2
+mmio.read.ende 0
+mmio.write.ro -1
+mmio.seek.ende 66
+mmio.seek.minus -4
+mmio.seek.weit 1000
+mmio.seek.0 0
+mmio.setbuffer 0
+mmio.puffer16 fl=10000 err=0 buf=16 next=0 rd=0 wr=16 off=0 disk=62
+mmio.d.riff rc=0 id=46464952 size=54 form=54534554 off=8 fl=0
+mmio.d.zwei rc=0 id=6965777A size=4 form=0 off=34 fl=0
+mmio.d.tell 34
+mmio.d.ascend 0
+mmio.d.tell2 38
+mmio.d.liste rc=0 id=5453494C size=16 form=4F464E49 off=46 fl=0
+mmio.d.nixx rc=265 id=69657264 size=3 form=0 off=58 fl=0
+mmio.d.tell3 62
+mmio.d.wave rc=265 id=46464952 size=54 form=54534554 off=8 fl=0
+mmio.advance 0
+mmio.advance.info fl=10000 err=0 buf=16 next=0 rd=16 wr=16 off=0 disk=16
+mmio.setbuffer.0 0
+mmio.puffer0 fl=0 err=0 buf=0 next=-1 rd=-1 wr=-1 off=0 disk=16
+mmio.advance.ohne 266
+mmio.flush 0
+mmio.close2 0
+mmio.close3 5
+mmio.read.zu -1
+mmio.seek.zu -1
+mmio.exist 1
+mmio.rename 0
+mmio.rename.fehlt 257
+mmio.delete 1
+mmio.delete.weg 0
+mmio.mem.open ja
+mmio.mem fl=2 err=0 buf=16 next=0 rd=16 wr=16 off=0 disk=0
+mmio.mem.write 10
+mmio.mem.w fl=10000002 err=0 buf=16 next=10 rd=16 wr=16 off=0 disk=0
+mmio.mem.voll -1
+mmio.mem.tell 10
+mmio.mem.ende 16
+mmio.mem.weit -1
+mmio.mem.0 0
+mmio.mem.read 16
+mmio.mem.inhalt "0123456789"
+mmio.mem.close 0
+mmio.wachs.open ja
+mmio.wachs fl=1002 err=0 buf=0 next=-1 rd=-1 wr=-1 off=0 disk=0
+mmio.wachs.50 fl=1002 err=0 buf=0 next=-1 rd=-1 wr=-1 off=0 disk=0
+mmio.wachs.ende 0
+mmio.wachs.read 0
+mmio.wachs.inhalt ""
+mmio.wachs.global nein
+mmio.wachs.close 0
+# ende
+# Teil 3
+snd.sync 1
+snd.sync.zeit "passt"
+snd.async 1
+snd.async.zeit "passt"
+snd.async.frei nein
+snd.nostop 0
+snd.null 1
+snd.null.frei ja
+snd.fehlt 0
+snd.fehlt.def 1
+snd.alias.fehlt 0
+snd.alias.leer 0
+snd.alias.leer.def 1
+snd.alias.ton 1
+snd.alias.zeit "passt"
+snd.ungerade 0
+snd.ungerade.zeit "zu kurz"
+snd.kaputt 0
+snd.mem.gelesen 5558
+snd.mem 1
+snd.mem.zeit "passt"
+snd.mem.kaputt 0
+snd.mem.null 1
+snd.belegt 0
+snd.belegt.sync 0
+snd.belegt.zeit "passt"
+snd.loop 1
+snd.loop.frei nein
+snd.loop.stop 1
+snd.loop.aus ja
+# ende
+# Teil 4
+midi.geraete ja
+midi.caps.weg 2
+midi.caps.mapper 0
+midi.text.64 0
+midi.text.32 9
+midi.text.99 9
+midi.open.weg 2
+midi.open 0
+midi.open.zwei 4
+midi.getid 0
+midi.kurz 0
+midi.kurz.lauf 0
+midi.lang.roh 64
+midi.prep 0
+midi.prep.fl 2
+midi.lang 0
+midi.lang.fl 3
+midi.unprep 0
+midi.unprep.fl 1
+midi.reset 0
+midi.close 0
+midi.folge mopen mdone mclose
+midi.close.zu 5
+midi.kurz.zu 5
+midi.in.caps.weg 2
+midi.in.open.weg 2
+midi.in.start.zu 5
+# ende
+# Teil 6
+mci.leer rc=267 []
+mci.unsinn rc=292 []
+mci.unsinn2 rc=261 []
+mci.nur.verb rc=292 []
+mci.play.fehlt rc=263 []
+mci.open.fehlt rc=275 []
+mci.open.geraet rc=263 []
+mci.open.endung rc=263 []
+mci.open.ohne rc=292 []
+mci.open rc=0 [1]
+mci.open.doppelt rc=289 []
+mci.open.wieder rc=0 [2]
+mci.open.alias2 rc=289 []
+mci.mode rc=0 [beendet]
+mci.mode.name rc=0 [beendet]
+mci.ready rc=0 [true]
+mci.laenge rc=0 [500]
+mci.stelle rc=0 [0]
+mci.start rc=0 [0]
+mci.spuren rc=0 [1]
+mci.spur rc=0 [1]
+mci.laenge.spur1 rc=0 [500]
+mci.laenge.spur2 rc=282 []
+mci.media rc=0 [true]
+mci.zeitformat rc=0 [milliseconds]
+mci.kanaele rc=0 [1]
+mci.bits rc=0 [8]
+mci.bytes rc=0 [11025]
+mci.align rc=0 [1]
+mci.rate rc=0 [11025]
+mci.tag rc=0 [pcm]
+mci.eingang rc=0 [mapper]
+mci.ausgang rc=0 [mapper]
+mci.pegel rc=290 []
+mci.status.ohne rc=273 []
+mci.zwei rc=284 []
+mci.set.bytes rc=0 []
+mci.laenge.b rc=0 [5513]
+mci.zeitformat.b rc=0 [bytes]
+mci.set.samples rc=0 []
+mci.laenge.s rc=0 [5513]
+mci.zeitformat.s rc=0 [samples]
+mci.set.tmsf rc=290 []
+mci.set.msf rc=290 []
+mci.set.frames rc=290 []
+mci.set.unsinn rc=290 []
+mci.set.ms rc=0 []
+mci.set.ms2 rc=0 []
+mci.set.audio rc=274 []
+mci.set.audio.an rc=274 []
+mci.set.audio.links rc=274 []
+mci.set.tuer rc=274 []
+mci.set.leer rc=273 []
+mci.cap.play rc=0 [true]
+mci.cap.record rc=0 [true]
+mci.cap.save rc=0 [true]
+mci.cap.eject rc=0 [false]
+mci.cap.typ rc=0 [waveaudio]
+mci.cap.audio rc=0 [true]
+mci.cap.video rc=0 [false]
+mci.cap.files rc=0 [true]
+mci.cap.compound rc=0 [true]
+mci.cap.unsinn rc=290 []
+mci.info.file rc=0 [C:\T\T8.WAV]
+mci.info.leer rc=273 []
+mci.info.input rc=2 []
+mci.sys.quantity rc=0 [1]
+mci.sys.offen rc=0 [3]
+mci.sys.alle rc=0 [3]
+mci.sys.name rc=0 [a]
+mci.sys.name2 rc=0 [b]
+mci.sys.unsinn rc=273 []
+mci.seek.ende rc=0 []
+mci.stelle.ende rc=0 [500]
+mci.seek.start rc=0 []
+mci.seek.100 rc=0 []
+mci.stelle.100 rc=0 [100]
+mci.seek.weit rc=282 []
+mci.seek.leer rc=273 []
+mci.seek.unsinn rc=270 []
+mci.play.weit rc=282 []
+mci.play.verkehrt rc=282 []
+mci.play.zahl rc=270 []
+mci.play.wort rc=259 []
+mci.play.wait rc=0 []
+mci.mode.wait rc=0 [beendet]
+mci.stelle.wait rc=0 [200]
+mci.play.wait2 rc=0 []
+mci.stelle.wait2 rc=0 [500]
+mci.play rc=0 []
+mci.mode.play rc=0 [Wiedergabe]
+mci.pause rc=0 []
+mci.mode.pause rc=0 [angehalten]
+mci.pause2 rc=0 []
+mci.resume rc=0 []
+mci.mode.resume rc=0 [Wiedergabe]
+mci.stop rc=0 []
+mci.mode.stop rc=0 [beendet]
+mci.stop2 rc=0 []
+mci.pause.stop rc=302 []
+mci.resume.stop rc=302 []
+mci.step rc=261 []
+mci.delete rc=0 []
+mci.save.leer rc=349 []
+mci.load rc=274 []
+mci.cue rc=0 []
+mci.cue.leer rc=0 []
+mci.window rc=261 []
+mci.record rc=282 []
+mci.notify rc=0 []
+mci.close rc=0 []
+mci.close2 rc=263 []
+mci.break rc=263 []
+mci.quoted rc=0 [1]
+mci.quoted.mode rc=0 [beendet]
+mci.quoted.close rc=0 []
+mci.gross rc=0 [1]
+mci.gross.mode rc=0 [beendet]
+mci.gross.close rc=0 []
+mci.typ rc=0 [1]
+mci.typ.close rc=0 []
+mci.typ.falsch rc=296 []
+mci.typ.falsch.close rc=263 []
+mci.typ.fremd rc=263 []
+mci.bang rc=0 [1]
+mci.bang.laenge rc=0 [500]
+mci.bang.close rc=0 []
+mci.geraet rc=0 [1]
+mci.geraet.mode rc=274 []
+mci.geraet.laenge rc=274 []
+mci.geraet.play rc=274 []
+mci.geraet.zwei rc=0 [3]
+mci.geraet.zwei.close rc=0 []
+mci.geraet.close rc=0 []
+mci.new.ohne rc=263 []
+mci.new rc=0 [1]
+mci.new.laenge rc=0 [0]
+mci.new.mode rc=0 [beendet]
+mci.new.play rc=0 []
+mci.new.rate rc=0 [11025]
+mci.new.set rc=0 []
+mci.new.save rc=298 []
+mci.new.close rc=0 []
+mci.cap.zu rc=0 [true]
+mci.status.zu rc=274 []
+mci.auto.status rc=0 [500]
+mci.auto.danach rc=0 [4]
+mci.auto.danach.close rc=0 []
+mci.auto.play rc=0 []
+mci.auto.play.danach rc=0 [4]
+mci.auto.play.close rc=0 []
+mci.shared rc=274 []
+mci.shared.2 rc=274 []
+mci.shared.closei rc=263 []
+mci.shared.closeh rc=263 []
+mci.all.play rc=303 []
+mci.all.close rc=0 []
+mci.all.danach rc=0 [beendet]
+mci.all.leer rc=0 []
+mci.text.263 ja
+mci.text.0 ja
+mci.text.1 ja
+mci.text.999 nein
+mci.id.fehlt 0
+# ende
+# Teil 7
+seq.open rc=0 [1]
+seq.mode rc=0 [beendet]
+seq.laenge rc=0 [16]
+seq.zeitformat rc=0 [song pointer]
+seq.tempo rc=0 [240]
+seq.division rc=0 [PPQN]
+seq.spuren rc=0 [1]
+seq.spur1 rc=0 [16]
+seq.port rc=0 [mapper]
+seq.slave rc=0 [file]
+seq.master rc=0 [none]
+seq.offset rc=0 [00:00:00:00]
+seq.cap.typ rc=0 [sequencer]
+seq.cap.record rc=0 [false]
+seq.cap.save rc=0 [false]
+seq.cap.compound rc=0 [true]
+seq.info rc=0 [C:\T\L.MID]
+seq.set.ms rc=0 []
+seq.laenge.ms rc=0 [1000]
+seq.zeitformat.ms rc=0 [milliseconds]
+seq.set.song rc=0 []
+seq.laenge.song rc=0 [16]
+seq.zeitformat.song rc=0 [song pointer]
+seq.set.smpte rc=0 []
+seq.set.bytes rc=290 []
+seq.set.tempo rc=0 []
+seq.tempo2 rc=0 [120]
+seq.laenge.tempo rc=0 [1000]
+seq.seek.ende rc=0 []
+seq.stelle.ende rc=0 [1000]
+seq.seek.start rc=0 []
+seq.stelle.start rc=0 [0]
+seq.seek.500 rc=0 []
+seq.stelle.500 rc=0 [0]
+seq.seek.weit rc=282 []
+seq.play.verkehrt rc=282 []
+seq.play.wait rc=0 []
+seq.stelle.wait rc=0 [1000]
+seq.mode.wait rc=0 [beendet]
+seq.play rc=0 []
+seq.mode.play rc=0 [sucht]
+seq.pause rc=0 []
+seq.mode.pause rc=0 [sucht]
+seq.resume rc=274 []
+seq.play2 rc=0 []
+seq.stop rc=0 []
+seq.mode.stop rc=0 [sucht]
+seq.close rc=0 []
+seq.smpte rc=0 [1]
+seq.smpte.division rc=0 [SMPTE 25 Frame]
+seq.smpte.tempo rc=0 [4]
+seq.smpte.zeitformat rc=0 [smpte 25]
+seq.smpte.laenge rc=0 [00:00:03:21]
+seq.smpte.close rc=0 []
+seq.smf rc=296 []
+seq.smf.close rc=263 []
+# ende
+# Teil 8
+cmd.weg 257 hoch=0
+cmd.open.geraet 263 hoch=0
+cmd.open.null 297 hoch=0
+cmd.open.leer 273 hoch=0
+cmd.open 0 hoch=0
+cmd.id.name ja
+cmd.creator ja
+cmd.length 0 hoch=0
+cmd.length.wert 500
+cmd.mode 0 hoch=0
+cmd.mode.wert 525
+cmd.status.fremd 274 hoch=0
+cmd.status.ohne 273 hoch=0
+cmd.status.null 274 hoch=0
+cmd.caps 0 hoch=0
+cmd.caps.wert 522
+cmd.info.kurz 268 hoch=0
+cmd.info.kurz.n 10
+cmd.info 0 hoch=0
+cmd.info.gleich ja
+cmd.play 0 hoch=0
+cmd.notify.ende notify1
+cmd.notify.neu notify4
+cmd.notify.stop notify4 notify4
+cmd.notify.pause notify2 notify1
+cmd.resume 0 hoch=0
+cmd.notify.weiter notify2 notify1
+cmd.close 0 hoch=0
+cmd.notify.close notify4
+cmd.close.zu 257 hoch=0
+cmd.caps.zu 257 hoch=0
+cmd.text.notify 300
+cmd.text.notify.folge 
+# ende
+# Teil 2
+waveOut.geraete ja
+waveOut.caps.weg 2
+waveOut.caps.mapper 6
+waveOut.caps 0
+waveOut.text.0 0
+waveOut.text.12 9
+waveOut.text.32 0
+waveOut.text.99 9
+waveOut.text.kurz 0
+waveOut.text.kurz.n 4
+waveOut.frage 0
+waveOut.frage.weg 2
+waveOut.frage.leer 32
+waveOut.frage.3kanal 32
+waveOut.frage.12bit 32
+waveOut.frage.0kanal 32
+waveOut.frage.adpcm 32
+waveOut.frage.fremd 32
+waveOut.frage.align 0
+waveOut.frage.avg 32
+waveOut.open.fenster0 11
+waveOut.open.fensterX 11
+waveOut.open 0
+waveOut.open.zwei 4
+waveOut.frage.belegt 0
+waveOut.getid 0
+waveOut.getid.id 0
+waveOut.getid.weg 5
+waveOut.pos.byte rc=0 typ=4 wert=0
+waveOut.pos.wert rc=0 typ=2 wert=0
+waveOut.pos.ms rc=0 typ=2 wert=0
+waveOut.pos.smpte rc=0 typ=2 wert=0
+waveOut.write.roh 34
+waveOut.unprep.roh 0
+waveOut.prep 0
+waveOut.prep.fl 2
+waveOut.prep.zwei 0
+waveOut.pause 0
+waveOut.write 0
+waveOut.write.fl 12
+waveOut.write.nochmal 33
+waveOut.unprep.spielt 33
+waveOut.close.spielt 33
+waveOut.pos.pause rc=0 typ=4 wert=0
+waveOut.folge.pause open
+waveOut.restart 0
+waveOut.folge.done open done1
+waveOut.done.fl 3
+waveOut.pos.done rc=0 typ=4 wert=2756
+waveOut.pos.done.wert rc=0 typ=2 wert=2756
+waveOut.write.b 0
+waveOut.write.c 0
+waveOut.reset 0
+waveOut.reset.fl2 3
+waveOut.reset.fl1 3
+waveOut.folge.reset done2 done1
+waveOut.pos.reset rc=0 typ=4 wert=0
+waveOut.loop 0
+waveOut.folge.loop done1
+waveOut.loop.fl F
+waveOut.pos.loop rc=0 typ=4 wert=8268
+waveOut.breakloop.ohne 0
+waveOut.pos.loop2 rc=0 typ=4 wert=5512
+waveOut.write.0 0
+waveOut.folge.0 done1
+waveOut.unprep 0
+waveOut.unprep.fl 1
+waveOut.unprep.zwei 0
+waveOut.prep.null 11
+waveOut.prep.kurz 11
+waveOut.close 0
+waveOut.folge.close close
+waveOut.close.zu 5
+waveOut.write.zu 5
+waveOut.reset.zu 5
+waveOut.volume.weg 2
+waveOut.volume.0 2
+waveOut.in.caps.weg 2
+waveOut.in.open.leer 32
+waveOut.in.start.zu 5
+# ende
+# Teil 5
+time.caps 0
+time.caps.kurz 97
+time.begin.0 0
+time.begin.5 0
+time.end.5 0
+time.end.nochmal 0
+time.end.0 0
+time.begin.gross 0
+time.systime 0
+time.systime.typ 1
+time.systime.nah ja
+time.set.0 0
+time.set.gross 16
+time.kill.weg 0
+time.oneshot ja
+time.oneshot.zahl 1
+time.oneshot.kill 0
+time.periodic50.kill 0
+time.periodic50 "passt"
+env.time.zahl50 40
+time.periodic25.kill 0
+time.periodic25 "passt"
+env.time.zahl25 80
+# ende
+# Ende

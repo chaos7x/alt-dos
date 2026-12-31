@@ -192,7 +192,8 @@ static void d_rle8(struct vdec FAR *V, const BYTE FAR *s, WORD n)
         if (c) {
             for (k = 0; k < c && x < w; k++)
                 r[x++] = v;
-            x += c - k;
+            if (k < c)                  /* ueber den Rand: bleibt dort    */
+                x = w;
         } else if (v == 0) {
             x = 0;
             if (++y >= V->h)
@@ -245,7 +246,8 @@ static void d_cram8(struct vdec FAR *V, const BYTE FAR *s, WORD n)
             b = s[1];
             s += 2;
             if ((b & 0xFC) == 0x84) {
-                skip = ((WORD)(b - 0x84) << 8) + a - 1;
+                skip = ((WORD)(b - 0x84) << 8) + a;
+                skip -= skip != 0;
                 continue;
             }
             if (b < 0x80) {             /* zwei Farben                    */
@@ -324,7 +326,8 @@ static void d_cram16(struct vdec FAR *V, const BYTE FAR *s, WORD n)
             b = s[1];
             s += 2;
             if ((b & 0xFC) == 0x84) {
-                skip = ((WORD)(b - 0x84) << 8) + a - 1;
+                skip = ((WORD)(b - 0x84) << 8) + a;
+                skip -= skip != 0;
                 continue;
             }
             k = 1;

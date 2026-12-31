@@ -4,8 +4,8 @@
  *
  * Zwei Geraetearten, beide in der GUI selbst statt als MCI-Treiber:
  * waveaudio (WAV-Dateien ueber die Wiedergabe in mmsystem.c) und
- * sequencer (MIDI-Dateien ueber den Sequenzer in mmmidi.c). Je Art ist
- * eine Datei zur Zeit offen. mciSendCommand mit den Befehlen, die
+ * sequencer (MIDI-Dateien ueber den Sequenzer in mmmidi.c). Je Art
+ * spielt eine zur Zeit, offen sein duerfen mehrere. mciSendCommand mit den Befehlen, die
  * Medienwiedergabe und eigene Programme brauchen (OPEN, CLOSE, PLAY, STOP,
  * PAUSE, RESUME, SEEK, STATUS, SET, GETDEVCAPS, INFO, SYSINFO, SOUND),
  * mciSendString mit derselben Befehlssprache als Text, Benachrichtigung
@@ -168,8 +168,14 @@ struct mcist {
     DWORD parms[12];                    /* auch MCI_WAVE_SET_PARMS (44 Byte) */
     WORD  cdfmt;                        /* STATUS: Ausgabe als MSF (2), TMSF (10) */
     struct cdst cd;
+    WORD  wcur, qcur;                   /* Nummer am Zug: waveaudio,     */
+    WORD  wbusy, qbusy;                 /* sequencer; verdraengt, waehrend
+                                           es spielt oder aufnimmt       */
+    struct sqst q[NMCI];
 };
 static WORD mci_sel;
+static WORD mcw_sel;                    /* waveaudio: Stand je Geraet    */
+#define WS(id) ((struct mwst FAR *)MKFP(mcw_sel, ((id) - 1) * sizeof(struct mwst)))
 #define C ((struct mcist FAR *)MKFP(mci_sel, 0))
 #define DEV(id) (&C->d[(id) - 1])
 
@@ -311,7 +317,13 @@ static int mci_init(void)
         mci_sel = seg_new(sizeof(struct mcist));
         if (!mci_sel)
             return 0;
+        if ((mcw_sel = seg_new(NMCI * sizeof(struct mwst))) == 0) {
+            seg_del(mci_sel);
+            mci_sel = 0;
+            return 0;
+        }
         fmemset(C, 0, sizeof(struct mcist));
+        fmemset(WS(1), 0, NMCI * sizeof(struct mwst));
     }
     return 1;
 }
@@ -328,6 +340,51 @@ static void avu(struct mdev FAR *d)
 {
     if (d->type == T_AVI)
         av_use(d->av);
+}
+/* Mehrere Dateien einer Art duerfen offen sein, wie unter Windows. Der
+   Zustand in S->w bzw. im Sequenzer gehoert dem Geraet am Zug (wcur, qcur);
+   turn() holt das gefragte heran und legt den Stand des anderen beiseite.
+   Spielt oder nimmt das andere gerade auf, bleibt die Karte so lange
+   belegt (Besitzer 5) und turn_back() setzt es am Ende des Befehls wieder
+   ein. Alles unter der Sperre: der Tonthread sieht nur das spielende. */
+static void turn(WORD id)
+{
+    struct mdev FAR *d = DEV(id);
+    if (d->type == T_WAVE && C->wcur != id) {
+        if (C->wcur)
+            mci_poll();                 /* eben zu Ende? gleich melden   */
+        if (S->owner == 3 || S->mr_on) {
+            C->wbusy = C->wcur;
+            if (S->owner == 3)
+                S->owner = 5;
+        }
+        mw_swap(C->wcur ? WS(C->wcur) : 0, WS(id));
+        C->wcur = id;
+    } else if (d->type == T_SEQ && C->qcur != id) {
+        if (C->qcur)
+            mci_poll();
+        if (sq_playing())
+            C->qbusy = C->qcur;
+        sq_swap(C->qcur ? &C->q[C->qcur - 1] : 0, &C->q[id - 1]);
+        C->qcur = id;
+    }
+}
+static void turn_back(void)
+{
+    if (!mci_sel)
+        return;
+    if (C->wbusy) {
+        mw_swap(C->wcur ? WS(C->wcur) : 0, WS(C->wbusy));
+        C->wcur = C->wbusy;
+        C->wbusy = 0;
+        if (S->owner == 5)
+            S->owner = 3;
+    }
+    if (C->qbusy) {
+        sq_swap(C->qcur ? &C->q[C->qcur - 1] : 0, &C->q[C->qbusy - 1]);
+        C->qcur = C->qbusy;
+        C->qbusy = 0;
+    }
 }
 static DWORD to_int(struct mdev FAR *d, DWORD v)
 {
@@ -357,7 +414,7 @@ static DWORD from_int(struct mdev FAR *d, DWORD v)
         return v;
     if (d->tfmt == MCI_FORMAT_SAMPLES)
         return S->mw_f.nBlockAlign ? v / S->mw_f.nBlockAlign : 0;
-    return b ? (v / b) * 1000 + (v % b) * 1000 / b : 0;
+    return b ? (v / b) * 1000 + ((v % b) * 1000 + b / 2) / b : 0;
 }
 static DWORD d_len(struct mdev FAR *d)
 {
@@ -407,7 +464,9 @@ static void d_abort(WORD id, WORD code)
 static void d_close(WORD id)
 {
     struct mdev FAR *d = DEV(id);
-    d_halt(d);
+    turn(id);
+    if (d->loaded)
+        d_halt(d);
     d_abort(id, MCI_NOTIFY_ABORTED);
     if (d->loaded && d->type != T_CD) {
         if (d->type == T_WAVE) {
@@ -420,7 +479,12 @@ static void d_close(WORD id)
         } else
             sq_unload();
     }
+    if (C->wcur == id)                  /* nichts mehr aufzuheben        */
+        C->wcur = 0;
+    if (C->qcur == id)
+        C->qcur = 0;
     d->used = 0;
+    turn_back();
 }
 
 /* Typ aus der Endung (WIN.INI [mci extensions], sonst wav/mid/rmi) */
@@ -820,10 +884,6 @@ static DWORD m_open(DWORD fl, DWORD FAR *p)
         for (k = 0; k < NMCI; k++)
             if (C->d[k].used && C->d[k].task == own_task() && ieq(C->d[k].alias, al))
                 return MCIERR_DUPLICATE_ALIAS;
-    for (k = 0; k < NMCI; k++)                  /* je Art eine Datei,    */
-        if (C->d[k].used && C->d[k].type == type && C->d[k].loaded && (fl & MCI_OPEN_ELEMENT) &&
-            type != T_CD && type != T_AVI)      /* nur Filme mehrere     */
-            return MCIERR_DEVICE_OPEN;
     for (k = 0; k < NMCI && C->d[k].used; k++)
         ;
     if (k == NMCI)
@@ -832,6 +892,12 @@ static DWORD m_open(DWORD fl, DWORD FAR *p)
     fmemset(d, 0, sizeof(*d));
     d->type = (BYTE)type;
     d->task = own_task();
+    if (type == T_WAVE) {
+        fmemset(WS(k + 1), 0, sizeof(struct mwst));
+        fmemcpy(&WS(k + 1)->rf, &S->mr_f, sizeof(PCMWAVEFORMAT));
+    } else if (type == T_SEQ)
+        fmemset(&C->q[k], 0, sizeof(struct sqst));
+    turn(k + 1);
     if (type == T_CD) {                 /* "open cdaudio", "open d: type cdaudio" */
         if (!cd_find((fl & MCI_OPEN_ELEMENT) ? el : 0))
             return MCIERR_DEVICE_NOT_INSTALLED;
@@ -849,8 +915,13 @@ static DWORD m_open(DWORD fl, DWORD FAR *p)
             type == T_AVI ? av_open(d->elem, p[5], (fl & MCI_DGV_OPEN_WS) != 0,
                                     (fl & MCI_DGV_OPEN_PARENT) ? LOWORD(p[6]) : 0) :
             sq_load(d->elem);
-        if (r)
+        if (r) {
+            if (C->wcur == k + 1)
+                C->wcur = 0;
+            if (C->qcur == k + 1)
+                C->qcur = 0;
             return r;
+        }
         d->loaded = 1;
         if (type == T_AVI) {
             d->tfmt = MCI_FORMAT_FRAMES;
@@ -880,11 +951,21 @@ static DWORD m_play(WORD id, DWORD fl, DWORD FAR *p)
     len = d_len(d);
     from = (fl & MCI_FROM) ? to_int(d, p[1]) : d_pos(d);
     to = (fl & MCI_TO) ? to_int(d, p[2]) : len;
-    if (from > len || to > len)
+    if (from > len || to > len || ((fl & MCI_FROM) && from > to))
         return MCIERR_OUTOFRANGE;
     if (from >= len && !(fl & MCI_FROM))
         from = 0;                               /* am Ende: von vorn     */
-    d_abort(id, MCI_NOTIFY_SUPERSEDED);
+    if (d->type == T_WAVE && !len) {            /* leer: schon fertig    */
+        if (fl & MCI_NOTIFY)
+            notify(id, LOWORD(p[0]), MCI_NOTIFY_SUCCESSFUL);
+        return 0;
+    }
+    /* wie Windows 3.1: FROM/TO bricht ab, sonst loest nur NOTIFY die
+       wartende Meldung ab */
+    if (fl & (MCI_FROM | MCI_TO))
+        d_abort(id, MCI_NOTIFY_ABORTED);
+    else if (fl & MCI_NOTIFY)
+        d_abort(id, MCI_NOTIFY_SUPERSEDED);
     if (d->type == T_AVI && (fl & MCI_DGV_PLAY_REVERSE))
         return MCIERR_UNSUPPORTED_FUNCTION;
     avu(d);
@@ -919,6 +1000,8 @@ static DWORD m_status(WORD id, DWORD fl, DWORD FAR *p)
     DWORD v;
     if (!(fl & MCI_STATUS_ITEM))
         return MCIERR_MISSING_PARAMETER;
+    if ((fl & MCI_TRACK) && d->type == T_WAVE && p[3] != 1)
+        return MCIERR_OUTOFRANGE;               /* nur eine Spur          */
     switch ((WORD)p[2]) {
     case 1: v = from_int(d, d_len(d)); break;               /* LENGTH     */
     case 2: v = (fl & MCI_STATUS_START) ? 0 : from_int(d, d_pos(d)); break;
@@ -1072,7 +1155,7 @@ static DWORD avi_cmd(WORD id, WORD msg, DWORD fl, DWORD FAR *p)
     return 0;
 }
 
-static DWORD mci_cmd(WORD id, WORD msg, DWORD fl, DWORD FAR *p)
+static DWORD mci_cmd1(WORD id, WORD msg, DWORD fl, DWORD FAR *p)
 {
     struct mdev FAR *d;
     DWORD r = 0, cb = p ? p[0] : 0;
@@ -1107,6 +1190,7 @@ static DWORD mci_cmd(WORD id, WORD msg, DWORD fl, DWORD FAR *p)
     if (msg < 0x0800)                   /* DRV_QUERYCONFIGURE & Co.: der */
         return 0;                       /* Treiber hat keinen Dialog     */
     d = DEV(id);
+    turn(id);
     avu(d);
     if (d->type == T_CD)
         return cd_cmd(id, msg, fl, p);
@@ -1125,7 +1209,8 @@ static DWORD mci_cmd(WORD id, WORD msg, DWORD fl, DWORD FAR *p)
         }
         return m_play(id, fl, p);
     case MCI_STOP:
-        d_halt(d);
+        if (d->loaded)                          /* sonst traefe es andere */
+            d_halt(d);
         d->mode = 0;
         d_abort(id, MCI_NOTIFY_ABORTED);
         break;
@@ -1165,16 +1250,22 @@ static DWORD mci_cmd(WORD id, WORD msg, DWORD fl, DWORD FAR *p)
         d_halt(d);
         d->mode = 0;
         full_path((LPCSTR)p[1], C->tmp, sizeof(C->tmp));
-        r = mr_save(C->tmp);
+        r = mr_save(C->tmp, d->elem);
         if (!r)
             fstrncpy(d->elem, C->tmp, sizeof(d->elem));
         break;
     case MCI_PAUSE:
-        d_halt(d);
+        if (d->loaded)
+            d_halt(d);
         if (d->mode == 1)
             d->mode = 2;
+        if (p && (fl & MCI_NOTIFY))
+            d_abort(id, MCI_NOTIFY_SUPERSEDED);
         break;
-    case MCI_STEP: case MCI_CUE: case MCI_REALIZE: case MCI_WINDOW: case MCI_PUT:
+    case MCI_CUE:
+        if (d->type == T_WAVE)                  /* "cue output": nichts   */
+            break;                              /* vorzubereiten          */
+    case MCI_STEP: case MCI_REALIZE: case MCI_WINDOW: case MCI_PUT:
     case MCI_WHERE: case MCI_UPDATE: case MCI_SETAUDIO:
         if (d->type != T_AVI)
             return MCIERR_UNSUPPORTED_FUNCTION;
@@ -1223,6 +1314,8 @@ static DWORD mci_cmd(WORD id, WORD msg, DWORD fl, DWORD FAR *p)
                 av_mute((fl & MCI_SET_OFF) != 0);
             break;
         }
+        if ((fl & (MCI_SET_AUDIO | MCI_SET_DOOR_OPEN | MCI_SET_DOOR_CLOSED)) && d->type != T_AVI)
+            return MCIERR_UNSUPPORTED_FUNCTION;
         if (fl & 0x003F0000UL) {               /* Wave-Format             */
             WORD FAR *w = (WORD FAR *)p;
             if (d->type != T_WAVE || d->mode == 3)
@@ -1255,6 +1348,13 @@ static DWORD mci_cmd(WORD id, WORD msg, DWORD fl, DWORD FAR *p)
     return r;
 }
 
+static DWORD mci_cmd(WORD id, WORD msg, DWORD fl, DWORD FAR *p)
+{
+    DWORD r = mci_cmd1(id, msg, fl, p);
+    turn_back();
+    return r;
+}
+
 static DWORD mciSendCommand_u(WORD id, WORD msg, DWORD fl, DWORD parm)
 {
     return mci_cmd(id, msg, fl, (DWORD FAR *)parm);
@@ -1278,12 +1378,13 @@ void mci_poll(void)
     sqe = sq_ended();
     for (k = 0; k < NMCI; k++) {
         struct mdev FAR *d = &C->d[k];
-        if (d->used && d->mode == 3 && S->mr_end) {    /* TO erreicht   */
+        if (d->used && d->mode == 3 && S->mr_end) {    /* TO erreicht,  */
+            BYTE full = S->mr_end == 2;                /* Platte voll   */
             mr_stop();
             d->mode = 0;
             if (d->pend) {
                 d->pend = 0;
-                notify(k + 1, d->nwnd, MCI_NOTIFY_SUCCESSFUL);
+                notify(k + 1, d->nwnd, full ? MCI_NOTIFY_FAILURE : MCI_NOTIFY_SUCCESSFUL);
             }
             continue;
         }
@@ -1301,6 +1402,11 @@ void mci_poll(void)
                 d->pend = 0;
                 notify(k + 1, d->nwnd, c->ast == 0x14 ? MCI_NOTIFY_FAILURE : MCI_NOTIFY_SUCCESSFUL);
             }
+            continue;
+        }
+        if (d->type == T_SEQ && !sqe && !sq_playing()) {
+            d->mode = 0;                    /* midiOutOpen nahm die Karte */
+            d_abort(k + 1, MCI_NOTIFY_ABORTED);
             continue;
         }
         avu(d);
@@ -1443,7 +1549,8 @@ static int phrase(const char __far *t, WORD i)
     return -1;
 }
 
-static DWORD mciSendString_u(LPCSTR cmd, LPSTR ret, WORD rn, WORD wnd)
+static WORD mcs_auto;                   /* von mciSendString1 geoeffnet  */
+static DWORD mciSendString1(LPCSTR cmd, LPSTR ret, WORD rn, WORD wnd)
 {
     int c, x;
     WORD id, i = 2, msg;
@@ -1457,12 +1564,12 @@ static DWORD mciSendString_u(LPCSTR cmd, LPSTR ret, WORD rn, WORD wnd)
     split();
     if (!C->ntok)
         return MCIERR_MISSING_COMMAND_STRING;
+    if (C->ntok < 2)
+        return MCIERR_MISSING_DEVICE_NAME;
     c = kwfind(s_cmds, C->tok[0]);
     if (c < 0)
         return MCIERR_UNRECOGNIZED_COMMAND;
     msg = cmd_msg[c];
-    if (C->ntok < 2)
-        return MCIERR_MISSING_DEVICE_NAME;
     p = C->parms;
     fmemset(p, 0, sizeof(C->parms));
     p[0] = wnd;
@@ -1539,6 +1646,8 @@ static DWORD mciSendString_u(LPCSTR cmd, LPSTR ret, WORD rn, WORD wnd)
             } else
                 return MCIERR_UNRECOGNIZED_KEYWORD;
         r = mci_cmd(0, msg, fl, p);
+        if (r == MCIERR_EXTENSION_NOT_FOUND)    /* als Text heisst es so  */
+            r = MCIERR_INVALID_DEVICE_NAME;
         if (!r && ret && rn)
             put_num(ret, rn, *((WORD FAR *)&p[1]));
         return r;
@@ -1546,23 +1655,30 @@ static DWORD mciSendString_u(LPCSTR cmd, LPSTR ret, WORD rn, WORD wnd)
     /* Geraet suchen, sonst als Datei selbst oeffnen (wird danach zu) */
     id = mciGetDeviceID(C->tok[1]);
     if (!id) {
-        int ty = type_of_file(C->tok[1]);
-        if (!ty)
+        /* auch "status cdaudio mode", "capability waveaudio can play" */
+        int dt = kwfind(s_types, C->tok[1]) >= 0;
+        if (!dt && !type_of_file(C->tok[1]))
             return MCIERR_INVALID_DEVICE_NAME;
-        C->parms[3] = (DWORD)(LPCSTR)C->tok[1];
-        r = m_open(MCI_OPEN_ELEMENT, C->parms);
+        C->parms[dt ? 2 : 3] = (DWORD)(LPCSTR)C->tok[1];
+        r = mci_cmd(0, MCI_OPEN, dt ? MCI_OPEN_TYPE : MCI_OPEN_ELEMENT, C->parms);
         if (r)
             return r;
         id = *((WORD FAR *)&C->parms[1]);
         DEV(id)->autoclose = 1;
+        mcs_auto = id;
         fmemset(p, 0, sizeof(C->parms));
         p[0] = wnd;
     }
     switch (msg) {
     case MCI_PLAY:
         for (; i < C->ntok; i++)
-            if (tokis(i, K_FROM) && num(i + 1, &v)) p[1] = v, fl |= MCI_FROM, i++;
-            else if (tokis(i, K_TO) && num(i + 1, &v)) p[2] = v, fl |= MCI_TO, i++;
+            if (tokis(i, K_FROM) || tokis(i, K_TO)) {
+                x = tokis(i, K_FROM) ? 1 : 2;
+                if (!num(++i, &v))
+                    return MCIERR_BAD_INTEGER;
+                p[x] = v;
+                fl |= x == 1 ? MCI_FROM : MCI_TO;
+            }
             else if (tokis(i, K_REPEAT)) fl |= MCI_DGV_PLAY_REPEAT;
             else if (tokis(i, K_REVERSE)) fl |= MCI_DGV_PLAY_REVERSE;
             else if (tokis(i, K_FULLSCREEN)) fl |= MCI_AVI_PLAY_FULLSCREEN;
@@ -1622,9 +1738,12 @@ static DWORD mciSendString_u(LPCSTR cmd, LPSTR ret, WORD rn, WORD wnd)
         if (tokis(i, K_TO) && tokis(i + 1, K_START)) fl |= MCI_SEEK_TO_START;
         else if (tokis(i, K_TO) && tokis(i + 1, K_END)) fl |= MCI_SEEK_TO_END;
         else if (tokis(i, K_TO) && num(i + 1, &v)) p[1] = v, fl |= MCI_TO;
+        else if (tokis(i, K_TO)) return MCIERR_BAD_INTEGER;
         else return MCIERR_MISSING_PARAMETER;
         break;
     case MCI_STATUS:
+        if (i >= C->ntok)
+            return MCIERR_MISSING_PARAMETER;
         x = phrase(s_items, i);
         if (x < 0)
             return MCIERR_UNRECOGNIZED_KEYWORD;
@@ -1639,7 +1758,7 @@ static DWORD mciSendString_u(LPCSTR cmd, LPSTR ret, WORD rn, WORD wnd)
     case MCI_GETDEVCAPS:
         x = phrase(s_caps, i);
         if (x < 0)
-            return MCIERR_UNRECOGNIZED_KEYWORD;
+            return MCIERR_BAD_CONSTANT;
         fl |= MCI_GETDEVCAPS_ITEM;
         p[2] = x + 1;
         break;
@@ -1647,7 +1766,7 @@ static DWORD mciSendString_u(LPCSTR cmd, LPSTR ret, WORD rn, WORD wnd)
         if (tokis(i, K_TIME) && tokis(i + 1, K_FORMAT) && i + 2 < C->ntok) {
             x = kwfind(s_fmts, C->tok[i + 2]);
             if (x < 0)
-                return MCIERR_BAD_TIME_FORMAT;
+                return MCIERR_BAD_CONSTANT;
             p[1] = x <= 1 ? MCI_FORMAT_MILLISECONDS : x == 2 ? MCI_FORMAT_BYTES :
                    x == 3 ? MCI_FORMAT_SAMPLES : x == 4 ? MCI_FORMAT_MSF :
                    x == 5 ? MCI_FORMAT_TMSF : MCI_FORMAT_FRAMES;
@@ -1663,6 +1782,8 @@ static DWORD mciSendString_u(LPCSTR cmd, LPSTR ret, WORD rn, WORD wnd)
         }
         else {                                  /* Wave-Format, mehrere   */
             WORD FAR *w = (WORD FAR *)p;
+            if (i >= C->ntok)
+                return MCIERR_MISSING_PARAMETER;
             while (i < C->ntok) {
                 x = phrase(s_wset, i);
                 if (x < 0)
@@ -1685,8 +1806,13 @@ static DWORD mciSendString_u(LPCSTR cmd, LPSTR ret, WORD rn, WORD wnd)
         break;
     case MCI_RECORD:
         for (; i < C->ntok; i++)
-            if (tokis(i, K_FROM) && num(i + 1, &v)) p[1] = v, fl |= MCI_FROM, i++;
-            else if (tokis(i, K_TO) && num(i + 1, &v)) p[2] = v, fl |= MCI_TO, i++;
+            if (tokis(i, K_FROM) || tokis(i, K_TO)) {
+                x = tokis(i, K_FROM) ? 1 : 2;
+                if (!num(++i, &v))
+                    return MCIERR_BAD_INTEGER;
+                p[x] = v;
+                fl |= x == 1 ? MCI_FROM : MCI_TO;
+            }
             else if (!tokis(i, K_INSERT) && !tokis(i, K_OVERWRITE))
                 return MCIERR_UNRECOGNIZED_KEYWORD;
         break;
@@ -1711,6 +1837,8 @@ static DWORD mciSendString_u(LPCSTR cmd, LPSTR ret, WORD rn, WORD wnd)
     }
     C->cdfmt = 0;
     r = mci_cmd(id, msg, fl, p);
+    if (r == MCIERR_BAD_TIME_FORMAT)
+        r = MCIERR_BAD_CONSTANT;                /* als Text heisst es so  */
     if (r || !ret || !rn)
         return r;
     if (msg == MCI_INFO)
@@ -1739,6 +1867,8 @@ static DWORD mciSendString_u(LPCSTR cmd, LPSTR ret, WORD rn, WORD wnd)
             fstrncpy(ret, C->tmp, rn);
         } else if (p[2] == 0x4001 && (v == MCI_CDA_TRACK_AUDIO || v == MCI_CDA_TRACK_OTHER))
             fstrncpy(ret, kwget(s_cdtt, v == MCI_CDA_TRACK_OTHER), rn);
+        else if (x == 9 && v == 1)              /* format tag             */
+            fstrncpy(ret, kwget(s_kw, K_PCM), rn);
         else
             put_num(ret, rn, v);
     } else if (msg == MCI_GETDEVCAPS) {
@@ -1758,6 +1888,16 @@ static DWORD mciSendString_u(LPCSTR cmd, LPSTR ret, WORD rn, WORD wnd)
         }
     }
     return 0;
+}
+static DWORD mciSendString_u(LPCSTR cmd, LPSTR ret, WORD rn, WORD wnd)
+{
+    DWORD r;
+    mcs_auto = 0;
+    r = mciSendString1(cmd, ret, rn, wnd);
+    /* selbst geoeffnet und nicht am Spielen: gleich wieder zu */
+    if (mcs_auto && DEV(mcs_auto)->used && DEV(mcs_auto)->mode != 1 && DEV(mcs_auto)->mode != 3)
+        d_close(mcs_auto);
+    return r;
 }
 DWORD API mciSendString(LPCSTR cmd, LPSTR ret, WORD rn, WORD wnd)
 {

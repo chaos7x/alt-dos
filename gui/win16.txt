@@ -37,6 +37,7 @@ th_loadseg_
 dde_task_end_
 nb_task_end_
 ws_task_end_
+vid_task_end_
 ole_task_end_
 ole_unloan_
 exp_builtin_

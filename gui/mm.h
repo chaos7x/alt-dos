@@ -66,6 +66,54 @@ typedef struct {
     WORD  nBlockAlign, wBitsPerSample;
 } PCMWAVEFORMAT;
 
+/* MCI waveaudio (Besitzer 3): geladene Datei, Stellen in Byte der Daten.
+   Je offenem Geraet einmal (mci.c): S->w gehoert dem, das am Zug ist */
+struct mwst {
+    BYTE  done;                         /* Wiedergabe am Ende angekommen  */
+    BYTE  ron, rend, rtmp;              /* nimmt auf, TO erreicht, Datei = Zwischendatei */
+    WORD  fh;
+    PCMWAVEFORMAT f;
+    DWORD dstart, dlen;
+    DWORD pos;                          /* Stelle, wenn angehalten        */
+    DWORD base, to;                     /* Start und Ende der Wiedergabe  */
+    WORD  rfh;                          /* Aufnahme                       */
+    DWORD rlen, rto;                    /* Byte der Daten                 */
+    PCMWAVEFORMAT rf;                   /* Format fuer die naechste Aufnahme */
+    char  rpath[264];
+};
+#define mw_done w.done
+#define mw_fh   w.fh
+#define mw_f    w.f
+#define mw_dstart w.dstart
+#define mw_dlen w.dlen
+#define mw_pos  w.pos
+#define mw_base w.base
+#define mw_to   w.to
+#define mr_on   w.ron
+#define mr_end  w.rend
+#define mr_tmp  w.rtmp
+#define mr_fh   w.rfh
+#define mr_len  w.rlen
+#define mr_to   w.rto
+#define mr_f    w.rf
+#define mr_path w.rpath
+/* MCI sequencer, ebenso (mmmidi.c) */
+#define NTRK    32
+struct trk { WORD pos, end; DWORD next; BYTE rs, done; };
+struct sqst {
+    WORD  fsel;                         /* Datei                          */
+    WORD  fsize;
+    WORD  div;                          /* Ticks je Viertel               */
+    BYTE  smpte;                        /* div = Ticks je Sekunde         */
+    DWORD lenus;                        /* Laenge in Mikrosekunden        */
+    BYTE  ntrk, play, ended;
+    struct trk t[NTRK];
+    DWORD tick, us, tempo;              /* Stand der Auswertung           */
+    DWORD t0;                           /* timeGetTime bei Stelle 0       */
+    DWORD pos;                          /* Stelle (ms), wenn angehalten   */
+    DWORD to;                           /* Ende der Wiedergabe (ms)       */
+};
+
 struct mmcb { BYTE t; DWORD fn; WORD h, msg; DWORD inst, p1, p2; };
 struct mmst {
     /* Strom zur Karte: 0 frei, 1 waveOut, 2 sndPlaySound */
@@ -91,17 +139,12 @@ struct mmst {
     WORD  fh;
     DWORD dstart, dlen, dleft;
     const BYTE FAR *mp;                 /* SND_MEMORY: Daten             */
+    int   smtask;                       /* ... gehoeren diesem Programm  */
     WORD  bpos, blen;
     DWORD seekpos;
     char  path[264];
     char  prof[264];
-    /* MCI waveaudio (Besitzer 3): geladene Datei, Stellen in Byte der Daten */
-    BYTE  mw_done;                      /* Wiedergabe am Ende angekommen  */
-    WORD  mw_fh;
-    PCMWAVEFORMAT mw_f;
-    DWORD mw_dstart, mw_dlen;
-    DWORD mw_pos;                       /* Stelle, wenn angehalten        */
-    DWORD mw_base, mw_to;               /* Start und Ende der Wiedergabe  */
+    struct mwst w;                      /* MCI waveaudio: Geraet am Zug   */
     /* waveIn (6.6): Schlange der Puffer, fertige warten auf MM_WIM_DATA */
     BYTE  wi_open, wi_run, wi_dn;
     int   wi_task;
@@ -112,12 +155,8 @@ struct mmst {
     PCMWAVEFORMAT wi_f;
     /* MCI waveaudio nimmt auf (record): ueber waveIn in eine Zwischendatei */
     BYTE  wi_mci;                       /* waveIn gehoert MCI            */
-    BYTE  mr_on, mr_end, mr_tmp;        /* nimmt auf, TO erreicht, mw = Zwischendatei */
-    WORD  mr_fh, mr_sel;
-    DWORD mr_len, mr_to;                /* Byte der Daten                */
-    PCMWAVEFORMAT mr_f;                 /* Format fuer die naechste Aufnahme */
+    WORD  mr_sel;
     WAVEHDR mr_h[2];
-    char  mr_path[264];
     /* midiIn (6.8, midiin.c) */
     BYTE  mi_open, mi_run;
     int   mi_task;
@@ -159,7 +198,8 @@ WORD  mr_record(DWORD to);              /* MCI record: anhaengen bzw. neu */
 void  mr_stop(void);
 void  mr_new(void);                     /* "open new": leere Aufnahme    */
 void  mr_discard(void);                 /* Zwischendatei weg             */
-WORD  mr_save(LPCSTR path);
+WORD  mr_save(LPCSTR path, LPCSTR von);  /* von = geladene Datei          */
+void  mw_swap(struct mwst FAR *alt, struct mwst FAR *neu);
 WORD  mm_fmtchk(const PCMWAVEFORMAT FAR *f); /* 0 = PCM, das die Karte kann */
 WORD  API waveInGetNumDevs(void);
 /* Strom zur Karte fuer avi.c (Besitzer 4) */
@@ -207,6 +247,7 @@ DWORD sq_where(void);
 void  sq_seek(DWORD ms);
 int   sq_playing(void);
 int   sq_pump(void);                    /* 1 = gerade am Ende angekommen */
+void  sq_swap(struct sqst FAR *alt, struct sqst FAR *neu);
 int   sq_ended(void);                   /* seit der letzten Frage am Ende */
 void  md_task_end(int t);
 void  md_task_move(int t, int p);

@@ -9,3 +9,12 @@ msgstr "AT-DOS MIDI Port"
 
 msgid "AT-DOS FM-Synthese"
 msgstr "AT-DOS FM Synth"
+
+msgid "Der Puffer ist nicht vorbereitet."
+msgstr "The buffer is not prepared."
+
+msgid "Die aktuelle MIDI-Einrichtung fehlt."
+msgstr "The current MIDI setup is missing."
+
+msgid "Ein MIDI-Gerät der Einrichtung ist nicht installiert."
+msgstr "A MIDI device of the setup is not installed."

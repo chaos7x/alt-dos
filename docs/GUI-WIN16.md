@@ -2181,7 +2181,9 @@ waren 965 von 1213 Ordinalzahlen umgesetzt.
   Sockets des Kernels: alle Sockets stehen im Kernel nicht blockierend;
   ein „blockierender“ Aufruf schaut nach und gibt sonst an die anderen
   Tasks ab (bzw. ruft den Blockier-Haken des Programms), so steht die
-  Oberfläche nie. Auftrag und Datenpuffer liegen in einem fernen Segment
+  Oberfläche nie. Ohne eigenen Haken stellt der Aufruf dabei Nachrichten des
+  Programms zu wie `BlockingHook` in Windows (seit 31.12.2026); WM_QUIT
+  bricht das Warten ab und bleibt in der Schlange. Auftrag und Datenpuffer liegen in einem fernen Segment
   (der Kernel liest nur im DS des Aufrufers, `fapi_sel`). WSAAsyncSelect
   und WSAAsyncGet* melden sich aus der Hauptschleife (`ws_poll`), die
   Get*-Aufträge werden gleich erledigt (DNS mit Frist im Kernel), die

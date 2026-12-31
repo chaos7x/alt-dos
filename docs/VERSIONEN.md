@@ -464,6 +464,29 @@ gegen ein echtes Windows 3.11 mit den OLE-2-DLLs:
 
 Geprüft in QEMU gegen Windows 3.11 mit der neuen Messreihe R_OL2 und mit R_STG.
 
+Teil 26 (31.12.2026), Klang, MIDI, Video und Windows Sockets, gegen ein echtes
+Windows 3.11 mit Sound Blaster 16:
+- Mehrere WAV- und MIDI-Dateien dürfen gleichzeitig offen sein; bisher bekam das zweite Programm
+  einen Fehler.
+- Klangdateien mit ungerader Länge ließen das Programm hängen, Klänge aus dem Speicher über
+  64 KB und Klänge aus Ressourcen eines Programms gingen nicht. Endet ein Programm, hört sein
+  Klang auf.
+- Aufnahme: Puffer über 64 KB, mehr als acht Puffer, Anhalten und Weitermachen, Aufnahme in die
+  gerade gespielte Datei, volle Platte. Wer beim Öffnen kein Format angibt, bekommt einen Fehler
+  statt einer Schutzverletzung (zeigte sich nur in 86Box, QEMU lässt den Zugriff durch).
+- MIDI-Dateien bis knapp 64 KB (bisher 32 KB), Tempo bei SMPTE-Dateien, wiederkehrende Zeitgeber
+  laufen auf Dauer nicht mehr nach.
+- MCI-Befehle: Benachrichtigungen (abgebrochen, ersetzt), Fehlernummern und Bereiche wie Windows.
+- Video: AVI-Dateien mit einem Füllstück vor dem ersten Bild zeigten Bildmüll; RLE8 und MS
+  Video 1 an den Rändern. Endet ein Programm, werden seine Dekoder und Zeichengriffe frei.
+- Windows Sockets: Während ein Programm auf das Netz wartet, bleibt sein Fenster bedienbar
+  (Nachrichten werden zugestellt wie unter Windows); angenommene Verbindungen erben den
+  nicht wartenden Betrieb, ein zweites `connect` meldet das Ergebnis, leere UDP-Pakete gelten nicht mehr
+  als Ende der Verbindung.
+- `PLAY`: Eine beschädigte VOC-Datei hielt das ganze System an.
+
+Geprüft in QEMU gegen Windows 3.11 mit der neuen Messreihe R_MM.
+
 AT-DOS 6.8.1 ist fertig (Auftrag des Nutzers, 28.12.2026: „mach auch eine
 6.8.1 daraus“, Freigabe am selben Tag per Karte: „Beide freigeben“, zusammen
 mit der 5.8): Zweig `6.8` = 6.8 plus Fehlerbehebungen von `main`, keine

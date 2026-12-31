@@ -1127,7 +1127,8 @@ Was zu einer späteren Version gehört, nicht vorziehen, sondern nachfragen.
 
 ## Lehren (Kurzfassung, Einzelheiten in den Dokumenten)
 
-- QEMU prüft Segmentgrenzen nicht und ist bei Hardware nachsichtig –
+- QEMU prüft Segmentgrenzen nicht, lässt auch Zugriffe über den Selektor 0
+  (NULL-Zeiger) durch und ist bei Hardware nachsichtig –
   Abstürze oft nur in 86Box; in QEMU eine Grenzprüfung (LSL) einbauen,
   sie zeigt die Stelle. QEMU 8.2 springt in 16 Bit über 64 KB falsch
   (wrapcheck). SeaVGABIOS ist kein Maßstab. Emulatoren bilden
