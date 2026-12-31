@@ -24,7 +24,7 @@ extern unsigned sem_sel;
 /* gemeinsame Segmente; Plaetze ab NSHRN haben keinen Namen (Bildpuffer der
    Medien-Bibliothek, 6.10): ihr Eintrag endet vor name */
 #define NSHRN       32
-#define NSHR        (NSHRN + 192)
+#define NSHR        (NSHRN + 320)       /* zwei Bilder 1920 x 1200 x 32   */
 struct kshr {
     unsigned char used, rsv;
     unsigned      refs;                 /* LDT-Eintraege darauf           */

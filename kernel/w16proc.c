@@ -725,10 +725,116 @@ int __far x_fpu(int t)
     return t == x_w && t >= 0 && x_g >= 0 ? x_g : t;
 }
 
-extern unsigned short emu_ent, emu_drv;
-extern unsigned char emu_nobox, fpu_used[];
+extern unsigned char fpu_used[];
 extern int fpu_owner;
 extern unsigned short fpu_ok;
+#ifdef CPU386
+/* Kann die CPU SSE und FXSAVE, sagt der Kernel ihr, dass er die XMM-Register
+   beim Taskwechsel sichert (CR4.OSFXSR) - vorher ist jeder SSE-Befehl
+   ungueltig (6.10, docs/KERNEL.md "SSE"). Einmal beim Start, nach fpu_pm_init */
+unsigned char sse_ok;
+#define TD_SSE  (TD_CS + 116)           /* XMM0-7, MXCSR (132): der freie Rest
+                                           von TD_CS, daher MOVUPS statt FXSAVE
+                                           (das will 512 Byte auf 16 gerade)  */
+typedef char td_sse_passt[TD_SSE + 132 <= TD_NE ? 1 : -1];
+void __far sse_init(unsigned long feat)          /* CPUID 1, EDX           */
+{
+    if (fpu_ok != 2 || (feat & 0x03000000UL) != 0x03000000UL)
+        return;
+    __asm {
+        push    eax
+        db      0Fh, 20h, 0E0h          /* mov eax, cr4                   */
+        or      ah, 2
+        db      0Fh, 22h, 0E0h
+        pop     eax
+    }
+    sse_ok = 1;
+}
+#endif
+/* Der Task t (aus fpu_nm, TS geloescht, IF aus) bekommt den Koprozessor */
+void __far fpu_take(int t)
+{
+    unsigned o = fpu_owner >= 0 ? TD_SEL(fpu_owner) : 0, n = TD_SEL(t), neu;
+    if (fpu_owner == t)
+        return;
+    neu = !fpu_used[t];
+#ifdef CPU386
+    if (sse_ok)
+        __asm {
+        push    ds
+        push    es
+        push    bx
+        mov     es, n
+        mov     ax, o
+        mov     dx, neu
+        test    ax, ax
+        jz      s1
+        mov     ds, ax
+        mov     bx, TD_SSE
+        db      0Fh, 11h, 07h           /* movups [bx], xmm0              */
+        db      0Fh, 11h, 4Fh, 10h
+        db      0Fh, 11h, 57h, 20h
+        db      0Fh, 11h, 5Fh, 30h
+        db      0Fh, 11h, 67h, 40h
+        db      0Fh, 11h, 6Fh, 50h
+        db      0Fh, 11h, 77h, 60h
+        db      0Fh, 11h, 7Fh, 70h
+        db      0Fh, 0AEh, 9Fh, 80h, 0  /* stmxcsr [bx+80h]               */
+    s1: push    es
+        pop     ds
+        mov     bx, TD_SSE
+        test    dx, dx
+        jz      s2                      /* neu: Nullen, Vorgabe 1F80h     */
+        push    di
+        mov     di, bx
+        mov     cx, 64
+        xor     ax, ax
+        cld
+        rep stosw
+        mov     word ptr [bx+80h], 1F80h
+        mov     word ptr [bx+82h], ax
+        pop     di
+    s2: db      0Fh, 10h, 07h           /* movups xmm0, [bx]              */
+        db      0Fh, 10h, 4Fh, 10h
+        db      0Fh, 10h, 57h, 20h
+        db      0Fh, 10h, 5Fh, 30h
+        db      0Fh, 10h, 67h, 40h
+        db      0Fh, 10h, 6Fh, 50h
+        db      0Fh, 10h, 77h, 60h
+        db      0Fh, 10h, 7Fh, 70h
+        db      0Fh, 0AEh, 97h, 80h, 0  /* ldmxcsr [bx+80h]               */
+        pop     bx
+        pop     es
+        pop     ds
+        }
+#endif
+    __asm {
+        push    ds
+        push    bx
+        mov     bx, TD_FPU
+        mov     cx, n
+        mov     dx, neu
+        mov     ax, o
+        test    ax, ax
+        jz      f1
+        mov     ds, ax
+        db      0DDh, 37h, 9Bh          /* fnsave [bx], fwait (94 Byte)   */
+    f1: test    dx, dx
+        jz      f2
+        fninit
+        jmp     f3
+    f2: mov     ds, cx
+        db      0DDh, 27h, 9Bh          /* frstor [bx], fwait; als db, sonst
+                                           verlangt Watcom die Emulation  */
+    f3: pop     bx
+        pop     ds
+    }
+    fpu_used[t] = 1;
+    fpu_owner = t;
+}
+
+extern unsigned short emu_ent, emu_drv;
+extern unsigned char emu_nobox;
 extern unsigned pic_mask;
 /* DH_FPUEMU: Treiber d meldet den Emulator; der Rufer in kernel.c ruft
    danach pic_update */

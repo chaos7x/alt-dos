@@ -283,6 +283,7 @@ static void kl_nl(void)
     klf(KL_INFO, nl);
 }
 
+void __far sse_init(unsigned long feat);
 static void cpu_line(void)
 {
 #ifdef CPU386
@@ -300,6 +301,7 @@ static void cpu_line(void)
         q[0] = 1;
         cpuid(q);
         a = (unsigned)q[0];
+        sse_init(q[3]);
         KI(KL_INFO, "CPU0: %s family %u model %u stepping %u", v, (a >> 8) & 15, (a >> 4) & 15, a & 15);
     } else
 #endif

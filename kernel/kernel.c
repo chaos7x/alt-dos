@@ -50,8 +50,6 @@ extern void fapi_entry(void);
 extern void task_jump(unsigned sel);
 extern void pvi_sw(int t);
 extern void load_tr(unsigned sel);
-extern void fpu_save(unsigned sel, unsigned off);
-extern void fpu_restore(unsigned sel, unsigned off);
 extern void fpu_reset(void);
 extern void fpu_pm_init(void);
 extern unsigned sel_readable(unsigned sel);
@@ -1974,7 +1972,6 @@ static void cur_kill(void)
    Hardware-Taskwechsel MSW.TS, der naechste 287-Befehl loest #NM aus
    (start.asm exc7, mit MP auch WAIT). fpu_owner: wessen Zustand gerade
    im 287 steht. */
-#define FPU_STATE 94                    /* FNSAVE im 16-Bit-Format        */
 int fpu_owner = -1;
 unsigned char fpu_used[NTASK];   /* Task t hat einen Zustand       */
 
@@ -1993,24 +1990,14 @@ unsigned __far emu_reg(int d, unsigned ent, unsigned fl);        /* w16proc.c */
 
 int __far x_fpu(int t);                 /* w16proc.c: GUI und Win16-Prozess
                                            sind fuer den 387 einer         */
+void __far fpu_take(int t);             /* w16proc.c: Zustand tauschen     */
 int fpu_nm(void)                        /* aus exc7, TS ist schon geloescht */
 {
     int t = current;
     if (!fpu_ok || current < 0)         /* kein 387: Emulator (2) oder   */
         return emu_ent && current >= 0 &&   /* Programm abbrechen (1)    */
                !(emu_nobox && ISBOX(current)) ? 2 : 1;
-    if (fpu_owner == (t = x_fpu(t)))
-        return 0;
-    if (fpu_owner >= 0)
-        fpu_save(TD_SEL(fpu_owner), TD_FPU);
-    if (fpu_used[t])
-        fpu_restore(TD_SEL(t), TD_FPU);
-    else {
-        fpu_reset();                    /* frischer 287 (FNINIT) ...      */
-        __asm { clts }                  /* ... TS wieder weg: wir sind es */
-        fpu_used[t] = 1;
-    }
-    fpu_owner = t;
+    fpu_take(x_fpu(t));
     return 0;
 }
 

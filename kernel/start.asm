@@ -1275,32 +1275,12 @@ task_jump_:
         mov     fs, ax
         ret
 
-; 287: void fpu_save(unsigned sel, unsigned off) / fpu_restore(...) -
-; 94 Byte Zustand; fpu_reset() leert den 287 und setzt TS wieder (damit
-; der naechste Befehl eines Programms wieder ueber #NM laeuft);
+; 287: fpu_reset() leert den 287 und setzt TS wieder (damit der naechste
+; Befehl eines Programms wieder ueber #NM laeuft; Zustand sichern und
+; zurueckholen: fpu_take in w16proc.c);
 ; fpu_pm_init() einmal nach dem Umschalten: MSW.MP, FSETPM (der 287 muss
 ; erfahren, dass die CPU im Protected Mode ist; 287XL/387 uebergehen es)
-global fpu_save_, fpu_restore_, fpu_reset_, fpu_pm_init_
-fpu_save_:
-        push    ds
-        push    bx
-        mov     ds, ax
-        mov     bx, dx
-        fnsave  [bx]
-        fwait
-        pop     bx
-        pop     ds
-        ret
-fpu_restore_:
-        push    ds
-        push    bx
-        mov     ds, ax
-        mov     bx, dx
-        frstor  [bx]
-        fwait
-        pop     bx
-        pop     ds
-        ret
+global fpu_reset_, fpu_pm_init_
 fpu_reset_:
         push    ax
         clts

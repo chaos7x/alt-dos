@@ -20,6 +20,7 @@ unsigned __far kf_user_ok(unsigned sel, unsigned off, unsigned n, int wr);
 
 extern unsigned short mem_conv_kb, mem_ext_kb;   /* start.asm, Real Mode  */
 extern unsigned char cpu_386, cpu_486, bios_date[9], bios_model, vga_ok;
+extern unsigned char sse_ok;
 extern unsigned short fpu_ok, bios_equip, bios_ports[7];
 extern unsigned char apm_none;          /* kernel.c: APM=OFF              */
 
@@ -56,6 +57,10 @@ void __far sys_info2(struct fapi_sysinfo __far *si, unsigned irq_used, unsigned 
     unsigned i;
     si->cpu = cpu_486 ? 4 : cpu_386 ? 3 : 2;
     si->fpu = (unsigned char)fpu_ok;
+#ifdef CPU386
+    if (si->fpu == 2 && sse_ok)
+        si->fpu = 3;
+#endif
     si->vga = vga_ok;
     si->model = bios_model;
     for (i = 0; i < 8; i++)
