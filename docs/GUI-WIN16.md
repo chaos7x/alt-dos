@@ -3389,6 +3389,14 @@ endet; das Löschen einer Palette zeichnet nichts neu. `pal_w2h`/`pal_h2w`
 Windows-Zusatzfarben auf 251–254, Grau nur noch 232–250). Einzelheiten
 und Abweichungen in `docs/WIN16-TEST.md` „Paletten“.
 
+Seit 31.12.2026 (6.9) sucht `rgb2c` auch ohne realisierte Palette in den vier
+Windows-Zusatzfarben (251–254). Vorher wurde das Creme von Windows (255,251,240)
+weiß und ein ähnlicher Ton (255,251,232) grau. Gefunden mit „Claude 3.1 for
+Windows“ (MIT, nur als Prüfstein), das über COM1 mit einer Gegenstelle spricht:
+Bedienung, Senden und Empfangen in QEMU und 86Box (386DX/40 mit 4 MB, P3B-F) ohne
+Befund. Korrektur geprüft in QEMU: R_PAL8 0 ungeklärt, R_CTL unverändert, in R_GDI
+mit 256 Farben ändert sich nur ein Farbfeld (`Raster.7.f`).
+
 ## DGROUP entlastet (08.12.2026, 6.6)
 
 DGROUP von GUI.EXE war voll (FA00h, 192 Byte frei – jede Prüfausgabe
