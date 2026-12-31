@@ -115,3 +115,26 @@ Fehler.38h.Daten frei Waehrung aus WIN.INI [intl]: Vorgabe der Systemsteuerung E
 Sonst.schreiben.0 frei Stelle vor dem Dateianfang (negativer Abstand)
 Halde.kleiner.Platz.frei gewollt Windows schiebt ungesperrte Bloecke zusammen, hier bleiben sie liegen
 Edit.gross.dazu gewollt der Block waechst jetzt an Ort und Stelle (lokale Halde, R_KR2), Windows hat an dieser Stelle keinen Platz mehr
+# Standarddialoge und Drucken (R_PR2, 30.12.2026)
+Oeffnen.Zu.lang* gewollt AT-DOS kennt lange Namen: der Name ist gueltig, das Programm bekommt den Kurznamen
+Oeffnen.Zeichen.mehr frei ExtensionDifferent nach einem abgelehnten Namen; der Dialog bleibt in beiden offen
+Oeffnen.Zwei gewollt "a.txt b.txt" ist mit langen Namen ein gueltiger Dateiname (mit Leerzeichen)
+Oeffnen.Zwei.mehr gewollt wie oben
+Oeffnen.Ordner.hoch.mehr frei Zahl der Textdateien im Stammverzeichnis der Testmaschine
+Oeffnen.Ordner.Wurzel.mehr frei wie oben
+Oeffnen.Ungeprueft* gewollt OFN_NOVALIDATE: AT-DOS liefert auch hier den ganzen Pfad, Windows 3.1 nur den Text aus dem Feld
+Speichern.Neu frei Gross-/Kleinschreibung der angehaengten Endung
+Farbe.Lauf4 frei Windows laesst bei Abbrechen den Fehlercode des vorigen Aufrufs stehen
+Schrift.Groesse.0 frei iPointSize bei Groesse 0; die Schrift selbst ist gleich
+Schrift.OhneArt.mehr gewollt Schrift ohne gewaehlten Schnitt: AT-DOS nimmt Standard, Windows 3.1 meldet einen Fehler
+Schrift.Stil.leer frei nFontType ohne Schnitt (Windows: Reste im Wort)
+Schrift.Stil.danach gewollt wie OhneArt: der Dialog laesst sich mit OK schliessen
+Drucken.Kopien0* frei nCopies nach Abbrechen (Windows: 0) und Name des Druckers
+Drucken.KopienLeer* frei wie oben
+Drucken.Seiten.*.mehr frei Name des Standarddruckers der Testmaschine
+Drucken.InDatei.Vorgabe frei Rueckgabe nur ungleich 0 dokumentiert (Windows: Zustand mit Fokusbit)
+Auftrag.ORIENT.quer.* gewollt GETSETPRINTORIENT wirkt vor der ersten Seite sofort (Windows: erst mit dem naechsten DC)
+Zus.B* gewollt Massstab je Bauteil nach der TrueType-Spezifikation (wie FreeType); der Rasterer von Windows 3.1 wendet ihn bei dieser Testschrift doppelt an
+Zus.C* gewollt wie Zus.B
+Zus.D* gewollt wie Zus.B
+Zus.G* gewollt wie Zus.B (verschachtelt)

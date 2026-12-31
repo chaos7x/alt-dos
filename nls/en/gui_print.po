@@ -21,3 +21,6 @@ msgstr "The page range is not valid."
 
 msgid "Drucken"
 msgstr "Print"
+
+msgid "Die Zahl der Exemplare ist ungültig."
+msgstr "The number of copies is not valid."

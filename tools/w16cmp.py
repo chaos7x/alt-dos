@@ -84,8 +84,9 @@ def compare(soll, ist, abw):
         if k not in i and any(fnmatch.fnmatchcase(k, p) for p in i.get('env.fehlt', '').split()):
             aus += 1                            # Probe hier nicht moeglich
         elif k not in i:
-            print('   FEHLT    %s (Soll %s)' % (k, s[k]))
-            bad += 1
+            a = find_abw(abw, k)
+            known, bad = (known + 1, bad) if a else (known, bad + 1)
+            print('   %-8s %s: Soll %s, fehlt%s' % (a[0] if a else 'FEHLT', k, s[k], ' (%s)' % a[1] if a else ''))
         elif s[k] == i[k]:
             same += 1
         elif '.Seq.' in k and seq_filter(abw, s[k]) == seq_filter(abw, i[k]):

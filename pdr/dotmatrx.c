@@ -42,6 +42,7 @@
 struct work {
     WORD y;                     /* naechste Zeile der Seite              */
     WORD y0;                    /* erste Zeile des Streifens             */
+    WORD paper;                 /* Blattlaenge, die der Drucker kennt    */
     WORD pos;                   /* Papier: Vorschub seit der Blattkante  */
     BYTE nr;                    /* Zeilen im Streifen                    */
     BYTE band;                  /* Zeilen je Streifen                    */
@@ -110,16 +111,10 @@ static short info(RQ r)
     return PDI_OK;
 }
 
-/* Kopf des Auftrags: Grundstellung, Masseinheit, Blattlaenge */
-static void job_head(RQ r, const struct pdi_job __far *j)
+/* Blattlaenge, auch zwischen den Seiten (ResetDC) */
+static void form_len(RQ r, struct work __far *w, const struct pdi_job __far *j)
 {
-    if (!IBM(r->dev))
-        esc(r, '@');
-    else if (P24(r->dev)) {     /* ESC J und ESC 3 in 1/180 statt 1/216  */
-        esc(r, '[');
-        pb(r, '\\');
-        pb(r, 4); pb(r, 0); pb(r, 0); pb(r, 0); pb(r, 0); pb(r, 180);
-    }
+    w->paper = j->paper;
     if (j->paper == 9) {        /* A4 hat keine ganzen Zoll: 11,69 Zoll  */
         esc(r, '3');            /* 81 * 26/180 bzw. 101 * 25/216         */
         pb(r, (BYTE)(P24(r->dev) ? 26 : 25));
@@ -130,6 +125,18 @@ static void job_head(RQ r, const struct pdi_job __far *j)
         pb(r, 0);
         pb(r, (BYTE)(j->paper == 40 ? 12 : 11));
     }
+}
+/* Kopf des Auftrags: Grundstellung, Masseinheit, Blattlaenge */
+static void job_head(RQ r, struct work __far *w, const struct pdi_job __far *j)
+{
+    if (!IBM(r->dev))
+        esc(r, '@');
+    else if (P24(r->dev)) {     /* ESC J und ESC 3 in 1/180 statt 1/216  */
+        esc(r, '[');
+        pb(r, '\\');
+        pb(r, 4); pb(r, 0); pb(r, 0); pb(r, 0); pb(r, 0); pb(r, 180);
+    }
+    form_len(r, w, j);
     esc(r, 'O');                /* nicht ueber den Falz springen         */
 }
 static void job_tail(RQ r)
@@ -163,6 +170,8 @@ static WORD vpos(const struct pdi_job __far *j, WORD y)
 static short page_head(RQ r, struct work __far *w, const struct pdi_job __far *j)
 {
     WORD d = r->dev;
+    if (w->paper != j->paper)
+        form_len(r, w, j);
     w->y = w->pos = 0;
     w->nr = w->busy = w->more = 0;
     w->step = w->num = w->den = 1;
@@ -352,7 +361,7 @@ PDIENTRY_DECL
     switch (r->cmd) {
     case PDI_START:
         w->color = 3;                           /* Schwarz               */
-        job_head(r, j);
+        job_head(r, w, j);
         break;
     case PDI_PAGE:
         if ((e = page_head(r, w, j)) != PDI_OK)

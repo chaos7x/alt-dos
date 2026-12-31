@@ -74,6 +74,96 @@ short API GetFileTitle(LPCSTR path, LPSTR buf, WORD n)
     return 0;
 }
 
+/* ---- Stand je Dialog ----
+   Die Dialogprozeduren arbeiten mit statischen Feldern (fd, cl, cf, fr; in
+   print.c pg). Mehrere Programme haben aber zugleich einen Standarddialog
+   offen, und ein Programm oeffnet aus dem Haken des einen den naechsten.
+   Jeder Dialog hat deshalb eine Ablage in einem eigenen Segment, und die
+   Prozedur holt beim Eintritt die seine (st_use) - auch nach allem, was
+   an andere Programme abgeben kann (Haken, Meldungen). */
+static struct { struct stk FAR *k; HWND d; WORD sel; BYTE task; } __far stb[24];
+static short st_find(struct stk FAR *k, HWND d)
+{
+    short i;
+    for (i = 0; i < 24; i++)
+        if (stb[i].sel && stb[i].k == k && stb[i].d == d)
+            return i;
+    return -1;
+}
+static void st_copy(struct stk FAR *k, short i, int rein)
+{
+    BYTE FAR *b = (BYTE FAR *)MKFP(stb[i].sel, 0);
+    if (rein) {
+        fmemcpy(k->p, b, k->n);
+        if (k->n2) fmemcpy(k->p2, b + k->n, k->n2);
+    } else {
+        fmemcpy(b, k->p, k->n);
+        if (k->n2) fmemcpy(b + k->n, k->p2, k->n2);
+    }
+}
+/* neuer Dialog: Ablage anlegen, das Fenster dazu kommt mit seiner ersten
+   Nachricht. 0 = kein Speicher */
+int st_new(struct stk FAR *k)
+{
+    short i, f = -1;
+    if (k->cur && (i = st_find(k, k->cur)) >= 0)
+        st_copy(k, i, 0);
+    k->cur = 0;
+    for (i = 0; i < 24; i++)
+        if (!stb[i].sel && f < 0)
+            f = i;
+    if (f < 0 || (stb[f].sel = seg_new(k->n + k->n2)) == 0) {
+        cderr = 9;                              /* CDERR_MEMALLOCFAILURE */
+        return 0;
+    }
+    stb[f].k = k;
+    stb[f].task = (BYTE)(own_task() + 1);
+    stb[f].d = k->cur = ST_PEND;
+    return 1;
+}
+/* Stand des Dialogs d einsetzen; 0 = gehoert nicht (mehr) zu k */
+int st_use(struct stk FAR *k, HWND d)
+{
+    short i, o;
+    if (!d)
+        return 0;
+    if (k->cur == d)
+        return 1;
+    if ((i = st_find(k, d)) < 0) {
+        if (d == ST_PEND || (i = st_find(k, ST_PEND)) < 0)
+            return 0;
+        stb[i].d = d;
+        if (k->cur == ST_PEND) {
+            k->cur = d;
+            return 1;
+        }
+    }
+    if (k->cur && (o = st_find(k, k->cur)) >= 0)
+        st_copy(k, o, 0);
+    st_copy(k, i, 1);
+    k->cur = d;
+    return 1;
+}
+void st_end(struct stk FAR *k, HWND d)
+{
+    short i = st_find(k, d);
+    if (i >= 0) {
+        seg_del(stb[i].sel);
+        stb[i].sel = 0;
+    }
+    if (k->cur == d)
+        k->cur = 0;
+}
+
+/* Programm t ist zu Ende (krnl.c), seine Dialoge gibt es nicht mehr */
+void cd_task_end(int t)
+{
+    short i;
+    for (i = 0; i < 24; i++)
+        if (stb[i].sel && stb[i].task == (BYTE)(t + 1))
+            st_end(stb[i].k, stb[i].d);
+}
+
 /* ---- Vorlagen (Wine, gui/res/commdlg.rc), Hooks ---- */
 #include "cdlgtpl.h"
 
@@ -195,7 +285,13 @@ static void hide(HWND d, short id)
 #define OFN_ENABLEHOOK 0x0020UL
 #define OFN_ENABLETEMPLATE 0x0040UL
 #define OFN_ENABLETEMPLATEHANDLE 0x0080UL
+#define OFN_NOVALIDATE 0x0100UL
 #define OFN_ALLOWMULTISELECT 0x0200UL
+#define OFN_EXTENSIONDIFFERENT 0x0400UL
+#define OFN_PATHMUSTEXIST 0x0800UL
+#define OFN_FILEMUSTEXIST 0x1000UL
+#define OFN_CREATEPROMPT 0x2000UL
+#define OFN_NOREADONLYRETURN 0x8000UL
 #define OFN_EXPLORER  0x00080000UL      /* nur: Namen durch 0 getrennt   */
 #define OFN_NOLONGNAMES 0x00040000UL    /* wie Windows 95                */
 #define OFN_LONGNAMES 0x00200000UL
@@ -208,13 +304,23 @@ static struct {
     BYTE  lng;                  /* FD_*                                  */
     DWORD hook;
     WORD  hinst;
-    char  pat[80];
     char  cur[FAPI_PATHLEN + 2];
     char  buf[FAPI_PATHLEN + 2];
     HWND  list;
     BYTE  multi;                /* mehrere Dateien in der Liste gewaehlt */
     BYTE  up;                   /* Eintraege des Pfads vorn in lst2      */
+    char  home[FAPI_PATHLEN];   /* Verzeichnis beim Aufruf               */
+    DWORD (*x)(HWND d, WORD ev, WORD wp, DWORD lp);     /* fd_set32      */
 } fd;
+static char __far fd_pat[256];          /* "*.MP3;*.M4A;...": Medien haben ueber
+                                           20 Endungen                   */
+static struct stk __far sfd = { &fd, sizeof(fd), fd_pat, sizeof(fd_pat), 0 };
+static short fd_box(HWND d, LPCSTR t, LPCSTR cap, WORD fl)
+{
+    short r = MessageBox(d, t, cap, fl);
+    st_use(&sfd, d);                            /* andere liefen inzwischen */
+    return r;
+}
 struct fapi_dirent_s fd_e;     /* auch pdi.c */
 
 /* Lange Dateinamen (6.8/5.8, docs/GUI-WIN16.md "Lange Dateinamen"): die
@@ -549,12 +655,14 @@ static void fd_fill(HWND d)
             if (dc && (x = LOWORD(GetTextExtent(dc, line, fstrlen(line)))) > wdir)
                 wdir = x;
             send_msg(ld, LB_ADDSTRING, 0, (DWORD)(void FAR *)line);
-        } else if (fd.pat[0]) {
-            char *p = fd.pat, *q;
+        } else if (fd_pat[0]) {
+            LPCSTR p = fd_pat;
+            char *q;
             static char one[80];
             while (*p) {                        /* "*.TXT;*.INI"         */
-                for (q = one; *p && *p != ';'; )
-                    *q++ = *p++;
+                for (q = one; *p && *p != ';'; p++)
+                    if (q < one + sizeof(one) - 1)
+                        *q++ = *p;
                 *q = 0;
                 if (*p) p++;
                 if (wmatch(one, fd_e.name) || (fd_e.sname[0] && wmatch(one, fd_e.sname))) {
@@ -626,55 +734,69 @@ static void fd_godir(HWND d)
     }
     DosChDir(fd.buf);
     cd_note();
-    SetDlgItemText(d, ID_NAME, fd.pat);         /* wie Windows: Muster   */
+    SetDlgItemText(d, ID_NAME, fd_pat);         /* wie Windows: Muster   */
     fd_fill(d);
     fd_notify(d, ID_DIRS, s);
 }
 
+/* Typ k der Liste -> Muster nach fd_pat. Vorn steht, wenn es eines gibt,
+   das eigene Filter des Programms (lpstrCustomFilter, nFilterIndex 0) */
+#define FD_CUST (*(LPSTR FAR *)(fd.ofn + 12))
+static int fd_type(short k, LPCSTR FAR *desc)
+{
+    LPCSTR f = *(LPCSTR FAR *)(fd.ofn + 8), t;
+    if (FD_CUST && !k--)
+        f = FD_CUST;
+    else
+        while (k-- > 0 && f && *f) {
+            f += fstrlen(f) + 1;
+            f += fstrlen(f) + 1;
+        }
+    if (!f || (!*f && f != (LPCSTR)FD_CUST))
+        return 0;
+    t = f + fstrlen(f) + 1;
+    if (!*t && f != (LPCSTR)FD_CUST)
+        return 0;
+    if (desc)
+        *desc = f;
+    if (*t)
+        fstrncpy(fd_pat, t, sizeof(fd_pat));
+    return 1;
+}
 /* Filter nFilterIndex: Liste der Typen fuellen, Muster setzen */
 static void fd_types(HWND d)
 {
-    LPCSTR f = *(LPCSTR FAR *)(fd.ofn + 8);
-    WORD idx = *(WORD FAR *)(fd.ofn + 20), k = 0;
+    static LPCSTR __far ds;
+    DWORD FAR *ix = (DWORD FAR *)(fd.ofn + 20);
+    WORD k, c0 = FD_CUST ? 0 : 1, sel;
     HWND c = GetDlgItem(d, ID_TYPES);
     send_msg(c, CB_RESETCONTENT, 0, 0);
-    fstrncpy(fd.pat, "*.*", sizeof(fd.pat));
-    if (!idx) idx = 1;
-    while (f && *f) {
-        LPCSTR desc = f, pat;
-        f += fstrlen(f) + 1;
-        pat = f;
-        if (!*pat)
-            break;
-        f += fstrlen(f) + 1;
-        send_msg(c, CB_ADDSTRING, 0, (DWORD)desc);
-        if (++k == idx)
-            fstrncpy(fd.pat, pat, sizeof(fd.pat));
-    }
+    for (k = 0; fd_type(k, &ds); k++)
+        send_msg(c, CB_ADDSTRING, 0, (DWORD)ds);
+    fstrncpy(fd_pat, "*.*", sizeof(fd_pat));
     if (!k) {
         send_msg(c, CB_ADDSTRING, 0, (DWORD)(void FAR *)"Alle Dateien (*.*)");
-        k = idx = 1;
+        sel = 0;
+    } else {
+        /* ohne eigenes Filter heisst 0 "das erste", und so steht es danach
+           auch da (R_PR2) - HTML Notepad haelt 0 fuer einen Abbruch */
+        if (!*ix && c0)
+            *ix = 1;
+        sel = *ix > k ? 0 : (WORD)*ix - c0;
+        fd_type(sel, 0);
     }
-    send_msg(c, CB_SETCURSEL, (idx <= k ? idx : 1) - 1, 0);
+    send_msg(c, CB_SETCURSEL, sel, 0);
 }
 
+static int has_wild(LPCSTR s);
 static void fd_type_sel(HWND d)                 /* anderer Typ gewaehlt  */
 {
-    LPCSTR f = *(LPCSTR FAR *)(fd.ofn + 8);
-    short s = (short)SendDlgItemMessage(d, ID_TYPES, CB_GETCURSEL, 0, 0), k = 0;
-    while (f && *f && s >= 0) {
-        LPCSTR pat;
-        f += fstrlen(f) + 1;
-        pat = f;
-        if (!*pat)
-            break;
-        f += fstrlen(f) + 1;
-        if (k++ == s) {
-            fstrncpy(fd.pat, pat, sizeof(fd.pat));
-            *(DWORD FAR *)(fd.ofn + 20) = (DWORD)(s + 1);
-            break;
-        }
-    }
+    short s = (short)SendDlgItemMessage(d, ID_TYPES, CB_GETCURSEL, 0, 0);
+    if (s >= 0 && fd_type(s, 0))
+        *(DWORD FAR *)(fd.ofn + 20) = (DWORD)(s + (FD_CUST ? 0 : 1));
+    GetDlgItemText(d, ID_NAME, fd.buf, sizeof(fd.buf));
+    if (has_wild(fd.buf))                       /* ein Name bleibt stehen */
+        SetDlgItemText(d, ID_NAME, fd_pat);
     fd_fill(d);
 }
 static int has_wild(LPCSTR s)
@@ -730,9 +852,60 @@ static int fd_mok(void)
     return 1;
 full:
     cderr = 0x3003;                             /* FNERR_BUFFERTOOSMALL  */
-    return 0;
+    return -1;
 }
 
+/* Meldungen (fern: DGROUP ist knapp) */
+static const char __far fm_name[] = "\nDieser Dateiname ist ung\xFC" "ltig.";
+static const char __far fm_pfad[] = "\nDer Pfad ist nicht vorhanden.";
+static const char __far fm_neu[] = "\nDiese Datei gibt es nicht. Neu anlegen?";
+static const char __far fm_weg[] = "\nDatei nicht gefunden.";
+static const char __far fm_ro[] = "\nDiese Datei ist schreibgesch\xFCtzt.";
+static const char __far fm_an[] = "\nDie Datei l\xE4\xDFt sich nicht anlegen.";
+static const char __far fm_da[] = " ist schon vorhanden.\nErsetzen?";
+/* Laufwerk und Verzeichnis t (OEM) einstellen */
+static int fd_cd(char *p)
+{
+    if (NK_FAILED(DosChDir(p)))
+        return 0;
+    if (p[1] == ':')
+        DosSelectDisk((p[0] | 32) - 'a');
+    cd_note();
+    return 1;
+}
+/* gibt es den Ordner, in dem fd.buf (voller Pfad, Name ab off) liegt? */
+static int fd_dir_da(WORD off)
+{
+    WORD dr = (fd.buf[0] | 32) - 'a', a = off > 3 ? off - 1 : off;
+    char c = fd.buf[a];
+    int da;
+    if (NK_FAILED(DosQCurDirD(dr, fd.cur)))
+        return 0;
+    fd.buf[a] = 0;
+    da = !NK_FAILED(DosChDir(fd.buf));
+    fd.buf[a] = c;
+    DosChDir(fd.cur);
+    return da;
+}
+/* neues Muster bzw. Verzeichnis: Listen fuellen, das Muster steht markiert
+   im Namensfeld (R_PR2). WordStar fuer Windows setzt beim Oeffnen "*.wsd"
+   und schickt IDOK, der getippte Name landete sonst davor (27.12.2026) */
+static void fd_neu(HWND d)
+{
+    SetDlgItemText(d, ID_NAME, fd_pat);
+    fd_fill(d);
+    SendDlgItemMessage(d, ID_NAME, 0x0401, 0, MAKELONG(0, 0x7FFF));
+}
+/* Name mit einer Meldung ablehnen bzw. fragen; Pfad in fd.buf ab off */
+static short fd_frage(HWND d, WORD off, LPCSTR t, WORD fl)
+{
+    static char __far m[FAPI_PATHLEN + 60];
+    OemToAnsi(fd.buf + off, m);
+    fstrncpy(m + fstrlen(m), t, 58);
+    return fd_box(d, m, fd.save ? (LPCSTR)"Speichern unter" : (LPCSTR)"\xD6" "ffnen", fl);
+}
+
+/* 1 = fertig, 0 = Dialog bleibt, -1 = Dialog endet mit Fehler (cderr) */
 static int fd_ok(HWND d)
 {
     BYTE FAR *o = fd.ofn;
@@ -743,73 +916,117 @@ static int fd_ok(HWND d)
     DWORD fl = *(DWORD FAR *)(o + 48);
     LPCSTR defext = *(LPCSTR FAR *)(o + 56);
     WORD h, there, own = 0;
+    BYTE nix = 0;                               /* "NAME.": ohne Endung  */
     static char __far lname[FAPI_PATHLEN + 2];  /* langer Name (OEM)     */
     if (fd.multi)
         return fd_mok();
     GetDlgItemText(d, ID_NAME, fd.buf, sizeof(fd.buf));
+    for (i = 0; fd.buf[i] == ' '; i++)          /* Leerzeichen am Rand   */
+        ;
+    if (i)
+        fstrncpy(fd.buf, fd.buf + i, sizeof(fd.buf));
+    for (i = fstrlen(fd.buf); i && fd.buf[i - 1] == ' '; )
+        fd.buf[--i] = 0;
     if (!fd.buf[0])
         return 0;
+    AnsiToOem(fd.buf, fd.buf);
     if (fd.buf[1] == ':') {                     /* a:\*.txt, Laufwerk leer */
         h = DosOpen(fd.buf);
         if (h == NK_E_NOTREADY) {
-            MessageBox(d, "Laufwerk nicht bereit.", "Laufwerke", 0x30);
+            fd_box(d, "Laufwerk nicht bereit.", "Laufwerke", 0x30);
             return 0;
         }
         if (!NK_FAILED(h))
             DosClose(h);
     }
-    if (has_wild(fd.buf)) {
-        fstrncpy(fd.pat, fd.buf, sizeof(fd.pat));
-        fd_fill(d);
-        /* wie Windows: das Muster bleibt stehen und ist markiert. WordStar
-           fuer Windows setzt beim Oeffnen "*.wsd" und schickt IDOK, der
-           getippte Name landete sonst davor (27.12.2026) */
-        SendDlgItemMessage(d, ID_NAME, 0x0401, 0, MAKELONG(0, 0x7FFF));
+    if (has_wild(fd.buf)) {                     /* Muster, auch mit Pfad */
+        for (i = 0; fd.buf[i]; i++)
+            if (fd.buf[i] == '\\' || (fd.buf[i] == ':' && i == 1)) off = i + 1;
+        OemToAnsi(fd.buf + off, fd_pat);
+        if (off) {
+            fd.buf[off > 1 && fd.buf[off - 1] == '\\' && off != 3 ? off - 1 : off] = 0;
+            fd_cd(fd.buf[0] ? fd.buf : "\\");
+        }
+        if (FD_CUST) {                          /* das Programm merkt es sich */
+            LPSTR c = FD_CUST;
+            i = fstrlen(c) + 1;
+            if (i + fstrlen(fd_pat) + 2 <= *(WORD FAR *)(o + 16)) {
+                fstrncpy(c + i, fd_pat, 256);
+                c[i + fstrlen(fd_pat) + 1] = 0;
+            }
+        }
+        fd_neu(d);
         return 0;
     }
-    AnsiToOem(fd.buf, fd.buf);
-    if (!NK_FAILED(DosChDir(fd.buf))) {       /* Verzeichnis           */
-        if (fd.buf[1] == ':')
-            DosSelectDisk((fd.buf[0] | 32) - 'a');
-        cd_note();
-        SetDlgItemText(d, ID_NAME, "");
-        fd_fill(d);
+    if (fd_cd(fd.buf)) {                        /* Verzeichnis           */
+        fd_neu(d);
         return 0;
     }
+    if (!(fl & OFN_NOVALIDATE))
+        for (i = 0; fd.buf[i]; i++)
+            if ((BYTE)fd.buf[i] < ' ' || fd.buf[i] == '<' || fd.buf[i] == '>' ||
+                fd.buf[i] == '|' || fd.buf[i] == '"' || (fd.buf[i] == ':' && i != 1)) {
+                fd_frage(d, 0, fm_name, 0x30);
+                return 0;
+            }
     fd_full();
     for (i = 0; fd.buf[i]; i++) {
         if (fd.buf[i] == '\\') { off = i + 1; ext = 0; }
         if (fd.buf[i] == '.') ext = i + 1;
         if (ext && fd.buf[i] == ' ') ext = 0;   /* "Dr. Weber Brief"     */
     }
-    if (!ext && defext && *defext && i + 1 + fstrlen(defext) < sizeof(fd.buf)) {
+    if (ext == i && i > off + 1) {              /* "NEU." heisst NEU     */
+        fd.buf[--i] = 0;
+        ext = 0;
+        nix = 1;
+    } else if (!ext && defext && *defext && i + 1 + fstrlen(defext) < sizeof(fd.buf)) {
         fd.buf[i] = '.';
         fstrncpy(fd.buf + i + 1, defext, sizeof(fd.buf) - i - 1);
         ext = i + 1;
         for (i = ext; fd.buf[i]; i++)           /* langer Name: klein    */
             if (fd.buf[i] >= 'A' && fd.buf[i] <= 'Z') fd.buf[i] += 32;
     }
-    if (fd_is83(fd.buf + off, fstrlen(fd.buf + off)))   /* 8.3: gross    */
-        for (i = off; fd.buf[i]; i++)
-            fd.buf[i] = up(fd.buf[i]);
+    for (h = 3; fd.buf[h]; h = fd.buf[i] ? i + 1 : i) { /* 8.3-Teile: gross */
+        for (i = h; fd.buf[i] && fd.buf[i] != '\\'; i++)
+            ;
+        if (fd_is83(fd.buf + h, i - h))
+            for (; h < i; h++)
+                fd.buf[h] = up(fd.buf[h]);
+    }
+    fd.buf[0] = up(fd.buf[0]);
     h = DosOpen(fd.buf);
     if (!NK_FAILED(h))
         DosClose(h);
     there = !NK_FAILED(h) || h == NK_E_INUSE;
-    if (!fd.save && NK_FAILED(h) && (fl & 0x1000)) {      /* MUSTEXIST */
-        static char __far m[FAPI_PATHLEN + 40];
-        OemToAnsi(fd.buf + off, m);
-        fstrncpy(m + fstrlen(m), "\nDatei nicht gefunden.", 30);
-        MessageBox(d, m, "\xD6" "ffnen", 0x30);
+    if (!there && (fl & OFN_PATHMUSTEXIST) && !fd_dir_da(off)) {
+        fd_frage(d, 0, fm_pfad, 0x30);
         return 0;
     }
-    if (fd.save && !NK_FAILED(h) && (fl & 2)) {           /* OVERWRITEPROMPT */
-        static char __far m[FAPI_PATHLEN + 60];
-        OemToAnsi(fd.buf + off, m);
-        fstrncpy(m + fstrlen(m), " ist schon vorhanden.\nErsetzen?", 40);
-        if (MessageBox(d, m, "Speichern unter", 0x34) != 6)
+    if (!fd.save && !there && (fl & OFN_CREATEPROMPT)) {
+        if (fd_frage(d, off, fm_neu, 0x24) != 6)
             return 0;
+    } else if (!fd.save && NK_FAILED(h) && (fl & OFN_FILEMUSTEXIST)) {
+        fd_frage(d, off, fm_weg, 0x30);
+        return 0;
     }
+    if (there && (fl & OFN_NOREADONLYRETURN)) {
+        fstrncpy(fd.cur, fd.buf, off > 3 ? off : off + 1);
+        if (fd_look(fd.cur, fd.buf + off) && (fd_e.attr & 1)) {
+            fd_frage(d, off, fm_ro, 0x30);
+            return 0;
+        }
+    }
+    if (fd.save && there && (fl & 2) &&         /* OVERWRITEPROMPT       */
+        fd_frage(d, off, fm_da, 0x34) != 6)
+        return 0;
+    fl &= ~(DWORD)OFN_EXTENSIONDIFFERENT;       /* andere als lpstrDefExt? */
+    if (defext && *defext && ext) {
+        for (i = 0; i < 3 && defext[i] && up(defext[i]) == up(fd.buf[ext + i]); i++)
+            ;
+        if (i < 3 && (defext[i] || fd.buf[ext + i]))
+            fl |= OFN_EXTENSIONDIFFERENT;
+    }
+    *(DWORD FAR *)(o + 48) = fl;
     if (fd.lng != FD_LONG || fstrlen(fd.buf) + 1 > nmax ||
         (fl & (OFN_ALLOWMULTISELECT | OFN_EXPLORER)) == OFN_ALLOWMULTISELECT) {
         /* 8.3-Pfad fuer das Programm. Eine neue Datei mit langem Namen
@@ -822,10 +1039,7 @@ static int fd_ok(HWND d)
         if (!there && !fd_is83(fd.buf + off, fstrlen(fd.buf + off))) {
             h = DosCreate(fd.buf);
             if (NK_FAILED(h)) {
-                static char __far m[FAPI_PATHLEN + 60];
-                OemToAnsi(fd.buf + off, m);
-                fstrncpy(m + fstrlen(m), "\nDie Datei l\xE4\xDFt sich nicht anlegen.", 50);
-                MessageBox(d, m, fd.save ? (LPCSTR)"Speichern unter" : (LPCSTR)"\xD6" "ffnen", 0x30);
+                fd_frage(d, off, fm_an, 0x30);
                 return 0;
             }
             DosClose(h);
@@ -841,9 +1055,13 @@ static int fd_ok(HWND d)
             if (fd.buf[i] == '.') ext = i + 1;
         }
     }
-    if (fstrlen(fd.buf) + 1 > nmax) {
+    if (!ext && !nix)                           /* ohne Punkt: das Ende  */
+        ext = fstrlen(fd.buf);
+    if (fstrlen(fd.buf) + 1 > nmax) {           /* vorn steht die noetige Laenge */
+        if (nmax >= 2)
+            *(WORD FAR *)file = fstrlen(fd.buf);
         cderr = 0x3003;                         /* FNERR_BUFFERTOOSMALL  */
-        return 0;
+        return -1;
     }
     OemToAnsi(fd.buf, fd.buf);
     fstrncpy(file, fd.buf, nmax);
@@ -858,8 +1076,14 @@ static int fd_ok(HWND d)
 
 /* Win32-Programm mit OFN_EXPLORER: Haken und eigene Felder stehen in einem
    Kinddialog, den WIN32S.DLL anlegt (gui/w32dlg.c). ev = CDN_* bzw. CDM_* */
-static DWORD (*fd_x)(HWND d, WORD ev, WORD wp, DWORD lp);
-void fd_set32(DWORD (*fn)(HWND d, WORD ev, WORD wp, DWORD lp)) { fd_x = fn; }
+static DWORD (*fd_x32)(HWND d, WORD ev, WORD wp, DWORD lp);     /* fuer den naechsten */
+void fd_set32(DWORD (*fn)(HWND d, WORD ev, WORD wp, DWORD lp)) { fd_x32 = fn; }
+static DWORD fd_xc(HWND d, WORD ev, WORD wp, DWORD lp)
+{
+    DWORD r = fd.x(d, ev, wp, lp);
+    st_use(&sfd, d);
+    return r;
+}
 #define CDN(n) (0u - (n))
 
 /* registrierte Nachrichten an den Hook wie Windows: nach Verzeichnis-/
@@ -869,11 +1093,12 @@ void fd_set32(DWORD (*fn)(HWND d, WORD ev, WORD wp, DWORD lp)) { fd_x = fn; }
 static BOOL fd_proc(HWND d, WORD m, WORD wp, DWORD lp);
 static void fd_notify(HWND d, WORD ctl, short idx)
 {
-    if (fd_x)
-        fd_x(d, ctl == ID_FILES ? CDN(602) : CDN(603), 0, 0);
+    if (fd.x)
+        fd_xc(d, ctl == ID_FILES ? CDN(602) : CDN(603), 0, 0);
     if (fd.hook)
         cd_hook(fd.hook, fd.hinst, d, RegisterWindowMessage("commdlg_LBSelChangedNotify"),
                 ctl, MAKELONG(idx, 0), (IDLGPROC)fd_proc);
+    st_use(&sfd, d);
 }
 /* mehrere gewaehlt: Namen anzeigen, die mit Leerzeichen in "" */
 static void fd_names(HWND d)
@@ -904,10 +1129,26 @@ static void fd_names(HWND d)
 }
 static BOOL fd_fileok(HWND d)                   /* TRUE: Hook lehnt ab   */
 {
-    if (fd_x)
-        return fd_x(d, CDN(606), 0, 0) != 0;
-    return fd.hook && cd_hook(fd.hook, fd.hinst, d, RegisterWindowMessage("commdlg_FileNameOK"),
-                              0, (DWORD)fd.ofn, (IDLGPROC)fd_proc) && cd_ret;
+    if (fd.x)
+        return fd_xc(d, CDN(606), 0, 0) != 0;
+    if (fd.hook && cd_hook(fd.hook, fd.hinst, d, RegisterWindowMessage("commdlg_FileNameOK"),
+                           0, (DWORD)fd.ofn, (IDLGPROC)fd_proc) && cd_ret)
+        return 1;
+    return !st_use(&sfd, d);
+}
+/* OK bzw. Doppelklick auf eine Datei */
+static void fd_fertig(HWND d)
+{
+    int r = fd_ok(d);
+    if (r > 0 && !fd_fileok(d)) {
+        DWORD FAR *fl = (DWORD FAR *)(fd.ofn + 48);
+        if (IsWindowVisible(GetDlgItem(d, ID_RO))) {
+            if (SendDlgItemMessage(d, ID_RO, BM_GETCHECK, 0, 0)) *fl |= OFN_READONLY;
+            else *fl &= ~OFN_READONLY;
+        }
+        EndDialog(d, 1);
+    } else if (r < 0)
+        EndDialog(d, 0);
 }
 
 /* Vorgabe des Programms ins Namensfeld: einen Kurznamen lang zeigen */
@@ -941,12 +1182,14 @@ static void fd_init(HWND d, LPCSTR file)
     SetDlgItemText(d, ID_NAME, fd.buf);
 }
 
-static BOOL fd_proc(HWND d, WORD m, WORD wp, DWORD lp)
+static BOOL fd_pr(HWND d, WORD m, WORD wp, DWORD lp)
 {
     cd_sync();                                  /* andere Programme liefen
                                                    inzwischen            */
     if (cd_hook(fd.hook, fd.hinst, d, m, wp, m == WM_INITDIALOG ? (DWORD)fd.ofn : lp, (IDLGPROC)fd_proc))
         return cd_ret;
+    if (!st_use(&sfd, d))
+        return 0;
     if (m == 0x002B)                            /* WM_DRAWITEM           */
         return cd_drawitem(lp);
     if (m == WM_INITDIALOG) {
@@ -968,21 +1211,21 @@ static BOOL fd_proc(HWND d, WORD m, WORD wp, DWORD lp)
         fd_types(d);
         if (file && *file) {
             if (has_wild(file))
-                fstrncpy(fd.pat, file, sizeof(fd.pat));
+                fstrncpy(fd_pat, file, sizeof(fd_pat));
             else
                 fd_init(d, file);
         }
         if (!GetWindowTextLength(GetDlgItem(d, ID_NAME)))
-            SetDlgItemText(d, ID_NAME, fd.pat);
+            SetDlgItemText(d, ID_NAME, fd_pat);
         fd_fill(d);
         SetFocus(GetDlgItem(d, ID_NAME));
         SendDlgItemMessage(d, ID_NAME, 0x0401, 0, MAKELONG(0, 0x7FFF));
-        if (fd_x)
-            fd_x(d, CDN(601), 0, 0);
+        if (fd.x)
+            fd_xc(d, CDN(601), 0, 0);
         return 0;
     }
-    if (fd_x && m >= 0x0464 && m <= 0x046A) {   /* CDM_*                 */
-        SetWindowLong(d, 0, fd_x(d, m, wp, lp));
+    if (fd.x && m >= 0x0464 && m <= 0x046A) {   /* CDM_*                 */
+        SetWindowLong(d, 0, fd_xc(d, m, wp, lp));
         return 1;
     }
     if (m != WM_COMMAND)
@@ -1003,8 +1246,8 @@ static BOOL fd_proc(HWND d, WORD m, WORD wp, DWORD lp)
                 SetDlgItemText(d, ID_NAME, fd.buf);
                 fd_notify(d, ID_FILES, s);
             }
-            if (HIWORD(lp) == 2 && fd_ok(d) && !fd_fileok(d))
-                EndDialog(d, 1);
+            if (HIWORD(lp) == 2)
+                fd_fertig(d);
         }
         return 1;
     case ID_DIRS:
@@ -1017,11 +1260,11 @@ static BOOL fd_proc(HWND d, WORD m, WORD wp, DWORD lp)
             if (s >= 0) {
                 SendDlgItemMessage(d, ID_DRIVES, CB_GETLBTEXT, s, (DWORD)(void FAR *)fd.buf);
                 if (NK_FAILED(DosSelectDisk(fd.buf[0] - 'a')))
-                    MessageBox(d, "Laufwerk nicht bereit.", "Laufwerke", 0x30);
+                    fd_box(d, "Laufwerk nicht bereit.", "Laufwerke", 0x30);
                 else
                     cd_note();
             }
-            SetDlgItemText(d, ID_NAME, fd.pat);
+            SetDlgItemText(d, ID_NAME, fd_pat);
             fd_fill(d);
             fd_notify(d, ID_DRIVES, s);
         }
@@ -1029,27 +1272,20 @@ static BOOL fd_proc(HWND d, WORD m, WORD wp, DWORD lp)
     case ID_TYPES:
         if (HIWORD(lp) == 1) {
             fd_type_sel(d);
-            if (fd_x)
-                fd_x(d, CDN(607), 0, 0);
+            if (fd.x)
+                fd_xc(d, CDN(607), 0, 0);
         }
         return 1;
     case ID_HELP:
-        if (fd_x)
-            fd_x(d, CDN(605), 0, 0);
+        if (fd.x)
+            fd_xc(d, CDN(605), 0, 0);
         return 1;
     case IDOK:
         if (GetFocus() == GetDlgItem(d, ID_DIRS)) {     /* EINGABE dort  */
             fd_godir(d);
             return 1;
         }
-        if (fd_ok(d) && !fd_fileok(d)) {
-            DWORD FAR *fl = (DWORD FAR *)(fd.ofn + 48);
-            if (IsWindowVisible(GetDlgItem(d, ID_RO))) {
-                if (SendDlgItemMessage(d, ID_RO, BM_GETCHECK, 0, 0)) *fl |= OFN_READONLY;
-                else *fl &= ~OFN_READONLY;
-            }
-            EndDialog(d, 1);
-        }
+        fd_fertig(d);
         return 1;
     case IDCANCEL:
         EndDialog(d, 0);
@@ -1058,12 +1294,23 @@ static BOOL fd_proc(HWND d, WORD m, WORD wp, DWORD lp)
     return 0;
 }
 
+static BOOL fd_proc(HWND d, WORD m, WORD wp, DWORD lp)
+{
+    HWND alt = sfd.cur;
+    BOOL r;
+    if (!st_use(&sfd, d))
+        return 0;
+    r = fd_pr(d, m, wp, lp);
+    if (alt != d)
+        st_use(&sfd, alt);
+    return r;
+}
+
 static BOOL file_dlg(BYTE FAR *o, int save)
 {
     HWND owner = *(WORD FAR *)(o + 4), d;
     LPCSTR idir = *(LPCSTR FAR *)(o + 40);
     DWORD fl = *(DWORD FAR *)(o + 48);
-    static char home[FAPI_PATHLEN];
     const BYTE FAR *tpl;
     WORD hd;
     static WORD sel;               /* static: SS != DS */
@@ -1071,13 +1318,26 @@ static BOOL file_dlg(BYTE FAR *o, int save)
     cd_sync();
     hd = DosQCurDisk();
     cderr = 0;
+    if (*(DWORD FAR *)o != 72) {
+        cderr = 1;                              /* CDERR_STRUCTSIZE      */
+        return 0;
+    }
+    if (!st_new(&sfd))
+        return 0;
+    if (!save && (fl & OFN_CREATEPROMPT))       /* wie Windows (R_PR2)   */
+        fl |= OFN_FILEMUSTEXIST;
+    if (fl & OFN_FILEMUSTEXIST)
+        fl |= OFN_PATHMUSTEXIST;
+    *(DWORD FAR *)(o + 48) = fl;
+    fd.x = fd_x32;
+    fd_x32 = 0;
     fd.ofn = o;
     fd.save = (BYTE)save;
     fd.hinst = *(WORD FAR *)(o + 6);
     fd.hook = (fl & OFN_ENABLEHOOK) ? *(DWORD FAR *)(o + 64) : 0;
     fd.lng = (fl & OFN_NOLONGNAMES) ? FD_83 : (fl & OFN_LONGNAMES) ? FD_LONG :
              fd.hook ? FD_83 : FD_SHOW;
-    DosQCurDir(home);
+    DosQCurDir(fd.home);
     if (idir && *idir) {
         if (idir[1] == ':')
             DosSelectDisk((idir[0] | 32) - 'a');
@@ -1093,20 +1353,18 @@ static BOOL file_dlg(BYTE FAR *o, int save)
     if (sel)
         seg_del(sel);
     if (!d) {
+        st_end(&sfd, ST_PEND);
         cderr = 2;                              /* CDERR_INITIALIZATION  */
         return 0;
     }
     r = dlg_run(d, owner);
-    /* nFilterIndex 0 ohne eigenes Filter heisst "das erste", und so steht
-       es danach auch da - HTML Notepad haelt 0 fuer einen Abbruch        */
-    if (r == 1 && !*(DWORD FAR *)(o + 20) && !*(DWORD FAR *)(o + 12) &&
-        *(DWORD FAR *)(o + 8))
-        *(DWORD FAR *)(o + 20) = 1;
+    st_use(&sfd, d);
     if (fl & OFN_NOCHANGEDIR) {
         DosSelectDisk(hd);
-        DosChDir(home);
+        DosChDir(fd.home);
         cd_note();
     }
+    st_end(&sfd, d);
     return r == 1;
 }
 
@@ -1136,20 +1394,36 @@ BOOL API GetSaveFileName(BYTE FAR *o) { return file_dlg(o, 1); }
 #define FR_HIDEMATCHCASE 0x00008000UL
 #define FR_HIDEWHOLEWORD 0x00010000UL
 
-static BYTE FAR *fr;
-static HWND fr_dlg;
+static struct {
+    BYTE FAR *f;                /* FINDREPLACE                           */
+    DWORD hook;
+    BYTE  rep;                  /* Ersetzen                              */
+    /* Win32s: Felder in die FINDREPLACE des Programms legen -> deren Adresse */
+    DWORD (*out)(void);
+} frs;
+#define fr      frs.f
+#define fr_rep  frs.rep
+#define fr_hook frs.hook
+static struct stk __far sfr = { &frs, sizeof(frs), 0, 0, 0 };
 static WORD fr_msg;
-static BYTE fr_rep;
-static DWORD fr_hook;
-/* Win32s: Felder in die FINDREPLACE des Programms legen -> deren Adresse */
-static DWORD (*fr_out)(void);
-void fr_set32(DWORD (*out)(void)) { fr_out = out; }
+void fr_set32(DWORD (*out)(void)) { frs.out = out; }
+static BOOL fr_proc(HWND d, WORD m, WORD wp, DWORD lp);
+/* leeres Suchfeld: nichts zu suchen (R_PR2) */
+static void fr_leer(HWND d)
+{
+    BOOL an = GetWindowTextLength(GetDlgItem(d, ID_WHAT)) != 0;
+    EnableWindow(GetDlgItem(d, IDOK), an);
+    if (fr_rep) {
+        EnableWindow(GetDlgItem(d, ID_REPL), an);
+        EnableWindow(GetDlgItem(d, ID_REPLALL), an);
+    }
+}
 
 static void fr_send(HWND d, WORD flags)
 {
     HWND owner = *(WORD FAR *)(fr + 4);
-    DWORD fl = *(DWORD FAR *)(fr + 8) & ~0x007FUL;
-    if (flags & 0x78) {                         /* Felder zurueckschreiben */
+    DWORD fl = *(DWORD FAR *)(fr + 8) & ~0x0078UL;
+    if (flags & 0x38) {                         /* Felder zurueckschreiben */
         GetDlgItemText(d, ID_WHAT, *(LPSTR FAR *)(fr + 12), *(WORD FAR *)(fr + 20));
         if (fr_rep)
             GetDlgItemText(d, ID_WITH, *(LPSTR FAR *)(fr + 16), *(WORD FAR *)(fr + 22));
@@ -1160,17 +1434,21 @@ static void fr_send(HWND d, WORD flags)
         if (!fr_rep) {
             if (SendDlgItemMessage(d, ID_DOWN, BM_GETCHECK, 0, 0)) fl |= FR_DOWN;
             else fl &= ~FR_DOWN;
-        }
+        } else
+            fl |= FR_DOWN;                      /* Ersetzen: nach unten  */
     }
     fl |= flags;
     *(DWORD FAR *)(fr + 8) = fl;
-    send_msg(owner, fr_msg, 0, fr_out ? fr_out() : (DWORD)(void FAR *)fr);
+    send_msg(owner, fr_msg, 0, frs.out ? frs.out() : (DWORD)(void FAR *)fr);
+    st_use(&sfr, d);
 }
 
-static BOOL fr_proc(HWND d, WORD m, WORD wp, DWORD lp)
+static BOOL fr_pr(HWND d, WORD m, WORD wp, DWORD lp)
 {
     if (cd_hook(fr_hook, *(WORD FAR *)(fr + 6), d, m, wp, m == WM_INITDIALOG ? (DWORD)fr : lp, (IDLGPROC)fr_proc))
         return cd_ret;
+    if (!st_use(&sfr, d))
+        return 0;
     if (m == WM_INITDIALOG) {
         DWORD fl = *(DWORD FAR *)(fr + 8);
         SetDlgItemText(d, ID_WHAT, *(LPSTR FAR *)(fr + 12));
@@ -1194,6 +1472,7 @@ static BOOL fr_proc(HWND d, WORD m, WORD wp, DWORD lp)
         }
         if (!(fl & FR_SHOWHELP))
             hide(d, ID_HELP);
+        fr_leer(d);
         SetFocus(GetDlgItem(d, ID_WHAT));
         SendDlgItemMessage(d, ID_WHAT, 0x0401, 0, MAKELONG(0, 0x7FFF));
         return 0;
@@ -1201,16 +1480,34 @@ static BOOL fr_proc(HWND d, WORD m, WORD wp, DWORD lp)
     if (m != WM_COMMAND)
         return 0;
     switch (wp) {
+    case ID_WHAT:                               /* EN_CHANGE             */
+        if (HIWORD(lp) == 0x0300)
+            fr_leer(d);
+        return 0;
     case IDOK:       fr_send(d, 0x08); return 1;           /* FR_FINDNEXT   */
     case ID_REPL:    fr_send(d, 0x10); return 1;           /* FR_REPLACE    */
     case ID_REPLALL: fr_send(d, 0x20); return 1;           /* FR_REPLACEALL */
     case IDCANCEL:
         fr_send(d, 0x40);                       /* FR_DIALOGTERM         */
-        fr_dlg = 0;
         DestroyWindow(d);
+        st_end(&sfr, d);
         return 1;
     }
     return 0;
+}
+
+static BOOL fr_proc(HWND d, WORD m, WORD wp, DWORD lp)
+{
+    HWND alt = sfr.cur;
+    BOOL r;
+    if (!st_use(&sfr, d))
+        return 0;
+    r = fr_pr(d, m, wp, lp);
+    if (m == 0x0002)                            /* WM_DESTROY: auch, wenn */
+        st_end(&sfr, d);                        /* das Programm ihn schliesst */
+    if (alt != d)
+        st_use(&sfr, alt);
+    return r;
 }
 
 static HWND find_dlg(BYTE FAR *f, int rep)
@@ -1221,10 +1518,15 @@ static HWND find_dlg(BYTE FAR *f, int rep)
     static WORD sel;
     const BYTE FAR *ours = rep ? dlg_REPLACEDLGORD : dlg_FINDDLGORD, FAR *tpl;
     cderr = 0;
-    fr_out = 0;
-    if (fr_dlg && wptr(fr_dlg))
-        return fr_dlg;
+    if (*(DWORD FAR *)f != 36)
+        cderr = 1;                              /* CDERR_STRUCTSIZE      */
+    else if (!*(LPSTR FAR *)(f + 12) || !*(WORD FAR *)(f + 20) ||
+             (rep && (!*(LPSTR FAR *)(f + 16) || !*(WORD FAR *)(f + 22))))
+        cderr = 0x4001;                         /* FRERR_BUFFERLENGTHZERO */
+    if (cderr || !st_new(&sfr))
+        return 0;
     fr = f;
+    frs.out = 0;
     fr_rep = (BYTE)rep;
     fr_hook = (fl & FR_ENABLEHOOK) ? *(DWORD FAR *)(f + 28) : 0;
     fr_msg = RegisterWindowMessage("commdlg_FindReplace");
@@ -1234,11 +1536,12 @@ static HWND find_dlg(BYTE FAR *f, int rep)
     if (sel)
         seg_del(sel);
     if (!d) {
+        st_end(&sfr, ST_PEND);
         cderr = 2;
         return 0;
     }
     ShowWindow(d, 1);
-    fr_dlg = d;
+    st_use(&sfr, d);                            /* fr_set32 meint diesen */
     return d;
 }
 HWND API FindText(BYTE FAR *f) { return find_dlg(f, 0); }
@@ -1297,6 +1600,7 @@ static struct {
     short sel;                  /* 0..47 Grund, 48..63 eigene, -1       */
     BYTE full, busy;
 } cl;
+static struct stk __far scl = { &cl, sizeof(cl), 0, 0, 0 };
 
 static void rgb2hsl(DWORD c, short *h, short *s, short *l)
 {
@@ -1447,10 +1751,13 @@ static void cc_full(HWND d, int on)
     }
 }
 
-static BOOL cc_proc(HWND d, WORD m, WORD wp, DWORD lp)
+static BOOL cc_proc(HWND d, WORD m, WORD wp, DWORD lp);
+static BOOL cc_pr(HWND d, WORD m, WORD wp, DWORD lp)
 {
     if (cd_hook(cl.hook, *(WORD FAR *)(cl.cc + 6), d, m, wp, m == WM_INITDIALOG ? (DWORD)cl.cc : lp, (IDLGPROC)cc_proc))
         return cd_ret;
+    if (!st_use(&scl, d))
+        return 0;
     switch (m) {
     case WM_INITDIALOG: {
         DWORD fl = *(DWORD FAR *)(cl.cc + 16);
@@ -1538,21 +1845,32 @@ static BOOL cc_proc(HWND d, WORD m, WORD wp, DWORD lp)
             InvalidateRect(d, 0, 0);
             return 1;
         }
-        case IDOK: {
-            DWORD FAR *cu = *(DWORD FAR * FAR *)(cl.cc + 12);
-            short i;
-            *(DWORD FAR *)(cl.cc + 8) = cl.rgb;
+        case IDOK:
+        case IDCANCEL: {                        /* eigene Farben bleiben */
+            DWORD FAR *cu = *(DWORD FAR * FAR *)(cl.cc + 12);   /* auch bei */
+            short i;                            /* Abbrechen (R_PR2)     */
+            if (wp == IDOK)
+                *(DWORD FAR *)(cl.cc + 8) = cl.rgb;
             if (cu)
                 for (i = 0; i < 16; i++) cu[i] = cl.cust[i];
-            EndDialog(d, 1);
+            EndDialog(d, wp == IDOK);
             return 1;
         }
-        case IDCANCEL:
-            EndDialog(d, 0);
-            return 1;
         }
     }
     return 0;
+}
+
+static BOOL cc_proc(HWND d, WORD m, WORD wp, DWORD lp)
+{
+    HWND alt = scl.cur;
+    BOOL r;
+    if (!st_use(&scl, d))
+        return 0;
+    r = cc_pr(d, m, wp, lp);
+    if (alt != d)
+        st_use(&scl, alt);
+    return r;
 }
 
 BOOL API ChooseColor(BYTE FAR *p)
@@ -1564,7 +1882,9 @@ BOOL API ChooseColor(BYTE FAR *p)
     static WORD sel;
     const BYTE FAR *tpl;
     short i;
-    cderr = 0;
+    cderr = *(DWORD FAR *)p != 32;              /* CDERR_STRUCTSIZE      */
+    if (cderr || !st_new(&scl))
+        return 0;
     cl.cc = p;
     cl.hook = (fl & CC_ENABLEHOOK) ? *(DWORD FAR *)(p + 24) : 0;
     cl.rgb = (fl & CC_RGBINIT) ? *(DWORD FAR *)(p + 8) & 0xFFFFFFL : 0;
@@ -1579,10 +1899,13 @@ BOOL API ChooseColor(BYTE FAR *p)
     if (sel)
         seg_del(sel);
     if (!d) {
+        st_end(&scl, ST_PEND);
         cderr = 2;
         return 0;
     }
-    return dlg_run(d, owner) == 1;
+    i = dlg_run(d, owner);
+    st_end(&scl, d);
+    return i == 1;
 }
 
 /* ---- Schriftart (CHOOSE_FONT) - es gibt nur die Systemschrift ---- */
@@ -1619,19 +1942,32 @@ static const DWORD crgb[16] = { 0x000000L, 0x000080L, 0x008000L, 0x008080L, 0x80
 static struct {
     BYTE FAR *cf;
     DWORD hook;
+    char face[32];              /* Name des Programms: gilt, solange keine
+                                   Schrift der Liste gewaehlt ist        */
 } cf;
+static struct stk __far scf = { &cf, sizeof(cf), 0, 0, 0 };
+#define CF_BOTH       0x00000003UL
+#define CF_USESTYLE   0x00000080UL
+#define CF_ANSIONLY   0x00000400UL
+#define CF_FIXEDPITCHONLY 0x00004000UL
+#define CF_FORCEFONTEXIST 0x00010000UL
+#define CF_SCALABLEONLY 0x00020000UL
+#define CF_TTONLY     0x00040000UL
 
 static short cf_get(HWND d, short id)
 {
     return (short)SendDlgItemMessage(d, id, CB_GETCURSEL, 0, 0);
 }
 
-static void cf_face(HWND d, BYTE FAR *lf)      /* Familie ins LOGFONT */
+/* Familie ins LOGFONT -> 1 = TrueType */
+static int cf_face(HWND d, BYTE FAR *lf)
 {
     static char fn[32];
     short i, n = tt_nface();
     GetDlgItemText(d, ID_F_FACE, fn, sizeof(fn));
-    if (!fn[0]) fstrncpy(fn, "System", 8);
+    if (!fn[0] || (short)SendDlgItemMessage(d, ID_F_FACE, CB_FINDSTRINGEXACT, (WORD)-1,
+                                            (DWORD)(void FAR *)fn) < 0)
+        fstrncpy(fn, cf.face[0] ? cf.face : "System", sizeof(fn));
     fstrncpy((LPSTR)(lf + 18), fn, 32);
     lf[17] = 0x22;                              /* VARIABLE_PITCH|FF_SWISS */
     lf[13] = 0;                                 /* ANSI_CHARSET          */
@@ -1641,24 +1977,61 @@ static void cf_face(HWND d, BYTE FAR *lf)      /* Familie ins LOGFONT */
             if (s & 0x10) lf[17] = 0x31;        /* FIXED_PITCH|FF_MODERN */
             if (s & 0x20) lf[13] = 2;           /* SYMBOL_CHARSET        */
             lf[16] = 4;                         /* PROOF_QUALITY         */
-            break;
+            return !(s & 0x40);                 /* TrueType, nicht .FON  */
         }
+    n = tt_find(fn, 0);                         /* Ersatz (Courier New)? */
+    return (short)n >= 0 && !(tt_facestyle(n) & 0x40);
+}
+
+/* Groesse im Feld, leer = 10; -1 = keine Zahl */
+static short cf_pt(HWND d)
+{
+    static char t[8];
+    short i, pt = 0;
+    GetDlgItemText(d, ID_F_SIZE, t, sizeof(t));
+    for (i = 0; t[i] == ' '; i++)
+        ;
+    if (!t[i])
+        return 10;
+    for (; t[i] >= '0' && t[i] <= '9' && pt < 1000; i++)
+        pt = pt * 10 + (t[i] - '0');
+    while (t[i] == ' ')
+        i++;
+    return t[i] ? -1 : pt ? pt : 10;
+}
+static const char __far cm_zahl[] = "Die Schriftgr\xF6\xDF" "e mu\xDF eine Zahl sein.";
+static const char __far cm_gr[] = "Diese Schriftgr\xF6\xDF" "e l\xE4\xDFt das Programm nicht zu.";
+static const char __far cm_art[] = "Diese Schriftart gibt es nicht.";
+/* OK: Eingaben brauchbar? (Meldungen wie Windows, R_PR2) */
+static int cf_gut(HWND d)
+{
+    DWORD fl = *(DWORD FAR *)(cf.cf + 14);
+    short pt = cf_pt(d);
+    static char fn[32];
+    LPCSTR t = 0;
+    GetDlgItemText(d, ID_F_FACE, fn, sizeof(fn));
+    if (pt < 0)
+        t = cm_zahl;
+    else if ((fl & CF_LIMITSIZE) && (pt < *(short FAR *)(cf.cf + 42) || pt > *(short FAR *)(cf.cf + 44)))
+        t = cm_gr;
+    else if ((fl & CF_FORCEFONTEXIST) &&
+             (short)SendDlgItemMessage(d, ID_F_FACE, CB_FINDSTRINGEXACT, (WORD)-1,
+                                       (DWORD)(void FAR *)fn) < 0)
+        t = cm_art;
+    if (!t)
+        return 1;
+    MessageBox(d, t, "Schriftart", 0x30);
+    st_use(&scf, d);
+    return 0;
 }
 
 static void cf_store(HWND d)                    /* Auswahl -> LOGFONT usw. */
 {
     BYTE FAR *p = cf.cf;
     BYTE FAR *lf = *(BYTE FAR * FAR *)(p + 8);
-    short st = cf_get(d, ID_F_STYLE), pt;
-    static char t[8];
-    GetDlgItemText(d, ID_F_SIZE, t, sizeof(t));
-    for (pt = 0; *t && pt < 1000 && t[0]; ) {
-        short i;
-        for (i = 0; t[i] >= '0' && t[i] <= '9'; i++)
-            pt = pt * 10 + (t[i] - '0');
-        break;
-    }
-    if (!pt) pt = 10;
+    DWORD fl = *(DWORD FAR *)(p + 14);
+    short st = cf_get(d, ID_F_STYLE), pt = cf_pt(d), tt = 0;
+    if (pt < 0) pt = 10;
     if (st < 0) st = 0;
     *(short FAR *)(p + 12) = pt * 10;
     if (lf) {
@@ -1666,13 +2039,18 @@ static void cf_store(HWND d)                    /* Auswahl -> LOGFONT usw. */
         *(short FAR *)lf = -(short)(((long)pt * 96 + 36) / 72);
         *(short FAR *)(lf + 8) = (st & 2) ? 700 : 400;
         lf[10] = (BYTE)(st & 1);
-        lf[11] = (BYTE)SendDlgItemMessage(d, ID_F_UNDER, BM_GETCHECK, 0, 0);
-        lf[12] = (BYTE)SendDlgItemMessage(d, ID_F_STRIKE, BM_GETCHECK, 0, 0);
-        cf_face(d, lf);
+        if (fl & CF_EFFECTS) {
+            lf[11] = (BYTE)SendDlgItemMessage(d, ID_F_UNDER, BM_GETCHECK, 0, 0);
+            lf[12] = (BYTE)SendDlgItemMessage(d, ID_F_STRIKE, BM_GETCHECK, 0, 0);
+        }
+        tt = cf_face(d, lf);
     }
-    if (cf_get(d, ID_F_COLOR) >= 0)
+    if ((fl & CF_EFFECTS) && cf_get(d, ID_F_COLOR) >= 0)
         *(DWORD FAR *)(p + 18) = crgb[cf_get(d, ID_F_COLOR)];
-    *(WORD FAR *)(p + 40) = 0x2000 | ((st & 2) ? 0x100 : 0x400) | ((st & 1) ? 0x200 : 0);
+    if ((fl & CF_USESTYLE) && *(LPSTR FAR *)(p + 36))
+        fstrncpy(*(LPSTR FAR *)(p + 36), fstyle[st], 32);       /* LF_FACESIZE */
+    *(WORD FAR *)(p + 40) = 0x2000 | ((st & 2) ? 0x100 : 0x400) | ((st & 1) ? 0x200 : 0) |
+                            (tt ? 4 : 0);       /* TRUETYPE_FONTTYPE     */
 }
 
 static void cf_paint(HWND d)
@@ -1711,11 +2089,14 @@ static void cf_paint(HWND d)
     EndPaint(d, (void FAR *)&ps);
 }
 
-static BOOL cf_proc(HWND d, WORD m, WORD wp, DWORD lp)
+static BOOL cf_proc(HWND d, WORD m, WORD wp, DWORD lp);
+static BOOL cf_pr(HWND d, WORD m, WORD wp, DWORD lp)
 {
     BYTE FAR *p = cf.cf;
     if (cd_hook(cf.hook, *(WORD FAR *)(p + 34), d, m, wp, m == WM_INITDIALOG ? (DWORD)p : lp, (IDLGPROC)cf_proc))
         return cd_ret;
+    if (!st_use(&scf, d))
+        return 0;
     switch (m) {
     case WM_INITDIALOG: {
         DWORD fl = *(DWORD FAR *)(p + 14);
@@ -1726,19 +2107,33 @@ static BOOL cf_proc(HWND d, WORD m, WORD wp, DWORD lp)
             lo = *(short FAR *)(p + 42);
             hi = *(short FAR *)(p + 44);
         }
-        SendDlgItemMessage(d, ID_F_FACE, CB_ADDSTRING, 0, (DWORD)(void FAR *)"System");
-        for (i = 0; i < tt_nface(); i++)        /* TrueType-Familien, jede einmal */
-            if (tt_facename(i)[0] && (short)SendDlgItemMessage(d, ID_F_FACE, CB_FINDSTRINGEXACT, (WORD)-1,
+        if (!(fl & (CF_FIXEDPITCHONLY | CF_TTONLY | CF_SCALABLEONLY)))
+            SendDlgItemMessage(d, ID_F_FACE, CB_ADDSTRING, 0, (DWORD)(void FAR *)"System");
+        for (i = 0; i < tt_nface(); i++)        /* Familien, jede einmal */
+            if (tt_facename(i)[0] && !((fl & CF_FIXEDPITCHONLY) && !(tt_facestyle(i) & 0x10)) &&
+                !((fl & CF_ANSIONLY) && (tt_facestyle(i) & 0x20)) &&
+                !((fl & (CF_TTONLY | CF_SCALABLEONLY)) && (tt_facestyle(i) & 0x40)) && (short)SendDlgItemMessage(d, ID_F_FACE, CB_FINDSTRINGEXACT, (WORD)-1,
                     (DWORD)tt_facename(i)) < 0)
                 SendDlgItemMessage(d, ID_F_FACE, CB_ADDSTRING, 0, (DWORD)tt_facename(i));
         i = -1;
         if ((fl & CF_INITTOLOGFONTSTRUCT) && lf && lf[18])
             i = (short)SendDlgItemMessage(d, ID_F_FACE, CB_FINDSTRINGEXACT, (WORD)-1,
                     (DWORD)(void FAR *)(lf + 18));
-        if (i < 0)
-            i = (short)SendDlgItemMessage(d, ID_F_FACE, CB_FINDSTRINGEXACT, (WORD)-1,
-                    (DWORD)(void FAR *)"System");
-        SendDlgItemMessage(d, ID_F_FACE, CB_SETCURSEL, i, 0);
+        cf.face[0] = 0;
+        if (i < 0 && (fl & CF_INITTOLOGFONTSTRUCT) && lf && lf[18]) {
+            /* gibt es hier nicht: der Name bleibt stehen und gilt weiter,
+               bis eine andere gewaehlt wird */
+            fstrncpy(cf.face, (LPCSTR)(lf + 18), sizeof(cf.face));
+            SetDlgItemText(d, ID_F_FACE, cf.face);
+        } else {
+            if (i < 0)
+                i = (short)SendDlgItemMessage(d, ID_F_FACE, CB_FINDSTRINGEXACT, (WORD)-1,
+                        (DWORD)(void FAR *)"System");
+            if (i < 0)
+                i = 0;
+            SendDlgItemMessage(d, ID_F_FACE, CB_GETLBTEXT, i, (DWORD)(void FAR *)cf.face);
+            SendDlgItemMessage(d, ID_F_FACE, CB_SETCURSEL, i, 0);
+        }
         for (i = 0; i < 4; i++)
             SendDlgItemMessage(d, ID_F_STYLE, CB_ADDSTRING, 0, (DWORD)(void FAR *)fstyle[i]);
         {                                       /* Groessen nach Zahl, nicht als Text */
@@ -1766,6 +2161,10 @@ static BOOL cf_proc(HWND d, WORD m, WORD wp, DWORD lp)
             SendDlgItemMessage(d, ID_F_STRIKE, BM_SETCHECK, lf[12] != 0, 0);
         }
         if (pt <= 0) pt = 10;
+        if ((fl & CF_USESTYLE) && *(LPCSTR FAR *)(p + 36))      /* Stil mit Namen */
+            for (i = 0; i < 4; i++)
+                if (!fstricmp(*(LPCSTR FAR *)(p + 36), fstyle[i]))
+                    st = i;
         SendDlgItemMessage(d, ID_F_STYLE, CB_SETCURSEL, st, 0);
         SetDlgItemInt(d, ID_F_SIZE, pt, 0);
         GetDlgItemText(d, ID_F_SIZE, t, sizeof(t));
@@ -1798,11 +2197,14 @@ static BOOL cf_proc(HWND d, WORD m, WORD wp, DWORD lp)
             InvalidateRect(d, 0, 0);
             return 1;
         case ID_F_APPLY:
-            cf_store(d);
+            if (cf_gut(d))
+                cf_store(d);
             return 1;
         case IDOK:
-            cf_store(d);
-            EndDialog(d, 1);
+            if (cf_gut(d)) {
+                cf_store(d);
+                EndDialog(d, 1);
+            }
             return 1;
         case IDCANCEL:
             EndDialog(d, 0);
@@ -1812,6 +2214,18 @@ static BOOL cf_proc(HWND d, WORD m, WORD wp, DWORD lp)
     return 0;
 }
 
+static BOOL cf_proc(HWND d, WORD m, WORD wp, DWORD lp)
+{
+    HWND alt = scf.cur;
+    BOOL r;
+    if (!st_use(&scf, d))
+        return 0;
+    r = cf_pr(d, m, wp, lp);
+    if (alt != d)
+        st_use(&scf, alt);
+    return r;
+}
+
 BOOL API ChooseFont(BYTE FAR *p)
 {
     HWND owner = *(WORD FAR *)(p + 4), d;
@@ -1819,7 +2233,13 @@ BOOL API ChooseFont(BYTE FAR *p)
     WORD hinst = *(WORD FAR *)(p + 34);
     static WORD sel;
     const BYTE FAR *tpl;
-    cderr = 0;
+    short i;
+    cderr = *(DWORD FAR *)p != 46 ? 1 :         /* CDERR_STRUCTSIZE      */
+            !(fl & CF_BOTH) ? 0x2001 :          /* CFERR_NOFONTS         */
+            (fl & CF_LIMITSIZE) && *(short FAR *)(p + 42) > *(short FAR *)(p + 44) ?
+            0x2002 : 0;                         /* CFERR_MAXLESSTHANMIN  */
+    if (cderr || !st_new(&scf))
+        return 0;
     cf.cf = p;
     cf.hook = (fl & CF_ENABLEHOOK) ? *(DWORD FAR *)(p + 26) : 0;
     tpl = cd_tpl(fl, CF_ENABLETEMPLATE, CF_ENABLETEMPLATEHANDLE, hinst,
@@ -1828,10 +2248,13 @@ BOOL API ChooseFont(BYTE FAR *p)
     if (sel)
         seg_del(sel);
     if (!d) {
+        st_end(&scf, ST_PEND);
         cderr = 2;
         return 0;
     }
-    return dlg_run(d, owner) == 1;
+    i = dlg_run(d, owner);
+    st_end(&scf, d);
+    return i == 1;
 }
 
 /* ---- Drucken: PrintDlg und die Druckdialoge stehen in print.c ---- */

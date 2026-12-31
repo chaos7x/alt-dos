@@ -247,6 +247,8 @@ void task_reap(int t)
         ole_task_end(t);                        /* OLE: Klassen, Querrufe */
     }
     user_task_end(t);
+    cd_task_end(t);                             /* Standarddialoge       */
+    prn_task_end(t);                            /* Druckauftraege        */
     mm_task_end(t);
     pal_task_end(t);                            /* Systempalette        */
     px_reap(t);
