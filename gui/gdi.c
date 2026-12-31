@@ -8310,6 +8310,8 @@ int gdi_mode(WORD want, WORD ww, WORD hh)
     vm_diag = 0;
     lm_note = 0;                        /* Hinweis nur beim Start       */
     bmgen++;                            /* Symbolspeicher: anderes Format */
+    dh_gen++;                           /* DIB-Farbtabelle ebenso: alte Punkt-
+                                           werte faerbten Symbole falsch  */
     for (p = 0; p < RCN; p++)
         rc_ok[p] = 0;
     cbank = 0xFFFF;
