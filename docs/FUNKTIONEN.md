@@ -3526,7 +3526,8 @@ wie `DEVLOAD` alles, was darin neu aktiv ist, in der Reihenfolge des Starts
   Zeile weiter vorn steht, ein anderer Treiber macht dafür Platz.
 
 Ein **Neustart** wird nur noch angeboten, wenn ein Treiber sich nicht laden
-lässt oder es im Betrieb nicht geht (`EMU387.SYS`); die `CONFIG.SYS` ist dann
+lässt oder es im Betrieb nicht geht (`EMU387.SYS`), seit 6.10 nicht mehr für
+einen Plattencontroller am PCI-Bus ohne Laufwerk (`LN_NODEV`); die `CONFIG.SYS` ist dann
 schon fertig, **N** arbeitet ohne den Treiber weiter. Treiber ausgebauter
 Karten bleiben bis zum nächsten Start im Speicher.
 Eine ISA-Karte und eine PCI-Karte dürfen nicht denselben IRQ haben: im BIOS

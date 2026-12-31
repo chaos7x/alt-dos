@@ -2640,6 +2640,7 @@ static void show_list(int r)            /* hw_list auf zwei Zeilen      */
    auf eine Karte warten, auch dann, wenn ihre Zeile schon da war. */
 #define LN_REST   2                     /* Neustart noetig               */
 #define LN_DRIVES 4                     /* neue Laufwerke                */
+#define LN_NODEV  8                     /* Treiber fand kein Geraet      */
 #define H_BACK    16                    /* Tontreiber, macht Platz       */
 static unsigned ln_net;                 /* TCPIP.SYS eben geladen        */
 
@@ -2719,6 +2720,8 @@ static int load_line(unsigned i, unsigned n)    /* eine Zeile von buf    */
     r = DosLoadDriver(l, ifs ? DRVL_IFS : 0);
     if (r == FAPI_ERR_EXIST)
         return 0;
+    if (r == FAPI_ERR_NOTREADY)
+        return LN_REST | LN_NODEV;
     if (FAPI_FAILED(r))
         return LN_REST;
     if (ifs || DosDrvInfo(r, &dv) || !dv.drives)
@@ -2759,7 +2762,7 @@ static void start_nb(unsigned n)
     DosDup2(0xFFFF, 2);
 }
 
-/* -> LN_REST | LN_DRIVES */
+/* -> LN_REST | LN_DRIVES | LN_NODEV */
 static int load_new(void)
 {
     unsigned h, n, i, s, pass, net = 0, usb = 0, bad;
@@ -2803,6 +2806,10 @@ static int load_new(void)
                 }
             }
             k = load_line(s, n);
+            /* Plattencontroller am PCI ohne Laufwerk: der Treiber sagt es,
+               ein Neustart aendert daran nichts (31.12.2026)             */
+            if ((k & LN_NODEV) && x->cls == C_PLATTE && (x->fl & H_HIT))
+                k = LN_NODEV;
             if (!(x->fl & H_BACK))
                 r |= k;
             if (!(k & LN_REST) && same(x->name, "TCPIP.SYS"))
@@ -2846,7 +2853,7 @@ static int neu_main(void)
         copy_file(bak, to);             /* nie eine halbe Datei lassen  */
         return 1;
     }
-    return load_new();
+    return load_new() & ~LN_NODEV;
 }
 
 /* TCPIP.SYS kam erst nach der AUTOEXEC.CMD: deren Zeilen "HOSTNAME /LOAD"
@@ -2930,7 +2937,8 @@ static void hw_main(void)
     if (ln_net)
         net_auto();
     if (!(k & LN_REST)) {
-        puts("Alle Treiber sind geladen, ein Neustart ist nicht n\x94tig.\r\n");
+        puts(k & LN_NODEV ? "Die \x81" "brigen Treiber sind geladen, ein Neustart ist nicht n\x94tig.\r\n" :
+             "Alle Treiber sind geladen, ein Neustart ist nicht n\x94tig.\r\n");
         return;
     }
     puts("Nicht alles l\x84\xE1t sich im Betrieb laden. Jetzt neu starten (J/N)? ");

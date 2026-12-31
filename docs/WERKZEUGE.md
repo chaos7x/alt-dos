@@ -1378,6 +1378,17 @@ oder Systemsteuerung, „System“, „Geräte-Manager...“.
   Nutzers, P3B-F mit reinem SCSI, 25.12.2026), nur bei „Ausgeblendete
   Geräte anzeigen“, dort ohne Warnzeichen: `IDE.SYS` und `AHCI.SYS`
   bleiben ohne Laufwerk nicht geladen, es fehlt also nichts.
+  Seit 6.10 (31.12.2026) gilt das auch für SCSI-, SAS-, RAID- und
+  NVMe-Controller, aber nur, wenn ihr Treiber in der `CONFIG.SYS` aktiv
+  ist, es also versucht hat (`read_cfg`); fehlt die Zeile, bleibt das
+  Warnzeichen. Anlass: VMware Fusion legt einer VM vom Typ Windows 10
+  einen leeren LSI-SAS- und einen leeren NVMe-Controller bei, beide
+  standen trotz `SETUP /HW` als „ohne Treiber“ da. Dieselbe VM meldet die
+  Kamera des Wirts als USB `0E0F:000B`, Steuerung und Datenstrom einzeln:
+  heißt jetzt einmal „USB-Kamera“ (Klasse 0Eh; Ton ebenso
+  „USB-Audiogerät“), einen Treiber dafür gibt es nicht. Geprüft in QEMU
+  (q35, AHCI, `mptsas1068` und `nvme` leer und mit Platte, `usb-audio`);
+  eine USB-Kamera kennt QEMU nicht.
   Ebenso der IDE-Anschluss einer PnP-Soundkarte (AWE32, SB16:
   `CTL2011`), bis 30.12.2026 als „Creative IDE-Controller“ ohne
   Treiber gemeldet. Einen eigenen Treiber braucht er nicht: Hängt ein

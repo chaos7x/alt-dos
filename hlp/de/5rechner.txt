@@ -18,7 +18,7 @@ Mit ECC-Speicher steht auf der Seite „Speicher“, wie viele Speicherfehler be
 @stichwort Treiber; Gelbes Zeichen; Soundkarte einrichten; Netzwerkkarte einrichten
 Der Geräte-Manager zeigt die Geräte im Rechner und welcher Treiber sie bedient. Er ändert nichts.
 
-Ein Doppelklick auf ein Gerät öffnet die Eigenschaften mit Treiber, Port, IRQ und DMA. Ein gelbes Zeichen heißt: Für das Gerät ist kein Treiber geladen.
+Ein Doppelklick auf ein Gerät öffnet die Eigenschaften mit Treiber, Port, IRQ und DMA. Ein gelbes Zeichen heißt: Für das Gerät ist kein Treiber geladen. Controller ohne Laufwerk zeigt nur „Ausgeblendete Geräte anzeigen“.
 
 „Ansicht“ ordnet nach Typ, nach Verbindung oder zeigt die belegten Ressourcen. F5 liest neu ein.
 

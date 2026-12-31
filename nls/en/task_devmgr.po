@@ -528,3 +528,9 @@ msgstr "Removable disk (no medium)"
 
 msgid "USB-Drucker"
 msgstr "USB printer"
+
+msgid "USB-Kamera"
+msgstr "USB camera"
+
+msgid "USB-Audiogerät"
+msgstr "USB audio"

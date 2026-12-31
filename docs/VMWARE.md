@@ -81,6 +81,14 @@ Der Zweig der 7.x benutzt denselben Kartenkern (nur beim Start über das BIOS) u
 kennt zusätzlich NVMe, USB 3 und den Ton der VM; über UEFI nimmt er das Bild der
 Firmware.
 
+## Geräte-Manager
+
+Eine VM vom Typ Windows 10 hat oft einen LSI-SAS- und einen NVMe-Controller
+ohne Platte. Ihre Treiber bleiben dann nicht geladen, das ist normal; bis
+31.12.2026 zeigte der Geräte-Manager sie als „ohne Treiber“. `USB 0E0F:000B`
+ist die Kamera des Wirts, die Fusion weiterreicht. AT-DOS hat dafür keinen
+Treiber; wer sie nicht sehen will, nimmt sie in den Einstellungen der VM weg.
+
 ## Was fehlt
 
 Für die 6.x: `vmxnet3`
