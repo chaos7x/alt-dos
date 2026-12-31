@@ -64,8 +64,10 @@ PUNK  ole_xwrap(PUNK o, int t, const GUID16 FAR *iid); /* olerpc.c */
 void  ole_xtask_end(int t);
 void  ole_clip_task_end(int t);                  /* oleclip.c */
 void  ole_mon_task_end(int t);                   /* olemon.c */
+void  ole_stg_task_end(int t);                   /* stg.c */
 void  ole_drag_task_end(int t);                  /* oleclip.c */
 void  ole_ip_task_end(int t);                    /* oleip.c */
+HRES  ole_enum_adv(const WORD FAR *r, WORD n, PUNK FAR *pp);   /* oleadv.c: IEnumSTATDATA */
 DWORD ole_tcall(int t, PUNK o, WORD k, WORD nw, const WORD FAR *a);
 HRES  ole_xqi(PUNK o, int t, const GUID16 FAR *iid, void FAR * FAR *pv);
 HRES API CoFileTimeNow(DWORD FAR *ft);

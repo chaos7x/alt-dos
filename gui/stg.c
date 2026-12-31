@@ -18,9 +18,11 @@
  * einem globalen Block der Task), beim Commit der Wurzel und bei ihrem
  * letzten Release neu und zusammenhaengend geschrieben (Rot-Schwarz-Baum
  * je Speicher ausgeglichen, Stroeme unter 4096 Byte im Ministrom).
- * Direkt- und Transaktionsmodus unterscheiden sich nur bei Revert der
- * Wurzel (Transaktion: neu laden). Freigabemodi (STGM_SHARE_*) siehe
- * sh_open; STGM_CONVERT wird nicht nachgebildet.
+ * Transaktionen: ohne Commit geschrieben wird nichts. Die Wurzel laedt bei
+ * Revert neu; ein Unterspeicher arbeitet auf einer Kopie seiner Knoten
+ * (Daten geteilt, bis jemand schreibt), Commit tauscht sie ein.
+ * Freigabemodi (STGM_SHARE_*) siehe sh_open; STGM_CONVERT wird nicht
+ * nachgebildet.
  *
  * 16 Bit: Namen sind ANSI (char), Methoden FAR CDECL mit dem Objekt
  * zuerst, (U)LARGE_INTEGER als Wert = zwei DWORD auf dem Stapel.
@@ -61,16 +63,18 @@ short API GetClipboardFormatName(WORD f, LPSTR s, short n);
 /* ---- Knoten: ein Element der Datei (Wurzel 0, Speicher, Strom) ---- */
 struct nd {
     char  name[32];
-    BYTE  type, x;                      /* 0 frei, 1 Speicher, 2 Strom, 5 Wurzel */
+    BYTE  type, x;                      /* 0 frei, 1 Speicher, 2 Strom, 5 Wurzel;
+                                           x 1: h evtl. mit Kopien geteilt */
     WORD  parent, child, next;          /* Kinder als Liste             */
     GUID16 clsid;
     DWORD state;
     DWORD ct[2], mt[2];                 /* FILETIME                     */
     DWORD size, cap;                    /* Strom: Laenge, Platz in h    */
     WORD  h;                            /* Daten (globaler Block)       */
-    WORD  dx;
-};
+    WORD  ser;                          /* laufende Nummer: ein Objekt  */
+};                                      /* erkennt seinen Knoten daran  */
 #define NDMAX 700
+static WORD nd_ser;
 
 /* ---- geoeffnete Verbunddatei ---- */
 struct df {
@@ -83,16 +87,25 @@ struct df {
     WORD  hpath;                        /* voller Name                  */
     int   task;
     WORD  hinst;
+    WORD  uid;                          /* welche Datei (Platz wird neu
+                                           vergeben, Objekte leben laenger) */
 };
 #define NDF 16
+static WORD df_uid;
 static struct df __far dft[NDF];
 
 /* ---- Objekte (Schnittstellen), ein Vorrat fuer alle Tasks ---- */
 struct ob {
     void FAR *vt;
-    BYTE  kind, fl;                     /* fl 1: Block beim Release frei */
+    BYTE  kind, fl;                     /* fl 1: Block beim Release frei,
+                                           2: sein Speicher ist schon zu */
     WORD  refs;
     WORD  d, n, gen;                    /* Datei, Knoten                */
+    WORD  ser, uid;                     /* dessen Nummern               */
+    WORD  orig, oser;                   /* Transaktion: n ist die Kopie
+                                           dieses Knotens (sonst NONE)  */
+    WORD  base, cl;                     /* Speicherstrom: Platz + 1 des
+                                           ersten; dessen Zahl an Klonen */
     DWORD pos;                          /* Strom: Stelle; Aufz.: Knoten */
     WORD  h;                            /* Speicherstrom: Block         */
     DWORD size, cap;
@@ -185,6 +198,9 @@ static WORD nd_new(WORD d, WORD par, LPCSTR name, BYTE type)
     n->type = type;
     n->parent = par;
     n->child = n->next = NONE;
+    if (!++nd_ser)
+        nd_ser = 1;
+    n->ser = nd_ser;
     if (type != 2) {
         CoFileTimeNow(n->ct);
         n->mt[0] = n->ct[0];
@@ -206,6 +222,23 @@ static void nd_unlink(WORD d, WORD i)
     if (*pp == i)
         *pp = ND(d, i)->next;
 }
+/* Hat noch ein Knoten den Datenblock von i? */
+static int h_shared(WORD d, WORD i)
+{
+    WORD k, h = ND(d, i)->h;
+    if (!h || !ND(d, i)->x)
+        return 0;
+    for (k = 0; k < dft[d].cap; k++)
+        if (k != i && ND(d, k)->type == 2 && ND(d, k)->h == h)
+            return 1;
+    return 0;
+}
+static void h_free(WORD d, WORD i)
+{
+    if (ND(d, i)->h && !h_shared(d, i))
+        GlobalFree(ND(d, i)->h);
+    ND(d, i)->h = 0;
+}
 static void nd_free(WORD d, WORD i)             /* Teilbaum              */
 {
     WORD c = ND(d, i)->child, nx;
@@ -214,9 +247,7 @@ static void nd_free(WORD d, WORD i)             /* Teilbaum              */
         nd_free(d, c);
         c = nx;
     }
-    if (ND(d, i)->h)
-        GlobalFree(ND(d, i)->h);
-    ND(d, i)->h = 0;
+    h_free(d, i);
     ND(d, i)->type = 0;
 }
 static WORD nd_find(WORD d, WORD par, LPCSTR name)
@@ -226,13 +257,63 @@ static WORD nd_find(WORD d, WORD par, LPCSTR name)
         c = ND(d, c)->next;
     return c;
 }
+static void nd_kids_free(WORD d, WORD i)
+{
+    WORD c = ND(d, i)->child, nx;
+    for (ND(d, i)->child = NONE; c != NONE; c = nx) {
+        nx = ND(d, c)->next;
+        nd_free(d, c);
+    }
+}
+/* Elemente von a nach b kopieren, die Daten der Stroeme geteilt */
+static int nd_kids_copy(WORD d, WORD a, WORD b) /* 0: kein Platz         */
+{
+    WORD c, k;
+    char nm[32];
+    for (c = ND(d, a)->child; c != NONE; c = ND(d, c)->next) {
+        fstrncpy(nm, ND(d, c)->name, 32);
+        if ((k = nd_new(d, b, nm, ND(d, c)->type)) == NONE)
+            return 0;
+        fmemcpy(&ND(d, k)->clsid, &ND(d, c)->clsid, 16 + 4 + 16);   /* clsid, state, ct, mt */
+        if (ND(d, c)->h) {
+            ND(d, k)->h = ND(d, c)->h;
+            ND(d, k)->size = ND(d, c)->size;
+            ND(d, k)->cap = ND(d, c)->cap;
+            ND(d, k)->x = ND(d, c)->x = 1;
+        }
+        if (ND(d, c)->child != NONE && !nd_kids_copy(d, c, k))
+            return 0;
+    }
+    return 1;
+}
+/* Alle Elemente von a nach b umhaengen (b ist leer) */
+static void nd_kids_move(WORD d, WORD a, WORD b)
+{
+    WORD c;
+    ND(d, b)->child = ND(d, a)->child;
+    ND(d, a)->child = NONE;
+    for (c = ND(d, b)->child; c != NONE; c = ND(d, c)->next)
+        ND(d, c)->parent = b;
+}
+static int nd_under(WORD d, WORD i, WORD up)    /* i unterhalb von up?   */
+{
+    WORD k;
+    for (k = 0; k < NDMAX; k++) {
+        i = ND(d, i)->parent;
+        if (i == up)
+            return 1;
+        if (i >= dft[d].cap)
+            break;
+    }
+    return 0;
+}
 static void nd_all_free(WORD d)
 {
     struct df FAR *f = &dft[d];
     WORD i;
     for (i = 0; i < f->cap; i++)
-        if (ND(d, i)->type && ND(d, i)->h)
-            GlobalFree(ND(d, i)->h);
+        if (ND(d, i)->type)
+            h_free(d, i);
     if (f->hn)
         GlobalFree(f->hn);
     f->hn = 0;
@@ -686,6 +767,16 @@ static HRES df_save(WORD d)
     HD(0x48) = X;
     for (i = 0; i < 109; i++)
         HD(0x4C + i * 4) = i < F ? S + i : FREESECT;
+    /* wird die Datei laenger, zuerst den Platz holen: auf einem vollen
+       Laufwerk bleibt so die alte Fassung heil */
+    if (dft[d].fh != 0xFFFF) {
+        DWORD alt = src_len(d), neu = (S + F + X + 1) << 9;
+        if (neu > alt && (src_trunc(d, neu) || src_len(d) < neu)) {
+            src_trunc(d, alt);
+            GlobalFree(ht);
+            return STG_E_MEDIUMFULL;
+        }
+    }
     wd = d; wpos = 0; wfill = 0; werr = 0;
     wput(hb, 512);
     for (i = 0; i < cnt; i++) {                 /* grosse Stroeme        */
@@ -784,6 +875,9 @@ static WORD df_new(void)
     if (i == NDF)
         return NONE;
     fmemset(&dft[i], 0, sizeof(struct df));
+    if (!++df_uid)
+        df_uid = 1;
+    dft[i].uid = df_uid;
     dft[i].used = 1;
     dft[i].fh = 0xFFFF;
     dft[i].task = cur_task;
@@ -801,7 +895,7 @@ static void df_shut(WORD d)
     struct df FAR *f = &dft[d];
     if (f->dirty == 0xFF)
         return;
-    if (f->dirty && STGM_RW(f->mode) && !(f->mode & STGM_DELREL) && f->hn)
+    if (f->dirty && STGM_RW(f->mode) && !(f->mode & (STGM_DELREL | STGM_TRANSACTED)) && f->hn)
         df_save(d);
     nd_all_free(d);
     if (f->fh != 0xFFFF)
@@ -831,6 +925,21 @@ static void df_release(WORD d)
     df_shut(d);
     dft[d].refs = 0;
     dft[d].used = 0;
+}
+/* Programm endet, ohne seine Dateien zu schliessen (Absturz): Handle zu,
+   Temporaeres weg - gespeichert wird wie unter Windows nichts mehr */
+void ole_stg_task_end(int t)
+{
+    WORD i;
+    for (i = 0; i < NDF; i++)
+        if (dft[i].used && dft[i].task == t) {
+            if (dft[i].dirty != 0xFF)
+                dft[i].dirty = 0;
+            dft[i].lb = 0;                      /* gehoert dem Programm  */
+            df_shut(i);
+            dft[i].refs = 0;
+            dft[i].used = 0;
+        }
 }
 static OB ob_new(BYTE kind)
 {
@@ -863,17 +972,53 @@ static OB ob_for(WORD d, WORD n, BYTE kind, DWORD mode)
     o->d = d;
     o->n = n;
     o->gen = dft[d].gen;
-    o->mode = mode;
+    o->uid = dft[d].uid;
+    o->ser = ND(d, n)->ser;
+    o->orig = NONE;
+    o->mode = mode & ~STGM_CREATE;
     dft[d].refs++;
     return o;
 }
+static int nd_is(WORD d, WORD i, WORD ser)      /* noch derselbe Knoten? */
+{
+    return i < dft[d].cap && ND(d, i)->type && ND(d, i)->ser == ser;
+}
+static int ob_live(OB o)                        /* Datei noch dieselbe?  */
+{
+    return dft[o->d].used && dft[o->d].uid == o->uid && dft[o->d].gen == o->gen;
+}
 static struct nd FAR *s_nd(OB o)                /* 0: verworfen          */
 {
-    struct nd FAR *n;
-    if (o->gen != dft[o->d].gen || !dft[o->d].used)
+    if (!ob_live(o) || (o->fl & 2) || !nd_is(o->d, o->n, o->ser) ||
+        (o->orig != NONE && !nd_is(o->d, o->orig, o->oser)))
         return 0;
-    n = ND(o->d, o->n);
-    return n->type ? n : 0;
+    return ND(o->d, o->n);
+}
+#define OB_AT(i) ((OB)MKFP(ob_sel, (i) * sizeof(struct ob)))
+/* Hat schon jemand Element i offen? Wie bei OLE gibt es jedes nur einmal */
+static int nd_busy(WORD d, WORD i)
+{
+    WORD k;
+    OB o;
+    for (k = 0; ob_sel && k < NOB; k++) {
+        o = OB_AT(k);
+        if ((o->kind == K_STM || o->kind == K_STG) && o->d == d &&
+            (o->orig != NONE ? o->orig : o->n) == i && !stale(o->task, o->hinst) && s_nd(o))
+            return 1;
+    }
+    return 0;
+}
+/* Speicher i geht zu: was darunter noch offen ist, gilt als verworfen */
+static void kids_dead(WORD d, WORD i)
+{
+    WORD k;
+    OB o;
+    for (k = 0; k < NOB; k++) {
+        o = OB_AT(k);
+        if (o->kind && o->kind <= K_ENUM && o->d == d && !(o->fl & 2) && ob_live(o) &&
+            nd_is(d, o->n, o->ser) && nd_under(d, o->n, i))
+            o->fl |= 2;
+    }
 }
 static HRES nm_ok(LPCSTR s)
 {
@@ -916,13 +1061,51 @@ static void st_fill(BYTE FAR *ps, WORD d, WORD i, WORD flag, DWORD mode)
 static void ob_drop(OB o)
 {
     BYTE k = o->kind;
-    if ((k == K_HSTM || k == K_HLB) && (o->fl & 1) && o->h)
-        GlobalFree(o->h);
+    if (k == K_HSTM || k == K_HLB) {
+        if (o->base) {                          /* Klon                  */
+            OB b = OB_AT(o->base - 1);
+            o->kind = 0;
+            if (!--b->cl && !b->refs)
+                ob_drop(b);
+            return;
+        }
+        if (o->cl)                              /* Klone leben noch      */
+            return;
+        if ((o->fl & 1) && o->h)
+            GlobalFree(o->h);
+        o->kind = 0;
+        return;
+    }
     o->kind = 0;
-    if (k == K_STG && o->n == 0 && dft[o->d].used)
+    if (!dft[o->d].used || dft[o->d].uid != o->uid)
+        return;
+    if (k == K_STG && o->n == 0)
         df_shut(o->d);
-    if (k == K_STG || k == K_STM || k == K_ENUM)
-        df_release(o->d);
+    else if (k == K_STG && ob_live(o) && nd_is(o->d, o->n, o->ser)) {
+        kids_dead(o->d, o->n);
+        if (o->orig != NONE)                    /* Kopie der Transaktion */
+            nd_free(o->d, o->n);
+    }
+    df_release(o->d);
+}
+/* Speicherobjekt im Transaktionsbetrieb: auf einer Kopie arbeiten; reicht
+   der Platz nicht, bleibt es beim direkten Betrieb */
+static void ob_trans(OB o)
+{
+    WORD d = o->d, c = nd_new(d, NONE, "", 1);
+    if (c == NONE)
+        return;
+    if (!nd_kids_copy(d, o->n, c)) {
+        nd_free(d, c);
+        return;
+    }
+    fmemcpy(ND(d, c), ND(d, o->n), 32);         /* Name                  */
+    fmemcpy(&ND(d, c)->clsid, &ND(d, o->n)->clsid, 16 + 4 + 16);
+    ND(d, c)->parent = ND(d, o->n)->parent;
+    o->orig = o->n;
+    o->oser = o->ser;
+    o->n = c;
+    o->ser = ND(d, c)->ser;
 }
 static HRES APIC o_qi(OB o, const GUID16 FAR *r, void FAR * FAR *pv)
 {
@@ -966,6 +1149,8 @@ static HRES s_new(OB o, LPCSTR name, DWORD mode, BYTE ty, void FAR * FAR *pp)
         return STG_E_REVERTED;
     if (!pp)
         return STG_E_INVALIDPOINTER;
+    if ((mode & 0x70) != 0x10)                  /* nur SHARE_EXCLUSIVE   */
+        return STG_E_INVALIDFLAG;
     if ((r = nm_ok(name)) != 0)
         return r;
     if (!STGM_CHG(o->mode) || !STGM_RW(mode))
@@ -973,7 +1158,7 @@ static HRES s_new(OB o, LPCSTR name, DWORD mode, BYTE ty, void FAR * FAR *pp)
     c = nd_find(d, o->n, name);
     if (c != NONE) {
         if (!(mode & STGM_CREATE))
-            return STG_E_FILEALREADYEXISTS;
+            return nd_busy(d, c) ? STG_E_ACCESSDENIED : STG_E_FILEALREADYEXISTS;
         nd_unlink(d, c);
         nd_free(d, c);
     }
@@ -982,6 +1167,8 @@ static HRES s_new(OB o, LPCSTR name, DWORD mode, BYTE ty, void FAR * FAR *pp)
     dft[d].dirty = 1;
     if ((x = ob_for(d, c, ty == 2 ? K_STM : K_STG, mode)) == 0)
         return STG_E_INSUFFICIENTMEMORY;
+    if (ty == 1 && (mode & STGM_TRANSACTED))
+        ob_trans(x);
     *pp = x;
     return S_OK;
 }
@@ -997,13 +1184,19 @@ static HRES s_open(OB o, LPCSTR name, DWORD mode, BYTE ty, void FAR * FAR *pp)
         return STG_E_INVALIDPOINTER;
     if (!name)
         return STG_E_INVALIDNAME;
+    if ((mode & 0x70) != 0x10)
+        return STG_E_INVALIDFLAG;
     c = nd_find(o->d, o->n, name);
     if (c == NONE || ND(o->d, c)->type != ty)
         return STG_E_FILENOTFOUND;
     if (STGM_RW(mode) && !STGM_CHG(o->mode))
         return STG_E_INVALIDFLAG;
+    if (nd_busy(o->d, c))
+        return STG_E_ACCESSDENIED;
     if ((x = ob_for(o->d, c, ty == 2 ? K_STM : K_STG, mode)) == 0)
         return STG_E_INSUFFICIENTMEMORY;
+    if (ty == 1 && (mode & STGM_TRANSACTED))
+        ob_trans(x);
     *pp = x;
     return S_OK;
 }
@@ -1019,13 +1212,27 @@ static HRES APIC s_ostg(OB o, LPCSTR nm, PUNK pri, DWORD mode, void FAR *snb, DW
 
 /* Element c (Strom oder Speicher) als nm nach dest kopieren (ueber die
    Schnittstelle von dest - eigene oder fremde Objekte) */
-static HRES stg_copy(WORD d, WORD n, PUNK dest);
+static HRES stg_copy(WORD d, WORD n, PUNK dest, BYTE ex, LPCSTR FAR *snb);
 static HRES el_copy(WORD d, WORD c, PUNK dest, LPCSTR nm)
 {
-    WORD w[12];
+    WORD w[14];
     PUNK x = 0;
     HRES r;
     BYTE ty = ND(d, c)->type;
+    if (ty == 1) {                              /* gibt es ihn dort schon, */
+        w[2] = OFFOF(nm); w[3] = SELOF(nm);     /* kommt der Inhalt dazu   */
+        w[4] = w[5] = 0;
+        w[6] = 0x12; w[7] = 0;
+        w[8] = w[9] = w[10] = w[11] = 0;
+        w[12] = OFFOF(&x); w[13] = SELOF(&x);
+        if (ole_meth(dest, 6, 14, w) || !x)
+            x = 0;
+        else {
+            r = stg_copy(d, c, x, 0, 0);
+            ole_meth(x, 2, 2, w);
+            return r;
+        }
+    }
     w[2] = OFFOF(nm); w[3] = SELOF(nm);
     w[4] = 0x1012; w[5] = 0;                    /* READWRITE|CREATE|SHARE_EXCLUSIVE */
     w[6] = w[7] = w[8] = w[9] = 0;
@@ -1051,34 +1258,51 @@ static HRES el_copy(WORD d, WORD c, PUNK dest, LPCSTR nm)
             off += k;
         }
     } else
-        r = stg_copy(d, c, x);
+        r = stg_copy(d, c, x, 0, 0);
     ole_meth(x, 2, 2, w);
     return r;
 }
-static HRES stg_copy(WORD d, WORD n, PUNK dest)
+/* ex: 1 ohne Unterspeicher, 2 ohne Stroeme; snb: Namen, die wegbleiben */
+static HRES stg_copy(WORD d, WORD n, PUNK dest, BYTE ex, LPCSTR FAR *snb)
 {
-    WORD w[4], c;
+    WORD w[6], c, i;
     GUID16 id;
     HRES r;
     char nm[32];
     fmemcpy(&id, &ND(d, n)->clsid, 16);
     w[2] = OFFOF(&id); w[3] = SELOF(&id);
     ole_meth(dest, 15, 4, w);                   /* SetClass              */
+    w[2] = LOWORD(ND(d, n)->state); w[3] = HIWORD(ND(d, n)->state);
+    w[4] = w[5] = 0xFFFF;
+    ole_meth(dest, 16, 6, w);                   /* SetStateBits          */
     for (c = ND(d, n)->child; c != NONE; c = ND(d, c)->next) {
+        if (ex & ND(d, c)->type)
+            continue;
         fstrncpy(nm, ND(d, c)->name, 32);
+        for (i = 0; snb && snb[i] && fstricmp(snb[i], nm); i++)
+            ;
+        if (snb && snb[i])
+            continue;
         if ((r = el_copy(d, c, dest, nm)) & 0x80000000UL)
             return r;
     }
     return S_OK;
 }
-static HRES APIC s_copyto(OB o, DWORD ci, void FAR *rgi, void FAR *snb, PUNK dest)
+static OB our(PUNK p, BYTE kind);
+static HRES APIC s_copyto(OB o, DWORD ci, GUID16 FAR *rgi, LPCSTR FAR *snb, PUNK dest)
 {
-    (void)ci; (void)rgi; (void)snb;
+    OB t = our(dest, K_STG);
+    BYTE ex = 0;
+    WORD i;
     if (!s_nd(o))
         return STG_E_REVERTED;
     if (!dest)
         return STG_E_INVALIDPOINTER;
-    return stg_copy(o->d, o->n, dest);
+    if (t && t->d == o->d && s_nd(t) && (t->n == o->n || nd_under(o->d, t->n, o->n)))
+        return STG_E_ACCESSDENIED;              /* in sich selbst        */
+    for (i = 0; rgi && i < (WORD)ci; i++)
+        ex |= ole_isiid(&rgi[i], IID_ISTORAGE) ? 1 : ole_isiid(&rgi[i], IID_ISTREAM) ? 2 : 0;
+    return stg_copy(o->d, o->n, dest, ex, snb);
 }
 static HRES APIC s_destroy(OB o, LPCSTR nm);
 static HRES APIC s_moveto(OB o, LPCSTR nm, PUNK dest, LPCSTR nn, DWORD fl)
@@ -1103,8 +1327,27 @@ static HRES APIC s_commit(OB o, DWORD fl)
         return STG_E_REVERTED;
     if (o->n == 0 && !STGM_RW(o->mode))
         return STG_E_ACCESSDENIED;
-    if (o->n == 0 && dft[o->d].dirty && STGM_RW(dft[o->d].mode) && !(dft[o->d].mode & STGM_DELREL))
-        return df_save(o->d);
+    if (o->n == 0 && dft[o->d].dirty && STGM_RW(dft[o->d].mode) &&
+        (dft[o->d].mode & (STGM_DELREL | STGM_TRANSACTED)) != STGM_DELREL)
+        return df_save(o->d);                   /* Temporaeres nur fuer Revert */
+    if (o->orig != NONE) {                      /* Kopie eintauschen     */
+        WORD d = o->d, a = o->n, b = o->orig, c = nd_new(d, NONE, "", 1);
+        fmemcpy(&ND(d, b)->clsid, &ND(d, a)->clsid, 16 + 4 + 16);
+        if (c != NONE && nd_kids_copy(d, a, c)) {
+            nd_kids_free(d, b);
+            nd_kids_move(d, c, b);
+        } else {                                /* kein Platz: ab jetzt direkt */
+            nd_kids_free(d, b);
+            nd_kids_move(d, a, b);
+            nd_free(d, a);
+            o->n = b;
+            o->ser = o->oser;
+            o->orig = NONE;
+        }
+        if (c != NONE)
+            nd_free(d, c);
+        dft[d].dirty = 1;
+    }
     return S_OK;
 }
 static HRES APIC s_revert(OB o)
@@ -1113,6 +1356,11 @@ static HRES APIC s_revert(OB o)
     HRES r;
     if (!s_nd(o))
         return STG_E_REVERTED;
+    if (o->orig != NONE) {
+        nd_kids_free(o->d, o->n);
+        fmemcpy(&ND(o->d, o->n)->clsid, &ND(o->d, o->orig)->clsid, 16 + 4 + 16);
+        return nd_kids_copy(o->d, o->orig, o->n) ? S_OK : STG_E_INSUFFICIENTMEMORY;
+    }
     if (o->n || !(f->mode & STGM_TRANSACTED))
         return S_OK;
     nd_all_free(o->d);
@@ -1122,6 +1370,8 @@ static HRES APIC s_revert(OB o)
     r = df_load(o->d);
     if (r && nd_new(o->d, NONE, "Root Entry", 5) == 0)
         f->dirty = 1;                           /* leer geschaffen       */
+    if (f->hn)
+        o->ser = ND(o->d, 0)->ser;
     return r;
 }
 /* naechstes Element in der Reihenfolge der Verbunddatei (cfb_cmp: kurze
@@ -1177,7 +1427,7 @@ static HRES APIC s_rename(OB o, LPCSTR old, LPCSTR nn)
     if (!old || (c = nd_find(o->d, o->n, old)) == NONE)
         return STG_E_FILENOTFOUND;
     if (nd_find(o->d, o->n, nn) != NONE)
-        return STG_E_FILEALREADYEXISTS;
+        return STG_E_ACCESSDENIED;              /* so auch OLE           */
     fstrncpy(ND(o->d, c)->name, nn, 32);
     dft[o->d].dirty = 1;
     return S_OK;
@@ -1190,6 +1440,8 @@ static HRES APIC s_times(OB o, LPCSTR nm, const DWORD FAR *ct, const DWORD FAR *
     (void)at;
     if (!s_nd(o))
         return STG_E_REVERTED;
+    if (!STGM_CHG(o->mode))
+        return STG_E_ACCESSDENIED;
     if (!nm || (c = nd_find(o->d, o->n, nm)) == NONE)
         return STG_E_FILENOTFOUND;
     n = ND(o->d, c);
@@ -1219,6 +1471,8 @@ static HRES APIC s_setbits(OB o, DWORD bits, DWORD mask)
     struct nd FAR *n = s_nd(o);
     if (!n)
         return STG_E_REVERTED;
+    if (!STGM_CHG(o->mode))
+        return STG_E_ACCESSDENIED;
     n->state = (n->state & ~mask) | (bits & mask);
     dft[o->d].dirty = 1;
     return S_OK;
@@ -1248,6 +1502,8 @@ static HRES d_ptrs(OB o, WORD FAR * FAR *ph, DWORD FAR * FAR *ps, DWORD FAR * FA
             return STG_E_REVERTED;
         *ph = &n->h; *ps = &n->size; *pc = &n->cap;
     } else {
+        if (o->base)                            /* Klon: Daten des ersten */
+            o = OB_AT(o->base - 1);
         *ph = &o->h; *ps = &o->size; *pc = &o->cap;
     }
     return S_OK;
@@ -1264,6 +1520,22 @@ static DWORD d_read(OB o, DWORD pos, void FAR *p, DWORD cb)
         hmemcpy(p, hp(*ph, pos), cb);
     return cb;
 }
+/* Daten mit einer Transaktion geteilt: vor dem Schreiben eigene Kopie */
+static int d_own(OB o)
+{
+    struct nd FAR *n;
+    WORD h;
+    if (o->kind != K_STM || !(n = s_nd(o))->x)
+        return 1;
+    if (h_shared(o->d, o->n)) {
+        if ((h = GlobalAlloc(0x42, n->cap)) == 0)
+            return 0;
+        hmemcpy(hp(h, 0), hp(n->h, 0), n->size);
+        n->h = h;
+    }
+    n->x = 0;
+    return 1;
+}
 static HRES d_write(OB o, DWORD pos, const void FAR *p, DWORD cb)
 {
     WORD FAR *ph, h;
@@ -1275,6 +1547,8 @@ static HRES d_write(OB o, DWORD pos, const void FAR *p, DWORD cb)
         return STG_E_ACCESSDENIED;
     if (!cb)
         return S_OK;
+    if (!d_own(o))
+        return STG_E_MEDIUMFULL;
     if ((h = grow(*ph, pc, pos + cb)) == 0)
         return STG_E_MEDIUMFULL;
     *ph = h;
@@ -1296,6 +1570,8 @@ static HRES d_setsize(OB o, DWORD sz)
         return r;
     if (o->kind == K_STM && !STGM_RW(o->mode))
         return STG_E_ACCESSDENIED;
+    if (!d_own(o))
+        return STG_E_MEDIUMFULL;
     if (sz > *ps) {
         if ((h = grow(*ph, pc, sz)) == 0)
             return STG_E_MEDIUMFULL;
@@ -1318,6 +1594,8 @@ static HRES APIC m_read(OB o, void FAR *p, DWORD cb, DWORD FAR *got)
     DWORD n;
     if (o->kind == K_STM && !s_nd(o))
         return STG_E_REVERTED;
+    if (o->kind == K_STM && ((WORD)o->mode & 3) == 1)
+        return STG_E_ACCESSDENIED;              /* nur zum Schreiben     */
     n = d_read(o, o->pos, p, cb);
     o->pos += n;
     if (got)
@@ -1403,9 +1681,8 @@ static HRES APIC m_stat(OB o, BYTE FAR *ps, DWORD fl)
         return S_OK;
     }
     fmemset(ps, 0, 72);
-    *(DWORD FAR *)(ps + 4) = o->kind == K_HLB ? 3 : 2;  /* STGTY_LOCKBYTES/STREAM */
-    *(DWORD FAR *)(ps + 8) = o->size;
-    *(DWORD FAR *)(ps + 40) = 2;                /* STGM_READWRITE        */
+    *(DWORD FAR *)(ps + 8) = d_size(o);         /* Typ und Modus laesst  */
+                                                /* auch OLE 0            */
     return S_OK;
 }
 static HRES APIC m_clone(OB o, void FAR * FAR *pp)
@@ -1418,8 +1695,15 @@ static HRES APIC m_clone(OB o, void FAR * FAR *pp)
     fmemcpy(x, o, sizeof(struct ob));
     x->refs = 1;
     x->fl &= ~1;
-    if (o->kind == K_STM || o->kind == K_ENUM)
-        dft[o->d].refs++;
+    if (o->kind == K_STM || o->kind == K_ENUM) {
+        if (dft[o->d].used && dft[o->d].uid == o->uid)
+            dft[o->d].refs++;
+    } else {
+        x->cl = 0;
+        if (!x->base)
+            x->base = OFFOF(o) / sizeof(struct ob) + 1;
+        OB_AT(x->base - 1)->cl++;
+    }
     *pp = x;
     return S_OK;
 }
@@ -1512,7 +1796,7 @@ static HRES df_open(WORD d, DWORD mode, int create, void FAR * FAR *pp)
             r = STG_E_INSUFFICIENTMEMORY;
         else {
             dft[d].dirty = 1;
-            r = mode & STGM_DELREL ? S_OK : df_save(d);
+            r = (mode & (STGM_DELREL | STGM_TRANSACTED)) == STGM_DELREL ? S_OK : df_save(d);
         }
     } else
         r = df_load(d);
@@ -1717,7 +2001,7 @@ HRES API GetHGlobalFromStream(PUNK p, WORD FAR *h)
 {
     OB o = our(p, K_HSTM);
     if (h)
-        *h = o ? o->h : 0;
+        *h = !o ? 0 : o->base ? OB_AT(o->base - 1)->h : o->h;
     return o ? S_OK : E_INVALIDARG;
 }
 HRES API GetHGlobalFromILockBytes(PUNK p, WORD FAR *h)
@@ -1873,7 +2157,44 @@ HRES API ReadFmtUserTypeStg(PUNK stg, WORD FAR *pcf, char FAR * FAR *put)
         ole_mfree(ut);
     return S_OK;
 }
-HRES API SetConvertStg(PUNK st, BOOL c) { (void)st; (void)c; return S_OK; }
+/* Merker "beim naechsten Oeffnen umwandeln": Bit 2 im Strom "\1Ole"
+   ([MS-OLEDS] 2.3.3), GetConvertStg in gui/olereg.c liest ihn */
+HRES API SetConvertStg(PUNK st, BOOL c)
+{
+    static const char __far nm[] = "\1Ole";
+    PUNK s = 0;
+    WORD w[12];
+    DWORD v[5];
+    HRES r;
+    if (!st)
+        return E_INVALIDARG;
+    w[2] = OFFOF(nm); w[3] = SELOF(nm);
+    w[4] = w[5] = 0;
+    w[6] = 0x12; w[7] = 0; w[8] = w[9] = 0;
+    w[10] = OFFOF(&s); w[11] = SELOF(&s);
+    r = ole_meth(st, 4, 12, w);                 /* OpenStream            */
+    if (r == STG_E_FILENOTFOUND) {
+        w[2] = OFFOF(nm); w[3] = SELOF(nm);
+        w[4] = 0x12; w[5] = w[6] = w[7] = w[8] = w[9] = 0;
+        w[10] = OFFOF(&s); w[11] = SELOF(&s);
+        r = ole_meth(st, 3, 12, w);             /* CreateStream          */
+        fmemset(v, 0, sizeof(v));
+        v[0] = 0x02000001UL;
+        v[1] = c ? 4 : 0;
+        if (!r)
+            r = stm_io(s, 4, v, 20);
+    } else if (!r && (r = stm_io(s, 3, v, 8)) == 0) {
+        v[1] = c ? v[1] | 4 : v[1] & ~4UL;
+        w[2] = 4; w[3] = w[4] = w[5] = 0;       /* Seek auf die Merker   */
+        w[6] = w[7] = w[8] = w[9] = 0;
+        r = ole_meth(s, 5, 10, w);
+        if (!r)
+            r = stm_io(s, 4, &v[1], 4);
+    }
+    if (s)
+        ole_meth(s, 2, 2, w);
+    return r;
+}
 
 /* OleSave: Klasse eintragen, IPersistStorage::Save (Wine-20020228
    ole2.c OleSave: GetClassID, WriteClassStg, Save, Commit) */

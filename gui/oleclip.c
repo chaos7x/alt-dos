@@ -78,6 +78,7 @@ struct fe { WORD cf; void FAR *ptd; DWORD asp; long li; DWORD tymed; };  /* FORM
 static PUNK  cb_obj;                            /* IDataObject der Task cb_task */
 static int   cb_task = -1;
 static HWND  cb_wnd;                            /* Besitzer der Ablage       */
+static HWND __far cb_tw[NWT];                   /* das Fenster je Task dafuer */
 static int   cb_wtask = -1;                     /* Task des Fensters         */
 static struct fe cb_fe[NFE];
 static WORD  cb_n;
@@ -164,7 +165,12 @@ static WORD r_get(struct fe FAR *f)
             h = dup_mfp(h);
         else if (f->tymed == TYMED_HGLOBAL)
             h = OleDuplicateData(h, f->cf, 0x2042);
-        tc_rel(m.rel);                          /* GDI: Griff bleibt stehen  */
+        else {                                  /* Bitmap, Palette           */
+            WORD n = OleDuplicateData(h, f->cf, 0);
+            if (n)
+                h = n;
+        }
+        tc_rel(m.rel);
     }
     return h;
 }
@@ -313,6 +319,8 @@ LONG WPROC ole_clip_proc(HWND h, WORD m, WORD wp, DWORD lp)
    Objekt ist weg, die Ablage bleibt leer bis auf Geliefertes */
 void ole_clip_task_end(int t)
 {
+    if (t >= 0 && t < NWT)
+        cb_tw[t] = 0;
     if (cb_task == t) {
         cb_obj = 0;
         cb_n = 0;
@@ -361,6 +369,7 @@ static HRES enum_fe(PUNK d)
 HRES API OleSetClipboard(PUNK d)
 {
     WORD i, w[2];
+    HWND n;
     HRES r;
     if (!d) {                                   /* leeren, wenn unser        */
         if (ours() && OpenClipboard(cb_wnd)) {
@@ -369,15 +378,20 @@ HRES API OleSetClipboard(PUNK d)
         }
         return S_OK;
     }
-    if (!cb_wnd || cb_wtask != cur_task || !IsWindow(cb_wnd)) {
-        cb_wnd = CreateWindow(k_cls, "", 0x80000000UL, 0, 0, 0, 0, 0, 0, 0, 0);
-        cb_wtask = cur_task;
-        if (!cb_wnd)
+    if (cur_task < 0)
+        return CLIPBRD_E_CANT_OPEN;
+    n = cb_tw[cur_task];
+    if (!n || !IsWindow(n)) {
+        n = CreateWindow(k_cls, "", 0x80000000UL, 0, 0, 0, 0, 0, 0, 0, 0);
+        if (!n)
             return CLIPBRD_E_CANT_OPEN;
+        cb_tw[cur_task] = n;
     }
-    if (!OpenClipboard(cb_wnd))
+    if (!OpenClipboard(n))                      /* das alte Objekt bleibt dann */
         return CLIPBRD_E_CANT_OPEN;
     EmptyClipboard();                           /* altes Objekt: WM_DESTROYCLIPBOARD */
+    cb_wnd = n;
+    cb_wtask = cur_task;
     if (cb_obj)
         drop_obj();
     ole_meth(d, 1, 2, w);
@@ -944,8 +958,11 @@ HRES API DoDragDrop(PUNK d, PUNK src, DWORD ok, DWORD FAR *peff)
             r = DRAGDROP_S_CANCEL2;
             break;
         }
-        if (m.message < 0x0100 || m.message > 0x020F) {  /* Tasten/Maus nur  */
-            TranslateMessage(&m);               /* als Anlass zum Fragen */
+        /* Tasten und Maus sind nur Anlass zum Fragen; WM_COMMAND, WM_TIMER,
+           WM_*SCROLL dazwischen (0111h bis 0115h) bekommt ihr Fenster */
+        if (!((m.message >= 0x0100 && m.message <= 0x0109) ||
+              (m.message >= 0x0200 && m.message <= 0x020F))) {
+            TranslateMessage(&m);
             DispatchMessage(&m);
         }
     }

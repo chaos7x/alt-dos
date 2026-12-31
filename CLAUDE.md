@@ -2277,6 +2277,11 @@ Messreihe R_KR2 und WIN.INI [Compatibility] nur auf main.
 (main „Teil 24“): commdlg.c (jetzt gleich main), print.c (hier ohne Druckmodule: `job_set`,
 `ps_dev`), ttf.c, gdi.c, krnl.c; Messreihe R_PR2 nur auf main.
 
+(371) erledigt 31.12.2026 (auch 5.8.1) – Durchsicht OLE 2 (main „Teil 25“): stg.c, ole2.c,
+oleadv.c, oleclip.c, oledh.c, olemon.c, olereg.c, olerpc.c, odisp.c, otlb.c; dabei
+IEnumMoniker aus (258) und `GlobalSize` eines freigegebenen Blocks = 0 (krnl.c) mitgenommen;
+`OleCreateStaticFromData` und der Paket-Rückfall aus (259) bleiben auf main. Soll zu R_OL2 nur dort.
+
 **Fehlerbehebungen aus 6.8 sind bis (306) übernommen** (28.12.2026; bis
 (292) = main ed91b7df am 27.12.2026). Was darüber „offen“ heißt, sind neue Funktionen oder Tempo
 und kommt nur auf Wort des Nutzers; beim nächsten Durchgang ab (307)

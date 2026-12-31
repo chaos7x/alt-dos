@@ -754,31 +754,32 @@ static HRES fmt_date(DWORD lc)
 }
 static int up(char c) { return c >= 'a' && c <= 'z' ? c - 32 : (BYTE)c == 0xE4 ? 0xC4 : c; }
 static int is_al(char c) { return (c | 32) >= 'a' && (c | 32) <= 'z' || (BYTE)c >= 0xC0; }
-/* Wort s[0..n) mit Monatsnamen beider Tabellen vergleichen -> 1..12 */
+/* Wort s[0..n) mit den Monatsnamen der Sprache vergleichen (OLE 2 nimmt
+   auch nur deren Namen) -> 1..12 */
 static short d_month(LPCSTR s, short n, DWORD lc)
 {
-    static const DWORD __far lcs[2] = { 0x0407, 0x0409 };
-    short t, j, i;
-    for (t = 0; t < 3; t++) {
-        DWORD l = t ? lcs[t - 1] : lc;
-        for (j = 0; j < 24; j++) {
-            const char __far *m = nls_str(l, 0x38 + j);
-            if (!m)
-                continue;
-            for (i = 0; i < n && m[i] && up(m[i]) == up(s[i]); i++)
-                ;
-            if (i == n && !m[i])
-                return j % 12 + 1;
-        }
+    short j, i;
+    if (!nls_str(lc, 0x38))                     /* Sprache ohne Tabelle  */
+        lc = 0x0409;
+    for (j = 0; j < 24; j++) {
+        const char __far *m = nls_str(lc, 0x38 + j);
+        if (!m)
+            continue;
+        for (i = 0; i < n && m[i] && up(m[i]) == up(s[i]); i++)
+            ;
+        if (i == n && !m[i])
+            return j % 12 + 1;
     }
     return 0;
 }
 /* Zeichenkette als Datum -> ST0; 0 bzw. Fehler */
 static HRES parse_date(LPCSTR s, DWORD lc)
 {
-    long num[3];
-    BYTE nlen[3];
+    long num[4];                                /* 4.: die Stunde vor AM/PM */
+    BYTE nlen[4];
     short nn = 0, mon = 0, tn = 0, pm = -1, i, y, m, d;
+    char tsep = 0;                              /* steht hinter h: bzw. m: */
+    char dot = nls_ch(lc, 0x1D, '.');           /* Trennzeichen im Datum */
     long tv[3];
     WORD dt[2];
     long day;
@@ -797,19 +798,26 @@ static HRES parse_date(LPCSTR s, DWORD lc)
             }
             if (*s >= '0' && *s <= '9')
                 return DISP_E_TYPEMISMATCH;
-            if (*s == ':' || tn) {              /* Zeit h:m[:s]          */
-                if (tn >= 3)
+            /* Zeit h:m[:s], vor oder hinter dem Datum; trennt die Sprache
+               Tag und Monat nicht mit Punkt, so heisst h.m.s auch Zeit */
+            if (tsep || *s == ':' || (*s == '.' && dot != '.' && s[1] >= '0' && s[1] <= '9')) {
+                if (tn >= 3 || (tn && !tsep))
                     return DISP_E_TYPEMISMATCH;
                 tv[tn++] = v;
-                if (*s == ':')
+                tsep = 0;
+                if (*s == ':' || (*s == '.' && dot != '.' && s[1] >= '0' && s[1] <= '9')) {
+                    tsep = 1;
                     s++;
+                }
                 continue;
             }
-            if (nn >= 3)
+            if (nn >= 4)
                 return DISP_E_TYPEMISMATCH;
             nlen[nn] = (BYTE)l;
             num[nn++] = v;
-        } else if (is_al(c)) {
+        } else if (tsep)
+            return DISP_E_TYPEMISMATCH;
+        else if (is_al(c)) {
             LPCSTR w = s;
             short n = 0, k;
             const char __far *a1 = nls_str(lc, 0x28), __far *a2 = nls_str(lc, 0x29);
@@ -827,18 +835,22 @@ static HRES parse_date(LPCSTR s, DWORD lc)
                 mon = k;
                 if (*s == '.')
                     s++;
-                if (nn < 3) {                   /* Platz des Monats merken */
+                if (nn < 4) {                   /* Platz des Monats merken */
                     nlen[nn] = 0xFF;
                     num[nn++] = k;
                 }
             } else
                 return DISP_E_TYPEMISMATCH;
+            if (pm >= 0 && !tn && nn && nlen[nn - 1] != 0xFF) {
+                tv[0] = num[--nn];              /* "3 PM": volle Stunde  */
+                tn = 1;
+            }
         } else if (c == ' ' || c == '.' || c == '/' || c == '-' || c == ',' || c == '\t')
             s++;
         else
             return DISP_E_TYPEMISMATCH;
     }
-    if (tn == 1 || (!nn && !tn))
+    if (tsep || (tn == 1 && pm < 0) || (!nn && !tn) || nn > 3)
         return DISP_E_TYPEMISMATCH;
     gui_now(dt);
     y = (short)((dt[0] >> 9) + 1980);
@@ -857,21 +869,24 @@ static HRES parse_date(LPCSTR s, DWORD lc)
                 else
                     o[k++] = num[i];
             m = mon;
-            if (k == 1)
+            if (k == 1 && o[0] <= 31)
                 d = (short)o[0];
-            else if (mi == 0 && ord == '0') {   /* Dezember 15 1994      */
-                d = (short)o[0];
-                y = (short)o[1];
-            } else if (o[0] > 31) {
-                y = (short)o[0];
-                d = (short)o[1];
-            } else {
-                d = (short)o[0];
-                y = (short)o[1];
+            else {
+                if (k == 1)                     /* Mai 1994: der erste   */
+                    d = 1;
+                else if (o[0] > 31)             /* 1994 Mai 5: OLE 2 nicht */
+                    return DISP_E_TYPEMISMATCH;
+                else
+                    d = (short)o[0];
+                if (o[k - 1] > 9999)
+                    return DISP_E_TYPEMISMATCH;
+                y = (short)o[k - 1];            /* Jahr steht hinten     */
+                if (nlen[mi == nn - 1 ? nn - 2 : nn - 1] <= 2)
+                    y = -1 - y;                 /* zweistellig, unten    */
             }
-            if (k == 2 && nlen[mi == 2 ? 1 : 2] <= 2)
-                y = -1 - y;                     /* zweistellig, unten    */
         } else if (nn == 2) {
+            if (num[0] > 31 || num[1] > 31)
+                return DISP_E_TYPEMISMATCH;
             if (ord == '0') {
                 m = (short)num[0];
                 d = (short)num[1];
@@ -880,6 +895,9 @@ static HRES parse_date(LPCSTR s, DWORD lc)
                 m = (short)num[1];
             }
         } else {
+            for (i = 0; i < 3; i++)
+                if (num[i] > 9999)              /* sonst kuerzt (short)  */
+                    return DISP_E_TYPEMISMATCH;
             if (num[0] > 31 || nlen[0] >= 3) {  /* J-M-T                 */
                 y = (short)num[0];
                 m = (short)num[1];
@@ -908,7 +926,11 @@ static HRES parse_date(LPCSTR s, DWORD lc)
         day = d_rd(y, m, d) - D_EPOCH;
     }
     if (tn) {
-        if (tv[0] > 23 || tv[1] > 59 || (tn > 2 && tv[2] > 59))
+        if (tn < 2)
+            tv[1] = 0;
+        if (tn < 3)
+            tv[2] = 0;
+        if (tv[0] > 24 || tv[1] > 59 || tv[2] > 59 || (tv[0] == 24 && (tv[1] || tv[2])))
             return DISP_E_TYPEMISMATCH;
         if (pm >= 0) {
             if (tv[0] > 12 || !tv[0])
@@ -918,7 +940,7 @@ static HRES parse_date(LPCSTR s, DWORD lc)
             if (pm)
                 tv[0] += 12;
         }
-        sec = tv[0] * 3600UL + tv[1] * 60 + (tn > 2 ? tv[2] : 0);
+        sec = tv[0] * 3600UL + tv[1] * 60 + tv[2];
     }
     f_ild4(&sec);
     f_ld8(&q_86400);
@@ -1166,7 +1188,7 @@ static HRES conv(VAR FAR *t, WORD vt, DWORD lc, int quirk)
         return DISP_E_TYPEMISMATCH;
     if (sv == vt) {
         if (sv == VT_BSTR && t->lo &&
-            !(t->lo = (DWORD)b_new((BSTR)t->lo, fstrlen((BSTR)t->lo))))
+            !(t->lo = (DWORD)b_new((BSTR)t->lo, SysStringLen((BSTR)t->lo))))
             return E_OUTOFMEMORY;
         return S_OK;
     }
@@ -1292,6 +1314,10 @@ short API VariantTimeToDosDateTime(DWORD hi, DWORD lo, WORD FAR *pd, WORD FAR *p
     f_ist8(&q);
     fpu_off();
     sec = q.lo;
+    if (sec >= 86400UL) {                       /* auf Mitternacht gerundet */
+        sec = 0;
+        day++;
+    }
     if (day < D_MIN || day > D_MAX)
         return 0;
     d_civil(day, &y, &m, &d);
