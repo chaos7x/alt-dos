@@ -484,6 +484,7 @@ static short drv_ddi(WORD i) { return di.kind == 1 && !DosDrvDdi(i, &dd); }
 static const struct { const char *name, *art, *desc; } dt[] = {
     { "AHA154X.SYS", "Laufwerke", "Adaptec AHA-154x, BusLogic (SCSI)" },
     { "IDE.SYS", "Laufwerke", "IDE/ATAPI, MFM, RLL, ESDI" },
+    { "AHCI.SYS", "Laufwerke", "AHCI (SATA)" },
     { "NCR5380.SYS", "Laufwerke", "Trantor T130B (SCSI)" },
     { "MOUSE.SYS", "Eingabe", "Maus (PS/2, seriell, Bus)" },
     { "W32.SYS", "Grafik", "Tseng ET4000/W32" },
@@ -495,6 +496,7 @@ static const struct { const char *name, *art, *desc; } dt[] = {
     { "3C503.SYS", "Netzwerk", "3Com EtherLink II" },
     { "3C509.SYS", "Netzwerk", "3Com EtherLink III" },
     { "PCNETISA.SYS", "Netzwerk", "AMD PCnet (ISA)" },
+    { "E1000.SYS", "Netzwerk", "Intel PRO/1000" },
     { "TCPIP.SYS", "Netzwerk", "TCP/IP (IPv4, IPv6)" },
     { "ISO9660.IFS", "Dateisystem", "CD-ROM (ISO 9660, Joliet)" },
     { "HPFS.IFS", "Dateisystem", "HPFS (OS/2)" } };

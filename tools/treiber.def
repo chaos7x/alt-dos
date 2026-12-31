@@ -1,7 +1,7 @@
 ; SPDX-License-Identifier: GPL-2.0-or-later
 ; AT-DOS - alle Treiber und Dateisystem-Module an einer Stelle
-; (5.x: die Treiber der 286-Linie; aus main c9fbcfc, ohne PCI-Treiber -
-; der 286-Kernel kennt keinen PCI-Bus, die ISA-Suche traegt die Last)
+; (5.x: die Treiber der 286-Linie; aus main c9fbcfc. PCI kennt der Kernel
+; seit 5.9 und nur ab dem 386, auf dem 286 traegt die ISA-Suche die Last)
 ;
 ; Aus dieser Datei erzeugt tools/mkhw.py beim Bauen:
 ;   build/CONFIG.SYS  CONFIG.SYS des Repositorys, die Marken
@@ -38,6 +38,10 @@ BASEDEV=AHA154X.SYS
 @treiber IDE.SYS PLATTE AN
 REM IDE/ATAPI, MFM/RLL/ESDI. /NOIRQ = Abfragebetrieb
 BASEDEV=IDE.SYS
+@treiber AHCI.SYS PLATTE PCI K0106
+REM SATA-Platten und -CD am AHCI-Controller (virtuelle Maschinen, ab 386).
+REM /NOIRQ = Abfragebetrieb
+REM BASEDEV=AHCI.SYS
 @treiber NCR5380.SYS PLATTE AN
 REM Trantor T130B (NCR 53C400). /P:350|340|250|240 Port, /PIO ohne Block,
 REM /NOPAR = Paritaet nicht pruefen (sehr alte Laufwerke)
@@ -79,6 +83,10 @@ REM DEVICE=3C509.SYS
 @treiber PCNETISA.SYS NETZ ISA
 REM PCnet-ISA/ISA+/ISA II/32 (AMD): /P:300 /I:3 /D:5 nur bei Bedarf
 REM DEVICE=PCNETISA.SYS
+@treiber E1000.SYS NETZ PCI 8086:100E,8086:100F,8086:1004,8086:1008,8086:1009,8086:100C,8086:100D,8086:1011,8086:1015,8086:1016,8086:1017,8086:101E,8086:1026,8086:1027,8086:1028,8086:1076,8086:1079,8086:10D3,8086:10F6
+REM Intel PRO/1000 (PCI, ab 386; virtuelle Maschinen: "e1000", "e1000e").
+REM /NOIRQ = Abfragebetrieb
+REM DEVICE=E1000.SYS
 @treiber TCPIP.SYS PROTO NETZ
 REM TCP/IP: /IP:a.b.c.d/n /GW:x /DNS:x /HOST:x
 REM DEVICE=TCPIP.SYS

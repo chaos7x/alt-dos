@@ -4774,6 +4774,12 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
     case FAPI_VIOSETPAGE:
         return vio_setpage(s, a1) ? FAPI_ERROR : 0;
 
+    case FAPI_BUSINFO:                          /* PCI (5.9, pci.c)        */
+        if (a1 != BUS_PCI || !user_ok(usel, a3, sizeof(struct fapi_pcidev), 1) ||
+            pci_info(a2, MK_FP(usel, a3)))
+            return FAPI_ERROR;
+        return 0;
+
     case FAPI_DEVIOCTL:                         /* Treiberaufruf (aus 6.6) */
         return dev_ioctl(usel, a1);
 
@@ -5881,7 +5887,6 @@ int __far kf_task_ses(int t) { return task[t].session; }
 
 /* Interruptroutinen der Treiber (start.asm: irq_common) */
 extern unsigned char kbd_aux;           /* start.asm: PS/2-Maus aktiv    */
-extern unsigned short irq_hoff[16], irq_hcs[16], irq_hds[16];
 
 /* Treiber zu seinem Datenselektor, -1 = keiner */
 
@@ -5901,18 +5906,21 @@ static signed char mou_drv = -1;        /* Maustreiber (DH_MOUREG)        */
 static signed char gfx_drv = -1;        /* Grafiktreiber (DH_GFXREG)      */
 
 /* DH_PHYSMAP: Geraetespeicher (Video-ROM, MMU-Fenster) als Kerneldaten-
-   Deskriptor - ohne Paging nur Basis und Grenze. -> Selektor, 0 = nichts */
+   Deskriptor - ohne Paging nur Basis und Grenze. Ab dem 386 hat der
+   Deskriptor auch die Bits 24-31 der Basis (Byte 7, auf dem 286 immer 0):
+   so sind PCI-Karten oberhalb von 16 MB erreichbar. -> Selektor, 0 = nichts */
 static unsigned phys_map(unsigned dsel, unsigned bx, unsigned long ph)
 {
     unsigned n;
     unsigned long sz = bx ? bx : 0x10000UL;
-    if (ph + sz > 0x1000000UL)
+    if (!cpu_386 && ph + sz > 0x1000000UL)
         return 0;
     for (n = 0; n < NKSEG && gdt[KSEG_IDX(n)].access; n++)
         ;
     if (n == NKSEG)
         return 0;
     set_desc(KSEG_IDX(n), ph, (unsigned)(sz - 1), ACC_KDATA);
+    gdt[KSEG_IDX(n)].rsv = (unsigned)(ph >> 16) & 0xFF00;
     kseg_own[n] = (unsigned char)(0x80 | (drv_of(dsel) + 1));
     return KSEG_IDX(n) * 8;
 }
@@ -5989,37 +5997,28 @@ call:
 unsigned devhlp_dispatch(unsigned fn, unsigned dsel, unsigned bx, unsigned cx)
 {
     const char __far *p;
-    unsigned n, f;
+    unsigned n;
     int d;
 
     if (fn >= DH_NETREG && fn <= DH_NETKICK)    /* Netzwerk (net.c)     */
         return net_devhlp(fn, drv_of(dsel), dsel, bx, cx);
     switch (fn) {
     case DH_SETIRQ:
-        d = drv_of(dsel);
-        /* 0 Takt, 1 Tastatur, 2 Kaskade, 6 Diskette gehoeren dem Kernel */
-        if (d < 0 || bx > 15 || bx < 3 || bx == 6 || irq_hcs[bx])
+        if (irq_set(drv_of(dsel), bx, cx))      /* pci.c                 */
             return 1;
-        f = irq_off();
-        irq_hoff[bx] = cx;
-        irq_hds[bx] = DRVD_SEL(d);
-        irq_hcs[bx] = DRVC_SEL(d);
-        irq_restore(f);
+        bx &= 15;
         pic_mask &= ~(1u << bx);
         if (bx >= 8)
             pic_mask &= ~4u;            /* Kaskade zum zweiten PIC       */
         pic_update();
         return 0;
     case DH_UNSETIRQ:
-        d = drv_of(dsel);
-        if (d < 0 || bx > 15 || irq_hcs[bx] != DRVC_SEL(d))
-            return 1;
-        pic_mask |= 1u << bx;
-        pic_update();
-        f = irq_off();
-        irq_hcs[bx] = 0;
-        irq_restore(f);
-        return 0;
+        n = irq_unset(drv_of(dsel), bx);
+        if (n == 0) {
+            pic_mask |= 1u << bx;
+            pic_update();
+        }
+        return n & 1;
     case DH_PROCBLOCK:
         d = drv_of(dsel);
         return proc_block(((unsigned long)(d & 0xFF) << 16) | bx, cx);
@@ -6105,13 +6104,15 @@ unsigned devhlp_dispatch(unsigned fn, unsigned dsel, unsigned bx, unsigned cx)
         for (n = 0; n < 16; n++)
             ((unsigned char __far *)MK_FP(dsel, cx))[n] = bios_fdpt[bx * 16 + n];
         return 0;
-    case DH_CLAIM:                      /* 5.x fuehrt keine Belegungsliste */
-        return 0;
-    case DH_PCIREAD:                    /* kein PCI auf 5.x (drv.h)      */
+    case DH_CLAIM:                      /* 5.x: keine Belegungsliste, nur */
+        return bx == RES_PCI ? pci_claim(drv_of(dsel), cx) : 0; /* PCI    */
+    case DH_PCIFIND:                    /* pci.c, ohne PCI FFFFh bzw. 1  */
+    case DH_PCICLASS:
+    case DH_PCIREAD:
     case DH_PCIWRITE:
-        return 1;
+        return pci_devhlp(fn, dsel, bx, cx, devhlp_dx);
     }
-    return 0xFFFF;                      /* auch PCIFIND/PCICLASS: keins  */
+    return 0xFFFF;
 }
 
 /* nachgeladene Dateisysteme (IFS=): Treiberplatz und Medienklassen */
@@ -6126,17 +6127,14 @@ int nifsmod;
 static void drv_drop(int d)
 {
     unsigned long b;
-    unsigned f;
     int k;
 
     for (k = 3; k < 16; k++)            /* IRQ, falls noch eingehaengt   */
-        if (irq_hcs[k] == DRVC_SEL(d)) {
+        if (irq_unset(d, k) == 0) {
             pic_mask |= 1u << k;
             pic_update();
-            f = irq_off();
-            irq_hcs[k] = 0;
-            irq_restore(f);
         }
+    pci_drop(d);
     if (gfx_drv == d)
         gfx_drv = -1;
     for (k = 0; k < NKSEG; k++)         /* DMA-Puffer, Kernelsegmente    */
@@ -7210,6 +7208,7 @@ void kmain(void)
         vol[1].blk = 1;
         vol[1].drv = &fat_driver;
     }
+    pci_init();                             /* PCI-Geraete fuer die Treiber */
     if (!(boot_drive & 0x80)) {
         /* Start von Diskette: A: ist Pflicht */
         if (!fd_ok)

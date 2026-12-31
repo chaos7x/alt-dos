@@ -929,6 +929,9 @@ Bildschirm, Tastatur, Umgebung, Konsole und Pipes benutzen; ein
 Dateizugriff wartet, bis die Sperre frei ist. `IDE.SYS` benutzt IRQ 14/15
 (Abschalten mit `DEVICE=IDE.SYS /NOIRQ`); bleibt der Interrupt aus, obwohl
 das Gerät fertig ist, fragt der Kanal nach drei Fehltreffern wieder ab.
+Ab einem 386 mit PCI-Bus (vor allem virtuelle Maschinen, 5.9) gibt es dazu
+`AHCI.SYS` für SATA-Platten und -CDs und `E1000.SYS` für Netzkarten Intel
+PRO/1000 (`docs/TREIBER.md` „Virtuelle Maschinen“).
 `NCR5380.SYS` (in Arbeit) spricht SCSI-Karten mit NCR 5380/53C400 an,
 zunächst den Trantor T130B (Ports 350h/340h/250h/240h, `/P:340` legt fest),
 Byte für Byte per PIO.

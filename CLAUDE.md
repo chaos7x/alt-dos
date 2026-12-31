@@ -2317,6 +2317,11 @@ müsste zwei Takte warten, ob 38 54 folgt.
 (main 2cc30878: `ArrangeIconicWindows` in gui/user.c nach der Lage, `ico_*` in
 task_progman.c, zwei Felder mehr in `[Gruppen]`; 286-tauglicher Code).
 
+(396) erledigt 31.12.2026 (5.x und 5.9) – `AHCI.SYS`, `E1000.SYS`, PCI im Kernel, geteilte
+Interrupts, 256 Farben über linearen Bildspeicher (VBE 2.0) in virtuellen Maschinen. Frühere
+Einträge „5.x kennt kein PCI“ gelten damit nur noch für den 286; andere PCI-Treiber von `main`
+nur auf Wunsch übernehmen. `REPLACE.EXE` liegt jetzt auf Diskette 6.
+
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
 dorthin baut per CI das Release `vX.Y` mit `--latest=false` („neueste“
@@ -2348,6 +2353,11 @@ nachtragen, im selben Commit.
 - **Alles 16 Bit.** Kein 32-Bit-Code, kein Flat Memory – das kommt erst mit DOS 7.0.
 - **Nur 286-Befehle.** NASM-Dateien beginnen mit `cpu 286`, Watcom baut mit `-2`.
   Keine 386-Präfixe (66h/67h), kein Paging, kein V86.
+  Ausnahme seit 31.12.2026 (gewünscht, für virtuelle Maschinen): PCI
+  (`kernel/pci.c`), `AHCI.SYS`, `E1000.SYS` und linearer Bildspeicher, einzelne
+  Befehle mit 66h nur hinter `cpu_386` bzw. nach gefundenem PCI-Gerät. Sie müssen
+  die oberen Registerhälften erhalten (der Kernel sichert sie nicht),
+  `docs/TREIBER.md` „Virtuelle Maschinen“.
 - **Protected Mode, segmentiert**, Adressraum bis 16 MB.
 - **Kooperatives Multitasking.** Kein präemptiver Scheduler vor DOS 6.0.
 - **FAPI ist der einzige Weg zur Hardware.** Anwendungen laufen in Ring 3 mit
