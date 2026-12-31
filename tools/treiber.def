@@ -42,6 +42,10 @@ BASEDEV=IDE.SYS
 REM SATA-Platten und -CD am AHCI-Controller (virtuelle Maschinen, ab 386).
 REM /NOIRQ = Abfragebetrieb
 REM BASEDEV=AHCI.SYS
+@treiber MPTSCSI.SYS PLATTE PCI 1000:0030,1000:0050,1000:0054,1000:0056,1000:0058
+REM LSI Logic Parallel und SAS (VMware, VirtualBox, QEMU, ab 386).
+REM /NOIRQ = Abfragebetrieb
+REM BASEDEV=MPTSCSI.SYS
 @treiber NCR5380.SYS PLATTE AN
 REM Trantor T130B (NCR 53C400). /P:350|340|250|240 Port, /PIO ohne Block,
 REM /NOPAR = Paritaet nicht pruefen (sehr alte Laufwerke)

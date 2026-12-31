@@ -38,6 +38,8 @@
 
 struct scsi_req {
     uint8_t  id, cdblen, dir, ns;
+    uint8_t  lun;                       /* 6.10: nur PVSCSI, MPT, MegaRAID,
+                                           die anderen Kerne fragen LUN 0 */
     uint8_t  cdb[12];
     struct { uint32_t phys, len; } seg[SCSI_SEGS];
     /* Ergebnis */
@@ -46,5 +48,21 @@ struct scsi_req {
     uint8_t  sensed;                    /* Controller selbst gefragt hat:
                                            1. Sonst fragt die Huelle      */
 };
+
+/* Sense-Daten, die der Controller selbst geholt hat (p, vorher genullt):
+   festes Format 70h/71h, beschreibendes 72h/73h */
+static void scsi_sense(struct scsi_req *q, const HWMEM p)
+{
+    uint8_t f = p[0] & 0x7F;
+    if (f == 0x70 || f == 0x71) {
+        q->key = p[2] & 15;
+        q->asc = p[12];
+        q->sensed = 1;
+    } else if (f == 0x72 || f == 0x73) {
+        q->key = p[1] & 15;
+        q->asc = p[2];
+        q->sensed = 1;
+    }
+}
 
 #endif
