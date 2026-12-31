@@ -2436,8 +2436,8 @@ static void event(struct ui_win *u, struct de *e)
         leave();
         break;
     case DE_END:
-        if (e->w > 2) {                 /* ein Programm moechte neu starten */
-            leaving = (int)e->w - 1;    /* wie im Dialog: 2 aus, 3 neu    */
+        if (e->w > 2) {                 /* ein Programm moechte es */
+            leaving = e->w == 5 ? 1 : (int)e->w - 1; /* wie im Dialog */
             dsp_end(ME, 0);
         } else if (e->w)
             leaving = 0;

@@ -225,11 +225,11 @@ for t in $TOOLS; do
 done
 
 # Programme der 5.x und 6.x, wie sie sind (docs/FAPI16-7X.md)
-fapi fapi16 "-include fapi32.h -include atver.h -I$B -Wl,-u,lib_com_open" fapi16/main.c fapi16/calls.c fapi16/ipc.c fapi16/low.c
+fapi fapi16 "-include fapi32.h -include atver.h -I$B -Wl,-u,lib_com_open" fapi16/main.c fapi16/calls.c fapi16/ipc.c fapi16/mod.c fapi16/low.c
 mkdir -p $B/f16
 python3 ../tools/mknative.py ../gui/native.txt ../gui $B/f16
 fapi fapi16w "-include fapi32.h -include atver.h -I$B -I$B/f16 -Igui -Wl,-u,lib_com_open -Wl,-u,med_proc" fapi16/main.c fapi16/calls.c \
-    fapi16/ipc.c fapi16/low.c fapi16/gui.c -L$B -lgui32
+    fapi16/ipc.c fapi16/mod.c fapi16/low.c fapi16/gui.c -L$B -lgui32
 fapi rec "$ALT -I../apps" prog/rec.c ../apps/util.c
 for t in ping ipconfig tracert nslookup; do
     fapi $t "$ALT" ../apps/task_$t.c ../apps/util.c

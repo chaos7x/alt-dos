@@ -249,6 +249,7 @@ static unsigned call(struct fr *f, unsigned fn, unsigned b, unsigned c, unsigned
         if (gui_shr && gui_shr((u16)b))
             return 0;
         return seg_free((u16)b) ? 0 : E16;
+    case FAPI_MODULE:       return f16_mod(b, c, d, f);
     case FAPI_SEGCTL:       return seg_ctl(b, c, (struct fapi_w32mem *)PD(10));
     case FAPI_KBDCHARIN:    return KbdCharIn();
     case FAPI_KBDPEEK:      return KbdPeek();

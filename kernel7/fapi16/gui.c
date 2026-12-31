@@ -614,6 +614,7 @@ static long c_isdlg(const u16 *w)
     to_msg(flat(L(1)), &m);
     return GuiIsDialogMessage(w[0], &m);
 }
+const char gui_ini_raw = 1;
 static long c_rdini(const u16 *w) { return GuiGetProfile(Z(9), Z(0), Z(2), Z(4), Z(6), S(8)); }
 static long c_rdint(const u16 *w) { return (long)GuiGetProfileInt(Z(5), Z(0), Z(2), S(4)); }
 static long c_wrini(const u16 *w) { return GuiWriteProfile(Z(6), Z(0), Z(2), Z(4)); }

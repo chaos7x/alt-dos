@@ -46,7 +46,8 @@ struct dm {
 #define DM_END      13          /* Oberflaeche beenden: uint32_t 0 = alle anderen
                                  * bitten (DE_CLOSE), 1 = trennen; dann DE_END.
                                  * 2 = doch nicht. Von einem beliebigen Programm:
-                                 * 3 = Rechner ausschalten, 4 = neu starten; der
+                                 * 3 = Rechner ausschalten, 4 = neu starten,
+                                 * 5 = nur die Oberflaeche beenden; der
                                  * Programm-Manager bekommt es als DE_END */
 #define DM_STAY     14          /* Antwort auf DE_CLOSE: es bleibt offen */
 #define DM_LOOK     15          /* uint32_t: Aussehen (look.h); alle bekommen DE_LOOK */
@@ -275,6 +276,6 @@ struct de {
 #define DE_SYNC     19          /* DM_SYNC, sobald das Programm nichts mehr zu tun hat und auf
                                  * Eingaben wartet; verarbeitet dsp_event */
 #define DE_END      9           /* w: 0 = niemand mehr da, 1 = einer will bleiben,
-                                 * 3, 4 = jemand moechte es (DM_END) */
+                                 * 3, 4, 5 = jemand moechte es (DM_END) */
 
 #endif

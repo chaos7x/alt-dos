@@ -1649,6 +1649,14 @@ static void event(struct de *e)
             activate(0);
         break;
     case DE_CLOSE:
+        if (gui_leaving) {              /* wir selbst wollten das: nicht noch mal fragen */
+            HWND h = w->h;
+            gui_leaving = (BOOL)GuiSendMessage(h, WM_QUERYENDSESSION, 0, 0);
+            GuiSendMessage(h, WM_ENDSESSION, (WORD)gui_leaving, 0);
+            if (gui_leaving && GuiIsWindow(h))
+                GuiDestroyWindow(h);
+            break;
+        }
         post(w, WM_SYSCOMMAND, SC_CLOSE, 0, 0);
         break;
     case DE_LOOK:

@@ -489,7 +489,8 @@ struct nk_picture {
                              * Quelle: NK_MEM_ALLOC oder unter A0000h, 1 = leerer
                              * Speicher, 2 = jeder Zugriff kommt als NKVX_PAGE */
 #define NKVC_LDT         3  /* erster Eintrag, Anzahl, uint64_t *: Deskriptoren
-                             * setzen, nicht waehrend er laeuft */
+                             * setzen, nicht waehrend er laeuft. Geht auch ohne
+                             * NKVC_NEW, dann gehoeren sie dem Prozess (FAPI16) */
 #define NK_LDT_MAX       8192
 #define NK_VCPU_MEM      0x110000
 #define NKVX_OP          1  /* CS:IP zeigt auf einen Befehl, den der Aufrufer

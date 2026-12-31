@@ -217,7 +217,7 @@ static char *ini_read(const char *file, int more, int *len)
     }
     DosClose(h);
     b[*len] = 0;
-    if (IS_ANSI)
+    if (INI_OEM)
         for (n = 0; n < (unsigned)*len; n++)
             b[n] = (char)CHAR_IN(b[n]);
     return b;
@@ -392,7 +392,7 @@ BOOL GuiWriteProfile(const char *file, const char *sec, const char *key, const c
         ini_name(p, file, sizeof p);
         h = DosCreate(p);
         if (!FAPI_FAILED(h)) {
-            for (e = 0; IS_ANSI && e < o; e++)
+            for (e = 0; INI_OEM && e < o; e++)
                 t[e] = (char)GLYPH(t[e]);
             n = DosWrite(h, t, (unsigned)o);
             DosClose(h);

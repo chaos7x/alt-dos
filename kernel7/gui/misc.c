@@ -203,9 +203,12 @@ void GuiTaskSwitch(WORD i)
     if (i < ntasks)
         dsp_task(tasks[i].key, DS_FRONT);
 }
+BOOL gui_leaving;                       /* dieses Programm hat es verlangt */
 BOOL GuiExitWindows(void)
 {
-    dsp_end(0, 0);
+    gui_leaving = 1;
+    dsp_end(0, 5);
+    dsp_flush();
     return 1;
 }
 /* Neustart, Ausschalten: der Programm-Manager bittet dann auch uns zu gehen */

@@ -1586,6 +1586,8 @@ Programm-Manager der 6.x.
 |---|---|
 | Doppelklick oder Eingabe | starten |
 | Symbol ziehen (mit `Strg`: kopieren), `F7`, `F8` | in eine andere Gruppe |
+| Symbol innerhalb der Gruppe oder das Symbol einer Gruppe ziehen | an diese Stelle; mit „Automatisch anordnen“ rücken sie in Reihen |
+| Optionen, „Automatisch anordnen“ (Vorgabe an); Fenster, „Symbole anordnen“ | wie Windows 3.1 |
 | Datei | Neu, Öffnen, Löschen, Eigenschaften (`Alt+Eingabe`), Ausführen, Standardgruppen, Beenden |
 | Fenster, `Umschalt+F5`, `Umschalt+F4` | Gruppen überlappend oder nebeneinander |
 | Beenden, `Alt+F4` | zurück zum Text, ausschalten oder neu starten |
@@ -2950,7 +2952,41 @@ füllt dazu Platten bis zum letzten Sektor, löscht und benennt um: 600 Läufe o
 alte Fassung verlor in 2 von 12 Läufen Namen. Reine Programmlogik, geprüft auf dem
 Baurechner und in QEMU.
 
+**Programme der 6.x, Programm-Manager, Tab in CMD** (31.12.2026): `docs/FAPI16-7X.md`. Danach alle Prüfungen der
+Oberfläche auf dem 486 mit 4 MB in QEMU: 0 Fehler.
+
+## Was gegenüber der 6.9 fehlt
+
+Die 7.x ruht seit dem 31.12.2026, bis die 6.10 fertig ist (Entscheidung des Nutzers). Davor kommen nur noch die Korrekturen der
+Fehlerdurchsicht von `main` herein. Hier steht gesammelt, was offen ist; ergänzt wird nur an dieser Stelle.
+
+**Danach fest vorgesehen** (vom Nutzer entschieden oder gemeldet):
+
+- **Programm-Manager aus dem C-Code der 6.9** (`apps/task_progman.c`), damit beide gleich viel können. Das wählbare Aussehen
+  (NT 3.51 oder AT-DOS) bleibt. Bis dahin läuft der der 6.9 auch als fertiges Programm über FAPI16.
+- **Kontextmenüs** auf der rechten Maustaste. Programme bekommen sie schon, es fehlen die Menüs in
+  Programm-Manager und Eingabefeldern (Entwurf für die Eingabefelder liegt vor).
+- **Core Fonts** (`COREFONT`): Die Quelle der 6.9 lässt sich für die 7.x übersetzen, eingebaut ist sie noch nicht.
+- **CONVERT /LFN:VFAT und /LFN:EA.** Lange Namen in `EA DATA. SF` (`LONGNAMES=EA` der 6.x) liest die 7.x gar nicht.
+  Die Datei bleibt beim Umwandeln stehen, verloren geht nichts.
+- **APM:** Ausschalten, Schlaf, Akkustand (`POWER.EXE`).
+
+**Fehlt außerdem:**
+
+- **System:** Registry-Dienst mit REG und REGEDIT, Auslagern auf Platte, `SUBST`, `JOIN`, `SHARE`, AT, BACKUP und RESTORE, UNDELETE,
+  LOOP und PACKDISK. exFAT ist nur lesbar.
+- **Netz:** IPv6 und Firewall (die Aufrufe gibt es, dahinter steckt nichts), SSH-Server, Domäne (KINIT, DOMJOIN, GPUPDATE), Netzlaufwerke
+  freigeben, TCPDUMP, SNTP.
+- **Klang:** AWE mit Klangbänken; CMI8738, ESS Solo-1, Aureal und Yamaha DS-1 (die Kartenkerne liegen in `drivers/chip/`, es fehlt
+  die Hülle in `kernel7/drivers/`); MP3 und AAC in den eigenen Programmen (mit denen der 6.9 geht es).
+- **Geräte:** PCMCIA, USB-Seriell-Wandler, die Karten ATI Mach64, Tseng W32 und 3dfx mit eigenem Treiber (neue Grafikkarten nur nach
+  Rücksprache), Gastdienste für QEMU.
+- **Werkzeuge:** Viele kleine Programme der 6.9 gibt es nicht für die 7.x (Packprogramme, GREP, SED, DIFF, MD5SUM, FM, MSD,
+  HEXEDIT, FTP, SFTP …). Wer sie braucht, kopiert sie von einer 6.9.
+- **DOS-Box:** `docs/BOX-7X.md` „Fehlt noch“. **Win16, Win32, OS/2 und POSIX** sind eigene Vorhaben (`docs/KERNEL-7X.md`).
+
 ## Nächste Schritte (Vorschlag)
 
-1. Benutzer und Rechte. Die DOS-Box ist mit Stufe 3 fertig, was ihr fehlt, steht in `docs/BOX-7X.md`.
-2. Weitere Grafikkarten (erst nach Rücksprache).
+1. Die Liste oben, zuerst der Programm-Manager.
+2. Benutzer und Rechte.
+3. Weitere Grafikkarten (erst nach Rücksprache).

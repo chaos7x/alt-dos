@@ -66,7 +66,7 @@ Del :: take a program or group off the list. The file stays.
 Alt+Enter :: properties
 Shift+F5, Shift+F4 :: cascade or tile the groups
 
-With the mouse, drag an icon to another group. Hold Ctrl to copy it.
+With the mouse, drag an icon to another group. Hold Ctrl to copy it. Inside a group you can drag it to another place, and the icons of minimized groups as well.
 
 == Starting a program without an icon
 “File/Run” takes a command line, with path and parameters if needed. Text programs open in a [[CONHOST|window of their own]].
@@ -103,6 +103,7 @@ Programs in the “Autostart” group start together with the desktop.
 Minimize on use :: Program Manager becomes an icon as soon as you start something
 Save positions on exit :: remembers position and size of the windows
 Save positions now :: the same at once
+Auto arrange :: icons always stand in rows. When off, they stay where you put them; “Window/Arrange icons” tidies up once.
 
 Below that you choose the look of the whole desktop. Colors are in the [[CONTROL|Control Panel]].
 

@@ -66,7 +66,7 @@ Entf :: Programm oder Gruppe aus der Liste nehmen. Die Datei bleibt.
 Alt+Eingabe :: Eigenschaften
 Umschalt+F5, Umschalt+F4 :: Gruppen überlappend, nebeneinander
 
-Mit der Maus ziehen Sie ein Symbol in eine andere Gruppe, mit Strg wird es kopiert.
+Mit der Maus ziehen Sie ein Symbol in eine andere Gruppe, mit Strg wird es kopiert. Innerhalb einer Gruppe legen Sie es so an eine andere Stelle, ebenso die Symbole verkleinerter Gruppen.
 
 == Ein Programm ohne Symbol starten
 „Datei/Ausführen“ nimmt eine Befehlszeile, auch mit Pfad und Parametern. Textprogramme öffnen sich in einem [[CONHOST|eigenen Fenster]].
@@ -103,6 +103,7 @@ Programme in der Gruppe „Autostart“ starten zusammen mit der Oberfläche.
 Symbol nach Programmstart :: der Programm-Manager wird zum Symbol, sobald Sie etwas starten
 Lage beim Beenden speichern :: merkt sich Lage und Größe der Fenster
 Lage jetzt speichern :: dasselbe sofort
+Automatisch anordnen :: Symbole stehen immer in Reihen. Ausgeschaltet bleiben sie, wo Sie sie hinlegen; „Fenster/Symbole anordnen“ räumt einmal auf.
 
 Darunter wählen Sie das Aussehen der ganzen Oberfläche. Farben ändern Sie in der [[CONTROL|Systemsteuerung]].
 

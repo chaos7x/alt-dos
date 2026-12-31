@@ -132,6 +132,10 @@ void b_pic(struct bmp *m, const struct rc *at, const struct rc *lim, const uint8
 extern const char gui_ansi __attribute__((weak));
 extern const uint8_t ansi_oem[128], oem_ansi[128];
 #define IS_ANSI     (&gui_ansi != 0)
+/* Programme der 6.x lesen und schreiben INI-Dateien so, wie sie sind (fapi16/) */
+extern const char gui_ini_raw __attribute__((weak));
+extern BOOL gui_leaving;
+#define INI_OEM     (IS_ANSI && &gui_ini_raw == 0)
 static inline uint8_t GLYPH(char c)
 {
     return (uint8_t)c > 127 && IS_ANSI ? ansi_oem[(uint8_t)c - 128] : (uint8_t)c;

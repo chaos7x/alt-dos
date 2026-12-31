@@ -249,6 +249,10 @@ py "Programm-Manager, 486, 4 MB"        pmtest.py $T/b -maus=usb -cpu 486 -m 4
 py "Programm-Manager, UEFI"             pmtest.py $T/b -maus=tablett -uefi -m 128
 py "Gruppen und Textfenster, 486, 4 MB" grptest.py $T/b -maus=usb -cpu 486 -m 4
 py "Gruppen und Textfenster, UEFI"      grptest.py $T/b -maus=tablett -uefi -m 128
+if [ -d "${ALT6:-}" ]; then             # Programme der 6.x (docs/FAPI16-7X.md)
+    py "FAPI16, Text"                   fapi16test.py $T/b $ALT6 text
+    py "FAPI16, Fenster, 486, 4 MB"     fapi16test.py $T/b $ALT6 fenster -cpu 486 -m 4
+fi
 py "Datei-Manager und Editor, 486, 4 MB" filetest.py $T/b -maus=usb -cpu 486 -m 4
 py "Datei-Manager und Editor, UEFI"     filetest.py $T/b -maus=tablett -uefi -m 128
 py "Programme der 6.x, 486, 4 MB"       apptest.py $T/b -maus=usb -cpu 486 -m 4

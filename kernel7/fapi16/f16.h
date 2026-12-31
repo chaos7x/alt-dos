@@ -80,6 +80,7 @@ void     f16_switch(u32 *save, u32 to);
 
 unsigned err16(unsigned r);             /* FAPI32 -> FAPI16 */
 unsigned f16_ipc(unsigned fn, unsigned b, unsigned c, unsigned d, struct fr *f);
+unsigned f16_mod(unsigned fn, unsigned c, unsigned d, struct fr *f);
 u8      *near_ptr(struct fr *f, unsigned o, unsigned n);        /* 0 = passt nicht */
 void     f16_die(const char *t) __attribute__((noreturn));
 
