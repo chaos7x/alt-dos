@@ -3330,7 +3330,8 @@ short API AddFontResource(LPCSTR f)
         int k = tt_addres(f);                   /* .FON: Zahl der Groessen */
         return k > 0 ? k : 0;
     }
-    return 1;
+    tt_addres(f);                               /* .FOT unter anderem Namen */
+    return 1;                                   /* (Setup von Access)       */
 }
 BOOL API RemoveFontResource(LPCSTR f)
 {
