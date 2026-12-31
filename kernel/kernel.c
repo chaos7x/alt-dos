@@ -3888,8 +3888,9 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
         of_sync(k);
         if (t >= 0)
             t = of_werr(k, t);          /* verzoegert: jetzt melden      */
-        if (t < 0)                      /* (nicht "Datei nicht gefunden") */
-            return ifs_err(t == IFS_ERR ? IFS_WERR : t);
+        if (t < 0)                      /* (nicht "Datei nicht gefunden"; nur
+                                           zum Lesen offen: FAPI_ERROR)   */
+            return ifs_err(t == IFS_ERR && (files[k].f.flags & IFS_F_WRITE) ? IFS_WERR : t);
         files[k].pos += t;
         return t;
 

@@ -157,7 +157,7 @@ static void umgebung(void)
     soll("GetEnv", DosGetEnv("reftest", buf, sizeof(buf)), 6);
     buf[4] = 'X';
     soll("GetEnv kurz", DosGetEnv("REFTEST", buf, 4), 6);
-    soll("GetEnv ohne Nullbyte", buf[3] == 'd' && buf[4] == 'X', 1);
+    soll("GetEnv gekuerzt mit Nullbyte", buf[2] == 'c' && buf[3] == 0 && buf[4] == 'X', 1);
     soll("ScanEnv", DosScanEnv("REFTEST", &p), 0);
     soll("ScanEnv fehlt", DosScanEnv("GIBTSNICHT", &p), 203);
     soll("SetEnv ohne =", DosSetEnv("REFTEST"), FAPI_ERROR);
