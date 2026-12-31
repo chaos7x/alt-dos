@@ -1556,7 +1556,7 @@ HDDOS6="$HDDOS6  $B/task_diskcomp.exe DISKCOMP.EXE  $B/task_eject.exe EJECT.EXE 
 # Diskette 7 (26.12.2026, 6.8): Zubehoer der Oberflaeche - mit WRITE und
 # RECORDER waren die Disketten 1 bis 6 voll; DISKMAN und DEVMGR von 6
 # Diskette 7, \DOS\SYSTEM: OS/2-1.x-Schicht, seit 27.12.2026 dort Neues
-HDSYS7="$B/boxcode.bin BOXCODE.BIN  $B/procfs.bin PROCFS.BIN  $B/oso001.msg OSO001.MSG  $B/oso001en.msg OSO001EN.MSG"
+HDSYS7="$B/task_fapi32s.exe FAPI32S.EXE  $B/task_fapi32w.exe FAPI32W.EXE  $B/boxcode.bin BOXCODE.BIN  $B/procfs.bin PROCFS.BIN  $B/oso001.msg OSO001.MSG  $B/oso001en.msg OSO001EN.MSG"
 HDDOS7="$B/task_route.exe ROUTE.EXE  $B/task_arp.exe ARP.EXE  $B/task_msd.exe MSD.EXE  $B/task_ssh.exe SSH.EXE  $B/task_scp.exe SCP.EXE  $B/task_lpr.exe LPR.EXE  $B/task_xz.exe XZ.EXE  $B/task_unxz.exe UNXZ.EXE  $B/task_xzcat.exe XZCAT.EXE  $B/task_split.exe SPLIT.EXE
        $B/task_paste.exe PASTE.EXE  $B/task_comm.exe COMM.EXE  $B/task_nl.exe NL.EXE
        $B/task_fold.exe FOLD.EXE  $B/task_tac.exe TAC.EXE  $B/task_column.exe COLUMN.EXE  $B/task_stat.exe STAT.EXE
@@ -1569,7 +1569,7 @@ HDDOS7="$B/task_route.exe ROUTE.EXE  $B/task_arp.exe ARP.EXE  $B/task_msd.exe MS
        $B/atdosde.hlp ATDOSDE.HLP  $B/atdosen.hlp ATDOSEN.HLP"
 # Diskette 8 (29.12.2026, 6.9): 1 bis 7 waren voll; S3-Treiber, dazu Zubehoer,
 # Ton, SSH-Server und Netzwerkzeuge von 1 und 3 bis 7. Neues zuerst hierher
-HDSYS8="$B/task_fapi32s.exe FAPI32S.EXE  $B/task_fapi32w.exe FAPI32W.EXE  $B/riched32.dll RICHED32.DLL  $B/cl.gdr CL.GDR  $B/m64.gdr M64.GDR  $B/drv_au8830.sys AU8830.SYS  $B/drv_ymf7xx.sys YMF7XX.SYS  $B/drv_awe64d.sys AWE64D.SYS  $B/drv_solo1.sys SOLO1.SYS  $B/drv_cmi8x38.sys CMI8X38.SYS  $B/drv_es137x.sys ES137X.SYS  $B/drv_ac97.sys AC97.SYS  $B/drv_hda.sys HDA.SYS  $B/drv_s3.sys S3.SYS  $B/s3.gdr S3.GDR  $B/drv_vmsvga.sys VMSVGA.SYS  $B/drv_tdfx.sys TDFX.SYS  $B/tdfx.gdr TDFX.GDR  $B/s3v.gdr S3V.GDR  $B/w32.gdr W32.GDR  $B/codec/mp3.cod MP3.COD  $B/codec/wave.cod WAVE.COD  $B/msacm.dll MSACM.DLL  $B/wavedec.dll WAVEDEC.DLL  $B/audio.rdr AUDIO.RDR  $B/mpeg.rdr MPEG.RDR  $B/codec/mpeg1.cod MPEG1.COD  codec/av/AV.COD AV.COD  codec/av/README.txt AVCODEC.TXT  LICENSES/LGPL-2.1.txt AVCODEC.LIC"
+HDSYS8="$B/riched32.dll RICHED32.DLL  $B/cl.gdr CL.GDR  $B/m64.gdr M64.GDR  $B/drv_au8830.sys AU8830.SYS  $B/drv_ymf7xx.sys YMF7XX.SYS  $B/drv_awe64d.sys AWE64D.SYS  $B/drv_solo1.sys SOLO1.SYS  $B/drv_cmi8x38.sys CMI8X38.SYS  $B/drv_es137x.sys ES137X.SYS  $B/drv_ac97.sys AC97.SYS  $B/drv_hda.sys HDA.SYS  $B/drv_s3.sys S3.SYS  $B/s3.gdr S3.GDR  $B/drv_vmsvga.sys VMSVGA.SYS  $B/drv_tdfx.sys TDFX.SYS  $B/tdfx.gdr TDFX.GDR  $B/s3v.gdr S3V.GDR  $B/w32.gdr W32.GDR  $B/codec/mp3.cod MP3.COD  $B/codec/wave.cod WAVE.COD  $B/msacm.dll MSACM.DLL  $B/wavedec.dll WAVEDEC.DLL  $B/audio.rdr AUDIO.RDR  $B/mpeg.rdr MPEG.RDR  $B/codec/mpeg1.cod MPEG1.COD  codec/av/AV.COD AV.COD  codec/av/README.txt AVCODEC.TXT  LICENSES/LGPL-2.1.txt AVCODEC.LIC"
 HDDOS8="$B/task_defrag.exe DEFRAG.EXE  $B/task_zoo.exe ZOO.EXE  $B/task_watch.exe WATCH.EXE  $B/task_whois.exe WHOIS.EXE  $B/task_nc.exe NC.EXE  $B/task_play.exe PLAY.EXE  $B/task_codecs.exe CODECS.EXE  $B/task_ctlcodec.exe CTLCODEC.EXE  $B/task_popup.exe POPUP.EXE
        $B/task_mixer.exe MIXER.EXE  $B/task_soundrec.exe SOUNDREC.EXE  $B/task_cdplayer.exe CDPLAYER.EXE  $B/task_media.exe MEDIA.EXE  $B/task_tcpdump.exe TCPDUMP.EXE
        $B/task_curl.exe CURL.EXE  $B/task_gpupdate.exe GPUPDATE.EXE  $B/task_domjoin.exe DOMJOIN.EXE  $B/task_sshd.exe SSHD.EXE  $B/task_sshsrv.exe SSHSRV.EXE

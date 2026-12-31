@@ -80,7 +80,7 @@ braucht einen Koprozessor, mit `EMU387.SYS` ungeprüft.
 
 ## Kosten
 
-`FAPI32S.EXE` ist 18 KB groß (Diskette 8). Im Speicher: 18 KB Code, einmal für
+`FAPI32S.EXE` ist 18 KB groß, `FAPI32W.EXE` 56 KB (beide Diskette 7). Im Speicher: 18 KB Code, einmal für
 alle, dazu je Programm bis 31 KB Daten und das Programm selbst. SLEEP der 7.x
 belegt so 57 KB, SLEEP der 6.x 11 KB.
 
