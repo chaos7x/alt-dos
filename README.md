@@ -5,12 +5,13 @@ Emulator). Es sieht aus und fühlt sich an wie MS-DOS, kann aber mehrere
 Programme gleichzeitig laufen lassen, hat eine eigene grafische Oberfläche und
 startet sogar Programme für Windows 3.1.**
 
-Aktuelle Version: **6.8.2** (fertig, zum Herunterladen,
+Aktuelle Version: **6.8.3** (fertig, zum Herunterladen,
 [was neu ist](docs/releases/6.8.md),
 [Korrekturen in 6.8.1](docs/releases/6.8.1.md),
-[Korrekturen in 6.8.2](docs/releases/6.8.2.md)), für den 286 **5.8.1**
+[Korrekturen in 6.8.2](docs/releases/6.8.2.md),
+[Korrekturen in 6.8.3](docs/releases/6.8.3.md)), für den 286 **5.8.2**
 ([was neu ist](https://github.com/chaos7x/alt-dos/releases/tag/v5.8),
-[Korrekturen in 5.8.1](https://github.com/chaos7x/alt-dos/releases/tag/v5.8.1)).
+[Korrekturen in 5.8.1 und 5.8.2](https://github.com/chaos7x/alt-dos/releases/tag/v5.8.2)).
 Geprüft ist AT-DOS in den Emulatoren 86Box und QEMU. Auf echten Rechnern
 bitte nur mit einer Datensicherung.
 
@@ -128,8 +129,8 @@ heraus, was der 386 kann.
 ## Ausprobieren
 
 Fertige Abbilder (Disketten und Festplatte) liegen unter
-[Releases](https://github.com/chaos7x/alt-dos/releases): **v6.8.2** ist die
-fertige Version, **v5.8.1** die für den 286 und **latest** der neueste
+[Releases](https://github.com/chaos7x/alt-dos/releases): **v6.8.3** ist die
+fertige Version, **v5.8.2** die für den 286 und **latest** der neueste
 Zwischenstand der nächsten Version (kann Fehler enthalten).
 
 Was im Release liegt:
@@ -194,7 +195,7 @@ Welche nachgebildeten Maschinen genau getestet werden, steht in
 | 6.5 / 6.5.1 | 386 | fertig: grafische Oberfläche, Windows-3.1-Programme |
 | 6.6 / 6.6.1 / 6.6.2 | 386 | fertig: schnellere Oberfläche, HPFS, USB, mehr Windows-Programme |
 | 6.7 / 6.7.1 | 386 | fertig: Deutsch und Englisch, Festplatten- und Geräte-Manager, USB-Tastatur, -Maus und serielle USB-Adapter, Textprogramme für OS/2 1.x, mehr Zubehör |
-| **6.8 / 6.8.1 / 6.8.2** | 386 | **fertig, aktuelle Version**: erste 32-Bit-Windows-Programme wie FreeCell, WinImage und WinZip; neues Zubehör (Schreibprogramm, Terminal, Kalender …); eine Hilfe zu jedem Programm der Oberfläche (F1); Mausrad und rechte Maustaste |
+| **6.8 / 6.8.1 / 6.8.2 / 6.8.3** | 386 | **fertig, aktuelle Version**: erste 32-Bit-Windows-Programme wie FreeCell, WinImage und WinZip; neues Zubehör (Schreibprogramm, Terminal, Kalender …); eine Hilfe zu jedem Programm der Oberfläche (F1); Mausrad und rechte Maustaste |
 | 7.0 | 486 und neuer | geplant: 32 Bit |
 
 Was in welcher Version dazukam, steht in

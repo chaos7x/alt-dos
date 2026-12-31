@@ -23,16 +23,19 @@ Zweignamen, nicht an `VERSION` – `v6.7` gibt es erst mit eigenem Zweig und
 Freigabe, `test-6.6` kommt nur aus `6.6`. Seit 24.12.2026 auch GPT-Platten
 samt Start auf BIOS-PCs (`docs/WERKZEUGE.md` „GPT“).
 
-AT-DOS 6.8.3 zur Prüfung (entschieden am 31.12.2026, zusammen mit 5.8.2):
-Zweig `6.8` = 6.8.2 plus sieben Fehlerbehebungen von `main`, keine neuen
+AT-DOS 6.8.3 ist fertig (Testfassung und Freigabe am 31.12.2026, zusammen mit 5.8.2):
+Zweig `6.8` = 6.8.2 plus zehn Fehlerbehebungen von `main`, keine neuen
 Funktionen: CompactFlash 848Ah in `IDE.SYS` (a5bd0643), mehrere Zeilen je
-Treiber und Zeilen mit vollem Pfad in SETUP (Teil von 77a512ca, 5.x 71afa161), SB16-Interrupt ohne Ursache (63ecc4bd),
+Treiber und Zeilen mit vollem Pfad in SETUP (Teil von 77a512ca, 1aedca5d), SB16-Interrupt ohne Ursache (63ecc4bd),
 `StretchBlt` mit Verknüpfung (Teil von 3ed4e77e), Grundstellung der Tseng W32
 (db4d565e), DosWrite ohne Schreibrecht (be711b8a), Löschen auf verschlüsselten
-Netzlaufwerken (59bc9e5d; QEMU gegen Samba, AES-GCM und unverschlüsselt). Ein Push auf `6.8` baut per
-CI nur die Testfassung `test-6.8.3` (Vorabversion); `v6.8.2` bleibt unverändert
-und die neueste. Freigabe erst auf Wort des Nutzers. Text:
-`docs/releases/6.8.3.md`.
+Netzlaufwerken (59bc9e5d), CD beim Nachladen entfernt (c90ad2e9; QEMU mit dem
+Office-Setup, alt gegen neu), Setup-CD am PCI-SCSI-Controller (4a6b541c von
+`6.9`; QEMU mit VirtIO SCSI, alt gegen neu), `OpenFile` mit `OF_REOPEN` ohne Namen
+(8287292c; 86Box 386DX/40 mit 8 MB). Ein Push auf `6.8` baut per CI das
+Release `v6.8.3` (neueste, löscht `test-6.8.3`); `v6.8.2`, `v6.8.1` und `v6.8`
+bleiben daneben stehen. Quellen wie Testfassung Build 3422 (d0d7d50c), danach
+nur CI und Doku. Text: `docs/releases/6.8.3.md`.
 Geprüft, 6.8.2 und 6.8.3 im Vergleich: 86Box 386DX/40 mit 4 MB, CF-Karte im
 PCMCIA-Steckplatz (vorher „kein Gerät gefunden“, jetzt Laufwerk D:, Kopie
 gleich); QEMU SETUP /HW mit drei IDE-Zeilen und fremdem Treiber, R_GDI in 16
@@ -40,14 +43,16 @@ Bit (nur `GDI.Bild.StretchBlt.f` anders, jetzt wie 6.9), REFTEST 192 Prüfungen
 ohne Fehler; 86Box P3B-F mit W32p (R_CTL, R_GD2 gleich) und Sound Blaster 16
 (spielt fünf Formate; Aufnahme wie vorher, ein Format nimmt dort auch 6.8.2
 nicht auf). Echte Karten nicht geprüft.
+Update von 6.8.2 mit der Setup-CD (Build 3404) in QEMU, CD an IDE und an VirtIO
+SCSI; 86Box n386 Start von Platte, P3B-F Setup-CD an IDE bis ins SETUP.
 
 AT-DOS 6.8.2 ist fertig (als Testfassung seit 29.12.2026, Freigabe am
 31.12.2026, zusammen mit 5.8.1): Zweig `6.8` = 6.8.1 plus die Härtung der
 Netzprogramme von `main` (7bc3923c, 22e220c8, 35d24f8e, 9ce95e76, 6bb10060),
 keine neuen Funktionen. An 6.8 angepasst: `ssh.c` ohne Server, die Prüfung der
 Namen in `task_sftp.c`, die des DC in `task_logon.c` (auf `main` in
-`sftpc.c` bzw. `krbhost.c`). Ein Push auf `6.8` baut per CI das
-Release `v6.8.2` (neueste, löscht `test-6.8.2`); `v6.8.1` und `v6.8` bleiben
+`sftpc.c` bzw. `krbhost.c`). Release `v6.8.2`, bis
+zur 6.8.3 die neueste; `v6.8.1` und `v6.8` bleiben
 daneben stehen. Quellen wie Testfassung Build 3336 (5d8b2ced), danach nur CI
 und Doku. Text: `docs/releases/6.8.2.md`.
 Letzter Testlauf (31.12.2026): QEMU Setup-CD auf ext3 mit erstem Start in 3 s,
