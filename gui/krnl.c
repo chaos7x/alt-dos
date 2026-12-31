@@ -2513,7 +2513,10 @@ WORD API OpenFile(LPCSTR name, BYTE FAR *of, WORD st)
             if ((st & 0x1000) || f_ent())
                 fstrncpy(p, o, 128);
         }
-    }
+    } else
+        name = p;                               /* name darf dann NULL sein:
+           das Lernprogramm von Excel 5 und Word 6 (Modul PLAY) oeffnet so,
+           #GP seit der Pruefung auf den leeren Namen (31.12.2026) */
     of[0] = (BYTE)(8 + fstrlen(p));             /* wie Windows (R_KR2)   */
     of[1] = up(p[0]) > 'B';                     /* feste Platte          */
     *(WORD FAR *)(of + 2) = 0;

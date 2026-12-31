@@ -124,7 +124,7 @@ Begründung in `tests/win16/abweich.txt`.
 | R_GAP | Restliche Lücken (mit Arial, 27.12.2026) | 353 | 22 | 0 |
 | R_GD2 | GDI, zweite Reihe: Stifte, Abbildung, Füllen, Vielecke, Regionen, SaveDC, Paletten, große Metadateien (30.12.2026) | 321 | 11 | 0 |
 | R_US2 | USER, zweite Reihe: Menüs, Textfelder, Listen, Knöpfe, Fenster, Bildlauf, Meldungsfenster (30.12.2026) | 315 | 1 | 0 |
-| R_KR2 | KERNEL, zweite Reihe: globaler Speicher, Dateien, OpenFile, Suche, INT 21h, lokale Halde, Zwischenablage (30.12.2026) | 155 | 5 | 0 |
+| R_KR2 | KERNEL, zweite Reihe: globaler Speicher, Dateien, OpenFile, Suche, INT 21h, lokale Halde, Zwischenablage (30.12.2026) | 160 | 5 | 0 |
 | R_PR2 | Standarddialoge, Druckdialog, Druckaufträge, TrueType-Testschrift `R_ZUS.TTF` aus `tools/mkttf.py` (31.12.2026) | 300 | 38 | 0 |
 | R_OL2 | OLE 2: Verbunddateien, Medien, Bildspeicher, Benachrichtigungen, Moniker, Datum (31.12.2026) | 414 | 18 | 0 |
 | R_MM | Multimedia: mmio, WAV, MIDI, Zeitgeber, MCI als Text und als Befehl (31.12.2026) | 399 | 97 | 0 |

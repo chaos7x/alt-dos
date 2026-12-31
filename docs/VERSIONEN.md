@@ -634,6 +634,12 @@ anders, keiner ungeklärt), alt gegen neu mit allen übrigen Reihen in QEMU, daz
 Excel 5, PowerPoint 4, Notepad und Datei-Manager, und in 86Box (386DX/40 mit 4 MB, P3B-F
 mit Matrox). Mit `FILES=30` bekommt R_KR2 auf dem 386 nur 25 statt 30 Dateien auf einmal;
 das ist die Grenze der CONFIG.SYS.
+Nachtrag (31.12.2026): Die Prüfung auf einen leeren Namen in `OpenFile` las den Namen auch
+bei `OF_REOPEN`, wo er NULL sein darf. Das Lernprogramm von Excel 5 und Word 6 (Modul
+PLAY, `EXCELCBT.CBT`, „Kurzübersicht“ beim ersten Start) endete deshalb mit einer
+Schutzverletzung, seit 6.8.2 und 5.8.1. Behoben; R_KR2 „OpenFile.Reopen.NULL“ stimmt mit
+Windows 3.11 überein, 86Box (386DX/40, 8 MB, Excel 5) zeigt den Fehler vorher und danach
+die Kurzübersicht. QEMU zeigt ihn nicht (Zugriff über den Selektor 0).
 
 Teil 24 (31.12.2026), Schriften, Drucken und Standarddialoge der Oberfläche
 gegen ein echtes Windows 3.11:

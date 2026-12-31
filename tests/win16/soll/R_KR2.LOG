@@ -63,6 +63,11 @@ OpenFile.fFixedDisk 1
 OpenFile.Datum ja
 OpenFile.Zeit ja
 OpenFile.Verify ja
+OpenFile.Reopen.NULL ja
+OpenFile.Reopen.NULL.err 0
+OpenFile.Reopen.NULL.Exist 1
+OpenFile.Reopen.NULL.fehlt -1
+OpenFile.Reopen.NULL.fehlt.err 2
 Datum.chdir ok
 Datum.setzen ok
 Datum.lesen 1A21 6000
