@@ -623,6 +623,19 @@ ersten Lauf in VMware am selben Tag dazu: `PCNET.SYS` und `ES137X.SYS`
 bestätigt). Hängt die Startplatte später an einem anderen Controller, sucht der
 Start den Treiber selbst (`boot_disk`), und der Startstapel hat 2.048 Byte.
 
+**Nachtrag: Hänger mit vollen 16 MB** (gemeldet am 31.12.2026, VMware mit
+256 MB): Office fror samt Mauszeiger ein, mit einer 16-MB-VM nicht (deren BIOS
+behält etwas für sich). Sind alle 15.360 KB über 1 MB nutzbar, endet die
+Speicherkarte bei Einheit FFFFh; so hoch steigt auch der Merker `kl_lo` je Größe
+in mem.c, und der Vergleich `kl_lo + 14` in `release_range` lief über. War der
+Platten-Cache gewachsen und der Rest einmal voll, fand danach keine Anforderung
+unter 15 Einheiten mehr Platz über 1 MB, und der Kernel schob in `seg_slide`
+endlos Segmente zusammen. Seit dem 23.12.2026, also auch in 5.7 und 5.8. Dazu
+derselbe Überlauf in `seg_compact` für Segmente in den obersten 64 KB. QEMU mit
+256 MB und 3 bis 7 MB vorbelegt: Word und PowerPoint blieben vorher stehen und
+starten jetzt; mit 16 MB wie bisher. `main` hat eine andere Speicherverwaltung,
+die 6.9 läuft mit 256 MB.
+
 **Nachtrag: Programmplätze** (gemeldet am 31.12.2026): „CMD.EXE ließ sich
 nicht starten“, während COREFONT lädt. Alle 10 Plätze waren belegt (CMD, GUI,
 REGSRV, PROGMAN, WINFILE, CONTROL, CTLDESK, CONHOST, COREFONT, WGET), ein

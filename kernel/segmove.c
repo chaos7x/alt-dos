@@ -180,7 +180,7 @@ int __far seg_compact(unsigned n)
         if (task_skip(t))
             continue;
         EACH_SEG(t, i, d) {
-            if ((s = seg_start(d)) >= e || s + 256 <= p ||
+            if ((s = seg_start(d)) >= e || (s < p && p - s >= 256) ||
                 !seg_movable(t, i) || (k = seg_units(t, i)) >= n || s + k <= p)
                 continue;
             if (nm == 256 || !(nu = mem_alloc(k))) {
