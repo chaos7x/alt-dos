@@ -2,7 +2,7 @@
 %define CO_WORK   260000h
 %define CO_STACK  8192
 %define CO_OUT    0
-%define CO_IN     65536
+%define CO_IN     4096
 %define CO_FLAGS  20h
 %define CO_CPU    386
 %define CO_NAME   "AT-DOS MPEG-1"

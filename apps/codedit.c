@@ -16,6 +16,7 @@ static unsigned short mu[2048];
 int ce_probe(const char *file, struct ce_info *ci)
 {
     static struct rdr_info ri;
+    static struct cs_rdr rd;
     static struct codec_head hd;
     unsigned h, n;
     cs_path(ce_path, file);
@@ -44,14 +45,14 @@ int ce_probe(const char *file, struct ce_info *ci)
         ci->fpu = hd.flags & CF_FPU;
         return CE_OK;
     }
-    if (cs_rdinfo(ce_path, &ri))
+    if (cs_rdload(&rd, ce_path, &ri))
         return CE_TYPE;
     ci->kind = 'R';
     ri.name[sizeof(ri.name) - 1] = 0;
     ri.exts[sizeof(ri.exts) - 1] = 0;
     scopy(ci->name, ri.name, sizeof(ci->name));
     scopy(ci->what, ri.exts, sizeof(ci->what));
-    cs_close();                         /* gibt den Leser wieder frei        */
+    cs_rdfree(&rd);
     return CE_OK;
 }
 

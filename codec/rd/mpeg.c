@@ -575,6 +575,11 @@ static void r_next(S *s, struct rdr_req RD_FAR *r)
     u32 d;
     int i;
     r->len = r->pflags = 0;
+    if (r->mask && s->vt < 32 && !(r->mask >> s->vt & 1)) {
+        s->skip = 0;                    /* Bilder will niemand: nicht auf das
+                                           I-Bild warten                     */
+        s->pre = s->force = 0;
+    }
     while (!s->left) {
         if (!pes(s, s->end)) {
             r->pflags = CP_LAST;
@@ -641,7 +646,8 @@ static void r_next(S *s, struct rdr_req RD_FAR *r)
 
 static int r_seek(S *s, struct rdr_req RD_FAR *r)
 {
-    u32 want = r->pts.lo, lo = 0, hi = s->end, m, back;
+    u32 want = r->pts.lo, lo = 0, hi = s->end, m, back, u = 0, f = 0;
+    struct trk RD_FAR *t;
     s->left = s->skip = 0;
     s->force = s->pre = 0;
     if (s->vt == 0xFFFF) {              /* nur Ton: an den Anfang            */
@@ -649,8 +655,16 @@ static int r_seek(S *s, struct rdr_req RD_FAR *r)
         r->pts.lo = r->pts.hi = 0;
         return RDR_OK;
     }
-    if (r->track != s->vt)
+    if (r->track >= s->ntrk)
         return RDR_ERR;
+    if (r->track != s->vt) {            /* Stelle im Ton -> Bild             */
+        t = &s->t[s->vt];
+        f = mpv_fnum(t->code);
+        u = mpv_fden(t->code);
+        t = &s->t[r->track];
+        u = t->kind == RK_AUDIO ? muldiv(t->rate, u, 1) : f;
+        want = muldiv(want, f, u);
+    }
     if (NEG(r->pts.hi))
         want = 0;
     if (s->total && want >= s->total)
@@ -689,6 +703,8 @@ static int r_seek(S *s, struct rdr_req RD_FAR *r)
         r->pts.lo = s->fn = 0;
     }
     s->force = (u8)(s->sc.found != 0);
+    if (u)
+        r->pts.lo = muldiv(r->pts.lo, u, f);
     r->pts.hi = 0;
     return RDR_OK;
 }
