@@ -385,7 +385,7 @@ Weiterarbeit der 286-Linie (freigegeben: `5.0` bis `5.8.1`, neueste: `v5.8.1`).
   eigene Entwürfe, FX-Prozesse): Zifferblatt mit drei Zeigern und Datum
   (ohne Flackern über ein Speicherbild), Taschenrechner mit Dezimal-
   arithmetik ohne Gleitkomma (36 Stellen, 12 hinter dem Komma; Maus und
-  Tastatur; Punkt vor Strich und Klammern, abschaltbar, x^y, Wurzel, 1/x,
+  Tastatur; Punkt vor Strich und Klammern, x^y, Wurzel, 1/x,
   Prozent, Speicher, Zwischenablage; seit 6.8 Ansicht „Wissenschaftlich“:
   Winkelfunktionen samt Umkehrung in Grad/Bogenmaß/Neugrad, ln, log, e^x,
   10^x, gebrochene Potenzen, n! bis 24, Mod, Int, Hex/Okt/Bin mit 32 Bit

@@ -935,9 +935,9 @@ Ellipsenreste von R_GDI.
   kein Gleitkomma, weil Programme kein Laufzeitsystem haben und nicht
   jeder Rechner einen Koprozessor. Seit dem Test von 6.5 (Nutzer: „3+4 *5
   = 35 im Rechner“) Punkt vor Strich über zwei Stapel (Werte/Operatoren,
-  `reduce` nach Vorrang, Potenz rechtsbündig), Klammern; Optionen/„Punkt
-  vor Strich“ aus = Schritt für Schritt wie der Windows-Rechner (alle
-  Operatoren gleich stark). Dazu x^y (ganzzahliger Exponent, Quadrieren
+  `reduce` nach Vorrang, Potenz rechtsbündig), Klammern. Den
+  Menüpunkt zum Abschalten (Schritt für Schritt wie der Windows-Rechner)
+  gibt es seit 6.10 nicht mehr (gewünscht, 31.12.2026). Dazu x^y (ganzzahliger Exponent, Quadrieren
   und Multiplizieren), Wurzel (Heron), 1/x, Prozent wie Windows (a + b %
   = b % von a), Speicher MC/MR/MS/M+ (Anzeige „M“), Kopieren/Einfügen
   über die Zwischenablage (Einfügen wie getippt). Tasten: Ziffern, + - * /
