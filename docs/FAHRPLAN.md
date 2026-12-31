@@ -17,8 +17,8 @@ abgearbeitet.
 
 ## Wo wir stehen
 
-`main` ist AT-DOS **6.9** (Datei `VERSION`), freigegeben sind 6.8.2
-und, für den 286, 5.8.1 (beide 31.12.2026).
+`main` ist AT-DOS **6.9** (Datei `VERSION`), freigegeben sind 6.8.3
+und, für den 286, 5.8.2 (beide 31.12.2026).
 **Die 6.9 ist seit 30.12.2026 eingefroren**: auf `main` kommen nur noch
 Fehlerbehebungen. Die Durchsicht des alten Codes ist fertig, seit 31.12.2026
 gibt es den Zweig `6.9` mit der Testfassung `test-6.9`. Es fehlen der letzte
