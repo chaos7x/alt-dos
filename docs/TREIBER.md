@@ -1995,12 +1995,15 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
     Sicherung meldet VMware die Kanäle ab, er baut sie neu auf und stellt die Uhr.
   - Die Oberfläche erfährt die Größe über `GQ_DISPLAY` (`include/guiproto.h`)
     und stellt sich um, sobald sie vorn ist.
+  - Karten und Adressen meldet er als `NicInfoV3` (XDR, `SetGuestInfo` 10), dazu
+    `guestinfo.ip`, Rechnername und Systemname; alle fünf Sekunden vergleicht
+    er und sendet nur bei einer Änderung oder wenn VMware danach fragt.
   - Verfahren nachgelesen in den open-vm-tools (LGPL-2.1), eigener Code.
   - Geprüft in QEMU 8.2 mit einer nachgebauten Gegenstelle
     (`tests/vmware/`): alle vier Teile, Aufwachen, Sicherung, SETUP neu und
     als Aktualisierung. 86Box (386DX/40 mit 4 MB, P3B-F): Treiber und Dienst
-    lehnen ohne VMware ab, die Matrox stellt 1152×864 weiter ein. **In VMware
-    selbst nicht geprüft**.
+    lehnen ohne VMware ab, die Matrox stellt 1152×864 weiter ein. In VMware
+    Fusion bestätigt: Ausschalten (31.12.2026); der Rest dort ungeprüft.
 - ATI `MACH64.SYS` (6.7, 24.12.2026, Entscheidung des Nutzers; nur
   `main`): 2D-Einheit und Mauszeiger der Mach64-Familie mit PCI oder AGP –
   GX/CX, CT/ET, VT bis VT4, 3D Rage, Rage II/II+/IIC, LT/LT Pro, Rage

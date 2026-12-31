@@ -9,6 +9,7 @@ Verzeichnis, die Antworten stehen im Protokoll.
     python3 tests/vmware/grund.py      # Anmelden, Uhr, Aufwachen, Neustart, Aus
     python3 tests/vmware/ablage.py     # Zwischenablage in beide Richtungen
     python3 tests/vmware/bild.py       # Auflösung nach dem Fenster, Zwischenablage in NOTEPAD
+    python3 tests/vmware/netz.py       # Adressen und Namen beim Wirt
     python3 tests/vmware/setup.py neu  # Setup-CD, ebenso "alt" und "ohne"
 
 Jeder Lauf dauert etwa eine Minute und braucht `build/atdos-hd.img`. Die

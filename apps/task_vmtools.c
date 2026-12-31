@@ -3,7 +3,8 @@
  * VMTOOLS.EXE - Werkzeuge fuer VMware (Fusion, Workstation, ESXi), AT-DOS 6.10
  *
  * CONFIG.SYS:  DEVICE=VMTOOLS.SYS
- *              RUN=VMTOOLS.EXE [/NOTIME] [/NOPOWER] [/NOCLIP] [/NORES] [/V]
+ *              RUN=VMTOOLS.EXE [/NOTIME] [/NOPOWER] [/NOCLIP] [/NORES]
+ *                              [/NOINFO] [/V]
  *
  * Was der Wirt damit kann:
  *  - Uhr: beim Start, nach dem Aufwachen der VM und danach jede Minute steht
@@ -11,6 +12,8 @@
  *  - Herunterfahren und Neustart aus dem Menue von VMware wie SHUTDOWN
  *  - Zwischenablage: Text in beide Richtungen, bis CLIP_MAX Zeichen
  *  - Aufloesung der Oberflaeche nach der Groesse des Fensters (VMSVGA.SYS)
+ *  - IP-Adressen, Rechnername und "AT-DOS 6.10" sehen (vmrun
+ *    getGuestIPAddress, ESXi in der Uebersicht)
  * /V zeigt jede Nachricht (von Hand gestartet, zur Fehlersuche).
  *
  * Zwei Kanaele TCLO (Wirt fragt): "toolbox" (Uhr, Ausschalten) und
@@ -28,6 +31,9 @@
 #include "arcutil.h"
 #include "tz.h"
 #include "utf.h"
+#define NET_NO_PTON
+#include "net.h"
+#include "../build/version.h"
 #include "../include/vmtools.h"
 #include "../include/guiproto.h"
 
@@ -50,7 +56,7 @@ static struct tc {
 static struct tc *cur;
 
 static char msg[TCMAX + 4], rep[80], cmd[96];
-static unsigned char o_time = 1, o_power = 1, o_clip = 1, o_res = 1, verb;
+static unsigned char o_time = 1, o_power = 1, o_clip = 1, o_res = 1, o_info = 1, verb;
 static unsigned char down;              /* 1 = Aus, 2 = Neustart, sobald
                                            die Antwort weg ist            */
 static unsigned char stch;              /* Zustandswechsel zu bestaetigen  */
@@ -528,6 +534,152 @@ static void fit(void)
     DosCloseQueue(&q);
 }
 
+/* ---- Adressen und Namen an den Wirt -------------------------------------- */
+#define GI_NAME     '1'                 /* SetGuestInfo: Rechnername      */
+#define GI_OSFULL   '5'
+#define GI_OS       '6'
+static struct fapi_netif ni;
+static unsigned long isum;              /* zuletzt gemeldeter Stand       */
+static unsigned char inew = 1;          /* 1 = alles neu melden           */
+static unsigned xn, xw;                 /* XDR: Laenge; 1 = schreiben     */
+
+static void xput(const void *p, unsigned n)
+{
+    if (xw)
+        wput(rh, p, n);
+    xn += n;
+}
+static void xlong(unsigned v)           /* XDR: 32 Bit, hoechstes zuerst  */
+{
+    static unsigned char b[4];
+    b[2] = (unsigned char)(v >> 8);
+    b[3] = (unsigned char)v;
+    xput(b, 4);
+}
+static void xbytes(const void *p, unsigned n)   /* Laenge, Bytes, Rand 4  */
+{
+    static const unsigned char z[4];
+    xlong(n);
+    xput(p, n);
+    xput(z, (0 - n) & 3);
+}
+static int netif(unsigned i)
+{
+    ni.ifc = i;
+    return DosNet(NET_IFINFO, &ni, sizeof(ni)) == 0;
+}
+
+/* Karten und Adressen als NicInfoV3 (nicinfo.x der open-vm-tools) */
+static void nics(unsigned cnt)
+{
+    static const char hx[] = "0123456789abcdef";
+    static char mac[18];
+    unsigned i, k, four;
+    char *p;
+    xn = 0;
+    xput("SetGuestInfo  10 ", 17);
+    xlong(3);                           /* Fassung 3, Zeiger besetzt      */
+    xlong(1);
+    xlong(cnt);
+    for (i = 0; i < cnt; i++) {
+        if (!netif(i))
+            ni.naddr = 0;
+        p = mac;
+        for (k = 0; k < 6; k++) {
+            *p++ = hx[ni.mac[k] >> 4];
+            *p++ = hx[ni.mac[k] & 15];
+            *p++ = ':';
+        }
+        xbytes(mac, 17);
+        if (ni.naddr > NET_MAXADDR)
+            ni.naddr = NET_MAXADDR;
+        xlong(ni.naddr);
+        for (k = 0; k < ni.naddr; k++) {
+            four = net_is4(ni.addr[k].a);
+            xlong(four ? 1 : 2);
+            xbytes(ni.addr[k].a + (four ? 12 : 0), four ? 4 : 16);
+            xlong(four ? ni.addr[k].plen - 96 : ni.addr[k].plen);
+            xlong(1);                   /* Herkunft                       */
+            xlong(ni.addr[k].kind == NA_DHCP ? 4 : ni.addr[k].kind == NA_STATIC ? 2 : 5);
+            xlong(1);                   /* Zustand: gilt                  */
+            xlong(1);
+        }
+        for (k = 0; k < 4; k++)         /* DNS, WINS, DHCP je Karte: ohne */
+            xlong(0);
+    }
+    for (k = 0; k < 5; k++)             /* Wege, DNS, WINS, DHCP: ohne    */
+        xlong(0);
+}
+
+static void ginfo(char art, const char *s)
+{
+    if (!s[0])
+        return;
+    scopy(cmd, "SetGuestInfo  1 ", sizeof(cmd));
+    cmd[14] = art;
+    scat(cmd, s, sizeof(cmd));
+    rpc(cmd);
+}
+
+/* alle paar Sekunden: hat sich etwas geaendert? */
+static void info(void)
+{
+    static char name[68], ip[48];
+    unsigned long s = 5381;
+    unsigned i, k, n;
+    const unsigned char *p;
+
+    if (inew) {
+        ginfo(GI_OSFULL, "AT-DOS " ATDOS_VER);
+        ginfo(GI_OS, "dos");
+    }
+    name[0] = ip[0] = 0;
+    for (n = 0; n < 4 && netif(n); n++) {
+        if (ni.naddr > NET_MAXADDR)
+            ni.naddr = NET_MAXADDR;
+        if (!n) {
+            scopy(name, ni.host, sizeof(name));
+            if (name[0] && ni.domain[0]) {
+                scat(name, ".", sizeof(name));
+                scat(name, ni.domain, sizeof(name));
+            }
+        }
+        for (k = 0; k < ni.naddr; k++)
+            if (!ip[0] && net_is4(ni.addr[k].a))
+                net_ntop(ni.addr[k].a, ip);
+        p = (const unsigned char *)ni.addr;
+        for (i = 0; i < ni.naddr * sizeof(ni.addr[0]); i++)
+            s = (s << 5) + s + p[i];
+        s = (s << 5) + s + ni.naddr;
+    }
+    for (i = 0; name[i]; i++)
+        s = (s << 5) + s + (unsigned char)name[i];
+    if (!inew && s == isum)
+        return;
+    inew = 0;
+    isum = s;
+    if (!n)
+        return;                         /* kein Netz geladen              */
+    ginfo(GI_NAME, name);
+    show("Wirt: ", "SetGuestInfo  10 (Netzkarten)");
+    if (!kopen(VMT_P_RPCI, &rh)) {
+        xw = 0;
+        nics(n);
+        wbegin(rh, xn);
+        xw = 1;
+        nics(n);
+        rpc_end();
+        if (!msg[0])                    /* keine Antwort: noch einmal     */
+            inew = 1;
+    } else
+        inew = 1;
+    if (ip[0]) {
+        scopy(cmd, "info-set guestinfo.ip ", sizeof(cmd));
+        scat(cmd, ip, sizeof(cmd));
+        rpc(cmd);
+    }
+}
+
 /* ---- Befehle des Wirts -------------------------------------------------- */
 static void answer(const char *a)
 {
@@ -538,6 +690,8 @@ static void setopt(const char *s)
 {
     if (pre(s, "copypaste "))
         clip_en = s[10] == '1';
+    else if (pre(s, "broadcastIP 1"))
+        inew = 1;
 }
 
 static void caps(void)
@@ -550,6 +704,7 @@ static void caps(void)
         /* 7FFFFFFFh = nicht von VMware verwaltet, Art 4 = freie Fassung */
         if (!rpc("tools.set.versiontype 2147483647 4"))
             rpc("tools.set.version 2147483647");
+        inew = 1;
         return;
     }
     if (o_res) {
@@ -726,7 +881,7 @@ bad:                                    /* Schnappschuss oder Kanal weg: von
 void main(void)
 {
     static char args[FAPI_ARGLEN], w[16];
-    unsigned last, now, tick = 0, sec = 0, busy;
+    unsigned last, now, tick = 0, sec = 0, net = 0, busy;
     char *p;
 
     DosGetArgs(args);
@@ -736,9 +891,10 @@ void main(void)
         else if (same(w, "/NOPOWER")) o_power = 0;
         else if (same(w, "/NOCLIP")) o_clip = 0;
         else if (same(w, "/NORES")) o_res = 0;
+        else if (same(w, "/NOINFO")) o_info = 0;
         else if (same(w, "/V")) verb = 1;
         else {
-            puts("VMTOOLS [/NOTIME] [/NOPOWER] [/NOCLIP] [/NORES] [/V]\r\n"
+            puts("VMTOOLS [/NOTIME] [/NOPOWER] [/NOCLIP] [/NORES] [/NOINFO] [/V]\r\n"
                  "Werkzeuge f\x81r VMware: Uhr, Herunterfahren, Zwischenablage,\r\n"
                  "Aufl\x94sung nach dem Fenster. Start: RUN=VMTOOLS.EXE in der CONFIG.SYS.\r\n");
             DosExit(2);
@@ -774,6 +930,10 @@ void main(void)
             if (++tick >= 2) {
                 tick = 0;
                 fit();
+            }
+            if (o_info && ++net >= 5) {
+                net = 0;
+                info();
             }
             if (++sec >= 60) {
                 sec = 0;

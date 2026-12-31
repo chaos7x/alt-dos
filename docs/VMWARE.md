@@ -3,7 +3,7 @@
 Stand 31.12.2026, AT-DOS 6.9 und 6.10. In VMware Fusion auf einem Intel-Mac
 bestätigt (31.12.2026): Installation und Start, Oberfläche, PVSCSI, LSI Logic,
 AHCI und NVMe (auch als Startlaufwerk), Netz mit IPv4 und IPv6, Ton über ES1371,
-freie Maus. **In VMware selbst ungeprüft** sind die Werkzeuge (`VMTOOLS`), USB 3
+freie Maus. **In VMware selbst ungeprüft** sind die Werkzeuge (`VMTOOLS`, bis auf das Ausschalten), USB 3
 und HD Audio; sie liefen nur in QEMU. Auf Macs mit Apple-Prozessor geht es
 nicht, dort startet VMware keine Intel-VMs.
 
@@ -66,7 +66,7 @@ frei. In Fusion bestätigt (31.12.2026). Macht die Maus Ärger, in der
 `CONFIG.SYS` `DEVICE=MOUSE.SYS /NOVM` schreiben, dann ist alles wie bis 6.9:
 Die Maus wird in der VM gefangen.
 
-## Werkzeuge (6.10): Uhr, Ausschalten, Zwischenablage, Auflösung
+## Werkzeuge (6.10): Uhr, Ausschalten, Zwischenablage, Auflösung, IP-Adresse
 
 Die VMware Tools von VMware gibt es für AT-DOS nicht, das Wichtigste daraus hat
 AT-DOS selbst. „VMware Tools installieren“ im Menü von Fusion also nicht
@@ -82,17 +82,23 @@ es VMware erkennt:
 | Ausschalten, Neustart | „Herunterfahren“ und „Neu starten“ in VMware beenden erst alle Programme (wie `SHUTDOWN`), dann geht die VM aus | `/NOPOWER` |
 | Zwischenablage | Text in beide Richtungen, Oberfläche und Textsitzungen, bis 16 KB (längerer Text wird abgeschnitten). VMware holt und bringt ihn, wenn man zwischen Mac und VM wechselt | `/NOCLIP` |
 | Auflösung | folgt dem Fenster, sobald man seine Größe ändert, von 640×480 bis 1920×1200; braucht `VMSVGA.SYS` und schaltet auf True Color. Die Breite wird auf 8 Punkte abgerundet | `/NORES` |
+| IP-Adresse, Name | VMware erfährt alle IPv4- und IPv6-Adressen, den Rechnernamen und „AT-DOS 6.10“, nach einer Änderung binnen fünf Sekunden (`TCPIP.SYS` muss geladen sein) | `/NOINFO` |
 
 - Die Zwischenablage kennt nur Text im Zeichensatz des Systems. Gedankenstriche,
   runde Anführungszeichen, „…“ und „€“ werden ersetzt (`-`, `"`, `...`, `EUR`),
   was sonst fehlt, wird `?`. Bilder und Dateien gehen nicht.
 - Eine Textsitzung ändert ihre Größe nicht. Steht die Oberfläche hinten, stellt
   sie sich um, sobald sie wieder vorn ist.
+- Die Adresse auf dem Mac abfragen, im Terminal (Pfad der VM anpassen):
+  `"/Applications/VMware Fusion.app/Contents/Library/vmrun" getGuestIPAddress "/Pfad/zur/VM.vmwarevm/Name.vmx"`.
+  ESXi zeigt sie in der Übersicht der VM. Ob und wo die Oberfläche von Fusion
+  sie anzeigt, ist noch nicht geprüft.
 - `VMTOOLS /V` in einer Sitzung zeigt jede Nachricht, wenn der Dienst nicht schon
   läuft (vorher im Task-Manager beenden). Ob er läuft, zeigt die Systemsteuerung
   unter „Dienste“. Ohne VMware beendet er sich mit einer Meldung.
 - **Prüfstufe**: QEMU mit einer nachgebauten Gegenstelle (`tests/vmware/`), denn
-  QEMU selbst kennt diesen Weg nicht. In VMware selbst noch ungeprüft.
+  QEMU selbst kennt diesen Weg nicht. In VMware Fusion bestätigt ist das
+  Ausschalten (31.12.2026), der Rest dort noch ungeprüft.
 - Gemeinsame Ordner gibt es nicht; Dateien gehen über das Netz (SMB, FTP).
 
 Aufbau in `docs/TREIBER.md` „VMware-Werkzeuge“.

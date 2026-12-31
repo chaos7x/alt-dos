@@ -1182,10 +1182,11 @@ Weiterarbeit der 286-Linie (freigegeben: `5.0` bis `5.8.2`, neueste: `v5.8.2`).
 - VMware-Werkzeuge (6.10, 31.12.2026): `DEVICE=VMTOOLS.SYS` und
   `RUN=VMTOOLS.EXE` übernehmen die Uhrzeit vom Wirt (auch nach dem Aufwachen),
   schalten sauber aus und starten neu, teilen die Zwischenablage (Text, 16 KB)
-  und passen die Auflösung der Oberfläche dem Fenster an. Schalter `/NOTIME`,
-  `/NOPOWER`, `/NOCLIP`, `/NORES`, `/V`. SETUP trägt beides ein, wenn es VMware
-  erkennt. Geprüft in QEMU mit nachgebauter Gegenstelle, in VMware selbst noch
-  nicht (`docs/VMWARE.md`)
+  und passen die Auflösung der Oberfläche dem Fenster an; VMware erfährt
+  IP-Adressen und Rechnernamen. Schalter `/NOTIME`, `/NOPOWER`, `/NOCLIP`,
+  `/NORES`, `/NOINFO`, `/V`. SETUP trägt beides ein, wenn es VMware
+  erkennt. Geprüft in QEMU mit nachgebauter Gegenstelle, in VMware
+  selbst nur das Ausschalten (`docs/VMWARE.md`)
 - Grafik-DDI (6.6, 17.12.2026): eine feste, versionierte Schnittstelle
   für alle 2D-Treiber – Programme rufen DosDevIOCtl an `DISPLAY$`, der
   Kernel reicht an den angemeldeten Grafiktreiber weiter; `DDI_INFO`
@@ -3271,7 +3272,7 @@ maßgeblich sind die Listen in build.sh):
 | `\DISK9` | keine Diskette, nur auf der Setup-CD (6.10, 31.12.2026): die Bilddekoder aus libavcodec, `MP4.RDR` und `MKV.RDR` (rund 6 MB, `docs/CODEC-AVV.md`); SETUP kopiert sie ab 486 mit Koprozessor und genug Platz |
 
 In der 6.10 umgezogen, weil `ATDOS.SYS` und die Medienteile wuchsen: `TREE.EXE`
-auf Diskette 2, `WHOIS.EXE` auf 7, `AVI.RDR` auf 4.
+auf Diskette 2, `WHOIS.EXE` auf 7 (mit `VMTOOLS` auf 5), `AVI.RDR` auf 4.
 
 Alle tragen im Stamm `SETUP.ID` (Nummer, belegte KB je Diskette –
 so viele Zahlen, wie es Disketten gibt; SETUP fragt sie der Reihe nach ab;

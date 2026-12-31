@@ -11,6 +11,7 @@
  *                app = toolbox oder toolbox-dnd
  *   log          je Zeile: "RPCI Text", "TCLO app Antwort"; Binaeres als \xx
  *   bin.NNNN     RPCI-Nachrichten "copypaste.transport ..." im Original
+ *   nic.NNNN     ebenso "SetGuestInfo  10 ..." (Karten und Adressen)
  *   timeoff      Sekunden, um die die Uhr des Wirts verstellt ist
  *   kein         Anfaenge von RPCI-Befehlen, die der Wirt nicht kennt
  *   version      Antwort auf vmx.capability.copypaste_version
@@ -77,11 +78,12 @@ static void vr_rpci(struct vr_chan *c)
     g_auto(GStrv) l = g_strsplit(kein ? kein : "", "\n", 0);
     int i;
     vr_log("RPCI", "", c->in);
-    if (g_str_has_prefix(c->in->str, "copypaste.transport ")) {
-        g_autofree char *n = g_strdup_printf("bin.%04d", nb++);
+    if (g_str_has_prefix(c->in->str, "copypaste.transport ") || g_str_has_prefix(c->in->str, "SetGuestInfo  10 ")) {
+        gsize ab = c->in->str[0] == 'c' ? 20 : 0;
+        g_autofree char *n = g_strdup_printf("%s.%04d", ab ? "bin" : "nic", nb++);
         g_autofree char *p = g_build_filename(vr_dir(), n, NULL);
         g_autofree char *q = g_strconcat(p, ".neu", NULL);
-        g_file_set_contents(q, c->in->str + 20, c->in->len - 20, NULL);
+        g_file_set_contents(q, c->in->str + ab, c->in->len - ab, NULL);
         g_rename(q, p);
     }
     c->out = g_string_new("1 ");
