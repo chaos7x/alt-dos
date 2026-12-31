@@ -2411,8 +2411,12 @@ BYTE desk_chg(BYTE neu)
 {
     DWORD k = GetSysColor(1);           /* COLOR_BACKGROUND              */
     BYTE m = scr_mode();
-    if (!neu)
-        return pal_rgb(desk_ix) != desk_rgb;
+    if (!neu) {                         /* auch: naehere Farbe da (Excel */
+        if (pal_rgb(desk_ix) == desk_rgb && pal_rgb(rgb2c(k)) == desk_rgb)
+            return 0;                   /* mit voller Palette beendet)   */
+        desk_md = 0xFF;                 /* beim Zeichnen neu waehlen     */
+        return 1;
+    }
     if (m != desk_md || k != desk_key || pal_rgb(desk_ix) != desk_rgb) {
         desk_md = m;
         desk_key = k;

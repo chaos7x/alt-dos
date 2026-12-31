@@ -664,10 +664,14 @@ unverändert.
 kurz falsche Farben, bis er neu gezeichnet war. `pal_realize` lässt ihn jetzt vor
 dem Laden des DAC auf einen freien Platz mit seiner Farbe umziehen (`desk_slot`,
 `desk_to`, `desk_move`, `flush_now`); belegt eine Palette alle Plätze, nimmt er die
-nächste bleibende Farbe. Mit Muster oder Hintergrundbild kann er weiter kurz
+nächste Farbe. Mit Muster oder Hintergrundbild kann er weiter kurz
 aufblitzen. QEMU mit 256 Farben: PowerPoint beim Öffnen dicht abgelichtet, der
 Desktop bleibt gleich; R_PAL (16 und 256 Farben) 0 ungeklärt, R_MSG und R_USER
 bytegleich zum Stand davor.
+Danach berichtigt (Build 240.912 hatte den Fehler): Nach dem Beenden von Excel 5,
+das alle Plätze belegt, blieb der Desktop auf dem ausgewichenen Türkis;
+`desk_chg` wählt jetzt neu, sobald es eine nähere Farbe gibt. QEMU: Excel aus dem
+Programm-Manager gestartet und beendet, der Desktop ist wieder blau.
 
 **Nachtrag: Hänger mit vollen 16 MB** (gemeldet am 31.12.2026, VMware mit
 256 MB): Office fror samt Mauszeiger ein, mit einer 16-MB-VM nicht (deren BIOS
