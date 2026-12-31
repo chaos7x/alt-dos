@@ -297,7 +297,7 @@ OS/2 1.2 lief mit HPFS auf 286ern mit 2–4 MB – auch historisch stimmig.
   eingerichtet“ meldet. Geprüft in QEMU: Aktualisieren von 5.9 auf HPFS,
   mitten im Kopieren und bei der Fertigmeldung hart beendet (`hpfsck.py`
   0 Fehler, vorher 4647; CHKDSK läuft beim nächsten Start), ebenso ext3
-  (`e2fsck -fn`). 6.8.3 und 5.x haben den Fehler noch.
+  (`e2fsck -fn`). 6.8.3 und 5.8.2 haben den Fehler noch (behoben auch in 5.9 und 5.x).
 - Belegung über die Band-Bitmaps (Suche ab einem Hinweis: Daten hinter
   dem letzten Bereich der Datei, Fnodes beim Verzeichnis), Dnodes zuerst
   aus dem Verzeichnisband. Geschrieben wird sofort, Bitmaps am Ende jedes
