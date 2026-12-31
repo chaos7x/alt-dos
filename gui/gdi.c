@@ -330,6 +330,10 @@ static BYTE rgb2c_calc(DWORD rgb)
             d = cdist(rgb, pal_rgb(c));
             if (d < bd) { bd = d; best = c; }
         }
+        for (i = 0; i < 4 && !hc; i++) {    /* Zusatzfarben von Windows,   */
+            d = cdist(rgb, xtra[i]);        /* sonst wird Creme zu Weiss   */
+            if (d < bd) { bd = d; best = 251 + i; }
+        }
         return (BYTE)best;
     }
     i = ((WORD)(BYTE)rgb + 16) >> 5;
