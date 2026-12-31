@@ -2329,6 +2329,9 @@ und der Suchpfad der Kompatibilitätsbox; Disketten und DGROUP von SETUP vorher 
 (386) offen (auch 5.8, 5.9 und 6.8) – Setup-CD: Platte mit aktiver Partition, aber ohne
 Startcode (MBR oder Startsektor leer) gilt als nicht startfähig, vorher Sprung in Nullen nach
 5 s ohne Taste (main 03539101, `hd_check` in boot/cdboot.asm; Datei hier gleich, 286-Code).
+(387) offen (auch 5.8 und 6.8) – Systemfeld von Dokumentfenstern wie Windows 3.1: kurzer
+Strich, `OBM_CLOSE` flach, Bitmaps in der Menüzeile bündig am Rand (main 92f5ee47,
+`ui_sysbar`/`ui_updown`/`bar_item` in gui/menu.c, gui/user.c; 286-tauglicher Code).
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
