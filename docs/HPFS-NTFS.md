@@ -288,6 +288,16 @@ OS/2 1.2 lief mit HPFS auf 286ern mit 2–4 MB – auch historisch stimmig.
   sich selbst), Attribute/Zeit (SETINFO), Bezeichnung, BMAP (Loop,
   Auslagerung), Sauber-Bit im Spareblock (STATE: gesetzt beim ersten
   Schreiben, gelöscht beim Herunterfahren).
+  Fehler behoben (31.12.2026, 6.9 und 6.10, alle Module): Die Marke lag wie
+  die Daten im Platten-Cache. Ging der Rechner in den ersten Sekunden nach
+  dem Schreiben aus, war das Laufwerk beschädigt und galt trotzdem als
+  sauber, die Prüfung beim Start blieb aus. `mod_state` (`kernel/modfs.c`)
+  schreibt sie jetzt sofort: „in Benutzung“ vor den Daten, „sauber“ nach
+  ihnen. SETUP schreibt außerdem alles auf die Platte, bevor es „AT-DOS ist
+  eingerichtet“ meldet. Geprüft in QEMU: Aktualisieren von 5.9 auf HPFS,
+  mitten im Kopieren und bei der Fertigmeldung hart beendet (`hpfsck.py`
+  0 Fehler, vorher 4647; CHKDSK läuft beim nächsten Start), ebenso ext3
+  (`e2fsck -fn`). 6.8.3 und 5.x haben den Fehler noch.
 - Belegung über die Band-Bitmaps (Suche ab einem Hinweis: Daten hinter
   dem letzten Bereich der Datei, Fnodes beim Verzeichnis), Dnodes zuerst
   aus dem Verzeichnisband. Geschrieben wird sofort, Bitmaps am Ende jedes
