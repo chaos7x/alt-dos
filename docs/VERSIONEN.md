@@ -544,17 +544,13 @@ CONFIG und Diagnose zeigen dreistellige Neben * 10 richtig (main 45e6e2f7).
 Vorgesehen sind Neuerungen der 6.10, die der 286 kann, zuerst der Pfad des
 eigenen Programms (Merkliste 378); der Umfang ist noch nicht entschieden.
 
-<<<<<<< HEAD
-## 5.9 (freigegeben 31.12.2026, Zweig `5.9`, Release `v5.9`)
-=======
 Umgesetzt:
 
 - Textprogramme liegen in `\DOS\COMMAND`, SETUP und SYS räumen beim
   Aktualisieren auf (entschieden am 31.12.2026, `docs/WERKZEUGE.md`
   „Textprogramme“, main d7218851).
 
-## 5.9 (Testfassung `test-5.9`, Zweig `5.9`, seit 31.12.2026)
->>>>>>> 31be09a3 (Textprogramme liegen in \DOS\COMMAND, Suchpfad, Setup und SYS dazu (5.10))
+## 5.9 (freigegeben 31.12.2026, Zweig `5.9`, Release `v5.9`)
 
 Testfassung und Freigabe am 31.12.2026; ein Push auf `5.9` baut per CI das
 Release `v5.9` (`--latest=false`), `v5.8.2` bleibt daneben stehen. Quellen wie
