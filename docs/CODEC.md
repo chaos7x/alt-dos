@@ -77,7 +77,7 @@ gewöhnlicher 32-Bit-Code: `tests/codec/gcc.sh` übersetzt sie mit GCC für den
 Auftrag des Nutzers: Formate nicht in PLAY fest verdrahten, sondern im
 System anmelden, für 6.x und 7.x gleich, Win16 nur als Hülle darüber.
 
-    PLAY.EXE   MEDIA.EXE        (FAPI-Programme)
+    PLAY.EXE   PLAYER.EXE       (FAPI-Programme)
          └──────┬──────┘
           apps/medlib.c          liest, dekodiert, gibt aus
           apps/codreg.c          Liste der Module (auch MSACM.DLL)
@@ -110,7 +110,7 @@ System anmelden, für 6.x und 7.x gleich, Win16 nur als Hülle darüber.
   entfernt den eigenen Eintrag.
 - Welcher Leser eine Datei bekommt, entscheidet zuerst die Endung, dann
   der Inhalt. Eine falsche Endung stört also nicht.
-- Die **Medienwiedergabe** nimmt für alles, was ein Leser nennt, den Dienst,
+- (6.9; seit 6.10 Medienplayer, der alles über die Bibliothek spielt.) Die **Medienwiedergabe** nimmt für alles, was ein Leser nennt, den Dienst,
   für AVI, WAV, MIDI und CD weiter MCI (das PCM jenseits von 16 Bit Stereo
   über `WAVEDEC.DLL` umrechnen lässt). Der Dateidialog fragt die Liste ab;
   ein neues Modul erscheint dort von selbst.

@@ -6,7 +6,7 @@
  *
  * Eigene DLL neben MSACM.DLL: Hier ruft der Tonthread, dort das Programm -
  * mit gemeinsamen Daten kaemen sie sich in die Quere. Und sie laeuft ohne
- * WIN16.DLL, denn auch die Medienwiedergabe spielt AVI. Geladen wird sie
+ * WIN16.DLL, denn auch Programme der Oberflaeche spielen AVI. Geladen wird sie
  * (DosLoadModule, gui/mmdec.c) mit dem ersten verdichteten Ton.
  *
  * SS ungleich DS (-zu): keine nahen Zeiger auf lokale Variablen.

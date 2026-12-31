@@ -640,19 +640,6 @@ def i_popup():
     return p
 
 
-def i_media():
-    """Medienwiedergabe: Filmstreifen mit Spielzeichen"""
-    p = Pic()
-    p.rect(2, 6, 29, 25, BLK, DGRY)
-    for x in range(4, 29, 4):                   # Lochreihen
-        p.rect(x, 7, x + 1, 8, WHT)
-        p.rect(x, 23, x + 1, 24, WHT)
-    p.rect(4, 10, 27, 21, CYN)                  # Bild
-    for i in range(8):                          # Dreieck "Spielen"
-        p.vline(12 + i, 11 + i // 2, 20 - i // 2, DGRN)
-    return p
-
-
 def i_player():
     """Filmplayer: Bild mit Spielzeichen, darunter die Leiste"""
     p = Pic()
@@ -894,7 +881,7 @@ ICONS = {
     'CPDESK': i_cpdesk, 'CPPORT': i_cpport, 'CPSYS': i_cpsys, 'CPNETZ': i_cpnetz, 'CPCURSOR': i_cpcursor,
     'CPKONSOL': i_cpkonsol, 'CPDIENST': i_cpdienst, 'CPMIDI': i_cpmidi, 'CPCODEC': i_cpcodec,
     'CPANZ': i_cpanz, 'CPDRUCK': i_cpdruck, 'SOUNDREC': i_soundrec,
-    'CDPLAYER': i_cdplayer, 'POPUP': i_popup, 'MEDIA': i_media, 'PLAYER': i_player,
+    'CDPLAYER': i_cdplayer, 'POPUP': i_popup, 'PLAYER': i_player,
     'DISKMAN': i_diskman, 'DEVMGR': i_devmgr, 'CFGEDIT': i_cfgedit, 'PIFEDIT': i_pifedit, 'REGEDIT': i_regedit,
     'TASKMGR': i_taskmgr,
     'WINHELP': i_winhelp,

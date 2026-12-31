@@ -34,8 +34,7 @@ Click a green word to open that topic. In most programs F1 takes you straight to
 [[MESSAGES|Messages]] :: short notes to other computers on the network
 
 == Sound and video
-[[PLAYER|Movie Player]] :: movies (MPEG) and music
-[[MEDIA|Media Player]] :: video, sound and MIDI
+[[PLAYER|Media Player]] :: movies, music, MIDI and audio CDs
 [[CDPLAYER|CD Player]] :: audio CDs
 [[SOUNDREC|Sound Recorder]] :: record sounds
 [[CTLMIDI|MIDI Mapper]] :: assign MIDI channels

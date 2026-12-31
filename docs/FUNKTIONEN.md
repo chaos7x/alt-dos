@@ -180,7 +180,7 @@ Weiterarbeit der 286-Linie (freigegeben: `5.0` bis `5.8.1`, neueste: `v5.8.1`).
   einstellbarer MIDI-Mapper und Klangbank der AWE32/64 (6.8, Systemsteuerung), MCI
   (waveaudio mit record/save, sequencer, cdaudio, avivideo mit AVI in
   RLE8, MS Video 1 und Cinepak samt Ton, 6.6) und mmio, MSVIDEO (DrawDib,
-  Video für Windows 1.1; seit 6.8 mit Dekompressoren IC* und MCIWnd) – Medienwiedergabe und
+  Video für Windows 1.1; seit 6.8 mit Dekompressoren IC* und MCIWnd) – Medienplayer und
   Klangrecorder aus Windows 3.1 spielen;
   DLLs zur Laufzeit mit LibEntry, LZEXPAND, VER – die Systemsteuerung aus
   Windows 3.1 öffnet alle Bereiche; TrueType-Schriften mit eigenem
@@ -447,16 +447,13 @@ Weiterarbeit der 286-Linie (freigegeben: `5.0` bis `5.8.1`, neueste: `v5.8.1`).
   von Windows 3.1, FX-Prozess, Gruppe Zubehör): WAV öffnen, abspielen,
   aufnehmen (Audio-FAPI, 11025 Hz/8 Bit/mono, bis 512 KB), vor/nach der
   Stelle löschen, lauter/leiser/umkehren, speichern; `docs/MULTIMEDIA.md`
-- Medienwiedergabe (`MEDIA.EXE`, 6.6, eigener Entwurf, FX-Prozess,
-  Gruppe Zubehör, Diskette 5): Videos (AVI), Klänge (WAV), MIDI und
-  Audio-CDs über MCI, Leiste zum Springen, Spielen/Pause/Stopp,
-  Wiederholen; Videos im eigenen Fenster; `MEDIA Datei` spielt gleich;
-  `docs/MULTIMEDIA.md` Stufe 4
-- Filmplayer (`PLAYER.EXE`, 6.10, eigener Entwurf, FX-Prozess, Gruppe
-  Zubehör, Diskette 8): MPEG-1-Filme (`.MPG`, Video-CD), DivX 3 und
-  MS-MPEG4 v2 (`.AVI`, auch in einer `.MPG`) und die Musikdateien
-  der Medienwiedergabe; Vollbild, Einzelbild vor und zurück, Timecode, Sprung
-  auf Zeit oder Bild; `PLAYER Datei` spielt gleich; `docs/MEDIEN.md`
+- Medienplayer (`PLAYER.EXE`, 6.10, eigener Entwurf, FX-Prozess, Gruppe
+  Zubehör, Diskette 8), ersetzt die Medienwiedergabe `MEDIA.EXE` der 6.6
+  bis 6.9: MPEG-1-Filme (`.MPG`, Video-CD), AVI mit DivX 3, MS-MPEG4 v2,
+  Cinepak, Video 1, RLE oder unkomprimiert, Musikdateien (MP3, M4A, FLAC, WAV
+  usw.), MIDI (`.MID`, `.RMI`) und Audio-CDs; Vollbild, Einzelbild vor und
+  zurück, Timecode, Sprung auf Zeit oder Bild, Lautstärke; `PLAYER Datei` bzw.
+  `PLAYER cdda:` spielt gleich; `docs/MEDIEN.md`
 - Vorschaubilder von Filmen im Datei-Manager (6.10): Feld unter dem
   Verzeichnisbaum, geholt von `THUMB.EXE` im Hintergrund, abschaltbar;
   `docs/MEDIEN.md` „Vorschaubilder“
@@ -3162,7 +3159,7 @@ MP2 über den 32-Bit-Dekoder `\DOS\SYSTEM\MP3.COD` (`/H` halbe Abtastrate,
 `/M` Mono, `/T` Rechenzeit messen, `docs/CODEC.md`), ebenso M4A (AAC-LC,
 ALAC), AAC, FLAC, Ogg Vorbis, Opus und WMA 1/2 über `\DOS\SYSTEM\AV.COD` (libavcodec aus
 FFmpeg 8.0, LGPL-2.1+, braucht einen 486 mit Koprozessor, flüssig ab
-Pentium, `docs/CODEC-AV.md`). Beide spielt auch die Medienwiedergabe, mit
+Pentium, `docs/CODEC-AV.md`). Beide spielt auch der Medienplayer, mit
 Zeit und Springen. Welche Dateileser (`*.RDR`) und Dekoder (`*.COD`) es
 gibt, zeigt und ändert `CODECS` (`/ADD`, `/OFF`, `/DEL`; Registry
 `…\Control\MediaCodecs`, `docs/CODEC.md` „Codec-Dienst“). Verdichtete

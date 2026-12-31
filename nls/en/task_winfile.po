@@ -248,7 +248,7 @@ msgstr "The target disk will be overwritten. Continue?"
 msgid "Laufwerk nicht bereit - kein DatentrΣger eingelegt."
 msgstr "Drive not ready - no disk inserted."
 
-msgid "Keine Dateien auf dieser CD (Audio-CD?). Abspielen mit dem CD-Spieler oder der Medienwiedergabe."
+msgid "Keine Dateien auf dieser CD (Audio-CD?). Abspielen mit dem CD-Spieler oder dem Medienplayer."
 msgstr "No files on this CD (audio CD?). Play it with the CD Player or the Media Player."
 
 msgid "Fehler beim AuswΣhlen des Laufwerks."

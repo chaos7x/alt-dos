@@ -296,7 +296,7 @@ static short ext_is(const char *n, const char *list)
     return 0;
 }
 static const char progs[] = "EXE COM BAT CMD PIF";
-static const char docs[] = "TXT INI CFG LOG MAC C H ASM INC BAS PAS MD LST ME DOC SYS WRI WAV MID AVI MP3 MP2 MPA M4A M4B MP4 AAC FLAC FLA OGG OGA OPUS OPU AIF AIFF AIFC WMA MPG MPEG MPE M1V DIVX CRD CLP TRM CAL REC HLP";
+static const char docs[] = "TXT INI CFG LOG MAC C H ASM INC BAS PAS MD LST ME DOC SYS WRI WAV MID RMI AVI MP3 MP2 MPA M4A M4B MP4 AAC FLAC FLA OGG OGA OPUS OPU AIF AIFF AIFC WMA MPG MPEG MPE M1V DIVX CRD CLP TRM CAL REC HLP";
 
 /* Zuordnung: WIN.INI [Extensions] (Programm ^.ext), sonst eingebaut */
 static int assoc(const char *file, char *cmd, WORD n)
@@ -318,8 +318,8 @@ static int assoc(const char *file, char *cmd, WORD n)
         return 1;
     }
     if (ext_is(file, docs)) {
-        scopy(cmd, ext_is(file, "WAV MID MP3 MP2 MPA M4A M4B MP4 AAC FLAC FLA OGG OGA OPUS OPU AIF AIFF AIFC WMA") ? "MEDIA.EXE" :
-                   ext_is(file, "MPG MPEG MPE M1V AVI DIVX") ? "PLAYER.EXE" :
+        scopy(cmd, ext_is(file, "WAV MID RMI MP3 MP2 MPA M4A M4B MP4 AAC FLAC FLA OGG OGA OPUS OPU AIF AIFF AIFC WMA "
+                                "MPG MPEG MPE M1V AVI DIVX") ? "PLAYER.EXE" :
                    ext_is(file, "CRD") ? "CARDFILE.EXE" :
                    ext_is(file, "CLP") ? "CLIPBRD.EXE" :
                    ext_is(file, "TRM") ? "TERMINAL.EXE" :
@@ -2642,7 +2642,7 @@ static void set_drive(short d)
     }
     if (!FAPI_FAILED(DosQFSInfo(d, &fs)) && fs.bsize == 2048 && !fs.sectors) {
         err("Keine Dateien auf dieser CD (Audio-CD?). Abspielen mit dem CD-Spieler "
-            "oder der Medienwiedergabe.");
+            "oder dem Medienplayer.");
         return;
     }
     if (FAPI_FAILED(DosSelectDisk(d))) {

@@ -26,7 +26,7 @@ msgid "Registry: Eintrag nicht geschrieben"
 msgstr "Registry: entry not written"
 
 msgid ""
-"CODECS - Dateileser und Dekoder für PLAY und die Medienwiedergabe\r\n"
+"CODECS - Dateileser und Dekoder für PLAY und den Medienplayer\r\n"
 "\r\n"
 "CODECS                    zeigt, was es gibt\r\n"
 "CODECS /ADD Datei [...]   Modul anmelden (*.RDR, *.COD); Endungen bzw.\r\n"

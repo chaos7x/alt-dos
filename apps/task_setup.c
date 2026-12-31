@@ -2341,6 +2341,7 @@ static const struct { const char *from, *to; unsigned long crc; } old_nam[] = {
     { "DOS\\DRUCKMAN.EXE", "DOS\\PRINTMAN.EXE", 0 },
     { "DOS\\KLANGREC.EXE", "DOS\\SOUNDREC.EXE", 0 },
     { "DOS\\CDSPIEL.EXE", "DOS\\CDPLAYER.EXE", 0 },
+    { "DOS\\MEDIA.EXE", "DOS\\PLAYER.EXE", 0 },    /* 6.10: ersetzt      */
     { "DOS\\SCHONER.SCR", "DOS\\ATSAVER.SCR", 0 },
     { "DOS\\GLOCKE.WAV", "DOS\\BELL.WAV", 0xB849CA36UL },
     { "DOS\\HINWEIS.WAV", "DOS\\NOTICE.WAV", 0x2F3EAE95UL },

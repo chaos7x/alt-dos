@@ -16,7 +16,7 @@
 #ifndef CODEC_H
 #define CODEC_H
 
-#define CODEC_ABI   0x0103              /* Haupt- und Nebenfassung; Neues nur
+#define CODEC_ABI   0x0104              /* Haupt- und Nebenfassung; Neues nur
                                            hinten, Nullen heissen "nicht da" */
 #define CODEC_BASE  0x10000UL           /* dorthin ist jeder Block gelinkt   */
 #define CODEC_PAD   64                  /* so viele lesbare Byte muessen hinter der
@@ -142,7 +142,8 @@ struct codec_vreq {
     cod_u32        layout;              /* CVL_*                             */
     cod_u32        depth;               /* Bit je Wert, 8 oder mehr (16 Bit je
                                            Wert, rechtsbuendig)              */
-    cod_u32        matrix;              /* 0 unbekannt, 1 BT.601, 2 BT.709   */
+    cod_u32        matrix;              /* 0 unbekannt, 1 BT.601, 2 BT.709,
+                                           3 Cinepak (1.4)                   */
     cod_u32        range;               /* 0 = 16..235, 1 = 0..255           */
     /* CX_VDRAW: das zuletzt gelieferte Bild umrechnen */
     cod_u32        dw, dh;              /* so gross waere das ganze Bild     */
@@ -163,6 +164,8 @@ struct codec_vreq {
 #define CP_START    0x0004              /* hier beginnt ein Paket            */
 #define CP_END      0x0008              /* und hier ist es zu Ende           */
 #define CP_LAST     0x0010              /* dahinter kommt nichts mehr        */
+#define CP_SIDE     0x0020              /* 1.4: kein Bild, sondern eine neue Farb-
+                                           tabelle (AVI "xxpc")              */
 #define CV_SKIPB    0x0001              /* Bilder auslassen, auf die sich keines
                                            bezieht (Rechner zu langsam)      */
 #define CV_SKIPREF  0x0002              /* alles bis zum naechsten I-Bild    */
@@ -177,7 +180,9 @@ struct codec_vreq {
 #define CVL_420     1                   /* Farbe halb so breit und hoch      */
 #define CVL_422     2                   /* halb so breit                     */
 #define CVL_444     3
-#define CVL_RGB     4                   /* plane[0] in CVF_* (depth)         */
+#define CVL_RGB     4                   /* nur plane[0]: depth 8 (Farbtabelle),
+                                           16 (555), 24 oder 32. pitch darf
+                                           negativ sein (1.4)                */
 #define CVF_PAL     8                   /* 1 Byte: Farbwuerfel r * 36 + g * 6 + b,
                                            je 0..5, gerastert                */
 #define CVF_555     15                  /* 2 Byte                            */

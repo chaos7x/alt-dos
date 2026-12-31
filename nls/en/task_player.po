@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # apps/task_player.c, Englisch (docs/MEHRSPRACHIG.md)
 
-msgid "Filmplayer\000\000"
-msgstr "Movie Player"
+msgid "Medienplayer"
+msgstr "Media Player"
 
 msgid "Datei hierher ziehen oder Strg+O"
 msgstr "Drop a file here or press Ctrl+O"
@@ -33,6 +33,9 @@ msgstr "Not enough memory."
 
 msgid "Die Soundkarte fehlt oder ist belegt."
 msgstr "Sound card missing or in use."
+
+msgid "Keine Audio-CD eingelegt."
+msgstr "No audio CD inserted."
 
 msgid "Das Bild ist zu gro▀."
 msgstr "Picture too large."
@@ -102,6 +105,12 @@ msgstr "One frame b&ack\t,"
 
 msgid "Ein Bild v&or\t.\000\000\000\000\000"
 msgstr "One frame f&orward\t."
+
+msgid "Vor&ige Spur\tBild auf\000\000\000\000"
+msgstr "Pre&vious Track\tPage Up"
+
+msgid "&NΣchste Spur\tBild ab\000\000\000"
+msgstr "&Next Track\tPage Down"
 
 msgid "&Gehe zu...\tStrg+G"
 msgstr "&Go to...\tCtrl+G"

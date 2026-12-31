@@ -43,11 +43,30 @@ struct md;
 typedef unsigned long (*MDCLOCK)(struct md *m);
 typedef void (*MDSHOW)(struct md *m);   /* pic.cur und cur sind neu          */
 
+/* Quelle, die nicht aus Spuren mit Dekoder besteht (MIDI, Audio-CD): Das Programm
+   nennt in md.exts, welche es mitbringt. Stelle, Zustand, Springen und Pause gehen
+   ueber dieselben Aufrufe wie bei Filmen, dahinter stehen diese */
+struct md_ext {
+    const char *what;                   /* Endungen fuer den Dialog, "" = keine */
+    /* 0, Fehler oder CS_UNKNOWN = gehoert mir nicht; setzt total, items, chan */
+    unsigned (*open)(struct md *m, const char *path);
+    void     (*close)(struct md *m);
+    /* an die Stelle ms (in md.item), play = 0: dort stehenbleiben */
+    unsigned (*run)(struct md *m, unsigned long ms, unsigned play);
+    void     (*pause)(struct md *m);    /* md.base ist schon die Stelle      */
+    unsigned long (*where)(struct md *m);
+    unsigned (*poll)(struct md *m);     /* 1 = zu Ende gespielt              */
+};
+extern const struct md_ext md_midi;     /* medmidi.c: .MID, .RMI             */
+extern const struct md_ext md_cd;       /* medcd.c: Pfad "cdda:" bzw. "cdda:D" */
+extern const char *md_midimap;          /* Pfad der MIDIMAP.INI, 0 = ohne    */
+
 struct md {
     /* ---- setzt das Programm, danach md_open ---- */
     MDSHOW        show;                 /* 0: Bilder nicht dekodieren        */
     MDCLOCK       clock;                /* 0: Vorgabe                        */
     void         *user;
+    const struct md_ext *const *exts;   /* weitere Quellen, Ende 0; 0 = keine */
     unsigned      fmt;                  /* CVF_*: Format der Bilder          */
     unsigned      maxw, maxh;           /* Bild hoechstens so gross, 0 = wie im
                                            Film (Vorschau)                   */
@@ -63,6 +82,10 @@ struct md {
     unsigned char state;                /* MDS_*                             */
     unsigned char seek;                 /* kann springen                     */
     unsigned char hasv, hasa;
+    unsigned char chan;                 /* AUDMIX_*: Regler fuer diese Quelle */
+    unsigned char items, item, first;   /* Stuecke (CD: Spuren): letztes, das
+                                           gespielte, erstes; 0 = nur eins. total
+                                           und Stelle gelten dann je Stueck  */
     unsigned      err;                  /* CB_*, CS_* oder MDE_*             */
     unsigned      verr, aerr;           /* warum Bild bzw. Ton fehlt, obwohl der
                                            Film eine solche Spur hat         */
@@ -78,6 +101,7 @@ struct md {
     volatile unsigned gaps;             /* der Ring lief leer                */
     unsigned long ticks, smp;           /* Tondekoder: 1/100 s, Werte je Kanal */
     /* ---- innen ---- */
+    const struct md_ext *x;             /* diese Quelle spielt               */
     unsigned      file, rst, tmp;
     struct cs_rdr rd;
     struct rdr_req rq;
@@ -109,6 +133,7 @@ struct md {
 #define MDS_END     4                   /* zu Ende gespielt                  */
 #define MDE_NOAUD   32                  /* Soundkarte fehlt oder ist belegt  */
 #define MDE_SIZE    33                  /* Bild zu gross                     */
+#define MDE_NOCD    35                  /* kein CD-Laufwerk oder keine Audio-CD */
 #define MDE_NONE    34                  /* nichts davon ist zu spielen       */
 
 unsigned md_open(struct md *m, const char *path);       /* 0 oder CB_*, CS_*, MDE_* */
@@ -117,6 +142,7 @@ unsigned md_play(struct md *m);
 void md_pause(struct md *m);
 unsigned md_seek(struct md *m, unsigned long ms);
 unsigned md_goto(struct md *m, unsigned long frame);    /* genau dieses Bild */
+unsigned md_item(struct md *m, unsigned n);             /* Stueck n waehlen */
 void md_step(struct md *m, int n);      /* hoechstens +-1000 Bilder, haelt an */
 unsigned md_poll(struct md *m);         /* regelmaessig rufen: MDS_*         */
 unsigned long md_ms(struct md *m);      /* Stelle                            */
@@ -127,4 +153,11 @@ unsigned long md_msf(struct md *m, unsigned long ms);           /* und zurueck *
    Drop-Frame mit ; vor dem Bild */
 void md_tctext(struct md *m, unsigned long frame, char *out);
 int  md_tcframe(struct md *m, const char *s, unsigned long *frame);     /* 1 = gut */
+
+/* ---- fuer Quellen (md_ext): Threads des Films, t = 0-3 ---- */
+int  md_start(struct md *m, unsigned t, void (*fn)(void), void *sp);
+struct md *md_booted(void);             /* als erstes im Thread              */
+void md_prty(unsigned cls, int delta);
+void md_leave(struct md *m, unsigned t);        /* Ende des Threads          */
+void md_halt(struct md *m);             /* alle beenden, sie sehen md.halt   */
 #endif

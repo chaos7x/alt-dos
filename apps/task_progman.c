@@ -526,8 +526,7 @@ static void defaults(void)
     def_item(gi, "Rechner\0\0\0", "CALC.EXE", "", 0);
     def_item(gi, "Klangrecorder\0", "SOUNDREC.EXE", "", 0);
     def_item(gi, "CD-Spieler", "CDPLAYER.EXE", "", 0);
-    def_item(gi, "Medienwiedergabe", "MEDIA.EXE", "", 0);
-    def_item(gi, "Filmplayer\0\0", "PLAYER.EXE", "", 0);
+    def_item(gi, "Medienplayer", "PLAYER.EXE", "", 0);
     def_item(gi, "Kartei\0\0", "CARDFILE.EXE", "", 0);      /* osFree */
     def_item(gi, "Schreibprogramm", "WRITE.EXE", "", 0);
     def_item(gi, "Paintbrush", "PBRUSH.EXE", "", 0);
@@ -562,7 +561,8 @@ static void defaults(void)
 static const char *const ren_prg[] = {
     "PROGRAMM", "PROGMAN", "DATEIEN", "WINFILE", "NOTIZEN", "NOTEPAD",
     "UHR", "CLOCK", "RECHNER", "CALC", "DRUCKMAN", "PRINTMAN",
-    "KLANGREC", "SOUNDREC", "CDSPIEL", "CDPLAYER", "SCHONER", "ATSAVER", 0 };
+    "KLANGREC", "SOUNDREC", "CDSPIEL", "CDPLAYER", "SCHONER", "ATSAVER",
+    "MEDIA", "PLAYER", 0 };             /* 31.12.2026: ersetzt, nicht umbenannt */
 static const char *const ren_wav[] = {
     "GLOCKE", "bell", "HINWEIS", "notice", "STOPP", "stop",
     "FRAGE", "question", "STERN", "star", "ATENDE", "atend", 0 };
@@ -626,7 +626,7 @@ static void ren_sec(const char *sec, const char *const *tab)
 }
 static void ren_ini(void)
 {
-    if (GuiGetProfileInt_(INI, "Settings", "Names", 0) >= 1)
+    if (GuiGetProfileInt_(INI, "Settings", "Names", 0) >= 2)
         return;
     ren_chk = 1;
     ren_sec("sounds", ren_wav);
@@ -635,13 +635,21 @@ static void ren_ini(void)
     if (renamed(ren_prg, line, sizeof(line)))
         GuiWriteProfile("SYSTEM.INI", "boot", "SCRNSAVE.EXE", line);
     ren_chk = 0;
-    GuiWriteProfile(INI, "Settings", "Names", "1");
+    GuiWriteProfile(INI, "Settings", "Names", "2");
 }
 
+/* der Medienplayer, gleich in welchem Verzeichnis */
+static short is_player(const char *s)
+{
+    short n = slen(s);
+    return n >= 10 && ieq(s + n - 10, "PLAYER.EXE") &&
+           (n == 10 || s[n - 11] == '\\' || s[n - 11] == ':');
+}
 static void load(void)
 {
     char key[6], sec[20], f[16];
     const char *s;
+    BYTE med;
     short i, k;
     ng = 0;
     for (i = 0; i < NGRP; i++) {
@@ -659,6 +667,7 @@ static void load(void)
         secname(sec, i);
         g[i].n = 0;
         ng++;
+        med = 0;
         for (k = 0; k < NITEM; k++) {
             struct item *it = it_slot(i);
             if (!it)
@@ -669,7 +678,13 @@ static void load(void)
             s = field(line, it->title, sizeof(it->title));
             s = field(s, it->cmd, sizeof(it->cmd));
             s = field(s, it->icon, sizeof(it->icon));
-            renamed(ren_prg, it->cmd, sizeof(it->cmd));
+            if (renamed(ren_prg, it->cmd, sizeof(it->cmd)) && is_player(it->cmd)) {
+                med = 1;                /* der Player hat die Medienwiedergabe
+                                           ersetzt und steht nur einmal da   */
+                if (ieq(it->title, "Medienwiedergabe"))
+                    scpy(it->title, "Medienplayer", sizeof(it->title));
+            } else if (med && is_player(it->cmd))
+                continue;
             renamed(ren_prg, it->icon, sizeof(it->icon));
             s = field(s, f, sizeof(f));
             it->idx = (BYTE)atoi_(f);

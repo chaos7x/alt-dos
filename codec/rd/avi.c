@@ -24,7 +24,7 @@ typedef cod_u32 u32;
 
 struct trk {
     u8  id, kind, vbr, peek;            /* Strom; RK_*; je Stueck gezaehlt;
-                                           I-Bild am ersten Byte: 1 MS-MPEG4 */
+                                           I-Bild ohne Index: PK_*           */
     u32 format, fpos, flen;             /* Angaben fuer den Dekoder          */
     u32 num, den;                       /* Ton: Einheiten -> Werte; Bild:
                                            Dauer eines Bilds                 */
@@ -33,7 +33,11 @@ struct trk {
     unsigned short chans, bits, w, h;
     u32 n;                              /* Lesestelle in Einheiten           */
 };
-struct cp { u32 at; u8 walk; u32 n[NTRK]; };
+#define PK_ALL  0                       /* jedes                             */
+#define PK_MP4  1                       /* am ersten Byte                    */
+#define PK_CVID 2                       /* an der Art des ersten Streifens   */
+#define PK_ONE  3                       /* nur das erste ist sicher          */
+struct cp { u32 at; u8 walk; u32 pal; u32 n[NTRK]; };
 struct st {
     unsigned short h, ntrk, vt;
     u32 fp, end;                        /* fuer FAPI_SEEK; Dateilaenge       */
@@ -49,7 +53,10 @@ struct st {
     u8  walk;
     unsigned short wn;
     u32 n[NTRK];                        /* Stand davor                       */
-    u8  et, ekey;                       /* Eintrag: Spur, I-Bild             */
+    u8  et, ekey, epal;                 /* Eintrag: Spur, I-Bild, Farbtabelle */
+    u8  nokey;                          /* dem Index ist da nicht zu trauen  */
+    u32 epp;                            /* juengste Farbtabelle davor        */
+    u32 pal;                            /* diese vor dem naechsten Bild      */
     u32 epos, elen;
     unsigned short ncp, step, since;
     struct cp cp[NCP];
@@ -153,8 +160,10 @@ static u8 track_of(S *s, const u8 RD_FAR *p)
         return NOSTR;
     k = (p[0] - '0') * 10 + p[1] - '0';
     for (i = 0; i < s->ntrk; i++)
-        if (s->t[i].id == k)
+        if (s->t[i].id == k) {
+            s->epal = p[2] == 'p' && p[3] == 'c';
             return (u8)((p[2] == 'w') == (s->t[i].kind == RK_AUDIO) ? i : NOSTR);
+        }
     return NOSTR;
 }
 /* naechstes Stueck einer Spur ab *pos: et, epos (Kopf), elen; *pos dahinter */
@@ -192,10 +201,10 @@ static int chunk(S *s, u32 RD_FAR *pos)
     }
     return 0;
 }
-static u32 units(struct trk RD_FAR *t, u32 len)
+static u32 units(S *s, struct trk RD_FAR *t, u32 len)
 {
     if (t->kind == RK_VIDEO)
-        return 1;
+        return !s->epal;
     if (!t->vbr)
         return t->unit > 1 ? muldiv(len, 1, t->unit) : len;
     if (!len)
@@ -208,6 +217,7 @@ static void enum_at(S *s, unsigned i)
     unsigned k;
     s->at = s->cp[i].at;
     s->walk = s->cp[i].walk;
+    s->epp = s->cp[i].pal;
     s->since = 0;
     for (k = 0; k < NTRK; k++)
         s->n[k] = s->cp[i].n[k];
@@ -223,9 +233,19 @@ static int enum_next(S *s, BUF *b)
         if (s->walk) {
             if (!chunk(s, &s->at))
                 return 0;
-            s->ekey = 1;
-            if (s->t[s->et].peek)
+            switch (s->t[s->et].peek) {
+            case PK_MP4:
                 s->ekey = (u8)(s->elen && (p = see(s, s->epos + 8, 1)) != 0 && !(*p & 0xC0));
+                break;
+            case PK_CVID:
+                s->ekey = (u8)(s->elen > 10 && (p = see(s, s->epos + 18, 1)) != 0 && *p == 0x10);
+                break;
+            case PK_ONE:
+                s->ekey = !s->n[s->et];
+                break;
+            default:
+                s->ekey = 1;
+            }
             return 1;
         }
         if (s->at >= s->idxn) {
@@ -245,7 +265,7 @@ static int enum_next(S *s, BUF *b)
         s->et = track_of(s, p);
         if (s->et == NOSTR)
             continue;
-        s->ekey = p[4] >> 4 & 1;
+        s->ekey = (u8)(s->nokey ? !s->n[s->et] : p[4] >> 4 & 1);
         s->epos = s->base + w4(p + 8);
         s->elen = w4(p + 12);
         return 1;
@@ -254,7 +274,9 @@ static int enum_next(S *s, BUF *b)
 static void enum_ok(S *s)
 {
     unsigned i, k;
-    s->n[s->et] += units(&s->t[s->et], s->elen);
+    if (s->epal && s->et == s->vt)
+        s->epp = s->epos;
+    s->n[s->et] += units(s, &s->t[s->et], s->elen);
     if (++s->since < s->step)
         return;
     s->since = 0;
@@ -270,6 +292,7 @@ static void enum_ok(S *s)
     i = s->ncp++;
     s->cp[i].at = s->at;
     s->cp[i].walk = s->walk;
+    s->cp[i].pal = s->epp;
     for (k = 0; k < NTRK; k++)
         s->cp[i].n[k] = s->n[k];
 }
@@ -288,7 +311,15 @@ static u32 vformat(struct trk RD_FAR *t, u32 c)
         c = ID('d','i','v','3');
     else if (c == ID('d','i','v','2'))
         c = ID('m','p','4','2');
-    t->peek = c == ID('d','i','v','3') || c == ID('m','p','4','2');
+    else if (!c || c == ID('r','g','b',' ') || c == ID('r','a','w',' '))
+        c = ID('d','i','b',' ');
+    else if (c == 1 || c == 2 || c == ID('r','l','e',' '))
+        c = ID('m','r','l','e');
+    else if (c == ID('m','s','v','c') || c == ID('w','h','a','m'))
+        c = ID('c','r','a','m');
+    t->peek = c == ID('d','i','v','3') || c == ID('m','p','4','2') ? PK_MP4 :
+              c == ID('c','v','i','d') ? PK_CVID :
+              c == ID('m','r','l','e') || c == ID('c','r','a','m') ? PK_ONE : PK_ALL;
     return c;
 }
 static u32 aformat(BUF *b, unsigned len)
@@ -345,6 +376,10 @@ static void stream(S *s, unsigned id, u32 q, u32 f, u32 flen, BUF *b)
         t->total = len;
         t->fpos = f + 40;
         t->flen = n - 40;
+        if (t->peek > PK_MP4 || t->format == ID('d','i','b',' ')) {
+            t->fpos = f;                /* samt Kopf und Farbtabelle         */
+            t->flen = flen > 1064 ? 1064 : flen;
+        }
         if (s->vt == 0xFFFF)
             s->vt = s->ntrk;
     } else if (type == ID('a','u','d','s') && n >= 16) {
@@ -380,10 +415,11 @@ static int r_open(S *s, struct rdr_req RD_FAR *r)
     BUF *p;
     BUF *b = r->buf;
     u32 q, n, e, id, sh = 0, frames = 0, m0 = 0, m1 = 0;
-    unsigned nstr = 0;
+    unsigned nstr = 0, i, k;
     s->h = r->file;
     s->end = NONE;
     s->end = fsize(s);
+    s->pal = NONE;
     s->bat = s->wat = NONE;
     s->vt = 0xFFFF;
     if (r->size < sizeof(struct rdr_req) || r->bufsize < RD_MINBUF)
@@ -444,10 +480,20 @@ static int r_open(S *s, struct rdr_req RD_FAR *r)
         else if ((p = see(s, n, 4)) == 0 || w4(p) != id)
             s->idxn = 0;                /* unbrauchbar                       */
     }
+    /* Alte Schreiber nennen oft jedes Bild vollstaendig. Bei Video 1 und RLE sieht man
+       den Bildern nichts an: dann gilt nur das erste */
+    if (s->idxn && s->vt != 0xFFFF && s->t[s->vt].peek == PK_ONE) {
+        nstr = rdf(s, s->idx, b, 256 * 16) >> 4;
+        for (i = k = 0; i < nstr; i++)
+            if (track_of(s, b + (i << 4)) == s->vt && !s->epal && !(b[(i << 4) + 4] & 16))
+                k++;
+        s->nokey = !k;
+    }
     s->step = 128;
     s->ncp = 1;
     s->cp[0].at = s->idxn ? 0 : s->movi;
     s->cp[0].walk = !s->idxn;
+    s->cp[0].pal = NONE;
     for (n = 0; n < NTRK; n++)
         s->cp[0].n[(unsigned)n] = 0;
     if (s->vt != 0xFFFF && frames > s->t[s->vt].total)
@@ -465,7 +511,7 @@ static int r_track(S *s, struct rdr_req RD_FAR *r)
     struct rdr_track RD_FAR *q = (struct rdr_track RD_FAR *)r->buf;
     struct trk RD_FAR *t;
     unsigned i;
-    if (r->track >= s->ntrk || r->bufsize < sizeof(*q) + 256)
+    if (r->track >= s->ntrk || r->bufsize < sizeof(*q) + 1064)
         return RDR_ERR;
     t = &s->t[r->track];
     for (i = 0; i < sizeof(*q); i++)
@@ -511,15 +557,27 @@ static void r_next(S *s, struct rdr_req RD_FAR *r)
         i = s->et;
         t = &s->t[i];
         s->cn = t->n;
-        t->n += units(t, s->elen);
+        t->n += units(s, t, s->elen);
         if (r->mask && !(r->mask >> i & 1))
             continue;
         s->cflags = CP_START | CP_PTS;
-        if (i == s->vt && s->wait) {
+        if (s->epal && i == s->vt)
+            s->cflags = CP_START | CP_SIDE;
+        else if (i == s->vt && s->wait) {
             if (s->cn < s->key)
                 continue;
             s->wait = 0;
             s->cflags |= CP_KEY;
+            if (s->pal != NONE) {       /* erst die Farben, dann dieses Bild */
+                s->gp = s->epos;
+                s->wait = 1;
+                t->n = s->cn;
+                see(s, s->pal, 8);
+                s->epos = s->pal;
+                s->elen = w4(s->b + (unsigned)(s->pal - s->bat) + 4);
+                s->pal = NONE;
+                s->cflags = CP_START | CP_SIDE;
+            }
         }
         s->cur = (u8)i;
         s->pay = s->epos + 8;
@@ -564,6 +622,7 @@ static int r_seek(S *s, struct rdr_req RD_FAR *r)
     unsigned i, k, c;
     s->left = 0;
     s->wait = 0;
+    s->pal = NONE;
     if (r->track >= s->ntrk)
         return RDR_ERR;
     if (r->pts.hi & 0x80000000UL)
@@ -588,12 +647,13 @@ static int r_seek(S *s, struct rdr_req RD_FAR *r)
     for (i = c; ; i--) {
         enum_at(s, i);
         while (enum_next(s, r->buf)) {
-            if (s->et == s->vt) {
+            if (s->et == s->vt && !s->epal) {
                 if (s->n[s->vt] > want || (i < c && s->n[s->vt] >= s->cp[i + 1].n[s->vt]))
                     break;
                 if (s->ekey && s->elen) {
                     kn = s->n[s->vt];
                     kp = s->epos;
+                    s->pal = s->epp;
                 }
             }
             enum_ok(s);
@@ -685,6 +745,7 @@ short RDRENTRY(struct rdr_req *r)
     case RD_SEEK:                       /* nur an den Anfang                 */
         s->gp = s->movi;
         s->left = s->wait = 0;
+        s->pal = NONE;
         for (i = 0; i < NTRK; i++)
             s->t[i].n = 0;
         r->pos = 0;

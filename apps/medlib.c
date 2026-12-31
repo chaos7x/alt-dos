@@ -204,13 +204,13 @@ static void q_free(struct md_q *q)
 
 /* ---- Threads ------------------------------------------------------------- */
 static struct md *volatile boot;
-static struct md *booted(void)
+struct md *md_booted(void)
 {
     struct md *m = boot;
     boot = 0;
     return m;
 }
-static int start(struct md *m, unsigned t, void (*fn)(void), void *sp)
+int md_start(struct md *m, unsigned t, void (*fn)(void), void *sp)
 {
     m->th[t].ip = (unsigned)fn;
     m->th[t].cs = m->th[t].ss = m->th[t].ds = 0;
@@ -230,7 +230,7 @@ static int start(struct md *m, unsigned t, void (*fn)(void), void *sp)
     return 1;
 }
 /* Leser und Ton rechnen wenig, duerfen aber nicht auf das Bild warten */
-static void prty(unsigned cls, int delta)
+void md_prty(unsigned cls, int delta)
 {
     struct fapi_prty pr;
     pr.scope = PRTYS_THREAD;
@@ -240,7 +240,7 @@ static void prty(unsigned cls, int delta)
     pr.id = 0xFFFF;
     DosSetPrty(&pr);
 }
-static void leave(struct md *m, unsigned t)
+void md_leave(struct md *m, unsigned t)
 {
     m->live[t] = 0;
     DosExitThread(0);
@@ -248,10 +248,10 @@ static void leave(struct md *m, unsigned t)
 
 static void reader(void)
 {
-    struct md *m = booted();
+    struct md *m = md_booted();
     struct md_q *q, *o;
     int v, a;
-    prty(0, 2);
+    md_prty(0, 2);
     while (!m->halt) {
         a = m->hasa && m->playing && !m->aend;
         v = m->hasv && !m->vend;
@@ -282,7 +282,7 @@ static void reader(void)
         }
     }
     m->vq.eof = m->aq.eof = 1;
-    leave(m, T_READ);
+    md_leave(m, T_READ);
 }
 
 /* ---- Bild ---------------------------------------------------------------- */
@@ -346,7 +346,7 @@ static void draw(struct md *m, unsigned b)
 }
 static void video(void)
 {
-    struct md *m = booted();
+    struct md *m = md_booted();
     unsigned long rn[MD_NBUF], next = m->target, t, due;
     unsigned head = 0, tail = 0, cnt = 0, part = 0, first = 1, need = 1, rc, opt, last = 0;
     head = tail = (m->pic.cur + 1) % MD_NBUF;
@@ -426,7 +426,7 @@ static void video(void)
         head = (head + 1) % MD_NBUF;
         cnt++;
     }
-    leave(m, T_VIDEO);
+    md_leave(m, T_VIDEO);
 }
 
 /* ---- Ton ----------------------------------------------------------------- */
@@ -437,14 +437,14 @@ static void video(void)
 /* oeffnet die Karte selbst (sie gehoert dem Thread) */
 static void card(void)
 {
-    struct md *m = booted();
+    struct md *m = md_booted();
     struct fapi_audfmt cur;
     long full = 0;
     unsigned long smp = 0, ms0 = 0;     /* Werte seit dem Formatwechsel      */
     unsigned k, n, on = 0, dry = 0, nfull = 0, gone = 0;
     cur.rate = 0;
     m->lt = DosQTicks();
-    prty(PRTYC_TIMECRITICAL, 0);
+    md_prty(PRTYC_TIMECRITICAL, 0);
     while (!m->halt && !m->halta) {
         n = DosQTicks();
         k = n - m->lt;
@@ -525,7 +525,7 @@ static void card(void)
     m->left = 0;
     sysclock(m, m->base + m->played);   /* weiter nach der Uhr des Rechners  */
     m->aend = 1;
-    leave(m, T_CARD);
+    md_leave(m, T_CARD);
 }
 /* Platz fuer ein Stueck bis outmax? stellt rpos um */
 static int ring_room(struct md *m)
@@ -572,7 +572,7 @@ static int ring_wait(struct md *m, unsigned char *run)
                 return 0;
         } else if (m->vready || !m->hasv) {
             *run = 1;
-            if (!start(m, T_CARD, card, m->stkw + sizeof(m->stkw)))
+            if (!md_start(m, T_CARD, card, m->stkw + sizeof(m->stkw)))
                 return 0;
         }
         DosSleep(10);
@@ -602,7 +602,7 @@ static void silence(struct md *m, unsigned long d, unsigned n, unsigned rate, un
 }
 static void audio(void)
 {
-    struct md *m = booted();
+    struct md *m = md_booted();
     struct codec_req __far *q = m->aa.req;
     struct rec __far *p;
     unsigned have = 0, off = 0, part = 0, i, n, k, got = 0, eof = 0, packet, t;
@@ -610,7 +610,7 @@ static void audio(void)
     unsigned long pos = m->apos, d;     /* Stelle des naechsten Werts        */
     unsigned char run = 0, idle = 0;
     int rc;
-    prty(0, 1);
+    md_prty(0, 1);
     packet = m->rq.ntracks ? m->at.flags & RT_PACKET : m->rq.flags & RF_PACKET;
     while (!ASTOP(m)) {
         if (!eof && (packet ? !have : have < inmin)) {
@@ -713,7 +713,7 @@ static void audio(void)
     while (!run && !m->measure && !ASTOP(m) && m->rhead != m->rtail) {
         if (m->vready || !m->hasv) {    /* kuerzer als der Ring              */
             run = 1;
-            start(m, T_CARD, card, m->stkw + sizeof(m->stkw));
+            md_start(m, T_CARD, card, m->stkw + sizeof(m->stkw));
         } else
             DosSleep(10);
     }
@@ -721,11 +721,11 @@ static void audio(void)
         sysclock(m, m->base);
         m->aend = 1;
     }
-    leave(m, T_AUDIO);
+    md_leave(m, T_AUDIO);
 }
 
 /* ---- Anfangen und Aufhoeren ---------------------------------------------- */
-static void halt(struct md *m)
+void md_halt(struct md *m)
 {
     m->halt = 1;
     while (m->live[0] || m->live[1] || m->live[2] || m->live[3])
@@ -736,8 +736,15 @@ static void halt(struct md *m)
 static unsigned run(struct md *m, unsigned long frame, unsigned long ms, int play)
 {
     unsigned long want;
-    halt(m);
+    unsigned r;
+    md_halt(m);
     m->err = 0;
+    if (m->x) {
+        m->base = ms;
+        r = m->err = m->x->run(m, ms, play);
+        m->state = r ? MDS_STOP : play ? MDS_PLAY : MDS_PAUSE;
+        return r;
+    }
     if (m->hasv) {
         if (m->frames && frame >= m->frames)
             frame = m->frames - 1;
@@ -779,11 +786,11 @@ static unsigned run(struct md *m, unsigned long frame, unsigned long ms, int pla
     m->playing = (unsigned char)play;
     sysclock(m, ms);
     m->state = play ? MDS_PLAY : MDS_PAUSE;
-    if (start(m, T_READ, reader, m->stk[0] + sizeof(m->stk[0])) &&
-        (!m->hasv || start(m, T_VIDEO, video, m->stk[1] + sizeof(m->stk[1]))) &&
-        (m->aend || start(m, T_AUDIO, audio, m->stka + sizeof(m->stka))))
+    if (md_start(m, T_READ, reader, m->stk[0] + sizeof(m->stk[0])) &&
+        (!m->hasv || md_start(m, T_VIDEO, video, m->stk[1] + sizeof(m->stk[1]))) &&
+        (m->aend || md_start(m, T_AUDIO, audio, m->stka + sizeof(m->stka))))
         return 0;
-    halt(m);
+    md_halt(m);
     m->state = MDS_STOP;
     return m->err;
 }
@@ -793,7 +800,9 @@ unsigned long md_ms(struct md *m)
     unsigned long t = m->base;
     if (m->hasv)
         return md_fms(m, m->cur);
-    if (m->state == MDS_PLAY)
+    if (m->x && m->state == MDS_PLAY)
+        t = m->x->where(m);
+    else if (m->state == MDS_PLAY)
         t = m->aend ? m->base + m->played : now(m);
     return m->total && t > m->total ? m->total : t;
 }
@@ -801,8 +810,10 @@ unsigned md_play(struct md *m)
 {
     if (m->state == MDS_PLAY || m->state == MDS_EMPTY)
         return 0;
-    if (m->state == MDS_END)
+    if (m->state == MDS_END) {
+        m->item = m->first;
         return run(m, 0, 0, 1);
+    }
     return run(m, m->cur, m->base, 1);
 }
 void md_pause(struct md *m)
@@ -810,6 +821,11 @@ void md_pause(struct md *m)
     if (m->state != MDS_PLAY)
         return;
     m->base = md_ms(m);
+    if (m->x) {
+        m->x->pause(m);
+        m->state = MDS_PAUSE;
+        return;
+    }
     m->halta = 1;                       /* Bild und Leser bleiben stehen     */
     m->playing = 0;
     while (m->live[T_AUDIO] || m->live[T_CARD])
@@ -828,6 +844,13 @@ unsigned md_seek(struct md *m, unsigned long ms)
         ms = m->total;
     return md_goto(m, m->hasv ? md_msf(m, ms) : ms);
 }
+unsigned md_item(struct md *m, unsigned n)
+{
+    if (m->state == MDS_EMPTY || n < m->first || n > m->items)
+        return 0;
+    m->item = (unsigned char)n;
+    return run(m, 0, 0, m->state == MDS_PLAY);
+}
 void md_step(struct md *m, int n)
 {
     if (!m->hasv || !n)
@@ -843,10 +866,18 @@ void md_step(struct md *m, int n)
 }
 unsigned md_poll(struct md *m)
 {
+    if (m->x) {
+        if (m->state == MDS_PLAY && m->x->poll(m)) {
+            m->base = m->total;
+            md_halt(m);
+            m->state = MDS_END;
+        }
+        return m->state;
+    }
     if (m->state == MDS_PLAY && !m->live[T_VIDEO] && !m->live[T_AUDIO] &&
         !m->live[T_CARD] && m->aend) {
         m->base = md_ms(m);
-        halt(m);
+        md_halt(m);
         m->state = MDS_END;
     }
     return m->state;
@@ -907,7 +938,7 @@ unsigned md_format(struct md *m, unsigned fmt)
     unsigned r, play = m->state == MDS_PLAY;
     if (!m->hasv)
         return 0;
-    halt(m);
+    md_halt(m);
     pic_free(m);
     m->fmt = fmt;
     r = pic_new(m);
@@ -922,7 +953,10 @@ unsigned md_format(struct md *m, unsigned fmt)
 
 void md_close(struct md *m)
 {
-    halt(m);
+    md_halt(m);
+    if (m->x)
+        m->x->close(m);
+    m->x = 0;
     cbx_close(&m->va);
     cbx_close(&m->aa);
     q_free(&m->vq);
@@ -1073,6 +1107,21 @@ unsigned md_open(struct md *m, const char *path)
     m->total = m->frames = m->cur = m->dropped = m->base = m->target = 0;
     m->ticks = m->smp = 0;
     m->verr = m->aerr = m->gaps = m->heard = m->seek = 0;
+    m->items = m->item = m->first = 0;
+    m->chan = AUDMIX_WAVE;
+    m->err = 0;
+    for (i = 0; m->exts && m->exts[i]; i++) {
+        m->x = m->exts[i];
+        r = m->x->open(m, path);
+        if (!r) {
+            m->item = m->first;
+            m->state = MDS_STOP;
+            return 0;
+        }
+        m->x = 0;
+        if (r != CS_UNKNOWN)
+            return m->err = r;
+    }
     m->file = DosOpen(path);
     if (FAPI_FAILED(m->file)) {
         m->file = 0;

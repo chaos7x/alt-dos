@@ -28,6 +28,8 @@ AT-DOS 6.10 (seit 31.12.2026 auf `main`, die 6.9 hat ihren eigenen Zweig):
 Punkt passt nicht in die acht Zeichen). VER zeigt dazu „FAPI-Version 6.100“.
 Vorgesehen: `docs/FAHRPLAN.md` „6.10“. Schon auf `main`:
 - `DosGetModName(0, b)` nennt auch FX-Programmen ihren eigenen Pfad.
+- Medienplayer `PLAYER.EXE` statt Medienwiedergabe `MEDIA.EXE`: Filme (MPEG-1, DivX 3,
+  alte AVI-Formate), Musik, MIDI, Audio-CD (`docs/MEDIEN.md`).
 - FAPI32-Programme der 7.x (Text und Fenster) starten unverändert (`docs/FAPI32S.md`).
 - SCSI-Controller von QEMU, Proxmox und VMware: `PVSCSI.SYS`, `MPTSCSI.SYS`,
   `MEGASAS.SYS`; die Setup-CD startet auch von einem CD-Laufwerk an einem

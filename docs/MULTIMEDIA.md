@@ -247,7 +247,7 @@ prüft der Kernel zuerst die Geräteart (FAPI_ERR_DENIED, wenn nicht
 2048er-Blöcke). Dazu zeigte der Datei-Manager bei einer reinen Audio-CD
 „0 KB von 4.294.967.294 KB frei“ (`dem_cd_size` gab die unbekannte
 Größe FFFFFFFFh des Treibers weiter) – jetzt 0, und der Datei-Manager
-verweist auf CD-Spieler/Medienwiedergabe. Nachgestellt und geprüft in
+verweist auf CD-Spieler/Medienwiedergabe (seit 6.10 Medienplayer). Nachgestellt und geprüft in
 86Box `n386` mit ZIP 250 an SCSI-ID 2 und der Test-CD an ID 3.
 
 ATAPI-CD in 86Box (18.12.2026): `IDE.SYS` fand das CD-ROM am `ide_isa`
@@ -361,6 +361,10 @@ frames/milliseconds, set audio all on/off, setaudio on/off, window
 nach). `MCI_WAIT` gibt seit 18.12.2026 während des Wartens die Sperre
 des Tonzustands ab (`mm_lkfree`/`mm_lkback`): vorher fütterte nur die
 Warteschleife nach, und mit AVI stockte der Ton auf dem 386.
+
+Seit 6.10 (31.12.2026) gibt es `MEDIA.EXE` nicht mehr, der Medienplayer
+`PLAYER.EXE` ersetzt es (`docs/MEDIEN.md`); MCI für Win16 bleibt. Der folgende
+Absatz beschreibt die 6.6 bis 6.9.
 
 **Medienwiedergabe** `MEDIA.EXE` (`apps/task_media.c`, FX-Programm der
 Oberfläche, Gruppe Zubehör, Diskette 8; eigener Entwurf): Datei öffnen

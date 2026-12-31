@@ -1,13 +1,14 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 /*
- * PLAYER - Filmplayer der Oberflaeche (6.10, docs/MEDIEN.md)
+ * PLAYER - Medienplayer der Oberflaeche (6.10, docs/MEDIEN.md)
  *
  * Menueleiste, Bild, unten eine schmale Leiste mit Knoepfen, Stelle, Zeit
  * und Lautstaerke; im Vollbild nur das Bild, die Leiste kommt mit der Maus.
  * Alles Schwere macht die Medien-Bibliothek (medlib.h) in ihren Threads,
  * das Bild zeichnet die Oberflaeche (guivid.c) - hier steht nur die
- * Bedienung. Musik spielt er ebenso, dann ohne Bild.
- * Aufruf: PLAYER [Datei] - mit Datei spielt er gleich. FX-Prozess.
+ * Bedienung. Musik, MIDI-Dateien (medmidi.c) und Audio-CDs (medcd.c) spielt
+ * er ebenso, dann ohne Bild. Aufruf: PLAYER [Datei | cdda:[Laufwerk]] - damit
+ * spielt er gleich. FX-Prozess.
  */
 #include "fapi.h"
 #include "atgui.h"
@@ -16,10 +17,13 @@
 #include "medlib.h"
 #include "../include/guiproto.h"
 #include "../codec/muldiv.h"
+#define MIXINI_PARSE
+#include "../include/mixini.h"
 
 #define ID_OPEN     1
 #define ID_CLOSE    2
 #define ID_EXIT     3
+#define ID_CD       4
 #define ID_PLAY     10
 #define ID_STOP     11
 #define ID_FWD      12
@@ -28,6 +32,8 @@
 #define ID_BACK5    15
 #define ID_GOTO     16
 #define ID_LOOP     17
+#define ID_PREV     18                  /* Spur der CD                       */
+#define ID_NEXT     19
 #define ID_HALF     20
 #define ID_ONE      21
 #define ID_TWO      22
@@ -43,12 +49,14 @@
 #define B_TIME  4
 #define B_VOL   8
 
-static const char app[] = "Filmplayer\0\0";     /* Platz: "Movie Player" */
+static const char app[] = "Medienplayer";
 static HWND hmain, hpic, hbar;
 static HMENU hmenu, mplay, mview, mfile;
 static HBRUSH bface, bdark;
 static HFONT font;
 static struct md med;
+static const struct md_ext *const exts[] = { &md_midi, &md_cd, 0 };
+static unsigned char item_;             /* angezeigte Spur                   */
 static GUIVIDEO vid;
 static char name[80];
 static unsigned char open_, loop_, tc_, full_, drag_, hidden_, barup_, novol_;
@@ -153,9 +161,9 @@ static void bar_draw(HDC dc, unsigned what)
         } else
             tri(dc, 8, 13, 6, 1);
         fill(dc, BW + 7, 9, BW + 16, 18, open_ ? blk : bdark);
-        if (!open_ || !med.hasv)
+        k = open_ && (med.hasv || med.items);
+        if (!k)
             GuiSelectObjectB(dc, bdark);
-        k = open_ && med.hasv;
         tri(dc, 2 * BW + 6, 13, 6, -1);
         fill(dc, 2 * BW + 14, 8, 2 * BW + 16, 19, k ? blk : bdark);
         fill(dc, 3 * BW + 6, 8, 3 * BW + 8, 19, k ? blk : bdark);
@@ -264,6 +272,15 @@ static void vid_open(void)
     GuiVideoRect(&vid, r.left, r.top, r.right, r.bottom);
     GuiVideoShow(&vid, med.pic.cur);
 }
+static void put(char *t, unsigned v, unsigned n)
+{
+    char b[3], *p = b;
+    if (v > 9)
+        *p++ = (char)('0' + v / 10 % 10);
+    *p++ = (char)('0' + v % 10);
+    *p = 0;
+    scat(t, b, n);
+}
 static void pic_paint(HDC dc)
 {
     static char t[120];
@@ -296,6 +313,12 @@ static void pic_paint(HDC dc)
         scopy(t, "Datei hierher ziehen oder Strg+O", sizeof(t));
     else
         scopy(t, name, sizeof(t));
+    if (open_ && med.items) {           /* "Audio-CD - Spur 3 von 12"        */
+        scat(t, " - Spur ", sizeof(t));
+        put(t, med.item, sizeof(t));
+        scat(t, " von ", sizeof(t));
+        put(t, med.items, sizeof(t));
+    }
     GuiDrawTextB(dc, t, -1, &r, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
 }
 
@@ -314,9 +337,12 @@ static void layout(void)
 static void menus(void)
 {
     WORD g = open_ ? 0 : MF_GRAYED, v = open_ && med.hasv ? 0 : MF_GRAYED, i;
+    WORD k = open_ && med.items ? 0 : MF_GRAYED;
     GuiEnableMenuItem(hmenu, ID_CLOSE, g);
     for (i = ID_PLAY; i <= ID_GOTO; i++)
         GuiEnableMenuItem(hmenu, i, i == ID_FWD || i == ID_BACK ? v : g);
+    GuiEnableMenuItem(hmenu, ID_PREV, k);
+    GuiEnableMenuItem(hmenu, ID_NEXT, k);
     for (i = ID_HALF; i <= ID_TWO; i++)
         GuiEnableMenuItem(hmenu, i, full_ ? MF_GRAYED : v);
     GuiEnableMenuItem(hmenu, ID_TC, v);
@@ -427,6 +453,7 @@ static void err_box(unsigned e)
              e == CB_NOFPU ? "Dieses Format braucht einen Koprozessor." :
              e == CB_NOMEM ? "Der Speicher reicht nicht." :
              e == MDE_NOAUD ? "Die Soundkarte fehlt oder ist belegt." :
+             e == MDE_NOCD ? "Keine Audio-CD eingelegt." :
              e == MDE_SIZE ? "Das Bild ist zu gro\xDF." :
              "Der Dekoder nimmt die Datei nicht an.", sizeof(t));
     if (e == CS_NORDR || e == CB_NOFILE) {
@@ -449,21 +476,31 @@ static void do_close(void)
     name[0] = 0;
     GuiSetWindowText(hmain, app);
 }
-/* AVI mit einem Verfahren, das nur MCI kennt (Cinepak, Video 1, RLE ...): die
-   Medienwiedergabe spielt es */
-static int handover(const char *path)
+/* Regler der Quelle: Musik und Film, MIDI oder CD haben je einen eigenen */
+static void vol_get(void)
 {
-    static char cmd[128];
-    const char *b = base_name((char *)path);
-    unsigned n = slen(b);
-    if (n < 4 || !same(b + n - 4, ".AVI") || slen(path) + 11 >= sizeof(cmd))
-        return 0;
-    scopy(cmd, "MEDIA.EXE ", sizeof(cmd));
-    scat(cmd, path, sizeof(cmd));
-    if (GuiExecDir(cmd, SW_SHOWNORMAL, "") < 32)
-        return 0;
-    GuiPostMessage(hmain, WM_CLOSE, 0, 0);
-    return 1;
+    unsigned v = AudMixer(open_ ? med.chan : AUDMIX_WAVE, 0xFFFF);
+    novol_ = v > 100;
+    vol = novol_ ? 0 : v;
+}
+/* Sound Blaster 16 und andere beginnen mit stummem CD-Eingang. Hat nie jemand den
+   Regler gestellt (MIXER.INI), ist das keine Absicht */
+static void unmute(void)
+{
+    static char b[MIX_MAX];
+    unsigned char v[MIX_N];
+    unsigned h, n;
+    v[med.chan] = MIX_NONE;
+    cs_path(cs_mod_path, "MIXER.INI");
+    h = DosOpen(cs_mod_path);
+    if (!FAPI_FAILED(h)) {
+        n = DosRead(h, b, sizeof(b));
+        DosClose(h);
+        if (!FAPI_FAILED(n))
+            mix_parse(b, n, v);
+    }
+    if (v[med.chan] == MIX_NONE)
+        AudMixer(med.chan, 75);
 }
 static void do_open(const char *path)
 {
@@ -475,14 +512,12 @@ static void do_open(const char *path)
     f = GuiVideoFormat(0);
     med.fmt = f ? f : CVF_PAL;
     med.show = on_show;
+    med.exts = exts;
     e = md_open(&med, o);
-    if ((e == CS_NODEC || (!e && med.verr == CS_NODEC)) && handover(path)) {
-        md_close(&med);
-        return;
-    }
     if (!e) {
         open_ = 1;
-        scopy(name, base_name((char *)path), sizeof(name));
+        scopy(name, med.items ? "Audio-CD" : base_name((char *)path), sizeof(name));
+        item_ = med.item;
         scopy(t, name, sizeof(t));
         scat(t, " - ", sizeof(t));
         scat(t, app, sizeof(t));
@@ -494,6 +529,11 @@ static void do_open(const char *path)
                 pw = (short)muldiv(pw, med.vt.anum, med.vt.aden);
             if (pw <= 0)
                 pw = med.pic.w;
+        }
+        vol_get();
+        if (!novol_ && !vol) {
+            unmute();
+            vol_get();
         }
         measure();
         size(2);
@@ -530,12 +570,24 @@ static void go(unsigned long ms)
         err_box(e);
     update();
 }
+/* Spur davor (nach zwei Sekunden: an ihren Anfang) oder dahinter */
+static void skip_item(short n)
+{
+    unsigned e;
+    if (!open_ || !med.items)
+        return;
+    if (n < 0 && (md_ms(&med) >= 2000 || med.item <= med.first))
+        n = 0;
+    if ((e = md_item(&med, med.item + n)) != 0)
+        err_box(e);
+    update();
+}
 static void set_vol(short v)
 {
     if (novol_)
         return;
     vol = v < 0 ? 0 : v > 100 ? 100 : v;
-    AudMixer(AUDMIX_WAVE, vol);
+    AudMixer(open_ ? med.chan : AUDMIX_WAVE, vol);
     bar(B_VOL);
 }
 /* "1:23", "1:02:03", "12,5" (Sekunden) oder Timecode "hh:mm:ss:bb" */
@@ -593,10 +645,16 @@ static void tick(void)
     if (open_) {
         unsigned s = md_poll(&med);
         if (s == MDS_END && was == MDS_PLAY) {
-            if (med.err == MDE_NOAUD)
-                err_box(MDE_NOAUD);
+            if (med.err == MDE_NOAUD || med.err == MDE_NOCD)
+                err_box(med.err);
             else if (loop_)
                 md_play(&med);
+        }
+        if (med.item != item_) {        /* die CD ist in der naechsten Spur  */
+            item_ = med.item;
+            measure();
+            GuiInvalidateRect(hpic, 0, 0);
+            GuiInvalidateRect(hbar, 0, 0);
         }
         if (med.state != was)
             update();
@@ -616,19 +674,39 @@ static void tick(void)
 
 static void command(HWND h, WORD id)
 {
-    static char file[FAPI_PATHLEN], ex[200], fl[480];
+    static char file[FAPI_PATHLEN], ex[240], fl[540], e[12];
+    const char *l;
+    unsigned i;
     switch (id) {
     case ID_OPEN:
         file[0] = 0;
         cs_exts(ex, sizeof(ex));
+        scat(ex, ";*.WAV", sizeof(ex));
+        for (i = 0; exts[i]; i++)
+            for (l = exts[i]->what; *l; ) {
+                l = cs_tok(l, e, sizeof(e));
+                scat(ex, ";*.", sizeof(ex));
+                scat(ex, e, sizeof(ex));
+            }
         scopy(fl, "Filme und Musik|", sizeof(fl));
         scat(fl, ex, sizeof(fl));
         scat(fl, "|Alle Dateien|*.*", sizeof(fl));
         if (GuiFileDialog(h, 0, "\xD6" "ffnen", fl, file, sizeof(file)) && file[0])
             do_open(file);
         break;
+    case ID_CD:
+        do_open("cdda:");
+        break;
+    case ID_PREV:
+        skip_item(-1);
+        break;
+    case ID_NEXT:
+        skip_item(1);
+        break;
     case ID_CLOSE:
         do_close();
+        vol_get();
+        GuiInvalidateRect(hbar, 0, 0);
         GuiInvalidateRect(hpic, 0, 0);
         update();
         break;
@@ -677,7 +755,7 @@ static void command(HWND h, WORD id)
         GuiInvalidateRect(hbar, 0, 0);
         break;
     case ID_INFO:
-        GuiAbout(h, app, "Spielt Filme und Musik.\nAufruf auch als PLAYER Datei.", 0);
+        GuiAbout(h, app, "Spielt Filme, Musik, MIDI-Dateien\nund Audio-CDs.\nAufruf auch als PLAYER Datei.", 0);
         break;
     }
 }
@@ -691,6 +769,8 @@ static WORD key(WORD vk)
     case VK_UP:     set_vol(vol + 5); return 0;
     case VK_DOWN:   set_vol(vol - 5); return 0;
     case VK_HOME:   go(0); return 0;
+    case VK_PRIOR:  return ID_PREV;
+    case VK_NEXT:   return ID_NEXT;
     case VK_ESCAPE: return full_ ? ID_FULL : 0;
     case 0x7A:      return ID_FULL;     /* F11                               */
     case 0xBC:      return ID_BACK;     /* Komma und Punkt: Einzelbild       */
@@ -788,7 +868,12 @@ static long barproc(HWND h, WORD m, WORD wp, DWORD lp)
         n = track(&t);
         if (x < 4 * BW) {
             static const unsigned char id[4] = { ID_PLAY, ID_STOP, ID_BACK, ID_FWD };
-            command(hmain, id[x / BW]);
+            WORD c = id[x / BW];
+            if (med.items && c == ID_BACK)
+                c = ID_PREV;
+            if (med.items && c == ID_FWD)
+                c = ID_NEXT;
+            command(hmain, c);
         } else if (!novol_ && x >= r.right - VW - 10) {
             drag_ = 2;
             GuiSetCapture(h);
@@ -869,12 +954,20 @@ static long mainproc(HWND h, WORD m, WORD wp, DWORD lp)
     return GuiDefWindowProc(h, m, wp, lp);
 }
 
+static int is_cd(const char *s)
+{
+    static const char c[] = "cdda:";
+    unsigned i;
+    for (i = 0; c[i] && (s[i] | 32) == (c[i] | 32); i++)
+        ;
+    return !c[i];
+}
+
 void main(void)
 {
-    static char args[FAPI_ARGLEN], path[260], line[260];
+    static char args[FAPI_ARGLEN], path[260], line[260], mapini[260];
     HMENU m;
     char *a;
-    WORD v;
     if (!GuiInit("PLAYER")) {
         puts("PLAYER l\x84uft nur in der Oberfl\x84" "che (GUI). Ohne Oberfl\x84" "che: PLAY.\r\n");
         DosExit(1);
@@ -882,15 +975,20 @@ void main(void)
     bface = GuiCreateSolidBrush(GuiGetSysColor(15));
     bdark = GuiCreateSolidBrush(GuiGetSysColor(16));    /* COLOR_BTNSHADOW   */
     font = GuiGetStockObject(ANSI_VAR_FONT);
-    v = AudMixer(AUDMIX_WAVE, 0xFFFF);
-    novol_ = v > 100;
-    vol = novol_ ? 0 : v;
+    vol_get();
+    GuiGetWindowsDirectory(path, sizeof(path) - 16);
+    if (path[0] && path[slen(path) - 1] != '\\')
+        scat(path, "\\", sizeof(path));
+    scat(path, "MIDIMAP.INI", sizeof(path));
+    GuiAnsiToOem(path, mapini);
+    md_midimap = mapini;
     GuiRegisterClass("FilmFenster", mainproc, 0, GuiGetStockObject(NULL_BRUSH), 0, 0);
     GuiRegisterClass("FilmBild", picproc, CS_DBLCLKS, GuiGetStockObject(NULL_BRUSH), 0, 0);
     GuiRegisterClass("FilmLeiste", barproc, 0, GuiGetStockObject(NULL_BRUSH), 0, 0);
     hmenu = GuiCreateMenu();
     mfile = GuiCreatePopupMenu();
     GuiAppendMenu(mfile, MF_STRING, ID_OPEN, "\xD6" "&ffnen...\tStrg+O");
+    GuiAppendMenu(mfile, MF_STRING, ID_CD, "&Audio-CD\0");
     GuiAppendMenu(mfile, MF_STRING, ID_CLOSE, "&Schlie\xDF" "en");
     GuiAppendMenu(mfile, MF_SEPARATOR, 0, 0);
     GuiAppendMenu(mfile, MF_STRING, ID_EXIT, "&Beenden");
@@ -902,6 +1000,8 @@ void main(void)
     GuiAppendMenu(mplay, MF_STRING, ID_FWD5, "5 Sekunden &vor\tRechts\0\0\0");
     GuiAppendMenu(mplay, MF_STRING, ID_BACK, "Ein Bild z&ur\xFC" "ck\t,");
     GuiAppendMenu(mplay, MF_STRING, ID_FWD, "Ein Bild v&or\t.\0\0\0\0\0");
+    GuiAppendMenu(mplay, MF_STRING, ID_PREV, "Vor&ige Spur\tBild auf\0\0\0\0");
+    GuiAppendMenu(mplay, MF_STRING, ID_NEXT, "&N\xE4" "chste Spur\tBild ab\0\0\0");
     GuiAppendMenu(mplay, MF_STRING, ID_GOTO, "&Gehe zu...\tStrg+G");
     GuiAppendMenu(mplay, MF_SEPARATOR, 0, 0);
     GuiAppendMenu(mplay, MF_STRING, ID_LOOP, "&Wiederholen\tW");
@@ -940,7 +1040,9 @@ void main(void)
     if (*a == '"')
         word(a, a, FAPI_ARGLEN);
     if (*a) {
-        if (abs_path(a, path))          /* der Server hat ein anderes        */
+        if (is_cd(a))
+            scopy(path, a, sizeof(path));
+        else if (abs_path(a, path))          /* der Server hat ein anderes        */
             scopy(path, a, sizeof(path));       /* aktuelles Verzeichnis     */
         GuiOemToAnsi(path, line);
         do_open(line);

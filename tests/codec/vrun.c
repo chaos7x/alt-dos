@@ -7,6 +7,7 @@
  *                             dem Durchlauf vergleichen
  *   vrun DATEI fuzz n         n-mal mit verfaelschten Byte (ASAN)
  *   vrun DATEI draw f B H     erstes Bild als CX_VDRAW im Format f nach stdout
+ *   vrun DATEI bgr f         alle Bilder als CX_VDRAW im Format f in voller Groesse
  *   vrun DATEI info           Spuren
  *   vrun DATEI speed          nur dekodieren
  * Mit -DCODFILE=... laeuft statt der eingebauten Quelle der fertige Block.
@@ -42,7 +43,7 @@ static unsigned codec_main(struct codec_vreq *q)
 static struct rdr_req r;
 static struct rdr_track tr;
 static struct codec_vreq q;
-static unsigned char *work, buf[0x7000 + CODEC_PAD], head[512];
+static unsigned char *work, buf[0x7000 + CODEC_PAD], head[1200];
 static unsigned left, off, hlen;
 static int vt, last, pf, deny;
 
@@ -53,7 +54,8 @@ static unsigned call(unsigned fn)
     q.work = work;
     return codec_main(&q);
 }
-static void vopen(void)
+static int fuzz;
+static int vopen(void)
 {
     memset(&q, 0, sizeof(q));
     q.in = head;
@@ -61,9 +63,13 @@ static void vopen(void)
     q.format = tr.format;
     q.width = tr.width;
     q.height = tr.height;
-    if (call(CX_VOPEN) != CR_OK)
+    if (call(CX_VOPEN) != CR_OK) {
+        if (fuzz)
+            return 0;
         exit(printf("CX_VOPEN\n"));
+    }
     left = last = 0;
+    return 1;
 }
 static int ropen(int f)
 {
@@ -142,6 +148,24 @@ static int next(unsigned opt, unsigned want)
 static unsigned sum(void)
 {
     unsigned h = 5381, i, x, y, w, c;
+    if (q.layout == CVL_RGB) {
+        static unsigned d[2048];        /* mit den Farben der Tabelle        */
+        struct codec_vreq k = q;
+        for (y = 0; y < k.height; y++) {
+            q.dw = k.width;
+            q.dh = k.height;
+            q.dfmt = 32;
+            q.dpitch = q.outlen = q.dw * 4;
+            q.y0 = y;
+            q.rows = 1;
+            q.out = (void *)d;
+            call(CX_VDRAW);
+            for (x = 0; x < k.width; x++)
+                h = h * 33 ^ d[x];
+        }
+        q = k;
+        return h;
+    }
     for (i = 0; i < 3; i++) {
         w = i ? (q.width + 1) / 2 : q.width;
         c = i ? (q.height + 1) / 2 : q.height;
@@ -155,7 +179,7 @@ int main(int ac, char **av)
 {
     int f = open(av[1], O_RDONLY), rc, i, n;
     const char *m = av[2];
-    static unsigned crc[200000];
+    static unsigned crc[200000], there[200000];
     unsigned y, cnt = 0;
     work = mmap(0, WORK, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
 #ifdef CODFILE
@@ -170,6 +194,7 @@ int main(int ac, char **av)
 #endif
     if (!strcmp(m, "fuzz")) {
         char *d;
+        fuzz = 1;
         unsigned len = lseek(f, 0, SEEK_END), k;
         d = malloc(len);
         for (n = 0; n < atoi(av[3]); n++) {
@@ -183,8 +208,7 @@ int main(int ac, char **av)
             if (write(i, d, k) < 0)
                 return 1;
             fprintf(stderr, "\r%d ", n);
-            if (!ropen(i)) {
-                vopen();
+            if (!ropen(i) && vopen()) {
                 for (k = 0; k < 60 && next(0, 0); k++)
                     ;
                 r.fn = RD_SEEKT;
@@ -240,9 +264,28 @@ int main(int ac, char **av)
         fwrite(o, q.dpitch, q.dh, stdout);
         return 0;
     }
+    if (!strcmp(m, "bgr")) {
+        unsigned char *o;
+        int F = atoi(av[3]), B = F == 8 ? 1 : F == 24 ? 3 : F == 32 ? 4 : 2;
+        while (next(0, 0)) {
+            q.dw = q.width;
+            q.dh = q.height;
+            q.dfmt = F;
+            q.dpitch = q.dw * B;
+            q.y0 = 0;
+            q.rows = q.dh;
+            q.outlen = q.dpitch * q.dh;
+            q.out = o = malloc(q.outlen);
+            if (call(CX_VDRAW))
+                return fprintf(stderr, "draw\n");
+            fwrite(o, q.dpitch, q.dh, stdout);
+            free(o);
+        }
+        return 0;
+    }
     while (next(0, 0)) {
         if (cnt < 200000 && q.pts.lo < 200000)
-            crc[q.pts.lo] = sum();
+            crc[q.pts.lo] = sum(), there[q.pts.lo] = 1;
         cnt++;
         if (!strcmp(m, "yuv")) {
             fprintf(stderr, "%u %c %02u:%02u:%02u:%02u f%u e%u\n", q.pts.lo, "?IPB"[q.type],
@@ -268,6 +311,8 @@ int main(int ac, char **av)
             return 1;
         }
         k = r.pts.lo;
+        while (!there[t])               /* leeres Stueck: das naechste Bild  */
+            t++;
         call(CX_VFLUSH);
         left = last = 0;
         if (!next(CV_CATCH, t) || q.pts.lo != t || sum() != crc[t]) {

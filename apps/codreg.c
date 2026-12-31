@@ -18,6 +18,7 @@ static const char *const stock[] = {
     "DECODER MPEG1.COD mpg1",
     "READER AVI.RDR AVI DIVX",
     "DECODER MSMPEG4.COD div3 mp42",
+    "DECODER OLDVID.COD cvid cram mrle dib",
     "DECODER MP3.COD mp3 mp2 mp1",
     "DECODER WAVE.COD msad imaw alaw ulaw pcm pcmb",
     "DECODER AV.COD aac alac flac vorb opus wma1 wma2 ac3"

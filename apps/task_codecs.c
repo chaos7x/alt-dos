@@ -71,7 +71,7 @@ void main(void)
     if (*a == '/') {
         op = up(a[1]);
         if (!(op == 'A' || op == 'O' || op == 'D')) {
-            out("CODECS - Dateileser und Dekoder f\x81r PLAY und die Medienwiedergabe\r\n\r\n"
+            out("CODECS - Dateileser und Dekoder f\x81r PLAY und den Medienplayer\r\n\r\n"
                 "CODECS                    zeigt, was es gibt\r\n"
                 "CODECS /ADD Datei [...]   Modul anmelden (*.RDR, *.COD); Endungen bzw.\r\n"
                 "                          Kennungen nennt es selbst oder die Zeile\r\n"

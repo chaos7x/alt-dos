@@ -373,7 +373,7 @@ Disketten.
 #### 6.10: Video (begonnen)
 
 Entscheidung des Nutzers (30.12.2026): „6.9 ist für audio. Video kommt 6.10“.
-Begonnen am 31.12.2026: MPEG-1, die Medien-Bibliothek und der Filmplayer sind
+Begonnen am 31.12.2026: MPEG-1, die Medien-Bibliothek und der Medienplayer sind
 fertig, ebenso DivX 3, AVI, AC-3 und die Vorschaubilder im Datei-Manager (Stand `docs/MEDIEN.md`). Daneben legt die 6.10 die
 Grafikschnittstelle endgültig fest (Abschnitt „Trennung von Kernel und Subsystemen“, `docs/DDI.md`).
 
@@ -383,7 +383,7 @@ Grafikschnittstelle endgültig fest (Abschnitt „Trennung von Kernel und Subsys
   Fenster. PLAY, der Player und die Systemklänge nutzen sie, MCI für Win16 und
   später Win32 sind dünne Hüllen darüber; die 7.x übernimmt sie als FAPI32.
   Nicht darin: Effekte und frei steckbare Bausteine. Grundlage ist
-  `apps/codstr.c`, das heute in PLAY und `MEDIA.EXE` eingebunden wird. Dabei
+  `apps/codstr.c`, das bis zur 6.9 in PLAY und `MEDIA.EXE` eingebunden war. Dabei
   anzupassen (am Code nachgesehen, 30.12.2026):
   1. Zeitstempel und Spurnummer je Stück im Dateileser (`codec/reader.h`),
      Takt nach dem Ton.
@@ -453,8 +453,7 @@ Grafikschnittstelle endgültig fest (Abschnitt „Trennung von Kernel und Subsys
 - Einbau als Dateileser und Dekoder im Codec-Dienst (`docs/CODEC.md`).
 - **Umfang** (Vorschlag, der Nutzer stimmt „im Prinzip“ zu, 30.12.2026): Die
   6.10 bleibt bei den Formaten der Zeit. Weitere Kandidaten aus libavcodec sind
-  Indeo und die älteren Microsoft-Codecs (Cinepak gibt es schon,
-  `docs/MULTIMEDIA.md`); einzeln weder geprüft noch zugesagt.
+  Indeo; einzeln weder geprüft noch zugesagt. Cinepak, Video 1 und RLE sind da.
 - **H.264/HEVC** aus MKV, MP4 und MOV gehören in die 7.x. Idee des Nutzers:
   später „vielleicht als Backport“ für die 6.x, gedacht für VMs. Kein Auftrag;
   vorher Rechenzeit, Speicher und Patente klären.
@@ -463,8 +462,9 @@ Grafikschnittstelle endgültig fest (Abschnitt „Trennung von Kernel und Subsys
   gemeinsamen Quellen. Aufbau: Menüleiste, Bild, schmale Leiste unten (wie
   MPC-HC); im Vollbild blendet sich alles aus (wie IINA). Beide dienen nur als
   Anschauung, kein Code daraus. Die 6.10 bekommt eine schlanke Fassung für die
-  alten Formate, die 7.x die große mit MKV, MP4 und MOV. Offen: ob er
-  `MEDIA.EXE` ersetzt oder daneben steht.
+  alten Formate, die 7.x die große mit MKV, MP4 und MOV. Er ersetzt
+  `MEDIA.EXE` (entschieden und umgesetzt am 31.12.2026): dafür spielt er auch
+  Cinepak, Video 1, RLE, MIDI und Audio-CDs (`docs/MEDIEN.md`).
 - **Falle**: Es gibt `.MPG` mit DivX 3 in der MPEG-1-Hülle, ohne Hinweis im Kopf
   und mit Bildern, die nicht an Paketgrenzen beginnen. Kennzeichen: keine
   Startcodes 000001B3h/00h im Strom E0h. Wo das nächste Bild anfängt, zeigt nur

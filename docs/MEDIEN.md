@@ -8,21 +8,22 @@ wie die Teile zusammenhängen, was fertig ist und wie geprüft wird.
 
 | Teil | Dateien | Stand |
 |---|---|---|
-| Schnittstelle für Bild, Spuren, Zeiten | `codec/codec.h` 1.3, `codec/reader.h` 1.1 | fertig |
+| Schnittstelle für Bild, Spuren, Zeiten | `codec/codec.h` 1.4, `codec/reader.h` 1.1 | fertig |
 | Dateileser MPEG-1 | `codec/rd/mpeg.c` → `MPEG.RDR` | fertig, QEMU |
 | Bilddekoder MPEG-1 | `codec/mpeg1/` → `MPEG1.COD` | fertig, QEMU |
-| Bibliothek für Programme | `apps/medlib.c` | fertig, QEMU; PLAY und Medienwiedergabe nutzen sie für den Ton |
+| Bibliothek für Programme | `apps/medlib.c` | fertig, QEMU; Player, PLAY und THUMB nutzen sie |
 | Bildausgabe in der Oberfläche | `gui/gvideo.c`, `apps/guivid.c` (`GuiVideo…`) | fertig, QEMU (16, 256, High und True Color) |
-| Filmplayer | `apps/task_player.c` → `PLAYER.EXE` | fertig, QEMU und 86Box |
+| Medienplayer | `apps/task_player.c` → `PLAYER.EXE` | fertig, QEMU und 86Box; ersetzt `MEDIA.EXE` |
+| Alte AVI-Formate | `codec/oldvid/` → `OLDVID.COD` | fertig, QEMU |
+| MIDI und Audio-CD | `apps/medmidi.c`, `apps/medcd.c` | fertig, QEMU (MIDI) und 86Box |
 | DivX 3, MS-MPEG4 v2 | `codec/msmpeg4/` → `MSMPEG4.COD` | fertig, QEMU |
 | Dateileser AVI | `codec/rd/avi.c` → `AVI.RDR` | fertig, QEMU |
 | AC-3 | `codec/av/` → `AV.COD` | fertig, QEMU und 86Box (`docs/CODEC-AV.md`) |
 | Vorschaubilder im Datei-Manager | `apps/task_thumb.c` → `THUMB.EXE`, `apps/task_winfile.c` | fertig, QEMU und 86Box |
 
 Leser und Dekoder sind angemeldet; `MPEG.RDR` und `MPEG1.COD` liegen auf
-Diskette 8, `AVI.RDR` und `MSMPEG4.COD` auf Diskette 5. Zu sehen
-ist ein Film im Filmplayer; PLAY und die Medienwiedergabe spielen von einer
-`.MPG` nur den Ton.
+Diskette 8, `AVI.RDR`, `MSMPEG4.COD` und `OLDVID.COD` auf Diskette 5. Zu sehen
+ist ein Film im Medienplayer; PLAY spielt von einer `.MPG` nur den Ton.
 
 ## Aufbau
 
@@ -108,8 +109,39 @@ Stand aller Spuren alle paar hundert Einträge gemerkt, damit nicht jeder Sprung
 von vorn zählt. Ton, der zum gesuchten Bild gehört, aber davor liegt, wird
 mitgelesen. Ein leeres Stück zählt als Bild, das vorige bleibt stehen.
 
-Cinepak, Video 1, RLE und Indeo spielt weiter nur MCI (`gui/vdec.c`). Findet der
-Player für eine `.AVI` keinen Dekoder, startet er die Medienwiedergabe damit.
+Manche alten Dateien nennen im Index jedes Bild ein Schlüsselbild. Sind bei
+Cinepak, Video 1 oder RLE die ersten 256 Einträge alle so gekennzeichnet, glaubt
+der Leser dem Index nicht und springt vom Anfang aus.
+
+### Alte AVI-Formate (`OLDVID.COD`)
+
+Cinepak (`cvid`), Microsoft Video 1 (`CRAM`, `MSVC`, 8 und 16 Bit), RLE8 und
+unkomprimierte Bilder (`codec/oldvid/`), auch mit Farbtafel, die sich im Film
+ändert. Läuft ab dem 386, ohne Koprozessor. Indeo fehlt; das konnte auch die
+frühere Medienwiedergabe nicht. MCI für Win16-Programme behält seinen eigenen
+Dekoder (`gui/vdec.c`), damit Windows-Programme ohne 32-Bit-Block auskommen.
+
+### MIDI und Audio-CD
+
+Beides läuft nicht durch Dateileser und Dekoder, hängt aber an derselben
+Schnittstelle: `struct md_ext` (`apps/medlib.h`) nennt Öffnen, Schließen, Laufen,
+Anhalten, Springen und Abfragen. Ein Programm trägt nur die Arten ein, die es
+will (`exts`), sonst wird der Code nicht mitgebunden. Für das Programm bleibt es
+eine `struct md`: `md_open`, `md_play`, `md_seek`, `md_ms` gelten unverändert. Die
+7.x ersetzt nur diese beiden Dateien, falls sie andere Geräte hat.
+
+- **MIDI** (`medmidi.c`): `.MID` Format 0 und 1, `.RMI`, Zeiten nach Takt oder
+  SMPTE, bis 1 MB und 64 Spuren. Ausgabe über den MIDI-Mapper (`MIDIMAP.INI`, jetzt
+  gemeinsam in `include/midimap.h`), sonst MPU-401, sonst die FM-Klänge aus PLAY
+  (`apps/fmsynth.h`). Beim Springen werden Instrumente, Regler und Tonhöhe bis zur
+  Stelle nachgeholt, ohne Töne zu spielen.
+- **Audio-CD** (`medcd.c`): Pfad `cdda:` oder `cdda:D`. Jede Spur ist ein Eintrag
+  (`items`, `item`, `md_item()`), Datenspuren werden übersprungen, am Ende folgt
+  die nächste Spur. Der Ton geht vom Laufwerk direkt in die Soundkarte; hat der
+  Rechner dieses Kabel nicht, bleiben die Spuren als `Spur01.WAV` im CD-Laufwerk.
+- **Lautstärke** stellt der Player je Quelle (Wellen, FM, CD). Die Sound Blaster 16
+  beginnt mit stummem CD-Eingang: Steht der Regler auf 0 und nennt `MIXER.INI` ihn
+  nicht, stellt der Player ihn auf 75. Eine selbst eingestellte 0 bleibt.
 
 ### Bibliothek (`apps/medlib.h`)
 
@@ -155,7 +187,14 @@ nicht. Je Film ein Platz, höchstens acht; endet ein Programm mitten im Film,
 räumt `gv_reap` auf. Bei 16 und 256 Farben gerastert auf den Farbwürfel der
 Palette, sonst direkt. Beschreibung der Aufrufe: `docs/GUI-REFERENZ.md` „Filme“.
 
-### Filmplayer (`PLAYER.EXE`)
+### Medienplayer (`PLAYER.EXE`)
+
+Seit 31.12.2026 der einzige Player der Oberfläche; er ersetzt die
+Medienwiedergabe `MEDIA.EXE` (entschieden am 31.12.2026, auch mit Blick auf die
+7.x: Der Player setzt auf die Medien-Bibliothek, MEDIA auf MCI). Der kleine
+CD-Spieler bleibt. Vorhandene Symbole und Zuordnungen auf `MEDIA.EXE` stellen der
+Programm-Manager und der Datei-Manager selbst um, SETUP entfernt beim
+Aktualisieren die alte Datei.
 
 Menüleiste, Bild, unten eine schmale Leiste: Spielen/Pause, Stopp, ein Bild
 zurück und vor, Schieber, Zeit oder Timecode (Klick auf die Zeit schaltet um),
@@ -163,7 +202,8 @@ Lautstärke. Im Vollbild ist nur der Film da; die Leiste kommt mit der Maus und
 geht nach zwei Sekunden wieder. Tasten: Leertaste, Pfeile (5 Sekunden,
 Lautstärke), Komma und Punkt (Einzelbild), Pos1, F11, F, Alt+Eingabe und Esc
 (Vollbild), T (Timecode), W (Wiederholen), 1 bis 3 (Größe), Strg+O, Strg+G
-(Gehe zu: Zeit oder Timecode). Musikdateien spielt er ebenso. Solange ein Film
+(Gehe zu: Zeit oder Timecode), Bild auf und Bild ab (vorige und nächste Spur der
+CD). Musikdateien, MIDI und Audio-CDs („Datei/Audio-CD“) spielt er ebenso. Solange ein Film
 läuft, startet kein Bildschirmschoner. Der Datei-Manager öffnet `.MPG`,
 `.MPEG`, `.MPE`, `.M1V` und `.AVI` damit.
 
@@ -191,7 +231,7 @@ THUMB springt auf ein Achtel des Films und nimmt das vollständige Bild davor
 dekodieren); ist es einfarbig (Schwarzbild), folgen ein Drittel und die Hälfte.
 Den Ton öffnet es nicht (`mute`). Die letzten acht Bilder bleiben im Speicher (in
 High Color je 31 KB), solange Datei, Größe, Datum und Bildschirmmodus gleich
-sind; auf die Platte kommt nichts. Ohne Dekoder (Cinepak, Indeo) steht dort „Keine
+sind; auf die Platte kommt nichts. Ohne Dekoder (Indeo) steht dort „Keine
 Vorschau“.
 
 ## Prüfung
@@ -227,7 +267,7 @@ einem künstlich langsamen Rechner fallen Bilder weg, der Ton bleibt ohne Pause.
 Ton aus Film und MP3 in der Aufnahme höchstens 3 Stufen neben ffmpeg
 (`aufn.py`). ACMTEST und WAVETEST wie vorher.
 
-Filmplayer in QEMU (31.12.2026): 16, 256, High und True Color, Fenster und
+Medienplayer in QEMU (31.12.2026): 16, 256, High und True Color, Fenster und
 Vollbild, Einzelbild, Timecode, Gehe zu, Schieber mit der Maus, MP3, zwei
 Player zugleich, teilweise verdecktes Fenster, Player im Task-Manager mitten im
 Film beendet (Speicher kommt zurück, der nächste spielt), Texte mit `LANG=EN`.
@@ -245,5 +285,13 @@ nach neun Durchgängen ist nach dem Ende der Oberfläche genauso viel Speicher
 belegt wie nach zweien. 86Box: auf dem Pentium II/233 und dem Pentium 75 (High
 Color) steht das Bild spätestens fünf Sekunden nach der Auswahl.
 
-Noch nicht geprüft: MPEG-1 von anderen Verdichtern als ffmpeg,
+Alte AVI-Formate (31.12.2026): `tests/codec/oldvid.sh` vergleicht jedes Bild
+mit ffmpeg und springt je Film an zufällige Stellen, dazu fremde Filme der Zeit;
+der Player zeigt Cinepak, Video 1 und RLE8 in QEMU. MIDI: Töne, Tempowechsel,
+Pause, Springen und Mapper am Mitschnitt aus QEMU nachgemessen, Abspielen über FM auch in
+86Box. Audio-CD in 86Box (P3B-F, Pentium II/233, SB16, SCSI-CD mit einer Daten-
+und drei Tonspuren): Spurwechsel, Ende, Pause, vorige und nächste Spur, Tonhöhe
+am Mitschnitt richtig. Umstellen alter Gruppen und Zuordnungen in QEMU.
+
+Noch nicht geprüft: MIDI über einen echten MPU-401 im Player, MPEG-1 von anderen Verdichtern als ffmpeg,
 Wechsel des Bildschirmmodus bei laufendem Film.
