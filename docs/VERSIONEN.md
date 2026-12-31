@@ -5,10 +5,12 @@ Aus CLAUDE.md von `5.x` hierher verschoben (08.12.2026, Wunsch des Nutzers:
 CLAUDE.md nur noch mit Regeln und Verweisen). Text unverändert.
 
 AT-DOS 5.8.2 zur Prüfung (entschieden am 31.12.2026, zusammen mit 6.8.3):
-Zweig `5.8` = 5.8.1 plus sechs Fehlerbehebungen, keine neuen Funktionen: von
+Zweig `5.8` = 5.8.1 plus sieben Fehlerbehebungen, keine neuen Funktionen: von
 `5.x` 5c8e8ff9 (CompactFlash), 71afa161 (SETUP), a3d012ac (SB16), 4410c970
 (`StretchBlt`, auf dem 286 ohne Wirkung: nur Modi bis 256 Farben), 673ed50c
-(Tseng W32), von `main` be711b8a (DosWrite ohne Schreibrecht). Ein Push auf
+(Tseng W32), von `main` be711b8a (DosWrite ohne Schreibrecht) und
+59bc9e5d (Löschen auf verschlüsselten Netzlaufwerken; QEMU gegen Samba, AES-GCM und
+unverschlüsselt). Ein Push auf
 `5.8` baut per CI nur die Testfassung `test-5.8.2` (Vorabversion); `v5.8.1`
 bleibt unverändert. Freigabe erst auf Wort des Nutzers. Text:
 `docs/releases/5.8.2.md`.
