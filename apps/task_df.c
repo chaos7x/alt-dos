@@ -109,8 +109,10 @@ void main(void)
             return;
         }
         if (w[0] == '-') {
-            if (w[1] == 'h') o_h = 1;
-            if (w[1] == 'T') o_t = 1;
+            for (d = 1; w[d]; d++) {
+                if (w[d] == 'h') o_h = 1;
+                if (w[d] == 'T') o_t = 1;
+            }
         }
     }
     puts(o_t ? "LW  Typ             Gr\x94\xE1" "e     Belegt       Frei  Verw% Bezeichnung\r\n"

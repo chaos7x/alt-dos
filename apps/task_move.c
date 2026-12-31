@@ -86,7 +86,7 @@ static void move_one(const char *f, const char *t)
     puts(f);
     puts(" => ");
     puts(t);
-    if (!same(f, t) && !is_dir(t) && is_file(t)) {
+    if (!same_full(f, t) && !is_dir(t) && is_file(t)) {
         if (!is_file(f)) {              /* fehlt oder Verzeichnis       */
             puts(" [Fehler]\r\n");
             errors++;
@@ -171,7 +171,7 @@ void main(void)
         }
         join(from, sdir, e.name, sizeof(from));
         join(dst, to, e.name, sizeof(dst));
-        if (same(sdir, to)) {
+        if (same_full(sdir, to)) {
             n++;                        /* gleiches Verzeichnis: nichts */
             continue;
         }

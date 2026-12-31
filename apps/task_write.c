@@ -235,14 +235,14 @@ static BYTE addfont(const char *name, BYTE fam)
     static char fl[4096];
     WORD i, k;
     for (i = 0; i < nft; i++)
-        if (same(ftab[i].name, name)) return (BYTE)i;
+        if (same_full(ftab[i].name, name)) return (BYTE)i;
     if (nft == NFT) return 0;
     scopy(ftab[nft].name, name, 32);
     ftab[nft].fam = fam;
     ftab[nft].cs = 0;
     GuiFontList(fl, sizeof(fl));
     for (k = 0; fl[k]; ) {
-        if (same(fl + k + 1, name)) {
+        if (same_full(fl + k + 1, name)) {
             if (fl[k] & GFL_SYMBOL) ftab[nft].cs = 2;
             if (fl[k] & GFL_OEM) ftab[nft].cs = 255;
             break;

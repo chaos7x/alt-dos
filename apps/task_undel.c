@@ -11,7 +11,7 @@
 #include "fapi.h"
 #include "util.h"
 
-static char args[FAPI_ARGLEN], cmd[FAPI_ARGLEN], spec[FAPI_PATHLEN], full[FAPI_PATHLEN];
+static char args[FAPI_ARGLEN], cmd[2 * FAPI_PATHLEN], spec[FAPI_PATHLEN], full[FAPI_PATHLEN];
 static char path[FAPI_PATHLEN], prog[16], cs[FAPI_PATHLEN];
 static struct fapi_fsinfo fi;
 
@@ -30,6 +30,37 @@ static int find_prog(void)
         return -1;
     DosClose(h);
     return 0;
+}
+
+/* Ordner in full durch ihre 8.3-Namen ersetzen: das Pruefprogramm liest
+   die Verzeichnisse selbst und kennt keine langen Namen */
+static void short_dir(void)
+{
+    static struct fapi_dirent_s e;
+    static char part[FAPI_PATHLEN], dir[FAPI_PATHLEN];
+    unsigned i, k, n;
+    scopy(spec, full, 4);                       /* "C:\\"                 */
+    scopy(dir, full, 4);
+    for (i = 3; ; i++) {
+        for (k = 0; full[i] && full[i] != '\\'; )
+            part[k++] = full[i++];
+        part[k] = 0;
+        if (!full[i])
+            break;
+        e.sname[0] = 0;
+        for (n = 0; !FAPI_FAILED(DosFindEntry((struct fapi_dirent *)&e, n | FIND_SNAME, dir)); n++)
+            if ((e.attr & 0x10) && (same_full(e.name, part) || same(e.sname, part)))
+                break;
+            else
+                e.sname[0] = 0;
+        scat(spec, e.sname[0] ? e.sname : part, sizeof(spec));
+        scat(spec, "\\", sizeof(spec));
+        if (i > 3 && dir[slen(dir) - 1] != '\\')
+            scat(dir, "\\", sizeof(dir));
+        scat(dir, part, sizeof(dir));
+    }
+    scat(spec, part, sizeof(spec));
+    scopy(full, spec, sizeof(full));
 }
 
 void main(void)
@@ -95,12 +126,18 @@ void main(void)
     cmd[k++] = full[0];
     cmd[k++] = ':';
     cmd[k] = 0;
-    scat(cmd, " /UNDELETE ", sizeof(cmd));
+    scat(cmd, " /UNDELETE \"", sizeof(cmd));
+    short_dir();
     scat(cmd, full + 2, sizeof(cmd));
+    scat(cmd, "\"", sizeof(cmd));
     if (list)
         scat(cmd, " /LIST", sizeof(cmd));
     if (all)
         scat(cmd, " /ALL", sizeof(cmd));
+    if (slen(cmd) - slen(path) > FAPI_ARGLEN) {
+        puts("Pfad zu lang.\r\n");
+        DosExit(1);
+    }
     if (DosExecPgm(cmd, EXEC_SYNC)) {
         puts("Pr\x81" "fprogramm kann nicht gestartet werden.\r\n");
         DosExit(1);

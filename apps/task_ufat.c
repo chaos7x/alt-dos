@@ -950,11 +950,16 @@ void main(void)
             surface = fix = 1;          /* /R: Oberflaechentest, mit /F  */
         else if (a[0] == '/' && up(a[1]) == 'A' && up(a[2]) == 'L')
             uall = 1;
-        else if (a[0] == '\\') {      /* Pfad\Muster (UNDELETE)       */
+        else if (a[0] == '\\' || a[0] == '"') {      /* Pfad\Muster (UNDELETE)       */
             unsigned k;
-            for (k = 0; a[k] && a[k] != ' ' && k < sizeof(uspec) - 1; k++)
+            char end = ' ';
+            if (*a == '"')              /* "\\Mit Leerzeichen\\*.*"       */
+                end = *a++;
+            for (k = 0; a[k] && a[k] != end && k < sizeof(uspec) - 1; k++)
                 uspec[k] = up(a[k]);
             uspec[k] = 0;
+            while (*a && *a != end)
+                a++;
         }
         else if (a[0] == '/' && up(a[1]) == 'Q')
             quick = 1;

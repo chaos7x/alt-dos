@@ -106,11 +106,11 @@ void main(void)
             h = DosOpen(alt);
         }
     }
-    if (h == FAPI_ERROR) {
+    if (FAPI_FAILED(h)) {
         puts("Belegungsdatei ");
         puts(file);
         puts(" nicht gefunden.\n");
-        return;
+        DosExit(1);
     }
     n = DosRead(h, kbl, sizeof(kbl));
     DosClose(h);

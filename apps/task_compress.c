@@ -180,7 +180,7 @@ static void compress_one(const char *from, struct fapi_dirent *e)
         else
             tgt[k - 1] = '_';                    /* BRIEF.TXT -> .TX_    */
     }
-    if (same(tgt, from)) {
+    if (same_full(tgt, from)) {
         puts("Quelle und Ziel sind gleich - ");
         puts(from);
         puts("\r\n");

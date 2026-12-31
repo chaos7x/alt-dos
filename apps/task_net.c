@@ -386,7 +386,7 @@ static const char *connect(unsigned drive)
     unsigned kerb, h, n, t, a0;
 
     if (!fapi_call(FAPI_UFS, UFS_INFO, drive, (unsigned)&rg)) {
-        if (same(rg.name, unc))
+        if (same_full(rg.name, unc))
             return 0;                           /* schon so verbunden      */
         return drive >= UFS_LPT ? "Der Drucker ist schon umgeleitet." :
                                   "Das Laufwerk ist schon verbunden.";

@@ -648,7 +648,7 @@ static void fetch(void)
             continue;
         if (!share[0])
             scopy(share, s2, sizeof(share));
-        else if (!same(share, s2)) {    /* bleibt bei einem Lauf           */
+        else if (!same_full(share, s2)) {    /* bleibt bei einem Lauf           */
             gp[i].state = GS_SHARE;
             continue;
         }
@@ -857,7 +857,7 @@ static int f_user(void)
     for (p = n = ev; *p; p++)
         if (*p == '\\')
             n = p + 1;
-    return same(n, user);
+    return same_full(n, user);
 }
 
 /* %LogonUser% usw. und Umgebungsvariablen */
@@ -989,7 +989,7 @@ static void drive_done(const char *gname)
     }
     drv = (unsigned)(L - 'A');
     mapped = !fapi_call(FAPI_UFS, UFS_INFO, drv, (unsigned)&rg);
-    same_unc = mapped && same(rg.name, unc);
+    same_unc = mapped && same_full(rg.name, unc);
     switch (act) {
     case 'C':                           /* erstellen: nur, wenn frei       */
         if (!mapped)
@@ -1019,7 +1019,7 @@ static int lpt_unc(unsigned n, const char *unc)     /* 1 = verbunden    */
 {
     if (fapi_call(FAPI_UFS, UFS_INFO, UFS_LPT + n, (unsigned)&rg))
         return 0;
-    return !unc || same(rg.name, unc);
+    return !unc || same_full(rg.name, unc);
 }
 
 static void set_default(const char *dev)

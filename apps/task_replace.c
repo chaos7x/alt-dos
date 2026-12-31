@@ -70,7 +70,7 @@ static int visit(char *path, struct fapi_dirent *e, int what, int depth)
     (void)depth;
     if (what == WT_DIR)
         return WT_DESCEND;
-    if (what == WT_FILE && same(e->name, se.name))
+    if (what == WT_FILE && same_full(e->name, se.name))
         replace_one(path, e);
     return 0;
 }
@@ -79,7 +79,7 @@ static int find_in(const char *dir, const char *name, struct fapi_dirent *out)
 {
     unsigned n;
     for (n = 0; !FAPI_FAILED(DosFindEntry(out, n, dir)); n++)
-        if (!(out->attr & 0x18) && same(out->name, name))
+        if (!(out->attr & 0x18) && same_full(out->name, name))
             return 1;
     return 0;
 }
