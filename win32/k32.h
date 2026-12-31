@@ -110,7 +110,7 @@ struct mod {
     u32  entry, rsrc, tls;              /* Adressen, 0 = keine            */
     u16  refs, flags;                   /* MF_*                           */
     int  tlsidx;
-    char path[MAX_PATH], name[16];      /* name: Grossbuchstaben ohne .DLL */
+    char path[MAX_PATH], name[64];      /* name: Grossbuchstaben ohne .DLL */
 };
 #define MF_EXE    1
 #define MF_INIT   2                     /* DllMain lief                   */

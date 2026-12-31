@@ -54,7 +54,7 @@ static void ud_read(HWND h, struct ud *d)
         else if (c >= '0' && c <= '9')
             v = v * d->base + c - '0', any = 1;
         else if (d->base == 16 && (c | 32) >= 'a' && (c | 32) <= 'f')
-            v = v * 16 + (c | 32) - 'a' + 10;
+            v = v * 16 + (c | 32) - 'a' + 10, any = 1;
     }
     if (any)
         d->pos = neg ? -v : v;
@@ -403,7 +403,7 @@ LRESULT CALLBACK ProgProc(HWND h, UINT m, WPARAM w, LPARAM l)
 
 /* ---- "msctls_trackbar32" ------------------------------------------------------------------------ */
 struct tr { int lo, hi, pos, line, page, s0, s1, freq, nt, len, down, off; int *t; };
-#define PAGE(d) ((d)->page == -1 ? ((d)->hi - (d)->lo) / 5 : (d)->page)
+#define PAGE(d) ((d)->page != -1 ? (d)->page : (d)->hi - (d)->lo < 5 ? 1 : ((d)->hi - (d)->lo) / 5)
 #define TW 11                           /* Breite des Schiebers           */
 static void tk_geo(HWND h, struct tr *d, RECT *c, RECT *t)      /* Bahn, Schieber */
 {

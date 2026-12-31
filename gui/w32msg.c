@@ -373,8 +373,12 @@ static void to16(HWND h, WORD m, DWORD w, DWORD l, WORD FAR *wp, DWORD FAR *lp)
         *wp = HIWORD(w);
         break;
     case EM32 + 1:
-        *wp = 0;
-        *lp = MAKELONG(LOWORD(w), LOWORD(l));
+        *wp = 0;                        /* hinter 64 KB gibt es nichts    */
+        *lp = MAKELONG((long)w > 0xFFFEL ? 0xFFFE : LOWORD(w), (long)l > 0xFFFEL ? 0xFFFF : LOWORD(l));
+        break;
+    case EM32 + 21: case CB32 + 1:      /* EM_, CB_LIMITTEXT: 0 = so viel wie geht */
+        if (HIWORD(w))
+            *wp = 0;
         break;
     case EM32 + 6:
         *wp = 0;

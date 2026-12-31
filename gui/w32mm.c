@@ -40,36 +40,13 @@ WORD  API GlobalAlloc(WORD flags, DWORD size);
 WORD  API GlobalFree(WORD h);
 DWORD API GlobalLock(WORD h);
 
-/* Nummer oder Klang mit n Byte (Kacheln, __AHINCR 8) aus dem Fenster holen */
-static void big_get(DWORD off, WORD sel, WORD o, DWORD n)
-{
-    while (n) {
-        WORD k = 0x8000U - (o & 0x7FFF);
-        if (k > n)
-            k = (WORD)n;
-        GET(off, MKFP(sel, o), k);
-        off += k;
-        n -= k;
-        if ((o += k) == 0)
-            sel += 8;
-    }
-}
-
 /* ---- Klaenge ---------------------------------------------------------------- */
-static void snd_free(void)
-{
-    if (PENV->snd) {
-        sndPlaySound(0, 0);
-        GlobalFree(PENV->snd);
-        PENV->snd = 0;
-    }
-}
 static WORD snd_mem(DWORD off, DWORD len, WORD fl)
 {
     WORD g, r;
     if (!(g = GlobalAlloc(0x42, len + 16)))
         return 0;
-    big_get(off, SELOF(GlobalLock(g)), 0, len);
+    w32_big(off, (void FAR *)GlobalLock(g), len, 0);
     r = sndPlaySound((LPCSTR)GlobalLock(g), (fl & 0x1F) | SND_MEMORY);
     if (r && (fl & SND_ASYNC))
         PENV->snd = g;                   /* bis zum naechsten Klang        */
@@ -77,29 +54,33 @@ static WORD snd_mem(DWORD off, DWORD len, WORD fl)
         GlobalFree(g);
     return r;
 }
-static DWORD __far __cdecl m_PlaySound(DWORD name, DWORD mod, DWORD fl)
+static WORD snd_play(DWORD name, DWORD mod, DWORD fl)
 {
     char b[260];
     DWORD h[2], id, base = ENV->rbase;
-    WORD g, r;
-    snd_free();
-    if (!name)
-        return sndPlaySound(0, 0);
     if ((fl & 0x40004UL) == 0x40004UL) {        /* SND_RESOURCE           */
+        LPCSTR n = HIWORD(name) ? w32_text(name, b, sizeof(b)) : (LPCSTR)name;
         ENV->rbase = mod;
-        r = 0;
-        if ((id = w32_res_find(0, "WAVE", w32_text(name, b, sizeof(b)))) != 0 && (g = w32_res_load(id)) != 0) {
-            r = sndPlaySound((LPCSTR)GlobalLock(g), SND_MEMORY | ((WORD)fl & 0x1A));
-            GlobalFree(g);
-        }
+        id = w32_res_find(wt[cur_task].hmod - HM1, "WAVE", n);
         ENV->rbase = base;
-        return r;
+        return id && (name = w32_res_addr(id, h)) != 0 ? snd_mem(name, h[0], (WORD)fl) : 0;
     }
     if (fl & SND_MEMORY) {
         GET(name, h, 8);
         return snd_mem(name, h[1] + 8, (WORD)fl);
     }
     return sndPlaySound(w32_text(name, b, sizeof(b)), (WORD)fl & 0x1F);
+}
+static DWORD __far __cdecl m_PlaySound(DWORD name, DWORD mod, DWORD fl)
+{
+    WORD alt = PENV->snd, r;            /* klingt vielleicht noch         */
+    PENV->snd = 0;
+    r = name ? snd_play(name, mod, fl) : sndPlaySound(0, 0);
+    if (!r && name)                     /* abgelehnt: der alte laeuft weiter */
+        PENV->snd = alt;
+    else if (alt)
+        GlobalFree(alt);
+    return r;
 }
 static DWORD __far __cdecl m_sndPlaySound(DWORD name, DWORD fl)
 {
@@ -121,7 +102,7 @@ static DWORD __far __cdecl m_sndPlaySound(DWORD name, DWORD fl)
 static DWORD __far __cdecl m_mciSendCommand(DWORD id, DWORD msg, DWORD fl, DWORD p)
 {
     static const struct { WORD msg; BYTE n; } __far sz[] = {
-        { MCI_OPEN_, 20 }, { 0x806, 12 }, { 0x807, 8 }, { MCI_INFO_, 12 }, { 0x80B, 12 }, { 0x80D, 12 },
+        { MCI_OPEN_, 20 }, { 0x806, 12 }, { 0x807, 8 }, { 0x80E, 8 }, { 0x811, 12 }, { 0x830, 8 }, { MCI_INFO_, 12 }, { 0x80B, 12 }, { 0x80D, 12 },
         { 0x80F, 12 }, { MCI_SYSINFO_, 20 }, { MCI_SAVE_, 8 }, { 0x814, 16 }, { MCI_WINDOW_, 16 },
         { MCI_LOAD_, 8 }, { 0, 0 }
     };
@@ -292,7 +273,7 @@ static DWORD hdr_out(HDRFN fn, WORD h, DWORD off, WORD unprep)
         n = b->len;
     b->h.dwBufferLength = n;
     GET(off + 16, &b->h.dwFlags, 8);
-    big_get(d, SELOF(b), MB_DATA, n);
+    w32_big(d, MKFP(SELOF(b), MB_DATA), n, 0);
     r = fn(h, &b->h, sizeof(WAVEHDR));
     PUT(off + 16, &b->h.dwFlags, 4);
     return r;

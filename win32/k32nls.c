@@ -486,18 +486,57 @@ static const struct { u16 t; const char *ini, *de, *en; } loc[] = {
     { LOCALE_SMONGROUPING, 0, "3;0", "3;0" },
     { LOCALE_SINTLSYMBOL, 0, "DEM", "USD" },
     { LOCALE_IINTLCURRDIGITS, 0, "2", "2" },
-    { LOCALE_IDATE, 0, "1", "0" },
-    { LOCALE_ILDATE, 0, "1", "0" },
-    { LOCALE_ICENTURY, 0, "1", "0" },
-    { LOCALE_IDAYLZERO, 0, "1", "0" },
-    { LOCALE_IMONLZERO, 0, "1", "0" },
     { LOCALE_SPOSITIVESIGN, 0, "", "" },
     { LOCALE_SNEGATIVESIGN, 0, "-", "-" },
-    { LOCALE_STIMEFORMAT, 0, "HH:mm:ss", "h:mm:ss tt" },
     { LOCALE_ICALENDARTYPE, 0, "1", "1" },
     { LOCALE_IFIRSTDAYOFWEEK, 0, "0", "6" },
     { LOCALE_IFIRSTWEEKOFYEAR, 0, "2", "0" },
 };
+int WINAPI GetLocaleInfoA(LCID l, LCTYPE t, LPSTR d, int n);
+/* Bild der Uhrzeit aus iTime, iTLZero und sTime, wie die Systemsteuerung es
+   einstellt */
+static void time_pic(LCID l, u32 fl, char *b)
+{
+    char h[4], z[4], s[8];
+    u32 k = 0, o = fl & LOCALE_NOUSEROVERRIDE;
+    char c;
+    GetLocaleInfoA(l, LOCALE_ITIME | o, h, sizeof(h));
+    GetLocaleInfoA(l, LOCALE_ITLZERO | o, z, sizeof(z));
+    if (!GetLocaleInfoA(l, LOCALE_STIME | o, s, sizeof(s)))
+        scpy(s, ":", 2);
+    c = h[0] == '1' ? 'H' : 'h';
+    b[k++] = c;
+    if (z[0] == '1')
+        b[k++] = c;
+    scpy(b + k, s, 8);
+    k += slen(s);
+    b[k++] = 'm';
+    b[k++] = 'm';
+    scpy(b + k, s, 8);
+    k += slen(s);
+    b[k++] = 's';
+    b[k++] = 's';
+    b[k] = 0;
+    if (c == 'h')
+        scpy(b + k, " tt", 4);
+}
+/* Stellen im Datumsbild: 'd', 'M', 'y' */
+static u32 pic_n(const char *b, char c)
+{
+    u32 n = 0;
+    while (*b && *b != c)
+        b++;
+    while (b[n] == c)
+        n++;
+    return n;
+}
+static char pic_ord(const char *b)      /* 0 MTJ, 1 TMJ, 2 JMT            */
+{
+    for (; *b; b++)
+        if (*b == 'M' || *b == 'd' || *b == 'y')
+            return *b == 'M' ? '0' : *b == 'd' && pic_n(b, 'd') < 3 ? '1' : *b == 'y' ? '2' : pic_ord(b + pic_n(b, 'd'));
+    return '1';
+}
 static BOOL german(LCID l) { return ((l & 0x3FF ? l : lcid) & 0x3FF) == 7; }
 
 K32 int WINAPI GetLocaleInfoA(LCID l, LCTYPE t, LPSTR d, int n)
@@ -517,7 +556,19 @@ K32 int WINAPI GetLocaleInfoA(LCID l, LCTYPE t, LPSTR d, int n)
         s = scpy(b, (de ? mon_de : mon_en)[t - LOCALE_SABBREVMONTHNAME1], 4);
     else if (t == LOCALE_SMONTHNAME13 || t == LOCALE_SABBREVMONTHNAME13)
         s = "";
-    else
+    else if (t == LOCALE_STIMEFORMAT) {
+        time_pic(l, user ? 0 : LOCALE_NOUSEROVERRIDE, b);
+        s = b;
+    } else if (t == LOCALE_IDATE || t == LOCALE_ILDATE || t == LOCALE_ICENTURY || t == LOCALE_IDAYLZERO ||
+               t == LOCALE_IMONLZERO) {
+        GetLocaleInfoA(l, (t == LOCALE_ILDATE ? LOCALE_SLONGDATE : LOCALE_SSHORTDATE) |
+                       (user ? 0 : LOCALE_NOUSEROVERRIDE), b, sizeof(b));
+        b[0] = t == LOCALE_IDATE || t == LOCALE_ILDATE ? pic_ord(b) :
+               t == LOCALE_ICENTURY ? '0' + (pic_n(b, 'y') > 2) :
+               '0' + (pic_n(b, t == LOCALE_IDAYLZERO ? 'd' : 'M') > 1);
+        b[1] = 0;
+        s = b;
+    } else
         for (i = 0; i < sizeof(loc) / sizeof(loc[0]); i++)
             if (loc[i].t == t) {
                 s = de ? loc[i].de : loc[i].en;
@@ -663,6 +714,30 @@ K32 int WINAPI GetDateFormatA(LCID l, DWORD fl, const SYSTEMTIME *t, LPCSTR f, L
     }
     return picture(l, t, f, TRUE, d, n);
 }
+/* Teile aus dem Bild nehmen, samt dem Trenner davor. f darf b sein       */
+static const char *time_cut(const char *f, u32 fl, char *b, u32 max)
+{
+    u32 k = 0, sep = 0;                 /* sep: Laenge nach dem letzten Teil */
+    BOOL q = FALSE;
+    for (; *f && k < max - 1; f++) {
+        char c = *f;
+        if (c == '\'')
+            q = !q;
+        if (!q && (c == 's' && (fl & (TIME_NOSECONDS | TIME_NOMINUTESORSECONDS)) ||
+                   c == 'm' && (fl & TIME_NOMINUTESORSECONDS) ||
+                   c == 't' && (fl & TIME_NOTIMEMARKER))) {
+            k = sep;
+            continue;
+        }
+        if (c == 'h' && !q && (fl & TIME_FORCE24HOURFORMAT))
+            c = 'H';
+        b[k++] = c;
+        if (!q && (c == 'h' || c == 'H' || c == 'm' || c == 's' || c == 't'))
+            sep = k;
+    }
+    b[k] = 0;
+    return b;
+}
 K32 int WINAPI GetTimeFormatA(LCID l, DWORD fl, const SYSTEMTIME *t, LPCSTR f, LPSTR d, int n)
 {
     SYSTEMTIME now;
@@ -672,17 +747,12 @@ K32 int WINAPI GetTimeFormatA(LCID l, DWORD fl, const SYSTEMTIME *t, LPCSTR f, L
         t = &now;
     }
     if (!f) {
-        GetLocaleInfoA(l, LOCALE_STIMEFORMAT, b, sizeof(b));
-        if (fl & TIME_NOSECONDS) {
-            u32 i;
-            for (i = 0; b[i]; i++)
-                if (b[i] == ':' && b[i + 1] == 's') {
-                    mcpy(b + i, b + i + 3, slen(b + i + 3) + 1);
-                    break;
-                }
-        }
+        time_pic(!(l & 0x3FF) || (l & 0xFFFF) == lcid ? 0 : l,
+                 (fl & LOCALE_NOUSEROVERRIDE) | (!(l & 0x3FF) || (l & 0xFFFF) == lcid ? 0 : LOCALE_NOUSEROVERRIDE), b);
         f = b;
     }
+    if (fl & (TIME_NOSECONDS | TIME_NOMINUTESORSECONDS | TIME_NOTIMEMARKER | TIME_FORCE24HOURFORMAT))
+        f = time_cut(f, fl, b, sizeof(b));
     return picture(l, t, f, FALSE, d, n);
 }
 

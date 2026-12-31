@@ -1527,6 +1527,30 @@ TechGraf OLE32 mit 67 Funktionen; die sind in der Tabelle nicht enthalten.
 **Codemenge, geschätzt**: W0 bis W3 zusammen 10.000 bis 15.000 Zeilen,
 W4 noch einmal so viel. Zum Vergleich: Die OS/2-1.x-Schicht hat 2.940.
 
+## Durchsicht (31.12.2026)
+
+Der ganze Win32s-Teil ist einmal auf gewöhnliche Fehler gelesen; die Funde
+stehen in `docs/VERSIONEN.md` „Teil 27“. Was dabei für neuen Code zu merken
+ist:
+
+- Ein Prozess ist erst beendet, wenn `task_reap` ihn abgeräumt hat
+  (`w32_alive`), nicht schon mit `WT_DEAD`: vorher sind seine Dateien offen.
+- `ExitProcess` schreibt eingeblendete Dateien nach dem Abmelden der DLLs und
+  vor dem Freigeben der Griffe (`map_end`).
+- Scheitert das Laden einer DLL, gibt `unimport` auch die schon geladenen
+  Abhängigkeiten wieder frei.
+- Blöcke über 64 KB zwischen 16 und 32 Bit nur über `w32_big`.
+
+Bewusst offen: `VerFindFile` fehlt, `EM_SETHANDLE` aus 32-Bit-Programmen,
+eingebettete EMF in `ReleaseStgMedium`, `PSM_REMOVEPAGE`, höchstens 32
+gehaltene Mutexe je Thread, `SetTimer` über 65 Sekunden, Ressourcen-
+verzeichnisse über 32 KB. Kein geprüftes Programm braucht etwas davon.
+
+Prüfen: `tests/durchsicht/gui/w32.sh NAME` (eigenes Prüfprogramm, neun
+Gruppen) und `w32.sh NAME reihen` (alle Reihen W32?TEST gegen `soll*.txt`;
+von W32CTEST bleiben nur die fünf Zeilen `args*`, die von der Befehlszeile
+abhängen, in 86Box ohne `fpu_softfloat` dazu letzte Stellen).
+
 ## Stufen
 
 | Stufe | Inhalt | fertig, wenn |

@@ -205,7 +205,8 @@ static int nummer(const char *p, u32 at, BOOL offen)
         lstrcpynA(b, p, sizeof(b));
     ic = b[0] ? ExtractIconA(GetModuleHandleA(0), b, 0) : 0;
     if ((u32)ic > 1) {
-        s->idx = il_icon(il[0], -1, ic);
+        if ((s->idx = il_icon(il[0], -1, ic)) < 0)
+            s->idx = std;
         il_icon(il[1], -1, ic);
         DestroyIcon(ic);
     }

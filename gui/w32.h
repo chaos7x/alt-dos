@@ -98,6 +98,8 @@ int w32_mem(struct w32env FAR *e, WORD op, DWORD off, DWORD len);
    mit Inhalt; w32_fardone gibt sie frei, out: vorher zurueckschreiben. Eine
    zur Zeit. 0 = geht nicht */
 void FAR *w32_far(DWORD off, DWORD len, int in);
+void w32_big(DWORD off, void FAR *p, DWORD n, int out);     /* ueber 64 KB, p gekachelt */
+DWORD w32_res_addr(DWORD id, DWORD FAR *len);
 void w32_fardone(int out);
 
 /* Ergebnis r eines Win16-Aufrufs, volle 32 Bit in v, falls k (w32user.c) */

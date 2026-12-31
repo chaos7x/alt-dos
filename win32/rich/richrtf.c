@@ -275,6 +275,8 @@ static void rtf(struct rd *r)
             r->ucskip = 0;
         } else if (c == '}') {
             r->ucskip = 0;
+            if (r->ng == 1)             /* der letzte Absatz ohne \\par behaelt sein Format */
+                r->g[0].p = r->g[1].p;
             if (r->ng)
                 r->ng--;
             r->lastc = -1;
@@ -366,9 +368,10 @@ static LONG load(struct ed *e, UINT how, struct rd *r)
         }
     } else {
         char *t = 0;
-        int n = 0;
+        int n = 0, cap = 0;
         do {
-            t = rg(t, n + r->n + 1);
+            if (n + r->n + 1 > cap)
+                t = rg(t, cap = 2 * n + r->n + 1);
             rcpy(t + n, r->b, r->n);
             n += r->n;
         } while (fill(r));

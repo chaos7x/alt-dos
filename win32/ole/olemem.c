@@ -224,8 +224,12 @@ OL HRESULT WINAPI CreateStreamOnHGlobal(HGLOBAL h, BOOL del, void **pp) { return
 OL HRESULT WINAPI CreateILockBytesOnHGlobal(HGLOBAL h, BOOL del, void **pp) { return on_glob(h, del, TRUE, pp); }
 static HRESULT hg(struct stm *s, void *const *vt, HGLOBAL *h)
 {
+    HGLOBAL k;
     if (!s || !h || s->vt != vt)
         return E_INVALIDARG;
+    /* der Vorrat (size) gehoert nicht zum Inhalt: GlobalSize gilt als Laenge */
+    if (s->b->len && s->b->len < GlobalSize(s->b->h) && (k = GlobalReAlloc(s->b->h, s->b->len, GMEM_MOVEABLE)) != 0)
+        s->b->h = k;
     *h = s->b->h;
     return S_OK;
 }
@@ -261,7 +265,7 @@ static u32 WINAPI s_rel(struct stm *s)
 static HRESULT size(struct blk *b, u32 n)
 {
     HGLOBAL h;
-    if (n > GlobalSize(b->h) || !b->len) {
+    if (n && (n > GlobalSize(b->h) || !b->len)) {   /* 0 verwuerfe den Block */
         /* auf Vorrat: viele kleine Schreibzugriffe */
         if (!(h = GlobalReAlloc(b->h, n > 256 ? (n + n / 8 + 255) & ~255UL : n, GMEM_MOVEABLE)))
             return STG_E_MEDIUMFULL;

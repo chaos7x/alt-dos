@@ -182,6 +182,7 @@ K32 HANDLE WINAPI GetCurrentProcess(void) { return (HANDLE)0xFFFFFFFFUL; }
 K32 HANDLE WINAPI GetCurrentThread(void) { return (HANDLE)0xFFFFFFFEUL; }
 K32 DWORD WINAPI GetCurrentProcessId(void) { return fs_get(0x20); }
 K32 DWORD WINAPI GetCurrentThreadId(void) { return fs_get(0x24); }
+static void map_end(void);
 K32 VOID WINAPI ExitProcess(UINT rc)
 {
     static BOOL done;
@@ -189,6 +190,7 @@ K32 VOID WINAPI ExitProcess(UINT rc)
         done = TRUE;
         SysThr(W32T_STOP, 0, 1);        /* nur noch dieser Thread         */
         ldr_free();
+        map_end();
         fs_set(0, 0xFFFFFFFFUL);
         ldr_exit();
     }
@@ -296,7 +298,7 @@ K32 BOOL WINAPI CreateProcessA(LPCSTR app, LPSTR cmd, LPSECURITY_ATTRIBUTES pa, 
                                BOOL inh, DWORD fl, LPVOID ev, LPCSTR dir, LPSTARTUPINFOA si,
                                LPPROCESS_INFORMATION pi)
 {
-    char b[MAX_PATH + 1], old[MAX_PATH];
+    char b[MAX_PATH + 1], old[MAX_PATH], *fp;
     const char *a = cmd ? cmd : "";
     HANDLE h[3];
     u32 r;
@@ -309,8 +311,13 @@ K32 BOOL WINAPI CreateProcessA(LPCSTR app, LPSTR cmd, LPSECURITY_ATTRIBUTES pa, 
         u32 n = prog_word(a, &a);
         scpy(b, *cmd == '"' ? cmd + 1 : cmd, n + 1 > sizeof(b) ? sizeof(b) : n + 1);
     }
-    if (dir && *dir && GetCurrentDirectoryA(sizeof(old), old))
+    if (dir && *dir && GetCurrentDirectoryA(sizeof(old), old)) {
+        /* das Programm gilt ab dem Verzeichnis des Rufers                */
+        if ((r = SearchPathA(0, b, ".EXE", sizeof(old), old, &fp)) != 0 && r < sizeof(old))
+            scpy(b, old, sizeof(b));
+        GetCurrentDirectoryA(sizeof(old), old);
         cd = SetCurrentDirectoryA(dir);
+    }
     if (si && (si->dwFlags & STARTF_USESTDHANDLES)) {
         h[0] = si->hStdInput;
         h[1] = si->hStdOutput;
@@ -585,12 +592,19 @@ static void map_flush(struct map *m)
 {
     DWORD k;
     u32 pos;
-    if (m->file && m->view && (m->prot & PAGE_READWRITE)) {
+    if (m->file && m->view && (m->prot & (PAGE_READWRITE | PAGE_EXECUTE_READWRITE))) {
         pos = SetFilePointer(m->file, 0, 0, FILE_CURRENT);
         SetFilePointer(m->file, 0, 0, FILE_BEGIN);
         WriteFile(m->file, m->view, m->size, &k, 0);
         SetFilePointer(m->file, pos, 0, FILE_BEGIN);
     }
+}
+static void map_end(void)               /* Ansichten, die offen blieben   */
+{
+    u32 i;
+    for (i = 0; i < 16; i++)
+        if (maps[i] && maps[i]->views)
+            map_flush(maps[i]);
 }
 static void map_drop(struct map *m)
 {
@@ -653,12 +667,17 @@ K32 HANDLE WINAPI CreateFileMappingA(HANDLE f, LPSECURITY_ATTRIBUTES sa, DWORD p
             HeapFree(heap0, 0, m);
             return 0;
         }
-        if (m->size > sz && (m->prot & PAGE_READWRITE)) {
-            SetFilePointer(m->file, m->size, 0, FILE_BEGIN);
-            SetEndOfFile(m->file);
+        if (m->size > sz && (m->prot & (PAGE_READWRITE | PAGE_EXECUTE_READWRITE)) &&
+            (SetFilePointer(m->file, m->size, 0, FILE_BEGIN) != m->size || !SetEndOfFile(m->file))) {
+            CloseHandle(m->file);
+            HeapFree(heap0, 0, m);
+            err(ERROR_DISK_FULL);
+            return 0;
         }
     }
     if (!(h = h_new(H_MAP, 0))) {
+        if (m->file)
+            CloseHandle(m->file);
         HeapFree(heap0, 0, m);
         return 0;
     }
@@ -746,6 +765,7 @@ static const struct { u16 n; const char *de, *en; } emsg[] = {
     { 8, "Zu wenig Speicher.", "Not enough storage is available to process this command." },
     { 11, "Ung\xFCltiges Dateiformat.", "An attempt was made to load a program with an incorrect format." },
     { 15, "Laufwerk nicht gefunden.", "The system cannot find the drive specified." },
+    { 18, "Keine weiteren Dateien.", "There are no more files." },
     { 19, "Datentr\xE4ger ist schreibgesch\xFCtzt.", "The media is write protected." },
     { 21, "Laufwerk ist nicht bereit.", "The device is not ready." },
     { 32, "Datei wird von einem anderen Programm benutzt.",
@@ -753,6 +773,7 @@ static const struct { u16 n; const char *de, *en; } emsg[] = {
     { 80, "Datei ist schon vorhanden.", "The file exists." },
     { 87, "Falscher Parameter.", "The parameter is incorrect." },
     { 112, "Datentr\xE4ger ist voll.", "There is not enough space on the disk." },
+    { 123, "Falscher Dateiname.", "The filename, directory name, or volume label syntax is incorrect." },
     { 126, "Modul nicht gefunden.", "The specified module could not be found." },
     { 127, "Funktion nicht gefunden.", "The specified procedure could not be found." },
     { 183, "Datei ist schon vorhanden.", "Cannot create a file when that file already exists." },
@@ -883,6 +904,7 @@ K32 BOOL WINAPI FindNextChangeNotification(HANDLE h) { (void)h; return fail(ERRO
 K32 BOOL WINAPI FindCloseChangeNotification(HANDLE h) { (void)h; return fail(ERROR_INVALID_HANDLE); }
 
 /* ---- ganze Abschnitte einer INI-Datei: "Name=Wert\0...\0\0" -------------------- */
+#define INI_K 0x7FF0                    /* alle Namen eines Abschnitts    */
 #define INI_N 2048
 static DWORD ini(LPCSTR sec, LPCSTR key, LPSTR b, DWORD n, LPCSTR f)
 {
@@ -898,12 +920,12 @@ K32 DWORD WINAPI GetPrivateProfileSectionA(LPCSTR sec, LPSTR b, DWORD n, LPCSTR 
     u32 o = 0, a, l;
     if (n < 2)
         return 0;
-    if (!sec || (k = HeapAlloc(heap0, HEAP_ZERO_MEMORY, 2 * INI_N)) == 0) {
+    if (!sec || (k = HeapAlloc(heap0, HEAP_ZERO_MEMORY, INI_K + INI_N)) == 0) {
         b[0] = b[1] = 0;
         return 0;
     }
-    v = k + INI_N;
-    ini(sec, 0, k, INI_N, f);
+    v = k + INI_K;
+    ini(sec, 0, k, INI_K, f);
     for (p = k; *p; p += slen(p) + 1) {
         ini(sec, p, v, INI_N, f);
         a = slen(p);

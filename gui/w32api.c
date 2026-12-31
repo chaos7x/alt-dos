@@ -68,7 +68,7 @@ static DWORD __far __cdecl k_GlobalGetAtomName(DWORD a, DWORD p, DWORD n)
 }
 /* INI-Dateien: Datei 0 = WIN.INI. Ohne Schluessel kommt eine Liste mit 0
    zwischen den Namen, daher immer das ganze Ergebnis kopieren */
-#define INI_MAX 2048
+#define INI_MAX 0x7FF0
 static DWORD __far __cdecl k_GetPrivateProfileString(DWORD sec, DWORD key, DWORD def, DWORD p,
                                                      DWORD n, DWORD f)
 {

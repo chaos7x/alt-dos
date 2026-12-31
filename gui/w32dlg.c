@@ -505,8 +505,8 @@ static DWORD __far __cdecl d_PageSetupDlg(DWORD p)
                 z.x = GetDeviceCaps(b.dc, 8);
                 z.y = GetDeviceCaps(b.dc, 10);
             }
-            a.pap[0] = MulDiv(z.x, e, rx);
-            a.pap[1] = MulDiv(z.y, e, ry);
+            a.pap[0] = ((DWORD)(WORD)z.x * e + rx / 2) / rx;        /* A3: ueber 32767 */
+            a.pap[1] = ((DWORD)(WORD)z.y * e + ry / 2) / ry;
             z.x = z.y = 0;
             Escape(b.dc, 13, 0, 0, &z);                         /* GETPRINTINGOFFSET */
             off[0] = z.x;
