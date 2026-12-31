@@ -3970,6 +3970,8 @@ WORD API WinExec(LPCSTR cmd, WORD show)
             struct wtask *k = &wt[cur_task];
             int n;
             int user_sent_done(int t);          /* user.c */
+            int user_active_task(void);         /* user2.c */
+            void act_flush(int t);
             for (n = NWT - 1; n >= 0; n--)
                 if (wt[n].used && wt[n].hinst == ts_hinst)
                     break;
@@ -3987,6 +3989,12 @@ WORD API WinExec(LPCSTR cmd, WORD show)
                           (wt[n].s_bc ||
                            user_sent_done(n))));
             }
+            /* hat es dabei ein Fenster gezeigt, meldet Windows den Aufrufer
+               noch in WinExec ab (WM_ACTIVATE, WM_ACTIVATEAPP, WM_KILLFOCUS,
+               unter Windows 3.11 mitgelesen): PowerPoint 4 meldete sonst,
+               es habe die Kurzuebersicht nicht starten koennen */
+            if (cur_task >= 0 && (n = user_active_task()) >= 0 && n != cur_task)
+                act_flush(cur_task);
             return hi;
         }
         /* NE, aber keine Task: nie an CONHOST weiterreichen (das meldete

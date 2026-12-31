@@ -2375,6 +2375,8 @@ und trotzdem „sauber“: Marke sofort schreiben (main 9b21529c, `mod_state` in
 PowerPoint 4) stürzte ab: WM_ACTIVATEAPP nur beim Wechsel des Programms (`docs/VERSIONEN.md`).
 (400) erledigt 31.12.2026 (5.x, 5.9, main und 6.9, offen in 5.8 und 6.8) – Desktop wurde bei
 PowerPoint 4 mit 256 Farben gelbgrün: `desk_chg` in `gui/user2.c` (`docs/VERSIONEN.md`).
+(401) erledigt 31.12.2026 (5.x, 5.9 und main, offen in 5.8, 6.8 und 6.9) – PowerPoint 4 meldete nach
+der Kurzübersicht, es habe sie nicht starten können: `act_flush` am Ende von `WinExec` (`docs/VERSIONEN.md`).
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
