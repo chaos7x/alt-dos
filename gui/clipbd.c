@@ -94,9 +94,11 @@ static short cf_find(WORD f)
     return -1;
 }
 
+void clip_ffree(void);                  /* clipvw.c: Dateiform verwerfen  */
 static void cf_freeh(short i)
 {
     WORD h = cft[i].h, f = cft[i].fmt;
+    clip_ffree();
     cft[i].h = 0;
     if (!h || h == CF_FAPI)
         return;
@@ -297,6 +299,7 @@ BOOL API CloseClipboard(void)
     }
     c_open = 0;
     dib_free();
+    clip_ffree();
     if (c_chg) {
         c_chg = 0;
         if (cf_find(CF_TEXT) >= 0 && cf_find(CF_OEMTEXT) < 0)
@@ -398,7 +401,7 @@ static int is_obj(WORD f) { return f == CF_BITMAP || f == CF_PALETTE || f == CF_
 static int is_txt(WORD f) { return f == CF_TEXT || f == CF_OEMTEXT; }
 
 /* Stueck n Byte zwischen p und dem Block ab off (Kachelgrenze beachten) */
-static void part(WORD h, DWORD off, BYTE FAR *p, WORD n, int put)
+void clip_part(WORD h, DWORD off, BYTE FAR *p, WORD n, int put)
 {
     WORD sel = SELOF((void FAR *)GlobalLock(h)), o, k;
     while (n) {
@@ -435,7 +438,7 @@ BOOL API GnClipPut(WORD f, DWORD total, DWORD off, const void FAR *p, WORD n)
     }
     if (!p_h || p_fmt != f)
         return 0;
-    part(p_h, off, (BYTE FAR *)p, n, 1);
+    clip_part(p_h, off, (BYTE FAR *)p, n, 1);
     if (off + n < total)
         return 1;
     if (!SetClipboardData(f, p_h)) {
@@ -545,7 +548,7 @@ WORD API GnClipGet(WORD f, DWORD off, BYTE FAR *p, WORD n)
         return 0;
     if (n > len - off)
         n = (WORD)(len - off);
-    part(h, off, p, n, 0);
+    clip_part(h, off, p, n, 0);
     return n;
 }
 

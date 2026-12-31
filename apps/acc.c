@@ -122,6 +122,22 @@ void acc_now(WORD *day, WORD *min)
     *min = (dt[1] >> 11) * 60 + ((dt[1] >> 5) & 63);
 }
 
+unsigned short acc_rnd(void)
+{
+    static DWORD seed;
+    static BYTE ok;
+    if (!ok) {                          /* der Vorrat gibt oft nur wenige Byte */
+        static DWORD r[4];
+        static WORD dt[8];
+        ok = 1;
+        fapi_call(FAPI_RANDOM, (WORD)r, sizeof(r), 0);
+        DosGetDateTime(dt);
+        seed = r[0] ^ r[1] ^ r[2] ^ r[3] ^ *(DWORD *)dt ^ *(DWORD *)(dt + 2);
+    }
+    seed = seed * 69069UL + 1;
+    return (unsigned short)(seed >> 16);
+}
+
 /* ---- Drucken -------------------------------------------------------------- */
 BOOL acc_popen(struct accpr *p, HWND owner, const char *title)
 {

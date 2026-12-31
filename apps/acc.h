@@ -29,6 +29,9 @@ WORD acc_wday(WORD day);
 char *acc_sdate(char *p, WORD day);
 void acc_now(WORD *day, WORD *min);
 
+/* Zufall (Spiele), beim ersten Mal aus dem Vorrat des Kernels */
+unsigned short acc_rnd(void);
+
 /* Drucker oeffnen (meldet selbst, wenn es keinen gibt) -> 0 = keiner */
 struct accpr {
     HDC dc;

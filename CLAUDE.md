@@ -2048,7 +2048,7 @@ stellt wieder her); Rechtsklick aufs Symbol öffnet das Systemmenü
 maximierten MDI-Kindes in der Menüleiste schließt es (Word 6): der Rahmen
 bekommt WM_NCLBUTTONDBLCLK mit HTMENU (main 360d36db, gui/menu.c `bar_dbl`,
 `menu_ncdbl`, `menu_again` gleich; R_MSG MDI5/MDI6 wie Windows 3.11).
-(315) offen – MSD (6.9): alle Laufwerke mit Doppelpunkt samt SUBST, ROM in
+(315) erledigt 31.12.2026 (5.9) – MSD (6.9): alle Laufwerke mit Doppelpunkt samt SUBST, ROM in
 der Speicherkarte hellgrau (main d0caa96f, apps/task_msd.c, übersetzt mit
 `-2`). CPU ab 486, PCI ohne Host-Brücke auf Platz 0 und 387 in der DOS-Box
 (main ac046707, 2c2c3b3f) hängen an V86 bzw. `CPU386` und entfallen hier.
@@ -2239,7 +2239,7 @@ pal.c, `FrameRect` in user.c, `SELECTOBJECT16` in ordinals.txt; Messreihe R_GD2 
 
 (358) erledigt 30.12.2026 (auch 5.8.1) – Durchsicht Fenster, Menüs, Textfelder, Dialoge
 (main „Teil 22“): user.c, user2.c, u16x.c, menu.c, edit.c, dlg.c, combo.c; Messreihe R_US2 nur auf main.
-(359) offen (neue Funktion, nur auf Wort des Nutzers) – Build-Nummer im
+(359) erledigt 31.12.2026 (5.9) – Build-Nummer im
   Info-Fenster hinter der Version (main eed5208, `gui/about.c`, eine Zeile;
   `atver.h` -> `version.h`).
 (360) erledigt 30.12.2026 (auch 5.8.1) – Datei-Manager: Strg+Alt+Buchstabe öffnete
@@ -2248,7 +2248,7 @@ pal.c, `FrameRect` in user.c, `SELECTOBJECT16` in ordinals.txt; Messreihe R_GD2 
   der Stammzeile des Baums wie NT (main „Dateisystem in der Stammzeile“, `fs_name`).
 (366) erledigt 31.12.2026 (5.9, benannte Pipe statt Thread) – Datei-Manager: Dialog
   „Datenträger formatieren“ wie NT (main 5386f39e, `cmd_format`).
-(360) offen (neue Funktion, nur auf Wort des Nutzers) – Ablage als
+(360) erledigt 31.12.2026 (5.9) – Ablage als
   FAPI-Programm (main 10c1295d: `gui/clipvw.c`, `apps/task_clipbrd.c`,
   sechs Aufrufe in `apps/guiclip.c`, `gui/clipbrd/` entfällt; 286-Code).
 (361) erledigt 30.12.2026 (auch 5.8.1) – `bmp_dibp` in `gui/clipbd.c`:
@@ -2260,7 +2260,7 @@ pal.c, `FrameRect` in user.c, `SELECTOBJECT16` in ordinals.txt; Messreihe R_GD2 
 (363) offen (neue Funktion, nur auf Wort des Nutzers) – grafische FAPI-Programme
   starten aus CMD die Oberfläche mit (main b6a97063: `FX_FLAG_GUITEXT`,
   `mkfx --text`); braucht `run_win`/`GQ_EXEC` aus 6.8, das hier fehlt.
-(365) offen (neue Funktion, nur auf Wort des Nutzers) – Reversi und
+(365) erledigt 31.12.2026 (5.9) – Reversi und
   Minesweeper als FAPI-Programme, deutsch (main 0108e1f9: `apps/othello.c`,
   `task_reversi.c`, `task_winmine.c`, `acc_rnd` in `acc.c`, `tools/mkmines.py`,
   `nls/en/`, build.sh; mit `-2` übersetzt, dort ungeprüft).
@@ -2268,7 +2268,7 @@ pal.c, `FrameRect` in user.c, `SELECTOBJECT16` in ordinals.txt; Messreihe R_GD2 
 (367) erledigt 30.12.2026 (auch 5.8.1) – Durchsicht Win16-Kernel, Lader, Zwischenablage,
 DDE, Registrierung (main „Teil 23“): krnl.c, w16ldr.c, k16x.c, gsrv.c, reg.c, clipbd.c, ddeml.c, neload.c;
 Messreihe R_KR2 und WIN.INI [Compatibility] nur auf main.
-(368) offen (neue Funktion, nur auf Wort des Nutzers) – Registrierungs-Editor in der
+(368) erledigt 31.12.2026 (5.9) – Registrierungs-Editor in der
   Gruppe „Verwaltung“ mit eigenem Symbol (main b762bd47: `tools/mkicons.py`,
   `icons_of` in build.sh, `apps/task_progman.c`, `gui/ddeprog.c`, `nls/en/`).
 (369) erledigt 31.12.2026 (auch 5.8.1) – Eingabetaste bei verkleinerter Gruppe startete ein

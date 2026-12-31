@@ -197,9 +197,9 @@ ALINK="option quiet format dos option nodefaultlibs \
 # Werkzeuge mit gemeinsamer Hilfsbibliothek (apps/util.c)
 ARCAPPS="gzip gunzip tar zip unzip"
 LZHAPPS="unarj unzoo unlha lha arj zoo"        # ARJ/ZOO/LHA (lzh.c, lzhenc.c)
-ACCAPPS="charmap sol terminal calendar recorder write"                       # Zubehoer mit acc.o (5.8, aus 6.8)
-HELPAPPS="progman winfile notepad clock calc sysinfo control taskmgr printman winhelp charmap sol terminal calendar recorder write soundrec cdplayer media cfgedit"      # mit Hilfe (guihelp.o)
-GUIAPPS="gtest progman winfile notepad clock calc sysinfo conhost control colors taskmgr printman winhelp regedit charmap sol terminal calendar recorder write soundrec cdplayer media atsaver ctlsys ctldesk cfgedit cliptest"                # Programme der Oberflaeche (5.6, atgui.o, mkfx --gui)
+ACCAPPS="charmap sol reversi winmine terminal calendar recorder write"                       # Zubehoer mit acc.o (5.8, aus 6.8)
+HELPAPPS="progman winfile notepad clock calc sysinfo control taskmgr printman winhelp charmap sol reversi winmine terminal calendar recorder write soundrec cdplayer media cfgedit clipbrd"      # mit Hilfe (guihelp.o)
+GUIAPPS="gtest progman winfile notepad clock calc sysinfo conhost control colors taskmgr printman winhelp regedit charmap sol reversi winmine terminal calendar recorder write soundrec cdplayer media atsaver ctlsys ctldesk cfgedit clipbrd cliptest"                # Programme der Oberflaeche (5.6, atgui.o, mkfx --gui)
 UTILAPPS="$ARCAPPS $LZHAPPS 7zdec 7za cat attrib move deltree tree label choice sort fc xcopy format sys edit mode mousetst graphics fputest fpt fdisk cfdisk diskcopy subst join ansi fm diskcomp comp replace expand compress cut head tail wc uniq tr strings md5sum sha1sum hexdump xxd dmesg fragtest semtest shrtest nptest ipctest os2ntest play mixer undel scandisk msd print defrag taskman rbox convert eject aweload cdplay devload loop packdisk mkdosimg ping ipconfig nslookup nc netstat firewall wget lpr dd ftp telnet ssh sftp scp sntp smbcli net net1 kinit klist kdestroy domjoin logon gpupdate hostname regsrv reg setup diff patch where du df touch tee xargs seq sleep timeout base64 sha256sum sed hexedit whois dig free uname at ps kill pstree top uptime share tracert arp route curl backup restore $GUIAPPS corefont"
 wcc $CFLAGS -fo=$B/util.o apps/util.c
 # Programme der Oberflaeche: eigene Schnittstelle zu GUI.EXE (docs/GUI-NATIV.md)
@@ -253,6 +253,8 @@ nasm -f obj apps/fpt.asm -o $B/fpt.o          # x87-Pruefolge fuer FPT.EXE
 rm -rf $B/icons
 python3 tools/mkicons.py $B/icons
 python3 tools/mkcards.py $B/icons/cards.h     # Karten (SOL)
+python3 tools/mkmines.py osfree/winmine/rc $B/icons/mines.h     # Bilder (WINMINE)
+wcc $CFLAGS -fo=$B/othello.o apps/othello.c  # Rechner von REVERSI
 icons_of() {
     case $1 in
         progman) N="PROGMAN GRUPPE STANDARD FENSTER DOS" ;;    # 0-4
@@ -294,11 +296,12 @@ for t in cmd keyb a b c mem more find grep less chkdsk ufat uhpfs cmdhelp $UTILA
     case " cmd taskman taskmgr sntp " in *" $t "*) U="$U file $B/polcli.o" ;; esac
     case " mixer control " in *" $t "*) U="$U file $B/mixini.o" ;; esac
     [ $t = winhelp ] && U="$U file $B/hlpfile.o"      # Hilfedateien (docs/WINHELP.md)
-    case " cliptest charmap terminal calendar write " in *" $t "*) U="$U file $B/guiclip.o" ;; esac       # Zwischenablage (apps/guiclip.c)
+    case " cliptest clipbrd charmap terminal calendar write " in *" $t "*) U="$U file $B/guiclip.o" ;; esac       # Zwischenablage (apps/guiclip.c)
     case " charmap write " in *" $t "*) U="$U file $B/guifont.o" ;; esac
     [ $t = recorder ] && U="$U file $B/guijrn.o"
     case " $HELPAPPS " in *" $t "*) U="$U file $B/guihelp.o" ;; esac
     case " $ACCAPPS " in *" $t "*) U="$U file $B/acc.o file $B/lmath.o" ;; esac      # Zubehoer (acc.h)
+    [ $t = reversi ] && U="$U file $B/othello.o"
     case " lha arj zoo " in *" $t "*) U="$U file $B/lzhenc.o" ;; esac
     [ $t = 7zdec ] && U="$U file $B/lzma.o file $B/bcj.o file $B/arcutil.o"   # 7z (lzma.c)
     [ $t = 7za ] && U="$U file $B/lzmaenc.o file $B/bcj.o file $B/arcutil.o"  # 7z-Packer
@@ -334,7 +337,7 @@ icons_of() {
         control) N="CONTROL CPFARBE CPANZ CPMAUS CPTAST CPZEIT CPLAND CPKLANG CPSCHR CPDRUCK CPDESK CPPORT CPSYS CPNETZ CPCURSOR CPKONSOL CPDIENST" ;;
         printman) N="CPDRUCK" ;;
         cfgedit) N="CFGEDIT" ;;
-        winfile|notepad|clock|calc|sysinfo|taskmgr|winhelp|charmap|sol|terminal|calendar|recorder|write|soundrec|cdplayer|media) N=$(echo $1 | tr a-z A-Z) ;;
+        winfile|notepad|clock|calc|sysinfo|taskmgr|winhelp|regedit|charmap|clipbrd|sol|reversi|winmine|terminal|calendar|recorder|write|soundrec|cdplayer|media) N=$(echo $1 | tr a-z A-Z) ;;
         *) N="" ;;
     esac
     R=""
@@ -409,7 +412,7 @@ wcc $GCFLAGS -fo=$B/gui_gnatab.o $B/gnatab.c
 # Wine"): Modell large mit -zc -zt0 -zdp - Texte im Code, Daten in eigenen
 # Segmenten, nichts in DGROUP (dort sind nur noch wenige Bytes frei)
 GXFLAGS="-q -ml -zc -zt0 -zdp -zu -2 -s -zl -zls -zp1 -d0 -ox -wx -we -i=$B"
-GXFILES="print pal clipbd avi desk about wheel journal"
+GXFILES="print pal clipbd clipvw avi desk about wheel journal"
 for f in $GXFILES; do
     wcc $GXFLAGS -fo=$B/gui_$f.o gui/$f.c
 done
@@ -521,11 +524,7 @@ osf_app() {     # osf_app NAME VERZ "EXPORTE" [CFLAGS]
     rm -f $B/osf_*.o
 }
 osf_app cardfile cardfile "WNDPROC SEARCHDLGPROC ADDDLGPROC INDEXDLGPROC ABOUTDLGPROC"
-osf_app reversi reversi "WNDPROC DPPRODINFO DPEVE"
-osf_app winmine winmine "MAINPROC CUSTOMDLGPROC CONGRATSDLGPROC TIMESDLGPROC"
 osf_app pbrush pbrush "MAINWNDPROC CANVASWNDPROC PALETTEWNDPROC TOOLBOXWNDPROC SIZEDLGPROC" -DSTRICT
-# Ablage-Betrachter: eigenes Win16-Programm (Metadateien, Bilder)
-osf_app clipbrd gui/clipbrd "WNDPROC"
 # Objekt-Manager: OLE-2- und OLE-1-Server fuer Pakete
 osf_app packager gui/packager "WNDPROC INPUTPROC ICONPROC DDEPROC"
 # OS/2-1.x-Schicht (docs/OS2-1X.md): DLLs wie bei OS/2 1.x, ein NE-Modul
@@ -775,15 +774,15 @@ add_extra "$B/hellow.exe HELLOW.EXE  $B/cpltest.cpl CPLTEST.CPL  $B/task_gtest.e
 add_extra "$B/task_soundrec.exe SOUNDREC.EXE  $B/task_cdplayer.exe CDPLAYER.EXE  $B/task_cdplay.exe CDPLAY.EXE  $B/task_media.exe MEDIA.EXE  $B/task_atsaver.exe ATSAVER.SCR  $B/task_ctlsys.exe CTLSYS.EXE  $B/task_ctldesk.exe CTLDESK.EXE  $B/cplrun.exe CPLRUN.EXE  $B/BELL.WAV BELL.WAV  $B/NOTICE.WAV NOTICE.WAV  $B/STOP.WAV STOP.WAV  $B/QUESTION.WAV QUESTION.WAV  $B/STAR.WAV STAR.WAV  $B/ATSTART.WAV ATSTART.WAV  $B/ATEND.WAV ATEND.WAV" "DOS/"
 # Zubehoer aus osFree (Rueckport main 6.7, Merkliste (118)) und GW-BASIC
 # (MIT, gwbasic/README.txt) fuer die Kompatibilitaetsbox (122)
-add_extra "$B/cardfile.exe CARDFILE.EXE  $B/reversi.exe REVERSI.EXE" "DOS/"
+add_extra "$B/cardfile.exe CARDFILE.EXE  $B/task_reversi.exe REVERSI.EXE" "DOS/"
 add_extra "gwbasic/GWBASIC.EXE GWBASIC.EXE  gwbasic/LICENSE GWBASIC.LIC" "DOS/MDOS/"
 # OS/2-1.x-Schicht (Rueckport main 6.7, Merkliste (124)-(128))
 add_extra "$O2DLLS" "DOS/SYSTEM/"
 # SSH, SFTP und SCP (Rueckport von main, 27.12.2026): letzte Diskette, dort ist Platz
 add_extra "$B/task_ssh.exe SSH.EXE  $B/task_sftp.exe SFTP.EXE  $B/task_scp.exe SCP.EXE" "DOS/"
 # Zubehoer aus 6.8 (28.12.2026, Wunsch des Nutzers) mit der Hilfe dazu
-add_extra "$B/task_write.exe WRITE.EXE  $B/pbrush.exe PBRUSH.EXE  $B/task_charmap.exe CHARMAP.EXE  $B/task_terminal.exe TERMINAL.EXE  $B/task_calendar.exe CALENDAR.EXE  $B/task_recorder.exe RECORDER.EXE  $B/clipbrd.exe CLIPBRD.EXE  $B/packager.exe PACKAGER.EXE
-       $B/task_cfgedit.exe CFGEDIT.EXE  $B/task_sol.exe SOL.EXE  $B/winmine.exe WINMINE.EXE  $B/atdosde.hlp ATDOSDE.HLP" "DOS/"
+add_extra "$B/task_write.exe WRITE.EXE  $B/pbrush.exe PBRUSH.EXE  $B/task_charmap.exe CHARMAP.EXE  $B/task_terminal.exe TERMINAL.EXE  $B/task_calendar.exe CALENDAR.EXE  $B/task_recorder.exe RECORDER.EXE  $B/task_clipbrd.exe CLIPBRD.EXE  $B/packager.exe PACKAGER.EXE
+       $B/task_cfgedit.exe CFGEDIT.EXE  $B/task_sol.exe SOL.EXE  $B/task_winmine.exe WINMINE.EXE  $B/atdosde.hlp ATDOSDE.HLP" "DOS/"
 TARGET="-i $IMG" TO="::" copy_files
 # Diskette 1 laedt HPFS.IFS: HPFS-Partitionen bekommen beim Start von
 # Diskette ihre Buchstaben in Plattenreihenfolge (wie main 6.6,

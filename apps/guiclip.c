@@ -46,13 +46,13 @@ WORD GuiSetClipboardHandle(WORD fmt, WORD h)
 }
 WORD GuiGetClipboardHandle(WORD fmt) { CALL(GetClipboardData); gw(fmt); return RW(); }
 
-BOOL GuiSetClipboardPart(WORD fmt, DWORD total, DWORD off, const void __far *p, WORD n)
+static BOOL put(WORD fn, WORD fmt, DWORD total, DWORD off, const void __far *p, WORD n)
 {
     const BYTE __far *b = p;
     WORD k;
     do {
         k = n > PART ? PART : n;
-        CALL(GnClipPut);
+        gb(fn, GA_NW_GnClipPut, 0);
         gw(fmt);
         gw(HIWORD(total)); gw(LOWORD(total));
         gw(HIWORD(off)); gw(LOWORD(off));
@@ -66,20 +66,29 @@ BOOL GuiSetClipboardPart(WORD fmt, DWORD total, DWORD off, const void __far *p, 
     } while (n);
     return 1;
 }
+BOOL GuiSetClipboardPart(WORD fmt, DWORD total, DWORD off, const void __far *p, WORD n)
+{
+    return put(GA_GnClipPut, fmt, total, off, p, n);
+}
+BOOL GuiSetClipboardFlat(WORD fmt, DWORD total, DWORD off, const void __far *p, WORD n)
+{
+    return put(GA_GnClipFPut, fmt, total, off, p, n);
+}
 BOOL GuiSetClipboardData(WORD fmt, const void __far *p, WORD n)
 {
     return GuiSetClipboardPart(fmt, n, 0, p, n);
 }
 
 DWORD GuiGetClipboardSize(WORD fmt) { CALL(GnClipSize); gw(fmt); return gcall(); }
+DWORD GuiGetClipboardFlatSize(WORD fmt) { CALL(GnClipFSize); gw(fmt); return gcall(); }
 
-WORD GuiGetClipboardData(WORD fmt, DWORD off, void __far *buf, WORD n)
+static WORD get(WORD fn, WORD fmt, DWORD off, void __far *buf, WORD n)
 {
     BYTE __far *d = buf;
     WORD got = 0, k, r, o, i;
     while (got < n) {
         k = n - got > PART ? PART : n - got;
-        CALL(GnClipGet);
+        gb(fn, GA_NW_GnClipGet, 0);
         gw(fmt);
         gw(HIWORD(off)); gw(LOWORD(off));
         o = gbuf(k);
@@ -93,4 +102,36 @@ WORD GuiGetClipboardData(WORD fmt, DWORD off, void __far *buf, WORD n)
             break;
     }
     return got;
+}
+WORD GuiGetClipboardData(WORD fmt, DWORD off, void __far *buf, WORD n)
+{
+    return get(GA_GnClipGet, fmt, off, buf, n);
+}
+WORD GuiGetClipboardFlat(WORD fmt, DWORD off, void __far *buf, WORD n)
+{
+    return get(GA_GnClipFGet, fmt, off, buf, n);
+}
+
+/* ---- Inhalt zeigen (gui/clipvw.c) ---- */
+short GuiGetClipboardFormatName(WORD fmt, char *buf, short n)
+{
+    WORD o;
+    short r, i;
+    if (n <= 0)
+        return 0;
+    CALL(GetClipboardFormatName); gw(fmt); o = gbuf(n); gw(n);
+    r = (short)RW();
+    for (i = 0; i < r && i < n - 1; i++)
+        buf[i] = FP(o)[i];
+    buf[i] = 0;
+    return i;
+}
+DWORD GuiGetClipboardExtent(HWND h, WORD fmt)
+{
+    CALL(GnClipExtent); gw(h); gw(fmt); return gcall();
+}
+short GuiDrawClipboard(HWND h, HDC dc, WORD fmt, short x, short y, const RECT *clip)
+{
+    CALL(GnClipDraw); gw(h); gw(dc); gw(fmt); gw(x); gw(y); gfdat(clip, sizeof(RECT));
+    return (short)RW();
 }

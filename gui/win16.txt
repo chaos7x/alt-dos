@@ -68,6 +68,8 @@ TERMINATEAPP            # gsrv GnEndTask
 LOADLIBRARY             # WinExec nach task_start = 3
 task_start16_           # nach w16_need
 bda_init_               # nach w16_fetch
+PLAYMETAFILE            # clipvw.c, nach w16_need
+COPYMETAFILE
 
 # Fensterklassen: nur die Adresse in der Klassentabelle (user.c)
 DDEML_PROC

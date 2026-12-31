@@ -507,8 +507,8 @@ kommt erst in die 5.10, der SSH-Server gar nicht.
 | 5 | Netzwerkdrucker `LPR`, `NET USE LPTn` | 309 | fertig 31.12.2026, QEMU |
 | 6 | `DD` | 310 | fertig 31.12.2026, QEMU |
 | 7 | Datei-Manager: Dateisystem im Baum, „Datenträger formatieren“ | 361, 366 | fertig 31.12.2026, QEMU |
-| 8 | Reversi, Minesweeper, Ablage als FAPI-Programme | 365, 360 | offen |
-| 9 | Build-Nummer im Info-Fenster, MSD-Laufwerke, Registrierungs-Editor in „Verwaltung“ | 359, 315, 368 | offen |
+| 8 | Reversi, Minesweeper, Ablage als FAPI-Programme | 365, 360 | fertig 31.12.2026, QEMU |
+| 9 | Build-Nummer im Info-Fenster, MSD-Laufwerke, Registrierungs-Editor in „Verwaltung“ | 359, 315, 368 | fertig 31.12.2026, QEMU |
 | 10 | Farbschemata „Windows 2000“ und „Redmond“ | 354 | offen |
 
 Fehler, die auch in der 5.8.1 stecken, behoben am 31.12.2026: CompactFlash
@@ -555,6 +555,21 @@ von Linux: Diskette lesen und schreiben, zweite Platte, `skip`, `seek`,
 Ohne Threads liest das Fortschrittsfenster die Ausgabe von FORMAT im Takt aus
 einer benannten Pipe, die nicht wartet (`NPM_NOWAIT`). QEMU: Diskette mit
 Bezeichnung, FAT mit QuickFormat, HPFS, Abbrechen, schreibgeschützte Diskette.
+
+**Zu 8** (main 0108e1f9, 10c1295d): Reversi, Minesweeper und Ablage sind
+eigene Programme, deutsch, und laden `WIN16.DLL` nicht mehr; die
+Win16-Fassungen entfallen. Neu dafür sechs Aufrufe der Oberfläche
+(`gui/clipvw.c`, `apps/guiclip.c`), Nummern wie in der 6.9. QEMU: Minesweeper
+bis zur Bestzeit (`tests/spiele/minen.py`), der Rechner von Reversi gegen den
+alten (1.200 Suchen gleich), CLIPTEST samt Win16-Gegenstelle ohne Fehler,
+Fensterbild als `.CLP` gespeichert, gelöscht und wieder geöffnet. Offen, schon
+vorher und auch in der 6.x: nach Alt+Druck ist die Menüleiste aktiv, weil die
+Tastatur dabei ein künstliches Alt schickt (B8 38 54); Esc hebt es auf.
+
+**Zu 9** (main eed5208, b762bd47, d0caa96f): Build-Nummer im Info-Fenster,
+Registrierungs-Editor mit Symbol in „Verwaltung“ (vorhandene Installationen:
+Datei/„Standardgruppen wiederherstellen“), MSD mit allen Laufwerken samt SUBST
+und hellgrauem ROM in der Speicherkarte.
 
 ## 5.8 (Weiterarbeit auf `5.x`, seit 25.12.2026)
 

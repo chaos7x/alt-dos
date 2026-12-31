@@ -222,3 +222,10 @@ GnDropAccept
 GnDropFiles
 GnDropGet
 # @FEST 54A7764B (6.8 freigegeben: alles darueber behaelt Nummer und Worte)
+# Ablage-Betrachter CLIPBRD.EXE als eigenes Programm (30.12.2026, 6.9)
+GetClipboardFormatName
+GnClipExtent
+GnClipDraw
+GnClipFSize
+GnClipFGet
+GnClipFPut

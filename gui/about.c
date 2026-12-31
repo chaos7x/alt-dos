@@ -11,7 +11,7 @@
  * Modell large mit -zc -zt0 wie u16x.c: nichts in DGROUP.
  */
 #include "gui.h"
-#include "atver.h"
+#include "version.h"
 #include "icons/atlogo.h"
 
 BOOL  API EndDialog(HWND h, short r);
@@ -96,7 +96,7 @@ static BOOL FAR about_proc(HWND d, WORD m, WORD wp, DWORD lp)
         fstrncpy(line + k, a_app, n + 1 < sizeof(line) - k ? n + 1 : sizeof(line) - k);
         SetWindowText(d, line);
         SetDlgItemText(d, ID_T(1), a_app[n] ? a_app + n + 1 : (LPCSTR)line + k);
-        SetDlgItemText(d, ID_T(2), "AT-DOS Version " ATDOS_VER);
+        SetDlgItemText(d, ID_T(2), "AT-DOS Version " ATDOS_VER " (Build " ATDOS_BUILD ")");
         SetDlgItemText(d, ID_T(3), "AT-DOS ist freie Software (GPL)");
         SetDlgItemText(d, ID_T(4), a_text);
         SendDlgItemMessage(d, ID_ICON, STM_SETICON, a_icon, 0);

@@ -473,6 +473,7 @@ static void defaults(void)
     def_item(gi, "CONFIG.SYS", "CFGEDIT.EXE", "", 0);
     def_item(gi, "Task-Manager", "TASKMGR.EXE", "", 0);
     def_item(gi, "Diagnose", "SYSINFO.EXE", "", 0);
+    def_item(gi, "Registrierungs-Editor", "REGEDIT.EXE", "", 0);
     /* Autostart leer wie Windows 3.1 */
     def_grp("Autostart", 110, 250, 300, 110, 1);
     gi = def_grp("Spiele", 160, 200, 260, 110, 1);

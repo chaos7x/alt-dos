@@ -1,20 +1,27 @@
 Win16-Zubehör aus osFree
 ========================
 
-Vier Windows-3.1-Zubehörprogramme aus dem osFree-Projekt
+Windows-3.1-Zubehörprogramme aus dem osFree-Projekt
 (https://github.com/osfree-project), als echte Win16-Programme (NE) für
 die Oberfläche von AT-DOS gebaut. Entscheidung des Nutzers vom
 21.12.2026 (Empfehlung 1 aus dem osFree-Abgleich). build.sh übersetzt
 sie mit Open Watcom ohne dessen Bibliotheken und legt sie auf
 Diskette 5 bzw. die Platte nach `\DOS`; der Programm-Manager trägt
-Kartei und Paintbrush in „Zubehör“, Reversi und Minesweeper in
-„Spiele“ ein.
+Kartei und Paintbrush in „Zubehör“ ein.
+
+**Reversi und Minesweeper sind seit der 5.9 (31.12.2026, wie 6.9) eigene Programme
+der Oberfläche** (Entscheidung des Nutzers; auf `main` `docs/GUI-NATIV.md` „Reversi und
+Minesweeper als FAPI-Programme“). Von osFree bzw. Wine stammen weiter der
+Rechner von Reversi (`apps/othello.c`, BSD-3-Clause), Minesweeper
+(`apps/task_winmine.c`, LGPL-2.1-or-later) und dessen Bilder hier in
+`winmine/rc/`. Die Win16-Fassungen stehen in der Versionsgeschichte
+(5.8).
 
 | Verzeichnis | Programm | Herkunft | Lizenz |
 |---|---|---|---|
 | `cardfile/` | `CARDFILE.EXE` Kartei („Wincards“) | osFree WIN16, `applications/cardfile`, Stand ef81d0d (18.12.2026) | BSD-3-Clause |
-| `reversi/` | `REVERSI.EXE` Reversi | osFree WIN16, `applications/reversi`, Stand ef81d0d | BSD-3-Clause, Bilder CC0-1.0 (`REUSE.toml`) |
-| `winmine/` | `WINMINE.EXE` Minesweeper (WineMine, J. Thielen) | osFree `minesweeper`, Stand 0c569e5 (24.08.2026), aus Wine | LGPL-2.1-or-later (`COPYING.LIB`) |
+| – (`apps/othello.c`) | `REVERSI.EXE` Reversi | osFree WIN16, `applications/reversi`, Stand ef81d0d | BSD-3-Clause (`LICENSES/`) |
+| `winmine/rc/`, `apps/task_winmine.c` | `WINMINE.EXE` Minesweeper (WineMine, J. Thielen) | osFree `minesweeper`, Stand 0c569e5 (24.08.2026), aus Wine | LGPL-2.1-or-later (`COPYING.LIB`) |
 | `pbrush/` | `PBRUSH.EXE` Paintbrush („Paint 3.0“) | osFree WIN16, `applications/pbrush`, Stand ef81d0d, aus ReactOS Paint | LGPL-2.1-or-later (`LICENSE`) |
 
 Alle vier Lizenzen vertragen sich mit GPL-2.0-or-later. Die Quellen
@@ -34,8 +41,6 @@ sind unverändert übernommen bis auf die Stellen, die im Dateikopf als
   Dateien in Streifen (Bilder über 64 KB), Drucken, Rückgängig;
   `palette.c` gibt Pinsel frei. Werkzeugkasten, Farbleiste, Symbole und
   Zeiger sind die von osFree.
-- `reversi/reversi.c`: Höhe `DIVISIONS + 2` statt `+ 3`, die Textzeile war
-  oben abgeschnitten (25.12.2026); Stufe „Experte“ wählbar (30.12.2026).
 - `cardfile/*` (26.12.2026, Betatest der 5.7): deutsche Texte, Dialoge der
   COMMDLG, Fenster passend für 640x480; Klick in die Liste zeigt die
   richtige Karte, Sortierung ohne Groß-/Kleinschreibung, getippter Text
@@ -44,7 +49,7 @@ sind unverändert übernommen bis auf die Stellen, die im Dateikopf als
   Windows 3.1 (schreibt MGC, liest MGC und RRG; Karten mit Bildern oder
   Objekten lehnt sie ab), Datei als Argument.
 - Symbole (25.12.2026): Reversi und Kartei hatten keins (die Zeile in
-  `reversi.rc` war auskommentiert, `othello.ico` fehlt bei osFree),
+  `reversi.rc` war auskommentiert, `othello.ico` fehlte bei osFree),
   Minesweeper zeigte das Wine-Zahnrad. Alle drei nehmen jetzt eigene
   Zeichnungen aus `tools/mkicons.py` (`REVERSI`, `WINMINE`, `CARDFILE`);
   `rc/winemine.ico` ist entfallen (WINMINE.EXE 84 -> 17 KB).
@@ -54,8 +59,7 @@ sind unverändert übernommen bis auf die Stellen, die im Dateikopf als
   gerade Getipptem; Paintbrush löscht beim Ausschneiden nur nach
   gelungenem Kopieren und nimmt schnelle Rechtsklicks; beide öffnen
   Dateien mit Leerzeichen im Namen (Befehlszeile in Anführungszeichen)
-  und merken sich den ganzen Pfad. Reversi: Pfeiltasten, letzter Zug
-  sichtbar; Minesweeper: „Custom…“ abgebrochen lässt das Spiel stehen.
+  und merken sich den ganzen Pfad.
 
 - 31.12.2026 (Durchsicht): Kartei fragt beim Herunterfahren nach dem
   Speichern, verliert bei Speichermangel keinen Text, sucht auch in

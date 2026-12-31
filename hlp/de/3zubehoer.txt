@@ -169,7 +169,7 @@ Unten steht, wie Sie das Zeichen direkt tippen. „Alt+0228“ heißt: Alt halte
 
 @thema CLIPBRD Ablage-Betrachter
 @stichwort Zwischenablage, ansehen; CLP-Dateien
-Der Ablage-Betrachter zeigt, was gerade in der Zwischenablage liegt: Text, Bilder oder Farbpaletten.
+Der Ablage-Betrachter zeigt, was gerade in der Zwischenablage liegt: Text, Bilder, Zeichnungen (Metadateien) oder Farbpaletten.
 
 Unter „Anzeige“ wählen Sie das Format, falls es mehrere gibt. Graue Formate kann er nicht darstellen, andere Programme aber vielleicht.
 

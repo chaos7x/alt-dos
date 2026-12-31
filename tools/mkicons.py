@@ -536,6 +536,30 @@ def i_pifedit():
     return p
 
 
+def i_regedit():
+    """Registrierungs-Editor: Fenster mit Schluesselbaum, davor ein
+    Schluessel"""
+    p = Pic()
+    window(p, 1, 2, 27, 25)
+    p.vline(6, 12, 22, DGRY)                    # Baum
+    for y in (14, 18, 22):
+        p.hline(6, 9, y, DGRY)
+    p.rect(4, 9, 8, 12, YEL, BLK)
+    for y in (13, 17, 21):
+        p.rect(10, y, 13, y + 2, YEL, BLK)
+    p.hline(11, 17, 10, DBLU)
+    p.hline(16, 24, 14, DBLU)
+    p.circle(16, 24, 5.5, YEL, BLK)             # Griff mit Loch
+    p.circle(15, 24, 2, WHT, BLK)
+    p.rect(21, 22, 31, 25, YEL, BLK)            # Halm und Bart
+    p.rect(21, 23, 21, 24, YEL)
+    for x in (25, 29):
+        p.rect(x, 25, x + 2, 29, YEL, BLK)
+        p.px(x + 1, 25, YEL)
+    p.hline(19, 30, 24, DYEL)
+    return p
+
+
 def i_taskmgr():
     """Task-Manager: Fenster mit Auslastungskurve"""
     p = Pic()
@@ -824,7 +848,7 @@ ICONS = {
     'CPKONSOL': i_cpkonsol, 'CPDIENST': i_cpdienst, 'CPMIDI': i_cpmidi,
     'CPANZ': i_cpanz, 'CPDRUCK': i_cpdruck, 'SOUNDREC': i_soundrec,
     'CDPLAYER': i_cdplayer, 'MEDIA': i_media,
-    'DISKMAN': i_diskman, 'DEVMGR': i_devmgr, 'CFGEDIT': i_cfgedit, 'PIFEDIT': i_pifedit, 'TASKMGR': i_taskmgr,
+    'DISKMAN': i_diskman, 'DEVMGR': i_devmgr, 'CFGEDIT': i_cfgedit, 'PIFEDIT': i_pifedit, 'REGEDIT': i_regedit, 'TASKMGR': i_taskmgr,
     'WINHELP': i_winhelp,
     'REVERSI': i_reversi, 'WINMINE': i_winmine, 'CARDFILE': i_cardfile,
 }

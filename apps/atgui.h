@@ -248,6 +248,7 @@ typedef struct { POINT ptReserved, ptMaxSize, ptMaxPosition, ptMinTrackSize,
 #define CF_OEMTEXT 7                    /* Codepage der DOS-Programme     */
 #define CF_DIB 8
 #define CF_PALETTE 9                    /* Griff                          */
+#define CF_PENDATA 10
 #define CF_RIFF 11
 #define CF_WAVE 12
 
@@ -721,6 +722,28 @@ WORD  GuiRegisterClipboardFormat(const char *name);
 HWND  GuiGetClipboardOwner(void);
 HWND  GuiSetClipboardViewer(HWND h);            /* -> naechster der Kette */
 BOOL  GuiChangeClipboardChain(HWND h, HWND next);
+/* seit 6.9: Inhalt zeigen und als Bytes sichern. Bilder, Metadateien und
+   Daten auf Abruf bleiben in der Oberflaeche, das Programm muss die
+   Formate nicht kennen.
+   Name eines eigenen Formats (GuiRegisterClipboardFormat) -> Laenge */
+short GuiGetClipboardFormatName(WORD fmt, char *buf, short n);
+/* Breite | Hoehe << 16 in Punkten, 0 = passt sich dem Fenster an. Nach
+   jeder Groessenaenderung von h rufen */
+DWORD GuiGetClipboardExtent(HWND h, WORD fmt);
+/* Format in das Fenster h zeichnen, linke obere Ecke bei x, y (Bildlauf:
+   negativ), clip = rcPaint -> 1 gezeichnet, 0 nicht da oder nicht
+   darstellbar, -1 ein anderes Programm hat die Ablage offen */
+short GuiDrawClipboard(HWND h, HDC dc, WORD fmt, short x, short y, const RECT *clip);
+/* Dateiform (wie in .CLP) aller Formate, auch CF_BITMAP, CF_METAFILEPICT
+   und CF_PALETTE; sonst wie Size, Data und Part. Set: das erste Stueck
+   mindestens 14 Byte; 0 auch, wenn ein Bild nicht zur Anzeige passt */
+DWORD GuiGetClipboardFlatSize(WORD fmt);
+WORD  GuiGetClipboardFlat(WORD fmt, DWORD off, void __far *buf, WORD n);
+BOOL  GuiSetClipboardFlat(WORD fmt, DWORD total, DWORD off, const void __far *p, WORD n);
+#define CF_OWNERDISPLAY 0x80            /* der Besitzer zeichnet          */
+#define CF_DSPTEXT 0x81                 /* Ersatzdarstellungen eigener    */
+#define CF_DSPBITMAP 0x82               /* Formate                        */
+#define CF_DSPMETAFILEPICT 0x83
 
 /* ---- Schriften (guifont.c, mit einbinden) ------------------------------ */
 /* alle Schriftfamilien: je Familie ein Byte Art (GFL_*, nie 0), Name, 0; am
