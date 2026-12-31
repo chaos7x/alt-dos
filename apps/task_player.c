@@ -1140,7 +1140,8 @@ static void command(HWND h, WORD id)
         break;
     case ID_FWD:
     case ID_BACK:
-        if (open_ && med.hasv) {
+        /* gehaltene Taste: nichts anstauen */
+        if (open_ && med.hasv && (id == ID_BACK || med.steps < 2)) {
             md_step(&med, id == ID_FWD ? 1 : -1);
             update();
         }
@@ -1178,16 +1179,46 @@ static void command(HWND h, WORD id)
         break;
     }
 }
+/* ans Ende und stehen bleiben: beim Film auf dem letzten Bild */
+static void to_end(void)
+{
+    if (!open_)
+        return;
+    md_pause(&med);
+    if (med.hasv && med.frames) {
+        md_goto(&med, med.frames - 1);
+        update();
+    } else
+        go(med.total);
+}
+/* Tasten; J, K, L und die mit Alt (syskey) nach dem Vorbild von QuickTime */
 static WORD key(WORD vk)
 {
     unsigned char ctrl = GuiGetKeyState(VK_CONTROL) < 0;
     switch (vk) {
     case VK_SPACE:  return ID_PLAY;
-    case VK_LEFT:   return ID_BACK5;
-    case VK_RIGHT:  return ID_FWD5;
+    case VK_LEFT:                       /* angehalten: ein Bild; mit Strg immer
+                                           5 Sekunden                        */
+    case VK_RIGHT:
+        if (!ctrl && open_ && med.hasv && med.state != MDS_PLAY)
+            return vk == VK_LEFT ? ID_BACK : ID_FWD;
+        return vk == VK_LEFT ? ID_BACK5 : ID_FWD5;
     case VK_UP:     set_vol(vol + 5); return 0;
     case VK_DOWN:   set_vol(vol - 5); return 0;
     case VK_HOME:   go(0); return 0;
+    case VK_END:    to_end(); return 0;
+    case 'K':
+        if (open_ && med.state == MDS_PLAY)
+            return ID_PLAY;
+        return 0;
+    case 'J':                           /* K gehalten: bildweise             */
+        return GuiGetKeyState('K') < 0 ? ID_BACK : ID_BACK5;
+    case 'L':
+        if (ctrl)
+            return ID_LOOP;
+        if (GuiGetKeyState('K') < 0)
+            return ID_FWD;
+        return open_ && med.state != MDS_PLAY ? ID_PLAY : ID_FWD5;
     case VK_PRIOR:  return ID_PREV;
     case VK_NEXT:   return ID_NEXT;
     case VK_ESCAPE: return full_ ? ID_FULL : 0;
@@ -1348,9 +1379,12 @@ static long mainproc(HWND h, WORD m, WORD wp, DWORD lp)
             command(h, wp);
         return 0;
     case WM_SYSKEYDOWN:
-        if (wp == VK_RETURN) {
-            fullscreen();
-            return 0;
+        switch (wp) {
+        case VK_RETURN: fullscreen(); return 0;
+        case VK_LEFT:   go(0); return 0;
+        case VK_RIGHT:  to_end(); return 0;
+        case VK_UP:     set_vol(100); return 0;
+        case VK_DOWN:   set_vol(0); return 0;
         }
         break;
     case WM_MOUSEWHEEL:

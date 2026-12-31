@@ -16,11 +16,16 @@ Ein Doppelklick auf das Bild schaltet das Vollbild ein und aus. Dort ist nur der
 
 == Tasten
 Leertaste :: Abspielen, Pause
-Links, Rechts :: 5 Sekunden zurück oder vor
+Links, Rechts :: 5 Sekunden zurück oder vor, bei Pause ein Bild
+Strg+Links, Strg+Rechts :: immer 5 Sekunden
 Komma, Punkt :: ein Bild zurück oder vor
 Auf, Ab :: Lautstärke
 Bild auf, Bild ab :: vorige oder nächste Spur der CD
-Pos1 :: an den Anfang
+Pos1, Ende :: an den Anfang, ans Ende
+J, L :: 5 Sekunden zurück oder vor; L startet auch
+K :: Pause; K halten und J oder L drücken geht ein Bild weiter
+Alt+Links, Alt+Rechts :: an den Anfang, ans Ende
+Alt+Auf, Alt+Ab :: volle Lautstärke, stumm
 Strg+G :: Gehe zu
 F11, Alt+Eingabe :: Vollbild, Esc beendet es
 1, 2, 3 :: halbe, originale, doppelte Größe

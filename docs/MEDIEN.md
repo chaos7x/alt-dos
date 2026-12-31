@@ -212,10 +212,13 @@ Aktualisieren die alte Datei.
 Menüleiste, Bild, unten eine schmale Leiste: Spielen/Pause, Stopp, ein Bild
 zurück und vor, Schieber, Zeit oder Timecode (Klick auf die Zeit schaltet um),
 Lautstärke. Im Vollbild ist nur der Film da; die Leiste kommt mit der Maus und
-geht nach zwei Sekunden wieder. Tasten: Leertaste, Pfeile (5 Sekunden,
-Lautstärke), Komma und Punkt (Einzelbild), Pos1, F11, F, Alt+Eingabe und Esc
+geht nach zwei Sekunden wieder. Tasten: Leertaste, Pfeile (links und
+rechts 5 Sekunden, bei Pause ein Bild, mit Strg immer 5 Sekunden; auf und ab
+Lautstärke), Komma und Punkt (Einzelbild), Pos1 und Ende, F11, F, Alt+Eingabe und Esc
 (Vollbild), T (Timecode), W (Wiederholen), 1 bis 3 (Größe), Strg+O, Strg+G
-(Gehe zu: Zeit oder Timecode), Bild auf und Bild ab (vorige und nächste Spur der
+(Gehe zu: Zeit oder Timecode), dazu wie bei QuickTime J, K, L (zurück, Pause, spielen
+oder vor; mit gehaltenem K bildweise) und Alt mit den Pfeilen (Anfang, Ende, volle
+Lautstärke, stumm), Bild auf und Bild ab (vorige und nächste Spur der
 CD). Musikdateien, MIDI und Audio-CDs („Datei/Audio-CD“) spielt er ebenso. Solange ein Film
 läuft, startet kein Bildschirmschoner. Der Datei-Manager öffnet `.MPG`,
 `.MPEG`, `.MPE`, `.M1V` und `.AVI` damit.

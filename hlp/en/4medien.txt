@@ -16,11 +16,16 @@ A double click on the picture switches full screen on and off. There you see onl
 
 == Keys
 Space :: play, pause
-Left, Right :: 5 seconds back or forward
+Left, Right :: 5 seconds back or forward, one frame while paused
+Ctrl+Left, Ctrl+Right :: always 5 seconds
 Comma, Period :: one frame back or forward
 Up, Down :: volume
 Page Up, Page Down :: previous or next track of the CD
-Home :: to the start
+Home, End :: to the start, to the end
+J, L :: 5 seconds back or forward; L also starts playing
+K :: pause; hold K and press J or L to move one frame
+Alt+Left, Alt+Right :: to the start, to the end
+Alt+Up, Alt+Down :: full volume, mute
 Ctrl+G :: go to
 F11, Alt+Enter :: full screen, Esc leaves it
 1, 2, 3 :: half, original, double size
