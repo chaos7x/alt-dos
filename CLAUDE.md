@@ -2317,7 +2317,7 @@ müsste zwei Takte warten, ob 38 54 folgt.
 (main 2cc30878: `ArrangeIconicWindows` in gui/user.c nach der Lage, `ico_*` in
 task_progman.c, zwei Felder mehr in `[Gruppen]`; 286-tauglicher Code).
 
-(384) offen (auch 5.8 und 6.8) – CD beim Nachladen entfernt beendet nicht mehr die ganze
+(384) offen (in 5.8 seit 534e5ba3, dort schon angepasst: von `5.8` übernehmen) – CD beim Nachladen entfernt beendet nicht mehr die ganze
 Oberfläche (main c90ad2e9: `np_fail` in gui/krnl.c, `np_load` in gui/w16ldr.c, `mm_isthr` in
 gui/mmsystem.c; 286-tauglicher Code, Kontextkonflikte in krnl.c und w16ldr.c wegen `ingui`).
 
