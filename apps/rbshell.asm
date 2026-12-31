@@ -238,7 +238,7 @@ other_dos:
         sub     ax, tailk + 1
         mov     [tailk], al
         mov     byte [di], 13
-        mov     di, envo                ; PATH=NAME;MDOS;DOS, COMSPEC
+        mov     di, envo                ; PATH=NAME;MDOS;COMMAND, COMSPEC
         mov     si, s_path
         call    cpy
         mov     si, obase
@@ -294,7 +294,7 @@ nok:    db      0                       ; 1: COMMAND.COM ohne /K
 iname:  times   13 db 0
 obase:  times   32 db 0
 s_mdos: db      ":\DOS\MDOS\", 0
-s_dos:  db      ":\DOS", 0
+s_dos:  db      ":\DOS\COMMAND", 0
 s_com:  db      "\COMMAND.COM", 0
 s_e:    db      " /E:1024", 0
 s_k:    db      " /K ", 0
@@ -1084,7 +1084,7 @@ shellx: db      "C:\DOS\MDOS\COMMAND.COM", 0
         align   16
 envblk: db      "PATH="
 env1:   db      "C:\DOS\MDOS;"
-env2:   db      "C:\DOS", 0
+env2:   db      "C:\DOS\COMMAND", 0
         db      "NLSPATH="
 env3:   db      "C:\DOS\MDOS", 0
         db      "LANG=DE", 0

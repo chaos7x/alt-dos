@@ -25,7 +25,7 @@ void main(void)
         if (a[1] == ':' && up(a[0]) >= 'A' && up(a[0]) <= 'Z')
             d = (unsigned)(up(a[0]) - 'A');
     }
-    scopy(cmd, "C:\\DOS\\CHKDSK.EXE ", sizeof(cmd));   /* Startlaufwerk */
+    scopy(cmd, "C:\\DOS\\COMMAND\\CHKDSK.EXE ", sizeof(cmd));   /* Startlaufwerk */
     if (!FAPI_FAILED(DosGetEnv("COMSPEC", cs, sizeof(cs))) && cs[1] == ':')
         cmd[0] = up(cs[0]);
     k = slen(cmd);

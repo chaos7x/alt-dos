@@ -875,13 +875,13 @@ static void start(struct item *it)
         /* 5.x: die DOS-Box ist RBOX (Real Mode, eine Box), COMMAND.COM
            allein startet der Kernel nicht. Wie die Box bei OS/2 1.x:
            laeuft sie schon, nur nach vorn (RB_SHOW), sonst RBOX /W aus
-           \DOS des Startlaufwerks (/W: Fehler bleiben bis zu einer Taste
+           \DOS\COMMAND des Startlaufwerks (/W: Fehler bleiben bis zu einer Taste
            stehen). Der Zweig ging beim Rueckport von 6.6 (16.12.2026)
            einmal verloren, daher steht er auf main mit. */
         static char cs[80];
         if (!FAPI_FAILED(DosRBox(RB_SHOW, 0, 0)))
             return;
-        scpy(line, "C:\\DOS\\RBOX.EXE /W", sizeof(line));
+        scpy(line, "C:\\DOS\\COMMAND\\RBOX.EXE /W", sizeof(line));
 #endif
         if (!FAPI_FAILED(DosGetEnv("COMSPEC", cs, sizeof(cs))) && cs[0] && cs[1] == ':')
             line[0] = cs[0];

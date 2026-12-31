@@ -35,6 +35,7 @@
  */
 #include "fapi.h"
 #include "util.h"
+#include "cmddir.h"
 #include "../build/atver.h"
 
 #define A_BG    0x1F                    /* weiss auf blau               */
@@ -331,11 +332,11 @@ static int is_target(unsigned d)
     return same(fi.fsname, "FAT") || same(fi.fsname, "HPFS");
 }
 
-/* Programm von der Diskette (\DOS\name) mit Argumenten im Textbetrieb */
+/* Programm von der Diskette (\DOS\COMMAND\name) mit Argumenten im Textbetrieb */
 static unsigned run(const char *name, const char *a)
 {
     static char cmd[FAPI_ARGLEN];
-    mk(cmd, src, "DOS\\");
+    mk(cmd, src, CMD_DIR);
     scat(cmd, name, sizeof(cmd));
     scat(cmd, " ", sizeof(cmd));
     scat(cmd, a, sizeof(cmd));
@@ -1577,7 +1578,9 @@ static int visit(char *p, struct fapi_dirent *e, int what, int depth)
         ff.date = e->date;
         ff.time = e->time;
         DosSetFInfo(to, &ff);
-    }
+        if (depth == 2 && pre(rel, CMD_DIR))
+            cmd_moved(to);              /* bis 5.9 in \DOS: gleich weg, */
+    }                                   /* der Platz reicht so wie bisher */
     done_b += e->size;
     if (copy_key())
         leave();
@@ -1767,6 +1770,148 @@ static void old_names(void)
         if (ok)
             DosDelete(path);
     }
+}
+
+/* ---- Umzug nach \DOS\COMMAND (5.10) ----
+   Nach dem Kopieren stellt SETUP die Dateien des Nutzers um: feste Pfade
+   \DOS\NAME[.EXE] auf Programme, die jetzt in \DOS\COMMAND liegen, und
+   (path = 1) eine eigene PATH-Zeile, die \DOS nennt, bekommt \DOS\COMMAND
+   davor. Alles andere bleibt Zeichen fuer Zeichen. */
+static int at_moved(const char *l)      /* l = "\DOS\NAME...": umgezogen? */
+{
+    static char n[13];
+    unsigned k, dot = 0;
+    char c;
+    for (k = 0; (c = l[5 + k]) > ' ' && c != '\\' && c != '/' && c != '|' && c != '"' && c != ',' &&
+                c != ';' && c != '<' && c != '>' && c != '&' && c != ')' && c != '%'; k++) {
+        if (k == 12)
+            return 0;
+        dot |= c == '.';
+        n[k] = c;
+    }
+    if (!k || c == '\\')
+        return 0;
+    n[k] = 0;
+    mk(path, dst, CMD_DIR);
+    scat(path, n, sizeof(path));
+    if (!dot)
+        scat(path, ".EXE", sizeof(path));
+    if (!exists(path))
+        return 0;
+    mk(path, dst, "DOS\\");                /* liegt dort noch etwas Fremdes */
+    scat(path, n, sizeof(path));
+    if (!dot)
+        scat(path, ".EXE", sizeof(path));
+    return !exists(path);
+}
+
+/* PATH-Zeile l..e ohne \DOS\COMMAND: Stelle des Teils "[X:]\DOS", sonst 0 */
+static char *path_dos(char *l, char *e)
+{
+    char *p, *q, *hit = 0;
+    while (*l == ' ' || *l == '\t' || *l == '@')
+        l++;
+    if (pre(l, "SET "))
+        l = skip(l + 4);
+    if (!pre(l, "PATH") || (l[4] != '=' && l[4] != ' '))
+        return 0;
+    for (p = l + 5; p < e; p = q + 1) {
+        while (p < e && (*p == ' ' || *p == '='))
+            p++;
+        for (q = p; q < e && *q != ';' && *q >= ' '; q++)
+            if (pre(q, "\\DOS\\COMMAND"))
+                return 0;
+        l = p + (p[1] == ':' ? 2 : 0);
+        if (!hit && pre(l, "\\DOS") && (l + 4 == q || (l[4] == '\\' && l + 5 == q)))
+            hit = p;
+    }
+    return hit;
+}
+
+/* 1 = geaendert, 0 = nichts zu tun, -1 = Fehler (Datei bleibt, wie sie ist);
+   bak: Name der Sicherung im Stamm oder 0 */
+static int fix_file(const char *name, const char *bak, int path1)
+{
+    static char t[FAPI_PATHLEN];        /* Datei: to, Sicherung: cs2     */
+    unsigned long pos = 0;
+    unsigned hi, ho, n, i, e, from, cnt = 0;
+    char *p, c;
+    int r = 0;
+    mk(to, dst, name);
+    hi = DosOpen(to);
+    if (FAPI_FAILED(hi))
+        return 0;
+    mk(t, dst, "DOS\\SYSTEM\\SETUP.TMP");
+    ho = DosCreate(t);
+    if (FAPI_FAILED(ho)) {
+        DosClose(hi);
+        return -1;
+    }
+    while (!r) {
+        if (DosSeek(hi, &pos) || FAPI_FAILED(n = DosRead(hi, tb, sizeof(tb) - 1))) {
+            r = -1;
+            break;
+        }
+        if (!n)
+            break;
+        if (n == sizeof(tb) - 1) {      /* nur ganze Zeilen              */
+            for (i = n; i && tb[i - 1] != '\n'; i--)
+                ;
+            if (i)
+                n = i;
+        }
+        tb[n] = 0;
+        pos += n;
+        for (i = from = 0; i < n; i = e) {
+            e = line_end(tb, i, n);
+            if (path1 && (p = path_dos(tb + i, tb + e)) != 0) {
+                r |= wr(ho, tb + from, (unsigned)(p - tb) - from);
+                if (p[1] == ':')
+                    r |= wr(ho, p, 2);
+                r |= wr(ho, "\\DOS\\COMMAND;", 13);
+                from = (unsigned)(p - tb);
+                cnt++;
+                continue;
+            }
+            for (; i < e; i++) {
+                if (!pre(tb + i, "\\DOS\\"))
+                    continue;
+                c = i > 1 && tb[i - 1] == ':' ? up(tb[i - 2]) : 'C';
+                if ((c != 'C' && c != (char)('A' + dst)) || !at_moved(tb + i))
+                    continue;           /* anderes Laufwerk: nicht unsers */
+                r |= wr(ho, tb + from, i + 5 - from);
+                r |= wr(ho, "COMMAND\\", 8);
+                from = i + 5;
+                cnt++;
+            }
+        }
+        r |= wr(ho, tb + from, n - from);
+    }
+    DosClose(hi);
+    if (FAPI_FAILED(DosClose(ho)))
+        r = -1;
+    if (!r && cnt && bak) {
+        mk(cs2, dst, bak);
+        r = copy_file(to, cs2) ? -1 : 0;
+    }
+    if (r || !cnt) {
+        DosDelete(t);
+        return r;
+    }
+    ff.mask = 1;
+    ff.attr = 0;
+    DosSetFInfo(to, &ff);
+    if (FAPI_FAILED(DosDelete(to)) || DosMove(t, to))
+        return -1;
+    return 1;
+}
+
+static int fix_paths(void)
+{
+    int r = fix_file("CONFIG.SYS", 0, 1);       /* CONFIG.BAK gibt es schon */
+    r |= fix_file("AUTOEXEC.CMD", "AUTOEXEC.BAK", 1);
+    fix_file("DOS\\ATPROG.INI", 0, 0);  /* Programm-Manager              */
+    return r < 0;
 }
 
 static void insert_disk(unsigned n)
@@ -2196,6 +2341,8 @@ void main(void)
             leave();
         }
     }
+    if (update && fix_paths())          /* \DOS\COMMAND: Pfade, PATH    */
+        msg("CONFIG.SYS/AUTOEXEC.CMD konnten nicht geschrieben werden.");
     if (want_hpfs) {                    /* CONVERT vom Ziel aus: Werkzeuge */
         static char cv[FAPI_ARGLEN];    /* und CONFIG.SYS des Ziels     */
         screen("");
@@ -2204,7 +2351,7 @@ void main(void)
         mk(path, dst, "CMD.EXE");
         scat(cv, path, sizeof(cv));
         DosSetEnv(cv);
-        mk(cv, dst, "DOS\\CONVERT.EXE ");
+        mk(cv, dst, CMD_DIR "CONVERT.EXE ");
         path[0] = (char)('A' + dst);
         path[1] = ':';
         path[2] = 0;

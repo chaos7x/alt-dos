@@ -892,7 +892,7 @@ WORD ewx_run(void)
     LPSTR s = MKFP(ewx_sel, 0);
     WORD n = 0, a;
 #ifndef CPU386
-    static const char __far bx[] = "C:\\DOS\\RBOX.EXE /C ";
+    static const char __far bx[] = "C:\\DOS\\COMMAND\\RBOX.EXE /C ";
 #endif
     if (srv_hq != 0xFFFF) {                     /* der neue GUI-Server  */
         sq.hq = srv_hq;                         /* braucht die Schlange */

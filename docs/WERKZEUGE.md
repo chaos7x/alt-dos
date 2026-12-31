@@ -292,7 +292,7 @@ CLAUDE.md nur noch mit Regeln und Verweisen). Text unverändert.
 - `COPY` mit Verketten (`A+B [Ziel]`, ohne Ziel an A anhängen) und Datum/
   Uhrzeit der Quelle (wie MS-DOS) – erledigt, in QEMU geprüft. Verketten
   binär (kein ^Z-Textmodus). `HELP Befehl` = `Befehl /?`, `HELP` zeigt
-  interne Befehle und die Programme in `\DOS`.
+  interne Befehle und die Programme in `\DOS\COMMAND`.
 
 - `ATSYS`: CHS-Anfang der Partition im MBR gegen die BIOS-Geometrie prüfen
   und warnen (siehe Falle oben). Erledigt: `mbr.asm` (nur `atdos-hd.img`)
@@ -335,7 +335,7 @@ CLAUDE.md nur noch mit Regeln und Verweisen). Text unverändert.
 
 Wunsch des Nutzers: ein Partitionsprogramm nach Art von cfdisk, alles auf
 einer Seite. Nur die Bedienung ist nachgebildet, der Code ist eigen
-(`apps/task_cfdisk.c`, `CFDISK.EXE` in `\DOS`). FDISK bleibt, weil es
+(`apps/task_cfdisk.c`, `CFDISK.EXE` in `\DOS\COMMAND`). FDISK bleibt, weil es
 sich wie bei MS-DOS bedient und SETUP seinen Neustart erwartet.
 
 - **Gemeinsame Logik** `apps/partlib.c`/`partlib.h`: MBR und EBR-Kette
@@ -372,6 +372,33 @@ sich wie bei MS-DOS bedient und SETUP seinen Neustart erwartet.
   86Box SCAT-286 mit 4 MB (Start von Diskette, zweite IDE-Platte: anlegen,
   FORMAT, COPY, löschen ohne Neustart, `fsck.fat` sauber).
 
+## Textprogramme in `\DOS\COMMAND` (5.10, 31.12.2026, aus 6.10)
+
+Wie bei Windows 9x: in `\DOS` bleiben die Programme der Oberfläche, was für
+die Befehlszeile da ist, liegt in `\DOS\COMMAND`.
+
+- **Zuordnung** beim Bauen: `tools/comdir.py` sieht am fertigen Programm nach
+  (FX ohne `FX_FLAG_GUI`, dazu `.CMD`). Die Listen in build.sh nennen weiter
+  nur `\DOS`, ein neues Programm sortiert sich selbst ein. Eigene Aufrufe mit
+  festem Pfad nennen `X:\DOS\COMMAND\NAME.EXE`.
+- **Suchpfad** `X:\DOS\COMMAND;X:\DOS;X:\`; `RUN=` sucht im Stamm, in
+  `\DOS\COMMAND`, `\DOS` und `\DOS\SYSTEM`. Kompatibilitätsbox:
+  `X:\DOS\MDOS;X:\DOS\COMMAND`. `RBOX.EXE` liegt ebenfalls dort (Symbol
+  „DOS-Box“, `PROTECTONLY=NO`, `ExitWindowsExec`).
+- **Aktualisieren:** SETUP und `SYS /A` löschen die alte Fassung in `\DOS`,
+  aber nur FX-Programme und inhaltsgleiche `.CMD` (`apps/cmddir.h`); Fremdes
+  bleibt. SETUP stellt danach eine eigene PATH-Zeile und feste Pfade in
+  `CONFIG.SYS`, `AUTOEXEC.CMD` (Sicherung `AUTOEXEC.BAK`) und `ATPROG.INI`
+  um (`fix_paths`). Andere Stapeldateien mit `C:\DOS\NAME.EXE` muss man
+  selbst anpassen, ein Nachsehen am alten Ort gibt es nicht.
+- **Disketten:** `EXPAND.EXE` von Diskette 1 auf 6, SETUP wuchs um 1,8 KB.
+- **Prüfung** (QEMU, reine Programmlogik): Einrichten von CD und allen sechs
+  Disketten, Aktualisieren einer 5.10 mit altem Aufbau (eigener PATH, feste
+  Pfade, fremde `FC.EXE`), dasselbe mit Umwandlung in HPFS, `SYS /A`,
+  `FORMAT /S`, Box über `RBOX /C`, Symbol und `PROTECTONLY=NO`,
+  Strg+Umschalt+Esc, Formatieren im Datei-Manager, Drucken aus Notizen;
+  `fsck.fat` und `hpfsck` ohne Fehler.
+
 ## CMD wie NT und 4DOS (5.9, 31.12.2026, aus 6.9)
 
 Anregung des Nutzers: 4DOS. Gelesen wurde nur dessen Handbuch, kein
@@ -381,7 +408,7 @@ reine Programmlogik).
 
 **Platz.** DGROUP von CMD war voll. Verlauf (8 KB) und Tab-Liste liegen in
 einem Segment (`x_sel`), das erst die erste Eingabezeile holt, `CMD /C` also
-nicht; der Text von HELP ist ein eigenes Programm (`\DOS\CMDHELP.EXE`,
+nicht; der Text von HELP ist ein eigenes Programm (`\DOS\COMMAND\CMDHELP.EXE`,
 `apps/task_cmdhelp.c`). Der Stapel von CMD hat 4 KB, weil Blöcke rekursiv
 laufen.
 

@@ -669,7 +669,7 @@ DOSFILES="$B/CONFIG.TXT CONFIG.TXT  LINUX.MAC LINUX.MAC  $B/task_dmesg.exe DMESG
        $B/task_sort.exe SORT.EXE  $B/task_fc.exe FC.EXE  $B/task_xcopy.exe XCOPY.EXE
        $B/task_format.exe FORMAT.EXE  $B/task_sys.exe SYS.EXE  $B/task_convert.exe CONVERT.EXE  $B/task_eject.exe EJECT.EXE  $B/task_devload.exe DEVLOAD.EXE
        $B/task_edit.exe EDIT.EXE  $B/task_mode.exe MODE.EXE  $B/task_fdisk.exe FDISK.EXE
-       $B/task_diskcopy.exe DISKCOPY.EXE  $B/task_subst.exe SUBST.EXE  $B/task_join.exe JOIN.EXE  $B/task_ansi.exe ANSI.EXE  $B/task_diskcomp.exe DISKCOMP.EXE  $B/task_comp.exe COMP.EXE  $B/task_expand.exe EXPAND.EXE
+       $B/task_diskcopy.exe DISKCOPY.EXE  $B/task_subst.exe SUBST.EXE  $B/task_join.exe JOIN.EXE  $B/task_ansi.exe ANSI.EXE  $B/task_diskcomp.exe DISKCOMP.EXE  $B/task_comp.exe COMP.EXE
        $B/task_undel.exe UNDELETE.EXE  $B/task_scandisk.exe SCANDISK.EXE
        $B/task_print.exe PRINT.EXE  $B/task_defrag.exe DEFRAG.EXE  $B/task_taskman.exe TASKMAN.EXE  $B/task_rbox.exe RBOX.EXE  $B/task_setup.exe SETUP.EXE"
 # \DOS\SYSTEM: was das System nachlaedt (Treiber, IFS, Pruefprogramme, Belegungen)
@@ -721,9 +721,13 @@ for f in freedos/cp/CP*.FNT; do CPFILES="$CPFILES $f $(basename $f)"; done
 # Disketten 2, 3, ...: Rest (Zeichensaetze, Packprogramme, Netzwerkzeuge, Demos),
 # der Reihe nach aufgefuellt. Die Platte bekommt alles, SETUP.EXE kopiert
 # dasselbe von den Disketten.
+# Textprogramme nach \DOS\COMMAND (5.10, aus der 6.10): tools/comdir.py
+# entscheidet am FX-Kopf, die Listen nennen weiter nur \DOS
+COMDIR=$(python3 tools/comdir.py $DOSFILES)
+case "$COMDIR" in *" SETUP.EXE "*) ;; *) echo "FEHLER: comdir.py kennt SETUP.EXE nicht"; exit 1 ;; esac
 copy_files() {   # Ziel-Laufwerk fuer mcopy, z. B. "-i dos5.img ::"
     copy_list "$FILES" ""
-    mmd $TARGET "${TO}DOS" "${TO}DOS/SYSTEM" "${TO}DOS/SYSTEM/SFBANK"
+    mmd $TARGET "${TO}DOS" "${TO}DOS/COMMAND" "${TO}DOS/SYSTEM" "${TO}DOS/SYSTEM/SFBANK"
     copy_list "$DOSFILES" "DOS/"
     copy_list "$SYSFILES" "DOS/SYSTEM/"
     copy_list "$B/net_tcpip.sys TCPIP.SYS  $B/net_ne2000.sys NE2000.SYS  FIREWALL.INI FIREWALL.INI" "DOS/SYSTEM/"
@@ -734,13 +738,25 @@ copy_list() {
     sub=$2
     set -- $1
     while [ $# -gt 0 ]; do
-        mcopy -o $TARGET "$1" "$TO$sub$2"
+        s=$sub
+        [ "$sub" = DOS/ ] && case "$COMDIR" in *" $2 "*) s=DOS/COMMAND/ ;; esac
+        mcopy -o $TARGET "$1" "$TO$s$2"
         shift 2
     done
 }
 # Rest als Liste "Quelle Ziel" mit Verzeichnis
 EXTRA=""
-add_extra() { sub=$2; set -- $1; while [ $# -gt 0 ]; do EXTRA="$EXTRA $1 $sub$2"; shift 2; done; }
+add_extra() {
+    sub=$2
+    [ "$sub" = DOS/ ] && COMDIR="$COMDIR$(python3 tools/comdir.py $1)"
+    set -- $1
+    while [ $# -gt 0 ]; do
+        s=$sub
+        [ "$sub" = DOS/ ] && case "$COMDIR" in *" $2 "*) s=DOS/COMMAND/ ;; esac
+        EXTRA="$EXTRA $1 $s$2"
+        shift 2
+    done
+}
 add_extra "$DEMOFILES" "DEMO/"
 add_extra "$CPFILES" "DOS/SYSTEM/"
 add_extra "$HDDOS" "DOS/"
@@ -790,7 +806,8 @@ add_extra "$B/task_write.exe WRITE.EXE  $B/pbrush.exe PBRUSH.EXE  $B/task_charma
        $B/task_cfgedit.exe CFGEDIT.EXE  $B/task_sol.exe SOL.EXE  $B/task_winmine.exe WINMINE.EXE  $B/atdosde.hlp ATDOSDE.HLP" "DOS/"
 # E1000.SYS (5.9); REPLACE machte Platz fuer AHCI.SYS auf Diskette 1
 add_extra "$B/net_e1000.sys E1000.SYS  $B/net_pcnet.sys PCNET.SYS  $B/drv_es137x.sys ES137X.SYS  $B/drv_mptscsi.sys MPTSCSI.SYS" "DOS/SYSTEM/"
-add_extra "$B/task_replace.exe REPLACE.EXE" "DOS/"
+# EXPAND ebenso (5.10: SETUP wuchs um den Umzug nach \DOS\COMMAND)
+add_extra "$B/task_replace.exe REPLACE.EXE  $B/task_expand.exe EXPAND.EXE" "DOS/"
 TARGET="-i $IMG" TO="::" copy_files
 # Diskette 1 laedt HPFS.IFS: HPFS-Partitionen bekommen beim Start von
 # Diskette ihre Buchstaben in Plattenreihenfolge (wie main 6.6,
@@ -812,7 +829,7 @@ new_fd() {
     FD=$B/dos5-$NFD.img
     rm -f $FD
     mformat -i $FD -C -f 1440 -v "AT-DOS $NFD" ::
-    mmd -i $FD ::DOS ::DOS/SYSTEM ::DOS/GUI ::DOS/FONTS ::DOS/MDOS ::DEMO
+    mmd -i $FD ::DOS ::DOS/COMMAND ::DOS/SYSTEM ::DOS/GUI ::DOS/FONTS ::DOS/MDOS ::DEMO
 }
 new_fd
 set -- $EXTRA

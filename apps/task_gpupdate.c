@@ -580,7 +580,7 @@ static void prog(char *d, const char *name)
     if (FAPI_FAILED(DosGetEnv("COMSPEC", d, FAPI_ARGLEN)) || !d[0])
         scopy(d, "C:", FAPI_ARGLEN);
     d[2] = 0;
-    scat(d, "\\DOS\\", FAPI_ARGLEN);
+    scat(d, "\\DOS\\COMMAND\\", FAPI_ARGLEN);
     scat(d, name, FAPI_ARGLEN);
 }
 
@@ -688,7 +688,7 @@ static void fetch(void)
         scopy(lg, tmp, sizeof(lg));
         scat(lg, "GPUPDATE.LOG", sizeof(lg));
         if (run(f, verbose ? 0 : lg) == 0xFFFF)
-            fail("Kann SMBCLI.EXE nicht starten (\\DOS, CMD.EXE).", 1);
+            fail("Kann SMBCLI.EXE nicht starten (CMD.EXE).", 1);
         for (i = 0; i < ngp; i++)
             if (gp[i].state == GS_APPLY) {
                 ini_name(w, i);

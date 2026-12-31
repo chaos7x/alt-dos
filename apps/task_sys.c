@@ -17,10 +17,13 @@
  * Disketten: ATDOS.SYS muss als erste Datei zusammenhaengend am Anfang
  * liegen - deshalb nur auf eine leere Diskette (FORMAT A: /S).
  * /A kopiert zusaetzlich alle Programme aus \DOS (vollstaendige Installation).
+ * Textprogramme liegen seit 5.10 in \DOS\COMMAND; ihre alte Fassung in \DOS
+ * raeumt SYS auf dem Ziel weg (cmddir.h).
  * Quelle ist das Startlaufwerk. ERRORLEVEL 0 ok, 1 Fehler.
  */
 #include "fapi.h"
 #include "util.h"
+#include "cmddir.h"
 #include "../build/bootcode.h"
 
 static char args[FAPI_ARGLEN], from[FAPI_PATHLEN], to[FAPI_PATHLEN];
@@ -129,6 +132,8 @@ static int copy_dir(const char *rel)
         scat(name, e.name, sizeof(name));
         if (cp(name, 0, 0))
             return -1;
+        if (same(rel, "DOS\\COMMAND"))
+            cmd_moved(to);
     }
     return 0;
 }
@@ -201,15 +206,20 @@ void main(void)
     mk(ddir, dst, "DOS");
     if (!is_dir(ddir))
         DosMkDir(ddir);
+    mk(ddir, dst, "DOS\\COMMAND");
+    if (!is_dir(ddir))
+        DosMkDir(ddir);
     if (copy_dir("DOS\\SYSTEM"))
         DosExit(1);
-    if (all) {                          /* /A: alle Werkzeuge, DOS-Box,  */
-        if (copy_dir("DOS") || copy_dir("DOS\\MDOS") ||   /* Klangbaenke, */
+    if (all) {                          /* /A: alle Werkzeuge, DOS-Box,
+                                           Klangbaenke, Schriften, Demos */
+        if (copy_dir("DOS") || copy_dir("DOS\\COMMAND") || copy_dir("DOS\\MDOS") ||
             copy_dir("DOS\\SYSTEM\\SFBANK") || copy_dir("DOS\\FONTS") ||
             copy_dir("DEMO"))  /* Demos */
             DosExit(1);
     } else {
-        cp("DOS\\CHKDSK.EXE", 0, 0);  /* Pruefung beim Start braucht es */
+        if (!cp(CMD_DIR "CHKDSK.EXE", 0, 0))    /* Pruefung beim Start   */
+            cmd_moved(to);              /* braucht es                    */
         cp("DOS\\CONFIG.TXT", 0, 0);  /* Treiberbloecke fuer SETUP /HW  */
     }
 

@@ -109,7 +109,7 @@ ohne Angabe (task_rbox.c `ini_image`, `rb_iname`); `RBOX NAME.IMG` geht
 auch. RBSHELL `other_dos`: bei BH ≠ FDh (INT 21h 30h) und Namen (INT E0h
 19h) COMMAND.COM aus `\DOS\MDOS\NAME\` ohne Verzeichnis als erstes
 Argument (sonst erbt COMMAND.COM von MS-DOS die Umgebung nicht), eigene
-Umgebung PATH=NAME;MDOS;DOS, COMSPEC, DIRCMD, PROMPT=$P$G; 4409h für PC DOS
+Umgebung PATH=NAME;MDOS;COMMAND, COMSPEC, DIRCMD, PROMPT=$P$G; 4409h für PC DOS
 ab 6.30 mit Bit 14. Redirector (rbox_redir.c `ms_dos`): `\` am Pfadende,
 REN mit Platzhaltern (`ren_wild`), FCB (sf_mode Bit 15, sf_PID), 6Ch-
 Aktion in CX des Aufrufers. boot_drv() sucht dann
@@ -274,7 +274,7 @@ MEM in der Box (Wunsch des Nutzers, wie OS/2 \OS2\MDOS): FreeDOS MEM
 1.11 (github.com/FDOS/mem 2b2c833, GPL-2, Open Watcom 8086 ohne UPX,
 tools/freedos.sh) als `freedos/MEM.EXE` + `MEM.DE` in `\DOS\MDOS`
 (BOXFILES). RBSHELL gibt FreeCOM bei COMMAND.COM aus X:\DOS\MDOS eine
-eigene Umgebung (`envblk`): PATH=X:\DOS\MDOS;X:\DOS, NLSPATH=X:\DOS\MDOS,
+eigene Umgebung (`envblk`): PATH=X:\DOS\MDOS;X:\DOS\COMMAND (bis 5.9 X:\DOS), NLSPATH=X:\DOS\MDOS,
 LANG=DE. In QEMU geprüft (MEM deutsch: 631K konventionell, 490K frei).
 Verzeichnis der Box heißt jetzt `\DOS\MDOS` statt `\DOS\BOX` (Wunsch
 des Nutzers, wie OS/2 `\OS2\MDOS`; passt auch für die V86-Boxen von 6.0
@@ -311,7 +311,7 @@ A20 schließt. In QEMU (386-Weg) und Bochs (286-Weg, 10 Wechsel) geprüft:
 „FreeDOS verwendet die HMA“, 536 KB frei (vorher ~488).
 Box beim Start wie OS/2 1.x (Wunsch des Nutzers): CONFIG.SYS
 `PROTECTONLY=NO` -> rbox.c `rb_perm`; CMD /P fragt FAPI_RBOX `RB_PERM`
-(7) und startet `X:\DOS\RBOX.EXE /P` per EXEC_ASYNC. rb_common setzt
+(7) und startet `X:\DOS\COMMAND\RBOX.EXE /P` per EXEC_ASYNC. rb_common setzt
 `rb_hold` – rb_free gibt die 640 KB dann nicht mehr ab, ein neues RBOX
 bekommt sie ohne Prüfung. RBOX /P: INT E0h 13h liefert AH = 1 (erster
 Start) bzw. 2 (nach Strg+Alt+Entf, RBOX startet die Box dann neu, sie

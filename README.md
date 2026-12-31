@@ -884,7 +884,7 @@ kehren dafür vorzeitig zurück. `SHUTDOWN` gibt solchen Programmen bis zu
 
 Jedes Programm hat eine eigene Umgebung (1 KB) und erbt sie von dem
 Programm, das es startet. Die Systemumgebung enthält `COMSPEC`, `PATH`
-(`C:\DOS;C:\` mit dem Startlaufwerk) und alles, was die `CONFIG.SYS` mit `SET` festlegt.
+(`C:\DOS\COMMAND;C:\DOS;C:\` mit dem Startlaufwerk) und alles, was die `CONFIG.SYS` mit `SET` festlegt.
 
 Fehler sind Werte ab FFF0h: FFFFh nicht gefunden/unzulässig, FFFEh
 schreibgeschützt, FFFDh voll, FFFCh existiert schon, FFFBh Zugriff
@@ -1004,7 +1004,9 @@ Im Stammverzeichnis liegen nur `ATDOS.SYS`, `CMD.EXE`, `CONFIG.SYS`,
 `AUTOEXEC.CMD` (und auf der Diskette `ATSYS.COM`). Wie bei OS/2 (`\OS2`,
 `\OS2\BOOT`, `\OS2\DLL`) getrennt:
 
-- `\DOS` – was man aufruft: Werkzeuge wie `LESS`, `GREP`, `XCOPY`, `CHKDSK`
+- `\DOS` – Programme der Oberfläche und Windows-Verzeichnis (`WIN.INI`)
+- `\DOS\COMMAND` – Textprogramme wie `LESS`, `GREP`, `XCOPY`, `CHKDSK`
+  (seit 5.10, vorher in `\DOS`)
 - `\DOS\SYSTEM` – was das System nachlädt: Treiber (`.SYS`), Dateisysteme
   (`.IFS`), Prüfprogramme für CHKDSK (`UFAT.EXE`), Tastaturbelegungen (`.KBL`)
 - `\DEMO` – die Testprogramme `TASKA`–`TASKC`

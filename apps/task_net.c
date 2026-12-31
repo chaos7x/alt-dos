@@ -111,7 +111,7 @@ static void prog_path(char *d, const char *prog, unsigned max)
     if (FAPI_FAILED(DosGetEnv("COMSPEC", d, max)) || !d[0])
         scopy(d, "C:", max);
     d[2] = 0;
-    cat(d, "\\DOS\\", max);
+    cat(d, "\\DOS\\COMMAND\\", max);
     cat(d, prog, max);
     h = DosOpen(d);
     if (!FAPI_FAILED(h)) {
@@ -140,7 +140,7 @@ static void prog_path(char *d, const char *prog, unsigned max)
     if (FAPI_FAILED(DosGetEnv("COMSPEC", d, max)) || !d[0])
         scopy(d, "C:", max);
     d[2] = 0;
-    cat(d, "\\DOS\\", max);
+    cat(d, "\\DOS\\COMMAND\\", max);
     cat(d, prog, max);
 }
 
@@ -446,12 +446,12 @@ static const char *connect(unsigned drive)
         cat(cl, pwf, sizeof(cl));
         if (DosExecPgm(cl, EXEC_DETACH)) {
             DosDelete(pwf);
-            return "LPR.EXE nicht gefunden (\\DOS, PATH).";
+            return "LPR.EXE nicht gefunden (PATH).";
         }
         goto wait;
     }
 
-    /* SMBCLI losgeloest starten: Laufwerk von COMSPEC, \DOS\SMBCLI.EXE */
+    /* SMBCLI losgeloest starten: Laufwerk von COMSPEC, SMBCLI.EXE aus \DOS\COMMAND */
     prog_path(cl, "SMBCLI.EXE", sizeof(cl));
     a0 = slen(cl);
     cat_q(cl, unc, "", "", sizeof(cl));
@@ -485,7 +485,7 @@ static const char *connect(unsigned drive)
     }
     if (DosExecPgm(cl, EXEC_DETACH)) {
         DosDelete(pwf);
-        return "SMBCLI.EXE nicht gefunden (\\DOS, PATH).";
+        return "SMBCLI.EXE nicht gefunden (PATH).";
     }
 
 wait:
@@ -678,7 +678,7 @@ static void sys_path(char *d, const char *name, unsigned max)
     cat(d, name, max);
 }
 
-/* Programm aus \DOS starten und auf das Ende warten -> ERRORLEVEL */
+/* Programm aus \DOS\COMMAND starten und auf das Ende warten -> ERRORLEVEL */
 static unsigned run_sub(const char *prog, const char *tail)
 {
     prog_path(cl, prog, sizeof(cl));
@@ -686,7 +686,7 @@ static unsigned run_sub(const char *prog, const char *tail)
     cat(cl, tail, sizeof(cl));
     if (DosExecPgm(cl, EXEC_SYNC)) {
         out(prog);
-        fail(" nicht gefunden (\\DOS, PATH).");
+        fail(" nicht gefunden (PATH).");
     }
     return (unsigned)DosQChildRC();
 }

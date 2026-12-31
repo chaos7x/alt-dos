@@ -3000,7 +3000,7 @@ static int run_program(char *cmd, int sync, int call);
 static int exists(const char *p);
 static void cmd_help(void)
 {
-    static char h1[] = "\\DOS\\CMDHELP.EXE", h2[] = "CMDHELP";
+    static char h1[] = "\\DOS\\COMMAND\\CMDHELP.EXE", h2[] = "CMDHELP";
     run_program(exists(h1) ? h1 : h2, 1, 0);
 }
 
@@ -5312,10 +5312,11 @@ static void notstart(void)
 
 /* RUN= aus CONFIG.SYS nach der Pruefung: der Kernel startet die Dienste
    dann nicht selbst, weil ihre offenen Dateien das Sperren des Laufwerks
-   verhindern. Suche wie dort: Stamm, \DOS, \DOS\SYSTEM */
+   verhindern. Suche wie dort: Stamm, \DOS\COMMAND, \DOS,
+   \DOS\SYSTEM */
 static void run_late(void)
 {
-    static const char *const dirs[] = { "", "\\DOS\\", "\\DOS\\SYSTEM\\" };
+    static const char *const dirs[] = { "", "\\DOS\\COMMAND\\", "\\DOS\\", "\\DOS\\SYSTEM\\" };
     static char nm[] = "RUN1", v[FAPI_ARGLEN], cl[FAPI_ARGLEN + 16];
     unsigned k, r, path;
 
@@ -5335,7 +5336,7 @@ static void run_late(void)
             DosClose(k);
         }
         r = EXEC_ERR_NOTFOUND;
-        for (k = 0; k < 3 && r == EXEC_ERR_NOTFOUND && (!k || !path); k++) {
+        for (k = 0; k < 4 && r == EXEC_ERR_NOTFOUND && (!k || !path); k++) {
             scopy(cl, dirs[k], sizeof(cl));
             scat(cl, v, sizeof(cl));
             r = DosExecPgm(cl, EXEC_DETACH);
@@ -6364,7 +6365,7 @@ void main(void)
         if (DosGetEnv("TEMP", pbuf, sizeof(pbuf)) != FAPI_ERROR && pbuf[0])
             DosMkDir(pbuf);             /* fehlt %TEMP%: anlegen        */
         if (DosRBox(RB_PERM, 0, 0) == 1) {  /* PROTECTONLY=NO: Box gleich */
-            static char rb[] = "C:\\DOS\\RBOX.EXE /P";   /* starten (OS/2 1.x) */
+            static char rb[] = "C:\\DOS\\COMMAND\\RBOX.EXE /P";   /* starten (OS/2 1.x) */
             if (DosGetEnv("COMSPEC", pbuf, sizeof(pbuf)) != FAPI_ERROR && pbuf[1] == ':')
                 rb[0] = pbuf[0];
             if (DosExecPgm(rb, EXEC_ASYNC))

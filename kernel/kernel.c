@@ -2468,7 +2468,7 @@ static int tm_name(const char *n)
    nicht. */
 static void taskman_key(void)
 {
-    static char cmd[] = "C:\\DOS\\TASKMAN.EXE";
+    static char cmd[] = "C:\\DOS\\COMMAND\\TASKMAN.EXE";
     int t, ns;
     for (t = 0; t < NTASK; t++)
         if (task[t].state != T_FREE && tm_name(task[t].name)) {
@@ -6883,11 +6883,12 @@ static void cfg_nth(char *line, const char *v, unsigned pl, unsigned char *cn,
 
 /* RUN= aus CONFIG.SYS (aus 6.3): Programme losgeloest starten wie bei
    OS/2 - ohne Tastatur, Ein- und Ausgabe NUL, kein Elternteil; Name ohne
-   Pfad wird im Stamm, in \DOS und \DOS\SYSTEM des Startlaufwerks gesucht */
+   Pfad wird im Stamm, in \DOS\COMMAND, \DOS und \DOS\SYSTEM des
+   Startlaufwerks gesucht */
 static void run_boot(int s0)
 {
     static char nm[] = "RUN1";
-    static const char *const dirs[] = { "", "\\DOS\\", "\\DOS\\SYSTEM\\" };
+    static const char *const dirs[] = { "", "\\DOS\\COMMAND\\", "\\DOS\\", "\\DOS\\SYSTEM\\" };
     static char rb[14 + FAPI_ARGLEN];
     char *c;
     int i, t, k, j, n;
@@ -6895,8 +6896,8 @@ static void run_boot(int s0)
     for (nm[3] = '1'; nm[3] <= '0' + NRUN; nm[3]++) {
         if ((i = env_find(-1, nm, 4)) < 0)
             continue;
-        t = -EXEC_ERR_NOTFOUND;         /* ohne Pfad: Stamm, \DOS, ...   */
-        for (k = 0; k < 3 && t == -EXEC_ERR_NOTFOUND; k++) {
+        t = -EXEC_ERR_NOTFOUND;         /* ohne Pfad: Stamm, \DOS\COMMAND */
+        for (k = 0; k < 4 && t == -EXEC_ERR_NOTFOUND; k++) {
             scopy(rb, dirs[k], 14);
             for (n = 0; rb[n]; n++)
                 ;
@@ -7297,9 +7298,9 @@ void kmain(void)
             env_set(-1, line);
         }
     }
-    if (env_find(-1, "PATH", 4) < 0) {          /* Vorgabe: X:\DOS;X:\ */
-        scopy(line, "PATH=A:\\DOS;A:\\", sizeof(line));
-        line[5] = line[12] = (char)('A' + sys_drive);
+    if (env_find(-1, "PATH", 4) < 0) {          /* X:\DOS\COMMAND;X:\DOS;X:\ */
+        scopy(line, "PATH=A:\\DOS\\COMMAND;A:\\DOS;A:\\", sizeof(line));
+        line[5] = line[20] = line[27] = (char)('A' + sys_drive);
         env_set(-1, line);
     }
 

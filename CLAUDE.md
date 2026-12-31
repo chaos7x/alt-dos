@@ -2324,12 +2324,9 @@ task_progman.c, zwei Felder mehr in `[Gruppen]`; 286-tauglicher Code).
 (384) erledigt (31.12.2026, auch auf Zweig 5.9; in 5.8 seit 534e5ba3) – CD beim Nachladen entfernt beendet nicht mehr die ganze
 Oberfläche (main c90ad2e9: `np_fail` in gui/krnl.c, `np_load` in gui/w16ldr.c, `mm_isthr` in
 gui/mmsystem.c; 286-tauglicher Code, Kontextkonflikte in krnl.c und w16ldr.c wegen `ingui`).
-(385) vorgemerkt für die **5.10**, nicht früher: Textprogramme nach `\DOS\COMMAND`
-(main d7218851, `docs/SYSTEM-DATEN.md` „Textprogramme“ dort): `tools/comdir.py`
-ordnet beim Bauen zu (FX ohne `FX_FLAG_GUI`, `.CMD`), `apps/cmddir.h` räumt in SETUP
-und SYS auf, SETUP `fix_paths` stellt PATH und feste Pfade um, Suchpfad und `RUN=` in
-kernel.c, feste Pfade in den Programmen. Hier zusätzlich `RBOX.EXE` (`task_progman.c`)
-und der Suchpfad der Kompatibilitätsbox; Disketten und DGROUP von SETUP vorher messen.
+(385) erledigt 31.12.2026 (nur 5.x, nicht 5.9) – Textprogramme nach `\DOS\COMMAND` (main d7218851,
+`docs/WERKZEUGE.md` „Textprogramme“): `tools/comdir.py`, `apps/cmddir.h`, SETUP `fix_paths`, dazu
+`RBOX.EXE` und der Suchpfad der Kompatibilitätsbox. `EXPAND.EXE` liegt jetzt auf Diskette 6.
 (386) offen (auch 5.8, 5.9 und 6.8) – Setup-CD: Platte mit aktiver Partition, aber ohne
 Startcode (MBR oder Startsektor leer) gilt als nicht startfähig, vorher Sprung in Nullen nach
 5 s ohne Taste (main 03539101, `hd_check` in boot/cdboot.asm; Datei hier gleich, 286-Code).
@@ -2443,12 +2440,16 @@ nachtragen, im selben Commit.
   `preload()` sucht im Stamm, in `\DOS\SYSTEM`, dann in `\DOS`.
 - Ablage (Entscheidung des Nutzers, wie OS/2): Stamm nur `ATDOS.SYS`,
   `CMD.EXE`, `CONFIG.SYS`, `AUTOEXEC.CMD` (+ `ATSYS.COM` auf der
-  Diskette); `\DOS` Werkzeuge, die man aufruft; `\DOS\SYSTEM` was das System
+  Diskette); `\DOS\COMMAND` Textprogramme (seit 5.10; build.sh ordnet
+  sie über `tools/comdir.py` am fertigen Programm zu, eigene Aufrufe nennen
+  `X:\DOS\COMMAND\NAME.EXE`); `\DOS` Programme der Oberfläche;
+  `\DOS\SYSTEM` was das System
   nachlädt (Treiber, IFS, `U*.EXE` für CHKDSK, `.KBL`); `\DEMO` TASKA–C.
   `build.sh`: `FILES`, `DOSFILES`, `SYSFILES`, `DEMOFILES`. `load_driver()`
   und `KEYB` fallen bei reinem Dateinamen auf `\DOS\SYSTEM`, dann `\DOS`
   zurück; CHKDSK sucht `U*.EXE` fest in `\DOS\SYSTEM` des Startlaufwerks,
-  erst danach im PATH. Standard-PATH `X:\DOS;X:\`. `ATSYS` kopiert die
+  erst danach im PATH. Standard-PATH `X:\DOS\COMMAND;X:\DOS;X:\`,
+  Box `X:\DOS\MDOS;X:\DOS\COMMAND`. `ATSYS` kopiert die
   Unterverzeichnisse aus der Tabelle `subdirs` (Eltern zuerst).
 - `tools/atsys.asm` – `ATSYS.COM` für MS-DOS (wie SYS); `tools/sysboot.py`
   macht dasselbe für Abbilder beim Bauen
