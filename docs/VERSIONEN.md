@@ -307,6 +307,12 @@ gegen ein echtes Windows 3.11:
 
 Geprüft gegen Windows 3.11 mit der neuen Messreihe R_KR2 (155 Werte gleich, 5 gewollt
 anders, keiner ungeklärt), alt gegen neu mit allen übrigen Reihen in QEMU.
+Nachtrag (31.12.2026): Die Prüfung auf einen leeren Namen in `OpenFile` las den Namen auch
+bei `OF_REOPEN`, wo er NULL sein darf. Das Lernprogramm von Excel 5 und Word 6 (Modul
+PLAY, `EXCELCBT.CBT`, „Kurzübersicht“ beim ersten Start) endete deshalb mit einer
+Schutzverletzung, seit 6.8.2 und 5.8.1. Behoben; R_KR2 „OpenFile.Reopen.NULL“ stimmt mit
+Windows 3.11 überein, 86Box (386DX/40, 8 MB, Excel 5) zeigt den Fehler vorher und danach
+die Kurzübersicht, auf dem 286 (`mr286`, 8 MB) mit 5.8.2 ebenso. QEMU zeigt ihn nicht (Zugriff über den Selektor 0).
 
 Teil 24 (31.12.2026), Schriften, Drucken und Standarddialoge der Oberfläche
 gegen ein echtes Windows 3.11:
