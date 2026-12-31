@@ -16,7 +16,7 @@
 #ifndef CODEC_H
 #define CODEC_H
 
-#define CODEC_ABI   0x0102              /* Haupt- und Nebenfassung; Neues nur
+#define CODEC_ABI   0x0103              /* Haupt- und Nebenfassung; Neues nur
                                            hinten, Nullen heissen "nicht da" */
 #define CODEC_BASE  0x10000UL           /* dorthin ist jeder Block gelinkt   */
 #define CODEC_PAD   64                  /* so viele lesbare Byte muessen hinter der
@@ -32,6 +32,10 @@ typedef unsigned char *cod_ptr;         /* im Dekoder: flacher Zeiger        */
 typedef unsigned long  cod_u32;
 typedef unsigned long  cod_ptr;         /* im 16-Bit-Rufer: Lage im Fenster  */
 #endif
+
+/* Zeit oder Zahl mit 64 Bit, hi mit Vorzeichen. Die 6.x rechnet mit 32 Bit
+   und lehnt ab, was nicht hineinpasst; die Schnittstelle bleibt gleich */
+struct cod_t64 { cod_u32 lo, hi; };
 
 /* Kopf am Anfang des Blocks */
 struct codec_head {
@@ -64,6 +68,7 @@ struct codec_head {
 #define CF_MONO     0x0008              /* kann CO_MONO                      */
 #define CF_ONE      0x0010              /* hat beschreibbare Variablen: ein Strom
                                            je geladenem Block                */
+#define CF_VIDEO    0x0020              /* 1.3: Bilddekoder, nur CX_V*       */
 
 /* Auftrag. Eingaben des Rufers, darunter Ergebnisse des Dekoders */
 struct codec_req {
@@ -96,6 +101,89 @@ struct codec_req {
 #define CO_HALF     0x0001              /* halbe Abtastrate, weniger Last    */
 #define CO_MONO     0x0002              /* Stereo zu Mono gemischt, ebenso    */
 #define CD_LAST     0x0001              /* dahinter kommt nichts mehr        */
+
+/* ---- Bild (1.3, docs/MEDIEN.md) ------------------------------------------
+   Eigener Auftrag mit eigener Struktur; EAX zeigt darauf, fn steht an
+   derselben Stelle. size nennt, was der Rufer kennt: ein Dekoder schreibt nie
+   dahinter und liest dort Nullen. Reserven sind genullt.
+   Zeiten: ganze Zahlen in der Zeitbasis der Spur (struct rdr_track.tnum/tden),
+   der Dekoder rechnet nur mit dur weiter. */
+struct codec_vreq {
+    cod_u32        fn;                  /* CX_V*                             */
+    cod_u32        size;                /* sizeof(struct codec_vreq)         */
+    cod_ptr        work;                /* head.work Byte, durch 16 teilbar  */
+    cod_ptr        in;                  /* CX_VOPEN: Angaben des Behaelters;
+                                           CX_VFEED: verdichtete Daten       */
+    cod_u32        inlen;
+    cod_ptr        out;                 /* CX_VDRAW: hierhin                 */
+    cod_u32        outlen;
+    cod_u32        opt;                 /* CX_VFEED: CP_*; CX_VDECODE: CV_*  */
+    cod_u32        format;              /* CX_VOPEN: CODEC_ID(...)           */
+    struct cod_t64 pts;                 /* CX_VFEED mit CP_PTS: Zeit des ersten
+                                           Bildes, das in diesem Stueck beginnt;
+                                           CX_VDECODE: Zeit des Bildes       */
+    struct cod_t64 dur;                 /* CX_VOPEN: Dauer eines Bildes      */
+    /* Ergebnisse */
+    cod_u32        used;                /* CX_VFEED: angenommen, sonst spaeter
+                                           noch einmal vorlegen              */
+    cod_u32        made;                /* CX_VDECODE: 1 = neues Bild        */
+    cod_u32        type;                /* CVT_*                             */
+    cod_u32        serial;              /* zaehlt die Bilder                 */
+    cod_u32        errors;
+    cod_u32        width, height;       /* 0, solange unbekannt (auch
+                                           Eingabe bei CX_VOPEN)             */
+    cod_u32        anum, aden;          /* Seitenverhaeltnis eines Punktes   */
+    cod_u32        tcode;               /* Timecode des Bildes aus dem Strom:
+                                           hh << 24 | mm << 16 | ss << 8 | Bild */
+    cod_u32        tcflags;             /* CTC_*                             */
+    cod_ptr        plane[4];            /* Ebenen Y, Cb, Cr, Deckung; gueltig bis
+                                           zum naechsten CX_VDECODE          */
+    cod_u32        pitch[4];
+    cod_u32        layout;              /* CVL_*                             */
+    cod_u32        depth;               /* Bit je Wert, 8 oder mehr (16 Bit je
+                                           Wert, rechtsbuendig)              */
+    cod_u32        matrix;              /* 0 unbekannt, 1 BT.601, 2 BT.709   */
+    cod_u32        range;               /* 0 = 16..235, 1 = 0..255           */
+    /* CX_VDRAW: das zuletzt gelieferte Bild umrechnen */
+    cod_u32        dw, dh;              /* so gross waere das ganze Bild     */
+    cod_u32        y0, rows;            /* nur diese Zeilen davon, 0 = oben  */
+    cod_u32        dpitch;              /* Byte je Zeile                     */
+    cod_u32        dfmt;                /* CVF_*                             */
+    cod_u32        rsv[18];
+};
+#define CX_VOPEN    16                  /* Strom beginnen                    */
+#define CX_VFEED    17                  /* Daten geben                       */
+#define CX_VDECODE  18                  /* naechstes Bild in Zeigefolge: CR_OK,
+                                           CR_MORE = erst CX_VFEED, CR_END   */
+#define CX_VFLUSH   19                  /* Sprung: alles vergessen, naechstes
+                                           Stueck beginnt mit einem I-Bild   */
+#define CX_VDRAW    20
+#define CP_PTS      0x0001              /* pts gilt                          */
+#define CP_KEY      0x0002              /* unabhaengiges Bild (Behaelter)    */
+#define CP_START    0x0004              /* hier beginnt ein Paket            */
+#define CP_END      0x0008              /* und hier ist es zu Ende           */
+#define CP_LAST     0x0010              /* dahinter kommt nichts mehr        */
+#define CV_SKIPB    0x0001              /* Bilder auslassen, auf die sich keines
+                                           bezieht (Rechner zu langsam)      */
+#define CV_SKIPREF  0x0002              /* alles bis zum naechsten I-Bild    */
+#define CV_CATCH    0x0004              /* Bilder vor pts nicht liefern, was
+                                           niemand braucht nicht dekodieren
+                                           (bildgenaues Springen)            */
+#define CVT_I       1
+#define CVT_P       2
+#define CVT_B       3
+#define CTC_VALID   0x0001              /* tcode gilt                        */
+#define CTC_DROP    0x0002              /* Drop-Frame                        */
+#define CVL_420     1                   /* Farbe halb so breit und hoch      */
+#define CVL_422     2                   /* halb so breit                     */
+#define CVL_444     3
+#define CVL_RGB     4                   /* plane[0] in CVF_* (depth)         */
+#define CVF_PAL     8                   /* 1 Byte: Farbwuerfel r * 36 + g * 6 + b,
+                                           je 0..5, gerastert                */
+#define CVF_555     15                  /* 2 Byte                            */
+#define CVF_565     16
+#define CVF_24      24                  /* B, G, R                           */
+#define CVF_32      32                  /* B, G, R, 0                        */
 
 /* Ergebnis (EAX) */
 #define CR_OK       0                   /* made kann 0 sein: weiter rufen    */

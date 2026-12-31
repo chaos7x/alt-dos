@@ -207,9 +207,9 @@ static void video(int c)
         set_key(v, (unsigned long)E->b);
         key_now[c] = E->b;
     }
-    plm_nob = E->a;
+    v->nob = E->a;
     fr = plm_video_decode(v);
-    plm_nob = 0;
+    v->nob = 0;
     if (fr) {
         p->pic = fr;
         p->serial++;

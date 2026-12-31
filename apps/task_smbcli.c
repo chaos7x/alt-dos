@@ -815,7 +815,8 @@ static u32 c_close(void)
 static u32 setinfo(unsigned cls, unsigned len)
 {
     BODY[0] = 33;
-    BODY[2] = 1;
+    BODY[1] = 0;                        /* sonst Rest des verschluesselten */
+    BODY[2] = 1;                        /* Auftrags davor                  */
     BODY[3] = (u8)cls;
     put32(BODY + 4, len);
     put16(BODY + 8, 64 + 32);

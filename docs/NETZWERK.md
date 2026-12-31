@@ -842,7 +842,7 @@ MsvAvTimestamp des Servers, Client-Challenge aus `tls_random` (jetzt in
 NTProofStr) ohne KEY_EXCH; Signatur HMAC-SHA256 der Nachricht (16 Byte),
 wenn der Server sie verlangt (Gast: nie). TREE_CONNECT, CREATE/CLOSE,
 QUERY_DIRECTORY (FileDirectoryInformation, Datum über FILETIME -> FAT wie
-7ZDEC), READ/WRITE in 16 KB, Löschen über DELETE_ON_CLOSE, Verzeichnis über
+7ZDEC), READ/WRITE in 16 KB, Löschen über SET_INFO (FileDispositionInformation), Verzeichnis über
 FILE_CREATE + FILE_DIRECTORY_FILE; Zwischenantworten STATUS_PENDING
 werden übergangen. `crypto.c` hat dafür MD4, MD5 und HMAC-MD5 (auf dem
 Rechner gegen Python geprüft, `tools/cryptotest.*`).

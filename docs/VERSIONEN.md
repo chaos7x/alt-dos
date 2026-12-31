@@ -834,12 +834,19 @@ Teil 31 (31.12.2026), kleine Werkzeuge, SFTP, DOS-Stub, ReelMagic, Gastagent:
 Geprüft in QEMU, alt gegen neu (`tests/durchsicht/werkzeug/klein.sh`, `netz/sftp.sh`,
 `packen/unterdos.sh`), dazu Gastagent und ein Film mit Ton. Nicht nachgestellt: gesperrte Netzdatei, zwei ReelMagic-Filme zugleich.
 
+Nachtrag zu Teil 20 (31.12.2026): Seitdem scheiterten DEL, RD und `SMBCLI del` auf Netzlaufwerken mit
+verschlüsselter Verbindung fast immer („nicht gefunden“, die Datei blieb stehen). `setinfo` in
+`task_smbcli.c` setzte ein Byte des Auftrags nicht, dort stand noch der verschlüsselte Auftrag davor.
+Betroffen auch 6.8.2 und 5.8.1. Geprüft in QEMU gegen Samba, alt gegen neu, mit AES-GCM, AES-CCM und
+unverschlüsselt (`tests/durchsicht/smb/smb.sh`).
+
 AT-DOS 6.8.3 zur Prüfung (entschieden am 31.12.2026, zusammen mit 5.8.2):
-Zweig `6.8` = 6.8.2 plus sechs Fehlerbehebungen von `main`, keine neuen
+Zweig `6.8` = 6.8.2 plus sieben Fehlerbehebungen von `main`, keine neuen
 Funktionen: CompactFlash 848Ah in `IDE.SYS` (a5bd0643), mehrere Zeilen je
 Treiber in SETUP (Teil von 77a512ca), SB16-Interrupt ohne Ursache (63ecc4bd),
 `StretchBlt` mit Verknüpfung (Teil von 3ed4e77e), Grundstellung der Tseng W32
-(db4d565e), DosWrite ohne Schreibrecht (be711b8a). Ein Push auf `6.8` baut per
+(db4d565e), DosWrite ohne Schreibrecht (be711b8a), Löschen auf verschlüsselten
+Netzlaufwerken (59bc9e5d). Ein Push auf `6.8` baut per
 CI nur die Testfassung `test-6.8.3` (Vorabversion); `v6.8.2` bleibt unverändert
 und die neueste. Freigabe erst auf Wort des Nutzers. Text:
 `docs/releases/6.8.3.md`.

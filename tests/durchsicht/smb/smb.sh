@@ -39,7 +39,9 @@ import sys, os, random
 S = sys.argv[1]; d = S + '/d/'
 random.seed(5); g = random.randbytes(2500000)
 open(S + '/GROSS.BIN', 'wb').write(g); os.utime(S + '/GROSS.BIN', (1783944000,) * 2)
-os.mkdir(d + 'V'); os.mkdir(d + 'VIELE'); os.mkdir(d + 'VOLL'); open(d + 'VOLL/X', 'w').write('x')
+os.mkdir(d + 'V'); os.mkdir(d + 'VIELE'); os.mkdir(d + 'WEG')
+for i in '123': open(d + 'WEG/W' + i + '.TXT', 'w').write('weg')
+os.mkdir(d + 'VOLL'); open(d + 'VOLL/X', 'w').write('x')
 def h(n):
     x = 0
     for c in n.upper(): x = (x * 33 + ord(c)) & 0xFFFF
@@ -66,6 +68,7 @@ r() { printf '%s\n' "$1" "IF ERRORLEVEL 1 ECHO Fehler: $2 >> ERG.TXT" "IF NOT ER
   cat "$S/v.cmd"
   echo 'DIR N:\VIELE > VIELE.TXT'
   echo 'RD N:\VOLL > RD.TXT'
+  for i in 1 2 3; do echo "DEL N:\\WEG\\W$i.TXT"; done; echo 'RD N:\WEG'       # verschluesselt blieb alles stehen
   r "NET USE O: \"\\\\$IP\\Meine Daten\" geheim123 /USER:atprobe" 'Freigabe mit Leerzeichen'
   echo 'ECHO hallo > O:\DA.TXT'
   echo "NET USE P: \\\\$IP\\klein geheim123 /USER:atprobe"
@@ -89,7 +92,7 @@ w 7
 C
 python3 -I "$D/k.py" smb_$v $A "$S/s.txt" -m ${SPEICHER:-16} -netdev user,id=n -device $KQ,netdev=n
 O=r_smb_$v/o; echo "== $v"; zeig $O/ERG.TXT; cat "$S/schnitt.txt"; zeig $O/RD.TXT; zeig $O/PLATTE.TXT; ls $O/FERTIG.TXT
-cmp "$S/GROSS.BIN" "$S/d/GROSS.BIN" && echo "Server: gleich"; cmp "$S/GROSS.BIN" "$S/d/CLI.BIN" && echo "SMBCLI: gleich"
+cmp "$S/GROSS.BIN" "$S/d/GROSS.BIN" && echo "Server: gleich"; if [ -e "$S/d/WEG" ]; then echo "Fehler: nicht geloescht: WEG $(ls "$S/d/WEG" | tr '\n' ' ')"; else echo "Server: geloescht"; fi; cmp "$S/GROSS.BIN" "$S/d/CLI.BIN" && echo "SMBCLI: gleich"
 mcopy -n -i r_smb_$v/hd.img@@32256 ::/ZURUECK.BIN "$S/z.bin" && cmp "$S/GROSS.BIN" "$S/z.bin" && echo "zurueck: gleich"
 echo "Zeit am Server: $(TZ=UTC stat -c %y "$S/d/GROSS.BIN")"; zeig $O/DV.TXT | head -9
 echo "Kurznamen: $(sort -u $O/KURZ.TXT | grep -c Langer) von 16, echt: $(zeig $O/ECHT.TXT)"; echo "viele: $(grep -c Datei $O/VIELE.TXT) von 3000"
