@@ -434,8 +434,8 @@ Struktur: wer die hinteren Felder braucht, löscht sie vorher.
 
 Jedes Programm hat seinen eigenen Selektor auf denselben Speicher. Wer
 fertig ist, ruft `DosFreeSeg`, der letzte gibt den Speicher frei. Fehler:
-`FAPI_ERR_EXIST` (Name vergeben), `FAPI_ERR_FULL` (kein Speicher oder 32
-Segmente im System), `FAPI_ERROR` (Name, Selektor oder Programm unbekannt).
+`FAPI_ERR_EXIST` (Name vergeben), `FAPI_ERR_FULL` (kein Speicher oder
+Tabelle voll: im System 32 Segmente mit Namen, 192 ohne), `FAPI_ERROR` (Name, Selektor oder Programm unbekannt).
 Den Zugriff regelt man mit einer Systemsemaphore.
 
 ## Dateien

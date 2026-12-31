@@ -71,7 +71,7 @@ static int by_name(const char *nm)
     unsigned j;
     int i;
 
-    for (i = 0; shr_sel && i < NSHR; i++) {
+    for (i = 0; shr_sel && i < NSHRN; i++) {
         k = S(i);
         if (!k->used || !k->name[0])
             continue;
@@ -125,7 +125,7 @@ unsigned __far shr_fapi(unsigned usel, unsigned a1, unsigned a2, unsigned a3)
     case SHRSEG_ALLOC:                  /* a2 = Groesse, a3 = Name oder 0 */
         /* erst der Speicher (kann auslagern, also schlafen), dann Name
            und Platz: sonst bekamen zwei Programme denselben Platz */
-        if (!kseg_tab(&shr_sel, (unsigned long)NSHR * sizeof(struct kshr)))
+        if (!kseg_tab(&shr_sel, KSHR_SZ))
             return FAPI_ERR_FULL;
         sel = kf_seg_alloc(current, a2);
         if (sel == FAPI_ERROR)
@@ -138,10 +138,11 @@ unsigned __far shr_fapi(unsigned usel, unsigned a1, unsigned a2, unsigned a3)
             else if (by_name(sh_name) >= 0)
                 j = FAPI_ERR_EXIST;
         }
-        for (i = 0; i < NSHR && S(i)->used; i++)
+        /* mit Namen vorn, ohne lieber hinten (kein Platz fuer den Namen) */
+        for (i = a3 ? 0 : NSHRN; i < NSHR && S(i)->used; i++)
             ;
-        if (!j && i == NSHR)
-            j = FAPI_ERR_FULL;
+        if (a3 ? i >= NSHRN : i == NSHR)
+            j = j ? j : FAPI_ERR_FULL;
         if (j) {
             kf_seg_free(current, sel);
             return j;
@@ -153,8 +154,9 @@ unsigned __far shr_fapi(unsigned usel, unsigned a1, unsigned a2, unsigned a3)
         k->pg = sel_pg(current, sel);
         k->units = a2 ? PAGES(a2) : 16;
         k->limit = a2 ? a2 - 1 : 0xFFFF;
-        for (j = 0; (k->name[j] = sh_name[j]) != 0; j++)
-            ;
+        if (i < NSHRN)
+            for (j = 0; (k->name[j] = sh_name[j]) != 0; j++)
+                ;
         return sel;
 
     case SHRSEG_GET:                    /* a3 = Name                      */
