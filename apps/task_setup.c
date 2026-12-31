@@ -1410,6 +1410,7 @@ static int is_blank(const char *b, unsigned s, unsigned e)
 /* Treiberzeile ("REM "? DEVICE=/BASEDEV=/IFS=) -> Dateiname in nm, sonst 0 */
 static int cfg_drv(const char *p, char *nm)
 {
+    static char pn[80];                 /* mit Pfad, z. B. C:\DOS\SYSTEM\SB16.SYS */
     unsigned j;
     while (*p == ' ' || *p == '\t')
         p++;
@@ -1424,10 +1425,10 @@ static int cfg_drv(const char *p, char *nm)
         p++;
     for (p++; *p == ' '; p++)
         ;
-    for (j = 0; j < 15 && (unsigned char)p[j] > ' '; j++)
-        nm[j] = p[j];
-    nm[j] = 0;
-    scopy(nm, base_name(nm), 16);
+    for (j = 0; j < sizeof(pn) - 1 && (unsigned char)p[j] > ' '; j++)
+        pn[j] = p[j];
+    pn[j] = 0;
+    scopy(nm, base_name(pn), 16);
     if (same(nm, "EXT2.IFS"))           /* alter Name (bis 6.6), nimmt  */
         scopy(nm, "EXT.IFS", 16);       /* auch der Kernel als EXT.IFS  */
     return 1;
