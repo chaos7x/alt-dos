@@ -39,6 +39,7 @@ teilen sich Zwischendateien).
 | `fat/alle.sh` | Schreibfehler auf Diskette, lange Namen, volle und beschädigte FAT, 4-GB-Grenze (`F32=0` für 5.x) | QEMU |
 | `ifs/el.sh` | ext2/ext3 schreibend, Bezeichnung, CD | QEMU |
 | `ifs/hl.sh` | HPFS: volle Platte, volle Verzeichnisse | QEMU |
+| `ifs/gross.sh NAME`, `ifs/gross2.sh NAME` | HPFS bis 64 GB: FORMAT, Baum hin und zurück, CHKDSK (`TREIBER=ahci`, `MB=`); Start hinter 32 GB, CONVERT, UGROW; die Platten belegen nur wenig | QEMU |
 | `ifs/hpfs.sh` | CONVERT FAT16 -> HPFS -> FAT16, FORMAT, CHKDSK /F | QEMU |
 | `ifs/xl.sh` | exFAT mit 5-GB-Datei, Bau mit `EXFAT_RW=1` | QEMU |
 | `chk/fl.sh`, `el.sh`, `hl.sh`, `gl.sh`, `rl.sh`, `wl.sh`, `fr.sh` | CHKDSK, CONVERT, DEFRAG, FORMAT, UNDELETE auf beschädigten Platten und bei Lesefehlern | QEMU |

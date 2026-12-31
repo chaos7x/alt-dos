@@ -10,8 +10,8 @@ msgstr "HPFS is only for fixed disk partitions.\r\n"
 msgid "Das Laufwerk ist für HPFS zu klein (mindestens 1 MB).\r\n"
 msgstr "The drive is too small for HPFS (at least 1 MB).\r\n"
 
-msgid "Das Laufwerk ist für HPFS zu groß (höchstens 32 GB).\r\n"
-msgstr "The drive is too large for HPFS (at most 32 GB).\r\n"
+msgid "Das Laufwerk ist für HPFS zu groß (höchstens 64 GB).\r\n"
+msgstr "The drive is too large for HPFS (at most 64 GB).\r\n"
 
 msgid "Zu wenig Arbeitsspeicher.\r\n"
 msgstr "Not enough memory.\r\n"

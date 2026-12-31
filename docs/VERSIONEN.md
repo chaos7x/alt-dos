@@ -38,6 +38,7 @@ Vorgesehen: `docs/FAHRPLAN.md` „6.10“. Schon auf `main`:
   PCI-SCSI-Controller (das auch in 6.9 und 6.8.3; `docs/TREIBER.md`; geprüft in QEMU, nicht in VMware).
 - NVMe-Platten: `NVME.SYS` samt Setup und Start über das BIOS (`docs/TREIBER.md`;
   geprüft in QEMU).
+- HPFS bis 64 GB statt 32 GB (FORMAT, CHKDSK, UGROW, SETUP; auch in 6.9; `docs/HPFS-NTFS.md`).
 
 AT-DOS 6.9 (28. bis 31.12.2026 auf `main`, seitdem Zweig `6.9`):
 `VERSION` steht dort auf 6.9 (`FAPI_VERSION` 065Ah, OEM „ATDOS6.9“).

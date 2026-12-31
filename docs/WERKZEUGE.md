@@ -1344,7 +1344,7 @@ gewachsen, 1 schon so groß wie möglich, 2 Unterbrochenes offen (`/TEST`),
   braucht danach einmal sein `SYS`.
 - **HPFS** (`ugrow_hpfs.c`): neue Bänder wie bei FORMAT, die Bitmap des
   angebrochenen Bandes und das Verzeichnis der Bitmaps neu; der Superblock
-  schaltet mit einem Sektor um, daher ohne Protokoll. Bis 32 GB. Den
+  schaltet mit einem Sektor um, daher ohne Protokoll. Bis 64 GB. Den
   letzten Sektor, den FORMAT belegt hält, gibt vorher `UHPFS X: /F /LAST`
   frei. Fällt der Strom direkt nach dem Umschalten aus, meldet CHKDSK
   einige verlorene Sektoren.
