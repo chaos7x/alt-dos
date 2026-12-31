@@ -8,7 +8,7 @@ wie die Teile zusammenhängen, was fertig ist und wie geprüft wird.
 
 | Teil | Dateien | Stand |
 |---|---|---|
-| Schnittstelle für Bild, Spuren, Zeiten | `codec/codec.h` 1.4, `codec/reader.h` 1.1 | fertig |
+| Schnittstelle für Bild, Spuren, Zeiten | `codec/codec.h` 1.5, `codec/reader.h` 1.2 | fertig |
 | Dateileser MPEG-1 | `codec/rd/mpeg.c` → `MPEG.RDR` | fertig, QEMU |
 | Bilddekoder MPEG-1 | `codec/mpeg1/` → `MPEG1.COD` | fertig, QEMU |
 | Bibliothek für Programme | `apps/medlib.c` | fertig, QEMU; Player, PLAY und THUMB nutzen sie |
@@ -19,10 +19,12 @@ wie die Teile zusammenhängen, was fertig ist und wie geprüft wird.
 | DivX 3, MS-MPEG4 v2 | `codec/msmpeg4/` → `MSMPEG4.COD` | fertig, QEMU |
 | Dateileser AVI | `codec/rd/avi.c` → `AVI.RDR` | fertig, QEMU |
 | AC-3 | `codec/av/` → `AV.COD` | fertig, QEMU und 86Box (`docs/CODEC-AV.md`) |
+| Bilddekoder aus libavcodec (H.264, HEVC, VP9, MPEG-2/4 …) | `codec/avv/` → `AV….COD`, nur Setup-CD | fertig, QEMU und 86Box (`docs/CODEC-AVV.md`) |
+| Dateileser MP4/MOV und MKV/WebM | `codec/rd/mp4.c`, `mkv.c` → `MP4.RDR`, `MKV.RDR` | fertig, QEMU |
 | Vorschaubilder im Datei-Manager | `apps/task_thumb.c` → `THUMB.EXE`, `apps/task_winfile.c` | fertig, QEMU und 86Box |
 
 Leser und Dekoder sind angemeldet; `MPEG.RDR` und `MPEG1.COD` liegen auf
-Diskette 8, `AVI.RDR`, `MSMPEG4.COD` und `OLDVID.COD` auf Diskette 5. Zu sehen
+Diskette 8, `AVI.RDR` auf Diskette 4, `MSMPEG4.COD` und `OLDVID.COD` auf Diskette 5. Zu sehen
 ist ein Film im Medienplayer; PLAY spielt von einer `.MPG` nur den Ton.
 
 ## Aufbau

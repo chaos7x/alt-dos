@@ -225,6 +225,21 @@ void *bsearch(const void *k, const void *b, size_t n, size_t s,
     return 0;
 }
 static int err;
+void qsort(void *b, size_t n, size_t s, int (*c)(const void *, const void *))
+{
+    size_t g, i, j, k;                  /* Shell                             */
+    char *p, *q, t;
+    for (g = n / 2; g; g /= 2)
+        for (i = g; i < n; i++)
+            for (j = i; j >= g; j -= g) {
+                p = (char *)b + (j - g) * s;
+                q = (char *)b + j * s;
+                if (c(p, q) <= 0)
+                    break;
+                for (k = 0; k < s; k++)
+                    t = p[k], p[k] = q[k], q[k] = t;
+            }
+}
 int *__errno_location(void) { return &err; }
 char *getenv(const char *n) { return 0; }
 
@@ -255,6 +270,7 @@ u64 __udivmoddi4(u64 a, u64 b, u64 *m)
         *m = r;
     return q;
 }
+int __ctzdi2(long long a) { return (u32)a ? __builtin_ctz((u32)a) : 32 + __builtin_ctz((u32)(a >> 32)); }
 u64 __udivdi3(u64 a, u64 b) { return __udivmoddi4(a, b, 0); }
 u64 __umoddi3(u64 a, u64 b) { u64 m; __udivmoddi4(a, b, &m); return m; }
 long long __divmoddi4(long long a, long long b, long long *m)
@@ -305,6 +321,8 @@ double floor(double x)
     ld r = X1("frndint", x);
     return r > x ? r - 1 : r;
 }
+float floorf(float x) { return floor(x); }
+float ceilf(float x) { return -floor(-x); }
 double ceil(double x) { return -floor(-x); }
 double trunc(double x) { return x < 0 ? ceil(x) : floor(x); }
 double round(double x) { return x < 0 ? -floor(0.5 - x) : floor(x + 0.5); }
@@ -348,3 +366,5 @@ NO(fcntl64) NO(fdopen) NO(fprintf) NO(fputs) NO(fread) NO(gettimeofday)
 NO(gmtime_r) NO(iconv_close) NO(iconv_open) NO(iconv) NO(isatty) NO(localtime_r) NO(mktime)
 NO(open64) NO(setvbuf) NO(strftime) NO(strtod) NO(strtol) NO(strtoll)
 NO(strtoul) NO(strtoull)
+float fminf(float a, float b) { return a < b ? a : b; }
+float fmaxf(float a, float b) { return a > b ? a : b; }

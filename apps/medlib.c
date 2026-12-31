@@ -266,7 +266,7 @@ static void reader(void)
     while (!m->halt) {
         a = m->hasa && m->playing && !m->aend;
         v = m->hasv && !m->vend;
-        if (!(v && q_kb(&m->vq) < 128) && !(a && q_kb(&m->aq) < 48)) {
+        if (!(v && q_kb(&m->vq) < m->vkb) && !(a && q_kb(&m->aq) < 48)) {
             DosSleep(20);
             continue;
         }
@@ -320,7 +320,7 @@ static int feed(struct md *m, unsigned *part)
         q->opt &= ~CP_LAST;
         q->pts.lo = p->pts;
     }
-    q->pts.hi = 0;
+    q->pts.hi = q->pts.lo & 0x80000000UL ? 0xFFFFFFFFUL : 0;    /* vor dem Anfang */
     q->in = m->va.in;
     q->inlen = n;
     vcall(m, CX_VFEED);
@@ -352,7 +352,7 @@ static void draw(struct md *m, unsigned b)
         q->outlen = 0x10000UL;
         if (vcall(m, CX_VDRAW) != CR_OK)
             return;
-        seg_copy(m->va.pcmsel, 0, m->pic.sel[b][s], 0, k * m->pic.pitch);
+        seg_copy(m->va.pcmsel, 0, m->pic.sel[b * m->pic.nseg + s], 0, k * m->pic.pitch);
     }
 }
 static void video(void)
@@ -360,7 +360,7 @@ static void video(void)
     struct md *m = md_booted();
     unsigned long rn[MD_NBUF], next = m->target, t, due;
     unsigned head = 0, tail = 0, cnt = 0, part = 0, first = 1, need = 1, rc, opt, last = 0;
-    head = tail = (m->pic.cur + 1) % MD_NBUF;
+    head = tail = (m->pic.cur + 1) % m->pic.nbuf;
     while (!m->halt) {
         if (m->aend && !m->clock)       /* DosQTicks laeuft nach 655 s um    */
             if ((unsigned)(DosQTicks() - m->syst) >= 1000) {
@@ -380,12 +380,12 @@ static void video(void)
                 last = DosQTicks();
                 m->show(m);
                 m->vready = 1;
-                tail = (tail + 1) % MD_NBUF;
+                tail = (tail + 1) % m->pic.nbuf;
                 cnt--;
                 continue;
             }
         }
-        if (cnt == MD_NBUF - 1 || m->vend) {
+        if (cnt == m->pic.nbuf - 1 || m->vend) {
             if (m->vend && !cnt) {
                 m->vready = 1;
                 m->steps = 0;
@@ -423,7 +423,7 @@ static void video(void)
             continue;
         need = 0;
         t = VREQ(m)->pts.lo;
-        if (t > next)
+        if (t > next && !(m->vt.flags & RT_VFR))
             m->dropped += t - next;
         next = t + 1;
         /* zu spaet: nicht umrechnen, aber viermal je Sekunde doch zeigen */
@@ -434,7 +434,7 @@ static void video(void)
         }
         draw(m, head);
         rn[head] = t;
-        head = (head + 1) % MD_NBUF;
+        head = (head + 1) % m->pic.nbuf;
         cnt++;
     }
     md_leave(m, T_VIDEO);
@@ -897,13 +897,12 @@ unsigned md_poll(struct md *m)
 /* ---- Oeffnen und Schliessen ---------------------------------------------- */
 static void pic_free(struct md *m)
 {
-    unsigned b, s;
-    for (b = 0; b < MD_NBUF; b++)
-        for (s = 0; s < MD_NSEG; s++)
-            if (m->pic.sel[b][s]) {
-                DosFreeSeg(m->pic.sel[b][s]);
-                m->pic.sel[b][s] = 0;
-            }
+    unsigned s;
+    for (s = 0; s < MD_NSEL; s++)
+        if (m->pic.sel[s]) {
+            DosFreeSeg(m->pic.sel[s]);
+            m->pic.sel[s] = 0;
+        }
     m->pic.nseg = 0;
 }
 static unsigned pic_new(struct md *m)
@@ -921,18 +920,24 @@ static unsigned pic_new(struct md *m)
         w = w ? w : 1;
         h = h ? h : 1;
     }
+    for (;;) {
+        m->pic.pitch = (w * ((m->fmt + 7) >> 3) + 3) & ~3U;
+        m->pic.rps = 0xFFFFU / m->pic.pitch;
+        if (m->pic.rps > h)
+            m->pic.rps = h;
+        m->pic.nseg = (h + m->pic.rps - 1) / m->pic.rps;
+        if (m->pic.nseg <= MD_NSEL / 2 && h <= 2048)
+            break;
+        w -= w >> 4;                    /* mehr nimmt die Oberflaeche nicht  */
+        h -= h >> 4;
+    }
     m->pic.w = w;
     m->pic.h = h;
     m->pic.fmt = m->fmt;
-    m->pic.pitch = (w * ((m->fmt + 7) >> 3) + 3) & ~3U;
-    m->pic.rps = 0xFFFFU / m->pic.pitch;
     m->pic.cur = 0;
-    if (m->pic.rps > h)
-        m->pic.rps = h;
-    m->pic.nseg = (h + m->pic.rps - 1) / m->pic.rps;
-    if (m->pic.nseg > MD_NSEG)
-        return MDE_SIZE;
-    for (b = 0; b < MD_NBUF; b++)
+    m->pic.nbuf = m->pic.nseg <= MD_NSEL / MD_NBUF ? MD_NBUF : 2;
+    m->vkb = (unsigned long)m->vt.width * m->vt.height > 640UL * 480 ? 640 : 128;
+    for (b = 0; b < m->pic.nbuf; b++)
         for (s = y = 0; s < m->pic.nseg; s++, y += m->pic.rps) {
             k = h - y > m->pic.rps ? m->pic.rps : h - y;
             k = DosAllocShrSeg(k * m->pic.pitch, 0);
@@ -940,7 +945,7 @@ static unsigned pic_new(struct md *m)
                 pic_free(m);
                 return CB_NOMEM;
             }
-            m->pic.sel[b][s] = k;
+            m->pic.sel[b * m->pic.nseg + s] = k;
         }
     return 0;
 }
@@ -1000,7 +1005,13 @@ static unsigned decoder(struct md *m, struct cb_ctx *c, struct rdr_track *t, con
         if (!dec && (cs_mods[i].kind != 'D' || !cs_has(cs_mods[i].what, id)))
             continue;
         cs_path(cs_mod_path, dec ? dec : cs_mods[i].file);
+        c->pix = t->kind == RK_VIDEO ? t->width * t->height : 0;
         r = cbx_load(c, cs_mod_path);
+        if (r == CB_NOFILE && !dec && !cs_mods[i].own) {
+            r = CS_NODEC;               /* mitgeliefert, aber nicht auf jeder
+                                           Installation: weitersuchen        */
+            continue;
+        }
         if (!r && (m->rq.len > c->inlen || !(c->head.flags & CF_VIDEO) != (t->kind != RK_VIDEO) ||
                    (t->kind == RK_AUDIO && c->head.outmax > 0x8000UL)))
             r = CB_FORMAT;
@@ -1018,6 +1029,9 @@ static unsigned decoder(struct md *m, struct cb_ctx *c, struct rdr_track *t, con
                 q->dur.lo = t->dur ? t->dur : 1;
                 q->width = t->width;
                 q->height = t->height;
+                q->wlen = c->wlen;
+                q->opt = (c->sse ? CV_SSE : 0) | (t->flags & RT_PACKET ? 0 : CV_STREAM) |
+                         (t->flags & RT_BMIH ? CV_BPP : 0) | (t->flags & RT_DTS ? CV_DTS : 0);
                 r = cbx_run(c, CX_VOPEN) == CR_OK ? 0 : CB_FORMAT;
             }
         }
@@ -1114,7 +1128,7 @@ static unsigned vsize(struct md *m)
     m->rq.pos = 0;
     rcall(m, RD_SEEK);
     vcall(m, CX_VFLUSH);
-    return m->vt.width && m->vt.width <= 2048 && m->vt.height <= 2048 ? 0 : MDE_SIZE;
+    return m->vt.width && m->vt.width <= 4096 && m->vt.height <= 4096 ? 0 : MDE_SIZE;
 }
 unsigned md_open(struct md *m, const char *path)
 {
@@ -1187,7 +1201,7 @@ unsigned md_open(struct md *m, const char *path)
             if (t.kind == RK_VIDEO && m->show && !m->hasv) {
                 m->vt = t;
                 m->vno = i;
-                m->verr = t.width > 2048 || t.height > 2048 || !t.tden ? MDE_SIZE :
+                m->verr = t.width > 4096 || t.height > 4096 || !t.tden ? MDE_SIZE :
                           decoder(m, &m->va, &m->vt, 0);
                 if (!m->verr && !t.width)
                     m->verr = vsize(m);

@@ -4,6 +4,7 @@
 #define FAPI_NO_IMPL
 #include "fapi.h"
 #include "codblk.h"
+#include "../codec/muldiv.h"
 
 struct cb_ctx cb_cur;
 int cb_far(struct cb_ctx *c);           /* codthk.asm                        */
@@ -55,6 +56,21 @@ static int load(struct cb_ctx *c, unsigned h, unsigned long len)
     return CB_OK;
 }
 
+/* Arbeitsspeicher belegen: gern so viel, wie der Kopf fuer pix Punkte nennt,
+   mindestens work. Das Fenster fasst hoechstens 64 MB */
+static int workmem(struct cb_ctx *c)
+{
+    for (;;) {
+        if (!c->wlen || !wmem(c, c->work, c->wlen, W32M_COMMIT))
+            return 1;
+        if (c->wlen == c->head.work)
+            return 0;
+        c->wlen -= c->wlen >> 2 & ~0xFFFUL;
+        if (c->wlen < c->head.work + 0x10000UL)
+            c->wlen = c->head.work;
+    }
+}
+
 unsigned cbx_load(struct cb_ctx *c, const char *file)
 {
     static unsigned long len;
@@ -71,13 +87,16 @@ unsigned cbx_load(struct cb_ctx *c, const char *file)
         c->head.magic[2] != 'C' || c->head.magic[3] != 'D' ||
         c->head.abi >> 8 != CODEC_ABI >> 8 || c->head.size < CODEC_HEADMIN ||
         c->head.stack > 0xF000UL || (!c->head.outmax && !(c->head.flags & CF_VIDEO)) || c->head.outmax > 0x10000UL ||
-        c->head.inmin > 0x7000 || c->head.work > 0x800000UL ||
+        c->head.inmin > 0x7000 || c->head.work > 0x2000000UL ||
         FAPI_FAILED(fapi_call(FAPI_SEEK, h, (unsigned)&len, 2)))
         goto out;
     if (c->head.size < CODEC_HEADMIN + 4 || c->head.image < len)
         c->head.image = len;
+    c->wlen = c->head.work;
+    if (c->head.size >= CODEC_HEADPIX && c->head.wpix)
+        c->wlen += muldiv(c->pix ? c->pix : 720UL * 576, c->head.wpix, 1);
     img = c->head.image;
-    if (img > 0x100000UL)
+    if (img > 0x400000UL)
         goto out;
     if (FAPI_FAILED(DosSysInfo(&si)))
         goto out;
@@ -87,6 +106,7 @@ unsigned cbx_load(struct cb_ctx *c, const char *file)
     r = CB_NOFPU;
     if ((c->head.flags & CF_FPU) && si.fpu < 2)
         goto out;
+    c->sse = si.fpu > 2;
     r = CB_NOMEM;
     at = (CODEC_BASE + img + 0xFFFFUL) & 0xFFFF0000UL;  /* Stapel            */
     c->in = at + 0x10000UL;
@@ -95,7 +115,9 @@ unsigned cbx_load(struct cb_ctx *c, const char *file)
     c->inlen = CB_INLEN;
     if (c->head.inmin > CB_INLEN / 2)
         c->inlen = (unsigned)c->head.inmin * 2;
-    n = (unsigned)((c->work + c->head.work + 0xFFFFUL) >> 16) + 1;
+    if (c->wlen > 0x3FF0000UL - c->work)
+        c->wlen = 0x3FF0000UL - c->work;
+    n = (unsigned)((c->work + c->wlen + 0xFFFFUL) >> 16) + 1;
     s = fapi_call(FAPI_SEGCTL, SEG_W32WIN, n, 0);
     if (FAPI_FAILED(s))
         goto out;
@@ -104,7 +126,7 @@ unsigned cbx_load(struct cb_ctx *c, const char *file)
     c->req = (struct codec_req __far *)MK_FP(s + 16, 0);
     if (wmem(c, at + 0xF000UL - c->head.stack, c->head.stack + 0x1000, W32M_COMMIT) ||
         wmem(c, CODEC_BASE, img, W32M_COMMIT) ||
-        (c->head.work && wmem(c, c->work, c->head.work, W32M_COMMIT)))
+        !workmem(c))
         goto bad;
     s = wmem(c, c->in, (unsigned long)c->inlen + CODEC_PAD, W32M_SEG);
     if (FAPI_FAILED(s))

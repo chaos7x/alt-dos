@@ -128,17 +128,19 @@ static void fill(const char *file)
     static const char *const sts[] = { "aus", "fehlt", "eigener", "mitgeliefert" };
     static char keep[64];
     HWND l = GuiGetDlgItem(hdlg, ID_LIST);
-    unsigned i, k, s;
+    unsigned i, k, s, n = 0;
     scopy(keep, file, sizeof(keep));
     cs_list();
     GuiSendMessage(l, WM_SETREDRAW, 0, 0);
     GuiSendMessage(l, LB_RESETCONTENT, 0, 0);
     for (i = 0; i < cs_nmod; i++) {
-        for (k = i; k && before(i, pos[k - 1]); k--)
+        if (!cs_mods[i].own && ce_state(i) == CES_MISSING)
+            continue;                   /* z. B. nicht von der CD eingerichtet */
+        for (k = n++; k && before(i, pos[k - 1]); k--)
             pos[k] = pos[k - 1];
         pos[k] = (BYTE)i;
     }
-    for (k = s = 0; k < cs_nmod; k++) {
+    for (k = s = 0; k < n; k++) {
         i = pos[k];
         GuiOemToAnsi(base(cs_mods[i].file), line);
         ad(cs_mods[i].kind == 'R' ? "\tDateileser\t" : "\tDekoder\t");

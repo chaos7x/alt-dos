@@ -16,7 +16,7 @@
 #ifndef CODEC_H
 #define CODEC_H
 
-#define CODEC_ABI   0x0104              /* Haupt- und Nebenfassung; Neues nur
+#define CODEC_ABI   0x0105              /* Haupt- und Nebenfassung; Neues nur
                                            hinten, Nullen heissen "nicht da" */
 #define CODEC_BASE  0x10000UL           /* dorthin ist jeder Block gelinkt   */
 #define CODEC_PAD   64                  /* so viele lesbare Byte muessen hinter der
@@ -59,8 +59,15 @@ struct codec_head {
     /* ab hier 1.2 */
     char           more[40];            /* weitere Kennungen, wenn formats
                                            nicht reicht                      */
+    /* ab hier 1.5 */
+    cod_u32        wpix;                /* Bild: zu work kommen so viele Byte je
+                                           Bildpunkt dazu (struct codec_vreq.wlen).
+                                           Gibt es weniger, versucht der Block es
+                                           damit; 0 = work genuegt           */
 };
 #define CODEC_HEADMIN 72                /* so lang war der Kopf in 1.0       */
+#define CODEC_HEADMORE (CODEC_HEADMIN + 4 + 40) /* ... mit more (1.2) ...    */
+#define CODEC_HEADPIX (CODEC_HEADMORE + 4)      /* ... und mit wpix (1.5)    */
 #define CF_FPU      0x0001              /* braucht einen Koprozessor         */
 #define CF_PACKET   0x0002              /* genau ein Paket je Aufruf, sonst
                                            ein durchgehender Strom           */
@@ -150,7 +157,9 @@ struct codec_vreq {
     cod_u32        y0, rows;            /* nur diese Zeilen davon, 0 = oben  */
     cod_u32        dpitch;              /* Byte je Zeile                     */
     cod_u32        dfmt;                /* CVF_*                             */
-    cod_u32        rsv[18];
+    cod_u32        wlen;                /* 1.5, CX_VOPEN: so gross ist work, wenn
+                                           der Kopf wpix nennt               */
+    cod_u32        rsv[17];
 };
 #define CX_VOPEN    16                  /* Strom beginnen                    */
 #define CX_VFEED    17                  /* Daten geben                       */
@@ -166,6 +175,14 @@ struct codec_vreq {
 #define CP_LAST     0x0010              /* dahinter kommt nichts mehr        */
 #define CP_SIDE     0x0020              /* 1.4: kein Bild, sondern eine neue Farb-
                                            tabelle (AVI "xxpc")              */
+#define CV_SSE      0x0100              /* CX_VOPEN, 1.5: das System sichert die
+                                           SSE-Register beim Taskwechsel     */
+#define CV_STREAM   0x0200              /* CX_VOPEN: Strom ohne Paketgrenzen
+                                           (Spur ohne RT_PACKET)             */
+#define CV_DTS      0x0800              /* 1.5, CX_VOPEN: Zeiten zaehlen in der
+                                           Reihenfolge der Pakete (RT_DTS)   */
+#define CV_BPP      0x0400              /* CX_VOPEN: in beginnt mit einem
+                                           BITMAPINFOHEADER                  */
 #define CV_SKIPB    0x0001              /* Bilder auslassen, auf die sich keines
                                            bezieht (Rechner zu langsam)      */
 #define CV_SKIPREF  0x0002              /* alles bis zum naechsten I-Bild    */
@@ -183,6 +200,8 @@ struct codec_vreq {
 #define CVL_RGB     4                   /* nur plane[0]: depth 8 (Farbtabelle),
                                            16 (555), 24 oder 32. pitch darf
                                            negativ sein (1.4)                */
+#define CVL_CONV    5                   /* 1.5: andere Ablage, plane nicht
+                                           benutzen; CX_VDRAW rechnet um     */
 #define CVF_PAL     8                   /* 1 Byte: Farbwuerfel r * 36 + g * 6 + b,
                                            je 0..5, gerastert                */
 #define CVF_555     15                  /* 2 Byte                            */

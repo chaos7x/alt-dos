@@ -25,7 +25,7 @@
 #define RD_CALL __far __pascal
 #endif
 
-#define RDR_ABI     0x0101
+#define RDR_ABI     0x0102
 #define RDR_ENTRY   "RDRENTRY"
 
 #pragma pack(push, 1)
@@ -69,6 +69,14 @@ struct rdr_track {
 #define RK_TIMECODE 4                   /* vorgesehen                        */
 #define RK_DATA     5
 #define RT_PACKET   0x0001              /* einzelne Pakete, sonst ein Strom  */
+#define RT_BMIH     0x0002              /* 1.2, Bild: die Angaben beginnen mit einem
+                                           BITMAPINFOHEADER (40 Byte), dahinter die
+                                           des Dekoders (CV_BPP)             */
+#define RT_VFR      0x0004              /* 1.2, Bild: Dauer der Bilder wechselt,
+                                           ausgelassene Nummern sind normal  */
+#define RT_DTS      0x0008              /* 1.2, Bild: die Zeiten zaehlen in der
+                                           Reihenfolge der Datei, nicht der
+                                           Anzeige (CV_DTS)                  */
 
 struct rdr_req {
     unsigned short size;                /* sizeof(struct rdr_req)            */

@@ -30,7 +30,7 @@ static unsigned long sum(void)          /* Pruefsumme des sichtbaren Bildes  */
     unsigned long c = 0;
     unsigned s, i, y = 0, k, b = med.pic.cur;
     for (s = 0; s < med.pic.nseg; s++, y += k) {
-        unsigned __far *p = (unsigned __far *)MK_FP(med.pic.sel[b][s], 0);
+        unsigned __far *p = (unsigned __far *)MK_FP(med.pic.sel[b * med.pic.nseg + s], 0);
         k = med.pic.h - y > med.pic.rps ? med.pic.rps : med.pic.h - y;
         for (i = 0; i < (k * med.pic.pitch) >> 1; i++)
             c = (c << 1 | c >> 31) + p[i];

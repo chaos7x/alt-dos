@@ -9,6 +9,7 @@
  *   vrun DATEI draw f B H     erstes Bild als CX_VDRAW im Format f nach stdout
  *   vrun DATEI bgr f         alle Bilder als CX_VDRAW im Format f in voller Groesse
  *   vrun DATEI info           Spuren
+ *   vrun DATEI diff n         Bild n im Durchlauf und nach einem Sprung: Unterschied
  *   vrun DATEI speed          nur dekodieren
  * Mit -DCODFILE=... laeuft statt der eingebauten Quelle der fertige Block.
  */
@@ -25,9 +26,13 @@ short RDRENTRY(struct rdr_req *r);
 #ifndef CODFILE
 unsigned codec_main(struct codec_vreq *q);
 #define WORK 0x280000
+#define OPT 0
 #else
 static struct codec_head *hd;
-#define WORK 0x280000
+#define WORK 0x6000000                  /* 96 MB: auch 1080p                 */
+#ifndef OPT
+#define OPT CV_SSE
+#endif
 static unsigned codec_main(struct codec_vreq *q)
 {
     unsigned r;
@@ -43,7 +48,7 @@ static unsigned codec_main(struct codec_vreq *q)
 static struct rdr_req r;
 static struct rdr_track tr;
 static struct codec_vreq q;
-static unsigned char *work, buf[0x7000 + CODEC_PAD], head[1200];
+static unsigned char *work, buf[0x7000 + CODEC_PAD], head[0x2000];
 static unsigned left, off, hlen;
 static int vt, last, pf, deny;
 
@@ -63,6 +68,8 @@ static int vopen(void)
     q.format = tr.format;
     q.width = tr.width;
     q.height = tr.height;
+    q.wlen = WORK;
+    q.opt = OPT | (tr.flags & RT_PACKET ? 0 : CV_STREAM) | (tr.flags & RT_BMIH ? CV_BPP : 0) | (tr.flags & RT_DTS ? CV_DTS : 0);
     if (call(CX_VOPEN) != CR_OK) {
         if (fuzz)
             return 0;
@@ -148,8 +155,8 @@ static int next(unsigned opt, unsigned want)
 static unsigned sum(void)
 {
     unsigned h = 5381, i, x, y, w, c;
-    if (q.layout == CVL_RGB) {
-        static unsigned d[2048];        /* mit den Farben der Tabelle        */
+    if (q.layout >= CVL_RGB) {
+        static unsigned d[4096];        /* mit den Farben der Tabelle        */
         struct codec_vreq k = q;
         for (y = 0; y < k.height; y++) {
             q.dw = k.width;
@@ -181,12 +188,12 @@ int main(int ac, char **av)
     const char *m = av[2];
     static unsigned crc[200000], there[200000];
     unsigned y, cnt = 0;
-    work = mmap(0, WORK, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+    work = mmap(0, WORK, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE, -1, 0);
 #ifdef CODFILE
     {
-        int g = open(CODFILE, O_RDONLY);
-        hd = mmap((void *)CODEC_BASE, 0x40000, 7, MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED, -1, 0);
-        if (g < 0 || hd == MAP_FAILED || read(g, hd, 0x40000) < 100)
+        int g = open(getenv("COD") ? getenv("COD") : CODFILE, O_RDONLY);     /* Block */
+        hd = mmap((void *)CODEC_BASE, 0x400000, 7, MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED, -1, 0);
+        if (g < 0 || hd == MAP_FAILED || read(g, hd, 0x400000) < 100)
             return printf("Block fehlt\n");
         if (hd->work > WORK)
             return printf("work\n");
@@ -242,7 +249,12 @@ int main(int ac, char **av)
     if (!strcmp(m, "speed")) {
         while (next(0, 0))
             cnt++;
-        return printf("%u Bilder\n", cnt), 0;
+        printf("%u Bilder", cnt);
+#ifdef CODFILE
+        call(99);
+        printf(", Speicher %u KB", q.made >> 10);
+#endif
+        return puts(""), 0;
     }
     if (!strcmp(m, "draw")) {
         unsigned char *o;
@@ -281,6 +293,31 @@ int main(int ac, char **av)
             fwrite(o, q.dpitch, q.dh, stdout);
             free(o);
         }
+        return 0;
+    }
+    if (!strcmp(m, "diff")) {           /* wie weit liegt der Sprung auf Bild n daneben? */
+        unsigned t = atoi(av[3]), d, mx = 0, su = 0;
+        unsigned char *k;
+        while (next(0, 0) && q.pts.lo != t)
+            ;
+        k = malloc(q.pitch[0] * q.height);
+        memcpy(k, q.plane[0], q.pitch[0] * q.height);
+        r.fn = RD_SEEKT;
+        r.track = vt;
+        r.pts.lo = t;
+        r.pts.hi = 0;
+        RDRENTRY(&r);
+        printf("Leser: ab %u, ", r.pts.lo);
+        call(CX_VFLUSH);
+        left = last = 0;
+        next(CV_CATCH, t);
+        for (y = 0; y < q.height; y++)
+            for (i = 0; i < q.width; i++) {
+                d = abs(k[y * q.pitch[0] + i] - q.plane[0][y * q.pitch[0] + i]);
+                su += d;
+                mx = d > mx ? d : mx;
+            }
+        printf("Bild %u statt %u, max %u, Summe %u\n", q.pts.lo, t, mx, su);
         return 0;
     }
     while (next(0, 0)) {

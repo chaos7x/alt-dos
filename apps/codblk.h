@@ -4,7 +4,7 @@
  * (6.9, docs/CODEC.md). Seit 6.10 mehrere Bloecke zugleich (struct cb_ctx).
  *
  * Fenster (SEG_W32WIN): 0 frei, ab 10000h der Block samt Variablen (bis
- * 1 MB), dahinter je 64 KB Stapel, Eingabe und Ton, dann der Arbeitsspeicher,
+ * 4 MB), dahinter je 64 KB Stapel, Eingabe und Ton, dann der Arbeitsspeicher,
  * im letzten Platz der Auftrag. Belegt wird nur, was der Block verlangt, vom
  * Arbeitsspeicher nur, was er anfasst.
  */
@@ -26,6 +26,10 @@ struct cb_ctx {
     unsigned long in, pcm;              /* dieselben Stellen im Fenster      */
     unsigned      inlen;                /* Eingabepuffer (dahinter CODEC_PAD) */
     unsigned long work;
+    unsigned long pix;                  /* vor cbx_load: Bildpunkte, fuer einen
+                                           Kopf mit wpix; 0 = unbekannt      */
+    unsigned long wlen;                 /* so gross wurde work               */
+    unsigned char sse;                  /* der Kernel sichert XMM (CV_SSE)   */
     struct codec_head head;
 };
 /* Block laden; die Eingabe steht dann schon bereit (Angaben fuer CX_OPEN).

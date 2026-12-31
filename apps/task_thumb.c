@@ -26,7 +26,7 @@ static void show(struct md *m)
    ungleiche Nachbarn */
 static int plain(void)
 {
-    unsigned char __far *p = (unsigned char __far *)MK_FP(med.pic.sel[med.pic.cur][0], 0);
+    unsigned char __far *p = (unsigned char __far *)MK_FP(med.pic.sel[med.pic.cur * med.pic.nseg], 0);
     unsigned b = (med.fmt + 7) >> 3, x, y, n = 0;
     for (y = 0; y < med.pic.h; y++, p += med.pic.pitch)
         for (x = b; x < med.pic.w * b; x++)
@@ -86,7 +86,7 @@ void main(void)
             break;
     }
     if (shown) {                        /* auch das letzte einfarbige zeigen */
-        unsigned char __far *q = (unsigned char __far *)MK_FP(med.pic.sel[med.pic.cur][0], 0);
+        unsigned char __far *q = (unsigned char __far *)MK_FP(med.pic.sel[med.pic.cur * med.pic.nseg], 0);
         unsigned char __far *z = (unsigned char __far *)MK_FP(seg, 0);
         for (i = 0; i < med.pic.h * med.pic.pitch; i++)
             z[i] = q[i];

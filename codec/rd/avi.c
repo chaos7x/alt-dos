@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later WITH eCos-exception-2.0 */
 /*
- * avi.c - Dateileser AVI.RDR (codec/reader.h 1.1, docs/MEDIEN.md): AVI-Filme,
+ * avi.c - Dateileser AVI.RDR (codec/reader.h 1.2, docs/MEDIEN.md): AVI-Filme,
  * auch mit mehreren Tonspuren und ueber 1 GB (OpenDML: weitere RIFF AVIX).
  *
  * Bilder zaehlen je Stueck, auch leere (das Bild davor bleibt stehen). Gesprungen
@@ -31,11 +31,15 @@ struct trk {
     u32 unit, first, total;             /* Byte je Einheit; Wert am Anfang   */
     u32 rate, bitrate;
     unsigned short chans, bits, w, h;
+    u8  bmih;                           /* neue Bildformate: RT_BMIH, RT_DTS */
     u32 n;                              /* Lesestelle in Einheiten           */
 };
 #define PK_ALL  0                       /* jedes                             */
 #define PK_MP4  1                       /* am ersten Byte                    */
 #define PK_CVID 2                       /* an der Art des ersten Streifens   */
+#define PK_M4V  4                       /* am Startcode (startkey)           */
+#define PK_H264 5
+#define PK_MPG  6
 #define PK_ONE  3                       /* nur das erste ist sicher          */
 struct cp { u32 at; u8 walk; u32 pal; u32 n[NTRK]; };
 #include "rdfile.h"
@@ -60,6 +64,7 @@ struct st {
     u32 pal;                            /* diese vor dem naechsten Bild      */
     u32 epos, elen;
     unsigned short ncp, step, since;
+    u32 ki, kc;                         /* keybit: Eintrag, Bilder davor     */
     struct cp cp[NCP];
     struct trk t[NTRK];
     u32 bat;
@@ -92,6 +97,7 @@ static u32 w4(const u8 RD_FAR *p)
     return (u32)w2(p + 2) << 16 | w2(p);
 }
 #define ID CODEC_ID
+#include "tags.h"
 static u32 gcd(u32 a, u32 b)
 {
     u32 r;
@@ -194,13 +200,41 @@ static void enum_at(S *s, unsigned i)
     for (k = 0; k < NTRK; k++)
         s->n[k] = s->cp[i].n[k];
 }
+/* I-Bild? p = Anfang des Bilds, n Byte davon */
+static u8 startkey(BUF *p, unsigned n, u8 how)
+{
+    unsigned i, k;
+    for (i = 0; i + 5 < n; i++) {
+        if (p[i] || p[i + 1] || p[i + 2] != 1)
+            continue;
+        k = p[i + 3];
+        if (how == PK_H264) {
+            k &= 31;
+            if (k == 5 || k == 7)
+                return 1;
+            if (k == 1 || k == 2)
+                return 0;
+        } else if (how == PK_M4V) {
+            if (k == 0xB6)
+                return !(p[i + 4] & 0xC0);
+            if (k == 0xB0 || (k & 0xF0) == 0x20)
+                return 1;
+        } else {
+            if (k == 0xB3)
+                return 1;
+            if (!k)
+                return (p[i + 5] >> 3 & 7) == 1;
+        }
+    }
+    return 0;
+}
 /* naechster Eintrag; b = Ablage fuer den Index. s->n: Stand davor, den Eintrag
    zaehlt der Rufer mit enum_ok dazu */
 #define IDXN 1792                       /* 28 KB                             */
 static int enum_next(S *s, BUF *b)
 {
     BUF *p;
-    unsigned i;
+    unsigned i, k;
     for (;;) {
         if (s->walk) {
             if (!chunk(s, &s->at))
@@ -214,6 +248,11 @@ static int enum_next(S *s, BUF *b)
                 break;
             case PK_ONE:
                 s->ekey = !s->n[s->et];
+                break;
+            case PK_M4V: case PK_H264: case PK_MPG:
+                k = s->elen > 40 ? 40 : (unsigned)s->elen;
+                s->ekey = (u8)(k && (p = see(s, s->epos + 8, k)) != 0 &&
+                               startkey(p, k, s->t[s->et].peek));
                 break;
             default:
                 s->ekey = 1;
@@ -272,26 +311,21 @@ static void enum_ok(S *s)
 /* ---- Oeffnen ------------------------------------------------------------- */
 static u32 vformat(struct trk RD_FAR *t, u32 c)
 {
-    BUF *p = (BUF *)&c;
-    unsigned i;
-    for (i = 0; i < 4; i++)
-        if (p[i] >= 'A' && p[i] <= 'Z')
-            p[i] += 32;
-    if (c == ID('d','i','v','3') || c == ID('d','i','v','4') || c == ID('d','i','v','5') ||
-        c == ID('d','i','v','6') || c == ID('m','p','4','3') || c == ID('m','p','g','3') ||
-        c == ID('a','p','4','1') || c == ID('c','o','l','1') || c == ID('c','o','l','0'))
-        c = ID('d','i','v','3');
-    else if (c == ID('d','i','v','2'))
-        c = ID('m','p','4','2');
-    else if (!c || c == ID('r','g','b',' ') || c == ID('r','a','w',' '))
-        c = ID('d','i','b',' ');
-    else if (c == 1 || c == 2 || c == ID('r','l','e',' '))
-        c = ID('m','r','l','e');
-    else if (c == ID('m','s','v','c') || c == ID('w','h','a','m'))
-        c = ID('c','r','a','m');
+    c = vfour(c);
     t->peek = c == ID('d','i','v','3') || c == ID('m','p','4','2') ? PK_MP4 :
               c == ID('c','v','i','d') ? PK_CVID :
-              c == ID('m','r','l','e') || c == ID('c','r','a','m') ? PK_ONE : PK_ALL;
+              c == ID('m','p','4','v') ? PK_M4V : c == ID('h','2','6','4') ? PK_H264 :
+              c == ID('m','p','g','1') || c == ID('m','p','g','2') ? PK_MPG :
+              c == ID('d','i','b',' ') || c == ID('m','j','p','g') || c == ID('d','v','s','d') ||
+              c == ID('h','f','y','u') || c == ID('u','t','v','d') || c == ID('r','a','w','v') ||
+              c == ID('m','j','p','2') || c == ID('l','a','g','s') || c == ID('v','2','1','0') ||
+              c == ID('a','s','v','1') || c == ID('a','s','v','2') || c == ID('r','2','1','0') ||
+              c == ID('c','y','u','v') || c == ID('m','s','z','h') || c == ID('z','l','i','b') ||
+              c == ID('c','l','j','r') || c == ID('r','t','2','1') ? PK_ALL : PK_ONE;
+    /* die ersten Module (6.10) bekommen die Angaben wie bisher, alle uebrigen
+       mit dem BITMAPINFOHEADER davor und Zeiten in der Reihenfolge der Datei */
+    t->bmih = !(t->peek == PK_MP4 || t->peek == PK_CVID || c == ID('m','r','l','e') ||
+                c == ID('c','r','a','m') || c == ID('d','i','b',' ') || c == ID('m','p','g','1'));
     return c;
 }
 static u32 aformat(BUF *b, unsigned len)
@@ -299,19 +333,7 @@ static u32 aformat(BUF *b, unsigned len)
     unsigned tag = w2(b);
     if (tag == 0xFFFE)
         tag = len >= 40 ? w2(b + 24) : 0;
-    switch (tag) {
-    case 1: case 3: return ID('p','c','m',' ');
-    case 2:         return ID('m','s','a','d');
-    case 6:         return ID('a','l','a','w');
-    case 7:         return ID('u','l','a','w');
-    case 0x11:      return ID('i','m','a','w');
-    case 0x50:      return ID('m','p','2',' ');
-    case 0x55:      return ID('m','p','3',' ');
-    case 0x160:     return ID('w','m','a','1');
-    case 0x161:     return ID('w','m','a','2');
-    case 0x2000:    return ID('a','c','3',' ');
-    }
-    return 0;
+    return wtag(tag);
 }
 /* strh bei q, strf bei f */
 static void stream(S *s, unsigned id, u32 q, u32 f, u32 flen, BUF *b)
@@ -348,10 +370,12 @@ static void stream(S *s, unsigned id, u32 q, u32 f, u32 flen, BUF *b)
         t->total = len;
         t->fpos = f + 40;
         t->flen = n - 40;
-        if (t->peek > PK_MP4 || t->format == ID('d','i','b',' ')) {
+        if (t->bmih || t->peek > PK_MP4 || t->format == ID('d','i','b',' ')) {
             t->fpos = f;                /* samt Kopf und Farbtabelle         */
             t->flen = flen > 1064 ? 1064 : flen;
         }
+        if (t->bmih && flen > 1064)     /* HuffYUV hat grosse Tabellen       */
+            t->flen = flen > 0xE00 ? 0xE00 : flen;
         if (s->vt == 0xFFFF)
             s->vt = s->ntrk;
     } else if (type == ID('a','u','d','s') && n >= 16) {
@@ -364,6 +388,13 @@ static void stream(S *s, unsigned id, u32 q, u32 f, u32 flen, BUF *b)
         t->bits = (unsigned short)w2(b + 14);
         t->fpos = f;
         t->flen = n;
+        if (t->format == ID('a','a','c',' ')) { /* nur die Angaben dahinter  */
+            t->fpos += 18;
+            t->flen = n > 18 ? n - 18 : 0;
+        } else if (t->format == ID('f','l','a','c') && n >= 34) {
+            t->fpos += n - 34;
+            t->flen = 34;
+        }
         t->vbr = !size;
         if (size)
             t->unit = size;
@@ -478,12 +509,24 @@ static int r_open(S *s, struct rdr_req RD_FAR *r)
     return RDR_OK;
 }
 
+/* Ton in Bloecken fester Groesse (1) bzw. ein Paket je Stueck (2) */
+static u8 apack(const struct trk RD_FAR *t)
+{
+    u32 f = t->format;
+    if (f == ID('a','a','c',' '))
+        return 2;
+    return f == ID('w','m','a','1') || f == ID('w','m','a','2') || f == ID('w','m','a','p') ||
+           f == ID('w','m','a','l') || f == ID('w','m','a','v') || f == ID('m','e','t','a') ||
+           f == ID('s','i','p','r') || f == ID('a','t','r','3') || f == ID('i','m','c',' ') ||
+           f == ID('i','a','c',' ') || f == ID('t','s','p','c') || f == ID('g','s','m','s') ||
+           f == ID('g','7','2','3');
+}
 static int r_track(S *s, struct rdr_req RD_FAR *r)
 {
     struct rdr_track RD_FAR *q = (struct rdr_track RD_FAR *)r->buf;
     struct trk RD_FAR *t;
     unsigned i;
-    if (r->track >= s->ntrk || r->bufsize < sizeof(*q) + 1064)
+    if (r->track >= s->ntrk || r->bufsize < sizeof(*q) + 0xE00)
         return RDR_ERR;
     t = &s->t[r->track];
     for (i = 0; i < sizeof(*q); i++)
@@ -501,7 +544,7 @@ static int r_track(S *s, struct rdr_req RD_FAR *r)
         q->tden = q->rate = t->rate;
         q->chans = t->chans;
         q->bits = t->bits;
-        if (t->format == ID('w','m','a','1') || t->format == ID('w','m','a','2'))
+        if (apack(t))
             q->flags = RT_PACKET;
         return RDR_OK;
     }
@@ -511,10 +554,25 @@ static int r_track(S *s, struct rdr_req RD_FAR *r)
     q->height = t->h;
     q->anum = q->aden = 1;
     q->dur = 1;
-    q->flags = RT_PACKET;
+    q->flags = t->bmih ? RT_PACKET | RT_BMIH | RT_DTS : RT_PACKET;
     return RDR_OK;
 }
 
+/* Diese Formate unterscheiden I-Bilder nur am Index: Bild n nachschlagen */
+static u8 keybit(S *s, u32 n)
+{
+    BUF *e = s->b;
+    if (!s->idxn || s->nokey)
+        return 1;
+    if (n < s->kc)
+        s->ki = s->kc = 0;
+    while (s->ki < s->idxn && rdf(s, s->idx + (s->ki << 4), e, 16) == 16) {
+        s->ki++;
+        if (track_of(s, e) == s->vt && !s->epal && s->kc++ == n)
+            return (u8)(e[4] >> 4 & 1);
+    }
+    return 1;
+}
 static void r_next(S *s, struct rdr_req RD_FAR *r)
 {
     struct trk RD_FAR *t;
@@ -554,6 +612,13 @@ static void r_next(S *s, struct rdr_req RD_FAR *r)
         s->cur = (u8)i;
         s->pay = s->epos + 8;
         s->left = s->elen;
+        if (i == s->vt && s->cflags == (CP_START | CP_PTS) &&
+            (t->format == ID('m','p','n','g') || t->format == ID('z','e','c','o'))) {
+            s->bn = 0;                  /* b wird benutzt                    */
+            s->wat = NONE;
+            if (keybit(s, s->cn))
+                s->cflags |= CP_KEY;
+        }
     }
     i = s->cur;
     t = &s->t[i];
@@ -561,7 +626,7 @@ static void r_next(S *s, struct rdr_req RD_FAR *r)
     k = r->bufsize > 0x7000 ? 0x7000 : r->bufsize;
     if (t->kind == RK_AUDIO) {
         n = (unsigned)k;                /* nur ganze Bloecke                 */
-        if (t->format == ID('w','m','a','1') || t->format == ID('w','m','a','2')) {
+        if (apack(t) == 1) {
             if (t->unit > 1 && t->unit < k)
                 k = t->unit;
         } else if (t->unit > 1 && t->unit <= k)
@@ -612,6 +677,9 @@ static int r_seek(S *s, struct rdr_req RD_FAR *r)
         want = muldiv(muldiv(want, v->den, t->rate), 1, v->num);
     if (v->total && want >= v->total)
         want = v->total - 1;
+    if (v->bmih && v->peek != PK_ALL)   /* B-Bilder: das I-Bild erscheint bis
+                                           zu 3 Bilder nach seiner Nummer    */
+        want = want > 3 ? want - 3 : 0;
     s->wat = NONE;
     /* Merkpunkt vor want, von dort zum letzten I-Bild davor */
     for (c = s->ncp - 1; c && s->cp[c].n[s->vt] > want; c--)

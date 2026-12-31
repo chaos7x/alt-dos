@@ -13,8 +13,9 @@
 #define MEDLIB_H
 #include "codstr.h"
 
-#define MD_NBUF     3                   /* Bilder: eins sichtbar, zwei voraus */
-#define MD_NSEG     32                  /* Segmente je Bild                  */
+#define MD_NBUF     3                   /* Bilder: eins sichtbar, zwei voraus;
+                                           sehr grosse nur zwei (nbuf)       */
+#define MD_NSEL     320                 /* Segmente aller Bilder             */
 #define MD_NCH      32                  /* Bloecke zu 32 KB je Warteschlange */
 #define MD_NRING    16
 
@@ -24,7 +25,8 @@ struct md_pic {
     unsigned      w, h, fmt;            /* CVF_*                             */
     unsigned      pitch, rps, nseg;     /* Byte je Zeile; Zeilen je Segment  */
     unsigned      cur;                  /* dieses Bild zeigen                */
-    unsigned      sel[MD_NBUF][MD_NSEG];
+    unsigned      nbuf;                 /* so viele Bilder gibt es           */
+    unsigned      sel[MD_NSEL];         /* Bild * nseg + Segment             */
 };
 
 /* Warteschlange einer Spur: Stuecke mit Kopf in Bloecken, die bei Bedarf
@@ -69,7 +71,7 @@ struct md {
     const struct md_ext *const *exts;   /* weitere Quellen, Ende 0; 0 = keine */
     unsigned      fmt;                  /* CVF_*: Format der Bilder          */
     unsigned      maxw, maxh;           /* Bild hoechstens so gross, 0 = wie im
-                                           Film (Vorschau)                   */
+                                           Film (Vorschau; Player: Schirm)   */
     unsigned      aopt;                 /* CO_*: Ton halbiert, mono          */
     const char   *dec;                  /* dieser Tondekoder statt des
                                            angemeldeten, sonst 0             */
@@ -114,6 +116,7 @@ struct md {
     struct rdr_req rq;
     struct cb_ctx va, aa;               /* Dekoder Bild, Ton                 */
     unsigned      vno, ano;             /* Spurnummern                       */
+    unsigned      vkb;                  /* so viel Bild voraus lesen         */
     struct md_q   vq, aq;
     volatile unsigned char halt, halta, playing, steps;
     volatile unsigned char live[4];     /* laufende Threads                  */

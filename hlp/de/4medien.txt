@@ -2,7 +2,7 @@
 
 @thema PLAYER Medienplayer
 @stichwort Filme ansehen; Video; AVI-Dateien; MPEG; MIDI-Dateien; Musik abspielen; MP3-Dateien; AAC; FLAC; Ogg Vorbis; Opus; WMA; AIFF; Vollbild; Timecode; Einzelbild; Codec-Informationen; Bitrate
-Der Medienplayer zeigt Filme (.AVI, .MPG, .MPEG, .M1V, .DAT von Video-CDs) und spielt Musik (.MP3, .M4A, .AAC, .FLAC, .OGG, .OPUS, .WMA), Klänge (.WAV, .AIF), MIDI-Dateien (.MID, .RMI) und Audio-CDs.
+Der Medienplayer zeigt Filme (.AVI, .MPG, .MPEG, .M1V, .DAT von Video-CDs, von der Setup-CD installiert auch .MP4, .MOV, .MKV, .WEBM) und spielt Musik (.MP3, .M4A, .AAC, .FLAC, .OGG, .OPUS, .WMA), Klänge (.WAV, .AIF), MIDI-Dateien (.MID, .RMI) und Audio-CDs.
 
 „Datei/Öffnen“ wählt eine Datei, Sie können sie auch aus dem Datei-Manager in das Fenster ziehen. „Datei/Audio-CD“ spielt die eingelegte CD.
 

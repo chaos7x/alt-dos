@@ -20,10 +20,10 @@ struct cs_mod {
     char kind;                          /* 'R' Dateileser, 'D' Dekoder       */
     char own;                           /* 1 = aus CODECS.INI                */
     char file[64];                      /* ohne Pfad: \DOS\SYSTEM            */
-    char what[CS_WHAT];                 /* Endungen bzw. Kennungen; leer =
+    const char *what;                   /* Endungen bzw. Kennungen; leer =
                                            abgeschaltet                      */
 };
-#define CS_NMOD 16
+#define CS_NMOD 40
 extern struct cs_mod cs_mods[CS_NMOD];
 extern unsigned cs_nmod;
 void cs_list(void);                     /* einlesen (cs_open tut es selbst)  */

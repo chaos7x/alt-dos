@@ -40,8 +40,8 @@ static void show(char kind)
     static const char *const st[] = { "abgeschaltet", "fehlt", "angemeldet", "mitgeliefert" };
     unsigned i;
     for (i = 0; i < cs_nmod; i++) {
-        if (cs_mods[i].kind != kind)
-            continue;
+        if (cs_mods[i].kind != kind || (!cs_mods[i].own && ce_state(i) == CES_MISSING))
+            continue;                   /* z. B. nicht von der CD eingerichtet */
         out("  ");
         pad(cs_mods[i].file, 14);
         pad(st[ce_state(i)], 14);

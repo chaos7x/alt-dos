@@ -1,0 +1,116 @@
+# Bilddekoder aus libavcodec (6.10)
+
+Gewünscht am 31.12.2026: der Medienplayer soll abspielen, was libavcodec
+hergibt, auch H.264 und HEVC. Dazu gehören die Dateileser für MP4/MOV und
+MKV/WebM. Nur abspielen, nur 6.x ab 486 mit Koprozessor, nicht `5.x`. Maßstab
+für das Tempo sind VMs; auf Pentium und Pentium II laufen die neuen Formate
+nur klein, die alten behalten dort ihre eigenen, schnelleren Dekoder
+(`MPEG1.COD`, `MSMPEG4.COD`, `OLDVID.COD`).
+
+## Module
+
+Jedes Modul ist ein flacher 32-Bit-Block nach `codec/codec.h` 1.5 mit mehreren
+Dekodern; der Player lädt nur das eine, das der Film braucht. Welche Dekoder
+unter welcher Kennung darin stecken, steht allein in `codec/avv/module.txt`.
+
+| Modul | Formate | Art |
+|---|---|---|
+| `AVMPEG.COD` | MPEG-4 (DivX 4–6, Xvid), MPEG-2, H.263, H.261, Flash-Video, WMV 1/2, RealVideo 1/2, Sorenson 1 | frei |
+| `AVVPX.COD` | VP9, VP8, Theora, VP3 bis VP7 | frei |
+| `AVPRO.COD` | ProRes, DNxHD, DV, MJPEG, JPEG 2000, v210, unkomprimiert, HAP | frei |
+| `AVLOSS.COD` | FFV1, HuffYUV, Ut Video, Lagarith, PNG | frei |
+| `AVSCRN.COD` | Bildschirmaufnahmen: QuickTime RLE, ZMBV (DOSBox), CamStudio, TechSmith, Flash Screen, VMware | frei |
+| `AVOLD.COD` | Indeo 2 bis 5, Apple Video/Graphics, QPEG, TrueMotion, ASUS | frei |
+| `AVRAR1.COD` bis `AVRAR5.COD` | rund 60 seltene Formate | frei |
+| `AVH264.COD` | H.264, Sorenson 3 | Patente |
+| `AVHEVC.COD` | HEVC | Patente |
+| `AVVC1.COD` | VC-1, WMV 3, RealVideo 3 bis 6 | Patente |
+| `AVVVC.COD` | VVC | Patente |
+| `AVEXTRA.COD` | CineForm, Fraps, MagicYUV, SheerVideo, Canopus, DXV, NotchLC, Pixlet, AVS u. a. | ungeklärt |
+
+**Patente**: Auf H.264 (USA bis mindestens 2031), HEVC, VC-1 und VVC laufen noch
+Patente. Diese Module (Art P) kommen deshalb nicht mit AT-DOS, liegen nicht
+fertig im Repository und kommen in kein Release. `build-avv.sh` baut sie nach
+`codec/avv/pat/` (von Git übergangen), `AVPAT=1 ./build.sh` legt sie auf die
+Setup-CD und das Plattenabbild – wie `EXFAT_RW` bei exFAT nur für den eigenen
+Gebrauch. Wer die Dateien hat, kopiert sie nach `\DOS\SYSTEM`; angemeldet sind
+sie schon (`apps/codreg.c`), was fehlt, meldet der Player. Maßstab, was frei ist,
+war vorsichtig die Liste der Dekoder, die Fedora ausliefert; `AVEXTRA.COD`
+enthält, was dort nicht steht. MPEG-2, MPEG-4 und AC-3 sind abgelaufen.
+
+**Lizenz**: FFmpeg 8.0 ohne GPL- und Nonfree-Teile, LGPL-2.1-or-later; dazu der
+Auspacker aus zlib 1.3.1. Vermerke und Prüfsummen in `codec/avv/README.txt`, auf
+der CD `AVVIDEO.TXT`.
+
+## Aufbau
+
+- `codec/avv/vidblk.c`: Hülle um `CX_VOPEN` … `CX_VDRAW`. Pakete hinein, Bilder
+  in Zeigefolge heraus; Farbumrechnung aus allem, was libavcodec liefert (4:2:0
+  bis 4:4:4, 8 bis 16 Bit, RGB, Farbtabelle, Alpha), nach 15, 16, 24, 32 Bit oder
+  Farbwürfel, mit MMX für den üblichen Fall. BT.601/709 und Wertebereich nach
+  den Angaben des Films.
+- `avvstart.asm` Kopf und Einsprung, `avvstub.c` ersetzt, was libavcodec nur für
+  Meldungen und Threads mitzieht, `codec/av/avlibc.c` die gemeinsame kleine
+  C-Bibliothek.
+- **Arbeitsspeicher**: Der Kopf nennt einen festen Teil und `wpix`, Byte je
+  Bildpunkt (`module.txt`, Spalten WORK und WPIX). Die Bibliothek gibt
+  entsprechend viel und versucht es bei Speichermangel mit weniger. Gemessen:
+  13 MB (640×360) bis 31 MB (1920×1080).
+- **MMX/SSE**: Die Assembler-Teile von libavcodec für SSE bis SSE4 sind dabei und
+  werden zur Laufzeit gewählt, SSE nur, wenn der Kernel die Register sichert
+  (`CV_SSE`, `docs/KERNEL.md` „SSE“). Kein AVX.
+- **Zu langsam**: `CV_SKIPB` lässt Bilder aus, auf die sich keines bezieht. Der
+  Ton geht vor.
+
+Neu bauen: `codec/avv/build-avv.sh` (GCC mit `-m32`, NASM, make, Python) nimmt
+`ffmpeg-8.0-bild.tar.xz`, das nur die nötigen Dateien enthält. Nötig nach
+Änderungen in `codec/avv/`, an `avlibc.c`, `vidmmx.asm` oder `codec.h`.
+
+## Dateileser
+
+- `MP4.RDR` (`codec/rd/mp4.c`): MP4, M4V, MOV, 3GP; auch in Stücken (`moof`, wie
+  aus Streaming-Diensten). Schnittliste mit Pause und Anfangsstelle, wechselnde
+  Bilddauer, Dateien über 4 GB nur bis dorthin. Fehlt die Liste der I-Bilder,
+  sieht der Leser im Strom selbst nach.
+- `MKV.RDR` (`codec/rd/mkv.c`): MKV, WebM, MKA; EBML-Lacing, weggelassene Köpfe
+  (Header Stripping), springt über beschädigte Stellen, sucht ohne Index.
+- `AVI.RDR` nennt jetzt alle Bildformate, die ein Modul kennt; Kennungen gemeinsam
+  in `codec/rd/tags.h`.
+
+Der Leser bleibt 16-Bit-Code ohne Datensegment (Zustand höchstens 32 KB).
+
+## Verteilung
+
+Die Module passen auf keine Diskette. Sie liegen auf der Setup-CD in `\DISK9`;
+SETUP kopiert sie mit, wenn ein 486 mit Koprozessor da ist und das Ziel
+genug Platz hat, sonst lässt es sie ohne Frage weg. Von Disketten installiert
+fehlen sie (Nachholen: `COPY D:\DISK9\DOS\SYSTEM\*.* C:\DOS\SYSTEM`). Auf dem
+Plattenabbild `atdos-hd.img` sind sie dabei.
+
+## Prüfung (31.12.2026)
+
+- Linux, die fertigen Blöcke mit den Dateilesern (`tests/codec/vrun.c`): rund 175
+  Filme aus der Prüfsammlung von FFmpeg gegen ffmpeg selbst; fast alle gleich
+  lang und bis auf Rundung gleich (Farbumrechnung höchstens wenige Stufen), je 12
+  Sprünge liefern dasselbe Bild wie der Durchlauf.
+- Dateileser mit je 40.000 (MP4, MKV) bzw. 9.000 (AVI) verfälschten Dateien unter
+  ASAN/UBSAN (`tests/codec/leserfuzz.py`): zwei Endlosschleifen in MP4 gefunden
+  und behoben. Die Module selbst sind so nicht geprüft.
+- QEMU: Player in der Oberfläche mit H.264, VP8 und VP9, Prüfprogramm
+  `medtest.c`; Einrichten von der CD mit genug und mit zu wenig Platz.
+- 86Box, P3B-F mit Pentium II/233: H.264 640×360 läuft ohne Fehler durch, lässt
+  aber Bilder aus.
+- Rechenzeit auf einem Xeon mit 2,1 GHz, ein Kern, Bilder je Sekunde ohne
+  Ausgabe: H.264 720p 138 mit SSE und 75 nur mit MMX, 1080p 89 und 58; HEVC
+  1080p rund 27. HEVC in 1080p reicht dort also gerade für 25 Bilder.
+- VMware ist noch ungeprüft.
+
+## Grenzen
+
+- Ton: was `AV.COD`, `MP3.COD` und `WAVE.COD` können. DTS, E-AC-3 und TrueHD fehlen
+  noch, der Film läuft dann stumm.
+- Gedrehte Filme (Hochkant vom Telefon) erscheinen quer.
+- Schnittlisten mit mehreren Abschnitten zählen nur bis zum ersten; ein
+  zusammengepackter MOV-Kopf (`cmov`, QuickTime 3) wird nicht gelesen.
+- Ausgabe höchstens 2048 Punkte breit.
+- Untertitel und Kapitel werden übergangen, verschlüsselte Filme nicht gespielt.

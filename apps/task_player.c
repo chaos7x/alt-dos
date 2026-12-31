@@ -261,13 +261,21 @@ static void vid_close(void)
 {
     GuiVideoClose(&vid);
 }
+/* groesser als der Schirm muessen die Bilder nie werden: das rechnet der
+   Dekoder beim Umwandeln gleich mit, und es spart Speicher */
+static void screen(void)
+{
+    med.maxw = GuiGetSystemMetrics(SM_CXSCREEN);
+    med.maxh = GuiGetSystemMetrics(1);
+}
 static void vid_open(void)
 {
     RECT r;
     if (!open_ || !med.hasv)
         return;
     if (!GuiVideoOpen(&vid, hpic, med.pic.w, med.pic.h, med.pic.fmt, med.pic.pitch,
-                      med.pic.rps, med.pic.nseg, MD_NBUF, (const WORD *)med.pic.sel, MD_NSEG))
+                      med.pic.rps, med.pic.nseg, med.pic.nbuf, (const WORD *)med.pic.sel,
+                      med.pic.nseg))
         return;
     place(&r);
     GuiVideoRect(&vid, r.left, r.top, r.right, r.bottom);
@@ -293,6 +301,7 @@ static void pic_paint(HDC dc)
         f = GuiVideoFormat(&id);
         if (vid.slot && f && id != vid.id) {    /* Aufloesung oder Farben neu */
             vid_close();
+            screen();
             md_format(&med, f);
             vid_open();
         }
@@ -514,6 +523,7 @@ static void do_open(const char *path)
     GuiAnsiToOem(path, o);
     f = GuiVideoFormat(0);
     med.fmt = f ? f : CVF_PAL;
+    screen();
     med.show = on_show;
     med.exts = exts;
     e = md_open(&med, o);
@@ -526,12 +536,12 @@ static void do_open(const char *path)
         scat(t, app, sizeof(t));
         GuiSetWindowText(hmain, t);
         if (med.hasv) {
-            pw = med.pic.w;
-            ph = med.pic.h;
+            pw = (short)med.vt.width;
+            ph = (short)med.vt.height;
             if (med.vt.anum && med.vt.aden)     /* Punkte nicht quadratisch  */
                 pw = (short)muldiv(pw, med.vt.anum, med.vt.aden);
             if (pw <= 0)
-                pw = med.pic.w;
+                pw = (short)med.vt.width;
         }
         vol_get();
         if (!novol_ && !vol) {

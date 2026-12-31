@@ -65,8 +65,10 @@ static unsigned char buf[16896];
 static struct fapi_fsinfo fi;
 static struct fapi_finfo ff;
 static struct fapi_drvinfo dv;
+static struct fapi_sysinfo si;
 static unsigned rows = 25, src = 0xFFFF, dst, update, start_mode;
-#define NDISK 8
+#define NDISK 9                         /* 9 = \DISK9 der CD: Videodekoder */
+static unsigned char no_med;            /* die nicht: kein 486 mit FPU, voll */
 static unsigned long kbs[NDISK], kb_all, done_b, total_b;
 static unsigned ndisk;                  /* Disketten laut SETUP.ID       */
 static unsigned id_files;               /* Dateien laut SETUP.ID         */
@@ -293,6 +295,8 @@ static unsigned disk_id(void)
             break;
         kb_all += kbs[ndisk++];
     }
+    if (ndisk == 9 && no_med)
+        kb_all -= kbs[--ndisk];
     while (*p && *p != 'V')             /* zweite Zeile (6.8): "V6.8 63" */
         p++;
     if (*p) {
@@ -1422,7 +1426,6 @@ static int drv_on(const struct hwe *e)  /* Zustand in der CONFIG.SYS:  */
     if ((e->fl & H_USER) && !hw_mode)   /* Aktualisieren: eigene Wahl   */
         return 2;                       /* bleibt (Schalter wie /P:320) */
     if (e->erk == E_NOFPU) {            /* EMU387.SYS: an ohne 387       */
-        static struct fapi_sysinfo si;
         DosSysInfo(&si);
         return ld || !si.fpu ? 2 : 0;   /* mit 387: Zeile weg */
     }
@@ -3156,6 +3159,11 @@ void main(void)
     fb[1] = 0;
     DosFreeSpaceKB(dst, fb);
     fr = fb[1];
+    DosSysInfo(&si);
+    if (ndisk == 9 && (si.cpu < 4 || !si.fpu || fr < (update ? kbs[8] : kb_all) + 2048)) {
+        no_med = 1;
+        kb_all -= kbs[--ndisk];
+    }
     if (!update && fr < kb_all + 64) {
         screen("F3=Setup beenden");
         at(5, 4, "Auf dem Ziellaufwerk ist nicht genug Platz frei.");

@@ -86,7 +86,7 @@ Gibt es im Ziel schon eine Datei mit demselben Namen, fragt der Datei-Manager, o
 @stichwort Suchen, Dateien; Sortieren; Auswählen, Dateien
 Im Menü „Ansicht“ wählen Sie, ob nur Namen oder alle Angaben erscheinen, und die Reihenfolge nach Name, Typ, Größe oder Datum.
 
-Ist ein Film ausgewählt (.MPG, .AVI), erscheint unter dem Verzeichnisbaum ein Vorschaubild mit Größe und Laufzeit. „Optionen/Filmvorschau“ schaltet das ab.
+Ist ein Film ausgewählt (.MPG, .AVI, .MP4, .MKV), erscheint unter dem Verzeichnisbaum ein Vorschaubild mit Größe und Laufzeit. „Optionen/Filmvorschau“ schaltet das ab.
 
 == Mehrere Dateien auswählen
 Umschalt+Klick :: alles bis hierher

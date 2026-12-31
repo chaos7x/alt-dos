@@ -36,7 +36,7 @@ int ce_probe(const char *file, struct ce_info *ci)
         hd.formats[sizeof(hd.formats) - 1] = 0;
         scopy(ci->name, hd.name, sizeof(ci->name));
         scopy(ci->what, hd.formats, sizeof(ci->what));
-        if (n >= sizeof(hd) && hd.size >= sizeof(hd) && hd.more[0]) {
+        if (hd.size >= CODEC_HEADMORE && n >= CODEC_HEADMORE && hd.more[0]) {
             hd.more[sizeof(hd.more) - 1] = 0;
             scat(ci->what, " ", sizeof(ci->what));
             scat(ci->what, hd.more, sizeof(ci->what));
@@ -73,7 +73,7 @@ void ce_cut(unsigned i)
 void ce_off(unsigned i)
 {
     cs_mods[i].own = 1;
-    cs_mods[i].what[0] = 0;
+    cs_mods[i].what = "";
 }
 
 int ce_state(unsigned i)
@@ -92,6 +92,7 @@ int ce_state(unsigned i)
 int ce_add(const char *file, const char *what)
 {
     static struct ce_info ci;
+    static char w[CS_WHAT];             /* gilt bis zum naechsten ce_add     */
     struct cs_mod *m;
     unsigned i;
     int r;
@@ -111,7 +112,8 @@ int ce_add(const char *file, const char *what)
     m->kind = ci.kind;
     m->own = 1;
     scopy(m->file, file, sizeof(m->file));
-    scopy(m->what, what[0] ? what : ci.what, sizeof(m->what));
+    scopy(w, what[0] ? what : ci.what, sizeof(w));
+    m->what = w;
     return CE_OK;
 }
 
