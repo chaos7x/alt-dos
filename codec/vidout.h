@@ -3,19 +3,36 @@
  * vidout.h - ein dekodiertes Bild fuer CX_VDRAW umrechnen: Y, Cb, Cr mit
  * 8 Bit nach Farbwuerfel, 15, 16, 24 oder 32 Bit, auf jede Groesse (naechster
  * Punkt). Gemeinsam fuer alle Bilddekoder; Tabellen liegen im Arbeitsspeicher
- * des Rufers.
+ * des Rufers. Mit VO_MMX rechnet vidmmx.asm, wo der Prozessor es kann.
  */
 #ifndef VIDOUT_H
 #define VIDOUT_H
 #include "muldiv.h"
 
 #define VO_MAXW 2048
+struct vo_mm {                          /* je vier gleiche Worte             */
+    short y0[4], y[4], rv[4], gu[4], gv[4], bu[4];
+};
+#ifdef VO_MMX
+int  vo_cpu(void);
+void vo_mmx(const struct vo_mm *k, const unsigned char *y, const unsigned char *cb,
+            const unsigned char *cr, void *out, unsigned n, unsigned fmt);
+void vo_emms(void);
+#ifdef __WATCOMC__
+#pragma aux vo_cpu "*" __parm __caller [] __value [__eax] __modify [__eax __ecx __edx];
+#pragma aux vo_mmx "*" __parm __caller [] __modify [__eax __ecx __edx __8087];
+#pragma aux vo_emms "*" __parm [] __modify [__8087];
+#endif
+#endif
 struct vidout {
     unsigned fmt, matrix, range;        /* dafuer gelten die Tabellen        */
     unsigned mw, sw;                    /* und dafuer map                    */
     short ry[256], rv[256], gu[256], gv[256], bu[256];
     unsigned r[1024], g[1024], b[1024]; /* Wert + 384 -> Farbe               */
     unsigned short map[VO_MAXW];
+    unsigned mmx;
+    struct vo_mm mm;
+    unsigned row[VO_MAXW + 8];          /* eine Zeile vor dem Vergroessern   */
 };
 
 static void vo_tables(struct vidout *o, const struct codec_vreq *q)
@@ -38,6 +55,17 @@ static void vo_tables(struct vidout *o, const struct codec_vreq *q)
         o->gv[i] = (short)(((i - 128) * c[3] + 32768) >> 16);
         o->bu[i] = (short)(((i - 128) * c[4] + 32768) >> 16);
     }
+#ifdef VO_MMX
+    o->mmx = vo_cpu();
+    for (i = 0; i < 4; i++) {
+        o->mm.y0[i] = (short)y0;
+        o->mm.y[i] = (short)(c[0] >> 3);
+        o->mm.rv[i] = (short)(c[1] >> 3);
+        o->mm.gu[i] = (short)(c[2] >> 3);
+        o->mm.gv[i] = (short)(c[3] >> 3);
+        o->mm.bu[i] = (short)(c[4] >> 3);
+    }
+#endif
     for (i = 0; i < 1024; i++) {
         v = i < 384 ? 0 : i > 639 ? 255 : i - 384;
         if (f == CVF_PAL) {             /* Rasterwert 0..50 kommt dazu       */
@@ -100,6 +128,36 @@ static void vo_line(struct vidout *o, unsigned char *d, const unsigned char *y,
     }
 }
 
+/* Zeile in der Breite des Films nach 15, 16 oder 32 Bit, Farbe halb so breit;
+   schreibt auf ganze acht Punkte */
+#define VO_PAIR(T)                                                          \
+    for (x = 0; x < w; x += 2) {                                            \
+        r = o->r + 384 + o->rv[*cr];                                        \
+        g = o->g + 384 - o->gu[*cb] - o->gv[*cr++];                         \
+        b = o->b + 384 + o->bu[*cb++];                                      \
+        l = o->ry[y[x]];                                                    \
+        ((T *)d)[x] = (T)(r[l] | g[l] | b[l]);                              \
+        l = o->ry[y[x + 1]];                                                \
+        ((T *)d)[x + 1] = (T)(r[l] | g[l] | b[l]);                          \
+    }
+static void vo_conv(struct vidout *o, void *d, const unsigned char *y,
+                    const unsigned char *cb, const unsigned char *cr, unsigned w)
+{
+    const unsigned *r, *g, *b;
+    unsigned x;
+    int l;
+#ifdef VO_MMX
+    if (o->mmx) {
+        vo_mmx(&o->mm, y, cb, cr, d, (w + 7) >> 3, o->fmt);
+        return;
+    }
+#endif
+    if (o->fmt == CVF_32)
+        VO_PAIR(unsigned)
+    else
+        VO_PAIR(unsigned short)
+}
+
 /* Zielformat pruefen, Tabellen nachfuehren: 0 = geht nicht */
 static int vo_prep(struct vidout *o, const struct codec_vreq *q)
 {
@@ -131,16 +189,44 @@ static int vo_prep(struct vidout *o, const struct codec_vreq *q)
    range setzt der Dekoder vorher ein. CR_BAD = geht nicht */
 static unsigned vo_draw(struct vidout *o, struct codec_vreq *q)
 {
-    unsigned i, y, cy, cs = q->layout != CVL_444, cv = q->layout == CVL_420;
-    unsigned char *d = q->out;
+    unsigned i, y, cy, x, last = ~0u, cs = q->layout != CVL_444, cv = q->layout == CVL_420;
+    unsigned char *d = q->out, *to;
+    int fast, same;
     if (q->depth != 8 || q->layout < CVL_420 || q->layout > CVL_444 || !vo_prep(o, q))
         return CR_BAD;
+    /* Beim Verkleinern lohnt die ganze Zeile nicht, Raster haengt vom Ort ab */
+    fast = cs && q->dw >= q->width && q->width <= VO_MAXW &&
+           (q->dfmt == CVF_32 || q->dfmt == CVF_565 || q->dfmt == CVF_555);
+    same = q->dw == q->width && !(q->width & 7);
     for (i = q->y0; i < q->y0 + q->rows; i++, d += q->dpitch) {
         y = q->dh == q->height ? i : i * q->height / q->dh;
         cy = cv ? y >> 1 : y;
+        if (fast) {
+            if (y == last) {            /* vergroessert: Zeile noch einmal   */
+                memcpy(d, d - q->dpitch, q->dw << (q->dfmt == CVF_32 ? 2 : 1));
+                continue;
+            }
+            last = y;
+            to = same ? d : (unsigned char *)o->row;
+            vo_conv(o, to, q->plane[0] + y * q->pitch[0], q->plane[1] + cy * q->pitch[1],
+                    q->plane[2] + cy * q->pitch[2], q->width);
+            if (same)
+                continue;
+            if (q->dfmt == CVF_32)
+                for (x = 0; x < q->dw; x++)
+                    ((unsigned *)d)[x] = o->row[o->map[x]];
+            else
+                for (x = 0; x < q->dw; x++)
+                    ((unsigned short *)d)[x] = ((unsigned short *)o->row)[o->map[x]];
+            continue;
+        }
         vo_line(o, d, q->plane[0] + y * q->pitch[0], q->plane[1] + cy * q->pitch[1],
                 q->plane[2] + cy * q->pitch[2], q->dw, cs, i);
     }
+#ifdef VO_MMX
+    if (o->mmx)
+        vo_emms();
+#endif
     return CR_OK;
 }
 

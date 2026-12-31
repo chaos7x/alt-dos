@@ -41,6 +41,10 @@ int abs(int);
 #define PLM_FREE(p)         ((void)(p))
 #define PLM_REALLOC(p, n)   NULL
 #define PLM_VIDEO_MEM(v, n) frames_of(v)
+#ifdef VO_MMX
+#include "../sidct.h"
+#define PLM_MMX                         /* bldmmx.asm, wo der Prozessor es kann */
+#endif
 #define PL_MPEG_IMPLEMENTATION
 static uint8_t *frames_of(void *v);
 #include "../../rmagic/pl_mpeg.h"
@@ -371,6 +375,9 @@ unsigned codec_main(struct codec_vreq *q)
         memset(s, 0, sizeof(*s) - sizeof(s->frames) - sizeof(s->es));
         memset(s->es + ESLEN, 0, CODEC_PAD);
         s->v.buffer = &s->b;
+#ifdef VO_MMX
+        s->v.mmx = vo_cpu();
+#endif
         s->b.bytes = s->es;
         s->b.capacity = ESLEN;
         s->v.start_code = -1;
@@ -390,6 +397,10 @@ unsigned codec_main(struct codec_vreq *q)
         if (q->opt & CV_CATCH && q->pts.hi & 0x80000000UL)
             q->pts.lo = 0;
         rc = decode(s, q);
+#ifdef VO_MMX
+        if (s->v.mmx)
+            vo_emms();
+#endif
         break;
     case CX_VFLUSH:
         flush(s);

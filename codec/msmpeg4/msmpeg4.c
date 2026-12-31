@@ -42,6 +42,8 @@ unsigned swap32(unsigned v);
 #define INLINE static inline
 #endif
 
+#include "../sidct.h"
+
 struct unit {
     unsigned end, flags, n;
 };
@@ -82,6 +84,8 @@ struct st {
     unsigned char adirty[MAXW];
     unsigned      align;
     short         b[64];
+    int           t[64];
+    unsigned      mmx;
     unsigned char edge[24 * 24];
     struct vidout vo;
     unsigned char es[ESLEN + ESMORE + CODEC_PAD];
@@ -255,65 +259,13 @@ static int sym(struct st *s, unsigned tab)              /* -1 = ungueltig */
     return e & 31 ? (int)(e >> 8) : -1;
 }
 
-/* ---- IDCT (simple_idct, bitgenau) ------------------------------------------ */
-#define W1 22725
-#define W2 21407
-#define W3 19266
-#define W4 16383
-#define W5 12873
-#define W6 8867
-#define W7 4520
-INLINE unsigned char clip(int v)
-{
-    return (unsigned char)(v & ~255 ? ~v >> 31 : v);
-}
-static void rows(short *b, unsigned mask)
-{
-    int a0, a1, a2, a3, b0, b1, b2, b3, x;
-    for (; mask; mask >>= 1, b += 8) {
-        if (!(mask & 1))
-            continue;
-        if (!(b[1] | *(int *)(b + 2) | *(int *)(b + 4) | *(int *)(b + 6))) {
-            x = (b[0] << 3) & 0xFFFF;
-            x |= x << 16;
-            ((int *)b)[0] = ((int *)b)[1] = ((int *)b)[2] = ((int *)b)[3] = x;
-            continue;
-        }
-        a0 = a1 = a2 = a3 = W4 * b[0] + (1 << 10);
-        if (x = b[2], x) {
-            a0 += W2 * x; a1 += W6 * x; a2 -= W6 * x; a3 -= W2 * x;
-        }
-        x = b[1];
-        b0 = W1 * x; b1 = W3 * x; b2 = W5 * x; b3 = W7 * x;
-        if (x = b[3], x) {
-            b0 += W3 * x; b1 -= W7 * x; b2 -= W1 * x; b3 -= W5 * x;
-        }
-        if (*(int *)(b + 4) | *(int *)(b + 6)) {
-            x = W4 * b[4];
-            a0 += x; a1 -= x; a2 -= x; a3 += x;
-            x = b[6];
-            a0 += W6 * x; a1 -= W2 * x; a2 += W2 * x; a3 -= W6 * x;
-            x = b[5];
-            b0 += W5 * x; b1 -= W1 * x; b2 += W7 * x; b3 += W3 * x;
-            x = b[7];
-            b0 += W7 * x; b1 -= W5 * x; b2 += W3 * x; b3 -= W1 * x;
-        }
-        b[0] = (short)((a0 + b0) >> 11);
-        b[7] = (short)((a0 - b0) >> 11);
-        b[1] = (short)((a1 + b1) >> 11);
-        b[6] = (short)((a1 - b1) >> 11);
-        b[2] = (short)((a2 + b2) >> 11);
-        b[5] = (short)((a2 - b2) >> 11);
-        b[3] = (short)((a3 + b3) >> 11);
-        b[4] = (short)((a3 - b3) >> 11);
-    }
-}
+/* ---- IDCT (simple_idct, bitgenau; Zeilen in sidct.h) ------------------------ */
 #define OUTS(PIX)                                                           \
     PIX(0, a0 + b0) PIX(1, a1 + b1) PIX(2, a2 + b2) PIX(3, a3 + b3)         \
     PIX(4, a3 - b3) PIX(5, a2 - b2) PIX(6, a1 - b1) PIX(7, a0 - b0)
 #define PUT(i, v) *d = clip((v) >> 20); d += p;
 #define ADD(i, v) *d = clip(*d + ((v) >> 20)); d += p;
-static void idct(short *b, unsigned char *dst, unsigned p, unsigned mask, int add)
+static void idct(struct st *s, short *b, unsigned char *dst, unsigned p, unsigned mask, int add)
 {
     int a0, a1, a2, a3, b0, b1, b2, b3, x;
     unsigned i;
@@ -325,7 +277,16 @@ static void idct(short *b, unsigned char *dst, unsigned p, unsigned mask, int ad
             x = clip(x) * 0x01010101;
             for (i = 0; i < 8; i++, dst += p)
                 ((int *)dst)[0] = ((int *)dst)[1] = x;
-        } else if (x)
+        } else if (!x)
+            ;
+#ifdef VO_MMX
+        else if (s->mmx) {
+            for (i = 0; i < 64; i++)
+                s->t[i] = x;
+            mm_put(s->t, dst, p, 0);
+        }
+#endif
+        else
             for (i = 0; i < 8; i++, dst += p) {
                 dst[0] = clip(dst[0] + x); dst[1] = clip(dst[1] + x);
                 dst[2] = clip(dst[2] + x); dst[3] = clip(dst[3] + x);
@@ -334,6 +295,12 @@ static void idct(short *b, unsigned char *dst, unsigned p, unsigned mask, int ad
             }
         return;
     }
+#ifdef VO_MMX
+    if (s->mmx) {
+        mm_idct(b, s->t, dst, p, mask, !add);
+        return;
+    }
+#endif
     rows(b, mask);
     for (i = 0; i < 8; i++, b++) {
         a0 = a1 = a2 = a3 = W4 * (b[0] + 32);
@@ -500,7 +467,7 @@ static int intra(struct st *s, unsigned n, unsigned coded, unsigned acp, short *
                 if (x = *p, x)
                     *p = (short)(x < 0 ? x * q - a : x * q + a);
         }
-    idct(b, dst, pitch, mask, 0);
+    idct(s, b, dst, pitch, mask, 0);
     return 1;
 }
 
@@ -508,10 +475,16 @@ static int intra(struct st *s, unsigned n, unsigned coded, unsigned acp, short *
 #define L(p) (*(const unsigned *)(p))
 #define AVGR(a, b) (((a) | (b)) - ((((a) ^ (b)) & 0xFEFEFEFE) >> 1))
 #define AVGN(a, b) (((a) & (b)) + ((((a) ^ (b)) & 0xFEFEFEFE) >> 1))
-static void mc(unsigned char *d, const unsigned char *p, unsigned pitch, unsigned w,
+static void mc(struct st *s, unsigned char *d, const unsigned char *p, unsigned pitch, unsigned w,
                unsigned h, unsigned half, unsigned nornd)
 {
     unsigned x, y, a, b, l, k, rnd;
+#ifdef VO_MMX
+    if (s->mmx) {
+        mm_mc(p, d, pitch, w, "\0\2\1\3"[half] | (nornd ? 8 : 0));
+        return;
+    }
+#endif
     if (half < 3) {
         k = half == 0 ? 0 : half == 1 ? 1 : pitch;
         for (; h; h--, d += pitch, p += pitch) {
@@ -561,7 +534,7 @@ static void block(struct st *s, unsigned i, unsigned char *d, int x, int y, unsi
     int w = (int)pitch, h = (int)(i ? s->mbh * 8 : s->mbh * 16), k, j, xx, yy, m = (int)n + 1;
     const unsigned char *p = s->old[i];
     if (x >= 0 && y >= 0 && x + (int)n + (int)(half & 1) <= w && y + (int)n + (int)(half >> 1) <= h) {
-        mc(d, p + y * w + x, pitch, n, n, half, s->nornd);
+        mc(s, d, p + y * w + x, pitch, n, n, half, s->nornd);
         return;
     }
     for (k = 0; k < m; k++) {           /* mc braucht den Zeilenabstand des
@@ -572,7 +545,7 @@ static void block(struct st *s, unsigned i, unsigned char *d, int x, int y, unsi
             s->edge[k * 24 + j] = p[yy * w + xx];
         }
     }
-    mc(s->edge, s->edge, 24, n, n, half, s->nornd);     /* in Leserichtung   */
+    mc(s, s->edge, s->edge, 24, n, n, half, s->nornd);     /* in Leserichtung   */
     for (k = 0; k < (int)n; k++, d += pitch)
         for (j = 0; j < (int)n; j += 4)
             *(unsigned *)(d + j) = L(s->edge + k * 24 + j);
@@ -783,7 +756,7 @@ inter:
         if (s->dry)
             memset(s->b, 0, sizeof(s->b));
         else if (m)
-            idct(s->b, d, i < 4 ? p : p >> 1, m, 1);
+            idct(s, s->b, d, i < 4 ? p : p >> 1, m, 1);
     }
     return 1;
 }
@@ -1214,6 +1187,9 @@ unsigned codec_main(struct codec_vreq *q)
     switch (q->fn) {
     case CX_VOPEN:
         memset(s, 0, sizeof(*s) - sizeof(s->frames) - sizeof(s->es) - sizeof(s->align2));
+#ifdef VO_MMX
+        s->mmx = vo_cpu();
+#endif
         s->ver = q->format == CODEC_ID('m','p','4','2') ? 2 : 3;
         tables(s);
         if (q->width && !size(s, q->width, q->height))
@@ -1227,6 +1203,10 @@ unsigned codec_main(struct codec_vreq *q)
         if (q->opt & CV_CATCH && q->pts.hi & 0x80000000UL)
             q->pts.lo = 0;
         rc = decode(s, q);
+#ifdef VO_MMX
+        if (s->mmx)
+            vo_emms();
+#endif
         break;
     case CX_VFLUSH:
         flush(s);
