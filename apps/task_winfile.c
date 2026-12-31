@@ -296,7 +296,7 @@ static short ext_is(const char *n, const char *list)
     return 0;
 }
 static const char progs[] = "EXE COM BAT CMD PIF";
-static const char docs[] = "TXT INI CFG LOG MAC C H ASM INC BAS PAS MD LST ME DOC SYS WRI WAV MID RMI AVI MP3 MP2 MPA M4A M4B MP4 AAC FLAC FLA OGG OGA OPUS OPU AIF AIFF AIFC WMA MPG MPEG MPE M1V DIVX CRD CLP TRM CAL REC HLP";
+static const char docs[] = "TXT INI CFG LOG MAC C H ASM INC BAS PAS MD LST ME DOC SYS WRI WAV MID RMI AVI MP3 MP2 MPA M4A M4B MP4 AAC FLAC FLA OGG OGA OPUS OPU AIF AIFF AIFC WMA MPG MPEG MPE M1V DIVX MOV M4V MKV WEBM QT 3GP F4V MKA CRD CLP TRM CAL REC HLP";
 
 /* Zuordnung: WIN.INI [Extensions] (Programm ^.ext), sonst eingebaut */
 static int assoc(const char *file, char *cmd, WORD n)
@@ -319,7 +319,7 @@ static int assoc(const char *file, char *cmd, WORD n)
     }
     if (ext_is(file, docs)) {
         scopy(cmd, ext_is(file, "WAV MID RMI MP3 MP2 MPA M4A M4B MP4 AAC FLAC FLA OGG OGA OPUS OPU AIF AIFF AIFC WMA "
-                                "MPG MPEG MPE M1V AVI DIVX") ? "PLAYER.EXE" :
+                                "MPG MPEG MPE M1V AVI DIVX MOV M4V MKV WEBM QT 3GP F4V MKA") ? "PLAYER.EXE" :
                    ext_is(file, "CRD") ? "CARDFILE.EXE" :
                    ext_is(file, "CLP") ? "CLIPBRD.EXE" :
                    ext_is(file, "TRM") ? "TERMINAL.EXE" :
@@ -3254,7 +3254,7 @@ static long listproc(HWND h, WORD m, WORD wp, DWORD lp)
    Das Bild holt THUMB.EXE im Hintergrund; hier wird nur gewartet, gezeichnet
    und die letzten Bilder aufgehoben. Der Zeitgeber laeuft nur, solange
    etwas zu tun ist. */
-static const char pvext[] = "MPG MPEG MPE M1V DAT AVI DIVX";
+static const char pvext[] = "MPG MPEG MPE M1V DAT AVI DIVX MP4 MOV M4V MKV WEBM QT 3GP F4V";
 static struct pvent {
     WORD seg, off, fmt, used;                   /* seg 0 = leer          */
     WORD date, time;

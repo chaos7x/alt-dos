@@ -40,7 +40,8 @@ BOOL GuiVideoOpen(GUIVIDEO *v, HWND h, WORD w, WORD hh, WORD fmt, WORD pitch,
     WORD o, b, s, id;
     struct gnvideo __far *p;
     v->slot = v->skipped = 0;
-    if (GuiVideoFormat(&id) != fmt || nseg > GV_NSEG || nbuf > GV_NBUF)
+    if (GuiVideoFormat(&id) != fmt || nseg > GV_NSEG || nbuf > GV_NBUF ||
+        nseg * nbuf > GV_NSEL)
         return 0;
     p = req(GV_OPEN, &o);
     p->hwnd = h;
@@ -54,7 +55,7 @@ BOOL GuiVideoOpen(GUIVIDEO *v, HWND h, WORD w, WORD hh, WORD fmt, WORD pitch,
             /* scheitert eins, lehnt die Oberflaeche ab; was sie schon hat,
                gibt sie beim Ende frei */
             WORD r = DosGiveSeg(sel[b * stride + s], guii_pid);
-            p->sel[b * GV_NSEG + s] = FAPI_FAILED(r) ? 0 : r;
+            p->sel[b * nseg + s] = FAPI_FAILED(r) ? 0 : r;
         }
     v->id = id;
     v->slot = RW();

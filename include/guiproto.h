@@ -74,7 +74,8 @@ struct gnexec {
 #define GN_VIDEO    192u            /* GV_MAX Worte: 1 = Bild unterwegs    */
 #define GV_MAX      8               /* Filme zugleich im System            */
 #define GV_NBUF     4
-#define GV_NSEG     32
+#define GV_NSEG     160
+#define GV_NSEL     320             /* Segmente aller Bilder zusammen     */
 #define GV_FORMAT   0               /* -> fmt, id                         */
 #define GV_OPEN     1               /* alles bis sel -> slot              */
 #define GV_RECT     2               /* slot, dst                          */
@@ -93,7 +94,7 @@ struct gnvideo {
     unsigned short rps, nseg, nbuf; /* Zeilen je Segment, Segmente je Bild */
     short          x, y, cx, cy;    /* Ziel im Fenster                    */
     unsigned short rsv[8];
-    unsigned short sel[GV_NBUF * GV_NSEG];  /* [Bild][Segment], Selektoren der
+    unsigned short sel[GV_NSEL];    /* Bild * nseg + Segment, Selektoren der
                                        Oberflaeche (DosGiveSeg)           */
 };
 

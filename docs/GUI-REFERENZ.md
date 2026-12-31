@@ -1213,7 +1213,8 @@ wenn jemand Auflösung oder Farben umstellt. Dann schließen, neu rechnen, neu
 - `GuiVideoOpen(v, h, w, hh, fmt, pitch, rps, nseg, nbuf, sel, stride)`
   meldet `nbuf` Bilder (höchstens 4) zu `w` mal `hh` Punkten an, die in das
   Fenster `h` sollen. Die Zeilen liegen von oben, `pitch` Byte lang, je `rps`
-  in einem Segment; ein Bild hat `nseg` Segmente (höchstens 32). `sel` zeigt
+  in einem Segment; ein Bild hat `nseg` Segmente (höchstens 160,
+  alle Bilder zusammen 320). `sel` zeigt
   auf ihre Selektoren, das nächste Bild beginnt `stride` Einträge weiter. 0:
   nicht angenommen (anderes Format, falsche Maße, acht Filme sind schon offen).
 - `GuiVideoClose(v)` gibt die Bilder in der Oberfläche frei; die Segmente des

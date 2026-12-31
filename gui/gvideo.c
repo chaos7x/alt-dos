@@ -62,8 +62,8 @@ static void drop(WORD i)
     g->used = g->need = 0;
     for (b = 0; b < g->v.nbuf; b++)
         for (s = 0; s < g->v.nseg; s++)
-            if (g->v.sel[b * GV_NSEG + s])
-                seg_del(g->v.sel[b * GV_NSEG + s]);
+            if (g->v.sel[b * g->v.nseg + s])
+                seg_del(g->v.sel[b * g->v.nseg + s]);
     if (g->rows)
         seg_del(g->rows);
     g->rows = 0;
@@ -97,7 +97,7 @@ static WORD open(struct gnvideo FAR *p, int t)
         fmemset(MKFP(gv_sel, 0), 0, GV_MAX * sizeof(struct gv));
     }
     if (!p->w || !p->h || p->w > 4096 || p->h > 2048 || !p->nbuf || p->nbuf > GV_NBUF ||
-        !p->nseg || p->nseg > GV_NSEG || !p->rps || !IsWindow(p->hwnd) ||
+        !p->nseg || p->nseg > GV_NSEG || p->nseg * p->nbuf > GV_NSEL || !p->rps || !IsWindow(p->hwnd) ||
         (DWORD)p->rps * p->nseg < p->h || (DWORD)p->rps * p->pitch > 0xFFFFUL ||
         (DWORD)p->w * ((p->fmt + 7) >> 3) > p->pitch || (DWORD)p->nbuf * p->h > 0x3FFFUL)
         return 0;
@@ -114,7 +114,7 @@ static WORD open(struct gnvideo FAR *p, int t)
     for (b = 0; b < p->nbuf; b++)
         for (s = y = 0; y < p->h; s++) {
             n = p->h - y < p->rps ? p->h - y : p->rps;
-            sel = p->sel[b * GV_NSEG + s];
+            sel = p->sel[b * p->nseg + s];
             if (!sel || lim(sel) < n * p->pitch - 1) {
                 seg_del(g->rows);
                 g->rows = 0;
@@ -144,10 +144,10 @@ WORD API GnVideo(WORD op, struct gnvideo FAR *p)
     }
     if (op == GV_OPEN) {
         if ((i = open(p, t)) == 0)      /* was mitkam, gehoert uns schon  */
-            for (i = 0; i < GV_NBUF * GV_NSEG; i++)
+            for (i = 0; i < GV_NSEL; i++)
                 if (p->sel[i])
                     seg_del(p->sel[i]);
-        return p->slot = i < GV_NBUF * GV_NSEG ? i : 0;
+        return p->slot = i < GV_NSEL ? i : 0;
     }
     i = p->slot - 1;
     if (i < GV_MAX && gv_sel)
