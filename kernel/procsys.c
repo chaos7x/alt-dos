@@ -618,7 +618,7 @@ void g_shm(void)
     for (i = 0; shr_sel && i < NSHR; i++)
         if (KSHR(i)->used)
             PF("%10u %10lu %6u %S\n", i, (unsigned long)KSHR(i)->limit + 1, KSHR(i)->refs,
-               i < NSHRN ? (const char __far *)KSHR(i)->name : (const char __far *)"");
+               (const char __far *)KSHR(i)->name);
 }
 
 void g_sem(void)

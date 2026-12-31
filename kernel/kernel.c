@@ -1414,12 +1414,20 @@ static int start_fx(int t, int drive, const char *path)
 }
 
 /* FAPI32 (ELF): der Wirt laedt es selbst (docs/FAPI32S.md) */
-static int start_elf(int t, int drive, const char *path)
+static int start_wirt(int t, int drive, const char *path, const char *wirt)
 {
-    int err = start_fx(t, sys_drive, "\\DOS\\SYSTEM\\FAPI32S.EXE");
+    int err = start_fx(t, sys_drive, wirt);
     if (!err)
         fx_setpath(t, drive, path);             /* der Wirt fragt danach  */
     return err;
+}
+static int start_elf(int t, int drive, const char *path)
+{
+    return start_wirt(t, drive, path, "\\DOS\\SYSTEM\\FAPI32S.EXE");
+}
+static int start_elfw(int t, int drive, const char *path)       /* mit Fenstern */
+{
+    return start_wirt(t, drive, path, "\\DOS\\SYSTEM\\FAPI32W.EXE");
 }
 
 static const struct prog_art {
@@ -1427,7 +1435,7 @@ static const struct prog_art {
     int (*load)(int t, int drive, const char *path);
 } prog_art[] = {                        /* Reihenfolge PK_* (kern.h)      */
     { 0, start_fx }, { 0, start_ne }, { 1, start_dos }, { 1, start_img },
-    { 0, start_elf }
+    { 0, start_elf }, { 0, start_elfw }
 };
 
 /* Befehlszeile "PFAD\PROG ARGS" -> Pfad (mit .EXE, falls ohne Endung),

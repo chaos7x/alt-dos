@@ -679,7 +679,7 @@ struct fapi_muxsem {
                                        letzte den Speicher. FAPI_ERROR
                                        (Name/Selektor/Task), FAPI_ERR_EXIST,
                                        FAPI_ERR_FULL (kein Speicher, LDT
-                                       voll; im System 32 mit Namen, 192 ohne) */
+                                       voll, 32 im System)               */
 #define SHRSEG_ALLOC        0       /* CX = Groesse (0 = 64 KB), DX =
                                        "\\SHAREMEM\\name" oder 0 (ohne
                                        Namen, nur zum Weitergeben); mit

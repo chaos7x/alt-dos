@@ -11,7 +11,7 @@
  * mono oder stereo. VOC (Creative): Bloecke 1 (8 Bit, Zeitkonstante),
  * 2 (Fortsetzung) und 9 (Rate, Bits, Kanaele). Esc bricht ab, /Q
  * zeigt nichts an. MP3, M4A, FLAC, Ogg, Opus, WMA, AIFF, WAV mit
- * 24/32 Bit und was sonst angemeldet ist (6.9): Medien-Bibliothek, medlib.h. Zu hoeren ist das Programm der Vordergrund-Sitzung;
+ * 24/32 Bit und was sonst angemeldet ist (6.9): Codec-Dienst, codstr.h. Zu hoeren ist das Programm der Vordergrund-Sitzung;
  * im Hintergrund spielt PLAY weiter, solange vorn niemand Ton hat.
  */
 #include <i86.h>
@@ -206,7 +206,7 @@ static void voc(void)
 }
 
 #include "midiplay.h"
-#include "medlib.h"
+#include "codstr.h"
 #include "codplay.h"
 
 void main(void)

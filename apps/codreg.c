@@ -14,8 +14,6 @@ unsigned cs_nmod;
 static const char *const stock[] = {
     "READER AUDIO.RDR MP3 MP2 MPA M4A M4B MP4 AAC FLAC FLA OGG OGA "
     "OPUS OPU AIF AIFF AIFC WMA ASF",
-    "READER MPEG.RDR MPG MPEG MPE M1V DAT",
-    "DECODER MPEG1.COD mpg1",
     "DECODER MP3.COD mp3 mp2 mp1",
     "DECODER WAVE.COD msad imaw alaw ulaw pcm pcmb",
     "DECODER AV.COD aac alac flac vorb opus wma1 wma2"

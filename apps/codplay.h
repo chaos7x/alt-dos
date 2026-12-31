@@ -1,10 +1,8 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 /*
  * codplay.h - Teil von PLAY (6.9, docs/CODEC.md): Dateien ueber den
- * Medien-Bibliothek (medlib.h) spielen, dazu Anzeige und Messung (/T).
+ * Codec-Dienst (codstr.h) spielen, dazu Anzeige und Messung (/T).
  */
-static struct md med;
-
 static void put_h(unsigned long v)      /* Hundertstel als n,nn             */
 {
     static char b[4] = ",00";
@@ -18,24 +16,22 @@ static void put_h(unsigned long v)      /* Hundertstel als n,nn             */
 static void cod_show(void)              /* erstes Stueck Ton                */
 {
     static char one[6];
-    unsigned long br;
     unsigned k;
     if (quiet)
         return;
     puts("  ");
-    puts(med.aa.head.name);
+    puts(cb_head.name);
     puts(", ");
     for (k = 0; k < 4; k++)
-        one[k] = ((char *)&med.at.format)[k] == ' ' ? 0 : ((char *)&med.at.format)[k];
+        one[k] = ((char *)&cs.format)[k] == ' ' ? 0 : ((char *)&cs.format)[k];
     puts(one);
     puts(", ");
-    br = med.aa.req->bitrate ? med.aa.req->bitrate : med.at.bitrate;
-    if (br) {
-        put_num(br / 1000, 0, 0);
+    if (cb_req->bitrate || cs.bitrate) {
+        put_num((cb_req->bitrate ? cb_req->bitrate : cs.bitrate) / 1000, 0, 0);
         puts(" kbit/s, ");
     }
-    put_num(med.aa.req->rate, 0, 1);
-    puts(med.aa.req->chans == 2 ? " Hz, stereo\r\n" : " Hz, mono\r\n");
+    put_num(cb_req->rate, 0, 1);
+    puts(cb_req->chans == 2 ? " Hz, stereo\r\n" : " Hz, mono\r\n");
 }
 static int cod_esc(void)
 {
@@ -48,17 +44,14 @@ static int cod_esc(void)
 
 static void cod_file(void)
 {
-    unsigned k, shown = 0;
+    unsigned k;
     unsigned long n;
     if (opened) {                       /* WAV davor                         */
         AudDrain();
         AudClose();
         opened = 0;
     }
-    med.aopt = o_opt;
-    med.dec = *o_cod ? o_cod : 0;
-    med.measure = (unsigned char)o_time;
-    k = md_open(&med, name);
+    k = cs_open(name, o_opt, *o_cod ? o_cod : 0);
     switch (k) {
     case 0:
         break;
@@ -66,7 +59,6 @@ static void cod_file(void)
         err("unbekanntes Format - ", name);
         return;
     case CS_EMPTY:
-    case MDE_NONE:
         err("darin ist nichts, was PLAY spielen kann - ", name);
         return;
     case CB_FORMAT:
@@ -85,43 +77,35 @@ static void cod_file(void)
             k == CB_NOMEM ? "zu wenig Speicher - " : "kein Dekoder - ", cs_mod_path);
         return;
     }
-    if (((o_opt & CO_HALF) && !(med.aa.head.flags & CF_HALF)) ||
-        ((o_opt & CO_MONO) && !(med.aa.head.flags & CF_MONO)))
+    if (((o_opt & CO_HALF) && !(cb_head.flags & CF_HALF)) ||
+        ((o_opt & CO_MONO) && !(cb_head.flags & CF_MONO)))
         err("der Dekoder kennt /H oder /M nicht", "");
-    if (md_play(&med))
-        err("zu wenig Speicher", "");
-    while (!cod_esc()) {
-        k = md_poll(&med) != MDS_PLAY;
-        if (med.heard && !shown) {
-            shown = 1;
-            cod_show();
-        }
-        if (k)
-            break;
-        DosSleep(50);
-    }
-    md_pause(&med);
-    if (med.err == MDE_NOAUD)
-        err("Audioger\x84t belegt oder Format nicht m\x94glich", "");
-    else if (!shown && !stop && !med.err)
+    cs_first = cod_show;
+    cs_poll = cod_esc;
+    k = cs_run(o_time);
+    if (k == CSR_NONE)
         err("keine Tondaten - ", name);
-    if (!quiet && med.gaps) {
-        put_num(med.gaps, 0, 0);
-        puts(med.aa.head.flags & CF_HALF ?
+    else if (k == CSR_NOAUD)
+        err("Audioger\x84t belegt oder Format nicht m\x94glich", "");
+    else if (k == CSR_MEM)
+        err("zu wenig Speicher", "");
+    if (!quiet && cs_gaps) {
+        put_num(cs_gaps, 0, 0);
+        puts(cb_head.flags & CF_HALF ?
              " Aussetzer: der Rechner kommt nicht nach (/H und /M brauchen weniger)\r\n" :
              " Aussetzer: der Rechner kommt nicht nach\r\n");
     }
-    if (o_time && med.smp) {
-        n = med.smp / ((unsigned)med.aa.req->rate / 100);     /* 1/100 s          */
+    if (o_time && cs_smp) {
+        n = cs_smp / ((unsigned)cb_req->rate / 100);     /* 1/100 s          */
         puts("  ");
         put_h(n);
         puts(" s Ton, Rechenzeit ");
-        put_h(med.ticks);
+        put_h(cs_ticks);
         puts(" s = ");
-        put_h(n ? med.ticks * 10000 / n : 0);
+        put_h(n ? cs_ticks * 10000 / n : 0);
         puts(" %, ");
-        put_num(med.aa.req->errors, 0, 0);
+        put_num(cb_req->errors, 0, 0);
         puts(" Fehler\r\n");
     }
-    md_close(&med);
+    cs_close();
 }

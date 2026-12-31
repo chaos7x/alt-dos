@@ -16,9 +16,6 @@ for f in sys.argv[2:]:
     n = 1 << (len(x) + len(s)).bit_length()
     c = np.fft.irfft(np.fft.rfft(x, n) * np.conj(np.fft.rfft(s, n)), n)[:len(x) - len(s)]
     o = at + int(c.argmax()) - sr
-    if o < 0:                           # vorn abgeschnitten (Film: Ton vor dem Bild)
-        b = b[-o:]
-        o = 0
     n = min(len(b), len(a) - o)
     d = abs(a[o:o + n] - b[:n]).max(1)
     i = np.nonzero(d > 20)[0]

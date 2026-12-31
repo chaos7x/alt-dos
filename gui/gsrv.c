@@ -820,6 +820,25 @@ BYTE fx_pe;                             /* fx_kind: Datei ist ein PE; 2 = Text-
                                            programm fuer Win32, dessen DOS-Teil
                                            nur eine Meldung ist (dahinter waere
                                            kein DOS-Extender Platz)      */
+/* ELF (FAPI32, 7.x), h offen, Kopf in fx_buf: 2 = mit Fenstern (Abschnitt mit
+   "ATS1", 1; wie kernel/progkind.c), sonst 1 */
+static int elf_kind(WORD h)
+{
+    unsigned long at = *(unsigned long *)(fx_buf + 32);
+    WORD n = *(WORD *)(fx_buf + 48);
+    if (*(WORD *)(fx_buf + 46) != 40 || n > 64)
+        return 1;
+    for (; n; n--, at += 40) {
+        fx_pos = at + 16;
+        if (NK_FAILED(DosSeek(h, &fx_pos)) || DosRead(h, fx_buf, 4) != 4)
+            break;
+        fx_pos = *(unsigned long *)fx_buf;
+        if (fx_pos && !NK_FAILED(DosSeek(h, &fx_pos)) && DosRead(h, fx_buf, 8) == 8 &&
+            *(unsigned long *)fx_buf == 0x31535441UL && *(unsigned long *)(fx_buf + 4) == 1)
+            return 2;
+    }
+    return 1;
+}
 int fx_kind(LPCSTR path)
 {
     WORD h, n;
@@ -832,6 +851,8 @@ int fx_kind(LPCSTR path)
     if (NK_FAILED(h))
         return -1;
     n = DosRead(h, fx_buf, 64);
+    if (n == 64 && *(unsigned long *)fx_buf == 0x464C457FUL)
+        k = elf_kind(h);
     if (n == 64 && fx_buf[0] == 'M' && fx_buf[1] == 'Z') {
         fx_pos = *(unsigned long *)(fx_buf + 0x3C);
         if (!NK_FAILED(DosSeek(h, &fx_pos)) && DosRead(h, fx_buf, 16) == 16) {

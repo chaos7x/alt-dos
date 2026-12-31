@@ -9,15 +9,15 @@
  * MCI-Befehle als Text (GuiMciSend = mciSendString), viermal je Sekunde
  * fragt das Programm Stelle und Zustand ab; nie mit "wait" (der Server
  * wartete sonst mit). Videos laufen im eigenen Fenster des Geraets.
- * MP3, M4A, FLAC, Ogg, Opus, WMA, AIFF und was sonst angemeldet ist (6.9): Medien-Bibliothek
- * (medlib.h) in eigenen Threads, ohne MCI.
+ * MP3, M4A, FLAC, Ogg, Opus, WMA, AIFF und was sonst angemeldet ist (6.9): Codec-Dienst
+ * (codstr.h) in eigenen Threads, ohne MCI.
  * Aufruf: MEDIA [Datei] - mit Datei spielt es gleich. FX-Prozess.
  */
 #include "fapi.h"
 #include "atgui.h"
 #include "../include/athelp.h"
 #include "util.h"
-#include "medlib.h"
+#include "codstr.h"
 #include "../codec/muldiv.h"
 
 #define ID_PLAY     1
@@ -45,8 +45,7 @@ static char name[80];                   /* Anzeige: Datei oder "CD-Audio" */
 static char kind[24];                   /* Geraetetyp (status ... device type) */
 static char ans[128];
 static unsigned char open_, cd_, wdh, mode_, running;
-static unsigned char cod_;              /* 1 = ueber die Bibliothek      */
-static struct md med;
+static unsigned char cod_;              /* 1 = ueber den Codec-Dienst    */
 static unsigned long len, pos;
 static unsigned shift;                  /* Leiste: Stelle >> shift        */
 
@@ -130,7 +129,7 @@ static void cod_err(unsigned e)
 {
     static char t[200], a[FAPI_PATHLEN];
     scopy(t, e == CS_FILE ? "Die Datei l\xE4sst sich nicht \xF6" "ffnen." :
-             e == CS_EMPTY || e == MDE_NONE ? "In der Datei ist nichts, was sich hier spielen l\xE4sst." :
+             e == CS_EMPTY ? "In der Datei ist nichts, was sich hier spielen l\xE4sst." :
              e == CS_NODEC ? "F\xFC" "r dieses Format ist kein Dekoder angemeldet." :
              e == CS_NORDR ? "Der Dateileser fehlt:\n" :
              e == CB_NOFILE ? "Der Dekoder fehlt:\n" :
@@ -147,8 +146,8 @@ static void cod_err(unsigned e)
 /* ab p spielen; vorher angehalten */
 static void cod_play(unsigned long p)
 {
-    pos = p;
-    if (md_seek(&med, p) || md_play(&med)) {
+    pos = cs_seek(p);
+    if (cs_go()) {
         cod_err(CB_NOMEM);
         mode_ = 3;
         return;
@@ -161,18 +160,18 @@ static int cod_poll(void)
     unsigned long op = pos;
     if (mode_ != 1)
         return 0;
-    if (md_poll(&med) == MDS_PLAY && med.err != MDE_NOAUD) {
-        pos = md_ms(&med);
+    if (cs_busy) {
+        pos = cs_where();
         return pos != op;
     }
     running = 0;                        /* Ende                          */
     mode_ = 3;
     pos = len;
-    if (med.err == MDE_NOAUD) {
+    if (cs_result == CSR_NOAUD) {
         pos = 0;
         GuiMessageBox(hmain, "Die Soundkarte fehlt oder ist belegt.", app,
                       MB_OK | MB_ICONEXCLAMATION);
-    } else if (wdh)
+    } else if (wdh && cs_result == CSR_END)
         cod_play(0);
     return 1;
 }
@@ -250,7 +249,7 @@ static void do_close(void)
         mci("stop", 0);
         mci("close", 0);
     }
-    md_close(&med);
+    cs_close();
     open_ = cod_ = cd_ = running = 0;
     mode_ = 0;
     len = pos = 0;
@@ -278,28 +277,28 @@ static unsigned cod_open(const char *path)
     static char o[FAPI_PATHLEN];
     unsigned e, i;
     GuiAnsiToOem(path, o);
-    e = md_open(&med, o);
+    e = cs_open(o, 0, 0);
     if (e)
         return e;
     open_ = cod_ = 1;
     mode_ = 5;
-    len = med.total;
-    if (med.at.format == CODEC_ID('v','o','r','b'))
+    len = cs.total;
+    if (cs.format == CODEC_ID('v','o','r','b'))
         scopy(kind, "Vorbis", sizeof(kind));
-    else if ((med.at.format & 0xFFFFFFUL) == CODEC_ID('p','c','m',0))
+    else if ((cs.format & 0xFFFFFFUL) == CODEC_ID('p','c','m',0))
         scopy(kind, "PCM", sizeof(kind));
-    else if (med.at.format == CODEC_ID('m','s','a','d') || med.at.format == CODEC_ID('i','m','a','w'))
+    else if (cs.format == CODEC_ID('m','s','a','d') || cs.format == CODEC_ID('i','m','a','w'))
         scopy(kind, "ADPCM", sizeof(kind));
     else {
         for (i = 0; i < 4; i++)
-            kind[i] = up(((char *)&med.at.format)[i]);
+            kind[i] = up(((char *)&cs.format)[i]);
         while (i && kind[i - 1] == ' ')
             i--;
         kind[i] = 0;
     }
-    if (med.at.bitrate >= 1000) {
+    if (cs.bitrate >= 1000) {
         scat(kind, " ", sizeof(kind));
-        put_ul(kind + slen(kind), muldiv(med.at.bitrate, 1, 1000));
+        put_ul(kind + slen(kind), muldiv(cs.bitrate, 1, 1000));
         scat(kind, " kbit/s", sizeof(kind));
     }
     opened(path);
@@ -380,6 +379,7 @@ static void seek_to(unsigned long p)
     if (p > len)
         p = len;
     if (cod_) {
+        cs_stop();
         pos = p;
         if (was)
             cod_play(p);
@@ -484,8 +484,8 @@ static long mainproc(HWND h, WORD m, WORD wp, DWORD lp)
             if (mode_ == 2)
                 play();
             else if (cod_) {
-                md_pause(&med);
-                pos = md_ms(&med);
+                pos = cs_where();
+                cs_stop();
                 mode_ = 2;
             } else
                 mci("pause", 0);
@@ -493,7 +493,7 @@ static long mainproc(HWND h, WORD m, WORD wp, DWORD lp)
         case ID_STOP:
             running = 0;
             if (cod_) {
-                md_pause(&med);
+                cs_stop();
                 pos = 0;
                 mode_ = 3;
                 break;

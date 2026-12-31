@@ -5,42 +5,49 @@
 #include "fapi.h"
 #include "codblk.h"
 
-struct cb_ctx cb_cur;
-int cb_far(struct cb_ctx *c);           /* codthk.asm                        */
+struct codec_head cb_head;
+struct codec_req __far *cb_req;
+unsigned cb_insel, cb_pcmsel, cb_inlen;
+unsigned long cb_in, cb_pcm;
+static unsigned long work;
+
+extern unsigned cb_csel, cb_dsel;       /* codthk.asm                        */
+extern unsigned long cb_entry, cb_esp, cb_arg;
+int cb_far(void);
 
 static struct fapi_w32mem wm;
 static struct fapi_sysinfo si;
 static unsigned long zero;
 
-static unsigned wmem(struct cb_ctx *c, unsigned long off, unsigned long len, unsigned op)
+static unsigned wmem(unsigned long off, unsigned long len, unsigned op)
 {
     wm.off = off;
     wm.len = len;
     wm.op = op;
-    return fapi_call(FAPI_SEGCTL, SEG_W32MEM, c->dsel, (unsigned)&wm);
+    return fapi_call(FAPI_SEGCTL, SEG_W32MEM, cb_dsel, (unsigned)&wm);
 }
 
-void cbx_close(struct cb_ctx *c)
+void cb_close(void)
 {
-    if (!c->dsel)
+    if (!cb_dsel)
         return;
-    if (c->insel)
-        DosFreeSeg(c->insel);
-    if (c->pcmsel)
-        DosFreeSeg(c->pcmsel);
-    DosFreeSeg(c->dsel);                /* das ganze Fenster                 */
-    c->insel = c->pcmsel = c->dsel = 0;
+    if (cb_insel)
+        DosFreeSeg(cb_insel);
+    if (cb_pcmsel)
+        DosFreeSeg(cb_pcmsel);
+    DosFreeSeg(cb_dsel);                /* das ganze Fenster                 */
+    cb_insel = cb_pcmsel = cb_dsel = 0;
 }
 
 /* Datei nach CODEC_BASE, je Platz 64 KB in Stuecken zu 28 KB (Bit 15 der
    Laenge ist bei FAPI_READ dem Fehler vorbehalten) */
-static int load(struct cb_ctx *c, unsigned h, unsigned long len)
+static int load(unsigned h, unsigned long len)
 {
     unsigned long p, l, off;
     unsigned s, n;
     for (p = CODEC_BASE; len; p += 0x10000UL, len -= l) {
         l = len > 0x10000UL ? 0x10000UL : len;
-        s = wmem(c, p, l, W32M_SEG);
+        s = wmem(p, l, W32M_SEG);
         if (FAPI_FAILED(s))
             return CB_NOMEM;
         for (off = 0; off < l; off += n) {
@@ -55,116 +62,141 @@ static int load(struct cb_ctx *c, unsigned h, unsigned long len)
     return CB_OK;
 }
 
-unsigned cbx_load(struct cb_ctx *c, const char *file)
+unsigned cb_load(const char *file)
 {
     static unsigned long len;
     unsigned long img, at;
     unsigned h, s, n, r;
-    cbx_close(c);
+    cb_close();
     h = DosOpen(file);
     if (FAPI_FAILED(h))
         return CB_NOFILE;
     r = CB_BAD;
     len = 0;
-    if (DosRead(h, &c->head, sizeof(c->head)) < CODEC_HEADMIN ||
-        c->head.magic[0] != 'A' || c->head.magic[1] != 'T' ||
-        c->head.magic[2] != 'C' || c->head.magic[3] != 'D' ||
-        c->head.abi >> 8 != CODEC_ABI >> 8 || c->head.size < CODEC_HEADMIN ||
-        c->head.stack > 0xF000UL || (!c->head.outmax && !(c->head.flags & CF_VIDEO)) || c->head.outmax > 0x10000UL ||
-        c->head.inmin > 0x7000 || c->head.work > 0x800000UL ||
+    if (DosRead(h, &cb_head, sizeof(cb_head)) < CODEC_HEADMIN ||
+        cb_head.magic[0] != 'A' || cb_head.magic[1] != 'T' ||
+        cb_head.magic[2] != 'C' || cb_head.magic[3] != 'D' ||
+        cb_head.abi >> 8 != CODEC_ABI >> 8 || cb_head.size < CODEC_HEADMIN ||
+        cb_head.stack > 0xF000UL || !cb_head.outmax || cb_head.outmax > 0x10000UL ||
+        cb_head.inmin > 0x7000 || cb_head.work > 0x800000UL ||
         FAPI_FAILED(fapi_call(FAPI_SEEK, h, (unsigned)&len, 2)))
         goto out;
-    if (c->head.size < CODEC_HEADMIN + 4 || c->head.image < len)
-        c->head.image = len;
-    img = c->head.image;
+    if (cb_head.size < CODEC_HEADMIN + 4 || cb_head.image < len)
+        cb_head.image = len;
+    img = cb_head.image;
     if (img > 0x100000UL)
         goto out;
     if (FAPI_FAILED(DosSysInfo(&si)))
         goto out;
     r = CB_NOCPU;                       /* BSWAP; mehr als 486 meldet er nicht */
-    if (c->head.cpu > 386 && si.cpu < 4)
+    if (cb_head.cpu > 386 && si.cpu < 4)
         goto out;
     r = CB_NOFPU;
-    if ((c->head.flags & CF_FPU) && si.fpu < 2)
+    if ((cb_head.flags & CF_FPU) && si.fpu < 2)
         goto out;
     r = CB_NOMEM;
     at = (CODEC_BASE + img + 0xFFFFUL) & 0xFFFF0000UL;  /* Stapel            */
-    c->in = at + 0x10000UL;
-    c->pcm = at + 0x20000UL;
-    c->work = at + 0x30000UL;
-    c->inlen = CB_INLEN;
-    if (c->head.inmin > CB_INLEN / 2)
-        c->inlen = (unsigned)c->head.inmin * 2;
-    n = (unsigned)((c->work + c->head.work + 0xFFFFUL) >> 16) + 1;
+    cb_in = at + 0x10000UL;
+    cb_pcm = at + 0x20000UL;
+    work = at + 0x30000UL;
+    cb_inlen = CB_INLEN;
+    if (cb_head.inmin > CB_INLEN / 2)
+        cb_inlen = (unsigned)cb_head.inmin * 2;
+    n = (unsigned)((work + cb_head.work + 0xFFFFUL) >> 16) + 1;
     s = fapi_call(FAPI_SEGCTL, SEG_W32WIN, n, 0);
     if (FAPI_FAILED(s))
         goto out;
-    c->csel = s;
-    c->dsel = s + 8;
-    c->req = (struct codec_req __far *)MK_FP(s + 16, 0);
-    if (wmem(c, at + 0xF000UL - c->head.stack, c->head.stack + 0x1000, W32M_COMMIT) ||
-        wmem(c, CODEC_BASE, img, W32M_COMMIT) ||
-        (c->head.work && wmem(c, c->work, c->head.work, W32M_COMMIT)))
+    cb_csel = s;
+    cb_dsel = s + 8;
+    cb_req = (struct codec_req __far *)MK_FP(s + 16, 0);
+    if (wmem(at + 0xF000UL - cb_head.stack, cb_head.stack + 0x1000, W32M_COMMIT) ||
+        wmem(CODEC_BASE, img, W32M_COMMIT) ||
+        (cb_head.work && wmem(work, cb_head.work, W32M_COMMIT)))
         goto bad;
-    s = wmem(c, c->in, (unsigned long)c->inlen + CODEC_PAD, W32M_SEG);
+    s = wmem(cb_in, (unsigned long)cb_inlen + CODEC_PAD, W32M_SEG);
     if (FAPI_FAILED(s))
         goto bad;
-    c->insel = s;
-    s = wmem(c, c->pcm, 0x10000UL, W32M_SEG);
+    cb_insel = s;
+    s = wmem(cb_pcm, 0x10000UL, W32M_SEG);
     if (FAPI_FAILED(s))
         goto bad;
-    c->pcmsel = s;
+    cb_pcmsel = s;
     DosSeek(h, &zero);
-    r = load(c, h, len);
+    r = load(h, len);
     if (r)
         goto bad;
-    c->entry = c->head.entry;
-    c->esp = at + 0xFFF0UL;
-    c->arg = (unsigned long)(n - 1) << 16;
+    cb_entry = cb_head.entry;
+    cb_esp = at + 0xFFF0UL;
+    cb_arg = (unsigned long)(n - 1) << 16;
     goto out;
 bad:
-    cbx_close(c);
+    cb_close();
 out:
     DosClose(h);
     return r;
 }
 
-unsigned cbx_start(struct cb_ctx *c, unsigned opt, unsigned long format, unsigned long rate,
+unsigned cb_start(unsigned opt, unsigned long format, unsigned long rate,
                   unsigned chans, unsigned off, unsigned len)
 {
-    c->req->work = c->work;
-    c->req->in = c->in + off;
-    c->req->inlen = len;
-    c->req->out = c->pcm;
-    c->req->opt = opt;
-    c->req->format = format;
-    c->req->rate = rate;
-    c->req->chans = chans;
-    if (cbx_run(c, CX_OPEN) == CR_OK)
+    cb_req->work = work;
+    cb_req->in = cb_in + off;
+    cb_req->inlen = len;
+    cb_req->out = cb_pcm;
+    cb_req->opt = opt;
+    cb_req->format = format;
+    cb_req->rate = rate;
+    cb_req->chans = chans;
+    if (cb_run(CX_OPEN) == CR_OK)
         return CB_OK;
-    cbx_close(c);
+    cb_close();
     return CB_FORMAT;
 }
 
-int cbx_run(struct cb_ctx *c, unsigned fn)
+int cb_run(unsigned fn)
 {
-    c->req->fn = fn;
-    return cb_far(c);
+    cb_req->fn = fn;
+    return cb_far();
 }
 
 #ifdef CB_MULTI
-static void cpy(char *d, const char *s)
-{
-    unsigned i;
-    for (i = 0; i < sizeof(struct cb_ctx); i++)
-        d[i] = s ? s[i] : 0;
-}
 void cb_get(struct cb_ctx *c)
 {
-    cpy((char *)c, (const char *)&cb_cur);
+    unsigned i;
+    for (i = 0; i < sizeof(cb_head); i++)
+        ((char *)&c->head)[i] = ((char *)&cb_head)[i];
+    c->req = cb_req;
+    c->insel = cb_insel;
+    c->pcmsel = cb_pcmsel;
+    c->inlen = cb_inlen;
+    c->csel = cb_csel;
+    c->dsel = cb_dsel;
+    c->in = cb_in;
+    c->pcm = cb_pcm;
+    c->work = work;
+    c->entry = cb_entry;
+    c->esp = cb_esp;
+    c->arg = cb_arg;
 }
 void cb_set(const struct cb_ctx *c)
 {
-    cpy((char *)&cb_cur, (const char *)c);
+    unsigned i;
+    cb_insel = cb_pcmsel = cb_dsel = 0;
+    if (!c)
+        return;
+    for (i = 0; i < sizeof(cb_head); i++)
+        ((char *)&cb_head)[i] = ((char *)&c->head)[i];
+    cb_req = c->req;
+    cb_insel = c->insel;
+    cb_pcmsel = c->pcmsel;
+    cb_inlen = c->inlen;
+    cb_csel = c->csel;
+    cb_dsel = c->dsel;
+    cb_in = c->in;
+    cb_pcm = c->pcm;
+    work = c->work;
+    cb_entry = c->entry;
+    cb_esp = c->esp;
+    cb_arg = c->arg;
 }
 #endif

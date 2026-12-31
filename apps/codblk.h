@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later WITH eCos-exception-2.0 */
 /*
  * codblk.h - Dekoderblock (*.COD, codec/codec.h) aus einem 16-Bit-Programm
- * (6.9, docs/CODEC.md). Seit 6.10 mehrere Bloecke zugleich (struct cb_ctx).
+ * (6.9, docs/CODEC.md). Ein Block je Programm.
  *
  * Fenster (SEG_W32WIN): 0 frei, ab 10000h der Block samt Variablen (bis
  * 1 MB), dahinter je 64 KB Stapel, Eingabe und Ton, dann der Arbeitsspeicher,
@@ -14,27 +14,18 @@
 
 #define CB_INLEN    0x7000              /* Eingabepuffer mindestens          */
 
-/* Ein geladener Block. Jeder hat Fenster und Stapel fuer sich: verschiedene
-   Bloecke duerfen in verschiedenen Threads zugleich laufen, derselbe nur in
-   einem. Die ersten Felder kennt codthk.asm */
-struct cb_ctx {
-    unsigned      csel, dsel;           /* Fenster: Code, Daten; 0 = leer    */
-    unsigned long entry, esp, arg;
-    struct codec_req __far *req;        /* Auftrag, bei CF_VIDEO struct
-                                           codec_vreq                        */
-    unsigned      insel, pcmsel;        /* 16-Bit-Selektoren: Eingabe, Ton   */
-    unsigned long in, pcm;              /* dieselben Stellen im Fenster      */
-    unsigned      inlen;                /* Eingabepuffer (dahinter CODEC_PAD) */
-    unsigned long work;
-    struct codec_head head;
-};
-/* Block laden; die Eingabe steht dann schon bereit (Angaben fuer CX_OPEN).
-   Laden und Schliessen nur in einem Thread des Programms */
-unsigned cbx_load(struct cb_ctx *c, const char *file);
+extern struct codec_head cb_head;       /* nach cb_load                      */
+extern struct codec_req __far *cb_req;
+extern unsigned cb_insel, cb_pcmsel;    /* 16-Bit-Selektoren: Eingabe, Ton   */
+extern unsigned long cb_in, cb_pcm;     /* dieselben Stellen im Fenster      */
+extern unsigned cb_inlen;               /* Eingabepuffer (dahinter CODEC_PAD) */
+
+/* Block laden; die Eingabe steht dann schon bereit (Angaben fuer CX_OPEN) */
+unsigned cb_load(const char *file);
 /* Strom beginnen: opt = CO_*, format = CODEC_ID, off/len = Angaben des
    Behaelters in der Eingabe */
-unsigned cbx_start(struct cb_ctx *c, unsigned opt, unsigned long format, unsigned long rate,
-                   unsigned chans, unsigned off, unsigned len);
+unsigned cb_start(unsigned opt, unsigned long format, unsigned long rate,
+                  unsigned chans, unsigned off, unsigned len);
 #define CB_OK       0
 #define CB_NOFILE   1
 #define CB_BAD      2                   /* kein Block dieser Fassung         */
@@ -42,25 +33,17 @@ unsigned cbx_start(struct cb_ctx *c, unsigned opt, unsigned long format, unsigne
 #define CB_NOMEM    4
 #define CB_NOCPU    6
 #define CB_FORMAT   5                   /* der Block nimmt den Strom nicht an */
-void cbx_close(struct cb_ctx *c);
-int  cbx_run(struct cb_ctx *c, unsigned fn);    /* req ist gefuellt -> CR_*   */
+void cb_close(void);
+int  cb_run(unsigned fn);               /* cb_req ist gefuellt -> CR_*       */
 
-/* Programme mit einem Block zur Zeit */
-extern struct cb_ctx cb_cur;
-#define cb_head     cb_cur.head
-#define cb_req      cb_cur.req
-#define cb_insel    cb_cur.insel
-#define cb_pcmsel   cb_cur.pcmsel
-#define cb_in       cb_cur.in
-#define cb_pcm      cb_cur.pcm
-#define cb_inlen    cb_cur.inlen
-#define cb_load(f)  cbx_load(&cb_cur, (f))
-#define cb_start(o, f, r, c, p, l) cbx_start(&cb_cur, (o), (f), (r), (c), (p), (l))
-#define cb_close()  cbx_close(&cb_cur)
-#define cb_run(fn)  cbx_run(&cb_cur, (fn))
-
-#ifdef CB_MULTI                         /* mehrere im Wechsel (MSACM.DLL)    */
-void cb_get(struct cb_ctx *c);          /* diesen Block sichern              */
+#ifdef CB_MULTI                         /* mehrere Bloecke im Wechsel (MSACM.DLL) */
+struct cb_ctx {
+    struct codec_head head;
+    struct codec_req __far *req;
+    unsigned insel, pcmsel, inlen, csel, dsel;
+    unsigned long in, pcm, work, entry, esp, arg;
+};
+void cb_get(struct cb_ctx *c);          /* Variablen dieses Blocks sichern   */
 void cb_set(const struct cb_ctx *c);    /* und wieder einsetzen; 0: keiner   */
 #endif
 

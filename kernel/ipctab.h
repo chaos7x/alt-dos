@@ -21,10 +21,8 @@ struct ksem {
 extern unsigned sem_sel;
 #define KSEM(i) ((struct ksem __far *)MK_FP(sem_sel, (i) * sizeof(struct ksem)))
 
-/* gemeinsame Segmente; Plaetze ab NSHRN haben keinen Namen (Bildpuffer der
-   Medien-Bibliothek, 6.10): ihr Eintrag endet vor name */
-#define NSHRN       32
-#define NSHR        (NSHRN + 192)
+/* gemeinsame Segmente */
+#define NSHR        32
 struct kshr {
     unsigned char used, rsv;
     unsigned      refs;                 /* LDT-Eintraege darauf           */
@@ -33,10 +31,7 @@ struct kshr {
     char          name[FAPI_PATHLEN];   /* "" = ohne Namen (nur GIVE)     */
 };
 extern unsigned shr_sel;
-#define KSHR_X      (sizeof(struct kshr) - FAPI_PATHLEN)
-#define KSHR_SZ     (NSHRN * sizeof(struct kshr) + (NSHR - NSHRN) * KSHR_X)
-#define KSHR(i) ((struct kshr __far *)MK_FP(shr_sel, (i) < NSHRN ? (i) * sizeof(struct kshr) : \
-                 NSHRN * sizeof(struct kshr) + ((i) - NSHRN) * KSHR_X))
+#define KSHR(i) ((struct kshr __far *)MK_FP(shr_sel, (i) * sizeof(struct kshr)))
 
 /* Warteschlangen */
 #define NQUE        24                  /* GUI.EXE und ihre Programme (NWT)  */

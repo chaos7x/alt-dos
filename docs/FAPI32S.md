@@ -5,9 +5,8 @@ Entschieden am 31.12.2026 für die **6.10**: Was Win32s für Windows 3.1 war,
 gibt es auch für die eigene API. FAPI32-Programme der 7.x (ELF, 32 Bit) starten
 unverändert auf der 6.10. Nur 6.x (386), nicht `5.x`.
 
-Stand 31.12.2026: **Textprogramme laufen** (Stufe F1). Fensterprogramme sind
-als Stufe F2 der nächste Schritt, bis dahin lehnt der Wirt sie mit einer
-Meldung ab.
+Stand 31.12.2026: **Textprogramme** (Stufe F1) und **Fensterprogramme**
+(Stufe F2, unten) laufen.
 
 ## Worauf die Schicht sitzt
 
@@ -51,6 +50,8 @@ Im Kernel kostet das rund 100 Byte. Ohne solches Programm ist nichts geladen.
 | Konsole | READ, WRITE, CON_INFO, CON_SET, CON_DRAW, CON_READ, KEYRATE, Strg+C (`NKO_BREAK`) |
 | Programme | PROC_START, PROC_KILL, PROC_INFO, PROC_NEXT, PROC_OPEN, FILTER, EXIT |
 | Speicher | MEM_ALLOC, MEM_FREE, MEM_PROTECT |
+| Threads | THREAD_START, THREAD_EXIT |
+| Oberfläche | CONNECT nur mit `DISPLAY`, nur `FAPI32W.EXE` |
 | Warten, Zeit | WAIT, CREATE, SIGNAL, RESET, YIELD, CLOCK, SETTIME, SYSINFO, SHUTDOWN |
 
 - Namen sind in der 7.x UTF-8, der Wirt setzt nach CP437 um.
@@ -63,9 +64,9 @@ Im Kernel kostet das rund 100 Byte. Ohne solches Programm ist nichts geladen.
 | Was | Antwort |
 |---|---|
 | Linux-ELF, dynamisch gelinkt, 64 Bit | „Kein FAPI32-Programm.“ bzw. „Kein FAPI-Programm.“ |
-| Fensterprogramme (Abschnitt `.atdos`) | „Dieses Programm braucht die Oberfläche von AT-DOS 7.“, Ende 255 |
+| Fensterprogramme ohne laufende Oberfläche | „Dieses Programm braucht die Oberfläche.“, Ende 255 |
 | Laufwerke und Platten roh (`NKF_VOLUME`) | `NK_E_DENIED`: FORMAT, CHKDSK, FDISK nimmt man von der 6.x |
-| Ton, Netz, Dienste, Threads, DOS-Box, Zufallszahlen des Kernels | `NK_E_NOTFOUND` oder `NK_E_NOCALL` |
+| Ton, Netz, Dienste, DOS-Box, Zufallszahlen des Kernels | `NK_E_NOTFOUND` oder `NK_E_NOCALL` |
 
 Zeiger des Programms prüft jede Kopie (`f_in`, `f_out`): ein falscher ergibt
 `NK_E_PTR` wie in der 7.x. Stürzt das Programm ab, nennt der Wirt Ausnahme und
@@ -100,23 +101,62 @@ belegt so 57 KB, SLEEP der 6.x 11 KB.
 - Nur in QEMU: FC, TREE, ATTRIB, XCOPY, MOVE, DELTREE, LABEL, CHOICE und PS mit
   gleicher Ausgabe; MORE, LESS, EDIT, CMD, TASKMAN und TOP mit Tasten.
 - Grenzfälle: `tests/fapi32s/f32test.c` (falsche Zeiger, Speicher, Stapel,
-  BSWAP, x87, Warten, Abstürze), 20 von 20 auf allen drei Maschinen.
+  BSWAP, x87, Warten, Abstürze), 20 von 20 auf allen drei Maschinen; mit den
+  Prüfungen für Threads 25 von 25 in QEMU.
 - Nicht dabei: 386SX mit 2 MB, echte Hardware, Netzlaufwerke.
 
 ## Folge für die 7.x
 
 Nummern, Argumente, Strukturen und Fehlerwerte der Aufrufe oben gelten ab der
 6.10 als festgeschrieben, dazu der Einsprung (`args`, `env`, `env_len` auf dem
-Stapel), die Ladeadresse ab 400000h und die Kennung `.atdos`. Der Wirt schreibt
-sie in `apps/f32.h` ab. Neues in der 7.x bekommt neue Nummern oder hängt hinten
+Stapel), die Ladeadresse ab 400000h, die Kennung `.atdos` und die Sätze aus
+`display.h`. Der Wirt schreibt sie in `apps/f32.h` und `apps/f32disp.h` ab. Neues in der 7.x bekommt neue Nummern oder hängt hinten
 an. Programme, die Neues brauchen, müssen mit `NK_E_NOCALL` rechnen.
 
-## Stufe F2: Fenster
+## Fenster (Stufe F2)
 
 In der 7.x steckt die Oberfläche (Menüs, Knöpfe, Dialoge) ebenfalls im Programm.
 Nach außen spricht es nur mit dem Anzeigedienst `DISPLAY`: Sätze wie „fülle“,
-„schreibe Text“, „zeige Bild“ und zurück Maus, Tasten, „zeichne neu“
-(`kernel7/include/display.h`). Der Wirt spielt diesen Dienst: Je Fenster des
-Programms ein Fenster der 6.x, die Sätze werden zu Zeichenaufrufen der GUI. Die
-Programme müssen dafür nicht geändert werden, `display.h` würde ebenso
-festgeschrieben wie die Aufrufe oben.
+„schreibe Text“, „zeige Bild“ hin, Maus, Tasten und „zeichne neu“ zurück
+(`kernel7/include/display.h`). Der Wirt spielt diesen Dienst:
+
+- `FAPI32W.EXE` ist derselbe Wirt (`apps/task_fapi32w.c` bindet
+  `task_fapi32s.c` ein) und dazu `apps/f32dsp.c`. Ein eigenes Programm, damit
+  Textprogramme den Speicher nicht zahlen. Fensterprogramme erkennt der Kernel
+  am Abschnitt `.atdos` (`PK_ELFW`), CMD und die Oberfläche ebenso.
+- `NK_CONNECT("DISPLAY")` liefert zwei Handles: Aufträge schreiben, Ereignisse
+  lesen. Je Fenster des Programms gibt es ein Fenster der 6.x mit deren Rahmen,
+  Titelleiste und Farben, gezeichnet wird über `apps/atgui.h`.
+- Klappmenüs sind Fenster ohne Rahmen, die den Fokus nicht nehmen.
+- Text messen die Programme mit der Schrift AT Sans der 7.x aus. Sie liegt
+  deshalb im Codesegment des Wirts (`apps/uifont.h`, OFL-1.1, Text in
+  `fonts/OFL.TXT`).
+- Zwischenablage: Text in beide Richtungen, auch zu Programmen der 6.x und
+  Win16.
+- Threads (`NK_THREAD_START`, `NK_THREAD_EXIT`, bis 8, in beiden Wirten)
+  wechseln nur an Aufrufen, nicht mitten im Rechnen. Endet der erste, endet das
+  Programm.
+- Beenden der Oberfläche: Das Programm kann erst nach der Frage antworten, der
+  Wirt lehnt deshalb zuerst ab. Schließt es sich ohne Rückfrage, geht das
+  Beenden von selbst weiter. Fragt es nach dem Speichern, kommt die Frage nach
+  vorn, und die Oberfläche ist danach noch einmal zu beenden. Wer neu starten
+  oder ausschalten wollte, wählt das ebenfalls noch einmal.
+
+Nicht nachgebildet, Programme bekommen eine leere oder ablehnende Antwort:
+Schriften fester Breite aus dem Dienst (`DF_FIXED`), Fensterliste (`DM_TASKS`),
+Aufzeichnen und Abspielen, Aussehen, Hintergrund und Bildschirmschoner
+(`DM_SET`, `DM_LOOK`). Das sind Aufgaben der Oberfläche, hier macht sie die 6.x.
+
+Speicher (P3B-F, `MEM`): Uhr rund 300 KB für das erste Programm, der Rechner
+danach 310 KB, der Rechner der 6.x 160 KB. Code des Wirts 55 KB, einmal für alle.
+
+Geprüft, mit den unveränderten Programmen der 7.x:
+
+- 86Box: Uhr, Rechner, Editor und Datei-Manager auf dem 386DX/40 mit 4 MB (zwei
+  7.x-Programme und der Rechner der 6.x zugleich), Uhr und Rechner auf dem
+  P3B-F. Jeweils mit Tastatur.
+- QEMU mit Maus und Tastatur: dazu Paintbrush, Kartei, Kalender, Zeichentabelle,
+  Solitär, Minesweeper, Reversi; Zwischenablage, Größe ziehen, Beenden der
+  Oberfläche, Absturzmeldung; 16 und 256 Farben, High Color.
+- Nicht geprüft: Maus in 86Box, Drucken, Ton, Programme mit mehreren
+  Hauptfenstern.
