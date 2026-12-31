@@ -654,7 +654,9 @@ atapi:
         return;
     }
     insw_far(base + R_DATA, (void __far *)id, 256);
-    if (nunit == NUNIT || id[0] & 0x8000)   /* Bit 15: kein ATA-Geraet  */
+    /* Bit 15: kein ATA-Geraet; CompactFlash nennt sich 848Ah, ist aber
+       eine gewoehnliche Platte */
+    if (nunit == NUNIT || ((id[0] & 0x8000) && id[0] != 0x848A))
         return;
 
     u = &unit[nunit];
