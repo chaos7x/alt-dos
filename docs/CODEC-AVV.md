@@ -2,7 +2,7 @@
 
 Gewünscht am 31.12.2026: der Medienplayer soll abspielen, was libavcodec
 hergibt, auch H.264 und HEVC. Dazu gehören die Dateileser für MP4/MOV und
-MKV/WebM, FLV, TS, WMV, Ogg und RealMedia. Nur abspielen, nur 6.x ab 486 mit Koprozessor, nicht `5.x`. Maßstab
+MKV/WebM, FLV, TS, WMV, Ogg, RealMedia und MXF. Nur abspielen, nur 6.x ab 486 mit Koprozessor, nicht `5.x`. Maßstab
 für das Tempo sind VMs; auf Pentium und Pentium II laufen die neuen Formate
 nur klein, die alten behalten dort ihre eigenen, schnelleren Dekoder
 (`MPEG1.COD`, `MSMPEG4.COD`, `OLDVID.COD`).
@@ -92,6 +92,17 @@ Neu bauen: `codec/avv/build-avv.sh` (GCC mit `-m32`, NASM, make, Python) nimmt
 - `OGV.RDR` (`ogv.c`): Ogg mit Theora, OGM, Speex.
 - `RM.RDR` (`rm.c`): RealMedia und RealAudio (RM, RMVB, RA); bei mehreren Güten in
   einer Datei nur die erste.
+- `MXF.RDR` (`mxf.c`): Aufnahmen aus Kameras und Schnittplätzen (XDCAM, IMX, P2,
+  Avid DNxHD, ProRes, DV, JPEG 2000). Bild und Ton je Bild abwechselnd (OP1a) oder
+  am Stück (OP-Atom); Ton als PCM (auch AES3 aus IMX), A-law, MPEG, AC-3. Springt
+  bildgenau über die Indextabellen, die in der Datei bleiben (im Speicher nur ihre
+  Stellen und 128 Bilder), ohne Index oder in einer abgeschnittenen Datei läuft er
+  sie ab. Timecode aus dem Material-Paket, sonst vom Band, auch Drop-Frame; ein
+  Vorlauf (Origin) wird mitgezeigt und vom Timecode abgezogen. AVC-Intra von
+  P2-Karten hat keine Köpfe im Strom, sie stehen in `avcihdr.h` (aus FFmpeg,
+  LGPL-2.1+). OP-Atom besteht aus einer Datei je Spur: Zu sehen oder zu hören ist
+  dann nur diese. Kameras schreiben oft jeden Kanal als eigene Tonspur, der Player
+  spielt eine davon.
 - `MPEG.RDR` liest jetzt auch MPEG-2 (VOB, M2V); verschlüsselte DVD nicht.
 - `AVI.RDR` nennt jetzt alle Bildformate, die ein Modul kennt; Kennungen gemeinsam
   in `codec/rd/tags.h`.
@@ -128,6 +139,14 @@ Plattenabbild `atdos-hd.img` sind sie dabei.
   und 41 Tonspuren (`tests/codec/sndrun.c`) gegen ffmpeg; Ton weicht höchstens um
   Rundung ab. Je Leser 4.000 bis 8.000 verfälschte Dateien und verfälschte
   Tonpakete ohne Absturz. In QEMU mit `medtest.c` je Format ein Film.
+
+- MXF: 8 Dateien aus der Prüfsammlung (Avid, Sony, Omneon, XDCAM-Vorschau,
+  OP-Atom) und 13 mit ffmpeg erzeugte gegen ffmpeg: Bilder bis auf Rundung gleich, je
+  12 Sprünge gut, alle Tonspuren Byte für Byte gleich, Timecode wie ffmpeg (bei
+  Omneon um den Vorlauf von 4 Bildern früher, weil der mitgezeigt wird). 700
+  verfälschte Dateien ohne Befund, eine Endlosschleife vorher gefunden und behoben.
+  QEMU: 11 Dateien mit `medtest.c`, der Player mit einer DV-Datei. Unkomprimiertes
+  Bild in MXF ist mangels Probe ungeprüft.
 
 ## Grenzen
 

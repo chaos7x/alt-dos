@@ -51,7 +51,7 @@ Darüber hinaus:
   spielen `PLAY` und die Medienwiedergabe auch MP3, AAC (M4A), FLAC, ALAC, Ogg Vorbis, Opus, WMA und AIFF, flüssig ab
   einem Pentium. Auch Videos mit MP3-Ton haben damit Klang. Ab 6.10 zeigt
   ein neuer Medienplayer MPEG-Filme, Video-CDs und DivX-3-Videos, auch als Vollbild und Bild für Bild;
-  von der Setup-CD installiert auch viele neuere Formate wie MP4, MKV, WebM, WMV und RealMedia
+  von der Setup-CD installiert auch viele neuere Formate wie MP4, MKV, WebM, WMV, MXF und RealMedia
   (dafür sollte es ein schneller Rechner oder eine VM sein);
   er spielt auch alles andere und löst die Medienwiedergabe ab,
   und der Datei-Manager zeigt zu Filmen ein Vorschaubild.
