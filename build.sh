@@ -236,6 +236,7 @@ wcc $CFLAGS -fo=$B/ldapc.o apps/ldapc.c        # LDAP-Client (DOMJOIN, LOGON, NE
 wcc $CFLAGS -fo=$B/regcli.o apps/regcli.c    # Registrierung: Kunde von REGSRV
 wcc $CFLAGS -DRC_SEGDS -DRC_NO_OEM -fo=$B/regcli_s.o apps/regcli.c  # dasselbe, Puffer in eigenem Segment
 wcc $CFLAGS -fo=$B/regedit_g.o apps/regedit_g.c  # REGEDIT: Fenster (docs/REGEDIT.md)
+wcc $CFLAGS -fo=$B/mixini.o apps/mixini.c    # Lautstaerken merken (MIXER, CONTROL)
 wcc $CFLAGS -fo=$B/polcli.o apps/polcli.c    # Richtlinien lesen (CMD, TASKMAN, TASKMGR, SNTP)
 wcc $CFLAGS -fo=$B/hlpfile.o apps/hlpfile.c  # Hilfedateien lesen (WINHELP)
 wcc $CFLAGS -fo=$B/mnt.o apps/mnt.c            # eingehaengte Laufwerke erkennen (Loeschen, Verschieben)
@@ -291,6 +292,7 @@ for t in cmd keyb a b c mem more find grep less chkdsk ufat uhpfs cmdhelp $UTILA
     [ $t = regedit ] && U="$U file $B/regedit_g.o"
     [ $t = gpupdate ] && U="$U file $B/regcli_s.o"   # Puffer im eigenen Segment (DGROUP voll)
     case " cmd taskman taskmgr sntp " in *" $t "*) U="$U file $B/polcli.o" ;; esac
+    case " mixer control " in *" $t "*) U="$U file $B/mixini.o" ;; esac
     [ $t = winhelp ] && U="$U file $B/hlpfile.o"      # Hilfedateien (docs/WINHELP.md)
     case " cliptest charmap terminal calendar write " in *" $t "*) U="$U file $B/guiclip.o" ;; esac       # Zwischenablage (apps/guiclip.c)
     case " charmap write " in *" $t "*) U="$U file $B/guifont.o" ;; esac

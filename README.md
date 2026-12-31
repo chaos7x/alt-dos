@@ -939,7 +939,8 @@ Sound Blaster. `PLAY Datei` spielt WAV, VOC, MIDI (über den MPU-401, mit
 `/FM` oder ohne MPU über eigene FM-Instrumente) und IMF (AdLib-Musik aus
 Spielen, `/R:700`) – Beispiele in `\DEMO`: `SOUND.WAV`, `ODE.MID`,
 `ODE.IMF` (Ode an die Freude) –, `MIXER [Regler Wert]`
-stellt die Lautstärke (MASTER, WAVE, FM, CD, LINE, MIC). Mehrere Programme
+stellt die Lautstärke (MASTER, WAVE, FM, CD, LINE, MIC) und merkt sie über
+den Neustart (`\DOS\SYSTEM\MIXER.INI`, seit 5.9). Mehrere Programme
 dürfen gleichzeitig Ton ausgeben: zu hören ist die Vordergrund-Sitzung
 (Spiele), sonst das zuletzt gestartete (Musik im Hintergrund).
 Wavetable der AWE32/AWE64 (EMU8000, 5.2 aus 6.0): `SB16.SYS` richtet ihn

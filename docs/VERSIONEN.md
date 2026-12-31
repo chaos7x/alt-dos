@@ -502,8 +502,8 @@ kommt erst in die 5.10, der SSH-Server gar nicht.
 |---|---|---|---|
 | 1 | CMD wie NT/4DOS: Verlauf mit Suche, Blöcke, `CALL :Marke`, `2>`, Strg+D (auch COMMAND.COM der Box) | 347, 307 | fertig 31.12.2026, QEMU |
 | 2 | Hängende Laufwerke und Karten zurücksetzen und wiederholen | 308 | fertig 31.12.2026, QEMU und 86Box (286) |
-| 3 | Tempo der Oberfläche: Word/Excel neu zeichnen, StretchBlt zeilenweise | 329, 320c | offen |
-| 4 | Lautstärken über den Neustart merken (`MIXER.INI`) | – | offen |
+| 3 | Tempo der Oberfläche: Word/Excel neu zeichnen, StretchBlt zeilenweise | 329, 320c | fertig 31.12.2026, QEMU und 86Box (286) |
+| 4 | Lautstärken über den Neustart merken (`MIXER.INI`) | – | fertig 31.12.2026, QEMU |
 | 5 | Netzwerkdrucker `LPR`, `NET USE LPTn` | 309 | offen |
 | 6 | `DD` | 310 | offen |
 | 7 | Datei-Manager: Dateisystem im Baum, „Datenträger formatieren“ | 361, 366 | offen |
@@ -517,6 +517,23 @@ SETUP, Interrupts ohne Ursache in `SB16.SYS`, Tabelle der Verknüpfung in
 StretchBlt (hier ohne Folgen), Grundstellung der Tseng-Einheit in `W32.SYS`,
 Fehlercode von DosWrite auf eine nur zum Lesen geöffnete Datei (379).
 Prüfung: SETUP in QEMU, die übrigen in 86Box (`mr286`, 286/25, 4 MB).
+Dazu DEL, RD und `SMBCLI del` auf verschlüsselten Netzlaufwerken (380,
+main 59bc9e5d, dort und auf `5.8` gegen Samba geprüft, hier nur übernommen).
+
+**Zu 3** (main b97861b4 und `blt_str` aus 3ed4e77e, ohne die Teile, die der
+Karte Auftragslisten schicken – die gibt es hier nicht): Schriftsuche mit
+Merker, Suche nach Kindfenstern und freien GDI-Plätzen ohne Leerlauf, `dptr`
+ohne Multiplikation, Masken ganzer Bytes direkt ins Ziel. StretchBlt mit
+SRCCOPY rechnet in 256 Farben zeilenweise. 86Box `mr286` (286/25, 16 MB,
+W32i), 100×75 auf 200×150 Punkte: 2.915 ms vorher, 50 ms jetzt, Bild gleich.
+QEMU, alt gegen neu: RUNALL (12 Reihen samt Bildern) in 16 und 256 Farben
+bytegleich, dazu 96 Strecken- und Stauchfälle (gespiegelt, beschnitten,
+einfarbige Quelle). Die Zeiten in Word und Excel sind hier nicht gemessen.
+
+**Zu 4** (main b6e09195): MIXER und „Klang“ in der Systemsteuerung schreiben
+gestellte Regler nach `\DOS\SYSTEM\MIXER.INI`, der Kernel stellt sie beim
+Start und nach DEVLOAD (`aud_mixboot`, `aud_mixset` in audio.c, 420 Byte im
+dritten Codesegment). QEMU mit SB16: Neustart, Entladen und Laden.
 
 ## 5.8 (Weiterarbeit auf `5.x`, seit 25.12.2026)
 

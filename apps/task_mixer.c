@@ -3,18 +3,21 @@
  * MIXER.EXE - Lautstaerke der Soundkarte zeigen und einstellen
  *
  *   MIXER                 alle Regler zeigen
- *   MIXER Regler Wert     Regler auf 0-100 setzen, z. B. MIXER MASTER 80
+ *   MIXER Regler Wert     Regler auf 0-100 setzen, z. B. MIXER MASTER 80,
+ *                         und fuer den naechsten Start merken (mixini.c)
  *
  * Regler: MASTER, WAVE, FM, CD, LINE, MIC (was die Karte kennt).
  */
 #include "fapi.h"
 #include "util.h"
+#include "mixini.h"
 
 static const char *const names[6] = { "MASTER", "WAVE", "FM", "CD", "LINE", "MIC" };
 static const char *const desc[6] = {
     "Gesamtlautst\x84rke", "Digitaler Ton (PLAY)", "FM-Synthese (OPL)",
     "CD-Audio", "Line-Eingang", "Mikrofon" };
 static char args[FAPI_ARGLEN], w1[16], w2[16], info[64];
+static unsigned char keep[MIX_N];
 
 static void show(int c)
 {
@@ -43,7 +46,8 @@ void main(void)
     DosGetArgs(args);
     a = skip(args);
     if (a[0] == '/' && a[1] == '?') {
-        puts("Zeigt und stellt die Lautst\x84rke der Soundkarte ein.\r\n\r\n"
+        puts("Zeigt und stellt die Lautst\x84rke der Soundkarte ein.\r\n"
+             "Die Werte gelten auch nach dem Neustart.\r\n\r\n"
              "MIXER [Regler Wert]\r\n\r\n"
              "  Regler: MASTER, WAVE, FM, CD, LINE, MIC   Wert: 0-100\r\n"
              "Beispiel: MIXER MASTER 80\r\n");
@@ -68,6 +72,11 @@ void main(void)
             puts("MIXER: diesen Regler hat die Karte nicht\r\n");
             DosExit(1);
         }
+        for (i = 0; i < MIX_N; i++)
+            keep[i] = MIX_NONE;
+        keep[c] = (unsigned char)v;
+        if (mix_save(keep))             /* gilt jetzt, nur nicht dauerhaft */
+            puts("MIXER: MIXER.INI nicht geschrieben, gilt bis zum Neustart\r\n");
     }
     puts(info);
     puts("\r\n");

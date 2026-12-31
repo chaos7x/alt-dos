@@ -300,6 +300,8 @@ void __far aud_task_end(int t);
 int __far aud_reg(int d);
 int __far aud_busy(int d);
 void __far aud_gone(int d);
+void __far aud_mixset(void);
+void __far aud_mixboot(int drive);
 static void schedule_next(void);
 static void klock_leave(void);
 static unsigned mem_get(unsigned n);
@@ -6810,6 +6812,8 @@ static unsigned drv_fapi(unsigned usel, unsigned a1, unsigned a2, unsigned a3)
     boot_session = task[current].session;
     next_drive = 2;                     /* Luecken von DEVLOAD /U zuerst */
     n = load_driver(dl_buf, a3 & DRVL_IFS);
+    if (n > 0)
+        aud_mixset();                   /* gemerkte Lautstaerken          */
     if (n > 0 && !(a3 & DRVL_IFS))
         for (k = 1; k < nblk; k++)
             if (ld_new & (1u << k))
@@ -7310,6 +7314,7 @@ void kmain(void)
        OS/2 dem Befehlsinterpreter der DOS-Box (ab 6.0) vorbehalten.
        Fehlt er (alte CONFIG.SYS mit COMMAND.EXE nach dem Umbenennen),
        wird CMD.EXE /P genommen. */
+    aud_mixboot(sys_drive);                     /* MIXER.INI -> Regler   */
     if (!boot_f5)                               /* Absturzprotokoll      */
         pn_boot(sys_drive, vol[sys_drive].blk, s0);
     if (boot_f5)

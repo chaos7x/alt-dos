@@ -2073,7 +2073,7 @@ und `aha154x.h` von `main` nachziehen (dieselbe Datei auf allen Zweigen).
 Plattenreihenfolge statt hinter allen Laufwerken (main 57c9e785, `vol_order` in
 k2misc.c, Aufruf in `config_sys` zwischen `mount_mods` und `cd_drives`;
 286-Code). Verschiebt bei bestehenden Systemen einmal Buchstaben.
-(320) (a) erledigt 31.12.2026 (5.9, hier ohne Folgen: keine Modi über 256 Farben), (b) entfällt (hier sammelt niemand Aufträge), Rest offen – aus „Karten verknüpfen selbst“ (main 29.12.2026,
+(320) (a) erledigt 31.12.2026 (5.9, hier ohne Folgen: keine Modi über 256 Farben), (b) entfällt (hier sammelt niemand Aufträge), (c) erledigt 31.12.2026 (5.9, nur 256 Farben), (d) offen – aus „Karten verknüpfen selbst“ (main 29.12.2026,
 `docs/OPTIMIERUNG.md` B29): (a) *Fehlerbehebung* StretchBlt mit einer
 Verknüpfung außer SRCCOPY in High und True Color rechnete mit der
 Tabelle des vorigen BitBlt (`mint`/`nmint` in gui/gdi.c `blt_i` vor
@@ -2128,7 +2128,7 @@ Stapel, `we_keep` in WinExec; dazu `gui/print.c` (`f_own`). Prüfen mit
 97288f6b, 29.12.2026, auch in 5.8): in kernel.c `user_ok(usel, a2, 4, 1)`.
 Der Rest des Commits (AudMidiRead) ist 6.8. Aus derselben Durchsicht nicht
 nötig: a974cc53 (DEM) und 41dfaf81 (Threads in der OS/2-Schicht).
-(329) offen, *Tempo* – Neuzeichnen von Word und Excel (main b97861b4,
+(329) erledigt 31.12.2026 (5.9, ohne `acq_str`), *Tempo* – Neuzeichnen von Word und Excel (main b97861b4,
 29.12.2026, dort `docs/OPTIMIERUNG.md` B32): Schriftsuche (`tt_find1`,
 `tt_realize`), `acq_str`/`orb1`/`orb2` (acq.c), `rn_scan`, `wscan_kid`,
 `ob_lo`, `dcvo`, `ladd`, `fast8`. Alles 286-Code, `ROP32` ist ohne `CPU386` leer.
@@ -2303,6 +2303,10 @@ braucht ein eigenes Kernelsegment wie `NEX()`).
 (379) erledigt 31.12.2026 (5.9) (kleine Fehlerbehebung) – `DosWrite` auf eine nur zum Lesen geöffnete
 Datei meldet FAPI_ERR_WRITE statt FAPI_ERROR (main be711b8a: `FAPI_WRITE` in kernel.c,
 dazu der Prüffall und die Referenz zu `DosGetEnv`); in 5.8.1 und 6.8.2 noch so.
+
+(380) erledigt 31.12.2026 (5.9, auch `5.8`) – Löschen auf verschlüsselten Netzlaufwerken
+(main 59bc9e5d: `setinfo` in task_smbcli.c).
+(381) erledigt 31.12.2026 (5.9) – Lautstärken merken (main b6e09195, `include/mixini.h`).
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
