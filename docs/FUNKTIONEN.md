@@ -3324,7 +3324,9 @@ danach liest der Kernel die CD mit IDE.SYS (bzw. AHCI/SCSI) und
 den Platten (meist D:), die Platte wird C:, TEMP zeigt auf C:, ohne
 Auslagerungsdatei. Wie bei NT: ist die Platte schon startfähig (aktive
 Partition, Startsektor mit 55AAh), fragt die CD „Zum Starten von CD eine
-Taste drücken“ und startet nach 5 s von der Platte – eine frisch mit
+Taste drücken“ und startet nach 5 s von der Platte – eine Platte ohne
+Startcode (MBR oder aktive Partition, etwa von Linux angelegt) zählt nicht
+als startfähig (31.12.2026), eine frisch mit
 FDISK angelegte, leere Partition startet ohne Rückfrage wieder von CD.
 Eine USB-Tastatur geht seit 27.12.2026 an dieser Abfrage (über das BIOS)
 und im Setup von der CD (`docs/USB.md` „USB-Tastatur beim Start der
