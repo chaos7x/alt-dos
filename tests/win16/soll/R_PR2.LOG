@@ -1,0 +1,341 @@
+# R_PR2, Windows 3.10, DOS 6.22, WinFlags 0C29
+Oeffnen.Muster "nein 0"
+Oeffnen.Muster.mehr "0 i1 cd=RPR2 <*.txt|3|c:\5Crpr2> "
+Oeffnen.Name "ja C:\5CRPR2\5CA.TXT 8 10 A.TXT"
+Oeffnen.Name.mehr "0 i1 cd=RPR2 "
+Oeffnen.OhneEndung "ja C:\5CRPR2\5CA.TXT 8 10 A.TXT"
+Oeffnen.OhneEndung.mehr "0 i1 cd=RPR2 "
+Oeffnen.Vorgabe "ja C:\5CRPR2\5CB.TXT 8 10 B.TXT"
+Oeffnen.Vorgabe.mehr "0 i1 cd=RPR2 "
+Oeffnen.Vorgabe.Muster "nein 0"
+Oeffnen.Vorgabe.Muster.mehr "0 i1 cd=RPR2 <*.doc|1|c:\5Crpr2> "
+Oeffnen.Vorgabe.PfadMuster "nein 0"
+Oeffnen.Vorgabe.PfadMuster.mehr "0 i1 cd=RPR2 <c:\5Crpr2\5Csub\5C*.*|0|c:\5Crpr2> "
+Oeffnen.Vorgabe.Pfad "nein 0"
+Oeffnen.Vorgabe.Pfad.mehr "0 i1 cd=RPR2 <c:\5Crpr2\5Csub\5Cc.txt|3|c:\5Crpr2> "
+Oeffnen.Neu "ja C:\5CRPR2\5CNEU.TXT 8 12 NEU.TXT"
+Oeffnen.Neu.mehr "0 i1 cd=RPR2 "
+Oeffnen.Fremde.Endung "ja C:\5CRPR2\5CX.DOC 8 10 X.DOC"
+Oeffnen.Fremde.Endung.mehr "400 i1 cd=RPR2 "
+Oeffnen.Endpunkt "ja C:\5CRPR2\5CNEU 8 0 NEU"
+Oeffnen.Endpunkt.mehr "0 i1 cd=RPR2 "
+Oeffnen.Unterordner "ja C:\5CRPR2\5CSUB\5CC.TXT 12 14 C.TXT"
+Oeffnen.Unterordner.mehr "0 i1 cd=RPR2 "
+Oeffnen.Voll "ja C:\5CRPR2\5CSUB\5CC.TXT 12 14 C.TXT"
+Oeffnen.Voll.mehr "0 i1 cd=RPR2 "
+Oeffnen.Zu.lang "nein 0"
+Oeffnen.Zu.lang.mehr "0 i1 cd=RPR2 [1] offen <langername.text|3|c:\5Crpr2> "
+Oeffnen.Zeichen "nein 0"
+Oeffnen.Zeichen.mehr "0 i1 cd=RPR2 [1] offen <a<b.txt|3|c:\5Crpr2> "
+Oeffnen.Leerzeichen "ja C:\5CRPR2\5CA.TXT 8 10 A.TXT"
+Oeffnen.Leerzeichen.mehr "0 i1 cd=RPR2 "
+Oeffnen.Leer "nein 0"
+Oeffnen.Leer.mehr "0 i1 cd=RPR2 offen <|3|c:\5Crpr2> "
+Oeffnen.Zwei "nein 0"
+Oeffnen.Zwei.mehr "0 i1 cd=RPR2 [1] offen <a.txt b.txt|3|c:\5Crpr2> "
+Oeffnen.Pfad.fehlt "ja C:\5CRPR2\5CNIXDA\5CX.TXT 14 16 X.TXT"
+Oeffnen.Pfad.fehlt.mehr "0 i1 cd=RPR2 "
+Oeffnen.Laufwerk.fehlt "ja Q:\5CA.TXT 3 5 A.TXT"
+Oeffnen.Laufwerk.fehlt.mehr "0 i1 cd=RPR2 "
+Oeffnen.Muster.neu "nein 0"
+Oeffnen.Muster.neu.mehr "0 i1 cd=RPR2 <*.doc|1|c:\5Crpr2> "
+Oeffnen.Muster.Pfad "nein 0"
+Oeffnen.Muster.Pfad.mehr "0 i1 cd=RPR2\5CSUB <*.*|2|c:\5Crpr2\5Csub> "
+Oeffnen.Muster.voll "nein 0"
+Oeffnen.Muster.voll.mehr "0 i1 cd=RPR2\5CSUB <*.txt|1|c:\5Crpr2\5Csub> "
+Oeffnen.Muster.fehlt "nein 0"
+Oeffnen.Muster.fehlt.mehr "0 i1 cd=RPR2 <*.*|4|c:\5Crpr2> "
+Oeffnen.Ordner "nein 0"
+Oeffnen.Ordner.mehr "0 i1 cd=RPR2\5CSUB <*.txt|1|c:\5Crpr2\5Csub> "
+Oeffnen.Ordner.Strich "nein 0"
+Oeffnen.Ordner.Strich.mehr "0 i1 cd=RPR2\5CSUB <*.txt|1|c:\5Crpr2\5Csub> "
+Oeffnen.Ordner.hoch "nein 0"
+Oeffnen.Ordner.hoch.mehr "0 i1 cd= <*.txt|1|c:\5C> "
+Oeffnen.Ordner.Wurzel "nein 0"
+Oeffnen.Ordner.Wurzel.mehr "0 i1 cd= <*.txt|1|c:\5C> "
+Oeffnen.Ordner.Laufwerk "nein 0"
+Oeffnen.Ordner.Laufwerk.mehr "0 i1 cd=RPR2 <*.txt|3|c:\5Crpr2> "
+Oeffnen.Ordner.doppelt "nein 0"
+Oeffnen.Ordner.doppelt.mehr "0 i1 cd=RPR2\5CSUB <*.txt|1|c:\5Crpr2\5Csub> "
+Oeffnen.Typ "ja C:\5CRPR2\5CX.DOC 8 10 X.DOC"
+Oeffnen.Typ.mehr "400 i2 cd=RPR2 <*.*|4|c:\5Crpr2> "
+Oeffnen.Typ2 "nein 0"
+Oeffnen.Typ2.mehr "400 i2 cd=RPR2 <*.*|4|c:\5Crpr2> "
+Oeffnen.Typ.Name "nein 0"
+Oeffnen.Typ.Name.mehr "400 i2 cd=RPR2 <abc.txt|4|c:\5Crpr2> "
+Oeffnen.Haken.doppelt "ja C:\5CRPR2\5CB.TXT 8 10 B.TXT"
+Oeffnen.Haken.doppelt.mehr "1 i1 cd=RPR2 "
+Oeffnen.Haken.weg "ja C:\5CRPR2\5CB.TXT 8 10 B.TXT"
+Oeffnen.Haken.weg.mehr "0 i1 cd=RPR2 "
+Oeffnen.OhneVorgabe "ja C:\5CRPR2\5CNEU 8 11 NEU"
+Oeffnen.OhneVorgabe.mehr "0 i1 cd=RPR2 "
+Oeffnen.OhneVorgabe.a "ja C:\5CRPR2\5CA 8 9 A"
+Oeffnen.OhneVorgabe.a.mehr "0 i1 cd=RPR2 "
+Oeffnen.Muss.da "nein 0"
+Oeffnen.Muss.da.mehr "1800 i1 cd=RPR2 [1] offen <neu.txt|3|c:\5Crpr2> "
+Oeffnen.Muss.da.a "ja C:\5CRPR2\5CA.TXT 8 10 A.TXT"
+Oeffnen.Muss.da.a.mehr "1800 i1 cd=RPR2 "
+Oeffnen.Muss.da.Pfad "nein 0"
+Oeffnen.Muss.da.Pfad.mehr "1800 i1 cd=RPR2 [1] offen <nixda\5Cx.txt|3|c:\5Crpr2> "
+Oeffnen.PfadMuss "nein 0"
+Oeffnen.PfadMuss.mehr "800 i1 cd=RPR2 [1] offen <nixda\5Cx.txt|3|c:\5Crpr2> "
+Oeffnen.PfadMuss.neu "ja C:\5CRPR2\5CNEU.TXT 8 12 NEU.TXT"
+Oeffnen.PfadMuss.neu.mehr "800 i1 cd=RPR2 "
+Oeffnen.Anlegen.ja "ja C:\5CRPR2\5CNEU.TXT 8 12 NEU.TXT"
+Oeffnen.Anlegen.ja.mehr "3800 i1 cd=RPR2 [2] "
+Oeffnen.Anlegen.nein "nein 0"
+Oeffnen.Anlegen.nein.mehr "3800 i1 cd=RPR2 [2] offen <neu.txt|3|c:\5Crpr2> "
+Oeffnen.Bleiben "ja C:\5CRPR2\5CSUB\5CC.TXT 12 14 C.TXT"
+Oeffnen.Bleiben.mehr "8 i1 cd=RPR2 "
+Oeffnen.Ungeprueft "ja a<b.txt -5 1 "
+Oeffnen.Ungeprueft.mehr "100 i1 cd=RPR2 "
+Oeffnen.Ungeprueft.a "ja a 0 1 "
+Oeffnen.Ungeprueft.a.mehr "100 i1 cd=RPR2 "
+Oeffnen.Puffer.klein "nein 3003"
+Oeffnen.Puffer.klein.mehr "0 i1 cd=RPR2 "
+Oeffnen.Puffer.klein.Groesse "13"
+Oeffnen.Titel.klein "ja C:\5CRPR2\5CA.TXT 8 10 A.T"
+Oeffnen.Titel.klein.mehr "0 i1 cd=RPR2 "
+Oeffnen.Struktur "nein 1"
+Oeffnen.Struktur.mehr "0 i0 cd=RPR2 "
+Oeffnen.Start "nein 0"
+Oeffnen.Start.mehr "0 i1 cd=RPR2\5CSUB <*.txt|1|c:\5Crpr2\5Csub> "
+Oeffnen.Start.fehlt "nein 0"
+Oeffnen.Start.fehlt.mehr "0 i1 cd=RPR2 <*.txt|3|c:\5Crpr2> "
+Oeffnen.Eigen "nein 0"
+Oeffnen.Eigen.mehr "0 i0 cd=RPR2 <*.c|0|c:\5Crpr2> "
+Oeffnen.Eigen.Muster "nein 0"
+Oeffnen.Eigen.Muster.mehr "0 i0 cd=RPR2 <*.doc|1|c:\5Crpr2> "
+Oeffnen.Eigen.danach "*.doc"
+Oeffnen.Eigen.Index1 "nein 0"
+Oeffnen.Eigen.Index1.mehr "0 i1 cd=RPR2 <*.txt|3|c:\5Crpr2> "
+Oeffnen.Verschachtelt "ja C:\5CRPR2\5CA.TXT 8 10 A.TXT"
+Oeffnen.Verschachtelt.mehr "0 i1 cd=RPR2 innen ja C:\5CRPR2\5CX.DOC <*.txt|3|c:\5Crpr2> <*.txt|3|c:\5Crpr2> "
+Speichern.Neu "ja C:\5CRPR2\5CNEU.txt 8 12 NEU.txt"
+Speichern.Neu.mehr "0 i1 cd=RPR2 "
+Speichern.Da "ja C:\5CRPR2\5CA.TXT 8 10 A.TXT"
+Speichern.Da.mehr "0 i1 cd=RPR2 "
+Speichern.Frage.nein "nein 0"
+Speichern.Frage.nein.mehr "2 i1 cd=RPR2 [2] offen <a.txt|3|c:\5Crpr2> "
+Speichern.Frage.ja "ja C:\5CRPR2\5CA.TXT 8 10 A.TXT"
+Speichern.Frage.ja.mehr "2 i1 cd=RPR2 [2] "
+Speichern.Schutz "nein 0"
+Speichern.Schutz.mehr "2 i1 cd=RPR2 [2] offen <ro.txt|3|c:\5Crpr2> "
+Speichern.Schutz.ohne "ja C:\5CRPR2\5CRO.TXT 8 11 RO.TXT"
+Speichern.Schutz.ohne.mehr "0 i1 cd=RPR2 "
+Speichern.Schutz.nicht "nein 0"
+Speichern.Schutz.nicht.mehr "8000 i1 cd=RPR2 [1] offen <ro.txt|3|c:\5Crpr2> "
+Speichern.Pfad.fehlt "ja C:\5CRPR2\5CNIXDA\5CX.TXT 14 16 X.TXT"
+Speichern.Pfad.fehlt.mehr "0 i1 cd=RPR2 "
+Speichern.Muster "nein 0"
+Speichern.Muster.mehr "0 i1 cd=RPR2\5CSUB <*.*|2|c:\5Crpr2\5Csub> "
+Speichern.Ordner "nein 0"
+Speichern.Ordner.mehr "0 i1 cd=RPR2\5CSUB <*.txt|1|c:\5Crpr2\5Csub> "
+Speichern.Vorgabe "ja C:\5CRPR2\5CSUB\5CNEU.TXT 12 16 NEU.TXT"
+Speichern.Vorgabe.mehr "0 i1 cd=RPR2 "
+Suchen.Eins ja
+Suchen.Zwei ja
+Suchen.Verschieden ja
+Suchen.Text1 "eins"
+Suchen.Text2 "zwei"
+Suchen.Weiter "1:9:uno:- 2:17:due:zahl "
+Suchen.Nochmal "1:9:uno:- 2:F:due:zahl 2:27:due:zahl "
+Suchen.Eins.weg ja
+Suchen.Zwei.da ja
+Suchen.Ende "1:41:uno:- 2:47:due:zahl "
+Suchen.Struktur nein
+Suchen.Struktur.Fehler 1
+Suchen.Laenge0 nein
+Suchen.Laenge0.Fehler 4001
+Suchen.OhneText nein
+Suchen.OhneText.Fehler 4001
+Suchen.Drei ja
+Suchen.Vier ja
+Suchen.Vier.Ende "2:40:due:zahl "
+Suchen.Leer.OK.an nein
+Suchen.Text.OK.an ja
+Suchen.Grenze 1
+Farbe.Lauf0 "ja 0 0 F0F0F "
+Farbe.Lauf1 "ja 3264C8 0 F0F0F "
+Farbe.Lauf2 "ja 1E140A 1E140A F0F0F "
+Farbe.Lauf3 "nein 1 0 F0F0F"
+Farbe.Lauf4 "nein 1 1E140A F0F0F"
+Schrift.OK "ja Courier New h-16 w400 i0 u0 s0 pt120 c30201 t2404"
+Schrift.FettKursivUnter "ja Courier New h-16 w700 i1 u0 s0 pt120 c30201 t2304"
+Schrift.Effekte "ja Courier New h-16 w400 i0 u1 s1 pt120 cFF t2404"
+Schrift.Effekte.Farbe "ja Courier New h-16 w400 i0 u0 s0 pt120 c0 t2404"
+Schrift.Effekte.Unter "ja Courier New h-16 w400 i0 u1 s0 pt120 c0 t2404"
+Schrift.Groesse "ja Courier New h-19 w400 i0 u0 s0 pt140 c30201 t2404"
+Schrift.Groesse.Text "nein 0"
+Schrift.Groesse.Text.mehr "Meldung"
+Schrift.Groesse.0 "ja Courier New h-13 w400 i0 u0 s0 pt0 c30201 t2404"
+Schrift.Groesse.leer "ja Courier New h-13 w400 i0 u0 s0 pt100 c30201 t2404"
+Schrift.Grenze "nein 0"
+Schrift.Grenze.mehr "Meldung"
+Schrift.Grenze.gut "ja Courier New h-19 w400 i0 u0 s0 pt140 c30201 t2404"
+Schrift.Grenze.falsch "nein 2002"
+Schrift.Fehlt "ja Courier New h-16 w400 i0 u0 s0 pt120 c30201 t2404"
+Schrift.Fehlt.muss "nein 0"
+Schrift.Fehlt.muss.mehr "Meldung"
+Schrift.Fett "ja Courier New h-16 w700 i0 u0 s0 pt120 c30201 t2104"
+Schrift.Hoehe0 "ja Courier New h-13 w400 i0 u0 s0 pt100 c30201 t2404"
+Schrift.OhneName ja
+Schrift.OhneArt "nein 2001"
+Schrift.OhneArt.mehr "Meldung"
+Schrift.Struktur "nein 1"
+Schrift.Fest "ja Courier New h-16 w400 i0 u0 s0 pt120 c30201 t2404"
+Schrift.Stil.leer "ja Courier New h-16 w400 i0 u0 s0 pt120 c30201 t15E"
+Schrift.Stil.danach nein
+Schrift.Stil.Fett "ja Courier New h-16 w700 i0 u0 s0 pt120 c30201 t2104"
+Schrift.Stil.Fett.danach ja
+Schrift.Stil.gilt "ja Courier New h-16 w700 i0 u0 s0 pt120 c30201 t2104"
+Drucken.OK "ja n1 dm1 0-0 0"
+Drucken.OK.mehr "100 von0 bis0 n1 "
+Drucken.Nochmal "ja n3 dm1 0-0 0"
+Drucken.Nochmal.mehr "100 von0 bis0 n1 "
+Drucken.Drittes "ja n3 dm1 0-0 0"
+Drucken.Drittes.mehr "100 von0 bis0 n3 "
+Drucken.Kopien4 "ja n4 dm1 0-0 0"
+Drucken.Kopien4.mehr "100 von0 bis0 n4 "
+Drucken.DevKopien "ja n1 dm3 0-0 0"
+Drucken.DevKopien.mehr "100 von0 bis0 n1 "
+Drucken.DevKopien.wieder "ja n1 dm3 0-0 0"
+Drucken.DevKopien.wieder.mehr "100 von0 bis0 n3 "
+Drucken.DevModeOhne "ja n5 dm1 0-0 0"
+Drucken.DevModeOhne.mehr "100 von0 bis0 n5 "
+Drucken.Kopien0 "nein 0 n0"
+Drucken.Kopien0.mehr "100 von0 bis0 n1 [1] offen <0|0|Standarddrucker (HP LaserJet Series II an LPT1:)> "
+Drucken.KopienLeer "nein 0 n0"
+Drucken.KopienLeer.mehr "100 von0 bis0 n1 [1] offen <0|0|Standarddrucker (HP LaserJet Series II an LPT1:)> "
+Drucken.nCopies0 "ja n1 dm1 0-0 0"
+Drucken.nCopies0.mehr "100 von0 bis0 n1 "
+Drucken.Seiten "ja n1 dm1 2-5 2"
+Drucken.Seiten.mehr "100 von0 bis0 n1 "
+Drucken.Seiten.nochmal "ja n1 dm1 2-5 2"
+Drucken.Seiten.nochmal.mehr "001 von2 bis5 n1 "
+Drucken.Seiten.verkehrt "ja n1 dm1 7-5 2"
+Drucken.Seiten.verkehrt.mehr "100 von0 bis0 n1 "
+Drucken.Seiten.ausserhalb "nein 0 n1"
+Drucken.Seiten.ausserhalb.mehr "100 von0 bis0 n1 [1] offen <7|0|Standarddrucker (HP LaserJet Series II an LPT1:)> "
+Drucken.Seiten.leer "nein 0 n1"
+Drucken.Seiten.leer.mehr "100 von0 bis0 n1 [1] offen <|0|Standarddrucker (HP LaserJet Series II an LPT1:)> "
+Drucken.Seiten.offen "ja n1 dm1 3-20 2"
+Drucken.Seiten.offen.mehr "100 von0 bis0 n1 "
+Drucken.Seiten.FFFF "ja n1 dm1 65535-65535 0"
+Drucken.Seiten.FFFF.mehr "100 von0 bis0 n1 "
+Drucken.Seiten.Vorgabe.falsch "nein 0 n1"
+Drucken.Seiten.Vorgabe.falsch.mehr "001 von3 bis30 n1 [1] offen <3|0|Standarddrucker (HP LaserJet Series II an LPT1:)> "
+Drucken.Auswahl "ja n1 dm1 0-0 1"
+Drucken.Auswahl.mehr "010 von0 bis0 n1 "
+Drucken.Abbruch "nein 0 n1"
+Drucken.Abbruch.mehr "100 von0 bis0 n1 "
+Drucken.InDatei "ja n1 dm1 0-0 20"
+Drucken.InDatei.mehr "100 von0 bis0 n1 "
+Drucken.InDatei.Ausgabe "LPT1:"
+Drucken.InDatei.Vorgabe 32769
+Drucken.Struktur "nein 1 n1"
+Drucken.Struktur.mehr ""
+Drucken.Vorgabe "ja n1 dm1 0-0 0"
+Drucken.Vorgabe.mehr ""
+Drucken.Vorgabe.Griffe ja
+Drucken.Vorgabe.mitGriff "nein 1003 n1"
+Drucken.Vorgabe.mitGriff.mehr ""
+Drucken.Vorgabe.nurModus "nein 1003 n1"
+Drucken.Vorgabe.nurModus.mehr ""
+Drucken.Vorgabe.DC "ja n1 dm1 0-0 0"
+Drucken.Vorgabe.DC.mehr ""
+Drucken.Vorgabe.DC.da ja
+Drucken.DCundIC "ja n1 dm1 0-0 0"
+Drucken.DCundIC.mehr ""
+Drucken.DCundIC.da ja
+Drucken.Einrichten.DC "ja n1 dm1 0-0 0"
+Drucken.Einrichten.DC.mehr ""
+Drucken.Einrichten.DC.da ja
+Auftrag.Anfang hoch
+Auftrag.StartDoc ja
+Auftrag.Reset.vorSeite ja
+Auftrag.Reset.vorSeite.Lage quer
+Auftrag.StartPage ja
+Auftrag.Seite1 quer
+Auftrag.Reset.inSeite nein
+Auftrag.Reset.inSeite.Lage quer
+Auftrag.EndPage ja
+Auftrag.Reset.danach ja
+Auftrag.Reset.danach.Lage hoch
+Auftrag.StartPage2 ja
+Auftrag.Seite2 hoch
+Auftrag.EndPage2 ja
+Auftrag.EndDoc ja
+Auftrag.ORIENT.frage 1
+Auftrag.ORIENT.quer 1
+Auftrag.ORIENT.quer.Lage hoch
+Auftrag.ORIENT.quer.frage 1
+Auftrag.SETCOPYCOUNT.3 1
+Auftrag.SETCOPYCOUNT.3.ist 3
+Auftrag.SETCOPYCOUNT.0 0
+Auftrag.SETCOPYCOUNT.0.ist -1
+Auftrag.SETCOPYCOUNT.200 1
+Auftrag.SETCOPYCOUNT.200.ist 99
+Auftrag.ICs 12
+Schriften.Vorher 0
+Schriften.Add1 4
+Schriften.Add2 4
+Schriften.Da ja
+Schriften.Kennt ja
+Schriften.Remove1 1
+Schriften.Remove1.da ja
+Schriften.Remove1.kennt ja
+Schriften.Remove2 1
+Schriften.Remove2.da nein
+Schriften.Remove2.kennt nein
+Schriften.Remove3 0
+Schriften.Wieder 4
+Schriften.Wieder.kennt ja
+Schriften.Wieder.weg 1
+Schriften.Fehlt 0
+Schriften.Fehlt.weg 0
+Zus.Fot ja
+Zus.Add 1
+Zus.Name "RTZus"
+Zus.A 328,35,41,0,41,53
+Zus.A.0 FF FF FF FC 00 00 00 00 FF FF FF FE 00 00 00 00 FF FF FF FF 00 00 00 00 FF FF FF FF 00 00 00 00 FF FF FF FF 00 00 00 00 FF FF FF FE 00 00 00 00
+Zus.A.1 FF FF FF FC 00 00 00 00 FF 00 00 00 00 00 00 00 FF 00 00 00 00 00 00 00 FF 00 00 00 00 00 00 00 FF 00 00 00 00 00 00 00 FF 00 00 00 00 00 00 00
+Zus.A.2 FF 00 00 00 00 00 00 00 FF 00 00 00 00 00 00 00 FF 00 00 00 00 00 00 00 FF 00 00 00 00 00 00 00 FF 00 00 00 00 00 00 00 FF 00 00 00 00 00 00 00
+Zus.A.3 FF FF FE 00 00 00 00 00 FF FF FE 00 00 00 00 00 FF FF FE 00 00 00 00 00 FF FF FE 00 00 00 00 00 FF FF FE 00 00 00 00 00 FF FF FE 00 00 00 00 00
+Zus.A.4 FF FF FE 00 00 00 00 00 FF 00 00 00 00 00 00 00 FF 00 00 00 00 00 00 00 FF 00 00 00 00 00 00 00 FF 00 00 00 00 00 00 00 FF 00 00 00 00 00 00 00
+Zus.A.5 FF 00 00 00 00 00 00 00 FF 00 00 00 00 00 00 00 FF 00 00 00 00 00 00 00 FF 00 00 00 00 00 00 00 FF 00 00 00 00 00 00 00 FF 00 00 00 00 00 00 00
+Zus.A.6 FF 00 00 00 00 00 00 00 FF 00 00 00 00 00 00 00 FF 00 00 00 00 00 00 00 FF 00 00 00 00 00 00 00 FF 00 00 00 00 00 00 00
+Zus.B 40,9,10,0,10,53
+Zus.B.0 FF 00 00 00 FE 00 00 00 C0 00 00 00 C0 00 00 00 FC 00 00 00 FC 00 00 00 C0 00 00 00 C0 00 00 00 C0 00 00 00 C0 00 00 00
+Zus.C 328,41,41,0,41,53
+Zus.C.0 FF FF FF FC 00 00 00 00 FF FF FF FE 00 00 00 00 FF FF FF FF 00 00 00 00 FF FF FF FF 00 00 00 00 FF FF FF FF 00 00 00 00 FF FF FF FE 00 00 00 00
+Zus.C.1 FF FF FF FC 00 00 00 00 FF 00 00 00 00 00 00 00 FF 00 00 00 00 00 00 00 FF 00 00 00 00 00 00 00 FF 00 00 00 FF 00 00 00 FF 00 00 00 FF 00 00 00
+Zus.C.2 FF 00 00 00 C0 00 00 00 FF 00 00 00 C0 00 00 00 FF 00 00 00 C0 00 00 00 FF 00 00 00 FC 00 00 00 FF 00 00 00 C0 00 00 00 FF 00 00 00 C0 00 00 00
+Zus.C.3 FF FF FE 00 C0 00 00 00 FF FF FE 00 C0 00 00 00 FF FF FE 00 00 00 00 00 FF FF FE 00 00 00 00 00 FF FF FE 00 00 00 00 00 FF FF FE 00 00 00 00 00
+Zus.C.4 FF FF FE 00 00 00 00 00 FF 00 00 00 00 00 00 00 FF 00 00 00 00 00 00 00 FF 00 00 00 00 00 00 00 FF 00 00 00 00 00 00 00 FF 00 00 00 00 00 00 00
+Zus.C.5 FF 00 00 00 00 00 00 00 FF 00 00 00 00 00 00 00 FF 00 00 00 00 00 00 00 FF 00 00 00 00 00 00 00 FF 00 00 00 00 00 00 00 FF 00 00 00 00 00 00 00
+Zus.C.6 FF 00 00 00 00 00 00 00 FF 00 00 00 00 00 00 00 FF 00 00 00 00 00 00 00 FF 00 00 00 00 00 00 00 FF 00 00 00 00 00 00 00
+Zus.D 120,79,10,0,10,53
+Zus.D.0 FF FF FF FF FF FF FF FF FF 00 00 00 FF FF FF FF FF FF FF FF C0 00 00 00 FF FF C0 00 00 00 00 00 00 00 00 00 FF FF C0 00 00 00 00 00 00 00 00 00
+Zus.D.1 FF FF FF FF FF FF F8 00 00 00 00 00 FF FF FF FF FF FF F8 00 00 00 00 00 FF FF C0 00 00 00 00 00 00 00 00 00 FF FF C0 00 00 00 00 00 00 00 00 00
+Zus.D.2 FF FF C0 00 00 00 00 00 00 00 00 00 FF FF C0 00 00 00 00 00 00 00 00 00
+Zus.E 280,41,35,0,35,53
+Zus.E.0 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 38 00 00 00 00 00 00 00 7C 00 00 00 00 00 00 00 FE 00 00 00 00 00 00 00
+Zus.E.1 FE 00 00 00 00 00 00 00 FE 00 00 00 00 00 00 00 FE 00 00 00 00 00 00 00 FE 00 00 00 00 00 00 00 FE 00 00 00 00 00 00 00 FE 00 00 00 00 00 00 00
+Zus.E.2 FE 00 3F 80 00 00 00 00 FE 00 3F 80 00 00 00 00 FE 00 3F 80 00 00 00 00 FE 00 3F 80 00 00 00 00 FE 00 3F 80 00 00 00 00 FE 00 3F 80 00 00 00 00
+Zus.E.3 FE 00 3F 80 00 00 00 00 FE 00 3F 80 00 00 00 00 FE 00 3F 80 00 00 00 00 FE 00 3F 80 00 00 00 00 FE 00 3F 80 00 00 00 00 FE 00 3F 80 00 00 00 00
+Zus.E.4 FE 00 3F 80 00 00 00 00 FE 00 3F 80 00 00 00 00 FE 00 3F 80 00 00 00 00 FF FF FF FF FF 80 00 00 FF FF FF FF FF 80 00 00 FF FF FF FF FF 80 00 00
+Zus.E.5 FF FF FF FF FF 80 00 00 FF FF FF FF FF 80 00 00 FF FF FF FF FF 80 00 00 FF FF FF FF FF 80 00 00 FF FF FF FF FF 80 00 00
+Zus.F 328,35,41,-3,41,53
+Zus.F.0 07 FF FF FF E0 00 00 00 0F FF FF FF E0 00 00 00 1F FF FF FF E0 00 00 00 1F FF FF FF E0 00 00 00 1F FF FF FF E0 00 00 00 0F FF FF FF E0 00 00 00
+Zus.F.1 07 FF FF FF E0 00 00 00 00 00 00 1F E0 00 00 00 00 00 00 1F E0 00 00 00 00 00 00 1F E0 00 00 00 00 00 00 1F E0 00 00 00 00 00 00 1F E0 00 00 00
+Zus.F.2 00 00 00 1F E0 00 00 00 00 00 00 1F E0 00 00 00 00 00 00 1F E0 00 00 00 00 00 00 1F E0 00 00 00 00 00 00 1F E0 00 00 00 00 00 00 1F E0 00 00 00
+Zus.F.3 00 0F FF FF E0 00 00 00 00 0F FF FF E0 00 00 00 00 0F FF FF E0 00 00 00 00 0F FF FF E0 00 00 00 00 0F FF FF E0 00 00 00 00 0F FF FF E0 00 00 00
+Zus.F.4 00 0F FF FF E0 00 00 00 00 00 00 1F E0 00 00 00 00 00 00 1F E0 00 00 00 00 00 00 1F E0 00 00 00 00 00 00 1F E0 00 00 00 00 00 00 1F E0 00 00 00
+Zus.F.5 00 00 00 1F E0 00 00 00 00 00 00 1F E0 00 00 00 00 00 00 1F E0 00 00 00 00 00 00 1F E0 00 00 00 00 00 00 1F E0 00 00 00 00 00 00 1F E0 00 00 00
+Zus.F.6 00 00 00 1F E0 00 00 00 00 00 00 1F E0 00 00 00 00 00 00 1F E0 00 00 00 00 00 00 1F E0 00 00 00 00 00 00 1F E0 00 00 00
+Zus.G 40,9,10,0,10,53
+Zus.G.0 FF 00 00 00 FE 00 00 00 C0 00 00 00 C0 00 00 00 FC 00 00 00 FC 00 00 00 C0 00 00 00 C0 00 00 00 C0 00 00 00 C0 00 00 00
+Zus.Remove 1
+# Ende
+# Ende

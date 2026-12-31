@@ -52,6 +52,7 @@ teilen sich Zwischendateien).
 | `gui/w16.sh NAME R_KRNL …` | einzelne Reihen der Win16-Testreihe nebeneinander (`MB=4`, `BPP=8`, `WININI=` eigene WIN.INI), Vergleich mit Windows 3.11 | QEMU |
 | `gui/w311ein.sh WINDOWS-ORDNER DOS1.img ZIEL` | richtet das eigene Windows 3.11 ohne Eingabe in QEMU ein (rund eine Minute): `win.img`, `boot.img` | QEMU |
 | `W311=win.img DOS=boot.img gui/w311.sh NAME R_GD2 …` | dieselben Reihen unter echtem Windows 3.11, liefert neue Sollwerte | QEMU |
+| `gui/prog.sh NAME druck.c` (oder `zweidlg.c`) | Druckausgaben aller sieben Drucker samt zwei Aufträgen zugleich; zwei Programme mit offenen Standarddialogen | QEMU |
 | `cmd/stapel.sh NAME` | Stapelsprache der CMD (Blöcke, `CALL :Marke`, `%~`, `2>`) gegen `cmd/soll/`, Eingabezeile und Verlauf als Bilder; `SOLL=neu` schreibt die Sollwerte neu | QEMU |
 | `cmd/grafik.sh` | grafische Programme aus CMD ohne und mit laufender Oberfläche und über SSH: Bilder ansehen | QEMU |
 | `cmd/voll.sh NAME` | FM (Verschieben mit „Nein“, Ordner in sich selbst, leere Diskette), EDIT, LESS, MSD per Tasten, Dateibefehle der CMD mit `bat/DT.CMD` (Soll steht in den Zeilen `==`) | QEMU, Bilder ansehen |

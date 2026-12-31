@@ -17,6 +17,7 @@
 
 struct work {
     WORD  npage;
+    WORD  paper, copies;        /* zuletzt mit setpagedevice             */
     BYTE  pgh;                  /* Seitenkopf schon geschrieben          */
     BYTE  a85n, a85c;           /* ASCII85: Bytes in a85b, Zeichen in der Zeile */
     BYTE  a85b[4];
@@ -92,8 +93,19 @@ static void a85_end(RQ r, struct work __far *w)
     w->a85c = 0;
 }
 
+static void ps_dev(RQ r, struct work __far *w, const struct pdi_job __far *j)
+{
+    w->paper = j->paper;
+    w->copies = j->copies;
+    pstr(r, "[{ << /PageSize [");
+    pnum(r, ps_pw(j));
+    pnum(r, ps_ph(j));
+    pstr(r, "] /NumCopies ");
+    pnum(r, j->copies);
+    pstr(r, ">> setpagedevice } stopped cleartomark\n");
+}
 /* Kopf des Auftrags (DSC 3.0) */
-static void ps_head(RQ r, const struct pdi_job __far *j)
+static void ps_head(RQ r, struct work __far *w, const struct pdi_job __far *j)
 {
     WORD i;
     pstr(r, "%!PS-Adobe-3.0\n%%Creator: AT-DOS ATPCL\n%%Title: ");
@@ -110,13 +122,9 @@ static void ps_head(RQ r, const struct pdi_job __far *j)
     pnum(r, ps_ph(j));
     pstr(r, "\n%%Orientation: ");
     pstr(r, j->orient == 2 ? "Landscape" : "Portrait");
-    pstr(r, "\n%%EndComments\n%%BeginProlog\n%%EndProlog\n%%BeginSetup\n"
-            "[{ << /PageSize [");
-    pnum(r, ps_pw(j));
-    pnum(r, ps_ph(j));
-    pstr(r, "] /NumCopies ");
-    pnum(r, j->copies);
-    pstr(r, ">> setpagedevice } stopped cleartomark\n%%EndSetup\n");
+    pstr(r, "\n%%EndComments\n%%BeginProlog\n%%EndProlog\n%%BeginSetup\n");
+    ps_dev(r, w, j);
+    pstr(r, "%%EndSetup\n");
 }
 /* Seitenkopf: Koordinaten wie das Geraet (Punkte der Seitenbitmap, oben
    links im bedruckbaren Bereich, y nach unten) - so liegen auch
@@ -129,7 +137,10 @@ static void ps_pghead(RQ r, struct work __far *w, const struct pdi_job __far *j)
     pstr(r, "%%Page: ");
     pnum(r, w->npage + 1);
     pnum(r, w->npage + 1);
-    pstr(r, "\n%%BeginPageSetup\n/ATpgsave save def\n");
+    pstr(r, "\n%%BeginPageSetup\n");
+    if (w->paper != j->paper || w->copies != j->copies)
+        ps_dev(r, w, j);                        /* ResetDC zwischen den Seiten */
+    pstr(r, "/ATpgsave save def\n");
     if (j->orient == 2)                         /* quer: x laengs nach oben */
         pstr(r, "[0 1 1 0 0 0] concat 72 ");
     else {
@@ -235,7 +246,7 @@ PDIENTRY_DECL
     case PDI_START:
         w->npage = 0;
         w->pgh = 0;
-        ps_head(r, j);
+        ps_head(r, w, j);
         break;
     case PDI_PAGE:
         page_head(r, w, j);

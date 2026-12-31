@@ -616,6 +616,31 @@ Excel 5, PowerPoint 4, Notepad und Datei-Manager, und in 86Box (386DX/40 mit 4 M
 mit Matrox). Mit `FILES=30` bekommt R_KR2 auf dem 386 nur 25 statt 30 Dateien auf einmal;
 das ist die Grenze der CONFIG.SYS.
 
+Teil 24 (31.12.2026), Schriften, Drucken und Standarddialoge der Oberfläche
+gegen ein echtes Windows 3.11:
+- Standarddialoge (Öffnen, Suchen, Farbe, Schrift, Drucken): Zwei Programme mit gleichzeitig
+  offenen Dialogen überschrieben einander die Einstellungen; das zweite bekam „OK“ ohne
+  Dateinamen. Jetzt hat jeder Dialog seinen eigenen Stand.
+- Öffnen und Speichern: Pfad und „Datei gibt es nicht. Neu anlegen?“ werden geprüft wie
+  verlangt, schreibgeschützte Ziele abgelehnt, eigene Dateitypen, Muster mit Pfad, Fehlernummern;
+  der Dateityp lässt einen getippten Namen stehen.
+- Schrift: Größe außerhalb der Grenzen und unbekannte Namen werden gemeldet.
+- Zwei Druckaufträge zugleich vermischten ihre Ausgabe. Bis zu zwölf Druckerkontexte
+  (vorher vier); endet ein Programm mitten im Auftrag, wird dieser verworfen.
+- Hoch-/Querformat zwischen zwei Seiten (`ResetDC`) kam beim Laser- und Farbdrucker nicht an.
+- Volle Platte oder ein Fehler beim Spoolen wird dem Programm gemeldet; Ausgabedateien wie
+  `LPTEST.PRN` gelten nicht mehr als Anschluss.
+- Drucken-Dialog: ungültige Exemplare und Seiten werden abgelehnt, Exemplare druckt entweder das
+  Programm oder der Drucker, nie beide.
+- TrueType: verkleinerte, gedrehte und gespiegelte Teile zusammengesetzter Zeichen; eine
+  entfernte Schrift lässt sich wieder anmelden, `RemoveFontResource` meldet Unbekanntes.
+
+Geprüft gegen Windows 3.11 mit der neuen Messreihe R_PR2 (300 Werte gleich, 38 gewollt
+anders oder von der Maschine abhängig, keiner ungeklärt), alt gegen neu mit allen übrigen
+Reihen und den Druckausgaben aller sieben Drucker in QEMU (`tests/durchsicht/gui/prog.sh`), dazu
+Write, Word 6 und Excel 5, und R_PR2 in 86Box (386DX/40 mit 4 MB; vier Werte zur Testschrift weichen dort ab, weil sie
+im Systemordner lag und schon geladen war).
+
 AT-DOS 6.8.2 zur Prüfung (Entscheidung des Nutzers, 29.12.2026: „Ja, beide als
 Testfassung“, zusammen mit 5.8.1): Zweig `6.8` = 6.8.1 plus die Härtung der
 Netzprogramme von `main` (7bc3923c, 22e220c8, 35d24f8e, 9ce95e76, 6bb10060),

@@ -3330,9 +3330,7 @@ short API AddFontResource(LPCSTR f)
 }
 BOOL API RemoveFontResource(LPCSTR f)
 {
-    if (SELOF(f))
-        tt_remres(f);
-    return 1;
+    return !SELOF(f) || tt_remres(f) >= 0;      /* unbekannt: 0 (R_PR2)  */
 }
 BOOL API CreateScalableFontResource(WORD hid, LPCSTR fot, LPCSTR ttf, LPCSTR path)
 {
