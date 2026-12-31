@@ -2225,6 +2225,8 @@ void main(void)
     if (n_lost || m_lost)
         lost_page();
     quit_rc = n_lost || m_lost ? 1 : 0;
+    DosBufReset(BUFR_COUNT);            /* vor der Fertigmeldung: wer    */
+                                        /* jetzt abschaltet, verliert nichts */
     screen("EINGABE=Neu starten  F3=Zur Eingabeaufforderung");
     at(5, 4, n_lost || m_lost ? "AT-DOS ist eingerichtet, aber nicht vollst\x84ndig."
                               : "AT-DOS ist eingerichtet.");

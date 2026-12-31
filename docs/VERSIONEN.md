@@ -636,6 +636,15 @@ derselbe Überlauf in `seg_compact` für Segmente in den obersten 64 KB. QEMU mi
 starten jetzt; mit 16 MB wie bisher. `main` hat eine andere Speicherverwaltung,
 die 6.9 läuft mit 256 MB.
 
+**Nachtrag: HPFS nach hartem Ausschalten** (31.12.2026, wie 6.9): Die Marke
+„in Benutzung“ lag bei HPFS wie die Daten im Platten-Cache. Ging der Rechner
+kurz nach dem Schreiben aus, konnte das Laufwerk beschädigt sein und als sauber
+gelten. `mod_state` schreibt sie jetzt sofort, „in Benutzung“ vor den Daten,
+„sauber“ nach ihnen; SETUP leert den Cache vor der Fertigmeldung. QEMU,
+Aktualisieren am LSI-Controller, bei der Fertigmeldung hart beendet: vorher
+1 Fehler in `hpfsck.py`, jetzt 0. Die falsche Marke selbst zeigte sich nur in der
+6.9, der Code ist derselbe. 5.8.2 hat den Fehler noch.
+
 **Nachtrag: Programmplätze** (gemeldet am 31.12.2026): „CMD.EXE ließ sich
 nicht starten“, während COREFONT lädt. Alle 10 Plätze waren belegt (CMD, GUI,
 REGSRV, PROGMAN, WINFILE, CONTROL, CTLDESK, CONHOST, COREFONT, WGET), ein

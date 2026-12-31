@@ -2327,6 +2327,8 @@ in kernel/blkmnt.c, offen auf 5.8), außerdem `MPTSCSI.SYS` (mit `scsihull.h`, `
 und die Treibersuche bei umgehängter Startplatte (`pre_alt` in preload.c, `boot_disk` in blkmnt.c).
 (397) erledigt 31.12.2026 (5.x und 5.9, offen in 5.8, eigener Fehler der 5.x) – Hänger mit vollen 16 MB:
 `kl_lo` in kernel/mem.c lief über, dazu `seg_compact` (`docs/VERSIONEN.md` „Hänger mit vollen 16 MB“).
+(398) erledigt 31.12.2026 (5.x und 5.9, offen in 5.8 und 6.8) – HPFS nach hartem Ausschalten beschädigt
+und trotzdem „sauber“: Marke sofort schreiben (main 9b21529c, `mod_state` in kernel/modfs.c, SETUP).
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push

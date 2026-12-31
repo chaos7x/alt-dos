@@ -323,12 +323,20 @@ void __far mod_prealloc(struct ifs_file __far *f, unsigned long size)
         f_out(f);
 }
 
-/* Sauber-Bit: on = 1 "in Benutzung" (vor dem ersten Schreiben), 0 sauber */
+/* Sauber-Bit: on = 1 "in Benutzung" (vor dem ersten Schreiben), 0 sauber.
+   Beides sofort auf die Platte wie bei FAT: "in Benutzung" vor allen
+   verzoegerten Daten, "sauber" erst nach ihnen. Blieb die Marke im Cache,
+   war HPFS nach einem harten Ende kaputt und galt als sauber (31.12.2026) */
+void __far kf_blk_flush(void);
+
 void __far mod_state(int drive, int on)
 {
+    if (!on)
+        kf_blk_flush();
     vol_lock(drive);
     ireq.n = (unsigned short)on;
     mod_call(drive, IFSM_STATE);
+    kf_blk_flush();
 }
 
 /* Laufwerk d (Partition, FAT passt nicht mehr - FORMAT /FS:HPFS) einem
