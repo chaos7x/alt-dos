@@ -2363,7 +2363,7 @@ Platz schneller gezählt (main 8d9787fc, apps/uhpfs*, apps/ugrow_hpfs.c, `count_
 (396) erledigt 31.12.2026 (5.x und 5.9) – `AHCI.SYS`, `E1000.SYS`, PCI im Kernel, geteilte
 Interrupts, 256 Farben über linearen Bildspeicher (VBE 2.0) in virtuellen Maschinen. Frühere
 Einträge „5.x kennt kein PCI“ gelten damit nur noch für den 286; andere PCI-Treiber von `main`
-nur auf Wunsch übernehmen. `REPLACE.EXE` liegt jetzt auf Diskette 6.
+nur auf Wunsch übernehmen. `REPLACE.EXE` und (nur 5.10) `TREE.EXE` liegen jetzt auf Diskette 6.
 Dazu `PCNET.SYS`, `ES137X.SYS` (mit `audlib.h`) und das Vorauslesen bis zum CD-Ende (`cd_end`
 in kernel/blkmnt.c, offen auf 5.8), außerdem `MPTSCSI.SYS` (mit `scsihull.h`, `scsilib.h`)
 und die Treibersuche bei umgehängter Startplatte (`pre_alt` in preload.c, `boot_disk` in blkmnt.c).

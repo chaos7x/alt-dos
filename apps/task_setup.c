@@ -467,8 +467,142 @@ static const char *const p_hint[P_N] = {
     "HPFS (wie OS/2): lange Namen, schnell bei gro\xE1" "en Verzeichnissen.",
     "Setup richtet auf FAT ein und wandelt danach um (zur\x81" "ck mit CONVERT)."
 };
+static const char p_neu[] = "Nicht formatieren (eigene Dateien bleiben)";
+static const char p_neuh[] = "Setup hebt die bisherigen Einstellungen in \\DOS\\BACKUP.nnn auf.";
 static const char *const p_fs[P_N] = { 0, "FAT", "HPFS", 0 };
 
+/* ---- Neu einrichten (6.10/5.10) ----
+   Liegt schon ein AT-DOS auf dem Ziel, fragt Setup: aktualisieren oder neu
+   einrichten, dort mit oder ohne Formatieren. Ohne kommen Startdateien,
+   Registry und Einstellungen der Oberflaeche nach \DOS\BACKUP.nnn, alles
+   andere bleibt liegen, auch Rechnername, Domaene, Firewall und Netz-
+   laufwerke (eigene Dateien in \DOS\SYSTEM) */
+static unsigned neu, had;               /* neu gewaehlt, AT-DOS war da   */
+static char bdir[] = "DOS\\BACKUP.001";
+
+static void bak_dir(void)               /* erster freier Name            */
+{
+    unsigned i;
+    for (i = 1; i < 1000; i++) {
+        bdir[11] = (char)('0' + i / 100);
+        bdir[12] = (char)('0' + i / 10 % 10);
+        bdir[13] = (char)('0' + i % 10);
+        mk(path, dst, bdir);
+        if (!is_dir(path))
+            break;
+    }
+}
+
+/* je Gruppe das Verzeichnis, dann seine Dateien und 0; 0 = Ende */
+static const char *const b_list[] = {
+    "", "CONFIG.SYS", "AUTOEXEC.CMD", 0,
+    "DOS\\SYSTEM\\CONFIG\\", "SYSTEM.REG", "SYSTEM.NEW", "SYSTEM.ALT", "SOFTWARE.REG",
+    "SOFTWARE.NEW", "SOFTWARE.ALT", "DEFAULT.REG", "DEFAULT.NEW", "DEFAULT.ALT", 0,
+    "DOS\\SYSTEM\\", "MIXER.INI", "CODECS.INI", 0,
+    "DOS\\", "WIN.INI", "SYSTEM.INI", "CONTROL.INI", "PROGMAN.INI", "ATPROG.INI",
+    "PROGRAMM.INI", "ATFILE.INI", "DATEIEN.INI", "MIDIMAP.INI", "ATREG.REG", "REG.DAT", 0,
+    0
+};
+
+/* 0 = alles gesichert; \DOS\GUI: Windows-Verzeichnis alter Installationen */
+static int bak_all(void)
+{
+    static char from[FAPI_PATHLEN];
+    const char *const *l = b_list;
+    const char *d;
+    unsigned gui, k;
+    int r = 0;
+    mk(path, dst, bdir);
+    if (!is_dir(path) && DosMkDir(path))
+        return -1;
+    while (*l) {
+        d = *l++;
+        for (; *l; l++)
+            for (gui = 0; gui < (same(d, "DOS\\") ? 2U : 1U); gui++) {
+                mk(from, dst, d);
+                mk(to, dst, bdir);
+                if (gui) {
+                    scat(from, "GUI\\", sizeof(from));
+                    scat(to, "\\GUI", sizeof(to));
+                }
+                scat(from, *l, sizeof(from));
+                if (!exists(from))
+                    continue;
+                if (gui && !is_dir(to))
+                    DosMkDir(to);
+                scat(to, "\\", sizeof(to));
+                scat(to, *l, sizeof(to));
+                k = DosMove(from, to);
+                if (k)
+                    r = -1;
+            }
+        l++;
+    }
+    return r;
+}
+
+/* 0 = aktualisieren, 1 = neu einrichten, 2 = anderes Laufwerk (ESC) */
+static unsigned ask_neu(int more)
+{
+    static char dr[3] = "C:";
+    static const char t[] = "Auf diesem Laufwerk ist schon ein AT-DOS eingerichtet:";
+    unsigned sel = 0, k;
+    screen(more ? "EINGABE=Fortsetzen  ESC=Anderes Laufwerk  F3=Setup beenden"
+                : "EINGABE=Fortsetzen  F3=Setup beenden");
+    dr[0] = (char)('A' + dst);
+    at(4, 4, t);
+    at(4, 5 + slen(t), dr);
+    at(6, 4, "Was soll Setup tun? Mit den Pfeiltasten markieren, mit der");
+    at(7, 4, "EINGABETASTE best\x84tigen.");
+    for (;;) {
+        VioWrtStrAtt(9, 6, "AT-DOS aktualisieren", sel ? A_BG : A_BAR);
+        VioWrtStrAtt(10, 6, "AT-DOS neu einrichten", sel ? A_BAR : A_BG);
+        fill(12, A_BG);
+        fill(13, A_BG);
+        if (sel) {
+            at(12, 4, "Alle Einstellungen beginnen neu. Ob Setup das Laufwerk dabei");
+            at(13, 4, "formatiert, w\x84hlen Sie auf der n\x84" "chsten Seite.");
+        } else
+            at(12, 4, "Ihre Einstellungen, Programme und Dateien bleiben erhalten.");
+        k = key();
+        if (k == K_F3)
+            leave();
+        if (k == 27 && more)
+            return 2;
+        if (k == K_UP || k == K_DOWN)
+            sel = k == K_DOWN;
+        if (k == 13)
+            return sel;
+    }
+}
+
+/* 6.x auf dem Ziel: nur neu einrichten. 0 = anderes Laufwerk (ESC) */
+static int page_v6(int more)
+{
+    unsigned k;
+    screen(more ? "EINGABE=Fortsetzen  ESC=Anderes Laufwerk  F3=Setup beenden"
+                : "EINGABE=Fortsetzen  F3=Setup beenden");
+    at(5, 4, "Auf dem Ziellaufwerk liegt AT-DOS");
+    at(5, 38, old6);
+    at(5, 39 + slen(old6), "f\x81r den 386.");
+    at(7, 4, "Seine Treiber passen nicht zu AT-DOS " ATDOS_VER ". Setup richtet AT-DOS");
+    at(8, 4, "deshalb neu ein. Ob es das Laufwerk dabei formatiert, w\x84hlen Sie");
+    at(9, 4, "auf der n\x84" "chsten Seite; formatiert wird es ganz sauber.");
+    at(11, 4, "Ohne Formatieren bleiben Ihre Dateien. Auch Programme der alten");
+    at(12, 4, "Version, die es hier nicht gibt, bleiben in \\DOS liegen und laufen");
+    at(13, 4, "nur auf einem 386.");
+    for (;;) {
+        k = key();
+        if (k == K_F3)
+            leave();
+        if (k == 13)
+            return 1;
+        if (k == 27 && more)
+            return 0;
+    }
+}
+
+/* more: 0 ohne ESC, 1 ESC = anderes Laufwerk, 2 ESC = zurueck */
 static int choose_fs(int more)
 {
     static char t[80], a[32];
@@ -492,7 +626,8 @@ static int choose_fs(int more)
         sel = ok[P_HPFS] && (fi.ptype == 0x07 || !ok[P_FAT]) ? P_HPFS : P_FAT;
     else
         sel = P_KEEP;
-    screen(more ? "EINGABE=Fortsetzen  ESC=Anderes Laufwerk  F3=Setup beenden"
+    screen(more == 2 ? "EINGABE=Fortsetzen  ESC=Zur\x81" "ck  F3=Setup beenden" :
+           more ? "EINGABE=Fortsetzen  ESC=Anderes Laufwerk  F3=Setup beenden"
                 : "EINGABE=Fortsetzen  F3=Setup beenden");
     at(4, 4, "Setup richtet AT-DOS auf diesem Laufwerk ein:");
     t[0] = (char)('A' + dst);
@@ -514,7 +649,7 @@ static int choose_fs(int more)
     at(6, 6, t);
     at(8, 4, "W\x84hlen Sie ein Dateisystem f\x81r das Laufwerk aus der Liste. Mit den");
     at(9, 4, "Pfeiltasten markieren, mit der EINGABETASTE best\x84tigen.");
-    if (more)
+    if (more == 1)
         at(11, 4, "Mit ESC w\x84hlen Sie ein anderes Laufwerk f\x81r AT-DOS.");
     r0 = 13;
     for (;;) {
@@ -522,11 +657,11 @@ static int choose_fs(int more)
             if (!ok[i])
                 continue;
             fill(r0 + n, A_BG);
-            VioWrtStrAtt(r0 + n, 6, p_txt[i], i == sel ? A_BAR : A_BG);
+            VioWrtStrAtt(r0 + n, 6, neu && i == P_KEEP ? p_neu : p_txt[i], i == sel ? A_BAR : A_BG);
             n++;
         }
         fill(r0 + n + 1, A_BG);
-        at(r0 + n + 1, 4, p_hint[sel]);
+        at(r0 + n + 1, 4, neu && sel == P_KEEP ? p_neuh : p_hint[sel]);
         k = key();
         if (k == K_F3)
             leave();
@@ -669,7 +804,27 @@ static void find_target(void)
         }
         /* Dateisystem waehlen (wie Windows NT): beibehalten, formatieren
            oder umwandeln; ESC -> Laufwerk waehlen */
-        if (choose_fs(n > 1))
+        mk(path, dst, "ATDOS.SYS");
+        had = !same(fi.fsname, "RAW") && exists(path);
+        neu = 0;
+        old6[0] = 0;
+        if (had)
+            find_v6();
+        if (old6[0]) {                  /* deren Treiber sind 386-Code   */
+            if (!page_v6(n > 1))
+                continue;
+            neu = 1;
+        } else if (had && up(cs[0]) != (char)('A' + dst)) {
+            /* laeuft das System vom Ziel, sind seine Dateien offen: nur
+               aktualisieren */
+            d = ask_neu(n > 1);
+            if (d == 2)
+                continue;
+            neu = d;
+        }
+        if (had && !neu) {
+            want_hpfs = 0;
+        } else if (choose_fs(had ? 2 : n > 1))
             continue;
         if (!is_target(dst))            /* nach FORMAT neu lesen        */
             continue;
@@ -1391,12 +1546,7 @@ static int write_config(int again)
     static char bak[FAPI_PATHLEN];
     mk(to, dst, "CONFIG.SYS");
     mk(cs2, src, "CONFIG.SYS");
-    if (old6[0] && !again) {            /* 6.x: sichern, dann wie neu   */
-        mk(bak, dst, "CONFIG.BAK");
-        if (exists(to) && copy_file(to, bak))
-            return -1;
-    }
-    if (!update || old6[0])
+    if (!update)
         return again ? gen_cfg(to, to, dst, 1) : gen_cfg(cs2, to, src, 0);
     if (!again) {
         mk(bak, dst, "CONFIG.BAK");
@@ -1424,11 +1574,7 @@ static int write_auto(void)
     int r = 0;
     char *p;
     mk(to, dst, "AUTOEXEC.CMD");
-    if (old6[0]) {
-        mk(cs2, dst, "AUTOEXEC.BAK");
-        if (exists(to) && copy_file(to, cs2))
-            return -1;
-    } else if (update && exists(to))
+    if (update && exists(to))
         mk(to, dst, "AUTOEXEC.NEW");
     mk(path, src, "AUTOEXEC.CMD");
     hi = DosOpen(path);
@@ -2059,8 +2205,8 @@ void main(void)
                       : "EINGABE=Weiter  F3=Setup beenden");
     at(4, 4, "Willkommen bei AT-DOS!");
     at(6, 4, "Setup richtet AT-DOS 5 auf der Festplatte Ihres Computers ein. Ist");
-    at(7, 4, "schon ein AT-DOS darauf, wird es aktualisiert; CONFIG.SYS und");
-    at(8, 4, "AUTOEXEC.CMD bleiben dann erhalten.");
+    at(7, 4, "schon ein AT-DOS darauf, k\x94nnen Sie es aktualisieren oder neu");
+    at(8, 4, "einrichten.");
     if (on_cd) {
         at(10, 4, "Alle Dateien liegen auf der Setup-CD. Mit F3 kommen Sie zur");
         at(11, 4, "Eingabeaufforderung (FDISK, FORMAT, CHKDSK, EDIT, ...).");
@@ -2095,11 +2241,15 @@ void main(void)
     }
     hw_names();
     mk(path, dst, "ATDOS.SYS");
-    update = exists(path);
+    had = exists(path);                 /* nach FORMAT nicht mehr        */
+    neu = neu && had;
+    update = had && !neu;
+    if (neu)
+        bak_dir();
     fb = 0;
     DosFreeSpace(dst, &fb);
     fr = fb >> 10;
-    if (!update && fr < kb_all + 64) {
+    if (!had && fr < kb_all + 64) {
         screen("F3=Setup beenden");
         at(5, 4, "Auf dem Ziellaufwerk ist nicht genug Platz frei.");
         at(7, 4, "Ben\x94tigt (KB):");
@@ -2109,23 +2259,6 @@ void main(void)
         while (key() != K_F3)
             ;
         leave();
-    }
-    if (update)
-        find_v6();
-    if (old6[0]) {                      /* deren Treiber sind 386-Code   */
-        screen("EINGABE=Neu einrichten  F3=Setup beenden");
-        at(5, 4, "Auf dem Ziellaufwerk liegt AT-DOS");
-        at(5, 38, old6);
-        at(5, 39 + slen(old6), "f\x81r den 386.");
-        at(7, 4, "Seine Treiber passen nicht zu AT-DOS " ATDOS_VER ". Setup schreibt deshalb");
-        at(8, 4, "CONFIG.SYS und AUTOEXEC.CMD neu. Die alten hei\xE1" "en danach CONFIG.BAK");
-        at(9, 4, "und AUTOEXEC.BAK. Eigene Zeilen \x81" "bernehmen Sie bitte von Hand.");
-        at(11, 4, "Ihre Dateien bleiben. Auch Programme der alten Version, die es hier");
-        at(12, 4, "nicht gibt, bleiben in \\DOS liegen und laufen nur auf einem 386.");
-        at(14, 4, "Ganz sauber wird es, wenn Sie das Laufwerk formatieren: F3, SETUP");
-        at(15, 4, "neu starten und das in der Liste der Dateisysteme w\x84hlen. Das");
-        at(16, 4, "l\x94scht alle Dateien darauf.");
-        wait_enter();
     }
     screen("EINGABE=Einrichten  F3=Setup beenden");
     at(5, 4, "Setup ist bereit:");
@@ -2138,10 +2271,15 @@ void main(void)
     at(7, 25 + slen(fi.fsname), ",");
     at(7, 27 + slen(fi.fsname), ns(fr >> 10));
     at(7, 27 + slen(fi.fsname) + slen(nb), " MB frei)");
-    at(8, 6, old6[0] ? "AT-DOS 6.x wird ersetzt, CONFIG.SYS und AUTOEXEC.CMD werden neu." :
-             update ? "Vorhandenes AT-DOS wird aktualisiert: in CONFIG.SYS bleibt alles"
+    at(8, 6, update ? "Vorhandenes AT-DOS wird aktualisiert: in CONFIG.SYS bleibt alles"
                     : "AT-DOS wird neu eingerichtet.");
-    if (update && !old6[0])
+    if (neu) {
+        static const char t[] = "Bisherige Einstellungen kommen nach";
+        mk(path, dst, bdir);
+        at(9, 6, t);
+        at(9, 7 + slen(t), path + 2);
+    }
+    if (update)
         at(9, 6, "Eigene, nur die Treiber werden neu (alte Fassung CONFIG.BAK).");
     at(11, 4, "CONFIG.SYS bekommt nur die Treiber, die ein Ger\x84t gefunden haben");
     at(12, 4, "(alle mit Erkl\x84rung in \\DOS\\CONFIG.TXT). Erkannt:");
@@ -2159,6 +2297,10 @@ void main(void)
     quit_rc = 1;
     screen("");
     at(5, 4, "Setup schreibt CONFIG.SYS und AUTOEXEC.CMD und \x81" "bertr\x84gt das System ...");
+    if (neu && bak_all()) {
+        msg("Die bisherigen Einstellungen lie\xE1" "en sich nicht alle sichern.");
+        leave();
+    }
     if (write_config(0) || write_auto()) {
         msg("CONFIG.SYS/AUTOEXEC.CMD konnten nicht geschrieben werden.");
         leave();
@@ -2185,7 +2327,7 @@ void main(void)
         copy_disk(k);
     }
     part_done = 0;
-    if (update) {
+    if (had) {
         old_icons();                    /* Symbole stecken im Programm   */
         old_names();
     }
