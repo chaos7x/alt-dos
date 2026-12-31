@@ -446,13 +446,25 @@ unsigned __far lnk_fapi(unsigned usel, unsigned op, unsigned p1, unsigned p2)
 
 /* Platz fuer eine leere Datei moeglichst am Stueck vorbereiten (DosNewSize,
    SYS fuer ATDOS.SYS); Module ohne IFSM_PREALLOC: nichts */
+void __far kf_kseg_free(unsigned sel);
+
 void __far mod_prealloc(struct ifs_file __far *f, unsigned long size)
 {
+    unsigned z;
     vol_lock(f->drive);
     f_in(f);
     ireq.pos = size;
     if (!mod_call(f->drive, IFSM_PREALLOC))
         f_out(f);
+    /* mit Nullen fuellen: ifs_setsize schreibt 512 Byte je Auftrag, und auf
+       ext3 ist jeder Auftrag eine Transaktion mit Schranken (8 MB: 40 s).
+       Hier 16 KB je Auftrag; was fehlt, und Fehler, holt ifs_setsize nach */
+    if (size > 0x8000UL && (z = kseg_alloc(0x4000UL)) != 0) {
+        while (size - f->size >= 0x4000UL &&
+               mod_write(f, f->size, z, 0, 0x4000U) == 0x4000)
+            ;
+        kf_kseg_free(z);
+    }
 }
 
 /* Sauber-Bit: on = 1 "in Benutzung" (vor dem ersten Schreiben), 0 sauber */
