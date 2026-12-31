@@ -1159,6 +1159,8 @@ läuft (Vorbild Windows NT/XP). Eigener Entwurf, FX-Prozess
   er und beendet sofort (`GnEndTask` hart: FX über DosProc PROC_KILL,
   Win16 wie TerminateApp). „Wechseln zu“ holt das Fenster nach vorn und
   verkleinert den Task-Manager (er liegt immer oben, WS_EX_TOPMOST).
+  Seit 6.10 (31.12.2026) enthält die CPU-Spalte auch die Threads eines Programms;
+  vorher stand der Medienplayer mit 0 % da.
 - **Prozesse**: DosProc(PROC_INFO3) je Platz, Threads zählen zum
   Prozess; CPU-Anteil aus der Rechenzeit zwischen zwei Messungen,
   Speicher Code + Daten + DosAllocSeg, bei DOS-Boxen ihre Seiten im
