@@ -13,6 +13,10 @@ Haken steht in der Registry unter
 `HKEY_LOCAL_MACHINE\SOFTWARE\AT-DOS\Separate-Process` (Wert `NAME.EXE`,
 DWORD 1) und gilt für das Programm dieses Namens, gleich, wie es startet.
 Bei Dateien, die sicher kein Win16-Programm sind, ist er grau.
+Bei FAPI-Programmen ist er grau und gesetzt (Wunsch des Nutzers,
+30.12.2026), weil sie immer im eigenen Speicher laufen; das ist nur
+Anzeige und kommt nicht in die Registry. Beim Verlassen der Befehlszeile
+stellt der Dialog beide Haken auf das neue Programm um. QEMU.
 
 **Für alle**: `SET WIN16PROC=1` in CONFIG.SYS oder vor `GUI`;
 `SET WIN16PROC=0` schaltet auch die Haken ab.

@@ -78,6 +78,8 @@ static void px_kill(int t)
         if (w16_trace)
             glogn("Kunde weg, Vertreter ", t);
         wt[t].state = WT_DEAD;              /* Hauptschleife raeumt auf   */
+        if (wt[t].show0)        /* endet, ohne ein Fenster zu zeigen      */
+            fx_wait = 0;        /* (laeuft schon): WinExec darf zurueck   */
     }
 }
 
@@ -379,6 +381,10 @@ static long px_proc(WORD o, WORD nw, WORD *w)
                 fmemcpy(MKFP(p->ssel, d), (void FAR *)lp, n);
             f->w[3] = p->csel;
             f->w[4] = d;
+            if (w[1] == 0x000D && w[2] > n)     /* GETTEXT: so viel passt */
+                f->w[2] = n;
+            if (w[1] == 0x000C)                 /* SETTEXT gekuerzt       */
+                *(BYTE FAR *)MKFP(p->ssel, d + n - 1) = 0;
             if (w[1] == 0x0001 || w[1] == 0x0081) {  /* Namen mitnehmen */
                 LPCSTR FAR *pp = (LPCSTR FAR *)MKFP(p->ssel, d + 22);
                 WORD e = d + n, e2;
@@ -861,9 +867,16 @@ int fx_start(LPCSTR path, LPCSTR args)
     if (k < 0)
         return EXEC_ERR_NOTFOUND;               /* keine Datei          */
     n = fstrlen(path);
-    if (n >= FAPI_PATHLEN)
+    if (n >= FAPI_PATHLEN - 2)
         return EXEC_ERR_NOTFOUND;
-    fmemcpy(fx_cmd, path, n);
+    for (a = 0; path[a] && path[a] != ' '; a++)
+        ;
+    a = path[a] == ' ';                         /* Leerzeichen: "..."   */
+    fx_cmd[0] = '"';
+    fmemcpy(fx_cmd + a, path, n);
+    n += a;
+    if (a)
+        fx_cmd[n++] = '"';
     a = fstrlen(args);
     if (a > FAPI_ARGLEN - 2)
         a = FAPI_ARGLEN - 2;

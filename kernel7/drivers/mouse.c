@@ -86,6 +86,21 @@ static int port_on(void)
     return ok;
 }
 
+/* Keine Maus: Anschluss wieder sperren. Bleibt er offen, haelt mancher
+ * Controller danach auch die Tasten zurueck (86Box, P3B-F) */
+static void port_off(void)
+{
+    uint32_t f = hal_irq_save();
+    int b = command_byte(0xA7);
+    if (b >= 0 && empty()) {
+        outb(0x64, 0x60);
+        empty();
+        outb(0x60, (uint8_t)((b & ~2) | 0x20));
+        empty();
+    }
+    hal_irq_restore(f);
+}
+
 static int send(uint8_t b)              /* Antwort oder -1 */
 {
     uint32_t f = hal_irq_save();
@@ -124,7 +139,8 @@ void mouse_start(void)
         send(0xF4);
         mouse_there = 1;
         dev_isa(NKDC_MOUSE, "MOUSE", "", 0x60, 1, 12, 0xFF);
-    }
+    } else
+        port_off();
     n = 0;
     state = 2;
 }

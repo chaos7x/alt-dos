@@ -360,6 +360,7 @@ static void film_start(unsigned i, const struct rm_play *p)
     if (f->audio && f->rate) {
         if (voice >= 0 && voice != (int)i)
             rx(RX_NOAUDIO, voice, 0, 0);
+        rx(RX_NOAUDIO, i, 1, 0);        /* war er abgestellt: wieder an   */
         sound_reset();
         voice = i;
         arate = f->rate;

@@ -19,6 +19,13 @@ abgearbeitet.
 
 `main` ist AT-DOS **6.9** (Datei `VERSION`), freigegeben sind 6.8.1
 (28.12.2026) und, für den 286, 5.8 (28.12.2026).
+**Die 6.9 ist seit 30.12.2026 eingefroren** (Entscheidung des Nutzers: „Jetzt
+einfrieren, Zweig später“): auf `main` kommen nur noch Fehlerbehebungen, dazu
+der schon bestellte Ausbau des Datei-Managers (Dateisystem, „Datenträger
+formatieren“). Den Zweig `6.9` gibt es erst, wenn die Durchsicht des alten
+Codes durch ist; danach folgen der letzte Testlauf und die Freigabe auf Wort
+des Nutzers.
+
 Die Win16-Schicht der Oberfläche ist breit aufgestellt: Jede API-Gruppe
 ist in der Testreihe gegen echtes Windows 3.1/3.11 gemessen
 (`docs/WIN16-TEST.md`), Office 4.x, OLE 2 bis zur In-Place-Aktivierung,
@@ -294,6 +301,251 @@ Entscheidungen des Nutzers (27./28.12.2026), auf `main` seit der Freigabe der
 - Neue PCI-Karten beim Start erkennen und den Treiber anbieten (`NEWHW.EXE`,
   28.12.2026, `docs/FUNKTIONEN.md`), seit 30.12.2026 ohne Neustart
   („Laden ohne Neustart“).
+
+- Verdichteter Ton (30.12.2026 auf `main`, `docs/CODEC.md`,
+  `docs/CODEC-AV.md`): MP3, AAC, ALAC, FLAC, Vorbis und ADPCM in PLAY,
+  Medienwiedergabe und Win16. Dazu am selben Tag (Entscheidung des Nutzers:
+  „PCM, AIFF, Opus und WMA“) PCM mit 24 und 32 Bit und Gleitkomma in beiden
+  Bytefolgen, AIFF, Opus und WMA 1/2. Neue Videoformate kommen nicht in die 6.9
+  (siehe 6.10).
+
+#### 6.10: Textprogramme nach `\DOS\COMMAND` (vorgemerkt)
+
+Entscheidung des Nutzers (30.12.2026): „Ja, in der 6.10“, gleich am Anfang, mit
+viel Zeit zum Testen. Vorbild ist Windows 9x: In `\DOS` bleiben Kern und
+grafische Programme, was für die Befehlszeile da ist, kommt nach
+`\DOS\COMMAND`. `\DOS\SYSTEM`, `\DOS\FONTS` und `\DOS\MDOS` bleiben. Noch kein
+Code, Beginn auf Wort des Nutzers. Zu tun:
+
+1. **Suchpfad**: Vorgabe `X:\DOS;X:\` im Kernel und in den Startdateien um
+   `X:\DOS\COMMAND` ergänzen, ebenso beim Aktualisieren in einer vorhandenen
+   CONFIG.SYS/AUTOEXEC.CMD.
+2. **Aktualisieren**: SETUP und SYS löschen oder verschieben die alten Dateien
+   in `\DOS` anhand der eigenen Dateiliste; fremde Dateien bleiben liegen.
+   ATSYS (`subdirs`), build.sh (`DOSFILES`, `HDDOS…`) und die Setup-CD
+   bekommen das Verzeichnis.
+3. **Feste Pfade in unseren eigenen Dateien** (Suche am 30.12.2026, nur
+   wörtlich geschriebene; zusammengesetzte Pfade kommen dazu): AT
+   (`task_at.c`), CMDHELP (`task_cmd.c`), WGET (`task_corefont.c`), HOSTNAME
+   (`task_ctlsys.c`), CONVERT und FORMAT (`task_diskman.c`), DOMJOIN, GPUPDATE
+   und NET (`task_logon.c`, `task_sshdom.c`), SETUP (`task_newhw.c`), PRINT
+   (`task_print.c`), CHKDSK (`task_scandisk.c`), SSHDOM (`task_sshsrv.c`),
+   TASKMAN (`kernel/kernel.c`), RBOX (`task_progman.c`, 5.x); in den
+   Prüfprogrammen MEM (`os2neu.c`) und SORT (`w32ptest.c`). Vorher je Programm
+   festlegen, wohin es gehört. GUI, PROGMAN, CONHOST, WINFILE, WRITE und
+   WINHELP bleiben in `\DOS`; POPUP und REGEDIT können beides.
+   Ein Nachsehen in `\DOS\COMMAND` als Ersatz für alte Pfade in fremden
+   Stapeldateien ist nicht nötig (Nutzer, 30.12.2026: keine anderen Benutzer).
+4. **DOS-Box** (Nachfrage des Nutzers, 30.12.2026): `\DOS\MDOS` bleibt, wie es
+   ist (Box-Kern, FreeCOM, MEM von FreeDOS, Abbilder, DOSBOX.INI). Die
+   gebundenen Programme mit DOS-Teil (`BINDAPPS`: MSD, DMESG, EDIT, FM, XCOPY …)
+   ziehen mit nach `\DOS\COMMAND`, eine Datei für beide Welten wie bisher.
+   Suchpfad der Box (Vorschlag, am Code nachgesehen): statt
+   `X:\DOS\MDOS;X:\DOS` künftig `X:\DOS\MDOS;X:\DOS\COMMAND`. `\DOS\MDOS` muss
+   vorn bleiben, denn das MEM von AT-DOS läuft in der Box nicht. `\DOS` kann
+   entfallen, dort liegt dann kein gebundenes Programm mehr. Dagegen spricht
+   nichts, zu ändern ist `apps/boxshell.asm`:
+   - `t_path`; `drvpos` passt weiter (Laufwerk bei `t_path+17`), `t_path2`
+     (60 Byte, Abbilder anderer DOS) reicht auch mit längstem Namen.
+   - Ein PATH aus der `AUTOEXEC.BAT` ersetzt den der Box. BOXSHELL stellt dann
+     nur `\DOS\MDOS` wieder voran (`ab_mdos`, `ab_pchk`, `t_bpath` mit
+     `BOXAUTO.BAT`). `\DOS\COMMAND` muss dort dazu, sonst fehlen in der Box
+     alle gebundenen Programme, auch wenn die `AUTOEXEC.BAT` `C:\DOS` nennt.
+
+#### 6.10: Setup-CD mit einem Ordner für alle Dateien (vorgemerkt)
+
+Wunsch des Nutzers (30.12.2026): „auf der cd sollte es egal sein. windows hatte
+alles in einem verzeichnis liegen (NT)“. Heute ist die CD ein Abbild der
+Disketten: Stamm = Diskette 1, dazu `\DISK2` bis `\DISK8`. Künftig liegen
+alle Dateien in einem Ordner (wie `\I386` bei NT) mit einer Dateiliste; die
+Aufteilung in Teile gilt nur noch für die Disketten. Noch kein Code, Beginn auf
+Wort des Nutzers. Am besten zusammen mit `\DOS\COMMAND`, weil beides eine Liste
+braucht, welche Datei wohin gehört. Umzubauen wäre (am Code nachgesehen,
+Vorschlag):
+
+1. **Dateiliste**: build.sh erzeugt sie aus den vorhandenen Listen
+   (`DOSFILES`, `SYSFILES`, `HDDOS…`, `HDSYS…`): Name, Zielverzeichnis, Größe.
+   Sie ersetzt auf der CD die `SETUP.ID` je Teil (Platzbedarf, Fortschritt,
+   Prüfung auf Vollständigkeit). Gleiche Namen mit verschiedenen Zielen (heute
+   `CONFIG.SYS`, `MEM.EXE` und `README.TXT`, je einmal in `\DOS\MDOS`) brauchen
+   in einem gemeinsamen Ordner einen eigenen Namen auf der CD.
+2. **Startfähiger Teil bleibt**: `ATDOS.SYS`, `CMD.EXE`, `CONFIG.SYS`, Treiber
+   und die Werkzeuge der Eingabeaufforderung (FDISK, FORMAT, CHKDSK) findet
+   das von der CD laufende System nur an ihrem üblichen Platz. Entweder liegen
+   sie doppelt auf der CD, oder Stamm und `\DOS` bleiben wie heute und nur die
+   Teile 2 bis 8 kommen in den Ordner.
+3. **SETUP** (`apps/task_setup.c`): Kopieren nach der Liste statt nach dem
+   Verzeichnisbaum (`copy_disk`, `visit`), CD an der Liste statt an
+   `\DISK2\SETUP.ID` erkennen (auch in `find_cd`), „Teil n“ in der Anzeige
+   fällt weg. Der Weg über Disketten bleibt daneben bestehen.
+4. **Feste Pfade**: die USB-Zeilen `\DISK5\DOS\SYSTEM` in der CONFIG.SYS der CD
+   (build.sh) und die übrigen Stellen mit `\DISKn`.
+5. **SYS von der CD** fände damit auch `BOXCODE.BIN` und die anderen Dateien
+   späterer Disketten; der Hinweis „fehlt noch BOXCODE.BIN“ gälte dann nur
+   noch für Diskette 1.
+
+Zu prüfen: Start von CD in QEMU und 86Box (P3B-F, SCSI und IDE), Einrichten
+und Aktualisieren, dazu der Weg über Diskette 1 mit CD und der über alle
+Disketten.
+
+#### 6.10: Video (vorgemerkt)
+
+Entscheidung des Nutzers (30.12.2026): „6.9 ist für audio. Video kommt 6.10“.
+Noch kein Code, Beginn auf Wort des Nutzers. Daneben legt die 6.10 die
+Grafikschnittstelle endgültig fest (Abschnitt „Trennung von Kernel und Subsystemen“, `docs/DDI.md`).
+
+- **Zuerst die Medien-Bibliothek** (Entscheidung des Nutzers, 30.12.2026: „Ja,
+  als Anfang der 6.10“; Gedanke wie QuickTime, viel kleiner): eine FAPI-Schicht
+  über dem Codec-Dienst mit Öffnen, Abspielen, Anhalten, Springen und Bild in ein
+  Fenster. PLAY, der Player und die Systemklänge nutzen sie, MCI für Win16 und
+  später Win32 sind dünne Hüllen darüber; die 7.x übernimmt sie als FAPI32.
+  Nicht darin: Effekte und frei steckbare Bausteine. Grundlage ist
+  `apps/codstr.c`, das heute in PLAY und `MEDIA.EXE` eingebunden wird. Dabei
+  anzupassen (am Code nachgesehen, 30.12.2026):
+  1. Zeitstempel und Spurnummer je Stück im Dateileser (`codec/reader.h`),
+     Takt nach dem Ton.
+  2. Bildausgabe in `codec/codec.h` als eigener Aufruf mit eigener Struktur;
+     `struct codec_req` hat kein Größenfeld, der Block sieht nicht, welche
+     Fassung der Rufer kennt. Die heutigen Dekoder bleiben unverändert.
+  3. Mehrere Ströme: `AV.COD` kann nur einen je geladenem Block (`CF_ONE`),
+     `codstr.c` und `codblk.c` halten eine Datei je Programm in globalen
+     Variablen.
+  4. Lesen auf Vorrat in eigenem Thread, weil der Dateileser auf Platte oder
+     Netz wartet. Je ein Thread für Lesen, Ton und Bild, nicht einer je
+     Baustein (`docs/KERNEL-7X.md` „Ideen aus Haiku“).
+  5. **Bildgenau** (Wunsch des Nutzers, 30.12.2026: „Schnitt, Frame genauer
+     stop“): Die Schnittstelle sieht von Anfang an genaues Anhalten und Springen
+     und das Einzelbild vor und zurück vor. Zeiten als ganze Zahl in der
+     Zeitbasis der Datei (Zähler/Nenner, 29,97 Bilder/s gehen in ms nicht auf),
+     dazu ein Index der Schlüsselbilder; hat die Datei keinen (`.MPG`), entsteht
+     er beim Durchsehen. Springen heißt: zum Schlüsselbild davor und bis zum
+     Ziel dekodieren, ohne zu zeigen. Ein Bild zurück kostet ebenso viel, wenn
+     die letzten Bilder nicht aufgehoben sind.
+  6. **Auf Erweiterung angelegt** (Vorgabe des Nutzers, 30.12.2026: „Den Unterbau
+     definitiv auf Erweiterung anlegen. Lieber zu großzügig als zu klein“), Ziel
+     ist die Postproduktion in der 7.x (unten). Jede Struktur trägt Größe und
+     Fassung und hat Reserven, Unbekanntes wird gemeldet statt geraten.
+     Vorgesehen (Vorschlag): beliebig viele Spuren, Längen und Zeiten mit 64 Bit,
+     Bildraten als Bruch, Ton über 16 Bit und mit mehr als zwei
+     Kanälen, Bildformate über 8 Bit 4:2:0 hinaus. Großzügig ist die
+     Schnittstelle, nicht der Speicher: Die 6.x baut und lädt nur, was sie
+     braucht, und lehnt den Rest sauber ab.
+  7. **Timecode** schon in der 6.10 (Nutzer, 30.12.2026: „der ist mitunter beim
+     Abspielen schon wichtig“). Einzelheiten als Vorschlag: Beginn aus der Datei
+     lesen, wo sie ihn nennt (bei MPEG-1 im Kopf jeder Bildgruppe, samt Marke für
+     Drop-Frame), sonst ab 00:00:00:00 zählen. Der Player zeigt wahlweise Zeit
+     oder Timecode und springt nach Eingabe. Bei 29,97 Bildern/s auch Drop-Frame
+     (es werden nur Nummern übersprungen, keine Bilder).
+  8. **AC-3** kommt mit dem Video (Entscheidung des Nutzers, 30.12.2026); der
+     Dekoder steckt in derselben FFmpeg-Quelle, das Mischen auf Stereo gibt es
+     schon (`codec/pcmout.h`).
+- **Vorschaubilder im Dateimanager** (Nutzer, 30.12.2026: „Vorschau passt noch
+  zur 6.10“): ein Bild aus dem Video über die Medien-Bibliothek (Schlüsselbild
+  suchen, eines dekodieren, verkleinern). Nur auf Anforderung oder im Leerlauf,
+  in eigenem Thread und abbrechbar, damit WINFILE auf langsamen Rechnern und
+  Netzlaufwerken nicht stockt. Beim Entwurf zu klären: wo die Vorschau
+  erscheint und ob fertige Bilder aufgehoben werden.
+- **Schneiden und Export** gehören zusammen und in die 7.x (Nutzer,
+  30.12.2026: „Das erwarte ich auch nicht von der 6“, „Export gehört auch
+  dazu“); kein Auftrag. Ohne neu zu verdichten geht Schneiden nur an
+  Schlüsselbildern; bildgenau und für den Export in ein anderes Format braucht
+  es Verdichter. Die 6.10 hält dafür nur den Platz frei: Neben Dateileser und
+  Dekoder sind Dateischreiber und Verdichter als weitere Modularten in der
+  Anmeldung (`CODECS.INI`, Registry) und in den Schnittstellen vorgesehen,
+  gebaut werden sie dort nicht. Patente und Lizenzen je Verdichter vorher klären.
+- **Postproduktion** für Video und Audio ist als Ziel der 7.x vorgemerkt (Nutzer,
+  30.12.2026: „Zumindest vormerken für 7.x“); kein Auftrag. Vom Nutzer genannt:
+  Proxys (kleine Arbeitskopien) und MXF als Behälter für den Austausch beim
+  Schnitt, OP1a und OP-Atom. Dazu als Vorschlag, noch nicht geprüft: DNxHD und
+  Motion-JPEG als Schnittformate, eine Schnittliste, die das Original nie ändert,
+  Austausch über EDL, Final-Cut-XML und zuletzt AAF.
+- **MPEG-1** (`.MPG`): Dekoder aus `rmagic/` (PL_MPEG, Festkomma). Pentium II/233
+  in 86Box 86 % mit Ton und Farbe bei 352×240 und 1.150 kbit/s
+  (`docs/REELMAGIC.md` „Last“).
+- **DivX 3** (MS-MPEG4 v3): libavcodec, wie bei `AV.COD`. Pentium II/233 grob
+  65–80 % bei 352×288 und 25 Bildern/s, dazu rund 1,5 MB RAM – aus gezählten
+  Befehlen geschätzt, nicht in 86Box gemessen. Über die Hälfte davon ist die
+  IDCT, dort lohnt sich ein eigener Kern.
+- Einbau als Dateileser und Dekoder im Codec-Dienst (`docs/CODEC.md`).
+- **Umfang** (Vorschlag, der Nutzer stimmt „im Prinzip“ zu, 30.12.2026): Die
+  6.10 bleibt bei den Formaten der Zeit. Weitere Kandidaten aus libavcodec sind
+  Indeo und die älteren Microsoft-Codecs (Cinepak gibt es schon,
+  `docs/MULTIMEDIA.md`); einzeln weder geprüft noch zugesagt.
+- **H.264/HEVC** aus MKV, MP4 und MOV gehören in die 7.x. Idee des Nutzers:
+  später „vielleicht als Backport“ für die 6.x, gedacht für VMs. Kein Auftrag;
+  vorher Rechenzeit, Speicher und Patente klären.
+- **Eigener Player** (Entscheidung des Nutzers, 30.12.2026: „Für 6.10 und
+  7.x“), Programm der Oberfläche über die FAPI, in der 7.x über FAPI32, beide aus
+  gemeinsamen Quellen. Aufbau: Menüleiste, Bild, schmale Leiste unten (wie
+  MPC-HC); im Vollbild blendet sich alles aus (wie IINA). Beide dienen nur als
+  Anschauung, kein Code daraus. Die 6.10 bekommt eine schlanke Fassung für die
+  alten Formate, die 7.x die große mit MKV, MP4 und MOV. Offen: ob er
+  `MEDIA.EXE` ersetzt oder daneben steht.
+- **Falle**: Es gibt `.MPG` mit DivX 3 in der MPEG-1-Hülle, ohne Hinweis im Kopf
+  und mit Bildern, die nicht an Paketgrenzen beginnen. Kennzeichen: keine
+  Startcodes 000001B3h/00h im Strom E0h. Wo das nächste Bild anfängt, zeigt nur
+  der Bitstand des Dekoders (hinter einem I-Bild 17 Bit Zusatzkopf, dann auf das
+  Byte aufrunden). So geprüft an 10.211 Bildern (am PC).
+
+#### 6.10: DOS-Spiele im Fenster (vorgemerkt)
+
+Idee des Nutzers (30.12.2026): „Für die 6.10 hätte ich noch Dos-Spiele im
+Fenster?“ Noch kein Code, Beginn auf Wort des Nutzers. Heute zeigt CONHOST nur
+Text; schaltet eine Box mit Fokus auf Grafik, geht sie ins Vollbild
+(`docs/GUI-NATIV.md` „Textsitzungen im Fenster“). Die Einschätzung stammt aus
+dem Code, nichts davon ist gebaut oder gemessen.
+
+**Schon da:**
+
+- Eine Grafik-Box rechnet hinten weiter: 13h und CGA auf einem Schatten im RAM,
+  planare Modi auf den vier Ebenen im Puffer, SVGA auf der Sicherung des
+  Bildes, soweit die Register einfach bleiben (`docs/DOSBOX.md` „Virtuelle
+  VGA, Stufe 2“). Die Zugriffe auf 13h und CGA kosten dabei keine Falle.
+- `VW_GFX` liest Ebenen, Register und Palette einer solchen Box, für SVGA
+  nicht. RMAGIC zeigt so schon das Bild eines laufenden Spiels samt Film.
+- Tasten, Ton und Takt folgen der Sitzung mit dem Fokus (`kfg`), nicht der
+  Karte, gelten also auch im Fenster.
+- `gdi_video` zeichnet Bilder ohne Umweg über eine Bitmap, auch vergrößert:
+  386DX/40, 160×120, 16 Farben in 11 ms (B12 in `docs/OPTIMIERUNG.md`).
+  Hochgerechnet rund 40 ms für 320×200.
+
+**Was fehlt:**
+
+1. **Moduswechsel ohne Karte.** Der Schatten entsteht erst, wenn die Box einmal
+   vorn war; INT 10h/00h und das Umstellen von Chain-4 warten auf die Karte
+   (`vga_want`, `vga_pout`). Nötig sind Registersätze je Modus, ein leerer
+   Schatten und die INT-10h-Dienste für Text und Punkte in Grafikmodi.
+2. **CONHOST zeichnet das Bild**: Ebenen in Punkte umrechnen, Startadresse und
+   Zeilenlänge aus dem CRTC beachten (Seitenwechsel), 1× und 2×, nur geänderte
+   Zeilen. Bei 16 und 256 Farben der Oberfläche muss die Palette des Spiels auf
+   die der GUI abgebildet werden.
+3. **Maus.** `VW_MOUSE` rechnet in Textzellen. Spiele brauchen Bildpunkte oder
+   rohe Bewegung, für Letztere muss das Fenster die Maus fangen, mit einer
+   Taste zum Loslassen.
+4. **Platz.** KTEXT3 hat noch 62 Byte frei, Neues gehört nach KTEXT6 (rund
+   24 KB frei). Der Puffer kostet 324 KB je Box, wie heute im Vollbild.
+
+**Modi:**
+
+| Modus | Aufwand | Grund |
+|---|---|---|
+| 13h (320×200, 256 Farben) | leicht | linearer Schatten, keine Falle beim Zeichnen |
+| CGA 4–6 | leicht | ebenso |
+| EGA/VGA mit 16 Farben (0Dh–12h) | mittel bis schwer | geht, solange ein Programm je Ebene schreibt; Schreibmodi 1–3, Bitmaske und mehrere Ebenen zugleich brauchen die Latches (unten) |
+| Mode X / Mode Y (DOOM) | schwer | Umstellen aus 13h und Latch-Kopien |
+| SVGA über VESA | schwer | Modus und Palette stecken im BIOS der Karte, das dafür nachgebildet werden müsste |
+
+**Latches**: Sie nachzubilden heißt, Zugriffe auf A0000h per Seitenfehler zu
+fangen und den Befehl selbst auszuführen. Das wurde am 12.11.2026 für Boxen
+hinten bewusst nicht gebaut, weil es je Byte eine Falle kostet und sich dort
+nicht lohnte. Für Spiele im Fenster fällt die Abwägung anders aus, brauchbar
+wäre es aber wohl nur auf schnellen Rechnern.
+
+**Vorschlag für die Reihenfolge**: G1 13h und CGA mit Tastatur und Ton, G2 Maus,
+G3 16 Farben, G4 Mode X, SVGA zuletzt oder gar nicht. Was ein Modus nicht
+kann, geht wie heute von selbst ins Vollbild. G1 bringt schon viele Spiele mit
+320×200 ins Fenster, DOOM erst G4. Vor G3 die Last messen (386DX/40, 486,
+P3B-F): die Box bekommt im Fenster nicht mehr die ganze Rechenzeit.
 
 #### Trennung von Kernel und Subsystemen (6.8, vorgemerkt)
 

@@ -5,6 +5,7 @@
 %define CO_IN     4096
 %define CO_FLAGS  0
 %define CO_CPU    386
-%define CO_NAME   "AT-DOS ADPCM"
+%define CO_NAME   "AT-DOS PCM"
 %define CO_FMTS   "msad imaw alaw ulaw"
+%define CO_MORE   "pcm pcmb"
 %include "codstart.inc"

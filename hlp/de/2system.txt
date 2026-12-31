@@ -115,7 +115,11 @@ Darunter wählen Sie das Aussehen der ganzen Oberfläche. Farben ändern Sie in 
 @nur 7
 @stichwort Verzeichnisse; Laufwerke; Ordner
 @alle
+@nur 6
+Links steht der Verzeichnisbaum, rechts der Inhalt des gewählten Verzeichnisses, oben die Laufwerke. Ein Klick auf ein Laufwerk wechselt dorthin, ein Doppelklick öffnet dafür ein neues Fenster. Ganz oben im Baum steht hinter dem Laufwerk sein Dateisystem, etwa FAT32 oder HPFS.
+@nur 7
 Links steht der Verzeichnisbaum, rechts der Inhalt des gewählten Verzeichnisses, oben die Laufwerke. Ein Klick auf ein Laufwerk wechselt dorthin, ein Doppelklick öffnet dafür ein neues Fenster.
+@alle
 
 * [[WF_KOPIE|Kopieren, verschieben, löschen]]
 * [[WF_ANSICHT|Ansicht, Suchen und Auswahl]]
@@ -174,6 +178,8 @@ Beim Ersetzen bleibt die alte Datei, bis die neue ganz kopiert ist.
 
 Gelöschte Dateien sind weg, es gibt keinen Papierkorb. Welche Rückfragen kommen, stellen Sie unter „Optionen/Bestätigen“ ein.
 
+Gibt es im Ziel schon eine Datei mit demselben Namen, fragt der Datei-Manager, ob er sie ersetzen soll: „Ja“ ersetzt diese, „Alle“ auch die übrigen, „Nein“ lässt sie stehen (beim Verschieben bleibt dann auch die Quelle), „Abbrechen“ beendet den Vorgang.
+
 @thema WF_ANSICHT Ansicht, Suchen und Auswahl
 @stichwort Suchen, Dateien; Sortieren; Auswählen, Dateien
 Im Menü „Ansicht“ wählen Sie, ob nur Namen oder alle Angaben erscheinen, und die Reihenfolge nach Name, Typ, Größe oder Datum.
@@ -182,7 +188,7 @@ Im Menü „Ansicht“ wählen Sie, ob nur Namen oder alle Angaben erscheinen, u
 Umschalt+Klick :: alles bis hierher
 Strg+Klick :: eine Datei dazu oder weg
 @nur 6
-Strg+/ :: alles
+Strg+/ :: alles (auf der deutschen Tastatur Strg+Umschalt+7)
 Strg+\ :: nichts
 @alle
 
@@ -198,15 +204,21 @@ Strg+\ :: nichts
 @thema WF_DISK Datenträger formatieren und benennen
 @nur 6
 @stichwort Formatieren, Diskette; Diskette kopieren; Datenträger benennen
-Das Menü „Datenträger“ kopiert, benennt und formatiert Disketten.
+Das Menü „Datenträger“ kopiert, benennt und formatiert Datenträger. Formatieren löscht alles darauf.
+
+== Datenträger formatieren
+Datenträger in :: das Laufwerk. Netzlaufwerke, CDs und das Startlaufwerk stehen nicht in der Liste.
+Speicherkapazität :: bei Disketten, was das Laufwerk kann. Wählen Sie den Wert, der auf der Diskette steht.
+Bezeichnung :: ein Name mit bis zu 11 Zeichen, darf leer bleiben
+Dateisystem :: nur bei Platten
+QuickFormat :: leert nur das Inhaltsverzeichnis und prüft den Datenträger nicht. Geht bei Disketten nur, wenn sie schon in dieser Größe formatiert sind.
+Systemdateien übertragen :: nur bei Festplatten; die Platte kann danach AT-DOS starten
+
+Festplatten teilen Sie im [[DISKMAN|Festplatten-Manager]] ein.
 @nur 7
 @stichwort Formatieren; Datenträger benennen; Partition
 Das Menü „Datenträger“ benennt und formatiert Laufwerke.
-@alle
 
-@nur 6
-Formatieren löscht alles auf dem Datenträger. Festplatten teilen Sie im [[DISKMAN|Festplatten-Manager]] ein.
-@nur 7
 Formatieren löscht alles auf dem Datenträger. Festplatten teilen Sie im [[DISKMAN|Festplatten-Manager]] ein.
 
 == Andere Dateisysteme
@@ -302,7 +314,7 @@ In der [[CONTROL|Systemsteuerung]] steht unter „Drucker“ neben jedem Anschlu
 @alle
 
 Anhalten, Fortsetzen :: den Anschluss der markierten Zeile
-Löschen :: den markierten Auftrag
+Löschen, Entf :: den markierten Auftrag
 
 Gedruckt wird auch, wenn der Druck-Manager nicht läuft. Welcher Drucker der Standard ist, stellen Sie in der [[CONTROL|Systemsteuerung]] ein.
 

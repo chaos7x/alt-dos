@@ -300,8 +300,8 @@ void main(void)
     TXT(8, 118, 50, 0xFFFF, "Datei:");
     TXT(60, 118, 208, ID_FILE, "");
     TXT(8, 130, 50, 0xFFFF, "Formate:");
-    TXT(60, 130, 208, ID_WHAT, "");
-    TXT(60, 146, 208, ID_NOTE, "");
+    DlgItem(&d, 60, 130, 208, 20, ID_WHAT, SS_LEFT | SS_NOPREFIX, "STATIC", "");  /* zwei Zeilen */
+    TXT(60, 152, 208, ID_NOTE, "");
     BTN(8, 54, ID_ONOFF, BS_PUSHBUTTON, "&Ausschalten");
     BTN(66, 58, ID_ADD, BS_PUSHBUTTON, "&Hinzuf\xFCgen...");
     BTN(128, 46, ID_REMOVE, BS_PUSHBUTTON, "&Entfernen");

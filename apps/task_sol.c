@@ -613,6 +613,7 @@ static void new_game(void)
     static WORD dt[8];
     WORD i, j, k = 0;
     BYTE t, p;
+    static BYTE vegas;                  /* st.score zaehlt nach Vegas    */
     long old = st.score;
     fapi_call(FAPI_RANDOM, (WORD)rn, sizeof(rn), 0);
     seed ^= rn[0] ^ rn[1] ^ rn[2] ^ rn[3];
@@ -641,8 +642,11 @@ static void new_game(void)
 #endif
     st.shown = 0;
     st.pass = 1;
-    st.score = optscore == 1 ? (won || running ? old : 0) - 52 : 0;
-    if (optscore == 1 && st.score < -30000L) st.score = -52;
+    if (optscore != 1) st.score = 0;
+    else if (!vegas) st.score = -52;    /* erstes Spiel nach Vegas       */
+    else st.score = won || running ? old - 52 : old;    /* nicht gespielt: */
+    vegas = optscore == 1;                              /* Einsatz gilt weiter */
+    if (vegas && st.score < -30000L) st.score = -52;
     secs = 0;
     nun = 0;
     running = won = drag = 0;

@@ -291,3 +291,27 @@ msgstr "|S&olid"
 
 msgid "\nDie Datei läßt sich nicht anlegen."
 msgstr "\nThe file can't be created."
+
+msgid "\nDieser Dateiname ist ungültig."
+msgstr "\nThis file name is not valid."
+
+msgid "\nDer Pfad ist nicht vorhanden."
+msgstr "\nThe path does not exist."
+
+msgid "\nDiese Datei gibt es nicht. Neu anlegen?"
+msgstr "\nThis file does not exist. Create it?"
+
+msgid "\nDiese Datei ist schreibgeschützt."
+msgstr "\nThis file is read-only."
+
+msgid "\nDie Datei läßt sich nicht anlegen."
+msgstr "\nThe file cannot be created."
+
+msgid "Die Schriftgröße muß eine Zahl sein."
+msgstr "The font size must be a number."
+
+msgid "Diese Schriftgröße läßt das Programm nicht zu."
+msgstr "The program does not allow this font size."
+
+msgid "Diese Schriftart gibt es nicht."
+msgstr "This font does not exist."

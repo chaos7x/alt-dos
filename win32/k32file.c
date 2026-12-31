@@ -132,7 +132,8 @@ K32 HANDLE WINAPI CreateFileA(LPCSTR name, DWORD acc, DWORD share, LPSECURITY_AT
 {
     HANDLE h;
     struct hnd *p;
-    u32 mode, attr = fl & 0x27, dh, exist;
+    u32 mode, attr = fl & 0x27, dh, exist, n;
+    char full[MAX_PATH];
     (void)sa; (void)tmpl;
     if (!name || !*name || disp < CREATE_NEW || disp > TRUNCATE_EXISTING) {
         err(name ? ERROR_PATH_NOT_FOUND : ERROR_INVALID_PARAMETER);
@@ -177,7 +178,7 @@ K32 HANDLE WINAPI CreateFileA(LPCSTR name, DWORD acc, DWORD share, LPSECURITY_AT
                 return INVALID_HANDLE_VALUE;
             dos(0x3E00, REGS->ax, 0, 0);
         }
-        if (!dos(0x3C00, 0, attr & 0x26, P0))
+        if (!dos(0x3C00, 0, attr, P0))
             return INVALID_HANDLE_VALUE;
         dh = REGS->ax;
     }
@@ -188,6 +189,9 @@ K32 HANDLE WINAPI CreateFileA(LPCSTR name, DWORD acc, DWORD share, LPSECURITY_AT
     p = h_get(h, H_FILE);
     if (fl & FILE_FLAG_DELETE_ON_CLOSE)
         p->fl |= FL_DEL;
+    /* voller Pfad: das Verzeichnis kann sich bis zum Schliessen aendern  */
+    if (!is_dev(name) && (n = GetFullPathNameA(name, sizeof(full), full, 0)) != 0 && n < sizeof(full))
+        name = full;
     if ((p->p = HeapAlloc(heap0, 0, slen(name) + 1)) != 0)
         scpy(p->p, name, MAX_PATH);
     err((disp == CREATE_ALWAYS || disp == OPEN_ALWAYS) && exist ? ERROR_ALREADY_EXISTS : 0);
@@ -202,12 +206,34 @@ void file_close(struct hnd *p)
         HeapFree(heap0, 0, p->p);
 }
 static struct hnd *fh(HANDLE h) { return h_get(h, H_FILE); }
+/* mit OVERLAPPED: die Stelle steht dort, fertig ist der Auftrag sofort   */
+static BOOL ov_begin(HANDLE h, LPOVERLAPPED ov)
+{
+    if (!ov)
+        return TRUE;
+    ov->Internal = ov->InternalHigh = 0;
+    if (ov->hEvent)
+        ResetEvent(ov->hEvent);
+    if (GetFileType(h) != FILE_TYPE_DISK)
+        return TRUE;
+    if (ov->OffsetHigh)
+        return fail(ERROR_INVALID_PARAMETER);
+    return dos(0x4200, fh(h)->v, ov->Offset >> 16, ov->Offset);
+}
+static BOOL ov_end(LPOVERLAPPED ov, u32 n)
+{
+    if (ov) {
+        ov->InternalHigh = n;
+        if (ov->hEvent)
+            SetEvent(ov->hEvent);
+    }
+    return TRUE;
+}
 
 K32 BOOL WINAPI ReadFile(HANDLE h, LPVOID p, DWORD n, LPDWORD done, LPOVERLAPPED ov)
 {
     struct hnd *f = h_get(h, 0);
-    u32 k, r = 0;
-    (void)ov;
+    u32 k, r = 0, want = n;
     if (done)
         *done = 0;
     if (!f)
@@ -216,6 +242,8 @@ K32 BOOL WINAPI ReadFile(HANDLE h, LPVOID p, DWORD n, LPDWORD done, LPOVERLAPPED
         return pipe_read(h, p, n, done);
     if (f->type != H_FILE)
         return fail(ERROR_INVALID_HANDLE);
+    if (!ov_begin(h, ov))
+        return FALSE;
     while (n) {
         k = n > W32E_IOSZ ? W32E_IOSZ : n;
         if (!dos(0x3F00, f->v, k, P0))
@@ -229,13 +257,14 @@ K32 BOOL WINAPI ReadFile(HANDLE h, LPVOID p, DWORD n, LPDWORD done, LPOVERLAPPED
         if (k < W32E_IOSZ)
             break;
     }
-    return TRUE;
+    if (ov && !r && want)               /* so meldet NT hier das Ende      */
+        return fail(ERROR_HANDLE_EOF);
+    return ov_end(ov, r);
 }
 K32 BOOL WINAPI WriteFile(HANDLE h, LPCVOID p, DWORD n, LPDWORD done, LPOVERLAPPED ov)
 {
     struct hnd *f = h_get(h, 0);
     u32 k, r = 0;
-    (void)ov;
     if (done)
         *done = 0;
     if (!f)
@@ -244,6 +273,8 @@ K32 BOOL WINAPI WriteFile(HANDLE h, LPCVOID p, DWORD n, LPDWORD done, LPOVERLAPP
         return pipe_write(h, p, n, done);
     if (f->type != H_FILE)
         return fail(ERROR_INVALID_HANDLE);
+    if (!ov_begin(h, ov))
+        return FALSE;
     while (n) {
         k = n > W32E_IOSZ ? W32E_IOSZ : n;
         mcpy(IOBUF, (const u8 *)p + r, k);
@@ -256,7 +287,7 @@ K32 BOOL WINAPI WriteFile(HANDLE h, LPCVOID p, DWORD n, LPDWORD done, LPOVERLAPP
             return fail(ERROR_DISK_FULL);
         n -= k;
     }
-    return TRUE;
+    return ov_end(ov, r);
 }
 K32 DWORD WINAPI SetFilePointer(HANDLE h, LONG d, PLONG hi, DWORD how)
 {
@@ -412,7 +443,14 @@ K32 HFILE WINAPI OpenFile(LPCSTR n, LPOFSTRUCT o, UINT m)
 /* ---- Verzeichnisse und Namen ------------------------------------------------ */
 static u32 del_gen;                     /* zaehlt Loeschen (FindNextFile)  */
 K32 BOOL WINAPI DeleteFileA(LPCSTR n) { path_in(n, 0); del_gen++; return dos(0x4100, 0, 0, P0); }
-K32 BOOL WINAPI RemoveDirectoryA(LPCSTR n) { path_in(n, 0); del_gen++; return dos(0x3A00, 0, 0, P0); }
+K32 BOOL WINAPI RemoveDirectoryA(LPCSTR n)
+{
+    if (!look(n))                       /* DOS meldet hier immer 3 (Pfad) */
+        return FALSE;
+    path_in(n, 0);
+    del_gen++;
+    return dos(0x3A00, 0, 0, P0);
+}
 K32 BOOL WINAPI CreateDirectoryA(LPCSTR n, LPSECURITY_ATTRIBUTES sa)
 {
     (void)sa;
@@ -421,7 +459,7 @@ K32 BOOL WINAPI CreateDirectoryA(LPCSTR n, LPSECURITY_ATTRIBUTES sa)
     path_in(n, 0);
     return dos(0x3900, 0, 0, P0);
 }
-K32 BOOL WINAPI CopyFileA(LPCSTR a, LPCSTR b, BOOL excl)
+static BOOL copy(LPCSTR a, LPCSTR b, BOOL excl, BOOL sync)
 {
     HANDLE s, d;
     char *buf;
@@ -437,6 +475,8 @@ K32 BOOL WINAPI CopyFileA(LPCSTR a, LPCSTR b, BOOL excl)
             if ((ok = WriteFile(d, buf, n, &w, 0)) == 0)
                 break;
         HeapFree(heap0, 0, buf);
+        if (ok && sync)                 /* die Quelle wird gleich geloescht */
+            ok = FlushFileBuffers(d);
         n = GetLastError();
         if (ok && GetFileTime(s, 0, 0, &t))
             SetFileTime(d, 0, 0, &t);
@@ -448,10 +488,13 @@ K32 BOOL WINAPI CopyFileA(LPCSTR a, LPCSTR b, BOOL excl)
         CloseHandle(d);
         if (!ok)
             DeleteFileA(b);
+        else if ((w = GetFileAttributesA(a)) != 0xFFFFFFFFUL && (w & 7))
+            SetFileAttributesA(b, w & 0x27);
     }
     err(n);
     return ok;
 }
+K32 BOOL WINAPI CopyFileA(LPCSTR a, LPCSTR b, BOOL excl) { return copy(a, b, excl, FALSE); }
 K32 BOOL WINAPI MoveFileA(LPCSTR a, LPCSTR b)
 {
     path_in(a, 0);
@@ -464,7 +507,7 @@ K32 BOOL WINAPI MoveFileA(LPCSTR a, LPCSTR b)
         return fail(ERROR_ALREADY_EXISTS);
     if (GetLastError() != ERROR_NOT_SAME_DEVICE)
         return FALSE;
-    return CopyFileA(a, b, TRUE) && DeleteFileA(a);
+    return copy(a, b, TRUE, TRUE) && DeleteFileA(a);
 }
 K32 BOOL WINAPI MoveFileExA(LPCSTR a, LPCSTR b, DWORD fl)
 {
@@ -850,12 +893,20 @@ K32 BOOL WINAPI FileTimeToDosDateTime(const FILETIME *f, LPWORD d, LPWORD t)
 }
 K32 VOID WINAPI GetLocalTime(LPSYSTEMTIME s)
 {
+    u16 h, c;
     dos(0x2A00, 0, 0, 0);
-    s->wYear = REGS->cx;
-    s->wMonth = REGS->dx >> 8;
-    s->wDay = REGS->dx & 0xFF;
-    s->wDayOfWeek = REGS->ax & 0xFF;
-    dos(0x2C00, 0, 0, 0);
+    do {                                /* Mitternacht dazwischen: noch einmal */
+        s->wYear = REGS->cx;
+        s->wMonth = REGS->dx >> 8;
+        s->wDay = REGS->dx & 0xFF;
+        s->wDayOfWeek = REGS->ax & 0xFF;
+        dos(0x2C00, 0, 0, 0);
+        h = REGS->cx;
+        c = REGS->dx;
+        dos(0x2A00, 0, 0, 0);
+    } while (s->wDay != (REGS->dx & 0xFF));
+    REGS->cx = h;
+    REGS->dx = c;
     s->wHour = REGS->cx >> 8;
     s->wMinute = REGS->cx & 0xFF;
     s->wSecond = REGS->dx >> 8;

@@ -3,7 +3,7 @@
  *
  * Kein Win32: die Namen von Windows 3.1 zeigen auf die Aufrufe der Oberflaeche
  * (kernel7/gui/atgui.h, docs/GUI-REFERENZ.md), was sie nicht hat, steht in win.c. Nur,
- * was Minesweeper, Reversi, Kartei und Paintbrush benutzen.
+ * was Kartei und Paintbrush benutzen.
  *
  * WORD und short bleiben 16 Bit (Dateiaufbauten), int, UINT und alle Griffe haben 32.
  * Wie in den Quellen erwartet, stecken Koordinaten als zwei Worte in lParam. */
@@ -118,6 +118,7 @@ typedef struct { BYTE cBytes; char szPathName[128]; } OFSTRUCT;
 #define OF_SHARE_DENY_NONE 0x40
 #define HFILE_ERROR     (-1)
 #define OF_CREATE       0x1000
+#define OF_EXIST        0x4000
 #define COLOR_BTNHIGHLIGHT 20
 #define DT_TOP          0
 #define DT_NOCLIP       0x100
@@ -130,6 +131,7 @@ typedef struct { BYTE cBytes; char szPathName[128]; } OFSTRUCT;
 #define IDC_CROSS       ((LPCSTR)32515)
 
 /* --- dieselben Aufrufe wie in der Oberflaeche */
+#define OemToAnsi       GuiOemToAnsi
 #define BeginPaint      GuiBeginPaint
 #define EndPaint        GuiEndPaint
 #define GetDC           GuiGetDC

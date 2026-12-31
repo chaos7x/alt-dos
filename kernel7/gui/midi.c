@@ -18,6 +18,7 @@ static struct {
     uint32_t n, div, ntrk;
     struct trk t[NTRK];
     uint32_t tick, tempo, tempo0;
+    uint8_t smpte;                      /* die Zeit steht fest, Tempo gilt nicht */
     uint64_t us, len;                   /* Stand der Auswertung, Laenge */
     struct job j;
     uint64_t t0;                        /* Uhr bei Stelle 0 */
@@ -184,7 +185,7 @@ static void step(struct trk *k, int out)
         len = vlq(k);
         if (len > k->end - k->pos)
             len = k->end - k->pos;
-        if (d1 == 0x51 && len >= 3)
+        if (d1 == 0x51 && len >= 3 && !m.smpte)
             m.tempo = be32(k->pos - 1) & 0xFFFFFF;
         if (d1 == 0x2F)
             k->done = 1;
@@ -361,7 +362,8 @@ unsigned sq_open(const char *path)
         return MCIERR_INVALID_FILE;
     }
     m.tempo0 = 500000;
-    if (m.div & 0x8000) {               /* SMPTE: Ticks je Sekunde */
+    m.smpte = m.div >> 15;
+    if (m.smpte) {               /* SMPTE: Ticks je Sekunde */
         m.div = (256 - (m.div >> 8)) * (m.div & 0xFF);
         m.tempo0 = 1000000;
         if (!m.div)

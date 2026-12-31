@@ -775,6 +775,12 @@ DirWndProc(
       break;
 
    case WM_VKEYTOITEM:
+      // deutsche Tastatur: der Schraegstrich ist Umschalt+7
+      if (GET_WM_VKEYTOITEM_CODE(wParam, lParam) == '7' && GetKeyState(VK_CONTROL) < 0 &&
+          GetKeyState(VK_SHIFT) < 0) {
+         SendMessage(hwndFrame, WM_COMMAND, GET_WM_COMMAND_MPS(IDM_SELALL, 0, 0));
+         return -2;
+      }
       switch (GET_WM_VKEYTOITEM_CODE(wParam, lParam)) {
       case VK_ESCAPE:
          bCancelTree = TRUE;
@@ -785,6 +791,7 @@ DirWndProc(
          return -2;
 
       case 0xDC:        /* Ctrl-\ */
+      case 0xDB:        /* deutsch: AltGr und die Taste rechts der 0 */
          SendMessage(hwndFrame, WM_COMMAND, GET_WM_COMMAND_MPS(IDM_DESELALL, 0, 0));
          return -2;
 

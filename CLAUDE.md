@@ -9,13 +9,17 @@ Sprache im Projekt: Deutsch (Kommentare, Commits, Doku).
 
 Keinen Klarnamen des Nutzers in Doku, Code oder Commits (Wunsch des
 Nutzers, 19.11.2026) – „der Nutzer“ bzw. GitHub-Name `chaos7x`.
+Seit 30.12.2026 strenger (gewünscht): in Doku, Quelltext-Kommentaren,
+Release-Texten und Commit-Beschreibungen keine Namen von Personen und keine
+wörtlichen Zitate mit Namen, sondern neutral („gewünscht“, „entschieden am …“).
+Ausnahme: Urheber- und Lizenzvermerke fremden Codes bleiben vollständig.
 
 Lizenz (Entscheidung des Nutzers): **GPL-2.0-or-later** für das ganze
 Projekt, wie der FreeDOS-Kernel (`LICENSE`, SPDX-Zeile in jeder Quelldatei
 – neue Dateien bekommen sie auch). Grund: Ableger sollen offen bleiben,
 die Arbeit geht nicht verloren, wenn jemand anderes fortsetzt. Fremder
 Code darf übernommen werden – Herkunft je Übernahme vermerken (Datei,
-Projekt, Lizenz): FreeDOS (meist GPLv2+), 86Box (Lizenz je Datei prüfen), bzip2 (BSD-artig, `LICENSES/bzip2-1.0.6.txt`, `apps/bz2*.c`), libmad (GPLv2+) und minimp3 (CC0), beide `codec/mp3/`, FFmpeg (LGPL-2.1+, nur ohne GPL-Teile, `codec/av/`), WINFILE von Microsoft (MIT, `LICENSES/winfile-MIT.txt`, `kernel7/winfile/`),
+Projekt, Lizenz): FreeDOS (meist GPLv2+), 86Box (Lizenz je Datei prüfen), bzip2 (BSD-artig, `LICENSES/bzip2-1.0.6.txt`, `apps/bz2*.c`), osFree (BSD-3, `apps/othello.c`), libmad (GPLv2+) und minimp3 (CC0), beide `codec/mp3/`, FFmpeg (LGPL-2.1+, nur ohne GPL-Teile, `codec/av/`), WINFILE von Microsoft (MIT, `LICENSES/winfile-MIT.txt`, `kernel7/winfile/`),
 Linux (GPLv2-only: nicht zusammen mit GPLv3-Code), GRUB (GPLv3+: macht das
 Ganze zu v3 – vorher fragen). Wine (LGPL) als abgegrenztes Teilsystem
 neben dem Kernel. Grundsatz bleibt: fremder Code passt selten zum
@@ -139,7 +143,7 @@ stabil und ressourcenschonend“): **Hauptmaschine die 486 in 86Box mit
 laufen, auch zwei DOS-Boxen; **386SX mit 2 MB nur noch Rauchtest**
 (starten, FAPI-Programme, Kopieren, CHKDSK, eine Box), Platz und Tempo
 werden nicht mehr darauf zugeschnitten; Obergrenze der P3B-F. Grund:
-eine Box kostet ~660 KB (mit FreeDOS mehr), jeder Trap und jeder TLB-
+eine Box kostet ~660 KB (mit FreeDOS mehr; seit 6.9 nur, was sie benutzt, `docs/DOSBOX.md`), jeder Trap und jeder TLB-
 Verlust beim Taskwechsel (CR3 je Task) kostet auf dem SX spürbar;
 Vorbilder der Zeit (Windows 3.1 erweitert, OS/2 2.0) brauchten real
 4–8 MB. Der Kernel bleibt trotzdem schlank (Leitlinie 6.0).
@@ -187,7 +191,7 @@ Setup-Disketten (Verlauf in `docs/VERSIONEN.md`): `copy_files` = Diskette 1,
 `copy_extra` = Diskette 2, Disketten 3/4 über `HDDOS3`/`HDDOS4`/`HDMDOS`, Diskette 5
 (seit 12.12.2026) Dateisystem-Module über `HDSYS5`, seit 14.12.2026
 auch `\DOS` über `HDDOS5` (PS/PSTREE/TOP/SYSINFO, CONHOST/NET, CALC, CLOCK, CONTROL, Diskette 3 war voll; seit 15.12.2026 abends auch NET1/REGSRV in `\DOS\SYSTEM`, Platz für TYPELIB im GUI.EXE; seit 16.12.2026 der x87-Emulator `EMU387.SYS`, `docs/OPTIMIERUNG.md` D3; seit 17.12.2026 `PRINTMAN.EXE`, Diskette 4 war voll; seit 22.12.2026 `NOTEPAD.EXE`, Diskette 3 war voll; seit 17.12.2026 abends `FC.EXE`, dafür `EXT.IFS` auf Diskette 1 – SETUP bietet ext ohne Diskettenwechsel an –, und `UEXTCV.EXE` für CONVERT FAT <-> ext2/ext3; seit 17.12.2026 spät die Netzprogramme samt `TCPIP.SYS`, FM, LESS, MSD, PLAY, MIXER – Diskette 1 hatte 1 KB frei, Kern-OS bleibt dort, Entscheidung des Nutzers, `docs/FUNKTIONEN.md`; seit 24.12.2026 `COMMAND4.COM` (`HDMDOS5`), Diskette 3 war voll; seit 23.12.2026 Diskette 6 über `HDDOS6`: PROGMAN, ATSAVER.SCR, CTLSYS, CTLDESK, UGROW, CPLRUN, Klänge u. a., `docs/MEHRSPRACHIG.md`; seit 26.12.2026 Diskette 7 über `HDDOS7`: neues Zubehör der Oberfläche, EXPAND, BZIP2, XZ, kleine Linux-Werkzeuge (`apps/targ.h`), DISKMAN, DEVMGR, CTLMIDI, CTLAWE, MSD, seit 27.12.2026 über `HDSYS7` die Meldungsdateien der OS/2-Schicht und `BOXCODE.BIN`, seit 28.12.2026 randvoll: Neues auf Diskette 6 oder 1, `CMP.EXE` ist deshalb auf 6);
-29.12.2026 für POPUP umverteilt: POPUP und MIXER auf 4, SNTP und UPTIME auf 6, ARP und ROUTE auf 7, WHOIS und NC auf 1, PSTREE auf 2, ANSI auf 3; **seit 29.12.2026 Diskette 8** über `HDDOS8`/`HDSYS8` (S3.SYS, S3.GDR, TDFX.SYS, TDFX.GDR; am selben Tag Ton/Medien, SSH-Server, CURL, TCPDUMP, WHOIS, NC, WATCH, POPUP, DOMJOIN, GPUPDATE und die osFree-Spiele von 1 und 3 bis 7 hierher, dort ist wieder Platz; seit 30.12.2026 auch DEFRAG von 1 und ZOO von 2): Neues dorthin, SETUP kann höchstens acht (`NDISK`);
+29.12.2026 für POPUP umverteilt: POPUP und MIXER auf 4, SNTP und UPTIME auf 6, ARP und ROUTE auf 7, WHOIS und NC auf 1, PSTREE auf 2, ANSI auf 3; DISKCOMP, EJECT und VESA seit 31.12.2026 auf 6; **seit 29.12.2026 Diskette 8** über `HDDOS8`/`HDSYS8` (S3.SYS, S3.GDR, TDFX.SYS, TDFX.GDR; am selben Tag Ton/Medien, SSH-Server, CURL, TCPDUMP, WHOIS, NC, WATCH, POPUP, DOMJOIN, GPUPDATE und die osFree-Spiele von 1 und 3 bis 7 hierher, dort ist wieder Platz; seit 30.12.2026 auch DEFRAG von 1 und ZOO von 2): Neues dorthin, SETUP kann höchstens acht (`NDISK`);
 neue Werkzeuge nur auf späteren Disketten bzw. der Platte eintragen
 (`HDDOS`, `HDDEMO`) – Diskette 1 hat noch 4,5 KB (30.12.2026, DMESG ist jetzt gebunden, neu `CMDHELP.EXE` =
 Text von HELP; CL.GDR, M64.GDR, S3V.GDR und W32.GDR seitdem auf 8; Diskette 5 nur 1,5 KB, `WD33C93.SYS` seitdem auf 4), sparsam bleiben. Neue Netzkartentreiber in
@@ -349,8 +353,8 @@ Wiederaufnahme“ (`docs/TREIBER.md` „APM-Schlaf“).
   am Format in beiden),
   `mkkbl.py` (alle Tastaturbelegungen: `.KBL`-Dateien und `kbd_gr.h` für den
   Kernel – Belegungen nur dort ändern)
-- `osfree/` – Win16-Zubehör aus osFree (Kartei, Reversi, Minesweeper,
-  Paintbrush; BSD-3/LGPL-2.1+, Herkunft und Änderungen in
+- `osfree/` – Win16-Zubehör aus osFree (Kartei, Paintbrush; Reversi und
+  Minesweeper seit 6.9 in `apps/`; BSD-3/LGPL-2.1+, Herkunft und Änderungen in
   `osfree/README.md`), gebaut ohne Watcom-Bibliotheken (`osf_app` in
   build.sh, `osfree/w16libc.c`), Diskette 5. Im kleinen Modell Zeiger
   an `LPARAM`/`wsprintf` immer `(LPSTR)` (21.12.2026)
@@ -1152,7 +1156,8 @@ Was zu einer späteren Version gehört, nicht vorziehen, sondern nachfragen.
 
 ## Lehren (Kurzfassung, Einzelheiten in den Dokumenten)
 
-- QEMU prüft Segmentgrenzen nicht und ist bei Hardware nachsichtig –
+- QEMU prüft Segmentgrenzen nicht, lässt auch Zugriffe über den Selektor 0
+  (NULL-Zeiger) durch und ist bei Hardware nachsichtig –
   Abstürze oft nur in 86Box; in QEMU eine Grenzprüfung (LSL) einbauen,
   sie zeigt die Stelle. QEMU 8.2 springt in 16 Bit über 64 KB falsch
   (wrapcheck). SeaVGABIOS ist kein Maßstab. Emulatoren bilden
@@ -1165,6 +1170,9 @@ Was zu einer späteren Version gehört, nicht vorziehen, sondern nachfragen.
 - NASM: in Makros ist `%4` ein Parameter, kein Modulo (`& 3`);
   32-Bit-Adressen mit Fixup (`[ebx*4+tab]`) setzt wlink falsch –
   Tabellenadresse 16 Bit in ein Register (`docs/KERNEL.md`).
+- Watcom: `p.x >>= 1` auf einem 32-Bit-Feld einer `static __far`-Struktur
+  verliert beim zweiten Befehl das ES-Präfix und verändert DS (gui/mmsystem.c,
+  30.12.2026) – über eine lokale Variable schieben;
 - Watcom: `switch` im Startcode (ITEXT) wird eine Sprungtabelle relativ
   zu ITEXT statt CGROUPI (PTEXT davor) – if-Kette, build.sh prüft
   (pnp.c, `docs/INIT-SEGMENT.md`); `"\x94\xE1e"` – Escape vor Hex-Buchstaben mit `" "` trennen;
@@ -1172,6 +1180,8 @@ Was zu einer späteren Version gehört, nicht vorziehen, sondern nachfragen.
   unsigned kürzt ohne Warnung; Konstanten über 32.767 mit `U`, Größen mit
   NTASK als `unsigned long`; `2 * n` mit n = 8000h ist 0;
   `(unsigned)(0x10000UL - 0)` ist 0; `__far` gilt je Zeiger einzeln;
+  lokaler `__far`-Zeiger = `MK_FP(Konstante, 0)` in einer großen Funktion kann ohne
+  Segment bleiben (swap.c `next_p`: `*(… __far *)MK_FP(…)` direkt);
   `c ? ks_1 : ks_2` mit `__based` liest aus DS (auf `__far` casten);
   Eingänge aus LTEXT als `extern char x[]`.
 - Treiber: SS ≠ DS – keine Adressen lokaler Variablen weitergeben, W112
@@ -1230,8 +1240,8 @@ Was zu einer späteren Version gehört, nicht vorziehen, sondern nachfragen.
 | `docs/GUI-NATIV.md` | eigene GUI-Programme, Zeichenschicht, Tempo |
 | `docs/WIN16-TEST.md` | Testreihe Win16-API: Abdeckung, Vergleich mit Windows 3.1, Prüfsteine, Lücken bis zur 6.8 (R_GAP, 27.12.2026: Schriftdaten in `gui/g16y.c`, sonst `gui/u16y.c`) |
 | `docs/MULTIMEDIA.md` | Multimedia 6.6/5.6: Klang der Systemsteuerung, Systemklänge, Aufnahme, CD-Audio, AVI; 6.8: MIDI-Eingang, MIDI-Mapper (`CTLMIDI`, `MIDIMAP.INI`), Klangbank der AWE (`CTLAWE`, `apps/awebank.c`), Dekoder `gui/vdec.c` (auch über IC*), MCIWnd; 6.9: Lautstärken in `MIXER.INI` (`include/mixini.h`) – Stufen und Stand |
-| `docs/CODEC.md` | 6.9 (30.12.2026): MP3-Dekoder als flacher 32-Bit-Block `MP3.COD` für `PLAY`; Schnittstelle `codec/codec.h` (6.x und 7.x), Lader `apps/codblk.c`, Bau `codec/build.sh`, Wahl des Dekoders, Messwerte, Prüfung `tests/codec/`; Codec-Dienst: Dateileser `*.RDR` (`codec/reader.h`, `codec/rd/`), Programmseite `apps/codstr.c` (PLAY, MEDIA), Anmeldung `CODECS.INI` = Registry `Control\MediaCodecs`, `CODECS.EXE`; ADPCM `codec/wave/` (`WAVE.COD`), ACM für Win16 `MSACM.DLL` (`gui/acm.c`, Exporte `gui/msacm.txt`, Prüfprogramm ACMTEST); verdichteter Ton unter waveOut, MCI, sndPlaySound und AVI `gui/mmdec.c` + `WAVEDEC.DLL` (Prüfprogramm WAVETEST), Fenster `CTLCODEC.EXE`, Liste ändern `apps/codedit.c` |
-| `docs/CODEC-AV.md` | 6.9 (30.12.2026): libavcodec (FFmpeg 8.0, LGPL-2.1+) als fertiger Block `codec/av/AV.COD` (AAC-LC, ALAC, FLAC, Vorbis) auf Diskette 8, neu bauen mit `codec/av/build-av.sh` (nach jeder Änderung in `codec/av/` oder an `codec.h`), Größe, Speicher, Rechenzeit, Lizenz, AAC-Patente |
+| `docs/CODEC.md` | 6.9 (30.12.2026): MP3-Dekoder als flacher 32-Bit-Block `MP3.COD` für `PLAY`; Schnittstelle `codec/codec.h` (6.x und 7.x), Lader `apps/codblk.c`, Bau `codec/build.sh`, Wahl des Dekoders, Messwerte, Prüfung `tests/codec/`; Codec-Dienst: Dateileser `*.RDR` (`codec/reader.h`, `codec/rd/`), Programmseite `apps/codstr.c` (PLAY, MEDIA), Anmeldung `CODECS.INI` = Registry `Control\MediaCodecs`, `CODECS.EXE`; PCM (8–32 Bit, Gleitkomma, beide Bytefolgen) und ADPCM `codec/wave/` (`WAVE.COD`), AIFF/ASF im Dateileser, Mischen auf Stereo und Halbieren der Rate `codec/pcmout.h`, ACM für Win16 `MSACM.DLL` (`gui/acm.c`, Exporte `gui/msacm.txt`, Prüfprogramm ACMTEST); verdichteter Ton unter waveOut, MCI, sndPlaySound und AVI `gui/mmdec.c` + `WAVEDEC.DLL` (Prüfprogramm WAVETEST), Fenster `CTLCODEC.EXE`, Liste ändern `apps/codedit.c` |
+| `docs/CODEC-AV.md` | 6.9 (30.12.2026): libavcodec (FFmpeg 8.0, LGPL-2.1+) als fertiger Block `codec/av/AV.COD` (AAC-LC, ALAC, FLAC, Vorbis, Opus, WMA 1/2) auf Diskette 8, neu bauen mit `codec/av/build-av.sh` (nach jeder Änderung in `codec/av/` oder an `codec.h`), Größe, Speicher, Rechenzeit, Lizenz, AAC-Patente |
 | `docs/WINHELP.md` | Hilfe WINHELP.EXE: HLP-Format, Anbindung über WinHelp()/GnHelpReq, Stufen, Stand; eigene Hilfe (6.8, 26.12.2026): Texte `hlp/de`, `hlp/en` (Thema je Programm der Oberfläche in beiden, bei neuen Tasten/Menüs nachziehen), `tools/mkhlp.py`, `include/athelp.h` |
 | `docs/REGISTRY.md` | Registry-Dienst |
 | `docs/REGEDIT.md` | REGEDIT.EXE: Kommandozeile, Textmodus, Fenster (6.x und 5.x umgesetzt 15.12.2026) |

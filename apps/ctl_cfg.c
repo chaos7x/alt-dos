@@ -58,6 +58,9 @@ static short cfg_load(void)
             cfg_n += r;
         }
         DosClose(h);
+    } else if (h != FAPI_ERROR) {
+        cfg_free();                     /* gibt es, ist aber gesperrt     */
+        return 0;
     }
     cfg_n0 = cfg_n;
     return 1;
@@ -133,8 +136,7 @@ static short cfg_out(const char *path)
             return 0;
         }
     }
-    DosClose(h);
-    return 1;
+    return !FAPI_FAILED(DosClose(h));
 }
 /* s..e -> t; t darf nicht tmp sein. Vor der ersten Aenderung die Datei als
    CONFIG.BAK ablegen */

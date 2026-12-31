@@ -103,7 +103,7 @@ static DWORD cur_topic = HLP_NONE;  /* TOPICPOS des Themenkopfs           */
 static DWORD next_off, prev_off;    /* Blaettern (Themenoffset)            */
 static DWORD contents_off = HLP_NONE;   /* HELP_SETCONTENTS               */
 static BYTE browse;                 /* BrowseButtons()                     */
-static char ubtn_mac[NUBTN][80];
+static char ubtn_mac[NUBTN][160];
 static char ubtn_id[NUBTN][24];
 static BYTE nubtn;
 static BYTE pop_mode;                /* Datei nur fuer ein Popup    */
@@ -507,7 +507,7 @@ static void shg_load(struct pic *pc, const BYTE __far *h, WORD n)
     const BYTE __far *str;
     const BYTE __far *end = h + n;
     BYTE __far *o;
-    if (!cnt || cnt > 200 || 7 + cnt * 15 > n || md > n)
+    if (!cnt || cnt > 200 || 7 + cnt * 15 > n || md > n - 7 - cnt * 15)
         return;
     str = e + cnt * 15 + (WORD)md;
     sel = DosAllocSeg(cnt * HS_SIZE + (WORD)(end - str) + 16);
@@ -1434,7 +1434,7 @@ static void push_back(void)
 static void add_hist(void)
 {
     short i;
-    if (nhs && hs[0].tpos == cur_topic && same(hs[0].file, cur_file))
+    if (nhs && hs[0].tpos == cur_topic && same_full(hs[0].file, cur_file))
         return;
     if (nhs == NHIST)
         nhs--;
@@ -1456,10 +1456,10 @@ static void update_buttons(void)
     GuiEnableWindow(hbtn[ID_NEXT - ID_INHALT], next_off != HLP_NONE && next_off != 0xFFFF);
 }
 
-static void relayout(void)
+static void relayout(void)              /* Bildlauf, Auswahl bleiben  */
 {
     RECT r;
-    short nsh, w, sb;
+    short nsh, w, sb, os = vw[V_TXT].scroll, oh = vw[V_TXT].height, of = vw[V_TXT].focus;
     GuiGetClientRect(hmain, &r);
     w = r.right - GuiGetSystemMetrics(2);           /* SM_CXVSCROLL      */
     if (w < 100) w = 100;
@@ -1468,11 +1468,13 @@ static void relayout(void)
         v_clear(&vw[V_TXT]);
     } else {
         HB __far *l = hlp_link(cur_topic);
-        DWORD para = vw[V_TXT].ypara >= 0 ? HLP_NONE : HLP_NONE;
-        (void)para;
         if (l) {
             layout(&vw[V_NS], cur_topic, r.right, 1, HLP_NONE);
             layout(&vw[V_TXT], cur_topic, w, 2, HLP_NONE);
+            if (os > 0 && oh > 0 && vw[V_TXT].height > 0)
+                vw[V_TXT].scroll = (short)muldiv(os, vw[V_TXT].height, os > oh ? os : oh);
+            if (of < (short)vw[V_TXT].nl)
+                vw[V_TXT].focus = of;
         }
     }
     nsh = vw[V_NS].height;
@@ -1569,6 +1571,7 @@ static void show_pos(DWORD tpos, DWORD para, short scroll, int hist)
     }
     nshow++;
     vw[V_TXT].scroll = 0;
+    vw[V_TXT].focus = -1;
     relayout();
     if (para != HLP_NONE && para != tpos) {
         RECT r;
@@ -1601,6 +1604,9 @@ static int show_off(DWORD off, int hist)
     if (off == HLP_NONE || !hlp_find(off, &tp, &pp)) {
         GuiMessageBox(hmain, "Das Thema gibt es in dieser Hilfedatei nicht.", "Hilfe",
                       MB_OK | MB_ICONEXCLAMATION);
+        if (cur_topic == HLP_NONE && hlp.contents != HLP_NONE &&    /* andere Datei: */
+            hlp_find(hlp.contents, &tp, &pp))                       /* deren Inhalt  */
+            show_pos(tp, HLP_NONE, 0, 0);
         return 0;
     }
     show_pos(tp, pp, 0, hist && !entry);
@@ -1661,7 +1667,7 @@ static int open_file(const char *ansi, int quiet)
 {
     const char *e;
     static char path[128];
-    if (cur_file[0] && same(ansi, cur_file) && hlp_isopen())
+    if (cur_file[0] && same_full(ansi, cur_file) && hlp_isopen())
         return 1;
     if (!find_hlp(ansi, path, sizeof(path))) {
         if (!quiet) {
@@ -1672,7 +1678,7 @@ static int open_file(const char *ansi, int quiet)
         }
         return 0;
     }
-    if (cur_file[0] && same(path, cur_file) && hlp_isopen())
+    if (cur_file[0] && same_full(path, cur_file) && hlp_isopen())
         return 1;
     GuiSetCursor(GuiLoadCursor(IDC_WAIT));
     GuiAnsiToOem(path, tmp);
@@ -1695,8 +1701,12 @@ static int open_file(const char *ansi, int quiet)
         return 1;
     browse = 0;
     ubtn_clear();
-    if (hlp.macro_sel)
-        run_macros((const char __far *)FPB(hlp.macro_sel, 0));
+    if (hlp.macro_sel) {                /* ein Makro darf eine andere Datei oeffnen */
+        WORD ms = hlp.macro_sel;
+        hlp.macro_sel = 0;
+        run_macros((const char __far *)FPB(ms, 0));
+        DosFreeSeg(ms);
+    }
     GuiShowWindow(hbtn[ID_PREV - ID_INHALT], browse ? SW_SHOW : SW_HIDE);
     GuiShowWindow(hbtn[ID_NEXT - ID_INHALT], browse ? SW_SHOW : SW_HIDE);
     lay_bar();                          /* sonst liegen << und >> bei 0,0 */
@@ -1707,10 +1717,22 @@ static int open_file(const char *ansi, int quiet)
 /* ---- Sprung, Popup ---------------------------------------------------------------- */
 static void popup(DWORD off, short x, short y);
 static char main_file[128];             /* Datei des Hauptfensters     */
+static DWORD main_topic, main_cont;     /* und ihr Thema, ihr Inhalt   */
 static BYTE pop_other, pop_open;        /* Popup aus anderer Datei     */
 
 /* Popup schliessen; kam es aus einer anderen Datei, die des Hauptfensters
    wieder oeffnen (Schriften und Bilder gehoeren zur Datei) */
+static void main_back(void)
+{
+    pop_other = 0;
+    pop_mode = 1;
+    open_file(main_file, 1);
+    pop_mode = 0;
+    if (hlp_isopen()) {
+        cur_topic = main_topic;
+        contents_off = main_cont;
+    }
+}
 static void pop_close(void)
 {
     if (!pop_open)
@@ -1719,10 +1741,7 @@ static void pop_close(void)
     GuiReleaseCapture();
     GuiShowWindow(vw[V_POP].h, SW_HIDE);
     if (pop_other) {
-        pop_other = 0;
-        pop_mode = 1;
-        open_file(main_file, 1);
-        pop_mode = 0;
+        main_back();
         GuiInvalidateRect(vw[V_NS].h, 0, 1);
         GuiInvalidateRect(vw[V_TXT].h, 0, 1);
     }
@@ -1732,14 +1751,22 @@ static void pop_close(void)
 static int open_other(const char *fn)
 {
     int r;
-    if (!pop_other)
+    if (!pop_other) {
         scopy(main_file, cur_file, sizeof(main_file));
+        main_topic = cur_topic;
+        main_cont = contents_off;
+    }
     pop_mode = 1;
     r = open_file(fn, 0);
     pop_mode = 0;
-    if (!r)
+    if (!r) {
+        if (main_file[0] && !same_full(cur_file, main_file)) {       /* beschaedigt */
+            main_back();
+            relayout();
+        }
         return 0;
-    if (!same(cur_file, main_file))
+    }
+    if (!same_full(cur_file, main_file))
         pop_other = 1;
     return 1;
 }
@@ -1775,10 +1802,14 @@ static void follow(struct view *v, short k, short x, short y)
         popup(hlp_ctx(hash), x, y);
         return;
     }
-    push_back();
-    if (fn[0] && !open_file(fn, 0))
-        return;
-    show_off(hlp_ctx(hash), 0);
+    {
+        short was = nbk;
+        DWORD t = cur_topic;
+        push_back();
+        if ((fn[0] && !open_file(fn, 0)) || !show_off(hlp_ctx(hash), 0))
+            if (cur_topic == t && nbk > was)    /* noch da, wo wir waren */
+                nbk--;
+    }
 }
 
 static void popup(DWORD off, short x, short y)
@@ -2002,28 +2033,32 @@ static void ubtn_clear(void)
 
 static void macro1(const char *nm, short na, POINT *pt)
 {
-    static char u[24];
+    static char u[24], kw[160];
+    DWORD id = na >= 2 ? hlp_hash((const char __far *)marg[1]) : 0;
+    DWORD no = na >= 2 ? num_arg(marg[1]) : 0;
+    BYTE pop = up(nm[0]) == 'P';
     short i;
     for (i = 0; i < 23 && nm[i]; i++)
         u[i] = up(nm[i]);
     u[i] = 0;
     if (same(u, "JI") || same(u, "JUMPID") || same(u, "PI") || same(u, "POPUPID")) {
-        if (na >= 2 && mfile(marg[0], u[0] == 'P')) {
-            DWORD off = hlp_ctx(hlp_hash((const char __far *)marg[1]));
-            if (u[0] == 'P') popup(off, pt->x, pt->y); else show_off(off, 1);
+        if (na >= 2 && mfile(marg[0], pop)) {   /* aendert marg und u  */
+            DWORD off = hlp_ctx(id);
+            if (pop) popup(off, pt->x, pt->y); else show_off(off, 1);
         }
     } else if (same(u, "JC") || same(u, "JUMPCONTEXT") || same(u, "PC") || same(u, "POPUPCONTEXT")) {
-        if (na >= 2 && mfile(marg[0], u[0] == 'P')) {
-            DWORD off = hlp_map(num_arg(marg[1]));
-            if (u[0] == 'P') popup(off, pt->x, pt->y); else show_off(off, 1);
+        if (na >= 2 && mfile(marg[0], pop)) {
+            DWORD off = hlp_map(no);
+            if (pop) popup(off, pt->x, pt->y); else show_off(off, 1);
         }
     } else if (same(u, "JK") || same(u, "JUMPKEYWORD")) {
+        scopy(kw, na >= 2 ? marg[1] : "", sizeof(kw));
         if (na >= 2 && mfile(marg[0], 0)) {
             DWORD d;
-            if (hlp_kw_find(marg[1], 0, &d) == 1)
+            if (hlp_kw_find(kw, 0, &d) == 1)
                 show_off(hlp_kw_topic(d, 0), 1);
             else
-                search_dlg(marg[1]);
+                search_dlg(kw);
         }
     } else if (same(u, "JUMPCONTENTS")) {
         if (na >= 1 && mfile(marg[0], 0))
@@ -2032,7 +2067,7 @@ static void macro1(const char *nm, short na, POINT *pt)
         show_contents(1);
     } else if (same(u, "SETCONTENTS")) {
         if (na >= 2 && mfile(marg[0], 0))
-            contents_off = hlp_map(num_arg(marg[1]));
+            contents_off = hlp_map(no);
     } else if (same(u, "BACK")) {
         go_back();
     } else if (same(u, "HISTORY")) {
@@ -2212,13 +2247,13 @@ static long d_search(HWND h, WORD m, WORD wp, DWORD lp)
         kw_fill(lb, 0);
         GuiSetCursor(GuiLoadCursor(IDC_ARROW));
         GuiSetDlgItemText(h, DS_EDIT, search_init);
+        GuiEnableWindow(GuiGetDlgItem(h, DS_GO), 0);
         if (search_init[0]) {
             short i = kw_seek(lb, search_init, 0);
             GuiSendMessage(lb, LB_SETCURSEL, i >= 0 ? i : 0, 0);
             if (i >= 0) ds_topics(h);
         } else
             GuiSendMessage(lb, LB_SETCURSEL, 0, 0);
-        GuiEnableWindow(GuiGetDlgItem(h, DS_GO), 0);
         return 1;
     }
     if (m == WM_COMMAND) {
@@ -2316,7 +2351,7 @@ static long d_hist(HWND h, WORD m, WORD wp, DWORD lp)
     if (m == WM_INITDIALOG) {
         for (i = 0; i < nhs; i++) {
             scopy(line, hs[i].title[0] ? hs[i].title : "(ohne Titel)", sizeof(line));
-            if (!same(hs[i].file, cur_file)) {
+            if (!same_full(hs[i].file, cur_file)) {
                 scat(line, "  (", sizeof(line));
                 scat(line, base_name(hs[i].file), sizeof(line));
                 scat(line, ")", sizeof(line));
@@ -2361,6 +2396,7 @@ static void hist_dlg(void)
 static void go_back(void)
 {
     static struct back b;
+    pop_close();
     if (!nbk)
         return;
     nbk--;
@@ -2374,6 +2410,7 @@ static void do_req(struct hlpreq *r)
 {
     DWORD d;
     WORD n;
+    pop_close();
     if (r->file[0] && !open_file(r->file, 0))
         return;
     if (!hlp_isopen()) {
@@ -2758,6 +2795,7 @@ static void print_topic(void)
 {
     HDC dc;
     short wpx, ph, pt, nb, nsh, total, i, err = 0;
+    short sc = vw[V_TXT].scroll, fo = vw[V_TXT].focus;
     if (cur_topic == HLP_NONE)
         return;
     GuiSetCursor(GuiLoadCursor(IDC_WAIT));
@@ -2786,6 +2824,7 @@ static void print_topic(void)
     total = total < 0 || total > 32000 - nsh ? 32000 : nsh + total;
     if (total <= 0) {                           /* leeres Thema          */
         GuiDeleteDC(dc);
+        vw[V_TXT].height = 0;
         relayout();
         GuiSetCursor(GuiLoadCursor(IDC_ARROW));
         return;
@@ -2816,6 +2855,10 @@ static void print_topic(void)
             pf_h[i] = 0;
         }
     GuiDeleteDC(dc);
+    vw[V_TXT].scroll = 0;                       /* wieder fuers Fenster  */
+    relayout();
+    vw[V_TXT].focus = fo;
+    set_scroll(sc);
     GuiSetCursor(GuiLoadCursor(IDC_ARROW));
     if (err)
         GuiMessageBox(hmain, "Das Thema lie\xDF sich nicht drucken.", "Thema drucken",
@@ -2881,7 +2924,7 @@ static long mainproc(HWND h, WORD m, WORD wp, DWORD lp)
             return 0;
         }
         if (wp >= ID_BTN && wp < ID_BTN + NUBTN && wp - ID_BTN < nubtn) {
-            static char mac[80];
+            static char mac[160];
             scopy(mac, ubtn_mac[wp - ID_BTN], sizeof(mac));
             run_macros((const char __far *)mac);
             return 0;

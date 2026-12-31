@@ -375,6 +375,15 @@ static u32 relay(const char *n, u32 a)
 }
 #endif
 static void unref(struct mod *m);
+static void unimport(struct mod *m)     /* eingebundene DLLs abmelden     */
+{
+    IMAGE_IMPORT_DESCRIPTOR *d;
+    struct mod *t;
+    if (DIR(m->base, 1).VirtualAddress)
+        for (d = (void *)(m->base + DIR(m->base, 1).VirtualAddress); d->Name && d->FirstThunk; d++)
+            if ((t = by_name((const char *)(m->base + d->Name))) != 0)
+                unref(t);
+}
 static BOOL imports(struct mod *m)
 {
     IMAGE_IMPORT_DESCRIPTOR *d;
@@ -543,13 +552,16 @@ static struct mod *load(const char *name, u32 fl)
     busy = m;
     if (!imports(m)) {
         busy = m->next;
+        unimport(m);      /* was schon da war, nicht behalten */
         drop(m);
         err(ERROR_PROC_NOT_FOUND);
         return 0;
     }
     busy = m->next;
     if (!tls(m)) {
+        unimport(m);
         drop(m);
+        err(ERROR_NOT_ENOUGH_MEMORY);
         return 0;
     }
     append(m);
@@ -608,8 +620,6 @@ void ldr_thread(struct thr *t, u32 why)
 static void unref(struct mod *m)
 {
     struct mod **q;
-    IMAGE_IMPORT_DESCRIPTOR *d;
-    struct mod *t;
     if (m->base == W32_K32BASE || (m->flags & (MF_EXE | MF_BRIDGE)) || --m->refs)
         return;
     detach(m, 0);
@@ -617,10 +627,7 @@ static void unref(struct mod *m)
         ;
     if (*q)
         *q = m->next;
-    if (DIR(m->base, 1).VirtualAddress)
-        for (d = (void *)(m->base + DIR(m->base, 1).VirtualAddress); d->Name && d->FirstThunk; d++)
-            if ((t = by_name((const char *)(m->base + d->Name))) != 0)
-                unref(t);
+    unimport(m);
     drop(m);
 }
 /* Programmende: alle DLLs abmelden, die zuletzt gestartete zuerst */
@@ -747,8 +754,20 @@ K32 VOID WINAPI FreeLibraryAndExitThread(HMODULE h, DWORD rc)
 }
 K32 FARPROC WINAPI GetProcAddress(HMODULE h, LPCSTR name)
 {
-    struct mod *m = mod_of(h);
-    u32 a = m ? export(m, name) : 0;
+    struct mod *m = mod_of(h), *last;
+    u32 a = 0;
+    if (m) {
+        ldr_lock(TRUE);
+        for (last = mods; last->next; last = last->next)
+            ;
+        a = export(m, name);
+        /* eine Weiterleitung kann eine DLL laden: auch die will starten  */
+        if (a && last->next && (last = attach(last->next, 0)) != 0) {
+            last->flags &= ~MF_INIT;
+            a = 0;
+        }
+        ldr_lock(FALSE);
+    }
     if (!a)
         err(m ? ERROR_PROC_NOT_FOUND : ERROR_INVALID_HANDLE);
     return (FARPROC)a;

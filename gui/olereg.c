@@ -140,14 +140,9 @@ HRES API CoTreatAsClass(const GUID16 FAR *a, const GUID16 FAR *b)
 }
 BOOL API CoIsOle1Class(const GUID16 FAR *id)
 {
-    DWORD h;
-    if (!id)
-        return 0;
-    ck(id, "\\Ole1Class");
-    if (RegOpenKey(HKCR, kb, &h))
-        return 0;
-    RegCloseKey(h);
-    return 1;
+    /* die Nummer selbst sagt es: {0003nnnn-0000-0000-C000-000000000046} */
+    return id && HIWORD(id->d1) == 3 && !id->d2 && !id->d3 && id->d4[0] == 0xC0 && !id->d4[1]
+        && !id->d4[2] && !id->d4[3] && !id->d4[4] && !id->d4[5] && !id->d4[6] && id->d4[7] == 0x46;
 }
 /* Verbunddatei: Klasse aus dem Stamm; sonst ueber die Endung
    (.ext -> ProgID -> CLSID), wie im OLE-2-SDK beschrieben */

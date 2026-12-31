@@ -1363,7 +1363,7 @@ static void c_list(HWND h)
     n = (WORD)GuiSendDlgItemMessage(h, 60, LB_GETCOUNT, 0, 0);
     for (i = 0; i < n; i++) {                   /* sortiert: Lage suchen  */
         GuiSendMessageBuf(GuiGetDlgItem(h, 60), LB_GETTEXT, i, line, 40, 1);
-        if (same(line, conn))
+        if (same_full(line, conn))
             GuiSendDlgItemMessage(h, 60, LB_SETCURSEL, i, 0);
     }
 }
@@ -1546,7 +1546,7 @@ static long connproc(HWND h, WORD m, WORD wp, DWORD lp)
            Eintrag nicht still ueberschreiben */
         if (conn[0]) {
             GuiGetProfile(INI, conn, "Host", "", line, sizeof(cf.host));
-            if (!same(line, cf.host) || GuiGetProfileInt(INI, conn, "Type", 0) != cf.type)
+            if (!same_full(line, cf.host) || GuiGetProfileInt(INI, conn, "Type", 0) != cf.type)
                 conn[0] = 0;
         }
         /* fallthrough */

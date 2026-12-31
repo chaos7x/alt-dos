@@ -69,9 +69,18 @@ USHORT API MOUREMOVEPTR(PVOID rect, USHORT h)
 
 USHORT API MOUGETPTRPOS(PUSHORT pos, USHORT h)
 {
+    struct fapi_mouevtime z;            /* neuestes, bleibt in der Schlange */
     CHK();
-    pos[0] = lrow;
-    pos[1] = lcol;
+    if (FS(NKD_MOUREADEVENT, LOC(&z), MOU_TIME | MOU_PEEK, 0) == 0 && z.e.row != 0xFF) {
+        pos[0] = z.e.row;
+        pos[1] = z.e.col;
+    } else if (have && pend.e.row != 0xFF) {
+        pos[0] = pend.e.row;
+        pos[1] = pend.e.col;
+    } else {
+        pos[0] = lrow;
+        pos[1] = lcol;
+    }
     return NO_ERROR;
 }
 
@@ -132,7 +141,7 @@ USHORT API MOUFLUSHQUE(USHORT h)
 /* MOUEVENTINFO: fs, Zeit (ms), Zeile, Spalte; *wait 1 = warten */
 USHORT API MOUREADEVENTQUE(PUSHORT e, PUSHORT wait, USHORT h)
 {
-    unsigned fs, moved, b;
+    unsigned fs, moved, b, neu, los;
     unsigned long t;
     CHK();
     if (*wait > 1)
@@ -147,9 +156,12 @@ USHORT API MOUREADEVENTQUE(PUSHORT e, PUSHORT wait, USHORT h)
         b = ev.e.buttons;
         moved = ev.e.row != lrow || ev.e.col != lcol;
         fs = 0;
-        if (b & MOU_LEFT)   fs |= moved ? 0x02 : 0x04;
-        if (b & MOU_RIGHT)  fs |= moved ? 0x08 : 0x10;
-        if (b & MOU_MIDDLE) fs |= moved ? 0x20 : 0x40;
+        neu = b & ~lbtn;                /* gerade gedrueckt: Druck, auch wenn
+                                           die Maus sich dabei bewegte     */
+        los = lbtn & ~b;
+        if (b & MOU_LEFT)   fs |= moved && !(neu & MOU_LEFT)   ? 0x02 : 0x04;
+        if (b & MOU_RIGHT)  fs |= moved && !(neu & MOU_RIGHT)  ? 0x08 : 0x10;
+        if (b & MOU_MIDDLE) fs |= moved && !(neu & MOU_MIDDLE) ? 0x20 : 0x40;
         if (!b && moved)
             fs = 0x01;
         lrow = ev.e.row;
@@ -157,8 +169,11 @@ USHORT API MOUREADEVENTQUE(PUSHORT e, PUSHORT wait, USHORT h)
         if (!fs && b == lbtn)
             continue;                   /* nichts Neues                    */
         lbtn = b;
-        if (fs && !(fs & mask))
-            continue;
+        if (fs && !(fs & mask)) {
+            if (!los)
+                continue;
+            fs = 0;                     /* losgelassen kommt immer an      */
+        }
         t = ((unsigned long)ev.time << 3) + ((unsigned long)ev.time << 1);
         e[0] = fs;
         e[1] = (unsigned)t;

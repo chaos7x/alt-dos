@@ -387,13 +387,13 @@ static int amp_strip(char *b, const char *s, int max, int *at)
 }
 int amp_w(const char *s, unsigned font)
 {
-    char b[256];
+    char b[1024];
     int at, n = amp_strip(b, s, sizeof b, &at);
     return text_w(b, n, font);
 }
 void d_amp(struct dc *d, int x, int y, const char *s, unsigned font, uint32_t fg)
 {
-    char b[256];
+    char b[1024];
     int at, n = amp_strip(b, s, sizeof b, &at);
     d_text(d, x, y, b, n, font, fg, DC_NONE);
     if (at >= 0 && at < n)
@@ -604,10 +604,10 @@ int GuiDrawText(HDC dc, const char *s, int n, RECT *r, WORD fmt)
     if (fmt & DT_SINGLELINE && fmt & 8)
         y = r->bottom - h;
     while (n > 0) {
-        char b[256];
+        char b[1024];
         int x = r->left, tw;
         k = fmt & DT_SINGLELINE ? (nx = n, n) : line_of(s, n, w, f, (fmt & DT_WORDBREAK) != 0, &nx);
-        k = k > 255 ? 255 : k;
+        k = k > (int)sizeof b - 1 ? (int)sizeof b - 1 : k;
         memcpy(b, s, (unsigned)k);
         b[k] = 0;
         tw = fmt & DT_NOPREFIX ? text_w(b, k, f) : amp_w(b, f);

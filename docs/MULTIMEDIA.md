@@ -24,7 +24,7 @@ Video (AVI) und eine Klangauswahl in der eigenen Systemsteuerung.
 | 6 | Einstellbarer MIDI-Mapper `CTLMIDI.EXE` (nur 6.8) | erledigt (26.12.2026) |
 | 7 | Dekompressoren für fremde Programme (IC*), DrawDib mit verdichteten Bildern, installierbare Treiber, MCIWnd (nur 6.8) | erledigt (26.12.2026) |
 | 8 | Klangbank der AWE32/AWE64 im Fenster laden: `CTLAWE.EXE` (nur 6.8) | erledigt (26.12.2026) |
-| 9 | Codec-Dienst: MP3, AAC, ALAC, FLAC und Ogg Vorbis in PLAY und Medienwiedergabe, anmeldbare Dateileser und Dekoder (6.9) | erledigt (30.12.2026), `docs/CODEC.md`; verdichtete WAV-Dateien (ADPCM) und ACM für Win16 (`MSACM.DLL`) ebenso; Ton von AVI-Dateien, `waveOut`, MCI und Systemklänge auch verdichtet (`WAVEDEC.DLL`), Fenster „Codecs“ in der Systemsteuerung (`CTLCODEC.EXE`) |
+| 9 | Codec-Dienst: MP3, AAC, ALAC, FLAC, Ogg Vorbis, Opus, WMA, AIFF und PCM bis 32 Bit in PLAY und Medienwiedergabe, anmeldbare Dateileser und Dekoder (6.9) | erledigt (30.12.2026), `docs/CODEC.md`; verdichtete WAV-Dateien (ADPCM) und ACM für Win16 (`MSACM.DLL`) ebenso; Ton von AVI-Dateien, `waveOut`, MCI und Systemklänge auch verdichtet (`WAVEDEC.DLL`), Fenster „Codecs“ in der Systemsteuerung (`CTLCODEC.EXE`) |
 
 Lizenz: alles eigener Code (GPL-2.0-or-later). Wine bis 20020228 darf
 übernommen werden, Neueres nur nach Einzelfallentscheid des Nutzers.
@@ -463,6 +463,16 @@ QEMU mit einem Prüflauf aus zwei Programmen (erstes öffnet `vid`, das
 zweite sieht ihn nicht und bekommt beim zweiten Video DEVICE_OPEN, 0
 Fehler; nicht in MMTEST übernommen, Diskette 2 ist voll); Medienwiedergabe
 mit mehreren Videos nacheinander unverändert.
+
+### Mehrere Klangdateien zugleich (31.12.2026)
+
+WAV- und MIDI-Dateien sind seitdem je Gerät geführt (`struct mwst`, `struct
+sqst` in `gui/mm.h`): mehrere dürfen offen sein, auch in verschiedenen
+Programmen; es spielt eine zur Zeit. Verhalten, Meldungen und Fehlernummern
+sind mit der Messreihe R_MM (`gui/demo/r_mm.c`) an Windows 3.11 mit Sound
+Blaster 16 gemessen. Gewollt anders: der Sequencer rechnet nur in
+Millisekunden (kein Songzeiger, kein SMPTE, kein Tempo zum Einstellen),
+und waveOut nimmt auch Formate, die AT-DOS selbst umrechnet.
 
 ### Oberfläche neben einem Video (22.12.2026)
 

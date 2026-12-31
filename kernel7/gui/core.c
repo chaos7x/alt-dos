@@ -1525,6 +1525,9 @@ static unsigned vk_of(const struct de *e, int code)
         [0x1D] = VK_CONTROL, [0x2A] = VK_SHIFT, [0x36] = VK_SHIFT, [0x37] = VK_MULTIPLY,
         [0x38] = VK_MENU, [0x39] = VK_SPACE, [0x3A] = VK_CAPITAL, [0x4A] = VK_SUBTRACT,
         [0x4E] = VK_ADD, [0x57] = VK_F11, [0x58] = VK_F12,
+        /* Satzzeichen nach deutscher Lage, wie gui/journal.c der 6.x */
+        [0x0C] = 0xDB, [0x0D] = 0xDD, [0x1A] = 0xBA, [0x1B] = 0xBB, [0x27] = 0xC0, [0x28] = 0xDE,
+        [0x29] = 0xDC, [0x2B] = 0xBF, [0x33] = 0xBC, [0x34] = 0xBE, [0x35] = 0xBD, [0x56] = 0xE2,
     };
     static const uint8_t pad[] = { VK_HOME, VK_UP, VK_PRIOR, VK_SUBTRACT, VK_LEFT, 0x0C, VK_RIGHT,
                                    VK_ADD, VK_END, VK_DOWN, VK_NEXT, VK_INSERT, VK_DELETE };
@@ -1533,6 +1536,8 @@ static unsigned vk_of(const struct de *e, int code)
         return e->w > 32 && e->w < 0x100 ? 0x60U + (unsigned)(e->w - '0') : pad[code - 0x47];
     if (code >= 0x3B && code <= 0x44)
         return VK_F1 + (unsigned)code - 0x3B;
+    if (code == 0x35 && (e->w == '/' || e->w == '?'))   /* Ziffernblock, US-Belegung */
+        return 0xBF;
     if (code >= 2 && code <= 11)
         return code == 11 ? '0' : '1' + (unsigned)code - 2;
     if (code >= 0x10 && code < 0x10 + (int)sizeof row - 1) {

@@ -103,3 +103,122 @@ USER.Vb.SetMenuWeg.an frei WM_SIZE an ein nie gezeigtes Fenster kommt bei AT-DOS
 USER.Vb.SetMenuWeg.ab frei wie USER.Vb.SetMenuWeg.an
 USER.Ctl.ListRand.Senk.0.voll frei Liste ohne Rand: Bildlaufleiste in AT-DOS 16 statt 17 Punkte breit (mit Rand gleich)
 USER.Ctl.ListRand.Senk.60.voll frei wie USER.Ctl.ListRand.Senk.0.voll
+# Zweite GDI-Reihe (R_GD2, 30.12.2026)
+Hoch.Sicht frei PtVisible: Windows laesst im oberen Byte Reste stehen (257 statt 1)
+Region.Dreieck* gewollt Vieleckregionen aus hoechstens 48 Rechtecken, hier Stufen von zwei Zeilen
+Region.Stern?* gewollt wie Region.Dreieck
+DC.OffsetClip2.Box gewollt Beschnitt eines Speicher-DC auf die Bitmap begrenzt, Windows meldet ihn unbegrenzt
+# Win16-Kernel (R_KR2, 30.12.2026)
+Global.fest.Sel gewollt fester Block: der Griff ist hier der Selektor selbst, Windows meldet einen geraden Griff
+OpenFile.Parse.lang gewollt lange Namen sind auf AT-DOS gueltig
+Fehler.38h.Daten frei Waehrung aus WIN.INI [intl]: Vorgabe der Systemsteuerung EUR, bei Windows 3.1 DM
+Sonst.schreiben.0 frei Stelle vor dem Dateianfang (negativer Abstand)
+Halde.kleiner.Platz.frei gewollt Windows schiebt ungesperrte Bloecke zusammen, hier bleiben sie liegen
+Edit.gross.dazu gewollt der Block waechst jetzt an Ort und Stelle (lokale Halde, R_KR2), Windows hat an dieser Stelle keinen Platz mehr
+# Standarddialoge und Drucken (R_PR2, 30.12.2026)
+Oeffnen.Zu.lang* gewollt AT-DOS kennt lange Namen: der Name ist gueltig, das Programm bekommt den Kurznamen
+Oeffnen.Zeichen.mehr frei ExtensionDifferent nach einem abgelehnten Namen; der Dialog bleibt in beiden offen
+Oeffnen.Zwei gewollt "a.txt b.txt" ist mit langen Namen ein gueltiger Dateiname (mit Leerzeichen)
+Oeffnen.Zwei.mehr gewollt wie oben
+Oeffnen.Ordner.hoch.mehr frei Zahl der Textdateien im Stammverzeichnis der Testmaschine
+Oeffnen.Ordner.Wurzel.mehr frei wie oben
+Oeffnen.Ungeprueft* gewollt OFN_NOVALIDATE: AT-DOS liefert auch hier den ganzen Pfad, Windows 3.1 nur den Text aus dem Feld
+Speichern.Neu frei Gross-/Kleinschreibung der angehaengten Endung
+Farbe.Lauf4 frei Windows laesst bei Abbrechen den Fehlercode des vorigen Aufrufs stehen
+Schrift.Groesse.0 frei iPointSize bei Groesse 0; die Schrift selbst ist gleich
+Schrift.OhneArt.mehr gewollt Schrift ohne gewaehlten Schnitt: AT-DOS nimmt Standard, Windows 3.1 meldet einen Fehler
+Schrift.Stil.leer frei nFontType ohne Schnitt (Windows: Reste im Wort)
+Schrift.Stil.danach gewollt wie OhneArt: der Dialog laesst sich mit OK schliessen
+Drucken.Kopien0* frei nCopies nach Abbrechen (Windows: 0) und Name des Druckers
+Drucken.KopienLeer* frei wie oben
+Drucken.Seiten.*.mehr frei Name des Standarddruckers der Testmaschine
+Drucken.InDatei.Vorgabe frei Rueckgabe nur ungleich 0 dokumentiert (Windows: Zustand mit Fokusbit)
+Auftrag.ORIENT.quer.* gewollt GETSETPRINTORIENT wirkt vor der ersten Seite sofort (Windows: erst mit dem naechsten DC)
+Zus.B* gewollt Massstab je Bauteil nach der TrueType-Spezifikation (wie FreeType); der Rasterer von Windows 3.1 wendet ihn bei dieser Testschrift doppelt an
+Zus.C* gewollt wie Zus.B
+Zus.D* gewollt wie Zus.B
+Zus.G* gewollt wie Zus.B (verschachtelt)
+# OLE 2 (R_OL2 und R_STG, 31.12.2026; Soll aus Windows 3.11 mit den OLE-2-DLLs)
+oadv.enum* gewollt IOleAdviseHolder::EnumAdvise liefert die Senken; OLE 2.0x hat dort E_NOTIMPL
+mk.prefix.datei.halb gewollt C:\AB\X und C:\AC\X: gemeinsam ist "C:"; OLE 2 schneidet den Doppelpunkt ab
+mk.prefix.verbund.anders gewollt gemeinsames Verzeichnis der beiden Dateien; OLE 2 meldet S_OK ohne Objekt
+bc.param.ersetzen.refs gewollt der Bindekontext gibt das ersetzte Objekt frei; OLE 2 behaelt einen Verweis
+bc.param.weg.refs gewollt wie oben
+bc.gebunden.refs gewollt wie oben
+bc.loesen* gewollt RevokeObjectBound loest das gebundene Objekt; OLE 2 meldet MK_E_NOTBOUND
+bc.alle.refs gewollt wie bc.param.ersetzen.refs
+datum.de.65537.1.1994 gewollt Zahlen ueber 16 Bit sind kein Datum; OLE 2 kuerzt sie
+datum.de.1.65537.1994 gewollt wie oben
+datum.de.1.1.65600 gewollt wie oben
+datum.de.1.1.0 gewollt zweistellige Jahre 00 bis 29 gelten als 2000 bis 2029, wie im spaeteren OLEAUT32; OLE 2 nimmt immer 19xx
+datum.de.1.1.29 gewollt wie oben
+datum.en.1.1.0 frei letztes Bit der Uhrzeit (1:01:00)
+datum.en.1.1.29 frei letztes Bit der Uhrzeit (1:01:29)
+dosdatum.40F28540 gewollt der 11.9.2107 passt in ein DOS-Datum; OLE 2 lehnt Jahre ab 2100 ab
+t1..klein.seekneg gewollt vor den Anfang eines Stroms im Speicher zeigen ist ein Fehler; OLE 2 meldet S_OK
+reg..classfile.ext* gewollt Klasse ueber die Endung auch, wenn es die Datei nicht gibt; OLE 2 meldet MK_E_CANTOPENFILE
+reg..classfile.unbekannt gewollt wie oben (unbekannte Endung)
+# Multimedia (R_MM, 31.12.2026; Soll aus Windows 3.11 mit Sound Blaster)
+mmio.neu frei internes Bit in MMIOINFO.dwFlags
+mmio.vor.riff frei wie oben
+mmio.nach.riff frei wie oben
+mmio.eins.nach frei wie oben (MMCKINFO.dwFlags nach mmioAscend)
+mmio.riff.nach frei wie oben
+mmio.fourcc.kurz gewollt mmioStringToFOURCC fuellt mit Leerzeichen auf; Windows nimmt, was hinter dem Text steht
+mmio.seek.ende gewollt SEEK_END zeigt auf das Ende der Datei; Windows 3.1 rechnet noch nicht Geschriebenes doppelt
+mmio.puffer* frei Lage des Puffers und internes Bit
+mmio.advance.info frei internes Bit
+mmio.d.nixx frei Inhalt der Struktur nach "nicht gefunden"
+mmio.d.wave frei wie oben
+snd.async.frei gewollt waveOutOpen bricht einen laufenden Klang ab, statt am Geraet zu scheitern
+snd.loop.frei gewollt wie oben
+snd.nostop gewollt der Klang laeuft hier nicht mehr (snd.async.frei hat ihn abgebrochen), SND_NOSTOP hat nichts zu schonen
+snd.alias.leer.def frei haengt am Eintrag SystemDefault der Einrichtung
+snd.ungerade* gewollt eine WAV-Datei mit ungerader Laenge wird gespielt
+mci.mode gewollt AT-DOS nennt den Zustand wie dokumentiert englisch; das deutsche Windows uebersetzt ihn (Programme vergleichen mit MCI_MODE_*)
+mci.mode.* gewollt wie oben
+mci.*.mode gewollt wie oben (geraet.mode: "status waveaudio mode" oeffnet das Geraet kurz)
+seq.mode* gewollt wie oben
+mci.eingang gewollt Geraetenummern (status input/output/level) kennt AT-DOS nicht
+mci.ausgang gewollt wie oben
+mci.pegel gewollt wie oben
+mci.info.input gewollt wie oben
+mci.zwei gewollt mehrere Klangdateien duerfen zugleich offen sein
+mci.info.file frei Ort der Testdatei
+seq.info frei wie oben
+mci.sys.* frei Zahl der geoeffneten Geraete der Einrichtung
+mci.pause.stop gewollt PAUSE/RESUME im Stillstand ist kein Fehler
+mci.resume.stop gewollt wie oben
+mci.step frei Fehlernummer eines Befehls, den die Klangausgabe nicht kennt
+mci.window frei wie oben
+mci.load frei wie oben
+mci.save.leer frei wie oben
+mci.new.save frei wie oben
+mci.delete gewollt DELETE kennt AT-DOS nicht
+mci.record gewollt Aufnahme in eine vorhandene Datei geht
+mci.geraet.* gewollt Befehl an den Geraetenamen oeffnet ihn kurz
+mci.status.zu gewollt wie oben
+mci.auto* frei Zahl der offenen Geraete (Windows laesst selbst geoeffnete stehen)
+mci.shared* gewollt SHAREABLE geht auch bei waveaudio
+mci.all.* frei Nummer des Fehlers bei Befehlen an "all"
+seq.laenge* gewollt der Sequencer rechnet nur in Millisekunden
+seq.spur1 gewollt wie oben
+seq.zeitformat* gewollt wie oben
+seq.set.* gewollt wie oben (kein Songzeiger, kein SMPTE, kein Tempo)
+seq.stelle.500 gewollt wie oben
+seq.smpte.* gewollt wie oben
+seq.tempo* gewollt wie oben
+seq.division gewollt wie oben
+seq.port gewollt wie oben
+seq.slave gewollt wie oben
+seq.master gewollt wie oben
+seq.offset gewollt wie oben
+seq.resume gewollt RESUME setzt fort, der Sequencer von Windows 3.1 kennt es nicht
+cmd.status.fremd frei Nummer eines fremden Programms
+cmd.status.null frei Fehlernummer ohne Parameterblock
+cmd.info.kurz* gewollt zu kurzer Puffer: der Anfang des Textes statt eines Fehlers
+cmd.text.notify frei Fehlernummer bei NOTIFY ohne Fenster
+waveOut.caps.mapper frei Fehlernummer ohne Wave-Mapper
+waveOut.frage.* gewollt AT-DOS rechnet diese Formate selbst um
+waveOut.pos.* gewollt waveOutGetPosition liefert Millisekunden und SMPTE, wenn das Programm sie verlangt
+time.set.gross frei Nummer des Zeitgebers

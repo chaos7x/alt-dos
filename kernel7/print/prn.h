@@ -37,6 +37,7 @@ void pg_rec(unsigned type, unsigned a, int x, int y, int w, int h, uint32_t fg, 
 void pg_more(const void *p, unsigned len);      /* Daten in Stuecken: pg_rec mit p = 0 */
 void pg_font(const char *face, unsigned em, unsigned bold, unsigned ital, unsigned line);
 int  pg_close(int ok);                  /* einreihen bzw. wegwerfen; 0 = ging nicht */
+int  pg_bad(void);                      /* 1 = es ging etwas nicht auf die Platte */
 
 /* Fliesstext in AT Mono, 10 Punkt, mit Titel und Seitenzahl. next liefert die naechste
  * Zeile (ohne Zeilenende, Tabulatoren erlaubt) und ihre Laenge, -1 = Ende. 0 = ging nicht */

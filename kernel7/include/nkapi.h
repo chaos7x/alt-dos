@@ -5,7 +5,13 @@
  * POSIX (docs/KERNEL-7X.md, "Schichten"). Programme rufen sie nicht selbst,
  * nur die Bibliotheken der Subsysteme.
  *
- * VERSUCH: Nummern und Strukturen sind noch NICHT festgeschrieben.
+ * VERSUCH, aber: Textprogramme der 7.x laufen unveraendert auf der 6.10
+ * (dort apps/f32.h und docs/FAPI32S.md, Stand a71e9c00). Was die FAPI32
+ * davon benutzt, aendert weder Nummer noch Argumente, Strukturen oder
+ * Fehlerwerte: Aufrufe 0-9, 12-35, 37-39, 54, 57 und 62, dazu der
+ * Einsprung, die Ladeadresse 400000h und die Kennung .atdos. Neues bekommt
+ * neue Nummern oder haengt in Strukturen hinten an, mit Laenge oder Merker.
+ * Der Rest ist noch nicht festgeschrieben.
  *
  * Aufruf: INT C0h, EAX = Nummer, EBX ECX EDX ESI EDI = Argumente. Ergebnis in
  * EAX, alle anderen Register bleiben. Negativ (-1 bis -4095) = NK_E_*.

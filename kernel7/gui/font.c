@@ -576,7 +576,7 @@ static int load(unsigned g, unsigned *nc, unsigned depth)       /* 0 = kaputt */
         p = 10;
         do {
             unsigned cg, cb = npt;
-            int a1, a2, ox = 0, oy = 0;
+            int a1, a2, ox = 0, oy = 0, m[4] = { 0x4000, 0, 0, 0x4000 };        /* 2.14: xx yx xy yy */
             NEED(8);
             fl = be16(b + p);
             cg = be16(b + p + 2);
@@ -584,9 +584,22 @@ static int load(unsigned g, unsigned *nc, unsigned depth)       /* 0 = kaputt */
             if (fl & 1) { a1 = sbe16(b + p); a2 = sbe16(b + p + 2); p += 4; }
             else if (fl & 2) { a1 = (int8_t)b[p]; a2 = (int8_t)b[p + 1]; p += 2; }
             else { a1 = b[p]; a2 = b[p + 1]; p += 2; }
-            p += fl & 8 ? 2 : fl & 0x40 ? 4 : fl & 0x80 ? 8 : 0;
+            if (fl & 0xC8) {            /* Massstab, je Richtung, oder Matrix */
+                k = fl & 8 ? 1 : fl & 0x40 ? 2 : 4;
+                NEED(2 * k);
+                m[0] = sbe16(b + p);
+                m[3] = sbe16(b + p + 2 * (k - 1));
+                if (k == 4) { m[1] = sbe16(b + p + 2); m[2] = sbe16(b + p + 4); }
+                p += 2 * k;
+            }
             if (!load(cg, nc, depth + 1))
                 return 0;
+            if (fl & 0xC8)              /* y zeigt hier nach unten */
+                for (k = cb; k < npt; k++) {
+                    int x = w->px[k], y = w->py[k];
+                    w->px[k] = (short)((x * m[0] - y * m[2] + 0x2000) >> 14);
+                    w->py[k] = (short)((y * m[3] - x * m[1] + 0x2000) >> 14);
+                }
             if (fl & 0x200) {           /* USE_MY_METRICS */
                 own0 = ph[0]; own1 = ph[1]; own_ok = ph_ok;
             }

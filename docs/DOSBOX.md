@@ -131,6 +131,26 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   Diskette dafür: CUT, HEAD, TAIL, WC, UNIQ, TR, COMPRESS nur noch auf
   der Platte (`HDDOS`), danach 105 KB frei. Die Auslagerungsdatei wächst nicht.
 
+- Konventioneller Speicher erst bei Benutzung (6.9, 30.12.2026, Wunsch des
+  Nutzers, wie in der 7.x): `v86_create` trägt die 640 KB ab 64 KB nur als
+  Zusage ein (`PTE_LAZY`, dieselbe Technik wie bei XMS, EMS und DPMI), die
+  Seite holt `lazy_in` (swap.c) genullt beim ersten Zugriff, auch wenn der
+  Kernel für die Box zugreift. Die ersten 64 KB sind gleich da: auf dieselben
+  Seiten zeigt der Umlauf der HMA. Ohne Auslagerungsdatei (Vorgabe über
+  16 MB RAM, `SWAPPATH=OFF`) wird weiter alles sofort belegt, eine Zusage
+  wäre dort nicht einzulösen. Reicht `vm_room` nicht für die ganze Box,
+  startet sie nicht; geparkte Boxen gibt `load_img`/`load_cm` vorher auf.
+  Gemessen (MEM, „DOS-Boxen“): eine Box mit COMMAND.COM 252 statt 756 KB,
+  zwei 504 statt 1.512 KB; mit 4 MB und zwei Boxen verfügbar 1.820 statt
+  816 KB. Mit 2 MB gingen beim Start einer Box 212 KB in die
+  Auslagerungsdatei, jetzt nichts. Wer die 640 KB füllt, spart nichts:
+  Windows 3.11 fasst beim Start alles an. Geprüft in QEMU mit 2, 4, 16 und
+  32 MB und ohne Datei (bis sieben Boxen gleichzeitig, je ganzer Speicher
+  mit Mustern, Dateien hinein und heraus), `tests/durchsicht/box/dos.sh`,
+  Windows 3.11, DOOM; in 86Box 386DX/40 mit 4 MB (vier volle Boxen
+  gleichzeitig, Windows 3.11 bis zum Programm-Manager, DOOM demo3 9.108
+  statt 9.125 Takte) und 386SX/40 mit 2 MB (vier volle Boxen, `CHKDSK`
+  sauber). Prüfung: `tests/durchsicht/box/voll.sh`.
 - XMS und EMS mit Auslagerung (22.12.2026, `kernel/vmem.c`): eine Box
   sieht jetzt freien RAM **und** freien Platz der Auslagerungsdatei als
   XMS/EMS (`vm_room`: RAM + freie Plätze − schon zugesagte Seiten − 64 KB

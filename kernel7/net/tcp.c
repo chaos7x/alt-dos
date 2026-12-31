@@ -120,7 +120,7 @@ static void out(struct sock *s, int probe)
             t->t_rto = at(t->rto);
     }
     /* Fenster zu, nichts unterwegs: nach der Frist mit einem Byte anklopfen */
-    if (!t->t_rto && t->snd_una == t->snd_max && t->tx_end != t->snd_una)
+    if (!t->t_rto && t->snd_una == t->snd_max && BEFORE(t->snd_una, t->tx_end))
         t->t_rto = at(t->rto);
     if (t->acknow)
         seg(s, t->snd_nxt, 0, F_ACK);
@@ -291,6 +291,16 @@ static void take_ack(struct sock *s, uint32_t seq, uint32_t ack, uint32_t win,
     if (BEFORE(ack, t->snd_una))
         return;
     t->retries = 0;                     /* er lebt */
+    if (!n && !old && t->snd_wnd && t->snd_una != t->snd_max) {
+        /* Fenster wieder offen: was am geschlossenen verworfen wurde, gleich noch
+         * einmal, nicht erst nach der lang gewordenen Frist */
+        set_rto(t);
+        t->snd_nxt = t->snd_una;
+        t->dup = 0;
+        t->rtt_on = 0;
+        t->t_rto = 0;
+        return;
+    }
     if (!n) {
         if (len || t->snd_una == t->snd_max || win != old || !win)
             return;

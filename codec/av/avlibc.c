@@ -298,6 +298,7 @@ double log(double x) { return l2(x) * ln2(); }
 double log2(double x) { return l2(x); }
 float log2f(float x) { return l2(x); }
 double exp2(double x) { return e2(x); }
+float exp2f(float x) { return e2(x); }
 double exp(double x) { return e2(x / ln2()); }
 double floor(double x)
 {

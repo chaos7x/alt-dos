@@ -22,6 +22,10 @@
  * bindet die Quelle mit BindMoniker, speichert CLSID_StdOleLink, den Strom
  * "\1Ole" ([MS-OLEDS] 2.3.3 OLEStream) und das Bild.
  *
+ * Neben dem Bild des Inhalts (mf/pcf) haelt der Bildspeicher weitere
+ * Eintraege, je Format und Ansicht einen (Symbol, Text ..., struct ce): Cache,
+ * SetData, Draw und "\2OlePres001" ... wie OLE 2 (gemessen mit R_OL2).
+ *
  * In-Place (gui/oleip.c): Anfragen nach IOleWindow, IOleInPlaceObject und
  * IOleInPlaceActiveObject beantwortet der laufende Server.
  *
@@ -72,6 +76,7 @@ HRES API GetClassFile(LPCSTR fn, GUID16 FAR *c);
 LONG API RegQueryValue(DWORD key, LPCSTR sub, LPSTR val, LONG FAR *n);
 HRES API WriteClassStg(PUNK st, const GUID16 FAR *c);
 WORD API RegisterClipboardFormat(LPCSTR name);
+short API GetClipboardFormatName(WORD f, LPSTR s, short n);
 
 #define OLE_E_BLANK           0x80040007UL
 #define OLE_E_ADVISENOTSUPPORTED 0x80040003UL
@@ -105,6 +110,21 @@ WORD API RegisterClipboardFormat(LPCSTR name);
 #define TYMED_HGLOBAL   1
 #define TYMED_GDI       16
 
+#define CACHE_S_SAMECACHE 0x00040171UL
+#define OLE_E_NOCONNECTION 0x80040004UL
+#define ADVF_NODATA     1
+#define ADVF_PRIMEFIRST 2
+#define ADVF_ONLYONCE   4
+
+/* ---- weiterer Eintrag im Bildspeicher (Verbindung: Platz + 2) ---- */
+struct ce {
+    WORD  cf, ty;                               /* cf 0: frei; TYMED       */
+    DWORD asp, advf;
+    WORD  h;                                    /* Metadatei bzw. Block    */
+    long  cx, cy;
+};
+#define NCE 6
+
 /* ---- das Objekt ---- */
 struct dh {
     void FAR *vt_un, FAR *vt_oo, FAR *vt_do, FAR *vt_ps;
@@ -121,6 +141,9 @@ struct dh {
     DWORD conn, dconn;                          /* Advise, DAdvise dort   */
     WORD  mf;                                   /* Bild: Metadatei (pcf 3) */
     WORD  pcf;                                  /* oder DIB am Stueck (8)  */
+    BYTE  on;                                   /* mit Cache() bestellt    */
+    DWORD advf, vadvf;                          /* dabei, bei SetAdvise    */
+    struct ce x[NCE];                           /* weitere Eintraege       */
     BYTE  stat;                                 /* statisches Objekt: nur Bild */
     long  cx, cy;                               /* Groesse in HIMETRIC    */
     char  hcont[40], hobj[40];
@@ -265,14 +288,57 @@ static int dib_take(DH d, WORD h)               /* h geht an d ueber      */
     d->dirty = 1;
     return 1;
 }
-static void view_changed(DH d)
+static void view_changed(DH d, DWORD asp)
 {
     WORD w[6];
-    if (!d->vsink)
+    if (!d->vsink || asp != d->vaspect)
         return;
     w[2] = LOWORD(d->vaspect); w[3] = HIWORD(d->vaspect);
     w[4] = 0xFFFF; w[5] = 0xFFFF;               /* lindex -1              */
     cc(d, d->vsink, 4, 6, w);                   /* OnViewChange           */
+    if (d->vadvf & ADVF_ONLYONCE)
+        cc_rel(d, &d->vsink);
+}
+/* Eintrag fuer Format und Ansicht: 0 frei, 1 das Bild (mf), sonst x[n-2] */
+static WORD ce_find(DH d, WORD cf, DWORD asp)
+{
+    WORD i;
+    if (asp == 1 && cf == CF_METAFILEPICT)
+        return 1;
+    for (i = 0; i < NCE; i++)
+        if (d->x[i].cf == cf && d->x[i].asp == asp)
+            return i + 2;
+    return 0;
+}
+static WORD ce_new(DH d, WORD cf, DWORD asp)
+{
+    WORD i;
+    for (i = 0; i < NCE; i++)
+        if (!d->x[i].cf) {
+            fmemset((void FAR *)&d->x[i], 0, sizeof(struct ce));
+            d->x[i].cf = cf;
+            d->x[i].asp = asp;
+            d->x[i].ty = cf == CF_METAFILEPICT ? TYMED_MFPICT : TYMED_HGLOBAL;
+            return i + 2;
+        }
+    return 0;
+}
+static void ce_free(struct ce FAR *e)
+{
+    if (e->h)
+        GlobalFree(e->h);
+    e->h = 0;
+    e->cf = 0;
+}
+/* Bild fuer die Ansicht asp, 0: keins */
+static struct ce FAR *ce_view(DH d, DWORD asp)
+{
+    WORD i;
+    for (i = 0; i < NCE; i++)
+        if (d->x[i].asp == asp && d->x[i].h &&
+            (d->x[i].cf == CF_METAFILEPICT || d->x[i].cf == CF_DIB))
+            return &d->x[i];
+    return 0;
 }
 /* METAFILEPICT (mm, xExt, yExt, hMF) uebernehmen */
 static int mf_take(DH d, WORD hmfp)
@@ -293,12 +359,66 @@ static int mf_take(DH d, WORD hmfp)
     d->dirty = 1;
     return 1;
 }
+/* Daten in den Eintrag e uebernehmen (kopiert) */
+static int ce_take(DH d, struct ce FAR *e, struct stgm FAR *md)
+{
+    WORD h;
+    long cx = 0, cy = 0;
+    if (md->tymed != e->ty || !LOWORD(md->h))
+        return 0;
+    if (e->cf == CF_METAFILEPICT) {
+        short FAR *mp = (short FAR *)GlobalLock(LOWORD(md->h));
+        if (!mp || !mp[3])
+            return 0;
+        h = mf_copy((WORD)mp[3]);
+        cx = mp[1];
+        cy = mp[2];
+    } else
+        h = OleDuplicateData(LOWORD(md->h), e->cf, 0x2042);
+    if (!h)
+        return 0;
+    if (e->h)
+        GlobalFree(e->h);
+    e->h = h;
+    if (cx > 0 && cy > 0) {
+        e->cx = cx;
+        e->cy = cy;
+    }
+    d->dirty = 1;
+    return 1;
+}
+static void ce_pull(DH d)                       /* weitere vom Server      */
+{
+    WORD i, fe[9], w[6];
+    struct stgm md;
+    for (i = 0; i < NCE; i++) {
+        struct ce FAR *e = &d->x[i];
+        if (!e->cf || (e->advf & ADVF_NODATA))
+            continue;
+        fe[0] = e->cf;
+        fe[1] = fe[2] = 0;
+        fe[3] = LOWORD(e->asp); fe[4] = HIWORD(e->asp);
+        fe[5] = fe[6] = 0xFFFF;
+        fe[7] = e->ty; fe[8] = 0;
+        fmemset((void FAR *)&md, 0, sizeof(md));
+        w[2] = OFFOF(fe); w[3] = SELOF(fe);
+        w[4] = OFFOF(&md); w[5] = SELOF(&md);
+        if (ole_meth(d->srvdo, 3, 6, w))
+            continue;
+        if (ce_take(d, e, &md))
+            view_changed(d, e->asp);
+        ReleaseStgMedium(&md);
+    }
+}
 /* Bild vom laufenden Server holen */
 static void cache_pull(DH d)
 {
     WORD fe[9], w[6];
     struct stgm md;
-    if (!d->srvdo || !d->render)
+    if (!d->srvdo)
+        return;
+    ce_pull(d);
+    if (!d->render || (d->advf & ADVF_NODATA))
         return;
     fe[0] = CF_METAFILEPICT;
     fe[1] = fe[2] = 0;
@@ -317,99 +437,174 @@ static void cache_pull(DH d)
     }
     if (md.tymed == TYMED_MFPICT && mf_take(d, LOWORD(md.h))) {
         glogfn(s_pullb, (WORD)GlobalSize(d->mf));
-        view_changed(d);
+        view_changed(d, 1);
     } else
         glogfn(s_pull, (WORD)md.tymed);
     ReleaseStgMedium(&md);
 }
 static const char __far pres_name[] = "\2OlePres000";
-static void cache_save(DH d, PUNK stg)
+static void pres_nm(char FAR *nm, WORD i)
+{
+    fstrncpy(nm, pres_name, 12);
+    nm[8] = (char)('0' + i / 100);
+    nm[9] = (char)('0' + i / 10 % 10);
+    nm[10] = (char)('0' + i % 10);
+}
+static HRES pres_io(PUNK stm, WORD k, void FAR *p, DWORD n)    /* 3 lesen, 4 schreiben */
+{
+    WORD w[8];
+    DWORD got = 0;
+    HRES r;
+    w[2] = OFFOF(p); w[3] = SELOF(p);
+    w[4] = LOWORD(n); w[5] = HIWORD(n);
+    w[6] = OFFOF(&got); w[7] = SELOF(&got);
+    r = ole_meth(stm, k, 8, w);
+    return r ? r : got == n ? S_OK : E_FAIL;
+}
+static HRES pres_put(PUNK stg, WORD no, struct ce FAR *e, DWORD n)
 {
     PUNK stm = 0;
     WORD w[12];
-    DWORD h[10], n, got;
-    if (!d->mf || !stg)
-        return;
-    w[2] = OFFOF(pres_name); w[3] = SELOF(pres_name);
+    DWORD h[8], v[2];
+    HRES r;
+    char nm[80];
+    pres_nm(nm, no);
+    w[2] = OFFOF(nm); w[3] = SELOF(nm);
     w[4] = 0x1012; w[5] = 0;                    /* CREATE|SHARE_EXCL|RW   */
     w[6] = w[7] = w[8] = w[9] = 0;
     w[10] = OFFOF(&stm); w[11] = SELOF(&stm);
-    if (ole_meth(stg, 3, 12, w) || !stm)
-        return;
-    n = pic_len(d);
-    h[0] = 0xFFFFFFFFUL;                        /* Zwischenablageformat   */
-    h[1] = d->pcf;
-    h[2] = 4;                                   /* kein Zielgeraet        */
-    h[3] = 1;                                   /* DVASPECT_CONTENT       */
-    h[4] = 0xFFFFFFFFUL;                        /* lindex                 */
-    h[5] = 2;                                   /* advf                   */
-    h[6] = 0;
-    h[7] = d->cx;
-    h[8] = d->cy;
-    h[9] = n;
-    w[2] = OFFOF(h); w[3] = SELOF(h);
-    w[4] = sizeof(h); w[5] = 0;
-    w[6] = OFFOF(&got); w[7] = SELOF(&got);
-    if (!ole_meth(stm, 4, 8, w)) {
-        void FAR *p = (void FAR *)GlobalLock(d->mf);
-        w[2] = OFFOF(p); w[3] = SELOF(p);
-        w[4] = LOWORD(n); w[5] = HIWORD(n);
-        ole_meth(stm, 4, 8, w);
-    }
+    if ((r = ole_meth(stg, 3, 12, w)) != 0 || !stm)
+        return r ? r : E_FAIL;
+    v[0] = 0xFFFFFFFFUL;                        /* Zwischenablageformat:  */
+    v[1] = e->cf;                               /* Nummer oder Name       */
+    if (e->cf >= 0xC000 && GetClipboardFormatName(e->cf, nm, sizeof(nm)) > 0) {
+        v[0] = fstrlen(nm) + 1;
+        r = pres_io(stm, 4, v, 4);
+        if (!r)
+            r = pres_io(stm, 4, nm, v[0]);
+    } else
+        r = pres_io(stm, 4, v, 8);
+    h[0] = 4;                                   /* kein Zielgeraet        */
+    h[1] = e->asp;
+    h[2] = 0xFFFFFFFFUL;                        /* lindex                 */
+    h[3] = e->advf;
+    h[4] = 0;
+    h[5] = e->cx;
+    h[6] = e->cy;
+    h[7] = n;
+    if (!r)
+        r = pres_io(stm, 4, h, sizeof(h));
+    if (!r)
+        r = pres_io(stm, 4, (void FAR *)GlobalLock(e->h), n);
     s_rel(&stm);
+    return r;
 }
-static void cache_load(DH d, PUNK stg)
+/* Eintraege schreiben; ueberzaehlige Bildstroeme von frueher entfernen */
+static void cache_save(DH d, PUNK stg)
+{
+    WORD w[4], i, no = 0;
+    struct ce e;
+    char nm[12];
+    if (!stg)
+        return;
+    if (d->mf) {
+        e.cf = d->pcf;
+        e.asp = 1;
+        e.advf = d->on ? d->advf : 2;
+        e.h = d->mf;
+        e.cx = d->cx;
+        e.cy = d->cy;
+        pres_put(stg, no++, &e, pic_len(d));
+    }
+    for (i = 0; i < NCE; i++)
+        if (d->x[i].cf && d->x[i].h)
+            pres_put(stg, no++, &d->x[i], GlobalSize(d->x[i].h));
+    if (no)
+        do {
+            pres_nm(nm, no++);
+            w[2] = OFFOF(nm); w[3] = SELOF(nm);
+        } while (no < 100 && !ole_meth(stg, 12, 4, w));     /* DestroyElement */
+}
+/* einen Bildstrom lesen; 0: gibt es nicht */
+static int pres_get(DH d, PUNK stg, WORD no)
 {
     PUNK stm = 0;
-    WORD w[12], hm;
-    DWORD h[10], got;
-    w[2] = OFFOF(pres_name); w[3] = SELOF(pres_name);
+    WORD w[12], hm, cf, k;
+    DWORD v[2], h[8];
+    struct ce FAR *e;
+    char nm[80];
+    pres_nm(nm, no);
+    w[2] = OFFOF(nm); w[3] = SELOF(nm);
     w[4] = w[5] = 0;
     w[6] = 0x10; w[7] = 0;                      /* READ|SHARE_EXCLUSIVE   */
     w[8] = w[9] = 0;
     w[10] = OFFOF(&stm); w[11] = SELOF(&stm);
     if (ole_meth(stg, 4, 12, w) || !stm)
-        return;
-    w[2] = OFFOF(h); w[3] = SELOF(h);
-    w[4] = 12; w[5] = 0;
-    w[6] = OFFOF(&got); w[7] = SELOF(&got);
-    if (ole_meth(stm, 3, 8, w) || got != 12 || h[0] != 0xFFFFFFFFUL ||
-        (h[1] != CF_METAFILEPICT && h[1] != CF_DIB))
+        return 0;
+    if (pres_io(stm, 3, v, 4) || !v[0])
         goto aus;
-    if (h[2] > 4) {                             /* Zielgeraet ueberspringen */
-        DWORD skip = h[2] - 4;
+    if (v[0] >= 0xFFFFFFFEUL) {
+        if (pres_io(stm, 3, &v[1], 4))
+            goto aus;
+        cf = LOWORD(v[1]);
+    } else {
+        if (v[0] > sizeof(nm) || pres_io(stm, 3, nm, v[0]))
+            goto aus;
+        nm[(WORD)v[0] - 1] = 0;
+        cf = RegisterClipboardFormat(nm);
+    }
+    if (pres_io(stm, 3, h, 4))
+        goto aus;
+    if (h[0] > 4) {                             /* Zielgeraet ueberspringen */
+        DWORD skip = h[0] - 4;
         w[2] = LOWORD(skip); w[3] = HIWORD(skip); w[4] = w[5] = 0;
         w[6] = 1; w[7] = 0;                     /* STREAM_SEEK_CUR        */
         w[8] = w[9] = 0;
         if (ole_meth(stm, 5, 10, w))
             goto aus;
     }
-    w[2] = OFFOF(&h[3]); w[3] = SELOF(&h[3]);
-    w[4] = 28; w[5] = 0;
-    w[6] = OFFOF(&got); w[7] = SELOF(&got);
-    if (ole_meth(stm, 3, 8, w) || got != 28 || !h[9] ||
-        h[9] > (h[1] == CF_DIB ? 0x00800000UL : 0xFFE0UL))
+    if (!cf || pres_io(stm, 3, &h[1], 28) || !h[7] || h[7] > 0x00800000UL)
         goto aus;
-    hm = GlobalAlloc(0x2042, h[9]);
-    if (!hm)
+    if ((hm = GlobalAlloc(0x2042, h[7])) == 0)
         goto aus;
-    {
-        void FAR *p = (void FAR *)GlobalLock(hm);
-        w[2] = OFFOF(p); w[3] = SELOF(p);
-        w[4] = LOWORD(h[9]); w[5] = HIWORD(h[9]);
-        w[6] = OFFOF(&got); w[7] = SELOF(&got);
-        if (ole_meth(stm, 3, 8, w) || got != h[9]) {
-            GlobalFree(hm);
-            goto aus;
-        }
+    if (pres_io(stm, 3, (void FAR *)GlobalLock(hm), h[7])) {
+        GlobalFree(hm);
+        goto aus;
     }
-    mf_free(d);
-    d->mf = hm;
-    d->pcf = (WORD)h[1];
-    d->cx = (long)h[7];
-    d->cy = (long)h[8];
+    if (h[1] == 1 && !d->mf && (cf == CF_METAFILEPICT || cf == CF_DIB)) {
+        d->mf = hm;
+        d->pcf = cf;
+        d->cx = (long)h[5];
+        d->cy = (long)h[6];
+        d->advf = h[3];
+        d->on = 1;
+        goto aus;
+    }
+    if ((k = ce_find(d, cf, h[1])) == 0)
+        k = ce_new(d, cf, h[1]);
+    if (k < 2) {
+        GlobalFree(hm);
+        goto aus;
+    }
+    e = &d->x[k - 2];
+    if (e->h)
+        GlobalFree(e->h);
+    e->h = hm;
+    e->advf = h[3];
+    e->cx = (long)h[5];
+    e->cy = (long)h[6];
 aus:
     s_rel(&stm);
+    return 1;
+}
+static void cache_load(DH d, PUNK stg)
+{
+    WORD i;
+    mf_free(d);
+    for (i = 0; i < NCE; i++)
+        ce_free(&d->x[i]);
+    for (i = 0; i < 100 && pres_get(d, stg, i); i++)
+        ;
 }
 
 /* Statisches Objekt ohne Bildstrom: der Strom "CONTENTS" ist eine
@@ -596,6 +791,11 @@ static void dh_free(DH d)
     if (d->stg)
         s_rel(&d->stg);
     mf_free(d);
+    {
+        WORD i;
+        for (i = 0; i < NCE; i++)
+            ce_free(&d->x[i]);
+    }
     if (d->mk)
         s_rel(&d->mk);
     GlobalFree(SELOF(d));
@@ -687,6 +887,21 @@ static HRES fwd(PUNK o, WORD k, WORD n, WORD FAR *a)
     return ole_meth(o, k, 2 + n, w);
 }
 #define ARGS(x) ((WORD FAR *)&(x))
+
+/* Groesse des Bilds fuer eine Ansicht */
+static HRES pic_ext(DH d, DWORD asp, long FAR *sz)
+{
+    struct ce FAR *e = ce_view(d, asp);
+    if (asp == 1 && d->mf) {
+        sz[0] = d->cx;
+        sz[1] = d->cy;
+    } else if (e) {
+        sz[0] = e->cx;
+        sz[1] = e->cy;
+    } else
+        return OLE_E_BLANK;
+    return S_OK;
+}
 
 /* ---- IOleObject ---- */
 static HRES APIC oo_setsite(PUNK t, PUNK site)
@@ -853,11 +1068,7 @@ static HRES APIC oo_getextent(PUNK t, DWORD asp, long FAR *sz)
     (void)sz;
     if (running(d) && !fwd(d->srv, 18, 4, ARGS(asp)))
         return S_OK;
-    if (!d->mf || asp != 1)
-        return OLE_E_BLANK;
-    sz[0] = d->cx;
-    sz[1] = d->cy;
-    return S_OK;
+    return pic_ext(d, asp, sz);
 }
 static HRES APIC oo_advise(PUNK t, PUNK sink, DWORD FAR *conn)
 {
@@ -898,10 +1109,23 @@ static HRES APIC oo_colors(PUNK t, void FAR *lp)
 }
 
 /* ---- IDataObject: laufend vom Server, sonst das Bild ---- */
+static HRES mfpict_give(WORD src, long cx, long cy, struct stgm FAR *md);
 static HRES mfpict_out(DH d, WORD FAR *fe, struct stgm FAR *md)
 {
-    WORD h, mf;
-    short FAR *mp;
+    WORD h = ce_find(d, fe[0], *(DWORD FAR *)(fe + 3));
+    if (h > 1 && d->x[h - 2].h && (fe[7] & d->x[h - 2].ty)) {
+        struct ce FAR *e = &d->x[h - 2];
+        if (e->cf == CF_METAFILEPICT)
+            return mfpict_give(e->h, e->cx, e->cy, md);
+        if ((h = OleDuplicateData(e->h, e->cf, 0x2042)) == 0)
+            return E_OUTOFMEMORY;
+        md->tymed = TYMED_HGLOBAL;
+        md->h = h;
+        md->rel = 0;
+        return S_OK;
+    }
+    if (d->cache_only && !(fe[0] == CF_DIB && d->pcf == CF_DIB) && h != 1)
+        return OLE_E_BLANK;
     if (fe[0] == CF_DIB && d->mf && d->pcf == CF_DIB && (fe[7] & TYMED_HGLOBAL)) {
         if ((h = OleDuplicateData(d->mf, CF_DIB, 0x2042)) == 0)
             return E_OUTOFMEMORY;
@@ -916,7 +1140,13 @@ static HRES mfpict_out(DH d, WORD FAR *fe, struct stgm FAR *md)
         return DV_E_FORMATETC;
     if (!d->mf)
         return OLE_E_BLANK;
-    if (!(mf = mf_copy(d->mf)))
+    return mfpict_give(d->mf, d->cx, d->cy, md);
+}
+static HRES mfpict_give(WORD src, long cx, long cy, struct stgm FAR *md)
+{
+    WORD h, mf;
+    short FAR *mp;
+    if (!(mf = mf_copy(src)))
         return E_OUTOFMEMORY;
     if (!(h = GlobalAlloc(0x2042, 8))) {
         GlobalFree(mf);
@@ -924,8 +1154,8 @@ static HRES mfpict_out(DH d, WORD FAR *fe, struct stgm FAR *md)
     }
     mp = (short FAR *)GlobalLock(h);
     mp[0] = 8;                                  /* MM_ANISOTROPIC         */
-    mp[1] = (short)d->cx;
-    mp[2] = (short)d->cy;
+    mp[1] = (short)cx;
+    mp[2] = (short)cy;
     mp[3] = (short)mf;
     md->tymed = TYMED_MFPICT;
     md->h = h;
@@ -952,7 +1182,11 @@ static HRES APIC do_gethere(PUNK t, WORD FAR *fe, void FAR *md)
 static HRES APIC do_query(PUNK t, WORD FAR *fe)
 {
     DH d = DOF(t, O_DO);
+    WORD k;
     if (running(d) && d->srvdo && !fwd(d->srvdo, 5, 2, ARGS(fe)))
+        return S_OK;
+    k = ce_find(d, fe[0], *(DWORD FAR *)(fe + 3));
+    if (k > 1 && d->x[k - 2].h && (fe[7] & d->x[k - 2].ty))
         return S_OK;
     return d->mf && fe[0] == d->pcf && (fe[7] & (d->pcf == CF_DIB ? TYMED_HGLOBAL : TYMED_MFPICT))
          ? S_OK : S_FALSE;
@@ -963,10 +1197,12 @@ static HRES APIC do_canon(PUNK t, WORD FAR *fi, WORD FAR *fo)
     (void)fo;
     return running(d) ? fwd(d->srvdo, 6, 4, ARGS(fi)) : OLE_E_NOTRUNNING;
 }
+static HRES APIC oc_setdata(PUNK t, WORD FAR *fe, struct stgm FAR *md, BOOL rel);
 static HRES APIC do_setdata(PUNK t, WORD FAR *fe, void FAR *md, BOOL rel)
 {
     DH d = DOF(t, O_DO);
-    (void)md; (void)rel;
+    if (d->cache_only)                          /* der Bildspeicher selbst */
+        return oc_setdata(IF(d, O_OC), fe, (struct stgm FAR *)md, rel);
     return running(d) ? fwd(d->srvdo, 7, 5, ARGS(fe)) : OLE_E_NOTRUNNING;
 }
 static HRES APIC do_enumfe(PUNK t, DWORD dir, PUNK FAR *pp)
@@ -1226,18 +1462,27 @@ static HRES APIC ps_handsoff(PUNK t)
 }
 
 /* ---- IViewObject2: das Bild zeichnen ---- */
-static HRES draw(DH d, HDC h, const long FAR *rc)
+static HRES draw(DH d, DWORD asp, HDC h, const long FAR *rc)
 {
     short n;
     POINT pt[2];
-    if (!d->mf)
-        return OLE_E_BLANK;
+    WORD mf = asp == 1 ? d->mf : 0, pcf = d->pcf;
+    long cx = d->cx, cy = d->cy;
+    if (!mf) {
+        struct ce FAR *e = ce_view(d, asp);
+        if (!e)
+            return OLE_E_BLANK;
+        mf = e->h;
+        pcf = e->cf;
+        cx = e->cx;
+        cy = e->cy;
+    }
     /* das Rechteck gilt in logischen Einheiten des DC (Container mit
        eigener Abbildung, z. B. KwikDraw) - erst in Geraetepunkte */
     pt[0].x = (short)rc[0]; pt[0].y = (short)rc[1];
     pt[1].x = (short)rc[2]; pt[1].y = (short)rc[3];
-    if (d->pcf == CF_DIB) {
-        void FAR *b = (void FAR *)GlobalLock(d->mf);
+    if (pcf == CF_DIB) {
+        void FAR *b = (void FAR *)GlobalLock(mf);
         WORD o = dib_off((DWORD FAR *)b);
         long bh = *(DWORD FAR *)b == 12 ? ((WORD FAR *)b)[3] : ((long FAR *)b)[2];
         n = SetStretchBltMode(h, 3);            /* COLORONCOLOR            */
@@ -1251,11 +1496,11 @@ static HRES draw(DH d, HDC h, const long FAR *rc)
     n = SaveDC(h);
     SetMapMode(h, 8);                           /* MM_ANISOTROPIC          */
     SetWindowOrg(h, 0, 0);
-    SetWindowExt(h, d->cx > 0 && d->cx < 32767 ? (short)d->cx : 1000,
-                 d->cy > 0 && d->cy < 32767 ? (short)d->cy : 1000);
+    SetWindowExt(h, cx > 0 && cx < 32767 ? (short)cx : 1000,
+                 cy > 0 && cy < 32767 ? (short)cy : 1000);
     SetViewportOrg(h, pt[0].x, pt[0].y);
     SetViewportExt(h, pt[1].x - pt[0].x, pt[1].y - pt[0].y);
-    PlayMetaFile(h, d->mf);
+    PlayMetaFile(h, mf);
     RestoreDC(h, n);
     return S_OK;
 }
@@ -1263,11 +1508,9 @@ static HRES APIC vo_draw(PUNK t, DWORD asp, long li, void FAR *pva, void FAR *pt
                          WORD hdc, const long FAR *rc, const long FAR *wrc, void FAR *fn, DWORD dw)
 {
     (void)li; (void)pva; (void)ptd; (void)hic; (void)wrc; (void)fn; (void)dw;
-    if (asp != 1)
-        return 0x80040140UL;                    /* VIEW_E_DRAW             */
     if (!rc)
         return E_INVALIDARG;
-    return draw(DOF(t, O_VO), (HDC)hdc, rc);
+    return draw(DOF(t, O_VO), asp, (HDC)hdc, rc);
 }
 static HRES APIC vo_colors(PUNK t, DWORD asp, long li, void FAR *pva, void FAR *ptd, WORD hic,
                            void FAR * FAR *pp)
@@ -1286,11 +1529,13 @@ static HRES APIC vo_unfreeze(PUNK t, DWORD f) { (void)t; (void)f; return S_OK; }
 static HRES APIC vo_setadv(PUNK t, DWORD asp, DWORD advf, PUNK sink)
 {
     DH d = DOF(t, O_VO);
-    (void)advf;
     cc_add(d, sink);
     cc_rel(d, &d->vsink);
     d->vsink = sink;
     d->vaspect = asp;
+    d->vadvf = advf;
+    if (advf & ADVF_PRIMEFIRST)
+        view_changed(d, asp);
     return S_OK;
 }
 static HRES APIC vo_getadv(PUNK t, DWORD FAR *asp, DWORD FAR *advf, PUNK FAR *pp)
@@ -1299,7 +1544,7 @@ static HRES APIC vo_getadv(PUNK t, DWORD FAR *asp, DWORD FAR *advf, PUNK FAR *pp
     if (asp)
         *asp = d->vaspect;
     if (advf)
-        *advf = 0;
+        *advf = d->vsink ? d->vadvf : 0;
     if (pp) {
         *pp = d->vsink;
         cc_add(d, d->vsink);
@@ -1310,11 +1555,7 @@ static HRES APIC vo_extent(PUNK t, DWORD asp, long li, void FAR *ptd, long FAR *
 {
     DH d = DOF(t, O_VO);
     (void)li; (void)ptd;
-    if (asp != 1 || !d->mf)
-        return OLE_E_BLANK;
-    sz[0] = d->cx;
-    sz[1] = d->cy;
-    return S_OK;
+    return pic_ext(d, asp, sz);
 }
 
 /* ---- IRunnableObject ---- */
@@ -1328,18 +1569,35 @@ static BOOL APIC ro_isrun(PUNK t) { return running(DOF(t, O_RO)); }
 static HRES APIC ro_lock(PUNK t, BOOL l, BOOL c) { (void)t; (void)l; (void)c; return S_OK; }
 static HRES APIC ro_contained(PUNK t, BOOL c) { (void)t; (void)c; return S_OK; }
 
-/* ---- IOleCache(2): ein Bild (CF_METAFILEPICT, Inhalt) ---- */
+/* ---- IOleCache(2) ---- */
 static HRES APIC oc_cache(PUNK t, WORD FAR *fe, DWORD advf, DWORD FAR *conn)
 {
     DH d = DOF(t, O_OC);
-    (void)advf;
+    WORD k;
+    DWORD asp;
     if (conn)
         *conn = 0;
-    if (!fe || fe[0] != CF_METAFILEPICT)
+    /* Bitmaps als GDI-Griff und eigene Medien haelt der Speicher nicht */
+    if (!fe || !fe[0] || !(fe[7] & (fe[0] == CF_METAFILEPICT ? TYMED_MFPICT : TYMED_HGLOBAL)))
         return CACHE_S_FORMATETC_NOTSUPPORTED;
-    d->render = 1;
+    asp = *(DWORD FAR *)(fe + 3);
+    k = ce_find(d, fe[0], asp);
+    if (k > 1 || (k == 1 && d->on)) {
+        if (conn)
+            *conn = k;
+        return CACHE_S_SAMECACHE;
+    }
+    if (k == 1) {
+        d->render = d->on = 1;
+        d->advf = advf;
+    } else {
+        if ((k = ce_new(d, fe[0], asp)) == 0)
+            return E_OUTOFMEMORY;
+        d->x[k - 2].advf = advf;
+    }
     if (conn)
-        *conn = 1;
+        *conn = k;
+    d->dirty = 1;
     if (running(d))
         cache_pull(d);
     return S_OK;
@@ -1347,13 +1605,35 @@ static HRES APIC oc_cache(PUNK t, WORD FAR *fe, DWORD advf, DWORD FAR *conn)
 static HRES APIC oc_uncache(PUNK t, DWORD conn)
 {
     DH d = DOF(t, O_OC);
-    if (conn != 1)
-        return 0x80040004UL;
-    d->render = 0;
-    mf_free(d);
+    if (conn == 1 && (d->on || d->mf)) {
+        d->render = d->on = 0;
+        mf_free(d);
+    } else if (conn > 1 && conn < NCE + 2 && d->x[(WORD)conn - 2].cf)
+        ce_free(&d->x[(WORD)conn - 2]);
+    else
+        return OLE_E_NOCONNECTION;
+    d->dirty = 1;
     return S_OK;
 }
-static HRES APIC oc_enum(PUNK t, PUNK FAR *pp) { (void)t; *pp = 0; return E_NOTIMPL; }
+static HRES APIC oc_enum(PUNK t, PUNK FAR *pp)
+{
+    DH d = DOF(t, O_OC);
+    WORD r[NCE + 1][15], i, n = 0;
+    fmemset((void FAR *)r, 0, sizeof(r));
+    for (i = 0; i <= NCE; i++) {
+        struct ce FAR *e = &d->x[i - 1];
+        if (i ? !e->cf : !d->on && !d->mf)
+            continue;
+        r[n][0] = i ? e->cf : d->pcf;
+        *(DWORD FAR *)&r[n][3] = i ? e->asp : 1;
+        r[n][5] = r[n][6] = 0xFFFF;
+        r[n][7] = i ? e->ty : d->pcf == CF_DIB ? TYMED_HGLOBAL : TYMED_MFPICT;
+        *(DWORD FAR *)&r[n][9] = i ? e->advf : d->advf;
+        r[n][13] = i + 1;
+        n++;
+    }
+    return ole_enum_adv(r[0], n, pp);
+}
 static HRES APIC oc_init(PUNK t, PUNK dob)
 {
     DH d = DOF(t, O_OC);
@@ -1366,13 +1646,46 @@ static HRES APIC oc_init(PUNK t, PUNK dob)
 static HRES APIC oc_setdata(PUNK t, WORD FAR *fe, struct stgm FAR *md, BOOL rel)
 {
     DH d = DOF(t, O_OC);
-    if (!fe || fe[0] != CF_METAFILEPICT || !md || md->tymed != TYMED_MFPICT)
+    WORD k;
+    DWORD asp;
+    if (!fe || !md)
+        return E_INVALIDARG;
+    asp = *(DWORD FAR *)(fe + 3);
+    if ((k = ce_find(d, fe[0], asp)) == 0)
+        return OLE_E_BLANK;
+    if (md->tymed != (fe[0] == CF_METAFILEPICT ? TYMED_MFPICT : TYMED_HGLOBAL))
         return DV_E_FORMATETC;
-    if (!mf_take(d, LOWORD(md->h)))
+    if (k == 1 ? !mf_take(d, LOWORD(md->h)) : !ce_take(d, &d->x[k - 2], md))
         return E_OUTOFMEMORY;
     if (rel)
         ReleaseStgMedium(md);
-    view_changed(d);
+    view_changed(d, asp);
+    return S_OK;
+}
+/* IOleCache2::UpdateCache, 10h: nur, wenn noch kein Bild da ist */
+static HRES APIC oc_update(PUNK t, PUNK dob, DWORD fl, void FAR *res)
+{
+    DH d = DOF(t, O_OC);
+    (void)res;
+    if ((fl & 0x10) && d->mf)
+        return S_OK;
+    if (dob)
+        return oc_init(t, dob);
+    if (!running(d))
+        return OLE_E_NOTRUNNING;
+    cache_pull(d);
+    return S_OK;
+}
+/* DiscardCache: 0 vorher sichern; 1 verwerfen, der Stand im Speicher gilt */
+static HRES APIC oc_discard(PUNK t, DWORD opt)
+{
+    DH d = DOF(t, O_OC);
+    if (!d->stg)
+        return OLE_E_NOTRUNNING;
+    if (opt)
+        cache_load(d, d->stg);
+    else if (d->dirty)
+        cache_save(d, d->stg);
     return S_OK;
 }
 
@@ -1392,14 +1705,15 @@ static DWORD APIC as_rel(PUNK t) { return un_rel(IF(DOF(t, O_AS), O_UN)); }
 static void APIC as_data(PUNK t, WORD FAR *fe, struct stgm FAR *md)
 {
     DH d = DOF(t, O_AS);
-    if (d->render && fe && md && fe[0] == CF_METAFILEPICT && md->tymed == TYMED_MFPICT && mf_take(d, LOWORD(md->h)))
-        view_changed(d);
+    if (d->render && fe && md && fe[0] == CF_METAFILEPICT && md->tymed == TYMED_MFPICT &&
+        *(DWORD FAR *)(fe + 3) == 1 && mf_take(d, LOWORD(md->h)))
+        view_changed(d, 1);
 }
 static void APIC as_view(PUNK t, DWORD asp, long li)
 {
     DH d = DOF(t, O_AS);
-    (void)asp; (void)li;
-    view_changed(d);
+    (void)li;
+    view_changed(d, asp);
 }
 static void APIC as_rename(PUNK t, PUNK mk)
 {
@@ -1566,7 +1880,7 @@ static void (__far * const __far vt_ro[])() = {
 };
 static void (__far * const __far vt_oc[])() = {
     FP(oc_qi), FP(oc_add), FP(oc_rel), FP(oc_cache), FP(oc_uncache), FP(oc_enum), FP(oc_init),
-    FP(oc_setdata)
+    FP(oc_setdata), FP(oc_update), FP(oc_discard)
 };
 static void (__far * const __far vt_ol[])() = {
     FP(ol_qi), FP(ol_add), FP(ol_rel), FP(ol_setupd), FP(ol_getupd), FP(ol_setmk), FP(ol_getmk),
@@ -1600,6 +1914,7 @@ static DH dh_new(const GUID16 FAR *c, PUNK outer, int cache_only)
     d->task = cur_task;
     d->outer = outer;
     d->pcf = CF_METAFILEPICT;
+    d->advf = 2;
     if (c)
         fmemcpy((void FAR *)&d->clsid, (void FAR *)c, sizeof(GUID16));
     d->stat = !cache_only && is_static(&d->clsid);
@@ -1851,7 +2166,7 @@ HRES API GetConvertStg(PUNK stg)
     WORD w[12];
     HRES r = S_FALSE;
     if (!stg)
-        return 0x80070057UL;                    /* E_INVALIDARG          */
+        return E_INVALIDARG;
     w[2] = OFFOF(ole1_name); w[3] = SELOF(ole1_name);
     w[4] = w[5] = 0;
     w[6] = 0x10; w[7] = 0;                      /* STGM_SHARE_EXCLUSIVE  */

@@ -89,10 +89,14 @@ void GuiModifyMenu(HMENU m, WORD pos, WORD fl, WORD id, const char *s)
     HMENU in;
     int i = find(m, pos, fl, &in);
     char *old;
+    HMENU sub;
     if (i < 0)
         return;
     old = M(in)->it[i].text;
+    sub = old ? M(in)->it[i].sub : 0;   /* ohne Text: geliehen */
     set_item(&M(in)->it[i], fl, id, s);
+    if (sub && sub != M(in)->it[i].sub)
+        GuiDestroyMenu(sub);
     GuiFree(old);
     bar_changed(in);
 }
@@ -328,7 +332,7 @@ static void item_paint(int i, int on)
     int y = item_y(i);
     uint32_t c = t->fl & MF_GRAYED ? look->gray : on ? look->pick_text : look->menu_text;
     const char *b;
-    char a[128];
+    char a[256];
     struct dc *d;
     struct wnd me_w;                    /* geliehen: ein Fenster ohne Eintrag */
     HDC h;
@@ -405,7 +409,7 @@ static void show(HMENU m, int x, int y)
     mdi_menu_fix(m);
     k = M(m);
     for (i = 0; k && i < k->n; i++) {
-        char l[128];
+        char l[256];
         const char *s = split(k->it[i].text, l, sizeof l);
         int w = amp_w(l, UF);
         a = w > a ? w : a;

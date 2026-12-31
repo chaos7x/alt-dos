@@ -119,7 +119,7 @@ class Platte:
 
     def wuerfeln(self, r, bis):
         for _ in range(R.choice((1, 1, 2, 4))):
-            i = R.randrange(16, bis)
+            i = R.randrange(16, max(17, min(bis, len(r))))   # die Laenge kann schon kaputt sein
             if R.random() < .5:
                 r[i] ^= 1 << R.randrange(8)
             else:

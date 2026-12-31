@@ -147,6 +147,7 @@ extern u32 vga_at;
 void vga_line8(unsigned c, unsigned y, unsigned bits, unsigned fg, unsigned bg, int xorit);
 void vga_attr(unsigned i, u8 v);
 u8   vga_attr_get(unsigned i);
+extern struct nk_vga vr;                /* die Register, wie das Programm sie sieht */
 void vga_dac(unsigned i, u8 *c, int set);
 /* bios10.c */
 int  gfx_on(void);

@@ -431,9 +431,9 @@ ALINK="option quiet format dos option nodefaultlibs \
 ARCAPPS="gzip gunzip tar zip unzip"
 BZAPPS="bzip2 bunzip2 bzcat"                  # bzip2-Format (bz2.c, bz2enc.c)
 LZHAPPS="unarj unzoo unlha lha arj zoo"        # ARJ/ZOO/LHA (lzh.c, lzhenc.c)
-ACCAPPS="pifedit charmap sol terminal calendar recorder write popup"              # Zubehoer mit acc.o
-HELPAPPS="pifedit progman winfile notepad clock calc sysinfo control taskmgr printman winhelp regedit charmap sol terminal calendar recorder write soundrec cdplayer media ctlmidi ctlawe ctlcodec diskman devmgr cfgedit popup"      # mit Hilfe (guihelp.o)
-GUIAPPS="gtest progman winfile notepad clock calc sysinfo conhost control colors taskmgr printman winhelp regedit pifedit charmap sol terminal calendar recorder write soundrec cdplayer media atsaver ctlsys ctldesk ctlmidi ctlawe ctlcodec diskman devmgr cfgedit popup cliptest"        # Programme der Oberflaeche (atgui.o, mkfx --gui)
+ACCAPPS="pifedit charmap sol reversi winmine terminal calendar recorder write popup"              # Zubehoer mit acc.o
+HELPAPPS="pifedit progman winfile notepad clock calc sysinfo control taskmgr printman winhelp regedit charmap sol reversi winmine terminal calendar recorder write soundrec cdplayer media ctlmidi ctlawe ctlcodec diskman devmgr cfgedit popup clipbrd"      # mit Hilfe (guihelp.o)
+GUIAPPS="gtest progman winfile notepad clock calc sysinfo conhost control colors taskmgr printman winhelp regedit pifedit charmap sol reversi winmine terminal calendar recorder write soundrec cdplayer media atsaver ctlsys ctldesk ctlmidi ctlawe ctlcodec diskman devmgr cfgedit popup clipbrd cliptest"        # Programme der Oberflaeche (atgui.o, mkfx --gui)
 XZAPPS="xz unxz xzcat"                          # xz-Format (lzma.c, lzmaenc.c)
 TXTAPPS="split cmp paste comm nl fold tac column stat watch file iconv"  # kleine Textwerkzeuge (targ.h)
 UTILAPPS="$ARCAPPS $BZAPPS $XZAPPS $TXTAPPS w16proc lspci newhw dd tcpdump $LZHAPPS cliptest 7zdec 7za attrib move deltree tree label choice sort fc xcopy format sys edit mode mousetst graphics fputest fpt busy joytest fdisk cfdisk diskcopy subst join ansi fm diskcomp comp replace expand compress cut head tail wc uniq tr cat strings md5sum sha1sum hexdump xxd dmesg fragtest swptest semtest shrtest nptest thrtest ipctest os2ntest nbftest $GUIAPPS play codecs mixer undel ugrow scandisk msd print at backup restore defrag setver vesa vdemo taskman convert aweload eject cdplay devload loop packdisk setup addons ping ipconfig nslookup dig nc netstat firewall mkdosimg wget ftp lpr telnet sntp netbios smbcli net kinit klist kdestroy ssh sftp scp sshkey domjoin logon gpupdate hostname net1 sshd sshsrv sshuser sshdom ps kill pstree top diff patch tracert arp route whois curl where du df touch tee xargs seq sleep share timeout uptime free lsof power uname base64 sha256sum sed hexedit corefont regsrv reg qemuga"
@@ -441,7 +441,7 @@ wcc $CFLAGS -fo=$B/util.o apps/util.c
 # Programme der Oberflaeche: eigene Schnittstelle zu GUI.EXE (docs/GUI-NATIV.md)
 python3 tools/mknative.py gui/native.txt gui $B
 wcc $CFLAGS -fo=$B/atgui.o apps/atgui.c
-wcc $CFLAGS -fo=$B/guiclip.o apps/guiclip.c    # Zwischenablage, nur wo gebraucht (cliptest)
+wcc $CFLAGS -fo=$B/guiclip.o apps/guiclip.c    # Zwischenablage, nur wo gebraucht (clipbrd ...)
 wcc $CFLAGS -fo=$B/guifont.o apps/guifont.c    # Schriftliste, Schriftdialog (charmap, write)
 wcc $CFLAGS -fo=$B/guihelp.o apps/guihelp.c    # Hilfe: F1, Menue "Inhalt" (HELPAPPS)
 wcc $CFLAGS -fo=$B/guijrn.o apps/guijrn.c      # Eingaben aufzeichnen/abspielen (recorder)
@@ -512,6 +512,8 @@ wcc $CFLAGS -fo=$B/nbapi.o apps/nbapi.c      # NetBios* wie LAN Manager (NBFTEST
 wcc $CFLAGS -fo=$B/regedit_g.o apps/regedit_g.c  # REGEDIT in der Oberflaeche (docs/REGEDIT.md)
 mkdir -p $B/icons                           # frischer Baum (CI)
 python3 tools/mkcards.py $B/icons/cards.h     # Karten (SOL)
+python3 tools/mkmines.py osfree/winmine/rc $B/icons/mines.h     # Bilder (WINMINE)
+wcc $CFLAGS -fo=$B/othello.o apps/othello.c  # Rechner von REVERSI
 python3 tools/mkicons.py $B/icons            # Symbole (icons_of), devicons.h
 for t in cmd keyb a b c mem more find grep less chkdsk ufat ufat32 uhpfs uexfat uext uextcv cmdhelp $UTILAPPS; do
     U=""
@@ -561,11 +563,12 @@ for t in cmd keyb a b c mem more find grep less chkdsk ufat ufat32 uhpfs uexfat 
     case " aweload ctlawe " in *" $t "*) U="$U file $B/awebank.o" ;; esac
     case " mixer control " in *" $t "*) U="$U file $B/mixini.o" ;; esac
     [ $t = winhelp ] && U="$U file $B/hlpfile.o"      # Hilfedateien (docs/WINHELP.md)
-    case " cliptest charmap terminal calendar write " in *" $t "*) U="$U file $B/guiclip.o" ;; esac       # Zwischenablage (docs/SDK-DDK.md)
+    case " cliptest clipbrd charmap terminal calendar write " in *" $t "*) U="$U file $B/guiclip.o" ;; esac       # Zwischenablage (docs/SDK-DDK.md)
     case " charmap write " in *" $t "*) U="$U file $B/guifont.o" ;; esac
     case " recorder jrntest " in *" $t "*) U="$U file $B/guijrn.o" ;; esac
     case " $HELPAPPS " in *" $t "*) U="$U file $B/guihelp.o" ;; esac
     case " $ACCAPPS " in *" $t "*) U="$U file $B/acc.o file $B/lmath.o" ;; esac      # Zubehoer (acc.h)
+    [ $t = reversi ] && U="$U file $B/othello.o"
     case " net logon popup nbftest " in *" $t "*) U="$U file $B/nbapi.o" ;; esac        # NetBios*, Mailslots (docs/NETBIOS-BOX.md)
     case " play media codecs ctlcodec " in *" $t "*) U="$U file $B/codstr.o file $B/codreg.o file $B/codblk.o file $B/codthk.o file $B/lmath.o" ;; esac   # Codec-Dienst (docs/CODEC.md)
     case " codecs ctlcodec " in *" $t "*) U="$U file $B/codedit.o file $B/regcli.o" ;; esac
@@ -659,7 +662,7 @@ nasm -f bin -DCOM apps/fpt.asm -o $B/fptv86.com
 BINDAPPS="split cmp paste comm nl fold tac column iconv file semtest share $ARCAPPS $BZAPPS $XZAPPS $LZHAPPS 7zdec 7za setver hostname dig nslookup more find grep less sort fc comp cut head tail wc uniq tr cat strings md5sum sha1sum hexdump xxd expand compress edit fm tree attrib graphics xcopy move deltree choice replace label msd dmesg"
 # Programme, die lange Namen sauber verarbeiten (FX_FLAG_LONGNAMES); alle
 # anderen bekommen bei der Dateisuche nur 8.3-Namen (wie OS/2 1.2)
-LFNAPPS="$TXTAPPS $ARCAPPS $BZAPPS $XZAPPS $LZHAPPS 7zdec 7za diff patch cmd attrib tree deltree grep print backup restore xcopy move join edit fm comp replace expand compress cut head tail wc uniq tr cat strings md5sum sha1sum hexdump xxd packdisk play wget curl ftp lpr smbcli sftp scp where du touch tee sed hexedit base64 sha256sum setup addons lsof sys sshsrv"
+LFNAPPS="$TXTAPPS $ARCAPPS $BZAPPS $XZAPPS $LZHAPPS 7zdec 7za diff patch cmd attrib tree deltree grep print backup restore xcopy move join edit fm comp replace expand compress cut head tail wc uniq tr cat strings md5sum sha1sum hexdump xxd packdisk play wget curl ftp lpr smbcli sftp scp where du touch tee sed hexedit base64 sha256sum setup addons lsof sys sshsrv undel"
 wcc $CFLAGS -fo=$B/polcli.o apps/polcli.c    # Richtlinien lesen (CMD, TASKMAN, TASKMGR, SNTP)
 # Symbole der eigenen GUI-Programme (eigene Zeichnungen, tools/mkicons.py)
 # stecken seit 17.12.2026 im Programm selbst (Ressourcenteil im FX-Format,
@@ -677,7 +680,7 @@ icons_of() {
         ctlmidi) N="CPMIDI" ;;
         ctlawe) N="CPKLANG" ;;
         ctlcodec) N="CPCODEC" ;;
-        winfile|notepad|clock|calc|sysinfo|taskmgr|winhelp|pifedit|charmap|sol|terminal|calendar|recorder|write|soundrec|cdplayer|media|popup) N=$(echo $1 | tr a-z A-Z) ;;
+        winfile|notepad|clock|calc|sysinfo|taskmgr|winhelp|regedit|pifedit|charmap|clipbrd|sol|reversi|winmine|terminal|calendar|recorder|write|soundrec|cdplayer|media|popup) N=$(echo $1 | tr a-z A-Z) ;;
         *) N="" ;;
     esac
     R=""
@@ -700,6 +703,7 @@ for t in cmd keyb a b c mem more find grep less chkdsk ufat ufat32 uhpfs uexfat 
     case " $LFNAPPS " in *" $t "*) L="$L --lfn" ;; esac
     case " $BINDAPPS " in *" $t "*) L="$L --bind=$B/dstub.bin,$B/dstub.map" ;; esac
     case " $GUIAPPS " in *" $t "*) L="$L --lfn --gui --stack=8192" ;; esac
+    case $t in regedit|popup) L="$L --text" ;; esac     # auch im Textmodus
     [ $t = regsrv ] && L="$L --stack=4096"
     [ $t = cmd ] && L="$L --stack=4096"      # Bloecke in Stapeldateien rekursiv
     R=$(icons_of $t)
@@ -816,12 +820,12 @@ wcc $GCFLAGS -fo=$B/gui_gnatab.o $B/gnatab.c
 # Wine"): Modell large mit -zc -zt0 -zdp - Texte im Code, Daten in eigenen
 # Segmenten, nichts in DGROUP (dort sind nur noch wenige Bytes frei)
 GXFLAGS="-q -ml -zc -zt0 -zdp -zu -2 -s -zl -zls -zp1 -d0 -ox -wx -we -i=$B"
-GXFILES="print pal clipbd avi mmdec vdec desk about journal wheel"
+GXFILES="print pal clipbd clipvw avi mmdec vdec desk about journal wheel"
 for f in $GXFILES; do
     d=; [ $f = about ] && d=-DCPU386  # Prozessorname (include/cpuname.h)
     wcc $GXFLAGS $d -fo=$B/gui_$f.o gui/$f.c
 done
-W16FILES="k16x u16x u16y g16x g16y s16x thelp ddeml wsock mm16x midiin wing ole2 stg olereg olerpc oledh oleclip olemon oleip oleicon oleadv odisp onls otlb msvideo mciwnd idrv netbios w16gp"
+W16FILES="k16x u16x g16x g16y s16x thelp ddeml wsock mm16x midiin wing ole2 stg olereg olerpc oledh oleclip olemon oleip oleicon oleadv odisp onls otlb msvideo mciwnd idrv netbios u16y w16gp"
 for f in $W16FILES; do
     d=; [ $f = w16gp ] && d=-DCPU386  # Rahmen mit PUSHAD (w16gpa.asm)
     wcc $GXFLAGS $d $W16C -fo=$B/gui_$f.o gui/$f.c
@@ -1197,9 +1201,9 @@ python3 tools/w16imp.py $B/clipw16.o $B/w16crt.o > $B/clipw16.lnk
 wlink option quiet format windows name $B/clipw16.exe \
       option stack=8192, heapsize=4096 option nodefaultlibs \
       file $B/w16crt.o,$B/clipw16.o @$B/clipw16.lnk
-# Win16-Zubehoer aus osFree (osfree/README.md: Kartei, Reversi,
-# Minesweeper, Paintbrush; BSD-3-Clause bzw. LGPL-2.1+), ohne die
-# Watcom-Bibliotheken: osfree/w16libc.c + w16math.asm (eigener Code)
+# Win16-Zubehoer aus osFree (osfree/README.md: Kartei, Paintbrush;
+# BSD-3-Clause bzw. LGPL-2.1+), ohne die Watcom-Bibliotheken:
+# osfree/w16libc.c + w16math.asm (eigener Code)
 wcc -q -bt=windows -zW -ms -s -zl -zls -2 -os -wx -i=$WATCOM/h/win \
     -fo=$B/w16libc.o osfree/w16libc.c
 nasm -f obj -o $B/w16math.o osfree/w16math.asm
@@ -1224,11 +1228,7 @@ osf_app() {     # osf_app NAME VERZ "EXPORTE" [CFLAGS]
     rm -f $B/osf_*.o
 }
 osf_app cardfile cardfile "WNDPROC SEARCHDLGPROC ADDDLGPROC INDEXDLGPROC ABOUTDLGPROC"
-osf_app reversi reversi "WNDPROC DPPRODINFO DPEVE"
-osf_app winmine winmine "MAINPROC CUSTOMDLGPROC CONGRATSDLGPROC TIMESDLGPROC"
 osf_app pbrush pbrush "MAINWNDPROC CANVASWNDPROC PALETTEWNDPROC TOOLBOXWNDPROC SIZEDLGPROC" -DSTRICT
-# Ablage-Betrachter: eigenes Win16-Programm (Metadateien, Bilder)
-osf_app clipbrd gui/clipbrd "WNDPROC"
 # Objekt-Manager: OLE-2- und OLE-1-Server fuer Pakete
 osf_app packager gui/packager "WNDPROC INPUTPROC ICONPROC DDEPROC"
 # OS/2-1.x-Schicht (docs/OS2-1X.md): DLLs wie bei OS/2 1.x, ein NE-Modul
@@ -1269,6 +1269,7 @@ wcl -q -bt=os2 -l=os2 -i=$WATCOM/h/os21x -fo=$B/clibtest.o -fe=$B/clibtest.exe t
 wcl -q -s -bt=os2 -l=os2 -i=$WATCOM/h/os21x -fo=$B/os2thr.o -fe=$B/os2thr.exe tests/os2/os2thr.c
 wcl -q -s -bt=os2 -l=os2 -i=$WATCOM/h/os21x -fo=$B/os2neu.o -fe=$B/os2neu.exe tests/os2/os2neu.c
 wcl -q -s -bt=os2 -l=os2 -i=$WATCOM/h/os21x -fo=$B/os2race.o -fe=$B/os2race.exe tests/os2/os2race.c
+wcl -q -s -bt=os2 -l=os2 -i=$WATCOM/h/os21x -fo=$B/os2dur.o -fe=$B/os2dur.exe tests/os2/os2dur.c
 wcc -q -bt=os2 -ms -i=$WATCOM/h/os21x -fo=$B/nbos2.o tests/os2/nbos2.c   # NETAPI.DLL (NetBios*)
 wlink option quiet system os2 name $B/nbos2.exe file $B/nbos2.o \
       import NETBIOSOPEN NETAPI.NETBIOSOPEN import NETBIOSCLOSE NETAPI.NETBIOSCLOSE \
@@ -1283,7 +1284,7 @@ python3 tools/mkavi.py --cvid $B/cvtest.avi   # Cinepak (Stufe 4 Schritt 2)
 # dazu build/w16ref.img, eine Diskette fuer den Sollwert-Lauf
 wcc -q -bt=windows -zW -ms -s -zl -zls -2 -ox -wx -we -wcd=303 -i=$WATCOM/h/win \
     -fo=$B/w16log.o gui/demo/w16log.c
-for t in r_krnl r_user r_msg r_ctl r_dlg r_gdi r_txt r_mf r_prn r_pal r_ipc r_cls2 r_stg r_olesv r_ole r_disp r_tlb r_ell r_shr r_jrn r_pkg r_gap r_fil runall; do
+for t in r_krnl r_user r_msg r_ctl r_dlg r_gdi r_txt r_mf r_prn r_pal r_ipc r_cls2 r_stg r_olesv r_ole r_disp r_tlb r_ell r_shr r_jrn r_pkg r_gap r_gd2 r_us2 r_kr2 r_pr2 r_ol2 r_mm r_fil runall; do
     wcc -q -bt=windows -zW -ms -s -zl -zls -2 -ox -wx -we -wcd=303 -i=$WATCOM/h/win \
         -fo=$B/$t.o gui/demo/$t.c
     python3 tools/w16imp.py $B/$t.o $B/w16log.o $B/w16crt.o > $B/$t.lnk
@@ -1333,7 +1334,7 @@ wlink option quiet format windows name $B/xw_test.exe \
 # R_USER hat zwei Symbole als Ressource (USER.Icon)
 wrc -q -bt=windows -r -i=$B/icons -i=$WATCOM/h/win -fo=$B/r_user.res gui/demo/r_user.rc
 wrc -q -bt=windows $B/r_user.res $B/r_user.exe
-python3 tools/w16cov.py --check31 $B/r_krnl.exe $B/r_user.exe $B/r_msg.exe $B/r_ctl.exe $B/r_dlg.exe $B/r_gdi.exe $B/r_txt.exe $B/r_mf.exe $B/r_prn.exe $B/r_pal.exe $B/r_ipc.exe $B/r_cls2.exe $B/r_stg.exe $B/r_olesv.exe $B/r_ole.exe $B/r_disp.exe $B/r_tlb.exe $B/r_ell.exe $B/r_shr.exe $B/r_jrn.exe $B/r_pkg.exe $B/r_gap.exe $B/r_fil.exe $B/runall.exe
+python3 tools/w16cov.py --check31 $B/r_krnl.exe $B/r_user.exe $B/r_msg.exe $B/r_ctl.exe $B/r_dlg.exe $B/r_gdi.exe $B/r_txt.exe $B/r_mf.exe $B/r_prn.exe $B/r_pal.exe $B/r_ipc.exe $B/r_cls2.exe $B/r_stg.exe $B/r_olesv.exe $B/r_ole.exe $B/r_disp.exe $B/r_tlb.exe $B/r_ell.exe $B/r_shr.exe $B/r_jrn.exe $B/r_pkg.exe $B/r_gap.exe $B/r_gd2.exe $B/r_us2.exe $B/r_kr2.exe $B/r_pr2.exe $B/r_ol2.exe $B/r_mm.exe $B/r_fil.exe $B/runall.exe
 truncate -s 0 $B/w16ref.img
 truncate -s 1474560 $B/w16ref.img
 MTOOLS_SKIP_CHECK=1 mformat -i $B/w16ref.img -f 1440 -v W16REF ::
@@ -1348,6 +1349,8 @@ MTOOLS_SKIP_CHECK=1 mmd -i $B/w16ref.img ::GDI
 MTOOLS_SKIP_CHECK=1 mcopy -i $B/w16ref.img $B/r_txt.exe ::R_TXT.EXE
 python3 tools/mkfon.py $B/r_test.fon
 MTOOLS_SKIP_CHECK=1 mcopy -i $B/w16ref.img $B/r_test.fon ::R_TEST.FON
+python3 tools/mkttf.py $B/r_zus.ttf
+MTOOLS_SKIP_CHECK=1 mcopy -i $B/w16ref.img $B/r_zus.ttf ::R_ZUS.TTF
 MTOOLS_SKIP_CHECK=1 mmd -i $B/w16ref.img ::TXT
 MTOOLS_SKIP_CHECK=1 mcopy -i $B/w16ref.img $B/r_mf.exe ::R_MF.EXE
 MTOOLS_SKIP_CHECK=1 mmd -i $B/w16ref.img ::MF
@@ -1355,6 +1358,12 @@ MTOOLS_SKIP_CHECK=1 mcopy -i $B/w16ref.img $B/r_prn.exe ::R_PRN.EXE
 MTOOLS_SKIP_CHECK=1 mcopy -i $B/w16ref.img $B/r_pal.exe ::R_PAL.EXE
 MTOOLS_SKIP_CHECK=1 mcopy -i $B/w16ref.img $B/r_ipc.exe ::R_IPC.EXE
 MTOOLS_SKIP_CHECK=1 mcopy -i $B/w16ref.img $B/r_gap.exe ::R_GAP.EXE
+MTOOLS_SKIP_CHECK=1 mcopy -i $B/w16ref.img $B/r_gd2.exe ::R_GD2.EXE
+MTOOLS_SKIP_CHECK=1 mcopy -i $B/w16ref.img $B/r_us2.exe ::R_US2.EXE
+MTOOLS_SKIP_CHECK=1 mcopy -i $B/w16ref.img $B/r_ol2.exe ::R_OL2.EXE
+MTOOLS_SKIP_CHECK=1 mcopy -i $B/w16ref.img $B/r_kr2.exe ::R_KR2.EXE
+MTOOLS_SKIP_CHECK=1 mcopy -i $B/w16ref.img $B/r_pr2.exe ::R_PR2.EXE
+MTOOLS_SKIP_CHECK=1 mcopy -i $B/w16ref.img $B/r_mm.exe ::R_MM.EXE
 MTOOLS_SKIP_CHECK=1 mcopy -i $B/w16ref.img $B/r_fil.exe ::R_FIL.EXE
 MTOOLS_SKIP_CHECK=1 mcopy -i $B/w16ref.img $B/r_cls2.exe ::R_CLS2.EXE
 for t in r_wait.exe r_lib.exe r_libx.exe r_lib1.dll r_lib2.dll r_lib3.dll; do
@@ -1402,9 +1411,9 @@ DOSFILES="$B/CONFIG.TXT CONFIG.TXT  $B/CONFIGEN.TXT CONFIGEN.TXT  LINUX.MAC LINU
        $B/task_sort.exe SORT.EXE  $B/task_xcopy.exe XCOPY.EXE
        $B/task_format.exe FORMAT.EXE  $B/task_sys.exe SYS.EXE  $B/task_convert.exe CONVERT.EXE
        $B/task_edit.exe EDIT.EXE  $B/task_mode.exe MODE.EXE  $B/task_fdisk.exe FDISK.EXE  $B/task_cfdisk.exe CFDISK.EXE
-       $B/task_diskcopy.exe DISKCOPY.EXE  $B/task_subst.exe SUBST.EXE  $B/task_join.exe JOIN.EXE  $B/task_diskcomp.exe DISKCOMP.EXE  $B/task_eject.exe EJECT.EXE  $B/task_devload.exe DEVLOAD.EXE  $B/task_setup.exe SETUP.EXE
+       $B/task_diskcopy.exe DISKCOPY.EXE  $B/task_subst.exe SUBST.EXE  $B/task_join.exe JOIN.EXE  $B/task_devload.exe DEVLOAD.EXE  $B/task_setup.exe SETUP.EXE
   $B/task_undel.exe UNDELETE.EXE  $B/task_scandisk.exe SCANDISK.EXE
-  $B/task_print.exe PRINT.EXE  $B/task_at.exe AT.EXE $B/task_vesa.exe VESA.EXE  $B/task_taskman.exe TASKMAN.EXE  $B/task_firewall.exe FIREWALL.EXE  $B/task_hostname.exe HOSTNAME.EXE
+  $B/task_print.exe PRINT.EXE  $B/task_at.exe AT.EXE  $B/task_taskman.exe TASKMAN.EXE  $B/task_firewall.exe FIREWALL.EXE  $B/task_hostname.exe HOSTNAME.EXE
        apps/dosbox.cmd DOSBOX.CMD"
 # \DOS\SYSTEM: was das System nachlaedt (Treiber, IFS, Pruefprogramme, Belegungen)
 # *.GDR (Ring-3-Teil der Grafiktreiber, 6.9) hier, die Treiber dazu sind auf
@@ -1452,7 +1461,7 @@ HDMDOS5="msdos4/COMMAND4.COM COMMAND4.COM  msdos4/README.txt COMMAND4.TXT  msdos
 # Hilfsprogramme, die nur andere aufrufen (wie U*.EXE): \DOS\SYSTEM
 # seit 15.12.2026 abends leer: NET1/REGSRV auf Diskette 5 (TYPELIB im
 # GUI.EXE, Diskette 3 war voll)
-HDSYS3="$B/comctl32.dll COMCTL32.DLL  $B/pcl.pdr PCL.PDR  $B/ps.pdr PS.PDR  $B/dotmatrx.pdr DOTMATRX.PDR  $B/wsock32.dll WSOCK32.DLL  $B/version.dll VERSION.DLL  $B/riched32.dll RICHED32.DLL  $B/w32gdi.dll W32GDI.DLL  $B/wing32.dll WING32.DLL"   # Druckmodule (Druck-DDI, 17.12.2026); Win32s-DLLs seit 26.12.2026, Diskette 6 war voll
+HDSYS3="$B/comctl32.dll COMCTL32.DLL  $B/pcl.pdr PCL.PDR  $B/ps.pdr PS.PDR  $B/dotmatrx.pdr DOTMATRX.PDR  $B/wsock32.dll WSOCK32.DLL  $B/version.dll VERSION.DLL  $B/w32gdi.dll W32GDI.DLL  $B/wing32.dll WING32.DLL"   # Druckmodule (Druck-DDI, 17.12.2026); Win32s-DLLs seit 26.12.2026, Diskette 6 war voll
 # Diskette 6, \DOS\SYSTEM: Win16-Schicht der GUI.EXE (6.8, 25.12.2026)
 HDSYS6="$B/win16.dll WIN16.DLL  $B/task_w16proc.exe W16PROC.EXE  $B/win32s.dll WIN32S.DLL  $B/kernel32.dll KERNEL32.DLL  $B/crtdll.dll CRTDLL.DLL  $B/ole32.dll OLE32.DLL  $B/oleaut32.dll OLEAUT32.DLL  $B/oledlg.dll OLEDLG.DLL"
 # Diskette 4, \DOS\SYSTEM: weitere Netzkarten (Diskette 1 ist voll; SETUP
@@ -1505,6 +1514,7 @@ HDDOS6="$B/task_uptime.exe UPTIME.EXE  $B/task_sntp.exe SNTP.EXE  $B/task_backup
        $B/STAR.WAV STAR.WAV  $B/ATSTART.WAV ATSTART.WAV  $B/ATEND.WAV ATEND.WAV"
 # CMP.EXE seit 28.12.2026 hier (BOXCODE.BIN wuchs, Diskette 7 war voll)
 HDDOS6="$HDDOS6  $B/task_cmp.exe CMP.EXE"
+HDDOS6="$HDDOS6  $B/task_diskcomp.exe DISKCOMP.EXE  $B/task_eject.exe EJECT.EXE  $B/task_vesa.exe VESA.EXE"  # Diskette 1 war voll (31.12.)
 # Diskette 7 (26.12.2026, 6.8): Zubehoer der Oberflaeche - mit WRITE und
 # RECORDER waren die Disketten 1 bis 6 voll; DISKMAN und DEVMGR von 6
 # Diskette 7, \DOS\SYSTEM: OS/2-1.x-Schicht, seit 27.12.2026 dort Neues
@@ -1515,17 +1525,17 @@ HDDOS7="$B/task_route.exe ROUTE.EXE  $B/task_arp.exe ARP.EXE  $B/task_msd.exe MS
        $B/task_file.exe FILE.EXE  $B/task_iconv.exe ICONV.EXE  $B/task_lspci.exe LSPCI.EXE
        $B/task_bzip2.exe BZIP2.EXE  $B/task_bunzip2.exe BUNZIP2.EXE  $B/task_bzcat.exe BZCAT.EXE  $B/task_expand.exe EXPAND.EXE  $B/task_ctlmidi.exe CTLMIDI.EXE  $B/task_ctlawe.exe CTLAWE.EXE  $B/task_write.exe WRITE.EXE  $B/task_recorder.exe RECORDER.EXE  $B/task_calendar.exe CALENDAR.EXE
        $B/task_terminal.exe TERMINAL.EXE  $B/task_charmap.exe CHARMAP.EXE  $B/task_pifedit.exe PIFEDIT.EXE  $B/task_sol.exe SOL.EXE
-       $B/clipbrd.exe CLIPBRD.EXE  $B/packager.exe PACKAGER.EXE
+       $B/task_clipbrd.exe CLIPBRD.EXE  $B/packager.exe PACKAGER.EXE
        $B/task_diskman.exe DISKMAN.EXE  $B/task_devmgr.exe DEVMGR.EXE  $B/task_lsof.exe LSOF.EXE
 
        $B/atdosde.hlp ATDOSDE.HLP  $B/atdosen.hlp ATDOSEN.HLP"
 # Diskette 8 (29.12.2026, 6.9): 1 bis 7 waren voll; S3-Treiber, dazu Zubehoer,
 # Ton, SSH-Server und Netzwerkzeuge von 1 und 3 bis 7. Neues zuerst hierher
-HDSYS8="$B/cl.gdr CL.GDR  $B/m64.gdr M64.GDR  $B/drv_au8830.sys AU8830.SYS  $B/drv_ymf7xx.sys YMF7XX.SYS  $B/drv_awe64d.sys AWE64D.SYS  $B/drv_solo1.sys SOLO1.SYS  $B/drv_cmi8x38.sys CMI8X38.SYS  $B/drv_es137x.sys ES137X.SYS  $B/drv_ac97.sys AC97.SYS  $B/drv_hda.sys HDA.SYS  $B/drv_s3.sys S3.SYS  $B/s3.gdr S3.GDR  $B/drv_vmsvga.sys VMSVGA.SYS  $B/drv_tdfx.sys TDFX.SYS  $B/tdfx.gdr TDFX.GDR  $B/s3v.gdr S3V.GDR  $B/w32.gdr W32.GDR  $B/codec/mp3.cod MP3.COD  $B/codec/wave.cod WAVE.COD  $B/msacm.dll MSACM.DLL  $B/wavedec.dll WAVEDEC.DLL  $B/audio.rdr AUDIO.RDR  codec/av/AV.COD AV.COD  codec/av/README.txt AVCODEC.TXT  LICENSES/LGPL-2.1.txt AVCODEC.LIC"
+HDSYS8="$B/riched32.dll RICHED32.DLL  $B/cl.gdr CL.GDR  $B/m64.gdr M64.GDR  $B/drv_au8830.sys AU8830.SYS  $B/drv_ymf7xx.sys YMF7XX.SYS  $B/drv_awe64d.sys AWE64D.SYS  $B/drv_solo1.sys SOLO1.SYS  $B/drv_cmi8x38.sys CMI8X38.SYS  $B/drv_es137x.sys ES137X.SYS  $B/drv_ac97.sys AC97.SYS  $B/drv_hda.sys HDA.SYS  $B/drv_s3.sys S3.SYS  $B/s3.gdr S3.GDR  $B/drv_vmsvga.sys VMSVGA.SYS  $B/drv_tdfx.sys TDFX.SYS  $B/tdfx.gdr TDFX.GDR  $B/s3v.gdr S3V.GDR  $B/w32.gdr W32.GDR  $B/codec/mp3.cod MP3.COD  $B/codec/wave.cod WAVE.COD  $B/msacm.dll MSACM.DLL  $B/wavedec.dll WAVEDEC.DLL  $B/audio.rdr AUDIO.RDR  codec/av/AV.COD AV.COD  codec/av/README.txt AVCODEC.TXT  LICENSES/LGPL-2.1.txt AVCODEC.LIC"
 HDDOS8="$B/task_defrag.exe DEFRAG.EXE  $B/task_zoo.exe ZOO.EXE  $B/task_watch.exe WATCH.EXE  $B/task_whois.exe WHOIS.EXE  $B/task_nc.exe NC.EXE  $B/task_play.exe PLAY.EXE  $B/task_codecs.exe CODECS.EXE  $B/task_ctlcodec.exe CTLCODEC.EXE  $B/task_popup.exe POPUP.EXE
        $B/task_mixer.exe MIXER.EXE  $B/task_soundrec.exe SOUNDREC.EXE  $B/task_cdplayer.exe CDPLAYER.EXE  $B/task_media.exe MEDIA.EXE  $B/task_tcpdump.exe TCPDUMP.EXE
        $B/task_curl.exe CURL.EXE  $B/task_gpupdate.exe GPUPDATE.EXE  $B/task_domjoin.exe DOMJOIN.EXE  $B/task_sshd.exe SSHD.EXE  $B/task_sshsrv.exe SSHSRV.EXE
-       $B/task_sshuser.exe SSHUSER.EXE  $B/task_sshdom.exe SSHDOM.EXE  $B/cardfile.exe CARDFILE.EXE  $B/reversi.exe REVERSI.EXE  $B/winmine.exe WINMINE.EXE"
+       $B/task_sshuser.exe SSHUSER.EXE  $B/task_sshdom.exe SSHDOM.EXE  $B/cardfile.exe CARDFILE.EXE  $B/task_reversi.exe REVERSI.EXE  $B/task_winmine.exe WINMINE.EXE"
 # Win16-Oberflaeche (GUI.EXE, HELLOW.EXE, COREFONT.EXE) auf Platte und
 # Disketten; die CI baut den Zweig 6.4 mit WITH_GUI=0 (Freigabe ohne GUI,
 # Entscheidung des Nutzers 26.11.2026). Gebaut wird sie trotzdem.
@@ -1743,7 +1753,7 @@ TARGET="" TO="c:" copy_list "$HDSYS7" "DOS/SYSTEM/"
 TARGET="" TO="c:" copy_list "$HDSYS8" "DOS/SYSTEM/"
 TARGET="" TO="c:" copy_list "$HDGUI3" "DOS/"
 TARGET="" TO="c:" copy_list "$B/avitest.avi AVITEST.AVI  $B/cvtest.avi CVTEST.AVI  $B/vfwtest.exe VFWTEST.EXE  $B/vfwdrv.dll VFWDRV.DLL  $B/acmtest.exe ACMTEST.EXE  $B/wavetest.exe WAVETEST.EXE" "DEMO/"   # nur Platte (133 KB)
-TARGET="" TO="c:" copy_list "$B/os2test.exe OS2TEST.EXE  $B/clibtest.exe CLIBTEST.EXE  $B/os2thr.exe OS2THR.EXE  $B/os2neu.exe OS2NEU.EXE  $B/os2race.exe OS2RACE.EXE" "DEMO/"   # nur Platte (Diskette 2 voll)
+TARGET="" TO="c:" copy_list "$B/os2test.exe OS2TEST.EXE  $B/clibtest.exe CLIBTEST.EXE  $B/os2thr.exe OS2THR.EXE  $B/os2neu.exe OS2NEU.EXE  $B/os2race.exe OS2RACE.EXE  $B/os2dur.exe OS2DUR.EXE" "DEMO/"   # nur Platte (Diskette 2 voll)
 TARGET="" TO="c:" copy_list "$B/w32ktest.exe W32KTEST.EXE  $B/w32kdll.dll W32KDLL.DLL  $B/w32utest.exe W32UTEST.EXE  $B/w32ctest.exe W32CTEST.EXE $B/w32vtest.exe W32VTEST.EXE  $B/w32ltest.exe W32LTEST.EXE  $B/w32otest.exe W32OTEST.EXE  $B/w32atest.exe W32ATEST.EXE  $B/w32gtest.exe W32GTEST.EXE  $B/w32ttest.exe W32TTEST.EXE  $B/w32ntest.exe W32NTEST.EXE  $B/w32rtest.exe W32RTEST.EXE  $B/w32ptest.exe W32PTEST.EXE  $B/w32pcon.exe W32PCON.EXE" "DEMO/"   # nur Platte (Diskette 2 voll), Win32s
 TARGET="" TO="c:" copy_list "$B/nbw16.exe NBW16.EXE  $B/task_nbftest.exe NBFTEST.EXE  $B/nbos2.exe NBOS2.EXE  $B/task_cliptest.exe CLIPTEST.EXE  $B/clipw16.exe CLIPW16.EXE" "DEMO/"   # nur Platte (Diskette 2 voll), NetBIOSCall/NetBios*
 mmd c:DOS/FONTS

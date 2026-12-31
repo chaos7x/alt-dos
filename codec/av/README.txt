@@ -1,5 +1,5 @@
-AV.COD - Dekoder fuer AAC, ALAC, FLAC und Vorbis
-================================================
+AV.COD - Dekoder fuer AAC, ALAC, FLAC, Vorbis, Opus und WMA
+===========================================================
 
 AV.COD (\DOS\SYSTEM) ist libavcodec aus FFmpeg 8.0 als 32-Bit-Block fuer
 PLAY. FFmpeg steht unter der GNU Lesser General Public License 2.1 oder
@@ -16,7 +16,9 @@ source tree: codec/av/ffmpeg-8.0-teil.tar.xz.
 
 ffmpeg-8.0-teil.tar.xz enthaelt unveraendert alle Dateien daraus, die der
 Block braucht. Die Aenderungen macht build-av.sh beim Bau: Fourier-Tabellen
-nur bis 8192 Punkte, keine Optionstabelle, AAC nur als LC.
+nur bis 8192 Punkte, keine Optionstabelle, AAC nur als LC. Statt grosser
+fester Tabellen rechnet avtab.c sie beim Oeffnen aus, statt libswresample
+(Opus) steht eine kleine Umrechnung in avstub.c.
 
 Neu bauen (GCC mit -m32, NASM, make, python3), legt AV.COD hier ab:
 

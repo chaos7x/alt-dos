@@ -106,3 +106,9 @@ msgstr "sftp> "
 
 msgid ": Name nicht erlaubt\r\n"
 msgstr ": name not allowed\r\n"
+
+msgid "Zu viele Dateien - es fehlen welche.\r\n"
+msgstr "Too many files - some are missing.\r\n"
+
+msgid "Zu wenig Speicher.\r\n"
+msgstr "Out of memory.\r\n"

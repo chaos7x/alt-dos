@@ -192,7 +192,8 @@ PYEOF
 mkdir -p $B/build/icons $B/inc
 python3 ../tools/mkcards.py $B/build/icons/cards.h
 python3 -c "import sys; sys.path.insert(0, '../tools'); import mkicons; mkicons.devicons('$B/build/icons/devicons.h')"
-WINAPPS="calc sol charmap calendar taskmgr write terminal control printman winhelp ctldesk atsaver cdplayer media sysinfo soundrec devmgr diskman cfgedit popup recorder ctlsys ctlmidi pifedit"
+python3 ../tools/mkmines.py ../osfree/winmine/rc $B/build/icons/mines.h
+WINAPPS="calc sol charmap calendar taskmgr write terminal control printman winhelp ctldesk atsaver cdplayer media sysinfo soundrec devmgr diskman cfgedit popup recorder ctlsys ctlmidi pifedit reversi winmine"
 for t in $WINAPPS; do
     case $t in calc) u=;; *) u="../apps/acc.c ../apps/util.c";; esac
     case $t in winhelp) u="../apps/hlpfile.c ../apps/util.c";; esac
@@ -201,15 +202,17 @@ for t in $WINAPPS; do
     case $t in pifedit) u="$u ../apps/pif.c -Wl,-u,med_proc";; esac
     case $t in popup) u="$u fapi/nbapi.c -Wl,-u,med_proc";; recorder) u="$u -Wl,-u,med_proc";; esac
     case $t in diskman) u="../apps/partplan.c ../apps/partlib.c ../apps/gptlib.c ../apps/util.c";; esac
+    # othello.c laeuft ueber sq[0][0..63]: GCC darf daraus nichts folgern
+    case $t in reversi) u="$u ../apps/othello.c -fno-aggressive-loop-optimizations";; esac
     case $t in devmgr) u="$u -I$B/build/icons";; esac
     case $t in control) u=../apps/mixini.c;; ctldesk|atsaver) u="-Wl,-u,tt_use -DCRYPTO_HOST -DCRYPT_C32 fapi/crypt32.c ../apps/crypto.c ../apps/util.c";; esac
     fapi $t "$ALT -Igui -I$B/inc -DGUI_ANSI -include atgui.h" ../apps/task_$t.c $u -L$B -lgui32
 done
 # Win16-Zubehoer aus osfree/, siehe osfree/README.md: windows.h und Laufzeit in osfree/ hier.
 # Fremder Code, daher ohne unsere Warnungen
-OSF="winmine reversi cardfile pbrush"
+OSF="cardfile pbrush"
 for t in $OSF; do
-    O="-Iosfree -Igui -Ifapi -Iprog -I../osfree/$t -DGERMAN -DGUI_ANSI"
+    O="-Iosfree -Igui -Ifapi -Iprog -I../osfree/$t -DGUI_ANSI"
     python3 osfree/rc.py ../osfree/$t/*.rc $B/rc_$t.c -- ${P}gcc -ffreestanding $O
     fapi $t "-include fapi32.h $O -DW_NAME=\"$t\" -funsigned-char -finput-charset=ISO-8859-1 -fexec-charset=ISO-8859-1 -fno-strict-aliasing -std=gnu99 -w -Wl,-u,med_proc" osfree/win.c osfree/gdi.c osfree/commdlg.c ../osfree/$t/*.c $B/rc_$t.c -L$B -lgui32
 done

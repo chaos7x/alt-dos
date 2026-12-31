@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later WITH eCos-exception-2.0 */
 /*
  * audio.c - Dateileser AUDIO.RDR (codec/reader.h, docs/CODEC.md): M4A (AAC,
- * ALAC), Ogg Vorbis, FLAC, ADTS (AAC ohne Behaelter), MPEG-Ton (MP1-MP3) und
- * verdichtete WAV-Dateien (PCM nicht: das spielt jeder selbst),
+ * ALAC), Ogg (Vorbis, Opus), FLAC, ADTS (AAC ohne Behaelter), MPEG-Ton
+ * (MP1-MP3), WAV, AIFF/AIFC und ASF (WMA 1 und 2),
  * jeweils mit Laenge und Springen. Eigener Code nach den Formatbeschreibungen.
  *
  * Keine Variablen ausser struct st (Zustand je Datei), keine Bibliothek.
@@ -22,6 +22,7 @@ typedef cod_u32 u32;
 #define K_FLAC  4
 #define K_MPEG  5
 #define K_WAV   6
+#define K_ASF   7
 
 /* Tabelle in der Datei, je 64 Byte auf einmal gelesen; at = Stelle von b[0] */
 struct tab { u32 pos, at; u8 b[64]; };
@@ -48,8 +49,20 @@ struct st {
     u32 avg, spf;                       /* Byte je 256 Rahmen; Werte je Rahmen */
     u8  toc[100], vbr;                  /* 0 fest, 1 TOC, 2 nur Mittelwert   */
     u32 hdr;                            /* MPEG: erster Kopf                 */
-    /* WAV */
+    /* WAV, WMA */
     u32 align;                          /* Byte je Block (Werte: spf)        */
+    /* Opus */
+    u32 pre;                            /* Vorlauf in Werten                 */
+    /* ASF: Pakete zu psize Byte, darin Teile von Objekten */
+    u32 psize, pp, pe;                  /* naechster Teil, Ende im Paket     */
+    u32 cp, ce;                         /* verdichteter Teil: Objekte zu je
+                                           hoechstens 255 Byte               */
+    u32 osize, ooff, otime, dpos, dlen; /* Teil: Objekt, Stelle darin, Zeit
+                                           in ms; Daten in der Datei         */
+    u32 lead;                           /* so viel liegt die Zeit vorn (ms)  */
+    unsigned short vp, vc;              /* verschraenkt: Paket, Stueck       */
+    u8  span, sn, nl, multi, lt, pr;    /* ueber so viele Pakete; Strom; Teile
+                                           uebrig; Arten der Laengenfelder   */
 };
 #define S struct st RD_FAR
 #define BUF u8 RD_FAR
@@ -438,7 +451,18 @@ static int ogg(S *s, struct rdr_req RD_FAR *r)
     u32 p, k;
     BUF *buf = r->buf;
     /* drei Koepfe; der mittlere (Kommentar) wird als leer weitergereicht */
-    a = ogg_next(s, buf + 8, 64);
+    a = ogg_next(s, buf + 8, 300);
+    if (a >= 19 && be(buf + 8) == ID('O','p','u','s') && be(buf + 12) == ID('H','e','a','d')) {
+        r->chans = buf[8 + 9];
+        r->rate = 48000;                /* die Rate im Kopf nennt nur das
+                                           Original                          */
+        s->pre = buf[8 + 10] | (unsigned)buf[8 + 11] << 8;
+        r->off = 8;
+        r->len = (unsigned short)a;
+        r->format = LID('o','p','u','s');
+        ogg_next(s, buf + 8 + a, 16);   /* Kommentar                         */
+        goto known;
+    }
     if (a != 30 || buf[8] != 1 || buf[9] != 'v')
         return RDR_EMPTY;
     r->chans = buf[8 + 11];
@@ -454,6 +478,7 @@ static int ogg(S *s, struct rdr_req RD_FAR *r)
     r->off = (unsigned short)i;
     r->len = (unsigned short)(3 + a + b);
     r->format = LID('v','o','r','b');
+known:
     r->flags = RF_PACKET;
     page_skip(s);                       /* Ton beginnt auf einer neuen Seite */
     s->data = s->gpos;
@@ -469,6 +494,7 @@ static int ogg(S *s, struct rdr_req RD_FAR *r)
         if (r->total || p == s->data || k > 0x100000UL)
             break;
     }
+    r->total = r->total > s->pre ? r->total - s->pre : 0;
     if (r->total && r->rate) {
         r->flags |= RF_SEEK;
         r->bitrate = muldiv(s->end - s->data, muldiv(r->rate, 8, 1), r->total);
@@ -818,17 +844,68 @@ static u32 mpeg_seek(S *s, u32 want)
     return want;
 }
 
-/* ---- WAV (verdichtet) ---------------------------------------------------- */
+/* ---- WAV, AIFF ----------------------------------------------------------- */
 static u32 le(const u8 RD_FAR *p)
 {
     return (u32)(p[2] | (unsigned)p[3] << 8) << 16 | (p[0] | (unsigned)p[1] << 8);
 }
+/* WAVEFORMATEX in buf (len Byte), Tondaten s->data bis s->end */
+static int wfx(S *s, struct rdr_req RD_FAR *r, unsigned len, u32 format, u32 fact)
+{
+    BUF *b = r->buf;
+    unsigned tag = b[0] | (unsigned)b[1] << 8, i;
+    if (tag == 0xFFFE)
+        tag = len >= 40 ? b[24] | (unsigned)b[25] << 8 : 0;
+    r->format = format ? format :
+                tag == 1 || tag == 3 ? LID('p','c','m',' ') :
+                tag == 2 ? LID('m','s','a','d') : tag == 0x11 ? LID('i','m','a','w') :
+                tag == 6 ? LID('a','l','a','w') : tag == 7 ? LID('u','l','a','w') :
+                tag == 0x160 ? LID('w','m','a','1') : tag == 0x161 ? LID('w','m','a','2') : 0;
+    if (!r->format)
+        return RDR_EMPTY;
+    r->chans = b[3] ? 0 : b[2];
+    r->rate = le(b + 4);
+    s->align = b[12] | (unsigned)b[13] << 8;
+    if (!r->chans || !s->align || !r->rate)
+        return RDR_ERR;
+    r->len = (unsigned short)len;
+    r->flags = RF_SEEK;
+    s->spf = 1;
+    if (tag == 0x160 || tag == 0x161) { /* Zeit nur ueber die Bitrate        */
+        r->bitrate = muldiv(le(b + 8), 8, 1);
+        if (!r->bitrate)
+            return RDR_ERR;
+        s->spf = muldiv(muldiv(s->align, 8, 1), r->rate, r->bitrate);
+        if (!s->spf)
+            return RDR_ERR;
+        r->total = muldiv(s->end - s->data, s->spf, s->align);
+        return RDR_OK;
+    }
+    if (tag == 6 || tag == 7) {
+        s->align = 64U * r->chans;      /* A-law, u-law: Raten je 64 Werte   */
+        s->spf = 64;
+    }
+    if (tag == 2 || tag == 0x11) {
+        s->spf = len >= 20 ? b[18] | (unsigned)b[19] << 8 : 0;
+        i = (tag == 2 ? 7 : 4) * r->chans;
+        if (s->align <= i)
+            return RDR_ERR;
+        if (!s->spf)
+            s->spf = muldiv((unsigned)s->align - i, 2, r->chans) + (tag == 2 ? 2 : 1);
+    }
+    r->total = muldiv(s->end - s->data, s->spf, s->align);
+    if (fact && fact < r->total)
+        r->total = fact;
+    r->bitrate = muldiv(muldiv(r->rate, s->align, s->spf), 8, 1);
+    return RDR_OK;
+}
+
 static int wav(S *s, struct rdr_req RD_FAR *r, int look)
 {
     u8 RD_FAR *t = s->t;
     BUF *b = r->buf;
     u32 p = s->gpos + 12, n, fact = 0;
-    unsigned tag = 0, len = 0, i;
+    unsigned tag = 0, len = 0;
     if (rd(s, s->gpos, t, 12) < 12 || be(t + 8) != ID('W','A','V','E'))
         return RDR_NOTMINE;
     for (;;) {
@@ -851,7 +928,7 @@ static int wav(S *s, struct rdr_req RD_FAR *r, int look)
             return RDR_NOTMINE;
         p += n;
     }
-    if (!len || tag == 1)
+    if (!len)
         return RDR_NOTMINE;
     if (n < s->end - p && n)
         s->end = p + n;
@@ -860,34 +937,315 @@ static int wav(S *s, struct rdr_req RD_FAR *r, int look)
         s->kind = K_MPEG;
         return mpeg(s, r, look);
     }
-    r->format = tag == 2 ? LID('m','s','a','d') : tag == 0x11 ? LID('i','m','a','w') :
-                tag == 6 ? LID('a','l','a','w') : tag == 7 ? LID('u','l','a','w') : 0;
-    if (!r->format)
-        return RDR_EMPTY;
-    r->chans = b[2];
-    r->rate = le(b + 4);
-    s->align = b[12] | (unsigned)b[13] << 8;
-    if (!r->chans || !s->align || !r->rate)
+    return wfx(s, r, len, 0, fact);
+}
+
+static int aiff(S *s, struct rdr_req RD_FAR *r)
+{
+    u8 RD_FAR *t = s->t;
+    BUF *b = r->buf;
+    u32 p = s->gpos + 12, n, comp = 0, from = 0, to = 0, frames = 0, rate = 0, f = 0;
+    unsigned ch = 0, bits = 0, by, tag = 1, i;
+    if (rd(s, s->gpos, t, 12) < 12 || be(t + 8) >> 8 != ID(0,'A','I','F'))
+        return RDR_NOTMINE;
+    while ((!from || !ch) && p < s->end && rd(s, p, t, 40) >= 8) {
+        n = be(t + 4);
+        p += 8;
+        if (be(t) == ID('C','O','M','M') && n >= 18) {
+            ch = (unsigned)t[8] << 8 | t[9];
+            frames = be(t + 10);
+            bits = (unsigned)t[14] << 8 | t[15];
+            i = 16383 + 31 - ((unsigned)(t[16] & 0x7F) << 8 | t[17]);
+            if (i < 32)                 /* 80-Bit-Gleitkomma                 */
+                rate = be(t + 18) >> i;
+            comp = n >= 22 ? be(t + 26) : 0;
+        }
+        if (n > s->end - p)
+            n = s->end - p;
+        if (be(t) == ID('S','S','N','D') && n > 8) {
+            from = p + 8 + be(t + 8);
+            to = p + n;
+        }
+        p += n + (n & 1);
+    }
+    if (!ch || !from)
+        return RDR_NOTMINE;
+    if (from >= to || ch > 255)
         return RDR_ERR;
-    s->spf = 1;
-    if (s->align < 64 && tag != 2 && tag != 0x11) {
-        s->align = 64U * r->chans;      /* A-law, u-law: Raten je 64 Werte   */
-        s->spf = 64;
+    s->gpos = s->data = from;
+    s->end = to;
+    by = (bits + 7) >> 3;
+    f = LID('p','c','m','b');
+    if (comp == ID('s','o','w','t')) {
+        if (by > 1)
+            f = LID('p','c','m',' ');
+    } else if (comp == ID('r','a','w',' '))
+        f = LID('p','c','m',' ');
+    else if (comp == ID('f','l','3','2') || comp == ID('F','L','3','2')) {
+        tag = 3;
+        by = 4;
+    } else if (comp == ID('f','l','6','4') || comp == ID('F','L','6','4')) {
+        tag = 3;
+        by = 8;
+    } else if (comp == ID('i','n','2','4'))
+        by = 3;
+    else if (comp == ID('i','n','3','2'))
+        by = 4;
+    else if (comp == ID('u','l','a','w') || comp == ID('U','L','A','W')) {
+        tag = 7;
+        by = 1;
+        f = 0;
+    } else if (comp == ID('a','l','a','w') || comp == ID('A','L','A','W')) {
+        tag = 6;
+        by = 1;
+        f = 0;
+    } else if (comp && comp != ID('N','O','N','E') && comp != ID('t','w','o','s'))
+        return RDR_EMPTY;
+    if (!by || by > 8)
+        return RDR_ERR;
+    for (i = 0; i < 18; i++)
+        b[i] = 0;
+    b[0] = (u8)tag;
+    b[2] = (u8)ch;
+    for (i = 0; i < 4; i++)
+        b[4 + i] = (u8)(rate >> (i << 3));
+    i = by * ch;
+    b[12] = (u8)i;
+    b[13] = (u8)(i >> 8);
+    b[14] = (u8)(by << 3);
+    return wfx(s, r, 18, f, frames);
+}
+
+/* ---- ASF (WMA) ------------------------------------------------------------ */
+#define GUID(p, a, b) (be(p) == (a) && be((p) + 4) == (b))
+static u32 fld(const u8 RD_FAR *t, unsigned RD_FAR *i, unsigned art)
+{
+    const u8 RD_FAR *p = t + *i;
+    art &= 3;
+    *i += art == 3 ? 4 : art;
+    return art == 3 ? le(p) : art == 2 ? p[0] | (unsigned)p[1] << 8 : art ? p[0] : 0;
+}
+/* naechster Teil unseres Stroms -> osize .. dlen; 0 = Ende */
+static int asf_pay(S *s)
+{
+    u8 RD_FAR *t = s->t;
+    unsigned i, k, fl;
+    u32 n, pad, off, rep;
+    for (;;) {
+        if (s->cp < s->ce) {            /* kleine Objekte, je mit Laenge     */
+            if (rd(s, s->cp, t, 1) < 1)
+                return 0;
+            s->dpos = s->cp + 1;
+            s->osize = s->dlen = t[0];
+            s->ooff = 0;
+            s->cp = s->dpos + s->dlen;
+            if (s->cp > s->ce || !s->dlen) {
+                s->cp = s->ce = 0;
+                continue;
+            }
+            return 1;
+        }
+        if (!s->nl) {                   /* neues Paket                       */
+            if (s->gpos >= s->end || rd(s, s->gpos, t, 40) < 12)
+                return 0;
+            i = t[0] & 0x80 ? 1 + (t[0] & 15) : 0;
+            fl = t[i++];
+            s->pr = t[i++];
+            n = fld(t, &i, fl >> 5);
+            fld(t, &i, fl >> 1);
+            pad = fld(t, &i, fl >> 3);
+            i += 6;                     /* Sendezeit, Dauer                  */
+            if (!n || n > s->psize)
+                n = s->psize;
+            s->multi = fl & 1;
+            s->nl = 1;
+            if (s->multi) {
+                s->nl = t[i] & 63;
+                s->lt = t[i++] >> 6;
+            }
+            s->pp = s->gpos + i;
+            s->pe = pad < n ? s->gpos + n - pad : 0;
+            s->gpos += s->psize;
+        }
+        if (s->pp >= s->pe || !s->nl || (k = rd(s, s->pp, t, 40)) < 8) {
+            s->nl = 0;
+            continue;
+        }
+        s->nl--;
+        i = 1;
+        fl = t[0] & 127;
+        fld(t, &i, s->pr >> 4);
+        off = fld(t, &i, s->pr >> 2);
+        rep = fld(t, &i, s->pr);
+        s->ooff = off;
+        s->osize = 0;
+        if (rep >= 8) {
+            s->osize = le(t + i);
+            s->otime = le(t + i + 4);
+        } else if (rep == 1)
+            s->otime = off;
+        if (rep > s->pe - s->pp || i > s->pe - s->pp - rep) {
+            s->nl = 0;
+            continue;
+        }
+        s->pp += i + rep;
+        n = s->pe - s->pp;
+        if (s->multi) {
+            if (rd(s, s->pp, t, 4) < 4) {
+                s->nl = 0;
+                continue;
+            }
+            i = 0;
+            n = fld(t, &i, s->lt);
+            s->pp += i;
+        }
+        if (s->pp > s->pe || n > s->pe - s->pp) {
+            s->nl = 0;
+            continue;
+        }
+        s->dpos = s->pp;
+        s->dlen = n;
+        s->pp += n;
+        if (fl != s->sn || !n)
+            continue;
+        if (rep == 1) {
+            s->cp = s->dpos;
+            s->ce = s->pp;
+            continue;
+        }
+        return 1;
     }
-    if (tag == 2 || tag == 0x11) {
-        s->spf = len >= 20 ? b[18] | (unsigned)b[19] << 8 : 0;
-        i = (tag == 2 ? 7 : 4) * r->chans;
-        if (s->align <= i)
-            return RDR_ERR;
-        if (!s->spf)
-            s->spf = muldiv((unsigned)s->align - i, 2, r->chans) + (tag == 2 ? 2 : 1);
+}
+/* ein ganzes Objekt, entschraenkt, in vollen Bloecken */
+static unsigned asf_next(S *s, BUF *buf, unsigned size)
+{
+    unsigned have = 0, total = 0, n, k, i, o, rows;
+    while (asf_pay(s)) {
+        if (!s->ooff) {
+            have = 0;
+            total = s->osize <= size ? (unsigned)s->osize : 0;
+        }
+        if (!total || s->ooff != have || s->dlen > total - have) {
+            total = 0;                  /* Teile fehlen                      */
+            continue;
+        }
+        n = (unsigned)s->dlen;
+        if (s->span > 1 && total == muldiv(s->vp, s->span, 1)) {
+            rows = s->vp / s->vc;
+            for (; n; n -= k, have += k, s->dpos += k) {
+                i = have / s->vc;
+                o = have % s->vc;
+                k = s->vc - o;
+                if (k > n)
+                    k = n;
+                if (rd(s, s->dpos, buf + (i % rows * s->span + i / rows) * s->vc + o, k) < k)
+                    return 0;
+            }
+        } else {
+            if (rd(s, s->dpos, buf + have, n) < n)
+                return 0;
+            have += n;
+        }
+        if (have == total) {
+            n = total - total % (unsigned)s->align;
+            if (n)
+                return n;
+            total = 0;
+        }
     }
-    r->len = (unsigned short)len;
-    r->flags = RF_SEEK;
-    r->total = muldiv(s->end - p, s->spf, s->align);
-    if (fact && fact < r->total)
-        r->total = fact;
-    r->bitrate = muldiv(muldiv(r->rate, s->align, s->spf), 8, 1);
+    return 0;
+}
+static void asf_at(S *s, u32 pos)
+{
+    s->gpos = pos;
+    s->nl = 0;
+    s->cp = s->ce = 0;
+}
+static u32 asf_seek(S *s, u32 want)     /* halbieren nach der Zeit der Objekte */
+{
+    u32 lo = 0, hi = muldiv(s->end - s->data, 1, s->psize), mid, t = 0;
+    want = muldiv(want, 1000, s->rate) + s->lead;
+    while (hi - lo > 1) {
+        mid = lo + ((hi - lo) >> 1);
+        asf_at(s, s->data + muldiv(mid, s->psize, 1));
+        while ((t = asf_pay(s)) != 0 && s->ooff)
+            ;
+        if (t && s->otime <= want)
+            lo = mid;
+        else
+            hi = mid;
+    }
+    mid = s->data + muldiv(lo, s->psize, 1);
+    asf_at(s, mid);
+    while ((t = asf_pay(s)) != 0 && s->ooff)
+        ;
+    asf_at(s, mid);
+    return lo && t && s->otime > s->lead ? muldiv(s->otime - s->lead, s->rate, 1000) : 0;
+}
+static int asf(S *s, struct rdr_req RD_FAR *r)
+{
+    u8 RD_FAR *t = s->t;
+    BUF *b = r->buf;
+    u32 p = s->gpos + 30, e, n, ms = 0, i;
+    unsigned len = 0;
+    int rc;
+    if (rd(s, s->gpos, t, 30) < 30 || !GUID(t, 0x3026B275UL, 0x8E66CF11UL))
+        return RDR_NOTMINE;
+    e = s->gpos + le(t + 16);
+    while (p + 24 <= e && rd(s, p, t, 24) == 24) {
+        n = le(t + 16);
+        if (n < 24 || le(t + 20) || n > e - p)
+            break;
+        if (GUID(t, 0xFBB31122UL, 0x23BDD211UL) || GUID(t, 0x14E68A29UL, 0x2226174CUL))
+            return RDR_EMPTY;           /* verschluesselt                    */
+        if (GUID(t, 0xA1DCAB8CUL, 0x47A9CF11UL) && n >= 104) {
+            if (rd(s, p + 64, t, 40) < 40)
+                return RDR_ERR;
+            ms = muldiv(le(t + 4), 0xFFFFFFFFUL, 10000) + muldiv(le(t), 1, 10000);
+            s->lead = le(t + 16);
+            s->psize = le(t + 28);
+        } else if (GUID(t, 0x9107DCB7UL, 0xB7A9CF11UL) && n > 96 && !len) {
+            if (rd(s, p + 24, t, 54) < 54)
+                return RDR_ERR;
+            if (GUID(t, 0x409E69F8UL, 0x4D5BCF11UL)) {
+                i = le(t + 40);         /* WAVEFORMATEX, Verschraenkung      */
+                if (i > n - 78)
+                    return RDR_ERR;
+                if (t[49] & 0x80)
+                    return RDR_EMPTY;
+                s->sn = t[48] & 127;
+                len = i > 256 ? 256 : (unsigned)i;
+                if (len < 16 || rd(s, p + 78, b, len) < len)
+                    return RDR_ERR;
+                if (GUID(t + 16, 0x50CDC3BFUL, 0x8F61CF11UL) && le(t + 44) >= 5 &&
+                    rd(s, p + 78 + i, t, 5) == 5) {
+                    s->span = t[0];
+                    s->vp = (unsigned short)(t[1] | (unsigned)t[2] << 8);
+                    s->vc = (unsigned short)(t[3] | (unsigned)t[4] << 8);
+                    if (!s->vc || s->vc > s->vp || s->vp % s->vc)
+                        s->span = 0;
+                }
+            }
+        }
+        p += n;
+    }
+    if (!len)
+        return RDR_EMPTY;
+    if (rd(s, e, t, 50) < 50 || !GUID(t, 0x3626B275UL, 0x8E66CF11UL) ||
+        s->psize < 32 || s->psize > 0x100000UL)
+        return RDR_ERR;
+    n = le(t + 16);
+    if (!le(t + 20) && n > 50 && n < s->end - e)
+        s->end = e + n;
+    s->data = e + 50;
+    rc = wfx(s, r, len, 0, 0);
+    if (rc)
+        return rc;
+    s->rate = r->rate;
+    ms = ms > s->lead ? ms - s->lead : 0;
+    if (ms)
+        r->total = muldiv(ms, r->rate, 1000);
+    asf_at(s, s->data);
     return RDR_OK;
 }
 
@@ -934,6 +1292,18 @@ static int r_open(S *s, struct rdr_req RD_FAR *r)
         s->kind = K_WAV;
         return wav(s, r, 1);
     }
+    if (be(t) == ID('F','O','R','M')) {
+        s->kind = K_WAV;
+        rc = aiff(s, r);
+        if (rc != RDR_NOTMINE)
+            return rc;
+        s->gpos = s->data;
+        r->flags = 0;
+    }
+    if (be(t) == 0x3026B275UL) {
+        s->kind = K_ASF;
+        return asf(s, r);
+    }
     s->kind = K_ADTS;
     rc = adts(s, r);
     if (rc == RDR_NOTMINE) {
@@ -957,7 +1327,8 @@ short RDRENTRY(struct rdr_req *r)
         i->abi = RDR_ABI;
         i->state = sizeof(struct st);
         scpy(i->name, "AT-DOS Audio");
-        scpy(i->exts, "MP3 MP2 MPA M4A M4B MP4 AAC FLAC FLA OGG OGA");
+        scpy(i->exts, r->bufsize < sizeof(*i) ? "MP3 MP2 MPA M4A MP4 AAC FLAC OGG OPUS AIF WMA" :
+             "MP3 MP2 MPA M4A M4B MP4 AAC FLAC FLA OGG OGA OPUS OPU AIF AIFF AIFC WMA ASF");
         return RDR_OK;
     }
     case RD_OPEN:
@@ -973,9 +1344,14 @@ short RDRENTRY(struct rdr_req *r)
         case K_ADTS:
             n = adts_next(s, r->buf, r->bufsize);
             break;
+        case K_ASF:
+            n = asf_next(s, r->buf, r->bufsize);
+            break;
         default:                        /* Strom                             */
             n = r->bufsize;
-            if (n > s->end - s->gpos)
+            if (s->gpos >= s->end)
+                n = 0;
+            else if (n > s->end - s->gpos)
                 n = (unsigned)(s->end - s->gpos);
             n = n ? rd(s, s->gpos, r->buf, n) : 0;
             s->gpos += n;
@@ -988,7 +1364,11 @@ short RDRENTRY(struct rdr_req *r)
             r->pos = m4a_seek(s, r->pos);
             break;
         case K_OGG:
+            /* Opus braucht 80 ms, bis es eingeschwungen ist */
+            if (s->pre)
+                r->pos = r->pos > 3840 ? r->pos + s->pre - 3840 : 0;
             r->pos = ogg_seek(s, r->pos);
+            r->pos = r->pos > s->pre ? r->pos - s->pre : 0;
             break;
         case K_FLAC:
             r->pos = flac_seek(s, r->pos, r->buf, r->bufsize);
@@ -1000,6 +1380,9 @@ short RDRENTRY(struct rdr_req *r)
             while (r->pos && s->gpos < s->end &&
                    (!(n = adts_hdr(s, s->gpos)) || (s->gpos + n < s->end && !adts_hdr(s, s->gpos + n))))
                 s->gpos++;
+            break;
+        case K_ASF:
+            r->pos = asf_seek(s, r->pos);
             break;
         case K_WAV:
             r->pos = muldiv(r->pos, 1, s->spf);

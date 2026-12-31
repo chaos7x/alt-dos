@@ -9,6 +9,7 @@ struct tn {
     struct tn *up, *kid, *last, *nx, *pv;
     char *t;
     int img, sel, kids, y, lev;         /* y -1: nicht aufgeklappt        */
+    int w, wk;                          /* Breite des Texts, wofuer gemessen (textw) */
     UINT st;
     LPARAM lp;
 };
@@ -18,7 +19,7 @@ struct tv {
     HFONT font, bold;
     HIMAGELIST il[2];
     COLORREF bk, fg;
-    int th, ih, ind, uh, fokus, quiet, wide, del;
+    int th, ih, ind, uh, fokus, quiet, wide, del, fgen;
     HWND ed, tip;
     HBRUSH dot;
     struct ccsb sb[2];
@@ -140,11 +141,18 @@ static HFONT fontof(struct tv *d, struct tn *n)
 }
 static int textw(HWND h, struct tv *d, struct tn *n)
 {
-    HDC dc = GetDC(h);
-    HGDIOBJ o = SelectObject(dc, fontof(d, n));
-    int w = cc_width(dc, text(h, d, n));
+    HDC dc;
+    HGDIOBJ o;
+    int w, k = d->fgen * 2 + 2 + ((n->st & TVIS_BOLD) != 0);
+    if (n->wk == k && n->t != CC_CALLBACK)
+        return n->w;
+    dc = GetDC(h);
+    o = SelectObject(dc, fontof(d, n));
+    w = cc_width(dc, text(h, d, n));
     SelectObject(dc, o);
     ReleaseDC(h, dc);
+    n->w = w;
+    n->wk = k;
     return w;
 }
 static void metrics(HWND h, struct tv *d)
@@ -391,7 +399,7 @@ static BOOL expand(HWND h, struct tv *d, struct tn *n, UINT code, int user)
 /* ---- Eintraege ----------------------------------------------------------------------------------- */
 static void put(struct tn *n, const TVITEMA *q)
 {
-    if (q->mask & TVIF_TEXT)          cc_set(&n->t, q->pszText);
+    if (q->mask & TVIF_TEXT)          cc_set(&n->t, q->pszText), n->wk = 0;
     if (q->mask & TVIF_IMAGE)         n->img = q->iImage;
     if (q->mask & TVIF_SELECTEDIMAGE) n->sel = q->iSelectedImage;
     if (q->mask & TVIF_CHILDREN)      n->kids = q->cChildren;
@@ -553,7 +561,7 @@ static BOOL sort(HWND h, struct tv *d, struct tn *up, TVSORTCB *cb, int deep)
     for (n = up->kid; n; n = n->nx) {
         k++;
         if (!cb)
-            cc_set(&n->t, text(h, d, n));
+            cc_set(&n->t, text(h, d, n)), n->wk = 0;
     }
     if (k > 1 && (a = cc_alloc(k * sizeof(*a))) != 0) {
         for (k = 0, n = up->kid; n; n = n->nx)
@@ -1068,6 +1076,7 @@ LRESULT CALLBACK TreeProc(HWND h, UINT m, WPARAM w, LPARAM l)
             change(h, d);
         return 0;
     case WM_SETFONT:
+        d->fgen++;
         d->font = w ? (HFONT)w : cc_font();
         if (d->bold)
             DeleteObject(d->bold);

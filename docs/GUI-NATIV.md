@@ -105,6 +105,32 @@ versuchte es der Kernel und meldete „DLL fehlt: USER“.
   Argumente zusammen höchstens 127 Zeichen haben.
 - FM und andere, die über `CMD /C` starten, können es damit auch.
 
+**Eigene Programme ebenso** (30.12.2026, 6.9; Entscheidung des Nutzers: „GUI
+aufrufen“ statt einer Meldung): FX-Programme mit `FX_FLAG_GUI` (NOTEPAD, CALC,
+CONTROL …) nehmen aus CMD denselben Weg (`run_win`). Vorher brachen sie ohne
+Oberfläche mit „läuft nur in der Oberfläche“ ab; lief sie, öffnete sich das
+Fenster hinten, und CMD wartete auf das Ende. Jetzt wartet CMD auch bei ihnen
+nur auf das Laden, wenn die Oberfläche läuft.
+
+- REGEDIT und POPUP können auch Textmodus (`FX_FLAG_GUITEXT`, `mkfx --text`):
+  Ohne Oberfläche bleiben sie im Textmodus. Läuft sie, gehen sie ohne
+  Argumente dorthin; mit Argumenten (`REGEDIT /S x.reg`) startet CMD sie selbst
+  und wartet.
+- Über SSH (Variable `SSH_CLIENT`, setzt SSHSRV) sieht man den Bildschirm des
+  Rechners nicht: CMD meldet „Grafische Programme laufen nicht über SSH“,
+  Rückgabewert 1, auch bei Win16/Win32; GUI.EXE startet dort nicht, `GuiInit`
+  liefert 0, REGEDIT bleibt also im Textmodus. Einen Telnet-Server gibt es nicht.
+- Fehlt `\DOS\GUI.EXE`, sagt CMD es (Rückgabewert 1); fehlt der Speicher,
+  meldet es GUI.EXE wie bisher.
+- Dabei behoben: Pfade mit Leerzeichen gehen in Anführungszeichen (`WinExec`,
+  `GUI "C:\X Y\PROG.EXE"`, `fx_start`), und GUI.EXE setzt seine Befehlszeile
+  nach ANSI um – `NOTEPAD grün.txt` fand die Datei sonst nicht.
+
+In QEMU geprüft: mit und ohne laufende Oberfläche NOTEPAD mit relativem Pfad
+aus `\Eigene Dateien` (auch aus einer Stapeldatei), Umlaut im Dateinamen (ohne
+laufende Oberfläche), Rechner und HELLOW (Win16) aus dem Ordner mit
+Leerzeichen, `START CLOCK`, REGEDIT, ohne GUI.EXE; SSH mit OpenSSH gegen SSHD.
+
 Dabei behoben: Nach `START GUI` blieb am Ende eine leere Sitzung stehen,
 weil der losgelöste Dienst REGSRV sie offen hielt (`task_end` in
 kernel.c: losgelöste Programme ziehen in die erste Sitzung um).
@@ -300,10 +326,23 @@ eigener Code, nichts übernommen.
   Systeminfo liegen dafür bei neuen Installationen nicht mehr in der
   Hauptgruppe. Vorhandene Gruppen räumt PROGMAN nicht um: dort kommt die
   Gruppe über „Standardgruppen wiederherstellen“ dazu, die alten Einträge
-  bleiben. Dieselbe Liste steht in `gui/ddeprog.c` (`dflt`), falls ein
+  bleiben. Seit 31.12.2026 (gewünscht) liegt dort auch der
+  Registrierungs-Editor (`REGEDIT.EXE`, eigenes Symbol aus
+  `tools/mkicons.py`); in vorhandenen Installationen kommt er ebenso über
+  „Standardgruppen wiederherstellen“ dazu.
+  Dieselbe Liste steht in `gui/ddeprog.c` (`dflt`), falls ein
   Setup per DDE vor dem ersten Start der Shell Gruppen anlegt; dort
   fehlten bis dahin Kartei, Paintbrush, Autostart und Spiele. QEMU
   (deutsch, englisch, alte ATPROG.INI, DDE `CreateGroup` ohne INI).
+- **Gruppe als Symbol und Tastatur** (31.12.2026): ein verkleinertes
+  MDI-Kind nimmt keinen Fokus an (`foc_off`), er blieb beim vorigen – nach
+  Fenster/„Verwaltung“ startete die Eingabetaste ein Programm der vorher
+  aktiven Gruppe. Jetzt bekommt ihn der MDI-Client (`mdi_foc` in
+  `gui/mdi.c`): Eingabe öffnet das Symbol, die übrigen Tasten gehen bei
+  eigenen Programmen an das aktive Kind; wird es geöffnet, erhält es den
+  Fokus zurück. Öffnen, Eigenschaften und Löschen gelten im
+  Programm-Manager dann der Gruppe, nicht einem unsichtbaren Programm
+  (`sel_of`). QEMU, dazu R_MSG, R_US2, R_DLG, R_CTL.
 - **Info-Fenster** (Hilfe/Info, 24.12.2026, Wunsch des Nutzers, 6.7;
   `gui/about.c`): `ShellAbout` (SHELL.22) und für eigene Programme
   `GuiAbout`. Aufbau wie Windows 3.1 („Titel#Zeile“, Text und Symbol des
@@ -326,6 +365,9 @@ eigener Code, nichts übernommen.
   „Protected Mode“ davor. Ein 486 ohne CPUID heißt weiter „486 oder
   neuer“. QEMU (Pentium II, Pentium III, 486, Core i7), 86Box
   P3B-F (Pentium II) und 486SP3C (486DX ohne CPUID).
+  Seit 30.12.2026 (6.9, Wunsch des Nutzers) steht hinter der Version die
+  Build-Nummer wie bei `VER`: „AT-DOS Version 6.9 (Build n)“, aus
+  `build/version.h`, also die von `GUI.EXE`. QEMU.
 - **`[Restrictions]`** wie Windows 3.1, aus ATPROG.INI, sonst aus
   PROGMAN.INI im Windows-Verzeichnis: `NoRun=1` (Ausführen grau),
   `NoClose=1` (Beenden grau, Alt+F4 wirkungslos; Umschalt+Beenden
@@ -425,7 +467,8 @@ Aufbau: Rahmen mit Laufwerksleiste (gezeichnet; Klick wechselt, Doppelklick
 Statuszeile („C: n KB von m KB frei“ | „Insgesamt n Datei(en)“ bzw.
 „… ausgewählt“), darin bis zu 8 Verzeichnisfenster (MDI, Klasse
 `DFenster`): links der Baum (`DBaum`: Linien, Ordnerbilder, Aufklappen
-bei Bedarf, „Verzweigungen kennzeichnen“ mit +/-), rechts eine eigene
+bei Bedarf, „Verzweigungen kennzeichnen“ mit +/-; in der Stammzeile das
+Dateisystem wie bei NT, siehe unten), rechts eine eigene
 Liste (`DListe`: Symbole für Ordner, `..`, Programme, Dokumente, andere
 Dateien; Ansicht Name in Spalten oder Angaben Größe/Datum/Zeit/Attribute;
 Mehrfachauswahl mit Umschalt/Strg, Strg+/ alles, Strg+\ nichts,
@@ -434,6 +477,38 @@ Verhältnis mit). Je Fenster ein DosAllocSeg-Segment (Baum 600 Knoten,
 Liste 700 Einträge, ~38 KB); `W` zeigt auf das Fenster, für das gerade
 gearbeitet wird, jede Fensterprozedur setzt es und stellt es zurück.
 Suchergebnisse sind eigene Fenster (volle Pfade, `kind` 1).
+
+Dateisystem (6.9, 30.12.2026, Wunsch des Nutzers: „so wie bei NT“): die
+Stammzeile des Baums heißt `C:\ - FAT32` (vorher `C:`), Form und Stelle wie
+`BuildTreeName` in Microsofts `treectl.c`. Der Name kommt aus `DosQFSInfo`,
+also derselbe wie in DF und MSD: FAT (auch FAT12 und Laufwerke in
+Loop-/DriveSpace-Dateien), FAT32, HPFS, ISO9660, EXFAT, SMB; bei `EXT` liest
+`fs_name` den Superblock und zeigt EXT2, EXT3 oder EXT4. „unbekannt“ steht
+da, wenn kein Dateisystem das Laufwerk erkennt (nicht formatiert oder
+`IFS=`-Zeile fehlt), ohne Datenträger nur `A:\`. Gefragt wird beim Aufbau des
+Baums (Laufwerk wechseln, F5), nicht beim Zeichnen.
+
+**„Datenträger formatieren“ (30.12.2026, Wunsch des Nutzers)**: aufgebaut wie
+unter NT (Datenträger in, Speicherkapazität, Bezeichnung, QuickFormat, OK/
+Abbrechen/Hilfe) statt der Frage nach dem Buchstaben. Die Kapazitäten kommen
+aus der Laufwerksart im CMOS (`DosSysInfo` `fdtype`): 3,5 Zoll 720 KB, 1,44
+und 2,88 MB, 5,25 Zoll 360 KB und 1,2 MB, das größte vorn; 160/180/320 KB
+kann FORMAT nicht. Mehr als NT: Festplatten und Wechselplatten mit Wahl des
+Dateisystems und „Systemdateien übertragen“ (nur Platten: `\DOS\SYSTEM` einer
+vollen Installation passt auf keine Diskette). Startlaufwerk, Netz und CD
+fehlen in der Liste; FAT fehlt bei MBR-Partitionen vom Typ 07h/83h, die der
+Kernel beim nächsten Start nicht als FAT einhängt. Es läuft
+`FORMAT /BACKUP` ohne Fenster über eine Pipe wie im Festplatten-Manager,
+mit Balken und „Abbrechen“ (`PROC_KILL` will den Platz, `EXEC_PID` liefert
+Platz + 1). Vorher wird gefragt, Vorgabe Nein; bei Platten immer, bei
+Disketten nach „Optionen/Bestätigen“. QEMU: 1,44, 1,2 und 2,88 MB
+(`fsck.fat -n` sauber), FAT32 mit Systemdateien, HPFS, QuickFormat, falsche
+Kapazität, Schreibschutz, Abbrechen, `LANG=EN`; reine Programmlogik, daher
+nicht in 86Box.
+
+Strg+Alt+Buchstabe wechselte das Laufwerk und öffnete zugleich das Menü mit
+diesem Buchstaben (Strg+Alt+D: „Datei“, Strg+Alt+F: „Fenster“); behoben
+30.12.2026, `WM_SYSCHAR` mit Strg verfällt jetzt in der Hauptschleife.
 
 Ziehen und Ablegen wie WINFILE (`treectl.c`): Strg kopiert, Alt oder
 Umschalt verschiebt, sonst gleiches Laufwerk verschieben, anderes kopieren;
@@ -535,9 +610,10 @@ Gemeinsame Hilfen (Datum, Zahlen, graue Dialoge, Drucken) in `apps/acc.c`
   einer Schrift, Lupe beim Drücken der Maustaste, Tastenkombination,
   Doppelklick bzw. „Auswählen“ sammelt, „Kopieren“ legt den Text in die
   Zwischenablage.
-- **Ablage-Betrachter** `CLIPBRD.EXE` (`gui/clipbrd/`, Win16-Programm):
-  Text, Bilder, Metadateien, Paletten; Formatwahl, Löschen, `.CLP` öffnen
-  und speichern (Format nach dem SDK von Windows 3.1; zu einem Bild legt
+- **Ablage-Betrachter** `CLIPBRD.EXE` (`apps/task_clipbrd.c`, bis 6.8 ein
+  Win16-Programm, siehe „Ablage-Betrachter als FAPI-Programm“): Text,
+  Bilder, Metadateien, Paletten; Formatwahl, Löschen, `.CLP` öffnen und
+  speichern (Format nach dem SDK von Windows 3.1; zu einem Bild legt
   er zusätzlich ein geräteunabhängiges ab).
 - **Solitär** `SOL.EXE` (`apps/task_sol.c`): eine oder drei Karten,
   Wertung Standard/Vegas/keine, Zeit, Rückgängig (20 Züge), sechs
@@ -761,7 +837,79 @@ if (GuiOpenClipboard(h)) {                /* lesen, 0 = kein Text da */
 Die Aufrufe stehen in `apps/guiclip.c`, getrennt von `atgui.c` (0,5 KB,
 die sonst jedes GUI-Programm mitschleppte); in build.sh wie bei
 `cliptest` dazubinden. Innenleben für solche Teile: `apps/atguiint.h`.
-Server: `GnClipPut`, `GnClipGet`, `GnClipSize` in `gui/clipbd.c`.
+Server: `GnClipPut`, `GnClipGet`, `GnClipSize` in `gui/clipbd.c`, Zeigen und
+Dateiform in `gui/clipvw.c`.
+
+### Ablage-Betrachter als FAPI-Programm (6.9, 30.12.2026)
+
+Entscheidung des Nutzers: `CLIPBRD.EXE` ist kein Win16-Programm mehr. Wer
+nur Text oder ein Bild ansieht, lädt damit `WIN16.DLL` nicht. Bilder,
+Metadateien und Daten auf Abruf bleiben in der Oberfläche, sechs neue
+Aufrufe (`gui/clipvw.c`, `docs/GUI-REFERENZ.md` „Zwischenablage“) genügen:
+
+- **Zeigen**: `GuiDrawClipboard` zeichnet ein Format in das Fenster des
+  Programms, `GuiGetClipboardExtent` nennt die Maße für die Bildlaufleisten.
+  Auch `CF_OWNERDISPLAY` läuft darüber (der Besitzer bekommt
+  `WM_PAINTCLIPBOARD` bzw. `WM_SIZECLIPBOARD`).
+- **Sichern**: `GuiGetClipboardFlat`/`GuiSetClipboardFlat` geben und nehmen
+  jedes Format als Bytes in der Form der `.CLP`-Datei. Die Datei selbst
+  liest und schreibt das Programm.
+- **Name** eines eigenen Formats: `GuiGetClipboardFormatName`.
+
+Kein Aufruf nennt einen Griff oder Zeiger der Oberfläche, und die Bytes
+haben feste Feldbreiten: Die FAPI32 der 7.x kann die Aufrufe unverändert
+übernehmen, dort zeichnet dann der Anzeigedienst.
+
+Metadateien spielt weiter `WIN16.DLL` ab. Liegt eine in der Ablage, ohne
+dass ein Win16-Programm lief (aus einer `.CLP`), holt `w16_need()` sie nach.
+Bild aus 256 Farben als `CF_DIB`: `bmp_dibp` nimmt jetzt die Palette aus der
+Ablage; vorher galten die gerade eingestellten Farben, und sie stimmten nicht mehr,
+sobald das Programm mit dem Bild geschlossen war (falsche Farben beim
+Einfügen ins Schreibprogramm; auch in 6.8.2 und 5.8.1 behoben).
+
+Geprüft in QEMU (reine Programmlogik, 16 und 256 Farben, deutsch und
+englisch): `\DEMO\CLIPTEST.EXE` prüft jetzt auch Maße, Zeichnen, Dateiform
+und Namen und läuft samt `CLIPW16.EXE` fehlerfrei; Text mit Bildlauf,
+Bildschirmfoto speichern, löschen und wieder laden, geräteunabhängiges Bild
+mit eigener Palette, Metadatei ohne laufendes Win16-Programm, abgeschnittene
+Datei (Meldung); R_IPC 0 ungeklärt, R_OLE wie vorher. DGROUP von GUI.EXE
+unverändert B130h.
+
+Nebenbei behoben: Holt ein zweiter Start nur das vorhandene Fenster nach
+vorn (Ablage, Task-Manager, Nachrichten), blieb „Ausführen“ des
+Programm-Managers 5 Sekunden stehen. `WinExec` wartet auf das erste
+Fenster des neuen Programms (`fx_wait`); endet es ohne eins, beendet
+`px_kill` in `gui/gsrv.c` das Warten jetzt gleich (auch 6.8.2 und 5.8.1).
+
+### Reversi und Minesweeper als FAPI-Programme (6.9, 30.12.2026)
+
+Entscheidung des Nutzers: Auch die beiden Spiele aus osFree sind keine
+Win16-Programme mehr, `WIN16.DLL` bleibt beim Spielen draußen. Beide sind
+jetzt deutsch, mit `SET LANG=EN` englisch.
+
+- **Reversi** `REVERSI.EXE` (`apps/task_reversi.c`, Rechner
+  `apps/othello.c`): Aussehen, vier Spielstärken und `REVERSI.INI` wie
+  bisher. Beim Rechnen holt `oth_idle` die Nachrichten ab: Das Fenster
+  bleibt bedienbar, „Neu“ und „Beenden“ brechen die Suche ab. Anders als
+  vorher: Tipp und Pfeiltasten zeigen das Feld mit einem Rahmen, denn die
+  FAPI versetzt den Mauszeiger nicht (die Pfeiltasten taten in der
+  Win16-Fassung gar nichts); Leertaste oder Eingabe setzt dort. Die
+  Hintergrundfarbe steht mit Namen statt Farbfeldern im Menü, der Ton ist
+  abschaltbar.
+- **Minesweeper** `WINMINE.EXE` (`apps/task_winmine.c`): Regeln, Bilder und
+  WIN.INI `[WineMine]` samt Bestzeiten wie bisher. Was ein Feld zeigt,
+  rechnet `look()` aus dem Spielstand, `update()` zeichnet nur
+  Geändertes, je Zeile ein Bildstreifen. Leere Flächen deckt es ohne
+  Rekursion auf. Eine neue Bestzeit steht sofort in der WIN.INI. Das Fenster
+  bleibt auf dem Bildschirm. Die Bilder macht `tools/mkmines.py` beim Bauen
+  aus `osfree/winmine/rc/`.
+- Zufall für Spiele: `acc_rnd()` in `apps/acc.c`.
+
+Geprüft in QEMU (reine Programmlogik, 16 Farben): beide Fenster pixelgleich
+mit der Win16-Fassung, eine ganze Partie Reversi, Maus und Tasten,
+Einstellungen nach dem Neustart, Englisch; Minesweeper bis zu Gewinn und
+Bestzeit (`tests/spiele/minen.py`), vorhandene Bestzeiten blieben stehen,
+30×24 Felder. Der Rechner gegen die alte Fassung: `tests/spiele/othtest.sh`.
 
 `GuiUnregisterClass(name)` meldet eine Klasse der eigenen Instanz ab und
 gibt 0 zurück, solange es ein Fenster davon gibt. `UnregisterClass` im

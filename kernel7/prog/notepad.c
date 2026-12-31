@@ -611,8 +611,13 @@ static int save_to(const char *name)
         return 0;
     }
     r = DosDelete(name);
-    if (!r || r == FAPI_ERR_NOFILE)
+    if (!r || r == FAPI_ERR_NOFILE) {
         r = DosMove(t, name);
+        if (r) {                        /* der Text steht dann nur noch dort */
+            complain("Der Text ist gesichert, aber unter diesem Namen:\n", t);
+            return 0;
+        }
+    }
     if (r) {
         DosDelete(t);
         complain("Die Datei ist schreibgesch\x81tzt oder in Benutzung:\n", name);
@@ -649,13 +654,13 @@ static int may_go(void)                 /* 0 = abgebrochen */
 static int sel_at(void) { return caret < anchor ? caret : anchor; }
 static int sel_len(void) { return caret < anchor ? anchor - caret : caret - anchor; }
 
-static void copy(void)                  /* Zeilenenden als CR LF */
+static int copy(void)                   /* Zeilenenden als CR LF; 0 = ging nicht */
 {
     int i, n = 0, k = sel_at(), e = k + sel_len();
     unsigned a;
     char *d;
     if (k == e)
-        return;
+        return 1;
     for (i = k; i < e; i++)
         n += at(i) == '\n' ? 2 : 1;
     a = DosAllocMem((unsigned)n);
@@ -668,9 +673,10 @@ static void copy(void)                  /* Zeilenenden als CR LF */
         i = dsp_put_text((char *)a, (uint32_t)n);
         DosFreeMem(a);
         if (i)
-            return;
+            return 1;
     }
     complain("F\x81r die Zwischenablage ist das zu viel.", "");
+    return 0;
 }
 static void paste(void)
 {
@@ -840,8 +846,8 @@ static void command(struct ui_win *u, unsigned id)
         break;
     case M_UNDO: undo(); break;
     case M_CUT:
-        copy();
-        edit(sel_at(), sel_len(), "", 0, 0);
+        if (copy())
+            edit(sel_at(), sel_len(), "", 0, 0);
         break;
     case M_COPY: copy(); break;
     case M_PASTE: paste(); break;

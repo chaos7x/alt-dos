@@ -60,7 +60,7 @@ void scr_update(int all)
     }
     if (a < b)
         nk4(NK_CON_DRAW, con, seen + a * COLS, (b - a) * COLS, a * COLS);
-    c = crt_cur | (u32)(vhide || crt_cur >= ROWS * COLS) << 16;
+    c = crt_cur | (u32)(vhide || vr.crtc[10] & 0x20 || crt_cur >= ROWS * COLS) << 16;
     if (c != cur_seen || all) {
         struct nk_coninfo i;
         cur_seen = c;
@@ -236,6 +236,8 @@ static void int10(void)
     case 0x01:
         M16(BDA, 0x60) = CX;
         vhide = (CH & 0x20) != 0;
+        vr.crtc[10] = CH & 0x3F;        /* dort schalten ihn manche selbst um */
+        vr.crtc[11] = CL;
         break;
     case 0x02:
         if (!BH) {

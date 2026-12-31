@@ -26,3 +26,6 @@ msgstr "base64: file not found\r\n"
 
 msgid "base64: ungültige Eingabe\r\n"
 msgstr "base64: invalid input\r\n"
+
+msgid "base64: Schreibfehler\r\n"
+msgstr "base64: write error\r\n"

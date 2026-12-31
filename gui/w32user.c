@@ -745,10 +745,12 @@ static DWORD __far __cdecl u_SetClipboardData(DWORD f, DWORD h)
         GlobalUnlock(g);
         return SetClipboardData(3, g) ? h : 0;
     }
-    if (!n || n > 0xFFF0UL || !(p = w32_glock(h)))
+    if (!n || !(p = w32_glock(h)))
         return 0;
-    if ((g = GlobalAlloc(0x2002, n)) != 0)
-        GET(p, (void FAR *)GlobalLock(g), (WORD)n);
+    if ((g = GlobalAlloc(0x2002, n)) != 0) {
+        w32_big(p, (void FAR *)GlobalLock(g), n, 0);
+        GlobalUnlock(g);
+    }
     w32_gunlock(h);
     /* der Block des Programms bleibt: manche lesen ihn danach noch */
     return g && SetClipboardData(LOWORD(f), g) ? h : 0;
@@ -761,7 +763,7 @@ static DWORD __far __cdecl u_GetClipboardData(DWORD f)
     if (!g || is_hnd(LOWORD(f)))
         return g;
     n = GlobalSize(g);
-    if (!n || n > 0xFFF0UL || !(h = w32_galloc(0x42, LOWORD(f) == 3 ? 16 : n)))
+    if (!n || !(h = w32_galloc(0x42, LOWORD(f) == 3 ? 16 : n)))
         return 0;
     if ((p = w32_glock(h)) != 0) {
         if (LOWORD(f) == 3) {
@@ -770,7 +772,7 @@ static DWORD __far __cdecl u_GetClipboardData(DWORD f)
             q[0] = (WORD)w[0]; q[1] = (long)w[1]; q[2] = (long)w[2]; q[3] = (WORD)w[3];
             PUT(p, q, 16);
         } else
-            PUT(p, (void FAR *)GlobalLock(g), (WORD)n);
+            w32_big(p, (void FAR *)GlobalLock(g), n, 1);
         GlobalUnlock(g);
     }
     w32_gunlock(h);

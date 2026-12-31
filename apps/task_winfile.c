@@ -76,11 +76,22 @@ enum {
 static short vmode = 1;                 /* 0 Name, 1 alle, 2 bestimmte   */
 static WORD vflags = 15;                /* 1 Groesse 2 Datum 4 Zeit 8 Attr */
 static short sortby;                    /* 0 Name 1 Typ 2 Groesse 3 Datum 4 Datum vorw. */
-static char incl[16] = "*.*";
+static char incl[16] = "*.*";           /* ANSI, wie eingegeben */
+static char inclo[16] = "*.*";          /* dasselbe OEM, fuer match() */
 static WORD iflags = 15;                /* 1 Ordner 2 Programme 4 Dokumente 8 andere 16 versteckte */
 static WORD conf = 31;                  /* 1 Datei 2 Ordner loeschen 4 ersetzen 8 Maus 16 Datentraeger */
 static short dbar = 1, sbar = 1, minrun, saveset = 1, pluses;
 static const char ini[] = "ATFILE.INI";
+
+static void fmt_kill(WORD t)            /* FORMAT abbrechen, samt Kindern (steht vor #define kind) */
+{
+    struct fapi_proc q;
+    WORD c;
+    for (c = 0; !FAPI_FAILED(DosProc(PROC_INFO, c, &q)); c++)
+        if (q.state && q.parent == t && c != t && q.kind != 3)
+            fmt_kill(c);
+    DosProc(PROC_KILL, t, &q);
+}
 
 /* ---- Verzeichnisfenster ----------------------------------------------------- */
 struct dw {
@@ -97,6 +108,7 @@ struct dw {
     short x_dropi;                              /* Ziel beim Ziehen      */
     short x_ratio;                              /* Teilung in 1/64 der Breite */
     char x_cwd[FAPI_PATHLEN];                   /* OEM                   */
+    char x_fs[12];                              /* Dateisystem, OEM; leer = keins */
 };
 static struct dw dws[NWIN];
 static struct dw *W;
@@ -122,6 +134,7 @@ static short newslot = -1;
 #define view (W->x_view)
 #define kind (W->x_kind)
 #define cwd (W->x_cwd)
+#define fsys (W->x_fs)
 #define htree (W->x_ht)
 #define hlist (W->x_hl)
 #define lastf (W->x_lastf)
@@ -139,6 +152,8 @@ static char line[320], an[320];
 static struct fapi_dirent e;
 static struct fapi_finfo fi;
 static WORD op_err, op_n;
+static WORD op_skip;                            /* nicht ersetzt ("Nein")  */
+static short op_stop;                           /* Abbrechen gewaehlt     */
 static WORD op_mnt;                             /* eingehaengt, blieb    */
 static short drv[26], ndrv;
 static BYTE dkind[26];                  /* 0 Diskette 1 Platte 2 CD 3 Netz 4 Wechsel */
@@ -274,7 +289,7 @@ static short ext_is(const char *n, const char *list)
     return 0;
 }
 static const char progs[] = "EXE COM BAT CMD PIF";
-static const char docs[] = "TXT INI CFG LOG MAC C H ASM INC BAS PAS MD LST ME DOC SYS WRI WAV MID AVI MP3 MP2 MPA M4A M4B MP4 AAC FLAC FLA OGG OGA CRD CLP TRM CAL REC HLP";
+static const char docs[] = "TXT INI CFG LOG MAC C H ASM INC BAS PAS MD LST ME DOC SYS WRI WAV MID AVI MP3 MP2 MPA M4A M4B MP4 AAC FLAC FLA OGG OGA OPUS OPU AIF AIFF AIFC WMA CRD CLP TRM CAL REC HLP";
 
 /* Zuordnung: WIN.INI [Extensions] (Programm ^.ext), sonst eingebaut */
 static int assoc(const char *file, char *cmd, WORD n)
@@ -296,7 +311,7 @@ static int assoc(const char *file, char *cmd, WORD n)
         return 1;
     }
     if (ext_is(file, docs)) {
-        scopy(cmd, ext_is(file, "WAV MID AVI MP3 MP2 MPA M4A M4B MP4 AAC FLAC FLA OGG OGA") ? "MEDIA.EXE" :
+        scopy(cmd, ext_is(file, "WAV MID AVI MP3 MP2 MPA M4A M4B MP4 AAC FLAC FLA OGG OGA OPUS OPU AIF AIFF AIFC WMA") ? "MEDIA.EXE" :
                    ext_is(file, "CRD") ? "CARDFILE.EXE" :
                    ext_is(file, "CLP") ? "CLIPBRD.EXE" :
                    ext_is(file, "TRM") ? "TERMINAL.EXE" :
@@ -413,7 +428,7 @@ static int ent_ok(void)
         return 0;
     if (e.attr & 0x10)
         return (iflags & 1) != 0;
-    if (!match(e.name, incl))
+    if (!match(e.name, inclo))
         return 0;
     if (ext_is(e.name, progs))
         return (iflags & 2) != 0;
@@ -625,8 +640,9 @@ static int tree_ins(WORD pos, const char *name, BYTE lev)
         tpool[ntp + k] = name[k];
     ntp += n;
     ntn++;
-    if (tsel >= pos && tsel + 1 < ntn && tsel != pos)
-        tsel++;
+    if (tsel >= pos && ntn > 1)                 /* auch genau davor: "Alle Ebenen */
+        tsel++;                                 /* einblenden" waehlte sonst den  */
+                                                /* neuen Ordner (31.12.2026)      */
     return 1;
 }
 /* hat der Ordner p Unterordner? ("Verzweigungen kennzeichnen") */
@@ -766,18 +782,66 @@ static WORD tree_find(const char *p, int open)
             tree_expand(node);
         }
         k = tree_child(node, s);
-        if (k == 0xFFFF)
-            return open ? node : 0xFFFF;
+        if (k == 0xFFFF) {
+            BYTE l;
+            if (!open)
+                return 0xFFFF;
+            /* nicht im Baum, aber da (versteckt, eben von einem anderen
+               Programm angelegt): eintragen (31.12.2026) */
+            tree_path(node, path2);
+            join(path2, path2, s, sizeof(path2));
+            if (!is_dir(path2))
+                return node;
+            l = tn[node].lev + 1;
+            for (k = node + 1; k < ntn && tn[k].lev >= l; k++)
+                if (tn[k].lev == l && ncmp(TNAME(k), s) > 0)
+                    break;
+            if (!tree_ins(k, s, l))
+                return node;
+            tn[node].fl = (BYTE)((tn[node].fl & ~TF_NONE) | TF_SUB);
+            tree_last();
+        }
         node = k;
         s = q;
     }
     return node;
+}
+/* Dateisystem des Laufwerks fuer die Stammzeile (wie NT: "C:\ - NTFS"). Nur
+   hier fragen, nicht beim Zeichnen: eine Diskette liefe jedes Mal an. */
+static void fs_name(void)
+{
+    static struct fapi_fsinfo fs;
+    static BYTE sb[512];
+    static DWORD pos;
+    short d = up(cwd[0]) - 'A';
+    WORD h;
+    fsys[0] = 0;
+    if (FAPI_FAILED(DosQFSInfo(d, &fs)) || (fs.flags & FSI_NOMEDIA))
+        return;
+    if (eqi(fs.fsname, "RAW")) {                /* leer oder ohne Modul  */
+        scopy(fsys, "unbekannt", sizeof(fsys));
+        return;
+    }
+    scopy(fsys, fs.fsname, sizeof(fsys));
+    if (!eqi(fsys, "EXT"))
+        return;
+    h = DosOpenDrive(d, DRV_OPEN_READ);         /* Superblock: 2, 3, 4   */
+    if (FAPI_FAILED(h))
+        return;
+    pos = 1024;
+    if (DosSeek(h, &pos) != FAPI_ERROR && DosRead(h, sb, 512) == 512 &&
+        sb[0x38] == 0x53 && sb[0x39] == 0xEF) {
+        fsys[3] = sb[0x60] & 0x40 ? '4' : sb[0x5C] & 4 ? '3' : '2';
+        fsys[4] = 0;
+    }
+    DosClose(h);
 }
 /* Baum neu fuer cwd */
 static void tree_init(void)
 {
     char root[4];
     WORD node;
+    fs_name();
     ntn = ntp = tsel = ttop = 0;
     root[0] = up(cwd[0]); root[1] = ':'; root[2] = '\\'; root[3] = 0;
     tree_ins(0, root, 0);
@@ -911,8 +975,10 @@ static void tree_paint(HWND h)
                 draw_drive(dc, ix, ym, dkind[up(cwd[0]) - 'A']);
             fcpy(line, TNAME(i), sizeof(line));
             GuiOemToAnsi(line, an);
-            if (!l)
-                an[2] = 0;                       /* Stamm: "C:"          */
+            if (!l && fsys[0]) {                 /* Stamm: "C:\ - FAT32" */
+                scopy(an + 3, " - ", 4);
+                GuiOemToAnsi(fsys, an + 6);
+            }
             r.left = ix + 18;
             r.top = y + 1;
             r.right = r.left + LOWORD(GuiGetTextExtent(dc, an, slen(an))) + 4;
@@ -1165,7 +1231,7 @@ static void list_move(WORD i)
 }
 
 /* ---- Auswahl als Pfadliste ------------------------------------------------- */
-static char sl[2048];                   /* Pfade (OEM), je mit 0           */
+static char sl[12288];                  /* Pfade (OEM), je mit 0           */
 static WORD sln, slc;
 static int get_sel(void)
 {
@@ -1184,8 +1250,12 @@ static int get_sel(void)
     for (i = 0; i < nent; i++)
         if (de[i].sel && de[i].attr != UPDIR) {
             full(path2, i);
-            if (sln + slen(path2) + 2 > sizeof(sl))
-                break;
+            if (sln + slen(path2) + 2 > sizeof(sl)) {
+                /* bis 31.12.2026 blieb der Rest ohne Meldung liegen */
+                sln = slc = 0;
+                err("Zu viele Dateien auf einmal ausgew\xE4hlt.");
+                return 0;
+            }
             scopy(sl + sln, path2, sizeof(sl) - sln);
             sln += slen(path2) + 1;
             slc++;
@@ -1225,20 +1295,31 @@ static void dst_of(const char *src, char *o)
         scat(o, src + src_len + (src[src_len] == '\\'), FAPI_PATHLEN);
     }
 }
+static short ask_replace(const char *dst);
+/* DosFindEntry kennt nur Verzeichnisse: damit kam die Frage bis 31.12.2026 nie */
+static int is_file(const char *p)
+{
+    WORD h = DosOpen(p);
+    if (FAPI_FAILED(h))
+        return 0;
+    DosClose(h);
+    return 1;
+}
 static void copy1(const char *src, const char *dst)
 {
-    static struct fapi_dirent x;
-    if ((conf & 4) && !replace_all && !FAPI_FAILED(DosFindEntry(&x, 0, dst))
-        && !(x.attr & 0x10)) {
-        short r;
-        GuiOemToAnsi(dst, an);
-        scopy(line, "Datei ersetzen?\n\n", sizeof(line));
-        scat(line, an, sizeof(line));
-        scat(line, "\n\n(Abbrechen: alle weiteren ohne Frage ersetzen)", sizeof(line));
-        r = msg(line, MB_YESNOCANCEL | MB_ICONQUESTION);
-        if (r == IDNO)
+    if (op_stop)
+        return;
+    if ((conf & 4) && !replace_all && is_file(dst)) {
+        short r = ask_replace(dst);
+        if (r == 32) {
+            op_skip++;                          /* Quelle bleibt stehen  */
             return;
-        if (r == IDCANCEL)
+        }
+        if (r != IDOK && r != 31) {
+            op_stop = 1;
+            return;
+        }
+        if (r == 31)
             replace_all = 1;
     }
     if (copy_file(src, dst))
@@ -1251,6 +1332,8 @@ static int copy_visit(char *p, struct fapi_dirent *x, int what, int depth)
     (void)x; (void)depth;
     if (what == WT_LEAVE)
         return 0;
+    if (op_stop)
+        return WT_STOP;
     dst_of(p, path2);
     if (what == WT_DIR) {
         DosMkDir(path2);
@@ -1383,45 +1466,63 @@ static void dirty(const char *p)
     W = ow;
 }
 
+/* liegt der Ordner d in p oder ist es p selbst? */
+static int inside(const char *p, const char *d)
+{
+    while (*p && up(*p) == up(*d))
+        p++, d++;
+    return !*p && (!*d || *d == '\\');
+}
+/* einen Eintrag kopieren/verschieben; geloescht wird die Quelle nur, wenn
+   von ihr alles drueben ist: "Datei ersetzen? Nein" loeschte sie bis
+   31.12.2026 trotzdem */
+static void leave_dir(const char *p)    /* nicht im Ordner p stehen       */
+{
+    static char par[FAPI_PATHLEN];
+    parent_of(p, par);
+    DosChDir(par);
+}
+static void xfer1(int move, const char *from, int isdir, const char *to)
+{
+    WORD e0 = op_err, s0 = op_skip;
+    copy_tree(from, isdir, to);
+    if (move && op_err == e0 && op_skip == s0 && !op_stop)
+        remove_tree(from, isdir);
+}
 /* Kopieren (0) oder Verschieben (1) der Auswahl sl in den Ordner dst */
 static void do_xfer(int move, const char *dst)
 {
-    static char from[FAPI_PATHLEN], d[FAPI_PATHLEN];
+    static char from[FAPI_PATHLEN], d[FAPI_PATHLEN], to[FAPI_PATHLEN];
     const char *p = sl;
     WORD k;
     scopy(d, dst, sizeof(d));
-    op_err = op_n = op_mnt = 0;
+    op_err = op_n = op_mnt = op_skip = 0;
+    op_stop = 0;
     replace_all = 0;
     busy(1);
     copy_start(move);
-    for (k = 0; k < slc; k++, p = sl_next(p)) {
+    for (k = 0; k < slc && !op_stop; k++, p = sl_next(p)) {
         int isdir = is_dir(p);
-        WORD n = slen(p);
         join(path2, d, base_name((char *)p), sizeof(path2));
         if (eqi(p, path2))
             continue;                           /* auf sich selbst       */
-        if (isdir) {                            /* nicht in sich hinein  */
-            scopy(from, d, sizeof(from));
-            if (slen(from) >= n && (from[n] == '\\' || !from[n])) {
-                from[n] = 0;
-                if (eqi(from, p)) {
-                    err("Ein Ordner l\xE4\xDFt sich nicht in sich selbst kopieren.");
-                    continue;
-                }
-            }
+        if (isdir && inside(p, d)) {            /* nicht in sich hinein  */
+            err("Ein Ordner l\xE4\xDFt sich nicht in sich selbst kopieren.");
+            continue;
         }
         scopy(from, p, sizeof(from));
         if (move && isdir && mounted(from)) {   /* Laufwerk haengt daran */
             op_mnt++;
             continue;
         }
+        if (move && isdir)
+            leave_dir(from);
         if (move && up(from[0]) == up(path2[0]) && !FAPI_FAILED(DosMove(from, path2))) {
             op_n++;
             continue;
         }
-        copy_tree(from, isdir, path2);
-        if (move && !op_err)
-            remove_tree(from, isdir);
+        scopy(to, path2, sizeof(to));
+        xfer1(move, from, isdir, to);
     }
     copy_end();
     busy(0);
@@ -1486,6 +1587,20 @@ static short dbuttons(short y, short w, const char *ok)
             "Abbrechen");
     return GuiDialogBox(tpl, db.n, hmain, dproc, 0);
 }
+/* "Datei ersetzen?" -> IDOK, 31 = alle weiteren auch, 32 = nein, sonst
+   abbrechen. Bis 31.12.2026 hiess Abbrechen (auch Esc) "alle ersetzen" */
+static short ask_replace(const char *dst)
+{
+    GuiOemToAnsi(dst, an);
+    d1[0] = d2[0] = 0;
+    dlg("Datei ersetzen?", 232, 46);
+    dstatic(8, 8, 216, an);
+    DlgItem(&db, 8, 26, 50, 14, IDOK, BS_DEFPUSHBUTTON | WS_TABSTOP, "BUTTON", "&Ja\0");
+    DlgItem(&db, 63, 26, 50, 14, 31, BS_PUSHBUTTON | WS_TABSTOP, "BUTTON", "&Alle");
+    DlgItem(&db, 118, 26, 50, 14, 32, BS_PUSHBUTTON | WS_TABSTOP, "BUTTON", "&Nein");
+    DlgItem(&db, 173, 26, 50, 14, IDCANCEL, BS_PUSHBUTTON | WS_TABSTOP, "BUTTON", "Abbrechen");
+    return GuiDialogBox(tpl, db.n, hmain, dproc, 0);
+}
 /* ein Feld: Vorgabe/Ergebnis d1 (ANSI); info: Zeile darueber */
 static int ask(const char *title, const char *label, const char *info)
 {
@@ -1528,17 +1643,25 @@ static void cmd_xfer(int move)
             err("Das Ziel ist kein Verzeichnis.");
             return;
         }
-        op_err = op_n = op_mnt = 0;
+        op_err = op_n = op_mnt = op_skip = 0;
+        op_stop = 0;
         replace_all = 0;
+        isdir = is_dir(sl);
+        if (eqi(sl, path))                      /* auf sich selbst       */
+            return;
+        if (isdir && inside(sl, path)) {
+            err("Ein Ordner l\xE4\xDFt sich nicht in sich selbst kopieren.");
+            return;
+        }
         busy(1);
         copy_start(move);
-        isdir = is_dir(sl);
+        if (move && isdir)
+            leave_dir(sl);
         if (move && isdir && mounted(sl))
             op_mnt++;                           /* Laufwerk haengt daran */
         else if (!(move && up(sl[0]) == up(path[0]) && !FAPI_FAILED(DosMove(sl, path)))) {
-            copy_tree(sl, isdir, path);
-            if (move && !op_err)
-                remove_tree(sl, isdir);
+            scopy(par, path, sizeof(par));
+            xfer1(move, sl, isdir, par);
         }
         copy_end();
         busy(0);
@@ -1697,9 +1820,13 @@ static void run(const char *cmd)
 {
     static char rdir[FAPI_PATHLEN];
     WORD k, e = 0;
-    for (k = 0; cmd[k] && cmd[k] != ' ' && k < sizeof(rdir) - 1; k++) {
-        rdir[k] = cmd[k];
-        if (cmd[k] == '\\')                      /* Stamm behaelt den \   */
+    const char *c = cmd;
+    char q = ' ';
+    if (*c == '"')                              /* "C:\X Y\PROG.EXE"    */
+        q = *c++;
+    for (k = 0; c[k] && c[k] != q && k < sizeof(rdir) - 1; k++) {
+        rdir[k] = c[k];
+        if (c[k] == '\\')                      /* Stamm behaelt den \   */
             e = !k || rdir[k - 1] == ':' ? k + 1 : k;
     }
     rdir[e] = 0;
@@ -1712,11 +1839,19 @@ static void run(const char *cmd)
 static void open_file(const char *p, const char *arg)
 {
     if (ext_is(p, progs)) {
-        if (ext_is(p, "CMD")) {
+        int q = 0;                              /* Leerzeichen im Pfad   */
+        const char *s;
+        for (s = p; *s; s++)
+            if (*s == ' ')
+                q = 1;
+        line[0] = 0;
+        if (ext_is(p, "CMD"))
             scopy(line, "CMD.EXE /C ", sizeof(line));
-            scat(line, p, sizeof(line));
-        } else
-            scopy(line, p, sizeof(line));
+        if (q)
+            scat(line, "\"", sizeof(line));
+        scat(line, p, sizeof(line));
+        if (q)
+            scat(line, "\"", sizeof(line));
         if (arg) {
             scat(line, " ", sizeof(line));
             scat(line, arg, sizeof(line));
@@ -1896,6 +2031,7 @@ static void cmd_search(void)
     dcheck(8, 44, 220, 21, "&Alle Unterverzeichnisse durchsuchen");
     if (dbuttons(64, 240, "OK") != IDOK || !d1[0])
         return;
+    d1[sizeof(spat) - 3] = 0;                   /* Platz fuer anyext     */
     GuiAnsiToOem(d1, spat);
     anyext(spat, sizeof(spat));
     GuiAnsiToOem(d2, line);
@@ -2030,20 +2166,17 @@ static void cmd_label(void)
         err("Fehler beim Benennen des Datentr\xE4gers.");
     GuiInvalidateRect(hmain, 0, 1);
 }
-static void cmd_disk(int fmt)
+static void cmd_diskcopy(void)
 {
     if (!W)
         return;
-    scopy(d1, fmt ? "A:" : "A: A:", sizeof(d1));
-    if (!ask(fmt ? "Datentr\xE4ger formatieren" : "Datentr\xE4ger kopieren",
-             fmt ? "&Laufwerk:" : "&Quell- und Ziellaufwerk:", 0) || !d1[0])
+    scopy(d1, "A: A:", sizeof(d1));
+    if (!ask("Datentr\xE4ger kopieren", "&Quell- und Ziellaufwerk:", 0) || !d1[0])
         return;
-    if ((conf & 16) && msg(fmt ? "Alle Daten auf dem Datentr\xE4ger gehen verloren. Fortfahren?"
-                               : "Der Zieldatentr\xE4ger wird \xFC" "berschrieben. Fortfahren?",
+    if ((conf & 16) && msg("Der Zieldatentr\xE4ger wird \xFC" "berschrieben. Fortfahren?",
                            MB_OKCANCEL | MB_ICONQUESTION) != IDOK)
         return;
-    scopy(line, "CMD.EXE /C ", sizeof(line));   /* eigene Sitzung, mit PAUSE */
-    scat(line, fmt ? "FORMAT " : "DISKCOPY ", sizeof(line));
+    scopy(line, "CMD.EXE /C DISKCOPY ", sizeof(line));  /* eigene Sitzung, mit PAUSE */
     scat(line, d1, sizeof(line));
     scat(line, " & PAUSE", sizeof(line));
     run(line);
@@ -2061,6 +2194,426 @@ static void drives(void)
         drv[ndrv++] = d;
         dkind[d] = d < 2 ? 0 : fs.bsize == 2048 ? 2 : (fs.flags & 0x20) ? 3
                  : (fs.flags & (FSI_REMOVABLE | 0x10)) ? 4 : 1;
+    }
+}
+/* ---- Datentraeger formatieren (6.9) -------------------------------------------
+ * Aufbau wie "Datentraeger formatieren" von Windows NT: Laufwerk, Speicher-
+ * kapazitaet, Bezeichnung, QuickFormat; bei Platten dazu das Dateisystem.
+ * FORMAT.EXE arbeitet losgeloest, ein Thread liest seine Ausgabe aus einer
+ * Pipe, das Fortschrittsfenster holt sie ab (wie DISKMAN). */
+#define F_DRV   41
+#define F_CAP   42
+#define F_LBL   43
+#define F_FS    44
+#define F_QUICK 45
+#define F_SYS   46
+#define F_HELP  47
+#define F_TEXT  48
+#define F_BAR   49
+static const char *const ffs[] = { "FAT", "FAT32", "HPFS", "EXT2", "EXT3" };
+static const WORD fcap[] = { 2880, 1440, 1200, 720, 360 };
+/* je CMOS-Typ (0-5), was Laufwerk und FORMAT koennen: Bit n = fcap[n] */
+static const BYTE fcan[] = { 0, 0x10, 0x14, 0x08, 0x0A, 0x0B };
+static struct fapi_sysinfo fsi;
+static struct {
+    short drv, cap, quick, sys;         /* drv -1 = noch nichts gewaehlt  */
+    WORD fs;                            /* Platz in ffs, 0xFFFF Diskette  */
+    char lbl[12];                       /* OEM                            */
+} ff = { -1 };
+static short fdl[26], nfdl;             /* Laufwerke der Liste            */
+static BYTE fcl[5], fsl[5];             /* Plaetze in fcap/ffs je Zeile   */
+static WORD ffl;                        /* FSI_* des gewaehlten Laufwerks */
+
+static short startdrv(void)
+{
+    static char cs[FAPI_PATHLEN];
+    if (!FAPI_FAILED(DosGetEnv("COMSPEC", cs, sizeof(cs))) && cs[1] == ':')
+        return up(cs[0]) - 'A';
+    return 2;
+}
+static int same_fs(const char *a, WORD i)
+{
+    return eqi(a, ffs[i]) || (i == 3 && eqi(a, "EXT"));
+}
+static void fmt_drive(HWND h, short d)  /* Listen zum Laufwerk fuellen    */
+{
+    static struct fapi_fsinfo fs;
+    static char s[24];
+    HWND c = GuiGetDlgItem(h, F_CAP), f = GuiGetDlgItem(h, F_FS);
+    WORD i, n = 0, sel = 0;
+    int flop, raw, lin;
+    GuiSendMessage(c, CB_RESETCONTENT, 0, 0);
+    GuiSendMessage(f, CB_RESETCONTENT, 0, 0);
+    if (FAPI_FAILED(DosQFSInfo(d | QFS_NOPROBE, &fs)))
+        fs.fsname[0] = 0;
+    ffl = fs.flags;
+    flop = (fs.flags & FSI_REMOVABLE) != 0;
+    if (flop) {
+        WORD t = d < 2 ? fsi.fdtype[d] : 0;
+        for (i = 0; i < 5; i++) {
+            if (!(fcan[t > 5 ? 5 : t] & (1 << i)))
+                continue;
+            fcl[n++] = (BYTE)i;
+            if (i < 3) {                        /* "1,44 MB"             */
+                scopy(s, i == 0 ? "2,88 MB" : i == 1 ? "1,44 MB" : "1,2 MB", sizeof(s));
+            } else {
+                utoa_(s, fcap[i]);
+                scat(s, " KB", sizeof(s));
+            }
+            GuiSendMessageStr(c, CB_ADDSTRING, 0, s);
+            if (d == ff.drv && ff.cap == (short)fcap[i])
+                sel = n - 1;
+        }
+        if (!n)
+            GuiSendMessageStr(c, CB_ADDSTRING, 0, "Standard");
+        GuiSendMessageStr(f, CB_ADDSTRING, 0, "FAT");
+        GuiSendMessage(f, CB_SETCURSEL, 0, 0);
+    } else {
+        fmtnum(s, fs.sectors >= 20480UL ? fs.sectors >> 11 : fs.sectors >> 1);
+        scat(s, fs.sectors >= 20480UL ? " MB" : " KB", sizeof(s));
+        GuiSendMessageStr(c, CB_ADDSTRING, 0, s);
+        raw = eqi(fs.fsname, "RAW");
+        /* FAT in einer Partition vom Typ HPFS oder Linux haengt der Kernel
+           beim naechsten Start nicht ein (blkmnt.c); den Typ aendert der
+           Festplatten-Manager. HPFS und ext setzen ihn selbst. */
+        lin = !(fs.flags & FSI_GPT) && (fs.ptype == 0x07 || fs.ptype == 0x83);
+        for (i = 0; i < 5; i++) {
+            if ((i < 2 && lin) || (i == 0 && fs.sectors >= 4194304UL) ||
+                (i == 1 && fs.sectors < 67584UL))
+                continue;
+            fsl[n++] = (BYTE)i;
+            GuiSendMessageStr(f, CB_ADDSTRING, 0, ffs[i]);
+        }
+        for (i = n; i-- > 0; )                  /* Vorgabe: wie bisher,  */
+            if (d == ff.drv && ff.fs != 0xFFFF ? fsl[i] == (BYTE)ff.fs :  /* leer nach Typ */
+                raw ? fsl[i] == (fs.flags & FSI_GPT ? (fs.sectors >= 1048576UL) :
+                                 fs.ptype == 0x07 ? 2 : fs.ptype == 0x83 ? 3 :
+                                 fs.ptype == 0x0B || fs.ptype == 0x0C) :
+                same_fs(fs.fsname, fsl[i]))
+                sel = i;
+        GuiSendMessage(f, CB_SETCURSEL, sel, 0);
+        sel = 0;
+    }
+    GuiSendMessage(c, CB_SETCURSEL, sel, 0);
+    GuiEnableWindow(c, flop && n > 1);
+    GuiEnableWindow(f, !flop);
+    c = GuiGetDlgItem(h, F_SYS);                /* \DOS\SYSTEM der Platte */
+    GuiEnableWindow(c, d >= 2);                 /* passt auf keine Diskette */
+    if (d < 2)
+        GuiCheckDlgButton(h, F_SYS, 0);
+}
+static long fmtproc(HWND h, WORD m, WORD wp, DWORD lp)
+{
+    WORD i, k;
+    if (m == WM_INITDIALOG) {
+        static char s[16];
+        k = 0;
+        for (i = 0; i < (WORD)nfdl; i++) {
+            scopy(s, "Laufwerk ", sizeof(s));
+            scat(s, "?:", sizeof(s));
+            s[slen(s) - 2] = (char)('A' + fdl[i]);
+            GuiSendMessageStr(GuiGetDlgItem(h, F_DRV), CB_ADDSTRING, 0, s);
+            if (fdl[i] == ff.drv)
+                k = i;
+        }
+        GuiSendDlgItemMessage(h, F_DRV, CB_SETCURSEL, k, 0);
+        GuiSendDlgItemMessage(h, F_LBL, EM_LIMITTEXT, 11, 0);
+        GuiCheckDlgButton(h, F_QUICK, ff.quick);
+        GuiCheckDlgButton(h, F_SYS, ff.sys);
+        fmt_drive(h, fdl[k]);
+        return 1;
+    }
+    if (m != WM_COMMAND)
+        return 0;
+    if (wp == F_DRV && HIWORD(lp) == CBN_SELCHANGE) {
+        k = (WORD)GuiSendDlgItemMessage(h, F_DRV, CB_GETCURSEL, 0, 0);
+        if (k < (WORD)nfdl)
+            fmt_drive(h, fdl[k]);
+        return 1;
+    }
+    if (wp == F_HELP) {
+        GuiHelp(h, HLP_WF_DISK);
+        return 1;
+    }
+    if (wp == IDOK) {
+        k = (WORD)GuiSendDlgItemMessage(h, F_DRV, CB_GETCURSEL, 0, 0);
+        if (k >= (WORD)nfdl)
+            return 1;
+        ff.drv = fdl[k];
+        ff.cap = 0;
+        ff.fs = 0xFFFF;
+        if (ffl & FSI_REMOVABLE) {
+            k = (WORD)GuiSendDlgItemMessage(h, F_CAP, CB_GETCURSEL, 0, 0);
+            if (k < 5 && ff.drv < 2 && fsi.fdtype[ff.drv])
+                ff.cap = fcap[fcl[k]];
+        } else {
+            k = (WORD)GuiSendDlgItemMessage(h, F_FS, CB_GETCURSEL, 0, 0);
+            if (k >= 5)
+                return 1;
+            ff.fs = fsl[k];
+        }
+        ff.quick = GuiIsDlgButtonChecked(h, F_QUICK) != 0;
+        ff.sys = GuiIsDlgButtonChecked(h, F_SYS) != 0;
+        GuiGetDlgItemText(h, F_LBL, d1, sizeof(d1));
+        GuiAnsiToOem(d1, line);
+        for (i = k = 0; line[i] && k < 11; i++)
+            if (line[i] != '"')
+                ff.lbl[k++] = line[i];
+        ff.lbl[k] = 0;
+    }
+    if (wp == IDOK || wp == IDCANCEL) {
+        GuiEndDialog(h, wp);
+        return 1;
+    }
+    return 0;
+}
+
+static char fstk[768], frd[4], frb[256], flast[80], fcur[80];
+static volatile WORD frh, frt;
+static volatile BYTE frend;
+static WORD fpipe, fpid, fncl, fpct;
+static short fstop, frc;                /* frc: 0 laeuft, 1 gut, 2 Fehler */
+
+static void freader(void)
+{
+    while (DosRead(fpipe, frd, 1) == 1) {
+        while (((frh + 1) & 255) == frt)
+            DosSleep(50);
+        frb[frh] = frd[0];
+        frh = (frh + 1) & 255;
+    }
+    frend = 1;
+    DosExitThread(0);
+}
+static int fmt_start(void)              /* 0 = laeuft                     */
+{
+    static WORD hh[2];
+    static struct fapi_thread t;
+    WORD old, r;
+    scopy(line, "C:\\DOS\\FORMAT.EXE ?: /BACKUP", sizeof(line));
+    line[0] = (char)('A' + startdrv());
+    line[18] = (char)('A' + ff.drv);
+    if (ff.cap) {
+        scat(line, " /F:", sizeof(line));
+        utoa_(line + slen(line), ff.cap);
+    }
+    if (ff.fs != 0xFFFF) {
+        scat(line, " /FS:", sizeof(line));
+        scat(line, ffs[ff.fs], sizeof(line));
+    }
+    if (ff.quick)
+        scat(line, " /Q", sizeof(line));
+    if (ff.sys)
+        scat(line, " /S", sizeof(line));
+    if (ff.lbl[0]) {
+        scat(line, " /V:\"", sizeof(line));
+        scat(line, ff.lbl, sizeof(line));
+        scat(line, "\"", sizeof(line));
+    }
+    if (FAPI_FAILED(DosPipe(hh)))
+        return -1;
+    old = DosDup(1);
+    DosDup2(hh[1], 1);
+    r = DosExecPgm(line, EXEC_DETACH | EXEC_PID);
+    if (!FAPI_FAILED(old)) {
+        DosDup2(old, 1);
+        DosClose(old);
+    }
+    DosClose(hh[1]);
+    if (FAPI_FAILED(r) || !(r & EXEC_PIDRET)) {
+        DosClose(hh[0]);
+        return -1;
+    }
+    fpid = r & ~EXEC_PIDRET;
+    fpipe = hh[0];
+    frh = frt = fncl = fpct = 0;
+    frend = 0;
+    flast[0] = 0;
+    fstop = frc = 0;
+    t.ip = (WORD)freader;
+    t.cs = 0;
+    t.sp = (WORD)&fstk[sizeof(fstk)];
+    t.ss = t.ds = 0;
+    if (FAPI_FAILED(DosCreateThread(&t)))
+        frend = 1;
+    return 0;
+}
+static void fmt_bar(HWND h)
+{
+    HWND b = GuiGetDlgItem(h, F_BAR);
+    RECT r;
+    short w, x;
+    HDC dc;
+    GuiGetClientRect(b, &r);
+    w = r.right;
+    x = (short)((WORD)w * fpct / 100);      /* w < 655: 16 Bit genuegen  */
+    dc = GuiGetDC(b);
+    r.right = x;
+    GuiFillRect(dc, &r, hbrush);
+    r.left = x;
+    r.right = w;
+    GuiFillRect(dc, &r, GuiGetStockObject(WHITE_BRUSH));
+    GuiReleaseDC(b, dc);
+}
+static void fmt_drain(HWND h)           /* letzte Zeile und Prozentwert   */
+{
+    WORD v, i;
+    int ch = 0;
+    char c;
+    while (frt != frh) {
+        c = frb[frt];
+        frt = (frt + 1) & 255;
+        if (c == '\r' || c == '\n') {
+            if (fncl) {
+                fcur[fncl] = 0;
+                scopy(flast, fcur, sizeof(flast));
+                ch = 1;
+            }
+            fncl = 0;
+        } else if (c == ' ' && fncl && fcur[fncl - 1] == '?')
+            fncl = 0;                           /* Frage ohne Zeilenende */
+        else if (fncl < sizeof(fcur) - 1)
+            fcur[fncl++] = c;
+    }
+    if (!ch)
+        return;
+    GuiOemToAnsi(flast, an);
+    GuiSetDlgItemText(h, F_TEXT, skip(an));
+    for (i = 0; flast[i] == ' '; i++)
+        ;
+    for (v = 0; flast[i] >= '0' && flast[i] <= '9' && v < 1000; i++)
+        v = v * 10 + (flast[i] - '0');
+    if (i && v <= 100 && flast[i] == ' ' && up(flast[i + 1]) == 'P') {
+        fpct = v;
+        fmt_bar(h);
+    }
+}
+static long runproc(HWND h, WORD m, WORD wp, DWORD lp)
+{
+    static struct fapi_cwait cw;
+    static WORD n;
+    WORD r;
+    (void)lp;
+    switch (m) {
+    case WM_INITDIALOG:
+        n = 0;
+        GuiSetTimer(h, 1, 100);
+        return 1;
+    case WM_TIMER:
+        fmt_drain(h);
+        if (++n % 10 == 1)                      /* war etwas darueber?   */
+            fmt_bar(h);
+        if (!frend || frt != frh)
+            return 1;
+        cw.pid = fpid;
+        r = fapi_call(FAPI_CWAIT, (WORD)&cw, CW_NOWAIT, 0);
+        if (r == FAPI_ERR_AGAIN)
+            return 1;
+        DosClose(fpipe);
+        frc = r || cw.rcab ? 2 : 1;
+        GuiKillTimer(h, 1);
+        GuiEndDialog(h, 1);
+        return 1;
+    case WM_COMMAND:
+        if (wp == IDCANCEL && !fstop) {
+            fstop = 1;
+            GuiEnableWindow(GuiGetDlgItem(h, IDCANCEL), 0);
+            fmt_kill(fpid - 1);         /* PID = Platz + 1      */
+        }
+        return 1;
+    }
+    return 0;
+}
+/* Fenster auf dem formatierten Laufwerk: Stamm neu lesen */
+static void fmt_shown(short d)
+{
+    struct dw *ow = W;
+    short k;
+    for (k = 0; k < NWIN; k++) {
+        if (!dws[k].h || dws[k].x_kind || up(dws[k].x_cwd[0]) - 'A' != d)
+            continue;
+        W = &dws[k];
+        cwd[3] = 0;                             /* "A:\"                 */
+        tree_init();
+    }
+    W = ow;
+    drives();
+    GuiInvalidateRect(hmain, 0, 1);
+}
+static void cmd_format(void)
+{
+    static struct fapi_fsinfo fs;
+    static char dn[8];
+    short k, d, sd = startdrv();
+    DosSysInfo(&fsi);
+    for (;;) {
+        nfdl = 0;
+        for (k = 0; k < ndrv; k++) {            /* kein Netz, keine CD,  */
+            d = drv[k];                         /* nicht das Startlaufwerk */
+            if (d != sd && !FAPI_FAILED(DosQFSInfo(d | QFS_NOPROBE, &fs)) && fs.bsize == 512 &&
+                !(fs.flags & (FSI_REMOTE | FSI_READONLY)))
+                fdl[nfdl++] = d;
+        }
+        if (!nfdl) {
+            err("Kein Laufwerk, das sich formatieren l\xE4\xDFt.");
+            return;
+        }
+        dlg("Datentr\xE4ger formatieren", 212, 114);
+        dstatic(6, 8, 64, "&Datentr\xE4ger in:");
+        DlgItem(&db, 74, 6, 74, 90, F_DRV, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP, "COMBOBOX", "");
+        dstatic(6, 24, 68, "&Speicherkapazit\xE4t:");
+        DlgItem(&db, 74, 22, 74, 60, F_CAP, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP, "COMBOBOX", "");
+        DlgItem(&db, 6, 39, 142, 70, 0xFFFF, BS_GROUPBOX, "BUTTON", "Optionen");
+        dstatic(12, 52, 50, "&Bezeichnung:");
+        dedit(66, 50, 76, F_LBL);
+        dstatic(12, 67, 50, "Da&teisystem:");
+        DlgItem(&db, 66, 65, 76, 66, F_FS, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP, "COMBOBOX", "");
+        dcheck(12, 81, 130, F_QUICK, "Quick&Format");
+        dcheck(12, 94, 130, F_SYS, "S&ystemdateien \xFC" "bertragen");
+        DlgItem(&db, 156, 6, 50, 14, IDOK, BS_DEFPUSHBUTTON | WS_TABSTOP, "BUTTON", "OK");
+        DlgItem(&db, 156, 23, 50, 14, IDCANCEL, BS_PUSHBUTTON | WS_TABSTOP, "BUTTON", "Abbrechen");
+        DlgItem(&db, 156, 43, 50, 14, F_HELP, BS_PUSHBUTTON | WS_TABSTOP, "BUTTON", "&Hilfe");
+        if (GuiDialogBox(tpl, db.n, hmain, fmtproc, 0) != IDOK)
+            return;
+        scopy(dn, "?:", sizeof(dn));
+        dn[0] = (char)('A' + ff.drv);
+        /* Platten immer nachfragen: FORMAT tut es mit /BACKUP nicht mehr */
+        if ((conf & 16) || !(ffl & FSI_REMOVABLE)) {
+            scopy(line, "Beim Formatieren gehen ALLE Daten auf dem Datentr\xE4ger verloren.\n\nLaufwerk ",
+                  sizeof(line));
+            scat(line, dn, sizeof(line));
+            scat(line, " jetzt formatieren?", sizeof(line));
+            if (msg(line, MB_YESNO | MB_ICONEXCLAMATION | 0x100) != IDYES)      /* Nein */
+                return;
+        }
+        if (fmt_start()) {
+            err("FORMAT.EXE l\xE4\xDFt sich nicht starten.");
+            return;
+        }
+        dlg("Formatieren", 190, 60);
+        DlgItem(&db, 8, 8, 174, 10, F_TEXT, SS_LEFT, "STATIC", "Bitte warten...");
+        DlgItem(&db, 8, 24, 174, 10, F_BAR, SS_LEFT | WS_BORDER, "STATIC", "");
+        DlgItem(&db, 70, 41, 50, 14, IDCANCEL, BS_DEFPUSHBUTTON | WS_TABSTOP, "BUTTON", "Abbrechen");
+        GuiDialogBox(tpl, db.n, hmain, runproc, 0);
+        fmt_shown(ff.drv);
+        if (fstop) {
+            err("Das Formatieren wurde abgebrochen. Der Datentr\xE4ger ist so nicht verwendbar.");
+            return;
+        }
+        if (frc == 2) {
+            scopy(line, "Der Datentr\xE4ger wurde nicht formatiert.\n\n", sizeof(line));
+            GuiOemToAnsi(flast, an);
+            scat(line, skip(an), sizeof(line));
+            err(line);
+            return;
+        }
+        if (!(ffl & FSI_REMOVABLE)) {
+            msg("Das Formatieren ist abgeschlossen.", MB_OK | MB_ICONINFORMATION);
+            return;
+        }
+        if (msg("Das Formatieren ist abgeschlossen.\n\nWeitere Diskette formatieren?",
+                MB_YESNO | MB_ICONQUESTION) != IDYES)
+            return;
     }
 }
 static void set_drive(short d)
@@ -2157,6 +2710,7 @@ static void drop_at(POINT p, struct dw **tw, short *ti)
 {
     struct dw *ow = W;
     short k;
+    HWND c;
     RECT r;
     POINT q;
     *tw = 0;
@@ -2170,10 +2724,16 @@ static void drop_at(POINT p, struct dw **tw, short *ti)
             *ti = -100 - drv[k];
         return;
     }
-    for (k = 0; k < NWIN; k++) {
-        struct dw *d = &dws[k];
-        if (!d->h || GuiIsIconic(d->h))
+    /* von oben nach unten: ein verdecktes Fenster ist kein Ziel (bis
+       31.12.2026 gewann das zuerst geoeffnete) */
+    for (c = GuiGetWindow(hclient, 5); c; c = GuiGetWindow(c, 2)) {
+        struct dw *d = wof(c);
+        GuiGetWindowRect(c, &r);
+        if (!GuiIsWindowVisible(c) || p.x < r.left || p.x >= r.right || p.y < r.top ||
+            p.y >= r.bottom)
             continue;
+        if (!d || GuiIsIconic(c))
+            break;
         W = d;
         if (view != 2 && !kind) {
             GuiGetWindowRect(htree, &r);
@@ -2208,6 +2768,7 @@ static void drop_at(POINT p, struct dw **tw, short *ti)
                 break;
             }
         }
+        break;
     }
     W = ow;
 }
@@ -2215,7 +2776,7 @@ static void drop_inval(struct dw *d)
 {
     struct dw *ow = W;
     W = d;
-    if (d->x_dropi <= -2 && d->x_dropi > -100)
+    if (d->x_dropi <= -2 && d->x_dropi > -1000)
         GuiInvalidateRect(htree, 0, 1);
     else if (d->x_dropi > -1000)
         GuiInvalidateRect(hlist, 0, 1);
@@ -2507,12 +3068,19 @@ static void list_key(WORD vk)
             status_inval();
         }
         return;
-    case 0xBF:                                  /* Strg+/ alles          */
+    case 0xBF: case 0x6F:                       /* Strg+/ alles          */
         if (ctrl) sel_all(1);
         return;
-    case 0xDC:                                  /* Strg+\ nichts         */
+    case 0xDC: case 0xDB:                       /* Strg+\ nichts         */
         if (ctrl) sel_all(0);
         return;
+    case '7':                                   /* deutsch: / = Umschalt+7,
+                                                   \ = AltGr+ß (0xDB)     */
+        if (ctrl && GuiGetKeyState(VK_SHIFT) < 0) {
+            sel_all(1);
+            return;
+        }
+        break;
     }
     if (!ctrl && ((vk >= 'A' && vk <= 'Z') || (vk >= '0' && vk <= '9'))) {
         WORD k;                                 /* naechster mit Buchstabe */
@@ -2889,9 +3457,18 @@ static void redo_all(int reread)
         W = &dws[k];
         if (reread && !kind)
             list_reload();
-        else
+        else {                                  /* Marke wandert mit     */
+            WORD o = lcur < nent ? de[lcur].off : 0xFFFF;
+            WORD a = lanch < nent ? de[lanch].off : 0xFFFF, i;
             esort();
+            for (i = 0; i < nent; i++) {
+                if (de[i].off == o) lcur = i;
+                if (de[i].off == a) lanch = i;
+            }
+        }
         list_size();
+        if (nent)
+            list_show();
         GuiInvalidateRect(hlist, 0, 1);
         GuiInvalidateRect(htree, 0, 1);
     }
@@ -2971,6 +3548,7 @@ static void load_settings(void)
     if (sortby > 4) sortby = 0;
     GuiGetProfile(ini, "Einstellungen", "Muster", "*.*", incl, sizeof(incl));
     if (!incl[0]) scopy(incl, "*.*", sizeof(incl));
+    GuiAnsiToOem(incl, inclo);
 }
 /* Fenster aus der INI -> Anzahl */
 static short load_windows(void)
@@ -3034,6 +3612,7 @@ static void dlg_include(void)
         return;
     if (d1[0])
         scopy(incl, d1, sizeof(incl));
+    GuiAnsiToOem(incl, inclo);
     iflags = dchk & 31;
     for (k = 0; k < NWIN; k++)
         if (dws[k].h && !dws[k].x_kind) {
@@ -3110,9 +3689,9 @@ static void frame_cmd(HWND h, WORD id)
     case IDM_CMDSHELL: run("CMD.EXE"); return;
     case IDM_GOTO: cmd_goto(); return;
     case IDM_EXIT: GuiPostMessage(h, WM_CLOSE, 0, 0); return;
-    case IDM_DISKCOPY: cmd_disk(0); return;
+    case IDM_DISKCOPY: cmd_diskcopy(); return;
     case IDM_LABEL: cmd_label(); return;
-    case IDM_FORMAT: cmd_disk(1); return;
+    case IDM_FORMAT: cmd_format(); return;
     case IDM_DRIVES: cmd_drives(); return;
     case IDM_EXPONE:
         if (W && !kind) { tree_expand(tsel); tree_show(); }
@@ -3427,6 +4006,12 @@ void main(void)
     }
     DosGetArgs(args);
     a = skip(args);
+    if (*a == '"') {                            /* "C:\EIGENE DATEIEN"   */
+        short k = 0;
+        for (a++; a[k] && a[k] != '"'; k++)
+            ;
+        a[k] = 0;
+    }
     if (*a) {                                   /* Verzeichnis als Argument */
         if (a[1] == ':')
             DosSelectDisk(up(a[0]) - 'A');
@@ -3507,6 +4092,11 @@ void main(void)
                 }
             }
         }
+        /* Strg+Alt+Buchstabe war oben schon das Laufwerk: das Zeichen dazu
+           oeffnete sonst noch das Menue (Strg+Alt+D: "Datei"). Bit 26 =
+           Strg, setzt die Oberflaeche */
+        if (mg.message == WM_SYSCHAR && (HIWORD(mg.lParam) & 0x0400))
+            continue;
         GuiTranslateMessage(&mg);
         GuiDispatchMessage(&mg);
     }

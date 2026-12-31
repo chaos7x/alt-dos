@@ -395,8 +395,14 @@ static long msg_proc(HWND h, WORD m, WORD wp, DWORD lp)
     if (m == WM_INITDIALOG)
         return 1;
     if (m == WM_COMMAND && HIWORD(lp) == BN_CLICKED) {
-        /* Esc bei einem einzigen Knopf heisst OK */
-        GuiEndDialog(h, wp == IDCANCEL && !GuiGetDlgItem(h, IDCANCEL) ? (int)W(h)->dlg->def : (int)wp);
+        /* Esc bei einem einzigen Knopf heisst OK; auf eine Frage ohne "Abbrechen" ist es
+         * keine Antwort, sonst gaelte es als "Ja" */
+        if (wp == IDCANCEL && !GuiGetDlgItem(h, IDCANCEL)) {
+            if (!GuiGetDlgItem(h, IDOK))
+                return 1;
+            wp = IDOK;
+        }
+        GuiEndDialog(h, (int)wp);
         return 1;
     }
     return 0;

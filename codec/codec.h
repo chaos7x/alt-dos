@@ -16,7 +16,7 @@
 #ifndef CODEC_H
 #define CODEC_H
 
-#define CODEC_ABI   0x0101              /* Haupt- und Nebenfassung; Neues nur
+#define CODEC_ABI   0x0102              /* Haupt- und Nebenfassung; Neues nur
                                            hinten, Nullen heissen "nicht da" */
 #define CODEC_BASE  0x10000UL           /* dorthin ist jeder Block gelinkt   */
 #define CODEC_PAD   64                  /* so viele lesbare Byte muessen hinter der
@@ -52,7 +52,11 @@ struct codec_head {
     /* ab hier 1.1, nur wenn size so weit reicht */
     cod_u32        image;               /* Platz ab CODEC_BASE: Datei und dahinter
                                            genullte Variablen; 0 = Dateilaenge */
+    /* ab hier 1.2 */
+    char           more[40];            /* weitere Kennungen, wenn formats
+                                           nicht reicht                      */
 };
+#define CODEC_HEADMIN 72                /* so lang war der Kopf in 1.0       */
 #define CF_FPU      0x0001              /* braucht einen Koprozessor         */
 #define CF_PACKET   0x0002              /* genau ein Paket je Aufruf, sonst
                                            ein durchgehender Strom           */

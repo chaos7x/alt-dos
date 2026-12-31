@@ -20,7 +20,8 @@
 
 static const struct { unsigned tag; char id[5]; } tags[] = {
     { 0x02, "msad" }, { 0x11, "imaw" }, { 0x06, "alaw" }, { 0x07, "ulaw" },
-    { 0x55, "mp3" },  { 0x50, "mp2" }
+    { 0x55, "mp3" },  { 0x50, "mp2" },
+    { 1, "pcm" }, { 3, "pcm" }, { 0xFFFE, "pcm" }   /* was die Karte nicht nimmt */
 };
 #define NTAG (sizeof(tags) / sizeof(tags[0]))
 
@@ -28,6 +29,8 @@ static unsigned char fm[64];            /* WAVEFORMATEX samt Anhang          */
 static unsigned fmn;                    /* 0 = kein Block geladen            */
 static unsigned ip, il;                 /* Eingabe: ab ip liegen il Byte     */
 static unsigned po, pl;                 /* fertiger Ton                      */
+static unsigned och;                    /* so soll er sein                   */
+static unsigned long orate;
 static char last;
 #define W(o) (*(unsigned *)(fm + (o)))
 #define D(o) (*(unsigned long *)(fm + (o)))
@@ -48,7 +51,18 @@ static int find(const unsigned char __far *f, unsigned n)
     if (n < 16)
         return -1;
     rate = *(const unsigned long __far *)(f + 4);
-    if (!w[1] || w[1] > 2 || rate < 4000 || rate > 48000UL || !w[6])
+    if (!w[1] || rate < 4000 || !w[6])
+        return -1;
+    if (w[0] == 1 || w[0] == 3 || w[0] == 0xFFFE) {
+        if (w[1] > 8 || rate > 384000UL || w[6] > 64)
+            return -1;
+        for (i = k = 0; i < w[6]; i += w[1])    /* Byte je Wert              */
+            k++;
+        if (i != w[6] || k > 8 || (w[0] == 3 && k != 4 && k != 8) || (w[0] == 1 && k > 4))
+            return -1;
+        if (w[0] == 0xFFFE && (n < 40 || (w[12] != 1 && w[12] != 3)))
+            return -1;
+    } else if (w[1] > 2 || rate > 48000UL)
         return -1;
     for (i = 0; i < NTAG && tags[i].tag != w[0]; i++)
         ;
@@ -106,6 +120,9 @@ static unsigned open(const unsigned char __far *f, unsigned n)
     if (cb_start(0, id, D(4), W(2), 0, n))
         return 0;                       /* cb_start hat freigegeben          */
     fmn = n;
+    och = W(2) > 2 ? 2 : W(2);
+    for (orate = D(4); orate > 48000UL; )
+        orate >>= 1;
     return 1;
 }
 
@@ -147,7 +164,7 @@ static unsigned get(void)
         il -= u;
         po = 0;
         pl = (unsigned)cb_req->made;
-        if (pl && (cb_req->chans != W(2) || cb_req->rate != D(4)))
+        if (pl && (cb_req->chans != och || cb_req->rate != orate))
             pl = 0;                     /* passt nicht zum Kopf der Datei    */
         if (!pl && !u) {
             if (last || il == cb_inlen)

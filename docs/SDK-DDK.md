@@ -58,7 +58,7 @@ darf sich ändern.
 | OS/2-Signaturen | `apps/fapios2.h` | vorhanden |
 | Startcode | `apps/crt0.asm` | vorhanden |
 | Hilfsfunktionen | `apps/util.c`, `util.h` | vorhanden, Namen ohne Präfix |
-| Oberfläche | `apps/atgui.h`, `atgui.c`, `gui/native.txt` | 172 Funktionen, Zwischenablage fehlt (seit 23.12.2026 189, mit `guiclip.c`) |
+| Oberfläche | `apps/atgui.h`, `atgui.c`, `gui/native.txt` | 172 Funktionen, Zwischenablage fehlt (seit 23.12.2026 189, mit `guiclip.c`; 6.9: sechs weitere zum Zeigen und Sichern der Zwischenablage) |
 | Dateiformat | `include/fx.h`, `tools/mkfx.py`, `tools/stub.asm` | vorhanden, braucht Python |
 | Beispiele | `apps/task_a.c`, `task_gtest.c` u. a. | vorhanden, nur über `build.sh` zu bauen |
 

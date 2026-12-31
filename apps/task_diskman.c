@@ -1978,7 +1978,7 @@ static short save_config(void)
                 twin = 1;
         for (n = 0; n < nrow; n++)
             if (is_part(&rw_[n]) && !(rw_[n].d == j->d && rw_[n].start == j->start) &&
-                same(row_info(&rw_[n])->label, j->nlabel))
+                same_full(row_info(&rw_[n])->label, j->nlabel))
                 twin = 1;
         scopy(mb, "MOUNT=", sizeof(mb));
         if (!twin)
@@ -2260,7 +2260,7 @@ static void apply_tick(HWND h)
             j->ok = 1;
             load_mounts();
             m = job_mnt(j);
-            if (m && j->label[0] && DosLabel(m->drive, &lb, 0) == 0 && !same(lb.label, j->label))
+            if (m && j->label[0] && DosLabel(m->drive, &lb, 0) == 0 && !same_full(lb.label, j->label))
                 DosLabel(m->drive, &lb, j->label);      /* mit Leerzeichen */
 #ifdef FAPI32
             /* Der Kernel hat den Teil fuer HPFS, NTFS und ext beim Start

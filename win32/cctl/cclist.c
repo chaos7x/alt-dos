@@ -1768,7 +1768,9 @@ static LRESULT headnote(HWND h, struct lv *d, NMHEADERA *n)
     NMHEADERA q;
     switch (n->hdr.code) {
     case HDN_ITEMCHANGEDA:
-        if (!d->quiet && n->pitem && (n->pitem->mask & (HDI_WIDTH | HDI_ORDER))) {
+        if (d->quiet)                   /* Lage der Spalten gilt auch so  */
+            cols(d);
+        else if (n->pitem && (n->pitem->mask & (HDI_WIDTH | HDI_ORDER))) {
             RECT r;
             cols(d);
             bars(h, d);
@@ -1899,6 +1901,7 @@ LRESULT CALLBACK ListProc(HWND h, UINT m, WPARAM w, LPARAM l)
         d->quiet = !w;
         if (w) {
             bars(h, d);
+            headpos(h, d);
             InvalidateRect(h, 0, TRUE);
         }
         return 0;

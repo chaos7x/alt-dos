@@ -122,7 +122,7 @@ static void expand_one(const char *from, const char *to, int tdir)
             tgt[k - 1] = last;
     } else
         scopy(tgt, to, sizeof(tgt));
-    if (same(tgt, from)) {
+    if (same_full(tgt, from)) {
         puts("Quelle und Ziel sind gleich - ");
         puts(from);
         puts("\r\n");

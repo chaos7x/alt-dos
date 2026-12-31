@@ -1746,12 +1746,14 @@ Datei/Standardgruppen.
   keiner Platte, hat der Kernel es weggelassen; dann ist die neue Partition erst nach
   einem Neustart benutzbar, und das Programm sagt es.
 - **CONFIG.SYS bearbeiten** `CFGEDIT.EXE` (`apps/task_cfgedit.c`), mit Neustart auf Wunsch.
-- **Paintbrush, Kartei, Minesweeper, Reversi** (`osfree/`, Herkunft und Lizenzen in
+- **Minesweeper, Reversi** (`apps/task_winmine.c`, `apps/task_reversi.c`, Herkunft dort): seit
+  31.12.2026 dieselben Programme wie in der 6.9.
+- **Paintbrush, Kartei** (`osfree/`, Herkunft und Lizenzen in
   `osfree/README.md`) sind Win16-Programme. `kernel7/osfree/` macht daraus Programme der
   FAPI32: `windows.h` bildet die paar Aufrufe von Windows auf `Gui...` ab, `gdi.c` und
   `commdlg.c` ergänzen, was die Bibliothek nicht hat (Regionen, Füllen, Strecken, DIBs,
   Farbdialog), `rc.py` übersetzt die Ressourcen. Das ist kein Win32 und kein Weg für
-  fremde Programme. Alle vier sind hier deutsch, `.BMP` und `.CRD` öffnen im passenden.
+  fremde Programme. Beide sind hier deutsch, `.BMP` und `.CRD` öffnen im passenden.
 - **Bilder in der Zwischenablage:** Der Dienst hält jetzt Text oder ein Bild (`DK_DIB`),
   höchstens 1 MB. Paintbrush legt sie ab, das Schreibprogramm fügt sie ein.
 - **Mehrzeiliges Eingabefeld** `gui/edit.c`: nur in Programmen, die es brauchen
@@ -1767,8 +1769,6 @@ Datei/Standardgruppen.
 | CONFIG.SYS bearbeiten | 164 |
 | Paintbrush (Bild 400 x 300, wächst mit dem Bild) | 380 |
 | Kartei | 160 |
-| Minesweeper | 180 |
-| Reversi | 168 |
 
 **Grenzen:** Paintbrush malt mit höchstens 256 Farben; ein Foto wird beim Öffnen auf 216
 Farben gerastert und auch so gespeichert. Der Zeiger ist immer der Pfeil. Gedruckt wird
@@ -2954,6 +2954,40 @@ Baurechner und in QEMU.
 
 **Programme der 6.x, Programm-Manager, Tab in CMD** (31.12.2026): `docs/FAPI16-7X.md`. Danach alle Prüfungen der
 Oberfläche auf dem 486 mit 4 MB in QEMU: 0 Fehler.
+
+**Zweiter Abgleich mit der Durchsicht der 6.x** (31.12.2026, `main` bis `05c98fd2`, Teile 13 bis 31 in
+`docs/VERSIONEN.md`): Die gemeinsamen Quellen sind übernommen, die eigenen Fassungen der 7.x gegengelesen. Behoben:
+
+- **Netz:** Eine Verbindung, die nur noch in einer Richtung offen war und schwieg, brach nach drei bis vier Minuten ab.
+  Öffnet die Gegenstelle ihr Fenster wieder, geht es sofort weiter statt erst nach dem Zeitgeber.
+- **Editor, Eingabefelder:** „Ausschneiden“ löscht nur, wenn der Text in der Zwischenablage angekommen ist. Ein volles
+  Feld löscht beim Tippen die Auswahl nicht mehr. Scheitert beim Sichern das Umbenennen, bleibt die Zwischendatei
+  stehen, und der Editor nennt sie.
+- **Programm-Manager:** `|` in Befehlen, Leerzeichen in Pfaden von Programmen und Symbolen, neue Symbole außerhalb des
+  Bildes, Absturz genau beim Tauschen der `ATPROG.INI`.
+- **Datei-Manager:** Strg+/ und Strg+\ auf der deutschen Tastatur. Die Satzzeichen haben in allen Programmen jetzt
+  dieselben Tastennummern wie in der 6.x. Die Rückfragen, „in sich selbst“ und lange Auswahlen waren richtig.
+- **Dialoge:** Esc bei einer Frage nur mit „Ja“ und „Nein“ galt als Vorgabeknopf, also meist als „Ja“. Jetzt gilt es als
+  keine Antwort.
+- **Drucken, Schriften:** Eine volle Platte melden jetzt auch `GuiEndPage` und das Schließen. Zusammengesetzte
+  TrueType-Zeichen beachten Maßstab und Drehung ihrer Teile.
+- **Klang, Video:** MIDI-Dateien mit SMPTE-Zeit wurden bei einer Tempoangabe falsch schnell. AVI mit Füllstück vor dem
+  ersten Bild fand den Index nicht.
+- **DOS-Box:** Programme, die den Cursor über die Register der Karte abschalten.
+- **Netzlaufwerke:** Über eine verschlüsselte Verbindung blieben Dateien beim Löschen fast immer stehen („nicht
+  gefunden“). Der Fehler steckte in `apps/task_smbcli.c` und ist auf `main` (59bc9e5d) und `6.9` (b84add1a) ebenso behoben.
+- **Maus:** Ohne PS/2-Maus nahm die Oberfläche auf dem P3B-F in 86Box keine Tasten mehr an, weil der leere Mausanschluss offen
+  blieb. Jetzt wird er wieder gesperrt, wie in der 6.x (`kernel7/drivers/mouse.c`).
+
+Geprüft: `kernel7/test.sh` in QEMU, 234 von 236 Prüfungen gut. Die beiden anderen (dieser Netzfehler und ein Zugriff neben
+die Datei im Prüfskript `chkntfs.py`) nach der Korrektur wiederholt: gut. 86Box auf 486 und P3B-F: Start, DOS-Box samt
+Cursor, Minesweeper, Reversi, Datei-Manager.
+
+Seit dem 31.12.2026 laufen Textprogramme der 7.x unverändert auf der 6.10 (dort `docs/FAPI32S.md`). Die davon benutzten
+Aufrufe der nativen API ändern sich deshalb nicht mehr, die Liste steht oben in `kernel7/include/nkapi.h`.
+
+Bewusst anders: Über MCI hält ein Programm je Art (WAV, MIDI) weiter nur eine Datei offen; verschiedene Programme
+stören sich nicht. Der eigene Kernel-Code wird erst durchgesehen, wenn es mit der 7.x weitergeht (Entscheidung des Nutzers).
 
 ## Was gegenüber der 6.9 fehlt
 

@@ -1,20 +1,27 @@
 Win16-Zubehör aus osFree
 ========================
 
-Vier Windows-3.1-Zubehörprogramme aus dem osFree-Projekt
+Windows-3.1-Zubehörprogramme aus dem osFree-Projekt
 (https://github.com/osfree-project), als echte Win16-Programme (NE) für
 die Oberfläche von AT-DOS gebaut. Entscheidung des Nutzers vom
 21.12.2026 (Empfehlung 1 aus dem osFree-Abgleich). build.sh übersetzt
 sie mit Open Watcom ohne dessen Bibliotheken und legt sie auf
 Diskette 5 bzw. die Platte nach `\DOS`; der Programm-Manager trägt
-Kartei und Paintbrush in „Zubehör“, Reversi und Minesweeper in
-„Spiele“ ein.
+Kartei und Paintbrush in „Zubehör“ ein.
+
+**Reversi und Minesweeper sind seit der 6.9 (30.12.2026) eigene Programme
+der Oberfläche** (Entscheidung des Nutzers; `docs/GUI-NATIV.md` „Reversi und
+Minesweeper als FAPI-Programme“). Von osFree bzw. Wine stammen weiter der
+Rechner von Reversi (`apps/othello.c`, BSD-3-Clause), Minesweeper
+(`apps/task_winmine.c`, LGPL-2.1-or-later) und dessen Bilder hier in
+`winmine/rc/`. Die Win16-Fassungen stehen in der Versionsgeschichte
+(bis Commit 7e3b9ac6).
 
 | Verzeichnis | Programm | Herkunft | Lizenz |
 |---|---|---|---|
 | `cardfile/` | `CARDFILE.EXE` Kartei („Wincards“) | osFree WIN16, `applications/cardfile`, Stand ef81d0d (18.12.2026) | BSD-3-Clause |
-| `reversi/` | `REVERSI.EXE` Reversi | osFree WIN16, `applications/reversi`, Stand ef81d0d | BSD-3-Clause, Bilder CC0-1.0 (`REUSE.toml`) |
-| `winmine/` | `WINMINE.EXE` Minesweeper (WineMine, J. Thielen) | osFree `minesweeper`, Stand 0c569e5 (24.08.2026), aus Wine | LGPL-2.1-or-later (`COPYING.LIB`) |
+| – (`apps/othello.c`) | `REVERSI.EXE` Reversi | osFree WIN16, `applications/reversi`, Stand ef81d0d | BSD-3-Clause (`LICENSES/`) |
+| `winmine/rc/`, `apps/task_winmine.c` | `WINMINE.EXE` Minesweeper (WineMine, J. Thielen) | osFree `minesweeper`, Stand 0c569e5 (24.08.2026), aus Wine | LGPL-2.1-or-later (`COPYING.LIB`) |
 | `pbrush/` | `PBRUSH.EXE` Paintbrush („Paint 3.0“) | osFree WIN16, `applications/pbrush`, Stand ef81d0d, aus ReactOS Paint | LGPL-2.1-or-later (`LICENSE`) |
 
 Alle vier Lizenzen vertragen sich mit GPL-2.0-or-later. Die Quellen
@@ -34,8 +41,6 @@ sind unverändert übernommen bis auf die Stellen, die im Dateikopf als
   Dateien in Streifen (Bilder über 64 KB), Drucken, Rückgängig;
   `palette.c` gibt Pinsel frei. Werkzeugkasten, Farbleiste, Symbole und
   Zeiger sind die von osFree.
-- `reversi/reversi.c`: Höhe `DIVISIONS + 2` statt `+ 3`, die Textzeile war
-  oben abgeschnitten (25.12.2026); Stufe „Experte“ wählbar (30.12.2026).
 - `cardfile/*` (26.12.2026, Betatest der 5.7): deutsche Texte, Dialoge der
   COMMDLG, Fenster passend für 640x480; Klick in die Liste zeigt die
   richtige Karte, Sortierung ohne Groß-/Kleinschreibung, getippter Text
@@ -44,29 +49,33 @@ sind unverändert übernommen bis auf die Stellen, die im Dateikopf als
   Windows 3.1 (schreibt MGC, liest MGC und RRG; Karten mit Bildern oder
   Objekten lehnt sie ab), Datei als Argument.
 - Symbole (25.12.2026): Reversi und Kartei hatten keins (die Zeile in
-  `reversi.rc` war auskommentiert, `othello.ico` fehlt bei osFree),
+  `reversi.rc` war auskommentiert, `othello.ico` fehlte bei osFree),
   Minesweeper zeigte das Wine-Zahnrad. Alle drei nehmen jetzt eigene
   Zeichnungen aus `tools/mkicons.py` (`REVERSI`, `WINMINE`, `CARDFILE`);
   `rc/winemine.ico` ist entfallen (WINMINE.EXE 84 -> 17 KB).
+
+- 31.12.2026 (Durchsicht): Kartei fragt beim Herunterfahren nach dem
+  Speichern, verliert bei Speichermangel keinen Text, sucht auch in
+  gerade Getipptem; Paintbrush löscht beim Ausschneiden nur nach
+  gelungenem Kopieren und nimmt schnelle Rechtsklicks; beide öffnen
+  Dateien mit Leerzeichen im Namen (Befehlszeile in Anführungszeichen)
+  und merken sich den ganzen Pfad.
 
 Eigener Code (GPL-2.0-or-later): `w16libc.c` (die paar C-Funktionen,
 die die Programme brauchen: `malloc` über `LocalAlloc`, `sprintf` über
 `wvsprintf`, Zeichenketten, `rand`, `sscanf` für `%lx`) und
 `w16math.asm` (`__I4M`/`__U4M`, `__I4D`/`__U4D`).
 
-In der 7.x (30.12.2026) laufen dieselben Quellen als Programme der FAPI32
-(`kernel7/osfree/`, `docs/KERNEL7-START.md`). Dafür haben `reversi.rc` und
-`winmine.rc` deutsche Texte unter `#ifdef GERMAN`; in `reversi.c` lässt
-sich die Stufe „Experte“ jetzt wählen (auch in der 6.x), `pbrush/tools.c`
-rechnet dort mit einfachen Zeigern. Die 6.x übersetzt ohne `GERMAN` und bleibt englisch.
+In der 7.x (30.12.2026) laufen Kartei und Paintbrush aus denselben Quellen als
+Programme der FAPI32 (`kernel7/osfree/`, `docs/KERNEL7-START.md`);
+`pbrush/tools.c` rechnet dort mit einfachen Zeigern.
 
 Nicht übernommen: Charmap (aus ReactOS, Win32/Unicode, bräuchte eine
-Portierung), Solitaire (C++ mit der CardLib aus ReactOS). Bekannt: die
-Spiele sind englisch; der Mauszeiger von Paintbrush ist laut
+Portierung), Solitaire (C++ mit der CardLib aus ReactOS). Bekannt: der
+Mauszeiger von Paintbrush ist laut
 Cursor-Datei ein weißes Quadrat mit Stift (so auch unter Windows).
 
 Geprüft in QEMU (Oberfläche, 16 MB): Kartei (Karten anlegen,
-sortieren, speichern), Reversi (Züge, Gegenzug), Minesweeper
-(Aufdecken, Zeit), Paintbrush (alle Werkzeuge, Drehen, Speichern und
+sortieren, speichern), Paintbrush (alle Werkzeuge, Drehen, Speichern und
 wieder Öffnen in 16 und 256 Farben, Drucken als PostScript; Einfügen auch
 in 86Box).

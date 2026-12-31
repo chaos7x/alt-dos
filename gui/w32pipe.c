@@ -192,7 +192,7 @@ static int bat_make(int k, LPCSTR prog, LPCSTR arg)
     d = put_oem(put_oem(d, prog, 1), arg, 1);
     *d++ = '\r';
     *d++ = '\n';
-    GetTempFileName(0, "w32", (WORD)DosQTicks() | 1, kid[k].bat);
+    GetTempFileName(0, "w32", (WORD)(DosQTicks() << 5) | k << 1 | 1, kid[k].bat);
     l = fstrlen(kid[k].bat);
     fstrncpy(kid[k].bat + l - 3, "BAT", 4);
     h = _lcreat(kid[k].bat, 0);

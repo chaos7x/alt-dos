@@ -178,7 +178,14 @@ static int FileBits(LPCSTR lpszFile)
 
 static void DoOpen(LPCSTR lpszFile)
 {
+    OFSTRUCT of;
     if (!LoadBMP(lpszFile)) return;
+    /* ganzer Pfad: der Dateidialog wechselt das Verzeichnis */
+    if (OpenFile(lpszFile, &of, OF_EXIST) != HFILE_ERROR)
+    {
+        OemToAnsi(of.szPathName, of.szPathName);
+        lpszFile = of.szPathName;
+    }
     lstrcpyn(s_szFile, lpszFile, MAX_FILE);
     AnsiUpper(s_szFile);
     s_nBits = FileBits(lpszFile);
@@ -239,11 +246,13 @@ BOOL CALLBACK SizeDlgProc(HWND hdlg, UINT msg, WPARAM wParam, LPARAM lParam)
     return FALSE;
 }
 
-static void CopySelection(void)
+static BOOL CopySelection(void)
 {
     HBITMAP hbm = Sel_GetBitmap();
-    if (!hbm || !Clipboard_Copy(g_hMainWnd, hbm))
-        Paint_Error(T("Der Bereich lie\xDF sich nicht kopieren.", "Cannot copy the area."));
+    if (hbm && Clipboard_Copy(g_hMainWnd, hbm))
+        return TRUE;
+    Paint_Error(T("Der Bereich lie\xDF sich nicht kopieren.", "Cannot copy the area."));
+    return FALSE;
 }
 
 static void Command(WORD id)
@@ -315,8 +324,8 @@ static void Command(WORD id)
         break;
     case IDM_EDIT_CUT:
         if (!g_bHasSelection) break;
-        CopySelection();
-        Sel_Clear();
+        if (CopySelection())            /* sonst waere er verloren      */
+            Sel_Clear();
         break;
     case IDM_EDIT_COPY:
         if (g_bHasSelection) CopySelection();
@@ -484,7 +493,7 @@ int PASCAL WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
     WNDCLASS wc;
     MSG msg;
     HACCEL hAccel;
-    int cx = GetSystemMetrics(SM_CXSCREEN), cy = GetSystemMetrics(SM_CYSCREEN);
+    int n, cx = GetSystemMetrics(SM_CXSCREEN), cy = GetSystemMetrics(SM_CYSCREEN);
 
     g_hInst = hInstance;
     g_bEnglish = IsEnglish();
@@ -518,6 +527,12 @@ int PASCAL WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
     hAccel = LoadAccelerators(hInstance, "TASTEN");
 
     while (*lpCmdLine == ' ') lpCmdLine++;
+    if (*lpCmdLine == '"')              /* "C:\Lange Datei.BMP"         */
+    {
+        for (n = 0; lpCmdLine[n + 1] && lpCmdLine[n + 1] != '"'; n++)
+            lpCmdLine[n] = lpCmdLine[n + 1];
+        lpCmdLine[n] = 0;
+    }
     if (*lpCmdLine) DoOpen(lpCmdLine);
 
     while (GetMessage(&msg, NULL, 0, 0))

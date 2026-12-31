@@ -101,7 +101,7 @@ sie ist einzeln prüfbar.
   an jeder Basis, nichts muss verschoben werden.
 - Klappt das Holen nicht (kein Speicher), schlägt der Box-Start mit der
   üblichen Meldung „Zu wenig Speicher für die DOS-Box“ fehl; eine Box
-  braucht ohnehin ~660 KB.
+  braucht ohnehin ~660 KB (seit 6.9 ab ~250 KB).
 - **Fehlerbild bei vergessenem Weg:** Ruft doch jemand nach KTEXT3,
   solange es fehlt, gibt es wegen P = 0 ein #NP mit sauberer Panik
   („Box-Code nicht geladen“, Aufrufer aus dem Rahmen) statt eines
@@ -330,7 +330,9 @@ noch in der 6.8“, ohne dass eine Funktion wegfällt.
   `swap_lin_io` sind entfallen.
 - `BOXCODE.BIN` liegt auf Setup-Diskette 7 (`HDSYS7`); SETUP kopiert sie
   mit. Wer nur mit `SYS` von Diskette 1 aktualisiert, bekommt von SYS den
-  Hinweis, die Datei von Diskette 7 zu kopieren. Von Diskette 1 allein
+  Hinweis, die Datei von Diskette 7 zu kopieren (nicht aus SETUP heraus:
+  das ruft `SYS` mit `/SETUP`, weil es Diskette 7 erst danach kopiert,
+  30.12.2026). Von Diskette 1 allein
   gestartet, gibt es keine DOS-Boxen (dort lag auch bisher kein DOS für
   sie).
 - `tools/k3check.py` prüft beim Bauen weiter alle Fernaufrufe in den Box-Code.

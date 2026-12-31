@@ -307,7 +307,8 @@ static int img_start(int t)
     if (box_sec[510] != 0x55 || box_sec[511] != 0xAA)
         return EXEC_ERR_FORMAT;
     for (i = 0; i < NBOX; i++)          /* Speicher knapp: geparkte Boxen */
-        if (park_owner[i] && mem_avail_kb() < box_kb * 4UL) {   /* zuerst */
+        if (park_owner[i] && (mem_avail_kb() < box_kb * 4UL ||  /* zuerst */
+                              vm_room() < (box_kb >> 2) + 64)) {
             park_owner[i] = 0;
             task_end(i);
         }
@@ -347,7 +348,8 @@ static int load_cm(int t, int drive, const char *path)
     if (box_img[t].size < 512 || box_img[t].size > 0xFE00UL)
         return EXEC_ERR_FORMAT;
     for (i = 0; i < NBOX; i++)          /* Speicher knapp: geparkte Boxen */
-        if (park_owner[i] && mem_avail_kb() < box_kb * 4UL) {   /* zuerst */
+        if (park_owner[i] && (mem_avail_kb() < box_kb * 4UL ||  /* zuerst */
+                              vm_room() < (box_kb >> 2) + 64)) {
             park_owner[i] = 0;
             task_end(i);
         }

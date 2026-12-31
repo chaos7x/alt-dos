@@ -65,6 +65,7 @@ static struct {
     WORD  hic;                          /* fremder Dekompressor           */
     WORD  gh;                           /* dessen Bild (GlobalAlloc)      */
     BYTE  key[20];                      /* Format, zu dem sie gehoeren (ab biWidth) */
+    WORD  task;                         /* wem der Griff gehoert          */
 } dd[NDD];
 
 DWORD API ICClose(WORD h);
@@ -84,6 +85,7 @@ WORD API DrawDibOpen(void)
         if (!dd[i].used) {
             fmemset(&dd[i], 0, sizeof(dd[i]));
             dd[i].used = 1;
+            dd[i].task = cur_task;
             return i + 1;
         }
     return 0;
@@ -320,7 +322,7 @@ static struct {
     WORD  ps;                           /* Farbtabelle B-G-R-0 (1024 Byte)
                                            und eine Zeile der Ausgabe     */
 } ic[NIC];
-static struct { DWORD type, hand; void FAR *fn; } inst[NINST];  /* ICInstall */
+static struct { DWORD type, hand; void FAR *fn; WORD task; } inst[NINST];  /* ICInstall */
 static const struct { DWORD hand; char name[16]; char desc[40]; } __far ow[3] = {
     { FCC('m', 'r', 'l', 'e'), "AT-DOS RLE", "AT-DOS RLE (8 Bit)" },
     { FCC('m', 's', 'v', 'c'), "AT-DOS Video 1", "AT-DOS Video 1 (8/16 Bit)" },
@@ -721,6 +723,26 @@ static WORD ic_new(BYTE kind, DWORD hand)
     }
     return f;
 }
+/* Programm endet (krnl.c): seine Griffe und Funktionen sind weg. Den
+   Treibern sagt ic_new es, sobald jemand wieder einen oeffnet: ihr Code
+   liefe hier im beendeten Programm */
+void vid_task_end(int t)
+{
+    WORD i;
+    for (i = 0; i < NINST; i++)
+        if (inst[i].fn && inst[i].task == (WORD)t)
+            inst[i].fn = 0;
+    for (i = 0; i < NDD; i++)
+        if (dd[i].used && dd[i].task == (WORD)t) {
+            if (dd[i].hic && ic_ok(dd[i].hic) && ic[dd[i].hic - 1].kind != IC_DRV)
+                ic_free(dd[i].hic - 1);
+            dd[i].hic = dd[i].gh = 0;   /* Speicher geht mit dem Programm */
+            DrawDibClose(i + 1);
+        }
+    for (i = 0; i < NIC; i++)
+        if (ic[i].kind && ic[i].kind != IC_DRV && ic[i].task == (WORD)t)
+            ic_free(i);
+}
 DWORD API ICSendMessage(WORD h, WORD msg, DWORD p1, DWORD p2)
 {
     if (!ic_ok(h))
@@ -876,6 +898,7 @@ BOOL API ICInstall(DWORD type, DWORD hand, DWORD lp, LPCSTR desc, WORD fl)
             inst[i].type = type;
             inst[i].hand = hand;
             inst[i].fn = (void FAR *)lp;
+            inst[i].task = cur_task;
             return 1;
         }
     return 0;

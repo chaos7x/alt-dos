@@ -226,19 +226,20 @@ static int find_file(const char *name, struct ifile *f)
 /* ---- |SYSTEM ------------------------------------------------------------- */
 static void sys_read(struct ifile *f)
 {
-    HW n = f->len > sizeof(io) ? sizeof(io) : (HW)f->len, o, t, l, mo = 0;
+    HW n = f->len > BIGSEG ? BIGSEG : (HW)f->len, o, t, l, mo = 0;
     HB __far *m;
-    if (!rd(f->pos, io, n) || n < 12)
+    HB __far *q = FP(link_sel, 0);      /* oft ueber 2 KB (viele Makros) */
+    if (n < 12 || rdfar(f->pos, q, n) != n)
         return;
-    hlp.minor = NW(io, 2);
+    hlp.minor = GW(q, 2);
     if (hlp.minor <= 16) {
         tbsize = 0x800;
         lzc = 0;
-        for (o = 12; o < n && io[o] && o - 12 < sizeof(hlp.title) - 1; o++)
-            hlp.title[o - 12] = io[o];
+        for (o = 12; o < n && q[o] && o - 12 < sizeof(hlp.title) - 1; o++)
+            hlp.title[o - 12] = q[o];
         return;
     }
-    t = NW(io, 10);
+    t = GW(q, 10);
     tbsize = (t == 0 || t == 4) ? 0x1000 : 0x800;
     lzc = t != 0;
     hlp.macro_sel = DosAllocSeg(4096);
@@ -246,22 +247,23 @@ static void sys_read(struct ifile *f)
         hlp.macro_sel = 0;
     m = hlp.macro_sel ? FP(hlp.macro_sel, 0) : 0;
     for (o = 12; o + 4 <= n; o += 4 + l) {
-        t = NW(io, o);
-        l = NW(io, o + 2);
-        if (o + 4 + l > n)
+        t = GW(q, o);
+        l = GW(q, o + 2);
+        if (l > n - o - 4)
             break;
         if (t == 1) {                   /* Titel                         */
             HW i;
-            for (i = 0; i < l && i < sizeof(hlp.title) - 1 && io[o + 4 + i]; i++)
-                hlp.title[i] = io[o + 4 + i];
+            for (i = 0; i < l && i < sizeof(hlp.title) - 1 && q[o + 4 + i]; i++)
+                hlp.title[i] = q[o + 4 + i];
             hlp.title[i] = 0;
         } else if (t == 3 && l >= 4)    /* Inhalt                        */
-            hlp.contents = ND(io, o + 4);
-        else if (t == 4 && m && mo + l + 2 < 4096) {    /* Makro         */
-            fcpy(m + mo, io + o + 4, l);
-            mo += l;
-            if (m[mo - 1])
-                m[mo++] = 0;
+            hlp.contents = GD(q, o + 4);
+        else if (t == 4 && m && l && l < 4094 - mo) {    /* Makro         */
+            fcpy(m + mo, q + o + 4, l);
+            for (mo += l; mo && !m[mo - 1]; mo--)
+                ;
+            if (mo)                     /* alle nacheinander, wie im Thema */
+                m[mo++] = ';';
         } else if (t == 6)
             hlp.nwin++;
     }

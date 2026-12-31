@@ -115,7 +115,11 @@ Below that you choose the look of the whole desktop. Colors are in the [[CONTROL
 @nur 7
 @stichwort Directories; Drives; Folders
 @alle
+@nur 6
+The directory tree is on the left, the contents of the chosen directory on the right, the drives at the top. Click a drive to go there, double-click it to open a new window for it. At the top of the tree, the drive is followed by its file system, such as FAT32 or HPFS.
+@nur 7
 The directory tree is on the left, the contents of the chosen directory on the right, the drives at the top. Click a drive to go there, double-click it to open a new window for it.
+@alle
 
 * [[WF_KOPIE|Copying, moving, deleting]]
 * [[WF_ANSICHT|View, search and selection]]
@@ -174,6 +178,8 @@ When you replace a file, the old one stays until the new one is copied completel
 
 Deleted files are gone, there is no recycle bin. “Options/Confirmation” sets which questions you are asked.
 
+If the destination already has a file with the same name, the File Manager asks whether to replace it: “Yes” replaces this one, “All” the remaining ones too, “No” leaves it alone (when moving, the source stays as well), “Cancel” stops.
+
 @thema WF_ANSICHT View, search and selection
 @stichwort Searching for files; Sorting; Selecting files
 The “View” menu sets whether only names or all details appear, and sorts by name, type, size or date.
@@ -182,7 +188,7 @@ The “View” menu sets whether only names or all details appear, and sorts by 
 Shift+click :: everything up to here
 Ctrl+click :: add or remove one file
 @nur 6
-Ctrl+/ :: everything
+Ctrl+/ :: everything (Ctrl+Shift+7 on a German keyboard)
 Ctrl+\ :: nothing
 @alle
 
@@ -198,15 +204,21 @@ Ctrl+\ :: nothing
 @thema WF_DISK Formatting and labeling disks
 @nur 6
 @stichwort Formatting, floppy disk; Copying a disk; Labeling a disk
-The “Disk” menu copies, labels and formats floppy disks.
+The “Disk” menu copies, labels and formats disks. Formatting erases everything on the disk.
+
+== Format Disk
+Disk In :: the drive. Network drives, CDs and the startup drive are not listed.
+Capacity :: for floppy disks, what the drive can do. Choose the value printed on the disk.
+Label :: a name of up to 11 characters, may be left empty
+File system :: hard disks only
+Quick Format :: only clears the directory and does not check the disk. For floppy disks, this works only if they are already formatted with this capacity.
+Copy system files :: hard disks only; the disk can start AT-DOS afterwards
+
+Use the [[DISKMAN|Disk Manager]] to partition hard disks.
 @nur 7
 @stichwort Formatting; Labeling a disk; Partition
 The “Disk” menu labels and formats drives.
-@alle
 
-@nur 6
-Formatting erases everything on the disk. Use the [[DISKMAN|Disk Manager]] to partition hard disks.
-@nur 7
 Formatting erases everything on the disk. Use the [[DISKMAN|Disk Manager]] to partition hard disks.
 
 == Other file systems
@@ -302,7 +314,7 @@ NET USE LPT2: \\server\printer :: share on a server
 @alle
 
 Pause, Resume :: the port of the selected line
-Delete :: the selected job
+Delete, Del key :: the selected job
 
 Printing goes on when Print Manager is not running. The [[CONTROL|Control Panel]] sets the default printer.
 

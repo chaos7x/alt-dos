@@ -373,7 +373,8 @@ USHORT API VIOSHOWBUF(USHORT off, USHORT cb, USHORT h)
     (void)h;
     if (!buf() || !cb)
         return NO_ERROR;
-    show(off / 160, (off + cb - 1) / 160);
+    cb = off + cb - 1 < off ? 0xFFFF : off + cb - 1;        /* letztes Byte */
+    show(off / 160, cb / 160);
     return NO_ERROR;
 }
 
@@ -396,7 +397,7 @@ USHORT API VIOGETCONFIG(USHORT rsv, PUSHORT ci, USHORT h)
 USHORT API VIOGETANSI(PUSHORT on, USHORT h)
 {
     (void)h;
-    *on = 1;
+    *on = F(NKD_VIOSETANSI, 2, 0, 0) != 0;      /* 2 = nur abfragen        */
     return NO_ERROR;
 }
 
@@ -434,11 +435,19 @@ USHORT API VIOSCRUNLOCK(USHORT h)
     return NO_ERROR;
 }
 
-/* VioGetState/VioSetState: Palette, Rand, Blinken - angenommen, nichts
-   geaendert (Stufe 1) */
+/* VioGetState/VioSetState: Palette, Rand, Blinken - gelesen kommt die
+   Vorgabe, Setzen wird angenommen, aendert aber nichts (Stufe 1) */
 USHORT API VIOGETSTATE(PUSHORT st, USHORT h)
 {
+    static const UCHAR ega[16] = { 0, 1, 2, 3, 4, 5, 0x14, 7,
+                                   0x38, 0x39, 0x3A, 0x3B, 0x3C, 0x3D, 0x3E, 0x3F };
+    unsigned i, k;
     (void)h;
+    if (st[0] >= 8 && st[1] == 0)       /* VIOPALSTATE: ab iFirst          */
+        for (i = 3, k = st[2]; i < st[0] / 2 && k < 16; i++, k++)
+            st[i] = ega[k];
+    if (st[0] >= 6 && st[1] == 1)       /* VIOOVERSCAN: schwarz            */
+        st[2] = 0;
     if (st[0] >= 6 && st[1] == 2)       /* VIOINTENSITY: blinken           */
         st[2] = 0;
     return NO_ERROR;
@@ -455,7 +464,7 @@ USHORT API VIOSETSTATE(PUSHORT st, USHORT h)
 /* VioPopUp: Bild merken und loeschen, VioEndPopUp stellt es wieder her. Die
    Sitzung bleibt dieselbe (OS/2 nimmt eine eigene fuer alle Programme) */
 static SEL psave;
-static unsigned pcur;
+static unsigned pcur, prow;            /* Cursor, Zeilen des gemerkten Bilds */
 
 USHORT API VIOPOPUP(PUSHORT opt, USHORT h)
 {
@@ -470,6 +479,7 @@ USHORT API VIOPOPUP(PUSHORT opt, USHORT h)
     if (!s || s >= NK_E_FIRST)
         return ERROR_NOT_ENOUGH_MEMORY;
     psave = s;
+    prow = rows;
     pcur = F(NKD_VIOSETCURPOS, 0xFFFE, 0, 0);
     for (i = 0; i < rows * 160; i++)
         ((PBYTE)MK_FP(psave, 0))[i] = b[i];
@@ -489,7 +499,7 @@ USHORT API VIOENDPOPUP(USHORT h)
     (void)h;
     if (!psave || !b)
         return 405;                     /* ERROR_VIO_NO_POPUP              */
-    for (i = 0; i < rows * 160; i++)
+    for (i = 0; i < rows * 160 && i < prow * 160; i++)  /* MODE dazwischen? */
         b[i] = ((PBYTE)MK_FP(psave, 0))[i];
     F(NK_FREESEG, psave, 0, 0);
     psave = 0;

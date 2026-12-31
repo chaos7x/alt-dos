@@ -177,6 +177,24 @@ HFILE OpenFile(LPCSTR name, OFSTRUCT *of, UINT mode)
     memset(of, 0, sizeof *of);
     of->cBytes = sizeof *of;
     s_cpy(of->szPathName, name, sizeof of->szPathName);
+    if (mode & OF_EXIST) {              /* nur nachsehen; Name dann ganz und in OEM wie bei Windows */
+        char d[300];
+        if (FAPI_FAILED(h = DosOpen(p)))
+            return -1;
+        DosClose(h);
+        d[0] = 0;
+        if (p[0] && p[1] != ':' && !DosQCurDir(d)) {
+            if (p[0] == '\\')
+                d[2] = 0;               /* nur "X:" */
+            else if (d[strlen(d) - 1] != '\\')
+                memcpy(d + strlen(d), "\\", 2);
+        }
+        if (strlen(d) + strlen(p) >= sizeof of->szPathName)
+            return -1;
+        s_cpy(of->szPathName, d, sizeof of->szPathName);
+        s_cpy(of->szPathName + strlen(of->szPathName), p, sizeof of->szPathName - strlen(of->szPathName));
+        return 0;
+    }
     h = mode & OF_CREATE ? DosCreate(p) : mode & 3 ? DosOpenRW(p) : DosOpen(p);
     return FAPI_FAILED(h) ? -1 : (int)h;
 }

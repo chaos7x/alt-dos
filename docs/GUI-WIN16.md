@@ -1620,6 +1620,25 @@ SYSTEM und TOOLHELP (Ordinalzahlen aus Wine `dlls/kernel/system.spec`/
 `toolhelp.spec`, wine-20020228). REG.DAT schreiben (für ein echtes
 Windows daneben) gibt es nicht.
 
+### Ausnahmen je Programm (30.12.2026, 6.9, Wunsch des Nutzers)
+
+Windows 3.1 merkt sich Ausnahmen für einzelne Programme in der `WIN.INI`:
+Abschnitt `[Compatibility]`, Modulname (nicht Dateiname) = Bitmaske. Hier
+ebenso; `GetAppCompatFlags` liefert den Wert. Das eigene Bit:
+
+| Bit | Wirkung |
+|---|---|
+| `0x01000000` | `GetWinFlags` meldet zusätzlich `WF_WINNT` (4000h) |
+
+    [Compatibility]
+    MSVC=0x01000000
+
+Fehlt der Eintrag für `MSVC` (Visual C++), gilt er trotzdem: vorhandene
+Installationen laufen nach einer Aktualisierung weiter. `MSVC=0` schaltet ihn
+ab. Vorgaben stehen in `gui/ini.c` (`v_comp`), gelesen wird in `app_compat`
+(`gui/k16x.c`), einmal je Programm. Neue Ausnahmen kommen dorthin und in
+diese Tabelle, nie als Namensvergleich in den Code.
+
 ### Regeln für die Win16-Schicht (damit Win32 später thunken kann)
 
 - Kern von USER/GDI getrennt von der Win16-API-Schicht (dünne Schicht
@@ -2181,7 +2200,9 @@ waren 965 von 1213 Ordinalzahlen umgesetzt.
   Sockets des Kernels: alle Sockets stehen im Kernel nicht blockierend;
   ein „blockierender“ Aufruf schaut nach und gibt sonst an die anderen
   Tasks ab (bzw. ruft den Blockier-Haken des Programms), so steht die
-  Oberfläche nie. Auftrag und Datenpuffer liegen in einem fernen Segment
+  Oberfläche nie. Ohne eigenen Haken stellt der Aufruf dabei Nachrichten des
+  Programms zu wie `BlockingHook` in Windows (seit 31.12.2026); WM_QUIT
+  bricht das Warten ab und bleibt in der Schlange. Auftrag und Datenpuffer liegen in einem fernen Segment
   (der Kernel liest nur im DS des Aufrufers, `fapi_sel`). WSAAsyncSelect
   und WSAAsyncGet* melden sich aus der Hauptschleife (`ws_poll`), die
   Get*-Aufträge werden gleich erledigt (DNS mit Frist im Kernel), die
@@ -5704,7 +5725,9 @@ osFree-Projekts mitliefern. Quellen, Herkunft, Lizenzen (BSD-3-Clause,
 LGPL-2.1-or-later) und die kleinen Änderungen stehen in
 `osfree/README.md`. Es sind echte Win16-Programme (NE), sie laufen über
 denselben Weg wie Programme von Windows 3.1 – ein Prüfstein für die
-Win16-Schicht, der Quelltext ist da.
+Win16-Schicht, der Quelltext ist da. Reversi und Minesweeper sind seit
+der 6.9 FAPI-Programme (30.12.2026, `docs/GUI-NATIV.md`), hier gilt der
+Abschnitt für sie nur noch bis zur 6.8.
 
 - Bau ohne Watcom-Bibliotheken wie die Testprogramme (`-zl`,
   `gui/demo/w16crt.asm`, Importe über `tools/w16imp.py`), kleines

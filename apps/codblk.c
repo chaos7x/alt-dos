@@ -73,15 +73,15 @@ unsigned cb_load(const char *file)
         return CB_NOFILE;
     r = CB_BAD;
     len = 0;
-    if (DosRead(h, &cb_head, sizeof(cb_head)) < sizeof(cb_head) - 4 ||
+    if (DosRead(h, &cb_head, sizeof(cb_head)) < CODEC_HEADMIN ||
         cb_head.magic[0] != 'A' || cb_head.magic[1] != 'T' ||
         cb_head.magic[2] != 'C' || cb_head.magic[3] != 'D' ||
-        cb_head.abi >> 8 != CODEC_ABI >> 8 || cb_head.size < sizeof(cb_head) - 4 ||
+        cb_head.abi >> 8 != CODEC_ABI >> 8 || cb_head.size < CODEC_HEADMIN ||
         cb_head.stack > 0xF000UL || !cb_head.outmax || cb_head.outmax > 0x10000UL ||
         cb_head.inmin > 0x7000 || cb_head.work > 0x800000UL ||
         FAPI_FAILED(fapi_call(FAPI_SEEK, h, (unsigned)&len, 2)))
         goto out;
-    if (cb_head.size < sizeof(cb_head) || cb_head.image < len)
+    if (cb_head.size < CODEC_HEADMIN + 4 || cb_head.image < len)
         cb_head.image = len;
     img = cb_head.image;
     if (img > 0x100000UL)

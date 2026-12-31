@@ -60,6 +60,30 @@ static void call1(void __far *fn, unsigned a1, unsigned ds);
 #define NTID 32
 static unsigned char tid_tab[NTID];     /* TID - 1 -> FAPI-Nummer + 1      */
 
+/* Threads anlegen, zaehlen und anhalten immer nur einer: wer die Tabelle
+   haelt, darf nicht selbst angehalten werden. Die Frist ist fuer eine
+   Signalroutine, die ihren eigenen Thread mittendrin unterbricht */
+static UCHAR tlock;
+UCHAR tl_swap(UCHAR v);
+#pragma aux tl_swap = "xchg al, tlock" __parm [__al] __value [__al] __modify []
+
+static void tid_wait(unsigned n)
+{
+    if (n < 20)
+        F(NK_YIELD, 0, 0, 0);
+    else
+        F(NK_SLEEP, 10, 0, 0);
+}
+
+static void tid_lock(void)
+{
+    unsigned n;
+    for (n = 0; tl_swap(1) && n < 200; n++)
+        tid_wait(n);
+}
+
+#define tid_unlock() tl_swap(0)
+
 static void tid_init(void)
 {
     if (!tid_tab[0])
@@ -68,11 +92,23 @@ static void tid_init(void)
 
 USHORT os2_tid(void)
 {
-    unsigned me = F(NK_THREAD, THREAD_SELF, 0, 0) + 1, i;
-    for (i = 0; i < NTID; i++)
-        if (tid_tab[i] == me)
-            return i + 1;
-    return 1;                           /* noch kein zweiter Thread        */
+    unsigned me = F(NK_THREAD, THREAD_SELF, 0, 0) + 1, i, n;
+    for (n = 0; ; n++) {
+        for (i = 0; i < NTID; i++)
+            if (tid_tab[i] == me)
+                return i + 1;
+        if (!*(volatile UCHAR *)&tlock || n == 200)
+            return 1;                   /* noch kein zweiter Thread        */
+        tid_wait(n);                    /* gerade angelegt: die Nummer
+                                           traegt der andere noch ein      */
+    }
+}
+
+/* PID = Platz des ersten Threads + 1. Ohne Tabelle gibt es nur ihn */
+USHORT os2_pid(void)
+{
+    tid_init();
+    return tid_tab[0];
 }
 
 /* Ruecksprung aus der Thread-Funktion: Thread beenden (bei OS/2 1.x
@@ -97,11 +133,14 @@ USHORT __far __pascal __loadds thr_create(PVOID fn, PUSHORT ptid, PBYTE stack, P
     void (__far *e)(void) = thr_end;
     void (__far *go)(void) = (void (__far *)(void))thr_go;
     tid_init();
+    tid_lock();
     for (i = 1; i < NTID && tid_tab[i] &&
          F(NK_THREAD, THREAD_STATE, tid_tab[i] - 1, 0); i++)
         ;
-    if (i == NTID)
+    if (i == NTID) {
+        tid_unlock();
         return ERROR_NO_PROC_SLOTS;
+    }
     sp[-1] = FP_SEG(e);                 /* Ruecksprung -> thr_end          */
     sp[-2] = FP_OFF(e);
     sp[-3] = FP_SEG(fn);
@@ -114,10 +153,16 @@ USHORT __far __pascal __loadds thr_create(PVOID fn, PUSHORT ptid, PBYTE stack, P
     th.ss = FP_SEG(stack);
     th.ds = regs[NREG - 1];
     r = FS(NK_THREAD, THREAD_CREATE, LOC(&th), 0);
-    if (r >= NK_E_FIRST)
+    if (r >= NK_E_FIRST) {
+        tid_unlock();
         return r == NK_E_FULL ? ERROR_NO_PROC_SLOTS : ERROR_INVALID_PARAMETER;
-    tid_tab[i] = (UCHAR)(r + 1);
+    }
+    for (k = 1; k < NTID; k++)          /* Platz eines beendeten Threads   */
+        if (tid_tab[k] == r + 1)
+            tid_tab[k] = 0;
     *ptid = i + 1;
+    tid_tab[i] = (UCHAR)(r + 1);
+    tid_unlock();
     return NO_ERROR;
 }
 
@@ -140,7 +185,10 @@ USHORT API DOSSUSPENDTHREAD(USHORT tid)
     unsigned n = tid2n(tid);
     if (n == 0xFFFF || tid == os2_tid())
         return 309;
-    return suspend(n);
+    tid_lock();
+    n = suspend(n);
+    tid_unlock();
+    return n;
 }
 
 USHORT API DOSRESUMETHREAD(USHORT tid)
@@ -151,31 +199,39 @@ USHORT API DOSRESUMETHREAD(USHORT tid)
     return NO_ERROR;
 }
 
-/* kritischer Abschnitt: alle anderen Threads anhalten */
+/* kritischer Abschnitt: alle anderen Threads anhalten; wer schon steht
+   (DosSuspendThread), bleibt danach stehen */
 static unsigned crit;
+static UCHAR crit_n[NTID];
 
 USHORT API DOSENTERCRITSEC(void)
 {
-    unsigned i, me = os2_tid();
-    if (crit++)
-        return NO_ERROR;
-    for (i = 0; i < NTID; i++)
-        if (tid_tab[i] && i + 1 != me &&
-            F(NK_THREAD, THREAD_STATE, tid_tab[i] - 1, 0))
-            suspend(tid_tab[i] - 1);
+    unsigned i, st, me = os2_tid();
+    tid_lock();
+    if (!crit++)
+        for (i = 0; i < NTID; i++) {
+            crit_n[i] = 0;
+            if (tid_tab[i] && i + 1 != me &&
+                (st = F(NK_THREAD, THREAD_STATE, tid_tab[i] - 1, 0)) != 0 && st != 4) {
+                crit_n[i] = tid_tab[i];
+                suspend(tid_tab[i] - 1);
+            }
+        }
+    tid_unlock();
     return NO_ERROR;
 }
 
 USHORT API DOSEXITCRITSEC(void)
 {
-    unsigned i, me = os2_tid();
+    unsigned i;
     if (!crit)
         return 186;                     /* ERROR_CRITSEC_UNDERFLOW         */
-    if (--crit)
-        return NO_ERROR;
-    for (i = 0; i < NTID; i++)
-        if (tid_tab[i] && i + 1 != me)
-            F(NK_THREAD, THREAD_RESUME, tid_tab[i] - 1, 0);
+    tid_lock();
+    if (!--crit)
+        for (i = 0; i < NTID; i++)
+            if (crit_n[i])
+                F(NK_THREAD, THREAD_RESUME, crit_n[i] - 1, 0);
+    tid_unlock();
     return NO_ERROR;
 }
 
@@ -431,14 +487,14 @@ static int getname(PSZ s)
 }
 
 /* ---- Zeitgeber: geben eine Systemsemaphore frei ------------------------ */
-static struct fapi_timer tmr;
 
 static USHORT timer(unsigned op, ULONG ms, PVOID sem, PUSHORT ht)
 {
+    struct fapi_timer tmr;
     unsigned r;
     tmr.ms = ms;
     tmr.sem = (ULONG)sem;
-    r = F(NK_TIMER, op, OWN(&tmr), 0);
+    r = FS(NK_TIMER, op, LOC(&tmr), 0);
     if (r)
         return r == NK_E_FULL ? 324 :   /* ERROR_TS_NOTIMER                */
                323;                     /* ERROR_TS_SEMHANDLE              */
@@ -458,8 +514,9 @@ USHORT API DOSTIMERSTART(ULONG ms, PVOID sem, PUSHORT ht)
 
 USHORT API DOSTIMERSTOP(USHORT ht)
 {
+    struct fapi_timer tmr;
     tmr.ht = ht;
-    return F(NK_TIMER, TIMER_STOP, OWN(&tmr), 0) ? 326 : NO_ERROR;
+    return FS(NK_TIMER, TIMER_STOP, LOC(&tmr), 0) ? 326 : NO_ERROR;
 }                                       /* ERROR_TS_HANDLE                 */
 
 static USHORT semop(unsigned op, PVOID h, LONG ms)
@@ -531,7 +588,7 @@ struct fsram {
 USHORT API DOSFSRAMSEMREQUEST(PVOID p, LONG ms)
 {
     struct fsram __far *f = (struct fsram __far *)p;
-    USHORT par, pid = os2_pid(&par), tid = os2_tid(), r;
+    USHORT pid = os2_pid(), tid = os2_tid(), r;
     if (f->use && f->pid == pid && f->tid == tid) {
         f->use++;
         return NO_ERROR;

@@ -2820,7 +2820,7 @@ static int find_cd(void)
         mk(path, src, "DISK2\\SETUP.ID");
         if (exists(path)) {
             lb.label[0] = 0;
-            if (!DosLabel(d, &lb, 0) && same(lb.label, want))
+            if (!DosLabel(d, &lb, 0) && same_full(lb.label, want))
                 return CD_OK;
             r = CD_OTHER;
         }
@@ -3065,13 +3065,14 @@ void main(void)
     }
     write_intl();
     {
-        static char sa[8];
+        static char sa[16];
         sa[0] = (char)('A' + src);
         sa[1] = ':';
         sa[2] = ' ';
         sa[3] = (char)('A' + dst);
         sa[4] = ':';
         sa[5] = 0;
+        scat(sa, " /SETUP", sizeof(sa));    /* BOXCODE.BIN kommt noch   */
         if (run("SYS.EXE", sa)) {
             msg("SYS ist fehlgeschlagen - das Ziellaufwerk ist nicht startf\x84hig.");
             leave();

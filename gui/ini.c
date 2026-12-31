@@ -393,6 +393,9 @@ static const char __far v_intl[] =
 static const char __far v_kbd[] = "SYSTEM.INI\0keyboard\0keyboard.dll\0kbdgr.dll\0type\0" "4\0" "subtype\0" "0\0" "oemansi.bin\0xlat850.bin\0\0";
 static const char __far v_boot[] = "SYSTEM.INI\0boot\0language.dll\0langger.dll\0\0";
 static const char __far v_bdesc[] = "SYSTEM.INI\0boot.description\0language.dll\0Deutsch\0keyboard.typ\0Erweiterte 101-/102-Tasten-US oder andere\0\0";
+/* Ausnahmen je Programm wie bei Windows 3.1 (k16x.c app_compat): die
+   Visual Workbench bekommt GC_WINNT */
+static const char __far v_comp[] = "WIN.INI\0Compatibility\0MSVC\0" "0x01000000\0\0";
 /* Anschluesse wie nach Setup (Drucker der Systemsteuerung) */
 static const char __far v_ports[] = "WIN.INI\0ports\0LPT1:\0\0LPT2:\0\0LPT3:\0\0COM1:\09600,n,8,1,x\0COM2:\09600,n,8,1,x\0COM3:\09600,n,8,1,x\0COM4:\09600,n,8,1,x\0FILE:\0\0\0";
 /* Systemklaenge wie nach Setup (Klang der Systemsteuerung zeigt die
@@ -405,7 +408,7 @@ static const char __far v_dev[] = "WIN.INI\0windows\0device\0AT-DOS Laserdrucker
 static const char __far v_devs[] = "WIN.INI\0devices\0AT-DOS Laserdrucker\0ATPCL,LPT1:\0AT-DOS Farbdrucker\0ATPCL,LPT1:\0AT-DOS PostScript-Drucker\0ATPCL,LPT1:\0AT-DOS Epson 24 Nadeln\0ATPCL,LPT1:\0AT-DOS Epson 9 Nadeln\0ATPCL,LPT1:\0AT-DOS IBM 24 Nadeln\0ATPCL,LPT1:\0AT-DOS IBM 9 Nadeln\0ATPCL,LPT1:\0\0";
 static const char __far v_pports[] = "WIN.INI\0PrinterPorts\0AT-DOS Laserdrucker\0ATPCL,LPT1:,15,45\0AT-DOS Farbdrucker\0ATPCL,LPT1:,15,45\0AT-DOS PostScript-Drucker\0ATPCL,LPT1:,15,45\0AT-DOS Epson 24 Nadeln\0ATPCL,LPT1:,15,45\0AT-DOS Epson 9 Nadeln\0ATPCL,LPT1:,15,45\0AT-DOS IBM 24 Nadeln\0ATPCL,LPT1:,15,45\0AT-DOS IBM 9 Nadeln\0ATPCL,LPT1:,15,45\0\0";
 static const char __far *const __far v_tab[] = { v_mci, v_ext, v_intl, v_kbd, v_boot, v_bdesc, v_ports, v_snd,
-                                                v_dev, v_devs, v_pports };
+                                                v_dev, v_devs, v_pports, v_comp };
 static int fseq(const char __far *a, const char FAR *b)
 {
     while (*a && up(*a) == up(*b))

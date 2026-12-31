@@ -56,6 +56,9 @@
                                        eigene Sitzung                     */
 #define FX_FLAG_RES     0x0020      /* Version 2: res_off gilt (Ressourcen-
                                        teil mit Symbolen, struct fx_res)  */
+#define FX_FLAG_GUITEXT 0x0040      /* mit FX_FLAG_GUI (mkfx --text): kann ohne
+                                       Oberflaeche auch Textmodus, CMD
+                                       startet sie dafuer nicht (6.9)     */
 
 struct fx_header {
     char           sig[2];          /* "CH"                             */

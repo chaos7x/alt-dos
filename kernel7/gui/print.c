@@ -82,7 +82,7 @@ int GuiEndPage(HDC h)
         return -1;
     pg_rec(PGF_ENDPAGE, 0, 0, 0, 0, 0, 0, 0, 0, 0);
     p->page = 0;
-    return 1;
+    return pg_bad() ? -1 : 1;           /* Platte voll */
 }
 int GuiEndDoc(HDC h)
 {

@@ -297,6 +297,8 @@ static long btn_proc(HWND h, WORD m, WORD wp, DWORD lp)
             ctl_say(w, BN_CLICKED);
         return 0;
     case WM_KILLFOCUS:
+        if (b->held && h_capture == h)
+            GuiReleaseCapture();        /* sonst bliebe die Maus hier haengen */
         b->focus = b->held = 0;
         b->down = 0;
         inval(w, 0, 0);
@@ -326,11 +328,11 @@ static long btn_proc(HWND h, WORD m, WORD wp, DWORD lp)
             btn_click(w);
         return 0;
     case WM_KEYDOWN:
-        if (wp == VK_SPACE)
+        if (wp == VK_SPACE && !b->held)
             btn_down(w, 1);
         return 0;
     case WM_KEYUP:
-        if (wp == VK_SPACE && b->down) {
+        if (wp == VK_SPACE && b->down && !b->held) {
             btn_down(w, 0);
             btn_click(w);
         }
@@ -482,10 +484,11 @@ static int ed_put(struct wnd *w, const char *s, int n)  /* statt der Auswahl */
     for (i = 0; i < n && s[i] != '\r' && s[i] != '\n'; i++)
         ;
     n = i;
-    if (e->n - (hi - lo) + n > e->limit)
+    if (n && e->n - (hi - lo) + n > e->limit) {
         n = e->limit - e->n + (hi - lo);
-    if (n < 0)
-        n = 0;
+        if (n <= 0)                     /* voll: die Auswahl bleibt stehen */
+            return 0;
+    }
     if (!n && lo == hi)
         return 0;
     t = GuiAlloc((unsigned)(e->n - (hi - lo) + n + 1));
@@ -501,11 +504,10 @@ static int ed_put(struct wnd *w, const char *s, int n)  /* statt der Auswahl */
     e->a = e->b = lo + n;
     return 1;
 }
-static void ed_copy(struct ed *e)
+static BOOL ed_copy(struct ed *e)        /* 0 = nichts in die Ablage gekommen */
 {
     int lo = e->a < e->b ? e->a : e->b, hi = e->a < e->b ? e->b : e->a;
-    if (hi > lo && !e->pass)
-        GuiSetClipboardData(CF_TEXT, e->s + lo, (unsigned)(hi - lo));
+    return hi > lo && !e->pass && GuiSetClipboardData(CF_TEXT, e->s + lo, (unsigned)(hi - lo));
 }
 static void ed_paste(struct wnd *w)
 {
@@ -611,7 +613,8 @@ static long ed_proc(HWND h, WORD m, WORD wp, DWORD lp)
     case EM_GETSEL:
         return (long)MAKELONG(e->a < e->b ? e->a : e->b, e->a < e->b ? e->b : e->a);
     case EM_SETSEL: {
-        int a = (int16_t)LOWORD(lp), b = (int16_t)HIWORD(lp);
+        int a = LOWORD(lp) == 0xFFFF ? -1 : (int)LOWORD(lp),
+            b = HIWORD(lp) == 0xFFFF ? -1 : (int)HIWORD(lp);
         if (a < 0) {
             e->a = e->b;
         } else {
@@ -656,8 +659,8 @@ static long ed_proc(HWND h, WORD m, WORD wp, DWORD lp)
         ed_copy(e);
         return 0;
     case WM_CUT:
-        ed_copy(e);
-        /* und loeschen */
+        if (!ed_copy(e))                /* sonst waere der Text weg */
+            return 0;
         /* fall through */
     case WM_CLEAR:
         if (!ro && ed_put(w, "", 0))

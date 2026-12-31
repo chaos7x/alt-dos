@@ -273,8 +273,17 @@ static WORD idx_read(DWORD ip, DWORD isz, DWORD movi, int vs, int as, WORD tmp)
         for (j = 0; j < m; j++, e += 16) {
             DWORD id = rd32(e), fl = rd32(e + 4), off = rd32(e + 8), len = rd32(e + 12);
             WORD ty = (WORD)(id >> 16);
-            if (base == NONE)
+            /* ab "movi" oder ab Dateianfang: dort nachsehen, wo die Kennung
+               steht (nach einem Fuellstueck liegt auch die erste relative
+               Stelle hinter movi) */
+            if (base == NONE) {
                 base = off < movi ? movi : 0;
+                if (!base && rd(A->vfh, &A->vseek, movi + off, av_sel, OFFOF(A->abuf), 4) &&
+                    rd32(A->abuf) == id &&
+                    !(rd(A->vfh, &A->vseek, off, av_sel, OFFOF(A->abuf), 4) &&
+                      rd32(A->abuf) == id))
+                    base = movi;
+            }
             off += base + 8;
             if (ck_strm(id, vs) && (ty == 0x6364 || ty == 0x6264)) {     /* dc, db */
                 if (!tab_add(A->vt, &A->nf, off, (len & 0x7FFFFFFFUL) | ((fl & 0x10) ? KEYF : 0)))

@@ -387,7 +387,8 @@ CRT void C _searchenv(const char *f, const char *var, char *d)
         GetFullPathNameA(f, 260, d, &p);
         return;
     }
-    SearchPathA(getenv(var), f, 0, 260, d, &p);
+    if ((var = getenv(var)) != 0)       /* ohne die Variable nicht im PATH */
+        SearchPathA(var, f, 0, 260, d, &p);
 }
 
 /* ---- stdlib -------------------------------------------------------------------------------- */
@@ -494,7 +495,7 @@ CRT void *C localeconv(void)
 }
 
 /* ---- Programme, Rest ------------------------------------------------------------------------- */
-/* mode 0 warten, 1 nicht warten, 2 ersetzen */
+/* mode 0 warten, 1 und 3 nicht warten, 2 ersetzen, 4 ohne Griff */
 static int spawn(int mode, const char *f, const char *const *v, int path)
 {
     STARTUPINFOA si;
@@ -504,9 +505,10 @@ static int spawn(int mode, const char *f, const char *const *v, int path)
     int i, n;
     if (path && SearchPathA(0, f, ".EXE", sizeof(b), b, &fp))
         f = b;
-    n = _snprintf(cmd, sizeof(cmd), "%s", f);
+    cmd[sizeof(cmd) - 1] = 0;           /* passt es genau, fehlt die 0    */
+    n = _snprintf(cmd, sizeof(cmd) - 1, "%s", f);
     for (i = 1; n >= 0 && v[0] && v[i]; i++) {
-        int k = _snprintf(cmd + n, sizeof(cmd) - n, " %s", v[i]);
+        int k = _snprintf(cmd + n, sizeof(cmd) - 1 - n, " %s", v[i]);
         n = k < 0 ? -1 : n + k;
     }
     if (n < 0) {
@@ -518,8 +520,12 @@ static int spawn(int mode, const char *f, const char *const *v, int path)
     if (!CreateProcessA(0, cmd, 0, 0, FALSE, 0, 0, 0, &si, &pi))
         return oserr();
     CloseHandle(pi.hThread);
-    if (mode == 1)
+    if (mode == 1 || mode == 3)
         return (int)pi.hProcess;
+    if (mode == 4) {
+        CloseHandle(pi.hProcess);
+        return 0;
+    }
     if (mode == 2)
         exit(0);
     WaitForSingleObject(pi.hProcess, INFINITE);

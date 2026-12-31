@@ -18,7 +18,7 @@ static char args[FAPI_ARGLEN], base[FAPI_ARGLEN], cmd[300], line[300], ph[16];
 static char comspec[FAPI_PATHLEN], word_[200];
 static char ib[2048];
 static unsigned ip, il, maxn, nadd;
-static int trace, noempty, rc, eof_;
+static int trace, noempty, rc, eof_, quoted;
 
 static int in_c(void)
 {
@@ -53,6 +53,7 @@ static void run(const char *c)
 static int next_w(void)
 {
     int c, n = 0, q = 0;
+    quoted = 0;
     do c = in_c(); while (c == ' ' || c == '\t' || c == '\r' || c == '\n');
     if (c < 0)
         return 0;
@@ -60,7 +61,7 @@ static int next_w(void)
         if (c < 0)
             break;
         if (!q && (c == '"' || c == '\'')) {
-            q = c;
+            q = quoted = c;
         } else if (q && c == q) {
             q = 0;
         } else if (!q && (c == ' ' || c == '\t' || c == '\r' || c == '\n'))
@@ -153,14 +154,19 @@ void main(void)
             break;
         }
         any = 1;
-        n = slen(word_);
+        for (k = 0; word_[k] && word_[k] != ' ' && word_[k] != '\t'; k++)
+            ;
+        quoted = quoted && (word_[k] || !k);    /* Leerzeichen: wieder "..." */
+        n = slen(word_) + (quoted ? 2 : 0);
         if ((nadd && slen(cmd) + n + 1 > 126) || (maxn && nadd >= maxn)) {
             run(cmd);
             scopy(cmd, base, sizeof(cmd));
             nadd = 0;
         }
-        scat(cmd, " ", sizeof(cmd));
+        scat(cmd, quoted ? " \"" : " ", sizeof(cmd));
         scat(cmd, word_, sizeof(cmd));
+        if (quoted)
+            scat(cmd, "\"", sizeof(cmd));
         nadd++;
     }
     if (nadd || (!any && !noempty))

@@ -2,8 +2,8 @@
 
 @thema MEDIA Media Player
 @nur 6
-@stichwort Video; AVI files; MIDI files; Playing music; MP3 files; AAC; FLAC; Ogg Vorbis
-Media Player plays videos (.AVI), sounds (.WAV), music (.MP3, .M4A, .AAC, .FLAC, .OGG), MIDI files (.MID, .RMI) and audio CDs. Videos appear in a window of their own.
+@stichwort Video; AVI files; MIDI files; Playing music; MP3 files; AAC; FLAC; Ogg Vorbis; Opus; WMA; AIFF
+Media Player plays videos (.AVI), sounds (.WAV, .AIF), music (.MP3, .M4A, .AAC, .FLAC, .OGG, .OPUS, .WMA), MIDI files (.MID, .RMI) and audio CDs. Videos appear in a window of their own.
 @nur 7
 @stichwort Video; AVI files; MIDI files; Playing music
 Media Player plays videos (.AVI), sounds (.WAV), MIDI files (.MID, .RMI) and audio CDs. Videos appear in a window of their own.
@@ -14,7 +14,7 @@ Media Player plays videos (.AVI), sounds (.WAV), MIDI files (.MID, .RMI) and aud
 Videos can be in the formats RLE, Video 1 and Cinepak.
 
 @nur 6
-For music the computer should be a Pentium. AAC, FLAC, ALAC and Ogg Vorbis need a coprocessor. Media Player does not play protected songs from the iTunes Store. CODECS at the command line shows which formats are set up.
+For music the computer should be a Pentium. AAC, FLAC, ALAC, Ogg Vorbis, Opus and WMA need a coprocessor. Media Player does not play protected songs from the iTunes Store or protected WMA files, nor WMA Pro, Lossless and Voice. Recordings with more than two channels are mixed to stereo. CODECS at the command line shows which formats are set up.
 
 @nur 7
 Double-click such a file in [[WINFILE|File Manager]] to play it. If the computer is too slow for a video, pictures are skipped and the sound goes on.

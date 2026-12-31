@@ -835,7 +835,8 @@ static u32 c_close(void)                /* Antwort: Angaben wie bei CREATE */
 static u32 setinfo(unsigned cls, unsigned len)
 {
     BODY[0] = 33;
-    BODY[2] = 1;
+    BODY[1] = 0;                        /* sonst Rest des verschluesselten */
+    BODY[2] = 1;                        /* Auftrags davor                  */
     BODY[3] = (u8)cls;
     put32(BODY + 4, len);
     put16(BODY + 8, 64 + 32);
@@ -1531,7 +1532,7 @@ static u32 lst_load(const char *dir)
     u8 *e;
     u8 __far *r;
     static char sv[FAPI_PATHLEN];
-    if (lcnt != LNO && same(ldir, dir))
+    if (lcnt != LNO && same_full(ldir, dir))
         return 0;
     lst_t = (unsigned)DosQTicks();
     lcnt = LNO;
@@ -1998,7 +1999,7 @@ static void c_view(void)
                 n = slen(a1);
                 a1[n++] = '\\';
                 scopy(a1 + n, nm, sizeof(a1) - n);
-                if (same(rg.name, a1)) {
+                if (same_full(rg.name, a1)) {
                     line[0] = (char)('A' + k);
                     line[1] = ':';
                     line[2] = 0;

@@ -95,11 +95,17 @@ static int cp_kernel(void)
 
 /* BOXCODE.BIN gehoert zu genau einer ATDOS.SYS (6.8); auf der Setup-
    Diskette 1 ist dafuer kein Platz - dann Bescheid sagen. Gleich nach dem
-   Kopieren: am Startlaufwerk endet SYS ohne den Bootsektor */
+   Kopieren: am Startlaufwerk endet SYS ohne den Bootsektor. SETUP ruft
+   SYS mit /SETUP: es kopiert Diskette 7 (CD: \DISK7) erst danach und
+   listet Fehlendes selbst auf */
+static unsigned char from_setup;
+
 #ifndef FAPI32
 static void box_hint(void)
 {
     unsigned h;
+    if (from_setup)
+        return;
     mk(from, src, "DOS\\SYSTEM\\BOXCODE.BIN");
     if (!FAPI_FAILED(h = DosOpen(from)))
         DosClose(h);
@@ -155,7 +161,7 @@ static const char fr_ext[] = "DLLDRVTTFFOTFONTTCOTF386VBXOCXCPLHLPOLBTLBCNTGRP";
 static unsigned char fr_hd[64];
 static const char own_ne[] =
     "GUI.EXE\0WIN16.DLL\0WIN32S.DLL\0KERNEL32.DLL\0CRTDLL.DLL\0COMCTL32.DLL\0OLE32.DLL\0OLEAUT32.DLL\0OLEDLG.DLL\0WSOCK32.DLL\0VERSION.DLL\0RICHED32.DLL\0CPLRUN.EXE\0"
-    "CARDFILE.EXE\0REVERSI.EXE\0WINMINE.EXE\0PBRUSH.EXE\0CLIPBRD.EXE\0PACKAGER.EXE\0DOSCALLS.DLL\0VIOCALLS.DLL\0KBDCALLS.DLL\0MOUCALLS.DLL\0"
+    "CARDFILE.EXE\0PBRUSH.EXE\0PACKAGER.EXE\0DOSCALLS.DLL\0VIOCALLS.DLL\0KBDCALLS.DLL\0MOUCALLS.DLL\0"
     "NLS.DLL\0MSG.DLL\0QUECALLS.DLL\0SESMGR.DLL\0NETAPI.DLL\0"
     "MONCALLS.DLL\0NAMPIPES.DLL\0MSACM.DLL\0WAVEDEC.DLL\0W32GDI.DLL\0WING32.DLL\0"
     "ATDOSDE.HLP\0ATDOSEN.HLP\0";         /* Hilfe der Oberflaeche */
@@ -233,6 +239,10 @@ void main(void)
         }
         if (a[0] == '/' && up(a[1]) == 'A') {
             all = 1;
+            continue;
+        }
+        if (a[0] == '/' && up(a[1]) == 'S') {   /* /SETUP: siehe box_hint */
+            from_setup = 1;
             continue;
         }
         if (a[1] == ':') {

@@ -147,7 +147,7 @@ static int getb(unsigned h)
 {
     if (ipos >= ilen) {
         ilen = DosRead(h, ib, sizeof(ib));
-        if (ilen == FAPI_ERROR || ilen == 0) {
+        if (FAPI_FAILED(ilen) || ilen == 0) {
             ilen = 0;
             return -1;
         }

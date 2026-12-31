@@ -1,0 +1,453 @@
+# R_OL2, Windows 3.10, DOS 6.22, WinFlags 0C29
+.dlls ja
+.procs ja
+.init 0
+stg.ersetzt.create 0
+stg.ersetzt.alt 0
+stg.ersetzt.destroy 0
+stg.ersetzt.neu 0
+stg.ersetzt.alt.write 80030102
+stg.ersetzt.alt.read 80030102
+stg.ersetzt.alt.gelesen 0
+stg.ersetzt.alt.setsize 80030102
+stg.ersetzt.neu.inhalt "neuer Inhalt"
+stg.ersetzt.doppelt.create 0
+stg.ersetzt.doppelt.alt.write 80030102
+stg.ersetzt.doppelt.inhalt "zweite Fassung"
+stg.ersetzt.zweimal.open 80030005
+stg.ersetzt.modus.ohneshare 800300FF
+stg.ersetzt.modus.denynone 800300FF
+stg.ersetzt.nurschreiben.open 0
+stg.ersetzt.nurschreiben.read 80030005
+stg.ersetzt.nurlesen.write 80030005
+stg.ersetzt.nurlesen.setsize 80030005
+stg.ersetzt.rename.gross 80030005
+stg.ersetzt.rename.namen "Neu Doppelt "
+stg.ersetzt.rename.fehlt 80030002
+stg.ersetzt.name.30 0
+stg.ersetzt.name.32 800300FC
+stg.ersetzt.unter 0
+stg.ersetzt.unter.destroy 0
+stg.ersetzt.unter.danach 80030102
+stg.ersetzt.unter.namen "(kein Enum)"
+stg.ersetzt.vorhanden.offen 80030005
+stg.ersetzt.klon 0
+stg.ersetzt.klon.read 0
+stg.ersetzt.klon.haelt.offen 80030005
+stg.ersetzt.vorhanden.zu 80030050
+stg.ersetzt.create.ohneshare 800300FF
+stg.ersetzt.da.weg 0
+stg.ersetzt.unter.zweimal 80030005
+stg.ersetzt.unter.vorhanden 80030005
+stg.ersetzt.unter.frei.strom 80030102
+stg.ersetzt.unter.ohneshare 800300FF
+stg.ersetzt.unter.trans 0
+stg.ersetzt.unter.trans.stat modus 00010012 klasse 00 bits 00000000
+stg.ersetzt.unter.trans.kind "abc"
+stg.ersetzt.unter.trans.commit 0
+stg.ersetzt.unter.trans.frei.strom 80030102
+stg.ersetzt.unter.trans.danach "XYZ"
+stg.ersetzt.unter.weg 0
+stg.ersetzt.namen "Neu Doppelt Ein Name mit genau einunddreis "
+stg.nurlesen.open 0
+stg.nurlesen.strom.rw 800300FF
+stg.nurlesen.setclass 80030005
+stg.nurlesen.setbits 80030005
+stg.nurlesen.times 80030005
+stg.nurlesen.destroy 80030005
+stg.nurlesen.rename 80030005
+stg.nurlesen.commit 80030005
+stg.nurlesen.revert 0
+stg.trans.open 0
+stg.trans.stat modus 00010012 klasse 00 bits 00000000
+stg.trans.neu 0
+stg.trans.setclass 0
+stg.trans.ohne.commit "Neu Doppelt Ein Name mit genau einunddreis "
+stg.trans.ohne.commit.stat modus 00010012 klasse 00 bits 00000000
+stg.trans.commit 0
+stg.trans.revert 0
+stg.trans.nach.revert "Neu Eins Doppelt Ein Name mit genau einunddreis "
+stg.trans.strom.nach.revert 80030102
+stg.trans.am.ende "Neu Eins Doppelt Ein Name mit genau einunddreis "
+stg.trans.neu.create 0
+stg.trans.neu.wieder 0
+stg.trans.neu.namen ""
+stg.trans.neu.commit 0
+stg.trans.neu.commit.wieder 0
+stg.trans.neu.commit.namen "Strom "
+stg.utrans.create 0
+stg.utrans.open 0
+stg.utrans.ohne.commit ""
+stg.utrans.commit 0
+stg.utrans.revert 0
+stg.utrans.revert.namen "B "
+stg.utrans.am.ende "B "
+stg.copy.dst 0
+stg.copy.alles 0
+stg.copy.alles.namen "S1 S2 U1/ Eigen "
+stg.copy.alles.stat modus 00000012 klasse 78 bits 00000012
+stg.copy.alles.s1 "eins"
+stg.copy.alles.u1 "K0 K1 "
+stg.copy.ohnestrom 0
+stg.copy.ohnestrom.namen "U1/ "
+stg.copy.ohnespeicher 0
+stg.copy.ohnespeicher.namen "S1 S2 "
+stg.copy.snb 0
+stg.copy.snb.namen "S1 "
+stg.copy.move.kopie 0
+stg.copy.move 0
+stg.copy.move.nochmal 0
+stg.copy.move.speicher 0
+stg.copy.move.fehlt 80030002
+stg.copy.move.quelle "S1 U1/ "
+stg.copy.move.ziel "M1 M2 U1/ "
+stg.copy.move.m2 "eins"
+stg.copy.inssich 80030005
+stg.clone.clone 0
+stg.clone.lage 10
+stg.clone.ende 2002
+stg.clone.rest "IJKL"
+stg.clone.nachrelease 0
+stg.clone.nachrelease.text "0123456789"
+med.hglobal.weg ja
+med.hglobal.tymed 0
+med.hglobal.unk.bleibt ja
+med.hglobal.unk.release 1
+med.gdi.weg ja
+med.gdi.unk.bleibt ja
+med.gdi.unk.release 1
+med.mf.weg ja
+med.mf.meta.weg ja
+med.datei.weg ja
+med.datei.release 0
+med.datei.unk.weg nein
+med.datei.unk.release 1
+med.strom.refs 1
+med.strom.unk.refs 1
+med.strom.unk.release 1
+dup.text ja
+dup.text.inhalt "Inhalt"
+dup.text.flags 0
+dup.text.flags2 0
+dup.bitmap ja
+dup.bitmap.breite 40
+dup.bitmap.hoehe 20
+dup.palette ja
+dup.palette.anzahl 1
+dup.palette.wert 332211
+dup.mf ja
+dup.mf.breite 2540
+dup.mf.eigene ja
+cache.create 0
+cache.qi.cache 0
+cache.qi.data 0
+cache.qi.view 0
+cache.qi.pstg 0
+cache.qi.cache2 0
+cache.initnew 0
+cache.leer.draw 80040007 links FFFFFF rechts FFFFFF
+cache.mf.cache 0
+cache.mf.conn ja
+cache.mf.nochmal 40171
+cache.mf.nochmal.gleich ja
+cache.icon.cache 0
+cache.icon.conn ja
+cache.text.cache 0
+cache.enum "[3 asp 1 ty 32 advf 2 con ja] [3 asp 4 ty 32 advf 1 con ja] [1 asp 1 ty 1 advf 0 con ja] "
+cache.dirty.vor 0
+cache.setadvise 0
+cache.prime.view 1
+cache.getadvise 0
+cache.getadvise.aspekt 1
+cache.getadvise.advf 2
+cache.getadvise.senke ja
+cache.mf.setdata 0
+cache.mf.view 1
+cache.icon.setdata 0
+cache.icon.view 1
+cache.inhalt.draw 00000000 links 000000 rechts FFFFFF
+cache.icon.draw 00000000 links 000000 rechts 000000
+cache.thumb.draw 80040007 links FFFFFF rechts FFFFFF
+cache.text.setdata 0
+cache.dib.setdata.ohne 80040007
+cache.dirty.nach 0
+cache.query.mf 0
+cache.query.icon 0
+cache.query.bitmap 1
+cache.getdata.bitmap 80040007
+cache.getdata.text 0
+cache.getdata.text.wert "Text im Speicher"
+cache.save 0
+cache.savecompleted 0
+cache.save.namen "\02OlePres000 \02OlePres001 \02OlePres002 "
+cache.dirty.gesichert 1
+cache.uncache.icon 0
+cache.uncache.nochmal 80040004
+cache.uncache.draw 80040007 links FFFFFF rechts FFFFFF
+cache.setadvise.weg 0
+cache.senke.refs 1
+cache.laden.load 0
+cache.laden.enum "[3 asp 1 ty 32 advf 2 con ja] [3 asp 4 ty 32 advf 1 con ja] [1 asp 1 ty 1 advf 0 con ja] "
+cache.laden.inhalt.draw 00000000 links 000000 rechts FFFFFF
+cache.laden.icon.draw 00000000 links 000000 rechts 000000
+cache.laden.getdata.text 0
+cache.gross.setdata 0
+cache.gross.save 0
+cache.gross.load 0
+cache.gross.draw 00000000 links 000000 rechts FFFFFF
+adv.create 0
+adv.advise0 00000000 conn ja meldungen 0 art 77
+adv.advise1 00000000 conn ja meldungen 0 art 77
+adv.advise2 00000000 conn ja meldungen 1 art 1
+adv.advise4 00000000 conn ja meldungen 0 art 77
+adv.advise6 00000000 conn 7 meldungen 1
+adv.send 0
+adv.send.meldungen 4
+adv.send2 0
+adv.send2.meldungen 3
+adv.send.nodata 0
+adv.send.nodata.meldungen 1
+adv.send.nodata.art 1
+adv.send.stop 0
+adv.send.stop.meldungen 0
+adv.send.stop.art 77
+adv.enum 0
+adv.enum.wert cf 1 advf 0 conn ja
+adv.enum.anzahl 1
+adv.unadvise 0
+adv.unadvise.nochmal 80040004
+adv.unadvise.fehlt 80040004
+adv.senke.refs 2
+oadv.create 0
+oadv.advise 0
+oadv.advise2 0
+oadv.close 0
+oadv.close.meldungen 2
+oadv.enum 80000001
+oadv.enum.da nein
+oadv.unadvise 0
+oadv.unadvise.nochmal 80040004
+klasse.fehlt 80040154
+klasse.register 0
+klasse.getclass 0
+klasse.instanz 0
+klasse.instanz.ruf 1
+klasse.treatas.vor 80040154
+klasse.treatas 0
+klasse.treatas.instanz 0
+klasse.treatas.ruf 1
+klasse.treatas.getclass 0
+klasse.treatas.weg 0
+klasse.treatas.danach 80040154
+klasse.revoke 0
+klasse.revoke.danach 80040154
+klasse.einmal.register 80000003
+klasse.einmal.erstes 80040154
+klasse.einmal.zweites 80040154
+klasse.einmal.revoke 80000003
+klasse.deinst 0
+convert.get.leer 1
+convert.set 0
+convert.get 0
+convert.namen "\01Ole "
+convert.weg 0
+convert.get.weg 1
+mk.datei "00000000 C:\5CA\5CB.TXT"
+mk.datei.rel "00000000 ..\5CB.TXT"
+mk.datei.klein "00000000 c:\5Ca\5Cb.txt"
+mk.eintrag "00000000 !Teil"
+mk.eintrag.leer "00000000 Teil"
+mk.compose.datei.eintrag "00000000 C:\5CA\5CB.TXT!Teil"
+mk.compose.datei.eintrag.nur 800401E2
+mk.compose.eintrag.eintrag "00000000 !X!Y"
+mk.compose.datei.datei "00000000 C:\5CA\5CC.TXT"
+mk.compose.datei.datei.nur "00000000 C:\5CA\5CC.TXT"
+mk.compose.datei.absolut "00000000 C:\5CA\5CB.TXT\5CD:\5CC.TXT"
+mk.compose.datei.name "00000000 C:\5CA\5CC.TXT"
+mk.compose.eintrag.anti 00000000
+mk.compose.eintrag.anti.nur 00000000
+mk.compose.datei.anti 00000000
+mk.compose.verbund.anti "00000000 C:\5CA\5CB.TXT!X"
+mk.anti2 "00000000 ..\5C..\5C"
+mk.compose.verbund.anti2 "00000000 C:\5CA\5CB.TXT"
+mk.compose.anti.eintrag "00000000 ..\5C!X"
+mk.invers.eintrag "00000000 ..\5C"
+mk.invers.eintrag.art 3
+mk.invers.eintrag.zusammen 00000000
+mk.invers.datei "00000000 ..\5C"
+mk.invers.datei.art 3
+mk.invers.datei.zusammen 00000000
+mk.invers.verbund "00000000 ..\5C..\5C"
+mk.invers.verbund.art 3
+mk.invers.verbund.zusammen 00000000
+mk.prefix.gleich 000401E6 (Objekt)
+mk.prefix.gleich "000401E6 !X"
+mk.relativ.gleich 800401E8
+mk.prefix.anders 800401EE
+mk.relativ.anders 800401E8
+mk.prefix.datei.gleich 000401E6 (Objekt)
+mk.prefix.datei.gleich "000401E6 C:\5CA\5CB.TXT"
+mk.relativ.datei.gleich "00000000 "
+mk.prefix.datei.verz "00000000 C:\5CA"
+mk.relativ.datei.verz "00000000 ..\5CC.TXT"
+mk.prefix.datei.tief "00000000 C:\5CA"
+mk.relativ.datei.tief "00000000 ..\5C..\5CD\5CE.TXT"
+mk.prefix.datei.laufwerk 800401EE
+mk.relativ.datei.laufwerk 000401E5 (Objekt)
+mk.relativ.datei.laufwerk "000401E5 D:\5CA\5CB.TXT"
+mk.prefix.datei.kuerzer 000401E4 (Objekt)
+mk.prefix.datei.kuerzer "000401E4 C:\5CA"
+mk.relativ.datei.kuerzer "00000000 B.TXT"
+mk.prefix.datei.laenger 000401E5 (Objekt)
+mk.prefix.datei.laenger "000401E5 C:\5CA"
+mk.relativ.datei.laenger "00000000 ..\5C"
+mk.prefix.datei.halb "00000000 C"
+mk.relativ.datei.halb "00000000 ..\5C..\5CAC\5CX"
+mk.prefix.datei.eintrag 800401EE
+mk.relativ.datei.eintrag 000401E5 (Objekt)
+mk.relativ.datei.eintrag "000401E5 !X"
+mk.prefix.verbund 800401EE
+mk.relativ.verbund 00000001 (Objekt)
+mk.relativ.verbund "00000001 ..\5C!Y"
+mk.prefix.verbund.gleich "00000000 C:\5CA\5CB.TXT!X"
+mk.relativ.verbund.gleich 00000001
+mk.prefix.verbund.datei 000401E5 (Objekt)
+mk.prefix.verbund.datei "000401E5 C:\5CA\5CB.TXT"
+mk.relativ.verbund.datei "00000000 ..\5C"
+mk.prefix.datei.verbund 000401E4 (Objekt)
+mk.prefix.datei.verbund "000401E4 C:\5CA\5CB.TXT"
+mk.relativ.datei.verbund "00000000 !X"
+mk.prefix.verbund.anders 00000000
+mk.relativ.verbund.anders "00000000 ..\5C..\5CC.TXT!X"
+mk.fn.relativ 000401E5 (Objekt)
+mk.fn.relativ "000401E5 C:\5CA\5CC.TXT"
+mk.fn.prefix 800401EE
+mk.gleich.schreibweise 0
+mk.hash.gleich ja
+mk.gleich.eintrag 0
+mk.gleich.verbund 0
+mk.system 0
+mk.system.art 1
+mk.sizemax 0
+mk.save 0
+mk.sizemax.reicht ja
+mk.viele "00000000 C:\5CA\5CB.TXT!T0!T1!T2!T3!T4!T5!T6!T7!T8!T9!T10!T11"
+mk.viele.enum 0
+mk.viele.anzahl 13
+mk.viele.letzter "00000000 !T11"
+bc.param 0
+bc.param.refs 2
+bc.param.ersetzen 0
+bc.param.ersetzen.refs 3
+bc.param.get 0
+bc.param.get.gleich ja
+bc.param.get.klein 80000008
+bc.param.fehlt 80000008
+bc.param.weg 0
+bc.param.weg.nochmal 80000008
+bc.param.weg.refs 2
+bc.gebunden 0
+bc.gebunden2 0
+bc.gebunden.refs 4
+bc.loesen 800401E9
+bc.loesen.refs 4
+bc.alle 0
+bc.alle.refs 2
+bc.loesen.fehlt 800401E9
+bc.optionen 0
+bc.optionen.wert 16 0 2 0
+datum.de.15.12.1994 00000000 40E0EF6000000000
+datum.de.1994-12-15 00000000 40E0EF6000000000
+datum.de.94-12-15 00000000 40E0EF6000000000
+datum.de.1994 Dezember 15 80020005 0000000000000000
+datum.de.15 Dezember 1994 00000000 40E0EF6000000000
+datum.de.Dezember 15 1994 00000000 40E0EF6000000000
+datum.de.Dezember 15, 94 00000000 40E0EF6000000000
+datum.de.15 Dez 94 00000000 40E0EF6000000000
+datum.de.94 Dez 15 80020005 0000000000000000
+datum.de.1994 Dez 5 80020005 0000000000000000
+datum.de.5 Dez 00000000 40E6A32000000000
+datum.de.10:30 1.5.1994 00000000 40E0D2EE00000000
+datum.de.1.5.1994 10:30 00000000 40E0D2EE00000000
+datum.de.10:30:15 5.6.1994 00000000 40E0D74E016C16C1
+datum.de.3 PM 00000000 3FE4000000000000
+datum.de.3:15 PM 00000000 3FE4555555555555
+datum.de.12:15 AM 00000000 3F85555555555555
+datum.de.15:15 PM 80020005 0000000000000000
+datum.de.65537.1.1994 00000000 40E0C3E000000000
+datum.de.1.65537.1994 00000000 40E0C3E000000000
+datum.de.1.1.99999 80020005 0000000000000000
+datum.de.1.1.65600 00000000 40D6D44000000000
+datum.de.1.13.1994 80020005 0000000000000000
+datum.de.13.1.1994 00000000 40E0C56000000000
+datum.de.1.1.0 00000000 4000000000000000
+datum.de.1.1.29 00000000 40C4B10000000000
+datum.de.1.1.30 00000000 40C5678000000000
+datum.de.1.1.100 00000000 C124103400000000
+datum.de.0.5.1994 80020005 0000000000000000
+datum.de.10:60 80020005 0000000000000000
+datum.de.24:00 00000000 3FF0000000000000
+datum.de.1.5 00000000 40E687E000000000
+datum.de.1.5.94 3 PM 00000000 40E0D2F400000000
+datum.de.10:30:15:20 80020005 0000000000000000
+datum.de.10: 80020005 0000000000000000
+datum.de.31.2.1994 80020005 0000000000000000
+datum.de.29.2.1996 00000000 40E1268000000000
+datum.de.Mai 1994 00000000 40E0D2E000000000
+datum.de.1/5/94 00000000 40E0D2E000000000
+datum.de.1,5,94 00000000 40E0D2E000000000
+datum.de. 80020005 0000000000000000
+datum.en.15.12.1994 80020005 0000000000000000
+datum.en.1994-12-15 00000000 40E0EF6000000000
+datum.en.94-12-15 00000000 40E0EF6000000000
+datum.en.1994 Dezember 15 80020005 0000000000000000
+datum.en.15 Dezember 1994 80020005 0000000000000000
+datum.en.Dezember 15 1994 80020005 0000000000000000
+datum.en.Dezember 15, 94 80020005 0000000000000000
+datum.en.15 Dez 94 80020005 0000000000000000
+datum.en.94 Dez 15 80020005 0000000000000000
+datum.en.1994 Dez 5 80020005 0000000000000000
+datum.en.5 Dez 80020005 0000000000000000
+datum.en.10:30 1.5.1994 80020005 0000000000000000
+datum.en.1.5.1994 10:30 80020005 0000000000000000
+datum.en.10:30:15 5.6.1994 80020005 0000000000000000
+datum.en.3 PM 00000000 3FE4000000000000
+datum.en.3:15 PM 00000000 3FE4555555555555
+datum.en.12:15 AM 00000000 3F85555555555555
+datum.en.15:15 PM 80020005 0000000000000000
+datum.en.65537.1.1994 80020005 0000000000000000
+datum.en.1.65537.1994 80020005 0000000000000000
+datum.en.1.1.99999 80020005 0000000000000000
+datum.en.1.1.65600 80020005 0000000000000000
+datum.en.1.13.1994 80020005 0000000000000000
+datum.en.13.1.1994 80020005 0000000000000000
+datum.en.1.1.0 00000000 3FA5B05B05B05B05
+datum.en.1.1.29 00000000 3FA5DC598153D0F8
+datum.en.1.1.30 00000000 3FA5DDDDDDDDDDDE
+datum.en.1.1.100 80020005 0000000000000000
+datum.en.0.5.1994 80020005 0000000000000000
+datum.en.10:60 80020005 0000000000000000
+datum.en.24:00 00000000 3FF0000000000000
+datum.en.1.5 00000000 3FA71C71C71C71C7
+datum.en.1.5.94 3 PM 80020005 0000000000000000
+datum.en.10:30:15:20 80020005 0000000000000000
+datum.en.10: 80020005 0000000000000000
+datum.en.31.2.1994 80020005 0000000000000000
+datum.en.29.2.1996 80020005 0000000000000000
+datum.en.Mai 1994 80020005 0000000000000000
+datum.en.1/5/94 00000000 40E0C46000000000
+datum.en.1,5,94 00000000 40E0C46000000000
+datum.en. 80020005 0000000000000000
+dosdatum.40E10000 1 1E9B 0000
+dosdatum.40E1001F 1 1E9C 0000
+dosdatum.40E10010 1 1E9B 6000
+dosdatum.40E1001F 1 1E9B BF7D
+dosdatum.40DC8480 0 1111 1111
+dosdatum.40F28540 0 1111 1111
+dosdatum.00000000 0 1111 1111
+dosdatum.C0000000 0 1111 1111
+bstr.wandeln 0
+bstr.wandeln.laenge 5
+# uninit
+# ende
+# Ende

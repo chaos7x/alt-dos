@@ -23,28 +23,22 @@ Decken Sie alle Felder auf, unter denen keine Mine liegt. Eine Zahl sagt, wie vi
 
 Linke Maustaste :: Feld aufdecken
 Rechte Maustaste :: Mine markieren, danach Fragezeichen, danach nichts
-Beide Tasten :: auf einer Zahl: alle Nachbarn aufdecken, wenn die Minen markiert sind
-F2 :: neues Spiel
+Beide Tasten :: auf einer Zahl: alle Nachbarn aufdecken, wenn die Minen markiert sind; ebenso die mittlere Taste oder Umschalt+links
+F2, Klick auf das Gesicht :: neues Spiel
+Alt+X :: beenden
 
-@nur 6
-Das Menü „Game“ wählt die Größe des Felds. Das Spiel ist nur auf Englisch da.
-@nur 7
-Das Menü „Spiel“ wählt die Größe des Felds und zeigt die Bestzeiten.
-@alle
+Das Menü „Spiel“ wählt die Größe des Felds und zeigt die Bestzeiten. „Merker (?)“ schaltet das Fragezeichen ab.
 
 @thema REVERSI Reversi
 @stichwort Othello; Brettspiel
 Wer am Ende die meisten Steine hat, gewinnt.
 
-Setzen Sie so, dass zwischen Ihrem neuen und einem alten Stein nur gegnerische liegen, waagerecht, senkrecht oder schräg. Diese drehen sich um. Geht kein solcher Zug, müssen Sie aussetzen („Pass“ bzw. „Passen“ im ersten Menü).
+Setzen Sie so, dass zwischen Ihrem neuen und einem alten Stein nur gegnerische liegen, waagerecht, senkrecht oder schräg. Diese drehen sich um. Geht kein solcher Zug, müssen Sie mit „Aussetzen“ im Menü „Spiel“ weitergeben.
 
-Klick, Leertaste :: Stein setzen
-Pfeiltasten :: Feld wählen
-Strg+H :: Vorschlag
+Klick :: Stein setzen
+Pfeiltasten :: Feld wählen, ein Rahmen zeigt es
+Leertaste, Eingabe :: Stein auf das gewählte Feld setzen
+Strg+H :: Tipp, der Rahmen zeigt das Feld
 Strg+N :: neues Spiel
 
-@nur 6
-Das Menü „Options“ stellt die Spielstärke ein und wer beginnt. Ecken sind wertvoll, denn sie lassen sich nicht mehr umdrehen. Das Spiel ist nur auf Englisch da.
-@nur 7
-Das Menü „Optionen“ stellt die Spielstärke ein und wer beginnt. Ecken sind wertvoll, denn sie lassen sich nicht mehr umdrehen.
-@alle
+Das Menü „Optionen“ stellt die Spielstärke, die Farbe und den Ton ein und wer beginnt. Ecken sind wertvoll, denn sie lassen sich nicht mehr umdrehen.

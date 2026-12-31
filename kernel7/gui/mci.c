@@ -2,7 +2,7 @@
  * AT-DOS 7.x - Fensterbibliothek: GuiMciSend, GuiMciError
  *
  * Die Textbefehle von mciSendString fuer WAV, MIDI, Audio-CDs und AVI; nur in
- * Programmen, die sie rufen. Je Art ist eine Datei offen, wie in der 6.x. Zeiten in
+ * Programmen, die sie rufen. Je Art ist eine Datei offen (in der 6.x mehrere). Zeiten in
  * Millisekunden, bei Videos auch in Bildern. Aufgenommen wird in eine Zwischendatei, die
  * "save" kopiert. "notify" und die Befehle fuer fremde Fenster fehlen. */
 #include "media.h"

@@ -155,11 +155,22 @@ static const struct symbol *symbol(const char *path, unsigned nr)
     pic[npic].nr = nr;
     return &pic[npic++].s;
 }
+/* cmd ist eine Befehlszeile oder (file) der Name einer Datei, der Leerzeichen haben darf */
+static int find_icon(const char *cmd, int file, const char *dir, char *p, unsigned max)
+{
+    char q[132];
+    if (!file || *cmd == '"')
+        return run_find(cmd, dir, p, max);
+    ui_copy(q, "\"", sizeof q);
+    ui_add(q, cmd, sizeof q - 1);
+    ui_add(q, "\"", sizeof q);
+    return run_find(q, dir, p, max);
+}
 static const struct symbol *icon_of(const char *cmd, const char *icon, unsigned nr,
                                     const char *dir)
 {
     char p[260];
-    if (run_find(*icon ? icon : cmd, dir, p, sizeof p)) {
+    if (find_icon(*icon ? icon : cmd, *icon != 0, dir, p, sizeof p)) {
         if (ends(p, ".EXE"))
             return symbol(p, *icon ? nr : 0);
         if (ends(p, ".CMD"))
@@ -209,6 +220,15 @@ static void put(const char *s)          /* CP437 -> Windows */
         out[nout++] = (char)(u < 256 ? u : '?');
     }
 }
+/* Feld: ein | darin ("CMD /C DIR | MORE") steht als 01h in der Datei, wie in der 6.x */
+static void put_fld(const char *s)
+{
+    char b[2] = "";
+    for (; *s; s++) {
+        *b = *s == '|' ? 1 : *s;
+        put(b);
+    }
+}
 static void put_num(const char *a, int v)
 {
     char b[12];
@@ -252,7 +272,7 @@ static int save(void)
         number(b, k + 1);
         put(b);
         put("=");
-        put(q->name);
+        put_fld(q->name);
         put_num("|", q->x);
         put_num("|", q->y);
         put_num("|", q->w);
@@ -272,14 +292,14 @@ static int save(void)
             number(b, t + 1);
             put(b);
             put("=");
-            put(q->title);
+            put_fld(q->title);
             put("|");
-            put(q->cmd);
+            put_fld(q->cmd);
             put("|");
-            put(q->icon);
+            put_fld(q->icon);
             put_num("|", q->idx);
             put("|");
-            put(q->dir);
+            put_fld(q->dir);
             put_num("|", q->hot);
             put_num("|", q->small);
             if (q->px) {
@@ -348,7 +368,7 @@ static const char *field(const char *s, char *d, unsigned max)
     unsigned n = 0;
     for (; *s && *s != '|'; s++)
         if (n + 1 < max)
-            d[n++] = *s;
+            d[n++] = *s == 1 ? '|' : *s;
     d[n] = 0;
     return *s ? s + 1 : s;
 }
@@ -440,7 +460,7 @@ static int load(void)
 {
     static char line[600], ord[80];
     unsigned i, k, size;
-    char *t = slurp(INI, &size);
+    char *t = slurp(INI, &size) ?: slurp(NEW, &size);   /* beim Tauschen ausgegangen */
     enum { OTHER, SET, LIST, ITEMS } in = OTHER;
     struct group *q = 0;
     int keep = 0;
@@ -1712,7 +1732,7 @@ static void f_look(void)
     char p[260];
     uint32_t fl;
     f_count = -1;
-    if (run_find(f_icon, f_dir, p, sizeof p)) {
+    if (find_icon(f_icon, 1, f_dir, p, sizeof p)) {
         f_count = run_about(p, f_nr, &f_sym, &fl);
         if (f_count > 0 && (int)f_nr >= f_count) {
             f_nr = 0;
@@ -1787,8 +1807,18 @@ static const struct item *taken(void)   /* wer dieselbe Taste hat */
 static int item_hook(struct ui_ctl *c, unsigned what)
 {
     if (c->id == 15) {
+        char w[sizeof f_cmd];
+        const char *s;
         if (!ui_file(&me, "Programm w\x84hlen", ".EXE.CMD", f_cmd, sizeof f_cmd))
             return 0;
+        for (s = f_cmd; *s && *s != ' '; s++)
+            ;
+        if (*s && *f_cmd != '"' && ui_len(f_cmd) + 3 <= sizeof f_cmd) {
+            ui_copy(w, f_cmd, sizeof w);
+            ui_copy(f_cmd, "\"", sizeof f_cmd);
+            ui_add(f_cmd, w, sizeof f_cmd);
+            ui_add(f_cmd, "\"", sizeof f_cmd);
+        }
         *f_icon = 0;
         f_nr = 0;
         ui_refresh(&item_c[3]);
@@ -1874,6 +1904,8 @@ static void edit_item(struct item *p, int i)    /* p = 0: neu in Gruppe i */
     p->known = 0;
     g[i].sel = (int)(p - g[i].it);
     redo(i);
+    if (g[i].st != 1)
+        select_item(i, g[i].sel);       /* rollt sie ins Bild */
     save();
 }
 

@@ -591,7 +591,10 @@ static long lb_proc(HWND h, WORD m, WORD wp, DWORD lp)
         }
         return 0;
     case WM_TIMER:                      /* ueber den Rand hinaus gezogen */
-        if (wp == 0xFFF0 && l->held) {
+        if (wp == 0xFFF0 && h_capture != h) {   /* ein Dialog nahm die Maus weg */
+            l->held = 0;
+            GuiKillTimer(h, 0xFFF0);
+        } else if (wp == 0xFFF0 && l->held) {
             POINT p = { m_x, m_y };
             GuiScreenToClient(h, &p);
             if (p.y < 0 && l->from > 0)

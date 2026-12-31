@@ -357,7 +357,7 @@ static int look(char *p, int link)
     b = p + n;
     dir[n > 3 ? n - 1 : n] = 0;
     for (n = 0; !FAPI_FAILED(DosFindEntry(&de, n, dir)); n++)
-        if (!(de.attr & 8) && same(de.name, b))
+        if (!(de.attr & 8) && same_full(de.name, b))
             return 0;
     de.attr = 0x10;                     /* 8.3-Name eines langen Namens   */
     de.size = 0;
@@ -743,7 +743,7 @@ static int do_rename(unsigned long id, int over)
     if (pa[0] != pb[0])
         return status(id, S_FAIL);      /* anderes Laufwerk: umkopieren   */
     r = DosMove(pa, pb);
-    if (r == FAPI_ERR_EXIST && over && !same(pa, pb) && is_file(pb)) {
+    if (r == FAPI_ERR_EXIST && over && !same_full(pa, pb) && is_file(pb)) {
         r = DosDelete(pb);
         if (!FAPI_FAILED(r))
             r = DosMove(pa, pb);

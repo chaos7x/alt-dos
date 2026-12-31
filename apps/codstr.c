@@ -182,12 +182,11 @@ unsigned long cs_seek(unsigned long ms)
 /* ---- Spielen: ein Thread liest und dekodiert in einen Ring im Fenster,
    ein zweiter schreibt ihn auf die Karte ---------------------------------- */
 #define NRING 16
-/* Plaetze 0 bis rslots - 1, einer bleibt frei; die Zeiger laufen am Ende um
-   (nicht erst bei 256: rslots ist keine Zweierpotenz) */
-#define RNEXT(i) ((unsigned char)((i) + 1 == rslots ? 0 : (i) + 1))
+/* hoechstens NRING - 1 Stuecke, dicht hintereinander in den 64 KB: was ein
+   Dekoder liefert, ist oft viel kuerzer als outmax (PCM mit 96 kHz) */
+#define RNEXT(i) ((unsigned char)(((i) + 1) & (NRING - 1)))
 static volatile unsigned char rhead, rtail, rend, rgone;
-static unsigned char rslots;            /* so viele Stuecke passen hinein    */
-static unsigned rlen[NRING];
+static unsigned roff[NRING], rlen[NRING], rpos;     /* rpos: naechstes Stueck  */
 static struct fapi_audfmt rfmt[NRING];
 static unsigned char wstk[2048], dstk[4096];
 static struct fapi_thread wth, dth;
@@ -207,7 +206,7 @@ static void ringer(void)
     static struct fapi_audfmt cur;
     static long full;
     static unsigned long smp, ms0;      /* Werte seit dem Formatwechsel      */
-    unsigned k, n, on = 0, dry = 0;
+    unsigned k, n, on = 0, dry = 0, nfull = 0;
     left = full = 0;
     ms0 = smp = 0;
     lt = DosQTicks();
@@ -245,6 +244,7 @@ static void ringer(void)
             cur.bits = 16;
             on = !FAPI_FAILED(AudOpen(&cur));
             left = full = 0;
+            nfull = 0;
             ms0 = played;
             smp = 0;
             lrate = cur.rate;
@@ -256,7 +256,7 @@ static void ringer(void)
         }
         dry = 0;
         if (FAPI_FAILED(fapi_far(FAPI_AUDIO, cb_pcmsel, AUD_WRITE,
-                                 k * (unsigned)cb_head.outmax, rlen[k]))) {
+                                 roff[k], rlen[k]))) {
             rgone = 2;
             break;
         }
@@ -269,8 +269,13 @@ static void ringer(void)
         if (n - lt >= 2) {              /* gewartet: Puffer ist voll         */
             left -= (long)(n - lt) * (cur.rate / 100);
             lt = n;
-            if (!full)
-                full = left;
+            if (nfull < 8) {            /* nur anfangs gelernt: die erste
+                                           Pause kann auch der andere Thread
+                                           gewesen sein                      */
+                nfull++;
+                if (left > full)
+                    full = left;
+            }
             if (left > full >> 1)       /* gleicht nur Gangunterschiede aus:
                                            nach einer Pause wartet der Treiber
                                            auch mit fast leerem Puffer       */
@@ -311,15 +316,36 @@ static int ring_start(void)
     return !FAPI_FAILED(DosCreateThread(&wth));
 }
 
+/* Platz fuer ein Stueck bis outmax? stellt rpos um */
+static int ring_room(void)
+{
+    unsigned m = (unsigned)cb_head.outmax, t;
+    if (RNEXT(rhead) == rtail)
+        return 0;
+    if (rhead == rtail) {               /* leer                              */
+        if (rpos > 0U - m)
+            rpos = 0;
+        return 1;
+    }
+    t = roff[rtail];
+    if (rpos > t) {
+        if (rpos <= 0U - m)
+            return 1;
+        if (m > t)
+            return 0;
+        rpos = 0;
+        return 1;
+    }
+    return rpos < t && t - rpos >= m;
+}
+
 unsigned cs_run(int measure)
 {
     unsigned have = 0, off = 0, eof = 0, k, i, t, th = 0, shown = 0, w;
     int rc;
-    rslots = (unsigned char)(0x10000UL / cb_head.outmax);
-    if (rslots > NRING)
-        rslots = NRING;
-    if (!h || rslots < 2)
+    if (!h || cb_head.outmax > 0x8000UL)
         return CSR_NONE;
+    rpos = 0;
     rhead = rtail = rend = rgone = 0;
     cs_gaps = 0;
     cs_ticks = cs_smp = 0;
@@ -354,7 +380,7 @@ unsigned cs_run(int measure)
             if (!eof && have < (unsigned)cb_head.inmin && !(rq.flags & RF_PACKET))
                 continue;               /* Rest der Datei: noch einmal       */
         }
-        if (!measure && RNEXT(rhead) == rtail) {
+        if (!measure && !ring_room()) {
             cs_ticks += (unsigned)(DosQTicks() - t);
             DosSleep(10);
             t = DosQTicks();
@@ -363,7 +389,7 @@ unsigned cs_run(int measure)
         w = measure ? 0 : rhead;
         cb_req->in = cb_in + off;
         cb_req->inlen = have;
-        cb_req->out = cb_pcm + w * (unsigned)cb_head.outmax;
+        cb_req->out = cb_pcm + (measure ? 0 : rpos);
         cb_req->opt = eof ? CD_LAST : 0;
         rc = cb_run(CX_DECODE);
         off += (unsigned)cb_req->used;
@@ -389,8 +415,10 @@ unsigned cs_run(int measure)
                 cs_first();
             shown = 1;
             if (!measure) {
+                roff[w] = rpos;
+                rpos += k + 15 & ~15U;  /* 0: genau am Ende, gleich neu      */
                 rhead = RNEXT(rhead);
-                if (!th && RNEXT(rhead) == rtail) {     /* erst fuellen      */
+                if (!th && !ring_room()) {     /* erst fuellen      */
                     th = 1;
                     if (!ring_start())
                         return CSR_MEM;

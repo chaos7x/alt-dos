@@ -172,7 +172,7 @@ def main():
     # haengt tools/nls.py drv die Sprachteile an
     image_off = (fx_off + (FX_HDR2R if driver else fx_hdr) + 15) & ~15
 
-    flags = (1 if driver else 0) | (2 if lfn else 0) | (4 if bind else 0) | (8 if gap else 0) | (16 if gui else 0) | (32 if nres else 0)
+    flags = (1 if driver else 0) | (2 if lfn else 0) | (4 if bind else 0) | (8 if gap else 0) | (16 if gui else 0) | (32 if nres else 0) | (64 if '--text' in sys.argv else 0)
     if code_size:
         fx = struct.pack('<2sHHHHHHHH', b'CH', 2, image_off, len(image),
                          bss, stack, 0, flags, code_size)

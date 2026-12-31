@@ -16,6 +16,9 @@ msgstr "WAV MID"
 msgid "Dateien"
 msgstr "Files"
 
+msgid "unbekannt"
+msgstr "unknown"
+
 msgid " von "
 msgstr " of "
 
@@ -37,11 +40,20 @@ msgstr " selected"
 msgid "Fehler beim Lesen eines Verzeichnisses."
 msgstr "Error reading a directory."
 
-msgid "Datei ersetzen?\n\n"
-msgstr "Replace file?\n\n"
+msgid "Datei ersetzen?"
+msgstr "Replace file?"
 
-msgid "\n\n(Abbrechen: alle weiteren ohne Frage ersetzen)"
-msgstr "\n\n(Cancel: replace all others without asking)"
+msgid "&Ja"
+msgstr "&Yes"
+
+msgid "&Alle"
+msgstr "&All"
+
+msgid "&Nein"
+msgstr "&No"
+
+msgid "Zu viele Dateien auf einmal ausgewählt."
+msgstr "Too many files selected at once."
 
 msgid "Fehler beim "
 msgstr "Result of "
@@ -229,9 +241,6 @@ msgstr "&Drive:"
 
 msgid "&Quell- und Ziellaufwerk:"
 msgstr "&Source and Target Drive:"
-
-msgid "Alle Daten auf dem DatentrΣger gehen verloren. Fortfahren?"
-msgstr "All data on the disk will be lost. Continue?"
 
 msgid "Der ZieldatentrΣger wird ⁿberschrieben. Fortfahren?"
 msgstr "The target disk will be overwritten. Continue?"
@@ -581,3 +590,72 @@ msgstr "DATEIEN runs only in the desktop (GUI).\r\n"
 
 msgid "Hier ist ein Laufwerk eingehΣngt.\nEs bleibt unverΣndert."
 msgstr "A drive is mounted here.\nIt is left unchanged."
+
+msgid "&DatentrΣger in:"
+msgstr "&Disk In:"
+
+msgid "&SpeicherkapazitΣt:"
+msgstr "&Capacity:"
+
+msgid "Optionen"
+msgstr "Options"
+
+msgid "Da&teisystem:"
+msgstr "File s&ystem:"
+
+msgid "Quick&Format"
+msgstr "Quick&Format"
+
+msgid "S&ystemdateien ⁿbertragen"
+msgstr "Copy &system files"
+
+msgid "Laufwerk "
+msgstr "Drive "
+
+msgid "Standard"
+msgstr "Default"
+
+msgid "Kein Laufwerk, das sich formatieren lΣ▀t."
+msgstr "No drive that can be formatted."
+
+msgid "2,88 MB"
+msgstr "2.88 MB"
+
+msgid "1,44 MB"
+msgstr "1.44 MB"
+
+msgid "1,2 MB"
+msgstr "1.2 MB"
+
+msgid "CMD.EXE /C DISKCOPY "
+msgstr "CMD.EXE /C DISKCOPY "
+
+msgid "C:\\DOS\\FORMAT.EXE ?: /BACKUP"
+msgstr "C:\\DOS\\FORMAT.EXE ?: /BACKUP"
+
+msgid "Beim Formatieren gehen ALLE Daten auf dem DatentrΣger verloren.\n\nLaufwerk "
+msgstr "Formatting will erase ALL data on your disk.\n\nDrive "
+
+msgid " jetzt formatieren?"
+msgstr " format now?"
+
+msgid "FORMAT.EXE lΣ▀t sich nicht starten."
+msgstr "Cannot start FORMAT.EXE."
+
+msgid "Formatieren"
+msgstr "Formatting"
+
+msgid "Bitte warten..."
+msgstr "Please wait..."
+
+msgid "Das Formatieren wurde abgebrochen. Der DatentrΣger ist so nicht verwendbar."
+msgstr "Formatting was cancelled. The disk is not usable as it is."
+
+msgid "Der DatentrΣger wurde nicht formatiert.\n\n"
+msgstr "The disk was not formatted.\n\n"
+
+msgid "Das Formatieren ist abgeschlossen."
+msgstr "Formatting is complete."
+
+msgid "Das Formatieren ist abgeschlossen.\n\nWeitere Diskette formatieren?"
+msgstr "Formatting is complete.\n\nFormat another disk?"

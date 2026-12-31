@@ -163,6 +163,18 @@ static unsigned ticks(void)
     return BIOSW(0x6C);
 }
 
+/* 10-ms-Zaehler, 55 ms je Takt; Bit 16 mitrechnen, sonst springt er
+   stuendlich um die Haelfte */
+static unsigned ticks10(void)
+{
+    unsigned hi, lo;
+    do {
+        hi = BIOSW(0x6E);
+        lo = BIOSW(0x6C);
+    } while (hi != BIOSW(0x6E));
+    return (unsigned)((ulmul(lo, 11) + ((unsigned long)(hi & 1) << 16)) >> 1);
+}
+
 /* ---- Bildschirm --------------------------------------------------------- */
 static unsigned vseg, vcols, vrows, cur_shape, cur_hidden;
 static unsigned save_seg, save_cur;     /* VioSetMode(1): alter Inhalt  */
@@ -631,6 +643,8 @@ static unsigned do_write(unsigned h, unsigned off, unsigned n)
 {
     char __far *s = AP(off);
     unsigned i, k = 0;
+    if (!n)                             /* CX = 0 wuerde die Datei kuerzen */
+        return 0;
     if (!is_con(h)) {
         rclr();
         r.ax = 0x4000;
@@ -1087,12 +1101,14 @@ static unsigned datetime(unsigned off, int set)
         r.cx = (dt[0] >> 9) + 1980;
         r.dx = (((dt[0] >> 5) & 15) << 8) | (dt[0] & 31);
         dos();
+        if (r.ax & 0xFF)                /* AL = FFh: ungueltig           */
+            return FAPI_ERROR;
         rclr();
         r.ax = 0x2D00;
         r.cx = ((dt[1] >> 11) << 8) | ((dt[1] >> 5) & 63);
         r.dx = ((dt[1] & 31) * 2) << 8;
         dos();
-        return 0;
+        return (r.ax & 0xFF) ? FAPI_ERROR : 0;
     }
     rclr();
     r.ax = 0x2A00;
@@ -1558,7 +1574,7 @@ unsigned fapi_dos(unsigned fn, unsigned a1, unsigned a2, unsigned a3)
     case FAPI_VIOSETANSI:   rc = 0; break;
     case FAPI_NET:          rc = net_box(a1, a2, a3); break;
     case FAPI_KLOG:         rc = klog_box(a1, a2, a3); break;
-    case FAPI_QTICKS:       rc = (unsigned)(ulmul(ticks(), 11) >> 1); break;  /* 55 ms -> 10 ms */
+    case FAPI_QTICKS:       rc = ticks10(); break;
 
     /* Tastatur, Maus */
     case FAPI_KBDCHARIN:    rc = kbd_charin(); break;

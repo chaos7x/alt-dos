@@ -132,6 +132,7 @@ int pg_open(const struct prn_set *s, const char *t, int ansi)
     pg_more(&h, sizeof h);
     return 1;
 }
+int pg_bad(void) { return bad; }
 int pg_close(int ok)
 {
     char cmd[2 * FAPI_PATHLEN];
@@ -142,7 +143,8 @@ int pg_close(int ok)
         pg_rec(PGF_END, 0, 0, 0, 0, 0, 0, 0, 0, 0);
     flush();
     is_open = 0;
-    DosClose(fh);
+    if (DosClose(fh))                   /* Platte voll zeigt sich manchmal erst hier */
+        bad = 1;
     if (ok && !bad) {
         /* PRINT /D:LPT1 /N:"Titel" Datei; den Rest weiss es */
         sys_path(cmd, "PRINT.EXE /D:");

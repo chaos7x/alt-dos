@@ -16,8 +16,10 @@ static int ign;
 
 static void oflush(void)
 {
-    if (op)
-        DosWrite(STDOUT, ob, op);
+    if (op && DosWrite(STDOUT, ob, op) != op) {
+        VioWrtTTY("base64: Schreibfehler\r\n", 23);
+        DosExit(1);
+    }
     op = 0;
 }
 

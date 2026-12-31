@@ -47,10 +47,21 @@ teilen sich Zwischendateien).
 | `kern/kopie.sh` | zwei `XCOPY` nebeneinander mit 3, 4 und 16 MB (`SPEICHER="4"`), danach Strom weg | QEMU, Vergleich und `fsck.fat` |
 | `kern/speicher.sh` | voller Speicher und Verkleinern, Größe und Platz der Auslagerungsdatei, EMS mit überlappten Bereichen (4 MB) | QEMU |
 | `kern/zahlen.sh` | `DIR /O:D` nach 16 Uhr, lange MIDI-Spur, Warteschlange, unmögliches Datum | QEMU |
+| `kern/os2.sh NAME [dur wett maus alt]` | OS/2-1.x-Schicht: `OS2DUR` mit fast voller Diskette, CD und Maus, 3000 Threads nacheinander, die übrigen OS/2-Prüfprogramme | QEMU |
 | `kern/lader.sh` | DLL mit zehn Importen, Tabulatoren in der CONFIG.SYS, `TITLE` im Vollbild, Markieren mit der Maus | QEMU, Bilder ansehen |
 | `kern/netz.sh` | 40 Programmstarts vom Netzlaufwerk, offene Dateien am Server (braucht root und `samba`) | QEMU |
-| `gui/w16.sh NAME R_KRNL …` | einzelne Reihen der Win16-Testreihe nebeneinander (`MB=4`, `BPP=8`), Vergleich mit Windows 3.11 | QEMU |
+| `gui/w16.sh NAME R_KRNL …` | einzelne Reihen der Win16-Testreihe nebeneinander (`MB=4`, `BPP=8`, `WININI=` eigene WIN.INI), Vergleich mit Windows 3.11 | QEMU |
+| `gui/w311ein.sh WINDOWS-ORDNER DOS1.img ZIEL` | richtet das eigene Windows 3.11 ohne Eingabe in QEMU ein (rund eine Minute): `win.img`, `boot.img` | QEMU |
+| `W311=win.img DOS=boot.img gui/w311.sh NAME R_GD2 …` | dieselben Reihen unter echtem Windows 3.11, liefert neue Sollwerte | QEMU |
+| `gui/prog.sh NAME druck.c` (oder `zweidlg.c`) | Druckausgaben aller sieben Drucker samt zwei Aufträgen zugleich; zwei Programme mit offenen Standarddialogen | QEMU |
+| `NETZ=1 gui/prog.sh NAME wsock.c` | Windows Sockets: Verbinden, Annehmen, Warten mit Fenster, UDP; hinter jedem Wert steht der erwartete | QEMU |
+| `gui/datei.sh NAME` | Datei-Manager mit Tasten: Verschieben mit „Nein“, Verzeichnis in sich selbst, 300 Dateien auf einmal | QEMU |
+| `gui/hilfe.sh NAME` | Hilfe (eigene Hilfedatei mit mehreren Makros, Drucken, Suchen), Programm-Manager, Schreibprogramm, Task-Manager; Bilder ansehen | QEMU |
+| `gui/zubehoer.sh NAME` | Rechner, Solitär, Notizen, Kartei, Paintbrush, Klangrecorder, Textfenster mit PIF-Datei, Ländereinstellungen; `NUR=ad` nur diese Läufe; Bilder ansehen | QEMU |
+| `gui/w32.sh NAME [GRUPPE …]` | Win32s: `w32dur.c` in neun Gruppen (Dateien, DLLs, Sprache, Laufzeit, Steuerelemente, Anzeige, Ströme, Textfeld, Umbruch); hinter jedem Wert steht der erwartete | QEMU |
+| `gui/w32.sh NAME reihen [K U …]` | die Win32-Reihen `W32?TEST.EXE` aus `\DEMO` gegen `tests/win32/soll*.txt` | QEMU |
 | `cmd/stapel.sh NAME` | Stapelsprache der CMD (Blöcke, `CALL :Marke`, `%~`, `2>`) gegen `cmd/soll/`, Eingabezeile und Verlauf als Bilder; `SOLL=neu` schreibt die Sollwerte neu | QEMU |
+| `cmd/grafik.sh` | grafische Programme aus CMD ohne und mit laufender Oberfläche und über SSH: Bilder ansehen | QEMU |
 | `cmd/voll.sh NAME` | FM (Verschieben mit „Nein“, Ordner in sich selbst, leere Diskette), EDIT, LESS, MSD per Tasten, Dateibefehle der CMD mit `bat/DT.CMD` (Soll steht in den Zeilen `==`) | QEMU, Bilder ansehen |
 | `platte/fdisk.sh NAME [GB]` | FDISK, FORMAT, SYS, CFDISK auf einer leeren zweiten Platte (100 GB, belegt nur wenig); `DREH=…/gross.txt` für 2 TB | QEMU, Bilder ansehen |
 | `platte/backup.sh`, `platte/hpfs.sh` | BACKUP: Schalter, Kurznamen, CD, Lesefehler (blkdebug), HPFS samt RESTORE, leeres Diskettenlaufwerk; vom Netzlaufwerk `EIGEN=…/platte/netz.cmd SERVER=ORDNER kern/netz.sh` | QEMU |
@@ -58,6 +69,8 @@ teilen sich Zwischendateien).
 | `packen/unterdos.sh NAME` | dieselben Programme und MOVE unter reinem DOS (FreeDOS aus `build/freedos.img`) | QEMU |
 | `netz/kabel.sh NAME`, `netz/tcp.sh NAME` | TCPIP.SYS an eigener Gegenstelle: zwei Präfixe, schweigendes DNS, umgezogene Adresse; geschlossenes Fenster (STILL= Sekunden), halb geschlossene Verbindung. `KARTE=ne2000` für 5.x | QEMU |
 | `netz/web.sh NAME` | WGET, CURL, FTP, NC gegen `dienste.py`: Weiterleitungen, 103, Abbruch, fehlende Datei, lange Liste | QEMU |
+| `werkzeug/klein.sh NAME` | kleine Werkzeuge: UNDELETE, AT, XARGS, ICONV, MOVE, REPLACE u. a. mit Leerzeichen im Namen; mit Tasten CHOICE, TIMEOUT, HEXEDIT (Bilder ansehen); `NUR=a` oder `b` | QEMU |
+| `netz/sftp.sh NAME` | SFTP gegen einen eigenen OpenSSH-Server (root, `openssh-server`): 300 Dateien, tiefe Pfade | QEMU |
 | `netz/feuer.sh NAME` | FIREWALL SAVE mit einer Regeldatei über 4 KB | QEMU |
 | `reg/reg.sh NAME` | REG und REGSRV: alle Wertarten, lange Werte, falsche Eingaben, Export nach drei Neuladen gleich | QEMU |
 | `smb/smb.sh NAME NR` | Netzlaufwerk an Samba: 3000 Dateien, Kurznamen, Zeiten, volle Platte; `SCHNITT=BYTES` trennt einmal mitten im Schreiben, `ENC=1` verschlüsselt (`CIPHER=`), `SPEICHER=2` mit Auslagern, `NR` 1 bis 9 für Läufe nebeneinander, `KARTE=ne2000` für 5.x (root, `samba`) | QEMU |
@@ -69,6 +82,7 @@ teilen sich Zwischendateien).
 | `box/boxbios.sh` | BIOS-Dienste der DOS-Box (Cursor, INT 10h/13h/16h) | 86Box |
 | `box/dos.sh` | DOS-Aufrufe, DPMI und VGA-Register nach einem Sitzungswechsel in der DOS-Box | QEMU, mit Anzeige und Maschine 86Box |
 | `ton/mksf2.py`, `ton/mpu.asm` | Klangbank `BANK.SF2` und `BANK.MID` erzeugen, MIDI aus der DOS-Box; mit `MEHR=` und `ZEILE=` an `ton/start.sh` | 86Box |
+| `box/voll.sh NAME` | mehrere DOS-Boxen füllen gleichzeitig ihren ganzen Speicher, 2 und 4 MB, mit und ohne Auslagerungsdatei; `HAELT=50`: vier Boxen mit 2 MB dürfen langsam sein, aber nie stehen (gegenseitiges Warten beim Auslagern, 6.9) | QEMU |
 | `box/es08.sh` | Start von FAT16, FAT32 und HPFS mit einem BIOS, das bei INT 13h/08h ES:DI verändert | QEMU, Bilder ansehen |
 | `box/lauf.sh` mit `CFG2=pnp2.cfg` | zwei ISA-PnP-Soundkarten auf `n386.cfg`: DMA und IRQ in den Startmeldungen (ROMs `sound/creative`) | 86Box |
 | `ton/start.sh` | Soundkarten: fünf Formate spielen und aufnehmen, Töne ausgewertet (braucht `pulseaudio`, numpy) | QEMU, 86Box |
@@ -146,7 +160,24 @@ liegt nicht bei und kommt nie ins Repository, jeder nimmt sein eigenes:
 
 - MS-DOS 6.22 (Disketten) und Windows 3.1 oder Windows für Workgroups 3.11,
   deutsch; die vorhandenen Werte stammen aus WfW 3.11.
-- Platte 127 MB (260/16/63), FAT16; von Diskette 1 starten, `FDISK /MBR`,
+- OLE-Reihen (R_OL2, R_STG) brauchen Windows 3.11 mit OLE 2: aus einem eigenen
+  Office 4.x die DLLs `OLE2 COMPOBJ OLE2CONV OLE2DISP OLE2NLS OLE2PROX STORAGE
+  TYPELIB` und `STDOLE.TLB` nach `WINDOWS\SYSTEM` kopieren, einmal
+  `REGEDIT /S OLE2.REG` aufrufen und `SHARE.EXE` (mit EXPAND aus `SHARE.EX_` von
+  den DOS-Disketten) nach `C:\` legen; `w311.sh` startet SHARE dann selbst.
+  `ARG=" /3"` lässt von R_OL2 nur einen Teil laufen.
+- Die Reihe R_MM braucht Klang: eine Kopie der Platte mit den Treibern aus Windows
+  3.11 in `WINDOWS\SYSTEM` (`SNDBLST2.DRV SNDBLST.DRV MSADLIB.DRV VSBD.386
+  VADLIBD.386`) und in der `SYSTEM.INI` `[drivers]` `wave=sndblst2.drv`,
+  `midi=msadlib.drv`, `[386Enh]` `device=vsbd.386` und `device=vadlibd.386`,
+  `[sndblst.drv]` und `[sndblst2.drv]` je `port=220`, `int=7`, dazu
+  `[mciseq.drv]` `disablewarning=true` in `SYSTEM.INI` und `WIN.INI`; QEMU mit
+  `QX="-audiodev none,id=a -device sb16,audiodev=a,irq=7 -device adlib,audiodev=a"`.
+  Unter AT-DOS schaltet `w16.sh` den Klang selbst ein. Aufnehmen kann nur 86Box
+  (`[Sound]` `sndcard = sb16`, `sound_input_enabled = 1` als `CFG2=`).
+- Am einfachsten mit `gui/w311ein.sh` und `gui/w311.sh` (Tabelle oben): nur der
+  Ordner mit den Windows-Dateien und das Abbild von DOS-Diskette 1 sind nötig.
+- Von Hand: Platte 127 MB (260/16/63), FAT16; von Diskette 1 starten, `FDISK /MBR`,
   `SYS C:`, Dateien kopieren, Setup „Express“. Einzelheiten samt Drucker
   für R_PRN und 256 Farben für R_PAL8:
   `.claude/skills/atdos-qemu-testaufbau/SKILL.md`, `docs/WIN16-TEST.md`.

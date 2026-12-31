@@ -129,6 +129,9 @@ static int ask_line(const char *prompt, char *b, unsigned max)
         VioSetCurPos(rows - 1, 1 + slen(prompt) + n);
         k = KbdCharIn();
         c = (char)k;
+        k >>= 8;
+        if (KEY_EXT((unsigned char)c, k))
+            continue;
         if (c == 13)
             return 1;
         if (c == 27)
@@ -150,13 +153,14 @@ static int hexv(char c)
 
 /* Suchmuster aus sbuf -> pat, Laenge */
 static unsigned char pat[32];
-static unsigned plen;
+static unsigned plen, phex;             /* phex: Muster als Hex (#...)   */
 
 static int make_pat(void)
 {
     unsigned i;
     plen = 0;
-    if (sbuf[0] == '#') {
+    phex = sbuf[0] == '#';
+    if (phex) {
         for (i = 1; sbuf[i] && sbuf[i + 1] && plen < 32; ) {
             int a = hexv(sbuf[i]), b = hexv(sbuf[i + 1]);
             if (a < 0 || b < 0) { i++; continue; }
@@ -178,9 +182,9 @@ static void search(unsigned long from)
     for (p = from; p + plen <= fsize; p++) {
         for (i = 0; i < plen; i++) {
             unsigned char c = BYTE(p + i);
-            if (sbuf[0] != '#' && c >= 'a' && c <= 'z' && pat[i] >= 'A' && pat[i] <= 'Z')
+            if (!phex && c >= 'a' && c <= 'z' && pat[i] >= 'A' && pat[i] <= 'Z')
                 c = (unsigned char)(c - 32);
-            if (sbuf[0] != '#' && pat[i] >= 'a' && pat[i] <= 'z' && c == pat[i] - 32)
+            if (!phex && pat[i] >= 'a' && pat[i] <= 'z' && c == pat[i] - 32)
                 c = pat[i];
             if (c != pat[i])
                 break;
@@ -216,7 +220,10 @@ static int save(void)
         }
         p += n;
     }
-    DosClose(h);
+    if (FAPI_FAILED(DosClose(h))) {
+        scopy(msg, "Schreibfehler.", sizeof(msg));
+        return 0;
+    }
     for (p = 0; p < fsize; p += 8)
         MOD(p) = 0;
     dirty = 0;
@@ -357,10 +364,11 @@ void main(void)
 quit:
         if (dirty) {
             put_at(rows - 1, " Ge\x84ndert - speichern? (J/N, Esc = weiter bearbeiten)                           ", 0x1F);
-            k = KbdCharIn() & 0xFF;
-            if (k == 27)
-                continue;
-            if ((up((char)k) == 'J' || up((char)k) == 'Y') && !save())
+            do {                        /* andere Tasten verwerfen nichts */
+                k = KbdCharIn();
+                c = up((char)k);
+            } while (k && c != 27 && c != 'J' && c != 'Y' && c != 'N');
+            if (c == 27 || ((c == 'J' || c == 'Y') && !save()))
                 continue;
         }
         break;

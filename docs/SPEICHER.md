@@ -808,6 +808,14 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   `stk_in` in `v86.c` holt die Stapelseite deshalb vor jedem Rücksprung in
   die Box (Falle und Takt). Watcom wirft Lesezugriffe ohne Ziel trotz
   `volatile` weg, daher `#pragma aux touch2`.
+  30.12.2026: (8) Stillstand mit vier Boxen und 2 MB,
+  weil ein Task ohne Kontext `klock` nicht abgab (`docs/BIGLOCK.md`,
+  „Auslagerungsdatei“, auch in 6.8.2). (9) Nur 6.9: `swap_outr` prüfte jeden Eintrag einzeln über
+  `pte_at`; fand es nicht gleich acht Seiten, suchte der Prozessor fast nur
+  noch. `next_p` springt jetzt in der eingeblendeten Tabelle zur nächsten
+  Seite im RAM: vier Boxen, die mit 2 MB ihren ganzen Speicher benutzen,
+  brauchen in QEMU meist rund 15 statt 25 bis über 75 Sekunden, auf dem
+  386SX/40 in 86Box der ganze Prüflauf 141 statt 273 Sekunden.
 
 ## Arbeitspuffer zurückgeben (`SEG_FRESH`, 6.7, 24.12.2026)
 

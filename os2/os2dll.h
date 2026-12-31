@@ -112,6 +112,7 @@ USHORT os2_err(unsigned r, USHORT allg);
    (os2/nampipes.c, DosRead/DosWrite) */
 void hnew(USHORT h, unsigned mode);     /* doscalls.c: neues Handle     */
 void com_note(USHORT h, PSZ name);      /* dosmisc.c: serielle Anschluesse  */
+void com_dup(USHORT h, USHORT neu);
 unsigned com_read(USHORT h, PVOID buf, USHORT cb, PUSHORT got, unsigned volatile *sig);
 unsigned com_ioctl(PVOID data, PVOID parm, USHORT func, USHORT cat, USHORT h);
 extern unsigned os2_nsig;               /* dosproc.c: zugestellte Signale  */
@@ -129,7 +130,7 @@ void __far __loadds os2_missing(unsigned ord);
 unsigned os2_strlen(const char __far *s);
 
 /* DOSCALLS: PID (Taskplatz + 1) und TID (1 = erster Thread) */
-USHORT os2_pid(USHORT __far *parent);
+USHORT os2_pid(void);
 USHORT os2_tid(void);
 
 #endif

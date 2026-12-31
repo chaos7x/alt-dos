@@ -265,9 +265,11 @@ struct timeb { time_t time; u16 ms; short tz, dst; };
 CRT void C _ftime(struct timeb *b)
 {
     SYSTEMTIME s;
+    FILETIME f;
     struct tm *t;
-    GetSystemTime(&s);
-    b->time = time(0);
+    GetSystemTime(&s);                  /* beides aus derselben Ablesung  */
+    SystemTimeToFileTime(&s, &f);
+    b->time = ft2time(&f);
     b->ms = s.wMilliseconds;
     t = localtime(&b->time);
     b->tz = (short)(_timezone_dll / 60);

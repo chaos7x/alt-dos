@@ -189,9 +189,11 @@ static int put(struct wnd *w, struct med *e, const char *s, int n)      /* statt
 {
     int lo = e->a < e->b ? e->a : e->b, hi = e->a < e->b ? e->b : e->a, r = row(e, lo), was = e->nl;
     char *t;
-    if (e->n - (hi - lo) + n > e->limit)
+    if (n && e->n - (hi - lo) + n > e->limit) {
         n = e->limit - e->n + (hi - lo);
-    n = n < 0 ? 0 : n;
+        if (n <= 0)                     /* voll: die Auswahl bleibt stehen */
+            return 0;
+    }
     if (!n && lo == hi)
         return 0;
     t = GuiAlloc((unsigned)(e->n - (hi - lo) + n + 1));
@@ -260,11 +262,10 @@ static int word(struct med *e, int i, int d)
     }
     return i;
 }
-static void copy(struct med *e)
+static BOOL copy(struct med *e)          /* 0 = nichts in die Ablage gekommen */
 {
     int lo = e->a < e->b ? e->a : e->b, hi = e->a < e->b ? e->b : e->a;
-    if (hi > lo)
-        GuiSetClipboardData(CF_TEXT, e->s + lo, (unsigned)(hi - lo));
+    return hi > lo && GuiSetClipboardData(CF_TEXT, e->s + lo, (unsigned)(hi - lo));
 }
 static void paste(struct wnd *w, struct med *e)
 {
@@ -391,7 +392,8 @@ long med_proc(HWND h, WORD m, WORD wp, DWORD lp)
     case EM_GETSEL:
         return (long)MAKELONG(e->a < e->b ? e->a : e->b, e->a < e->b ? e->b : e->a);
     case EM_SETSEL: {
-        int a = (int16_t)LOWORD(lp), b = (int16_t)HIWORD(lp);
+        int a = LOWORD(lp) == 0xFFFF ? -1 : (int)LOWORD(lp),
+            b = HIWORD(lp) == 0xFFFF ? -1 : (int)HIWORD(lp);
         if (a < 0)
             e->a = e->b;
         else {
@@ -447,7 +449,8 @@ long med_proc(HWND h, WORD m, WORD wp, DWORD lp)
         copy(e);
         return 0;
     case WM_CUT:
-        copy(e);
+        if (!copy(e))                   /* sonst waere der Text weg */
+            return 0;
         /* fall through */
     case WM_CLEAR:
         if (!ro && put(w, e, "", 0))

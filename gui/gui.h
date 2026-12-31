@@ -163,6 +163,14 @@ extern struct wtask wt[NWT];
 /* aktuelles Laufwerk und Verzeichnis je Programm (krnl.c) */
 void cd_sync(void);             /* vor jedem relativen Pfad              */
 void cd_note(void);             /* nach DosChDir/DosSelectDisk           */
+/* Stand je Standarddialog (commdlg.c, print.c) */
+struct stk { void FAR *p; WORD n; void FAR *p2; WORD n2; HWND cur; };
+#define ST_PEND 0xFFFFu         /* angelegt, Fenster noch unbekannt      */
+int  st_new(struct stk FAR *k);
+int  st_use(struct stk FAR *k, HWND d);
+void st_end(struct stk FAR *k, HWND d);
+void cd_task_end(int t);
+void prn_task_end(int t);       /* print.c                               */
 void cd_new(int t);             /* neues Programm: wie der Aufrufer      */
 /* Nachrichtenschlangen aller Tasks in einem eigenen Segment (in DGROUP
    waren es 10 KB): TQ(k) = Schlange der Task k (struct wtask *) */
@@ -235,6 +243,11 @@ void th_notify(WORD id, DWORD d);            /* TOOLHELP-Meldung (thelp.c) */
 void th_loadseg(int m, int s);               /* NFY_LOADSEG                */
 void th_drop_task(int t);
 void th_drop_sel(WORD sel);
+void kx_drop_sel(WORD sel);              /* k16x.c, bei w16_free          */
+void cdr_drop_sel(WORD sel);             /* krnl.c                        */
+DWORD app_compat(int t);                 /* k16x.c: GetAppCompatFlags     */
+#define GC_WINNT 0x01000000UL            /* unser Bit: GetWinFlags meldet NT */
+void mpi_drop(WORD ds);                  /* k16x.c: Instanz ist zu Ende   */
 void th_set_parent(int t, int p);
 WORD th_parent(int t);
 extern WORD __far tdb_sel[];            /* Selektoren der Task-Tabellen   */
@@ -312,6 +325,8 @@ void  lib_wep(int m);               /* krnl.c: WEP einer DLL rufen          */
 #define OWN_MOD 0x40
 void  own_set(WORD sel, BYTE o);     /* main.c */
 BYTE  own_get(WORD sel);
+BYTE  own_fl(WORD sel);
+void  own_flset(WORD sel, BYTE m, WORD on);
 WORD  own_mod(WORD h);                         /* Besitzer: Modul (main.c) */
 extern WORD __far ownt_n;            /* so viele Selektoren sind erfasst      */
 void  bm_keepfree(void);            /* gdi.c */
@@ -780,6 +795,7 @@ void  mm_pump_b(int busy);                       /* ebenso, Programme liefen */
 void  mm_task(int t);                            /* GetMessage: Rueckrufe */
 int   mm_has_work(int t);
 void  mm_task_end(int t);
+void  vid_task_end(int t);              /* msvideo.c                      */
 void  mm_task_move(int t, int p);      /* Thread t -> Programm p         */
 void  mm_task(int t);                   /* faellige Rueckrufe             */
 int   mm_has_work(int t);
@@ -802,6 +818,7 @@ short API MessageBox(HWND owner, LPCSTR text, LPCSTR cap, WORD type);
 BYTE  ansi2oem(BYTE c);
 void  clip_wdestroy(HWND h);                    /* clipbd.c */
 char FAR *clip_text(void);
+void  lb_text(HWND h, short i, LPSTR d, WORD n);    /* dlg.c */
 extern BYTE ew_down;                    /* ExitWindows: 1 aus, 2 Neustart */
 int   sys_key(WORD k);                  /* Tasten vom Kernel (clipbd.c)   */
 void  cad_key(void);                    /* Strg+Alt+Entf (user2.c)       */

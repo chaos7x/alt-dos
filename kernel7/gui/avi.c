@@ -143,8 +143,14 @@ static void index1(uint32_t at, uint32_t sz, uint32_t movi, int vs, int as)
         for (k = 0, e = a.rb; k < n; k++, e += 16) {
             uint32_t len = le(e + 12) & ~KEY;
             int t = kind(le(e), vs, as);
-            if (base == NONE)
+            if (base == NONE) {        /* dort nachsehen: nach einem Fuellstueck liegt auch die
+                                 * erste Stelle ab "movi" hinter movi */
+                uint32_t id = 0;
                 base = le(e + 8) < movi ? movi : 0;
+                if (!base && !(file_at(a.file, le(e + 8), &id, 4) && id == le(e)) &&
+                    file_at(a.file, movi + le(e + 8), &id, 4) && id == le(e))
+                    base = movi;
+            }
             if (t && !add(t == 1 ? &a.vt : &a.at, le(e + 8) + base + 8,
                           len | (t == 1 && (le(e + 4) & 16) ? KEY : 0)))
                 return;

@@ -275,7 +275,9 @@ Weiterarbeit der 286-Linie (freigegeben: `5.0` bis `5.8`, neueste: `v5.8`).
   Programm selbst. Aufrufe ohne Ergebnis werden gebündelt, ein Umlauf
   kostet in QEMU ~0,1 ms. Texte ANSI, `GuiOemToAnsi` für FAPI-Namen. Endet
   ein Programm hart, verschwinden seine Fenster. `mkfx --gui` markiert
-  solche Programme, die GUI startet sie ohne eigene Sitzung. Test
+  solche Programme, die GUI startet sie ohne eigene Sitzung. In CMD genügt
+  der Name: Läuft die Oberfläche nicht, startet sie mit (6.9, 30.12.2026,
+  auch für Win16; über SSH kommt eine Meldung). Test
   `\DEMO\GTEST.EXE`; Entwurf `docs/GUI-NATIV.md`. Seit 23.12.2026 (6.7)
   mit Zwischenablage (`apps/guiclip.c`: Text, eigene Formate, Blöcke über
   64 KB, auf Abruf) und `GuiUnregisterClass`, Test `\DEMO\CLIPTEST.EXE`
@@ -302,7 +304,7 @@ Weiterarbeit der 286-Linie (freigegeben: `5.0` bis `5.8`, neueste: `v5.8`).
   wiederherstellen“ ergänzt fehlende Gruppen und Programme der
   Grundausstattung, eigene bleiben (6.7). Gruppe „Verwaltung“ wie bei
   Windows NT (6.7): Festplatten-, Geräte- und Task-Manager, Systeminfo
-  (seit 6.8 „Diagnose“).
+  (seit 6.8 „Diagnose“), seit 6.9 auch der Registrierungs-Editor.
   Seit 24.12.2026 dürfen
   Einträge auch auf Dokumente zeigen (`Beispiel.XLS`): sie öffnen das
   zugeordnete Programm und zeigen dessen Symbol; läuft es schon, bekommt
@@ -313,11 +315,13 @@ Weiterarbeit der 286-Linie (freigegeben: `5.0` bis `5.8`, neueste: `v5.8`).
   Programm-Manager und `ShellAbout` der Win16-Programme zeigen Version,
   Prozessor, Arbeitsspeicher gesamt und frei, freie Auslagerung und die
   freien Systemressourcen (`docs/GUI-NATIV.md` „Info-Fenster“); seit
-  26.12.2026 (6.8) mit dem echten Prozessornamen („Pentium II“)
+  26.12.2026 (6.8) mit dem echten Prozessornamen („Pentium II“),
+  seit 30.12.2026 (6.9) mit der Build-Nummer hinter der Version
 - Zubehör aus osFree (21.12.2026, `osfree/README.md`): Kartei
-  (`CARDFILE.EXE`), Reversi (`REVERSI.EXE`), Minesweeper (`WINMINE.EXE`)
-  und Paintbrush (`PBRUSH.EXE`) – echte Win16-Programme, Quelltext im
-  Repository (BSD-3-Clause bzw. LGPL-2.1-or-later). Im
+  (`CARDFILE.EXE`) und Paintbrush (`PBRUSH.EXE`) – echte Win16-Programme –,
+  Reversi (`REVERSI.EXE`) und Minesweeper (`WINMINE.EXE`), seit 6.9
+  (30.12.2026) eigene Programme der Oberfläche auf Deutsch und Englisch.
+  Quelltext im Repository (BSD-3-Clause bzw. LGPL-2.1-or-later). Im
   Programm-Manager unter „Zubehör“ und „Spiele“. Auf der Platte und
   Setup-Diskette 8 (Paintbrush 5). Kartei und (seit 6.8) Paintbrush sind deutsch, mit
   `SET LANG=EN` Paintbrush englisch
@@ -329,7 +333,8 @@ Weiterarbeit der 286-Linie (freigegeben: `5.0` bis `5.8`, neueste: `v5.8`).
   Drucken, Nachfrage bei Änderungen
 - Neues Zubehör (6.8, 26.12.2026, eigene Programme, Setup-Diskette 3,
   `docs/GUI-NATIV.md` „Zubehör 6.8“): Zeichentabelle (`CHARMAP.EXE`),
-  Ablage-Betrachter (`CLIPBRD.EXE`, liest und schreibt `.CLP`), Solitär
+  Ablage-Betrachter (`CLIPBRD.EXE`, liest und schreibt `.CLP`, seit 6.9
+  FAPI statt Win16), Solitär
   (`SOL.EXE`), Terminal (`TERMINAL.EXE`, COM1–COM9, VT100, XMODEM,
   seit 27.12.2026 auch SSH und Telnet mit gespeicherten Verbindungen),
   Kalender (`CALENDAR.EXE`, Termine, Wecker, liest und schreibt `.CAL`),
@@ -350,14 +355,17 @@ Weiterarbeit der 286-Linie (freigegeben: `5.0` bis `5.8`, neueste: `v5.8`).
   Code, FX-Prozess mit langen Namen): Laufwerksleiste, mehrere
   Verzeichnisfenster (MDI) mit Ordnerbaum, eigener Dateiliste (Symbole,
   Spalten, Mehrfachauswahl mit Umschalt/Strg) und verschiebbarer Teilung,
-  Statuszeile wie WINFILE; Ziehen und Ablegen zwischen Fenstern, auf
+  Statuszeile wie WINFILE, im Baum hinter dem Laufwerk das Dateisystem wie
+  bei NT (`C:\ - FAT32`, 6.9); Ziehen und Ablegen zwischen Fenstern, auf
   Ordner, Laufwerke und Programme (Strg kopiert, Alt/Umschalt verschiebt);
   Menüs Datei/Datenträger/Verzeichnisse/Ansicht/Optionen/Fenster wie
   WINFILE: Öffnen, Bearbeiten (F12), Verschieben (F7), Kopieren (F8),
   Zwischenablage (Strg+C/X/V), Löschen, Umbenennen (F2), Eigenschaften
   (Alt+Eingabe), Ausführen, Zuordnen (WIN.INI), Verzeichnis erstellen,
   Suchen (Strg+F), Dateien auswählen, Cmd Shell (Strg+K), Gehe zu
-  (Strg+G), Datenträger kopieren/benennen/formatieren; Ansicht Name/alle/
+  (Strg+G), Datenträger kopieren/benennen/formatieren
+  (seit 30.12.2026 Dialog wie NT: Laufwerk, Kapazität nach Laufwerksart,
+  Bezeichnung, Dateisystem, QuickFormat, mit Fortschritt); Ansicht Name/alle/
   bestimmte Angaben, Sortierung nach Name/Typ/Größe/Datum (natürliche
   Sortierung), Angaben auswählen (Muster, Typen, versteckte); Optionen
   Bestätigen, Leisten, Symbol nach Programmstart, Einstellungen und
@@ -2242,7 +2250,7 @@ Weiterarbeit der 286-Linie (freigegeben: `5.0` bis `5.8`, neueste: `v5.8`).
   eine eigene Sitzung. Die Box bleibt danach geparkt offen (wie NTVDM bei
   NT): FreeDOS startet nur beim ersten DOS-Programm eines Befehlsinterpreters,
   jedes weitere läuft ohne neuen Start; endet der Befehlsinterpreter, wird
-  ihr Speicher (≈ 660 KB) frei; MEM zeigt ihn als „DOS-Boxen“. In der Box
+  ihr Speicher frei (seit 6.9 nur, was die Programme benutzen, mit COMMAND.COM ≈ 250 KB, vorher ≈ 750 KB); MEM zeigt ihn als „DOS-Boxen“. In der Box
   sind A:/B: die Disketten von AT-DOS (das Startabbild braucht sie nach dem
   Start nicht mehr), PATH ist `X:\DOS\MDOS;X:\DOS` (X: = Startlaufwerk;
   `\DOS\MDOS` ist wie `\OS2\MDOS` bei OS/2 das Verzeichnis der DOS-Seite,
@@ -2484,7 +2492,7 @@ Denselben Hinweis tragen seit 6.8 auch die NE- und PE-Dateien des Systems
 (GUI.EXE, WIN16.DLL, WIN32S.DLL, die OS/2-DLLs, die Druckmodule, KERNEL32.DLL
 und die übrigen 32-Bit-DLLs; `tools/nestub.asm`, `option stub=` in build.sh)
 statt „This is an OS/2 executable“ aus wlink. Win16-Programme wie Kartei
-und Reversi behalten den Hinweis auf Windows, denn dort laufen sie auch.
+und Paintbrush behalten den Hinweis auf Windows, denn dort laufen sie auch.
 
 **Gebundene Programme laufen auch unter MS-DOS** – wie die Family API von
 OS/2 mit `BIND`: Statt der Meldung tragen sie den FAPI-Stub (`stub/`,
@@ -3134,14 +3142,15 @@ Spielen, `/R:700`) – Beispiele in `\DEMO`: `SOUND.WAV`, `ODE.MID`,
 `ODE.IMF` (Ode an die Freude) –, dazu (6.9, 30.12.2026) MP3 und
 MP2 über den 32-Bit-Dekoder `\DOS\SYSTEM\MP3.COD` (`/H` halbe Abtastrate,
 `/M` Mono, `/T` Rechenzeit messen, `docs/CODEC.md`), ebenso M4A (AAC-LC,
-ALAC), AAC, FLAC und Ogg Vorbis über `\DOS\SYSTEM\AV.COD` (libavcodec aus
+ALAC), AAC, FLAC, Ogg Vorbis, Opus und WMA 1/2 über `\DOS\SYSTEM\AV.COD` (libavcodec aus
 FFmpeg 8.0, LGPL-2.1+, braucht einen 486 mit Koprozessor, flüssig ab
 Pentium, `docs/CODEC-AV.md`). Beide spielt auch die Medienwiedergabe, mit
 Zeit und Springen. Welche Dateileser (`*.RDR`) und Dekoder (`*.COD`) es
 gibt, zeigt und ändert `CODECS` (`/ADD`, `/OFF`, `/DEL`; Registry
 `…\Control\MediaCodecs`, `docs/CODEC.md` „Codec-Dienst“). Verdichtete
 WAV-Dateien (MS- und IMA-ADPCM, A-law, u-law, MP3) spielen beide ebenso
-(`WAVE.COD`); Win16-Programme bekommen dieselben Dekoder über den Audio
+(`WAVE.COD`), auch WAV und AIFF mit PCM bis 32 Bit und Gleitkomma, bis
+acht Kanäle und über 48 kHz (ausgegeben wird 16 Bit Stereo); Win16-Programme bekommen dieselben Dekoder über den Audio
 Compression Manager (`MSACM.DLL`, nur dekodieren). Dieselben Formate
 nehmen auch der Ton von AVI-Videos, `waveOut`, MCI und die Systemklänge
 (`WAVEDEC.DLL`), und die Systemsteuerung verwaltet die Module mit dem Symbol

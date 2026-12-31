@@ -227,7 +227,8 @@ static BOOL write_rec(void)
     for (i = 0; i < nmac && ok; i++)
         ok = DosWrite(h, &mac[i], sizeof(mac[0])) == sizeof(mac[0]) &&
              fio(h, SEL(&mac[i]), 0, mbytes(&mac[i]), 1);
-    DosClose(h);
+    if (FAPI_FAILED(DosClose(h)))
+        ok = 0;
     return ok;
 }
 /* gelesenes Makro pruefen: Texte beendet, Fenster vorhanden */
@@ -873,6 +874,8 @@ static void command(WORD id)
 {
     static char f[FAPI_PATHLEN];
     WORD i = sel();
+    if (id == ID_NEW || id == ID_OPEN || id == ID_MERGE || id == ID_DEL)
+        play_stop();                    /* das laufende Makro koennte weg */
     switch (id) {
     case ID_NEW:
         if (ask_save()) {

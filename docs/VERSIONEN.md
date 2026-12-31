@@ -38,6 +38,8 @@ Seit 29.12.2026 lassen sich Win16-Programme getrennt von der Oberfläche
 ausführen, je Programm mit einem Haken wie bei Windows NT oder für alle mit
 `SET WIN16PROC=1` (Vorgabe aus, vorher als Versuch 6.99 geplant,
 `docs/ZWEI-PROZESSE.md`).
+Seit 30.12.2026 belegt eine DOS-Box ihre 640 KB erst bei Benutzung (mit
+COMMAND.COM 252 statt 756 KB, `docs/DOSBOX.md`).
 Seit 30.12.2026 gibt es Treiber für Soundkarten am PCI-Bus: `ES137X.SYS`,
 `AC97.SYS`, `HDA.SYS`, `CMI8X38.SYS`, `SOLO1.SYS`, `AWE64D.SYS`,
 `AU8830.SYS` und `YMF7XX.SYS` (Yamaha nur in 86Box, echte Karten brauchen
@@ -72,6 +74,11 @@ die Modi der Karte erst dann abgefragt wurden (6.x: Hunderte BIOS-Aufrufe,
 bei denen eine Matrox nichts zeigt; 5.x: die Modi werden dabei probeweise
 eingestellt). Die Oberfläche fragt jetzt schon beim Start, der Kernel merkt
 sich die Liste (`docs/TREIBER.md`, Matrox, Nachtrag 30.12.2026).
+
+Hinweis „Für DOS-Programme fehlt noch BOXCODE.BIN“ am Ende von SETUP
+(30.12.2026, vom Nutzer gemeldet, auch in 6.8.2; 5.8 nicht betroffen): er war
+falsch, SETUP kopiert die Datei gleich nach `SYS`. Geprüft in QEMU von der
+Setup-CD (FAT neu und aktualisiert, HPFS), DOS-Box danach in Ordnung.
 
 Lange Pfade beim Öffnen aus der Oberfläche (30.12.2026, vom Nutzer gemeldet:
 MP3 in einem tiefen Ordner, 163 Zeichen; auch in 6.8.2 und 5.8.1): ein Programm
@@ -539,6 +546,268 @@ Teil 20 (30.12.2026), Registry, SMB und Domäne:
 Geprüft alt gegen neu in QEMU, gegen Samba (offen und verschlüsselt, mit
 abgeschnittener Verbindung) und eine Samba-Domäne (`reg/`, `smb/` unter `tests/durchsicht/`).
 
+Teil 21 (30.12.2026), Zeichenschicht (GDI) gegen ein echtes Windows 3.11:
+- Zeichnen mit gespiegelter oder vergrößerter Abbildung: Rechtecke, Blöcke und Linien lagen bei
+  y nach oben einen Punkt daneben, `FloodFill` füllte zu wenig oder zu viel. Große
+  gerasterte Flächen behielten beim Füllen Löcher, `FloodFill` fehlte in Metadateien.
+  Große Flächen füllen sich auf dem 386 in Sekunden statt Minuten.
+- Stifte über 255 Punkte Breite wurden dünn, Vielecke über 256 Punkte und solche mit vielen
+  Teilen blieben unvollständig. Vieleckregionen sind Vielecke, vorher nur ihr Rechteck.
+- `SaveDC` sichert bis 128 Stufen (vorher 16 für alle Programme zusammen) und stellt auch
+  Bitmap und Region wieder her. Eine Bitmap lässt sich wie bei Windows nur in einen DC wählen,
+  und mit einer gelöschten zeichnet ein DC nicht mehr auf den Bildschirm.
+- Die Systemschrift beachtet Abbildung, Zeichenabstand, `lpDx` und Blocksatz.
+- Metadateien und Schwarzweißbilder über 64 KB, Bilder mit Palettennummern
+  (`DIB_PAL_COLORS`), 64 statt 8 Paletten gleichzeitig.
+- In `gui/` gibt es keine Ausnahme, die an einem Programmnamen hängt; nach
+  WIN.INI `[Compatibility]` war deshalb nichts auszulagern.
+
+Geprüft gegen Windows 3.11 mit der neuen Messreihe R_GD2 (vorher 106 Abweichungen, jetzt
+keine ungeklärte) und alt gegen neu mit allen übrigen Reihen in QEMU, dazu 86Box
+(386DX/40 mit 4 MB, P3B-F mit Matrox).
+
+Teil 22 (30.12.2026), Fenster, Menüs, Textfelder und Dialoge gegen ein echtes Windows 3.11:
+- Textfelder: sehr lange Texte (nahe 64 KB) liefen über, Rückgängig und Einfügen meldeten
+  sich nicht beim Programm, Doppelklick nimmt das Leerzeichen dahinter mit.
+- Listen: keine Grenze bei 500 Einträgen mehr, lange Einträge kommen ganz zurück, Meldungen
+  kommen erst beim Loslassen der Maus, Umlaute beim Suchen mit der Tastatur.
+- Menüs bis 250 Einträge und mit langen Texten; `ModifyMenu` gab das alte Untermenü nicht frei.
+- Knöpfe: Herausziehen, Verlust des Fokus, Leertaste und Doppelklick wie unter Windows. Der
+  schwarze Rand des Vorgabeknopfs lag außerhalb des Fensters und war nie zu sehen.
+- Meldungsfenster: zweiter und dritter Knopf als Vorgabe, Tab, Pfeiltasten, Kürzel aus dem
+  Text; zwei Programme können gleichzeitig fragen, ohne ihre Antworten zu vertauschen.
+- Fenster: Reihenfolge samt zugehöriger Fenster, `SetWindowPos` hinter ein anderes Fenster,
+  Aufräumen nach abgelehntem `CreateWindow`, `FindWindow` nennt das oberste.
+- Bildlaufleisten mit großen Bereichen und beim Ziehen; Mausbewegungen stauen sich nicht mehr.
+- `DrawText` bis 1024 Zeichen je Zeile (vorher 160), `SetCommState` mit `CBR_*` und
+  Markierungs-Parität.
+- In `gui/` hängt auch in diesen Dateien keine Ausnahme an einem Programmnamen.
+- `RICHED32.DLL` liegt seitdem auf Diskette 8, Diskette 3 war voll.
+
+Geprüft gegen Windows 3.11 mit der neuen Messreihe R_US2 (316 Werte gleich, keine
+Abweichung), alt gegen neu mit allen übrigen Reihen und mit Word 6, Excel 5 und
+PowerPoint 4 in QEMU, dazu 86Box (386DX/40, P3B-F mit Matrox).
+
+Teil 23 (30.12.2026), Win16-Kernel, Programmlader, Zwischenablage, DDE und Registrierung
+gegen ein echtes Windows 3.11:
+- Lokale Halde: ging nach dem Volllaufen nie wieder auf, doppeltes Freigeben beschädigte den
+  Nachbarn, Verkleinern und Vergrößern an Ort und Stelle, verwerfbare Blöcke.
+- Globaler Speicher: Blöcke bis 16 MB (vorher 4), Merkmale (verwerfbar, geteilt) je Block statt
+  in einer Liste mit 16 Plätzen, `GlobalReAlloc` ändert bei einem Fehler nichts mehr.
+- Dateien: `OpenFile` mit richtigen Fehlernummern, Datum, Laufwerksart; „.“ und „..“ in
+  Pfaden; Attribute beim Anlegen; Zeit und Attribut über das Handle; Fehler beim Schließen
+  kommen an.
+- Dateisuche: bis 32 Suchen gleichzeitig, ohne sich zu stören.
+- INT 21h: Datum und Uhrzeit stellen, Landesdaten, PSP, Fehlerklassen, Fehler 6 bei
+  ungültigem Handle.
+- Endet ein Programm oder eine DLL, bleiben keine Zeitgeber, Rückrufe und
+  `MakeProcInstance`-Plätze zurück.
+- Lader: Importnamen bis 127 Zeichen.
+- Registrierung der Oberfläche: wird erst neben der alten Datei geschrieben und dann getauscht;
+  bei voller Platte bleibt die alte.
+- Zwischenablage und DDE: nicht gelieferte Formate verschwinden, abgelehnte Blöcke werden
+  freigegeben.
+- Ausnahmen je Programm stehen seitdem in der `WIN.INI`, `[Compatibility]`, wie bei
+  Windows (`docs/GUI-WIN16.md` „Ausnahmen je Programm“).
+
+Geprüft gegen Windows 3.11 mit der neuen Messreihe R_KR2 (155 Werte gleich, 5 gewollt
+anders, keiner ungeklärt), alt gegen neu mit allen übrigen Reihen in QEMU, dazu Word 6,
+Excel 5, PowerPoint 4, Notepad und Datei-Manager, und in 86Box (386DX/40 mit 4 MB, P3B-F
+mit Matrox). Mit `FILES=30` bekommt R_KR2 auf dem 386 nur 25 statt 30 Dateien auf einmal;
+das ist die Grenze der CONFIG.SYS.
+
+Teil 24 (31.12.2026), Schriften, Drucken und Standarddialoge der Oberfläche
+gegen ein echtes Windows 3.11:
+- Standarddialoge (Öffnen, Suchen, Farbe, Schrift, Drucken): Zwei Programme mit gleichzeitig
+  offenen Dialogen überschrieben einander die Einstellungen; das zweite bekam „OK“ ohne
+  Dateinamen. Jetzt hat jeder Dialog seinen eigenen Stand.
+- Öffnen und Speichern: Pfad und „Datei gibt es nicht. Neu anlegen?“ werden geprüft wie
+  verlangt, schreibgeschützte Ziele abgelehnt, eigene Dateitypen, Muster mit Pfad, Fehlernummern;
+  der Dateityp lässt einen getippten Namen stehen.
+- Schrift: Größe außerhalb der Grenzen und unbekannte Namen werden gemeldet.
+- Zwei Druckaufträge zugleich vermischten ihre Ausgabe. Bis zu zwölf Druckerkontexte
+  (vorher vier); endet ein Programm mitten im Auftrag, wird dieser verworfen.
+- Hoch-/Querformat zwischen zwei Seiten (`ResetDC`) kam beim Laser- und Farbdrucker nicht an.
+- Volle Platte oder ein Fehler beim Spoolen wird dem Programm gemeldet; Ausgabedateien wie
+  `LPTEST.PRN` gelten nicht mehr als Anschluss.
+- Drucken-Dialog: ungültige Exemplare und Seiten werden abgelehnt, Exemplare druckt entweder das
+  Programm oder der Drucker, nie beide.
+- TrueType: verkleinerte, gedrehte und gespiegelte Teile zusammengesetzter Zeichen; eine
+  entfernte Schrift lässt sich wieder anmelden, `RemoveFontResource` meldet Unbekanntes.
+
+Geprüft gegen Windows 3.11 mit der neuen Messreihe R_PR2 (300 Werte gleich, 38 gewollt
+anders oder von der Maschine abhängig, keiner ungeklärt), alt gegen neu mit allen übrigen
+Reihen und den Druckausgaben aller sieben Drucker in QEMU (`tests/durchsicht/gui/prog.sh`), dazu
+Write, Word 6 und Excel 5, und R_PR2 in 86Box (386DX/40 mit 4 MB; vier Werte zur Testschrift weichen dort ab, weil sie
+im Systemordner lag und schon geladen war).
+
+Teil 25 (31.12.2026), OLE 2 (eingebettete Objekte, Verbunddateien, Automatisierung)
+gegen ein echtes Windows 3.11 mit den OLE-2-DLLs:
+- Verbunddateien (das Dateiformat von Word 6 und Excel 5): Schließen und Freigeben in anderer
+  Reihenfolge, geklonte Ströme, Transaktionen in Unterordnern, Kopieren in sich selbst,
+  Freigabe zwischen zwei Öffnern. Ein geklonter Strom ließ ein Programm abstürzen. Beim Sichern
+  auf eine volle Platte bleibt jetzt die alte Datei erhalten.
+- Endet ein Programm, werden seine offenen Verbunddateien geschlossen; wer gerade auf einen
+  Aufruf an dieses Programm wartet, bekommt einen Fehler, statt ewig zu warten.
+- Bildspeicher eingebetteter Objekte: mehrere Darstellungen (Bild, Symbol, weitere Formate)
+  je Objekt, auch beim Sichern und Laden; zwei Aufrufe fehlten ganz und führten ins Leere.
+- Benachrichtigungen: Aufzählen, „nur beim Ende“ und „nur einmal“ wie Windows.
+- Zwischenablage: Bitmaps und Paletten werden kopiert statt nach dem Freigeben weiterbenutzt; ein
+  gescheitertes Kopieren lässt den vorigen Inhalt stehen. Beim Ziehen mit der Maus gingen
+  Menübefehle und Zeitgeber anderer Fenster verloren.
+- Verknüpfungen (Moniker): Dateinamen werden zusammengesetzt, relative Pfade und gemeinsame
+  Verzeichnisse gebildet, mehr als acht Teile gehen.
+- Datum aus Text: „1994 Dezember 15“ ergab das Jahr 3894; Uhrzeit vor dem Datum, „3 PM“,
+  „24:00“ und „Mai 1994“ gehen jetzt. 23:59:59,9 gilt als Mitternacht des nächsten Tages.
+- Typbibliotheken: Aufzählungen und umbenannte Typen als Argument sind Zahlen, keine Objekte.
+
+Geprüft in QEMU gegen Windows 3.11 mit der neuen Messreihe R_OL2 und mit R_STG (564 Werte
+gleich, 21 gewollt anders oder ohne Bedeutung, keiner ungeklärt), alt gegen neu mit allen
+übrigen Reihen, der Typbibliothek von Excel 5, einer Excel-Tabelle in Word 6 (einbetten, kopieren,
+sichern, wieder öffnen, bearbeiten) und PowerPoint 4, R_OL2 auch in 86Box (386DX/40 mit 4 MB).
+
+Teil 26 (31.12.2026), Klang, MIDI, Video und Windows Sockets, gegen ein echtes
+Windows 3.11 mit Sound Blaster 16:
+- Mehrere WAV- und MIDI-Dateien dürfen gleichzeitig offen sein; bisher bekam das zweite Programm
+  einen Fehler.
+- Klangdateien mit ungerader Länge ließen das Programm hängen, Klänge aus dem Speicher über
+  64 KB und Klänge aus Ressourcen eines Programms gingen nicht. Endet ein Programm, hört sein
+  Klang auf.
+- Aufnahme: Puffer über 64 KB, mehr als acht Puffer, Anhalten und Weitermachen, Aufnahme in die
+  gerade gespielte Datei, volle Platte. Wer beim Öffnen kein Format angibt, bekommt einen Fehler
+  statt einer Schutzverletzung (zeigte sich nur in 86Box, QEMU lässt den Zugriff durch).
+- MIDI-Dateien bis knapp 64 KB (bisher 32 KB), Tempo bei SMPTE-Dateien, wiederkehrende Zeitgeber
+  laufen auf Dauer nicht mehr nach.
+- MCI-Befehle: Benachrichtigungen (abgebrochen, ersetzt), Fehlernummern und Bereiche wie Windows.
+- Video: AVI-Dateien mit einem Füllstück vor dem ersten Bild zeigten Bildmüll; RLE8 und MS
+  Video 1 an den Rändern. Endet ein Programm, werden seine Dekoder und Zeichengriffe frei.
+- Windows Sockets: Während ein Programm auf das Netz wartet, bleibt sein Fenster bedienbar
+  (Nachrichten werden zugestellt wie unter Windows); angenommene Verbindungen erben den
+  nicht wartenden Betrieb, ein zweites `connect` meldet das Ergebnis, leere UDP-Pakete gelten nicht mehr
+  als Ende der Verbindung.
+- `PLAY`: Eine beschädigte VOC-Datei hielt das ganze System an.
+
+Geprüft in QEMU gegen Windows 3.11 mit der neuen Messreihe R_MM (399 Werte gleich, 97
+gewollt anders oder ohne Bedeutung, keiner ungeklärt), alt gegen neu mit allen übrigen Reihen,
+Videoprogrammen und einem neuen WinSock-Prüfprogramm (34 Werte), R_MM und MMTEST samt Aufnahme
+auch in 86Box (386DX/40 mit 4 MB und P3B-F, Sound Blaster 16).
+
+Teil 27 (31.12.2026), Win32s (32-Bit-Programme unter der Oberfläche):
+- Dateien: überlappendes Lesen und Schreiben (`OVERLAPPED`) beachtet die angegebene Stelle und
+  meldet das Dateiende; Kopieren und Verschieben übernehmen die Attribute, die Quelle wird erst
+  gelöscht, wenn das Ziel sicher auf der Platte steht; `SHFileOperation` ohne Ziel stürzte ab.
+- Eine in den Speicher eingeblendete Datei wird auch dann geschrieben, wenn das Programm endet,
+  ohne sie freizugeben. Ein beendetes Programm gilt erst als beendet, wenn seine Dateien
+  geschlossen sind; bisher kam der Wartende manchmal zu früh und bekam „Zugriff verweigert“
+  oder den Rückgabewert 0.
+- DLLs mit Namen über 15 Zeichen und DLLs, denen beim Laden eine Funktion fehlt, blieben halb
+  geladen zurück; lange Umgebungsvariablen verschluckten alle folgenden.
+- Datum und Uhrzeit folgen den Ländereinstellungen, Zeitbilder mit `TIME_NOSECONDS` und ähnlichem
+  stimmen; `ftell` nach `ungetc` und im Textbetrieb, `_searchenv`, `_ftime`.
+- Zwischenablage, Metadateien und Klänge über 64 KB; Bilder mit eigener Farbaufteilung
+  (`BI_BITFIELDS`); Metadateien Satz für Satz abspielen.
+- Steuerelemente: Symbolleiste mit einer Lücke am Zeilenende ließ das Programm hängen, Spalten in
+  Listen bei ausgeschaltetem Neuzeichnen, Eigenschaftsseiten mit kurzer Struktur, Bäume mit
+  vielen Einträgen rund zehnmal schneller. RTF-Textfeld: Format des letzten Absatzes, lange Zeilen.
+
+Geprüft in QEMU alt gegen neu mit einem neuen Prüfprogramm (`tests/durchsicht/gui/w32dur.c`, 91
+Werte: bisher rund 50 falsch oder nicht erreicht, jetzt keiner), mit den elf Win32-Reihen und allen
+Win16-Reihen, dazu beides für Win32 in 86Box (386DX/40 mit 4 MB und P3B-F).
+
+Teil 28 (31.12.2026), OS/2-Programme (OS/2 1.x im Textmodus):
+- Dateien: Wer hinter das Dateiende sprang und die Datei danach vergrößerte, bekam sie beim
+  nächsten Schreiben wieder gekürzt. Zwei Handles aus `DosDupHandle` haben wie bei OS/2 eine
+  gemeinsame Stelle. `DosOpen` mit einer Größe, die nicht auf den Datenträger passt, meldet das und
+  lässt nichts zurück; Attribute wie Nur-Lesen gelten auch für neu angelegte Dateien.
+- `DosCopy` auf einen vollen Datenträger meldet den Fehler und lässt keine halbe Datei liegen.
+- Lange Namen und der Stamm (`C:\`) wurden bei `DosQFileMode`, `DosQPathInfo`, `DosFindFirst` und
+  `DosCopy` nicht gefunden; Programme in Ordnern mit Leerzeichen starteten nicht.
+- Mehrere Threads: Warteten zwei zugleich auf Warteschlangen oder auf Kindprogramme, bekam einer
+  das Ergebnis des anderen. Ein ganz neuer Thread konnte sich für den ersten halten und das
+  Programm beenden. `DosGetPID` nannte in einem Thread eine falsche Prozessnummer, und
+  `DosExitCritSec` weckte auch Threads, die das Programm selbst angehalten hatte.
+- Kindprogramme erben Named Pipes. Das Infosegment zählt die Millisekunden (bisher immer 0).
+- Maus: `MouGetPtrPos` folgt dem Zeiger; ein Tastendruck während der Bewegung ging verloren.
+- Bildschirm: `VioGetAnsi` und `VioGetState` antworten richtig, `VioEndPopUp` nach einem Wechsel der
+  Zeilenzahl; `DosInsMessage` kürzt wie OS/2 mit Fehler 316; Größe einer CD in `DosQFSInfo`.
+
+Geprüft in QEMU und 86Box (386DX/40 mit 4 MB und P3B-F) mit dem neuen Prüfprogramm OS2DUR (alt 32 von
+57 Werten falsch, neu 0 von 61), die übrigen OS/2-Prüfprogramme unverändert.
+
+Teil 29 (31.12.2026), Programme der Oberfläche (Dateien, Programme, Schreibprogramm, Hilfe,
+Task-Manager):
+- Dateien: Die Rückfrage „Datei ersetzen?“ kam nie, gleichnamige Dateien im Ziel wurden still
+  überschrieben. Sie kommt jetzt, mit „Ja“, „Alle“, „Nein“ und „Abbrechen“; nach „Nein“ bleibt beim
+  Verschieben auch die Quelle stehen.
+- Dateien: Strg+/ und Strg+\ gingen auf der deutschen Tastatur nicht. Ein Verzeichnis ließ sich nicht
+  verschieben, solange das Fenster darin stand (es blieb ein leeres zurück). Mehr als rund 150
+  ausgewählte Dateien wurden abgeschnitten. Dazu: Verzeichnis in sich selbst unter neuem Namen,
+  Programme mit Leerzeichen im Pfad, Ablegen auf überlappende Fenster, neue Verzeichnisse im Baum.
+- Programme: Ein Befehl mit `|` war nach dem nächsten Start verstümmelt. Anführungszeichen in
+  Befehlen, Auswahl in vorher leeren Gruppen, neue Symbole außerhalb des Bildes, Lage der Gruppen,
+  wenn ein Setup Symbole anlegt.
+- Hilfe: Von mehreren Startmakros einer Hilfedatei lief nur das erste, und nur, wenn es in den ersten
+  2 KB stand; Knöpfe fehlten deshalb. Nach dem Drucken blieb der Text für das Papier umbrochen. Beim
+  Ändern der Fenstergröße sprang er an den Anfang. Kurzerklärungen aus einer anderen Datei verloren
+  das Thema dahinter, Sprünge in eine andere Datei das Ziel.
+- Schreibprogramm: „Ausschneiden“ löscht nur noch, wenn der Text in der Ablage angekommen ist.
+- Task-Manager: „Task beenden“ prüft nach der Rückfrage, ob es noch dasselbe Programm ist.
+
+Geprüft mit nachgespielten Tasten in QEMU, alt gegen neu, dazu Hilfedateien von Windows 3.11, und in 86Box (386DX/40 mit 4 MB und
+P3B-F).
+
+Teil 30 (31.12.2026), übrige Programme der Oberfläche (Systemsteuerung, Zubehör, Spiele, Klang,
+Druck-Manager):
+- Notizen: Von einer Datei über 60 KB ist nur der Anfang geladen, „Speichern“ überschrieb sie trotzdem
+  und schnitt sie ab. Es ist jetzt wirklich gesperrt, ebenso nach einem Lesefehler und bei Dateien mit
+  Nullbytes. Lässt sich eine Datei nicht öffnen, bleibt der alte Text samt Namen stehen.
+- Kartei: Beim Herunterfahren fragt sie nach ungesicherten Karten, bisher waren sie weg. Fehlt der
+  Speicher für den Text einer Karte, bleibt sie stehen, statt den Text zu verlieren. „Suchen“ findet
+  auch gerade erst Getipptes; „Speichern unter“ behält nach einem Fehler den alten Namen. Der
+  Klangrecorder fragt beim Herunterfahren ebenso.
+- PRINT und Druck-Manager: `PRINT /H:LPT1` hielt nur Aufträge an LPT1 auf, nicht die an PRN (die
+  Vorgabe von PRINT). Im Druck-Manager sprang die Auswahl auf den nächsten Auftrag, sobald einer fertig
+  war, „Löschen“ traf dann den falschen. Alt+Buchstabe, Tab und Entf gehen dort jetzt.
+- Rechner: `3-4*+5` ergab -6 statt 4, `(-5)*2` ergab 10, Einfügen von `-5` rechnete minus 5, `0,1^-20`
+  meldete einen Fehler, Hex/Okt/Bin rechneten bei Kettenrechnungen mit Bruchteilen weiter.
+- Systemsteuerung: Deutschland, USA und zurück ohne Neustart ließ USA in der CONFIG.SYS stehen.
+  „Anschlüsse“ stellte mit OK alle Anschlüsse um, auch nicht angefasste. Eine gesperrte CONFIG.SYS galt
+  als leer. Klang: Ordner mit Umlauten. Dazu falsche Nummern der Setup-Disketten in Meldungen.
+- Dateien mit Leerzeichen im Namen lassen sich jetzt auch in Notizen, Klangrecorder, Medienwiedergabe, Kartei,
+  Paintbrush und Textfenster (Programme und PIF-Dateien) aus dem Datei-Manager öffnen.
+- Paintbrush: „Ausschneiden“ löscht nur nach gelungenem Kopieren; jeder zweite schnelle Klick rechts
+  ging verloren. Klangrecorder: Nach einer abgelehnten Datei lief der alte Klang im falschen Format.
+  Solitär: Zweimal „Neu geben“ löschte den Stand nach Vegas. Makrorecorder: Löschen oder Öffnen während
+  der Wiedergabe. Schreibfehler beim Schließen melden jetzt alle diese Programme.
+
+Geprüft mit nachgespielten Tasten in QEMU, alt gegen neu, und in 86Box (386DX/40 mit 4 MB und
+P3B-F).
+
+Teil 31 (31.12.2026), kleine Werkzeuge, SFTP, DOS-Stub, ReelMagic, Gastagent:
+- Namen mit Leerzeichen: Der gemeinsame Vergleich (`same` in util.c) hörte am Leerzeichen auf, „Mein
+  Text.txt“ war nie gleich „Mein Text.txt“. REPLACE und TOUCH -r fanden solche Dateien nicht, MOVE konnte
+  die Schreibung nicht ändern, ZIP und TAR hätten sich selbst mit eingepackt, WGET setzte nicht fort,
+  Netzlaufwerke auf Freigaben mit Leerzeichen galten als fremd. Umgekehrt hielt er „Courier New“ für
+  „Courier“. Jetzt vergleichen alle ganze Namen (`same_full`).
+- UNDELETE fand in Ordnern mit langem Namen nie etwas (das Prüfprogramm kennt nur 8.3-Namen).
+- AT: Nach langer Pause lief ein wiederkehrender Auftrag Tag für Tag nach, jetzt gleich ab heute.
+- SFTP: `mget` holte nur, was in 2 KB Namen passte (93 von 300 Dateien), der Rest fehlte ohne Meldung.
+- ICONV mit der Eingabe als Ausgabe leerte die Datei, jetzt lehnt es ab. BASE64, SPLIT, COREFONT und
+  HEXEDIT melden Schreibfehler. In HEXEDIT verwarf jede andere Taste an der Frage „speichern?“ die
+  Änderungen, und F5 machte aus der Hex-Suche eine Textsuche.
+- XARGS gibt Namen mit Leerzeichen wieder in Anführungszeichen weiter. Textwerkzeuge liefen an einer
+  gesperrten Stelle einer Netzdatei endlos, jetzt endet das Lesen dort.
+- TIMEOUT rechnet bis 99.999 Sekunden und lehnt Unsinn ab, CHOICE endet nicht mehr bei Funktionstasten,
+  UPTIME -s stimmt über den Monatswechsel, `PS -fp 5` und `DF -hT` gelten, KEYB meldet eine fehlende
+  Belegung auch als Rückgabewert, PSTREE kommt mit tiefen Bäumen aus.
+- Diskette 1 war voll: DISKCOMP, EJECT und VESA liegen auf Diskette 6.
+- Unter reinem DOS: Schreiben von 0 Byte kürzte die Datei, Wartezeiten sprangen etwa stündlich.
+- Gastagent: Auf eine zu lange Anfrage blieb die Antwort aus. ReelMagic: Ein Film bekommt seinen Ton
+  zurück, wenn ein zweiter ihn abgestellt hatte; am Rand beschnittene Filme verzerren nicht.
+
+Geprüft in QEMU, alt gegen neu (`tests/durchsicht/werkzeug/klein.sh`, `netz/sftp.sh`,
+`packen/unterdos.sh`), dazu Gastagent und ein Film mit Ton. Nicht nachgestellt: gesperrte Netzdatei, zwei ReelMagic-Filme zugleich.
+
 AT-DOS 6.8.2 zur Prüfung (Entscheidung des Nutzers, 29.12.2026: „Ja, beide als
 Testfassung“, zusammen mit 5.8.1): Zweig `6.8` = 6.8.1 plus die Härtung der
 Netzprogramme von `main` (7bc3923c, 22e220c8, 35d24f8e, 9ce95e76, 6bb10060),
@@ -567,6 +836,9 @@ Dazu auf Wort des Nutzers (29.12.2026) die beiden ext-Korrekturen fa8868a6 und
 Ebenso die zweite Durchsicht oben (439a1625, 192691c0, Pipes), in QEMU
 geprüft. Gefundene Fehler kommen seitdem ohne Rückfrage in 6.8.2 und 5.8.1
 (Entscheidung des Nutzers, 29.12.2026); die Freigabe bleibt auf sein Wort.
+Am 30.12.2026 der Stillstand mit vier DOS-Boxen und 2 MB (`docs/BIGLOCK.md`,
+5.8 nicht betroffen), auf `6.8` in QEMU und 86Box geprüft; die kürzere Suche
+beim Auslagern bleibt in 6.9 (KTEXT2 ist auf `6.8` voll).
 Ebenso (Entscheidung des Nutzers, 30.12.2026) der `VW_GFX`-Teil von
 c57b0491 (Prüfung `tests/box/gfxt.c`), in QEMU geprüft.
 

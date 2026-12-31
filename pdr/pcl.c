@@ -15,6 +15,7 @@
 
 struct work {
     WORD blank;                 /* leere Zeilen, noch nicht ausgegeben   */
+    WORD paper, orient, copies; /* was der Drucker zuletzt bekam         */
     BYTE pk[PDI_BPRMAX + PDI_BPRMAX / 128 + 8];
 };
 
@@ -32,17 +33,21 @@ static void esc(RQ r, LPCSTR a, WORD v, char b)
     put(r, (const BYTE __far *)t, k);
 }
 
-static void job_head(RQ r, const struct pdi_job __far *j)
+static void job_set(RQ r, struct work __far *w, const struct pdi_job __far *j)
 {
-    put(r, (const BYTE __far *)"\x1B" "E", 2);  /* Reset                 */
+    w->paper = j->paper;
+    w->orient = j->orient;
+    w->copies = j->copies;
     esc(r, "&l", j->paper == 1 ? 2 : 26, 'A');  /* Papier                */
     esc(r, "&l", j->orient == 2 ? 1 : 0, 'O');
     esc(r, "&l", j->copies, 'X');
     esc(r, "&l", 0, 'E');                       /* oberer Rand 0         */
 }
 
-static void page_head(RQ r, const struct pdi_job __far *j)
+static void page_head(RQ r, struct work __far *w, const struct pdi_job __far *j)
 {
+    if (w->paper != j->paper || w->orient != j->orient || w->copies != j->copies)
+        job_set(r, w, j);                       /* ResetDC zwischen den Seiten */
     esc(r, "*t", j->dpi, 'R');
     esc(r, "*r", 0, 'F');                       /* Raster mit der Seite  */
     esc(r, "*p", 0, 'x');
@@ -103,11 +108,12 @@ PDIENTRY_DECL
     switch (r->cmd) {
     case PDI_START:
         w->blank = 0;
-        job_head(r, j);
+        put(r, (const BYTE __far *)"\x1B" "E", 2);      /* Reset         */
+        job_set(r, w, j);
         break;
     case PDI_PAGE:
         w->blank = 0;
-        page_head(r, j);
+        page_head(r, w, j);
         break;
     case PDI_ROWS:
         if (r->bpr > PDI_BPRMAX || (r->planes != 1 && r->planes != 3))

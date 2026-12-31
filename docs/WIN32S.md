@@ -295,7 +295,7 @@ abgedeckt.
 nur, wenn ein Programm sie braucht; ein Programm darf eine eigene Fassung
 mitbringen. Sie liegen in `\DOS\SYSTEM`, auf der Platte sofort, bei den
 Setup-Disketten auf Diskette 6 (WSOCK32, VERSION, RICHED32 und COMCTL32 seit
-26.12.2026 auf Diskette 3, die 6 war voll).
+26.12.2026 auf Diskette 3, RICHED32 seit 30.12.2026 auf Diskette 8, die 6 war voll).
 
 - **Universal Thunk arbeitet mit Kopien.** Selektoren auf das Fenster eines
   Win32-Programms verweigert der Kernel. Speicher, den ein Programm mit
@@ -694,6 +694,9 @@ alles an.
 Trägt die EXE „Subsystem 4.0“, meldet `GetVersion` Windows 95, sonst Win32s
 1.30. Ein Eintrag in der Registry geht vor: 400h heißt Windows 95, 0 heißt
 Win32s. „Meldet Windows 95“ im Programm-Manager zeigt, was gerade gilt.
+Seit 30.12.2026 (6.9) ist der Haken grau, wenn das Programm nach seinem
+Kopf sicher kein Win32-Programm ist (FAPI, Win16); findet er die Datei
+nicht, bleibt er wählbar. QEMU.
 
 ### Kosten
 
@@ -1523,6 +1526,30 @@ TechGraf OLE32 mit 67 Funktionen; die sind in der Tabelle nicht enthalten.
 
 **Codemenge, geschätzt**: W0 bis W3 zusammen 10.000 bis 15.000 Zeilen,
 W4 noch einmal so viel. Zum Vergleich: Die OS/2-1.x-Schicht hat 2.940.
+
+## Durchsicht (31.12.2026)
+
+Der ganze Win32s-Teil ist einmal auf gewöhnliche Fehler gelesen; die Funde
+stehen in `docs/VERSIONEN.md` „Teil 27“. Was dabei für neuen Code zu merken
+ist:
+
+- Ein Prozess ist erst beendet, wenn `task_reap` ihn abgeräumt hat
+  (`w32_alive`), nicht schon mit `WT_DEAD`: vorher sind seine Dateien offen.
+- `ExitProcess` schreibt eingeblendete Dateien nach dem Abmelden der DLLs und
+  vor dem Freigeben der Griffe (`map_end`).
+- Scheitert das Laden einer DLL, gibt `unimport` auch die schon geladenen
+  Abhängigkeiten wieder frei.
+- Blöcke über 64 KB zwischen 16 und 32 Bit nur über `w32_big`.
+
+Bewusst offen: `VerFindFile` fehlt, `EM_SETHANDLE` aus 32-Bit-Programmen,
+eingebettete EMF in `ReleaseStgMedium`, `PSM_REMOVEPAGE`, höchstens 32
+gehaltene Mutexe je Thread, `SetTimer` über 65 Sekunden, Ressourcen-
+verzeichnisse über 32 KB. Kein geprüftes Programm braucht etwas davon.
+
+Prüfen: `tests/durchsicht/gui/w32.sh NAME` (eigenes Prüfprogramm, neun
+Gruppen) und `w32.sh NAME reihen` (alle Reihen W32?TEST gegen `soll*.txt`;
+von W32CTEST bleiben nur die fünf Zeilen `args*`, die von der Befehlszeile
+abhängen, in 86Box ohne `fpu_softfloat` dazu letzte Stellen).
 
 ## Stufen
 

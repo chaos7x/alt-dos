@@ -488,7 +488,7 @@ K32 BOOL WINAPI HeapFree(HANDLE hh, DWORD fl, LPVOID p)
     for (q = &h->reg; (r = *q) != 0; q = &r->next)
         if ((u32)NEXT(b) == r->end) {
             u32 a = ((u32)b + 24 + 0xFFF) & ~0xFFFUL;
-            if (r != (struct region *)h - 1 && !b->prev) {
+            if (r != (struct region *)h - 1 && !BP(b)) {
                 f_del(h, b);
                 *q = r->next;
                 VirtualFree(r, 0, MEM_RELEASE);
@@ -784,6 +784,7 @@ K32 SIZE_T WINAPI GlobalCompact(DWORD n)
     return m.dwAvailPhys < m.dwAvailVirtual ? m.dwAvailPhys : m.dwAvailVirtual;
 }
 K32 SIZE_T WINAPI LocalCompact(UINT n) { return GlobalCompact(n); }
+static u32 kb2b(u32 k) { return k < 0x200000UL ? k << 10 : 0x7FFFFFFFUL; }     /* bis 2 GB */
 K32 VOID WINAPI GlobalMemoryStatus(LPMEMORYSTATUS m)
 {
     struct w32info *w = INFO;
@@ -792,10 +793,10 @@ K32 VOID WINAPI GlobalMemoryStatus(LPMEMORYSTATUS m)
     for (i = 1; i < HI_LIM >> 16; i++)
         fr += !slot[i];
     m->dwLength = sizeof(*m);
-    m->dwTotalPhys = w->ram_kb << 10;
-    m->dwAvailPhys = w->free_kb << 10;
-    m->dwTotalPageFile = (w->swap_kb + w->ram_kb) << 10;
-    m->dwAvailPageFile = (w->swapfree_kb + w->free_kb) << 10;
+    m->dwTotalPhys = kb2b(w->ram_kb);
+    m->dwAvailPhys = kb2b(w->free_kb);
+    m->dwTotalPageFile = kb2b(w->swap_kb + w->ram_kb);
+    m->dwAvailPageFile = kb2b(w->swapfree_kb + w->free_kb);
     m->dwTotalVirtual = W32_WIN;
     m->dwAvailVirtual = fr << 16;
     m->dwMemoryLoad = w->ram_kb ? 100 - w->free_kb / ((w->ram_kb + 99) / 100) : 0;

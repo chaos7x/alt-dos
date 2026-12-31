@@ -60,7 +60,7 @@ msgstr "Image "
 msgid " KB) wird angelegt\r\n"
 msgstr " KB) is created\r\n"
 
-msgid "Abbild lä▀t sich nicht einhängen (LOOP)"
+msgid "Abbild läßt sich nicht einhängen (LOOP)"
 msgstr "Image cannot be mounted (LOOP)"
 
 msgid "CONFIG.SYS im Abbild"

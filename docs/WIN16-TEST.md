@@ -122,14 +122,21 @@ Begründung in `tests/win16/abweich.txt`.
 | R_IPC | Zwischenablage, Haken, DDE, DDEML, Registrierung | 323 | 1 | 0 |
 | R_DISP | OLE-Automatisierung | 1.446 | 8 | 0 |
 | R_GAP | Restliche Lücken (mit Arial, 27.12.2026) | 353 | 22 | 0 |
+| R_GD2 | GDI, zweite Reihe: Stifte, Abbildung, Füllen, Vielecke, Regionen, SaveDC, Paletten, große Metadateien (30.12.2026) | 321 | 11 | 0 |
+| R_US2 | USER, zweite Reihe: Menüs, Textfelder, Listen, Knöpfe, Fenster, Bildlauf, Meldungsfenster (30.12.2026) | 315 | 1 | 0 |
+| R_KR2 | KERNEL, zweite Reihe: globaler Speicher, Dateien, OpenFile, Suche, INT 21h, lokale Halde, Zwischenablage (30.12.2026) | 155 | 5 | 0 |
+| R_PR2 | Standarddialoge, Druckdialog, Druckaufträge, TrueType-Testschrift `R_ZUS.TTF` aus `tools/mkttf.py` (31.12.2026) | 300 | 38 | 0 |
+| R_OL2 | OLE 2: Verbunddateien, Medien, Bildspeicher, Benachrichtigungen, Moniker, Datum (31.12.2026) | 414 | 18 | 0 |
+| R_MM | Multimedia: mmio, WAV, MIDI, Zeitgeber, MCI als Text und als Befehl (31.12.2026) | 399 | 97 | 0 |
+| R_STG | OLE 2: Verbunddateien, Registrierung (Soll seit 31.12.2026) | 150 | 3 | 0 |
 | R_LIB | Startcode und Ende von DLLs (LibEntry, WEP), Nummern, Ressourcen, Klassen | 28 | 0 | 0 |
 | R_WAIT | Was WaitMessage weckt, TaskSwitch, Fokus neben einem aktiven fremden Programm, Zeitgeber | 52 | 0 | 0 |
-| **Summe** | | **8.207** | **129** | **0** |
+| **Summe** | | **10.261** | **302** | **0** |
 
 Die letzten 20 ungeklärten Werte (Ellipsen mit breitem Stift) sind seit
 24.12.2026 erledigt (Abschnitte „Ringe“ und „Bögen“ unter „Stand Stufe 4“).
 Nicht im Lauf oben, weil sie einen eigenen Aufbau brauchen:
-R_PAL8 (256 Farben, zuletzt 5 gewollt, 0 ungeklärt), R_STG/R_OLE/
+R_PAL8 (256 Farben, zuletzt 5 gewollt, 0 ungeklärt), R_OLE/
 R_OLESV (OLE 2, Teile 1–8 wie WfW 3.11) und R_TLB (Typbibliotheken,
 0 ungeklärt); `w16cmp.py` meldet für R_PAL8 deshalb „kein
 Ist-Protokoll“.
@@ -280,8 +287,8 @@ vergleicht die Protokolle.
   Speicher-DCs und StretchBlt ohne Streckung (WNeko), OLE 2 Stufe 1
   (TextPad, KwikDraw), Verbunddateien mit eigenem Test `gui/demo/r_stg.c`
   (R_STG.EXE: eigene Datei und echte Office-Dateien lesen/kopieren,
-  Ergebnis mit `olefile` gegengeprüft; kein Soll aus WfW, das OLE 2
-  nicht mitbringt), Freigabe offener Dateien mit
+  Ergebnis mit `olefile` gegengeprüft; Soll seit 31.12.2026 aus Windows
+  3.11 mit den OLE-2-DLLs, `tests/durchsicht/README.md`), Freigabe offener Dateien mit
   `gui/demo/r_shr.c` (R_SHR.EXE, einzeln starten, nicht in RUNALL: braucht
   unter Windows SHARE und die OLE-2-DLLs; Soll `R_SHR.LOG`),
   Querruf zwischen Tasks mit `gui/demo/r_ole.c` und

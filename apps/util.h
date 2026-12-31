@@ -11,6 +11,9 @@ unsigned slen(const char *s);
 void     scopy(char *d, const char *s, unsigned max);   /* max inkl. 0 */
 void     scat(char *d, const char *s, unsigned max);
 int      same(const char *a, const char *b);            /* ohne Gross/klein */
+/* same() laesst hinter b in a ein Leerzeichen zu (Wort in der Zeile);
+   Datei-, Freigabe- und Schriftnamen immer ganz vergleichen */
+#define  same_full(a, b)    (slen(a) == slen(b) && same((a), (b)))
 void     putc(char c);
 void     put_num(unsigned long v, int width, int dots); /* rechtsbuendig */
 char    *skip(char *p);                                  /* Leerzeichen   */

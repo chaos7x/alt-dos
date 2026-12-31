@@ -14,6 +14,7 @@ hook_msgf_
 hook_next_
 hook_task_end_
 ddeml_initiate_
+app_compat_
 tr_dump_
 tr_tasks_
 w16_res_find_
@@ -37,6 +38,7 @@ th_loadseg_
 dde_task_end_
 nb_task_end_
 ws_task_end_
+vid_task_end_
 ole_task_end_
 ole_unloan_
 exp_builtin_
@@ -72,6 +74,8 @@ TERMINATEAPP            # gsrv GnEndTask
 LOADLIBRARY             # WinExec nach task_start = 3
 task_start16_           # nach w16_need
 bda_init_               # nach w16_fetch
+PLAYMETAFILE            # clipvw.c, nach w16_need
+COPYMETAFILE
 
 # Fensterklassen: nur die Adresse in der Klassentabelle (user.c)
 DDEML_PROC

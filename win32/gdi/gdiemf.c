@@ -978,10 +978,15 @@ static BOOL emf_play(HDC dc, HENHMETAFILE h, const RECT *r, ENHMFENUMPROC f, LPA
 }
 OL BOOL WINAPI PlayEnhMetaFileRecord(HDC dc, LPHANDLETABLE t, const ENHMETARECORD *r, UINT n)
 {
-    (void)dc; (void)t; (void)n;
+    HDC o;
+    (void)t; (void)n;
     if (!cur)
         return FALSE;
+    o = cur->dc;
+    if (dc)
+        cur->dc = dc;
     one(cur, r);
+    cur->dc = o;
     return TRUE;
 }
 OL BOOL WINAPI PlayEnhMetaFile(HDC dc, HENHMETAFILE h, const RECT *r)

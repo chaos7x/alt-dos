@@ -48,7 +48,8 @@ void main(void)
 }
 ```
 
-Gebaut wird es mit `mkfx --gui` (im Beispiel-Makefile `GUI = 1`) und
+Gebaut wird es mit `mkfx --gui` (im Beispiel-Makefile `GUI = 1`; mit `--text`
+dazu, wenn es ohne Oberfläche im Textmodus läuft: CMD startet sie dann nicht) und
 `atgui.lib`. Mindestens 8 KB Stapel (`--stack=8192`, das Makefile setzt es):
 die Fensterprozedur kann mitten in einem Aufruf wieder gerufen werden. Menü
 und Dialog zeigt das Beispiel `beispiel\fenster`.
@@ -1102,6 +1103,55 @@ void kopieren(HWND h, const char *s, WORD n)
   die Nachricht weiterschicken muss.
 - `r = GuiChangeClipboardChain(h, next)`: nimmt es wieder heraus, vor dem
   Zerstören.
+
+### GuiDrawClipboard, GuiGetClipboardExtent, GuiGetClipboardFormatName
+
+Ab 6.9. Die Oberfläche zeigt den Inhalt selbst; das Programm muss Bilder,
+Metadateien und Paletten nicht kennen. So arbeitet der Ablage-Betrachter.
+
+- `r = GuiDrawClipboard(h, dc, fmt, x, y, clip)`: zeichnet das Format in das
+  Fenster `h`, linke obere Ecke bei `x`, `y` (beim Bildlauf negativ). `clip`
+  ist `rcPaint`. Ergebnis 1 gezeichnet, 0 nicht da oder nicht darstellbar,
+  -1 ein anderes Programm hat die Ablage offen. Geht mit offener und mit
+  geschlossener Ablage. Darstellbar sind Text, `CF_BITMAP`, `CF_DIB`,
+  `CF_METAFILEPICT`, `CF_PALETTE`, `CF_DSPTEXT`, `CF_DSPBITMAP`,
+  `CF_DSPMETAFILEPICT` und `CF_OWNERDISPLAY` (dort zeichnet das Programm, das kopiert hat).
+- `r = GuiGetClipboardExtent(h, fmt)`: Größe in Punkten, Breite in `LOWORD`,
+  Höhe in `HIWORD`. 0: passt sich dem Fenster an. Nach jedem `WM_SIZE` rufen.
+- `r = GuiGetClipboardFormatName(fmt, buf, n)`: Name eines eigenen Formats,
+  Ergebnis: Länge, 0 bei den festen Formaten.
+
+```c
+long zeichnen(HWND h, WORD fmt)
+{
+    PAINTSTRUCT ps;
+    HDC dc = GuiBeginPaint(h, &ps);
+    if (!GuiDrawClipboard(h, dc, fmt, 0, 0, &ps.rcPaint))
+        GuiTextOut(dc, 8, 8, "nichts da", 9);
+    GuiEndPaint(h, &ps);
+    return 0;
+}
+```
+
+### GuiGetClipboardFlat, GuiGetClipboardFlatSize, GuiSetClipboardFlat
+
+Ab 6.9. Jedes Format als Folge von Bytes, wie es in einer `.CLP`-Datei
+steht, zum Sichern und Zurückholen. Die Felder sind immer 16 Bit breit:
+
+| Format | Aufbau |
+|---|---|
+| `CF_BITMAP`, `CF_DSPBITMAP` | `BITMAP` (14 Byte, Zeiger 0), dahinter die Bildpunkte |
+| `CF_METAFILEPICT`, `CF_DSPMETAFILEPICT` | `METAFILEPICT` (8 Byte, Griff 0), dahinter die Metadatei |
+| `CF_PALETTE` | `LOGPALETTE` |
+| alle anderen | die Daten selbst, wie bei `GuiGetClipboardData` |
+
+- `r = GuiGetClipboardFlatSize(fmt)`: Länge in Byte, 0 nicht da.
+- `r = GuiGetClipboardFlat(fmt, off, buf, n)`: liest ab `off`, Ergebnis:
+  Byte im Puffer.
+- `r = GuiSetClipboardFlat(fmt, total, off, p, n)`: setzt in Stücken wie
+  `GuiSetClipboardPart`, das erste mindestens 14 Byte lang. Ergebnis 0 bei
+  einem Fehler, auch wenn ein Bild eine andere Farbtiefe als die Anzeige
+  hat. Deshalb zu einem Bild immer auch `CF_DIB` sichern.
 
 ## Drucken
 

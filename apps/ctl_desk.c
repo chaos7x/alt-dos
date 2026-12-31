@@ -173,7 +173,7 @@ static void wall_info(HWND h)
                 scpy(p, " Punkte", 8);
 #else
                 scpy(p, ", belegt ", 12);
-                p = num(p + 9, (WORD)((mulw((w * bp + 7) >> 3, ht) + 1023) >> 10));
+                p = num(p + 9, (WORD)((mulw((WORD)((mulw(w, bp) + 7) >> 3), ht) + 1023) >> 10));
                 scpy(p, " KB", 4);
 #endif
             }

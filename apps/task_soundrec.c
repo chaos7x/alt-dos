@@ -564,6 +564,7 @@ static int load(const char *ansi)
 {
     unsigned h, n, k;
     unsigned long p = 12, sz, end, ds = 0, dl = 0;
+    unsigned rate = 0, ch = 0, bits = 0, al = 1;    /* gilt erst mit dem Klang */
     int have = 0;
     scopy(ofile, ansi, sizeof(ofile));
     GuiAnsiToOem(ofile, ofile);
@@ -584,7 +585,10 @@ static int load(const char *ansi)
             if (*(unsigned short *)(fbuf + 10) < 1 || *(unsigned short *)(fbuf + 10) > 2 ||
                 (*(unsigned short *)(fbuf + 22) != 8 && *(unsigned short *)(fbuf + 22) != 16))
                 goto bad_c;
-            set_fmt((unsigned)rd32(fbuf + 12), *(unsigned short *)(fbuf + 10), *(unsigned short *)(fbuf + 22));
+            rate = (unsigned)rd32(fbuf + 12);
+            ch = *(unsigned short *)(fbuf + 10);
+            bits = *(unsigned short *)(fbuf + 22);
+            al = ch * (bits >> 3);
             have = 1;
         } else if (rd32(fbuf) == 0x61746164UL) {        /* data          */
             ds = p + 8;
@@ -606,12 +610,14 @@ static int load(const char *ansi)
 #endif
         return 0;
     }
-    dl &= ~(unsigned long)(align - 1);
+    dl &= ~(unsigned long)(al - 1);
     if (!grow(dl)) {
         DosClose(h);
         GuiMessageBox(hmain, "Nicht gen\xFCgend Arbeitsspeicher.", app, MB_OK | MB_ICONEXCLAMATION);
         return 0;
     }
+    set_fmt(rate, ch, bits);
+    n = 0;
     DosSeek(h, &ds);
     for (p = 0; p < dl; p += n) {
         k = dl - p > CHUNK ? CHUNK : (unsigned)(dl - p);
@@ -621,12 +627,16 @@ static int load(const char *ansi)
         put(p, fbuf, n);
     }
     DosClose(h);
-    len = p & ~(unsigned long)(align - 1);
+    len = FAPI_FAILED(n) ? 0 : p & ~(unsigned long)(align - 1);
     pos = 0;
     wneed = 1;
     dirty = 0;
-    scopy(file, ansi, sizeof(file));
+    scopy(file, FAPI_FAILED(n) ? "" : ansi, sizeof(file));
     title();
+    if (FAPI_FAILED(n)) {               /* sonst ginge der Rest beim Speichern verloren */
+        GuiMessageBox(hmain, "Fehler beim Lesen der Datei.", app, MB_OK | MB_ICONEXCLAMATION);
+        return 0;
+    }
     return 1;
 bad_c:
     DosClose(h);
@@ -670,13 +680,15 @@ static int save_to(const char *ansi)
         if (DosWrite(h, fbuf, k) != k)
             goto bad;
     }
-    DosClose(h);
+    if (FAPI_FAILED(DosClose(h)))
+        goto bad_w;
     scopy(file, ansi, sizeof(file));
     dirty = 0;
     title();
     return 1;
 bad:
     DosClose(h);
+bad_w:
     GuiMessageBox(hmain, "Fehler beim Schreiben (Datentr\xE4ger voll?).", app,
                   MB_OK | MB_ICONEXCLAMATION);
     return 0;
@@ -935,6 +947,9 @@ static long mainproc(HWND h, WORD m, WORD wp, DWORD lp)
         if (ask_save())
             GuiDestroyWindow(h);
         return 0;
+    case WM_QUERYENDSESSION:                    /* System herunterfahren  */
+        stop();
+        return ask_save();
     case WM_PAINT:
         paint(h);
         return 0;
@@ -1028,6 +1043,8 @@ void main(void)
     DosGetArgs(args);
     for (a = args; *a == ' '; a++)
         ;
+    if (*a == '"')                      /* "C:\Lange Datei.TXT"          */
+        word(a, a, FAPI_ARGLEN);
     if (*a) {
         static char line[FAPI_PATHLEN];
         GuiOemToAnsi(a, line);

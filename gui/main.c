@@ -171,30 +171,54 @@ void glogs(const char *s, LPCSTR t)
    hat (GlobalFreeAll), beim Entladen eines Moduls dessen Ressourcen und
    GMEM_SHARE-Bloecke. Word 6 laesst je Lauf rund 140 KB liegen. Ein Byte je
    LDT-Eintrag, waechst mit; Bloecke der GUI selbst haben keinen Besitzer */
+/* je Eintrag Besitzer und Merker (own_fl) */
 static WORD __far ownt_s;
 WORD __far ownt_n;
-void own_set(WORD sel, BYTE o)
+static BYTE FAR *own_at(WORD sel, BYTE o)
 {
     WORD i = sel >> 3;
     if (i >= ownt_n) {
         WORD n = (i | 255) + 1, r;
         if (!o)
-            return;
+            return 0;
         if (!ownt_s) {
-            r = DosAllocSeg(n);         /* nicht seg_new: ruft uns        */
+            r = DosAllocSeg(2 * n);     /* nicht seg_new: ruft uns        */
             if (NK_FAILED(r))
-                return;
+                return 0;
             ownt_s = r;
-        } else if (NK_FAILED(fapi_call(NK_SEGCTL, SEG_REALLOC, ownt_s, n)))
-            return;                     /* dann bleibt der Block liegen   */
-        fmemset(MKFP(ownt_s, ownt_n), 0, n - ownt_n);
+        } else if (NK_FAILED(fapi_call(NK_SEGCTL, SEG_REALLOC, ownt_s, 2 * n)))
+            return 0;                   /* dann bleibt der Block liegen   */
+        fmemset(MKFP(ownt_s, 2 * ownt_n), 0, 2 * (n - ownt_n));
         ownt_n = n;
     }
-    *(BYTE FAR *)MKFP(ownt_s, i) = o;
+    return MKFP(ownt_s, 2 * i);
+}
+void own_set(WORD sel, BYTE o)
+{
+    BYTE FAR *p = own_at(sel, o);
+    if (p)
+        *p = o;
 }
 BYTE own_get(WORD sel)
 {
-    return (sel >> 3) < ownt_n ? *(BYTE FAR *)MKFP(ownt_s, sel >> 3) : 0;
+    return (sel >> 3) < ownt_n ? *(BYTE FAR *)MKFP(ownt_s, 2 * (sel >> 3)) : 0;
+}
+/* Merker eines Blocks (krnl.c: verworfen, verwerfbar) */
+BYTE own_fl(WORD sel)
+{
+    return (sel >> 3) < ownt_n ? *(BYTE FAR *)MKFP(ownt_s, 2 * (sel >> 3) + 1) : 0;
+}
+void own_flset(WORD sel, BYTE m, WORD on)
+{
+    BYTE FAR *p = own_at(sel, (BYTE)on);
+    if (p)
+        p[1] = on ? p[1] | m : p[1] & ~m;
+}
+static void own_clr(WORD sel)           /* Selektor vergeben bzw. frei   */
+{
+    BYTE FAR *p = own_at(sel, 0);
+    if (p)
+        p[0] = p[1] = 0;
 }
 /* Modul, dem ein Speicherblock gehoert (0 = unbekannt): mit GMEM_SHARE das
    des Rufers von GlobalAlloc, sonst das Programm der Task (R_LIB
@@ -215,7 +239,7 @@ WORD seg_new(WORD bytes)
 #endif
     if (NK_FAILED(s))
         return 0;
-    own_set(s, 0);                      /* Selektor war schon vergeben?   */
+    own_clr(s);                         /* Selektor war schon vergeben?   */
     return s;
 }
 /* Systemtakt (100 Hz, untere 16 Bit) aus dem Speicher des Kernels: beim
@@ -239,7 +263,7 @@ WORD gui_tick(void)
 void seg_del(WORD sel)
 {
     if (sel) {
-        own_set(sel, 0);
+        own_clr(sel);
         DosFreeSeg(sel);
     }
 }
@@ -353,6 +377,7 @@ WORD API WinExec(LPCSTR cmd, WORD show);
 /* Zweite Oberflaeche: nur eine kann \QUEUES\ATGUI anlegen, ohne sie faenden
    die eigenen Programme keine Verbindung. Vorher hielt der Start das fuer
    Speichermangel und lief mit 640x480 weiter (27.12.2026) */
+BOOL API OemToAnsi(LPCSTR o, LPSTR a);
 static void gui_twice(void)
 {
     static const char __far k_up[] =
@@ -365,7 +390,7 @@ static void gui_twice(void)
 
 void gui_main(void)
 {
-    char *p, *q;
+    char *p, *q, qu;
     int up, any, t, isprg, busy = 0, ran = 0, kurz;
     DWORD bg_t = 0;                             /* zuletzt gerechnet      */
     int bg_n = 0, bg;
@@ -440,6 +465,12 @@ void gui_main(void)
     }
     if (up)
         gui_twice();
+    if (DosGetEnv("SSH_CLIENT", prog, sizeof(prog)) != NK_ERROR) {
+        static const char __far k_ss[] = "GUI: Die Oberfl\x84" "che l\x84uft nicht \x81" "ber SSH.\r\n";
+        fstrncpy(lbuf, k_ss, sizeof(lbuf));
+        puts(lbuf);
+        DosExit(1);
+    }
     ini_sysdef();                               /* fehlt sie: anlegen  */
     if (!*p) {                                  /* Shell wie Windows   */
         GetPrivateProfileString("boot", "shell", "", args,
@@ -450,12 +481,16 @@ void gui_main(void)
         if (!*p)
             p = "PROGMAN.EXE";
         glogs("Shell aus SYSTEM.INI: ", p);
-    }
+    } else
+        OemToAnsi(p, p);                        /* alles Weitere ist ANSI */
     q = prog;
-    while (*p && *p != ' ' && q < prog + sizeof(prog) - 5) {
+    qu = *p == '"' ? *p++ : ' ';                /* "C:\X Y\PROG.EXE"      */
+    while (*p && *p != qu && q < prog + sizeof(prog) - 5) {
         *q++ = *p == '/' ? '\\' : *p;         /* wie WinExec            */
         p++;
     }
+    if (qu != ' ' && *p)
+        p++;
     *q = 0;
     for (q = prog; *q && *q != '.'; q++)
         ;

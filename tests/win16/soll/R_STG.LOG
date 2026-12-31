@@ -1,0 +1,163 @@
+# R_STG, Windows 3.10, DOS 6.22, WinFlags 0C29
+.dlls ja
+.procs ja
+.coinit 0
+t1..create 0
+t1..create.vorhanden 80030050
+t1..klein.create 0
+t1..klein.nochmal 80030005
+t1..klein.write 0
+t1..klein.seek 0
+t1..klein.pos 0
+t1..klein.seekend 0
+t1..klein.pos2 90
+t1..klein.read 0
+t1..klein.got 10
+t1..klein.seekneg 0
+t1..klein.stat 0
+t1..klein.st typ 2 groesse 100 modus 00000012
+t1..klein.name "Klein"
+t1..klein.lock 80030001
+t1..gross.create 0
+t1..gross.write 0
+t1..gross.setsize 0
+t1..gross.stat 0
+t1..gross.st typ 2 groesse 9000 modus 00000012
+t1..gross.name "(keiner)"
+t1..gross.clone 0
+t1..gross.clone.len 9000
+t1..gross.clone.sum F70C
+t1..unter.create 0
+t1..tief.create 0
+t1..tief.write 0
+t1..unter.setclass 0
+t1..unter.bits 0
+t1..name.schraeg 800300FC
+t1..writeclass 0
+t1..writefut 0
+t1..commit 0
+t1..isfile 0
+t1..isfile.exe 1
+t1..isfile.fehlt 80030002
+t1..open.fehlt 80030002
+t1..open.exe 80030050
+t1.lesen..open 0
+t1.lesen..wurzel.stat 0
+t1.lesen..wurzel.st typ 1 modus 00000010 zustand 00000000
+t1.lesen..wurzel.clsid 78 56 34 12 34 12 78 56 9A BC DE F0 11 22 33 44
+t1.lesen../Gross strom 9000 gelesen 9000 summe F70C
+t1.lesen../Klein strom 100 gelesen 100 summe B99E
+t1.lesen../Unter speicher
+t1.lesen../Unter/Tief strom 300 gelesen 300 summe 349A
+t1.lesen../Unter.anzahl 1
+t1.lesen../#CompObj strom 62 gelesen 62 summe 82C7
+t1.lesen...anzahl 4
+t1.lesen..readclass 0
+t1.lesen..clsid 78 56 34 12 34 12 78 56 9A BC DE F0 11 22 33 44
+t1.lesen..readfut 0
+t1.lesen..cf 1
+t1.lesen..usertype "AT-DOS Testobjekt"
+t1.lesen..fehlt 80030002
+t1.lesen..nurlesen.create 80030005
+t1.lesen..unter.open 0
+t1.lesen..unter.stat 0
+t1.lesen..unter.st typ 1 modus 00000010 zustand 00000055
+t1.lesen..unter.clsid 78 56 34 12 34 12 78 56 9A BC DE F0 11 22 33 44
+t1.aendern..open 0
+t1.aendern..destroy 0
+t1.aendern..destroy.fehlt 80030002
+t1.aendern..rename 0
+t1.aendern..rename.vorhanden 80030005
+t1.aendern..ersatz.create 0
+t1.aendern..ersatz.write 0
+t1.aendern..commit 0
+t1.aendern..wieder 0
+t1.aendern../Unter speicher
+t1.aendern../Unter/Tief strom 300 gelesen 300 summe 349A
+t1.aendern../Unter.anzahl 1
+t1.aendern../Ersatz strom 5000 gelesen 5000 summe 0E5C
+t1.aendern../Gross2 strom 9000 gelesen 9000 summe F70C
+t1.aendern../#CompObj strom 62 gelesen 62 summe 82C7
+t1.aendern...anzahl 4
+hglobal..create 0
+hglobal..write 0
+hglobal..stm.stat 0
+hglobal..stm.st typ 0 groesse 50 modus 00000000
+hglobal..stm.name "(keiner)"
+hglobal..gethg 0
+hglobal..gethg.da ja
+hglobal..gethg.groesse ja
+hglobal..len 50
+hglobal..sum B20F
+hglobal..eigen.create 0
+hglobal..eigen.stat 0
+hglobal..eigen.st typ 0 groesse 64 modus 00000000
+hglobal..eigen.name "(keiner)"
+hglobal..eigen.bleibt ja
+lockbytes..create 0
+lockbytes..isstg.leer 1
+lockbytes..docfile 0
+lockbytes..strom 0
+lockbytes..write 0
+lockbytes..commit 0
+lockbytes..isstg 0
+lockbytes..lb.stat 0
+lockbytes..lb.st typ 0 groesse 2560 modus 00000000
+lockbytes..lb.name "(keiner)"
+lockbytes..open 0
+lockbytes../Inhalt strom 20 gelesen 20 summe 3486
+lockbytes...anzahl 1
+temp..create 0
+temp..name ja
+temp..geloescht ja
+reg..procs ja
+reg..p2c 0
+reg..p2c.gleich ja
+reg..p2c.fehlt 800401F3
+reg..c2p 0
+reg..c2p.name "ATDOS.Test.1"
+reg..c2p.fehlt 80040154
+reg..usertype1 0
+reg..usertype1 "AT-DOS Testobjekt"
+reg..usertype2 0
+reg..usertype2 "Testobjekt"
+reg..usertype3 0
+reg..usertype3 "AT-DOS Testobjekt"
+reg..misc1 0
+reg..misc1.wert 11
+reg..misc4 0
+reg..misc4.wert 10
+reg..misc.fehlt 80040154
+reg..verbs 0
+reg..verbs.next 1
+reg..verbs.anzahl 2
+reg..verb "0 &Bearbeiten 0 2"
+reg..verb "1 &Anzeigen 8 3"
+reg..verbs.reset 0
+reg..verbs.skip 0
+reg..verbs.nachskip 1
+reg..verbs.fehlt 80040154
+reg..classfile.stg 0
+reg..classfile.stg "12345678-1234-9A44"
+reg..classfile.ext 800401EA
+reg..classfile.ext "00000000-0000-0000"
+reg..classfile.unbekannt 800401EA
+reg..treatas.vorher 1
+reg..treatas.setzen 0
+reg..treatas.nachher 0
+reg..treatas.nachher "00000001-0002-040B"
+reg..treatas.weg 0
+reg..treatas.danach 1
+reg..treatas.fehlt 80040154
+reg..ole1 nein
+reg..ole1.gesetzt nein
+reg..del.progid 0
+reg..del.ext 0
+reg..del.clsid 0
+reg..p2c.geloescht 800401F3
+in1..open 80030002
+in2..open 80030002
+in3..open 80030002
+in4..open 80030002
+# ende
+# Ende

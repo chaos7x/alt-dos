@@ -11,7 +11,8 @@ des Nutzers). Nur `main`, nicht 6.8 und nicht `5.x`.
 ## Ergebnis
 
 Es geht. `PLAY` spielt M4A (AAC, ALAC), FLAC, Ogg Vorbis und AAC als
-ADTS-Strom über `\DOS\SYSTEM\AV.COD` (Diskette 8, Fassung „AAC nur LC“). Der Kernel ist unverändert.
+ADTS-Strom, seit dem Abend des 30.12.2026 auch Opus und WMA 1/2, über
+`\DOS\SYSTEM\AV.COD` (Diskette 8, Fassung „AAC nur LC“). Der Kernel ist unverändert.
 
 Rechenzeit in 86Box (10-s-Lied, 44,1 kHz Stereo, `PLAY /T`, Anteil an der
 Spieldauer; unter 100 % heißt: der Rechner kommt mit):
@@ -37,6 +38,13 @@ Größe (GCC, `-O2`; „im Speicher“ mit genullten Variablen):
 | ALAC, FLAC, Vorbis ohne AAC | 284 KB | 300 KB |
 | nur AAC-LC | 304 KB | 392 KB |
 | nur Vorbis / FLAC / ALAC | 251 / 149 / 131 KB | 268 / 149 / 131 KB |
+
+Mit Opus und WMA ist `AV.COD` 376 KB groß, im Speicher 546 KB, also
+kleiner als vorher: `avtab.c` rechnet die großen Tabellen (Sinus, Kubikwurzel,
+Vorbis-Fenster) beim Öffnen aus, statt sie mitzuliefern. Für Opus braucht
+libavcodec sonst libswresample; `avstub.c` enthält die kleine Umrechnung
+dafür. Arbeitsspeicher je Lied: Opus 131 KB, WMA 266 KB, mit 5.1-Opus
+501 KB. Rechenzeit: `docs/CODEC.md` „PCM, AIFF, Opus und WMA“.
 
 `-Os` kostet je nach Format und Rechner 4 bis 50 % mehr Zeit und ist es nicht wert.
 
@@ -73,7 +81,7 @@ FFmpeg 8.0 von ffmpeg.org (`ffmpeg-8.0.tar.xz`, SHA-256
 `b2751fcc…d27b8e`), gebaut ohne GPL- und Version-3-Teile, also
 LGPL-2.1-or-later (`LICENSES/LGPL-2.1.txt`); das passt zu unserer
 GPL-2.0-or-later. `codec/av/ffmpeg-8.0-teil.tar.xz` enthält unverändert die
-606 Dateien, die der Block braucht; unsere Änderungen macht `build-av.sh`
+632 Dateien, die der Block braucht; unsere Änderungen macht `build-av.sh`
 beim Bau. Auf der Diskette liegen Herkunft und Lizenz als `AVCODEC.TXT` und
 `AVCODEC.LIC` neben dem Block. Wer AV.COD weitergibt, gibt diese mit.
 
@@ -81,7 +89,8 @@ beim Bau. Auf der Diskette liegen Herkunft und Lizenz als `AVCODEC.TXT` und
 
 Keine Rechtsberatung, Stand der Suche 30.12.2026:
 
-- FLAC, ALAC und Vorbis gelten als frei; ALAC ist von Apple offengelegt
+- FLAC, ALAC, Vorbis und Opus gelten als frei; WMA 1/2 stammt von 1999/2000
+  (nicht geprüft, welche Patente noch laufen); ALAC ist von Apple offengelegt
   (Apache-2.0, hier nicht verwendet).
 - AAC lizenziert Via LA weiterhin. Die Grundpatente von AAC-LC stammen aus den
   1990ern und dürften abgelaufen sein; was in den USA noch läuft
@@ -108,8 +117,8 @@ Keine Rechtsberatung, Stand der Suche 30.12.2026:
 
 ## Grenzen
 
-- HE-AAC, LTP und Mehrkanal nicht geprüft (kein Testmaterial); von mehr als zwei
-  Kanälen spielt der Block nur die ersten beiden, ohne Mischen.
+- HE-AAC und LTP nicht geprüft (kein Testmaterial). Mehrkanal wird auf Stereo
+  gemischt (`docs/CODEC.md`).
 - Beschädigte Vorbis-Köpfe lehnt der Dekoder ab, dann bleibt das Lied stumm.
 - `/H` und `/M` kann der Block nicht. Keine Titel.
 - `BSWAP` im Code: mindestens ein 486, dazu ein Koprozessor.

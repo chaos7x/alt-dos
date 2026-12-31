@@ -418,7 +418,7 @@ static long d_sys(HWND h, WORD m, WORD wp, DWORD lp)
 #ifdef CPU386
         case 51:
             if (GuiWinExec("DEVMGR.EXE", SW_SHOWNORMAL) < 32)
-                warn(h, "Der Ger\xE4te-Manager fehlt (Setup-Diskette 6).", 0);
+                warn(h, "Der Ger\xE4te-Manager fehlt (Setup-Diskette 7).", 0);
             return 1;
         case 52:                        /* zwei Bearbeiter zugleich: nein */
             if (GuiWinExec("CFGEDIT.EXE", SW_SHOWNORMAL) < 32)
@@ -1222,7 +1222,7 @@ static void dom_tick(HWND h)
             d_st = DS_JOIN;
             return;
         }
-        scpy(d_msg, "DOMJOIN.EXE l\xE4\xDFt sich nicht starten (Setup-Diskette 6).",
+        scpy(d_msg, "DOMJOIN.EXE l\xE4\xDFt sich nicht starten (Setup-Diskette 8).",
              sizeof(d_msg));
     } else if (d_st == DS_KINIT && d_msg[0] == 'K' && d_msg[1] == 'D')
         scpy(d_msg, "Die Dom\xE4ne wurde nicht gefunden. Als DNS-Server muss meist der "
@@ -1314,7 +1314,7 @@ static void dom_go(HWND h)
     d_ok = 0;
     d_msg[0] = 0;
     if (slen(line) > 126 || !d_run(d_pw)) {
-        scpy(d_msg, "KINIT.EXE l\xE4\xDFt sich nicht starten (Setup-Diskette 2).", sizeof(d_msg));
+        scpy(d_msg, "KINIT.EXE l\xE4\xDFt sich nicht starten (Setup-Diskette 6).", sizeof(d_msg));
         dom_fin(h, 0);
         return;
     }
