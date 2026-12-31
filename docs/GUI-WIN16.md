@@ -1045,6 +1045,10 @@ unverändert):
   Verzeichnisse; bis 48 Gesichter. `AddFontResource`/`RemoveFontResource`
   nehmen .FOT/.TTF zur Laufzeit auf bzw. heraus (.FON: angenommen, gezeichnet
   aus den beim Start gelesenen .FON-Dateien).
+  Die Datei darf auch anders heißen als .FOT (31.12.2026): Das Setup von
+  Access 2.0 meldet so seine Zierschrift an, die Überschriften der Tafeln
+  beim Kopieren standen vorher in einer Ersatzschrift. Entscheidend ist
+  jetzt die Ressource 0CCh; ohne sie bleibt es bei der Antwort 1.
 - **CreateScalableFontResource** legt eine .FOT im Aufbau von Windows an
   (MZ, NE-Bibliothek ohne Segmente, FONTDIR mit den Maßen aus head/hhea/OS/2
   in Schrifteinheiten, Familie/voller Name/Stil aus `name`, 0CCh mit dem
