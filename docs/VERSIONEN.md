@@ -59,6 +59,12 @@ Kreis, Schadliste und überzähliger Platz auf HPFS, HPFS nach FAT mit Attribute
 Ordnern, DEFRAG bei Querverbundenem, Schreibfehler bei FORMAT und CONVERT
 (Einzelheiten auf `main`, „Teil 8“). Geprüft in QEMU, danach `fsck.fat` und
 `hpfsck.py`.
+Letzter Testlauf (31.12.2026): QEMU Setup-CD auf FAT und Update von 5.8 (alle
+Dateien wie im Bau, Eigenes erhalten), Win16-Reihen R_KRNL, R_USER, R_CTL, R_MSG,
+R_DLG, R_MF, R_IPC, R_PAL, R_PRN, R_TXT und R_DISP ohne Abweichung (rund 330 Fälle der
+6.9 enthält das Prüfprogramm hier noch nicht); 86Box, 286/25 mit 4 MB: 6
+Setup-Disketten, CHKDSK, Oberfläche, DOS-Box. Dabei behoben: Cremetöne bei 256
+Farben.
 
 Dazu 624039c8 (30.12.2026), die Durchsicht des Kernels (Tasks, Handles, Signale):
 Strg+C neben losgelösten Programmen, Eingabe in zwei Sitzungen, ersetzte Datei
