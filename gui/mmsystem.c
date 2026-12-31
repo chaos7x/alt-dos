@@ -1489,6 +1489,11 @@ static WORD thr_ss;                     /* Stapel des Tonthreads          */
 #endif
 WORD mm_getss(void);
 #pragma aux mm_getss = "mov ax, ss" value [ax];
+/* laeuft gerade der Ton- oder der Aufnahmethread? (krnl.c np_fail) */
+int mm_isthr(void)
+{
+    return thr_on == 1 && (mm_getss() == thr_ss || mm_getss() == wi_ss);
+}
 
 void mm_lock(void)
 {

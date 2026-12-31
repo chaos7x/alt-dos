@@ -3549,6 +3549,33 @@ void FAR gui_xcpt(struct fapi_xcpt_info FAR *i)
     task_exit(t, 0xFF);                     /* -> Hauptschleife            */
 }
 
+/* Codesegment eines Programms liess sich nicht nachladen (np_load): CD
+   oder Diskette herausgenommen, Netzlaufwerk weg. Frueher endete die ganze
+   Oberflaeche. Wie Windows 3.1 fragen; -> bei Wiederholen, sonst endet nur
+   das Programm (aus der Hauptschleife: LibEntry/WEP, lib_call). Der
+   Tonthread kann nicht fragen, und ohne Rueckweg bleibt nur das Ende */
+int mm_isthr(void);                     /* mmsystem.c                     */
+void np_fail(LPCSTR path)
+{
+    static const char __far fmt[] =
+        "%s l\xE4\xDFt sich nicht lesen.\n\nBitte die CD oder Diskette wieder "
+        "einlegen und Wiederholen w\xE4hlen. Abbrechen beendet das Programm.";
+    static const char __far cap[] = "Lesefehler";
+    char b[240];
+    int t = cur_task;
+    if (!mm_isthr()) {
+        _wsprintf(b, fmt, path);
+        if (MessageBox(0, b, cap, 0x1015) == 4)     /* RETRYCANCEL |      */
+            return;                     /* ICONHAND | SYSTEMMODAL         */
+        if (t >= 0 && wt[t].used && wt[t].state != WT_DEAD)
+            task_exit(t, 0xFF);         /* -> Hauptschleife               */
+        if (t < 0 && lc_buf)
+            THROW(lc_buf, 1);
+    }
+    gdi_done();
+    DosExit(255);
+}
+
 WORD q_sel;
 void krnl_init(void)
 {

@@ -79,10 +79,14 @@ static int lseek(unsigned long p)
     lpos = p;
     return NK_FAILED(DosSeek(lh, &lpos));
 }
+static BYTE __far np_rerr;              /* np_load: Datei nicht zu lesen? */
 static int lread_near(void *b, WORD n)
 {
     lpos += n;                          /* Stelle mitzaehlen (w16_ord_byname) */
-    return DosRead(lh, b, n) != n;
+    if (DosRead(lh, b, n) == n)
+        return 0;
+    np_rerr = 1;
+    return 1;
 }
 static BYTE np_busy;
 static int lread_sel(WORD sel, WORD off, WORD n)
@@ -92,8 +96,10 @@ static int lread_sel(WORD sel, WORD off, WORD n)
         WORD k = n > 0x4000 ? 0x4000 : n;
         r = fapi_sel(NK_READ, sel, lh, off, k);
         lpos += r;
-        if (r != k)
+        if (r != k) {
+            np_rerr = 1;
             return 1;
+        }
         if (!np_busy)                   /* nicht im #NP-Weg              */
             gdi_ptrpoll();
         off += k;
@@ -1099,10 +1105,12 @@ int w16_need(void)
 
 int np_read(struct w16mod FAR *w, int s);
 static int sl_np(struct w16mod FAR *w, int s);
+void np_fail(LPCSTR path);              /* krnl.c: Wiederholen? sonst Ende */
 int np_load(WORD sel, WORD ip, WORD cs)
 {
     int m, s;
     struct w16mod FAR *w;
+again:
     while (np_busy)
         DosSleep(1);
     np_busy = 1;
@@ -1141,6 +1149,7 @@ found:
     {
         WORD olh = lh, otsel = tsel, otbase = tbase, onm = nmiss, otr = tr_sel, oto = tr_off, sv;
         unsigned long olpos = lpos;
+        WORD opn = pend_n;
         int rc;
 #ifdef CPU386
         if (np_res) {                           /* Vorrat fuer Kopf und  */
@@ -1148,6 +1157,7 @@ found:
             np_res = 0;
         }
 #endif
+        np_rerr = 0;
         sv = seg_new(64);
         if (!sv)
             goto bad;
@@ -1166,8 +1176,14 @@ found:
 #else
         np_hold();
 #endif
-        if (rc)
+        if (rc) {                       /* halb geladen: wieder P = 0    */
+            pend_n = opn;
+            if (lar_p(sel | 7) & 0x8000u) {
+                fapi_call(NK_SEGCTL, SEG_TOCODE, sel | 7, 0);
+                fapi_call(NK_SEGCTL, SEG_ABSENT, sel | 7, 0);
+            }
             goto bad;
+        }
     }
 #ifndef CPU386
     fapi_call(NK_SEGCTL, SEG_DISCARD, 0, 0);  /* Reserve wieder zu     */
@@ -1176,9 +1192,17 @@ found:
     return 0;
 bad:
     glogs("Laden abgebrochen: ", w->path);
+    if (np_rerr) {                      /* CD oder Diskette heraus       */
 #ifndef CPU386
-    /* Kein Speicher (oder Lesefehler): nur das Programm beenden, dessen
-       Code fehlt, nicht die Oberflaeche mit allen offenen Dokumenten */
+        fapi_call(NK_SEGCTL, SEG_DISCARD, 0, 0);
+#endif
+        np_busy = 0;
+        np_fail(w->path);               /* kehrt nur zum Wiederholen zurueck */
+        goto again;
+    }
+#ifndef CPU386
+    /* Kein Speicher: nur das Programm beenden, dessen Code fehlt, nicht
+       die Oberflaeche mit allen offenen Dokumenten */
     if (cur_task >= 0) {
         fapi_call(NK_SEGCTL, SEG_DISCARD, 0, 0);
         np_busy = 0;
@@ -1196,8 +1220,10 @@ int np_read(struct w16mod FAR *w, int s)
     fstrncpy(lpath, w->path, sizeof(lpath));    /* DosOpen nimmt DS */
     lh = DosOpen(lpath);
     tsel = 0;
-    if (NK_FAILED(lh))
+    if (NK_FAILED(lh)) {
+        np_rerr = 1;
         return 1;
+    }
     if (hdr_read())
         goto out;
     if (w->mdb) {
