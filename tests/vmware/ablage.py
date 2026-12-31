@@ -22,7 +22,11 @@ v.key('ctrl-s')
 time.sleep(1)
 v.key('home', 'home', 'home', 'shift-end', 'ctrl-insert')
 time.sleep(.5)
-r = v.will(4)
+for i in range(8):                  # EDIT speichert noch, wenn der Rechner viel tut
+    r = v.will(4)
+    if r is not None:
+        break
+    time.sleep(.5)
 v.soll('Text aus EDIT', isinstance(r, bytes) and r.endswith(b'\0') and
        (r[:-1].decode() in ('Gr\u00fc\u00dfe "aus" macOS - 100 EUR', 'Zeile 2: \u00e4\u00f6\u00fc')), r)
 v.soll('danach unveraendert', v.will(5) is None)
