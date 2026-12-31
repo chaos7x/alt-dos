@@ -89,7 +89,8 @@ bisher; 5.6 ist mit freigegeben (`v5.6`, Zweig `5.6`), seit
 24.12.2026 auch 5.6.1 und 5.6.2 (`v5.6.1`, `v5.6.2`, derselbe Zweig),
 seit 26.12.2026 die 5.7 (`v5.7`, Zweig `5.7`, `--latest=false`), seit
 28.12.2026 die 5.8 (`v5.8`, Zweig `5.8`, ebenso, eingefroren), seit 31.12.2026
-die 5.8.1 und 5.8.2 (`v5.8.1`, `v5.8.2`, derselbe Zweig).
+die 5.8.1 und 5.8.2 (`v5.8.1`, `v5.8.2`, derselbe Zweig) und die 5.9
+(`v5.9`, Zweig `5.9`, ebenso, eingefroren).
 
 **6.7 ist fertig** (Entscheidung des Nutzers, 26.12.2026: „Beide
 freigeben“): Zweig `6.7` = Stand der Freigabe, **eingefroren**.
