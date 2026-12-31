@@ -827,6 +827,12 @@ Teil 31 (31.12.2026), kleine Werkzeuge, SFTP, DOS-Stub, ReelMagic, Gastagent:
 Geprüft in QEMU, alt gegen neu (`tests/durchsicht/werkzeug/klein.sh`, `netz/sftp.sh`,
 `packen/unterdos.sh`), dazu Gastagent und ein Film mit Ton. Nicht nachgestellt: gesperrte Netzdatei, zwei ReelMagic-Filme zugleich.
 
+Nachtrag zu Teil 20 (31.12.2026): Seitdem scheiterten DEL, RD und `SMBCLI del` auf Netzlaufwerken mit
+verschlüsselter Verbindung fast immer („nicht gefunden“, die Datei blieb stehen). `setinfo` in
+`task_smbcli.c` setzte ein Byte des Auftrags nicht, dort stand noch der verschlüsselte Auftrag davor.
+Betroffen auch 6.8.2 und 5.8.1. Geprüft in QEMU gegen Samba, alt gegen neu, mit AES-GCM, AES-CCM und
+unverschlüsselt (`tests/durchsicht/smb/smb.sh`).
+
 AT-DOS 6.8.2 ist fertig (als Testfassung seit 29.12.2026, Freigabe am
 31.12.2026, zusammen mit 5.8.1): Zweig `6.8` = 6.8.1 plus die Härtung der
 Netzprogramme von `main` (7bc3923c, 22e220c8, 35d24f8e, 9ce95e76, 6bb10060),
