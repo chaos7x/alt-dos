@@ -23,6 +23,23 @@ Zweignamen, nicht an `VERSION` – `v6.7` gibt es erst mit eigenem Zweig und
 Freigabe, `test-6.6` kommt nur aus `6.6`. Seit 24.12.2026 auch GPT-Platten
 samt Start auf BIOS-PCs (`docs/WERKZEUGE.md` „GPT“).
 
+AT-DOS 6.8.3 zur Prüfung (entschieden am 31.12.2026, zusammen mit 5.8.2):
+Zweig `6.8` = 6.8.2 plus sechs Fehlerbehebungen von `main`, keine neuen
+Funktionen: CompactFlash 848Ah in `IDE.SYS` (a5bd0643), mehrere Zeilen je
+Treiber in SETUP (Teil von 77a512ca), SB16-Interrupt ohne Ursache (63ecc4bd),
+`StretchBlt` mit Verknüpfung (Teil von 3ed4e77e), Grundstellung der Tseng W32
+(db4d565e), DosWrite ohne Schreibrecht (be711b8a). Ein Push auf `6.8` baut per
+CI nur die Testfassung `test-6.8.3` (Vorabversion); `v6.8.2` bleibt unverändert
+und die neueste. Freigabe erst auf Wort des Nutzers. Text:
+`docs/releases/6.8.3.md`.
+Geprüft, 6.8.2 und 6.8.3 im Vergleich: 86Box 386DX/40 mit 4 MB, CF-Karte im
+PCMCIA-Steckplatz (vorher „kein Gerät gefunden“, jetzt Laufwerk D:, Kopie
+gleich); QEMU SETUP /HW mit drei IDE-Zeilen und fremdem Treiber, R_GDI in 16
+Bit (nur `GDI.Bild.StretchBlt.f` anders, jetzt wie 6.9), REFTEST 192 Prüfungen
+ohne Fehler; 86Box P3B-F mit W32p (R_CTL, R_GD2 gleich) und Sound Blaster 16
+(spielt fünf Formate; Aufnahme wie vorher, ein Format nimmt dort auch 6.8.2
+nicht auf). Echte Karten nicht geprüft.
+
 AT-DOS 6.8.2 ist fertig (als Testfassung seit 29.12.2026, Freigabe am
 31.12.2026, zusammen mit 5.8.1): Zweig `6.8` = 6.8.1 plus die Härtung der
 Netzprogramme von `main` (7bc3923c, 22e220c8, 35d24f8e, 9ce95e76, 6bb10060),

@@ -52,12 +52,11 @@ freigeben“): Zweig `6.8` = Stand der Freigabe, **eingefroren**.
 **6.8.1 ist freigegeben** (Entscheidung des Nutzers, 28.12.2026): `v6.8`
 bleibt daneben stehen.
 **6.8.2 ist freigegeben** (entschieden am 31.12.2026, Härtung der Netzprogramme
-und Fehlerbehebungen): ein Push auf `6.8` baut das Release `v6.8.2` neu,
-`v6.8` und `v6.8.1` bleiben stehen.
-Korrekturen daher auf `main` sammeln und erst auf Wort des Nutzers als
-6.8.3 mit Testfassung per
-`cherry-pick -x` auf `6.8`. Geprüft nur in 86Box und QEMU, das steht so im
-Release-Text (`docs/releases/6.8.md`, `6.8.1.md`, `6.8.2.md`).
+und Fehlerbehebungen), `v6.8` und `v6.8.1` bleiben stehen.
+**Seit 31.12.2026 steht auf `6.8` die 6.8.3 zur Prüfung** (nur
+Fehlerbehebungen): ein Push baut nur die Testfassung `test-6.8.3`, `v6.8.2`
+bleibt die neueste; Freigabe erst auf Wort des Nutzers. Geprüft nur in 86Box und QEMU, das steht so im
+Release-Text (`docs/releases/6.8.md`, `6.8.1.md`, `6.8.2.md`, `6.8.3.md`).
 
 AT-DOS 6.6 ist fertig (Entscheidung des Nutzers, 23.12.2026: „Beide
 freigeben“): Zweig `6.6` = Stand der Freigabe, ein Push dorthin baut per
