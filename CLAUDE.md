@@ -2353,6 +2353,9 @@ am Stück, spürbar bei jedem Schreiben kleiner Dateien auf einer vollen Platte 
 `fat_belegt` in kernel/fat.c, B33; 286-tauglich, hier zählt nur der FAT16-Teil).
 (393) offen (auch 5.8 und 6.8) – `AddFontResource` nimmt eine .FOT auch unter anderem
 Dateinamen (Zierschrift im Setup von Access 2.0; main 1ea2ad85, gui/ttf.c, gui/gdi.c; 286-tauglicher Code).
+(394) offen (auch 5.8 und 6.8) – nach dem Wechsel der Farbtiefe zur Laufzeit gilt die gemerkte
+DIB-Farbtabelle nicht mehr, sonst falsche Farben in Symbolen bis zum Neustart (main 4f33e47e,
+`dh_gen++` in `gdi_mode`, gui/gdi.c; 286-tauglicher Code).
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
