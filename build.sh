@@ -370,7 +370,7 @@ for t in drivers/chip/*.h; do
 done
 rm -f $B/chip.c $B/chip.o
 nasm -f obj drivers/dcrt0.asm -o $B/dcrt0.o
-for t in aha154x ide ahci mouse ncr5380 sb16 emu387 w32 cirrus; do
+for t in aha154x ide ahci mouse ncr5380 sb16 es137x emu387 w32 cirrus; do
     wcc $CFLAGS -zu -fo=$B/drv_$t.o drivers/$t.c
     python3 tools/initcheck.py -q --roots init_ --seg ITEXT $B/drv_$t.o || exit 1
     wlink $LINK name $B/drv_$t.bin option map=$B/drv_$t.map \
@@ -650,9 +650,11 @@ for t in wd8003 3c503; do
     python3 tools/mkfx.py --driver $B/stub.bin $B/net_$t.bin $B/net_$t.map $B/net_$t.sys
 done
 # 3C509.SYS: 3Com EtherLink III ISA (3C509/3C509B), Port-E/A mit FIFO;
-# PCNETISA.SYS: PCnet-ISA/ISA+/ISA II/32 aus drivers/pcnet.c mit -DISA
-for t in 3c509 pcnetisa; do
+# PCNETISA.SYS: PCnet-ISA/ISA+/ISA II/32 aus drivers/pcnet.c mit -DISA,
+# PCNET.SYS (5.9) = PCnet-PCI ohne
+for t in 3c509 pcnetisa pcnet; do
     S=drivers/el3.c; D=""; [ $t = pcnetisa ] && S=drivers/pcnet.c && D="-DISA"
+    [ $t = pcnet ] && S=drivers/pcnet.c
     wcc $CFLAGS -zu $D -fo=$B/net_$t.o $S
     python3 tools/initcheck.py -q --near-ok --roots init_ --seg ITEXT $B/net_$t.o || exit 1
     wlink $LINK name $B/net_$t.bin option map=$B/net_$t.map \
@@ -787,7 +789,7 @@ add_extra "$B/task_ssh.exe SSH.EXE  $B/task_sftp.exe SFTP.EXE  $B/task_scp.exe S
 add_extra "$B/task_write.exe WRITE.EXE  $B/pbrush.exe PBRUSH.EXE  $B/task_charmap.exe CHARMAP.EXE  $B/task_terminal.exe TERMINAL.EXE  $B/task_calendar.exe CALENDAR.EXE  $B/task_recorder.exe RECORDER.EXE  $B/task_clipbrd.exe CLIPBRD.EXE  $B/packager.exe PACKAGER.EXE
        $B/task_cfgedit.exe CFGEDIT.EXE  $B/task_sol.exe SOL.EXE  $B/task_winmine.exe WINMINE.EXE  $B/atdosde.hlp ATDOSDE.HLP" "DOS/"
 # E1000.SYS (5.9); REPLACE machte Platz fuer AHCI.SYS auf Diskette 1
-add_extra "$B/net_e1000.sys E1000.SYS" "DOS/SYSTEM/"
+add_extra "$B/net_e1000.sys E1000.SYS  $B/net_pcnet.sys PCNET.SYS  $B/drv_es137x.sys ES137X.SYS" "DOS/SYSTEM/"
 add_extra "$B/task_replace.exe REPLACE.EXE" "DOS/"
 TARGET="-i $IMG" TO="::" copy_files
 # Diskette 1 laedt HPFS.IFS: HPFS-Partitionen bekommen beim Start von

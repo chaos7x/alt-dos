@@ -424,6 +424,17 @@ und die Treiber melden „kein Gerät gefunden“.
   Register mit 66h. Auf der Setup-CD ist die Zeile aktiv, sonst trägt SETUP sie
   ein. **`E1000.SYS`** (Diskette 6): dieselbe Quelle samt Kern
   `drivers/chip/e1000.h`, dazu `drivers/hw386.h` für die Zugriffe auf Register.
+- **`PCNET.SYS`** (Diskette 6): AMD PCnet-PCI, die Karte älterer VM-Typen von
+  VMware („vlance“); dieselbe Quelle wie `PCNETISA.SYS`, ohne `-DISA`.
+- **`ES137X.SYS`** (Diskette 6): Ensoniq AudioPCI (ES1370/ES1371) und Sound
+  Blaster PCI, die Soundkarte von VMware. Quelle, `audlib.h` und Kern wie auf
+  `main`, Portzugriffe mit 32 Bit aus `hw386.h`. Wiedergabe und Aufnahme, keine
+  FM-Synthese, kein MIDI. `SB16.SYS` bleibt, wie er ist.
+- **PCI-Brücken**: VMware hat 33 davon. In die Geräteliste kommen sie nur noch,
+  solange sie halb leer ist, sonst fehlten die Geräte dahinter (auch auf `main`).
+- **CD-Ende**: Der Kernel las beim Vorauslesen bis zu 15 Blöcke hinter das Ende
+  der CD, weil die Treiber für CDs keine Größe melden. VMware warnt dann vor
+  einem beschädigten Abbild. `cd_ra` nimmt jetzt die Größe aus dem PVD.
 - **Nebenwirkung:** `IDE.SYS` und `NE2000.SYS` konnten PCI schon und finden es
   jetzt. IDE-Platten laufen am PIIX und an Verwandten mit Busmaster-DMA
   (`/NODMA` schaltet ab), NE2000-Karten gehen auch als PCI-Karte (RTL8029).
@@ -444,4 +455,8 @@ XCOPY von der CD, Dateien gleich, `fsck.fat` ohne Fehler, ebenso alles mit
 `/NOIRQ`; Rechner ohne PCI (`isapc`) mit NE2000 und Oberfläche; `-vga vmware`
 und `-vga std` mit 640×480, 800×600 und 1024×768, Sitzungswechsel. In 86Box:
 `mr286` (286/25, 4 MB) mit Oberfläche, Kopieren und beiden Treibern ohne Gerät,
-P3B-F mit IDE-DMA und Trio3D/2X (vorher 16 Farben, jetzt 256 in 1024×768). In VMware selbst nicht gelaufen.
+P3B-F mit IDE-DMA und Trio3D/2X (vorher 16 Farben, jetzt 256 in 1024×768).
+Nachtrag: PCnet in QEMU (SETUP, DHCP, Ping) und 86Box (P3B-F); Ton mit
+`tests/durchsicht/ton/start.sh` von `main`: ES1370 in QEMU, ES1371 in 86Box,
+fünf Formate Wiedergabe, Aufnahme in QEMU; 32 PCI-Brücken in QEMU; CD-Zugriffe von
+Start, SETUP und Kopieren in QEMU aufgezeichnet, keiner hinter dem Ende. In VMware selbst nicht gelaufen.

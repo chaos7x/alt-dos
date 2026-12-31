@@ -98,8 +98,10 @@ static unsigned io, irq;
 static unsigned ploc;
 #endif
 #ifdef ISA
+#define PC_SHARE 0
 #define DN      "  PCNETISA.SYS: "
 #else
+#define PC_SHARE IRQ_SHARE              /* PCI teilt die Leitung           */
 #define DN      "  PCNET.SYS: "
 #endif
 #ifdef ISA
@@ -473,6 +475,8 @@ static int isa_sig(unsigned b)
     return o != 0 && f != 0xFF;
 }
 
+#else
+#pragma code_seg("ITEXT", "ICODE")   /* nur beim INIT */
 #endif
 
 static int reset_ok(void)               /* Reset, danach 16-Bit-Betrieb     */
@@ -693,7 +697,7 @@ static void init(void)
         return;
     }
 
-    k = irq && irq < 16 ? (has_opt(r->args, "/NOIRQ") ? 2 : set_irq(irq, pc_irq) ? 1 : 0) : 3;
+    k = irq && irq < 16 ? (has_opt(r->args, "/NOIRQ") ? 2 : set_irq(irq | PC_SHARE, pc_irq) ? 1 : 0) : 3;
     irq_on = k == 0;
     csr_wr(0, C0_IDON | C0_STRT | (irq_on ? C0_IENA : 0));
     outw(io + RAP, 0);

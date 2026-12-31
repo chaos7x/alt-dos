@@ -60,6 +60,10 @@ REM DEVICE=CIRRUS.SYS
 REM x87-Emulator fuer Rechner ohne 287 (Gleitkomma in Programmen und
 REM Win16). /F auch mit 287 (zum Pruefen)
 REM DEVICE=EMU387.SYS
+@treiber ES137X.SYS TON PCI 1274:5000,1274:1371,1274:5880
+REM Ensoniq AudioPCI (VMware), Sound Blaster PCI 64/128. /LINE = Aufnahme
+REM vom Line-Eingang statt vom Mikrofon
+REM DEVICE=ES137X.SYS
 @treiber SB16.SYS TON AN
 REM Sound Blaster 1.0-AWE64, AdLib, MPU-401. /A:220 /I:5 /D:1 /H:5 /M:330
 REM von Hand, /NOFM /NOMPU /NOAWE abschalten, /MPU = MIDI an den MPU-401
@@ -83,6 +87,9 @@ REM DEVICE=3C509.SYS
 @treiber PCNETISA.SYS NETZ ISA
 REM PCnet-ISA/ISA+/ISA II/32 (AMD): /P:300 /I:3 /D:5 nur bei Bedarf
 REM DEVICE=PCNETISA.SYS
+@treiber PCNET.SYS NETZ PCI 1022:2000
+REM AMD PCnet-PCI (VMware "vlance", QEMU "pcnet"), /NOIRQ = Abfragebetrieb
+REM DEVICE=PCNET.SYS
 @treiber E1000.SYS NETZ PCI 8086:100E,8086:100F,8086:1004,8086:1008,8086:1009,8086:100C,8086:100D,8086:1011,8086:1015,8086:1016,8086:1017,8086:101E,8086:1026,8086:1027,8086:1028,8086:1076,8086:1079,8086:10D3,8086:10F6
 REM Intel PRO/1000 (PCI, ab 386; virtuelle Maschinen: "e1000", "e1000e").
 REM /NOIRQ = Abfragebetrieb

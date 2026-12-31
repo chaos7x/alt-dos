@@ -298,6 +298,7 @@ unsigned __far aud_fapi(unsigned usel, unsigned fn, unsigned a, unsigned b);  /*
 unsigned __far cd_fapi(unsigned usel, int dev, unsigned fn, unsigned p);    /* audio.c */
 void __far aud_task_end(int t);
 int __far aud_reg(int d);
+int __far aud_other(int d);
 int __far aud_busy(int d);
 void __far aud_gone(int d);
 void __far aud_mixset(void);
@@ -6096,7 +6097,9 @@ unsigned devhlp_dispatch(unsigned fn, unsigned dsel, unsigned bx, unsigned cx)
             kseg_own[(n >> 3) - KSEG_IDX(0)] = (unsigned char)(drv_of(dsel) + 1);
         return n;
     }
-    case DH_AUDREG:
+    case DH_AUDREG:                     /* BX = 1: nur fragen (wie 6.8)  */
+        if (bx == 1)
+            return aud_other(drv_of(dsel));
         return aud_reg(drv_of(dsel));
     case DH_BIOSDISK:
         if (bx > 1 || bx >= bios_hdcount)

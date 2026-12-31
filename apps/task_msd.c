@@ -546,11 +546,13 @@ static const struct { const char *name, *desc; } dtx[] = {
     { "CIRRUS.SYS", "Cirrus Logic GD5426-5480" },
     { "EMU387.SYS", "Emulator f\x81r den Koprozessor" },
     { "SB16.SYS", "Sound Blaster, AdLib, MPU-401" },
+    { "ES137X.SYS", "Ensoniq AudioPCI, SB PCI" },
     { "NE2000.SYS", "NE1000/NE2000" },
     { "WD8003.SYS", "WD8003/WD8013 (SMC)" },
     { "3C503.SYS", "3Com EtherLink II" },
     { "3C509.SYS", "3Com EtherLink III" },
     { "PCNETISA.SYS", "AMD PCnet (ISA)" },
+    { "PCNET.SYS", "AMD PCnet (PCI)" },
     { "E1000.SYS", "Intel PRO/1000" },
     { "TCPIP.SYS", "TCP/IP (IPv4, IPv6)" } };
 static const char *drv_text(const char *n)

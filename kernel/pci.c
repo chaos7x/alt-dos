@@ -140,9 +140,11 @@ static void scan_bus(unsigned bus, unsigned depth)
             hd = pci_read(loc, 0x0C);
             if (fn == 0 && (hd & 0x00800000UL))
                 nfn = 8;                /* Mehrfunktionsgeraet           */
-            if (npci < NPCI) {
+            cl = pci_read(loc, 0x08);
+            /* VMware hat 33 PCI-PCI-Bruecken: sie sollen die Tabelle nicht
+               fuellen, die Geraete dahinter und danach fehlten sonst */
+            if (npci < ((unsigned)(cl >> 16) == 0x0604 ? NPCI / 2 : NPCI)) {
                 p = &pci_tab[npci++];
-                cl = pci_read(loc, 0x08);
                 p->loc = loc;
                 p->vendor = (unsigned)id;
                 p->device = (unsigned)(id >> 16);
