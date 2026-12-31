@@ -2312,6 +2312,10 @@ schickt B8 38 54 … D4 B8 38, das erste B8 sieht aus wie ein einzelnes Alt (`al
 kernel/kbd.c). Eine Sperre nur nach dem Loslassen von Druck reicht nicht; das einzelne Alt
 müsste zwei Takte warten, ob 38 54 folgt.
 
+(383) offen (auch 5.8 und 6.8) – Anordnung der Gruppensymbole im Programm-Manager behalten
+(main 2cc30878: `ArrangeIconicWindows` in gui/user.c nach der Lage, `ico_*` in
+task_progman.c, zwei Felder mehr in `[Gruppen]`; 286-tauglicher Code).
+
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
 dorthin baut per CI das Release `vX.Y` mit `--latest=false` („neueste“
