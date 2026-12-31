@@ -2292,3 +2292,10 @@ BYTE desk_chg(BYTE neu)
     desk_rgb = pal_rgb(c);
     return c;
 }
+
+/* Programm des aktiven Fensters, -1: keins (WinExec in krnl.c)            */
+int user_active_task(void)
+{
+    struct wnd FAR *w = wptr(GetActiveWindow());
+    return w ? w->task : -1;
+}
