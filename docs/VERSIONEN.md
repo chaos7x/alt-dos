@@ -662,6 +662,21 @@ ersten Lauf in VMware am selben Tag dazu: `PCNET.SYS` und `ES137X.SYS`
 bestätigt). Hängt die Startplatte später an einem anderen Controller, sucht der
 Start den Treiber selbst (`boot_disk`), und der Startstapel hat 2.048 Byte.
 
+**Nachtrag: Absturz der Kurzübersicht** (gemeldet am 31.12.2026, auch 5.8, 6.8
+und 6.9): PROJECTR, Ausnahme 13. Die Kurzübersicht von PowerPoint 4
+legt bei WM_ACTIVATEAPP(0) ein eigenes Fenster an, zeigt es und nimmt es bei
+WM_ACTIVATEAPP(1) wieder weg. AT-DOS verschickte daraufhin jedes Mal neue
+Meldungen, die beiden Programme aktivierten sich im Kreis, bis der Stapel voll
+war. Windows 3.11 (mit einem Haken mitgelesen) meldet nur, wenn das zuletzt
+gemeldete Programm wechselt, also nie aus der Behandlung heraus, und aktiviert
+danach trotzdem das neue Fenster. Ebenso jetzt `activate` (`app_act`, `app_in`),
+`app_call` und `act_apps` in `gui/user.c` und `gui/user2.c`; ein noch wartendes
+Abmelden wird vor dem nächsten Aktivieren zugestellt. Dazu behalten in
+`gui/pal.c` reservierte Paletteneinträge (PC_RESERVED) ihre Plätze je Palette,
+auch im Hintergrund; vorher blieb das Bild bei 256 Farben schwarz.
+QEMU: Kurzübersicht allein und aus PowerPoint; Win16-Testreihe R_MSG, R_USER,
+R_DLG und R_PAL (16 und 256 Farben) unverändert.
+
 **Nachtrag: Hänger mit vollen 16 MB** (gemeldet am 31.12.2026, VMware mit
 256 MB): Office fror samt Mauszeiger ein, mit einer 16-MB-VM nicht (deren BIOS
 behält etwas für sich). Sind alle 15.360 KB über 1 MB nutzbar, endet die
