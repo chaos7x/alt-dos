@@ -14,7 +14,7 @@ If you hear nothing, check the volume in the [[CONTROL|Control Panel]] under “
 
 @thema PLAYER Movie Player
 @stichwort Watching movies; Video; MPEG; Full screen; Timecode; Single frame
-Movie Player shows movies (.MPG, .MPEG, .M1V, .DAT from Video CDs) and plays the same music files as [[MEDIA|Media Player]]. “File/Open” chooses a file; you can also drag it from the File Manager into the window.
+Movie Player shows movies (.MPG, .MPEG, .M1V, .DAT from Video CDs, .AVI with DivX 3) and plays the same music files as [[MEDIA|Media Player]]. “File/Open” chooses a file; you can also drag it from the File Manager into the window.
 
 At the bottom are the buttons for play/pause, stop, one frame back and one frame forward, then the slider, the time and the volume. A click on the time switches to the timecode (hours:minutes:seconds:frames).
 

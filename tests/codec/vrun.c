@@ -23,10 +23,10 @@
 short RDRENTRY(struct rdr_req *r);
 #ifndef CODFILE
 unsigned codec_main(struct codec_vreq *q);
-#define WORK 0x260000
+#define WORK 0x280000
 #else
 static struct codec_head *hd;
-#define WORK 0x260000
+#define WORK 0x280000
 static unsigned codec_main(struct codec_vreq *q)
 {
     unsigned r;
@@ -59,6 +59,8 @@ static void vopen(void)
     q.in = head;
     q.inlen = hlen;
     q.format = tr.format;
+    q.width = tr.width;
+    q.height = tr.height;
     if (call(CX_VOPEN) != CR_OK)
         exit(printf("CX_VOPEN\n"));
     left = last = 0;
@@ -273,6 +275,11 @@ int main(int ac, char **av)
                    sum() == crc[t] ? "gleich" : "ANDERS");
             rc = 1;
         }
+        for (k = 1; !rc && k <= 40 && t + k < cnt; k++)     /* und weiter */
+            if (!next(0, 0) || sum() != crc[q.pts.lo]) {
+                printf("Bild %u nach Sprung auf %u: ANDERS\n", q.pts.lo, t);
+                rc = 1;
+            }
     }
     printf(rc ? "FEHLER\n" : "%d Spruenge gut\n", n);
     return rc;

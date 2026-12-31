@@ -313,7 +313,8 @@ static int do_open(const char *path)
     DWORD e;
     unsigned k = CS_UNKNOWN;
     do_close();
-    if (path && cs_known(path)) {
+    /* AVI zuerst ueber MCI: Der Dateileser gaebe hier nur den Ton */
+    if (path && cs_known(path) && !(slen(path) > 4 && same(path + slen(path) - 4, ".AVI"))) {
         k = cod_open(path);
         if (!k)
             return 1;

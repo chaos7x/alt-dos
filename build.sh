@@ -931,7 +931,7 @@ if len(d) >= 0x8000 - 256 or w(0x1C) != 1 or w(w(0x22) + 4) & 0x101 or w(w(4)) !
 EOF
 done
 # Dateileser (codec/reader.h, docs/CODEC.md): wie die Druckmodule, 386-Code
-for f in audio mpeg; do
+for f in audio mpeg avi; do
     wcc -q -mc -zc -zu -zdp -3 -DCPU386 -s -zl -zls -zp1 -d0 -os -wx -we -wcd=202 -fo=$B/rdr_$f.o codec/rd/$f.c
     wlink option quiet format os2 dll name $B/$f.rdr option stub=$B/nestub.exe option nodefaultlibs \
           option map=$B/rdr_$f.map file $B/rdr_$f.o
@@ -1517,7 +1517,7 @@ HDSYS6="$B/win16.dll WIN16.DLL  $B/task_w16proc.exe W16PROC.EXE  $B/win32s.dll W
 # kam die CA-Liste CACERT.PEM (TLS, MPL-2.0) hierher; seit 17.12.2026
 # abends auch EXT.IFS auf Diskette 1 (SETUP bietet ext ohne
 # Diskettenwechsel an, Entscheidung des Nutzers), dafuer FC.EXE hierher
-HDSYS5="$B/drv_ess.sys ESS.SYS  $B/drv_gus.sys GUS.SYS  $B/net_tcpip.sys TCPIP.SYS  $B/drv_usbd.sys USBD.SYS  $B/drv_ehci.sys EHCI.SYS  $B/drv_uhci.sys UHCI.SYS  $B/drv_ohci.sys OHCI.SYS  $B/drv_usbstor.sys USBSTOR.SYS  $B/drv_usbhid.sys USBHID.SYS  $B/drv_usbser.sys USBSER.SYS  $B/drv_usbprint.sys USBPRINT.SYS  $B/task_net1.exe NET1.EXE  $B/task_uextcv.exe UEXTCV.EXE  $B/task_regsrv.exe REGSRV.EXE  $B/ifs_exfat.ifs EXFAT.IFS  $B/task_uexfat.exe UEXFAT.EXE  $B/drv_w32.sys W32.SYS  $B/drv_cirrus.sys CIRRUS.SYS  $B/drv_s3virge.sys S3VIRGE.SYS  $B/drv_mach64.sys MACH64.SYS  $B/drv_emu387.sys EMU387.SYS  $B/drv_pcmcia.sys PCMCIA.SYS  $B/drv_ecc.sys ECC.SYS  $B/drv_vne2000.sys VNE2000.SYS  $B/drv_vnetbios.sys VNETBIOS.SYS  $B/cacert.pem CACERT.PEM$O2DLLS"
+HDSYS5="$B/avi.rdr AVI.RDR  $B/codec/msmpeg4.cod MSMPEG4.COD  $B/drv_ess.sys ESS.SYS  $B/drv_gus.sys GUS.SYS  $B/net_tcpip.sys TCPIP.SYS  $B/drv_usbd.sys USBD.SYS  $B/drv_ehci.sys EHCI.SYS  $B/drv_uhci.sys UHCI.SYS  $B/drv_ohci.sys OHCI.SYS  $B/drv_usbstor.sys USBSTOR.SYS  $B/drv_usbhid.sys USBHID.SYS  $B/drv_usbser.sys USBSER.SYS  $B/drv_usbprint.sys USBPRINT.SYS  $B/task_net1.exe NET1.EXE  $B/task_uextcv.exe UEXTCV.EXE  $B/task_regsrv.exe REGSRV.EXE  $B/ifs_exfat.ifs EXFAT.IFS  $B/task_uexfat.exe UEXFAT.EXE  $B/drv_w32.sys W32.SYS  $B/drv_cirrus.sys CIRRUS.SYS  $B/drv_s3virge.sys S3VIRGE.SYS  $B/drv_mach64.sys MACH64.SYS  $B/drv_emu387.sys EMU387.SYS  $B/drv_pcmcia.sys PCMCIA.SYS  $B/drv_ecc.sys ECC.SYS  $B/drv_vne2000.sys VNE2000.SYS  $B/drv_vnetbios.sys VNETBIOS.SYS  $B/cacert.pem CACERT.PEM$O2DLLS"
 # Startcode fuer exFAT (SYS ueber UEXFAT /BOOT) nur im Bau mit EXFAT_RW:
 # ein Startlaufwerk muss beschreibbar sein (docs/EXFAT-BOOT.md, 17.12.2026)
 [ -n "$XFRW" ] && HDSYS5="$HDSYS5  $B/exfatboot.bin EXFATBOO.BIN"

@@ -14,7 +14,7 @@ Hören Sie nichts, prüfen Sie die Lautstärke in der [[CONTROL|Systemsteuerung]
 
 @thema PLAYER Filmplayer
 @stichwort Filme ansehen; Video; MPEG; Vollbild; Timecode; Einzelbild
-Der Filmplayer zeigt Filme (.MPG, .MPEG, .M1V, .DAT von Video-CDs) und spielt dieselben Musikdateien wie die [[MEDIA|Medienwiedergabe]]. „Datei/Öffnen“ wählt eine Datei, Sie können sie auch aus dem Datei-Manager in das Fenster ziehen.
+Der Filmplayer zeigt Filme (.MPG, .MPEG, .M1V, .DAT von Video-CDs, .AVI mit DivX 3) und spielt dieselben Musikdateien wie die [[MEDIA|Medienwiedergabe]]. „Datei/Öffnen“ wählt eine Datei, Sie können sie auch aus dem Datei-Manager in das Fenster ziehen.
 
 Unten stehen die Knöpfe für Abspielen/Pause, Stopp, ein Bild zurück und ein Bild vor, daneben die Leiste zum Springen, die Zeit und die Lautstärke. Ein Klick auf die Zeit wechselt zum Timecode (Stunden:Minuten:Sekunden:Bilder).
 

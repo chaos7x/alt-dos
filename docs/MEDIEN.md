@@ -14,10 +14,13 @@ wie die Teile zusammenhängen, was fertig ist und wie geprüft wird.
 | Bibliothek für Programme | `apps/medlib.c` | fertig, QEMU; PLAY und Medienwiedergabe nutzen sie für den Ton |
 | Bildausgabe in der Oberfläche | `gui/gvideo.c`, `apps/guivid.c` (`GuiVideo…`) | fertig, QEMU (16, 256, High und True Color) |
 | Filmplayer | `apps/task_player.c` → `PLAYER.EXE` | fertig, QEMU |
-| DivX 3, AC-3 | `codec/av/` | offen |
+| DivX 3, MS-MPEG4 v2 | `codec/msmpeg4/` → `MSMPEG4.COD` | fertig, QEMU |
+| Dateileser AVI | `codec/rd/avi.c` → `AVI.RDR` | fertig, QEMU |
+| AC-3 | `codec/av/` | offen |
 | Vorschaubilder im Datei-Manager | | offen |
 
-`MPEG.RDR` und `MPEG1.COD` sind angemeldet und liegen auf Diskette 8. Zu sehen
+Leser und Dekoder sind angemeldet; `MPEG.RDR` und `MPEG1.COD` liegen auf
+Diskette 8, `AVI.RDR` und `MSMPEG4.COD` auf Diskette 5. Zu sehen
 ist ein Film im Filmplayer; PLAY und die Medienwiedergabe spielen von einer
 `.MPG` nur den Ton.
 
@@ -75,6 +78,39 @@ Festkomma-Fassung aus `rmagic/pl_mpeg.h`; beide Programme nutzen dieselbe Datei.
 Ohne B-Bilder zeigt er jedes Bild sofort, sonst mit dem Verzug, den das Format
 verlangt.
 
+### DivX 3 (`MSMPEG4.COD`)
+
+MS-MPEG4 v3 (DivX 3, `DIV3`, `DIV4`, `MP43`) und v2 (`MP42`), eigener Dekoder
+von 35 KB statt libavcodec (dort 100 KB und mehr, nur ein Strom je Block). Ablauf
+und Tabellen nach FFmpeg 8.0 (`codec/msmpeg4/tables.h`, LGPL-2.1+). Braucht
+einen 486 und 1,9 MB, Bilder bis 720×576. Kein B-Bild: Kommt der Rechner nicht
+nach, geht es erst am nächsten I-Bild weiter.
+
+**DivX 3 in einer `.MPG`:** Manche Dateien tragen den Bilderstrom in einer
+MPEG-1-Hülle. Er hat keine Startcodes, und die Pakete schneiden mitten durch die
+Bilder; wo eins endet, weiß nur, wer es dekodiert. Der Leser erkennt den Fall am
+ersten Paket, nennt die Bildrate nach den Zeitstempeln und gibt den Strom ohne
+Grenzen weiter. Die Bildgröße steht nirgends: Der Dekoder probiert die üblichen
+durch, `md_open` fragt sie ihm ab. Beim Springen beginnt der Leser 252 Bilder
+früher (I-Bilder kommen höchstens alle 250), und der Dekoder sucht sich das
+späteste I-Bild davor. Fast jede Folge von Byte lässt sich als ganzes Bild lesen,
+Probieren allein genügt also nicht. Sicher ist der Zusatzkopf hinter jedem I-Bild
+(Bildrate, Bitrate, in einem Film immer dieselben 17 Bit): den suchen, dann davor
+den Anfang, von dem aus das Lesen genau dort endet. Die Bildnummer ergibt der
+nächste Zeitstempel, er gilt dem ersten Bild, das in seinem Paket beginnt.
+
+### AVI (`AVI.RDR`)
+
+Eine Bildspur, bis fünf Tonspuren (die erste spielbare zählt), Dateien über 1 GB
+(OpenDML, weitere `RIFF AVIX`). Gesprungen wird über `idx1`; wo der fehlt oder
+endet, läuft der Leser die Stücke selbst ab und erkennt I-Bilder am ersten Byte.
+Stand aller Spuren alle paar hundert Einträge gemerkt, damit nicht jeder Sprung
+von vorn zählt. Ton, der zum gesuchten Bild gehört, aber davor liegt, wird
+mitgelesen. Ein leeres Stück zählt als Bild, das vorige bleibt stehen.
+
+Cinepak, Video 1, RLE und Indeo spielt weiter nur MCI (`gui/vdec.c`). Findet der
+Player für eine `.AVI` keinen Dekoder, startet er die Medienwiedergabe damit.
+
 ### Bibliothek (`apps/medlib.h`)
 
 Je Film eine `struct md`, die das Programm anlegt; mehrere zugleich gehen. Die
@@ -129,7 +165,7 @@ Lautstärke), Komma und Punkt (Einzelbild), Pos1, F11, F, Alt+Eingabe und Esc
 (Vollbild), T (Timecode), W (Wiederholen), 1 bis 3 (Größe), Strg+O, Strg+G
 (Gehe zu: Zeit oder Timecode). Musikdateien spielt er ebenso. Solange ein Film
 läuft, startet kein Bildschirmschoner. Der Datei-Manager öffnet `.MPG`,
-`.MPEG`, `.MPE` und `.M1V` damit.
+`.MPEG`, `.MPE`, `.M1V` und `.AVI` damit.
 
 Falle: Ein Mausklick auf ein Kindfenster gibt ihm den Fokus (gui/user.c), die
 Tasten kommen dann nicht mehr im Hauptfenster an. Der Player gibt den Fokus
@@ -150,6 +186,15 @@ reiner Videostrom und Video-CD-Hülle.
   Bildkern las bei kaputten Filmen hinter seiner Begrenzungstabelle und behielt
   Reste eines abgebrochenen Blocks.
 
+`tests/codec/msmpeg4.sh` prüft `MSMPEG4.COD` und `AVI.RDR` ebenso: v3 und v2 mit
+MP3, PCM und ADPCM, zwei Tonspuren, ohne Index, abgeschnitten; jedes Bild
+Bit für Bit wie ffmpeg (`-idct simple`), je 60 Sprünge samt den 40 Bildern
+danach, Zeiten des Tons nach dem Springen (`avicheck.c`), verfälschte Dateien
+unter ASAN. Eine 1,17 GB große AVI-Datei nur im Leser. Eine echte `.MPG` mit
+DivX 3 (10.211 Bilder, I-Bilder bis 250 auseinander): alle Bilder ohne Fehler,
+150 von 150 Sprüngen genau. In QEMU spielt der Player sie und eine `.AVI`
+(31.12.2026).
+
 `tests/codec/medtest.c` (bauen mit `medtest.sh`) prüft die Bibliothek in AT-DOS:
 spielen, anhalten, fünf Bilder einzeln vor und zurück, springen, Ende; dasselbe
 Bild muss auf jedem Weg gleich aussehen, Zeit und Timecode müssen hin und
@@ -164,5 +209,9 @@ Vollbild, Einzelbild, Timecode, Gehe zu, Schieber mit der Maus, MP3, zwei
 Player zugleich, teilweise verdecktes Fenster, Player im Task-Manager mitten im
 Film beendet (Speicher kommt zurück, der nächste spielt), Texte mit `LANG=EN`.
 
-Noch nicht geprüft: Filme von anderen Verdichtern als ffmpeg, 86Box, Wechsel
-des Bildschirmmodus bei laufendem Film.
+86Box, P3B-F mit Pentium II/233, 32 MB, S3 Trio3D/2X, SB16 (31.12.2026):
+MPEG-1 352×288 mit 25 Bildern je Sekunde und MP2 in High Color 800×600 läuft
+flüssig, Last laut Task-Manager 61 % im Fenster und 95 % im Vollbild.
+
+Noch nicht geprüft: MPEG-1 von anderen Verdichtern als ffmpeg, DivX 3 in 86Box,
+Wechsel des Bildschirmmodus bei laufendem Film.

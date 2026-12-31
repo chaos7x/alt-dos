@@ -1030,6 +1030,39 @@ static void clear(void *p, unsigned n)
     while (n--)
         *c++ = 0;
 }
+/* Bildgroesse steht nicht im Behaelter (DivX 3 in .MPG): den Anfang dekodieren,
+   bis der Dekoder sie nennt. Danach steht der Leser wieder am Anfang */
+static unsigned vsize(struct md *m)
+{
+    struct codec_vreq __far *q = VREQ(m);
+    unsigned i, rc = CR_MORE;
+    for (i = 0; i < 400 && rc != CR_END && rc != CR_BAD; i++) {
+        q->opt = 0;
+        q->pts.lo = q->pts.hi = 0;
+        rc = vcall(m, CX_VDECODE);
+        if (rc == CR_OK && q->width && q->height) {
+            m->vt.width = q->width;
+            m->vt.height = q->height;
+            break;
+        }
+        if (rc != CR_MORE)
+            continue;
+        m->rq.buf = (unsigned char __far *)MK_FP(m->tmp, 0);
+        m->rq.bufsize = RD_MINBUF;
+        m->rq.mask = 1UL << m->vno;
+        rcall(m, RD_NEXT);
+        q->inlen = m->rq.len > m->va.inlen ? m->va.inlen : m->rq.len;
+        seg_copy(m->tmp, 0, m->va.insel, 0, (unsigned)q->inlen);
+        q->in = m->va.in;
+        q->opt = m->rq.pflags;
+        q->pts = m->rq.pts;
+        vcall(m, CX_VFEED);
+    }
+    m->rq.pos = 0;
+    rcall(m, RD_SEEK);
+    vcall(m, CX_VFLUSH);
+    return m->vt.width && m->vt.width <= 2048 && m->vt.height <= 2048 ? 0 : MDE_SIZE;
+}
 unsigned md_open(struct md *m, const char *path)
 {
     struct rdr_track t;
@@ -1084,6 +1117,8 @@ unsigned md_open(struct md *m, const char *path)
                 m->vno = i;
                 m->verr = t.width > 2048 || t.height > 2048 || !t.tden ? MDE_SIZE :
                           decoder(m, &m->va, &m->vt, 0);
+                if (!m->verr && !t.width)
+                    m->verr = vsize(m);
                 if (!m->verr)
                     m->verr = pic_new(m);
                 if (m->verr)

@@ -453,7 +453,8 @@ Weiterarbeit der 286-Linie (freigegeben: `5.0` bis `5.8.1`, neueste: `v5.8.1`).
   Wiederholen; Videos im eigenen Fenster; `MEDIA Datei` spielt gleich;
   `docs/MULTIMEDIA.md` Stufe 4
 - Filmplayer (`PLAYER.EXE`, 6.10, eigener Entwurf, FX-Prozess, Gruppe
-  Zubehör, Diskette 8): MPEG-1-Filme (`.MPG`, Video-CD) und die Musikdateien
+  Zubehör, Diskette 8): MPEG-1-Filme (`.MPG`, Video-CD), DivX 3 und
+  MS-MPEG4 v2 (`.AVI`, auch in einer `.MPG`) und die Musikdateien
   der Medienwiedergabe; Vollbild, Einzelbild vor und zurück, Timecode, Sprung
   auf Zeit oder Bild; `PLAYER Datei` spielt gleich; `docs/MEDIEN.md`
 - Druck-Manager (`PRINTMAN.EXE`, 6.6, eigener Entwurf nach dem Vorbild
@@ -3165,7 +3166,7 @@ gibt, zeigt und ändert `CODECS` (`/ADD`, `/OFF`, `/DEL`; Registry
 WAV-Dateien (MS- und IMA-ADPCM, A-law, u-law, MP3) spielen beide ebenso
 (`WAVE.COD`), auch WAV und AIFF mit PCM bis 32 Bit und Gleitkomma, bis
 acht Kanäle und über 48 kHz (ausgegeben wird 16 Bit Stereo), dazu seit 6.10
-den Ton von MPEG-1-Filmen (`.MPG`, `MPEG.RDR`, `docs/MEDIEN.md`); Win16-Programme bekommen dieselben Dekoder über den Audio
+den Ton von Filmen (`.MPG`, `MPEG.RDR`; `.AVI`, `AVI.RDR`, `docs/MEDIEN.md`); Win16-Programme bekommen dieselben Dekoder über den Audio
 Compression Manager (`MSACM.DLL`, nur dekodieren). Dieselben Formate
 nehmen auch der Ton von AVI-Videos, `waveOut`, MCI und die Systemklänge
 (`WAVEDEC.DLL`), und die Systemsteuerung verwaltet die Module mit dem Symbol

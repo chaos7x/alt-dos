@@ -9,6 +9,12 @@
  * Werte. Einen Index der I-Bilder hat das Format nicht; RD_SEEKT grenzt die
  * Stelle ueber die Zeitstempel ein und liest dort die Bildkoepfe.
  *
+ * Manche Dateien tragen statt MPEG-1 einen Bilderstrom nach MS-MPEG4 v3 (DivX 3)
+ * in derselben Huelle. Er hat keine Startcodes, wo ein Bild endet, weiss nur der
+ * Dekoder: Der Leser gibt ihn als Strom mit Zeitstempeln weiter (s->raw), die
+ * Bildgroesse findet der Dekoder, und zum Springen beginnt er so weit davor, dass
+ * sicher ein I-Bild dazwischenliegt.
+ *
  * Keine Variablen ausser struct st, keine Bibliothek (wie audio.c).
  */
 #include "../reader.h"
@@ -57,7 +63,7 @@ struct st {
     u8  pid, ppts;
     u32 pts, ppos, pay, left;           /* 90 kHz; Kopf, Daten, Rest         */
     u32 zero;                           /* Zeitstempel des ersten Bildes     */
-    u8  haszero;
+    u8  haszero, raw;                   /* raw: DivX 3 in Paketen            */
     u32 total;                          /* Bilder                            */
     u8  force;                          /* nach dem Springen: Zeit des I-Bilds */
     u32 fn, skip;
@@ -352,34 +358,95 @@ static void seqhdr(struct trk RD_FAR *t, const u8 RD_FAR *p)
     if (t->bitrate == 104857200UL)
         t->bitrate = 0;                 /* wechselnd                         */
 }
-/* Kopf eines Tonrahmens in p..p+n suchen */
+/* Tonrahmen mit Kopf p: Bitrate / 1000, 0 = kein Kopf */
+static unsigned audkbit(const u8 RD_FAR *p)
+{
+    unsigned v = p[1] >> 3 & 3, l = p[1] >> 1 & 3, r = p[2] >> 4;
+    if (p[0] != 0xFF || (p[1] & 0xE0) != 0xE0 || v == 1 || !l || (p[2] >> 2 & 3) == 3 ||
+        r == 15 || !r)
+        return 0;
+    if (v != 3)
+        return l == 3 ? r == 1 ? 32 : r < 5 ? r + 4 << 3 : r < 13 ? r << 4 : r - 6 << 5 :
+               r < 9 ? r << 3 : r - 4 << 4;
+    if (l == 3)
+        return r << 5;
+    if (l == 2)
+        return r == 1 ? 32 : r < 5 ? r + 4 << 3 : r < 9 ? r << 4 : r < 13 ? r - 4 << 5 : r - 8 << 6;
+    return r < 6 ? r + 3 << 3 : r < 10 ? r - 1 << 4 : r < 14 ? r - 5 << 5 : 320;
+}
+/* Kopf eines Tonrahmens in p..p+n suchen: 2 = der naechste Rahmen passt dazu */
 static int audhdr(struct trk RD_FAR *t, const u8 RD_FAR *p, unsigned n)
 {
-    unsigned i, v, l, r;
-    for (i = 0; i + 4 <= n; i++) {
-        if (p[i] != 0xFF || (p[i + 1] & 0xE0) != 0xE0)
+    unsigned i, v, l, r, k, len, sure = 0;
+    u32 rate;
+    for (i = 0; i + 4 <= n && !sure; i++) {
+        if ((k = audkbit(p + i)) == 0)
             continue;
         v = p[i + 1] >> 3 & 3;
         l = p[i + 1] >> 1 & 3;
         r = p[i + 2] >> 2 & 3;
-        if (v == 1 || !l || r == 3 || (p[i + 2] >> 4) == 15 || (p[i + 2] >> 4) == 0)
-            continue;
-        t->layer = (u8)(4 - l);
-        t->rate = r == 0 ? 44100UL : r == 1 ? 48000UL : 32000UL;
+        rate = r == 0 ? 44100UL : r == 1 ? 48000UL : 32000UL;
         if (v != 3)
-            t->rate >>= v == 2 ? 1 : 2;
+            rate >>= v == 2 ? 1 : 2;
+        /* Schicht 1: 4 * (12 * Bitrate / Rate), sonst 144 (72) * ... */
+        len = l == 3 ? (unsigned)muldiv(k, 12000UL, rate) + (p[i + 2] >> 1 & 1) << 2 :
+              (unsigned)muldiv(k, l == 1 && v != 3 ? 72000UL : 144000UL, rate) + (p[i + 2] >> 1 & 1);
+        if (i + len + 4 <= n) {
+            if (!audkbit(p + i + len) || (p[i + len + 1] ^ p[i + 1]) & 0xFE ||
+                (p[i + len + 2] ^ p[i + 2]) & 0x0C)
+                continue;
+            sure = 1;
+        } else if (t->started)
+            continue;
+        t->started = (u8)(1 + sure);
+        t->layer = (u8)(4 - l);
+        t->rate = rate;
         t->chans = p[i + 3] >> 6 == 3 ? 1 : 2;
-        if (v == 3) {                   /* kbit/s: nur zur Anzeige           */
-            r = p[i + 2] >> 4;
-            if (l == 3)
-                t->bitrate = muldiv(r, 32000UL, 1);
-            else if (l == 2)
-                t->bitrate = muldiv(r < 3 ? r + 1 << 4 : r < 5 ? r + 4 << 3 : r < 9 ? r << 4 :
-                              r < 13 ? r - 4 << 5 : r - 8 << 6, 1000UL, 1);
-        }
-        return 1;
+        t->bitrate = muldiv(k, 1000UL, 1);
     }
-    return 0;
+    return t->started;
+}
+/* DivX 3 in Paketen: Bildrate aus den Zeitstempeln, Laenge aus dem letzten */
+#define RAWBACK 252                     /* I-Bilder hoechstens alle 250      */
+static int rawvideo(S *s, unsigned v, u32 stop)
+{
+    struct trk RD_FAR *t = &s->t[v];
+    u32 last = 0, min = NONE, d, c;
+    unsigned n = 0, i;
+    s->gp = 0;
+    while (n < 200 && pes(s, stop)) {
+        if (s->pid != t->id || !s->ppts)
+            continue;
+        if (!n)
+            s->zero = s->pts;
+        else {
+            d = s->pts - last;
+            if (d && d < min)
+                min = d;
+        }
+        last = s->pts;
+        n++;
+    }
+    for (i = 1; i < 9; i++) {
+        d = muldiv(90000UL, mpv_fden(i), mpv_fnum(i));
+        if (min + 3 > d && min < d + 4)
+            break;
+    }
+    if (n < 2 || i == 9)
+        return 0;
+    t->code = (u8)i;
+    t->aspect = 1;
+    s->vt = (unsigned short)v;
+    s->raw = s->haszero = 1;
+    for (c = 0x40000UL; ; c <<= 2) {
+        s->gp = s->end > c ? s->end - c : 0;
+        while (pes(s, s->end))
+            if (s->pid == t->id && s->ppts && (d = to_frame(s, s->pts) + 1) > s->total)
+                s->total = d;
+        if (s->total || s->end <= c)
+            break;
+    }
+    return 1;
 }
 static int track_of(S *s, unsigned id)
 {
@@ -446,13 +513,19 @@ static int r_open(S *s, struct rdr_req RD_FAR *r)
             amin = s->pts;
             ha = 1;
         }
-        if (t->started)
+        if (t->started > (k < 0xE0))    /* Ton: bis es sicher ist            */
             continue;
         n = s->left > 0x7000 ? 0x7000 : (unsigned)s->left;
         n = rd(s, s->pay, b, n);
         if (k < 0xE0)
-            t->started = (u8)audhdr(t, b, n);
-        else
+            audhdr(t, b, n);
+        else {
+            if (!t->layer && n > 2) {   /* erstes Paket: I-Bild von DivX 3?  */
+                t->layer = 1;
+                if (!s->es && s->ppts && !(b[0] & 0xC0) && b[0] >> 1 &&
+                    ((b[0] & 1) << 4 | b[1] >> 4) == 0x17)
+                    t->layer = 2;
+            }
             for (k = 0; k + 12 <= n; k++)
                 if (!b[k] && !b[k + 1] && b[k + 2] == 1 && b[k + 3] == 0xB3) {
                     seqhdr(t, b + k + 4);
@@ -463,9 +536,18 @@ static int r_open(S *s, struct rdr_req RD_FAR *r)
                     }
                     break;
                 }
+        }
         if (s->es)
             break;
     }
+    if (v < 0)
+        for (i = 0; i < s->ntrk; i++)
+            if (s->t[i].kind == RK_VIDEO && !s->t[i].started && s->t[i].layer == 2 &&
+                rawvideo(s, i, stop)) {
+                s->t[i].started = 1;
+                v = (int)i;
+                break;
+            }
     for (i = k = 0; i < s->ntrk; i++)   /* leere Spuren weg                  */
         if (s->t[i].started) {
             if ((int)i == v)
@@ -477,6 +559,8 @@ static int r_open(S *s, struct rdr_req RD_FAR *r)
         return RDR_EMPTY;
     if (v >= 0) {
         s->vt = (unsigned short)v;
+        if (s->raw)
+            goto done;
         scan(s, 0, stop, 0, b);         /* erstes Bild: setzt zero           */
         if (!s->haszero)
             return RDR_EMPTY;
@@ -495,6 +579,7 @@ static int r_open(S *s, struct rdr_req RD_FAR *r)
         s->zero = amin;
         s->haszero = 1;
     }
+done:
     s->gp = s->left = 0;
     s->force = 0;
     r->ntracks = s->ntrk;
@@ -541,6 +626,11 @@ static int r_track(S *s, struct rdr_req RD_FAR *r)
     q->aden = mpv_aspect(t->aspect);
     q->dur = 1;
     q->total.lo = s->total;
+    if (s->raw) {
+        q->format = CODEC_ID('d', 'i', 'v', '3');
+        q->aden = 10000;
+        return RDR_OK;
+    }
     /* Kopf fuer den Dekoder und Timecode der ersten Bildgruppe */
     s->gp = 0;
     p = r->buf + sizeof(*q);
@@ -623,6 +713,16 @@ static void r_next(S *s, struct rdr_req RD_FAR *r)
     r->len = (unsigned short)n;
     if (!s->left)
         r->pflags |= CP_END;
+    if (i == (int)s->vt && s->raw && n) {       /* Paketgrenzen sagen nichts */
+        k = r->pflags & CP_START;
+        r->pflags = 0;
+        if (k && s->ppts) {
+            r->pflags = CP_PTS;
+            r->pts.lo = to_frame(s, s->pts);
+            r->pts.hi = 0;
+        }
+        return;
+    }
     if (i == (int)s->vt && s->force) {
         r->pflags |= CP_PTS | CP_KEY;
         r->pts.lo = s->fn;
@@ -669,6 +769,8 @@ static int r_seek(S *s, struct rdr_req RD_FAR *r)
         want = 0;
     if (s->total && want >= s->total)
         want = s->total - 1;
+    if (s->raw)
+        want = want > RAWBACK ? want - RAWBACK : 0;
     if (!s->es)
         while (hi - lo > 0x20000UL) {
             m = lo + (hi - lo >> 1);
@@ -682,6 +784,23 @@ static int r_seek(S *s, struct rdr_req RD_FAR *r)
                 hi = m;
             s->left = 0;
         }
+    if (s->raw) {                       /* letztes Paket nicht hinter want   */
+        s->gp = m = lo;
+        s->fn = 0;
+        while (want && pes(s, s->end)) {
+            if (s->pid != s->t[s->vt].id || !s->ppts)
+                continue;
+            if ((back = to_frame(s, s->pts)) > want)
+                break;
+            m = s->ppos;
+            s->fn = back;
+        }
+        s->gp = want ? m : 0;
+        s->left = 0;
+        r->pts.lo = u ? muldiv(s->fn, u, f) : s->fn;
+        r->pts.hi = 0;
+        return RDR_OK;
+    }
     for (back = 0x40000UL; ; back <<= 2) {
         m = lo > back && !s->es ? lo - back : 0;
         scan(s, m, s->end, want, r->buf);

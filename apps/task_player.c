@@ -449,6 +449,22 @@ static void do_close(void)
     name[0] = 0;
     GuiSetWindowText(hmain, app);
 }
+/* AVI mit einem Verfahren, das nur MCI kennt (Cinepak, Video 1, RLE ...): die
+   Medienwiedergabe spielt es */
+static int handover(const char *path)
+{
+    static char cmd[128];
+    const char *b = base_name((char *)path);
+    unsigned n = slen(b);
+    if (n < 4 || !same(b + n - 4, ".AVI") || slen(path) + 11 >= sizeof(cmd))
+        return 0;
+    scopy(cmd, "MEDIA.EXE ", sizeof(cmd));
+    scat(cmd, path, sizeof(cmd));
+    if (GuiExecDir(cmd, SW_SHOWNORMAL, "") < 32)
+        return 0;
+    GuiPostMessage(hmain, WM_CLOSE, 0, 0);
+    return 1;
+}
 static void do_open(const char *path)
 {
     static char o[FAPI_PATHLEN], t[120];
@@ -460,6 +476,10 @@ static void do_open(const char *path)
     med.fmt = f ? f : CVF_PAL;
     med.show = on_show;
     e = md_open(&med, o);
+    if ((e == CS_NODEC || (!e && med.verr == CS_NODEC)) && handover(path)) {
+        md_close(&med);
+        return;
+    }
     if (!e) {
         open_ = 1;
         scopy(name, base_name((char *)path), sizeof(name));
