@@ -1737,8 +1737,13 @@ done
 # USB-Tastatur in SETUP (27.12.2026): die Treiber liegen auf Diskette 5, nur
 # die CONFIG.SYS der CD laedt sie; ohne USB-Controller bleibt nichts davon
 # in der CONFIG.SYS des Ziels (drv_on in task_setup.c)
+# Plattentreiber fuer PCI-Karten (6.9): haengt das CD-Laufwerk selbst an so
+# einem Controller (VMs), braucht der Kernel ihn schon beim Start. Mit /PCI:
+# laedt er sie nur, wenn die Karte da ist (preload.c)
+awk '$2 == "PLATTE" && $3 == "PCI" { print "s|^REM (BASEDEV=)(" $1 ")|\\1/PCI:" $4 " \\2|" }' $B/HW.LST | tr -d '\r' > $B/cdpci.sed
 rm -f $B/cdtree/CONFIG.SYS
-sed -E 's/^REM DEVICE=((USBD|EHCI|UHCI|OHCI|USBHID)\.SYS)/DEVICE=\\DISK5\\DOS\\SYSTEM\\\1/' $B/config.fd > $B/cdtree/CONFIG.SYS
+sed -E 's/^REM DEVICE=((USBD|EHCI|UHCI|OHCI|USBHID)\.SYS)/DEVICE=\\DISK5\\DOS\\SYSTEM\\\1/' $B/config.fd | sed -E -f $B/cdpci.sed > $B/cdtree/CONFIG.SYS
+[ "$(grep -c '^BASEDEV=/PCI:' $B/cdtree/CONFIG.SYS)" = "$(wc -l < $B/cdpci.sed)" ] || { echo "build.sh: PCI-Zeilen fehlen in der CONFIG.SYS der Setup-CD"; exit 1; }
 [ "$(grep -c '^DEVICE=.DISK5' $B/cdtree/CONFIG.SYS)" = 5 ] || { echo "build.sh: USB-Zeilen fehlen in der CONFIG.SYS der Setup-CD"; exit 1; }
 # Zusatz-Programme (27.12.2026, docs/FUNKTIONEN.md "Zusatz-Programme auf der
 # Setup-CD"): \ZUSATZ mit ReelMagic (rmagic/) und den FreeDOS-Programmen.

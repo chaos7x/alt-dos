@@ -17,17 +17,22 @@ import os
 import sys
 
 GRENZE = (600 - 484) * 1024
+GRENZE_PCI = (630 - 484) * 1024
 
 
 def main():
     wurzel = sys.argv[1]
-    basis, ifs = [], []
+    basis, ifs, pci = [], [], []
     with open(os.path.join(wurzel, "CONFIG.SYS"), "rb") as f:
         for z in f.read().decode("cp437").splitlines():
             wort, gl, wert = z.strip().partition("=")
             wort = wort.strip().upper()
             if gl and wert.strip():
-                name = wert.split()[0].replace("\\", "/").split("/")[-1].upper()
+                teile = wert.split()
+                if teile[0].upper().startswith("/PCI:"):
+                    pci.append(teile[1].upper())
+                    continue
+                name = teile[0].replace("\\", "/").split("/")[-1].upper()
                 if wort == "BASEDEV":
                     basis.append(name)
                 elif wort == "IFS":
@@ -42,6 +47,12 @@ def main():
         sys.exit("precheck.py: Vorladebereich zu klein fuer den CD-Start: "
                  "%d Byte (CONFIG.SYS, BASEDEV=, ISO9660.IFS, HPFS.IFS), hoechstens %d"
                  % (summe, GRENZE))
+    # Zeilen mit /PCI: laedt preload.c nur, wenn die Karte da ist: zwei
+    # verschiedene Controller, Rechner mit PCI haben mindestens 630 KB
+    pg = sorted((os.path.getsize(os.path.join(wurzel, "DOS/SYSTEM", n)) for n in pci), reverse=True)
+    if summe + sum(pg[:2]) + 32 > GRENZE_PCI:
+        sys.exit("precheck.py: mit zwei PCI-Controllern %d Byte, hoechstens %d"
+                 % (summe + sum(pg[:2]) + 32, GRENZE_PCI))
     print("  Setup-CD: Vorladen %d von %d Byte (bis HPFS.IFS)" % (summe, GRENZE))
 
 

@@ -265,6 +265,7 @@ extern int npre;
 extern unsigned pre_seg;            /* Ablage der vorgeladenen Dateien    */
 void preload(void);                 /* nur im Real Mode                    */
 int  rm_geometry(void);             /* INT 13h/08h fuer boot_drive, 0 = ok */
+int  no_pci(const unsigned char __far *p);  /* /PCI:-Bedingung, Real Mode */
 int  rm_read(unsigned long lba);    /* ein Sektor nach 0000:8000, 0 = ok   */
 
 extern volatile unsigned char  fdc_irq;

@@ -127,6 +127,29 @@ static int cfg_ask(const char *l)
     return !k;
 }
 
+/* =/PCI:vvvv:dddd[,...] (start.asm no_pci): keins davon da? Dann bleibt
+   die Zeile weg, ohne Meldung */
+static int cfg_nopci(const char *l)
+{
+    unsigned v = 0, ven = 0;
+    for (; *l && *l != '='; l++)
+        ;
+    if (!*l || l[1] != '/' || upc(l[2]) != 'P' || upc(l[3]) != 'C' || l[5] != ':')
+        return 0;
+    for (l += 6; ; l++)
+        if (*l == ':') {
+            ven = v;
+            v = 0;
+        } else if (*l == ',' || *l == ' ' || !*l) {
+            if (pci_find(ven, v, 0) != 0xFFFF)
+                return 0;
+            if (*l != ',')
+                return 1;
+            v = 0;
+        } else
+            v = (v << 4) | (*l <= '9' ? *l - '0' : upc(*l) - 'A' + 10);
+}
+
 /* Zeile in diesem Durchgang uebergehen? Durchgang 0 = nur BASEDEV=,
    1 = alles andere (im Notstart gar nicht); F8 fragt hier */
 int __far cfg_skip(const char *l, int pass)
@@ -139,7 +162,7 @@ int __far cfg_skip(const char *l, int pass)
     while (i == 7 && (l[i] == ' ' || l[i] == '\t'))
         i++;
     b = i >= 7 && l[i] == '=';
-    if (b != !pass || (pass && boot_f5))
+    if (b != !pass || (pass && boot_f5) || cfg_nopci(l))
         return 1;
     return boot_f8 == 1 && !cfg_ask(l);
 }
