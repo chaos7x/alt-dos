@@ -649,6 +649,16 @@ passenden Platz. Ein Hintergrundbild behält seine Farbnummern.
 QEMU: PowerPoint mit 256 Farben über dem Desktop, vorher gelbgrün, jetzt blau;
 R_PAL mit 256 Farben 0 ungeklärt.
 
+**Nachtrag: falsche Meldung nach der Kurzübersicht** (31.12.2026). Nach der Kurzübersicht meldete PowerPoint 4, es habe sie „nicht finden oder
+starten“ können. Es prüft gleich nach `LoadModule`, ob es selbst noch aktiv ist.
+Zeigt das gestartete Programm ein Fenster, meldet Windows 3.11 den Aufrufer noch
+in `WinExec` ab (WM_NCACTIVATE, WM_ACTIVATE, WM_ACTIVATEAPP, WM_KILLFOCUS, mit
+`tests/durchsicht/gui/winexec.c` auf `main` gemessen); hier lagen die Meldungen bis zum
+nächsten GetMessage in der Schlange. `WinExec` stellt sie jetzt vor der Rückkehr
+zu (`act_flush`, `user_active_task` in `gui/user2.c`).
+QEMU: PowerPoint samt Kurzübersicht, `winexec.c` wie Windows; R_MSG und R_USER
+unverändert.
+
 **Nachtrag: Hänger mit vollen 16 MB** (gemeldet am 31.12.2026, VMware mit
 256 MB): Office fror samt Mauszeiger ein, mit einer 16-MB-VM nicht (deren BIOS
 behält etwas für sich). Sind alle 15.360 KB über 1 MB nutzbar, endet die
