@@ -6459,14 +6459,19 @@ void API CloseWindow(HWND h)
 }
 BOOL API OpenIcon(HWND h) { return ShowWindow(h, 9); }      /* SW_RESTORE */
 /* Symbole (minimierte Kinder von h, oben: Desktop) unten links in
-   Reihen anordnen wie wnd_state sie vergibt; Ergebnis Hoehe einer Reihe */
+   Reihen anordnen wie wnd_state sie vergibt; Ergebnis Hoehe einer Reihe.
+   Die Reihenfolge folgt der Lage auf dem Schirm (unterste Reihe zuerst,
+   von links nach rechts) - bis 31.12.2026 dem Platz in der Fenstertabelle,
+   eine von Hand gelegte Anordnung ging dabei verloren */
+#define NARR 64
 WORD API ArrangeIconicWindows(HWND h)
 {
     struct wnd FAR *p = h && h != desktop ? wptr(h) : 0;
     short ox = p ? p->cr.left : 0, oy = p ? p->cr.top : 0;
     short pw = p ? p->cr.right - p->cr.left : SCR_W;
     short ph = p ? p->cr.bottom - p->cr.top : SCR_H;
-    short i, k = 0, nx = (pw - 4) / dsk_ic;
+    short i, j, k, n = 0, nx = (pw - 4) / dsk_ic;
+    short ord[NARR], ax[NARR], ay[NARR];
     int any = 0;
     if (nx < 1)
         nx = 1;
@@ -6478,9 +6483,21 @@ WORD API ArrangeIconicWindows(HWND h)
         if (p ? (!(o->style & WS_CHILD) || o->parent != h)
               : ((o->style & WS_CHILD) || o->internal))
             continue;
-        x = 4 + (k % nx) * dsk_ic;
-        y = ph - (k / nx + 1) * (ICH + 4);
-        k++;
+        if (n == NARR)
+            break;
+        x = o->wr.left;                         /* Reihe nach der Mitte  */
+        y = (ph - 1 - (o->wr.top - oy + ICH / 2)) / (ICH + 4);
+        for (j = n++; j > 0 && (ay[j - 1] > y || (ay[j - 1] == y && ax[j - 1] > x)); j--) {
+            ord[j] = ord[j - 1]; ax[j] = ax[j - 1]; ay[j] = ay[j - 1];
+        }
+        ord[j] = i; ax[j] = x; ay[j] = y;
+    }
+    for (k = 0; k < n; k++) {
+        struct wnd FAR *o = &ww[ord[k]];
+        short x = 4 + (k % nx) * dsk_ic;
+        short y = ph - (k / nx + 1) * (ICH + 4);
+        if (!o->used || !(o->style & WS_MINIMIZE))
+            continue;                           /* in WM_MOVE geschlossen */
         if (o->wr.left - ox != x || o->wr.top - oy != y) {
             win_move(o, x, y, ICW, ICH);
             o->need_ncpaint = 1, o->ncsub = 0, pend_any = 1;
@@ -6489,7 +6506,7 @@ WORD API ArrangeIconicWindows(HWND h)
     }
     if (any && p)
         invalidate(p, 0, 1);
-    return k ? ICH + 4 : 0;
+    return n ? ICH + 4 : 0;
 }
 
 /* Mausstelle und Zeit der zuletzt geholten Nachricht (R_US2 "Pos.gleich") */

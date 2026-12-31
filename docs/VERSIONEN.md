@@ -314,6 +314,18 @@ Schutzverletzung, seit 6.8.2 und 5.8.1. Behoben; R_KR2 „OpenFile.Reopen.NULL�
 Windows 3.11 überein, 86Box (386DX/40, 8 MB, Excel 5) zeigt den Fehler vorher und danach
 die Kurzübersicht, auf dem 286 (`mr286`, 8 MB) mit 5.8.2 ebenso. QEMU zeigt ihn nicht (Zugriff über den Selektor 0).
 
+**Anordnung der Gruppensymbole** (31.12.2026, in der Testfassung 240.894
+gemeldet; Merkliste 383, von `main`): „Symbole anordnen“ ging nach dem Platz
+in der Fenstertabelle, und der Platz der verkleinerten Gruppen wurde nie
+gesichert. `ArrangeIconicWindows` behält jetzt die Reihenfolge auf dem
+Schirm, PROGMAN sichert den Platz in `[Gruppen]` (zwei Felder mehr) und
+stellt ihn wieder her. Gesichert wird wie bei Windows 3.1 nur mit
+„Einstellungen beim Beenden speichern“. Geprüft in QEMU alt gegen
+neu: Ziehen, Anordnen, frei gelegtes Symbol, Neustart der Oberfläche; RUNALL gleich.
+
+Aus der 5.8.2 nachgeprüft (31.12.2026): CD im Office-Setup entfernt (QEMU, alt „Nicht genug
+Speicher“, neu Wiederholen und Abbrechen), Excel-Lernprogramm auf `mr286` mit 8 MB in 86Box.
+
 Teil 24 (31.12.2026), Schriften, Drucken und Standarddialoge der Oberfläche
 gegen ein echtes Windows 3.11:
 - Standarddialoge (Öffnen, Suchen, Farbe, Schrift, Drucken): Zwei Programme mit gleichzeitig
