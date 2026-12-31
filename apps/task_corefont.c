@@ -81,6 +81,16 @@ static void find_wget(void)
         DosClose(h);
 }
 
+/* 5.x ist kooperativ: Pruefen und Entpacken rechnen lange ohne FAPI-Aufruf,
+   die Oberflaeche stand dabei still (31.12.2026). DosYield statt eines
+   beliebigen Aufrufs: der wechselt erst nach 50 ms, und jede Nachricht
+   zwischen GUI.EXE und einem Programm wartete so lange */
+#ifdef CPU386
+#define ABGEBEN() ((void)0)
+#else
+#define ABGEBEN() ((void)DosYield())
+#endif
+
 /* ---- SHA-256 einer Datei ------------------------------------------ */
 static int sha_ok(const char *file, const char *want)
 {
@@ -92,7 +102,10 @@ static int sha_ok(const char *file, const char *want)
         return 0;
     sha256_init(&c);
     while ((n = DosRead(h, buf, sizeof(buf))) > 0 && !FAPI_FAILED(n))
-        sha256_add(&c, buf, n);
+        for (i = 0; i < n; i += 64) {
+            sha256_add(&c, buf + i, n - i < 64 ? n - i : 64);
+            ABGEBEN();
+        }
     DosClose(h);
     sha256_end(&c, dig);
     for (i = 0; i < 32; i++)
@@ -193,6 +206,8 @@ int lzx_byte(void)
         blkpos += 8 + blkleft;
     }
     blkleft--;
+    if (!((WORD)blkleft & 15))
+        ABGEBEN();
     return rbyte();
 }
 
@@ -410,6 +425,11 @@ void main(void)
         out(": ");
         if (src[0]) {
             join(path, src, pkg[i].name, sizeof(path));
+            if (!sha_ok(path, pkg[i].sha)) {
+                out("Pruefsumme falsch oder Datei fehlt\r\n");
+                bad++;
+                continue;
+            }
         } else {
             join(path, tmp, pkg[i].name, sizeof(path));
             if (!sha_ok(path, pkg[i].sha)) {
@@ -432,11 +452,6 @@ void main(void)
                     continue;
                 }
             }
-        }
-        if (!sha_ok(path, pkg[i].sha)) {
-            out("Pruefsumme falsch oder Datei fehlt\r\n");
-            bad++;
-            continue;
         }
         out("geprueft\r\n");
         nttf = 0;

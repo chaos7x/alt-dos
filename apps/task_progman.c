@@ -893,6 +893,9 @@ static void start(struct item *it)
         GuiMessageBox(hframe, "Diesem Dateityp ist keine Anwendung zugeordnet.\n"
                       "In \"Dateien\" legt Datei/Zuordnen eine fest.", it->cmd,
                       MB_OK | MB_ICONEXCLAMATION);
+    else if (r == 8)
+        GuiMessageBox(hframe, "Es sind zu viele Programme offen, oder der Speicher\nreicht nicht. Bitte erst ein Programm beenden.",
+                      it->cmd, MB_OK | MB_ICONEXCLAMATION);
     else if (r < 32) {
         scpy(tmp, "\"", sizeof(tmp));
         scat(tmp, it->cmd);

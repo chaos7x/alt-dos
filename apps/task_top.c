@@ -194,7 +194,8 @@ static void screen(void)
             o += slen(o);
         }
         if (pt[t].p.kind)
-            scopy(o, pt[t].p.kind == 2 ? " [DOS-Box, ruht]" : " [DOS-Box]", 20);
+            scopy(o, pt[t].p.kind == 2 ? " [DOS-Box, ruht]" :
+                     pt[t].p.kind == 3 ? " [Thread]" : " [DOS-Box]", 20);
         b[79] = 0;
         out(b, (pt[t].p.flags & PROC_SELF) ? 0x0F : 0x07);
     }
@@ -217,7 +218,7 @@ static unsigned num(const char *s)
 void main(void)
 {
     char w[16], *a;
-    unsigned rounds = 0, n, k, c;
+    unsigned rounds = 0, n, k, c, d;
     int want = 0;
 
     DosGetArgs(args);
@@ -282,12 +283,19 @@ void main(void)
             break;
         if (c == 'k' || c == 'K') {
             row = rows - 1;
-            out(" PID beenden (Ziffer, Esc = nichts): ", 0x1F);
-            k = KbdCharIn() & 0xFF;
-            if (k >= '0' && k < '0' + NP) {
+            out(" PID beenden (Nummer + Eingabe, Esc = nichts): ", 0x1F);
+            for (c = 0, d = 0; ; ) {    /* bis zu zwei Ziffern           */
+                k = KbdCharIn() & 0xFF;
+                if (k >= '0' && k <= '9' && d < 2) {
+                    c = c * 10 + (k - '0');
+                    d++;
+                } else if (k == 13 || k == 27)
+                    break;
+            }
+            if (k == 13 && d && c < NP) {
                 pr_read();
                 row = rows - 1;
-                out(pu[k - '0'] && pr_kill(k - '0') == 0 ? " Beendet." :
+                out(pu[c] && pr_kill(c) == 0 ? " Beendet." :
                     " Beenden ging nicht.", 0x1F);
                 DosSleep(700);
             }

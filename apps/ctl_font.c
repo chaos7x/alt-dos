@@ -352,8 +352,11 @@ static long d_schr(HWND h, WORD m, WORD wp, DWORD lp)
         return 1;
     }
     if (m == WM_COMMAND && wp == 21) {          /* Core Fonts laden       */
-        if (GuiWinExec("COREFONT.EXE", SW_SHOWNORMAL) < 32)
-            GuiMessageBox(h, "COREFONT.EXE fehlt (Setup-Diskette 4).", "Schriftarten",
+        WORD r = GuiWinExec("COREFONT.EXE", SW_SHOWNORMAL);
+        if (r < 32)
+            GuiMessageBox(h, r == 8 ?
+                          "Es sind zu viele Programme offen, oder der Speicher\nreicht nicht. Bitte erst ein Programm beenden." :
+                          "COREFONT.EXE fehlt (Setup-Diskette 4).", "Schriftarten",
                           MB_OK | MB_ICONEXCLAMATION);
         return 1;
     }

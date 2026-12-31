@@ -1322,8 +1322,11 @@ static void a_druck(void)
 /* ---- Hauptfenster ------------------------------------------------------- */
 static void run_app(const char *cmd)            /* Bereich als eigenes Programm */
 {
-    if (GuiWinExec(cmd, SW_SHOWNORMAL) < 32)
-        GuiMessageBox(hmain, "Das Programm f\xFCr diesen Bereich fehlt (Setup-Diskette 6).",
+    WORD r = GuiWinExec(cmd, SW_SHOWNORMAL);
+    if (r < 32)
+        GuiMessageBox(hmain, r == 8 ?
+                      "Es sind zu viele Programme offen, oder der Speicher\nreicht nicht. Bitte erst ein Programm beenden." :
+                      "Das Programm f\xFCr diesen Bereich fehlt (Setup-Diskette 6).",
                       "Systemsteuerung", MB_OK | MB_ICONEXCLAMATION);
 }
 

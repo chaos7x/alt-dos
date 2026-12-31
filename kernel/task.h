@@ -54,9 +54,7 @@ struct task {
     int           session;
     int           parent;   /* -1: Sitzungsinhaber                       */
     char          name[13];                       /* fuer die Titelzeile   */
-    char          args[FAPI_ARGLEN];
     unsigned char drive;                          /* aktuelles Laufwerk    */
-    char          cwd[IFS_PATHLEN];               /* "" = Stamm, "\DOS"   */
     unsigned      img_unit, img_cnt;        /* Datensegment (V1: alles)  */
     unsigned      code_unit, code_cnt;      /* V2: Codesegment, geteilt  */
     unsigned long code_key, code_fsize;     /* gleiches Programm?        */

@@ -560,7 +560,7 @@ static unsigned char uni437(unsigned u)
    bzw. Satz 'W' in EA DATA. SF). Ablage im Kernelsegment von fat.c:
    je Task (+1 fuer den Start) eine Mitschrift des gerade gelesenen langen
    Namens (512 Byte) und ein Puffer fuer einen W-Satz (544), dazu zwei
-   Haelften zu 16 KB mit Eintraegen [Task+1][Laenge][CP437][UCS-2]; ist die
+   Haelften zu 15 KB mit Eintraegen [Task+1][Laenge][CP437][UCS-2]; ist die
    laufende voll, wird die andere geleert und benutzt. */
 #define EA_CSIZE  16384U                /* EA-Namen eines Verzeichnisses  */
 #define UNI_OFF   EA_CSIZE                /* dahinter das Gedaechtnis       */
@@ -569,7 +569,7 @@ static unsigned char uni437(unsigned u)
 #define UNI_CAP   (UNI_OFF + UNI_SLOT * UNI_TS)
 #define UNI_WB    (UNI_CAP + 512U)
 #define UNI_MEM   (UNI_OFF + (NTASK + 1) * UNI_TS)
-#define UNI_HALF  16384U
+#define UNI_HALF  15360U                /* alles zusammen hoechstens 64 KB */
 #define DN_OFF    (UNI_MEM + 2 * UNI_HALF)        /* Namenscache, siehe dn_look */
 #define DN_N      64
 #define UNI_KSIZE (UNI_MEM + 2UL * UNI_HALF + DN_N * sizeof(struct dnc))
@@ -577,6 +577,8 @@ struct dnc {                    /* gemerkte Suche: 8.3-Name in dc        */
     unsigned char n[11], drv;   /* Laufwerk + 1, 0 = frei                */
     unsigned dc, idx, gen;      /* idx FFFFh = gibt es nicht             */
 };
+/* sonst legt kseg_alloc das Segment nicht an (NTASK erhoeht?) */
+typedef char uni_passt[UNI_KSIZE <= 0x10000UL ? 1 : -1];
 extern int current;                     /* kernel.c: laufender Task      */
 static unsigned ea_csel, ea_cused;
 static unsigned fat_ksel(void);

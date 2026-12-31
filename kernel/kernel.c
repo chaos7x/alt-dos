@@ -698,6 +698,7 @@ int sys_drive = 0;
    den umgesetzten Pfad auf dem Ziellaufwerk. */
 signed char subst_drv[NDRIVE];
 static unsigned subst_sel;
+#define CWD(t) ((char __far *)MK_FP(subst_sel, TX(t, TX_CWD)))
 
 /* Laufwerk + kanonischer Pfad auf das Ziel umsetzen; -1 = zu lang */
 static int subst_map(int *d, char *path)
@@ -829,7 +830,7 @@ static unsigned klog_read(unsigned usel, unsigned buf, unsigned len, unsigned po
 
 /* Aktuelles Verzeichnis anderer Laufwerke (wie MS-DOS: CD A:\\X von C:
    aus) je Task, bis NDCWD Laufwerke; im selben Kernelsegment hinter SUBST
-   und JOIN. Satz: Laufwerk (0xFF frei) + Pfad wie task.cwd. */
+   und JOIN. Satz: Laufwerk (0xFF frei) + Pfad wie TX_CWD. */
 #define NDCWD    4
 #define DCWD_SZ  (1 + IFS_PATHLEN)
 #if NDCWD * DCWD_SZ != 4 * (1 + IFS_PATHLEN)
@@ -929,7 +930,7 @@ static int join_map(int *d, char *path)
 
 /* liegt das aktuelle Verzeichnis cwd (Laufwerk d) im JOIN-Verzeichnis
    von x oder darunter? */
-static int join_under(int d, const char *cwd, unsigned x)
+static int join_under(int d, const char __far *cwd, unsigned x)
 {
     unsigned n;
     char __far *jp = MK_FP(join_sel, JOIN_OFF + x * IFS_PATHLEN);
@@ -1003,7 +1004,7 @@ static int resolve_v(int t, const char *in, int *drive, char *out)
     if (*p != '\\' && *p != '/' && t >= 0) {
         char __far *oc = 0;
         if (d == task[t].drive)
-            scopy(out, task[t].cwd, IFS_PATHLEN);   /* kanonisch = gross */
+            fscopy((char __far *)out, CWD(t), IFS_PATHLEN); /* kanonisch = gross */
         else if ((oc = dcwd(t, d, 0)) != 0)
             fscopy((char __far *)out, oc, IFS_PATHLEN);
         for (k = 0; out[k]; k++)
@@ -2200,7 +2201,7 @@ static void nocon_std(int t)
 
 static int task_create(const char *cmd, int session, int parent, int from)
 {
-    static char path[IFS_PATHLEN], canon[IFS_PATHLEN];
+    static char path[IFS_PATHLEN], canon[IFS_PATHLEN], targs[FAPI_ARGLEN];
     int t, err, d, i;
 
     for (t = 0; t < NTASK; t++)
@@ -2208,26 +2209,27 @@ static int task_create(const char *cmd, int session, int parent, int from)
             break;
     if (t == NTASK)
         return -EXEC_ERR_NOSLOT;
-    if (split_cmd(cmd, path, task[t].name, task[t].args) ||
+    if (split_cmd(cmd, path, task[t].name, targs) ||
         resolve(from, path, &d, canon))
         return -EXEC_ERR_NOTFOUND;
     err = load_program(t, d, canon);
     if (err)
         return -err;
     task[t].drive = from >= 0 ? task[from].drive : (unsigned char)sys_drive;
+    far_copy(subst_sel, TX(t, TX_ARGS), KDATA, (unsigned)targs, FAPI_ARGLEN);
     far_copy(env_sel, env_off(t), env_sel, env_off(from), FAPI_ENVSIZE);
     if (!task[t].img_unit) {                    /* NE: AX/BX Umgebung wie */
         unsigned bx = 0;                        /* OS/2 1.x (neload.c)    */
-        tss[t].ax = ne_env(t, d, canon, MK_FP(env_sel, env_off(t)), task[t].args, &bx);
+        tss[t].ax = ne_env(t, d, canon, MK_FP(env_sel, env_off(t)), targs, &bx);
         tss[t].bx = bx;
     }
     if (from >= 0) {
-        scopy(task[t].cwd, task[from].cwd, IFS_PATHLEN);
+        fscopy(CWD(t), CWD(from), IFS_PATHLEN);
         if (subst_sel)
             far_copy(subst_sel, DCWD_OFF + (unsigned)t * NDCWD * DCWD_SZ, subst_sel,
                      DCWD_OFF + (unsigned)from * NDCWD * DCWD_SZ, NDCWD * DCWD_SZ);
     } else {
-        task[t].cwd[0] = 0;
+        CWD(t)[0] = 0;
         dcwd_clear(t);
     }
     task[t].session = session;
@@ -2340,16 +2342,15 @@ static void task_end(int t)
    Hardware-Taskwechsel MSW.TS, der naechste 287-Befehl loest #NM aus
    (start.asm exc7, mit MP auch WAIT). fpu_owner: wessen Zustand gerade
    im 287 steht. */
-#define FPU_STATE 96                    /* FNSAVE im 16-Bit-Format (94),
-                                           der Emulator braucht 96       */
-static unsigned char fpu_area[NTASK][FPU_STATE];
+                                        /* TX_FPU: FNSAVE im 16-Bit-Format
+                                           (94), der Emulator braucht 96 */
 static int fpu_owner = -1;
 static unsigned char fpu_used;          /* Bit t: Task t hat einen Zustand */
 
 /* x87-Emulator (aus main 6.6, EMU387.SYS, DH_FPUEMU, Merkliste (78)):
    ohne 287 steht MSW.EM, jeder ESC-Befehl kommt als #NM; exc7 ruft dann
    fpu_emu mit dem Registerrahmen (struct emu_regs, 286-Form). Der
-   Zustand je Task liegt in fpu_area wie beim 287, der Treiber haelt den
+   Zustand je Task liegt in TX_FPU wie beim 287, der Treiber haelt den
    des letzten Tasks bei sich. Keine DOS-Boxen im V86 auf dem 286. */
 static int drv_of(unsigned dsel);
 static unsigned dev_ioctl(unsigned usel, unsigned p);
@@ -2402,8 +2403,8 @@ int fpu_emu(unsigned short *fr)         /* aus exc7: es ds PUSHA ip cs ... */
     q.status = 1;
     q.regs_off = (unsigned)fr;
     q.regs_sel = KDATA;
-    q.st_off = (unsigned)fpu_area[t];
-    q.st_sel = KDATA;
+    q.st_off = TX(t, TX_FPU);
+    q.st_sel = subst_sel;
     q.vsel = 0;
     drv_call(DRVC_SEL(emu_drv - 1), DRVD_SEL(emu_drv - 1), emu_ent, (unsigned)&q);
     return q.status;
@@ -2416,9 +2417,9 @@ int fpu_nm(void)                        /* aus exc7, TS ist schon geloescht */
     if (fpu_owner == current)
         return 0;
     if (fpu_owner >= 0)
-        fpu_save(KDATA, (unsigned)fpu_area[fpu_owner]);
+        fpu_save(subst_sel, TX(fpu_owner, TX_FPU));
     if (fpu_used & (1u << current))
-        fpu_restore(KDATA, (unsigned)fpu_area[current]);
+        fpu_restore(subst_sel, TX(current, TX_FPU));
     else {
         fpu_reset();                    /* frischer 287 (FNINIT) ...      */
         __asm { clts }                  /* ... TS wieder weg: wir sind es */
@@ -2820,7 +2821,7 @@ static int in_use(int d, const char *canon, int dirs)
         for (k = 0; k < NTASK; k++)
             if (task[k].state != T_FREE) {
                 char __far *oc;
-                if (task[k].drive == d && task[k].cwd[0] && path_in(task[k].cwd, canon))
+                if (task[k].drive == d && CWD(k)[0] && path_in(CWD(k), canon))
                     return 1;
                 if (task[k].drive != d && (oc = dcwd(k, d, 0)) != 0 && oc[0] &&
                     path_in(oc, canon))
@@ -3654,7 +3655,7 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
     case FAPI_GETARGS:
         if (!user_ok(usel, a1, FAPI_ARGLEN, 1))
             return FAPI_ERROR;
-        far_copy(usel, a1, KDATA, (unsigned)task[current].args, FAPI_ARGLEN);
+        far_copy(usel, a1, subst_sel, TX(current, TX_ARGS), FAPI_ARGLEN);
         return 0;
 
     case FAPI_OPEN:
@@ -3895,7 +3896,7 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
             if (join_drv[a1] < 0)
                 return FAPI_ERROR;
             for (k = 0; k < NTASK; k++)         /* steht jemand darin?   */
-                if (task[k].state != T_FREE && join_under(task[k].drive, task[k].cwd, a1))
+                if (task[k].state != T_FREE && join_under(task[k].drive, CWD(k), a1))
                     return FAPI_ERR_INUSE;
             for (k = 1; k < NFILE; k++)         /* offene Dateien dort?  */
                 if (of_vol(k) == (int)a1)
@@ -4524,7 +4525,7 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
             dcwd_put(d, canon[1] ? canon : "");
             return 0;
         }
-        scopy(task[current].cwd, canon[1] ? canon : "", IFS_PATHLEN);
+        fscopy(CWD(current), (char __far *)(canon[1] ? canon : ""), IFS_PATHLEN);
         return 0;
     }
 
@@ -4545,7 +4546,7 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
             if ((oc = dcwd(current, d, 0)) != 0)
                 fscopy((char __far *)cw, oc, IFS_PATHLEN);
         } else
-            scopy(cw, task[current].cwd, IFS_PATHLEN);
+            fscopy((char __far *)cw, CWD(current), IFS_PATHLEN);
         qb[0] = (char)('A' + d);
         qb[1] = ':';
         scopy(qb + 2, cw[0] ? cw : "\\", IFS_PATHLEN);
@@ -4585,12 +4586,12 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
                 fscopy((char __far *)canon, oc, IFS_PATHLEN);
                 oc[-1] = (char)0xFF;
             }
-            dcwd_put(task[current].drive, (char __far *)task[current].cwd);
+            dcwd_put(task[current].drive, CWD(current));
             task[current].drive = (unsigned char)a1;
-            scopy(task[current].cwd, canon, IFS_PATHLEN);
-            if (task[current].cwd[0] && resolve(current, ".", &d, canon) == 0 &&
+            fscopy(CWD(current), (char __far *)canon, IFS_PATHLEN);
+            if (CWD(current)[0] && resolve(current, ".", &d, canon) == 0 &&
                 !ifs_isdir(d, canon))
-                task[current].cwd[0] = 0;       /* gibt es nicht mehr     */
+                CWD(current)[0] = 0;       /* gibt es nicht mehr     */
         }
         return 0;
 
@@ -4954,7 +4955,7 @@ void __far kf_rb_hw(unsigned long lin)
     if (!rb_svc)
         blk_flush();                        /* die Box kann neu starten */
     if (fpu_owner >= 0) {
-        fpu_save(KDATA, (unsigned)fpu_area[fpu_owner]);
+        fpu_save(subst_sel, TX(fpu_owner, TX_FPU));
         fpu_owner = -1;
     }
     irq_off();                              /* bis zur Box: Umschalt- */

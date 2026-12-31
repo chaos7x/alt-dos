@@ -623,6 +623,24 @@ ersten Lauf in VMware am selben Tag dazu: `PCNET.SYS` und `ES137X.SYS`
 bestätigt). Hängt die Startplatte später an einem anderen Controller, sucht der
 Start den Treiber selbst (`boot_disk`), und der Startstapel hat 2.048 Byte.
 
+**Nachtrag: Programmplätze** (gemeldet am 31.12.2026): „CMD.EXE ließ sich
+nicht starten“, während COREFONT lädt. Alle 10 Plätze waren belegt (CMD, GUI,
+REGSRV, PROGMAN, WINFILE, CONTROL, CTLDESK, CONHOST, COREFONT, WGET), ein
+Textprogramm im Fenster braucht zwei. `NTASK` ist jetzt 14 (KCODE2/KCODE3
+378h/380h, MEMMAP_SEL 238h); Verzeichnis, Argumente und 287-Zustand je Task
+liegen dafür nicht mehr in DGROUP, sondern in `subst_sel` (`TX()` in kern.h),
+und das Namensgedächtnis in `fat.c` hat Hälften zu 15 statt 16 KB, sonst käme
+das Segment über 64 KB (Prüfung beim Übersetzen: `uni_passt`). Kosten 29 KB
+mit 2 MB, 37 KB mit 16 MB. PS, TOP, KILL, PSTREE und TASKMAN zeigen
+zweistellige Nummern (Quellen von main). Ist doch alles belegt, sagt die
+Meldung das (WinExec meldet Fehler 8 statt 2). COREFONT gibt beim Prüfen und
+Entpacken die Zeitscheibe ab (`ABGEBEN`), vorher stand die Oberfläche rund
+50 s, und prüft jedes Paket nur einmal. Geprüft: Fall in QEMU nachgestellt und
+behoben, 30 Schriften bytegleich entpackt, alle 14 Plätze belegt; 86Box mr286
+mit 4 MB 13 Programme zugleich, zwei Programme mit eigenem 287-Zustand. Mit
+2 MB reicht der Speicher wie vorher nicht für die Oberfläche. 6.x hat 32 bis
+96 Plätze und ist nicht betroffen.
+
 **Gesamttest auf dem 286** (31.12.2026, 86Box mr286 mit AHA-154xC, Build
 240.344): Stapelsprache wie in QEMU (4 MB); Netzdruck über NE2000 roh, LPD
 und IPP bytegleich; mit 2 MB 257 Dateien kopiert, FC, DD und CHKDSK ohne
@@ -698,7 +716,7 @@ Funde aus dem Betatest der 6.7 (25.12.2026, wie 6.7 c2f634a3, auch 5.7):
 Alt+Tab, Task-Manager und Strg+Umschalt+Esc holen den offenen Dialog
 (`pop_up`), Symbole (`icon_open`) und minimiertes Vollbild (`RMAX`) zurück,
 `SetFocus` lehnt gesperrte Fenster ab (`foc_off`, wie Windows 3.11), 20
-Win16-Programme (`NWT`; eigene Programme begrenzt weiter `NTASK` 10, daher
+Win16-Programme (`NWT`; eigene Programme begrenzt weiter `NTASK` 10, seit der 5.9 14, daher
 bleibt `NQUE` bei 16), 32 Zeitgeber (`NTIM`), Tasten in Meldungen
 der GUI (`VW_FOCUS` 7FFFh), `START` eines Programms der Oberfläche ohne
 leere Textsitzung, Textzeile in Reversi. Geprüft: QEMU (RUNALL vorher und

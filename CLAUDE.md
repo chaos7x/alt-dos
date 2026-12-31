@@ -671,7 +671,7 @@ ohne 287 setzen, Zustand in `TD_FPU` bzw. dem 5.x-Gegenstück.
 SETUP/`tools/treiber.def`: Klasse `CPU`, Erkennung `NOFPU`.
 Erledigt 17.12.2026: Rechenkern unverändert von main, `drivers/emu387.c`
 in 286-Form (ohne `#ifdef`, eigene Datei), Kernel wie beschrieben
-(Rahmen `es ds PUSHA ip cs flags sp ss`, Zustand in `fpu_area`, jetzt 96
+(Rahmen `es ds PUSHA ip cs flags sp ss`, Zustand in `TX_FPU`, jetzt 96
 Byte; nach der Kompatibilitätsbox setzt `emu_msw` EM wieder), SETUP und
 treiber.def mit `CPU`/`NOFPU`, `\DEMO\FPT.EXE` (apps/fpt.asm ohne CPU386
 ohne 32-Bit-Adressen). QEMU mit `/F`: FPT Byte für Byte wie der Emulator
@@ -1591,7 +1591,7 @@ offen (neue Funktion).
 Alt+Tab, Task-Manager und Strg+Umschalt+Esc zu Programmen mit Meldung
 (`pop_up`), zu Symbolen (`icon_open`) und zu minimiertem Vollbild (`RMAX`),
 `SetFocus` lehnt gesperrte Fenster ab (`foc_off`), 20 Programme (`NWT`,
-`NQUE` 24, hier nicht: `NTASK` 10), 32 Zeitgeber (`NTIM`), `VW_FOCUS` 7FFFh, `START` ohne leere
+`NQUE` 24, hier nicht: `NTASK` 14), 32 Zeitgeber (`NTIM`), `VW_FOCUS` 7FFFh, `START` ohne leere
 Sitzung; 286-tauglich, `docs/GUI-NATIV.md` „Alt+Tab“ dort. Die CR2-Korrektur
 (main d9be4bd9) betrifft nur den 386.
 (242) erledigt 25.12.2026 (main c3b21014, nur der Win16-Teil, auch 5.7 und
@@ -2477,6 +2477,12 @@ nachtragen, im selben Commit.
   über CS lesen oder Codeadressen als Datenoffsets benutzen.
   Die Speicherverwaltung beginnt direkt hinter den Kerneldaten
   (`mem_init(low, ...)`), MEM zeigt die echte Kernelgröße.
+- `NTASK` ist 14 (5.9, 31.12.2026, `docs/VERSIONEN.md` „Programmplätze“),
+  höchstens 16 (`fpu_used`). Beim Ändern nachziehen: KCODE2/KCODE3 (kern.h,
+  build.sh), `MEMMAP_SEL` (mem.h), `NP`/`NT` in `apps/proc.h` und task_taskmgr.c,
+  DGROUP des Kernels (31.12.2026 noch 490 Byte frei), jedes Segment mit Platz je Task (`kseg_alloc` legt über
+  64 KB still nichts an). Verzeichnis, Argumente und 287-Zustand je Task
+  liegen in `subst_sel` (`TX()`), nicht in DGROUP.
 - Jeder Task hat eine eigene LDT: Eintrag 0 Code, 1 Daten/Stack, ab 2 per
   `DosAllocSeg`. Seit 24.12.2026 wächst sie: Zahl der Einträge ist
   `LDTN(t)` (nie `NLDT_MAX`/`nldt` als Schleifenende), Fenster `LDTW(t)`,
