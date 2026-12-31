@@ -110,12 +110,17 @@ static struct win *w_num(unsigned c, unsigned n)
 }
 
 static struct de ev;
+static u8 asleep;                       /* dsp_wait wartet auf eine Nachricht */
 static void event(struct win *w, unsigned type, short x, short y, u16 a, u16 b)
 {
     struct conn *c = &cn[w->conn];
     unsigned k;
     if (!w->live)
         return;
+    if (asleep) {                       /* geschickt, nicht gestellt: weckt nicht */
+        asleep = 0;
+        GuiPostMessage(w->h, 0, 0, 0);
+    }
     ev.type = (u8)type;
     ev.win = w->win;
     ev.x = x;
@@ -553,6 +558,10 @@ static void origin(struct win *w)
     w->hh = r.bottom;
 }
 
+/* Ende der Oberflaeche: das 7.x-Programm kann erst nach der Rueckkehr
+   antworten. Darum lehnt es ab, und geht es danach von selbst, ohne etwas zu
+   fragen, beendet dsp_end die Oberflaeche doch */
+static u8 leaving;
 static int w_open(unsigned cno, unsigned num, const struct dm_open *o, char *title)
 {
     struct win *w, *ow = o->owner ? w_num(cno, o->owner) : 0;
@@ -578,8 +587,10 @@ static int w_open(unsigned cno, unsigned num, const struct dm_open *o, char *tit
         cw = sw;
         ch = sh;
     } else if (w->flags & DW_POPUP) {
-        if (!ow)
+        if (!ow) {
+            w->used = 0;
             return 0;
+        }
         st = WS_POPUP;
         show = SW_SHOWNOACTIVATE;
         x = ow->ox + o->x;
@@ -629,6 +640,10 @@ static int w_open(unsigned cno, unsigned num, const struct dm_open *o, char *tit
         event(w, DE_SIZE, 0, 0, w->w, w->hh);
     place(w);
     GuiShowWindow(w->h, show);
+    if (leaving && !(w->flags & DW_POPUP)) {
+        leaving = 0;                    /* es fragt: die Frage nach vorn     */
+        GuiSetActiveWindow(w->h);
+    }
     GuiUpdateWindow(w->h);
     return 1;
 }
@@ -731,6 +746,7 @@ static long proc(HWND h, WORD m, WORD wp, DWORD lp)
     case WM_QUERYENDSESSION:            /* erst fragen, ob etwas zu sichern ist */
         if (w->owner)
             return 1;
+        leaving = 1;
         event(w, DE_CLOSE, 0, 0, 0, 0);
         return 0;
     case WM_SETFOCUS:
@@ -772,6 +788,7 @@ static long proc(HWND h, WORD m, WORD wp, DWORD lp)
         return 0;
     case WM_SYSKEYDOWN:
     case WM_KEYDOWN:
+        leaving = 0;
         scan = HIWORD(lp) & 0x7F;
         if (m == WM_SYSKEYDOWN && (wp == VK_F4 || wp == VK_SPACE || wp == VK_TAB || wp == VK_ESCAPE))
             break;                      /* Alt+F4 usw.: Oberflaeche          */
@@ -848,11 +865,15 @@ void dsp_wait(u32 ms)
 {
     MSG m;
     WORD t = 0;
+    BOOL got;
     if (!ms)
         return;
     if (ms != NK_FOREVER)
         t = GuiSetTimer(0, 1, ms > 60000UL ? 60000U : ms < 10 ? 10 : (WORD)ms);
-    if (GuiGetMessage(&m, 0, 0, 0))
+    asleep = 1;
+    got = GuiGetMessage(&m, 0, 0, 0);
+    asleep = 0;
+    if (got)
         disp(&m);
     if (t)
         GuiKillTimer(0, t);
@@ -1219,6 +1240,11 @@ int dsp_init(const char *name)
     colors();
     GuiRegisterClass(cls, proc, CS_HREDRAW | CS_VREDRAW | 0x20, 0, 0, 0);  /* eigener DC */
     return 1;
+}
+void dsp_end(void)
+{
+    if (leaving)
+        GuiExitWindows();
 }
 void dsp_say(const char *t)
 {

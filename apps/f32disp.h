@@ -98,6 +98,7 @@ struct de      { u8 type, win, mods, buttons; short x, y; u16 w, h; };
 
 /* f32dsp.c; c = Nummer der Verbindung */
 int  dsp_init(const char *name);        /* 0 = keine Oberflaeche             */
+void dsp_end(void);                     /* vor dem Ende des Programms       */
 void dsp_say(const char *text);         /* Meldung als Fenster               */
 int  dsp_connect(void);                 /* -1 = keine mehr frei              */
 void dsp_shut(unsigned c);

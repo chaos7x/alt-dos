@@ -870,6 +870,9 @@ static void quit(unsigned rc)
     for (i = 0; i < NOBJ; i++)          /* NKB_TIED: endet mit diesem        */
         if (ob[i].refs && ob[i].kind == O_PROC && ob[i].flags & NKB_TIED && !procdone(&ob[i], 0))
             DosProc(PROC_KILL, ob[i].fh - 1, 0);
+#ifdef F32W
+    dsp_end();
+#endif
     DosExit(rc);
 }
 

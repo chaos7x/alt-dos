@@ -2,7 +2,7 @@
 /* Grenzfaelle fuer FAPI32S.EXE (docs/FAPI32S.md): falsche Zeiger, Speicher,
    Stapel, BSWAP, x87, Uhr, Absturz. Ohne Bibliothek, nur INT C0h:
    gcc -m32 -march=i486 -O1 -ffreestanding -fno-pic -no-pie -nostdlib -static \
-       -Wl,-Ttext-segment=0x400000,-z,max-page-size=4096,--build-id=none,-N \
+       -Wl,-Ttext-segment=0x400000,-z,max-page-size=4096,--build-id=none \
        -fno-stack-protector -o F32TEST.EXE f32test.c
    F32TEST n: n = 1 Nullzeiger, 2 Division durch 0, 3 Stapelueberlauf,
    4 Sprung ins Leere, 5 Tempo, 6 Uhr; sonst die Pruefungen. */
@@ -27,6 +27,29 @@ static void soll(const char *t, int ist, int s0)
     s(t); s(": "); num(ist); s(ist == s0 ? " ok\r\n" : " FALSCH\r\n");
 }
 static int tief(int n) { volatile char b[4000]; b[0] = n; return n ? tief(n - 1) + b[0] - (char)n : 0; }
+static volatile u tz[2], tx;
+static u stk[2][512];
+static void faden(u n)                  /* zaehlt, wartet dazwischen         */
+{
+    u i;
+    for (i = 0; i < 5; i++) {
+        tz[n]++;
+        if (tz[!n] < 5 && tz[!n] >= tz[n]) tx++;    /* der andere kam dran   */
+        nk(6, 0, 0, 0, 20, 0);
+    }
+    nk(11, 0, 0, 0, 0, 0);
+}
+static void faeden(void)
+{
+    u h[2];
+    h[0] = nk(10, P(faden), P(stk[0] + 512), 0, 8, 0);
+    h[1] = nk(10, P(faden), P(stk[1] + 512), 1, 8, 0);
+    soll("zwei Threads", (int)h[0] > 0 && (int)h[1] > 0, 1);
+    soll("auf beide warten", nk(6, P(h), 2, 1, 5000, 0) >= 0, 1);
+    soll("beide fertig", tz[0] * 10 + tz[1], 55);
+    soll("abwechselnd", tx > 0, 1);
+    soll("Stapel im Nichts", nk(10, P(faden), 0x1800000, 0, 8, 0), -3);
+}
 void start2(u *st)
 {
     const char *a = (const char *)st[1];
@@ -80,6 +103,7 @@ void start2(u *st)
     nk(16, P(t2), 0, 0, 0, 0);
     i = t2[0] - t[0];
     soll("300 ms warten", i >= 290000 && i < 420000, 1);
+    faeden();
     nk(0, 3, 0, 0, 0, 0);
 }
 __asm__(".globl _start\n_start: mov %esp,%eax\n push %eax\n call start2\n");

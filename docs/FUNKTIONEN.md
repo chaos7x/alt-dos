@@ -228,9 +228,10 @@ Weiterarbeit der 286-Linie (freigegeben: `5.0` bis `5.8.1`, neueste: `v5.8.1`).
 - Seit 6.8 liegt die Win16-Schicht in `\DOS\SYSTEM\WIN16.DLL` und wird erst
   mit dem ersten Windows-Programm geladen; wer nur eigene Programme benutzt,
   spart rund 300 KB (`docs/GUI-WIN16.md` „WIN16.DLL“)
-- Programme der 7.x (6.10): FAPI32-Textprogramme (ELF, 32 Bit) starten
-  unverändert ab einem 386, `FAPI32S.EXE` bildet dafür die Kernelaufrufe der
-  7.x nach; Fensterprogramme noch nicht (`docs/FAPI32S.md`)
+- Programme der 7.x (6.10): FAPI32-Programme (ELF, 32 Bit) starten
+  unverändert ab einem 386, auch mit Fenstern. `FAPI32S.EXE` (Text) und
+  `FAPI32W.EXE` (Fenster) bilden dafür Kernelaufrufe und Anzeigedienst der 7.x
+  nach (`docs/FAPI32S.md`)
 - Win32s, Stufe W4 und Netz (6.8): 32-Bit-Windows-Programme (PE) laufen über
   `WIN32S.DLL` und die eigene `KERNEL32.DLL` in einem eigenen, geschützten
   64-MB-Fenster, mit Ausnahmebehandlung und TLS; dazu USER32, GDI32,

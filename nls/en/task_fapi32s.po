@@ -27,3 +27,6 @@ msgstr "This program needs FAPI32W.EXE."
 
 msgid "Zu wenig Speicher."
 msgstr "Out of memory."
+
+msgid "Dieses Programm braucht die Oberfläche."
+msgstr "This program needs the desktop."

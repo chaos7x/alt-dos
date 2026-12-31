@@ -362,11 +362,11 @@ DGROUP. Unter DOS und in der DOS-Box kommt weiter `FAPI_ERROR`. Geprüft in QEMU
 Auf der 286-Linie kommt der Aufruf in die **5.10** (entschieden am 31.12.2026);
 die 5.9 bekommt vorher sinnvolle Funktionen aus der 6.9.
 
-#### 6.10: Programme der 7.x starten (FAPI32s, Textteil erledigt 31.12.2026)
+#### 6.10: Programme der 7.x starten (FAPI32s, erledigt 31.12.2026)
 
 Entschieden am 31.12.2026: FAPI32-Programme der 7.x laufen unverändert auf der
-6.10, nach dem Muster von Win32s. Textprogramme laufen, als Nächstes die
-Fenster (`docs/FAPI32S.md`).
+6.10, nach dem Muster von Win32s, Text- und Fensterprogramme
+(`docs/FAPI32S.md`).
 
 #### 6.10: Setup-CD mit einem Ordner für alle Dateien (vorgemerkt)
 
