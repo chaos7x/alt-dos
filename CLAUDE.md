@@ -2335,7 +2335,7 @@ Strich, `OBM_CLOSE` flach, Bitmaps in der Menüzeile bündig am Rand (main 92f5e
 (388) vorgemerkt (nur Tempo, nicht in 5.8) – Öffnen auf CD durchsucht nicht mehr den ganzen
 Platten-Cache nach Disketten (main f76cc2b5, `mod_mount_` in kernel/modfs.c, B33 in
 `docs/OPTIMIERUNG.md` dort; 286-tauglich). `cd_size` und `PG_LIN` von dort gibt es hier nicht.
-(389) offen, **Absturz** (auch 5.8; seit „Teil 23“, also schon in v5.8.1) – `OpenFile` mit
+(389) offen, **Absturz** (in 5.8 seit 918709fa, von dort übernehmen; seit „Teil 23“, also auch in v5.8.1) – `OpenFile` mit
 `OF_REOPEN` und Name NULL liest über den Selektor 0: #GP im Lernprogramm von Excel 5 und
 Word 6 („PLAY“, erster Start nach dem Setup), QEMU zeigt es nicht (main 8287292c, eine Zeile
 in gui/krnl.c, dazu Prüfwerte in R_KR2; 286-tauglicher Code).
