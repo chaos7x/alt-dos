@@ -39,16 +39,21 @@ struct xc {
     PUNK  o;                                    /* echtes Objekt          */
     WORD  k, nw;
     BYTE  state;                                /* 1 offen, 3 laeuft, 2 fertig */
+    int   me;                                   /* Task des Rufers        */
+    WORD  nr;                                   /* gegen Verwechslung     */
     DWORD res;
     WORD  w[NXW];
 };
 static struct xc FAR * __far xq[NWT];           /* Schlange je Task       */
                                                 /* ole_xpend[]: user.c   */
+static WORD __far xnr;
 
 /* Ziel-Task: offene Auftraege ausfuehren (user.c process_sent) */
 void ole_xserve(int t)
 {
-    struct xc FAR *x;
+    struct xc FAR *x, FAR *y;
+    WORD nr;
+    DWORD r;
     if (t < 0 || t >= NWT)
         return;
     while (ole_xpend[t]) {
@@ -60,8 +65,16 @@ void ole_xserve(int t)
         }
         x->state = 3;
         ole_xpend[t]--;
-        x->res = ole_meth(x->o, x->k, x->nw, x->w);
-        x->state = 2;
+        nr = x->nr;
+        r = ole_meth(x->o, x->k, x->nw, x->w);
+        /* der Auftrag liegt auf dem Stapel des Rufers: endete der waehrend-
+           dessen, steht er nicht mehr in der Schlange (ole_xtask_end) */
+        for (y = xq[t]; y && (y != x || y->nr != nr); y = y->next)
+            ;
+        if (y) {
+            y->res = r;
+            y->state = 2;
+        }
     }
 }
 static void xq_unlink(int t, struct xc FAR *x)
@@ -93,6 +106,8 @@ static DWORD xcall(int t, PUNK o, WORD k, WORD nw, const WORD FAR *a)
     x.k = k;
     x.nw = nw;
     x.res = 0;
+    x.me = me;
+    x.nr = ++xnr;
     for (i = 2; i < nw; i++)
         x.w[i] = a[i - 2];
     x.state = 1;
@@ -491,9 +506,12 @@ static DWORD px_do(PX p, WORD k, WORD FAR *a)
             w[q->wd + 1] = SELOF(o);
             if (tmp && nt < 8)
                 tl[nt++] = o;
-        } else if (q->kind == A_MIN)
-            nt = med_wrap((WORD FAR *)FARG(w, q->wd), me, p->task, 0, tl, nt);
-        else if (q->kind == A_MLOAN && FARG(w, q->wd)) {
+        } else if (q->kind == A_MIN && FARG(w, q->wd)) {
+            fmemcpy(lm, FARG(w, q->wd), sizeof(lm));    /* das Medium des Rufers */
+            w[q->wd] = OFFOF((WORD FAR *)lm);           /* behaelt seine Zeiger  */
+            w[q->wd + 1] = SELOF((WORD FAR *)lm);
+            nt = med_wrap(lm, me, p->task, 0, tl, nt);
+        } else if (q->kind == A_MLOAN && FARG(w, q->wd)) {
             med_loan((WORD FAR *)FARG(w, q->wd), lm);
             w[q->wd] = OFFOF((WORD FAR *)lm);
             w[q->wd + 1] = SELOF((WORD FAR *)lm);
@@ -570,8 +588,25 @@ static const void __far *px_vtp(void) { return (const void __far *)px_vt; }
 void ole_xtask_end(int t)
 {
     PX p;
+    struct xc FAR *x, FAR * FAR *pp;
+    int i;
     if (t < 0 || t >= NWT)
         return;
+    /* wer auf sie wartet, bekommt seine Antwort; ihr Platz kann gleich
+       wieder vergeben sein, dann merkte er es sonst nie */
+    for (x = xq[t]; x; x = x->next) {
+        x->res = RPC_E_SERVER_DIED;
+        x->state = 2;
+    }
+    /* ihre eigenen Auftraege an andere liegen auf ihrem Stapel */
+    for (i = 0; i < NWT; i++)
+        for (pp = &xq[i]; i != t && *pp; )
+            if ((x = *pp)->me == t) {
+                if (x->state == 1 && ole_xpend[i])
+                    ole_xpend[i]--;
+                *pp = x->next;
+            } else
+                pp = &x->next;
     xq[t] = 0;
     ole_xpend[t] = 0;
     for (p = pxl; p; p = p->next)

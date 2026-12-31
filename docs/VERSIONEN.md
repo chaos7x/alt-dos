@@ -343,6 +343,28 @@ gleich, 41 gewollt anders oder von der Maschine abhängig, 23 nicht messbar, wei
 `GetGlyphOutline` hat; die übrigen Reihen wie vorher, die Druckausgaben der drei Drucker
 bytegleich mit der 6.9.
 
+Teil 25 (31.12.2026), OLE 2 (eingebettete Objekte, Verbunddateien, Automatisierung)
+gegen ein echtes Windows 3.11 mit den OLE-2-DLLs:
+- Verbunddateien (das Dateiformat von Word 6 und Excel 5): Schließen und Freigeben in anderer
+  Reihenfolge, geklonte Ströme, Transaktionen in Unterordnern, Kopieren in sich selbst,
+  Freigabe zwischen zwei Öffnern. Ein geklonter Strom ließ ein Programm abstürzen. Beim Sichern
+  auf eine volle Platte bleibt jetzt die alte Datei erhalten.
+- Endet ein Programm, werden seine offenen Verbunddateien geschlossen; wer gerade auf einen
+  Aufruf an dieses Programm wartet, bekommt einen Fehler, statt ewig zu warten.
+- Bildspeicher eingebetteter Objekte: mehrere Darstellungen (Bild, Symbol, weitere Formate)
+  je Objekt, auch beim Sichern und Laden; zwei Aufrufe fehlten ganz und führten ins Leere.
+- Benachrichtigungen: Aufzählen, „nur beim Ende“ und „nur einmal“ wie Windows.
+- Zwischenablage: Bitmaps und Paletten werden kopiert statt nach dem Freigeben weiterbenutzt; ein
+  gescheitertes Kopieren lässt den vorigen Inhalt stehen. Beim Ziehen mit der Maus gingen
+  Menübefehle und Zeitgeber anderer Fenster verloren.
+- Verknüpfungen (Moniker): Dateinamen werden zusammengesetzt, relative Pfade und gemeinsame
+  Verzeichnisse gebildet, mehr als acht Teile gehen.
+- Datum aus Text: „1994 Dezember 15“ ergab das Jahr 3894; Uhrzeit vor dem Datum, „3 PM“,
+  „24:00“ und „Mai 1994“ gehen jetzt. 23:59:59,9 gilt als Mitternacht des nächsten Tages.
+- Typbibliotheken: Aufzählungen und umbenannte Typen als Argument sind Zahlen, keine Objekte.
+
+Geprüft in QEMU gegen Windows 3.11 mit der neuen Messreihe R_OL2 und mit R_STG.
+
 AT-DOS 5.8 freigegeben (Entscheidung des Nutzers, 28.12.2026: „Beide
 freigeben“, zusammen mit der 6.8.1): Zweig `5.8`, Quellen wie `test-5.8`
 Build 240.789 (070611aa), danach nur CI und Doku. Ein Push dorthin baut per

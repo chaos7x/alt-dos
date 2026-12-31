@@ -1075,20 +1075,47 @@ static HRES APIC ti_ids(PUNK t, char FAR * FAR *nm, WORD n, long FAR *ids)
 
 /* Invoke: Funktionen mit Kennung id ueber die vtable von inst (cdecl),
    Ablauf wie DispInvoke (gui/odisp.c, od_call) */
-static WORD vt_of(PTI p, WORD ty)
+static WORD vt_of(PTI p, WORD ty, WORD tief);
+/* benannter Typ h: Aufzaehlung ist eine 16-Bit-Zahl, ein Alias sein Ziel,
+   alles andere ein Objekt */
+static WORD vt_ref(PTI p, DWORD h, WORD tief)
+{
+    PUNK u = 0;
+    PTI q;
+    WORD vt = 9;                                /* VT_DISPATCH           */
+    if (tief > 4 || ti_reftinfo(p, h, &u))
+        return vt;
+    q = (PTI)u;
+    if (q->kind == TK_ENUM)
+        vt = 2;
+    else if (q->kind == TK_ALIAS)
+        vt = W(q->b, q->tail + 0x1C) ? W(q->b, q->tail + 0x14)
+                                     : vt_of(q, q->base + W(q->b, q->tail + 0x14), tief + 1);
+    ti_put(u);
+    return vt;
+}
+static WORD vt_of(PTI p, WORD ty, WORD tief)
 {
     BYTE td[6];
-    BYTE hb[64];
+    BYTE hb[128];                               /* Feld mit 8 Grenzen: 72 */
     BYTE FAR *hp = hb;
     WORD n = 0, vt;
+    if (td_dec(p, ty, 0, 0, &n) && n > sizeof(hb))
+        return 0xFFFF;
     td_dec(p, ty, (BYTE FAR *)td, &hp, &n);
     vt = *(WORD *)(td + 4);
     if (vt == VT_PTR) {                         /* Zeiger auf einfachen Typ */
-        WORD v2 = *(WORD FAR *)(*(BYTE FAR * FAR *)td + 4);
+        BYTE FAR *z = *(BYTE FAR * FAR *)td;
+        WORD v2 = *(WORD FAR *)(z + 4);
+        if (v2 == VT_USERDEFINED) {             /* oder auf ein Objekt   */
+            v2 = vt_ref(p, *(DWORD FAR *)z, tief);
+            if (v2 == 9)
+                return v2;
+        }
         return v2 < VT_PTR ? (v2 | 0x4000) : 0xFFFF;
     }
     if (vt == VT_USERDEFINED)
-        return 9;                               /* VT_DISPATCH           */
+        vt = vt_ref(p, *(DWORD *)td, tief);
     return vt == 0x16 ? 2 : vt == 0x17 ? 2 : vt;     /* INT/UINT: 2 Byte */
 }
 static HRES ti_inv2(PUNK t, void FAR *inst, long id, WORD fl, void FAR *dp, void FAR *res,
@@ -1109,7 +1136,7 @@ static HRES ti_inv2(PUNK t, void FAR *inst, long id, WORD fl, void FAR *dp, void
         for (j = 0, a = p->base + W(p->b, o + 0x0E); j < cp; j++) {
             a = fn_par(p, a, &pn, &ty);
             pd[j].nm = 0;
-            pd[j].vt = vt_of(p, ty);
+            pd[j].vt = vt_of(p, ty, 0);
         }
         m.nm = nm_of(p->tl, W(p->b, o + 4));
         m.pd = pd;
@@ -1118,7 +1145,7 @@ static HRES ti_inv2(PUNK t, void FAR *inst, long id, WORD fl, void FAR *dp, void
         m.cc = p->b[o + 0x10] & 7;
         m.na = cp;
         m.fl = p->b[o + 1] >> 4;
-        m.vr = vt_of(p, fn_rt(p, o));
+        m.vr = vt_of(p, fn_rt(p, o), 0);
         if (m.vr == 0x18)
             m.vr = 0;
         return od_call(inst, &m, fl, dp, res, perr);

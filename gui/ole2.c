@@ -218,7 +218,11 @@ static struct { GUID16 id; PUNK f; int task; } __far creg[NCLS];
 HRES API CoRegisterClassObject(const GUID16 FAR *id, PUNK f, DWORD ctx, DWORD fl, DWORD FAR *reg)
 {
     WORD i;
-    (void)ctx; (void)fl;
+    /* im eigenen Prozess immer mehrfach: SINGLEUSE lehnt OLE ab */
+    if (ctx == 1 && !fl) {
+        if (reg) *reg = 0;
+        return E_INVALIDARG;
+    }
     for (i = 0; i < NCLS && creg[i].f; i++)
         ;
     if (i == NCLS || !id || !f) {
@@ -251,6 +255,7 @@ void ole_task_end(int t)
     ole_mon_task_end(t);
     ole_ip_task_end(t);
     ole_xtask_end(t);
+    ole_stg_task_end(t);
 }
 HRES API CoRevokeClassObject(DWORD reg)
 {
@@ -290,6 +295,7 @@ static int clsid_val(const GUID16 FAR *id, const char __far *k, char FAR *b, WOR
     b[0] = 0;
     return RegQueryValue(1UL, kb, b, &l) || !b[0];
 }
+HRES API CoGetTreatAsClass(const GUID16 FAR *id, GUID16 FAR *neu);  /* olereg.c */
 #define CO_E_SERVER_EXEC_FAILURE 0x80080005UL
 /* lebt noch eine Task mit dieser Instanz? */
 static int inst_alive(WORD hi)
@@ -305,10 +311,13 @@ HRES API CoGetClassObject(const GUID16 FAR *id, DWORD ctx, void FAR *res, const 
 {
     int i;
     char b[144];
+    GUID16 neu;
     (void)res;
     if (!pv || !id)
         return E_INVALIDARG;
     *pv = 0;
+    if (CoGetTreatAsClass(id, &neu) == S_OK)    /* "Behandeln als"       */
+        id = &neu;
     i = creg_find(id);
     /* DLL-Server: DllGetClassObject(rclsid, riid, ppv), PASCAL */
     if (i < 0 && (ctx & 1) && !clsid_val(id, "InprocServer", b, sizeof(b))) {
@@ -576,18 +585,27 @@ HRES API OleCreateStaticFromData(PUNK d, const GUID16 FAR *i, DWORD r, void FAR 
 { (void)d; (void)i; (void)r; (void)f; (void)cs; (void)st; return no_obj(pv, "OLE2: OleCreateStaticFromData"); }
 /* STGMEDIUM: tymed (DWORD), Handle/Zeiger (DWORD), pUnkForRelease */
 struct stgm { DWORD tymed; DWORD h; PUNK rel; };
+WORD API OpenFile(LPCSTR name, BYTE FAR *of, WORD st);
+BOOL API DeleteObject(HGDIOBJ o);
 void API ReleaseStgMedium(struct stgm FAR *m)
 {
     if (!m)
         return;
-    if (m->rel)
+    if (m->tymed == 4 || m->tymed == 8) {       /* IStream/IStorage: immer */
+        if (m->h)
+            meth((PUNK)m->h, 2, 2);
+        if (m->rel)
+            meth(m->rel, 2, 2);
+    } else if (m->rel)
         meth(m->rel, 2, 2);                     /* Release               */
     else if (m->tymed == 1 && LOWORD(m->h))     /* TYMED_HGLOBAL         */
         GlobalFree(LOWORD(m->h));
-    else if (m->tymed == 2 && m->h)             /* TYMED_FILE: Name      */
+    else if (m->tymed == 2 && m->h) {           /* TYMED_FILE: Datei, Name */
+        static BYTE __far of[136];
+        OpenFile((LPCSTR)m->h, of, 0x0200);     /* OF_DELETE             */
         m_free(0, (void FAR *)m->h);
-    else if ((m->tymed == 4 || m->tymed == 8) && m->h)  /* IStream/IStorage */
-        meth((PUNK)m->h, 2, 2);
+    } else if (m->tymed == 16 && LOWORD(m->h))  /* TYMED_GDI             */
+        DeleteObject(LOWORD(m->h));
     else if (m->tymed == 32 && LOWORD(m->h)) {    /* TYMED_MFPICT: Bild + Block */
         short FAR *mp = (short FAR *)GlobalLock(LOWORD(m->h));
         if (mp && mp[3])
@@ -596,19 +614,74 @@ void API ReleaseStgMedium(struct stgm FAR *m)
     }
     m->tymed = 0;
     m->h = 0;
+    m->rel = 0;
 }
-/* Kopie eines Datenblocks (Metadatei-/Bitmap-Formate gibt es hier nur
-   als globale Bloecke; GDI-Griffe werden nicht kopiert -> 0) */
+short   API GetObject(HGDIOBJ o, short n, void FAR *buf);
+WORD    API GetPaletteEntries(WORD h, WORD i, WORD n, void FAR *p);
+HGDIOBJ API CreatePalette(const void FAR *lp);
+HGDIOBJ API CreateBitmap(short w, short h, WORD pl, WORD bpp, const void FAR *bits);
+LONG    API GetBitmapBits(HGDIOBJ h, LONG n, void FAR *p);
+LONG    API SetBitmapBits(HGDIOBJ h, DWORD n, const void FAR *p);
+HGDIOBJ API CopyMetaFile(HGDIOBJ h, LPCSTR fn);
+static WORD bmp_dup(WORD h)
+{
+    short b[7];                                 /* BITMAP                */
+    DWORD n;
+    WORD d, m;
+    if (GetObject(h, 14, b) != 14)
+        return 0;
+    d = CreateBitmap(b[1], b[2], ((BYTE FAR *)&b[4])[0], ((BYTE FAR *)&b[4])[1], 0);
+    n = (DWORD)(WORD)b[3] * (WORD)b[2] * ((BYTE FAR *)&b[4])[0];
+    if (d && (m = GlobalAlloc(0x0002, n)) != 0) {
+        void FAR *p = (void FAR *)GlobalLock(m);
+        GetBitmapBits(h, n, p);
+        SetBitmapBits(d, n, p);
+        GlobalFree(m);
+        return d;
+    }
+    if (d)
+        DeleteObject(d);
+    return 0;
+}
+static WORD pal_dup(WORD h)
+{
+    WORD n = 0, m, d;
+    WORD FAR *p;
+    if (GetObject(h, 2, &n) != 2 || !n || n > 256)
+        return 0;
+    if ((m = GlobalAlloc(0x0042, 4 + n * 4)) == 0)
+        return 0;
+    p = (WORD FAR *)GlobalLock(m);
+    p[0] = 0x300;
+    p[1] = n;
+    GetPaletteEntries(h, 0, n, p + 2);
+    d = CreatePalette(p);
+    GlobalFree(m);
+    return d;
+}
+/* Kopie eines Datenblocks; Bitmaps und Paletten als GDI-Objekt, bei
+   CF_METAFILEPICT auch die Metadatei selbst */
 WORD API OleDuplicateData(WORD h, WORD cf, WORD fl)
 {
     DWORD n;
     WORD d;
-    if (!h || cf == 2 || cf == 9)               /* CF_BITMAP, CF_PALETTE */
+    if (!h)
         return 0;
+    if (cf == 2)
+        return bmp_dup(h);
+    if (cf == 9)
+        return pal_dup(h);
     n = GlobalSize(h);
     if (!n || (d = GlobalAlloc(fl ? fl : 0x0002, n)) == 0)
         return 0;
     hmemcpy((void FAR *)GlobalLock(d), (void FAR *)GlobalLock(h), n);
+    if (cf == 3) {
+        WORD FAR *mp = (WORD FAR *)GlobalLock(d);
+        if (mp[3] && (mp[3] = CopyMetaFile(mp[3], 0)) == 0) {
+            GlobalFree(d);
+            return 0;
+        }
+    }
     return d;
 }
 WORD API OleGetIconOfClass(const GUID16 FAR *c, LPCSTR l, BOOL tl) { (void)c; (void)l; (void)tl; return 0; }

@@ -25,6 +25,7 @@
 #define ADVF_NODATA     1
 #define ADVF_PRIMEFIRST 2
 #define ADVF_ONLYONCE   4
+#define ADVF_DATAONSTOP 0x40
 
 struct stgm { DWORD tymed; DWORD h; PUNK rel; };
 void API ReleaseStgMedium(struct stgm FAR *m);
@@ -95,12 +96,114 @@ static HRES APIC ah_unadvise(PUNK t, DWORD conn)
     sink_rel(s);
     return S_OK;
 }
+/* ---- IEnumSTATDATA ueber eine Kopie der Saetze: FORMATETC (9 Worte),
+   advf, Senke, Verbindung - auch fuer den Bildspeicher (oledh.c) ---- */
+struct es {
+    const void __far *vt;
+    WORD refs, n, pos;
+    WORD r[1][15];
+};
+typedef struct es FAR *ES;
+static HRES APIC es_qi(ES t, const GUID16 FAR *r, void FAR * FAR *pv)
+{
+    if (!pv)
+        return E_INVALIDARG;
+    if (ole_isiid(r, IID_IUNKNOWN) || ole_isiid(r, 0x0105)) {
+        t->refs++;
+        *pv = t;
+        return S_OK;
+    }
+    *pv = 0;
+    return E_NOINTERFACE;
+}
+static DWORD APIC es_add(ES t) { return ++t->refs; }
+static void es_sink(ES t, WORD i, WORD k)       /* AddRef 1, Release 2    */
+{
+    WORD w[2];
+    PUNK s = *(PUNK FAR *)&t->r[i][11];
+    if (s)
+        ole_meth(s, k, 2, w);
+}
+static DWORD APIC es_rel(ES t)
+{
+    WORD i;
+    if (--t->refs)
+        return t->refs;
+    for (i = 0; i < t->n; i++)
+        es_sink(t, i, 2);
+    GlobalFree(SELOF(t));
+    return 0;
+}
+static HRES APIC es_next(ES t, DWORD n, WORD FAR *p, DWORD FAR *got)
+{
+    DWORD k = 0;
+    if (got)
+        *got = 0;
+    if (!p || (n != 1 && !got))
+        return E_INVALIDARG;
+    for (; k < n && t->pos < t->n; k++, p += 15) {
+        fmemcpy(p, t->r[t->pos], 30);
+        es_sink(t, t->pos++, 1);
+    }
+    if (got)
+        *got = k;
+    return k == n ? S_OK : S_FALSE;
+}
+static HRES APIC es_skip(ES t, DWORD n)
+{
+    if (n > (DWORD)(t->n - t->pos)) {
+        t->pos = t->n;
+        return S_FALSE;
+    }
+    t->pos += (WORD)n;
+    return S_OK;
+}
+static HRES APIC es_reset(ES t) { t->pos = 0; return S_OK; }
+static HRES APIC es_clone(ES t, PUNK FAR *pp)
+{
+    HRES r = ole_enum_adv(t->r[0], t->n, pp);
+    if (!r)
+        ((ES)*pp)->pos = t->pos;
+    return r;
+}
+static void (__far * const __far vt_es[])() = {
+    (void (__far *)())es_qi, (void (__far *)())es_add, (void (__far *)())es_rel,
+    (void (__far *)())es_next, (void (__far *)())es_skip, (void (__far *)())es_reset,
+    (void (__far *)())es_clone
+};
+HRES ole_enum_adv(const WORD FAR *r, WORD n, PUNK FAR *pp)
+{
+    WORD h, i;
+    ES e;
+    if (!pp)
+        return E_INVALIDARG;
+    *pp = 0;
+    if ((h = GlobalAlloc(0x2042, sizeof(struct es) + 30 * n)) == 0)
+        return E_OUTOFMEMORY;
+    e = (ES)GlobalLock(h);
+    e->vt = (const void __far *)vt_es;
+    e->refs = 1;
+    e->n = n;
+    if (n)
+        fmemcpy(e->r[0], r, 30 * n);
+    for (i = 0; i < n; i++)
+        es_sink(e, i, 1);
+    *pp = (PUNK)e;
+    return S_OK;
+}
 static HRES APIC ah_enum(PUNK t, PUNK FAR *pp)
 {
-    (void)t;
-    if (pp)
-        *pp = 0;
-    return E_NOTIMPL;
+    AH a = (AH)t;
+    WORD r[NADV][15], i, n = 0;
+    for (i = 0; i < NADV; i++)
+        if (a->sink[i]) {
+            fmemcpy(r[n], a->fe[i], 18);
+            *(DWORD FAR *)&r[n][9] = a->advf[i];
+            *(PUNK FAR *)&r[n][11] = a->sink[i];
+            *(DWORD FAR *)&r[n][13] = i + 1;
+            n++;
+        }
+    return ole_enum_adv(r[0], n, pp);
 }
 
 /* IOleAdviseHolder: Advise, Unadvise, EnumAdvise, SendOnRename,
@@ -137,12 +240,15 @@ static HRES APIC oa_close(PUNK t) { oa_send((AH)t, 7, 0); return S_OK; }
 
 /* IDataAdviseHolder: Advise(pDataObj, pFetc, advf, pSink, pdwConn),
    Unadvise, EnumAdvise, SendOnDataChange(pDataObj, dwReserved, advf) */
-static void da_one(AH a, int i, PUNK dobj)
+static void da_one(AH a, int i, PUNK dobj, DWORD advf)
 {
     struct stgm m;
     WORD w[6];
     WORD FAR *fe = a->fe[i];
     PUNK s = a->sink[i];
+    /* DATAONSTOP (40h): nur wer das bestellt hat, hoert vom Ende */
+    if ((advf & ADVF_DATAONSTOP) && !(a->advf[i] & ADVF_DATAONSTOP))
+        return;
     m.tymed = 0;
     m.h = 0;
     m.rel = 0;
@@ -168,7 +274,8 @@ static HRES APIC da_advise(PUNK t, PUNK dobj, WORD FAR *fe, DWORD advf, PUNK sin
 {
     AH a = (AH)t;
     int i, j;
-    if (conn)
+    const int once = (advf & (ADVF_PRIMEFIRST | ADVF_ONLYONCE)) == (ADVF_PRIMEFIRST | ADVF_ONLYONCE);
+    if (conn && !once)
         *conn = 0;
     if (!sink || !fe)
         return E_INVALIDARG;
@@ -178,11 +285,13 @@ static HRES APIC da_advise(PUNK t, PUNK dobj, WORD FAR *fe, DWORD advf, PUNK sin
     for (j = 0; j < 9; j++)
         a->fe[i][j] = fe[j];
     a->advf[i] = advf;
-    if (conn)
+    /* sofort melden und nur einmal: es bleibt keine Verbindung, deshalb
+       ruehrt auch Windows *conn dann nicht an */
+    if (conn && !once)
         *conn = i + 1;
     if (advf & ADVF_PRIMEFIRST) {
         a->refs++;
-        da_one(a, i, dobj);
+        da_one(a, i, dobj, 0);
         ah_rel(t);
     }
     return S_OK;
@@ -191,11 +300,11 @@ static HRES APIC da_change(PUNK t, PUNK dobj, DWORD res, DWORD advf)
 {
     AH a = (AH)t;
     int i;
-    (void)res; (void)advf;
+    (void)res;
     a->refs++;
     for (i = 0; i < NADV; i++)
         if (a->sink[i])
-            da_one(a, i, dobj);
+            da_one(a, i, dobj, advf);
     ah_rel(t);
     return S_OK;
 }
