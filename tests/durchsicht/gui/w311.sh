@@ -12,7 +12,7 @@ ein() {
     mcopy -o -i $P $BAUM/build/$k.exe ::T/$1.EXE; mmd -i $P ::T/GDI ::T/TXT ::T/MF 2>/dev/null
     [ ! -f $BAUM/build/r_test.fon ] || mcopy -o -i $P $BAUM/build/r_test.fon ::T/R_TEST.FON
     [ ! -f $BAUM/build/r_zus.ttf ] || mcopy -o -i $P $BAUM/build/r_zus.ttf ::T/R_ZUS.TTF
-    printf '@ECHO OFF\r\nPROMPT $P$G\r\nSET TEMP=C:\\T\r\nPATH C:\\WINDOWS;A:\\\r\nC:\r\nCD \\T\r\nWIN C:\\T\\%s.EXE /X\r\nECHO x > C:\\FERTIG.TXT\r\n' $1 > A.BAT
+    printf '@ECHO OFF\r\nPROMPT $P$G\r\nSET TEMP=C:\\T\r\nPATH C:\\WINDOWS;A:\\\r\nIF EXIST C:\\SHARE.EXE C:\\SHARE.EXE\r\nC:\r\nCD \\T\r\nWIN C:\\T\\%s.EXE /X\r\nECHO x > C:\\FERTIG.TXT\r\n' $1 > A.BAT
     mcopy -o -i a.img A.BAT ::AUTOEXEC.BAT
     timeout ${MAX:-150} qemu-system-i386 -m 16 -drive file=hd.img,format=raw,if=ide,cache=unsafe -drive file=a.img,format=raw,if=floppy \
         -boot a -display none -monitor unix:mon,server,nowait > q.txt 2>&1 & Q=$!

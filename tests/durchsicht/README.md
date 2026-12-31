@@ -151,6 +151,12 @@ liegt nicht bei und kommt nie ins Repository, jeder nimmt sein eigenes:
 
 - MS-DOS 6.22 (Disketten) und Windows 3.1 oder Windows für Workgroups 3.11,
   deutsch; die vorhandenen Werte stammen aus WfW 3.11.
+- OLE-Reihen (R_OL2, R_STG) brauchen Windows 3.11 mit OLE 2: aus einem eigenen
+  Office 4.x die DLLs `OLE2 COMPOBJ OLE2CONV OLE2DISP OLE2NLS OLE2PROX STORAGE
+  TYPELIB` und `STDOLE.TLB` nach `WINDOWS\SYSTEM` kopieren, einmal
+  `REGEDIT /S OLE2.REG` aufrufen und `SHARE.EXE` (mit EXPAND aus `SHARE.EX_` von
+  den DOS-Disketten) nach `C:\` legen; `w311.sh` startet SHARE dann selbst.
+  `ARG=" /3"` lässt von R_OL2 nur einen Teil laufen.
 - Am einfachsten mit `gui/w311ein.sh` und `gui/w311.sh` (Tabelle oben): nur der
   Ordner mit den Windows-Dateien und das Abbild von DOS-Diskette 1 sind nötig.
 - Von Hand: Platte 127 MB (260/16/63), FAT16; von Diskette 1 starten, `FDISK /MBR`,

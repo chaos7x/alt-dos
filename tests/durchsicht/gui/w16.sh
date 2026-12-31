@@ -3,6 +3,7 @@
 # QEMU, je Reihe ein Lauf nebeneinander; danach Vergleich mit den Werten
 # von Windows 3.11. MB = Speicher (16), BPP = 4 oder 8, WININI = WIN.INI fuer
 # den Lauf (etwa [Compatibility], dann WinFlags in der Kopfzeile ansehen)
+# ARG = Zusatz auf der Befehlszeile (R_OL2: " /3" = nur Teil 3)
 # SCHRIFT = TrueType-Datei fuer den Lauf (R_GAP braucht Arial, nur unter /tmp)
 . "$(dirname "$0")/../umgebung.sh"; v=$1; shift; MB=${MB:-16}
 V=$(mktemp -d "$PWD/r_$v.XXXX"); ln -sfn "$V" "r_$v"; mkdir "$V/log"
@@ -13,6 +14,7 @@ ein() {
     [ -z "$WININI" ] || mcopy -o -i $P "$WININI" ::DOS/WIN.INI
     [ -z "$SCHRIFT" ] || { mmd -i $P ::DOS/FONTS; mcopy -o -i $P "$SCHRIFT" ::DOS/FONTS/ARIAL.TTF; } 2>/dev/null
     X=" /X"; [ $1 = R_DISP ] && X=
+    X="$X$ARG"
     printf '@ECHO OFF\r\nGUI A:\\%s.EXE%s\r\nECHO x > C:\\FERTIG.TXT\r\nSHUTDOWN /NOW\r\n' $1 "$X" > A.CMD; mcopy -o -i $P A.CMD ::AUTOEXEC.CMD
     timeout ${MAX:-100} qemu-system-i386 -m $MB -drive file=hd.img,format=raw,if=ide,cache=unsafe -drive file=a.img,format=raw,if=floppy \
         -boot c -display none -monitor unix:mon,server,nowait -no-reboot > q.txt 2>&1 & Q=$!

@@ -641,6 +641,31 @@ Reihen und den Druckausgaben aller sieben Drucker in QEMU (`tests/durchsicht/gui
 Write, Word 6 und Excel 5, und R_PR2 in 86Box (386DX/40 mit 4 MB; vier Werte zur Testschrift weichen dort ab, weil sie
 im Systemordner lag und schon geladen war).
 
+Teil 25 (31.12.2026), OLE 2 (eingebettete Objekte, Verbunddateien, Automatisierung)
+gegen ein echtes Windows 3.11 mit den OLE-2-DLLs:
+- Verbunddateien (das Dateiformat von Word 6 und Excel 5): Schließen und Freigeben in anderer
+  Reihenfolge, geklonte Ströme, Transaktionen in Unterordnern, Kopieren in sich selbst,
+  Freigabe zwischen zwei Öffnern. Ein geklonter Strom ließ ein Programm abstürzen. Beim Sichern
+  auf eine volle Platte bleibt jetzt die alte Datei erhalten.
+- Endet ein Programm, werden seine offenen Verbunddateien geschlossen; wer gerade auf einen
+  Aufruf an dieses Programm wartet, bekommt einen Fehler, statt ewig zu warten.
+- Bildspeicher eingebetteter Objekte: mehrere Darstellungen (Bild, Symbol, weitere Formate)
+  je Objekt, auch beim Sichern und Laden; zwei Aufrufe fehlten ganz und führten ins Leere.
+- Benachrichtigungen: Aufzählen, „nur beim Ende“ und „nur einmal“ wie Windows.
+- Zwischenablage: Bitmaps und Paletten werden kopiert statt nach dem Freigeben weiterbenutzt; ein
+  gescheitertes Kopieren lässt den vorigen Inhalt stehen. Beim Ziehen mit der Maus gingen
+  Menübefehle und Zeitgeber anderer Fenster verloren.
+- Verknüpfungen (Moniker): Dateinamen werden zusammengesetzt, relative Pfade und gemeinsame
+  Verzeichnisse gebildet, mehr als acht Teile gehen.
+- Datum aus Text: „1994 Dezember 15“ ergab das Jahr 3894; Uhrzeit vor dem Datum, „3 PM“,
+  „24:00“ und „Mai 1994“ gehen jetzt. 23:59:59,9 gilt als Mitternacht des nächsten Tages.
+- Typbibliotheken: Aufzählungen und umbenannte Typen als Argument sind Zahlen, keine Objekte.
+
+Geprüft in QEMU gegen Windows 3.11 mit der neuen Messreihe R_OL2 und mit R_STG (564 Werte
+gleich, 21 gewollt anders oder ohne Bedeutung, keiner ungeklärt), alt gegen neu mit allen
+übrigen Reihen, der Typbibliothek von Excel 5, einer Excel-Tabelle in Word 6 (einbetten, kopieren,
+sichern, wieder öffnen, bearbeiten) und PowerPoint 4, R_OL2 auch in 86Box (386DX/40 mit 4 MB).
+
 AT-DOS 6.8.2 zur Prüfung (Entscheidung des Nutzers, 29.12.2026: „Ja, beide als
 Testfassung“, zusammen mit 5.8.1): Zweig `6.8` = 6.8.1 plus die Härtung der
 Netzprogramme von `main` (7bc3923c, 22e220c8, 35d24f8e, 9ce95e76, 6bb10060),
