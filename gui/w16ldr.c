@@ -1198,10 +1198,12 @@ int w32_need(void)
 
 int np_read(struct w16mod FAR *w, int s);
 static int sl_np(struct w16mod FAR *w, int s);
+void np_fail(LPCSTR path);              /* krnl.c: Wiederholen? sonst Ende */
 int np_load(WORD sel, WORD ip, WORD cs)
 {
     int m, s;
     struct w16mod FAR *w;
+again:
     while (np_take(&np_busy))
         DosSleep(1);
     if (lar_p(sel | 7) & 0x8000u) {     /* hat derweil der andere Thread */
@@ -1252,6 +1254,7 @@ found:
     {
         WORD olh = lh, otsel = tsel, otbase = tbase, onm = nmiss, otr = tr_sel, oto = tr_off, sv;
         unsigned long olpos = lpos;
+        WORD opn = pend_n;
         int rc;
 #ifdef CPU386
         if (np_res) {                           /* Vorrat fuer Kopf und  */
@@ -1275,16 +1278,23 @@ found:
 #ifdef CPU386
         np_res = seg_new(NP_RES);
 #endif
-        if (rc)
+        if (rc) {                       /* halb geladen: wieder P = 0    */
+            pend_n = opn;
+            if (lar_p(sel | 7) & 0x8000u) {
+                fapi_call(NK_SEGCTL, SEG_TOCODE, sel | 7, 0);
+                fapi_call(NK_SEGCTL, SEG_ABSENT, sel | 7, 0);
+            }
             goto bad;
+        }
     }
     np_busy = 0;
     th_loadseg(m, s);                   /* Debugger: Haltepunkte setzen  */
     return 0;
 bad:
     glogs("Laden abgebrochen: ", w->path);
-    fapi_call(NK_EXIT, 255, 0, 0);
-    return 1;
+    np_busy = 0;
+    np_fail(w->path);                   /* kehrt nur zum Wiederholen zurueck */
+    goto again;
 }
 #pragma code_seg("w16ldr16_TEXT", "W16CODE")
 int np_read(struct w16mod FAR *w, int s)

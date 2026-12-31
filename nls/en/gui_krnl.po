@@ -15,3 +15,9 @@ msgstr "GUI: exception %d at %04X:%04X (error code %04X, task %d, thread %d)"
 
 msgid "Oberfläche"
 msgstr "GUI"
+
+msgid "%s läßt sich nicht lesen.\n\nBitte die CD oder Diskette wieder einlegen und Wiederholen wählen. Abbrechen beendet das Programm."
+msgstr "%s cannot be read.\n\nPlease put the CD or disk back in and choose Retry. Cancel closes the program."
+
+msgid "Lesefehler"
+msgstr "Read error"
