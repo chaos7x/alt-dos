@@ -137,3 +137,10 @@ Plattenabbild `atdos-hd.img` sind sie dabei.
   zusammengepackter MOV-Kopf (`cmov`, QuickTime 3) wird nicht gelesen.
 - Ausgabe höchstens 2048 Punkte breit.
 - Untertitel und Kapitel werden übergangen, verschlüsselte Filme nicht gespielt.
+
+Messung 31.12.2026, 86Box P3B-F mit Pentium II 233 und Millennium II,
+1152×864×32: MPEG-1 (352×288, halb verdeckt) 34 % Prozessorlast, vor den neuen
+Lesern 36–37 %; MPEG-4 320×240 mit DTS-Ton läuft ohne Tonlücke, 3 von 150
+Bildern ausgelassen. In QEMU ohne KVM kostet x87-Ton (DTS) ein Vielfaches und
+lässt Bilder aus; mit `-icount shift=2` verschwindet das. Die Tonmodule sammeln
+kurze Rahmen (TrueHD 40, DTS 512 Werte) bis 4.608 Byte.
