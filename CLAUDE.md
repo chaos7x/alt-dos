@@ -27,7 +27,7 @@ Versionsnummer nur in der Datei `VERSION` (seit 14.12.2026, wie main;
 build.sh erzeugt `build/atver.h`/`atver.inc`) – Versionstexte nie fest
 schreiben.
 
-## Aktueller Stand: AT-DOS 5.8.1 fertig (Zweig `5.8`, Release `v5.8.1`), Weiterarbeit auf `5.x` (`VERSION` dort noch 5.8, Titel/VER seit 25.12.2026 „5.8“, `FAPI_VERSION` 0550h)
+## Aktueller Stand: AT-DOS 5.8.2 fertig (Zweig `5.8`, Release `v5.8.2`), Weiterarbeit auf `5.x` (`VERSION` dort noch 5.8, Titel/VER seit 25.12.2026 „5.8“, `FAPI_VERSION` 0550h)
 
 AT-DOS 5.6 ist fertig (Entscheidung des Nutzers, 23.12.2026: „Beide
 freigeben“): Release `v5.6`, bleibt unverändert stehen, Text in
@@ -57,9 +57,10 @@ freigeben“, zusammen mit der 6.8.1): Zweig `5.8` = Stand der Freigabe,
 eine 5.9 beginnt, entscheidet der Nutzer; bis dahin bleibt `VERSION` 5.8.
 **5.8.1 ist freigegeben** (entschieden am 31.12.2026, zusammen mit der 6.8.2):
 `v5.8` bleibt stehen.
-**Seit 31.12.2026 steht auf `5.8` die 5.8.2 zur Prüfung** (nur
-Fehlerbehebungen): ein Push baut nur die Testfassung `test-5.8.2`; Freigabe
-erst auf Wort des Nutzers.
+**5.8.2 ist freigegeben** (entschieden am 31.12.2026, zusammen mit der 6.8.3):
+ein Push auf `5.8` baut das Release `v5.8.2` (`--latest=false`), `v5.8.1` und
+`v5.8` bleiben stehen. Korrekturen erst auf `5.x` sammeln, dann auf Wort des
+Nutzers per `cherry-pick -x` als 5.8.3 mit Testfassung.
 
 **`WIN16.DLL`** (5.8, 25.12.2026, wie 6.8 auf main; `docs/VERSIONEN.md`
 „5.8“): die Win16-Schicht liegt neben GUI.EXE und kommt erst mit dem ersten
