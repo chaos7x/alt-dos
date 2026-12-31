@@ -75,9 +75,13 @@ static void take_range(unsigned u, unsigned n)
 static void release_range(unsigned from, unsigned to)   /* [from, to) */
 {
     unsigned u;
-    for (u = 1; u < KL_N; u++)          /* kann mit Freiem davor         */
-        if (from < kl_lo[u] + (KL_N - 1))       /* zusammenwachsen       */
-            kl_lo[u] = from > KL_N ? from - (KL_N - 1) : 0;
+    unsigned lo = from > KL_N ? from - (KL_N - 1) : 0;
+    /* kann mit Freiem davor zusammenwachsen. Nie auf kl_lo aufschlagen: bei
+       vollen 16 MB steht es auf FFFFh und liefe ueber, dann fand keine kleine
+       Anforderung mehr Platz ab 1 MB (Office blieb stehen, 31.12.2026) */
+    for (u = 1; u < KL_N; u++)
+        if (kl_lo[u] > lo)
+            kl_lo[u] = lo;
     if (to > MEM_HIGH_START) {
         u = (from > MEM_HIGH_START ? from : MEM_HIGH_START) >> 3;
         if (u < full_lo)
