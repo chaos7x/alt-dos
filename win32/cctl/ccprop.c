@@ -18,13 +18,14 @@
 #define ANYWIZ    (PSH_WIZARD | 0x2000 | 0x01000000)        /* + WIZARD97 alt, neu */
 #define NTAB  32
 #define PG_KENN 0x47504343UL
-struct pg { DWORD kenn; PROPSHEETPAGEA p; };        /* HPROPSHEETPAGE     */
+struct pg { DWORD kenn; char *s[2]; PROPSHEETPAGEA p; };    /* HPROPSHEETPAGE; dahinter Eigenes des Programms */
 struct tab { struct pg *pg; HWND h; char *cap; BYTE dirty; };
 struct sheet {
     HWND h, own, tab;
     HFONT font;
     int  n, cur, rc, done, noapply, modeless, wiz;
     UINT fl;
+    HINSTANCE inst;
     RECT box;                                       /* Flaeche der Seiten */
     PFNPROPSHEETCALLBACK cb;
     struct tab t[NTAB];
@@ -35,10 +36,16 @@ CC HPROPSHEETPAGE WINAPI CreatePropertySheetPageA(LPCPROPSHEETPAGEA p)
 {
     struct pg *g;
     UINT n;
-    if (!p || p->dwSize < 40 || !(g = cc_alloc(sizeof(*g))))
+    if (!p || p->dwSize < 40 || p->dwSize > 0x10000UL)
         return 0;
-    n = p->dwSize < sizeof(g->p) ? p->dwSize : sizeof(g->p);
-    cc_copy(&g->p, p, n);
+    n = p->dwSize < sizeof(g->p) ? sizeof(g->p) : p->dwSize;
+    if (!(g = cc_alloc(sizeof(*g) - sizeof(g->p) + n)))
+        return 0;
+    cc_copy(&g->p, p, p->dwSize);
+    if (!(p->dwFlags & PSP_DLGINDIRECT) && !CC_CONST(p->pszTemplate))
+        g->p.pszTemplate = g->s[0] = cc_dup(p->pszTemplate);
+    if ((p->dwFlags & PSP_USETITLE) && !CC_CONST(p->pszTitle))
+        g->p.pszTitle = g->s[1] = cc_dup(p->pszTitle);
     g->kenn = PG_KENN;
     return (HPROPSHEETPAGE)g;
 }
@@ -50,6 +57,8 @@ CC BOOL WINAPI DestroyPropertySheetPage(HPROPSHEETPAGE hp)
     if ((g->p.dwFlags & PSP_USECALLBACK) && g->p.pfnCallback)
         g->p.pfnCallback(0, PSPCB_RELEASE, &g->p);
     g->kenn = 0;
+    cc_free(g->s[0]);
+    cc_free(g->s[1]);
     cc_free(g);
     return TRUE;
 }
@@ -99,6 +108,11 @@ static char *caption(const PROPSHEETPAGEA *p, const DLGTEMPLATE *t)
     return cc_dup(b);
 }
 
+static void proptitle(char *o, const char *t, int an)
+{
+    lstrcpyA(o, !an ? "" : DE ? "Eigenschaften von " : "Properties for ");
+    lstrcatA(o, t);
+}
 static struct sheet *of(HWND h) { return (struct sheet *)GetWindowLongA(h, DWL_USER); }
 
 static LRESULT note(struct sheet *s, int i, UINT code, LPARAM l)
@@ -579,7 +593,17 @@ static BOOL CALLBACK sheet_proc(HWND h, UINT m, WPARAM w, LPARAM l)
         EnableWindow(GetDlgItem(h, ID_FINISH), TRUE);
         wizdef(s);
         break;
-    case PSM_SETTITLEA: SetWindowTextA(h, (LPCSTR)l); break;
+    case PSM_SETTITLEA: {
+        char b[160], c[90];
+        c[0] = 0;
+        if (CC_CONST(l))
+            LoadStringA(s->inst, LOWORD(l), c, sizeof(c));
+        else
+            lstrcpynA(c, (LPCSTR)l, sizeof(c));
+        proptitle(b, c, w & PSH_PROPTITLE);
+        SetWindowTextA(h, b);
+        break;
+    }
     case PSM_PRESSBUTTON:
         if (s->wiz && w <= PSBTN_FINISH) {
             press(s, w == PSBTN_BACK ? ID_BACK : w == PSBTN_NEXT ? ID_NEXT : ID_FINISH);
@@ -605,7 +629,7 @@ static BOOL CALLBACK sheet_proc(HWND h, UINT m, WPARAM w, LPARAM l)
 CC INT_PTR WINAPI PropertySheetA(LPCPROPSHEETHEADERA h)
 {
     struct sheet *s;
-    char b[128];
+    char b[128], c[160];
     const char *p;
     UINT i;
     int rc, start = 0;
@@ -613,6 +637,7 @@ CC INT_PTR WINAPI PropertySheetA(LPCPROPSHEETHEADERA h)
     if (!h || h->dwSize < 40 || !h->nPages || !(s = cc_alloc(sizeof(*s))))
         return -1;
     s->fl = h->dwFlags;
+    s->inst = h->hInstance;
     s->own = h->hwndParent;
     s->modeless = (h->dwFlags & PSH_MODELESS) != 0;
     s->wiz = (h->dwFlags & ANYWIZ) != 0;
@@ -639,13 +664,8 @@ CC INT_PTR WINAPI PropertySheetA(LPCPROPSHEETHEADERA h)
         lstrcpynA(b, h->pszCaption, 90);
     else if (h->pszCaption)
         LoadStringA(h->hInstance, LOWORD((DWORD)h->pszCaption), b, 90);
-    if (h->dwFlags & PSH_PROPTITLE) {
-        char c[128];
-        lstrcpyA(c, DE ? "Eigenschaften von " : "Properties for ");
-        lstrcatA(c, b);
-        lstrcpyA(b, c);
-    }
-    SetWindowTextA(s->h, b);
+    proptitle(c, b, h->dwFlags & PSH_PROPTITLE);
+    SetWindowTextA(s->h, c);
     layout(s);
     center(s->h, s->own);
     if (h->dwFlags & PSH_USEPSTARTPAGE) {

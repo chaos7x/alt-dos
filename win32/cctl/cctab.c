@@ -484,8 +484,12 @@ LRESULT CALLBACK TabProc(HWND h, UINT m, WPARAM w, LPARAM l)
         tb_put(&d->i[i], (TCITEMA *)l);
         if (d->n == 1)
             d->sel = 0;
-        else if (i <= d->sel)
-            d->sel++;
+        else {
+            if (i <= d->sel)
+                d->sel++;
+            if (i <= d->foc)
+                d->foc++;
+        }
         tb_tip(h, d, 1);
         tb_redraw(h, d);
         return i;

@@ -28,6 +28,11 @@ static const char *str(struct tb *d, const TBBUTTON *b)
         return (const char *)b->iString;
     return b->iString < d->ns ? d->s[b->iString] : 0;
 }
+static void strfree(TBBUTTON *b)        /* eigener Text (insert)          */
+{
+    if (!SEP(b) && b->iString != -1 && !CC_CONST(b->iString))
+        cc_free((void *)b->iString);
+}
 static int index(struct tb *d, int id)
 {
     int i;
@@ -105,9 +110,8 @@ static void layout(HWND h, struct tb *d)
             for (k = i - 1; k > row && !SEP(&d->b[k]); k--)
                 ;
             if (k > row)
-                i = k + 1;
-            if (d->b[i].fsState & TBSTATE_HIDDEN)
-                continue;
+                for (i = k + 1; d->b[i].fsState & TBSTATE_HIDDEN; i++)
+                    SetRectEmpty(&d->r[i]);     /* der sichtbare kommt spaetestens bei i */
             row = i;
             wrap++;
             x = d->indent;
@@ -320,8 +324,11 @@ static BOOL insert(HWND h, struct tb *d, int at, const TBBUTTON *b, int n)
     }
     for (i = d->n - 1; i >= at; i--)
         d->b[i + n] = d->b[i];
-    for (i = 0; i < n; i++)
+    for (i = 0; i < n; i++) {
         d->b[at + i] = b[i];
+        if (!SEP(&b[i]) && b[i].iString != -1 && !CC_CONST(b[i].iString))       /* eigene Kopie */
+            d->b[at + i].iString = (int)cc_dup((const char *)b[i].iString);
+    }
     d->n += n;
     layout(h, d);
     for (i = 0; i < n; i++)
@@ -422,6 +429,8 @@ LRESULT CALLBACK ToolProc(HWND h, UINT m, WPARAM w, LPARAM l)
                 DeleteObject(d->m[i].h);
         for (i = 0; i < d->ns; i++)
             cc_free(d->s[i]);
+        for (i = 0; i < d->n; i++)
+            strfree(&d->b[i]);
         cc_free(d->m);
         cc_free(d->s);
         cc_free(d->b);
@@ -583,6 +592,7 @@ LRESULT CALLBACK ToolProc(HWND h, UINT m, WPARAM w, LPARAM l)
         if ((int)w < 0 || (int)w >= d->n)
             return FALSE;
         tips(h, d, w, TTM_DELTOOLA);
+        strfree(&d->b[w]);
         for (d->n--, i = w; i < d->n; i++)
             d->b[i] = d->b[i + 1];
         d->down = d->hot = -1;

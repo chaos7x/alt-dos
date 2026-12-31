@@ -95,17 +95,19 @@ void FAR *w32_far(DWORD off, DWORD len, int in)
         far_mv(e, p, 0);
     return p;
 }
-static void far_mv(struct w32env FAR *e, BYTE FAR *p, WORD out)
+void w32_big(DWORD off, void FAR *p, DWORD n, int out)
 {
-    DWORD o = e->boff, n = e->blen;
-    WORD s = SELOF(p), k = 0, m;
-    for (; n; n -= m, o += m) {
-        m = n > 0x8000UL ? 0x8000 : (WORD)n;
-        w32_cpy(e->dsel, o, MKFP(s, k), m, out);
-        if (!(k += 0x8000))
+    WORD s = SELOF(p), k = OFFOF(p), m;
+    for (; n; n -= m, off += m) {
+        m = 0x8000U - (k & 0x7FFF);
+        if (m > n)
+            m = (WORD)n;
+        w32_cpy(ENV->dsel, off, MKFP(s, k), m, out);
+        if (!(k += m))
             s += 8;
     }
 }
+static void far_mv(struct w32env FAR *e, BYTE FAR *p, WORD out) { w32_big(e->boff, p, e->blen, out); }
 void w32_fardone(int out)
 {
     struct w32env FAR *e = ENV;
@@ -647,29 +649,34 @@ static DWORD __far __cdecl s_Ver(void)
     return RegGetDword(key, MKFP(wt[cur_task].hinst, W32E_IO), 0xFFFFFFFFUL);
 }
 static DWORD __far __cdecl s_DriveType(DWORD d) { return drive_type(LOWORD(d)); }
+/* DosEnvEntry in ein anderes Segment: ein PATH kann laenger sein als fbuf */
+extern WORD env_at(WORD i, WORD off, WORD n, WORD ds);
+#pragma aux env_at = "push ds" "mov ds,si" "mov ax,24h" 0x9A 0x00 0x00 0x23 0x00 "pop ds" \
+    parm [bx] [cx] [dx] [si] value [ax];
+#if FAPI_ENVENTRY != 0x24 || FAPI_GATE != 0x23
+#error env_at
+#endif
 static DWORD __far __cdecl s_Env(void)
 {
     char FAR *p = MKFP(wt[cur_task].hinst, W32E_IO);
     WORD i, o = 0, l;
-    for (i = 0; i < 64; i++) {
-        l = DosEnvEntry(i, fbuf, sizeof(fbuf));
-        if (NK_FAILED(l) || !fbuf[0])
+    for (i = 0; ; i++) {
+        l = env_at(i, W32E_IO + o, FAPI_ENVSIZE, SELOF(p));
+        if (NK_FAILED(l) || !l || o + l + 2 + FAPI_ENVSIZE > W32E_IOSZ)
             break;
-        l = fstrlen(fbuf) + 1;
-        if (o + l + 1 > W32E_IOSZ)
-            break;
-        fmemcpy(p + o, fbuf, l);
-        o += l;
+        o += l + 1;
     }
     p[o] = 0;
     return o + 1;
 }
-/* laeuft die von WinExec gestartete Task noch? */
+/* laeuft die von WinExec gestartete Task noch? Beendet ist sie erst, wenn die
+   Hauptschleife sie abgeraeumt hat (task_reap): vorher sind ihre Dateien noch
+   offen, und ihr Rueckgabewert steht noch nicht bereit (w32_pipe_end) */
 DWORD __far __cdecl w32_alive(DWORD h)
 {
     WORD t;
     for (t = 0; t < NWT; t++)
-        if (wt[t].used && wt[t].state != WT_DEAD && wt[t].hinst == LOWORD(h))
+        if (wt[t].used && wt[t].hinst == LOWORD(h))
             return 1;
     return 0;
 }

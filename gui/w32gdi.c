@@ -214,8 +214,8 @@ static DWORD bi_get(DWORD p, DWORD use, BYTE FAR *h, WORD n)
             nc = *(WORD FAR *)(h + 32);
         k = use && bpp <= 8 ? 2 : 4;
     }
-    if (nc)
-        GET(p + hs, h + *(WORD FAR *)h, nc * k);
+    if (nc)                             /* ab V2 stehen die Masken im Kopf */
+        GET(p + (comp == 3 && bpp > 8 && hs >= 52 ? 40 : hs), h + *(WORD FAR *)h, nc * k);
     if (comp == 1 || comp == 2)
         return *(DWORD FAR *)(h + 20);
     if (hh < 0)
@@ -783,6 +783,16 @@ static DWORD __far __cdecl g_Escape(DWORD dc, DWORD e, DWORD n, DWORD in, DWORD 
         return g_SetAbortProc(dc, in);
     if ((WORD)e == 12 || (WORD)e == 13 || (WORD)e == 14)
         o = &pt;                        /* Seite, Rand, Massstab          */
+    if ((WORD)e == 19 && in) {          /* PASSTHROUGH: die Laenge steht vorn */
+        WORD l, g;
+        GET(in, &l, 2);
+        if (l > 0x7FF0 || !(g = GlobalAlloc(0x42, l + 2UL)))
+            return -1;
+        GET(in, (void FAR *)GlobalLock(g), l + 2);
+        r = Escape(LOWORD(dc), 19, l, (LPCSTR)GlobalLock(g), 0);
+        GlobalFree(g);
+        return (long)r;
+    }
     if (n > sizeof(b))
         n = sizeof(b);
     if (in && n)
@@ -796,7 +806,7 @@ static DWORD __far __cdecl g_GetMetaFileBitsEx(DWORD mf, DWORD n, DWORD p)
 {
     DWORD k = GlobalSize(LOWORD(mf)), sz;
     BYTE FAR *q = (BYTE FAR *)GlobalLock(LOWORD(mf));
-    if (!q || k < 18 || k > 0xFFF0UL)
+    if (!q || k < 18)
         return 0;
     sz = *(DWORD FAR *)(q + 6) * 2;     /* mtSize                         */
     if (sz && sz < k)
@@ -805,27 +815,28 @@ static DWORD __far __cdecl g_GetMetaFileBitsEx(DWORD mf, DWORD n, DWORD p)
         return k;
     if (n < k)
         k = n;
-    PUT(p, q, (WORD)k);
+    w32_big(p, q, k, 1);
     return k;
 }
 static DWORD __far __cdecl g_SetMetaFileBitsEx(DWORD n, DWORD p)
 {
     WORD h;
-    if (n < 18 || n > 0xFFF0UL || !(h = GlobalAlloc(0x42, n)))
+    if (n < 18 || !(h = GlobalAlloc(0x42, n)))
         return 0;
-    GET(p, (void FAR *)GlobalLock(h), (WORD)n);
+    w32_big(p, (void FAR *)GlobalLock(h), n, 0);
     return h;
 }
 
 /* Metadateien Satz fuer Satz: Win32 hat eine Tabelle aus 32-Bit-Griffen, die
    Saetze sind gleich. Satz und Tabelle liegen dafuer im Speicher des Programms */
+#define MFAT(q, o) MKFP(SELOF(q) + (HIWORD(o) << 3), LOWORD(o))
 static DWORD __far __cdecl g_EnumMetaFile(DWORD dc, DWORD mf, DWORD proc, DWORD lp)
 {
     DWORD k = GlobalSize(LOWORD(mf)), o, n, a[5], ht, hr, z;
     BYTE FAR *q = (BYTE FAR *)GlobalLock(LOWORD(mf));
-    WORD nh, i;
+    WORD nh, i, hd[3];
     BOOL ok = 1;
-    if (!q || !proc || k < 18 || k > 0xFFF0UL)
+    if (!q || !proc || k < 18)
         return 0;
     nh = *(WORD FAR *)(q + 10);
     n = *(DWORD FAR *)(q + 12) * 2;     /* mtMaxRecord                    */
@@ -840,12 +851,14 @@ static DWORD __far __cdecl g_EnumMetaFile(DWORD dc, DWORD mf, DWORD proc, DWORD 
         a[3] = nh;
         a[4] = lp;
         for (o = *(WORD FAR *)(q + 2) * 2; o + 6 <= k; o += n) {
-            n = *(DWORD FAR *)(q + (WORD)o);
-            if (n < 3 || n > 0x7FFFUL || o + (n *= 2) > k || !*(WORD FAR *)(q + (WORD)o + 4))
+            w32_big(a[2], MFAT(q, o), 6, 1);    /* kann ueber 64 KB reichen */
+            GET(a[2], hd, 6);
+            n = *(DWORD *)hd;
+            if (n < 3 || n > k || o + (n *= 2) > k || !hd[2])
                 break;
             if (n > w32_gsize(hr))
                 break;
-            PUT(a[2], q + (WORD)o, (WORD)n);
+            w32_big(a[2], MFAT(q, o), n, 1);
             if (!w32_call(proc, 5, a)) {
                 ok = 0;
                 break;
@@ -867,25 +880,29 @@ static DWORD __far __cdecl g_EnumMetaFile(DWORD dc, DWORD mf, DWORD proc, DWORD 
 static DWORD __far __cdecl g_PlayMetaFileRecord(DWORD dc, DWORD tab, DWORD mr, DWORD nh)
 {
     DWORD n, v;
-    WORD g, FAR *t, i, k;
+    WORD g, h, FAR *t, i;
     GET(mr, &n, 4);
-    if (n < 3 || n > 0x7FF0UL || nh > 0x1000)
+    if (n < 3 || n > 0x100000UL || nh > 0x1000)
         return 0;
-    k = (WORD)n * 2;
-    n = (n * 2 + 15) & ~15UL;
-    if (!(g = GlobalAlloc(0x42, n + (nh ? nh : 1) * 2)))
+    n *= 2;
+    if (!(h = GlobalAlloc(0x42, (nh ? nh : 1) * 2)))
         return 0;
-    t = (WORD FAR *)GlobalLock(g);
-    GET(mr, t, k);
+    if (!(g = GlobalAlloc(0x42, n))) {
+        GlobalFree(h);
+        return 0;
+    }
+    t = (WORD FAR *)GlobalLock(h);
+    w32_big(mr, (void FAR *)GlobalLock(g), n, 0);
     for (i = 0; i < (WORD)nh; i++) {
         GET(tab + i * 4UL, &v, 4);
-        t[(WORD)n / 2 + i] = LOWORD(v);
+        t[i] = LOWORD(v);
     }
-    PlayMetaFileRecord(LOWORD(dc), t + (WORD)n / 2, t, (WORD)nh);
+    PlayMetaFileRecord(LOWORD(dc), t, (void FAR *)GlobalLock(g), (WORD)nh);
     for (i = 0; i < (WORD)nh; i++) {
-        v = t[(WORD)n / 2 + i];
+        v = t[i];
         PUT(tab + i * 4UL, &v, 4);
     }
+    GlobalFree(h);
     GlobalFree(g);
     return 1;
 }

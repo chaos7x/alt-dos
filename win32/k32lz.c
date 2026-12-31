@@ -190,13 +190,18 @@ K32 INT WINAPI LZOpenFileA(LPSTR n, LPOFSTRUCT o, WORD m)
 {
     char b[MAX_PATH];
     HFILE f = OpenFile(n, o, m);
+    INT z;
     if (f == HFILE_ERROR && !(m & 3) && !(m & OF_CREATE)) {
         packed(b, n);
         f = OpenFile(b, o, m);
     }
     if (f == HFILE_ERROR)
         return -1;
-    return (m & 3) || (m & (OF_CREATE | OF_EXIST | OF_DELETE)) ? f : LZInit(f);
+    if ((m & 3) || (m & (OF_CREATE | OF_EXIST | OF_DELETE)))
+        return f;
+    if ((z = LZInit(f)) < 0)
+        _lclose(f);
+    return z;
 }
 K32 INT WINAPI GetExpandedNameA(LPSTR s, LPSTR d)
 {
@@ -427,7 +432,7 @@ K32 int WINAPI SHFileOperationA(struct fop *f)
                 GetFullPathNameA(b, sizeof(t), t, 0);
             e = fo_one(f->fn, d, t);
         }
-        if (f->fl & 1)
+        if (b && (f->fl & 1))
             b += slen(b) + 1;
     }
     return (int)e;

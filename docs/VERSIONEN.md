@@ -487,6 +487,28 @@ Windows 3.11 mit Sound Blaster 16:
 
 Geprüft in QEMU gegen Windows 3.11 mit der neuen Messreihe R_MM.
 
+Teil 27 (31.12.2026), Win32s (32-Bit-Programme unter der Oberfläche):
+- Dateien: überlappendes Lesen und Schreiben (`OVERLAPPED`) beachtet die angegebene Stelle und
+  meldet das Dateiende; Kopieren und Verschieben übernehmen die Attribute, die Quelle wird erst
+  gelöscht, wenn das Ziel sicher auf der Platte steht; `SHFileOperation` ohne Ziel stürzte ab.
+- Eine in den Speicher eingeblendete Datei wird auch dann geschrieben, wenn das Programm endet,
+  ohne sie freizugeben. Ein beendetes Programm gilt erst als beendet, wenn seine Dateien
+  geschlossen sind; bisher kam der Wartende manchmal zu früh und bekam „Zugriff verweigert“
+  oder den Rückgabewert 0.
+- DLLs mit Namen über 15 Zeichen und DLLs, denen beim Laden eine Funktion fehlt, blieben halb
+  geladen zurück; lange Umgebungsvariablen verschluckten alle folgenden.
+- Datum und Uhrzeit folgen den Ländereinstellungen, Zeitbilder mit `TIME_NOSECONDS` und ähnlichem
+  stimmen; `ftell` nach `ungetc` und im Textbetrieb, `_searchenv`, `_ftime`.
+- Zwischenablage, Metadateien und Klänge über 64 KB; Bilder mit eigener Farbaufteilung
+  (`BI_BITFIELDS`); Metadateien Satz für Satz abspielen.
+- Steuerelemente: Symbolleiste mit einer Lücke am Zeilenende ließ das Programm hängen, Spalten in
+  Listen bei ausgeschaltetem Neuzeichnen, Eigenschaftsseiten mit kurzer Struktur, Bäume mit
+  vielen Einträgen rund zehnmal schneller. RTF-Textfeld: Format des letzten Absatzes, lange Zeilen.
+
+Geprüft in QEMU alt gegen neu mit einem neuen Prüfprogramm (`tests/durchsicht/gui/w32dur.c`, 91
+Werte: bisher rund 50 falsch oder nicht erreicht, jetzt keiner), mit den elf Win32-Reihen in QEMU und
+86Box.
+
 AT-DOS 6.8.1 ist fertig (Auftrag des Nutzers, 28.12.2026: „mach auch eine
 6.8.1 daraus“, Freigabe am selben Tag per Karte: „Beide freigeben“, zusammen
 mit der 5.8): Zweig `6.8` = 6.8 plus Fehlerbehebungen von `main`, keine

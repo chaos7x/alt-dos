@@ -704,35 +704,31 @@ CRT long C ftell(FILE *f)
     if (!(fd[f->_file].fl & FTXT))
         return p - f->_cnt;
     /* Text: Laenge des Rests in der Datei. Der Puffer kennt die CR nicht
-       mehr - vom Anfang des Puffers aus noch einmal lesen */
+       mehr - die gelesenen Zeichen vom Ende her noch einmal abzaehlen    */
     {
-        long want = f->_ptr - f->_base, all = want + f->_cnt, i, o;
-        char *b = malloc(2 * BUFSZ);
-        DWORD k, back = all > BUFSZ ? BUFSZ : all;
-        long start;
-        if (!b)
+        u32 k, i, n = f->_cnt;
+        DWORD got;
+        char *b;
+        k = n < 0x40000000UL ? 2 * n + 2 : p;
+        if (k > (u32)p)
+            k = p;
+        if (!(b = malloc(k + 1)))
             return -1;
-        /* so weit zurueck, dass genau `all` Zeichen herauskommen */
-        for (start = p - (long)back; start > 0 && p - start < 2 * BUFSZ; start--) {
-            SetFilePointer(fd[f->_file].h, start, 0, FILE_BEGIN);
-            ReadFile(fd[f->_file].h, b, p - start, &k, 0);
-            for (i = o = 0; i < (long)k; i++)
-                o += !(b[i] == '\r' && i + 1 < (long)k && b[i + 1] == '\n');
-            if (o >= all && !(start && b[0] == '\n'))
-                break;
-            start -= all > o ? all - o - 1 : 0;
-            if (start < 1)
-                start = 1;
+        b[k] = 0;
+        SetFilePointer(fd[f->_file].h, p - k, 0, FILE_BEGIN);
+        if (!ReadFile(fd[f->_file].h, b, k + 1, &got, 0) || got < k)
+            i = k > n ? k - n : 0;
+        else {
+            i = k;
+            if (i && b[i - 1] == '\r' && b[i] == '\n')
+                i--;                    /* CR schon gelesen, LF noch nicht */
+            for (; n && i; n--)
+                if (b[--i] == '\n' && i && b[i - 1] == '\r')
+                    i--;
         }
-        if (start < 0)
-            start = 0;
-        SetFilePointer(fd[f->_file].h, start, 0, FILE_BEGIN);
-        ReadFile(fd[f->_file].h, b, p - start > 2 * BUFSZ ? 2 * BUFSZ : p - start, &k, 0);
         SetFilePointer(fd[f->_file].h, p, 0, FILE_BEGIN);
-        for (i = o = 0; i < (long)k && o < want; i++)
-            o += !(b[i] == '\r' && i + 1 < (long)k && b[i + 1] == '\n');
         free(b);
-        return start + i;
+        return p - k + i;
     }
 }
 CRT int C fseek(FILE *f, long o, int w)

@@ -45,6 +45,16 @@ int w2a(LPCWSTR w, int n, char *b, int nb)
 /* ---- Kurven ------------------------------------------------------------------ */
 #define STEPS 24
 /* Bezier als Linienzug; first = Anfangspunkt mit zeichnen */
+/* a + b + c + d = 13824; bezogen auf den ersten Punkt bleibt alles in 32 Bit */
+static long bez_sum(long p, long q, long r, long s, long a, long b, long c, long d)
+{
+    long v, lo = q - p, m = r - p, n = s - p;
+    (void)a;
+    if (lo > 50000L || lo < -50000L || m > 50000L || m < -50000L || n > 50000L || n < -50000L)
+        return p + MulDiv(lo, b, 13824) + MulDiv(m, c, 13824) + MulDiv(n, d, 13824);
+    v = lo * b + m * c + n * d;
+    return p + (v < 0 ? -((6912 - v) / 13824) : (v + 6912) / 13824);
+}
 static BOOL bezier(HDC dc, const POINT *p, DWORD n)     /* n = 1 + 3k     */
 {
     POINT o[STEPS + 1];
@@ -55,10 +65,9 @@ static BOOL bezier(HDC dc, const POINT *p, DWORD n)     /* n = 1 + 3k     */
         for (k = 0; k <= STEPS; k++) {  /* 24*24*24*32767 < 2^31          */
             long t = k, s = STEPS - k;
             long a = s * s * s, b = 3 * s * s * t, c = 3 * s * t * t, d = t * t * t;
-            o[k].x = MulDiv(q[0].x, a, 13824) + MulDiv(q[1].x, b, 13824) + MulDiv(q[2].x, c, 13824) +
-                     MulDiv(q[3].x, d, 13824);
-            o[k].y = MulDiv(q[0].y, a, 13824) + MulDiv(q[1].y, b, 13824) + MulDiv(q[2].y, c, 13824) +
-                     MulDiv(q[3].y, d, 13824);
+            /* erst die Summe runden: einzeln gerundet zittert die Kurve  */
+            o[k].x = bez_sum(q[0].x, q[1].x, q[2].x, q[3].x, a, b, c, d);
+            o[k].y = bez_sum(q[0].y, q[1].y, q[2].y, q[3].y, a, b, c, d);
         }
         if (!Polyline(dc, o, STEPS + 1))
             return FALSE;
@@ -504,7 +513,16 @@ OL BOOL WINAPI DrawStateA(HDC dc, HBRUSH br, DRAWSTATEPROC f, LPARAM l, WPARAM w
 {
     UINT ty = fl & 15;
     if (ty == DST_COMPLEX)
-        return f ? f(dc, l, wp, w, h) : FALSE;
+    {
+        POINT o;
+        BOOL r;
+        if (!f)
+            return FALSE;
+        OffsetViewportOrgEx(dc, x, y, &o);      /* der Rueckruf zeichnet ab 0,0   */
+        r = f(dc, l, wp, w, h);
+        SetViewportOrgEx(dc, o.x, o.y, 0);
+        return r;
+    }
     if (ty == DST_TEXT || ty == DST_PREFIXTEXT) {
         RECT r;
         int m = SetBkMode(dc, TRANSPARENT);

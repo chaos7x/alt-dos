@@ -964,9 +964,11 @@ static LRESULT em(struct ed *e, UINT m, WPARAM w, LPARAM l)
         InvalidateRect(e->h, 0, FALSE);
         return 0;
     case EM_SCROLL:
-        i = e->yoff;
-        scroll(e, SB_VERT, w);
-        return MAKELONG(line_of(e, cp_at(e, e->rc.left, e->rc.top, 0), 0), e->yoff != i);
+        if (w > SB_PAGEDOWN)
+            return 0;
+        i = line_of(e, cp_at(e, e->rc.left, e->rc.top, 0), 0);
+        scroll(e, SB_VERT, w);              /* wie viele Zeilen es waren      */
+        return MAKELONG(line_of(e, cp_at(e, e->rc.left, e->rc.top, 0), 0) - i, TRUE);
     case EM_LINESCROLL:
         i = line_of(e, cp_at(e, 0, e->rc.top, 0), 0) + (int)l;
         i = i < 0 ? 0 : i >= e->nl ? e->nl - 1 : i;

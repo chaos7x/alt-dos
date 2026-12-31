@@ -189,8 +189,8 @@ static char *put_at(char *d, u32 a)
 {
     const struct mod *m = mod_at(a);
     if (m) {
-        const char *s = m->name;
-        while (*s)
+        const char *s = m->name, *e = s + 15;
+        while (*s && s < e)
             *d++ = *s++;
         *d++ = '+';
         a -= m->base;

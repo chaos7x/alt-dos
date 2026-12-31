@@ -157,6 +157,11 @@ static DWORD data(DWORD id, struct w32env FAR * FAR *pe, DWORD FAR *len, WORD FA
     }
     return base + rd4(e, root + o);
 }
+DWORD w32_res_addr(DWORD id, DWORD FAR *len)
+{
+    struct w32env FAR *e;
+    return data(id, &e, len, 0);
+}
 DWORD w32_res_size(DWORD id)
 {
     struct w32env FAR *e;

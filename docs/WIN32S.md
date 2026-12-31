@@ -1525,6 +1525,13 @@ TechGraf OLE32 mit 67 Funktionen; die sind in der Tabelle nicht enthalten.
 **Codemenge, geschätzt**: W0 bis W3 zusammen 10.000 bis 15.000 Zeilen,
 W4 noch einmal so viel. Zum Vergleich: Die OS/2-1.x-Schicht hat 2.940.
 
+## Durchsicht (31.12.2026)
+
+Ein Prozess ist erst beendet, wenn `task_reap` ihn abgeräumt hat
+(`w32_alive`), nicht schon mit `WT_DEAD`: vorher sind seine Dateien offen.
+Funde in `docs/VERSIONEN.md` „Teil 27“, Prüfskripte auf `main`
+(`tests/durchsicht/gui/w32.sh`).
+
 ## Stufen
 
 | Stufe | Inhalt | fertig, wenn |
