@@ -135,10 +135,11 @@ static unsigned run(struct ctl *h, unsigned tmo)
 }
 
 #pragma code_seg("ITEXT", "ICODE")   /* nur beim INIT */
-/* Auskunft (4 KB) in den Puffer der Anforderung, 0 = ok */
-static unsigned ident(struct drv_req __far *r, struct ctl *h, unsigned what, unsigned long ns)
+/* Auskunft (4 KB) nach h->c.mem + NV_INFO, 0 = ok. Nicht in den Puffer der
+   Anforderung: der hat beim INIT nur 2 KB */
+static unsigned ident(struct ctl *h, unsigned what, unsigned long ns)
 {
-    unsigned char __far *b = MK_FP(r->buf_sel, r->buf_off);
+    unsigned char __far *b = h->c.mem + NV_INFO;
     unsigned i;
     for (i = 0; i < 4096; i++)
         b[i] = 0;
@@ -147,7 +148,7 @@ static unsigned ident(struct drv_req __far *r, struct ctl *h, unsigned what, uns
     h->q.lba = what;
     h->q.lbahi = 0;
     h->q.ns = 1;
-    h->q.seg[0].phys = r->buf_phys;
+    h->q.seg[0].phys = h->c.phys + NV_INFO;
     h->q.seg[0].len = 4096;
     return run(h, 1000);
 }
@@ -160,13 +161,13 @@ static int pin_ok(struct ctl *h)        /* hat sie eine Leitung?          */
 /* Namensraum id als Einheit melden, wenn er belegt und brauchbar ist */
 static void add(struct drv_req __far *r, struct ctl *h, unsigned long id, char *model)
 {
-    unsigned char __far *b = MK_FP(r->buf_sel, r->buf_off);
+    unsigned char __far *b = h->c.mem + NV_INFO;
     unsigned long __far *l = (unsigned long __far *)b;
     unsigned long cap, f;
     unsigned n = nunits;
     char *p;
 
-    if (ident(r, h, NVI_NS, id) || !(l[0] | l[1]))
+    if (ident(h, NVI_NS, id) || !(l[0] | l[1]))
         return;
     f = l[32 + (b[26] & 15)];           /* Format: Extras, Zweierpotenz   */
     p = scat(line, "  Festplatte ");
@@ -235,8 +236,8 @@ static int card(struct ctl *h)
 
 static void init(struct drv_req __far *r)
 {
-    unsigned char __far *b = MK_FP(r->buf_sel, r->buf_off);
-    unsigned long __far *l = (unsigned long __far *)b;
+    unsigned char __far *b;
+    unsigned long __far *l;
     static unsigned long id[DRV_MAXUNITS];
     static char model[41];
     unsigned long vs;
@@ -260,11 +261,13 @@ static void init(struct drv_req __far *r)
         h->irq = (unsigned)pci_rd(loc, 0x3C) & 0xFF;
         if (card(h))
             continue;
-        if (ident(r, h, NVI_CTRL, 0)) {
+        if (ident(h, NVI_CTRL, 0)) {
             dputs("  NVME.SYS: Controller antwortet nicht\n");
             busmaster(loc, 0);
             continue;
         }
+        b = h->c.mem + NV_INFO;
+        l = (unsigned long __far *)b;
         nctl++;                         /* ab jetzt sieht ihn nv_isr      */
         h->wc = b[525] & 1;
         for (i = 0; i < 40; i++)
@@ -279,7 +282,7 @@ static void init(struct drv_req __far *r)
             id[i] = i < k ? i + 1 : 0;
         vs = hm_rd32(h->c.reg, NV_VS);
         /* welche es gibt, sagt ab 1.1 eine Liste */
-        if (vs >= 0x10100UL && !ident(r, h, NVI_LIST, 0))
+        if (vs >= 0x10100UL && !ident(h, NVI_LIST, 0))
             for (i = 0; i < DRV_MAXUNITS; i++)
                 id[i] = l[i];
         for (k = 0; k < nctl - 1 && !(ctl[k].on && ctl[k].irq == h->irq); k++)

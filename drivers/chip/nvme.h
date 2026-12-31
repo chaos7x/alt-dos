@@ -29,6 +29,8 @@
 
 #define NV_REGS     0x2000              /* Bytes Registerfenster (BAR 0)  */
 #define NV_BYTES    0x4000
+#define NV_INFO     0x2000              /* Seite der Datenauftraege: solange
+                                           keiner laeuft, Platz fuer NV_IDENT */
 
 /* Register */
 #define NV_CAP      0x00

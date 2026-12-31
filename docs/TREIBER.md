@@ -1408,7 +1408,11 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   Stillstand der Platte beim Kopieren (`scsi/vio.sh`); Setup von der CD auf
   eine leere 4-GB-Platte und Start davon über SeaBIOS; `atdos-hd.img` ohne
   Treiberzeile (INT-13h-Rückfall); 100 GB, 3 TB, 4-KB-Sektoren; Entladen und
-  neu laden. **Ungeprüft**: VMware selbst, echte SSDs, APM-Schlaf.
+  neu laden. Der erste Stand (4ea13454) hielt in VMware beim Laden mit
+  #GP an: die Auskunft (4 KB) ging in den Puffer von `DRV_INIT`, der nur 2 KB
+  hat; QEMU prüft die Segmentgrenze nicht. Sie steht jetzt im Speicher des
+  Treibers (`NV_INFO`). **Ungeprüft**: die Korrektur in VMware, echte SSDs,
+  APM-Schlaf.
 
 - VIOSER.SYS und Gastagent QEMUGA.EXE (11.12.2026, virtio-serial, Gerät
   1AF4:1003; in Proxmox „QEMU Guest Agent“ unter Optionen): Spezifikation
