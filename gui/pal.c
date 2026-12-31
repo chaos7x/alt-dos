@@ -223,28 +223,31 @@ again:
         nmap[k] = (BYTE)s;
     }
     /* Der Desktop zieht um, bevor sein Platz eine andere Farbe bekommt:
-       auf den letzten freien, sonst auf die naechste bleibende Farbe    */
+       auf den letzten freien, sonst (oder wenn es dann eine naehere gibt)
+       auf den Platz, den rgb2c danach waehlt; der wird vorab geladen    */
     if ((k = desk_slot()) < 256 && ns[k] != sysp[k]) {
+        DWORD c = GetSysColor(1) & 0xFFFFFFUL;
+        long bd = 0x7FFFFFFFL, d;
+        WORD b = 0;
         pal_live = 1;                   /* gdi_dac liest sonst pal_def   */
-        for (w = w1; w >= w0; w--) {
-            s = pal_w2h((BYTE)w);
-            if (!st[s] && !nused[s] && !nres[s])
-                break;
-        }
-        if (w >= w0) {
-            ns[s] = sysp[s] = sysp[k];
-            gdi_dac(s, 1);
-            k = s;
-        } else {
-            long bd = 0x7FFFFFFFL, d;
-            WORD b = 0;
-            for (s = 0; s < 256; s++)
-                if (ns[s] == sysp[s] && !nres[s] && (d = cdist(sysp[k], ns[s])) < bd) {
-                    bd = d; b = s;
+        for (s = 0; s < 256; s++)
+            if (!nres[s] && (d = cdist(c, ns[s])) < bd) {
+                bd = d; b = s;
+            }
+        if (cdist(c, sysp[k]) < bd)
+            for (w = w1; w >= w0; w--) {
+                s = pal_w2h((BYTE)w);
+                if (!st[s] && !nused[s] && !nres[s]) {
+                    ns[s] = sysp[k];
+                    b = s;
+                    break;
                 }
-            k = b;
+            }
+        if (ns[b] != sysp[b]) {
+            sysp[b] = ns[b];
+            gdi_dac(b, 1);
         }
-        desk_to((BYTE)k);
+        desk_to((BYTE)b);
     }
     for (k = 0; k < n; k++) {
         if (!lok[j] || lmap(j)[k] != nmap[k])

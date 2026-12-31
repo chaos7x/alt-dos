@@ -6973,10 +6973,18 @@ rastert ihn bei 256 Farben aus den festen Farben, dort ändert er sich nie
 jetzt umziehen, bevor es den DAC lädt: seine Farbe kommt auf den letzten freien
 Platz, der Desktop wird mit dieser Nummer gezeichnet und sofort gezeigt
 (`desk_slot`, `desk_to` in `gui/user2.c`, `desk_move` in `gui/user.c`,
-`flush_now` in `gui/gdi.c`). Belegt eine Palette alle Plätze, nimmt er die nächste
-bleibende Farbe (ein Wechsel, kein Aufblitzen). Mit Desktopmuster oder
+`flush_now` in `gui/gdi.c`). Belegt eine Palette alle Plätze, nimmt er die
+nächste Farbe (ein Wechsel, kein Aufblitzen). Mit Desktopmuster oder
 Hintergrundbild bleibt es beim Neuzeichnen danach.
 
 Geprüft in QEMU mit 256 Farben: PowerPoint 4 beim Öffnen rund achtmal je Sekunde
 abgelichtet, `paldesk.c` mit 100 und 256 Farben, `farbe.sh`; R_MSG, R_USER, R_PAL
-und R_PAL8 0 ungeklärt. Nur 6.10; 5.x, 5.9 und 6.9 blitzen noch kurz auf.
+und R_PAL8 0 ungeklärt. Auch in 5.x und 5.9; 5.8, 6.8 und 6.9 blitzen noch kurz auf.
+
+Nachtrag am selben Tag: Nach dem Beenden von Excel 5 blieb der Desktop türkis,
+nur das Feld um ein Symbol war blau. Excel belegt alle Plätze, der Desktop wich
+auf das feste Türkis aus und behielt es, weil sich diese Farbe nie ändert.
+`desk_chg(0)` meldet jetzt auch, wenn `rgb2c` inzwischen eine nähere Farbe hat,
+und der Desktop wählt dann neu; `user_palchg` fragt auch nach dem Programmende.
+Der Ausweichplatz ist gleich der, den `rgb2c` nach dem Laden wählt, so bleibt es
+bei einem Wechsel. QEMU: Excel aus dem Programm-Manager gestartet und beendet.

@@ -5084,7 +5084,7 @@ void user_palchg(HWND h)
 {
     short i;
     RECT all;
-    if (h && desk_chg(0)) {
+    if (desk_chg(0)) {
         rset(&desk_upd, 0, 0, SCR_W, SCR_H);
         desk_need = 1;
     }
