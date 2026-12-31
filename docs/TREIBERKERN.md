@@ -40,7 +40,7 @@ bleibt. Die Schnittstellen selbst beschreibt `docs/DDI.md`.
 | Adaptec AHA-154x | `chip/aha154x.h` | 6.x, 5.x (dieselbe Datei) | 86Box 386DX/40 (1542C), 286 mit 5.x (1542B, neben IDE) |
 | NCR/Symbios 53C8xx | `chip/ncr8xx.h` | 6.x | QEMU (53C895A), 86Box P3B-F (53C875) |
 | Adaptec AIC-7xxx | `chip/aic7xxx.h` | 6.x | 86Box P3B-F (AHA-2944UW, zwei Platten zugleich) |
-| VMware PVSCSI, LSI Fusion-MPT, MegaRAID SAS (31.12.2026) | `chip/pvscsi.h`, `mpt.h`, `megasas.h` | 6.10 (`scsihull.h`) | QEMU; VMware selbst und 53C1030 nicht |
+| VMware PVSCSI, LSI Fusion-MPT, MegaRAID SAS (31.12.2026) | `chip/pvscsi.h`, `mpt.h`, `megasas.h` | 6.10 (`scsihull.h`), `mpt.h` auch 6.9 und 5.9 | QEMU; 53C1030 nur in VMware Fusion |
 | NVMe (31.12.2026) | `chip/nvme.h` | 6.10 (`nvme.c`); die 7.x hat noch ihren eigenen Treiber und stellt später um | QEMU; VMware und echte SSDs nicht |
 | USB: UHCI, OHCI, EHCI | `chip/uhci.h`, `ohci.h`, `ehci.h`, `usb.h` | 6.9 (`usbhost.h`) | QEMU (alle drei), 86Box P3B-F (PIIX4, VIA VT83C572, OPTi 82C861; EHCI gibt es dort nicht), 28.12.2026 |
 | USB 3: xHCI (31.12.2026) | `chip/xhci.h` | 6.10 (`usbhost.h`) | QEMU (`qemu-xhci`, `nec-usb-xhci`); VMware und echte Controller nicht |

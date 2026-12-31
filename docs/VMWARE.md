@@ -12,8 +12,8 @@ Apple-Prozessor geht es nicht, dort startet VMware keine Intel-VMs.
 | Firmware | BIOS („Legacy BIOS“), **nicht UEFI** | die 6.x startet nur über das BIOS |
 | Arbeitsspeicher | 64 MB | ab 4 MB läuft alles, mehr schadet nicht |
 | Prozessor | 1 Kern | die 6.x benutzt nur einen |
-| Festplatte | 2 GB, Bus **IDE** oder **SATA** | SCSI ab 6.10 mit jedem Controller („BusLogic“, „LSI Logic“, „LSI Logic SAS“, „Paravirtual“), bis 6.9 nur „BusLogic“; NVMe ab 6.10, in VMware noch ungeprüft |
-| CD/DVD | IDE oder SATA (ab 6.10 auch SCSI), `atdos-cd.iso`, beim Start verbunden | SETUP startet von der CD |
+| Festplatte | 2 GB, Bus **IDE** oder **SATA** | SCSI ab 6.10 mit jedem Controller („BusLogic“, „LSI Logic“, „LSI Logic SAS“, „Paravirtual“), die 6.9 kennt „BusLogic“ und beide LSI Logic; NVMe ab 6.10, in VMware noch ungeprüft |
+| CD/DVD | IDE oder SATA (ab 6.9 auch SCSI), `atdos-cd.iso`, beim Start verbunden | SETUP startet von der CD |
 | Netz | NAT | Karte `e1000`, `e1000e` oder `vlance`, nicht `vmxnet3` |
 | Bild | Vorgabe | „3D“ braucht es nicht |
 | Ton | `es1371` oder HD Audio (Vorgabe), beide ab 6.9 | die 6.8 kennt nur `sb16` |
@@ -84,5 +84,5 @@ Firmware.
 ## Was fehlt
 
 Für die 6.x: `vmxnet3`
-(bis 6.8 auch HD Audio und ES1371, bis 6.9 LSI Logic, PVSCSI, NVMe und xHCI). Für jede Geräteart gibt es eine Karte, die
+(bis 6.8 auch HD Audio und ES1371, bis 6.8 LSI Logic, bis 6.9 PVSCSI, NVMe und xHCI). Für jede Geräteart gibt es eine Karte, die
 läuft; nötig ist also keiner davon. Für die 7.x: LSI Logic, PVSCSI, `vmxnet3`.

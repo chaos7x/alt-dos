@@ -34,7 +34,7 @@ Vorgesehen: `docs/FAHRPLAN.md` „6.10“. Schon auf `main`:
   alte AVI-Formate), Musik, MIDI, Audio-CD (`docs/MEDIEN.md`).
 - FAPI32-Programme der 7.x (Text und Fenster) starten unverändert (`docs/FAPI32S.md`).
 - SCSI-Controller von QEMU, Proxmox und VMware: `PVSCSI.SYS`, `MPTSCSI.SYS`,
-  `MEGASAS.SYS`; die Setup-CD startet auch von einem CD-Laufwerk an einem
+  `MEGASAS.SYS` (`MPTSCSI.SYS` auch in 6.9 und 5.9); die Setup-CD startet auch von einem CD-Laufwerk an einem
   PCI-SCSI-Controller (das auch in 6.9 und 6.8.3; `docs/TREIBER.md`; geprüft in QEMU, nicht in VMware).
 - NVMe-Platten: `NVME.SYS` samt Setup und Start über das BIOS (`docs/TREIBER.md`;
   geprüft in QEMU).

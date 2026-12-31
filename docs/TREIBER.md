@@ -1346,7 +1346,7 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   Platte, `BASEDEV=VIOSCSI.SYS` freigeschaltet). Danach `fsck.fat -n`
   sauber, Kopien mit dem Original gleich.
 
-- PVSCSI.SYS, MPTSCSI.SYS, MEGASAS.SYS (6.10, 31.12.2026, gewünscht: jeder
+- PVSCSI.SYS, MPTSCSI.SYS, MEGASAS.SYS (6.10, `MPTSCSI.SYS` auch 6.9, 31.12.2026, gewünscht: jeder
   SCSI-Controller, den QEMU, Proxmox oder VMware anbieten, soll ohne Zutun
   gehen). Kerne `drivers/chip/pvscsi.h`, `mpt.h`, `megasas.h`, gemeinsame
   Hülle `drivers/scsihull.h` (nur 6.x: warten, Sperre, IRQ, Suche), darüber
