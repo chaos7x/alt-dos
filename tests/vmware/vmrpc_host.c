@@ -15,6 +15,9 @@
  *   timeoff      Sekunden, um die die Uhr des Wirts verstellt ist
  *   kein         Anfaenge von RPCI-Befehlen, die der Wirt nicht kennt
  *   version      Antwort auf vmx.capability.copypaste_version
+ *   stumm        vorhanden: das Ping der Zwischenablage bleibt ohne Antwort
+ *   maus         vorhanden: die Maus gehoert dem Gast (Fassung 1)
+ *   wirt         Text des Wirts fuer Fassung 1, gast: der des Gastes
  *   checkpoint   n: die naechsten n Stuecke scheitern wie nach einem
  *                Schnappschuss
  */
@@ -83,14 +86,28 @@ static void vr_rpci(struct vr_chan *c)
         g_autofree char *n = g_strdup_printf("%s.%04d", ab ? "bin" : "nic", nb++);
         g_autofree char *p = g_build_filename(vr_dir(), n, NULL);
         g_autofree char *q = g_strconcat(p, ".neu", NULL);
+        g_autofree char *st = vr_file("stumm", NULL);
         g_file_set_contents(q, c->in->str + ab, c->in->len - ab, NULL);
         g_rename(q, p);
+        if (ab && !st && c->in->len >= 20 + 56 && c->in->str[20] == 1) {
+            uint32_t h[14] = { 2, 1, 2, 0, 0, 4, 0, 0x15 };
+            g_autoptr(GString) a = g_string_new("copypaste.transport ");
+            g_autofree char *z = g_build_filename(vr_dir(), "toolbox-dnd.0000", NULL);
+            g_string_append_len(a, (char *)h, sizeof(h));
+            g_file_set_contents(z, a->str, a->len, NULL);
+        }
     }
     c->out = g_string_new("1 ");
     for (i = 0; l[i]; i++)
         if (*l[i] && g_str_has_prefix(c->in->str, l[i]))
             g_string_assign(c->out, "0 Unknown command");
-    if (g_str_has_prefix(c->in->str, "vmx.capability.copypaste_version ") &&
+    /* wie die open-vm-tools fragen: ohne Leerzeichen am Ende */
+    if (!strcmp(c->in->str, "vmx.capability.copypaste_version ") ||
+        !strcmp(c->in->str, "vmx.capability.dnd_version "))
+        g_string_assign(c->out, "0 Unknown command");
+    if (!strcmp(c->in->str, "vmx.capability.dnd_version"))
+        g_string_append(c->out, "4");
+    if (!strcmp(c->in->str, "vmx.capability.copypaste_version") &&
         c->out->str[0] == '1') {
         g_autofree char *v = vr_file("version", NULL);
         g_string_append(c->out, v ? g_strstrip(v) : "4");
@@ -281,8 +298,60 @@ static uint32_t vr_nop(void *opaque, uint32_t addr)
     return 0;
 }
 
+/* Fassung 1: opaque = Nummer des Auftrags */
+static uint32_t vr_alt(void *opaque, uint32_t addr)
+{
+    CPUX86State *env = &X86_CPU(current_cpu)->env;
+    static GString *in, *out;
+    static uint32_t pos, want;
+    uint32_t v = env->regs[R_EBX], i;
+    if (!vr_dir())
+        return UINT32_MAX;
+    if (!in) {
+        in = g_string_new("");
+        out = g_string_new("");
+    }
+    switch ((int)(intptr_t)opaque) {
+    case 4: {
+        g_autofree char *m = vr_file("maus", NULL);
+        return m ? 100u << 16 | 100 : 0xff9cff9cu;
+    }
+    case 6: {
+        gsize l = 0;
+        g_autofree char *b = vr_file("wirt", &l);
+        g_string_truncate(out, 0);
+        pos = 0;
+        if (!b)
+            return UINT32_MAX;
+        g_string_append_len(out, b, l);
+        return l;
+    }
+    case 7:
+        for (v = i = 0; i < 4 && pos < out->len; i++)
+            v |= (uint32_t)(uint8_t)out->str[pos++] << (8 * i);
+        return v;
+    case 8:
+        want = v;
+        g_string_truncate(in, 0);
+        break;
+    case 9:
+        for (i = 0; i < 4 && in->len < want; i++)
+            g_string_append_c(in, (char)(v >> (8 * i)));
+        break;
+    }
+    if (in->len >= want) {
+        g_autofree char *p = g_build_filename(vr_dir(), "gast", NULL);
+        g_file_set_contents(p, in->str, in->len, NULL);
+    }
+    return 0;
+}
+
 static void vr_register(void)
 {
+    static const int alt[] = { 4, 6, 7, 8, 9 };
+    int i;
+    for (i = 0; i < 5; i++)
+        vmport_register(alt[i], vr_alt, (void *)(intptr_t)alt[i]);
     vmport_register(30, vr_message, NULL);
     vmport_register(46, vr_time, NULL);
     vmport_register(55, vr_time, NULL);

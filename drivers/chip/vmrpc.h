@@ -35,6 +35,15 @@
 
 #define VMR_TIME        46              /* -> ESI:EDX Sekunden seit 1970
                                            (UTC), EBX Mikrosekunden       */
+/* Zwischenablage nach alter Art, ohne Kanal: je Auftrag ein Wert in EBX, das
+   Ergebnis in EAX (Fassung 1, vor den Kanaelen)                            */
+#define VMR_PTRPOS      4               /* oben x, unten y; x = -100: die
+                                           Maus gehoert dem Wirt          */
+#define VMR_SELLEN      6               /* Laenge des Textes vom Wirt     */
+#define VMR_SELGET      7               /* die naechsten 4 Byte davon     */
+#define VMR_SETLEN      8               /* Laenge des eigenen Textes      */
+#define VMR_SELPUT      9               /* die naechsten 4 Byte davon     */
+
 #define VMR_TIMESET     24              /* Uhr steht wieder richtig: der
                                            Wirt holt nichts mehr nach     */
 /* oben in ECX danach */
@@ -140,6 +149,15 @@ static int vmr_time(struct vmrpc *k)
     k->r[3] = 0x5658;
     vmr_io(k->r);
     return k->r[0] == VMM_MAGIC && !k->r[4] && k->r[3] > 0x5658;
+}
+static uint32_t vmr_cmd(struct vmrpc *k, uint8_t c, uint32_t v)
+{
+    k->r[1] = v;
+    k->r[4] = k->r[5] = 0;
+    k->r[2] = c;
+    k->r[3] = 0x5658;
+    vmr_io(k->r);
+    return k->r[0];
 }
 static void vmr_timeset(struct vmrpc *k)
 {

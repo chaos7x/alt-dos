@@ -1997,8 +1997,16 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
     und das dritte „Absender“; `CopyPasteRpcV4` füllt sie vertauscht (Wirt 1/2,
     Gast 3/2). Bis 31.12.2026 verwarf der Dienst deshalb alles vom Wirt. Er
     sendet jetzt ebenso und achtet beim Empfang nur auf den Befehl.
-    `Set_Option copypaste` kennt 0, 1 und 2 (nur 0 = aus); nach jedem
+    `Set_Option copypaste`: nur 0 schaltet aus; nach jedem
     Einschalten bietet er die Ablage neu an.
+  - Die Fassung fragt er mit `vmx.capability.copypaste_version` **ohne**
+    Leerzeichen am Ende (mit einem kennt der Wirt den Befehl nicht, der Dienst
+    bot die Ablage dann gar nicht an), davor wie die open-vm-tools
+    `tools.capability.dnd_version 4`; Pakete `dnd.transport` nimmt er an und
+    verwirft sie. Kennt der Wirt Fassung 4 nicht oder schweigt er 24 s auf das
+    Ping, geht es nach alter Art weiter (Fassung 1: `VMT_ALT`, Aufträge 4 und
+    6–9 der Hintertür, Tausch beim Wechsel der Maus). Kommt doch ein Paket,
+    zurück zur Fassung 4.
   - Die Oberfläche erfährt die Größe über `GQ_DISPLAY` (`include/guiproto.h`)
     und stellt sich um, sobald sie vorn ist.
   - Karten und Adressen meldet er als `NicInfoV3` (XDR, `SetGuestInfo` 10), dazu

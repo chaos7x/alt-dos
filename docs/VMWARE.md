@@ -100,6 +100,10 @@ es VMware erkennt:
   Fusion zeigt sie auch selbst: im Fenster der VM-Bibliothek unter dem
   Vorschaubild, mit „AT-DOS 6.10“ als System und der MAC-Adresse. ESXi zeigt sie
   in der Übersicht der VM.
+- `VMTOOLS /S` zeigt den Stand der Zwischenablage auf einer Bildschirmseite: was
+  VMware zu den Fassungen gesagt hat, wie viele Pakete kamen und die letzten
+  Ereignisse mit Uhrzeit. Der Dienst schreibt das laufend nach
+  `\DOS\SYSTEM\VMTOOLS.LOG`, der kopierte Text selbst steht nie darin.
 - `VMTOOLS /V` in einer Sitzung zeigt jede Nachricht, wenn der Dienst nicht schon
   läuft (vorher im Task-Manager beenden). Ob er läuft, zeigt die Systemsteuerung
   unter „Dienste“. Ohne VMware beendet er sich mit einer Meldung.
@@ -107,8 +111,8 @@ es VMware erkennt:
   QEMU selbst kennt diesen Weg nicht. In VMware Fusion bestätigt sind
   Ausschalten, Auflösung und IP-Adresse (31.12.2026), die Uhr ist
   dort noch ungeprüft. Die Zwischenablage ging in Fusion zuerst in keine
-  Richtung; am 31.12.2026 nach den open-vm-tools berichtigt, dort noch zu
-  bestätigen.
+  Richtung; am 31.12.2026 in zwei Schritten nach den open-vm-tools
+  berichtigt, dort noch zu bestätigen.
 - Gemeinsame Ordner gibt es nicht; Dateien gehen über das Netz (SMB, FTP).
 
 Aufbau in `docs/TREIBER.md` „VMware-Werkzeuge“.

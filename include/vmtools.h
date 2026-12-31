@@ -21,6 +21,10 @@
 #define VMT_DONE    6                   /* Nachricht ganz gelesen          */
 #define VMT_TIME    7                   /* -> struct vmt_time              */
 #define VMT_TIMESET 8                   /* Uhr des Gastes ist gestellt     */
+#define VMT_ALT     9                   /* statt des Kanals die Nummer 4,
+                                           6-9 (VMR_PTRPOS ... VMR_SELPUT);
+                                           je 4 Byte in buf ein Auftrag,
+                                           das Ergebnis steht danach dort */
 
 #define VMT_NCHAN   4                   /* Kanaele je Treiber              */
 #define VMT_P_RPCI  0x49435052UL        /* Gast fragt, Wirt antwortet      */

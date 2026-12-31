@@ -5,6 +5,7 @@
  * CONFIG.SYS:  DEVICE=VMTOOLS.SYS
  *              RUN=VMTOOLS.EXE [/NOTIME] [/NOPOWER] [/NOCLIP] [/NORES]
  *                              [/NOINFO] [/V]
+ *              VMTOOLS /S      Stand der Zwischenablage zeigen
  *
  * Was der Wirt damit kann:
  *  - Uhr: beim Start, nach dem Aufwachen der VM und danach jede Minute steht
@@ -14,6 +15,8 @@
  *  - Aufloesung der Oberflaeche nach der Groesse des Fensters (VMSVGA.SYS)
  *  - IP-Adressen, Rechnername und "AT-DOS 6.10" sehen (vmrun
  *    getGuestIPAddress, ESXi in der Uebersicht)
+ * Den Stand der Zwischenablage schreibt der Dienst nach \DOS\SYSTEM\VMTOOLS.LOG
+ * (ohne den Text selbst), /S zeigt die Datei.
  * /V zeigt jede Nachricht (von Hand gestartet, zur Fehlersuche).
  *
  * Zwei Kanaele TCLO (Wirt fragt): "toolbox" (Uhr, Ausschalten) und
@@ -86,6 +89,33 @@ static void show(const char *a, const char *s)
     puts("\r\n");
 }
 
+/* ---- Protokoll der Zwischenablage (VMTOOLS.LOG) ------------------------- */
+#define NEV     9
+static char ev[NEV][72];                /* letzte Ereignisse              */
+static unsigned evn;
+static unsigned char lchg;              /* Datei ist zu schreiben         */
+static char logp[FAPI_PATHLEN];
+
+static char *num(char *p, unsigned v);
+static void note(const char *a, const char *s)
+{
+    unsigned char dt[4];
+    char *p = ev[evn++ % NEV];
+    unsigned t, i, v;
+    DosGetDateTime(dt);
+    t = dt[2] | (unsigned)dt[3] << 8;
+    for (i = 0; i < 3; i++) {
+        v = !i ? t >> 11 : i == 1 ? t >> 5 & 63 : (t & 31) * 2;
+        *p++ = (char)('0' + v / 10);
+        *p++ = (char)('0' + v % 10);
+        *p++ = i < 2 ? ':' : ' ';
+    }
+    *p = 0;
+    scat(p, a, 60);
+    scat(p, s, 60);
+    lchg = 1;
+}
+
 /* ---- Schreiben und Lesen in Stuecken ------------------------------------ */
 static int kopen(unsigned long proto, unsigned *h)
 {
@@ -101,8 +131,21 @@ static void wbegin(unsigned h, unsigned long total)
     l1 = total;
     wbad = ioc(VMT_SIZE, h, &l1, 4) != 0;
 }
+#define ALT     0xFE                    /* kein Kanal: Fassung 1          */
+static unsigned altn;                   /* noch so viele Byte an den Wirt */
 static void wflush(unsigned h)
 {
+    if (h == ALT) {
+        if (wn > altn)
+            wn = altn;
+        altn -= wn;
+        while (wn & 3)
+            wb[wn++] = 0;
+        if (wn)
+            ioc(VMT_ALT, 9, wb, wn);
+        wn = 0;
+        return;
+    }
     if (wn && !wbad && ioc(VMT_PUT, h, wb, wn))
         wbad = 1;
     wn = 0;
@@ -126,6 +169,8 @@ static long rnext(unsigned h)
 }
 static int rget(unsigned h, void *p, unsigned n)    /* n Vielfaches von 4 */
 {
+    if (h == ALT)
+        return ioc(VMT_ALT, 7, p, (n + 3) & ~3u) ? -1 : (int)n;
     if (ioc(VMT_GET, h, p, n))
         return -1;
     return io.len;
@@ -298,7 +343,14 @@ static const char cp_tag[] = "copypaste.transport ";
 static unsigned csel;                   /* Text des Kerns (CP437)         */
 static unsigned long hd[CP_HDR / 4];
 static unsigned long chash;             /* zuletzt getauschter Text       */
-static unsigned char cp_on, clip_en = 1, cp_new; /* cp_new: neu anbieten */
+static unsigned char clip_en = 1, cp_new;   /* cp_new: neu anbieten        */
+static unsigned char cp_mode;           /* Fassung: 4 = Pakete, 1 = alt   */
+static unsigned char cp_pong;           /* der Wirt hat in Fassung 4 geantwortet */
+static unsigned cp_ping, cp_sec;
+static char a_set[24], a_vmx[24], a_dnd[24], a_snd[24], a_opt[4];
+static unsigned n_req, n_recv, n_oth, n_out, n_alt;
+static unsigned hh[CP_HDR / 4];         /* letzter Kopf vom Wirt          */
+static unsigned long hcaps;
 
 #define CB ((unsigned char __far *)((unsigned long)csel << 16))
 
@@ -385,7 +437,10 @@ static void cp_send(unsigned c, unsigned long ses, unsigned long p1, unsigned lo
             z[0] = 0;
         }
         show("Zwischenablage an den Wirt", "");
-        if (rpc_end() || (!wbad && msg[0]))
+        i = rpc_end();
+        scopy(a_snd, msg, sizeof(a_snd));
+        lchg = 1;
+        if (i || (!wbad && msg[0]))
             return;
     }
 }
@@ -393,6 +448,7 @@ static void cp_send(unsigned c, unsigned long ses, unsigned long p1, unsigned lo
 /* der Wirt will den Text des Gastes */
 static void cp_give(unsigned long ses, unsigned long act)
 {
+    char t[8];
     unsigned n = DosClipGet(csel, 0, CLIP_MAX);
     unsigned long h;
     if (FAPI_FAILED(n))
@@ -406,6 +462,9 @@ static void cp_give(unsigned long ses, unsigned long act)
     }
     cp_send(CP_SEND, ses, 4, 0, act, 2, n);
     chash = h;
+    n_out++;
+    num(t, n);
+    note("Text an den Wirt, Zeichen: ", t);
 }
 
 /* Zeichen des Wirts nach csel[n] -> neues n. macOS setzt von selbst
@@ -442,12 +501,12 @@ static unsigned cp_put(unsigned n, unsigned u)
 
 /* Text des Wirts: steht vorn in der Ablage, UTF-8. Gelesen wird in Stuecken,
    ein Zeichen kann ueber die Grenze gehen */
+static int cp_body(unsigned h, unsigned long left, unsigned have);
+static unsigned char b[260];
 static int cp_take(unsigned h)
 {
-    static unsigned char b[260];
-    const unsigned char *p, *e;
     unsigned long left;
-    unsigned have, n = 0, u, last = 0;
+    unsigned have;
     int r;
     if ((r = rget(h, b, 12)) < 0)
         return -1;
@@ -460,7 +519,16 @@ static int cp_take(unsigned h)
     have = 3;
     if (left <= 3)
         have = (unsigned)left;
-    left -= have;
+    return cp_body(h, left - have, have);
+}
+
+/* have Byte stehen schon in b, left kommen noch */
+static int cp_body(unsigned h, unsigned long left, unsigned have)
+{
+    const unsigned char *p, *e;
+    unsigned n = 0, u, last = 0;
+    char t[8];
+    int r;
     for (;;) {
         e = b + have;
         p = b;
@@ -495,6 +563,8 @@ static int cp_take(unsigned h)
         DosClipPut(csel, 0, n);
         chash = hash(n);
         show("Zwischenablage vom Wirt", "");
+        num(t, n);
+        note("Text vom Wirt, Zeichen: ", t);
     }
     return 0;
 }
@@ -694,21 +764,169 @@ static void setopt(const char *s)
     if (pre(s, "copypaste ")) {
         clip_en = s[10] != '0';         /* neuere Fassungen melden auch 2 */
         cp_new = clip_en;
+        a_opt[0] = s[10];
+        note("Set_Option copypaste ", a_opt);
     } else if (pre(s, "broadcastIP 1"))
         inew = 1;
 }
 
-/* Zwischenablage anbieten: nach der Anmeldung und nach jedem Einschalten */
+/* Zwischenablage anbieten: nach der Anmeldung und nach jedem Einschalten.
+   Reihenfolge und Wortlaut wie die open-vm-tools, die Frage nach der Fassung
+   ohne Leerzeichen am Ende. Ziehen koennen wir nicht, gemeldet wird es dort
+   aber immer vor der Ablage */
 static void cp_offer(void)
 {
+    unsigned v = 1;
+    const char *p = rep;
     cp_new = 0;
     if (!o_clip)
         return;
-    rpc("tools.capability.copypaste_version 4");
-    cp_on = rpc("vmx.capability.copypaste_version ") && rep[0] >= '4' && rep[0] <= '9';
-    show("Zwischenablage, Fassung des Wirts: ", rep);
-    if (cp_on)
+    rpc("tools.capability.dnd_version 4");
+    rpc("vmx.capability.dnd_version");
+    scopy(a_dnd, msg, sizeof(a_dnd));
+    if (rpc("tools.capability.copypaste_version 4")) {
+        scopy(a_set, msg, sizeof(a_set));
+        if (rpc("vmx.capability.copypaste_version"))
+            v = getnum(&p);
+        scopy(a_vmx, msg, sizeof(a_vmx));
+    } else
+        scopy(a_set, msg, sizeof(a_set));
+    cp_pong = 0;
+    cp_ping = cp_sec = 0;
+    cp_mode = v >= 4 ? 4 : 1;
+    if (v == 3)                         /* koennen wir nicht              */
+        rpc("tools.capability.copypaste_version 1");
+    note(cp_mode == 4 ? "angeboten, Fassung 4" : "angeboten, Fassung 1", "");
+    if (cp_mode == 4) {
+        cp_ping++;
         cp_send(CP_PING, 0, 4, 0, CP_CAPS, 0, 0);
+    }
+}
+
+/* jede Sekunde: Schweigt der Wirt auf das Ping (die open-vm-tools tauschen
+   nichts, bevor er antwortet), noch fuenfmal fragen, dann die alte Art */
+static void cp_wait(void)
+{
+    if (cp_mode != 4 || cp_pong || !clip_en || ++cp_sec < 4)
+        return;
+    cp_sec = 0;
+    if (cp_ping < 6) {
+        cp_ping++;
+        cp_send(CP_PING, 0, 4, 0, CP_CAPS, 0, 0);
+        return;
+    }
+    rpc("tools.capability.copypaste_version 1");
+    cp_mode = 1;
+    note("keine Antwort auf Ping, weiter mit Fassung 1", "");
+}
+
+/* Fassung 1, alle 100 ms: kommt die Maus in die VM, den Text des Wirts holen,
+   geht sie hinaus, den eigenen hinterlegen. Der Wirt braucht nach dem
+   Wechsel einen Moment, daher mehrere Versuche (wie die open-vm-tools) */
+static unsigned long alt(unsigned c, unsigned long v)
+{
+    l1 = v;
+    return ioc(VMT_ALT, c, &l1, 4) ? 0xFFFFFFFFUL : l1;
+}
+static void cp_old(void)
+{
+    static unsigned char in, tries;
+    unsigned char now;
+    unsigned long l;
+    unsigned n;
+    char t[8];
+    if (cp_mode != 1 || !clip_en || !o_clip)
+        return;
+    l = alt(4, 0);
+    now = (int)(unsigned)(l >> 16) != -100;
+    if (now && !in) {
+        tries = 9;
+        note("Maus kommt in die VM", "");
+    }
+    if (!now && in) {
+        n = DosClipGet(csel, 0, CLIP_MAX);
+        if (FAPI_FAILED(n))
+            n = 0;
+        if (n > CLIP_MAX)
+            n = CLIP_MAX;
+        l = hash(n);
+        if (!n || l == chash)
+            alt(8, 0);
+        else {
+            altn = cp_text(0xFFFF, n) - 1;
+            alt(8, altn);
+            wn = 0;
+            cp_text(ALT, n);
+            wflush(ALT);
+            chash = l;
+            n_out++;
+            num(t, n);
+            note("Text hinterlegt, Zeichen: ", t);
+        }
+    }
+    in = now;
+    if (!now || !tries || --tries >= 6)
+        return;
+    l = alt(6, 0);
+    if (l > 0xFFFFUL)                   /* -1: noch nichts                */
+        return;
+    tries = 0;
+    n_alt++;
+    if (l)
+        cp_body(ALT, l, 0);
+    else
+        note("Wirt hat keinen Text", "");
+}
+
+/* VMTOOLS.LOG, eine Bildschirmseite */
+static char lb[1600];
+static void lnum(const char *a, unsigned v)
+{
+    char t[8];
+    scat(lb, a, sizeof(lb));
+    num(t, v);
+    scat(lb, t, sizeof(lb));
+}
+static void lstr(const char *a, const char *s)
+{
+    scat(lb, a, sizeof(lb));
+    scat(lb, s[0] ? s : "-", sizeof(lb));
+}
+static void logfile(void)
+{
+    unsigned h, i;
+    if (!lchg)
+        return;
+    lchg = 0;
+    lb[0] = 0;
+    scat(lb, "VMTOOLS " ATDOS_VER " Build " ATDOS_BUILD, sizeof(lb));
+    lstr("\r\nSet_Option copypaste: ", a_opt);
+    lnum("  Fassung: ", cp_mode);
+    lstr("\r\ncopypaste_version 4: ", a_set);
+    lstr("  vmx: ", a_vmx);
+    lstr("  dnd: ", a_dnd);
+    lnum("\r\nPing: ", cp_ping);
+    lnum("  Antwort: ", cp_pong);
+    lnum("  Faehigkeiten: ", (unsigned)hcaps);
+    lstr("  letztes Paket: ", a_snd);
+    lnum("\r\nvom Wirt: Anfragen ", n_req);
+    lnum(", Texte ", n_recv);
+    lnum(", anderes ", n_oth);
+    lnum(", Fassung 1 ", n_alt);
+    lnum("; an den Wirt ", n_out);
+    scat(lb, "\r\nKopf:", sizeof(lb));
+    for (i = 0; i < CP_HDR / 4; i++)
+        lnum(" ", hh[i]);
+    scat(lb, "\r\n", sizeof(lb));
+    for (i = evn > NEV ? evn - NEV : 0; i < evn; i++) {
+        scat(lb, ev[i % NEV], sizeof(lb));
+        scat(lb, "\r\n", sizeof(lb));
+    }
+    h = DosCreate(logp);
+    if (FAPI_FAILED(h))
+        return;
+    DosWrite(h, lb, slen(lb));
+    DosClose(h);
 }
 
 static void caps(void)
@@ -862,6 +1080,20 @@ static int poll(void)
         i = n == CP_HDR ? (int)hd[0] : 0;
         num(cmd, i);
         show("Zwischenablage, Befehl des Wirts: ", cmd);
+        note("Paket vom Wirt, Befehl ", cmd);
+        cp_pong = 1;
+        if (cp_mode == 1)               /* doch noch: zurueck zu Fassung 4 */
+            cp_new = 1;
+        if (i == CP_PONG)
+            hcaps = hd[7];
+        if (i == CP_REQUEST)
+            n_req++;
+        else if (i == CP_RECV)
+            n_recv++;
+        else
+            n_oth++;
+        for (n = 0; n < CP_HDR / 4; n++)
+            hh[n] = (unsigned)hd[n];
         if (i == CP_RECV && !hd[12] && hd[13]) {
             if (cp_take(c->h))
                 goto bad;
@@ -884,6 +1116,10 @@ static int poll(void)
     }
     if (rdone(c->h))
         goto bad;
+    if (pre(msg, "dnd.transport")) {    /* Ziehen: annehmen, nichts tun   */
+        answer("OK ");
+        return 1;
+    }
     command();
     return 1;
 bad:                                    /* Schnappschuss oder Kanal weg: von
@@ -900,6 +1136,11 @@ void main(void)
     unsigned last, now, tick = 0, sec = 0, net = 0, busy;
     char *p;
 
+    logp[0] = 'C';
+    if (!FAPI_FAILED(DosGetEnv("COMSPEC", args, sizeof(args))) && args[1] == ':')
+        logp[0] = args[0];
+    logp[1] = 0;
+    scat(logp, ":\\DOS\\SYSTEM\\VMTOOLS.LOG", sizeof(logp));
     DosGetArgs(args);
     for (p = skip(args); *p; p = skip(p)) {
         p = word(p, w, sizeof(w));
@@ -909,8 +1150,20 @@ void main(void)
         else if (same(w, "/NORES")) o_res = 0;
         else if (same(w, "/NOINFO")) o_info = 0;
         else if (same(w, "/V")) verb = 1;
+        else if (same(w, "/S")) {
+            now = DosOpen(logp);
+            if (FAPI_FAILED(now)) {
+                puts("VMTOOLS: noch kein Protokoll, der Dienst l\x84uft nicht.\r\n");
+                DosExit(1);
+            }
+            while ((last = DosRead(now, lb, sizeof(lb) - 1)) != 0 && !FAPI_FAILED(last)) {
+                lb[last] = 0;
+                puts(lb);
+            }
+            DosExit(0);
+        }
         else {
-            puts("VMTOOLS [/NOTIME] [/NOPOWER] [/NOCLIP] [/NORES] [/NOINFO] [/V]\r\n"
+            puts("VMTOOLS [/NOTIME] [/NOPOWER] [/NOCLIP] [/NORES] [/NOINFO] [/V] [/S]\r\n"
                  "Werkzeuge f\x81r VMware: Uhr, Herunterfahren, Zwischenablage,\r\n"
                  "Aufl\x94sung nach dem Fenster. Start: RUN=VMTOOLS.EXE in der CONFIG.SYS.\r\n");
             DosExit(2);
@@ -939,12 +1192,15 @@ void main(void)
         }
         if (busy)
             continue;
+        cp_old();
         DosSleep(100);
         now = (unsigned)DosQTicks();
         if (now - last >= 100) {        /* jede Sekunde                   */
             last = now;
+            cp_wait();
             if (++tick >= 2) {
                 tick = 0;
+                logfile();
                 fit();
             }
             if (o_info && ++net >= 5) {

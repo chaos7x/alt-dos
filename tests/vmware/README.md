@@ -11,6 +11,7 @@ Verzeichnis, die Antworten stehen im Protokoll.
     python3 tests/vmware/bild.py       # Auflösung nach dem Fenster, Zwischenablage in NOTEPAD
     python3 tests/vmware/maus.py       # Fenster ziehen mit PS/2- und USB-Maus zugleich, Ziehrahmen
     python3 tests/vmware/netz.py       # Adressen und Namen beim Wirt
+    python3 tests/vmware/alt.py    # Zwischenablage nach alter Art (Fassung 1)
     python3 tests/vmware/setup.py neu  # Setup-CD, ebenso "alt" und "ohne"
 
 Jeder Lauf dauert etwa eine Minute und braucht `build/atdos-hd.img`. Die
@@ -18,4 +19,5 @@ Gegenstelle ist nach den open-vm-tools nachgebaut, sie ersetzt den Versuch in
 VMware nicht. Wo Kopfdateien und Code der open-vm-tools sich
 widersprechen, gilt der Code: die Felder „Art“ und „Absender“ der Zwischenablage
 sind dort vertauscht gefüllt, und eine Gegenstelle nach der Kopfdatei hat genau
-diesen Fehler verdeckt.
+diesen Fehler verdeckt. Ebenso die Befehle Zeichen für Zeichen aus deren Code nehmen,
+nicht aus dem Dienst: ein Leerzeichen zu viel stand erst auf beiden Seiten.

@@ -84,6 +84,13 @@ static void ioctl(struct drv_ioc __far *q)
         vmr_timeset(&tk);
         q->status = DRV_OK;
         return;
+    case VMT_ALT:
+        if (i != VMR_PTRPOS && (i < VMR_SELLEN || i > VMR_SELPUT))
+            return;
+        for (j = 0; j + 4 <= n; j += 4)
+            wr32(u + j, vmr_cmd(&tk, (unsigned char)i, rd32(u + j, 4)), 4);
+        q->status = DRV_OK;
+        return;
     }
     if (i >= VMT_NCHAN || !ch[i].open)
         return;
