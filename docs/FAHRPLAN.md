@@ -404,10 +404,11 @@ Zu prüfen: Start von CD in QEMU und 86Box (P3B-F, SCSI und IDE), Einrichten
 und Aktualisieren, dazu der Weg über Diskette 1 mit CD und der über alle
 Disketten.
 
-#### 6.10: Video (vorgemerkt)
+#### 6.10: Video (begonnen)
 
 Entscheidung des Nutzers (30.12.2026): „6.9 ist für audio. Video kommt 6.10“.
-Noch kein Code, Beginn auf Wort des Nutzers. Daneben legt die 6.10 die
+Begonnen am 31.12.2026: MPEG-1, die Medien-Bibliothek und der Filmplayer sind
+fertig, es fehlen DivX 3, AC-3 und die Vorschaubilder (Stand `docs/MEDIEN.md`). Daneben legt die 6.10 die
 Grafikschnittstelle endgültig fest (Abschnitt „Trennung von Kernel und Subsystemen“, `docs/DDI.md`).
 
 - **Zuerst die Medien-Bibliothek** (Entscheidung des Nutzers, 30.12.2026: „Ja,
@@ -491,7 +492,7 @@ Grafikschnittstelle endgültig fest (Abschnitt „Trennung von Kernel und Subsys
   später „vielleicht als Backport“ für die 6.x, gedacht für VMs. Kein Auftrag;
   vorher Rechenzeit, Speicher und Patente klären.
 - **Eigener Player** auf der Medien-Bibliothek, fest für die 6.10 eingeplant
-  (entschieden am 31.12.2026, auch für die 7.x), noch kein Code. Programm der Oberfläche über die FAPI, in der 7.x über FAPI32, beide aus
+  (entschieden am 31.12.2026, auch für die 7.x), seit 31.12.2026 da: `PLAYER.EXE`. Programm der Oberfläche über die FAPI, in der 7.x über FAPI32, beide aus
   gemeinsamen Quellen. Aufbau: Menüleiste, Bild, schmale Leiste unten (wie
   MPC-HC); im Vollbild blendet sich alles aus (wie IINA). Beide dienen nur als
   Anschauung, kein Code daraus. Die 6.10 bekommt eine schlanke Fassung für die

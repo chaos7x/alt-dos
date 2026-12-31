@@ -744,6 +744,8 @@ void gui_main(void)
             continue;
         }
         mm_pump_b(ran);
+        if (gv_any)
+            gv_pump();                          /* Filmbilder der Programme */
         if (w16_on) {
             sys_timers();                       /* SYSTEM.CreateSystemTimer */
             ws_poll();                          /* WINSOCK: Async-Meldungen */

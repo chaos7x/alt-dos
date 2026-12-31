@@ -20,6 +20,8 @@
 #define gv    guii_gv
 
 extern WORD guii_csel;                          /* gemeinsames Segment    */
+extern WORD guii_px, guii_srv, guii_pid;        /* Vertreter, Schlange und Prozess
+                                                   der Oberflaeche        */
 #define gui_hook guii_hook
 /* F1 und Menue "Inhalt" (guihelp.c): 1 = erledigt */
 extern BOOL (*gui_hook)(HWND h, WORD m, WORD wp);

@@ -458,6 +458,7 @@ static void defaults(void)
     def_item(gi, "Klangrecorder\0", "SOUNDREC.EXE", "", 0);
     def_item(gi, "CD-Spieler", "CDPLAYER.EXE", "", 0);
     def_item(gi, "Medienwiedergabe", "MEDIA.EXE", "", 0);
+    def_item(gi, "Filmplayer\0\0", "PLAYER.EXE", "", 0);
     def_item(gi, "Kartei\0\0", "CARDFILE.EXE", "", 0);      /* osFree */
     def_item(gi, "Schreibprogramm", "WRITE.EXE", "", 0);
     def_item(gi, "Paintbrush", "PBRUSH.EXE", "", 0);

@@ -86,6 +86,11 @@ extern BYTE nm_note;                    /* FX-Programm abgewiesen: Meldung */
 int  px_waiting(int t);
 int  px_ready(int t);
 void px_reap(int t);
+WORD px_ssel(int t);                            /* Segment des Kunden     */
+extern BYTE __far gv_any;                       /* gvideo.c: Filme         */
+void gv_show(int t, WORD data);
+void gv_pump(void);
+void gv_reap(int t);
 int  px_is(int t);
 int  cls_is(HWND h, LPCSTR s);
 WORD px_icon(int t);

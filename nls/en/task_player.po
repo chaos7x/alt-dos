@@ -1,0 +1,140 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_player.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "Filmplayer\000\000"
+msgstr "Movie Player"
+
+msgid "Datei hierher ziehen oder Strg+O"
+msgstr "Drop a file here or press Ctrl+O"
+
+msgid "Die Datei lΣsst sich nicht ÷ffnen."
+msgstr "The file cannot be opened."
+
+msgid "In der Datei ist nichts, was sich hier spielen lΣsst."
+msgstr "The file contains nothing that can be played."
+
+msgid "Fⁿr dieses Format ist kein Dekoder angemeldet."
+msgstr "No decoder is set up for this format."
+
+msgid "Der Dateileser fehlt:\n"
+msgstr "File reader missing:\n"
+
+msgid "Der Dekoder fehlt:\n"
+msgstr "Decoder missing:\n"
+
+msgid "Dieses Format braucht mindestens einen 486."
+msgstr "This format needs at least a 486."
+
+msgid "Dieses Format braucht einen Koprozessor."
+msgstr "This format needs a coprocessor."
+
+msgid "Der Speicher reicht nicht."
+msgstr "Not enough memory."
+
+msgid "Die Soundkarte fehlt oder ist belegt."
+msgstr "Sound card missing or in use."
+
+msgid "Das Bild ist zu gro▀."
+msgstr "Picture too large."
+
+msgid "Der Dekoder nimmt die Datei nicht an."
+msgstr "The decoder rejects the file."
+
+msgid "Gehe zu"
+msgstr "Go to"
+
+msgid "Zeit (m:ss) oder Timecode (hh:mm:ss:bb):"
+msgstr "Time (m:ss) or timecode (hh:mm:ss:ff):"
+
+msgid "Zeit (m:ss):"
+msgstr "Time (m:ss):"
+
+msgid "Diese Stelle gibt es nicht."
+msgstr "No such position."
+
+msgid "Filme und Musik|"
+msgstr "Movies, music|"
+
+msgid "|Alle Dateien|*.*"
+msgstr "|All files|*.*"
+
+msgid "╓ffnen"
+msgstr "Open"
+
+msgid "Spielt Filme und Musik.\nAufruf auch als PLAYER Datei."
+msgstr "Plays movies and music.\nAlso started as PLAYER file."
+
+msgid "PLAYER läuft nur in der Oberfläche (GUI). Ohne Oberfläche: PLAY.\r\n"
+msgstr "PLAYER runs only in the desktop (GUI). Without: PLAY.\r\n"
+
+msgid "FilmFenster"
+msgstr "FilmFenster"
+
+msgid "FilmBild"
+msgstr "FilmBild"
+
+msgid "FilmLeiste"
+msgstr "FilmLeiste"
+
+msgid "╓&ffnen...\tStrg+O"
+msgstr "&Open...\tCtrl+O"
+
+msgid "&Schlie▀en"
+msgstr "&Close"
+
+msgid "&Beenden"
+msgstr "E&xit"
+
+msgid "&Abspielen/Pause\tLeertaste"
+msgstr "&Play/Pause\tSpace"
+
+msgid "&Stopp\tS"
+msgstr "&Stop\tS"
+
+msgid "5 Sekunden &zurⁿck\tLinks"
+msgstr "5 seconds &back\tLeft"
+
+msgid "5 Sekunden &vor\tRechts\000\000\000"
+msgstr "5 seconds &forward\tRight"
+
+msgid "Ein Bild z&urⁿck\t,"
+msgstr "One frame b&ack\t,"
+
+msgid "Ein Bild v&or\t.\000\000\000\000\000"
+msgstr "One frame f&orward\t."
+
+msgid "&Gehe zu...\tStrg+G"
+msgstr "&Go to...\tCtrl+G"
+
+msgid "&Wiederholen\tW"
+msgstr "&Repeat\tW"
+
+msgid "&Halbe Gr÷▀e\t1"
+msgstr "&Half size\t1"
+
+msgid "&Originalgr÷▀e\t2"
+msgstr "&Original\t2"
+
+msgid "&Doppelte Gr÷▀e\t3"
+msgstr "&Double size\t3"
+
+msgid "&Vollbild\tF11\000\000\000"
+msgstr "F&ull screen\tF11"
+
+msgid "&Timecode\tT"
+msgstr "&Timecode\tT"
+
+msgid "I&nfo...\000"
+msgstr "&About..."
+
+msgid "&Datei"
+msgstr "&File"
+
+msgid "&Wiedergabe"
+msgstr "&Play"
+
+msgid "&Ansicht"
+msgstr "&View"
+
+msgid "&Hilfe"
+msgstr "&Help"

@@ -12,13 +12,14 @@ wie die Teile zusammenhängen, was fertig ist und wie geprüft wird.
 | Dateileser MPEG-1 | `codec/rd/mpeg.c` → `MPEG.RDR` | fertig, QEMU |
 | Bilddekoder MPEG-1 | `codec/mpeg1/` → `MPEG1.COD` | fertig, QEMU |
 | Bibliothek für Programme | `apps/medlib.c` | fertig, QEMU; PLAY und Medienwiedergabe nutzen sie für den Ton |
-| Bildausgabe in der Oberfläche, Player | | offen |
+| Bildausgabe in der Oberfläche | `gui/gvideo.c`, `apps/guivid.c` (`GuiVideo…`) | fertig, QEMU (16, 256, High und True Color) |
+| Filmplayer | `apps/task_player.c` → `PLAYER.EXE` | fertig, QEMU |
 | DivX 3, AC-3 | `codec/av/` | offen |
 | Vorschaubilder im Datei-Manager | | offen |
 
 `MPEG.RDR` und `MPEG1.COD` sind angemeldet und liegen auf Diskette 8. Zu sehen
-ist ein Film erst mit dem Player; PLAY und die Medienwiedergabe spielen bis
-dahin den Ton einer `.MPG`.
+ist ein Film im Filmplayer; PLAY und die Medienwiedergabe spielen von einer
+`.MPG` nur den Ton.
 
 ## Aufbau
 
@@ -106,6 +107,34 @@ Mehrere Dekoder zugleich: `apps/codblk.h` hält jeden Block in einer `struct
 cb_ctx`, `codthk.asm` ist wiedereintrittsfest. Der Kernel führt dafür 192
 gemeinsame Segmente ohne Namen neben den 32 mit Namen (`kernel/ipctab.h`).
 
+### Bild in der Oberfläche (`GuiVideo…`)
+
+Der Player läuft als eigener Prozess, gezeichnet wird in GUI.EXE. Das Bild
+wandert dabei nicht durch Nachrichten: Der Bildthread schreibt es im
+Format des Bildschirms (`GuiVideoFormat`) in gemeinsame Segmente, `GuiVideoShow`
+nennt nur die Nummer (`GN_VIDEO`, `struct gnvideo` in `include/guiproto.h`), und
+die Hauptschleife der GUI (`gv_pump`) zeichnet beim nächsten Durchlauf. Der
+Aufruf wartet auf nichts, ein verdecktes oder träges Fenster bremst den Film
+nicht. Je Film ein Platz, höchstens acht; endet ein Programm mitten im Film,
+räumt `gv_reap` auf. Bei 16 und 256 Farben gerastert auf den Farbwürfel der
+Palette, sonst direkt. Beschreibung der Aufrufe: `docs/GUI-REFERENZ.md` „Filme“.
+
+### Filmplayer (`PLAYER.EXE`)
+
+Menüleiste, Bild, unten eine schmale Leiste: Spielen/Pause, Stopp, ein Bild
+zurück und vor, Schieber, Zeit oder Timecode (Klick auf die Zeit schaltet um),
+Lautstärke. Im Vollbild ist nur der Film da; die Leiste kommt mit der Maus und
+geht nach zwei Sekunden wieder. Tasten: Leertaste, Pfeile (5 Sekunden,
+Lautstärke), Komma und Punkt (Einzelbild), Pos1, F11, F, Alt+Eingabe und Esc
+(Vollbild), T (Timecode), W (Wiederholen), 1 bis 3 (Größe), Strg+O, Strg+G
+(Gehe zu: Zeit oder Timecode). Musikdateien spielt er ebenso. Solange ein Film
+läuft, startet kein Bildschirmschoner. Der Datei-Manager öffnet `.MPG`,
+`.MPEG`, `.MPE` und `.M1V` damit.
+
+Falle: Ein Mausklick auf ein Kindfenster gibt ihm den Fokus (gui/user.c), die
+Tasten kommen dann nicht mehr im Hauptfenster an. Der Player gibt den Fokus
+bei `WM_SETFOCUS` zurück.
+
 ## Prüfung
 
 `tests/codec/video.sh` (Linux, `gcc -m32`, ffmpeg) erzeugt Filme und prüft den
@@ -130,4 +159,10 @@ einem künstlich langsamen Rechner fallen Bilder weg, der Ton bleibt ohne Pause.
 Ton aus Film und MP3 in der Aufnahme höchstens 3 Stufen neben ffmpeg
 (`aufn.py`). ACMTEST und WAVETEST wie vorher.
 
-Noch nicht geprüft: Filme von anderen Verdichtern als ffmpeg, 86Box.
+Filmplayer in QEMU (31.12.2026): 16, 256, High und True Color, Fenster und
+Vollbild, Einzelbild, Timecode, Gehe zu, Schieber mit der Maus, MP3, zwei
+Player zugleich, teilweise verdecktes Fenster, Player im Task-Manager mitten im
+Film beendet (Speicher kommt zurück, der nächste spielt), Texte mit `LANG=EN`.
+
+Noch nicht geprüft: Filme von anderen Verdichtern als ffmpeg, 86Box, Wechsel
+des Bildschirmmodus bei laufendem Film.

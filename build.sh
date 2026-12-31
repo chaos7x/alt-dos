@@ -432,8 +432,8 @@ ARCAPPS="gzip gunzip tar zip unzip"
 BZAPPS="bzip2 bunzip2 bzcat"                  # bzip2-Format (bz2.c, bz2enc.c)
 LZHAPPS="unarj unzoo unlha lha arj zoo"        # ARJ/ZOO/LHA (lzh.c, lzhenc.c)
 ACCAPPS="pifedit charmap sol reversi winmine terminal calendar recorder write popup"              # Zubehoer mit acc.o
-HELPAPPS="pifedit progman winfile notepad clock calc sysinfo control taskmgr printman winhelp regedit charmap sol reversi winmine terminal calendar recorder write soundrec cdplayer media ctlmidi ctlawe ctlcodec diskman devmgr cfgedit popup clipbrd"      # mit Hilfe (guihelp.o)
-GUIAPPS="gtest fapi32w progman winfile notepad clock calc sysinfo conhost control colors taskmgr printman winhelp regedit pifedit charmap sol reversi winmine terminal calendar recorder write soundrec cdplayer media atsaver ctlsys ctldesk ctlmidi ctlawe ctlcodec diskman devmgr cfgedit popup clipbrd cliptest"        # Programme der Oberflaeche (atgui.o, mkfx --gui)
+HELPAPPS="pifedit progman winfile notepad clock calc sysinfo control taskmgr printman winhelp regedit charmap sol reversi winmine terminal calendar recorder write soundrec cdplayer media player ctlmidi ctlawe ctlcodec diskman devmgr cfgedit popup clipbrd"      # mit Hilfe (guihelp.o)
+GUIAPPS="gtest fapi32w progman winfile notepad clock calc sysinfo conhost control colors taskmgr printman winhelp regedit pifedit charmap sol reversi winmine terminal calendar recorder write soundrec cdplayer media player atsaver ctlsys ctldesk ctlmidi ctlawe ctlcodec diskman devmgr cfgedit popup clipbrd cliptest"        # Programme der Oberflaeche (atgui.o, mkfx --gui)
 XZAPPS="xz unxz xzcat"                          # xz-Format (lzma.c, lzmaenc.c)
 TXTAPPS="split cmp paste comm nl fold tac column stat watch file iconv"  # kleine Textwerkzeuge (targ.h)
 UTILAPPS="fapi32s $ARCAPPS $BZAPPS $XZAPPS $TXTAPPS w16proc lspci newhw dd tcpdump $LZHAPPS cliptest 7zdec 7za attrib move deltree tree label choice sort fc xcopy format sys edit mode mousetst graphics fputest fpt busy joytest fdisk cfdisk diskcopy subst join ansi fm diskcomp comp replace expand compress cut head tail wc uniq tr cat strings md5sum sha1sum hexdump xxd dmesg fragtest swptest semtest shrtest nptest thrtest ipctest os2ntest nbftest $GUIAPPS play codecs mixer undel ugrow scandisk msd print at backup restore defrag setver vesa vdemo taskman convert aweload eject cdplay devload loop packdisk setup addons ping ipconfig nslookup dig nc netstat firewall mkdosimg wget ftp lpr telnet sntp netbios smbcli net kinit klist kdestroy ssh sftp scp sshkey domjoin logon gpupdate hostname net1 sshd sshsrv sshuser sshdom ps kill pstree top diff patch tracert arp route whois curl where du df touch tee xargs seq sleep share timeout uptime free lsof power uname base64 sha256sum sed hexedit corefont regsrv reg qemuga"
@@ -442,6 +442,7 @@ wcc $CFLAGS -fo=$B/util.o apps/util.c
 python3 tools/mknative.py gui/native.txt gui $B
 wcc $CFLAGS -fo=$B/atgui.o apps/atgui.c
 wcc $CFLAGS -fo=$B/guiclip.o apps/guiclip.c    # Zwischenablage, nur wo gebraucht (clipbrd ...)
+wcc $CFLAGS -fo=$B/guivid.o apps/guivid.c      # Filme (docs/MEDIEN.md)
 wcc $CFLAGS -fo=$B/guifont.o apps/guifont.c    # Schriftliste, Schriftdialog (charmap, write)
 wcc $CFLAGS -fo=$B/guihelp.o apps/guihelp.c    # Hilfe: F1, Menue "Inhalt" (HELPAPPS)
 wcc $CFLAGS -fo=$B/guijrn.o apps/guijrn.c      # Eingaben aufzeichnen/abspielen (recorder)
@@ -573,8 +574,9 @@ for t in cmd keyb a b c mem more find grep less chkdsk ufat ufat32 uhpfs uexfat 
     case " $ACCAPPS " in *" $t "*) U="$U file $B/acc.o file $B/lmath.o" ;; esac      # Zubehoer (acc.h)
     [ $t = reversi ] && U="$U file $B/othello.o"
     case " net logon popup nbftest " in *" $t "*) U="$U file $B/nbapi.o" ;; esac        # NetBios*, Mailslots (docs/NETBIOS-BOX.md)
-    case " play media codecs ctlcodec " in *" $t "*) U="$U file $B/codstr.o file $B/codreg.o file $B/codblk.o file $B/codthk.o file $B/lmath.o" ;; esac   # Codec-Dienst (docs/CODEC.md)
-    case " play media " in *" $t "*) U="$U file $B/medlib.o" ;; esac
+    case " play media player codecs ctlcodec " in *" $t "*) U="$U file $B/codstr.o file $B/codreg.o file $B/codblk.o file $B/codthk.o file $B/lmath.o" ;; esac   # Codec-Dienst (docs/CODEC.md)
+    case " play media player " in *" $t "*) U="$U file $B/medlib.o" ;; esac
+    case " player " in *" $t "*) U="$U file $B/guivid.o" ;; esac
     case " codecs ctlcodec " in *" $t "*) U="$U file $B/codedit.o file $B/regcli.o" ;; esac
     [ $t = fapi32w ] && U="$U file $B/f32dsp.o file $B/guiclip.o"
     case $t in fapi32s|fapi32w) U="$U file $B/f32thk.o file $B/codthk.o file $B/utf.o file $B/lmath.o" ;; esac   # FAPI32 (docs/FAPI32S.md)
@@ -655,12 +657,12 @@ nasm -f obj apps/crt0.asm -o $B/sdk/crt0.obj
 nasm -f obj drivers/dcrt0.asm -o $B/sdk/dcrt0.obj
 nasm -f obj -DFX2 drivers/dcrt0.asm -o $B/sdk/dcrt0fx2.obj
 cp $B/stub.bin $B/fapi.lib $B/sdk/
-for t in util atgui guiclip guifont guijrn guihelp nbapi; do
+for t in util atgui guiclip guivid guifont guijrn guihelp nbapi; do
     wcc $SFLAGS -fo=$B/sdk/$t.obj apps/$t.c
 done
 rm -f $B/sdk/util.lib $B/sdk/atgui.lib $B/sdk/netbios.lib
 wlib -q -n -b $B/sdk/util.lib +$B/sdk/util.obj
-wlib -q -n -b $B/sdk/atgui.lib +$B/sdk/atgui.obj +$B/sdk/guiclip.obj +$B/sdk/guifont.obj +$B/sdk/guijrn.obj +$B/sdk/guihelp.obj
+wlib -q -n -b $B/sdk/atgui.lib +$B/sdk/atgui.obj +$B/sdk/guiclip.obj +$B/sdk/guivid.obj +$B/sdk/guifont.obj +$B/sdk/guijrn.obj +$B/sdk/guihelp.obj
 wlib -q -n -b $B/sdk/netbios.lib +$B/sdk/nbapi.obj
 # pruefen Aussagen der Referenzen am laufenden System (nur bauen)
 wcc -q -ms -2 -s -zl -zls -d0 -ox -wx -we -i=$B -fo=$B/reftest.o tests/sdk/reftest.c
@@ -717,7 +719,7 @@ icons_of() {
         ctlmidi) N="CPMIDI" ;;
         ctlawe) N="CPKLANG" ;;
         ctlcodec) N="CPCODEC" ;;
-        winfile|notepad|clock|calc|sysinfo|taskmgr|winhelp|regedit|pifedit|charmap|clipbrd|sol|reversi|winmine|terminal|calendar|recorder|write|soundrec|cdplayer|media|popup) N=$(echo $1 | tr a-z A-Z) ;;
+        winfile|notepad|clock|calc|sysinfo|taskmgr|winhelp|regedit|pifedit|charmap|clipbrd|sol|reversi|winmine|terminal|calendar|recorder|write|soundrec|cdplayer|media|player|popup) N=$(echo $1 | tr a-z A-Z) ;;
         *) N="" ;;
     esac
     R=""
@@ -858,7 +860,7 @@ wcc $GCFLAGS -fo=$B/gui_gnatab.o $B/gnatab.c
 # Wine"): Modell large mit -zc -zt0 -zdp - Texte im Code, Daten in eigenen
 # Segmenten, nichts in DGROUP (dort sind nur noch wenige Bytes frei)
 GXFLAGS="-q -ml -zc -zt0 -zdp -zu -2 -s -zl -zls -zp1 -d0 -ox -wx -we -i=$B"
-GXFILES="print pal clipbd clipvw avi mmdec vdec desk about journal wheel"
+GXFILES="print pal clipbd clipvw gvideo avi mmdec vdec desk about journal wheel"
 for f in $GXFILES; do
     d=; [ $f = about ] && d=-DCPU386  # Prozessorname (include/cpuname.h)
     wcc $GXFLAGS $d -fo=$B/gui_$f.o gui/$f.c
@@ -1524,7 +1526,7 @@ HDSYS4="$B/net_wd8003.sys WD8003.SYS  $B/net_3c503.sys 3C503.SYS  $B/net_3c509.s
 # (oben, icons_of); HDGUI3 bleibt fuer weitere Dateien der Oberflaeche
 HDGUI3=""
 # seit 26.12.2026 (6.8) PLAY (vorher Diskette 5)
-HDDOS3="$B/task_ansi.exe ANSI.EXE  $B/gui.exe GUI.EXE"
+HDDOS3="$B/gui.exe GUI.EXE"
 # Seit 17.12.2026 spaet (Diskette 1 hatte 1 KB frei, Entscheidung des
 # Nutzers: Kern-OS bleibt auf 1, Zusatzwerkzeuge wandern) auch die
 # Netzprogramme samt TCPIP.SYS (Kartentreiber bleiben fuer die Erkennung
@@ -1538,7 +1540,7 @@ HDDOS3="$B/task_ansi.exe ANSI.EXE  $B/gui.exe GUI.EXE"
 # mit dem Standard-Handler, CONTROL mit den Monikern, WINFILE mit
 # OLE2DISP/OLE2NLS (15.12.2026), NOTEPAD mit der schnelleren Videoausgabe
 # (22.12.2026)
-HDDOS5="$B/task_clock.exe CLOCK.EXE  $B/task_notepad.exe NOTEPAD.EXE  $B/task_ps.exe PS.EXE  $B/task_less.exe LESS.EXE $B/task_fm.exe FM.EXE $B/task_fc.exe FC.EXE  $B/task_ping.exe PING.EXE $B/task_ipconfig.exe IPCONFIG.EXE $B/task_wget.exe WGET.EXE $B/task_ftp.exe FTP.EXE  $B/task_netbios.exe NETBIOS.EXE $B/task_smbcli.exe SMBCLI.EXE $B/task_netstat.exe NETSTAT.EXE  $B/task_cdplay.exe CDPLAY.EXE  $B/task_printman.exe PRINTMAN.EXE  $B/task_top.exe TOP.EXE  $B/task_sysinfo.exe SYSINFO.EXE  $B/task_conhost.exe CONHOST.EXE  $B/task_net.exe NET.EXE  $B/task_control.exe CONTROL.EXE  $B/task_winfile.exe WINFILE.EXE  $B/task_regedit.exe REGEDIT.EXE  $B/pbrush.exe PBRUSH.EXE"
+HDDOS5="$B/task_ansi.exe ANSI.EXE  $B/task_clock.exe CLOCK.EXE  $B/task_notepad.exe NOTEPAD.EXE  $B/task_ps.exe PS.EXE  $B/task_less.exe LESS.EXE $B/task_fm.exe FM.EXE $B/task_fc.exe FC.EXE  $B/task_ping.exe PING.EXE $B/task_ipconfig.exe IPCONFIG.EXE $B/task_wget.exe WGET.EXE $B/task_ftp.exe FTP.EXE  $B/task_netbios.exe NETBIOS.EXE $B/task_smbcli.exe SMBCLI.EXE $B/task_netstat.exe NETSTAT.EXE  $B/task_cdplay.exe CDPLAY.EXE  $B/task_printman.exe PRINTMAN.EXE  $B/task_top.exe TOP.EXE  $B/task_sysinfo.exe SYSINFO.EXE  $B/task_conhost.exe CONHOST.EXE  $B/task_net.exe NET.EXE  $B/task_control.exe CONTROL.EXE  $B/task_winfile.exe WINFILE.EXE  $B/task_regedit.exe REGEDIT.EXE  $B/pbrush.exe PBRUSH.EXE"
 # Diskette 4 (Platz, 07.12.2026, zweimal am 08.12.2026, 09.12.2026 und 12.12.2026 (TIMEOUT/UPTIME, dann SHARE, dann XARGS/SEQ/SLEEP, dann TOUCH/TEE mit dem GDI-Umbau, 13.12.2026 ARP/ROUTE, 14.12.2026 KILL mit den selbstladenden Programmen): Diskette 3 war mit dem groesseren GUI.EXE voll;
 # NC/TELNET seit 09.12.2026 hier: Diskette 1 war mit APM im Kernel voll)
 HDDOS4="  $B/task_dd.exe DD.EXE  $B/task_kill.exe KILL.EXE  $B/task_power.exe POWER.EXE  $B/task_nslookup.exe NSLOOKUP.EXE  $B/task_telnet.exe TELNET.EXE  $B/task_free.exe FREE.EXE $B/task_uname.exe UNAME.EXE $B/task_base64.exe BASE64.EXE $B/task_sha256sum.exe SHA256SUM.EXE  $B/task_diff.exe DIFF.EXE  $B/task_patch.exe PATCH.EXE  $B/task_sed.exe SED.EXE  $B/task_hexedit.exe HEXEDIT.EXE  $B/task_reg.exe REG.EXE  $B/task_taskmgr.exe TASKMGR.EXE  $B/task_winhelp.exe WINHELP.EXE  $B/task_timeout.exe TIMEOUT.EXE $B/task_share.exe SHARE.EXE $B/task_xargs.exe XARGS.EXE $B/task_seq.exe SEQ.EXE $B/task_sleep.exe SLEEP.EXE $B/task_touch.exe TOUCH.EXE $B/task_tee.exe TEE.EXE $B/task_du.exe DU.EXE $B/task_df.exe DF.EXE $B/task_where.exe WHERE.EXE $B/task_tracert.exe TRACERT.EXE  "
@@ -1571,7 +1573,7 @@ HDDOS7="$B/task_route.exe ROUTE.EXE  $B/task_arp.exe ARP.EXE  $B/task_msd.exe MS
 # Ton, SSH-Server und Netzwerkzeuge von 1 und 3 bis 7. Neues zuerst hierher
 HDSYS8="$B/riched32.dll RICHED32.DLL  $B/cl.gdr CL.GDR  $B/m64.gdr M64.GDR  $B/drv_au8830.sys AU8830.SYS  $B/drv_ymf7xx.sys YMF7XX.SYS  $B/drv_awe64d.sys AWE64D.SYS  $B/drv_solo1.sys SOLO1.SYS  $B/drv_cmi8x38.sys CMI8X38.SYS  $B/drv_es137x.sys ES137X.SYS  $B/drv_ac97.sys AC97.SYS  $B/drv_hda.sys HDA.SYS  $B/drv_s3.sys S3.SYS  $B/s3.gdr S3.GDR  $B/drv_vmsvga.sys VMSVGA.SYS  $B/drv_tdfx.sys TDFX.SYS  $B/tdfx.gdr TDFX.GDR  $B/s3v.gdr S3V.GDR  $B/w32.gdr W32.GDR  $B/codec/mp3.cod MP3.COD  $B/codec/wave.cod WAVE.COD  $B/msacm.dll MSACM.DLL  $B/wavedec.dll WAVEDEC.DLL  $B/audio.rdr AUDIO.RDR  $B/mpeg.rdr MPEG.RDR  $B/codec/mpeg1.cod MPEG1.COD  codec/av/AV.COD AV.COD  codec/av/README.txt AVCODEC.TXT  LICENSES/LGPL-2.1.txt AVCODEC.LIC"
 HDDOS8="$B/task_defrag.exe DEFRAG.EXE  $B/task_zoo.exe ZOO.EXE  $B/task_watch.exe WATCH.EXE  $B/task_whois.exe WHOIS.EXE  $B/task_nc.exe NC.EXE  $B/task_play.exe PLAY.EXE  $B/task_codecs.exe CODECS.EXE  $B/task_ctlcodec.exe CTLCODEC.EXE  $B/task_popup.exe POPUP.EXE
-       $B/task_mixer.exe MIXER.EXE  $B/task_soundrec.exe SOUNDREC.EXE  $B/task_cdplayer.exe CDPLAYER.EXE  $B/task_media.exe MEDIA.EXE  $B/task_tcpdump.exe TCPDUMP.EXE
+       $B/task_mixer.exe MIXER.EXE  $B/task_soundrec.exe SOUNDREC.EXE  $B/task_cdplayer.exe CDPLAYER.EXE  $B/task_media.exe MEDIA.EXE  $B/task_player.exe PLAYER.EXE  $B/task_tcpdump.exe TCPDUMP.EXE
        $B/task_curl.exe CURL.EXE  $B/task_gpupdate.exe GPUPDATE.EXE  $B/task_domjoin.exe DOMJOIN.EXE  $B/task_sshd.exe SSHD.EXE  $B/task_sshsrv.exe SSHSRV.EXE
        $B/task_sshuser.exe SSHUSER.EXE  $B/task_sshdom.exe SSHDOM.EXE  $B/cardfile.exe CARDFILE.EXE  $B/task_reversi.exe REVERSI.EXE  $B/task_winmine.exe WINMINE.EXE"
 # Win16-Oberflaeche (GUI.EXE, HELLOW.EXE, COREFONT.EXE) auf Platte und

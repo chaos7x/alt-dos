@@ -49,6 +49,9 @@ msgstr "CD Player|CDPLAYER.EXE||0"
 msgid "Medienwiedergabe|MEDIA.EXE||0"
 msgstr "Media Player|MEDIA.EXE||0"
 
+msgid "Filmplayer|PLAYER.EXE||0\000\000"
+msgstr "Movie Player|PLAYER.EXE||0"
+
 msgid "Kartei|CARDFILE.EXE||0\000\000"
 msgstr "Cardfile|CARDFILE.EXE||0"
 

@@ -12,6 +12,29 @@ Für Musik sollte der Rechner ein Pentium sein. AAC, FLAC, ALAC, Ogg Vorbis, Opu
 
 Hören Sie nichts, prüfen Sie die Lautstärke in der [[CONTROL|Systemsteuerung]] unter „Klang“. Was Sie dort oder mit MIXER in der Befehlszeile einstellen, gilt auch nach dem Neustart. Fehlt der Treiber der Soundkarte, sucht ihn SETUP /HW in der Befehlszeile.
 
+@thema PLAYER Filmplayer
+@stichwort Filme ansehen; Video; MPEG; Vollbild; Timecode; Einzelbild
+Der Filmplayer zeigt Filme (.MPG, .MPEG, .M1V, .DAT von Video-CDs) und spielt dieselben Musikdateien wie die [[MEDIA|Medienwiedergabe]]. „Datei/Öffnen“ wählt eine Datei, Sie können sie auch aus dem Datei-Manager in das Fenster ziehen.
+
+Unten stehen die Knöpfe für Abspielen/Pause, Stopp, ein Bild zurück und ein Bild vor, daneben die Leiste zum Springen, die Zeit und die Lautstärke. Ein Klick auf die Zeit wechselt zum Timecode (Stunden:Minuten:Sekunden:Bilder).
+
+„Wiedergabe/Gehe zu“ springt genau an eine Stelle, zum Beispiel 1:23 oder 00:01:23:12.
+
+Ein Doppelklick auf das Bild schaltet das Vollbild ein und aus. Dort ist nur der Film zu sehen; bewegen Sie die Maus, erscheint die Leiste.
+
+== Tasten
+Leertaste :: Abspielen, Pause
+Links, Rechts :: 5 Sekunden zurück oder vor
+Komma, Punkt :: ein Bild zurück oder vor
+Auf, Ab :: Lautstärke
+Pos1 :: an den Anfang
+Strg+G :: Gehe zu
+F11, Alt+Eingabe :: Vollbild, Esc beendet es
+1, 2, 3 :: halbe, originale, doppelte Größe
+T :: Zeit oder Timecode
+
+Für Filme sollte der Rechner ein Pentium II sein. Kommt er nicht mit, lässt der Player Bilder aus; der Ton läuft weiter.
+
 @thema CDPLAYER CD-Spieler
 @stichwort Audio-CD; Musik-CD
 Der CD-Spieler zeigt die Spuren der eingelegten CD. Ein Doppelklick spielt eine Spur, die Knöpfe darunter steuern Wiedergabe, Pause, Stopp, vorige und nächste Spur und den Auswurf.

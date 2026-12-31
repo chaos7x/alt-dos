@@ -255,12 +255,14 @@ typedef struct { POINT ptReserved, ptMaxSize, ptMaxPosition, ptMinTrackSize,
 
 /* ShowWindow, MessageBox, Menues */
 #define SW_HIDE 0
+#define SW_SHOWNA 8                     /* zeigen, ohne zu aktivieren     */
 #define SW_SHOWNORMAL 1
 #define SWP_NOSIZE 0x0001
 #define SWP_NOMOVE 0x0002
 #define SWP_NOZORDER 0x0004
 #define SWP_NOREDRAW 0x0008
 #define SWP_NOACTIVATE 0x0010
+#define SWP_FRAMECHANGED 0x0020           /* Stil neu: Rahmen neu berechnen */
 #define SWP_SHOWWINDOW 0x0040
 #define SWP_HIDEWINDOW 0x0080
 #define SW_SHOWMINIMIZED 2
@@ -697,6 +699,30 @@ short GuiEndDoc(HDC dc);
 #define GFD_SHORTNAME 2
 BOOL  GuiFileDialog(HWND owner, BOOL save, const char *title, const char *filter,
                     char *file, WORD n);
+
+/* ---- Filme (guivid.c, mit einbinden; seit 6.10) ------------------------
+   Das Programm rechnet Bilder im Format des Bildschirms in gemeinsame
+   Segmente (DosAllocShrSeg ohne Namen), Zeilen von oben, je rps Zeilen in
+   einem Segment; die Oberflaeche zeichnet sie von dort, gestreckt auf das
+   Ziel. Mit der Medien-Bibliothek (medlib.h) passt struct md_pic dazu. */
+typedef struct {
+    WORD slot;                          /* 0 = nicht offen                */
+    WORD id;                            /* Format des Bildschirms beim Oeffnen */
+    WORD skipped;                       /* Bilder, die die Oberflaeche nicht
+                                           mehr schaffte                  */
+} GUIVIDEO;
+/* Format fuer die Bilder: 8 (Farbwuerfel r * 36 + g * 6 + b, je 0..5), 15,
+   16 oder 32 Bit; *id aendert sich, wenn Aufloesung oder Palette wechseln -
+   dann schliessen, neu rechnen, neu oeffnen */
+WORD  GuiVideoFormat(WORD *id);
+/* sel: nbuf mal je stride Selektoren des Programms */
+BOOL  GuiVideoOpen(GUIVIDEO *v, HWND h, WORD w, WORD hh, WORD fmt, WORD pitch,
+                   WORD rps, WORD nseg, WORD nbuf, const WORD *sel, WORD stride);
+void  GuiVideoRect(GUIVIDEO *v, short x, short y, short cx, short cy);
+void  GuiVideoShow(GUIVIDEO *v, WORD buf);      /* aus jedem Thread, wartet nicht
+                                           auf das Zeichnen               */
+BOOL  GuiVideoPaint(GUIVIDEO *v, HDC dc);       /* in WM_PAINT            */
+void  GuiVideoClose(GUIVIDEO *v);
 
 /* ---- Zwischenablage (guiclip.c, mit einbinden) -------------------------
    Schreiben: Open, Empty, SetClipboardData je Format, Close. Lesen: Open,

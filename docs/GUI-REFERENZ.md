@@ -1191,6 +1191,59 @@ int drucken(const char *geraet, const char *treiber,
 }
 ```
 
+## Filme
+
+Seit 6.10, mit `guivid.c` (im Paket Teil von `atgui.lib`). Das Programm
+rechnet Bilder im Format des Bildschirms in gemeinsame Segmente
+(`DosAllocShrSeg` ohne Namen); die Oberfläche zeichnet sie von dort,
+gestreckt auf das Ziel. Kopiert wird dabei nichts zwischen den Programmen.
+
+### GuiVideoFormat
+
+- `f = GuiVideoFormat(id)`: Format für die Bilder: 8 (Farbwürfel r * 36 +
+  g * 6 + b, je 0 bis 5), 15, 16 oder 32 Bit je Punkt. 0: die Oberfläche
+  antwortet nicht.
+
+`id` (Zeiger auf ein `WORD` oder 0) bekommt eine Kennung, die sich ändert,
+wenn jemand Auflösung oder Farben umstellt. Dann schließen, neu rechnen, neu
+öffnen; eine gute Stelle dafür ist `WM_PAINT`.
+
+### GuiVideoOpen, GuiVideoClose
+
+- `GuiVideoOpen(v, h, w, hh, fmt, pitch, rps, nseg, nbuf, sel, stride)`
+  meldet `nbuf` Bilder (höchstens 4) zu `w` mal `hh` Punkten an, die in das
+  Fenster `h` sollen. Die Zeilen liegen von oben, `pitch` Byte lang, je `rps`
+  in einem Segment; ein Bild hat `nseg` Segmente (höchstens 32). `sel` zeigt
+  auf ihre Selektoren, das nächste Bild beginnt `stride` Einträge weiter. 0:
+  nicht angenommen (anderes Format, falsche Maße, acht Filme sind schon offen).
+- `GuiVideoClose(v)` gibt die Bilder in der Oberfläche frei; die Segmente des
+  Programms bleiben ihm.
+
+### GuiVideoRect, GuiVideoShow, GuiVideoPaint
+
+- `GuiVideoRect(v, x, y, cx, cy)`: Ziel im Fenster.
+- `GuiVideoShow(v, buf)`: dieses Bild zeigen. Der einzige Aufruf hier, der aus
+  jedem Thread geht. Er wartet nicht auf das Zeichnen; ist das vorige Bild
+  nach etwa 80 ms noch nicht gezeichnet, fällt dieses aus (`v->skipped`).
+- `GuiVideoPaint(v, dc)`: das letzte Bild in `WM_PAINT` zeichnen. 0: nicht
+  gezeichnet, etwa weil das Format gewechselt hat.
+
+```c
+static GUIVIDEO v;
+static WORD seg[2];
+
+void film_start(HWND h)
+{
+    WORD i, f = GuiVideoFormat(0), pitch = 160 * ((f + 7) / 8);
+    for (i = 0; i < 2; i++)
+        seg[i] = DosAllocShrSeg(pitch * 100, 0);
+    if (GuiVideoOpen(&v, h, 160, 100, f, pitch, 100, 1, 2, seg, 1)) {
+        GuiVideoRect(&v, 0, 0, 320, 200);
+        GuiVideoShow(&v, 0);
+    }
+}
+```
+
 ## Klang
 
 ### GuiPlaySound

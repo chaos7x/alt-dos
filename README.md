@@ -54,7 +54,8 @@ Darüber hinaus:
   Medienwiedergabe für Videos (AVI), Musik und Audio-CDs. Ab 6.7 zeigt eine
   Musik-CD ihre Titel als WAV-Dateien, die man einfach kopieren kann. Ab 6.9
   spielen `PLAY` und die Medienwiedergabe auch MP3, AAC (M4A), FLAC, ALAC, Ogg Vorbis, Opus, WMA und AIFF, flüssig ab
-  einem Pentium. Auch Videos mit MP3-Ton haben damit Klang.
+  einem Pentium. Auch Videos mit MP3-Ton haben damit Klang. Ab 6.10 zeigt
+  der Filmplayer MPEG-Filme und Video-CDs, auch als Vollbild und Bild für Bild.
 - **Programme für Windows 3.1** laufen direkt in dieser Oberfläche, ohne dass
   Windows installiert sein muss. AT-DOS bringt dafür seine eigene, nachgebaute
   Windows-Schnittstelle mit. Kleine Programme wie Notepad oder Write laufen

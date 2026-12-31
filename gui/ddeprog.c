@@ -180,6 +180,7 @@ static const char __far *const __far dflt[] = {
     "Uhr|CLOCK.EXE||0\0\0", "Rechner|CALC.EXE||0\0\0\0",
     "Klangrecorder|SOUNDREC.EXE||0\0",
     "CD-Spieler|CDPLAYER.EXE||0", "Medienwiedergabe|MEDIA.EXE||0",
+    "Filmplayer|PLAYER.EXE||0\0\0",
     "Kartei|CARDFILE.EXE||0\0\0", "Schreibprogramm|WRITE.EXE||0",
     "Paintbrush|PBRUSH.EXE||0",
     "Zeichentabelle|CHARMAP.EXE||0",

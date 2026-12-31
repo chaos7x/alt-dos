@@ -452,6 +452,10 @@ Weiterarbeit der 286-Linie (freigegeben: `5.0` bis `5.8.1`, neueste: `v5.8.1`).
   Audio-CDs über MCI, Leiste zum Springen, Spielen/Pause/Stopp,
   Wiederholen; Videos im eigenen Fenster; `MEDIA Datei` spielt gleich;
   `docs/MULTIMEDIA.md` Stufe 4
+- Filmplayer (`PLAYER.EXE`, 6.10, eigener Entwurf, FX-Prozess, Gruppe
+  Zubehör, Diskette 8): MPEG-1-Filme (`.MPG`, Video-CD) und die Musikdateien
+  der Medienwiedergabe; Vollbild, Einzelbild vor und zurück, Timecode, Sprung
+  auf Zeit oder Bild; `PLAYER Datei` spielt gleich; `docs/MEDIEN.md`
 - Druck-Manager (`PRINTMAN.EXE`, 6.6, eigener Entwurf nach dem Vorbild
   von Windows 3.1, FX-Prozess): Warteschlange von PRINT je Anschluss mit
   Drucker (Standarddrucker mit „(Standard)“) und Zustand

@@ -229,3 +229,5 @@ GnClipDraw
 GnClipFSize
 GnClipFGet
 GnClipFPut
+# Filme (31.12.2026, 6.10)
+GnVideo

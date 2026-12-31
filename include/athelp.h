@@ -33,6 +33,7 @@
 #define HLP_MESSAGES  220
 #define HLP_SOUNDREC  300
 #define HLP_MEDIA     310
+#define HLP_PLAYER    315
 #define HLP_CDPLAYER  320
 #define HLP_CTLMIDI   330
 #define HLP_CTLAWE    340

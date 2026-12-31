@@ -128,6 +128,10 @@ int px_waiting(int t)
 {
     return px_sel && PX(t)->used && PX(t)->pw;
 }
+WORD px_ssel(int t)
+{
+    return PX(t)->ssel;
+}
 static int px_hung(struct px FAR *p);
 int px_ready(int t)
 {
@@ -142,6 +146,7 @@ void px_reap(int t)
     struct px FAR *p;
     if (!px_sel || !(p = PX(t))->used)
         return;
+    gv_reap(t);
     px_send(t, GQ_QUIT, 0);                     /* Programm soll enden  */
     sq.hq = p->hq;
     DosQueue(QUEUE_CLOSE, &sq, 0);
@@ -642,6 +647,10 @@ static void srv_route(void)
     }
     if (t >= NWT || !(p = PX(t))->used)
         return;
+    if (c == GQ_VIDEO) {
+        gv_show(t, (WORD)sq.data);
+        return;
+    }
     if (c == GQ_BYE) {
         if ((WORD)sq.data) {
             static const char __far k_by[] = "GN: Programm bricht ab, Fehler (hex) ";

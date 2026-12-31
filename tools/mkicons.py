@@ -653,6 +653,19 @@ def i_media():
     return p
 
 
+def i_player():
+    """Filmplayer: Bild mit Spielzeichen, darunter die Leiste"""
+    p = Pic()
+    p.rect(2, 5, 29, 26, BLK, LGRY)
+    p.rect(4, 7, 27, 20, BLK, BLU)
+    for i in range(8):
+        p.vline(12 + i, 9 + i // 2, 18 - i // 2, WHT)
+    p.rect(4, 22, 6, 24, BLK)
+    p.rect(8, 23, 27, 23, DGRY)
+    p.rect(14, 22, 16, 24, RED)
+    return p
+
+
 def i_reversi():
     """Ausschnitt des Spielbretts, 3 x 3 Felder mit schwarzen und weissen
     Steinen"""
@@ -881,7 +894,7 @@ ICONS = {
     'CPDESK': i_cpdesk, 'CPPORT': i_cpport, 'CPSYS': i_cpsys, 'CPNETZ': i_cpnetz, 'CPCURSOR': i_cpcursor,
     'CPKONSOL': i_cpkonsol, 'CPDIENST': i_cpdienst, 'CPMIDI': i_cpmidi, 'CPCODEC': i_cpcodec,
     'CPANZ': i_cpanz, 'CPDRUCK': i_cpdruck, 'SOUNDREC': i_soundrec,
-    'CDPLAYER': i_cdplayer, 'POPUP': i_popup, 'MEDIA': i_media,
+    'CDPLAYER': i_cdplayer, 'POPUP': i_popup, 'MEDIA': i_media, 'PLAYER': i_player,
     'DISKMAN': i_diskman, 'DEVMGR': i_devmgr, 'CFGEDIT': i_cfgedit, 'PIFEDIT': i_pifedit, 'REGEDIT': i_regedit,
     'TASKMGR': i_taskmgr,
     'WINHELP': i_winhelp,

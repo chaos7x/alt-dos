@@ -12,6 +12,29 @@ For music the computer should be a Pentium. AAC, FLAC, ALAC, Ogg Vorbis, Opus an
 
 If you hear nothing, check the volume in the [[CONTROL|Control Panel]] under “Sound”. What you set there, or with MIXER at the command line, is kept after a restart. If the driver for the sound card is missing, SETUP /HW at the command line looks for it.
 
+@thema PLAYER Movie Player
+@stichwort Watching movies; Video; MPEG; Full screen; Timecode; Single frame
+Movie Player shows movies (.MPG, .MPEG, .M1V, .DAT from Video CDs) and plays the same music files as [[MEDIA|Media Player]]. “File/Open” chooses a file; you can also drag it from the File Manager into the window.
+
+At the bottom are the buttons for play/pause, stop, one frame back and one frame forward, then the slider, the time and the volume. A click on the time switches to the timecode (hours:minutes:seconds:frames).
+
+“Play/Go to” jumps exactly to a position, for example 1:23 or 00:01:23:12.
+
+A double click on the picture switches full screen on and off. There you see only the movie; move the mouse to bring up the bar.
+
+== Keys
+Space :: play, pause
+Left, Right :: 5 seconds back or forward
+Comma, Period :: one frame back or forward
+Up, Down :: volume
+Home :: to the start
+Ctrl+G :: go to
+F11, Alt+Enter :: full screen, Esc leaves it
+1, 2, 3 :: half, original, double size
+T :: time or timecode
+
+For movies the computer should be a Pentium II. If it cannot keep up, the player leaves out frames; the sound goes on.
+
 @thema CDPLAYER CD Player
 @stichwort Audio CD; Music CD
 CD Player lists the tracks of the CD. Double-click a track to play it. The buttons below play, pause, stop, go to the previous or next track and eject the disc.

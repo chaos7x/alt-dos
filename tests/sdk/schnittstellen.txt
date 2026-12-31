@@ -282,3 +282,6 @@ aufruf 191 GnClipDraw
 aufruf 192 GnClipFSize
 aufruf 193 GnClipFGet
 aufruf 194 GnClipFPut
+zahl GQ_VIDEO 8
+zahl GN_VIDEO 192u
+aufruf 195 GnVideo
