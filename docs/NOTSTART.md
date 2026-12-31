@@ -156,7 +156,7 @@ Syntax wie `DEVICE=`: `BASEDEV=IDE.SYS /DMA`. Suche wie `load_driver`
 - **F8**: fragt auch `BASEDEV=`-Zeilen. F5 und F8 zusammen = Notstart mit
   Frage je BASEDEV-Zeile – so kommt man an einem Treiber vorbei, der
   beim INIT hängt (dagegen hilft der Rückfall nicht).
-- **Nur mit Karte** (6.10): `BASEDEV=/PCI:15AD:07C0 PVSCSI.SYS` lädt den
+- **Nur mit Karte** (6.9): `BASEDEV=/PCI:15AD:07C0 PVSCSI.SYS` lädt den
   Treiber nur, wenn es ein PCI-Gerät mit dieser Kennung gibt (mehrere mit
   Komma getrennt, ohne Leerzeichen, Großbuchstaben oder kleine). Fehlt es,
   bleibt die Zeile ohne Meldung weg. Gedacht für die Setup-CD: hängt das

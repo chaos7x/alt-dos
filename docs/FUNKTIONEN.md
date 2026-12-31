@@ -3326,7 +3326,7 @@ FDISK angelegte, leere Partition startet ohne Rückfrage wieder von CD.
 Eine USB-Tastatur geht seit 27.12.2026 an dieser Abfrage (über das BIOS)
 und im Setup von der CD (`docs/USB.md` „USB-Tastatur beim Start der
 Setup-CD“).
-Seit 6.10 darf das CD-Laufwerk auch an einem PCI-SCSI-Controller hängen, wie
+Seit 6.9 darf das CD-Laufwerk auch an einem PCI-SCSI-Controller hängen, wie
 in VMs üblich: `CONFIG.SYS` der CD nennt deren Treiber mit
 `BASEDEV=/PCI:Hersteller:Gerät,... NAME.SYS`, geladen wird nur, was da ist
 (`docs/NOTSTART.md` „BASEDEV=“). Vorher hielt der Start dort mit
