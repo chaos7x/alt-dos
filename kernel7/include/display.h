@@ -16,7 +16,11 @@
  * Grundfarbe des Fensters, der Rest ist Sache des Programms. Koordinaten
  * gelten ab der linken oberen Ecke des Inhalts, Farben sind RRGGBBh.
  *
- * VERSUCH: noch NICHT festgeschrieben. */
+ * Fensterprogramme der 7.x laufen unveraendert auf der 6.10 (dort
+ * docs/FAPI32S.md). Deshalb bleiben die Saetze DM_* und DE_* samt Groessen,
+ * Rahmen (4), Titelleiste (20) und die Breiten von AT Sans, wie sie sind;
+ * Neues haengt hinten an oder bekommt eine neue Nummer. Dort ist DM_TASKS
+ * leer, DF_FIXED liefert nichts, DM_SET, DM_LOOK und Journal tun nichts. */
 #ifndef DISPLAY_H
 #define DISPLAY_H
 #include <stdint.h>

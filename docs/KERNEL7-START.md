@@ -1571,7 +1571,7 @@ dort wartet der Dienst mit, bis die Schlange der Karte wieder Platz hat.
 Gemessen ist, bis alles bei der Karte ist, nicht, bis sie fertig gezeichnet hat.
 
 **Grenzen:** Der Dienst selbst hat zwei Schriften in je einer Größe, die Zwischenablage kennt nur
-Text; `include/display.h` ist nicht festgeschrieben.
+Text; `include/display.h` ist seit dem 31.12.2026 festgeschrieben.
 Der Bildspeicher wird gepuffert beschrieben, wo die CPU das über PAT kann
 (ab Pentium III), auf älteren ungepuffert; die MTRR nutzt der Kernel nicht. Der
 Matrox macht das nichts aus, sie zeichnet selbst.
@@ -2983,8 +2983,9 @@ Geprüft: `kernel7/test.sh` in QEMU, 234 von 236 Prüfungen gut. Die beiden ande
 die Datei im Prüfskript `chkntfs.py`) nach der Korrektur wiederholt: gut. 86Box auf 486 und P3B-F: Start, DOS-Box samt
 Cursor, Minesweeper, Reversi, Datei-Manager.
 
-Seit dem 31.12.2026 laufen Textprogramme der 7.x unverändert auf der 6.10 (dort `docs/FAPI32S.md`). Die davon benutzten
-Aufrufe der nativen API ändern sich deshalb nicht mehr, die Liste steht oben in `kernel7/include/nkapi.h`.
+Seit dem 31.12.2026 laufen Text- und Fensterprogramme der 7.x unverändert auf der 6.10 (dort `docs/FAPI32S.md`). Was sie
+von der nativen API und vom Anzeigedienst benutzen, ändert sich deshalb nicht mehr; die Regeln stehen oben in
+`kernel7/include/nkapi.h` und `kernel7/include/display.h`.
 
 Bewusst anders: Über MCI hält ein Programm je Art (WAV, MIDI) weiter nur eine Datei offen; verschiedene Programme
 stören sich nicht. Der eigene Kernel-Code wird erst durchgesehen, wenn es mit der 7.x weitergeht (Entscheidung des Nutzers).
