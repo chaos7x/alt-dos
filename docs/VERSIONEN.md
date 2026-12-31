@@ -544,10 +544,14 @@ CONFIG und Diagnose zeigen dreistellige Neben * 10 richtig (main 45e6e2f7).
 Vorgesehen sind Neuerungen der 6.10, die der 286 kann, zuerst der Pfad des
 eigenen Programms (Merkliste 378); der Umfang ist noch nicht entschieden.
 
-## 5.9 (Testfassung `test-5.9`, Zweig `5.9`, seit 31.12.2026)
+## 5.9 (freigegeben 31.12.2026, Zweig `5.9`, Release `v5.9`)
 
-Als Testfassung entschieden am 31.12.2026, Freigabe steht aus; Text in
-`docs/releases/5.9.md`. `5.x` ist seitdem die 5.10.
+Testfassung und Freigabe am 31.12.2026; ein Push auf `5.9` baut per CI das
+Release `v5.9` (`--latest=false`), `v5.8.2` bleibt daneben stehen. Quellen wie
+Testfassung Build 240.913 (5918f471), danach nur CI und Doku. Text in
+`docs/releases/5.9.md`. `5.x` ist die 5.10. Gesamttest vor der Freigabe: QEMU
+(Einrichten von CD und Disketten, Aktualisieren von 5.8.2, Dateisysteme, Netz,
+Win16-Reihen, Office mit 4 und 256 MB) und 86Box, 286 mit 2, 4 und 16 MB.
 
 Entschieden am 31.12.2026: zehn Neuerungen der 6.9, die auf dem 286 sinnvoll
 sind. `VERSION` steht dort auf 5.9 (`FAPI_VERSION` 055Ah). Neues aus der 6.10
