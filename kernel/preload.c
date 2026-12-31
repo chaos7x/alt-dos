@@ -47,6 +47,15 @@ struct pre_file pre[NPRE];
 int             npre;
 unsigned        pre_seg = 0x0060, pre_max = 0x760;     /* max in Paragraphen */
 unsigned char   pre_err;            /* PRE_ERR_*                          */
+unsigned char   pre_alt;            /* nicht in CONFIG.SYS: IDE, AHCI, MPTSCSI */
+extern unsigned char cpu_386;
+
+/* PCI-BIOS da (INT 1Ah B101h)? Real Mode */
+static unsigned rm_pcibios(void);
+#pragma aux rm_pcibios = "push bp" "push ds" "push es" "mov ax,0B101h" "int 1Ah" \
+    "pop es" "pop ds" "pop bp" "sbb bx,bx" "not bx" "test ah,ah" "jz ok" \
+    "xor bx,bx" "ok:" "sti" \
+    __value [__bx] __modify [__ax __bx __cx __dx __si __di];
 unsigned long   boot_hidden;        /* Startsektor der Startpartition     */
 unsigned long   boot_serial;        /* Seriennummer der Startpartition    */
 unsigned char   boot_hpfs;          /* Start von HPFS (Micro-FSD)         */
@@ -405,6 +414,18 @@ cfg:
         while (i < n && (c[i] == '\r' || c[i] == '\n'))
             i++;
     }
+    }
+    if (cpu_386 && boot_hpfs != 4 && rm_pcibios()) {
+        /* Ersatz, falls die Startplatte seit dem Einrichten an einem anderen
+           Controller haengt (boot_disk in blkmnt.c); zuletzt, die Zeilen der
+           CONFIG.SYS gehen vor. Fehlt oder passt eine Datei nicht, ist das
+           kein Fehler */
+        static const char dn[3][12] = { "IDE     SYS", "AHCI    SYS", "MPTSCSI SYS" };
+        unsigned char e = pre_err;
+        for (i = 0; i < 3; i++)
+            if (!have(dn[i]) && load(dn[i]) == 0)
+                pre_alt |= 1 << i;
+        pre_err = e;
     }
 }
 
