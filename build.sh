@@ -1450,7 +1450,7 @@ DOSFILES="$B/CONFIG.TXT CONFIG.TXT  $B/CONFIGEN.TXT CONFIGEN.TXT  LINUX.MAC LINU
        $B/task_more.exe MORE.EXE  $B/task_find.exe FIND.EXE  $B/task_grep.exe GREP.EXE
   $B/task_chkdsk.exe CHKDSK.EXE
        $B/task_attrib.exe ATTRIB.EXE  $B/task_move.exe MOVE.EXE  $B/task_deltree.exe DELTREE.EXE
-       $B/task_label.exe LABEL.EXE
+       $B/task_tree.exe TREE.EXE  $B/task_label.exe LABEL.EXE
        $B/task_sort.exe SORT.EXE  $B/task_xcopy.exe XCOPY.EXE
        $B/task_format.exe FORMAT.EXE  $B/task_sys.exe SYS.EXE  $B/task_convert.exe CONVERT.EXE
        $B/task_edit.exe EDIT.EXE  $B/task_mode.exe MODE.EXE  $B/task_fdisk.exe FDISK.EXE  $B/task_cfdisk.exe CFDISK.EXE
@@ -1564,8 +1564,7 @@ HDDOS6="$HDDOS6  $B/task_diskcomp.exe DISKCOMP.EXE  $B/task_eject.exe EJECT.EXE 
 # RECORDER waren die Disketten 1 bis 6 voll; DISKMAN und DEVMGR von 6
 # Diskette 7, \DOS\SYSTEM: OS/2-1.x-Schicht, seit 27.12.2026 dort Neues
 HDSYS7="$B/task_fapi32s.exe FAPI32S.EXE  $B/task_fapi32w.exe FAPI32W.EXE  $B/boxcode.bin BOXCODE.BIN  $B/procfs.bin PROCFS.BIN  $B/oso001.msg OSO001.MSG  $B/oso001en.msg OSO001EN.MSG"
-# TREE.EXE seit 31.12.2026 hier (SETUP wuchs, Diskette 1 war voll)
-HDDOS7="$B/task_tree.exe TREE.EXE  $B/task_route.exe ROUTE.EXE  $B/task_arp.exe ARP.EXE  $B/task_msd.exe MSD.EXE  $B/task_ssh.exe SSH.EXE  $B/task_scp.exe SCP.EXE  $B/task_lpr.exe LPR.EXE  $B/task_xz.exe XZ.EXE  $B/task_unxz.exe UNXZ.EXE  $B/task_xzcat.exe XZCAT.EXE  $B/task_split.exe SPLIT.EXE
+HDDOS7="$B/task_route.exe ROUTE.EXE  $B/task_arp.exe ARP.EXE  $B/task_msd.exe MSD.EXE  $B/task_ssh.exe SSH.EXE  $B/task_scp.exe SCP.EXE  $B/task_lpr.exe LPR.EXE  $B/task_xz.exe XZ.EXE  $B/task_unxz.exe UNXZ.EXE  $B/task_xzcat.exe XZCAT.EXE  $B/task_split.exe SPLIT.EXE
        $B/task_paste.exe PASTE.EXE  $B/task_comm.exe COMM.EXE  $B/task_nl.exe NL.EXE
        $B/task_fold.exe FOLD.EXE  $B/task_tac.exe TAC.EXE  $B/task_column.exe COLUMN.EXE  $B/task_stat.exe STAT.EXE
        $B/task_file.exe FILE.EXE  $B/task_iconv.exe ICONV.EXE  $B/task_lspci.exe LSPCI.EXE

@@ -356,11 +356,11 @@ msgstr "Welcome to AT-DOS!"
 msgid "Setup richtet AT-DOS 6 auf der Festplatte Ihres Computers ein. Ist"
 msgstr "Setup installs AT-DOS 6 on the hard disk of your computer. If"
 
-msgid "schon ein AT-DOS darauf, können Sie es aktualisieren oder neu"
-msgstr "there already is an AT-DOS on it, you can update it or"
+msgid "schon ein AT-DOS darauf, wird es aktualisiert; CONFIG.SYS und"
+msgstr "there already is an AT-DOS on it, it is updated; CONFIG.SYS"
 
-msgid "einrichten."
-msgstr "reinstall."
+msgid "AUTOEXEC.CMD bleiben dann erhalten."
+msgstr "and AUTOEXEC.CMD are then kept."
 
 msgid "Alle Dateien liegen auf der Setup-CD. Mit F3 kommen Sie zur"
 msgstr "All files are on the Setup CD. F3 takes you to the"
@@ -659,42 +659,3 @@ msgstr "files not found:"
 
 msgid "Rufen Sie SETUP mit guten Disketten erneut auf, um sie nachzuholen."
 msgstr "Run SETUP again with good diskettes to add them."
-
-msgid "EINGABE=Fortsetzen  ESC=Zurück  F3=Setup beenden"
-msgstr "ENTER=Continue  ESC=Back  F3=Quit Setup"
-
-msgid "Auf diesem Laufwerk ist schon ein AT-DOS eingerichtet:"
-msgstr "AT-DOS is already installed on this drive:"
-
-msgid "Was soll Setup tun? Mit den Pfeiltasten markieren, mit der"
-msgstr "What should Setup do? Select with the arrow keys and"
-
-msgid "EINGABETASTE bestätigen."
-msgstr "confirm with ENTER."
-
-msgid "AT-DOS aktualisieren"
-msgstr "Update AT-DOS"
-
-msgid "AT-DOS neu einrichten"
-msgstr "Install AT-DOS anew"
-
-msgid "Alle Einstellungen beginnen neu. Ob Setup das Laufwerk dabei"
-msgstr "All settings start afresh. On the next page you choose"
-
-msgid "formatiert, wählen Sie auf der nächsten Seite."
-msgstr "whether Setup formats the drive."
-
-msgid "Ihre Einstellungen, Programme und Dateien bleiben erhalten."
-msgstr "Your settings, programs and files are kept."
-
-msgid "Nicht formatieren (eigene Dateien bleiben)"
-msgstr "Do not format (your files are kept)"
-
-msgid "Setup hebt die bisherigen Einstellungen in \\DOS\\BACKUP.nnn auf."
-msgstr "Setup keeps the previous settings in \\DOS\\BACKUP.nnn."
-
-msgid "Bisherige Einstellungen kommen nach"
-msgstr "Previous settings are moved to"
-
-msgid "Die bisherigen Einstellungen ließen sich nicht alle sichern."
-msgstr "Not all previous settings could be saved."
