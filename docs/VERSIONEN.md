@@ -29,6 +29,9 @@ Punkt passt nicht in die acht Zeichen). VER zeigt dazu „FAPI-Version 6.100“.
 Vorgesehen: `docs/FAHRPLAN.md` „6.10“. Schon auf `main`:
 - `DosGetModName(0, b)` nennt auch FX-Programmen ihren eigenen Pfad.
 - FAPI32-Programme der 7.x (Text und Fenster) starten unverändert (`docs/FAPI32S.md`).
+- SCSI-Controller von QEMU, Proxmox und VMware: `PVSCSI.SYS`, `MPTSCSI.SYS`,
+  `MEGASAS.SYS`; die Setup-CD startet auch von einem CD-Laufwerk an einem
+  PCI-SCSI-Controller (`docs/TREIBER.md`; geprüft in QEMU, nicht in VMware).
 
 AT-DOS 6.9 (28. bis 31.12.2026 auf `main`, seitdem Zweig `6.9`):
 `VERSION` steht dort auf 6.9 (`FAPI_VERSION` 065Ah, OEM „ATDOS6.9“).

@@ -24,6 +24,7 @@
 ;            NETZ  SETUP schaltet frei, wenn eine Netzkarte gefunden wurde
 ;            USB   SETUP schaltet frei, wenn ein USB-Controller gefunden wurde
 ;            HAND  nur von Hand bzw. auf Wahl in SETUP
+; (PCI bei PLATTE: die Setup-CD laedt sie mit BASEDEV=/PCI:... bedingt)
 ;            NOFPU SETUP schaltet frei, wenn kein 387 da ist (EMU387)
 ; PCI:       Hersteller:Geraet mit Komma getrennt, Klasse als Knnnn
 ;            (Klasse/Unterklasse) bzw. Knnnnnn (mit Programmierschnittstelle)
@@ -102,6 +103,18 @@ REM BASEDEV=VIOBLK.SYS
 REM VirtIO-SCSI-Platten und -CD (Proxmox-Vorgabe), von SETUP freigeschaltet.
 REM /NOIRQ = Abfragebetrieb
 REM BASEDEV=VIOSCSI.SYS
+@treiber PVSCSI.SYS PLATTE PCI 15AD:07C0
+REM VMware Paravirtual SCSI (VMware, Proxmox), von SETUP freigeschaltet.
+REM /NOIRQ = Abfragebetrieb
+REM BASEDEV=PVSCSI.SYS
+@treiber MPTSCSI.SYS PLATTE PCI 1000:0030,1000:0050,1000:0054,1000:0056,1000:0058
+REM LSI Logic Parallel und SAS (VMware, VirtualBox, QEMU), von SETUP
+REM freigeschaltet. /NOIRQ = Abfragebetrieb
+REM BASEDEV=MPTSCSI.SYS
+@treiber MEGASAS.SYS PLATTE PCI 1000:0060,1000:0078,1000:0079,1000:007C
+REM LSI MegaRAID SAS (Proxmox, QEMU), von SETUP freigeschaltet.
+REM /NOIRQ = Abfragebetrieb
+REM BASEDEV=MEGASAS.SYS
 @treiber VIOSER.SYS VM HAND 1AF4:1003,1AF4:1043
 REM virtio-serial fuer den Gastagenten (Proxmox: Optionen, QEMU Guest
 REM Agent einschalten), dazu oben RUN=QEMUGA.EXE

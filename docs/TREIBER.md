@@ -1320,6 +1320,41 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   Platte, `BASEDEV=VIOSCSI.SYS` freigeschaltet). Danach `fsck.fat -n`
   sauber, Kopien mit dem Original gleich.
 
+- PVSCSI.SYS, MPTSCSI.SYS, MEGASAS.SYS (6.10, 31.12.2026, gewünscht: jeder
+  SCSI-Controller, den QEMU, Proxmox oder VMware anbieten, soll ohne Zutun
+  gehen). Kerne `drivers/chip/pvscsi.h`, `mpt.h`, `megasas.h`, gemeinsame
+  Hülle `drivers/scsihull.h` (nur 6.x: warten, Sperre, IRQ, Suche), darüber
+  wie immer `scsilib.h`.
+
+  | Treiber | Controller | Name in der VM | PCI |
+  |---|---|---|---|
+  | `PVSCSI.SYS` | VMware Paravirtual SCSI | Proxmox „VMware PVSCSI“, VMware „Paravirtual“ | 15AD:07C0 |
+  | `MPTSCSI.SYS` | LSI Logic Fusion-MPT (53C1020/1030, SAS1064/1068/1068E) | VMware „LSI Logic Parallel“ und „LSI Logic SAS“, QEMU `mptsas1068` | 1000:0030, 0050, 0054, 0056, 0058 |
+  | `MEGASAS.SYS` | MegaRAID SAS (1078, 2108) | Proxmox „MegaRAID SAS 8708EM2“, QEMU `megasas`, `megasas-gen2` | 1000:0060, 0078, 0079, 007C |
+
+  Die übrigen gab es schon: „LSI 53C895A“ und „53C810“ `NCR8XX.SYS`, VirtIO
+  SCSI `VIOSCSI.SYS`, DC-390 `AM53C974.SYS`, „BusLogic“ `BUSLOGIC.SYS`.
+  Je Treiber bis zu vier Controller (eine Zeile in CONFIG.SYS genügt), alle in
+  einer Sperrgruppe: ein Auftrag zur Zeit; Ziele je nach Karte (PVSCSI
+  0–63, das eigene ausgenommen), LUNs über REPORT LUNS, Platten,
+  Wechselplatten, CD-ROMs samt CD-Audio; `/NOIRQ` = Abfragebetrieb. Der Sense
+  kommt mit der Antwort. Nach einer Fristüberschreitung setzt die Hülle den
+  Controller zurück und richtet ihn neu ein, bevor sie wiederholt. Platten
+  über 2 TB: nutzbar sind die ersten 2 TB.
+  QEMU-Eigenheiten: MegaRAID versteht FFFFFFFFh im Maskenregister als
+  Rücksetzen; `mptsas1068` lässt höchstens LUN 1 zu.
+  Herkunft: eigener Code, Register und Aufbau der Aufträge nachgelesen in
+  Linux, SeaBIOS und QEMU.
+  Geprüft in QEMU (86Box hat keinen dieser Controller): Lesen, Kopieren
+  zwischen zwei Platten, CD, CHKDSK, danach Vergleich und `fsck.fat`, mit und
+  ohne Interrupt, mit zwei Controllern an einem IRQ, mit Zielen und mit LUNs
+  (`tests/durchsicht/scsi/vm.sh`); zweimal 14 s Stillstand der Platte mitten im
+  Kopieren, Daten danach gleich (`scsi/vio.sh`); Setup von der CD am selben Controller auf
+  eine leere Platte, Neustart und Start von der Platte; Platten mit 100 GB
+  und 3 TB; `atdos-hd.img` am Controller (INT-13h-Rückfall, `SETUP /HW` trägt
+  den Treiber ein). **Ungeprüft**: VMware selbst, echte Karten und der
+  53C1030 („LSI Logic Parallel“), den QEMU nicht nachbildet.
+
 - VIOSER.SYS und Gastagent QEMUGA.EXE (11.12.2026, virtio-serial, Gerät
   1AF4:1003; in Proxmox „QEMU Guest Agent“ unter Optionen): Spezifikation
   1.0, Abschnitt 5.3, mit F_MULTIPORT. Steuerschlangen 2 (Empfang, acht

@@ -63,6 +63,15 @@ REM VirtIO disks (QEMU/Proxmox), enabled by SETUP
 @treiber VIOSCSI.SYS
 REM VirtIO SCSI disks and CDs (Proxmox default), enabled by SETUP.
 REM /NOIRQ = polling mode
+@treiber PVSCSI.SYS
+REM VMware Paravirtual SCSI (VMware, Proxmox), enabled by SETUP.
+REM /NOIRQ = polling mode
+@treiber MPTSCSI.SYS
+REM LSI Logic Parallel and SAS (VMware, VirtualBox, QEMU), enabled by
+REM SETUP. /NOIRQ = polling mode
+@treiber MEGASAS.SYS
+REM LSI MegaRAID SAS (Proxmox, QEMU), enabled by SETUP.
+REM /NOIRQ = polling mode
 @treiber VIOSER.SYS
 REM virtio-serial for the guest agent (Proxmox: Options, enable QEMU Guest
 REM Agent), needs RUN=QEMUGA.EXE above

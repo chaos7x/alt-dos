@@ -75,7 +75,8 @@ teilen sich Zwischendateien).
 | `reg/reg.sh NAME` | REG und REGSRV: alle Wertarten, lange Werte, falsche Eingaben, Export nach drei Neuladen gleich | QEMU |
 | `smb/smb.sh NAME NR` | Netzlaufwerk an Samba: 3000 Dateien, Kurznamen, Zeiten, volle Platte; `SCHNITT=BYTES` trennt einmal mitten im Schreiben, `ENC=1` verschlüsselt (`CIPHER=`), `SPEICHER=2` mit Auslagern, `NR` 1 bis 9 für Läufe nebeneinander, `KARTE=ne2000` für 5.x (root, `samba`) | QEMU |
 | `smb/ad.sh NAME` | eigene Samba-Domäne: DOMJOIN, LOGON, NET USER, GPUPDATE mit Umlauten, Wiederverbinden mit Kerberos; nicht neben `smb.sh` (root, `samba`, `winbind`; belegt die Ports 53, 88, 389, 445) | QEMU |
-| `scsi/vio.sh` | VirtIO-Platten, während der Wirt stillsteht | QEMU |
+| `scsi/vio.sh` | VirtIO-Platten und die SCSI-Controller der VMs, während der Wirt stillsteht | QEMU |
+| `scsi/vm.sh NAME TREIBER "GERÄTE" [SCHALTER]` | zwei Platten und CD an einem Controller der VM (PVSCSI, MPTSCSI, MEGASAS, AM53C974): lesen, schreiben, CHKDSK, Vergleich (`genisoimage`) | QEMU |
 | `box/lauf.sh` | beliebige Befehle auf `p3.cfg` (P3B-F) oder `n386.cfg` (386DX/40, 4 MB) | 86Box |
 | `box/scsi.sh` | AHA-2940U und T130B gleichzeitig, Audio-CDs | 86Box |
 | `box/audiocd.sh` | Audio-CD von 12 Minuten: Verzeichnis, `DF`, Inhalt der hinteren Spuren | 86Box |

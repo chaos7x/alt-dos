@@ -40,6 +40,7 @@ bleibt. Die Schnittstellen selbst beschreibt `docs/DDI.md`.
 | Adaptec AHA-154x | `chip/aha154x.h` | 6.x, 5.x (dieselbe Datei) | 86Box 386DX/40 (1542C), 286 mit 5.x (1542B, neben IDE) |
 | NCR/Symbios 53C8xx | `chip/ncr8xx.h` | 6.x | QEMU (53C895A), 86Box P3B-F (53C875) |
 | Adaptec AIC-7xxx | `chip/aic7xxx.h` | 6.x | 86Box P3B-F (AHA-2944UW, zwei Platten zugleich) |
+| VMware PVSCSI, LSI Fusion-MPT, MegaRAID SAS (31.12.2026) | `chip/pvscsi.h`, `mpt.h`, `megasas.h` | 6.10 (`scsihull.h`) | QEMU; VMware selbst und 53C1030 nicht |
 | USB: UHCI, OHCI, EHCI | `chip/uhci.h`, `ohci.h`, `ehci.h`, `usb.h` | 6.9 (`usbhost.h`) | QEMU (alle drei), 86Box P3B-F (PIIX4, VIA VT83C572, OPTi 82C861; EHCI gibt es dort nicht), 28.12.2026 |
 | USB-Tastatur und -Maus, Sticks | `chip/hid.h`, `chip/bot.h` | 6.9 | wie oben, dazu `tests/chip/hidtest.c` bei jedem Bau |
 | Sound Blaster 1.0 bis AWE32, Thunder Board, AdLib | `chip/sb.h`, `opl.h`, `isadma.h` | 6.9 (`audlib.h`, `sb16.c`), 7.x | 86Box 386DX/40: SB 1.0, 1.5, 2.0, Pro, Pro 2, 16, AWE32, Thunder Board, AdLib, 29.12.2026 |
@@ -206,6 +207,11 @@ sie ist (Cache, Wiederholungen, Wechselplatten).
   Richtung und eine Liste von Speicherstücken. 5.x und 6.x geben ein
   Stück, die 7.x setzt `SCSI_SEGS` höher. Heraus kommen `rc` und, wenn der
   Controller ihn selbst holt (AHA-154x), der Sense.
+  Seit 6.10 dazu `lun` und die Hilfe `scsi_sense`; `chip/scsi.h` bei der
+  nächsten Übernahme nach 5.x und 7.x mitnehmen.
+- Die drei Kerne von 6.10 haben denselben Schnitt: `start`, `step` (Einrichten
+  in Schritten, 0 = weiter, 1 = fertig, 2 = Fehler), `target`, `go`, `done`,
+  `irq`, `int`, `stop`. Darum genügt eine Hülle für alle.
 - Karten, die einen Befehl selbst zu Ende führen (BusLogic, AHA-154x, NCR):
   `xx_go` startet, `xx_done` sagt, ob er fertig ist, `xx_irq` bzw. `x5_irq`
   quittiert. **Gewartet wird nur in der Hülle** (6.x `proc_block`, 7.x

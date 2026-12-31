@@ -1600,6 +1600,62 @@ rm_geometry_:
         pop     bx
         ret
 
+; int no_pci(const unsigned char __far *p) - CONFIG.SYS der Setup-CD (6.10):
+; BASEDEV=/PCI:vvvv:dddd[,vvvv:dddd...] NAME, nur laden, wenn es eins dieser
+; PCI-Geraete gibt (INT 1Ah/B102h, Real Mode). DX:AX = p, hinter dem
+; Schraegstrich. 1 = keins davon da, 0 = doch oder andere Option (/L:1).
+; CF und AH sind vorher gesetzt: ein BIOS ohne PCI laesst beides stehen
+global no_pci_
+no_pci_:
+        pusha
+        push    es
+        mov     es, dx
+        mov     si, ax
+        es lodsw
+        or      ax, 0x2020
+        cmp     ax, 'pc'
+        jne     .ja
+        lodsw                           ; "I:"
+.wert:  xor     bx, bx
+.zif:   es lodsb
+        cmp     al, ','
+        je      .frag
+        cmp     al, ':'
+        je      .her
+        cmp     al, ' '
+        jbe     .frag
+        test    al, 0x40                ; Buchstabe
+        jz      .dez
+        add     al, 9
+.dez:   and     al, 15
+        shl     bx, 4
+        or      bl, al
+        jmp     .zif
+.her:   mov     dx, bx
+        jmp     .wert
+.frag:  pusha
+        push    es
+        mov     cx, bx
+        xor     si, si
+        mov     ax, 0xB102
+        stc
+        int     0x1A
+        sti
+        adc     ah, ah                  ; 0 = gefunden
+        pop     es
+        popa
+        jz      .ja                     ; POP und POPA lassen ZF stehen
+        cmp     al, ','
+        je      .wert
+        pop     es
+        popa
+        mov     ax, 1
+        ret
+.ja:    pop     es
+        popa
+        xor     ax, ax
+        ret
+
 ; int rm_read(unsigned long lba) - DX:AX = LBA, ein Sektor nach 0000:8000
 ; ueber INT 13h, Real Mode. 0 = ok. CHS, solange der Sektor in 1024
 ; Zylinder passt, sonst INT 13h/42h: das Award-BIOS des ASUS P3B-F (in
