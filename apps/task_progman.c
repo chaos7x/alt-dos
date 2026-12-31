@@ -168,11 +168,20 @@ static short ends_with(const char *s, const char *e)
             return 0;
     return 1;
 }
+/* Feld anhaengen: ein '|' darin ("CMD /C DIR | MORE") steht in der INI als
+   01h, sonst gerieten nach dem Neustart alle Felder dahinter durcheinander
+   (31.12.2026) */
+static void put_fld(char *d, const char *s)
+{
+    for (d += slen(d); *s; s++)
+        *d++ = *s == '|' ? 1 : *s;
+    *d = 0;
+}
 /* naechstes Feld bis '|' -> d, Zeiger dahinter */
 static const char *field(const char *s, char *d, short n)
 {
     while (*s && *s != '|') {
-        if (n > 1) { *d++ = *s; n--; }
+        if (n > 1) { *d++ = *s == 1 ? '|' : *s; n--; }
         s++;
     }
     *d = 0;
@@ -295,12 +304,13 @@ static void save_grp(short gi)
     for (i = 0; i < p->n; i++) {
         struct item *it = &IT(gi, i);
         num(key, i + 1);
-        scpy(line, it->title, sizeof(line));
-        scat(line, "|"); scat(line, it->cmd);
-        scat(line, "|"); scat(line, it->icon);
+        line[0] = 0;
+        put_fld(line, it->title);
+        scat(line, "|"); put_fld(line, it->cmd);
+        scat(line, "|"); put_fld(line, it->icon);
         scat(line, "|"); num(line + slen(line), it->idx);
         if (it->dir[0] || it->hot || it->minr) {
-            scat(line, "|"); scat(line, it->dir);
+            scat(line, "|"); put_fld(line, it->dir);
             scat(line, "|"); num(line + slen(line), (short)it->hot);
             scat(line, "|"); num(line + slen(line), it->minr);
         }
@@ -326,6 +336,16 @@ static void grp_rect(short gi)
     p->x = pt.x; p->y = pt.y;
     p->cx = r.right - r.left; p->cy = r.bottom - r.top;
 }
+static void put_geo(const char *name, struct grp *p, short st)  /* -> line */
+{
+    line[0] = 0;
+    put_fld(line, name);
+    scat(line, "|"); num(line + slen(line), p->x);
+    scat(line, "|"); num(line + slen(line), p->y);
+    scat(line, "|"); num(line + slen(line), p->cx);
+    scat(line, "|"); num(line + slen(line), p->cy);
+    scat(line, "|"); num(line + slen(line), st);
+}
 static void save_list(void)
 {
     char key[6];
@@ -337,12 +357,7 @@ static void save_list(void)
         if (p->h)                       /* noch nicht offen: wie geladen */
             p->st = GuiIsIconic(p->h) ? 1 : GuiIsZoomed(p->h) ? 2 : 0;
         num(key, i + 1);
-        scpy(line, p->name, sizeof(line));
-        scat(line, "|"); num(line + slen(line), p->x);
-        scat(line, "|"); num(line + slen(line), p->y);
-        scat(line, "|"); num(line + slen(line), p->cx);
-        scat(line, "|"); num(line + slen(line), p->cy);
-        scat(line, "|"); num(line + slen(line), p->st);
+        put_geo(p->name, p, p->st);
         GuiWriteProfile(INI, "Gruppen", key, line);
     }
 }
@@ -671,9 +686,26 @@ static void set_sy(HWND h, short gi, short y)
     GuiSetScrollPos(h, SB_VERT, y, 1);
     GuiInvalidateRect(h, 0, 1);
 }
+
+/* Auswahl in den sichtbaren Teil der Gruppe rollen (auch neue Symbole) */
+static void show_sel(short gi)
+{
+    HWND h = g[gi].h;
+    RECT r, cr;
+    if (!h || g[gi].sel < 0 || GuiIsIconic(h))
+        return;
+    cell(h, g[gi].sel, &r);
+    GuiGetClientRect(h, &cr);
+    if (r.top < 4)
+        set_sy(h, gi, g[gi].sy + r.top - 4);
+    else if (r.bottom > cr.bottom)
+        set_sy(h, gi, g[gi].sy + r.bottom - cr.bottom);
+}
 /* Gruppe neu zeichnen (Inhalt geaendert): Leiste nachziehen */
 static void grp_inval(short gi)
 {
+    if (g[gi].sel < 0 && g[gi].n)       /* war leer: Eingabetaste und     */
+        g[gi].sel = 0;                  /* Eigenschaften gehen gleich     */
     if (!g[gi].h)
         return;
     sb_upd(g[gi].h, gi);
@@ -691,7 +723,10 @@ static short is_shell(const char *cmd)
 {
     char n[14];
     short i, k = 0;
-    for (i = 0; cmd[i] && cmd[i] != ' '; i++) {
+    char e = ' ';
+    if (*cmd == '"')                    /* "C:\X Y\PROG.EXE"             */
+        e = *cmd++;
+    for (i = 0; cmd[i] && cmd[i] != e; i++) {
         if (cmd[i] == '\\' || cmd[i] == ':')
             k = 0;
         else if (k < sizeof(n) - 1)
@@ -705,6 +740,10 @@ static const char *start_dir(struct item *it)
 {
     static char d[80];
     short k, e = -1;
+    const char *c = it->cmd;
+    char q = ' ';
+    if (*c == '"')
+        q = *c++;
     if (it->dir[0])
         return it->dir;
     if (is_shell(it->cmd)) {
@@ -713,8 +752,8 @@ static const char *start_dir(struct item *it)
         scpy(d + 1, ":\\", sizeof(d) - 1);
         return d;
     }
-    for (k = 0; it->cmd[k] && it->cmd[k] != ' ' && k < sizeof(d) - 1; k++) {
-        d[k] = it->cmd[k];
+    for (k = 0; c[k] && c[k] != q && k < sizeof(d) - 1; k++) {
+        d[k] = c[k];
         if (d[k] == '\\')
             e = k;
     }
@@ -725,10 +764,12 @@ static const char *start_dir(struct item *it)
     d[e] = 0;
     return d;
 }
+static short vname(char *o, const char *c);
 static void start(struct item *it)
 {
     WORD r;
-    if (ends_with(it->cmd, ".CMD")) {          /* Stapeldatei von CMD   */
+    vname(tmp, it->cmd);
+    if (ends_with(tmp, ".CMD")) {              /* Stapeldatei von CMD   */
         scpy(line, "CMD.EXE /C ", sizeof(line));
         scat(line, it->cmd);
     } else if (ieq(it->cmd, "COMMAND.COM") || ieq(it->cmd, "COMMAND")) {
@@ -999,17 +1040,11 @@ static long grpproc(HWND h, WORD m, WORD wp, DWORD lp)
         }
         if (s < 0) s = 0;
         if (s != g[gi].sel) {
-            RECT r, cr;
             inv_item(h, g[gi].sel);
             g[gi].sel = s;
             inv_item(h, s);
-            cell(h, s, &r);                     /* Auswahl sichtbar halten */
-            GuiGetClientRect(h, &cr);
-            if (r.top < 4)
-                set_sy(h, gi, g[gi].sy + r.top - 4);
-            else if (r.bottom > cr.bottom)
-                set_sy(h, gi, g[gi].sy + r.bottom - cr.bottom);
         }
+        show_sel(gi);
         return 0;
     }
     case WM_SYSKEYDOWN:                         /* Alt+Eingabe: Eigenschaften */
@@ -1386,8 +1421,12 @@ static long pproc(HWND h, WORD m, WORD wp, DWORD lp)
         GuiGetDlgItemText(h, 12, d2, sizeof(d2));
         if (!d3[0]) {                           /* Vorgabe: das Programm */
             short i;
-            for (i = 0; d2[i] && d2[i] != ' ' && i < (short)sizeof(d3) - 1; i++)
-                d3[i] = d2[i];
+            const char *c = d2;
+            char q = ' ';
+            if (*c == '"')
+                q = *c++;
+            for (i = 0; c[i] && c[i] != q && i < (short)sizeof(d3) - 1; i++)
+                d3[i] = c[i];
             d3[i] = 0;
             didx = 0;
         }
@@ -1567,12 +1606,15 @@ static short denied(void)
     return 1;
 }
 
+static WORD rl_gen;                     /* zaehlt mit: ein Dialog, der dabei
+                                           offen war, kennt nur den alten Stand */
 static void cmd_neu(void)
 {
     short gi = active_grp();
+    WORD gen = rl_gen;                  /* Setup legt gerade Gruppen an? */
     dsel = gi >= 0 ? 1 : 0;
     d1[0] = d2[0] = d3[0] = 0;
-    if (dlg_neu() != IDOK)
+    if (dlg_neu() != IDOK || gen != rl_gen)
         return;
     if (dsel == 0 && r_edit >= 1) {
         denied();
@@ -1588,7 +1630,7 @@ static void cmd_neu(void)
             return;
         }
         d1[0] = 0;
-        if (dlg_field("Neue Gruppe", "&Name der Gruppe:") != IDOK || !d1[0])
+        if (dlg_field("Neue Gruppe", "&Name der Gruppe:") != IDOK || !d1[0] || ng >= NGRP)
             return;
         gi = ng++;
         scpy(g[gi].name, d1, sizeof(g[gi].name));
@@ -1613,19 +1655,21 @@ static void cmd_neu(void)
     scpy(d5, "Keine", sizeof(d5));
     dmin = 0;
     didx = 0;
-    if (dlg_item("Neues Programm") != IDOK || !d2[0])
+    if (dlg_item("Neues Programm") != IDOK || !d2[0] || gen != rl_gen)
         return;
     add_item(gi, "", "", "", 0);
     dlg_to(&IT(gi, g[gi].n - 1));
     g[gi].sel = g[gi].n - 1;
     save_grp(gi);
     grp_inval(gi);
+    show_sel(gi);
     hk_all();
 }
 
 static void cmd_eigen(void)
 {
     short gi = active_grp(), s;
+    WORD gen = rl_gen;
     struct item *it;
     if (gi < 0)
         return;
@@ -1636,7 +1680,7 @@ static void cmd_eigen(void)
             return;
         }
         scpy(d1, g[gi].name, sizeof(d1));
-        if (dlg_field("Gruppe", "&Name der Gruppe:") == IDOK && d1[0]) {
+        if (dlg_field("Gruppe", "&Name der Gruppe:") == IDOK && d1[0] && gen == rl_gen) {
             scpy(g[gi].name, d1, sizeof(g[gi].name));
             GuiSetWindowText(g[gi].h, d1);
             save_list();
@@ -1645,7 +1689,7 @@ static void cmd_eigen(void)
     }
     it = &IT(gi, s);
     dlg_from(it);
-    if (dlg_item("Programmeigenschaften") != IDOK || !d2[0] || r_edit >= 4)
+    if (dlg_item("Programmeigenschaften") != IDOK || !d2[0] || r_edit >= 4 || gen != rl_gen)
         return;
     if (r_edit >= 3)                            /* Befehlszeile fest     */
         scpy(d2, it->cmd, sizeof(d2));
@@ -1661,6 +1705,7 @@ static void cmd_eigen(void)
 static void cmd_loeschen(void)
 {
     short gi = active_grp(), s, i;
+    WORD gen = rl_gen;
     if (gi < 0)
         return;
     s = sel_of(gi);
@@ -1672,7 +1717,8 @@ static void cmd_loeschen(void)
         scpy(tmp, "Programm \"", sizeof(tmp));
         scat(tmp, IT(gi, s).title);
         scat(tmp, "\" l\xF6schen?");
-        if (GuiMessageBox(hframe, tmp, "L\xF6schen", MB_YESNO | MB_ICONQUESTION) != IDYES)
+        if (GuiMessageBox(hframe, tmp, "L\xF6schen", MB_YESNO | MB_ICONQUESTION) != IDYES ||
+            gen != rl_gen)
             return;
         if (IT(gi, s).hi)
             GuiDestroyIcon(IT(gi, s).hi);
@@ -1689,9 +1735,13 @@ static void cmd_loeschen(void)
     scpy(tmp, "Gruppe \"", sizeof(tmp));
     scat(tmp, g[gi].name);
     scat(tmp, "\" mit allen Eintr\xE4gen l\xF6schen?");
-    if (GuiMessageBox(hframe, tmp, "L\xF6schen", MB_YESNO | MB_ICONQUESTION) != IDYES)
+    if (GuiMessageBox(hframe, tmp, "L\xF6schen", MB_YESNO | MB_ICONQUESTION) != IDYES ||
+            gen != rl_gen)
         return;
     GuiSendMessage(hclient, WM_MDIDESTROY, g[gi].h, 0);
+    for (i = 0; i < g[gi].n; i++)               /* Symbole freigeben     */
+        if (IT(gi, i).hi)
+            GuiDestroyIcon(IT(gi, i).hi);
     for (i = gi; i < ng - 1; i++) {
         bcpy(&g[i], &g[i + 1], sizeof(struct grp));
         save_grp(i);
@@ -1709,6 +1759,7 @@ static void cmd_movecopy(short copy)
 {
     struct dlgb d;
     short gi = active_grp(), s, to;
+    WORD gen = rl_gen;
     if (gi < 0 || (s = sel_of(gi)) < 0)
         return;
     if (r_edit >= 2) {
@@ -1728,7 +1779,7 @@ static void cmd_movecopy(short copy)
     okcancel(&d, 62, 220);
     d1[0] = d2[0] = d3[0] = 0;
     dcomb = gi;
-    if (GuiDialogBox(tpl, d.n, hframe, dproc, 0) != IDOK) {
+    if (GuiDialogBox(tpl, d.n, hframe, dproc, 0) != IDOK || gen != rl_gen) {
         dcomb = -1;
         return;
     }
@@ -1824,6 +1875,27 @@ static void cmd_ausf(void)
 static void reload(void)
 {
     short i, k;
+    const char *s;
+    static char nm[40];
+    char key[6], st[8];
+    rl_gen++;
+    /* verschobene Gruppen behalten ihre Lage, auch wenn sie noch nicht
+       gesichert ist (31.12.2026) */
+    for (i = 0; i < ng; i++)
+        grp_rect(i);
+    for (k = 0; k < NGRP; k++) {
+        num(key, k + 1);
+        if (!GuiGetProfile(INI, "Gruppen", key, "", line, sizeof(line)))
+            break;
+        s = field(line, nm, sizeof(nm));
+        if ((i = find_grp(nm)) < 0 || !g[i].h)
+            continue;
+        s = field(s, st, 8); s = field(s, st, 8);
+        s = field(s, st, 8); s = field(s, st, 8);
+        field(s, st, 8);                        /* Zustand bleibt        */
+        put_geo(g[i].name, &g[i], atoi_(st));
+        GuiWriteProfile(INI, "Gruppen", key, line);
+    }
     for (i = 0; i < ng; i++) {
         for (k = 0; k < g[i].n; k++)
             if (IT(i, k).hi) {
@@ -1972,8 +2044,10 @@ static short imp_grp(const char *path)
     if (n > 64)
         n = 64;
     if ((gi = find_grp(nm)) < 0) {
-        if (ng >= NGRP)
+        if (ng >= NGRP) {
+            imp_full = 1;
             goto aus;
+        }
         gi = ng++;
         neu = 1;
         scpy(g[gi].name, nm, sizeof(g[gi].name));
@@ -2066,7 +2140,7 @@ static void imp_file(const char *path)
     static char ini[80], gp[80];
     char key[10];
     short i, nl = 0;
-    imp_g = imp_i = 0;
+    imp_g = imp_i = imp_full = 0;
     set_gdir(path);
     if (ends_with(path, ".GRP"))
         imp_grp(path);
@@ -2118,8 +2192,8 @@ static void cmd_import(void)
     scat(line, " neue Gruppe(n), ");
     num(line + slen(line), imp_i);
     scat(line, " Programm(e).");
-    if (ng >= NGRP)
-        scat(line, "\nWeitere Gruppen passen nicht (h\xF6" "chstens 20).");
+    if (imp_full)
+        scat(line, "\nF\xFCr den Rest ist kein Platz (20 Gruppen, 192 Programme).");
     GuiMessageBox(hframe, line, "Programme", MB_OK | MB_ICONINFORMATION);
 }
 
@@ -2190,14 +2264,16 @@ static void hotkey(WORD id)
     static struct gtask t;
     short gi = (short)((id - 1) / NITEM), k = (short)((id - 1) % NITEM), i, b = 0, e;
     struct item *it;
-    char mn[9];
+    char mn[9], q = ' ';
     if (!id || gi >= ng || k >= g[gi].n)
         return;
     it = &IT(gi, k);
-    for (i = 0; it->cmd[i] && it->cmd[i] != ' '; i++)
+    if (it->cmd[0] == '"')
+        q = '"', b = 1;
+    for (i = b; it->cmd[i] && it->cmd[i] != q; i++)
         if (it->cmd[i] == '\\' || it->cmd[i] == ':')
             b = i + 1;
-    for (e = b; it->cmd[e] && it->cmd[e] != ' ' && it->cmd[e] != '.' && e - b < 8; e++)
+    for (e = b; it->cmd[e] && it->cmd[e] != q && it->cmd[e] != '.' && e - b < 8; e++)
         mn[e - b] = it->cmd[e];
     mn[e - b] = 0;
     for (i = 0; i < 64 && GuiTaskInfo(i, &t); i++)

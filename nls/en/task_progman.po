@@ -280,9 +280,6 @@ msgstr " new group(s), "
 msgid " Programm(e)."
 msgstr " program(s)."
 
-msgid "\nWeitere Gruppen passen nicht (h÷chstens 20)."
-msgstr "\nMore groups do not fit (at most 20)."
-
 msgid "Restrictions"
 msgstr "Restrictions"
 
