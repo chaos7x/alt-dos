@@ -2262,3 +2262,17 @@ void act_flush(int t)
         i = k->qh;
     }
 }
+/* Liegt noch ein WM_ACTIVATEAPP in der Schlange, bekommt das Programm es,
+   bevor es selbst ein Fenster aktiviert: unter Windows kaeme es sofort. Die
+   Kurzuebersicht von PowerPoint 4 hielt sich sonst fuer aktiv und gleich
+   danach fuer abgemeldet (Farben weg, 31.12.2026) */
+void act_apps(int t)
+{
+    struct wtask *k = &wt[t];
+    WORD i;
+    for (i = k->qh; i != k->qt; i = (i + 1) % NQ)
+        if (TQ(k)[i].message == 0x001C) {
+            act_flush(t);
+            return;
+        }
+}
