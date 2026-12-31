@@ -3257,7 +3257,7 @@ maßgeblich sind die Listen in build.sh):
 | 4 `atdos-fd4.img` | Schriften der Oberfläche, WINHELP, TASKMGR, weitere Werkzeuge (REG, SED …), weitere Netzkarten, VirtIO-Dienste, MGA |
 | 5 `atdos-fd5.img` | TCPIP und Netzprogramme, USB, exFAT, W32/CIRRUS/S3VIRGE/MACH64, EMU387, PCMCIA, ECC, VNE2000, NetBIOS, OS/2-DLLs, GW-BASIC, NOTEPAD (seit 22.12.2026), übrige GUI-Programme |
 | 6 `atdos-fd6.img` | seit 23.12.2026 (Platz für die englischen Texte): PROGMAN, BACKUP/RESTORE, Domänenanmeldung (LOGON, KINIT), DIG, COREFONT, Systemklänge, seit 6.9 SNTP und UPTIME; seit 6.8 WIN16.DLL, seit 6.9 W16PROC |
-| 7 `atdos-fd7.img` | seit 26.12.2026 (6.8, die anderen waren voll): Zubehör der Oberfläche – WRITE, RECORDER, CALENDAR, TERMINAL, CHARMAP, SOL, CLIPBRD, PACKAGER, CTLMIDI, CTLAWE, die Hilfe ATDOSDE.HLP/ATDOSEN.HLP; dazu DISKMAN und DEVMGR |
+| 7 `atdos-fd7.img` | seit 26.12.2026 (6.8, die anderen waren voll): Zubehör der Oberfläche – WRITE, RECORDER, CALENDAR, TERMINAL, CHARMAP, SOL, CLIPBRD, PACKAGER, CTLMIDI, CTLAWE, die Hilfe ATDOSDE.HLP/ATDOSEN.HLP; dazu DISKMAN und DEVMGR, seit 6.10 TREE |
 | 8 `atdos-fd8.img` | seit 29.12.2026 (6.9, die anderen waren voll): `S3.SYS` und `S3.GDR` für die älteren S3-Karten, `VMSVGA.SYS`, `TDFX.SYS` und `TDFX.GDR` für 3dfx; von den anderen herüber, damit dort wieder Platz ist: Ton und Medien (PLAY, MIXER, SOUNDREC, CDPLAYER, MEDIA, CODECS, CTLCODEC, die Dekoder), SSH-Server, CURL, TCPDUMP, WHOIS, NC, WATCH, POPUP, DOMJOIN, GPUPDATE, Kartei, Reversi, Minesweeper; Neues hierher |
 
 Alle tragen im Stamm `SETUP.ID` (Nummer, belegte KB je Diskette –
@@ -3274,6 +3274,19 @@ z. B. `V6.8 63`). Startet man von Diskette 1, ruft `AUTOEXEC.CMD`
    Diskette 1, eine vorhandene Linux-Partition (83h) wird so auch Ziel.
    exFAT ist kein Ziel (Patente). Einzelheiten in `docs/EXT-SCHREIBEN.md`
    „SETUP: Dateisystem wählen“.
+   **Liegt schon ein AT-DOS auf dem Ziel** (6.10, 31.12.2026, gewünscht),
+   fragt SETUP zuerst: „AT-DOS aktualisieren“ (Vorgabe) oder „AT-DOS neu
+   einrichten“. Aktualisieren lässt das Dateisystem, wie es ist (Umwandeln in
+   HPFS: neu einrichten oder später `CONVERT`). Neu einrichten zeigt die Liste
+   der Dateisysteme. Bei „Nicht formatieren“ bleiben eigene Dateien liegen, und
+   CONFIG.SYS, AUTOEXEC.CMD, die Registry (`\DOS\SYSTEM\CONFIG`), WIN.INI,
+   SYSTEM.INI, die Programmgruppen und die übrigen INI-Dateien der Oberfläche
+   wandern nach `\DOS\BACKUP.001` (danach .002 …). Rechnername, Domäne,
+   Firewall, Netzlaufwerke, Zeitplan und DOSBOX.INI bleiben. ESC führt
+   zurück zur Frage. Startet SETUP vom Ziellaufwerk selbst, aktualisiert es nur.
+   Geprüft in QEMU (Setup-CD): aktualisiert, neu ohne Formatieren, mit
+   FAT32 und ext3 formatiert, in HPFS umgewandelt, jeweils gestartet und das
+   Dateisystem geprüft, dazu Englisch.
    Seit 15.12.2026 lädt SETUP dafür `HPFS.IFS` von Diskette 1 (dort
    auch `UHPFS.EXE`, `HPFSBOOT.BIN`, `UEXT.EXE`) und richtet AT-DOS
    direkt auf HPFS ein oder aktualisiert es dort; vorher fehlte UHPFS

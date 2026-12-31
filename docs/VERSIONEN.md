@@ -39,6 +39,9 @@ Vorgesehen: `docs/FAHRPLAN.md` „6.10“. Schon auf `main`:
 - NVMe-Platten: `NVME.SYS` samt Setup und Start über das BIOS (`docs/TREIBER.md`;
   geprüft in QEMU).
 - HPFS bis 64 GB statt 32 GB (FORMAT, CHKDSK, UGROW, SETUP; auch in 6.9; `docs/HPFS-NTFS.md`).
+- SETUP fragt bei vorhandenem AT-DOS, ob es aktualisieren oder neu einrichten
+  soll, dort auf Wunsch mit Formatieren (auch in 5.10; `docs/FUNKTIONEN.md`
+  „Setup-Disketten“; geprüft in QEMU).
 - USB 3: `XHCI.SYS` für neuere Rechner, VMware und Proxmox (`docs/USB.md`; geprüft in QEMU).
 
 AT-DOS 6.9 (28. bis 31.12.2026 auf `main`, seitdem Zweig `6.9`):
