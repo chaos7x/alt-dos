@@ -457,6 +457,9 @@ Weiterarbeit der 286-Linie (freigegeben: `5.0` bis `5.8.1`, neueste: `v5.8.1`).
   MS-MPEG4 v2 (`.AVI`, auch in einer `.MPG`) und die Musikdateien
   der Medienwiedergabe; Vollbild, Einzelbild vor und zurück, Timecode, Sprung
   auf Zeit oder Bild; `PLAYER Datei` spielt gleich; `docs/MEDIEN.md`
+- Vorschaubilder von Filmen im Datei-Manager (6.10): Feld unter dem
+  Verzeichnisbaum, geholt von `THUMB.EXE` im Hintergrund, abschaltbar;
+  `docs/MEDIEN.md` „Vorschaubilder“
 - Druck-Manager (`PRINTMAN.EXE`, 6.6, eigener Entwurf nach dem Vorbild
   von Windows 3.1, FX-Prozess): Warteschlange von PRINT je Anschluss mit
   Drucker (Standarddrucker mit „(Standard)“) und Zustand

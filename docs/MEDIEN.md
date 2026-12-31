@@ -17,7 +17,7 @@ wie die Teile zusammenhängen, was fertig ist und wie geprüft wird.
 | DivX 3, MS-MPEG4 v2 | `codec/msmpeg4/` → `MSMPEG4.COD` | fertig, QEMU |
 | Dateileser AVI | `codec/rd/avi.c` → `AVI.RDR` | fertig, QEMU |
 | AC-3 | `codec/av/` → `AV.COD` | fertig, QEMU und 86Box (`docs/CODEC-AV.md`) |
-| Vorschaubilder im Datei-Manager | | offen |
+| Vorschaubilder im Datei-Manager | `apps/task_thumb.c` → `THUMB.EXE`, `apps/task_winfile.c` | fertig, QEMU und 86Box |
 
 Leser und Dekoder sind angemeldet; `MPEG.RDR` und `MPEG1.COD` liegen auf
 Diskette 8, `AVI.RDR` und `MSMPEG4.COD` auf Diskette 5. Zu sehen
@@ -171,6 +171,29 @@ Falle: Ein Mausklick auf ein Kindfenster gibt ihm den Fokus (gui/user.c), die
 Tasten kommen dann nicht mehr im Hauptfenster an. Der Player gibt den Fokus
 bei `WM_SETFOCUS` zurück.
 
+### Vorschaubilder
+
+Liegt im Ordner ein Film, zeigt der Datei-Manager (Ansicht „Baum und
+Verzeichnis“) unter dem Baum ein Feld für die Vorschau: ein Bild von höchstens
+144×108 Punkten, darunter Größe und Laufzeit. Es erscheint, wenn die Auswahl
+0,4 s auf einem Film steht; „Optionen/Filmvorschau“ schaltet es ab
+(`ATFILE.INI`, `Filmvorschau=0`).
+
+Das Bild holt ein eigenes kleines Programm im Hintergrund, `THUMB.EXE`
+(`\DOS\SYSTEM`, Diskette 6), mit Klasse „nur im Leerlauf“ (`PRTYC_IDLE`). Der
+Datei-Manager lädt so weder Leser noch Dekoder, ein kaputter Film oder ein
+langsames Netzlaufwerk hält ihn nicht auf, und geht der Benutzer weiter, beendet
+er es einfach. Übergeben wird in einem gemeinsamen Segment, das dem
+Datei-Manager gehört (`include/thumb.h`).
+
+THUMB springt auf ein Achtel des Films und nimmt das vollständige Bild davor
+(`nearkey` in `medlib.h`, sonst wären bis zu einigen hundert Bildern zu
+dekodieren); ist es einfarbig (Schwarzbild), folgen ein Drittel und die Hälfte.
+Den Ton öffnet es nicht (`mute`). Die letzten acht Bilder bleiben im Speicher (in
+High Color je 31 KB), solange Datei, Größe, Datum und Bildschirmmodus gleich
+sind; auf die Platte kommt nichts. Ohne Dekoder (Cinepak, Indeo) steht dort „Keine
+Vorschau“.
+
 ## Prüfung
 
 `tests/codec/video.sh` (Linux, `gcc -m32`, ffmpeg) erzeugt Filme und prüft den
@@ -215,6 +238,12 @@ flüssig, Last laut Task-Manager 61 % im Fenster und 95 % im Vollbild. DivX 3
 352×288 mit 25 Bildern: 53 % und 96 % mit MP3 mono, 53 % und 93 % mit AC-3 5.1
 (Testbild). Pentium 75 mit 16 MB und derselben Karte: DivX 3 mit MP3 läuft,
 der Rechner ist aber voll ausgelastet (ausgelassene Bilder nicht gezählt).
+
+Vorschaubilder (31.12.2026): QEMU mit DivX 3, AC-3-Ton, MPEG-1, Cinepak und einer
+kaputten Datei; schnelles Blättern durch die Liste bricht laufende Aufträge ab,
+nach neun Durchgängen ist nach dem Ende der Oberfläche genauso viel Speicher
+belegt wie nach zweien. 86Box: auf dem Pentium II/233 und dem Pentium 75 (High
+Color) steht das Bild spätestens fünf Sekunden nach der Auswahl.
 
 Noch nicht geprüft: MPEG-1 von anderen Verdichtern als ffmpeg,
 Wechsel des Bildschirmmodus bei laufendem Film.

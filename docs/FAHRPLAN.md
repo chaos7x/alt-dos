@@ -374,7 +374,7 @@ Disketten.
 
 Entscheidung des Nutzers (30.12.2026): „6.9 ist für audio. Video kommt 6.10“.
 Begonnen am 31.12.2026: MPEG-1, die Medien-Bibliothek und der Filmplayer sind
-fertig, ebenso DivX 3 und AVI; ebenso AC-3; es fehlen die Vorschaubilder (Stand `docs/MEDIEN.md`). Daneben legt die 6.10 die
+fertig, ebenso DivX 3, AVI, AC-3 und die Vorschaubilder im Datei-Manager (Stand `docs/MEDIEN.md`). Daneben legt die 6.10 die
 Grafikschnittstelle endgültig fest (Abschnitt „Trennung von Kernel und Subsystemen“, `docs/DDI.md`).
 
 - **Zuerst die Medien-Bibliothek** (Entscheidung des Nutzers, 30.12.2026: „Ja,
@@ -426,8 +426,9 @@ Grafikschnittstelle endgültig fest (Abschnitt „Trennung von Kernel und Subsys
   zur 6.10“): ein Bild aus dem Video über die Medien-Bibliothek (Schlüsselbild
   suchen, eines dekodieren, verkleinern). Nur auf Anforderung oder im Leerlauf,
   in eigenem Thread und abbrechbar, damit WINFILE auf langsamen Rechnern und
-  Netzlaufwerken nicht stockt. Beim Entwurf zu klären: wo die Vorschau
-  erscheint und ob fertige Bilder aufgehoben werden.
+  Netzlaufwerken nicht stockt. Fertig 31.12.2026: Feld unter dem
+  Verzeichnisbaum, eigenes Hilfsprogramm statt Thread, die letzten acht Bilder
+  nur im Speicher (`docs/MEDIEN.md` „Vorschaubilder“).
 - **Schneiden und Export** gehören zusammen und in die 7.x (Nutzer,
   30.12.2026: „Das erwarte ich auch nicht von der 6“, „Export gehört auch
   dazu“); kein Auftrag. Ohne neu zu verdichten geht Schneiden nur an

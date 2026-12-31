@@ -520,7 +520,8 @@ umrahmt, „Mausaktion bestätigen“ fragt vorher. Nach jeder Änderung zieht
 `copy_file`/`walk_tree` aus util.c, „Datei ersetzen?“ je nach Bestätigen.
 Zuordnungen in WIN.INI `[Extensions]` wie Windows, eingebaut NOTIZEN für
 Textendungen. Einstellungen und offene Fenster (Lage, Teilung, Ansicht,
-Ordner) in `ATFILE.INI` im Windows-Verzeichnis der GUI.
+Ordner) in `ATFILE.INI` im Windows-Verzeichnis der GUI. Vorschaubilder von
+Filmen unter dem Baum seit 6.10: `docs/MEDIEN.md` „Vorschaubilder“.
 
 Dabei behoben: Strg+C beendete die ganze Oberfläche – der Kernel schickte
 das Abbruchsignal an den ersten Task der Sitzung (oft GUI.EXE). Neu

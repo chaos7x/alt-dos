@@ -436,7 +436,7 @@ HELPAPPS="pifedit progman winfile notepad clock calc sysinfo control taskmgr pri
 GUIAPPS="gtest fapi32w progman winfile notepad clock calc sysinfo conhost control colors taskmgr printman winhelp regedit pifedit charmap sol reversi winmine terminal calendar recorder write soundrec cdplayer media player atsaver ctlsys ctldesk ctlmidi ctlawe ctlcodec diskman devmgr cfgedit popup clipbrd cliptest"        # Programme der Oberflaeche (atgui.o, mkfx --gui)
 XZAPPS="xz unxz xzcat"                          # xz-Format (lzma.c, lzmaenc.c)
 TXTAPPS="split cmp paste comm nl fold tac column stat watch file iconv"  # kleine Textwerkzeuge (targ.h)
-UTILAPPS="fapi32s $ARCAPPS $BZAPPS $XZAPPS $TXTAPPS w16proc lspci newhw dd tcpdump $LZHAPPS cliptest 7zdec 7za attrib move deltree tree label choice sort fc xcopy format sys edit mode mousetst graphics fputest fpt busy joytest fdisk cfdisk diskcopy subst join ansi fm diskcomp comp replace expand compress cut head tail wc uniq tr cat strings md5sum sha1sum hexdump xxd dmesg fragtest swptest semtest shrtest nptest thrtest ipctest os2ntest nbftest $GUIAPPS play codecs mixer undel ugrow scandisk msd print at backup restore defrag setver vesa vdemo taskman convert aweload eject cdplay devload loop packdisk setup addons ping ipconfig nslookup dig nc netstat firewall mkdosimg wget ftp lpr telnet sntp netbios smbcli net kinit klist kdestroy ssh sftp scp sshkey domjoin logon gpupdate hostname net1 sshd sshsrv sshuser sshdom ps kill pstree top diff patch tracert arp route whois curl where du df touch tee xargs seq sleep share timeout uptime free lsof power uname base64 sha256sum sed hexedit corefont regsrv reg qemuga"
+UTILAPPS="fapi32s thumb $ARCAPPS $BZAPPS $XZAPPS $TXTAPPS w16proc lspci newhw dd tcpdump $LZHAPPS cliptest 7zdec 7za attrib move deltree tree label choice sort fc xcopy format sys edit mode mousetst graphics fputest fpt busy joytest fdisk cfdisk diskcopy subst join ansi fm diskcomp comp replace expand compress cut head tail wc uniq tr cat strings md5sum sha1sum hexdump xxd dmesg fragtest swptest semtest shrtest nptest thrtest ipctest os2ntest nbftest $GUIAPPS play codecs mixer undel ugrow scandisk msd print at backup restore defrag setver vesa vdemo taskman convert aweload eject cdplay devload loop packdisk setup addons ping ipconfig nslookup dig nc netstat firewall mkdosimg wget ftp lpr telnet sntp netbios smbcli net kinit klist kdestroy ssh sftp scp sshkey domjoin logon gpupdate hostname net1 sshd sshsrv sshuser sshdom ps kill pstree top diff patch tracert arp route whois curl where du df touch tee xargs seq sleep share timeout uptime free lsof power uname base64 sha256sum sed hexedit corefont regsrv reg qemuga"
 wcc $CFLAGS -fo=$B/util.o apps/util.c
 # Programme der Oberflaeche: eigene Schnittstelle zu GUI.EXE (docs/GUI-NATIV.md)
 python3 tools/mknative.py gui/native.txt gui $B
@@ -574,9 +574,9 @@ for t in cmd keyb a b c mem more find grep less chkdsk ufat ufat32 uhpfs uexfat 
     case " $ACCAPPS " in *" $t "*) U="$U file $B/acc.o file $B/lmath.o" ;; esac      # Zubehoer (acc.h)
     [ $t = reversi ] && U="$U file $B/othello.o"
     case " net logon popup nbftest " in *" $t "*) U="$U file $B/nbapi.o" ;; esac        # NetBios*, Mailslots (docs/NETBIOS-BOX.md)
-    case " play media player codecs ctlcodec " in *" $t "*) U="$U file $B/codstr.o file $B/codreg.o file $B/codblk.o file $B/codthk.o file $B/lmath.o" ;; esac   # Codec-Dienst (docs/CODEC.md)
-    case " play media player " in *" $t "*) U="$U file $B/medlib.o" ;; esac
-    case " player " in *" $t "*) U="$U file $B/guivid.o" ;; esac
+    case " play media player thumb codecs ctlcodec " in *" $t "*) U="$U file $B/codstr.o file $B/codreg.o file $B/codblk.o file $B/codthk.o file $B/lmath.o" ;; esac   # Codec-Dienst (docs/CODEC.md)
+    case " play media player thumb " in *" $t "*) U="$U file $B/medlib.o" ;; esac
+    case " player winfile " in *" $t "*) U="$U file $B/guivid.o" ;; esac
     case " codecs ctlcodec " in *" $t "*) U="$U file $B/codedit.o file $B/regcli.o" ;; esac
     [ $t = fapi32w ] && U="$U file $B/f32dsp.o file $B/guiclip.o"
     case $t in fapi32s|fapi32w) U="$U file $B/f32thk.o file $B/codthk.o file $B/utf.o file $B/lmath.o" ;; esac   # FAPI32 (docs/FAPI32S.md)
@@ -701,7 +701,7 @@ nasm -f bin -DCOM apps/fpt.asm -o $B/fptv86.com
 BINDAPPS="split cmp paste comm nl fold tac column iconv file semtest share $ARCAPPS $BZAPPS $XZAPPS $LZHAPPS 7zdec 7za setver hostname dig nslookup more find grep less sort fc comp cut head tail wc uniq tr cat strings md5sum sha1sum hexdump xxd expand compress edit fm tree attrib graphics xcopy move deltree choice replace label msd dmesg"
 # Programme, die lange Namen sauber verarbeiten (FX_FLAG_LONGNAMES); alle
 # anderen bekommen bei der Dateisuche nur 8.3-Namen (wie OS/2 1.2)
-LFNAPPS="fapi32s fapi32w $TXTAPPS $ARCAPPS $BZAPPS $XZAPPS $LZHAPPS 7zdec 7za diff patch cmd attrib tree deltree grep print backup restore xcopy move join edit fm comp replace expand compress cut head tail wc uniq tr cat strings md5sum sha1sum hexdump xxd packdisk play wget curl ftp lpr smbcli sftp scp where du touch tee sed hexedit base64 sha256sum setup addons lsof sys sshsrv undel"
+LFNAPPS="fapi32s thumb fapi32w $TXTAPPS $ARCAPPS $BZAPPS $XZAPPS $LZHAPPS 7zdec 7za diff patch cmd attrib tree deltree grep print backup restore xcopy move join edit fm comp replace expand compress cut head tail wc uniq tr cat strings md5sum sha1sum hexdump xxd packdisk play wget curl ftp lpr smbcli sftp scp where du touch tee sed hexedit base64 sha256sum setup addons lsof sys sshsrv undel"
 wcc $CFLAGS -fo=$B/polcli.o apps/polcli.c    # Richtlinien lesen (CMD, TASKMAN, TASKMGR, SNTP)
 # Symbole der eigenen GUI-Programme (eigene Zeichnungen, tools/mkicons.py)
 # stecken seit 17.12.2026 im Programm selbst (Ressourcenteil im FX-Format,
@@ -1554,6 +1554,7 @@ HDDOS6="$B/task_uptime.exe UPTIME.EXE  $B/task_sntp.exe SNTP.EXE  $B/task_backup
        $B/STAR.WAV STAR.WAV  $B/ATSTART.WAV ATSTART.WAV  $B/ATEND.WAV ATEND.WAV"
 # CMP.EXE seit 28.12.2026 hier (BOXCODE.BIN wuchs, Diskette 7 war voll)
 HDDOS6="$HDDOS6  $B/task_cmp.exe CMP.EXE"
+HDSYS6="$HDSYS6  $B/task_thumb.exe THUMB.EXE"
 HDDOS6="$HDDOS6  $B/task_defrag.exe DEFRAG.EXE  $B/task_zoo.exe ZOO.EXE"  # von 8, AV.COD wuchs um AC-3 (31.12.)
 HDDOS6="$HDDOS6  $B/task_diskcomp.exe DISKCOMP.EXE  $B/task_eject.exe EJECT.EXE  $B/task_vesa.exe VESA.EXE"  # Diskette 1 war voll (31.12.)
 # Diskette 7 (26.12.2026, 6.8): Zubehoer der Oberflaeche - mit WRITE und

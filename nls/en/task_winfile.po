@@ -659,3 +659,12 @@ msgstr "Formatting is complete."
 
 msgid "Das Formatieren ist abgeschlossen.\n\nWeitere Diskette formatieren?"
 msgstr "Formatting is complete.\n\nFormat another disk?"
+
+msgid "&Filmvorschau"
+msgstr "Film &preview"
+
+msgid "Vorschau..."
+msgstr "Preview..."
+
+msgid "Keine Vorschau"
+msgstr "No preview"

@@ -56,6 +56,9 @@ struct md {
                                            angemeldeten, sonst 0             */
     unsigned char measure;              /* nur Ton, ohne Karte und so schnell es
                                            geht: ticks, smp                  */
+    unsigned char mute;                 /* Tonspur nicht oeffnen             */
+    unsigned char nearkey;              /* md_goto: das vollstaendige Bild davor
+                                           genuegt (Vorschau), das geht schnell */
     /* ---- fuer das Programm zum Lesen ---- */
     unsigned char state;                /* MDS_*                             */
     unsigned char seek;                 /* kann springen                     */

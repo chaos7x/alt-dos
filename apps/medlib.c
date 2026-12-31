@@ -386,7 +386,7 @@ static void video(void)
         }
         opt = 0;
         if (need) {
-            opt = CV_CATCH;
+            opt = m->nearkey ? CV_SKIPB : CV_CATCH;
             VREQ(m)->pts.lo = m->target;
             VREQ(m)->pts.hi = 0;
         } else if (m->playing) {
@@ -1124,7 +1124,7 @@ unsigned md_open(struct md *m, const char *path)
                 if (m->verr)
                     cbx_close(&m->va);
                 m->hasv = !m->verr;
-            } else if (t.kind == RK_AUDIO && !m->hasa) {
+            } else if (t.kind == RK_AUDIO && !m->hasa && !m->mute) {
                 m->at = t;
                 m->ano = i;
                 m->aerr = decoder(m, &m->aa, &m->at, m->dec);
