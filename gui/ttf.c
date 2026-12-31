@@ -182,6 +182,12 @@ static WORD td_n;
 static BYTE td_ok;
 static BYTE fc_lst;                     /* Gesichter aus FONTS.LST      */
 static void lst_kill(void);
+static void fc_weg(WORD f);
+static void tfc_leer(void);
+static void rf_leer(int i);
+static BYTE __far fc_ref[NFACE];        /* AddFontResource darueber hinaus */
+static short __far fc_da;
+static BYTE tt_aus;                     /* WIN.INI [TrueType] TTEnable=0 */
 static int f_open(int face)
 {
     if (fh != 0xFFFF && fh_face == face)
@@ -297,22 +303,47 @@ static int is_ttx(LPCSTR n, WORD l)
     return l > 4 && (!fstricmp(n + l - 4, ".TTF") || !fstricmp(n + l - 4, ".OTF"));
 }
 
-/* eine TTF-Datei (voller Pfad) als Gesicht aufnehmen -> Gesicht, -1 */
+/* Platz der Datei path: ihr alter (auch abgemeldet, fam leer) oder ein
+   neuer am Ende; -1 = keiner */
+static int fc_platz(LPCSTR path)
+{
+    WORD i;
+    if (fstrlen(path) > 63)
+        return -1;
+    for (i = 0; i < fc_n; i++)
+        if (!fstricmp(FC(i)->path, path))
+            return i;
+    return fc_room() ? fc_n : -1;
+}
+/* Gesicht i ist (wieder) da -> i */
+static int fc_neu(WORD i)
+{
+    if (i == fc_n)
+        fc_n++;
+    fc_ref[i] = 0;
+    tm_gen++;
+    return i;
+}
+
+/* eine TTF-Datei (voller Pfad) als Gesicht aufnehmen -> Gesicht, -1. Eine
+   abgemeldete wird neu gelesen: bis 30.12.2026 kam sie erst mit dem
+   naechsten Start der Oberflaeche wieder */
 static int add_ttf(LPCSTR path)
 {
     struct face FAR *f;
-    WORD i;
-    if (!fc_room() || fstrlen(path) > 63)
+    int i = fc_platz(path);
+    if (i < 0)
         return -1;
-    for (i = 0; i < fc_n; i++)                  /* schon bekannt         */
-        if (!fstricmp(FC(i)->path, path))
-            return FC(i)->fam[0] ? i : -1;
-    f = FC(fc_n);
+    if (i < fc_n && (FC(i)->fam[0] || tt_aus))  /* schon bekannt         */
+        return FC(i)->fam[0] ? i : -1;
+    if (i < fc_n && fc_lst)                     /* andere Datei? FONTS.LST und */
+        lst_kill();                             /* GLYPHS.DAT gelten nicht mehr */
+    f = FC(i);
     fmemset((void FAR *)f, 0, sizeof(*f));
     fstrncpy(f->path, path, sizeof(f->path));
-    if (fh_face == fc_n)                        /* frueher gescheitert: */
-        fh_face = 0xFE;                         /* neu oeffnen          */
-    if (f_open(fc_n))
+    if (fh_face == (BYTE)i)                     /* frueher gescheitert,  */
+        fh_face = 0xFE;                         /* abgemeldet: neu oeffnen */
+    if (f_open(i))
         return -1;
     {
         DWORD h = tbl("head", 0), c = tbl("cmap", 0), p = tbl("post", 0);
@@ -335,8 +366,7 @@ static int add_ttf(LPCSTR path)
     face_name(f);
     if (!f->fam[0])
         return -1;
-    tm_gen++;
-    return fc_n++;
+    return fc_neu(i);
 }
 
 static void f_done(void)
@@ -434,7 +464,7 @@ static void add_fon(LPCSTR path)
         return;
     }
     fon_cnt = n;
-    for (k = 0; k < n && fc_room(); k++) {
+    for (k = 0; k < n; k++) {
         struct face FAR *f;
         BYTE st;
         WORD wgt;
@@ -448,7 +478,12 @@ static void add_fon(LPCSTR path)
                 break;
         if (i < fc_n)
             continue;
-        f = FC(fc_n);
+        for (i = 0; i < fc_n; i++)              /* abgemeldet: Platz wieder */
+            if (FC(i)->raster && !FC(i)->fam[0] && !fstricmp(FC(i)->path, path))
+                break;
+        if (i == fc_n && !fc_room())
+            break;
+        f = FC(i);
         fmemset((void FAR *)f, 0, sizeof(*f));
         fstrncpy(f->path, path, sizeof(f->path));
         fstrncpy(f->fam, (LPCSTR)(b + 118), sizeof(f->fam));
@@ -457,7 +492,7 @@ static void add_fon(LPCSTR path)
         f->raster = 1;
         f->pitch = (b[90] & 1) ? 0 : 1;
         f->sym = b[85] == 2;
-        fc_n++, tm_gen++;
+        fc_neu(i);
     }
     fon_close();
 }
@@ -516,15 +551,14 @@ static int add_t1(LPCSTR pfb, LPCSTR pfm)
 {
     struct face FAR *f;
     struct t1info FAR *fi = T1I;
-    WORD i;
-    if (!fc_room() || fstrlen(pfb) > 63)
+    int i = fc_platz(pfb);
+    if (i < 0)
         return -1;
-    for (i = 0; i < fc_n; i++)
-        if (!fstricmp(FC(i)->path, pfb))
-            return FC(i)->fam[0] ? i : -1;
+    if (i < fc_n && FC(i)->fam[0])
+        return i;
     if (t1_face(pfb, pfm, fi, (BYTE FAR *)MKFP(ws, W_BUF)))
         return -1;
-    f = FC(fc_n);
+    f = FC(i);
     fmemset((void FAR *)f, 0, sizeof(*f));
     fstrncpy(f->path, pfb, sizeof(f->path));
     fstrncpy(f->fam, fi->fam, sizeof(f->fam));
@@ -535,8 +569,7 @@ static int add_t1(LPCSTR pfb, LPCSTR pfm)
     f->upem = fi->upem;
     f->ya = fi->bbox[3];
     f->yd = fi->bbox[1];
-    tm_gen++;
-    return fc_n++;
+    return fc_neu(i);
 }
 static int is_t1(LPCSTR n, WORD l)
 {
@@ -949,6 +982,7 @@ static void tt_off(void)
     WORD n;
     if (GetProfileInt(tt_sec, tt_en, 1))
         return;
+    tt_aus = 1;
     for (n = 0; n < fc_n; n++)
         if (!FC(n)->raster && FC(n)->t1 != 1)
             FC(n)->fam[0] = 0;
@@ -1035,14 +1069,12 @@ void tt_idle(void)
                 chg = 1;
                 for (n = 0; n < fc_n; n++)      /* Datei fehlt oder neu  */
                     if (!fstricmp(FC(n)->path, FR(i)->path) && !f_there(FC(n)->path))
-                        FC(n)->fam[0] = 0;
+                        fc_weg(n);
             }
         fr_free();
     }
     if (chg) {
-        tm_gen++;
-        for (i = 0; i < NTFC; i++)
-            tfc[i].n = 0;
+        tfc_leer();
         if (fc_lst)
             lst_kill();
     }
@@ -1090,18 +1122,59 @@ static void tt_wo(LPCSTR f, char FAR *out)
     if (!path_find(out, 0, 0) && path_find(f, s, sizeof(s)))
         full_path(s, out, 84);
 }
+/* Gemerkte Suchen (tt_find) und verwirklichte Groessen vergessen; f: nur
+   die des Gesichts f - sein Platz kann eine neue Datei bekommen */
+static void fc_weg(WORD f)
+{
+    WORD l;
+    FC(f)->fam[0] = 0;                          /* Platz bleibt (Pfad)   */
+    fc_ref[f] = 0;
+    for (l = 0; l < NRF; l++)
+        if (rf[l].used && rf[l].face == f)
+            rf_leer(l);
+    if (fh_face == (BYTE)f)
+        f_done();
+}
+static void tfc_leer(void)
+{
+    WORD i;
+    tm_gen++;
+    for (i = 0; i < NTFC; i++)
+        tfc[i].n = 0;
+}
+/* Wie Windows 3.1 gezaehlt (R_PR2): zweimal angemeldet, muss eine Schrift
+   auch zweimal abgemeldet werden. Gezaehlt wird am ersten Gesicht der Datei */
 int tt_addres(LPCSTR f)
 {
     static char p[84];
     WORD l;
+    int r;
+    BYTE n;
     tt_scan();
     if (!fc_sel)
         return -1;
     tt_wo(f, p);
     l = fstrlen(p);
     fon_cnt = 1;
-    if (add_res(p) < 0)
+    n = fc_n;
+    fc_da = 0;
+    for (r = 0; r < fc_n; r++)                  /* was schon da ist      */
+        if (FC(r)->fam[0])
+            fc_da++;
+    if ((r = add_res(p)) < 0)
         return -1;
+    for (l = 0; l < fc_n; l++)
+        if (FC(l)->fam[0])
+            fc_da--;
+    for (l = 0; l < fc_n; l++)                  /* das zaehlende Gesicht */
+        if (FC(l)->fam[0] && !fstricmp(FC(l)->path, FC(r)->path))
+            break;
+    if (!fc_da && fc_n == n) {                  /* war schon angemeldet  */
+        if (fc_ref[l] < 255)
+            fc_ref[l]++;
+    } else
+        tfc_leer();
+    l = fstrlen(p);
     return l > 4 && !fstricmp(p + l - 4, ".FON") ? fon_cnt : 1;
 }
 int tt_remres(LPCSTR f)
@@ -1110,7 +1183,6 @@ int tt_remres(LPCSTR f)
     WORD l, i;
     int r = -1;
     tt_scan();
-    tm_gen++;
     tt_wo(f, p);
     l = fstrlen(p);
     if (l > 4 && !fstricmp(p + l - 4, ".FOT")) {
@@ -1120,11 +1192,13 @@ int tt_remres(LPCSTR f)
     }
     for (i = 0; i < fc_n; i++)
         if (FC(i)->fam[0] && !fstricmp(FC(i)->path, p)) {
-            FC(i)->fam[0] = 0;                  /* Platz bleibt (Pfad)  */
-            for (l = 0; l < NRF; l++)
-                if (rf[l].used && rf[l].face == i)
-                    rf[l].used = 0;
             r = i;
+            if (fc_ref[i]) {                    /* noch einmal angemeldet */
+                fc_ref[i]--;
+                break;
+            }
+            fc_weg(i);
+            tfc_leer();
         }
     return r;
 }
@@ -1705,6 +1779,18 @@ void tt_memo_set(WORD f, int r)
     WORD k = (f >> 2) & (NTMM - 1);
     tmm[k].f = f; tmm[k].gen = tm_gen; tmm[k].r = r;
 }
+static void rf_leer(int i)              /* Platz i freigeben             */
+{
+    rf_hp[i] = rf_dty[i] = 0;
+    if (rf[i].sel)
+        seg_del(rf[i].sel);
+    if (rf[i].xsel) {
+        if (rf[i].kind)
+            t1_free(rf[i].xsel);
+        seg_del(rf[i].xsel);
+    }
+    fmemset((void FAR *)&rf[i], 0, sizeof(rf[i]));
+}
 static int rf_slot(void)
 {
     int i, old = -1;
@@ -1722,15 +1808,7 @@ static int rf_slot(void)
                 old = i;
     if (rf[old].used)                           /* neue Zeichen sichern */
         gl_keep(old);
-    rf_hp[old] = rf_dty[old] = 0;
-    if (rf[old].used && rf[old].sel)
-        seg_del(rf[old].sel);
-    if (rf[old].used && rf[old].xsel) {
-        if (rf[old].kind)
-            t1_free(rf[old].xsel);
-        seg_del(rf[old].xsel);
-    }
-    fmemset((void FAR *)&rf[old], 0, sizeof(rf[old]));
+    rf_leer(old);               /* auch Reste eines gescheiterten Ladens */
     return old;
 }
 
@@ -1811,6 +1889,7 @@ static int rs_realize(int face, short lfh, BYTE bold)
     r->selsz = 0xC000u;
     if (!r->sel || _llseek(fon_h, bpos, 0) != bpos ||
         _lread(fon_h, MKFP(r->sel, RS_HEAD), blen) < 118) {
+        rf_leer(i);
         fon_close();
         return -1;
     }
@@ -1959,9 +2038,7 @@ static int t1_realize(int face, short lfh, BYTE bold)
     r->selsz = 0xC000u;
     if (!r->xsel || !r->sel ||
         t1_load(f->path, r->xsel, (WORD FAR *)RGID(r), fi, (BYTE FAR *)MKFP(ws, W_BUF))) {
-        if (r->xsel) { t1_free(r->xsel); seg_del(r->xsel); }
-        if (r->sel) seg_del(r->sel);
-        r->xsel = r->sel = 0;
+        rf_leer(i);
         return -1;
     }
     t1_setglyphs(r->xsel, (const WORD FAR *)RGID(r));
@@ -2525,18 +2602,32 @@ static int add_simple(struct rfont *r, WORD g, WORD FAR *nc, WORD depth)
         own0 = sc26(r, (long)(short)be16(b + 2) - hm_lsb(r, g));
         own1 = sc26(r, (long)(short)be16(b + 2) - hm_lsb(r, g) + hm_adv(r, g));
         do {
-            short a1, a2;
+            short a1, a2, m[4];
             WORD cb = npt;
             long ox, oy;
             f = be16(b + o); cg = be16(b + o + 2); o += 4;
             if (f & 1) { a1 = (short)be16(b + o); a2 = (short)be16(b + o + 2); o += 4; }
             else if (f & 2) { a1 = (signed char)b[o]; a2 = (signed char)b[o + 1]; o += 2; }
             else { a1 = b[o]; a2 = b[o + 1]; o += 2; }   /* Punktnummern */
-            if (f & 8) o += 2;
-            else if (f & 0x40) o += 4;
-            else if (f & 0x80) o += 8;
+            m[0] = m[3] = 0x4000;               /* 2.14: xx, yx, xy, yy  */
+            m[1] = m[2] = 0;
+            if (f & 8) {                        /* WE_HAVE_A_SCALE       */
+                m[0] = m[3] = (short)be16(b + o); o += 2;
+            } else if (f & 0x40) {              /* X_AND_Y_SCALE         */
+                m[0] = (short)be16(b + o); m[3] = (short)be16(b + o + 2); o += 4;
+            } else if (f & 0x80) {              /* TWO_BY_TWO            */
+                for (k = 0; k < 4; k++)
+                    m[k] = (short)be16(b + o + 2 * k);
+                o += 8;
+            }
             if (add_simple(r, cg, nc, depth + 1) < 0)
                 return -1;
+            if (f & 0xC8)                       /* y zeigt hier nach unten */
+                for (k = cb; k < npt; k++) {
+                    long x = PX(k), y = PY(k);
+                    PX(k) = (short)((x * m[0] - y * m[2] + 0x2000) >> 14);
+                    PY(k) = (short)((y * m[3] - x * m[1] + 0x2000) >> 14);
+                }
             if (f & 0x200) {                    /* USE_MY_METRICS        */
                 own0 = ph[0]; own1 = ph[1]; own_ok = ph_ok;
             }

@@ -69,6 +69,7 @@ DWORD API GlobalSize(WORD h);
 WORD  API _lcreat(LPCSTR name, WORD attr);
 WORD  API _lwrite(WORD h, LPCSTR p, WORD n);
 WORD  API f_shut(WORD h);
+WORD  f_share(LPCSTR name, WORD mode, WORD how, WORD FAR *e);
 WORD  API f_own(WORD h);                /* krnl.c: haelt die GUI offen */
 short API GetProfileString(LPCSTR sec, LPCSTR key, LPCSTR def, LPSTR buf, short n);
 WORD  API GetProfileInt(LPCSTR sec, LPCSTR key, short def);
@@ -76,6 +77,7 @@ BOOL  API WriteProfileString(LPCSTR sec, LPCSTR key, LPCSTR val);
 WORD  API GetWindowsDirectory(LPSTR buf, WORD n);
 HWND  API GetDlgItem(HWND d, short id);
 HWND  API GetFocus(void);
+HWND  API SetFocus(HWND h);
 BOOL  API SetDlgItemText(HWND d, short id, LPCSTR s);
 void  API SetDlgItemInt(HWND d, short id, WORD v, BOOL sgn);
 WORD  API GetDlgItemInt(HWND d, short id, BOOL FAR *ok, BOOL sgn);
@@ -228,9 +230,9 @@ static void dm_take(struct pset FAR *s, const BYTE FAR *dm)
         s->orient = *(const short FAR *)(dm + 44);
     if ((f & 2) && (*(const short FAR *)(dm + 46) == 1 || *(const short FAR *)(dm + 46) == 9))
         s->paper = *(const short FAR *)(dm + 46);
-    if ((f & 0x100) && *(const short FAR *)(dm + 54) >= 1 && *(const short FAR *)(dm + 54) <= 99)
+    if ((f & 0x100) && *(const WORD FAR *)(dm + 36) >= 56 && *(const short FAR *)(dm + 54) >= 1 && *(const short FAR *)(dm + 54) <= 99)
         s->copies = *(const short FAR *)(dm + 54);
-    if (f & 0x400) {
+    if ((f & 0x400) && *(const WORD FAR *)(dm + 36) >= 60) {
         short q = *(const short FAR *)(dm + 58);
         if (q == 75 || q == 150 || q == 300)
             s->dpi = q;
@@ -261,7 +263,7 @@ static void dm_fill(BYTE FAR *dm, const struct pset FAR *s)
 }
 
 /* ---- Druckerkontexte ------------------------------------------------ */
-#define NPR 4
+#define NPR 12                  /* Word haelt drei, Windows gibt reichlich */
 #define OBUF 2048
 static struct prn {
     HDC   dc;                   /* 0 = frei                              */
@@ -269,6 +271,9 @@ static struct prn {
     BYTE  ic;                   /* nur Auskunft (CreateIC)               */
     BYTE  color;                /* Farbdrucker: Seite in GUI-Farben      */
     BYTE  doc, page, band, err;
+    BYTE  fresh;                /* page nur vorbereitet (StartDoc, NEWFRAME):
+                                   bis StartPage geht ResetDC noch       */
+    BYTE  task;                 /* Programm + 1                          */
     BYTE  sp;                   /* StartPage (bzw. StartDoc) seit EndPage */
     BYTE  ps, pgh;              /* PostScript; Seitenkopf schon geschrieben */
     BYTE  ctld;                 /* Ausgabe an LPT/COM: Strg+D am Ende    */
@@ -276,6 +281,8 @@ static struct prn {
     BYTE  lz;                   /* Datei erst beim ersten Schreiben anlegen (Name in spf) */
     char  port[8];              /* dahin dann (LPT1)                     */
     char  spf[64];              /* Spooldatei                            */
+    BYTE  jdev;                 /* Geraet des laufenden Auftrags         */
+    short jpap, jori, jcop;     /* was der Drucker zuletzt bekam         */
     BYTE  a85n, a85c;           /* ASCII85: Bytes in a85b, Zeichen in der Zeile */
     BYTE  a85b[4];
     struct pset s;
@@ -289,6 +296,7 @@ static struct prn {
     char  title[40];            /* Dokumentname (DOCINFO, %%Title)       */
 } pr[NPR];
 static BYTE ob[OBUF];
+static struct prn *obp;         /* wessen Bytes darin stehen (ob_take)   */
 static BYTE rb[680];            /* eine Zeile (300 dpi Letter quer: 413 Byte) */
 static BYTE rb2[680], rb3[680]; /* Farbe: Magenta, Gelb                  */
 
@@ -374,7 +382,33 @@ static void page_clear(struct prn *p)
         for (y = 0; y < p->h && (r = gdi_bmrow(p->bm, y, &pitch)) != 0; y++)
             fmemset(r, 0xFF, pitch);            /* weiss = 1              */
     p->page = 1;
+    p->fresh = 0;
     p->band = 0;
+}
+/* andere Einstellungen vor der naechsten Seite: neue Seitenbitmap. Der
+   Auftrag bleibt bei seinem Geraet. Scheitert es, bleibt alles, wie es war */
+static int page_set(struct prn *p, const struct pset FAR *n)
+{
+    struct pset alt = p->s;
+    p->s = *n;
+    if (p->doc && p->s.dev != p->jdev) {
+        p->s.dev = p->jdev;
+        p->s.color = alt.color;
+    }
+    p->color = (BYTE)p->s.color;
+    p->ps = p->s.dev == DEV_PS;
+    if (!page_new(p)) {
+        p->s = alt;
+        p->color = (BYTE)p->s.color;
+        p->ps = p->s.dev == DEV_PS;
+        geom(p);
+        return 0;
+    }
+    if (p->page) {                              /* war schon weiss       */
+        page_clear(p);
+        p->fresh = 1;
+    }
+    return 1;
 }
 
 static HDC prn_new(LPCSTR dev, LPCSTR prt, const BYTE FAR *dm, BYTE ic)
@@ -396,6 +430,7 @@ static HDC prn_new(LPCSTR dev, LPCSTR prt, const BYTE FAR *dm, BYTE ic)
         set_load(&p->s, dv);
     dm_take(&p->s, dm);
     p->ic = ic;
+    p->task = (BYTE)(cur_task + 1);
     p->color = (BYTE)p->s.color;
     p->ps = p->s.dev == DEV_PS;
     p->fh = 0xFFFF;
@@ -576,8 +611,17 @@ static void flush(struct prn *p)
         p->err = 1;
     p->on = 0;
 }
+/* ob gehoert allen Auftraegen: was ein anderer (zwischen zwei Seiten oder
+   im Abbruchdialog) noch darin stehen hat, erst hinaus */
+static void ob_take(struct prn *p)
+{
+    if (obp && obp != p && obp->on)
+        flush(obp);
+    obp = p;
+}
 static void put(struct prn *p, const BYTE FAR *s, WORD n)
 {
+    ob_take(p);
     while (n) {
         WORD k = OBUF - p->on;
         if (k > n)
@@ -616,7 +660,7 @@ static void dospath(LPSTR b, LPCSTR name)
 static int spool_open(struct prn *p, LPCSTR port)
 {
     static char sp[8];
-    WORD h, k, i;
+    WORD h, k, i, e;
     GetProfileString("windows", "Spooler", "yes", sp, sizeof(sp));
     if (up(sp[0]) == 'N' || sp[0] == '0')
         return 0;
@@ -634,10 +678,11 @@ static int spool_open(struct prn *p, LPCSTR port)
         p->spf[k + 1] = (char)('0' + i / 100 % 10);
         p->spf[k + 2] = (char)('0' + i / 10 % 10);
         p->spf[k + 3] = (char)('0' + i % 10);
-        h = _lopen(p->spf, 0);
-        if (h == 0xFFFF)
-            break;
-        f_shut(h);
+        h = f_share(p->spf, 0, 0, &e);
+        if (h != 0xFFFF)
+            f_shut(h);
+        else if (e == 2)                        /* belegt (ein zweiter   */
+            break;                              /* Auftrag) gibt es auch */
     }
     p->fh = f_own(_lcreat(p->spf, 0));
     if (p->fh == 0xFFFF)
@@ -674,19 +719,30 @@ static void spool_done(struct prn *p)
     if ((k = fx_detach(cmd)) == 0)
         return;
     glogfn("Drucken: PRINT nicht gestartet, direkt ", k);
+    ob_take(p);
     h = _lopen(p->spf, 0);
     d = _lcreat(p->port, 0);
+    n = 1;
     if (h != 0xFFFF && d != 0xFFFF)
         while ((n = _lread(h, ob, OBUF)) != 0 && n != 0xFFFF)
             if (_lwrite(d, (LPCSTR)ob, n) != n)
                 break;
     if (h != 0xFFFF)
         f_shut(h);
-    if (d != 0xFFFF)
-        f_shut(d);
+    if (d != 0xFFFF && f_shut(d))
+        n = 1;
+    if (n)                                      /* nicht alles gedruckt  */
+        p->err = 1;
     DeleteFile(p->spf);
 }
 
+/* Anschluss LPTn/COMn (nicht "LPTEST.PRN" oder "COMIC.PRN") */
+static int is_port(LPCSTR n)
+{
+    char a = up(n[0]), b = up(n[1]), c = up(n[2]);
+    return ((a == 'L' && b == 'P' && c == 'T') || (a == 'C' && b == 'O' && c == 'M')) &&
+           n[3] >= '1' && n[3] <= '9' && !n[4];
+}
 static int out_open(struct prn *p, LPCSTR o)
 {
     char n[80];
@@ -713,10 +769,9 @@ static int out_open(struct prn *p, LPCSTR o)
         if (k && n[k - 1] == ':')               /* LPT1: -> LPT1         */
             n[k - 1] = 0;
     }
-    p->ctld = (up(n[0]) == 'L' && up(n[1]) == 'P' && up(n[2]) == 'T') ||
-              (up(n[0]) == 'C' && up(n[1]) == 'O' && up(n[2]) == 'M');
+    p->ctld = (BYTE)is_port(n);
     p->spool = 0;
-    if (p->ctld && fstrlen(n) <= 5 && spool_open(p, n))
+    if (p->ctld && spool_open(p, n))
         return 1;
     p->on = 0;
     if (!p->ctld && fstrlen(n) < sizeof(p->spf)) {
@@ -739,13 +794,16 @@ static void out_close(struct prn *p)
     if (p->fh == 0xFFFF && !p->lz)
         return;
     flush(p);
-    f_shut(p->fh);
+    if (p->fh != 0xFFFF && f_shut(p->fh))       /* Platte voll zeigt sich */
+        p->err = 1;                             /* manchmal erst hier    */
     p->fh = 0xFFFF;
 }
 
-static void job_head(struct prn *p)
+static void job_set(struct prn *p)
 {
-    put(p, (const BYTE FAR *)"\x1B" "E", 2);    /* Reset                 */
+    p->jpap = p->s.paper;
+    p->jori = p->s.orient;
+    p->jcop = p->s.copies;
     esc(p, "&l", p->s.paper == 1 ? 2 : 26, 'A');  /* Papier                */
     esc(p, "&l", p->s.orient == 2 ? 1 : 0, 'O');
     esc(p, "&l", p->s.copies, 'X');
@@ -907,6 +965,17 @@ static void a85_end(struct prn *p)
     p->a85c = 0;
 }
 
+static void ps_dev(struct prn *p)
+{
+    p->jpap = p->s.paper;
+    p->jcop = p->s.copies;
+    pstr(p, "[{ << /PageSize [");
+    pnum(p, ps_pw(p));
+    pnum(p, ps_ph(p));
+    pstr(p, "] /NumCopies ");
+    pnum(p, p->s.copies);
+    pstr(p, ">> setpagedevice } stopped cleartomark\n");
+}
 /* Kopf des Auftrags (DSC 3.0) */
 static void ps_head(struct prn *p)
 {
@@ -923,13 +992,9 @@ static void ps_head(struct prn *p)
     pnum(p, ps_ph(p));
     pstr(p, "\n%%Orientation: ");
     pstr(p, p->s.orient == 2 ? "Landscape" : "Portrait");
-    pstr(p, "\n%%EndComments\n%%BeginProlog\n%%EndProlog\n%%BeginSetup\n"
-            "[{ << /PageSize [");
-    pnum(p, ps_pw(p));
-    pnum(p, ps_ph(p));
-    pstr(p, "] /NumCopies ");
-    pnum(p, p->s.copies);
-    pstr(p, ">> setpagedevice } stopped cleartomark\n%%EndSetup\n");
+    pstr(p, "\n%%EndComments\n%%BeginProlog\n%%EndProlog\n%%BeginSetup\n");
+    ps_dev(p);
+    pstr(p, "%%EndSetup\n");
 }
 /* Seitenkopf: Koordinaten wie das Geraet (Punkte der Seitenbitmap, oben
    links im bedruckbaren Bereich, y nach unten) - so liegen auch
@@ -942,7 +1007,10 @@ static void ps_pghead(struct prn *p)
     pstr(p, "%%Page: ");
     pnum(p, p->npage + 1);
     pnum(p, p->npage + 1);
-    pstr(p, "\n%%BeginPageSetup\n/ATpgsave save def\n");
+    pstr(p, "\n%%BeginPageSetup\n");
+    if (p->jpap != p->s.paper || p->jcop != p->s.copies)
+        ps_dev(p);                              /* ResetDC zwischen den Seiten */
+    pstr(p, "/ATpgsave save def\n");
     if (p->s.orient == 2)                       /* quer: x laengs nach oben */
         pstr(p, "[0 1 1 0 0 0] concat 72 ");
     else {
@@ -1056,6 +1124,8 @@ static int page_out(struct prn *p)
         return 0;
     if (p->ps)
         return ps_page(p);
+    if (p->jpap != p->s.paper || p->jori != p->s.orient || p->jcop != p->s.copies)
+        job_set(p);                             /* ResetDC zwischen den Seiten */
     esc(p, "*t", p->s.dpi, 'R');
     esc(p, "*r", 0, 'F');                       /* Raster mit der Seite  */
     esc(p, "*p", 0, 'x');
@@ -1116,11 +1186,15 @@ static short doc_start(struct prn *p, LPCSTR o)
     p->doc = 1;
     p->sp = 1;
     p->npage = 0;
+    p->jdev = (BYTE)p->s.dev;
     if (p->ps)
         ps_head(p);
-    else
-        job_head(p);
+    else {
+        put(p, (const BYTE FAR *)"\x1B" "E", 2);        /* Reset         */
+        job_set(p);
+    }
     page_clear(p);
+    p->fresh = 1;
     return 1;
 }
 static short page_end(struct prn *p)
@@ -1200,6 +1274,7 @@ short API StartPage(HDC h)
         return 1;
     if (!p->page)
         page_clear(p);
+    p->fresh = 0;
     p->sp = 1;
     return 1;
 }
@@ -1237,13 +1312,14 @@ short API OpenJob(LPCSTR port, LPCSTR doc, HDC h)
     p = &pr[i];
     fmemset(p, 0, sizeof(*p));
     p->fh = 0xFFFF;
+    p->task = (BYTE)(cur_task + 1);
     fstrncpy(p->out, port, sizeof(p->out));
     k = fstrlen(p->out);
     if (p->out[k - 1] == ':')                   /* LPT1: -> LPT1         */
         p->out[--k] = 0;
     if (doc)
         fstrncpy(p->title, doc, sizeof(p->title));
-    if (!((up(p->out[0]) == 'L' || up(p->out[0]) == 'C') && k <= 5 && spool_open(p, p->out)))
+    if (!(is_port(p->out) && spool_open(p, p->out)))
         p->fh = f_own(_lcreat(p->out, 0));
     if (p->fh == 0xFFFF)
         return SP_ERR;
@@ -1296,6 +1372,7 @@ short API SpoolFile(LPCSTR prn, LPCSTR port, LPCSTR doc, LPCSTR file)
     if (f == 0xFFFF)
         return SP_ERR;
     if ((j = OpenJob(port, doc, 0)) > 0) {
+        ob_take(job_ptr(j));
         while ((n = _lread(f, ob, OBUF)) != 0 && n != 0xFFFF)
             if (WriteSpool(j, (LPCSTR)ob, n) != (short)n)
                 break;
@@ -1319,14 +1396,26 @@ short API SetAbortProc(HDC h, DWORD proc)
 HDC API ResetDC(HDC h, const void FAR *dm)
 {
     struct prn *p = pdc(h);
-    if (p && !p->page) {
-        dm_take(&p->s, (const BYTE FAR *)dm);
-        p->color = (BYTE)p->s.color;
-        p->ps = p->s.dev == DEV_PS;
-        if (!page_new(p))
+    if (p) {                                    /* auf der Seite: 0      */
+        struct pset n = p->s;
+        dm_take(&n, (const BYTE FAR *)dm);
+        if ((p->page && !p->fresh) || !page_set(p, &n))
             return 0;
     }
     return h;
+}
+/* Programm t ist zu Ende: offene Auftraege verwerfen, Druckerkontexte
+   samt Seite (gehoert seinem Speicher) weg */
+void prn_task_end(int t)
+{
+    short i;
+    for (i = 0; i < NPR; i++)
+        if (pr[i].dc && pr[i].task == (BYTE)(t + 1)) {
+            if (pr[i].dc == JOB_DC)
+                DeleteJob(i + 1, 0);
+            else
+                DeleteDC(pr[i].dc);
+        }
 }
 
 /* Escape-Nummern (Windows 3.1) */
@@ -1397,8 +1486,10 @@ short API Escape(HDC h, short e, short n, LPCSTR in, LPVOID out)
         return doc_start(p, 0);
     case NEWFRAME: {
         short r = page_end(p);
-        if (r > 0)
+        if (r > 0) {
             page_clear(p);
+            p->fresh = 1;
+        }
         return r;
     }
     case NEXTBAND: {
@@ -1453,7 +1544,9 @@ short API Escape(HDC h, short e, short n, LPCSTR in, LPVOID out)
     case SETCOPYCOUNT:
         if (in) {
             short c = *(const short FAR *)in;
-            p->s.copies = c < 1 ? 1 : c > 99 ? 99 : c;
+            if (c < 1)
+                return 0;
+            p->s.copies = c > 99 ? 99 : c;
         }
         if (out)
             *(short FAR *)out = p->s.copies;
@@ -1481,12 +1574,13 @@ short API Escape(HDC h, short e, short n, LPCSTR in, LPVOID out)
             fstrcpy((LPSTR)out, p->ps ? "PostScript" : "PCL");
         return 1;
     case GETSETPRINTORIENT:
-        if (in && !p->page) {
+        if (in && (!p->page || p->fresh)) {
             short o = *(const short FAR *)in;
             if (o == 1 || o == 2) {
                 short a = p->s.orient;
-                p->s.orient = o;
-                page_new(p);
+                struct pset n = p->s;
+                n.orient = o;
+                page_set(p, &n);
                 return a;
             }
         }
@@ -1552,11 +1646,19 @@ short API Escape(HDC h, short e, short n, LPCSTR in, LPVOID out)
 #define WM_COMMAND     0x0111
 
 extern const unsigned char __far dlg_PRINT[], dlg_PRINT_SETUP[];
-static BYTE FAR *pd;            /* PRINTDLG des laufenden Dialogs        */
-static struct pset ds;          /* Einstellungen im Dialog               */
-static DWORD dhook;
-static WORD dinst;
-static BYTE pinit;              /* WM_INITDIALOG laeuft (EN_CHANGE nicht werten) */
+static struct {                 /* Stand des Dialogs (commdlg.c st_use)  */
+    BYTE FAR *p;                /* PRINTDLG                              */
+    struct pset s;              /* Einstellungen im Dialog               */
+    DWORD hook;
+    WORD  inst;
+    BYTE  init;                 /* WM_INITDIALOG laeuft (EN_CHANGE nicht werten) */
+} pg;
+#define pd    pg.p
+#define ds    pg.s
+#define dhook pg.hook
+#define dinst pg.inst
+#define pinit pg.init
+static struct stk spg = { &pg, sizeof(pg), 0, 0, 0 };
 
 static void prn_text(LPSTR b, short dev)
 {
@@ -1572,10 +1674,13 @@ static void prn_text(LPSTR b, short dev)
     fstrcat_(b, q);
 }
 
-static BOOL FAR setup_proc(HWND d, WORD m, WORD wp, DWORD lp)
+static BOOL FAR setup_proc(HWND d, WORD m, WORD wp, DWORD lp);
+static BOOL setup_pr(HWND d, WORD m, WORD wp, DWORD lp)
 {
     if (cd_hook(dhook, dinst, d, m, wp, lp, (IDLGPROC)setup_proc))
         return cd_ret;
+    if (!st_use(&spg, d))
+        return 0;
     switch (m) {
     case WM_INITDIALOG: {
         short i;
@@ -1624,6 +1729,7 @@ static BOOL FAR setup_proc(HWND d, WORD m, WORD wp, DWORD lp)
                     fstrncpy(n.prt, defs.prt, sizeof(n.prt));
                 ds.dev = v;
                 ds.dpi = n.dpi;
+                ds.color = n.color;
                 fstrncpy(ds.prt, n.prt, sizeof(ds.prt));
             }
             ds.orient = IsDlgButtonChecked(d, ID_QUER) ? 2 : 1;
@@ -1639,34 +1745,77 @@ static BOOL FAR setup_proc(HWND d, WORD m, WORD wp, DWORD lp)
     return 0;
 }
 
-/* Einrichten-Dialog (auch aus dem Drucken-Dialog) -> 1 = OK */
-static short run_setup(HWND owner)
+static BOOL FAR setup_proc(HWND d, WORD m, WORD wp, DWORD lp)
 {
-    DWORD fl = *(DWORD FAR *)(pd + 12), oh = dhook;
-    WORD hinst = *(WORD FAR *)(pd + 26), sel, oi = dinst;
+    HWND alt = spg.cur;
+    BOOL r;
+    if (!st_use(&spg, d))
+        return 0;
+    r = setup_pr(d, m, wp, lp);
+    if (alt != d)
+        st_use(&spg, alt);
+    return r;
+}
+static BOOL FAR print_proc(HWND d, WORD m, WORD wp, DWORD lp);
+/* Dialog zur PRINTDLG p fahren, Einstellungen in v; setup: Einrichten (auch
+   aus dem Drucken-Dialog) -> 1 = OK, 0 = Abbrechen, -1 = ging nicht auf */
+static short pg_run(BYTE FAR *p, struct pset FAR *v, HWND owner, int setup)
+{
+    DWORD fl = *(DWORD FAR *)(p + 12);
+    WORD hinst = *(WORD FAR *)(p + 26), sel;
     const BYTE FAR *tpl;
     HWND d;
     short r;
-    dhook = (fl & PD_ENABLESETUPHOOK) ? *(DWORD FAR *)(pd + 36) : 0;
+    if (!st_new(&spg))
+        return -1;
+    pd = p;
+    ds = *v;
     dinst = hinst;
-    tpl = cd_tpl(fl, PD_ENABLESETUPTEMPLATE, PD_ENABLESETUPTEMPLATEHANDLE,
-                 (fl & PD_ENABLESETUPTEMPLATEHANDLE) ? *(WORD FAR *)(pd + 50) : hinst,
-                 *(LPCSTR FAR *)(pd + 44), dlg_PRINT_SETUP, &sel);
-    d = dlg_tpl(tpl, tpl == dlg_PRINT_SETUP ? 0 : hinst, owner, (IDLGPROC)setup_proc,
-                (DWORD)pd);
+    pinit = 0;
+    if (setup) {
+        dhook = (fl & PD_ENABLESETUPHOOK) ? *(DWORD FAR *)(p + 36) : 0;
+        tpl = cd_tpl(fl, PD_ENABLESETUPTEMPLATE, PD_ENABLESETUPTEMPLATEHANDLE,
+                     (fl & PD_ENABLESETUPTEMPLATEHANDLE) ? *(WORD FAR *)(p + 50) : hinst,
+                     *(LPCSTR FAR *)(p + 44), dlg_PRINT_SETUP, &sel);
+        d = dlg_tpl(tpl, tpl == dlg_PRINT_SETUP ? 0 : hinst, owner, (IDLGPROC)setup_proc,
+                    (DWORD)p);
+    } else {
+        dhook = (fl & PD_ENABLEPRINTHOOK) ? *(DWORD FAR *)(p + 32) : 0;
+        tpl = cd_tpl(fl, PD_ENABLEPRINTTEMPLATE, PD_ENABLEPRINTTEMPLATEHANDLE,
+                     (fl & PD_ENABLEPRINTTEMPLATEHANDLE) ? *(WORD FAR *)(p + 48) : hinst,
+                     *(LPCSTR FAR *)(p + 40), dlg_PRINT, &sel);
+        d = dlg_tpl(tpl, tpl == dlg_PRINT ? 0 : hinst, owner, (IDLGPROC)print_proc,
+                    (DWORD)p);           /* lParam von WM_INITDIALOG: Struktur */
+    }
     if (sel)
         seg_del(sel);
-    r = d ? dlg_run(d, owner) == 1 : 0;
-    dhook = oh;
-    dinst = oi;
+    if (!d) {
+        st_end(&spg, ST_PEND);
+        cderr = 2;                              /* CDERR_INITIALIZATION  */
+        return -1;
+    }
+    r = dlg_run(d, owner) == 1;
+    if (st_use(&spg, d))
+        *v = ds;
+    st_end(&spg, d);
     return r;
 }
 
-static BOOL FAR print_proc(HWND d, WORD m, WORD wp, DWORD lp)
+/* Eingabe abgelehnt */
+static BOOL pr_nein(HWND d, short id, LPCSTR t)
+{
+    MessageBox(d, t, "Drucken", 0x30);
+    st_use(&spg, d);
+    SetFocus(GetDlgItem(d, id));
+    return 1;
+}
+static BOOL print_pr(HWND d, WORD m, WORD wp, DWORD lp)
 {
     DWORD fl;
     if (cd_hook(dhook, dinst, d, m, wp, lp, (IDLGPROC)print_proc))
         return cd_ret;
+    if (!st_use(&spg, d))
+        return 0;
     fl = *(DWORD FAR *)(pd + 12);
     switch (m) {
     case WM_INITDIALOG:
@@ -1687,7 +1836,9 @@ static BOOL FAR print_proc(HWND d, WORD m, WORD wp, DWORD lp)
             if (*(WORD FAR *)(pd + 18) != 0xFFFF)
                 SetDlgItemInt(d, ID_TO, *(WORD FAR *)(pd + 18), 0);
         }
-        SetDlgItemInt(d, ID_COPY, *(WORD FAR *)(pd + 24) ? *(WORD FAR *)(pd + 24) : 1, 0);
+        /* Exemplare aus dem DEVMODE, wenn dort mehr als eins steht (R_PR2) */
+        SetDlgItemInt(d, ID_COPY, *(WORD FAR *)(pd + 6) && ds.copies > 1 ? ds.copies :
+                      *(WORD FAR *)(pd + 24) ? *(WORD FAR *)(pd + 24) : 1, 0);
         SendDlgItemMessage(d, ID_QUAL, CB_ADDSTRING, 0, (DWORD)(LPSTR)"300 dpi");
         SendDlgItemMessage(d, ID_QUAL, CB_ADDSTRING, 0, (DWORD)(LPSTR)"150 dpi");
         SendDlgItemMessage(d, ID_QUAL, CB_ADDSTRING, 0, (DWORD)(LPSTR)"75 dpi");
@@ -1701,7 +1852,15 @@ static BOOL FAR print_proc(HWND d, WORD m, WORD wp, DWORD lp)
         if (!(fl & PD_SHOWHELP))
             ShowWindow(GetDlgItem(d, ID_HELP), 0);
         pinit = 0;
-        return 1;
+        /* Fokus auf den gewaehlten Knopf: ein RADIOBUTTON meldet sich beim
+           Fokus, der erste ("Alles") schaltete sonst die Vorgabe um      */
+        {
+            HWND f = GetDlgItem(d, (fl & PD_PAGENUMS) ? ID_PAGES : (fl & PD_SELECTION) ? ID_SEL : ID_ALL);
+            if (!f)
+                return 1;
+            SetFocus(f);
+        }
+        return 0;
     case WM_COMMAND:
         switch (wp) {
         case ID_FROM: case ID_TO:
@@ -1709,29 +1868,48 @@ static BOOL FAR print_proc(HWND d, WORD m, WORD wp, DWORD lp)
                 GetDlgItem(d, wp) == GetFocus())
                 CheckRadioButton(d, ID_ALL, ID_PAGES, ID_PAGES);
             return 0;
-        case ID_SETUP:
-            if (run_setup(d)) {                 /* anderer Drucker?      */
+        case ID_ALL: case ID_SEL: case ID_PAGES:    /* RADIOBUTTON       */
+            CheckRadioButton(d, ID_ALL, ID_PAGES, wp);
+            return 1;
+        case ID_SETUP: {
+            struct pset v = ds;
+            short r = pg_run(pd, &v, d, 1);
+            st_use(&spg, d);
+            if (r == 1) {                       /* anderer Drucker?      */
+                ds = v;
                 prn_text(tmp, ds.dev);
                 SetDlgItemText(d, ID_PRN, tmp);
             }
             return 1;
+        }
         case IDOK: {
             BOOL ok;
             WORD v;
+            v = GetDlgItemInt(d, ID_COPY, &ok, 0);
+            if (!ok || !v)
+                return pr_nein(d, ID_COPY, "Die Zahl der Exemplare ist ung\xFC" "ltig.");
+            /* Exemplare macht das Programm (nCopies) oder, wenn es das so
+               will, der Drucker (dmCopies) - nie beide */
+            if (fl & PD_USEDEVMODECOPIES) {
+                ds.copies = v > 99 ? 99 : v;
+                v = 1;
+            } else
+                ds.copies = 1;
+            *(WORD FAR *)(pd + 24) = v;
             fl &= ~(PD_SELECTION | PD_PAGENUMS | PD_PRINTTOFILE | PD_COLLATE);
             if (IsDlgButtonChecked(d, ID_SEL))
                 fl |= PD_SELECTION;
             else if (IsDlgButtonChecked(d, ID_PAGES)) {
                 WORD a = GetDlgItemInt(d, ID_FROM, &ok, 0), b;
                 WORD lo = *(WORD FAR *)(pd + 20), hi = *(WORD FAR *)(pd + 22);
-                if (!ok) a = lo;
+                if (!ok || (hi && (a < lo || a > hi)))
+                    return pr_nein(d, ID_FROM,
+                                   "Die Seitenangabe liegt nicht im g\xFC" "ltigen Bereich.");
                 b = GetDlgItemInt(d, ID_TO, &ok, 0);
-                if (!ok) b = a;
-                if (hi && (a < lo || b > hi || a > b)) {
-                    MessageBox(d, "Die Seitenangabe liegt nicht im g\xFC" "ltigen Bereich.",
-                               "Drucken", 0x30);
-                    return 1;
-                }
+                if (!ok) b = hi;                /* leer: bis zum Ende    */
+                if (hi && (b < lo || b > hi))
+                    return pr_nein(d, ID_TO,
+                                   "Die Seitenangabe liegt nicht im g\xFC" "ltigen Bereich.");
                 *(WORD FAR *)(pd + 16) = a;
                 *(WORD FAR *)(pd + 18) = b;
                 fl |= PD_PAGENUMS;
@@ -1740,8 +1918,6 @@ static BOOL FAR print_proc(HWND d, WORD m, WORD wp, DWORD lp)
                 fl |= PD_PRINTTOFILE;
             if (IsDlgButtonChecked(d, ID_COLL))
                 fl |= PD_COLLATE;
-            v = GetDlgItemInt(d, ID_COPY, &ok, 0);
-            *(WORD FAR *)(pd + 24) = ok && v ? (v > 99 ? 99 : v) : 1;
             v = (WORD)SendDlgItemMessage(d, ID_QUAL, CB_GETCURSEL, 0, 0);
             ds.dpi = v == 2 ? 75 : v == 1 ? 150 : 300;
             *(DWORD FAR *)(pd + 12) = fl;
@@ -1756,16 +1932,28 @@ static BOOL FAR print_proc(HWND d, WORD m, WORD wp, DWORD lp)
     return 0;
 }
 
-/* hDevMode/hDevNames des Programms anlegen bzw. fuellen */
-static void pd_handles(void)
+static BOOL FAR print_proc(HWND d, WORD m, WORD wp, DWORD lp)
 {
-    WORD hm = *(WORD FAR *)(pd + 6), hn = *(WORD FAR *)(pd + 8);
+    HWND alt = spg.cur;
+    BOOL r;
+    if (!st_use(&spg, d))
+        return 0;
+    r = print_pr(d, m, wp, lp);
+    if (alt != d)
+        st_use(&spg, alt);
+    return r;
+}
+
+/* hDevMode/hDevNames des Programms anlegen bzw. fuellen */
+static void pd_handles(BYTE FAR *p, const struct pset FAR *s)
+{
+    WORD hm = *(WORD FAR *)(p + 6), hn = *(WORD FAR *)(p + 8);
     BYTE FAR *b;
     WORD o;
     if (!hm || GlobalSize(hm) < DM_SIZE)
         hm = GlobalAlloc(0x0042, DM_SIZE);
     if (hm && (b = (BYTE FAR *)GlobalLock(hm)) != 0)
-        dm_fill(b, &ds);
+        dm_fill(b, s);
     if (!hn || GlobalSize(hn) < 64)
         hn = GlobalAlloc(0x0042, 64);
     if (hn && (b = (BYTE FAR *)GlobalLock(hn)) != 0) {
@@ -1775,84 +1963,68 @@ static void pd_handles(void)
         fstrcpy((LPSTR)b + o, DRVNAME);
         o += sizeof(DRVNAME);
         *(WORD FAR *)(b + 2) = o;
-        fstrcpy((LPSTR)b + o, devn[ds.dev]);
-        o += fstrlen(devn[ds.dev]) + 1;
+        fstrcpy((LPSTR)b + o, devn[s->dev]);
+        o += fstrlen(devn[s->dev]) + 1;
         *(WORD FAR *)(b + 4) = o;
-        fstrncpy((LPSTR)b + o, ds.prt, 16);
-        *(WORD FAR *)(b + 6) = ds.dev == defdev; /* DN_DEFAULTPRN        */
+        fstrncpy((LPSTR)b + o, s->prt, 16);
+        *(WORD FAR *)(b + 6) = s->dev == defdev; /* DN_DEFAULTPRN        */
     }
-    *(WORD FAR *)(pd + 6) = hm;
-    *(WORD FAR *)(pd + 8) = hn;
+    *(WORD FAR *)(p + 6) = hm;
+    *(WORD FAR *)(p + 8) = hn;
 }
 
 BOOL API PrintDlg(BYTE FAR *p)
 {
     DWORD fl = *(DWORD FAR *)(p + 12);
-    WORD hm = *(WORD FAR *)(p + 6), hinst = *(WORD FAR *)(p + 26), sel;
-    HWND owner = *(WORD FAR *)(p + 4), d;
-    const BYTE FAR *tpl;
-    BYTE FAR *opd = pd;
+    WORD hm = *(WORD FAR *)(p + 6);
+    HWND owner = *(WORD FAR *)(p + 4);
+    struct pset v;
     short r;
     cderr = 0;
+    if (*(DWORD FAR *)p != 52) {
+        cderr = 1;                              /* CDERR_STRUCTSIZE      */
+        return 0;
+    }
     def_load();
-    pd = p;
-    ds = defs;
+    if ((fl & PD_RETURNDEFAULT) && (hm || *(WORD FAR *)(p + 8))) {
+        cderr = 0x1003;                         /* PDERR_RETDEFFAILURE   */
+        *(WORD FAR *)(p + 10) = 0;
+        return 0;
+    }
+    v = defs;
     if (hm && GlobalSize(hm) >= 54)
-        dm_take(&ds, (const BYTE FAR *)GlobalLock(hm));
-    if (ds.dev != defdev)                       /* DEVMODE eines anderen */
-        dev_port(ds.dev, ds.prt);
-    if (ds.copies < 1)
-        ds.copies = 1;
-    if (fl & PD_RETURNDEFAULT) {
-        if (hm || *(WORD FAR *)(p + 8)) {
-            cderr = 0x100A;                     /* PDERR_RETDEFFAILURE   */
-            pd = opd;
-            return 0;
-        }
+        dm_take(&v, (const BYTE FAR *)GlobalLock(hm));
+    if (v.dev != defdev)                        /* DEVMODE eines anderen */
+        dev_port(v.dev, v.prt);
+    if (v.copies < 1)
+        v.copies = 1;
+    if (fl & PD_RETURNDEFAULT)
         r = 1;
-    } else if (fl & PD_PRINTSETUP) {
-        r = run_setup(owner);
-        if (r) {                                /* je Drucker merken     */
-            set_save(&ds);
-            if (ds.dev == defdev) {
-                defs.orient = ds.orient;
-                defs.paper = ds.paper;
+    else {
+        r = pg_run(p, &v, owner, (fl & PD_PRINTSETUP) != 0);
+        if (r == 1 && (fl & PD_PRINTSETUP)) {   /* je Drucker merken     */
+            set_save(&v);
+            if (v.dev == defdev) {
+                defs.orient = v.orient;
+                defs.paper = v.paper;
             }
         }
-    } else {
-        dhook = (fl & PD_ENABLEPRINTHOOK) ? *(DWORD FAR *)(p + 32) : 0;
-        dinst = hinst;
-        tpl = cd_tpl(fl, PD_ENABLEPRINTTEMPLATE, PD_ENABLEPRINTTEMPLATEHANDLE,
-                     (fl & PD_ENABLEPRINTTEMPLATEHANDLE) ? *(WORD FAR *)(p + 48) : hinst,
-                     *(LPCSTR FAR *)(p + 40), dlg_PRINT, &sel);
-        d = dlg_tpl(tpl, tpl == dlg_PRINT ? 0 : hinst, owner, (IDLGPROC)print_proc,
-                    (DWORD)p);           /* lParam von WM_INITDIALOG: Struktur */
-        if (sel)
-            seg_del(sel);
-        if (!d) {
-            cderr = 2;
-            pd = opd;
+    }
+    if (r != 1)
+        return 0;
+    pd_handles(p, &v);
+    fl = *(DWORD FAR *)(p + 12);
+    if (fl & (PD_RETURNDC | PD_RETURNIC)) {
+        BYTE FAR *b = (BYTE FAR *)GlobalLock(*(WORD FAR *)(p + 6));
+        HDC h = prn_new(devn[v.dev], (fl & PD_PRINTTOFILE) ? "FILE:" : (LPCSTR)v.prt, b,
+                        (BYTE)((fl & PD_RETURNDC) ? 0 : 1));
+        *(WORD FAR *)(p + 10) = h;
+        if (!h) {
+            cderr = 0x100A;                     /* PDERR_CREATEICFAILURE */
             return 0;
         }
-        r = dlg_run(d, owner) == 1;
-        dhook = 0;
-        if (r && !(fl & PD_USEDEVMODECOPIES))
-            ds.copies = 1;                      /* das Programm wiederholt */
-        else if (r)
-            ds.copies = *(WORD FAR *)(p + 24);
     }
-    if (r) {
-        pd_handles();
-        fl = *(DWORD FAR *)(p + 12);
-        if (fl & (PD_RETURNDC | PD_RETURNIC)) {
-            BYTE FAR *b = (BYTE FAR *)GlobalLock(*(WORD FAR *)(p + 6));
-            HDC h = prn_new(devn[ds.dev], (fl & PD_PRINTTOFILE) ? "FILE:" : (LPCSTR)ds.prt, b,
-                            (BYTE)((fl & PD_RETURNDC) ? 0 : 1));
-            *(WORD FAR *)(p + 10) = h;
-        }
-    }
-    pd = opd;
-    return r;
+    return 1;
 }
 BOOL API PrintDlgProc(HWND d, WORD m, WORD wp, DWORD lp) { return print_proc(d, m, wp, lp); }
 BOOL API PrintSetupDlgProc(HWND d, WORD m, WORD wp, DWORD lp) { return setup_proc(d, m, wp, lp); }
@@ -1926,17 +2098,9 @@ short API ExtDeviceMode(HWND w, WORD hdrv, BYTE FAR *out, LPCSTR dev, LPCSTR prt
     if (mode & 8)
         dm_take(&s, in);
     if (mode & 4) {
-        static BYTE fake[52];
-        BYTE FAR *o = pd;
-        fmemset(fake, 0, sizeof(fake));
-        pd = fake;
-        ds = s;
-        if (!run_setup(w)) {
-            pd = o;
+        static BYTE fake[52];                   /* PRINTDLG, alles 0     */
+        if (pg_run(fake, &s, w, 1) != 1)
             return 2;                           /* IDCANCEL              */
-        }
-        pd = o;
-        s = ds;
     }
     if ((mode & 2) && out)
         dm_fill(out, &s);
