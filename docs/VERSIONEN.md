@@ -544,22 +544,6 @@ CONFIG und Diagnose zeigen dreistellige Neben * 10 richtig (main 45e6e2f7).
 Vorgesehen sind Neuerungen der 6.10, die der 286 kann, zuerst der Pfad des
 eigenen Programms (Merkliste 378); der Umfang ist noch nicht entschieden.
 
-**SETUP: aktualisieren oder neu einrichten** (gewünscht am 31.12.2026, auch in
-6.10, main a700044f): Liegt schon ein AT-DOS auf dem Ziel, fragt SETUP zuerst.
-Aktualisieren (Vorgabe) lässt das Dateisystem, wie es ist. Neu einrichten zeigt
-die Liste der Dateisysteme (FAT, HPFS, in HPFS umwandeln). Bei „Nicht
-formatieren“ bleiben eigene Dateien liegen, und CONFIG.SYS, AUTOEXEC.CMD,
-Registry, WIN.INI, SYSTEM.INI, Programmgruppen und die übrigen INI-Dateien der
-Oberfläche wandern nach `\DOS\BACKUP.001` (danach .002 …). Rechnername, Domäne,
-Firewall, Netzlaufwerke, Zeitplan und DOSBOX.INI bleiben. Eine 6.x auf dem Ziel
-lässt sich nur neu einrichten; ihre Startdateien liegen dann im selben
-Ordner statt als .BAK. Startet SETUP vom Ziellaufwerk selbst, aktualisiert
-es nur. `TREE.EXE` zog auf Diskette 6, Diskette 1 hat wieder 16 KB frei.
-Geprüft in QEMU (Setup-CD: aktualisiert, neu ohne Formatieren, mit HPFS
-formatiert, in HPFS umgewandelt, über einer 6.10; je gestartet und das
-Dateisystem geprüft) und auf dem 286 in 86Box (SCAT, 4 MB, Diskette 1 und
-CD: neu ohne Formatieren).
-
 ## 5.9 (Testfassung `test-5.9`, Zweig `5.9`, seit 31.12.2026)
 
 Als Testfassung entschieden am 31.12.2026, Freigabe steht aus; Text in

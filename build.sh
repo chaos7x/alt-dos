@@ -665,7 +665,7 @@ DOSFILES="$B/CONFIG.TXT CONFIG.TXT  LINUX.MAC LINUX.MAC  $B/task_dmesg.exe DMESG
        $B/task_more.exe MORE.EXE  $B/task_find.exe FIND.EXE  $B/task_grep.exe GREP.EXE
        $B/task_chkdsk.exe CHKDSK.EXE
        $B/task_attrib.exe ATTRIB.EXE  $B/task_move.exe MOVE.EXE  $B/task_deltree.exe DELTREE.EXE
-       $B/task_label.exe LABEL.EXE  $B/task_choice.exe CHOICE.EXE
+       $B/task_tree.exe TREE.EXE  $B/task_label.exe LABEL.EXE  $B/task_choice.exe CHOICE.EXE
        $B/task_sort.exe SORT.EXE  $B/task_fc.exe FC.EXE  $B/task_xcopy.exe XCOPY.EXE
        $B/task_format.exe FORMAT.EXE  $B/task_sys.exe SYS.EXE  $B/task_convert.exe CONVERT.EXE  $B/task_eject.exe EJECT.EXE  $B/task_devload.exe DEVLOAD.EXE
        $B/task_edit.exe EDIT.EXE  $B/task_mode.exe MODE.EXE  $B/task_fdisk.exe FDISK.EXE
@@ -791,8 +791,6 @@ add_extra "$B/task_write.exe WRITE.EXE  $B/pbrush.exe PBRUSH.EXE  $B/task_charma
 # E1000.SYS (5.9); REPLACE machte Platz fuer AHCI.SYS auf Diskette 1
 add_extra "$B/net_e1000.sys E1000.SYS  $B/net_pcnet.sys PCNET.SYS  $B/drv_es137x.sys ES137X.SYS  $B/drv_mptscsi.sys MPTSCSI.SYS" "DOS/SYSTEM/"
 add_extra "$B/task_replace.exe REPLACE.EXE" "DOS/"
-# TREE.EXE seit 31.12.2026 (SETUP wuchs, Diskette 1 war fast voll)
-add_extra "$B/task_tree.exe TREE.EXE" "DOS/"
 TARGET="-i $IMG" TO="::" copy_files
 # Diskette 1 laedt HPFS.IFS: HPFS-Partitionen bekommen beim Start von
 # Diskette ihre Buchstaben in Plattenreihenfolge (wie main 6.6,
