@@ -4,11 +4,27 @@
 Aus CLAUDE.md von `5.x` hierher verschoben (08.12.2026, Wunsch des Nutzers:
 CLAUDE.md nur noch mit Regeln und Verweisen). Text unverändert.
 
+AT-DOS 5.8.2 ist fertig (Testfassung und Freigabe am 31.12.2026, zusammen mit 6.8.3):
+Zweig `5.8` = 5.8.1 plus neun Fehlerbehebungen, keine neuen Funktionen: von
+`5.x` 5c8e8ff9 (CompactFlash), 71afa161 (SETUP), a3d012ac (SB16), 4410c970
+(`StretchBlt`, auf dem 286 ohne Wirkung: nur Modi bis 256 Farben), 673ed50c
+(Tseng W32), von `main` be711b8a (DosWrite ohne Schreibrecht),
+59bc9e5d (Löschen auf verschlüsselten Netzlaufwerken; QEMU gegen Samba, AES-GCM und
+unverschlüsselt), c90ad2e9 (CD beim Nachladen entfernt; QEMU mit dem Office-Setup) und
+8287292c (`OpenFile` mit `OF_REOPEN` ohne Namen; 86Box, 286 mit 8 MB). Ein Push auf
+`5.8` baut per CI das Release `v5.8.2` (`--latest=false`, löscht `test-5.8.2`);
+`v5.8.1` und `v5.8` bleiben daneben stehen. Quellen wie Testfassung Build 240.859
+(918709fa), danach nur CI und Doku. Text: `docs/releases/5.8.2.md`.
+Geprüft: QEMU SETUP /HW mit drei IDE-Zeilen, vollem Pfad und fremdem Treiber;
+86Box, 286 mit 16 MB und ET4000/W32i: Start und Oberfläche mit `W32.SYS`.
+CompactFlash (Platte mit 848Ah, Kopie, CHKDSK) und Ton auf demselben 286 mit
+dem Bau von `5.x`, die Treiber sind dieselben Dateien. Echte Karten nicht geprüft.
+Update von 5.8.1 mit der Setup-CD in QEMU (Build 240.858).
+
 AT-DOS 5.8.1 ist fertig (als Testfassung seit 29.12.2026, Freigabe am
 31.12.2026, zusammen mit 6.8.2): Zweig `5.8` = 5.8 plus die Härtung der
-Netzprogramme von `main` (Merkliste 326), keine neuen Funktionen. Ein Push auf
-`5.8` baut per CI das Release `v5.8.1` (`--latest=false`, löscht
-`test-5.8.1`); `v5.8` bleibt daneben stehen. Quellen wie Testfassung Build
+Netzprogramme von `main` (Merkliste 326), keine neuen Funktionen. Release `v5.8.1`,
+`v5.8` bleibt daneben stehen. Quellen wie Testfassung Build
 240.847 (b3535866), danach nur CI und Doku. Text: `docs/releases/5.8.1.md`. Geprüft: QEMU mit NE2000 gegen OpenSSH, Samba
 (SMB 2.1 und 3.1.1, falsches Kennwort, LOGON am DC und an einem falschen) und
 Testserver (SFTP-Namen, Weiterleitung). Dieser Teil nicht auf dem 286 in 86Box.

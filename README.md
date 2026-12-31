@@ -1,4 +1,4 @@
-# alt-dos – AT-DOS 5.8.1 (Zweig `5.8`, Release `v5.8.1`; Weiterarbeit auf `5.x`): grafische Oberfläche mit Windows-3.1-Programmen auf dem 286
+# alt-dos – AT-DOS 5.8.2 (Zweig `5.8`, Release `v5.8.2`; Weiterarbeit auf `5.x`): grafische Oberfläche mit Windows-3.1-Programmen auf dem 286
 
 Zum Ausprobieren gibt es die **5.9 als Testfassung** (Release `test-5.9`,
 Zweig `5.9`), was neu ist, steht in `docs/releases/5.9.md`.
