@@ -32,6 +32,9 @@ block mp3 65536 codec/mp3/mp3mad.asm $O
 # ADPCM, A-law, u-law
 $C -fpc -fo=$B/wave.o codec/wave/wave.c
 block wave 4096 codec/wave/wave.asm $B/wave.o
+# MPEG-1-Video (6.10, docs/MEDIEN.md): Bildkern aus rmagic/pl_mpeg.h
+$C -fpc -fo=$B/mpeg1.o codec/mpeg1/mpeg1.c
+block mpeg1 0 codec/mpeg1/mpeg1.asm $B/mpeg1.o
 # Gleitkomma: minimp3 (nur Vergleich)
 $C -fp5 -fpi87 -zro -zp8 -dMP3_WORK=8192 -fo=$B/mp3mini.o codec/mp3/mp3mini.c
 block mp3f 8192 codec/mp3/mp3mini.asm $B/mp3mini.o

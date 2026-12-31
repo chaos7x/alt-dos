@@ -1,0 +1,279 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/*
+ * vrun.c - Dateileser und Bilddekoder unter Linux (32 Bit) pruefen, dieselben
+ * Quellen wie in AT-DOS (docs/MEDIEN.md):
+ *   vrun DATEI yuv > x.yuv    alle Bilder als yuv420p, Liste auf stderr
+ *   vrun DATEI seek [n]       n zufaellige Stellen bildgenau anspringen und mit
+ *                             dem Durchlauf vergleichen
+ *   vrun DATEI fuzz n         n-mal mit verfaelschten Byte (ASAN)
+ *   vrun DATEI draw f B H     erstes Bild als CX_VDRAW im Format f nach stdout
+ *   vrun DATEI info           Spuren
+ *   vrun DATEI speed          nur dekodieren
+ * Mit -DCODFILE=... laeuft statt der eingebauten Quelle der fertige Block.
+ */
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <fcntl.h>
+#include <unistd.h>
+#include <sys/mman.h>
+#include "../../codec/reader.h"
+#include "../../codec/timecode.h"
+
+short RDRENTRY(struct rdr_req *r);
+#ifndef CODFILE
+unsigned codec_main(struct codec_vreq *q);
+#define WORK 0x260000
+#else
+static struct codec_head *hd;
+#define WORK 0x260000
+static unsigned codec_main(struct codec_vreq *q)
+{
+    unsigned r;
+    struct { unsigned o; unsigned short s; } __attribute__((packed)) p;
+    p.o = hd->entry;
+    __asm__ volatile("mov %%cs,%0" : "=r"(p.s));
+    __asm__ volatile("lcall *%1" : "=a"(r) : "m"(p), "a"(q) :
+                     "ebx", "ecx", "edx", "esi", "edi", "memory", "cc");
+    return r;
+}
+#endif
+
+static struct rdr_req r;
+static struct rdr_track tr;
+static struct codec_vreq q;
+static unsigned char *work, buf[0x7000 + CODEC_PAD], head[512];
+static unsigned left, off, hlen;
+static int vt, last, pf, deny;
+
+static unsigned call(unsigned fn)
+{
+    q.fn = fn;
+    q.size = sizeof(q);
+    q.work = work;
+    return codec_main(&q);
+}
+static void vopen(void)
+{
+    memset(&q, 0, sizeof(q));
+    q.in = head;
+    q.inlen = hlen;
+    q.format = tr.format;
+    if (call(CX_VOPEN) != CR_OK)
+        exit(printf("CX_VOPEN\n"));
+    left = last = 0;
+}
+static int ropen(int f)
+{
+    int i;
+    static char *st;
+    free(st);
+    st = calloc(1, 4096);
+    memset(&r, 0, sizeof(r));
+    r.size = sizeof(r);
+    r.buf = buf;
+    r.bufsize = 0x7000;
+    r.fn = RD_INFO;
+    RDRENTRY(&r);
+    if (((struct rdr_info *)buf)->state > 4096)
+        exit(printf("Zustand %u\n", ((struct rdr_info *)buf)->state));
+    r.fn = RD_OPEN;
+    r.state = st;
+    r.file = f;
+    r.flags = RO_EXT;
+    i = RDRENTRY(&r);
+    if (i)
+        return i;
+    vt = -1;
+    for (i = 0; i < r.ntracks; i++) {
+        r.fn = RD_TRACK;
+        r.track = i;
+        if (RDRENTRY(&r))
+            return -1;
+        if (((struct rdr_track *)buf)->kind == RK_VIDEO && vt < 0) {
+            vt = i;
+            tr = *(struct rdr_track *)buf;
+            hlen = r.len;
+            memcpy(head, buf + r.off, hlen);
+        }
+    }
+    r.mask = vt >= 0 ? 1 << vt : 0;
+    return vt < 0 ? -2 : 0;
+}
+/* naechstes Bild, 0 = Ende */
+static int next(unsigned opt, unsigned want)
+{
+    unsigned rc;
+    for (;;) {
+        q.opt = opt;
+        q.pts.lo = want;
+        q.pts.hi = 0;
+        rc = call(CX_VDECODE);
+        if (rc == CR_END || rc == CR_BAD)
+            return 0;
+        if (rc == CR_OK) {
+            if (q.made)
+                return 1;
+            continue;
+        }
+        if (last && !left)
+            exit(fprintf(stderr, "will mehr trotz Ende\n"));
+        if (!left) {
+            r.fn = RD_NEXT;
+            memset(buf, 0, sizeof(buf));
+            RDRENTRY(&r);
+            pf = r.pflags;
+            left = r.len;
+            off = 0;
+            if (pf & CP_LAST)
+                last = 1;
+        }
+        q.in = buf + off;
+        q.inlen = left;
+        q.opt = off ? pf & ~CP_PTS : pf;
+        q.pts = r.pts;
+        call(CX_VFEED);
+        off += q.used;
+        left -= q.used;
+    }
+}
+static unsigned sum(void)
+{
+    unsigned h = 5381, i, x, y, w, c;
+    for (i = 0; i < 3; i++) {
+        w = i ? (q.width + 1) / 2 : q.width;
+        c = i ? (q.height + 1) / 2 : q.height;
+        for (y = 0; y < c; y++)
+            for (x = 0; x < w; x++)
+                h = h * 33 ^ q.plane[i][y * q.pitch[i] + x];
+    }
+    return h;
+}
+int main(int ac, char **av)
+{
+    int f = open(av[1], O_RDONLY), rc, i, n;
+    const char *m = av[2];
+    static unsigned crc[200000];
+    unsigned y, cnt = 0;
+    work = mmap(0, WORK, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+#ifdef CODFILE
+    {
+        int g = open(CODFILE, O_RDONLY);
+        hd = mmap((void *)CODEC_BASE, 0x40000, 7, MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED, -1, 0);
+        if (g < 0 || hd == MAP_FAILED || read(g, hd, 0x40000) < 100)
+            return printf("Block fehlt\n");
+        if (hd->work > WORK)
+            return printf("work\n");
+    }
+#endif
+    if (!strcmp(m, "fuzz")) {
+        char *d;
+        unsigned len = lseek(f, 0, SEEK_END), k;
+        d = malloc(len);
+        for (n = 0; n < atoi(av[3]); n++) {
+            srand(n);
+            pread(f, d, len, 0);
+            k = 1 + rand() % 300;
+            while (k--)
+                d[(n & 1 ? rand() % 4096 : rand()) % len] = rand();
+            i = memfd_create("x", 0);
+            k = n & 2 ? rand() % len : len;
+            if (write(i, d, k) < 0)
+                return 1;
+            fprintf(stderr, "\r%d ", n);
+            if (!ropen(i)) {
+                vopen();
+                for (k = 0; k < 60 && next(0, 0); k++)
+                    ;
+                r.fn = RD_SEEKT;
+                r.track = vt;
+                r.pts.lo = rand() % (tr.total.lo + 1);
+                RDRENTRY(&r);
+                call(CX_VFLUSH);
+                left = last = 0;
+                next(CV_CATCH, r.pts.lo);
+            }
+            close(i);
+        }
+        return 0;
+    }
+    if ((rc = ropen(f)) != 0)
+        return printf("oeffnen: %d\n", rc);
+    if (!strcmp(m, "info")) {
+        for (i = 0; i < r.ntracks; i++) {
+            struct rdr_track *t = (void *)buf;
+            r.fn = RD_TRACK;
+            r.track = i;
+            RDRENTRY(&r);
+            printf("%d: Art %d %.4s id %02X %u/%u laenge %u rate %u kan %u %ux%u bps %u bild %u/%u tc %08X/%u punkt %u/%u\n",
+                   i, t->kind, (char *)&t->format, t->id, t->tnum, t->tden, t->total.lo, t->rate,
+                   t->chans, t->width, t->height, t->bitrate, t->fnum, t->fden, t->tcode,
+                   t->tcflags, t->anum, t->aden);
+        }
+        return 0;
+    }
+    vopen();
+    if (!strcmp(m, "speed")) {
+        while (next(0, 0))
+            cnt++;
+        return printf("%u Bilder\n", cnt), 0;
+    }
+    if (!strcmp(m, "draw")) {
+        unsigned char *o;
+        int F = atoi(av[3]), B = F == 8 ? 1 : F == 24 ? 3 : F == 32 ? 4 : 2;
+        next(CV_CATCH, 20);
+        q.dw = atoi(av[4]);
+        q.dh = atoi(av[5]);
+        q.dfmt = F;
+        q.dpitch = q.dw * B;
+        o = calloc(q.dpitch, q.dh);
+        for (y = 0; y < q.dh; y += 32) {
+            q.y0 = y;
+            q.rows = q.dh - y < 32 ? q.dh - y : 32;
+            q.out = o + y * q.dpitch;
+            q.outlen = q.rows * q.dpitch;
+            if (call(CX_VDRAW))
+                return fprintf(stderr, "draw\n");
+        }
+        fwrite(o, q.dpitch, q.dh, stdout);
+        return 0;
+    }
+    while (next(0, 0)) {
+        if (cnt < 200000 && q.pts.lo < 200000)
+            crc[q.pts.lo] = sum();
+        cnt++;
+        if (!strcmp(m, "yuv")) {
+            fprintf(stderr, "%u %c %02u:%02u:%02u:%02u f%u e%u\n", q.pts.lo, "?IPB"[q.type],
+                    q.tcode >> 24, q.tcode >> 16 & 255, q.tcode >> 8 & 255, q.tcode & 255,
+                    q.tcflags, q.errors);
+            for (i = 0; i < 3; i++)
+                for (y = 0; y < (i ? (q.height + 1) / 2 : q.height); y++)
+                    fwrite(q.plane[i] + y * q.pitch[i], 1, i ? (q.width + 1) / 2 : q.width, stdout);
+        }
+    }
+    if (strcmp(m, "seek"))
+        return 0;
+    n = ac > 3 ? atoi(av[3]) : 60;
+    printf("%u Bilder, Leser sagt %u\n", cnt, tr.total.lo);
+    for (i = rc = 0; i < n; i++) {
+        unsigned t = i == 0 ? 0 : i == 1 ? cnt - 1 : rand() % cnt, k;
+        r.fn = RD_SEEKT;
+        r.track = vt;
+        r.pts.lo = t;
+        r.pts.hi = 0;
+        if (RDRENTRY(&r)) {
+            printf("RD_SEEKT\n");
+            return 1;
+        }
+        k = r.pts.lo;
+        call(CX_VFLUSH);
+        left = last = 0;
+        if (!next(CV_CATCH, t) || q.pts.lo != t || sum() != crc[t]) {
+            printf("Bild %u: ab %u kam %u, %s\n", t, k, q.pts.lo,
+                   sum() == crc[t] ? "gleich" : "ANDERS");
+            rc = 1;
+        }
+    }
+    printf(rc ? "FEHLER\n" : "%d Spruenge gut\n", n);
+    return rc;
+}

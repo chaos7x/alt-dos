@@ -3,7 +3,16 @@
    FFFFFFFFh. Im 16-Bit-Code nur ab dem 386. */
 #ifndef MULDIV_H
 #define MULDIV_H
-#if defined(__GNUC__) || defined(__386__)
+#if defined(__386__) && defined(__WATCOMC__)
+unsigned muldiv(unsigned a, unsigned b, unsigned c);
+#pragma aux muldiv = \
+    "mul edx" "cmp edx,ecx" \
+    0x72 0x05                   /* jb  +5                        */ \
+    0x83 0xC8 0xFF              /* or  eax,-1                    */ \
+    0xEB 0x02                   /* jmp +2                        */ \
+    0xF7 0xF1                   /* div ecx                       */ \
+    __parm [__eax] [__edx] [__ecx] __value [__eax] __modify __exact [__eax __edx];
+#elif defined(__GNUC__) || defined(__386__)
 static unsigned muldiv(unsigned a, unsigned b, unsigned c)
 {
     unsigned long long v = (unsigned long long)a * b;
