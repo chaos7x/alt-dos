@@ -1,0 +1,53 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# drivers/nvme.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "  NVME.SYS: Register nicht erreichbar\n"
+msgstr "  NVME.SYS: registers not reachable\n"
+
+msgid "  NVME.SYS: Controller nicht nutzbar\n"
+msgstr "  NVME.SYS: controller not usable\n"
+
+msgid "  NVME.SYS: kein Speicher für den Controller\n"
+msgstr "  NVME.SYS: no memory for the controller\n"
+
+msgid "  NVME.SYS: Controller antwortet nicht\n"
+msgstr "  NVME.SYS: controller not responding\n"
+
+msgid "  NVME.SYS: Controller gehört schon einem anderen Treiber\n"
+msgstr "  NVME.SYS: controller already used by another driver\n"
+
+msgid "  NVME.SYS: kein passender Controller gefunden\n"
+msgstr "  NVME.SYS: no matching controller found\n"
+
+msgid "  NVME.SYS: keine Platte am Controller\n"
+msgstr "  NVME.SYS: no disk on the controller\n"
+
+msgid "NVME.SYS: Controller antwortet nicht, wird neu gestartet\n"
+msgstr "NVME.SYS: controller not responding, restarting\n"
+
+msgid "NVME.SYS: Controller abgemeldet\n"
+msgstr "NVME.SYS: controller disabled\n"
+
+msgid "NVME.SYS: Interrupt kommt nicht an, weiter im Abfragebetrieb\n"
+msgstr "NVME.SYS: interrupt does not arrive, using polling mode\n"
+
+msgid " belegt, Abfragebetrieb"
+msgstr " in use, polling mode"
+
+msgid " nicht benutzt (/NOIRQ)"
+msgstr " not used (/NOIRQ)"
+
+msgid " ungültig, Abfragebetrieb"
+msgstr " invalid, polling mode"
+
+msgid "  Festplatte "
+msgstr "  Hard disk "
+
+msgid ": Sektoren nicht 512 Byte groß, geht nicht\n"
+msgstr ": sectors are not 512 bytes, no go\n"
+
+msgid " (schreibgeschützt)\n"
+msgstr " (read-only)\n"
+
+msgid "NVMe-Controller"
+msgstr "NVMe controller"

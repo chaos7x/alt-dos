@@ -230,6 +230,7 @@ static const struct { unsigned short v, d; unsigned char cls; const char *n; } c
     { 0x15AD, 0x07A0, 1, "PCI Express" },
     { 0x15AD, 0x07B0, 0, "VMXNET3" },
     { 0x15AD, 0x07C0, 0, "PVSCSI" },
+    { 0x15AD, 0x07F0, 0, "NVMe" },
     { 0x1AF4, 0x1000, 0, "VirtIO Net" },
     { 0x1AF4, 0x1001, 0, "VirtIO Block" },
     { 0x1AF4, 0x1002, 0, "VirtIO Balloon" },

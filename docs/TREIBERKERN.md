@@ -41,6 +41,7 @@ bleibt. Die Schnittstellen selbst beschreibt `docs/DDI.md`.
 | NCR/Symbios 53C8xx | `chip/ncr8xx.h` | 6.x | QEMU (53C895A), 86Box P3B-F (53C875) |
 | Adaptec AIC-7xxx | `chip/aic7xxx.h` | 6.x | 86Box P3B-F (AHA-2944UW, zwei Platten zugleich) |
 | VMware PVSCSI, LSI Fusion-MPT, MegaRAID SAS (31.12.2026) | `chip/pvscsi.h`, `mpt.h`, `megasas.h` | 6.10 (`scsihull.h`) | QEMU; VMware selbst und 53C1030 nicht |
+| NVMe (31.12.2026) | `chip/nvme.h` | 6.10 (`nvme.c`); die 7.x hat noch ihren eigenen Treiber und stellt später um | QEMU; VMware und echte SSDs nicht |
 | USB: UHCI, OHCI, EHCI | `chip/uhci.h`, `ohci.h`, `ehci.h`, `usb.h` | 6.9 (`usbhost.h`) | QEMU (alle drei), 86Box P3B-F (PIIX4, VIA VT83C572, OPTi 82C861; EHCI gibt es dort nicht), 28.12.2026 |
 | USB-Tastatur und -Maus, Sticks | `chip/hid.h`, `chip/bot.h` | 6.9 | wie oben, dazu `tests/chip/hidtest.c` bei jedem Bau |
 | Sound Blaster 1.0 bis AWE32, Thunder Board, AdLib | `chip/sb.h`, `opl.h`, `isadma.h` | 6.9 (`audlib.h`, `sb16.c`), 7.x | 86Box 386DX/40: SB 1.0, 1.5, 2.0, Pro, Pro 2, 16, AWE32, Thunder Board, AdLib, 29.12.2026 |
@@ -228,6 +229,14 @@ sie ist (Cache, Wiederholungen, Wechselplatten).
 - Karten ohne Busmaster (NCR 5380, AIC-6360, WD33C93) schieben die Daten
   selbst; das blockweise Lesen und Schreiben eines Ports (`hw_ins16` ...)
   gibt es schon, umgebaut sind sie nicht.
+
+**NVMe** (6.10, 31.12.2026) spricht kein SCSI, der Auftrag (`struct nv_req`) nennt
+darum Lesen, Schreiben, FLUSH oder IDENTIFY, die Blocknummer mit 64 Bit und bis
+zu `NV_SEGS` Speicherstücke. Der Kern wartet nie: `nv_start`/`nv_step`
+richten in Schritten ein (0 = weiter, 1 = bereit, 2 = Fehler; die Hülle wartet
+dazwischen `pause` ms), `nv_go` startet, `nv_irq` und `nv_done` holen das Ende ab,
+`nv_stop`/`nv_stopped` halten an. Die Hülle gibt vier Seiten je Controller und
+das Registerfenster von 8 KB.
 
 **IDE samt ATAPI** (Entscheidung des Nutzers, 28.12.2026, bis dahin „bleibt
 getrennt“; umgesetzt 29.12.2026): `chip/ata.h` kennt Register, Befehle,

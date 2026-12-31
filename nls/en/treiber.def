@@ -72,6 +72,9 @@ REM SETUP. /NOIRQ = polling mode
 @treiber MEGASAS.SYS
 REM LSI MegaRAID SAS (Proxmox, QEMU), enabled by SETUP.
 REM /NOIRQ = polling mode
+@treiber NVME.SYS
+REM NVMe disks (PCI Express SSDs, VMware, QEMU), enabled by SETUP.
+REM /NOIRQ = polling mode
 @treiber VIOSER.SYS
 REM virtio-serial for the guest agent (Proxmox: Options, enable QEMU Guest
 REM Agent), needs RUN=QEMUGA.EXE above

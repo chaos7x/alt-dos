@@ -162,7 +162,8 @@ static unsigned char pci_cat(struct fapi_pcidev *p, const char **n, char *need)
         if (s == 1) { *n = "IDE-Controller"; return C_IDE; }
         if (s == 6) { *n = "SATA-Controller"; return C_IDE; }
         if (s == 2) { *n = "Diskettencontroller"; return C_FDC; }
-        *n = s == 0 ? "SCSI-Controller" : s == 4 ? "RAID-Controller" : "Massenspeicher-Controller";
+        *n = s == 0 ? "SCSI-Controller" : s == 4 ? "RAID-Controller" :
+             s == 8 ? "NVMe-Controller" : "Massenspeicher-Controller";
         return C_SCSI;
     case 0x02: *n = "Netzwerkkarte"; return C_NET;
     case 0x03:
@@ -418,6 +419,12 @@ static void usb_devs(void)
                    "HID-konforme Maus")->drv = (signed char)k;
     }
 }
+/* eine Zeile, mehrere Controller */
+static char multi(const char *n)
+{
+    return same(n, "VIOBLK.SYS") || same(n, "PVSCSI.SYS") || same(n, "MPTSCSI.SYS") ||
+           same(n, "MEGASAS.SYS") || same(n, "NVME.SYS");
+}
 static void drv_devs(void)
 {
     static struct fapi_res rs;
@@ -458,7 +465,7 @@ static void drv_devs(void)
             usb = m;
         /* diese Treiber bedienen alle Controller ihrer Art, melden aber
            nur den ersten */
-        if ((dv[m].pci >= 0 && (dv[m].cat == C_USB || same(dt[k].i.name, "VIOBLK.SYS"))) ||
+        if ((dv[m].pci >= 0 && (dv[m].cat == C_USB || multi(dt[k].i.name))) ||
             same(dt[k].i.name, "IDE.SYS"))
             for (i = 0; i < nd; i++)
                 if (dv[i].pci >= 0 && dv[i].drv < 0 && same(phw[dv[i].pci], dt[k].i.name))

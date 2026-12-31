@@ -12,7 +12,7 @@ Apple-Prozessor geht es nicht, dort startet VMware keine Intel-VMs.
 | Firmware | BIOS („Legacy BIOS“), **nicht UEFI** | die 6.x startet nur über das BIOS |
 | Arbeitsspeicher | 64 MB | ab 4 MB läuft alles, mehr schadet nicht |
 | Prozessor | 1 Kern | die 6.x benutzt nur einen |
-| Festplatte | 2 GB, Bus **IDE** oder **SATA** | SCSI ab 6.10 mit jedem Controller („BusLogic“, „LSI Logic“, „LSI Logic SAS“, „Paravirtual“), bis 6.9 nur „BusLogic“; NVMe kennt die 6.x nicht |
+| Festplatte | 2 GB, Bus **IDE** oder **SATA** | SCSI ab 6.10 mit jedem Controller („BusLogic“, „LSI Logic“, „LSI Logic SAS“, „Paravirtual“), bis 6.9 nur „BusLogic“; NVMe ab 6.10, in VMware noch ungeprüft |
 | CD/DVD | IDE oder SATA (ab 6.10 auch SCSI), `atdos-cd.iso`, beim Start verbunden | SETUP startet von der CD |
 | Netz | NAT | Karte `e1000`, `e1000e` oder `vlance`, nicht `vmxnet3` |
 | Bild | Vorgabe | „3D“ braucht es nicht |
@@ -37,11 +37,15 @@ ausgeschaltet, Fusion beendet):
 3. SETUP noch einmal durchgehen, FAT32 lassen, FORMAT mit J bestätigen. Die Liste
    der erkannten Treiber sollte `VMSVGA.SYS`, `MOUSE.SYS`, die Netzkarte und
    `AHCI.SYS` oder `IDE.SYS` nennen, bei SCSI `PVSCSI.SYS`, `MPTSCSI.SYS` oder
-   `BUSLOGIC.SYS`.
+   `BUSLOGIC.SYS`, bei NVMe `NVME.SYS`.
 4. Nach dem Neustart keine Taste drücken, dann startet die Platte.
 5. `GUI` eingeben. Die Oberfläche beginnt mit 640×480 und 16 Farben. In der
    Systemsteuerung unter „Anzeige“ True Color und die Auflösung wählen, erst dann
    arbeitet der Treiber der Karte.
+
+NVMe: Ob das BIOS von VMware von einer NVMe-Platte startet, ist nicht
+geprüft. Startet die VM nach SETUP nicht davon, die Platte an SATA hängen oder
+eine kleine SATA-Platte zum Starten dazunehmen; als weitere Platte braucht NVMe das BIOS nicht.
 
 ## Was VMSVGA.SYS bringt
 
@@ -68,6 +72,6 @@ Firmware.
 
 ## Was fehlt
 
-Für die 6.x: NVMe, `vmxnet3` und xHCI
-(bis 6.8 auch HD Audio und ES1371, bis 6.9 LSI Logic und PVSCSI). Für jede Geräteart gibt es eine Karte, die
+Für die 6.x: `vmxnet3` und xHCI
+(bis 6.8 auch HD Audio und ES1371, bis 6.9 LSI Logic, PVSCSI und NVMe). Für jede Geräteart gibt es eine Karte, die
 läuft; nötig ist also keiner davon. Für die 7.x: LSI Logic, PVSCSI, `vmxnet3`.

@@ -88,6 +88,9 @@ msgstr "IDE controller"
 msgid "Diskettencontroller"
 msgstr "Floppy controller"
 
+msgid "NVMe-Controller"
+msgstr "NVMe controller"
+
 msgid "Massenspeicher"
 msgstr "Mass storage"
 

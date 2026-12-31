@@ -547,7 +547,7 @@ wo eine Zielmaschine (`docs/GRAFIK-7X.md` „Zielplattformen“) sie braucht.
 |---|---|---|---|
 | 1 | VirtIO: Platte (blk, scsi), Netz, Bild (gpu) | QEMU/Proxmox, Hauptziel von 7.x | Platte und Netz vorhanden (`VIOBLK`, `VIOSCSI`, `VIONET`), Bild neu |
 | 1 | AHCI | SATA in PCs und VMs (q35) | `AHCI.SYS` |
-| 1 | NVMe | SSDs neuerer Rechner | neu |
+| 1 | NVMe | SSDs neuerer Rechner | `NVME.SYS` (6.10), Kern `chip/nvme.h` |
 | 1 | xHCI | USB samt Tastatur und Maus; UEFI-Rechner haben oft kein PS/2 | neu; USBD und Klassentreiber vorhanden (`docs/USB.md`) |
 | 2 | Intel PRO/1000 | Netz in VMs ohne VirtIO und in echten Rechnern | `E1000.SYS` (8254x, 82574L) |
 | 2 | HD Audio | Ton in PCs und VMs | neu |
@@ -597,7 +597,7 @@ Geräteart, wenn man in der VM die passende Karte wählt. Die Spalte
 | Platte | IDE | IDE | `IDE.SYS` | IDE |
 | Platte | SATA (AHCI) | SATA | `AHCI.SYS` | Schritt 1 |
 | Platte | VirtIO Block, VirtIO SCSI | – | `VIOBLK`, `VIOSCSI` | Schritt 1 |
-| Platte | – (1) | NVMe | fehlt | Schritt 1 |
+| Platte | – (1) | NVMe | `NVME.SYS` (6.10) | Schritt 1, später Kern `chip/nvme.h` |
 | Platte | LSI 53C895A (Vorgabe von `scsihw`), 53C810 | – | `NCR8XX.SYS` | Nebenprodukt |
 | Platte | – | LSI 53C10xx, SAS1068 | `MPTSCSI.SYS` (6.10) (2) | Kern `chip/mpt.h` |
 | Platte | – | BusLogic BT-958 | `BUSLOGIC.SYS` (6.8) (3) | Nebenprodukt |

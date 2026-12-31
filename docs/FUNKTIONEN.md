@@ -848,6 +848,8 @@ Weiterarbeit der 286-Linie (freigegeben: `5.0` bis `5.8.2`, neueste: `v5.8.2`).
   `PVSCSI.SYS` (VMware Paravirtual), `MPTSCSI.SYS` (LSI Logic Parallel und
   SAS), `MEGASAS.SYS` (MegaRAID SAS); je bis zu vier Controller, `/NOIRQ`,
   SETUP erkennt sie (`docs/TREIBER.md`, geprüft in QEMU).
+  `NVME.SYS` (6.10) für NVMe-SSDs und die NVMe-Platte der VMs: bis zu vier
+  Controller, `/NOIRQ`, Setup und Start über das BIOS (ebenda, geprüft in QEMU).
   `VIOSER.SYS` (6.6) für virtio-serial mit den benannten Ports, darauf
   der Gastagent `QEMUGA.EXE` (`RUN=` in CONFIG.SYS) für Proxmox/QEMU:
   IP-Adressen in der Übersicht, Herunterfahren und Neustart über die

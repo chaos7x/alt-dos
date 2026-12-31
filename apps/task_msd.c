@@ -140,7 +140,7 @@ static const char *pci_kind(unsigned c, unsigned s)
     switch (c) {
     case 0x00: return s == 1 ? "VGA (alt)" : "Ger\x84t (alt)";
     case 0x01: return s == 0 ? "SCSI-Controller" : s == 1 ? "IDE-Controller" :
-                      s == 2 ? "Diskettencontroller" : "Massenspeicher";
+                      s == 2 ? "Diskettencontroller" : s == 8 ? "NVMe-Controller" : "Massenspeicher";
     case 0x02: return "Netzwerk";
     case 0x03: return s == 0 ? "VGA-Grafik" : "Grafik";
     case 0x04: return s == 1 ? "Audio" : "Multimedia";

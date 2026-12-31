@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
-# vio.sh NAME blk|scsi|pvscsi|mptscsi|megasas [modern] [SEKUNDEN] : Platte an
+# vio.sh NAME blk|scsi|pvscsi|mptscsi|megasas|nvme [modern] [SEKUNDEN] : Platte an
 # VirtIO bzw. einem SCSI-Controller der VM in QEMU, waehrend
 # des Kopierens steht der Wirt still (Vorgabe 14 s); Daten danach vergleichen
 . "$(dirname "$0")/../umgebung.sh"; N=$1; HD=$BAUM/build/atdos-hd.img; T=$2; X=$3; S=${4:-14}; cd "$(mktemp -d "$PWD/v_$N.XXXX")" || exit 1; pwd; mkdir q
@@ -18,6 +18,7 @@ mmd -i $I ::/O ::/Q; DR=${T^^}.SYS; case $T in blk|scsi) DR=VIO$DR ;; esac; mtyp
 printf '%s\r\n' '@ECHO OFF' 'ECHO x > C:\O\A' 'COPY D:\Q\*.BIN C:\Q > C:\O\C1.TXT' 'ECHO x > C:\O\B' 'MD D:\Z' 'COPY C:\Q\*.BIN D:\Z > C:\O\C2.TXT' 'DMESG > C:\O\DM.TXT' 'ECHO x > C:\O\DONE' > a.cmd; mcopy -o -i $I a.cmd ::/AUTOEXEC.CMD
 o=""; [ "$X" = modern ] && o=",disable-legacy=on,disable-modern=off"
 case $T in blk) dv="-device virtio-blk-pci,drive=d$o" ;; scsi) dv="-device virtio-scsi-pci$o -device scsi-hd,drive=d" ;;
+nvme) dv="-device nvme,serial=x,drive=d" ;;
 mptscsi) dv="-device mptsas1068 -device scsi-hd,drive=d" ;; *) dv="-device $T -device scsi-hd,drive=d" ;; esac
 qemu-system-i386 -m 16 -display none -monitor unix:mon,server,nowait -drive file=hd.img,format=raw,if=ide,cache=unsafe -drive id=d,file=d.img,format=raw,if=none,cache=writeback $dv -boot c > q.log 2>&1 & P=$!
 hmp(){ echo "$1" | socat - unix:mon > /dev/null; }

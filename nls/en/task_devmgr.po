@@ -73,6 +73,9 @@ msgstr "SCSI controller"
 msgid "RAID-Controller"
 msgstr "RAID controller"
 
+msgid "NVMe-Controller"
+msgstr "NVMe controller"
+
 msgid "Massenspeicher-Controller"
 msgstr "Mass storage controller"
 

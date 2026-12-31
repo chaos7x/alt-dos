@@ -987,7 +987,7 @@ static int drv_loaded(const char *name)
    3. CONFIG.SYS: zwischen "REM @TREIBER x@" und "REM @ENDE@" nur die
       gefundenen Treiber samt Erklaerung (Bloecke aus \DOS\CONFIG.TXT),
       alles andere bleibt, wie es ist. */
-#define NHW     80
+#define NHW     88
 #define NPCI    48
 enum { C_PLATTE, C_NETZ, C_PROTO, C_GRAFIK, C_TON, C_MAUS, C_USB, C_VM, C_BOX, C_IFS, C_CPU };
 enum { E_AN, E_PCI, E_ISA, E_NETZ, E_HAND, E_NOFPU, E_USB };

@@ -34,6 +34,8 @@ Vorgesehen: `docs/FAHRPLAN.md` „6.10“. Schon auf `main`:
 - SCSI-Controller von QEMU, Proxmox und VMware: `PVSCSI.SYS`, `MPTSCSI.SYS`,
   `MEGASAS.SYS`; die Setup-CD startet auch von einem CD-Laufwerk an einem
   PCI-SCSI-Controller (das auch in 6.9 und 6.8.3; `docs/TREIBER.md`; geprüft in QEMU, nicht in VMware).
+- NVMe-Platten: `NVME.SYS` samt Setup und Start über das BIOS (`docs/TREIBER.md`;
+  geprüft in QEMU).
 
 AT-DOS 6.9 (28. bis 31.12.2026 auf `main`, seitdem Zweig `6.9`):
 `VERSION` steht dort auf 6.9 (`FAPI_VERSION` 065Ah, OEM „ATDOS6.9“).

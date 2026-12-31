@@ -1355,6 +1355,35 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   den Treiber ein). **Ungeprüft**: VMware selbst, echte Karten und der
   53C1030 („LSI Logic Parallel“), den QEMU nicht nachbildet.
 
+- NVME.SYS (6.10, 31.12.2026, gewünscht als gemeinsamer Treiber mit der 7.x):
+  SSDs am PCI-Bus und die NVMe-Platte der VMs (VMware 15AD:07F0, QEMU
+  `-device nvme`), erkannt an der PCI-Klasse 01/08/02. Kern
+  `drivers/chip/nvme.h` für alle Linien, Hülle `drivers/nvme.c`; Diskette 1.
+  Bis zu vier Controller und acht Namensräume (jeder eine Platte), eine Zeile
+  in CONFIG.SYS genügt. Je Controller 16 KB für die Warteschlangen, eine eigene
+  Sperrgruppe, ein Auftrag zur Zeit mit bis zu 16 Blöcken, geteilter
+  PCI-Interrupt (INTx, kein MSI). Kommt der Interrupt dreimal nicht an, geht es
+  im Abfragebetrieb weiter, `/NOIRQ` erzwingt ihn. Antwortet der Controller
+  nicht, wird er neu gestartet und der Auftrag wiederholt; bleibt er
+  stumm, verliert er den Buszugriff, damit er nicht später in fremden
+  Speicher schreibt. FLUSH nur, wenn er einen Schreibcache meldet; vor
+  APM-Schlaf und Entladen wird er ordentlich angehalten.
+  Grenzen: nur Sektoren mit 512 Byte (4 KB wird mit Meldung abgelehnt), über
+  2 TB sind die ersten 2 TB nutzbar. Der Start läuft über INT 13h: das
+  BIOS muss von NVMe starten können, UEFI kann die 6.x nicht.
+  Die Setup-CD lädt ihn mit `DEVICE=` aus ihrer CONFIG.SYS, nicht vorab:
+  `BASEDEV=/PCI:` prüft Kennungen, keine Klassen.
+  Geräte-Manager und MSD nennen die Klasse „NVMe-Controller“ (vorher
+  „Massenspeicher-Controller“).
+  Herkunft: eigener Code nach der NVMe-Spezifikation und dem Treiber der 7.x.
+  Geprüft in QEMU (86Box hat kein NVMe): zwei Controller, zwei Namensräume an
+  einem, `/NOIRQ`, zwei Kopien gleichzeitig, danach Vergleich und `fsck.fat`
+  (`tests/durchsicht/scsi/vm.sh`); ausbleibender Interrupt (Testbau); zweimal 40 s
+  Stillstand der Platte beim Kopieren (`scsi/vio.sh`); Setup von der CD auf
+  eine leere 4-GB-Platte und Start davon über SeaBIOS; `atdos-hd.img` ohne
+  Treiberzeile (INT-13h-Rückfall); 100 GB, 3 TB, 4-KB-Sektoren; Entladen und
+  neu laden. **Ungeprüft**: VMware selbst, echte SSDs, APM-Schlaf.
+
 - VIOSER.SYS und Gastagent QEMUGA.EXE (11.12.2026, virtio-serial, Gerät
   1AF4:1003; in Proxmox „QEMU Guest Agent“ unter Optionen): Spezifikation
   1.0, Abschnitt 5.3, mit F_MULTIPORT. Steuerschlangen 2 (Empfang, acht

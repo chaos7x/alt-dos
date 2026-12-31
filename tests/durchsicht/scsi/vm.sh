@@ -39,4 +39,4 @@ mkdir o r z; mcopy -n -i $I '::/O/*' o/; mcopy -n -i d1.img@@32256 '::/*' r/; mc
 for f in q/*; do b=${f#q/}; cmp -s $f r/$b && a=gleich || a=UNGLEICH; cmp -s $f z/$b && e=gleich || e=UNGLEICH; echo "$b lesen $a schreiben $e"; done
 cmp q/F1.BIN r/CD.BIN && echo "CD gleich"
 for d in 0 1; do dd if=d$d.img of=p.img skip=63 2>/dev/null; fsck.fat -n p.img | tail -2; done; rm -f p.img
-zeig o/DM.TXT | grep -i -A9 "SCSI\|MegaRAID\|LSI" | head -${ZEILEN:-24}
+zeig o/DM.TXT | grep -i -A9 "SCSI\|MegaRAID\|LSI\|NVMe" | head -${ZEILEN:-24}
