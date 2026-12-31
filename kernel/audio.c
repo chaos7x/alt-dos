@@ -506,6 +506,9 @@ int __far aud_reg(int d)
     return d < 0;
 }
 
+/* 1 = ein anderer Tontreiber ist schon da */
+int __far aud_other(int d) { return aud_drv >= 0 && aud_drv != d; }
+
 int __far aud_busy(int d)
 {
     int k;

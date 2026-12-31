@@ -616,7 +616,10 @@ Win16-Testreihe (RUNALL) ist in beiden Farbtiefen gleich wie vorher.
 PRO/1000, Platte und CD am AHCI-Controller und 256 Farben auf der Grafikkarte
 von VMware, alles aus der 6.x und nur ab einem 386. Einzelheiten und Prüfung:
 `docs/TREIBER.md` „Virtuelle Maschinen“. Auf Diskette 1 kam `AHCI.SYS` dazu,
-`REPLACE.EXE` zog dafür auf Diskette 6, dort liegt auch `E1000.SYS`.
+`REPLACE.EXE` zog dafür auf Diskette 6, dort liegt auch `E1000.SYS`. Nach dem
+ersten Lauf in VMware am selben Tag dazu: `PCNET.SYS` und `ES137X.SYS`
+(Diskette 6), und das Vorauslesen endet jetzt am Ende der CD (`cd_end` in
+`kernel/blkmnt.c`, 5.8 hat den Fehler noch).
 
 **Gesamttest auf dem 286** (31.12.2026, 86Box mr286 mit AHA-154xC, Build
 240.344): Stapelsprache wie in QEMU (4 MB); Netzdruck über NE2000 roh, LPD
