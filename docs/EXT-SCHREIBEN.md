@@ -875,6 +875,16 @@ RFC 1320, TEA ist gemeinfrei. Keine Patente bekannt (anders als exFAT).
 | – | FORMAT /FS:EXT2 und /FS:EXT3 – erledigt (12.12.2026) | e2fsck, Linux-Mount |
 | später | Bündeln von Transaktionen, Rückport 5.x | – |
 
+**Dateien vergrößern** (31.12.2026, 6.9): Jeder Auftrag an das Modul endet
+mit einer Transaktion samt Schranken. `ifs_setsize` (`kernel/fat.c`) füllte
+eine wachsende Datei in 512-Byte-Stücken, die 8 MB große Auslagerungsdatei
+brauchte beim ersten Start auf ext3 deshalb rund 40 s (43.000 Schranken) und
+der Bildschirm stand ohne Meldung. Auf Modul-Laufwerken füllt jetzt
+`mod_prealloc` (`kernel/modfs.c`) eine leere Datei mit 16 KB je Auftrag
+(Puffer nur für diese Zeit, sonst wie bisher): unter 3 s.
+QEMU: Setup-CD auf ext3 und HPFS, danach `e2fsck -fn` und `hpfsck.py` ohne
+Fehler.
+
 Der Code bleibt wie `hpfs.c` 286-tauglich (kein `#ifdef CPU386`
 nötig, CRC32C in C), damit ein Rückport nach `5.x` möglich bleibt; ob
 er kommt, entscheidet der Nutzer.
