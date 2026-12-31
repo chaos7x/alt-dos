@@ -76,14 +76,14 @@ static int ropen(int f)
     int i;
     static char *st;
     free(st);
-    st = calloc(1, 4096);
+    st = calloc(1, 32768);
     memset(&r, 0, sizeof(r));
     r.size = sizeof(r);
     r.buf = buf;
     r.bufsize = 0x7000;
     r.fn = RD_INFO;
     RDRENTRY(&r);
-    if (((struct rdr_info *)buf)->state > 4096)
+    if (((struct rdr_info *)buf)->state > 32768)
         exit(printf("Zustand %u\n", ((struct rdr_info *)buf)->state));
     r.fn = RD_OPEN;
     r.state = st;

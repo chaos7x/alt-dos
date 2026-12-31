@@ -11,7 +11,7 @@ static struct { unsigned sum, pts, track; } list[400000];
 static unsigned nlist;
 static struct rdr_req r;
 static unsigned char buf[0x7000 + 64];
-static char state[4096];
+static char state[32768];
 
 static short call(unsigned fn)
 {

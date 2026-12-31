@@ -49,11 +49,10 @@ struct scan {
     u32 fpos, foff, fn;                 /* letztes I-Bild bis tgt            */
     u32 tgt;
 };
+#include "rdfile.h"
 struct st {
-    unsigned short h;
     u8  xa, es;                         /* Video-CD; reiner Videostrom       */
-    unsigned short pace;                /* wie in struct rdr_req             */
-    u32 fp, fend;                       /* fuer FAPI; Dateilaenge            */
+    u32 fend;                           /* Dateilaenge                       */
     u32 xoff;                           /* CDXA: erster Sektor               */
     u32 end;                            /* Laenge ohne Huelle                */
     u8  b[WIN];
@@ -73,48 +72,13 @@ struct st {
     unsigned short ntrk, vt;            /* vt: Spur, nach der gesprungen wird */
     struct trk t[NTRK];
     struct scan sc;
+    struct rdfile f;
 };
 #define S struct st RD_FAR
 #define BUF u8 RD_FAR
 
-#if defined(__linux__)
-#include <unistd.h>
-static unsigned rdf(S *s, u32 pos, void *p, unsigned n)
-{
-    long k = pread(s->h, p, n, pos);
-    return k < 0 ? 0 : (unsigned)k;
-}
-static u32 fsize(S *s) { return (u32)lseek(s->h, 0, SEEK_END); }
-#else
-static unsigned far_(unsigned fn, unsigned sel, unsigned a1, unsigned a2, unsigned a3);
-#pragma aux far_ = "push ds" "mov ds,si" \
-    0x9A 0x00 0x00 0x23 0x00 "pop ds" \
-    __parm [__ax] [__si] [__bx] [__cx] [__dx] __value [__ax] __modify [__bx __cx __dx __si];
-#define FP_S(p) ((unsigned)((unsigned long)(void __far *)(p) >> 16))
-#define FP_O(p) ((unsigned)(unsigned long)(void __far *)(p))
-#define F_READ 0x0F                     /* FAPI_READ, FAPI_SEEK (fapi_abi.h) */
-#define F_SEEK 0x2C
-#define F_SLEEP 0x04                    /* FAPI_SLEEP, FAPI_QTICKS          */
-#define F_TICKS 0x50
-static unsigned rdf(S *s, u32 pos, void __far *p, unsigned n)
-{
-    unsigned i, t;
-    s->fp = pos;
-    if (pos >= s->fend || far_(F_SEEK, FP_S(&s->fp), s->h, FP_O(&s->fp), 0))
-        return 0;
-    if (s->pace)
-        t = far_(F_TICKS, FP_S(s), 0, 0, 0);
-    i = far_(F_READ, FP_S(p), s->h, FP_O(p), n);
-    if (s->pace && (t = far_(F_TICKS, FP_S(s), 0, 0, 0) - t) != 0)
-        far_(F_SLEEP, FP_S(s), (t > 50 ? 50 : t) * 10 * s->pace, 0, 0);
-    return i > n ? 0 : i;
-}
-static u32 fsize(S *s)
-{
-    s->fp = 0;
-    return far_(F_SEEK, FP_S(&s->fp), s->h, FP_O(&s->fp), 2) ? 0 : s->fp;
-}
-#endif
+#define FEND s->fend
+#include "rdfile.h"
 
 /* n (hoechstens 7000h) Byte ab pos, Huelle der Video-CD uebersprungen */
 #define XSEC 2352
@@ -471,7 +435,7 @@ static int r_open(S *s, struct rdr_req RD_FAR *r)
     unsigned i, k, n;
     u32 c, amin = 0, stop;
     int ha = 0, v = -1;
-    s->h = r->file;
+    s->f.h = r->file;
     s->fend = NONE;
     s->fend = s->end = fsize(s);
     s->at = NONE;
@@ -852,7 +816,7 @@ short RDRENTRY(struct rdr_req *r)
 {
     S *s = (S *)r->state;
     if (r->fn != RD_INFO)
-        s->pace = r->size >= sizeof(*r) ? r->pace : 0;
+        s->f.pace = r->size >= sizeof(*r) ? r->pace : 0;
     switch (r->fn) {
     case RD_INFO: {
         struct rdr_info RD_FAR *i = (struct rdr_info RD_FAR *)r->buf;

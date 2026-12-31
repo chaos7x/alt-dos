@@ -38,10 +38,10 @@ struct trk {
 #define PK_CVID 2                       /* an der Art des ersten Streifens   */
 #define PK_ONE  3                       /* nur das erste ist sicher          */
 struct cp { u32 at; u8 walk; u32 pal; u32 n[NTRK]; };
+#include "rdfile.h"
 struct st {
-    unsigned short h, ntrk, vt;
-    unsigned short pace;                /* wie in struct rdr_req             */
-    u32 fp, end;                        /* fuer FAPI_SEEK; Dateilaenge       */
+    unsigned short ntrk, vt;
+    u32 end;                            /* Dateilaenge                       */
     u32 movi;                           /* erstes Stueck                     */
     u32 idx, idxn, base;                /* Index: Stelle, Eintraege, Bezug   */
     u32 past;                           /* erstes Stueck hinter dem Index    */
@@ -65,48 +65,13 @@ struct st {
     u32 bat;
     unsigned short bn;
     u8  b[WIN];
+    struct rdfile f;
 };
 #define S struct st RD_FAR
 #define BUF u8 RD_FAR
 
-#if defined(__linux__)
-#include <unistd.h>
-static unsigned rdf(S *s, u32 pos, void *p, unsigned n)
-{
-    long k = pread(s->h, p, n, pos);
-    return k < 0 ? 0 : (unsigned)k;
-}
-static u32 fsize(S *s) { return (u32)lseek(s->h, 0, SEEK_END); }
-#else
-static unsigned far_(unsigned fn, unsigned sel, unsigned a1, unsigned a2, unsigned a3);
-#pragma aux far_ = "push ds" "mov ds,si" \
-    0x9A 0x00 0x00 0x23 0x00 "pop ds" \
-    __parm [__ax] [__si] [__bx] [__cx] [__dx] __value [__ax] __modify [__bx __cx __dx __si];
-#define FP_S(p) ((unsigned)((unsigned long)(void __far *)(p) >> 16))
-#define FP_O(p) ((unsigned)(unsigned long)(void __far *)(p))
-#define F_READ 0x0F                     /* FAPI_READ, FAPI_SEEK (fapi_abi.h) */
-#define F_SEEK 0x2C
-#define F_SLEEP 0x04                    /* FAPI_SLEEP, FAPI_QTICKS          */
-#define F_TICKS 0x50
-static unsigned rdf(S *s, u32 pos, void __far *p, unsigned n)
-{
-    unsigned i, t;
-    s->fp = pos;
-    if (pos >= s->end || far_(F_SEEK, FP_S(&s->fp), s->h, FP_O(&s->fp), 0))
-        return 0;
-    if (s->pace)
-        t = far_(F_TICKS, FP_S(s), 0, 0, 0);
-    i = far_(F_READ, FP_S(p), s->h, FP_O(p), n);
-    if (s->pace && (t = far_(F_TICKS, FP_S(s), 0, 0, 0) - t) != 0)
-        far_(F_SLEEP, FP_S(s), (t > 50 ? 50 : t) * 10 * s->pace, 0, 0);
-    return i > n ? 0 : i;
-}
-static u32 fsize(S *s)
-{
-    s->fp = 0;
-    return far_(F_SEEK, FP_S(&s->fp), s->h, FP_O(&s->fp), 2) ? 0 : s->fp;
-}
-#endif
+#define FEND s->end
+#include "rdfile.h"
 
 /* n (bis 40) Byte ab pos im Fenster? -> Zeiger oder 0 */
 static BUF *see(S *s, u32 pos, unsigned n)
@@ -423,7 +388,7 @@ static int r_open(S *s, struct rdr_req RD_FAR *r)
     BUF *b = r->buf;
     u32 q, n, e, id, sh = 0, frames = 0, m0 = 0, m1 = 0;
     unsigned nstr = 0, i, k;
-    s->h = r->file;
+    s->f.h = r->file;
     s->end = NONE;
     s->end = fsize(s);
     s->pal = NONE;
@@ -734,7 +699,7 @@ short RDRENTRY(struct rdr_req *r)
     S *s = (S *)r->state;
     unsigned i;
     if (r->fn != RD_INFO)
-        s->pace = r->size >= sizeof(*r) ? r->pace : 0;
+        s->f.pace = r->size >= sizeof(*r) ? r->pace : 0;
     switch (r->fn) {
     case RD_INFO: {
         struct rdr_info RD_FAR *q = (struct rdr_info RD_FAR *)r->buf;
