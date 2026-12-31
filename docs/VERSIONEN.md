@@ -578,6 +578,30 @@ Druck-Manager):
 
 Geprüft mit nachgespielten Tasten in QEMU, alt gegen neu.
 
+Teil 31 (31.12.2026), kleine Werkzeuge, SFTP, DOS-Stub, ReelMagic, Gastagent:
+- Namen mit Leerzeichen: Der gemeinsame Vergleich (`same` in util.c) hörte am Leerzeichen auf, „Mein
+  Text.txt“ war nie gleich „Mein Text.txt“. REPLACE und TOUCH -r fanden solche Dateien nicht, MOVE konnte
+  die Schreibung nicht ändern, ZIP und TAR hätten sich selbst mit eingepackt, WGET setzte nicht fort,
+  Netzlaufwerke auf Freigaben mit Leerzeichen galten als fremd. Umgekehrt hielt er „Courier New“ für
+  „Courier“. Jetzt vergleichen alle ganze Namen (`same_full`).
+- UNDELETE fand in Ordnern mit langem Namen nie etwas (das Prüfprogramm kennt nur 8.3-Namen).
+- AT: Nach langer Pause lief ein wiederkehrender Auftrag Tag für Tag nach, jetzt gleich ab heute.
+- SFTP: `mget` holte nur, was in 2 KB Namen passte (93 von 300 Dateien), der Rest fehlte ohne Meldung.
+- ICONV mit der Eingabe als Ausgabe leerte die Datei, jetzt lehnt es ab. BASE64, SPLIT, COREFONT und
+  HEXEDIT melden Schreibfehler. In HEXEDIT verwarf jede andere Taste an der Frage „speichern?“ die
+  Änderungen, und F5 machte aus der Hex-Suche eine Textsuche.
+- XARGS gibt Namen mit Leerzeichen wieder in Anführungszeichen weiter. Textwerkzeuge liefen an einer
+  gesperrten Stelle einer Netzdatei endlos, jetzt endet das Lesen dort.
+- TIMEOUT rechnet bis 99.999 Sekunden und lehnt Unsinn ab, CHOICE endet nicht mehr bei Funktionstasten,
+  UPTIME -s stimmt über den Monatswechsel, `PS -fp 5` und `DF -hT` gelten, KEYB meldet eine fehlende
+  Belegung auch als Rückgabewert, PSTREE kommt mit tiefen Bäumen aus.
+- Unter reinem DOS: Schreiben von 0 Byte kürzte die Datei, Wartezeiten sprangen etwa stündlich.
+- Gastagent: Auf eine zu lange Anfrage blieb die Antwort aus. ReelMagic: Ein Film bekommt seinen Ton
+  zurück, wenn ein zweiter ihn abgestellt hatte; am Rand beschnittene Filme verzerren nicht.
+
+Geprüft in QEMU, alt gegen neu (`tests/durchsicht/werkzeug/klein.sh`, `netz/sftp.sh`,
+`packen/unterdos.sh`). Nicht nachgestellt: gesperrte Netzdatei, zwei ReelMagic-Filme zugleich.
+
 AT-DOS 6.8.1 ist fertig (Auftrag des Nutzers, 28.12.2026: „mach auch eine
 6.8.1 daraus“, Freigabe am selben Tag per Karte: „Beide freigeben“, zusammen
 mit der 5.8): Zweig `6.8` = 6.8 plus Fehlerbehebungen von `main`, keine

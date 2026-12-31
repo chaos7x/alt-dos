@@ -13,6 +13,7 @@
  */
 #include "fapi.h"
 #include "util.h"
+#include <i86.h>
 #include "ssh.h"
 
 #define FX_INIT     1
@@ -567,21 +568,35 @@ static void mget_one(const char *n)
 }
 
 /* mget: erst alle Namen sammeln (die Liste belegt ib), dann holen */
-static char names[2048];
-static unsigned nn_len;
+static unsigned nsel, nn_len;           /* Namen fuer mget: eigenes Segment */
+#define NAMES_MAX 0xFF00U
+#define NAMES     ((char __far *)MK_FP(nsel, 0))
+static int nn_full;
 static void collect(const char *n)
 {
-    unsigned l = slen(n);
-    if (nn_len + l + 1 < sizeof(names)) {
-        scopy(names + nn_len, n, l + 1);
-        nn_len += l + 1;
+    unsigned l = slen(n), i;
+    if (nn_len > NAMES_MAX - l - 1) {
+        if (!nn_full)
+            out("Zu viele Dateien - es fehlen welche.\r\n");
+        nn_full = failed = 1;
+        return;
     }
+    for (i = 0; i <= l; i++)
+        NAMES[nn_len++] = n[i];
 }
 
 static void do_mget(const char *pat)
 {
     static char dir[512], np[256];
-    unsigned k;
+    static char one[256];
+    unsigned k, i;
+    nsel = DosAllocSeg(0);
+    if (FAPI_FAILED(nsel) || !nsel) {
+        out("Zu wenig Speicher.\r\n");
+        failed = 1;
+        return;
+    }
+    nn_full = 0;
     rpath(path2, pat);
     scopy(dir, path2, sizeof(dir));
     scopy(np, rbase(path2), sizeof(np));
@@ -594,8 +609,13 @@ static void do_mget(const char *pat)
         out("Keine passenden Dateien.\r\n");
         failed = 1;
     }
-    for (k = 0; k < nn_len; k += slen(names + k) + 1)
-        mget_one(names + k);
+    for (k = 0; k < nn_len; ) {
+        for (i = 0; (one[i] = NAMES[k++]) != 0; )
+            if (i < sizeof(one) - 1)
+                i++;
+        mget_one(one);
+    }
+    DosFreeSeg(nsel);
 }
 
 static void do_mput(const char *pat)
@@ -658,7 +678,11 @@ static int get_line(void)
         return 0;
     }
     for (;;) {
-        c = KbdCharIn() & 0xFF;
+        c = KbdCharIn();
+        k = c >> 8;
+        c &= 0xFF;
+        if (KEY_EXT(c, k))              /* Pfeil-, Funktionstaste        */
+            continue;
         if (c == '\r')
             break;
         if (c == '\b') {
@@ -744,12 +768,12 @@ static void command(void)
         }
     } else if (is(w, "cd", 0)) {
         rpath(path, a1[0] ? a1 : ".");
-        if (!realpath(path, a2)) {
-            t = send_path(FX_STAT, a2);
+        if (!realpath(path, path2)) {
+            t = send_path(FX_STAT, path2);
             if (t == FX_ATTRS) {
                 gattrs();
                 if ((a_perm & 0170000UL) == 0040000UL || !a_perm)
-                    scopy(rcwd, a2, sizeof(rcwd));
+                    scopy(rcwd, path2, sizeof(rcwd));
                 else {
                     out("Kein Verzeichnis.\r\n");
                     failed = 1;

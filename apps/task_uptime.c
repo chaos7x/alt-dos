@@ -91,16 +91,23 @@ void main(void)
         return;
     }
     DosGetDateTime(dt);
-    if (o_s) {                          /* Start = jetzt - Laufzeit (Tage zaehlen nicht ueber Monatsgrenzen) */
+    if (o_s) {                          /* Start = jetzt - Laufzeit      */
         int sm = (int)((dt[1] >> 11) * 60 + ((dt[1] >> 5) & 63)) -
                  (int)(h * 60 + m);
-        unsigned d = dt[0] & 31;
-        while (sm < 0) { sm += 1440; d--; }
-        put_num(1980 + (dt[0] >> 9), 0, 0);
+        unsigned d = dt[0] & 31, mo = (dt[0] >> 5) & 15, y = 1980 + (dt[0] >> 9);
+        unsigned back = (unsigned)days;
+        while (sm < 0) { sm += 1440; back++; }
+        while (back >= d && y >= 1980) {        /* in den Vormonat       */
+            back -= d;
+            if (!--mo) { mo = 12; y--; }
+            d = mo == 2 ? (y & 3 ? 28 : 29) : 30 + ((mo + (mo >> 3)) & 1);
+        }
+        d -= back;
+        put_num(y, 0, 0);
         putc('-');
-        two((dt[0] >> 5) & 15);
+        two(mo);
         putc('-');
-        two(d - (unsigned)days);
+        two(d);
         putc(' ');
         two((unsigned)(sm / 60));
         putc(':');

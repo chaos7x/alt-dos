@@ -31,8 +31,10 @@ static void next_file(void)
 {
     unsigned i, k, base = o_d ? 10 : 26;
     static int first = 1;
-    if (hout != 0xFFFF)
-        DosClose(hout);
+    if (hout != 0xFFFF && FAPI_FAILED(DosClose(hout))) {
+        fail("Schreibfehler (Datentr\x84ger voll?): ", name);
+        DosExit(1);
+    }
     if (!first) {
         for (i = alen; i; ) {
             if (++idx[--i] < base)

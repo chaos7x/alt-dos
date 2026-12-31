@@ -410,6 +410,29 @@ static void one(const char *name)
         DosClose(h);
 }
 
+/* oname auch als Eingabe genannt? DosCreate wuerde sie leeren */
+static int is_input(void)
+{
+    static char a[FAPI_PATHLEN], b[FAPI_PATHLEN];
+    unsigned i, k;
+    char *p, *q;
+    if (abs_path(oname, a))
+        return 0;
+    p = base_name(a);
+    for (i = 0; i < nops; i++) {
+        if (abs_path(op(i), b))
+            continue;
+        q = base_name(b);
+        if (p - a != q - b || !(has_wild(q) ? match(p, q) : same(p, q)))
+            continue;
+        for (q = a, k = 0; q < p && up(*q) == up(b[k]); q++, k++)
+            ;
+        if (q == p)                     /* auch der Ordner ist derselbe  */
+            return 1;
+    }
+    return 0;
+}
+
 void main(void)
 {
     char o;
@@ -427,6 +450,10 @@ void main(void)
         }
     if (!have_t && cp_table(&to, DosGetCp()))
         cp_table(&to, 437);
+    if (oname[0] && is_input()) {
+        fail("Ausgabe ist zugleich Eingabe: ", oname);
+        DosExit(1);
+    }
     if (oname[0]) {
         hout = DosCreate(oname);
         if (FAPI_FAILED(hout)) {

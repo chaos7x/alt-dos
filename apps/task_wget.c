@@ -202,7 +202,7 @@ static unsigned long file_size(const char *f)
             dir[b - f] = 0;
     }
     for (n = 0; !FAPI_FAILED(DosFindEntry(&de, n, dir)); n++)
-        if (!(de.attr & 0x18) && same(de.name, b))
+        if (!(de.attr & 0x18) && same_full(de.name, b))
             return de.size;
     return 0xFFFFFFFFUL;
 }

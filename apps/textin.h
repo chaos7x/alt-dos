@@ -23,7 +23,7 @@ static int ti_get(void)
 {
     if (ti_pos >= ti_len) {
         ti_len = DosRead(ti_h, ti_buf, sizeof(ti_buf));
-        if (ti_len == FAPI_ERROR || ti_len == 0) {
+        if (FAPI_FAILED(ti_len) || ti_len == 0) {
             ti_len = 0;
             return -1;
         }

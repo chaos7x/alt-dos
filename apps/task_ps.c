@@ -110,6 +110,17 @@ void main(void)
             continue;
         }
         opt(w);
+        if (w[0] == '-') {              /* -fp 5, -fp5                   */
+            for (n = 1; w[n] && w[n] != 'p'; n++)
+                ;
+            if (w[n]) {
+                all = 1;
+                if (w[n + 1])
+                    pids(w + n + 1);
+                else
+                    want_p = 1;
+            }
+        }
     }
     pr_read();
     for (t = 0; t < NP; t++)

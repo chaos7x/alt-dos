@@ -290,7 +290,7 @@ void main(void)
     make_image(&fmts[i]);
     h = DosLoop(LOOP_ATTACH, img, 0);
     if (FAPI_FAILED(h))
-        die("Abbild l\x84\xDFt sich nicht einh\x84ngen (LOOP)");
+        die("Abbild l\x84\xE1t sich nicht einh\x84ngen (LOOP)");
     ldrv = h;
 
     /* Systemdateien zuerst und in dieser Reihenfolge (Startsektor) */

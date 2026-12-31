@@ -901,11 +901,16 @@ void main(void)
             ulist = 1;
         else if (a[0] == '/' && up(a[1]) == 'A' && up(a[2]) == 'L')
             uall = 1;
-        else if (a[0] == '\\') {
+        else if (a[0] == '\\' || a[0] == '"') {
             unsigned k;
-            for (k = 0; a[k] && a[k] != ' ' && k < sizeof(spec) - 1; k++)
+            char end = ' ';
+            if (*a == '"')              /* "\\Mit Leerzeichen\\*.*"       */
+                end = *a++;
+            for (k = 0; a[k] && a[k] != end && k < sizeof(spec) - 1; k++)
                 spec[k] = a[k];
             spec[k] = 0;
+            while (*a && *a != end)
+                a++;
         } else if (a[0] == '/' && up(a[1]) == 'E' && up(a[2]) == 'A')
             keep_ea = 1;                /* CONVERT bei LONGNAMES=EA      */
         else if (a[0] == '/' && up(a[1]) == 'R')
