@@ -56,10 +56,10 @@ freigeben“): Zweig `6.8` = Stand der Freigabe, **eingefroren**.
 **6.8.1 ist freigegeben** (Entscheidung des Nutzers, 28.12.2026): `v6.8`
 bleibt daneben stehen.
 **6.8.2 ist freigegeben** (entschieden am 31.12.2026, Härtung der Netzprogramme
-und Fehlerbehebungen): ein Push auf `6.8` baut das Release `v6.8.2` neu,
-`v6.8` und `v6.8.1` bleiben stehen.
-Weitere Korrekturen auf `main` sammeln und erst auf Wort des Nutzers als
-6.8.3 bzw. 5.8.2 mit Testfassung per `cherry-pick -x` übernehmen. Geprüft nur in 86Box und QEMU, das steht so im
+und Fehlerbehebungen), `v6.8` und `v6.8.1` bleiben stehen.
+**6.8.3 und 5.8.2 in Prüfung** (seit 31.12.2026, nur Fehlerbehebungen): ein
+Push auf `6.8` baut nur `test-6.8.3`, `v6.8.2` bleibt die neueste; Freigabe
+erst auf Wort des Nutzers. Korrekturen per `cherry-pick -x` von `main`. Geprüft nur in 86Box und QEMU, das steht so im
 Release-Text (`docs/releases/6.8.md`, `6.8.1.md`, `6.8.2.md`).
 
 **6.9 in Prüfung** (seit 31.12.2026): Zweig `6.9` = `main` nach der
