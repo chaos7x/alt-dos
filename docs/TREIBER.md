@@ -561,7 +561,7 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   Codesegment ist mit ~61 KB fast voll). `pci_init` beim Start nach
   fd_init: CF8h erst lesen – Bits 0–1 ungleich 0 = kein PCI-Host,
   nichts schreiben (ISA dekodiert 10 Bit, CF8h wäre 0F8h =
-  Koprozessor); Tabelle `pci_tab` (32, Bus 0 + hinter Brücken,
+  Koprozessor); Tabelle `pci_tab` (32, Bus 0 + hinter Brücken; PCI-Brücken selbst nur in der ersten Hälfte, VMware hat 33,
   Mehrfunktion). DevHlp 14–18: PCIFIND (Hersteller/Gerät, n),
   PCICLASS, PCIREAD/PCIWRITE (Wert über 4 Byte im Treiber-DS), CLAIM
   (RES_IO/RES_DMA; DH_SETIRQ trägt RES_IRQ ein, UNSETIRQ und
