@@ -492,10 +492,13 @@ freigeben“, zusammen mit der 6.7): Zweig `5.7`, Programmcode wie in
 Release `v5.7` (`--latest=false`), `test-5.7` entfällt; `v5.6`, `v5.6.1`
 und `v5.6.2` bleiben stehen. Text: `docs/releases/5.7.md`.
 
-## 5.9 (Weiterarbeit auf `5.x`, seit 31.12.2026)
+## 5.9 (Testfassung `test-5.9`, Zweig `5.9`, seit 31.12.2026)
+
+Als Testfassung entschieden am 31.12.2026, Freigabe steht aus; Text in
+`docs/releases/5.9.md`. `5.x` ist seitdem die 5.10.
 
 Entschieden am 31.12.2026: zehn Neuerungen der 6.9, die auf dem 286 sinnvoll
-sind. `VERSION` steht auf 5.9 (`FAPI_VERSION` 055Ah). Neues aus der 6.10
+sind. `VERSION` steht dort auf 5.9 (`FAPI_VERSION` 055Ah). Neues aus der 6.10
 kommt erst in die 5.10, der SSH-Server gar nicht.
 
 | Nr. | Neuerung | Merkliste | Stand |

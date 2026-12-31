@@ -54,10 +54,11 @@ auf `5.x`.
 **5.8 ist freigegeben** (Entscheidung des Nutzers, 28.12.2026: „Beide
 freigeben“, zusammen mit der 6.8.1): Zweig `5.8` = Stand der Freigabe,
 **eingefroren**, Text in `docs/releases/5.8.md`.
-**5.9 begonnen** (entschieden am 31.12.2026): zehn Neuerungen der 6.9, die
-auf dem 286 sinnvoll sind, Liste und Stand in `docs/VERSIONEN.md` „5.9“;
-nichts darüber hinaus ohne Rückfrage, Neues aus der 6.10 erst in der 5.10.
-Freigabe nur auf Wort des Nutzers.
+**5.9 in Prüfung** (entschieden am 31.12.2026): zehn Neuerungen der 6.9
+(`docs/VERSIONEN.md` „5.9“), Zweig `5.9`, ein Push dorthin baut nur die
+Testfassung `test-5.9`; dorthin nur Fehlerbehebungen, erst auf `5.x`, dann
+per `cherry-pick -x`. Freigabe als `v5.9` nur auf Wort des Nutzers, Text in
+`docs/releases/5.9.md`. **Neues auf `5.x` ist die 5.10**, auch aus der 6.10.
 **5.8.1 ist freigegeben** (entschieden am 31.12.2026, zusammen mit der 6.8.2):
 ein Push auf `5.8` baut das Release `v5.8.1` (`--latest=false`), `v5.8` bleibt
 stehen. Korrekturen erst auf `5.x` sammeln, dann auf Wort des Nutzers per
