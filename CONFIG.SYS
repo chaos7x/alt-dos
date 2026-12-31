@@ -28,7 +28,8 @@ REM   und behalten; sonst kommt er mit der ersten DOS-Box
 REM LOOP=[X:,]Datei[,/RO]  Abbild (ISO, IMG, VHD) als Laufwerk, bis 8 Zeilen
 REM LOOP=E:,C:\ISO\SPIEL.ISO
 REM RUN=Programm [Argumente]  losgeloest starten wie OS/2 (ohne Tastatur,
-REM   Ausgaben nach NUL), bis 8 Zeilen; ohne Pfad: Stamm, \DOS, \DOS\SYSTEM
+REM   Ausgaben nach NUL), bis 8 Zeilen; ohne Pfad: Stamm, \DOS\COMMAND,
+REM   \DOS, \DOS\SYSTEM
 REM RUN=PRINT.EXE /WORK
 REM Zeitplandienst fuer AT (endet gleich, wenn nichts geplant ist)
 RUN=AT.EXE /SERVICE

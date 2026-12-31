@@ -28,7 +28,8 @@ REM   and keep it; otherwise it is loaded with the first DOS box
 REM LOOP=[X:,]file[,/RO]  image (ISO, IMG, VHD) as a drive, up to 8 lines
 REM LOOP=E:,C:\ISO\GAME.ISO
 REM RUN=program [arguments]  start detached like OS/2 (no keyboard, output
-REM   to NUL), up to 8 lines; without a path: root, \DOS, \DOS\SYSTEM
+REM   to NUL), up to 8 lines; without a path: root, \DOS\COMMAND,
+REM   \DOS, \DOS\SYSTEM
 REM RUN=PRINT.EXE /WORK
 REM Schedule service for AT (ends at once if nothing is scheduled)
 RUN=AT.EXE /SERVICE

@@ -2391,9 +2391,9 @@ static int fmt_start(void)              /* 0 = laeuft                     */
     static WORD hh[2];
     static struct fapi_thread t;
     WORD old, r;
-    scopy(line, "C:\\DOS\\FORMAT.EXE ?: /BACKUP", sizeof(line));
+    scopy(line, "C:\\DOS\\COMMAND\\FORMAT.EXE ?: /BACKUP", sizeof(line));
     line[0] = (char)('A' + startdrv());
-    line[18] = (char)('A' + ff.drv);
+    line[26] = (char)('A' + ff.drv);
     if (ff.cap) {
         scat(line, " /F:", sizeof(line));
         utoa_(line + slen(line), ff.cap);

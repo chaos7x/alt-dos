@@ -2,7 +2,7 @@
 # alle.sh NAME : Tasks, Sitzungen, SUBST, Box, Pipes und Oberflaeche in QEMU;
 # spielt c1 bis c9 mit ../k.py ab, Bilder in r_cN_NAME/
 . "$(dirname "$0")/../umgebung.sh"; v=${1:-neu}; I=$BAUM/build/atdos-hd.img
-mcopy -n -i $I@@32256 ::/DOS/SLEEP.EXE sl.exe 2>/dev/null; cp "$T/s3.cmd" .
+mcopy -n -i $I@@32256 ::/DOS/COMMAND/SLEEP.EXE sl.exe 2>/dev/null; cp "$T/s3.cmd" .
 python3 -I - <<'P'
 # SLEEP.EXE gleicher Laenge, aber mit lauter UD2: laeuft es, war der alte Code weg
 import struct

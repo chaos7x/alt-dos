@@ -65,16 +65,16 @@ C:
 ECHO == langer Name mit Zeit
 CD C:\W
 MD "Neuer Ordner"
-COPY C:\DOS\CHKDSK.EXE "Neuer Ordner\Lang Name.exe"
+COPY C:\DOS\COMMAND\CHKDSK.EXE "Neuer Ordner\Lang Name.exe"
 COPY "Neuer Ordner\Lang Name.exe" X.EXE
 DIR "Neuer Ordner"
 DIR X.EXE
 ECHO == Programm mit Leerzeichen
-COPY C:\DOS\UPTIME.EXE "Neuer Ordner\Up Time.exe"
+COPY C:\DOS\COMMAND\UPTIME.EXE "Neuer Ordner\Up Time.exe"
 COPY C:\ZX.CMD "Neuer Ordner\Z X.CMD"
 "Neuer Ordner\Up Time.exe"
 "Neuer Ordner\Up Time.exe"
-"C:\DOS\UPTIME.EXE"
+"C:\DOS\COMMAND\UPTIME.EXE"
 "Neuer Ordner\Up Time.exe" /?
 CALL "Neuer Ordner\Z X.CMD" a "b c"
 IF ERRORLEVEL 1 ECHO falsch

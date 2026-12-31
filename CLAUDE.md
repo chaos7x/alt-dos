@@ -197,7 +197,7 @@ Setup-Disketten (Verlauf in `docs/VERSIONEN.md`): `copy_files` = Diskette 1,
 `copy_extra` = Diskette 2, Disketten 3/4 über `HDDOS3`/`HDDOS4`/`HDMDOS`, Diskette 5
 (seit 12.12.2026) Dateisystem-Module über `HDSYS5`, seit 14.12.2026
 auch `\DOS` über `HDDOS5` (PS/PSTREE/TOP/SYSINFO, CONHOST/NET, CALC, CLOCK, CONTROL, Diskette 3 war voll; seit 15.12.2026 abends auch NET1/REGSRV in `\DOS\SYSTEM`, Platz für TYPELIB im GUI.EXE; seit 16.12.2026 der x87-Emulator `EMU387.SYS`, `docs/OPTIMIERUNG.md` D3; seit 17.12.2026 `PRINTMAN.EXE`, Diskette 4 war voll; seit 22.12.2026 `NOTEPAD.EXE`, Diskette 3 war voll; seit 17.12.2026 abends `FC.EXE`, dafür `EXT.IFS` auf Diskette 1 – SETUP bietet ext ohne Diskettenwechsel an –, und `UEXTCV.EXE` für CONVERT FAT <-> ext2/ext3; seit 17.12.2026 spät die Netzprogramme samt `TCPIP.SYS`, FM, LESS, MSD, PLAY, MIXER – Diskette 1 hatte 1 KB frei, Kern-OS bleibt dort, Entscheidung des Nutzers, `docs/FUNKTIONEN.md`; seit 24.12.2026 `COMMAND4.COM` (`HDMDOS5`), Diskette 3 war voll; seit 23.12.2026 Diskette 6 über `HDDOS6`: PROGMAN, ATSAVER.SCR, CTLSYS, CTLDESK, UGROW, CPLRUN, Klänge u. a., `docs/MEHRSPRACHIG.md`; seit 26.12.2026 Diskette 7 über `HDDOS7`: neues Zubehör der Oberfläche, EXPAND, BZIP2, XZ, kleine Linux-Werkzeuge (`apps/targ.h`), DISKMAN, DEVMGR, CTLMIDI, CTLAWE, MSD, seit 27.12.2026 über `HDSYS7` die Meldungsdateien der OS/2-Schicht und `BOXCODE.BIN`, seit 28.12.2026 randvoll: Neues auf Diskette 6 oder 1, `CMP.EXE` ist deshalb auf 6);
-29.12.2026 für POPUP umverteilt: POPUP und MIXER auf 4, SNTP und UPTIME auf 6, ARP und ROUTE auf 7, WHOIS und NC auf 1, PSTREE auf 2, ANSI auf 3 (seit 31.12.2026 auf 5); DISKCOMP, EJECT und VESA seit 31.12.2026 auf 6; **seit 29.12.2026 Diskette 8** über `HDDOS8`/`HDSYS8` (S3.SYS, S3.GDR, TDFX.SYS, TDFX.GDR; am selben Tag Ton/Medien, SSH-Server, CURL, TCPDUMP, WHOIS, NC, WATCH, POPUP, DOMJOIN, GPUPDATE und die osFree-Spiele von 1 und 3 bis 7 hierher, dort ist wieder Platz; DEFRAG und ZOO seit 31.12.2026 auf 6, `AV.COD` wuchs um AC-3): Neues dorthin, SETUP kann höchstens acht (`NDISK`); seit 31.12.2026 ESS.SYS, GUS.SYS und CHOICE.EXE von 1 auf 5, dafür die VM-SCSI-Treiber auf 1 (dort 15 KB frei);
+29.12.2026 für POPUP umverteilt: POPUP und MIXER auf 4, SNTP und UPTIME auf 6, ARP und ROUTE auf 7, WHOIS und NC auf 1, PSTREE auf 2, ANSI auf 3 (seit 31.12.2026 auf 5); DISKCOMP, EJECT und VESA seit 31.12.2026 auf 6, ebenso WSOCK32.DLL, VERSION.DLL und WING32.DLL (Diskette 3 war randvoll); **seit 29.12.2026 Diskette 8** über `HDDOS8`/`HDSYS8` (S3.SYS, S3.GDR, TDFX.SYS, TDFX.GDR; am selben Tag Ton/Medien, SSH-Server, CURL, TCPDUMP, WHOIS, NC, WATCH, POPUP, DOMJOIN, GPUPDATE und die osFree-Spiele von 1 und 3 bis 7 hierher, dort ist wieder Platz; DEFRAG und ZOO seit 31.12.2026 auf 6, `AV.COD` wuchs um AC-3): Neues dorthin, SETUP kann höchstens acht (`NDISK`); seit 31.12.2026 ESS.SYS, GUS.SYS und CHOICE.EXE von 1 auf 5, dafür die VM-SCSI-Treiber auf 1 (dort 15 KB frei);
 neue Werkzeuge nur auf späteren Disketten bzw. der Platte eintragen
 (`HDDOS`, `HDDEMO`) – Diskette 1 hat noch 4,5 KB (30.12.2026, DMESG ist jetzt gebunden, neu `CMDHELP.EXE` =
 Text von HELP; CL.GDR, M64.GDR, S3V.GDR und W32.GDR seitdem auf 8; Diskette 5 nur 1,5 KB, `WD33C93.SYS` seitdem auf 4), sparsam bleiben. Neue Netzkartentreiber in
@@ -256,7 +256,10 @@ Wiederaufnahme“ (`docs/TREIBER.md` „APM-Schlaf“).
   `preload()` sucht im Stamm, in `\DOS\SYSTEM`, dann in `\DOS`.
 - Ablage (Entscheidung des Nutzers, wie OS/2): Stamm nur `ATDOS.SYS`,
   `CMD.EXE`, `CONFIG.SYS`, `AUTOEXEC.CMD` (+ `ATSYS.COM` auf der
-  Diskette); `\DOS` Werkzeuge, die man aufruft, und seit 14.12.2026
+  Diskette); `\DOS\COMMAND` Textprogramme (seit 31.12.2026, 6.10; build.sh
+  ordnet sie über `tools/comdir.py` am fertigen Programm zu,
+  `docs/SYSTEM-DATEN.md` „Textprogramme“ – eigene Aufrufe nennen
+  `X:\DOS\COMMAND\NAME.EXE`); `\DOS` Programme der Oberfläche und seit 14.12.2026
   Windows-Verzeichnis der GUI (`GetWindowsDirectory`, vorher `\DOS\GUI`);
   `\DOS\SYSTEM` was das System
   nachlädt (Treiber, IFS, `U*.EXE` für CHKDSK, `.KBL`) und Win16-DLLs
@@ -265,7 +268,7 @@ Wiederaufnahme“ (`docs/TREIBER.md` „APM-Schlaf“).
   `build.sh`: `FILES`, `DOSFILES`, `SYSFILES`, `DEMOFILES`. `load_driver()`
   und `KEYB` fallen bei reinem Dateinamen auf `\DOS\SYSTEM`, dann `\DOS`
   zurück; CHKDSK sucht `U*.EXE` fest in `\DOS\SYSTEM` des Startlaufwerks,
-  erst danach im PATH. Standard-PATH `X:\DOS;X:\`. `ATSYS` kopiert die
+  erst danach im PATH. Standard-PATH `X:\DOS\COMMAND;X:\DOS;X:\`, Box `X:\DOS\MDOS;X:\DOS\COMMAND`. `ATSYS` kopiert die
   Unterverzeichnisse aus der Tabelle `subdirs` (Eltern zuerst; seit 6.1
   auch `DOS\SYSTEM\SFBANK` und `DOS\MDOS`, Namenspuffer 36 Byte);
   `SYS /A` ebenso, dazu `\DEMO` wie ATSYS; Verzeichnisse, die es auf
@@ -1256,7 +1259,7 @@ Was zu einer späteren Version gehört, nicht vorziehen, sondern nachfragen.
 | `docs/WINHELP.md` | Hilfe WINHELP.EXE: HLP-Format, Anbindung über WinHelp()/GnHelpReq, Stufen, Stand; eigene Hilfe (6.8, 26.12.2026): Texte `hlp/de`, `hlp/en` (Thema je Programm der Oberfläche in beiden, bei neuen Tasten/Menüs nachziehen), `tools/mkhlp.py`, `include/athelp.h` |
 | `docs/REGISTRY.md` | Registry-Dienst |
 | `docs/REGEDIT.md` | REGEDIT.EXE: Kommandozeile, Textmodus, Fenster (6.x und 5.x umgesetzt 15.12.2026) |
-| `docs/SYSTEM-DATEN.md` | System und Daten trennen, Systemverzeichnisse (`\DOS` = WINDIR, `\DOS\SYSTEM`, 7.0 `SYSTEM32`) |
+| `docs/SYSTEM-DATEN.md` | System und Daten trennen, Systemverzeichnisse (`\DOS` = WINDIR, `\DOS\COMMAND` Textprogramme, `\DOS\SYSTEM`, 7.0 `SYSTEM32`) |
 | `docs/FAHRPLAN.md` | Reihenfolge der Arbeiten bis 7.0, Abschluss 6.7/5.7, Trennung von Kernel und Subsystemen 6.7/6.8, Versuch 6.99 (GUI/Win16 getrennt, in 6.9 aufgegangen), Versionsschema 7.x–9.x (15./17./22.12.2026) |
 | `docs/OPTIMIERUNG.md` | Optimierungsliste Schritt 2: Auslagerung, Rechenzeit Win16, Kernel-Segment 1, Gleitkomma |
 | `docs/BOXCODE-BEDARF.md` | DOS-Box-Code (KTEXT3) nur bei Bedarf im Speicher, seit 27.12.2026 als eigene Datei `BOXCODE.BIN` (Abschnitt 11): `kernel/boxcode.c`, Weichen, `tools/k3check.py`, `BOXCODE=RESIDENT` (umgesetzt 21.12.2026; Abschnitt 10: große Felder der Box in eigener Seite `BOXDAT` statt DGROUP, 25.12.2026) |

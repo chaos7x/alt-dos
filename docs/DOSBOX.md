@@ -405,7 +405,7 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   Abbild nicht mehr, und `BOX_DRIVES` meldet A:/B: mit (nur „Laufwerk da“
   über vol[].used/present/floppy_lazy, kein Medienzugriff): die Disketten
   von AT-DOS sind in der Box A:/B: (`a:prog` aus CMD geht). PATH der Box
-  `X:\DOS\MDOS;X:\DOS` (build_env ersetzt PATH=, Laufwerksbuchstaben über
+  `X:\DOS\MDOS;X:\DOS\COMMAND` (bis 6.9 `X:\DOS`; build_env ersetzt PATH=, Laufwerksbuchstaben über
   die Tabelle `drvpos`), interaktiv `/K X:\AUTOEXEC.BAT` nur, wenn es sie
   gibt (4300h), Meldung von BOXSHELL; freedos/AUTOEXEC.BAT entfällt. MEM:
   `v86_pg[]` je Box, seit 6.9 (vp_alloc/vp_free in v86.c), `fapi_meminfo.box_kb` ab CX ≥

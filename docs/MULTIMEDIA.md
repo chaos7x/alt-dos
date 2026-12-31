@@ -197,7 +197,7 @@ weiter). Das Ende eines Abspielens erkennt `mci_poll` (Audiostatus 13h/
 14h oder nicht mehr spielend) und schickt MM_MCINOTIFY. GUI.EXE trägt
 `CDAudio=mcicda.drv` in eine vorhandene SYSTEM.INI `[mci]` nach.
 
-**CDPLAY.EXE** (`apps/task_cdplay.c`, Diskette 5 bzw. `\DOS`):
+**CDPLAY.EXE** (`apps/task_cdplay.c`, Diskette 5 bzw. `\DOS\COMMAND`):
 `CDPLAY [X:] [n [m]] | STOP | PAUSE | WEITER | ZU`. Ohne Laufwerk das
 erste, das STATUS beantwortet (oder ohne Unterkanal wenigstens die TOC,
 QEMU).

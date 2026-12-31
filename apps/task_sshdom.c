@@ -54,7 +54,7 @@ static int kread(void)
 
 void main(void)
 {
-    static char cl[40] = "C:\\DOS\\DOMJOIN.EXE /RENEW /Q";
+    static char cl[48] = "C:\\DOS\\COMMAND\\DOMJOIN.EXE /RENEW /Q";
     const char *e;
     if (DosQHandType(STDIN) == HT_CONSOLE) {
         puts("Teil des SSH-Servers, siehe SSHD /?\r\n");

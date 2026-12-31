@@ -44,7 +44,7 @@ void main(void)
          "  < > >> |, 2> 2>> 2>&1 >&2  umleiten (2 = Fehlermeldungen)\n"
          "  TRUENAME, BREAK, VERIFY, CHCP, CTTY, KEYS [ON|OFF|LIST], LH\n"
          "  EXIT            Befehlsinterpreter beenden\n"
-         "Programme in \\DOS (HELP Befehl zeigt die Hilfe dazu):\n"
+         "Programme (HELP Befehl zeigt die Hilfe dazu):\n"
          "  ANSI ATTRIB CFDISK CHKDSK CHOICE COMP COMPRESS CUT DEFRAG DELTREE DISKCOMP\n"
          "  DISKCOPY EDIT EXPAND FC FDISK FIND FM FORMAT GREP HEAD JOIN KEYB LABEL\n"
          "  LESS MEM MODE MORE MOVE MSD PRINT REPLACE SCANDISK SORT SUBST SYS TAIL\n"

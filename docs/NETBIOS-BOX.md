@@ -86,7 +86,7 @@ Managers), passt zur Entscheidung „SMB im Ring 3“ und zur 7.x-Linie
   nicht bereit“ (Fehler 23h/40h) – MSD zeigt dann trotzdem „Yes“.
   Die Schlange ist allgemein gehalten (Auftrag = Kopf + Puffer), damit
   später IPX (NWLINK in der Box) oder Win16 `NetBIOSCall` sie mitnutzen.
-- **`NETBIOS.EXE`** (FAPI-Dienst in `\DOS`, gestartet aus AUTOEXEC.CMD
+- **`NETBIOS.EXE`** (FAPI-Dienst in `\DOS\COMMAND`, gestartet aus AUTOEXEC.CMD
   bzw. von `NET START NETBIOS`, losgelöst wie SMBCLI): ein Namenstisch
   für den Rechner (je Eintrag: Name, Nummer, Gruppe/eindeutig, Besitzer-
   Box), bis 32 Sitzungen, Datagramm-Empfangsaufträge. Hält SELECT über

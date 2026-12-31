@@ -2415,13 +2415,13 @@ static int tm_name(const char *n)
 }
 
 /* Strg+Umschalt+Esc (aus dem Scheduler, wie do_break): Taskmanager nach vorn -
-   laeuft schon einer, dessen Sitzung, sonst X:\DOS\TASKMAN.EXE vom
+   laeuft schon einer, dessen Sitzung, sonst X:\DOS\COMMAND\TASKMAN.EXE vom
    Startlaufwerk in einer neuen Sitzung. Laden braucht die Kernelsperre
    (sched ruft nur, wenn sie frei ist). So kommt man auch an eine
    haengende DOS-Box im Vordergrund heran. */
 static void taskman_key(void)
 {
-    static char cmd[] = "C:\\DOS\\TASKMAN.EXE";
+    static char cmd[] = "C:\\DOS\\COMMAND\\TASKMAN.EXE";
     int t, ns;
     for (t = 0; t < NTASK; t++)
         if (task[t].state != T_FREE && tm_name(task[t].name)) {
@@ -7615,7 +7615,7 @@ static const char __based(__segname("IDATA")) ks_58[] = "COMSPEC=A:\\CMD.EXE";
 static const char __based(__segname("IDATA")) ks_59[] = "MDOS=A:\\DOS\\MDOS";
 static const char __based(__segname("IDATA")) ks_60[] = "TEMP=A:\\TEMP";
 static const char __based(__segname("IDATA")) ks_61[] = "TMP=A:\\TEMP";
-static const char __based(__segname("IDATA")) ks_62[] = "PATH=A:\\DOS;A:\\";
+static const char __based(__segname("IDATA")) ks_62[] = "PATH=A:\\DOS\\COMMAND;A:\\DOS;A:\\";
 static const char __based(__segname("IDATA")) ks_63[] = "CMD.EXE /P";
 static const char __based(__segname("IDATA")) ks_64[] = "kein Speicher fuer die LDTs";
 static const char __based(__segname("IDATA")) ks_65[] = "Kein Speicher fuer die erste Sitzung.";
@@ -7965,7 +7965,7 @@ static void cfg_env(char *line, unsigned n, const char *v)
 static void run_boot(int s0)
 {
     static char nm[] = "RUN1";
-    static const char *const dirs[] = { "", "\\DOS\\", "\\DOS\\SYSTEM\\" };
+    static const char *const dirs[] = { "", "\\DOS\\COMMAND\\", "\\DOS\\", "\\DOS\\SYSTEM\\" };
     char *c = fi_buf + FAPI_PATHLEN - FAPI_ARGLEN;  /* Befehl hinten,   */
     int i, t, k, j;                                 /* Pfad davor       */
 
@@ -7975,8 +7975,8 @@ static void run_boot(int s0)
         fscopy((char __far *)c, (ENVP(-1) + i + 5), FAPI_ARGLEN);
         for (j = 0; c[j] && c[j] != ' ' && c[j] != '\\' && c[j] != ':'; j++)
             ;
-        t = -EXEC_ERR_NOTFOUND;         /* ohne Pfad: Stamm, \DOS, ...   */
-        for (k = 0; k < 3 && t == -EXEC_ERR_NOTFOUND && (!k || (c[j] != '\\' && c[j] != ':')); k++) {
+        t = -EXEC_ERR_NOTFOUND;         /* ohne Pfad: Stamm, \DOS\COMMAND */
+        for (k = 0; k < 4 && t == -EXEC_ERR_NOTFOUND && (!k || (c[j] != '\\' && c[j] != ':')); k++) {
             scopy(fi_buf, dirs[k], 14);
             scat(fi_buf, scat(fi_buf, 0, fi_buf, FAPI_ARGLEN), c, FAPI_PATHLEN);
             exec_nocon = 1;
@@ -8693,9 +8693,9 @@ void __far kmain(void)
             env_set(-1, line);
         }
     }
-    if (env_find(-1, "PATH", 4) < 0) {          /* Vorgabe: X:\DOS;X:\ */
+    if (env_find(-1, "PATH", 4) < 0) {          /* X:\DOS\COMMAND;X:\DOS;X:\ */
         fscopy(line, ks_62, sizeof(line));
-        line[5] = line[12] = (char)('A' + sys_drive);
+        line[5] = line[20] = line[27] = (char)('A' + sys_drive);
         env_set(-1, line);
     }
 

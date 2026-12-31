@@ -1560,7 +1560,7 @@ Weiterarbeit der 286-Linie (freigegeben: `5.0` bis `5.8.1`, neueste: `v5.8.1`).
   Seite, `AUTOEXEC.BAT`, `.BAT` und `SHELL=` gehören der DOS-Box.
   `RUN=Programm [Argumente]` (bis acht Zeilen) startet wie bei OS/2
   Dienste losgelöst beim Start – ohne Tastatur, Ein- und Ausgaben nach
-  NUL, ohne Pfad im Stamm, in `\DOS` und `\DOS\SYSTEM` gesucht; sie
+  NUL, ohne Pfad im Stamm, in `\DOS\COMMAND`, `\DOS` und `\DOS\SYSTEM` gesucht; sie
   erscheinen in `TASKMAN /L` (z. B. `RUN=PRINT.EXE /WORK`)
 - Der Befehlsinterpreter heißt `CMD.EXE` (bis 6.0 `COMMAND.EXE`), wie bei
   OS/2 und NT – `COMMAND.COM` gehört der DOS-Box. Eine alte CONFIG.SYS mit
@@ -2022,7 +2022,7 @@ Weiterarbeit der 286-Linie (freigegeben: `5.0` bis `5.8.1`, neueste: `v5.8.1`).
   dann die volle Größe vorab mit DosNewSize reservieren – FAT, HPFS und
   exFAT suchen dafür einen freien Lauf (`IFSM_PREALLOC`), ext belegt wie
   bisher. SETUP ruft SYS vor allen anderen Dateien; mit `/A` zusätzlich alle Programme aus
-  `\DOS`, die DOS-Box (`\DOS\MDOS`), die Klangbänke
+  `\DOS` und `\DOS\COMMAND`, die DOS-Box (`\DOS\MDOS`), die Klangbänke
   (`\DOS\SYSTEM\SFBANK`), die Schriften (`\DOS\FONTS`), eine alte
   `\DOS\GUI` und `\DEMO` – vollständige Installation. Was Win16-Programme
   in `\DOS` und `\DOS\SYSTEM` abgelegt haben (DLL, DRV, TTF, FON, HLP …
@@ -2267,7 +2267,7 @@ Weiterarbeit der 286-Linie (freigegeben: `5.0` bis `5.8.1`, neueste: `v5.8.1`).
   jedes weitere läuft ohne neuen Start; endet der Befehlsinterpreter, wird
   ihr Speicher frei (seit 6.9 nur, was die Programme benutzen, mit COMMAND.COM ≈ 250 KB, vorher ≈ 750 KB); MEM zeigt ihn als „DOS-Boxen“. In der Box
   sind A:/B: die Disketten von AT-DOS (das Startabbild braucht sie nach dem
-  Start nicht mehr), PATH ist `X:\DOS\MDOS;X:\DOS` (X: = Startlaufwerk;
+  Start nicht mehr), PATH ist `X:\DOS\MDOS;X:\DOS\COMMAND` (X: = Startlaufwerk;
   `\DOS\MDOS` ist wie `\OS2\MDOS` bei OS/2 das Verzeichnis der DOS-Seite,
   dort liegen auch COMMAND.COM und das MEM von FreeDOS, das XMS, EMS und
   UMB der Box zeigt), die interaktive Box führt `X:\AUTOEXEC.BAT`
@@ -3447,7 +3447,7 @@ was in der `CONFIG.SYS` zwischen den Marken steht – eigene Zeilen
 außerhalb bleiben, die alte Fassung wird `CONFIG.BAK`; eigene Schalter
 an gefundenen Treibern bleiben. Ohne Marken (CONFIG.SYS vor 6.6) stellt
 es um wie beim Aktualisieren. Von einer SYS-Installation ohne SETUP.EXE:
-`A:\DOS\SETUP /HW` (arbeitet auf dem Startlaufwerk). Seit 6.9 lädt es die
+`A:\DOS\COMMAND\SETUP /HW` (arbeitet auf dem Startlaufwerk). Seit 6.9 lädt es die
 neuen Treiber gleich, siehe „Laden ohne Neustart“.
 Geprüft in QEMU (Setup von den Disketten mit RTL8139 bzw. NE2000 am ISA-Bus,
 vorbelegtes Protokoll mit hängendem NE2000: ausgelassen und gemeldet,
@@ -3531,7 +3531,11 @@ Im Stammverzeichnis liegen nur `ATDOS.SYS`, `CMD.EXE`, `CONFIG.SYS`,
 `AUTOEXEC.CMD` (und auf Diskette 1 `ATSYS.COM` und `SETUP.ID`). Wie bei OS/2 (`\OS2`,
 `\OS2\BOOT`, `\OS2\DLL`) getrennt:
 
-- `\DOS` – was man aufruft: Werkzeuge wie `LESS`, `GREP`, `XCOPY`, `CHKDSK`
+- `\DOS\COMMAND` – was man in der Befehlszeile aufruft: `LESS`, `GREP`, `XCOPY`,
+  `CHKDSK` … (seit 6.10, vorher in `\DOS`; Suchpfad
+  `X:\DOS\COMMAND;X:\DOS;X:\`, SETUP und SYS räumen die alten Dateien weg,
+  `docs/SYSTEM-DATEN.md` „Textprogramme“)
+- `\DOS` – die Programme der Oberfläche, zugleich Windows-Verzeichnis
 - `\DOS\SYSTEM` – was das System nachlädt: Treiber (`.SYS`), Dateisysteme
   (`.IFS`), Prüfprogramme für CHKDSK (`UFAT.EXE`), Tastaturbelegungen (`.KBL`)
 - `\DEMO` – die Testprogramme `TASKA`–`TASKC`
@@ -3675,7 +3679,7 @@ Zwei Wege auf die Platte:
   qemu-img die gewachsene Datei (18 MB), fsck.fat sauber.
 - **Vorhandene FAT16-Partition:** Unter MS-DOS von der AT-DOS-Diskette
   `ATSYS D:` aufrufen. Es kopiert alle Dateien der Diskette (auch die
-  versteckte `ATDOS.SYS`) ins Stammverzeichnis, dazu `\DOS`, `\DOS\SYSTEM` und `\DEMO`, und ersetzt
+  versteckte `ATDOS.SYS`) ins Stammverzeichnis, dazu `\DOS`, `\DOS\COMMAND`, `\DOS\SYSTEM` und `\DEMO`, und ersetzt
   den Code im Bootsektor; der BPB bleibt. Laufwerke mit `IO.SYS`, `MSDOS.SYS` oder
   `IBMBIO.COM` lehnt es ab. Danach muss die Partition aktiv sein (FDISK) und
   die Platte die erste Festplatte des BIOS.

@@ -481,10 +481,10 @@ static void net_open(void)
             cmd[n] = 0;
             GuiAnsiToOem(cmd, cmd);
             if (n && cmd[n - 1] == '\\') cmd[n - 1] = 0;
-        } else {                                /* ... oder \DOS          */
+        } else {                                /* ... oder \DOS\COMMAND  */
             if (FAPI_FAILED(DosGetEnv("COMSPEC", cmd, 80)) || cmd[1] != ':')
                 scopy(cmd, "C:", 80);
-            scopy(cmd + 2, "\\DOS", 80);
+            scopy(cmd + 2, "\\DOS\\COMMAND", 80);
         }
         scat(cmd, prog, sizeof(cmd));
         n = slen(cmd);

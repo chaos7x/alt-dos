@@ -893,7 +893,7 @@ laufen so unter 7.0 unverändert.
 - `NET.EXE`: `NET USE` listet, `NET USE X: \\Rechner\Freigabe
   [Kennwort|*] [/USER:[Domäne\]Name]` legt das Kennwort in eine Datei in
   %TEMP% (nicht in die Befehlszeile – TASKMAN zeigt sie), startet
-  `X:\DOS\SMBCLI.EXE … -P Datei --serve X:` mit EXEC_DETACH und wartet,
+  `X:\DOS\COMMAND\SMBCLI.EXE … -P Datei --serve X:` mit EXEC_DETACH und wartet,
   bis das Laufwerk da ist oder SMBCLI „!Meldung“ in die Datei schreibt
   (SMBCLI löscht das Kennwort gleich nach dem Lesen). `NET USE X:
   /DELETE` (/D) trennt.

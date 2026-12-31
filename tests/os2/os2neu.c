@@ -248,7 +248,7 @@ static void starten(const char *selbst)
          sizeof(sp)), 0);
     text("  gefunden", sp, "C:\\NEUTMP\\NEUKIND.EXE");
     soll("DosSearchPath PATH", DosSearchPath(3, "PATH", "MEM.EXE", (PBYTE)sp, sizeof(sp)), 0);
-    text("  gefunden", sp, "C:\\DOS\\MEM.EXE");
+    text("  gefunden", sp, "C:\\DOS\\COMMAND\\MEM.EXE");
     soll("Exec ueber PATH", DosExecPgm(f, sizeof(f), EXEC_SYNC, "MEM\0/?\0", 0L, &r, "MEM.EXE"), 0);
     DosDelete("C:\\NEUTMP\\NEUKIND.EXE", 0L);
     DosRmDir("C:\\NEUTMP", 0L);

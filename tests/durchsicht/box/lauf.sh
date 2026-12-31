@@ -9,7 +9,7 @@ V=$(mktemp -d "$PWD/r_$N.XXXX") || exit 1; ln -sfn "$V" r_$N; [ -n "$NVR" ] && c
 cd "$V"; P=hd.img@@32256; cp --sparse=always $BAUM/build/atdos-hd.img hd.img; cat "$C" $CFG2 > 86box.cfg
 for f in $P2; do mcopy -o -i $P $f ::DOS/SYSTEM/; done
 mcopy -o -i $P ::CONFIG.SYS C.SYS; python3 -I "$D/schalter.py" C.SYS || exit 1; mcopy -o -i $P C.SYS ::CONFIG.SYS; mmd -i $P ::OUT
-{ printf '@ECHO OFF\r\nPATH C:\\DOS;C:\\\r\n'; sed 's/$/\r/' "$A"; printf 'DMESG > C:\\OUT\\DM.TXT\r\nECHO x > C:\\FERTIG.TXT\r\n'; } > A.CMD; mcopy -o -i $P A.CMD ::AUTOEXEC.CMD
+{ printf '@ECHO OFF\r\nPATH C:\\DOS\\COMMAND;C:\\DOS;C:\\\r\n'; sed 's/$/\r/' "$A"; printf 'DMESG > C:\\OUT\\DM.TXT\r\nECHO x > C:\\FERTIG.TXT\r\n'; } > A.CMD; mcopy -o -i $P A.CMD ::AUTOEXEC.CMD
 Xvfb :$DP -screen 0 1280x1024x24 >/dev/null 2>&1 & XV=$!; sleep 1; export DISPLAY=:$DP; mkfifo fifo; tail -f fifo > >(SDL_AUDIODRIVER=dummy script -qfc "echo \$\$ > box.pid; exec $BOX86 -P $PWD -R $ROMS" /dev/null > out.txt 2>&1) & TP=$!
 R=nein; for i in $(seq $((S / 3))); do sleep 3; [ -z "$NVR" ] && if grep -q asus386 86box.cfg   # leeres CMOS
  then for k in 5:F1 7:F10 8:y 8:Return; do [ ${k%:*} = $i ] && { xdotool key ${k#*:}; sleep 1; }; done   # Setup, sichern

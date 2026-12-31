@@ -30,7 +30,7 @@ FOR %%I IN (A B C) DO (
     ECHO kein B: %%I
   )
 )
-FOR %%I IN (C:\DOS\MEM.EXE) DO ECHO n=%%~nI x=%%~xI d=%%~dI p=%%~pI z=%%~zI
+FOR %%I IN (C:\DOS\COMMAND\MEM.EXE) DO ECHO n=%%~nI x=%%~xI d=%%~dI p=%%~pI z=%%~zI
 FOR %%I IN (C:\GIBTSNICHT*.*) DO (
   ECHO falsch4
 )

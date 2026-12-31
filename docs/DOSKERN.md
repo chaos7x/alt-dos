@@ -709,7 +709,7 @@ löst lange Pfade über das DEM auf:
    mit J, DATE, COPY, DOOM als erstes Programm; BIOSCMP unverändert 39.
    PATH aus der AUTOEXEC.BAT (vom Nutzer gemeldet: COMMAND/COMMAND4 in der
    Box nicht gefunden): ersetzt ihr PATH den der Box ohne `\DOS\MDOS`,
-   stellt BOXSHELL `X:\DOS\MDOS` voran (in `\DOS` liegt das MEM von
+   stellt BOXSHELL `X:\DOS\MDOS` voran (seit 6.10 `X:\DOS\MDOS;X:\DOS\COMMAND`; dort liegt das MEM von
    AT-DOS, das in der Box nicht läuft; direkt gestartete Programme:
    `ab_mdos`; interaktiv mit /K über `\DOS\MDOS\BOXAUTO.BAT`).
 4. **DOS 5/6-Teil**: DOS=HIGH (Kern in die HMA, 4A01h/4A02h), UMB-Kette

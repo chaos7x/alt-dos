@@ -31,8 +31,8 @@ msgstr " is being printed\r\n"
 msgid " ist in der Warteschlange\r\n"
 msgstr " is in queue\r\n"
 
-msgid ":\\DOS\\PRINT.EXE /WORK"
-msgstr ":\\DOS\\PRINT.EXE /WORK"
+msgid ":\\DOS\\COMMAND\\PRINT.EXE /WORK"
+msgstr ":\\DOS\\COMMAND\\PRINT.EXE /WORK"
 
 msgid "Die Druckwarteschlange läßt sich nicht schreiben.\r\n"
 msgstr "Cannot write to the print queue.\r\n"

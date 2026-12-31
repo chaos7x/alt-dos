@@ -1639,7 +1639,7 @@ static int run_line(void);
 static int start_format(int drv, struct job *j)
 {
     unsigned r;
-    scopy(line, "C:\\DOS\\FORMAT.EXE ", sizeof(line));
+    scopy(line, "C:\\DOS\\COMMAND\\FORMAT.EXE ", sizeof(line));
     line[0] = (char)('A' + sysdrv);
     r = slen(line);
     line[r++] = (char)('A' + drv);
@@ -1670,7 +1670,7 @@ static int start_grow(int drv, struct job *j)
         DosClose(h);
     line[0] = 0;
     if (!late) {
-        scopy(line, "C:\\DOS\\CONVERT.EXE ", sizeof(line));
+        scopy(line, "C:\\DOS\\COMMAND\\CONVERT.EXE ", sizeof(line));
         line[0] = (char)('A' + sysdrv);
     }
     r = slen(line);

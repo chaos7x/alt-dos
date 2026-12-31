@@ -5,7 +5,7 @@
 ;
 ; Wie SYS: kopiert alle Dateien des aktuellen Laufwerks (der AT-DOS-
 ; Diskette) ins Stammverzeichnis des Ziels, auch die versteckte ATDOS.SYS,
-; dazu \DOS, \DOS\SYSTEM (mit SFBANK), \DOS\MDOS und \DEMO, und ersetzt danach den Code im Bootsektor der Partition. Der BPB (Bytes
+; dazu \DOS, \DOS\COMMAND, \DOS\SYSTEM (mit SFBANK), \DOS\MDOS und \DEMO, und ersetzt danach den Code im Bootsektor der Partition. Der BPB (Bytes
 ; 3..61) bleibt stehen. Verweigert Laufwerke mit IO.SYS, MSDOS.SYS oder
 ; IBMBIO.COM, damit eine MS-DOS-Startplatte nicht unbrauchbar wird.
 ;
@@ -312,7 +312,7 @@ src_name    times 36 db 0          ; Praefix bis 18 + 8.3 + 0
 dst_file:
 dst_letter  db "C:\"
 dst_name    times 36 db 0
-subdirs     db "DOS\", 0, "DOS\SYSTEM\", 0, "DOS\SYSTEM\SFBANK\", 0, "DOS\MDOS\", 0, "DOS\FONTS\", 0, "DEMO\", 0, 0
+subdirs     db "DOS\", 0, "DOS\COMMAND\", 0, "DOS\SYSTEM\", 0, "DOS\SYSTEM\SFBANK\", 0, "DOS\MDOS\", 0, "DOS\FONTS\", 0, "DEMO\", 0, 0
 star        db "*.*", 0
 pat_buf     db "A:\", 0
             times 30 db 0

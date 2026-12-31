@@ -704,7 +704,7 @@ static void put(struct prn *p, const BYTE FAR *s, WORD n)
     }
 }
 /* ---- Spooler (Stufe 3b) -------------------------------------------- */
-/* X:\DOS\<name> bzw. X:\DOS\SYSTEM\<name> auf dem Laufwerk der GUI */
+/* X:\DOS\<name> (name auch mit COMMAND\, SYSTEM\) auf dem Laufwerk der GUI */
 static void dospath(LPSTR b, LPCSTR name)
 {
     b[0] = gui_drive();
@@ -719,7 +719,7 @@ static int spool_open(struct prn *p, LPCSTR port)
     GetProfileString("windows", "Spooler", "yes", sp, sizeof(sp));
     if (up(sp[0]) == 'N' || sp[0] == '0')
         return 0;
-    dospath(p->spf, "PRINT.EXE");
+    dospath(p->spf, "COMMAND\\PRINT.EXE");
     h = _lopen(p->spf, 0);
     if (h == 0xFFFF)
         return 0;
@@ -766,7 +766,7 @@ static void spool_done(struct prn *p)
         DeleteFile(p->spf);
         return;
     }
-    dospath(cmd, "PRINT.EXE /D:");
+    dospath(cmd, "COMMAND\\PRINT.EXE /D:");
     fstrcat_(cmd, p->port);
     fstrcat_(cmd, " /N:\"");
     k = fstrlen(cmd);

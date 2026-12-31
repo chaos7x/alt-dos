@@ -1,6 +1,6 @@
-alle=[eins "zwei drei" C:\DOS\MEM.EXE]
-0=NEU.CMD dp0=C:\ 2=zwei drei n3=MEM x3=.EXE dpnx3=C:\DOS\MEM.EXE z3=7152
-nach SHIFT 1="zwei drei" alle=[eins "zwei drei" C:\DOS\MEM.EXE]
+alle=[eins "zwei drei" C:\DOS\COMMAND\MEM.EXE]
+0=NEU.CMD dp0=C:\ 2=zwei drei n3=MEM x3=.EXE dpnx3=C:\DOS\COMMAND\MEM.EXE z3=7152
+nach SHIFT 1="zwei drei" alle=[eins "zwei drei" C:\DOS\COMMAND\MEM.EXE]
 SUB 0=:SUB 1=a 2=b c alle=[a "b c" d]
 zurueck 5
 Sprungmarke nicht gefunden.
@@ -19,7 +19,7 @@ Datei B
 B gefunden
 Datei C
 kein B: C
-n=MEM x=.EXE d=C: p=\DOS\ z=7152
+n=MEM x=.EXE d=C: p=\DOS\COMMAND\ z=7152
 nach leerem FOR
 1x
 1y

@@ -306,48 +306,14 @@ Entscheidungen des Nutzers (27./28.12.2026), auf `main` seit der Freigabe der
   Bytefolgen, AIFF, Opus und WMA 1/2. Neue Videoformate kommen nicht in die 6.9
   (siehe 6.10).
 
-#### 6.10: Textprogramme nach `\DOS\COMMAND` (vorgemerkt)
+#### 6.10: Textprogramme nach `\DOS\COMMAND` (erledigt 31.12.2026)
 
-Entscheidung des Nutzers (30.12.2026): „Ja, in der 6.10“, gleich am Anfang, mit
-viel Zeit zum Testen. Vorbild ist Windows 9x: In `\DOS` bleiben Kern und
-grafische Programme, was für die Befehlszeile da ist, kommt nach
-`\DOS\COMMAND`. `\DOS\SYSTEM`, `\DOS\FONTS` und `\DOS\MDOS` bleiben. Noch kein
-Code, Beginn auf Wort des Nutzers. Zu tun:
-
-1. **Suchpfad**: Vorgabe `X:\DOS;X:\` im Kernel und in den Startdateien um
-   `X:\DOS\COMMAND` ergänzen, ebenso beim Aktualisieren in einer vorhandenen
-   CONFIG.SYS/AUTOEXEC.CMD.
-2. **Aktualisieren**: SETUP und SYS löschen oder verschieben die alten Dateien
-   in `\DOS` anhand der eigenen Dateiliste; fremde Dateien bleiben liegen.
-   ATSYS (`subdirs`), build.sh (`DOSFILES`, `HDDOS…`) und die Setup-CD
-   bekommen das Verzeichnis.
-3. **Feste Pfade in unseren eigenen Dateien** (Suche am 30.12.2026, nur
-   wörtlich geschriebene; zusammengesetzte Pfade kommen dazu): AT
-   (`task_at.c`), CMDHELP (`task_cmd.c`), WGET (`task_corefont.c`), HOSTNAME
-   (`task_ctlsys.c`), CONVERT und FORMAT (`task_diskman.c`), DOMJOIN, GPUPDATE
-   und NET (`task_logon.c`, `task_sshdom.c`), SETUP (`task_newhw.c`), PRINT
-   (`task_print.c`), CHKDSK (`task_scandisk.c`), SSHDOM (`task_sshsrv.c`),
-   TASKMAN (`kernel/kernel.c`), RBOX (`task_progman.c`, 5.x); in den
-   Prüfprogrammen MEM (`os2neu.c`) und SORT (`w32ptest.c`). Vorher je Programm
-   festlegen, wohin es gehört. GUI, PROGMAN, CONHOST, WINFILE, WRITE und
-   WINHELP bleiben in `\DOS`; POPUP und REGEDIT können beides.
-   Ein Nachsehen in `\DOS\COMMAND` als Ersatz für alte Pfade in fremden
-   Stapeldateien ist nicht nötig (Nutzer, 30.12.2026: keine anderen Benutzer).
-4. **DOS-Box** (Nachfrage des Nutzers, 30.12.2026): `\DOS\MDOS` bleibt, wie es
-   ist (Box-Kern, FreeCOM, MEM von FreeDOS, Abbilder, DOSBOX.INI). Die
-   gebundenen Programme mit DOS-Teil (`BINDAPPS`: MSD, DMESG, EDIT, FM, XCOPY …)
-   ziehen mit nach `\DOS\COMMAND`, eine Datei für beide Welten wie bisher.
-   Suchpfad der Box (Vorschlag, am Code nachgesehen): statt
-   `X:\DOS\MDOS;X:\DOS` künftig `X:\DOS\MDOS;X:\DOS\COMMAND`. `\DOS\MDOS` muss
-   vorn bleiben, denn das MEM von AT-DOS läuft in der Box nicht. `\DOS` kann
-   entfallen, dort liegt dann kein gebundenes Programm mehr. Dagegen spricht
-   nichts, zu ändern ist `apps/boxshell.asm`:
-   - `t_path`; `drvpos` passt weiter (Laufwerk bei `t_path+17`), `t_path2`
-     (60 Byte, Abbilder anderer DOS) reicht auch mit längstem Namen.
-   - Ein PATH aus der `AUTOEXEC.BAT` ersetzt den der Box. BOXSHELL stellt dann
-     nur `\DOS\MDOS` wieder voran (`ab_mdos`, `ab_pchk`, `t_bpath` mit
-     `BOXAUTO.BAT`). `\DOS\COMMAND` muss dort dazu, sonst fehlen in der Box
-     alle gebundenen Programme, auch wenn die `AUTOEXEC.BAT` `C:\DOS` nennt.
+Entschieden am 30.12.2026, umgesetzt am 31.12.2026. Vorbild ist Windows 9x: In
+`\DOS` bleiben die grafischen Programme, was für die Befehlszeile da ist, liegt
+in `\DOS\COMMAND`. `\DOS\SYSTEM`, `\DOS\FONTS` und `\DOS\MDOS` bleiben. Ein
+Nachsehen am neuen Ort für alte Pfade in fremden Stapeldateien gibt es
+absichtlich nicht. Regel, Suchpfade, Aufräumen beim Aktualisieren und Prüfung:
+`docs/SYSTEM-DATEN.md` „Textprogramme“. Für die 5.x erst mit der 5.10.
 
 #### 6.10: FAPI-Programme erfahren ihren eigenen Pfad (erledigt 31.12.2026)
 

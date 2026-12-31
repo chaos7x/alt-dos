@@ -873,7 +873,7 @@ static short net_take(HWND h)
 static void set_host(void)
 {
     scpy(n_hsw, n_host, sizeof(n_hsw));
-    scpy(line, "C:\\DOS\\HOSTNAME.EXE ", 60);
+    scpy(line, "C:\\DOS\\COMMAND\\HOSTNAME.EXE ", 60);
     line[0] = cfg_path[0];
     scat(line, n_host);
     DosExecPgm(line, EXEC_DETACH);
@@ -954,9 +954,9 @@ static short d_run(const char *in)
         d_end = 1;
     return 1;
 }
-static void d_prog(const char *nm)      /* line = X:\DOS\nm               */
+static void d_prog(const char *nm)      /* line = X:\DOS\COMMAND\nm       */
 {
-    scpy(line, "C:\\DOS\\", sizeof(line));
+    scpy(line, "C:\\DOS\\COMMAND\\", sizeof(line));
     line[0] = cfg_path[0];
     scat(line, nm);
 }

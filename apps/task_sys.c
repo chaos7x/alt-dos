@@ -25,10 +25,13 @@
  * die DOS-Box, Klangbaenke, Schriften (\DOS\FONTS) und \DEMO. Was Win16-
  * Programme in \DOS und \DOS\SYSTEM abgelegt haben (DLLs, Schriften,
  * NE-Programme), bleibt liegen (foreign, 14.12.2026).
+ * Textprogramme liegen seit 6.10 in \DOS\COMMAND; ihre alte Fassung in \DOS
+ * raeumt SYS auf dem Ziel weg (cmddir.h).
  * Quelle ist das Startlaufwerk. ERRORLEVEL 0 ok, 1 Fehler.
  */
 #include "fapi.h"
 #include "util.h"
+#include "cmddir.h"
 #define BOOT32
 #include "../build/bootcode.h"
 
@@ -208,6 +211,8 @@ static int copy_dir(const char *rel)
         }
         if (cp(name, 0, 0))
             return -1;
+        if (same(rel, "DOS\\COMMAND"))
+            cmd_moved(to);
     }
     return 0;
 }
@@ -289,15 +294,20 @@ void main(void)
     mk(ddir, dst, "DOS");
     if (!is_dir(ddir))
         DosMkDir(ddir);
+    mk(ddir, dst, "DOS\\COMMAND");
+    if (!is_dir(ddir))
+        DosMkDir(ddir);
     if (copy_dir("DOS\\SYSTEM"))
         DosExit(1);
-    if (all) {                          /* /A: alle Werkzeuge, DOS-Box,  */
-        if (copy_dir("DOS") || copy_dir("DOS\\MDOS") ||   /* Klangbaenke, */
+    if (all) {                          /* /A: alle Werkzeuge, DOS-Box,
+                                           Klangbaenke, Schriften, Demos */
+        if (copy_dir("DOS") || copy_dir("DOS\\COMMAND") || copy_dir("DOS\\MDOS") ||
             copy_dir("DOS\\SYSTEM\\SFBANK") || copy_dir("DOS\\FONTS") ||
-            copy_dir("DOS\\GUI") || copy_dir("DEMO"))   /* Schriften, Demos */
+            copy_dir("DOS\\GUI") || copy_dir("DEMO"))
             DosExit(1);
     } else {
-        cp("DOS\\CHKDSK.EXE", 0, 0);  /* Pruefung beim Start braucht es */
+        if (!cp(CMD_DIR "CHKDSK.EXE", 0, 0))    /* Pruefung beim Start   */
+            cmd_moved(to);              /* braucht es                    */
         cp("DOS\\CONFIG.TXT", 0, 0);  /* Treiberbloecke fuer SETUP /HW  */
         cp("DOS\\CONFIGEN.TXT", 0, 0);
     }

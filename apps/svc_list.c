@@ -73,17 +73,17 @@ static short sv_line(WORD i, WORD z)
     k = slen(p);
     return k > 4 && s_eq(p + k - 4, ".EXE") ? r : r == 1 && k ? 1 : 0;
 }
-/* Pfad des Programms -> tmp (Stamm, \DOS, \DOS\SYSTEM wie der Kernel) */
+/* Pfad des Programms -> tmp (Stamm, \DOS\COMMAND, \DOS, \DOS\SYSTEM wie der Kernel) */
 static short sv_path(short n)
 {
-    static const char *const dir[3] = { "C:\\", "C:\\DOS\\", "C:\\DOS\\SYSTEM\\" };
+    static const char *const dir[4] = { "C:\\", "C:\\DOS\\COMMAND\\", "C:\\DOS\\", "C:\\DOS\\SYSTEM\\" };
     short k;
     WORD f;
     if (sv[n].cmd[1] == ':' || sv[n].cmd[0] == '\\') {
         scpy(tmp, sv[n].cmd, sizeof(tmp));
         return 1;
     }
-    for (k = 0; k < 3; k++) {
+    for (k = 0; k < 4; k++) {
         scpy(tmp, dir[k], sizeof(tmp));
         tmp[0] = cfg_path[0];
         scat(tmp, sv[n].prog);

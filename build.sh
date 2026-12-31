@@ -1501,9 +1501,9 @@ HDMDOS5="msdos4/COMMAND4.COM COMMAND4.COM  msdos4/README.txt COMMAND4.TXT  msdos
 # Hilfsprogramme, die nur andere aufrufen (wie U*.EXE): \DOS\SYSTEM
 # seit 15.12.2026 abends leer: NET1/REGSRV auf Diskette 5 (TYPELIB im
 # GUI.EXE, Diskette 3 war voll)
-HDSYS3="$B/comctl32.dll COMCTL32.DLL  $B/pcl.pdr PCL.PDR  $B/ps.pdr PS.PDR  $B/dotmatrx.pdr DOTMATRX.PDR  $B/wsock32.dll WSOCK32.DLL  $B/version.dll VERSION.DLL  $B/w32gdi.dll W32GDI.DLL  $B/wing32.dll WING32.DLL"   # Druckmodule (Druck-DDI, 17.12.2026); Win32s-DLLs seit 26.12.2026, Diskette 6 war voll
+HDSYS3="$B/comctl32.dll COMCTL32.DLL  $B/pcl.pdr PCL.PDR  $B/ps.pdr PS.PDR  $B/dotmatrx.pdr DOTMATRX.PDR  $B/w32gdi.dll W32GDI.DLL"   # Druckmodule (Druck-DDI, 17.12.2026); Win32s-DLLs seit 26.12.2026, Diskette 6 war voll
 # Diskette 6, \DOS\SYSTEM: Win16-Schicht der GUI.EXE (6.8, 25.12.2026)
-HDSYS6="$B/win16.dll WIN16.DLL  $B/task_w16proc.exe W16PROC.EXE  $B/win32s.dll WIN32S.DLL  $B/kernel32.dll KERNEL32.DLL  $B/crtdll.dll CRTDLL.DLL  $B/ole32.dll OLE32.DLL  $B/oleaut32.dll OLEAUT32.DLL  $B/oledlg.dll OLEDLG.DLL"
+HDSYS6="$B/win16.dll WIN16.DLL  $B/task_w16proc.exe W16PROC.EXE  $B/win32s.dll WIN32S.DLL  $B/kernel32.dll KERNEL32.DLL  $B/crtdll.dll CRTDLL.DLL  $B/ole32.dll OLE32.DLL  $B/oleaut32.dll OLEAUT32.DLL  $B/oledlg.dll OLEDLG.DLL  $B/wsock32.dll WSOCK32.DLL  $B/version.dll VERSION.DLL  $B/wing32.dll WING32.DLL"   # die letzten drei von Diskette 3 (voll, 31.12.2026)
 # Diskette 4, \DOS\SYSTEM: weitere Netzkarten (Diskette 1 ist voll; SETUP
 # probiert sie nach dem Kopieren vom Ziel aus, probe_late in task_setup.c)
 # Diskette 5 (12.12.2026, Entscheidung des Nutzers): Dateisystem-Module
@@ -1603,9 +1603,13 @@ for f in freedos/cp/CP*.FNT; do CPFILES="$CPFILES $f $(basename $f)"; done
 # die BEGIN/END-Bloecke, tls.c ca_find; spart ~22 KB, 11.12.2026); Kopf
 # mit Quelle und Stand (## ...) bleibt
 awk '/^##/ || /^-----BEGIN/ {i=1} i {print} /^-----END/ || /^##/ {i=0}' certs/cacert.pem > $B/cacert.pem
+# Textprogramme nach \DOS\COMMAND (6.10, wie Windows 9x), Programme der
+# Oberflaeche und Daten bleiben in \DOS: tools/comdir.py entscheidet am
+# FX-Kopf, die Listen oben nennen weiter nur \DOS
+COMDIR=$(python3 tools/comdir.py $DOSFILES $HDDOS $HDDOS3 $HDDOS4 $HDDOS5 $HDDOS6 $HDDOS7 $HDDOS8) || exit 1
 copy_files() {   # Ziel-Laufwerk fuer mcopy, z. B. "-i atdos-fd.img ::"
     copy_list "$FILES" ""
-    mmd $TARGET "${TO}DOS" "${TO}DOS/SYSTEM" "${TO}DOS/SYSTEM/SFBANK"
+    mmd $TARGET "${TO}DOS" "${TO}DOS/COMMAND" "${TO}DOS/SYSTEM" "${TO}DOS/SYSTEM/SFBANK"
     copy_list "$DOSFILES" "DOS/"
     copy_list "$SYSFILES" "DOS/SYSTEM/"
 }
@@ -1622,7 +1626,9 @@ copy_list() {
     sub=$2
     set -- $1
     while [ $# -gt 0 ]; do
-        mcopy -o $TARGET "$1" "$TO$sub$2"
+        s=$sub
+        [ "$sub" = DOS/ ] && case "$COMDIR" in *" $2 "*) s=DOS/COMMAND/ ;; esac
+        mcopy -o $TARGET "$1" "$TO$s$2"
         shift 2
     done
 }
@@ -1643,7 +1649,7 @@ mlabel -i $IMG '::AT-DOS 1'
 IMG2=$B/atdos-fd2.img
 rm -f $IMG2
 mformat -i $IMG2 -C -f 1440 -v 'AT-DOS 2' ::
-mmd -i $IMG2 ::DOS ::DOS/SYSTEM
+mmd -i $IMG2 ::DOS ::DOS/COMMAND ::DOS/SYSTEM
 TARGET="-i $IMG2" TO="::" copy_extra
 # Diskette 3 (nicht startfaehig, Erlaubnis des Nutzers: weitere Disketten,
 # wenn 2 nicht reichen)
@@ -1664,33 +1670,33 @@ done
 IMG4=$B/atdos-fd4.img
 rm -f $IMG4
 mformat -i $IMG4 -C -f 1440 -v 'AT-DOS 4' ::
-mmd -i $IMG4 ::DOS ::DOS/FONTS ::DOS/SYSTEM
+mmd -i $IMG4 ::DOS ::DOS/COMMAND ::DOS/FONTS ::DOS/SYSTEM
 TARGET="-i $IMG4" TO="::" copy_list "$FONTFILES" "DOS/FONTS/"
 TARGET="-i $IMG4" TO="::" copy_list "$HDDOS4" "DOS/"
 TARGET="-i $IMG4" TO="::" copy_list "$HDSYS4" "DOS/SYSTEM/"
 IMG5=$B/atdos-fd5.img
 rm -f $IMG5
 mformat -i $IMG5 -C -f 1440 -v 'AT-DOS 5' ::
-mmd -i $IMG5 ::DOS ::DOS/SYSTEM ::DOS/MDOS
+mmd -i $IMG5 ::DOS ::DOS/COMMAND ::DOS/SYSTEM ::DOS/MDOS
 TARGET="-i $IMG5" TO="::" copy_list "$HDDOS5" "DOS/"
 TARGET="-i $IMG5" TO="::" copy_list "$HDSYS5" "DOS/SYSTEM/"
 TARGET="-i $IMG5" TO="::" copy_list "$HDMDOS5" "DOS/MDOS/"
 IMG6=$B/atdos-fd6.img
 rm -f $IMG6
 mformat -i $IMG6 -C -f 1440 -v 'AT-DOS 6' ::
-mmd -i $IMG6 ::DOS ::DOS/SYSTEM
+mmd -i $IMG6 ::DOS ::DOS/COMMAND ::DOS/SYSTEM
 TARGET="-i $IMG6" TO="::" copy_list "$HDDOS6" "DOS/"
 TARGET="-i $IMG6" TO="::" copy_list "$HDSYS6" "DOS/SYSTEM/"
 IMG7=$B/atdos-fd7.img
 rm -f $IMG7
 mformat -i $IMG7 -C -f 1440 -v 'AT-DOS 7' ::
-mmd -i $IMG7 ::DOS ::DOS/SYSTEM
+mmd -i $IMG7 ::DOS ::DOS/COMMAND ::DOS/SYSTEM
 TARGET="-i $IMG7" TO="::" copy_list "$HDDOS7" "DOS/"
 TARGET="-i $IMG7" TO="::" copy_list "$HDSYS7" "DOS/SYSTEM/"
 IMG8=$B/atdos-fd8.img
 rm -f $IMG8
 mformat -i $IMG8 -C -f 1440 -v 'AT-DOS 8' ::
-mmd -i $IMG8 ::DOS ::DOS/SYSTEM
+mmd -i $IMG8 ::DOS ::DOS/COMMAND ::DOS/SYSTEM
 TARGET="-i $IMG8" TO="::" copy_list "$HDDOS8" "DOS/"
 TARGET="-i $IMG8" TO="::" copy_list "$HDSYS8" "DOS/SYSTEM/"
 # SETUP.ID: Nummer, belegte KB aller Disketten (Fortschritt, Platz; SETUP

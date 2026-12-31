@@ -630,8 +630,8 @@ msgstr "1.2 MB"
 msgid "CMD.EXE /C DISKCOPY "
 msgstr "CMD.EXE /C DISKCOPY "
 
-msgid "C:\\DOS\\FORMAT.EXE ?: /BACKUP"
-msgstr "C:\\DOS\\FORMAT.EXE ?: /BACKUP"
+msgid "C:\\DOS\\COMMAND\\FORMAT.EXE ?: /BACKUP"
+msgstr "C:\\DOS\\COMMAND\\FORMAT.EXE ?: /BACKUP"
 
 msgid "Beim Formatieren gehen ALLE Daten auf dem DatentrΣger verloren.\n\nLaufwerk "
 msgstr "Formatting will erase ALL data on your disk.\n\nDrive "

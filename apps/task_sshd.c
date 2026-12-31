@@ -86,11 +86,11 @@ static void help(void)
          "Systemsteuerung, Dienste. Einstellungen: \\DOS\\SYSTEM\\SSHD.INI\r\n");
 }
 
-/* Programm aus \DOS mit Argumenten starten */
+/* Programm aus \DOS\COMMAND mit Argumenten starten */
 static unsigned run(const char *prog, const char *arg, unsigned mode)
 {
     static char c[FAPI_ARGLEN + 40];
-    scopy(c, "C:\\DOS\\", sizeof(c));
+    scopy(c, "C:\\DOS\\COMMAND\\", sizeof(c));
     c[0] = cf_drive();
     scat(c, prog, sizeof(c));
     scat(c, " ", sizeof(c));

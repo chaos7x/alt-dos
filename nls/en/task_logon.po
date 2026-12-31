@@ -4,8 +4,8 @@
 msgid "Heimlaufwerk nicht verbunden: "
 msgstr "Home drive not connected: "
 
-msgid "\\DOS\\DOMJOIN.EXE /RENEW /Q"
-msgstr "\\DOS\\DOMJOIN.EXE /RENEW /Q"
+msgid "\\DOS\\COMMAND\\DOMJOIN.EXE /RENEW /Q"
+msgstr "\\DOS\\COMMAND\\DOMJOIN.EXE /RENEW /Q"
 
 msgid "Maschinenkennwort nicht gewechselt (DOMJOIN /RENEW).\r\n"
 msgstr "Machine password not changed (DOMJOIN /RENEW).\r\n"
@@ -22,17 +22,17 @@ msgstr "homeDrive"
 msgid "Antwort des DC ungültig."
 msgstr "DC answer invalid."
 
-msgid "\\DOS\\NET.EXE USE "
-msgstr "\\DOS\\NET.EXE USE "
+msgid "\\DOS\\COMMAND\\NET.EXE USE "
+msgstr "\\DOS\\COMMAND\\NET.EXE USE "
 
-msgid "NET.EXE nicht gefunden (\\DOS)."
-msgstr "NET.EXE not found (\\DOS)."
+msgid "NET.EXE nicht gefunden."
+msgstr "NET.EXE not found."
 
 msgid "NET USE gescheitert."
 msgstr "NET USE failed."
 
-msgid "\\DOS\\NET.EXE USE /RESTORE"
-msgstr "\\DOS\\NET.EXE USE /RESTORE"
+msgid "\\DOS\\COMMAND\\NET.EXE USE /RESTORE"
+msgstr "\\DOS\\COMMAND\\NET.EXE USE /RESTORE"
 
 msgid "LOGON [Name] [/NOHOME] [/NOGPO] [/Q]   an der Domäne anmelden"
 msgstr "LOGON [name] [/NOHOME] [/NOGPO] [/Q]   log on to the domain"
