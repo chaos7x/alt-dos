@@ -2342,6 +2342,8 @@ in gui/krnl.c, dazu Prüfwerte in R_KR2; 286-tauglicher Code).
 (390) offen (auch 5.8 und 6.8) – Symbol-Felder in Dialogen wie Windows 3.1: Nummer eines
 Systemsymbols in der Vorlage, immer 32 x 32 (main cb597615, `ic_size` in gui/dlg.c,
 `LoadIcon` in gui/icon.c, Prüfwerte in R_DLG; 286-tauglicher Code).
+(391) vorgemerkt für die **5.10**, nicht früher: Rechner ohne den Menüpunkt „Punkt vor
+Strich“, er rechnet immer so (`main` 5b98583, `apps/task_calc.c`, Hilfe, `nls/`).
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
