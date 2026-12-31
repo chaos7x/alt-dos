@@ -2282,6 +2282,10 @@ oleadv.c, oleclip.c, oledh.c, olemon.c, olereg.c, olerpc.c, odisp.c, otlb.c; dab
 IEnumMoniker aus (258) und `GlobalSize` eines freigegebenen Blocks = 0 (krnl.c) mitgenommen;
 `OleCreateStaticFromData` und der Paket-Rückfall aus (259) bleiben auf main. Soll zu R_OL2 nur dort.
 
+(372) erledigt 31.12.2026 (auch 5.8.1) – Durchsicht Multimedia und WinSock (main „Teil 26“): mmsystem.c,
+mmmidi.c, mmio.c, mm16x.c, mci.c, avi.c, msvideo.c, wsock.c, task_play.c; je Art darf mehr als eine WAV-/MIDI-Datei offen sein,
+von AVI weiter nur eine. Messreihe R_MM nur auf main, hier 402 gleich, 0 ungeklärt; waveIn bleibt ohne Threads aus.
+
 **Fehlerbehebungen aus 6.8 sind bis (306) übernommen** (28.12.2026; bis
 (292) = main ed91b7df am 27.12.2026). Was darüber „offen“ heißt, sind neue Funktionen oder Tempo
 und kommt nur auf Wort des Nutzers; beim nächsten Durchgang ab (307)

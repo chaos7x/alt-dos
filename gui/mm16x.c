@@ -15,6 +15,9 @@
 BOOL  API PostMessage(HWND h, WORD m, WORD wp, DWORD lp);
 BOOL  API PostAppMessage(WORD t, WORD m, WORD wp, DWORD lp);
 BOOL  API IsWindow(HWND h);
+WORD  API FindResource(WORD hinst, LPCSTR name, LPCSTR type);
+WORD  API LoadResource(WORD hinst, WORD hr);
+LPSTR API LockResource(WORD h);
 BOOL  API Yield(void);
 DWORD API GetTickCount(void);
 DWORD API GetCurrentTask(void);
@@ -372,10 +375,19 @@ void API StackEnter(void) { }
 void API StackLeave(void) { }
 void API WMMMidiRunOnce(void) { }
 
+#define SND_RESOURCE    0x00040004UL
+static const char s_rwave[] = "WAVE";
 /* PlaySound (Windows 95): Name, Modul, SND_* - wie sndPlaySound */
 BOOL API PlaySound(LPCSTR name, WORD hmod, DWORD fl)
 {
-    (void)hmod;
+    WORD r, g;
+    LPCSTR p;
+    if (name && (fl & SND_RESOURCE) == SND_RESOURCE) {  /* enthaelt SND_MEMORY */
+        if (!(r = FindResource(hmod, name, s_rwave)) || !(g = LoadResource(hmod, r)) ||
+            !(p = LockResource(g)))
+            return 0;                   /* bleibt geladen: ASYNC spielt weiter */
+        return sndPlaySound(p, (WORD)fl);
+    }
     return sndPlaySound(name, (WORD)fl);
 }
 

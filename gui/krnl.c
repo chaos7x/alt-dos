@@ -211,6 +211,7 @@ void task_reap(int t)
         ws_task_end(t);                         /* WINSOCK: Sockets zu  */
         dde_task_end(t);                        /* DDEML: Instanzen weg */
         ole_task_end(t);                        /* OLE: Klassen, Querrufe */
+        vid_task_end(t);                        /* MSVIDEO: Griffe       */
     }
     user_task_end(t);
     cd_task_end(t);                             /* Standarddialoge       */
