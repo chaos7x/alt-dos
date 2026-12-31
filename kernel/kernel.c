@@ -1960,6 +1960,14 @@ static void proc_quit(int p)
     schedule_next();
 }
 
+/* das laufende Programm abbrechen (Ausnahme, vertagtes Beenden) */
+static void cur_kill(void)
+{
+    RCAB(PR(current)) = 0x1FF;
+    klock_enter();                      /* task_end schliesst Dateien    */
+    proc_quit(PR(current));             /* mit allen Threads             */
+}
+
 /* ---- 287 je Task ----------------------------------------------------------
    Wie OS/2 1.x: der Zustand wird erst getauscht, wenn ein anderer Task
    wirklich einen 287-Befehl ausfuehrt. Der 286 setzt bei jedem
@@ -3554,6 +3562,11 @@ unsigned fapi_dispatch(unsigned fn, unsigned usel, unsigned a1, unsigned a2)
         task[current].wake = 0;
         schedule_next();                /* Zeitscheibe um: andere zuerst */
     }
+    /* PROC_KILL kam mitten im Aufruf: jetzt selbst gehen. kill_pending wartet,
+       bis im ganzen System niemand in einer Plattenoperation steht - lasen
+       mehrere vom Netzlaufwerk, kam dieser Moment nie (31.12.2026)      */
+    if (task[PR(current)].kill_req)
+        cur_kill();
     if (task[current].susp) {           /* THREAD_SUSPREQ kam im Aufruf  */
         task[current].susp = 0;
         task[current].state = T_SUSP;
@@ -5391,9 +5404,7 @@ void fault(unsigned vec, unsigned err, unsigned cs, unsigned ip)
         klog_lvl = KL_ERR;
         tmsg(current, "\n", task[current].name, ": ");
         tmsg(current, exc_name(vec), m, "\nProgramm abgebrochen.\n");
-        RCAB(PR(current)) = 0x1FF;
-        klock_enter();                  /* task_end schliesst Dateien    */
-        proc_quit(PR(current));         /* mit allen Threads             */
+        cur_kill();
     }
     scat(kmsg, scat(kmsg, scat(kmsg, 0, "KERNEL PANIC: ", 79), exc_name(vec), 79), m, 79);
     panic(kmsg);

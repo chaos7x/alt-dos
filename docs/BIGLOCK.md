@@ -451,7 +451,11 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
     CMD beim Warten auf sein Kind als beschäftigt, Strg+C kam nie an).
     Strg+C (do_break), Strg+Umschalt+Esc, Neustart und vertagtes Beenden
     (`kill_req`, `kill_pending`) nur ohne laufende Operation; PROC_KILL
-    eines Tasks in einer Operation setzt kill_req. end_programs wartet,
+    eines Tasks in einer Operation setzt kill_req. Seit 31.12.2026 geht
+    er damit beim Verlassen seines Aufrufs selbst (`cur_kill` in
+    fapi_dispatch), auch wenn andere mitten in einer Operation stehen:
+    lasen mehrere dauernd, kam der Augenblick ohne jede Operation nie,
+    und „beendete“ Programme liefen weiter. end_programs wartet,
     bis die anderen fertig sind, dann `bkl_hold`. `box_sec` im Kontext.
   Fenster beim Schlafen (vom Nutzer gemeldet, 386DX mit 4 MB: XCOPY aus
   zwei Boxen, dann MEM in CMD „Kein FAPI-Programm“, START CMD -> Kernel-
