@@ -77,7 +77,10 @@ struct md {
                                            geht: ticks, smp                  */
     unsigned char mute;                 /* Tonspur nicht oeffnen             */
     unsigned char nearkey;              /* md_goto: das vollstaendige Bild davor
-                                           genuegt (Vorschau), das geht schnell */
+                                           genuegt (Vorschau), das geht schnell;
+                                           liest langsam, solange ein anderer
+                                           Film laeuft                       */
+    unsigned      run;                  /* Marke "hier laeuft ein Film"      */
     /* ---- fuer das Programm zum Lesen ---- */
     unsigned char state;                /* MDS_*                             */
     unsigned char seek;                 /* kann springen                     */

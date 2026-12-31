@@ -452,10 +452,11 @@ Weiterarbeit der 286-Linie (freigegeben: `5.0` bis `5.8.2`, neueste: `v5.8.2`).
   bis 6.9: MPEG-1-Filme (`.MPG`, Video-CD), AVI mit DivX 3, MS-MPEG4 v2,
   Cinepak, Video 1, RLE oder unkomprimiert, Musikdateien (MP3, M4A, FLAC, WAV
   usw.), MIDI (`.MID`, `.RMI`) und Audio-CDs; Vollbild, Einzelbild vor und
-  zurück, Timecode, Sprung auf Zeit oder Bild, Lautstärke; `PLAYER Datei` bzw.
+  zurück, Timecode, Sprung auf Zeit oder Bild, Lautstärke, Dekoder mit MMX; `PLAYER Datei` bzw.
   `PLAYER cdda:` spielt gleich; `docs/MEDIEN.md`
 - Vorschaubilder von Filmen im Datei-Manager (6.10): Feld unter dem
-  Verzeichnisbaum, geholt von `THUMB.EXE` im Hintergrund, abschaltbar;
+  Verzeichnisbaum, geholt von `THUMB.EXE` im Hintergrund, abschaltbar; liest
+  gebremst, solange ein Film mit Ton läuft;
   `docs/MEDIEN.md` „Vorschaubilder“
 - Druck-Manager (`PRINTMAN.EXE`, 6.6, eigener Entwurf nach dem Vorbild
   von Windows 3.1, FX-Prozess): Warteschlange von PRINT je Anschluss mit

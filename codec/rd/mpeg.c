@@ -52,6 +52,7 @@ struct scan {
 struct st {
     unsigned short h;
     u8  xa, es;                         /* Video-CD; reiner Videostrom       */
+    unsigned short pace;                /* wie in struct rdr_req             */
     u32 fp, fend;                       /* fuer FAPI; Dateilaenge            */
     u32 xoff;                           /* CDXA: erster Sektor               */
     u32 end;                            /* Laenge ohne Huelle                */
@@ -93,13 +94,19 @@ static unsigned far_(unsigned fn, unsigned sel, unsigned a1, unsigned a2, unsign
 #define FP_O(p) ((unsigned)(unsigned long)(void __far *)(p))
 #define F_READ 0x0F                     /* FAPI_READ, FAPI_SEEK (fapi_abi.h) */
 #define F_SEEK 0x2C
+#define F_SLEEP 0x04                    /* FAPI_SLEEP, FAPI_QTICKS          */
+#define F_TICKS 0x50
 static unsigned rdf(S *s, u32 pos, void __far *p, unsigned n)
 {
-    unsigned i;
+    unsigned i, t;
     s->fp = pos;
     if (pos >= s->fend || far_(F_SEEK, FP_S(&s->fp), s->h, FP_O(&s->fp), 0))
         return 0;
+    if (s->pace)
+        t = far_(F_TICKS, FP_S(s), 0, 0, 0);
     i = far_(F_READ, FP_S(p), s->h, FP_O(p), n);
+    if (s->pace && (t = far_(F_TICKS, FP_S(s), 0, 0, 0) - t) != 0)
+        far_(F_SLEEP, FP_S(s), (t > 50 ? 50 : t) * 10 * s->pace, 0, 0);
     return i > n ? 0 : i;
 }
 static u32 fsize(S *s)
@@ -414,7 +421,7 @@ static int rawvideo(S *s, unsigned v, u32 stop)
     u32 last = 0, min = NONE, d, c;
     unsigned n = 0, i;
     s->gp = 0;
-    while (n < 200 && pes(s, stop)) {
+    while (n < 60 && pes(s, stop)) {
         if (s->pid != t->id || !s->ppts)
             continue;
         if (!n)
@@ -523,8 +530,11 @@ static int r_open(S *s, struct rdr_req RD_FAR *r)
             if (!t->layer && n > 2) {   /* erstes Paket: I-Bild von DivX 3?  */
                 t->layer = 1;
                 if (!s->es && s->ppts && !(b[0] & 0xC0) && b[0] >> 1 &&
-                    ((b[0] & 1) << 4 | b[1] >> 4) == 0x17)
+                    ((b[0] & 1) << 4 | b[1] >> 4) == 0x17) {
                     t->layer = 2;
+                    if (stop - s->gp > 0x20000UL && s->gp < stop)
+                        stop = s->gp + 0x20000UL;   /* mehr steht nicht darin */
+                }
             }
             for (k = 0; k + 12 <= n; k++)
                 if (!b[k] && !b[k + 1] && b[k + 2] == 1 && b[k + 3] == 0xB3) {
@@ -543,7 +553,7 @@ static int r_open(S *s, struct rdr_req RD_FAR *r)
     if (v < 0)
         for (i = 0; i < s->ntrk; i++)
             if (s->t[i].kind == RK_VIDEO && !s->t[i].started && s->t[i].layer == 2 &&
-                rawvideo(s, i, stop)) {
+                rawvideo(s, i, s->end)) {
                 s->t[i].started = 1;
                 v = (int)i;
                 break;
@@ -841,6 +851,8 @@ short RDRENTRY(struct rdr_req *r)
 #endif
 {
     S *s = (S *)r->state;
+    if (r->fn != RD_INFO)
+        s->pace = r->size >= sizeof(*r) ? r->pace : 0;
     switch (r->fn) {
     case RD_INFO: {
         struct rdr_info RD_FAR *i = (struct rdr_info RD_FAR *)r->buf;

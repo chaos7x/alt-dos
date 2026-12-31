@@ -3262,6 +3262,7 @@ static struct pvent {
 static WORD pvpid, pvuse;                 /* THUMB: PID, 0 = keins */
 static struct pvent *pvjob;
 static short pvnew;                             /* Auswahl hat gewechselt */
+static short pvsel;                             /* ... seit dem letzten pv_tick */
 #define PVT(p) ((struct thumb __far *)MK_FP((p)->seg, (p)->off))
 
 static void pv_films(void)
@@ -3283,7 +3284,7 @@ static void pv_kick(void)
 {
     if (!pvon || !films || pvnew || wof(active()) != W)
         return;
-    pvnew = 1;
+    pvnew = pvsel = 1;
     GuiSetTimer(hmain, PV_TIMER, 400);          /* erst, wenn er verweilt */
 }
 /* ausgewaehlter Film des Fensters W -> path2, sonst 0 */
@@ -3395,7 +3396,8 @@ static void pv_tick(void)
     p = want ? pv_find() : 0;
     if (pvjob) {
         if (PVT(pvjob)->state == TH_WAIT &&
-            (FAPI_FAILED(DosProc(PROC_INFO, pvpid - 1, &q)) || !q.state || q.name[0] != 'T'))
+            (FAPI_FAILED(DosProc(PROC_INFO, pvpid - 1, &q)) || !q.state || q.name[0] != 'T') &&
+            PVT(pvjob)->state == TH_WAIT)       /* nicht gerade eben fertig */
             PVT(pvjob)->state = TH_FAIL;        /* ohne Ergebnis zu Ende */
         if (PVT(pvjob)->state != TH_WAIT) {
             pvpid = 0;
@@ -3404,6 +3406,11 @@ static void pv_tick(void)
         } else if (p != pvjob)
             pv_stop();                          /* inzwischen woanders   */
     }
+    if (p && pvsel && PVT(p)->state == TH_FAIL) {
+        pv_free(p);                             /* neu ausgewaehlt: noch ein  */
+        p = 0;                                  /* Versuch                    */
+    }
+    pvsel = 0;
     if (want && !p) {
         pv_start();
         pvnew = 1;
@@ -3459,9 +3466,14 @@ static void pv_paint(HWND h)
         if (!p || PVT(p)->state == TH_WAIT) {
             if (p == pvjob && wof(active()) == W)
                 scopy(an, "Vorschau...", sizeof(an));
-        } else if (PVT(p)->state != TH_OK)
+        } else if (PVT(p)->state != TH_OK) {
             scopy(an, "Keine Vorschau", sizeof(an));
-        else {
+            if (PVT(p)->err) {                  /* Grund: medlib.h, codstr.h  */
+                scat(an, " (", sizeof(an));
+                utoa_(an + slen(an), PVT(p)->err);
+                scat(an, ")", sizeof(an));
+            }
+        } else {
             t = PVT(p);
             f.x = (r.right - (short)t->w) / 2;
             f.y = 5 + (TH_H - (short)t->h) / 2;

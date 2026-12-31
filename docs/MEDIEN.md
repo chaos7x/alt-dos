@@ -73,6 +73,17 @@ nicht nach, lässt `CV_SKIPB` die Bilder aus, auf die sich keines bezieht,
 in Streifen um (`codec/vidout.h`): Farbwürfel 6×6×6 gerastert für 256 und 16
 Farben, 15, 16, 24 und 32 Bit, auf jede Größe.
 
+Hat der Prozessor MMX (`vo_cpu` in `codec/vidmmx.asm` fragt CPUID und CR0.EM),
+rechnen `MPEG1.COD` und `MSMPEG4.COD` damit: Farben nach 15, 16 und 32 Bit acht
+Punkte auf einmal (`vidmmx.asm`), Verschieben, Aufaddieren und Spalten der IDCT
+(`codec/bldmmx.asm`, gemeinsame IDCT `codec/sidct.h`). Daneben steht immer der
+Weg in C für 386 bis Pentium; `OLDVID.COD` hat nur ihn. DivX 3 ist mit und ohne
+MMX Bit für Bit gleich. MPEG-1 nimmt mit MMX die IDCT aus FFmpeg statt der von
+pl_mpeg und liegt damit näher an ffmpeg (um 60 statt 56 dB), die Farben weichen
+höchstens 2 Stufen ab. Der Bildkern liest die Koeffizienten außerdem über eine
+Tabelle und rechnet nur belegte Spalten; das hilft auch ohne MMX (Befehle je
+Film: MPEG-1 1080 → 831 Millionen in C, 589 mit MMX; DivX 3 3412 → 1920).
+
 `MPEG1.COD` nimmt Bilder bis 720×576 und belegt dafür höchstens 2,4 MB, bei
 352×288 etwa 1 MB. Der Bildkern ist pl_mpeg (Dominic Szablewski, MIT) in der
 Festkomma-Fassung aus `rmagic/pl_mpeg.h`; beide Programme nutzen dieselbe Datei.
@@ -231,8 +242,17 @@ THUMB springt auf ein Achtel des Films und nimmt das vollständige Bild davor
 dekodieren); ist es einfarbig (Schwarzbild), folgen ein Drittel und die Hälfte.
 Den Ton öffnet es nicht (`mute`). Die letzten acht Bilder bleiben im Speicher (in
 High Color je 31 KB), solange Datei, Größe, Datum und Bildschirmmodus gleich
-sind; auf die Platte kommt nichts. Ohne Dekoder (Indeo) steht dort „Keine
-Vorschau“.
+sind; auf die Platte kommt nichts. Geht es nicht, steht dort „Keine Vorschau (n)“
+mit dem Fehler `MDE_*` aus `medlib.h` (etwa ohne Dekoder bei Indeo); beim
+nächsten Auswählen wird es neu versucht.
+
+Läuft nebenher ein Film mit Ton, nimmt sich THUMB vom Laufwerk nur ein Viertel
+der Zeit, sonst reicht ein Netzlaufwerk nicht für beide: Der Spieler hält das
+gemeinsame Segment `\SHAREMEM\MEDLIB.RUN`, die Bibliothek setzt dann `pace` in
+`struct rdr_req`, und `MPEG.RDR` und `AVI.RDR` warten nach jedem Zugriff dreimal
+so lange, wie er gedauert hat. Die Vorschau kommt dann erst nach rund 40 s.
+Beim Öffnen von DivX 3 in einer MPEG-Hülle liest `MPEG.RDR` nur noch rund 140 KB
+statt 1 MB.
 
 ## Prüfung
 
@@ -278,6 +298,14 @@ flüssig, Last laut Task-Manager 61 % im Fenster und 95 % im Vollbild. DivX 3
 352×288 mit 25 Bildern: 53 % und 96 % mit MP3 mono, 53 % und 93 % mit AC-3 5.1
 (Testbild). Pentium 75 mit 16 MB und derselben Karte: DivX 3 mit MP3 läuft,
 der Rechner ist aber voll ausgelastet (ausgelassene Bilder nicht gezählt).
+
+Dieselbe Maschine mit 256 MB, Millennium II, 1152×864 in True Color, Film einer
+Video-CD (352×240, 29,97 Bilder, 1,4 Mbit/s), Datei- und Task-Manager offen
+(31.12.2026): vor MMX 95 % und nur 23 Bilder je Sekunde, jetzt 38 % und alle 30,
+von einem Netzlaufwerk (SMB, RTL8139) 51 bis 55 %. Am Mitschnitt keine Aussetzer,
+auch nicht, während die Vorschau eines zweiten Films vom selben Netzlaufwerk
+lädt (vorher 204 Lücken, zusammen 17 s). Pentium 75 ohne MMX: derselbe Film läuft
+nach einer Lücke beim Anlaufen (0,5 s) ohne Aussetzer.
 
 Vorschaubilder (31.12.2026): QEMU mit DivX 3, AC-3-Ton, MPEG-1, Cinepak und einer
 kaputten Datei; schnelles Blättern durch die Liste bricht laufende Aufträge ab,

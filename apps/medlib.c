@@ -28,8 +28,19 @@ static void seg_copy(unsigned ds, unsigned si, unsigned es, unsigned di, unsigne
     "adc cx,cx" "rep movsb" "pop ds" \
     __parm [__ax] [__si] [__dx] [__di] [__cx] __modify [__es __si __di __cx];
 
+/* Wer einen Film mit Ton offen hat, haelt dieses gemeinsame Segment: die
+   Vorschau nimmt sich dann vom Laufwerk hoechstens ein Viertel der Zeit, sonst
+   reicht ein Netzlaufwerk nicht fuer beide und der Ton setzt aus */
+static const char runname[] = "\\SHAREMEM\\MEDLIB.RUN";
 static int rcall(struct md *m, unsigned fn)
 {
+    unsigned s;
+    if (m->nearkey) {
+        s = DosGetShrSeg(runname);
+        m->rq.pace = FAPI_FAILED(s) ? 0 : 3;
+        if (m->rq.pace)
+            DosFreeSeg(s);
+    }
     m->rq.fn = fn;
     return m->rd.fn((struct rdr_req __far *)&m->rq);
 }
@@ -962,6 +973,9 @@ void md_close(struct md *m)
     q_free(&m->vq);
     q_free(&m->aq);
     pic_free(m);
+    if (m->run)
+        DosFreeSeg(m->run);
+    m->run = 0;
     if (m->tmp)
         DosFreeSeg(m->tmp);
     if (m->rst)
@@ -1188,6 +1202,14 @@ unsigned md_open(struct md *m, const char *path)
         m->total = m->frames ? md_fms(m, m->frames) : 0;
     } else
         m->total = m->at.rate && m->at.total.lo ? muldiv(m->at.total.lo, 1000, m->at.rate) : 0;
+    if (!m->mute && m->hasv) {
+        m->run = DosAllocShrSeg(16, runname);
+        if (FAPI_FAILED(m->run)) {      /* noch ein Film ist offen           */
+            m->run = DosGetShrSeg(runname);
+            if (FAPI_FAILED(m->run))
+                m->run = 0;
+        }
+    }
     m->err = 0;
     m->state = MDS_STOP;
     return 0;

@@ -95,7 +95,10 @@ struct rdr_req {
     unsigned short track;               /* RD_TRACK, RD_SEEKT: diese; RD_NEXT:
                                            zu ihr gehoert das Stueck         */
     unsigned short pflags;              /* RD_NEXT: CP_* (codec.h)           */
-    unsigned short rsv0;
+    unsigned short pace;                /* nebenher lesen: nach jedem Zugriff auf
+                                           die Datei pace-mal so lange warten,
+                                           wie er gedauert hat; 0 = nie (aeltere
+                                           Leser kennen es nicht)            */
     cod_u32        mask;                /* RD_NEXT: nur Spuren mit gesetztem Bit,
                                            0 = alle                          */
     struct cod_t64 pts;                 /* RD_NEXT mit CP_PTS; RD_SEEKT:
