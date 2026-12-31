@@ -6948,3 +6948,18 @@ Geprüft in QEMU mit der 6.9: PowerPoint mit 256 Farben als Fenster über dem
 Desktop, vorher (auch Build 3480) gelbgrün, jetzt blau; R_MSG, R_USER, R_PAL und
 R_PAL8 0 ungeklärt, `tests/durchsicht/gui/farbe.sh` ohne Abweichung. 5.8 und 6.8
 haben den Fehler noch.
+
+## Falsche Meldung nach der Kurzübersicht von PowerPoint 4 (31.12.2026)
+
+Nach der Kurzübersicht meldete PowerPoint 4, es habe sie „nicht finden oder
+starten“ können. Es prüft gleich nach `LoadModule`, ob es selbst noch aktiv ist.
+Zeigt das gestartete Programm ein Fenster, meldet Windows 3.11 den Aufrufer noch
+in `WinExec` ab (WM_NCACTIVATE, WM_ACTIVATE, WM_ACTIVATEAPP, WM_KILLFOCUS, mit
+`tests/durchsicht/gui/winexec.c` gemessen); hier lagen die Meldungen bis zum
+nächsten GetMessage in der Schlange. `WinExec` stellt sie jetzt vor der Rückkehr
+zu (`act_flush`, `user_active_task` in `gui/user2.c`).
+
+Geprüft in QEMU: PowerPoint mit 256 Farben samt „Beenden“ in der Kurzübersicht,
+danach öffnet sich die Präsentation wie unter Windows; `winexec.c` wie das Soll;
+R_MSG, R_USER, R_KRNL, R_DLG und R_IPC 0 ungeklärt. 5.8, 6.8 und 6.9 (Stand
+3a2bf8f4) haben den Fehler noch.
