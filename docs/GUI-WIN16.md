@@ -2098,6 +2098,17 @@ mit 4 MB (AHA-154x): Excel bis zur leeren Mappe, 4–5 min ab dem
 Einschalten. `SET GUILAZY=0`
 schaltet ab.
 
+CD beim Nachladen entfernt (31.12.2026): Lag das Programm auf einer CD,
+Diskette oder einem Netzlaufwerk und ließ sich ein Segment nicht nachladen,
+beendete `np_load` bisher die ganze Oberfläche (gemeldet mit dem Setup von
+Office 4.3; im GUI.LOG „Laden abgebrochen“). Jetzt fragt `np_fail` (krnl.c)
+wie Windows 3.1 Wiederholen/Abbrechen: Wiederholen lädt neu, Abbrechen
+beendet nur das Programm. Das halb geladene Segment ist vorher wieder P = 0.
+Aus der Hauptschleife (LibEntry/WEP) gilt der Aufruf als gescheitert; im Ton-
+und Aufnahmethread lässt sich nicht fragen, dort endet die GUI weiterhin.
+Geprüft in QEMU mit dem Office-Setup, aus dem Programm-Manager und direkt
+aus CMD: CD heraus, Wiederholen ohne und mit CD, Abbrechen.
+
 Code verwerfen (07.12.2026): Codesegmente mit dem NE-Flag DISCARDABLE
 (1000h) meldet der Lader nach dem Laden mit `SEG_DISCARD`. Braucht der
 Kernel Speicher und trifft seine Uhr eine kalte Seite in so einem Segment,
