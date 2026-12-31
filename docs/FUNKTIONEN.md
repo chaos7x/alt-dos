@@ -752,7 +752,8 @@ Weiterarbeit der 286-Linie (freigegeben: `5.0` bis `5.8.2`, neueste: `v5.8.2`).
   (`IFS=EXFAT.IFS`). Seit 6.7 (21.12.2026) aufgeteilt wie bei OS/2:
   `USBD.SYS` (USB-Kern, Hubs), Host-Treiber `UHCI.SYS`, `OHCI.SYS`,
   `EHCI.SYS` (USB 2.0, langsame Geräte an den Begleiter, seit 6.9 auch
-  hinter USB-2.0-Hubs; ungeprüft), Klassentreiber
+  hinter USB-2.0-Hubs; ungeprüft) und seit 6.10 `XHCI.SYS` (USB 3, auch in
+  VMware und Proxmox; geprüft in QEMU, 31.12.2026), Klassentreiber
   `USBSTOR.SYS` (Sticks), `USBHID.SYS` (USB-Tastatur und -Maus),
   `USBSER.SYS` (USB-seriell-Adapter mit FTDI-Chip als COM5 aufwärts,
   23.12.2026) und `USBPRINT.SYS` (USB-Drucker mit PCL oder PostScript als
@@ -3035,7 +3036,7 @@ IRQ, DMA, PCI-Ort; seit 17.12.2026 alle Treiber, `docs/DDI.md`),
 Laufwerken nichts offen ist, kein Programm dort sein aktuelles Laufwerk
 hat, kein SUBST/JOIN darauf zeigt und (beim Tontreiber) kein Programm
 spielt. Entladen lassen sich heute fast alle Treiber und die
-IFS-Module; die USB-Treiber (USBD, UHCI, OHCI, EHCI, USBSTOR, USBHID,
+IFS-Module; die USB-Treiber (USBD, UHCI, OHCI, EHCI, XHCI, USBSTOR, USBHID,
 USBSER), EMU387, VEGA und VCGA lehnen ab. Beim nächsten Laden bekommen die Laufwerke
 wieder die freien Buchstaben. In `LINUX.MAC` heißen die drei `modprobe`,
 `lsmod` und `rmmod`.

@@ -1035,7 +1035,7 @@ wenn der Drucker beim Start der Box schon da ist.
 
 ## USB
 
-Drei Schichten: Host-Treiber (UHCI, OHCI, EHCI), der USB-Kern USBD.SYS
+Drei Schichten: Host-Treiber (UHCI, OHCI, EHCI, xHCI), der USB-Kern USBD.SYS
 und Klassentreiber für die Geräte. Neu zu schreiben ist fast immer nur
 ein Klassentreiber. Er braucht `CPU = -3` und `usblib.h` und läuft nicht
 auf 5.x.
@@ -1069,6 +1069,9 @@ usb_call`.
 | `HC_CANCEL` (2) | an den Host-Treiber: Dauerauftrag beenden |
 | `HC_PORT` (3) | an den Host-Treiber: Anschluss abfragen, zurücksetzen (`PO_*`, `UP_*`) |
 | `HC_POLL` (4) | an den Host-Treiber: ohne Interrupt nachsehen |
+| `HC_OPEN` (5) | an den Host-Treiber mit `HCS_OPEN`: Adresse vergeben (6.10) |
+| `HC_CLOSE` (6) | ebenso: Gerät abgezogen, Adresse in `arg` |
+| `HC_HUB` (7) | ebenso: das Gerät ist ein Hub mit `nports` Anschlüssen |
 | `UD_RESET` (10) | Anschluss zurücksetzen, Adresse und Konfiguration neu setzen; die Kennung bleibt (6.9) |
 
 `UT_CTRL` und `UT_BULK` sind synchron: der Aufruf kehrt zurück, wenn die
@@ -1078,6 +1081,12 @@ Dauerauftrag: die Funktion in `done` wird je Bericht im Interrupt
 gerufen, bis `UD_CANCEL`. Puffer sind physische Adressen und liegen in
 einem Segment aus `DH_DMABUF`. `CL_ATTACH` und `CL_DETACH` kommen oft aus
 dem Nachlauf und dürfen nicht schlafen.
+
+Ein Host-Treiber, dessen Controller die Adressen selbst vergibt (xHCI),
+meldet in `speeds` zusätzlich `HCS_OPEN`. USBD setzt dann selbst
+keine Adresse, sondern ruft `HC_OPEN` mit einer `struct usb_hcdev` (Tempo,
+Root-Anschluss, Weg über die Hubs). `HC_OPEN`, `HC_CLOSE` und `HC_HUB`
+dürfen nicht schlafen.
 
 ## Dateisysteme
 

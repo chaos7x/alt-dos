@@ -5,7 +5,7 @@
  *
  * Aufteilung wie OS/2 (USBD.SYS, USBUHCD.SYS, USBMSD.ADD, USBHID.SYS):
  *
- *   Host-Treiber (UHCI.SYS, OHCI.SYS, EHCI.SYS) kennen nur ihren
+ *   Host-Treiber (UHCI.SYS, OHCI.SYS, EHCI.SYS, XHCI.SYS) kennen nur ihren
  *     Controller: Uebertragungen und die Anschluesse des Root-Hubs. Je
  *     Controller melden sie sich bei USBD mit UD_HCREG an.
  *   USBD.SYS ist der USB-Kern: bemerkt Ein-/Ausstecken (Root-Hub und
@@ -36,7 +36,10 @@
 #define USBDDI_H
 #include "drv.h"
 
-#define USB_DDI_VER     0x0100      /* 1.0                                */
+#define USB_DDI_VER     0x0100      /* 1.0; 1.1 (6.10, xHCI) hat nur dazu-
+                                       bekommen: USB_SUPER, UP_SUPER,
+                                       HCS_OPEN, HC_OPEN/CLOSE/HUB. Treiber
+                                       fuer 1.0 laufen weiter             */
 #define USBD_IDC        "USBD$   "  /* Name fuer DH_ATTACHDD (8 Zeichen) */
 
 #pragma pack(push, 1)               /* unabhaengig von -zp (docs/SDK-DDK.md) */
@@ -55,6 +58,7 @@ struct usb_call {
 #define USB_FULL        0
 #define USB_LOW         1
 #define USB_HIGH        2
+#define USB_SUPER       3           /* USB 3 (seit 6.10, nur xHCI)       */
 
 /* Uebertragungsarten (= Endpunktart im Deskriptor) */
 #define UT_CTRL         0
@@ -104,7 +108,8 @@ struct usb_req {
                                        des USB-2.0-Hubs, ueber dessen Umsetzer
                                        es geht (0 = keiner), sein Anschluss
                                        (ab 0)                             */
-    unsigned char  hcres;
+    unsigned char  burst;           /* seit 6.10 von USBD (vorher 0): USB 3,
+                                       Pakete je Zug - 1                  */
     unsigned short hc[4];           /* frei fuer den Host-Treiber         */
 };
 
@@ -136,7 +141,7 @@ struct usb_hcreg {                  /* UD_HCREG                           */
     unsigned char  hc;              /* Controller im Treiber              */
     unsigned char  nports;          /* Anschluesse des Root-Hubs          */
     unsigned char  kind;            /* HCK_*                              */
-    unsigned char  speeds;          /* Bit je USB_* (1 << speed)          */
+    unsigned char  speeds;          /* Bit je USB_* (1 << speed), HCS_*   */
     unsigned short irq;             /* zur Anzeige (0 = Abfrage)          */
     unsigned short io;              /* Basisport bzw. 0 (MMIO)            */
     unsigned short pci;             /* PCI-Ort                            */
@@ -144,6 +149,11 @@ struct usb_hcreg {                  /* UD_HCREG                           */
 #define HCK_UHCI        1
 #define HCK_OHCI        2
 #define HCK_EHCI        3
+#define HCK_XHCI        4
+#define HCS_OPEN        0x80        /* in speeds, seit 6.10: der Controller
+                                       vergibt die Adressen selbst. USBD ruft
+                                       fuer jedes Geraet HC_OPEN statt
+                                       SET_ADDRESS, dazu HC_CLOSE, HC_HUB  */
 
 /* Anmeldung eines Klassentreibers: passt, wenn alle Felder ungleich FFh
    bzw. FFFFh gleich sind (Schnittstelle bzw. Geraet) */
@@ -199,6 +209,25 @@ struct usb_item {
 #define HC_PORT         3           /* arg = PO_* -> AX = UP_* (Zustand
                                        nach dem Befehl)                   */
 #define HC_POLL         4           /* ohne IRQ: fertige UT_INTR melden   */
+/* nur mit HCS_OPEN, seit 6.10; duerfen nicht schlafen, p = usb_hcdev      */
+#define HC_OPEN         5           /* Geraet ist zurueckgesetzt: Adresse
+                                       vergeben -> AX = Adresse, 0 = nein  */
+#define HC_CLOSE        6           /* arg = Adresse: abgezogen           */
+#define HC_HUB          7           /* addr ist ein Hub mit nports Anschluessen
+                                       -> AX = 0                           */
+struct usb_hcdev {
+    unsigned short version, size;
+    unsigned char  addr;            /* HC_HUB                             */
+    unsigned char  speed;           /* USB_*                              */
+    unsigned char  root;            /* Anschluss des Root-Hubs (ab 0)     */
+    unsigned char  hub;             /* Adresse des Hubs davor, 0 = keiner */
+    unsigned char  tt_hub, tt_port; /* wie in usb_req                     */
+    unsigned short mps0;            /* Paketgroesse, mit der es losgeht   */
+    unsigned long  route;           /* Anschluesse der Hubs (ab 1), je 4 Bit,
+                                       der erste Hub unten                */
+    unsigned char  nports, ttt;     /* HC_HUB; ttt: Bedenkzeit des Umsetzers
+                                       (Hub-Deskriptor, 0 bis 3)          */
+};
 #define PO_GET          0           /* nur abfragen                       */
 #define PO_RESET        1           /* Reset beginnen; fertig, wenn PO_GET
                                        UP_RESET nicht mehr meldet (der
@@ -214,6 +243,7 @@ struct usb_item {
 #define UP_OVERCUR      0x0040      /* Ueberstrom                         */
 #define UP_OTHER        0x0080      /* EHCI: an den Begleit-Controller
                                        abgegeben (Full/Low-Speed)         */
+#define UP_SUPER        0x0100      /* USB 3 (seit 6.10)                  */
 
 /* --- USBD -> Klassentreiber ---------------------------------------- */
 #define CL_ATTACH       1           /* p = usb_dev -> AX = 0 uebernommen,

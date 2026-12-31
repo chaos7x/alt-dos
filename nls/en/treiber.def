@@ -85,6 +85,9 @@ REM needs RUN=QEMUGA.EXE (asks the driver every second)
 REM virtio-rng: random numbers of the host for TLS/SSH (Proxmox: VirtIO RNG)
 @treiber USBD.SYS
 REM USB core: detects devices (also behind hubs), before all USB drivers
+@treiber XHCI.SYS
+REM USB 3 (newer PCs, VMware, Proxmox), also runs USB 2 and 1 devices.
+REM /NOIRQ = polling mode
 @treiber EHCI.SYS
 REM USB 2.0 (480 Mbit/s), before UHCI.SYS/OHCI.SYS; hands slow devices over
 REM to these. /NOIRQ = polling mode

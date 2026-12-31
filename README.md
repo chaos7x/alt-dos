@@ -74,7 +74,7 @@ Darüber hinaus:
   selbst über SSH erreichen: Dateien holen und bringen mit `scp` und `sftp`
   von Mac oder Linux, dazu eine Eingabeaufforderung aus der Ferne.
 - **Viel Hardware**: Disketten, IDE-, SATA- und SCSI-Platten, CD-ROM,
-  USB-Sticks, USB-Tastaturen und -Mäuse (USB 1.1 und 2.0, ab 6.7), zahlreiche Netzwerkkarten,
+  USB-Sticks, USB-Tastaturen und -Mäuse (USB 1.1 und 2.0 ab 6.7, USB 3 ab 6.10), zahlreiche Netzwerkkarten,
   Soundkarten (Sound Blaster, ab 6.8 auch Gravis Ultrasound, Pro Audio
   Spectrum, Windows Sound System und ESS, ab 6.9 auch Karten am PCI-Bus und
   der Ton auf der Hauptplatine), Grafikkarten bis

@@ -156,6 +156,7 @@ G(struct fx_res_ent, 12);
 G(struct usb_call, 12);
 G(struct usb_req, 56);
 G(struct usb_hcreg, 20);
+G(struct usb_hcdev, 18);
 G(struct usb_clreg, 18);
 
 /* include/comddi.h */

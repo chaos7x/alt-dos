@@ -85,7 +85,7 @@ Treiber darf mit jeder `-zp`-Einstellung gebaut werden.
 | Tastatur | im Kernel (`kernel/kbd.c`), `DH_KBDEVENT` (47) | **umgesetzt 21.12.2026** (USBHID.SYS) | siehe unten |
 | Seriell | COM1–4 im Kernel (16550), COM5–9 über `DH_COMREG` (49), `include/comddi.h` | **umgesetzt 23.12.2026** (USBSER.SYS) | Seriell-DDI 1.0, siehe unten |
 | Druckeranschluss | LPT1–3 im Kernel (Parallelanschluss), Treiber über `DH_LPTREG` (53), `include/lptddi.h` | **umgesetzt 28.12.2026** (USBPRINT.SYS) | Drucker-DDI 1.0, siehe unten |
-| USB | USB-DDI 1.0, `include/usbddi.h`, IDC (`DH_IDCREG`/`DH_ATTACHDD`) | **umgesetzt 21.12.2026** (USBD, UHCI/OHCI/EHCI, USBSTOR, USBHID, USBSER) | `docs/USB.md` |
+| USB | USB-DDI 1.0, `include/usbddi.h`, IDC (`DH_IDCREG`/`DH_ATTACHDD`) | **umgesetzt 21.12.2026** (USBD, UHCI/OHCI/EHCI, USBSTOR, USBHID, USBSER), 1.1 seit 31.12.2026 (XHCI) | `docs/USB.md` |
 | Box-Module | `include/vdd.h` (`DH_VDDREG`/`DH_VDDSVC`, `VDD_VERSION` 1) | einheitlich (VCOM, VSB, VEMS, VMOUSE, VNETBIOS …) | Version 1, beschrieben in `docs/VDD.md` |
 | Dateisysteme | `include/ifsmod.h` (`IFS_CLASS_*`, `IFSM_*`) | einheitlich (HPFS, EXT, EXFAT, ISO9660) | IFS-DDI 1.0 festgeschrieben (18.12.2026, unten) |
 
@@ -769,7 +769,9 @@ der USB-Kern `USBD.SYS` (Anmelden, Hubs, Zuteilung) und Klassentreiber
 (`DH_IDCREG` 44, `DH_ATTACHDD` 45, `struct idc_ent`), Nachlauf über
 `DH_POLL` (46). Strukturen mit `version`/`size` in
 `include/usbddi.h`; Aufrufe, Zusammenhänge (Aufgabe, Nachlauf,
-Interrupt) und Grenzen in `docs/USB.md`.
+Interrupt) und Grenzen in `docs/USB.md`. 1.1 (6.10): Aufrufe `HC_OPEN`,
+`HC_CLOSE`, `HC_HUB` für Controller, die die Adressen selbst vergeben
+(`XHCI.SYS`), Tempo `USB_SUPER`; ältere Treiber laufen unverändert.
 
 ### Dateisysteme – IFS-DDI 1.0 (festgeschrieben 18.12.2026)
 

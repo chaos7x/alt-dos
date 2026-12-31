@@ -43,6 +43,7 @@ bleibt. Die Schnittstellen selbst beschreibt `docs/DDI.md`.
 | VMware PVSCSI, LSI Fusion-MPT, MegaRAID SAS (31.12.2026) | `chip/pvscsi.h`, `mpt.h`, `megasas.h` | 6.10 (`scsihull.h`) | QEMU; VMware selbst und 53C1030 nicht |
 | NVMe (31.12.2026) | `chip/nvme.h` | 6.10 (`nvme.c`); die 7.x hat noch ihren eigenen Treiber und stellt später um | QEMU; VMware und echte SSDs nicht |
 | USB: UHCI, OHCI, EHCI | `chip/uhci.h`, `ohci.h`, `ehci.h`, `usb.h` | 6.9 (`usbhost.h`) | QEMU (alle drei), 86Box P3B-F (PIIX4, VIA VT83C572, OPTi 82C861; EHCI gibt es dort nicht), 28.12.2026 |
+| USB 3: xHCI (31.12.2026) | `chip/xhci.h` | 6.10 (`usbhost.h`) | QEMU (`qemu-xhci`, `nec-usb-xhci`); VMware und echte Controller nicht |
 | USB-Tastatur und -Maus, Sticks | `chip/hid.h`, `chip/bot.h` | 6.9 | wie oben, dazu `tests/chip/hidtest.c` bei jedem Bau |
 | Sound Blaster 1.0 bis AWE32, Thunder Board, AdLib | `chip/sb.h`, `opl.h`, `isadma.h` | 6.9 (`audlib.h`, `sb16.c`), 7.x | 86Box 386DX/40: SB 1.0, 1.5, 2.0, Pro, Pro 2, 16, AWE32, Thunder Board, AdLib, 29.12.2026 |
 | ESS ES688, ES1688 | `chip/ess.h` | 6.9 (`ess.c`), 7.x (`isasnd.c`) | 86Box 386DX/40, 7.x P3B-F, beide |
@@ -269,9 +270,18 @@ USB-2.0-Hub dessen Umsetzer) und die Namen, die alle drei Kerne haben:
 | `xx_ion`, `xx_inext`, `xx_iarm`, `xx_ioff` | Daueraufträge (Tastatur, Maus, Hubs) |
 | `xx_port`, `xx_prst`, `xx_poff`, `xx_pclr` | Anschlüsse des Root-Hubs |
 
-Gewartet wird auch hier nur in der Hülle. In der 6.x teilen sich die drei
+Gewartet wird auch hier nur in der Hülle. In der 6.x teilen sich die
 Host-Treiber `drivers/usbhost.h`; in `uhci.c`, `ohci.c` und `ehci.c` steht nur
 noch Suchen, Einrichten und der Anschluss-Reset.
+
+`chip/xhci.h` (6.10) hat denselben Schnitt und dazu, was nur dieser Controller
+braucht: `xhci_open`, `xhci_close` und `xhci_hub` melden ein Gerät an und ab
+und laufen in Schritten, die Hülle ruft `xhci_step`, bis es nicht mehr 0
+liefert (1 = fertig, die Adresse steht in `res`; 2 = Fehler), und `xhci_abort`,
+wenn ihr das zu lange dauert. `xhci_xcap` geht die erweiterten Fähigkeiten
+durch (BIOS ablösen, Anschlüsse mit USB 3). Alle Aufrufe außer dem Einrichten
+verlangen gesperrte Interrupts, weil sie den Ereignisring lesen. Die 7.x hat
+noch ihren eigenen xHCI-Treiber und kann später auf den Kern umsteigen.
 
 Zwei Fallen aus dem Umbau: UHCI braucht je Paket einen Eintrag, und was der
 Treiber zwischen zwei Aufträgen rechnet, muss in einen Rahmen (1 ms) passen,
@@ -313,6 +323,7 @@ Division, auch den rechnet sie. `chip/isadma.h` enthält den DMA-Baustein,
 | UHCI.SYS (mit Startcode) | 7.253 Byte | 9.085 Byte |
 | OHCI.SYS (mit Startcode) | 8.810 Byte | 10.552 Byte |
 | EHCI.SYS (mit Startcode) | 9.685 Byte | 13.387 Byte |
+| XHCI.SYS (mit Startcode) | – | 17.029 Byte |
 | USBHID.SYS (mit Startcode) | 4.577 Byte | 6.582 Byte |
 | USBSTOR.SYS (mit Startcode) | 4.852 Byte | 4.988 Byte |
 | SB16.SYS (Datei) | 19.408 Byte | 20.048 Byte |

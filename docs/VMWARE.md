@@ -17,7 +17,7 @@ Apple-Prozessor geht es nicht, dort startet VMware keine Intel-VMs.
 | Netz | NAT | Karte `e1000`, `e1000e` oder `vlance`, nicht `vmxnet3` |
 | Bild | Vorgabe | „3D“ braucht es nicht |
 | Ton | `es1371` oder HD Audio (Vorgabe), beide ab 6.9 | die 6.8 kennt nur `sb16` |
-| USB | Vorgabe oder USB 2 | USB 3 (xHCI) kennt die 6.x nicht |
+| USB | Vorgabe | USB 3 (xHCI) ab 6.10 mit `XHCI.SYS`, bis 6.9 USB 2 wählen |
 
 Was die Oberfläche von Fusion nicht anbietet, steht in der `.vmx`-Datei (VM
 ausgeschaltet, Fusion beendet):
@@ -83,6 +83,6 @@ Firmware.
 
 ## Was fehlt
 
-Für die 6.x: `vmxnet3` und xHCI
-(bis 6.8 auch HD Audio und ES1371, bis 6.9 LSI Logic, PVSCSI und NVMe). Für jede Geräteart gibt es eine Karte, die
+Für die 6.x: `vmxnet3`
+(bis 6.8 auch HD Audio und ES1371, bis 6.9 LSI Logic, PVSCSI, NVMe und xHCI). Für jede Geräteart gibt es eine Karte, die
 läuft; nötig ist also keiner davon. Für die 7.x: LSI Logic, PVSCSI, `vmxnet3`.

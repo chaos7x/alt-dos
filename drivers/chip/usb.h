@@ -1,12 +1,12 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 /*
- * AT-DOS - gemeinsamer Schnitt der USB-Controllerkerne uhci.h, ohci.h und
- * ehci.h (6.x, 7.x). Regeln: hw.h, docs/TREIBERKERN.md.
+ * AT-DOS - gemeinsamer Schnitt der USB-Controllerkerne uhci.h, ohci.h,
+ * ehci.h und xhci.h (6.x, 7.x). Regeln: hw.h, docs/TREIBERKERN.md.
  *
  * Steuer- und Massenauftraege, einer zur Zeit je Controller (xx = Karte):
  *
  *   usbx_begin(x), Felder ausfuellen
- *   while (xx_go(c, x)) ein bisschen warten     (nur EHCI braucht das)
+ *   while (xx_go(c, x)) ein bisschen warten     (EHCI, xHCI)
  *   do {
  *       warten, bis xx_done(c) 1 liefert; c->prog aendert sich, solange
  *       noch Pakete durchgehen (Fristen gelten ab der letzten Aenderung)
@@ -35,6 +35,7 @@
 #define UX_FULL     0
 #define UX_LOW      1
 #define UX_HIGH     2
+#define UX_SUPER    3                   /* nur xHCI                       */
 
 /* Ergebnis (wie US_* der USB-DDI) */
 #define UX_OK       0
@@ -55,6 +56,10 @@ struct usb_xfer {
     uint16_t mps;
     const uint8_t HWPTR setup;          /* 0 = Massenauftrag              */
     const struct usb_seg HWPTR seg;     /* Dauerauftrag: ein Stueck       */
+    /* nur xHCI, 6.10 */
+    uint8_t  intr;                      /* 1 = Dauerauftrag               */
+    uint8_t  burst;                     /* USB 3: Pakete je Zug - 1       */
+    uint16_t interval;                  /* Dauerauftrag: ms               */
     /* Ergebnis */
     uint8_t  status;                    /* UX_*                           */
     uint32_t actual;                    /* Bytes ohne SETUP               */
@@ -92,6 +97,7 @@ struct usb_intr {
 #define UXP_OVERCUR 0x0040
 #define UXP_OTHER   0x0080              /* EHCI: hat jetzt der Begleiter  */
 #define UXP_MISC    0x0100              /* andere Merker, bis xx_pclr     */
+#define UXP_SUPER   0x0200              /* USB 3 (xHCI)                   */
 
 /* Doppelworte im DMA-Speicher, die der Controller mitliest */
 #define um_rd(m, o)     hm_rd32(m, o)

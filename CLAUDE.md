@@ -940,7 +940,7 @@ ELF und Subsystem-Formate seit 17.12.2026 ebenda. Offen bzw. vorgemerkt:
   Umgebaut: RTL8139, NE2000, E100, BUSLOGIC, AHA154X, NCR8XX, AIC7XXX –
   neue PCI-/ISA-Karten gleich als Kern und Hülle anlegen.
   Seit 28.12.2026 auch USB (`chip/uhci.h`, `ohci.h`, `ehci.h`, `hid.h`, `bot.h`,
-  gemeinsame Hülle `drivers/usbhost.h`); seit 29.12.2026 Ton (`chip/sb.h`, `ess.h`, `wss.h`, `pas16.h`, `gus.h`, gemeinsam `isasnd.h`, `isadma.h`, `opl.h`) und alle Netzkarten (neue auf `drivers/nethull.h` bzw. ohne Busmaster `nethullp.h` aufsetzen), dazu IDE mit ATAPI
+  gemeinsame Hülle `drivers/usbhost.h`, seit 31.12.2026 `xhci.h` = `XHCI.SYS`, 6.10, nur QEMU, Diskette 8); seit 29.12.2026 Ton (`chip/sb.h`, `ess.h`, `wss.h`, `pas16.h`, `gus.h`, gemeinsam `isasnd.h`, `isadma.h`, `opl.h`) und alle Netzkarten (neue auf `drivers/nethull.h` bzw. ohne Busmaster `nethullp.h` aufsetzen), dazu IDE mit ATAPI
   (`chip/ata.h`, nur 6.9 und 7.x).
   Der Vorladebereich beginnt bei 79000h (`PRE_HI`), `ATDOS.SYS`
   höchstens 416 KB. Für 6.8 (Wunsch des Nutzers, 26.12.2026):
@@ -1240,7 +1240,7 @@ Was zu einer späteren Version gehört, nicht vorziehen, sondern nachfragen.
 | `docs/TREIBERKERN.md` | Kartenkerne für 5.x, 6.x und 7.x gemeinsam (Umbau freigegeben 27.12.2026): Kern `drivers/chip/`, Hülle je Linie, `hw.h`, Schnitt für Netz und SCSI, Stufen und Stand |
 | `docs/TREIBER.md` | VGA/VESA, Maus, IDE, SCSI, AHCI, VirtIO, Ton, Busdienste, APM/ACPI, DEVLOAD |
 | `docs/VMWARE.md` | AT-DOS in VMware Fusion: Einstellungen der VM, Einrichten, freie Maus (6.10, `chip/vmmouse.h`), was fehlt (in VMware selbst ungeprüft) |
-| `docs/USB.md` | USB 6.7: USB-DDI 1.0 (USBD, UHCI/OHCI/EHCI, USBSTOR, USBHID, USBSER, USBPRINT), IDC zwischen Treibern, Grenzen, Prüfung |
+| `docs/USB.md` | USB 6.7: USB-DDI 1.1 (USBD, UHCI/OHCI/EHCI, XHCI seit 6.10, USBSTOR, USBHID, USBSER, USBPRINT), IDC zwischen Treibern, Grenzen, Prüfung |
 | `docs/WERKZEUGE.md` | CMD („CMD wie NT und 4DOS“, 6.9: Blöcke, `CALL :Marke`, `2>`, Verlauf; Prüfung `tests/durchsicht/cmd/stapel.sh`), EDIT, FM, DISKMAN, DEVMGR (Geräte-Manager), CFGEDIT (CONFIG.SYS im Fenster), Packprogramme, Textwerkzeuge, BACKUP, AT, MEM, Stub |
 | `docs/CMD-FREECOM.md` | Befehle aus FreeCOM |
 | `docs/NETZWERK.md` | TCP/IP, IPv6, Firewall, WGET/FTP, TLS, SSH, SMB, Domäne |

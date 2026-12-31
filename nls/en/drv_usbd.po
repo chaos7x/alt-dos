@@ -55,8 +55,8 @@ msgstr "  USBD.SYS: no memory\n"
 msgid "  USBD.SYS: schon geladen\n"
 msgstr "  USBD.SYS: is loaded\n"
 
-msgid "  USB-Kern (USBD.SYS, USB-DDI 1.0)\n"
-msgstr "  USB core (USBD.SYS, USB DDI 1.0)\n"
+msgid "  USB-Kern (USBD.SYS, USB-DDI 1.1)\n"
+msgstr "  USB core (USBD.SYS, USB DDI 1.1)\n"
 
 msgid "USB-Kern"
 msgstr "USB core"

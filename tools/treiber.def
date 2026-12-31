@@ -134,6 +134,10 @@ REM DEVICE=VIORNG.SYS
 @treiber USBD.SYS USB USB
 REM USB-Kern: meldet Geraete an (auch hinter Hubs), vor allen USB-Treibern
 REM DEVICE=USBD.SYS
+@treiber XHCI.SYS USB PCI K0C0330
+REM USB 3 (neuere Rechner, VMware, Proxmox), bedient auch USB 2 und 1.
+REM /NOIRQ = Abfragebetrieb
+REM DEVICE=XHCI.SYS
 @treiber EHCI.SYS USB PCI K0C0320
 REM USB 2.0 (480 Mbit/s), vor UHCI.SYS/OHCI.SYS; langsame Geraete gibt er
 REM an diese ab. /NOIRQ = Abfragebetrieb

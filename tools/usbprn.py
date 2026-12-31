@@ -3,7 +3,7 @@
 """Bildet einen USB-Drucker fuer QEMU nach (usbredir-Protokoll), Pruefmittel
 fuer USBPRINT.SYS (docs/USB.md "Pruefung").
 
-  usbprn.py PORT AUSGABE [hs]        hs = High-Speed (EHCI)
+  usbprn.py PORT AUSGABE [hs]        hs = High-Speed (EHCI, xHCI)
   qemu ... -chardev socket,id=c,host=127.0.0.1,port=PORT \\
            -device usb-redir,chardev=c,bus=u.0
 
@@ -23,9 +23,10 @@ STR={0:struct.pack('<BBH',4,3,0x409)}
 for i,s in ((1,'HP'),(2,'LaserJet 4'),(3,'X1')):
     b=s.encode('utf-16le'); STR[i]=bytes([len(b)+2,3])+b
 mode='go'; paper=0x18; conn=None; lk=threading.Lock(); pend=[]; tot=0; cfg=0
+HD='<IIQ'                              # 64-Bit-Nummern, ohne die nimmt xHCI in QEMU nichts
 def send(t,i,b):
     with lk:
-        try: conn.sendall(struct.pack('<III',t,len(b),i)+b)
+        try: conn.sendall(struct.pack(HD if t else '<III',t,len(b),i)+b)
         except Exception as e: print('send',e,flush=True)
 def plug():
     n=lambda f,l: bytes((f(k) for k in range(l)))
@@ -37,7 +38,7 @@ def plug():
 def done(i,ep,ln,sid,data):
     global tot
     outf.write(data); outf.flush(); tot+=len(data)
-    send(101,i,struct.pack('<BBHI',ep,0,ln,sid))
+    send(101,i,struct.pack('<BBHIH',ep,0,ln&0xFFFF,sid,ln>>16))
 def ctl():
     global mode,paper
     s=socket.socket(); s.setsockopt(socket.SOL_SOCKET,socket.SO_REUSEADDR,1); s.bind(('127.0.0.1',port+1)); s.listen(5)
@@ -61,12 +62,13 @@ threading.Thread(target=worker,daemon=True).start()
 threading.Thread(target=ctl,daemon=True).start()
 s=socket.socket(); s.setsockopt(socket.SOL_SOCKET,socket.SO_REUSEADDR,1); s.bind(('127.0.0.1',port)); s.listen(1)
 conn,_=s.accept(); f=conn.makefile('rb')
-send(0,0,b'fakeprn'.ljust(64,b'\0')+struct.pack('<I',(1<<1)|(1<<4)))
-t0=time.time()
+send(0,0,b'fakeprn'.ljust(64,b'\0')+struct.pack('<I',(1<<1)|(1<<4)|(1<<5)|(1<<6)))
+t0=time.time(); hi=0
 while 1:
-    h=f.read(12)
-    if len(h)<12: break
-    t,l,i=struct.unpack('<III',h); b=f.read(l)
+    n=16 if hi else 12
+    h=f.read(n)
+    if len(h)<n: break
+    t,l,i=struct.unpack(HD if hi else '<III',h); hi=1; b=f.read(l)
     if t==0: plug()
     elif t==6: cfg=b[0]; send(8,i,bytes([0,cfg]))
     elif t==7: send(8,i,bytes([0,cfg]))
@@ -75,7 +77,7 @@ while 1:
     elif t==21:
         with lk2:
             n=[p for p in pend if p[0]==i]
-            for p in n: pend.remove(p); send(101,i,struct.pack('<BBHI',p[1],1,0,p[3]))
+            for p in n: pend.remove(p); send(101,i,struct.pack('<BBHIH',p[1],1,0,p[3],0))
         print('%.1f cancel %d %s'%(time.time()-t0,i,bool(n)),flush=True)
     elif t==100:
         ep,rq,rt,st,v,x,ln=struct.unpack('<BBBBHHH',b[:10]); r=None
@@ -89,8 +91,8 @@ while 1:
         r2=(r or b'')[:ln]
         send(100,i,struct.pack('<BBBBHHH',ep,rq,rt,4 if r is None else 0,v,x,len(r2) if rt&0x80 else ln)+(r2 if rt&0x80 else b''))
     elif t==101:
-        ep,st,ln,sid=struct.unpack('<BBHI',b[:8])
+        ep,st,ln,sid=struct.unpack('<BBHI',b[:8]); ln+=struct.unpack('<H',b[8:10])[0]<<16
         if ep&0x80: pass            # IN: nichts zu sagen
-        else: pend.append((i,ep,ln,sid,b[8:]))
+        else: pend.append((i,ep,ln,sid,b[10:]))
     elif t==3: print('%.1f reset'%(time.time()-t0),flush=True)
     else: print('typ',t,l,flush=True)

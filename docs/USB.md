@@ -13,12 +13,14 @@ und Massenspeicher in einem (`docs/TREIBER.md` „USB-Sticks“).
 | `UHCI.SYS` | USBUHCD.SYS | Host-Treiber UHCI (Intel PIIX3/PIIX4/ICH, VIA auch als PCI-Karte VT83C572) |
 | `OHCI.SYS` | USBOHCD.SYS | Host-Treiber OHCI (SiS, ALi, OPTi, NEC, Apple) |
 | `EHCI.SYS` | USBEHCD.SYS | Host-Treiber USB 2.0, gibt Full/Low-Speed an den Begleiter (UHCI/OHCI) ab |
+| `XHCI.SYS` | USBXHCD.SYS | Host-Treiber USB 3 (6.10, 31.12.2026), bedient jedes Tempo selbst, ohne Begleiter |
 | `USBSTOR.SYS` | USBMSD.ADD | Sticks und Platten (Bulk-Only, SCSI), bis 4 Einheiten |
 | `USBHID.SYS` | USBHID.SYS + USBKBD/USBMOUSE | Tastatur im Boot-Protokoll, Maus mit Rad |
 | `USBSER.SYS` | USBCOM.SYS | USB-seriell-Adapter mit FTDI-Chip als COM5 aufwärts, bis 4 (23.12.2026) |
 | `USBPRINT.SYS` | USBPRT.SYS | USB-Drucker (Druckerklasse) als LPT1–LPT3, bis 2 (6.9, 28.12.2026) |
 
     DEVICE=USBD.SYS
+    DEVICE=XHCI.SYS
     DEVICE=EHCI.SYS          (vor den Begleitern)
     DEVICE=UHCI.SYS          bzw. OHCI.SYS, beide gehen auch zusammen
     DEVICE=USBSTOR.SYS
@@ -28,15 +30,16 @@ und Massenspeicher in einem (`docs/TREIBER.md` „USB-Sticks“).
 
 Alle Host-Treiber kennen `/NOIRQ` (Abfragebetrieb). Wer bisher nur
 `DEVICE=UHCI.SYS` hatte, braucht `USBD.SYS` davor und `USBSTOR.SYS`
-dahinter (UHCI.SYS meldet sonst „USBD.SYS fehlt“). Alle sieben liegen
-auf Diskette 5 (`HDSYS5`), Einträge in `tools/treiber.def` (Klasse USB). Größen: USBD 8,1 KB, UHCI 6,8 KB, OHCI 8,0 KB, EHCI 9,2 KB,
+dahinter (UHCI.SYS meldet sonst „USBD.SYS fehlt“). Alle liegen
+auf Diskette 5 (`HDSYS5`), nur `XHCI.SYS` auf 8 (`HDSYS8`), Einträge in `tools/treiber.def` (Klasse USB). Größen: USBD 8,1 KB, UHCI 6,8 KB, OHCI 8,0 KB, EHCI 9,2 KB, XHCI 15 KB
+(dazu 32 KB Arbeitsspeicher, bei Controllern mit großen Einträgen 60 KB),
 USBSTOR 4,3 KB, USBHID 3,2 KB,
 USBSER 3,3 KB (dazu 12 KB Puffer).
 
 **SETUP trägt die Treiber selbst ein** (Entscheidung des Nutzers,
 25.12.2026: „Ja, automatisch“), beim Einrichten, Aktualisieren und mit
 `SETUP /HW`: den Host-Treiber, dessen PCI-Klasse passt (UHCI 0C0300h,
-OHCI 0C0310h, EHCI 0C0320h), dazu `USBD.SYS`, `USBSTOR.SYS` und
+OHCI 0C0310h, EHCI 0C0320h, xHCI 0C0330h), dazu `USBD.SYS`, `USBSTOR.SYS` und
 `USBHID.SYS` (Erkennung `USB` in `tools/treiber.def`); `USBSER.SYS`
 steht nur als REM-Zeile dabei. Ohne USB-Controller kommt nichts davon in
 die CONFIG.SYS. Wird eine USB-Karte später eingebaut, bietet AT-DOS die
@@ -116,6 +119,14 @@ Wiederholrate. Maus über die vorhandenen `DH_MOUREG`/`DH_MOUEVENT`.
   wird je Auftrag bei angehaltener Async-Liste beschrieben; qTDs bis
   16 KB, „Alternate Next“ auf einen leeren qTD beendet kurze Pakete.
   Interrupt-QHs in Mikrorahmen 0 jedes 8. Rahmens.
+- **xHCI** (6.10, 31.12.2026, eigener Code nach xHCI 1.1, Kern
+  `drivers/chip/xhci.h`): je Endpunkt ein Ring, ein Befehls- und ein
+  Ereignisring. Übernahme vom BIOS über USBLEGSUP (wartet bis zu einer
+  Sekunde, dann ohne Antwort). Der Controller vergibt die Adressen selbst und
+  führt Endpunkte und Umschaltbits; der Kern liest dafür SET_CONFIGURATION,
+  SET_INTERFACE und CLEAR_FEATURE mit und richtet einen Endpunkt beim ersten
+  Auftrag ein. Bis 14 Geräte je Controller, zwei Controller. Speicher, den der
+  Controller für sich verlangt (Scratchpad), kommt seitenweise.
 - **Gemeinsame Kerne** (6.9, 28.12.2026, `docs/TREIBERKERN.md`): Was den
   Controller angeht, steht in `drivers/chip/uhci.h`, `ohci.h` und `ehci.h`,
   gemeinsam mit der 7.x, der Rest der drei Treiber in `drivers/usbhost.h`.
@@ -195,6 +206,23 @@ Wiederholrate. Maus über die vorhandenen `DH_MOUREG`/`DH_MOUEVENT`.
   „Treiberplätze und geteilte IRQs“). Die Meldung bleibt richtig, wenn
   eine ISA-Karte auf dem IRQ sitzt oder schon drei Treiber daran hängen.
 
+## USB-DDI 1.1 (6.10): Controller, die Adressen selbst vergeben
+
+Rückwärtsverträglich: `USB_DDI_VER` bleibt 0100h (die Treiber prüfen auf
+Gleichheit), alte Host- und Klassentreiber laufen unverändert.
+
+- `USB_SUPER` (3) als Tempo, `UP_SUPER` im Anschlusszustand, `burst` in
+  `struct usb_req` (Pakete je Zug aus dem Begleitdeskriptor, setzt USBD).
+- Ein Host-Treiber mit `HCS_OPEN` in `speeds` bekommt statt SET_ADDRESS den
+  Aufruf `HC_OPEN` (`struct usb_hcdev`: Tempo, Root-Anschluss, Weg über die
+  Hubs, Umsetzer) und nennt die Adresse; `HC_CLOSE` beim Abziehen, `HC_HUB`,
+  wenn das Gerät ein Hub ist. `UD_RESET` schließt und öffnet neu.
+- USBD verwaltet die Anschlüsse aller Root-Hubs in einem gemeinsamen Vorrat
+  von 64 (vorher 8 je Controller; xHCI hat bis zu 30 und mehr).
+- Hubs nach USB 3 (Deskriptor 2Ah, SET_HUB_DEPTH, andere Bits im
+  Anschlusszustand) sind eingebaut, aber **ungeprüft**, kein Emulator hat
+  einen.
+
 ## Nicht unterstützt
 
 - Isochrone Übertragungen (USB-Audio, Kameras), Sondertasten
@@ -231,7 +259,8 @@ schon vorher gedrückt wurden, kommen dadurch auch an.
 Danach lud die Setup-CD keine USB-Treiber: im Setup ging eine
 USB-Tastatur nur, wo das BIOS sie weiter nachbildet (P3B-F ja, SeaBIOS
 nein). Jetzt lädt die CONFIG.SYS der CD `USBD`, `EHCI`, `UHCI`, `OHCI` und
-`USBHID` aus `\DISK5\DOS\SYSTEM` (build.sh). Ohne USB-Controller trägt
+`USBHID` aus `\DISK5\DOS\SYSTEM` (build.sh), seit 6.10 auch `XHCI` aus
+`\DISK8\DOS\SYSTEM`. Ohne USB-Controller trägt
 SETUP sie nicht ins Ziel ein. Setup-Diskette 1 lädt sie nicht (kein
 Platz), dort bleibt es bei der Nachbildung des BIOS.
 
@@ -286,6 +315,20 @@ sauber, Start danach mit USB-Tastatur.
   USB-Tastatur: hängt nur eine solche am Rechner, dort vorher mit einer
   PS/2-Tastatur „Halt On: All, But Keyboard“ einstellen, sonst bleibt es
   bei „Keyboard error“ stehen.
+- xHCI (31.12.2026), nur QEMU 8.2 (`qemu-xhci`, `nec-usb-xhci`), 86Box hat
+  keinen; **unter VMware und an echten Controllern noch nicht gelaufen**,
+  ebenso Controller mit großen Einträgen (64 Byte) oder Scratchpad und der
+  APM-Schlaf. Stick als USB 3, USB 2 (480) und hinter zwei Hubs (12 Mbit/s): 151
+  Dateien (10 MB) hin und zurück gleich, `fsck.fat` sauber, mit Interrupt
+  und mit `/NOIRQ`; Abziehen mitten im Kopieren und Wiederstecken, EJECT;
+  Tastatur und Maus in der Oberfläche, Maus umgesteckt; Drucker
+  (`tools/usbprn.py`) 15.502 Byte gleich; neben UHCI und EHCI im selben
+  Rechner. Setup-CD nur mit USB-Tastatur am xHCI: FDISK, FORMAT, Einrichten,
+  SETUP trägt `XHCI.SYS` ein, Start von der Platte, Geräte-Manager.
+  Die geänderten gemeinsamen Teile (USBD, `usbhost.h`): QEMU an UHCI, OHCI
+  und EHCI (hinter Hubs, mit Begleitern), 86Box P3B-F: Stick an der PIIX4-UHCI und
+  an der OPTi 82C861 (dieselben 151 Dateien gleich, `fsck.fat` sauber),
+  daneben USB-Tastatur und -Maus.
 - SETUP und geteilter IRQ (25.12.2026): QEMU (Setup-CD mit UHCI, mit
   OHCI+EHCI und ohne USB; Start danach mit 18 Treibern, Stick kopiert,
   Dateien gleich); 86Box P3B-F mit AHA-2940U, Trio3D/2X, SB16 und
