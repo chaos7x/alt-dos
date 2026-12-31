@@ -69,7 +69,8 @@ Die Maus wird in der VM gefangen.
 Fusion speist die PS/2- und die USB-Maus der VM zugleich, und jede meldet nur
 ihre eigenen Tasten. Bis zur ersten Fassung der 6.10 ließ sich dadurch nichts
 ziehen und kein Text markieren, sobald `USBHID.SYS` geladen war; seitdem zählt
-eine Taste als gedrückt, solange eine der Mäuse sie hält.
+eine Taste als gedrückt, solange eine der Mäuse sie hält. Verschieben von
+Fenstern in Fusion bestätigt (31.12.2026).
 
 ## Werkzeuge (6.10): Uhr, Ausschalten, Zwischenablage, Auflösung, IP-Adresse
 
