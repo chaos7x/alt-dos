@@ -60,6 +60,8 @@ USHORT API DOSMAKENMPIPE(PSZ nm, PUSHORT ph, USHORT omode, USHORT pmode,
                    (pmode & PM_MSGREAD ? 0 : NPM_BYTES);
     np.ms = tmo;
     os2_npset(r, &np);
+    if (!(omode & 0x80))                /* Kinder erben sie wie eine Datei */
+        F(NK_DUP, r, DUP_INHERIT, 0);
     *ph = r;
     return NO_ERROR;
 }

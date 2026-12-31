@@ -184,6 +184,8 @@ USHORT API DOSCLOSE(USHORT h);
 USHORT API DOSQFILEMODE(PSZ name, PUSHORT attr, ULONG rsv);
 USHORT API DOSSETFILEMODE(PSZ name, USHORT attr, ULONG rsv);
 USHORT API DOSCHGFILEPTR(USHORT h, LONG dist, USHORT how, PULONG np);
+USHORT API DOSNEWSIZE(USHORT h, ULONG size);
+USHORT API DOSDELETE(PSZ name, ULONG rsv);
 
 /* erweiterte Attribute gibt es nicht: eaop bleibt unbeachtet */
 USHORT API DOSMKDIR2(PSZ name, PVOID ea, ULONG rsv)
@@ -217,9 +219,9 @@ static struct fapi_fhinfo cfi;
 
 USHORT API DOSCOPY(PSZ from, PSZ to, USHORT opt, ULONG rsv)
 {
-    USHORT a, e, hs, hd, act, got, put;
+    USHORT a, e, hs, hd, act, got, put, da;
     unsigned i, k = 0, n;
-    ULONG pos;
+    ULONG pos = 0;
     SEL b;
     if (rsv || opt > 7)
         return ERROR_INVALID_PARAMETER;
@@ -242,7 +244,7 @@ USHORT API DOSCOPY(PSZ from, PSZ to, USHORT opt, ULONG rsv)
     }
     if ((e = DOSOPEN(from, &hs, &act, 0, 0, 1, 0x20, 0)) != 0)
         return e;
-    e = DOSOPEN((PSZ)cpto, &hd, &act, 0, 0, opt & 2 ? 0x11 : opt & 1 ? 0x12 : 0x10,
+    e = DOSOPEN((PSZ)cpto, &hd, &da, 0, 0, opt & 2 ? 0x11 : opt & 1 ? 0x12 : 0x10,
                 0x12, 0);
     if (e) {
         DOSCLOSE(hs);
@@ -263,17 +265,22 @@ USHORT API DOSCOPY(PSZ from, PSZ to, USHORT opt, ULONG rsv)
         F(NK_FHINFO, hd, OWN(&cfi), 1);
     }
     DOSCLOSE(hs);
-    DOSCLOSE(hd);
+    if (e && da == 1)                   /* angehaengt: wie vorher          */
+        DOSNEWSIZE(hd, pos);
+    n = DOSCLOSE(hd);                   /* meldet verlorene Daten          */
+    if (!e)
+        e = n;
+    if (e && da != 1)
+        DOSDELETE((PSZ)cpto, 0);        /* kein halbes Ziel                */
     if (!e && !(opt & 2))
         DOSSETFILEMODE((PSZ)cpto, a & 0x27, 0);
     return e;
 }
 
 /* Bereiche: je { Anfang, Laenge }, erst freigeben, dann sperren */
-static struct fapi_lock lk;
-
 USHORT API DOSFILELOCKS(USHORT h, PULONG un, PULONG lo)
 {
+    struct fapi_lock lk;
     unsigned r, i;
     PULONG p;
     for (i = 0; i < 2; i++) {
@@ -283,7 +290,7 @@ USHORT API DOSFILELOCKS(USHORT h, PULONG un, PULONG lo)
         lk.ofs = p[0];
         lk.len = p[1];
         lk.flags = i ? 0 : LOCK_UNLOCK;
-        r = F(NK_FILELOCK, h, OWN(&lk), 0);
+        r = FS(NK_FILELOCK, h, LOC(&lk), 0);
         if (r)
             return os2_err(r, ERROR_INVALID_HANDLE);
     }
@@ -472,6 +479,12 @@ void com_note(USHORT h, PSZ name)
     if ((p[0] & 0xDF) == 'C' && (p[1] & 0xDF) == 'O' && (p[2] & 0xDF) == 'M' &&
         p[3] >= '1' && p[3] <= '9' && (!p[4] || p[4] == ':' && !p[5]))
         com_n[h] = p[3] - '0';
+}
+
+void com_dup(USHORT h, USHORT neu)       /* DosDupHandle                     */
+{
+    if (h < NCH && neu < NCH)
+        com_n[neu] = com_n[h];
 }
 
 static unsigned com_ctl(unsigned n, struct fapi_comcfg __far *cf, unsigned set)
