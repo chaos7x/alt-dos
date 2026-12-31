@@ -2356,6 +2356,9 @@ Dateinamen (Zierschrift im Setup von Access 2.0; main 1ea2ad85, gui/ttf.c, gui/g
 (394) entfällt auf 5.x und 5.8, solange `vbe12.c` nur 256-Farben-Modi meldet (in QEMU und auf `mr286` mit ET4000/W32i ohne Fehler, 31.12.2026; offen in 6.8) – nach dem Wechsel der Farbtiefe zur Laufzeit gilt die gemerkte
 DIB-Farbtabelle nicht mehr, sonst falsche Farben in Symbolen bis zum Neustart (main 4f33e47e,
 `dh_gen++` in `gdi_mode`, gui/gdi.c; 286-tauglicher Code).
+(395) offen (nicht in 5.8) – HPFS bis 64 GB statt 32 GB (FORMAT, CHKDSK, UGROW, SETUP) und freier
+Platz schneller gezählt (main 8d9787fc, apps/uhpfs*, apps/ugrow_hpfs.c, `count_free` in ifs/hpfs.c;
+286-tauglicher Code, braucht bei 64 GB 16 MB Speicher; Vorauslesen `rd_n` prüfen).
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
