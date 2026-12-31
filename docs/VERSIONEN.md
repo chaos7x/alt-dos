@@ -605,6 +605,8 @@ Teil 22 (30.12.2026), Fenster, Menüs, Textfelder und Dialoge gegen ein echtes W
   Markierungs-Parität.
 - In `gui/` hängt auch in diesen Dateien keine Ausnahme an einem Programmnamen.
 - `RICHED32.DLL` liegt seitdem auf Diskette 8, Diskette 3 war voll.
+- `WSOCK32.DLL`, `VERSION.DLL` und `WING32.DLL` liegen seit 31.12.2026 auf
+  Diskette 6 (wie auf `main`), Diskette 3 war wieder voll.
 
 Geprüft gegen Windows 3.11 mit der neuen Messreihe R_US2 (316 Werte gleich, keine
 Abweichung), alt gegen neu mit allen übrigen Reihen und mit Word 6, Excel 5 und
