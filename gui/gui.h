@@ -751,6 +751,8 @@ void ddeml_initiate(HWND client, DWORD lp);
 void dde_task_end(int t);
 LONG WPROC combo_proc(HWND h, WORD msg, WORD wp, DWORD lp);
 void  ui_bevel(HDC dc, short l, short t, short r, short b, int down);
+void  ui_sysbar(HDC dc, short x, short y, int kid);     /* menu.c: Systemfeld */
+void  ui_updown(HDC dc, short x, short y);
 void  ui_sunk(HDC dc, short l, short t, short r, short b);      /* user.c */
 HBITMAP sys_bitmap(WORD id);
 typedef BOOL (FAR *IDLGPROC)(HWND h, WORD m, WORD wp, DWORD lp);

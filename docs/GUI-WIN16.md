@@ -6883,3 +6883,30 @@ Abweichungen, gemessen gegen Windows 3.11 (R_MSG `USER.Durch.Leiste*`,
 Geprüft in QEMU: Word 6 mit fünf Laufwerken (rollen, letztes wählen,
 mehrmals auf- und zuklappen, Klick daneben), R_MSG, R_CTL, R_DLG und R_USER
 0 ungeklärt.
+
+## Systemfeld und Knöpfe des Dokumentfensters (31.12.2026)
+
+Gemeldet mit Bild (Word 6 in 86Box): Das Feld mit dem Strich links in der
+Menüzeile sah anders aus als unter Windows. An Windows 3.11 Punkt für Punkt
+abgenommen (eigenes Testprogramm mit MDI-Fenstern und den OBM-Bitmaps):
+
+- **Der Strich ist im Kindfenster kurz** (7 Punkte), im Hauptfenster und in
+  Dialogen lang (13). Das gilt für jedes Fenster mit `WS_CHILD`, maximiert
+  oder nicht, also auch für die Gruppen im Programm-Manager. Gezeichnet in
+  `ui_sysbar` (`gui/menu.c`) für Titel, Menüzeile und Bitmap.
+- **`OBM_CLOSE`** sind zwei flache Felder, links lang, rechts kurz; bisher
+  zwei erhabene mit langem Strich. Word zeichnet sein Feld daraus.
+- **Bitmaps in der Menüzeile** stehen ganz links ohne Einzug und sind einen
+  Punkt breiter als das Bild; eine rechtsbündige schließt mit dem Rand ab.
+  Bisher galten je Seite 7 Punkte Abstand und rechts weitere 4. Passt der
+  Knopf nur knapp nicht mehr, rückt er über den Abstand des letzten Eintrags.
+- **Knopf Wiederherstellen**: Pfeile enger zusammen (`ui_updown`);
+  `OBM_REDUCE`, `OBM_ZOOM`, `OBM_RESTORE` samt gedrückten mit schwarzem Strich
+  links.
+
+Unverändert bleiben die Maße unserer Oberfläche (Feld 19 Punkte und Strich,
+Windows 18 und Strich) und die Schrift.
+
+Geprüft in QEMU: Word 6 mit 16, 256 und 65.536 Farben bei 640×480, 1024×768
+und 800×600, Klick auf den Knopf, Programm-Manager; R_MSG, R_CTL, R_DLG,
+R_USER, R_US2 und R_GAP 0 ungeklärt.

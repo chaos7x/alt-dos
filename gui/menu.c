@@ -476,6 +476,26 @@ static void md_size(HWND own, struct mitem FAR *it)
         d->w += 2 * CHKW + 1;
 }
 
+/* ---- Titelknoepfe (auch user.c) ------------------------------------ */
+/* Strich im Systemfeld ab x, y: Hauptfenster lang (13), Kindfenster und
+   maximiertes MDI-Kind kurz (7), wie Windows 3.1 */
+void ui_sysbar(HDC dc, short x, short y, int kid)
+{
+    short l = x + (kid ? 6 : 2), r = x + (kid ? 13 : 15);
+    dc_rawfill(dc, l + 1, y + 8, r + 1, y + 11, sysc(16));
+    dc_rawfill(dc, l, y + 7, r, y + 10, 0);
+    dc_rawfill(dc, l + 1, y + 8, r - 1, y + 9, 15);
+}
+/* Doppelpfeil des Knopfes Wiederherstellen */
+void ui_updown(HDC dc, short x, short y)
+{
+    short k;
+    for (k = 0; k < 4; k++) {
+        dc_rawfill(dc, x + 9 - k, y + 4 + k, x + 10 + k, y + 5 + k, 0);
+        dc_rawfill(dc, x + 6 + k, y + 10 + k, x + 13 - k, y + 11 + k, 0);
+    }
+}
+
 /* ---- Zeichnen ------------------------------------------------------ */
 static WORD tlen(LPCSTR s, int left)             /* Zeichen ohne '&'      */
 {
@@ -572,7 +592,10 @@ static short bar_wd(struct mitem FAR *it)
             return CAPH;
         if (it->flags & MF_BITMAP)
             md_size(0, it);
-        return MDAT(it)->ok ? MDAT(it)->w - CHKW : CAPH;
+        if (!MDAT(it)->ok || ((it->flags & MF_BITMAP) && MDAT(it)->w <= 2 * CHKW))
+            return CAPH;
+        /* Bitmap: ohne Rand, ein Punkt Abstand (gemessen, Windows 3.11) */
+        return MDAT(it)->w - (it->flags & MF_BITMAP ? 2 * CHKW : CHKW);
     }
     return tlen(itx(it), 0) * FONT_W + 16;
 }
@@ -592,8 +615,15 @@ static short bar_item(struct wnd FAR *w, short i, short FAR *x0)
     }
     for (k = 0; m && k < m->n; k++) {
         short wd = bar_wd(&m->it[k]);
-        if (k == k0 && r.right - 4 - tail > x)
-            x = r.right - 4 - tail;
+        if (k == k0) {                  /* Knopf: ganz an den Rand      */
+            short e = r.right - 4 - tail, lk = 0;
+            if (m->it[m->n - 1].flags & MF_BITMAP) {
+                e += LOWORD(MDAT(&m->it[m->n - 1])->data) < 16 ? 4 : 5;
+                lk = 12;                /* eng: ueber den Abstand davor */
+            }
+            if (e + lk > x)
+                x = e;
+        }
         if (k == i) {
             *x0 = x;
             return x + wd;
@@ -611,7 +641,7 @@ short menu_bar_hit(struct wnd FAR *w, short x, short y)
     menu_bar_rect(w, &r);
     if (!m || y < r.top || y >= r.bottom || x < r.left || x >= r.right)
         return -1;
-    for (k = 0; k < m->n; k++) {
+    for (k = m->n - 1; k >= 0; k--) {           /* Knopf rechts zuerst   */
         x1 = bar_item(w, k, &x0);
         if (x >= x0 && x < x1)
             return k;
@@ -639,31 +669,25 @@ void menu_bar_paint(HDC dc, struct wnd FAR *w)
                  (m->it[k].flags & 0x0080) != 0;        /* HiliteMenuItem */
         BYTE fg = (m->it[k].flags & MF_GRAYED) ? sysc(17) : sysc(7);
         x1 = bar_item(w, k, &x0);
-        if (x0 >= r.right)
-            break;
+        if (x0 >= r.right || ((m->it[k].flags & MF_BITMAP) && x1 > r.right + 1))
+            break;                      /* Bild nie ueber den Rahmen    */
         if ((m->it[k].flags & (MF_BITMAP | MF_OWNERDRAW)) &&
             LOWORD(MDAT(&m->it[k])->data) >= 16) {
             struct mdat FAR *d = MDAT(&m->it[k]);       /* Bild vom Programm */
             if ((m->it[k].flags & MF_BITMAP) && d->ok)
-                bm_draw(dc, LOWORD(d->data), x0 - w->wr.left + CHKW / 2, r.top - w->wr.top,
+                bm_draw(dc, LOWORD(d->data), x0 - w->wr.left, r.top - w->wr.top,
                         d->w - 2 * CHKW - 1, d->h < MENUH - 1 ? d->h : MENUH - 1, hi, 0);
             continue;
         }
         if (m->it[k].flags & MF_BITMAP) {       /* maximiertes MDI-Kind  */
-            short cy = r.top + MENUH / 2 - 2;
-            if (m->it[k].flags & MF_POPUP) {    /* Systemfeld wie im Titel */
+            if (m->it[k].flags & MF_POPUP) {    /* Systemfeld, kurzer Strich */
                 dc_rawfill(dc, x0, r.top, x1 - 1, r.bottom - 1, hi ? 8 : 7);
-                dc_rawfill(dc, x0 + 3, cy + 1, x1 - 4, cy + 4, 8);
-                dc_rawfill(dc, x0 + 2, cy, x1 - 5, cy + 3, 0);
-                dc_rawfill(dc, x0 + 3, cy + 1, x1 - 6, cy + 2, 15);
+                ui_sysbar(dc, x0, r.top, 1);
                 dc_rawfill(dc, x1 - 1, r.top, x1, r.bottom - 1, 0);
             } else if (m->it[k].id == 0xF120) { /* Wiederherstellen      */
-                short j;
-                ui_bevel(dc, x0, r.top, x1, r.bottom - 1, hi);
-                for (j = 0; j < 4; j++) {
-                    dc_rawfill(dc, x0 + 9 - j, r.top + 2 + j, x0 + 10 + j, r.top + 3 + j, 0);
-                    dc_rawfill(dc, x0 + 6 + j, r.top + 10 + j, x0 + 13 - j, r.top + 11 + j, 0);
-                }
+                dc_rawfill(dc, x0, r.top, x0 + 1, r.bottom - 1, 0);
+                ui_bevel(dc, x0 + 1, r.top, x1, r.bottom - 1, hi);
+                ui_updown(dc, x0 + 1, r.top);
             }
             continue;
         }
