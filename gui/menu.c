@@ -535,13 +535,13 @@ void menu_bar_paint(HDC dc, struct wnd FAR *w)
     RECT r;
     short k, x0, x1;
     menu_bar_rect(w, &r);
-    dc_rawfill(dc, r.left, r.top, r.right, r.bottom - 1, 15);
-    dc_rawfill(dc, r.left, r.bottom - 1, r.right, r.bottom, 0);
+    dc_rawfill(dc, r.left, r.top, r.right, r.bottom - 1, sysc(4));
+    dc_rawfill(dc, r.left, r.bottom - 1, r.right, r.bottom, sysc(6));
     if (!m)
         return;
     for (k = 0; k < m->n; k++) {
         int hi = mt_on && HW(w - ww) == mt_h && k == mt_cur;
-        BYTE fg = (m->it[k].flags & MF_GRAYED) ? 8 : 0;
+        BYTE fg = (m->it[k].flags & MF_GRAYED) ? sysc(17) : sysc(7);
         x1 = bar_item(w, k, &x0);
         if (x0 >= r.right)
             break;
@@ -564,8 +564,8 @@ void menu_bar_paint(HDC dc, struct wnd FAR *w)
             continue;
         }
         if (hi) {
-            dc_rawfill(dc, x0, r.top + 1, x1, r.bottom - 2, 4);
-            fg = 15;
+            dc_rawfill(dc, x0, r.top + 1, x1, r.bottom - 2, sysc(13));
+            fg = sysc(14);
         }
         mtext(dc, x0 + 8, r.top + 2, itx(&m->it[k]), fg, 0);
     }
@@ -673,18 +673,18 @@ LONG WPROC menu_pop_proc(HWND h, WORD msg, WORD wp, DWORD lp)
             if (*t && (short)fstrlen(t + 1) > rw)
                 rw = fstrlen(t + 1);
         }
-        dc_rawfill(dc, w->cr.left, w->cr.top, w->cr.right, w->cr.bottom, 15);
+        dc_rawfill(dc, w->cr.left, w->cr.top, w->cr.right, w->cr.bottom, sysc(4));
         for (k = 0; m && k < m->n; k++) {
             struct mitem FAR *it = &m->it[k];
             short ih = item_h(it);
             if (it->flags & MF_SEPARATOR) {
-                dc_rawfill(dc, x + 2, y + SEPH / 2 - 1, w->cr.right - 2, y + SEPH / 2, 0);
+                dc_rawfill(dc, x + 2, y + SEPH / 2 - 1, w->cr.right - 2, y + SEPH / 2, sysc(6));
             } else {
-                BYTE fg = (it->flags & MF_GRAYED) ? 8 : 0;
+                BYTE fg = (it->flags & MF_GRAYED) ? sysc(17) : sysc(7);
                 LPCSTR t = itx(it);
                 if (k == ps_[l]) {
-                    dc_rawfill(dc, x + 1, y, w->cr.right - 1, y + ih, 4);
-                    fg = (it->flags & MF_GRAYED) ? 7 : 15;
+                    dc_rawfill(dc, x + 1, y, w->cr.right - 1, y + ih, sysc(13));
+                    fg = (it->flags & MF_GRAYED) ? 7 : sysc(14);
                 }
                 if (it->flags & MF_CHECKED) {           /* Haken         */
                     short cx = x + 5, cy = y + 9, i;

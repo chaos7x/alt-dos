@@ -509,7 +509,7 @@ kommt erst in die 5.10, der SSH-Server gar nicht.
 | 7 | Datei-Manager: Dateisystem im Baum, „Datenträger formatieren“ | 361, 366 | fertig 31.12.2026, QEMU |
 | 8 | Reversi, Minesweeper, Ablage als FAPI-Programme | 365, 360 | fertig 31.12.2026, QEMU |
 | 9 | Build-Nummer im Info-Fenster, MSD-Laufwerke, Registrierungs-Editor in „Verwaltung“ | 359, 315, 368 | fertig 31.12.2026, QEMU |
-| 10 | Farbschemata „Windows 2000“ und „Redmond“ | 354 | offen |
+| 10 | Farbschema „Redmond“, Menüs und Dialoge folgen dem Schema | 354 | fertig 31.12.2026, QEMU |
 
 Fehler, die auch in der 5.8.1 stecken, behoben am 31.12.2026: CompactFlash
 an `IDE.SYS` (848Ah), mehrere Zeilen eines Treibers und fremde Treiber in
@@ -569,7 +569,16 @@ Tastatur dabei ein künstliches Alt schickt (B8 38 54); Esc hebt es auf.
 **Zu 9** (main eed5208, b762bd47, d0caa96f): Build-Nummer im Info-Fenster,
 Registrierungs-Editor mit Symbol in „Verwaltung“ (vorhandene Installationen:
 Datei/„Standardgruppen wiederherstellen“), MSD mit allen Laufwerken samt SUBST
-und hellgrauem ROM in der Speicherkarte.
+und hellgrauem ROM in der Speicherkarte (die gibt es nur unter DOS, angesehen
+in der DOS-Box der 6.10).
+
+**Zu 10** (main 6d069333, 049d41e8): neues Schema „Redmond“; Menüs, Meldungen
+und Dialoge nehmen jetzt ihre Farben aus dem Schema, der Desktop der Vorgabe
+„AT-DOS“ ist das Blau 58 110 165 (mit 16 Farben weiter glatt Türkis). Felder
+auf farbigem Grund sind vertieft, die grauen Fenster eigener Programme mit
+vertieften Feldern (main 258aa843) sind nicht dabei. QEMU mit 16 und 256
+Farben: Schema gewählt, nach Neustart erhalten, Menüs, Meldung, Dialoge; die
+Win16-Testreihe (RUNALL) ist in beiden Farbtiefen gleich wie vorher.
 
 ## 5.8 (Weiterarbeit auf `5.x`, seit 25.12.2026)
 

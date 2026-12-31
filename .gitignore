@@ -1,3 +1,4 @@
 build/
 *.o
 *.map
+__pycache__/

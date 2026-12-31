@@ -446,10 +446,11 @@ static void put_line(HDC dc, short x, short y, char *old, const char *s, int all
     b[n] = 0;
     GuiTextOut(dc, x, y, b, -1);
 }
+static DWORD c_face = RGB(192, 192, 192);        /* COLOR_BTNFACE        */
 static void grey_text(HDC dc)
 {
     GuiSetBkMode(dc, OPAQUE);
-    GuiSetBkColor(dc, RGB(192, 192, 192));
+    GuiSetBkColor(dc, c_face);
     GuiSetTextColor(dc, RGB(0, 0, 0));
 }
 
@@ -1018,6 +1019,8 @@ static long mainproc(HWND h, WORD m, WORD wp, DWORD lp)
 {
     PAINTSTRUCT ps;
     HDC dc;
+    if (m == WM_CREATE || m == WM_SYSCOLORCHANGE)
+        c_face = GuiGetSysColor(COLOR_BTNFACE);
     switch (m) {
     case WM_CREATE:
         return 0;

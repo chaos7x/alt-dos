@@ -168,6 +168,12 @@ DWORD pal_rgb(BYTE i)
 static const DWORD __far xtra[4] = {
     0xC0DCC0UL, 0xF0CAA6UL, 0xF0FBFFUL, 0xA4A0A0UL
 };
+/* High/True Color: die Nummern 251-253 braucht dort niemand, sie stehen
+   fuer die Farben des Schemas "Redmond" (Flaeche, Desktop, Titel),
+   damit auch dc_rawfill/gfx_fill sie genau treffen (30.12.2026) */
+#define C2K_FACE 0xC8D0D4UL
+#define C2K_DESK 0xA56E3AUL             /* auch Vorgabe des Desktops    */
+static const DWORD __far c2k[3] = { C2K_FACE, C2K_DESK, 0x6A240AUL };
 DWORD pal_def(BYTE i)
 {
     BYTE v;
@@ -175,6 +181,8 @@ DWORD pal_def(BYTE i)
         return vga_rgb[i];
     if (i == 255)
         return 0xFFFFFFUL;
+    if (hc && i >= 251 && i < 254)
+        return c2k[i - 251];
     if (i >= 251)                       /* feste Zusatzfarben von Windows */
         return xtra[i - 251];
     if (i >= 232) {
@@ -214,10 +222,10 @@ BYTE rgb2c(DWORD rgb)
     /* rgb ^ rgb >> 7 ^ rgb >> 13 ^ rgb >> 19 in Worten: 32 Bit zu
        schieben ist auf dem 286 eine Schleife je Bit */
     h = (l ^ (l >> 7) ^ (b << 9) ^ (l >> 13) ^ (b << 3) ^ (b >> 3)) & (RCN - 1);
-    if (rc_ok[h] != (BYTE)(b8 + 1) || rc_key[h] != rgb) {
+    if (rc_ok[h] != (BYTE)(b8 + 1 + hc * 2) || rc_key[h] != rgb) {
         rc_key[h] = rgb;
         rc_val[h] = rgb2c_calc(rgb);
-        rc_ok[h] = (BYTE)(b8 + 1);
+        rc_ok[h] = (BYTE)(b8 + 1 + hc * 2);
     }
     return rc_val[h];
 }
@@ -296,6 +304,13 @@ static BYTE rgb2c_calc(DWORD rgb)
     for (i = 0; i < 16; i++)            /* Grundfarbe genau: ohne die      */
         if (vga_rgb[i] == rgb)          /* 32-Bit-Multiplikationen         */
             return (BYTE)i;
+    if (!b8 && rgb == C2K_FACE)         /* sonst Weiss: Knoepfe unsichtbar */
+        return 7;
+    if (!b8 && rgb == C2K_DESK)         /* glatt Tuerkis statt Dunkelblau */
+        return 6;                       /* (Raster waere unruhig, langsam) */
+    for (i = 0; i < 3 && b8 && hc; i++)
+        if (c2k[i] == rgb)
+            return (BYTE)(251 + i);
     if (b8) {                           /* Grundfarbe, Wuerfel, Grau    */
         WORD r = (WORD)(rgb & 0xFF), g = (WORD)((rgb >> 8) & 0xFF), b = (WORD)(rgb >> 16);
         WORD k = (WORD)(r + g + b) / 3, gi = (k * 20 + 127) / 255;
@@ -3788,6 +3803,10 @@ static void bfill(struct dcs FAR *d, short x0, short y0, short x1, short y1, DWO
     tgt(d);
     if (prfill(d, x0, y0, x1, y1, rgb))
         return;
+    if (tnp == 4 && rgb == C2K_FACE)            /* wie rgb2c: glatt grau */
+        rgb = 0xC0C0C0UL;
+    if (tnp == 4 && rgb == C2K_DESK)
+        rgb = 0x808000UL;
     if ((tnp != 4 && tnp != 1) || (tnp == 4 && (hc || b8)) || (BYTE)(rgb >> 24) == 1
         || !wd_pat(rgb, tnp == 1)) {
         cfill(d, x0, y0, x1, y1, rp(rgb), 0);
@@ -6970,10 +6989,18 @@ WORD API IsGDIObject(WORD h)
 BOOL API SetSolidBrush(HBRUSH h, DWORD c)
 {
     struct gobj FAR *g = optr(h);
-    if (!g || g->type != OB_BRUSH || g->stock)
+    if (!g || g->type != OB_BRUSH || g->stock == 1)
         return 0;
     g->color = c;
     return 1;
+}
+/* Pinsel der Systemfarben: DeleteObject laesst ihn stehen, die Farbe
+   aendert nur SetSolidBrush */
+void gdi_brkeep(HBRUSH h)
+{
+    struct gobj FAR *g = optr(h);
+    if (g)
+        g->stock = 2;
 }
 
 /* USER-Seite: Rechteck mit Pinsel fuellen (FillRect) und Rahmen */

@@ -118,6 +118,9 @@ static LONG call_dlgproc(struct dlg *d, WORD m, WORD wp, DWORD lp)
     return (short)call16((void FAR *)d->proc, d->hinst, 5, dq);
 }
 
+
+int dlg_is(HWND h) { return dptr_(h) != 0; }
+
 /* DWL_DLGPROC (Versatz 4 der Fensterbytes, wie Windows): Dialogprozedur
    eines Programmdialogs lesen bzw. setzen. Der 3D-Code von PowerPoint 4
    gibt WM_CTLCOLOR darueber an die Dialogprozedur - vorher stand dort 0,
@@ -1031,6 +1034,37 @@ short API GetDlgCtrlID(HWND h) { struct wnd FAR *w = wptr(h); return w ? w->id :
 
 /* ---- BUTTON ---- */
 #define BS_TYPE(w)  ((w)->style & 0x0F)
+static void edge(HDC dc, short l, short t, short r, short b, BYTE c1, BYTE c2)
+{
+    dc_rawfill(dc, l, t, r - 1, t + 1, c1);
+    dc_rawfill(dc, l, t, l + 1, b - 1, c1);
+    dc_rawfill(dc, l, b - 1, r, b, c2);
+    dc_rawfill(dc, r - 1, t, r, b, c2);
+}
+/* vertiefter Rand, 2 breit (Felder auf farbigem Dialoggrund) */
+static void ui_sunk(HDC dc, short l, short t, short r, short b)
+{
+    edge(dc, l, t, r, b, 8, 15);
+    edge(dc, l + 1, t + 1, r - 1, b - 1, 0, 7);
+}
+static void radio3(HDC dc, short x, short y)
+{
+    static const char __far k3[] =
+        "....8888...." "..88000088.." ".800wwww007." ".80wwwwww7w."
+        "80wwwwwwww7w" "80wwwwwwww7w" "80wwwwwwww7w" "80wwwwwwww7w"
+        ".80wwwwww7w." ".877wwww77w." "..ww7777ww.." "....wwww....";
+    short i, j, n;
+    const char __far *p = k3;
+    for (j = 0; j < 12; j++, p += 12)
+        for (i = 0; i < 12; i = n) {
+            for (n = i + 1; n < 12 && p[n] == p[i]; n++)
+                ;
+            if (p[i] != '.')
+                dc_rawfill(dc, x + i, y + j, x + n, y + j + 1,
+                           (BYTE)(p[i] == 'w' ? 15 : p[i] - '0'));
+        }
+}
+
 static void frame(HDC dc, short l, short t, short r, short b, BYTE c)
 {
     dc_rawfill(dc, l, t, r, t + 1, c);
@@ -1167,6 +1201,7 @@ LONG WPROC button_proc(HWND h, WORD m, WORD wp, DWORD lp)
         int foc = GetFocus() == h, dn = w->extra[0] & 1, ck = w->extra[1];
         RECT rc;
         HBRUSH cb = 0;
+        BYTE b3 = 0;
         short bl = l, tl = l + 18;              /* Kaestchen, Text           */
         GetClientRect(h, &rc);
         if (w->style & 0x0020) {                /* BS_LEFTTEXT: Text links,  */
@@ -1175,11 +1210,17 @@ LONG WPROC button_proc(HWND h, WORD m, WORD wp, DWORD lp)
         }
         if (BS_TYPE(w) != 0x0B)                 /* 3.1: Knopf, Kaestchen, Rahmen */
             cb = ctl_color(h, dc, 3, 0, &fg);   /* fragen CTLCOLOR_BTN    */
+        if (cb && cb == face_br())              /* farbiger Dialoggrund:  */
+            b3 = 1;                             /* Felder weiss, vertieft */
         switch (BS_TYPE(w)) {
         case 2: case 3: case 5: case 6:                     /* Kaestchen     */
             if (cb) FillRect(dc, &rc, cb); else
             dc_rawfill(dc, l, t, r, b, 15);
-            frame(dc, bl, ky + 2, bl + 12, ky + 14, 0);
+            if (b3) {
+                dc_rawfill(dc, bl, ky + 2, bl + 12, ky + 14, 15);
+                ui_sunk(dc, bl, ky + 2, bl + 12, ky + 14);
+            } else
+                frame(dc, bl, ky + 2, bl + 12, ky + 14, 0);
             if (ck == 1) {
                 short k;
                 for (k = 0; k < 8; k++) {
@@ -1197,6 +1238,9 @@ LONG WPROC button_proc(HWND h, WORD m, WORD wp, DWORD lp)
             short k;
             if (cb) FillRect(dc, &rc, cb); else
             dc_rawfill(dc, l, t, r, b, 15);
+            if (b3)
+                radio3(dc, bl, ky + 2);
+            else {
             for (k = 0; k < 12; k++) {
                 dc_rawfill(dc, bl + rr[k][0], ky + 2 + k, bl + rr[k][0] + 1, ky + 3 + k, 0);
                 dc_rawfill(dc, bl + rr[k][1] - 1, ky + 2 + k, bl + rr[k][1], ky + 3 + k, 0);
@@ -1205,12 +1249,17 @@ LONG WPROC button_proc(HWND h, WORD m, WORD wp, DWORD lp)
             dc_rawfill(dc, bl + 4, ky + 13, bl + 8, ky + 14, 0);
             if (ck)
                 dc_rawfill(dc, bl + 4, ky + 6, bl + 8, ky + 10, 0);
+            }
             mtxt(dc, f, tl, ty, w_text(w), fg);
             if (foc) frame(dc, tl - 2, ty, tl + 2 + tw, ty + fh, 7);
             break;
         }
         case 7:                                             /* Gruppenrahmen */
-            frame(dc, l, t + fh / 2, r, b, 0);
+            if (b3) {                        /* Rille                  */
+                frame(dc, l + 1, t + fh / 2 + 1, r, b, 15);
+                frame(dc, l, t + fh / 2, r - 1, b - 1, 8);
+            } else
+                frame(dc, l, t + fh / 2, r, b, 0);
             if (*w_text(w)) {                   /* Titel auf dem Pinsel   */
                 rc.left = 6; rc.right = 10 + tw; rc.bottom = fh;
                 if (cb) FillRect(dc, &rc, cb); else
@@ -1234,6 +1283,8 @@ LONG WPROC button_proc(HWND h, WORD m, WORD wp, DWORD lp)
                 ui_bevel(dc, l + 1, t + 1, r - 1, b - 1, dn);   /* des Fensters */
             } else                              /* und war nie zu sehen        */
                 ui_bevel(dc, l, t, r, b, dn);
+            if (w->enabled && fg == sysc(8))
+                fg = sysc(18);                  /* COLOR_BTNTEXT          */
             mtxt(dc, f, (l + r - tw) / 2 + dn, ty + dn, w_text(w), fg);
             if (foc)
                 frame(dc, (l + r - tw) / 2 - 3, ty, (l + r + tw) / 2 + 3, ty + fh, 8);
@@ -2323,15 +2374,15 @@ LONG WPROC listbox_proc(HWND h, WORD m, WORD wp, DWORD lp)
                 if (n > mx) n = mx;
                 if (sel)
                     dc_rawfill(dc, w->cr.left + (rc.left > 0 ? rc.left : 0), y,
-                               w->cr.left + rc.right, y + l->ih, foc ? 4 : 7);
+                               w->cr.left + rc.right, y + l->ih, foc ? sysc(13) : sysc(15));
                 if ((w->style & LBS_USETABS) && lb_tabs(l, w, dc, w->cr.left + rc.left + 2 + sk * FONT_W, y,
-                                                         LBS(l, i), sel && foc ? 15 : fg))
+                                                         LBS(l, i), sel && foc ? sysc(14) : fg))
                     ;                           /* mit Tabstopps (OLE2UI: Klasse versteckt) */
                 else if (w->font)               /* Schrift (WM_SETFONT)  */
                     dc_ftext(dc, w->font, w->cr.left + rc.left + 2, y, LBS(l, i), fstrlen(LBS(l, i)),
-                             sel && foc ? 15 : fg);
+                             sel && foc ? sysc(14) : fg);
                 else if (n > 0)
-                    dc_rawtext(dc, x + 2, y, LBS(l, i) + sk, n, sel && foc ? 15 : fg);
+                    dc_rawtext(dc, x + 2, y, LBS(l, i) + sk, n, sel && foc ? sysc(14) : fg);
             }
         }
         if (LB_OD(w) && foc && l->cur < l->n)
