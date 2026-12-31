@@ -2297,6 +2297,10 @@ FX-Programmen ihren eigenen Pfad (main 45e6e2f7: `fx_setpath`/`ne_modname` in
 `kernel/neload.c`, `start_fx`; hier gibt es keinen Taskbereich `TD_PATH`, der Pfad
 braucht ein eigenes Kernelsegment wie `NEX()`).
 
+(379) offen (kleine Fehlerbehebung) – `DosWrite` auf eine nur zum Lesen geöffnete
+Datei meldet FAPI_ERR_WRITE statt FAPI_ERROR (main be711b8a: `FAPI_WRITE` in kernel.c,
+dazu der Prüffall und die Referenz zu `DosGetEnv`); in 5.8.1 und 6.8.2 noch so.
+
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
 dorthin baut per CI das Release `vX.Y` mit `--latest=false` („neueste“
