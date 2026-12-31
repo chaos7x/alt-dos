@@ -2332,6 +2332,9 @@ Startcode (MBR oder Startsektor leer) gilt als nicht startfähig, vorher Sprung 
 (387) offen (auch 5.8 und 6.8) – Systemfeld von Dokumentfenstern wie Windows 3.1: kurzer
 Strich, `OBM_CLOSE` flach, Bitmaps in der Menüzeile bündig am Rand (main 92f5ee47,
 `ui_sysbar`/`ui_updown`/`bar_item` in gui/menu.c, gui/user.c; 286-tauglicher Code).
+(388) vorgemerkt (nur Tempo, nicht in 5.8) – Öffnen auf CD durchsucht nicht mehr den ganzen
+Platten-Cache nach Disketten (main f76cc2b5, `mod_mount_` in kernel/modfs.c, B33 in
+`docs/OPTIMIERUNG.md` dort; 286-tauglich). `cd_size` und `PG_LIN` von dort gibt es hier nicht.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
