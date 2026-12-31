@@ -436,6 +436,17 @@ static unsigned setup(void)
     ACL(0x00) = (unsigned char)(t ^ 0x50);      /* aendern, vergleichen   */
     bad = ACL(0x00) != (unsigned char)(t ^ 0x50);
     ACL(0x00) = t;
+    if (!bad && !idle()) {
+        /* Grundstellung, die Einheit steht. 32h Bit 0: sie haelt die CPU an,
+           wenn Bilddaten schneller kommen, als sie zeichnet - ohne das gehen
+           auf der echten Karte welche verloren. 34h Bit 2: Ausweg aus einer
+           Verklemmung (X.Org tseng, MIT) */
+        ACL(0x35) = 0x0E;
+        ACL(0x34) = 0x04;
+        ACL(0x35) = 0;
+        ACL(0x9D) = 0;
+        ACL(0x32) = 0x01;
+    }
     mmu_off();
     if (bad)
         return DRV_ERR_IO;
