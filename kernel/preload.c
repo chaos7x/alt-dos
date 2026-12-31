@@ -65,11 +65,8 @@ static unsigned       pre_used;
 static unsigned char __far *bpb(void) { return MK_FP(0, 0x7C00); }
 static unsigned char __far *buf(void) { return MK_FP(BUF_SEG, 0); }
 
-static unsigned w16(unsigned char __far *p) { return p[0] | (p[1] << 8); }
-static unsigned long w32(unsigned char __far *p)
-{
-    return w16(p) | ((unsigned long)w16(p + 2) << 16);
-}
+#define w16(p) (*(unsigned __far *)(p))
+#define w32(p) (*(unsigned long __far *)(p))
 
 /* Name aus CONFIG.SYS ("C:\\DOS\\aha154x.sys") in Verzeichnisform; nur der
    letzte Teil zaehlt - gesucht wird im Stamm, in \DOS\SYSTEM und \DOS. */
@@ -425,6 +422,8 @@ cfg:
                         s++;
                     while (s < i && (c[s] == '/' || (c[s] | 0x20) == 's') &&
                            (c[s] == '/' || ((c[s + 1] | 0x20) == 'i' && c[s + 4] == '='))) {
+                        if (c[s] == '/' && no_pci(c + s + 1))
+                            s = i;      /* Karte nicht da                */
                         while (s < i && c[s] != ' ')    /* /L:.. SIZE=.. */
                             s++;
                         while (s < i && c[s] == ' ')
