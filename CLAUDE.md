@@ -2291,6 +2291,12 @@ weiterlesen. Prüfung: die Prüfprogramme von `main` (`gui/demo`) mit dessen
 Sollwerten auf 5.x laufen lassen; R_KRNL endet dort mit einer
 Schutzverletzung (Selektor 0020h, eine Funktion der 6.8), Meldung bestätigen.
 
+(378) vorgemerkt für die **5.10**, nicht früher (entschieden am 31.12.2026; die 5.9
+bekommt vorher sinnvolle Funktionen aus der 6.9): `DosGetModName(0, b)` nennt auch
+FX-Programmen ihren eigenen Pfad (main 45e6e2f7: `fx_setpath`/`ne_modname` in
+`kernel/neload.c`, `start_fx`; hier gibt es keinen Taskbereich `TD_PATH`, der Pfad
+braucht ein eigenes Kernelsegment wie `NEX()`).
+
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
 dorthin baut per CI das Release `vX.Y` mit `--latest=false` („neueste“
