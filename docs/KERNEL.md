@@ -664,6 +664,7 @@ KTEXT4) und lädt über die Tabelle `prog_art` (kernel.c):
 | `PK_NE` 1 | NE-Kopf, jede Endung | `start_ne` (neload.c) | nein |
 | `PK_DOS` 2 | `.COM`, `.BAT`, sonst `.EXE` ohne FX/NE (auch PE) | `start_dos` (boxld.c) | ja |
 | `PK_IMG` 3 | `.IMG` | `start_img` (boxld.c) | ja |
+| `PK_ELF` 4 (6.10) | ELF, 32 Bit, i386, feste Adresse | `start_elf`: `FAPI32S.EXE` lädt es (`docs/FAPI32S.md`) | nein |
 
 `PK_BOUND` (80h) an `PK_NE` heißt: gebundenes OS/2-Programm. Fehlt ihm
 eine DLL (`EXEC_ERR_DLL`), startet `task_create` es noch einmal als

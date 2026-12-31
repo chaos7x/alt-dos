@@ -136,6 +136,7 @@ unsigned __far prog_kind(int drive, const char *path);
 #define PK_NE       1                   /* Win16, OS/2 1.x                */
 #define PK_DOS      2                   /* .COM, .BAT, MZ                 */
 #define PK_IMG      3                   /* Startabbild fuer die Box       */
+#define PK_ELF      4                   /* FAPI32 (7.x): FAPI32S.EXE       */
 #define PK_ART      0x0F
 #define PK_BOUND    0x80                /* NE mit brauchbarem DOS-Teil    */
 /* dos_session (kernel.c), aus der CONFIG.SYS */
