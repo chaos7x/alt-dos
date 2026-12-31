@@ -1613,7 +1613,9 @@ eigener Befehl an das Laufwerk – der Platten-Cache kennt nur 512er-
 Sektoren. SETUP liest in 32-KB-Stücken, das waren 16 Befehle mit je
 eigener Wartezeit; in 86Box ~120 KB/s, 70 % Leerlauf. Jetzt
 `kernel/cdra.c` (KTEXT4): `cd_ra` liest bis zu 16 Blöcke mit einem
-Befehl in einen eigenen Puffer (kseg_dma, 32 KB) und bedient die
+Befehl in einen eigenen Puffer (kseg_dma, 32 KB; seit 31.12.2026 nur bis
+zum Ende laut PVD, `cd_end`: vorher bis zu 15 Blöcke dahinter, VMware warnte
+deshalb vor einem beschädigten Abbild, in 6.8 noch offen) und bedient die
 folgenden Blöcke daraus (gültig 1 s, seit 24.12.2026 2 s; während des Füllens liest ein
 anderer Task wie bisher einzeln). Nur für Treiber, die beim INIT in
 `count` Bit 80h melden (IDE.SYS ATAPI READ(10) mit Blockzahl,
