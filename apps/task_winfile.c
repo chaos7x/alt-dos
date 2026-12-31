@@ -1811,8 +1811,10 @@ static void run(const char *cmd)
             e = !k || rdir[k - 1] == ':' ? k + 1 : k;
     }
     rdir[e] = 0;
-    if (GuiExecDir(cmd, SW_SHOWNORMAL, rdir) < 32)
-        err("Das Programm lie\xDF sich nicht starten.");
+    k = GuiExecDir(cmd, SW_SHOWNORMAL, rdir);
+    if (k < 32)
+        err(k == 8 ? "Es sind zu viele Programme offen, oder der Speicher\nreicht nicht. Bitte erst ein Programm beenden." :
+            "Das Programm lie\xDF sich nicht starten.");
     else if (minrun)
         GuiShowWindow(hmain, SW_MINIMIZE);
 }

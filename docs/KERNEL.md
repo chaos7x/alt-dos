@@ -26,7 +26,7 @@ CLAUDE.md nur noch mit Regeln und Verweisen). Text unverändert.
   Taskwechsel MSW.TS – vorher führte daher jeder 287-Befehl eines
   Programms zu #NM und Abbruch. Jetzt `exc7` (start.asm): CLTS,
   `fpu_nm()` (kernel.c) speichert den Zustand des bisherigen Besitzers
-  (`fpu_owner`, FNSAVE 94 Byte in `fpu_area[NTASK]`) und lädt den eigenen
+  (`fpu_owner`, FNSAVE 94 Byte im Segment `subst_sel`, `TX_FPU`) und lädt den eigenen
   bzw. FNINIT beim ersten Mal (`fpu_used`); ohne 287 Abbruch wie bisher.
   `fpu_pm_init` beim Start: MSW.MP (auch WAIT prüft TS), FSETPM (der 287
   muss den Protected Mode kennen), IRQ 13 frei. `irq13`: Port F0h

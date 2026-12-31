@@ -35,13 +35,17 @@ static int kill_one(unsigned t)
     unsigned r = pr_kill(t);
     if (r == FAPI_ERR_DENIED) {
         puts("kill: (");
-        putc((char)('0' + t));
+        if (t >= 10)
+            putc((char)('0' + t / 10));
+        putc((char)('0' + t % 10));
         puts(") darf nicht beendet werden\r\n");
         return 1;
     }
     if (r) {
         puts("kill: (");
-        putc((char)('0' + t));
+        if (t >= 10)
+            putc((char)('0' + t / 10));
+        putc((char)('0' + t % 10));
         puts(") - kein solcher Prozess\r\n");
         return 1;
     }
@@ -91,7 +95,8 @@ void main(void)
         hit = 0;
         for (t = 0; t < NP; t++) {
             pr_read();
-            if (pu[t] && pr_name(t, w) && !(pt[t].p.flags & PROC_SELF)) {
+            if (pu[t] && pr_name(t, w) && !(pt[t].p.flags & PROC_SELF) &&
+                pt[t].p.kind != 3) {            /* Threads: mit dem Prozess */
                 hit = 1;
                 rc |= kill_one(t);
             }

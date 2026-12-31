@@ -1,13 +1,18 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 /*
  * Gemeinsamer Teil von PS, KILL, PSTREE und TOP: Prozessliste ueber
- * DosProc(PROC_INFO2) lesen (PIDs = Plaetze 0-9 im Kernel), Zeiten und
+ * DosProc(PROC_INFO2) lesen (PIDs = Plaetze 0-95 im Kernel; ein aelterer
+ * Kernel mit 8 Plaetzen meldet fuer die anderen einen Fehler), Zeiten und
  * Zahlen ohne 32-Bit-Division ausgeben. Per #include (nach fapi.h, util.h).
  */
 #ifndef PROC_H
 #define PROC_H
 
-#define NP      10                      /* Plaetze (NTASK im Kernel)      */
+#ifdef CPU386
+#define NP      96                      /* Plaetze (NTASK im Kernel)      */
+#else
+#define NP      14                      /* 5.x                            */
+#endif
 
 static struct fapi_proc2 pt[NP];
 static unsigned char pu[NP];            /* Platz belegt                   */
@@ -60,6 +65,7 @@ static char *pr_num(char *o, unsigned long v, int w)
     return o;
 }
 
+#ifndef PR_NOTWO
 static char *pr_two(char *o, unsigned v)
 {
     *o++ = (char)('0' + v / 10);
@@ -67,6 +73,7 @@ static char *pr_two(char *o, unsigned v)
     *o = 0;
     return o;
 }
+#endif
 
 #endif
 
@@ -92,7 +99,8 @@ static char *pr_time(char *o, unsigned long tk)
 #ifdef PR_KIND
 static const char *pr_kind(unsigned t)
 {
-    return pt[t].p.kind == 1 ? "DOS-Box" : pt[t].p.kind == 2 ? "DOS-Box (ruht)" : "";
+    return pt[t].p.kind == 1 ? "DOS-Box" : pt[t].p.kind == 2 ? "DOS-Box (ruht)" :
+           pt[t].p.kind == 3 ? "Thread" : "";
 }
 #endif
 
@@ -100,7 +108,8 @@ static const char *pr_kind(unsigned t)
 /* Zustand wie ps: R laeuft/bereit, S wartet auf ein Kind, D im Treiber */
 static char pr_stat(unsigned t)
 {
-    return pt[t].p.state == 2 ? 'S' : pt[t].p.state == 3 ? 'D' : 'R';
+    return pt[t].p.state == 2 ? 'S' : pt[t].p.state == 3 ? 'D' :
+           pt[t].p.state == 4 ? 'T' : 'R';      /* T: angehalten (Thread) */
 }
 #endif
 
@@ -108,8 +117,11 @@ static char pr_stat(unsigned t)
 /* Pid aus Text ("3") -> 0..7, sonst -1 */
 static int pr_pid(const char *s)
 {
-    if (s[0] >= '0' && s[0] < '0' + NP && (s[1] == 0 || s[1] == ' '))
-        return s[0] - '0';
+    unsigned v = 0, n = 0;
+    while (s[n] >= '0' && s[n] <= '9' && n < 3)
+        v = v * 10 + (unsigned)(s[n++] - '0');
+    if (n && v < NP && (s[n] == 0 || s[n] == ' '))
+        return (int)v;
     return -1;
 }
 

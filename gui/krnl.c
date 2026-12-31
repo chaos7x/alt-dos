@@ -4006,7 +4006,8 @@ WORD API WinExec(LPCSTR cmd, WORD show)
         }
     }
     fx_show = (BYTE)(show + 1);                 /* wie nCmdShow (gsrv.c) */
-    if (!fx_start(we_path, a)) {
+    i = fx_start(we_path, a);
+    if (!i) {
         /* wie Windows: ein mit WinExec gestartetes Programm laeuft, bis
            es sein Fenster zeigt, dann kehrt WinExec zurueck - sonst
            erschien die Shell (FX, nebenlaeufig) erst nach dem naechsten
@@ -4021,7 +4022,9 @@ WORD API WinExec(LPCSTR cmd, WORD show)
         }
         return HI_NONE;
     }
-    i = 2;
+    /* 8 wie Windows: kein Speicher - oder kein Platz mehr in der Tabelle
+       der Programme (NTASK im Kernel) */
+    i = i == EXEC_ERR_NOSLOT || i == EXEC_ERR_NOMEM ? 8 : 2;
 fail:
     glogs("WinExec gescheitert: ", we_path);
     return i;

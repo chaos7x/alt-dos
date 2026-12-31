@@ -399,7 +399,9 @@ void main(void)
     }
     r = DosExecPgm(p, EXEC_WINDOW);
     if (!(r & 0x8000)) {
-        GuiMessageBox(0, "Das Programm l\xE4\xDF" "t sich nicht starten.", p,
+        GuiMessageBox(0, r == EXEC_ERR_NOSLOT || r == EXEC_ERR_NOMEM ?
+                      "Es sind zu viele Programme offen, oder der Speicher\nreicht nicht. Bitte erst ein Programm beenden." :
+                      "Das Programm l\xE4\xDF" "t sich nicht starten.", p,
                       MB_OK | MB_ICONEXCLAMATION);
         GuiTerm();
         DosExit(2);

@@ -912,10 +912,14 @@ static void do_cmd(WORD id)
     }
     if (id == ID_NEW) {
         s[0] = 0;
-        if (GuiInputBox(hmain, "Neuer Task", "Programm \xF6" "ffnen:", s, sizeof(s)) && s[0]
-            && GuiWinExec(s, SW_SHOWNORMAL) <= 31)
-            GuiMessageBox(hmain, "Das Programm lie\xDF sich nicht starten.", "Neuer Task",
-                          MB_OK | MB_ICONEXCLAMATION);
+        if (GuiInputBox(hmain, "Neuer Task", "Programm \xF6" "ffnen:", s, sizeof(s)) && s[0]) {
+            WORD r = GuiWinExec(s, SW_SHOWNORMAL);
+            if (r <= 31)
+                GuiMessageBox(hmain, r == 8 ?
+                              "Es sind zu viele Programme offen, oder der Speicher\nreicht nicht. Bitte erst ein Programm beenden." :
+                              "Das Programm lie\xDF sich nicht starten.", "Neuer Task",
+                              MB_OK | MB_ICONEXCLAMATION);
+        }
         refresh(1);
         return;
     }

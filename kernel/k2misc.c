@@ -74,6 +74,7 @@ void __far mem_detail(struct fapi_meminfo __far *p)
 }
 
 /* PROC_INFO .. PROC_INFO3 (MEM /C, PS, TASKMAN) */
+extern unsigned pn_ksel;                /* = subst_sel (kernel.c)         */
 void __far proc_fill5(int t, struct fapi_proc __far *pi, unsigned lvl,
                       unsigned flags, unsigned long run)
 {
@@ -88,8 +89,11 @@ void __far proc_fill5(int t, struct fapi_proc __far *pi, unsigned lvl,
     for (k = 0; k < 12 && task[t].name[k]; k++)
         pi->name[k] = task[t].name[k];
     pi->name[k] = 0;
-    for (k = 0; k < 40 && task[t].args[k]; k++)
-        pi->args[k] = task[t].args[k];
+    {
+        const char __far *a = MK_FP(pn_ksel, TX(t, TX_ARGS));
+        for (k = 0; k < 40 && a[k]; k++)
+            pi->args[k] = a[k];
+    }
     pi->args[k] = 0;
     if (lvl >= PROC_INFO2) {                    /* Rechenzeit (aus 6.3)  */
         struct fapi_proc2 __far *p2 = (struct fapi_proc2 __far *)pi;

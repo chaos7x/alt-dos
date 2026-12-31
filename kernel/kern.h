@@ -19,8 +19,11 @@
 #define DMABUF      0x38            /* DMA-Puffer fuer Laufwerke           */
 #define SCRATCH2    0x40            /* zweites Fenster, z. B. fuer Kopien   */
 
-#define NTASK       10              /* Tasks und Sitzungen hoechstens (8 -> 10,
-                                       5.7: ein Fenster mit CMD braucht 2)  */
+#define NTASK       14              /* Tasks und Sitzungen hoechstens (8 -> 10,
+                                       5.7: ein Fenster mit CMD braucht 2;
+                                       10 -> 14, 5.9: COREFONT aus der
+                                       Systemsteuerung belegte die letzten).
+                                       Hoechstens 16 (fpu_used)             */
 #define TSS_IDX(i)  (9 + (i))
 #define LDT_IDX(i)  (9 + NTASK + (i))
 #define SCR_IDX(i)  (9 + 2 * NTASK + (i))   /* Bildschirmpuffer je Sitzung */
@@ -35,9 +38,9 @@
 #define NKSEG       40              /* eigene Kernelsegmente (kseg_alloc); 5.6: 24 -> 40, mit W32.SYS (3 PHYSMAP) und AHA154X war die Warteschlange der GUI nicht mehr anzulegen */
 #define KSEG_IDX(i) (9 + 3 * NTASK + 2 * NDRV + (i))
 #define KCODE2_IDX  (9 + 3 * NTASK + 2 * NDRV + NKSEG)
-#define KCODE2      0x318           /* = KCODE2_IDX * 8; build.sh traegt ihn ein */
+#define KCODE2      0x378           /* = KCODE2_IDX * 8; build.sh traegt ihn ein */
 #define KCODE3_IDX  (KCODE2_IDX + 1)  /* 5.6: IPC, NE-Lader          */
-#define KCODE3      0x320           /* = KCODE3_IDX * 8; build.sh traegt ihn ein */
+#define KCODE3      0x380           /* = KCODE3_IDX * 8; build.sh traegt ihn ein */
 #define LDTW_IDX(i) (KCODE3_IDX + 1 + (i))    /* Fenster auf die LDT von Task i */
 #define LDTW(i)     (LDTW_IDX(i) * 8)
 #define NGDT        LDTW_IDX(NTASK)
@@ -141,7 +144,15 @@ unsigned kseg_alloc(unsigned long bytes);
 void reboot_request(void);          /* Strg+Alt+Entf: erst Daten sichern   */
 extern volatile unsigned reboot_count;
 /* DMESG-Ring im Pfadsegment (kernel.c, panic.c) */
-#define KLOG_OFF ((2u * NDRIVE * IFS_PATHLEN + NTASK * 4u * (1 + IFS_PATHLEN) + 15) & ~15u)
+/* davor je Task (seit NTASK 14 nicht mehr in DGROUP): Verzeichnis auf dem
+   aktuellen Laufwerk ("" = Stamm, "\\DOS"), Argumente, 287-Zustand */
+#define TX_CWD   0
+#define TX_ARGS  IFS_PATHLEN
+#define TX_FPU   (TX_ARGS + FAPI_ARGLEN)
+#define TX_SZ    (TX_FPU + 97)      /* 96 (Emulator), gerade Laenge      */
+#define TX_OFF   (2u * NDRIVE * IFS_PATHLEN + NTASK * 4u * (1 + IFS_PATHLEN))
+#define TX(t, o) (TX_OFF + (unsigned)(t) * TX_SZ + (o))
+#define KLOG_OFF ((TX_OFF + NTASK * TX_SZ + 15u) & ~15u)
 void __far pn_boot(int d, int dev, int ses);    /* panic.c */
 unsigned long __far rtc_stamp(void);    /* k2misc.c; Datum << 16 | Uhrzeit im FAT-Format */
 
