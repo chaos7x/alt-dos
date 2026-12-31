@@ -137,3 +137,9 @@ msgstr "&Print"
 
 msgid "Uhrzeit/&Datum\tF5"
 msgstr "Time/&Date\tF5"
+
+msgid "Die Datei lΣ▀t sich nicht vollstΣndig zeigen - Speichern gesperrt."
+msgstr "The file cannot be shown completely - saving is locked."
+
+msgid "Nur ein Teil der Datei ist geladen - Speichern ist gesperrt."
+msgstr "Only a part of the file is loaded - saving is locked."

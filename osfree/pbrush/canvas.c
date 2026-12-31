@@ -460,6 +460,9 @@ LRESULT CALLBACK CanvasWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam
         return 0;
     }
 
+    case WM_RBUTTONDBLCLK:              /* zwei schnelle Klicks rechts  */
+        msg = WM_RBUTTONDOWN;
+        goto down;
     case WM_LBUTTONDBLCLK:
         if (HitTest(pCanvas, pt) == HIT_INNER)
         {
@@ -470,6 +473,7 @@ LRESULT CALLBACK CanvasWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam
         /* weiter */
     case WM_LBUTTONDOWN:
     case WM_RBUTTONDOWN:
+    down:
     {
         int hit = HitTest(pCanvas, pt);
         if (pCanvas->bDrawing || pCanvas->bSizing)

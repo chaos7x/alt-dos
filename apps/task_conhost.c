@@ -495,10 +495,14 @@ static char *pif_cmd(char *p)
     char *q;
     WORD i, n;
     short k;
-    for (i = 0; p[i] && p[i] != ' ' && i < sizeof(prog) - 1; i++)
-        prog[i] = p[i];
-    prog[i] = 0;
-    q = skip(p + i);
+    if (*p == '"')                              /* "C:\Meine Spiele\X.PIF" */
+        q = word(p, prog, sizeof(prog));
+    else {
+        for (i = 0; p[i] && p[i] != ' ' && i < sizeof(prog) - 1; i++)
+            prog[i] = p[i];
+        prog[i] = 0;
+        q = skip(p + i);
+    }
     if (pif_name(prog)) {
         n = pif_load(prog, pbuf, &pf);
         if (n <= 1) {
@@ -540,7 +544,14 @@ static char *pif_cmd(char *p)
         scopy(run, tmp, sizeof(run));           /* CMD wartet danach auf  */
         scat(run, " /C ", sizeof(run));         /* eine Taste             */
     }
-    scat(run, prog, sizeof(run));
+    for (i = 0; prog[i] && prog[i] != ' '; i++)
+        ;
+    if (prog[i]) {                              /* Leerzeichen im Pfad    */
+        scat(run, "\"", sizeof(run));
+        scat(run, prog, sizeof(run));
+        scat(run, "\"", sizeof(run));
+    } else
+        scat(run, prog, sizeof(run));
     if (par[0]) {
         scat(run, " ", sizeof(run));
         scat(run, par, sizeof(run));

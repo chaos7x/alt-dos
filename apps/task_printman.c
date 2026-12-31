@@ -210,11 +210,22 @@ static void def_port(void)
         port_no(pv + k);
 }
 
+static BYTE gone;                       /* der gewaehlte Auftrag wurde geloescht */
 static void rebuild(void)
 {
+    static char of[80], op[8];
+    BYTE oj = 0;
+    short hit = -1, hd = -1;
     static short run[NPORTS], cnt[NPORTS];
     short sel = (short)GuiSendMessage(hlist, LB_GETCURSEL, 0, 0), p, n;
     unsigned s;
+    op[0] = 0;
+    if (sel >= 0 && sel < nrow && !gone) {      /* dieselbe Zeile wieder waehlen */
+        oj = rw[sel].job;
+        scopy(of, rw[sel].file, sizeof(of));
+        scopy(op, ports[rw[sel].port], sizeof(op));
+    }
+    gone = 0;
     nports = 0;
     port_no("LPT1");                    /* immer da                       */
     def_port();                         /* und der des Standarddruckers   */
@@ -284,6 +295,17 @@ static void rebuild(void)
         GuiSendMessageStr(hlist, LB_INSERTSTRING, hrow, line);
     }
     (void)cnt;
+    for (p = 0; op[0] && p < nrow; p++)
+        if (seq(ports[rw[p].port], op)) {
+            if (!rw[p].job)
+                hd = p;
+            if (rw[p].job == oj && seq(rw[p].file, of) && (hit < 0 || p <= sel))
+                hit = p;
+        }
+    if (hit >= 0)
+        sel = hit;
+    else if (hd >= 0)                   /* fertig gedruckt: der Anschluss, */
+        sel = hd;                       /* nicht der naechste Auftrag      */
     if (sel >= nrow)
         sel = nrow - 1;
     GuiSendMessage(hlist, LB_SETCURSEL, sel < 0 ? 0 : sel, 0);
@@ -309,6 +331,7 @@ static short cur(void)
 
 static void command(WORD id)
 {
+    static char f[80];                  /* sich die Liste                */
     short s = cur();
     if (s < 0)
         return;
@@ -320,10 +343,12 @@ static void command(WORD id)
                           MB_OK | MB_ICONINFORMATION);
             return;
         }
+        scopy(f, rw[s].file, sizeof(f));        /* waehrend der Frage aendert */
         if (GuiMessageBox(hmain, "Druckauftrag l\xF6schen?", "Druck-Manager",
                           MB_YESNO | MB_ICONQUESTION) != IDYES)
             return;
-        remove_lines(rw[s].file, 0);
+        remove_lines(f, 0);
+        gone = 1;
     }
     if (changed())
         rebuild();
@@ -338,14 +363,14 @@ static long mainproc(HWND h, WORD m, WORD wp, DWORD lp)
         GuiAppendMenu(hctx, MF_STRING, ID_HOLD, "&Anhalten");
         GuiAppendMenu(hctx, MF_STRING, ID_RES, "&Fortsetzen");
         GuiAppendMenu(hctx, MF_STRING, ID_DEL, "&L\xF6schen");
-        hbtn[0] = GuiCreateWindow(0, "BUTTON", "&Anhalten", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
+        hbtn[0] = GuiCreateWindow(0, "BUTTON", "&Anhalten", WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON,
                                   0, 0, 10, 10, h, ID_HOLD, 0);
-        hbtn[1] = GuiCreateWindow(0, "BUTTON", "&Fortsetzen", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
+        hbtn[1] = GuiCreateWindow(0, "BUTTON", "&Fortsetzen", WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON,
                                   0, 0, 10, 10, h, ID_RES, 0);
-        hbtn[2] = GuiCreateWindow(0, "BUTTON", "&L\xF6schen", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
+        hbtn[2] = GuiCreateWindow(0, "BUTTON", "&L\xF6schen", WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON,
                                   0, 0, 10, 10, h, ID_DEL, 0);
         hlist = GuiCreateWindow(0, "LISTBOX", "", WS_CHILD | WS_VISIBLE | WS_BORDER | WS_VSCROLL |
-                                LBS_NOTIFY, 0, 0, 10, 10, h, ID_LIST, 0);
+                                LBS_NOTIFY | WS_TABSTOP, 0, 0, 10, 10, h, ID_LIST, 0);
         return 0;
     case WM_SIZE:
         hmain = h;
@@ -381,6 +406,7 @@ static long mainproc(HWND h, WORD m, WORD wp, DWORD lp)
 
 void main(void)
 {
+    MSG msg;
     if (!GuiInit("PRINTMAN")) {
         puts("PRINTMAN l\x84uft nur in der Oberfl\x84" "che (GUI); in der Befehlszeile: PRINT\r\n");
         DosExit(1);
@@ -397,7 +423,16 @@ void main(void)
     GuiShowWindow(hmain, SW_SHOWNORMAL);
     GuiUpdateWindow(hmain);
     GuiHelpKey(HLP_PRINTMAN);
-    GuiRun();
+    while (GuiGetMessage(&msg, 0, 0, 0)) {
+        if (msg.message == WM_KEYDOWN && msg.wParam == VK_DELETE) {
+            GuiPostMessage(hmain, WM_COMMAND, ID_DEL, 0);
+            continue;
+        }
+        if (GuiIsDialogMessage(hmain, &msg))    /* Tab, Alt+Buchstabe     */
+            continue;
+        GuiTranslateMessage(&msg);
+        GuiDispatchMessage(&msg);
+    }
     GuiTerm();
     DosExit(0);
 }

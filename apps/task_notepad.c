@@ -93,26 +93,30 @@ static void clear(void)
     GuiSendMessage(hed, EM_EMPTYUNDOBUFFER, 0, 0);
 }
 
+static BYTE part;                       /* nur ein Teil ist geladen        */
 static int load(const char *ansi)
 {
     WORD h, n, i, k;
     unsigned long total = 0;
     BYTE cr = 0;
-    scopy(file, ansi, sizeof(file));
-    GuiAnsiToOem(file, ofile);
+    GuiAnsiToOem(ansi, ofile);
     h = DosOpen(ofile);
     if (FAPI_FAILED(h)) {
         GuiMessageBox(hmain, "Die Datei l\xE4\xDFt sich nicht \xF6" "ffnen.", "Notizen",
                       MB_OK | MB_ICONEXCLAMATION);
-        file[0] = 0;
-        title();
+        title();                                /* der alte Text bleibt    */
         return 0;
     }
+    scopy(file, ansi, sizeof(file));
+    part = 0;
     GuiSetCursor(GuiLoadCursor(IDC_WAIT));
+    GuiSendMessage(hed, EM_SETREADONLY, 0, 0);
     clear();
     for (;;) {
         n = DosRead(h, buf, CHUNK);
-        if (FAPI_FAILED(n) || !n)
+        if (FAPI_FAILED(n))
+            part = 2;
+        if (part || !n)
             break;
         for (i = k = 0; i < n; i++) {            /* LF -> CR LF, ^Z = Ende */
             char c = buf[i];
@@ -130,7 +134,7 @@ static int load(const char *ansi)
             GuiMessageBox(hmain, "Die Datei ist zu gro\xDF f\xFCr Notizen (\xFC" "ber 60 KB) - "
                           "nur der Anfang ist geladen, Speichern gesperrt.",
                           "Notizen", MB_OK | MB_ICONEXCLAMATION);
-            GuiSendMessage(hed, EM_SETREADONLY, 1, 0);
+            part = 1;
             break;
         }
         GuiSendMessageStr(hed, EM_REPLACESEL, 0, out);
@@ -138,6 +142,13 @@ static int load(const char *ansi)
             break;
     }
     DosClose(h);
+    if (part != 1 && (part || GuiGetWindowTextLength(hed) != (WORD)total)) {
+        part = 2;                               /* Lesefehler, Nullbytes   */
+        GuiMessageBox(hmain, "Die Datei l\xE4\xDFt sich nicht vollst\xE4ndig zeigen - "
+                      "Speichern gesperrt.", "Notizen", MB_OK | MB_ICONEXCLAMATION);
+    }
+    if (part)
+        GuiSendMessage(hed, EM_SETREADONLY, 1, 0);
     GuiSendMessage(hed, EM_SETSEL, 0, MAKELONG(0, 0));
     GuiSendMessage(hed, EM_SETMODIFY, 0, 0);
     GuiSendMessage(hed, EM_EMPTYUNDOBUFFER, 0, 0);
@@ -149,6 +160,11 @@ static int load(const char *ansi)
 static int save_to(const char *ansi)
 {
     WORD h, len, off, n;
+    if (part) {                                 /* sonst ginge der Rest verloren */
+        GuiMessageBox(hmain, "Nur ein Teil der Datei ist geladen - Speichern ist gesperrt.",
+                      "Notizen", MB_OK | MB_ICONEXCLAMATION);
+        return 0;
+    }
     scopy(line, ansi, sizeof(line));
     GuiAnsiToOem(line, ofile);
     h = DosCreate(ofile);
@@ -163,14 +179,14 @@ static int save_to(const char *ansi)
         if (!n)
             break;
         conv(buf, n, 0);
-        if (DosWrite(h, buf, n) != n) {
-            DosClose(h);
-            GuiMessageBox(hmain, "Fehler beim Schreiben (Datentr\xE4ger voll?).", "Notizen",
-                          MB_OK | MB_ICONEXCLAMATION);
-            return 0;
-        }
+        if (DosWrite(h, buf, n) != n)
+            break;
     }
-    DosClose(h);
+    if (FAPI_FAILED(DosClose(h)) || off < len) {
+        GuiMessageBox(hmain, "Fehler beim Schreiben (Datentr\xE4ger voll?).", "Notizen",
+                      MB_OK | MB_ICONEXCLAMATION);
+        return 0;
+    }
     scopy(file, ansi, sizeof(file));
     GuiSendMessage(hed, EM_SETMODIFY, 0, 0);
     title();
@@ -179,6 +195,8 @@ static int save_to(const char *ansi)
 
 static int save_as(void)
 {
+    if (part)
+        return save_to(file);                   /* Meldung                 */
     scopy(line, file, sizeof(line));
     if (!GuiFileDialog(hmain, 1, "Speichern unter", FILTER, line, sizeof(line)) || !line[0])
         return 0;
@@ -461,6 +479,7 @@ static long mainproc(HWND h, WORD m, WORD wp, DWORD lp)
         case ID_NEU:
             if (ask_save()) {
                 clear();
+                part = 0;
                 GuiSendMessage(hed, EM_SETREADONLY, 0, 0);
                 file[0] = 0;
                 title();
@@ -469,10 +488,8 @@ static long mainproc(HWND h, WORD m, WORD wp, DWORD lp)
         case ID_OEFFNEN:
             if (ask_save()) {
                 line[0] = 0;
-                if (GuiFileDialog(h, 0, "\xD6" "ffnen", FILTER, line, sizeof(line)) && line[0]) {
-                    GuiSendMessage(hed, EM_SETREADONLY, 0, 0);
+                if (GuiFileDialog(h, 0, "\xD6" "ffnen", FILTER, line, sizeof(line)) && line[0])
                     load(line);
-                }
             }
             return 0;
         case ID_SPEICH: save(); return 0;
@@ -509,7 +526,6 @@ static long mainproc(HWND h, WORD m, WORD wp, DWORD lp)
         if (GuiDropGet(wp, nm, sizeof(nm)) && ask_save()) {
             GuiSetFocus(hed);                   /* nach vorn             */
             GuiOemToAnsi(nm, line);
-            GuiSendMessage(hed, EM_SETREADONLY, 0, 0);
             load(line);
         }
         return 0;
@@ -578,6 +594,8 @@ void main(void)
     GuiDropAccept(hmain, 1);
     DosGetArgs(args);
     a = skip(args);
+    if (*a == '"')                      /* "C:\Lange Datei.TXT"          */
+        word(a, a, FAPI_ARGLEN);
     if (*a) {
         GuiOemToAnsi(a, line);                  /* Befehlszeile ist OEM  */
         load(line);

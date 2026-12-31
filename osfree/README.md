@@ -54,6 +54,13 @@ sind unverändert übernommen bis auf die Stellen, die im Dateikopf als
   Zeichnungen aus `tools/mkicons.py` (`REVERSI`, `WINMINE`, `CARDFILE`);
   `rc/winemine.ico` ist entfallen (WINMINE.EXE 84 -> 17 KB).
 
+- 31.12.2026 (Durchsicht): Kartei fragt beim Herunterfahren nach dem
+  Speichern, verliert bei Speichermangel keinen Text, sucht auch in
+  gerade Getipptem; Paintbrush löscht beim Ausschneiden nur nach
+  gelungenem Kopieren und nimmt schnelle Rechtsklicks; beide öffnen
+  Dateien mit Leerzeichen im Namen (Befehlszeile in Anführungszeichen)
+  und merken sich den ganzen Pfad.
+
 Eigener Code (GPL-2.0-or-later): `w16libc.c` (die paar C-Funktionen,
 die die Programme brauchen: `malloc` über `LocalAlloc`, `sprintf` über
 `wvsprintf`, Zeichenketten, `rand`, `sscanf` für `%lx`) und

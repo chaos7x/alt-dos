@@ -1264,7 +1264,8 @@ static short report(const char *file)
             out("\r\n");
         }
     }
-    DosClose(rf);
+    if (FAPI_FAILED(DosClose(rf)))
+        rbad = 1;
     return !rbad;
 }
 
@@ -1427,14 +1428,15 @@ static void props(void)
 }
 static void save_report(void)
 {
-    static char f[130];
+    static char f[130], o[130];
     short ok;
     scpy(f, "SYSINFO.TXT", sizeof(f));
     if (!GuiFileDialog(hmain, 1, "Bericht speichern", "Textdateien (*.TXT)|*.TXT|Alle Dateien (*.*)|*.*",
                        f, sizeof(f)) || !f[0])
         return;
     GuiSetCursor(GuiLoadCursor(IDC_WAIT));
-    ok = report(f);
+    GuiAnsiToOem(f, o);                 /* der Dialog liefert ANSI       */
+    ok = report(o);
     build(pg, 1);
     sums();
     GuiInvalidateRect(hlist, 0, 0);

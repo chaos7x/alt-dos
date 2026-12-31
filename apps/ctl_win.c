@@ -595,10 +595,9 @@ static void il_ed(struct dlgb *d, short x, short y, short w, WORD id)
 static void a_land(void)
 {
     struct dlgb d;
-    WORD i, oc, ot, y0;
+    WORD i, oc, y0;
     char *p;
     oc = GuiGetProfileInt("WIN.INI", "intl", "iCountry", ctry.code);
-    ot = ctry.code;                             /* aus der CONFIG.SYS     */
     l_sel = CTRY_DE;
     for (i = 0; i < CTRY_N; i++)
         if (ctry_tab[i].code == oc)
@@ -677,13 +676,14 @@ static void a_land(void)
     il_put("sCurrency", il.sym);
     il_num("iCurrency", il.cur);
     il_num("iCurrDigits", il.curd);
-    il_num("iNegCurr", il.cur == 3 ? 8 : il.cur == 1 ? 5 : 1);
+    il_num("iNegCurr", il.cur == 3 ? 8 : il.cur == 2 ? 9 : il.cur == 1 ? 5 : 1);
     il_put("sList", il.list);
     il_num("iMeasure", il.ms);
     GuiSendMessageStr(0xFFFF, WM_WININICHANGE, 0, "intl");
-    if (i == ot)
+    /* mit der CONFIG.SYS vergleichen, nicht mit dem laufenden System */
+    if ((i = cfg_country(i)) == 2)
         return;
-    if (!cfg_country(i))
+    if (!i)
         GuiMessageBox(hmain, "CONFIG.SYS l\xE4\xDF" "t sich nicht schreiben.",
                       "L\xE4ndereinstellungen", MB_OK | MB_ICONEXCLAMATION);
     else
@@ -753,6 +753,7 @@ static void port_load(void)
         pc[n].prot = !*s ? 0 : upc(s[1]) == 'X' ? 1 : upc(s[1]) == 'P' ? 2 : 0;
     }
 }
+static BYTE p_new[sizeof(pc) / sizeof(pc[0])];   /* im Dialog geaendert    */
 static void port_show(HWND h)
 {
     char *p;
@@ -806,6 +807,8 @@ static long d_port(HWND h, WORD m, WORD wp, DWORD lp)
     if (HIWORD(lp) == CBN_SELCHANGE && wp >= 11 && wp <= 16) {
         if ((i = cb_cur(h, wp)) < 0)
             return 1;
+        if (wp != 11)
+            p_new[p_cur] = 1;
         switch (wp) {
         case 11: p_cur = i; port_show(h); break;
         case 12: pc[p_cur].baud = (BYTE)i; break;
@@ -830,6 +833,8 @@ static void a_port(void)
     short n;
     char key[8];
     port_load();
+    for (n = 0; n < sizeof(p_new); n++)
+        p_new[n] = 0;
     DlgBegin(&d, tpl, sizeof(tpl), WS_POPUP | WS_CAPTION | WS_SYSMENU, -1, -1, 176, 142,
              "Anschl\xFCsse");
     LBL(8, 8, 60, "&Anschluss:");
@@ -850,6 +855,8 @@ static void a_port(void)
         return;
     for (n = 0; n < p_n; n++) {
         static char old[40];
+        if (!p_new[n])                          /* nicht angefasst        */
+            continue;
         scpy(line, baud_t[pc[n].baud], 40);
         scat(line, ",");
         one(tmp, "noems"[pc[n].par]);

@@ -587,6 +587,8 @@ void main(void)
     GuiUpdateWindow(hmain);
     DosGetArgs(args);
     a = skip(args);
+    if (*a == '"')                      /* "C:\Lange Datei.MP3"          */
+        word(a, a, FAPI_ARGLEN);
     if (*a) {
         if (abs_path(a, full))          /* der Server hat ein anderes    */
             scopy(full, a, sizeof(full));  /* aktuelles Verzeichnis      */
