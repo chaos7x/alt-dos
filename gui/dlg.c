@@ -1642,8 +1642,14 @@ static int st95(HWND h, struct wnd FAR *w, WORD m, WORD wp, DWORD lp, LONG FAR *
    verlangt war (R_DLG "Symbol.*"): Excel 5 legt es mit 0 x 0 an */
 static void ic_size(HWND h, struct wnd FAR *w)
 {
-    if (!(is_w32(w) && (w->style & 0x0200)))    /* SS_CENTERIMAGE        */
-        SetWindowPos(h, 0, 0, 0, 32, 32, 0x0016);
+    WORD ic = *(WORD FAR *)w->extra, cx = 32, cy = 32;  /* fehlt es: 32  */
+    if (is_w32(w) && (w->style & 0x0200))       /* SS_CENTERIMAGE        */
+        return;
+    if (icon_is(ic)) {                          /* Info-Fenster: 64 x 64 */
+        cx = ((WORD FAR *)MKFP(ic, 0))[2];
+        cy = ((WORD FAR *)MKFP(ic, 0))[3];
+    }
+    SetWindowPos(h, 0, 0, 0, cx, cy, 0x0016);
 }
 LONG WPROC static_proc(HWND h, WORD m, WORD wp, DWORD lp)
 {
