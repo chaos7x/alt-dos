@@ -795,6 +795,7 @@ void  mm_pump_b(int busy);                       /* ebenso, Programme liefen */
 void  mm_task(int t);                            /* GetMessage: Rueckrufe */
 int   mm_has_work(int t);
 void  mm_task_end(int t);
+void  vid_task_end(int t);              /* msvideo.c                      */
 void  mm_task_move(int t, int p);      /* Thread t -> Programm p         */
 void  mm_task(int t);                   /* faellige Rueckrufe             */
 int   mm_has_work(int t);

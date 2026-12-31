@@ -464,6 +464,16 @@ zweite sieht ihn nicht und bekommt beim zweiten Video DEVICE_OPEN, 0
 Fehler; nicht in MMTEST übernommen, Diskette 2 ist voll); Medienwiedergabe
 mit mehreren Videos nacheinander unverändert.
 
+### Mehrere Klangdateien zugleich (31.12.2026)
+
+WAV- und MIDI-Dateien sind seitdem je Gerät geführt (`struct mwst`, `struct
+sqst` in `gui/mm.h`): mehrere dürfen offen sein, auch in verschiedenen
+Programmen; es spielt eine zur Zeit. Verhalten, Meldungen und Fehlernummern
+sind mit der Messreihe R_MM (`gui/demo/r_mm.c`) an Windows 3.11 mit Sound
+Blaster 16 gemessen. Gewollt anders: der Sequencer rechnet nur in
+Millisekunden (kein Songzeiger, kein SMPTE, kein Tempo zum Einstellen),
+und waveOut nimmt auch Formate, die AT-DOS selbst umrechnet.
+
 ### Oberfläche neben einem Video (22.12.2026)
 
 Fund des Nutzers (86Box, P3B-F mit Millennium, 1024×768 True Color):

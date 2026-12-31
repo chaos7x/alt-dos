@@ -666,6 +666,32 @@ gleich, 21 gewollt anders oder ohne Bedeutung, keiner ungeklärt), alt gegen neu
 übrigen Reihen, der Typbibliothek von Excel 5, einer Excel-Tabelle in Word 6 (einbetten, kopieren,
 sichern, wieder öffnen, bearbeiten) und PowerPoint 4, R_OL2 auch in 86Box (386DX/40 mit 4 MB).
 
+Teil 26 (31.12.2026), Klang, MIDI, Video und Windows Sockets, gegen ein echtes
+Windows 3.11 mit Sound Blaster 16:
+- Mehrere WAV- und MIDI-Dateien dürfen gleichzeitig offen sein; bisher bekam das zweite Programm
+  einen Fehler.
+- Klangdateien mit ungerader Länge ließen das Programm hängen, Klänge aus dem Speicher über
+  64 KB und Klänge aus Ressourcen eines Programms gingen nicht. Endet ein Programm, hört sein
+  Klang auf.
+- Aufnahme: Puffer über 64 KB, mehr als acht Puffer, Anhalten und Weitermachen, Aufnahme in die
+  gerade gespielte Datei, volle Platte. Wer beim Öffnen kein Format angibt, bekommt einen Fehler
+  statt einer Schutzverletzung (zeigte sich nur in 86Box, QEMU lässt den Zugriff durch).
+- MIDI-Dateien bis knapp 64 KB (bisher 32 KB), Tempo bei SMPTE-Dateien, wiederkehrende Zeitgeber
+  laufen auf Dauer nicht mehr nach.
+- MCI-Befehle: Benachrichtigungen (abgebrochen, ersetzt), Fehlernummern und Bereiche wie Windows.
+- Video: AVI-Dateien mit einem Füllstück vor dem ersten Bild zeigten Bildmüll; RLE8 und MS
+  Video 1 an den Rändern. Endet ein Programm, werden seine Dekoder und Zeichengriffe frei.
+- Windows Sockets: Während ein Programm auf das Netz wartet, bleibt sein Fenster bedienbar
+  (Nachrichten werden zugestellt wie unter Windows); angenommene Verbindungen erben den
+  nicht wartenden Betrieb, ein zweites `connect` meldet das Ergebnis, leere UDP-Pakete gelten nicht mehr
+  als Ende der Verbindung.
+- `PLAY`: Eine beschädigte VOC-Datei hielt das ganze System an.
+
+Geprüft in QEMU gegen Windows 3.11 mit der neuen Messreihe R_MM (399 Werte gleich, 97
+gewollt anders oder ohne Bedeutung, keiner ungeklärt), alt gegen neu mit allen übrigen Reihen,
+Videoprogrammen und einem neuen WinSock-Prüfprogramm (34 Werte), R_MM und MMTEST samt Aufnahme
+auch in 86Box (386DX/40 mit 4 MB und P3B-F, Sound Blaster 16).
+
 AT-DOS 6.8.2 zur Prüfung (Entscheidung des Nutzers, 29.12.2026: „Ja, beide als
 Testfassung“, zusammen mit 5.8.1): Zweig `6.8` = 6.8.1 plus die Härtung der
 Netzprogramme von `main` (7bc3923c, 22e220c8, 35d24f8e, 9ce95e76, 6bb10060),

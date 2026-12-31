@@ -53,6 +53,7 @@ teilen sich Zwischendateien).
 | `gui/w311ein.sh WINDOWS-ORDNER DOS1.img ZIEL` | richtet das eigene Windows 3.11 ohne Eingabe in QEMU ein (rund eine Minute): `win.img`, `boot.img` | QEMU |
 | `W311=win.img DOS=boot.img gui/w311.sh NAME R_GD2 …` | dieselben Reihen unter echtem Windows 3.11, liefert neue Sollwerte | QEMU |
 | `gui/prog.sh NAME druck.c` (oder `zweidlg.c`) | Druckausgaben aller sieben Drucker samt zwei Aufträgen zugleich; zwei Programme mit offenen Standarddialogen | QEMU |
+| `NETZ=1 gui/prog.sh NAME wsock.c` | Windows Sockets: Verbinden, Annehmen, Warten mit Fenster, UDP; hinter jedem Wert steht der erwartete | QEMU |
 | `cmd/stapel.sh NAME` | Stapelsprache der CMD (Blöcke, `CALL :Marke`, `%~`, `2>`) gegen `cmd/soll/`, Eingabezeile und Verlauf als Bilder; `SOLL=neu` schreibt die Sollwerte neu | QEMU |
 | `cmd/grafik.sh` | grafische Programme aus CMD ohne und mit laufender Oberfläche und über SSH: Bilder ansehen | QEMU |
 | `cmd/voll.sh NAME` | FM (Verschieben mit „Nein“, Ordner in sich selbst, leere Diskette), EDIT, LESS, MSD per Tasten, Dateibefehle der CMD mit `bat/DT.CMD` (Soll steht in den Zeilen `==`) | QEMU, Bilder ansehen |
@@ -157,6 +158,15 @@ liegt nicht bei und kommt nie ins Repository, jeder nimmt sein eigenes:
   `REGEDIT /S OLE2.REG` aufrufen und `SHARE.EXE` (mit EXPAND aus `SHARE.EX_` von
   den DOS-Disketten) nach `C:\` legen; `w311.sh` startet SHARE dann selbst.
   `ARG=" /3"` lässt von R_OL2 nur einen Teil laufen.
+- Die Reihe R_MM braucht Klang: eine Kopie der Platte mit den Treibern aus Windows
+  3.11 in `WINDOWS\SYSTEM` (`SNDBLST2.DRV SNDBLST.DRV MSADLIB.DRV VSBD.386
+  VADLIBD.386`) und in der `SYSTEM.INI` `[drivers]` `wave=sndblst2.drv`,
+  `midi=msadlib.drv`, `[386Enh]` `device=vsbd.386` und `device=vadlibd.386`,
+  `[sndblst.drv]` und `[sndblst2.drv]` je `port=220`, `int=7`, dazu
+  `[mciseq.drv]` `disablewarning=true` in `SYSTEM.INI` und `WIN.INI`; QEMU mit
+  `QX="-audiodev none,id=a -device sb16,audiodev=a,irq=7 -device adlib,audiodev=a"`.
+  Unter AT-DOS schaltet `w16.sh` den Klang selbst ein. Aufnehmen kann nur 86Box
+  (`[Sound]` `sndcard = sb16`, `sound_input_enabled = 1` als `CFG2=`).
 - Am einfachsten mit `gui/w311ein.sh` und `gui/w311.sh` (Tabelle oben): nur der
   Ordner mit den Windows-Dateien und das Abbild von DOS-Diskette 1 sind nötig.
 - Von Hand: Platte 127 MB (260/16/63), FAT16; von Diskette 1 starten, `FDISK /MBR`,

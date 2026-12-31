@@ -1349,7 +1349,9 @@ short RDRENTRY(struct rdr_req *r)
             break;
         default:                        /* Strom                             */
             n = r->bufsize;
-            if (n > s->end - s->gpos)
+            if (s->gpos >= s->end)
+                n = 0;
+            else if (n > s->end - s->gpos)
                 n = (unsigned)(s->end - s->gpos);
             n = n ? rd(s, s->gpos, r->buf, n) : 0;
             s->gpos += n;

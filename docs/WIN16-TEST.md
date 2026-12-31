@@ -127,10 +127,11 @@ Begründung in `tests/win16/abweich.txt`.
 | R_KR2 | KERNEL, zweite Reihe: globaler Speicher, Dateien, OpenFile, Suche, INT 21h, lokale Halde, Zwischenablage (30.12.2026) | 155 | 5 | 0 |
 | R_PR2 | Standarddialoge, Druckdialog, Druckaufträge, TrueType-Testschrift `R_ZUS.TTF` aus `tools/mkttf.py` (31.12.2026) | 300 | 38 | 0 |
 | R_OL2 | OLE 2: Verbunddateien, Medien, Bildspeicher, Benachrichtigungen, Moniker, Datum (31.12.2026) | 414 | 18 | 0 |
+| R_MM | Multimedia: mmio, WAV, MIDI, Zeitgeber, MCI als Text und als Befehl (31.12.2026) | 399 | 97 | 0 |
 | R_STG | OLE 2: Verbunddateien, Registrierung (Soll seit 31.12.2026) | 150 | 3 | 0 |
 | R_LIB | Startcode und Ende von DLLs (LibEntry, WEP), Nummern, Ressourcen, Klassen | 28 | 0 | 0 |
 | R_WAIT | Was WaitMessage weckt, TaskSwitch, Fokus neben einem aktiven fremden Programm, Zeitgeber | 52 | 0 | 0 |
-| **Summe** | | **9.862** | **205** | **0** |
+| **Summe** | | **10.261** | **302** | **0** |
 
 Die letzten 20 ungeklärten Werte (Ellipsen mit breitem Stift) sind seit
 24.12.2026 erledigt (Abschnitte „Ringe“ und „Bögen“ unter „Stand Stufe 4“).

@@ -193,11 +193,30 @@ static BYTE ready(WORD h, BYTE want)
     return wx.sl.e[0].ready;
 }
 
+/* Vorgabe ohne eigenen Haken, wie in Windows Sockets 1.1 beschrieben: eine
+   Nachricht abholen und verteilen, sonst zeichnet das Programm nicht,
+   solange es wartet. WM_QUIT bleibt stehen und bricht das Warten ab */
+BOOL API TranslateMessage(const MSG FAR *m);
+BOOL API PeekMessage(MSG FAR *m, HWND h, WORD lo, WORD hi, WORD rem);
+static BOOL def_hook(struct wtk FAR *k)
+{
+    MSG m;
+    if (!PeekMessage(&m, 0, 0, 0, 1))           /* PM_REMOVE            */
+        return 0;
+    if (m.message == 0x0012) {                  /* WM_QUIT              */
+        PostQuitMessage((short)m.wParam);
+        k->cancel = 1;
+        return 0;
+    }
+    TranslateMessage(&m);
+    DispatchMessage(&m);
+    return 1;
+}
 /* Blockier-Haken des Programms: ruft ihn, solange er Arbeit meldet */
 static void run_hook(struct wtk FAR *k, short most)
 {
     while (most-- && (k->hook ? (BOOL)call16f(k->hook, 0, 0, (const WORD FAR *)0) :
-                      k->hook32 ? (BOOL)ws_call32(k->hook32) : 0))
+                      k->hook32 ? (BOOL)ws_call32(k->hook32) : def_hook(k)))
         ;
 }
 void ws_sethook32(DWORD proc, DWORD (*call)(DWORD))
@@ -536,7 +555,7 @@ WORD API ws_accept(WORD s, BYTE FAR *a, short FAR *len)
     ws[i].ahwnd = w->ahwnd;                     /* erbt WSAAsyncSelect  */
     ws[i].amsg = w->amsg;
     ws[i].aev = w->aev;
-    ws[i].last = SEL_WRITE;                     /* verbunden: FD_WRITE nicht nochmal */
+    ws[i].fl = w->fl & WF_NB;                   /* ebenso; FD_WRITE folgt */
     wx.io.h = r;
     wx.io.len = SO_NONBLOCK;
     wx.io.flags = 1;
@@ -558,8 +577,12 @@ short API ws_connect(WORD s, const BYTE FAR *a, short len)
         seterr(WSAEAFNOSUPPORT);
         return SOCKET_ERROR;
     }
-    if (w->fl & WF_CONN) {
-        seterr(WSAEALREADY);
+    if (w->fl & WF_CONN) {                      /* laeuft noch? Mit FD_CONNECT
+                                                   meldet es ws_one       */
+        BYTE q = (w->aev & FD_CONNECT) ? 0 : ready(s, SEL_WRITE);
+        if (q)
+            w->fl &= ~WF_CONN;
+        seterr(q & SEL_ERR ? WSAECONNREFUSED : q ? WSAEISCONN : WSAEALREADY);
         return SOCKET_ERROR;
     }
     sa_in(a, len);
@@ -609,7 +632,7 @@ static short xfer(WORD s, BYTE FAR *b, short n, short fl, const BYTE FAR *to,
         seterr(WSAESHUTDOWN);
         return SOCKET_ERROR;
     }
-    if ((w->fl & WF_UDP) && (WORD)n > WBUF) {
+    if (send && (w->fl & WF_UDP) && (WORD)n > WBUF) {
         seterr(WSAEMSGSIZE);
         return SOCKET_ERROR;
     }
@@ -780,7 +803,10 @@ short API getsockopt(WORD s, short lvl, short opt, LPSTR v, short FAR *len)
         case SO_TYPE:       val = (w->fl & WF_UDP) ? SOCK_DGRAM : SOCK_STREAM; break;
         case SO_SNDBUF:
         case SO_RCVBUF:     val = 4096; break;
-        case SO_ERROR:      val = (ready(s, 0) & SEL_ERR) ? WSAECONNRESET : 0; break;
+        case SO_ERROR:
+            if (ready(s, 0) & SEL_ERR)
+                val = (w->fl & WF_CONN) ? WSAECONNREFUSED : WSAECONNRESET;
+            break;
         case SO_LINGER:
             if (*len >= 4) {
                 *(DWORD FAR *)v = 0;
@@ -848,8 +874,12 @@ short API ws_select(short nfds, struct fdset FAR *rd, struct fdset FAR *wr,
     DWORD t0 = GetTickCount(), lim = 0xFFFFFFFFUL;
     WORD i, cnt;
     (void)nfds;
-    if (!k->up) {
+    if (!WP->up) {
         seterr(WSANOTINITIALISED);
+        return SOCKET_ERROR;
+    }
+    if (k->blk) {                               /* aus dem Blockier-Haken */
+        seterr(WSAEINPROGRESS);
         return SOCKET_ERROR;
     }
     if (tv)
@@ -1443,7 +1473,7 @@ static void ws_one(struct wsock FAR *w)
             wx.io.flags = MSG_PEEK;
             wx.io.timeout = 0;
             k = net(NET_RECV, WOFF(io), sizeof(wx.io));
-            if (k == 0 || (r & SEL_ERR)) {
+            if ((k == 0 && !(w->fl & WF_UDP)) || (r & SEL_ERR)) {
                 if (!(w->fl & WF_CLOSED)) {
                     w->fl |= WF_CLOSED;
                     ev |= FD_CLOSE;

@@ -26,6 +26,8 @@
  * Zustand in einem eigenen Segment (DGROUP der GUI ist knapp).
  */
 #include "mm.h"
+BOOL API IsWindow(HWND h);
+BOOL API PostAppMessage(WORD t, WORD m, WORD wp, DWORD lp);
 #include "wavedec.h"
 
 WORD mm_sel;
@@ -249,22 +251,9 @@ void mm_cbfire(DWORD cb, DWORD flags, int t, WORD h, WORD msg, DWORD inst, DWORD
         if (LOWORD(cb))
             post_msg(LOWORD(cb), msg, h, p1);
         break;
-    case CALLBACK_TASK: {
-        int k = (int)LOWORD(cb) - 1;
-        struct wtask *w;
-        if (k < 0 || k >= NWT || !wt[k].used)
-            break;
-        w = &wt[k];
-        if ((WORD)(w->qt + 1) % NQ == w->qh)
-            break;
-        TQ(w)[w->qt].hwnd = 0;
-        TQ(w)[w->qt].message = msg;
-        TQ(w)[w->qt].wParam = h;
-        TQ(w)[w->qt].lParam = p1;
-        TQ(w)[w->qt].time = 0;
-        w->qt = (w->qt + 1) % NQ;
+    case CALLBACK_TASK:                 /* HTASK wie von GetCurrentTask  */
+        PostAppMessage(LOWORD(cb), msg, h, p1);
         break;
-    }
     case CALLBACK_FUNCTION:
         if (cb && S->qn < NCB && t >= 0) {
             struct mmcb FAR *c = &S->q[S->qn++];
@@ -288,7 +277,7 @@ void mm_cbcall(DWORD fn, WORD h, WORD msg, DWORD inst, DWORD p1, DWORD p2, int t
 #define NTE 8
 #define TIME_PERIODIC 1
 #define TIMERR_NOCANDO 97
-static struct { DWORD fn, user; WORD per, due; BYTE on, rep, t; } te[NTE];
+static struct { DWORD fn, user, due; WORD per; BYTE on, rep, t; } te[NTE];
 static int te_due(int t, int run);
 void mm_task(int t)
 {
@@ -357,6 +346,23 @@ static void wo_pump(void)
         if ((DWORD)off + left > 0x10000UL)
             left = 0x10000UL - off;
         if (left) {
+            if (left < S->align && !S->dec) {   /* Bruchstueck eines Werts */
+                if (h->dwBufferLength - S->wpos >= S->align) {
+                    WORD FAR *z = (WORD FAR *)S->buf;   /* ueber die Kante */
+                    BYTE FAR *q = MKFP(SELOF(h->lpData) + HIWORD(at) * 8, off);
+                    BYTE i;
+                    for (i = 0; i < S->align; i++)
+                        ((BYTE FAR *)z)[i] = i < left ? q[i] :
+                            ((BYTE FAR *)MKFP(SELOF(h->lpData) + (HIWORD(at) + 1) * 8, 0))[i - (WORD)left];
+                    if (!st_write(mm_sel, OFFOF(S->buf), S->align))
+                        return;
+                    S->wpos += S->align;
+                } else
+                    S->wpos = h->dwBufferLength;        /* Rest am Ende  */
+                if (S->wpos < h->dwBufferLength)
+                    continue;
+                goto voll;
+            }
             n = st_write(SELOF(h->lpData) + HIWORD(at) * 8, off, (WORD)left);
             if (!n)
                 return;                 /* Vorrat voll */
@@ -364,6 +370,7 @@ static void wo_pump(void)
             if (S->wpos < h->dwBufferLength)
                 continue;
         }
+    voll:
         /* Puffer ganz geschrieben: Schleife? */
         if (h->dwFlags & WHDR_BEGINLOOP) {
             S->loopstart = h;
@@ -416,10 +423,12 @@ static WORD waveOutOpen_u(WORD FAR *ph, WORD dev, const WAVEFMT FAR *f,
         return MMSYSERR_BADDEVICEID;
     if (!waveOutGetNumDevs())
         return MMSYSERR_NODRIVER;
-    if (mm_fmtany(f))
+    if (!f || mm_fmtany(f))
         return WAVERR_BADFORMAT;
     if (flags & WAVE_FORMAT_QUERY)
         return 0;
+    if ((flags & CALLBACK_TYPEMASK) == CALLBACK_WINDOW && !IsWindow(LOWORD(cb)))
+        return MMSYSERR_INVALPARAM;
     if (S->wo_open || S->owner >= 3)
         return MMSYSERR_ALLOCATED;
     if (S->owner == 2) {                        /* sndPlaySound weicht     */
@@ -486,9 +495,10 @@ WORD API waveOutClose(WORD h)
 }
 WORD API waveOutPrepareHeader(WORD h, LPWAVEHDR w, WORD sz)
 {
-    (void)sz;
     if (!wo_ok(h))
         return MMSYSERR_INVALHANDLE;
+    if (!w || sz < sizeof(WAVEHDR))
+        return MMSYSERR_INVALPARAM;
     w->dwFlags |= WHDR_PREPARED;
     return 0;
 }
@@ -497,6 +507,8 @@ WORD API waveOutUnprepareHeader(WORD h, LPWAVEHDR w, WORD sz)
     (void)sz;
     if (!wo_ok(h))
         return MMSYSERR_INVALHANDLE;
+    if (!w)
+        return MMSYSERR_INVALPARAM;
     if (w->dwFlags & WHDR_INQUEUE)
         return WAVERR_STILLPLAYING;
     w->dwFlags &= ~WHDR_PREPARED;
@@ -507,8 +519,12 @@ static WORD waveOutWrite_u(WORD h, LPWAVEHDR w, WORD sz)
     (void)sz;
     if (!wo_ok(h))
         return MMSYSERR_INVALHANDLE;
+    if (!w)
+        return MMSYSERR_INVALPARAM;
     if (!(w->dwFlags & WHDR_PREPARED))
         return WAVERR_UNPREPARED;
+    if (w->dwFlags & WHDR_INQUEUE)      /* steht schon in der Schlange   */
+        return WAVERR_STILLPLAYING;
     w->dwFlags = (w->dwFlags & ~WHDR_DONE) | WHDR_INQUEUE;
     w->lpNext = 0;
     w->reserved = 0;
@@ -568,7 +584,10 @@ WORD API waveOutBreakLoop(WORD h)
 {
     if (!wo_ok(h))
         return MMSYSERR_INVALHANDLE;
-    S->loops = 1;
+    mm_lock();
+    if (S->loopstart)                   /* sonst liefe die naechste      */
+        S->loops = 1;                   /* Schleife nur einmal           */
+    mm_unlock();
     return 0;
 }
 static WORD waveOutGetPosition_u(WORD h, void FAR *mt, WORD sz)
@@ -601,7 +620,8 @@ WORD API waveOutGetPosition(WORD h, void FAR *mt, WORD sz)
 WORD API waveOutGetVolume(WORD dev, DWORD FAR *v)
 {
     WORD x = fapi_call(NKD_AUDIO, AUD_MIXER, AUDMIX_WAVE, 0xFFFF);
-    (void)dev;
+    if (dev && dev != 0xFFFF && dev != HWO)
+        return MMSYSERR_BADDEVICEID;
     if (NK_FAILED(x))
         x = 100;
     x = (WORD)((DWORD)x * 0xFFFF / 100);
@@ -611,7 +631,8 @@ WORD API waveOutGetVolume(WORD dev, DWORD FAR *v)
 WORD API waveOutSetVolume(WORD dev, DWORD v)
 {
     WORD l = LOWORD(v), r = HIWORD(v);
-    (void)dev;
+    if (dev && dev != 0xFFFF && dev != HWO)
+        return MMSYSERR_BADDEVICEID;
     fapi_call(NKD_AUDIO, AUD_MIXER, AUDMIX_WAVE, (WORD)(((DWORD)(l > r ? l : r) * 100) / 0xFFFF));
     return 0;
 }
@@ -703,16 +724,17 @@ static void wi_take(WORD n)
     while (n && S->wi_head && S->wi_dn < NWID) {
         LPWAVEHDR h = S->wi_head;
         DWORD left = h->dwBufferLength - h->dwBytesRecorded;
-        WORD o = OFFOF(h->lpData) + (WORD)h->dwBytesRecorded;
+        DWORD at = OFFOF(h->lpData) + h->dwBytesRecorded;   /* __AHINCR 8 */
+        WORD o = LOWORD(at);
         k = left < n ? (WORD)left : n;
-        if ((DWORD)o + k > 0x10000UL)           /* Puffer ueber 64 KB: Rest */
-            k = (WORD)(0x10000UL - o);          /* gilt als voll        */
-        fmemcpy(MKFP(SELOF(h->lpData), o), MKFP(wi_sel, off), k);
+        if ((DWORD)o + k > 0x10000UL)
+            k = (WORD)(0x10000UL - o);
+        fmemcpy(MKFP(SELOF(h->lpData) + HIWORD(at) * 8, o), MKFP(wi_sel, off), k);
         h->dwBytesRecorded += k;
         S->wi_bytes += k;
         off += k;
         n -= k;
-        if (h->dwBytesRecorded >= h->dwBufferLength || !k) {
+        if (h->dwBytesRecorded >= h->dwBufferLength) {
             S->wi_head = h->lpNext;
             if (!S->wi_head)
                 S->wi_tail = 0;
@@ -800,15 +822,18 @@ static void wi_kstop(void)
         fapi_call(NKD_AUDIO, AUD_RECCLOSE, 0, 0);
     }
 }
+static void wi_retire(void);
 /* alle Puffer zurueck (waveInReset/Close/Task-Ende): als fertig melden */
 static void wi_flush(void)
 {
-    while (S->wi_head && S->wi_dn < NWID) {
+    while (S->wi_head) {
         LPWAVEHDR h = S->wi_head;
+        if (S->wi_dn == NWID)           /* Platz schaffen, Reihe bleibt  */
+            wi_retire();
         S->wi_head = h->lpNext;
         S->wi_dq[S->wi_dn++] = h;
     }
-    S->wi_head = S->wi_tail = 0;
+    S->wi_tail = 0;
 }
 /* Hauptschleife: MM_WIM_DATA */
 static void mr_data(LPWAVEHDR h);
@@ -835,10 +860,12 @@ static WORD waveInOpen_u(WORD FAR *ph, WORD dev, const PCMWAVEFORMAT FAR *f,
         return MMSYSERR_BADDEVICEID;
     if (!waveInGetNumDevs())
         return MMSYSERR_NODRIVER;
-    if (fmt_ok(f))
+    if (!f || fmt_ok(f))
         return WAVERR_BADFORMAT;
     if (flags & WAVE_FORMAT_QUERY)
         return 0;
+    if ((flags & CALLBACK_TYPEMASK) == CALLBACK_WINDOW && !IsWindow(LOWORD(cb)))
+        return MMSYSERR_INVALPARAM;
     if (S->wi_open)
         return MMSYSERR_ALLOCATED;
     if (!wi_thr_start())
@@ -903,9 +930,10 @@ WORD API waveInClose(WORD h)
 }
 WORD API waveInPrepareHeader(WORD h, LPWAVEHDR w, WORD s)
 {
-    (void)s;
     if (!wi_ok(h))
         return MMSYSERR_INVALHANDLE;
+    if (!w || s < sizeof(WAVEHDR))
+        return MMSYSERR_INVALPARAM;
     w->dwFlags |= WHDR_PREPARED;
     return 0;
 }
@@ -914,6 +942,8 @@ WORD API waveInUnprepareHeader(WORD h, LPWAVEHDR w, WORD s)
     (void)s;
     if (!wi_ok(h))
         return MMSYSERR_INVALHANDLE;
+    if (!w)
+        return MMSYSERR_INVALPARAM;
     if (w->dwFlags & WHDR_INQUEUE)
         return WAVERR_STILLPLAYING;
     w->dwFlags &= ~WHDR_PREPARED;
@@ -924,8 +954,12 @@ WORD API waveInAddBuffer(WORD h, LPWAVEHDR w, WORD s)
     (void)s;
     if (!wi_ok(h))
         return MMSYSERR_INVALHANDLE;
+    if (!w)
+        return MMSYSERR_INVALPARAM;
     if (!(w->dwFlags & WHDR_PREPARED))
         return WAVERR_UNPREPARED;
+    if (w->dwFlags & WHDR_INQUEUE)
+        return WAVERR_STILLPLAYING;
     mm_lock();
     w->dwFlags = (w->dwFlags & ~WHDR_DONE) | WHDR_INQUEUE;
     w->dwBytesRecorded = 0;
@@ -959,8 +993,10 @@ WORD API waveInStop(WORD h)
     mm_lock();
     S->wi_run = 0;
     wi_kstop();
-    if (S->wi_head && S->wi_head->dwBytesRecorded && S->wi_dn < NWID) {
+    if (S->wi_head && S->wi_head->dwBytesRecorded) {
         LPWAVEHDR w = S->wi_head;
+        if (S->wi_dn == NWID)
+            wi_retire();
         S->wi_head = w->lpNext;
         if (!S->wi_head)
             S->wi_tail = 0;
@@ -992,7 +1028,7 @@ WORD API waveInGetPosition(WORD h, void FAR *mt, WORD sz)
     b = S->wi_bytes;
     bps = S->wi_f.nSamplesPerSec * S->wi_f.nChannels * (S->wi_f.wBitsPerSample >> 3);
     if (t[0] == 1)
-        *(DWORD FAR *)(t + 1) = bps ? b * 10 / (bps / 100) : 0;
+        *(DWORD FAR *)(t + 1) = bps ? (b / bps) * 1000 + (b % bps) * 1000 / bps : 0;
     else if (t[0] == 2)
         *(DWORD FAR *)(t + 1) = b / (S->wi_f.nChannels * (S->wi_f.wBitsPerSample >> 3));
     else {
@@ -1025,12 +1061,19 @@ static void snd_stop(void)
     }
     S->snd = 0;
 }
+/* Zeiger in einen Block ueber 64 KB (Kacheln, __AHINCR 8) */
+static const void FAR *mm_hadd(const void FAR *p, DWORD n)
+{
+    n += OFFOF(p);
+    return MKFP(SELOF(p) + HIWORD(n) * 8, LOWORD(n));
+}
 /* RIFF/WAVE im Puffer bzw. ueber die Datei: fmt und data finden */
 static int snd_parse(WORD fh, int mem, WAVEFMT FAR *f, DWORD FAR *ds, DWORD FAR *dl)
 {
     static BYTE hd[8];
     DWORD p = 12, sz, end, fact = 0;
     const BYTE FAR *m = S->mp;
+#define MEMP(o) ((const BYTE FAR *)mm_hadd(m, o))
     if (mem) {
         if (*(DWORD FAR *)m != 0x46464952UL || *(DWORD FAR *)(m + 8) != 0x45564157UL)
             return 0;
@@ -1045,7 +1088,7 @@ static int snd_parse(WORD fh, int mem, WAVEFMT FAR *f, DWORD FAR *ds, DWORD FAR 
     fmemset(f, 0, sizeof(*f));
     while (p + 8 <= end) {
         if (mem)
-            fmemcpy(hd, m + (WORD)p, 8);
+            fmemcpy(hd, MEMP(p), 8);
         else {
             S->seekpos = p;
             fapi_sel(NK_SEEK, mm_sel, fh, OFFOF(&S->seekpos), 0);
@@ -1054,16 +1097,18 @@ static int snd_parse(WORD fh, int mem, WAVEFMT FAR *f, DWORD FAR *ds, DWORD FAR 
             fmemcpy(hd, S->buf, 8);
         }
         sz = *(DWORD *)(hd + 4);
+        if (sz > end && *(DWORD *)hd != 0x61746164UL)
+            return 0;                           /* p liefe ueber         */
         if (*(DWORD *)hd == 0x20746D66UL) {     /* "fmt " */
             if (mem)
-                fmemcpy(f, m + (WORD)p + 8, sz < sizeof(*f) ? (WORD)sz : sizeof(*f));
+                fmemcpy(f, MEMP(p + 8), sz < sizeof(*f) ? (WORD)sz : sizeof(*f));
             else
                 fapi_sel(NK_READ, mm_sel, fh, OFFOF(S->buf),
                          sz < sizeof(*f) ? (WORD)sz : sizeof(*f)),
                 fmemcpy(f, S->buf, sz < sizeof(*f) ? (WORD)sz : sizeof(*f));
         } else if (*(DWORD *)hd == 0x74636166UL && sz >= 4 && f->f.nSamplesPerSec) {
             if (mem)                            /* "fact": Zahl der Werte */
-                fact = *(DWORD FAR *)(m + (WORD)p + 8);
+                fact = *(DWORD FAR *)MEMP(p + 8);
             else if (fapi_sel(NK_READ, mm_sel, fh, OFFOF(S->buf), 4) == 4)
                 fact = *(DWORD FAR *)S->buf;
         } else if (*(DWORD *)hd == 0x61746164UL) {  /* "data" */
@@ -1101,25 +1146,32 @@ static int snd_pump(WORD fh, int mem, int loop)
         WORD n, w;
         if (S->bpos == S->blen) {
             if (!S->dleft) {
-                if (!loop)
+                if (!loop || S->dlen < S->align)
                     return 0;
                 snd_rewind();
                 continue;
             }
-            n = S->dleft > SBUF ? SBUF : (WORD)S->dleft;
+            n = S->dleft > SBUF ? SBUF : (WORD)S->dleft;    /* 4096: ganze Werte */
             if (mem) {
-                DWORD o = S->dstart + (S->dlen - S->dleft);
-                if (o + n > 0x10000UL)          /* nur ein Segment         */
-                    return 0;
-                fmemcpy(S->buf, S->mp + (WORD)o, n);
+                DWORD o = S->dstart + (S->dlen - S->dleft) + OFFOF(S->mp);
+                w = (DWORD)LOWORD(o) + n > 0x10000UL ? (WORD)(0x10000UL - LOWORD(o)) : n;
+                fmemcpy(S->buf, MKFP(SELOF(S->mp) + HIWORD(o) * 8, LOWORD(o)), w);
+                if (w < n)                      /* ueber die 64-KB-Kante   */
+                    fmemcpy(S->buf + w, MKFP(SELOF(S->mp) + HIWORD(o) * 8 + 8, 0), n - w);
             } else {
                 n = fapi_sel(NK_READ, mm_sel, fh, OFFOF(S->buf), n);
-                if (NK_FAILED(n) || !n)
+                if (NK_FAILED(n) || !n) {
+                    S->dleft = 0;               /* abgeschnittene Datei    */
                     return 0;
+                }
             }
             S->dleft -= n;
             S->bpos = 0;
             S->blen = n;
+        }
+        if (!S->dec && S->blen - S->bpos < S->align) {
+            S->bpos = S->blen;                  /* halber Wert am Ende     */
+            continue;
         }
         w = st_write(mm_sel, OFFOF(S->buf) + S->bpos, S->blen - S->bpos);
         if (!w)
@@ -1165,6 +1217,7 @@ static BOOL sndPlaySound_u(LPCSTR name, WORD fl)
     snd_stop();
     S->smem = (fl & SND_MEMORY) != 0;
     S->sloop = (fl & SND_LOOP) && (fl & SND_ASYNC);
+    S->smtask = own_task();
     if (S->smem)
         S->mp = (const BYTE FAR *)name;
     else {
@@ -1207,6 +1260,17 @@ BOOL API sndPlaySound(LPCSTR name, WORD fl)
 
 
 /* ---- MCI waveaudio: eine geladene Datei ------------------------------- */
+/* ein anderes Geraet kommt an die Reihe (mci.c). alt = der Stand des
+   bisherigen; spielt oder nimmt es auf, gehoert die Karte so lange
+   niemandem (Besitzer 5), bis es wieder dran ist */
+void mw_swap(struct mwst FAR *alt, struct mwst FAR *neu)
+{
+    if (!mm_init())
+        return;
+    if (alt)
+        fmemcpy(alt, &S->w, sizeof(struct mwst));
+    fmemcpy(&S->w, neu, sizeof(struct mwst));
+}
 WORD mw_load(LPCSTR path)
 {
     WORD h;
@@ -1243,7 +1307,9 @@ WORD mw_play(DWORD from, DWORD to)
 {
     if (!mm_sel || !S->mw_fh)
         return MCIERR_FILE_NOT_FOUND;
-    if (S->wo_open || S->owner == 4)    /* waveOut, AVI-Ton             */
+    if (S->wi_mci && !S->mr_on)         /* ein anderes Geraet nimmt auf  */
+        return MCIERR_WAVE_OUTPUTSINUSE;
+    if (S->wo_open || S->owner >= 4)    /* waveOut, AVI-Ton, anderes MCI */
         return MCIERR_WAVE_OUTPUTSINUSE;
     mw_halt();
     if (S->owner == 2)
@@ -1365,6 +1431,10 @@ static void mr_data(LPWAVEHDR h)
     n -= n % S->mr_f.nBlockAlign;
     if (n && fapi_sel(NK_WRITE, SELOF(h->lpData), S->mr_fh, OFFOF(h->lpData), n) == n)
         S->mr_len += n;
+    else if (n) {                       /* Platte voll: hier ist Schluss */
+        S->mr_end = 2;
+        return;
+    }
     if (S->mr_to && S->mr_len >= S->mr_to) {
         S->mr_end = 1;                  /* mci_poll stoppt und meldet    */
         return;
@@ -1379,7 +1449,7 @@ WORD mr_record(DWORD to)
         return MCIERR_OUT_OF_MEMORY;
     if (S->mr_on)
         return 0;
-    if (S->wi_open)
+    if (S->wi_open || S->owner == 5)
         return MCIERR_WAVE_INPUTSINUSE;
     if (!S->mr_sel && (S->mr_sel = seg_new(2 * MR_BUF)) == 0)
         return MCIERR_OUT_OF_MEMORY;
@@ -1451,14 +1521,19 @@ void mr_stop(void)
     mw_load(S->mr_path);
     S->mw_pos = S->mw_dlen;             /* steht am Ende                 */
 }
-WORD mr_save(LPCSTR path)
+WORD mr_save(LPCSTR path, LPCSTR von)
 {
     WORD in, out, n;
     if (!mm_sel || !S->mw_fh)
         return MCIERR_FILE_NOT_FOUND;
     mr_stop();
-    if (!S->mr_tmp)                     /* nichts aufgenommen: geladene  */
-        fstrncpy(S->mr_path, S->prof, sizeof(S->mr_path));  /* Datei     */
+    if (S->wi_mci)                      /* ein anderes Geraet nimmt auf:  */
+        return MCIERR_WAVE_INPUTSINUSE; /* mr_sel sind seine Puffer       */
+    if (!S->mr_tmp) {                   /* nichts aufgenommen: geladene  */
+        if (!fstricmp(path, von))       /* Datei; auf sich selbst        */
+            return 0;
+        fstrncpy(S->mr_path, von, sizeof(S->mr_path));
+    }
     if (!S->mr_sel && (S->mr_sel = seg_new(2 * MR_BUF)) == 0)
         return MCIERR_OUT_OF_MEMORY;
     fstrncpy(S->path, path, sizeof(S->path));
@@ -1476,7 +1551,8 @@ WORD mr_save(LPCSTR path)
             break;
         }
     DosClose(in);
-    DosClose(out);
+    if (NK_FAILED(DosClose(out)))
+        n = NK_ERROR;
     return NK_FAILED(n) ? MCIERR_FILE_NOT_SAVED : 0;
 }
 
@@ -1724,6 +1800,8 @@ static void mm_task_end_u(int t)
         S->wi_dn = 0;
         S->wi_open = 0;
     }
+    if (S->snd && S->smem && S->smtask == t)
+        snd_stop();                     /* sein Speicher geht mit        */
     if (S->mi_open && S->mi_task == t)
         mi_stop();
     md_task_end(t);
@@ -1807,7 +1885,8 @@ WORD API timeGetSystemTime(WORD FAR *mt, WORD sz)
 }
 WORD API timeGetDevCaps(WORD FAR *tc, WORD sz)
 {
-    (void)sz;
+    if (sz < 4)
+        return TIMERR_NOCANDO;
     tc[0] = 10;                                 /* wPeriodMin (ms) */
     tc[1] = 65535;
     return 0;
@@ -1828,7 +1907,7 @@ WORD API timeSetEvent(WORD delay, WORD res, DWORD proc, DWORD user, WORD fl)
 {
     WORD i;
     (void)res;
-    if (cur_task < 0 || !proc)
+    if (cur_task < 0 || !proc || !delay)
         return 0;
     for (i = 0; i < NTE && te[i].on; i++)
         ;
@@ -1836,8 +1915,8 @@ WORD API timeSetEvent(WORD delay, WORD res, DWORD proc, DWORD user, WORD fl)
         return 0;
     te[i].fn = proc;
     te[i].user = user;
-    te[i].per = delay < 10 ? 1 : TM_STEP(delay);
-    te[i].due = mm_qticks() + te[i].per;
+    te[i].per = delay;                  /* ms: 25 ms sind im Mittel 25   */
+    te[i].due = timeGetTime() + delay;
     te[i].rep = (fl & TIME_PERIODIC) != 0;
     te[i].t = (BYTE)cur_task;
     te[i].on = 1;
@@ -1845,31 +1924,33 @@ WORD API timeSetEvent(WORD delay, WORD res, DWORD proc, DWORD user, WORD fl)
 }
 WORD API timeKillEvent(WORD id)
 {
-    if (!id || id > NTE || !te[id - 1].on)
-        return TIMERR_NOCANDO;
-    te[id - 1].on = 0;
+    if (id && id <= NTE)                /* abgelaufen/unbekannt: auch 0,  */
+        te[id - 1].on = 0;              /* wie Windows 3.1 (R_MM)         */
     return 0;
 }
 /* faellige Zeitgeber der Task t: 1 = einer steht an (rufen: run = 1) */
 static int te_due(int t, int run)
 {
-    WORD i, now = 0;
+    WORD i;
+    DWORD now = 0;
     int any = 0, got = 0;
     for (i = 0; i < NTE; i++) {
         if (!te[i].on || te[i].t != (BYTE)t)
             continue;
         if (!got) {                     /* Uhr nur bei Bedarf (FAPI)      */
-            now = mm_qticks();
+            now = timeGetTime();
             got = 1;
         }
-        if ((int)(now - te[i].due) < 0)
+        if ((long)(now - te[i].due) < 0)
             continue;
         any = 1;
         if (!run)
             break;
-        if (te[i].rep)
-            te[i].due = now + te[i].per;
-        else
+        if (te[i].rep) {
+            te[i].due += te[i].per;     /* ohne Drift; wer weit zurueck- */
+            if ((long)(now - te[i].due) >= (long)te[i].per + 10)
+                te[i].due = now + te[i].per;    /* liegt, holt nicht auf */
+        } else
             te[i].on = 0;
         mm_cbcall(te[i].fn, i + 1, 0, te[i].user, 0, 0, t);
     }
