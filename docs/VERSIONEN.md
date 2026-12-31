@@ -4,6 +4,19 @@
 Aus CLAUDE.md von `5.x` hierher verschoben (08.12.2026, Wunsch des Nutzers:
 CLAUDE.md nur noch mit Regeln und Verweisen). Text unverändert.
 
+AT-DOS 5.8.2 zur Prüfung (entschieden am 31.12.2026, zusammen mit 6.8.3):
+Zweig `5.8` = 5.8.1 plus sechs Fehlerbehebungen, keine neuen Funktionen: von
+`5.x` 5c8e8ff9 (CompactFlash), 71afa161 (SETUP), a3d012ac (SB16), 4410c970
+(`StretchBlt`, auf dem 286 ohne Wirkung: nur Modi bis 256 Farben), 673ed50c
+(Tseng W32), von `main` be711b8a (DosWrite ohne Schreibrecht). Ein Push auf
+`5.8` baut per CI nur die Testfassung `test-5.8.2` (Vorabversion); `v5.8.1`
+bleibt unverändert. Freigabe erst auf Wort des Nutzers. Text:
+`docs/releases/5.8.2.md`.
+Geprüft: QEMU SETUP /HW mit drei IDE-Zeilen, vollem Pfad und fremdem Treiber;
+86Box, 286 mit 16 MB und ET4000/W32i: Start und Oberfläche mit `W32.SYS`.
+CompactFlash (Platte mit 848Ah, Kopie, CHKDSK) und Ton auf demselben 286 mit
+dem Bau von `5.x`, die Treiber sind dieselben Dateien. Echte Karten nicht geprüft.
+
 AT-DOS 5.8.1 ist fertig (als Testfassung seit 29.12.2026, Freigabe am
 31.12.2026, zusammen mit 6.8.2): Zweig `5.8` = 5.8 plus die Härtung der
 Netzprogramme von `main` (auf `5.x` Merkliste 326), keine neuen Funktionen. Ein Push auf

@@ -56,9 +56,10 @@ freigeben“, zusammen mit der 6.8.1): Zweig `5.8` = Stand der Freigabe,
 **eingefroren**, Text in `docs/releases/5.8.md`. Ob und wann auf `5.x`
 eine 5.9 beginnt, entscheidet der Nutzer; bis dahin bleibt `VERSION` 5.8.
 **5.8.1 ist freigegeben** (entschieden am 31.12.2026, zusammen mit der 6.8.2):
-ein Push auf `5.8` baut das Release `v5.8.1` (`--latest=false`), `v5.8` bleibt
-stehen. Korrekturen erst auf `5.x` sammeln, dann auf Wort des Nutzers per
-`cherry-pick -x` als 5.8.2 mit Testfassung.
+`v5.8` bleibt stehen.
+**Seit 31.12.2026 steht auf `5.8` die 5.8.2 zur Prüfung** (nur
+Fehlerbehebungen): ein Push baut nur die Testfassung `test-5.8.2`; Freigabe
+erst auf Wort des Nutzers.
 
 **`WIN16.DLL`** (5.8, 25.12.2026, wie 6.8 auf main; `docs/VERSIONEN.md`
 „5.8“): die Win16-Schicht liegt neben GUI.EXE und kommt erst mit dem ersten
