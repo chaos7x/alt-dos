@@ -112,7 +112,8 @@ es VMware erkennt:
   Ausschalten, Auflösung und IP-Adresse (31.12.2026), die Uhr ist
   dort noch ungeprüft. Die Zwischenablage ging in Fusion zuerst in keine
   Richtung; am 31.12.2026 in zwei Schritten nach den open-vm-tools
-  berichtigt, dort noch zu bestätigen.
+  berichtigt. Vom Mac nach AT-DOS ist sie damit bestätigt, die andere Richtung
+  ist noch offen (seit 01.01.2027 mit Wiederholung des Textes).
 - Gemeinsame Ordner gibt es nicht; Dateien gehen über das Netz (SMB, FTP).
 
 Aufbau in `docs/TREIBER.md` „VMware-Werkzeuge“.

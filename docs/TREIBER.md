@@ -2007,6 +2007,10 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
     Ping, geht es nach alter Art weiter (Fassung 1: `VMT_ALT`, Aufträge 4 und
     6–9 der Hintertür, Tausch beim Wechsel der Maus). Kommt doch ein Paket,
     zurück zur Fassung 4.
+  - Fusion fragt nach dem ersten Text aus AT-DOS in derselben Sekunde noch
+    einmal. Darauf schickt der Dienst denselben Text wieder (zehn Sekunden
+    lang, höchstens fünfmal), erst danach „unverändert“. Ob die Ablage aktiv
+    ist, steht im Kopf in Feld 8 (`param4`, `cpInfo` in `rpcBase.h`).
   - Die Oberfläche erfährt die Größe über `GQ_DISPLAY` (`include/guiproto.h`)
     und stellt sich um, sobald sie vorn ist.
   - Karten und Adressen meldet er als `NicInfoV3` (XDR, `SetGuestInfo` 10), dazu

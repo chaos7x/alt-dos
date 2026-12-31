@@ -29,7 +29,9 @@ for i in range(8):                  # EDIT speichert noch, wenn der Rechner viel
     time.sleep(.5)
 v.soll('Text aus EDIT', isinstance(r, bytes) and r.endswith(b'\0') and
        (r[:-1].decode() in ('Gr\u00fc\u00dfe "aus" macOS - 100 EUR', 'Zeile 2: \u00e4\u00f6\u00fc')), r)
-v.soll('danach unveraendert', v.will(5) is None)
+v.soll('gleich noch einmal gefragt', v.will(5) == r)     # so fragt Fusion
+time.sleep(10)
+v.soll('danach unveraendert', v.will(55) is None)
 G = ''.join('Zeile %04d \u00e4\n' % i for i in range(5000))      # 80 KB: Anfang zaehlt
 v.ablage(G[:60000], 6)
 time.sleep(1)
