@@ -6932,3 +6932,19 @@ auch im Hintergrund; vorher blieb das Bild bei 256 Farben schwarz.
 Geprüft in QEMU mit der 6.9: Kurzübersicht aus PowerPoint mit 256 Farben,
 Strg+Alt+Entf und zurück; R_MSG, R_USER, R_DLG, R_CTL, R_IPC, R_PAL und R_PAL8
 0 ungeklärt. 5.8 und 6.8 haben den Fehler noch.
+
+## Gelbgrüner Desktop bei PowerPoint 4 (31.12.2026)
+
+Beim Öffnen von PowerPoint wurde der Hintergrund gelbgrün (gemeldet am 31.12.2026, bei
+256 Farben): Die Vorgabefarbe des Desktops liegt im Farbwürfel auf den freien
+Plätzen der Systempalette. PowerPoint belegt sie mit eigenen Farben, sobald es
+seine Palette realisiert; der Desktop behielt aber die alte Farbnummer, bis ihn
+etwas neu zeichnete (z. B. ein Fenster auf Vollbild und zurück). `user_palchg`
+in `gui/user.c` merkt ihn jetzt zum Neuzeichnen vor, wenn die gezeichnete Farbe
+nicht mehr stimmt (`desk_chg` in `gui/user2.c`); er nimmt dann den nächsten
+passenden Platz. Ein Hintergrundbild behält seine Farbnummern.
+
+Geprüft in QEMU mit der 6.9: PowerPoint mit 256 Farben als Fenster über dem
+Desktop, vorher (auch Build 3480) gelbgrün, jetzt blau; R_MSG, R_USER, R_PAL und
+R_PAL8 0 ungeklärt, `tests/durchsicht/gui/farbe.sh` ohne Abweichung. 5.8 und 6.8
+haben den Fehler noch.

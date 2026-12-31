@@ -2276,3 +2276,19 @@ void act_apps(int t)
             return;
         }
 }
+
+/* Farbnummer des Desktops; neu = 1: jetzt so gezeichnet, 0: 1, wenn das
+   Gezeichnete nicht mehr stimmt. Ein Programm, das seine Palette realisiert,
+   belegt auch den Platz der Desktopfarbe (PowerPoint 4 mit 256 Farben: der
+   Hintergrund war gelbgruen, bis ihn etwas neu zeichnete, 31.12.2026) */
+static BYTE __far desk_ix;
+static DWORD __far desk_rgb;
+BYTE desk_chg(BYTE neu)
+{
+    BYTE c = rgb2c(GetSysColor(1));     /* COLOR_BACKGROUND              */
+    if (!neu)
+        return c != desk_ix || pal_rgb(c) != desk_rgb;
+    desk_ix = c;
+    desk_rgb = pal_rgb(c);
+    return c;
+}
