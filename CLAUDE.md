@@ -2379,6 +2379,8 @@ PowerPoint 4 mit 256 Farben gelbgrün: `desk_chg` in `gui/user2.c` (`docs/VERSIO
 der Kurzübersicht, es habe sie nicht starten können: `act_flush` am Ende von `WinExec` (`docs/VERSIONEN.md`).
 (402) erledigt 31.12.2026 (5.x, 5.9 und main, offen in 5.8, 6.8 und 6.9) – Desktop blitzte beim Öffnen von PowerPoint 4 mit
 256 Farben kurz falsch auf: zieht jetzt vor dem Laden des DAC um (`desk_slot`, `desk_to`, `desk_move`, `flush_now`).
+(403) 31.12.2026 (main c3e989af, offen in 5.x, 5.9, 6.8 und 6.9) – Geräte-Manager: SCSI-/SAS-Controller ohne
+Laufwerk ist kein fehlender Treiber (`read_cfg` in `apps/task_devmgr.c`), `SETUP /HW` ohne Neustartfrage (`LN_NODEV`).
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
