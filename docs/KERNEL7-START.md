@@ -2975,7 +2975,7 @@ Fehlerdurchsicht von `main` herein. Hier steht gesammelt, was offen ist; ergänz
 
 - **System:** Registry-Dienst mit REG und REGEDIT, Auslagern auf Platte, `SUBST`, `JOIN`, `SHARE`, AT, BACKUP und RESTORE, UNDELETE,
   LOOP und PACKDISK. exFAT ist nur lesbar.
-- **Netz:** IPv6 und Firewall (die Aufrufe gibt es, dahinter steckt nichts), SSH-Server, Domäne (KINIT, DOMJOIN, GPUPDATE), Netzlaufwerke
+- **Netz:** IPv6, zerlegte Pakete (Fragmente) und Firewall, SSH-Server, Domäne (KINIT, DOMJOIN, GPUPDATE), Netzlaufwerke
   freigeben, TCPDUMP, SNTP.
 - **Klang:** AWE mit Klangbänken; CMI8738, ESS Solo-1, Aureal und Yamaha DS-1 (die Kartenkerne liegen in `drivers/chip/`, es fehlt
   die Hülle in `kernel7/drivers/`); MP3 und AAC in den eigenen Programmen (mit denen der 6.9 geht es).
