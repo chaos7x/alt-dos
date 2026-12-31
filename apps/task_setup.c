@@ -962,6 +962,7 @@ static int is_blank(const char *b, unsigned s, unsigned e)
 /* Treiberzeile ("REM "? DEVICE=/BASEDEV=/IFS=) -> Dateiname in nm, sonst 0 */
 static int cfg_drv(const char *p, char *nm)
 {
+    static char pn[80];
     unsigned j;
     while (*p == ' ' || *p == '\t')
         p++;
@@ -976,10 +977,10 @@ static int cfg_drv(const char *p, char *nm)
         p++;
     for (p++; *p == ' '; p++)
         ;
-    for (j = 0; j < 15 && (unsigned char)p[j] > ' '; j++)
-        nm[j] = p[j];
-    nm[j] = 0;
-    scopy(nm, base_name(nm), 16);
+    for (j = 0; j < sizeof(pn) - 1 && (unsigned char)p[j] > ' '; j++)
+        pn[j] = p[j];
+    pn[j] = 0;                          /* auch mit ganzem Pfad         */
+    scopy(nm, base_name(pn), 16);
     return 1;
 }
 
@@ -990,8 +991,38 @@ static int wr(unsigned h, const char *b, unsigned n)
 
 static unsigned n_marks;                /* ersetzte Treiberteile        */
 static unsigned n_src;                  /* Laenge der Quelle in buf     */
+static unsigned n_mig;                  /* Quelle hat keine Marken      */
 /* Rest der Anfangsmarke wie in tools/mkhw.py (ANFANG) */
 #define M_REST  "@ bis @ENDE@ schreibt SETUP /HW neu, alle: \\DOS\\CONFIG.TXT\r\n"
+
+/* eigene Zeile von x, dazu weitere aktive Zeilen desselben Treibers aus den
+   Treiberteilen (je Karte oder Kanal eine, z. B. AIC7XXX.SYS); ohne Marken
+   (n_mig) aus der ganzen Datei. Doppelte nur einmal */
+static int wr_own(unsigned h, struct hwe *x)
+{
+    static char nm[16];
+    const char *b = (char *)buf;
+    unsigned s, e, j, k, l, in = n_mig;
+    int r;
+    l = line_end(b, x->uoff, n_src) - x->uoff;
+    r = wr(h, b + x->uoff, l);
+    for (s = 0; s < n_src; s = e) {
+        e = line_end(b, s, n_src);
+        if (pre(b + s, "REM @TREIBER "))
+            in = 1;
+        else if (pre(b + s, "REM @ENDE@"))
+            in = n_mig;
+        for (j = s; b[j] == ' ' || b[j] == '\t'; j++)
+            ;
+        if (!in || j == x->uoff || pre(b + j, "REM ") || !cfg_drv(b + j, nm) || !same(nm, x->name))
+            continue;
+        for (k = 0; k < l && b[j + k] == b[x->uoff + k]; k++)
+            ;
+        if (k < l)
+            r |= wr(h, b + j, e - j);
+    }
+    return r;
+}
 
 /* Abschnitt sec aus CONFIG.TXT (tb, tn Byte): Bloecke bis zur Leerzeile;
    Textbloecke nur vor dem ersten geschriebenen Treiber dahinter */
@@ -1034,8 +1065,7 @@ static int emit_sec(unsigned h, const char *sec, unsigned tn)
         ps = pe = 0;
         r |= wr(h, tb + bs, ls - bs);
         if (on == 2 && x && x->uoff != 0xFFFF) {    /* eigene Schalter  */
-            r |= wr(h, (char *)buf + x->uoff,
-                    line_end((char *)buf, x->uoff, n_src) - x->uoff);
+            r |= wr_own(h, x);
             x->uoff = 0xFFFF;           /* nur einmal                   */
             continue;
         }
@@ -1134,6 +1164,7 @@ static int gen_cfg(const char *from, const char *to2, unsigned txt, int user)
         hw[i].uoff = 0xFFFF;
     }
     mig = tn != 0;                      /* ohne Marken: umstellen       */
+    buf[n] = 0;
     for (s0 = 0; s0 < n; s0 = line_end((char *)buf, s0, n)) {
         for (j = s0; buf[j] == ' ' || buf[j] == '\t'; j++)
             ;
@@ -1154,6 +1185,7 @@ static int gen_cfg(const char *from, const char *to2, unsigned txt, int user)
             }
         }
     }
+    n_mig = mig;
     h = DosCreate(to2);
     if (FAPI_FAILED(h))
         return -1;
@@ -1183,6 +1215,11 @@ static int gen_cfg(const char *from, const char *to2, unsigned txt, int user)
                 n_marks++;
                 r |= wr(h, (char *)buf + s0, i - s0);
                 r |= emit_sec(h, sec, tn);
+                for (j = i; user && j < e; j = line_end((char *)buf, j, n))
+                    if (cfg_drv((char *)buf + j, nm) && !pre((char *)buf + j, "REM ") &&
+                        !hw_find(nm) &&     /* Treiber, den HW.LST nicht kennt */
+                        !in_txt((char *)buf, j, line_end((char *)buf, j, n), tn, 0))
+                        r |= wr(h, (char *)buf + j, line_end((char *)buf, j, n) - j);
                 i = e;
                 continue;
             }
