@@ -492,6 +492,31 @@ freigeben“, zusammen mit der 6.7): Zweig `5.7`, Programmcode wie in
 Release `v5.7` (`--latest=false`), `test-5.7` entfällt; `v5.6`, `v5.6.1`
 und `v5.6.2` bleiben stehen. Text: `docs/releases/5.7.md`.
 
+## 5.9 (Weiterarbeit auf `5.x`, seit 31.12.2026)
+
+Entschieden am 31.12.2026: zehn Neuerungen der 6.9, die auf dem 286 sinnvoll
+sind. `VERSION` steht auf 5.9 (`FAPI_VERSION` 055Ah). Neues aus der 6.10
+kommt erst in die 5.10, der SSH-Server gar nicht.
+
+| Nr. | Neuerung | Merkliste | Stand |
+|---|---|---|---|
+| 1 | CMD wie NT/4DOS: Verlauf mit Suche, Blöcke, `CALL :Marke`, `2>`, Strg+D | 347, 307 | offen |
+| 2 | Hängende Laufwerke und Karten zurücksetzen und wiederholen | 308 | offen |
+| 3 | Tempo der Oberfläche: Word/Excel neu zeichnen, StretchBlt zeilenweise | 329, 320c | offen |
+| 4 | Lautstärken über den Neustart merken (`MIXER.INI`) | – | offen |
+| 5 | Netzwerkdrucker `LPR`, `NET USE LPTn` | 309 | offen |
+| 6 | `DD` | 310 | offen |
+| 7 | Datei-Manager: Dateisystem im Baum, „Datenträger formatieren“ | 361, 366 | offen |
+| 8 | Reversi, Minesweeper, Ablage als FAPI-Programme | 365, 360 | offen |
+| 9 | Build-Nummer im Info-Fenster, MSD-Laufwerke, Registrierungs-Editor in „Verwaltung“ | 359, 315, 368 | offen |
+| 10 | Farbschemata „Windows 2000“ und „Redmond“ | 354 | offen |
+
+Fehler, die auch in der 5.8.1 stecken, behoben am 31.12.2026: CompactFlash
+an `IDE.SYS` (848Ah), mehrere Zeilen eines Treibers und fremde Treiber in
+SETUP, Interrupts ohne Ursache in `SB16.SYS`, Tabelle der Verknüpfung in
+StretchBlt (hier ohne Folgen), Grundstellung der Tseng-Einheit in `W32.SYS`.
+Prüfung: SETUP in QEMU, die übrigen in 86Box (`mr286`, 286/25, 4 MB).
+
 ## 5.8 (Weiterarbeit auf `5.x`, seit 25.12.2026)
 
 Entscheidung des Nutzers, 25.12.2026: 5.7 und 6.7 sind eingefroren, Neues

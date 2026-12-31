@@ -27,7 +27,7 @@ Versionsnummer nur in der Datei `VERSION` (seit 14.12.2026, wie main;
 build.sh erzeugt `build/atver.h`/`atver.inc`) – Versionstexte nie fest
 schreiben.
 
-## Aktueller Stand: AT-DOS 5.8.1 fertig (Zweig `5.8`, Release `v5.8.1`), Weiterarbeit auf `5.x` (`VERSION` dort noch 5.8, Titel/VER seit 25.12.2026 „5.8“, `FAPI_VERSION` 0550h)
+## Aktueller Stand: AT-DOS 5.8.1 fertig (Zweig `5.8`, Release `v5.8.1`), Weiterarbeit auf `5.x` (5.9, Titel/VER seit 31.12.2026 „5.9“, `FAPI_VERSION` 055Ah)
 
 AT-DOS 5.6 ist fertig (Entscheidung des Nutzers, 23.12.2026: „Beide
 freigeben“): Release `v5.6`, bleibt unverändert stehen, Text in
@@ -53,8 +53,11 @@ auf `5.x`.
 
 **5.8 ist freigegeben** (Entscheidung des Nutzers, 28.12.2026: „Beide
 freigeben“, zusammen mit der 6.8.1): Zweig `5.8` = Stand der Freigabe,
-**eingefroren**, Text in `docs/releases/5.8.md`. Ob und wann auf `5.x`
-eine 5.9 beginnt, entscheidet der Nutzer; bis dahin bleibt `VERSION` 5.8.
+**eingefroren**, Text in `docs/releases/5.8.md`.
+**5.9 begonnen** (entschieden am 31.12.2026): zehn Neuerungen der 6.9, die
+auf dem 286 sinnvoll sind, Liste und Stand in `docs/VERSIONEN.md` „5.9“;
+nichts darüber hinaus ohne Rückfrage, Neues aus der 6.10 erst in der 5.10.
+Freigabe nur auf Wort des Nutzers.
 **5.8.1 ist freigegeben** (entschieden am 31.12.2026, zusammen mit der 6.8.2):
 ein Push auf `5.8` baut das Release `v5.8.1` (`--latest=false`), `v5.8` bleibt
 stehen. Korrekturen erst auf `5.x` sammeln, dann auf Wort des Nutzers per
@@ -2049,13 +2052,13 @@ bekommt WM_NCLBUTTONDBLCLK mit HTMENU (main 360d36db, gui/menu.c `bar_dbl`,
 der Speicherkarte hellgrau (main d0caa96f, apps/task_msd.c, übersetzt mit
 `-2`). CPU ab 486, PCI ohne Host-Brücke auf Platz 0 und 387 in der DOS-Box
 (main ac046707, 2c2c3b3f) hängen an V86 bzw. `CPU386` und entfallen hier.
-(316) offen – main 77a512ca: *Fehlerbehebung* in SETUP: `/HW` und das
+(316) Fehlerbehebung erledigt 31.12.2026 (5.9), NEWHW offen – main 77a512ca: *Fehlerbehebung* in SETUP: `/HW` und das
 Aktualisieren behielten innerhalb der Marken nur die erste Zeile eines
 Treibers (zweite AIC7XXX-/IDE-Zeile weg) und warfen Treiber weg, die HW.LST
 nicht kennt (`wr_own`, `n_mig` in apps/task_setup.c). *Neue Funktion*:
 `NEWHW.EXE` bietet neue PCI-Karten beim Start an (task_newhw.c, `newhw()` in
 task_cmd.c, `SETUP /HW /NEU`), nur auf Wort des Nutzers.
-(317) offen – *Fehlerbehebungen* aus dem Umbau auf Kartenkerne: TULIP.SYS,
+(317) erledigt 31.12.2026 (5.9, SB16; TULIP gibt es hier nicht) – *Fehlerbehebungen* aus dem Umbau auf Kartenkerne: TULIP.SYS,
 der Setup-Rahmen überlappte den ersten Empfangspuffer (main b5b33470);
 SB16.SYS, ein Interrupt ohne Ursache zählt nicht mehr als fertiger Abschnitt
 (main 63ecc4bd). Nur diese Stellen übernehmen, sofern der Treiber hier liegt.
@@ -2070,7 +2073,7 @@ und `aha154x.h` von `main` nachziehen (dieselbe Datei auf allen Zweigen).
 Plattenreihenfolge statt hinter allen Laufwerken (main 57c9e785, `vol_order` in
 k2misc.c, Aufruf in `config_sys` zwischen `mount_mods` und `cd_drives`;
 286-Code). Verschiebt bei bestehenden Systemen einmal Buchstaben.
-(320) offen – aus „Karten verknüpfen selbst“ (main 29.12.2026,
+(320) (a) erledigt 31.12.2026 (5.9, hier ohne Folgen: keine Modi über 256 Farben), (b) entfällt (hier sammelt niemand Aufträge), Rest offen – aus „Karten verknüpfen selbst“ (main 29.12.2026,
 `docs/OPTIMIERUNG.md` B29): (a) *Fehlerbehebung* StretchBlt mit einer
 Verknüpfung außer SRCCOPY in High und True Color rechnete mit der
 Tabelle des vorigen BitBlt (`mint`/`nmint` in gui/gdi.c `blt_i` vor
@@ -2085,7 +2088,7 @@ nicht übernehmen.
 95c4bcbd, `docs/OPTIMIERUNG.md` B30): `blt_read` und `blit8r` in
 gui/gdi.c, `rd_rows` in gcrt.asm (mit 286-Weg); lohnt nur zusammen mit
 `acq_on` (die Karte ist maßgeblich statt des Schattens).
-(322) offen, *Fehler echter Karten* – bekannte Macken der Grafikchips (main
+(322) Tseng erledigt 31.12.2026 (5.9, `acl_init` in drivers/w32.c), die anderen Karten gibt es hier nicht – *Fehler echter Karten* – bekannte Macken der Grafikchips (main
 db4d565e, 29.12.2026, Tabelle in `docs/TREIBER.md` „Macken echter
 Grafikchips“): Matrox-Lesepuffer nach dem Warten leeren (CRTC-Index
 schreiben), Tseng `w32_init` (32h/34h), ATI-Fehlerbits nach dem
@@ -2102,7 +2105,7 @@ läuferweise, Typbibliothek, Breiten der Druckerschrift aus `hdmx`/`LTSH`
 Platte), Sekunden vorher/jetzt: Word 1. Start 37,4/18,9, 2. Start 21,6/10,4, Dokument
 öffnen 94,2/26,3; Excel 34,0/29,3, 8,6/6,9 und Mappe 25,4/20,0 (Ruhezeit abgezogen). Testreihe (`gui/demo`) in 8 Bit und R_GDI/R_TXT in
 32 Bit vorher und nachher gleich (QEMU).
-(324) offen, *Fehler* – CompactFlash an `IDE.SYS` (main a5bd0643,
+(324) erledigt 31.12.2026 (5.9; PCMCIA.SYS offen) – CompactFlash an `IDE.SYS` (main a5bd0643,
 29.12.2026): die Karte meldet Wort 0 = 848Ah, `drivers/ide.c` hält sie an
 zwei Stellen (Bit 15 von `id[0]`) für ein Paketgerät bzw. „kein
 ATA-Gerät“; 848Ah wie eine Platte behandeln. Dazu `PCMCIA.SYS` (102) in
