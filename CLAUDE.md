@@ -2244,9 +2244,9 @@ pal.c, `FrameRect` in user.c, `SELECTOBJECT16` in ordinals.txt; Messreihe R_GD2 
   `atver.h` -> `version.h`).
 (360) erledigt 30.12.2026 (auch 5.8.1) – Datei-Manager: Strg+Alt+Buchstabe öffnete
   zugleich ein Menü (main 78a91b48).
-(361) offen (neue Funktion, nur auf Wort des Nutzers) – Datei-Manager: Dateisystem in
+(361) erledigt 31.12.2026 (5.9) – Datei-Manager: Dateisystem in
   der Stammzeile des Baums wie NT (main „Dateisystem in der Stammzeile“, `fs_name`).
-(366) offen (neue Funktion, nur auf Wort des Nutzers) – Datei-Manager: Dialog
+(366) erledigt 31.12.2026 (5.9, benannte Pipe statt Thread) – Datei-Manager: Dialog
   „Datenträger formatieren“ wie NT (main 5386f39e, `cmd_format`).
 (360) offen (neue Funktion, nur auf Wort des Nutzers) – Ablage als
   FAPI-Programm (main 10c1295d: `gui/clipvw.c`, `apps/task_clipbrd.c`,

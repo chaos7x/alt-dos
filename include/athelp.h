@@ -13,6 +13,7 @@
 #define HLP_WINHELP   3
 #define HLP_PROGMAN   10
 #define HLP_WINFILE   20
+#define HLP_WF_DISK   21      /* Datentraeger formatieren */
 #define HLP_CONTROL   30
 #define HLP_PRINTMAN  40
 #define HLP_TASKMGR   50

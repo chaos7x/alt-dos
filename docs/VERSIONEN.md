@@ -506,7 +506,7 @@ kommt erst in die 5.10, der SSH-Server gar nicht.
 | 4 | Lautstärken über den Neustart merken (`MIXER.INI`) | – | fertig 31.12.2026, QEMU |
 | 5 | Netzwerkdrucker `LPR`, `NET USE LPTn` | 309 | fertig 31.12.2026, QEMU |
 | 6 | `DD` | 310 | fertig 31.12.2026, QEMU |
-| 7 | Datei-Manager: Dateisystem im Baum, „Datenträger formatieren“ | 361, 366 | offen |
+| 7 | Datei-Manager: Dateisystem im Baum, „Datenträger formatieren“ | 361, 366 | fertig 31.12.2026, QEMU |
 | 8 | Reversi, Minesweeper, Ablage als FAPI-Programme | 365, 360 | offen |
 | 9 | Build-Nummer im Info-Fenster, MSD-Laufwerke, Registrierungs-Editor in „Verwaltung“ | 359, 315, 368 | offen |
 | 10 | Farbschemata „Windows 2000“ und „Redmond“ | 354 | offen |
@@ -549,6 +549,12 @@ bis dahin „nicht bereit“). An einem echten Drucker nicht gelaufen.
 **Zu 6** (main b4799ff4): `DD.EXE` unverändert. QEMU, verglichen mit dem dd
 von Linux: Diskette lesen und schreiben, zweite Platte, `skip`, `seek`,
 `count`, `notrunc`, `sync`, Pipe; Startlaufwerk und Startplatte lehnt es ab.
+
+**Zu 7** (main 81629a0c, 5386f39e): Die Stammzeile nennt das Dateisystem
+(„C:\ - FAT“). „Datenträger formatieren“ wie unter NT, hier mit FAT und HPFS.
+Ohne Threads liest das Fortschrittsfenster die Ausgabe von FORMAT im Takt aus
+einer benannten Pipe, die nicht wartet (`NPM_NOWAIT`). QEMU: Diskette mit
+Bezeichnung, FAT mit QuickFormat, HPFS, Abbrechen, schreibgeschützte Diskette.
 
 ## 5.8 (Weiterarbeit auf `5.x`, seit 25.12.2026)
 
