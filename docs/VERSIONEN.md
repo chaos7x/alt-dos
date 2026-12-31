@@ -492,6 +492,13 @@ freigeben“, zusammen mit der 6.7): Zweig `5.7`, Programmcode wie in
 Release `v5.7` (`--latest=false`), `test-5.7` entfällt; `v5.6`, `v5.6.1`
 und `v5.6.2` bleiben stehen. Text: `docs/releases/5.7.md`.
 
+## 5.10 (Weiterarbeit auf `5.x`, seit 31.12.2026)
+
+`VERSION` 5.10 (`FAPI_VERSION` 0564h, OEM „ATDOS510“). VER, NET
+CONFIG und Diagnose zeigen dreistellige Neben * 10 richtig (main 45e6e2f7).
+Vorgesehen sind Neuerungen der 6.10, die der 286 kann, zuerst der Pfad des
+eigenen Programms (Merkliste 378); der Umfang ist noch nicht entschieden.
+
 ## 5.9 (Testfassung `test-5.9`, Zweig `5.9`, seit 31.12.2026)
 
 Als Testfassung entschieden am 31.12.2026, Freigabe steht aus; Text in

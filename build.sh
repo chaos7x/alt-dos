@@ -43,12 +43,14 @@ git diff --quiet HEAD 2>/dev/null || BUILDREV="$BUILDREV+"
 # 240.n oben bleibt davon unberuehrt.
 ATDOS_VER=$(head -n1 VERSION | tr -d ' \r\n')
 case "$ATDOS_VER" in
-    [0-9].[0-9]|[0-9].[0-9].[0-9]) ;;
+    [0-9].[0-9]|[0-9].[0-9][0-9]|[0-9].[0-9].[0-9]|[0-9].[0-9][0-9].[0-9]) ;;
     *) echo "FEHLER: VERSION enthaelt '$ATDOS_VER' (erwartet z. B. 5.6)"; exit 1 ;;
 esac
 VMAJ=${ATDOS_VER%%.*}; VMIN=${ATDOS_VER#*.}; VMIN=${VMIN%%.*}
 ATDOS_FAPI=$(printf '0x%02X%02X' $VMAJ $((VMIN * 10)))
-ATDOS_OEM=$(printf '%-8.8s' "ATDOS$ATDOS_VER")
+ATDOS_OEM="ATDOS$ATDOS_VER"             # zu lang (5.10): ohne Punkt
+[ ${#ATDOS_OEM} -le 8 ] || ATDOS_OEM=$(echo "$ATDOS_OEM" | tr -d .)
+ATDOS_OEM=$(printf '%-8.8s' "$ATDOS_OEM")
 export ATDOS_VER ATDOS_OEM
 cat > $B/atver.h <<VEREOF
 /* erzeugt von build.sh aus VERSION */
