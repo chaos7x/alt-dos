@@ -2320,6 +2320,12 @@ task_progman.c, zwei Felder mehr in `[Gruppen]`; 286-tauglicher Code).
 (384) offen (in 5.8 seit 534e5ba3, dort schon angepasst: von `5.8` übernehmen) – CD beim Nachladen entfernt beendet nicht mehr die ganze
 Oberfläche (main c90ad2e9: `np_fail` in gui/krnl.c, `np_load` in gui/w16ldr.c, `mm_isthr` in
 gui/mmsystem.c; 286-tauglicher Code, Kontextkonflikte in krnl.c und w16ldr.c wegen `ingui`).
+(385) vorgemerkt für die **5.10**, nicht früher: Textprogramme nach `\DOS\COMMAND`
+(main d7218851, `docs/SYSTEM-DATEN.md` „Textprogramme“ dort): `tools/comdir.py`
+ordnet beim Bauen zu (FX ohne `FX_FLAG_GUI`, `.CMD`), `apps/cmddir.h` räumt in SETUP
+und SYS auf, SETUP `fix_paths` stellt PATH und feste Pfade um, Suchpfad und `RUN=` in
+kernel.c, feste Pfade in den Programmen. Hier zusätzlich `RBOX.EXE` (`task_progman.c`)
+und der Suchpfad der Kompatibilitätsbox; Disketten und DGROUP von SETUP vorher messen.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
