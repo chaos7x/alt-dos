@@ -456,7 +456,9 @@ Weiterarbeit der 286-Linie (freigegeben: `5.0` bis `5.8.2`, neueste: `v5.8.2`).
   bis 6.9: MPEG-1-Filme (`.MPG`, Video-CD), AVI mit DivX 3, MS-MPEG4 v2,
   Cinepak, Video 1, RLE oder unkomprimiert, Musikdateien (MP3, M4A, FLAC, WAV
   usw.), MIDI (`.MID`, `.RMI`) und Audio-CDs; Vollbild, Einzelbild vor und
-  zurück, Timecode, Sprung auf Zeit oder Bild, Lautstärke, Codec-Informationen, Dekoder mit MMX; `PLAYER Datei` bzw.
+  zurück; von der Setup-CD außerdem MP4, MOV, MKV und WebM mit MPEG-4, MPEG-2, VP8, VP9,
+  ProRes, DV und vielen anderen Bildformaten, H.264 und HEVC nur aus dem eigenen Bau
+  (`AVPAT=1`, Patente, `docs/CODEC-AVV.md`); Timecode, Sprung auf Zeit oder Bild, Lautstärke, Codec-Informationen, Dekoder mit MMX; `PLAYER Datei` bzw.
   `PLAYER cdda:` spielt gleich; `docs/MEDIEN.md`
 - Vorschaubilder von Filmen im Datei-Manager (6.10): Feld unter dem
   Verzeichnisbaum, geholt von `THUMB.EXE` im Hintergrund, abschaltbar; liest
@@ -3259,6 +3261,10 @@ maßgeblich sind die Listen in build.sh):
 | 6 `atdos-fd6.img` | seit 23.12.2026 (Platz für die englischen Texte): PROGMAN, BACKUP/RESTORE, Domänenanmeldung (LOGON, KINIT), DIG, COREFONT, Systemklänge, seit 6.9 SNTP und UPTIME; seit 6.8 WIN16.DLL, seit 6.9 W16PROC |
 | 7 `atdos-fd7.img` | seit 26.12.2026 (6.8, die anderen waren voll): Zubehör der Oberfläche – WRITE, RECORDER, CALENDAR, TERMINAL, CHARMAP, SOL, CLIPBRD, PACKAGER, CTLMIDI, CTLAWE, die Hilfe ATDOSDE.HLP/ATDOSEN.HLP; dazu DISKMAN und DEVMGR |
 | 8 `atdos-fd8.img` | seit 29.12.2026 (6.9, die anderen waren voll): `S3.SYS` und `S3.GDR` für die älteren S3-Karten, `VMSVGA.SYS`, `TDFX.SYS` und `TDFX.GDR` für 3dfx; von den anderen herüber, damit dort wieder Platz ist: Ton und Medien (PLAY, MIXER, SOUNDREC, CDPLAYER, MEDIA, CODECS, CTLCODEC, die Dekoder), SSH-Server, CURL, TCPDUMP, WHOIS, NC, WATCH, POPUP, DOMJOIN, GPUPDATE, Kartei, Reversi, Minesweeper; Neues hierher |
+| `\DISK9` | keine Diskette, nur auf der Setup-CD (6.10, 31.12.2026): die Bilddekoder aus libavcodec, `MP4.RDR` und `MKV.RDR` (rund 6 MB, `docs/CODEC-AVV.md`); SETUP kopiert sie ab 486 mit Koprozessor und genug Platz |
+
+In der 6.10 umgezogen, weil `ATDOS.SYS` und die Medienteile wuchsen: `TREE.EXE`
+auf Diskette 2, `WHOIS.EXE` auf 7, `AVI.RDR` auf 4.
 
 Alle tragen im Stamm `SETUP.ID` (Nummer, belegte KB je Diskette –
 so viele Zahlen, wie es Disketten gibt; SETUP fragt sie der Reihe nach ab;

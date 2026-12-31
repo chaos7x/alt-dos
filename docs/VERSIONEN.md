@@ -32,6 +32,9 @@ Vorgesehen: `docs/FAHRPLAN.md` „6.10“. Schon auf `main`:
 - `DosGetModName(0, b)` nennt auch FX-Programmen ihren eigenen Pfad.
 - Medienplayer `PLAYER.EXE` statt Medienwiedergabe `MEDIA.EXE`: Filme (MPEG-1, DivX 3,
   alte AVI-Formate), Musik, MIDI, Audio-CD (`docs/MEDIEN.md`).
+- Bilddekoder aus libavcodec mit MP4, MOV, MKV und WebM (`docs/CODEC-AVV.md`), nur auf
+  der Setup-CD; H.264, HEVC und andere mit laufenden Patenten nur im eigenen Bau.
+  Der Kernel sichert dafür die SSE-Register.
 - FAPI32-Programme der 7.x (Text und Fenster) starten unverändert (`docs/FAPI32S.md`).
 - SCSI-Controller von QEMU, Proxmox und VMware: `PVSCSI.SYS`, `MPTSCSI.SYS`,
   `MEGASAS.SYS` (`MPTSCSI.SYS` auch in 6.9 und 5.9); die Setup-CD startet auch von einem CD-Laufwerk an einem

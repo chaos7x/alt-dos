@@ -453,7 +453,9 @@ Grafikschnittstelle endgültig fest (Abschnitt „Trennung von Kernel und Subsys
 - **Umfang** (Vorschlag, der Nutzer stimmt „im Prinzip“ zu, 30.12.2026): Die
   6.10 bleibt bei den Formaten der Zeit. Weitere Kandidaten aus libavcodec sind
   Indeo; einzeln weder geprüft noch zugesagt. Cinepak, Video 1 und RLE sind da.
-- **H.264/HEVC** aus MKV, MP4 und MOV gehören in die 7.x. Idee des Nutzers:
+- **H.264/HEVC** und alles, was libavcodec sonst hergibt: seit 31.12.2026 in der
+  6.10 (so gewünscht, Maßstab sind VMs), `docs/CODEC-AVV.md`; Module mit laufenden
+  Patenten nur im eigenen Bau. Bis dahin galt: MKV, MP4 und MOV gehören in die 7.x. Idee des Nutzers:
   später „vielleicht als Backport“ für die 6.x, gedacht für VMs. Kein Auftrag;
   vorher Rechenzeit, Speicher und Patente klären.
 - **Eigener Player** auf der Medien-Bibliothek, fest für die 6.10 eingeplant
