@@ -9618,6 +9618,10 @@ static BOOL blt_i(HDC hd, short x, short y, short w, short h,
        Stauchen die Gruppe mit UND bzw. ODER zusammen */
     /* gespiegelt (auch nur eine Achse): beide Achsen nach der farbigen
        Regel ohne Sonderfaelle (R_GDI StretchBlt.m) */
+    nmint = 0;                          /* ropb (vorher von der letzten Kopie) */
+    for (k = 0; k < 8; k++)
+        if (r3 & (1 << k))
+            mint[nmint++] = (BYTE)k;
     mono = (BYTE)((smono || dmono) && !mx && !my);
     if (s) {
         WORD md = GetStretchBltMode(hd);
