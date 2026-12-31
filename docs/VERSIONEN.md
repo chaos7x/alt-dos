@@ -45,11 +45,10 @@ AT-DOS 6.9 (28. bis 31.12.2026 auf `main`, seitdem Zweig `6.9`):
 `VERSION` steht dort auf 6.9 (`FAPI_VERSION` 065Ah, OEM „ATDOS6.9“).
 Fehlerbehebungen für 6.8 weiter auf `main`, auf Wort des Nutzers per
 `cherry-pick -x` auf `6.8`. Vorgesehen: `docs/FAHRPLAN.md` „6.9“.
-Zur Prüfung seit 31.12.2026: Zweig `6.9` = Stand von `main` nach der
-Durchsicht der Quellen (Teile 1 bis 31). Ein Push dorthin baut per CI nur die
-Testfassung `test-6.9` (Vorabversion), `v6.8.3` bleibt die neueste. Text:
-`docs/releases/6.9.md`. Fehlerbehebungen auf `main` und per
-`cherry-pick -x` auf `6.9`.
+**Fertig** (Testfassung und Freigabe am 31.12.2026): Zweig `6.9` = Stand der
+Freigabe, eingefroren; ein Push dorthin baut per CI das Release `v6.9` (neueste,
+löscht `test-6.9`), `v6.8.3` bleibt stehen. Text: `docs/releases/6.9.md`.
+Weitere Fehlerbehebungen auf `main` sammeln, erst auf Wort des Nutzers als 6.9.1.
 Letzter Testlauf der 6.9 (31.12.2026, Stand 007d9c86, Build 3332):
 - QEMU, Setup-CD auf FAT32, HPFS und ext3, acht Disketten auf FAT16 mit 8 MB,
   Update von 6.8.1 und 6.7.1 (alle Dateien wie im Bau, eigene Zeilen in
@@ -64,6 +63,22 @@ Letzter Testlauf der 6.9 (31.12.2026, Stand 007d9c86, Build 3332):
   AWE32 (Setup-CD samt Zusatz-Tools), 386DX/40 mit 4 MB, AHA-154xC und Cirrus
   (acht Disketten); jeweils Oberfläche und DOS-Box.
 - Behoben: Cremetöne bei 256 Farben, langsamer erster Start auf ext3.
+Zweiter Lauf mit allem, was danach dazukam (31.12.2026, Build 3480 und, mit der
+Korrektur der Kurzübersicht von PowerPoint, Build 3488 = 0c6998d7; mit der
+des gelbgrünen Desktops Build 3493 = 3a2bf8f4, dort Win16-Reihen, Farbtiefen,
+Update von CD und P3B-F wiederholt):
+- Prüfskripte aus `tests/durchsicht` (20 Läufe) und HPFS mit 60 und 64 GB ohne
+  Befund; Win16-Reihen ohne ungeklärte Abweichung, Win32s und OS/2 wie zuvor.
+- Setup in QEMU: von CD auf HPFS, acht Disketten auf FAT16, Update von 6.8.3;
+  `MPTSCSI.SYS` mit zwei Platten und CD; HPFS kurz nach dem Kopieren hart
+  ausgeschaltet (0 Fehler, Prüfung beim nächsten Start).
+- 86Box: P3B-F, 386DX/40 mit 4 MB und 386SX/40 mit 2 MB (Kopieren, CHKDSK, auf
+  dem SX auch DOS-Box und Oberfläche); auf dem P3B-F mit AWE32 WAV, MP3, FLAC,
+  Vorbis, AAC, WMA und Opus.
+- VMware Fusion: Aktualisieren einer 5.9 auf die 6.9 (Build 3474), Word läuft;
+  PowerPoint bei 256 Farben ohne gelbgrünen Hintergrund (Build 3493).
+Bekannt und für die 6.9.1 vorgesehen: falsche Meldung von PowerPoint 4 nach dem
+Beenden der Kurzübersicht (auf `main` 4acd550c).
 Seit 28.12.2026 setzen die Treiber hängende Platten, Netzkarten und
 Diskettencontroller zurück und wiederholen (Abgleich mit Linux 6.12, Pakete B
 bis D, F, G und I: `docs/TREIBER.md` „Wenn ein Laufwerk hängt oder Fehler

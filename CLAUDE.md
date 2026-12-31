@@ -49,7 +49,7 @@ im selben Commit wie der Code nachziehen; gepusht wird direkt auf `main`.
 09.12.2026 – andere Sitzungen arbeiten parallel, z. B. an Netztreibern),
 vor dem Push noch einmal; gilt ebenso für `5.x`.
 
-## Aktueller Stand: AT-DOS 6.8.3 fertig (Zweig `6.8`, Release `v6.8.3`), Weiterarbeit auf `main` (6.10, Titel/VER seit 31.12.2026 „6.10“, `FAPI_VERSION` 0664h)
+## Aktueller Stand: AT-DOS 6.9 fertig (Zweig `6.9`, Release `v6.9`), Weiterarbeit auf `main` (6.10, Titel/VER seit 31.12.2026 „6.10“, `FAPI_VERSION` 0664h)
 
 **6.8 ist fertig** (Entscheidung des Nutzers, 28.12.2026: „Ja, jetzt
 freigeben“): Zweig `6.8` = Stand der Freigabe, **eingefroren**.
@@ -64,11 +64,11 @@ erst auf Wort des Nutzers als 6.8.4 bzw. 5.8.3 mit Testfassung per
 `cherry-pick -x` übernehmen. Geprüft nur in 86Box und QEMU, das steht so im
 Release-Text (`docs/releases/6.8.md`, `6.8.1.md`, `6.8.2.md`, `6.8.3.md`).
 
-**6.9 in Prüfung** (seit 31.12.2026): Zweig `6.9` = `main` nach der
-Durchsicht der Quellen, ein Push dorthin baut nur `test-6.9`
-(Vorabversion). Fehlerbehebungen auf `main` und per `cherry-pick -x` auf
-`6.9` (für 6.8.4 und 5.8.3 nur sammeln), nichts Neues. Freigabe als `v6.9`
-erst auf Wort des Nutzers.
+**6.9 ist freigegeben** (entschieden am 31.12.2026): Zweig `6.9` = Stand der
+Freigabe, **eingefroren**, ein Push dorthin baut `v6.9` neu. Fehlerbehebungen auf
+`main` sammeln, erst auf Wort des Nutzers mit Testfassung als 6.9.1 (ebenso 6.8.4
+und 5.8.3). `v6.8.3` ist nicht mehr die neueste: vor dem nächsten Push auf `6.8`
+dort in build.yml `--latest=false` eintragen.
 **6.10 auf `main`** (seit 31.12.2026): Neues kommt nur dorthin, nie auf `6.9`;
 `FAPI_VERSION` zählt Neben * 10, Vergleiche also mit 0664h, OEM „ATDOS610“
 (`docs/VERSIONEN.md`).
@@ -95,7 +95,7 @@ die 5.8.1 und 5.8.2 (`v5.8.1`, `v5.8.2`, derselbe Zweig).
 freigeben“): Zweig `6.7` = Stand der Freigabe, **eingefroren**.
 **6.7.1 ist freigegeben** (Entscheidung des Nutzers, 27.12.2026): ein Push
 auf `6.7` baut das Release `v6.7.1` neu, `v6.7` bleibt stehen; vorher dort
-in build.yml `--latest=false` eintragen, neueste ist `v6.8.3`.
+in build.yml `--latest=false` eintragen, neueste ist `v6.9`.
 Weitere Korrekturen daher auf `main` sammeln und erst auf Wort des Nutzers
 als 6.7.2 mit Testfassung per `cherry-pick -x` auf `6.7`; Neues kommt nur auf `main`. `v6.6.2` ist
 nicht mehr die neueste: vor dem nächsten Push auf `6.6` dort in build.yml

@@ -18,10 +18,9 @@ abgearbeitet.
 ## Wo wir stehen
 
 `main` ist seit 31.12.2026 AT-DOS **6.10** (Datei `VERSION`), freigegeben sind
-6.8.3 und, für den 286, 5.8.2 (beide 31.12.2026).
-**Die 6.9 ist eingefroren** und liegt auf dem Zweig `6.9` mit der Testfassung
-`test-6.9`. Dorthin kommen nur noch Fehlerbehebungen, der letzte Testlauf ist
-fertig, es fehlt die Freigabe.
+6.9 und, für den 286, 5.8.2 (beide 31.12.2026).
+**Die 6.9 ist freigegeben** (31.12.2026, Zweig `6.9`, eingefroren): dorthin
+kommen nur noch Fehlerbehebungen, als 6.9.1 erst auf Wort des Nutzers.
 
 Die Win16-Schicht der Oberfläche ist breit aufgestellt: Jede API-Gruppe
 ist in der Testreihe gegen echtes Windows 3.1/3.11 gemessen
