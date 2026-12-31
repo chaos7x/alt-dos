@@ -265,7 +265,7 @@ icons_of() {
     for n in $N; do R="$R${R:+,}$B/icons/$n.ICO"; done
     echo "$R"
 }
-for t in cmd keyb a b c mem more find grep less chkdsk ufat uhpfs $UTILAPPS; do
+for t in cmd keyb a b c mem more find grep less chkdsk ufat uhpfs cmdhelp $UTILAPPS; do
     U=""
     case " $UTILAPPS " in *" $t "*) U="file $B/util.o" ;; esac
     case " $ARCAPPS " in *" $t "*) U="$U file $B/flate.o file $B/arcutil.o" ;; esac
@@ -339,12 +339,13 @@ icons_of() {
     for n in $N; do R="$R${R:+,}$B/icons/$n.ICO"; done
     echo "$R"
 }
-for t in cmd keyb a b c mem more find grep less chkdsk ufat uhpfs $UTILAPPS; do
+for t in cmd keyb a b c mem more find grep less chkdsk ufat uhpfs cmdhelp $UTILAPPS; do
     L=""
     case " $LFNAPPS " in *" $t "*) L="--lfn" ;; esac
     case " $BINDAPPS " in *" $t "*) L="$L --bind=$B/dstub.bin,$B/dstub.map" ;; esac
     case " $GUIAPPS " in *" $t "*) L="$L --lfn --gui --stack=8192" ;; esac
     [ $t = regsrv ] && L="$L --stack=4096"
+    [ $t = cmd ] && L="$L --stack=4096"      # Bloecke in Stapeldateien rekursiv
     R=$(icons_of $t)
     [ -n "$R" ] && L="$L --res=$R"
     python3 tools/mkfx.py $L $B/stub.bin $B/task_$t.bin $B/task_$t.map $B/task_$t.exe
@@ -654,7 +655,7 @@ for t in 3c509 pcnetisa; do
           file $B/dcrt0.o file $B/net_$t.o 2>&1 | grep -v W1014 || true
     python3 tools/mkfx.py --driver $B/stub.bin $B/net_$t.bin $B/net_$t.map $B/net_$t.sys
 done
-DOSFILES="$B/CONFIG.TXT CONFIG.TXT  LINUX.MAC LINUX.MAC  $B/task_dmesg.exe DMESG.EXE  $B/task_keyb.exe KEYB.EXE  $B/task_mem.exe MEM.EXE
+DOSFILES="$B/CONFIG.TXT CONFIG.TXT  LINUX.MAC LINUX.MAC  $B/task_dmesg.exe DMESG.EXE  $B/task_cmdhelp.exe CMDHELP.EXE  $B/task_keyb.exe KEYB.EXE  $B/task_mem.exe MEM.EXE
        $B/task_more.exe MORE.EXE  $B/task_find.exe FIND.EXE  $B/task_grep.exe GREP.EXE
        $B/task_chkdsk.exe CHKDSK.EXE
        $B/task_attrib.exe ATTRIB.EXE  $B/task_move.exe MOVE.EXE  $B/task_deltree.exe DELTREE.EXE

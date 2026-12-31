@@ -101,7 +101,8 @@ Gebaut in `apps/task_cmd.c`, alles eigener Code:
 - Nebenbei: `ECHO x> datei` schrieb Leerzeichen an das Zeilenende (der
   Platz der Umleitung) – parse_line kürzt sie.
 
-Nicht gebaut: `CALL :Marke` (NT), `%~`-Modifizierer, DESCRIPT.ION.
+`CALL :Marke` und die `%~`-Modifizierer gibt es seit 5.9
+(`docs/WERKZEUGE.md` „CMD wie NT und 4DOS“), DESCRIPT.ION nicht.
 Geprüft: QEMU (Stapeldatei mit allen Befehlen, Rückfragen von COPY/DEL,
 SET /P, CALL /Y, TITLE), 86Box 386DX/40 bzw. 486 (BEEP läuft – hörbar
 nicht geprüft, 86Box hier ohne Ton).

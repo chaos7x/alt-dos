@@ -371,3 +371,51 @@ sich wie bei MS-DOS bedient und SETUP seinen Neustart erwartet.
   Tasten: Bilder gleich, Abbilder bis auf erhaltene EBRs gleich) und
   86Box SCAT-286 mit 4 MB (Start von Diskette, zweite IDE-Platte: anlegen,
   FORMAT, COPY, löschen ohne Neustart, `fsck.fat` sauber).
+
+## CMD wie NT und 4DOS (5.9, 31.12.2026, aus 6.9)
+
+Anregung des Nutzers: 4DOS. Gelesen wurde nur dessen Handbuch, kein
+Quelltext; die Stapelsprache folgt NT, damit vorhandene Dateien laufen.
+Alles in `apps/task_cmd.c`, geprüft in QEMU (`tests/durchsicht/cmd/stapel.sh` von `main`,
+reine Programmlogik).
+
+**Platz.** DGROUP von CMD war voll. Verlauf (8 KB) und Tab-Liste liegen in
+einem Segment (`x_sel`), das erst die erste Eingabezeile holt, `CMD /C` also
+nicht; der Text von HELP ist ein eigenes Programm (`\DOS\CMDHELP.EXE`,
+`apps/task_cmdhelp.c`). Der Stapel von CMD hat 4 KB, weil Blöcke rekursiv
+laufen.
+
+**Eingabezeile.** `hprev`/`hnext`/`hfind` gehen durch den Verlauf
+(`"BEFEHL\0"…`, die ältesten fallen heraus, zweimal dieselbe Zeile
+hintereinander zählt einmal). Pfeil auf merkt sich das Getippte (`hpre`) und
+hält nur bei Befehlen, die so anfangen; Pfeil ab hinter dem neuesten holt es
+zurück. Bild auf/ab: `hist_pick`, Liste über den ganzen Schirm
+(`VioSetMode(1)`), Enter übernimmt in die Zeile, führt aber nicht aus.
+`CD -` tauscht mit dem vorigen Verzeichnis (samt Laufwerk, auch nach POPD und
+`X:`), `TEXTE\` als einziges Wort an der Eingabe wechselt hinein.
+
+**Ausführen.** `chain()` arbeitet eine Zeile an Ort und Stelle ab: `&`,
+`&&`, `||`, Gruppen in Klammern, IF und FOR. Der Rumpf von IF und FOR reicht
+wie bei NT bis zum Zeilenende, `IF x A & B` führt B also nur aus, wenn x gilt
+(bis 5.8 lief B immer); `ELSE` steht hinter einer Klammer. Fehlt die
+schließende Klammer, läuft der Block Zeile für Zeile aus der Stapeldatei
+(`blk_exec`, `blk_end`, `b->pos`), ohne Grenze für seine Länge; FOR setzt die
+Stelle je Durchlauf zurück. Maskierte Zeichen (`^|`) reisen als 1–6
+(`enc_c`) bis `execute()`.
+
+**Stapeldateien.** `CALL :Marke` ist eine neue Ebene (höchstens 8) auf
+demselben Text, `GOTO :EOF`, `EXIT /B [n]` oder das Dateiende führen zurück.
+`jump` beendet nach GOTO und `EXIT /B` den Rest der Zeile, Schleifen und
+Blöcke. `%*` und der volle Pfad für `%~dp0` liegen hinter dem Text im
+Segment der Datei. `%ERRORLEVEL%` und `%CD%` gelten, wenn es keine Variablen
+dieses Namens gibt.
+
+**Fehlerkanal.** `2>`, `2>>`, `2>&1`, `1>&2`, `>&2`; die Meldungen von CMD
+gehen über `eputs` auf STDERR, `DEL X >NUL` zeigt den Fehler also weiter.
+Die meisten Programme schreiben Fehler noch auf STDOUT, dort wirkt nur `>`.
+`DosDup` gibt der Kopie eine eigene Stelle in der Datei; teilen sich beide
+Kanäle eine Datei, ziehen sie deshalb gemeinsam um (`joined`, `join_test`).
+
+Anders als bei NT: `%NAME%` wird auch in einem Block erst ersetzt, wenn die
+Zeile dran ist (NT: beim Lesen des ganzen Blocks); hinter einem Block über
+mehrere Zeilen geht keine Pipe; `%~s1` liefert den langen Namen.

@@ -500,7 +500,7 @@ kommt erst in die 5.10, der SSH-Server gar nicht.
 
 | Nr. | Neuerung | Merkliste | Stand |
 |---|---|---|---|
-| 1 | CMD wie NT/4DOS: Verlauf mit Suche, Blöcke, `CALL :Marke`, `2>`, Strg+D | 347, 307 | offen |
+| 1 | CMD wie NT/4DOS: Verlauf mit Suche, Blöcke, `CALL :Marke`, `2>`, Strg+D (auch COMMAND.COM der Box) | 347, 307 | fertig 31.12.2026, QEMU |
 | 2 | Hängende Laufwerke und Karten zurücksetzen und wiederholen | 308 | offen |
 | 3 | Tempo der Oberfläche: Word/Excel neu zeichnen, StretchBlt zeilenweise | 329, 320c | offen |
 | 4 | Lautstärken über den Neustart merken (`MIXER.INI`) | – | offen |

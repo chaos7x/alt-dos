@@ -43,6 +43,15 @@ static void putc(char c)
     DosWrite(STDOUT, &b, 1);
 }
 
+/* Fehlermeldungen auf STDERR (2>NUL), alles andere auf STDOUT */
+static void eputs(const char *t)
+{
+    unsigned n = 0;
+    while (t[n])
+        n++;
+    DosWrite(STDERR, t, n);
+}
+
 static char up(char c)
 {
     return (c >= 'a' && c <= 'z') ? (char)(c - 32) : c;
@@ -118,13 +127,18 @@ static void put2(unsigned v)
 /* ---- Eingabezeile ------------------------------------------------------
    Eingebaut wie DOSKEY: Pfeil auf/ab blaettert in den letzten Befehlen,
    Pfeil links/rechts, Pos1, Ende, Entf, Einfg (Einfuegen/Ueberschreiben),
-   Esc loescht die Zeile, F3 holt den Rest des letzten Befehls, Bild auf/ab
-   springt zum aeltesten/neuesten Befehl. Der Cursor wird nur mit \b
+   Esc loescht die Zeile, F3 holt den Rest des letzten Befehls. Steht schon
+   Text da, holt Pfeil auf nur Befehle, die so anfangen (wie 4DOS); Bild auf
+   zeigt sie als Liste. Der Cursor wird nur mit \b
    bewegt - die Zeile bleibt deshalb in einer Bildschirmzeile. */
-#define NHIST 16
-static char     hist[NHIST][LINE + 1];
-static unsigned hist_n;                 /* gespeicherte Befehle (<= NHIST) */
-static unsigned hist_top;               /* Platz fuer den naechsten        */
+#define NCAND 64                        /* Tab-Ergaenzung, siehe unten     */
+#define CANDLEN 64                      /* laengere Namen ergaenzt Tab nicht */
+#define HISTSZ 8192                     /* Verlauf: "BEFEHL\0"..., alt vorn */
+#define HNONE 0xFFFF
+static unsigned x_sel;                  /* Verlauf, dahinter Tab-Liste (die
+                                           DGROUP ist voll)                */
+static unsigned hist_len;
+static char     hb[LINE + 1];           /* ein Befehl daraus               */
 static int      overwrite;              /* Einfg: Ueberschreiben (je Zeile) */
 
 static char     ob[3 * LINE + 8];       /* Ausgabe sammeln: ein DosWrite   */
@@ -146,30 +160,102 @@ static void oflush(void)
     on = 0;
 }
 
-/* i-ter Befehl rueckwaerts (0 = letzter) */
-static char *hist_get(unsigned i)
+/* erst an der Eingabe, nicht fuer CMD /C */
+static void x_init(void)
 {
-    return hist[(hist_top + NHIST - 1 - i) % NHIST];
+    if (!x_sel) {
+        x_sel = DosAllocSeg(HISTSZ + NCAND * CANDLEN);
+        if (FAPI_FAILED(x_sel))
+            x_sel = 0;
+    }
+}
+
+/* Befehl vor bzw. hinter o; hist_len = Eingabezeile, HNONE = keiner */
+static unsigned hprev(unsigned o)
+{
+    char __far *h = MK_FP(x_sel, 0);
+    if (!o)
+        return HNONE;
+    for (o--; o && h[o - 1]; o--)
+        ;
+    return o;
+}
+
+static unsigned hnext(unsigned o)
+{
+    char __far *h = MK_FP(x_sel, 0);
+    while (h[o])
+        o++;
+    return o + 1;
+}
+
+static char *hist_get(unsigned o)
+{
+    char __far *h = MK_FP(x_sel, o);
+    unsigned k;
+    for (k = 0; k < LINE && h[k]; k++)
+        hb[k] = h[k];
+    hb[k] = 0;
+    return hb;
+}
+
+/* naechster Befehl ab o (dir 1 = juenger), der mit p beginnt */
+static unsigned hfind(unsigned o, const char *p, int dir)
+{
+    char __far *h = MK_FP(x_sel, 0);
+    unsigned i;
+    for (;;) {
+        if (dir) {
+            if (o >= hist_len || (o = hnext(o)) >= hist_len)
+                return HNONE;
+        } else if ((o = hprev(o)) == HNONE)
+            return HNONE;
+        for (i = 0; p[i] && up(h[o + i]) == up(p[i]); i++)
+            ;
+        if (!p[i])
+            return o;
+    }
+}
+
+static int streq(const char *a, const char *b)
+{
+    while (*a && *a == *b)
+        a++, b++;
+    return *a == *b;
 }
 
 static void hist_add(const char *l, unsigned n)
 {
-    unsigned k;
-    if (n == 0)
+    char __far *h = MK_FP(x_sel, 0);
+    unsigned k, o;
+    if (n == 0 || !x_sel)
         return;
-    if (hist_n) {                       /* gleiche Zeile nicht doppelt  */
-        char *last = hist_get(0);
-        for (k = 0; k < n && last[k] == l[k]; k++)
-            ;
-        if (k == n && last[k] == 0)
-            return;
+    if (hist_len && streq(hist_get(hprev(hist_len)), l))
+        return;                         /* gleiche Zeile nicht doppelt  */
+    if (hist_len + n + 1 > HISTSZ) {    /* aelteste weg                 */
+        for (o = 0; hist_len - o + n + 1 > HISTSZ; )
+            o = hnext(o);
+        for (k = o; k < hist_len; k++)
+            h[k - o] = h[k];
+        hist_len -= o;
     }
-    for (k = 0; k < n; k++)
-        hist[hist_top][k] = l[k];
-    hist[hist_top][n] = 0;
-    hist_top = (hist_top + 1) % NHIST;
-    if (hist_n < NHIST)
-        hist_n++;
+    for (k = 0; k <= n; k++)
+        h[hist_len++] = l[k];
+}
+
+/* die letzten n Befehle (0 = alle) ohne diesen Aufruf selbst */
+static void hist_show(unsigned n)
+{
+    unsigned o = hist_len, e, i;
+    if (!o)
+        return;
+    e = o = hprev(o);
+    for (i = 0; o && (!n || i < n); i++)
+        o = hprev(o);
+    for (; o < e; o = hnext(o)) {
+        puts(hist_get(o));
+        puts("\n");
+    }
 }
 
 /* ab pos neu ausgeben, extra alte Zeichen loeschen, Cursor nach pos */
@@ -206,11 +292,9 @@ static unsigned set_line(const char *src, unsigned *pos, unsigned n)
    sonst aus Dateien und Verzeichnissen. Eindeutig: ganz einsetzen
    (Verzeichnis mit "\", Datei mit Leerzeichen); mehrdeutig: gemeinsamen
    Anfang einsetzen, zweites Tab listet die Moeglichkeiten. */
-#define NCAND 64
-#define CANDLEN 64                      /* laengere Namen ergaenzt Tab nicht */
-static char     cand[NCAND][CANDLEN];
 static unsigned ncand;
 static unsigned char cand_dir[NCAND];
+#define CAND(i) ((char __far *)MK_FP(x_sel, HISTSZ + (i) * CANDLEN))
 static const char *const builtin[] = {
     "ALIAS", "BEEP", "BREAK", "CALL", "CD", "CDD", "CHCP", "CHDIR", "CLS", "COPY",
     "CTTY", "DATE", "DEL", "DETACH", "DIR", "DIRS", "DOSKEY", "ECHO", "ENDLOCAL",
@@ -235,16 +319,19 @@ static int pfx(const char *name, const char *p, unsigned pl)
 
 static void add_cand(const char *name, int dir)
 {
-    unsigned i;
-    for (i = 0; i < ncand; i++)         /* doppelt (PATH)?               */
-        if (same(cand[i], name))
-            return;
-    if (slen(name) >= CANDLEN)
+    char __far *c;
+    unsigned i, k;
+    if (slen(name) >= CANDLEN || !x_sel)
         return;
+    for (i = 0; i < ncand; i++) {       /* doppelt (PATH)?               */
+        for (c = CAND(i), k = 0; name[k] && up(name[k]) == up(c[k]); k++)
+            ;
+        if (!name[k] && !c[k])
+            return;
+    }
     if (ncand < NCAND) {
-        for (i = 0; name[i] && i < CANDLEN - 1; i++)
-            cand[ncand][i] = name[i];
-        cand[ncand][i] = 0;
+        for (c = CAND(ncand), i = 0; (c[i] = name[i]) != 0; i++)
+            ;
         cand_dir[ncand++] = (unsigned char)dir;
     }
 }
@@ -345,6 +432,7 @@ static int complete(unsigned *n, unsigned *pos, int again)
 {
     static char w[LINE + 1], nw[LINE + 1];
     unsigned ws = 0, pl, i, k, common, wl = 0, d;
+    char __far *c0 = CAND(0);
     int first = 1, inq = 0, q = 0;
 
     for (i = 0; i < *pos; i++)          /* Wortanfang: Leerzeichen ausser-
@@ -369,17 +457,19 @@ static int complete(unsigned *n, unsigned *pos, int again)
     }
     common = CANDLEN;                   /* gemeinsamer Anfang            */
     for (i = 1; i < ncand; i++) {
-        for (k = 0; k < common && cand[0][k] && up(cand[0][k]) == up(cand[i][k]); k++)
+        char __far *c = CAND(i);
+        for (k = 0; k < common && c0[k] && up(c0[k]) == up(c[k]); k++)
             ;
         common = k;
     }
     if (ncand == 1)
-        common = slen(cand[0]);
+        for (common = 0; c0[common]; common++)
+            ;
     if (common < pl)
         common = pl;
     d = wl - pl;                        /* Verzeichnisteil, wie getippt  */
     for (i = 0; i < common; i++)
-        if (cand[0][i] == ' ')
+        if (c0[i] == ' ')
             q = 1;
     for (i = 0; i < d; i++)
         if (w[i] == ' ')
@@ -391,7 +481,7 @@ static int complete(unsigned *n, unsigned *pos, int again)
     for (i = 0; i < d; i++)
         nw[k++] = w[i];
     for (i = 0; i < common && k < LINE - 2; i++)
-        nw[k++] = cand[0][i];
+        nw[k++] = c0[i];
     if (ncand == 1) {
         if (cand_dir[0])
             nw[k++] = '\\';
@@ -413,11 +503,17 @@ static int complete(unsigned *n, unsigned *pos, int again)
     oc('\n');                           /* Moeglichkeiten zeigen         */
     oflush();
     for (i = 0; i < ncand; i++) {
-        puts(cand[i]);
-        if (cand_dir[i])
+        static char cn[CANDLEN];
+        for (k = 0; (cn[k] = CAND(i)[k]) != 0; k++)
+            ;
+        puts(cn);
+        if (cand_dir[i]) {
             putc('\\');
-        for (k = slen(cand[i]) + cand_dir[i]; k < 15 || k < slen(cand[i]) + cand_dir[i] + 2; k++)
+            k++;
+        }
+        do
             putc(' ');
+        while (++k < 15);
         if (i % 5 == 4 || i == ncand - 1)
             puts("\n");
     }
@@ -429,8 +525,15 @@ static int complete(unsigned *n, unsigned *pos, int again)
     return 0;
 }
 
+/* Strg+D in leerer Zeile (wie unter Linux): EXIT zeigen und melden */
+static int line_eof(void)
+{
+    puts("EXIT\n");
+    return 0;
+}
+
 /* CTTY: Zeile ueber die Standardeingabe (z. B. COM1), mit Echo */
-static void read_line_tty(void)
+static int read_line_tty(void)
 {
     unsigned n = 0;
     char c;
@@ -442,6 +545,8 @@ static void read_line_tty(void)
         }
         if (c == '\r' || c == '\n')
             break;
+        if (c == 4 && !n)
+            return line_eof();
         if ((c == 8 || c == 127) && n) {
             n--;
             puts("\b \b");
@@ -452,23 +557,91 @@ static void read_line_tty(void)
     }
     line[n] = 0;
     puts("\r\n");
+    return 1;
 }
 
 static int bdepth, echo_on;
 static volatile int break_req;
 static void on_break(unsigned sig);
 
-static void read_line(void)
+/* Bild auf: Verlauf als Liste ueber den ganzen Schirm (die Sitzung bekommt
+   ihren Inhalt danach zurueck); nur Befehle, die mit p beginnen */
+#define PICK_REV 0x70
+static unsigned hist_pick(const char *p)
 {
-    unsigned n = 0, pos = 0, k, key, browse = 0;
+    static char r[81];
+    unsigned cur, top, o, t, k, y, rows, sc;
+    char c, *h;
+
+    if (!x_sel || (cur = hfind(hist_len, p, 0)) == HNONE) {
+        oc('\a');
+        return HNONE;
+    }
+    oflush();
+    rows = VioSetMode(1) - 2;           /* ohne Kopf- und Fusszeile      */
+    top = cur;
+    for (;;) {
+        if (cur < top)
+            top = cur;
+        for (o = top, k = 1; o != cur; k++)     /* cur sichtbar halten   */
+            o = hfind(o, p, 1);
+        for (; k > rows; k--)
+            top = hfind(top, p, 1);
+        while (k < rows && (t = hfind(top, p, 0)) != HNONE &&
+               hfind(cur, p, 1) == HNONE) {     /* unten aufgefuellt     */
+            top = t;
+            k++;
+        }
+        for (y = 0, o = top; y < rows + 2; y++) {
+            h = y == 0 ? " Letzte Befehle" :
+                y == rows + 1 ? " Enter: in die Eingabezeile   Esc: zur\x81" "ck" :
+                o == HNONE ? "" : hist_get(o);
+            for (k = 0; k < 80; k++)
+                r[k] = ' ';
+            for (k = 0; h[k] && k < 79; k++)
+                r[k + (y > 0 && y <= rows)] = h[k];
+            VioWrtStrAtt(y, 0, r, y == 0 || y == rows + 1 ||
+                         (o == cur && y <= rows) ? PICK_REV : 0x07);
+            if (y && y <= rows && o != HNONE)
+                o = hfind(o, p, 1);
+        }
+        VioSetCurPos(rows + 1, 79);
+        k = KbdCharIn();
+        c = (char)k;
+        sc = k >> 8;
+        if (break_req || c == 27) {
+            break_req = 0;
+            cur = HNONE;
+            break;
+        }
+        if (c == 13)
+            break;
+        if (!(KEY_EXT((unsigned char)c, sc)))
+            continue;
+        t = sc == 0x48 || sc == 0x49 || sc == 0x47 ? 0 : 1;     /* Richtung */
+        if (sc != 0x48 && sc != 0x50 && sc != 0x49 && sc != 0x51 && sc != 0x47 && sc != 0x4F)
+            continue;
+        k = sc == 0x48 || sc == 0x50 ? 1 : sc == 0x49 || sc == 0x51 ? rows - 1 : HNONE;
+        for (; k && (o = hfind(cur, p, t)) != HNONE; k--)
+            cur = o;
+    }
+    VioSetMode(0);
+    return cur;
+}
+
+/* Eingabezeile nach line[]; 0 = Strg+D in leerer Zeile */
+static int read_line(void)
+{
+    static char hpre[LINE + 1];         /* Getipptes, das Pfeil auf sucht */
+    unsigned n = 0, pos = 0, k, key, br;
     unsigned char c, sc;
     int tabbed = 0, top = !bdepth;
 
-    if (ctty) {
-        read_line_tty();
-        return;
-    }
+    if (ctty)
+        return read_line_tty();
     overwrite = 0;
+    x_init();
+    br = hist_len;                      /* Platz im Verlauf              */
     if (top) {                          /* Strg+C bricht die Zeile ab    */
         break_req = 0;                  /* (wie COMMAND.COM), statt dass */
         DosSetSigHandler(on_break, SIG_BREAK);  /* der Kernel CMD beendet */
@@ -484,7 +657,8 @@ static void read_line(void)
             oc('C');
             oc('\n');
             oflush();
-            n = pos = browse = 0;
+            n = pos = 0;
+            br = hist_len;
             tabbed = 0;
             overwrite = 0;
             if (echo_on)
@@ -497,6 +671,12 @@ static void read_line(void)
             tabbed = 0;
         if (c == 13) {
             break;
+        } else if (c == 4) {                /* Strg+D: nur leere Zeile */
+            if (n)
+                continue;
+            if (top)
+                F2(FAPI_SETSIGHANDLER, 0, 0);
+            return line_eof();
         } else if KEY_EXT(c, sc) {   /* Sondertasten         */
             switch (sc) {
             case 0x4B:                      /* links                */
@@ -520,6 +700,7 @@ static void read_line(void)
                     oc(line[pos++]);
                 break;
             case 0x53:                      /* Entf                 */
+                br = hist_len;
                 if (pos < n) {
                     for (k = pos; k + 1 < n; k++)
                         line[k] = line[k + 1];
@@ -533,32 +714,41 @@ static void read_line(void)
             case 0x48:                      /* auf: aelterer Befehl */
                 if (!keys_on)
                     break;
-                if (browse < hist_n)
-                    n = set_line(hist_get(browse++), &pos, n);
+                line[n] = 0;
+                if (br == hist_len)
+                    for (k = 0; k <= n; k++)
+                        hpre[k] = line[k];
+                for (k = br; (k = hfind(k, hpre, 0)) != HNONE; )
+                    if (!streq(hist_get(k), line)) {
+                        br = k;
+                        n = set_line(hb, &pos, n);
+                        break;
+                    }
+                if (k == HNONE && *hpre)
+                    oc('\a');
                 break;
             case 0x50:                      /* ab: neuerer Befehl   */
-                if (browse > 1)
-                    n = set_line(hist_get(--browse - 1), &pos, n);
-                else if (browse == 1) {
-                    browse = 0;
-                    n = set_line("", &pos, n);
-                }
+                if (br == hist_len)
+                    break;
+                line[n] = 0;
+                for (k = br; (k = hfind(k, hpre, 1)) != HNONE; )
+                    if (!streq(hist_get(k), line))
+                        break;
+                br = k == HNONE ? hist_len : k;
+                n = set_line(k == HNONE ? hpre : hb, &pos, n);
                 break;
-            case 0x49:                      /* Bild auf: aeltester  */
-                if (hist_n) {
-                    browse = hist_n;
-                    n = set_line(hist_get(hist_n - 1), &pos, n);
-                }
-                break;
-            case 0x51:                      /* Bild ab: neuester    */
-                if (hist_n) {
-                    browse = 1;
-                    n = set_line(hist_get(0), &pos, n);
+            case 0x49:                      /* Bild auf/ab: Liste   */
+            case 0x51:
+                line[n] = 0;
+                if ((k = hist_pick(line)) != HNONE) {
+                    n = set_line(hist_get(k), &pos, n);
+                    br = hist_len;
                 }
                 break;
             case 0x3D:                      /* F3: Rest des letzten */
-                if (hist_n) {
-                    char *l = hist_get(0);
+                if (hist_len) {
+                    char *l = hist_get(hprev(hist_len));
+                    br = hist_len;
                     for (k = 0; l[k] && k < n; k++)
                         ;
                     while (l[k] && n < LINE) {
@@ -570,9 +760,11 @@ static void read_line(void)
                 break;
             }
         } else if (c == 9) {                /* Tab: vervollstaendigen */
+            br = hist_len;
             tabbed = complete(&n, &pos, tabbed) ? 0 : 1;
             continue;
         } else if (c == 8) {                /* Rueckschritt         */
+            br = hist_len;
             if (pos) {
                 pos--;
                 oc('\b');
@@ -582,9 +774,10 @@ static void read_line(void)
                 redraw(pos, n, 1);
             }
         } else if (c == 27) {               /* Esc: Zeile leeren    */
-            browse = 0;
+            br = hist_len;
             n = set_line("", &pos, n);
         } else if (c >= 32) {
+            br = hist_len;
             if (overwrite && pos < n) {
                 line[pos++] = (char)c;
                 oc((char)c);
@@ -604,6 +797,7 @@ static void read_line(void)
         F2(FAPI_SETSIGHANDLER, 0, 0);
     line[n] = 0;
     hist_add(line, n);
+    return 1;
 }
 
 /* ein Wort aus der Eingabe als eigene Zeichenkette */
@@ -942,10 +1136,7 @@ static void cmd_doskey(char *arg)
     while (*arg == '/') {
         char *o = arg + 1;
         if (same(o, "H") || same(o, "HISTORY")) {
-            for (i = hist_n; i > 1; i--) {      /* ohne diesen Aufruf selbst */
-                puts(hist_get(i - 1));
-                puts("\n");
-            }
+            hist_show(0);
         } else if (same(o, "M") || same(o, "MACROS")) {
             if (mac_len)
                 mac_write(STDOUT);
@@ -960,15 +1151,15 @@ static void cmd_doskey(char *arg)
                 fn[i] = f[i];
             fn[i] = 0;
             if (!fn[0] || !mac_load(fn)) {
-                puts("Makrodatei nicht gefunden - ");
-                puts(fn);
-                puts("\n");
+                eputs("Makrodatei nicht gefunden - ");
+                eputs(fn);
+                eputs("\n");
             }
         } else if (!same(o, "REINSTALL") && !same(o, "INSERT") &&
                    !same(o, "OVERSTRIKE")) {
-            puts("Ung\x81ltiger Schalter - ");
-            puts(arg);
-            puts("\n");
+            eputs("Ung\x81ltiger Schalter - ");
+            eputs(arg);
+            eputs("\n");
             return;
         }
         arg = skip(next_word(arg));
@@ -977,11 +1168,11 @@ static void cmd_doskey(char *arg)
         return;
     r = mac_def(arg);
     if (r == 1)
-        puts("Syntax: DOSKEY name=text\n");
+        eputs("Syntax: DOSKEY name=text\n");
     else if (r == 2)
-        puts("Kein Platz mehr f\x81r Makros (4 KB).\n");
+        eputs("Kein Platz mehr f\x81r Makros (4 KB).\n");
     else if (r == 3)
-        puts("Nicht gen\x81gend Speicher f\x81r Makros.\n");
+        eputs("Nicht gen\x81gend Speicher f\x81r Makros.\n");
 }
 
 static char cbuf[4096];                 /* Kopieren, Stapeldatei laden */
@@ -1065,11 +1256,11 @@ static void not_ready_d(unsigned d)
 {
     static struct fapi_fsinfo nf;
     if (!FAPI_FAILED(DosQFSInfo(d, &nf)) && nf.bsize == 2048)
-        puts("Laufwerk nicht bereit - keine CD eingelegt.\n");
+        eputs("Laufwerk nicht bereit - keine CD eingelegt.\n");
     else if (d >= 2)                    /* ZIP, MO: Wechselplatte      */
-        puts("Laufwerk nicht bereit - kein Medium eingelegt.\n");
+        eputs("Laufwerk nicht bereit - kein Medium eingelegt.\n");
     else
-        puts("Laufwerk nicht bereit - keine Diskette eingelegt.\n");
+        eputs("Laufwerk nicht bereit - keine Diskette eingelegt.\n");
 }
 
 static void not_ready(const char *p)
@@ -1480,9 +1671,9 @@ static void cmd_dir(char *arg)
         } else if (arg[0] == '/') {
             static char sw[16];
             word(arg, sw, sizeof(sw));
-            puts("Ung\x81ltiger Schalter - ");
-            puts(sw);
-            puts("\n");
+            eputs("Ung\x81ltiger Schalter - ");
+            eputs(sw);
+            eputs("\n");
             return;
         } else
             word(arg, dir, sizeof(dir));
@@ -1513,7 +1704,7 @@ static void cmd_dir(char *arg)
         static char sb[FAPI_CURDIRLEN];
         unsigned dv = (unsigned)(up(dir[0]) - 'A');
         if (dv >= 26 || (FAPI_FAILED(DosQFSInfo(dv, &fi)) && DosQSubst(dv, sb) != 0)) {
-            puts("Ung\x81ltiges Laufwerk.\n");
+            eputs("Ung\x81ltiges Laufwerk.\n");
             return;
         }
     }
@@ -1525,7 +1716,7 @@ static void cmd_dir(char *arg)
                                                gibt es immer, auch leer */
     if (dir[0] && !(n <= 3 && (dir[n - 1] == ':' || dir[n - 1] == '\\')) &&
         !is_dir(dir)) {
-        puts("Verzeichnis nicht gefunden.\n");
+        eputs("Verzeichnis nicht gefunden.\n");
         return;
     }
     if (!bare)
@@ -1620,7 +1811,7 @@ static void cmd_dir(char *arg)
         if (bare)
             return;
         if (!tf && !td) {
-            puts("Datei nicht gefunden.\n\n");
+            eputs("Datei nicht gefunden.\n\n");
             return;
         }
         puts("\n     Anzahl angezeigter Dateien:\n");
@@ -1631,7 +1822,7 @@ static void cmd_dir(char *arg)
         dir_one(dir[0] ? dir : "");
         if (pat[0] && !dl_files && !dl_dirs) {
             if (!bare)
-                puts("Datei nicht gefunden.\n\n");
+                eputs("Datei nicht gefunden.\n\n");
             return;
         }
         if (bare)
@@ -1664,6 +1855,34 @@ static void cmd_dir(char *arg)
 static int cd_drive;                    /* CD /D, CDD: Laufwerk mitwechseln */
 
 /* 1 = gewechselt */
+/* Verzeichnis wechseln (drive: samt Laufwerk), voriges fuer CD - merken */
+static char old_dir[FAPI_CURDIRLEN], was_dir[FAPI_CURDIRLEN];
+static void cd_was(void)
+{
+    DosQCurDir(was_dir);
+}
+
+static void cd_note(void)
+{
+    static char now[FAPI_CURDIRLEN];
+    DosQCurDir(now);
+    if (!streq(now, was_dir))
+        scopy(old_dir, was_dir, sizeof(old_dir));
+}
+
+static int go_dir(char *p, int drive)
+{
+    cd_was();
+    if (DosChDir(p) == FAPI_ERROR) {
+        eputs("Ung\x81ltiges Verzeichnis.\n");
+        return 0;
+    }
+    if (drive && p[0] && p[1] == ':')
+        DosSelectDisk(up(p[0]) - 'A');
+    cd_note();
+    return 1;
+}
+
 static int cmd_cd(char *arg)
 {
     static char p[FAPI_PATHLEN], cur[FAPI_CURDIRLEN];
@@ -1675,7 +1894,7 @@ static int cmd_cd(char *arg)
 
     if (!*arg || (arg[1] == ':' && !*skip(arg + 2))) {    /* CD, CD A:   */
         if (*arg ? DosQCurDirD(up(arg[0]) - 'A', cur) != 0 : DosQCurDir(cur) != 0) {
-            puts("Ung\x81ltiges Laufwerk.\n");
+            eputs("Ung\x81ltiges Laufwerk.\n");
             return 0;
         }
         puts(cur);
@@ -1692,13 +1911,14 @@ static int cmd_cd(char *arg)
             n--;
         p[n] = 0;
     }
-    if (DosChDir(p) == FAPI_ERROR) {
-        puts("Ung\x81ltiges Verzeichnis.\n");
-        return 0;
+    if (p[0] == '-' && !p[1]) {         /* CD -: zurueck ins vorige      */
+        if (!old_dir[0]) {
+            eputs("Kein voriges Verzeichnis.\n");
+            return 0;
+        }
+        return go_dir(old_dir, 1);
     }
-    if (cd_drive && p[0] && p[1] == ':')
-        DosSelectDisk(up(p[0]) - 'A');
-    return 1;
+    return go_dir(p, cd_drive);
 }
 
 static void cmd_type(char *arg)
@@ -1708,7 +1928,7 @@ static void cmd_type(char *arg)
     char last = '\n';
 
     if (!*arg) {
-        puts("Syntax: TYPE Dateiname\n");
+        eputs("Syntax: TYPE Dateiname\n");
         return;
     }
     h = DosOpen(word(arg, name, sizeof(name)));
@@ -1722,7 +1942,7 @@ static void cmd_type(char *arg)
     }
     while ((n = DosRead(h, buf, sizeof(buf))) != 0) {
         if (FAPI_FAILED(n)) {
-            puts("Lesefehler.\n");
+            eputs("Lesefehler.\n");
             break;
         }
         DosWrite(STDOUT, buf, n);
@@ -1738,12 +1958,12 @@ static char *base_name(char *path);
 static void exec_error(unsigned r)
 {
     switch (r) {
-    case EXEC_ERR_NOTFOUND: puts("Befehl oder Dateiname nicht gefunden.\n"); break;
-    case EXEC_ERR_NOMEM:    puts("Nicht gen\x81gend Arbeitsspeicher.\n"); break;
-    case EXEC_ERR_FORMAT:   puts("Kein FAPI-Programm.\n"); break;
-    case EXEC_ERR_NOSLOT:   puts("Zu viele Programme gleichzeitig.\n"); break;
-    case EXEC_ERR_DLL:      puts("Bibliothek (DLL) fehlt oder passt nicht - siehe DMESG.\n"); break;
-    default:                puts("Programm konnte nicht gestartet werden.\n");
+    case EXEC_ERR_NOTFOUND: eputs("Befehl oder Dateiname nicht gefunden.\n"); break;
+    case EXEC_ERR_NOMEM:    eputs("Nicht gen\x81gend Arbeitsspeicher.\n"); break;
+    case EXEC_ERR_FORMAT:   eputs("Kein FAPI-Programm.\n"); break;
+    case EXEC_ERR_NOSLOT:   eputs("Zu viele Programme gleichzeitig.\n"); break;
+    case EXEC_ERR_DLL:      eputs("Bibliothek (DLL) fehlt oder passt nicht - siehe DMESG.\n"); break;
+    default:                eputs("Programm konnte nicht gestartet werden.\n");
     }
 }
 
@@ -1753,14 +1973,14 @@ static const char m_werr[] = "Schreibfehler: Daten sind nicht auf dem Datentr\x8
 static void file_error(unsigned r)
 {
     switch (r) {
-    case FAPI_ERR_WP:     puts("Datentr\x84ger ist schreibgesch\x81tzt.\n"); break;
-    case FAPI_ERR_FULL:   puts("Datentr\x84ger oder Verzeichnis voll.\n"); break;
-    case FAPI_ERR_EXIST:  puts("Datei oder Verzeichnis existiert bereits.\n"); break;
-    case FAPI_ERR_DENIED: puts("Zugriff verweigert.\n"); break;
-    case FAPI_ERR_INUSE:  puts("Datei oder Verzeichnis wird gerade benutzt.\n"); break;
-    case FAPI_ERR_NOTREADY: puts("Laufwerk oder Ger\x84t nicht bereit (keine Diskette oder CD, Drucker aus?).\n"); break;
-    case FAPI_ERR_WRITE:  puts(m_werr); break;
-    default:              puts("Datei oder Pfad nicht gefunden.\n");
+    case FAPI_ERR_WP:     eputs("Datentr\x84ger ist schreibgesch\x81tzt.\n"); break;
+    case FAPI_ERR_FULL:   eputs("Datentr\x84ger oder Verzeichnis voll.\n"); break;
+    case FAPI_ERR_EXIST:  eputs("Datei oder Verzeichnis existiert bereits.\n"); break;
+    case FAPI_ERR_DENIED: eputs("Zugriff verweigert.\n"); break;
+    case FAPI_ERR_INUSE:  eputs("Datei oder Verzeichnis wird gerade benutzt.\n"); break;
+    case FAPI_ERR_NOTREADY: eputs("Laufwerk oder Ger\x84t nicht bereit (keine Diskette oder CD, Drucker aus?).\n"); break;
+    case FAPI_ERR_WRITE:  eputs(m_werr); break;
+    default:              eputs("Datei oder Pfad nicht gefunden.\n");
     }
 }
 
@@ -1964,7 +2184,7 @@ static int nl_make(struct nlist *l, const char *dir, const char *pat,
         if (o + len >= NLSZ) {
             sel = DosAllocSeg(NLSZ);
             if (FAPI_FAILED(sel) || !sel) {
-                puts("Nicht gen\x81gend Arbeitsspeicher.\n");
+                eputs("Nicht gen\x81gend Arbeitsspeicher.\n");
                 while (nl_next(l, e.name))
                     ;
                 return 0;
@@ -1998,7 +2218,7 @@ static int copy_one(const char *src, const char *dst)
     unsigned hs, hd, n, w, k;
 
     if (same_path(src, dst)) {
-        puts("Datei kann nicht auf sich selbst kopiert werden.\n");
+        eputs("Datei kann nicht auf sich selbst kopiert werden.\n");
         return -1;
     }
     if (cp_ask && !cp_all && exists(dst) == 1) {    /* wie MS-DOS 6.2         */
@@ -2030,7 +2250,7 @@ static int copy_one(const char *src, const char *dst)
     while ((n = DosRead(hs, cbuf, sizeof(cbuf))) != 0) {
         int eof = 0;
         if (FAPI_FAILED(n)) {
-            puts("Lesefehler.\n");
+            eputs("Lesefehler.\n");
             n = FAPI_ERROR;
             break;
         }
@@ -2111,7 +2331,7 @@ static int copy_data(unsigned hs, unsigned hd)
     unsigned n, w;
     while ((n = DosRead(hs, cbuf, sizeof(cbuf))) != 0) {
         if (FAPI_FAILED(n)) {
-            puts("Lesefehler.\n");
+            eputs("Lesefehler.\n");
             return -1;
         }
         w = DosWrite(hd, cbuf, n);
@@ -2161,7 +2381,7 @@ static void copy_concat(char *list, char *dst)
             if (*q)
                 q++;
             if (same_path(part, dst)) {
-                puts("Datei kann nicht auf sich selbst kopiert werden.\n");
+                eputs("Datei kann nicht auf sich selbst kopiert werden.\n");
                 errorlevel = 1;
                 return;
             }
@@ -2181,13 +2401,13 @@ static void copy_concat(char *list, char *dst)
         if (!k)
             continue;
         if (same_path(part, dst)) {
-            puts("Datei kann nicht auf sich selbst kopiert werden.\n");
+            eputs("Datei kann nicht auf sich selbst kopiert werden.\n");
             continue;
         }
         hs = DosOpen(part);
         if (FAPI_FAILED(hs)) {
             puts(part);
-            puts(": Datei nicht gefunden.\n");
+            eputs(": Datei nicht gefunden.\n");
             continue;
         }
         puts(part);
@@ -2243,7 +2463,7 @@ static int tree_walk(const char *root, int (*cb)(const char *dir))
 
     sel = DosAllocSeg(0);
     if (FAPI_FAILED(sel) || !sel) {
-        puts("Nicht gen\x81gend Arbeitsspeicher.\n");
+        eputs("Nicht gen\x81gend Arbeitsspeicher.\n");
         return 0;
     }
     s = MK_FP(sel, 0);
@@ -2454,9 +2674,9 @@ static void cmd_copy(char *arg)
                 else if (pass) {
                     static char sw[16];
                     word(w, sw, sizeof(sw));
-                    puts("Ung\x81ltiger Schalter - ");
-                    puts(sw);
-                    puts("\n");
+                    eputs("Ung\x81ltiger Schalter - ");
+                    eputs(sw);
+                    eputs("\n");
                     return;
                 }
                 if (nf == 1)
@@ -2478,7 +2698,7 @@ static void cmd_copy(char *arg)
         }
     }
     if (!src[0]) {
-        puts("Syntax: COPY [/Y|/-Y] [/V] [/A|/B] Quelle [/A|/B] [Ziel [/A|/B]]\n"
+        eputs("Syntax: COPY [/Y|/-Y] [/V] [/A|/B] Quelle [/A|/B] [Ziel [/A|/B]]\n"
              "        COPY A+B [Ziel]\n");
         return;
     }
@@ -2627,15 +2847,15 @@ static void cmd_del(char *arg)
         else if (*w == '/') {
             static char sw[16];
             word(w, sw, sizeof(sw));
-            puts("Ung\x81ltiger Schalter - ");
-            puts(sw);
-            puts("\n");
+            eputs("Ung\x81ltiger Schalter - ");
+            eputs(sw);
+            eputs("\n");
             return;
         } else if (!p[0])
             word(w, p, sizeof(p));
     }
     if (!p[0]) {
-        puts("Syntax: DEL [/P] [/Q] [/S] Datei (auch * und ?)\n");
+        eputs("Syntax: DEL [/P] [/Q] [/S] Datei (auch * und ?)\n");
         return;
     }
     if (!has_wild(p) && is_dir(p)) {       /* DEL VERZ = VERZ\*.*  */
@@ -2681,9 +2901,9 @@ static void cmd_md(char *arg, int rd)
     word(arg, p, sizeof(p));
     r = rd ? DosRmDir(p) : DosMkDir(p);
     if (r == FAPI_ERR_DENIED && rd)
-        puts("Verzeichnis ist nicht leer.\n");
+        eputs("Verzeichnis ist nicht leer.\n");
     else if (r && !rd && r != FAPI_ERR_NOTREADY)
-        puts("Verzeichnis kann nicht erstellt werden.\n");  /* wie MS-DOS */
+        eputs("Verzeichnis kann nicht erstellt werden.\n");  /* wie MS-DOS */
     else if (r)
         file_error(r);
 }
@@ -2734,7 +2954,7 @@ static void cmd_ren(char *arg)
     word(arg, from, sizeof(from));
     word(next_word(arg), name, sizeof(name));
     if (!from[0] || !name[0]) {
-        puts("Syntax: REN Datei Neuer_Name (auch * und ?)\n");
+        eputs("Syntax: REN Datei Neuer_Name (auch * und ?)\n");
         return;
     }
     if (base_name(name) != name) {
@@ -2774,48 +2994,14 @@ static void cmd_ren(char *arg)
         puts("Keine Datei gefunden.\n");
 }
 
+/* Der Text steht in CMDHELP.EXE (CMD.EXE ist fast voll); ohne PATH, z. B.
+   im Notstart, auf dem aktuellen Laufwerk */
+static int run_program(char *cmd, int sync, int call);
+static int exists(const char *p);
 static void cmd_help(void)
 {
-    puts("Interne Befehle:\n"
-         "  DIR [Pfad] [/A[:HSDRA]] [/P]  Dateien, Verzeichnisse zuerst (/A alle,\n"
-         "                  /A:H nur versteckte, /A:-D ohne Verzeichnisse; /P Seiten)\n"
-         "  CD [/D] [Pfad]  Verzeichnis wechseln oder anzeigen (/D und CDD: mit Laufwerk)\n"
-         "  PUSHD Pfad / POPD / DIRS  Verzeichnis merken, zur\x81" "ck, Stapel zeigen\n"
-         "  C:              Laufwerk wechseln\n"
-         "  TYPE Datei      Textdatei ausgeben\n"
-         "  COPY [/Y|/-Y] [/V] [/A|/B] Quelle [Ziel]  Dateien kopieren (* und ?,\n"
-         "                  COPYCMD voreinstellen)\n"
-         "  DEL [/P] [/Q] [/S] Datei  Dateien l\x94schen (auch * und ?)\n"
-         "  MD / RD Verz.   Verzeichnis anlegen / entfernen\n"
-         "  REN Datei Name  Datei oder Verzeichnis umbenennen\n"
-         "  SHUTDOWN [/H|/R] [/NOW] [/T:n]  herunterfahren (/R neu starten, /NOW ohne\n"
-         "                  Frage, /T:n nach n s, Esc bricht ab), auch POWEROFF\n"
-         "  REBOOT          neu starten (wie SHUTDOWN /R)\n"
-         "  CLS             Bildschirm l\x94schen\n"
-         "  VER / VOL       Version / Datentr\x84gerbezeichnung anzeigen\n"
-         "  DATE / TIME [/T] Datum / Uhrzeit anzeigen und stellen\n"
-         "  DOSKEY /HISTORY letzte Befehle; Pfeil auf/ab holt sie zur\x81" "ck, F3, Einfg\n"
-         "  DOSKEY n=text   Makro anlegen ($1-$9, $*, $T); /MACROS zeigt alle\n"
-         "  ECHO Text       Text ausgeben\n"
-         "  START Programm  Programm in eigener Sitzung starten, DETACH: im Hintergrund\n"
-         "  SET [Name=Wert] Umgebung anzeigen/setzen, PATH [Pfade], PROMPT [Text]\n"
-         "  SET /A Ausdruck rechnen, SET /P Name=Frage einlesen, SET /E Name=Befehl\n"
-         "  HISTORY [n], ALIAS [n=text], WHICH Name, BEEP [Hz [ms]], TITLE [Text]\n"
-         "  Stapeldateien:  ECHO [ON|OFF], ECHO., @, REM, PAUSE, GOTO [:EOF], CALL,\n"
-         "                  SHIFT, %0-%9, %NAME%, IF [/I] [NOT] ERRORLEVEL|EXIST|\n"
-         "                  DEFINED|a==b|a EQU/NEQ/LSS/LEQ/GTR/GEQ b, CALL [/Y],\n"
-         "                  FOR [/D] [/R] [/L] [/F] %%v IN (Satz) DO, SETLOCAL/ENDLOCAL\n"
-         "  a & b, a && b, a || b  nacheinander / nur bei Erfolg / nur bei Fehler\n"
-         "  TRUENAME, BREAK, VERIFY, CHCP, CTTY, KEYS [ON|OFF|LIST], LH\n"
-         "  EXIT [n]        Befehlsinterpreter beenden (n = R\x81" "ckgabewert)\n"
-         "Programme in \\DOS (HELP Befehl zeigt die Hilfe dazu):\n"
-         "  ANSI ATTRIB CFDISK CHKDSK CHOICE COMP COMPRESS CUT DEFRAG DELTREE DISKCOMP\n"
-         "  DISKCOPY EDIT EXPAND FC FDISK FIND FM FORMAT GREP HEAD JOIN KEYB LABEL\n"
-         "  LESS MEM MODE MORE MOVE MSD PRINT REPLACE SCANDISK SORT SUBST SYS TAIL\n"
-         "  TR TREE UNDELETE UNIQ WC XCOPY\n"
-         "Andere Eingaben starten das gleichnamige Programm, z. B. MEM.\n"
-         "Alt+Esc wechselt die Sitzung, Strg+C bricht ein Programm ab,\n"
-         "Strg+Alt+Entf schlie\xE1t alle Dateien und startet neu.\n");
+    static char h1[] = "\\DOS\\CMDHELP.EXE", h2[] = "CMDHELP";
+    run_program(exists(h1) ? h1 : h2, 1, 0);
 }
 
 /* ---- VOL, DATE, TIME -------------------------------------------------- */
@@ -2836,7 +3022,7 @@ static void cmd_vol(char *arg)
         if (n == FAPI_ERR_NOTREADY)
             not_ready_d(d);
         else
-            puts("Ung\x81ltiges Laufwerk.\n");
+            eputs("Ung\x81ltiges Laufwerk.\n");
         return;
     }
     puts(" Datentr\x84ger in Laufwerk ");
@@ -2934,18 +3120,18 @@ static void cmd_date(char *arg)
         j = v[0]; v[0] = v[2]; v[2] = j;
     }
     if (k != 3 || v[0] < 1 || v[0] > 31 || v[1] < 1 || v[1] > 12) {
-        puts("Ung\x81ltiges Datum\n");
+        eputs("Ung\x81ltiges Datum\n");
         return;
     }
     y = v[2] < 100 ? (v[2] < 80 ? 2000 + v[2] : 1900 + v[2]) : v[2];
     if (y < 1980 || y > 2099) {
-        puts("Ung\x81ltiges Datum\n");
+        eputs("Ung\x81ltiges Datum\n");
         return;
     }
     DosGetDateTime(dt);
     dt[0] = (unsigned short)(((y - 1980) << 9) | (v[1] << 5) | v[0]);
     if (DosSetDateTime(dt))
-        puts("Ung\x81ltiges Datum\n");
+        eputs("Ung\x81ltiges Datum\n");
 }
 
 static void cmd_time(char *arg)
@@ -2976,13 +3162,13 @@ static void cmd_time(char *arg)
     v[2] = 0;
     n = nums(p, v);
     if (n < 2 || v[0] > 23 || v[1] > 59 || v[2] > 59) {
-        puts("Ung\x81ltige Uhrzeit\n");
+        eputs("Ung\x81ltige Uhrzeit\n");
         return;
     }
     DosGetDateTime(dt);
     dt[1] = (unsigned short)((v[0] << 11) | (v[1] << 5) | (v[2] >> 1));
     if (DosSetDateTime(dt))
-        puts("Ung\x81ltige Uhrzeit\n");
+        eputs("Ung\x81ltige Uhrzeit\n");
 }
 
 static void cmd_ver(void)
@@ -3061,7 +3247,7 @@ static void sa_setvar(const char *n, unsigned nl, long val)
     e[i++] = '=';
     ltostr(val, e + i);
     if (DosSetEnv(e) == FAPI_ERR_FULL)
-        puts("Kein Platz mehr in der Umgebung.\n");
+        eputs("Kein Platz mehr in der Umgebung.\n");
 }
 
 static long sa_mul(long a, long b)
@@ -3352,20 +3538,20 @@ static void cmd_set(char *arg)
         e[i] = 0;
         r = DosSetEnv(e);
         if (r == FAPI_ERR_FULL)
-            puts("Kein Platz mehr in der Umgebung.\n");
+            eputs("Kein Platz mehr in der Umgebung.\n");
         return;
     }
     for (q = arg; *q && *q != '='; q++)
         ;
     if (!*q) {
-        puts("Syntaxfehler.\n");
+        eputs("Syntaxfehler.\n");
         return;
     }
     r = DosSetEnv(arg);
     if (r == FAPI_ERR_FULL)
-        puts("Kein Platz mehr in der Umgebung.\n");
+        eputs("Kein Platz mehr in der Umgebung.\n");
     else if (r)
-        puts("Syntaxfehler.\n");
+        eputs("Syntaxfehler.\n");
 }
 
 /* NAME=arg setzen (PATH, PROMPT); leeres arg loescht */
@@ -3379,7 +3565,7 @@ static void set_var(const char *name, const char *arg)
         ebuf[i++] = *arg++;
     ebuf[i] = 0;
     if (DosSetEnv(ebuf) == FAPI_ERR_FULL)
-        puts("Kein Platz mehr in der Umgebung.\n");
+        eputs("Kein Platz mehr in der Umgebung.\n");
 }
 
 static void show_prompt(void)
@@ -3486,12 +3672,18 @@ static int find_program(const char *w, unsigned wl, char *out)
 }
 
 /* ---- Stapeldateien ----------------------------------------------------- */
-#define BMAX 4
+#define BMAX 8                          /* CALL x.cmd und CALL :Marke   */
+#define NOPOS 0xFFFF
+#define BTAIL (FAPI_PATHLEN + BMAX * CMDLEN)
 static struct batch {
     unsigned sel, len, pos;
     char     argbuf[FAPI_ARGLEN + FAPI_PATHLEN];
     int      argc, shift;               /* %0..: hintereinander in argbuf */
-} bat[BMAX];
+    unsigned ls;                        /* Anfang der letzten Zeile      */
+    unsigned char blk, shared;          /* offene Bloecke; CALL :Marke   */
+    char     line[CMDLEN];              /* laufende Zeile                */
+} bat[BMAX];                            /* sel: Text, dahinter (BTAIL) voller
+                                           Pfad und je Ebene die Argumente */
 
 /* Argument k (0 = Name), auch hinter dem neunten fuer SHIFT */
 static const char *b_arg(struct batch *b, unsigned k)
@@ -3505,6 +3697,10 @@ static const char *b_arg(struct batch *b, unsigned k)
 }
 
 static int batch_stop, batch_abort;
+static unsigned char jump;              /* GOTO, EXIT /B: Rest der Zeile und
+                                           offene Bloecke verlassen      */
+static void line_expand(struct batch *b, const char *in);
+static char *blk_T;                     /* Block fuer execute("\4")      */
 static int run_chain(char *l);
 static int run_program(char *cmd, int sync, int call);
 static int confirm(const char *q);
@@ -3528,7 +3724,7 @@ static int step_ask(const char *t)
     puts(c ? "N\n" : "J\n");
     return !c;
 }
-static int nlocal, local_lvl[4];
+static int nlocal, local_lvl[8];
 
 static void on_break(unsigned sig)
 {
@@ -3546,6 +3742,7 @@ static int batch_line(struct batch *b, char *out)
 {
     char __far *d = bdata(b);
     unsigned n = 0;
+    b->ls = b->pos;
     if (b->pos >= b->len)
         return 0;
     while (b->pos < b->len && d[b->pos] != '\n' && d[b->pos] != 0x1A) {
@@ -3561,13 +3758,91 @@ static int batch_line(struct batch *b, char *out)
     return 1;
 }
 
-/* %0..%9, %NAME%, %% ersetzen: in -> ebuf. b = 0: Eingabezeile, dort wie
-   bei OS/2 und NT nur %NAME%, Unbekanntes und %% bleiben stehen (URLs) */
+/* %~nx1 bzw. %~dpi: in steht auf "~", die Variable ist eine von v..v+nv-1.
+   -> Text dahinter, m = Zeichen dazwischen als Bits, w = Variable; 0 = nein */
+static const char md_ch[] = "FDPNXSZ";
+static const char *tilde(const char *in, char v, unsigned nv, unsigned *m, unsigned *w)
+{
+    const char *k = 0;
+    unsigned i, bits = 0;
+    for (in++; ; in++) {                /* die letzte moegliche gilt     */
+        if (*in >= v && (unsigned)(*in - v) < nv) {
+            k = in;
+            *m = bits;
+            *w = (unsigned)(*in - v);
+        }
+        for (i = 0; md_ch[i] && md_ch[i] != up(*in); i++)
+            ;
+        if (!md_ch[i])
+            break;
+        bits |= 1U << i;
+    }
+    return k ? k + 1 : 0;
+}
+
+static void no_dots(char *out);
+static int if_text(const char *a, const char *b, int nocase);
+/* Wert ohne Anfuehrungszeichen: f voller Pfad, d Laufwerk, p Ordner, n Name,
+   x Endung, z Groesse (s: kurze Namen kennt die FAPI nicht, wie f) */
+static const char *tilde_val(const char *v, unsigned m)
+{
+    static char in[FAPI_PATHLEN], full[FAPI_PATHLEN], o[FAPI_PATHLEN + 14];
+    static struct fapi_dirent e;
+    unsigned i, b, d, n, k = 0;
+
+    if (*v == '"')
+        v++;
+    scopy(in, v, sizeof(in));
+    n = slen(in);
+    if (n && in[n - 1] == '"')
+        in[n - 1] = 0;
+    if (!m || !in[0])
+        return in;
+    dir_abs(in, full);
+    no_dots(full);
+    for (i = b = 0; full[i]; i++)
+        if (full[i] == '\\')
+            b = i + 1;
+    n = i;
+    for (d = n; d > b && full[d] != '.'; d--)
+        ;
+    if (d == b)
+        d = n;                          /* keine Endung                  */
+    if (m & 0x40) {                     /* z                             */
+        i = full[b];
+        full[b] = 0;
+        scopy(o, full, sizeof(o));
+        full[b] = (char)i;
+        if (b > 3)
+            o[b - 1] = 0;
+        for (i = 0; !FAPI_FAILED(DosFindEntry(&e, i, o)); i++)
+            if (slen(e.name) == n - b && if_text(e.name, full + b, 1) == 0) {
+                ltostr((long)e.size, o);
+                k = slen(o);
+                break;
+            }
+        if (k && (m & 0x3F))
+            o[k++] = ' ';
+        m &= 0x3F;
+    }
+    if ((m & 0x21) && !(m & 0x1E))
+        m |= 0x1E;
+    for (i = 0; i < n; i++)
+        if (m & (i < 2 ? 2 : i < b ? 4 : i < d ? 8 : 0x10))
+            o[k++] = full[i];
+    o[k] = 0;
+    return o;
+}
+
+/* %0..%9, %*, %~nx1, %NAME%, %% ersetzen: in -> ebuf. b = 0: Eingabezeile,
+   dort wie bei OS/2 und NT nur %NAME%, Unbekanntes und %% bleiben stehen
+   (URLs). ERRORLEVEL und CD, wenn es keine Variablen dieses Namens gibt */
 static void expand(struct batch *b, const char *in)
 {
     static char val[FAPI_PATHLEN], nm[64];
-    unsigned o = 0, k;
+    unsigned o = 0, k, m;
     const char *s, *q;
+    char __far *f;
 
     while (*in && o < CMDLEN - 1) {
         if (*in != '%') {
@@ -3582,6 +3857,24 @@ static void expand(struct batch *b, const char *in)
             k = (unsigned)(*in++ - '0') + (unsigned)b->shift;
             for (s = b_arg(b, k); *s && o < CMDLEN - 1; )
                 ebuf[o++] = *s++;
+        } else if (b && *in == '*') {   /* alle, SHIFT aendert nichts (NT) */
+            in++;
+            f = MK_FP(b->sel, b->len + FAPI_PATHLEN + (unsigned)(b - bat) * CMDLEN);
+            while (*f && o < CMDLEN - 1)
+                ebuf[o++] = *f++;
+        } else if (b && *in == '~' && (q = tilde(in, '0', 10, &m, &k)) != 0) {
+            in = q;
+            k += (unsigned)b->shift;
+            if (!k) {                   /* %~dp0: Datei, wie sie beim Start
+                                           hiess, auch nach CD           */
+                f = MK_FP(b->sel, b->len);
+                for (k = 0; (val[k] = f[k]) != 0; k++)
+                    ;
+                s = val;
+            } else
+                s = b_arg(b, k);
+            for (s = tilde_val(s, m); *s && o < CMDLEN - 1; )
+                ebuf[o++] = *s++;
         } else {
             for (q = in; *q && *q != '%' && *q != ' '; q++)
                 ;
@@ -3592,20 +3885,28 @@ static void expand(struct batch *b, const char *in)
             for (k = 0; in + k < q; k++)
                 nm[k] = in[k];
             nm[k] = 0;
-            if (DosGetEnv(nm, val, sizeof(val)) != FAPI_ERROR)
-                for (s = val; *s && o < CMDLEN - 1; )
-                    ebuf[o++] = *s++;
-            else if (!b) {
-                ebuf[o++] = '%';
-                continue;
+            if (DosGetEnv(nm, val, sizeof(val)) == FAPI_ERROR) {
+                if (same(nm, "ERRORLEVEL"))
+                    ltostr((long)errorlevel, val);
+                else if (same(nm, "CD"))
+                    DosQCurDir(val);
+                else {
+                    if (!b) {
+                        ebuf[o++] = '%';
+                        continue;
+                    }
+                    val[0] = 0;
+                }
             }
+            for (s = val; *s && o < CMDLEN - 1; )
+                ebuf[o++] = *s++;
             in = q + 1;
         }
     }
     ebuf[o] = 0;
 }
 
-static void cmd_goto(struct batch *b, char *label)
+static int find_label(struct batch *b, const char *label)
 {
     static char l[CMDLEN];
     char *p;
@@ -3615,7 +3916,7 @@ static void cmd_goto(struct batch *b, char *label)
         label++;
     if (same(label, "EOF")) {           /* wie NT: an das Dateiende     */
         b->pos = b->len;
-        return;
+        return 1;
     }
     b->pos = 0;
     while (batch_line(b, l)) {
@@ -3626,10 +3927,17 @@ static void cmd_goto(struct batch *b, char *label)
         for (i = 0; label[i] && label[i] != ' ' && up(label[i]) == up(p[i]); i++)
             ;
         if ((!label[i] || label[i] == ' ') && (!p[i] || p[i] == ' '))
-            return;
+            return 1;
     }
-    puts("Sprungmarke nicht gefunden.\n");
-    batch_stop = 1;
+    eputs("Sprungmarke nicht gefunden.\n");
+    return 0;
+}
+
+static void cmd_goto(struct batch *b, const char *label)
+{
+    if (!find_label(b, label))
+        batch_stop = 1;
+    jump = 1;
 }
 
 /* Vergleichswert von IF: "..." samt Anfuehrungszeichen oder bis zum
@@ -3674,7 +3982,7 @@ static int if_cmp(const char *a, const char *b, int ic)
 }
 
 /* IF [/I] [NOT] ERRORLEVEL n | EXIST datei | DEFINED name | a==b |
-   a EQU|NEQ|LSS|LEQ|GTR|GEQ b  befehl  -> 0 = EXIT (wie NT) */
+   a EQU|NEQ|LSS|LEQ|GTR|GEQ b  befehl (wie NT) -> befehl, 0 = Fehler */
 /* IF EXIST: Datei, Muster (*.BAK), Verzeichnis (X, X\, X\NUL). Geraete-
    namen gibt es nur in Verzeichnissen, die es gibt; p wird veraendert */
 static int if_exist(char *p)
@@ -3710,7 +4018,7 @@ static int if_exist(char *p)
     return is_dir(p);
 }
 
-static int cmd_if(char *arg)
+static char *if_cond(char *arg, int *res)
 {
     static char w[FAPI_PATHLEN], a[CMDLEN], b[CMDLEN];
     static const char *const ops[6] = { "EQU", "NEQ", "LSS", "LEQ", "GTR", "GEQ" };
@@ -3758,8 +4066,8 @@ static int cmd_if(char *arg)
             for (k = 0; k < 6 && !same(p, ops[k]); k++)
                 ;
             if (k == 6) {
-                puts("Syntaxfehler.\n");
-                return 1;
+                eputs("Syntaxfehler.\n");
+                return 0;
             }
             p = skip(next_word(p));
             p = if_operand(p, b, sizeof(b));
@@ -3769,58 +4077,25 @@ static int cmd_if(char *arg)
         }
         p = skip(p);
     }
-    if (cond != neg && *p)
-        return execute(p);
-    return 1;
+    *res = cond != neg;
+    return p;
 }
 
-static int run_batch(const char *path, const char *args)
+/* Argumente nach %1..%9 zerlegen und als %* merken; %0 = name */
+static void set_args(struct batch *b, const char *name, const char *args)
 {
-    static char l[CMDLEN];
-    struct batch *b;
-    unsigned h, n, total = 0, sel, i;
-    char *p, __far *d;
-    int rc = 1, quiet;
+    char *p = b->argbuf;
+    char __far *f = MK_FP(b->sel, b->len + FAPI_PATHLEN + (unsigned)(b - bat) * CMDLEN);
+    unsigned i;
 
-    if (dis_cmd == 1) {                 /* auch Stapeldateien gesperrt  */
-        puts(dis_txt);
-        return 1;
-    }
-    if (bdepth == BMAX) {
-        puts("Zu viele verschachtelte Stapeldateien.\n");
-        return 1;
-    }
-    h = DosOpen(path);                  /* Laenge bestimmen             */
-    if (FAPI_FAILED(h)) {
-        puts("Stapeldatei nicht gefunden.\n");
-        return 1;
-    }
-    while ((n = DosRead(h, cbuf, sizeof(cbuf))) != 0 && n != FAPI_ERROR)
-        total += n;
-    DosClose(h);
-    sel = DosAllocSeg(total ? total : 1);
-    if (sel == FAPI_ERROR || sel == 0) {
-        puts("Nicht gen\x81gend Arbeitsspeicher.\n");
-        return 1;
-    }
-    b = &bat[bdepth];
-    b->sel = sel;
-    b->len = total;
-    b->pos = 0;
-    b->shift = 0;
-    d = bdata(b);
-    h = DosOpen(path);
-    for (total = 0; !FAPI_FAILED(h) &&
-         (n = DosRead(h, cbuf, sizeof(cbuf))) != 0 && n != FAPI_ERROR; total += n)
-        for (i = 0; i < n && total + i < b->len; i++)
-            d[total + i] = cbuf[i];
-    if (!FAPI_FAILED(h))
-        DosClose(h);
-    /* %0 = Name der Datei, %1.. = Argumente */
-    p = b->argbuf;
-    b->argc = 0;
-    for (i = 0; path[i] && i < FAPI_PATHLEN - 1; i++)
-        *p++ = path[i];
+    args = skip((char *)args);
+    for (i = 0; args[i] && i < CMDLEN - 1; i++)
+        f[i] = args[i];
+    f[i] = 0;
+    b->argc = b->shift = 0;
+    b->blk = 0;
+    for (i = 0; name[i] && i < FAPI_PATHLEN - 1; i++)
+        *p++ = name[i];
     *p++ = 0;
     b->argc = 1;
     for (; *args && p < b->argbuf + sizeof(b->argbuf) - 1;
@@ -3834,73 +4109,65 @@ static int run_batch(const char *path, const char *args)
         }
         *p++ = 0;
     }
-    /* OS/2: EXTPROC prog in der ersten Zeile - prog bearbeitet die Datei */
-    if (batch_line(b, l) && same(skip(l), "EXTPROC")) {
-        static char xc[CMDLEN];
-        unsigned k = 0;
-        char *x = next_word(skip(l));
-        DosFreeSeg(sel);
-        for (; *x && k < CMDLEN - 2; )
-            xc[k++] = *x++;
-        xc[k++] = ' ';
-        for (i = 0; path[i] && k < CMDLEN - 2; i++)
-            xc[k++] = path[i];
-        if (*args || b->argc > 1) {
-            for (i = 1; (int)i < b->argc; i++) {
-                xc[k++] = ' ';
-                for (x = (char *)b_arg(b, i); *x && k < CMDLEN - 1; )
-                    xc[k++] = *x++;
-            }
+}
+
+/* eine Zeile der Stapeldatei (in in b->line) zeigen und ausfuehren; 0 = EXIT */
+static int line_exec(struct batch *b, char *p)
+{
+    int quiet;
+    unsigned i;
+
+    if (break_req || ran_prog) {
+        break_req = 0;
+        ran_prog = 0;
+        if (confirm("Stapelverarbeitung abbrechen (J/N)? ")) {
+            batch_abort = 1;
+            return 1;
         }
-        xc[k] = 0;
-        return run_program(xc, 1, 1);
     }
-    b->pos = 0;
+    while (*p == ' ' || *p == '\t')
+        p++;
+    quiet = *p == '@';
+    if (quiet)
+        p = skip(p + 1);
+    if (!*p || *p == ':')
+        return 1;                       /* Leerzeile, Sprungmarke       */
+    line_expand(b, p);
+    if (echo_on && !quiet && !(step && bdepth == step_lvl && !same(ebuf, "REM"))) {
+        show_prompt();
+        puts(ebuf);
+        puts("\n");
+    }
+    if (step && bdepth == step_lvl && !same(ebuf, "REM") && !step_ask(ebuf))
+        return 1;                       /* F8: jede Zeile fragen        */
+    for (i = 0; (b->line[i] = ebuf[i]) != 0; i++)
+        ;
+    ran_prog = 0;
+    return run_chain(b->line);
+}
+
+/* Ebene bat[bdepth] ab ihrer Stelle ausfuehren; 0 = EXIT */
+static int batch_run(struct batch *b)
+{
+    int rc = 1;
+
     if (bdepth == 0) {
         break_req = 0;
         DosSetSigHandler(on_break, SIG_BREAK);
     }
     bdepth++;
     ran_prog = 0;                       /* Rest eines frueheren Aufrufs */
-    while (!batch_stop && batch_line(b, l)) {
-        if (break_req || ran_prog) {
-            break_req = 0;
-            ran_prog = 0;
-            if (confirm("Stapelverarbeitung abbrechen (J/N)? ")) {
-                batch_abort = 1;
-                break;
-            }
-        }
-        if (batch_abort)
-            break;
-        p = skip(l);
-        quiet = *p == '@';
-        if (quiet)
-            p = skip(p + 1);
-        if (!*p || *p == ':')
-            continue;                   /* Leerzeile, Sprungmarke       */
-        expand(b, p);
-        if (echo_on && !quiet && !(step && bdepth == step_lvl && !same(ebuf, "REM"))) {
-            show_prompt();
-            puts(ebuf);
-            puts("\n");
-        }
-        if (step && bdepth == step_lvl && !same(ebuf, "REM") && !step_ask(ebuf))
-            continue;                   /* F8: jede Zeile fragen        */
-        for (i = 0; ebuf[i]; i++)
-            l[i] = ebuf[i];
-        l[i] = 0;
-        ran_prog = 0;
-        if (!run_chain(l)) {
-            rc = 0;
-            break;
-        }
+    jump = 0;
+    while (rc && !batch_stop && !batch_abort && batch_line(b, b->line)) {
+        rc = line_exec(b, b->line);
+        jump = 0;
     }
     batch_stop = 0;
     ran_prog = 0;                       /* letzte Zeile abgebrochen: nichts
                                            mehr zu fragen (wie MS-DOS) */
     bdepth--;
-    DosFreeSeg(sel);
+    if (!b->shared)
+        DosFreeSeg(b->sel);
     while (nlocal && local_lvl[nlocal - 1] > bdepth)
         endlocal();                     /* wie OS/2: am Dateiende       */
     if (bdepth == 0) {
@@ -3911,58 +4178,396 @@ static int run_batch(const char *path, const char *args)
     return rc;
 }
 
-/* ---- Verketten wie OS/2 CMD: a & b, a && b, a || b, ^ maskiert -------- */
+/* CALL :Marke Argumente - Unterprogramm in derselben Datei, zurueck mit
+   GOTO :EOF, EXIT /B oder am Dateiende */
+static int call_label(char *arg)
+{
+    static char nm[64];
+    struct batch *b = &bat[bdepth], *o = b - 1;
+
+    if (!bdepth) {
+        eputs("CALL :Marke geht nur in Stapeldateien.\n");
+        return 1;
+    }
+    if (bdepth == BMAX) {
+        eputs("Zu viele verschachtelte Stapeldateien.\n");
+        batch_abort = 1;
+        return 1;
+    }
+    b->sel = o->sel;
+    b->len = o->len;
+    b->shared = 1;
+    word(arg, nm, sizeof(nm));
+    if (!find_label(b, nm)) {
+        errorlevel = 1;
+        return 1;
+    }
+    set_args(b, nm, next_word(arg));
+    return batch_run(b);
+}
+
+static int run_batch(const char *path, const char *args)
+{
+    struct batch *b;
+    unsigned h, n, sel, i;
+    unsigned long total = 0;
+    char __far *d;
+
+    if (dis_cmd == 1) {                 /* auch Stapeldateien gesperrt  */
+        puts(dis_txt);
+        return 1;
+    }
+    if (bdepth == BMAX) {
+        eputs("Zu viele verschachtelte Stapeldateien.\n");
+        return 1;
+    }
+    h = DosOpen(path);                  /* Laenge bestimmen             */
+    if (FAPI_FAILED(h)) {
+        eputs("Stapeldatei nicht gefunden.\n");
+        return 1;
+    }
+    while ((n = DosRead(h, cbuf, sizeof(cbuf))) != 0 && !FAPI_FAILED(n))
+        total += n;
+    DosClose(h);
+    sel = total > 0xFF00U - BTAIL ? 0 : DosAllocSeg((unsigned)total + BTAIL);
+    if (sel == FAPI_ERROR || sel == 0) {
+        eputs("Nicht gen\x81gend Arbeitsspeicher.\n");
+        return 1;
+    }
+    b = &bat[bdepth];
+    b->sel = sel;
+    b->len = (unsigned)total;
+    b->pos = 0;
+    b->shared = 0;
+    d = bdata(b);
+    h = DosOpen(path);
+    for (total = 0; !FAPI_FAILED(h) &&
+         (n = DosRead(h, cbuf, sizeof(cbuf))) != 0 && !FAPI_FAILED(n); total += n)
+        for (i = 0; i < n && total + i < b->len; i++)
+            d[(unsigned)total + i] = cbuf[i];
+    if (!FAPI_FAILED(h))
+        DosClose(h);
+    dir_abs(path, cbuf);                /* fuer %~dp0                    */
+    no_dots(cbuf);
+    for (i = 0; (d[b->len + i] = cbuf[i]) != 0; i++)
+        ;
+    set_args(b, path, args);
+    /* OS/2: EXTPROC prog in der ersten Zeile - prog bearbeitet die Datei */
+    if (batch_line(b, b->line) && same(skip(b->line), "EXTPROC")) {
+        static char xc[CMDLEN];
+        unsigned k = 0;
+        char *x = next_word(skip(b->line));
+        DosFreeSeg(sel);
+        for (; *x && k < CMDLEN - 2; )
+            xc[k++] = *x++;
+        xc[k++] = ' ';
+        for (i = 0; path[i] && k < CMDLEN - 2; i++)
+            xc[k++] = path[i];
+        for (i = 1; (int)i < b->argc && k < CMDLEN - 1; i++) {
+            xc[k++] = ' ';
+            for (x = (char *)b_arg(b, i); *x && k < CMDLEN - 1; )
+                xc[k++] = *x++;
+        }
+        xc[k] = 0;
+        return run_program(xc, 1, 1);
+    }
+    b->pos = 0;
+    return batch_run(b);
+}
+
+/* ---- Befehlsketten, Klammern, IF ... ELSE -------------------------------
+   a & b, a && b, a || b, (a & b), ^ maskiert. Der Rumpf von IF und FOR
+   reicht wie bei NT bis zum Zeilenende bzw. bis ELSE hinter einer Klammer.
+   Fehlt die schliessende Klammer in der Zeile, geht der Block in der Stapel-
+   datei weiter: er laeuft Zeile fuer Zeile aus der Datei (b->pos), also ohne
+   Grenze fuer seine Laenge; %NAME% wird dabei anders als bei NT erst ersetzt,
+   wenn die Zeile dran ist. */
+#define C_BLOCK 4
+static const char enc_c[] = "|<> ^&";    /* ^| als 1 usw. bis execute()    */
+
+static int is_rem(const char *p)
+{
+    while (*p == ' ' || *p == '\t' || *p == '@')
+        p++;
+    return same(p, "REM") || *p == ':';
+}
+
+/* Klammertiefe nach s, Beginn mit d; -1: ")" zu viel an *cut */
+static int par_scan(const char *s, int d, unsigned *cut)
+{
+    unsigned i;
+    int q = 0;
+    if (is_rem(s))
+        return d;
+    for (i = 0; s[i]; i++) {
+        if (s[i] == '"')
+            q = !q;
+        else if (q)
+            ;
+        else if (s[i] == '^' && s[i + 1])
+            i++;
+        else if (s[i] == '(')
+            d++;
+        else if (s[i] == ')' && d-- == 0) {
+            *cut = i;
+            return -1;
+        }
+    }
+    return d;
+}
+
+/* p steht auf "(" -> die passende ")" in der Zeile oder 0 */
+static char *match_par(char *p)
+{
+    unsigned c;
+    return par_scan(p + 1, 0, &c) < 0 ? p + 1 + c : 0;
+}
+
+/* Ende des Blocks, der in der Tiefe d ab b->pos weitergeht: Stelle hinter
+   seiner ")", NOPOS = fehlt */
+static unsigned blk_end(struct batch *b, int d)
+{
+    char __far *t = bdata(b);
+    static char w[5];
+    unsigned p = b->pos, i;
+    int q, sk;
+
+    while (p < b->len && t[p] != 0x1A) {
+        while (p < b->len && (t[p] == ' ' || t[p] == '\t' || t[p] == '@'))
+            p++;
+        for (i = 0; i < 4; i++)
+            w[i] = p + i < b->len && t[p + i] >= ' ' ? t[p + i] : 0;
+        sk = is_rem(w);
+        for (q = 0; p < b->len && t[p] != '\n' && t[p] != 0x1A; p++) {
+            if (sk)
+                continue;
+            if (t[p] == '"')
+                q = !q;
+            else if (q)
+                ;
+            else if (t[p] == '^' && p + 1 < b->len && t[p + 1] >= ' ')
+                p++;
+            else if (t[p] == '(')
+                d++;
+            else if (t[p] == ')' && --d == 0)
+                return p + 1;
+        }
+        if (p < b->len && t[p] == '\n')
+            p++;
+    }
+    return NOPOS;
+}
+
+static int is_else(const char *p)
+{
+    return up(p[0]) == 'E' && up(p[1]) == 'L' && up(p[2]) == 'S' && up(p[3]) == 'E' &&
+           (!p[4] || p[4] == ' ' || p[4] == '\t' || p[4] == '(');
+}
+
+/* p hinter einer Klammer: Umleitung und Pipe gehoeren noch dazu, bis
+   &, ||, ELSE oder Zeilenende */
+static char *piece_end(char *p)
+{
+    int q = 0, d = 0;
+    char last = ' ';
+    for (; *p; last = *p++) {
+        if (*p == '"')
+            q = !q;
+        if (q)
+            continue;
+        if (*p == '^' && p[1])
+            p++;
+        else if (*p == '(')
+            d++;
+        else if (*p == ')')
+            d--;
+        else if (d <= 0 && ((*p == '&' && last != '>') || (*p == '|' && p[1] == '|') ||
+                 ((last == ' ' || last == ')') && is_else(p))))
+            break;
+    }
+    return p;
+}
+
+/* Block ab T (Rest der Zeile hinter der Klammer) und b->pos ausfuehren */
+static int blk_exec(char *T)
+{
+    struct batch *b = &bat[bdepth - 1];
+    int rc = 1;
+    unsigned c;
+
+    b->blk++;
+    if (*skip(T))
+        rc = run_chain(T);
+    while (rc && !jump && !batch_stop && !batch_abort && batch_line(b, b->line)) {
+        if (par_scan(b->line, 0, &c) < 0) {
+            b->pos = b->ls + c;         /* bis zur Klammer, sie kommt als
+                                           naechste "Zeile"              */
+            b->line[c] = 0;
+            if (!*skip(b->line)) {
+                b->pos++;
+                break;
+            }
+        }
+        rc = line_exec(b, b->line);
+    }
+    b->blk--;
+    return rc;
+}
+
+/* Rest der Zeile hinter einem Block holen; die Klammer eines aeusseren
+   Blocks bleibt in der Datei stehen */
+static char *rest_line(struct batch *b)
+{
+    unsigned i;
+    if (!batch_line(b, b->line))
+        b->line[0] = 0;
+    if (b->blk && par_scan(b->line, 0, &i) < 0) {
+        b->line[i] = 0;
+        b->pos = b->ls + i;
+    }
+    line_expand(b, b->line);
+    for (i = 0; (b->line[i] = ebuf[i]) != 0; i++)
+        ;
+    return skip(b->line);
+}
+
+/* offener Block hinter "(" ausfuehren (run) oder uebergehen -> Rest der
+   Zeile hinter der schliessenden Klammer, 0 = Schluss */
+static char *open_group(char *T, int run, int *rc)
+{
+    static char tl[CMDLEN];
+    struct batch *b = &bat[bdepth - 1];
+    char __far *t = bdata(b);
+    unsigned end, c, i;
+
+    end = blk_end(b, par_scan(T, 1, &c));
+    if (end == NOPOS) {
+        eputs("Schlie\xE1" "ende Klammer fehlt.\n");
+        batch_stop = 1;
+        return 0;
+    }
+    if (run) {
+        /* ") > Datei": Umleitung schon vor dem Block einrichten */
+        for (c = end; c < b->len && t[c] == ' '; c++)
+            ;
+        for (i = 0; c < b->len && t[c] >= ' ' && i < CMDLEN - 1; )
+            tl[i++] = t[c++];
+        tl[i] = 0;
+        *piece_end(tl) = 0;
+        if (tl[0] == '>' || tl[0] == '<' || tl[0] == '|' || (tl[0] && tl[1] == '>')) {
+            line_expand(b, tl);
+            tl[0] = C_BLOCK;
+            tl[1] = ' ';
+            scopy(tl + 2, ebuf, sizeof(tl) - 2);
+            blk_T = T;
+            *rc = execute_line(tl);
+        } else
+            *rc = blk_exec(T);
+    }
+    if (jump || !*rc || batch_stop || batch_abort)
+        return 0;
+    b->pos = end;
+    return rest_line(b);
+}
+
+static int for_stmt(char *l);
+
+/* Kette ausfuehren (run) oder nur uebergehen; *rc = 0: EXIT.
+   -> "ELSE ..." hinter einer Klammer oder 0 = alles erledigt */
+static char *chain(char *l, int run, int *rc)
+{
+    unsigned op = 0;
+    char *s, *d, *next, c;
+    int ok, q, i;
+
+    for (;;) {
+        while (*l == ' ' || *l == '\t' || *l == '@')
+            l++;
+        ok = run && *rc && !jump &&
+             (op < 2 || (op == 2) == (errorlevel == 0));
+        if (!*l)
+            return 0;
+        if (same(l, "IF")) {
+            if ((s = if_cond(skip(l + 2), &q)) == 0 || !*(s = skip(s)))
+                return 0;
+            s = chain(s, ok && q, rc);
+            if (!s)
+                return 0;
+            return chain(s + 4, ok && !q, rc);
+        }
+        if (same(l, "FOR")) {
+            if (ok) {
+                *rc = for_stmt(l);
+                return 0;
+            }
+            for (s = l; *s && !(s[0] == ')' && same(skip(s + 1), "DO")); s++)
+                ;
+            return *s ? chain(next_word(skip(s + 1)), 0, rc) : 0;
+        }
+        if (*l == '(') {
+            if ((d = match_par(l)) != 0) {
+                s = piece_end(d + 1);
+                c = *s;
+                *s = 0;
+                if (ok)
+                    *rc = execute_line(l);
+                *s = c;
+            } else if (!bdepth) {
+                eputs("Schlie\xE1" "ende Klammer fehlt.\n");
+                return 0;
+            } else {
+                if ((l = open_group(l + 1, ok, rc)) == 0)
+                    return 0;
+                s = piece_end(l);
+            }
+            if (is_else(s))
+                return s;
+            next = s;
+            c = *s;
+        } else if (same(l, "REM")) {
+            if (ok)
+                *rc = execute_line(l);
+            return 0;
+        } else {
+            for (s = d = l, q = 0; (c = *s) != 0; ) {
+                if (c == '"')
+                    q = !q;
+                else if (!q && c == '^' && s[1]) {
+                    c = s[1];
+                    for (i = 0; i < 6; i++)
+                        if (c != ' ' && enc_c[i] == c)
+                            c = (char)(i + 1);
+                    *d++ = c;
+                    s += 2;
+                    continue;
+                } else if (!q && ((c == '&' && (s == l || s[-1] != '>')) ||
+                                  (c == '|' && s[1] == '|')))
+                    break;
+                *d++ = c;
+                s++;
+            }
+            next = s;
+            q = c ? s[1] : 0;           /* d kann auf s stehen          */
+            *d = 0;
+            if (ok && *skip(l))
+                *rc = execute_line(l);
+            if (!c)
+                return 0;
+            op = c == '|' ? 3 : q == '&' ? 2 : 1;
+            l = next + (op == 1 ? 1 : 2);
+            continue;
+        }
+        if (c != '&' && c != '|')
+            return 0;
+        op = c == '|' ? 3 : next[1] == '&' ? 2 : 1;
+        l = next + (op == 1 ? 1 : 2);
+    }
+}
+
 static int run_chain(char *l)
 {
-    static char part[3][CMDLEN];
-    static int depth;
-    char *d;
-    unsigned i = 0;
-    int q = 0, op = 0, next, run, rc = 1;
-
-    if (depth >= 3)
-        return execute_line(l);
-    d = part[depth++];
-    for (;;) {
-        char c = *l;
-        next = -1;
-        if (c == 0)
-            next = 0;
-        else if (c == '"') {
-            q = !q;
-        } else if (c == '^' && l[1] && !q) {
-            l++;
-            c = *l;
-            if (i < CMDLEN - 1)
-                d[i++] = c;
-            l++;
-            continue;
-        } else if (!q && c == '&') {
-            next = l[1] == '&' ? 2 : 1;
-            l += next;
-        } else if (!q && c == '|' && l[1] == '|') {
-            next = 3;
-            l += 2;
-        }
-        if (next < 0) {
-            if (i < CMDLEN - 1)
-                d[i++] = c;
-            l++;
-            continue;
-        }
-        d[i] = 0;
-        run = op == 0 || op == 1 || (op == 2 && errorlevel == 0) ||
-              (op == 3 && errorlevel != 0);
-        if (run && *skip(d) && !execute_line(d)) {
-            rc = 0;
-            break;
-        }
-        if (next == 0)
-            break;
-        op = next;
-        i = 0;
-    }
-    depth--;
+    int rc = 1;
+    chain(l, 1, &rc);
     return rc;
 }
 
@@ -3981,26 +4586,58 @@ static struct forlv {
     unsigned char d, nv, star, maxtok, backq;
     unsigned skip;
     unsigned long tmask;
+    unsigned start, ran;                /* Rumpf offen: Stelle der naechsten
+                                           Zeile in der Stapeldatei      */
+    int lvl;
 } flv[FMAX];
+static unsigned for_open = NOPOS;       /* start fuer das naechste cmd_for */
 static int for_depth;
 static struct forlv *fr_lv;             /* FOR /R: Ebene im Baumgang     */
 
-/* Rumpf mit den Werten der Variablen v .. v+nv-1 ausfuehren */
-static int for_run(struct forlv *L)
+/* %v und %~nv durch die Werte der Variablen v .. v+nv-1 ersetzen */
+static void for_sub(struct forlv *L, const char *b, char *out)
 {
-    const char *b = L->body, *val;
-    unsigned o = 0, k;
-    for (; *b && o < CMDLEN - 1; b++) {
+    const char *val, *q;
+    unsigned o = 0, k, m;
+    while (*b && o < CMDLEN - 1) {
         if (b[0] == '%' && b[1] >= L->v && b[1] < L->v + L->nv) {
             val = L->val[b[1] - L->v];
-            for (k = 0; val && val[k] && o < CMDLEN - 1; k++)
-                L->run[o++] = val[k];
-            b++;
-        } else
-            L->run[o++] = *b;
+            b += 2;
+        } else if (b[0] == '%' && b[1] == '~' &&
+                   (q = tilde(b + 1, L->v, L->nv, &m, &k)) != 0) {
+            val = L->val[k] ? tilde_val(L->val[k], m) : 0;
+            b = q;
+        } else {
+            out[o++] = *b++;
+            continue;
+        }
+        while (val && *val && o < CMDLEN - 1)
+            out[o++] = *val++;
     }
-    L->run[o] = 0;
-    return run_chain(L->run);
+    out[o] = 0;
+}
+
+/* Zeile der Stapeldatei -> ebuf, samt Variablen der FOR-Bloecke um sie */
+static void line_expand(struct batch *b, const char *in)
+{
+    static char xl[CMDLEN];
+    int i;
+    expand(b, in);
+    for (i = 0; i < for_depth; i++)
+        if (flv[i].start != NOPOS && flv[i].lvl == bdepth) {
+            for_sub(&flv[i], ebuf, xl);
+            scopy(ebuf, xl, sizeof(ebuf));
+        }
+}
+
+/* Rumpf ausfuehren; 0 = Schleife verlassen (EXIT, GOTO, Abbruch) */
+static int for_run(struct forlv *L)
+{
+    if (L->start != NOPOS)
+        bat[bdepth - 1].pos = L->start;
+    L->ran = 1;
+    for_sub(L, L->body, L->run);
+    return run_chain(L->run) && !jump && !batch_abort && !batch_stop;
 }
 
 static int for_val(struct forlv *L, const char *s)
@@ -4213,15 +4850,15 @@ static int forf_file(struct forlv *L, const char *name)
 
     h = DosOpen(name);
     if (FAPI_FAILED(h)) {
-        puts("Datei nicht gefunden - ");
-        puts(name);
-        puts("\n");
+        eputs("Datei nicht gefunden - ");
+        eputs(name);
+        eputs("\n");
         return 1;
     }
     sel = DosAllocSeg(0);
     if (FAPI_FAILED(sel) || !sel) {
         DosClose(h);
-        puts("Nicht gen\x81gend Arbeitsspeicher.\n");
+        eputs("Nicht gen\x81gend Arbeitsspeicher.\n");
         return 1;
     }
     s = MK_FP(sel, 0);
@@ -4292,7 +4929,7 @@ static int for_f(struct forlv *L)
     }
     return rc;
 syntax:
-    puts("Syntaxfehler.\n");
+    eputs("Syntaxfehler.\n");
     return 1;
 }
 
@@ -4305,10 +4942,14 @@ static int cmd_for(char *arg)
     int rc = 1, r = 0, l = 0, f = 0, dep;
 
     if (for_depth == FMAX) {
-        puts("FOR zu tief geschachtelt (3).\n");
+        eputs("FOR zu tief geschachtelt (3).\n");
         return 1;
     }
     L = &flv[for_depth];
+    L->start = for_open;
+    for_open = NOPOS;
+    L->lvl = bdepth;
+    L->ran = 0;
     L->d = 0;
     L->opts[0] = 0;
     root[0] = 0;
@@ -4375,7 +5016,7 @@ static int cmd_for(char *arg)
         L->body[i] = p[i];
     L->body[i] = 0;
     if (f && !forf_opts(L)) {
-        puts("Ung\x81ltige FOR /F-Optionen.\n");
+        eputs("Ung\x81ltige FOR /F-Optionen.\n");
         return 1;
     }
     dep = for_depth++;
@@ -4407,14 +5048,59 @@ static int cmd_for(char *arg)
     } else
         rc = for_items(L, 0);
     for_depth = dep;
-    return rc;
+    return rc || jump || batch_abort || batch_stop;
 syntax:
-    puts("Syntaxfehler (FOR [/D] [/R [Pfad]] [/L] [/F \"Optionen\"] %v IN (Satz) DO Befehl).\n");
+    eputs("Syntaxfehler (FOR [/D] [/R [Pfad]] [/L] [/F \"Optionen\"] %v IN (Satz) DO Befehl).\n");
     return 1;
 }
 
+/* FOR-Befehl aus chain(); 0 = EXIT */
+static int for_stmt(char *l)
+{
+    struct batch *b = &bat[bdepth - 1];
+    char *s, *d, *e, *body;
+    unsigned start, c;
+    int q = 0, rc = 1;
+
+    for (e = l; *e && !(e[0] == ')' && same(skip(e + 1), "DO")); e++)
+        ;
+    if (!*e)
+        return execute(l);              /* meldet den Fehler            */
+    body = next_word(skip(e + 1));
+    for (s = d = l; s < e; ) {          /* Kopf: 'dir ^| find "x"' */
+        if (*s == '"')
+            q = !q;
+        else if (*s == '^' && !q)
+            s++;
+        *d = *s++;
+        for (c = 0; c < 3; c++)         /* execute() macht wieder | daraus */
+            if (*d == enc_c[c])
+                *d = (char)(c + 1);
+        d++;
+    }
+    while (d < e)
+        *d++ = ' ';
+    if (bdepth && par_scan(body, 0, &c) > 0) {  /* Block in den naechsten Zeilen */
+        start = for_open = b->pos;
+        flv[for_depth < FMAX ? for_depth : 0].ran = 0;
+        rc = execute(l);
+        for_open = NOPOS;
+        if (rc && !jump && !batch_stop && !batch_abort &&
+            (for_depth == FMAX || !flv[for_depth].ran)) {
+            b->pos = start;             /* kein Durchlauf: uebergehen   */
+            chain(body, 0, &rc);
+        }
+        return rc;
+    }
+    /* Umleitung hinter einem einfachen Rumpf gilt wie bisher fuer die ganze
+       Schleife, sonst gehoert sie zum Teil des Rumpfs, bei dem sie steht */
+    if (*body == '(' || same(body, "IF") || same(body, "FOR") || *piece_end(body))
+        return execute(l);
+    return execute_line(l);
+}
+
 /* ---- SETLOCAL/ENDLOCAL wie OS/2: Umgebung, Laufwerk, Verzeichnis ------- */
-static unsigned local_sel[4];
+static unsigned local_sel[8];
 
 static void setlocal(void)
 {
@@ -4422,13 +5108,13 @@ static void setlocal(void)
     char __far *d;
     unsigned sel, i, o = 0, k;
 
-    if (nlocal == 4) {
-        puts("Zu viele verschachtelte SETLOCAL.\n");
+    if (nlocal == 8) {
+        eputs("Zu viele verschachtelte SETLOCAL.\n");
         return;
     }
     sel = DosAllocSeg(FAPI_ENVSIZE + FAPI_CURDIRLEN + 4);
     if (FAPI_FAILED(sel) || !sel) {
-        puts("Nicht gen\x81gend Arbeitsspeicher.\n");
+        eputs("Nicht gen\x81gend Arbeitsspeicher.\n");
         return;
     }
     d = MK_FP(sel, 0);
@@ -4549,9 +5235,9 @@ static void on_off(const char *name, int *flag, char *arg)
     else if (same(arg, "OFF"))
         *flag = 0;
     else if (*arg) {
-        puts("Ung\x81ltiger Parameter - ");
-        puts(arg);
-        puts("\n");
+        eputs("Ung\x81ltiger Parameter - ");
+        eputs(arg);
+        eputs("\n");
         return;
     } else {
         puts(name);
@@ -4573,12 +5259,12 @@ static void cmd_ctty(char *arg)
         return;
     }
     if (!nm[0]) {
-        puts("Syntax: CTTY CON | COM1 | COM2 | COM3 | COM4 | AUX\n");
+        eputs("Syntax: CTTY CON | COM1 | COM2 | COM3 | COM4 | AUX\n");
         return;
     }
     h = DosOpen(nm);
     if (FAPI_FAILED(h)) {
-        puts("Ung\x81ltiges Ger\x84t.\n");
+        eputs("Ung\x81ltiges Ger\x84t.\n");
         return;
     }
     DosDup2(h, STDIN);
@@ -4782,7 +5468,7 @@ static int run_program(char *cmd, int sync, int call)
             k = !k;
     type = find_program(cmd, wl, path);
     if (type == 0) {
-        puts("Befehl oder Dateiname nicht gefunden.\n");
+        eputs("Befehl oder Dateiname nicht gefunden.\n");
         errorlevel = 1;                 /* fuer ||                      */
         return 1;
     }
@@ -4872,9 +5558,9 @@ static void cmd_shutdown(int r, char *arg)
             for (k = 3; w[k] >= '0' && w[k] <= '9' && t < 3600; k++)
                 t = t * 10 + (w[k] - '0');
         } else if (!same(w, "/H")) {
-            puts("Ung\x81ltiger Schalter - ");
-            puts(w);
-            puts("\n");
+            eputs("Ung\x81ltiger Schalter - ");
+            eputs(w);
+            eputs("\n");
             return;
         }
     }
@@ -4941,7 +5627,7 @@ static void cmd_pushd(char *arg)
         push_sel = DosAllocSeg(NPUSH * PUSHSZ);
         if (FAPI_FAILED(push_sel) || !push_sel) {
             push_sel = 0;
-            puts("Nicht gen\x81gend Arbeitsspeicher.\n");
+            eputs("Nicht gen\x81gend Arbeitsspeicher.\n");
             return;
         }
     }
@@ -4956,7 +5642,7 @@ static void cmd_pushd(char *arg)
         if (DosSelectDisk(up(arg[0]) - 'A') == 0)
             push_n++;
         else
-            puts("Ung\x81ltiges Laufwerk.\n");
+            eputs("Ung\x81ltiges Laufwerk.\n");
     } else if (cmd_cd(arg))             /* nur merken, wenn gewechselt   */
         push_n++;
 }
@@ -4975,25 +5661,16 @@ static void cmd_popd(void)
     for (k = 0; d[k] && k < sizeof(p) - 1; k++)
         p[k] = d[k];
     p[k] = 0;
-    if (DosChDir(p) == FAPI_ERROR)
-        puts("Ung\x81ltiges Verzeichnis.\n");
-    else if (p[1] == ':')
-        DosSelectDisk(up(p[0]) - 'A');
+    go_dir(p, 1);
 }
 
 /* HISTORY [n]: letzte Befehle (ohne diesen Aufruf), n = nur die letzten n */
 static void cmd_history(char *arg)
 {
-    unsigned i, n = 0;
+    unsigned n = 0;
     while (*arg >= '0' && *arg <= '9')
         n = n * 10 + (unsigned)(*arg++ - '0');
-    i = hist_n;
-    if (n && n + 1 < i)
-        i = n + 1;
-    for (; i > 1; i--) {
-        puts(hist_get(i - 1));
-        puts("\n");
-    }
+    hist_show(n);
 }
 
 /* WHICH Name...: Makro, interner Befehl oder Programm (wie es CMD startet) */
@@ -5004,7 +5681,7 @@ static int cmd_which(char *arg)
     int r = 0, ty;
 
     if (!*arg) {
-        puts("Syntax: WHICH Name [...]\n");
+        eputs("Syntax: WHICH Name [...]\n");
         return 1;
     }
     while (*arg) {
@@ -5040,6 +5717,15 @@ static int execute(char *l)
 
     if (!*cmd)
         return 1;
+    if (*cmd == C_BLOCK)
+        return blk_exec(blk_T);
+    if (*cmd == '(' && (arg = match_par(cmd)) != 0) {
+        *arg = 0;
+        return run_chain(cmd + 1);
+    }
+    for (arg = cmd; *arg; arg++)        /* ^| ^< ^> ^^ sind jetzt Text    */
+        if (*arg > 0 && *arg < 7)
+            *arg = enc_c[*arg - 1];
     arg = next_word(cmd);
     {                                   /* "CD..", "CD\DOS", "DIR/W": wie bei
                                            MS-DOS endet ein interner Befehl
@@ -5063,11 +5749,14 @@ static int execute(char *l)
     }
 
     if (cmd[0] && cmd[1] == ':' && (cmd[2] == 0 || cmd[2] == ' ')) {
-        unsigned r = DosSelectDisk(up(cmd[0]) - 'A');
+        unsigned r;
+        cd_was();
+        r = DosSelectDisk(up(cmd[0]) - 'A');
+        cd_note();
         if (r == FAPI_ERR_NOTREADY)
             not_ready_d(up(cmd[0]) - 'A');
         else if (r == FAPI_ERROR)
-            puts("Ung\x81ltiges Laufwerk.\n");
+            eputs("Ung\x81ltiges Laufwerk.\n");
     } else if (same(cmd, "CLS"))
         VioCls();
     else if (same(cmd, "DIR"))
@@ -5110,7 +5799,7 @@ static int execute(char *l)
         }
         if (hz < 37 || hz > 32767 || ms < 0 || ms > 10000 ||
             DosBeep((unsigned)hz, (unsigned)ms))
-            puts("Syntax: BEEP [Hz (37-32767) [ms]]\n");
+            eputs("Syntax: BEEP [Hz (37-32767) [ms]]\n");
     } else if (same(cmd, "TITLE"))              /* wie NT                  */
         VioSetTitle(*arg ? (unsigned)arg : 0);
     else if (same(cmd, "ALIAS")) {              /* FreeCOM: = DOSKEY-Makros */
@@ -5173,7 +5862,7 @@ static int execute(char *l)
         if (bdepth)
             bat[bdepth - 1].shift++;
     } else if (same(cmd, "IF"))
-        return cmd_if(arg);
+        return run_chain(cmd);
     else if (same(cmd, "FOR"))
         return cmd_for(arg);
     else if (same(cmd, "BREAK"))
@@ -5216,7 +5905,7 @@ static int execute(char *l)
         if (*arg)
             run_program(arg, 2, 0);
         else
-            puts("Syntax: DETACH Programm [Argumente]\n");
+            eputs("Syntax: DETACH Programm [Argumente]\n");
     } else if (same(cmd, "SETLOCAL"))
         setlocal();
     else if (same(cmd, "ENDLOCAL"))
@@ -5233,6 +5922,8 @@ static int execute(char *l)
             step_lvl = ol;
             return r;
         }
+        if (*arg == ':' && arg[1])
+            return call_label(arg);
         if (*arg)
             return run_program(arg, 1, 1);
     } else if (same(cmd, "HILFE") || same(cmd, "HELP") || same(cmd, "?")) {
@@ -5252,10 +5943,21 @@ static int execute(char *l)
     }
     else if (same(cmd, "START")) {
         if (!*arg)
-            puts("Syntax: START Programm [Argumente]\n");
+            eputs("Syntax: START Programm [Argumente]\n");
         else
             run_program(arg, 0, 0);
     } else if (same(cmd, "EXIT")) {
+        if (same(arg, "/B")) {                  /* EXIT /B [n]: Stapeldatei */
+            unsigned v[3];
+            arg = next_word(arg);
+            if (bdepth) {                       /* bzw. Unterprogramm       */
+                if (nums(arg, v))
+                    errorlevel = v[0] & 0xFF;
+                bat[bdepth - 1].pos = bat[bdepth - 1].len;
+                jump = 1;
+                return 1;
+            }
+        }
         if (!permanent) {
             unsigned v[3];
             if (nums(arg, v)) {                 /* EXIT n wie NT: Rueck-  */
@@ -5265,22 +5967,40 @@ static int execute(char *l)
             return 0;
         }
         puts("Dieser Befehlsinterpreter ist permanent (/P) und kann nicht beendet werden.\n");
-    } else
+    } else {
+        unsigned n;                             /* "TEXTE\" = CD /D (4DOS)  */
+        if (!*arg && !bdepth) {
+            word(cmd, pbuf, sizeof(pbuf));
+            n = slen(pbuf);
+            if (n && pbuf[n - 1] == '\\') {
+                if (n > 1 && pbuf[n - 2] != ':')
+                    pbuf[n - 1] = 0;
+                go_dir(pbuf, 1);
+                return 1;
+            }
+        }
         return run_program(cmd, 1, 0);
+    }
     return 1;
 }
 
 /* ---- Umleitung und Pipes ----------------------------------------------
-   befehl < ein > aus, >> anhaengen, a | b | c. Wie COMMAND.COM biegt der
+   befehl < ein > aus, >> anhaengen, 2> fehler, 2>&1, 1>&2, a | b | c. Wie COMMAND.COM biegt der
    Befehlsinterpreter seine eigenen Standard-Handles um; gestartete Programme
    erben sie. Linke Teile einer Pipe laufen gleichzeitig im Hintergrund
    (COMMAND /C), der Kernel puffert dazwischen. */
 #define NSEG 4
 static struct seg {
-    char *cmd, *in, *out;
-    int   append;
+    char *cmd, *in, *out, *err;
+    unsigned char append, eapp;
+    unsigned char edup;                 /* 2>&1: 1 vor > Datei, 2 dahinter */
+    unsigned char odup;                 /* 1>&2                          */
 } sg[NSEG];
-static char lbuf[CMDLEN];
+static int sg_err;                      /* STDERR kommt vor              */
+static unsigned char joined;            /* STDERR = Eintrag von STDOUT: DosDup
+                                           gibt der Kopie eine eigene Stelle
+                                           in der Datei, beide muessen also
+                                           zusammen umziehen             */
 
 /* Dateinamen hinter < oder > herausloesen: in eigenen Puffer kopieren und
    in der Zeile durch Leerzeichen ersetzen */
@@ -5309,43 +6029,69 @@ static char *take_name(char **pp)
 
 static int parse_line(char *l)
 {
-    int n = 0, q = 0;
+    static const struct seg none;
+    int n = 0, q = 0, h, app;
     char *p;
 
-    for (p = l; *p && p - l < CMDLEN - 1; p++)
-        lbuf[p - l] = *p;
-    lbuf[p - l] = 0;
-    sg[0].cmd = lbuf;
-    sg[0].in = sg[0].out = 0;
-    sg[0].append = 0;
-    for (p = lbuf; *p; ) {
+    sg_err = 0;
+    sg[0] = none;
+    sg[0].cmd = p = l;
+    for (;;) {
+        if (p == sg[n].cmd) {                   /* (a > b) bleibt ganz    */
+            p = skip(p);
+            if (*p == '(' && match_par(p))
+                p = match_par(p) + 1;
+        }
+        if (!*p)
+            break;
         if (*p == '"') {
             q = !q;
             p++;
         } else if (q) {
             p++;
+        } else if (*p == '^' && p[1]) {
+            p += 2;
         } else if (*p == '|') {
             *p++ = 0;
             if (++n == NSEG)
                 return -1;
+            sg[n] = none;
             sg[n].cmd = p;
-            sg[n].in = sg[n].out = 0;
-            sg[n].append = 0;
         } else if (*p == '<') {
             *p++ = ' ';
             sg[n].in = take_name(&p);
         } else if (*p == '>') {
-            *p++ = ' ';
-            if (*p == '>') {
-                *p++ = ' ';
-                sg[n].append = 1;
+            h = 1;                              /* 1> und 2> nur einzeln  */
+            if (p > sg[n].cmd && (p[-1] == '1' || p[-1] == '2') &&
+                (p - 1 == sg[n].cmd || p[-2] == ' ' || p[-2] == ')')) {
+                h = p[-1] - '0';
+                p[-1] = ' ';
             }
-            sg[n].out = take_name(&p);
+            *p++ = ' ';
+            app = *p == '>';
+            if (app)
+                *p++ = ' ';
+            if (h == 2)
+                sg_err = 1;
+            if (*p == '&' && (p[1] == '1' || p[1] == '2')) {
+                if (h == 2 && p[1] == '1')
+                    sg[n].edup = sg[n].out ? 2 : 1;
+                else if (h == 1 && p[1] == '2')
+                    sg[n].odup = 1;
+                *p++ = ' ';
+                *p++ = ' ';
+            } else if (h == 2) {
+                sg[n].eapp = (unsigned char)app;
+                sg[n].err = take_name(&p);
+            } else {
+                sg[n].append = (unsigned char)app;
+                sg[n].out = take_name(&p);
+            }
         } else
             p++;
     }
     for (q = 0; q <= n; q++)                    /* "ECHO x> D": Platz der  */
-        if (sg[q].in || sg[q].out) {            /* Umleitung nicht mit     */
+        if (sg[q].in || sg[q].out || sg[q].err || sg[q].edup || sg[q].odup) {
             for (p = sg[q].cmd; *p; p++)        /* ausgeben                */
                 ;
             while (p > sg[q].cmd && p[-1] == ' ')
@@ -5375,8 +6121,17 @@ static void run_bg(char *cmd)
         k = slen2(cl);
     cl[k++] = ' '; cl[k++] = '/'; cl[k++] = 'C'; cl[k++] = ' ';
     cmd = skip(cmd);
-    for (i = 0; cmd[i] && k < sizeof(cl) - 1; i++)
-        cl[k++] = cmd[i];
+    if (*cmd == C_BLOCK) {
+        eputs("Hinter einem Block \x81" "ber mehrere Zeilen geht keine Pipe.\n");
+        return;
+    }
+    for (i = 0; cmd[i] && k < sizeof(cl) - 2; i++) {
+        if (cmd[i] > 0 && cmd[i] < 7) {
+            cl[k++] = '^';
+            cl[k++] = enc_c[cmd[i] - 1];
+        } else
+            cl[k++] = cmd[i];
+    }
     cl[k] = 0;
     if (k >= FAPI_PATHLEN) {
         puts("Befehlszeile zu lang.\n");
@@ -5419,25 +6174,36 @@ static int for_redir(const char *l)
 static int execute_line(char *l)
 {
     static unsigned hh[2];
-    unsigned save_in, save_out, h, prev = 0, old_con;
+    unsigned save_in, save_out, save_err = 0, h, prev = 0, old_con;
     int n, i, rc = 1, simple = 1, w;
-    char *p;
+    unsigned char jo = joined;
+    char *p = skip(l);
 
-    for (p = l; *p; p++)
+    if (*p == '(' && match_par(p))
+        p = match_par(p) + 1;
+    for (; *p; p++)
         if (*p == '|' || *p == '<' || *p == '>')
             simple = 0;
     if (simple || for_redir(l))
         return execute(l);
     n = parse_line(l);
     if (n < 0) {
-        puts("Zu viele Teile in der Pipe.\n");
+        eputs("Zu viele Teile in der Pipe.\n");
         return 1;
     }
     save_in = DosDup(STDIN);
     save_out = DosDup(STDOUT);
     if (FAPI_FAILED(save_in) || FAPI_FAILED(save_out)) {
-        puts("Zu viele offene Dateien (FILES=).\n");
+        eputs("Zu viele offene Dateien (FILES=).\n");
         return 1;
+    }
+    if (jo) {
+        save_err = save_out;
+        DosDup2(save_out, STDERR);
+    } else if (sg_err) {
+        save_err = DosDup(STDERR);
+        if (FAPI_FAILED(save_err))
+            save_err = 0;
     }
     old_con = con_out;                  /* Ausgabe vor der Umleitung     */
     con_out = save_out;
@@ -5450,7 +6216,7 @@ static int execute_line(char *l)
         if (sg[i].in) {
             h = DosOpen(sg[i].in);
             if (FAPI_FAILED(h)) {
-                puts("Datei nicht gefunden.\n");
+                eputs("Datei nicht gefunden.\n");
                 break;
             }
             DosDup2(h, STDIN);
@@ -5463,7 +6229,7 @@ static int execute_line(char *l)
             for (w = 0; (h = DosPipe(hh)) != 0 && w < 100; w++)
                 DosSleep(50);
             if (h) {
-                puts("Keine Pipe mehr frei.\n");
+                eputs("Keine Pipe mehr frei.\n");
                 break;
             }
             DosDup2(hh[1], STDOUT);
@@ -5471,6 +6237,22 @@ static int execute_line(char *l)
             prev = hh[0];
         } else
             DosDup2(save_out, STDOUT);
+        if (save_err)
+            DosDup2(save_err, STDERR);
+        if (sg[i].edup == 1)
+            DosDup2(STDOUT, STDERR);
+        if (sg[i].odup)
+            DosDup2(STDERR, STDOUT);
+        if (sg[i].err) {
+            h = sg[i].eapp ? DosAppend(sg[i].err) : DosCreate(sg[i].err);
+            if (FAPI_FAILED(h)) {
+                DosDup2(save_out, STDOUT);
+                file_error(h);
+                break;
+            }
+            DosDup2(h, STDERR);
+            DosClose(h);
+        }
         if (sg[i].out) {
             h = sg[i].append ? DosAppend(sg[i].out) : DosCreate(sg[i].out);
             if (FAPI_FAILED(h)) {
@@ -5481,6 +6263,10 @@ static int execute_line(char *l)
             DosDup2(h, STDOUT);
             DosClose(h);
         }
+        if (sg[i].edup == 2)
+            DosDup2(STDOUT, STDERR);
+        joined = sg[i].edup == 2 || sg[i].odup || (sg[i].edup && !sg[i].out) ||
+                 (jo && !sg[i].edup && !sg[i].err && !sg[i].out && i == n - 1);
         if (i < n - 1)
             run_bg(sg[i].cmd);
         else
@@ -5492,10 +6278,42 @@ static int execute_line(char *l)
         DosClose(prev);
     DosDup2(save_in, STDIN);
     DosDup2(save_out, STDOUT);
-    DosClose(save_in);
+    if (save_err) {
+        DosDup2(save_err, STDERR);
+        if (!jo)
+            DosClose(save_err);
+    }
+    joined = jo;
     con_out = old_con;
+    DosClose(save_in);
     DosClose(save_out);
     return rc;
+}
+
+/* CMD /C x > DATEI 2>&1: haben STDOUT und STDERR denselben Eintrag geerbt?
+   Dann bewegt sich die Stelle des einen mit der des anderen */
+static void join_test(void)
+{
+    static unsigned long o, e, w;
+    if (DosQHandType(STDOUT) != HT_FILE || DosQHandType(STDERR) != HT_FILE)
+        return;
+    o = e = 0;
+    fapi_call(FAPI_SEEK, STDOUT, (unsigned)&o, 1);
+    fapi_call(FAPI_SEEK, STDERR, (unsigned)&e, 1);
+    if (o != e)
+        return;
+    if (o) {
+        w = o - 1;
+        DosSeek(STDOUT, &w);
+    } else if (DosWrite(STDOUT, "\n", 1) != 1)  /* noch leer             */
+        return;
+    w = 0;
+    fapi_call(FAPI_SEEK, STDERR, (unsigned)&w, 1);
+    joined = w != o;
+    w = o;
+    DosSeek(STDOUT, &w);
+    if (!o)
+        DosNewSize(STDOUT, &o);
 }
 
 void main(void)
@@ -5504,6 +6322,7 @@ void main(void)
     char *p;
 
     ctry_init();
+    join_test();
     DosGetArgs(args);
     for (p = args; *p && !same(p, "/C"); p = next_word(p))
         if (same(p, "/P"))              /* nicht das /P in /C DEL /P ...  */
@@ -5565,7 +6384,11 @@ void main(void)
         unsigned i;
         if (echo_on)
             show_prompt();
-        read_line();
+        if (!read_line()) {             /* Strg+D = EXIT (/P bleibt)     */
+            if (!execute("EXIT"))
+                break;
+            continue;
+        }
         expand(0, mac_expand(line, mx, sizeof(mx)) ? mx : line);
         for (i = 0; (mx[i] = ebuf[i]) != 0; i++)
             ;                           /* ebuf braucht run_chain selbst */

@@ -2014,7 +2014,7 @@ auf `5.x`.
 apps/task_progman.c `is_shell`/`start_dir`, 286-tauglich): `start_dir`
 fehlt hier noch, sonst nur `it->dir` durch den Stamm des Startlaufwerks
 ersetzen, wenn es leer ist und `is_shell` zutrifft.
-(307) offen – Strg+D in leerer Eingabezeile beendet CMD wie EXIT (main
+(307) erledigt 31.12.2026 (5.9) – Strg+D in leerer Eingabezeile beendet CMD wie EXIT (main
 fd1a670, apps/task_cmd.c `line_eof`/`read_line`, 286-tauglich) und ebenso
 COMMAND.COM der DOS-Box (main 2ff03b6, `freedos/COMMAND.COM` samt
 `freedos/patches/freecom-strg-d.patch`). Neue Funktion.
@@ -2193,7 +2193,7 @@ aus MSD“): gebunden, holt das Protokoll über INT E0h 34h. Die Box der 5.x
 (RBOX) hat diesen Aufruf nicht, dort bräuchte es einen eigenen Weg. Für
 sich nützlich: Strg+C bricht `DosSleep` im Stub ab (`stub/fapidos.c`).
 
-(347) offen – CMD: Verlauf mit Suche, Klammerblöcke, `IF … ELSE`,
+(347) erledigt 31.12.2026 (5.9, ohne `EXEC` und Übersetzung) – CMD: Verlauf mit Suche, Klammerblöcke, `IF … ELSE`,
 `CALL :Marke`, `EXIT /B`, `%~`, `2>` (main a4cd2eb2, 6.9): `apps/task_cmd.c`,
 `apps/task_cmdhelp.c`, build.sh (`cmdhelp`, Stapel 4 KB), Übersetzung;
 übersetzt mit `-2`, braucht keinen neuen Kernelaufruf. Prüfung

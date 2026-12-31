@@ -20,6 +20,9 @@ unveraendert:
   COMMAND.COM   FreeCOM, https://github.com/FDOS/freecom, Stand d52ba90,
                 deutsch (Open Watcom erzeugt 8086-Code):
                   LNG=german ./build.sh wc
+                mit patches/freecom-strg-d.patch (AT-DOS, 28.12.2026:
+                Strg+D in leerer Eingabezeile wirkt wie EXIT, wie in
+                CMD.EXE und unter Linux)
   MEM.EXE       FreeDOS MEM 1.11, https://github.com/FDOS/mem, Stand 2b2c833,
                 Open Watcom, 8086, ohne UPX:
                   wcl -bt=dos -ms -0 -oahls -s -j mem.c prf.c kitten.c

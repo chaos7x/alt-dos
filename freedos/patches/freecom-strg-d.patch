@@ -1,0 +1,20 @@
+diff --git a/lib/cmdinput.c b/lib/cmdinput.c
+index 91efc29..0df96d6 100644
+--- a/lib/cmdinput.c
++++ b/lib/cmdinput.c
+@@ -304,6 +304,15 @@ void readcommandEnhanced(char * const str, const int maxlen)
+ 			outc('\n');
+ 			break;
+ 
++		case KEY_CTL_D:            /* AT-DOS: ^D in leerer Zeile = EXIT wie */
++			/* unter Linux und in CMD.EXE; sonst nichts tun */
++			if(charcount == 0 && interactive_command) {
++				outs(strcpy(str, "EXIT"));
++				outc('\n');
++				ch = KEY_ENTER;
++			}
++			break;
++
+ 		case KEY_CTL_C:       		/* ^C */
+ 		case KEY_ESC:              /* clear str  Make this callable! */
+ 

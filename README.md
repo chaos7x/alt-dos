@@ -283,7 +283,8 @@ CAT und `\DOS\LINUX.MAC`. 5.2 steht im Zweig `5.2` (`v5.2`), 5.1 in `5.1`,
   trotzdem (der Kernel nimmt dann `CMD.EXE /P`)
 - `CMD.EXE`: Zeileneditor und Befehlsspeicher wie DOSKEY eingebaut
   (Pfeil auf/ab, links/rechts, Pos1/Ende, Einfg/Entf, F3, Esc, Bild auf/ab;
-  `DOSKEY /HISTORY` listet die letzten 16 Befehle); Makros wie MS-DOS 6: `DOSKEY name=text` mit
+  `DOSKEY /HISTORY` listet die letzten Befehle, seit 5.9 rund 8 KB statt 16 Stück; steht schon Text
+  da, holt Pfeil auf nur Befehle, die so anfangen, Bild auf zeigt sie als Liste zum Auswählen); Makros wie MS-DOS 6: `DOSKEY name=text` mit
   `$1`–`$9`, `$*`, `$T`, `$G`/`$G$G`/`$L`/`$B`, `DOSKEY name=` löscht,
   `/MACROS` zeigt, `/MACROFILE=datei` lädt Zeilen `name=text`; nur für
   getippte Zeilen, je Sitzung, mit START gestartete CMD-Sitzungen erben
@@ -316,6 +317,13 @@ CAT und `\DOS\LINUX.MAC`. 5.2 steht im Zweig `5.2` (`v5.2`), 5.1 in `5.1`,
   am Dateiende automatisch), `EXTPROC` in der ersten Zeile, Verketten mit
   `&`, `&&`, `||` und `^` zum Maskieren, Argumente in Anführungszeichen
   bleiben ein Wort; Strg+C fragt „Stapelverarbeitung abbrechen (J/N)?“.
+  Seit 5.9 auch die Schreibweise von NT: `IF … ELSE`, Klammerblöcke `( … )`
+  auch über mehrere Zeilen, `CALL :Marke`, `EXIT /B [n]`, `%*`, `%~dpnxz1`
+  und `%%~nI`, `%ERRORLEVEL%`, `%CD%`, Fehlerkanal `2>`, `2>>`, `2>&1`, `>&2`
+  (Meldungen von CMD selbst; die meisten Programme schreiben Fehler noch auf
+  die normale Ausgabe); an der Eingabe `CD -` (voriges Verzeichnis),
+  `TEXTE\` (hineinwechseln) und Strg+D in leerer Zeile wie `EXIT`, auch in
+  `COMMAND.COM` der Box; `docs/WERKZEUGE.md` „CMD wie NT und 4DOS“.
   Außerdem `TRUENAME` (echter Pfad hinter SUBST/JOIN), `BREAK`, `VERIFY`,
   `CHCP`, `CTTY COM1` (Bedienung über die serielle Leitung), `KEYS
   ON|OFF|LIST`, `LH`, `DETACH` (Programm im Hintergrund), `CD A:\X` von C:
