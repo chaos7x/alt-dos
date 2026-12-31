@@ -370,6 +370,16 @@ static void t_open(void)
     lg_yes("Datum", *(WORD FAR *)of.reserved == d);
     lg_yes("Zeit", *(WORD FAR *)(of.reserved + 2) == t);
     lg_yes("Verify", OpenFile("U\\A.TXT", &of, OF_VERIFY | OF_READ) != HFILE_ERROR);
+    /* OF_REOPEN mit NULL als Name: so oeffnet das Lernprogramm von Excel 5 */
+    f = OpenFile(NULL, &of, OF_REOPEN | OF_READ);
+    lg_yes("Reopen.NULL", f != HFILE_ERROR);
+    if (f != HFILE_ERROR)
+        _lclose(f);
+    lg_num("Reopen.NULL.err", of.nErrCode);
+    lg_num("Reopen.NULL.Exist", OpenFile(NULL, &of, OF_REOPEN | OF_EXIST) != HFILE_ERROR);
+    lstrcpy(of.szPathName, "C:\\RKR2\\NIX.TXT");
+    lg_num("Reopen.NULL.fehlt", OpenFile(NULL, &of, OF_REOPEN | OF_EXIST));
+    lg_num("Reopen.NULL.fehlt.err", of.nErrCode);
 }
 
 /* Datum ueber den Griff, dazwischen das Verzeichnis gewechselt */
