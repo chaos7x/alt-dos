@@ -2009,7 +2009,8 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
     zurück zur Fassung 4.
   - Fusion fragt nach dem ersten Text aus AT-DOS in derselben Sekunde noch
     einmal. Darauf schickt der Dienst denselben Text wieder (zehn Sekunden
-    lang, höchstens fünfmal), erst danach „unverändert“. Ob die Ablage aktiv
+    lang, höchstens fünfmal), erst danach „unverändert“
+    (in Fusion in beide Richtungen bestätigt, 01.01.2027). Ob die Ablage aktiv
     ist, steht im Kopf in Feld 8 (`param4`, `cpInfo` in `rpcBase.h`).
   - Die Oberfläche erfährt die Größe über `GQ_DISPLAY` (`include/guiproto.h`)
     und stellt sich um, sobald sie vorn ist.

@@ -479,8 +479,8 @@ Entschieden am 31.12.2026: erst die freie Maus, danach der Rest, beides in die
 6.10. Umgesetzt am 31.12.2026: Uhrzeit vom Wirt, sauberes Ausschalten und
 Neustarten, Text über die Zwischenablage in beide Richtungen, Auflösung nach dem
 Fenster (`VMTOOLS.SYS`, `VMTOOLS.EXE`; Bedienung `docs/VMWARE.md` „Werkzeuge“,
-Aufbau `docs/TREIBER.md` „VMware-Werkzeuge“). Die Maus ist in Fusion bestätigt,
-der Rest nur mit nachgebauter Gegenstelle in QEMU geprüft. Gemeinsame Ordner
+Aufbau `docs/TREIBER.md` „VMware-Werkzeuge“). In Fusion ist alles bestätigt
+bis auf die Uhr, die nur mit nachgebauter Gegenstelle in QEMU geprüft ist. Gemeinsame Ordner
 (HGFS) wären ein eigenes Dateisystem und deutlich mehr Arbeit, sie sind nicht
 dabei. Der Kern `drivers/chip/vmrpc.h` passt auch für die 7.x.
 

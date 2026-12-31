@@ -3,8 +3,8 @@
 Stand 31.12.2026, AT-DOS 6.9 und 6.10. In VMware Fusion auf einem Intel-Mac
 bestätigt (31.12.2026): Installation und Start, Oberfläche, PVSCSI, LSI Logic,
 AHCI und NVMe (auch als Startlaufwerk), Netz mit IPv4 und IPv6, Ton über ES1371,
-freie Maus. **In VMware selbst ungeprüft** sind die Werkzeuge (`VMTOOLS`, bis auf das Ausschalten), USB 3
-und HD Audio; sie liefen nur in QEMU. Auf Macs mit Apple-Prozessor geht es
+freie Maus, dazu die Werkzeuge (`VMTOOLS`) bis auf die Uhr. **In VMware selbst
+ungeprüft** sind die Uhr, USB 3 und HD Audio; sie liefen nur in QEMU. Auf Macs mit Apple-Prozessor geht es
 nicht, dort startet VMware keine Intel-VMs.
 
 ## Einstellungen
@@ -109,11 +109,9 @@ es VMware erkennt:
   unter „Dienste“. Ohne VMware beendet er sich mit einer Meldung.
 - **Prüfstufe**: QEMU mit einer nachgebauten Gegenstelle (`tests/vmware/`), denn
   QEMU selbst kennt diesen Weg nicht. In VMware Fusion bestätigt sind
-  Ausschalten, Auflösung und IP-Adresse (31.12.2026), die Uhr ist
-  dort noch ungeprüft. Die Zwischenablage ging in Fusion zuerst in keine
-  Richtung; am 31.12.2026 in zwei Schritten nach den open-vm-tools
-  berichtigt. Vom Mac nach AT-DOS ist sie damit bestätigt, die andere Richtung
-  ist noch offen (seit 01.01.2027 mit Wiederholung des Textes).
+  Ausschalten, Auflösung und IP-Adresse (31.12.2026) sowie die Zwischenablage in
+  beide Richtungen (01.01.2027, seit Build 3527). Die Uhr ist dort noch
+  ungeprüft.
 - Gemeinsame Ordner gibt es nicht; Dateien gehen über das Netz (SMB, FTP).
 
 Aufbau in `docs/TREIBER.md` „VMware-Werkzeuge“.
