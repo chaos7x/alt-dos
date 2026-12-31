@@ -193,7 +193,7 @@ static void set_face(const char *name)
     HFONT o1 = fcell, o2 = fzoom, o3 = fedit;
     scopy(face, name, sizeof(face));
     for (p = list; *p; p = tail(p + 1))
-        if (same(p + 1, face))
+        if (same_full(p + 1, face))
             cs = (BYTE)(*p & GFL_SYMBOL ? 2 : *p & GFL_OEM ? 255 : 0);
     sym = cs;
     fcell = mkfont(-13, cs);

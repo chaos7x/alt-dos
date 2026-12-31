@@ -693,7 +693,7 @@ nasm -f bin -DCOM apps/fpt.asm -o $B/fptv86.com
 BINDAPPS="split cmp paste comm nl fold tac column iconv file semtest share $ARCAPPS $BZAPPS $XZAPPS $LZHAPPS 7zdec 7za setver hostname dig nslookup more find grep less sort fc comp cut head tail wc uniq tr cat strings md5sum sha1sum hexdump xxd expand compress edit fm tree attrib graphics xcopy move deltree choice replace label msd dmesg"
 # Programme, die lange Namen sauber verarbeiten (FX_FLAG_LONGNAMES); alle
 # anderen bekommen bei der Dateisuche nur 8.3-Namen (wie OS/2 1.2)
-LFNAPPS="$TXTAPPS $ARCAPPS $BZAPPS $XZAPPS $LZHAPPS 7zdec 7za diff patch cmd attrib tree deltree grep print backup restore xcopy move join edit fm comp replace expand compress cut head tail wc uniq tr cat strings md5sum sha1sum hexdump xxd packdisk play wget curl ftp lpr smbcli sftp scp where du touch tee sed hexedit base64 sha256sum setup addons lsof sys sshsrv"
+LFNAPPS="$TXTAPPS $ARCAPPS $BZAPPS $XZAPPS $LZHAPPS 7zdec 7za diff patch cmd attrib tree deltree grep print backup restore xcopy move join edit fm comp replace expand compress cut head tail wc uniq tr cat strings md5sum sha1sum hexdump xxd packdisk play wget curl ftp lpr smbcli sftp scp where du touch tee sed hexedit base64 sha256sum setup addons lsof sys sshsrv undel"
 wcc $CFLAGS -fo=$B/polcli.o apps/polcli.c    # Richtlinien lesen (CMD, TASKMAN, TASKMGR, SNTP)
 # Symbole der eigenen GUI-Programme (eigene Zeichnungen, tools/mkicons.py)
 # stecken seit 17.12.2026 im Programm selbst (Ressourcenteil im FX-Format,
@@ -1442,9 +1442,9 @@ DOSFILES="$B/CONFIG.TXT CONFIG.TXT  $B/CONFIGEN.TXT CONFIGEN.TXT  LINUX.MAC LINU
        $B/task_sort.exe SORT.EXE  $B/task_xcopy.exe XCOPY.EXE
        $B/task_format.exe FORMAT.EXE  $B/task_sys.exe SYS.EXE  $B/task_convert.exe CONVERT.EXE
        $B/task_edit.exe EDIT.EXE  $B/task_mode.exe MODE.EXE  $B/task_fdisk.exe FDISK.EXE  $B/task_cfdisk.exe CFDISK.EXE
-       $B/task_diskcopy.exe DISKCOPY.EXE  $B/task_subst.exe SUBST.EXE  $B/task_join.exe JOIN.EXE  $B/task_diskcomp.exe DISKCOMP.EXE  $B/task_eject.exe EJECT.EXE  $B/task_devload.exe DEVLOAD.EXE  $B/task_setup.exe SETUP.EXE
+       $B/task_diskcopy.exe DISKCOPY.EXE  $B/task_subst.exe SUBST.EXE  $B/task_join.exe JOIN.EXE  $B/task_devload.exe DEVLOAD.EXE  $B/task_setup.exe SETUP.EXE
   $B/task_undel.exe UNDELETE.EXE  $B/task_scandisk.exe SCANDISK.EXE
-  $B/task_print.exe PRINT.EXE  $B/task_at.exe AT.EXE $B/task_vesa.exe VESA.EXE  $B/task_taskman.exe TASKMAN.EXE  $B/task_firewall.exe FIREWALL.EXE  $B/task_hostname.exe HOSTNAME.EXE
+  $B/task_print.exe PRINT.EXE  $B/task_at.exe AT.EXE  $B/task_taskman.exe TASKMAN.EXE  $B/task_firewall.exe FIREWALL.EXE  $B/task_hostname.exe HOSTNAME.EXE
        apps/dosbox.cmd DOSBOX.CMD"
 # \DOS\SYSTEM: was das System nachlaedt (Treiber, IFS, Pruefprogramme, Belegungen)
 # *.GDR (Ring-3-Teil der Grafiktreiber, 6.9) hier, die Treiber dazu sind auf
@@ -1545,6 +1545,7 @@ HDDOS6="$B/task_uptime.exe UPTIME.EXE  $B/task_sntp.exe SNTP.EXE  $B/task_backup
        $B/STAR.WAV STAR.WAV  $B/ATSTART.WAV ATSTART.WAV  $B/ATEND.WAV ATEND.WAV"
 # CMP.EXE seit 28.12.2026 hier (BOXCODE.BIN wuchs, Diskette 7 war voll)
 HDDOS6="$HDDOS6  $B/task_cmp.exe CMP.EXE"
+HDDOS6="$HDDOS6  $B/task_diskcomp.exe DISKCOMP.EXE  $B/task_eject.exe EJECT.EXE  $B/task_vesa.exe VESA.EXE"  # Diskette 1 war voll (31.12.)
 # Diskette 7 (26.12.2026, 6.8): Zubehoer der Oberflaeche - mit WRITE und
 # RECORDER waren die Disketten 1 bis 6 voll; DISKMAN und DEVMGR von 6
 # Diskette 7, \DOS\SYSTEM: OS/2-1.x-Schicht, seit 27.12.2026 dort Neues

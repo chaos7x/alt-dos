@@ -124,9 +124,10 @@ static void ctl_poll(void)
         id = *(unsigned long __far *)b;
         ev = *(unsigned short __far *)(b + 4);
         val = *(unsigned short __far *)(b + 6);
-        if (ev == E_ADD && (s = slot_of(id, 1)) >= 0)
+        if (ev == E_ADD && (s = slot_of(id, 1)) >= 0) {
+            pt[s].gone = 0;             /* abgezogen und wieder da       */
             ctl_send(id, E_PREADY, 1);
-        else if (ev == E_ADD)
+        } else if (ev == E_ADD)
             ctl_send(id, E_PREADY, 0);  /* mehr Ports als wir fassen     */
         else if ((s = slot_of(id, 0)) >= 0) {
             if (ev == E_NAME) {

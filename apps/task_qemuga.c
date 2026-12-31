@@ -36,7 +36,7 @@
 
 static struct fapi_devioctl io, bal;
 static unsigned port;
-static char inb[MAXMSG + 1], out[1600], rb[256], cmd[48], arg[48];
+static char inb[MAXMSG + 1], out[3600], rb[256], cmd[48], arg[48];
 static unsigned inl, depth, instr, esc;
 static struct fapi_netif ni;
 
@@ -299,6 +299,11 @@ static void feed(char c)
         inb[inl] = 0;
         if (inl < MAXMSG)
             handle();
+        else {                          /* sonst wartet der Wirt         */
+            on = 0;
+            o("{\"error\": {\"class\": \"GenericError\", \"desc\": \"Request too long\"}}");
+            send();
+        }
         inl = 0;
     }
 }

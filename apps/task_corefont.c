@@ -176,7 +176,7 @@ static struct cf { char name[14]; unsigned long size, off; int ttf; } f[NF];
 static int nf, cur = -1;
 static WORD oh = 0xFFFF;
 static unsigned long opos;              /* Stelle im entpackten Strom  */
-static unsigned nblk, nttf;
+static unsigned nblk, nttf, werr;       /* werr: Datentraeger voll     */
 static unsigned long blkpos;            /* naechster CFDATA-Kopf       */
 static long blkleft;
 
@@ -203,7 +203,8 @@ static void put_file(unsigned char *b, unsigned n)
         unsigned long end;
         while (cur < nf && (cur < 0 || opos >= f[cur].off + f[cur].size)) {
             if (oh != 0xFFFF) {
-                DosClose(oh);
+                if (FAPI_FAILED(DosClose(oh)))
+                    werr = 1;
                 oh = 0xFFFF;
             }
             cur++;
@@ -228,7 +229,8 @@ static void put_file(unsigned char *b, unsigned n)
         end = f[cur].off + f[cur].size;
         k = (end - opos) < n ? (unsigned)(end - opos) : n;
         if (oh != 0xFFFF && opos >= f[cur].off)
-            DosWrite(oh, b, k);
+            if (DosWrite(oh, b, k) != k)
+                werr = 1;
         b += k;
         n -= k;
         opos += k;
@@ -316,13 +318,17 @@ static int extract(const char *file)
     cur = -1;
     opos = 0;
     blkleft = 0;
+    werr = 0;
     oh = 0xFFFF;
     rc = lzx_decode((typ >> 8) & 0x1F, total) ? 4 : 0;
     put_file(buf, 0);                   /* letzte Datei schliessen     */
     if (oh != 0xFFFF) {
-        DosClose(oh);
+        if (FAPI_FAILED(DosClose(oh)))
+            werr = 1;
         oh = 0xFFFF;
     }
+    if (werr)
+        rc = 5;
     for (i = 0; i < ns; i++)
         DosFreeSeg(wseg[i]);
 out:
@@ -436,7 +442,8 @@ void main(void)
         nttf = 0;
         m = extract(path);
         if (m) {
-            out(m == 3 ? "  zu wenig Speicher\r\n" : "  Paket nicht lesbar\r\n");
+            out(m == 5 ? "  Schreibfehler (Datentr\x84ger voll?)\r\n" :
+                m == 3 ? "  zu wenig Speicher\r\n" : "  Paket nicht lesbar\r\n");
             bad++;
         } else
             ok += nttf;

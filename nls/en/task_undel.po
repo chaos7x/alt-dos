@@ -36,3 +36,6 @@ msgstr " none).\r\n"
 
 msgid "Prüfprogramm kann nicht gestartet werden.\r\n"
 msgstr "Check program cannot be started.\r\n"
+
+msgid "Pfad zu lang.\r\n"
+msgstr "Path too long\r\n"

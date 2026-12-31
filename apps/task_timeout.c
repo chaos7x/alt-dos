@@ -12,20 +12,12 @@
 
 static char args[FAPI_ARGLEN];
 
-static void put_u(unsigned v)
-{
-    char b[6];
-    int n = 0;
-    do { b[n++] = (char)('0' + v % 10); v /= 10; } while (v);
-    while (n)
-        putc(b[--n]);
-}
-
 void main(void)
 {
     char *a, w[16];
-    int t = -2, nobreak = 0, want = 0, neg;
-    unsigned k, s;
+    int have = 0, nobreak = 0, want = 0, neg = 0;
+    unsigned k;
+    unsigned long t = 0;
 
     DosGetArgs(args);
     for (a = skip(args); *a; a = skip(a)) {
@@ -34,8 +26,8 @@ void main(void)
             neg = w[0] == '-';
             t = 0;
             for (k = neg; w[k] >= '0' && w[k] <= '9'; k++)
-                t = t * 10 + (w[k] - '0');
-            if (neg) t = -t;
+                t = (t << 3) + (t << 1) + (unsigned)(w[k] - '0');
+            have = !w[k] && k > (unsigned)neg && k < 11 && t <= (neg ? 1UL : 99999UL);
             want = 0;
             continue;
         }
@@ -51,22 +43,22 @@ void main(void)
         puts("FEHLER: Ung\x81ltige Syntax. TIMEOUT /? zeigt die Bedienung.\r\n");
         DosExit(1);
     }
-    if (t == -2) {
+    if (!have) {
         puts("FEHLER: Ung\x81ltige Syntax. TIMEOUT /? zeigt die Bedienung.\r\n");
         DosExit(1);
     }
-    if (t < 0) {
+    if (neg && t) {
         puts("Dr\x81" "cken Sie eine beliebige Taste . . .");
         KbdCharIn();
         puts("\r\n");
         return;
     }
-    for (s = (unsigned)t; ; s--) {
+    for (;; t--) {
         puts("\rWartezeit: ");
-        put_u(s);
+        put_num(t, 0, 0);
         puts(nobreak ? " Sekunden, Strg+C zum Beenden . . . " :
                        " Sekunden, weiter mit beliebiger Taste . . . ");
-        if (!s)
+        if (!t)
             break;
         for (k = 0; k < 10; k++) {
             DosSleep(100);

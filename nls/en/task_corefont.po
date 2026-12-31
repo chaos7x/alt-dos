@@ -158,3 +158,6 @@ msgstr " installed, with errors.\r\n"
 
 msgid " installiert.\r\n"
 msgstr " installed.\r\n"
+
+msgid "  Schreibfehler (Datenträger voll?)\r\n"
+msgstr "  write error (disk full?)\r\n"

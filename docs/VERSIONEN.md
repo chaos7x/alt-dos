@@ -783,6 +783,31 @@ Druck-Manager):
 Geprüft mit nachgespielten Tasten in QEMU, alt gegen neu, und in 86Box (386DX/40 mit 4 MB und
 P3B-F).
 
+Teil 31 (31.12.2026), kleine Werkzeuge, SFTP, DOS-Stub, ReelMagic, Gastagent:
+- Namen mit Leerzeichen: Der gemeinsame Vergleich (`same` in util.c) hörte am Leerzeichen auf, „Mein
+  Text.txt“ war nie gleich „Mein Text.txt“. REPLACE und TOUCH -r fanden solche Dateien nicht, MOVE konnte
+  die Schreibung nicht ändern, ZIP und TAR hätten sich selbst mit eingepackt, WGET setzte nicht fort,
+  Netzlaufwerke auf Freigaben mit Leerzeichen galten als fremd. Umgekehrt hielt er „Courier New“ für
+  „Courier“. Jetzt vergleichen alle ganze Namen (`same_full`).
+- UNDELETE fand in Ordnern mit langem Namen nie etwas (das Prüfprogramm kennt nur 8.3-Namen).
+- AT: Nach langer Pause lief ein wiederkehrender Auftrag Tag für Tag nach, jetzt gleich ab heute.
+- SFTP: `mget` holte nur, was in 2 KB Namen passte (93 von 300 Dateien), der Rest fehlte ohne Meldung.
+- ICONV mit der Eingabe als Ausgabe leerte die Datei, jetzt lehnt es ab. BASE64, SPLIT, COREFONT und
+  HEXEDIT melden Schreibfehler. In HEXEDIT verwarf jede andere Taste an der Frage „speichern?“ die
+  Änderungen, und F5 machte aus der Hex-Suche eine Textsuche.
+- XARGS gibt Namen mit Leerzeichen wieder in Anführungszeichen weiter. Textwerkzeuge liefen an einer
+  gesperrten Stelle einer Netzdatei endlos, jetzt endet das Lesen dort.
+- TIMEOUT rechnet bis 99.999 Sekunden und lehnt Unsinn ab, CHOICE endet nicht mehr bei Funktionstasten,
+  UPTIME -s stimmt über den Monatswechsel, `PS -fp 5` und `DF -hT` gelten, KEYB meldet eine fehlende
+  Belegung auch als Rückgabewert, PSTREE kommt mit tiefen Bäumen aus.
+- Diskette 1 war voll: DISKCOMP, EJECT und VESA liegen auf Diskette 6.
+- Unter reinem DOS: Schreiben von 0 Byte kürzte die Datei, Wartezeiten sprangen etwa stündlich.
+- Gastagent: Auf eine zu lange Anfrage blieb die Antwort aus. ReelMagic: Ein Film bekommt seinen Ton
+  zurück, wenn ein zweiter ihn abgestellt hatte; am Rand beschnittene Filme verzerren nicht.
+
+Geprüft in QEMU, alt gegen neu (`tests/durchsicht/werkzeug/klein.sh`, `netz/sftp.sh`,
+`packen/unterdos.sh`), dazu Gastagent und ein Film mit Ton. Nicht nachgestellt: gesperrte Netzdatei, zwei ReelMagic-Filme zugleich.
+
 AT-DOS 6.8.2 zur Prüfung (Entscheidung des Nutzers, 29.12.2026: „Ja, beide als
 Testfassung“, zusammen mit 5.8.1): Zweig `6.8` = 6.8.1 plus die Härtung der
 Netzprogramme von `main` (7bc3923c, 22e220c8, 35d24f8e, 9ce95e76, 6bb10060),

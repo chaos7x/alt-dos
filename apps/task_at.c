@@ -394,6 +394,8 @@ static int tick(void)
                 continue;
             }
         }
+        if (d + 1 < today)              /* lange aus: nicht Tag fuer Tag */
+            d = today - 1;
         j->due = next_due(j, d + 1);
         i++;
     }

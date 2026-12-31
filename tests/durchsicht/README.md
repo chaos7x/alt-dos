@@ -69,6 +69,8 @@ teilen sich Zwischendateien).
 | `packen/unterdos.sh NAME` | dieselben Programme und MOVE unter reinem DOS (FreeDOS aus `build/freedos.img`) | QEMU |
 | `netz/kabel.sh NAME`, `netz/tcp.sh NAME` | TCPIP.SYS an eigener Gegenstelle: zwei Präfixe, schweigendes DNS, umgezogene Adresse; geschlossenes Fenster (STILL= Sekunden), halb geschlossene Verbindung. `KARTE=ne2000` für 5.x | QEMU |
 | `netz/web.sh NAME` | WGET, CURL, FTP, NC gegen `dienste.py`: Weiterleitungen, 103, Abbruch, fehlende Datei, lange Liste | QEMU |
+| `werkzeug/klein.sh NAME` | kleine Werkzeuge: UNDELETE, AT, XARGS, ICONV, MOVE, REPLACE u. a. mit Leerzeichen im Namen; mit Tasten CHOICE, TIMEOUT, HEXEDIT (Bilder ansehen); `NUR=a` oder `b` | QEMU |
+| `netz/sftp.sh NAME` | SFTP gegen einen eigenen OpenSSH-Server (root, `openssh-server`): 300 Dateien, tiefe Pfade | QEMU |
 | `netz/feuer.sh NAME` | FIREWALL SAVE mit einer Regeldatei über 4 KB | QEMU |
 | `reg/reg.sh NAME` | REG und REGSRV: alle Wertarten, lange Werte, falsche Eingaben, Export nach drei Neuladen gleich | QEMU |
 | `smb/smb.sh NAME NR` | Netzlaufwerk an Samba: 3000 Dateien, Kurznamen, Zeiten, volle Platte; `SCHNITT=BYTES` trennt einmal mitten im Schreiben, `ENC=1` verschlüsselt (`CIPHER=`), `SPEICHER=2` mit Auslagern, `NR` 1 bis 9 für Läufe nebeneinander, `KARTE=ne2000` für 5.x (root, `samba`) | QEMU |

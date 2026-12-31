@@ -221,7 +221,7 @@ void main(void)
         nw++;
     }
     /* Laufwerk/Pfad vorn (wie MS-DOS: Ort von SETVER.EXE) uebergehen */
-    if (nw && (w1[slen(w1) - 1] == '\\' || w1[slen(w1) - 1] == ':' ||
+    if (nw && w1[0] && (w1[slen(w1) - 1] == '\\' || w1[slen(w1) - 1] == ':' ||
                (w1[1] == ':' && is_dir(w1)) || (nw == 3) || (nw == 2 && del))) {
         scopy(w1, w2, sizeof(w1));
         scopy(w2, w3, sizeof(w2));

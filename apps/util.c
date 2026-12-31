@@ -36,7 +36,7 @@ void scat(char *d, const char *s, unsigned max)
 
 int same(const char *a, const char *b)
 {
-    while (*a && *a != ' ' && up(*a) == up(*b))
+    while (*a && up(*a) == up(*b))      /* b darf Leerzeichen enthalten   */
         a++, b++;
     return (*a == 0 || *a == ' ') && *b == 0;
 }

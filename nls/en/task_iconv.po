@@ -49,3 +49,6 @@ msgstr "write error (disk full?)"
 
 msgid "Zeichen ohne Entsprechung in der Ausgabe"
 msgstr "characters missing in the output"
+
+msgid "Ausgabe ist zugleich Eingabe: "
+msgstr "output is also input: "

@@ -47,7 +47,7 @@
                                            geschriebene Tonbytes (0 = ohne
                                            Ton) -> r[0] = faellige Bilder  */
 #define RX_MIX      10                  /* c = Film oder -1: Bild mischen  */
-#define RX_NOAUDIO  11                  /* c: Ton verwerfen               */
+#define RX_NOAUDIO  11                  /* c: Ton verwerfen, a 1 = wieder */
 #define RX_ROOM     12                  /* c -> r[0] = Platz fuer Daten    */
 
 struct rw_env {

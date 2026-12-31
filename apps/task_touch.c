@@ -64,7 +64,7 @@ static int find_one(const char *path, struct fapi_dirent *out)
         b = nm;
     }
     for (n = 0; !FAPI_FAILED(DosFindEntry(out, n, dirp)); n++)
-        if (!(out->attr & 0x18) && same(out->name, b))
+        if (!(out->attr & 0x18) && same_full(out->name, b))
             return 1;
     return 0;
 }

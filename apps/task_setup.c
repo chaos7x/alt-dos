@@ -2820,7 +2820,7 @@ static int find_cd(void)
         mk(path, src, "DISK2\\SETUP.ID");
         if (exists(path)) {
             lb.label[0] = 0;
-            if (!DosLabel(d, &lb, 0) && same(lb.label, want))
+            if (!DosLabel(d, &lb, 0) && same_full(lb.label, want))
                 return CD_OK;
             r = CD_OTHER;
         }

@@ -399,7 +399,7 @@ static void mix(int c)
     unsigned short *d = (unsigned short *)RW_OUT;
     const plm_frame_t *p = c >= 0 && f[c].pic && E->zorder != 1 ? f[c].pic : NULL;
     const unsigned char *g = 0;
-    int ow = E->ow, oh = E->oh, x, y, x0 = 0, y0 = 0, x1, y1, top = 0, h = oh;
+    int ow = E->ow, oh = E->oh, x, y, x0 = 0, y0 = 0, x1, y1, xe, ye, top = 0, h = oh;
     int gy, py, lastg = -1, lastp = -1, over;
     if (E->fmt != fmt)
         tables();
@@ -408,13 +408,13 @@ static void mix(int c)
         top = 40;
         h = 400;
     }
-    x1 = ow;
-    y1 = h;
+    x1 = xe = ow;                       /* xe, ye: Ende ohne Beschnitt    */
+    y1 = ye = h;
     if (p && E->dw && E->dh) {          /* Lage in Punkten des VGA-Bilds   */
         x0 = E->dx * ow / (int)gw;
         y0 = E->dy * h / (int)gh;
-        x1 = (E->dx + E->dw) * ow / (int)gw;
-        y1 = (E->dy + E->dh) * h / (int)gh;
+        x1 = xe = (E->dx + E->dw) * ow / (int)gw;
+        y1 = ye = (E->dy + E->dh) * h / (int)gh;
         if (x1 > ow)
             x1 = ow;
         if (y1 > h)
@@ -426,7 +426,7 @@ static void mix(int c)
         gx[x] = (unsigned short)(x * gw / ow);
     if (p)
         for (x = x0; x < x1; x++)
-            vx[x] = (unsigned short)((x - x0) * p->width / (x1 - x0));
+            vx[x] = (unsigned short)((x - x0) * p->width / (xe - x0));
     over = E->zorder != 4 || !gmode;    /* Film deckt das VGA-Bild        */
     if (top) {
         memset(d, 0, ow * 2 * top);
@@ -435,7 +435,7 @@ static void mix(int c)
     }
     for (y = 0; y < h; y++, d += ow) {
         gy = y * gh / h;
-        py = p && y >= y0 && y < y1 ? (int)((y - y0) * p->height / (y1 - y0)) : -1;
+        py = p && y >= y0 && y < y1 ? (int)((y - y0) * p->height / (ye - y0)) : -1;
         if (y && gy == lastg && py == lastp) {
             memcpy(d, d - ow, ow * 2);
             continue;
@@ -507,8 +507,14 @@ void rm_main(void)
         mix(c);
         break;
     case RX_NOAUDIO:
-        if (p->plm)
+        if (!p->plm)
+            break;
+        if (!E->a)
             p->plm->audio_packet_type = 0;
+        else if (!p->plm->audio_packet_type && p->plm->audio_decoder) {
+            plm_audio_rewind(p->plm->audio_decoder);    /* Rest von damals */
+            p->plm->audio_packet_type = PLM_DEMUX_PACKET_AUDIO_1 + p->plm->audio_stream_index;
+        }
         break;
     case RX_ROOM:
         E->r[0] = RW_FEED - (long)plm_buffer_get_remaining(p->src);
