@@ -2315,11 +2315,11 @@ schickt B8 38 54 … D4 B8 38, das erste B8 sieht aus wie ein einzelnes Alt (`al
 kernel/kbd.c). Eine Sperre nur nach dem Loslassen von Druck reicht nicht; das einzelne Alt
 müsste zwei Takte warten, ob 38 54 folgt.
 
-(383) offen (auch 5.8 und 6.8) – Anordnung der Gruppensymbole im Programm-Manager behalten
+(383) erledigt (31.12.2026, auch auf Zweig 5.9; offen in 5.8 und 6.8) – Anordnung der Gruppensymbole im Programm-Manager behalten
 (main 2cc30878: `ArrangeIconicWindows` in gui/user.c nach der Lage, `ico_*` in
 task_progman.c, zwei Felder mehr in `[Gruppen]`; 286-tauglicher Code).
 
-(384) offen (in 5.8 seit 534e5ba3, dort schon angepasst: von `5.8` übernehmen) – CD beim Nachladen entfernt beendet nicht mehr die ganze
+(384) erledigt (31.12.2026, auch auf Zweig 5.9; in 5.8 seit 534e5ba3) – CD beim Nachladen entfernt beendet nicht mehr die ganze
 Oberfläche (main c90ad2e9: `np_fail` in gui/krnl.c, `np_load` in gui/w16ldr.c, `mm_isthr` in
 gui/mmsystem.c; 286-tauglicher Code, Kontextkonflikte in krnl.c und w16ldr.c wegen `ingui`).
 (385) vorgemerkt für die **5.10**, nicht früher: Textprogramme nach `\DOS\COMMAND`
@@ -2337,7 +2337,7 @@ Strich, `OBM_CLOSE` flach, Bitmaps in der Menüzeile bündig am Rand (main 92f5e
 (388) vorgemerkt (nur Tempo, nicht in 5.8) – Öffnen auf CD durchsucht nicht mehr den ganzen
 Platten-Cache nach Disketten (main f76cc2b5, `mod_mount_` in kernel/modfs.c, B33 in
 `docs/OPTIMIERUNG.md` dort; 286-tauglich). `cd_size` und `PG_LIN` von dort gibt es hier nicht.
-(389) offen, **Absturz** (in 5.8 seit 918709fa, von dort übernehmen; seit „Teil 23“, also auch in v5.8.1) – `OpenFile` mit
+(389) erledigt (31.12.2026, auch auf Zweig 5.9), **Absturz** (in 5.8 seit 918709fa; seit „Teil 23“, also auch in v5.8.1) – `OpenFile` mit
 `OF_REOPEN` und Name NULL liest über den Selektor 0: #GP im Lernprogramm von Excel 5 und
 Word 6 („PLAY“, erster Start nach dem Setup), QEMU zeigt es nicht (main 8287292c, eine Zeile
 in gui/krnl.c, dazu Prüfwerte in R_KR2; 286-tauglicher Code).
@@ -2353,7 +2353,7 @@ am Stück, spürbar bei jedem Schreiben kleiner Dateien auf einer vollen Platte 
 `fat_belegt` in kernel/fat.c, B33; 286-tauglich, hier zählt nur der FAT16-Teil).
 (393) offen (auch 5.8 und 6.8) – `AddFontResource` nimmt eine .FOT auch unter anderem
 Dateinamen (Zierschrift im Setup von Access 2.0; main 1ea2ad85, gui/ttf.c, gui/gdi.c; 286-tauglicher Code).
-(394) offen (auch 5.8 und 6.8) – nach dem Wechsel der Farbtiefe zur Laufzeit gilt die gemerkte
+(394) entfällt auf 5.x und 5.8, solange `vbe12.c` nur 256-Farben-Modi meldet (in QEMU und auf `mr286` mit ET4000/W32i ohne Fehler, 31.12.2026; offen in 6.8) – nach dem Wechsel der Farbtiefe zur Laufzeit gilt die gemerkte
 DIB-Farbtabelle nicht mehr, sonst falsche Farben in Symbolen bis zum Neustart (main 4f33e47e,
 `dh_gen++` in `gdi_mode`, gui/gdi.c; 286-tauglicher Code).
 
