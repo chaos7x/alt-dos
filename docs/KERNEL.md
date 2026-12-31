@@ -382,7 +382,16 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   `schedule_next()` – wie beim FAPI-Rücksprung. DOS-Boxen, die fast nur im
   Monitor stecken (enge Schleife über einen Port), trifft der Takt kaum in
   Ring 3: `box_due` (v86.c, 27.12.2026) prüft dasselbe bei jedem #GP,
-  höchstens einmal je Takt (`BOX_DUE`). Begründung: ein Task in
+  höchstens einmal je Takt (`BOX_DUE`).
+  Seit 6.10 (31.12.2026) wartet ein Task mit höherer Priorität, dessen Schlaf
+  oder Frist um ist, nicht mehr das Ende der Scheibe ab: `prio_due` (ipc7.c)
+  prüft es beim Takt, in `BOX_DUE` und einmal je Takt beim Rücksprung aus der
+  FAPI. Vorher kam ein zeitkritischer Thread mit `DosSleep(10)` nur alle 50 ms
+  dran, solange ein anderer rechnete, und der Ton setzte aus. Wer nach 3 s ohne
+  Rechenzeit drankam, darf seine Scheibe zu Ende bringen (`prio_skip`), und wer
+  eine Laufwerkssperre hält (`vkey`), läuft mindestens mit der höchsten
+  gewöhnlichen Priorität, sonst hält ein Hintergrundprogramm bei voller Last alle
+  anderen auf. Erstes Codesegment danach: 15 Byte frei. Begründung: ein Task in
   Ring 3 hält nie die Kernelsperre, alle anderen stehen an normalen
   Wartepunkten, also braucht der 16-Bit-Kernel keine Wiedereintritts-
   festigkeit (Kernel wird nie unterbrochen, wie OS/2 1.x). Der

@@ -462,6 +462,7 @@ unsigned __far ipc7_fapi(unsigned fn, unsigned usel, unsigned a1, unsigned a2, u
 void __far ipc7_end(int t);             /* Prozessende: Zeitgeber, Warteschlangen */
 void __far cw_end(int t, int p, unsigned rcab);  /* Prozessende: FAPI_CWAIT */
 void __far tmr_poll(void);              /* Zeitgeber faellig?             */
+int __far prio_due(void);               /* jemand mit Vorrang faellig?    */
 void __far sem_task_end(int t);
 unsigned __far shr_fapi(unsigned usel, unsigned a1, unsigned a2, unsigned a3);    /* shrseg.c */
 void __far shr_unref(unsigned long pg);

@@ -2148,6 +2148,8 @@ volatile unsigned char resched_req;  /* ... beim naechsten FAPI-Ende wechseln */
    Threads: 8 Dateien in 2 Minuten). Wie bei OS/2 und Linux: wer auf E/A
    gewartet hat, darf zuerst. */
 static volatile signed char run_pref = -1;
+extern volatile unsigned long ticks;      /* start.asm                     */
+extern unsigned char prio_t, prio_skip; /* prio_due, ipc7.c               */
 extern signed char x_w;                 /* w16proc.c                      */
 
 static void sched(int keep);
@@ -2402,7 +2404,7 @@ void preempt(void)
                                            und ruft preempt nicht erneut   */
     if (current >= 0 &&
         (kbd_break_req || kbd_switch_req || kbd_tm_req || reboot_count || resched_req ||
-         get_ticks() - slice_start >= SLICE))
+         get_ticks() - slice_start >= SLICE || prio_due()))
         schedule_next();
 }
 
@@ -2575,6 +2577,10 @@ static void sched_in(int keep)
             if (lock_wait(t))
                 continue;               /* ... auf Laufwerk/Treiber      */
             p = now - tk->seen >= (t == x_w ? 8 : 300) ? 0x200 : (unsigned)tk->prty << 1 | (t == run_pref);
+            if (tk->vkey && p < (PRTYC_REGULAR << 6 | 63))
+                p = PRTYC_REGULAR << 6 | 63;    /* haelt ein Laufwerk: erst
+                                           fertig werden, sonst warten alle
+                                           anderen auf den Nachrangigen  */
             if (p > bp || b < 0 || (p == bp && tk->seen < bs)) {
                 b = t;
                 bp = p;
@@ -2585,6 +2591,7 @@ static void sched_in(int keep)
             t = b;
             tk = &task[t];
             run_pref = -1;
+            prio_skip = bp >= 0x200;
             tk->seen = now;
             if (t != current) {
                 if (kst_sel)            /* PROCFS: STAT                  */
@@ -3542,7 +3549,8 @@ unsigned fapi_dispatch(unsigned fn, unsigned usel, unsigned a1, unsigned a2)
         klock_leave();                  /* jedem Aufruf auf der Scheibe  */
     }
     if (kbd_break_req || kbd_switch_req || kbd_tm_req || reboot_count || resched_req ||
-        get_ticks() - slice_start >= SLICE) {
+        get_ticks() - slice_start >= SLICE ||
+        ((unsigned char)ticks != prio_t && prio_due())) {
         task[current].wake = 0;
         schedule_next();                /* Zeitscheibe um: andere zuerst */
     }
@@ -5226,7 +5234,7 @@ int box_ctl(unsigned op, unsigned a)
         return 0;
     case BOX_DUE:
         tmr_poll();                     /* wie preempt()                 */
-        if (resched_req || get_ticks() - slice_start >= SLICE)
+        if (resched_req || get_ticks() - slice_start >= SLICE || prio_due())
             schedule_next();
         return 0;
     case BOX_READ: {                    /* Sektor a des Startabbilds     */
