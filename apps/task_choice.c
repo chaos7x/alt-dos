@@ -24,7 +24,7 @@ static int find(char c, int cs)
 void main(void)
 {
     char *a, *text = 0, tdef = 0;
-    int noprompt = 0, cs = 0, r;
+    int noprompt = 0, cs = 0, r, bad;
     unsigned secs = 0, ticks, i, k;
 
     DosGetArgs(args);
@@ -41,10 +41,11 @@ void main(void)
         } else if (o == 'S') {
             cs = 1;
         } else if (o == 'T') {
+            bad = !v[0] || v[1] != ',' || v[2] < '0' || v[2] > '9';
             tdef = v[0];
-            for (secs = 0, v += 2; *v >= '0' && *v <= '9'; v++)
+            for (secs = 0, v += bad ? 0 : 2; *v >= '0' && *v <= '9'; v++)
                 secs = secs * 10 + (unsigned)(*v - '0');
-            if (!tdef || secs > 99) {
+            if (bad || secs > 99) {
                 puts("CHOICE: Ung\x81ltige Zeitangabe, Format /T:t,nn\r\n");
                 DosExit(255);
             }
@@ -88,9 +89,15 @@ void main(void)
             }
             tdef = 0;                   /* Taste gedrueckt: Zeit vorbei */
         }
-        i = KbdCharIn() & 0xFF;
-        if (i == 0)
+        k = KbdCharIn();
+        if (k == 0)
             DosExit(0);                 /* Signal                       */
+        i = k & 0xFF;
+        k >>= 8;
+        if (KEY_EXT(i, k)) {            /* Funktions-, Pfeiltaste       */
+            putc('\a');
+            continue;
+        }
         r = find((char)i, cs);
         if (r) {
             putc(cs ? (char)i : up((char)i));

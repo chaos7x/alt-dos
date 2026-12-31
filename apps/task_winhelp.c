@@ -1408,7 +1408,7 @@ static void push_back(void)
 static void add_hist(void)
 {
     short i;
-    if (nhs && hs[0].tpos == cur_topic && same(hs[0].file, cur_file))
+    if (nhs && hs[0].tpos == cur_topic && same_full(hs[0].file, cur_file))
         return;
     if (nhs == NHIST)
         nhs--;
@@ -1640,7 +1640,7 @@ static int open_file(const char *ansi, int quiet)
 {
     const char *e;
     static char path[128];
-    if (cur_file[0] && same(ansi, cur_file) && hlp_isopen())
+    if (cur_file[0] && same_full(ansi, cur_file) && hlp_isopen())
         return 1;
     if (!find_hlp(ansi, path, sizeof(path))) {
         if (!quiet) {
@@ -1651,7 +1651,7 @@ static int open_file(const char *ansi, int quiet)
         }
         return 0;
     }
-    if (cur_file[0] && same(path, cur_file) && hlp_isopen())
+    if (cur_file[0] && same_full(path, cur_file) && hlp_isopen())
         return 1;
     GuiSetCursor(GuiLoadCursor(IDC_WAIT));
     GuiAnsiToOem(path, tmp);
@@ -1733,13 +1733,13 @@ static int open_other(const char *fn)
     r = open_file(fn, 0);
     pop_mode = 0;
     if (!r) {
-        if (main_file[0] && !same(cur_file, main_file)) {       /* beschaedigt */
+        if (main_file[0] && !same_full(cur_file, main_file)) {       /* beschaedigt */
             main_back();
             relayout();
         }
         return 0;
     }
-    if (!same(cur_file, main_file))
+    if (!same_full(cur_file, main_file))
         pop_other = 1;
     return 1;
 }
@@ -2315,7 +2315,7 @@ static long d_hist(HWND h, WORD m, WORD wp, DWORD lp)
     if (m == WM_INITDIALOG) {
         for (i = 0; i < nhs; i++) {
             scopy(line, hs[i].title[0] ? hs[i].title : "(ohne Titel)", sizeof(line));
-            if (!same(hs[i].file, cur_file)) {
+            if (!same_full(hs[i].file, cur_file)) {
                 scat(line, "  (", sizeof(line));
                 scat(line, base_name(hs[i].file), sizeof(line));
                 scat(line, ")", sizeof(line));

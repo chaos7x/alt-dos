@@ -1487,7 +1487,7 @@ static u32 lst_load(const char *dir)
     u8 *e;
     u8 __far *r;
     static char sv[FAPI_PATHLEN];
-    if (lcnt != 0xFFFF && same(ldir, dir))
+    if (lcnt != 0xFFFF && same_full(ldir, dir))
         return 0;
     lst_t = (unsigned)DosQTicks();
     lcnt = 0xFFFF;
@@ -1934,7 +1934,7 @@ static void c_view(void)
                 n = slen(a1);
                 a1[n++] = '\\';
                 scopy(a1 + n, nm, sizeof(a1) - n);
-                if (same(rg.name, a1)) {
+                if (same_full(rg.name, a1)) {
                     line[0] = (char)('A' + k);
                     line[1] = ':';
                     line[2] = 0;

@@ -73,7 +73,7 @@ static long fsize(const char *path)
     scopy(fl, b, sizeof(fl));
     *b = 0;
     for (n = 0; !FAPI_FAILED(DosFindEntry(&de, n, tmp)); n++)
-        if (same(de.name, fl))
+        if (same_full(de.name, fl))
             return (long)de.size;
     return -1;
 }

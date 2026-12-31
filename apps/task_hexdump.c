@@ -601,7 +601,7 @@ static u32 fsize(const char *nm)
     if (slen(d) > 3)
         d[slen(d) - 1] = 0;
     for (i = 0; !FAPI_FAILED(DosFindEntry(&de, i, d)); i++)
-        if (same(de.name, oname))
+        if (same_full(de.name, oname))
             return de.size;
     return 0;
 }

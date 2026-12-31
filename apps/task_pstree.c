@@ -15,10 +15,16 @@
 static char args[FAPI_ARGLEN], pre[80];
 static int show_pid, show_args;
 
+static unsigned next_kid(unsigned t, unsigned c)    /* ab c, NP = keins   */
+{
+    while (c < NP && !(pu[c] && c != t && pt[c].p.parent == t))
+        c++;
+    return c;
+}
+
 static void node(unsigned t, unsigned depth, int last)
 {
-    unsigned c, n, k, i = 0;
-    unsigned kids[NP];
+    unsigned c, n;                      /* rekursiv: kein Feld auf dem Stapel */
     unsigned plen = slen(pre);
 
     if (depth) {
@@ -38,13 +44,12 @@ static void node(unsigned t, unsigned depth, int last)
     if (pt[t].p.kind)
         puts(pt[t].p.kind == 2 ? " [DOS-Box, ruht]" : " [DOS-Box]");
     puts("\r\n");
-    for (c = 0, n = 0; c < NP; c++)
-        if (pu[c] && c != t && pt[c].p.parent == t)
-            kids[n++] = c;
     if (depth && plen < sizeof(pre) - 3)
         scat(pre, last ? "  " : "\xB3 ", sizeof(pre));
-    for (k = 0; k < n; k++, i++)
-        node(kids[k], depth + 1, k == n - 1);
+    for (c = next_kid(t, 0); c < NP; c = n) {
+        n = next_kid(t, c + 1);
+        node(c, depth + 1, n >= NP);
+    }
     pre[plen] = 0;
 }
 
