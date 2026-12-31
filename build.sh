@@ -200,7 +200,7 @@ LZHAPPS="unarj unzoo unlha lha arj zoo"        # ARJ/ZOO/LHA (lzh.c, lzhenc.c)
 ACCAPPS="charmap sol terminal calendar recorder write"                       # Zubehoer mit acc.o (5.8, aus 6.8)
 HELPAPPS="progman winfile notepad clock calc sysinfo control taskmgr printman winhelp charmap sol terminal calendar recorder write soundrec cdplayer media cfgedit"      # mit Hilfe (guihelp.o)
 GUIAPPS="gtest progman winfile notepad clock calc sysinfo conhost control colors taskmgr printman winhelp regedit charmap sol terminal calendar recorder write soundrec cdplayer media atsaver ctlsys ctldesk cfgedit cliptest"                # Programme der Oberflaeche (5.6, atgui.o, mkfx --gui)
-UTILAPPS="$ARCAPPS $LZHAPPS 7zdec 7za cat attrib move deltree tree label choice sort fc xcopy format sys edit mode mousetst graphics fputest fpt fdisk cfdisk diskcopy subst join ansi fm diskcomp comp replace expand compress cut head tail wc uniq tr strings md5sum sha1sum hexdump xxd dmesg fragtest semtest shrtest nptest ipctest os2ntest play mixer undel scandisk msd print defrag taskman rbox convert eject aweload cdplay devload loop packdisk mkdosimg ping ipconfig nslookup nc netstat firewall wget ftp telnet ssh sftp scp sntp smbcli net net1 kinit klist kdestroy domjoin logon gpupdate hostname regsrv reg setup diff patch where du df touch tee xargs seq sleep timeout base64 sha256sum sed hexedit whois dig free uname at ps kill pstree top uptime share tracert arp route curl backup restore $GUIAPPS corefont"
+UTILAPPS="$ARCAPPS $LZHAPPS 7zdec 7za cat attrib move deltree tree label choice sort fc xcopy format sys edit mode mousetst graphics fputest fpt fdisk cfdisk diskcopy subst join ansi fm diskcomp comp replace expand compress cut head tail wc uniq tr strings md5sum sha1sum hexdump xxd dmesg fragtest semtest shrtest nptest ipctest os2ntest play mixer undel scandisk msd print defrag taskman rbox convert eject aweload cdplay devload loop packdisk mkdosimg ping ipconfig nslookup nc netstat firewall wget lpr dd ftp telnet ssh sftp scp sntp smbcli net net1 kinit klist kdestroy domjoin logon gpupdate hostname regsrv reg setup diff patch where du df touch tee xargs seq sleep timeout base64 sha256sum sed hexedit whois dig free uname at ps kill pstree top uptime share tracert arp route curl backup restore $GUIAPPS corefont"
 wcc $CFLAGS -fo=$B/util.o apps/util.c
 # Programme der Oberflaeche: eigene Schnittstelle zu GUI.EXE (docs/GUI-NATIV.md)
 python3 tools/mknative.py gui/native.txt gui $B
@@ -321,7 +321,7 @@ nasm -f bin tools/stub.asm -o $B/stub.bin
 BINDAPPS="$ARCAPPS $LZHAPPS 7zdec 7za cat more find grep less sort fc comp cut head tail wc uniq tr strings md5sum sha1sum hexdump xxd expand compress edit fm tree attrib graphics mousetst fputest xcopy move deltree choice replace label msd"
 # Programme, die lange Namen sauber verarbeiten (FX_FLAG_LONGNAMES); alle
 # anderen bekommen bei der Dateisuche nur 8.3-Namen (wie OS/2 1.2)
-LFNAPPS="$ARCAPPS $LZHAPPS 7zdec 7za cat cmd attrib tree deltree grep print xcopy move join edit fm comp replace expand compress cut head tail wc uniq tr strings md5sum sha1sum hexdump xxd packdisk wget ftp smbcli sftp scp diff patch where du touch tee sed hexedit base64 sha256sum curl backup restore setup sys undel"
+LFNAPPS="$ARCAPPS $LZHAPPS 7zdec 7za cat cmd attrib tree deltree grep print xcopy move join edit fm comp replace expand compress cut head tail wc uniq tr strings md5sum sha1sum hexdump xxd packdisk wget lpr ftp smbcli sftp scp diff patch where du touch tee sed hexedit base64 sha256sum curl backup restore setup sys undel"
 # Symbole der eigenen GUI-Programme (eigene Zeichnungen, tools/mkicons.py)
 # stecken seit 17.12.2026 im Programm selbst (Ressourcenteil im FX-Format,
 # include/fx.h, mkfx --res; Wunsch des Nutzers, wie main 0dbbc38):
@@ -749,6 +749,8 @@ add_extra "$B/task_msd.exe MSD.EXE" "DOS/"
 add_extra "$B/task_fm.exe FM.EXE  $B/task_less.exe LESS.EXE" "DOS/"
 # CFDISK (5.7, wie main 6.7): FDISK bleibt auf Diskette 1
 add_extra "$B/task_cfdisk.exe CFDISK.EXE" "DOS/"
+# Netzwerkdrucker und blockweises Kopieren (5.9, aus der 6.9)
+add_extra "$B/task_lpr.exe LPR.EXE  $B/task_dd.exe DD.EXE" "DOS/"
 # Registrierung (Rueckport von main 6.6, 15.12.2026): REG und GPUPDATE in
 # \DOS, der Dienst REGSRV (startet bei Bedarf) in \DOS\SYSTEM
 add_extra "$B/task_reg.exe REG.EXE  $B/task_gpupdate.exe GPUPDATE.EXE  $B/task_regedit.exe REGEDIT.EXE" "DOS/"

@@ -3378,6 +3378,14 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
    anderer Task in einem Treiber schlaeft. Alles andere nimmt die
    Kernelsperre (im Zweifel sperren). Lesen/Schreiben auf Konsole und Pipe
    gehoert dazu - sonst haelt ein GREP im Hintergrund jede Ausgabe auf. */
+/* Drucker an einem Dienst (NET USE LPTn): LPR legt fuer LPD waehrend des
+   Auftrags eine Spooldatei an, der Auftraggeber darf also nicht sperren
+   (5.9: sonst warteten beide 30 s aufeinander) */
+static int lpt_net(int k)
+{
+    return files[k].kind == OF_LPT && ufs_lpt(files[k].f.drive);
+}
+
 static int fapi_nolock(unsigned fn, unsigned a1)
 {
     int k;
@@ -3405,13 +3413,13 @@ static int fapi_nolock(unsigned fn, unsigned a1)
         return 1;
     case FAPI_CLOSE:                            /* SMBCLI verbindet neu, */
         k = a1 < HBASE ? -1 : h2e(a1);          /* waehrend der Auftrag- */
-        return k >= 0 && files[k].kind == OF_SOCK;  /* geber sperrt      */
+        return k >= 0 && (files[k].kind == OF_SOCK || lpt_net(k)); /* geber sperrt */
     case FAPI_READ:
     case FAPI_WRITE:
         k = h2e(a1);
         return k >= 0 && (files[k].kind == OF_CON || files[k].kind == OF_PRD ||
                           files[k].kind == OF_PWR || files[k].kind == OF_SOCK ||
-                          files[k].kind == OF_NPIPE);
+                          files[k].kind == OF_NPIPE || lpt_net(k));
     }
     return 0;
 }

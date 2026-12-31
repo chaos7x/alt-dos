@@ -2028,13 +2028,13 @@ COMMAND.COM der DOS-Box (main 2ff03b6, `freedos/COMMAND.COM` samt
   (scsi.h, ncr8xx.h, aic7xxx.h, aha154x.h, buslogic.h, rtl8139.h, e100.h).
   Am wichtigsten: `dma_xfer` in ide.c las den Busmaster-Status erst nach dem
   Anhalten, eine zu kurze DMA galt als gelungen (Datenverlust möglich).
-(309) teilweise 28.12.2026 (main 458355eb): NET merkt Netzdrucker mit ihrer
+(309) erledigt 28./31.12.2026 (5.9, ohne USBPRINT und Drucker-DDI; hier zusätzlich `lpt_net` in kernel.c) (main 458355eb): NET merkt Netzdrucker mit ihrer
   Nummer (`LPT1:` statt `LPT:`), `NET USE /RESTORE` stellt sie wieder her; die
-  neuen Druckfunktionen (USBPRINT, LPR.EXE, Drucker-DDI) nicht übernommen.
+  neuen Druckfunktionen USBPRINT und Drucker-DDI nicht übernommen.
 
 (310) entfällt – Paketverlust im RTL8139-Kern (main 3f7d1c05): die
 Karte gibt es auf 5.x nicht (kein PCI). DD und TCPDUMP (main, neue
-Funktionen) sind laut ihrem Autor 286-tauglich, SSHKEY braucht 386-Code.
+Funktionen) sind laut ihrem Autor 286-tauglich (DD übernommen 31.12.2026, 5.9; TCPDUMP nicht gewählt), SSHKEY braucht 386-Code.
 (311) erledigt 28.12.2026 (5.8) – Setup-CD startet am AHA-1542CF (main
 14a5d404): das BIOS der Karte übergibt in DL 06h statt 80h/81h, `cd_find` in
 cdboot.asm sucht die CD (86Box `gw286ct`, 4 MB, bis SETUP).

@@ -574,7 +574,17 @@ CAT und `\DOS\LINUX.MAC`. 5.2 steht im Zweig `5.2` (`v5.2`), 5.1 in `5.1`,
 - `BACKUP` und `RESTORE` im Format von MS-DOS 3.3–5.0 (lange Namen in
   `NAMES.nnn`, auch Namen außerhalb der Codepage)
 - Netzdrucker: `NET USE LPT1: \\server\drucker` leitet LPT1–3/PRN an
-  eine SMB-Druckfreigabe
+  eine SMB-Druckfreigabe, seit 5.9 auch an Netzwerkdrucker:
+  `tcp://Rechner[:9100]`, `lpr://Rechner/Schlange`, `ipp://Rechner/ipp/print`.
+  `LPR Ziel Datei …` druckt ohne Umleitung, `LPR -Q lpr://Rechner/Schlange`
+  zeigt die Warteschlange. Der Drucker muss die Daten verstehen (PCL,
+  PostScript, Text)
+- `DD [if=Quelle] [of=Ziel] [bs=n] [count=n] [skip=n] [seek=n] [conv=…]
+  [status=…] [-y]` (5.9): blockweise kopieren wie `dd`, auch ganze Laufwerke
+  (`A:`, `D:`) und Platten (`HD0`, `HD1` …), dazu `ZERO`, `RANDOM`, `NUL`.
+  `DD if=A: of=DISK1.IMG` liest eine Diskette ein, `DD if=DISK1.IMG of=A:`
+  schreibt sie. Vor dem Überschreiben eines Laufwerks fragt es nach (`-y`
+  nicht); das Startlaufwerk lehnt es ab
 - Absturzprotokoll: eine Kernel-Panik schreibt Meldung, Task und die
   letzten Kernelmeldungen auf die Startplatte; der nächste Start hängt sie
   an `\DOS\SYSTEM\PANIC.LOG` und nennt sie unter den Startmeldungen

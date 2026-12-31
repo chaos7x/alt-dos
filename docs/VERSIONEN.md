@@ -504,8 +504,8 @@ kommt erst in die 5.10, der SSH-Server gar nicht.
 | 2 | Hängende Laufwerke und Karten zurücksetzen und wiederholen | 308 | fertig 31.12.2026, QEMU und 86Box (286) |
 | 3 | Tempo der Oberfläche: Word/Excel neu zeichnen, StretchBlt zeilenweise | 329, 320c | fertig 31.12.2026, QEMU und 86Box (286) |
 | 4 | Lautstärken über den Neustart merken (`MIXER.INI`) | – | fertig 31.12.2026, QEMU |
-| 5 | Netzwerkdrucker `LPR`, `NET USE LPTn` | 309 | offen |
-| 6 | `DD` | 310 | offen |
+| 5 | Netzwerkdrucker `LPR`, `NET USE LPTn` | 309 | fertig 31.12.2026, QEMU |
+| 6 | `DD` | 310 | fertig 31.12.2026, QEMU |
 | 7 | Datei-Manager: Dateisystem im Baum, „Datenträger formatieren“ | 361, 366 | offen |
 | 8 | Reversi, Minesweeper, Ablage als FAPI-Programme | 365, 360 | offen |
 | 9 | Build-Nummer im Info-Fenster, MSD-Laufwerke, Registrierungs-Editor in „Verwaltung“ | 359, 315, 368 | offen |
@@ -534,6 +534,21 @@ einfarbige Quelle). Die Zeiten in Word und Excel sind hier nicht gemessen.
 gestellte Regler nach `\DOS\SYSTEM\MIXER.INI`, der Kernel stellt sie beim
 Start und nach DEVLOAD (`aud_mixboot`, `aud_mixset` in audio.c, 420 Byte im
 dritten Codesegment). QEMU mit SB16: Neustart, Entladen und Laden.
+
+**Zu 5** (main 458355eb, ohne USB-Drucker): `LPR.EXE` und
+`NET USE LPTn: tcp://…|lpr://…|ipp://…`. Anders als auf `main` musste der
+Kernel nachgeben: LPR legt für lpr:// während des Auftrags eine Spooldatei an
+und wartete auf die Kernelsperre, die der Druckende hielt – beide standen
+30 s. Schreiben und Schließen auf einen umgeleiteten LPT laufen deshalb ohne
+Sperre (`lpt_net` in kernel.c). QEMU (NE2000) gegen nachgebildete Drucker:
+60.000 Byte gleich mit LPR und COPY auf allen drei Wegen, `DIR >`, PRINT,
+falsche Schlange, `/DELETE`, `/RESTORE` nach Neustart, Drucker aus und
+wieder an (ein lpr-Auftrag wartet und wird nachgeholt, ein zweiter bekommt
+bis dahin „nicht bereit“). An einem echten Drucker nicht gelaufen.
+
+**Zu 6** (main b4799ff4): `DD.EXE` unverändert. QEMU, verglichen mit dem dd
+von Linux: Diskette lesen und schreiben, zweite Platte, `skip`, `seek`,
+`count`, `notrunc`, `sync`, Pipe; Startlaufwerk und Startplatte lehnt es ab.
 
 ## 5.8 (Weiterarbeit auf `5.x`, seit 25.12.2026)
 
