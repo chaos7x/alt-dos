@@ -323,6 +323,17 @@ stellt ihn wieder her. Gesichert wird wie bei Windows 3.1 nur mit
 „Einstellungen beim Beenden speichern“. Geprüft in QEMU alt gegen
 neu: Ziehen, Anordnen, frei gelegtes Symbol, Neustart der Oberfläche; RUNALL gleich.
 
+**SETUP über einer 6.x** (31.12.2026, entschieden am selben Tag): SETUP hielt
+eine 6.x auf dem Ziellaufwerk für ein älteres AT-DOS 5 und aktualisierte sie.
+Ihre Treiber (V*.SYS, USB, E1000 …, 386-Code) und `RUN=NETBIOS.EXE` blieben
+in der CONFIG.SYS. Jetzt erkennt `find_v6` die 6.x an der Meldung vorn in
+ihrer ATDOS.SYS („braucht einen 80386“, seit 6.0 gleich, in 6.0, 6.1, 6.5,
+6.8.3 und 6.10 nachgesehen), fragt nach und schreibt CONFIG.SYS und
+AUTOEXEC.CMD neu; die alten bleiben als CONFIG.BAK und AUTOEXEC.BAK.
+Programme der 6.x, die es hier nicht gibt, bleiben liegen. Geprüft in QEMU:
+über 6.8.3 (FAT) und 6.9 (HPFS, Geräte wie in VMware), Gegenprobe über 5.8.2
+(aktualisiert wie bisher).
+
 Aus der 5.8.2 nachgeprüft (31.12.2026): CD im Office-Setup entfernt (QEMU, alt „Nicht genug
 Speicher“, neu Wiederholen und Abbrechen), Excel-Lernprogramm auf `mr286` mit 8 MB in 86Box.
 

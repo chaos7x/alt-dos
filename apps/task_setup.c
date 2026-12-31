@@ -236,6 +236,38 @@ static int exists(const char *p)
     return 1;
 }
 
+/* Liegt auf dem Ziel eine 6.x (31.12.2026)? Ihre ATDOS.SYS prueft ganz vorn
+   auf einen 386 und enthaelt dafuer "AT-DOS 6.9 braucht einen 80386".
+   Version -> old6, "" = nein. path = ATDOS.SYS des Ziels */
+static char old6[10];
+static void find_v6(void)
+{
+    static const char m1[] = "AT-DOS ", m2[] = " braucht einen 80386";
+    unsigned h, n, i, j, k;
+    old6[0] = 0;
+    h = DosOpen(path);
+    if (FAPI_FAILED(h))
+        return;
+    n = DosRead(h, buf, 4096);
+    DosClose(h);
+    if (FAPI_FAILED(n))
+        return;
+    for (i = 0; i + 40 < n; i++) {
+        for (k = 0; m1[k] && buf[i + k] == (unsigned char)m1[k]; k++)
+            ;
+        if (m1[k])
+            continue;
+        for (j = 0; j < sizeof(old6) - 1 && buf[i + k] > ' '; j++, k++)
+            old6[j] = (char)buf[i + k];
+        old6[j] = 0;
+        for (j = 0; m2[j] && buf[i + k + j] == (unsigned char)m2[j]; j++)
+            ;
+        if (!m2[j])
+            return;
+        old6[0] = 0;
+    }
+}
+
 static unsigned long num(char **pp)
 {
     char *p = skip(*pp);
@@ -1246,7 +1278,12 @@ static int write_config(int again)
     static char bak[FAPI_PATHLEN];
     mk(to, dst, "CONFIG.SYS");
     mk(cs2, src, "CONFIG.SYS");
-    if (!update)
+    if (old6[0] && !again) {            /* 6.x: sichern, dann wie neu   */
+        mk(bak, dst, "CONFIG.BAK");
+        if (exists(to) && copy_file(to, bak))
+            return -1;
+    }
+    if (!update || old6[0])
         return again ? gen_cfg(to, to, dst, 1) : gen_cfg(cs2, to, src, 0);
     if (!again) {
         mk(bak, dst, "CONFIG.BAK");
@@ -1274,7 +1311,11 @@ static int write_auto(void)
     int r = 0;
     char *p;
     mk(to, dst, "AUTOEXEC.CMD");
-    if (update && exists(to))
+    if (old6[0]) {
+        mk(cs2, dst, "AUTOEXEC.BAK");
+        if (exists(to) && copy_file(to, cs2))
+            return -1;
+    } else if (update && exists(to))
         mk(to, dst, "AUTOEXEC.NEW");
     mk(path, src, "AUTOEXEC.CMD");
     hi = DosOpen(path);
@@ -1956,6 +1997,22 @@ void main(void)
             ;
         leave();
     }
+    if (update)
+        find_v6();
+    if (old6[0]) {                      /* deren Treiber sind 386-Code   */
+        screen("EINGABE=Neu einrichten  F3=Setup beenden");
+        at(5, 4, "Auf dem Ziellaufwerk liegt AT-DOS");
+        at(5, 38, old6);
+        at(5, 39 + slen(old6), "f\x81r den 386.");
+        at(7, 4, "Seine Treiber passen nicht zu AT-DOS " ATDOS_VER ". Setup schreibt deshalb");
+        at(8, 4, "CONFIG.SYS und AUTOEXEC.CMD neu. Die alten hei\xE1" "en danach CONFIG.BAK");
+        at(9, 4, "und AUTOEXEC.BAK. Eigene Zeilen \x81" "bernehmen Sie bitte von Hand.");
+        at(11, 4, "Ihre Dateien bleiben. Auch Programme der alten Version, die es hier");
+        at(12, 4, "nicht gibt, bleiben in \\DOS liegen und laufen nur auf einem 386.");
+        at(14, 4, "Ganz sauber wird es, wenn Sie vorher das Laufwerk formatieren: F3,");
+        at(15, 4, "dann FORMAT. Das l\x94scht alle Dateien darauf.");
+        wait_enter();
+    }
     k = same(fi.fsname, "FAT");         /* HPFS waehlbar                */
     screen(k ? "EINGABE=Einrichten  F4=Dateisystem wechseln  F3=Setup beenden"
              : "EINGABE=Einrichten  F3=Setup beenden");
@@ -1969,9 +2026,10 @@ void main(void)
     at(7, 25 + slen(fi.fsname), ",");
     at(7, 27 + slen(fi.fsname), ns(fr >> 10));
     at(7, 27 + slen(fi.fsname) + slen(nb), " MB frei)");
-    at(8, 6, update ? "Vorhandenes AT-DOS wird aktualisiert: in CONFIG.SYS bleibt alles"
+    at(8, 6, old6[0] ? "AT-DOS 6.x wird ersetzt, CONFIG.SYS und AUTOEXEC.CMD werden neu." :
+             update ? "Vorhandenes AT-DOS wird aktualisiert: in CONFIG.SYS bleibt alles"
                     : "AT-DOS wird neu eingerichtet.");
-    if (update)
+    if (update && !old6[0])
         at(9, 6, "Eigene, nur die Treiber werden neu (alte Fassung CONFIG.BAK).");
     at(11, 4, "CONFIG.SYS bekommt nur die Treiber, die ein Ger\x84t gefunden haben");
     at(12, 4, "(alle mit Erkl\x84rung in \\DOS\\CONFIG.TXT). Erkannt:");
