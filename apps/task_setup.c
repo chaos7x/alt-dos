@@ -1008,7 +1008,7 @@ struct hwe {
 };
 static struct hwe hw[NHW];
 static unsigned nhw;
-static char hwb[4096];                  /* HW.LST                       */
+static char hwb[4608];                  /* HW.LST                       */
 static char tb[12288];                  /* CONFIG.TXT                   */
 static unsigned pv[NPCI], pdv[NPCI];
 static unsigned long pcl[NPCI];         /* Klasse << 16 | Unter << 8 | Schnittstelle */

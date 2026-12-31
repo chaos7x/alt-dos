@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# drivers/scsihull.h und die Treiber dazu, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "  MPTSCSI.SYS: Register nicht erreichbar\n"
+msgstr "  MPTSCSI.SYS: registers not reachable\n"
+
+msgid "  MPTSCSI.SYS: kein Speicher für den Controller\n"
+msgstr "  MPTSCSI.SYS: no memory for the controller\n"
+
+msgid "  MPTSCSI.SYS: Controller antwortet nicht\n"
+msgstr "  MPTSCSI.SYS: controller not responding\n"
+
+msgid "  MPTSCSI.SYS: Controller gehört schon einem anderen Treiber\n"
+msgstr "  MPTSCSI.SYS: controller already used by another driver\n"
+
+msgid "  MPTSCSI.SYS: kein passender Controller gefunden\n"
+msgstr "  MPTSCSI.SYS: no matching controller found\n"
+
+msgid "  MPTSCSI.SYS: keine Platte und kein CD-ROM am Controller\n"
+msgstr "  MPTSCSI.SYS: no disk and no CD-ROM on the controller\n"

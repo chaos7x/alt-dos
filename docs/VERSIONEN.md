@@ -46,6 +46,9 @@ Letzter Testlauf der 6.9 (31.12.2026, Stand 007d9c86, Build 3332):
   AWE32 (Setup-CD samt Zusatz-Tools), 386DX/40 mit 4 MB, AHA-154xC und Cirrus
   (acht Disketten); jeweils Oberfläche und DOS-Box.
 - Behoben: Cremetöne bei 256 Farben, langsamer erster Start auf ext3.
+Nach dem Testlauf dazugekommen (gewünscht am 31.12.2026): `MPTSCSI.SYS` für LSI
+Logic Parallel und SAS aus der 6.10; `PVSCSI.SYS` und `MEGASAS.SYS` bleiben dort.
+Geprüft in QEMU, auch das Aktualisieren einer 5.9 (`docs/TREIBER.md`).
 Seit 28.12.2026 setzen die Treiber hängende Platten, Netzkarten und
 Diskettencontroller zurück und wiederholen (Abgleich mit Linux 6.12, Pakete B
 bis D, F, G und I: `docs/TREIBER.md` „Wenn ein Laufwerk hängt oder Fehler

@@ -834,6 +834,9 @@ Weiterarbeit der 286-Linie (freigegeben: `5.0` bis `5.8.2`, neueste: `v5.8.2`).
   Vorgabe neuer Proxmox-VMs („VirtIO SCSI“ und „VirtIO SCSI single“):
   Platten, Wechselplatten und CD-ROMs, Suche über Ziele und LUNs, je
   Controller eine Sperre, Start und Installation über SETUP.
+  `MPTSCSI.SYS` (6.9) für LSI Logic Parallel und SAS, die Vorgabe vieler
+  VMs von VMware: bis zu vier Controller, `/NOIRQ`, SETUP erkennt sie, die
+  Setup-CD startet auch dort (`docs/TREIBER.md`, geprüft in QEMU).
   `VIOSER.SYS` (6.6) für virtio-serial mit den benannten Ports, darauf
   der Gastagent `QEMUGA.EXE` (`RUN=` in CONFIG.SYS) für Proxmox/QEMU:
   IP-Adressen in der Übersicht, Herunterfahren und Neustart über die
@@ -3131,7 +3134,7 @@ Abschnitten (Interrupt je Abschnitt); sucht an
 MIDI über einen MPU-401 (330h, `/M:300` legt fest) – auch auf Karten ohne
 Sound Blaster. Seit 6.8 gibt es dazu `WSS.SYS` (Windows Sound System),
 `PAS16.SYS` (Pro Audio Spectrum 16/Plus), `ESS.SYS` (ESS ES688/ES1688 mit
-16 Bit) und `GUS.SYS` (Gravis Ultrasound, auch MAX), auf Diskette 4 bzw. 1 (ESS, GUS);
+16 Bit) und `GUS.SYS` (Gravis Ultrasound, auch MAX), auf Diskette 4 bzw. 5 (ESS, GUS);
 seit 6.9 für PCI `ES137X.SYS` (Ensoniq AudioPCI, Sound Blaster PCI 64/128),
 `AC97.SYS` (Ton auf der Hauptplatine, Intel) `HDA.SYS` (HD Audio),
 `CMI8X38.SYS` (C-Media CMI8338/8738), `SOLO1.SYS` (ESS Solo-1), `AWE64D.SYS`

@@ -1,7 +1,8 @@
 # AT-DOS in VMware Fusion (Intel-Mac), Workstation und ESXi
 
-Stand 29.12.2026, AT-DOS 6.9. **In VMware selbst ist noch nichts geprüft**:
-Alle Geräte unten liefen in einer VM von QEMU mit denselben Karten. Auf Macs mit
+Stand 31.12.2026, AT-DOS 6.9. In VMware Fusion liefen bisher Start, Oberfläche,
+Ton (ES1371) und BusLogic; alles andere unten ist nur in einer VM von QEMU mit
+entsprechenden Karten geprüft. Auf Macs mit
 Apple-Prozessor geht es nicht, dort startet VMware keine Intel-VMs.
 
 ## Einstellungen
@@ -12,8 +13,8 @@ Apple-Prozessor geht es nicht, dort startet VMware keine Intel-VMs.
 | Firmware | BIOS („Legacy BIOS“), **nicht UEFI** | die 6.x startet nur über das BIOS |
 | Arbeitsspeicher | 64 MB | ab 4 MB läuft alles, mehr schadet nicht |
 | Prozessor | 1 Kern | die 6.x benutzt nur einen |
-| Festplatte | 2 GB, Bus **IDE** oder **SATA** | SCSI nur als „BusLogic“; „LSI Logic“ und NVMe kennt die 6.x nicht |
-| CD/DVD | IDE oder SATA, `atdos-cd.iso`, beim Start verbunden | SETUP startet von der CD |
+| Festplatte | 2 GB, Bus **IDE** oder **SATA** | SCSI als „BusLogic“, „LSI Logic“ oder „LSI Logic SAS“; „Paravirtual“ und NVMe erst ab 6.10 |
+| CD/DVD | IDE, SATA oder SCSI, `atdos-cd.iso`, beim Start verbunden | SETUP startet von der CD |
 | Netz | NAT | Karte `e1000`, `e1000e` oder `vlance`, nicht `vmxnet3` |
 | Bild | Vorgabe | „3D“ braucht es nicht |
 | Ton | `es1371` oder HD Audio (Vorgabe), beide ab 6.9 | die 6.8 kennt nur `sb16` |
@@ -36,7 +37,7 @@ ausgeschaltet, Fusion beendet):
    in Fusion unter „Startvolume“ die CD wählen oder `bios.bootOrder` wie oben.
 3. SETUP noch einmal durchgehen, FAT32 lassen, FORMAT mit J bestätigen. Die Liste
    der erkannten Treiber sollte `VMSVGA.SYS`, `MOUSE.SYS`, die Netzkarte und
-   `AHCI.SYS` oder `IDE.SYS` nennen.
+   `AHCI.SYS` oder `IDE.SYS` nennen, bei SCSI `MPTSCSI.SYS` oder `BUSLOGIC.SYS`.
 4. Nach dem Neustart keine Taste drücken, dann startet die Platte.
 5. `GUI` eingeben. Die Oberfläche beginnt mit 640×480 und 16 Farben. In der
    Systemsteuerung unter „Anzeige“ True Color und die Auflösung wählen, erst dann
@@ -67,6 +68,6 @@ Firmware.
 
 ## Was fehlt
 
-Für die 6.x: LSI Logic (53C1030, SAS1068), PVSCSI, NVMe, `vmxnet3` und xHCI
+Für die 6.9: PVSCSI, NVMe, `vmxnet3` und xHCI
 (bis 6.8 auch HD Audio und ES1371). Für jede Geräteart gibt es eine Karte, die
 läuft; nötig ist also keiner davon. Für die 7.x: LSI Logic, PVSCSI, `vmxnet3`.

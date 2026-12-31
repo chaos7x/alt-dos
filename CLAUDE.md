@@ -978,6 +978,8 @@ ELF und Subsystem-Formate seit 17.12.2026 ebenda. Offen bzw. vorgemerkt:
   ATI `MACH64.SYS` (Mach64 GX bis Rage XL, PCI/AGP; nur 6.7) erledigt
   (24.12.2026, 86Box P3B-F, `docs/TREIBER.md` „ATI“; kein True Color,
   die BIOS melden nur 24 Bit je Punkt; Diskette 5);
+  LSI Logic `MPTSCSI.SYS` (31.12.2026, aus der 6.10, Hülle `drivers/scsihull.h`,
+  Diskette 1; ESS.SYS, GUS.SYS und CHOICE.EXE dafür auf 5);
   VMware `VMSVGA.SYS` (SVGA II, 6.9, 29.12.2026, nur Ring 0, QEMU `-vga vmware`;
   VMware selbst ungeprüft, `docs/TREIBER.md` „VMware“; Diskette 8);
   seit 29.12.2026 verknüpft die Karte auch (`DDIC_ROP`, `DDIL_COPY`, Wunsch des Nutzers: wo die Hardware es hergibt, wird es genutzt; vorläufig bis 6.10, `docs/DDI.md`);

@@ -1320,6 +1320,25 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   Platte, `BASEDEV=VIOSCSI.SYS` freigeschaltet). Danach `fsck.fat -n`
   sauber, Kopien mit dem Original gleich.
 
+- MPTSCSI.SYS (31.12.2026, gewünscht; aus der 6.10 in die 6.9 übernommen,
+  dort gibt es dazu `PVSCSI.SYS` und `MEGASAS.SYS`): LSI Logic Fusion-MPT
+  (53C1020/1030, SAS1064/1068/1068E; PCI 1000:0030, 0050, 0054, 0056, 0058),
+  in VMware „LSI Logic Parallel“ und „LSI Logic SAS“, in QEMU `mptsas1068`.
+  Kern `drivers/chip/mpt.h`, Hülle `drivers/scsihull.h`, darüber `scsilib.h`.
+  Bis zu vier Controller (eine Zeile in CONFIG.SYS genügt), ein Auftrag zur
+  Zeit, LUNs über REPORT LUNS, Platten, Wechselplatten, CD-ROMs samt CD-Audio;
+  `/NOIRQ` = Abfragebetrieb. Nach einer Fristüberschreitung setzt die Hülle
+  den Controller zurück, bevor sie wiederholt. Platten über 2 TB: nutzbar sind
+  die ersten 2 TB. Herkunft: eigener Code, Register und Aufbau der Aufträge
+  nachgelesen in Linux, SeaBIOS und QEMU.
+  Geprüft auf der 6.9 in QEMU (86Box hat keinen solchen Controller): Setup
+  von der CD am selben Controller auf eine leere Platte, Start von der Platte;
+  Aktualisieren einer 5.9 auf HPFS (4 GB) mit der CD am LSI und an IDE,
+  Neustart, Oberfläche; Lesen und Schreiben mit Vergleich
+  (`tests/durchsicht/scsi/vm.sh`, dazu VIOSCSI und AM53C974, weil `scsilib.h`
+  sich geändert hat). Der 53C1030 selbst fehlt in QEMU; am 31.12.2026 in VMware
+  Fusion mit der 5.9 und der 6.10 erkannt.
+
 - VIOSER.SYS und Gastagent QEMUGA.EXE (11.12.2026, virtio-serial, Gerät
   1AF4:1003; in Proxmox „QEMU Guest Agent“ unter Optionen): Spezifikation
   1.0, Abschnitt 5.3, mit F_MULTIPORT. Steuerschlangen 2 (Empfang, acht
