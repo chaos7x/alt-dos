@@ -3166,7 +3166,7 @@ gibt, zeigt und ändert `CODECS` (`/ADD`, `/OFF`, `/DEL`; Registry
 WAV-Dateien (MS- und IMA-ADPCM, A-law, u-law, MP3) spielen beide ebenso
 (`WAVE.COD`), auch WAV und AIFF mit PCM bis 32 Bit und Gleitkomma, bis
 acht Kanäle und über 48 kHz (ausgegeben wird 16 Bit Stereo), dazu seit 6.10
-den Ton von Filmen (`.MPG`, `MPEG.RDR`; `.AVI`, `AVI.RDR`, `docs/MEDIEN.md`); Win16-Programme bekommen dieselben Dekoder über den Audio
+den Ton von Filmen (`.MPG`, `MPEG.RDR`; `.AVI`, `AVI.RDR`, auch AC-3, `docs/MEDIEN.md`); Win16-Programme bekommen dieselben Dekoder über den Audio
 Compression Manager (`MSACM.DLL`, nur dekodieren). Dieselben Formate
 nehmen auch der Ton von AVI-Videos, `waveOut`, MCI und die Systemklänge
 (`WAVEDEC.DLL`), und die Systemsteuerung verwaltet die Module mit dem Symbol

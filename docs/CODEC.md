@@ -141,7 +141,7 @@ IMA-Beschreibung. Rechenzeit auf dem Pentium 75: 6 % (IMA), 12 % (MS).
 ### PCM, AIFF, Opus und WMA
 
 Entscheidung des Nutzers, 30.12.2026: „PCM, AIFF, Opus und WMA“ kommen noch
-in die 6.9, AC-3 mit dem Video in der 6.10.
+in die 6.9, AC-3 mit dem Video in der 6.10 (`docs/CODEC-AV.md`).
 
 | Format | Dateien | Dekoder |
 |---|---|---|
@@ -160,7 +160,7 @@ in die 6.9, AC-3 mit dem Video in der 6.10.
   und lernt die Tiefe der Karte aus den ersten Stücken. Vorher meldete PLAY bei
   Formaten mit kleinen Rahmen Aussetzer, die es nicht gab.
 - Nicht dabei: WMA Pro, Lossless und Voice, geschützte Dateien (DRM; PLAY
-  und Medienwiedergabe lehnen sie ab), AC-3. ALAC mit 5.1 endet zu früh, wenn
+  und Medienwiedergabe lehnen sie ab), AC-3 (erst 6.10). ALAC mit 5.1 endet zu früh, wenn
   ein Rahmen über 40 KB groß ist.
 
 Rechenzeit in 86Box (20 s Lied, `PLAY /T`, Anteil an der Spieldauer):

@@ -1,7 +1,8 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 /*
  * avblk.c - Huelle um libavcodec (FFmpeg) als Dekoderblock (codec.h),
- * docs/CODEC-AV.md. AAC, ALAC, FLAC, Vorbis, Opus, WMA 1 und 2.
+ * docs/CODEC-AV.md. AAC, ALAC, FLAC, Vorbis, Opus, WMA 1 und 2,
+ * AC-3.
  *
  * libavcodec haelt Tabellen und Zustand in Variablen: Der Block hat deshalb
  * beschreibbare Daten und kann genau einen Strom (CF_ONE).
@@ -13,12 +14,15 @@
 #include "libavutil/channel_layout.h"
 #include "libavutil/mem.h"
 #include "libavutil/opt.h"
+#ifndef NOAC3
+#include "libavcodec/ac3dec.h"
+#endif
 #include "../codec.h"
 #include "../pcmout.h"
 
 extern const FFCodec ff_aac_decoder, ff_aac_fixed_decoder, ff_alac_decoder,
                      ff_flac_decoder, ff_vorbis_decoder, ff_opus_decoder,
-                     ff_wmav1_decoder, ff_wmav2_decoder;
+                     ff_wmav1_decoder, ff_wmav2_decoder, ff_ac3_decoder;
 void heap_init(void *p, unsigned n);
 unsigned heap_peak(void);
 void tab_init(int art);                 /* avtab.c                           */
@@ -30,7 +34,7 @@ static AVFrame *fr;
 static AVPacket *pk;
 static void *jb[5];                      /* abort()                           */
 static int pos;                         /* so weit ist fr ausgegeben, -1 leer */
-static int strm;                        /* Strom statt Paketen: FLAC, WMA     */
+static int strm;                        /* Strom statt Paketen: FLAC, WMA, AC-3 */
 static int skip;                        /* Opus, WMA: Vorlauf wegwerfen       */
 static int tail;                        /* WMA: letzter Rahmen ist geholt     */
 static struct pcmout po;
@@ -69,10 +73,13 @@ static int start(struct codec_req *r, unsigned worksize)
 #ifndef NOWMAV2
     case CODEC_ID('w','m','a','2'): c = &ff_wmav2_decoder; break;
 #endif
+#ifndef NOAC3
+    case CODEC_ID('a','c','3',' '): c = &ff_ac3_decoder; break;
+#endif
     default: return CR_BAD;
     }
     po_ch = skip = tail = 0;
-    strm = r->format == CODEC_ID('f','l','a','c');
+    strm = r->format == CODEC_ID('f','l','a','c') || r->format == CODEC_ID('a','c','3',' ');
     if (!(cx = avcodec_alloc_context3(&c->p)) || !(fr = av_frame_alloc()) ||
         !(pk = av_packet_alloc()))
         return CR_BAD;
@@ -97,6 +104,19 @@ static int start(struct codec_req *r, unsigned worksize)
             return CR_BAD;
         r->in += 18;
         r->inlen -= 18;
+    }
+#endif
+#ifndef NOAC3
+    if (r->format == CODEC_ID('a','c','3',' ')) {
+        AC3DecodeContext *a = cx->priv_data;    /* Vorgaben: avstub.c        */
+        /* gleich beim Dekodieren auf Stereo mischen: nur zwei Kanaele zu
+           rechnen, mit den Pegeln aus dem Strom */
+        av_channel_layout_default(&a->downmix_layout, 2);
+        a->drc_scale = 1.0f;
+        a->preferred_stereo_downmix = -1;
+        a->ltrt_center_mix_level = a->ltrt_surround_mix_level = -1.0f;
+        a->loro_center_mix_level = a->loro_surround_mix_level = -1.0f;
+        r->inlen = 0;                   /* WAVEFORMATEX nicht gebraucht      */
     }
 #endif
     if (r->inlen) {

@@ -1554,6 +1554,7 @@ HDDOS6="$B/task_uptime.exe UPTIME.EXE  $B/task_sntp.exe SNTP.EXE  $B/task_backup
        $B/STAR.WAV STAR.WAV  $B/ATSTART.WAV ATSTART.WAV  $B/ATEND.WAV ATEND.WAV"
 # CMP.EXE seit 28.12.2026 hier (BOXCODE.BIN wuchs, Diskette 7 war voll)
 HDDOS6="$HDDOS6  $B/task_cmp.exe CMP.EXE"
+HDDOS6="$HDDOS6  $B/task_defrag.exe DEFRAG.EXE  $B/task_zoo.exe ZOO.EXE"  # von 8, AV.COD wuchs um AC-3 (31.12.)
 HDDOS6="$HDDOS6  $B/task_diskcomp.exe DISKCOMP.EXE  $B/task_eject.exe EJECT.EXE  $B/task_vesa.exe VESA.EXE"  # Diskette 1 war voll (31.12.)
 # Diskette 7 (26.12.2026, 6.8): Zubehoer der Oberflaeche - mit WRITE und
 # RECORDER waren die Disketten 1 bis 6 voll; DISKMAN und DEVMGR von 6
@@ -1572,7 +1573,7 @@ HDDOS7="$B/task_route.exe ROUTE.EXE  $B/task_arp.exe ARP.EXE  $B/task_msd.exe MS
 # Diskette 8 (29.12.2026, 6.9): 1 bis 7 waren voll; S3-Treiber, dazu Zubehoer,
 # Ton, SSH-Server und Netzwerkzeuge von 1 und 3 bis 7. Neues zuerst hierher
 HDSYS8="$B/riched32.dll RICHED32.DLL  $B/cl.gdr CL.GDR  $B/m64.gdr M64.GDR  $B/drv_au8830.sys AU8830.SYS  $B/drv_ymf7xx.sys YMF7XX.SYS  $B/drv_awe64d.sys AWE64D.SYS  $B/drv_solo1.sys SOLO1.SYS  $B/drv_cmi8x38.sys CMI8X38.SYS  $B/drv_es137x.sys ES137X.SYS  $B/drv_ac97.sys AC97.SYS  $B/drv_hda.sys HDA.SYS  $B/drv_s3.sys S3.SYS  $B/s3.gdr S3.GDR  $B/drv_vmsvga.sys VMSVGA.SYS  $B/drv_tdfx.sys TDFX.SYS  $B/tdfx.gdr TDFX.GDR  $B/s3v.gdr S3V.GDR  $B/w32.gdr W32.GDR  $B/codec/mp3.cod MP3.COD  $B/codec/wave.cod WAVE.COD  $B/msacm.dll MSACM.DLL  $B/wavedec.dll WAVEDEC.DLL  $B/audio.rdr AUDIO.RDR  $B/mpeg.rdr MPEG.RDR  $B/codec/mpeg1.cod MPEG1.COD  codec/av/AV.COD AV.COD  codec/av/README.txt AVCODEC.TXT  LICENSES/LGPL-2.1.txt AVCODEC.LIC"
-HDDOS8="$B/task_defrag.exe DEFRAG.EXE  $B/task_zoo.exe ZOO.EXE  $B/task_watch.exe WATCH.EXE  $B/task_whois.exe WHOIS.EXE  $B/task_nc.exe NC.EXE  $B/task_play.exe PLAY.EXE  $B/task_codecs.exe CODECS.EXE  $B/task_ctlcodec.exe CTLCODEC.EXE  $B/task_popup.exe POPUP.EXE
+HDDOS8="$B/task_watch.exe WATCH.EXE  $B/task_whois.exe WHOIS.EXE  $B/task_nc.exe NC.EXE  $B/task_play.exe PLAY.EXE  $B/task_codecs.exe CODECS.EXE  $B/task_ctlcodec.exe CTLCODEC.EXE  $B/task_popup.exe POPUP.EXE
        $B/task_mixer.exe MIXER.EXE  $B/task_soundrec.exe SOUNDREC.EXE  $B/task_cdplayer.exe CDPLAYER.EXE  $B/task_media.exe MEDIA.EXE  $B/task_player.exe PLAYER.EXE  $B/task_tcpdump.exe TCPDUMP.EXE
        $B/task_curl.exe CURL.EXE  $B/task_gpupdate.exe GPUPDATE.EXE  $B/task_domjoin.exe DOMJOIN.EXE  $B/task_sshd.exe SSHD.EXE  $B/task_sshsrv.exe SSHSRV.EXE
        $B/task_sshuser.exe SSHUSER.EXE  $B/task_sshdom.exe SSHDOM.EXE  $B/cardfile.exe CARDFILE.EXE  $B/task_reversi.exe REVERSI.EXE  $B/task_winmine.exe WINMINE.EXE"
@@ -1590,7 +1591,7 @@ if [ "$WITH_GUI" = 0 ]; then
     HDSYS3=""
     HDSYS6=""
     HDDOS7="$B/task_ssh.exe SSH.EXE  $B/task_sftp.exe SFTP.EXE  $B/task_scp.exe SCP.EXE  $B/task_sshkey.exe SSHKEY.EXE"
-    HDDOS8="$B/task_defrag.exe DEFRAG.EXE  $B/task_zoo.exe ZOO.EXE  $B/task_watch.exe WATCH.EXE  $B/task_whois.exe WHOIS.EXE  $B/task_nc.exe NC.EXE  $B/task_play.exe PLAY.EXE  $B/task_codecs.exe CODECS.EXE  $B/task_ctlcodec.exe CTLCODEC.EXE  $B/task_mixer.exe MIXER.EXE  $B/task_curl.exe CURL.EXE  $B/task_tcpdump.exe TCPDUMP.EXE"
+    HDDOS8="$B/task_watch.exe WATCH.EXE  $B/task_whois.exe WHOIS.EXE  $B/task_nc.exe NC.EXE  $B/task_play.exe PLAY.EXE  $B/task_codecs.exe CODECS.EXE  $B/task_ctlcodec.exe CTLCODEC.EXE  $B/task_mixer.exe MIXER.EXE  $B/task_curl.exe CURL.EXE  $B/task_tcpdump.exe TCPDUMP.EXE"
     echo "ohne GUI (WITH_GUI=0)"
 fi
 # Diskette 1 (startfaehig, Notfall): System, Werkzeuge in \DOS, Treiber;

@@ -271,7 +271,7 @@ void main(void)
         }
         if (!rd(buf, 20))
             ;
-        else if (buf[0] == 'R' && buf[1] == 'I' && buf[2] == 'F' && buf[3] == 'F') {
+        else if (buf[0] == 'R' && buf[1] == 'I' && buf[2] == 'F' && buf[3] == 'F' && buf[8] == 'W') {
             DosSeek(h, &zero);
             wav();
             if (!h)

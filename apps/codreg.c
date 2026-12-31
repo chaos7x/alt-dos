@@ -20,7 +20,7 @@ static const char *const stock[] = {
     "DECODER MSMPEG4.COD div3 mp42",
     "DECODER MP3.COD mp3 mp2 mp1",
     "DECODER WAVE.COD msad imaw alaw ulaw pcm pcmb",
-    "DECODER AV.COD aac alac flac vorb opus wma1 wma2"
+    "DECODER AV.COD aac alac flac vorb opus wma1 wma2 ac3"
 };
 
 void cs_path(char *out, const char *file)

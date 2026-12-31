@@ -11,7 +11,8 @@ des Nutzers). Nur `main`, nicht 6.8 und nicht `5.x`.
 ## Ergebnis
 
 Es geht. `PLAY` spielt M4A (AAC, ALAC), FLAC, Ogg Vorbis und AAC als
-ADTS-Strom, seit dem Abend des 30.12.2026 auch Opus und WMA 1/2, über
+ADTS-Strom, seit dem Abend des 30.12.2026 auch Opus und WMA 1/2, in der 6.10
+(31.12.2026) AC-3 als Ton von Filmen, über
 `\DOS\SYSTEM\AV.COD` (Diskette 8, Fassung „AAC nur LC“). Der Kernel ist unverändert.
 
 Rechenzeit in 86Box (10-s-Lied, 44,1 kHz Stereo, `PLAY /T`, Anteil an der
@@ -44,7 +45,7 @@ kleiner als vorher: `avtab.c` rechnet die großen Tabellen (Sinus, Kubikwurzel,
 Vorbis-Fenster) beim Öffnen aus, statt sie mitzuliefern. Für Opus braucht
 libavcodec sonst libswresample; `avstub.c` enthält die kleine Umrechnung
 dafür. Arbeitsspeicher je Lied: Opus 131 KB, WMA 266 KB, mit 5.1-Opus
-501 KB. Rechenzeit: `docs/CODEC.md` „PCM, AIFF, Opus und WMA“.
+501 KB. Mit AC-3 (6.10) sind es 418 KB, im Speicher 593 KB. Rechenzeit: `docs/CODEC.md` „PCM, AIFF, Opus und WMA“.
 
 `-Os` kostet je nach Format und Rechner 4 bis 50 % mehr Zeit und ist es nicht wert.
 
@@ -75,23 +76,31 @@ rund 0,7 MB (FLAC) bis 1,3 MB (Vorbis). Geprüft auf dem Pentium 75 mit 8 MB.
 - `apps/codblk.c` teilt das Fenster jetzt nach dem Bedarf des Blocks auf
   und lehnt auf einem 386 Blöcke ab, die einen 486 brauchen.
 
+**AC-3** (6.10, 31.12.2026, Kennung `ac3 `): als Ton in AVI (`AVI.RDR`, Kennzahl
+2000h), nicht als einzelne `.AC3`-Datei und nicht aus DVD-Dateien; E-AC-3 lehnt
+der Block ab. Der Dekoder mischt mehr als zwei Kanäle selbst mit den Pegeln
+aus dem Strom auf Stereo (`downmix`), so sind nur zwei Kanäle zu rechnen. Die
+Stücke dürfen an beliebiger Stelle geschnitten sein.
+
 ## Herkunft und Lizenz
 
 FFmpeg 8.0 von ffmpeg.org (`ffmpeg-8.0.tar.xz`, SHA-256
 `b2751fcc…d27b8e`), gebaut ohne GPL- und Version-3-Teile, also
 LGPL-2.1-or-later (`LICENSES/LGPL-2.1.txt`); das passt zu unserer
 GPL-2.0-or-later. `codec/av/ffmpeg-8.0-teil.tar.xz` enthält unverändert die
-632 Dateien, die der Block braucht; unsere Änderungen macht `build-av.sh`
+649 Dateien, die der Block braucht; unsere Änderungen macht `build-av.sh`
 beim Bau. Auf der Diskette liegen Herkunft und Lizenz als `AVCODEC.TXT` und
 `AVCODEC.LIC` neben dem Block. Wer AV.COD weitergibt, gibt diese mit.
 
-## Patente (AAC)
+## Patente
 
 Keine Rechtsberatung, Stand der Suche 30.12.2026:
 
 - FLAC, ALAC, Vorbis und Opus gelten als frei; WMA 1/2 stammt von 1999/2000
   (nicht geprüft, welche Patente noch laufen); ALAC ist von Apple offengelegt
   (Apache-2.0, hier nicht verwendet).
+- AC-3: Die letzten Patente sind nach übereinstimmenden Berichten im März 2017
+  abgelaufen (nur Presse und Foren, keine Aussage von Dolby gefunden).
 - AAC lizenziert Via LA weiterhin. Die Grundpatente von AAC-LC stammen aus den
   1990ern und dürften abgelaufen sein; was in den USA noch läuft
   (genannt wird bis 2028), betrifft nach einer Auswertung SBR, PS und
@@ -106,6 +115,10 @@ Keine Rechtsberatung, Stand der Suche 30.12.2026:
   unter Linux aus und vergleicht mit ffmpeg: FLAC (16 und 24 Bit) und ALAC
   Bit für Bit gleich, AAC und Vorbis höchstens eine halbe Stufe daneben
   (nur Rundung), AAC im Main-Profil 6,5.
+- `tests/codec/ac3.sh AV.COD 40` (6.10): 5.1, Stereo und Mono mit 32, 44,1 und
+  48 kHz in willkürlichen Stücken, höchstens eine Stufe Abstand zu ffmpeg; 160
+  verfälschte Ströme ohne Absturz. In QEMU ist die Aufnahme von `PLAY` mit einer AVI
+  (DivX 3, AC-3 mono, 40 s) auf eine Stufe gleich und ohne Aussetzer.
 - Verfälschte Dateien: vollständige Fassung 300 Läufe ohne Absturz. Die
   LC-Fassung stürzte einmal ab (unser Ersatz legte den Zustand der
   Vorhersage nicht an), behoben; danach rund 450 Läufe ohne Absturz.

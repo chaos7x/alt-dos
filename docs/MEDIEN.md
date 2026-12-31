@@ -13,10 +13,10 @@ wie die Teile zusammenhängen, was fertig ist und wie geprüft wird.
 | Bilddekoder MPEG-1 | `codec/mpeg1/` → `MPEG1.COD` | fertig, QEMU |
 | Bibliothek für Programme | `apps/medlib.c` | fertig, QEMU; PLAY und Medienwiedergabe nutzen sie für den Ton |
 | Bildausgabe in der Oberfläche | `gui/gvideo.c`, `apps/guivid.c` (`GuiVideo…`) | fertig, QEMU (16, 256, High und True Color) |
-| Filmplayer | `apps/task_player.c` → `PLAYER.EXE` | fertig, QEMU |
+| Filmplayer | `apps/task_player.c` → `PLAYER.EXE` | fertig, QEMU und 86Box |
 | DivX 3, MS-MPEG4 v2 | `codec/msmpeg4/` → `MSMPEG4.COD` | fertig, QEMU |
 | Dateileser AVI | `codec/rd/avi.c` → `AVI.RDR` | fertig, QEMU |
-| AC-3 | `codec/av/` | offen |
+| AC-3 | `codec/av/` → `AV.COD` | fertig, QEMU und 86Box (`docs/CODEC-AV.md`) |
 | Vorschaubilder im Datei-Manager | | offen |
 
 Leser und Dekoder sind angemeldet; `MPEG.RDR` und `MPEG1.COD` liegen auf
@@ -211,7 +211,10 @@ Film beendet (Speicher kommt zurück, der nächste spielt), Texte mit `LANG=EN`.
 
 86Box, P3B-F mit Pentium II/233, 32 MB, S3 Trio3D/2X, SB16 (31.12.2026):
 MPEG-1 352×288 mit 25 Bildern je Sekunde und MP2 in High Color 800×600 läuft
-flüssig, Last laut Task-Manager 61 % im Fenster und 95 % im Vollbild.
+flüssig, Last laut Task-Manager 61 % im Fenster und 95 % im Vollbild. DivX 3
+352×288 mit 25 Bildern: 53 % und 96 % mit MP3 mono, 53 % und 93 % mit AC-3 5.1
+(Testbild). Pentium 75 mit 16 MB und derselben Karte: DivX 3 mit MP3 läuft,
+der Rechner ist aber voll ausgelastet (ausgelassene Bilder nicht gezählt).
 
-Noch nicht geprüft: MPEG-1 von anderen Verdichtern als ffmpeg, DivX 3 in 86Box,
+Noch nicht geprüft: MPEG-1 von anderen Verdichtern als ffmpeg,
 Wechsel des Bildschirmmodus bei laufendem Film.

@@ -408,7 +408,7 @@ Disketten.
 
 Entscheidung des Nutzers (30.12.2026): „6.9 ist für audio. Video kommt 6.10“.
 Begonnen am 31.12.2026: MPEG-1, die Medien-Bibliothek und der Filmplayer sind
-fertig, ebenso DivX 3 und AVI; es fehlen AC-3 und die Vorschaubilder (Stand `docs/MEDIEN.md`). Daneben legt die 6.10 die
+fertig, ebenso DivX 3 und AVI; ebenso AC-3; es fehlen die Vorschaubilder (Stand `docs/MEDIEN.md`). Daneben legt die 6.10 die
 Grafikschnittstelle endgültig fest (Abschnitt „Trennung von Kernel und Subsystemen“, `docs/DDI.md`).
 
 - **Zuerst die Medien-Bibliothek** (Entscheidung des Nutzers, 30.12.2026: „Ja,
