@@ -1003,6 +1003,8 @@ Weiterarbeit der 286-Linie (freigegeben: `5.0` bis `5.8.1`, neueste: `v5.8.1`).
   vorhanden“, der Kernel meldet den Zugriff über FAPI_SEGCTL `SEG_NPHND`);
   Excel 5 mit 4 MB in 12 statt 18 s bis zur Mappe. `SET GUILAZY=0` lädt
   wieder alles beim Start
+  Lässt sich ein Segment nicht lesen (CD entfernt), fragt die Oberfläche
+  Wiederholen/Abbrechen; Abbrechen beendet nur das Programm (31.12.2026)
 - Win16: Code verwerfen wie Windows (DISCARDABLE) – bei Speichermangel gibt
   der Kernel kalte Codesegmente ganz frei statt sie auszulagern, der
   nächste Aufruf lädt sie neu aus der EXE (FAPI_SEGCTL `SEG_DISCARD`)
