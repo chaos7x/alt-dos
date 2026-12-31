@@ -350,6 +350,29 @@ Code, Beginn auf Wort des Nutzers. Zu tun:
      `BOXAUTO.BAT`). `\DOS\COMMAND` muss dort dazu, sonst fehlen in der Box
      alle gebundenen Programme, auch wenn die `AUTOEXEC.BAT` `C:\DOS` nennt.
 
+#### 6.10: FAPI-Programme erfahren ihren eigenen Pfad (vorgemerkt)
+
+Entschieden am 31.12.2026: In der 6.10 zu beheben, die 6.9 bleibt eingefroren.
+Ein FX-Programm kann heute nicht feststellen, aus welchem Verzeichnis es
+gestartet wurde: `DosGetModName(0, b)` geht nur bei NE-Programmen, `DosGetArgs`
+lässt den Programmnamen weg. Liegt eine Hilfe-, Symbol- oder Einstellungsdatei
+neben dem Programm, findet es sie nur im aktuellen Verzeichnis oder im PATH.
+Aufgefallen an einem fremden Programm mit eigener Hilfedatei in seinem
+Verzeichnis. Noch kein Code. Vorschlag:
+
+1. **Kein neuer Aufruf**: `DosGetModName(0, b)` liefert den vollen Pfad auch
+   für FX-Programme. Bisher kommt dort `FAPI_ERROR`, bestehende Programme
+   merken also nichts.
+2. **Kernel**: `load_image` kennt Laufwerk und kanonischen Pfad, merkt sich
+   aber nur den Schlüssel `path_key`. Den Pfad je Prozess im Taskbereich ablegen,
+   nicht in DGROUP, und Threads über `PR(t)` bedienen; `EXEC_REPLACE` und
+   gebundene Programme mitprüfen.
+3. **Oberfläche**: `GuiWinHelp` und `GuiExtractIcon` bekommen damit einen vollen
+   Pfad, dort ist nichts zu ändern.
+4. **Doku**: `docs/FAPI-REFERENZ.md` („Kennung 0 …, ab 6.10 auch FX“),
+   Kommentar in `include/fapi_abi.h`, dazu ein Fall in `tests/sdk/`.
+   Rückport nach `5.x` möglich.
+
 #### 6.10: Setup-CD mit einem Ordner für alle Dateien (vorgemerkt)
 
 Wunsch des Nutzers (30.12.2026): „auf der cd sollte es egal sein. windows hatte
