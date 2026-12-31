@@ -353,7 +353,7 @@ static long d_schr(HWND h, WORD m, WORD wp, DWORD lp)
     }
     if (m == WM_COMMAND && wp == 21) {          /* Core Fonts laden       */
         if (GuiWinExec("COREFONT.EXE", SW_SHOWNORMAL) < 32)
-            GuiMessageBox(h, "COREFONT.EXE fehlt (Setup-Diskette 3).", "Schriftarten",
+            GuiMessageBox(h, "COREFONT.EXE fehlt (Setup-Diskette 4).", "Schriftarten",
                           MB_OK | MB_ICONEXCLAMATION);
         return 1;
     }

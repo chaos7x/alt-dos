@@ -203,6 +203,7 @@ LRESULT WINAPI WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
     }
     return 0;
 
+    case WM_KEYDOWN:        /* AT-DOS: Pfeiltasten kommen nie als WM_CHAR */
     case WM_CHAR:
         if (GameOver) return 0;
         if (cxBlock <= 0 || cyBlock <= 0) return 0;
@@ -216,9 +217,11 @@ LRESULT WINAPI WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
             sY = max(0, min(DIVISIONS + 2, sY));
         }
         if (wParam == VK_SPACE || wParam == VK_RETURN) {
+            if (msg == WM_KEYDOWN) return 0;
             SendMessage(hwnd, WM_USER, 0, MAKELPARAM(sX, sY));
             return 0;
         }
+        if (msg == WM_CHAR) return DefWindowProc(hwnd, msg, wParam, lParam);
         if (wParam == VK_UP) sY++;
         else if (wParam == VK_DOWN) sY--;
         else if (wParam == VK_LEFT) sX--;
@@ -227,13 +230,13 @@ LRESULT WINAPI WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
         else if (wParam == VK_END)  { sX = 8; sY = 1; }
         else return DefWindowProc(hwnd, msg, wParam, lParam);
 
-        if (sX == 0) sX = DIVISIONS;
-        else if (sX == DIVISIONS + 1) sX = DIVISIONS;
-        if (sY == 0) sY = DIVISIONS;
-        else if (sY == DIVISIONS + 1) sY = DIVISIONS;
+        if (sX <= 0) sX = DIVISIONS;
+        else if (sX > DIVISIONS) sX = 1;
+        if (sY <= 0) sY = DIVISIONS;
+        else if (sY > DIVISIONS) sY = 1;
 
         point.x = sX * cxBlock + cxBlock / 2;
-        point.y = sY * cyBlock + cyBlock / 2;
+        point.y = clientHeight - (sY * cyBlock + cyBlock / 2);
         ClientToScreen(hwnd, &point);
         SetCursorPos(point.x, point.y);
         return 0;
@@ -833,10 +836,8 @@ void DoComputerMove(HWND hwnd, BOOL fHint)
                 DWORD start = GetTickCount();
                 while (GetTickCount() - start < 500) {
                     MSG msg;
-                    if (PeekMessage(&msg, NULL, 0, 0, PM_REMOVE)) {
-                        TranslateMessage(&msg);
-                        DispatchMessage(&msg);
-                    }
+                    /* nur Zeit abgeben: "New" oder Schliessen mitten im Zug */
+                    PeekMessage(&msg, NULL, 0, 0, PM_NOREMOVE);
                 }
             }
 
@@ -1487,11 +1488,10 @@ short MakeMove(PBOARD pBoard, short sX, short sY, short sWho, BOOL fSimple, BOOL
     if (!fSimple) CopyBoard(pBoard, &boardHilf);
     sOpposite = (sWho == PLAYER) ? COMPUTER : PLAYER;
     pBoard->sField[sX][sY] = sWho;
-    if (fInvalidate) {
-        rect.left = (sX+1)*cX; rect.right = (sX+2)*cX;
-        rect.top = (sY+2)*cY; rect.bottom = (sY+1)*cY;
-        InvalidateRect(hwnd, &rect, FALSE);
-    }
+    /* AT-DOS (31.12.2026): die Rechtecke unten zaehlen y von unten und sind
+       leer, der letzte Zug des Spiels blieb unsichtbar. */
+    if (fInvalidate) InvalidateRect(hwnd, NULL, FALSE);
+    fInvalidate = FALSE;
 
     /* Север */
     if (sY < 6) {

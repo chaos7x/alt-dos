@@ -137,7 +137,7 @@ Das Land und Einträge der CONFIG.SYS gelten erst nach einem Neustart. Module vo
 Der Druck-Manager zeigt für jeden Anschluss den Drucker und die wartenden Aufträge.
 
 Anhalten, Fortsetzen :: den Anschluss der markierten Zeile
-Löschen :: den markierten Auftrag
+Löschen, Entf :: den markierten Auftrag
 
 Gedruckt wird auch, wenn der Druck-Manager nicht läuft. Welcher Drucker der Standard ist, stellen Sie in der [[CONTROL|Systemsteuerung]] ein.
 

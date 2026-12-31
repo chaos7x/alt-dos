@@ -92,7 +92,8 @@ BOOL LoadBMP(LPCSTR lpszFile)
     else
         goto done;
     if (cx <= 0 || cy <= 0 || cx > MAX_IMAGE || cy > MAX_IMAGE ||
-        (nBits != 1 && nBits != 4 && nBits != 8 && nBits != 24))
+        (nBits != 1 && nBits != 4 && nBits != 8 && nBits != 24) ||
+        (dwSize != sizeof(BITMAPCOREHEADER) && s_bi.h.biCompression > BI_RLE4))
         goto done;
     dwLen = _llseek(hf, 0L, 2) - bfh.bfOffBits;
 
@@ -103,7 +104,7 @@ BOOL LoadBMP(LPCSTR lpszFile)
     y = 0;
     if (dwSize != sizeof(BITMAPCOREHEADER) && s_bi.h.biCompression != BI_RGB)
     {                                           /* RLE: am Stueck       */
-        if (s_bi.h.biCompression > BI_RLE4 || dwLen > 64000L) goto done;
+        if (dwLen > 64000L) goto done;
         s_bi.h.biSizeImage = dwLen;
         hMem = GlobalAlloc(GMEM_MOVEABLE, dwLen);
         if (!hMem) goto done;

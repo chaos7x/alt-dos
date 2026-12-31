@@ -40,7 +40,7 @@ BOOL CALLBACK    AddDlgProc(HWND, UINT, WPARAM, LPARAM);
 BOOL CALLBACK    IndexDlgProc(HWND, UINT, WPARAM, LPARAM);
 BOOL CALLBACK    AboutDlgProc(HWND, UINT, WPARAM, LPARAM);
 void             RefreshListBox(void);
-void             SaveCurrentCard(void);
+BOOL             SaveCurrentCard(void);
 void             LoadCardToEdit(CardNode *node);
 void             UpdateTitle(void);
 BOOL             AskSave(void);
@@ -53,6 +53,7 @@ static void      NewCards(void);
 static void      OpenCards(void);
 static void      OpenName(const char *name);
 static BOOL      AskFile(char *name, int save);
+static void      NoMem(void);
 
 /*--------------------------------------------------------------------*/
 int PASCAL WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance,
@@ -91,6 +92,11 @@ int PASCAL WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance,
         static char name[128];
         int n;
         lstrcpyn(name, lpCmdLine, sizeof(name));
+        if (name[0] == '"') {           /* "C:\Lange Datei.CRD"          */
+            for (n = 0; name[n + 1] && name[n + 1] != '"'; n++)
+                name[n] = name[n + 1];
+            name[n] = 0;
+        }
         for (n = lstrlen(name); n && name[n - 1] == ' '; )
             name[--n] = 0;
         if (n) OpenName(name);
@@ -136,6 +142,7 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
                              ES_MULTILINE|ES_AUTOVSCROLL,
                              0,20+(rc.bottom-20)/2, rc.right, (rc.bottom-20)/2,
                              hwnd, (HMENU)IDC_EDIT, hInst, NULL);
+        SendMessage(hEdit, EM_LIMITTEXT, MAX_CARD_TEXT, 0L);    /* wie LoadCards */
         hMainWnd = hwnd;
         /* начальная пустая карточка */
         {
@@ -189,7 +196,7 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
             {
                 static char name[128];
                 name[0] = 0;
-                SaveCurrentCard();
+                if (!SaveCurrentCard()) break;
                 if (AskFile(name, 0)) MergeCards(name);
             }
             break;
@@ -208,7 +215,7 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
             break;
 
         case IDM_ADD:
-            SaveCurrentCard();
+            if (!SaveCurrentCard()) break;
             if (DialogBox(hInst, "ADDDLG", hwnd, AddDlgProc))
                 isModified = TRUE;
             break;
@@ -237,12 +244,13 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
             break;
         case IDM_DUP:
             if (topcard) {
-                SaveCurrentCard();
+                if (!SaveCurrentCard()) break;
                 {
                     CardNode *node;
                     CardNode *p;
                     node = CreateCardNode(topcard->data.index, topcard->data.text);
-                    if (node) {
+                    if (!node) NoMem();
+                    else {
                         p = node;
                         InsertCardSorted(&p);
                         topcard = node;
@@ -280,11 +288,11 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
         case IDC_LISTBOX:
             if (HIWORD(lParam) == LBN_SELCHANGE) {
                 CardNode *n = CardAt((int)SendMessage(hListBox, LB_GETCURSEL, 0, 0L));
-                if (n) {
-                    SaveCurrentCard();
+                if (n && SaveCurrentCard()) {
                     topcard = n;
                     LoadCardToEdit(topcard);
-                }
+                } else if (n)           /* Auswahl bleibt bei der Karte */
+                    SendMessage(hListBox, LB_SETCURSEL, CardPos(topcard), 0L);
             }
             break;
         }
@@ -298,6 +306,9 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
         }
         return 0;
 
+    case WM_QUERYENDSESSION:            /* System herunterfahren         */
+        return AskSave();
+
     case WM_DESTROY:
         PostQuitMessage(0);
         return 0;
@@ -308,8 +319,7 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
 /* ========== Вспомогательные функции ========== */
 void GotoCard(int offset)
 {
-    if (!topcard) return;
-    SaveCurrentCard();
+    if (!topcard || !SaveCurrentCard()) return;
     if (offset == -10000) {
         topcard = firstcard;
     } else if (offset == 10000) {
@@ -332,7 +342,7 @@ void GotoCardByLetter(char c)
         cur = topcard;
         do {
             if (cur->data.index[0] && toupper((unsigned char)cur->data.index[0]) == upper[0]) {
-                SaveCurrentCard();
+                if (!SaveCurrentCard()) return;
                 topcard = cur;
                 LoadCardToEdit(topcard);
                 return;
@@ -342,24 +352,35 @@ void GotoCardByLetter(char c)
     }
 }
 
-void SaveCurrentCard(void)
+static void NoMem(void)
 {
-    if (!topcard) return;
+    MessageBox(hMainWnd, "Nicht genug Speicher.", APPNAME, MB_ICONERROR);
+}
+
+/* Text aus dem Feld in die Karte -> FALSE = kein Speicher, dann bleibt die
+   Karte stehen (der Text steht nur noch im Feld) */
+BOOL SaveCurrentCard(void)
+{
+    char *neu = NULL;
+    int len;
+    if (!topcard) return TRUE;
     if (SendMessage(hEdit, EM_GETMODIFY, 0, 0L)) isModified = TRUE;
-    {
-        int len = GetWindowTextLength(hEdit);
-        if (topcard->data.text) free(topcard->data.text);
-        if (len > 0) {
-            topcard->data.text = (char*) malloc(len + 1);
-            if (topcard->data.text) {
-                GetWindowText(hEdit, topcard->data.text, len + 1);
-                topcard->data.textlen = len;
-            } else topcard->data.textlen = 0;
-        } else {
-            topcard->data.text = NULL;
-            topcard->data.textlen = 0;
-        }
+    len = GetWindowTextLength(hEdit);
+    if (len > 0) neu = (char*) malloc(len + 1);
+    if (topcard->data.text) free(topcard->data.text);
+    topcard->data.text = NULL;
+    topcard->data.textlen = 0;
+    if (len <= 0) return TRUE;
+    if (!neu) neu = (char*) malloc(len + 1);        /* an die alte Stelle */
+    if (!neu) {
+        isModified = TRUE;
+        NoMem();
+        return FALSE;
     }
+    GetWindowText(hEdit, neu, len + 1);
+    topcard->data.text = neu;
+    topcard->data.textlen = len;
+    return TRUE;
 }
 
 void LoadCardToEdit(CardNode *node)
@@ -397,7 +418,7 @@ void UpdateTitle(void)
 
 BOOL AskSave(void)
 {
-    SaveCurrentCard();
+    if (!SaveCurrentCard()) return FALSE;
     if (isModified) {
         int res = MessageBox(hMainWnd, "Die Karten wurden ge\xE4ndert. Speichern?", APPNAME, MB_YESNOCANCEL|MB_ICONQUESTION);
         if (res == IDYES) {
@@ -410,7 +431,7 @@ BOOL AskSave(void)
 
 BOOL PerformSave(void)
 {
-    SaveCurrentCard();
+    if (!SaveCurrentCard()) return FALSE;
     if (SaveCards(szFileName)) {
         isModified = FALSE;
         SendMessage(hEdit, EM_SETMODIFY, 0, 0L);
@@ -447,11 +468,16 @@ static BOOL AskFile(char *name, int save)
 
 BOOL PerformSaveAs(void)
 {
-    static char name[128];
+    static char name[128], old[128], oldt[64];
     lstrcpy(name, szFileName);
     if (!AskFile(name, 1)) return FALSE;
+    lstrcpy(old, szFileName);
+    lstrcpy(oldt, szFileTitle);
     SetName(name);
-    return PerformSave();
+    if (PerformSave()) return TRUE;
+    lstrcpy(szFileName, old);           /* nicht gespeichert: alter Name */
+    lstrcpy(szFileTitle, oldt);
+    return FALSE;
 }
 
 static void EmptyCard(void)
@@ -493,7 +519,14 @@ static void OpenName(const char *name)
 {
     DeleteAllCards();
     if (LoadMsg(name)) {
+        static char full[128];
+        OFSTRUCT of;
         if (!firstcard) EmptyCard();
+        /* ganzer Pfad: der Dateidialog wechselt das Verzeichnis */
+        if (OpenFile(name, &of, OF_EXIST) != HFILE_ERROR) {
+            OemToAnsi(of.szPathName, full);
+            name = full;
+        }
         SetName(name);
         isModified = FALSE;
         UpdateTitle();
@@ -525,10 +558,10 @@ BOOL CALLBACK SearchDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam)
             if (buf[0]) {
                 CardNode *found;
                 lstrcpy(szFindStr, buf);
+                if (!SaveCurrentCard()) return TRUE;    /* auch frisch Getipptes */
                 found = FindCardByText(topcard ? topcard->next : firstcard, szFindStr);
                 if (!found) found = FindCardByText(firstcard, szFindStr);
                 if (found) {
-                    SaveCurrentCard();
                     topcard = found;
                     LoadCardToEdit(topcard);
                     if (topcard->data.text) {
@@ -564,7 +597,8 @@ BOOL CALLBACK AddDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam)
             GetDlgItemText(hDlg, IDD_ADD, buf, sizeof(buf));
             if (buf[0]) {
                 node = CreateCardNode(buf, "");
-                if (node) {
+                if (!node) NoMem();
+                else {
                     p = node;
                     InsertCardSorted(&p);
                     topcard = node;
