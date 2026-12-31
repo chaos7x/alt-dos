@@ -34,7 +34,7 @@ DWORD __far sysp[256];                  /* Systempalette (RGB, Plaetze h) */
 BYTE  __far pal_live;                   /* sysp gilt                    */
 BYTE  __far pal_syschg;                 /* letztes Realisieren aenderte den DAC */
 HDC   __far pal_cur;                    /* DC der laufenden Zeichnung   */
-static BYTE sres[256];                  /* Platz reserviert (Animation) */
+static BYTE sres[256];                  /* reserviert (Animation) fuer Palette n-1 */
 static BYTE sused[256];                 /* freier Platz vergeben        */
 static WORD lm_sel;                     /* logisch -> System (h), NPAL x 256 */
 #define lmap(j) ((BYTE FAR *)MKFP(lm_sel, (j) << 8))
@@ -160,11 +160,12 @@ WORD pal_realize(WORD j, BYTE FAR *e, WORD n, BYTE bg)
     }
     if (!pal_live)
         pal_clear();
-    /* hielt die Palette die Systempalette schon (zuletzt im Vordergrund
-       realisiert), behalten ihre PC_RESERVED-Eintraege ihre Plaetze wie
-       unter Windows - Winfract waehlt die Palette zum Farbrotieren als
-       Hintergrund und ruft danach AnimatePalette */
-    own = (signed char)j == pfg && lok[j];
+    /* PC_RESERVED-Eintraege behalten ihre Plaetze wie unter Windows, solange
+       sie noch dieser Palette gehoeren, auch im Hintergrund: Winfract und
+       die Kurzuebersicht von PowerPoint 4 waehlen ihre Palette so. Letztere
+       bekam bei jedem Realisieren neue Plaetze, bis alle belegt waren (alles
+       schwarz), und jede Aenderung schickte WM_PALETTECHANGED (31.12.2026) */
+    own = lok[j];
     w0 = WFREE0;
     w1 = WFREE1;
     for (s = 0; s < 256; s++)
@@ -183,8 +184,9 @@ again:
             nmap[k] = pal_w2h(e[k * 4]);
             continue;
         }
-        if (own && (f & 1) && sres[lmap(j)[k]] && !pass) {
-            nmap[k] = lmap(j)[k];
+        if (own && (f & 1) && !pass && sres[s = lmap(j)[k]] == (BYTE)(j + 1)) {
+            nmap[k] = (BYTE)s;
+            ns[s] = c;                  /* SetPaletteEntries seitdem     */
             continue;
         }
         if (!(f & 5)) {                 /* gleiche Farbe schon belegt?  */
@@ -215,7 +217,7 @@ again:
         s = pal_w2h((BYTE)w);
         ns[s] = c;
         nused[s] = 1;
-        nres[s] = (BYTE)(f & 1);
+        nres[s] = f & 1 ? (BYTE)(j + 1) : 0;
         nmap[k] = (BYTE)s;
     }
     for (k = 0; k < n; k++) {

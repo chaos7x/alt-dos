@@ -1551,13 +1551,26 @@ HWND pop_click(HWND h);
 void pop_note(HWND h);
 int foc_off(struct wnd FAR *w);
 int icon_open(HWND h);
+/* WM_ACTIVATEAPP geht wie unter Windows 3.1 nur hinaus, wenn das zuletzt so
+   gemeldete Programm wechselt (app_act = Task + 1), und nicht, solange der
+   Rufer selbst eines bearbeitet (app_in): die Kurzuebersicht von PowerPoint 4
+   (Director) legt darin ein Fenster an, zeigt es und nimmt beim Aktivieren
+   das alte weg. Mit neuen Meldungen lief das im Kreis, bis der Stapel des
+   Programms voll war (Schutzverletzung, sobald ein anderes Programm nach
+   vorn kam; unter Windows 3.11 mitgelesen, 31.12.2026) */
+static BYTE __far app_act;
+static BYTE __far app_in[NWT];
+void act_apps(int t);                   /* user2.c                       */
 static void activate(HWND h)
 {
-    struct wnd FAR *w = wptr(h), FAR *o;
+    struct wnd FAR *w, FAR *o;
     HWND oh;
     int ot, nt;
     BYTE up = 0;
     short i;
+    if (cur_task >= 0)                  /* Abmelden von vorhin zuerst    */
+        act_apps(cur_task);
+    w = wptr(h);
     if (w)
         w = top_of(w);
     if (!w || no_act(w))
@@ -1629,14 +1642,15 @@ static void activate(HWND h)
         act_msg(oh, 0x0086, 0, MAKELONG(h, ot != nt ? nt + 1 : 0));
         act_msg(oh, WM_ACTIVATE, 0, MAKELONG(h, 0));
     }
-    if (!o || ot != nt) {
+    if (app_act != (BYTE)(nt + 1) && !(cur_task >= 0 && app_in[cur_task])) {
         for (i = 0; i < ww_top; i++) {
             struct wnd FAR *t = &ww[i];
             if (!t->used || (t->style & WS_CHILD))
                 continue;
-            if (o && t->task == ot)
+            if (app_act && t->task == (int)app_act - 1)
                 act_msg(HW(i), 0x001C, 0, 0);
         }
+        app_act = (BYTE)(nt + 1);
         for (i = 0; i < ww_top; i++) {
             struct wnd FAR *t = &ww[i];
             if (t->used && !(t->style & WS_CHILD) && t->task == nt)
@@ -1707,6 +1721,7 @@ static void activate_next(void)
         o->sized &= ~NCA;
         act_msg(oh, 0x0086, 0, 0);
         act_msg(oh, WM_ACTIVATE, 0, 0);
+        app_act = 0;
         for (i = 0; i < ww_top; i++)
             if (ww[i].used && !(ww[i].style & WS_CHILD) && ww[i].task == ot)
                 act_msg(HW(i), 0x001C, 0, 0);
@@ -1743,6 +1758,9 @@ void user_task_end(int t)
     if (sb_h && !wptr(sb_h))            /* sein Menue war noch offen      */
         sb_drop();
     hook_task_end(t);                   /* u16x.c: Haken der Task        */
+    app_in[t] = 0;
+    if (app_act == (BYTE)(t + 1))
+        app_act = 0;
     if (!wptr(focus)) focus = 0;
     if (!wptr(capture)) capture = 0;
     if (active && !wptr(active)) {      /* hart beendet (Task-Manager,    */
@@ -1785,6 +1803,24 @@ int user_sent_done(int t)
 }
 
 int user_task_hung(int t);
+/* WM_ACTIVATEAPP im eigenen Task: holt sich das Programm beim Abmelden den
+   Vordergrund, aktiviert Windows danach trotzdem das neue Fenster */
+#pragma code_seg("acq_TEXT")            /* user_TEXT ist voll           */
+static long app_call(struct wnd FAR *w, HWND h, WORD wp, DWORD lp)
+{
+    int t = cur_task;
+    HWND a = active;
+    BYTE o = app_in[t];
+    long r;
+    app_in[t] = 1;
+    r = call_proc(w, w->proc, h, 0x001C, wp, lp);
+    app_in[t] = o;
+    if (!wp && !o && a != active && wptr(active) && wptr(active)->task == t &&
+        (w = wptr(a)) != 0 && w->visible && w->task != t)
+        activate(a);
+    return r;
+}
+#pragma code_seg("user_TEXT")
 long send_msg(HWND h, WORD m, WORD wp, DWORD lp)
 {
     struct wnd FAR *w;
@@ -1801,7 +1837,8 @@ long send_msg(HWND h, WORD m, WORD wp, DWORD lp)
     o = task_win(w);
     if ((w->internal && gui_code(SELOF((void FAR *)w->proc)) &&
          (t < 0 || !own_only(w)) && !dlg_w32far(h, t)) || o == t)
-        return call_proc(w, w->proc, h, m, wp, lp);
+        return m == 0x001C && t >= 0 ? app_call(w, h, wp, lp) :
+               call_proc(w, w->proc, h, m, wp, lp);
     if (t < 0 || o < 0 || !wt[o].used) {
         post_msg(h, m, wp, lp);
         return 0;
