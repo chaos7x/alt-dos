@@ -369,16 +369,29 @@ static const char *const land_name[CTRY_N] = {
     "Australien", "T\xFCrkei", "Portugal", "Finnland", "Tschechien", "Slowakei" };
 static short l_sel;
 
-/* COUNTRY=nnn in der CONFIG.SYS ersetzen oder anhaengen */
+/* COUNTRY=nnn in der CONFIG.SYS ersetzen oder anhaengen -> 0 = geht nicht,
+   1 = geschrieben, 2 = steht schon dort (ohne COUNTRY= gilt 49) */
 static short cfg_country(WORD code)
 {
     static char nl[24];
+    WORD s, e, v, c;
     scpy(nl, "COUNTRY=", sizeof(nl));
     if (code < 100) scat(nl, "0");
     if (code < 10) scat(nl, "0");
     num(nl + slen(nl), code);
     if (!cfg_load())
         return 0;
+    c = 49;
+    if ((v = cfg_find("COUNTRY", &s, &e)) != 0) {
+        while (v < e && CFGB[v] == ' ')
+            v++;
+        for (c = 0; v < e && CFGB[v] >= '0' && CFGB[v] <= '9'; v++)
+            c = c * 10 + (CFGB[v] - '0');
+    }
+    if (c == code) {
+        cfg_free();
+        return 2;
+    }
     cfg_put("COUNTRY", nl);
     return cfg_save() == CFG_OK;
 }
@@ -491,6 +504,9 @@ static void k_show(HWND h)
                 l = i;
         tmp[l] = 0;
         GuiOemToAnsi(k_dir, line);
+        i = slen(line);
+        if (i && line[i - 1] == '\\')
+            line[i - 1] = 0;                    /* "C:\" im Stamm         */
         if (k_ieq(tmp, line))
             r = GuiSendMessageStr(GuiGetDlgItem(h, 22), LB_FINDSTRING, 0xFFFF, tmp + l + 1);
     }
@@ -509,6 +525,7 @@ static void k_play(void)
 /* Wahl rechts: Datei zuordnen bzw. Verzeichnis/Laufwerk wechseln */
 static void k_pick(HWND h, short dbl)
 {
+    static char o[122];
     short i = lb_cur(h, 22), l;
     WORD d;
     if (i < 0)
@@ -523,18 +540,20 @@ static void k_pick(HWND h, short dbl)
             k_dir[1] = ':';
             k_dir[2] = '\\';
             k_dir[3] = 0;
-        } else if (line[1] == '.' && line[2] == '.') {
+        } else if (line[1] == '.' && line[2] == '.' && line[3] == ']') {
             for (i = l = 0; k_dir[i]; i++)
                 if (k_dir[i] == '\\')
                     l = i;
             k_dir[l < 3 ? 3 : l] = 0;           /* "C:\" bleibt           */
         } else {
-            l = slen(line);
-            line[l - 1] = 0;
-            if (k_dir[slen(k_dir) - 1] != '\\')
-                scat(k_dir, "\\");
-            if (slen(k_dir) + l < (short)sizeof(k_dir))
-                scat(k_dir, line + 1);          /* (ANSI = OEM bei ASCII)  */
+            line[slen(line) - 1] = 0;
+            GuiAnsiToOem(line + 1, o);          /* k_dir ist OEM           */
+            l = slen(k_dir);
+            if (l + slen(o) + 1 < (short)sizeof(k_dir)) {
+                if (k_dir[l - 1] != '\\')
+                    scat(k_dir, "\\");
+                scat(k_dir, o);
+            }
         }
         k_files(h);
         k_show(h);
@@ -1266,6 +1285,9 @@ static void a_druck(void)
         for (k = 0; tmp[k] && tmp[k] != ','; k++)
             ;
         scpy(pr_port[i], tmp[k] && tmp[k + 1] ? tmp + k + 1 : "LPT1:", sizeof(pr_port[i]));
+        for (k = 0; pr_port[i][k] && pr_port[i][k] != ','; k++)
+            ;
+        pr_port[i][k] = 0;                      /* nur der erste Anschluss */
     }
     GuiGetProfile("WIN.INI", "windows", "Spooler", "yes", tmp, sizeof(tmp));
     pr_spool = upc(tmp[0]) != 'N' && tmp[0] != '0';

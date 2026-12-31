@@ -550,6 +550,34 @@ Task-Manager):
 
 Geprüft mit nachgespielten Tasten in QEMU, alt gegen neu, dazu Hilfedateien von Windows 3.11.
 
+Teil 30 (31.12.2026), übrige Programme der Oberfläche (Systemsteuerung, Zubehör, Spiele, Klang,
+Druck-Manager):
+- Notizen: Von einer Datei über 60 KB ist nur der Anfang geladen, „Speichern“ überschrieb sie trotzdem
+  und schnitt sie ab. Es ist jetzt wirklich gesperrt, ebenso nach einem Lesefehler und bei Dateien mit
+  Nullbytes. Lässt sich eine Datei nicht öffnen, bleibt der alte Text samt Namen stehen.
+- Kartei: Beim Herunterfahren fragt sie nach ungesicherten Karten, bisher waren sie weg. Fehlt der
+  Speicher für den Text einer Karte, bleibt sie stehen, statt den Text zu verlieren. „Suchen“ findet
+  auch gerade erst Getipptes; „Speichern unter“ behält nach einem Fehler den alten Namen. Der
+  Klangrecorder fragt beim Herunterfahren ebenso.
+- PRINT und Druck-Manager: `PRINT /H:LPT1` hielt nur Aufträge an LPT1 auf, nicht die an PRN (die
+  Vorgabe von PRINT). Im Druck-Manager sprang die Auswahl auf den nächsten Auftrag, sobald einer fertig
+  war, „Löschen“ traf dann den falschen. Alt+Buchstabe, Tab und Entf gehen dort jetzt.
+- Rechner: `3-4*+5` ergab -6 statt 4, `(-5)*2` ergab 10, Einfügen von `-5` rechnete minus 5, `0,1^-20`
+  meldete einen Fehler, Hex/Okt/Bin rechneten bei Kettenrechnungen mit Bruchteilen weiter.
+- Systemsteuerung: Deutschland, USA und zurück ohne Neustart ließ USA in der CONFIG.SYS stehen.
+  „Anschlüsse“ stellte mit OK alle Anschlüsse um, auch nicht angefasste. Eine gesperrte CONFIG.SYS galt
+  als leer. Klang: Ordner mit Umlauten. Dazu falsche Nummern der Setup-Disketten in Meldungen.
+- Dateien mit Leerzeichen im Namen lassen sich jetzt auch in Notizen, Klangrecorder, Medienwiedergabe, Kartei,
+  Paintbrush und Textfenster (Programme und PIF-Dateien) aus dem Datei-Manager öffnen.
+- Paintbrush: „Ausschneiden“ löscht nur nach gelungenem Kopieren; jeder zweite schnelle Klick rechts
+  ging verloren. Klangrecorder: Nach einer abgelehnten Datei lief der alte Klang im falschen Format.
+  Solitär: Zweimal „Neu geben“ löschte den Stand nach Vegas. Makrorecorder: Löschen oder Öffnen während
+  der Wiedergabe. Schreibfehler beim Schließen melden jetzt alle diese Programme.
+- Reversi (nur diese Linie, 6.9 hat eine eigene Fassung): Die Pfeiltasten wirkten nicht, der letzte Zug
+  einer Partie wurde nicht gezeichnet. Minesweeper: „Custom…“ mit „Cancel“ brach das laufende Spiel ab.
+
+Geprüft mit nachgespielten Tasten in QEMU, alt gegen neu.
+
 AT-DOS 6.8.1 ist fertig (Auftrag des Nutzers, 28.12.2026: „mach auch eine
 6.8.1 daraus“, Freigabe am selben Tag per Karte: „Beide freigeben“, zusammen
 mit der 5.8): Zweig `6.8` = 6.8 plus Fehlerbehebungen von `main`, keine

@@ -37,8 +37,8 @@ msgstr "&Use TrueType fonts"
 msgid "&Nur TrueType-Schriften anbieten"
 msgstr "&Show only TrueType fonts"
 
-msgid "COREFONT.EXE fehlt (Setup-Diskette 3)."
-msgstr "COREFONT.EXE missing (setup disk 3)."
+msgid "COREFONT.EXE fehlt (Setup-Diskette 6)."
+msgstr "COREFONT.EXE missing (setup disk 6)."
 
 msgid "Schriftarten"
 msgstr "Fonts"

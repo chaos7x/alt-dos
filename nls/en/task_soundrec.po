@@ -144,3 +144,6 @@ msgstr "&Help"
 
 msgid "Keine Klangkarte gefunden (SETUP /HW sucht den Treiber)."
 msgstr "No sound card found (try SETUP /HW)."
+
+msgid "Fehler beim Lesen der Datei."
+msgstr "Error reading the file."

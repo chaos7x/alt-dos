@@ -307,8 +307,8 @@ msgstr "The line DEVICE=TCPIP.SYS would exceed 127 characters. Nothing was chang
 msgid "CTLSYS läuft nur in der Oberfläche (GUI).\r\n"
 msgstr "CTLSYS runs only in the desktop (GUI).\r\n"
 
-msgid "Der GerΣte-Manager fehlt (Setup-Diskette 6)."
-msgstr "Device Manager is missing (setup disk 6)."
+msgid "Der GerΣte-Manager fehlt (Setup-Diskette 7)."
+msgstr "Device Manager is missing (setup disk 7)."
 
 msgid "Ge&rΣte-Manager..."
 msgstr "&Device Manager..."
@@ -331,8 +331,8 @@ msgstr "Please wait, asking the domain controller ..."
 msgid "DOMJOIN.EXE lΣ▀t sich nicht starten (Setup-Diskette 6)."
 msgstr "DOMJOIN.EXE could not be started (setup disk 6)."
 
-msgid "KINIT.EXE lΣ▀t sich nicht starten (Setup-Diskette 2)."
-msgstr "KINIT.EXE could not be started (setup disk 2)."
+msgid "KINIT.EXE lΣ▀t sich nicht starten (Setup-Diskette 6)."
+msgstr "KINIT.EXE could not be started (setup disk 6)."
 
 msgid "Die DomΣne wurde nicht gefunden. Als DNS-Server muss meist der DomΣnencontroller eingetragen sein."
 msgstr "Domain not found. The DNS server usually has to be the domain controller."

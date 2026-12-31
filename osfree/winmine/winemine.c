@@ -173,7 +173,8 @@ void DestroyBoard( BOARD *p_board )
     DeleteObject( p_board->hMinesBMP );
 }
 
-void SetDifficulty( BOARD *p_board, DIFFICULTY difficulty )
+/* FALSE: Dialog abgebrochen, das laufende Spiel bleibt (AT-DOS) */
+BOOL SetDifficulty( BOARD *p_board, DIFFICULTY difficulty )
 {
     HMENU hMenu;
 
@@ -182,8 +183,8 @@ void SetDifficulty( BOARD *p_board, DIFFICULTY difficulty )
     if ( difficulty == CUSTOM )
 
         if (DialogBox( p_board->hInst, "DLG_CUSTOM", p_board->hWnd,
-                  p_board->lpCustomDlgProc) != 0)          
-           return;
+                  p_board->lpCustomDlgProc) != 0)
+           return FALSE;
 
     hMenu = GetMenu( p_board->hWnd );
     CheckMenuItem( hMenu, IDM_BEGINNER + p_board->difficulty, MF_UNCHECKED );
@@ -213,6 +214,7 @@ void SetDifficulty( BOARD *p_board, DIFFICULTY difficulty )
     case CUSTOM:
         break;
     }
+    return TRUE;
 }
 
 void ShiftBetween(LONG* x, LONG* y, LONG a, LONG b)
@@ -837,7 +839,7 @@ void TestBoard( HWND hWnd, BOARD *p_board, int x, int y, int msg )
         p_board->press.y = 0;
     }
 
-    if( p_board->boxes_left == 0 ) {
+    if( p_board->boxes_left == 0 && p_board->status != GAMEOVER ) {
         p_board->status = WON;
 
         if (p_board->num_flags < p_board->mines) {
@@ -952,8 +954,8 @@ LRESULT CALLBACK MainProc( HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam)
         /*WINE_TRACE("WM_LBUTTONUP\n");*/
         if( wParam & (MK_RBUTTON | MK_SHIFT) )
             msg = WM_MBUTTONUP;
+        ReleaseCapture();    /* vor den Dialogen nach dem Gewinnen */
         TestBoard( hWnd, &board, (short)LOWORD(lParam), (short)HIWORD(lParam), msg );
-        ReleaseCapture();
         return 0;
 
     case WM_RBUTTONDOWN:
@@ -1039,8 +1041,8 @@ LRESULT CALLBACK MainProc( HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam)
             return 0;
 
         case IDM_CUSTOM:
-            SetDifficulty( &board, CUSTOM );
-            CreateBoard( &board );
+            if( SetDifficulty( &board, CUSTOM ) )
+                CreateBoard( &board );
             return 0;
 
         case IDM_EXIT:

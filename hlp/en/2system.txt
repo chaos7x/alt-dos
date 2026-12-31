@@ -140,7 +140,7 @@ The country and entries in CONFIG.SYS take effect after a restart. Windows modul
 Print Manager shows the printer and the waiting jobs for each port.
 
 Pause, Resume :: the port of the selected line
-Delete :: the selected job
+Delete, Del key :: the selected job
 
 Printing goes on when Print Manager is not running. The [[CONTROL|Control Panel]] sets the default printer.
 
