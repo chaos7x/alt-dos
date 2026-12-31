@@ -1686,7 +1686,10 @@ fn_t hole(const char *dll, const char *name)
 - `h = DosGetModHandle(nm)`: Kennung einer schon geladenen DLL, 0 = nicht
   geladen.
 - `r = DosGetModName(h, b)`: voller Pfad nach `b` (`FAPI_PATHLEN` Byte).
-  Kennung 0 ist das eigene Programm, das geht nur bei NE-Programmen.
+  Kennung 0 ist das eigene Programm, bei FX-Programmen ab 6.10. So findet ein
+  Programm Hilfe-, Symbol- und Einstellungsdateien, die neben ihm liegen.
+  `FAPI_ERROR`: ältere Version, oder das Programm läuft unter DOS bzw. in der
+  DOS-Box – dann im aktuellen Verzeichnis suchen.
 
 ### DosGetResource
 

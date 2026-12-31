@@ -23,8 +23,14 @@ Zweignamen, nicht an `VERSION` – `v6.7` gibt es erst mit eigenem Zweig und
 Freigabe, `test-6.6` kommt nur aus `6.6`. Seit 24.12.2026 auch GPT-Platten
 samt Start auf BIOS-PCs (`docs/WERKZEUGE.md` „GPT“).
 
-AT-DOS 6.9 (seit 28.12.2026 auf `main`, nach der Freigabe der 6.8):
-`VERSION` auf `main` steht auf 6.9 (`FAPI_VERSION` 065Ah, OEM „ATDOS6.9“).
+AT-DOS 6.10 (seit 31.12.2026 auf `main`, die 6.9 hat ihren eigenen Zweig):
+`VERSION` auf `main` steht auf 6.10 (`FAPI_VERSION` 0664h, OEM „ATDOS610“, der
+Punkt passt nicht in die acht Zeichen). VER zeigt dazu „FAPI-Version 6.100“.
+Vorgesehen: `docs/FAHRPLAN.md` „6.10“. Schon auf `main`:
+- `DosGetModName(0, b)` nennt auch FX-Programmen ihren eigenen Pfad.
+
+AT-DOS 6.9 (28. bis 31.12.2026 auf `main`, seitdem Zweig `6.9`):
+`VERSION` steht dort auf 6.9 (`FAPI_VERSION` 065Ah, OEM „ATDOS6.9“).
 Fehlerbehebungen für 6.8 weiter auf `main`, auf Wort des Nutzers per
 `cherry-pick -x` auf `6.8`. Vorgesehen: `docs/FAHRPLAN.md` „6.9“.
 Zur Prüfung seit 31.12.2026: Zweig `6.9` = Stand von `main` nach der

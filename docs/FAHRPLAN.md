@@ -17,12 +17,11 @@ abgearbeitet.
 
 ## Wo wir stehen
 
-`main` ist AT-DOS **6.9** (Datei `VERSION`), freigegeben sind 6.8.1
-(28.12.2026) und, für den 286, 5.8 (28.12.2026).
-**Die 6.9 ist seit 30.12.2026 eingefroren**: auf `main` kommen nur noch
-Fehlerbehebungen. Die Durchsicht des alten Codes ist fertig, seit 31.12.2026
-gibt es den Zweig `6.9` mit der Testfassung `test-6.9`. Es fehlen der letzte
-Testlauf und die Freigabe.
+`main` ist seit 31.12.2026 AT-DOS **6.10** (Datei `VERSION`), freigegeben sind
+6.8.1 (28.12.2026) und, für den 286, 5.8 (28.12.2026).
+**Die 6.9 ist eingefroren** und liegt auf dem Zweig `6.9` mit der Testfassung
+`test-6.9`. Dorthin kommen nur noch Fehlerbehebungen, der letzte Testlauf ist
+fertig, es fehlt die Freigabe.
 
 Die Win16-Schicht der Oberfläche ist breit aufgestellt: Jede API-Gruppe
 ist in der Testreihe gegen echtes Windows 3.1/3.11 gemessen
@@ -350,28 +349,18 @@ Code, Beginn auf Wort des Nutzers. Zu tun:
      `BOXAUTO.BAT`). `\DOS\COMMAND` muss dort dazu, sonst fehlen in der Box
      alle gebundenen Programme, auch wenn die `AUTOEXEC.BAT` `C:\DOS` nennt.
 
-#### 6.10: FAPI-Programme erfahren ihren eigenen Pfad (vorgemerkt)
+#### 6.10: FAPI-Programme erfahren ihren eigenen Pfad (erledigt 31.12.2026)
 
-Entschieden am 31.12.2026: In der 6.10 zu beheben, die 6.9 bleibt eingefroren.
-Ein FX-Programm kann heute nicht feststellen, aus welchem Verzeichnis es
-gestartet wurde: `DosGetModName(0, b)` geht nur bei NE-Programmen, `DosGetArgs`
-lässt den Programmnamen weg. Liegt eine Hilfe-, Symbol- oder Einstellungsdatei
-neben dem Programm, findet es sie nur im aktuellen Verzeichnis oder im PATH.
-Aufgefallen an einem fremden Programm mit eigener Hilfedatei in seinem
-Verzeichnis. Noch kein Code. Vorschlag:
-
-1. **Kein neuer Aufruf**: `DosGetModName(0, b)` liefert den vollen Pfad auch
-   für FX-Programme. Bisher kommt dort `FAPI_ERROR`, bestehende Programme
-   merken also nichts.
-2. **Kernel**: `load_image` kennt Laufwerk und kanonischen Pfad, merkt sich
-   aber nur den Schlüssel `path_key`. Den Pfad je Prozess im Taskbereich ablegen,
-   nicht in DGROUP, und Threads über `PR(t)` bedienen; `EXEC_REPLACE` und
-   gebundene Programme mitprüfen.
-3. **Oberfläche**: `GuiWinHelp` und `GuiExtractIcon` bekommen damit einen vollen
-   Pfad, dort ist nichts zu ändern.
-4. **Doku**: `docs/FAPI-REFERENZ.md` („Kennung 0 …, ab 6.10 auch FX“),
-   Kommentar in `include/fapi_abi.h`, dazu ein Fall in `tests/sdk/`.
-   Rückport nach `5.x` möglich.
+`DosGetModName(0, b)` liefert jetzt auch FX-Programmen den vollen Pfad, bisher
+ging das nur bei NE-Programmen. Damit findet ein Programm Hilfe-, Symbol- und
+Einstellungsdateien neben sich, `GuiWinHelp` und `GuiExtractIcon` nehmen den
+Pfad unverändert. Kein neuer Aufruf, ältere Versionen melden `FAPI_ERROR`.
+Der Kernel merkt sich den Pfad beim Laden im Taskbereich (`TD_PATH`,
+`fx_setpath` in `kernel/neload.c`), ohne eine Seite mehr je Task und ohne
+DGROUP. Unter DOS und in der DOS-Box kommt weiter `FAPI_ERROR`. Geprüft in QEMU und in
+86Box (386DX/40 mit 4 MB, P3B-F) mit `tests/sdk/reftest.c`.
+Auf der 286-Linie kommt der Aufruf in die **5.10** (entschieden am 31.12.2026);
+die 5.9 bekommt vorher sinnvolle Funktionen aus der 6.9.
 
 #### 6.10: Setup-CD mit einem Ordner für alle Dateien (vorgemerkt)
 
@@ -495,8 +484,8 @@ Grafikschnittstelle endgültig fest (Abschnitt „Trennung von Kernel und Subsys
 - **H.264/HEVC** aus MKV, MP4 und MOV gehören in die 7.x. Idee des Nutzers:
   später „vielleicht als Backport“ für die 6.x, gedacht für VMs. Kein Auftrag;
   vorher Rechenzeit, Speicher und Patente klären.
-- **Eigener Player** (Entscheidung des Nutzers, 30.12.2026: „Für 6.10 und
-  7.x“), Programm der Oberfläche über die FAPI, in der 7.x über FAPI32, beide aus
+- **Eigener Player** auf der Medien-Bibliothek, fest für die 6.10 eingeplant
+  (entschieden am 31.12.2026, auch für die 7.x), noch kein Code. Programm der Oberfläche über die FAPI, in der 7.x über FAPI32, beide aus
   gemeinsamen Quellen. Aufbau: Menüleiste, Bild, schmale Leiste unten (wie
   MPC-HC); im Vollbild blendet sich alles aus (wie IINA). Beide dienen nur als
   Anschauung, kein Code daraus. Die 6.10 bekommt eine schlanke Fassung für die
@@ -508,10 +497,10 @@ Grafikschnittstelle endgültig fest (Abschnitt „Trennung von Kernel und Subsys
   der Bitstand des Dekoders (hinter einem I-Bild 17 Bit Zusatzkopf, dann auf das
   Byte aufrunden). So geprüft an 10.211 Bildern (am PC).
 
-#### 6.10: DOS-Spiele im Fenster (vorgemerkt)
+#### 6.10: DOS-Spiele im Fenster (fest eingeplant)
 
-Idee des Nutzers (30.12.2026): „Für die 6.10 hätte ich noch Dos-Spiele im
-Fenster?“ Noch kein Code, Beginn auf Wort des Nutzers. Heute zeigt CONHOST nur
+Entschieden am 31.12.2026: kommt in die 6.10, und zwar 320×200 mit 256 Farben
+(13h) und CGA; alle anderen Modi bleiben im Vollbild. Noch kein Code. Heute zeigt CONHOST nur
 Text; schaltet eine Box mit Fokus auf Grafik, geht sie ins Vollbild
 (`docs/GUI-NATIV.md` „Textsitzungen im Fenster“). Die Einschätzung stammt aus
 dem Code, nichts davon ist gebaut oder gemessen.

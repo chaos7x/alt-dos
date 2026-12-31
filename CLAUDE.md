@@ -49,7 +49,7 @@ im selben Commit wie der Code nachziehen; gepusht wird direkt auf `main`.
 09.12.2026 – andere Sitzungen arbeiten parallel, z. B. an Netztreibern),
 vor dem Push noch einmal; gilt ebenso für `5.x`.
 
-## Aktueller Stand: AT-DOS 6.8.1 fertig (Zweig `6.8`, Release `v6.8.1`), Weiterarbeit auf `main` (6.9, Titel/VER seit 28.12.2026 „6.9“, `FAPI_VERSION` 065Ah)
+## Aktueller Stand: AT-DOS 6.8.1 fertig (Zweig `6.8`, Release `v6.8.1`), Weiterarbeit auf `main` (6.10, Titel/VER seit 31.12.2026 „6.10“, `FAPI_VERSION` 0664h)
 
 **6.8 ist fertig** (Entscheidung des Nutzers, 28.12.2026: „Ja, jetzt
 freigeben“): Zweig `6.8` = Stand der Freigabe, **eingefroren**.
@@ -67,7 +67,10 @@ Release-Text (`docs/releases/6.8.md`, `6.8.1.md`).
 Durchsicht der Quellen, ein Push dorthin baut nur `test-6.9`
 (Vorabversion). Fehlerbehebungen auf `main` und per `cherry-pick -x` auf
 `6.9` (dazu wie bisher `6.8` und `5.8`), nichts Neues. Freigabe als `v6.9`
-erst auf Wort des Nutzers, 6.10 beginnt danach (`docs/VERSIONEN.md`).
+erst auf Wort des Nutzers.
+**6.10 auf `main`** (seit 31.12.2026): Neues kommt nur dorthin, nie auf `6.9`;
+`FAPI_VERSION` zählt Neben * 10, Vergleiche also mit 0664h, OEM „ATDOS610“
+(`docs/VERSIONEN.md`).
 
 AT-DOS 6.6 ist fertig (Entscheidung des Nutzers, 23.12.2026: „Beide
 freigeben“): Zweig `6.6` = Stand der Freigabe, ein Push dorthin baut per
