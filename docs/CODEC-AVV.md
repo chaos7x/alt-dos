@@ -74,7 +74,8 @@ der CD `AVVIDEO.TXT`.
 
 Neu bauen: `codec/avv/build-avv.sh` (GCC mit `-m32`, NASM, make, Python) nimmt
 `ffmpeg-8.0-bild.tar.xz`, das nur die nötigen Dateien enthält. Nötig nach
-Änderungen in `codec/avv/`, an `avlibc.c`, `vidmmx.asm` oder `codec.h`.
+Änderungen in `codec/avv/`, an `avlibc.c`, `vidmmx.asm` oder `codec.h`. Einen weiteren
+Dekoder als eigenes Modul bauen, Schritt für Schritt: `docs/CODEC-BAUEN.md`.
 
 ## Dateileser
 

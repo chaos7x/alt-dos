@@ -458,7 +458,7 @@ Weiterarbeit der 286-Linie (freigegeben: `5.0` bis `5.8.2`, neueste: `v5.8.2`).
   usw.), MIDI (`.MID`, `.RMI`) und Audio-CDs; Vollbild, Einzelbild vor und
   zurück; von der Setup-CD außerdem MP4, MOV, MKV und WebM mit MPEG-4, MPEG-2, VP8, VP9,
   ProRes, DV und vielen anderen Bildformaten, H.264 und HEVC nur aus dem eigenen Bau
-  (`AVPAT=1`, Patente, `docs/CODEC-AVV.md`); Timecode, Sprung auf Zeit oder Bild, Lautstärke, Codec-Informationen, Dekoder mit MMX; `PLAYER Datei` bzw.
+  (`AVPAT=1`, Patente, `docs/CODEC-AVV.md`; eigene Module `docs/CODEC-BAUEN.md`); Timecode, Sprung auf Zeit oder Bild, Lautstärke, Codec-Informationen, Dekoder mit MMX; `PLAYER Datei` bzw.
   `PLAYER cdda:` spielt gleich; `docs/MEDIEN.md`
 - Vorschaubilder von Filmen im Datei-Manager (6.10): Feld unter dem
   Verzeichnisbaum, geholt von `THUMB.EXE` im Hintergrund, abschaltbar; liest

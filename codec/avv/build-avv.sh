@@ -10,7 +10,7 @@ A=$(cd "$(dirname "$0")" && pwd); Q=${1:-$A/ffmpeg-8.0-bild.tar.xz}; T=
 [ -n "$2" ] || { T=$(mktemp -d); trap 'rm -r "$T"' EXIT; }
 B=${2:-$T}; mkdir -p "$B"; B=$(realpath "$B"); shift $(($# < 2 ? $# : 2))
 [ -f "$Q" ] && { mkdir -p "$B/quelle"; tar xf "$Q" -C "$B/quelle"; Q=$(echo "$B"/quelle/ffmpeg*); }; S=$(realpath "$Q")
-liste() { grep -v '^#' "$A/module.txt"; }
+liste() { grep -v "^#" "${LISTE:-$A/module.txt}"; }     # LISTE: eigene Liste, docs/CODEC-BAUEN.md
 F="-m32 -march=i586 -mtune=generic -mno-mmx -mno-sse -fno-pic -fno-pie -fno-stack-protector -fno-asynchronous-unwind-tables -U_FORTIFY_SOURCE -ffunction-sections -fdata-sections -mno-red-zone"
 cd "$B"
 # zlib (nur Auspacken) fuer PNG, ZMBV, TSCC, CSCD; liegt neben FFmpeg

@@ -105,6 +105,7 @@ System anmelden, für 6.x und 7.x gleich, Win16 nur als Hülle darüber.
   braucht PLAY keinen Registry-Dienst. Die mitgelieferten Module gelten
   immer und stehen hinter den eigenen: Eine eigene Zeile für `mp3 ` geht
   also vor. Eine Zeile ohne Endungen schaltet das Modul ab.
+- Eigenes Modul aus einem FFmpeg-Dekoder bauen: `docs/CODEC-BAUEN.md`.
 - **`CODECS.EXE`** (Diskette 8) zeigt die Liste; `/ADD Datei` meldet an (das
   Modul nennt Endungen oder Kennungen selbst), `/OFF` schaltet ab, `/DEL`
   entfernt den eigenen Eintrag.

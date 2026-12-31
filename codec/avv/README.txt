@@ -48,6 +48,8 @@ Neu bauen (GCC mit -m32, NASM, make, python3), legt die freien Bloecke hier ab:
 
   codec/avv/build-avv.sh
 
+Einen weiteren Dekoder als eigenes Modul bauen: docs/CODEC-BAUEN.md.
+
 Dekoder, auf deren Verfahren noch Patente laufen (H.264, HEVC, VC-1, VVC, E-AC-3 u. a.,
 Art P in module.txt), kommen nicht mit AT-DOS. Fertig liegen sie nicht im
 Repository; aus derselben Quelle baut sie "codec/avv/build-avv.sh" mit nach

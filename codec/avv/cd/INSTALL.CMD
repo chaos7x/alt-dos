@@ -17,6 +17,9 @@ IF ERRORLEVEL 1 GOTO ZUALT
 FOR %%I IN (%Q%\*.COD) DO COPY /Y %%I %Z%\%%~nxI >NUL || GOTO VOLL
 REM Freies nur, wo es fehlt: die Fassung von AT-DOS kann neuer sein
 FOR %%I IN (%Q%\FREI\*.*) DO IF NOT EXIST %Z%\%%~nxI COPY %%I %Z%\%%~nxI >NUL || GOTO VOLL
+REM MXF kennt AT-DOS erst seit Build 3523 von selbst
+CODECS | FIND "MXF.RDR" >NUL
+IF ERRORLEVEL 1 CODECS /ADD %Z%\MXF.RDR >NUL
 ECHO.
 IF %E%==0 ECHO Fertig. Der Medienplayer spielt jetzt auch H.264, HEVC, VC-1 und VVC.
 IF %E%==1 ECHO Done. Media Player now also plays H.264, HEVC, VC-1 and VVC.
