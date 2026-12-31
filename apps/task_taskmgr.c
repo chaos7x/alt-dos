@@ -859,6 +859,18 @@ static long listproc(HWND h, WORD m, WORD wp, DWORD lp)
 }
 
 /* ---- Befehle ---------------------------------------------------------- */
+/* waehrend einer Rueckfrage laeuft die Liste weiter: gilt Platz k noch fuer
+   dieselbe Zeile (Name s)? Sonst traf es ein Programm, das erst danach dort
+   angefangen hat, oder - Zeile weg - irgendeines (31.12.2026) */
+static short still(WORD k, const char *s)
+{
+    short i;
+    refresh(0);
+    for (i = 0; i < nrow; i++)
+        if (rw[i].key == k)
+            return eqs(rw[i].c0, s);
+    return 0;
+}
 static void kill_tree(WORD t)
 {
     struct fapi_proc q;
@@ -875,6 +887,8 @@ static void kill_tree(WORD t)
 static void do_cmd(WORD id)
 {
     char s[160];
+    static char nm[sizeof(rw[0].c0)];           /* Zeile vor der Rueckfrage */
+    WORD key;
     if (id == ID_EXIT) {
         GuiDestroyWindow(hmain);
         return;
@@ -917,6 +931,8 @@ static void do_cmd(WORD id)
     }
     if (sel < 0 || sel >= nrow)
         return;
+    key = rw[sel].key;
+    scopy(nm, rw[sel].c0, sizeof(nm));
     if (tab == 0) {
         struct gtask *g = &gt[rw[sel].key];
         if (!g->used)
@@ -936,10 +952,11 @@ static void do_cmd(WORD id)
                 scat(s, rw[sel].c0, sizeof(s));
                 scat(s, "\" reagiert nicht.\n\nSofort beenden? Nicht gespeicherte "
                         "Daten gehen verloren.", sizeof(s));
-                if (GuiMessageBox(hmain, s, "Task beenden", MB_YESNO | MB_ICONEXCLAMATION) == IDYES)
-                    GuiEndTask(rw[sel].key, 1);
+                if (GuiMessageBox(hmain, s, "Task beenden", MB_YESNO | MB_ICONEXCLAMATION) == IDYES
+                    && tab == 0 && still(key, nm))
+                    GuiEndTask(key, 1);
             } else
-                GuiEndTask(rw[sel].key, 0);
+                GuiEndTask(key, 0);
             refresh(0);
         }
         return;
@@ -954,8 +971,9 @@ static void do_cmd(WORD id)
         scat(s, rw[sel].c0, sizeof(s));
         scat(s, " beenden?\n\nNicht gespeicherte Daten gehen verloren; "
                 "Programme, die er gestartet hat, enden mit.", sizeof(s));
-        if (GuiMessageBox(hmain, s, "Prozess beenden", MB_YESNO | MB_ICONEXCLAMATION) == IDYES)
-            kill_tree(rw[sel].key);
+        if (GuiMessageBox(hmain, s, "Prozess beenden", MB_YESNO | MB_ICONEXCLAMATION) == IDYES
+            && tab == 1 && still(key, nm))
+            kill_tree(key);
         refresh(0);
     }
 }
@@ -974,9 +992,11 @@ static void show_tab(short t)
 {
     short i;
     RECT r;
+    if (t != tab) {                     /* nur die Groesse geaendert:     */
+        top = 0;                        /* Auswahl bleibt                 */
+        selkey = 0xFFFF;
+    }
     tab = t;
-    top = 0;
-    selkey = 0xFFFF;
     norow = 0;
     GuiShowWindow(hlist, t == 2 ? SW_HIDE : SW_SHOW);
     GuiSetWindowText(hbtn[0], t == 1 ? "Prozess &beenden" : "Task &beenden");

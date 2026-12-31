@@ -80,6 +80,8 @@ Mit der Tastatur: F7 verschiebt, F8 kopiert, Entf löscht. Strg+C, Strg+X und St
 
 Gelöschte Dateien sind weg, es gibt keinen Papierkorb. Welche Rückfragen kommen, stellen Sie unter „Optionen/Bestätigen“ ein.
 
+Gibt es im Ziel schon eine Datei mit demselben Namen, fragt der Datei-Manager, ob er sie ersetzen soll: „Ja“ ersetzt diese, „Alle“ auch die übrigen, „Nein“ lässt sie stehen (beim Verschieben bleibt dann auch die Quelle), „Abbrechen“ beendet den Vorgang.
+
 @thema WF_ANSICHT Ansicht, Suchen und Auswahl
 @stichwort Suchen, Dateien; Sortieren; Auswählen, Dateien
 Im Menü „Ansicht“ wählen Sie, ob nur Namen oder alle Angaben erscheinen, und die Reihenfolge nach Name, Typ, Größe oder Datum.
@@ -87,7 +89,7 @@ Im Menü „Ansicht“ wählen Sie, ob nur Namen oder alle Angaben erscheinen, u
 == Mehrere Dateien auswählen
 Umschalt+Klick :: alles bis hierher
 Strg+Klick :: eine Datei dazu oder weg
-Strg+/ :: alles
+Strg+/ :: alles (auf der deutschen Tastatur Strg+Umschalt+7)
 Strg+\ :: nichts
 
 „Datei/Dateien auswählen“ nimmt ein Muster wie *.TXT.

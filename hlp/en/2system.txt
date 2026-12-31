@@ -80,6 +80,8 @@ With the keyboard: F7 moves, F8 copies, Del deletes. Ctrl+C, Ctrl+X and Ctrl+V w
 
 Deleted files are gone, there is no recycle bin. “Options/Confirmation” sets which questions you are asked.
 
+If the destination already has a file with the same name, the File Manager asks whether to replace it: “Yes” replaces this one, “All” the remaining ones too, “No” leaves it alone (when moving, the source stays as well), “Cancel” stops.
+
 @thema WF_ANSICHT View, search and selection
 @stichwort Searching for files; Sorting; Selecting files
 The “View” menu sets whether only names or all details appear, and sorts by name, type, size or date.
@@ -87,7 +89,7 @@ The “View” menu sets whether only names or all details appear, and sorts by 
 == Selecting several files
 Shift+click :: everything up to here
 Ctrl+click :: add or remove one file
-Ctrl+/ :: everything
+Ctrl+/ :: everything (Ctrl+Shift+7 on a German keyboard)
 Ctrl+\ :: nothing
 
 “File/Select Files” takes a pattern such as *.TXT.

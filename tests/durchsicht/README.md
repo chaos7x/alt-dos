@@ -55,6 +55,8 @@ teilen sich Zwischendateien).
 | `W311=win.img DOS=boot.img gui/w311.sh NAME R_GD2 …` | dieselben Reihen unter echtem Windows 3.11, liefert neue Sollwerte | QEMU |
 | `gui/prog.sh NAME druck.c` (oder `zweidlg.c`) | Druckausgaben aller sieben Drucker samt zwei Aufträgen zugleich; zwei Programme mit offenen Standarddialogen | QEMU |
 | `NETZ=1 gui/prog.sh NAME wsock.c` | Windows Sockets: Verbinden, Annehmen, Warten mit Fenster, UDP; hinter jedem Wert steht der erwartete | QEMU |
+| `gui/datei.sh NAME` | Datei-Manager mit Tasten: Verschieben mit „Nein“, Verzeichnis in sich selbst, 300 Dateien auf einmal | QEMU |
+| `gui/hilfe.sh NAME` | Hilfe (eigene Hilfedatei mit mehreren Makros, Drucken, Suchen), Programm-Manager, Schreibprogramm, Task-Manager; Bilder ansehen | QEMU |
 | `gui/w32.sh NAME [GRUPPE …]` | Win32s: `w32dur.c` in neun Gruppen (Dateien, DLLs, Sprache, Laufzeit, Steuerelemente, Anzeige, Ströme, Textfeld, Umbruch); hinter jedem Wert steht der erwartete | QEMU |
 | `gui/w32.sh NAME reihen [K U …]` | die Win32-Reihen `W32?TEST.EXE` aus `\DEMO` gegen `tests/win32/soll*.txt` | QEMU |
 | `cmd/stapel.sh NAME` | Stapelsprache der CMD (Blöcke, `CALL :Marke`, `%~`, `2>`) gegen `cmd/soll/`, Eingabezeile und Verlauf als Bilder; `SOLL=neu` schreibt die Sollwerte neu | QEMU |

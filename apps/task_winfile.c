@@ -76,7 +76,8 @@ enum {
 static short vmode = 1;                 /* 0 Name, 1 alle, 2 bestimmte   */
 static WORD vflags = 15;                /* 1 Groesse 2 Datum 4 Zeit 8 Attr */
 static short sortby;                    /* 0 Name 1 Typ 2 Groesse 3 Datum 4 Datum vorw. */
-static char incl[16] = "*.*";
+static char incl[16] = "*.*";           /* ANSI, wie eingegeben */
+static char inclo[16] = "*.*";          /* dasselbe OEM, fuer match() */
 static WORD iflags = 15;                /* 1 Ordner 2 Programme 4 Dokumente 8 andere 16 versteckte */
 static WORD conf = 31;                  /* 1 Datei 2 Ordner loeschen 4 ersetzen 8 Maus 16 Datentraeger */
 static short dbar = 1, sbar = 1, minrun, saveset = 1, pluses;
@@ -151,6 +152,8 @@ static char line[320], an[320];
 static struct fapi_dirent e;
 static struct fapi_finfo fi;
 static WORD op_err, op_n;
+static WORD op_skip;                            /* nicht ersetzt ("Nein")  */
+static short op_stop;                           /* Abbrechen gewaehlt     */
 static WORD op_mnt;                             /* eingehaengt, blieb    */
 static short drv[26], ndrv;
 static BYTE dkind[26];                  /* 0 Diskette 1 Platte 2 CD 3 Netz 4 Wechsel */
@@ -425,7 +428,7 @@ static int ent_ok(void)
         return 0;
     if (e.attr & 0x10)
         return (iflags & 1) != 0;
-    if (!match(e.name, incl))
+    if (!match(e.name, inclo))
         return 0;
     if (ext_is(e.name, progs))
         return (iflags & 2) != 0;
@@ -637,8 +640,9 @@ static int tree_ins(WORD pos, const char *name, BYTE lev)
         tpool[ntp + k] = name[k];
     ntp += n;
     ntn++;
-    if (tsel >= pos && tsel + 1 < ntn && tsel != pos)
-        tsel++;
+    if (tsel >= pos && ntn > 1)                 /* auch genau davor: "Alle Ebenen */
+        tsel++;                                 /* einblenden" waehlte sonst den  */
+                                                /* neuen Ordner (31.12.2026)      */
     return 1;
 }
 /* hat der Ordner p Unterordner? ("Verzweigungen kennzeichnen") */
@@ -778,8 +782,25 @@ static WORD tree_find(const char *p, int open)
             tree_expand(node);
         }
         k = tree_child(node, s);
-        if (k == 0xFFFF)
-            return open ? node : 0xFFFF;
+        if (k == 0xFFFF) {
+            BYTE l;
+            if (!open)
+                return 0xFFFF;
+            /* nicht im Baum, aber da (versteckt, eben von einem anderen
+               Programm angelegt): eintragen (31.12.2026) */
+            tree_path(node, path2);
+            join(path2, path2, s, sizeof(path2));
+            if (!is_dir(path2))
+                return node;
+            l = tn[node].lev + 1;
+            for (k = node + 1; k < ntn && tn[k].lev >= l; k++)
+                if (tn[k].lev == l && ncmp(TNAME(k), s) > 0)
+                    break;
+            if (!tree_ins(k, s, l))
+                return node;
+            tn[node].fl = (BYTE)((tn[node].fl & ~TF_NONE) | TF_SUB);
+            tree_last();
+        }
         node = k;
         s = q;
     }
@@ -1210,7 +1231,7 @@ static void list_move(WORD i)
 }
 
 /* ---- Auswahl als Pfadliste ------------------------------------------------- */
-static char sl[2048];                   /* Pfade (OEM), je mit 0           */
+static char sl[12288];                  /* Pfade (OEM), je mit 0           */
 static WORD sln, slc;
 static int get_sel(void)
 {
@@ -1229,8 +1250,12 @@ static int get_sel(void)
     for (i = 0; i < nent; i++)
         if (de[i].sel && de[i].attr != UPDIR) {
             full(path2, i);
-            if (sln + slen(path2) + 2 > sizeof(sl))
-                break;
+            if (sln + slen(path2) + 2 > sizeof(sl)) {
+                /* bis 31.12.2026 blieb der Rest ohne Meldung liegen */
+                sln = slc = 0;
+                err("Zu viele Dateien auf einmal ausgew\xE4hlt.");
+                return 0;
+            }
             scopy(sl + sln, path2, sizeof(sl) - sln);
             sln += slen(path2) + 1;
             slc++;
@@ -1270,20 +1295,31 @@ static void dst_of(const char *src, char *o)
         scat(o, src + src_len + (src[src_len] == '\\'), FAPI_PATHLEN);
     }
 }
+static short ask_replace(const char *dst);
+/* DosFindEntry kennt nur Verzeichnisse: damit kam die Frage bis 31.12.2026 nie */
+static int is_file(const char *p)
+{
+    WORD h = DosOpen(p);
+    if (FAPI_FAILED(h))
+        return 0;
+    DosClose(h);
+    return 1;
+}
 static void copy1(const char *src, const char *dst)
 {
-    static struct fapi_dirent x;
-    if ((conf & 4) && !replace_all && !FAPI_FAILED(DosFindEntry(&x, 0, dst))
-        && !(x.attr & 0x10)) {
-        short r;
-        GuiOemToAnsi(dst, an);
-        scopy(line, "Datei ersetzen?\n\n", sizeof(line));
-        scat(line, an, sizeof(line));
-        scat(line, "\n\n(Abbrechen: alle weiteren ohne Frage ersetzen)", sizeof(line));
-        r = msg(line, MB_YESNOCANCEL | MB_ICONQUESTION);
-        if (r == IDNO)
+    if (op_stop)
+        return;
+    if ((conf & 4) && !replace_all && is_file(dst)) {
+        short r = ask_replace(dst);
+        if (r == 32) {
+            op_skip++;                          /* Quelle bleibt stehen  */
             return;
-        if (r == IDCANCEL)
+        }
+        if (r != IDOK && r != 31) {
+            op_stop = 1;
+            return;
+        }
+        if (r == 31)
             replace_all = 1;
     }
     if (copy_file(src, dst))
@@ -1296,6 +1332,8 @@ static int copy_visit(char *p, struct fapi_dirent *x, int what, int depth)
     (void)x; (void)depth;
     if (what == WT_LEAVE)
         return 0;
+    if (op_stop)
+        return WT_STOP;
     dst_of(p, path2);
     if (what == WT_DIR) {
         DosMkDir(path2);
@@ -1428,45 +1466,63 @@ static void dirty(const char *p)
     W = ow;
 }
 
+/* liegt der Ordner d in p oder ist es p selbst? */
+static int inside(const char *p, const char *d)
+{
+    while (*p && up(*p) == up(*d))
+        p++, d++;
+    return !*p && (!*d || *d == '\\');
+}
+/* einen Eintrag kopieren/verschieben; geloescht wird die Quelle nur, wenn
+   von ihr alles drueben ist: "Datei ersetzen? Nein" loeschte sie bis
+   31.12.2026 trotzdem */
+static void leave_dir(const char *p)    /* nicht im Ordner p stehen       */
+{
+    static char par[FAPI_PATHLEN];
+    parent_of(p, par);
+    DosChDir(par);
+}
+static void xfer1(int move, const char *from, int isdir, const char *to)
+{
+    WORD e0 = op_err, s0 = op_skip;
+    copy_tree(from, isdir, to);
+    if (move && op_err == e0 && op_skip == s0 && !op_stop)
+        remove_tree(from, isdir);
+}
 /* Kopieren (0) oder Verschieben (1) der Auswahl sl in den Ordner dst */
 static void do_xfer(int move, const char *dst)
 {
-    static char from[FAPI_PATHLEN], d[FAPI_PATHLEN];
+    static char from[FAPI_PATHLEN], d[FAPI_PATHLEN], to[FAPI_PATHLEN];
     const char *p = sl;
     WORD k;
     scopy(d, dst, sizeof(d));
-    op_err = op_n = op_mnt = 0;
+    op_err = op_n = op_mnt = op_skip = 0;
+    op_stop = 0;
     replace_all = 0;
     busy(1);
     copy_start(move);
-    for (k = 0; k < slc; k++, p = sl_next(p)) {
+    for (k = 0; k < slc && !op_stop; k++, p = sl_next(p)) {
         int isdir = is_dir(p);
-        WORD n = slen(p);
         join(path2, d, base_name((char *)p), sizeof(path2));
         if (eqi(p, path2))
             continue;                           /* auf sich selbst       */
-        if (isdir) {                            /* nicht in sich hinein  */
-            scopy(from, d, sizeof(from));
-            if (slen(from) >= n && (from[n] == '\\' || !from[n])) {
-                from[n] = 0;
-                if (eqi(from, p)) {
-                    err("Ein Ordner l\xE4\xDFt sich nicht in sich selbst kopieren.");
-                    continue;
-                }
-            }
+        if (isdir && inside(p, d)) {            /* nicht in sich hinein  */
+            err("Ein Ordner l\xE4\xDFt sich nicht in sich selbst kopieren.");
+            continue;
         }
         scopy(from, p, sizeof(from));
         if (move && isdir && mounted(from)) {   /* Laufwerk haengt daran */
             op_mnt++;
             continue;
         }
+        if (move && isdir)
+            leave_dir(from);
         if (move && up(from[0]) == up(path2[0]) && !FAPI_FAILED(DosMove(from, path2))) {
             op_n++;
             continue;
         }
-        copy_tree(from, isdir, path2);
-        if (move && !op_err)
-            remove_tree(from, isdir);
+        scopy(to, path2, sizeof(to));
+        xfer1(move, from, isdir, to);
     }
     copy_end();
     busy(0);
@@ -1531,6 +1587,20 @@ static short dbuttons(short y, short w, const char *ok)
             "Abbrechen");
     return GuiDialogBox(tpl, db.n, hmain, dproc, 0);
 }
+/* "Datei ersetzen?" -> IDOK, 31 = alle weiteren auch, 32 = nein, sonst
+   abbrechen. Bis 31.12.2026 hiess Abbrechen (auch Esc) "alle ersetzen" */
+static short ask_replace(const char *dst)
+{
+    GuiOemToAnsi(dst, an);
+    d1[0] = d2[0] = 0;
+    dlg("Datei ersetzen?", 232, 46);
+    dstatic(8, 8, 216, an);
+    DlgItem(&db, 8, 26, 50, 14, IDOK, BS_DEFPUSHBUTTON | WS_TABSTOP, "BUTTON", "&Ja\0");
+    DlgItem(&db, 63, 26, 50, 14, 31, BS_PUSHBUTTON | WS_TABSTOP, "BUTTON", "&Alle");
+    DlgItem(&db, 118, 26, 50, 14, 32, BS_PUSHBUTTON | WS_TABSTOP, "BUTTON", "&Nein");
+    DlgItem(&db, 173, 26, 50, 14, IDCANCEL, BS_PUSHBUTTON | WS_TABSTOP, "BUTTON", "Abbrechen");
+    return GuiDialogBox(tpl, db.n, hmain, dproc, 0);
+}
 /* ein Feld: Vorgabe/Ergebnis d1 (ANSI); info: Zeile darueber */
 static int ask(const char *title, const char *label, const char *info)
 {
@@ -1573,17 +1643,25 @@ static void cmd_xfer(int move)
             err("Das Ziel ist kein Verzeichnis.");
             return;
         }
-        op_err = op_n = op_mnt = 0;
+        op_err = op_n = op_mnt = op_skip = 0;
+        op_stop = 0;
         replace_all = 0;
+        isdir = is_dir(sl);
+        if (eqi(sl, path))                      /* auf sich selbst       */
+            return;
+        if (isdir && inside(sl, path)) {
+            err("Ein Ordner l\xE4\xDFt sich nicht in sich selbst kopieren.");
+            return;
+        }
         busy(1);
         copy_start(move);
-        isdir = is_dir(sl);
+        if (move && isdir)
+            leave_dir(sl);
         if (move && isdir && mounted(sl))
             op_mnt++;                           /* Laufwerk haengt daran */
         else if (!(move && up(sl[0]) == up(path[0]) && !FAPI_FAILED(DosMove(sl, path)))) {
-            copy_tree(sl, isdir, path);
-            if (move && !op_err)
-                remove_tree(sl, isdir);
+            scopy(par, path, sizeof(par));
+            xfer1(move, sl, isdir, par);
         }
         copy_end();
         busy(0);
@@ -1742,9 +1820,13 @@ static void run(const char *cmd)
 {
     static char rdir[FAPI_PATHLEN];
     WORD k, e = 0;
-    for (k = 0; cmd[k] && cmd[k] != ' ' && k < sizeof(rdir) - 1; k++) {
-        rdir[k] = cmd[k];
-        if (cmd[k] == '\\')                      /* Stamm behaelt den \   */
+    const char *c = cmd;
+    char q = ' ';
+    if (*c == '"')                              /* "C:\X Y\PROG.EXE"    */
+        q = *c++;
+    for (k = 0; c[k] && c[k] != q && k < sizeof(rdir) - 1; k++) {
+        rdir[k] = c[k];
+        if (c[k] == '\\')                      /* Stamm behaelt den \   */
             e = !k || rdir[k - 1] == ':' ? k + 1 : k;
     }
     rdir[e] = 0;
@@ -1757,11 +1839,19 @@ static void run(const char *cmd)
 static void open_file(const char *p, const char *arg)
 {
     if (ext_is(p, progs)) {
-        if (ext_is(p, "CMD")) {
+        int q = 0;                              /* Leerzeichen im Pfad   */
+        const char *s;
+        for (s = p; *s; s++)
+            if (*s == ' ')
+                q = 1;
+        line[0] = 0;
+        if (ext_is(p, "CMD"))
             scopy(line, "CMD.EXE /C ", sizeof(line));
-            scat(line, p, sizeof(line));
-        } else
-            scopy(line, p, sizeof(line));
+        if (q)
+            scat(line, "\"", sizeof(line));
+        scat(line, p, sizeof(line));
+        if (q)
+            scat(line, "\"", sizeof(line));
         if (arg) {
             scat(line, " ", sizeof(line));
             scat(line, arg, sizeof(line));
@@ -1941,6 +2031,7 @@ static void cmd_search(void)
     dcheck(8, 44, 220, 21, "&Alle Unterverzeichnisse durchsuchen");
     if (dbuttons(64, 240, "OK") != IDOK || !d1[0])
         return;
+    d1[sizeof(spat) - 3] = 0;                   /* Platz fuer anyext     */
     GuiAnsiToOem(d1, spat);
     anyext(spat, sizeof(spat));
     GuiAnsiToOem(d2, line);
@@ -2619,6 +2710,7 @@ static void drop_at(POINT p, struct dw **tw, short *ti)
 {
     struct dw *ow = W;
     short k;
+    HWND c;
     RECT r;
     POINT q;
     *tw = 0;
@@ -2632,10 +2724,16 @@ static void drop_at(POINT p, struct dw **tw, short *ti)
             *ti = -100 - drv[k];
         return;
     }
-    for (k = 0; k < NWIN; k++) {
-        struct dw *d = &dws[k];
-        if (!d->h || GuiIsIconic(d->h))
+    /* von oben nach unten: ein verdecktes Fenster ist kein Ziel (bis
+       31.12.2026 gewann das zuerst geoeffnete) */
+    for (c = GuiGetWindow(hclient, 5); c; c = GuiGetWindow(c, 2)) {
+        struct dw *d = wof(c);
+        GuiGetWindowRect(c, &r);
+        if (!GuiIsWindowVisible(c) || p.x < r.left || p.x >= r.right || p.y < r.top ||
+            p.y >= r.bottom)
             continue;
+        if (!d || GuiIsIconic(c))
+            break;
         W = d;
         if (view != 2 && !kind) {
             GuiGetWindowRect(htree, &r);
@@ -2670,6 +2768,7 @@ static void drop_at(POINT p, struct dw **tw, short *ti)
                 break;
             }
         }
+        break;
     }
     W = ow;
 }
@@ -2677,7 +2776,7 @@ static void drop_inval(struct dw *d)
 {
     struct dw *ow = W;
     W = d;
-    if (d->x_dropi <= -2 && d->x_dropi > -100)
+    if (d->x_dropi <= -2 && d->x_dropi > -1000)
         GuiInvalidateRect(htree, 0, 1);
     else if (d->x_dropi > -1000)
         GuiInvalidateRect(hlist, 0, 1);
@@ -2969,12 +3068,19 @@ static void list_key(WORD vk)
             status_inval();
         }
         return;
-    case 0xBF:                                  /* Strg+/ alles          */
+    case 0xBF: case 0x6F:                       /* Strg+/ alles          */
         if (ctrl) sel_all(1);
         return;
-    case 0xDC:                                  /* Strg+\ nichts         */
+    case 0xDC: case 0xDB:                       /* Strg+\ nichts         */
         if (ctrl) sel_all(0);
         return;
+    case '7':                                   /* deutsch: / = Umschalt+7,
+                                                   \ = AltGr+ß (0xDB)     */
+        if (ctrl && GuiGetKeyState(VK_SHIFT) < 0) {
+            sel_all(1);
+            return;
+        }
+        break;
     }
     if (!ctrl && ((vk >= 'A' && vk <= 'Z') || (vk >= '0' && vk <= '9'))) {
         WORD k;                                 /* naechster mit Buchstabe */
@@ -3351,9 +3457,18 @@ static void redo_all(int reread)
         W = &dws[k];
         if (reread && !kind)
             list_reload();
-        else
+        else {                                  /* Marke wandert mit     */
+            WORD o = lcur < nent ? de[lcur].off : 0xFFFF;
+            WORD a = lanch < nent ? de[lanch].off : 0xFFFF, i;
             esort();
+            for (i = 0; i < nent; i++) {
+                if (de[i].off == o) lcur = i;
+                if (de[i].off == a) lanch = i;
+            }
+        }
         list_size();
+        if (nent)
+            list_show();
         GuiInvalidateRect(hlist, 0, 1);
         GuiInvalidateRect(htree, 0, 1);
     }
@@ -3433,6 +3548,7 @@ static void load_settings(void)
     if (sortby > 4) sortby = 0;
     GuiGetProfile(ini, "Einstellungen", "Muster", "*.*", incl, sizeof(incl));
     if (!incl[0]) scopy(incl, "*.*", sizeof(incl));
+    GuiAnsiToOem(incl, inclo);
 }
 /* Fenster aus der INI -> Anzahl */
 static short load_windows(void)
@@ -3496,6 +3612,7 @@ static void dlg_include(void)
         return;
     if (d1[0])
         scopy(incl, d1, sizeof(incl));
+    GuiAnsiToOem(incl, inclo);
     iflags = dchk & 31;
     for (k = 0; k < NWIN; k++)
         if (dws[k].h && !dws[k].x_kind) {
@@ -3889,6 +4006,12 @@ void main(void)
     }
     DosGetArgs(args);
     a = skip(args);
+    if (*a == '"') {                            /* "C:\EIGENE DATEIEN"   */
+        short k = 0;
+        for (a++; a[k] && a[k] != '"'; k++)
+            ;
+        a[k] = 0;
+    }
     if (*a) {                                   /* Verzeichnis als Argument */
         if (a[1] == ':')
             DosSelectDisk(up(a[0]) - 'A');

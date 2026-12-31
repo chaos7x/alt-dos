@@ -40,11 +40,20 @@ msgstr " selected"
 msgid "Fehler beim Lesen eines Verzeichnisses."
 msgstr "Error reading a directory."
 
-msgid "Datei ersetzen?\n\n"
-msgstr "Replace file?\n\n"
+msgid "Datei ersetzen?"
+msgstr "Replace file?"
 
-msgid "\n\n(Abbrechen: alle weiteren ohne Frage ersetzen)"
-msgstr "\n\n(Cancel: replace all others without asking)"
+msgid "&Ja"
+msgstr "&Yes"
+
+msgid "&Alle"
+msgstr "&All"
+
+msgid "&Nein"
+msgstr "&No"
+
+msgid "Zu viele Dateien auf einmal ausgewählt."
+msgstr "Too many files selected at once."
 
 msgid "Fehler beim "
 msgstr "Result of "
