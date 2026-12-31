@@ -31,6 +31,11 @@ Namen in `task_sftp.c`, die des DC in `task_logon.c` (auf `main` in
 `sftpc.c` bzw. `krbhost.c`). Ein Push auf `6.8` baut per CI nur die
 Testfassung `test-6.8.2` (Vorabversion); `v6.8.1` bleibt unverändert und die
 neueste. Freigabe erst auf Wort des Nutzers. Text: `docs/releases/6.8.2.md`.
+Letzter Testlauf (31.12.2026): QEMU Setup-CD auf ext3 mit erstem Start in 3 s,
+Update von 6.8.1 (alle Dateien wie im Bau, eigene Zeilen in CONFIG.SYS und
+AUTOEXEC.CMD erhalten, CHKDSK sauber), Win16-Reihen R_KRNL, R_USER, R_CTL, R_MSG,
+R_DLG, R_MF, R_IPC, R_PAL, R_PRN, R_TXT und R_DISP 0 ungeklärt. Dabei behoben:
+Cremetöne bei 256 Farben und der langsame erste Start auf ext3.
 Geprüft: QEMU gegen OpenSSH, Samba (SMB 2.1 und 3.1.1, falsches Kennwort,
 LOGON am DC und an einem falschen) und Testserver (SFTP-Namen, Weiterleitung,
 https), dieser Teil nicht in 86Box.
