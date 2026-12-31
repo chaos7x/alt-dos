@@ -2379,6 +2379,9 @@ der Kurzübersicht, es habe sie nicht starten können: `act_flush` am Ende von `
 256 Farben kurz falsch auf: zieht jetzt vor dem Laden des DAC um (`desk_slot`, `desk_to`, `desk_move`, `flush_now`).
 (403) 31.12.2026 (main c3e989af, offen in 5.x, 5.9, 6.8 und 6.9) – Geräte-Manager: SCSI-/SAS-Controller ohne
 Laufwerk ist kein fehlender Treiber (`read_cfg` in `apps/task_devmgr.c`), `SETUP /HW` ohne Neustartfrage (`LN_NODEV`).
+(404) 31.12.2026 (main 7c806e97, offen in 5.x, 5.9, 5.8, 6.8 und 6.9) – Maus: PS/2 und USB zugleich, die eine
+  hob das Halten der Taste auf der anderen auf (`mou_held` in vio.c, `mbtns` in usbhid.c); `clip_win` in
+  gui/gdi.c: Bildschirm (h = 0) nie aus dem Merker, sonst Striche beim Ziehen. DH_MOUABS gibt es auf 5.x nicht.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
