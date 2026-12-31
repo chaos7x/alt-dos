@@ -391,6 +391,27 @@ Teil 28 (31.12.2026), OS/2-Programme (OS/2 1.x im Textmodus):
 Geprüft in QEMU mit dem Prüfprogramm OS2DUR (alt 25 von 43 Werten falsch, neu 0), dazu die übrigen
 OS/2-Prüfprogramme unverändert, und in 86Box (386DX/40 mit 4 MB).
 
+Teil 29 (31.12.2026), Programme der Oberfläche (Dateien, Programme, Schreibprogramm, Hilfe,
+Task-Manager):
+- Dateien: Die Rückfrage „Datei ersetzen?“ kam nie, gleichnamige Dateien im Ziel wurden still
+  überschrieben. Sie kommt jetzt, mit „Ja“, „Alle“, „Nein“ und „Abbrechen“; nach „Nein“ bleibt beim
+  Verschieben auch die Quelle stehen.
+- Dateien: Strg+/ und Strg+\ gingen auf der deutschen Tastatur nicht. Ein Verzeichnis ließ sich nicht
+  verschieben, solange das Fenster darin stand (es blieb ein leeres zurück). Mehr als rund 150
+  ausgewählte Dateien wurden abgeschnitten. Dazu: Verzeichnis in sich selbst unter neuem Namen,
+  Programme mit Leerzeichen im Pfad, Ablegen auf überlappende Fenster, neue Verzeichnisse im Baum.
+- Programme: Ein Befehl mit `|` war nach dem nächsten Start verstümmelt. Anführungszeichen in
+  Befehlen, Auswahl in vorher leeren Gruppen, neue Symbole außerhalb des Bildes, Lage der Gruppen,
+  wenn ein Setup Symbole anlegt.
+- Hilfe: Von mehreren Startmakros einer Hilfedatei lief nur das erste, und nur, wenn es in den ersten
+  2 KB stand; Knöpfe fehlten deshalb. Nach dem Drucken blieb der Text für das Papier umbrochen. Beim
+  Ändern der Fenstergröße sprang er an den Anfang. Kurzerklärungen aus einer anderen Datei verloren
+  das Thema dahinter, Sprünge in eine andere Datei das Ziel.
+- Schreibprogramm: „Ausschneiden“ löscht nur noch, wenn der Text in der Ablage angekommen ist.
+- Task-Manager: „Task beenden“ prüft nach der Rückfrage, ob es noch dasselbe Programm ist.
+
+Geprüft mit nachgespielten Tasten in QEMU, alt gegen neu, dazu Hilfedateien von Windows 3.11.
+
 AT-DOS 5.8 freigegeben (Entscheidung des Nutzers, 28.12.2026: „Beide
 freigeben“, zusammen mit der 6.8.1): Zweig `5.8`, Quellen wie `test-5.8`
 Build 240.789 (070611aa), danach nur CI und Doku. Ein Push dorthin baut per

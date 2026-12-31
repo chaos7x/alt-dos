@@ -2286,7 +2286,7 @@ IEnumMoniker aus (258) und `GlobalSize` eines freigegebenen Blocks = 0 (krnl.c) 
 mmmidi.c, mmio.c, mm16x.c, mci.c, avi.c, msvideo.c, wsock.c, task_play.c; je Art darf mehr als eine WAV-/MIDI-Datei offen sein,
 von AVI weiter nur eine. Messreihe R_MM nur auf main, hier 402 gleich, 0 ungeklärt; waveIn bleibt ohne Threads aus.
 
-(373) erledigt 31.12.2026: OS/2-Schicht (Durchsicht Teil 28), nur was es hier gibt; Threads, `DosCopy`, Named Pipes und `VioPopUp` fehlen auf 5.x weiter. **Fehlerbehebungen aus 6.8 sind bis (306) übernommen** (28.12.2026; bis
+(373) erledigt 31.12.2026: OS/2-Schicht (Durchsicht Teil 28), nur was es hier gibt; Threads, `DosCopy`, Named Pipes und `VioPopUp` fehlen auf 5.x weiter. (374) erledigt 31.12.2026: Programme der Oberfläche (Durchsicht Teil 29): WINFILE, PROGMAN, WINHELP, WRITE, TASKMGR, `gui/ddeprog.c`. **Fehlerbehebungen aus 6.8 sind bis (306) übernommen** (28.12.2026; bis
 (292) = main ed91b7df am 27.12.2026). Was darüber „offen“ heißt, sind neue Funktionen oder Tempo
 und kommt nur auf Wort des Nutzers; beim nächsten Durchgang ab (307)
 weiterlesen. Prüfung: die Prüfprogramme von `main` (`gui/demo`) mit dessen

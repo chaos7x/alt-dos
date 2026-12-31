@@ -50,7 +50,7 @@ struct hlpinfo {
     HW nfont;
     HW nface, facelen;
     HB has_ctx, has_kw, has_ttl;
-    HW macro_sel;       /* Makros aus |SYSTEM: Zeichenketten, 0 am Ende       */
+    HW macro_sel;       /* Makros aus |SYSTEM: mit ';' getrennt, 0 am Ende    */
     HW nwin;            /* Fensterdefinitionen (|SYSTEM 6)                    */
 };
 extern struct hlpinfo hlp;
