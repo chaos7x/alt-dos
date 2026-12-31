@@ -47,6 +47,7 @@ teilen sich Zwischendateien).
 | `kern/kopie.sh` | zwei `XCOPY` nebeneinander mit 3, 4 und 16 MB (`SPEICHER="4"`), danach Strom weg | QEMU, Vergleich und `fsck.fat` |
 | `kern/speicher.sh` | voller Speicher und Verkleinern, Größe und Platz der Auslagerungsdatei, EMS mit überlappten Bereichen (4 MB) | QEMU |
 | `kern/zahlen.sh` | `DIR /O:D` nach 16 Uhr, lange MIDI-Spur, Warteschlange, unmögliches Datum | QEMU |
+| `kern/os2.sh NAME [dur wett maus alt]` | OS/2-1.x-Schicht: `OS2DUR` mit fast voller Diskette, CD und Maus, 3000 Threads nacheinander, die übrigen OS/2-Prüfprogramme | QEMU |
 | `kern/lader.sh` | DLL mit zehn Importen, Tabulatoren in der CONFIG.SYS, `TITLE` im Vollbild, Markieren mit der Maus | QEMU, Bilder ansehen |
 | `kern/netz.sh` | 40 Programmstarts vom Netzlaufwerk, offene Dateien am Server (braucht root und `samba`) | QEMU |
 | `gui/w16.sh NAME R_KRNL …` | einzelne Reihen der Win16-Testreihe nebeneinander (`MB=4`, `BPP=8`, `WININI=` eigene WIN.INI), Vergleich mit Windows 3.11 | QEMU |

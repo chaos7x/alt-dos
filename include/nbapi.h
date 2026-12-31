@@ -70,14 +70,14 @@ static int nbw_alive(unsigned pid)
 
 #include "nbwcli.h"
 
-static unsigned nba_pid(void)           /* Platz + 1 wie DosGetPID        */
+static unsigned nba_pid(void)           /* Platz des Prozesses + 1 wie DosGetPID, auch im Thread */
 {
     unsigned i;
     for (i = 0; i < 128; i++) {
         if (NBA_F(FAPI_PROC, PROC_INFO, i, (unsigned)&nba_pi))
             break;
         if (nba_pi.state && (nba_pi.flags & PROC_SELF))
-            return i + 1;
+            return nba_pi.kind == 3 ? nba_pi.parent + 1 : i + 1;
     }
     return 1;
 }

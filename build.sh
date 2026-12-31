@@ -1300,6 +1300,7 @@ wcl -q -bt=os2 -l=os2 -i=$WATCOM/h/os21x -fo=$B/clibtest.o -fe=$B/clibtest.exe t
 wcl -q -s -bt=os2 -l=os2 -i=$WATCOM/h/os21x -fo=$B/os2thr.o -fe=$B/os2thr.exe tests/os2/os2thr.c
 wcl -q -s -bt=os2 -l=os2 -i=$WATCOM/h/os21x -fo=$B/os2neu.o -fe=$B/os2neu.exe tests/os2/os2neu.c
 wcl -q -s -bt=os2 -l=os2 -i=$WATCOM/h/os21x -fo=$B/os2race.o -fe=$B/os2race.exe tests/os2/os2race.c
+wcl -q -s -bt=os2 -l=os2 -i=$WATCOM/h/os21x -fo=$B/os2dur.o -fe=$B/os2dur.exe tests/os2/os2dur.c
 wcc -q -bt=os2 -ms -i=$WATCOM/h/os21x -fo=$B/nbos2.o tests/os2/nbos2.c   # NETAPI.DLL (NetBios*)
 wlink option quiet system os2 name $B/nbos2.exe file $B/nbos2.o \
       import NETBIOSOPEN NETAPI.NETBIOSOPEN import NETBIOSCLOSE NETAPI.NETBIOSCLOSE \
@@ -1782,7 +1783,7 @@ TARGET="" TO="c:" copy_list "$HDSYS7" "DOS/SYSTEM/"
 TARGET="" TO="c:" copy_list "$HDSYS8" "DOS/SYSTEM/"
 TARGET="" TO="c:" copy_list "$HDGUI3" "DOS/"
 TARGET="" TO="c:" copy_list "$B/avitest.avi AVITEST.AVI  $B/cvtest.avi CVTEST.AVI  $B/vfwtest.exe VFWTEST.EXE  $B/vfwdrv.dll VFWDRV.DLL  $B/acmtest.exe ACMTEST.EXE  $B/wavetest.exe WAVETEST.EXE" "DEMO/"   # nur Platte (133 KB)
-TARGET="" TO="c:" copy_list "$B/os2test.exe OS2TEST.EXE  $B/clibtest.exe CLIBTEST.EXE  $B/os2thr.exe OS2THR.EXE  $B/os2neu.exe OS2NEU.EXE  $B/os2race.exe OS2RACE.EXE" "DEMO/"   # nur Platte (Diskette 2 voll)
+TARGET="" TO="c:" copy_list "$B/os2test.exe OS2TEST.EXE  $B/clibtest.exe CLIBTEST.EXE  $B/os2thr.exe OS2THR.EXE  $B/os2neu.exe OS2NEU.EXE  $B/os2race.exe OS2RACE.EXE  $B/os2dur.exe OS2DUR.EXE" "DEMO/"   # nur Platte (Diskette 2 voll)
 TARGET="" TO="c:" copy_list "$B/w32ktest.exe W32KTEST.EXE  $B/w32kdll.dll W32KDLL.DLL  $B/w32utest.exe W32UTEST.EXE  $B/w32ctest.exe W32CTEST.EXE $B/w32vtest.exe W32VTEST.EXE  $B/w32ltest.exe W32LTEST.EXE  $B/w32otest.exe W32OTEST.EXE  $B/w32atest.exe W32ATEST.EXE  $B/w32gtest.exe W32GTEST.EXE  $B/w32ttest.exe W32TTEST.EXE  $B/w32ntest.exe W32NTEST.EXE  $B/w32rtest.exe W32RTEST.EXE  $B/w32ptest.exe W32PTEST.EXE  $B/w32pcon.exe W32PCON.EXE" "DEMO/"   # nur Platte (Diskette 2 voll), Win32s
 TARGET="" TO="c:" copy_list "$B/nbw16.exe NBW16.EXE  $B/task_nbftest.exe NBFTEST.EXE  $B/nbos2.exe NBOS2.EXE  $B/task_cliptest.exe CLIPTEST.EXE  $B/clipw16.exe CLIPW16.EXE" "DEMO/"   # nur Platte (Diskette 2 voll), NetBIOSCall/NetBios*
 mmd c:DOS/FONTS

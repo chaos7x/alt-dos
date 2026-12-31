@@ -714,6 +714,26 @@ Geprüft in QEMU alt gegen neu mit einem neuen Prüfprogramm (`tests/durchsicht/
 Werte: bisher rund 50 falsch oder nicht erreicht, jetzt keiner), mit den elf Win32-Reihen und allen
 Win16-Reihen, dazu beides für Win32 in 86Box (386DX/40 mit 4 MB und P3B-F).
 
+Teil 28 (31.12.2026), OS/2-Programme (OS/2 1.x im Textmodus):
+- Dateien: Wer hinter das Dateiende sprang und die Datei danach vergrößerte, bekam sie beim
+  nächsten Schreiben wieder gekürzt. Zwei Handles aus `DosDupHandle` haben wie bei OS/2 eine
+  gemeinsame Stelle. `DosOpen` mit einer Größe, die nicht auf den Datenträger passt, meldet das und
+  lässt nichts zurück; Attribute wie Nur-Lesen gelten auch für neu angelegte Dateien.
+- `DosCopy` auf einen vollen Datenträger meldet den Fehler und lässt keine halbe Datei liegen.
+- Lange Namen und der Stamm (`C:\`) wurden bei `DosQFileMode`, `DosQPathInfo`, `DosFindFirst` und
+  `DosCopy` nicht gefunden; Programme in Ordnern mit Leerzeichen starteten nicht.
+- Mehrere Threads: Warteten zwei zugleich auf Warteschlangen oder auf Kindprogramme, bekam einer
+  das Ergebnis des anderen. Ein ganz neuer Thread konnte sich für den ersten halten und das
+  Programm beenden. `DosGetPID` nannte in einem Thread eine falsche Prozessnummer, und
+  `DosExitCritSec` weckte auch Threads, die das Programm selbst angehalten hatte.
+- Kindprogramme erben Named Pipes. Das Infosegment zählt die Millisekunden (bisher immer 0).
+- Maus: `MouGetPtrPos` folgt dem Zeiger; ein Tastendruck während der Bewegung ging verloren.
+- Bildschirm: `VioGetAnsi` und `VioGetState` antworten richtig, `VioEndPopUp` nach einem Wechsel der
+  Zeilenzahl; `DosInsMessage` kürzt wie OS/2 mit Fehler 316; Größe einer CD in `DosQFSInfo`.
+
+Geprüft in QEMU und 86Box (386DX/40 mit 4 MB und P3B-F) mit dem neuen Prüfprogramm OS2DUR (alt 32 von
+57 Werten falsch, neu 0 von 61), die übrigen OS/2-Prüfprogramme unverändert.
+
 AT-DOS 6.8.2 zur Prüfung (Entscheidung des Nutzers, 29.12.2026: „Ja, beide als
 Testfassung“, zusammen mit 5.8.1): Zweig `6.8` = 6.8.1 plus die Härtung der
 Netzprogramme von `main` (7bc3923c, 22e220c8, 35d24f8e, 9ce95e76, 6bb10060),

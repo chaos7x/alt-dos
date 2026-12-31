@@ -392,6 +392,30 @@ Dateiangaben (DosOpen, DosMove, DosFindFirst, DosQPathInfo ...) sind
 weiter gemeinsam. Der Stapel eines OS/2-Programms ist oft nur 2 bis 4 KB
 groß, zwei Pfade zu 260 Byte passen dort nicht sicher hinein.
 
+### Durchsicht (31.12.2026)
+
+Funde in `docs/VERSIONEN.md` „Teil 28“. Regeln daraus:
+
+- Strukturen für Aufrufe, die warten, liegen auf dem Stapel des Rufers
+  (`DosReadQueue`, `DosCWait`, Zeitgeber, `DosFileLocks`), nie in den
+  gemeinsamen Daten.
+- Threads anlegen und anhalten nur mit `tid_lock` (`dosproc.c`). Ein Thread
+  ohne Eintrag in `tid_tab` wartet in `os2_tid`, solange die Sperre
+  gehalten wird, statt sich für den ersten zu halten. PID ist der Platz
+  des ersten Threads (`os2_pid`).
+- `DosDup` der FAPI gibt der Kopie eine eigene Stelle, OS/2 nicht:
+  `share` in `doscalls.c` gleicht sie vor jedem Zugriff an.
+- Suchmuster stehen ungekürzt hinter dem Verzeichnis (`find_split`).
+
+Weiter offen: die Semaphore von `DosReadQueue`/`DosPeekQueue` ohne Warten
+wird nicht freigegeben, wenn später ein Eintrag kommt; `DosSetPrty` wird
+angenommen und ändert nichts; `DosGetDateTime` zählt in 2 Sekunden
+(Hundertstel 0), die Millisekunden des Infosegments stimmen beim Aufruf
+von `DosGetInfoSeg` und laufen nicht von selbst weiter.
+
+Prüfen: `tests/os2/os2dur.c` (`\DEMO\OS2DUR.EXE`), mit voller Diskette, CD und
+Maus `tests/durchsicht/kern/os2.sh` (auf `main`).
+
 ## Stufen (Vorschlag)
 
 1. **Grundgerüst**: `os2/` mit DOSCALLS (Datei, Speicher, Prozess,
