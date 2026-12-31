@@ -113,7 +113,7 @@ Begründung in `tests/win16/abweich.txt`.
 | R_USER | Fenster, Klassen, Tastatur, Menüs, Symbole | 337 | 9 | 0 |
 | R_MSG | Nachrichtenfolgen (Fokus, Capture, MDI, Fensterlage) | 404 | 26 | 0 |
 | R_CTL | Standardsteuerelemente | 553 | 35 | 0 |
-| R_DLG | Dialog-Manager | 201 | 1 | 0 |
+| R_DLG | Dialog-Manager | 222 | 1 | 0 |
 | R_GDI | Zeichnen pixelgenau | 3.060 | 8 | 0 |
 | R_TXT | Text und Schriften | 606 | 12 | 0 |
 | R_MF | Metadateien | 312 | 1 | 0 |

@@ -640,6 +640,10 @@ PLAY, `EXCELCBT.CBT`, „Kurzübersicht“ beim ersten Start) endete deshalb mit
 Schutzverletzung, seit 6.8.2 und 5.8.1. Behoben; R_KR2 „OpenFile.Reopen.NULL“ stimmt mit
 Windows 3.11 überein, 86Box (386DX/40, 8 MB, Excel 5) zeigt den Fehler vorher und danach
 die Kurzübersicht. QEMU zeigt ihn nicht (Zugriff über den Selektor 0).
+Außerdem fehlte in den Meldungsfenstern von Excel 5 das Symbol (nie vorhanden): Excel nennt
+in der Vorlage nur die Nummer eines Systemsymbols und die Größe 0 × 0. Ein Symbol-Feld
+(SS_ICON) sucht jetzt auch bei den Systemsymbolen und ist immer 32 × 32 groß, `LoadIcon`
+liefert für ein fehlendes Symbol 0 (R_DLG „Symbol.*“, Soll aus Windows 3.11; nur QEMU).
 
 Teil 24 (31.12.2026), Schriften, Drucken und Standarddialoge der Oberfläche
 gegen ein echtes Windows 3.11:
