@@ -32,6 +32,20 @@ Durchsicht der Quellen (Teile 1 bis 31). Ein Push dorthin baut per CI nur die
 Testfassung `test-6.9` (Vorabversion), `v6.8.1` bleibt die neueste. Text:
 `docs/releases/6.9.md`. Fehlerbehebungen auf `main` und per
 `cherry-pick -x` auf `6.9`.
+Letzter Testlauf der 6.9 (31.12.2026, Stand 007d9c86, Build 3332):
+- QEMU, Setup-CD auf FAT32, HPFS und ext3, acht Disketten auf FAT16 mit 8 MB,
+  Update von 6.8.1 und 6.7.1 (alle Dateien wie im Bau, eigene Zeilen in
+  CONFIG.SYS und AUTOEXEC.CMD erhalten), Prüfung nach hartem Ausschalten.
+- Win16: alle Reihen 0 ungeklärt (ohne Arial, Times und Courier, die Fälle dazu
+  ausgelassen); Win32s und OS/2 wie die Sollwerte.
+- Office 4.2c von CD eingerichtet: Word mit eingebetteter Excel-Tabelle, Excel
+  und PowerPoint, jeweils getippt und gespeichert.
+- Prüfskripte aus `tests/durchsicht` (24 Läufe: CMD, Werkzeuge, Netz, SMB, SFTP,
+  Oberfläche, DOS-Box, Kernel, Packer, FAT, ext, HPFS, FDISK) ohne Befund.
+- 86Box: P3B-F (Setup-CD), 486/33 mit 16 MB, AHA-2940U, Matrox Millennium II und
+  AWE32 (Setup-CD samt Zusatz-Tools), 386DX/40 mit 4 MB, AHA-154xC und Cirrus
+  (acht Disketten); jeweils Oberfläche und DOS-Box.
+- Behoben: Cremetöne bei 256 Farben, langsamer erster Start auf ext3.
 Seit 28.12.2026 setzen die Treiber hängende Platten, Netzkarten und
 Diskettencontroller zurück und wiederholen (Abgleich mit Linux 6.12, Pakete B
 bis D, F, G und I: `docs/TREIBER.md` „Wenn ein Laufwerk hängt oder Fehler
