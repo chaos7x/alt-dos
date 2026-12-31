@@ -35,7 +35,7 @@ Fehlerbehebungen für 6.8 weiter auf `main`, auf Wort des Nutzers per
 `cherry-pick -x` auf `6.8`. Vorgesehen: `docs/FAHRPLAN.md` „6.9“.
 Zur Prüfung seit 31.12.2026: Zweig `6.9` = Stand von `main` nach der
 Durchsicht der Quellen (Teile 1 bis 31). Ein Push dorthin baut per CI nur die
-Testfassung `test-6.9` (Vorabversion), `v6.8.1` bleibt die neueste. Text:
+Testfassung `test-6.9` (Vorabversion), `v6.8.2` bleibt die neueste. Text:
 `docs/releases/6.9.md`. Fehlerbehebungen auf `main` und per
 `cherry-pick -x` auf `6.9`.
 Letzter Testlauf der 6.9 (31.12.2026, Stand 007d9c86, Build 3332):
@@ -833,14 +833,15 @@ Teil 31 (31.12.2026), kleine Werkzeuge, SFTP, DOS-Stub, ReelMagic, Gastagent:
 Geprüft in QEMU, alt gegen neu (`tests/durchsicht/werkzeug/klein.sh`, `netz/sftp.sh`,
 `packen/unterdos.sh`), dazu Gastagent und ein Film mit Ton. Nicht nachgestellt: gesperrte Netzdatei, zwei ReelMagic-Filme zugleich.
 
-AT-DOS 6.8.2 zur Prüfung (Entscheidung des Nutzers, 29.12.2026: „Ja, beide als
-Testfassung“, zusammen mit 5.8.1): Zweig `6.8` = 6.8.1 plus die Härtung der
+AT-DOS 6.8.2 ist fertig (als Testfassung seit 29.12.2026, Freigabe am
+31.12.2026, zusammen mit 5.8.1): Zweig `6.8` = 6.8.1 plus die Härtung der
 Netzprogramme von `main` (7bc3923c, 22e220c8, 35d24f8e, 9ce95e76, 6bb10060),
 keine neuen Funktionen. An 6.8 angepasst: `ssh.c` ohne Server, die Prüfung der
 Namen in `task_sftp.c`, die des DC in `task_logon.c` (auf `main` in
-`sftpc.c` bzw. `krbhost.c`). Ein Push auf `6.8` baut per CI nur die
-Testfassung `test-6.8.2` (Vorabversion); `v6.8.1` bleibt unverändert und die
-neueste. Freigabe erst auf Wort des Nutzers. Text: `docs/releases/6.8.2.md`.
+`sftpc.c` bzw. `krbhost.c`). Ein Push auf `6.8` baut per CI das
+Release `v6.8.2` (neueste, löscht `test-6.8.2`); `v6.8.1` und `v6.8` bleiben
+daneben stehen. Quellen wie Testfassung Build 3336 (5d8b2ced), danach nur CI
+und Doku. Text: `docs/releases/6.8.2.md`.
 Geprüft: QEMU gegen OpenSSH, Samba (SMB 2.1 und 3.1.1, falsches Kennwort,
 LOGON am DC und an einem falschen) und Testserver (SFTP-Namen, Weiterleitung,
 https), dieser Teil nicht in 86Box.

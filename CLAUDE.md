@@ -49,24 +49,23 @@ im selben Commit wie der Code nachziehen; gepusht wird direkt auf `main`.
 09.12.2026 – andere Sitzungen arbeiten parallel, z. B. an Netztreibern),
 vor dem Push noch einmal; gilt ebenso für `5.x`.
 
-## Aktueller Stand: AT-DOS 6.8.1 fertig (Zweig `6.8`, Release `v6.8.1`), Weiterarbeit auf `main` (6.10, Titel/VER seit 31.12.2026 „6.10“, `FAPI_VERSION` 0664h)
+## Aktueller Stand: AT-DOS 6.8.2 fertig (Zweig `6.8`, Release `v6.8.2`), Weiterarbeit auf `main` (6.10, Titel/VER seit 31.12.2026 „6.10“, `FAPI_VERSION` 0664h)
 
 **6.8 ist fertig** (Entscheidung des Nutzers, 28.12.2026: „Ja, jetzt
 freigeben“): Zweig `6.8` = Stand der Freigabe, **eingefroren**.
 **6.8.1 ist freigegeben** (Entscheidung des Nutzers, 28.12.2026): `v6.8`
 bleibt daneben stehen.
-**Seit 29.12.2026 steht auf `6.8` die 6.8.2 zur Prüfung** (Härtung der
-Netzprogramme, dazu be376fa3, 97288f6b, a974cc53, d905fb0b, 41dfaf81, fa8868a6, 004e8944, c57b0491): ein Push baut nur die Testfassung `test-6.8.2`, `v6.8.1`
-bleibt die neueste; Freigabe erst auf Wort des Nutzers.
-Gefundene Fehler auf `main` beheben und ohne Rückfrage per
-`cherry-pick -x` auf `6.8` (6.8.2) und `5.8` (5.8.1) übernehmen
-(Entscheidung des Nutzers, 29.12.2026). Geprüft nur in 86Box und QEMU, das steht so im
-Release-Text (`docs/releases/6.8.md`, `6.8.1.md`).
+**6.8.2 ist freigegeben** (entschieden am 31.12.2026, Härtung der Netzprogramme
+und Fehlerbehebungen): ein Push auf `6.8` baut das Release `v6.8.2` neu,
+`v6.8` und `v6.8.1` bleiben stehen.
+Weitere Korrekturen auf `main` sammeln und erst auf Wort des Nutzers als
+6.8.3 bzw. 5.8.2 mit Testfassung per `cherry-pick -x` übernehmen. Geprüft nur in 86Box und QEMU, das steht so im
+Release-Text (`docs/releases/6.8.md`, `6.8.1.md`, `6.8.2.md`).
 
 **6.9 in Prüfung** (seit 31.12.2026): Zweig `6.9` = `main` nach der
 Durchsicht der Quellen, ein Push dorthin baut nur `test-6.9`
 (Vorabversion). Fehlerbehebungen auf `main` und per `cherry-pick -x` auf
-`6.9` (dazu wie bisher `6.8` und `5.8`), nichts Neues. Freigabe als `v6.9`
+`6.9` (für 6.8.3 und 5.8.2 nur sammeln), nichts Neues. Freigabe als `v6.9`
 erst auf Wort des Nutzers.
 **6.10 auf `main`** (seit 31.12.2026): Neues kommt nur dorthin, nie auf `6.9`;
 `FAPI_VERSION` zählt Neben * 10, Vergleiche also mit 0664h, OEM „ATDOS610“
@@ -87,13 +86,14 @@ dorthin nur Fehlerbehebungen (per `cherry-pick -x` von `main`, bei Bedarf
 bisher; 5.6 ist mit freigegeben (`v5.6`, Zweig `5.6`), seit
 24.12.2026 auch 5.6.1 und 5.6.2 (`v5.6.1`, `v5.6.2`, derselbe Zweig),
 seit 26.12.2026 die 5.7 (`v5.7`, Zweig `5.7`, `--latest=false`), seit
-28.12.2026 die 5.8 (`v5.8`, Zweig `5.8`, ebenso, eingefroren).
+28.12.2026 die 5.8 (`v5.8`, Zweig `5.8`, ebenso, eingefroren), seit 31.12.2026
+die 5.8.1 (`v5.8.1`, derselbe Zweig).
 
 **6.7 ist fertig** (Entscheidung des Nutzers, 26.12.2026: „Beide
 freigeben“): Zweig `6.7` = Stand der Freigabe, **eingefroren**.
 **6.7.1 ist freigegeben** (Entscheidung des Nutzers, 27.12.2026): ein Push
 auf `6.7` baut das Release `v6.7.1` neu, `v6.7` bleibt stehen; vorher dort
-in build.yml `--latest=false` eintragen, neueste ist `v6.8.1`.
+in build.yml `--latest=false` eintragen, neueste ist `v6.8.2`.
 Weitere Korrekturen daher auf `main` sammeln und erst auf Wort des Nutzers
 als 6.7.2 mit Testfassung per `cherry-pick -x` auf `6.7`; Neues kommt nur auf `main`. `v6.6.2` ist
 nicht mehr die neueste: vor dem nächsten Push auf `6.6` dort in build.yml
