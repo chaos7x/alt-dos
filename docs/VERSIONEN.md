@@ -375,6 +375,22 @@ Windows 3.11 mit Sound Blaster 16:
 
 Geprüft in QEMU gegen Windows 3.11 mit der neuen Messreihe R_MM.
 
+Teil 28 (31.12.2026), OS/2-Programme (OS/2 1.x im Textmodus):
+- Dateien: Wer hinter das Dateiende sprang und die Datei danach vergrößerte, bekam sie beim
+  nächsten Schreiben wieder gekürzt. Zwei Handles aus `DosDupHandle` haben wie bei OS/2 eine
+  gemeinsame Stelle. `DosOpen` mit einer Größe, die nicht auf den Datenträger passt, meldet das und
+  lässt nichts zurück; Attribute wie Nur-Lesen gelten auch für neu angelegte Dateien.
+- Lange Namen und der Stamm (`C:\`) wurden bei `DosQFileMode`, `DosQPathInfo` und `DosFindFirst`
+  nicht gefunden; Programme in Ordnern mit Leerzeichen starteten nicht. `DosQFileInfo` meldet ein
+  ungültiges Handle, `DosQFSInfo` nennt bei einer CD keine Fantasiegröße mehr.
+- Das Infosegment zählt die Millisekunden (bisher immer 0).
+- Maus: `MouGetPtrPos` folgt dem Zeiger; ein Tastendruck während der Bewegung kam als Bewegung an.
+- Bildschirm: `VioGetAnsi` und `VioGetState` antworten richtig; `DosInsMessage` kürzt wie OS/2 mit
+  Fehler 316.
+
+Geprüft in QEMU mit dem Prüfprogramm OS2DUR (alt 25 von 43 Werten falsch, neu 0), dazu die übrigen
+OS/2-Prüfprogramme unverändert, und in 86Box (386DX/40 mit 4 MB).
+
 AT-DOS 5.8 freigegeben (Entscheidung des Nutzers, 28.12.2026: „Beide
 freigeben“, zusammen mit der 6.8.1): Zweig `5.8`, Quellen wie `test-5.8`
 Build 240.789 (070611aa), danach nur CI und Doku. Ein Push dorthin baut per

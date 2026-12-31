@@ -29,8 +29,6 @@
 #define ERROR_NO_PROC_SLOTS          89
 #define ERROR_NOT_OWNER              288
 
-unsigned my_ss(void);
-#pragma aux my_ss = 0x8C 0xD0 __value [__ax];   /* mov ax, ss */
 
 /* Ruft fn (far pascal, zwei Worte) mit DS = ds; rettet DS und BP */
 static void call2(void __far *fn, unsigned a1, unsigned a2, unsigned ds);
