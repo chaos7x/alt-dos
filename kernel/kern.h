@@ -605,7 +605,8 @@ unsigned __far vio_getcur(int s);                     /* Zeile << 8 | Spalte */
 void __far vio_mou_reg(unsigned buttons, unsigned irq);   /* Maus angemeldet    */
 void __far vio_mou_unreg(void);                           /* Maustreiber entladen */
 extern unsigned char mou_kind, mou_irqn;        /* INT 33h 24h           */
-void __far vio_mou_event(unsigned buttons, int dx, int dy);  /* aus dem Interrupt */
+unsigned __far vio_mou_event(unsigned fn, unsigned buttons, unsigned x);  /* DH_MOUEVENT.. */
+int __far vio_mou_at(int s, unsigned *x, unsigned *y);   /* DOS-Box: Stelle, 1 = neu */
 unsigned __far vio_mou_open(int s, int t);            /* -> Tasten, 0 = keine  */
 int __far vio_mou_read(int s, unsigned char *e, int peek);  /* 1 = Ereignis (10 Byte) */
 extern volatile unsigned char mou_new;  /* SEG_PTRHND: Mausereignis wartet */

@@ -1,0 +1,55 @@
+p vmmaus.com VMMAUS.COM
+w 9
+i start
+t dmesg
+w 2
+s dmesg
+t cls
+t \demo\mousetst
+w 2
+a 16384 16384
+a 100 100
+a 32767 32767
+a 16384 16384 left right wheel-down wheel-up
+i text
+s text
+k esc
+t cls
+t vmmaus
+w 9
+a 16384 16384 left
+a 8192 8192
+i boxtext
+s box1
+a 30000 30000
+s box2
+k spc
+w 2
+t vmmaus g
+w 4
+a 9000 9000
+i boxgrafik
+v 40 20
+v 0 0
+s box3
+v 30 10
+s box4
+k spc
+w 2
+v 4 4
+i zurueck
+a 16384 16384
+s kons
+t mode con lines=50
+a 32700 31000
+s l50
+t mode con lines=25
+t gui
+w 14
+a 1000 1000
+s gui1
+a 16384 16384
+s gui2
+a 32700 32700
+i gui
+s gui3

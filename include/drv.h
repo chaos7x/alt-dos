@@ -295,7 +295,7 @@ struct drv_req {
                                        BX = 0: abmelden -> AX = 1: geht nicht,
                                        eine Sitzung benutzt ihn (DRV_DEINIT
                                        dann ablehnen)                     */
-#define DRV_VERSION     0x010C      /* dieser Kopfdatei: Haupt << 8 | Neben.
+#define DRV_VERSION     0x010D      /* dieser Kopfdatei: Haupt << 8 | Neben.
                                        Neben steigt mit jedem neuen DRV_*,
                                        DH_* oder Feld, Haupt nur bei einem
                                        Bruch (docs/DDI.md)                */
@@ -391,7 +391,19 @@ struct gfx_xmode {
                                        oberen Byte von BX die Rasten des
                                        Mausrads (vorzeichenbehaftet, > 0 = zum
                                        Benutzer hin, nach unten). Ein Kernel
-                                       davor antwortet FFFFh und tut nichts */
+                                       davor antwortet FFFFh und tut nichts.
+                                       -> AX = 0, seit 6.10 (DDI 1.13, auch
+                                       DH_MOUEVENT) MOUR_ABS, wenn die Sitzung
+                                       vorn auch Stellen annimmt         */
+#define DH_MOUABS       57          /* 6.10 (DDI 1.13), wie DH_MOUEVENT2 fuer
+                                       Zeiger, die ihre Stelle nennen (virtuelle
+                                       Maschine, Tablett): CX = x, DX = y, 0-
+                                       FFFFh ueber das ganze Bild. -> AX = 0
+                                       oder MOUR_REL: die Sitzung vorn (DOS-Box
+                                       in Grafik) will Schritte, nur die Tasten
+                                       wurden uebernommen                */
+#define MOUR_REL        1
+#define MOUR_ABS        2
 #define DH_KBDLOCK      11          /* BX Bit 0 = 1: Tastatur-IRQ 1 maskieren
                                        (der Treiber spricht selbst mit dem
                                        Tastaturcontroller, z. B. PS/2-Maus

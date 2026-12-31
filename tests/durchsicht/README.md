@@ -49,6 +49,7 @@ teilen sich Zwischendateien).
 | `kern/zahlen.sh` | `DIR /O:D` nach 16 Uhr, lange MIDI-Spur, Warteschlange, unmögliches Datum | QEMU |
 | `kern/os2.sh NAME [dur wett maus alt]` | OS/2-1.x-Schicht: `OS2DUR` mit fast voller Diskette, CD und Maus, 3000 Threads nacheinander, die übrigen OS/2-Prüfprogramme | QEMU |
 | `kern/lader.sh` | DLL mit zehn Importen, Tabulatoren in der CONFIG.SYS, `TITLE` im Vollbild, Markieren mit der Maus | QEMU, Bilder ansehen |
+| `kern/vmmaus.sh NAME` | freie Maus der VM in Textsitzung, DOS-Box und Oberfläche; `OHNE=1` PC ohne die Schnittstelle | QEMU, `mice.txt` und Bilder ansehen |
 | `kern/netz.sh` | 40 Programmstarts vom Netzlaufwerk, offene Dateien am Server (braucht root und `samba`) | QEMU |
 | `gui/w16.sh NAME R_KRNL …` | einzelne Reihen der Win16-Testreihe nebeneinander (`MB=4`, `BPP=8`, `WININI=` eigene WIN.INI), Vergleich mit Windows 3.11 | QEMU |
 | `gui/w311ein.sh WINDOWS-ORDNER DOS1.img ZIEL` | richtet das eigene Windows 3.11 ohne Eingabe in QEMU ein (rund eine Minute): `win.img`, `boot.img` | QEMU |

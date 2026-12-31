@@ -53,9 +53,20 @@ Mauszeiger des Gastgebers, Rollen und Verschieben durch die Karte, Auflösungen 
 1920×1080, auch wenn das BIOS der VM sie nicht kennt. Ohne ihn läuft die
 Oberfläche über VESA. Einzelheiten in `docs/TREIBER.md`.
 
-Die VMware Tools gibt es für AT-DOS nicht: Die Maus wird in der VM gefangen
-(Strg+Befehl gibt sie frei), das Fenster ändert die Auflösung nicht, keine
-gemeinsamen Ordner; Dateien gehen über das Netz (SMB, FTP).
+## Maus
+
+Ab 6.10 wandert der Zeiger frei zwischen Mac und AT-DOS, `MOUSE.SYS` erkennt
+VMware selbst; beim Start steht dann „Zeiger wandert frei zwischen Wirt und
+AT-DOS“ (nachzulesen mit `DMESG`). Nur ein DOS-Programm in Grafik im Vollbild
+(Spiele, Windows 3.1) fängt ihn, sobald man hineinklickt, Strg+Befehl gibt ihn
+frei. In VMware selbst noch ungeprüft. Macht die Maus Ärger, in der
+`CONFIG.SYS` `DEVICE=MOUSE.SYS /NOVM` schreiben, dann ist alles wie bis 6.9:
+Die Maus wird in der VM gefangen.
+
+Die VMware Tools selbst gibt es für AT-DOS nicht: Das Fenster ändert die
+Auflösung nicht, keine gemeinsame Zwischenablage, keine gemeinsamen Ordner;
+Dateien gehen über das Netz (SMB, FTP). Was davon noch kommt, steht in
+`docs/FAHRPLAN.md` „VMware-Werkzeuge“.
 
 ## Wenn etwas nicht geht
 

@@ -545,10 +545,11 @@ Struktur; das macht `idc_call()` aus `usblib.h`. Wer gefunden werden
 will, muss vorher geladen sein. Er darf sich danach nicht mehr entladen
 lassen (`DRV_DEINIT` ablehnen).
 
-### DH_MOUREG, DH_MOUEVENT, DH_MOUEVENT2
+### DH_MOUREG, DH_MOUEVENT, DH_MOUEVENT2, DH_MOUABS
 
-Nummern 9, 10 und 52 · `DH_MOUREG` Auftrag und Nachlauf, die Ereignisse
-überall, `DH_MOUEVENT2` ab 6.8 (`DRV_VERSION` 0105h)
+Nummern 9, 10, 52 und 57 · `DH_MOUREG` Auftrag und Nachlauf, die Ereignisse
+überall, `DH_MOUEVENT2` ab 6.8 (`DRV_VERSION` 0105h), `DH_MOUABS` ab 6.10
+(010Dh)
 
 - `devhlp(DH_MOUREG, 0, art_tasten, irq)`: meldet die Maus an. Unteres
   Byte Zahl der Tasten, oberes die Art: 1 Bus, 2 seriell, 3 InPort,
@@ -559,6 +560,15 @@ Nummern 9, 10 und 52 · `DH_MOUREG` Auftrag und Nachlauf, die Ereignisse
   Das obere Byte sind Rasten mit Vorzeichen seit dem letzten Ereignis,
   > 0 zum Benutzer hin (runter). Ein Treiber ohne Rad bleibt bei
   `DH_MOUEVENT`; auf einem Kernel vor 6.8 gibt es nur dieses.
+- `devhlp(DH_MOUABS, y, tasten | rad << 8, x)`: für Zeiger, die ihre Stelle
+  nennen statt Schritte (Maus einer virtuellen Maschine, Tablett). `x` und
+  `y` laufen von 0 bis FFFFh über das ganze Bild, der Kernel rechnet sie auf
+  den Modus der Sitzung vorn um. Ergebnis 0 oder `MOUR_REL` (1): Vorn steht
+  eine DOS-Box in Grafik, die Schritte braucht, übernommen wurden nur die
+  Tasten. Kann das Gerät beides, schaltet der Treiber jetzt um.
+- `DH_MOUEVENT` und `DH_MOUEVENT2` geben seit 6.10 `MOUR_ABS` (2) zurück, wenn
+  die Sitzung vorn auch Stellen annimmt, sonst 0. Wer nur Schritte kennt,
+  übergeht das. Vorbild: `drivers/mouse.c` mit `drivers/chip/vmmouse.h`.
 
 ### DH_KBDLOCK, DH_KBDEVENT
 

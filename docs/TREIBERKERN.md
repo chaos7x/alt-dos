@@ -59,6 +59,7 @@ bleibt. Die Schnittstellen selbst beschreibt `docs/DDI.md`.
 | Cirrus GD5426 bis GD5480 (29.12.2026) | `chip/cl.h` | 6.x (`CIRRUS.SYS`, `CL.GDR`), 7.x (PCI ab GD5430) | 86Box P3B-F |
 | ATI Mach64 GX bis Rage XL (29.12.2026) | `chip/m64.h` | 6.x (`MACH64.SYS`, `M64.GDR`) | 86Box P3B-F |
 | VMware SVGA II (29.12.2026) | `chip/vmsvga.h` | 6.x (`VMSVGA.SYS`) | QEMU `-vga vmware`; VMware selbst nicht |
+| Freie Maus der VM (VMware, QEMU, 31.12.2026) | `chip/vmmouse.h` | 6.10 (`MOUSE.SYS`) | QEMU; VMware selbst nicht. Mit `-2` leer (32-Bit-Register) |
 | Tseng ET4000/W32, W32i, W32p (29.12.2026) | `chip/w32.h` | 6.x (`W32.SYS`, `W32.GDR`) | 86Box P3B-F, 386DX/40 |
 | 3dfx Voodoo Banshee, Voodoo3, Velocity (29.12.2026) | `chip/tdfx.h` | 6.x (`TDFX.SYS`, `TDFX.GDR`; Modus vom BIOS) | 86Box P3B-F, PCI und AGP |
 

@@ -198,7 +198,7 @@ REM wenn ein Fehler nicht zu berichtigen ist (/NOHALT = nur zaehlen)
 REM DEVICE=ECC.SYS
 @treiber MOUSE.SYS MAUS AN
 REM Maus: sucht PS/2, seriell, Bus. /PS2 /COM1 /COM2 /BUS legt fest,
-REM /NOWHEEL = ohne Mausrad
+REM /NOWHEEL = ohne Mausrad, /NOVM = auch in einer VM keine freie Maus
 DEVICE=MOUSE.SYS
 @treiber WSS.SYS TON ISA
 REM Windows Sound System (AD1848/CS4231), OPL. /A:530 /I:7 /D:1 von Hand

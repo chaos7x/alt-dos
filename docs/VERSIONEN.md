@@ -27,6 +27,8 @@ AT-DOS 6.10 (seit 31.12.2026 auf `main`, die 6.9 hat ihren eigenen Zweig):
 `VERSION` auf `main` steht auf 6.10 (`FAPI_VERSION` 0664h, OEM „ATDOS610“, der
 Punkt passt nicht in die acht Zeichen). VER zeigt dazu „FAPI-Version 6.100“.
 Vorgesehen: `docs/FAHRPLAN.md` „6.10“. Schon auf `main`:
+- Freie Maus unter VMware, QEMU und Proxmox (`docs/TREIBER.md` „Freie Maus“;
+  geprüft in QEMU, nicht in VMware).
 - `DosGetModName(0, b)` nennt auch FX-Programmen ihren eigenen Pfad.
 - Medienplayer `PLAYER.EXE` statt Medienwiedergabe `MEDIA.EXE`: Filme (MPEG-1, DivX 3,
   alte AVI-Formate), Musik, MIDI, Audio-CD (`docs/MEDIEN.md`).

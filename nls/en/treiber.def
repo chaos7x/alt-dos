@@ -132,7 +132,7 @@ REM Diagnostics. Loads only if ECC is enabled in the BIOS setup. Halts
 REM on an error that cannot be corrected (/NOHALT = count only)
 @treiber MOUSE.SYS
 REM Mouse: searches PS/2, serial, bus. /PS2 /COM1 /COM2 /BUS selects one,
-REM /NOWHEEL = no mouse wheel
+REM /NOWHEEL = no mouse wheel, /NOVM = no free mouse in a VM either
 @treiber WSS.SYS
 REM Windows Sound System (AD1848/CS4231), OPL. /A:530 /I:7 /D:1 by hand
 @treiber PAS16.SYS

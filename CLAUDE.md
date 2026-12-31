@@ -1239,7 +1239,7 @@ Was zu einer späteren Version gehört, nicht vorziehen, sondern nachfragen.
 | `docs/DDI.md` | Treiberschnittstellen je Klasse (Grafik-DDI `DISPLAY$`, Platte, Netz, Druck-DDI `*.PDR`, IFS-DDI 1.0): Regeln, Grundsatz „in 6.x festzurren“, Stand, Reihenfolge |
 | `docs/TREIBERKERN.md` | Kartenkerne für 5.x, 6.x und 7.x gemeinsam (Umbau freigegeben 27.12.2026): Kern `drivers/chip/`, Hülle je Linie, `hw.h`, Schnitt für Netz und SCSI, Stufen und Stand |
 | `docs/TREIBER.md` | VGA/VESA, Maus, IDE, SCSI, AHCI, VirtIO, Ton, Busdienste, APM/ACPI, DEVLOAD |
-| `docs/VMWARE.md` | AT-DOS in VMware Fusion: Einstellungen der VM, Einrichten, was fehlt (in VMware selbst ungeprüft) |
+| `docs/VMWARE.md` | AT-DOS in VMware Fusion: Einstellungen der VM, Einrichten, freie Maus (6.10, `chip/vmmouse.h`), was fehlt (in VMware selbst ungeprüft) |
 | `docs/USB.md` | USB 6.7: USB-DDI 1.0 (USBD, UHCI/OHCI/EHCI, USBSTOR, USBHID, USBSER, USBPRINT), IDC zwischen Treibern, Grenzen, Prüfung |
 | `docs/WERKZEUGE.md` | CMD („CMD wie NT und 4DOS“, 6.9: Blöcke, `CALL :Marke`, `2>`, Verlauf; Prüfung `tests/durchsicht/cmd/stapel.sh`), EDIT, FM, DISKMAN, DEVMGR (Geräte-Manager), CFGEDIT (CONFIG.SYS im Fenster), Packprogramme, Textwerkzeuge, BACKUP, AT, MEM, Stub |
 | `docs/CMD-FREECOM.md` | Befehle aus FreeCOM |

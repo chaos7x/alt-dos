@@ -52,7 +52,7 @@ die Klassen unten setzen darauf auf.
 
 **Version** (seit 6.7, 23.12.2026): `DH_VERSION` (48) liefert mit BX =
 `DHV_KERNEL` die Version des Kernels (wie `DosGetVersion`, 6.7 = 0646h),
-mit `DHV_DDI` die der Treiberschnittstelle (`DRV_VERSION`, heute 1.12).
+mit `DHV_DDI` die der Treiberschnittstelle (`DRV_VERSION`, heute 1.13).
 Kernel vor 6.7 antworten auf jede unbekannte Nummer FFFFh, auch hier: ein
 Treiber fragt also zuerst und nimmt bei FFFFh nur, was es schon in 6.6
 gab. Die Nebenversion steigt mit jedem neuen `DRV_*`, `DH_*` oder Feld.
@@ -701,6 +701,12 @@ Lage (Tablett, VirtIO-Eingabe) kommt ein **neuer** DevHlp hinten dazu.
 `DH_MOUEVENT` mit Mausrad: DL = Tasten, DH = Rasten mit Vorzeichen (> 0 zum
 Benutzer hin, also abwärts). Ein Treiber ohne Rad ruft weiter
 `DH_MOUEVENT`, das bleibt, wie es ist; ein Kernel vor 6.8 kennt 52 nicht.
+
+**Maus-DDI 1.2** (6.10, 31.12.2026, `DRV_VERSION` 1.13): `DH_MOUABS` (57) nimmt
+eine Stelle im Bild statt Schritten, und die drei Mausaufrufe sagen im
+Ergebnis, was die Sitzung vorn haben will (`MOUR_REL`, `MOUR_ABS`). Erster
+Benutzer ist `MOUSE.SYS` in virtuellen Maschinen (`docs/TREIBER.md` „Freie
+Maus“). Ältere Treiber übergehen das Ergebnis wie bisher.
 
 **Tastatur – `DH_KBDEVENT` 1.0 (festgeschrieben 21.12.2026).** Die
 Tastatur am Tastaturcontroller gehört weiter dem Kernel (IRQ 1,

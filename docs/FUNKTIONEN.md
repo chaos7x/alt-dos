@@ -114,6 +114,10 @@ Weiterarbeit der 286-Linie (freigegeben: `5.0` bis `5.8.2`, neueste: `v5.8.2`).
   CuteMouse-Erweiterung. Die rechte Taste öffnet in den eigenen Programmen,
   in Eingabefeldern und auf Titelleisten ein Kontextmenü
   (`docs/GUI-NATIV.md` „Mausrad und rechte Maustaste“)
+- Freie Maus in virtuellen Maschinen (6.10): Unter VMware, QEMU und Proxmox
+  wandert der Zeiger ohne Fangen zwischen AT-DOS und dem übrigen Bildschirm,
+  ohne Einstellung; nur DOS-Programme in Grafik im Vollbild fangen ihn wie
+  bisher (`docs/TREIBER.md` „Freie Maus“; geprüft in QEMU, nicht in VMware)
 - Grafische Oberfläche mit Windows-3.x-Programmen (6.x, erster Stand):
   `GUI Programm.EXE` startet die Oberfläche in einer Grafiksitzung (VGA
   640×480×16) und darin ein Win16-Programm. Seit 6.8 genügt in CMD der
@@ -3129,7 +3133,7 @@ ein Wechsel wird wie bei der Diskette erkannt (Partition 4 der ZIP-
 Disketten und Medien ohne Partitionstabelle gehen beide) – ebenso am
 Adaptec/BusLogic (`AHA154X.SYS`) und am Trantor T130B (`NCR5380.SYS`).
 `MOUSE.SYS` sucht eine PS/2-Maus (IRQ 12), dann eine serielle (Microsoft,
-Logitech mit dritter Taste) an COM1/COM2, zuletzt die Busmaus (Microsoft InPort an 23Ch/238h, Logitech an 23Ch; IRQ wird gesucht, `/IRQ:n` legt ihn fest) (`/PS2`, `/COM1`, `/COM2`, `/BUS` legt fest), seit 6.8 mit Mausrad (`/NOWHEEL` ohne), und meldet ihre Bewegungen
+Logitech mit dritter Taste) an COM1/COM2, zuletzt die Busmaus (Microsoft InPort an 23Ch/238h, Logitech an 23Ch; IRQ wird gesucht, `/IRQ:n` legt ihn fest) (`/PS2`, `/COM1`, `/COM2`, `/BUS` legt fest), seit 6.8 mit Mausrad (`/NOWHEEL` ohne), seit 6.10 frei beweglich in virtuellen Maschinen (`/NOVM` ohne), und meldet ihre Bewegungen
 dem Kernel; Programme lesen sie über MouOpen/MouReadEvent, der Zeiger ist
 eine invertierte Textzelle (`\DEMO\MOUSETST.EXE` zeigt die Ereignisse).
 In Sitzungen ohne eigenes Mausprogramm arbeitet die Maus wie gpm unter

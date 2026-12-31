@@ -381,6 +381,7 @@ unsigned __far kf_vio_mou_open(int s, int t);
 int __far kf_vio_mou_read(int s, unsigned char *e);
 void __far kf_vio_mou_show(int s, int on);
 unsigned __far kf_vio_mou_delta(int s, int *dx, int *dy);
+int __far vio_mou_at(int s, unsigned *x, unsigned *y);
 void __far kf_vio_mou_pos(int s, int row, int col);
 void __far kf_vio_mou_close(int s, int t);
 static unsigned cb_seg[NBOX], cb_ofs[NBOX];
@@ -1547,6 +1548,11 @@ unsigned __far v86_vsvc(int t, struct vdd_svc *k, unsigned dsel)
             kf_vio_mou_delta(s, &dx, &dy);
             w[0] = (unsigned)dx;
             w[1] = (unsigned)dy;
+            if (k->len >= 8 && vio_mou_at(s, (unsigned *)&dx, (unsigned *)&dy)) {
+                w[2] = (unsigned)dx;
+                w[3] = (unsigned)dy;
+                return 1;
+            }
             return 0;
         case VM_READ:
             if (!kf_vio_mou_read(s, ev))

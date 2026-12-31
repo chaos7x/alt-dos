@@ -471,6 +471,28 @@ Grafikschnittstelle endgültig fest (Abschnitt „Trennung von Kernel und Subsys
   der Bitstand des Dekoders (hinter einem I-Bild 17 Bit Zusatzkopf, dann auf das
   Byte aufrunden). So geprüft an 10.211 Bildern (am PC).
 
+#### VMware-Werkzeuge (Maus in 6.10 erledigt, Rest fest für eine 6.x)
+
+Entschieden am 31.12.2026: In die 6.10 kommt zuerst nur die freie Maus
+(erledigt, `docs/TREIBER.md` „Freie Maus“). Der Rest kommt fest in eine 6.x,
+die Nummer steht noch nicht fest; er darf auch zuerst in der 7.x entstehen und
+von dort zurückkommen. Noch kein Code:
+
+- **Uhrzeit** vom Wirt übernehmen, auch nach dem Aufwachen der VM.
+- **Sauber herunterfahren und neu starten** über das Menü von VMware (heute
+  nur für QEMU/Proxmox, `QEMUGA.EXE`).
+- **Text über die Zwischenablage** in beide Richtungen, Oberfläche und
+  Textsitzungen.
+- **Auflösung an das Fenster anpassen**: `VMSVGA.SYS` kann freie Größen schon
+  setzen, die Oberfläche müsste im Betrieb umschalten.
+
+Alle vier gehen über dieselbe Schnittstelle wie die Maus (Port 5658h), dazu
+deren zweiten Weg für Nachrichten (RPCI/TCLO); Vorlage sind die open-vm-tools
+(LGPL-2.1, Treiberteile GPLv2), Verfahren nachlesen, Code selbst schreiben.
+QEMU bildet diesen zweiten Weg nicht nach, prüfen lässt es sich also nur in
+VMware. Gemeinsame Ordner (HGFS) wären ein eigenes Dateisystem und deutlich
+mehr Arbeit, sie sind hier nicht dabei.
+
 #### 6.10: DOS-Spiele im Fenster (fest eingeplant)
 
 Entschieden am 31.12.2026: kommt in die 6.10, und zwar 320×200 mit 256 Farben

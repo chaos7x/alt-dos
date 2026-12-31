@@ -209,6 +209,32 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   `POWER SUSPEND` (echter Schlaf auf dem P3B-F) gehen Rad und rechte Taste
   weiter.
 
+- Freie Maus in virtuellen Maschinen (6.10, 31.12.2026): Unter VMware
+  (Fusion, Workstation, ESXi), QEMU und Proxmox fängt der Wirt den Zeiger
+  nicht mehr, er wandert frei zwischen dem Fenster der VM und dem übrigen
+  Bildschirm. `MOUSE.SYS` erkennt das selbst und meldet beim Start „Zeiger
+  wandert frei …“; `/NOVM` schaltet es ab. Gefragt wird nur, wenn CPUID einen
+  Hypervisor nennt oder eine Karte von VMware am PCI hängt; auf echten
+  Rechnern bleibt alles, wie es war.
+  - Weg: die „Hintertür“ von VMware am Port 5658h (Kern
+    `drivers/chip/vmmouse.h`, auch für 7.x; Ablauf nachgelesen in Linux
+    `vmmouse.c` und in QEMU). Die PS/2-Maus bleibt angemeldet, ihre Pakete
+    kündigen nur an, dass beim Wirt Ereignisse warten. Kommen 40 Pakete ohne
+    ein Ereignis oder meldet der Wirt einen Fehler, der sich nicht beheben
+    lässt, arbeitet der Treiber als gewöhnliche PS/2-Maus weiter.
+  - An den Kernel gehen Stellen statt Schritte (`DH_MOUABS`, `docs/DDI.md`
+    „Maus-DDI 1.2“), umgerechnet auf den Modus der Sitzung vorn. DOS-Programme
+    im Textmodus bekommen dieselbe Stelle (`VM_DELTA` mit x, y, `VMOUSE.SYS`).
+  - **DOS-Box in Grafik im Vollbild** (Spiele, Windows 3.1): Dort zählen
+    Schritte ohne Rand, also stellt der Treiber auf die PS/2-Maus um, und der
+    Wirt fängt den Zeiger wie früher. Zurück geht es mit der ersten Bewegung,
+    sobald wieder eine andere Sitzung vorn ist.
+  - Geprüft in QEMU mit `tests/durchsicht/kern/vmmaus.sh` (Textsitzung mit 25
+    und 50 Zeilen, DOS-Box in Text und Grafik, Oberfläche mit 16 Farben, dazu
+    True Color 1024×768 mit `VMSVGA.SYS`, 6000 Ereignisse hintereinander,
+    DEVLOAD), ohne Hintertür wie zuvor; in 86Box P3B-F (PS/2) und
+    386DX/40 (seriell) bewegt sich der Zeiger wie bisher. **In VMware selbst ungeprüft.**
+
 - Konsolenmaus wie gpm (Wunsch des Nutzers), erledigt: Hat in der
   Vordergrund-Sitzung niemand MouOpen gerufen, gehört die Maus dem Kernel
   (vio.c): Zeiger nach der ersten Bewegung, linke Taste ziehen markiert

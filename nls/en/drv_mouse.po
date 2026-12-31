@@ -51,3 +51,6 @@ msgstr "  PS/2 wheel mouse, IRQ 12\n"
 
 msgid "  Serielle Maus mit Rad an COM"
 msgstr "  Serial wheel mouse, COM"
+
+msgid "  Zeiger wandert frei zwischen Wirt und AT-DOS (VMware-Maus)\n"
+msgstr "  Pointer moves freely between host and guest (VMware mouse)\n"

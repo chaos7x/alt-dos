@@ -81,7 +81,8 @@ Darüber hinaus:
   1024×768 in Echtfarben (Karten von Matrox, Tseng, Cirrus, S3, ATI und
   3dfx helfen beim Zeichnen mit). Auch in modernen virtuellen Maschinen (QEMU,
   Proxmox, VirtualBox) läuft es, ab 6.10 mit jedem SCSI-Controller, den QEMU,
-  Proxmox und VMware anbieten, und mit NVMe-Platten.
+  Proxmox und VMware anbieten, und mit NVMe-Platten; der Mauszeiger wandert
+  dort dann frei zwischen AT-DOS und dem übrigen Bildschirm.
 - **Viele Dateisysteme**: neben FAT (wie MS-DOS und Windows 95) auch FAT32,
   HPFS (OS/2), Linux-Partitionen (ext2 und ext3 lesen und schreiben, ext4
   nur lesen), exFAT (nur lesen), CDs; lange Dateinamen.
