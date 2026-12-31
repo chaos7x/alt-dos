@@ -510,6 +510,7 @@ static void esort(void)                 /* Shellsort                     */
 static void list_size(void);
 static void pv_films(void);
 static void pv_kick(void);
+static void pv_hold(void);
 static void layout(void);
 static short startdrv(void);
 static void menu_marks(void);
@@ -1853,6 +1854,7 @@ static void run(const char *cmd)
 /* Datei p (OEM) oeffnen; arg: weitere Datei (Ablegen auf ein Programm) */
 static void open_file(const char *p, const char *arg)
 {
+    pv_hold();
     if (ext_is(p, progs)) {
         int q = 0;                              /* Leerzeichen im Pfad   */
         const char *s;
@@ -3259,7 +3261,7 @@ static struct pvent {
     DWORD size;
     char path[FAPI_PATHLEN];
 } pve[8];
-static WORD pvpid, pvuse;                 /* THUMB: PID, 0 = keins */
+static WORD pvpid, pvold, pvuse;          /* THUMB: PID, 0 = keins; beendetes */
 static struct pvent *pvjob;
 static short pvnew;                             /* Auswahl hat gewechselt */
 static short pvsel;                             /* ... seit dem letzten pv_tick */
@@ -3317,18 +3319,35 @@ static void pv_free(struct pvent *p)
         DosFreeSeg(p->seg);
     p->seg = 0;
 }
+static int pv_lives(WORD pid)                   /* laeuft dieses THUMB?  */
+{
+    struct fapi_proc q;
+    return pid && !FAPI_FAILED(DosProc(PROC_INFO, pid - 1, &q)) && q.state &&
+           q.name[0] == 'T' && q.name[1] == 'H' && q.name[2] == 'U';
+}
 static void pv_stop(void)                       /* THUMB beenden         */
 {
     struct fapi_proc q;
     if (!pvpid)
         return;
-    if (!FAPI_FAILED(DosProc(PROC_INFO, pvpid - 1, &q)) && q.state && q.name[0] == 'T' &&
-        q.name[1] == 'H' && q.name[2] == 'U')
+    if (pv_lives(pvpid)) {
         DosProc(PROC_KILL, pvpid - 1, &q);
+        pvold = pvpid;                          /* geht erst nach seinem */
+    }                                           /* laufenden Aufruf      */
     pvpid = 0;
     if (pvjob)
         pv_free(pvjob);
     pvjob = 0;
+}
+/* gleich startet ein Programm: es soll das Laufwerk fuer sich haben, die
+   Vorschau beginnt spaeter noch einmal */
+static void pv_hold(void)
+{
+    if (!pvjob)
+        return;
+    pv_stop();
+    pvnew = 1;
+    GuiSetTimer(hmain, PV_TIMER, 3000);
 }
 static void pv_start(void)                      /* fuer path2            */
 {
@@ -3383,7 +3402,6 @@ static void pv_tick(void)
 {
     struct dw *w = wof(active());
     struct pvent *p;
-    struct fapi_proc q;
     int want;
     if (!w) {
         GuiKillTimer(hmain, PV_TIMER);
@@ -3396,7 +3414,7 @@ static void pv_tick(void)
     p = want ? pv_find() : 0;
     if (pvjob) {
         if (PVT(pvjob)->state == TH_WAIT &&
-            (FAPI_FAILED(DosProc(PROC_INFO, pvpid - 1, &q)) || !q.state || q.name[0] != 'T') &&
+            !pv_lives(pvpid) &&
             PVT(pvjob)->state == TH_WAIT)       /* nicht gerade eben fertig */
             PVT(pvjob)->state = TH_FAIL;        /* ohne Ergebnis zu Ende */
         if (PVT(pvjob)->state != TH_WAIT) {
@@ -3411,6 +3429,12 @@ static void pv_tick(void)
         p = 0;                                  /* Versuch                    */
     }
     pvsel = 0;
+    if (want && !p && pv_lives(pvold)) {        /* nie zwei nebeneinander: am */
+        pvnew = 1;                              /* Netzlaufwerk teilen sie    */
+        GuiSetTimer(hmain, PV_TIMER, 200);      /* sich jeden Auftrag         */
+        return;
+    }
+    pvold = 0;
     if (want && !p) {
         pv_start();
         pvnew = 1;

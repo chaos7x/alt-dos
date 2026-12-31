@@ -254,6 +254,21 @@ so lange, wie er gedauert hat. Die Vorschau kommt dann erst nach rund 40 s.
 Beim Öffnen von DivX 3 in einer MPEG-Hülle liest `MPEG.RDR` nur noch rund 140 KB
 statt 1 MB.
 
+Es läuft nie mehr als ein THUMB: Der Datei-Manager wartet, bis das beendete
+wirklich weg ist, und hält die Vorschau an, wenn er selbst etwas öffnet (sie
+beginnt 3 s später neu). Vorher lebten abgebrochene weiter (`docs/BIGLOCK.md`,
+`kill_req`) und teilten sich mit dem Medienplayer jeden Auftrag ans
+Netzlaufwerk; der Film kam nicht in Gang, und das System sah hängend aus.
+
+### Lesen am Stück
+
+`MPEG.RDR` und `AVI.RDR` lesen über `codec/rd/rdfile.h`. Geht es der Reihe nach
+weiter, holt es bis zur nächsten 16-KB-Grenze voraus; nach einem Sprung nur, was
+verlangt ist. Vorher waren es zwei bis drei kleine Zugriffe je Paket, und am
+Netzlaufwerk kostet jeder einen ganzen Hin- und Rückweg: bei etwa 6 ms fehlten
+von 42 s Ton 19 s, jetzt nichts mehr (86Box, Pentium II 233, Video-CD-Film,
+signiertes SMB).
+
 ## Prüfung
 
 `tests/codec/video.sh` (Linux, `gcc -m32`, ffmpeg) erzeugt Filme und prüft den
