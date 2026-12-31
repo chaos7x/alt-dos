@@ -580,6 +580,13 @@ vertieften Feldern (main 258aa843) sind nicht dabei. QEMU mit 16 und 256
 Farben: Schema gewählt, nach Neustart erhalten, Menüs, Meldung, Dialoge; die
 Win16-Testreihe (RUNALL) ist in beiden Farbtiefen gleich wie vorher.
 
+**Gesamttest auf dem 286** (31.12.2026, 86Box mr286 mit AHA-154xC, Build
+240.344): Stapelsprache wie in QEMU (4 MB); Netzdruck über NE2000 roh, LPD
+und IPP bytegleich; mit 2 MB 257 Dateien kopiert, FC, DD und CHKDSK ohne
+Fehler; mit 16 MB und 256 Farben „Redmond“, Reversi mit Gegenzug,
+Minesweeper (nur Start), Datei-Manager, CLIPTEST samt Win16-Gegenstelle ohne
+Fehler. Kein echter Drucker, keine echte Karte.
+
 ## 5.8 (Weiterarbeit auf `5.x`, seit 25.12.2026)
 
 Entscheidung des Nutzers, 25.12.2026: 5.7 und 6.7 sind eingefroren, Neues

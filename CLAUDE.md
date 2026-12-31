@@ -2307,6 +2307,10 @@ dazu der Prüffall und die Referenz zu `DosGetEnv`); in 5.8.1 und 6.8.2 noch so.
 (380) erledigt 31.12.2026 (5.9, auch `5.8`) – Löschen auf verschlüsselten Netzlaufwerken
 (main 59bc9e5d: `setinfo` in task_smbcli.c).
 (381) erledigt 31.12.2026 (5.9) – Lautstärken merken (main b6e09195, `include/mixini.h`).
+(382) offen (auch 5.8 und `main`) – nach Alt+Druck bleibt die Menüleiste aktiv: die Tastatur
+schickt B8 38 54 … D4 B8 38, das erste B8 sieht aus wie ein einzelnes Alt (`alt_only` in
+kernel/kbd.c). Eine Sperre nur nach dem Loslassen von Druck reicht nicht; das einzelne Alt
+müsste zwei Takte warten, ob 38 54 folgt.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
