@@ -223,6 +223,7 @@ static void npow(struct num *r, const struct num *a, const struct num *b)
 {
     static struct num x, y;
     WORD e = 0, i;
+    BYTE kehr;
     for (i = ND - sc; i < ND; i++)              /* gebrochen: ueber ln   */
         if (b->d[i]) { npowf(r, a, b); return; }
     for (i = 0; i < ND - sc; i++) {
@@ -233,12 +234,17 @@ static void npow(struct num *r, const struct num *a, const struct num *b)
     ncopy(&x, a);
     nzero(&y);
     y.d[ND - sc - 1] = 1;                       /* 1                     */
+    kehr = b->neg;
+    if (kehr && ucmp(a, &y) < 0) {              /* 0,1^-5 = 10^5: erst   */
+        ndiv(&x, &y, a);                        /* der Kehrwert, sonst   */
+        kehr = 0;                               /* bleiben keine Stellen */
+    }
     while (e && !err) {                         /* Quadrieren und Multiplizieren */
         if (e & 1) nmul(&y, &y, &x);
         e >>= 1;
         if (e) nmul(&x, &x, &x);
     }
-    if (b->neg && !err) {
+    if (kehr && !err) {
         nzero(&x);
         x.d[ND - sc - 1] = 1;
         ndiv(&y, &x, &y);
@@ -755,6 +761,8 @@ static void apply(char o, struct num *a, const struct num *b)
     else if (o == '^') npow(a, a, b);
     else if (o == 'M') nmod(a, b);
     else bitop(o, a, b);
+    if (base != 10 && !err)
+        trunc(a);                       /* Hex, Oct, Bin: ganze Zahlen   */
 }
 /* zusammenfassen, solange oben ein Operator mit Vorrang >= p steht
    (p = 0: alles bis zur Klammer) */
@@ -815,9 +823,13 @@ static void show(void)
 static void binop(char c)
 {
     if (!have) {                                /* zwei Operatoren: ersetzen */
-        if (no && ost[no - 1] != '(')
-            ost[no - 1] = c;
-        return;
+        if (no && nv && ost[no - 1] != '(') {
+            no--;                               /* neu einordnen: 3-4*+5 */
+            ncopy(&cur, &vst[--nv]);
+        } else if (c == '-')
+            nzero(&cur);                        /* (-5                   */
+        else
+            return;
     }
     push_cur();
     have = 0;
@@ -1105,12 +1117,24 @@ static void copy_disp(void)
 static void paste(void)
 {
     static char t[200];
-    WORD n = DosClipGet(0, t, sizeof(t) - 1), i;
+    WORD n = DosClipGet(0, t, sizeof(t) - 1), i, first = 1;
+    BYTE neg = 0;                               /* Vorzeichen steht aus  */
     if (FAPI_FAILED(n)) return;
     if (n > sizeof(t) - 1) n = sizeof(t) - 1;
     for (i = 0; i < n; i++) {                   /* Zeichen wie getippt   */
         char c = t[i];
-        if (c == '.') continue;                 /* Tausenderpunkte       */
+        if (c == '.' || c == ' ') continue;     /* Tausenderpunkte       */
+        if (c == '-' && i + 1 < n && ((t[i + 1] >= '0' && t[i + 1] <= '9') || t[i + 1] == ',') &&
+            (!have || (first && fresh && !nv))) {
+            neg = 1;                            /* -5 statt "minus 5"    */
+            first = 0;
+            continue;
+        }
+        first = 0;
+        if (neg && (c < '0' || c > '9') && c != ',') {
+            key('N');
+            neg = 0;
+        }
         if (c == '\r' || c == '\n') { key('='); continue; }
         if (base == 16 && ((c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F')))
             { key((char)((c & 15))); continue; }
@@ -1118,6 +1142,7 @@ static void paste(void)
             c == '*' || c == '/' || c == '^' || c == '(' || c == ')' || c == '=' || c == '%')
             key(c);
     }
+    if (neg) key('N');
 }
 
 static long mainproc(HWND h, WORD m, WORD wp, DWORD lp)

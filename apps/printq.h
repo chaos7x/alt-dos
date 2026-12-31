@@ -120,6 +120,11 @@ static unsigned read_q(void)
 }
 
 /* Zeile zerlegen: Geraet (bis 7 Zeichen), Pfad, Titel (ohne Zeilenende) */
+/* PRN ist LPT1: sonst haelt PRINT /H:LPT1 einen Auftrag an PRN nicht auf */
+static const char *pq_dev(const char *d)
+{
+    return up(d[0]) == 'P' && up(d[1]) == 'R' && up(d[2]) == 'N' && (!d[3] || d[3] == ':') ? "LPT1" : d;
+}
 static void pq_split(const char *l, char *dev, char *file, unsigned fmax,
                      char *title, unsigned tmax)
 {
@@ -128,6 +133,10 @@ static void pq_split(const char *l, char *dev, char *file, unsigned fmax,
         if (i < 7)
             dev[i] = l[i];
     dev[i < 7 ? i : 7] = 0;
+    if (pq_dev(dev) != dev) {
+        dev[0] = 'L'; dev[1] = 'P'; dev[2] = 'T'; dev[3] = '1';
+        dev[4] = 0;
+    }
     if (l[i] == ' ')
         i++;
     for (k = 0; l[i] && l[i] != '|' && l[i] != '\r' && l[i] != '\n'; i++)
@@ -156,6 +165,7 @@ static int pq_spooled(const char *file)
 static int pq_held(const char *dev)
 {
     unsigned h = pq_open(hpath, 0), n = 0, i, k;
+    dev = pq_dev(dev);
     if (!FAPI_FAILED(h)) {
         n = DosRead(h, pq_hld, sizeof(pq_hld) - 1);
         if (FAPI_FAILED(n))
@@ -181,6 +191,7 @@ static void pq_hold(const char *dev, int on)
 {
     unsigned h, i, o = 0, s, k;
     static char nb[128];
+    dev = pq_dev(dev);
     pq_held(dev);                       /* liest pq_hld                  */
     for (i = 0; pq_hld[i]; ) {          /* alle anderen behalten         */
         while (pq_hld[i] == ' ' || pq_hld[i] == '\r' || pq_hld[i] == '\n')

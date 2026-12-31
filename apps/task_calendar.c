@@ -1454,6 +1454,7 @@ void main(void)
     layout();
     title();
     if (a1[0]) {
+        show_day(d, 1);                 /* bleibt, wenn die Datei fehlt  */
         GuiOemToAnsi(a1, line);
         open_file(line);
     } else

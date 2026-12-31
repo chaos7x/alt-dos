@@ -254,7 +254,7 @@ int LoadCards(const char *filename)
         if (_lread(hf, w, 4) != 4) goto ende;
         if (w[0]) { ret = -1; goto ende; }
         n = w[1];
-        if (n > 0x7000) goto ende;
+        if (n > MAX_CARD_TEXT) goto ende;
         node = CreateCardNode((char *)ent + INDEX_TEXT_OFFSET, NULL);
         if (!node) goto ende;
         node->next = neu;
