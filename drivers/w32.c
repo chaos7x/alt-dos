@@ -134,6 +134,19 @@ static int idle(void)
     return 0;
 }
 
+/* Grundstellung, einmal je Modus; die Einheit muss stehen. 32h Bit 0: sie
+   haelt die CPU an, wenn Bilddaten schneller kommen, als sie zeichnet - ohne
+   das gehen auf der echten Karte welche verloren. 34h Bit 2: Ausweg aus einer
+   Verklemmung (X.Org tseng, MIT) */
+static void acl_init(void)
+{
+    ACL(0x35) = 0x0E;
+    ACL(0x34) = 0x04;
+    ACL(0x35) = 0;
+    ACL(0x9D) = 0;
+    ACL(0x32) = 0x01;
+}
+
 /* Fenster 0 auf die letzten 4 KB des Bildspeichers, ohne ACL */
 static void win0(void)
 {
@@ -280,6 +293,8 @@ static unsigned setup(void)
     ACL(0x00) = (unsigned char)(t ^ 0x50);      /* aendern, vergleichen   */
     bad = ACL(0x00) != (unsigned char)(t ^ 0x50);
     ACL(0x00) = t;
+    if (!bad && !idle())
+        acl_init();
     mmu_off();
     if (bad)
         return DRV_ERR_IO;
