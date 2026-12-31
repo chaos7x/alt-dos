@@ -392,6 +392,7 @@ static void pic(HDC dc, HDC m, const RECT FAR *r, short x, short y)
     if (l < rr && t < b)
         BitBlt(dc, l, t, rr - l, b - t, m, l - x, t - y, 0x00CC0020UL);
 }
+int desk_pat(void) { return pat_on; }
 void desk_paint(HDC dc, struct clip FAR *c, BYTE col)
 {
     short k, x, y, fx = 0, fy = 0, full;
