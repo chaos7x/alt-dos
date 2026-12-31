@@ -39,6 +39,7 @@
 #define ID_TWO      22
 #define ID_FULL     23
 #define ID_TC       24
+#define ID_CINFO    25                  /* Codec-Informationen               */
 #define ID_INFO     30
 
 #define BH      26                      /* Hoehe der Leiste                  */
@@ -50,7 +51,7 @@
 #define B_VOL   8
 
 static const char app[] = "Medienplayer";
-static HWND hmain, hpic, hbar;
+static HWND hmain, hpic, hbar, hinfo;  /* hinfo: Codec-Informationen        */
 static HMENU hmenu, mplay, mview, mfile;
 static HBRUSH bface, bdark;
 static HFONT font;
@@ -413,6 +414,8 @@ static void bar_show(unsigned char on)
 static void fullscreen(void)
 {
     if (!full_) {
+        if (hinfo)
+            GuiDestroyWindow(hinfo);
         GuiGetWindowRect(hmain, &rwin);
         wstyle = GuiGetWindowLong(hmain, GWL_STYLE);
         full_ = 1;
@@ -637,9 +640,410 @@ static void ask_goto(void)
     }
     go(ms);
 }
+/* ---- Codec-Informationen -------------------------------------------------
+   Eigenes Fenster neben dem Film. Zweimal in der Sekunde neu zusammengestellt,
+   gezeichnet werden nur die Zeilen, die sich geaendert haben */
+#define IW      400                     /* Fenster innen                     */
+#define IX      130                     /* zweite Spalte                     */
+#define NROW    30
+struct row { const char *l; char v[72]; };      /* v leer: Ueberschrift      */
+static struct row rows[NROW], nrow_;
+static unsigned char nrows;
+static HFONT fbold;
+static short lh;                        /* Zeilenhoehe                       */
+
+static const struct { char id[5]; const char *name; } cnames[] = {
+    { "mpg1", "MPEG-1 Video" }, { "div3", "DivX 3 (MS-MPEG-4 v3)" },
+    { "mp42", "MS-MPEG-4 v2" }, { "cvid", "Cinepak" }, { "cram", "Microsoft Video 1" },
+    { "mrle", "Microsoft RLE" }, { "dib ", "unkomprimiert\0" },
+    { "mp01", "MPEG Layer 1" }, { "mp02", "MPEG Layer 2 (MP2)" },
+    { "mp03", "MPEG Layer 3 (MP3)" }, { "mp1 ", "MPEG Layer 1" },
+    { "mp2 ", "MPEG Layer 2 (MP2)" }, { "mp3 ", "MPEG Layer 3 (MP3)" },
+    { "mpa ", "MPEG Audio" }, { "aac ", "AAC" }, { "alac", "Apple Lossless (ALAC)" },
+    { "flac", "FLAC" }, { "vorb", "Vorbis" }, { "opus", "Opus" }, { "ac3 ", "Dolby Digital (AC-3)" },
+    { "wma ", "Windows Media Audio" }, { "wma1", "Windows Media Audio 1" },
+    { "wma2", "Windows Media Audio 2" }, { "pcm ", "PCM" }, { "pcmb", "PCM (Big Endian)" },
+    { "msad", "Microsoft ADPCM" }, { "imaw", "IMA ADPCM" }, { "alaw", "G.711 A-law" },
+    { "ulaw", "G.711 \xB5-law" }, { "", 0 }
+};
+static void num(char *d, unsigned long v)
+{
+    char b[12];
+    unsigned i = 11;
+    b[i] = 0;
+    do {
+        unsigned long q = muldiv(v, 1, 10);
+        b[--i] = (char)('0' + (unsigned)(v - muldiv(q, 10, 1)));
+        v = q;
+    } while (v);
+    scat(d, b + i, sizeof(rows[0].v));
+}
+/* v / 10^k mit k Stellen hinter dem Komma */
+static void frac(char *d, unsigned long v, unsigned k)
+{
+    unsigned p = k == 2 ? 100 : 10, r;
+    unsigned long q = muldiv(v, 1, p);
+    char b[4];
+    num(d, q);
+    r = (unsigned)(v - muldiv(q, p, 1));
+    b[0] = ',';
+    if (k == 2)
+        two(b + 1, r);
+    else {
+        b[1] = (char)('0' + r);
+        b[2] = 0;
+    }
+    scat(d, b, sizeof(rows[0].v));
+}
+static void add(char *d, const char *s)
+{
+    scat(d, s, sizeof(rows[0].v));
+}
+static char *line_(const char *l)       /* naechste Zeile beginnen           */
+{
+    nrow_.l = l;
+    nrow_.v[0] = 0;
+    return nrow_.v;
+}
+/* fertige Zeile einsetzen; Ueberschriften und Zeilen mit Inhalt */
+static void put_row(unsigned *n, unsigned char head)
+{
+    struct row *r = &rows[*n];
+    RECT q;
+    unsigned i;
+    if (*n >= NROW || !head && !nrow_.v[0])
+        return;
+    for (i = 0; r->v[i] && r->v[i] == nrow_.v[i]; i++)
+        ;
+    if (r->l != nrow_.l || r->v[i] != nrow_.v[i]) {
+        r->l = nrow_.l;
+        scopy(r->v, nrow_.v, sizeof(r->v));
+        q.left = 0;
+        q.right = IW;
+        q.top = 6 + *n * lh;
+        q.bottom = q.top + lh;
+        if (hinfo)
+            GuiInvalidateRect(hinfo, &q, 0);
+    }
+    ++*n;
+}
+static void codec_name(unsigned *n, unsigned long f)
+{
+    char id[5], *d = line_("Codec");
+    unsigned i, k;
+    for (i = 0; i < 4; i++)
+        id[i] = ((char *)&f)[i];
+    id[4] = 0;
+    for (i = 0; cnames[i].name; i++) {
+        for (k = 0; k < 4 && cnames[i].id[k] == id[k]; k++)
+            ;
+        if (k == 4)
+            break;
+    }
+    if (cnames[i].name) {
+        add(d, cnames[i].name);
+        add(d, ", ");
+    }
+    for (k = 3; k && id[k] == ' '; k--)
+        id[k] = 0;
+    add(d, id);
+    put_row(n, 0);
+}
+static void kbit(unsigned *n, unsigned long b)
+{
+    char *d = line_("Bitrate");
+    if (!b)
+        return;
+    num(d, muldiv(b + 500, 1, 1000));
+    add(d, " kbit/s");
+    put_row(n, 0);
+}
+static void module(unsigned *n, const char *l, const char *name, unsigned mod)
+{
+    char *d = line_(l);
+    add(d, name);
+    if (mod < cs_nmod) {
+        add(d, " (");
+        add(d, cs_mods[mod].file);
+        add(d, ")");
+    }
+    put_row(n, 0);
+}
+static void info_rows(void)
+{
+    static unsigned long bps;           /* Ton: weiss manchmal erst der Dekoder */
+    unsigned n = 0, w, h;
+    unsigned long r;
+    char *d;
+    if (!open_) {
+        line_("Keine Datei ge\xF6" "ffnet.");
+        put_row(&n, 1);
+    } else {
+        line_("Datei");
+        put_row(&n, 1);
+        d = line_("Name");
+        add(d, name);
+        put_row(&n, 0);
+        if (med.rname[0])
+            module(&n, "Dateileser", med.rname, med.rmod);
+        d = line_("L\xE4nge");
+        if (med.total) {
+            hms(d, med.total, med.total >= 3600000UL);
+            put_row(&n, 0);
+        }
+        d = line_("Gr\xF6\xDF" "e");
+        if (med.fsize) {
+            if (med.fsize < 1048576UL) {
+                num(d, (med.fsize + 1023) >> 10);
+                add(d, " KB");
+            } else {
+                frac(d, muldiv(med.fsize, 10, 1048576UL), 1);
+                add(d, " MB");
+            }
+            if (med.total) {
+                add(d, ", ");
+                num(d, muldiv(med.fsize, 8, med.total));
+                add(d, " kbit/s");
+            }
+            put_row(&n, 0);
+        }
+        if (med.ntracks > 1) {
+            d = line_("Spuren");
+            num(d, med.ntracks);
+            put_row(&n, 0);
+        }
+        if (med.vt.kind == RK_VIDEO) {
+            line_("Bild\0");
+            put_row(&n, 1);
+            codec_name(&n, med.vt.format);
+            if (med.verr) {
+                d = line_("Dekoder");
+                add(d, "fehlt oder nimmt den Film nicht an");
+                put_row(&n, 0);
+            } else
+                module(&n, "Dekoder", med.va.head.name, med.vmod);
+            w = med.vt.width ? (unsigned)med.vt.width : med.pic.w;
+            h = med.vt.height ? (unsigned)med.vt.height : med.pic.h;
+            d = line_("Aufl\xF6sung");
+            num(d, w);
+            add(d, "\xD7");
+            num(d, h);
+            if (pw && (unsigned)pw != w) {
+                add(d, ", gezeigt als ");
+                num(d, pw);
+                add(d, "\xD7");
+                num(d, ph);
+            }
+            put_row(&n, 0);
+            d = line_("Bildrate");
+            if (med.vt.fnum && med.vt.fden) {
+                r = muldiv(med.vt.fnum, 100, med.vt.fden);
+                if (r == muldiv(muldiv(r, 1, 100), 100, 1))
+                    num(d, muldiv(r, 1, 100));
+                else
+                    frac(d, r, 2);
+                add(d, " Bilder/s");
+            } else
+                add(d, "wechselnd");
+            put_row(&n, 0);
+            kbit(&n, med.vt.bitrate);
+        }
+        if (med.at.kind == RK_AUDIO || !med.rname[0]) {
+            line_("Ton\0\0");
+            put_row(&n, 1);
+            if (!med.rname[0]) {
+                d = line_("Codec");
+                add(d, med.items ? "Audio-CD" : "MIDI");
+                put_row(&n, 0);
+                if (med.items) {
+                    d = line_("Format");
+                    add(d, "44100 Hz, Stereo, 16 Bit");
+                    put_row(&n, 0);
+                }
+            } else {
+                codec_name(&n, med.at.format);
+                if (med.aerr) {
+                    d = line_("Dekoder");
+                    add(d, "fehlt oder nimmt den Ton nicht an");
+                    put_row(&n, 0);
+                } else
+                    module(&n, "Dekoder", med.aa.head.name, med.amod);
+                d = line_("Format");
+                r = med.at.rate;
+                w = (unsigned)med.at.chans;
+                if (!med.heard)
+                    bps = 0;
+                else if (med.hasa) {
+                    if (!w)
+                        w = (unsigned)med.aa.req->chans;
+                    if (!bps)
+                        bps = med.aa.req->bitrate;
+                }
+                if (r) {
+                    num(d, r);
+                    add(d, " Hz");
+                }
+                if (w) {
+                    add(d, ", ");
+                    if (w > 2) {
+                        num(d, w);
+                        add(d, " Kan\xE4le");
+                    } else
+                        add(d, w == 1 ? "Mono" : "Stereo");
+                }
+                if (med.at.bits) {
+                    add(d, ", ");
+                    num(d, med.at.bits);
+                    add(d, " Bit");
+                }
+                put_row(&n, 0);
+                d = line_("Sprache");
+                add(d, med.at.lang);
+                put_row(&n, 0);
+                kbit(&n, med.at.bitrate ? med.at.bitrate : bps);
+            }
+        }
+        if (med.hasv || med.hasa) {
+            line_("Wiedergabe");
+            put_row(&n, 1);
+            if (med.hasv) {
+                d = line_("Bild Nr.");
+                num(d, med.cur + 1);
+                add(d, " von ");
+                num(d, med.frames);
+                put_row(&n, 0);
+                d = line_("Ausgelassen");
+                num(d, med.dropped);
+                put_row(&n, 0);
+            }
+            if (med.hasa) {
+                d = line_("Tonl\xFC" "cken");
+                num(d, med.gaps);
+                put_row(&n, 0);
+            }
+        }
+    }
+    if (n != nrows) {                   /* andere Datei: Hoehe anpassen      */
+        nrows = (unsigned char)n;
+        if (hinfo) {
+            RECT a, c;
+            GuiGetWindowRect(hinfo, &a);
+            GuiGetClientRect(hinfo, &c);
+            GuiSetWindowPos(hinfo, 0, 0, 0, a.right - a.left,
+                            a.bottom - a.top - c.bottom + n * lh + 12, SWP_NOMOVE | SWP_NOZORDER);
+            GuiInvalidateRect(hinfo, 0, 1);
+        }
+    }
+}
+static void info_paint(HDC dc, const RECT *u)
+{
+    unsigned i;
+    RECT r;
+    GuiSetTextColor(dc, GuiGetSysColor(18));
+    GuiSetBkMode(dc, 1);                /* TRANSPARENT                       */
+    for (i = 0; i < nrows; i++) {
+        unsigned char head = !rows[i].v[0];
+        r.top = 6 + i * lh;
+        r.bottom = r.top + lh;
+        if (r.bottom <= u->top || r.top >= u->bottom)
+            continue;
+        r.left = 0;
+        r.right = IW;
+        GuiFillRect(dc, &r, bface);
+        GuiSelectObjectB(dc, head ? fbold : font);
+        GuiTextOut(dc, head ? 8 : 20, r.top + 1, rows[i].l, slen(rows[i].l));
+        r.left = IX;
+        r.right = IW - 8;
+        if (!head) {
+            r.top++;
+            GuiDrawTextB(dc, rows[i].v, -1, &r, DT_SINGLELINE | DT_NOPREFIX);
+        }
+    }
+    GuiSelectObjectB(dc, font);
+}
+static long infoproc(HWND h, WORD m, WORD wp, DWORD lp)
+{
+    PAINTSTRUCT ps;
+    RECT r;
+    HDC dc;
+    switch (m) {
+    case WM_PAINT:
+        dc = GuiBeginPaint(h, &ps);
+        r = ps.rcPaint;
+        info_paint(dc, &r);
+        GuiEndPaint(h, &ps);
+        return 0;
+    case WM_ERASEBKGND:
+        GuiGetClientRect(h, &r);
+        GuiFillRect(wp, &r, bface);
+        return 1;
+    case WM_KEYDOWN:                    /* alles andere bedient den Film     */
+        if (wp == VK_ESCAPE)
+            GuiDestroyWindow(h);
+        else
+            GuiSendMessage(hmain, m, wp, lp);
+        return 0;
+    case WM_DESTROY:
+        hinfo = 0;
+        GuiCheckMenuItem(hmenu, ID_CINFO, 0);
+        return 0;
+    }
+    return GuiDefWindowProc(h, m, wp, lp);
+}
+static void info_toggle(void)
+{
+    RECT w;
+    TEXTMETRIC tm;
+    LOGFONT lf;
+    HDC dc;
+    short x, y, cx, cy, sx = GuiGetSystemMetrics(SM_CXSCREEN), sy = GuiGetSystemMetrics(1);
+    if (hinfo) {
+        GuiDestroyWindow(hinfo);
+        return;
+    }
+    if (full_)
+        return;
+    if (!lh) {
+        dc = GuiGetDC(hmain);
+        GuiSelectObjectB(dc, font);
+        GuiGetTextMetrics(dc, &tm);
+        GuiReleaseDC(hmain, dc);
+        lh = tm.tmHeight + 3;
+        for (cx = 0; cx < sizeof(lf); cx++)
+            ((char *)&lf)[cx] = 0;
+        lf.lfHeight = tm.tmHeight;
+        lf.lfWeight = 700;
+        scopy(lf.lfFaceName, "MS Sans Serif", sizeof(lf.lfFaceName));
+        fbold = GuiCreateFontIndirect(&lf);
+    }
+    info_rows();
+    cx = IW + 2;
+    cy = nrows * lh + 12 + GuiGetSystemMetrics(SM_CYCAPTION) + 2;
+    GuiGetWindowRect(hmain, &w);
+    x = w.right + 4;                    /* rechts, links oder darueber       */
+    if (x + cx > sx)
+        x = w.left - cx - 4;
+    if (x < 0)
+        x = sx - cx;
+    y = w.top;
+    if (y + cy > sy)
+        y = sy - cy;
+    if (y < 0)
+        y = 0;
+    hinfo = GuiCreateWindow(0, "FilmInfo", "Codec-Informationen",
+                            WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_BORDER,
+                            x, y, cx, cy, hmain, 0, 0);
+    if (!hinfo)
+        return;
+    nrows = 0;                          /* genaue Hoehe                      */
+    info_rows();
+    GuiCheckMenuItem(hmenu, ID_CINFO, MF_CHECKED);
+    GuiShowWindow(hinfo, SW_SHOWNORMAL);
+}
+
 static void tick(void)
 {
-    static unsigned char was;
+    static unsigned char was, half;
     static unsigned long wasf;
     POINT p;
     if (open_) {
@@ -663,6 +1067,8 @@ static void tick(void)
         was = med.state;
         wasf = med.cur;
     }
+    if (hinfo && (half ^= 1) != 0)
+        info_rows();
     if (full_ && (barup_ || !hidden_) && ++idle_ > 8 && !drag_) {       /* 2 s  */
         GuiGetCursorPos(&p);
         if (barup_ && p.y >= GuiGetSystemMetrics(1) - BH)
@@ -754,6 +1160,9 @@ static void command(HWND h, WORD id)
         menus();
         GuiInvalidateRect(hbar, 0, 0);
         break;
+    case ID_CINFO:
+        info_toggle();
+        break;
     case ID_INFO:
         GuiAbout(h, app, "Spielt Filme, Musik, MIDI-Dateien\nund Audio-CDs.\nAufruf auch als PLAYER Datei.", 0);
         break;
@@ -779,6 +1188,7 @@ static WORD key(WORD vk)
     case 'G':       return ctrl ? ID_GOTO : 0;
     case 'F':       return ID_FULL;
     case 'T':       return ID_TC;
+    case 'I':       return ID_CINFO;
     case 'S':       return ID_STOP;
     case 'W':       return ID_LOOP;
     case '1':       return ID_HALF;
@@ -985,6 +1395,7 @@ void main(void)
     GuiRegisterClass("FilmFenster", mainproc, 0, GuiGetStockObject(NULL_BRUSH), 0, 0);
     GuiRegisterClass("FilmBild", picproc, CS_DBLCLKS, GuiGetStockObject(NULL_BRUSH), 0, 0);
     GuiRegisterClass("FilmLeiste", barproc, 0, GuiGetStockObject(NULL_BRUSH), 0, 0);
+    GuiRegisterClass("FilmInfo", infoproc, 0, GuiGetStockObject(NULL_BRUSH), 0, 0);
     hmenu = GuiCreateMenu();
     mfile = GuiCreatePopupMenu();
     GuiAppendMenu(mfile, MF_STRING, ID_OPEN, "\xD6" "&ffnen...\tStrg+O");
@@ -1012,6 +1423,7 @@ void main(void)
     GuiAppendMenu(mview, MF_STRING, ID_FULL, "&Vollbild\tF11\0\0\0");
     GuiAppendMenu(mview, MF_SEPARATOR, 0, 0);
     GuiAppendMenu(mview, MF_STRING, ID_TC, "&Timecode\tT");
+    GuiAppendMenu(mview, MF_STRING, ID_CINFO, "&Codec-Informationen\tI");
     m = GuiCreatePopupMenu();
     GuiHelpMenu(m, HLP_PLAYER, 1);
     GuiAppendMenu(m, MF_SEPARATOR, 0, 0);

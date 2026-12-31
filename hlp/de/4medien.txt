@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 
 @thema PLAYER Medienplayer
-@stichwort Filme ansehen; Video; AVI-Dateien; MPEG; MIDI-Dateien; Musik abspielen; MP3-Dateien; AAC; FLAC; Ogg Vorbis; Opus; WMA; AIFF; Vollbild; Timecode; Einzelbild
+@stichwort Filme ansehen; Video; AVI-Dateien; MPEG; MIDI-Dateien; Musik abspielen; MP3-Dateien; AAC; FLAC; Ogg Vorbis; Opus; WMA; AIFF; Vollbild; Timecode; Einzelbild; Codec-Informationen; Bitrate
 Der Medienplayer zeigt Filme (.AVI, .MPG, .MPEG, .M1V, .DAT von Video-CDs) und spielt Musik (.MP3, .M4A, .AAC, .FLAC, .OGG, .OPUS, .WMA), Klänge (.WAV, .AIF), MIDI-Dateien (.MID, .RMI) und Audio-CDs.
 
 „Datei/Öffnen“ wählt eine Datei, Sie können sie auch aus dem Datei-Manager in das Fenster ziehen. „Datei/Audio-CD“ spielt die eingelegte CD.
@@ -11,6 +11,8 @@ Unten stehen die Knöpfe für Abspielen/Pause, Stopp, ein Bild zurück und ein B
 „Wiedergabe/Gehe zu“ springt genau an eine Stelle, zum Beispiel 1:23 oder 00:01:23:12. „Wiederholen“ beginnt am Ende von vorn.
 
 Ein Doppelklick auf das Bild schaltet das Vollbild ein und aus. Dort ist nur der Film zu sehen; bewegen Sie die Maus, erscheint die Leiste.
+
+„Ansicht/Codec-Informationen“ öffnet ein Fenster neben dem Film: Format, Bitrate und Dekoder von Bild und Ton, Größe und Bildrate, dazu laufend die ausgelassenen Bilder und die Lücken im Ton. Steigen diese Zahlen, ist der Rechner oder das Laufwerk zu langsam.
 
 == Tasten
 Leertaste :: Abspielen, Pause
@@ -23,6 +25,7 @@ Strg+G :: Gehe zu
 F11, Alt+Eingabe :: Vollbild, Esc beendet es
 1, 2, 3 :: halbe, originale, doppelte Größe
 T :: Zeit oder Timecode
+I :: Codec-Informationen
 
 Für Filme sollte der Rechner ein Pentium II sein. Kommt er nicht mit, lässt der Player Bilder aus; der Ton läuft weiter. Filme in .AVI gehen als DivX 3, Cinepak, Video 1, RLE und unkomprimiert.
 

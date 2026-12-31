@@ -1021,6 +1021,8 @@ static unsigned decoder(struct md *m, struct cb_ctx *c, struct rdr_track *t, con
                 r = cbx_run(c, CX_VOPEN) == CR_OK ? 0 : CB_FORMAT;
             }
         }
+        if (!r)
+            *(t->kind == RK_VIDEO ? &m->vmod : &m->amod) = (unsigned char)i;
         if (!r || dec)
             break;
         cbx_close(c);
@@ -1061,8 +1063,11 @@ static unsigned reader_find(struct md *m, const char *e)
             m->rq.buf = (unsigned char __far *)MK_FP(m->tmp, 0);
             m->rq.bufsize = RD_MINBUF;
             k = rcall(m, RD_OPEN);
-            if (k == RDR_OK)
+            if (k == RDR_OK) {
+                scopy(m->rname, ri.name, sizeof(m->rname));
+                m->rmod = (unsigned char)i;
                 return 0;
+            }
             if (k == RDR_EMPTY)
                 return CS_EMPTY;
             DosFreeSeg(m->rst);
@@ -1120,6 +1125,8 @@ unsigned md_open(struct md *m, const char *path)
     clear(&m->at, sizeof(m->at));
     m->total = m->frames = m->cur = m->dropped = m->base = m->target = 0;
     m->ticks = m->smp = 0;
+    m->rname[0] = 0;
+    m->fsize = 0;
     m->verr = m->aerr = m->gaps = m->heard = m->seek = 0;
     m->items = m->item = m->first = 0;
     m->chan = AUDMIX_WAVE;
@@ -1141,6 +1148,8 @@ unsigned md_open(struct md *m, const char *path)
         m->file = 0;
         return m->err = CS_FILE;
     }
+    if (FAPI_FAILED(fapi_call(FAPI_SEEK, m->file, (unsigned)&m->fsize, 2)))
+        m->fsize = 0;                   /* ab Ende: Laenge der Datei         */
     cs_list();
     m->tmp = DosAllocSeg(RD_MINBUF);
     r = CB_NOMEM;

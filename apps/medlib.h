@@ -103,6 +103,10 @@ struct md {
                                            nennt rate, chans, bitrate        */
     volatile unsigned gaps;             /* der Ring lief leer                */
     unsigned long ticks, smp;           /* Tondekoder: 1/100 s, Werte je Kanal */
+    unsigned long fsize;                /* Datei in Byte                     */
+    char          rname[32];            /* Name des Dateilesers, leer bei exts */
+    unsigned char rmod, vmod, amod;     /* Leser, Bild-, Tondekoder: Platz in
+                                           cs_mods (codstr.h)                */
     /* ---- innen ---- */
     const struct md_ext *x;             /* diese Quelle spielt               */
     unsigned      file, rst, tmp;

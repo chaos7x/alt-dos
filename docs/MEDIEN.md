@@ -218,6 +218,13 @@ CD). Musikdateien, MIDI und Audio-CDs („Datei/Audio-CD“) spielt er ebenso. S
 läuft, startet kein Bildschirmschoner. Der Datei-Manager öffnet `.MPG`,
 `.MPEG`, `.MPE`, `.M1V` und `.AVI` damit.
 
+„Ansicht/Codec-Informationen“ (Taste I) öffnet ein Fenster daneben: Datei und
+Dateileser, je Bild und Ton Codec mit Kennung, Dekoder mit Datei, Auflösung,
+Bildrate, Rate, Kanäle, Bitrate und Sprache, dazu laufend Bildnummer,
+ausgelassene Bilder und Tonlücken. Die Angaben stehen in `struct md` (`vt`, `at`,
+`rname`, `rmod`, `vmod`, `amod`, `fsize`), ein anderes Programm kann sie ebenso
+zeigen. Neu gezeichnet wird zweimal je Sekunde, und nur, was sich änderte.
+
 Falle: Ein Mausklick auf ein Kindfenster gibt ihm den Fokus (gui/user.c), die
 Tasten kommen dann nicht mehr im Hauptfenster an. Der Player gibt den Fokus
 bei `WM_SETFOCUS` zurück.
@@ -321,6 +328,9 @@ von einem Netzlaufwerk (SMB, RTL8139) 51 bis 55 %. Am Mitschnitt keine Aussetzer
 auch nicht, während die Vorschau eines zweiten Films vom selben Netzlaufwerk
 lädt (vorher 204 Lücken, zusammen 17 s). Pentium 75 ohne MMX: derselbe Film läuft
 nach einer Lücke beim Anlaufen (0,5 s) ohne Aussetzer.
+Die 38 % gelten mit halb verdecktem Film (der Task-Manager lag darüber);
+unverdeckt sind es 57 %, denn dann kostet jeder Bildpunkt den Weg zur Karte. Ob
+die Platte am IDE- oder am SCSI-Anschluss hängt, macht nichts aus.
 
 Vorschaubilder (31.12.2026): QEMU mit DivX 3, AC-3-Ton, MPEG-1, Cinepak und einer
 kaputten Datei; schnelles Blättern durch die Liste bricht laufende Aufträge ab,

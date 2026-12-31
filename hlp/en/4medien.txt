@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 
 @thema PLAYER Media Player
-@stichwort Watching movies; Video; AVI files; MPEG; MIDI files; Playing music; MP3 files; AAC; FLAC; Ogg Vorbis; Opus; WMA; AIFF; Full screen; Timecode; Single frame
+@stichwort Watching movies; Video; AVI files; MPEG; MIDI files; Playing music; MP3 files; AAC; FLAC; Ogg Vorbis; Opus; WMA; AIFF; Full screen; Timecode; Single frame; Codec information; Bit rate
 Media Player shows movies (.AVI, .MPG, .MPEG, .M1V, .DAT from Video CDs) and plays music (.MP3, .M4A, .AAC, .FLAC, .OGG, .OPUS, .WMA), sounds (.WAV, .AIF), MIDI files (.MID, .RMI) and audio CDs.
 
 “File/Open” chooses a file; you can also drag it from the File Manager into the window. “File/Audio-CD” plays the CD in the drive.
@@ -11,6 +11,8 @@ At the bottom are the buttons for play/pause, stop, one frame back and one frame
 “Play/Go to” jumps exactly to a position, for example 1:23 or 00:01:23:12. “Repeat” starts again at the end.
 
 A double click on the picture switches full screen on and off. There you see only the movie; move the mouse to bring up the bar.
+
+“View/Codec Information” opens a window next to the movie: format, bit rate and decoder of picture and sound, size and frame rate, and, updated as it plays, dropped frames and gaps in the sound. If these numbers grow, the computer or the drive is too slow.
 
 == Keys
 Space :: play, pause
@@ -23,6 +25,7 @@ Ctrl+G :: go to
 F11, Alt+Enter :: full screen, Esc leaves it
 1, 2, 3 :: half, original, double size
 T :: time or timecode
+I :: codec information
 
 For movies the computer should be a Pentium II. If it cannot keep up, the player leaves out frames; the sound goes on. Movies in .AVI can be DivX 3, Cinepak, Video 1, RLE and uncompressed.
 
