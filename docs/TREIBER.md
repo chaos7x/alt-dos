@@ -1993,6 +1993,12 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
     `toolbox` für Uhr und Ausschalten, `toolbox-dnd` für Zwischenablage
     (Fassung 4) und Auflösung. Nach Aufwachen oder Wiederherstellen einer
     Sicherung meldet VMware die Kanäle ab, er baut sie neu auf und stellt die Uhr.
+  - Im Paketkopf der Zwischenablage nennt `dndCPMsgV4.h` das zweite Feld „Art“
+    und das dritte „Absender“; `CopyPasteRpcV4` füllt sie vertauscht (Wirt 1/2,
+    Gast 3/2). Bis 31.12.2026 verwarf der Dienst deshalb alles vom Wirt. Er
+    sendet jetzt ebenso und achtet beim Empfang nur auf den Befehl.
+    `Set_Option copypaste` kennt 0, 1 und 2 (nur 0 = aus); nach jedem
+    Einschalten bietet er die Ablage neu an.
   - Die Oberfläche erfährt die Größe über `GQ_DISPLAY` (`include/guiproto.h`)
     und stellt sich um, sobald sie vorn ist.
   - Karten und Adressen meldet er als `NicInfoV3` (XDR, `SetGuestInfo` 10), dazu

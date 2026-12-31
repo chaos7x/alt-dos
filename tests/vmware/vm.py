@@ -105,24 +105,25 @@ class VM:
         return r
 
     def ablage(self, text, ses, extra=b''):
-        """RECV_CLIPBOARD wie von VMware"""
+        """RECV_CLIPBOARD wie von VMware: Art und Absender im Kopf sind dort
+        vertauscht gefuellt (Wirt 1, 2, Gast 3, 2)"""
         t = text.encode('utf-8') + b'\0' if isinstance(text, str) else text
         c = struct.pack('<IBI', 11, 1 if t else 0, len(t)) + t
         c += struct.pack('<BI', 1 if extra else 0, len(extra)) + extra
         c += struct.pack('<BI', 0, 0) * 8 + b'\1'
-        h = struct.pack('<14I', 2002, 2, 1, ses, 0, 4, 0, 1, 0, 0, 0, len(c), 0, len(c))
+        h = struct.pack('<14I', 2002, 1, 2, ses, 0, 4, 0, 1, 0, 0, 0, len(c), 0, len(c))
         return self.frage('toolbox-dnd', b'copypaste.transport ' + h + c)
 
     def will(self, ses):
         """REQUEST_CLIPBOARD -> Text des Gastes, None = unveraendert"""
         n = len(self.bins())
         self.frage('toolbox-dnd', b'copypaste.transport ' +
-                   struct.pack('<14I', 2000, 2, 1, ses, 0, 4, 0, 1, 0, 0, 0, 0, 0, 0))
+                   struct.pack('<14I', 2000, 1, 2, ses, 0, 4, 0, 1, 0, 0, 0, 0, 0, 0))
         for i in range(100):
             b = self.bins()
             if len(b) > n:
                 h, c = b[-1]
-                assert h[0] == 2003 and h[1] == 2 and h[2] == 3 and h[3] == ses, h
+                assert h[0] == 2003 and h[1] == 3 and h[2] == 2 and h[3] == ses, h
                 assert h[11] == h[13] == len(c), h
                 mx, ex, l = struct.unpack('<IBI', c[:9])
                 assert mx == 11 and len(c) == 9 + l + 9 * 5 + 1, (mx, ex, l, len(c))

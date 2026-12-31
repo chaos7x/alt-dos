@@ -15,4 +15,7 @@ Verzeichnis, die Antworten stehen im Protokoll.
 
 Jeder Lauf dauert etwa eine Minute und braucht `build/atdos-hd.img`. Die
 Gegenstelle ist nach den open-vm-tools nachgebaut, sie ersetzt den Versuch in
-VMware nicht.
+VMware nicht. Wo Kopfdateien und Code der open-vm-tools sich
+widersprechen, gilt der Code: die Felder „Art“ und „Absender“ der Zwischenablage
+sind dort vertauscht gefüllt, und eine Gegenstelle nach der Kopfdatei hat genau
+diesen Fehler verdeckt.

@@ -298,7 +298,7 @@ static const char cp_tag[] = "copypaste.transport ";
 static unsigned csel;                   /* Text des Kerns (CP437)         */
 static unsigned long hd[CP_HDR / 4];
 static unsigned long chash;             /* zuletzt getauschter Text       */
-static unsigned char cp_on, clip_en = 1;
+static unsigned char cp_on, clip_en = 1, cp_new; /* cp_new: neu anbieten */
 
 #define CB ((unsigned char __far *)((unsigned long)csel << 16))
 
@@ -350,8 +350,11 @@ static void cp_send(unsigned c, unsigned long ses, unsigned long p1, unsigned lo
     for (i = 0; i < CP_HDR / 4; i++)
         hd[i] = 0;
     hd[0] = c;
-    hd[1] = 2;                          /* Zwischenablage                 */
-    hd[2] = 3;                          /* vom Gast                       */
+    /* Die Kopfdatei von VMware nennt Feld 1 Art (2 = Ablage) und Feld 2
+       Absender (1 = Wirt, 3 = Gast). Ihre Werkzeuge fuellen beide aber
+       vertauscht, also genauso; beim Empfang zaehlt nur der Befehl         */
+    hd[1] = 3;
+    hd[2] = 2;
     hd[3] = ses;
     hd[5] = p1;
     hd[6] = p2;
@@ -688,10 +691,24 @@ static void answer(const char *a)
 
 static void setopt(const char *s)
 {
-    if (pre(s, "copypaste "))
-        clip_en = s[10] == '1';
-    else if (pre(s, "broadcastIP 1"))
+    if (pre(s, "copypaste ")) {
+        clip_en = s[10] != '0';         /* neuere Fassungen melden auch 2 */
+        cp_new = clip_en;
+    } else if (pre(s, "broadcastIP 1"))
         inew = 1;
+}
+
+/* Zwischenablage anbieten: nach der Anmeldung und nach jedem Einschalten */
+static void cp_offer(void)
+{
+    cp_new = 0;
+    if (!o_clip)
+        return;
+    rpc("tools.capability.copypaste_version 4");
+    cp_on = rpc("vmx.capability.copypaste_version ") && rep[0] >= '4' && rep[0] <= '9';
+    show("Zwischenablage, Fassung des Wirts: ", rep);
+    if (cp_on)
+        cp_send(CP_PING, 0, 4, 0, CP_CAPS, 0, 0);
 }
 
 static void caps(void)
@@ -713,12 +730,7 @@ static void caps(void)
         rpc("tools.capability.display_global_offset 1");
         rpc("tools.capability.resolution_set 1");
     }
-    if (o_clip) {
-        rpc("tools.capability.copypaste_version 4");
-        cp_on = rpc("vmx.capability.copypaste_version ") && rep[0] >= '4' && rep[0] <= '9';
-        if (cp_on)
-            cp_send(CP_PING, 0, 4, 0, CP_CAPS, 0, 0);
-    }
+    cp_offer();
 }
 
 static void state(unsigned n, unsigned dn)
@@ -818,6 +830,8 @@ static int poll(void)
         c->cfg = 0;
         caps();
     }
+    if (cp_new && c == &tc[1])
+        cp_offer();
     if (stch && c == &tc[0]) {          /* erst jetzt ist die Antwort weg */
         scopy(cmd, "tools.os.statechange.status 1 ", sizeof(cmd));
         num(cmd + slen(cmd), stch);
@@ -845,7 +859,9 @@ static int poll(void)
         for (i = 0; i < CP_HDR; i++)
             ((unsigned char *)hd)[i] = tail[i];
         answer("OK ");
-        i = (n == CP_HDR && hd[1] == 2) ? (int)hd[0] : 0;
+        i = n == CP_HDR ? (int)hd[0] : 0;
+        num(cmd, i);
+        show("Zwischenablage, Befehl des Wirts: ", cmd);
         if (i == CP_RECV && !hd[12] && hd[13]) {
             if (cp_take(c->h))
                 goto bad;

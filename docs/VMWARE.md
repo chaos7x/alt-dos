@@ -105,8 +105,10 @@ es VMware erkennt:
   unter „Dienste“. Ohne VMware beendet er sich mit einer Meldung.
 - **Prüfstufe**: QEMU mit einer nachgebauten Gegenstelle (`tests/vmware/`), denn
   QEMU selbst kennt diesen Weg nicht. In VMware Fusion bestätigt sind
-  Ausschalten, Auflösung und IP-Adresse (31.12.2026), Uhr und Zwischenablage
-  dort noch ungeprüft.
+  Ausschalten, Auflösung und IP-Adresse (31.12.2026), die Uhr ist
+  dort noch ungeprüft. Die Zwischenablage ging in Fusion zuerst in keine
+  Richtung; am 31.12.2026 nach den open-vm-tools berichtigt, dort noch zu
+  bestätigen.
 - Gemeinsame Ordner gibt es nicht; Dateien gehen über das Netz (SMB, FTP).
 
 Aufbau in `docs/TREIBER.md` „VMware-Werkzeuge“.
