@@ -44,7 +44,9 @@
 #define SCHALT(y)  (!((y) & 3) && ((y) % 100 || !((y) % 400)))
 
 #define BAND     0x4000UL
-#define NBMSEG   128                    /* 64 Mio. Sektoren = 32 GB      */
+#define NBMSEG   256                    /* 128 Mio. Sektoren = 64 GB,
+                                           mehr nimmt auch OS/2 nicht;
+                                           je Task 512 LDT-Plaetze       */
 #define MAXDN    32                     /* Tiefe eines Dnode-Baums       */
 #define MAXAN    6                      /* Tiefe eines Bereichsbaums     */
 #define NDIRSTK  8192                   /* offene Verzeichnisse (64 KB)  */
@@ -250,11 +252,11 @@ static unsigned bm_seg(unsigned i)
     sel = DosAllocSeg(sz);              /* 0 = 64 KB                    */
     if (FAPI_FAILED(sel) || !sel)
         return 0;
-    for (k = 0; ; k++) {
-        ((unsigned char __far *)MK_FP(sel, 0))[k] = 0;
-        if (k == sz - 1)
-            break;
-    }
+    k = 0;                              /* sz ist gerade, 0 = 64 KB      */
+    do {
+        *(unsigned __far *)MK_FP(sel, k) = 0;
+        k += 2;
+    } while (k != sz);
     return sel;
 }
 
@@ -268,6 +270,25 @@ static int bm_alloc(void)
         if ((useds[i] = bm_seg(i)) == 0)
             return -1;
     return 0;
+}
+
+/* "benutzt" des Bands b: 2 KB, liegen immer in einem Segment */
+static unsigned char __far *bm_band(unsigned long b)
+{
+    return (unsigned char __far *)MK_FP(useds[(unsigned)(b >> 5)], ((unsigned)b & 31) << 11);
+}
+
+/* Bitmap des Bands b (1 = frei) nach bb; hinter dem Ende (n) belegt */
+static void band_free(unsigned long b)
+{
+    unsigned char __far *u = bm_band(b);
+    unsigned long left = n - (b << 14);
+    unsigned i;
+    for (i = 0; i < 2048; i++)
+        bb[i] = (unsigned char)~u[i];
+    if (left < BAND)
+        for (i = (unsigned)left; i < (unsigned)BAND; i++)
+            bb[i >> 3] &= (unsigned char)~(1 << (i & 7));
 }
 
 /* ---- Meldungen ---------------------------------------------------------- */
@@ -357,7 +378,19 @@ static void fatal(const char *msg, unsigned long v)
 /* cnt Sektoren ab s als benutzt merken -> 0, -1 wenn ausserhalb/doppelt */
 static int use(unsigned long s, unsigned long cnt)
 {
-    while (cnt--) {
+    unsigned char m, __far *p;
+    while (cnt) {
+        if (!((unsigned)s & 7) && cnt >= 8 && s < n && n - s >= 8) {
+            p = bm(s, &m);              /* acht auf einmal               */
+            if (!*p) {
+                *p = 0xFF;
+                nused += 8;
+                s += 8;
+                cnt -= 8;
+                continue;
+            }
+        }
+        cnt--;
         if (s >= n) {
             fatal("Verweis hinter das Ende des Datentr\x84gers: Sektor ", s);
             return -1;
@@ -925,7 +958,9 @@ static unsigned long band_loc(unsigned long b) { return band_loc2(b, n); }
 /* Bitmaps der Baender mit dem Benutzten vergleichen, /F schreibt neu */
 static void check_bitmaps(void)
 {
+    static const unsigned char nbits[16] = { 0, 1, 1, 2, 1, 2, 2, 3, 1, 2, 2, 3, 2, 3, 3, 4 };
     unsigned long b, s, lost = 0, wrong = 0, loc;
+    unsigned char __far *u;
     unsigned i, chg;
     int fr, us;
 
@@ -940,8 +975,15 @@ static void check_bitmaps(void)
             return;
         }
         chg = 0;
+        u = bm_band(b);
         for (i = 0; i < (unsigned)BAND; i++) {
             s = (b << 14) + i;
+            if (!(i & 7) && n - s > 8 && s < n && bb[i >> 3] == (unsigned char)~u[i >> 3]) {
+                fr = bb[i >> 3];        /* acht Sektoren stimmen         */
+                bmfree += nbits[fr & 15] + nbits[fr >> 4];
+                i += 7;
+                continue;
+            }
             fr = (bb[i >> 3] >> (i & 7)) & 1;
             us = s < n ? getbit(s) : 1;
             if (fr && s < n)

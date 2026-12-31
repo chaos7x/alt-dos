@@ -731,19 +731,20 @@ static int choose_fs(int more)
     static char t[80], a[32];
     unsigned char ok[P_N];
     unsigned i, n, r0, k;
-    unsigned long fb, mb;
+    unsigned long fb[2], mb;            /* Bytes (hoechstens 4 GB), KB   */
     int raw = same(fi.fsname, "RAW"), fat = same(fi.fsname, "FAT") || same(fi.fsname, "FAT32");
     unsigned sel;
 
     ok[P_KEEP] = (unsigned char)!raw;
     ok[P_FAT] = fi.sectors < 4194304UL;                 /* FAT16 bis 2 GB  */
     ok[P_FAT32] = fi.sectors >= 67584UL;                /* ab etwa 33 MB   */
-    ok[P_HPFS] = ok[P_EXT2] = ok[P_EXT3] = 1;
+    ok[P_HPFS] = fi.sectors < 134217728UL;              /* bis 64 GB (UHPFS) */
+    ok[P_EXT2] = ok[P_EXT3] = 1;
     ok[P_CONV] = (unsigned char)fat;
     if (raw)                            /* Vorgabe nach dem Typ aus FDISK */
         sel = fi.flags & FSI_GPT && fi.ptype == 0x07 ?  /* 07h: nur Daten */
               (fi.sectors >= 1048576UL || !ok[P_FAT] ? P_FAT32 : P_FAT) :
-              fi.ptype == 0x07 ? P_HPFS : fi.ptype == 0x83 ? P_EXT2 :
+              fi.ptype == 0x07 && ok[P_HPFS] ? P_HPFS : fi.ptype == 0x83 ? P_EXT2 :
               (fi.ptype == 0x0B || fi.ptype == 0x0C) && ok[P_FAT32] ? P_FAT32 :
               ok[P_FAT] ? P_FAT : P_FAT32;
     else
@@ -762,10 +763,9 @@ static int choose_fs(int more)
     mb = fi.sectors >> 11;
     scat(t, ns(mb), sizeof(t));
     scat(t, " MB", sizeof(t));
-    fb = 0;
-    if (!raw && !DosFreeSpace(dst, &fb)) {
+    if (!raw && !DosFreeSpaceKB(dst, fb)) {
         scat(t, " (", sizeof(t));
-        scat(t, ns(fb >> 20), sizeof(t));
+        scat(t, ns(fb[1] >> 10), sizeof(t));
         scat(t, " MB frei)", sizeof(t));
     }
     at(6, 6, t);
@@ -2912,7 +2912,7 @@ void main(void)
     char *a;
     unsigned k, nd;
     unsigned long fr;
-    static unsigned long fb;
+    static unsigned long fb[2];         /* Bytes (hoechstens 4 GB), KB   */
 
     DosGetArgs(args);
     for (a = skip(args); *a; a = skip(next_word(a))) {
@@ -3007,9 +3007,9 @@ void main(void)
     hw_names();
     mk(path, dst, "ATDOS.SYS");
     update = exists(path);
-    fb = 0;
-    DosFreeSpace(dst, &fb);
-    fr = fb >> 10;
+    fb[1] = 0;
+    DosFreeSpaceKB(dst, fb);
+    fr = fb[1];
     if (!update && fr < kb_all + 64) {
         screen("F3=Setup beenden");
         at(5, 4, "Auf dem Ziellaufwerk ist nicht genug Platz frei.");

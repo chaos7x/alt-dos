@@ -770,7 +770,8 @@ static const unsigned char nbits[16] = { 0, 1, 1, 2, 1, 2, 2, 3, 1, 2, 2, 3, 2, 
 static int count_free(void)
 {
     unsigned long band, nb, bm, sec, base;
-    unsigned i, k;
+    unsigned __far *w;
+    unsigned i, k, v, sum;
     unsigned char b;
 
     nb = (S->nsec + 0x3FFF) >> 14;
@@ -781,8 +782,24 @@ static int count_free(void)
         bm = le32(S->an + ((unsigned)band & 127) * 4);
         base = band << 14;
         for (i = 0; i < 4; i++) {
-            if (rd(bm + i))
+            /* die Bitmap eines ungeraden Bands und die des naechsten
+               liegen nebeneinander: acht Sektoren auf einmal            */
+            if (i ? rd(bm + i) : rd_n(bm, (band & 1) && band + 1 < nb ? 7 : 3))
                 return -1;
+            sec = base + ((unsigned long)i << 12);
+            if (sec + 4096 <= S->nsec) {        /* ganzer Sektor: Worte,  */
+                w = (unsigned __far *)dma();    /* fast alle 0 oder FFFFh */
+                for (k = sum = 0; k < 256; k++) {
+                    v = w[k];
+                    if (v == 0xFFFF)
+                        sum += 16;
+                    else if (v)
+                        sum += nbits[v & 15] + nbits[(v >> 4) & 15] +
+                               nbits[(v >> 8) & 15] + nbits[v >> 12];
+                }
+                S->nfree += sum;
+                continue;
+            }
             for (k = 0; k < 512; k++) {
                 sec = base + ((unsigned long)(i * 512 + k) << 3);
                 if (sec >= S->nsec)
