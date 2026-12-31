@@ -2373,6 +2373,8 @@ und die Treibersuche bei umgehängter Startplatte (`pre_alt` in preload.c, `boot
 und trotzdem „sauber“: Marke sofort schreiben (main 9b21529c, `mod_state` in kernel/modfs.c, SETUP).
 (399) erledigt 31.12.2026 (5.x, 5.9, main und 6.9, offen in 5.8 und 6.8) – PROJECTR (Kurzübersicht von
 PowerPoint 4) stürzte ab: WM_ACTIVATEAPP nur beim Wechsel des Programms (`docs/VERSIONEN.md`).
+(400) erledigt 31.12.2026 (5.x, 5.9, main und 6.9, offen in 5.8 und 6.8) – Desktop wurde bei
+PowerPoint 4 mit 256 Farben gelbgrün: `desk_chg` in `gui/user2.c` (`docs/VERSIONEN.md`).
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push

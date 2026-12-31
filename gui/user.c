@@ -83,6 +83,7 @@ static DWORD syscol[21] = {
 #define C_HILITE 20
 DWORD GetSysColor_c(WORD i) { return i < 21 ? syscol[i] : 0; }
 static BYTE sc(WORD i) { return rgb2c(GetSysColor_c(i)); }
+BYTE desk_chg(BYTE neu);                /* user2.c                       */
 
 #define WS_CHILD        0x40000000UL
 #define WS_CLIPCHILDREN 0x02000000UL
@@ -3688,7 +3689,7 @@ void user_paint_pending(void)
             for (k = 0; k < ww_top; k++)
                 if (ww[k].used && ww[k].visible && !(ww[k].style & WS_CHILD))
                     clip_sub(&c, &ww[k].wr);
-            desk_paint(dc, &c, sc(C_DESK));     /* Farbe, Muster, Bild  */
+            desk_paint(dc, &c, desk_chg(1));    /* Farbe, Muster, Bild  */
             dc_release(dc);
         }
         desk_need = 0;
@@ -4895,6 +4896,10 @@ void user_palchg(HWND h)
 {
     short i;
     RECT all;
+    if (h && desk_chg(0)) {
+        rset(&desk_upd, 0, 0, SCR_W, SCR_H);
+        desk_need = 1;
+    }
     for (i = 0; i < ww_top; i++)
         if (ww[i].used && !(ww[i].style & WS_CHILD))
             post_msg(HW(i), 0x0311, h, 0);

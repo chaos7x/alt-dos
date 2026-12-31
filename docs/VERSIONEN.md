@@ -661,6 +661,17 @@ auch im Hintergrund; vorher blieb das Bild bei 256 Farben schwarz.
 QEMU: Kurzübersicht allein und aus PowerPoint; Win16-Testreihe R_MSG, R_USER,
 R_DLG und R_PAL (16 und 256 Farben) unverändert.
 
+**Nachtrag: gelbgrüner Desktop** bei PowerPoint 4 (gemeldet am 31.12.2026, bei
+256 Farben): Die Vorgabefarbe des Desktops liegt im Farbwürfel auf den freien
+Plätzen der Systempalette. PowerPoint belegt sie mit eigenen Farben, sobald es
+seine Palette realisiert; der Desktop behielt aber die alte Farbnummer, bis ihn
+etwas neu zeichnete (z. B. ein Fenster auf Vollbild und zurück). `user_palchg`
+in `gui/user.c` merkt ihn jetzt zum Neuzeichnen vor, wenn die gezeichnete Farbe
+nicht mehr stimmt (`desk_chg` in `gui/user2.c`); er nimmt dann den nächsten
+passenden Platz. Ein Hintergrundbild behält seine Farbnummern.
+QEMU: PowerPoint mit 256 Farben über dem Desktop, vorher gelbgrün, jetzt blau;
+R_PAL mit 256 Farben 0 ungeklärt.
+
 **Nachtrag: Hänger mit vollen 16 MB** (gemeldet am 31.12.2026, VMware mit
 256 MB): Office fror samt Mauszeiger ein, mit einer 16-MB-VM nicht (deren BIOS
 behält etwas für sich). Sind alle 15.360 KB über 1 MB nutzbar, endet die
