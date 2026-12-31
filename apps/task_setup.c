@@ -43,7 +43,6 @@
 #define K_F3    0x3D00
 #define K_UP    0x4800
 #define K_DOWN  0x5000
-#define K_F4    0x3E00
 #define K_F5    0x3F00
 
 static char args[FAPI_ARGLEN], path[FAPI_PATHLEN], to[FAPI_PATHLEN], cs[FAPI_PATHLEN];
@@ -67,7 +66,7 @@ static unsigned ndisk;                  /* Disketten laut SETUP.ID       */
 static unsigned id_files;               /* Dateien laut SETUP.ID         */
 static char id_ver[10];                 /* Version laut SETUP.ID ("6.8") */
 static int quit_rc = 3;
-static int want_hpfs;                   /* F4: danach in HPFS umwandeln  */
+static int want_hpfs;                   /* danach in HPFS umwandeln      */
 static int tgt_hpfs;                    /* Ziel ist schon HPFS           */
 static void insert_disk(unsigned n);
 static unsigned on_cd;                  /* Quelle ist die Setup-CD       */
@@ -450,7 +449,130 @@ static int empty_disk(unsigned long *mb)
     return -1;
 }
 
-/* Ziellaufwerk finden, bei Bedarf FDISK/FORMAT -> dst */
+/* ---- Dateisystem waehlen (wie Windows NT; aus der 6.x) ----
+   Zum Ziellaufwerk eine Liste: mit FAT oder HPFS formatieren, FAT in HPFS
+   umwandeln (CONVERT nach dem Einrichten) oder das bestehende Dateisystem
+   beibehalten. Die 6.x kennt dazu FAT32, ext2 und ext3.
+   Ergebnis: 0 weiter, 1 von vorn (Laufwerk waehlen) */
+enum { P_KEEP, P_FAT, P_HPFS, P_CONV, P_N };
+static const char *const p_txt[P_N] = {
+    "Bestehendes Dateisystem beibehalten (keine \x8E" "nderungen)",
+    "Laufwerk mit FAT formatieren",
+    "Laufwerk mit HPFS formatieren",
+    "Laufwerk in HPFS umwandeln (Daten bleiben)"
+};
+static const char *const p_hint[P_N] = {
+    "Die Dateien auf dem Laufwerk bleiben erhalten.",
+    "FAT: lesen alle DOS-Versionen; Laufwerke bis 2 GB.",
+    "HPFS (wie OS/2): lange Namen, schnell bei gro\xE1" "en Verzeichnissen.",
+    "Setup richtet auf FAT ein und wandelt danach um (zur\x81" "ck mit CONVERT)."
+};
+static const char *const p_fs[P_N] = { 0, "FAT", "HPFS", 0 };
+
+static int choose_fs(int more)
+{
+    static char t[80], a[32];
+    unsigned char ok[P_N];
+    unsigned i, n, r0, k;
+    unsigned long fb[2], mb;            /* Bytes (hoechstens 4 GB), KB   */
+    int raw = same(fi.fsname, "RAW"), fat = same(fi.fsname, "FAT");
+    unsigned sel;
+
+    ok[P_KEEP] = (unsigned char)!raw;
+    ok[P_FAT] = fi.sectors < 4259616UL;                 /* FAT16 bis 2 GB, aufgerundet (UFAT) */
+    ok[P_HPFS] = fi.sectors < 67108864UL;               /* bis 32 GB (UHPFS) */
+    ok[P_CONV] = (unsigned char)fat;
+    if (raw && !ok[P_HPFS]) {           /* weder FAT noch HPFS geht      */
+        msg("Das Laufwerk ist gr\x94\xE1" "er als 32 GB. Legen Sie mit FDISK ein kleineres an.");
+        if (!more)
+            leave();
+        return 1;
+    }
+    if (raw)                            /* Vorgabe nach dem Typ aus FDISK */
+        sel = ok[P_HPFS] && (fi.ptype == 0x07 || !ok[P_FAT]) ? P_HPFS : P_FAT;
+    else
+        sel = P_KEEP;
+    screen(more ? "EINGABE=Fortsetzen  ESC=Anderes Laufwerk  F3=Setup beenden"
+                : "EINGABE=Fortsetzen  F3=Setup beenden");
+    at(4, 4, "Setup richtet AT-DOS auf diesem Laufwerk ein:");
+    t[0] = (char)('A' + dst);
+    t[1] = ':';
+    t[2] = ' ';
+    t[3] = ' ';
+    t[4] = 0;
+    scat(t, raw ? "nicht formatiert" : fi.fsname, sizeof(t));
+    while (slen(t) < 40)
+        scat(t, " ", sizeof(t));
+    mb = fi.sectors >> 11;
+    scat(t, ns(mb), sizeof(t));
+    scat(t, " MB", sizeof(t));
+    if (!raw && !DosFreeSpaceKB(dst, fb)) {
+        scat(t, " (", sizeof(t));
+        scat(t, ns(fb[1] >> 10), sizeof(t));
+        scat(t, " MB frei)", sizeof(t));
+    }
+    at(6, 6, t);
+    at(8, 4, "W\x84hlen Sie ein Dateisystem f\x81r das Laufwerk aus der Liste. Mit den");
+    at(9, 4, "Pfeiltasten markieren, mit der EINGABETASTE best\x84tigen.");
+    if (more)
+        at(11, 4, "Mit ESC w\x84hlen Sie ein anderes Laufwerk f\x81r AT-DOS.");
+    r0 = 13;
+    for (;;) {
+        for (i = 0, n = 0; i < P_N; i++) {
+            if (!ok[i])
+                continue;
+            fill(r0 + n, A_BG);
+            VioWrtStrAtt(r0 + n, 6, p_txt[i], i == sel ? A_BAR : A_BG);
+            n++;
+        }
+        fill(r0 + n + 1, A_BG);
+        at(r0 + n + 1, 4, p_hint[sel]);
+        k = key();
+        if (k == K_F3)
+            leave();
+        if (k == 27 && more)
+            return 1;
+        if (k == K_UP || k == K_DOWN) {
+            i = sel;
+            do
+                i = k == K_UP ? (i ? i - 1 : P_N - 1) : (i + 1 < P_N ? i + 1 : 0);
+            while (!ok[i]);
+            sel = i;
+        }
+        if (k == 13)
+            break;
+    }
+    want_hpfs = sel == P_CONV;
+    if (sel == P_KEEP || sel == P_CONV)
+        return 0;
+    screen("EINGABE=Formatieren  ESC=Zur\x81" "ck  F3=Setup beenden");
+    a[0] = (char)('A' + dst);
+    a[1] = ':';
+    a[2] = 0;
+    t[0] = 0;
+    scat(t, "Setup formatiert Laufwerk ", sizeof(t));
+    scat(t, a, sizeof(t));
+    scat(t, " jetzt mit ", sizeof(t));
+    scat(t, p_fs[sel], sizeof(t));
+    scat(t, " (Schnellformatierung).", sizeof(t));
+    at(5, 4, t);
+    if (!raw)
+        at(7, 4, "ACHTUNG: Alle Dateien auf dem Laufwerk gehen dabei verloren!");
+    at(9, 4, "FORMAT fragt danach noch einmal - mit J beantworten.");
+    while ((k = key()) != 13) {
+        if (k == 27)
+            return 1;
+        if (k == K_F3)
+            leave();
+    }
+    scat(a, " /Q /V:AT-DOS /FS:", sizeof(a));
+    scat(a, p_fs[sel], sizeof(a));
+    if (run("FORMAT.EXE", a))
+        return 1;
+    return 0;
+}
+
+/* Ziellaufwerk finden, bei Bedarf FDISK, Dateisystem waehlen -> dst */
 static void find_target(void)
 {
     static char a[20];
@@ -545,21 +667,12 @@ static void find_target(void)
             VioSetCurPos(0xFF, 0);
             is_target(dst);
         }
-        if (same(fi.fsname, "RAW")) {
-            screen("EINGABE=Formatieren  F3=Setup beenden");
-            a[0] = (char)('A' + dst);
-            a[1] = ':';
-            a[2] = 0;
-            at(5, 4, "Laufwerk");
-            at(5, 13, a);
-            at(5, 16, "ist nicht formatiert. Setup formatiert es jetzt");
-            at(6, 4, "(Schnellformatierung; mit HPFS, wenn FDISK es so angelegt");
-            at(7, 4, "hat). Die Abfrage danach mit J beantworten.");
-            wait_enter();
-            scat(a, " /Q /V:AT-DOS", sizeof(a));
-            run("FORMAT.EXE", a);
+        /* Dateisystem waehlen (wie Windows NT): beibehalten, formatieren
+           oder umwandeln; ESC -> Laufwerk waehlen */
+        if (choose_fs(n > 1))
             continue;
-        }
+        if (!is_target(dst))            /* nach FORMAT neu lesen        */
+            continue;
         tgt_hpfs = same(fi.fsname, "HPFS");
         return;
     }
@@ -2009,13 +2122,12 @@ void main(void)
         at(9, 4, "und AUTOEXEC.BAK. Eigene Zeilen \x81" "bernehmen Sie bitte von Hand.");
         at(11, 4, "Ihre Dateien bleiben. Auch Programme der alten Version, die es hier");
         at(12, 4, "nicht gibt, bleiben in \\DOS liegen und laufen nur auf einem 386.");
-        at(14, 4, "Ganz sauber wird es, wenn Sie vorher das Laufwerk formatieren: F3,");
-        at(15, 4, "dann FORMAT. Das l\x94scht alle Dateien darauf.");
+        at(14, 4, "Ganz sauber wird es, wenn Sie das Laufwerk formatieren: F3, SETUP");
+        at(15, 4, "neu starten und das in der Liste der Dateisysteme w\x84hlen. Das");
+        at(16, 4, "l\x94scht alle Dateien darauf.");
         wait_enter();
     }
-    k = same(fi.fsname, "FAT");         /* HPFS waehlbar                */
-    screen(k ? "EINGABE=Einrichten  F4=Dateisystem wechseln  F3=Setup beenden"
-             : "EINGABE=Einrichten  F3=Setup beenden");
+    screen("EINGABE=Einrichten  F3=Setup beenden");
     at(5, 4, "Setup ist bereit:");
     mk(path, dst, "");
     path[2] = 0;
@@ -2039,25 +2151,9 @@ void main(void)
         at(21, 27, bad_note);
         at(21, 28 + slen(bad_note), "- diesmal ausgelassen.");
     }
-    /* Dateisystem: FAT bleibt oder danach HPFS (CONVERT, wie OS/2) */
-    if (k) {
-        at(15, 4, "Dateisystem:");
-        at(17, 4, "HPFS (wie OS/2): lange Namen, schneller bei gro\xE1" "en Verzeichnissen.");
-        at(18, 4, "Setup richtet AT-DOS auf FAT ein und wandelt danach um (CONVERT);");
-        at(19, 4, "zur\x81" "ck geht es mit CONVERT /FS:FAT16.");
-        for (;;) {
-            VioWrtStrAtt(15, 17, want_hpfs ? "HPFS (wird umgewandelt)" : "FAT (bleibt)           ",
-                         A_HI);
-            k = key();
-            if (k == 13)
-                break;
-            if (k == K_F3)
-                leave();
-            if (k == K_F4)
-                want_hpfs = !want_hpfs;
-        }
-    } else
-        wait_enter();
+    if (want_hpfs)                      /* Auswahl: danach umwandeln    */
+        at(17, 4, "Danach wandelt Setup das Laufwerk in HPFS um (CONVERT).");
+    wait_enter();
     mbr_check();
 
     quit_rc = 1;

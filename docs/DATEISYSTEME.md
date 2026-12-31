@@ -174,8 +174,9 @@ CLAUDE.md nur noch mit Regeln und Verweisen). Text unverändert.
   zeigt 07h als „PRI HPFS“ mit Bezeichnung und System aus dem Bootblock
   und behandelt sie beim Aktivieren/Löschen wie eine DOS-Partition; HPFS
   darf größer als 2 GB sein. FORMAT ohne /FS nimmt auf einer leeren
-  07h-Partition HPFS (Kernelseite `mod_rawok` war schon da). SETUP: F4
-  wechselt das Dateisystem, mit HPFS richtet es auf FAT ein und ruft
+  07h-Partition HPFS (Kernelseite `mod_rawok` war schon da). SETUP: Liste
+  der Dateisysteme wie 6.x (seit 5.9, 31.12.2026, vorher F4); beim
+  Umwandeln in HPFS richtet es auf FAT ein und ruft
   danach vom Ziel aus `CONVERT X: /FS:HPFS /AUTO` (IFS=HPFS.IFS vorn
   in der CONFIG.SYS, die REM-Zeile wird zusätzlich frei – zweite Zeile
   meldet beim Start nichts mehr – das Modul lädt der Kernel beim

@@ -664,6 +664,18 @@ mit 4 MB 13 Programme zugleich, zwei Programme mit eigenem 287-Zustand. Mit
 2 MB reicht der Speicher wie vorher nicht für die Oberfläche. 6.x hat 32 bis
 96 Plätze und ist nicht betroffen.
 
+**Dateisystem-Liste in SETUP** (31.12.2026, gewünscht, wie 6.x): Statt F4 auf
+der letzten Seite, wo der Text zur HPFS-Umwandlung auch bei „FAT (bleibt)“
+stand, fragt SETUP vorher in einer Liste: beibehalten, mit FAT oder HPFS
+formatieren, FAT in HPFS umwandeln (`choose_fs` in `apps/task_setup.c`, aus
+main; ohne FAT32, ext2, ext3 und die Zusatz-Tools). Ein vorhandenes Laufwerk
+lässt sich damit auch gleich neu formatieren; über 32 GB sagt SETUP, dass es
+zu groß ist. FAT auf einer HPFS-Partition behält wie bei 6.x den Typ 07h.
+Geprüft in QEMU von der Setup-CD, je mit Neustart von der Platte und
+`fsck.fat` bzw. `hpfsck.py`: alle vier Wege, leere Partition, zwei Laufwerke
+mit ESC, 40-GB-Partition. In 86Box auf dem 286 (SCAT,
+4 MB, Diskette 1 und Setup-CD) mit HPFS formatiert, eingerichtet, gestartet.
+
 **Gesamttest auf dem 286** (31.12.2026, 86Box mr286 mit AHA-154xC, Build
 240.344): Stapelsprache wie in QEMU (4 MB); Netzdruck über NE2000 roh, LPD
 und IPP bytegleich; mit 2 MB 257 Dateien kopiert, FC, DD und CHKDSK ohne
