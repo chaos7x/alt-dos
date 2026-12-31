@@ -10,7 +10,7 @@ Threads nach Vorrang laufen lässt und Programme in Ring 3 von der
 Festplatte startet, jedes in seinem eigenen Speicher. Bedient wird er mit
 `CMD.EXE`, derselben Quelle wie in der 6.x, neu übersetzt für 32 Bit. Er
 liegt auf
-einem eigenen Zweig unter `kernel7/`; `main`, `build.sh` und der
+dem Zweig `7.x` unter `kernel7/`; `main`, `build.sh` und der
 16-Bit-Kernel sind unberührt; in `apps/` änderten sich nur wenige Zeilen,
 die im 16-Bit-Bau dasselbe bedeuten („FAPI32 und CMD“).
 
