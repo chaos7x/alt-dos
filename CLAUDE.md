@@ -49,25 +49,27 @@ im selben Commit wie der Code nachziehen; gepusht wird direkt auf `main`.
 09.12.2026 – andere Sitzungen arbeiten parallel, z. B. an Netztreibern),
 vor dem Push noch einmal; gilt ebenso für `5.x`.
 
-## Aktueller Stand: AT-DOS 6.8.1 fertig (Zweig `6.8`, Release `v6.8.1`), Weiterarbeit auf `main` (6.9, Titel/VER seit 28.12.2026 „6.9“, `FAPI_VERSION` 065Ah)
+## Aktueller Stand: AT-DOS 6.8.2 fertig (Zweig `6.8`, Release `v6.8.2`), Weiterarbeit auf `main` (6.10, Titel/VER seit 31.12.2026 „6.10“, `FAPI_VERSION` 0664h)
 
 **6.8 ist fertig** (Entscheidung des Nutzers, 28.12.2026: „Ja, jetzt
 freigeben“): Zweig `6.8` = Stand der Freigabe, **eingefroren**.
 **6.8.1 ist freigegeben** (Entscheidung des Nutzers, 28.12.2026): `v6.8`
 bleibt daneben stehen.
-**Seit 29.12.2026 steht auf `6.8` die 6.8.2 zur Prüfung** (Härtung der
-Netzprogramme, dazu be376fa3, 97288f6b, a974cc53, d905fb0b, 41dfaf81, fa8868a6, 004e8944, c57b0491): ein Push baut nur die Testfassung `test-6.8.2`, `v6.8.1`
-bleibt die neueste; Freigabe erst auf Wort des Nutzers.
-Gefundene Fehler auf `main` beheben und ohne Rückfrage per
-`cherry-pick -x` auf `6.8` (6.8.2) und `5.8` (5.8.1) übernehmen
-(Entscheidung des Nutzers, 29.12.2026). Geprüft nur in 86Box und QEMU, das steht so im
-Release-Text (`docs/releases/6.8.md`, `6.8.1.md`).
+**6.8.2 ist freigegeben** (entschieden am 31.12.2026, Härtung der Netzprogramme
+und Fehlerbehebungen): ein Push auf `6.8` baut das Release `v6.8.2` neu,
+`v6.8` und `v6.8.1` bleiben stehen.
+Weitere Korrekturen auf `main` sammeln und erst auf Wort des Nutzers als
+6.8.3 bzw. 5.8.2 mit Testfassung per `cherry-pick -x` übernehmen. Geprüft nur in 86Box und QEMU, das steht so im
+Release-Text (`docs/releases/6.8.md`, `6.8.1.md`, `6.8.2.md`).
 
 **6.9 in Prüfung** (seit 31.12.2026): Zweig `6.9` = `main` nach der
 Durchsicht der Quellen, ein Push dorthin baut nur `test-6.9`
 (Vorabversion). Fehlerbehebungen auf `main` und per `cherry-pick -x` auf
-`6.9` (dazu wie bisher `6.8` und `5.8`), nichts Neues. Freigabe als `v6.9`
-erst auf Wort des Nutzers, 6.10 beginnt danach (`docs/VERSIONEN.md`).
+`6.9` (für 6.8.3 und 5.8.2 nur sammeln), nichts Neues. Freigabe als `v6.9`
+erst auf Wort des Nutzers.
+**6.10 auf `main`** (seit 31.12.2026): Neues kommt nur dorthin, nie auf `6.9`;
+`FAPI_VERSION` zählt Neben * 10, Vergleiche also mit 0664h, OEM „ATDOS610“
+(`docs/VERSIONEN.md`).
 
 AT-DOS 6.6 ist fertig (Entscheidung des Nutzers, 23.12.2026: „Beide
 freigeben“): Zweig `6.6` = Stand der Freigabe, ein Push dorthin baut per
@@ -84,13 +86,14 @@ dorthin nur Fehlerbehebungen (per `cherry-pick -x` von `main`, bei Bedarf
 bisher; 5.6 ist mit freigegeben (`v5.6`, Zweig `5.6`), seit
 24.12.2026 auch 5.6.1 und 5.6.2 (`v5.6.1`, `v5.6.2`, derselbe Zweig),
 seit 26.12.2026 die 5.7 (`v5.7`, Zweig `5.7`, `--latest=false`), seit
-28.12.2026 die 5.8 (`v5.8`, Zweig `5.8`, ebenso, eingefroren).
+28.12.2026 die 5.8 (`v5.8`, Zweig `5.8`, ebenso, eingefroren), seit 31.12.2026
+die 5.8.1 (`v5.8.1`, derselbe Zweig).
 
 **6.7 ist fertig** (Entscheidung des Nutzers, 26.12.2026: „Beide
 freigeben“): Zweig `6.7` = Stand der Freigabe, **eingefroren**.
 **6.7.1 ist freigegeben** (Entscheidung des Nutzers, 27.12.2026): ein Push
 auf `6.7` baut das Release `v6.7.1` neu, `v6.7` bleibt stehen; vorher dort
-in build.yml `--latest=false` eintragen, neueste ist `v6.8.1`.
+in build.yml `--latest=false` eintragen, neueste ist `v6.8.2`.
 Weitere Korrekturen daher auf `main` sammeln und erst auf Wort des Nutzers
 als 6.7.2 mit Testfassung per `cherry-pick -x` auf `6.7`; Neues kommt nur auf `main`. `v6.6.2` ist
 nicht mehr die neueste: vor dem nächsten Push auf `6.6` dort in build.yml
@@ -1261,6 +1264,7 @@ Was zu einer späteren Version gehört, nicht vorziehen, sondern nachfragen.
 | `docs/KERNEL-7X.md` | 7.x: Anforderungen an den Kernel (neutrale API, fork/Copy-on-Write, Handles, Signale, POSIX-Dateisystem), was Wine vom Kernel braucht (Haiku-Portierung und Wine 12.0-rc3 geprüft, 24.12.2026), Dauervorgabe RAM und Prozessorlast mit teuren Stellen und Vorbildern aus Linux und NT, API-Schichten (FAPI32/FAPI16, Win32/WOW, POSIX, Box), Laufwerksbuchstaben als feste Systemtabelle, Einhängen im Baum (auch NFS/SMB), POSIX und MultiUser, Rechte im Dateisystem (23.12.2026), Reihenfolge der Treiber (24.12.2026), Anregungen aus Impossible OS (Aufrufnummern, Objekt-Namensraum, Übergabeblock, A/B-Start, HAL), Ideen aus Haiku (Vorrang für Ton, Speicherstufen, Suchdienst; 25.12.2026) |
 | `docs/ZWEI-PROZESSE.md` | Win16-Programme in eigenem Prozess `W16PROC.EXE` (6.9, 29.12.2026, Vorgabe aus): Haken je Programm (`Separate-Process` in der Registry) oder `SET WIN16PROC=1`, `gui/split.c`, Übergang in `kernel/w16proc.c`, Messwerte, Grenzen |
 | `docs/SUBSYSTEME-6X.md` | 6.x im Vergleich mit dem 7.x-Subsystemmodell: was schon passt (FAPI, OS/2-1.x-Schicht, Box/DEM, GUI nicht im Kernel), wo es abweicht (native API nur als Namen ohne eigenes Gate, Win16+GUI ein Prozess), kleine Schritte für 6.x (21.12.2026) |
+| `docs/FAPI32S.md` | FAPI32-Programme der 7.x (ELF) auf der 6.10: Wirt `FAPI32S.EXE` (`apps/task_fapi32s.c`, `f32thk.asm`, `f32.h`), nachgebildete Kernelaufrufe der 7.x, was abgelehnt wird, Messwerte, was in der 7.x dafür festgeschrieben ist, Stufe F2 (Fenster); Prüfprogramm `tests/fapi32s/f32test.c` |
 | `docs/WIN32S.md` | Win32s für 6.8: Konzept, Stufen W0–W4, Prüfsteine; W1 (PE-Lader, KERNEL32, SEH, TLS) fertig 25.12.2026: `WIN32S.DLL` (`gui/w32*.c`), `KERNEL32.DLL` (`win32/`), Prüfprogramm `tests/win32/w32ktest.c` mit Sollwerten aus Wine; W2 (USER32, GDI32, ADVAPI32, SHELL32, COMDLG32) fertig 25.12.2026, FreeCell spielbar, `tests/win32/w32utest.c`; W3 (CRTDLL, COMCTL32, WINMM, DDEML, Universal Thunk) fertig 25.12.2026, WinImage und SPlot laufen; W4 (OLE32, OLEAUT32, OLEDLG über das eingebaute OLE 2) fertig 25.12.2026, TechGraf läuft, `tests/win32/w32otest.c`; WSOCK32, VERSION und PropertySheet 26.12.2026, NCSA Mosaic lädt Webseiten, `tests/win32/w32ntest.c`; RICHED32 (RTF-Textfeld) 26.12.2026, `tests/win32/w32rtest.c`; Listen, Bäume, Karteireiter, Spaltenkopf in COMCTL32 26.12.2026, `tests/win32/w32ltest.c`; DIALOGEX/MENUEX, Assistenten, HOSTS und 127.0.0.1 26.12.2026; Konzept für Windows-95-Programme (Threads, lange Namen, Windows-Version, gemessen an 66 Programmen, Stufen C1–C5) 26.12.2026, davon C1 und C2 fertig 26.12.2026: `W32GDI.DLL` (`win32/gdi/`), lange Namen, Windows-Version je Programm, WinZip 6.3 läuft, `tests/win32/w32atest.c`, `w32gtest.c`; C3 (Threads, `gui/w32thr.c`, `win32/k32thr.c`, Kernel `SEG_W32TICK`, `SET W32TICK=0`; Version nach dem Kopf der EXE) fertig 26.12.2026, `tests/win32/w32ttest.c`; C4 (Ordnerwahl als Baum `win32/gdi/gdibrows.c`, Pfade und Kurven `gdipath.c`, EMF mit echten Sätzen `gdiwmf.c`, Aufzeichner `gx_path` in `gui/g16x.c`, elf fremde Programme bedient, `GetClientRect`/`SendMessage` wieder schnell) fertig 26.12.2026; Nachtest in 86Box und eigene `WING32.DLL` (`win32/wing/`) 26.12.2026, danach in 6.8 nur noch Fehlerbehebungen, C5 nicht in 6.8 |
 | `docs/NATIVE-API-6X.md` | Native API für 6.x: neutrale Teilmenge der FAPI (Klassen N/D/H/V), Header `include/natapi.h` ohne Kernelcode, Prüfung `tools/nkcheck.py`; N0–N4 umgesetzt 21.12.2026 (OS/2-Schicht, DEM, Win16 bytegleich umgestellt), N5 Regel, N6 offen; Kosten, Nutzen für 7.x |
 | `docs/MEHRSPRACHIG.md` | Mehrsprachige Programme (6.7): `LANG=`, Texte in `nls/en/*.po`, `tools/nls.py`, Einsetzen beim Laden (`kernel/nls.c`), Regeln, Stufen |

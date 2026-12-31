@@ -1443,10 +1443,13 @@ static void load(void)
 {
     unsigned h, i, s;
     u32 end = 0x400000UL, z;
-    if (FAPI_FAILED(fapi_call(FAPI_MODULE, MODULE_NAME, 0, (unsigned)p1)))
-        raus("FAPI32S startet FAPI32-Programme der 7.x; man ruft diese, nicht FAPI32S.");
+    fapi_call(FAPI_MODULE, MODULE_NAME, 0, (unsigned)p1);
     h = DosOpen(p1);
-    if (FAPI_FAILED(h) || DosRead(h, &eh, sizeof(eh)) != sizeof(eh) || !eh.phnum ||
+    if (FAPI_FAILED(h) || DosRead(h, &eh, sizeof(eh)) != sizeof(eh))
+        raus("Lesefehler.");
+    if (eh.id[0] != 0x7F)               /* FAPI32S selbst aufgerufen         */
+        raus("FAPI32S startet Programme der 7.x von selbst.");
+    if (!eh.phnum ||
         eh.phnum > 16 || eh.phsize != sizeof(ph[0]) || !rd(h, eh.phoff, ph, eh.phnum * sizeof(ph[0])))
         raus("Kein FAPI32-Programm.");
     for (i = 0; i < eh.phnum; i++) {

@@ -34,7 +34,7 @@ void start2(u *st)
     u t[2], t2[2], i, k;
     volatile u *p, *q;
     if (*a == '1') *(volatile char *)0 = 1;
-    if (*a == '2') { volatile int z = 0, r; r = 1 / z; (void)r; }
+    if (*a == '2') { volatile int z = 0, r; r = 7 / z; (void)r; }
     if (*a == '3') tief(100000);
     if (*a == '4') ((void (*)(void))0x30000000)();
     if (*a == '5') {                    /* Tempo: Aufrufe je Sekunde         */

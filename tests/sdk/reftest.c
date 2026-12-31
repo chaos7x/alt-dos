@@ -157,7 +157,7 @@ static void umgebung(void)
     soll("GetEnv", DosGetEnv("reftest", buf, sizeof(buf)), 6);
     buf[4] = 'X';
     soll("GetEnv kurz", DosGetEnv("REFTEST", buf, 4), 6);
-    soll("GetEnv ohne Nullbyte", buf[3] == 'd' && buf[4] == 'X', 1);
+    soll("GetEnv gekuerzt mit Nullbyte", buf[2] == 'c' && buf[3] == 0 && buf[4] == 'X', 1);
     soll("ScanEnv", DosScanEnv("REFTEST", &p), 0);
     soll("ScanEnv fehlt", DosScanEnv("GIBTSNICHT", &p), 203);
     soll("SetEnv ohne =", DosSetEnv("REFTEST"), FAPI_ERROR);
@@ -432,6 +432,15 @@ static void rest(void)
     soll("Random", DosRandom(buf, 100), 34);
     soll("LoadModule fehlt", DosLoadModule("NICHTDA", &sel), FAPI_ERROR);
     soll("GetModHandle", DosGetModHandle("NICHTDA"), 0);
+    if (DosGetVersion() >= 0x0664) {    /* 6.10: auch FX, "X:\...\REFTEST.EXE" */
+        soll("GetModName selbst", DosGetModName(0, buf), 0);
+        for (i = 0; buf[i]; i++)
+            ;
+        soll("GetModName Pfad", buf[1] == ':' && buf[2] == '\\' && i > 11 &&
+             buf[i - 11] == 'R' && buf[i - 5] == 'T' && buf[i - 4] == '.', 1);
+        puts(buf);
+        puts("\r\n");
+    }
     soll("GetResource", DosGetResource(0, 1, 1), FAPI_ERROR);
     soll("ClipPut", DosClipPut(0, "Hallo", 5), 5);
     soll("ClipGet Laenge", DosClipGet(0, buf, 2), 5);

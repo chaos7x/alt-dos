@@ -939,8 +939,10 @@ static void config(char *a)
     k = slen(w);
     w[k++] = (char)('0' + (v >> 8));
     w[k++] = '.';
-    w[k++] = (char)('0' + (v & 0xFF) / 10);
-    w[k++] = (char)('0' + (v & 0xFF) % 10);
+    v = (v & 0xFF) / 10;                /* Neben * 10: 6.9 = 90, 6.10 = 100 */
+    if (v >= 10)
+        w[k++] = (char)('0' + v / 10);
+    w[k++] = (char)('0' + v % 10);
     w[k] = 0;
     out("\r\n");
     field("Softwareversion", w);

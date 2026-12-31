@@ -613,8 +613,9 @@ struct fapi_xcpt_info {
                                        FAPI_ERROR (nicht da)             */
 #define MODULE_NAME         3       /* CX = Kennung, DX = Puffer
                                        (FAPI_PATHLEN) -> voller Pfad;
-                                       Kennung 0 = eigenes NE-Programm
-                                       (6.6)                             */
+                                       Kennung 0 = eigenes Programm (NE
+                                       ab 6.6, FX ab 6.10; als DOS-
+                                       Programm FAPI_ERROR)              */
 struct fapi_procaddr {
     unsigned short mod;             /* Kennung                           */
     unsigned short ord;             /* Ordinalzahl, 0 = Name gilt        */

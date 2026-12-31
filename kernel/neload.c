@@ -1534,25 +1534,17 @@ unsigned __far ne_procaddr(int t, struct fapi_procaddr *q)
     return 0;
 }
 
-/* FAPI32-Programm in Task t: sein Pfad fuer den Wirt FAPI32S.EXE, der ihn
-   mit MODULE_NAME holt. Als NE-Programm vermerkt, damit ne_task_end aufraeumt;
-   ohne Ressourcen. Zu langer Pfad: leer, der Wirt meldet es */
-int __far ne_elf(int t, int drive, const char *path)
+/* Pfad eines FX-Programms beim Laden merken (start_fx), im Taskbereich:
+   je Prozess, Threads lesen ihn ueber PR(t) */
+void __far fx_setpath(int t, int drive, const char *path)
 {
+    char __far *p = MK_FP(TD_SEL(t), TD_PATH);
     unsigned i;
-    if (ne_init())
-        return 0;                       /* der Wirt braucht mehr davon    */
-    for (i = 0; path[i]; i++)
-        ;
-    if (i >= sizeof(NEX(t)->path))
-        path += i;
-    for (i = 0; (NEX(t)->path[i] = path[i]) != 0; i++)
-        ;
-    NEX(t)->rpos = 0;
-    NEX(t)->rlen = 0;
-    NEX(t)->drive = (unsigned char)drive;
-    task[t].nemods |= NE_EXE;
-    return 0;
+    p[0] = (char)('A' + drive);
+    p[1] = ':';
+    for (i = 0; path[i] && i < IFS_PATHLEN - 3; i++)
+        p[2 + i] = path[i];
+    p[2 + i] = 0;
 }
 
 /* MODULE_NAME: voller Pfad "X:\..." nach buf (IFS_PATHLEN) */
@@ -1567,6 +1559,13 @@ unsigned __far ne_modname(int t, unsigned h, char *buf)
             buf[2 + i] = NEX(t)->path[i];       /* Codesegmente nach)     */
         buf[2 + i] = 0;
         return 0;
+    }
+    if (h == 0 && !(task[t].nemods & NE_EXE)) { /* FX (6.10)              */
+        const char __far *p = MK_FP(TD_SEL(PR(t)), TD_PATH);
+        for (i = 0; p[i] && i < IFS_PATHLEN - 1; i++)
+            buf[i] = p[i];
+        buf[i] = 0;
+        return i ? 0 : FAPI_ERROR;
     }
     if (!ne_sel || m < 0 || m >= NEMOD || !(task[t].nemods & (1u << m)))
         return FAPI_ERROR;

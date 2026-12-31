@@ -127,7 +127,7 @@ unsigned __far ne_modload(int t, const char *name, int drive, const char *path,
 unsigned __far ne_modfree(int t, unsigned h);
 unsigned __far ne_procaddr(int t, struct fapi_procaddr *q);
 unsigned __far ne_modname(int t, unsigned h, char *buf);
-int __far ne_elf(int t, int drive, const char *path);
+void __far fx_setpath(int t, int drive, const char *path);
 unsigned __far ne_r3int(int t, void *f);       /* dpmi_trap: INT n -> Ring 3 */
 extern unsigned long ne_ihnd[], ne_nphnd[];
 /* Programmarten: progkind.c erkennt, prog_art (kernel.c) laedt */
@@ -221,7 +221,8 @@ struct tss386 {
 #define TD_NE       3096                /* struct neexe (neload.c, <= 128) */
 #define TD_MISC     3224                /* sig_save[15], code_key, code_fsize, born, LDTN (task.h) */
 #define TD_DCWD     3272                /* Verzeichnisse auf anderen Laufwerken (4 x 262) */
-#define TD_LDT      4320                /* LDT, LDTN Eintraege (waechst)  */
+#define TD_PATH     4320                /* Pfad des FX-Programms "X:\..." (IFS_PATHLEN) */
+#define TD_LDT      4584                /* LDT, LDTN Eintraege (waechst)  */
 #define TSS(t)      ((struct tss386 __far *)MK_FP(TD_SEL(t), TD_TSS))
 /* Umgebung (env.c): t < 0 = Systemumgebung im Segment env_sel, sonst im
    Taskbereich */

@@ -106,7 +106,8 @@ unsigned char td_np;                        /* ... seine Seiten (nach NLDT)   */
 static pg_t    td_zero;                 /* leere Seite fuer freie Plaetze */
 typedef char td_chk[sizeof(struct tss386) <= TD_ARGS && FAPI_ARGLEN == TD_CWD - TD_ARGS &&
                     IFS_PATHLEN <= TD_FPU - TD_CWD && 94 <= TD_ENV - TD_FPU &&
-                    FAPI_ENVSIZE == TD_UNI - TD_ENV && TD_LDT % 8 == 0 ? 1 : -1];
+                    FAPI_ENVSIZE == TD_UNI - TD_ENV && TD_LDT % 8 == 0 &&
+                    IFS_PATHLEN <= TD_LDT - TD_PATH ? 1 : -1];
 /* procfs: unberuehrte Worte am unteren Ende des Kernelstapels von t */
 unsigned __far kstk_unused(int t)
 {
@@ -833,7 +834,7 @@ signed char join_drv[NVOL];             /* auch procfs.c */
    vorher im Segment von SUBST/JOIN, mit 96 Plaetzen ueber 64 KB). Satz: Laufwerk (0xFF frei) + Pfad wie task.cwd. */
 #define NDCWD    4
 #define DCWD_SZ  (1 + IFS_PATHLEN)
-#if NDCWD * DCWD_SZ != TD_LDT - TD_DCWD
+#if NDCWD * DCWD_SZ != TD_PATH - TD_DCWD
 #error TD_DCWD passt nicht zu NDCWD/DCWD_SZ
 #endif
 static void fscopy(char __far *d, const char __far *s, unsigned max);
@@ -1380,6 +1381,7 @@ static int start_fx(int t, int drive, const char *path)
         return EXEC_ERR_FORMAT;                 /* Treiber, kein Programm */
     }
     task[t].lfn = (h.flags & FX_FLAG_LONGNAMES) != 0;
+    fx_setpath(t, drive, path);                 /* DosGetModName(0)       */
     task[t].img_unit = u;
     task[t].img_cnt  = n;
     image_units     += n;
@@ -1415,7 +1417,9 @@ static int start_fx(int t, int drive, const char *path)
 static int start_elf(int t, int drive, const char *path)
 {
     int err = start_fx(t, sys_drive, "\\DOS\\SYSTEM\\FAPI32S.EXE");
-    return err ? err : ne_elf(t, drive, path);
+    if (!err)
+        fx_setpath(t, drive, path);             /* der Wirt fragt danach  */
+    return err;
 }
 
 static const struct prog_art {
@@ -3894,8 +3898,9 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
         of_sync(k);
         if (t >= 0)
             t = of_werr(k, t);          /* verzoegert: jetzt melden      */
-        if (t < 0)                      /* (nicht "Datei nicht gefunden") */
-            return ifs_err(t == IFS_ERR ? IFS_WERR : t);
+        if (t < 0)                      /* (nicht "Datei nicht gefunden"; nur
+                                           zum Lesen offen: FAPI_ERROR)   */
+            return ifs_err(t == IFS_ERR && (files[k].f.flags & IFS_F_WRITE) ? IFS_WERR : t);
         files[k].pos += t;
         return t;
 

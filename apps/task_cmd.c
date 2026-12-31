@@ -3184,7 +3184,10 @@ static void cmd_ver(void)
          "Build " ATDOS_BUILD " (" ATDOS_REV ", " ATDOS_DATE "), FAPI-Version ");
     putc((char)('0' + (v >> 8)));
     putc('.');
-    put2(v & 0xFF);
+    v &= 0xFF;
+    if (v >= 100)                       /* 6.10 -> 6.100 (Neben * 10)     */
+        putc((char)('0' + v / 100));
+    put2(v);
     puts("\n\n");
 }
 

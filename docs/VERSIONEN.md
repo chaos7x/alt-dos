@@ -23,15 +23,36 @@ Zweignamen, nicht an `VERSION` – `v6.7` gibt es erst mit eigenem Zweig und
 Freigabe, `test-6.6` kommt nur aus `6.6`. Seit 24.12.2026 auch GPT-Platten
 samt Start auf BIOS-PCs (`docs/WERKZEUGE.md` „GPT“).
 
-AT-DOS 6.9 (seit 28.12.2026 auf `main`, nach der Freigabe der 6.8):
-`VERSION` auf `main` steht auf 6.9 (`FAPI_VERSION` 065Ah, OEM „ATDOS6.9“).
+AT-DOS 6.10 (seit 31.12.2026 auf `main`, die 6.9 hat ihren eigenen Zweig):
+`VERSION` auf `main` steht auf 6.10 (`FAPI_VERSION` 0664h, OEM „ATDOS610“, der
+Punkt passt nicht in die acht Zeichen). VER zeigt dazu „FAPI-Version 6.100“.
+Vorgesehen: `docs/FAHRPLAN.md` „6.10“. Schon auf `main`:
+- `DosGetModName(0, b)` nennt auch FX-Programmen ihren eigenen Pfad.
+- FAPI32-Textprogramme der 7.x starten unverändert (`docs/FAPI32S.md`).
+
+AT-DOS 6.9 (28. bis 31.12.2026 auf `main`, seitdem Zweig `6.9`):
+`VERSION` steht dort auf 6.9 (`FAPI_VERSION` 065Ah, OEM „ATDOS6.9“).
 Fehlerbehebungen für 6.8 weiter auf `main`, auf Wort des Nutzers per
 `cherry-pick -x` auf `6.8`. Vorgesehen: `docs/FAHRPLAN.md` „6.9“.
 Zur Prüfung seit 31.12.2026: Zweig `6.9` = Stand von `main` nach der
 Durchsicht der Quellen (Teile 1 bis 31). Ein Push dorthin baut per CI nur die
-Testfassung `test-6.9` (Vorabversion), `v6.8.1` bleibt die neueste. Text:
+Testfassung `test-6.9` (Vorabversion), `v6.8.2` bleibt die neueste. Text:
 `docs/releases/6.9.md`. Fehlerbehebungen auf `main` und per
 `cherry-pick -x` auf `6.9`.
+Letzter Testlauf der 6.9 (31.12.2026, Stand 007d9c86, Build 3332):
+- QEMU, Setup-CD auf FAT32, HPFS und ext3, acht Disketten auf FAT16 mit 8 MB,
+  Update von 6.8.1 und 6.7.1 (alle Dateien wie im Bau, eigene Zeilen in
+  CONFIG.SYS und AUTOEXEC.CMD erhalten), Prüfung nach hartem Ausschalten.
+- Win16: alle Reihen 0 ungeklärt (ohne Arial, Times und Courier, die Fälle dazu
+  ausgelassen); Win32s und OS/2 wie die Sollwerte.
+- Office 4.2c von CD eingerichtet: Word mit eingebetteter Excel-Tabelle, Excel
+  und PowerPoint, jeweils getippt und gespeichert.
+- Prüfskripte aus `tests/durchsicht` (24 Läufe: CMD, Werkzeuge, Netz, SMB, SFTP,
+  Oberfläche, DOS-Box, Kernel, Packer, FAT, ext, HPFS, FDISK) ohne Befund.
+- 86Box: P3B-F (Setup-CD), 486/33 mit 16 MB, AHA-2940U, Matrox Millennium II und
+  AWE32 (Setup-CD samt Zusatz-Tools), 386DX/40 mit 4 MB, AHA-154xC und Cirrus
+  (acht Disketten); jeweils Oberfläche und DOS-Box.
+- Behoben: Cremetöne bei 256 Farben, langsamer erster Start auf ext3.
 Seit 28.12.2026 setzen die Treiber hängende Platten, Netzkarten und
 Diskettencontroller zurück und wiederholen (Abgleich mit Linux 6.12, Pakete B
 bis D, F, G und I: `docs/TREIBER.md` „Wenn ein Laufwerk hängt oder Fehler
@@ -813,14 +834,15 @@ Teil 31 (31.12.2026), kleine Werkzeuge, SFTP, DOS-Stub, ReelMagic, Gastagent:
 Geprüft in QEMU, alt gegen neu (`tests/durchsicht/werkzeug/klein.sh`, `netz/sftp.sh`,
 `packen/unterdos.sh`), dazu Gastagent und ein Film mit Ton. Nicht nachgestellt: gesperrte Netzdatei, zwei ReelMagic-Filme zugleich.
 
-AT-DOS 6.8.2 zur Prüfung (Entscheidung des Nutzers, 29.12.2026: „Ja, beide als
-Testfassung“, zusammen mit 5.8.1): Zweig `6.8` = 6.8.1 plus die Härtung der
+AT-DOS 6.8.2 ist fertig (als Testfassung seit 29.12.2026, Freigabe am
+31.12.2026, zusammen mit 5.8.1): Zweig `6.8` = 6.8.1 plus die Härtung der
 Netzprogramme von `main` (7bc3923c, 22e220c8, 35d24f8e, 9ce95e76, 6bb10060),
 keine neuen Funktionen. An 6.8 angepasst: `ssh.c` ohne Server, die Prüfung der
 Namen in `task_sftp.c`, die des DC in `task_logon.c` (auf `main` in
-`sftpc.c` bzw. `krbhost.c`). Ein Push auf `6.8` baut per CI nur die
-Testfassung `test-6.8.2` (Vorabversion); `v6.8.1` bleibt unverändert und die
-neueste. Freigabe erst auf Wort des Nutzers. Text: `docs/releases/6.8.2.md`.
+`sftpc.c` bzw. `krbhost.c`). Ein Push auf `6.8` baut per CI das
+Release `v6.8.2` (neueste, löscht `test-6.8.2`); `v6.8.1` und `v6.8` bleiben
+daneben stehen. Quellen wie Testfassung Build 3336 (5d8b2ced), danach nur CI
+und Doku. Text: `docs/releases/6.8.2.md`.
 Geprüft: QEMU gegen OpenSSH, Samba (SMB 2.1 und 3.1.1, falsches Kennwort,
 LOGON am DC und an einem falschen) und Testserver (SFTP-Namen, Weiterleitung,
 https), dieser Teil nicht in 86Box.
