@@ -2385,6 +2385,12 @@ Bitmaps aus einem anderen Modus (nach einem Wechsel zur Laufzeit) setzt
 der allgemeine Weg um (`px_conv`). GetDeviceCaps: BITSPIXEL 16, NUMCOLORS
 -1 wie Windows.
 
+Gemerkte Punktwerte gelten nach einem Wechsel nicht mehr (31.12.2026): Die zuletzt
+benutzte DIB-Farbtabelle (`dh_m16`) blieb bisher stehen. Wer im Fenster „Anzeige“ von 16
+Farben oder High Color auf True Color ging, sah bis zum Neustart der Oberfläche falsche
+Farben in Symbolen des Geräte-Managers (Weiß als Hellblau, Grau als Grün). `gdi_mode`
+erhöht jetzt `dh_gen`. Prüfung: `tests/durchsicht/gui/farbe.sh`.
+
 Kernel (vesa.c): ab VBE 1.2 meldet die Modusbeschreibung die Feldgrößen –
 ein „16-Bit“-Modus mit 5 Bit Grün kommt als 15 Bit an. Befund in 86Box:
 die ET4000/W32i (Tseng-BIOS, VBE 1.2, ATT-DAC) hat je Auflösung zwei
