@@ -654,8 +654,11 @@ Windows 3.11 überein, 86Box (386DX/40, 8 MB, Excel 5) zeigt den Fehler vorher u
 die Kurzübersicht. QEMU zeigt ihn nicht (Zugriff über den Selektor 0).
 Außerdem fehlte in den Meldungsfenstern von Excel 5 das Symbol (nie vorhanden): Excel nennt
 in der Vorlage nur die Nummer eines Systemsymbols und die Größe 0 × 0. Ein Symbol-Feld
-(SS_ICON) sucht jetzt auch bei den Systemsymbolen und ist immer 32 × 32 groß, `LoadIcon`
+(SS_ICON) sucht jetzt auch bei den Systemsymbolen und ist so groß wie das Symbol, `LoadIcon`
 liefert für ein fehlendes Symbol 0 (R_DLG „Symbol.*“, Soll aus Windows 3.11; nur QEMU).
+Damit war kurz (Testfassung 6.9, Build 3420) das 64 × 64 große AT-DOS-Zeichen im
+Info-Fenster abgeschnitten: Das Feld nimmt seitdem die wirkliche Größe des Symbols, 32 × 32
+nur noch, wenn keins gefunden wurde (QEMU, vorher und nachher; 6.8 und 5.8 nicht betroffen).
 
 Teil 24 (31.12.2026), Schriften, Drucken und Standarddialoge der Oberfläche
 gegen ein echtes Windows 3.11:
