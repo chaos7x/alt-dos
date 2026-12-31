@@ -291,6 +291,8 @@ static void sb_irq(unsigned n)
             inp(base + 0x0E);
         if (st & 2)
             inp(base + 0x0F);
+        if (!(st & 3))                  /* nicht von der DMA: es ist     */
+            return;                     /* kein Abschnitt fertig         */
     } else
         inp(base + 0x0E);
     if (recording) {                    /* ein Abschnitt ist voll        */
