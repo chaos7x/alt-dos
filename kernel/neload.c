@@ -1534,6 +1534,27 @@ unsigned __far ne_procaddr(int t, struct fapi_procaddr *q)
     return 0;
 }
 
+/* FAPI32-Programm in Task t: sein Pfad fuer den Wirt FAPI32S.EXE, der ihn
+   mit MODULE_NAME holt. Als NE-Programm vermerkt, damit ne_task_end aufraeumt;
+   ohne Ressourcen. Zu langer Pfad: leer, der Wirt meldet es */
+int __far ne_elf(int t, int drive, const char *path)
+{
+    unsigned i;
+    if (ne_init())
+        return 0;                       /* der Wirt braucht mehr davon    */
+    for (i = 0; path[i]; i++)
+        ;
+    if (i >= sizeof(NEX(t)->path))
+        path += i;
+    for (i = 0; (NEX(t)->path[i] = path[i]) != 0; i++)
+        ;
+    NEX(t)->rpos = 0;
+    NEX(t)->rlen = 0;
+    NEX(t)->drive = (unsigned char)drive;
+    task[t].nemods |= NE_EXE;
+    return 0;
+}
+
 /* MODULE_NAME: voller Pfad "X:\..." nach buf (IFS_PATHLEN) */
 unsigned __far ne_modname(int t, unsigned h, char *buf)
 {

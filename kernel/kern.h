@@ -127,6 +127,7 @@ unsigned __far ne_modload(int t, const char *name, int drive, const char *path,
 unsigned __far ne_modfree(int t, unsigned h);
 unsigned __far ne_procaddr(int t, struct fapi_procaddr *q);
 unsigned __far ne_modname(int t, unsigned h, char *buf);
+int __far ne_elf(int t, int drive, const char *path);
 unsigned __far ne_r3int(int t, void *f);       /* dpmi_trap: INT n -> Ring 3 */
 extern unsigned long ne_ihnd[], ne_nphnd[];
 /* Programmarten: progkind.c erkennt, prog_art (kernel.c) laedt */
@@ -135,6 +136,7 @@ unsigned __far prog_kind(int drive, const char *path);
 #define PK_NE       1                   /* Win16, OS/2 1.x                */
 #define PK_DOS      2                   /* .COM, .BAT, MZ                 */
 #define PK_IMG      3                   /* Startabbild fuer die Box       */
+#define PK_ELF      4                   /* FAPI32 (7.x): FAPI32S.EXE       */
 #define PK_ART      0x0F
 #define PK_BOUND    0x80                /* NE mit brauchbarem DOS-Teil    */
 /* dos_session (kernel.c), aus der CONFIG.SYS */

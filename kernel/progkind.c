@@ -56,8 +56,14 @@ static unsigned kind(unsigned dos)
 {
     unsigned n, fx;
 
-    if (ifs_read(&dk_f, 0, KDATA, (unsigned)dk_hb, 64) != 64 ||
-        dk_hb[0] != 'M' || dk_hb[1] != 'Z')
+    if (ifs_read(&dk_f, 0, KDATA, (unsigned)dk_hb, 64) != 64)
+        return dos;
+    /* ELF, 32 Bit, i386, feste Adresse: FAPI32-Programm der 7.x, der Wirt
+       FAPI32S.EXE startet es (docs/FAPI32S.md) */
+    if (dk_hb[0] == 0x7F && dk_hb[1] == 'E' && dk_hb[2] == 'L' && dk_hb[3] == 'F')
+        return dk_hb[4] == 1 && dk_hb[5] == 1 && dk_hb[16] == 2 && dk_hb[18] == 3 &&
+               !dk_hb[19] ? PK_ELF : PK_FX;
+    if (dk_hb[0] != 'M' || dk_hb[1] != 'Z')
         return dos;
     fx = dk_hb[0x3C] | (dk_hb[0x3D] << 8);
     if ((unsigned long)fx + 2 > dk_f.size ||
