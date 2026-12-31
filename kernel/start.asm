@@ -877,14 +877,7 @@ irq_common:
         out     0x20, al                ; Slave-Geist: Master hat IRQ 2
         jmp     .out
 .call:  push    ax
-        mov     cx, [_irq_hoff+bx]
-        mov     [ic_ptr], cx
-        mov     cx, [_irq_hcs+bx]
-        mov     [ic_ptr+2], cx
-        mov     ds, [_irq_hds+bx]
-        call    far [es:ic_ptr]
-        mov     bx, KDATA
-        mov     ds, bx
+        call    irq_run
         pop     ax
 .eoi:   cmp     al, 8
         mov     al, 0x20
@@ -919,17 +912,35 @@ irq_replay_:
         cmp     word [_irq_hcs+bx], 0
         je      .out
         push    cx
-        mov     cx, [_irq_hoff+bx]
-        mov     [ic_ptr], cx
-        mov     cx, [_irq_hcs+bx]
-        mov     [ic_ptr+2], cx
+        call    irq_run
         pop     cx
-        mov     ds, [_irq_hds+bx]
-        call    far [es:ic_ptr]
 .out:   pop     es
         pop     ds
         pop     bx
         ret
+
+; beide Plaetze der Leitung rufen (geteilt: IRQ_SHARE, irq_set in pci.c).
+; BX = IRQ * 2, AX = IRQ, DS = ES = KDATA; danach DS = ES = KDATA, BX und CX
+; veraendert
+irq_run:
+        push    ax
+        push    bx
+        call    .one
+        pop     bx
+        pop     ax
+        add     bx, 32
+        cmp     word [_irq_hcs+bx], 0
+        je      .ret
+.one:   mov     cx, [_irq_hoff+bx]
+        mov     [ic_ptr], cx
+        mov     cx, [_irq_hcs+bx]
+        mov     [ic_ptr+2], cx
+        mov     ds, [_irq_hds+bx]
+        call    far [es:ic_ptr]
+        mov     bx, KDATA
+        mov     ds, bx
+        mov     es, bx
+.ret:   ret
 
 ; IRQ 2 (Kaskade): maskiert, nur fuer den Fall der Faelle
 irq_other:
@@ -2011,9 +2022,9 @@ _isr_table:
         dw irq12, irq13, irq14, irq15
 
 global _irq_hoff, _irq_hcs, _irq_hds
-_irq_hoff: times 16 dw 0                ; Einsprung im Treibercode
-_irq_hcs:  times 16 dw 0                ; Codeselektor, 0 = frei
-_irq_hds:  times 16 dw 0                ; Datenselektor
+_irq_hoff: times 32 dw 0                ; Einsprung im Treibercode
+_irq_hcs:  times 32 dw 0                ; Codeselektor, 0 = frei
+_irq_hds:  times 32 dw 0                ; Datenselektor
 ic_ptr:    dw 0, 0
 
 tj_ptr: dw 0

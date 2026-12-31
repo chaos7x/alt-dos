@@ -19,6 +19,10 @@
  *    register, kein Speicher ausser ueber CS:) und die Bankumschaltung mit
  *    einem Muster in drei Baenken geprueft. Sonst kein VESA (die GUI nimmt
  *    dann 16 Farben wie bisher).
+ *  - Ab einem 386 (31.12.2026): kann das BIOS nur VBE 2.0 mit einer Fenster-
+ *    funktion aus 386-Befehlen (QEMU, virtuelle Maschinen), nimmt der
+ *    Kernel den linearen Bildspeicher: VioSetPlane biegt dann nur den
+ *    Selektor des Programms auf die naechsten 64 KB um (vgagfx.c, SV_LFB).
  */
 #include "kern.h"
 #include "mem.h"
@@ -44,6 +48,7 @@ static int vlog(const char *t)
     return 0;
 }
 
+#define VBE_LIN  0x4000                 /* 4F02h: linear einblenden      */
 #define VB_LIN   0x1000UL               /* Block unter 64 KB (nie vergeben) */
 #define VB_SEG   0x0100
 #define VB_SIZE  0x2000                 /* wie der Block der Box           */
@@ -424,11 +429,18 @@ int __far vbe_info(unsigned m, unsigned *wh, int bank)
         return 0;
     a = RESW(0);
     g = RESW(4);
+    if (sv_chip == SV_LFB) {
+        if ((a & 0x9B) != 0x9B || RES(0x19) != 8 || RES(0x1B) != 4 ||
+            *(unsigned long __far *)&RESW(0x28) != sv_lfb)
+            return 0;
+        goto size;
+    }
     if ((a & 0x1B) != 0x1B || RESW(6) != 64 || RESW(8) != 0xA000 ||
         !(RES(2) & 1) || RES(0x19) != 8 || RES(0x1B) != 4)
         return 0;
     if (bank && (!g || g * vb_mul != 64))
         return 0;
+size:
     wh[0] = RESW(0x12);
     wh[1] = RESW(0x14);
     wh[2] = RESW(0x10);
@@ -469,6 +481,40 @@ static int sv_try(int k)
     return ok && v[0x1234] == 0x5A;
 }
 
+/* VBE 2.0 mit linearem Bildspeicher (nur ab 386)? -> sv_chip = SV_LFB.
+   Laesst die Karte im BIOS-Textmodus 3 */
+int __far vbe_lfb(void)
+{
+    unsigned wh[3], ok;
+    unsigned short w[8];
+    if (vbe_call(0x4F00, 0, 0) != 0x004F || RES(0) != 'V' || RES(1) != 'E' ||
+        RES(2) != 'S' || RES(3) != 'A' || RESW(4) < 0x0200 ||
+        vbe_call(0x4F01, 0, 0x0101) != 0x004F)
+        return 0;
+    sv_lfb = *(unsigned long __far *)&RESW(0x28);
+    sv_chip = SV_LFB;
+    ok = sv_lfb >= 0x100000UL && !(unsigned)sv_lfb && vbe_info(0x0101, wh, 0) &&
+         wh[0] == 640 && wh[1] == 480 && wh[2] >= 640;
+    if (ok) {
+        svm[0].mode = 0x0101 | VBE_LIN;
+        svm[0].pitch = wh[2];
+        svm[0].how = 1;
+        sv_nb[0] = (unsigned char)sv_nbank(0);
+        win_save(w);
+        ok = sv_try(0);
+        win_restore(w);
+        vbe_mode(0);
+    }
+    if (ok)
+        return !vlog("VESA 2.0: 640x480x256 ueber das BIOS, Bildspeicher linear\n");
+    svm[0].mode = 0x0101;
+    svm[0].pitch = 640;
+    svm[0].how = 0;
+    sv_nb[0] = 5;
+    sv_chip = SV_NONE;
+    return vlog("VESA: kein linearer Bildspeicher\n");
+}
+
 /* Bildspeicher in 64-KB-Baenken zaehlen (im zuletzt gesetzten Modus) */
 static unsigned sv_count(void)
 {
@@ -491,13 +537,13 @@ static unsigned sv_count(void)
 /* Liste einmal aufbauen; danach steht die Karte im BIOS-Textmodus */
 static void sv_listmodes(void)
 {
-    unsigned ml[40], wh[3], kb = 0, i, j;
+    unsigned ml[64], wh[3], kb = 0, i, j;
     unsigned short w[8];
     int n, last = 0;
     sv_listed = 1;
     if (sv_chip < SV_ET4)
         return;
-    n = vbe_list(ml, 40, &kb);
+    n = vbe_list(ml, 64, &kb);
     for (i = 0; i < (unsigned)n && nsvm < NSVM; i++) {
         if (!vbe_info(ml[i], wh, sv_chip == SV_VBE) || wh[0] <= 640 ||
             wh[0] > 1280 || wh[1] > 1024 || wh[2] < wh[0])
@@ -506,7 +552,7 @@ static void sv_listmodes(void)
             ;
         if (j < nsvm)
             continue;                       /* gleiche Groesse schon da  */
-        svm[nsvm].mode = ml[i];
+        svm[nsvm].mode = ml[i] | (sv_chip == SV_LFB ? VBE_LIN : 0);
         svm[nsvm].w = wh[0];
         svm[nsvm].h = wh[1];
         svm[nsvm].pitch = wh[2];
@@ -573,7 +619,7 @@ int __far vio_vesa(int s, int t, unsigned sub, unsigned n, unsigned sel, unsigne
     p->bpp = 8;
     p->model = 4 | VESA_BANKED;
     p->mem_kb = sv_memkb;
-    p->version = 0x0102;
+    p->version = sv_chip == SV_LFB ? 0x0200 : 0x0102;
     if (sub == VESA_MODE)
         return 0;
     return sv_fset(s, t, (int)k);

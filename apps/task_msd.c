@@ -539,6 +539,7 @@ static void usb_lines(void) { }
 static const struct { const char *name, *desc; } dtx[] = {
     { "AHA154X.SYS", "Adaptec AHA-154x, BusLogic (SCSI)" },
     { "IDE.SYS", "IDE/ATAPI, MFM, RLL, ESDI" },
+    { "AHCI.SYS", "AHCI (SATA)" },
     { "NCR5380.SYS", "Trantor T130B (SCSI)" },
     { "MOUSE.SYS", "Maus (PS/2, seriell, Bus)" },
     { "W32.SYS", "Tseng ET4000/W32" },
@@ -550,6 +551,7 @@ static const struct { const char *name, *desc; } dtx[] = {
     { "3C503.SYS", "3Com EtherLink II" },
     { "3C509.SYS", "3Com EtherLink III" },
     { "PCNETISA.SYS", "AMD PCnet (ISA)" },
+    { "E1000.SYS", "Intel PRO/1000" },
     { "TCPIP.SYS", "TCP/IP (IPv4, IPv6)" } };
 static const char *drv_text(const char *n)
 {

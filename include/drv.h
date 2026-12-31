@@ -182,13 +182,17 @@ struct drv_req {
                                        (16 Byte, DS des Treibers) -> Tabelle
                                        hinter INT 41h/46h vom Start; AX = 0 ok,
                                        1 = BIOS kennt so viele Platten nicht */
-#define DH_SETIRQ       5           /* BX = IRQ (3-15, nicht 6), CX = Einsprung
+#define DH_SETIRQ       5           /* BX = IRQ (3-15, nicht 6; | IRQ_SHARE:
+                                       teilbar, seit 5.9, hoechstens zwei
+                                       Treiber - jede Routine prueft ihr
+                                       Geraet), CX = Einsprung
                                        im Treibercode (fern, endet mit RETF;
                                        dcrt0: irq_entry) -> AX = 0 ok,
                                        1 = belegt/ungueltig. Der Kernel ruft ihn
                                        mit DS = Treiberdaten, AX = IRQ, bei
                                        gesperrten Interrupts, und schickt danach
                                        das EOI an den PIC. */
+#define IRQ_SHARE       0x100
 #define DH_UNSETIRQ     6           /* BX = IRQ: wieder maskieren, freigeben */
 #define DH_PROCBLOCK    7           /* BX = Ereignis (frei waehlbar, je Treiber
                                        eindeutig), CX = Frist in Takten (0 = keine).
@@ -227,9 +231,10 @@ struct drv_req {
                                        Adresse -> AX = Selektor, 0 = keiner */
 #define DH_AUDREG       13          /* Treiber ist das Audiogeraet (FAPI_AUDIO
                                        kommt als DRV_AUDIO an)           */
-/* PCI (nur 6.0; 5.x: PCIFIND/PCICLASS -> FFFFh, PCIREAD -> 1, CLAIM -> 0):
+/* PCI (6.0; seit 5.9 auch 5.x, wenn die CPU mindestens ein 386 ist):
    der Kernel durchsucht den Bus beim Start; loc = Bus << 8 |
-   Geraet << 3 | Funktion. Ohne PCI liefern die Aufrufe FFFFh/1. */
+   Geraet << 3 | Funktion. Ohne PCI liefern die Aufrufe FFFFh/1.
+   CLAIM prueft auf 5.x nur RES_PCI, sonst immer 0. */
 #define DH_PCIFIND      14          /* BX = Hersteller, CX = Geraet (FFFFh =
                                        jedes), DX = n (0 = erstes) -> AX = loc,
                                        FFFFh = keins                     */
@@ -251,6 +256,8 @@ struct drv_req {
 #define RES_IO          1
 #define RES_DMA         2
 #define RES_IRQ         3
+#define RES_PCI         5           /* ganzes PCI-Geraet, CX = loc (5.9; die
+                                       anderen Arten nimmt 5.x ungeprueft an) */
 #define DH_CPTAB        21          /* IFS-Module: BX = 0 -> Selektor, 1 -> Offset
                                        der Unicode-Tabelle der aktiven Codepage
                                        (80h-FFh, 128 Worte); Selektor 0 = CP437 */
@@ -293,7 +300,8 @@ struct emu_regs {                   /* start.asm exc7, unten zuerst (286) */
                                        Geraets (Video-ROM, MMU-Fenster der
                                        W32) einblenden -> AX = Selektor, 0 =
                                        kein Platz. Auf 5.x nur ein
-                                       Deskriptor (kein Paging, unter 16 MB).
+                                       Deskriptor (kein Paging; auf dem 286
+                                       unter 16 MB, ab dem 386 bis 4 GB).
                                        DEVLOAD /U gibt ihn frei.         */
 #define DH_GFXFG        37          /* aus 6.6: -> AX = Sitzung + 1, wenn die
                                        Sitzung des aufrufenden Tasks vorn

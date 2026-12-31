@@ -128,9 +128,9 @@ KOBJ="$B/start.o"
 K2MODS="floppy vgagfx rbox fat loop net ufs k2misc"
 # KTEXT3 (5.6): IPC, NE-Lader, seit 17.12.2026 vio.c (Platz in _TEXT,
 # wie main KTEXT4), seit 22.12.2026 audio.c und seit 30.12.2026 panic.c
-# (KTEXT2 voll) (KCODE3)
-K3MODS="sem shrseg npipe ipc7 neload modfs blkmnt vbe12 vio audio memmap comirq werr segmove panic"
-for m in kernel mem floppy fat vio kbd preload vgagfx rbox loop net ufs audio k2misc panic sem shrseg npipe ipc7 neload modfs blkmnt vbe12 memmap comirq werr segmove k2thunk; do
+# (KTEXT2 voll), seit 31.12.2026 pci.c (KCODE3)
+K3MODS="sem shrseg npipe ipc7 neload modfs blkmnt vbe12 vio audio memmap comirq werr segmove panic pci"
+for m in kernel mem floppy fat vio kbd preload vgagfx rbox loop net ufs audio k2misc panic sem shrseg npipe ipc7 neload modfs blkmnt vbe12 memmap comirq werr segmove pci k2thunk; do
     S=""
     case " $K2MODS " in *" $m "*) S="-nt=KTEXT2 -os" ;; esac   # selten: klein statt schnell
     case " $K3MODS " in *" $m "*) S="-nt=KTEXT3 -os" ;; esac
@@ -370,7 +370,7 @@ for t in drivers/chip/*.h; do
 done
 rm -f $B/chip.c $B/chip.o
 nasm -f obj drivers/dcrt0.asm -o $B/dcrt0.o
-for t in aha154x ide mouse ncr5380 sb16 emu387 w32 cirrus; do
+for t in aha154x ide ahci mouse ncr5380 sb16 emu387 w32 cirrus; do
     wcc $CFLAGS -zu -fo=$B/drv_$t.o drivers/$t.c
     python3 tools/initcheck.py -q --roots init_ --seg ITEXT $B/drv_$t.o || exit 1
     wlink $LINK name $B/drv_$t.bin option map=$B/drv_$t.map \
@@ -630,8 +630,9 @@ FILES="$B/task_cmd.exe CMD.EXE
        $B/CONFIG.SYS CONFIG.SYS  AUTOEXEC.CMD AUTOEXEC.CMD"
 echo "Netzwerk"
 # 286-Befehle ($CFLAGS): NE2000.SYS und TCPIP.SYS wie auf main (6.2)
-for t in tcpip ne2000; do
-    S=net; [ $t = ne2000 ] && S=drivers
+# E1000.SYS (5.9): 386-Befehle nur in den Zugriffen aus drivers/hw386.h
+for t in tcpip ne2000 e1000; do
+    S=net; [ $t = tcpip ] || S=drivers
     wcc $CFLAGS -zu -fo=$B/net_$t.o $S/$t.c
     python3 tools/initcheck.py -q --roots init_ --seg ITEXT $B/net_$t.o || exit 1
     wlink $LINK name $B/net_$t.bin option map=$B/net_$t.map \
@@ -666,11 +667,11 @@ DOSFILES="$B/CONFIG.TXT CONFIG.TXT  LINUX.MAC LINUX.MAC  $B/task_dmesg.exe DMESG
        $B/task_sort.exe SORT.EXE  $B/task_fc.exe FC.EXE  $B/task_xcopy.exe XCOPY.EXE
        $B/task_format.exe FORMAT.EXE  $B/task_sys.exe SYS.EXE  $B/task_convert.exe CONVERT.EXE  $B/task_eject.exe EJECT.EXE  $B/task_devload.exe DEVLOAD.EXE
        $B/task_edit.exe EDIT.EXE  $B/task_mode.exe MODE.EXE  $B/task_fdisk.exe FDISK.EXE
-       $B/task_diskcopy.exe DISKCOPY.EXE  $B/task_subst.exe SUBST.EXE  $B/task_join.exe JOIN.EXE  $B/task_ansi.exe ANSI.EXE  $B/task_diskcomp.exe DISKCOMP.EXE  $B/task_comp.exe COMP.EXE  $B/task_replace.exe REPLACE.EXE  $B/task_expand.exe EXPAND.EXE
+       $B/task_diskcopy.exe DISKCOPY.EXE  $B/task_subst.exe SUBST.EXE  $B/task_join.exe JOIN.EXE  $B/task_ansi.exe ANSI.EXE  $B/task_diskcomp.exe DISKCOMP.EXE  $B/task_comp.exe COMP.EXE  $B/task_expand.exe EXPAND.EXE
        $B/task_undel.exe UNDELETE.EXE  $B/task_scandisk.exe SCANDISK.EXE
        $B/task_print.exe PRINT.EXE  $B/task_defrag.exe DEFRAG.EXE  $B/task_taskman.exe TASKMAN.EXE  $B/task_rbox.exe RBOX.EXE  $B/task_setup.exe SETUP.EXE"
 # \DOS\SYSTEM: was das System nachlaedt (Treiber, IFS, Pruefprogramme, Belegungen)
-SYSFILES="$B/HW.LST HW.LST  $B/ifs_hpfs.ifs HPFS.IFS  $B/task_uhpfs.exe UHPFS.EXE  $B/hpfsboot.bin HPFSBOOT.BIN  $B/drv_aha154x.sys AHA154X.SYS  $B/drv_ide.sys IDE.SYS  $B/drv_mouse.sys MOUSE.SYS  $B/drv_ncr5380.sys NCR5380.SYS  $B/drv_sb16.sys SB16.SYS
+SYSFILES="$B/HW.LST HW.LST  $B/ifs_hpfs.ifs HPFS.IFS  $B/task_uhpfs.exe UHPFS.EXE  $B/hpfsboot.bin HPFSBOOT.BIN  $B/drv_aha154x.sys AHA154X.SYS  $B/drv_ide.sys IDE.SYS  $B/drv_ahci.sys AHCI.SYS  $B/drv_mouse.sys MOUSE.SYS  $B/drv_ncr5380.sys NCR5380.SYS  $B/drv_sb16.sys SB16.SYS
        $B/ifs_iso9660.ifs ISO9660.IFS  $B/task_ufat.exe UFAT.EXE
        $B/US.KBL US.KBL  $B/GB.KBL GB.KBL  $B/FR.KBL FR.KBL  $B/SP.KBL SP.KBL  $B/IT.KBL IT.KBL
        $B/DK.KBL DK.KBL  $B/NO.KBL NO.KBL  $B/SV.KBL SV.KBL  $B/PL.KBL PL.KBL"
@@ -785,6 +786,9 @@ add_extra "$B/task_ssh.exe SSH.EXE  $B/task_sftp.exe SFTP.EXE  $B/task_scp.exe S
 # Zubehoer aus 6.8 (28.12.2026, Wunsch des Nutzers) mit der Hilfe dazu
 add_extra "$B/task_write.exe WRITE.EXE  $B/pbrush.exe PBRUSH.EXE  $B/task_charmap.exe CHARMAP.EXE  $B/task_terminal.exe TERMINAL.EXE  $B/task_calendar.exe CALENDAR.EXE  $B/task_recorder.exe RECORDER.EXE  $B/task_clipbrd.exe CLIPBRD.EXE  $B/packager.exe PACKAGER.EXE
        $B/task_cfgedit.exe CFGEDIT.EXE  $B/task_sol.exe SOL.EXE  $B/task_winmine.exe WINMINE.EXE  $B/atdosde.hlp ATDOSDE.HLP" "DOS/"
+# E1000.SYS (5.9); REPLACE machte Platz fuer AHCI.SYS auf Diskette 1
+add_extra "$B/net_e1000.sys E1000.SYS" "DOS/SYSTEM/"
+add_extra "$B/task_replace.exe REPLACE.EXE" "DOS/"
 TARGET="-i $IMG" TO="::" copy_files
 # Diskette 1 laedt HPFS.IFS: HPFS-Partitionen bekommen beim Start von
 # Diskette ihre Buchstaben in Plattenreihenfolge (wie main 6.6,
@@ -850,6 +854,10 @@ for n in $(seq 2 $NFD); do
     mkdir -p $B/cdtree/DISK$n
     mcopy -s -n -m -Q -i $B/dos5-$n.img ::* $B/cdtree/DISK$n/
 done
+# die CD kann selbst an AHCI haengen (virtuelle Maschinen): dort ist der
+# Treiber aktiv; SETUP uebernimmt die Zeile nur mit passendem Controller
+sed 's/^REM BASEDEV=AHCI\.SYS/BASEDEV=AHCI.SYS/' $B/config.fd > $B/cdtree/CONFIG.SYS
+grep -q '^BASEDEV=AHCI\.SYS' $B/cdtree/CONFIG.SYS || { echo "build.sh: REM BASEDEV=AHCI.SYS fehlt in CONFIG.SYS"; exit 1; }
 python3 tools/precheck.py $B/cdtree || exit 1
 python3 tools/mkiso.py $B/atdos-cd.iso --tree $B/cdtree --boot $B/cdboot.bin \
     --label "ATDOS_$(cat VERSION | tr . _)" || exit 1

@@ -19,6 +19,8 @@ extern unsigned sv_memkb;
 #define SV_ET4  2
 #define SV_CL   3
 #define SV_VBE  4                       /* VESA 1.2 (vbe12.c), Rueckfall */
+#define SV_LFB  5                       /* VESA 2.0 linear, ab 386       */
+extern unsigned long sv_lfb;            /* SV_LFB: Adresse des Bildes    */
 int __far sv_fbios(int k);
 void __far sv_fbank(unsigned b);
 int __far sv_fok(int s);

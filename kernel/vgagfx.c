@@ -79,6 +79,9 @@ static const unsigned char vga_svga[61] = { 0xE3,
 int __far vbe_probe(void);
 int __far vbe_mode(int on);
 void __far vbe_bank(unsigned b);
+int __far vbe_lfb(void);
+extern unsigned char cpu_386;
+unsigned long sv_lfb;
 unsigned char sv_chip;
 static unsigned char sv_bank = 0xFF;
 static unsigned char sv_on;             /* Chip-Erweiterung fuer SVGA8 an */
@@ -145,7 +148,19 @@ static void sv_probe(void)
         sv_chip = SV_VBE;                   /* den Modus, Fensterfunktion */
         svm[0].how = 1;
     }
+    if (sv_chip == SV_NONE && cpu_386)      /* sonst VESA 2.0 linear     */
+        vbe_lfb();
 }
+
+/* Bild vorn: Fenster bei A000h; SV_LFB: die gewaehlten 64 KB des linearen
+   Bildspeichers. Den Selektor des Programms biegt dann gfx_alias um -
+   nach jedem VioSetPlane laedt es ihn ohnehin neu */
+static unsigned long sv_base(void)
+{
+    return sv_chip == SV_LFB && hw_gfx == SVGA8
+        ? sv_lfb + ((unsigned long)sv_bank << 16) : 0xA0000UL;
+}
+static void gfx_alias(int s);
 
 /* 64-KB-Abschnitt b fuer Lesen und Schreiben */
 static void sv_setbank(unsigned b)
@@ -159,6 +174,8 @@ static void sv_setbank(unsigned b)
         gcr(0x09, b << 4);                  /* Schritte zu 4 KB          */
     else if (sv_chip == SV_VBE)
         vbe_bank(b);
+    else if (sv_chip == SV_LFB && hw_gfx == SVGA8)
+        gfx_alias(fg);
 }
 
 /* Modus k ueber das BIOS setzen, Bankregister des Chips frei -> 0 ok */
@@ -326,6 +343,7 @@ static void ldt_set(int t, unsigned sel, unsigned long base, unsigned limit)
     d->limit   = limit;
     d->base_lo = (unsigned short)base;
     d->base_hi = (unsigned char)(base >> 16);
+    d->rsv     = (d->rsv & 0xFF) | ((unsigned)(base >> 16) & 0xFF00);
     d->access  = 0xF2;                      /* ACC_UDATA (kernel.c)      */
 }
 
@@ -335,7 +353,7 @@ static void gfx_alias(int s)
     if (!ses[s].gfx_sel)
         return;
     if (s == fg && hw_gfx == ses[s].gfx)
-        ldt_set(ses[s].gfx_task, ses[s].gfx_sel, 0xA0000UL,
+        ldt_set(ses[s].gfx_task, ses[s].gfx_sel, sv_base(),
                 PLANAR(ses[s].gfx) && !ses[s].gfx_dir ? PLANE12 - 1 : 0xFFFF);
     else
         ldt_set(ses[s].gfx_task, ses[s].gfx_sel, save_part(s, ses[s].gfx_plane),
@@ -586,7 +604,7 @@ int __far vio_setgfx(int s, int t, unsigned mode)
 unsigned long __far vio_gfx_base(int s)
 {
     if (s == fg && hw_gfx == ses[s].gfx)
-        return 0xA0000UL;
+        return sv_base() & 0xFFFFFFUL;      /* Rest: vio_gfx_reg         */
     return save_part(s, ses[s].gfx_plane);
 }
 
@@ -643,6 +661,8 @@ int __far vio_gfx_reg(int s, int t, unsigned sel)
         ldt_drop(ses[s].gfx_task, ses[s].gfx_sel);
     ses[s].gfx_task = (signed char)t;
     ses[s].gfx_sel = sel;
+    if (sv_chip == SV_LFB)                  /* Basis ueber 16 MB         */
+        gfx_alias(s);
     return 0;
 }
 
@@ -1129,7 +1149,15 @@ void __far gfx_textdac(void)
 
 /* ---- FAPI_VESA (Liste und Wahl in vbe12.c, KTEXT2 ist voll) ---- */
 int __far sv_fbios(int k) { return sv_bios(k); }
-void __far sv_fbank(unsigned b) { sv_setbank(b); }
+void __far sv_fbank(unsigned b)         /* Proben ueber SCRATCH          */
+{
+    sv_setbank(b);
+    if (sv_chip == SV_LFB) {
+        unsigned long l = sv_lfb + ((unsigned long)b << 16);
+        scratch_map(l & 0xFFFFFFUL, 0xFFFF);
+        gdt[SCRATCH >> 3].rsv = (unsigned)(l >> 16) & 0xFF00;
+    }
+}
 int __far sv_fok(int s) { return ses[s].used && vga_ok; }
 void __far sv_fprep(void)               /* Chip kennen, danach Text neu  */
 {

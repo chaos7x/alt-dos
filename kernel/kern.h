@@ -276,6 +276,16 @@ unsigned long __far vio_gfx_base(int s);
 unsigned __far vio_gfx_limit(int s);
 int __far vio_setplane(int s, unsigned p, int t, unsigned sel, unsigned off);
 int __far vio_vesa(int s, int t, unsigned sub, unsigned n, unsigned sel, unsigned off);
+
+/* pci.c (KTEXT3): PCI ab dem 386, geteilte Interrupts */
+struct fapi_pcidev;
+void __far pci_init(void);
+int __far pci_info(unsigned i, struct fapi_pcidev __far *p);
+unsigned __far pci_devhlp(unsigned fn, unsigned dsel, unsigned bx, unsigned cx, unsigned dx);
+unsigned __far pci_claim(int d, unsigned loc);
+void __far pci_drop(int d);
+unsigned __far irq_set(int d, unsigned irq, unsigned off);
+unsigned __far irq_unset(int d, unsigned irq);
 unsigned __far vio_svlim(int s, int y);
 int __far vio_gdir_bg(int t);
 int __far gfx_isfg(int s);

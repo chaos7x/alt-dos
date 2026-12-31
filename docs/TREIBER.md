@@ -403,3 +403,45 @@ wieder neu einrichtet. In 86Box (`mr286`, 286/25, 4 MB): AHA-154xC, Trantor
 T130B, Diskette 1,44 MB, IDE mit verschluckten Befehlen und alle fünf
 Netzkarten mit erzwungenen Neustarts, Dateien jedes Mal gleich. Nicht prüfbar:
 Parität, BUSY, Reset des SCSI-Busses nach einem echten Hänger.
+
+## Virtuelle Maschinen: PCI, AHCI, Intel PRO/1000, VMware-Grafik (5.9, 31.12.2026)
+
+Gewünscht am 31.12.2026, damit die 5.9 in VMware läuft: Dort gibt es immer eine
+Intel PRO/1000, neuere VMs haben Platte und CD am AHCI-Controller. Alles hier
+gilt ab einem 386. Auf dem 286 prüft der Kernel `cpu_386`, sucht keinen PCI-Bus
+und die Treiber melden „kein Gerät gefunden“.
+
+- **PCI im Kernel** (`kernel/pci.c`, KTEXT3): Mechanismus 1 (CF8h/CFCh), Liste
+  mit bis zu 32 Geräten beim Start, `DH_PCIFIND`, `DH_PCICLASS`, `DH_PCIREAD`,
+  `DH_PCIWRITE` und `FAPI_BUSINFO` (nur `BUS_PCI`) wie auf `main`. Die 32-Bit-
+  Zugriffe sind Befehle mit 66h davor und erhalten die obere Hälfte von EAX,
+  weil der Kernel sie weder beim Interrupt noch beim Taskwechsel sichert.
+  `DH_CLAIM` kennt `RES_PCI`, `DH_PHYSMAP` blendet ab einem 386 auch Adressen
+  über 16 MB ein (Byte 7 des Deskriptors).
+- **Geteilte Interrupts** (`IRQ_SHARE`): zwei Plätze je Leitung, Index
+  Platz * 16 + IRQ. ISA-Treiber belegen die Leitung weiter allein.
+- **`AHCI.SYS`** (Diskette 1): dieselbe Quelle wie auf `main`, Zugriffe auf die
+  Register mit 66h. Auf der Setup-CD ist die Zeile aktiv, sonst trägt SETUP sie
+  ein. **`E1000.SYS`** (Diskette 6): dieselbe Quelle samt Kern
+  `drivers/chip/e1000.h`, dazu `drivers/hw386.h` für die Zugriffe auf Register.
+- **Nebenwirkung:** `IDE.SYS` und `NE2000.SYS` konnten PCI schon und finden es
+  jetzt. IDE-Platten laufen am PIIX und an Verwandten mit Busmaster-DMA
+  (`/NODMA` schaltet ab), NE2000-Karten gehen auch als PCI-Karte (RTL8029).
+- **Grafik von VMware und QEMU**: Deren BIOS wechselt die Bank mit
+  386-Befehlen, die der Kernel im Protected Mode nicht aufruft. Bisher blieb
+  es daher bei 640×480 mit 16 Farben. Findet sich kein anderer Weg, nimmt der
+  Kernel jetzt VBE 2.0 mit linearem Bildspeicher (`vbe_lfb` in `vbe12.c`,
+  `SV_LFB` in `vgagfx.c`): `VioSetPlane` biegt den Selektor des Programms auf
+  die nächsten 64 KB um. GUI.EXE ist unverändert. DMESG: „VESA 2.0 …“.
+- **`VMSVGA.SYS` gibt es hier nicht.** Der Treiber stellt den Modus nicht ein,
+  er beschleunigt nur (Zeiger, Kopien im Bild), und in QEMU nur mit True Color,
+  das die 5.x nicht hat. In 256 Farben ließe er sich nirgends prüfen.
+
+Geprüft in QEMU 8.2: Setup-CD auf leerer Platte am AHCI von q35 mit `e1000e`
+(FORMAT, SETUP erkennt beide Treiber, Start von der Platte, DHCP); `e1000` und
+AHCI auf derselben Leitung (IRQ 10), dabei zwei Übertragungen mit WGET neben
+XCOPY von der CD, Dateien gleich, `fsck.fat` ohne Fehler, ebenso alles mit
+`/NOIRQ`; Rechner ohne PCI (`isapc`) mit NE2000 und Oberfläche; `-vga vmware`
+und `-vga std` mit 640×480, 800×600 und 1024×768, Sitzungswechsel. In 86Box:
+`mr286` (286/25, 4 MB) mit Oberfläche, Kopieren und beiden Treibern ohne Gerät,
+P3B-F mit IDE-DMA und Trio3D/2X (vorher 16 Farben, jetzt 256 in 1024×768). In VMware selbst nicht gelaufen.
