@@ -45,6 +45,8 @@ static int fgt = -2;                    /* ... von diesem Task          */
    nichts (Filme und Spiele rufen RealizePalette je Bild, und die Suche
    geht je Eintrag ueber 256 Plaetze). pal_touch: Eintraege geaendert */
 static struct { BYTE ok, bg; WORD j, n; } __far rz;
+int desk_slot(void);                    /* user2.c */
+void desk_to(BYTE to);
 WORD __far pal_gen = 1;                 /* Stand der Paletten (GetNearestPaletteIndex) */
 void pal_touch(void) { rz.ok = 0; pal_gen++; }
 
@@ -219,6 +221,30 @@ again:
         nused[s] = 1;
         nres[s] = f & 1 ? (BYTE)(j + 1) : 0;
         nmap[k] = (BYTE)s;
+    }
+    /* Der Desktop zieht um, bevor sein Platz eine andere Farbe bekommt:
+       auf den letzten freien, sonst auf die naechste bleibende Farbe    */
+    if ((k = desk_slot()) < 256 && ns[k] != sysp[k]) {
+        pal_live = 1;                   /* gdi_dac liest sonst pal_def   */
+        for (w = w1; w >= w0; w--) {
+            s = pal_w2h((BYTE)w);
+            if (!st[s] && !nused[s] && !nres[s])
+                break;
+        }
+        if (w >= w0) {
+            ns[s] = sysp[s] = sysp[k];
+            gdi_dac(s, 1);
+            k = s;
+        } else {
+            long bd = 0x7FFFFFFFL, d;
+            WORD b = 0;
+            for (s = 0; s < 256; s++)
+                if (ns[s] == sysp[s] && !nres[s] && (d = cdist(sysp[k], ns[s])) < bd) {
+                    bd = d; b = s;
+                }
+            k = b;
+        }
+        desk_to((BYTE)k);
     }
     for (k = 0; k < n; k++) {
         if (!lok[j] || lmap(j)[k] != nmap[k])

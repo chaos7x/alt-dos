@@ -214,6 +214,7 @@ static BYTE rgb2c_calc(DWORD rgb);
 #define RCN 1024
 static DWORD __far rc_key[RCN];
 static BYTE __far rc_val[RCN], __far rc_ok[RCN];
+BYTE scr_mode(void) { return (BYTE)(b8 + hc * 2); }
 BYTE rgb2c(DWORD rgb)
 {
     WORD h, l = (WORD)rgb, b;
@@ -1098,6 +1099,7 @@ static void dr_blit(void)
     ndr = 0;
 }
 
+BYTE __far flush_now;                   /* gdi_flush: nicht zurueckhalten */
 extern void gdi_flush(void)
 {
     static BYTE poll, held;
@@ -1123,7 +1125,7 @@ extern void gdi_flush(void)
     }
     if (hwc)                            /* Zeiger in Hardware: Stelle,    */
         hwc_upd();                      /* Form, an/aus                   */
-    if (dx0 < dx1 && user_busy()) {     /* erst das fertige Bild zeigen, */
+    if (dx0 < dx1 && !flush_now && user_busy()) {   /* erst das fertige Bild zeigen, */
         WORD now = (WORD)DosQTicks();   /* hoechstens 0,5 s; der Zeiger  */
         if (!held) {                    /* bewegt sich weiter            */
             held = 1;

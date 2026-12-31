@@ -682,6 +682,16 @@ zu (`act_flush`, `user_active_task` in `gui/user2.c`).
 QEMU: PowerPoint samt Kurzübersicht, `winexec.c` wie Windows; R_MSG und R_USER
 unverändert.
 
+**Nachtrag: kein Aufblitzen des Desktops mehr** (31.12.2026, aus der 6.10, main
+18214f2b): beim Öffnen von PowerPoint 4 mit 256 Farben zeigte der Desktop noch
+kurz falsche Farben, bis er neu gezeichnet war. `pal_realize` lässt ihn jetzt vor
+dem Laden des DAC auf einen freien Platz mit seiner Farbe umziehen (`desk_slot`,
+`desk_to`, `desk_move`, `flush_now`); belegt eine Palette alle Plätze, nimmt er die
+nächste bleibende Farbe. Mit Muster oder Hintergrundbild kann er weiter kurz
+aufblitzen. QEMU mit 256 Farben: PowerPoint beim Öffnen dicht abgelichtet, der
+Desktop bleibt gleich; R_PAL (16 und 256 Farben) 0 ungeklärt, R_MSG und R_USER
+bytegleich zum Stand davor.
+
 **Nachtrag: Hänger mit vollen 16 MB** (gemeldet am 31.12.2026, VMware mit
 256 MB): Office fror samt Mauszeiger ein, mit einer 16-MB-VM nicht (deren BIOS
 behält etwas für sich). Sind alle 15.360 KB über 1 MB nutzbar, endet die
