@@ -930,8 +930,9 @@ der Treiber kann es nicht.
 - `e = DosScanEnv(name, pval)`: wie OS/2 (`fapios2.h`), `*pval` zeigt auf
   einen eigenen Puffer, der bis zum nächsten Aufruf gilt. 0 oder 203.
 
-Ist das Ergebnis `n` oder größer, war der Puffer zu klein und der Text endet
-**ohne Nullbyte**. Groß- und Kleinschreibung des Namens ist egal.
+Ist das Ergebnis `n` oder größer, war der Puffer zu klein und der Text ist
+gekürzt. Er endet dann mit einem Nullbyte, in älteren Versionen (vor 5.8.1,
+6.8.2 und 6.9) **ohne**. Groß- und Kleinschreibung des Namens ist egal.
 `FAPI_ERROR`: gibt es nicht.
 
 ```c
@@ -963,7 +964,8 @@ Gleichheitszeichen.
 `24h` · ab 5.0 / 6.0
 
 - `n = DosEnvEntry(i, buf, n)`: Eintrag Nummer `i` als `NAME=WERT`, Länge und
-  Puffer wie bei `DosGetEnv`. `FAPI_ERROR` hinter dem letzten.
+  Puffer wie bei `DosGetEnv`, gekürzt aber ohne
+  Nullbyte. `FAPI_ERROR` hinter dem letzten.
 
 ## Datum, Zeit und Ton des Lautsprechers
 
