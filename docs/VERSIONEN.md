@@ -31,7 +31,7 @@ Vorgesehen: `docs/FAHRPLAN.md` „6.10“. Schon auf `main`:
 - FAPI32-Programme der 7.x (Text und Fenster) starten unverändert (`docs/FAPI32S.md`).
 - SCSI-Controller von QEMU, Proxmox und VMware: `PVSCSI.SYS`, `MPTSCSI.SYS`,
   `MEGASAS.SYS`; die Setup-CD startet auch von einem CD-Laufwerk an einem
-  PCI-SCSI-Controller (das auch in 6.9, die 6.8.3 hat den Fehler noch; `docs/TREIBER.md`; geprüft in QEMU, nicht in VMware).
+  PCI-SCSI-Controller (das auch in 6.9 und 6.8.3; `docs/TREIBER.md`; geprüft in QEMU, nicht in VMware).
 
 AT-DOS 6.9 (28. bis 31.12.2026 auf `main`, seitdem Zweig `6.9`):
 `VERSION` steht dort auf 6.9 (`FAPI_VERSION` 065Ah, OEM „ATDOS6.9“).
@@ -844,13 +844,14 @@ Betroffen auch 6.8.2 und 5.8.1. Geprüft in QEMU gegen Samba, alt gegen neu, mit
 unverschlüsselt (`tests/durchsicht/smb/smb.sh`).
 
 AT-DOS 6.8.3 zur Prüfung (entschieden am 31.12.2026, zusammen mit 5.8.2):
-Zweig `6.8` = 6.8.2 plus acht Fehlerbehebungen von `main`, keine neuen
+Zweig `6.8` = 6.8.2 plus neun Fehlerbehebungen von `main`, keine neuen
 Funktionen: CompactFlash 848Ah in `IDE.SYS` (a5bd0643), mehrere Zeilen je
 Treiber in SETUP (Teil von 77a512ca), SB16-Interrupt ohne Ursache (63ecc4bd),
 `StretchBlt` mit Verknüpfung (Teil von 3ed4e77e), Grundstellung der Tseng W32
 (db4d565e), DosWrite ohne Schreibrecht (be711b8a), Löschen auf verschlüsselten
 Netzlaufwerken (59bc9e5d), CD beim Nachladen entfernt (c90ad2e9; QEMU mit dem
-Office-Setup, alt gegen neu). Ein Push auf `6.8` baut per
+Office-Setup, alt gegen neu), Setup-CD am PCI-SCSI-Controller (4a6b541c von
+`6.9`; QEMU mit VirtIO SCSI, alt gegen neu). Ein Push auf `6.8` baut per
 CI nur die Testfassung `test-6.8.3` (Vorabversion); `v6.8.2` bleibt unverändert
 und die neueste. Freigabe erst auf Wort des Nutzers. Text:
 `docs/releases/6.8.3.md`.
