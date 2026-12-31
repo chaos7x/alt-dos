@@ -235,15 +235,17 @@ WORD API LoadIcon(WORD hinst, LPCSTR name)
     WORD sel, id, h;
     if (IS_HMOD(hinst))
         m = hinst - HM1;
-    if (!hinst && !SELOF(name))
-        return icon_sys_id(OFFOF(name));
+    if (!hinst && !SELOF(name))                 /* unbekannt: 0 (R_DLG)  */
+        return OFFOF(name) - 32512u < 6 ? icon_sys_id(OFFOF(name)) : 0;
     if (m < 0 || !hinst)
         return icon_sys();
     g = r = w16_res_find(m, MKFP(0, 14), name); /* RT_GROUP_ICON         */
     for (h = 0; r && h < ic_n; h++)             /* schon geladen         */
         if (ic[h].used && ic[h].res == r)
             return ic[h].sel;
-    if (!r || !(sel = w16_res_load(m, r)))
+    if (!r)                                     /* gibt es nicht: 0 wie Windows */
+        return 0;
+    if (!(sel = w16_res_load(m, r)))
         return icon_sys();
     id = grp_best(MKFP(sel, 0), 14, 12);
     seg_del(sel);

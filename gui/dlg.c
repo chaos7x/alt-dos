@@ -1638,6 +1638,13 @@ static int st95(HWND h, struct wnd FAR *w, WORD m, WORD wp, DWORD lp, LONG FAR *
     }
     return 0;
 }
+/* Ein Symbol-Feld ist unter Windows immer so gross wie das Symbol, was auch
+   verlangt war (R_DLG "Symbol.*"): Excel 5 legt es mit 0 x 0 an */
+static void ic_size(HWND h, struct wnd FAR *w)
+{
+    if (!(is_w32(w) && (w->style & 0x0200)))    /* SS_CENTERIMAGE        */
+        SetWindowPos(h, 0, 0, 0, 32, 32, 0x0016);
+}
 LONG WPROC static_proc(HWND h, WORD m, WORD wp, DWORD lp)
 {
     struct wnd FAR *w = wptr(h);
@@ -1661,13 +1668,21 @@ LONG WPROC static_proc(HWND h, WORD m, WORD wp, DWORD lp)
             WORD hi = *(WORD FAR *)((BYTE FAR *)lp + 4);
             if (SELOF(nm) && (BYTE)*nm == 0xFF) /* Nummer aus der Vorlage */
                 nm = MKFP(0, *(WORD FAR *)(nm + 1));
-            *ic = (nm && (SELOF(nm) ? *nm : OFFOF(nm))) ? LoadIcon(hi ? hi : w->hinst, nm) : 0;
+            if (nm && (SELOF(nm) ? *nm : OFFOF(nm))) {
+                *ic = LoadIcon(hi || !SELOF(nm) ? hi : w->hinst, nm);
+                if (!*ic && !SELOF(nm))         /* Systemsymbol (IDI_*)  */
+                    *ic = LoadIcon(0, nm);
+                ic_size(h, w);
+            } else
+                *ic = 0;
             return 0;
         }
         if (m == 0x0400 || m == 0x0401) {       /* STM_SETICON/GETICON   */
             WORD o = *ic;
             if (m == 0x0400) {
                 *ic = wp;
+                if (wp)
+                    ic_size(h, w);
                 InvalidateRect(h, 0, 1);
             }
             return o;
