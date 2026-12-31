@@ -59,7 +59,7 @@ Rechenzeit nicht, nennt PLAY am Ende die Zahl der Aussetzer.
   `SEG_W32WIN` und wechseln per Fernruf nach 32 Bit. Das Fenster kann
   jedes FAPI-Programm anlegen, ohne Win32s und ohne DOS-Box
   (`RMAGIC.EXE` tut es ebenso, `docs/REELMAGIC.md`).
-- `apps/codstr.c` spielt: Dateileser und Dekoder suchen, Ring, zweiter
+- `apps/medlib.c` (seit 6.10, vorher `apps/codstr.c`) spielt: Dateileser und Dekoder suchen, Ring, zweiter
   Thread (unten „Codec-Dienst“). `apps/codplay.h` ist nur noch Anzeige und
   Messung von PLAY. Der Dekoder kennt keine Marken und keine Dateinamen.
 - Aufteilung des Fensters: Block ab 10000h (bis 1 MB), dahinter je 64 KB für
@@ -79,7 +79,7 @@ System anmelden, für 6.x und 7.x gleich, Win16 nur als Hülle darüber.
 
     PLAY.EXE   MEDIA.EXE        (FAPI-Programme)
          └──────┬──────┘
-          apps/codstr.c          liest, dekodiert, gibt aus
+          apps/medlib.c          liest, dekodiert, gibt aus
           apps/codreg.c          Liste der Module (auch MSACM.DLL)
            │         │
     AUDIO.RDR      MP3.COD, AV.COD, WAVE.COD
@@ -156,7 +156,7 @@ in die 6.9, AC-3 mit dem Video in der 6.10.
   384 kHz, mit Tiefpass davor. Ausgegeben werden immer 16 Bit.
 - `waveOut`, MCI und `sndPlaySound` nehmen dieselben PCM-Formate. ACM
   (`MSACM.DLL`) bleibt bei 8 und 16 Bit.
-- Der Ring in `apps/codstr.c` legt die Stücke seitdem dicht hintereinander
+- Der Ring in `apps/medlib.c` legt die Stücke seitdem dicht hintereinander
   und lernt die Tiefe der Karte aus den ersten Stücken. Vorher meldete PLAY bei
   Formaten mit kleinen Rahmen Aussetzer, die es nicht gab.
 - Nicht dabei: WMA Pro, Lossless und Voice, geschützte Dateien (DRM; PLAY

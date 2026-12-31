@@ -9,15 +9,16 @@ wie die Teile zusammenhängen, was fertig ist und wie geprüft wird.
 | Teil | Dateien | Stand |
 |---|---|---|
 | Schnittstelle für Bild, Spuren, Zeiten | `codec/codec.h` 1.3, `codec/reader.h` 1.1 | fertig |
-| Dateileser MPEG-1 | `codec/rd/mpeg.c` → `MPEG.RDR` | fertig, unter Linux geprüft |
-| Bilddekoder MPEG-1 | `codec/mpeg1/` → `MPEG1.COD` | fertig, unter Linux geprüft |
-| Bibliothek für Programme | `apps/medlib.c` | offen |
+| Dateileser MPEG-1 | `codec/rd/mpeg.c` → `MPEG.RDR` | fertig, QEMU |
+| Bilddekoder MPEG-1 | `codec/mpeg1/` → `MPEG1.COD` | fertig, QEMU |
+| Bibliothek für Programme | `apps/medlib.c` | fertig, QEMU; PLAY und Medienwiedergabe nutzen sie für den Ton |
 | Bildausgabe in der Oberfläche, Player | | offen |
 | DivX 3, AC-3 | `codec/av/` | offen |
 | Vorschaubilder im Datei-Manager | | offen |
 
-Solange die Bibliothek fehlt, sind `MPEG.RDR` und `MPEG1.COD` weder angemeldet
-noch auf den Disketten.
+`MPEG.RDR` und `MPEG1.COD` sind angemeldet und liegen auf Diskette 8. Zu sehen
+ist ein Film erst mit dem Player; PLAY und die Medienwiedergabe spielen bis
+dahin den Ton einer `.MPG`.
 
 ## Aufbau
 
@@ -73,6 +74,38 @@ Festkomma-Fassung aus `rmagic/pl_mpeg.h`; beide Programme nutzen dieselbe Datei.
 Ohne B-Bilder zeigt er jedes Bild sofort, sonst mit dem Verzug, den das Format
 verlangt.
 
+### Bibliothek (`apps/medlib.h`)
+
+Je Film eine `struct md`, die das Programm anlegt; mehrere zugleich gehen. Die
+Bibliothek kennt keine Oberfläche: Sie meldet fertige Bilder über `show`. Ein
+Bild liegt im Format des Bildschirms in gemeinsamen Segmenten, damit es ein
+anderer Prozess ohne Kopie zeichnen kann.
+
+    md_open  md_play  md_pause  md_seek (ms)  md_goto (Bild)  md_step (+-n)
+    md_poll  md_ms    md_format (Bildschirm umgestellt)  md_tctext  md_tcframe
+
+Vier Threads, solange der Film läuft:
+
+| Thread | Arbeit |
+|---|---|
+| Leser | liest voraus und verteilt die Stücke auf die Spuren (Bild 128 KB, Ton 48 KB) |
+| Bild | dekodiert, rechnet um, zeigt zur rechten Zeit; zwei Bilder voraus |
+| Ton | dekodiert in einen Ring von 64 KB |
+| Karte | schreibt den Ring in die Soundkarte (zeitkritisch) |
+
+- **Uhr**: was die Soundkarte gespielt hat; ohne Ton oder nach dessen Ende die
+  Uhr des Rechners. Ein Programm kann eine eigene einsetzen (`clock`), damit ein
+  Takt von außen später dazukommen kann; gebaut ist keiner.
+- **Zu langsam**: ab 60 ms Rückstand fallen B-Bilder weg, ab 1,5 s alles bis zum
+  nächsten I-Bild. Viermal je Sekunde kommt trotzdem ein Bild, der Ton läuft durch.
+- **Pause** beendet nur den Ton. Leser und Bild bleiben stehen, deshalb kommen
+  Einzelbilder vorwärts sofort; rückwärts ist es ein Sprung.
+- Fehlt der Dekoder nur für eine Spur, spielt die andere (`verr`, `aerr`).
+
+Mehrere Dekoder zugleich: `apps/codblk.h` hält jeden Block in einer `struct
+cb_ctx`, `codthk.asm` ist wiedereintrittsfest. Der Kernel führt dafür 192
+gemeinsame Segmente ohne Namen neben den 32 mit Namen (`kernel/ipctab.h`).
+
 ## Prüfung
 
 `tests/codec/video.sh` (Linux, `gcc -m32`, ffmpeg) erzeugt Filme und prüft den
@@ -88,4 +121,13 @@ reiner Videostrom und Video-CD-Hülle.
   Bildkern las bei kaputten Filmen hinter seiner Begrenzungstabelle und behielt
   Reste eines abgebrochenen Blocks.
 
-Noch nicht geprüft: Filme von anderen Verdichtern als ffmpeg, AT-DOS selbst.
+`tests/codec/medtest.c` (bauen mit `medtest.sh`) prüft die Bibliothek in AT-DOS:
+spielen, anhalten, fünf Bilder einzeln vor und zurück, springen, Ende; dasselbe
+Bild muss auf jedem Weg gleich aussehen, Zeit und Timecode müssen hin und
+zurück stimmen. QEMU, 16 MB, 31.12.2026: vier Filme (25 und 29,97 Bilder,
+Drop-Frame ohne Ton, Video-CD) ohne Fehler und ohne ausgelassene Bilder; auf
+einem künstlich langsamen Rechner fallen Bilder weg, der Ton bleibt ohne Pause.
+Ton aus Film und MP3 in der Aufnahme höchstens 3 Stufen neben ffmpeg
+(`aufn.py`). ACMTEST und WAVETEST wie vorher.
+
+Noch nicht geprüft: Filme von anderen Verdichtern als ffmpeg, 86Box.
