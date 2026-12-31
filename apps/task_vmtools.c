@@ -1,0 +1,784 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/*
+ * VMTOOLS.EXE - Werkzeuge fuer VMware (Fusion, Workstation, ESXi), AT-DOS 6.10
+ *
+ * CONFIG.SYS:  DEVICE=VMTOOLS.SYS
+ *              RUN=VMTOOLS.EXE [/NOTIME] [/NOPOWER] [/NOCLIP] [/NORES] [/V]
+ *
+ * Was der Wirt damit kann:
+ *  - Uhr: beim Start, nach dem Aufwachen der VM und danach jede Minute steht
+ *    die Uhr des Gastes nach der des Wirts (/NOTIME: nie)
+ *  - Herunterfahren und Neustart aus dem Menue von VMware wie SHUTDOWN
+ *  - Zwischenablage: Text in beide Richtungen, bis CLIP_MAX Zeichen
+ *  - Aufloesung der Oberflaeche nach der Groesse des Fensters (VMSVGA.SYS)
+ * /V zeigt jede Nachricht (von Hand gestartet, zur Fehlersuche).
+ *
+ * Zwei Kanaele TCLO (Wirt fragt): "toolbox" (Uhr, Ausschalten) und
+ * "toolbox-dnd" (Zwischenablage, Aufloesung), wie die Werkzeuge fuer Linux
+ * sie aufteilen; eigene Fragen gehen je ueber einen kurzen Kanal RPCI.
+ * Namen und Ablauf nachgelesen in den open-vm-tools (LGPL-2.1, VMware),
+ * eigene Umsetzung. Den Port bedient VMTOOLS.SYS (include/vmtools.h).
+ *
+ * Zeitzone: der Wirt nennt UTC. Steht TZ in der Umgebung, gilt sie. Sonst
+ * ergibt sie sich beim Start aus der Uhr der VM: VMware stellt sie auf die
+ * Ortszeit des Wirts.
+ */
+#include "fapi.h"
+#include "util.h"
+#include "arcutil.h"
+#include "tz.h"
+#include "utf.h"
+#include "../include/vmtools.h"
+#include "../include/guiproto.h"
+
+#define TCMAX       512                 /* laengster Befehl, den wir lesen */
+#define MAXDRIFT    3                   /* Sekunden (die Uhr hat 2-s-Schritte) */
+
+static struct fapi_devioctl io;
+static unsigned char wb[512];           /* Schreibpuffer                  */
+static unsigned wn;
+static unsigned char wbad;
+static unsigned long l1;
+
+static struct tc {
+    const char *app;
+    unsigned char open, ready;          /* ready: "reset" ist beantwortet */
+    unsigned char cfg;                  /* Faehigkeiten melden            */
+    unsigned h;
+    char re[64];                        /* Antwort auf den letzten Befehl */
+} tc[2] = { { "toolbox" }, { "toolbox-dnd" } };
+static struct tc *cur;
+
+static char msg[TCMAX + 4], rep[80], cmd[96];
+static unsigned char o_time = 1, o_power = 1, o_clip = 1, o_res = 1, verb;
+static unsigned char down;              /* 1 = Aus, 2 = Neustart, sobald
+                                           die Antwort weg ist            */
+static unsigned char stch;              /* Zustandswechsel zu bestaetigen  */
+
+static int ioc(unsigned fn, unsigned h, void *buf, unsigned len)
+{
+    unsigned r;
+    scopy(io.name, "VMTOOLS.SYS", sizeof(io.name));
+    io.fn = (unsigned char)(fn | h << 4);
+    io.len = len;
+    io.buf = (unsigned short)buf;
+    r = DosDevIOCtl(&io);
+    return FAPI_FAILED(r) ? -1 : 0;
+}
+
+static void show(const char *a, const char *s)
+{
+    char t[2];
+    if (!verb)
+        return;
+    t[1] = 0;
+    puts(a);
+    for (; *s; s++) {
+        t[0] = (unsigned char)*s < 32 ? '.' : *s;
+        puts(t);
+    }
+    puts("\r\n");
+}
+
+/* ---- Schreiben und Lesen in Stuecken ------------------------------------ */
+static int kopen(unsigned long proto, unsigned *h)
+{
+    l1 = proto;
+    if (ioc(VMT_OPEN, 0, &l1, 4))
+        return -1;
+    *h = io.len;
+    return 0;
+}
+static void wbegin(unsigned h, unsigned long total)
+{
+    wn = 0;
+    l1 = total;
+    wbad = ioc(VMT_SIZE, h, &l1, 4) != 0;
+}
+static void wflush(unsigned h)
+{
+    if (wn && !wbad && ioc(VMT_PUT, h, wb, wn))
+        wbad = 1;
+    wn = 0;
+}
+static void wput(unsigned h, const void *p, unsigned n)
+{
+    const unsigned char *s = p;
+    while (n--) {
+        wb[wn++] = *s++;
+        if (wn == sizeof(wb))
+            wflush(h);
+    }
+}
+/* Laenge der naechsten Nachricht, 0 = keine; -1 = Fehler */
+static long rnext(unsigned h)
+{
+    l1 = 0;
+    if (ioc(VMT_NEXT, h, &l1, 4))
+        return -1;
+    return io.len ? (long)l1 : 0;
+}
+static int rget(unsigned h, void *p, unsigned n)    /* n Vielfaches von 4 */
+{
+    if (ioc(VMT_GET, h, p, n))
+        return -1;
+    return io.len;
+}
+/* Rest wegwerfen und quittieren */
+static int rdone(unsigned h)
+{
+    int n;
+    while ((n = rget(h, rep, sizeof(rep))) > 0)
+        ;
+    return n < 0 ? -1 : ioc(VMT_DONE, h, 0, 0);
+}
+
+/* ---- Fragen an den Wirt (RPCI) ------------------------------------------ */
+static unsigned rh;
+/* Antwort lesen und schliessen -> 1 = "1 ...", Rest steht in rep */
+static int rpc_end(void)
+{
+    int n, i;
+    long l;
+    wflush(rh);
+    rep[0] = 0;
+    n = 0;
+    if (!wbad && (l = rnext(rh)) > 0) {
+        n = rget(rh, msg, l > 76 ? 76 : (unsigned)l);
+        if (n < 0 || rdone(rh))
+            n = 0;
+    }
+    ioc(VMT_CLOSE, rh, 0, 0);
+    if (n < 0)
+        n = 0;
+    msg[n] = 0;
+    show(" <- ", msg);
+    if (n < 1 || msg[0] != '1')
+        return 0;
+    for (i = 2; i < n; i++)
+        rep[i - 2] = msg[i];
+    rep[n > 2 ? n - 2 : 0] = 0;
+    return 1;
+}
+static int rpc(const char *s)
+{
+    unsigned try;
+    show("Wirt: ", s);
+    for (try = 0; try < 3; try++) {     /* Schnappschuss dazwischen: noch einmal */
+        if (kopen(VMT_P_RPCI, &rh))
+            return 0;
+        wbegin(rh, slen(s));
+        wput(rh, s, slen(s));
+        if (rpc_end())
+            return 1;
+        if (!wbad && msg[0])
+            break;                      /* eine Antwort war da: "0 ..."   */
+    }
+    return 0;
+}
+
+static char *num(char *p, unsigned v)
+{
+    char t[6];
+    unsigned n = 0;
+    do {
+        t[n++] = (char)('0' + v % 10);
+        v /= 10;
+    } while (v);
+    while (n)
+        *p++ = t[--n];
+    *p = 0;
+    return p;
+}
+static unsigned getnum(const char **s)
+{
+    unsigned v = 0;
+    const char *p = *s;
+    while (*p && (*p < '0' || *p > '9'))
+        p++;
+    for (; *p >= '0' && *p <= '9'; p++)
+        v = v > 6553 ? 65535U : v * 10 + (*p - '0');
+    *s = p;
+    return v;
+}
+static int pre(const char *s, const char *a)
+{
+    while (*a)
+        if (*s++ != *a++)
+            return 0;
+    return 1;
+}
+
+/* ---- Uhr ---------------------------------------------------------------- */
+static struct vmt_time vt;
+static unsigned char fixoff;            /* Zeitzone aus der Uhr der VM    */
+static long off;
+
+static unsigned long guest(void)
+{
+    unsigned char dt[4];
+    DosGetDateTime(dt);
+    return fat2unix(dt[0] | (unsigned)dt[1] << 8, dt[2] | (unsigned)dt[3] << 8);
+}
+
+static void zone(void)
+{
+    long d, a, q;
+    int dst;
+    tz_init();
+    if (DosGetEnv("TZ", cmd, sizeof(cmd)) != FAPI_ERROR && cmd[0])
+        return;
+    if (ioc(VMT_TIME, 0, &vt, sizeof(vt)))
+        return;
+    d = (long)(guest() - vt.utc);
+    a = d < 0 ? -d : d;
+    for (q = 0; a > 450; a -= 900)      /* auf Viertelstunden             */
+        q += 900;
+    if (a < -60 || a > 60 || q > 50400L)
+        return;                         /* die Uhr der VM ist verstellt:
+                                           Vorgabe wie SNTP               */
+    if (d < 0)
+        q = -q;
+    /* Uhr der VM laeuft in UTC (Einstellung fuer Linux): sagt nichts aus;
+       passt die Vorgabe, bleibt sie, mit Sommerzeit */
+    if (!q || q == tz_off(vt.utc, &dst))
+        return;
+    fixoff = 1;
+    off = q;
+}
+
+static void clock(void)
+{
+    unsigned long loc, g;
+    unsigned char dt[4];
+    unsigned date, time, k;
+    long d;
+    int dst;
+    if (!o_time || ioc(VMT_TIME, 0, &vt, sizeof(vt)))
+        return;
+    loc = vt.utc + (fixoff ? off : tz_off(vt.utc, &dst));
+    g = guest();
+    d = (long)(loc - g);
+    if (d > -MAXDRIFT && d < MAXDRIFT)
+        return;
+    /* die Uhr kennt nur gerade Sekunden: so lange warten */
+    k = 1000 - vt.ms;
+    loc++;
+    if (loc & 1) {
+        k += 1000;
+        loc++;
+    }
+    DosSleep(k);
+    unix2fat(loc, &date, &time);
+    dt[0] = (unsigned char)date;
+    dt[1] = (unsigned char)(date >> 8);
+    dt[2] = (unsigned char)time;
+    dt[3] = (unsigned char)(time >> 8);
+    if (!DosSetDateTime(dt))
+        ioc(VMT_TIMESET, 0, 0, 0);
+    show("Uhr gestellt", "");
+}
+
+/* ---- Zwischenablage (Fassung 4) ----------------------------------------- */
+#define CP_HDR      56                  /* 14 Doppelworte                 */
+#define CP_PING     1
+#define CP_PONG     2
+#define CP_REQUEST  2000
+#define CP_RECV     2002
+#define CP_SEND     2003
+#define CP_CAPS     0x15UL              /* gueltig, Kopieren, nur Text    */
+static const char cp_tag[] = "copypaste.transport ";
+#define CP_TAGLEN   20
+static unsigned csel;                   /* Text des Kerns (CP437)         */
+static unsigned long hd[CP_HDR / 4];
+static unsigned long chash;             /* zuletzt getauschter Text       */
+static unsigned char cp_on, clip_en = 1;
+
+#define CB ((unsigned char __far *)((unsigned long)csel << 16))
+
+static unsigned long hash(unsigned n)
+{
+    unsigned long h = 5381 + n;
+    unsigned i;
+    for (i = 0; i < n; i++)
+        h = (h << 5) + h + CB[i];
+    return h;
+}
+
+/* Text aus csel als UTF-8 (mit 0 am Ende), CR LF -> LF. h = FFFFh: nur
+   zaehlen -> Laenge */
+static unsigned cp_text(unsigned h, unsigned n)
+{
+    static char o[2], u[6];
+    unsigned i, k, t = 1;
+    for (i = 0; i < n; i++) {
+        o[0] = CB[i];
+        if (!o[0])
+            break;
+        if (o[0] == '\r' && i + 1 < n && CB[i + 1] == '\n')
+            continue;
+        utf_from(o, u, sizeof(u));
+        k = slen(u);
+        t += k;
+        if (h != 0xFFFF)
+            wput(h, u, k);
+    }
+    o[0] = 0;
+    if (h != 0xFFFF)
+        wput(h, o, 1);
+    return t;
+}
+
+/* Paket an den Wirt. clip: 0 = ohne Inhalt, 1 = leere Ablage ("unveraendert"),
+   2 = Text (n Zeichen in csel) */
+static void cp_send(unsigned c, unsigned long ses, unsigned long p1, unsigned long p2,
+                    unsigned long p3, int clip, unsigned n)
+{
+    static unsigned char z[8];
+    unsigned i, try, tl = 0;
+    unsigned long bin = 0;
+    if (clip == 2)
+        tl = cp_text(0xFFFF, n);
+    if (clip)
+        bin = 4 + 10 * 5 + 1 + (unsigned long)tl;
+    for (i = 0; i < CP_HDR / 4; i++)
+        hd[i] = 0;
+    hd[0] = c;
+    hd[1] = 2;                          /* Zwischenablage                 */
+    hd[2] = 3;                          /* vom Gast                       */
+    hd[3] = ses;
+    hd[5] = p1;
+    hd[6] = p2;
+    hd[7] = p3;
+    hd[11] = hd[13] = bin;
+    for (try = 0; try < 3; try++) {
+        if (kopen(VMT_P_RPCI, &rh))
+            return;
+        wbegin(rh, CP_TAGLEN + CP_HDR + bin);
+        wput(rh, cp_tag, CP_TAGLEN);
+        wput(rh, hd, CP_HDR);
+        if (clip) {
+            z[0] = 11;
+            wput(rh, z, 4);
+            z[0] = 0;
+            for (i = 1; i <= 10; i++)   /* 1 = Text, der Rest fehlt       */
+                if (i == 1 && tl) {
+                    z[0] = 1;
+                    z[1] = (unsigned char)tl;
+                    z[2] = (unsigned char)(tl >> 8);
+                    wput(rh, z, 5);
+                    cp_text(rh, n);
+                    z[0] = z[1] = z[2] = 0;
+                } else
+                    wput(rh, z, 5);
+            z[0] = tl != 0;             /* geaendert?                     */
+            wput(rh, z, 1);
+            z[0] = 0;
+        }
+        show("Zwischenablage an den Wirt", "");
+        if (rpc_end() || (!wbad && msg[0]))
+            return;
+    }
+}
+
+/* der Wirt will den Text des Gastes */
+static void cp_give(unsigned long ses, unsigned long act)
+{
+    unsigned n = DosClipGet(csel, 0, CLIP_MAX);
+    unsigned long h;
+    if (FAPI_FAILED(n))
+        n = 0;
+    if (n > CLIP_MAX)
+        n = CLIP_MAX;
+    h = hash(n);
+    if (!n || h == chash) {
+        cp_send(CP_SEND, ses, 4, 0, act, 1, 0);
+        return;
+    }
+    cp_send(CP_SEND, ses, 4, 0, act, 2, n);
+    chash = h;
+}
+
+/* Zeichen des Wirts nach csel[n] -> neues n. macOS setzt von selbst
+   Gedankenstriche und runde Anfuehrungszeichen, die CP437 nicht hat */
+static unsigned cp_put(unsigned n, unsigned u)
+{
+    const char *t = 0;
+    char c;
+    if (u >= 0x2010 && u <= 0x2015)
+        t = "-";
+    else if (u >= 0x2018 && u <= 0x201B)
+        t = "'";
+    else if (u >= 0x201C && u <= 0x201F)
+        t = "\"";
+    else if (u == 0x2022)
+        t = "*";
+    else if (u == 0x2026)
+        t = "...";
+    else if (u == 0x20AC)
+        t = "EUR";
+    else if (u == 0xA0 || u >= 0x2000 && u <= 0x200A || u == 0x202F)
+        t = " ";
+    else if (u == 0x200B || u == 0x200D || u == 0xFEFF || u >= 0xFE00 && u <= 0xFE0F)
+        return n;                       /* unsichtbar                     */
+    if (!t) {
+        c = uni_437(u);
+        CB[n++] = c;
+        return n;
+    }
+    while (*t)
+        CB[n++] = *t++;
+    return n;
+}
+
+/* Text des Wirts: steht vorn in der Ablage, UTF-8. Gelesen wird in Stuecken,
+   ein Zeichen kann ueber die Grenze gehen */
+static int cp_take(unsigned h)
+{
+    static unsigned char b[260];
+    const unsigned char *p, *e;
+    unsigned long left;
+    unsigned have, n = 0, u, last = 0;
+    int r;
+    if ((r = rget(h, b, 12)) < 0)
+        return -1;
+    if (r < 12 || b[0] < 2 || !b[4])
+        return 0;                       /* kein Text (Bild, Datei)        */
+    left = b[5] | (unsigned)b[6] << 8 | (unsigned long)(b[7] | (unsigned)b[8] << 8) << 16;
+    b[0] = b[9];
+    b[1] = b[10];
+    b[2] = b[11];
+    have = 3;
+    if (left <= 3)
+        have = (unsigned)left;
+    left -= have;
+    for (;;) {
+        e = b + have;
+        p = b;
+        while (p < e && n < CLIP_MAX - 3) {
+            if (left && e - p < 4)
+                break;                  /* vielleicht ein halbes Zeichen  */
+            u = utf_get(&p, e);
+            if (!u) {
+                left = 0;
+                p = e;
+                break;
+            }
+            if (u == '\n' && last != '\r')
+                CB[n++] = '\r';
+            n = cp_put(n, u);
+            last = u;
+        }
+        have = 0;
+        while (p < e)
+            b[have++] = *p++;
+        if (!left || n >= CLIP_MAX - 3)
+            break;
+        u = left > 256 ? 256 : (unsigned)left;
+        if ((r = rget(h, b + have, u)) < 0)
+            return -1;
+        if (!r)
+            break;
+        have += r;
+        left -= r;
+    }
+    if (n && clip_en && o_clip) {
+        DosClipPut(csel, 0, n);
+        chash = hash(n);
+        show("Zwischenablage vom Wirt", "");
+    }
+    return 0;
+}
+
+/* ---- Aufloesung --------------------------------------------------------- */
+static struct vmt_fit want;             /* Wunsch des Wirts, w = 0: keiner */
+static unsigned sentpid;                /* diese Oberflaeche kennt ihn    */
+static struct fapi_queue q;
+
+static int svga(struct vmt_fit *f)
+{
+    static struct fapi_devioctl d;
+    unsigned r;
+    scopy(d.name, "VMSVGA.SYS", sizeof(d.name));
+    d.fn = VMSVGA_FIT;
+    d.len = sizeof(*f);
+    d.buf = (unsigned short)f;
+    r = DosDevIOCtl(&d);
+    return FAPI_FAILED(r) ? -1 : 0;
+}
+
+/* laeuft eine Oberflaeche, die den Wunsch noch nicht kennt? */
+static void fit(void)
+{
+    if (!want.w)
+        return;
+    q.hq = 0;
+    if (DosOpenQueue(&q, GN_QUEUE)) {
+        sentpid = 0;
+        return;
+    }
+    if (q.pid != sentpid && !svga(&want)) {
+        q.request = GQ_DISPLAY;
+        q.len = 0;
+        q.prty = 0;
+        q.data = (unsigned long)want.h << 16 | want.w;
+        if (!DosWriteQueue(&q))
+            sentpid = q.pid;
+    }
+    DosCloseQueue(&q);
+}
+
+/* ---- Befehle des Wirts -------------------------------------------------- */
+static void answer(const char *a)
+{
+    scopy(cur->re, a, sizeof(cur->re));
+}
+
+static void setopt(const char *s)
+{
+    if (pre(s, "copypaste "))
+        clip_en = s[10] == '1';
+}
+
+static void caps(void)
+{
+    if (cur == &tc[0]) {
+        if (o_power) {
+            rpc("tools.capability.statechange ");
+            rpc("tools.capability.softpowerop_retry ");
+        }
+        /* 7FFFFFFFh = nicht von VMware verwaltet, Art 4 = freie Fassung */
+        if (!rpc("tools.set.versiontype 2147483647 4"))
+            rpc("tools.set.version 2147483647");
+        return;
+    }
+    if (o_res) {
+        rpc("tools.capability.resolution_server toolbox-dnd 1");
+        rpc("tools.capability.display_topology_set 2");
+        rpc("tools.capability.display_global_offset 1");
+        rpc("tools.capability.resolution_set 1");
+    }
+    if (o_clip) {
+        rpc("tools.capability.copypaste_version 4");
+        cp_on = rpc("vmx.capability.copypaste_version ") && rep[0] >= '4' && rep[0] <= '9';
+        if (cp_on)
+            cp_send(CP_PING, 0, 4, 0, CP_CAPS, 0, 0);
+    }
+}
+
+static void state(unsigned n, unsigned dn)
+{
+    if (!o_power) {
+        answer("ERROR Unknown Command");
+        return;
+    }
+    stch = (unsigned char)n;
+    down = (unsigned char)dn;
+    answer("OK ");
+}
+
+static void command(void)
+{
+    const char *s;
+    unsigned w, h;
+    show(cur->app, "");
+    show(" fragt: ", msg);
+    if (same(msg, "reset")) {
+        scopy(cur->re, "OK ATR ", sizeof(cur->re));
+        scat(cur->re, cur->app, sizeof(cur->re));
+        cur->ready = 2;
+    } else if (pre(msg, "ping")) {
+        answer("OK ");
+    } else if (pre(msg, "Capabilities_Register")) {
+        answer("OK ");
+        cur->cfg = 1;
+    } else if (pre(msg, "Set_Option ")) {
+        setopt(msg + 11);
+        answer("OK ");
+    } else if (cur == &tc[0] && pre(msg, "OS_Halt")) {
+        state(1, 1);
+    } else if (cur == &tc[0] && pre(msg, "OS_Reboot")) {
+        state(2, 2);
+    } else if (cur == &tc[0] && pre(msg, "OS_PowerOn")) {
+        state(3, 0);
+    } else if (cur == &tc[0] && pre(msg, "OS_Resume")) {
+        state(4, 0);
+    } else if (cur == &tc[0] && pre(msg, "OS_Suspend")) {
+        state(5, 0);
+    } else if (cur == &tc[0] && pre(msg, "Time_Synchronize")) {
+        answer("OK ");
+        clock();
+    } else if (cur == &tc[1] && o_res &&
+               (pre(msg, "Resolution_Set ") || pre(msg, "DisplayTopology_Set "))) {
+        s = msg + 15;
+        if (msg[0] == 'D') {            /* Zahl , x y w h , ...: der erste */
+            s = msg + 20;
+            getnum(&s);
+            getnum(&s);
+            getnum(&s);
+        }
+        w = getnum(&s);
+        h = getnum(&s);
+        if (w && h) {
+            if (want.w != w || want.h != h)
+                sentpid = 0;
+            want.w = w;
+            want.h = h;
+            answer("OK ");
+        } else
+            answer("ERROR Invalid arguments");
+    } else
+        answer("ERROR Unknown Command");
+}
+
+/* Antwort abgeben, naechsten Befehl holen -> 1 = es war einer da */
+static int poll(void)
+{
+    static unsigned char tail[CP_HDR + 4];
+    struct tc *c = cur;
+    long l;
+    int n, i;
+    if (!c->open) {
+        if (kopen(VMT_P_TCLO, &c->h))
+            return 0;
+        c->open = 1;
+        c->ready = c->cfg = 0;
+        c->re[0] = 0;
+    }
+    n = slen(c->re);
+    wbegin(c->h, n);
+    wput(c->h, c->re, n);
+    wflush(c->h);
+    if (wbad)
+        goto bad;
+    c->re[0] = 0;
+    if (c->ready == 2) {                /* erste Antwort ist angekommen   */
+        c->ready = 1;
+        scopy(cmd, "vmx.capability.unified_loop ", sizeof(cmd));
+        scat(cmd, c->app, sizeof(cmd));
+        rpc(cmd);
+        clock();
+    }
+    if (c->cfg) {
+        c->cfg = 0;
+        caps();
+    }
+    if (stch && c == &tc[0]) {          /* erst jetzt ist die Antwort weg */
+        scopy(cmd, "tools.os.statechange.status 1 ", sizeof(cmd));
+        num(cmd + slen(cmd), stch);
+        if (stch == 4)
+            clock();
+        stch = 0;
+        rpc(cmd);
+    }
+    if (down && c == &tc[0]) {
+        i = down;
+        down = 0;
+        DosShutdown(i == 2);
+    }
+    if ((l = rnext(c->h)) < 0)
+        goto bad;
+    if (!l)
+        return 0;
+    /* Pakete der Zwischenablage sind bis 64 KB gross: erst den Anfang */
+    if ((n = rget(c->h, msg, CP_TAGLEN)) < 0)
+        goto bad;
+    msg[n] = 0;
+    if (n == CP_TAGLEN && pre(msg, cp_tag)) {
+        if ((n = rget(c->h, tail, CP_HDR)) < 0)
+            goto bad;
+        for (i = 0; i < CP_HDR; i++)
+            ((unsigned char *)hd)[i] = tail[i];
+        answer("OK ");
+        i = (n == CP_HDR && hd[1] == 2) ? (int)hd[0] : 0;
+        if (i == CP_RECV && !hd[12] && hd[13]) {
+            if (cp_take(c->h))
+                goto bad;
+            i = 0;
+        }
+        if (rdone(c->h))
+            goto bad;
+        if (i == CP_REQUEST && clip_en && o_clip)
+            cp_give(hd[3], hd[7]);
+        else if (i == CP_PING)
+            cp_send(CP_PONG, hd[3], 4, 0, CP_CAPS, 0, 0);
+        return 1;
+    }
+    if (n == CP_TAGLEN && l > CP_TAGLEN) {
+        i = rget(c->h, msg + n, l - n > TCMAX - CP_TAGLEN ? TCMAX - CP_TAGLEN
+                                                          : (unsigned)(l - n));
+        if (i < 0)
+            goto bad;
+        msg[n + i] = 0;
+    }
+    if (rdone(c->h))
+        goto bad;
+    command();
+    return 1;
+bad:                                    /* Schnappschuss oder Kanal weg: von
+                                           vorn, der Wirt schickt "reset"  */
+    ioc(VMT_CLOSE, c->h, 0, 0);
+    c->open = 0;
+    clock();
+    return 0;
+}
+
+void main(void)
+{
+    static char args[FAPI_ARGLEN], w[16];
+    unsigned last, now, tick = 0, sec = 0, busy;
+    char *p;
+
+    DosGetArgs(args);
+    for (p = skip(args); *p; p = skip(p)) {
+        p = word(p, w, sizeof(w));
+        if (same(w, "/NOTIME")) o_time = 0;
+        else if (same(w, "/NOPOWER")) o_power = 0;
+        else if (same(w, "/NOCLIP")) o_clip = 0;
+        else if (same(w, "/NORES")) o_res = 0;
+        else if (same(w, "/V")) verb = 1;
+        else {
+            puts("VMTOOLS [/NOTIME] [/NOPOWER] [/NOCLIP] [/NORES] [/V]\r\n"
+                 "Werkzeuge f\x81r VMware: Uhr, Herunterfahren, Zwischenablage,\r\n"
+                 "Aufl\x94sung nach dem Fenster. Start: RUN=VMTOOLS.EXE in der CONFIG.SYS.\r\n");
+            DosExit(2);
+        }
+    }
+    if (ioc(VMT_TIME, 0, &vt, sizeof(vt)) && ioc(VMT_TIMESET, 0, 0, 0)) {
+        puts("VMTOOLS: VMTOOLS.SYS fehlt, oder dies ist keine VM von VMware.\r\n");
+        DosExit(1);
+    }
+    csel = DosAllocSeg(CLIP_MAX);
+    if (FAPI_FAILED(csel))
+        o_clip = 0;
+    want.w = want.h = 0;
+    if (o_res && svga(&want))           /* ohne VMSVGA.SYS nicht anbieten */
+        o_res = 0;
+    zone();
+    clock();
+    puts("VMTOOLS: Werkzeuge f\x81r VMware laufen.\r\n");
+    last = (unsigned)DosQTicks();
+    for (;;) {
+        cur = &tc[0];
+        busy = poll();
+        if (o_clip || o_res) {
+            cur = &tc[1];
+            busy |= poll();
+        }
+        if (busy)
+            continue;
+        DosSleep(100);
+        now = (unsigned)DosQTicks();
+        if (now - last >= 100) {        /* jede Sekunde                   */
+            last = now;
+            if (++tick >= 2) {
+                tick = 0;
+                fit();
+            }
+            if (++sec >= 60) {
+                sec = 0;
+                clock();
+            }
+        }
+    }
+}

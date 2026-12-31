@@ -478,6 +478,7 @@ void gdi_logmem(void);
 #endif
 extern BYTE lm_note;                        /* main.c: Hinweis 16 Farben */
 WORD gdi_bpp(void);                         /* Bit je Punkt der Anzeige */
+short API ChangeDisplay(WORD bits, WORD cx, WORD cy);   /* user.c */
 int  gdi_mode(WORD bits, WORD w, WORD h);     /* Anzeige wechseln (4/8/16 Bit) */
 void gdi_done(void);
 WORD gdi_vfmt(void);                             /* Bilder: Format des Geraets */

@@ -1526,6 +1526,8 @@ static int wr(unsigned h, const char *b, unsigned n)
 static unsigned n_marks;                /* ersetzte Treiberteile        */
 static unsigned nb_line;                /* 1 = RUN=NETBIOS.EXE fehlt, 2 =
                                            VNETBIOS.SYS steht aktiv da  */
+static unsigned char vm_line;           /* RUN=VMTOOLS.EXE: 1 = fehlt, 2 =
+                                           fehlt und VMTOOLS.SYS ist an   */
 static unsigned n_src;                  /* Laenge der Quelle in buf     */
 static unsigned n_mig;                  /* Quelle hat keine Marken      */
 /* Rest der Anfangsmarke wie in tools/mkhw.py (ANFANG) */
@@ -1597,6 +1599,8 @@ static int emit_sec(unsigned h, const char *sec, unsigned tn)
         on = x ? drv_on(x) : (pre(tb + ls, "REM ") ? 1 : 2);
         if (nb_line && on == 2 && same(nm, "VNETBIOS.SYS"))
             nb_line = 2;
+        if (vm_line && on == 2 && same(nm, "VMTOOLS.SYS"))
+            vm_line = 2;
         if (!on)
             continue;
         r |= wr(h, tb + ps, pe - ps);
@@ -1649,24 +1653,31 @@ static int in_txt(const char *b, unsigned s, unsigned e, unsigned tn, int rem)
    Treiberteil mit dem Modul - sonst haette die Box NetBIOS ohne Netz */
 static int emit_nb(unsigned h)
 {
-    if (nb_line != 2)
-        return 0;
-    nb_line = 0;
-    return wr(h, "RUN=NETBIOS.EXE\r\n", 17);
+    int r = 0;
+    if (nb_line == 2) {
+        nb_line = 0;
+        r = wr(h, "RUN=NETBIOS.EXE\r\n", 17);
+    }
+    if (vm_line == 2) {                 /* ebenso die Werkzeuge von VMware */
+        vm_line = 0;
+        r |= wr(h, "RUN=VMTOOLS.EXE\r\n", 17);
+    }
+    return r;
 }
 
-/* Zeile p = ("REM "?) RUN=...NETBIOS.EXE? */
-static int has_nb(const char *p)
+/* Zeile p = ("REM "?) RUN=...prog? */
+static int has_run(const char *p, const char *prog)
 {
     if (pre(p, "REM "))
         p += 4;
     if (!pre(p, "RUN="))
         return 0;
     for (; *p && *p != '\r' && *p != '\n'; p++)
-        if (pre(p, "NETBIOS.EXE"))
+        if (pre(p, prog))
             return 1;
     return 0;
 }
+#define has_nb(p)   has_run((p), "NETBIOS.EXE")
 
 /* alle Treiberteile (Marken aus CONFIG.TXT, in deren Reihenfolge) */
 static int emit_all(unsigned h, unsigned tn)
@@ -1807,7 +1818,7 @@ static int gen_cfg(const char *from, const char *to2, unsigned txt, int user)
     static char sec[16], nm[16];
     unsigned h, n, tn = 0, s0, i, j, e, mig = 0, done = 0, ldone = 0;
     unsigned land = user ? 0 : new_country();
-    int r = 0;
+    int r = 0, vm_on;
     struct hwe *x;
     if (nhw) {
         h = DosOpen(cfg_txt(txt));
@@ -1835,9 +1846,12 @@ static int gen_cfg(const char *from, const char *to2, unsigned txt, int user)
     mig = tn != 0;                      /* ohne Marken: umstellen       */
     buf[n] = 0;
     nb_line = user && !neu_mode;
+    vm_line = user;
     for (s0 = 0; s0 < n; s0 = line_end((char *)buf, s0, n)) {
         if (has_nb((char *)buf + s0))
             nb_line = 0;
+        if (has_run((char *)buf + s0, "VMTOOLS.EXE"))
+            vm_line = 0;
         if (pre((char *)buf + s0, "REM @TREIBER "))
             mig = 0;
         if (user && cfg_drv((char *)buf + s0, nm) && (x = hw_find(nm)) != 0) {
@@ -1869,6 +1883,10 @@ static int gen_cfg(const char *from, const char *to2, unsigned txt, int user)
         }
     }
     n_mig = mig;
+    /* VMware neu gefunden: aus "REM RUN=VMTOOLS.EXE" wird die Zeile. War der
+       Treiber schon an, hat der Benutzer sie abgeschaltet */
+    x = tn ? hw_find("VMTOOLS.SYS") : 0;
+    vm_on = x && drv_on(x) == 2 && (!user || x->st != 2);
     h = DosCreate(to2);
     if (FAPI_FAILED(h))
         return -1;
@@ -1891,6 +1909,10 @@ static int gen_cfg(const char *from, const char *to2, unsigned txt, int user)
             r |= wr(h, "COUNTRY=", 8);
             r |= wr(h, sec, 3);
             r |= wr(h, "\r\n", 2);
+            continue;
+        }
+        if (vm_on && pre((char *)buf + s0, "REM RUN=VMTOOLS.EXE")) {
+            r |= wr(h, (char *)buf + s0 + 4, i - s0 - 4);
             continue;
         }
         if (mig) {                      /* alte Datei ohne Marken       */
@@ -1920,7 +1942,7 @@ static int gen_cfg(const char *from, const char *to2, unsigned txt, int user)
                         !hw_find(nm) &&     /* Treiber, den HW.LST nicht kennt */
                         !in_txt((char *)buf, j, line_end((char *)buf, j, n), tn, 0))
                         r |= wr(h, (char *)buf + j, line_end((char *)buf, j, n) - j);
-                if (nb_line == 2) {     /* erst hinter REM @ENDE@       */
+                if (nb_line == 2 || vm_line == 2) { /* erst hinter REM @ENDE@       */
                     i = line_end((char *)buf, e, n);
                     r |= wr(h, (char *)buf + e, i - e);
                     r |= emit_nb(h);

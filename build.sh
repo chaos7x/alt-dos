@@ -436,7 +436,7 @@ HELPAPPS="pifedit progman winfile notepad clock calc sysinfo control taskmgr pri
 GUIAPPS="gtest fapi32w progman winfile notepad clock calc sysinfo conhost control colors taskmgr printman winhelp regedit pifedit charmap sol reversi winmine terminal calendar recorder write soundrec cdplayer player atsaver ctlsys ctldesk ctlmidi ctlawe ctlcodec diskman devmgr cfgedit popup clipbrd cliptest"        # Programme der Oberflaeche (atgui.o, mkfx --gui)
 XZAPPS="xz unxz xzcat"                          # xz-Format (lzma.c, lzmaenc.c)
 TXTAPPS="split cmp paste comm nl fold tac column stat watch file iconv"  # kleine Textwerkzeuge (targ.h)
-UTILAPPS="fapi32s thumb $ARCAPPS $BZAPPS $XZAPPS $TXTAPPS w16proc lspci newhw dd tcpdump $LZHAPPS cliptest 7zdec 7za attrib move deltree tree label choice sort fc xcopy format sys edit mode mousetst graphics fputest fpt busy joytest fdisk cfdisk diskcopy subst join ansi fm diskcomp comp replace expand compress cut head tail wc uniq tr cat strings md5sum sha1sum hexdump xxd dmesg fragtest swptest semtest shrtest nptest thrtest ipctest os2ntest nbftest $GUIAPPS play codecs mixer undel ugrow scandisk msd print at backup restore defrag setver vesa vdemo taskman convert aweload eject cdplay devload loop packdisk setup addons ping ipconfig nslookup dig nc netstat firewall mkdosimg wget ftp lpr telnet sntp netbios smbcli net kinit klist kdestroy ssh sftp scp sshkey domjoin logon gpupdate hostname net1 sshd sshsrv sshuser sshdom ps kill pstree top diff patch tracert arp route whois curl where du df touch tee xargs seq sleep share timeout uptime free lsof power uname base64 sha256sum sed hexedit corefont regsrv reg qemuga"
+UTILAPPS="fapi32s thumb $ARCAPPS $BZAPPS $XZAPPS $TXTAPPS w16proc lspci newhw dd tcpdump $LZHAPPS cliptest 7zdec 7za attrib move deltree tree label choice sort fc xcopy format sys edit mode mousetst graphics fputest fpt busy joytest fdisk cfdisk diskcopy subst join ansi fm diskcomp comp replace expand compress cut head tail wc uniq tr cat strings md5sum sha1sum hexdump xxd dmesg fragtest swptest semtest shrtest nptest thrtest ipctest os2ntest nbftest $GUIAPPS play codecs mixer undel ugrow scandisk msd print at backup restore defrag setver vesa vdemo taskman convert aweload eject cdplay devload loop packdisk setup addons ping ipconfig nslookup dig nc netstat firewall mkdosimg wget ftp lpr telnet sntp netbios smbcli net kinit klist kdestroy ssh sftp scp sshkey domjoin logon gpupdate hostname net1 sshd sshsrv sshuser sshdom ps kill pstree top diff patch tracert arp route whois curl where du df touch tee xargs seq sleep share timeout uptime free lsof power uname base64 sha256sum sed hexedit corefont regsrv reg qemuga vmtools"
 wcc $CFLAGS -fo=$B/util.o apps/util.c
 # Programme der Oberflaeche: eigene Schnittstelle zu GUI.EXE (docs/GUI-NATIV.md)
 python3 tools/mknative.py gui/native.txt gui $B
@@ -544,6 +544,7 @@ for t in cmd keyb a b c mem more find grep less chkdsk ufat ufat32 uhpfs uexfat 
     [ $t = sntp ] && U="$U file $B/tz.o file $B/arcutil.o"
     [ $t = net ] && U="$U file $B/tz.o file $B/arcutil.o"
     [ $t = net1 ] && U="$U file $B/tz.o"
+    [ $t = vmtools ] && U="$U file $B/tz.o file $B/arcutil.o file $B/utf.o"   # VMware (docs/VMWARE.md)
     [ $t = tcpdump ] && U="$U file $B/tz.o file $B/arcutil.o"
     [ $t = uextcv ] && U="$U file $B/tz.o"   # TZ fuer FAT -> ext
     [ $t = wget -o $t = curl ] && U="$U file $B/tls.o file $B/pki.o file $B/sha512.o file $B/sha5386.o file $B/rnd.o file $B/crypto.o file $B/crypt386.o"
@@ -770,7 +771,7 @@ if command -v gcc >/dev/null; then
 fi
 rm -f $B/chip.c $B/chip.o $B/hidtest
 nasm -f obj -DCPU386 drivers/dcrt0.asm -o $B/dcrt0.o
-for t in aha154x ahci aic7xxx aic6360 aha1740 am53c974 buslogic qlogic wd33c93 ide mouse ncr5380 ncr8xx rtl8139 pcnet e1000 e100 tulip rhine epic dp83815 wss pas16 ess gus sb16 es137x ac97 cmi8x38 solo1 awe64d ymf7xx au8830 hda vcom vsb vems vega vmouse vne2000 vnetbios vioblk vioscsi pvscsi mptscsi megasas nvme vioser viorng vioball vionet usbd xhci ehci uhci ohci usbstor usbhid usbser usbprint mga w32 cirrus s3virge s3 mach64 vmsvga tdfx emu387 pcmcia ecc; do
+for t in aha154x ahci aic7xxx aic6360 aha1740 am53c974 buslogic qlogic wd33c93 ide mouse ncr5380 ncr8xx rtl8139 pcnet e1000 e100 tulip rhine epic dp83815 wss pas16 ess gus sb16 es137x ac97 cmi8x38 solo1 awe64d ymf7xx au8830 hda vcom vsb vems vega vmouse vne2000 vnetbios vioblk vioscsi pvscsi mptscsi megasas nvme vioser vmtools viorng vioball vionet usbd xhci ehci uhci ohci usbstor usbhid usbser usbprint mga w32 cirrus s3virge s3 mach64 vmsvga tdfx emu387 pcmcia ecc; do
     wcc $KCFLAGS -zu -fo=$B/drv_$t.o drivers/$t.c
     python3 tools/initcheck.py -q --near-ok --roots init_ --seg ITEXT $B/drv_$t.o || exit 1
     wlink $LINK name $B/drv_$t.bin option map=$B/drv_$t.map \
@@ -1564,8 +1565,8 @@ HDDOS6="$HDDOS6  $B/task_diskcomp.exe DISKCOMP.EXE  $B/task_eject.exe EJECT.EXE 
 # Diskette 7 (26.12.2026, 6.8): Zubehoer der Oberflaeche - mit WRITE und
 # RECORDER waren die Disketten 1 bis 6 voll; DISKMAN und DEVMGR von 6
 # Diskette 7, \DOS\SYSTEM: OS/2-1.x-Schicht, seit 27.12.2026 dort Neues
-HDSYS7="$B/task_fapi32s.exe FAPI32S.EXE  $B/task_fapi32w.exe FAPI32W.EXE  $B/boxcode.bin BOXCODE.BIN  $B/procfs.bin PROCFS.BIN  $B/oso001.msg OSO001.MSG  $B/oso001en.msg OSO001EN.MSG"
-HDDOS7="$B/task_whois.exe WHOIS.EXE  $B/task_route.exe ROUTE.EXE  $B/task_arp.exe ARP.EXE  $B/task_msd.exe MSD.EXE  $B/task_ssh.exe SSH.EXE  $B/task_scp.exe SCP.EXE  $B/task_lpr.exe LPR.EXE  $B/task_xz.exe XZ.EXE  $B/task_unxz.exe UNXZ.EXE  $B/task_xzcat.exe XZCAT.EXE  $B/task_split.exe SPLIT.EXE
+HDSYS7="$B/drv_vmtools.sys VMTOOLS.SYS  $B/task_fapi32s.exe FAPI32S.EXE  $B/task_fapi32w.exe FAPI32W.EXE  $B/boxcode.bin BOXCODE.BIN  $B/procfs.bin PROCFS.BIN  $B/oso001.msg OSO001.MSG  $B/oso001en.msg OSO001EN.MSG"
+HDDOS7="$B/task_vmtools.exe VMTOOLS.EXE  $B/task_whois.exe WHOIS.EXE  $B/task_route.exe ROUTE.EXE  $B/task_arp.exe ARP.EXE  $B/task_msd.exe MSD.EXE  $B/task_ssh.exe SSH.EXE  $B/task_scp.exe SCP.EXE  $B/task_lpr.exe LPR.EXE  $B/task_xz.exe XZ.EXE  $B/task_unxz.exe UNXZ.EXE  $B/task_xzcat.exe XZCAT.EXE  $B/task_split.exe SPLIT.EXE
        $B/task_paste.exe PASTE.EXE  $B/task_comm.exe COMM.EXE  $B/task_nl.exe NL.EXE
        $B/task_fold.exe FOLD.EXE  $B/task_tac.exe TAC.EXE  $B/task_column.exe COLUMN.EXE  $B/task_stat.exe STAT.EXE
        $B/task_file.exe FILE.EXE  $B/task_iconv.exe ICONV.EXE  $B/task_lspci.exe LSPCI.EXE

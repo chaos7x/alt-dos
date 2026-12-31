@@ -1978,6 +1978,29 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
     punktgleich mit und ohne Treiber, 800×600, 1280×800 und 1920×1080,
     Zeigerform über VNC, Sitzungswechsel, Entladen und neu Laden. **In VMware
     selbst nicht geprüft**, 86Box hat die Karte nicht.
+  - Seit 6.10 stellt sie auch die Größe ein, die das Fenster der VM gerade hat
+    (Auftrag `VMSVGA_FIT`, `include/vmtools.h`): 640×480 bis 1920×1200,
+    Breite auf 8 abgerundet, zwei Plätze abwechselnd hinter den festen
+    Zusatzmodi (`GFX_NXMODE` 10, `bpp` 0 = leerer Platz).
+- VMware-Werkzeuge `VMTOOLS.SYS` und `VMTOOLS.EXE` (6.10, 31.12.2026,
+  gewünscht; nur `main`, 32-Bit-Register): Uhr, Ausschalten, Zwischenablage,
+  Auflösung. Bedienung in `docs/VMWARE.md` „Werkzeuge“.
+  - Der Treiber befördert nur Nachrichten über den Port 5658h (Befehl 1Eh),
+    Kern `chip/vmrpc.h`, auch für die 7.x. Er meldet sich nur an, wenn die
+    Gegenstelle antwortet und sich ein RPCI-Kanal öffnen lässt; QEMU hat den
+    Port, den Kanal aber nicht, dort bleibt er also aus.
+  - Der Dienst hält zwei Kanäle offen, auf denen VMware fragt (TCLO):
+    `toolbox` für Uhr und Ausschalten, `toolbox-dnd` für Zwischenablage
+    (Fassung 4) und Auflösung. Nach Aufwachen oder Wiederherstellen einer
+    Sicherung meldet VMware die Kanäle ab, er baut sie neu auf und stellt die Uhr.
+  - Die Oberfläche erfährt die Größe über `GQ_DISPLAY` (`include/guiproto.h`)
+    und stellt sich um, sobald sie vorn ist.
+  - Verfahren nachgelesen in den open-vm-tools (LGPL-2.1), eigener Code.
+  - Geprüft in QEMU 8.2 mit einer nachgebauten Gegenstelle
+    (`tests/vmware/`): alle vier Teile, Aufwachen, Sicherung, SETUP neu und
+    als Aktualisierung. 86Box (386DX/40 mit 4 MB, P3B-F): Treiber und Dienst
+    lehnen ohne VMware ab, die Matrox stellt 1152×864 weiter ein. **In VMware
+    selbst nicht geprüft**.
 - ATI `MACH64.SYS` (6.7, 24.12.2026, Entscheidung des Nutzers; nur
   `main`): 2D-Einheit und Mauszeiger der Mach64-Familie mit PCI oder AGP –
   GX/CX, CT/ET, VT bis VT4, 3D Rage, Rage II/II+/IIC, LT/LT Pro, Rage

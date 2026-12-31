@@ -285,3 +285,4 @@ aufruf 194 GnClipFPut
 zahl GQ_VIDEO 8
 zahl GN_VIDEO 192u
 aufruf 195 GnVideo
+zahl GQ_DISPLAY 9

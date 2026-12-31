@@ -1179,6 +1179,13 @@ Weiterarbeit der 286-Linie (freigegeben: `5.0` bis `5.8.2`, neueste: `v5.8.2`).
   Auflösungen bis 1920×1080. SETUP erkennt sie über die PCI-Kennung.
   Geprüft in QEMU, in VMware selbst noch nicht. Einstellungen der VM in
   `docs/VMWARE.md`, Einzelheiten in `docs/TREIBER.md`
+- VMware-Werkzeuge (6.10, 31.12.2026): `DEVICE=VMTOOLS.SYS` und
+  `RUN=VMTOOLS.EXE` übernehmen die Uhrzeit vom Wirt (auch nach dem Aufwachen),
+  schalten sauber aus und starten neu, teilen die Zwischenablage (Text, 16 KB)
+  und passen die Auflösung der Oberfläche dem Fenster an. Schalter `/NOTIME`,
+  `/NOPOWER`, `/NOCLIP`, `/NORES`, `/V`. SETUP trägt beides ein, wenn es VMware
+  erkennt. Geprüft in QEMU mit nachgebauter Gegenstelle, in VMware selbst noch
+  nicht (`docs/VMWARE.md`)
 - Grafik-DDI (6.6, 17.12.2026): eine feste, versionierte Schnittstelle
   für alle 2D-Treiber – Programme rufen DosDevIOCtl an `DISPLAY$`, der
   Kernel reicht an den angemeldeten Grafiktreiber weiter; `DDI_INFO`
@@ -3259,7 +3266,7 @@ maßgeblich sind die Listen in build.sh):
 | 4 `atdos-fd4.img` | Schriften der Oberfläche, WINHELP, TASKMGR, weitere Werkzeuge (REG, SED …), weitere Netzkarten, VirtIO-Dienste, MGA |
 | 5 `atdos-fd5.img` | TCPIP und Netzprogramme, USB, exFAT, W32/CIRRUS/S3VIRGE/MACH64, EMU387, PCMCIA, ECC, VNE2000, NetBIOS, OS/2-DLLs, GW-BASIC, NOTEPAD (seit 22.12.2026), übrige GUI-Programme |
 | 6 `atdos-fd6.img` | seit 23.12.2026 (Platz für die englischen Texte): PROGMAN, BACKUP/RESTORE, Domänenanmeldung (LOGON, KINIT), DIG, COREFONT, Systemklänge, seit 6.9 SNTP und UPTIME; seit 6.8 WIN16.DLL, seit 6.9 W16PROC |
-| 7 `atdos-fd7.img` | seit 26.12.2026 (6.8, die anderen waren voll): Zubehör der Oberfläche – WRITE, RECORDER, CALENDAR, TERMINAL, CHARMAP, SOL, CLIPBRD, PACKAGER, CTLMIDI, CTLAWE, die Hilfe ATDOSDE.HLP/ATDOSEN.HLP; dazu DISKMAN und DEVMGR |
+| 7 `atdos-fd7.img` | seit 26.12.2026 (6.8, die anderen waren voll): Zubehör der Oberfläche – WRITE, RECORDER, CALENDAR, TERMINAL, CHARMAP, SOL, CLIPBRD, PACKAGER, CTLMIDI, CTLAWE, die Hilfe ATDOSDE.HLP/ATDOSEN.HLP; dazu DISKMAN und DEVMGR, seit 6.10 `VMTOOLS.SYS` und `VMTOOLS.EXE` |
 | 8 `atdos-fd8.img` | seit 29.12.2026 (6.9, die anderen waren voll): `S3.SYS` und `S3.GDR` für die älteren S3-Karten, `VMSVGA.SYS`, `TDFX.SYS` und `TDFX.GDR` für 3dfx; von den anderen herüber, damit dort wieder Platz ist: Ton und Medien (PLAY, MIXER, SOUNDREC, CDPLAYER, MEDIA, CODECS, CTLCODEC, die Dekoder), SSH-Server, CURL, TCPDUMP, WHOIS, NC, WATCH, POPUP, DOMJOIN, GPUPDATE, Kartei, Reversi, Minesweeper; Neues hierher |
 | `\DISK9` | keine Diskette, nur auf der Setup-CD (6.10, 31.12.2026): die Bilddekoder aus libavcodec, `MP4.RDR` und `MKV.RDR` (rund 6 MB, `docs/CODEC-AVV.md`); SETUP kopiert sie ab 486 mit Koprozessor und genug Platz |
 

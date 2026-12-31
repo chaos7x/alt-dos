@@ -43,6 +43,9 @@ REM The registry REGSRV starts when needed (user interface, REG)
 REM RUN=REGSRV.EXE
 REM Guest agent for Proxmox/QEMU (shows IP, shutdown), with VIOSER.SYS
 REM RUN=QEMUGA.EXE
+REM Tools for VMware, with VMTOOLS.SYS. Switch off: /NOTIME /NOPOWER
+REM   /NOCLIP /NORES
+REM RUN=VMTOOLS.EXE
 
 REM --- Device drivers (searched in: root, \DOS\SYSTEM, \DOS) ---
 REM @TREIBER GERAETE@

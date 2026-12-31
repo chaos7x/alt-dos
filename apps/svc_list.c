@@ -34,6 +34,8 @@ static const struct { const char *cmd, *name, *info; BYTE fl; } sv_def[] = {
 #ifdef CPU386
     { "QEMUGA.EXE", "QEMU-Gastagent",
       "Meldet dem Wirt (QEMU, Proxmox) die Adresse und f\xE4hrt auf Wunsch herunter.", 0 },
+    { "VMTOOLS.EXE", "VMware-Werkzeuge",
+      "Uhrzeit, Herunterfahren, Zwischenablage und Aufl\xF6sung unter VMware.", 0 },
 #endif
 };
 #define NDEF (sizeof(sv_def) / sizeof(sv_def[0]))

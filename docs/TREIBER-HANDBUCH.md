@@ -610,7 +610,8 @@ Nummern 38, 37 und 41 · ab 6.6 · Auftrag
   sehen sie als Modus `GFX_XMODE` + i. Der Kernel schaltet den Grundmodus
   ein, der Treiber stellt bei `DRV_GFX` um. Ab 6.9 bis zu acht (vorher
   vier), und `base` = 0 heißt: der Kernel sucht den Grundmodus selbst
-  (gleiche Farbtiefe).
+  (gleiche Farbtiefe). Ab 6.10 bis zu zehn, und `bpp` = 0 ist ein leerer
+  Platz: Der Treiber kann ihn später füllen und die Tabelle neu melden.
 
 ### DH_GFXLIN
 

@@ -472,27 +472,16 @@ Grafikschnittstelle endgültig fest (Abschnitt „Trennung von Kernel und Subsys
   der Bitstand des Dekoders (hinter einem I-Bild 17 Bit Zusatzkopf, dann auf das
   Byte aufrunden). So geprüft an 10.211 Bildern (am PC).
 
-#### VMware-Werkzeuge (Maus in 6.10 erledigt, Rest fest für eine 6.x)
+#### VMware-Werkzeuge (6.10, erledigt)
 
-Entschieden am 31.12.2026: In die 6.10 kommt zuerst nur die freie Maus
-(erledigt, `docs/TREIBER.md` „Freie Maus“). Der Rest kommt fest in eine 6.x,
-die Nummer steht noch nicht fest; er darf auch zuerst in der 7.x entstehen und
-von dort zurückkommen. Noch kein Code:
-
-- **Uhrzeit** vom Wirt übernehmen, auch nach dem Aufwachen der VM.
-- **Sauber herunterfahren und neu starten** über das Menü von VMware (heute
-  nur für QEMU/Proxmox, `QEMUGA.EXE`).
-- **Text über die Zwischenablage** in beide Richtungen, Oberfläche und
-  Textsitzungen.
-- **Auflösung an das Fenster anpassen**: `VMSVGA.SYS` kann freie Größen schon
-  setzen, die Oberfläche müsste im Betrieb umschalten.
-
-Alle vier gehen über dieselbe Schnittstelle wie die Maus (Port 5658h), dazu
-deren zweiten Weg für Nachrichten (RPCI/TCLO); Vorlage sind die open-vm-tools
-(LGPL-2.1, Treiberteile GPLv2), Verfahren nachlesen, Code selbst schreiben.
-QEMU bildet diesen zweiten Weg nicht nach, prüfen lässt es sich also nur in
-VMware. Gemeinsame Ordner (HGFS) wären ein eigenes Dateisystem und deutlich
-mehr Arbeit, sie sind hier nicht dabei.
+Entschieden am 31.12.2026: erst die freie Maus, danach der Rest, beides in die
+6.10. Umgesetzt am 31.12.2026: Uhrzeit vom Wirt, sauberes Ausschalten und
+Neustarten, Text über die Zwischenablage in beide Richtungen, Auflösung nach dem
+Fenster (`VMTOOLS.SYS`, `VMTOOLS.EXE`; Bedienung `docs/VMWARE.md` „Werkzeuge“,
+Aufbau `docs/TREIBER.md` „VMware-Werkzeuge“). Die Maus ist in Fusion bestätigt,
+der Rest nur mit nachgebauter Gegenstelle in QEMU geprüft. Gemeinsame Ordner
+(HGFS) wären ein eigenes Dateisystem und deutlich mehr Arbeit, sie sind nicht
+dabei. Der Kern `drivers/chip/vmrpc.h` passt auch für die 7.x.
 
 #### 6.10: DOS-Spiele im Fenster (fest eingeplant)
 

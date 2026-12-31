@@ -23,6 +23,7 @@
 #define DDI_ROWS_OWN                    /* gestreckte Zeilen: CPU         */
 #include "gfxddi.h"
 #include "drvinfo.h"
+#include "../include/vmtools.h"          /* VMSVGA_FIT                     */
 #include "chip/vmsvga.h"
 
 static struct vmsvga k;
@@ -156,6 +157,54 @@ static int in(unsigned x, unsigned y, unsigned w, unsigned h)
     return w && h && x < k.w && y < k.h && w <= k.w - x && h <= k.h - y;
 }
 
+/* Aufloesungen, die im BIOS fehlen koennen. Grundmodus 0: den sucht der
+   Kernel (gleiche Farbtiefe). Hinten zwei Plaetze fuer die Groesse des Fensters
+   (VMSVGA_FIT): abwechselnd, denn geht der neue nicht, muss der alte noch
+   einzustellen sein */
+#define NFIX 8                          /* feste, dahinter zwei nach Mass  */
+#define NXMT (NFIX + 2)
+static struct gfx_xmode xmt[NXMT] = {
+    { 0, 1280, 800, 2560, 16, 0 },  { 0, 1280, 800, 5120, 32, 0 },
+    { 0, 1440, 900, 2880, 16, 0 },  { 0, 1440, 900, 5760, 32, 0 },
+    { 0, 1680, 1050, 3360, 16, 0 }, { 0, 1680, 1050, 6720, 32, 0 },
+    { 0, 1920, 1080, 3840, 16, 0 }, { 0, 1920, 1080, 7680, 32, 0 }
+};
+
+static unsigned char fitn;              /* zuletzt belegter Platz (1, 2)  */
+static unsigned maxw, maxh;             /* Karte und Oberflaeche (SCR_WMAX,
+                                           SCR_HMAX in gui/gui.h)         */
+
+/* Groesse f einrichten: Breite durch 8, Grenzen der Oberflaeche und der Karte
+   -> 0 = gibt es jetzt */
+static int fit(struct vmt_fit *f)
+{
+    struct gfx_xmode *x;
+    unsigned i, w = f->w & ~7u, h = f->h, b = ready ? sb : 32;
+    if (!w && !h)
+        return 0;                       /* nur gefragt, ob es geht        */
+    if (w < 640)
+        w = 640;
+    if (h < 480)
+        h = 480;
+    if (w > maxw)
+        w = maxw;
+    if (h > maxh)
+        h = maxh;
+    f->w = w;
+    f->h = h;
+    for (i = 0; i < NXMT; i++)
+        if (xmt[i].width == w && xmt[i].height == h && xmt[i].bpp == b)
+            return 0;
+    fitn = fitn == 1 ? 2 : 1;
+    x = &xmt[NFIX - 1 + fitn];
+    x->base = 0;
+    x->width = w;
+    x->height = h;
+    x->bpp = b;
+    x->pitch = w * (b == 8 ? 1 : b == 32 ? 4 : 2);
+    return devhlp(DH_GFXMODE, 0, (unsigned)xmt, NXMT) != 0;
+}
+
 static void ioctl(struct drv_ioc __far *q)
 {
     unsigned char __far *u = MK_FP(q->sel, q->off);
@@ -206,6 +255,15 @@ static void ioctl(struct drv_ioc __far *q)
         q->status = DRV_OK;
         return;
     }
+    case VMSVGA_FIT:                    /* Groesse des Fensters (VMTOOLS) */
+        if (n < sizeof(struct vmt_fit))
+            return;
+        if (!fit((struct vmt_fit *)iob)) {
+            for (i = 0; i < sizeof(struct vmt_fit); i++)
+                u[i] = iob[i];
+            q->status = DRV_OK;
+        }
+        return;
     case DDI_FILL:
     case DDI_COPY:
         if (n < (q->fn == DDI_FILL ? sizeof(struct ddi_fill) : sizeof(struct ddi_copy)) ||
@@ -236,16 +294,6 @@ static void ioctl(struct drv_ioc __far *q)
         return;
     }
 }
-
-/* Aufloesungen, die im BIOS fehlen koennen. Grundmodus 0: den sucht der
-   Kernel (gleiche Farbtiefe) */
-#define NXMT 8
-static struct gfx_xmode xmt[NXMT] = {
-    { 0, 1280, 800, 2560, 16, 0 },  { 0, 1280, 800, 5120, 32, 0 },
-    { 0, 1440, 900, 2880, 16, 0 },  { 0, 1440, 900, 5760, 32, 0 },
-    { 0, 1680, 1050, 3360, 16, 0 }, { 0, 1680, 1050, 6720, 32, 0 },
-    { 0, 1920, 1080, 3840, 16, 0 }, { 0, 1920, 1080, 7680, 32, 0 }
-};
 
 #pragma code_seg("ITEXT", "ICODE")   /* nur beim INIT */
 static void init(void)
@@ -294,11 +342,14 @@ static void init(void)
     scat(p, "h\n");
     dputs(line);
     devhlp(DH_GFXREG, 0, 1, 0);         /* DRV_GFX bei jedem Wechsel      */
-    for (i = 0; i < NXMT && xmt[i].width <= vms_rd(&k, VMS_MAX_WIDTH) &&
-                xmt[i].height <= vms_rd(&k, VMS_MAX_HEIGHT); i++)
-        ;
-    if (i)
-        devhlp(DH_GFXMODE, 0, (unsigned)xmt, i);
+    v = vms_rd(&k, VMS_MAX_WIDTH);
+    maxw = v > 1920 ? 1920 : (unsigned)v;
+    v = vms_rd(&k, VMS_MAX_HEIGHT);
+    maxh = v > 1200 ? 1200 : (unsigned)v;
+    for (i = 0; i < NFIX; i++)
+        if (xmt[i].width > maxw || xmt[i].height > maxh)
+            xmt[i].bpp = 0;             /* Platz bleibt leer              */
+    devhlp(DH_GFXMODE, 0, (unsigned)xmt, NXMT);
     r->status = DRV_OK;
 }
 #pragma code_seg("_TEXT", "CODE")

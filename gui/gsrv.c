@@ -585,27 +585,42 @@ int srv_init(void)
    laufenden Oberflaeche. Hier nur merken - gestartet wird in der Haupt-
    schleife (task_run). Wartet schon einer, bekommt der naechste 1 = noch
    einmal versuchen */
-BYTE ex_any;
+BYTE ex_any;                            /* 1 = Programm, 2 = Bildschirm   */
 static WORD ex_sel;
+static DWORD __far dsp_want;            /* GQ_DISPLAY: Breite | Hoehe << 16 */
 WORD API GnExecDir(LPCSTR cmd, WORD show, LPCSTR dir);
 BOOL API OemToAnsi(LPCSTR o, LPSTR a);
 static void ex_take(WORD sel)
 {
     struct gnexec FAR *e = MKFP(sel, 0);
     if (e->magic == GN_MAGIC && e->version == GN_VERSION) {
-        if (!ex_any) {
+        if (!(ex_any & 1)) {
             ex_sel = sel;
-            ex_any = 1;
+            ex_any |= 1;
             return;
         }
         e->res = 1;
     }
     seg_del(sel);
 }
+/* Fenster der VM hat eine neue Groesse: Farben bleiben, aus 16 Farben wird
+   True Color (die Groessen gibt es nur in VESA-Modi) */
+static void dsp_run(void)
+{
+    WORD w = (WORD)dsp_want, h = (WORD)(dsp_want >> 16), b = gdi_bpp();
+    ex_any &= ~2;
+    if (w != SCR_W || h != SCR_H)
+        ChangeDisplay(b < 8 ? 32 : b, w, h);
+}
 void ex_run(void)
 {
-    struct gnexec FAR *e = MKFP(ex_sel, 0);
+    struct gnexec FAR *e;
     WORD r, vorn = fapi_call(NKD_MOUSHOWPTR, MOU_ISFG, 0, 0);
+    if ((ex_any & 2) && vorn)
+        dsp_run();
+    if (!(ex_any & 1))
+        return;
+    e = MKFP(ex_sel, 0);
     /* CMD in einer eigenen Sitzung: erst die GUI nach vorn - hinten hielte
        das Programm beim ersten Zeichnen an, und CMD wartete ewig */
     if (!vorn)
@@ -619,7 +634,7 @@ void ex_run(void)
         nm_note = 4;                            /* saehe man nicht        */
     e->res = r > 1 ? r : 2;
     seg_del(ex_sel);
-    ex_any = 0;
+    ex_any &= ~1;
 }
 
 /* einen gelesenen Eintrag (sq) verteilen */
@@ -639,6 +654,11 @@ static void srv_route(void)
     }
     if (c == GQ_EXEC) {                 /* CMD: kein Kunde                */
         ex_take((WORD)(sq.data >> 16));
+        return;
+    }
+    if (c == GQ_DISPLAY) {              /* gleich in der Hauptschleife    */
+        dsp_want = sq.data;
+        ex_any |= 2;
         return;
     }
     if (c == GQ_NOMEM) {                /* noch kein Vertreter            */

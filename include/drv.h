@@ -338,13 +338,13 @@ struct emu_regs {                   /* start.asm exc7, unten zuerst       */
     unsigned long  ves, vds, vfs, vgs;  /* nur aus V86                    */
 };
 #define GFX_XMODE       0x3E00u     /* erste Nummer eines Zusatzmodus     */
-#define GFX_NXMODE      8           /* bis 6.8: 4                         */
+#define GFX_NXMODE      10          /* bis 6.8: 4, 6.9: 8                 */
 struct gfx_xmode {
     unsigned short base;            /* VBE-Modus des BIOS als Grundlage
                                        (gleiche Farbtiefe); ab 6.9 auch 0:
                                        den sucht der Kernel               */
     unsigned short width, height, pitch;
-    unsigned char  bpp;
+    unsigned char  bpp;             /* 0 (ab 6.10): Platz ist leer        */
     unsigned char  res;
 };
 #define DH_PUTS         0           /* BX = Text (DS des Treibers) ins Startprotokoll */

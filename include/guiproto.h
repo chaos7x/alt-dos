@@ -40,6 +40,10 @@
 #define GQ_VIDEO    8               /* Film: naechstes Bild zeigen (6.10),
                                        Daten = Platz | Bild << 8, ohne
                                        Antwort; aus jedem Thread          */
+#define GQ_DISPLAY  9               /* Bildschirm auf diese Groesse stellen
+                                       (VMTOOLS.EXE, 6.10): Daten = Breite |
+                                       Hoehe << 16, ohne Verbindung und ohne
+                                       Antwort; gespeichert wird es nicht */
 /* Server -> Kunde */
 #define GQ_REPLY    0x81            /* Aufruf fertig (Rahmen)             */
 #define GQ_PROC     0x82            /* Fernprozedur aufrufen (Rahmen)     */

@@ -89,6 +89,10 @@ Programme (NE, Zielsystem Windows) und Win32-Programme der Oberfläche (PE,
 Subsystem 2) am Kopf (`gui_kind`) und lädt sie nicht selbst – vorher
 versuchte es der Kernel und meldete „DLL fehlt: USER“.
 
+- `GQ_DISPLAY` (6.10, ebenso ohne Verbindung, ohne Antwort): Breite und Höhe,
+  die der Bildschirm haben soll. `dsp_run` in `gui/gsrv.c` stellt um, sobald
+  die Oberfläche vorn ist, mit unter 8 Bit auf True Color (`VMTOOLS.EXE`,
+  `docs/VMWARE.md`).
 - Läuft die Oberfläche, bekommt sie den vollen Pfad, die Argumente und das
   aktuelle Verzeichnis: gemeinsames Segment `struct gnexec` und Kennwort
   `GQ_EXEC` an `\QUEUES\ATGUI`, ohne Verbindung (`include/guiproto.h`).

@@ -75,6 +75,9 @@ REM /NOIRQ = polling mode
 @treiber NVME.SYS
 REM NVMe disks (PCI Express SSDs, VMware, QEMU), enabled by SETUP.
 REM /NOIRQ = polling mode
+@treiber VMTOOLS.SYS
+REM VMware: clock, shutdown, clipboard, screen size follows the window -
+REM with the program VMTOOLS.EXE (RUN=, added by SETUP)
 @treiber VIOSER.SYS
 REM virtio-serial for the guest agent (Proxmox: Options, enable QEMU Guest
 REM Agent), needs RUN=QEMUGA.EXE above

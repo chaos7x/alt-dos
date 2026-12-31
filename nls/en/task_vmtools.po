@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_vmtools.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "VMTOOLS [/NOTIME] [/NOPOWER] [/NOCLIP] [/NORES] [/V]\r\nWerkzeuge für VMware: Uhr, Herunterfahren, Zwischenablage,\r\nAuflösung nach dem Fenster. Start: RUN=VMTOOLS.EXE in der CONFIG.SYS.\r\n"
+msgstr "VMTOOLS [/NOTIME] [/NOPOWER] [/NOCLIP] [/NORES] [/V]\r\nTools for VMware: clock, shutdown, clipboard,\r\nresolution follows the window. Start: RUN=VMTOOLS.EXE in CONFIG.SYS.\r\n"
+
+msgid "VMTOOLS: VMTOOLS.SYS fehlt, oder dies ist keine VM von VMware.\r\n"
+msgstr "VMTOOLS: VMTOOLS.SYS is missing, or this is no VMware machine.\r\n"
+
+msgid "VMTOOLS: Werkzeuge für VMware laufen.\r\n"
+msgstr "VMTOOLS: tools for VMware running.\r\n"
+
+msgid "Wirt: "
+msgstr "Host: "
+
+msgid " fragt: "
+msgstr " asks: "
+
+msgid "Uhr gestellt"
+msgstr "Clock set"
+
+msgid "Zwischenablage an den Wirt"
+msgstr "Clipboard to the host"
+
+msgid "Zwischenablage vom Wirt"
+msgstr "Clipboard from host"

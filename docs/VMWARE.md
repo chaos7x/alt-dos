@@ -1,8 +1,11 @@
 # AT-DOS in VMware Fusion (Intel-Mac), Workstation und ESXi
 
-Stand 31.12.2026, AT-DOS 6.9 und 6.10. **In VMware selbst ist noch nichts geprüft**:
-Alle Geräte unten liefen in einer VM von QEMU mit denselben Karten. Auf Macs mit
-Apple-Prozessor geht es nicht, dort startet VMware keine Intel-VMs.
+Stand 31.12.2026, AT-DOS 6.9 und 6.10. In VMware Fusion auf einem Intel-Mac
+bestätigt (31.12.2026): Installation und Start, Oberfläche, PVSCSI, LSI Logic,
+AHCI und NVMe (auch als Startlaufwerk), Netz mit IPv4 und IPv6, Ton über ES1371,
+freie Maus. **In VMware selbst ungeprüft** sind die Werkzeuge (`VMTOOLS`), USB 3
+und HD Audio; sie liefen nur in QEMU. Auf Macs mit Apple-Prozessor geht es
+nicht, dort startet VMware keine Intel-VMs.
 
 ## Einstellungen
 
@@ -12,7 +15,7 @@ Apple-Prozessor geht es nicht, dort startet VMware keine Intel-VMs.
 | Firmware | BIOS („Legacy BIOS“), **nicht UEFI** | die 6.x startet nur über das BIOS |
 | Arbeitsspeicher | 64 MB | ab 4 MB läuft alles, mehr schadet nicht |
 | Prozessor | 1 Kern | die 6.x benutzt nur einen |
-| Festplatte | 2 GB, Bus **IDE** oder **SATA** | SCSI ab 6.10 mit jedem Controller („BusLogic“, „LSI Logic“, „LSI Logic SAS“, „Paravirtual“), die 6.9 kennt „BusLogic“ und beide LSI Logic; NVMe ab 6.10, in VMware noch ungeprüft |
+| Festplatte | 2 GB, Bus **IDE** oder **SATA** | SCSI ab 6.10 mit jedem Controller („BusLogic“, „LSI Logic“, „LSI Logic SAS“, „Paravirtual“), die 6.9 kennt „BusLogic“ und beide LSI Logic; NVMe ab 6.10 |
 | CD/DVD | IDE oder SATA (ab 6.9 auch SCSI), `atdos-cd.iso`, beim Start verbunden | SETUP startet von der CD |
 | Netz | NAT | Karte `e1000`, `e1000e` oder `vlance`, nicht `vmxnet3` |
 | Bild | Vorgabe | „3D“ braucht es nicht |
@@ -37,15 +40,15 @@ ausgeschaltet, Fusion beendet):
 3. SETUP noch einmal durchgehen, FAT32 lassen, FORMAT mit J bestätigen. Die Liste
    der erkannten Treiber sollte `VMSVGA.SYS`, `MOUSE.SYS`, die Netzkarte und
    `AHCI.SYS` oder `IDE.SYS` nennen, bei SCSI `PVSCSI.SYS`, `MPTSCSI.SYS` oder
-   `BUSLOGIC.SYS`, bei NVMe `NVME.SYS`.
+   `BUSLOGIC.SYS`, bei NVMe `NVME.SYS`, ab 6.10 außerdem `VMTOOLS.SYS`.
 4. Nach dem Neustart keine Taste drücken, dann startet die Platte.
 5. `GUI` eingeben. Die Oberfläche beginnt mit 640×480 und 16 Farben. In der
    Systemsteuerung unter „Anzeige“ True Color und die Auflösung wählen, erst dann
-   arbeitet der Treiber der Karte.
+   arbeitet der Treiber der Karte. Mit den Werkzeugen (6.10) geschieht das von
+   selbst, sobald VMware die Größe des Fensters meldet.
 
-NVMe: Ob das BIOS von VMware von einer NVMe-Platte startet, ist nicht
-geprüft. Startet die VM nach SETUP nicht davon, die Platte an SATA hängen oder
-eine kleine SATA-Platte zum Starten dazunehmen; als weitere Platte braucht NVMe das BIOS nicht.
+Eine ältere Installation bekommt die Werkzeuge, wenn man die Setup-CD darüber
+laufen lässt (Aktualisieren): SETUP trägt dann beide Zeilen ein.
 
 ## Was VMSVGA.SYS bringt
 
@@ -59,19 +62,47 @@ Ab 6.10 wandert der Zeiger frei zwischen Mac und AT-DOS, `MOUSE.SYS` erkennt
 VMware selbst; beim Start steht dann „Zeiger wandert frei zwischen Wirt und
 AT-DOS“ (nachzulesen mit `DMESG`). Nur ein DOS-Programm in Grafik im Vollbild
 (Spiele, Windows 3.1) fängt ihn, sobald man hineinklickt, Strg+Befehl gibt ihn
-frei. In VMware selbst noch ungeprüft. Macht die Maus Ärger, in der
+frei. In Fusion bestätigt (31.12.2026). Macht die Maus Ärger, in der
 `CONFIG.SYS` `DEVICE=MOUSE.SYS /NOVM` schreiben, dann ist alles wie bis 6.9:
 Die Maus wird in der VM gefangen.
 
-Die VMware Tools selbst gibt es für AT-DOS nicht: Das Fenster ändert die
-Auflösung nicht, keine gemeinsame Zwischenablage, keine gemeinsamen Ordner;
-Dateien gehen über das Netz (SMB, FTP). Was davon noch kommt, steht in
-`docs/FAHRPLAN.md` „VMware-Werkzeuge“.
+## Werkzeuge (6.10): Uhr, Ausschalten, Zwischenablage, Auflösung
+
+Die VMware Tools von VMware gibt es für AT-DOS nicht, das Wichtigste daraus hat
+AT-DOS selbst. „VMware Tools installieren“ im Menü von Fusion also nicht
+benutzen. Nötig sind zwei Zeilen in der `CONFIG.SYS`, SETUP trägt sie ein, wenn
+es VMware erkennt:
+
+    DEVICE=VMTOOLS.SYS
+    RUN=VMTOOLS.EXE
+
+| Was | Wie | Abschalten |
+|---|---|---|
+| Uhr | beim Start, nach dem Aufwachen der VM und einmal in der Minute; gestellt wird ab 3 s Abweichung. Zeitzone aus `TZ`, sonst die der VM beim Start | `/NOTIME` |
+| Ausschalten, Neustart | „Herunterfahren“ und „Neu starten“ in VMware beenden erst alle Programme (wie `SHUTDOWN`), dann geht die VM aus | `/NOPOWER` |
+| Zwischenablage | Text in beide Richtungen, Oberfläche und Textsitzungen, bis 16 KB (längerer Text wird abgeschnitten). VMware holt und bringt ihn, wenn man zwischen Mac und VM wechselt | `/NOCLIP` |
+| Auflösung | folgt dem Fenster, sobald man seine Größe ändert, von 640×480 bis 1920×1200; braucht `VMSVGA.SYS` und schaltet auf True Color. Die Breite wird auf 8 Punkte abgerundet | `/NORES` |
+
+- Die Zwischenablage kennt nur Text im Zeichensatz des Systems. Gedankenstriche,
+  runde Anführungszeichen, „…“ und „€“ werden ersetzt (`-`, `"`, `...`, `EUR`),
+  was sonst fehlt, wird `?`. Bilder und Dateien gehen nicht.
+- Eine Textsitzung ändert ihre Größe nicht. Steht die Oberfläche hinten, stellt
+  sie sich um, sobald sie wieder vorn ist.
+- `VMTOOLS /V` in einer Sitzung zeigt jede Nachricht, wenn der Dienst nicht schon
+  läuft (vorher im Task-Manager beenden). Ob er läuft, zeigt die Systemsteuerung
+  unter „Dienste“. Ohne VMware beendet er sich mit einer Meldung.
+- **Prüfstufe**: QEMU mit einer nachgebauten Gegenstelle (`tests/vmware/`), denn
+  QEMU selbst kennt diesen Weg nicht. In VMware selbst noch ungeprüft.
+- Gemeinsame Ordner gibt es nicht; Dateien gehen über das Netz (SMB, FTP).
+
+Aufbau in `docs/TREIBER.md` „VMware-Werkzeuge“.
 
 ## Wenn etwas nicht geht
 
 - Bild bleibt nach `GUI` schwarz oder verzerrt: VM neu starten, in der
   `CONFIG.SYS` die Zeile `DEVICE=VMSVGA.SYS` mit `REM` versehen.
+- Uhr falsch, Zwischenablage oder Auflösung machen Ärger: den Teil mit seinem
+  Schalter ausnehmen, zum Beispiel `RUN=VMTOOLS.EXE /NORES`.
 - Für die Fehlersuche helfen die Zeilen mit „VMSVGA“ und „VMware“ aus `DMESG`
   und die Datei `GUI.LOG`.
 

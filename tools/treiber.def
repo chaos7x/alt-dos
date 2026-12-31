@@ -187,6 +187,10 @@ REM DEVICE=MACH64.SYS
 REM VMware (Fusion, Workstation, ESXi): Zeiger und Kopien der Oberflaeche,
 REM Aufloesungen bis 1920x1080
 REM DEVICE=VMSVGA.SYS
+@treiber VMTOOLS.SYS VM PCI 15AD:0740,15AD:0405
+REM VMware: Uhrzeit, Herunterfahren, Zwischenablage, Aufloesung nach dem
+REM Fenster - mit dem Programm VMTOOLS.EXE (RUN=, traegt SETUP mit ein)
+REM DEVICE=VMTOOLS.SYS
 @treiber TDFX.SYS GRAFIK PCI 121A:0003,121A:0005
 REM 3dfx Voodoo Banshee, Voodoo3 und Velocity (PCI/AGP): 2D-Einheit und
 REM Zeiger der Oberflaeche, kein 3D
