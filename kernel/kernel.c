@@ -6955,6 +6955,7 @@ void k_hlt(void);
 
 /* Zeile doppelt? Treibernummer + 1, 0 = nein (blkmnt.c, KTEXT3) */
 int __far cfg_dup(const char __far *v, int disk);
+void __far boot_disk(int ses);
 
 /* fuer blkmnt.c (KTEXT3): cfg_drvpath, cfg_hpfs_mod */
 int __far kf_boot_vol(void) { return find_boot_vol(); }
@@ -7114,6 +7115,7 @@ static void config_sys(void)
         }
     }
     cfg_release();
+    boot_disk(boot_session);            /* Startplatte an anderem Controller? */
     fat_lfncfg();                       /* LONGNAMES= gilt auch fuer BASEDEV= */
     mount_mods();                       /* Partitionen fuer IFS-Module   */
     cd_drives();
@@ -7254,7 +7256,7 @@ void kmain(void)
             mem_free(0x800, mem_conv_kb * 4 - 0x800);   /* 80000h frei */
         sys_drive = find_boot_vol();
         if (sys_drive < 0)
-            panic("Startpartition nicht gefunden - Treiber in CONFIG.SYS?");
+            panic("Startpartition nicht gefunden - Setup-CD starten und aktualisieren");
         vio_kputs(s0, boot_hpfs == 4 ? "\xFE Startlaufwerk: Setup-CD (ISO 9660)\n"
                                      : "\xFE Startlaufwerk C:\n");
         if (sys_drive != 2 && boot_hpfs != 4) { /* immer C:, Rest rueckt nach;

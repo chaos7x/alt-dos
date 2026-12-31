@@ -435,6 +435,17 @@ und die Treiber melden „kein Gerät gefunden“.
   SAS (1064/1068). Quelle, `scsihull.h`, `scsilib.h` und Kern `chip/mpt.h` wie
   auf `main`. Einrichten auf einer Platte am LSI geht nur von der Setup-CD, von
   Disketten lädt SETUP den Treiber nicht rechtzeitig.
+- **Platte an einem anderen Controller**: Wird die Platte nach dem Einrichten
+  umgehängt (AHCI, IDE, LSI Logic), fehlt der Treiber in der CONFIG.SYS, und der
+  Start brach mit „Startpartition nicht gefunden“ ab. Einen Rückfall auf INT 13h
+  wie in der 6.x gibt es auf 5.x nicht (kein V86). Stattdessen liest `preload()`
+  auf einem 386 mit PCI-BIOS zusätzlich `IDE.SYS`, `AHCI.SYS` und `MPTSCSI.SYS`
+  vor, soweit sie nicht in der CONFIG.SYS stehen (`pre_alt`), und `boot_disk`
+  (`kernel/blkmnt.c`) probiert sie der Reihe nach, wenn die Startpartition fehlt.
+  Eine Meldung nennt die Zeile, `SETUP /HW` trägt sie ein. Findet die
+  CONFIG.SYS die Platte, wird nichts davon geladen. QEMU: CONFIG.SYS nur mit
+  AHCI an LSI und IDE, je FAT16 und HPFS; 86Box P3B-F ohne Plattentreiber in der
+  CONFIG.SYS, `mr286` startet unverändert.
 - **PCI-Brücken**: VMware hat 33 davon. In die Geräteliste kommen sie nur noch,
   solange sie halb leer ist, sonst fehlten die Geräte dahinter (auch auf `main`).
 - **CD-Ende**: Der Kernel las beim Vorauslesen bis zu 15 Blöcke hinter das Ende

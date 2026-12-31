@@ -2097,7 +2097,7 @@ _vga_font16:  resw 2
 km_len:       resw 2
 km_off:       resw 2
 km_gdt:       resb 48
-kstack:      resb 1024
+kstack:      resb 2048
 kstack_top:
 
 segment _BSSEND

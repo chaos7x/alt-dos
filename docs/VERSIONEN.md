@@ -642,7 +642,9 @@ von VMware, alles aus der 6.x und nur ab einem 386. Einzelheiten und Prüfung:
 `REPLACE.EXE` zog dafür auf Diskette 6, dort liegt auch `E1000.SYS`. Nach dem
 ersten Lauf in VMware am selben Tag dazu: `PCNET.SYS` und `ES137X.SYS`
 (Diskette 6), und das Vorauslesen endet jetzt am Ende der CD (`cd_end` in
-`kernel/blkmnt.c`, 5.8 hat den Fehler noch). Danach `MPTSCSI.SYS` (LSI Logic).
+`kernel/blkmnt.c`, 5.8 hat den Fehler noch). Danach `MPTSCSI.SYS` (LSI Logic, in VMware Fusion
+bestätigt). Hängt die Startplatte später an einem anderen Controller, sucht der
+Start den Treiber selbst (`boot_disk`), und der Startstapel hat 2.048 Byte.
 
 **Gesamttest auf dem 286** (31.12.2026, 86Box mr286 mit AHA-154xC, Build
 240.344): Stapelsprache wie in QEMU (4 MB); Netzdruck über NE2000 roh, LPD

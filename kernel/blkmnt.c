@@ -350,6 +350,45 @@ int __far cfg_hpfs_mod(int ses, unsigned sel, int size, char *buf)
     return 0;
 }
 
+/* Nach der CONFIG.SYS beim Start von Platte: keiner ihrer Treiber hat die
+   Startpartition gefunden, etwa weil die Platte einer virtuellen Maschine
+   seit dem Einrichten an einem anderen Controller haengt. Dann die Treiber
+   versuchen, die preload() ohne Zeile mitgebracht hat (pre_alt, nur mit PCI).
+   Die 6.x liest in dem Fall ueber INT 13h; auf 5.x gibt es das nicht
+   (docs/TREIBER.md "Virtuelle Maschinen", 31.12.2026) */
+extern unsigned char pre_alt;
+
+void __far boot_disk(int ses)
+{
+    static const char *const dn[3] = { "IDE.SYS", "AHCI.SYS", "MPTSCSI.SYS" };
+    unsigned k;
+    int i, dev0;
+
+    if (!pre_on || !pre_alt)
+        return;
+    mount_mods();
+    for (k = 0; k < 3; k++) {
+        if (!(pre_alt & 1 << k))
+            continue;
+        if (kf_boot_vol() >= 0)
+            return;
+        kf_vio_kputs(ses, "\xFE Startplatte fehlt, versuche ");
+        kf_vio_kputs(ses, dn[k]);
+        kf_vio_kputs(ses, "\n");
+        dev0 = nblk;
+        if (kf_load_driver(dn[k], 0) <= 0)
+            continue;
+        for (i = dev0; i < nblk; i++)
+            mount_disk(i);
+        mount_mods();
+        if (kf_boot_vol() >= 0) {
+            kf_vio_kputs(ses, "  Startplatte gefunden. In CONFIG.SYS fehlt: BASEDEV=");
+            kf_vio_kputs(ses, dn[k]);
+            kf_vio_kputs(ses, " (SETUP /HW)\n");
+        }
+    }
+}
+
 /* Laufwerke mit ihren endgueltigen Buchstaben anzeigen (nach vol_move);
    aus kernel.c (_TEXT voll), Partitionen von IFS-Modulen wie main */
 const char __far * __far kf_drv_name(int d);

@@ -1197,8 +1197,9 @@ eigene Nummer SETUP schreibt Startcode in einen leeren MBR
 CONFIG.SYS-Kopf mit `@VERSION@` (tools/mkhw.py, 6.6 52dccd0). Nicht
 übernommen: 9e40ad4 (SUBST/JOIN bei Bedarf, siehe (112) oben – 5.x
 legt Pfade und Pipe-Tabelle anders ab), 80bab7f (Startstapel; 5.x hat
-kein Stapelfenster – beim CD-Start in QEMU gemessen: von `kstack` 818 der
-1.024 Byte nie berührt, `boot_f5` 0), 9546b70
+kein Stapelfenster; die Messung „818 der 1.024 Byte nie berührt“ galt der
+nicht mehr benutzten unteren Kopie, wirklich waren 926 benutzt – `kstack`
+hat seit 31.12.2026 2.048 Byte), 9546b70
 (Auslagerung mit Boxen, siehe (134)), VNE2000 und alles zu ATDOSCM.
 audio.c liegt dafür in KTEXT3 (KTEXT2 war um 4 Byte zu voll).
 (140) erledigt 22.12.2026 – TASKMGR zieht den Platten-Cache von der
@@ -2364,7 +2365,8 @@ Interrupts, 256 Farben über linearen Bildspeicher (VBE 2.0) in virtuellen Masch
 Einträge „5.x kennt kein PCI“ gelten damit nur noch für den 286; andere PCI-Treiber von `main`
 nur auf Wunsch übernehmen. `REPLACE.EXE` liegt jetzt auf Diskette 6.
 Dazu `PCNET.SYS`, `ES137X.SYS` (mit `audlib.h`) und das Vorauslesen bis zum CD-Ende (`cd_end`
-in kernel/blkmnt.c, offen auf 5.8), außerdem `MPTSCSI.SYS` (mit `scsihull.h`, `scsilib.h`).
+in kernel/blkmnt.c, offen auf 5.8), außerdem `MPTSCSI.SYS` (mit `scsihull.h`, `scsilib.h`)
+und die Treibersuche bei umgehängter Startplatte (`pre_alt` in preload.c, `boot_disk` in blkmnt.c).
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
