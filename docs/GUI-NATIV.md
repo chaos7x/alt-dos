@@ -1338,6 +1338,20 @@ einem Bindestrich, sonst an der Zeichengrenze (`wrap_title`); die
 Markierung ist so breit wie die längste Zeile. Geprüft in QEMU (Gruppe
 mit Office-Titeln, Zubehör mit Bildlauf).
 
+**Platz der Gruppensymbole** (31.12.2026, gemeldet: eine eigene Anordnung
+der verkleinerten Gruppen ging verloren): „Symbole anordnen“ ging nach dem
+Platz in der Fenstertabelle, und der Platz der Symbole wurde nie gesichert.
+`ArrangeIconicWindows` (gui/user.c, gilt auch für den Desktop und Win16)
+behält jetzt die Reihenfolge auf dem Schirm: unterste Reihe zuerst, von
+links nach rechts. PROGMAN merkt sich je Gruppe den Platz als Symbol
+(`ico_note`/`ico_place`, wie ptMin der .GRP-Dateien), sichert ihn mit der
+Lage der Gruppen in `[Gruppen]` (zwei Felder hinter dem Zustand, fehlen in
+alten Dateien) und stellt ihn beim Start und nach Öffnen und Verkleinern
+wieder her; liegt dort schon ein Symbol, gilt der erste freie Platz. Liegt
+eines beim Start außerhalb des Fensters, wird angeordnet. Geprüft in QEMU
+gegen die 6.9 ohne Korrektur: Ziehen und Anordnen, frei gelegtes Symbol,
+zwei Neustarts der Oberfläche, Rahmen als Vollbild, Platz außerhalb.
+
 Grenze: hängt ein **Win16**-Programm, steht die ganze Oberfläche (ein
 Prozess, kooperativ wie Windows 3.x) – dann hilft nur TASKMAN (GUI.EXE
 beenden). Mit dem Haken „In getrenntem Speicherbereich“ (6.9,
