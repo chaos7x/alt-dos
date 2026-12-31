@@ -2344,6 +2344,11 @@ Systemsymbols in der Vorlage, immer 32 x 32 (main cb597615, `ic_size` in gui/dlg
 `LoadIcon` in gui/icon.c, Prüfwerte in R_DLG; 286-tauglicher Code).
 (391) vorgemerkt für die **5.10**, nicht früher: Rechner ohne den Menüpunkt „Punkt vor
 Strich“, er rechnet immer so (`main` 5b98583, `apps/task_calc.c`, Hilfe, `nls/`).
+(392) vorgemerkt (nur Tempo, nicht in 5.8) – Suche nach freiem Platz überspringt Belegtes
+am Stück, spürbar bei jedem Schreiben kleiner Dateien auf einer vollen Platte (main e6290ae7,
+`fat_belegt` in kernel/fat.c, B33; 286-tauglich, hier zählt nur der FAT16-Teil).
+(393) offen (auch 5.8 und 6.8) – `AddFontResource` nimmt eine .FOT auch unter anderem
+Dateinamen (Zierschrift im Setup von Access 2.0; main 1ea2ad85, gui/ttf.c, gui/gdi.c; 286-tauglicher Code).
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
