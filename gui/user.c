@@ -3696,6 +3696,35 @@ void user_input(void)
     }
 }
 
+#pragma code_seg("acq_TEXT")
+/* Desktop in *r neu zeichnen; own: Farbnummer waehlen, sonst col */
+static void desk_draw(const RECT FAR *r, BYTE col, BYTE own)
+{
+    HDC dc = dc_get(0, 0, 0);
+    short k;
+    struct clip c;
+    if (!dc)
+        return;
+    c.n = 1;
+    c.r[0] = *r;
+    for (k = 0; k < ww_top; k++)
+        if (ww[k].used && ww[k].visible && !(ww[k].style & WS_CHILD))
+            clip_sub(&c, &ww[k].wr);
+    desk_paint(dc, &c, own ? desk_chg(1) : col);    /* Farbe, Muster, Bild */
+    dc_release(dc);
+}
+/* pal.c, vor dem Laden des DAC: ganzer Desktop mit der Nummer col */
+extern BYTE __far flush_now;            /* gdi.c                         */
+void desk_move(BYTE col)
+{
+    RECT r;
+    rset(&r, 0, 0, SCR_W, SCR_H);
+    desk_draw(&r, col, 0);
+    flush_now = 1;                      /* Schattenbild -> Karte         */
+    gdi_flush();
+    flush_now = 0;
+}
+#pragma code_seg("user_TEXT")
 void user_paint_pending(void)
 {
     short i;
@@ -3709,18 +3738,7 @@ void user_paint_pending(void)
     pend_gen = win_gen;
     pend_any = 0;
     if (desk_need) {
-        HDC dc = dc_get(0, 0, 0);
-        short k;
-        if (dc) {
-            struct clip c;
-            c.n = 1;
-            c.r[0] = desk_upd;
-            for (k = 0; k < ww_top; k++)
-                if (ww[k].used && ww[k].visible && !(ww[k].style & WS_CHILD))
-                    clip_sub(&c, &ww[k].wr);
-            desk_paint(dc, &c, desk_chg(1));    /* Farbe, Muster, Bild  */
-            dc_release(dc);
-        }
+        desk_draw(&desk_upd, 0, 1);
         desk_need = 0;
     }
     /* Rahmen von unten nach oben: je Durchgang das unterste wartende

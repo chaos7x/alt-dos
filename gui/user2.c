@@ -2281,16 +2281,37 @@ void act_apps(int t)
    Gezeichnete nicht mehr stimmt. Ein Programm, das seine Palette realisiert,
    belegt auch den Platz der Desktopfarbe (PowerPoint 4 mit 256 Farben: der
    Hintergrund war gelbgruen, bis ihn etwas neu zeichnete, 31.12.2026) */
-static BYTE __far desk_ix;
-static DWORD __far desk_rgb;
+BYTE scr_mode(void);                    /* gdi.c: 1 = 256 Farben         */
+static BYTE __far desk_ix, __far desk_md = 0xFF;
+static DWORD __far desk_rgb, __far desk_key;
 BYTE desk_chg(BYTE neu)
 {
-    BYTE c = rgb2c(GetSysColor(1));     /* COLOR_BACKGROUND              */
+    DWORD k = GetSysColor(1);           /* COLOR_BACKGROUND              */
+    BYTE m = scr_mode();
     if (!neu)
-        return c != desk_ix || pal_rgb(c) != desk_rgb;
-    desk_ix = c;
-    desk_rgb = pal_rgb(c);
-    return c;
+        return pal_rgb(desk_ix) != desk_rgb;
+    if (m != desk_md || k != desk_key || pal_rgb(desk_ix) != desk_rgb) {
+        desk_md = m;
+        desk_key = k;
+        desk_ix = rgb2c(k);
+        desk_rgb = pal_rgb(desk_ix);
+    }
+    return desk_ix;
+}
+/* pal_realize will den Platz der Desktopfarbe belegen: der Desktop zieht vor
+   dem Laden des DAC auf den Platz to um (dieselbe oder naechste Farbe), sonst
+   blitzte er in den Farben des Programms auf, bis er neu gezeichnet war.
+   Windows 3.11 rastert ihn aus den festen Farben, dort bleibt er ohnehin
+   (gemessen, 31.12.2026). desk_slot: sein
+   Platz, -1: keiner (mit Muster malt ein Pinsel) */
+int desk_pat(void);                     /* desk.c */
+void desk_move(BYTE col);
+int desk_slot(void) { return desk_md == 1 && scr_mode() == 1 && !desk_pat() ? desk_ix : -1; }
+void desk_to(BYTE to)
+{
+    desk_ix = to;
+    desk_rgb = pal_rgb(to);
+    desk_move(to);
 }
 
 /* Programm des aktiven Fensters, -1: keins (WinExec in krnl.c)            */

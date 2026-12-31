@@ -6963,3 +6963,20 @@ Geprüft in QEMU: PowerPoint mit 256 Farben samt „Beenden“ in der Kurzübers
 danach öffnet sich die Präsentation wie unter Windows; `winexec.c` wie das Soll;
 R_MSG, R_USER, R_KRNL, R_DLG und R_IPC 0 ungeklärt. 5.8, 6.8 und 6.9 (Stand
 3a2bf8f4) haben den Fehler noch.
+
+### Kein Aufblitzen mehr (6.10, 31.12.2026)
+
+Seit der Korrektur oben blitzte der Desktop beim Öffnen von PowerPoint noch kurz
+gelbgrün auf, bis er neu gezeichnet war, und wechselte den Blauton. Windows 3.11
+rastert ihn bei 256 Farben aus den festen Farben, dort ändert er sich nie
+(gemessen mit `tests/durchsicht/gui/paldesk.c`). `pal_realize` lässt den Desktop
+jetzt umziehen, bevor es den DAC lädt: seine Farbe kommt auf den letzten freien
+Platz, der Desktop wird mit dieser Nummer gezeichnet und sofort gezeigt
+(`desk_slot`, `desk_to` in `gui/user2.c`, `desk_move` in `gui/user.c`,
+`flush_now` in `gui/gdi.c`). Belegt eine Palette alle Plätze, nimmt er die nächste
+bleibende Farbe (ein Wechsel, kein Aufblitzen). Mit Desktopmuster oder
+Hintergrundbild bleibt es beim Neuzeichnen danach.
+
+Geprüft in QEMU mit 256 Farben: PowerPoint 4 beim Öffnen rund achtmal je Sekunde
+abgelichtet, `paldesk.c` mit 100 und 256 Farben, `farbe.sh`; R_MSG, R_USER, R_PAL
+und R_PAL8 0 ungeklärt. Nur 6.10; 5.x, 5.9 und 6.9 blitzen noch kurz auf.
