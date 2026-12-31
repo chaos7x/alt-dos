@@ -2003,7 +2003,8 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
     (`tests/vmware/`): alle vier Teile, Aufwachen, Sicherung, SETUP neu und
     als Aktualisierung. 86Box (386DX/40 mit 4 MB, P3B-F): Treiber und Dienst
     lehnen ohne VMware ab, die Matrox stellt 1152×864 weiter ein. In VMware
-    Fusion bestätigt: Ausschalten (31.12.2026); der Rest dort ungeprüft.
+    Fusion bestätigt: Ausschalten, Auflösung, IP-Adresse (31.12.2026); der
+    Rest dort ungeprüft.
 - ATI `MACH64.SYS` (6.7, 24.12.2026, Entscheidung des Nutzers; nur
   `main`): 2D-Einheit und Mauszeiger der Mach64-Familie mit PCI oder AGP –
   GX/CX, CT/ET, VT bis VT4, 3D Rage, Rage II/II+/IIC, LT/LT Pro, Rage

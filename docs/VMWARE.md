@@ -66,6 +66,11 @@ frei. In Fusion bestätigt (31.12.2026). Macht die Maus Ärger, in der
 `CONFIG.SYS` `DEVICE=MOUSE.SYS /NOVM` schreiben, dann ist alles wie bis 6.9:
 Die Maus wird in der VM gefangen.
 
+Fusion speist die PS/2- und die USB-Maus der VM zugleich, und jede meldet nur
+ihre eigenen Tasten. Bis zur ersten Fassung der 6.10 ließ sich dadurch nichts
+ziehen und kein Text markieren, sobald `USBHID.SYS` geladen war; seitdem zählt
+eine Taste als gedrückt, solange eine der Mäuse sie hält.
+
 ## Werkzeuge (6.10): Uhr, Ausschalten, Zwischenablage, Auflösung, IP-Adresse
 
 Die VMware Tools von VMware gibt es für AT-DOS nicht, das Wichtigste daraus hat
@@ -91,14 +96,16 @@ es VMware erkennt:
   sie sich um, sobald sie wieder vorn ist.
 - Die Adresse auf dem Mac abfragen, im Terminal (Pfad der VM anpassen):
   `"/Applications/VMware Fusion.app/Contents/Library/vmrun" getGuestIPAddress "/Pfad/zur/VM.vmwarevm/Name.vmx"`.
-  ESXi zeigt sie in der Übersicht der VM. Ob und wo die Oberfläche von Fusion
-  sie anzeigt, ist noch nicht geprüft.
+  Fusion zeigt sie auch selbst: im Fenster der VM-Bibliothek unter dem
+  Vorschaubild, mit „AT-DOS 6.10“ als System und der MAC-Adresse. ESXi zeigt sie
+  in der Übersicht der VM.
 - `VMTOOLS /V` in einer Sitzung zeigt jede Nachricht, wenn der Dienst nicht schon
   läuft (vorher im Task-Manager beenden). Ob er läuft, zeigt die Systemsteuerung
   unter „Dienste“. Ohne VMware beendet er sich mit einer Meldung.
 - **Prüfstufe**: QEMU mit einer nachgebauten Gegenstelle (`tests/vmware/`), denn
-  QEMU selbst kennt diesen Weg nicht. In VMware Fusion bestätigt ist das
-  Ausschalten (31.12.2026), der Rest dort noch ungeprüft.
+  QEMU selbst kennt diesen Weg nicht. In VMware Fusion bestätigt sind
+  Ausschalten, Auflösung und IP-Adresse (31.12.2026), Uhr und Zwischenablage
+  dort noch ungeprüft.
 - Gemeinsame Ordner gibt es nicht; Dateien gehen über das Netz (SMB, FTP).
 
 Aufbau in `docs/TREIBER.md` „VMware-Werkzeuge“.

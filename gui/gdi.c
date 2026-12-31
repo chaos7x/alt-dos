@@ -3745,8 +3745,13 @@ static struct cwc { HWND h; WORD gen, sgen; short cl, n; RECT r[CWCR]; } __far c
 static void clip_win(HWND h, int client, struct clip FAR *c)
 {
     struct cwc FAR *e = &cwc[((h >> 2) ^ (client ? 8 : 0)) & (NCWC - 1)];
-    if (e->h != h || e->gen != win_gen || e->sgen != cw_gen || e->cl != client) {
+    /* 0 = Bildschirm, wird nie gemerkt (und heisst in e->h: leer): sonst kam
+       der Bereich des Fensters, das den Platz zuletzt hatte - der Rahmen beim
+       Ziehen war darauf beschnitten und liess Striche stehen */
+    if (!h || e->h != h || e->gen != win_gen || e->sgen != cw_gen || e->cl != client) {
         clip_window(h, client, c);
+        if (!h)
+            return;
         e->h = 0;
         if (c->n > CWCR || !wptr(h))
             return;

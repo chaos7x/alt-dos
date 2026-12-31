@@ -569,6 +569,10 @@ Nummern 9, 10, 52 und 57 · `DH_MOUREG` Auftrag und Nachlauf, die Ereignisse
 - `DH_MOUEVENT` und `DH_MOUEVENT2` geben seit 6.10 `MOUR_ABS` (2) zurück, wenn
   die Sitzung vorn auch Stellen annimmt, sonst 0. Wer nur Schritte kennt,
   übergeht das. Vorbild: `drivers/mouse.c` mit `drivers/chip/vmmouse.h`.
+- Mehrere Maustreiber zugleich (PS/2 und USB): Jeder nennt nur seine eigenen
+  Tasten, der Kernel merkt sie je Treiber und verknüpft sie (6.10). Wer eine
+  gedrückte Taste gemeldet hat, muss auch das Loslassen melden, auch wenn das
+  Gerät abgezogen wird.
 
 ### DH_KBDLOCK, DH_KBDEVENT
 

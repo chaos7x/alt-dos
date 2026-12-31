@@ -6556,7 +6556,7 @@ unsigned devhlp_dispatch(unsigned fn, unsigned dsel, unsigned bx, unsigned cx)
     case DH_MOUEVENT:
     case DH_MOUEVENT2:
     case DH_MOUABS:
-        return vio_mou_event(fn, bx, cx);
+        return vio_mou_event(fn, bx, cx, dsel);
     case DH_KBDLOCK:
         kbd_aux = (unsigned char)((bx & 2) != 0);
         if (bx & 1)

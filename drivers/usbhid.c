@@ -135,6 +135,17 @@ static void kbd_rep(struct hid *h)
     }
 }
 
+/* Tasten aller Maeuse zusammen: die eine hebt das Halten auf der anderen
+   nicht auf (der Kernel tut dasselbe zwischen den Treibern) */
+static unsigned mbtns(void)
+{
+    unsigned i, b = 0;
+    for (i = 0; i < NHID; i++)
+        if (hd[i].dev && hd[i].kind == 2)
+            b |= hd[i].m.buttons;
+    return b;
+}
+
 /* Bericht da (aus dem Interrupt des Host-Treibers, IF aus) */
 static unsigned rep(void __far *p)
 {
@@ -155,7 +166,7 @@ static unsigned rep(void __far *p)
     } else if (h->boot ? hid_boot(&h->m, d, r->actual) : hid_report(&h->m, d, r->actual)) {
         w = -h->m.wheel;                /* HID: > 0 vom Benutzer weg       */
         w = w > 15 ? 15 : w < -15 ? -15 : w;
-        devhlp(DH_MOUEVENT2, (unsigned)h->m.y, h->m.buttons | (w << 8), (unsigned)h->m.x);
+        devhlp(DH_MOUEVENT2, (unsigned)h->m.y, mbtns() | (w << 8), (unsigned)h->m.x);
     }
     return 0;
 }
@@ -213,6 +224,8 @@ static unsigned cl(void __far *p)
                     sti();
                 }
                 hd[i].dev = 0;
+                if (hd[i].kind == 2 && hd[i].m.buttons)
+                    devhlp(DH_MOUEVENT2, 0, mbtns(), 0);    /* Tasten los */
             }
         return 0;
     }

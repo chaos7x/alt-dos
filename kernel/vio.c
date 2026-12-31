@@ -89,6 +89,7 @@ unsigned char mou_nbtn;                 /* 0 = keine Maus                */
 unsigned char mou_kind, mou_irqn;       /* Art (INT 33h 24h) und IRQ     */
 int mx, my;                             /* Mickeys                       */
 static unsigned char mbtn;              /* Tasten jetzt                  */
+static struct { unsigned src; unsigned char b; } mou_bs[3]; /* s. mou_held */
 static int mou_adx, mou_ady;            /* DOS-Box: Mickeys ungekuerzt   */
 static unsigned mou_acc;                /* 0 = 1:1, s. MOU_ACCEL (fapi_abi.h) */
 static int mou_scale(int d);
@@ -1538,6 +1539,7 @@ void __far vio_mou_unreg(void)
 {
     ptr_remove();
     mou_nbtn = 0;
+    mou_bs[0].b = mou_bs[1].b = mou_bs[2].b = 0;
 }
 
 /* Rad in einer Textsitzung ohne Mausprogramm (6.8): drei Zeilen je Raste
@@ -1720,19 +1722,42 @@ static void mou_event(unsigned buttons, int dx, int dy)
         mou_new = 1;
 }
 
+/* Mehrere Maeuse (PS/2 und USB; VMware Fusion speist beide zugleich): eine
+   Taste ist gedrueckt, solange sie auf einer gedrueckt ist - sonst hob die
+   Bewegung der einen das Halten auf der anderen auf (Ziehen ging nicht,
+   31.12.2026). src = Datensegment des Treibers, b = seine Tasten -> Tasten
+   der uebrigen. Nur wer eine haelt, belegt einen Platz. */
+static unsigned mou_held(unsigned src, unsigned char b)
+{
+    unsigned i, r = 0;
+    for (i = 0; i < 3; i++)
+        if (mou_bs[i].src == src)
+            mou_bs[i].b = 0;
+    for (i = 0; i < 3; i++) {
+        if (!mou_bs[i].b && b) {
+            mou_bs[i].src = src;
+            mou_bs[i].b = b;
+            b = 0;
+        } else if (mou_bs[i].src != src)
+            r |= mou_bs[i].b;
+    }
+    return r;
+}
+
 /* DH_MOUEVENT, DH_MOUEVENT2 (Schritte, dy in devhlp_dx) -> 0 oder MOUR_ABS;
    DH_MOUABS (6.10): der Zeiger steht bei x, y (0-FFFFh vom Bild), y in
    devhlp_dx -> 0 oder MOUR_REL */
 extern unsigned short devhlp_dx;
 unsigned mul_hi(unsigned a, unsigned b);
 #pragma aux mul_hi = "mul dx" __parm [__ax] [__dx] __value [__dx] __modify [__ax __dx];
-unsigned __far vio_mou_event(unsigned fn, unsigned buttons, unsigned x)
+unsigned __far vio_mou_event(unsigned fn, unsigned buttons, unsigned x, unsigned src)
 {
     int fs = OV_ON() ? ov_ses : fg, rel = mou_rel();
     unsigned char gm = fs >= 0 ? ses[fs].gfx : 0;
+    if (fn == DH_MOUEVENT)
+        buttons &= 0xFF;                /* Rad nur mit DH_MOUEVENT2      */
+    buttons |= mou_held(src, (unsigned char)(buttons & 7));
     if (fn != DH_MOUABS) {
-        if (fn == DH_MOUEVENT)
-            buttons &= 0xFF;            /* Rad nur mit DH_MOUEVENT2      */
         mou_event(buttons, (int)x, (int)devhlp_dx);
         return rel ? 0 : MOUR_ABS;
     }

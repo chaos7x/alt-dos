@@ -5124,6 +5124,8 @@ short API ChangeDisplay(WORD bits, WORD cx, WORD cy)
     short i, oh = SCR_H, r;
     RECT all;
     r = (short)gdi_mode(bits, cx, cy);
+    mpos.x = SCR_W / 2; mpos.y = SCR_H / 2;     /* dort steht der Zeiger, auch */
+    fapi_call(NKD_MOUSHOWPTR, MOU_SETXY, mpos.x, mpos.y);       /* im Kernel  */
     for (i = 0; i < ww_top; i++) {
         struct wnd FAR *w = &ww[i];
         if (!w->used || (w->style & WS_CHILD))
