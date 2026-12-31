@@ -24,11 +24,12 @@ Freigabe, `test-6.6` kommt nur aus `6.6`. Seit 24.12.2026 auch GPT-Platten
 samt Start auf BIOS-PCs (`docs/WERKZEUGE.md` „GPT“).
 
 AT-DOS 6.8.3 zur Prüfung (entschieden am 31.12.2026, zusammen mit 5.8.2):
-Zweig `6.8` = 6.8.2 plus sechs Fehlerbehebungen von `main`, keine neuen
+Zweig `6.8` = 6.8.2 plus sieben Fehlerbehebungen von `main`, keine neuen
 Funktionen: CompactFlash 848Ah in `IDE.SYS` (a5bd0643), mehrere Zeilen je
 Treiber und Zeilen mit vollem Pfad in SETUP (Teil von 77a512ca, 5.x 71afa161), SB16-Interrupt ohne Ursache (63ecc4bd),
 `StretchBlt` mit Verknüpfung (Teil von 3ed4e77e), Grundstellung der Tseng W32
-(db4d565e), DosWrite ohne Schreibrecht (be711b8a). Ein Push auf `6.8` baut per
+(db4d565e), DosWrite ohne Schreibrecht (be711b8a), Löschen auf verschlüsselten
+Netzlaufwerken (59bc9e5d; QEMU gegen Samba, AES-GCM und unverschlüsselt). Ein Push auf `6.8` baut per
 CI nur die Testfassung `test-6.8.3` (Vorabversion); `v6.8.2` bleibt unverändert
 und die neueste. Freigabe erst auf Wort des Nutzers. Text:
 `docs/releases/6.8.3.md`.
