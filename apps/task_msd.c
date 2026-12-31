@@ -540,6 +540,7 @@ static const struct { const char *name, *desc; } dtx[] = {
     { "AHA154X.SYS", "Adaptec AHA-154x, BusLogic (SCSI)" },
     { "IDE.SYS", "IDE/ATAPI, MFM, RLL, ESDI" },
     { "AHCI.SYS", "AHCI (SATA)" },
+    { "MPTSCSI.SYS", "LSI Logic (Fusion-MPT)" },
     { "NCR5380.SYS", "Trantor T130B (SCSI)" },
     { "MOUSE.SYS", "Maus (PS/2, seriell, Bus)" },
     { "W32.SYS", "Tseng ET4000/W32" },

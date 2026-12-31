@@ -2322,7 +2322,7 @@ Interrupts, 256 Farben über linearen Bildspeicher (VBE 2.0) in virtuellen Masch
 Einträge „5.x kennt kein PCI“ gelten damit nur noch für den 286; andere PCI-Treiber von `main`
 nur auf Wunsch übernehmen. `REPLACE.EXE` liegt jetzt auf Diskette 6.
 Dazu `PCNET.SYS`, `ES137X.SYS` (mit `audlib.h`) und das Vorauslesen bis zum CD-Ende (`cd_end`
-in kernel/blkmnt.c, offen auf 5.8).
+in kernel/blkmnt.c, offen auf 5.8), außerdem `MPTSCSI.SYS` (mit `scsihull.h`, `scsilib.h`).
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push

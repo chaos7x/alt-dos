@@ -430,6 +430,11 @@ und die Treiber melden „kein Gerät gefunden“.
   Blaster PCI, die Soundkarte von VMware. Quelle, `audlib.h` und Kern wie auf
   `main`, Portzugriffe mit 32 Bit aus `hw386.h`. Wiedergabe und Aufnahme, keine
   FM-Synthese, kein MIDI. `SB16.SYS` bleibt, wie er ist.
+- **`MPTSCSI.SYS`** (Diskette 6, auf der Setup-CD auch vorn und aktiv): LSI
+  Logic Parallel (53C1030, Vorgabe von VMware für ältere VM-Typen) und LSI Logic
+  SAS (1064/1068). Quelle, `scsihull.h`, `scsilib.h` und Kern `chip/mpt.h` wie
+  auf `main`. Einrichten auf einer Platte am LSI geht nur von der Setup-CD, von
+  Disketten lädt SETUP den Treiber nicht rechtzeitig.
 - **PCI-Brücken**: VMware hat 33 davon. In die Geräteliste kommen sie nur noch,
   solange sie halb leer ist, sonst fehlten die Geräte dahinter (auch auf `main`).
 - **CD-Ende**: Der Kernel las beim Vorauslesen bis zu 15 Blöcke hinter das Ende
@@ -460,3 +465,7 @@ Nachtrag: PCnet in QEMU (SETUP, DHCP, Ping) und 86Box (P3B-F); Ton mit
 `tests/durchsicht/ton/start.sh` von `main`: ES1370 in QEMU, ES1371 in 86Box,
 fünf Formate Wiedergabe, Aufnahme in QEMU; 32 PCI-Brücken in QEMU; CD-Zugriffe von
 Start, SETUP und Kopieren in QEMU aufgezeichnet, keiner hinter dem Ende. In VMware selbst nicht gelaufen.
+LSI Logic (QEMU `mptsas1068`): Setup-CD auf leerer Platte mit HPFS, Start von der
+Platte, `\DOS` kopiert und mit FC verglichen, CHKDSK und `hpfsck.py` sauber, Netz
+auf derselben Interruptleitung, Setup-CD selbst am LSI. Den 53C1030 bildet QEMU
+nicht nach.

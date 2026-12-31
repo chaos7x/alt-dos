@@ -485,6 +485,7 @@ static const struct { const char *name, *art, *desc; } dt[] = {
     { "AHA154X.SYS", "Laufwerke", "Adaptec AHA-154x, BusLogic (SCSI)" },
     { "IDE.SYS", "Laufwerke", "IDE/ATAPI, MFM, RLL, ESDI" },
     { "AHCI.SYS", "Laufwerke", "AHCI (SATA)" },
+    { "MPTSCSI.SYS", "Laufwerke", "LSI Logic (Fusion-MPT)" },
     { "NCR5380.SYS", "Laufwerke", "Trantor T130B (SCSI)" },
     { "MOUSE.SYS", "Eingabe", "Maus (PS/2, seriell, Bus)" },
     { "W32.SYS", "Grafik", "Tseng ET4000/W32" },
