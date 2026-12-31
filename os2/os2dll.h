@@ -66,6 +66,11 @@ unsigned my_ds(void);
 #pragma aux my_ds = 0x8C 0xD8 __value [__ax];   /* mov ax, ds */
 #define F(fn, a1, a2, a3) fx((fn), my_ds(), (a1), (a2), (a3))
 #define OWN(p) ((unsigned)(p))                  /* naher Zeiger -> Offset */
+/* dasselbe fuer Variablen auf dem Stapel des Rufers (SS != DS) */
+unsigned my_ss(void);
+#pragma aux my_ss = 0x8C 0xD0 __value [__ax];   /* mov ax, ss */
+#define FS(fn, a1, a2, a3) fx((fn), my_ss(), (a1), (a2), (a3))
+#define LOC(p) FP_OFF(p)                        /* lokale Variable -> Offset */
 
 /* OS/2-Fehlercodes */
 #define NO_ERROR                 0

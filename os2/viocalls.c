@@ -340,7 +340,8 @@ USHORT API VIOSHOWBUF(USHORT off, USHORT cb, USHORT h)
     (void)h;
     if (!buf() || !cb)
         return NO_ERROR;
-    show(off / 160, (off + cb - 1) / 160);
+    cb = off + cb - 1 < off ? 0xFFFF : off + cb - 1;        /* letztes Byte */
+    show(off / 160, cb / 160);
     return NO_ERROR;
 }
 
@@ -363,7 +364,7 @@ USHORT API VIOGETCONFIG(USHORT rsv, PUSHORT ci, USHORT h)
 USHORT API VIOGETANSI(PUSHORT on, USHORT h)
 {
     (void)h;
-    *on = 1;
+    *on = F(NKD_VIOSETANSI, 2, 0, 0) != 0;      /* 2 = nur abfragen        */
     return NO_ERROR;
 }
 
@@ -401,11 +402,19 @@ USHORT API VIOSCRUNLOCK(USHORT h)
     return NO_ERROR;
 }
 
-/* VioGetState/VioSetState: Palette, Rand, Blinken - angenommen, nichts
-   geaendert (Stufe 1) */
+/* VioGetState/VioSetState: Palette, Rand, Blinken - gelesen kommt die
+   Vorgabe, Setzen wird angenommen, aendert aber nichts (Stufe 1) */
 USHORT API VIOGETSTATE(PUSHORT st, USHORT h)
 {
+    static const UCHAR ega[16] = { 0, 1, 2, 3, 4, 5, 0x14, 7,
+                                   0x38, 0x39, 0x3A, 0x3B, 0x3C, 0x3D, 0x3E, 0x3F };
+    unsigned i, k;
     (void)h;
+    if (st[0] >= 8 && st[1] == 0)       /* VIOPALSTATE: ab iFirst          */
+        for (i = 3, k = st[2]; i < st[0] / 2 && k < 16; i++, k++)
+            st[i] = ega[k];
+    if (st[0] >= 6 && st[1] == 1)       /* VIOOVERSCAN: schwarz            */
+        st[2] = 0;
     if (st[0] >= 6 && st[1] == 2)       /* VIOINTENSITY: blinken           */
         st[2] = 0;
     return NO_ERROR;

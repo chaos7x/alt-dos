@@ -8,6 +8,9 @@
 
 const char os2_mod[] = "MSG";
 
+#define MR_TOO_LONG   316
+#define MR_BAD_COUNT  320
+
 USHORT API DOSPUTMESSAGE(USHORT h, USHORT n, PSZ m)
 {
     unsigned r = fx(NK_WRITE, FP_SEG(m), h, FP_OFF(m), n);
@@ -18,25 +21,27 @@ USHORT API DOSPUTMESSAGE(USHORT h, USHORT n, PSZ m)
 USHORT API DOSINSMESSAGE(PSZ __far *tab, USHORT cnt, PSZ m, USHORT mlen,
                          PSZ d, USHORT dlen, PUSHORT pn)
 {
-    unsigned i, o = 0, k;
+    unsigned i, o = 0;
+    PSZ s;
     if (cnt > 9)
-        return 87;                      /* ERROR_INVALID_PARAMETER         */
+        return MR_BAD_COUNT;
     for (i = 0; i < mlen; i++) {
         if (m[i] == '%' && i + 1 < mlen && m[i + 1] >= '1' && m[i + 1] <= '9'
             && (unsigned)(m[i + 1] - '1') < cnt) {
-            PSZ s = tab[m[i + 1] - '1'];
-            for (k = 0; s[k]; k++) {
+            for (s = tab[m[++i] - '1']; *s; s++) {
                 if (o >= dlen)
-                    return ERROR_BUFFER_OVERFLOW;
-                d[o++] = s[k];
+                    goto voll;
+                d[o++] = *s;
             }
-            i++;
             continue;
         }
         if (o >= dlen)
-            return ERROR_BUFFER_OVERFLOW;
+            goto voll;
         d[o++] = m[i];
     }
     *pn = o;
     return NO_ERROR;
+voll:                                   /* was passt, steht da             */
+    *pn = o;
+    return MR_TOO_LONG;
 }

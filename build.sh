@@ -546,6 +546,7 @@ done
 wcl -q -bt=os2 -l=os2 -i=$WATCOM/h/os21x -fo=$B/os2test.o -fe=$B/os2test.exe tests/os2/os2test.c
 wcl -q -bt=os2 -l=os2 -i=$WATCOM/h/os21x -fo=$B/clibtest.o -fe=$B/clibtest.exe tests/os2/clibtest.c
 wcl -q -s -bt=os2 -l=os2 -i=$WATCOM/h/os21x -fo=$B/os2thr.o -fe=$B/os2thr.exe tests/os2/os2thr.c
+wcl -q -s -bt=os2 -l=os2 -i=$WATCOM/h/os21x -fo=$B/os2dur.o -fe=$B/os2dur.exe tests/os2/os2dur.c
 # Test-AVI fuer MCI avivideo (MMTEST AVI, Medienwiedergabe; eigenes Bild
 # und eigener Ton, MS Video 1 - docs/MULTIMEDIA.md Stufe 4)
 python3 tools/mkavi.py $B/avitest.avi
@@ -864,7 +865,7 @@ mcopy -o $B/avitest.avi c:DEMO/AVITEST.AVI
 mcopy -o $B/cvtest.avi c:DEMO/CVTEST.AVI
 # Pruefprogramme der OS/2-1.x-Schicht, nur Platte
 for f in clipw16 task_cliptest; do mcopy -o $B/$f.exe c:DEMO/$(echo ${f#task_} | tr a-z A-Z).EXE; done   # nur Platte
-for f in os2test clibtest os2thr; do mcopy -o $B/$f.exe c:DEMO/$(echo $f | tr a-z A-Z).EXE; done
+for f in os2test clibtest os2thr os2dur; do mcopy -o $B/$f.exe c:DEMO/$(echo $f | tr a-z A-Z).EXE; done
 mcopy -o $B/task_os2ntest.exe c:DEMO/OS2NTEST.EXE
 mdir -a c: | sed 's/^/  /'
 mdir c:DOS | sed 's/^/  /'

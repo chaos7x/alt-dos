@@ -241,6 +241,15 @@ FAPI_NPIPE), DosGetMessage mit Meldungsdatei, Umgebung bei DosExecPgm,
 DosHoldSignal/SIGA_ACKNOWLEDGE halten nichts zurück; DosExecPgm sucht
 wie bisher nicht im PATH.
 
+**Durchsicht** (31.12.2026): `DosDup` der
+FAPI gibt der Kopie eine eigene Stelle, OS/2 nicht; `share` in
+`doscalls.c` gleicht sie vor jedem Zugriff an. Suchmuster stehen
+ungekürzt hinter dem Verzeichnis (`find_split`). `DosSetPrty` wird
+angenommen und ändert nichts; `DosGetDateTime` zählt in 2 Sekunden, die
+Millisekunden des Infosegments stimmen beim Aufruf von `DosGetInfoSeg`.
+Prüfprogramm `tests/os2/os2dur.c` (`\DEMO\OS2DUR.EXE`, nur Platte),
+Ablauf `tests/durchsicht/kern/os2.sh` auf `main`.
+
 ## FamilyAPI als Vorlage
 
 github.com/osfree-project/FamilyAPI (BSD-3-Clause, Teile des Laders
