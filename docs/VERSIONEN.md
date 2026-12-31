@@ -23,14 +23,15 @@ Zweignamen, nicht an `VERSION` – `v6.7` gibt es erst mit eigenem Zweig und
 Freigabe, `test-6.6` kommt nur aus `6.6`. Seit 24.12.2026 auch GPT-Platten
 samt Start auf BIOS-PCs (`docs/WERKZEUGE.md` „GPT“).
 
-AT-DOS 6.8.2 zur Prüfung (Entscheidung des Nutzers, 29.12.2026: „Ja, beide als
-Testfassung“, zusammen mit 5.8.1): Zweig `6.8` = 6.8.1 plus die Härtung der
+AT-DOS 6.8.2 ist fertig (als Testfassung seit 29.12.2026, Freigabe am
+31.12.2026, zusammen mit 5.8.1): Zweig `6.8` = 6.8.1 plus die Härtung der
 Netzprogramme von `main` (7bc3923c, 22e220c8, 35d24f8e, 9ce95e76, 6bb10060),
 keine neuen Funktionen. An 6.8 angepasst: `ssh.c` ohne Server, die Prüfung der
 Namen in `task_sftp.c`, die des DC in `task_logon.c` (auf `main` in
-`sftpc.c` bzw. `krbhost.c`). Ein Push auf `6.8` baut per CI nur die
-Testfassung `test-6.8.2` (Vorabversion); `v6.8.1` bleibt unverändert und die
-neueste. Freigabe erst auf Wort des Nutzers. Text: `docs/releases/6.8.2.md`.
+`sftpc.c` bzw. `krbhost.c`). Ein Push auf `6.8` baut per CI das
+Release `v6.8.2` (neueste, löscht `test-6.8.2`); `v6.8.1` und `v6.8` bleiben
+daneben stehen. Quellen wie Testfassung Build 3336 (5d8b2ced), danach nur CI
+und Doku. Text: `docs/releases/6.8.2.md`.
 Letzter Testlauf (31.12.2026): QEMU Setup-CD auf ext3 mit erstem Start in 3 s,
 Update von 6.8.1 (alle Dateien wie im Bau, eigene Zeilen in CONFIG.SYS und
 AUTOEXEC.CMD erhalten, CHKDSK sauber), Win16-Reihen R_KRNL, R_USER, R_CTL, R_MSG,
