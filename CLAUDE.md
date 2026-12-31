@@ -2273,6 +2273,10 @@ Messreihe R_KR2 und WIN.INI [Compatibility] nur auf main.
 (369) erledigt 31.12.2026 (auch 5.8.1) – Eingabetaste bei verkleinerter Gruppe startete ein
   Programm der vorher aktiven (main b0014cfb: `mdi_foc` in `gui/mdi.c`, `sel_of` in PROGMAN).
 
+(370) erledigt 31.12.2026 (auch 5.8.1) – Durchsicht Schriften, Drucken, Standarddialoge
+(main „Teil 24“): commdlg.c (jetzt gleich main), print.c (hier ohne Druckmodule: `job_set`,
+`ps_dev`), ttf.c, gdi.c, krnl.c; Messreihe R_PR2 nur auf main.
+
 **Fehlerbehebungen aus 6.8 sind bis (306) übernommen** (28.12.2026; bis
 (292) = main ed91b7df am 27.12.2026). Was darüber „offen“ heißt, sind neue Funktionen oder Tempo
 und kommt nur auf Wort des Nutzers; beim nächsten Durchgang ab (307)

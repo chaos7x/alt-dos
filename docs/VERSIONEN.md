@@ -308,6 +308,30 @@ gegen ein echtes Windows 3.11:
 Geprüft gegen Windows 3.11 mit der neuen Messreihe R_KR2 (155 Werte gleich, 5 gewollt
 anders, keiner ungeklärt), alt gegen neu mit allen übrigen Reihen in QEMU.
 
+Teil 24 (31.12.2026), Schriften, Drucken und Standarddialoge der Oberfläche
+gegen ein echtes Windows 3.11:
+- Standarddialoge (Öffnen, Suchen, Farbe, Schrift, Drucken): Zwei Programme mit gleichzeitig
+  offenen Dialogen überschrieben einander die Einstellungen; das zweite bekam „OK“ ohne
+  Dateinamen. Jetzt hat jeder Dialog seinen eigenen Stand.
+- Öffnen und Speichern: Pfad und „Datei gibt es nicht. Neu anlegen?“ werden geprüft wie
+  verlangt, schreibgeschützte Ziele abgelehnt, eigene Dateitypen, Muster mit Pfad, Fehlernummern;
+  der Dateityp lässt einen getippten Namen stehen.
+- Schrift: Größe außerhalb der Grenzen und unbekannte Namen werden gemeldet.
+- Zwei Druckaufträge zugleich vermischten ihre Ausgabe. Bis zu zwölf Druckerkontexte
+  (vorher vier); endet ein Programm mitten im Auftrag, wird dieser verworfen.
+- Hoch-/Querformat zwischen zwei Seiten (`ResetDC`) kam beim Laser- und Farbdrucker nicht an.
+- Volle Platte oder ein Fehler beim Spoolen wird dem Programm gemeldet; Ausgabedateien wie
+  `LPTEST.PRN` gelten nicht mehr als Anschluss.
+- Drucken-Dialog: ungültige Exemplare und Seiten werden abgelehnt, Exemplare druckt entweder das
+  Programm oder der Drucker, nie beide.
+- TrueType: verkleinerte, gedrehte und gespiegelte Teile zusammengesetzter Zeichen; eine
+  entfernte Schrift lässt sich wieder anmelden, `RemoveFontResource` meldet Unbekanntes.
+
+Geprüft in QEMU gegen Windows 3.11 mit der Messreihe R_PR2 (nur auf `main`): 274 Werte
+gleich, 41 gewollt anders oder von der Maschine abhängig, 23 nicht messbar, weil die 5.x kein
+`GetGlyphOutline` hat; die übrigen Reihen wie vorher, die Druckausgaben der drei Drucker
+bytegleich mit der 6.9.
+
 AT-DOS 5.8 freigegeben (Entscheidung des Nutzers, 28.12.2026: „Beide
 freigeben“, zusammen mit der 6.8.1): Zweig `5.8`, Quellen wie `test-5.8`
 Build 240.789 (070611aa), danach nur CI und Doku. Ein Push dorthin baut per

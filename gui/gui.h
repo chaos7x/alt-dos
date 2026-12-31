@@ -159,6 +159,14 @@ extern struct wtask wt[NWT];
 /* aktuelles Laufwerk und Verzeichnis je Programm (krnl.c) */
 void cd_sync(void);             /* vor jedem relativen Pfad              */
 void cd_note(void);             /* nach DosChDir/DosSelectDisk           */
+/* Stand je Standarddialog (commdlg.c, print.c) */
+struct stk { void FAR *p; WORD n; void FAR *p2; WORD n2; HWND cur; };
+#define ST_PEND 0xFFFFu         /* angelegt, Fenster noch unbekannt      */
+int  st_new(struct stk FAR *k);
+int  st_use(struct stk FAR *k, HWND d);
+void st_end(struct stk FAR *k, HWND d);
+void cd_task_end(int t);
+void prn_task_end(int t);       /* print.c                               */
 void cd_new(int t);             /* neues Programm: wie der Aufrufer      */
 /* Nachrichtenschlangen aller Tasks in einem eigenen Segment (in DGROUP
    waren es 10 KB): TQ(k) = Schlange der Task k (struct wtask *) */
