@@ -440,6 +440,8 @@ und die Treiber melden „kein Gerät gefunden“.
 - **CD-Ende**: Der Kernel las beim Vorauslesen bis zu 15 Blöcke hinter das Ende
   der CD, weil die Treiber für CDs keine Größe melden. VMware warnt dann vor
   einem beschädigten Abbild. `cd_ra` nimmt jetzt die Größe aus dem PVD.
+  Dazu hängt `tools/mkiso.py` 300 KB Auslauf an die Setup-CD, falls das BIOS
+  oder eine ältere Fassung zu weit liest.
 - **Nebenwirkung:** `IDE.SYS` und `NE2000.SYS` konnten PCI schon und finden es
   jetzt. IDE-Platten laufen am PIIX und an Verwandten mit Busmaster-DMA
   (`/NODMA` schaltet ab), NE2000-Karten gehen auch als PCI-Karte (RTL8029).
