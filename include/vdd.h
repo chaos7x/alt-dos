@@ -179,7 +179,10 @@ struct vdd_svc {
 #define VS_MOUSE        17          /* Maus der Sitzung der Box, a1 = VM_*: */
 #define VM_OPEN         0           /* -> Tasten (0 = keine Maus)        */
 #define VM_CLOSE        1
-#define VM_DELTA        2           /* -> buf: int dx, dy (Mickeys)      */
+#define VM_DELTA        2           /* -> buf: int dx, dy (Mickeys); 6.10:
+                                       mit len >= 8 und AX = 1 dahinter x, y:
+                                       der Zeiger steht dort (Text: 8 je Spalte,
+                                       16 je Zeile der Sitzung), sonst AX = 0 */
 #define VM_READ         3           /* -> buf: Ereignis (8 Byte), AX 1/0  */
 #define VM_SHOW         4           /* a2 = 1 Zeiger an, 0 aus           */
 #define VM_POS          5           /* Zeiger im Text: a2 Zeile, a3 Spalte */

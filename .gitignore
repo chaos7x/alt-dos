@@ -3,3 +3,4 @@ build/
 *.map
 *.err
 __pycache__/
+codec/avv/pat/

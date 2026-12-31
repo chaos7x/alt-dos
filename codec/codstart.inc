@@ -7,7 +7,7 @@ segment _TEXT public class=CODE use32 align=16
 extern codec_main_
 ..start:
 head:   db      "ATCD"
-        dw      102h, headend - head
+        dw      104h, headend - head
         dd      entry
         dd      CO_WORK, CO_STACK, CO_OUT, CO_IN
         dw      CO_FLAGS, CO_CPU

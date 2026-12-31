@@ -116,6 +116,7 @@ Läufen der Taschenrechner aus, bei 2 MB der Editor, mit und ohne
 | B30 | Lesen vom Bildschirm (`gui/gdi.c` `blt_read`, `blit8r`, `gcrt.asm` `rd_rows`) | `BitBlt` vom Bildschirm in eine Bitmap ging zeilenweise Karte -> Schatten -> Bitmap und war in 6.9 bis 19 % langsamer als in 6.8 (vom Nutzer angestoßen). | **Erledigt** (29.12.2026, 6.9): gleich von der Karte in die Bitmap, viele Zeilen am Stück, Zugriffe auf die Karte ausgerichtet. 100×100: ISA am 386DX/40 21–25 %, P3B-F 5–10 % schneller als 6.8 (dort bremst der Bus). `docs/DDI.md`. | niedrig | ja, soweit der Schatten-Umbau dort ist |
 | B31 | Start von Word und Excel, Datei öffnen (`kernel/dncache.c`, `cdra.c` `bc_copy`, `fat.c`, `segpg.c`, `gui/w16ldr.c`, `gdi.c`, `otlb.c`, `print.c`, `ttf.c`) | Auf dem 486 zwei- bis dreimal so lange wie Windows NT 3.51 auf derselben Maschine (vom Nutzer angestoßen). | **Erledigt** (29.12.2026, 6.9), Abschnitt „Office-Start gegen NT 3.51“. | mittel | ja, mit eigenem 286-Weg für den Kernel |
 | B32 | Neuzeichnen von Word und Excel (`gui/gdi.c`, `acq.c`, `ttf.c`, `user.c`, `user2.c`) | Ein ganzes Fenster neu zu zeichnen dauerte auf dem 486 DX4-100 in Word 100 ms und in Excel 56 ms, unter Windows 3.11 auf derselben Maschine 61 und 29 (vom Nutzer angestoßen). | **Erledigt** (29.12.2026, 6.9), Abschnitt „Neuzeichnen gegen Windows 3.11“. | niedrig | ja, Merkliste |
+| B33 | Setup von CD (`kernel/cdra.c`, `modfs.c`, `mem.h`, `fat.c`) | Je Datei ein überflüssiger 32-KB-Zugriff auf die CD und ein Suchlauf durch den ganzen Platten-Cache; Adressrechnung als Schleife. Nach dem Kopieren je INI-Schreiben ein langer Suchlauf nach freiem Platz (`fat.c`). | **Erledigt** (31.12.2026, „Access-Setup auf dem 386“). | klein | ja |
 | B2 | Textausgabe (`glyph`, `dglyph`, `bits_draw`, TrueType `ttint.c`) | Vorschlag nach Profil: PowerPoint zeichnet viel TrueType-Text (Platzhalter „Klicken Sie …“). Gerasterte Zeichen je Schrift/Größe zwischenspeichern, falls nicht schon vollständig. | erst B1 | niedrig–mittel | ja |
 | B3 | `gui/main.c` `fmemcpy`/`fmemset`/`fmemmove` | `fmemcpy`/`fmemset` schon `REP MOVSW`; `fmemmove` rückwärts (Überlappung, z. B. Einfügen in Listen/EDIT) ist eine Bytschleife in C. | Rückwärts mit `STD`/`REP MOVSB` (`#pragma aux`); unter `CPU386` vorwärts `REP MOVSD`, 286-Weg daneben. | niedrig | ja (rückwärts) |
 | B4 | Watcom-Schalter GUI | `GCFLAGS`/`GXFLAGS` `-2 -ox -s`; `-ox` = `-obmiler -s`. Nicht drin: `-oh` (Optimierung wiederholen), `-on` (ungenauere Gleitkomma – irrelevant), `-ot` ist Teil von `-ox`. | `-oh` probeweise für gdi.c/ttint.c, Code-Größe und Testreihe vergleichen. Kein `-oa`/`-oc` (Aliasing/Aufrufsprünge: riskant). | niedrig | ja |
@@ -612,6 +613,65 @@ Geprüft: Win16-Testreihe in QEMU mit 16 und 256 Farben, alle Protokolle und
 Bilder gleich; 86Box P3B-F mit zufälligen Zeichenaufträgen Punkt für Punkt
 gleich (Millennium II in 8, 16 und 32 Bit, S3 Trio64 in 8 und 16 Bit, Cirrus
 GD5434), ebenso 386DX/40 mit GD5434 am ISA; Word und Excel auf dem 486.
+
+## Access-Setup auf dem 386 (31.12.2026, B33)
+
+Anlass: Das Setup von Access 2.0 sei auf dem 386DX/40 mit 8 MB träge,
+vor allem das Kopieren. Gemessen in 86Box (386DX/40, 8 MB, AHA-154xC,
+ET4000/W32i, CD 8x), Zeiten am emulierten Taktzähler.
+
+**Gegen Windows 3.11 auf derselben Maschine** (Dateien des Setups auf
+der Platte, `SETUP /A`, vom Start des Kopierens bis zur letzten Meldung):
+Windows 473 s, AT-DOS 6.10 vor den Änderungen 462 s. Die Vorbereitung bis
+zum ersten Dialog von CD: Windows 14,3 s, AT-DOS 16,2 s.
+
+**Wohin die Zeit geht** (Vollinstallation von CD, Profil über das ganze
+Kopieren): 84 % rechnet das Setup selbst, es entpackt seine Dateien.
+5 % wartet auf CD und Platte, 7 % braucht der Kernel, der Rest ist die
+Oberfläche. Mehr als ein Zehntel ist hier also nicht zu holen.
+
+Drei Bremsen waren unnötig:
+
+- **CD-Größe** (`kf_cd_read`, kernel/cdra.c): Das Setup fragt je Datei
+  nach CD-Laufwerken (INT 2Fh/1500h). Die Antwort las den Deskriptor mit
+  32 KB am Stück und warf damit die vorausgelesenen Daten der gerade
+  gelesenen Datei weg, 75-mal. Jetzt liest sie nur den einen Block.
+- **Suchlauf im Platten-Cache** (`mod_mount_`, kernel/modfs.c): Jedes
+  Öffnen auf einer CD suchte den ganzen Cache nach Sektoren einer
+  Diskette ab, bei 8 MB über 3 s in Summe. CDs stehen nicht im
+  Platten-Cache; der Lauf bleibt den Disketten mit Dateisystem-Modul.
+- **Seite -> Adresse** (`PG_LIN`, kernel/mem.h): `<< 12` auf 32 Bit
+  übersetzt Watcom in eine Schleife mit zwölf Durchläufen, bei jedem
+  Zugriff auf den Cache. Jetzt `SHLD`/`SHL`, das ist auch kürzer (KTEXT2
+  197 Byte, KTEXT5 175 Byte weniger).
+
+Ergebnis (dieselbe Installation, gemessen an gleichen Lesestellen auf der
+CD): Kopieren 359 -> 353 s, 507 statt 620 CD-Befehle; Vorbereitung bis zum
+ersten Dialog 16,7 -> 16,4 s. 6.8.3 und 6.9 liegen gleichauf mit dem Stand
+davor.
+
+Geprüft: 86Box wie oben (Setup bis „Windows neu starten“); QEMU:
+`kern/kopie.sh` (3, 4, 16 MB), `scsi/vm.sh` mit AM53C974 und CD,
+CD-Wechsel zwischen zwei `DIR` und `COPY` (Inhalt gleich), DOS-Box
+(`box/dos.sh`), Oberfläche.
+
+**Pause nach dem Kopieren**: Danach schreibt das Setup hundertmal in
+INI-Dateien, und jedes Mal wird die Datei neu angelegt. Die Suche nach
+freiem Platz begann an der eben freigegebenen Stelle und lief dann Cluster
+für Cluster über `fat_raw` durch die 80 MB davor kopierter Dateien. Jetzt
+überspringt `fat_belegt` (kernel/fat.c, FAT16 und FAT32) alles Belegte in
+den zwei geladenen FAT-Sektoren in einer Schleife; dieselbe Stelle wird
+gefunden wie vorher. Vom letzten Lesen auf der CD bis zur Prüfung der
+Programmgruppe: 25,6 -> 16,3 s. Davon hat jedes Programm etwas, das auf
+einer vollen Platte kleine Dateien schreibt.
+
+Geprüft: 86Box wie oben; QEMU: `fat/alle.sh` (`fsck.fat` sauber), dazu
+zwei lückenhafte Platten (FAT16 12 MB bis zum letzten Cluster voll, FAT32
+40 MB), alle Dateien danach gleich.
+
+Nicht umgesetzt: im Hintergrund von der CD vorauslesen, während das
+Programm rechnet (höchstens 4 %, braucht einen eigenen Kernel-Task), und
+größere Schreibaufträge (rund 1 %).
 
 ## DIR von CD in der DOS-Box (25.12.2026)
 

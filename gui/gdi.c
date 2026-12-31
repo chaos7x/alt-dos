@@ -214,6 +214,7 @@ static BYTE rgb2c_calc(DWORD rgb);
 #define RCN 1024
 static DWORD __far rc_key[RCN];
 static BYTE __far rc_val[RCN], __far rc_ok[RCN];
+BYTE scr_mode(void) { return (BYTE)(b8 + hc * 2); }
 BYTE rgb2c(DWORD rgb)
 {
     WORD h, l = (WORD)rgb, b;
@@ -329,6 +330,10 @@ static BYTE rgb2c_calc(DWORD rgb)
             c = (BYTE)(232 + gi - 1);
             d = cdist(rgb, pal_rgb(c));
             if (d < bd) { bd = d; best = c; }
+        }
+        for (i = 0; i < 4 && !hc; i++) {    /* Zusatzfarben von Windows,   */
+            d = cdist(rgb, xtra[i]);        /* sonst wird Creme zu Weiss   */
+            if (d < bd) { bd = d; best = 251 + i; }
         }
         return (BYTE)best;
     }
@@ -1269,6 +1274,7 @@ static void dr_blit(void)
     ndr = 0;
 }
 
+BYTE __far flush_now;                   /* gdi_flush: nicht zurueckhalten */
 extern void gdi_flush(void)
 {
     static BYTE poll, held;
@@ -1294,7 +1300,7 @@ extern void gdi_flush(void)
     }
     if (hwc)                            /* Zeiger in Hardware: Stelle,    */
         hwc_upd();                      /* Form, an/aus                   */
-    if (dx0 < dx1 && user_busy()) {     /* erst das fertige Bild zeigen, */
+    if (dx0 < dx1 && !flush_now && user_busy()) {   /* erst das fertige Bild zeigen, */
         WORD now = (WORD)DosQTicks();   /* hoechstens 0,5 s; der Zeiger  */
         if (!held) {                    /* bewegt sich weiter            */
             held = 1;
@@ -3326,7 +3332,8 @@ short API AddFontResource(LPCSTR f)
         int k = tt_addres(f);                   /* .FON: Zahl der Groessen */
         return k > 0 ? k : 0;
     }
-    return 1;
+    tt_addres(f);                               /* .FOT unter anderem Namen */
+    return 1;                                   /* (Setup von Access)       */
 }
 BOOL API RemoveFontResource(LPCSTR f)
 {
@@ -3738,8 +3745,13 @@ static struct cwc { HWND h; WORD gen, sgen; short cl, n; RECT r[CWCR]; } __far c
 static void clip_win(HWND h, int client, struct clip FAR *c)
 {
     struct cwc FAR *e = &cwc[((h >> 2) ^ (client ? 8 : 0)) & (NCWC - 1)];
-    if (e->h != h || e->gen != win_gen || e->sgen != cw_gen || e->cl != client) {
+    /* 0 = Bildschirm, wird nie gemerkt (und heisst in e->h: leer): sonst kam
+       der Bereich des Fensters, das den Platz zuletzt hatte - der Rahmen beim
+       Ziehen war darauf beschnitten und liess Striche stehen */
+    if (!h || e->h != h || e->gen != win_gen || e->sgen != cw_gen || e->cl != client) {
         clip_window(h, client, c);
+        if (!h)
+            return;
         e->h = 0;
         if (c->n > CWCR || !wptr(h))
             return;
@@ -8305,6 +8317,8 @@ int gdi_mode(WORD want, WORD ww, WORD hh)
     vm_diag = 0;
     lm_note = 0;                        /* Hinweis nur beim Start       */
     bmgen++;                            /* Symbolspeicher: anderes Format */
+    dh_gen++;                           /* DIB-Farbtabelle ebenso: alte Punkt-
+                                           werte faerbten Symbole falsch  */
     for (p = 0; p < RCN; p++)
         rc_ok[p] = 0;
     cbank = 0xFFFF;

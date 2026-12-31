@@ -25,7 +25,7 @@ cat > "$S/smb.conf" <<C
  force user = root
 C
 printf 'geheim123\ngeheim123\n' | smbpasswd -c "$S/smb.conf" -s -a atprobe >/dev/null
-mcopy -n -i $P ::/DOS/UPTIME.EXE "$S/d/NFX.EXE"; mcopy -n -i $P ::/DEMO/HELLO.COM "$S/d/NCOM.COM"
+mcopy -n -i $P ::/DOS/COMMAND/UPTIME.EXE "$S/d/NFX.EXE"; mcopy -n -i $P ::/DEMO/HELLO.COM "$S/d/NCOM.COM"
 cp $BAUM/build/${NE:-os2neu.exe} "$S/d/NNE.EXE"
 echo lesbar > "$S/d/T.TXT"; chmod 666 "$S"/d/*
 (exec 3<>/dev/tcp/127.0.0.1/445) 2>/dev/null && { echo "Auf Port 445 laeuft schon ein Server, erst beenden (sonst antwortet mal der eine, mal der andere)"; exit 1; }

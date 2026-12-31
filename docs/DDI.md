@@ -52,7 +52,7 @@ die Klassen unten setzen darauf auf.
 
 **Version** (seit 6.7, 23.12.2026): `DH_VERSION` (48) liefert mit BX =
 `DHV_KERNEL` die Version des Kernels (wie `DosGetVersion`, 6.7 = 0646h),
-mit `DHV_DDI` die der Treiberschnittstelle (`DRV_VERSION`, heute 1.12).
+mit `DHV_DDI` die der Treiberschnittstelle (`DRV_VERSION`, heute 1.13).
 Kernel vor 6.7 antworten auf jede unbekannte Nummer FFFFh, auch hier: ein
 Treiber fragt also zuerst und nimmt bei FFFFh nur, was es schon in 6.6
 gab. Die Nebenversion steigt mit jedem neuen `DRV_*`, `DH_*` oder Feld.
@@ -76,7 +76,7 @@ Treiber darf mit jeder `-zp`-Einstellung gebaut werden.
 
 | Klasse | Schnittstelle | Ist | Maßnahme |
 |---|---|---|---|
-| Massenspeicher | `drv_req` READ/WRITE/MEDIA/EJECT/FLUSH, `DRV_INFO` | einheitlich (IDE, AHCI, AHA154X, AIC7XXX, NCR8XX, NCR5380, VIOBLK, VIOSCSI, UHCI; seit 6.7 AIC6360, AM53C974, seit 6.8 BUSLOGIC, QLOGIC, AHA1740, WD33C93) | Version 1 festgeschrieben; `DRV_INFO` **umgesetzt 17.12.2026** |
+| Massenspeicher | `drv_req` READ/WRITE/MEDIA/EJECT/FLUSH, `DRV_INFO` | einheitlich (IDE, AHCI, AHA154X, AIC7XXX, NCR8XX, NCR5380, VIOBLK, VIOSCSI, UHCI; seit 6.7 AIC6360, AM53C974, seit 6.8 BUSLOGIC, QLOGIC, AHA1740, WD33C93, seit 6.10 PVSCSI, MPTSCSI, MEGASAS, NVME) | Version 1 festgeschrieben; `DRV_INFO` **umgesetzt 17.12.2026** |
 | Netz | `include/net.h` (DH_NETREG … DH_NETKICK) | einheitlich, mit `version`/`size` und `NF_*` (13 Kartentreiber, TCPIP.SYS) | nur Doku; bleibt Version 1 |
 | Grafik (2D) | Grafik-DDI, `FAPI_DEVIOCTL` an `DISPLAY$` | **umgesetzt 17.12.2026** (MGA, W32, CIRRUS; S3VIRGE seit 23.12.2026, MACH64 seit 24.12.2026, S3 seit 29.12.2026) | siehe unten |
 | Drucker | Druck-DDI 1.0, `include/pdi.h`, `*.PDR`-Module | **umgesetzt 17.12.2026** (PCL.PDR, PS.PDR) | siehe unten |
@@ -85,7 +85,7 @@ Treiber darf mit jeder `-zp`-Einstellung gebaut werden.
 | Tastatur | im Kernel (`kernel/kbd.c`), `DH_KBDEVENT` (47) | **umgesetzt 21.12.2026** (USBHID.SYS) | siehe unten |
 | Seriell | COM1–4 im Kernel (16550), COM5–9 über `DH_COMREG` (49), `include/comddi.h` | **umgesetzt 23.12.2026** (USBSER.SYS) | Seriell-DDI 1.0, siehe unten |
 | Druckeranschluss | LPT1–3 im Kernel (Parallelanschluss), Treiber über `DH_LPTREG` (53), `include/lptddi.h` | **umgesetzt 28.12.2026** (USBPRINT.SYS) | Drucker-DDI 1.0, siehe unten |
-| USB | USB-DDI 1.0, `include/usbddi.h`, IDC (`DH_IDCREG`/`DH_ATTACHDD`) | **umgesetzt 21.12.2026** (USBD, UHCI/OHCI/EHCI, USBSTOR, USBHID, USBSER) | `docs/USB.md` |
+| USB | USB-DDI 1.0, `include/usbddi.h`, IDC (`DH_IDCREG`/`DH_ATTACHDD`) | **umgesetzt 21.12.2026** (USBD, UHCI/OHCI/EHCI, USBSTOR, USBHID, USBSER), 1.1 seit 31.12.2026 (XHCI) | `docs/USB.md` |
 | Box-Module | `include/vdd.h` (`DH_VDDREG`/`DH_VDDSVC`, `VDD_VERSION` 1) | einheitlich (VCOM, VSB, VEMS, VMOUSE, VNETBIOS …) | Version 1, beschrieben in `docs/VDD.md` |
 | Dateisysteme | `include/ifsmod.h` (`IFS_CLASS_*`, `IFSM_*`) | einheitlich (HPFS, EXT, EXFAT, ISO9660) | IFS-DDI 1.0 festgeschrieben (18.12.2026, unten) |
 
@@ -702,6 +702,12 @@ Lage (Tablett, VirtIO-Eingabe) kommt ein **neuer** DevHlp hinten dazu.
 Benutzer hin, also abwärts). Ein Treiber ohne Rad ruft weiter
 `DH_MOUEVENT`, das bleibt, wie es ist; ein Kernel vor 6.8 kennt 52 nicht.
 
+**Maus-DDI 1.2** (6.10, 31.12.2026, `DRV_VERSION` 1.13): `DH_MOUABS` (57) nimmt
+eine Stelle im Bild statt Schritten, und die drei Mausaufrufe sagen im
+Ergebnis, was die Sitzung vorn haben will (`MOUR_REL`, `MOUR_ABS`). Erster
+Benutzer ist `MOUSE.SYS` in virtuellen Maschinen (`docs/TREIBER.md` „Freie
+Maus“). Ältere Treiber übergehen das Ergebnis wie bisher.
+
 **Tastatur – `DH_KBDEVENT` 1.0 (festgeschrieben 21.12.2026).** Die
 Tastatur am Tastaturcontroller gehört weiter dem Kernel (IRQ 1,
 `kernel/kbd.c`, Belegungen aus `.KBL`). Eine Tastatur, die nicht dort
@@ -763,7 +769,9 @@ der USB-Kern `USBD.SYS` (Anmelden, Hubs, Zuteilung) und Klassentreiber
 (`DH_IDCREG` 44, `DH_ATTACHDD` 45, `struct idc_ent`), Nachlauf über
 `DH_POLL` (46). Strukturen mit `version`/`size` in
 `include/usbddi.h`; Aufrufe, Zusammenhänge (Aufgabe, Nachlauf,
-Interrupt) und Grenzen in `docs/USB.md`.
+Interrupt) und Grenzen in `docs/USB.md`. 1.1 (6.10): Aufrufe `HC_OPEN`,
+`HC_CLOSE`, `HC_HUB` für Controller, die die Adressen selbst vergeben
+(`XHCI.SYS`), Tempo `USB_SUPER`; ältere Treiber laufen unverändert.
 
 ### Dateisysteme – IFS-DDI 1.0 (festgeschrieben 18.12.2026)
 

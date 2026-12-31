@@ -40,7 +40,7 @@ static unsigned size_kb(const char *s)
 static char path[FAPI_PATHLEN], cs[FAPI_PATHLEN];
 static struct fapi_fsinfo fi;
 
-/* Programm im Systemordner des Startlaufwerks: <sys>\DOS\<sub><name> */
+/* Programm auf dem Startlaufwerk: <sys>\DOS\<sub><name> */
 static int sys_prog(char *out, const char *sub, const char *name)
 {
     unsigned h;
@@ -215,7 +215,7 @@ void main(void)
     if (spc)
         DosLabel(d, &lb, lbl);
     if (sys) {
-        if (sys_prog(path, "", "SYS.EXE")) {
+        if (sys_prog(path, "COMMAND\\", "SYS.EXE")) {
             puts("SYS.EXE fehlt - System nicht \x81" "bertragen.\r\n");
             DosExit(3);
         }

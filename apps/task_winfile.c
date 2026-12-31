@@ -24,6 +24,7 @@
 #include "mnt.h"
 #include "atgui.h"
 #include "../include/athelp.h"
+#include "../include/thumb.h"
 
 /* ---- Groessen ------------------------------------------------------------- */
 #define NNODE   600             /* Ordner im Baum je Fenster            */
@@ -36,6 +37,8 @@
 #define DBW     38              /* Breite eines Laufwerksknopfs         */
 #define SPW     5               /* Breite der Teilung                   */
 #define ICW     20              /* Symbolspalte der Liste               */
+#define PVH     (TH_H + 21 + th)        /* Hoehe der Filmvorschau       */
+#define PV_TIMER 77
 #define VK_MENU 0x12
 
 struct tnode { WORD off; BYTE lev, fl; };
@@ -55,7 +58,7 @@ struct ent { WORD off; BYTE attr, sel; DWORD size; WORD date, time; };
 
 /* ---- Befehle ------------------------------------------------------------- */
 enum {
-    ID_CLIENT = 1, ID_BAUM = 12, ID_LISTE = 13,
+    ID_CLIENT = 1, ID_BAUM = 12, ID_LISTE = 13, ID_VORSCHAU = 14,
     IDM_OPEN = 100, IDM_EDIT, IDM_MOVE, IDM_COPY, IDM_CLIPCOPY, IDM_CLIPCUT,
     IDM_PASTE, IDM_DELETE, IDM_RENAME, IDM_ATTRIBS, IDM_RUN, IDM_ASSOC,
     IDM_MAKEDIR, IDM_SEARCH, IDM_SELECT, IDM_CMDSHELL, IDM_GOTO, IDM_EXIT,
@@ -65,7 +68,7 @@ enum {
     IDM_VNAME, IDM_VDETAILS, IDM_VOTHER,
     IDM_BYNAME, IDM_BYTYPE, IDM_BYSIZE, IDM_BYDATE, IDM_BYFDATE, IDM_INCLUDE,
     IDM_CONFIRM = 170, IDM_DRIVEBAR, IDM_STATUSBAR, IDM_MINONRUN, IDM_SAVESET,
-    IDM_SAVENOW,
+    IDM_SAVENOW, IDM_PREVIEW,
     IDM_NEWWIN = 180, IDM_CASCADE, IDM_TILEH, IDM_TILE, IDM_ARRANGE, IDM_REFRESH,
     IDM_CLOSEWIN,
     IDM_ABOUT = 190, IDM_SELALL, IDM_DESELALL,
@@ -80,6 +83,7 @@ static char incl[16] = "*.*";           /* ANSI, wie eingegeben */
 static char inclo[16] = "*.*";          /* dasselbe OEM, fuer match() */
 static WORD iflags = 15;                /* 1 Ordner 2 Programme 4 Dokumente 8 andere 16 versteckte */
 static WORD conf = 31;                  /* 1 Datei 2 Ordner loeschen 4 ersetzen 8 Maus 16 Datentraeger */
+static short pvon = 1;                  /* Filmvorschau              */
 static short dbar = 1, sbar = 1, minrun, saveset = 1, pluses;
 static const char ini[] = "ATFILE.INI";
 
@@ -95,7 +99,8 @@ static void fmt_kill(WORD t)            /* FORMAT abbrechen, samt Kindern (steht
 
 /* ---- Verzeichnisfenster ----------------------------------------------------- */
 struct dw {
-    HWND h, x_ht, x_hl, x_lastf;
+    HWND h, x_ht, x_hl, x_hp, x_lastf;
+    short x_film;                               /* Filme in der Liste    */
     WORD seg;
     struct tnode __far *x_tn;
     char __far *x_tp;
@@ -137,6 +142,8 @@ static short newslot = -1;
 #define fsys (W->x_fs)
 #define htree (W->x_ht)
 #define hlist (W->x_hl)
+#define hprev (W->x_hp)
+#define films (W->x_film)
 #define lastf (W->x_lastf)
 #define TNAME(i) (tpool + tn[i].off)
 #define DNAME(i) (dpool + de[i].off)
@@ -289,7 +296,7 @@ static short ext_is(const char *n, const char *list)
     return 0;
 }
 static const char progs[] = "EXE COM BAT CMD PIF";
-static const char docs[] = "TXT INI CFG LOG MAC C H ASM INC BAS PAS MD LST ME DOC SYS WRI WAV MID AVI MP3 MP2 MPA M4A M4B MP4 AAC FLAC FLA OGG OGA OPUS OPU AIF AIFF AIFC WMA CRD CLP TRM CAL REC HLP";
+static const char docs[] = "TXT INI CFG LOG MAC C H ASM INC BAS PAS MD LST ME DOC SYS WRI WAV MID RMI AVI MP3 MP2 MPA M4A M4B MP4 AAC FLAC FLA OGG OGA OPUS OPU AIF AIFF AIFC WMA MPG MPEG MPE M1V DIVX MOV M4V MKV WEBM QT 3GP F4V MKA FLV TS M2TS MTS WMV ASF OGV OGM VOB M2V RM RMVB RA MXF CRD CLP TRM CAL REC HLP";
 
 /* Zuordnung: WIN.INI [Extensions] (Programm ^.ext), sonst eingebaut */
 static int assoc(const char *file, char *cmd, WORD n)
@@ -311,7 +318,9 @@ static int assoc(const char *file, char *cmd, WORD n)
         return 1;
     }
     if (ext_is(file, docs)) {
-        scopy(cmd, ext_is(file, "WAV MID AVI MP3 MP2 MPA M4A M4B MP4 AAC FLAC FLA OGG OGA OPUS OPU AIF AIFF AIFC WMA") ? "MEDIA.EXE" :
+        scopy(cmd, ext_is(file, "WAV MID RMI MP3 MP2 MPA M4A M4B MP4 AAC FLAC FLA OGG OGA OPUS OPU AIF AIFF AIFC WMA "
+                                "MPG MPEG MPE M1V AVI DIVX MOV M4V MKV WEBM QT 3GP F4V MKA "
+                                "FLV TS M2TS MTS WMV ASF OGV OGM VOB M2V RM RMVB RA MXF") ? "PLAYER.EXE" :
                    ext_is(file, "CRD") ? "CARDFILE.EXE" :
                    ext_is(file, "CLP") ? "CLIPBRD.EXE" :
                    ext_is(file, "TRM") ? "TERMINAL.EXE" :
@@ -500,6 +509,12 @@ static void esort(void)                 /* Shellsort                     */
 }
 
 static void list_size(void);
+static void pv_films(void);
+static void pv_kick(void);
+static void pv_hold(void);
+static void layout(void);
+static short startdrv(void);
+static void menu_marks(void);
 /* Ordner cwd einlesen (Suchfenster behalten ihre Liste) */
 static void scan(void)
 {
@@ -518,6 +533,7 @@ static void scan(void)
             break;
     }
     esort();
+    pv_films();
 }
 static void list_reload(void)
 {
@@ -1167,6 +1183,7 @@ static void list_paint(HWND h)
         GuiSetTextColor(dc, GuiGetSysColor(COLOR_WINDOWTEXT));
     }
     GuiEndPaint(h, &ps);
+    pv_kick();                          /* jede neue Auswahl kommt hier vorbei */
 }
 
 /* ---- Auswahl ------------------------------------------------------------- */
@@ -1838,6 +1855,7 @@ static void run(const char *cmd)
 /* Datei p (OEM) oeffnen; arg: weitere Datei (Ablegen auf ein Programm) */
 static void open_file(const char *p, const char *arg)
 {
+    pv_hold();
     if (ext_is(p, progs)) {
         int q = 0;                              /* Leerzeichen im Pfad   */
         const char *s;
@@ -2390,9 +2408,9 @@ static int fmt_start(void)              /* 0 = laeuft                     */
     static WORD hh[2];
     static struct fapi_thread t;
     WORD old, r;
-    scopy(line, "C:\\DOS\\FORMAT.EXE ?: /BACKUP", sizeof(line));
+    scopy(line, "C:\\DOS\\COMMAND\\FORMAT.EXE ?: /BACKUP", sizeof(line));
     line[0] = (char)('A' + startdrv());
-    line[18] = (char)('A' + ff.drv);
+    line[26] = (char)('A' + ff.drv);
     if (ff.cap) {
         scat(line, " /F:", sizeof(line));
         utoa_(line + slen(line), ff.cap);
@@ -2627,7 +2645,7 @@ static void set_drive(short d)
     }
     if (!FAPI_FAILED(DosQFSInfo(d, &fs)) && fs.bsize == 2048 && !fs.sectors) {
         err("Keine Dateien auf dieser CD (Audio-CD?). Abspielen mit dem CD-Spieler "
-            "oder der Medienwiedergabe.");
+            "oder dem Medienplayer.");
         return;
     }
     if (FAPI_FAILED(DosSelectDisk(d))) {
@@ -3233,18 +3251,312 @@ static long listproc(HWND h, WORD m, WORD wp, DWORD lp)
 }
 
 /* ---- Verzeichnisfenster (MDI-Kinder) -------------------------------------- */
+/* ---- Vorschaubilder von Filmen (docs/MEDIEN.md) ----------------------------
+   Das Bild holt THUMB.EXE im Hintergrund; hier wird nur gewartet, gezeichnet
+   und die letzten Bilder aufgehoben. Der Zeitgeber laeuft nur, solange
+   etwas zu tun ist. */
+static const char pvext[] = "MPG MPEG MPE M1V DAT AVI DIVX MP4 MOV M4V MKV WEBM QT 3GP F4V "
+                            "FLV TS M2TS MTS WMV ASF OGV OGM VOB M2V RM RMVB RA MXF";
+static struct pvent {
+    WORD seg, off, fmt, used;                   /* seg 0 = leer          */
+    WORD date, time;
+    DWORD size;
+    char path[FAPI_PATHLEN];
+} pve[8];
+static WORD pvpid, pvold, pvuse;          /* THUMB: PID, 0 = keins; beendetes */
+static struct pvent *pvjob;
+static short pvnew;                             /* Auswahl hat gewechselt */
+static short pvsel;                             /* ... seit dem letzten pv_tick */
+#define PVT(p) ((struct thumb __far *)MK_FP((p)->seg, (p)->off))
+
+static void pv_films(void)
+{
+    WORD i;
+    short n = 0;
+    for (i = 0; i < nent && !n; i++)
+        if (!(de[i].attr & 0x10)) {
+            fcpy(tmpn, DNAME(i), sizeof(tmpn));
+            n = ext_is(tmpn, pvext);
+        }
+    if (n != films) {
+        films = n;
+        if (hprev)
+            layout();
+    }
+}
+static void pv_kick(void)
+{
+    if (!pvon || !films || pvnew || wof(active()) != W)
+        return;
+    pvnew = pvsel = 1;
+    GuiSetTimer(hmain, PV_TIMER, 400);          /* erst, wenn er verweilt */
+}
+/* ausgewaehlter Film des Fensters W -> path2, sonst 0 */
+static int pv_sel(void)
+{
+    if (!pvon || !films || kind || view || lcur >= nent || (de[lcur].attr & 0x10))
+        return 0;
+    full(path2, lcur);
+    return ext_is(path2, pvext);
+}
+static struct pvent *pv_find(void)              /* Bild zu path2         */
+{
+    short i;
+    WORD k;
+    for (i = 0; i < 8; i++) {
+        struct pvent *p = &pve[i];
+        if (!p->seg || p->size != de[lcur].size || p->date != de[lcur].date ||
+            p->time != de[lcur].time || p->fmt != GuiVideoFormat(&k))
+            continue;
+        for (k = 0; path2[k] && path2[k] == p->path[k]; k++)
+            ;
+        if (path2[k] == p->path[k])
+            return p;
+    }
+    return 0;
+}
+static void pv_free(struct pvent *p)
+{
+    if (p->seg)
+        DosFreeSeg(p->seg);
+    p->seg = 0;
+}
+static int pv_lives(WORD pid)                   /* laeuft dieses THUMB?  */
+{
+    struct fapi_proc q;
+    return pid && !FAPI_FAILED(DosProc(PROC_INFO, pid - 1, &q)) && q.state &&
+           q.name[0] == 'T' && q.name[1] == 'H' && q.name[2] == 'U';
+}
+static void pv_stop(void)                       /* THUMB beenden         */
+{
+    struct fapi_proc q;
+    if (!pvpid)
+        return;
+    if (pv_lives(pvpid)) {
+        DosProc(PROC_KILL, pvpid - 1, &q);
+        pvold = pvpid;                          /* geht erst nach seinem */
+    }                                           /* laufenden Aufruf      */
+    pvpid = 0;
+    if (pvjob)
+        pv_free(pvjob);
+    pvjob = 0;
+}
+/* gleich startet ein Programm: es soll das Laufwerk fuer sich haben, die
+   Vorschau beginnt spaeter noch einmal */
+static void pv_hold(void)
+{
+    if (!pvjob)
+        return;
+    pv_stop();
+    pvnew = 1;
+    GuiSetTimer(hmain, PV_TIMER, 3000);
+}
+static void pv_start(void)                      /* fuer path2            */
+{
+    struct pvent *p = &pve[0];
+    struct thumb __far *t;
+    WORD i, id, fmt = GuiVideoFormat(&id);
+    char nm[24], cmd[48];
+    if (!fmt)
+        return;
+    for (i = 0; i < 8; i++) {                   /* leer oder am laengsten nicht gebraucht */
+        if (!pve[i].seg) {
+            p = &pve[i];
+            break;
+        }
+        if (pvuse - pve[i].used > pvuse - p->used)
+            p = &pve[i];
+    }
+    pv_free(p);
+    p->off = ((TH_W * ((fmt + 7) >> 3) + 3) & ~3U) * TH_H;
+    scopy(nm, "\\SHAREMEM\\WFV", sizeof(nm));
+    utoa_(nm + 13, DosQTicks());                /* eigener Name je Auftrag */
+    p->seg = DosAllocShrSeg(p->off + sizeof(struct thumb), nm);
+    if (FAPI_FAILED(p->seg)) {
+        p->seg = 0;
+        return;
+    }
+    t = PVT(p);
+    t->size = sizeof(struct thumb);
+    t->fmt = fmt;
+    for (i = 0; path2[i]; i++)
+        t->path[i] = p->path[i] = path2[i];
+    p->path[i] = 0;
+    p->fmt = fmt;
+    p->size = de[lcur].size;
+    p->date = de[lcur].date;
+    p->time = de[lcur].time;
+    p->used = ++pvuse;
+    scopy(cmd, "C:\\DOS\\SYSTEM\\THUMB.EXE ", sizeof(cmd));
+    cmd[0] = (char)('A' + startdrv());
+    scat(cmd, nm + 10, sizeof(cmd));
+    scat(cmd, " ", sizeof(cmd));
+    utoa_(cmd + slen(cmd), p->off);
+    i = DosExecPgm(cmd, EXEC_DETACH | EXEC_PID);
+    if (FAPI_FAILED(i) || !(i & EXEC_PIDRET)) {
+        t->state = TH_FAIL;
+        return;
+    }
+    pvpid = i & ~EXEC_PIDRET;
+    pvjob = p;
+}
+static void pv_tick(void)
+{
+    struct dw *w = wof(active());
+    struct pvent *p;
+    int want;
+    if (!w) {
+        GuiKillTimer(hmain, PV_TIMER);
+        pvnew = 0;
+        pv_stop();
+        return;
+    }
+    W = w;
+    want = pv_sel();
+    p = want ? pv_find() : 0;
+    if (pvjob) {
+        if (PVT(pvjob)->state == TH_WAIT &&
+            !pv_lives(pvpid) &&
+            PVT(pvjob)->state == TH_WAIT)       /* nicht gerade eben fertig */
+            PVT(pvjob)->state = TH_FAIL;        /* ohne Ergebnis zu Ende */
+        if (PVT(pvjob)->state != TH_WAIT) {
+            pvpid = 0;
+            pvjob = 0;
+            pvnew = 1;
+        } else if (p != pvjob)
+            pv_stop();                          /* inzwischen woanders   */
+    }
+    if (p && pvsel && PVT(p)->state == TH_FAIL) {
+        pv_free(p);                             /* neu ausgewaehlt: noch ein  */
+        p = 0;                                  /* Versuch                    */
+    }
+    pvsel = 0;
+    if (want && !p && pv_lives(pvold)) {        /* nie zwei nebeneinander: am */
+        pvnew = 1;                              /* Netzlaufwerk teilen sie    */
+        GuiSetTimer(hmain, PV_TIMER, 200);      /* sich jeden Auftrag         */
+        return;
+    }
+    pvold = 0;
+    if (want && !p) {
+        pv_start();
+        pvnew = 1;
+    } else if (p)
+        p->used = ++pvuse;
+    if (pvnew)
+        GuiInvalidateRect(hprev, 0, 1);
+    pvnew = 0;
+    if (pvjob)
+        GuiSetTimer(hmain, PV_TIMER, 200);
+    else
+        GuiKillTimer(hmain, PV_TIMER);
+}
+static void pv_end(void)
+{
+    short i;
+    pv_stop();
+    for (i = 0; i < 8; i++)
+        pv_free(&pve[i]);
+}
+static void pv_toggle(void)
+{
+    struct dw *ow = W;
+    short k;
+    pvon = !pvon;
+    if (!pvon)
+        pv_end();
+    for (k = 0; k < NWIN; k++)
+        if (dws[k].h) {
+            W = &dws[k];
+            layout();
+            pv_kick();
+        }
+    W = ow;
+    menu_marks();
+}
+static void pv_paint(HWND h)
+{
+    PAINTSTRUCT ps;
+    HDC dc = GuiBeginPaint(h, &ps);
+    struct pvent *p;
+    struct thumb __far *t;
+    GUIVIDEO v;
+    RECT r;
+    POINT f;
+    WORD s;
+    short n;
+    if (pv_sel()) {
+        p = pv_find();
+        GuiGetClientRect(h, &r);
+        GuiSetBkMode(dc, TRANSPARENT);
+        an[0] = 0;
+        if (!p || PVT(p)->state == TH_WAIT) {
+            if (p == pvjob && wof(active()) == W)
+                scopy(an, "Vorschau...", sizeof(an));
+        } else if (PVT(p)->state != TH_OK) {
+            scopy(an, "Keine Vorschau", sizeof(an));
+            if (PVT(p)->err) {                  /* Grund: medlib.h, codstr.h  */
+                scat(an, " (", sizeof(an));
+                utoa_(an + slen(an), PVT(p)->err);
+                scat(an, ")", sizeof(an));
+            }
+        } else {
+            t = PVT(p);
+            f.x = (r.right - (short)t->w) / 2;
+            f.y = 5 + (TH_H - (short)t->h) / 2;
+            s = p->seg;
+            if (GuiVideoOpen(&v, h, t->w, t->h, t->fmt, t->pitch, t->h, 1, 1, &s, 1)) {
+                GuiVideoRect(&v, f.x, f.y, t->w, t->h);
+                GuiVideoPaint(&v, dc);
+                GuiVideoClose(&v);
+            }
+            utoa_(an, t->vw);
+            scat(an, "\xD7", sizeof(an));
+            utoa_(an + slen(an), t->vh);
+            if (t->ms) {
+                DWORD x = t->ms;                /* ohne 32-Bit-Division  */
+                WORD sec = 0, min = 0;
+                while (x >= 60000UL) { x -= 60000UL; min++; }
+                while (x >= 1000) { x -= 1000; sec++; }
+                scat(an, "  ", sizeof(an));
+                utoa_(an + slen(an), min);
+                n = slen(an);
+                an[n] = ':';
+                two(an + n + 1, sec);
+                an[n + 3] = 0;
+            }
+        }
+        n = (short)LOWORD(GuiGetTextExtent(dc, an, slen(an)));
+        GuiTextOut(dc, n < r.right ? (r.right - n) / 2 : 2, 5 + TH_H + 4, an, slen(an));
+    }
+    GuiEndPaint(h, &ps);
+}
+static long pvproc(HWND h, WORD m, WORD wp, DWORD lp)
+{
+    struct dw *ow = W;
+    if (m == WM_PAINT && (W = wof(GuiGetParent(h))) != 0) {
+        pv_paint(h);
+        W = ow;
+        return 0;
+    }
+    W = ow;
+    return GuiDefWindowProc(h, m, wp, lp);
+}
+
 static void layout(void)
 {
     RECT r;
+    short ph;
     GuiGetClientRect(W->h, &r);
     if (kind || view == 2) {
         GuiShowWindow(htree, SW_HIDE);
+        GuiShowWindow(hprev, SW_HIDE);
         GuiMoveWindow(hlist, 0, 0, r.right, r.bottom, 1);
         GuiShowWindow(hlist, SW_SHOW);
         return;
     }
     if (view == 1) {
         GuiShowWindow(hlist, SW_HIDE);
+        GuiShowWindow(hprev, SW_HIDE);
         GuiMoveWindow(htree, 0, 0, r.right, r.bottom, 1);
         GuiShowWindow(htree, SW_SHOW);
         return;
@@ -3253,7 +3565,11 @@ static void layout(void)
         split = (short)((WORD)W->x_ratio * (WORD)r.right / 64);
     if (split > r.right - 30) split = r.right - 30;
     if (split < 20) split = 20;
-    GuiMoveWindow(htree, 0, 0, split, r.bottom, 1);
+    ph = pvon && films && r.bottom > PVH + 80 && split >= 80 ? PVH : 0;
+    GuiMoveWindow(htree, 0, 0, split, r.bottom - ph, 1);
+    if (ph)
+        GuiMoveWindow(hprev, 0, r.bottom - ph, split, ph, 1);
+    GuiShowWindow(hprev, ph ? SW_SHOW : SW_HIDE);
     GuiMoveWindow(hlist, split + SPW, 0, r.right - split - SPW, r.bottom, 1);
     GuiShowWindow(htree, SW_SHOW);
     GuiShowWindow(hlist, SW_SHOW);
@@ -3366,7 +3682,8 @@ static void new_window(const char *dir)
     d->x_tp = MK_FP(seg, TP_OFF);
     d->x_de = MK_FP(seg, DE_OFF);
     d->x_dp = MK_FP(seg, DP_OFF);
-    d->x_ht = d->x_hl = d->x_lastf = 0;
+    d->x_ht = d->x_hl = d->x_hp = d->x_lastf = 0;
+    d->x_film = 0;
     d->x_ntn = d->x_ntp = d->x_tsel = d->x_ttop = 0;
     d->x_nent = d->x_npool = d->x_lcur = d->x_lanch = d->x_ltop = 0;
     d->x_tvis = d->x_lrows = d->x_lcols = 1;
@@ -3407,6 +3724,8 @@ static void new_window(const char *dir)
                             0, 0, 180, 200, d->h, ID_BAUM, 0);
     hlist = GuiCreateWindow(0, "DListe", 0, WS_CHILD | WS_BORDER | WS_VSCROLL | WS_HSCROLL,
                             185, 0, 300, 200, d->h, ID_LISTE, 0);
+    hprev = GuiCreateWindow(0, "DVorschau", 0, WS_CHILD | WS_BORDER,
+                            0, 200, 180, 100, d->h, ID_VORSCHAU, 0);
     layout();
     if (srch) {
         GuiSetFocus(hlist);
@@ -3441,6 +3760,7 @@ static void menu_marks(void)
         chk(IDM_BYNAME + k, sortby == k);
     chk(IDM_DRIVEBAR, dbar);
     chk(IDM_STATUSBAR, sbar);
+    chk(IDM_PREVIEW, pvon);
     chk(IDM_MINONRUN, minrun);
     chk(IDM_SAVESET, saveset);
     chk(IDM_PLUSES, pluses);
@@ -3503,7 +3823,7 @@ static void save_settings(void)
     iset("Ansicht", vmode); iset("Angaben", vflags); iset("Sortierung", sortby);
     iset("Typen", iflags); iset("Bestaetigen", conf); iset("Laufwerkleiste", dbar);
     iset("Statusleiste", sbar); iset("Symbol", minrun); iset("Speichern", saveset);
-    iset("Kennzeichnen", pluses);
+    iset("Kennzeichnen", pluses); iset("Filmvorschau", pvon);
     GuiWriteProfile(ini, "Einstellungen", "Muster", incl);
     if (!GuiIsIconic(hmain)) {
         GuiGetWindowRect(hmain, &r);
@@ -3543,7 +3863,7 @@ static void load_settings(void)
     vmode = iget("Ansicht", 1); vflags = iget("Angaben", 15); sortby = iget("Sortierung", 0);
     iflags = iget("Typen", 15); conf = iget("Bestaetigen", 31); dbar = iget("Laufwerkleiste", 1);
     sbar = iget("Statusleiste", 1); minrun = iget("Symbol", 0); saveset = iget("Speichern", 1);
-    pluses = iget("Kennzeichnen", 0);
+    pluses = iget("Kennzeichnen", 0); pvon = iget("Filmvorschau", 1);
     if (vmode > 2) vmode = 1;
     if (sortby > 4) sortby = 0;
     GuiGetProfile(ini, "Einstellungen", "Muster", "*.*", incl, sizeof(incl));
@@ -3762,6 +4082,7 @@ static void frame_cmd(HWND h, WORD id)
     case IDM_CONFIRM: dlg_confirm(); return;
     case IDM_DRIVEBAR: dbar = !dbar; frame_layout(); menu_marks(); return;
     case IDM_STATUSBAR: sbar = !sbar; frame_layout(); menu_marks(); return;
+    case IDM_PREVIEW: pv_toggle(); return;
     case IDM_MINONRUN: minrun = !minrun; menu_marks(); return;
     case IDM_SAVESET: saveset = !saveset; menu_marks(); return;
     case IDM_SAVENOW: save_settings(); return;
@@ -3833,6 +4154,13 @@ static long frameproc(HWND h, WORD m, WORD wp, DWORD lp)
     case WM_INITMENUPOPUP:
         menu_marks();
         break;
+    case WM_TIMER:
+        if (wp == PV_TIMER) {
+            pv_tick();
+            W = ow;
+            return 0;
+        }
+        break;
     case WM_COMMAND:
         if (wp >= IDM_OPEN && wp < ID_FIRST) {
             frame_cmd(h, wp);
@@ -3847,6 +4175,7 @@ static long frameproc(HWND h, WORD m, WORD wp, DWORD lp)
         GuiDestroyWindow(h);
         return 0;
     case WM_DESTROY:
+        pv_end();
         GuiPostQuitMessage(0);
         return 0;
     }
@@ -3925,6 +4254,7 @@ static void make_menus(void)
     ap(m, 0, 0);
     ap(m, IDM_DRIVEBAR, "Lauf&werkleiste");
     ap(m, IDM_STATUSBAR, "Status&leiste");
+    ap(m, IDM_PREVIEW, "&Filmvorschau");
     ap(m, 0, 0);
     ap(m, IDM_MINONRUN, "&Symbol nach Programmstart");
     ap(m, IDM_SAVESET, "&Einstellungen beim Beenden speichern");
@@ -4021,6 +4351,7 @@ void main(void)
     GuiRegisterClass("Dateien", frameproc, CS_DBLCLKS, GuiGetStockObject(LTGRAY_BRUSH), 0, 0);
     GuiRegisterClass("DFenster", dirproc, 0, GuiGetStockObject(LTGRAY_BRUSH), 0, 0);
     GuiRegisterClass("DBaum", treeproc, CS_DBLCLKS, GuiGetStockObject(WHITE_BRUSH), 0, 0);
+    GuiRegisterClass("DVorschau", pvproc, 0, GuiGetStockObject(LTGRAY_BRUSH), 0, 0);
     GuiRegisterClass("DListe", listproc, CS_DBLCLKS, GuiGetStockObject(WHITE_BRUSH), 0, 0);
     tpen = GuiCreatePen(0, 1, RGB(128, 128, 128));
     ybrush = GuiCreateSolidBrush(RGB(255, 255, 0));

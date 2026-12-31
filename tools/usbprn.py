@@ -3,8 +3,7 @@
 """Bildet einen USB-Drucker fuer QEMU nach (usbredir-Protokoll), Pruefmittel
 fuer USBPRINT.SYS (docs/USB.md "Pruefung").
 
-  usbprn.py PORT AUSGABE [hs] [xhci]   hs = High-Speed (EHCI), xhci = am xHCI
-                                       (dort verlangt QEMU 64-Bit-Kennungen)
+  usbprn.py PORT AUSGABE [hs]        hs = High-Speed (EHCI, xHCI)
   qemu ... -chardev socket,id=c,host=127.0.0.1,port=PORT \\
            -device usb-redir,chardev=c,bus=u.0
 
@@ -12,8 +11,7 @@ Der Drucker schreibt alles nach AUSGABE. Ein Wort an PORT+1 steuert ihn,
 die Antwort ist die Zahl der gedruckten Bytes: stall (nimmt nichts), go,
 slow, paper (kein Papier), ok, unplug, plug, stat."""
 import socket,struct,sys,threading,time
-port=int(sys.argv[1]); outf=open(sys.argv[2],'wb'); hs='hs' in sys.argv[3:]; X='xhci' in sys.argv[3:]
-KOPF,BULK='<IIQ' if X else '<III','<BBHIH' if X else '<BBHI'
+port=int(sys.argv[1]); outf=open(sys.argv[2],'wb'); hs=len(sys.argv)>3
 MP=512 if hs else 64
 DEV=struct.pack('<BBHBBBBHHHBBBB',18,1,0x200 if hs else 0x110,0,0,0,64,0x3f0,0x1234,0x100,1,2,3,1)
 CFG=struct.pack('<BBHBBBBB',9,2,32,1,1,0,0xc0,0)+struct.pack('<BBBBBBBBB',9,4,0,0,2,7,1,2,0)+\
@@ -25,9 +23,10 @@ STR={0:struct.pack('<BBH',4,3,0x409)}
 for i,s in ((1,'HP'),(2,'LaserJet 4'),(3,'X1')):
     b=s.encode('utf-16le'); STR[i]=bytes([len(b)+2,3])+b
 mode='go'; paper=0x18; conn=None; lk=threading.Lock(); pend=[]; tot=0; cfg=0
+HD='<IIQ'                              # 64-Bit-Nummern, ohne die nimmt xHCI in QEMU nichts
 def send(t,i,b):
     with lk:
-        try: conn.sendall(struct.pack(KOPF if t else '<III',t,len(b),i)+b)
+        try: conn.sendall(struct.pack(HD if t else '<III',t,len(b),i)+b)
         except Exception as e: print('send',e,flush=True)
 def plug():
     n=lambda f,l: bytes((f(k) for k in range(l)))
@@ -36,11 +35,10 @@ def plug():
     mps=[0]*32; mps[0]=mps[16]=64; mps[1]=mps[18]=MP
     send(5,0,bytes(ty)+bytes(32)+bytes(32)+struct.pack('<32H',*mps))
     send(1,0,struct.pack('<BBBBHHH',2 if hs else 1,0,0,0,0x3f0,0x1234,0x100))
-def bulk(ep,st,ln,sid): return struct.pack(BULK,ep,st,ln&65535,sid,*([ln>>16] if X else []))
 def done(i,ep,ln,sid,data):
     global tot
     outf.write(data); outf.flush(); tot+=len(data)
-    send(101,i,bulk(ep,0,ln,sid))
+    send(101,i,struct.pack('<BBHIH',ep,0,ln&0xFFFF,sid,ln>>16))
 def ctl():
     global mode,paper
     s=socket.socket(); s.setsockopt(socket.SOL_SOCKET,socket.SO_REUSEADDR,1); s.bind(('127.0.0.1',port+1)); s.listen(5)
@@ -50,30 +48,27 @@ def ctl():
             mode=m
         elif m=='paper': paper=0x38
         elif m=='ok': paper=0x18
-        elif m=='unplug':              # erst nichts mehr nehmen: QEMU verwirft sonst
-            alt=mode; mode='stall'; time.sleep(.5)      # Quittungen, die es noch nicht
-            with lk2: pend.clear(); send(2,0,b'')       # weitergegeben hat
-            mode=alt
+        elif m=='unplug': send(2,0,b'')
         elif m=='plug': plug()
         c.sendall(b'%d\n'%tot); c.close()
 def worker():                          # Drucker nimmt Pakete einzeln der Reihe nach
     while 1:
-        with lk2:
-            p=pend.pop(0) if pend and mode!='stall' else None
-            if p: done(*p)
+        with lk2: p=pend.pop(0) if pend and mode!='stall' else None
         if p is None: time.sleep(.0005); continue
+        done(*p)
         if mode=='slow': time.sleep(.01)
 lk2=threading.Lock()
 threading.Thread(target=worker,daemon=True).start()
 threading.Thread(target=ctl,daemon=True).start()
 s=socket.socket(); s.setsockopt(socket.SOL_SOCKET,socket.SO_REUSEADDR,1); s.bind(('127.0.0.1',port)); s.listen(1)
 conn,_=s.accept(); f=conn.makefile('rb')
-send(0,0,b'fakeprn'.ljust(64,b'\0')+struct.pack('<I',(1<<1)|(1<<4)|(3<<5 if X else 0)))
-t0=time.time(); k='<III'
+send(0,0,b'fakeprn'.ljust(64,b'\0')+struct.pack('<I',(1<<1)|(1<<4)|(1<<5)|(1<<6)))
+t0=time.time(); hi=0
 while 1:
-    h=f.read(struct.calcsize(k))
-    if len(h)<struct.calcsize(k): break
-    t,l,i=struct.unpack(k,h); k=KOPF; b=f.read(l)
+    n=16 if hi else 12
+    h=f.read(n)
+    if len(h)<n: break
+    t,l,i=struct.unpack(HD if hi else '<III',h); hi=1; b=f.read(l)
     if t==0: plug()
     elif t==6: cfg=b[0]; send(8,i,bytes([0,cfg]))
     elif t==7: send(8,i,bytes([0,cfg]))
@@ -82,7 +77,7 @@ while 1:
     elif t==21:
         with lk2:
             n=[p for p in pend if p[0]==i]
-            for p in n: pend.remove(p); send(101,i,bulk(p[1],1,0,p[3]))
+            for p in n: pend.remove(p); send(101,i,struct.pack('<BBHIH',p[1],1,0,p[3],0))
         print('%.1f cancel %d %s'%(time.time()-t0,i,bool(n)),flush=True)
     elif t==100:
         ep,rq,rt,st,v,x,ln=struct.unpack('<BBBBHHH',b[:10]); r=None
@@ -96,8 +91,8 @@ while 1:
         r2=(r or b'')[:ln]
         send(100,i,struct.pack('<BBBBHHH',ep,rq,rt,4 if r is None else 0,v,x,len(r2) if rt&0x80 else ln)+(r2 if rt&0x80 else b''))
     elif t==101:
-        n=struct.calcsize(BULK); ep,st,ln,sid,*hi=struct.unpack(BULK,b[:n]); ln+=(hi+[0])[0]<<16
+        ep,st,ln,sid=struct.unpack('<BBHI',b[:8]); ln+=struct.unpack('<H',b[8:10])[0]<<16
         if ep&0x80: pass            # IN: nichts zu sagen
-        else: pend.append((i,ep,ln,sid,b[n:]))
+        else: pend.append((i,ep,ln,sid,b[10:]))
     elif t==3: print('%.1f reset'%(time.time()-t0),flush=True)
     else: print('typ',t,l,flush=True)

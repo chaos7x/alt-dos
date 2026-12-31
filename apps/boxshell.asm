@@ -129,7 +129,7 @@ next:   cmp     byte [owncm], 0
         jc      .c1
         mov     si, t_kauto
         cmp     byte [mdos_miss], 0     ; setzt die AUTOEXEC.BAT den PATH
-        je      .kk                     ; ohne \DOS\MDOS: ueber BOXAUTO.BAT,
+        je      .kk                     ; ohne sie: ueber BOXAUTO.BAT,
         mov     si, t_kbox              ; die es danach wieder anhaengt
 .kk:    call    copystr
         mov     byte [kauto], 1
@@ -1054,7 +1054,7 @@ other_dos:
         mov     al, ';'
         stosb
 .noname:
-        mov     si, t_path + 5          ; X:\DOS\MDOS;X:\DOS
+        mov     si, t_path + 5          ; X:\DOS\MDOS;X:\DOS\COMMAND
         call    copyz
 .r:     ret
 
@@ -1704,7 +1704,8 @@ old21     dd 0
 dbuf      times 32 db 0
 old2f     dd 0
 
-t_path    db "PATH=X:\DOS\MDOS;X:\DOS", 0
+t_path    db "PATH=X:\DOS\MDOS;X:\DOS\COMMAND", 0
+T_PLEN    equ     $ - t_path - 6         ; ohne "PATH=" und die Null
 t_nls     db "NLSPATH=X:\DOS\MDOS", 0
           db "LANG=DE", 0
           db "DIRCMD=/OGN", 0           ; DIR: Verzeichnisse zuerst (wie /O)
@@ -1743,7 +1744,7 @@ t_bscom   db "\COMMAND.COM", 0
 t_kauto   db "/K ", 0
 t_autoexec db "X:\AUTOEXEC.BAT", 0
 t_kbox    db "/K X:\DOS\MDOS\BOXAUTO.BAT ", 0   ; ruft die AUTOEXEC.BAT
-t_bpath   db " X:\DOS\MDOS", 0                   ; und stellt das vor PATH
+t_bpath   db " X:\DOS\MDOS X:\DOS\COMMAND", 0    ; und stellt das vor PATH
 t_hello   db "DOS-Box von AT-DOS ", ATDOS_VER, " (FreeDOS-Kern, FreeCOM) - EXIT beendet die Box.", 13, 10
           db "H", 84h, "ngt sie: Strg+Alt+Ende bricht sie ab.", 13, 10, "$"
 t_hello2  db "DOS-Box von AT-DOS ", ATDOS_VER, " - EXIT beendet die Box.", 13, 10
@@ -1756,13 +1757,14 @@ notfd     db 0
 nok       db 0                          ; 1: COMMAND.COM ohne /K
 nstart    db 0                          ; 1: Notstart (F5) - ohne INI/AUTOEXEC
 mdos_miss db 0                          ; 1: PATH der AUTOEXEC.BAT ohne \DOS\MDOS
+                                        ; oder \DOS\COMMAND
 owncm     db 0                          ; 1: eigener Kern ATDOSCM.SYS
 a4409     dw 08C2h                      ; 4409h: MS-DOS 08C2h, PC DOS 48C2h
 t_prompt  db "PROMPT=$P$G", 0
 t_path2   db "PATH="
           times 60 db 0
 drvpos    dw t_mdos+5, t_setver, t_path+5, t_path+17, t_comspec, t_cmd+1
-          dw t_autoexec, t_ini, t_nls+8, t_kbox+3, t_bpath+1, 0
+          dw t_autoexec, t_ini, t_nls+8, t_kbox+3, t_bpath+1, t_bpath+13, 0
 pblock    dw 0                          ; Umgebung erben
 pb_tail   dw tail, 0
 pb_fcb1   dw fcb, 0
@@ -1780,12 +1782,13 @@ rdbuf     equ envbuf                    ; Lesepuffer, vor dem Aufbau der Umgebun
 ; ---- nur beim Start (ab_merge), danach frei bis auf die Umgebung ---------
           align 16
 menv:
-; X:\DOS\MDOS vor AB_VAL stellen: ein PATH aus der AUTOEXEC.BAT ersetzt
+; X:\DOS\MDOS;X:\DOS\COMMAND vor AB_VAL stellen: ein PATH aus der AUTOEXEC.BAT ersetzt
 ; den der Box ganz, dann fanden COMMAND, COMMAND4, MEM usw. nichts mehr
 ; (vom Nutzer gemeldet); vorn, weil in X:\DOS das MEM von AT-DOS liegt,
-; das in der Box nicht laeuft. Steht es schon drin, nimmt ab_dedup die zweite
+; das in der Box nicht laeuft (seit 6.10 in X:\DOS\COMMAND, dort auch die
+; gebundenen Programme fuer beide Welten). Steht es schon drin, nimmt ab_dedup die zweite
 ; Nennung wieder heraus.
-ab_mdos:                                ; X:\DOS\MDOS; vor AB_VAL
+ab_mdos:                                ; X:\DOS\MDOS;X:\DOS\COMMAND; vor AB_VAL
         push    es
         push    ds
         pop     es
@@ -1794,18 +1797,18 @@ ab_mdos:                                ; X:\DOS\MDOS; vor AB_VAL
         je      .f
         inc     si
         jmp     .e
-.f:     cmp     si, AB_VAL + AB_VSZ - 13
+.f:     cmp     si, AB_VAL + AB_VSZ - T_PLEN - 2
         jae     .r
         mov     cx, si
         sub     cx, AB_VAL
         inc     cx                      ; mit der Null
-        lea     di, [si + 12]
-        std                             ; 12 Byte nach hinten schieben
+        lea     di, [si + T_PLEN + 1]
+        std                             ; nach hinten schieben
         rep     movsb
         cld
         mov     di, AB_VAL
-        mov     bx, t_path + 5          ; "X:\DOS\MDOS" (Laufwerk gesetzt)
-        mov     cx, 11
+        mov     bx, t_path + 5          ; Laufwerke sind schon gesetzt
+        mov     cx, T_PLEN
 .c:     mov     al, [cs:bx]
         stosb
         inc     bx
@@ -1911,16 +1914,19 @@ ab_skipws:
 .r:     ret
 
 ; Neuer PATH an DS:SI (roh): ohne %PATH% bestimmt er allein, ob X:\DOS\MDOS
-; nach der AUTOEXEC.BAT noch im PATH steht (mdos_miss); SI bleibt
+; und X:\DOS\COMMAND nach der AUTOEXEC.BAT noch im PATH stehen (mdos_miss); SI bleibt
 ab_pchk:
         mov     dx, k_ppath
         call    ab_find
         jnc     .r                      ; %PATH% darin: erbt den Stand
-        mov     byte [cs:mdos_miss], 0
+        mov     byte [cs:mdos_miss], 1
         mov     dx, k_mdos
         call    ab_find
-        jnc     .r
-        mov     byte [cs:mdos_miss], 1
+        jc      .r
+        mov     dx, k_comd
+        call    ab_find
+        jc      .r
+        mov     byte [cs:mdos_miss], 0
 .r:     ret
 
 ab_find:                                ; CS:DX (gross) in DS:SI? CF = 0: ja
@@ -1955,6 +1961,7 @@ ab_find:                                ; CS:DX (gross) in DS:SI? CF = 0: ja
 
 k_ppath db "%PATH%", 0
 k_mdos  db "\DOS\MDOS", 0
+k_comd  db "\DOS\COMMAND", 0
 
 ab_up:  cmp     al, 'a'                 ; AL gross
         jb      .r

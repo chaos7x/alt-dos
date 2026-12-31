@@ -1,9 +1,14 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 /*
- * FM-Synthese (OPL2/OPL3): eigene Instrumente, Schlagzeug und Verwaltung der
- * Stimmen. Eingebunden von midiplay.h (PLAY.EXE) und in der 7.x auch von der
- * Medienwiedergabe (kernel7/gui/midi.c).
+ * fmsynth.h - MIDI auf dem OPL: 16 Klangfamilien nach General MIDI (Programm /
+ * 8), ein kleines Schlagzeug auf Kanal 10, 9 (OPL2) oder 18 Stimmen (OPL3),
+ * die aelteste wird abgeloest. Zum Einbinden, fuer PLAY (midiplay.h) und die
+ * Medien-Bibliothek (medmidi.c), in der 7.x fuer kernel7/gui/midi.c; die
+ * Oberflaeche der 6.x hat fuer Win16-Programme dieselben Klaenge in
+ * gui/mmmidi.c.
  */
+#ifndef FMSYNTH_H
+#define FMSYNTH_H
 
 #ifdef FAPI32
 #define mul16(a, b)     ((unsigned long)(a) * (b))
@@ -171,8 +176,43 @@ static void all_off(unsigned ch)
             voice_off(v);
 }
 
-/* nach FmOpen: alle Stimmen frei */
-static void fm_init(int use3)
+/* MIDI-Nachricht an die FM-Stimmen (kernel7/gui/midi.c verteilt selbst) */
+#ifndef FM_NO_MSG
+static void fm_msg(unsigned char st, unsigned char d1, unsigned char d2)
+{
+    unsigned ch = st & 15;
+    d1 &= 127;
+    d2 &= 127;
+    switch (st & 0xF0) {
+    case 0x90:
+        if (d2) {
+            note_on(ch, d1, d2);
+            break;
+        }
+        /* Anschlag 0 = loslassen */
+    case 0x80:
+        note_off(ch, d1);
+        break;
+    case 0xB0:
+        if (d1 == 7)
+            vol[ch] = d2;
+        else if (d1 == 121)
+            vol[ch] = 100;
+        else if (d1 >= 120)
+            all_off(ch);
+        break;
+    case 0xC0:
+        prog[ch] = d1;
+        break;
+    }
+}
+#endif
+
+/* nach FmOpen. use3: OPL3-Betrieb einschalten (MIDI, 18 Stimmen). IMF-Musik ist
+   fuer den OPL2 geschrieben: im OPL3-Betrieb waeren ihre Kanaele stumm, weil
+   sie in C0h die Ausgaenge links/rechts (Bits 4-5) nicht setzt - dafuer
+   bleibt ein OPL3 im OPL2-Betrieb */
+static void fm_setup(int use3)
 {
     unsigned k;
     opl3 = use3 && (AudCaps() & AUDCAP_OPL3) != 0;
@@ -182,4 +222,9 @@ static void fm_init(int use3)
     fm(0x01, 0x20);                     /* Wellenformen erlaubt (OPL2)    */
     for (k = 0; k < 18; k++)
         vc[k].on = 0;
+    for (k = 0; k < 16; k++) {
+        prog[k] = 0;
+        vol[k] = 100;
+    }
 }
+#endif

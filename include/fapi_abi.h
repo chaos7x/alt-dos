@@ -206,7 +206,9 @@ struct fapi_comcfg {
 struct fapi_sysinfo {
     unsigned char  cpu;             /* 2 = 80286, 3 = 80386, 4 = 486+   */
     unsigned char  fpu;             /* Koprozessor: 0 keiner, 1 287,
-                                       2 387-Kern (287XL, 387)          */
+                                       2 387-Kern (287XL, 387), seit
+                                       6.10: 3 dazu SSE (XMM-Register
+                                       werden je Programm gesichert)    */
     unsigned char  vga;             /* VGA erkannt                      */
     unsigned char  model;           /* BIOS-Modellbyte F000:FFFE        */
     char           bios_date[9];    /* F000:FFF5, "MM/TT/JJ"            */
@@ -613,8 +615,9 @@ struct fapi_xcpt_info {
                                        FAPI_ERROR (nicht da)             */
 #define MODULE_NAME         3       /* CX = Kennung, DX = Puffer
                                        (FAPI_PATHLEN) -> voller Pfad;
-                                       Kennung 0 = eigenes NE-Programm
-                                       (6.6)                             */
+                                       Kennung 0 = eigenes Programm (NE
+                                       ab 6.6, FX ab 6.10; als DOS-
+                                       Programm FAPI_ERROR)              */
 struct fapi_procaddr {
     unsigned short mod;             /* Kennung                           */
     unsigned short ord;             /* Ordinalzahl, 0 = Name gilt        */
@@ -678,7 +681,7 @@ struct fapi_muxsem {
                                        letzte den Speicher. FAPI_ERROR
                                        (Name/Selektor/Task), FAPI_ERR_EXIST,
                                        FAPI_ERR_FULL (kein Speicher, LDT
-                                       voll, 32 im System)               */
+                                       voll; im System 32 mit Namen, 192 ohne) */
 #define SHRSEG_ALLOC        0       /* CX = Groesse (0 = 64 KB), DX =
                                        "\\SHAREMEM\\name" oder 0 (ohne
                                        Namen, nur zum Weitergeben); mit
@@ -2116,6 +2119,14 @@ struct fapi_fsinfo {
 #define FAPI_ERR_FIRST      0xFFF0
 
 #include "fapiver.h"                /* FAPI_VERSION                     */
+/* Textprogramme: seit 6.10 in \DOS\COMMAND, in der 7.x (noch) in \DOS */
+#ifdef FAPI32
+#define CMD_SUB             ""
+#define DOS_CMD             "\\DOS"
+#else
+#define CMD_SUB             "COMMAND\\"
+#define DOS_CMD             "\\DOS\\COMMAND"
+#endif
 #define FAPI_ARGLEN         128     /* Argumente bis 127 Zeichen (wie MS-DOS) */
 #define FAPI_PATHLEN        261     /* Pfade bis 260 Zeichen + Nullbyte */
 #define FAPI_CURDIRLEN      263     /* DosQCurDir-Puffer (FAPI_PATHLEN + 2) */

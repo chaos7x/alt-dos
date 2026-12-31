@@ -108,3 +108,6 @@ msgstr "Write error during the last step - the drive is damaged.\r\n"
 
 msgid "Zu viele fehlerhafte Cluster für die Umwandlung."
 msgstr "Too many bad clusters for the conversion."
+
+msgid "Das Laufwerk ist zu groß zum Umwandeln (höchstens 62 GB).\r\n"
+msgstr "The drive is too large to convert (at most 62 GB).\r\n"

@@ -152,10 +152,23 @@ static void m_poll(unsigned t, struct vmou *o)
 {
     int dx, dy;
     unsigned b, i, ch;
-    vs(VS_MOUSE, t, VM_DELTA, 0, 0);
+    b = vs(VS_MOUSE, t, VM_DELTA, 0, 0);
     dx = (short)ev[0];
     dy = (short)ev[1];
-    if (dx || dy) {
+    if (b == 1) {                       /* der Wirt nennt die Stelle (6.10) */
+        o->mcx += dx;
+        o->mcy += dy;
+        dx = o->x;
+        dy = o->y;
+        o->x = (short)ev[2];
+        o->y = (short)ev[3] >> 1;         /* 16 je Zeile -> 8              */
+        o->fx = o->fy = 0;
+        m_clip(o);
+        if (o->x != dx || o->y != dy) {
+            o->evp |= 1;
+            m_ptr(t, o);
+        }
+    } else if (dx || dy) {
         o->mcx += dx;
         o->mcy += dy;
         o->fx += dx * 8;

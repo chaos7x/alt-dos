@@ -334,7 +334,7 @@ static void to_log(const char *s, unsigned n, int own)
    durch eine Pipe, nie ueber die Befehlszeile */
 static int dom_ok(const char *u, const char *pw)
 {
-    static char c[] = "C:\\DOS\\SSHDOM.EXE";
+    static char c[] = "C:\\DOS\\COMMAND\\SSHDOM.EXE";
     static struct fapi_cwait w;
     unsigned hi[2], old, r, n;
     if (!*pw || mkpipe("I", NP_OUTBOUND, hi))

@@ -153,7 +153,7 @@ Calendar also reads files from Windows 3.1 (.CAL).
 
 @thema CALC Calculator
 @stichwort Scientific; Hexadecimal; Trigonometry
-Calculator multiplies before it adds and knows brackets. If you prefer to calculate step by step, switch that off in the “View” menu.
+Calculator multiplies before it adds and knows brackets: 3 + 4 * 5 is 23, (3 + 4) * 5 is 35.
 
 == Keys
 Enter, = :: result

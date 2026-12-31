@@ -1,0 +1,32 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# drivers/xhci.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "  XHCI.SYS: USBD.SYS fehlt (DEVICE=USBD.SYS davor)\n"
+msgstr "  XHCI.SYS: needs USBD.SYS (DEVICE=USBD.SYS first)\n"
+
+msgid "  XHCI.SYS: kein Platz zum Einblenden der Register\n"
+msgstr "  XHCI.SYS: no room to map the registers\n"
+
+msgid "  XHCI.SYS: kein Speicher\n"
+msgstr "  XHCI.SYS: no memory\n"
+
+msgid "  USB-Host xHCI (PCI "
+msgstr "  USB-Host xHCI (PCI "
+
+msgid " Anschlüsse"
+msgstr " ports"
+
+msgid " (BIOS gibt ihn nicht frei)"
+msgstr " (BIOS does not release it)"
+
+msgid "  XHCI.SYS: kein xHCI-Controller gefunden\n"
+msgstr "  XHCI.SYS: no xHCI controller found\n"
+
+msgid "  XHCI.SYS: IRQ belegt, Abfragebetrieb\n"
+msgstr "  XHCI.SYS: IRQ in use, polling mode\n"
+
+msgid "USB-3.0-Host (xHCI)"
+msgstr "USB-3.0-Host (xHCI)"
+
+msgid ") an "
+msgstr ") at "

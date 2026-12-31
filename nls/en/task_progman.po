@@ -46,6 +46,9 @@ msgstr "CD Player"
 msgid "Medienwiedergabe"
 msgstr "Media Player"
 
+msgid "Medienplayer"
+msgstr "Media Player"
+
 msgid "Kartei\000\000"
 msgstr "Cardfile"
 

@@ -39,6 +39,7 @@ teilen sich Zwischendateien).
 | `fat/alle.sh` | Schreibfehler auf Diskette, lange Namen, volle und beschädigte FAT, 4-GB-Grenze (`F32=0` für 5.x) | QEMU |
 | `ifs/el.sh` | ext2/ext3 schreibend, Bezeichnung, CD | QEMU |
 | `ifs/hl.sh` | HPFS: volle Platte, volle Verzeichnisse | QEMU |
+| `ifs/gross.sh NAME`, `ifs/gross2.sh NAME` | HPFS bis 64 GB: FORMAT, Baum hin und zurück, CHKDSK (`TREIBER=ahci`, `MB=`); Start hinter 32 GB, CONVERT, UGROW; die Platten belegen nur wenig | QEMU |
 | `ifs/hpfs.sh` | CONVERT FAT16 -> HPFS -> FAT16, FORMAT, CHKDSK /F | QEMU |
 | `ifs/xl.sh` | exFAT mit 5-GB-Datei, Bau mit `EXFAT_RW=1` | QEMU |
 | `chk/fl.sh`, `el.sh`, `hl.sh`, `gl.sh`, `rl.sh`, `wl.sh`, `fr.sh` | CHKDSK, CONVERT, DEFRAG, FORMAT, UNDELETE auf beschädigten Platten und bei Lesefehlern | QEMU |
@@ -49,6 +50,7 @@ teilen sich Zwischendateien).
 | `kern/zahlen.sh` | `DIR /O:D` nach 16 Uhr, lange MIDI-Spur, Warteschlange, unmögliches Datum | QEMU |
 | `kern/os2.sh NAME [dur wett maus alt]` | OS/2-1.x-Schicht: `OS2DUR` mit fast voller Diskette, CD und Maus, 3000 Threads nacheinander, die übrigen OS/2-Prüfprogramme | QEMU |
 | `kern/lader.sh` | DLL mit zehn Importen, Tabulatoren in der CONFIG.SYS, `TITLE` im Vollbild, Markieren mit der Maus | QEMU, Bilder ansehen |
+| `kern/vmmaus.sh NAME` | freie Maus der VM in Textsitzung, DOS-Box und Oberfläche; `OHNE=1` PC ohne die Schnittstelle | QEMU, `mice.txt` und Bilder ansehen |
 | `kern/netz.sh` | 40 Programmstarts vom Netzlaufwerk, offene Dateien am Server (braucht root und `samba`) | QEMU |
 | `gui/w16.sh NAME R_KRNL …` | einzelne Reihen der Win16-Testreihe nebeneinander (`MB=4`, `BPP=8`, `WININI=` eigene WIN.INI), Vergleich mit Windows 3.11 | QEMU |
 | `gui/w311ein.sh WINDOWS-ORDNER DOS1.img ZIEL` | richtet das eigene Windows 3.11 ohne Eingabe in QEMU ein (rund eine Minute): `win.img`, `boot.img` | QEMU |
@@ -58,6 +60,7 @@ teilen sich Zwischendateien).
 | `gui/datei.sh NAME` | Datei-Manager mit Tasten: Verschieben mit „Nein“, Verzeichnis in sich selbst, 300 Dateien auf einmal | QEMU |
 | `gui/hilfe.sh NAME` | Hilfe (eigene Hilfedatei mit mehreren Makros, Drucken, Suchen), Programm-Manager, Schreibprogramm, Task-Manager; Bilder ansehen | QEMU |
 | `gui/zubehoer.sh NAME` | Rechner, Solitär, Notizen, Kartei, Paintbrush, Klangrecorder, Textfenster mit PIF-Datei, Ländereinstellungen; `NUR=ad` nur diese Läufe; Bilder ansehen | QEMU |
+| `gui/farbe.sh NAME` | zwölf Wechsel der Farbtiefe zur Laufzeit: 16-Farben-DIBs und Vollpinsel behalten ihre Farben (`KARTE="-vga vmware"` mit VMSVGA.SYS) | QEMU |
 | `gui/w32.sh NAME [GRUPPE …]` | Win32s: `w32dur.c` in neun Gruppen (Dateien, DLLs, Sprache, Laufzeit, Steuerelemente, Anzeige, Ströme, Textfeld, Umbruch); hinter jedem Wert steht der erwartete | QEMU |
 | `gui/w32.sh NAME reihen [K U …]` | die Win32-Reihen `W32?TEST.EXE` aus `\DEMO` gegen `tests/win32/soll*.txt` | QEMU |
 | `cmd/stapel.sh NAME` | Stapelsprache der CMD (Blöcke, `CALL :Marke`, `%~`, `2>`) gegen `cmd/soll/`, Eingabezeile und Verlauf als Bilder; `SOLL=neu` schreibt die Sollwerte neu | QEMU |
@@ -75,7 +78,8 @@ teilen sich Zwischendateien).
 | `reg/reg.sh NAME` | REG und REGSRV: alle Wertarten, lange Werte, falsche Eingaben, Export nach drei Neuladen gleich | QEMU |
 | `smb/smb.sh NAME NR` | Netzlaufwerk an Samba: 3000 Dateien, Kurznamen, Zeiten, volle Platte; `SCHNITT=BYTES` trennt einmal mitten im Schreiben, `ENC=1` verschlüsselt (`CIPHER=`), `SPEICHER=2` mit Auslagern, `NR` 1 bis 9 für Läufe nebeneinander, `KARTE=ne2000` für 5.x (root, `samba`) | QEMU |
 | `smb/ad.sh NAME` | eigene Samba-Domäne: DOMJOIN, LOGON, NET USER, GPUPDATE mit Umlauten, Wiederverbinden mit Kerberos; nicht neben `smb.sh` (root, `samba`, `winbind`; belegt die Ports 53, 88, 389, 445) | QEMU |
-| `scsi/vio.sh` | VirtIO-Platten, während der Wirt stillsteht | QEMU |
+| `scsi/vio.sh` | VirtIO-Platten und die SCSI- und NVMe-Controller der VMs, während der Wirt stillsteht | QEMU |
+| `scsi/vm.sh NAME TREIBER "GERÄTE" [SCHALTER]` | zwei Platten und CD an einem Controller der VM (PVSCSI, MPTSCSI, MEGASAS, AM53C974, NVME): lesen, schreiben, CHKDSK, Vergleich (`genisoimage`) | QEMU |
 | `box/lauf.sh` | beliebige Befehle auf `p3.cfg` (P3B-F) oder `n386.cfg` (386DX/40, 4 MB) | 86Box |
 | `box/scsi.sh` | AHA-2940U und T130B gleichzeitig, Audio-CDs | 86Box |
 | `box/audiocd.sh` | Audio-CD von 12 Minuten: Verzeichnis, `DF`, Inhalt der hinteren Spuren | 86Box |

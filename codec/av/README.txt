@@ -1,4 +1,4 @@
-AV.COD - Dekoder fuer AAC, ALAC, FLAC, Vorbis, Opus und WMA
+AV.COD - Dekoder fuer AAC, ALAC, FLAC, Vorbis, Opus, WMA und AC-3
 ===========================================================
 
 AV.COD (\DOS\SYSTEM) ist libavcodec aus FFmpeg 8.0 als 32-Bit-Block fuer

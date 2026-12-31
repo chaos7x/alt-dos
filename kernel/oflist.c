@@ -28,7 +28,7 @@ const char __far * __far np_nameof(unsigned i); /* npipe.c               */
 #if NTASK > 250
 #error next in struct fapi_ofile reicht nicht fuer NTASK
 #endif
-#if NDCWD * DCWD_SZ != TD_LDT - TD_DCWD
+#if NDCWD * DCWD_SZ != TD_PATH - TD_DCWD
 #error TD_DCWD passt nicht zu NDCWD/DCWD_SZ
 #endif
 typedef char ol_chk[OL_OWN + NHBITS * 8 <= OL_SPAN ? 1 : -1];

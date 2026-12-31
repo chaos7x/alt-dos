@@ -86,6 +86,11 @@ extern BYTE nm_note;                    /* FX-Programm abgewiesen: Meldung */
 int  px_waiting(int t);
 int  px_ready(int t);
 void px_reap(int t);
+WORD px_ssel(int t);                            /* Segment des Kunden     */
+extern BYTE __far gv_any;                       /* gvideo.c: Filme         */
+void gv_show(int t, WORD data);
+void gv_pump(void);
+void gv_reap(int t);
 int  px_is(int t);
 int  cls_is(HWND h, LPCSTR s);
 WORD px_icon(int t);
@@ -473,6 +478,7 @@ void gdi_logmem(void);
 #endif
 extern BYTE lm_note;                        /* main.c: Hinweis 16 Farben */
 WORD gdi_bpp(void);                         /* Bit je Punkt der Anzeige */
+short API ChangeDisplay(WORD bits, WORD cx, WORD cy);   /* user.c */
 int  gdi_mode(WORD bits, WORD w, WORD h);     /* Anzeige wechseln (4/8/16 Bit) */
 void gdi_done(void);
 WORD gdi_vfmt(void);                             /* Bilder: Format des Geraets */
@@ -667,6 +673,7 @@ WORD  menu_freep(void);          /* menu.c                                */
 WORD  icon_freep(void);          /* icon.c                                */
 WORD  gdi_freep(void);           /* gdi.c                                 */
 WORD  icon_dib(const BYTE FAR *bi);     /* Symbol aus einem Icon-DIB      */
+int   icon_is(WORD h);           /* Symbol? Masse in Wort 2 und 3          */
 LPCSTR cls_menu(LPCSTR src, LPSTR dst, WORD n); /* Menuename der Klasse kopiert */
 short cl_grow(WORD s, short n, WORD sz);    /* Klassentabelle: neue Zahl, 0 */
 #define HW(i)    ((HWND)(0x4000u + ((i) << 2)))
@@ -751,6 +758,8 @@ void ddeml_initiate(HWND client, DWORD lp);
 void dde_task_end(int t);
 LONG WPROC combo_proc(HWND h, WORD msg, WORD wp, DWORD lp);
 void  ui_bevel(HDC dc, short l, short t, short r, short b, int down);
+void  ui_sysbar(HDC dc, short x, short y, int kid);     /* menu.c: Systemfeld */
+void  ui_updown(HDC dc, short x, short y);
 void  ui_sunk(HDC dc, short l, short t, short r, short b);      /* user.c */
 HBITMAP sys_bitmap(WORD id);
 typedef BOOL (FAR *IDLGPROC)(HWND h, WORD m, WORD wp, DWORD lp);

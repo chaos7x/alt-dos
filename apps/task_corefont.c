@@ -66,14 +66,14 @@ static void die(const char *s, int rc)
     DosExit(rc);
 }
 
-/* ---- Programm suchen (wie NET: \DOS des COMSPEC-Laufwerks) ---- */
+/* ---- Programm suchen (wie NET: \DOS\COMMAND des COMSPEC-Laufwerks) ---- */
 static void find_wget(void)
 {
     WORD h;
     if (FAPI_FAILED(DosGetEnv("COMSPEC", wget, sizeof(wget))) || !wget[0])
         scopy(wget, "C:", sizeof(wget));
     wget[2] = 0;
-    scat(wget, "\\DOS\\WGET.EXE", sizeof(wget));
+    scat(wget, "\\DOS\\COMMAND\\WGET.EXE", sizeof(wget));
     h = DosOpen(wget);
     if (FAPI_FAILED(h))
         scopy(wget, "WGET.EXE", sizeof(wget));

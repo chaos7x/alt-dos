@@ -209,6 +209,32 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   `POWER SUSPEND` (echter Schlaf auf dem P3B-F) gehen Rad und rechte Taste
   weiter.
 
+- Freie Maus in virtuellen Maschinen (6.10, 31.12.2026): Unter VMware
+  (Fusion, Workstation, ESXi), QEMU und Proxmox fängt der Wirt den Zeiger
+  nicht mehr, er wandert frei zwischen dem Fenster der VM und dem übrigen
+  Bildschirm. `MOUSE.SYS` erkennt das selbst und meldet beim Start „Zeiger
+  wandert frei …“; `/NOVM` schaltet es ab. Gefragt wird nur, wenn CPUID einen
+  Hypervisor nennt oder eine Karte von VMware am PCI hängt; auf echten
+  Rechnern bleibt alles, wie es war.
+  - Weg: die „Hintertür“ von VMware am Port 5658h (Kern
+    `drivers/chip/vmmouse.h`, auch für 7.x; Ablauf nachgelesen in Linux
+    `vmmouse.c` und in QEMU). Die PS/2-Maus bleibt angemeldet, ihre Pakete
+    kündigen nur an, dass beim Wirt Ereignisse warten. Kommen 40 Pakete ohne
+    ein Ereignis oder meldet der Wirt einen Fehler, der sich nicht beheben
+    lässt, arbeitet der Treiber als gewöhnliche PS/2-Maus weiter.
+  - An den Kernel gehen Stellen statt Schritte (`DH_MOUABS`, `docs/DDI.md`
+    „Maus-DDI 1.2“), umgerechnet auf den Modus der Sitzung vorn. DOS-Programme
+    im Textmodus bekommen dieselbe Stelle (`VM_DELTA` mit x, y, `VMOUSE.SYS`).
+  - **DOS-Box in Grafik im Vollbild** (Spiele, Windows 3.1): Dort zählen
+    Schritte ohne Rand, also stellt der Treiber auf die PS/2-Maus um, und der
+    Wirt fängt den Zeiger wie früher. Zurück geht es mit der ersten Bewegung,
+    sobald wieder eine andere Sitzung vorn ist.
+  - Geprüft in QEMU mit `tests/durchsicht/kern/vmmaus.sh` (Textsitzung mit 25
+    und 50 Zeilen, DOS-Box in Text und Grafik, Oberfläche mit 16 Farben, dazu
+    True Color 1024×768 mit `VMSVGA.SYS`, 6000 Ereignisse hintereinander,
+    DEVLOAD), ohne Hintertür wie zuvor; in 86Box P3B-F (PS/2) und
+    386DX/40 (seriell) bewegt sich der Zeiger wie bisher. **In VMware selbst ungeprüft.**
+
 - Konsolenmaus wie gpm (Wunsch des Nutzers), erledigt: Hat in der
   Vordergrund-Sitzung niemand MouOpen gerufen, gehört die Maus dem Kernel
   (vio.c): Zeiger nach der ersten Bewegung, linke Taste ziehen markiert
@@ -535,7 +561,7 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   Codesegment ist mit ~61 KB fast voll). `pci_init` beim Start nach
   fd_init: CF8h erst lesen – Bits 0–1 ungleich 0 = kein PCI-Host,
   nichts schreiben (ISA dekodiert 10 Bit, CF8h wäre 0F8h =
-  Koprozessor); Tabelle `pci_tab` (32, Bus 0 + hinter Brücken,
+  Koprozessor); Tabelle `pci_tab` (32, Bus 0 + hinter Brücken; PCI-Brücken selbst nur in der ersten Hälfte, VMware hat 33,
   Mehrfunktion). DevHlp 14–18: PCIFIND (Hersteller/Gerät, n),
   PCICLASS, PCIREAD/PCIWRITE (Wert über 4 Byte im Treiber-DS), CLAIM
   (RES_IO/RES_DMA; DH_SETIRQ trägt RES_IRQ ein, UNSETIRQ und
@@ -800,7 +826,7 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   Note – Fehler beim ersten Test); MIDI: Programm/Lautstärke je Kanal aus
   dem Strom mitgelesen (`md_track`, laufender Status), beim Wechsel
   AR_MIDIRESET + neuer Stand. PLAY: `apps/midiplay.h` (Instrumente und
-  Stimmen seit 28.12.2026 in `apps/oplvoice.h`, auch für die 7.x) – SMF 0/1 (bis 64 KB,
+  Stimmen seit 28.12.2026 in `apps/fmsynth.h`, auch für die 7.x) – SMF 0/1 (bis 64 KB,
   32 Spuren, Tempo, SysEx an den MPU), eigene FM-Instrumente (16
   Familien nach GM-Programm/8, 5 Schlagzeugklänge auf Kanal 10), 9/18
   Stimmen, älteste wird abgelöst; IMF (560/700 Hz). Zeit in 10 ms über
@@ -1320,6 +1346,74 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   Platte (FDISK, Neustart, FORMAT, vier Disketten, Start von der
   Platte, `BASEDEV=VIOSCSI.SYS` freigeschaltet). Danach `fsck.fat -n`
   sauber, Kopien mit dem Original gleich.
+
+- PVSCSI.SYS, MPTSCSI.SYS, MEGASAS.SYS (6.10, `MPTSCSI.SYS` auch 6.9, 31.12.2026, gewünscht: jeder
+  SCSI-Controller, den QEMU, Proxmox oder VMware anbieten, soll ohne Zutun
+  gehen). Kerne `drivers/chip/pvscsi.h`, `mpt.h`, `megasas.h`, gemeinsame
+  Hülle `drivers/scsihull.h` (nur 6.x: warten, Sperre, IRQ, Suche), darüber
+  wie immer `scsilib.h`.
+
+  | Treiber | Controller | Name in der VM | PCI |
+  |---|---|---|---|
+  | `PVSCSI.SYS` | VMware Paravirtual SCSI | Proxmox „VMware PVSCSI“, VMware „Paravirtual“ | 15AD:07C0 |
+  | `MPTSCSI.SYS` | LSI Logic Fusion-MPT (53C1020/1030, SAS1064/1068/1068E) | VMware „LSI Logic Parallel“ und „LSI Logic SAS“, QEMU `mptsas1068` | 1000:0030, 0050, 0054, 0056, 0058 |
+  | `MEGASAS.SYS` | MegaRAID SAS (1078, 2108) | Proxmox „MegaRAID SAS 8708EM2“, QEMU `megasas`, `megasas-gen2` | 1000:0060, 0078, 0079, 007C |
+
+  Die übrigen gab es schon: „LSI 53C895A“ und „53C810“ `NCR8XX.SYS`, VirtIO
+  SCSI `VIOSCSI.SYS`, DC-390 `AM53C974.SYS`, „BusLogic“ `BUSLOGIC.SYS`.
+  Je Treiber bis zu vier Controller (eine Zeile in CONFIG.SYS genügt), alle in
+  einer Sperrgruppe: ein Auftrag zur Zeit; Ziele je nach Karte (PVSCSI
+  0–63, das eigene ausgenommen), LUNs über REPORT LUNS, Platten,
+  Wechselplatten, CD-ROMs samt CD-Audio; `/NOIRQ` = Abfragebetrieb. Der Sense
+  kommt mit der Antwort. Nach einer Fristüberschreitung setzt die Hülle den
+  Controller zurück und richtet ihn neu ein, bevor sie wiederholt. Platten
+  über 2 TB: nutzbar sind die ersten 2 TB.
+  QEMU-Eigenheiten: MegaRAID versteht FFFFFFFFh im Maskenregister als
+  Rücksetzen; `mptsas1068` lässt höchstens LUN 1 zu.
+  Herkunft: eigener Code, Register und Aufbau der Aufträge nachgelesen in
+  Linux, SeaBIOS und QEMU.
+  Geprüft in QEMU (86Box hat keinen dieser Controller): Lesen, Kopieren
+  zwischen zwei Platten, CD, CHKDSK, danach Vergleich und `fsck.fat`, mit und
+  ohne Interrupt, mit zwei Controllern an einem IRQ, mit Zielen und mit LUNs
+  (`tests/durchsicht/scsi/vm.sh`); zweimal 14 s Stillstand der Platte mitten im
+  Kopieren, Daten danach gleich (`scsi/vio.sh`); Setup von der CD am selben Controller auf
+  eine leere Platte, Neustart und Start von der Platte; Platten mit 100 GB
+  und 3 TB; `atdos-hd.img` am Controller (INT-13h-Rückfall, `SETUP /HW` trägt
+  den Treiber ein). **Ungeprüft**: VMware selbst, echte Karten und der
+  53C1030 („LSI Logic Parallel“), den QEMU nicht nachbildet.
+
+- NVME.SYS (6.10, 31.12.2026, gewünscht als gemeinsamer Treiber mit der 7.x):
+  SSDs am PCI-Bus und die NVMe-Platte der VMs (VMware 15AD:07F0, QEMU
+  `-device nvme`), erkannt an der PCI-Klasse 01/08/02. Kern
+  `drivers/chip/nvme.h` für alle Linien, Hülle `drivers/nvme.c`; Diskette 1.
+  Bis zu vier Controller und acht Namensräume (jeder eine Platte), eine Zeile
+  in CONFIG.SYS genügt. Je Controller 16 KB für die Warteschlangen, eine eigene
+  Sperrgruppe, ein Auftrag zur Zeit mit bis zu 16 Blöcken, geteilter
+  PCI-Interrupt (INTx, kein MSI). Kommt der Interrupt dreimal nicht an, geht es
+  im Abfragebetrieb weiter, `/NOIRQ` erzwingt ihn. Antwortet der Controller
+  nicht, wird er neu gestartet und der Auftrag wiederholt; bleibt er
+  stumm, verliert er den Buszugriff, damit er nicht später in fremden
+  Speicher schreibt. FLUSH nur, wenn er einen Schreibcache meldet; vor
+  APM-Schlaf und Entladen wird er ordentlich angehalten.
+  Grenzen: nur Sektoren mit 512 Byte (4 KB wird mit Meldung abgelehnt), über
+  2 TB sind die ersten 2 TB nutzbar. Der Start läuft über INT 13h: das
+  BIOS muss von NVMe starten können, UEFI kann die 6.x nicht.
+  Die Setup-CD lädt ihn mit `DEVICE=` aus ihrer CONFIG.SYS, nicht vorab:
+  `BASEDEV=/PCI:` prüft Kennungen, keine Klassen.
+  Geräte-Manager und MSD nennen die Klasse „NVMe-Controller“ (vorher
+  „Massenspeicher-Controller“).
+  Herkunft: eigener Code nach der NVMe-Spezifikation und dem Treiber der 7.x.
+  Geprüft in QEMU (86Box hat kein NVMe): zwei Controller, zwei Namensräume an
+  einem, `/NOIRQ`, zwei Kopien gleichzeitig, danach Vergleich und `fsck.fat`
+  (`tests/durchsicht/scsi/vm.sh`); ausbleibender Interrupt (Testbau); zweimal 40 s
+  Stillstand der Platte beim Kopieren (`scsi/vio.sh`); Setup von der CD auf
+  eine leere 4-GB-Platte und Start davon über SeaBIOS; `atdos-hd.img` ohne
+  Treiberzeile (INT-13h-Rückfall); 100 GB, 3 TB, 4-KB-Sektoren; Entladen und
+  neu laden. Der erste Stand (4ea13454) hielt in VMware beim Laden mit
+  #GP an: die Auskunft (4 KB) ging in den Puffer von `DRV_INIT`, der nur 2 KB
+  hat; QEMU prüft die Segmentgrenze nicht. Sie steht jetzt im Speicher des
+  Treibers (`NV_INFO`). **Ungeprüft**: die Korrektur in VMware, echte SSDs,
+  APM-Schlaf.
 
 - VIOSER.SYS und Gastagent QEMUGA.EXE (11.12.2026, virtio-serial, Gerät
   1AF4:1003; in Proxmox „QEMU Guest Agent“ unter Optionen): Spezifikation
@@ -1885,6 +1979,47 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
     punktgleich mit und ohne Treiber, 800×600, 1280×800 und 1920×1080,
     Zeigerform über VNC, Sitzungswechsel, Entladen und neu Laden. **In VMware
     selbst nicht geprüft**, 86Box hat die Karte nicht.
+  - Seit 6.10 stellt sie auch die Größe ein, die das Fenster der VM gerade hat
+    (Auftrag `VMSVGA_FIT`, `include/vmtools.h`): 640×480 bis 1920×1200,
+    Breite auf 8 abgerundet, zwei Plätze abwechselnd hinter den festen
+    Zusatzmodi (`GFX_NXMODE` 10, `bpp` 0 = leerer Platz).
+- VMware-Werkzeuge `VMTOOLS.SYS` und `VMTOOLS.EXE` (6.10, 31.12.2026,
+  gewünscht; nur `main`, 32-Bit-Register): Uhr, Ausschalten, Zwischenablage,
+  Auflösung. Bedienung in `docs/VMWARE.md` „Werkzeuge“.
+  - Der Treiber befördert nur Nachrichten über den Port 5658h (Befehl 1Eh),
+    Kern `chip/vmrpc.h`, auch für die 7.x. Er meldet sich nur an, wenn die
+    Gegenstelle antwortet und sich ein RPCI-Kanal öffnen lässt; QEMU hat den
+    Port, den Kanal aber nicht, dort bleibt er also aus.
+  - Der Dienst hält zwei Kanäle offen, auf denen VMware fragt (TCLO):
+    `toolbox` für Uhr und Ausschalten, `toolbox-dnd` für Zwischenablage
+    (Fassung 4) und Auflösung. Nach Aufwachen oder Wiederherstellen einer
+    Sicherung meldet VMware die Kanäle ab, er baut sie neu auf und stellt die Uhr.
+  - Im Paketkopf der Zwischenablage nennt `dndCPMsgV4.h` das zweite Feld „Art“
+    und das dritte „Absender“; `CopyPasteRpcV4` füllt sie vertauscht (Wirt 1/2,
+    Gast 3/2). Bis 31.12.2026 verwarf der Dienst deshalb alles vom Wirt. Er
+    sendet jetzt ebenso und achtet beim Empfang nur auf den Befehl.
+    `Set_Option copypaste`: nur 0 schaltet aus; nach jedem
+    Einschalten bietet er die Ablage neu an.
+  - Die Fassung fragt er mit `vmx.capability.copypaste_version` **ohne**
+    Leerzeichen am Ende (mit einem kennt der Wirt den Befehl nicht, der Dienst
+    bot die Ablage dann gar nicht an), davor wie die open-vm-tools
+    `tools.capability.dnd_version 4`; Pakete `dnd.transport` nimmt er an und
+    verwirft sie. Kennt der Wirt Fassung 4 nicht oder schweigt er 24 s auf das
+    Ping, geht es nach alter Art weiter (Fassung 1: `VMT_ALT`, Aufträge 4 und
+    6–9 der Hintertür, Tausch beim Wechsel der Maus). Kommt doch ein Paket,
+    zurück zur Fassung 4.
+  - Die Oberfläche erfährt die Größe über `GQ_DISPLAY` (`include/guiproto.h`)
+    und stellt sich um, sobald sie vorn ist.
+  - Karten und Adressen meldet er als `NicInfoV3` (XDR, `SetGuestInfo` 10), dazu
+    `guestinfo.ip`, Rechnername und Systemname; alle fünf Sekunden vergleicht
+    er und sendet nur bei einer Änderung oder wenn VMware danach fragt.
+  - Verfahren nachgelesen in den open-vm-tools (LGPL-2.1), eigener Code.
+  - Geprüft in QEMU 8.2 mit einer nachgebauten Gegenstelle
+    (`tests/vmware/`): alle vier Teile, Aufwachen, Sicherung, SETUP neu und
+    als Aktualisierung. 86Box (386DX/40 mit 4 MB, P3B-F): Treiber und Dienst
+    lehnen ohne VMware ab, die Matrox stellt 1152×864 weiter ein. In VMware
+    Fusion bestätigt: Ausschalten, Auflösung, IP-Adresse (31.12.2026); der
+    Rest dort ungeprüft.
 - ATI `MACH64.SYS` (6.7, 24.12.2026, Entscheidung des Nutzers; nur
   `main`): 2D-Einheit und Mauszeiger der Mach64-Familie mit PCI oder AGP –
   GX/CX, CT/ET, VT bis VT4, 3D Rage, Rage II/II+/IIC, LT/LT Pro, Rage

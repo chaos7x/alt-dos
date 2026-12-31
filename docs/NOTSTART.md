@@ -156,6 +156,16 @@ Syntax wie `DEVICE=`: `BASEDEV=IDE.SYS /DMA`. Suche wie `load_driver`
 - **F8**: fragt auch `BASEDEV=`-Zeilen. F5 und F8 zusammen = Notstart mit
   Frage je BASEDEV-Zeile – so kommt man an einem Treiber vorbei, der
   beim INIT hängt (dagegen hilft der Rückfall nicht).
+- **Nur mit Karte** (6.9): `BASEDEV=/PCI:15AD:07C0 PVSCSI.SYS` lädt den
+  Treiber nur, wenn es ein PCI-Gerät mit dieser Kennung gibt (mehrere mit
+  Komma getrennt, ohne Leerzeichen, Großbuchstaben oder kleine). Fehlt es,
+  bleibt die Zeile ohne Meldung weg. Eine Klasse statt einer Kennung geht nicht;
+  `NVME.SYS` lädt die CD darum mit `DEVICE=` (6.10). Gedacht für die Setup-CD: hängt das
+  CD-Laufwerk an einem SCSI-Controller, muss dessen Treiber vor allem anderen
+  da sein, alle zusammen passen aber nicht in den Vorladebereich. build.sh
+  setzt die Zeilen aus `HW.LST`, `tools/precheck.py` rechnet mit den zwei
+  größten. Beim Vorladen fragt `no_pci` (start.asm) das BIOS (INT 1Ah,
+  B102h), danach `cfg_nopci` (cfgboot.c) den Kernel.
 - Gedacht für Blockgeräte-Treiber. Andere Treiber nimmt der Kernel auch
   an (wie OS/2), die Doku rät davon ab.
 - `preload.c` liest auch `BASEDEV=`-Dateien vor (Wortvergleich wie bei

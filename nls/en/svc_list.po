@@ -39,3 +39,9 @@ msgstr "SSH server"
 
 msgid "Anmeldung und Dateien (SFTP) ⁿber das Netz. Vorher Benutzer anlegen: SSHD /USER Name."
 msgstr "Login and files (SFTP) over the network. Create a user first: SSHD /USER name."
+
+msgid "VMware-Werkzeuge"
+msgstr "VMware tools"
+
+msgid "Uhrzeit, Herunterfahren, Zwischenablage und Aufl÷sung unter VMware."
+msgstr "Time, shutdown, clipboard and resolution under VMware."

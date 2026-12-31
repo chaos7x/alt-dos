@@ -5,10 +5,9 @@ Emulator). Es sieht aus und fühlt sich an wie MS-DOS, kann aber mehrere
 Programme gleichzeitig laufen lassen, hat eine eigene grafische Oberfläche und
 startet sogar Programme für Windows 3.1.**
 
-Aktuelle Version: **6.8.1** (fertig, zum Herunterladen,
-[was neu ist](docs/releases/6.8.md),
-[Korrekturen in 6.8.1](docs/releases/6.8.1.md)), für den 286 **5.8**
-([was neu ist](https://github.com/chaos7x/alt-dos/releases/tag/v5.8)).
+Aktuelle Version: **6.9** (fertig, zum Herunterladen,
+[was neu ist](docs/releases/6.9.md)), für den 286 **5.9**
+([was neu ist](https://github.com/chaos7x/alt-dos/releases/tag/v5.9)).
 Geprüft ist AT-DOS in den Emulatoren 86Box und QEMU. Auf echten Rechnern
 bitte nur mit einer Datensicherung.
 
@@ -50,7 +49,12 @@ Darüber hinaus:
   Medienwiedergabe für Videos (AVI), Musik und Audio-CDs. Ab 6.7 zeigt eine
   Musik-CD ihre Titel als WAV-Dateien, die man einfach kopieren kann. Ab 6.9
   spielen `PLAY` und die Medienwiedergabe auch MP3, AAC (M4A), FLAC, ALAC, Ogg Vorbis, Opus, WMA und AIFF, flüssig ab
-  einem Pentium. Auch Videos mit MP3-Ton haben damit Klang.
+  einem Pentium. Auch Videos mit MP3-Ton haben damit Klang. Ab 6.10 zeigt
+  ein neuer Medienplayer MPEG-Filme, Video-CDs und DivX-3-Videos, auch als Vollbild und Bild für Bild;
+  von der Setup-CD installiert auch viele neuere Formate wie MP4, MKV, WebM, WMV, MXF und RealMedia
+  (dafür sollte es ein schneller Rechner oder eine VM sein);
+  er spielt auch alles andere und löst die Medienwiedergabe ab,
+  und der Datei-Manager zeigt zu Filmen ein Vorschaubild.
 - **Programme für Windows 3.1** laufen direkt in dieser Oberfläche, ohne dass
   Windows installiert sein muss. AT-DOS bringt dafür seine eigene, nachgebaute
   Windows-Schnittstelle mit. Kleine Programme wie Notepad oder Write laufen
@@ -66,13 +70,17 @@ Darüber hinaus:
   selbst über SSH erreichen: Dateien holen und bringen mit `scp` und `sftp`
   von Mac oder Linux, dazu eine Eingabeaufforderung aus der Ferne.
 - **Viel Hardware**: Disketten, IDE-, SATA- und SCSI-Platten, CD-ROM,
-  USB-Sticks, USB-Tastaturen und -Mäuse (USB 1.1 und 2.0, ab 6.7), zahlreiche Netzwerkkarten,
+  USB-Sticks, USB-Tastaturen und -Mäuse (USB 1.1 und 2.0 ab 6.7, USB 3 ab 6.10), zahlreiche Netzwerkkarten,
   Soundkarten (Sound Blaster, ab 6.8 auch Gravis Ultrasound, Pro Audio
   Spectrum, Windows Sound System und ESS, ab 6.9 auch Karten am PCI-Bus und
   der Ton auf der Hauptplatine), Grafikkarten bis
   1024×768 in Echtfarben (Karten von Matrox, Tseng, Cirrus, S3, ATI und
   3dfx helfen beim Zeichnen mit). Auch in modernen virtuellen Maschinen (QEMU,
-  Proxmox, VirtualBox) läuft es.
+  Proxmox, VirtualBox) läuft es, ab 6.10 mit jedem SCSI-Controller, den QEMU,
+  Proxmox und VMware anbieten, und mit NVMe-Platten; der Mauszeiger wandert
+  dort dann frei zwischen AT-DOS und dem übrigen Bildschirm. In VMware
+  kommen ab 6.10 die richtige Uhrzeit, sauberes Ausschalten, eine gemeinsame
+  Zwischenablage und ein Bild dazu, das sich der Fenstergröße anpasst.
 - **Viele Dateisysteme**: neben FAT (wie MS-DOS und Windows 95) auch FAT32,
   HPFS (OS/2), Linux-Partitionen (ext2 und ext3 lesen und schreiben, ext4
   nur lesen), exFAT (nur lesen), CDs; lange Dateinamen.
@@ -131,8 +139,8 @@ heraus, was der 386 kann.
 ## Ausprobieren
 
 Fertige Abbilder (Disketten und Festplatte) liegen unter
-[Releases](https://github.com/chaos7x/alt-dos/releases): **v6.8.1** ist die
-fertige Version, **v5.8** die für den 286 und **latest** der neueste
+[Releases](https://github.com/chaos7x/alt-dos/releases): **v6.9** ist die
+fertige Version, **v5.9** die für den 286 und **latest** der neueste
 Zwischenstand der nächsten Version (kann Fehler enthalten).
 
 Was im Release liegt:
@@ -193,13 +201,14 @@ Welche nachgebildeten Maschinen genau getestet werden, steht in
 
 | Version | Für | Stand |
 |---|---|---|
-| 5.x | 286 | eigene Linie für den 286, aktuell **5.8**: das Zubehör der 6.8 (Schreibprogramm, Paintbrush, Terminal …), Mausrad, Hilfe mit F1, Dateien über SSH kopieren, Windows-Programme starten mit wenig Speicher schneller |
+| 5.x | 286 | eigene Linie für den 286, aktuell **5.9**: Befehlszeile und Stapeldateien wie unter NT, Netzwerkdrucker, Treiber für virtuelle Maschinen, das Zubehör der 6.8 (Schreibprogramm, Paintbrush, Terminal …), Mausrad, Hilfe mit F1, Dateien über SSH kopieren, Windows-Programme starten mit wenig Speicher schneller |
 | 6.0 – 6.4 | 386 | fertig: Multitasking, DOS-Boxen, Netzwerk |
 | 6.5 / 6.5.1 | 386 | fertig: grafische Oberfläche, Windows-3.1-Programme |
 | 6.6 / 6.6.1 / 6.6.2 | 386 | fertig: schnellere Oberfläche, HPFS, USB, mehr Windows-Programme |
 | 6.7 / 6.7.1 | 386 | fertig: Deutsch und Englisch, Festplatten- und Geräte-Manager, USB-Tastatur, -Maus und serielle USB-Adapter, Textprogramme für OS/2 1.x, mehr Zubehör |
-| **6.8 / 6.8.1** | 386 | **fertig, aktuelle Version**: erste 32-Bit-Windows-Programme wie FreeCell, WinImage und WinZip; neues Zubehör (Schreibprogramm, Terminal, Kalender …); eine Hilfe zu jedem Programm der Oberfläche (F1); Mausrad und rechte Maustaste |
-| 6.9 | 386 | in Arbeit: Treiber, die mit Fehlern echter Platten, Kabel und Karten besser umgehen; SSH-Server; Anmeldung per SSH mit Schlüsseldatei; Disketten und Platten blockweise kopieren (DD), Netzverkehr ansehen (TCPDUMP); kurze Nachrichten an andere Rechner im Netz, auch an WinPopup von Windows für Workgroups; neu eingebaute PCI-Karten beim Start erkennen und den Treiber anbieten; Befehlszeile mit langem, durchsuchbarem Verlauf und Stapeldateien wie unter Windows NT |
+| 6.8 / 6.8.1 / 6.8.2 / 6.8.3 | 386 | fertig: erste 32-Bit-Windows-Programme wie FreeCell, WinImage und WinZip; neues Zubehör (Schreibprogramm, Terminal, Kalender …); eine Hilfe zu jedem Programm der Oberfläche (F1); Mausrad und rechte Maustaste |
+| **6.9** | 386 | **fertig, aktuelle Version**: Musik in vielen Formaten (MP3, AAC, FLAC …); Treiber für PCI-Soundkarten und mehr Grafikkarten; Treiber, die mit Fehlern echter Platten, Kabel und Karten besser umgehen; SSH-Server; Anmeldung per SSH mit Schlüsseldatei; Disketten und Platten blockweise kopieren (DD), Netzverkehr ansehen (TCPDUMP); kurze Nachrichten an andere Rechner im Netz, auch an WinPopup von Windows für Workgroups; neu eingebaute PCI-Karten beim Start erkennen und den Treiber anbieten; Befehlszeile mit langem, durchsuchbarem Verlauf und Stapeldateien wie unter Windows NT |
+| 6.10 | 386 | begonnen: Videos in den Formaten der Zeit mit eigenem Player, einfache DOS-Spiele auch im Fenster |
 | 7.0 | 486 und neuer | geplant: 32 Bit |
 
 Was in welcher Version dazukam, steht in

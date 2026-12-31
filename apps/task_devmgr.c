@@ -65,7 +65,7 @@ static const char *const catn[NCAT] = {
 #define S_NONEED 2                      /* braucht keinen Treiber         */
 #define S_NODRV  3                      /* kein Treiber geladen           */
 #define S_VGA    4                      /* Grafik ohne eigenen Treiber    */
-#define S_EMPTY  5                      /* IDE/SATA: kein Laufwerk gemeldet */
+#define S_EMPTY  5                      /* Plattencontroller: kein Laufwerk gemeldet */
 #define S_MAIN   0x80                   /* traegt die Belegung des Treibers */
 
 #define R_IO  1                         /* wie in struct fapi_res         */
@@ -93,6 +93,7 @@ static short ndt;
 #define NPCIT 32
 static struct fapi_pcidev pt[NPCIT];
 static char phw[NPCIT][13];             /* passender Treiber laut HW.LST  */
+static char pcfg[NPCIT];                /* steht aktiv in der CONFIG.SYS  */
 static short npt, isabr, pcibus, pc;
 #define NPNPT 24
 static struct fapi_pnpdev nt[NPNPT];
@@ -168,7 +169,8 @@ static unsigned char pci_cat(struct fapi_pcidev *p, const char **n, char *need)
         if (s == 1) { *n = "IDE-Controller"; return C_IDE; }
         if (s == 6) { *n = "SATA-Controller"; return C_IDE; }
         if (s == 2) { *n = "Diskettencontroller"; return C_FDC; }
-        *n = s == 0 ? "SCSI-Controller" : s == 4 ? "RAID-Controller" : "Massenspeicher-Controller";
+        *n = s == 0 ? "SCSI-Controller" : s == 4 ? "RAID-Controller" :
+             s == 8 ? "NVMe-Controller" : "Massenspeicher-Controller";
         return C_SCSI;
     case 0x02: *n = "Netzwerkkarte"; return C_NET;
     case 0x03:
@@ -305,6 +307,61 @@ static void read_hwlst(void)
     DosClose(h);
 }
 
+/* Zeile l der CONFIG.SYS: DEVICE=, DEVICEHIGH=, BASEDEV= mit Treiber n? */
+static char has_drv(const char *l, const char *n)
+{
+    short i, k;
+    char c = '=';
+    while (*l == ' ')
+        l++;
+    if (up(*l) != 'D' && up(*l) != 'B') /* REM, SET, RUN= ...             */
+        return 0;
+    while (*l && *l != '=')
+        l++;
+    for (i = 0; l[i]; c = l[i++]) {
+        if (c != '=' && c != ' ' && c != '\\' && c != ':')
+            continue;
+        for (k = 0; n[k] && up(l[i + k]) == n[k]; k++)
+            ;
+        if (!n[k] && (unsigned char)l[i + k] <= ' ')
+            return 1;
+    }
+    return 0;
+}
+
+/* welche der Treiber aus phw[] beim Start geladen werden sollen */
+static void read_cfg(void)
+{
+    static char buf[256], l[80];
+    unsigned h, n, i;
+    short k = 0, p;
+    scopy(tx, "C:\\CONFIG.SYS", sizeof(tx));
+    tx[0] = sysdrv;
+    h = DosOpen(tx);
+    if (FAPI_FAILED(h))
+        return;
+    do {
+        n = DosRead(h, buf, sizeof(buf));
+        if (FAPI_FAILED(n) || !n) {     /* letzte Zeile ohne CR LF        */
+            n = 0;
+            buf[0] = '\n';
+        }
+        for (i = 0; i < n || !i; i++) {
+            if (buf[i] != '\n') {
+                if (k < (short)sizeof(l) - 1)
+                    l[k++] = buf[i];
+                continue;
+            }
+            l[k] = 0;
+            for (p = 0; p < npt; p++)
+                if (phw[p][0] && has_drv(l, phw[p]))
+                    pcfg[p] = 1;
+            k = 0;
+        }
+    } while (n);
+    DosClose(h);
+}
+
 static void pci_devs(void)
 {
     short i, j, br;
@@ -394,6 +451,9 @@ static void usb_devs(void)
         u.index = i;
         if (DosDevIOCtl(&io))
             return;
+        /* Kamera und Ton melden Steuerung und Datenstrom einzeln */
+        if (!u.owned && (u.cls == 0x0E || u.cls == 1) && u.sub == 2)
+            continue;
         k = !u.owned ? -1 : find_drv(u.cls == 3 ? "USBHID.SYS" : u.cls == 8 ? "USBSTOR.SYS" :
                                      u.cls == 9 ? "USBD.SYS" :
                                      u.cls == 7 ? "USBPRINT.SYS" : "USBSER.SYS");
@@ -410,6 +470,10 @@ static void usb_devs(void)
             add(line, "USB-Drucker");
         else if (k >= 0)
             add(line, "USB-Seriell-Adapter");
+        else if (u.cls == 0x0E)
+            add(line, "USB-Kamera");
+        else if (u.cls == 1)
+            add(line, "USB-Audioger\xE4t");
         else {
             add(line, "USB-Ger\xE4t ");
             addx(line, u.vid, 4);
@@ -425,6 +489,12 @@ static void usb_devs(void)
             newdev(u.proto == 1 ? C_KBD : C_MOUSE, S_OK, nd - 1, u.proto == 1 ? "HID-Tastatur" :
                    "HID-konforme Maus")->drv = (signed char)k;
     }
+}
+/* eine Zeile, mehrere Controller */
+static char multi(const char *n)
+{
+    return same(n, "VIOBLK.SYS") || same(n, "PVSCSI.SYS") || same(n, "MPTSCSI.SYS") ||
+           same(n, "MEGASAS.SYS") || same(n, "NVME.SYS");
 }
 static void drv_devs(void)
 {
@@ -466,7 +536,7 @@ static void drv_devs(void)
             usb = m;
         /* diese Treiber bedienen alle Controller ihrer Art, melden aber
            nur den ersten */
-        if ((dv[m].pci >= 0 && (dv[m].cat == C_USB || same(dt[k].i.name, "VIOBLK.SYS"))) ||
+        if ((dv[m].pci >= 0 && (dv[m].cat == C_USB || multi(dt[k].i.name))) ||
             same(dt[k].i.name, "IDE.SYS"))
             for (i = 0; i < nd; i++)
                 if (dv[i].pci >= 0 && dv[i].drv < 0 && same(phw[dv[i].pci], dt[k].i.name))
@@ -488,9 +558,12 @@ static void drv_devs(void)
         if (d->par == -2)
             d->par = (signed char)(usb >= 0 && d != &dv[usb] ? usb : pc);
         if (d->pci >= 0 && d->st == S_NODRV) {
-            /* IDE.SYS und AHCI.SYS bleiben ohne Laufwerk nicht geladen:
-               leerer Controller, kein fehlender Treiber (25.12.2026)     */
-            if (d->cat == C_IDE && phw[d->pci][0] && find_drv(phw[d->pci]) < 0)
+            /* Plattentreiber bleiben ohne Laufwerk nicht geladen: leerer
+               Controller, kein fehlender Treiber (25.12.2026). SCSI, SAS
+               und NVMe nur, wenn der Treiber in der CONFIG.SYS steht, es
+               also versucht hat (31.12.2026, VMware hat beide leer dabei) */
+            if ((d->cat == C_IDE || (d->cat == C_SCSI && pcfg[d->pci])) &&
+                phw[d->pci][0] && find_drv(phw[d->pci]) < 0)
                 d->st = S_EMPTY;
             else
                 d->cat = C_OTHER;
@@ -715,7 +788,7 @@ static void port_devs(void)
 #endif
 
 static char hidden;
-/* ausgeblendet: Treiber ohne Hardware, IDE/SATA ohne Laufwerk (Wunsch
+/* ausgeblendet: Treiber ohne Hardware, Plattencontroller ohne Laufwerk (Wunsch
    des Nutzers, 25.12.2026) */
 static int shy(short i) { return dv[i].cat == C_NPNP || dv[i].st == S_EMPTY; }
 static int seen(short i) { return hidden || !shy(i); }
@@ -729,11 +802,13 @@ static void scan(void)
         dt[ndt].ok = dt[ndt].i.kind == 1 && DosDrvDdi(ndt, &dt[ndt].d) == 0;
 #ifndef FAPI32
     for (npt = 0; npt < NPCIT && DosBusInfo(BUS_PCI, npt, &pt[npt]) == 0; npt++)
-        phw[npt][0] = 0;
+        phw[npt][0] = pcfg[npt] = 0;
     for (nnt = 0; nnt < NPNPT && DosBusInfo(BUS_PNP, nnt, &nt[nnt]) == 0; nnt++)
         ;
-    if (npt)
+    if (npt) {
         read_hwlst();
+        read_cfg();
+    }
 #else
     npt = nnt = 0;
 #endif
@@ -1279,6 +1354,8 @@ static void status_text(struct dev *d)  /* -> line                        */
         add(line, "An diesem Controller ist kein Laufwerk angemeldet. Das ist normal, wenn keines angeschlossen ist.");
         if (d->pci < 0 && find_drv("IDE.SYS") >= 0)
             break;                      /* geladen und nichts gefunden    */
+        if (d->pci >= 0 && pcfg[d->pci])
+            break;
         add(line, "\n\nIst doch eines angeschlossen, fehlt in der CONFIG.SYS der Treiber ");
         add(line, d->pci >= 0 ? phw[d->pci] : "IDE.SYS");
         add(line, ".");

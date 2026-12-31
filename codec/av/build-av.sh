@@ -4,7 +4,7 @@
 # block AV.COD bauen (docs/CODEC-AV.md, README.txt). Braucht GCC mit -m32,
 # NASM, make, python3. QUELLE = Verzeichnis oder Archiv, Vorgabe die Dateien
 # aus ffmpeg-8.0-teil.tar.xz; fuer andere Schalter die ganze Quelle nehmen.
-# FMT="aac alac flac vorbis opus wmav1 wmav2", CPU=486, OPT=-O2, FIX=1 (AAC ohne Koprozessor),
+# FMT="aac alac flac vorbis opus wmav1 wmav2 ac3", CPU=486, OPT=-O2, FIX=1 (AAC ohne Koprozessor),
 # WORK=Arbeitsspeicher, LC= (leer) = AAC auch mit SBR, PS und USAC (Patente)
 set -e
 A=$(cd "$(dirname "$0")" && pwd); Q=${1:-$A/ffmpeg-8.0-teil.tar.xz}; T=
@@ -12,11 +12,11 @@ A=$(cd "$(dirname "$0")" && pwd); Q=${1:-$A/ffmpeg-8.0-teil.tar.xz}; T=
 B=${2:-$T}; mkdir -p "$B"; B=$(realpath "$B"); Z=$(realpath -m "${3:-$B/av.cod}"); [ -n "$2" ] || Z=$A/AV.COD
 [ -f "$Q" ] && { mkdir -p "$B/quelle"; tar xf "$Q" -C "$B/quelle"; Q=$(echo "$B"/quelle/*); }; S=$(realpath "$Q")
 LC=${LC-1}
-FMT=${FMT:-aac alac flac vorbis opus wmav1 wmav2}; OPT=${OPT:--O2}; CPU=${CPU:-486}
-case " $FMT" in *" vorbis"*|*" opus"*|*" wma"*) FL=0x17 ;; *" aac"*) FL=0x17; [ -n "$FIX" ] && FL=0x16 ;; *) FL=0x16 ;; esac
+FMT=${FMT:-aac alac flac vorbis opus wmav1 wmav2 ac3}; OPT=${OPT:--O2}; CPU=${CPU:-486}
+case " $FMT" in *" vorbis"*|*" opus"*|*" wma"*|*" ac3"*) FL=0x17 ;; *" aac"*) FL=0x17; [ -n "$FIX" ] && FL=0x16 ;; *) FL=0x16 ;; esac
 F="-m32 -march=i$CPU -mtune=i586 -mno-mmx -mno-sse -fno-pic -fno-pie -fno-stack-protector -fno-asynchronous-unwind-tables -U_FORTIFY_SOURCE -ffunction-sections -fdata-sections"
-D=; N=; M=; for f in aac alac flac vorbis opus wmav1 wmav2; do
-    case " $FMT " in *" $f "*) d=$f; [ $f = aac ] && [ -n "$FIX" ] && d=aac_fixed; D="$D,$d"; case $f in opus) M="$M opus" ;; wmav*) M="$M wma${f#wmav}" ;; vorbis) N="$N vorb" ;; *) N="$N $f" ;; esac ;; *) X="$X -DNO${f^^}" ;; esac; done
+D=; N=; M=; for f in aac alac flac vorbis opus wmav1 wmav2 ac3; do
+    case " $FMT " in *" $f "*) d=$f; [ $f = aac ] && [ -n "$FIX" ] && d=aac_fixed; D="$D,$d"; case $f in opus|ac3) M="$M $f" ;; wmav*) M="$M wma${f#wmav}" ;; vorbis) N="$N vorb" ;; *) N="$N $f" ;; esac ;; *) X="$X -DNO${f^^}" ;; esac; done
 cd "$B"
 # Fourier-Tabellen nur bis 8192 Punkte (die groesseren belegen 16 MB)
 [ -d src ] || { cp -r "$S" src; python3 - src/libavutil/tx_template.c <<'P'

@@ -37,6 +37,13 @@
 #define GQ_EXEC     7               /* Programm starten (CMD, 6.8): oben der
                                        Selektor auf struct gnexec, keine
                                        Verbindung noetig                  */
+#define GQ_VIDEO    8               /* Film: naechstes Bild zeigen (6.10),
+                                       Daten = Platz | Bild << 8, ohne
+                                       Antwort; aus jedem Thread          */
+#define GQ_DISPLAY  9               /* Bildschirm auf diese Groesse stellen
+                                       (VMTOOLS.EXE, 6.10): Daten = Breite |
+                                       Hoehe << 16, ohne Verbindung und ohne
+                                       Antwort; gespeichert wird es nicht */
 /* Server -> Kunde */
 #define GQ_REPLY    0x81            /* Aufruf fertig (Rahmen)             */
 #define GQ_PROC     0x82            /* Fernprozedur aufrufen (Rahmen)     */
@@ -63,6 +70,37 @@ struct gnexec {
     char           dir[264];        /* aktuelles Verzeichnis, mit Laufwerk */
     char           cmd[392];        /* voller Pfad und Argumente          */
 };                                  /* 662 Byte                           */
+
+/* Film (GnVideo, 6.10): Bilder liegen im Format des Bildschirms in gemein-
+   samen Segmenten, Zeilen von oben. Das Programm schreibt sie und meldet
+   GQ_VIDEO; die Oberflaeche zeichnet und nullt dann den Merker des Platzes
+   bei GN_VIDEO im gemeinsamen Segment der Verbindung */
+#define GN_VIDEO    192u            /* GV_MAX Worte: 1 = Bild unterwegs    */
+#define GV_MAX      8               /* Filme zugleich im System            */
+#define GV_NBUF     4
+#define GV_NSEG     160
+#define GV_NSEL     320             /* Segmente aller Bilder zusammen     */
+#define GV_FORMAT   0               /* -> fmt, id                         */
+#define GV_OPEN     1               /* alles bis sel -> slot              */
+#define GV_RECT     2               /* slot, dst                          */
+#define GV_PAINT    3               /* slot, hdc: das letzte Bild noch einmal
+                                       (WM_PAINT)                         */
+#define GV_CLOSE    4               /* slot                               */
+struct gnvideo {
+    unsigned short size;            /* sizeof(struct gnvideo)             */
+    unsigned short slot;
+    unsigned short hwnd, hdc;
+    unsigned short fmt;             /* Bit je Punkt: 8 (Farbwuerfel r * 36 +
+                                       g * 6 + b), 15, 16, 32             */
+    unsigned short id;              /* aendert sich mit Aufloesung und
+                                       Palette                            */
+    unsigned short w, h, pitch;
+    unsigned short rps, nseg, nbuf; /* Zeilen je Segment, Segmente je Bild */
+    short          x, y, cx, cy;    /* Ziel im Fenster                    */
+    unsigned short rsv[8];
+    unsigned short sel[GV_NSEL];    /* Bild * nseg + Segment, Selektoren der
+                                       Oberflaeche (DosGiveSeg)           */
+};
 
 /* Rahmen: Aufruf (fn = GA_*) bzw. Fernprozedur (fn = Kennung) */
 struct gnfr {

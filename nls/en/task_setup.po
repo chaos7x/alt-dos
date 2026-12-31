@@ -659,3 +659,6 @@ msgstr "files not found:"
 
 msgid "Rufen Sie SETUP mit guten Disketten erneut auf, um sie nachzuholen."
 msgstr "Run SETUP again with good diskettes to add them."
+
+msgid "Die übrigen Treiber sind geladen, ein Neustart ist nicht nötig.\r\n"
+msgstr "The other drivers are loaded, no restart is needed.\r\n"

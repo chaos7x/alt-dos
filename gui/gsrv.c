@@ -128,6 +128,10 @@ int px_waiting(int t)
 {
     return px_sel && PX(t)->used && PX(t)->pw;
 }
+WORD px_ssel(int t)
+{
+    return PX(t)->ssel;
+}
 static int px_hung(struct px FAR *p);
 int px_ready(int t)
 {
@@ -142,6 +146,7 @@ void px_reap(int t)
     struct px FAR *p;
     if (!px_sel || !(p = PX(t))->used)
         return;
+    gv_reap(t);
     px_send(t, GQ_QUIT, 0);                     /* Programm soll enden  */
     sq.hq = p->hq;
     DosQueue(QUEUE_CLOSE, &sq, 0);
@@ -580,27 +585,42 @@ int srv_init(void)
    laufenden Oberflaeche. Hier nur merken - gestartet wird in der Haupt-
    schleife (task_run). Wartet schon einer, bekommt der naechste 1 = noch
    einmal versuchen */
-BYTE ex_any;
+BYTE ex_any;                            /* 1 = Programm, 2 = Bildschirm   */
 static WORD ex_sel;
+static DWORD __far dsp_want;            /* GQ_DISPLAY: Breite | Hoehe << 16 */
 WORD API GnExecDir(LPCSTR cmd, WORD show, LPCSTR dir);
 BOOL API OemToAnsi(LPCSTR o, LPSTR a);
 static void ex_take(WORD sel)
 {
     struct gnexec FAR *e = MKFP(sel, 0);
     if (e->magic == GN_MAGIC && e->version == GN_VERSION) {
-        if (!ex_any) {
+        if (!(ex_any & 1)) {
             ex_sel = sel;
-            ex_any = 1;
+            ex_any |= 1;
             return;
         }
         e->res = 1;
     }
     seg_del(sel);
 }
+/* Fenster der VM hat eine neue Groesse: Farben bleiben, aus 16 Farben wird
+   True Color (die Groessen gibt es nur in VESA-Modi) */
+static void dsp_run(void)
+{
+    WORD w = (WORD)dsp_want, h = (WORD)(dsp_want >> 16), b = gdi_bpp();
+    ex_any &= ~2;
+    if (w != SCR_W || h != SCR_H)
+        ChangeDisplay(b < 8 ? 32 : b, w, h);
+}
 void ex_run(void)
 {
-    struct gnexec FAR *e = MKFP(ex_sel, 0);
+    struct gnexec FAR *e;
     WORD r, vorn = fapi_call(NKD_MOUSHOWPTR, MOU_ISFG, 0, 0);
+    if ((ex_any & 2) && vorn)
+        dsp_run();
+    if (!(ex_any & 1))
+        return;
+    e = MKFP(ex_sel, 0);
     /* CMD in einer eigenen Sitzung: erst die GUI nach vorn - hinten hielte
        das Programm beim ersten Zeichnen an, und CMD wartete ewig */
     if (!vorn)
@@ -614,7 +634,7 @@ void ex_run(void)
         nm_note = 4;                            /* saehe man nicht        */
     e->res = r > 1 ? r : 2;
     seg_del(ex_sel);
-    ex_any = 0;
+    ex_any &= ~1;
 }
 
 /* einen gelesenen Eintrag (sq) verteilen */
@@ -636,12 +656,21 @@ static void srv_route(void)
         ex_take((WORD)(sq.data >> 16));
         return;
     }
+    if (c == GQ_DISPLAY) {              /* gleich in der Hauptschleife    */
+        dsp_want = sq.data;
+        ex_any |= 2;
+        return;
+    }
     if (c == GQ_NOMEM) {                /* noch kein Vertreter            */
         srv_nomem();
         return;
     }
     if (t >= NWT || !(p = PX(t))->used)
         return;
+    if (c == GQ_VIDEO) {
+        gv_show(t, (WORD)sq.data);
+        return;
+    }
     if (c == GQ_BYE) {
         if ((WORD)sq.data) {
             static const char __far k_by[] = "GN: Programm bricht ab, Fehler (hex) ";
@@ -820,6 +849,25 @@ BYTE fx_pe;                             /* fx_kind: Datei ist ein PE; 2 = Text-
                                            programm fuer Win32, dessen DOS-Teil
                                            nur eine Meldung ist (dahinter waere
                                            kein DOS-Extender Platz)      */
+/* ELF (FAPI32, 7.x), h offen, Kopf in fx_buf: 2 = mit Fenstern (Abschnitt mit
+   "ATS1", 1; wie kernel/progkind.c), sonst 1 */
+static int elf_kind(WORD h)
+{
+    unsigned long at = *(unsigned long *)(fx_buf + 32);
+    WORD n = *(WORD *)(fx_buf + 48);
+    if (*(WORD *)(fx_buf + 46) != 40 || n > 64)
+        return 1;
+    for (; n; n--, at += 40) {
+        fx_pos = at + 16;
+        if (NK_FAILED(DosSeek(h, &fx_pos)) || DosRead(h, fx_buf, 4) != 4)
+            break;
+        fx_pos = *(unsigned long *)fx_buf;
+        if (fx_pos && !NK_FAILED(DosSeek(h, &fx_pos)) && DosRead(h, fx_buf, 8) == 8 &&
+            *(unsigned long *)fx_buf == 0x31535441UL && *(unsigned long *)(fx_buf + 4) == 1)
+            return 2;
+    }
+    return 1;
+}
 int fx_kind(LPCSTR path)
 {
     WORD h, n;
@@ -832,6 +880,8 @@ int fx_kind(LPCSTR path)
     if (NK_FAILED(h))
         return -1;
     n = DosRead(h, fx_buf, 64);
+    if (n == 64 && *(unsigned long *)fx_buf == 0x464C457FUL)
+        k = elf_kind(h);
     if (n == 64 && fx_buf[0] == 'M' && fx_buf[1] == 'Z') {
         fx_pos = *(unsigned long *)(fx_buf + 0x3C);
         if (!NK_FAILED(DosSeek(h, &fx_pos)) && DosRead(h, fx_buf, 16) == 16) {

@@ -43,6 +43,7 @@
  */
 #include "fapi.h"
 #include "util.h"
+#include "cmddir.h"
 #include "gptlib.h"
 #include "../build/atver.h"
 #define CTRY_TAB
@@ -64,8 +65,10 @@ static unsigned char buf[16896];
 static struct fapi_fsinfo fi;
 static struct fapi_finfo ff;
 static struct fapi_drvinfo dv;
+static struct fapi_sysinfo si;
 static unsigned rows = 25, src = 0xFFFF, dst, update, start_mode;
-#define NDISK 8
+#define NDISK 9                         /* 9 = \DISK9 der CD: Videodekoder */
+static unsigned char no_med;            /* die nicht: kein 486 mit FPU, voll */
 static unsigned long kbs[NDISK], kb_all, done_b, total_b;
 static unsigned ndisk;                  /* Disketten laut SETUP.ID       */
 static unsigned id_files;               /* Dateien laut SETUP.ID         */
@@ -292,6 +295,8 @@ static unsigned disk_id(void)
             break;
         kb_all += kbs[ndisk++];
     }
+    if (ndisk == 9 && no_med)
+        kb_all -= kbs[--ndisk];
     while (*p && *p != 'V')             /* zweite Zeile (6.8): "V6.8 63" */
         p++;
     if (*p) {
@@ -317,11 +322,11 @@ static int is_target(unsigned d)
     return same(fi.fsname, "FAT") || same(fi.fsname, "FAT32") || same(fi.fsname, "HPFS");
 }
 
-/* Programm von der Diskette (\DOS\name) mit Argumenten im Textbetrieb */
+/* Programm von der Diskette (\DOS\COMMAND\name) mit Argumenten im Textbetrieb */
 static unsigned run(const char *name, const char *a)
 {
     static char cmd[FAPI_ARGLEN];
-    mk(cmd, src, "DOS\\");
+    mk(cmd, src, CMD_DIR);
     scat(cmd, name, sizeof(cmd));
     scat(cmd, " ", sizeof(cmd));
     scat(cmd, a, sizeof(cmd));
@@ -731,19 +736,20 @@ static int choose_fs(int more)
     static char t[80], a[32];
     unsigned char ok[P_N];
     unsigned i, n, r0, k;
-    unsigned long fb, mb;
+    unsigned long fb[2], mb;            /* Bytes (hoechstens 4 GB), KB   */
     int raw = same(fi.fsname, "RAW"), fat = same(fi.fsname, "FAT") || same(fi.fsname, "FAT32");
     unsigned sel;
 
     ok[P_KEEP] = (unsigned char)!raw;
     ok[P_FAT] = fi.sectors < 4194304UL;                 /* FAT16 bis 2 GB  */
     ok[P_FAT32] = fi.sectors >= 67584UL;                /* ab etwa 33 MB   */
-    ok[P_HPFS] = ok[P_EXT2] = ok[P_EXT3] = 1;
+    ok[P_HPFS] = fi.sectors < 134217728UL;              /* bis 64 GB (UHPFS) */
+    ok[P_EXT2] = ok[P_EXT3] = 1;
     ok[P_CONV] = (unsigned char)fat;
     if (raw)                            /* Vorgabe nach dem Typ aus FDISK */
         sel = fi.flags & FSI_GPT && fi.ptype == 0x07 ?  /* 07h: nur Daten */
               (fi.sectors >= 1048576UL || !ok[P_FAT] ? P_FAT32 : P_FAT) :
-              fi.ptype == 0x07 ? P_HPFS : fi.ptype == 0x83 ? P_EXT2 :
+              fi.ptype == 0x07 && ok[P_HPFS] ? P_HPFS : fi.ptype == 0x83 ? P_EXT2 :
               (fi.ptype == 0x0B || fi.ptype == 0x0C) && ok[P_FAT32] ? P_FAT32 :
               ok[P_FAT] ? P_FAT : P_FAT32;
     else
@@ -762,10 +768,9 @@ static int choose_fs(int more)
     mb = fi.sectors >> 11;
     scat(t, ns(mb), sizeof(t));
     scat(t, " MB", sizeof(t));
-    fb = 0;
-    if (!raw && !DosFreeSpace(dst, &fb)) {
+    if (!raw && !DosFreeSpaceKB(dst, fb)) {
         scat(t, " (", sizeof(t));
-        scat(t, ns(fb >> 20), sizeof(t));
+        scat(t, ns(fb[1] >> 10), sizeof(t));
         scat(t, " MB frei)", sizeof(t));
     }
     at(6, 6, t);
@@ -986,7 +991,7 @@ static int drv_loaded(const char *name)
    3. CONFIG.SYS: zwischen "REM @TREIBER x@" und "REM @ENDE@" nur die
       gefundenen Treiber samt Erklaerung (Bloecke aus \DOS\CONFIG.TXT),
       alles andere bleibt, wie es ist. */
-#define NHW     80
+#define NHW     88
 #define NPCI    48
 enum { C_PLATTE, C_NETZ, C_PROTO, C_GRAFIK, C_TON, C_MAUS, C_USB, C_VM, C_BOX, C_IFS, C_CPU };
 enum { E_AN, E_PCI, E_ISA, E_NETZ, E_HAND, E_NOFPU, E_USB };
@@ -1008,7 +1013,7 @@ struct hwe {
 };
 static struct hwe hw[NHW];
 static unsigned nhw;
-static char hwb[4096];                  /* HW.LST                       */
+static char hwb[4608];                  /* HW.LST                       */
 static char tb[12288];                  /* CONFIG.TXT                   */
 static unsigned pv[NPCI], pdv[NPCI];
 static unsigned long pcl[NPCI];         /* Klasse << 16 | Unter << 8 | Schnittstelle */
@@ -1421,7 +1426,6 @@ static int drv_on(const struct hwe *e)  /* Zustand in der CONFIG.SYS:  */
     if ((e->fl & H_USER) && !hw_mode)   /* Aktualisieren: eigene Wahl   */
         return 2;                       /* bleibt (Schalter wie /P:320) */
     if (e->erk == E_NOFPU) {            /* EMU387.SYS: an ohne 387       */
-        static struct fapi_sysinfo si;
         DosSysInfo(&si);
         return ld || !si.fpu ? 2 : 0;   /* mit 387: Zeile weg */
     }
@@ -1490,6 +1494,7 @@ static int is_blank(const char *b, unsigned s, unsigned e)
 /* Treiberzeile ("REM "? DEVICE=/BASEDEV=/IFS=) -> Dateiname in nm, sonst 0 */
 static int cfg_drv(const char *p, char *nm)
 {
+    static char pn[80];                 /* mit Pfad, z. B. C:\DOS\SYSTEM\SB16.SYS */
     unsigned j;
     while (*p == ' ' || *p == '\t')
         p++;
@@ -1504,10 +1509,10 @@ static int cfg_drv(const char *p, char *nm)
         p++;
     for (p++; *p == ' '; p++)
         ;
-    for (j = 0; j < 15 && (unsigned char)p[j] > ' '; j++)
-        nm[j] = p[j];
-    nm[j] = 0;
-    scopy(nm, base_name(nm), 16);
+    for (j = 0; j < sizeof(pn) - 1 && (unsigned char)p[j] > ' '; j++)
+        pn[j] = p[j];
+    pn[j] = 0;
+    scopy(nm, base_name(pn), 16);
     if (same(nm, "EXT2.IFS"))           /* alter Name (bis 6.6), nimmt  */
         scopy(nm, "EXT.IFS", 16);       /* auch der Kernel als EXT.IFS  */
     return 1;
@@ -1521,6 +1526,8 @@ static int wr(unsigned h, const char *b, unsigned n)
 static unsigned n_marks;                /* ersetzte Treiberteile        */
 static unsigned nb_line;                /* 1 = RUN=NETBIOS.EXE fehlt, 2 =
                                            VNETBIOS.SYS steht aktiv da  */
+static unsigned char vm_line;           /* RUN=VMTOOLS.EXE: 1 = fehlt, 2 =
+                                           fehlt und VMTOOLS.SYS ist an   */
 static unsigned n_src;                  /* Laenge der Quelle in buf     */
 static unsigned n_mig;                  /* Quelle hat keine Marken      */
 /* Rest der Anfangsmarke wie in tools/mkhw.py (ANFANG) */
@@ -1592,6 +1599,8 @@ static int emit_sec(unsigned h, const char *sec, unsigned tn)
         on = x ? drv_on(x) : (pre(tb + ls, "REM ") ? 1 : 2);
         if (nb_line && on == 2 && same(nm, "VNETBIOS.SYS"))
             nb_line = 2;
+        if (vm_line && on == 2 && same(nm, "VMTOOLS.SYS"))
+            vm_line = 2;
         if (!on)
             continue;
         r |= wr(h, tb + ps, pe - ps);
@@ -1644,24 +1653,31 @@ static int in_txt(const char *b, unsigned s, unsigned e, unsigned tn, int rem)
    Treiberteil mit dem Modul - sonst haette die Box NetBIOS ohne Netz */
 static int emit_nb(unsigned h)
 {
-    if (nb_line != 2)
-        return 0;
-    nb_line = 0;
-    return wr(h, "RUN=NETBIOS.EXE\r\n", 17);
+    int r = 0;
+    if (nb_line == 2) {
+        nb_line = 0;
+        r = wr(h, "RUN=NETBIOS.EXE\r\n", 17);
+    }
+    if (vm_line == 2) {                 /* ebenso die Werkzeuge von VMware */
+        vm_line = 0;
+        r |= wr(h, "RUN=VMTOOLS.EXE\r\n", 17);
+    }
+    return r;
 }
 
-/* Zeile p = ("REM "?) RUN=...NETBIOS.EXE? */
-static int has_nb(const char *p)
+/* Zeile p = ("REM "?) RUN=...prog? */
+static int has_run(const char *p, const char *prog)
 {
     if (pre(p, "REM "))
         p += 4;
     if (!pre(p, "RUN="))
         return 0;
     for (; *p && *p != '\r' && *p != '\n'; p++)
-        if (pre(p, "NETBIOS.EXE"))
+        if (pre(p, prog))
             return 1;
     return 0;
 }
+#define has_nb(p)   has_run((p), "NETBIOS.EXE")
 
 /* alle Treiberteile (Marken aus CONFIG.TXT, in deren Reihenfolge) */
 static int emit_all(unsigned h, unsigned tn)
@@ -1768,7 +1784,7 @@ static void ask_lang(const char *a)
     scopy(lang, e + 5, sizeof(lang));
     if (k == 'E') {
         ask_kbd();
-        mk(c, src, "DOS\\SETUP.EXE ");
+        mk(c, src, CMD_DIR "SETUP.EXE ");
         scat(c, a, sizeof(c));
         VioSetMode(0);
         DosExecPgm(c, EXEC_REPLACE);    /* kehrt nur bei Fehler zurueck  */
@@ -1802,7 +1818,7 @@ static int gen_cfg(const char *from, const char *to2, unsigned txt, int user)
     static char sec[16], nm[16];
     unsigned h, n, tn = 0, s0, i, j, e, mig = 0, done = 0, ldone = 0;
     unsigned land = user ? 0 : new_country();
-    int r = 0;
+    int r = 0, vm_on;
     struct hwe *x;
     if (nhw) {
         h = DosOpen(cfg_txt(txt));
@@ -1830,9 +1846,12 @@ static int gen_cfg(const char *from, const char *to2, unsigned txt, int user)
     mig = tn != 0;                      /* ohne Marken: umstellen       */
     buf[n] = 0;
     nb_line = user && !neu_mode;
+    vm_line = user;
     for (s0 = 0; s0 < n; s0 = line_end((char *)buf, s0, n)) {
         if (has_nb((char *)buf + s0))
             nb_line = 0;
+        if (has_run((char *)buf + s0, "VMTOOLS.EXE"))
+            vm_line = 0;
         if (pre((char *)buf + s0, "REM @TREIBER "))
             mig = 0;
         if (user && cfg_drv((char *)buf + s0, nm) && (x = hw_find(nm)) != 0) {
@@ -1864,6 +1883,10 @@ static int gen_cfg(const char *from, const char *to2, unsigned txt, int user)
         }
     }
     n_mig = mig;
+    /* VMware neu gefunden: aus "REM RUN=VMTOOLS.EXE" wird die Zeile. War der
+       Treiber schon an, hat der Benutzer sie abgeschaltet */
+    x = tn ? hw_find("VMTOOLS.SYS") : 0;
+    vm_on = x && drv_on(x) == 2 && (!user || x->st != 2);
     h = DosCreate(to2);
     if (FAPI_FAILED(h))
         return -1;
@@ -1886,6 +1909,10 @@ static int gen_cfg(const char *from, const char *to2, unsigned txt, int user)
             r |= wr(h, "COUNTRY=", 8);
             r |= wr(h, sec, 3);
             r |= wr(h, "\r\n", 2);
+            continue;
+        }
+        if (vm_on && pre((char *)buf + s0, "REM RUN=VMTOOLS.EXE")) {
+            r |= wr(h, (char *)buf + s0 + 4, i - s0 - 4);
             continue;
         }
         if (mig) {                      /* alte Datei ohne Marken       */
@@ -1915,7 +1942,7 @@ static int gen_cfg(const char *from, const char *to2, unsigned txt, int user)
                         !hw_find(nm) &&     /* Treiber, den HW.LST nicht kennt */
                         !in_txt((char *)buf, j, line_end((char *)buf, j, n), tn, 0))
                         r |= wr(h, (char *)buf + j, line_end((char *)buf, j, n) - j);
-                if (nb_line == 2) {     /* erst hinter REM @ENDE@       */
+                if (nb_line == 2 || vm_line == 2) { /* erst hinter REM @ENDE@       */
                     i = line_end((char *)buf, e, n);
                     r |= wr(h, (char *)buf + e, i - e);
                     r |= emit_nb(h);
@@ -2218,7 +2245,9 @@ static int visit(char *p, struct fapi_dirent *e, int what, int depth)
         ff.date = e->date;
         ff.time = e->time;
         DosSetFInfo(to, &ff);
-    }
+        if (depth == 2 && pre(rel, CMD_DIR))
+            cmd_moved(to);              /* bis 6.9 in \DOS: gleich weg, */
+    }                                   /* der Platz reicht so wie bisher */
     done_b += e->size;
     if (copy_key())
         leave();
@@ -2337,6 +2366,7 @@ static const struct { const char *from, *to; unsigned long crc; } old_nam[] = {
     { "DOS\\DRUCKMAN.EXE", "DOS\\PRINTMAN.EXE", 0 },
     { "DOS\\KLANGREC.EXE", "DOS\\SOUNDREC.EXE", 0 },
     { "DOS\\CDSPIEL.EXE", "DOS\\CDPLAYER.EXE", 0 },
+    { "DOS\\MEDIA.EXE", "DOS\\PLAYER.EXE", 0 },    /* 6.10: ersetzt      */
     { "DOS\\SCHONER.SCR", "DOS\\ATSAVER.SCR", 0 },
     { "DOS\\GLOCKE.WAV", "DOS\\BELL.WAV", 0xB849CA36UL },
     { "DOS\\HINWEIS.WAV", "DOS\\NOTICE.WAV", 0x2F3EAE95UL },
@@ -2412,6 +2442,148 @@ static void old_names(void)
         if (ok)
             DosDelete(path);
     }
+}
+
+/* ---- Umzug nach \DOS\COMMAND (6.10) ----
+   Nach dem Kopieren stellt SETUP die Dateien des Nutzers um: feste Pfade
+   \DOS\NAME[.EXE] auf Programme, die jetzt in \DOS\COMMAND liegen, und
+   (path = 1) eine eigene PATH-Zeile, die \DOS nennt, bekommt \DOS\COMMAND
+   davor. Alles andere bleibt Zeichen fuer Zeichen. */
+static int at_moved(const char *l)      /* l = "\DOS\NAME...": umgezogen? */
+{
+    static char n[13];
+    unsigned k, dot = 0;
+    char c;
+    for (k = 0; (c = l[5 + k]) > ' ' && c != '\\' && c != '/' && c != '|' && c != '"' && c != ',' &&
+                c != ';' && c != '<' && c != '>' && c != '&' && c != ')' && c != '%'; k++) {
+        if (k == 12)
+            return 0;
+        dot |= c == '.';
+        n[k] = c;
+    }
+    if (!k || c == '\\')
+        return 0;
+    n[k] = 0;
+    mk(path, dst, CMD_DIR);
+    scat(path, n, sizeof(path));
+    if (!dot)
+        scat(path, ".EXE", sizeof(path));
+    if (!exists(path))
+        return 0;
+    mk(path, dst, "DOS\\");                /* liegt dort noch etwas Fremdes */
+    scat(path, n, sizeof(path));
+    if (!dot)
+        scat(path, ".EXE", sizeof(path));
+    return !exists(path);
+}
+
+/* PATH-Zeile l..e ohne \DOS\COMMAND: Stelle des Teils "[X:]\DOS", sonst 0 */
+static char *path_dos(char *l, char *e)
+{
+    char *p, *q, *hit = 0;
+    while (*l == ' ' || *l == '\t' || *l == '@')
+        l++;
+    if (pre(l, "SET "))
+        l = skip(l + 4);
+    if (!pre(l, "PATH") || (l[4] != '=' && l[4] != ' '))
+        return 0;
+    for (p = l + 5; p < e; p = q + 1) {
+        while (p < e && (*p == ' ' || *p == '='))
+            p++;
+        for (q = p; q < e && *q != ';' && *q >= ' '; q++)
+            if (pre(q, "\\DOS\\COMMAND"))
+                return 0;
+        l = p + (p[1] == ':' ? 2 : 0);
+        if (!hit && pre(l, "\\DOS") && (l + 4 == q || (l[4] == '\\' && l + 5 == q)))
+            hit = p;
+    }
+    return hit;
+}
+
+/* 1 = geaendert, 0 = nichts zu tun, -1 = Fehler (Datei bleibt, wie sie ist);
+   bak: Name der Sicherung im Stamm oder 0 */
+static int fix_file(const char *name, const char *bak, int path1)
+{
+    static char t[FAPI_PATHLEN];        /* Datei: to, Sicherung: cs2     */
+    unsigned long pos = 0;
+    unsigned hi, ho, n, i, e, from, cnt = 0;
+    char *p, c;
+    int r = 0;
+    mk(to, dst, name);
+    hi = DosOpen(to);
+    if (FAPI_FAILED(hi))
+        return 0;
+    mk(t, dst, "DOS\\SYSTEM\\SETUP.TMP");
+    ho = DosCreate(t);
+    if (FAPI_FAILED(ho)) {
+        DosClose(hi);
+        return -1;
+    }
+    while (!r) {
+        if (DosSeek(hi, &pos) || FAPI_FAILED(n = DosRead(hi, tb, sizeof(tb) - 1))) {
+            r = -1;
+            break;
+        }
+        if (!n)
+            break;
+        if (n == sizeof(tb) - 1) {      /* nur ganze Zeilen              */
+            for (i = n; i && tb[i - 1] != '\n'; i--)
+                ;
+            if (i)
+                n = i;
+        }
+        tb[n] = 0;
+        pos += n;
+        for (i = from = 0; i < n; i = e) {
+            e = line_end(tb, i, n);
+            if (path1 && (p = path_dos(tb + i, tb + e)) != 0) {
+                r |= wr(ho, tb + from, (unsigned)(p - tb) - from);
+                if (p[1] == ':')
+                    r |= wr(ho, p, 2);
+                r |= wr(ho, "\\DOS\\COMMAND;", 13);
+                from = (unsigned)(p - tb);
+                cnt++;
+                continue;
+            }
+            for (; i < e; i++) {
+                if (!pre(tb + i, "\\DOS\\"))
+                    continue;
+                c = i > 1 && tb[i - 1] == ':' ? up(tb[i - 2]) : 'C';
+                if ((c != 'C' && c != (char)('A' + dst)) || !at_moved(tb + i))
+                    continue;           /* anderes Laufwerk: nicht unsers */
+                r |= wr(ho, tb + from, i + 5 - from);
+                r |= wr(ho, "COMMAND\\", 8);
+                from = i + 5;
+                cnt++;
+            }
+        }
+        r |= wr(ho, tb + from, n - from);
+    }
+    DosClose(hi);
+    if (FAPI_FAILED(DosClose(ho)))
+        r = -1;
+    if (!r && cnt && bak) {
+        mk(cs2, dst, bak);
+        r = copy_file(to, cs2) ? -1 : 0;
+    }
+    if (r || !cnt) {
+        DosDelete(t);
+        return r;
+    }
+    ff.mask = 1;
+    ff.attr = 0;
+    DosSetFInfo(to, &ff);
+    if (FAPI_FAILED(DosDelete(to)) || DosMove(t, to))
+        return -1;
+    return 1;
+}
+
+static int fix_paths(void)
+{
+    int r = fix_file("CONFIG.SYS", 0, 1);       /* CONFIG.BAK gibt es schon */
+    r |= fix_file("AUTOEXEC.CMD", "AUTOEXEC.BAK", 1);
+    fix_file("DOS\\ATPROG.INI", 0, 0);  /* Programm-Manager              */
+    return r < 0;
 }
 
 static void insert_disk(unsigned n)
@@ -2490,6 +2662,7 @@ static void show_list(int r)            /* hw_list auf zwei Zeilen      */
    auf eine Karte warten, auch dann, wenn ihre Zeile schon da war. */
 #define LN_REST   2                     /* Neustart noetig               */
 #define LN_DRIVES 4                     /* neue Laufwerke                */
+#define LN_NODEV  8                     /* Treiber fand kein Geraet      */
 #define H_BACK    16                    /* Tontreiber, macht Platz       */
 static unsigned ln_net;                 /* TCPIP.SYS eben geladen        */
 
@@ -2569,6 +2742,8 @@ static int load_line(unsigned i, unsigned n)    /* eine Zeile von buf    */
     r = DosLoadDriver(l, ifs ? DRVL_IFS : 0);
     if (r == FAPI_ERR_EXIST)
         return 0;
+    if (r == FAPI_ERR_NOTREADY)
+        return LN_REST | LN_NODEV;
     if (FAPI_FAILED(r))
         return LN_REST;
     if (ifs || DosDrvInfo(r, &dv) || !dv.drives)
@@ -2595,7 +2770,7 @@ static void start_nb(unsigned n)
     for (i = 0; i < n; i = line_end((char *)buf, i, n))
         if (!pre((char *)buf + i, "REM ") && has_nb((char *)buf + i))
             break;
-    mk(c, dst, "DOS\\NETBIOS.EXE");
+    mk(c, dst, CMD_DIR "NETBIOS.EXE");
     if (i >= n || !exists(c))
         return;
     k = DosOpen("NUL");                 /* Ausgaben des Dienstes         */
@@ -2609,7 +2784,7 @@ static void start_nb(unsigned n)
     DosDup2(0xFFFF, 2);
 }
 
-/* -> LN_REST | LN_DRIVES */
+/* -> LN_REST | LN_DRIVES | LN_NODEV */
 static int load_new(void)
 {
     unsigned h, n, i, s, pass, net = 0, usb = 0, bad;
@@ -2653,6 +2828,10 @@ static int load_new(void)
                 }
             }
             k = load_line(s, n);
+            /* Plattencontroller am PCI ohne Laufwerk: der Treiber sagt es,
+               ein Neustart aendert daran nichts (31.12.2026)             */
+            if ((k & LN_NODEV) && x->cls == C_PLATTE && (x->fl & H_HIT))
+                k = LN_NODEV;
             if (!(x->fl & H_BACK))
                 r |= k;
             if (!(k & LN_REST) && same(x->name, "TCPIP.SYS"))
@@ -2696,7 +2875,7 @@ static int neu_main(void)
         copy_file(bak, to);             /* nie eine halbe Datei lassen  */
         return 1;
     }
-    return load_new();
+    return load_new() & ~LN_NODEV;
 }
 
 /* TCPIP.SYS kam erst nach der AUTOEXEC.CMD: deren Zeilen "HOSTNAME /LOAD"
@@ -2780,7 +2959,8 @@ static void hw_main(void)
     if (ln_net)
         net_auto();
     if (!(k & LN_REST)) {
-        puts("Alle Treiber sind geladen, ein Neustart ist nicht n\x94tig.\r\n");
+        puts(k & LN_NODEV ? "Die \x81" "brigen Treiber sind geladen, ein Neustart ist nicht n\x94tig.\r\n" :
+             "Alle Treiber sind geladen, ein Neustart ist nicht n\x94tig.\r\n");
         return;
     }
     puts("Nicht alles l\x84\xE1t sich im Betrieb laden. Jetzt neu starten (J/N)? ");
@@ -2911,7 +3091,7 @@ void main(void)
     char *a;
     unsigned k, nd;
     unsigned long fr;
-    static unsigned long fb;
+    static unsigned long fb[2];         /* Bytes (hoechstens 4 GB), KB   */
 
     DosGetArgs(args);
     for (a = skip(args); *a; a = skip(next_word(a))) {
@@ -3006,9 +3186,14 @@ void main(void)
     hw_names();
     mk(path, dst, "ATDOS.SYS");
     update = exists(path);
-    fb = 0;
-    DosFreeSpace(dst, &fb);
-    fr = fb >> 10;
+    fb[1] = 0;
+    DosFreeSpaceKB(dst, fb);
+    fr = fb[1];
+    DosSysInfo(&si);
+    if (ndisk == 9 && (si.cpu < 4 || !si.fpu || fr < (update ? kbs[8] : kb_all) + 2048)) {
+        no_med = 1;
+        kb_all -= kbs[--ndisk];
+    }
     if (!update && fr < kb_all + 64) {
         screen("F3=Setup beenden");
         at(5, 4, "Auf dem Ziellaufwerk ist nicht genug Platz frei.");
@@ -3098,6 +3283,8 @@ void main(void)
             leave();
         }
     }
+    if (update && fix_paths())          /* \DOS\COMMAND: Pfade, PATH    */
+        msg("CONFIG.SYS/AUTOEXEC.CMD konnten nicht geschrieben werden.");
     if (addons) {                       /* nach der letzten CONFIG.SYS  */
         addons = 0;
         if (addons_for(" /COPY", 0))
@@ -3111,7 +3298,7 @@ void main(void)
         mk(path, dst, "CMD.EXE");
         scat(cv, path, sizeof(cv));
         DosSetEnv(cv);
-        mk(cv, dst, "DOS\\CONVERT.EXE ");
+        mk(cv, dst, CMD_DIR "CONVERT.EXE ");
         path[0] = (char)('A' + dst);
         path[1] = ':';
         path[2] = 0;
@@ -3132,6 +3319,8 @@ void main(void)
     if (n_lost || m_lost)
         lost_page();
     quit_rc = n_lost || m_lost ? 1 : 0;
+    DosBufReset(BUFR_COUNT);            /* vor der Fertigmeldung: wer    */
+                                        /* jetzt abschaltet, verliert nichts */
     screen("EINGABE=Neu starten  F3=Zur Eingabeaufforderung");
     at(5, 4, n_lost || m_lost ? "AT-DOS ist eingerichtet, aber nicht vollst\x84ndig."
                               : "AT-DOS ist eingerichtet.");

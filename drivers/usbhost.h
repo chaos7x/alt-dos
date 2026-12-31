@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 /*
- * AT-DOS 6.9 - gemeinsame Huelle der USB-Host-Treiber UHCI.SYS, OHCI.SYS und
- * EHCI.SYS (USB-DDI 1.0, include/usbddi.h). Der Kartenkern steht in
+ * AT-DOS 6.9 - gemeinsame Huelle der USB-Host-Treiber UHCI.SYS, OHCI.SYS,
+ * EHCI.SYS und XHCI.SYS (USB-DDI 1.0, include/usbddi.h). Der Kartenkern steht in
  * drivers/chip/ (usb.h, docs/TREIBERKERN.md); der Treiber setzt davor
  *
  *   CHIP            Struktur des Kerns (struct uhci)
@@ -12,13 +12,20 @@
  *
  * und liefert find(), hc_start(c), hc_stop(c), port_op(c, n, op). Alles
  * andere steht hier: Auftraege, Fristen, Schlafen, Interrupt, Anmelden.
+ * Dazu, wer es braucht (xHCI): STUCK(h) nach zu langem Warten auf K(go) oder
+ * K(ion), HC_MORE(q, c) fuer weitere Aufrufe von USBD, NCTL.
  *
  * Gebaut mit -zu wie alle Treiber: keine Adressen lokaler Variablen.
  */
 #ifndef USBHOST_H
 #define USBHOST_H
 
+#ifndef NCTL
 #define NCTL        4
+#endif
+#ifndef STUCK
+#define STUCK(h)
+#endif
 #define EV(c)       (EVBASE + (c))
 
 static struct CHIP ctl[NCTL];
@@ -98,6 +105,7 @@ static unsigned xfer(unsigned c, struct usb_req __far *r)
     x->mps = r->mps;
     x->tt = r->tt_hub;
     x->ttport = r->tt_port;
+    x->burst = r->burst;
     if (r->type == UT_CTRL) {
         x->setup = r->setup;
         lim = 100;
@@ -116,8 +124,10 @@ static unsigned xfer(unsigned c, struct usb_req __far *r)
     x->nseg = r->len != 0;
     sti();
     for (t0 = ticks(); K(go)(h, x); )
-        if ((unsigned)(ticks() - t0) > 3)
+        if ((unsigned)(ticks() - t0) > 3) {
+            STUCK(h);
             return US_ERR;
+        }
     do {
         t0 = ticks();
         p0 = h->prog;
@@ -170,6 +180,8 @@ static unsigned intr_start(unsigned c, struct usb_req __far *r)
         xi.tt = r->tt_hub;
         xi.ttport = r->tt_port;
         xi.fast = r->interval == 1;
+        xi.intr = 1;
+        xi.interval = r->interval;
         si.phys = r->buf;
         si.len = r->len;
         xi.seg = &si;
@@ -180,8 +192,12 @@ static unsigned intr_start(unsigned c, struct usb_req __far *r)
         sti();
         if (k < USBX_NINT)
             return US_PENDING;
-        if (k == USBX_FULL || (unsigned)(ticks() - t0) > 3)
+        if (k == USBX_FULL)
             return US_NOMEM;
+        if ((unsigned)(ticks() - t0) > 3) {
+            STUCK(&ctl[c]);
+            return US_NOMEM;
+        }
     }
 }
 
@@ -235,6 +251,10 @@ static unsigned hc(void __far *p)
         intr_done(c);
         sti();
         return 0;
+#ifdef HC_MORE
+    default:
+        return HC_MORE(q, c);
+#endif
     }
     return US_BAD;
 }

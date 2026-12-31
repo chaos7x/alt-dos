@@ -37,7 +37,9 @@ static unsigned long f_res, f_fatsz, f_root, f_rootsec, f_data, f_nclus, f_rootc
 static unsigned f_spc, f_sh, f_type, cv_err;
 static unsigned char fc[1024];
 static unsigned long fc_sec = 0xFFFFFFFFUL;
-static unsigned useds2[NBMSEG];         /* waehrend der Umwandlung belegt */
+#define CV_NBMSEG  248                  /* 62 GB: zwei Bitmaps, EA-Daten
+                                           und Puffer in 512 LDT-Plaetzen */
+static unsigned useds2[CV_NBMSEG];         /* waehrend der Umwandlung belegt */
 static unsigned long remap_c[512], remap_s[512];
 static unsigned nremap;
 static unsigned long cv_files, cv_dirs, cv_moved;
@@ -1123,8 +1125,8 @@ static int do_convert(void)
         DosClose(hd);
         return 3;
     }
-    if (n > ((unsigned long)NBMSEG << 19) - 1) {
-        puts("Das Laufwerk ist f\x81r HPFS zu gro\xE1 (h\x94" "chstens 32 GB).\r\n");
+    if (n > ((unsigned long)CV_NBMSEG << 19) - 1) {
+        puts("Das Laufwerk ist zu gro\xE1 zum Umwandeln (h\x94" "chstens 62 GB).\r\n");
         DosClose(hd);
         return 3;
     }
@@ -1297,12 +1299,7 @@ static int do_convert(void)
             goto werr;
     /* Bitmaps der Baender (1 = frei): Band 0 zuletzt (liegt in der FAT) */
     for (l = nb; l-- > 0; ) {
-        zero(bb, 2048);
-        for (i = 0; i < (unsigned)BAND; i++) {
-            s = (l << 14) + i;
-            if (s < n && !getbit(s))
-                bb[i >> 3] |= (unsigned char)(1 << (i & 7));
-        }
+        band_free(l);
         if (wr_secs(band_loc(l), bb, 4))
             goto werr;
     }

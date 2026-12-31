@@ -1045,6 +1045,10 @@ unverändert):
   Verzeichnisse; bis 48 Gesichter. `AddFontResource`/`RemoveFontResource`
   nehmen .FOT/.TTF zur Laufzeit auf bzw. heraus (.FON: angenommen, gezeichnet
   aus den beim Start gelesenen .FON-Dateien).
+  Die Datei darf auch anders heißen als .FOT (31.12.2026): Das Setup von
+  Access 2.0 meldet so seine Zierschrift an, die Überschriften der Tafeln
+  beim Kopieren standen vorher in einer Ersatzschrift. Entscheidend ist
+  jetzt die Ressource 0CCh; ohne sie bleibt es bei der Antwort 1.
 - **CreateScalableFontResource** legt eine .FOT im Aufbau von Windows an
   (MZ, NE-Bibliothek ohne Segmente, FONTDIR mit den Maßen aus head/hhea/OS/2
   in Schrifteinheiten, Familie/voller Name/Stil aus `name`, 0CCh mit dem
@@ -2097,6 +2101,17 @@ zur leeren Mappe; Word 6 bis „Tips und Tricks“ und Menüs; 86Box 386DX/40
 mit 4 MB (AHA-154x): Excel bis zur leeren Mappe, 4–5 min ab dem
 Einschalten. `SET GUILAZY=0`
 schaltet ab.
+
+CD beim Nachladen entfernt (31.12.2026): Lag das Programm auf einer CD,
+Diskette oder einem Netzlaufwerk und ließ sich ein Segment nicht nachladen,
+beendete `np_load` bisher die ganze Oberfläche (gemeldet mit dem Setup von
+Office 4.3; im GUI.LOG „Laden abgebrochen“). Jetzt fragt `np_fail` (krnl.c)
+wie Windows 3.1 Wiederholen/Abbrechen: Wiederholen lädt neu, Abbrechen
+beendet nur das Programm. Das halb geladene Segment ist vorher wieder P = 0.
+Aus der Hauptschleife (LibEntry/WEP) gilt der Aufruf als gescheitert; im Ton-
+und Aufnahmethread lässt sich nicht fragen, dort endet die GUI weiterhin.
+Geprüft in QEMU mit dem Office-Setup, aus dem Programm-Manager und direkt
+aus CMD: CD heraus, Wiederholen ohne und mit CD, Abbrechen.
 
 Code verwerfen (07.12.2026): Codesegmente mit dem NE-Flag DISCARDABLE
 (1000h) meldet der Lader nach dem Laden mit `SEG_DISCARD`. Braucht der
@@ -3407,6 +3422,14 @@ endet; das Löschen einer Palette zeichnet nichts neu. `pal_w2h`/`pal_h2w`
 übersetzen zur Karte (Plätze dort wie oben, dazu die vier
 Windows-Zusatzfarben auf 251–254, Grau nur noch 232–250). Einzelheiten
 und Abweichungen in `docs/WIN16-TEST.md` „Paletten“.
+
+Seit 31.12.2026 (6.9) sucht `rgb2c` auch ohne realisierte Palette in den vier
+Windows-Zusatzfarben (251–254). Vorher wurde das Creme von Windows (255,251,240)
+weiß und ein ähnlicher Ton (255,251,232) grau. Gefunden mit „Claude 3.1 for
+Windows“ (MIT, nur als Prüfstein), das über COM1 mit einer Gegenstelle spricht:
+Bedienung, Senden und Empfangen in QEMU und 86Box (386DX/40 mit 4 MB, P3B-F) ohne
+Befund. Korrektur geprüft in QEMU: R_PAL8 0 ungeklärt, R_CTL unverändert, in R_GDI
+mit 256 Farben ändert sich nur ein Farbfeld (`Raster.7.f`).
 
 ## DGROUP entlastet (08.12.2026, 6.6)
 
@@ -6864,3 +6887,104 @@ Abweichungen, gemessen gegen Windows 3.11 (R_MSG `USER.Durch.Leiste*`,
 Geprüft in QEMU: Word 6 mit fünf Laufwerken (rollen, letztes wählen,
 mehrmals auf- und zuklappen, Klick daneben), R_MSG, R_CTL, R_DLG und R_USER
 0 ungeklärt.
+
+## Systemfeld und Knöpfe des Dokumentfensters (31.12.2026)
+
+Gemeldet mit Bild (Word 6 in 86Box): Das Feld mit dem Strich links in der
+Menüzeile sah anders aus als unter Windows. An Windows 3.11 Punkt für Punkt
+abgenommen (eigenes Testprogramm mit MDI-Fenstern und den OBM-Bitmaps):
+
+- **Der Strich ist im Kindfenster kurz** (7 Punkte), im Hauptfenster und in
+  Dialogen lang (13). Das gilt für jedes Fenster mit `WS_CHILD`, maximiert
+  oder nicht, also auch für die Gruppen im Programm-Manager. Gezeichnet in
+  `ui_sysbar` (`gui/menu.c`) für Titel, Menüzeile und Bitmap.
+- **`OBM_CLOSE`** sind zwei flache Felder, links lang, rechts kurz; bisher
+  zwei erhabene mit langem Strich. Word zeichnet sein Feld daraus.
+- **Bitmaps in der Menüzeile** stehen ganz links ohne Einzug und sind einen
+  Punkt breiter als das Bild; eine rechtsbündige schließt mit dem Rand ab.
+  Bisher galten je Seite 7 Punkte Abstand und rechts weitere 4. Passt der
+  Knopf nur knapp nicht mehr, rückt er über den Abstand des letzten Eintrags.
+- **Knopf Wiederherstellen**: Pfeile enger zusammen (`ui_updown`);
+  `OBM_REDUCE`, `OBM_ZOOM`, `OBM_RESTORE` samt gedrückten mit schwarzem Strich
+  links.
+
+Unverändert bleiben die Maße unserer Oberfläche (Feld 19 Punkte und Strich,
+Windows 18 und Strich) und die Schrift.
+
+Geprüft in QEMU: Word 6 mit 16, 256 und 65.536 Farben bei 640×480, 1024×768
+und 800×600, Klick auf den Knopf, Programm-Manager; R_MSG, R_CTL, R_DLG,
+R_USER, R_US2 und R_GAP 0 ungeklärt.
+
+## Absturz der Kurzübersicht von PowerPoint 4 (31.12.2026)
+
+Gemeldet: PROJECTR (PREVIEW.EXE), Ausnahme 13. Die Kurzübersicht von PowerPoint 4
+legt bei WM_ACTIVATEAPP(0) ein eigenes Fenster an, zeigt es und nimmt es bei
+WM_ACTIVATEAPP(1) wieder weg. AT-DOS verschickte daraufhin jedes Mal neue
+Meldungen, die beiden Programme aktivierten sich im Kreis, bis der Stapel voll
+war. Windows 3.11 (mit einem Haken mitgelesen) meldet nur, wenn das zuletzt
+gemeldete Programm wechselt, also nie aus der Behandlung heraus, und aktiviert
+danach trotzdem das neue Fenster. Ebenso jetzt `activate` (`app_act`, `app_in`),
+`app_call` und `act_apps` in `gui/user.c` und `gui/user2.c`; ein noch wartendes
+Abmelden wird vor dem nächsten Aktivieren zugestellt. Dazu behalten in
+`gui/pal.c` reservierte Paletteneinträge (PC_RESERVED) ihre Plätze je Palette,
+auch im Hintergrund; vorher blieb das Bild bei 256 Farben schwarz.
+
+Geprüft in QEMU mit der 6.9: Kurzübersicht aus PowerPoint mit 256 Farben,
+Strg+Alt+Entf und zurück; R_MSG, R_USER, R_DLG, R_CTL, R_IPC, R_PAL und R_PAL8
+0 ungeklärt. 5.8 und 6.8 haben den Fehler noch.
+
+## Gelbgrüner Desktop bei PowerPoint 4 (31.12.2026)
+
+Beim Öffnen von PowerPoint wurde der Hintergrund gelbgrün (gemeldet am 31.12.2026, bei
+256 Farben): Die Vorgabefarbe des Desktops liegt im Farbwürfel auf den freien
+Plätzen der Systempalette. PowerPoint belegt sie mit eigenen Farben, sobald es
+seine Palette realisiert; der Desktop behielt aber die alte Farbnummer, bis ihn
+etwas neu zeichnete (z. B. ein Fenster auf Vollbild und zurück). `user_palchg`
+in `gui/user.c` merkt ihn jetzt zum Neuzeichnen vor, wenn die gezeichnete Farbe
+nicht mehr stimmt (`desk_chg` in `gui/user2.c`); er nimmt dann den nächsten
+passenden Platz. Ein Hintergrundbild behält seine Farbnummern.
+
+Geprüft in QEMU mit der 6.9: PowerPoint mit 256 Farben als Fenster über dem
+Desktop, vorher (auch Build 3480) gelbgrün, jetzt blau; R_MSG, R_USER, R_PAL und
+R_PAL8 0 ungeklärt, `tests/durchsicht/gui/farbe.sh` ohne Abweichung. 5.8 und 6.8
+haben den Fehler noch.
+
+## Falsche Meldung nach der Kurzübersicht von PowerPoint 4 (31.12.2026)
+
+Nach der Kurzübersicht meldete PowerPoint 4, es habe sie „nicht finden oder
+starten“ können. Es prüft gleich nach `LoadModule`, ob es selbst noch aktiv ist.
+Zeigt das gestartete Programm ein Fenster, meldet Windows 3.11 den Aufrufer noch
+in `WinExec` ab (WM_NCACTIVATE, WM_ACTIVATE, WM_ACTIVATEAPP, WM_KILLFOCUS, mit
+`tests/durchsicht/gui/winexec.c` gemessen); hier lagen die Meldungen bis zum
+nächsten GetMessage in der Schlange. `WinExec` stellt sie jetzt vor der Rückkehr
+zu (`act_flush`, `user_active_task` in `gui/user2.c`).
+
+Geprüft in QEMU: PowerPoint mit 256 Farben samt „Beenden“ in der Kurzübersicht,
+danach öffnet sich die Präsentation wie unter Windows; `winexec.c` wie das Soll;
+R_MSG, R_USER, R_KRNL, R_DLG und R_IPC 0 ungeklärt. 5.8, 6.8 und 6.9 (Stand
+3a2bf8f4) haben den Fehler noch.
+
+### Kein Aufblitzen mehr (6.10, 31.12.2026)
+
+Seit der Korrektur oben blitzte der Desktop beim Öffnen von PowerPoint noch kurz
+gelbgrün auf, bis er neu gezeichnet war, und wechselte den Blauton. Windows 3.11
+rastert ihn bei 256 Farben aus den festen Farben, dort ändert er sich nie
+(gemessen mit `tests/durchsicht/gui/paldesk.c`). `pal_realize` lässt den Desktop
+jetzt umziehen, bevor es den DAC lädt: seine Farbe kommt auf den letzten freien
+Platz, der Desktop wird mit dieser Nummer gezeichnet und sofort gezeigt
+(`desk_slot`, `desk_to` in `gui/user2.c`, `desk_move` in `gui/user.c`,
+`flush_now` in `gui/gdi.c`). Belegt eine Palette alle Plätze, nimmt er die
+nächste Farbe (ein Wechsel, kein Aufblitzen). Mit Desktopmuster oder
+Hintergrundbild bleibt es beim Neuzeichnen danach.
+
+Geprüft in QEMU mit 256 Farben: PowerPoint 4 beim Öffnen rund achtmal je Sekunde
+abgelichtet, `paldesk.c` mit 100 und 256 Farben, `farbe.sh`; R_MSG, R_USER, R_PAL
+und R_PAL8 0 ungeklärt. Auch in 5.x und 5.9; 5.8, 6.8 und 6.9 blitzen noch kurz auf.
+
+Nachtrag am selben Tag: Nach dem Beenden von Excel 5 blieb der Desktop türkis,
+nur das Feld um ein Symbol war blau. Excel belegt alle Plätze, der Desktop wich
+auf das feste Türkis aus und behielt es, weil sich diese Farbe nie ändert.
+`desk_chg(0)` meldet jetzt auch, wenn `rgb2c` inzwischen eine nähere Farbe hat,
+und der Desktop wählt dann neu; `user_palchg` fragt auch nach dem Programmende.
+Der Ausweichplatz ist gleich der, den `rgb2c` nach dem Laden wählt, so bleibt es
+bei einem Wechsel. QEMU: Excel aus dem Programm-Manager gestartet und beendet.

@@ -27,6 +27,14 @@
  * meldet sich so eine Maus mit "MZ" und schickt immer vier Byte: im letzten
  * Bit 0-3 das Rad, Bit 4 die mittlere Taste. /NOWHEEL laesst das weg.
  *
+ * Unter VMware, QEMU und Proxmox (6.10): Der Wirt nennt statt der Schritte
+ * die Stelle im Bild, der Zeiger wandert frei zwischen beiden (chip/
+ * vmmouse.h). Die PS/2-Pakete kuendigen dann nur an, vm_drain holt die
+ * Ereignisse und meldet sie mit DH_MOUABS. Will die Sitzung vorn Schritte
+ * (DOS-Box in Grafik: Spiele), sagt der Kernel das im Ergebnis, und der
+ * Treiber schaltet auf die PS/2-Maus zurueck; ebenso sagt er bei
+ * DH_MOUEVENT2, wenn es wieder Stellen sein duerfen. /NOVM laesst es weg.
+ *
  * Erkennung, erst lesen: Ein UART (8250/16450/16550) hat im Interrupt-
  * Identifikationsregister (Basis+2) die Bits 4-5 und im Modem-Steuer-
  * register (Basis+4) die Bits 5-7 immer 0; ein freier Port liefert FFh.
@@ -57,6 +65,9 @@
 #include "drvlib.h"
 #include "../include/fapi_abi.h"     /* MOU_* */
 #include "drvinfo.h"
+#ifdef CPU386
+#include "chip/vmmouse.h"
+#endif
 
 #define RBR(b)  (b)                     /* Empfangspuffer (DLAB 0)      */
 #define DLL(b)  (b)                     /* Teiler unten (DLAB 1)        */
@@ -89,6 +100,13 @@ static unsigned char nowheel;           /* /NOWHEEL                     */
 static volatile unsigned char ack_skip;  /* DRV_RESUME: FAh der Maus kommt */
 static unsigned char btn;               /* Tasten zuletzt (MOU_*)       */
 static char line[128];
+#ifdef CPU386
+static struct vmmouse vm;               /* vm.on: der Wirt nennt Stellen */
+static unsigned char vm_ok;             /* der Wirt kann es              */
+static unsigned char vm_skip;           /* Rest eines PS/2-Pakets, das nur
+                                           ankuendigte                   */
+static unsigned vm_due, vm_bad;         /* s. vm_packet                  */
+#endif
 
 /* ---- PS/2 ---------------------------------------------------------- */
 static int kbc_wait_in(void)            /* bis der Controller annimmt   */
@@ -190,9 +208,62 @@ static unsigned ps2_probe(void)
 }
 #pragma code_seg("_TEXT", "CODE")
 
+#ifdef CPU386
+/* Der Wirt macht nicht mehr mit: ab jetzt gewoehnliche PS/2-Maus */
+static void vm_giveup(void)
+{
+    vmm_off(&vm);
+    vm_ok = 0;
+}
+
+static void vm_start(void)
+{
+    vm_due = vm_bad = 0;
+    if (!vmm_on(&vm))
+        vm_ok = 0;
+}
+
+/* alles abholen, was wartet (IF aus) */
+static void vm_drain(void)
+{
+    unsigned i, b;
+    int r = 0;
+
+    for (i = 0; i < 64 && (r = vmm_next(&vm)) > 0; i++) {
+        vm_due++;
+        vm_bad = 0;
+        b = vm.buttons | ((unsigned)vm.wheel << 8);
+        btn = vm.buttons;
+        if (vm.rel)                     /* der Wirt hat selbst umgestellt */
+            devhlp(DH_MOUEVENT2, 0 - vm.y, b, vm.x);
+        else if (devhlp(DH_MOUABS, vm.y, b, vm.x) == MOUR_REL) {
+            vmm_off(&vm);
+            vm_skip = 1;
+            return;
+        }
+    }
+    if (r < 0) {                        /* Schlange kaputt: neu anfangen */
+        vm_skip = 1;
+        vm_start();
+    }
+}
+
+/* Ein PS/2-Paket ist da, waehrend der Wirt Stellen nennen soll. Jedes
+   Ereignis schickt eins; kommen sie laufend ohne Ereignis, benutzt der
+   Wirt doch die PS/2-Maus */
+static void vm_packet(void)
+{
+    if (vm_due)
+        vm_due--;
+    else if (++vm_bad >= 40)
+        vm_giveup();
+}
+#endif
+
 static void ps2_irq(void)
 {
     unsigned char st, c;
+    unsigned r;
     int dx, dy, w;
 
     while (((st = inp(KBC_STAT)) & (KS_OBF | KS_AUX)) == (KS_OBF | KS_AUX)) {
@@ -201,6 +272,10 @@ static void ps2_irq(void)
             ack_skip = 0;               /* Antwort auf F4h (Aufwachen)  */
             continue;
         }
+#ifdef CPU386
+        if (vm.on)
+            vm_drain();
+#endif
         if (pn == 0 && !(c & 0x08))
             continue;                   /* Bit 3 im ersten Byte immer 1 */
         w = 0;
@@ -214,6 +289,16 @@ static void ps2_irq(void)
         if (pn < (wheel ? 4 : 3))
             continue;
         pn = 0;
+#ifdef CPU386
+        if (vm_skip) {
+            vm_skip = 0;
+            continue;
+        }
+        if (vm.on) {
+            vm_packet();
+            continue;
+        }
+#endif
         if (wheel)                      /* unteres Halbbyte mit Vorzeichen */
             w = (signed char)(pk[3] << 4) >> 4;
         if (pk[0] & 0xC0) {             /* Ueberlauf: Bewegung verwerfen */
@@ -224,9 +309,33 @@ static void ps2_irq(void)
         dx = pk[1] - ((pk[0] & 0x10) ? 256 : 0);
         dy = pk[2] - ((pk[0] & 0x20) ? 256 : 0);
         btn = (unsigned char)(pk[0] & 0x07);    /* L R M = MOU_*        */
-        devhlp(DH_MOUEVENT2, (unsigned)-dy, btn | (w << 8), (unsigned)dx);
+        r = devhlp(DH_MOUEVENT2, (unsigned)-dy, btn | (w << 8), (unsigned)dx);
+#ifdef CPU386
+        if (r == MOUR_ABS && vm_ok && !btn)
+            vm_start();
+#endif
     }
 }
+
+#ifdef CPU386
+/* Gibt es einen Wirt mit freier Maus? Der Kernel muss DH_MOUABS kennen */
+#pragma code_seg("ITEXT", "ICODE")   /* nur beim Start */
+static void vm_init(const char __far *args)
+{
+    vm_ok = 0;
+    vm_skip = 0;
+    if (has_opt(args, "/NOVM") || devhlp(DH_VERSION, 0, DHV_DDI, 0) < 0x010D ||
+        (!vmm_guest() && pci_find(0x15AD, 0xFFFF, 0) == 0xFFFF) || !vmm_here(&vm))
+        return;
+    cli();
+    vm_ok = 1;
+    vm_start();
+    sti();
+    if (vm_ok)
+        dputs("  Zeiger wandert frei zwischen Wirt und AT-DOS (VMware-Maus)\n");
+}
+#pragma code_seg("_TEXT", "CODE")
+#endif
 
 /* ---- seriell ------------------------------------------------------- */
 /* Lesen: sieht der Port wie ein UART aus? */
@@ -548,6 +657,9 @@ static void init(void)
             dputs(wheel ? "  PS/2-Maus mit Rad, IRQ 12\n" :
                           "  PS/2-Maus am Tastaturcontroller, IRQ 12\n");
             devhlp(DH_MOUREG, 0, nbtn | 0x400, 12);
+#ifdef CPU386
+            vm_init(r->args);
+#endif
             irq = 12;
             r->status = DRV_OK;
             return;
@@ -650,6 +762,11 @@ void strategy(void)
         break;
     case DRV_DEINIT:                    /* DEVLOAD /U: Maus schweigt      */
         if (irq == 12 && !base && !bus) {
+#ifdef CPU386
+            if (vm.on)
+                vmm_off(&vm);
+            vm_ok = 0;
+#endif
             devhlp(DH_KBDLOCK, 0, 1, 0);
             aux_cmd(0xF5);              /* Maus sendet nichts mehr        */
             kbc_cmd(0xA7);              /* Hilfsport aus                  */
@@ -687,6 +804,15 @@ void strategy(void)
             aux_cmd(0xF4);
             devhlp(DH_KBDLOCK, 0, 0, 0);
             ack_skip = 0;
+#ifdef CPU386
+            if (vm_ok) {                /* der Wirt hat es evtl. vergessen */
+                st = inp(0xA1);
+                outp(0xA1, st | 0x10);
+                vm_skip = 0;
+                vm_start();
+                outp(0xA1, st);
+            }
+#endif
         } else if (bus)
             bus_irqs(1);
         else if (base) {

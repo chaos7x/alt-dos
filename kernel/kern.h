@@ -127,6 +127,7 @@ unsigned __far ne_modload(int t, const char *name, int drive, const char *path,
 unsigned __far ne_modfree(int t, unsigned h);
 unsigned __far ne_procaddr(int t, struct fapi_procaddr *q);
 unsigned __far ne_modname(int t, unsigned h, char *buf);
+void __far fx_setpath(int t, int drive, const char *path);
 unsigned __far ne_r3int(int t, void *f);       /* dpmi_trap: INT n -> Ring 3 */
 extern unsigned long ne_ihnd[], ne_nphnd[];
 /* Programmarten: progkind.c erkennt, prog_art (kernel.c) laedt */
@@ -135,6 +136,8 @@ unsigned __far prog_kind(int drive, const char *path);
 #define PK_NE       1                   /* Win16, OS/2 1.x                */
 #define PK_DOS      2                   /* .COM, .BAT, MZ                 */
 #define PK_IMG      3                   /* Startabbild fuer die Box       */
+#define PK_ELF      4                   /* FAPI32 (7.x): FAPI32S.EXE       */
+#define PK_ELFW     5                   /* ... mit Fenstern: FAPI32W.EXE   */
 #define PK_ART      0x0F
 #define PK_BOUND    0x80                /* NE mit brauchbarem DOS-Teil    */
 /* dos_session (kernel.c), aus der CONFIG.SYS */
@@ -215,11 +218,12 @@ struct tss386 {
 #define TD_FPU      656                 /* 287-Zustand (FNSAVE, 94)      */
 #define TD_ENV      752                 /* Umgebung (FAPI_ENVSIZE)       */
 #define TD_UNI      1776                /* Namensgedaechtnis (fat.c, 1056) */
-#define TD_CS       2832                /* Signale: PUSHAD/FS/GS (36 Byte), CS/DS der Weiche (4), SEG_XCPTHND (8), SEG_GPHND (4), Datum (8), Handle-Vererbung (56), Rest frei */
+#define TD_CS       2832                /* Signale: PUSHAD/FS/GS (36 Byte), CS/DS der Weiche (4), SEG_XCPTHND (8), SEG_GPHND (4), Datum (8), Handle-Vererbung (56), XMM0-7 und MXCSR (132, w16proc.c), Rest frei */
 #define TD_NE       3096                /* struct neexe (neload.c, <= 128) */
 #define TD_MISC     3224                /* sig_save[15], code_key, code_fsize, born, LDTN (task.h) */
 #define TD_DCWD     3272                /* Verzeichnisse auf anderen Laufwerken (4 x 262) */
-#define TD_LDT      4320                /* LDT, LDTN Eintraege (waechst)  */
+#define TD_PATH     4320                /* Pfad des FX-Programms "X:\..." (IFS_PATHLEN) */
+#define TD_LDT      4584                /* LDT, LDTN Eintraege (waechst)  */
 #define TSS(t)      ((struct tss386 __far *)MK_FP(TD_SEL(t), TD_TSS))
 /* Umgebung (env.c): t < 0 = Systemumgebung im Segment env_sel, sonst im
    Taskbereich */
@@ -265,6 +269,7 @@ extern int npre;
 extern unsigned pre_seg;            /* Ablage der vorgeladenen Dateien    */
 void preload(void);                 /* nur im Real Mode                    */
 int  rm_geometry(void);             /* INT 13h/08h fuer boot_drive, 0 = ok */
+int  no_pci(const unsigned char __far *p);  /* /PCI:-Bedingung, Real Mode */
 int  rm_read(unsigned long lba);    /* ein Sektor nach 0000:8000, 0 = ok   */
 
 extern volatile unsigned char  fdc_irq;
@@ -457,6 +462,7 @@ unsigned __far ipc7_fapi(unsigned fn, unsigned usel, unsigned a1, unsigned a2, u
 void __far ipc7_end(int t);             /* Prozessende: Zeitgeber, Warteschlangen */
 void __far cw_end(int t, int p, unsigned rcab);  /* Prozessende: FAPI_CWAIT */
 void __far tmr_poll(void);              /* Zeitgeber faellig?             */
+int __far prio_due(void);               /* jemand mit Vorrang faellig?    */
 void __far sem_task_end(int t);
 unsigned __far shr_fapi(unsigned usel, unsigned a1, unsigned a2, unsigned a3);    /* shrseg.c */
 void __far shr_unref(unsigned long pg);
@@ -599,7 +605,8 @@ unsigned __far vio_getcur(int s);                     /* Zeile << 8 | Spalte */
 void __far vio_mou_reg(unsigned buttons, unsigned irq);   /* Maus angemeldet    */
 void __far vio_mou_unreg(void);                           /* Maustreiber entladen */
 extern unsigned char mou_kind, mou_irqn;        /* INT 33h 24h           */
-void __far vio_mou_event(unsigned buttons, int dx, int dy);  /* aus dem Interrupt */
+unsigned __far vio_mou_event(unsigned fn, unsigned buttons, unsigned x, unsigned src);  /* DH_MOUEVENT.. */
+int __far vio_mou_at(int s, unsigned *x, unsigned *y);   /* DOS-Box: Stelle, 1 = neu */
 unsigned __far vio_mou_open(int s, int t);            /* -> Tasten, 0 = keine  */
 int __far vio_mou_read(int s, unsigned char *e, int peek);  /* 1 = Ereignis (10 Byte) */
 extern volatile unsigned char mou_new;  /* SEG_PTRHND: Mausereignis wartet */

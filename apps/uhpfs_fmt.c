@@ -206,7 +206,7 @@ static int do_format(int quick)
         return 3;
     }
     if (n > ((unsigned long)NBMSEG << 19) - 1) {
-        puts("Das Laufwerk ist f\x81r HPFS zu gro\xE1 (h\x94" "chstens 32 GB).\r\n");
+        puts("Das Laufwerk ist f\x81r HPFS zu gro\xE1 (h\x94" "chstens 64 GB).\r\n");
         return 3;
     }
     n = hp_cut(n);
@@ -472,12 +472,7 @@ static int do_format(int quick)
 
     /* Bitmaps der Baender (1 = frei) und ihr Verzeichnis */
     for (l = 0; l < nb; l++) {
-        zero(bb, 2048);
-        for (i = 0; i < (unsigned)BAND; i++) {
-            s = (l << 14) + i;
-            if (s < n && !getbit(s))
-                bb[i >> 3] |= (unsigned char)(1 << (i & 7));
-        }
+        band_free(l);
         if (wr_secs(band_loc(l), bb, 4))
             goto werr;
     }

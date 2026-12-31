@@ -17,14 +17,10 @@ abgearbeitet.
 
 ## Wo wir stehen
 
-`main` ist AT-DOS **6.9** (Datei `VERSION`), freigegeben sind 6.8.1
-(28.12.2026) und, für den 286, 5.8 (28.12.2026).
-**Die 6.9 ist seit 30.12.2026 eingefroren** (Entscheidung des Nutzers: „Jetzt
-einfrieren, Zweig später“): auf `main` kommen nur noch Fehlerbehebungen, dazu
-der schon bestellte Ausbau des Datei-Managers (Dateisystem, „Datenträger
-formatieren“). Den Zweig `6.9` gibt es erst, wenn die Durchsicht des alten
-Codes durch ist; danach folgen der letzte Testlauf und die Freigabe auf Wort
-des Nutzers.
+`main` ist seit 31.12.2026 AT-DOS **6.10** (Datei `VERSION`), freigegeben sind
+6.9 und, für den 286, 5.9 (beide 31.12.2026).
+**Die 6.9 ist freigegeben** (31.12.2026, Zweig `6.9`, eingefroren): dorthin
+kommen nur noch Fehlerbehebungen, als 6.9.1 erst auf Wort des Nutzers.
 
 Die Win16-Schicht der Oberfläche ist breit aufgestellt: Jede API-Gruppe
 ist in der Testreihe gegen echtes Windows 3.1/3.11 gemessen
@@ -309,48 +305,34 @@ Entscheidungen des Nutzers (27./28.12.2026), auf `main` seit der Freigabe der
   Bytefolgen, AIFF, Opus und WMA 1/2. Neue Videoformate kommen nicht in die 6.9
   (siehe 6.10).
 
-#### 6.10: Textprogramme nach `\DOS\COMMAND` (vorgemerkt)
+#### 6.10: Textprogramme nach `\DOS\COMMAND` (erledigt 31.12.2026)
 
-Entscheidung des Nutzers (30.12.2026): „Ja, in der 6.10“, gleich am Anfang, mit
-viel Zeit zum Testen. Vorbild ist Windows 9x: In `\DOS` bleiben Kern und
-grafische Programme, was für die Befehlszeile da ist, kommt nach
-`\DOS\COMMAND`. `\DOS\SYSTEM`, `\DOS\FONTS` und `\DOS\MDOS` bleiben. Noch kein
-Code, Beginn auf Wort des Nutzers. Zu tun:
+Entschieden am 30.12.2026, umgesetzt am 31.12.2026. Vorbild ist Windows 9x: In
+`\DOS` bleiben die grafischen Programme, was für die Befehlszeile da ist, liegt
+in `\DOS\COMMAND`. `\DOS\SYSTEM`, `\DOS\FONTS` und `\DOS\MDOS` bleiben. Ein
+Nachsehen am neuen Ort für alte Pfade in fremden Stapeldateien gibt es
+absichtlich nicht. Regel, Suchpfade, Aufräumen beim Aktualisieren und Prüfung:
+`docs/SYSTEM-DATEN.md` „Textprogramme“. Auf der
+286-Linie ebenso in der 5.10 (erledigt 31.12.2026).
 
-1. **Suchpfad**: Vorgabe `X:\DOS;X:\` im Kernel und in den Startdateien um
-   `X:\DOS\COMMAND` ergänzen, ebenso beim Aktualisieren in einer vorhandenen
-   CONFIG.SYS/AUTOEXEC.CMD.
-2. **Aktualisieren**: SETUP und SYS löschen oder verschieben die alten Dateien
-   in `\DOS` anhand der eigenen Dateiliste; fremde Dateien bleiben liegen.
-   ATSYS (`subdirs`), build.sh (`DOSFILES`, `HDDOS…`) und die Setup-CD
-   bekommen das Verzeichnis.
-3. **Feste Pfade in unseren eigenen Dateien** (Suche am 30.12.2026, nur
-   wörtlich geschriebene; zusammengesetzte Pfade kommen dazu): AT
-   (`task_at.c`), CMDHELP (`task_cmd.c`), WGET (`task_corefont.c`), HOSTNAME
-   (`task_ctlsys.c`), CONVERT und FORMAT (`task_diskman.c`), DOMJOIN, GPUPDATE
-   und NET (`task_logon.c`, `task_sshdom.c`), SETUP (`task_newhw.c`), PRINT
-   (`task_print.c`), CHKDSK (`task_scandisk.c`), SSHDOM (`task_sshsrv.c`),
-   TASKMAN (`kernel/kernel.c`), RBOX (`task_progman.c`, 5.x); in den
-   Prüfprogrammen MEM (`os2neu.c`) und SORT (`w32ptest.c`). Vorher je Programm
-   festlegen, wohin es gehört. GUI, PROGMAN, CONHOST, WINFILE, WRITE und
-   WINHELP bleiben in `\DOS`; POPUP und REGEDIT können beides.
-   Ein Nachsehen in `\DOS\COMMAND` als Ersatz für alte Pfade in fremden
-   Stapeldateien ist nicht nötig (Nutzer, 30.12.2026: keine anderen Benutzer).
-4. **DOS-Box** (Nachfrage des Nutzers, 30.12.2026): `\DOS\MDOS` bleibt, wie es
-   ist (Box-Kern, FreeCOM, MEM von FreeDOS, Abbilder, DOSBOX.INI). Die
-   gebundenen Programme mit DOS-Teil (`BINDAPPS`: MSD, DMESG, EDIT, FM, XCOPY …)
-   ziehen mit nach `\DOS\COMMAND`, eine Datei für beide Welten wie bisher.
-   Suchpfad der Box (Vorschlag, am Code nachgesehen): statt
-   `X:\DOS\MDOS;X:\DOS` künftig `X:\DOS\MDOS;X:\DOS\COMMAND`. `\DOS\MDOS` muss
-   vorn bleiben, denn das MEM von AT-DOS läuft in der Box nicht. `\DOS` kann
-   entfallen, dort liegt dann kein gebundenes Programm mehr. Dagegen spricht
-   nichts, zu ändern ist `apps/boxshell.asm`:
-   - `t_path`; `drvpos` passt weiter (Laufwerk bei `t_path+17`), `t_path2`
-     (60 Byte, Abbilder anderer DOS) reicht auch mit längstem Namen.
-   - Ein PATH aus der `AUTOEXEC.BAT` ersetzt den der Box. BOXSHELL stellt dann
-     nur `\DOS\MDOS` wieder voran (`ab_mdos`, `ab_pchk`, `t_bpath` mit
-     `BOXAUTO.BAT`). `\DOS\COMMAND` muss dort dazu, sonst fehlen in der Box
-     alle gebundenen Programme, auch wenn die `AUTOEXEC.BAT` `C:\DOS` nennt.
+#### 6.10: FAPI-Programme erfahren ihren eigenen Pfad (erledigt 31.12.2026)
+
+`DosGetModName(0, b)` liefert jetzt auch FX-Programmen den vollen Pfad, bisher
+ging das nur bei NE-Programmen. Damit findet ein Programm Hilfe-, Symbol- und
+Einstellungsdateien neben sich, `GuiWinHelp` und `GuiExtractIcon` nehmen den
+Pfad unverändert. Kein neuer Aufruf, ältere Versionen melden `FAPI_ERROR`.
+Der Kernel merkt sich den Pfad beim Laden im Taskbereich (`TD_PATH`,
+`fx_setpath` in `kernel/neload.c`), ohne eine Seite mehr je Task und ohne
+DGROUP. Unter DOS und in der DOS-Box kommt weiter `FAPI_ERROR`. Geprüft in QEMU und in
+86Box (386DX/40 mit 4 MB, P3B-F) mit `tests/sdk/reftest.c`.
+Auf der 286-Linie kommt der Aufruf in die **5.10** (entschieden am 31.12.2026);
+die 5.9 bekommt vorher sinnvolle Funktionen aus der 6.9.
+
+#### 6.10: Programme der 7.x starten (FAPI32s, erledigt 31.12.2026)
+
+Entschieden am 31.12.2026: FAPI32-Programme der 7.x laufen unverändert auf der
+6.10, nach dem Muster von Win32s, Text- und Fensterprogramme
+(`docs/FAPI32S.md`).
 
 #### 6.10: Setup-CD mit einem Ordner für alle Dateien (vorgemerkt)
 
@@ -388,10 +370,11 @@ Zu prüfen: Start von CD in QEMU und 86Box (P3B-F, SCSI und IDE), Einrichten
 und Aktualisieren, dazu der Weg über Diskette 1 mit CD und der über alle
 Disketten.
 
-#### 6.10: Video (vorgemerkt)
+#### 6.10: Video (begonnen)
 
 Entscheidung des Nutzers (30.12.2026): „6.9 ist für audio. Video kommt 6.10“.
-Noch kein Code, Beginn auf Wort des Nutzers. Daneben legt die 6.10 die
+Begonnen am 31.12.2026: MPEG-1, die Medien-Bibliothek und der Medienplayer sind
+fertig, ebenso DivX 3, AVI, AC-3 und die Vorschaubilder im Datei-Manager (Stand `docs/MEDIEN.md`). Daneben legt die 6.10 die
 Grafikschnittstelle endgültig fest (Abschnitt „Trennung von Kernel und Subsystemen“, `docs/DDI.md`).
 
 - **Zuerst die Medien-Bibliothek** (Entscheidung des Nutzers, 30.12.2026: „Ja,
@@ -400,7 +383,7 @@ Grafikschnittstelle endgültig fest (Abschnitt „Trennung von Kernel und Subsys
   Fenster. PLAY, der Player und die Systemklänge nutzen sie, MCI für Win16 und
   später Win32 sind dünne Hüllen darüber; die 7.x übernimmt sie als FAPI32.
   Nicht darin: Effekte und frei steckbare Bausteine. Grundlage ist
-  `apps/codstr.c`, das heute in PLAY und `MEDIA.EXE` eingebunden wird. Dabei
+  `apps/codstr.c`, das bis zur 6.9 in PLAY und `MEDIA.EXE` eingebunden war. Dabei
   anzupassen (am Code nachgesehen, 30.12.2026):
   1. Zeitstempel und Spurnummer je Stück im Dateileser (`codec/reader.h`),
      Takt nach dem Ton.
@@ -443,8 +426,9 @@ Grafikschnittstelle endgültig fest (Abschnitt „Trennung von Kernel und Subsys
   zur 6.10“): ein Bild aus dem Video über die Medien-Bibliothek (Schlüsselbild
   suchen, eines dekodieren, verkleinern). Nur auf Anforderung oder im Leerlauf,
   in eigenem Thread und abbrechbar, damit WINFILE auf langsamen Rechnern und
-  Netzlaufwerken nicht stockt. Beim Entwurf zu klären: wo die Vorschau
-  erscheint und ob fertige Bilder aufgehoben werden.
+  Netzlaufwerken nicht stockt. Fertig 31.12.2026: Feld unter dem
+  Verzeichnisbaum, eigenes Hilfsprogramm statt Thread, die letzten acht Bilder
+  nur im Speicher (`docs/MEDIEN.md` „Vorschaubilder“).
 - **Schneiden und Export** gehören zusammen und in die 7.x (Nutzer,
   30.12.2026: „Das erwarte ich auch nicht von der 6“, „Export gehört auch
   dazu“); kein Auftrag. Ohne neu zu verdichten geht Schneiden nur an
@@ -469,28 +453,41 @@ Grafikschnittstelle endgültig fest (Abschnitt „Trennung von Kernel und Subsys
 - Einbau als Dateileser und Dekoder im Codec-Dienst (`docs/CODEC.md`).
 - **Umfang** (Vorschlag, der Nutzer stimmt „im Prinzip“ zu, 30.12.2026): Die
   6.10 bleibt bei den Formaten der Zeit. Weitere Kandidaten aus libavcodec sind
-  Indeo und die älteren Microsoft-Codecs (Cinepak gibt es schon,
-  `docs/MULTIMEDIA.md`); einzeln weder geprüft noch zugesagt.
-- **H.264/HEVC** aus MKV, MP4 und MOV gehören in die 7.x. Idee des Nutzers:
+  Indeo; einzeln weder geprüft noch zugesagt. Cinepak, Video 1 und RLE sind da.
+- **H.264/HEVC** und alles, was libavcodec sonst hergibt: seit 31.12.2026 in der
+  6.10 (so gewünscht, Maßstab sind VMs), `docs/CODEC-AVV.md`; Module mit laufenden
+  Patenten nur im eigenen Bau. Bis dahin galt: MKV, MP4 und MOV gehören in die 7.x. Idee des Nutzers:
   später „vielleicht als Backport“ für die 6.x, gedacht für VMs. Kein Auftrag;
   vorher Rechenzeit, Speicher und Patente klären.
-- **Eigener Player** (Entscheidung des Nutzers, 30.12.2026: „Für 6.10 und
-  7.x“), Programm der Oberfläche über die FAPI, in der 7.x über FAPI32, beide aus
+- **Eigener Player** auf der Medien-Bibliothek, fest für die 6.10 eingeplant
+  (entschieden am 31.12.2026, auch für die 7.x), seit 31.12.2026 da: `PLAYER.EXE`. Programm der Oberfläche über die FAPI, in der 7.x über FAPI32, beide aus
   gemeinsamen Quellen. Aufbau: Menüleiste, Bild, schmale Leiste unten (wie
   MPC-HC); im Vollbild blendet sich alles aus (wie IINA). Beide dienen nur als
   Anschauung, kein Code daraus. Die 6.10 bekommt eine schlanke Fassung für die
-  alten Formate, die 7.x die große mit MKV, MP4 und MOV. Offen: ob er
-  `MEDIA.EXE` ersetzt oder daneben steht.
+  alten Formate, die 7.x die große mit MKV, MP4 und MOV. Er ersetzt
+  `MEDIA.EXE` (entschieden und umgesetzt am 31.12.2026): dafür spielt er auch
+  Cinepak, Video 1, RLE, MIDI und Audio-CDs (`docs/MEDIEN.md`).
 - **Falle**: Es gibt `.MPG` mit DivX 3 in der MPEG-1-Hülle, ohne Hinweis im Kopf
   und mit Bildern, die nicht an Paketgrenzen beginnen. Kennzeichen: keine
   Startcodes 000001B3h/00h im Strom E0h. Wo das nächste Bild anfängt, zeigt nur
   der Bitstand des Dekoders (hinter einem I-Bild 17 Bit Zusatzkopf, dann auf das
   Byte aufrunden). So geprüft an 10.211 Bildern (am PC).
 
-#### 6.10: DOS-Spiele im Fenster (vorgemerkt)
+#### VMware-Werkzeuge (6.10, erledigt)
 
-Idee des Nutzers (30.12.2026): „Für die 6.10 hätte ich noch Dos-Spiele im
-Fenster?“ Noch kein Code, Beginn auf Wort des Nutzers. Heute zeigt CONHOST nur
+Entschieden am 31.12.2026: erst die freie Maus, danach der Rest, beides in die
+6.10. Umgesetzt am 31.12.2026: Uhrzeit vom Wirt, sauberes Ausschalten und
+Neustarten, Text über die Zwischenablage in beide Richtungen, Auflösung nach dem
+Fenster (`VMTOOLS.SYS`, `VMTOOLS.EXE`; Bedienung `docs/VMWARE.md` „Werkzeuge“,
+Aufbau `docs/TREIBER.md` „VMware-Werkzeuge“). Die Maus ist in Fusion bestätigt,
+der Rest nur mit nachgebauter Gegenstelle in QEMU geprüft. Gemeinsame Ordner
+(HGFS) wären ein eigenes Dateisystem und deutlich mehr Arbeit, sie sind nicht
+dabei. Der Kern `drivers/chip/vmrpc.h` passt auch für die 7.x.
+
+#### 6.10: DOS-Spiele im Fenster (fest eingeplant)
+
+Entschieden am 31.12.2026: kommt in die 6.10, und zwar 320×200 mit 256 Farben
+(13h) und CGA; alle anderen Modi bleiben im Vollbild. Noch kein Code. Heute zeigt CONHOST nur
 Text; schaltet eine Box mit Fokus auf Grafik, geht sie ins Vollbild
 (`docs/GUI-NATIV.md` „Textsitzungen im Fenster“). Die Einschätzung stammt aus
 dem Code, nichts davon ist gebaut oder gemessen.

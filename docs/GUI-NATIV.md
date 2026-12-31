@@ -89,6 +89,10 @@ Programme (NE, Zielsystem Windows) und Win32-Programme der Oberfläche (PE,
 Subsystem 2) am Kopf (`gui_kind`) und lädt sie nicht selbst – vorher
 versuchte es der Kernel und meldete „DLL fehlt: USER“.
 
+- `GQ_DISPLAY` (6.10, ebenso ohne Verbindung, ohne Antwort): Breite und Höhe,
+  die der Bildschirm haben soll. `dsp_run` in `gui/gsrv.c` stellt um, sobald
+  die Oberfläche vorn ist, mit unter 8 Bit auf True Color (`VMTOOLS.EXE`,
+  `docs/VMWARE.md`).
 - Läuft die Oberfläche, bekommt sie den vollen Pfad, die Argumente und das
   aktuelle Verzeichnis: gemeinsames Segment `struct gnexec` und Kennwort
   `GQ_EXEC` an `\QUEUES\ATGUI`, ohne Verbindung (`include/guiproto.h`).
@@ -520,7 +524,8 @@ umrahmt, „Mausaktion bestätigen“ fragt vorher. Nach jeder Änderung zieht
 `copy_file`/`walk_tree` aus util.c, „Datei ersetzen?“ je nach Bestätigen.
 Zuordnungen in WIN.INI `[Extensions]` wie Windows, eingebaut NOTIZEN für
 Textendungen. Einstellungen und offene Fenster (Lage, Teilung, Ansicht,
-Ordner) in `ATFILE.INI` im Windows-Verzeichnis der GUI.
+Ordner) in `ATFILE.INI` im Windows-Verzeichnis der GUI. Vorschaubilder von
+Filmen unter dem Baum seit 6.10: `docs/MEDIEN.md` „Vorschaubilder“.
 
 Dabei behoben: Strg+C beendete die ganze Oberfläche – der Kernel schickte
 das Abbruchsignal an den ersten Task der Sitzung (oft GUI.EXE). Neu
@@ -934,9 +939,9 @@ Ellipsenreste von R_GDI.
   kein Gleitkomma, weil Programme kein Laufzeitsystem haben und nicht
   jeder Rechner einen Koprozessor. Seit dem Test von 6.5 (Nutzer: „3+4 *5
   = 35 im Rechner“) Punkt vor Strich über zwei Stapel (Werte/Operatoren,
-  `reduce` nach Vorrang, Potenz rechtsbündig), Klammern; Optionen/„Punkt
-  vor Strich“ aus = Schritt für Schritt wie der Windows-Rechner (alle
-  Operatoren gleich stark). Dazu x^y (ganzzahliger Exponent, Quadrieren
+  `reduce` nach Vorrang, Potenz rechtsbündig), Klammern. Den
+  Menüpunkt zum Abschalten (Schritt für Schritt wie der Windows-Rechner)
+  gibt es seit 6.10 nicht mehr (gewünscht, 31.12.2026). Dazu x^y (ganzzahliger Exponent, Quadrieren
   und Multiplizieren), Wurzel (Heron), 1/x, Prozent wie Windows (a + b %
   = b % von a), Speicher MC/MR/MS/M+ (Anzeige „M“), Kopieren/Einfügen
   über die Zwischenablage (Einfügen wie getippt). Tasten: Ziffern, + - * /
@@ -1158,6 +1163,8 @@ läuft (Vorbild Windows NT/XP). Eigener Entwurf, FX-Prozess
   er und beendet sofort (`GnEndTask` hart: FX über DosProc PROC_KILL,
   Win16 wie TerminateApp). „Wechseln zu“ holt das Fenster nach vorn und
   verkleinert den Task-Manager (er liegt immer oben, WS_EX_TOPMOST).
+  Seit 6.10 (31.12.2026) enthält die CPU-Spalte auch die Threads eines Programms;
+  vorher stand der Medienplayer mit 0 % da.
 - **Prozesse**: DosProc(PROC_INFO3) je Platz, Threads zählen zum
   Prozess; CPU-Anteil aus der Rechenzeit zwischen zwei Messungen,
   Speicher Code + Daten + DosAllocSeg, bei DOS-Boxen ihre Seiten im
@@ -1337,6 +1344,20 @@ Symboltitel (MS Sans Serif 8), umgebrochen an Leerzeichen, sonst hinter
 einem Bindestrich, sonst an der Zeichengrenze (`wrap_title`); die
 Markierung ist so breit wie die längste Zeile. Geprüft in QEMU (Gruppe
 mit Office-Titeln, Zubehör mit Bildlauf).
+
+**Platz der Gruppensymbole** (31.12.2026, gemeldet: eine eigene Anordnung
+der verkleinerten Gruppen ging verloren): „Symbole anordnen“ ging nach dem
+Platz in der Fenstertabelle, und der Platz der Symbole wurde nie gesichert.
+`ArrangeIconicWindows` (gui/user.c, gilt auch für den Desktop und Win16)
+behält jetzt die Reihenfolge auf dem Schirm: unterste Reihe zuerst, von
+links nach rechts. PROGMAN merkt sich je Gruppe den Platz als Symbol
+(`ico_note`/`ico_place`, wie ptMin der .GRP-Dateien), sichert ihn mit der
+Lage der Gruppen in `[Gruppen]` (zwei Felder hinter dem Zustand, fehlen in
+alten Dateien) und stellt ihn beim Start und nach Öffnen und Verkleinern
+wieder her; liegt dort schon ein Symbol, gilt der erste freie Platz. Liegt
+eines beim Start außerhalb des Fensters, wird angeordnet. Geprüft in QEMU
+gegen die 6.9 ohne Korrektur: Ziehen und Anordnen, frei gelegtes Symbol,
+zwei Neustarts der Oberfläche, Rahmen als Vollbild, Platz außerhalb.
 
 Grenze: hängt ein **Win16**-Programm, steht die ganze Oberfläche (ein
 Prozess, kooperativ wie Windows 3.x) – dann hilft nur TASKMAN (GUI.EXE
@@ -2370,6 +2391,12 @@ an, `dmap16`), Umkehren = NOT, einfarbige Ziele über `pmono` (Helligkeit).
 Bitmaps aus einem anderen Modus (nach einem Wechsel zur Laufzeit) setzt
 der allgemeine Weg um (`px_conv`). GetDeviceCaps: BITSPIXEL 16, NUMCOLORS
 -1 wie Windows.
+
+Gemerkte Punktwerte gelten nach einem Wechsel nicht mehr (31.12.2026): Die zuletzt
+benutzte DIB-Farbtabelle (`dh_m16`) blieb bisher stehen. Wer im Fenster „Anzeige“ von 16
+Farben oder High Color auf True Color ging, sah bis zum Neustart der Oberfläche falsche
+Farben in Symbolen des Geräte-Managers (Weiß als Hellblau, Grau als Grün). `gdi_mode`
+erhöht jetzt `dh_gen`. Prüfung: `tests/durchsicht/gui/farbe.sh`.
 
 Kernel (vesa.c): ab VBE 1.2 meldet die Modusbeschreibung die Feldgrößen –
 ein „16-Bit“-Modus mit 5 Bit Grün kommt als 15 Bit an. Befund in 86Box:

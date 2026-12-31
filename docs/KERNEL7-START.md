@@ -2122,7 +2122,7 @@ Ein Doppelklick im Datei-Manager auf `.WAV`, `.MID`, `.RMI` oder `.AVI` öffnet 
 
 - **Klänge und MIDI** spielt ein Thread. Die Datei wird stückweise gelesen, ihre Länge kostet
   also keinen Speicher. MIDI geht an MPU-401, sonst an FM mit den Instrumenten von `PLAY`
-  (`apps/oplvoice.h`, aus `apps/midiplay.h` herausgelöst; beide Linien benutzen es).
+  (`apps/fmsynth.h`, aus `apps/midiplay.h` herausgelöst; beide Linien benutzen es).
 - **Videos** (`gui/avi.c`): die Dekoder der 6.x (`gui/vdec.c`: RLE, Video 1, Cinepak) und
   unverdichtete Bilder mit 8 und 24 Bit. Der gespielte Ton ist die Uhr; ist der Rechner zu
   langsam, fallen Bilder aus. Gezeichnet werden nur geänderte Zeilen. Gemerkt wird das Bild in

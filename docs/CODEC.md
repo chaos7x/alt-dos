@@ -59,7 +59,7 @@ Rechenzeit nicht, nennt PLAY am Ende die Zahl der Aussetzer.
   `SEG_W32WIN` und wechseln per Fernruf nach 32 Bit. Das Fenster kann
   jedes FAPI-Programm anlegen, ohne Win32s und ohne DOS-Box
   (`RMAGIC.EXE` tut es ebenso, `docs/REELMAGIC.md`).
-- `apps/codstr.c` spielt: Dateileser und Dekoder suchen, Ring, zweiter
+- `apps/medlib.c` (seit 6.10, vorher `apps/codstr.c`) spielt: Dateileser und Dekoder suchen, Ring, zweiter
   Thread (unten „Codec-Dienst“). `apps/codplay.h` ist nur noch Anzeige und
   Messung von PLAY. Der Dekoder kennt keine Marken und keine Dateinamen.
 - Aufteilung des Fensters: Block ab 10000h (bis 1 MB), dahinter je 64 KB für
@@ -77,9 +77,9 @@ gewöhnlicher 32-Bit-Code: `tests/codec/gcc.sh` übersetzt sie mit GCC für den
 Auftrag des Nutzers: Formate nicht in PLAY fest verdrahten, sondern im
 System anmelden, für 6.x und 7.x gleich, Win16 nur als Hülle darüber.
 
-    PLAY.EXE   MEDIA.EXE        (FAPI-Programme)
+    PLAY.EXE   PLAYER.EXE       (FAPI-Programme)
          └──────┬──────┘
-          apps/codstr.c          liest, dekodiert, gibt aus
+          apps/medlib.c          liest, dekodiert, gibt aus
           apps/codreg.c          Liste der Module (auch MSACM.DLL)
            │         │
     AUDIO.RDR      MP3.COD, AV.COD, WAVE.COD
@@ -105,12 +105,13 @@ System anmelden, für 6.x und 7.x gleich, Win16 nur als Hülle darüber.
   braucht PLAY keinen Registry-Dienst. Die mitgelieferten Module gelten
   immer und stehen hinter den eigenen: Eine eigene Zeile für `mp3 ` geht
   also vor. Eine Zeile ohne Endungen schaltet das Modul ab.
+- Eigenes Modul aus einem FFmpeg-Dekoder bauen: `docs/CODEC-BAUEN.md`.
 - **`CODECS.EXE`** (Diskette 8) zeigt die Liste; `/ADD Datei` meldet an (das
   Modul nennt Endungen oder Kennungen selbst), `/OFF` schaltet ab, `/DEL`
   entfernt den eigenen Eintrag.
 - Welcher Leser eine Datei bekommt, entscheidet zuerst die Endung, dann
   der Inhalt. Eine falsche Endung stört also nicht.
-- Die **Medienwiedergabe** nimmt für alles, was ein Leser nennt, den Dienst,
+- (6.9; seit 6.10 Medienplayer, der alles über die Bibliothek spielt.) Die **Medienwiedergabe** nimmt für alles, was ein Leser nennt, den Dienst,
   für AVI, WAV, MIDI und CD weiter MCI (das PCM jenseits von 16 Bit Stereo
   über `WAVEDEC.DLL` umrechnen lässt). Der Dateidialog fragt die Liste ab;
   ein neues Modul erscheint dort von selbst.
@@ -141,7 +142,7 @@ IMA-Beschreibung. Rechenzeit auf dem Pentium 75: 6 % (IMA), 12 % (MS).
 ### PCM, AIFF, Opus und WMA
 
 Entscheidung des Nutzers, 30.12.2026: „PCM, AIFF, Opus und WMA“ kommen noch
-in die 6.9, AC-3 mit dem Video in der 6.10.
+in die 6.9, AC-3 mit dem Video in der 6.10 (`docs/CODEC-AV.md`).
 
 | Format | Dateien | Dekoder |
 |---|---|---|
@@ -156,11 +157,11 @@ in die 6.9, AC-3 mit dem Video in der 6.10.
   384 kHz, mit Tiefpass davor. Ausgegeben werden immer 16 Bit.
 - `waveOut`, MCI und `sndPlaySound` nehmen dieselben PCM-Formate. ACM
   (`MSACM.DLL`) bleibt bei 8 und 16 Bit.
-- Der Ring in `apps/codstr.c` legt die Stücke seitdem dicht hintereinander
+- Der Ring in `apps/medlib.c` legt die Stücke seitdem dicht hintereinander
   und lernt die Tiefe der Karte aus den ersten Stücken. Vorher meldete PLAY bei
   Formaten mit kleinen Rahmen Aussetzer, die es nicht gab.
 - Nicht dabei: WMA Pro, Lossless und Voice, geschützte Dateien (DRM; PLAY
-  und Medienwiedergabe lehnen sie ab), AC-3. ALAC mit 5.1 endet zu früh, wenn
+  und Medienwiedergabe lehnen sie ab), AC-3 (erst 6.10). ALAC mit 5.1 endet zu früh, wenn
   ein Rahmen über 40 KB groß ist.
 
 Rechenzeit in 86Box (20 s Lied, `PLAY /T`, Anteil an der Spieldauer):

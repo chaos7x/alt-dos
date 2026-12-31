@@ -226,8 +226,8 @@ msgstr "Card "
 msgid "(keine)"
 msgstr "(none)"
 
-msgid "C:\\DOS\\HOSTNAME.EXE "
-msgstr "C:\\DOS\\HOSTNAME.EXE "
+msgid "C:\\DOS\\COMMAND\\HOSTNAME.EXE "
+msgstr "C:\\DOS\\COMMAND\\HOSTNAME.EXE "
 
 msgid "Der Rechnername lie▀ sich nicht setzen (HOSTNAME.EXE fehlt)."
 msgstr "The computer name could not be set (HOSTNAME.EXE missing)."

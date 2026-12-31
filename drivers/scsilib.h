@@ -10,6 +10,10 @@
  * Sperrgruppe - der Kernel laesst immer nur einen Auftrag in den Treiber,
  * deshalb duerfen cdb[] und der Puffer global sein.
  *
+ * Mit SL_HULL (scsihull.h, 6.10) ist id beliebig (Karte, Ziel, LUN): die
+ * Huelle sucht selbst und liefert sl_where() (Name in der Meldung) und
+ * sl_sense() (die Karte hat die Sense-Daten schon geholt, 0 = nicht).
+ *
  * Nur 286-Befehle, mit -zu gebaut: keine Adressen lokaler Variablen.
  */
 #ifndef SCSILIB_H
@@ -41,8 +45,12 @@ static char line[128];
 
 /* Treiber: Befehl an Ziel id, len Bytes Daten, Frist in Takten -> SCSI_* */
 static int run(unsigned id, unsigned cdblen, unsigned len, unsigned tmo);
+#ifdef SL_HULL
+static char *sl_where(char *p, unsigned id);
+static unsigned sl_sense(void);
+#endif
 
-static unsigned char target[DRV_MAXUNITS];
+static unsigned target[DRV_MAXUNITS];   /* id fuer run()                  */
 static unsigned bsz[DRV_MAXUNITS];
 static unsigned char rem[DRV_MAXUNITS]; /* Wechselplatte (INQUIRY RMB)    */
 static unsigned char chg[DRV_MAXUNITS]; /* Unit Attention gesehen         */
@@ -87,6 +95,10 @@ static unsigned req_sense(unsigned id)
     unsigned s = b_sel, o = b_off;
     void __far *f = (void __far *)sense;
     int rc;
+#ifdef SL_HULL
+    if ((rc = sl_sense()) != 0)
+        return rc;
+#endif
     sense[2] = sense[12] = 0;
     b_phys = lin + FP_OFF(f);
     b_sel = FP_SEG(f);
@@ -98,15 +110,18 @@ static unsigned req_sense(unsigned id)
     return rc == SCSI_OK ? ((sense[2] & 0x0F) << 8) | sense[12] : 0;
 }
 
-/* READ CAPACITY -> Sektoren (0 = keine Antwort / nicht 512 Byte) */
+/* READ CAPACITY -> Sektoren (0 = keine Antwort / nicht 512 Byte). Ueber
+   2 TB meldet das Geraet FFFFFFFFh: dann gehen die ersten 2 TB */
 static unsigned long capacity(unsigned id)
 {
     unsigned char __far *b = MK_FP(b_sel, b_off);
+    unsigned long n;
     cdb_op(0x25);
     if (run(id, 10, 8, 300) != SCSI_OK || b[6] != 2 || b[7] != 0)
         return 0;
-    return (((unsigned long)b[0] << 24) | ((unsigned long)b[1] << 16) |
-            ((unsigned)b[2] << 8) | b[3]) + 1;
+    n = ((unsigned long)b[0] << 24) | ((unsigned long)b[1] << 16) |
+        ((unsigned)b[2] << 8) | b[3];
+    return n >= 0xFFFFFFFEUL ? 0xFFFFFFFEUL : n + 1;
 }
 
 /* laeuft noch an (2/04h): eine halbe Sekunde schlafen */
@@ -117,7 +132,7 @@ static void spin_wait(void)
 }
 
 #pragma code_seg("ITEXT", "ICODE")   /* nur beim INIT */
-#ifndef SL_CARDID                       /* die Karte kennt ihre ID selbst  */
+#if !defined(SL_CARDID) && !defined(SL_HULL)  /* die Karte kennt ihre ID selbst  */
 /* /ID:n - eigene SCSI-ID */
 static void sl_hostid(const char __far *a)
 {
@@ -130,7 +145,7 @@ static void sl_hostid(const char __far *a)
 }
 #endif
 
-#ifndef SL_NOIRQ                        /* reiner Abfragebetrieb           */
+#if !defined(SL_NOIRQ) && !defined(SL_HULL)   /* reiner Abfragebetrieb           */
 /* Ende der Startmeldung: IRQ (k: 0 ok, 1 belegt, 2 /NOIRQ, 3 ungueltig)
    und eigene ID, dann ausgeben */
 static void sl_banner(char *p, unsigned irq, unsigned k)
@@ -161,73 +176,99 @@ static void sl_ready(unsigned id)
     }
 }
 
-/* Alle IDs fragen, Einheiten melden (r->units, blocks, bsize, status) */
-static void sl_scan(struct drv_req __far *r)
+/* Ein Geraet fragen und als naechste Einheit melden (r->blocks, bsize):
+   0 = da antwortet niemand */
+static int sl_probe(struct drv_req __far *r, unsigned id)
 {
     unsigned char __far *b = MK_FP(r->buf_sel, r->buf_off);
-    unsigned id, k, n = 0;
+    unsigned k, n = nunits;
     unsigned char type, rmb;
     unsigned long cap;
     char *p;
 
-    sl_buf(r);
-    for (id = 0; id < sl_ids; id++) {
-        if ((id & 15) == host)
-            continue;
-        for (k = 0; k < 36; k++)
-            b[k] = 0;
-        k = cmd6(id, 0x12, 36, 36, 100);        /* INQUIRY                */
-        if (k == SCSI_CHECK) {                  /* manche melden erst den */
-            req_sense(id);                      /* Bus-Reset              */
-            k = cmd6(id, 0x12, 36, 36, 100);
-        }
-        if (k != SCSI_OK || (b[0] & 0xE0))      /* 7Fh: LUN 0 gibt es nicht */
-            continue;
-        type = b[0] & 0x1F;
-        rmb = b[1] & 0x80;
-        p = scat(line, "  SCSI-ID ");
-        p = udec(p, id & 15);
-        if (id > 15)
-            p = scat(p, " (Kanal B)");
-        p = scat(p, type == 0 ? (rmb ? ": Wechselplatte " : ": Festplatte ") :
-                    type == 7 ? ": MO-Laufwerk " : type == 5 ? ": CD-ROM " : ": Ger\x84t ");
-        for (k = 8; k < 32; k++)
-            *p++ = b[k] >= 32 ? (char)b[k] : ' ';
-        while (p[-1] == ' ')
-            p--;
-        *p = 0;
-        if ((type == 0 || type == 7) && n < DRV_MAXUNITS) {
-            sl_ready(id);
-            cap = capacity(id);
-            if (cap || rmb) {
-                r->blocks[n] = cap;
-                r->bsize[n] = rmb ? 512 | DRV_BS_REMOVABLE : 0;
-                bsz[n] = 512;
-                rem[n] = rmb ? 1 : 0;
-                target[n++] = (unsigned char)id;
-                if (cap) {
-                    p = scat(p, ", ");
+    for (k = 0; k < 36; k++)
+        b[k] = 0;
+    k = cmd6(id, 0x12, 36, 36, 100);        /* INQUIRY                    */
+    if (k == SCSI_CHECK) {                  /* manche melden erst den     */
+        req_sense(id);                      /* Bus-Reset                  */
+        k = cmd6(id, 0x12, 36, 36, 100);
+    }
+    if (k != SCSI_OK)
+        return 0;
+    if (b[0] & 0xE0)                        /* 7Fh: diese LUN gibt es nicht */
+        return 1;
+    type = b[0] & 0x1F;
+    rmb = b[1] & 0x80;
+    p = scat(line, "  SCSI-ID ");
+#ifdef SL_HULL
+    p = sl_where(p, id);
+#else
+    p = udec(p, id & 15);
+    if (id > 15)
+        p = scat(p, " (Kanal B)");
+#endif
+    p = scat(p, type == 0 ? (rmb ? ": Wechselplatte " : ": Festplatte ") :
+                type == 7 ? ": MO-Laufwerk " : type == 5 ? ": CD-ROM " : ": Ger\x84t ");
+    for (k = 8; k < 32; k++)
+        *p++ = b[k] >= 32 ? (char)b[k] : ' ';
+    while (p[-1] == ' ')
+        p--;
+    *p = 0;
+    if ((type == 0 || type == 7) && n < DRV_MAXUNITS) {
+        sl_ready(id);
+        cap = capacity(id);
+        if (cap || rmb) {
+            r->blocks[n] = cap;
+            r->bsize[n] = rmb ? 512 | DRV_BS_REMOVABLE : 0;
+            bsz[n] = 512;
+            rem[n] = rmb ? 1 : 0;
+            target[n++] = id;
+            if (cap) {
+                p = scat(p, ", ");
+                if (cap >> 27) {            /* ab 64 GB                   */
+                    p = udec(p, (unsigned)(cap >> 21));
+                    p = scat(p, " GB");
+                } else {
                     p = udec(p, (unsigned)(cap >> 11));
                     p = scat(p, " MB");
-                } else
-                    p = scat(p, " (kein Medium)");
+                }
             } else
-                p = scat(p, " (nicht bereit)");
-        } else if (type == 5 && n < DRV_MAXUNITS) {
-            sl_ready(id);
-            r->blocks[n] = 0xFFFFFFFFUL;
-            r->bsize[n] = 2048;
-            bsz[n] = 2048;
-            target[n++] = (unsigned char)id;
-        }
-        scat(p, "\n");
-        dputs(line);
+                p = scat(p, " (kein Medium)");
+        } else
+            p = scat(p, " (nicht bereit)");
+    } else if (type == 5 && n < DRV_MAXUNITS) {
+        sl_ready(id);
+        r->blocks[n] = 0xFFFFFFFFUL;
+        r->bsize[n] = 2048;
+        bsz[n] = 2048;
+        target[n++] = id;
     }
+    scat(p, "\n");
+    dputs(line);
     nunits = n;
-    r->units = (unsigned char)n;
-    r->count = SL_BLOCKS | DRV_CNT_WMULTI | DRV_CNT_CDRUN;
-    r->status = n ? DRV_OK : DRV_ERR_NODEV;
+    return 1;
 }
+
+static void sl_found(struct drv_req __far *r)       /* Ende der Suche     */
+{
+    r->units = (unsigned char)nunits;
+    r->count = SL_BLOCKS | DRV_CNT_WMULTI | DRV_CNT_CDRUN;
+    r->status = nunits ? DRV_OK : DRV_ERR_NODEV;
+}
+
+#ifndef SL_HULL
+/* Alle IDs fragen, Einheiten melden (r->units, blocks, bsize, status) */
+static void sl_scan(struct drv_req __far *r)
+{
+    unsigned id;
+    sl_buf(r);
+    nunits = 0;
+    for (id = 0; id < sl_ids; id++)
+        if ((id & 15) != host)
+            sl_probe(r, id);
+    sl_found(r);
+}
+#endif
 #pragma code_seg("_TEXT", "CODE")
 
 static void sl_xfer(struct drv_req __far *r, int write)

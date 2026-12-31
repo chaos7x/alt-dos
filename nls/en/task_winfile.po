@@ -248,7 +248,7 @@ msgstr "The target disk will be overwritten. Continue?"
 msgid "Laufwerk nicht bereit - kein DatentrΣger eingelegt."
 msgstr "Drive not ready - no disk inserted."
 
-msgid "Keine Dateien auf dieser CD (Audio-CD?). Abspielen mit dem CD-Spieler oder der Medienwiedergabe."
+msgid "Keine Dateien auf dieser CD (Audio-CD?). Abspielen mit dem CD-Spieler oder dem Medienplayer."
 msgstr "No files on this CD (audio CD?). Play it with the CD Player or the Media Player."
 
 msgid "Fehler beim AuswΣhlen des Laufwerks."
@@ -630,8 +630,8 @@ msgstr "1.2 MB"
 msgid "CMD.EXE /C DISKCOPY "
 msgstr "CMD.EXE /C DISKCOPY "
 
-msgid "C:\\DOS\\FORMAT.EXE ?: /BACKUP"
-msgstr "C:\\DOS\\FORMAT.EXE ?: /BACKUP"
+msgid "C:\\DOS\\COMMAND\\FORMAT.EXE ?: /BACKUP"
+msgstr "C:\\DOS\\COMMAND\\FORMAT.EXE ?: /BACKUP"
 
 msgid "Beim Formatieren gehen ALLE Daten auf dem DatentrΣger verloren.\n\nLaufwerk "
 msgstr "Formatting will erase ALL data on your disk.\n\nDrive "
@@ -659,3 +659,12 @@ msgstr "Formatting is complete."
 
 msgid "Das Formatieren ist abgeschlossen.\n\nWeitere Diskette formatieren?"
 msgstr "Formatting is complete.\n\nFormat another disk?"
+
+msgid "&Filmvorschau"
+msgstr "Film &preview"
+
+msgid "Vorschau..."
+msgstr "Preview..."
+
+msgid "Keine Vorschau"
+msgstr "No preview"

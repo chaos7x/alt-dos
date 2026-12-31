@@ -136,7 +136,10 @@ static void sample(void)
     WORD t;
     DWORD now = 0, sum = 0, dn;
     BYTE seen[NP];
+    static DWORD used[NP];              /* seit dem letzten Mal, mit Threads */
     nproc = nthr = 0;
+    for (t = 0; t < NP; t++)
+        used[t] = 0;
     for (t = 0; t < NP; t++) {
         seen[t] = 0;
         if (FAPI_FAILED(DosProc(PROC_INFO3, t, &p3)))
@@ -149,16 +152,15 @@ static void sample(void)
             lcpu[t] = p3.p2.cpu;
         lage[t] = p3.p2.age ? p3.p2.age : 1;
         sum += p3.p2.cpu - lcpu[t];
-        if (lnow && now > lnow) {
-            DWORD d = p3.p2.cpu - lcpu[t];
-            pct[t] = percent(d, now - lnow);
-        } else
-            pct[t] = 0;
-        lcpu[t] = p3.p2.cpu;
-        if (p3.p2.p.kind == 3)
+        if (p3.p2.p.kind == 3) {        /* Thread: zaehlt bei seinem Prozess */
+            if (p3.p2.p.rsv < NP)
+                used[p3.p2.p.rsv] += p3.p2.cpu - lcpu[t];
             nthr++;
-        else
+        } else {
+            used[t] += p3.p2.cpu - lcpu[t];
             nproc++;
+        }
+        lcpu[t] = p3.p2.cpu;
     }
     for (; t < NP; t++)
         seen[t] = 0;
@@ -167,6 +169,8 @@ static void sample(void)
             lage[t] = 0;
     dn = lnow && now > lnow ? now - lnow : 0;
     cpu_all = dn ? percent(sum, dn) : 0;
+    for (t = 0; t < NP; t++)
+        pct[t] = dn ? percent(used[t], dn) : 0;
     lnow = now;
     up_ticks = now;
     DosMemInfo(&mi);

@@ -1,30 +1,59 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 
-@thema MEDIA Media Player
 @nur 6
-@stichwort Video; AVI files; MIDI files; Playing music; MP3 files; AAC; FLAC; Ogg Vorbis; Opus; WMA; AIFF
-Media Player plays videos (.AVI), sounds (.WAV, .AIF), music (.MP3, .M4A, .AAC, .FLAC, .OGG, .OPUS, .WMA), MIDI files (.MID, .RMI) and audio CDs. Videos appear in a window of their own.
+@thema PLAYER Media Player
+@stichwort Watching movies; Video; AVI files; MPEG; MIDI files; Playing music; MP3 files; AAC; FLAC; Ogg Vorbis; Opus; WMA; AIFF; Full screen; Timecode; Single frame; Codec information; Bit rate
+Media Player shows movies (.AVI, .MPG, .MPEG, .M1V, .DAT from Video CDs; installed from the Setup CD also .MP4, .MOV, .MKV, .WEBM, .WMV, .FLV, .TS, .VOB, .OGV, .RM, .MXF) and plays music (.MP3, .M4A, .AAC, .FLAC, .OGG, .OPUS, .WMA), sounds (.WAV, .AIF), MIDI files (.MID, .RMI) and audio CDs.
+
+“File/Open” chooses a file; you can also drag it from the File Manager into the window. “File/Audio-CD” plays the CD in the drive.
+
+At the bottom are the buttons for play/pause, stop, one frame back and one frame forward, then the slider, the time and the volume. With a CD the two frame buttons go to the previous and next track. A click on the time switches to the timecode (hours:minutes:seconds:frames).
+
+“Play/Go to” jumps exactly to a position, for example 1:23 or 00:01:23:12. “Repeat” starts again at the end.
+
+A double click on the picture switches full screen on and off. There you see only the movie; move the mouse to bring up the bar.
+
+“View/Codec Information” opens a window next to the movie: format, bit rate and decoder of picture and sound, size and frame rate, and, updated as it plays, dropped frames and gaps in the sound. If these numbers grow, the computer or the drive is too slow.
+
+== Keys
+Space :: play, pause
+Left, Right :: 5 seconds back or forward, one frame while paused
+Ctrl+Left, Ctrl+Right :: always 5 seconds
+Comma, Period :: one frame back or forward
+Up, Down :: volume
+Page Up, Page Down :: previous or next track of the CD
+Home, End :: to the start, to the end
+J, L :: 5 seconds back or forward; L also starts playing
+K :: pause; hold K and press J or L to move one frame
+Alt+Left, Alt+Right :: to the start, to the end
+Alt+Up, Alt+Down :: full volume, mute
+Ctrl+G :: go to
+F11, Alt+Enter :: full screen, Esc leaves it
+1, 2, 3 :: half, original, double size
+T :: time or timecode
+I :: codec information
+
+For movies the computer should be a Pentium II. If it cannot keep up, the player leaves out frames; the sound goes on. Movies in .AVI can be DivX 3, Cinepak, Video 1, RLE and uncompressed.
+
+For music the computer should be a Pentium. AAC, FLAC, ALAC, Ogg Vorbis, Opus and WMA need a coprocessor. Media Player does not play protected songs from the iTunes Store or protected WMA files, nor WMA Pro, Lossless and Voice. Recordings with more than two channels are mixed to stereo. CODECS at the command line shows which formats are set up.
+
+MIDI files use the MIDI port, the wavetable or the FM synthesizer of the sound card, as chosen in the [[CTLMIDI|MIDI Mapper]]. The sound of a CD goes through the cable from the CD drive to the sound card.
+
+If you hear nothing, check the volume in the [[CONTROL|Control Panel]] under “Sound”. What you set there, or with MIXER at the command line, is kept after a restart. If the driver for the sound card is missing, SETUP /HW at the command line looks for it.
 @nur 7
+@thema MEDIA Media Player
 @stichwort Video; AVI files; MIDI files; Playing music
 Media Player plays videos (.AVI), sounds (.WAV), MIDI files (.MID, .RMI) and audio CDs. Videos appear in a window of their own.
-@alle
 
 “File/Open” chooses a file, “File/Audio-CD” the CD. Use the slider to go to another position. “Repeat” starts again at the end.
 
 Videos can be in the formats RLE, Video 1 and Cinepak.
 
-@nur 6
-For music the computer should be a Pentium. AAC, FLAC, ALAC, Ogg Vorbis, Opus and WMA need a coprocessor. Media Player does not play protected songs from the iTunes Store or protected WMA files, nor WMA Pro, Lossless and Voice. Recordings with more than two channels are mixed to stereo. CODECS at the command line shows which formats are set up.
-
-@nur 7
 Double-click such a file in [[WINFILE|File Manager]] to play it. If the computer is too slow for a video, pictures are skipped and the sound goes on.
 
 MIDI files need a Sound Blaster or a MIDI port.
 
-@alle
 If you hear nothing, check the volume in the [[CONTROL|Control Panel]] under “Sound”. What you set there, or with MIXER at the command line, is kept after a restart.
-@nur 6
-If the driver for the sound card is missing, SETUP /HW at the command line looks for it.
 @alle
 
 @thema CDPLAYER CD Player
@@ -110,7 +139,7 @@ This window shows what AT-DOS uses to play compressed sound. You open it in the 
 Reader :: opens a file type such as MP3, M4A or OGG
 Decoder :: turns a sound format into sound
 
-The modules are used by [[MEDIA|Media Player]], by PLAY, for the sound of videos and by Windows programs.
+The modules are used by [[PLAYER|Media Player]], by PLAY, for the sound of videos and by Windows programs.
 
 == List
 “built in” comes with AT-DOS, “added” is something you added or changed, “off” is switched off. “none” means the file is missing. Below the list you see the name, file and formats of the chosen module.

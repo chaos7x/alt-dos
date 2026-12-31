@@ -19,7 +19,7 @@ Projekt, wie der FreeDOS-Kernel (`LICENSE`, SPDX-Zeile in jeder Quelldatei
 – neue Dateien bekommen sie auch). Grund: Ableger sollen offen bleiben,
 die Arbeit geht nicht verloren, wenn jemand anderes fortsetzt. Fremder
 Code darf übernommen werden – Herkunft je Übernahme vermerken (Datei,
-Projekt, Lizenz): FreeDOS (meist GPLv2+), 86Box (Lizenz je Datei prüfen), bzip2 (BSD-artig, `LICENSES/bzip2-1.0.6.txt`, `apps/bz2*.c`), osFree (BSD-3, `apps/othello.c`), libmad (GPLv2+) und minimp3 (CC0), beide `codec/mp3/`, FFmpeg (LGPL-2.1+, nur ohne GPL-Teile, `codec/av/`), WINFILE von Microsoft (MIT, `LICENSES/winfile-MIT.txt`, `kernel7/winfile/`),
+Projekt, Lizenz): FreeDOS (meist GPLv2+), 86Box (Lizenz je Datei prüfen), bzip2 (BSD-artig, `LICENSES/bzip2-1.0.6.txt`, `apps/bz2*.c`), osFree (BSD-3, `apps/othello.c`), libmad (GPLv2+) und minimp3 (CC0), beide `codec/mp3/`, FFmpeg (LGPL-2.1+, nur ohne GPL-Teile, `codec/av/`, Tabellen in `codec/msmpeg4/`), WINFILE von Microsoft (MIT, `LICENSES/winfile-MIT.txt`, `kernel7/winfile/`),
 Linux (GPLv2-only: nicht zusammen mit GPLv3-Code), GRUB (GPLv3+: macht das
 Ganze zu v3 – vorher fragen). Wine (LGPL) als abgegrenztes Teilsystem
 neben dem Kernel. Grundsatz bleibt: fremder Code passt selten zum
@@ -52,19 +52,29 @@ Punkte in `docs/KERNEL7-START.md`. Der frühere Arbeitszweig bleibt stehen.
 09.12.2026 – andere Sitzungen arbeiten parallel, z. B. an Netztreibern),
 vor dem Push noch einmal; gilt ebenso für `5.x`.
 
-## Aktueller Stand: AT-DOS 6.8.1 fertig (Zweig `6.8`, Release `v6.8.1`), Weiterarbeit auf `main` (6.9, Titel/VER seit 28.12.2026 „6.9“, `FAPI_VERSION` 065Ah)
+## Aktueller Stand: AT-DOS 6.9 fertig (Zweig `6.9`, Release `v6.9`), Weiterarbeit auf `main` (6.10, Titel/VER seit 31.12.2026 „6.10“, `FAPI_VERSION` 0664h)
 
 **6.8 ist fertig** (Entscheidung des Nutzers, 28.12.2026: „Ja, jetzt
 freigeben“): Zweig `6.8` = Stand der Freigabe, **eingefroren**.
 **6.8.1 ist freigegeben** (Entscheidung des Nutzers, 28.12.2026): `v6.8`
 bleibt daneben stehen.
-**Seit 29.12.2026 steht auf `6.8` die 6.8.2 zur Prüfung** (Härtung der
-Netzprogramme, dazu be376fa3, 97288f6b, a974cc53, d905fb0b, 41dfaf81, fa8868a6, 004e8944, c57b0491): ein Push baut nur die Testfassung `test-6.8.2`, `v6.8.1`
-bleibt die neueste; Freigabe erst auf Wort des Nutzers.
-Gefundene Fehler auf `main` beheben und ohne Rückfrage per
-`cherry-pick -x` auf `6.8` (6.8.2) und `5.8` (5.8.1) übernehmen
-(Entscheidung des Nutzers, 29.12.2026). Geprüft nur in 86Box und QEMU, das steht so im
-Release-Text (`docs/releases/6.8.md`, `6.8.1.md`).
+**6.8.2 ist freigegeben** (entschieden am 31.12.2026, Härtung der Netzprogramme
+und Fehlerbehebungen), `v6.8` und `v6.8.1` bleiben stehen.
+**6.8.3 ist freigegeben** (entschieden am 31.12.2026, zusammen mit 5.8.2, nur
+Fehlerbehebungen): ein Push auf `6.8` baut das Release `v6.8.3` neu, `v6.8.2`,
+`v6.8.1` und `v6.8` bleiben stehen. Weitere Korrekturen auf `main` sammeln und
+erst auf Wort des Nutzers als 6.8.4 bzw. 5.8.3 mit Testfassung per
+`cherry-pick -x` übernehmen. Geprüft nur in 86Box und QEMU, das steht so im
+Release-Text (`docs/releases/6.8.md`, `6.8.1.md`, `6.8.2.md`, `6.8.3.md`).
+
+**6.9 ist freigegeben** (entschieden am 31.12.2026): Zweig `6.9` = Stand der
+Freigabe, **eingefroren**, ein Push dorthin baut `v6.9` neu. Fehlerbehebungen auf
+`main` sammeln, erst auf Wort des Nutzers mit Testfassung als 6.9.1 (ebenso 6.8.4
+und 5.8.3). `v6.8.3` ist nicht mehr die neueste: vor dem nächsten Push auf `6.8`
+dort in build.yml `--latest=false` eintragen.
+**6.10 auf `main`** (seit 31.12.2026): Neues kommt nur dorthin, nie auf `6.9`;
+`FAPI_VERSION` zählt Neben * 10, Vergleiche also mit 0664h, OEM „ATDOS610“
+(`docs/VERSIONEN.md`).
 
 AT-DOS 6.6 ist fertig (Entscheidung des Nutzers, 23.12.2026: „Beide
 freigeben“): Zweig `6.6` = Stand der Freigabe, ein Push dorthin baut per
@@ -81,13 +91,15 @@ dorthin nur Fehlerbehebungen (per `cherry-pick -x` von `main`, bei Bedarf
 bisher; 5.6 ist mit freigegeben (`v5.6`, Zweig `5.6`), seit
 24.12.2026 auch 5.6.1 und 5.6.2 (`v5.6.1`, `v5.6.2`, derselbe Zweig),
 seit 26.12.2026 die 5.7 (`v5.7`, Zweig `5.7`, `--latest=false`), seit
-28.12.2026 die 5.8 (`v5.8`, Zweig `5.8`, ebenso, eingefroren).
+28.12.2026 die 5.8 (`v5.8`, Zweig `5.8`, ebenso, eingefroren), seit 31.12.2026
+die 5.8.1 und 5.8.2 (`v5.8.1`, `v5.8.2`, derselbe Zweig) und die 5.9
+(`v5.9`, Zweig `5.9`, ebenso, eingefroren).
 
 **6.7 ist fertig** (Entscheidung des Nutzers, 26.12.2026: „Beide
 freigeben“): Zweig `6.7` = Stand der Freigabe, **eingefroren**.
 **6.7.1 ist freigegeben** (Entscheidung des Nutzers, 27.12.2026): ein Push
 auf `6.7` baut das Release `v6.7.1` neu, `v6.7` bleibt stehen; vorher dort
-in build.yml `--latest=false` eintragen, neueste ist `v6.8.1`.
+in build.yml `--latest=false` eintragen, neueste ist `v6.9`.
 Weitere Korrekturen daher auf `main` sammeln und erst auf Wort des Nutzers
 als 6.7.2 mit Testfassung per `cherry-pick -x` auf `6.7`; Neues kommt nur auf `main`. `v6.6.2` ist
 nicht mehr die neueste: vor dem nächsten Push auf `6.6` dort in build.yml
@@ -190,8 +202,8 @@ Regeln auf `main` (6.0); für `5.x` gelten weiter die 5.0-Regeln (nur
 Setup-Disketten (Verlauf in `docs/VERSIONEN.md`): `copy_files` = Diskette 1,
 `copy_extra` = Diskette 2, Disketten 3/4 über `HDDOS3`/`HDDOS4`/`HDMDOS`, Diskette 5
 (seit 12.12.2026) Dateisystem-Module über `HDSYS5`, seit 14.12.2026
-auch `\DOS` über `HDDOS5` (PS/PSTREE/TOP/SYSINFO, CONHOST/NET, CALC, CLOCK, CONTROL, Diskette 3 war voll; seit 15.12.2026 abends auch NET1/REGSRV in `\DOS\SYSTEM`, Platz für TYPELIB im GUI.EXE; seit 16.12.2026 der x87-Emulator `EMU387.SYS`, `docs/OPTIMIERUNG.md` D3; seit 17.12.2026 `PRINTMAN.EXE`, Diskette 4 war voll; seit 22.12.2026 `NOTEPAD.EXE`, Diskette 3 war voll; seit 17.12.2026 abends `FC.EXE`, dafür `EXT.IFS` auf Diskette 1 – SETUP bietet ext ohne Diskettenwechsel an –, und `UEXTCV.EXE` für CONVERT FAT <-> ext2/ext3; seit 17.12.2026 spät die Netzprogramme samt `TCPIP.SYS`, FM, LESS, MSD, PLAY, MIXER – Diskette 1 hatte 1 KB frei, Kern-OS bleibt dort, Entscheidung des Nutzers, `docs/FUNKTIONEN.md`; seit 24.12.2026 `COMMAND4.COM` (`HDMDOS5`), Diskette 3 war voll; seit 23.12.2026 Diskette 6 über `HDDOS6`: PROGMAN, ATSAVER.SCR, CTLSYS, CTLDESK, UGROW, CPLRUN, Klänge u. a., `docs/MEHRSPRACHIG.md`; seit 26.12.2026 Diskette 7 über `HDDOS7`: neues Zubehör der Oberfläche, EXPAND, BZIP2, XZ, kleine Linux-Werkzeuge (`apps/targ.h`), DISKMAN, DEVMGR, CTLMIDI, CTLAWE, MSD, seit 27.12.2026 über `HDSYS7` die Meldungsdateien der OS/2-Schicht und `BOXCODE.BIN`, seit 28.12.2026 randvoll: Neues auf Diskette 6 oder 1, `CMP.EXE` ist deshalb auf 6);
-29.12.2026 für POPUP umverteilt: POPUP und MIXER auf 4, SNTP und UPTIME auf 6, ARP und ROUTE auf 7, WHOIS und NC auf 1, PSTREE auf 2, ANSI auf 3; DISKCOMP, EJECT und VESA seit 31.12.2026 auf 6; **seit 29.12.2026 Diskette 8** über `HDDOS8`/`HDSYS8` (S3.SYS, S3.GDR, TDFX.SYS, TDFX.GDR; am selben Tag Ton/Medien, SSH-Server, CURL, TCPDUMP, WHOIS, NC, WATCH, POPUP, DOMJOIN, GPUPDATE und die osFree-Spiele von 1 und 3 bis 7 hierher, dort ist wieder Platz; seit 30.12.2026 auch DEFRAG von 1 und ZOO von 2): Neues dorthin, SETUP kann höchstens acht (`NDISK`);
+auch `\DOS` über `HDDOS5` (PS/PSTREE/TOP/SYSINFO, CONHOST/NET, CALC, CLOCK, CONTROL, Diskette 3 war voll; seit 15.12.2026 abends auch NET1/REGSRV in `\DOS\SYSTEM`, Platz für TYPELIB im GUI.EXE; seit 16.12.2026 der x87-Emulator `EMU387.SYS`, `docs/OPTIMIERUNG.md` D3; seit 17.12.2026 `PRINTMAN.EXE`, Diskette 4 war voll; seit 22.12.2026 `NOTEPAD.EXE`, Diskette 3 war voll; seit 17.12.2026 abends `FC.EXE`, dafür `EXT.IFS` auf Diskette 1 – SETUP bietet ext ohne Diskettenwechsel an –, und `UEXTCV.EXE` für CONVERT FAT <-> ext2/ext3; seit 17.12.2026 spät die Netzprogramme samt `TCPIP.SYS`, FM, LESS, MSD, PLAY, MIXER – Diskette 1 hatte 1 KB frei, Kern-OS bleibt dort, Entscheidung des Nutzers, `docs/FUNKTIONEN.md`; seit 24.12.2026 `COMMAND4.COM` (`HDMDOS5`), Diskette 3 war voll; seit 23.12.2026 Diskette 6 über `HDDOS6`: PROGMAN, ATSAVER.SCR, CTLSYS, CTLDESK, UGROW, CPLRUN, Klänge u. a., `docs/MEHRSPRACHIG.md`; seit 26.12.2026 Diskette 7 über `HDDOS7`: neues Zubehör der Oberfläche, EXPAND, BZIP2, XZ, kleine Linux-Werkzeuge (`apps/targ.h`), DISKMAN, DEVMGR, CTLMIDI, CTLAWE, MSD, seit 27.12.2026 über `HDSYS7` die Meldungsdateien der OS/2-Schicht und `BOXCODE.BIN`, seit 28.12.2026 randvoll (VMTOOLS, dafür WHOIS auf 5, 31.12.2026): Neues auf Diskette 6 oder 1, `CMP.EXE` ist deshalb auf 6);
+29.12.2026 für POPUP umverteilt: POPUP und MIXER auf 4, SNTP und UPTIME auf 6, ARP und ROUTE auf 7, WHOIS und NC auf 1, PSTREE auf 2, ANSI auf 3 (seit 31.12.2026 auf 5); DISKCOMP, EJECT und VESA seit 31.12.2026 auf 6, ebenso WSOCK32.DLL, VERSION.DLL und WING32.DLL (Diskette 3 war randvoll), WATCH auf 5; TREE.EXE auf 2, WHOIS auf 7, AVI.RDR auf 4; **seit 29.12.2026 Diskette 8** über `HDDOS8`/`HDSYS8` (S3.SYS, S3.GDR, TDFX.SYS, TDFX.GDR; am selben Tag Ton/Medien, SSH-Server, CURL, TCPDUMP, WHOIS, NC, WATCH, POPUP, DOMJOIN, GPUPDATE und die osFree-Spiele von 1 und 3 bis 7 hierher, dort ist wieder Platz; DEFRAG und ZOO seit 31.12.2026 auf 6, `AV.COD` wuchs um AC-3): Neues dorthin, SETUP kann höchstens acht (`NDISK`); seit 31.12.2026 ESS.SYS, GUS.SYS und CHOICE.EXE von 1 auf 5, dafür die VM-SCSI-Treiber und NVME.SYS auf 1 (dort 4,5 KB frei);
 neue Werkzeuge nur auf späteren Disketten bzw. der Platte eintragen
 (`HDDOS`, `HDDEMO`) – Diskette 1 hat noch 4,5 KB (30.12.2026, DMESG ist jetzt gebunden, neu `CMDHELP.EXE` =
 Text von HELP; CL.GDR, M64.GDR, S3V.GDR und W32.GDR seitdem auf 8; Diskette 5 nur 1,5 KB, `WD33C93.SYS` seitdem auf 4), sparsam bleiben. Neue Netzkartentreiber in
@@ -250,7 +262,10 @@ Wiederaufnahme“ (`docs/TREIBER.md` „APM-Schlaf“).
   `preload()` sucht im Stamm, in `\DOS\SYSTEM`, dann in `\DOS`.
 - Ablage (Entscheidung des Nutzers, wie OS/2): Stamm nur `ATDOS.SYS`,
   `CMD.EXE`, `CONFIG.SYS`, `AUTOEXEC.CMD` (+ `ATSYS.COM` auf der
-  Diskette); `\DOS` Werkzeuge, die man aufruft, und seit 14.12.2026
+  Diskette); `\DOS\COMMAND` Textprogramme (seit 31.12.2026, 6.10; build.sh
+  ordnet sie über `tools/comdir.py` am fertigen Programm zu,
+  `docs/SYSTEM-DATEN.md` „Textprogramme“ – eigene Aufrufe nennen
+  `X:\DOS\COMMAND\NAME.EXE`); `\DOS` Programme der Oberfläche und seit 14.12.2026
   Windows-Verzeichnis der GUI (`GetWindowsDirectory`, vorher `\DOS\GUI`);
   `\DOS\SYSTEM` was das System
   nachlädt (Treiber, IFS, `U*.EXE` für CHKDSK, `.KBL`) und Win16-DLLs
@@ -259,7 +274,7 @@ Wiederaufnahme“ (`docs/TREIBER.md` „APM-Schlaf“).
   `build.sh`: `FILES`, `DOSFILES`, `SYSFILES`, `DEMOFILES`. `load_driver()`
   und `KEYB` fallen bei reinem Dateinamen auf `\DOS\SYSTEM`, dann `\DOS`
   zurück; CHKDSK sucht `U*.EXE` fest in `\DOS\SYSTEM` des Startlaufwerks,
-  erst danach im PATH. Standard-PATH `X:\DOS;X:\`. `ATSYS` kopiert die
+  erst danach im PATH. Standard-PATH `X:\DOS\COMMAND;X:\DOS;X:\`, Box `X:\DOS\MDOS;X:\DOS\COMMAND`. `ATSYS` kopiert die
   Unterverzeichnisse aus der Tabelle `subdirs` (Eltern zuerst; seit 6.1
   auch `DOS\SYSTEM\SFBANK` und `DOS\MDOS`, Namenspuffer 36 Byte);
   `SYS /A` ebenso, dazu `\DEMO` wie ATSYS; Verzeichnisse, die es auf
@@ -929,7 +944,7 @@ ELF und Subsystem-Formate seit 17.12.2026 ebenda. Offen bzw. vorgemerkt:
   Umgebaut: RTL8139, NE2000, E100, BUSLOGIC, AHA154X, NCR8XX, AIC7XXX –
   neue PCI-/ISA-Karten gleich als Kern und Hülle anlegen.
   Seit 28.12.2026 auch USB (`chip/uhci.h`, `ohci.h`, `ehci.h`, `hid.h`, `bot.h`,
-  gemeinsame Hülle `drivers/usbhost.h`); seit 29.12.2026 Ton (`chip/sb.h`, `ess.h`, `wss.h`, `pas16.h`, `gus.h`, gemeinsam `isasnd.h`, `isadma.h`, `opl.h`) und alle Netzkarten (neue auf `drivers/nethull.h` bzw. ohne Busmaster `nethullp.h` aufsetzen), dazu IDE mit ATAPI
+  gemeinsame Hülle `drivers/usbhost.h`, seit 31.12.2026 `xhci.h` = `XHCI.SYS`, 6.10, nur QEMU, Diskette 8); seit 29.12.2026 Ton (`chip/sb.h`, `ess.h`, `wss.h`, `pas16.h`, `gus.h`, gemeinsam `isasnd.h`, `isadma.h`, `opl.h`) und alle Netzkarten (neue auf `drivers/nethull.h` bzw. ohne Busmaster `nethullp.h` aufsetzen), dazu IDE mit ATAPI
   (`chip/ata.h`, nur 6.9 und 7.x).
   Der Vorladebereich beginnt bei 79000h (`PRE_HI`), `ATDOS.SYS`
   höchstens 416 KB. Für 6.8 (Wunsch des Nutzers, 26.12.2026):
@@ -973,6 +988,11 @@ ELF und Subsystem-Formate seit 17.12.2026 ebenda. Offen bzw. vorgemerkt:
   ATI `MACH64.SYS` (Mach64 GX bis Rage XL, PCI/AGP; nur 6.7) erledigt
   (24.12.2026, 86Box P3B-F, `docs/TREIBER.md` „ATI“; kein True Color,
   die BIOS melden nur 24 Bit je Punkt; Diskette 5);
+  SCSI der VMs (6.10, 31.12.2026): `PVSCSI.SYS`, `MPTSCSI.SYS`, `MEGASAS.SYS`
+  auf der gemeinsamen Hülle `drivers/scsihull.h` (neue Controller, die Befehle
+  selbst zu Ende führen, dort aufsetzen), nur QEMU; Setup-CD lädt PCI-Platten-
+  treiber bedingt über `BASEDEV=/PCI:` (`docs/NOTSTART.md`).
+  NVMe (6.10, 31.12.2026): `NVME.SYS`, Kern `chip/nvme.h` (die 7.x stellt später um), nur QEMU.
   VMware `VMSVGA.SYS` (SVGA II, 6.9, 29.12.2026, nur Ring 0, QEMU `-vga vmware`;
   VMware selbst ungeprüft, `docs/TREIBER.md` „VMware“; Diskette 8);
   seit 29.12.2026 verknüpft die Karte auch (`DDIC_ROP`, `DDIL_COPY`, Wunsch des Nutzers: wo die Hardware es hergibt, wird es genutzt; vorläufig bis 6.10, `docs/DDI.md`);
@@ -1223,8 +1243,8 @@ Was zu einer späteren Version gehört, nicht vorziehen, sondern nachfragen.
 | `docs/DDI.md` | Treiberschnittstellen je Klasse (Grafik-DDI `DISPLAY$`, Platte, Netz, Druck-DDI `*.PDR`, IFS-DDI 1.0): Regeln, Grundsatz „in 6.x festzurren“, Stand, Reihenfolge |
 | `docs/TREIBERKERN.md` | Kartenkerne für 5.x, 6.x und 7.x gemeinsam (Umbau freigegeben 27.12.2026): Kern `drivers/chip/`, Hülle je Linie, `hw.h`, Schnitt für Netz und SCSI, Stufen und Stand |
 | `docs/TREIBER.md` | VGA/VESA, Maus, IDE, SCSI, AHCI, VirtIO, Ton, Busdienste, APM/ACPI, DEVLOAD |
-| `docs/VMWARE.md` | AT-DOS in VMware Fusion: Einstellungen der VM, Einrichten, was fehlt (in VMware selbst ungeprüft) |
-| `docs/USB.md` | USB 6.7: USB-DDI 1.0 (USBD, UHCI/OHCI/EHCI, USBSTOR, USBHID, USBSER, USBPRINT), IDC zwischen Treibern, Grenzen, Prüfung |
+| `docs/VMWARE.md` | AT-DOS in VMware Fusion: Einstellungen der VM, Einrichten, freie Maus (6.10, `chip/vmmouse.h`), Werkzeuge (6.10, `VMTOOLS.SYS`/`VMTOOLS.EXE`, `chip/vmrpc.h`: Uhr, Ausschalten, Zwischenablage, Auflösung, IP-Adresse und Name beim Wirt; Prüfung mit nachgebauter Gegenstelle `tests/vmware/`), was fehlt |
+| `docs/USB.md` | USB 6.7: USB-DDI 1.1 (USBD, UHCI/OHCI/EHCI, XHCI seit 6.10, USBSTOR, USBHID, USBSER, USBPRINT), IDC zwischen Treibern, Grenzen, Prüfung |
 | `docs/WERKZEUGE.md` | CMD („CMD wie NT und 4DOS“, 6.9: Blöcke, `CALL :Marke`, `2>`, Verlauf; Prüfung `tests/durchsicht/cmd/stapel.sh`), EDIT, FM, DISKMAN, DEVMGR (Geräte-Manager), CFGEDIT (CONFIG.SYS im Fenster), Packprogramme, Textwerkzeuge, BACKUP, AT, MEM, Stub |
 | `docs/CMD-FREECOM.md` | Befehle aus FreeCOM |
 | `docs/NETZWERK.md` | TCP/IP, IPv6, Firewall, WGET/FTP, TLS, SSH, SMB, Domäne |
@@ -1240,12 +1260,15 @@ Was zu einer späteren Version gehört, nicht vorziehen, sondern nachfragen.
 | `docs/GUI-NATIV.md` | eigene GUI-Programme, Zeichenschicht, Tempo |
 | `docs/WIN16-TEST.md` | Testreihe Win16-API: Abdeckung, Vergleich mit Windows 3.1, Prüfsteine, Lücken bis zur 6.8 (R_GAP, 27.12.2026: Schriftdaten in `gui/g16y.c`, sonst `gui/u16y.c`) |
 | `docs/MULTIMEDIA.md` | Multimedia 6.6/5.6: Klang der Systemsteuerung, Systemklänge, Aufnahme, CD-Audio, AVI; 6.8: MIDI-Eingang, MIDI-Mapper (`CTLMIDI`, `MIDIMAP.INI`), Klangbank der AWE (`CTLAWE`, `apps/awebank.c`), Dekoder `gui/vdec.c` (auch über IC*), MCIWnd; 6.9: Lautstärken in `MIXER.INI` (`include/mixini.h`) – Stufen und Stand |
-| `docs/CODEC.md` | 6.9 (30.12.2026): MP3-Dekoder als flacher 32-Bit-Block `MP3.COD` für `PLAY`; Schnittstelle `codec/codec.h` (6.x und 7.x), Lader `apps/codblk.c`, Bau `codec/build.sh`, Wahl des Dekoders, Messwerte, Prüfung `tests/codec/`; Codec-Dienst: Dateileser `*.RDR` (`codec/reader.h`, `codec/rd/`), Programmseite `apps/codstr.c` (PLAY, MEDIA), Anmeldung `CODECS.INI` = Registry `Control\MediaCodecs`, `CODECS.EXE`; PCM (8–32 Bit, Gleitkomma, beide Bytefolgen) und ADPCM `codec/wave/` (`WAVE.COD`), AIFF/ASF im Dateileser, Mischen auf Stereo und Halbieren der Rate `codec/pcmout.h`, ACM für Win16 `MSACM.DLL` (`gui/acm.c`, Exporte `gui/msacm.txt`, Prüfprogramm ACMTEST); verdichteter Ton unter waveOut, MCI, sndPlaySound und AVI `gui/mmdec.c` + `WAVEDEC.DLL` (Prüfprogramm WAVETEST), Fenster `CTLCODEC.EXE`, Liste ändern `apps/codedit.c` |
-| `docs/CODEC-AV.md` | 6.9 (30.12.2026): libavcodec (FFmpeg 8.0, LGPL-2.1+) als fertiger Block `codec/av/AV.COD` (AAC-LC, ALAC, FLAC, Vorbis, Opus, WMA 1/2) auf Diskette 8, neu bauen mit `codec/av/build-av.sh` (nach jeder Änderung in `codec/av/` oder an `codec.h`), Größe, Speicher, Rechenzeit, Lizenz, AAC-Patente |
+| `docs/CODEC.md` | 6.9 (30.12.2026): MP3-Dekoder als flacher 32-Bit-Block `MP3.COD` für `PLAY`; Schnittstelle `codec/codec.h` (6.x und 7.x), Lader `apps/codblk.c`, Bau `codec/build.sh`, Wahl des Dekoders, Messwerte, Prüfung `tests/codec/`; Codec-Dienst: Dateileser `*.RDR` (`codec/reader.h`, `codec/rd/`), Programmseite `apps/medlib.c` (seit 6.10, `docs/MEDIEN.md`), Anmeldung `CODECS.INI` = Registry `Control\MediaCodecs`, `CODECS.EXE`; PCM (8–32 Bit, Gleitkomma, beide Bytefolgen) und ADPCM `codec/wave/` (`WAVE.COD`), AIFF/ASF im Dateileser, Mischen auf Stereo und Halbieren der Rate `codec/pcmout.h`, ACM für Win16 `MSACM.DLL` (`gui/acm.c`, Exporte `gui/msacm.txt`, Prüfprogramm ACMTEST); verdichteter Ton unter waveOut, MCI, sndPlaySound und AVI `gui/mmdec.c` + `WAVEDEC.DLL` (Prüfprogramm WAVETEST), Fenster `CTLCODEC.EXE`, Liste ändern `apps/codedit.c` |
+| `docs/CODEC-AV.md` | 6.9 (30.12.2026): libavcodec (FFmpeg 8.0, LGPL-2.1+) als fertiger Block `codec/av/AV.COD` (AAC-LC, ALAC, FLAC, Vorbis, Opus, WMA 1/2, seit 6.10 AC-3) auf Diskette 8, neu bauen mit `codec/av/build-av.sh` (nach jeder Änderung in `codec/av/` oder an `codec.h`), Größe, Speicher, Rechenzeit, Lizenz, AAC-Patente |
+| `docs/MEDIEN.md` | 6.10 (31.12.2026): Video und Medien-Bibliothek: Bilddekoder (`CX_V*` in `codec/codec.h`), Spuren und Zeiten (`codec/reader.h` 1.1), `MPEG.RDR`, `MPEG1.COD`, `AVI.RDR`, `MSMPEG4.COD` (DivX 3), `OLDVID.COD` (Cinepak, Video 1, RLE), MIDI und Audio-CD über `struct md_ext`, Timecode, bildgenaues Springen, Bibliothek `apps/medlib.h` (Threads, Uhr, mehrere Filme), Bild in der Oberfläche `gui/gvideo.c`/`apps/guivid.c` (`GuiVideo…`), Medienplayer `apps/task_player.c` (ersetzt `MEDIA.EXE`), Vorschaubilder im Datei-Manager (`THUMB.EXE`, `include/thumb.h`), Stand, Prüfung `tests/codec/video.sh`, `medtest.c` |
+| `docs/CODEC-AVV.md` | 6.10 (31.12.2026): Bild- und Tondekoder (`vidblk.c`, `sndblk.c`) aus libavcodec als Module `codec/avv/AV*.COD` (nur Setup-CD, `\DISK9`), Liste `codec/avv/module.txt`, neu bauen mit `codec/avv/build-avv.sh` (nach jeder Änderung in `codec/avv/`, `avlibc.c`, `vidmmx.asm`, `codec.h`), Dateileser `MP4.RDR`/`MKV.RDR`/`FLV`/`TS`/`ASF`/`OGV`/`RM`/`MXF`, Patente: H.264/HEVC/VC-1/VVC nur mit `AVPAT=1 ./build.sh`, nie ins Repository oder Release; Prüfung, Grenzen |
+| `docs/CODEC-BAUEN.md` | 6.10 (31.12.2026): Anleitung, aus einem FFmpeg-Dekoder ein eigenes Codec-Modul zu bauen (Liste über `LISTE=`, `build-avv.sh`), unter Linux zu prüfen und mit `CODECS /ADD` anzumelden; Beispiel Snow, Lizenz, Patente |
 | `docs/WINHELP.md` | Hilfe WINHELP.EXE: HLP-Format, Anbindung über WinHelp()/GnHelpReq, Stufen, Stand; eigene Hilfe (6.8, 26.12.2026): Texte `hlp/de`, `hlp/en` (Thema je Programm der Oberfläche in beiden, bei neuen Tasten/Menüs nachziehen), `tools/mkhlp.py`, `include/athelp.h` |
 | `docs/REGISTRY.md` | Registry-Dienst |
 | `docs/REGEDIT.md` | REGEDIT.EXE: Kommandozeile, Textmodus, Fenster (6.x und 5.x umgesetzt 15.12.2026) |
-| `docs/SYSTEM-DATEN.md` | System und Daten trennen, Systemverzeichnisse (`\DOS` = WINDIR, `\DOS\SYSTEM`, 7.0 `SYSTEM32`) |
+| `docs/SYSTEM-DATEN.md` | System und Daten trennen, Systemverzeichnisse (`\DOS` = WINDIR, `\DOS\COMMAND` Textprogramme, `\DOS\SYSTEM`, 7.0 `SYSTEM32`) |
 | `docs/FAHRPLAN.md` | Reihenfolge der Arbeiten bis 7.0, Abschluss 6.7/5.7, Trennung von Kernel und Subsystemen 6.7/6.8, Versuch 6.99 (GUI/Win16 getrennt, in 6.9 aufgegangen), Versionsschema 7.x–9.x (15./17./22.12.2026) |
 | `docs/OPTIMIERUNG.md` | Optimierungsliste Schritt 2: Auslagerung, Rechenzeit Win16, Kernel-Segment 1, Gleitkomma |
 | `docs/BOXCODE-BEDARF.md` | DOS-Box-Code (KTEXT3) nur bei Bedarf im Speicher, seit 27.12.2026 als eigene Datei `BOXCODE.BIN` (Abschnitt 11): `kernel/boxcode.c`, Weichen, `tools/k3check.py`, `BOXCODE=RESIDENT` (umgesetzt 21.12.2026; Abschnitt 10: große Felder der Box in eigener Seite `BOXDAT` statt DGROUP, 25.12.2026) |
@@ -1261,6 +1284,7 @@ Was zu einer späteren Version gehört, nicht vorziehen, sondern nachfragen.
 | `docs/BOX-7X.md` | 7.x: DOS-Box (`kernel7/box/`, `NK_VCPU`, 30.12.2026): `DOSBOX.EXE` in Ring 3 mit `ATDOSCM.SYS` und `kernel/dem.c` der 6.x (Änderungen dort gelten für beide, ebenso `drivers/vems.c`, `vmouse.c`, `vcom.c`, `vsb.c` und `include/vdd.h` mit `VDD_FLAT`), Stufe 1 Textprogramme, Stufe 2 XMS, EMS, Maus, Anschlüsse, PIF, Stufe 3 VGA-Grafik, Ton und DPMI (`box/dpmi.c`, `dosx.c`; DOOM läuft); Lücken, Kosten, Prüfung `kernel7/boxtest.py` |
 | `docs/ZWEI-PROZESSE.md` | Win16-Programme in eigenem Prozess `W16PROC.EXE` (6.9, 29.12.2026, Vorgabe aus): Haken je Programm (`Separate-Process` in der Registry) oder `SET WIN16PROC=1`, `gui/split.c`, Übergang in `kernel/w16proc.c`, Messwerte, Grenzen |
 | `docs/SUBSYSTEME-6X.md` | 6.x im Vergleich mit dem 7.x-Subsystemmodell: was schon passt (FAPI, OS/2-1.x-Schicht, Box/DEM, GUI nicht im Kernel), wo es abweicht (native API nur als Namen ohne eigenes Gate, Win16+GUI ein Prozess), kleine Schritte für 6.x (21.12.2026) |
+| `docs/FAPI32S.md` | FAPI32-Programme der 7.x (ELF) auf der 6.10: Wirte `FAPI32S.EXE` (Text) und `FAPI32W.EXE` (Fenster; Anzeigedienst `apps/f32dsp.c`, `f32disp.h`), beide aus `apps/task_fapi32s.c` mit `f32thk.asm`, `f32.h`; nachgebildete Kernelaufrufe der 7.x, was abgelehnt wird, Messwerte, was in der 7.x dafür festgeschrieben ist; Prüfprogramm `tests/fapi32s/f32test.c` |
 | `docs/WIN32S.md` | Win32s für 6.8: Konzept, Stufen W0–W4, Prüfsteine; W1 (PE-Lader, KERNEL32, SEH, TLS) fertig 25.12.2026: `WIN32S.DLL` (`gui/w32*.c`), `KERNEL32.DLL` (`win32/`), Prüfprogramm `tests/win32/w32ktest.c` mit Sollwerten aus Wine; W2 (USER32, GDI32, ADVAPI32, SHELL32, COMDLG32) fertig 25.12.2026, FreeCell spielbar, `tests/win32/w32utest.c`; W3 (CRTDLL, COMCTL32, WINMM, DDEML, Universal Thunk) fertig 25.12.2026, WinImage und SPlot laufen; W4 (OLE32, OLEAUT32, OLEDLG über das eingebaute OLE 2) fertig 25.12.2026, TechGraf läuft, `tests/win32/w32otest.c`; WSOCK32, VERSION und PropertySheet 26.12.2026, NCSA Mosaic lädt Webseiten, `tests/win32/w32ntest.c`; RICHED32 (RTF-Textfeld) 26.12.2026, `tests/win32/w32rtest.c`; Listen, Bäume, Karteireiter, Spaltenkopf in COMCTL32 26.12.2026, `tests/win32/w32ltest.c`; DIALOGEX/MENUEX, Assistenten, HOSTS und 127.0.0.1 26.12.2026; Konzept für Windows-95-Programme (Threads, lange Namen, Windows-Version, gemessen an 66 Programmen, Stufen C1–C5) 26.12.2026, davon C1 und C2 fertig 26.12.2026: `W32GDI.DLL` (`win32/gdi/`), lange Namen, Windows-Version je Programm, WinZip 6.3 läuft, `tests/win32/w32atest.c`, `w32gtest.c`; C3 (Threads, `gui/w32thr.c`, `win32/k32thr.c`, Kernel `SEG_W32TICK`, `SET W32TICK=0`; Version nach dem Kopf der EXE) fertig 26.12.2026, `tests/win32/w32ttest.c`; C4 (Ordnerwahl als Baum `win32/gdi/gdibrows.c`, Pfade und Kurven `gdipath.c`, EMF mit echten Sätzen `gdiwmf.c`, Aufzeichner `gx_path` in `gui/g16x.c`, elf fremde Programme bedient, `GetClientRect`/`SendMessage` wieder schnell) fertig 26.12.2026; Nachtest in 86Box und eigene `WING32.DLL` (`win32/wing/`) 26.12.2026, danach in 6.8 nur noch Fehlerbehebungen, C5 nicht in 6.8 |
 | `docs/NATIVE-API-6X.md` | Native API für 6.x: neutrale Teilmenge der FAPI (Klassen N/D/H/V), Header `include/natapi.h` ohne Kernelcode, Prüfung `tools/nkcheck.py`; N0–N4 umgesetzt 21.12.2026 (OS/2-Schicht, DEM, Win16 bytegleich umgestellt), N5 Regel, N6 offen; Kosten, Nutzen für 7.x |
 | `docs/MEHRSPRACHIG.md` | Mehrsprachige Programme (6.7): `LANG=`, Texte in `nls/en/*.po`, `tools/nls.py`, Einsetzen beim Laden (`kernel/nls.c`), Regeln, Stufen |

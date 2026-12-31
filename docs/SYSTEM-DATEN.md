@@ -57,13 +57,14 @@ Zielbild vom Nutzer gutgeheißen und für 6.6 freigegeben (14.12.2026).
 
 | Verzeichnis | Inhalt | Für Programme |
 |---|---|---|
-| `\DOS` | Befehle und Werkzeuge, dazu WIN.INI, SYSTEM.INI, ATPROG.INI und die Symbole der Oberfläche | `GetWindowsDirectory` = `X:\DOS` |
+| `\DOS` | grafische Programme (bis 6.9 auch alle Befehle), dazu WIN.INI, SYSTEM.INI, ATPROG.INI und die Symbole der Oberfläche | `GetWindowsDirectory` = `X:\DOS` |
+| `\DOS\COMMAND` (6.10) | Befehle und Werkzeuge für die Befehlszeile | – |
 | `\DOS\SYSTEM` | was das System nachlädt (Treiber, IFS, U*.EXE, .KBL, Registry `CONFIG\`) **und** Win16-DLLs, die Programme mitbringen | `GetSystemDirectory` = `X:\DOS\SYSTEM` |
 | `\DOS\MDOS` | DOS-Box (ATDOSCM.SYS, FreeDOS-Abbild) | – |
 | `\DOS\FONTS` | mitgelieferte Schriften und COREFONT; Schriften von Programmen landen wie bei Windows 3.1 in `\DOS\SYSTEM` (beide werden durchsucht, `gui/ttf.c`; das Ergebnis merkt `\DOS\SYSTEM\FONTS.LST`, darf gelöscht werden) | – |
 | `\DOS\SYSTEM32` (7.0) | 32-Bit-DLLs | `GetSystemDirectory` eines Win32-Programms |
 
-Befehle bleiben in `\DOS`, nicht wie bei NT in `SYSTEM32`. Treiber und
+Befehle liegen in `\DOS\COMMAND`, nicht wie bei NT in `SYSTEM32`. Treiber und
 Win16-DLLs teilen sich `\DOS\SYSTEM` – so hält es auch Windows 3.1
 (`.DRV`, `.386` neben den DLLs) und NT (`SYSTEM32\CONFIG` für die
 Registry wie unser `\DOS\SYSTEM\CONFIG`).
@@ -111,6 +112,40 @@ Registry wie unser `\DOS\SYSTEM\CONFIG`).
   Verzeichnis – Win16-Programme schreiben ihre INI-Dateien dorthin
   (oder je Benutzer ein eigenes Windows-Verzeichnis, wie es
   NT-Terminalserver taten).
+
+### Textprogramme in `\DOS\COMMAND` (6.10, 31.12.2026)
+
+- **Regel** (`tools/comdir.py`, beim Bauen am fertigen Programm entschieden):
+  ein FX-Programm ohne `FX_FLAG_GUI` und eine `.CMD` gehören nach
+  `\DOS\COMMAND`. Alles andere bleibt in `\DOS`: Programme der Oberfläche
+  (auch POPUP und REGEDIT, die beides können), NE-Programme, Klänge, Hilfe,
+  `CONFIG.TXT`, `LINUX.MAC`. In den Listen von build.sh (`DOSFILES`,
+  `HDDOS…`) steht ein neues Programm wie bisher, das Ziel ergibt sich.
+- **Suchpfad**: Vorgabe `X:\DOS\COMMAND;X:\DOS;X:\` (Kernel). `RUN=` ohne
+  Pfad sucht im Stamm, in `\DOS\COMMAND`, `\DOS`, `\DOS\SYSTEM`. DOS-Box:
+  `X:\DOS\MDOS;X:\DOS\COMMAND`; `\DOS\MDOS` steht vorn, weil das MEM von
+  AT-DOS dort nicht läuft. Fehlt nach dem PATH der `AUTOEXEC.BAT` eines der
+  beiden, stellt BOXSHELL beide voran (`ab_mdos`, `BOXAUTO.BAT`).
+- **Aktualisieren** (SETUP und SYS, `apps/cmddir.h`): Nach jedem kopierten
+  Textprogramm verschwindet die alte Fassung in `\DOS`, aber nur, wenn sie
+  ein FX-Programm bzw. eine inhaltsgleiche `.CMD` ist. Ein MS-DOS in
+  `C:\DOS` und eigene Dateien bleiben. SETUP stellt außerdem feste Pfade auf
+  umgezogene Programme in `CONFIG.SYS`, `AUTOEXEC.CMD` (Sicherung
+  `AUTOEXEC.BAK`) und `ATPROG.INI` um und setzt `\DOS\COMMAND` in eigene
+  PATH-Zeilen vor `\DOS`.
+- **Nicht umgestellt**: eigene Stapeldateien, die `AUTOEXEC.BAT` der Box und
+  PIF-Dateien mit festem `C:\DOS\NAME`; dafür gibt es keinen Ersatzweg.
+  `ATSYS` (unter MS-DOS) kopiert nur und räumt nicht auf; weil
+  `\DOS\COMMAND` vorn im Pfad steht, laufen trotzdem die neuen Programme.
+- Eigene Programme, die ein Textprogramm starten, nennen
+  `X:\DOS\COMMAND\NAME.EXE`.
+- Geprüft in QEMU (reine Programmlogik): Start von Platte, Neueinrichtung von
+  der Setup-CD und von allen acht Disketten, Aktualisierung einer
+  Installation mit altem Aufbau samt eigenem PATH, festen Pfaden und fremden
+  Dateien gleichen Namens (`fsck.fat` sauber), `SYS /A`, `FORMAT /S`,
+  DOS-Box mit `PATH C:\DOS` in der `AUTOEXEC.BAT`, beide Task-Manager,
+  Formatieren, Drucken und SSH aus der Oberfläche, OS2NEU, W32PTEST,
+  `tests/durchsicht/cmd/stapel.sh`.
 
 ### Ausblick 7.0 (nicht vorziehen)
 

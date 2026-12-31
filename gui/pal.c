@@ -34,7 +34,7 @@ DWORD __far sysp[256];                  /* Systempalette (RGB, Plaetze h) */
 BYTE  __far pal_live;                   /* sysp gilt                    */
 BYTE  __far pal_syschg;                 /* letztes Realisieren aenderte den DAC */
 HDC   __far pal_cur;                    /* DC der laufenden Zeichnung   */
-static BYTE sres[256];                  /* Platz reserviert (Animation) */
+static BYTE sres[256];                  /* reserviert (Animation) fuer Palette n-1 */
 static BYTE sused[256];                 /* freier Platz vergeben        */
 static WORD lm_sel;                     /* logisch -> System (h), NPAL x 256 */
 #define lmap(j) ((BYTE FAR *)MKFP(lm_sel, (j) << 8))
@@ -45,6 +45,8 @@ static int fgt = -2;                    /* ... von diesem Task          */
    nichts (Filme und Spiele rufen RealizePalette je Bild, und die Suche
    geht je Eintrag ueber 256 Plaetze). pal_touch: Eintraege geaendert */
 static struct { BYTE ok, bg; WORD j, n; } __far rz;
+int desk_slot(void);                    /* user2.c */
+void desk_to(BYTE to);
 WORD __far pal_gen = 1;                 /* Stand der Paletten (GetNearestPaletteIndex) */
 void pal_touch(void) { rz.ok = 0; pal_gen++; }
 
@@ -160,11 +162,12 @@ WORD pal_realize(WORD j, BYTE FAR *e, WORD n, BYTE bg)
     }
     if (!pal_live)
         pal_clear();
-    /* hielt die Palette die Systempalette schon (zuletzt im Vordergrund
-       realisiert), behalten ihre PC_RESERVED-Eintraege ihre Plaetze wie
-       unter Windows - Winfract waehlt die Palette zum Farbrotieren als
-       Hintergrund und ruft danach AnimatePalette */
-    own = (signed char)j == pfg && lok[j];
+    /* PC_RESERVED-Eintraege behalten ihre Plaetze wie unter Windows, solange
+       sie noch dieser Palette gehoeren, auch im Hintergrund: Winfract und
+       die Kurzuebersicht von PowerPoint 4 waehlen ihre Palette so. Letztere
+       bekam bei jedem Realisieren neue Plaetze, bis alle belegt waren (alles
+       schwarz), und jede Aenderung schickte WM_PALETTECHANGED (31.12.2026) */
+    own = lok[j];
     w0 = WFREE0;
     w1 = WFREE1;
     for (s = 0; s < 256; s++)
@@ -183,8 +186,9 @@ again:
             nmap[k] = pal_w2h(e[k * 4]);
             continue;
         }
-        if (own && (f & 1) && sres[lmap(j)[k]] && !pass) {
-            nmap[k] = lmap(j)[k];
+        if (own && (f & 1) && !pass && sres[s = lmap(j)[k]] == (BYTE)(j + 1)) {
+            nmap[k] = (BYTE)s;
+            ns[s] = c;                  /* SetPaletteEntries seitdem     */
             continue;
         }
         if (!(f & 5)) {                 /* gleiche Farbe schon belegt?  */
@@ -215,8 +219,35 @@ again:
         s = pal_w2h((BYTE)w);
         ns[s] = c;
         nused[s] = 1;
-        nres[s] = (BYTE)(f & 1);
+        nres[s] = f & 1 ? (BYTE)(j + 1) : 0;
         nmap[k] = (BYTE)s;
+    }
+    /* Der Desktop zieht um, bevor sein Platz eine andere Farbe bekommt:
+       auf den letzten freien, sonst (oder wenn es dann eine naehere gibt)
+       auf den Platz, den rgb2c danach waehlt; der wird vorab geladen    */
+    if ((k = desk_slot()) < 256 && ns[k] != sysp[k]) {
+        DWORD c = GetSysColor(1) & 0xFFFFFFUL;
+        long bd = 0x7FFFFFFFL, d;
+        WORD b = 0;
+        pal_live = 1;                   /* gdi_dac liest sonst pal_def   */
+        for (s = 0; s < 256; s++)
+            if (!nres[s] && (d = cdist(c, ns[s])) < bd) {
+                bd = d; b = s;
+            }
+        if (cdist(c, sysp[k]) < bd)
+            for (w = w1; w >= w0; w--) {
+                s = pal_w2h((BYTE)w);
+                if (!st[s] && !nused[s] && !nres[s]) {
+                    ns[s] = sysp[k];
+                    b = s;
+                    break;
+                }
+            }
+        if (ns[b] != sysp[b]) {
+            sysp[b] = ns[b];
+            gdi_dac(b, 1);
+        }
+        desk_to((BYTE)b);
     }
     for (k = 0; k < n; k++) {
         if (!lok[j] || lmap(j)[k] != nmap[k])

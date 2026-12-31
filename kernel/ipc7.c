@@ -16,7 +16,7 @@
 #include "task.h"
 #include "k2.h"                         /* KTEXT2: Hilfen ueber Thunks    */
 
-extern int current;
+extern int current, task_top;
 unsigned __far kf_proc_run(unsigned long id);
 unsigned __far kf_user_ok(unsigned sel, unsigned off, unsigned n, int wr);
 unsigned __far kf_sig_waiting(void);
@@ -41,6 +41,31 @@ static struct tmr {
 } tm[NTMR];
 static unsigned char tm_n;
 static unsigned long tm_next;           /* naechste Faelligkeit           */
+
+/* Wer mit hoeherer Prioritaet geschlafen hat und dessen Zeit um ist, kommt
+   gleich beim Takt dran, nicht erst nach der Scheibe des Rechnenden - sonst
+   setzte der Ton aus, sobald jemand rechnete (6.10). Gerufen aus preempt,
+   BOX_DUE und einmal je Takt beim Ruecksprung aus der FAPI; prio_t = geprueft
+   bis zu diesem Takt, prio_skip = der Laufende darf seine Scheibe zu Ende
+   bringen (er kam dran, weil er zu lange gewartet hatte). Wer auf eine Sperre
+   wartet, bleibt beim alten Weg */
+unsigned char prio_t, prio_skip;
+int __far prio_due(void)
+{
+    unsigned long now = get_ticks();
+    unsigned char p = task[current].prty;
+    struct task *tk = task;
+    int t;
+    prio_t = (unsigned char)now;
+    if (prio_skip)
+        return 0;
+    for (t = 0; t < task_top; t++, tk++)
+        if (tk->prty > p && !tk->want_lock && !tk->wait_k &&
+            (tk->state == T_READY ? tk->wake <= now
+                                  : tk->state == T_BLOCK && tk->block_until && now >= tk->block_until))
+            return 1;
+    return 0;
+}
 
 void __far tmr_poll(void)
 {

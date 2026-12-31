@@ -45,6 +45,7 @@ extern unsigned char blk_nm[NBLK];
 static unsigned cd_sel, cd_msel, cd_fail, cd_busy, cd_n, cd_max, cd_hand;
 static unsigned long cd_lin, cd_mlin, cd_lba, cd_t, cd_mlba[CD_M], cd_mt[CD_M];
 static int cd_dev = -1;
+static unsigned long cd_end;            /* Ende laut PVD, 0 = noch lesen  */
 static unsigned char cd_raw;            /* Puffer haelt Audiorahmen       */
 static unsigned char cd_left;           /* ... noch nicht alle abgeholt    */
 static int cd_own;                      /* wer sie gelesen hat (Task)     */
@@ -58,7 +59,19 @@ static void cd_other(int dev)
     for (k = 0; k < CD_M; k++)
         cd_mlba[k] = 0xFFFFFFFFUL;
     cd_n = 0;
+    cd_end = 0;
     cd_dev = dev;
+}
+
+/* Block 16 steht im DMABUF: Groesse des Datentraegers merken. Die Treiber
+   melden fuer CDs keine Groesse (blk[].blocks = FFFFFFFFh); ohne sie las
+   cd_ra am Ende der CD bis zu 15 Bloecke zu weit, mit Fehlern vom Laufwerk
+   und einer Warnung in VMware (gemeldet am 31.12.2026) */
+static void cd_pvd(void)
+{
+    unsigned char __far *b = MK_FP(DMABUF, 0);
+    cd_end = b[0] == 1 && b[1] == 'C' && b[2] == 'D' && b[3] == '0' ?
+             *(unsigned long __far *)(b + 80) : 0xFFFFFFFFUL;
 }
 
 int __far cd_ra(int dev, unsigned long lba, unsigned n)
@@ -103,6 +116,8 @@ int __far cd_ra(int dev, unsigned long lba, unsigned n)
             k = cd_hand;
             cd_hand = (cd_hand + 1) & (CD_M - 1);
         }
+        if (lba == 16)
+            cd_pvd();
         far_copy(cd_msel, k << 11, DMABUF, 0, 2048);
         cd_mlba[k] = lba;
         cd_mt[k] = get_ticks();
@@ -111,10 +126,18 @@ int __far cd_ra(int dev, unsigned long lba, unsigned n)
     n = cd_max < run ? cd_max : run;
     if (blk[dev].blocks - lba < n)
         n = (unsigned)(blk[dev].blocks - lba);
-    if (!n)
-        n = 1;
     cd_busy = 1;
     cd_n = 0;
+    if (!cd_end) {
+        if (kf_dev_read(dev, 16, 1, 0, 0))
+            cd_end = 0xFFFFFFFFUL;
+        else
+            cd_pvd();
+    }
+    if (lba < cd_end && cd_end - lba < n)   /* dahinter: weitere Sitzung  */
+        n = (unsigned)(cd_end - lba);
+    if (!n)
+        n = 1;
     r = kf_dev_read(dev, lba, n, cd_lin, cd_sel);
     cd_busy = 0;
     if (r) {                            /* Fehler: diesen Block einzeln   */
@@ -256,7 +279,9 @@ int __far kf_cd_read(int d, unsigned long lba, unsigned sel, unsigned off)
         return -1;
     dev = vol[d].blk;
     kf_klock_enter();
-    r = blk_read_n(dev, lba, CD_N);     /* Programme lesen am Stueck      */
+    /* Programme lesen am Stueck. sel 0 = nur der PVD: einzeln, sonst wirft
+       cd_size die 32 KB des laufenden Programms weg (31.12.2026)          */
+    r = blk_read_n(dev, lba, sel ? CD_N : 1);
     if (!r && sel)                      /* sel 0: im DMABUF lassen        */
         far_copy(sel, off, DMABUF, 0, 2048);
     else if (blk_nm[dev])

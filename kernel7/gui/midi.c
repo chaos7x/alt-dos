@@ -2,11 +2,12 @@
  * AT-DOS 7.x - Fensterbibliothek: MIDI-Dateien (MID, RMI) spielen
  *
  * Ein Thread fuehrt die Spuren zusammen und gibt aus, was faellig ist: ueber den
- * MPU-401, sonst ueber den OPL mit den Instrumenten von PLAY (apps/oplvoice.h, daher
+ * MPU-401, sonst ueber den OPL mit den Instrumenten von PLAY (apps/fmsynth.h, daher
  * GPL ohne Ausnahme). Springen spielt bis zur Stelle still durch, damit Programme und
  * Regler stimmen. Dazwischen sitzt der MIDI-Mapper, wenn einer eingestellt ist. */
 #include "media.h"
-#include "../../apps/oplvoice.h"
+#define FM_NO_MSG
+#include "../../apps/fmsynth.h"
 #include "midimap.h"
 
 #define NTRK    64
@@ -275,7 +276,7 @@ static unsigned out_open(void)
         prog[k] = 0, vol[k] = 100;
     m.mbn = 0;
     if (m.kind & 2)
-        fm_init(1);
+        fm_setup(1);
     return 0;
 }
 

@@ -63,6 +63,21 @@ REM VirtIO disks (QEMU/Proxmox), enabled by SETUP
 @treiber VIOSCSI.SYS
 REM VirtIO SCSI disks and CDs (Proxmox default), enabled by SETUP.
 REM /NOIRQ = polling mode
+@treiber PVSCSI.SYS
+REM VMware Paravirtual SCSI (VMware, Proxmox), enabled by SETUP.
+REM /NOIRQ = polling mode
+@treiber MPTSCSI.SYS
+REM LSI Logic Parallel and SAS (VMware, VirtualBox, QEMU), enabled by
+REM SETUP. /NOIRQ = polling mode
+@treiber MEGASAS.SYS
+REM LSI MegaRAID SAS (Proxmox, QEMU), enabled by SETUP.
+REM /NOIRQ = polling mode
+@treiber NVME.SYS
+REM NVMe disks (PCI Express SSDs, VMware, QEMU), enabled by SETUP.
+REM /NOIRQ = polling mode
+@treiber VMTOOLS.SYS
+REM VMware: clock, shutdown, clipboard, screen size follows the window -
+REM with the program VMTOOLS.EXE (RUN=, added by SETUP)
 @treiber VIOSER.SYS
 REM virtio-serial for the guest agent (Proxmox: Options, enable QEMU Guest
 REM Agent), needs RUN=QEMUGA.EXE above
@@ -73,6 +88,9 @@ REM needs RUN=QEMUGA.EXE (asks the driver every second)
 REM virtio-rng: random numbers of the host for TLS/SSH (Proxmox: VirtIO RNG)
 @treiber USBD.SYS
 REM USB core: detects devices (also behind hubs), before all USB drivers
+@treiber XHCI.SYS
+REM USB 3 (newer PCs, VMware, Proxmox), also runs USB 2 and 1 devices.
+REM /NOIRQ = polling mode
 @treiber EHCI.SYS
 REM USB 2.0 (480 Mbit/s), before UHCI.SYS/OHCI.SYS; hands slow devices over
 REM to these. /NOIRQ = polling mode
@@ -120,7 +138,7 @@ REM Diagnostics. Loads only if ECC is enabled in the BIOS setup. Halts
 REM on an error that cannot be corrected (/NOHALT = count only)
 @treiber MOUSE.SYS
 REM Mouse: searches PS/2, serial, bus. /PS2 /COM1 /COM2 /BUS selects one,
-REM /NOWHEEL = no mouse wheel
+REM /NOWHEEL = no mouse wheel, /NOVM = no free mouse in a VM either
 @treiber WSS.SYS
 REM Windows Sound System (AD1848/CS4231), OPL. /A:530 /I:7 /D:1 by hand
 @treiber PAS16.SYS

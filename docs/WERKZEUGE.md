@@ -853,7 +853,7 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   losgelöst, für den zweiten Prozess reichte der Speicher nicht; in
   86Box 386DX/40 blieb der Auftrag in PRINT.QUE liegen), druckt der
   Aufruf selbst („drucke im Vordergrund“). In QEMU geprüft: PRINT.EXE
-  außerhalb von `\DOS` (Start von `\DOS\PRINT.EXE /WORK` scheitert),
+  außerhalb von `\DOS\COMMAND` (Start von `\DOS\COMMAND\PRINT.EXE /WORK` scheitert),
   Ausgabe gleich, Schlange danach leer.
   Mehrere Programme zugleich (28.12.2026): Wer die Schlange ändert, öffnet
   sie allein (`pq_open` mit `wr`) und liest und schreibt mit demselben
@@ -1011,7 +1011,7 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
 - `COPY` mit Verketten (`A+B [Ziel]`, ohne Ziel an A anhängen) und Datum/
   Uhrzeit der Quelle (wie MS-DOS) – erledigt, in QEMU geprüft. Verketten
   binär (kein ^Z-Textmodus). `HELP Befehl` = `Befehl /?`, `HELP` zeigt
-  interne Befehle und die Programme in `\DOS`.
+  interne Befehle und die Programme in `\DOS\COMMAND`.
 
 - `ATSYS`: CHS-Anfang der Partition im MBR gegen die BIOS-Geometrie prüfen
   und warnen (siehe Falle oben). Erledigt: `mbr.asm` (nur `atdos-hd.img`)
@@ -1081,7 +1081,7 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   Nutzer verwechselt es mit Alt+Esc) – kbd.c setzt `kbd_tm_req` (geht wie
   Alt+Esc nie an die Box), sched ruft `taskman_key` wie do_break, wenn
   die Kernelsperre frei ist: läuft TASKMAN, dessen Sitzung nach vorn,
-  sonst X:\DOS\TASKMAN.EXE vom Startlaufwerk in neuer Sitzung. In QEMU
+  sonst X:\DOS\COMMAND\TASKMAN.EXE vom Startlaufwerk in neuer Sitzung. In QEMU
   mit HANG.COM (`CLI; JMP $` in der Box vorn) geprüft: Taste, Box
   beendet, CMD macht weiter. Vom Nutzer auf dem P3B-F bestätigt.
 
@@ -1094,7 +1094,7 @@ reine Programmlogik).
 
 **Platz.** DGROUP von CMD war voll. Verlauf (8 KB) und Tab-Liste liegen in
 einem Segment (`x_sel`), das erst die erste Eingabezeile holt, `CMD /C` also
-nicht; der Text von HELP ist ein eigenes Programm (`\DOS\CMDHELP.EXE`,
+nicht; der Text von HELP ist ein eigenes Programm (`\DOS\COMMAND\CMDHELP.EXE`,
 `apps/task_cmdhelp.c`). Der Stapel von CMD hat 4 KB, weil Blöcke rekursiv
 laufen.
 
@@ -1137,7 +1137,7 @@ mehrere Zeilen geht keine Pipe; `%~s1` liefert den langen Namen.
 
 Wunsch des Nutzers: ein Partitionsprogramm nach Art von cfdisk, alles auf
 einer Seite. Nur die Bedienung ist nachgebildet, der Code ist eigen
-(`apps/task_cfdisk.c`, `CFDISK.EXE` in `\DOS`). FDISK bleibt, weil es
+(`apps/task_cfdisk.c`, `CFDISK.EXE` in `\DOS\COMMAND`). FDISK bleibt, weil es
 sich wie bei MS-DOS bedient und SETUP seinen Neustart erwartet.
 
 - **Gemeinsame Logik** `apps/partlib.c`/`partlib.h`: MBR und EBR-Kette
@@ -1316,7 +1316,7 @@ Partition, ebenso ohne Fehler.
 Auftrag des Nutzers: Partitionen verlängern, wenn dahinter freier Platz
 liegt (etwa nach dem Vergrößern der Platte einer VM), statt sie zu
 löschen und neu anzulegen. Der Anfang bleibt, wo er ist. `UGROW.EXE`
-(`\DOS`, Diskette 6) lässt das Dateisystem auf die Größe seiner Partition
+(`\DOS\COMMAND`, Diskette 6) lässt das Dateisystem auf die Größe seiner Partition
 wachsen; `CONVERT X: /GROW` prüft vorher mit CHKDSK und merkt ein belegtes
 Laufwerk (C:) für den nächsten Start vor. Die Partition selbst muss schon
 größer sein; beides in einem Schritt macht DISKMAN („Verlängern“).
@@ -1344,7 +1344,7 @@ gewachsen, 1 schon so groß wie möglich, 2 Unterbrochenes offen (`/TEST`),
   braucht danach einmal sein `SYS`.
 - **HPFS** (`ugrow_hpfs.c`): neue Bänder wie bei FORMAT, die Bitmap des
   angebrochenen Bandes und das Verzeichnis der Bitmaps neu; der Superblock
-  schaltet mit einem Sektor um, daher ohne Protokoll. Bis 32 GB. Den
+  schaltet mit einem Sektor um, daher ohne Protokoll. Bis 64 GB. Den
   letzten Sektor, den FORMAT belegt hält, gibt vorher `UHPFS X: /F /LAST`
   frei. Fällt der Strom direkt nach dem Umschalten aus, meldet CHKDSK
   einige verlorene Sektoren.
@@ -1378,6 +1378,17 @@ oder Systemsteuerung, „System“, „Geräte-Manager...“.
   Nutzers, P3B-F mit reinem SCSI, 25.12.2026), nur bei „Ausgeblendete
   Geräte anzeigen“, dort ohne Warnzeichen: `IDE.SYS` und `AHCI.SYS`
   bleiben ohne Laufwerk nicht geladen, es fehlt also nichts.
+  Seit 6.10 (31.12.2026) gilt das auch für SCSI-, SAS-, RAID- und
+  NVMe-Controller, aber nur, wenn ihr Treiber in der `CONFIG.SYS` aktiv
+  ist, es also versucht hat (`read_cfg`); fehlt die Zeile, bleibt das
+  Warnzeichen. Anlass: VMware Fusion legt einer VM vom Typ Windows 10
+  einen leeren LSI-SAS- und einen leeren NVMe-Controller bei, beide
+  standen trotz `SETUP /HW` als „ohne Treiber“ da. Dieselbe VM meldet die
+  Kamera des Wirts als USB `0E0F:000B`, Steuerung und Datenstrom einzeln:
+  heißt jetzt einmal „USB-Kamera“ (Klasse 0Eh; Ton ebenso
+  „USB-Audiogerät“), einen Treiber dafür gibt es nicht. Geprüft in QEMU
+  (q35, AHCI, `mptsas1068` und `nvme` leer und mit Platte, `usb-audio`);
+  eine USB-Kamera kennt QEMU nicht.
   Ebenso der IDE-Anschluss einer PnP-Soundkarte (AWE32, SB16:
   `CTL2011`), bis 30.12.2026 als „Creative IDE-Controller“ ohne
   Treiber gemeldet. Einen eigenen Treiber braucht er nicht: Hängt ein

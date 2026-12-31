@@ -83,6 +83,7 @@ static DWORD syscol[21] = {
 #define C_HILITE 20
 DWORD GetSysColor_c(WORD i) { return i < 21 ? syscol[i] : 0; }
 static BYTE sc(WORD i) { return rgb2c(GetSysColor_c(i)); }
+BYTE desk_chg(BYTE neu);                /* user2.c                       */
 
 #define WS_CHILD        0x40000000UL
 #define WS_CLIPCHILDREN 0x02000000UL
@@ -538,7 +539,7 @@ static HBITMAP sys_bitmap2(WORD id)
     HBITMAP b, o;
     short w, h, k, x, y;
     int cap = id >= 32744 && id <= 32749;   /* REDUCE..RESTORED      */
-    if (cap) w = h = CAPH - 1;
+    if (cap) w = CAPH, h = CAPH - 1;    /* links ein schwarzer Strich   */
     else if (id == OBM_CLOSE) w = 2 * (CAPH - 1), h = CAPH - 1;
     else if (id == OBM_CHECK) w = h = 13;
     else if (id == OBM_CHECKBOXES) w = 4 * 13, h = 3 * 13;
@@ -558,25 +559,18 @@ static HBITMAP sys_bitmap2(WORD id)
     if (cap) {
         int dn = id <= 32746, t = (id - 32744) % 3;     /* 0 RESTORE 1 ZOOM 2 REDUCE */
         short d = dn ? 1 : 0;
-        ui_bevel(dc, 0, 0, w, h, dn);
+        dc_rawfill(dc, 0, 0, 1, h, 0);
+        ui_bevel(dc, 1, 0, w, h, dn);
         for (k = 0; k < 4; k++)
             if (t == 2)                 /* Pfeil runter                 */
-                dc_rawfill(dc, 5 + k + d, 7 + k + d, 12 - k + d, 8 + k + d, 0);
+                dc_rawfill(dc, 7 + k + d, 7 + k + d, 14 - k + d, 8 + k + d, 0);
             else if (t == 1)            /* Pfeil hoch                   */
-                dc_rawfill(dc, 8 - k + d, 7 + k + d, 9 + k + d, 8 + k + d, 0);
-            else {                      /* beide                        */
-                dc_rawfill(dc, 8 - k + d, 2 + k + d, 9 + k + d, 3 + k + d, 0);
-                dc_rawfill(dc, 5 + k + d, 10 + k + d, 12 - k + d, 11 + k + d, 0);
-            }
+                dc_rawfill(dc, 10 - k + d, 7 + k + d, 11 + k + d, 8 + k + d, 0);
+        if (!t)
+            ui_updown(dc, 1 + d, d);
     } else if (id == OBM_CLOSE) {       /* Systemfeld: Fenster, MDI-Kind */
-        for (k = 0; k < 2; k++) {
-            x = k * (CAPH - 1);
-            ui_bevel(dc, x, 0, x + CAPH - 1, h, 0);
-            dc_rawfill(dc, x + 4, 8, x + CAPH - 5, 11, sc(C_SHADOW));
-            dc_rawfill(dc, x + 3, 7, x + CAPH - 6, 10, k ? sc(C_BTN) : 15);
-            if (k)
-                dc_rawfill(dc, x + 3, 7, x + CAPH - 6, 8, 0);
-        }
+        ui_sysbar(dc, 0, 0, 0);         /* flach, das Kind kurz         */
+        ui_sysbar(dc, CAPH - 1, 0, 1);
     } else if (id == OBM_CHECK) {
         for (k = 0; k < 4; k++)
             dc_rawfill(dc, 2 + k, 6 + k, 3 + k, 8 + k, 0);
@@ -856,9 +850,7 @@ static void nc_paint(struct wnd FAR *w)
         if (w->style & WS_SYSMENU) {           /* Systemfeld: Balken   */
             /* wie Windows 3.1: flach, Balken schwarz umrandet mit Schatten */
             dc_rawfill(dc, cl, ct, cl + CAPH - 1, cb - 1, sc(C_BTN));
-            dc_rawfill(dc, cl + 3, ct + 8, cl + CAPH - 4, ct + 11, sc(C_SHADOW));
-            dc_rawfill(dc, cl + 2, ct + 7, cl + CAPH - 5, ct + 10, 0);
-            dc_rawfill(dc, cl + 3, ct + 8, cl + CAPH - 6, ct + 9, 15);
+            ui_sysbar(dc, cl, ct, (w->style & WS_CHILD) != 0);
             dc_rawfill(dc, cl + CAPH - 1, ct, cl + CAPH, cb - 1, sc(C_FRAME));
             cl += CAPH;
         }
@@ -866,10 +858,7 @@ static void nc_paint(struct wnd FAR *w)
             short x = cr - CAPH + 1, k;
             ui_bevel(dc, x, ct, cr, cb - 1, 0);
             if (w->style & WS_MAXIMIZE)         /* Wiederherstellen: beide */
-                for (k = 0; k < 4; k++) {
-                    dc_rawfill(dc, x + 9 - k, ct + 2 + k, x + 10 + k, ct + 3 + k, 0);
-                    dc_rawfill(dc, x + 6 + k, ct + 10 + k, x + 13 - k, ct + 11 + k, 0);
-                }
+                ui_updown(dc, x, ct);
             else
             for (k = 0; k < 4; k++)
                 dc_rawfill(dc, x + 9 - k, ct + 7 + k, x + 10 + k, ct + 8 + k, 0);
@@ -1563,13 +1552,26 @@ HWND pop_click(HWND h);
 void pop_note(HWND h);
 int foc_off(struct wnd FAR *w);
 int icon_open(HWND h);
+/* WM_ACTIVATEAPP geht wie unter Windows 3.1 nur hinaus, wenn das zuletzt so
+   gemeldete Programm wechselt (app_act = Task + 1), und nicht, solange der
+   Rufer selbst eines bearbeitet (app_in): die Kurzuebersicht von PowerPoint 4
+   (Director) legt darin ein Fenster an, zeigt es und nimmt beim Aktivieren
+   das alte weg. Mit neuen Meldungen lief das im Kreis, bis der Stapel des
+   Programms voll war (Schutzverletzung, sobald ein anderes Programm nach
+   vorn kam; unter Windows 3.11 mitgelesen, 31.12.2026) */
+static BYTE __far app_act;
+static BYTE __far app_in[NWT];
+void act_apps(int t);                   /* user2.c                       */
 static void activate(HWND h)
 {
-    struct wnd FAR *w = wptr(h), FAR *o;
+    struct wnd FAR *w, FAR *o;
     HWND oh;
     int ot, nt;
     BYTE up = 0;
     short i;
+    if (cur_task >= 0)                  /* Abmelden von vorhin zuerst    */
+        act_apps(cur_task);
+    w = wptr(h);
     if (w)
         w = top_of(w);
     if (!w || no_act(w))
@@ -1641,14 +1643,15 @@ static void activate(HWND h)
         act_msg(oh, 0x0086, 0, MAKELONG(h, ot != nt ? nt + 1 : 0));
         act_msg(oh, WM_ACTIVATE, 0, MAKELONG(h, 0));
     }
-    if (!o || ot != nt) {
+    if (app_act != (BYTE)(nt + 1) && !(cur_task >= 0 && app_in[cur_task])) {
         for (i = 0; i < ww_top; i++) {
             struct wnd FAR *t = &ww[i];
             if (!t->used || (t->style & WS_CHILD))
                 continue;
-            if (o && t->task == ot)
+            if (app_act && t->task == (int)app_act - 1)
                 act_msg(HW(i), 0x001C, 0, 0);
         }
+        app_act = (BYTE)(nt + 1);
         for (i = 0; i < ww_top; i++) {
             struct wnd FAR *t = &ww[i];
             if (t->used && !(t->style & WS_CHILD) && t->task == nt)
@@ -1719,6 +1722,7 @@ static void activate_next(void)
         o->sized &= ~NCA;
         act_msg(oh, 0x0086, 0, 0);
         act_msg(oh, WM_ACTIVATE, 0, 0);
+        app_act = 0;
         for (i = 0; i < ww_top; i++)
             if (ww[i].used && !(ww[i].style & WS_CHILD) && ww[i].task == ot)
                 act_msg(HW(i), 0x001C, 0, 0);
@@ -1755,6 +1759,9 @@ void user_task_end(int t)
     if (sb_h && !wptr(sb_h))            /* sein Menue war noch offen      */
         sb_drop();
     hook_task_end(t);                   /* u16x.c: Haken der Task        */
+    app_in[t] = 0;
+    if (app_act == (BYTE)(t + 1))
+        app_act = 0;
     if (!wptr(focus)) focus = 0;
     if (!wptr(capture)) capture = 0;
     if (active && !wptr(active)) {      /* hart beendet (Task-Manager,    */
@@ -1797,6 +1804,24 @@ int user_sent_done(int t)
 }
 
 int user_task_hung(int t);
+/* WM_ACTIVATEAPP im eigenen Task: holt sich das Programm beim Abmelden den
+   Vordergrund, aktiviert Windows danach trotzdem das neue Fenster */
+#pragma code_seg("acq_TEXT")            /* user_TEXT ist voll           */
+static long app_call(struct wnd FAR *w, HWND h, WORD wp, DWORD lp)
+{
+    int t = cur_task;
+    HWND a = active;
+    BYTE o = app_in[t];
+    long r;
+    app_in[t] = 1;
+    r = call_proc(w, w->proc, h, 0x001C, wp, lp);
+    app_in[t] = o;
+    if (!wp && !o && a != active && wptr(active) && wptr(active)->task == t &&
+        (w = wptr(a)) != 0 && w->visible && w->task != t)
+        activate(a);
+    return r;
+}
+#pragma code_seg("user_TEXT")
 long send_msg(HWND h, WORD m, WORD wp, DWORD lp)
 {
     struct wnd FAR *w;
@@ -1813,7 +1838,8 @@ long send_msg(HWND h, WORD m, WORD wp, DWORD lp)
     o = task_win(w);
     if ((w->internal && gui_code(SELOF((void FAR *)w->proc)) &&
          (t < 0 || !own_only(w)) && !dlg_w32far(h, t)) || o == t)
-        return call_proc(w, w->proc, h, m, wp, lp);
+        return m == 0x001C && t >= 0 ? app_call(w, h, wp, lp) :
+               call_proc(w, w->proc, h, m, wp, lp);
     if (t < 0 || o < 0 || !wt[o].used) {
         post_msg(h, m, wp, lp);
         return 0;
@@ -3670,6 +3696,35 @@ void user_input(void)
     }
 }
 
+#pragma code_seg("acq_TEXT")
+/* Desktop in *r neu zeichnen; own: Farbnummer waehlen, sonst col */
+static void desk_draw(const RECT FAR *r, BYTE col, BYTE own)
+{
+    HDC dc = dc_get(0, 0, 0);
+    short k;
+    struct clip c;
+    if (!dc)
+        return;
+    c.n = 1;
+    c.r[0] = *r;
+    for (k = 0; k < ww_top; k++)
+        if (ww[k].used && ww[k].visible && !(ww[k].style & WS_CHILD))
+            clip_sub(&c, &ww[k].wr);
+    desk_paint(dc, &c, own ? desk_chg(1) : col);    /* Farbe, Muster, Bild */
+    dc_release(dc);
+}
+/* pal.c, vor dem Laden des DAC: ganzer Desktop mit der Nummer col */
+extern BYTE __far flush_now;            /* gdi.c                         */
+void desk_move(BYTE col)
+{
+    RECT r;
+    rset(&r, 0, 0, SCR_W, SCR_H);
+    desk_draw(&r, col, 0);
+    flush_now = 1;                      /* Schattenbild -> Karte         */
+    gdi_flush();
+    flush_now = 0;
+}
+#pragma code_seg("user_TEXT")
 void user_paint_pending(void)
 {
     short i;
@@ -3683,18 +3738,7 @@ void user_paint_pending(void)
     pend_gen = win_gen;
     pend_any = 0;
     if (desk_need) {
-        HDC dc = dc_get(0, 0, 0);
-        short k;
-        if (dc) {
-            struct clip c;
-            c.n = 1;
-            c.r[0] = desk_upd;
-            for (k = 0; k < ww_top; k++)
-                if (ww[k].used && ww[k].visible && !(ww[k].style & WS_CHILD))
-                    clip_sub(&c, &ww[k].wr);
-            desk_paint(dc, &c, sc(C_DESK));     /* Farbe, Muster, Bild  */
-            dc_release(dc);
-        }
+        desk_draw(&desk_upd, 0, 1);
         desk_need = 0;
     }
     /* Rahmen von unten nach oben: je Durchgang das unterste wartende
@@ -5040,6 +5084,10 @@ void user_palchg(HWND h)
 {
     short i;
     RECT all;
+    if (desk_chg(0)) {
+        rset(&desk_upd, 0, 0, SCR_W, SCR_H);
+        desk_need = 1;
+    }
     for (i = 0; i < ww_top; i++)
         if (ww[i].used && !(ww[i].style & WS_CHILD))
             post_msg(HW(i), 0x0311, h, 0);
@@ -5076,6 +5124,8 @@ short API ChangeDisplay(WORD bits, WORD cx, WORD cy)
     short i, oh = SCR_H, r;
     RECT all;
     r = (short)gdi_mode(bits, cx, cy);
+    mpos.x = SCR_W / 2; mpos.y = SCR_H / 2;     /* dort steht der Zeiger, auch */
+    fapi_call(NKD_MOUSHOWPTR, MOU_SETXY, mpos.x, mpos.y);       /* im Kernel  */
     for (i = 0; i < ww_top; i++) {
         struct wnd FAR *w = &ww[i];
         if (!w->used || (w->style & WS_CHILD))
@@ -6651,14 +6701,19 @@ void API CloseWindow(HWND h)
 }
 BOOL API OpenIcon(HWND h) { return ShowWindow(h, 9); }      /* SW_RESTORE */
 /* Symbole (minimierte Kinder von h, oben: Desktop) unten links in
-   Reihen anordnen wie wnd_state sie vergibt; Ergebnis Hoehe einer Reihe */
+   Reihen anordnen wie wnd_state sie vergibt; Ergebnis Hoehe einer Reihe.
+   Die Reihenfolge folgt der Lage auf dem Schirm (unterste Reihe zuerst,
+   von links nach rechts) - bis 31.12.2026 dem Platz in der Fenstertabelle,
+   eine von Hand gelegte Anordnung ging dabei verloren */
+#define NARR 64
 WORD API ArrangeIconicWindows(HWND h)
 {
     struct wnd FAR *p = h && h != desktop ? wptr(h) : 0;
     short ox = p ? p->cr.left : 0, oy = p ? p->cr.top : 0;
     short pw = p ? p->cr.right - p->cr.left : SCR_W;
     short ph = p ? p->cr.bottom - p->cr.top : SCR_H;
-    short i, k = 0, nx = (pw - 4) / dsk_ic;
+    short i, j, k, n = 0, nx = (pw - 4) / dsk_ic;
+    short ord[NARR], ax[NARR], ay[NARR];
     int any = 0;
     if (nx < 1)
         nx = 1;
@@ -6670,9 +6725,21 @@ WORD API ArrangeIconicWindows(HWND h)
         if (p ? (!(o->style & WS_CHILD) || o->parent != h)
               : ((o->style & WS_CHILD) || o->internal))
             continue;
-        x = 4 + (k % nx) * dsk_ic;
-        y = ph - (k / nx + 1) * (ICH + 4);
-        k++;
+        if (n == NARR)
+            break;
+        x = o->wr.left;                         /* Reihe nach der Mitte  */
+        y = (ph - 1 - (o->wr.top - oy + ICH / 2)) / (ICH + 4);
+        for (j = n++; j > 0 && (ay[j - 1] > y || (ay[j - 1] == y && ax[j - 1] > x)); j--) {
+            ord[j] = ord[j - 1]; ax[j] = ax[j - 1]; ay[j] = ay[j - 1];
+        }
+        ord[j] = i; ax[j] = x; ay[j] = y;
+    }
+    for (k = 0; k < n; k++) {
+        struct wnd FAR *o = &ww[ord[k]];
+        short x = 4 + (k % nx) * dsk_ic;
+        short y = ph - (k / nx + 1) * (ICH + 4);
+        if (!o->used || !(o->style & WS_MINIMIZE))
+            continue;                           /* in WM_MOVE geschlossen */
         if (o->wr.left - ox != x || o->wr.top - oy != y) {
             win_move(o, x, y, ICW, ICH);
             o->need_ncpaint = 1, o->ncsub = 0, pend_any = 1;
@@ -6681,7 +6748,7 @@ WORD API ArrangeIconicWindows(HWND h)
     }
     if (any && p)
         invalidate(p, 0, 1);
-    return k ? ICH + 4 : 0;
+    return n ? ICH + 4 : 0;
 }
 
 /* Mausstelle und Zeit der zuletzt geholten Nachricht (R_US2 "Pos.gleich") */

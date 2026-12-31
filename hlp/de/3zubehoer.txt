@@ -153,7 +153,7 @@ Dateien von Windows 3.1 (.CAL) liest der Kalender auch.
 
 @thema CALC Rechner
 @stichwort Taschenrechner; Wissenschaftlich; Hexadezimal; Winkelfunktionen
-Der Rechner beachtet Punkt vor Strich und Klammern. Wer lieber Schritt für Schritt rechnet, schaltet das im Menü „Ansicht“ ab.
+Der Rechner beachtet Punkt vor Strich und Klammern: 3 + 4 * 5 ergibt 23, (3 + 4) * 5 ergibt 35.
 
 == Tasten
 Eingabe, = :: Ergebnis

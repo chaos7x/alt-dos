@@ -604,7 +604,7 @@ wo eine Zielmaschine (`docs/GRAFIK-7X.md` „Zielplattformen“) sie braucht.
 |---|---|---|---|
 | 1 | VirtIO: Platte (blk, scsi), Netz, Bild (gpu) | QEMU/Proxmox, Hauptziel von 7.x | Platte und Netz vorhanden (`VIOBLK`, `VIOSCSI`, `VIONET`), Bild neu |
 | 1 | AHCI | SATA in PCs und VMs (q35) | `AHCI.SYS` |
-| 1 | NVMe | SSDs neuerer Rechner | fertig (28.12.2026, 7.x-Zweig, `docs/KERNEL7-START.md`) |
+| 1 | NVMe | SSDs neuerer Rechner | fertig (28.12.2026), Kern `chip/nvme.h` gemeinsam mit `NVME.SYS` der 6.10 |
 | 1 | xHCI | USB samt Tastatur und Maus; UEFI-Rechner haben oft kein PS/2 | neu; USBD und Klassentreiber vorhanden (`docs/USB.md`) |
 | 2 | Intel PRO/1000 | Netz in VMs ohne VirtIO und in echten Rechnern | `E1000.SYS` (8254x, 82574L) |
 | 2 | HD Audio | Ton in PCs und VMs | neu |
@@ -658,12 +658,12 @@ Geräteart, wenn man in der VM die passende Karte wählt. Die Spalte
 | Platte | IDE | IDE | `IDE.SYS` | IDE |
 | Platte | SATA (AHCI) | SATA | `AHCI.SYS` | Schritt 1 |
 | Platte | VirtIO Block, VirtIO SCSI | – | `VIOBLK`, `VIOSCSI` | Schritt 1 |
-| Platte | – (1) | NVMe | fertig, geprüft in QEMU | Schritt 1 |
+| Platte | – (1) | NVMe | fertig, geprüft in QEMU; `NVME.SYS` (6.10) auch in VMware Fusion | Schritt 1, Kern `chip/nvme.h` |
 | Platte | LSI 53C895A (Vorgabe von `scsihw`), 53C810 | – | `NCR8XX.SYS` | Nebenprodukt |
-| Platte | – | LSI 53C10xx | fehlt (2) | niedrig |
+| Platte | – | LSI 53C10xx, SAS1068 | `MPTSCSI.SYS` (6.10) (2) | Kern `chip/mpt.h` |
 | Platte | – | BusLogic BT-958 | `BUSLOGIC.SYS` (6.8) (3) | Nebenprodukt |
-| Platte | PVSCSI | PVSCSI (4) | fehlt | niedrig |
-| Platte | MegaRAID SAS | – | fehlt | niedrig |
+| Platte | PVSCSI | PVSCSI (4) | `PVSCSI.SYS` (6.10) | Kern `chip/pvscsi.h` |
+| Platte | MegaRAID SAS | – | `MEGASAS.SYS` (6.10) | Kern `chip/megasas.h` |
 | Netz | VirtIO | – | `VIONET.SYS` | Schritt 1 |
 | Netz | e1000 (82540EM, 82544GC, 82545EM) | e1000 (82545EM) | `E1000.SYS` | Schritt 2 |
 | Netz | e1000e | e1000e (82574L) | `E1000.SYS` (6.7) | mit Schritt 2 |
@@ -691,9 +691,10 @@ Geräteart, wenn man in der VM die passende Karte wählt. Die Spalte
 
 Reihenfolge, falls es sich ergibt (Vorschlag): **e1000e** gleich mit dem
 PRO/1000-Treiber (in 6.x erledigt), danach **SVGA II**, weil es beide Umgebungen bieten und
-Fusion kein VirtIO-Bild hat (in 6.9 erledigt, 29.12.2026). **PVSCSI** und **vmxnet3** bringen nur Tempo,
-keine neue Geräteart. LSI 53C10xx, MegaRAID, QXL, AC'97 und
-ES1371 nur auf Anlass, dafür gibt es jeweils eine Karte, die wir schon
+Fusion kein VirtIO-Bild hat (in 6.9 erledigt, 29.12.2026). **vmxnet3** bringt nur Tempo,
+keine neue Geräteart. PVSCSI, LSI 53C10xx und MegaRAID sind in 6.10 erledigt
+(31.12.2026, gewünscht auch für die 7.x): dort fehlt nur die Hülle um die
+gemeinsamen Kerne. QXL, AC'97 und ES1371 nur auf Anlass, dafür gibt es jeweils eine Karte, die wir schon
 können oder ohnehin planen.
 
 Fusion startet Intel-VMs per BIOS oder UEFI, sein BIOS-Rechner ist ein

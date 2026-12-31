@@ -67,8 +67,8 @@ msgstr "\\User\\Preferences\\Printers\\Printers.xml "
 msgid "quit"
 msgstr "quit"
 
-msgid "Kann SMBCLI.EXE nicht starten (\\DOS, CMD.EXE)."
-msgstr "Cannot start SMBCLI.EXE (\\DOS, CMD.EXE)."
+msgid "Kann SMBCLI.EXE nicht starten (CMD.EXE)."
+msgstr "Cannot start SMBCLI.EXE (CMD.EXE)."
 
 msgid "amp;"
 msgstr "amp;"

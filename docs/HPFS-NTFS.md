@@ -291,6 +291,16 @@ OS/2 1.2 lief mit HPFS auf 286ern mit 2–4 MB – auch historisch stimmig.
   sich selbst), Attribute/Zeit (SETINFO), Bezeichnung, BMAP (Loop,
   Auslagerung), Sauber-Bit im Spareblock (STATE: gesetzt beim ersten
   Schreiben, gelöscht beim Herunterfahren).
+  Fehler behoben (31.12.2026, 6.9 und 6.10, alle Module): Die Marke lag wie
+  die Daten im Platten-Cache. Ging der Rechner in den ersten Sekunden nach
+  dem Schreiben aus, war das Laufwerk beschädigt und galt trotzdem als
+  sauber, die Prüfung beim Start blieb aus. `mod_state` (`kernel/modfs.c`)
+  schreibt sie jetzt sofort: „in Benutzung“ vor den Daten, „sauber“ nach
+  ihnen. SETUP schreibt außerdem alles auf die Platte, bevor es „AT-DOS ist
+  eingerichtet“ meldet. Geprüft in QEMU: Aktualisieren von 5.9 auf HPFS,
+  mitten im Kopieren und bei der Fertigmeldung hart beendet (`hpfsck.py`
+  0 Fehler, vorher 4647; CHKDSK läuft beim nächsten Start), ebenso ext3
+  (`e2fsck -fn`). 6.8.3 und 5.8.2 haben den Fehler noch (behoben auch in 5.9 und 5.x).
 - Belegung über die Band-Bitmaps (Suche ab einem Hinweis: Daten hinter
   dem letzten Bereich der Datei, Fnodes beim Verzeichnis), Dnodes zuerst
   aus dem Verzeichnisband. Geschrieben wird sofort, Bitmaps am Ende jedes
@@ -367,7 +377,8 @@ verlegt, sonst konnte ein verlegter Cluster auf einer späteren Bitmap landen.
   eintrag, gemischte Zeiger, leere Knoten), jeder Fnode (Name, up,
   Verzeichnis-Kennung, EAs/ACLs direkt oder über Anode), Bereichsbäume
   beliebiger Tiefe, Größe gegen Belegung, dann alle Bitmaps gegen das
-  tatsächlich Benutzte (1 Bit je Sektor in 64-KB-Segmenten, bis 32 GB).
+  tatsächlich Benutzte (1 Bit je Sektor in 64-KB-Segmenten, bis 64 GB,
+  Abschnitt „Platten bis 64 GB“).
   Verzeichnisse warten auf einem Stapel in einem eigenen Segment (8.192).
 - `/F` behebt: Größe im Eintrag (nach dem Fnode), Name/up im Fnode,
   Dnode-up/Wurzel-Kennung, zu große Dateigröße (gekürzt), Bitmaps
@@ -897,3 +908,30 @@ Quellen: EDM2 „IFS – Remote IPL / Bootable IFS“, Linux `fs/hpfs/hpfs.h`
 und `fs/jfs/jfs_filsys.h` (Stand master, SPDX-Zeilen geprüft),
 Netlabs OpenJFS-Wiki, Linux `fs/ntfs3`, ntfs-3g (SPDX/Köpfe geprüft), Wikipedia „JFS (file system)“, Linux
 Documentation/filesystems/hpfs.rst.
+
+## Platten bis 64 GB (31.12.2026)
+
+Gemeldet aus einer VM mit 60-GB-Platte: SETUP und FORMAT lehnten HPFS über
+32 GB ab. Die Grenze saß nur in `UHPFS.EXE` (Tabelle der Segmente, in denen
+je Sektor ein Bit „benutzt“ steht); `HPFS.IFS`, Bootblock und Dateiformat
+rechnen mit 32-Bit-Sektornummern und brauchten dafür keine Änderung.
+
+- FORMAT, CHKDSK und UGROW gehen jetzt bis 64 GB (weniger ein Sektor), so
+  weit wie OS/2. CONVERT FAT -> HPFS bis 62 GB: es braucht zwei solche
+  Tabellen, und ein Task hat 512 LDT-Plätze. SETUP bietet HPFS darüber nicht
+  mehr an und zeigt den freien Platz auch über 4 GB richtig.
+- Arbeitsspeicher: 1 MB je 4 GB Plattengröße, bei 64 GB also 16 MB (Speicher
+  und Auslagerungsdatei zusammen). Mit 16 MB RAM geht es, mit 4 und 8 MB meldet
+  FORMAT „Zu wenig Arbeitsspeicher“, ohne etwas zu schreiben.
+- Freien Platz zählen (`count_free` in `ifs/hpfs.c`, einmal je Einhängen, beim
+  ersten `DIR`) liest die zwei benachbarten Bitmaps zweier Bänder auf einmal:
+  60 GB an AHCI in QEMU rund 3 statt 21 s.
+- Bitmaps anlegen und vergleichen sowie das Merken langer Bereiche gehen
+  byteweise statt Bit für Bit.
+
+Geprüft in QEMU (Programmlogik) mit `tests/durchsicht/ifs/gross.sh`: 60 GB an
+IDE und AHCI, 64 GB weniger ein Sektor (Verzeichnisband und Dateien hinter
+32 GB, zurückgelesen und verglichen) und ein Sektor zu viel (abgelehnt), dazu
+`tools/hpfsck.py`; SETUP von der CD auf 60 GB an AHCI samt Start davon; mit
+`gross2.sh` Start mit `ATDOS.SYS` hinter 32 GB, CONVERT von FAT32 und UGROW
+von 20 auf 60 GB.

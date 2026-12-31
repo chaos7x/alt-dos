@@ -14,7 +14,7 @@ REIHEN=${REIHEN:-R_CTL R_GDI R_USER}; mmd -i $P ::T/GDI ::T/TXT ::T/MF
 for f in $(printf '%s.EXE ' $REIHEN) R_TEST.FON; do mcopy -o -i $BAUM/build/w16ref.img ::$f o/$f; mcopy -o -i $P o/$f ::T; rm o/$f; done
 mtype -i $P ::CONFIG.SYS > C; sed -i "s/^REM DEVICE=$SYS/DEVICE=$SYS/;s/^BASEDEV=NCR/REM &/;s/^DEVICE=SB16/REM &/" C; mcopy -o -i $P C ::CONFIG.SYS
 printf '[display]\r\nBitsPerPixel=%s\r\nwidth=%s\r\nheight=%s\r\n' $BIT $BR $HO > S; mcopy -o -i $P S ::DOS/SYSTEM.INI
-{ printf '@ECHO OFF\r\nPATH C:\\DOS;C:\\\r\nCD \\T\r\nSET GUITRACE=1\r\n'; [ "$R3" = 0 ] && printf 'SET GUIRING3=0\r\n'
+{ printf '@ECHO OFF\r\nPATH C:\\DOS\\COMMAND;C:\\DOS;C:\\\r\nCD \\T\r\nSET GUITRACE=1\r\n'; [ "$R3" = 0 ] && printf 'SET GUIRING3=0\r\n'
 for r in $REIHEN; do printf 'GUI C:\\T\\%s.EXE /X\r\n' $r; done; printf 'DMESG > C:\\T\\DM.TXT\r\nECHO x > C:\\FERTIG.TXT\r\n'; } > A; mcopy -o -i $P A ::AUTOEXEC.CMD
 Xvfb :$DP -screen 0 1280x1024x24 >/dev/null 2>&1 & XV=$!; sleep 1; export DISPLAY=:$DP; mkfifo fifo; tail -f fifo > >(SDL_AUDIODRIVER=dummy script -qfc "echo \$\$ > box.pid; exec $BOX86 -P $PWD -R $ROMS" /dev/null > out.txt 2>&1) & TP=$!
 R=nein; for i in $(seq 100); do sleep 3; [ $i -lt 12 ] && [ -z "$NVR" ] && xdotool key F1 2>/dev/null

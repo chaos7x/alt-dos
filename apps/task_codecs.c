@@ -40,8 +40,8 @@ static void show(char kind)
     static const char *const st[] = { "abgeschaltet", "fehlt", "angemeldet", "mitgeliefert" };
     unsigned i;
     for (i = 0; i < cs_nmod; i++) {
-        if (cs_mods[i].kind != kind)
-            continue;
+        if (cs_mods[i].kind != kind || (!cs_mods[i].own && ce_state(i) == CES_MISSING))
+            continue;                   /* z. B. nicht von der CD eingerichtet */
         out("  ");
         pad(cs_mods[i].file, 14);
         pad(st[ce_state(i)], 14);
@@ -71,7 +71,7 @@ void main(void)
     if (*a == '/') {
         op = up(a[1]);
         if (!(op == 'A' || op == 'O' || op == 'D')) {
-            out("CODECS - Dateileser und Dekoder f\x81r PLAY und die Medienwiedergabe\r\n\r\n"
+            out("CODECS - Dateileser und Dekoder f\x81r PLAY und den Medienplayer\r\n\r\n"
                 "CODECS                    zeigt, was es gibt\r\n"
                 "CODECS /ADD Datei [...]   Modul anmelden (*.RDR, *.COD); Endungen bzw.\r\n"
                 "                          Kennungen nennt es selbst oder die Zeile\r\n"

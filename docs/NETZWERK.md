@@ -842,7 +842,7 @@ MsvAvTimestamp des Servers, Client-Challenge aus `tls_random` (jetzt in
 NTProofStr) ohne KEY_EXCH; Signatur HMAC-SHA256 der Nachricht (16 Byte),
 wenn der Server sie verlangt (Gast: nie). TREE_CONNECT, CREATE/CLOSE,
 QUERY_DIRECTORY (FileDirectoryInformation, Datum über FILETIME -> FAT wie
-7ZDEC), READ/WRITE in 16 KB, Löschen über DELETE_ON_CLOSE, Verzeichnis über
+7ZDEC), READ/WRITE in 16 KB, Löschen über SET_INFO (FileDispositionInformation), Verzeichnis über
 FILE_CREATE + FILE_DIRECTORY_FILE; Zwischenantworten STATUS_PENDING
 werden übergangen. `crypto.c` hat dafür MD4, MD5 und HMAC-MD5 (auf dem
 Rechner gegen Python geprüft, `tools/cryptotest.*`).
@@ -893,7 +893,7 @@ laufen so unter 7.0 unverändert.
 - `NET.EXE`: `NET USE` listet, `NET USE X: \\Rechner\Freigabe
   [Kennwort|*] [/USER:[Domäne\]Name]` legt das Kennwort in eine Datei in
   %TEMP% (nicht in die Befehlszeile – TASKMAN zeigt sie), startet
-  `X:\DOS\SMBCLI.EXE … -P Datei --serve X:` mit EXEC_DETACH und wartet,
+  `X:\DOS\COMMAND\SMBCLI.EXE … -P Datei --serve X:` mit EXEC_DETACH und wartet,
   bis das Laufwerk da ist oder SMBCLI „!Meldung“ in die Datei schreibt
   (SMBCLI löscht das Kennwort gleich nach dem Lesen). `NET USE X:
   /DELETE` (/D) trennt.

@@ -1,30 +1,59 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 
-@thema MEDIA Medienwiedergabe
 @nur 6
-@stichwort Video; AVI-Dateien; MIDI-Dateien; Musik abspielen; MP3-Dateien; AAC; FLAC; Ogg Vorbis; Opus; WMA; AIFF
-Die Medienwiedergabe spielt Videos (.AVI), Klänge (.WAV, .AIF), Musik (.MP3, .M4A, .AAC, .FLAC, .OGG, .OPUS, .WMA), MIDI-Dateien (.MID, .RMI) und Audio-CDs. Videos erscheinen in einem eigenen Fenster.
+@thema PLAYER Medienplayer
+@stichwort Filme ansehen; Video; AVI-Dateien; MPEG; MIDI-Dateien; Musik abspielen; MP3-Dateien; AAC; FLAC; Ogg Vorbis; Opus; WMA; AIFF; Vollbild; Timecode; Einzelbild; Codec-Informationen; Bitrate
+Der Medienplayer zeigt Filme (.AVI, .MPG, .MPEG, .M1V, .DAT von Video-CDs, von der Setup-CD installiert auch .MP4, .MOV, .MKV, .WEBM, .WMV, .FLV, .TS, .VOB, .OGV, .RM, .MXF) und spielt Musik (.MP3, .M4A, .AAC, .FLAC, .OGG, .OPUS, .WMA), Klänge (.WAV, .AIF), MIDI-Dateien (.MID, .RMI) und Audio-CDs.
+
+„Datei/Öffnen“ wählt eine Datei, Sie können sie auch aus dem Datei-Manager in das Fenster ziehen. „Datei/Audio-CD“ spielt die eingelegte CD.
+
+Unten stehen die Knöpfe für Abspielen/Pause, Stopp, ein Bild zurück und ein Bild vor, daneben die Leiste zum Springen, die Zeit und die Lautstärke. Bei einer CD führen die beiden Bild-Knöpfe zur vorigen und nächsten Spur. Ein Klick auf die Zeit wechselt zum Timecode (Stunden:Minuten:Sekunden:Bilder).
+
+„Wiedergabe/Gehe zu“ springt genau an eine Stelle, zum Beispiel 1:23 oder 00:01:23:12. „Wiederholen“ beginnt am Ende von vorn.
+
+Ein Doppelklick auf das Bild schaltet das Vollbild ein und aus. Dort ist nur der Film zu sehen; bewegen Sie die Maus, erscheint die Leiste.
+
+„Ansicht/Codec-Informationen“ öffnet ein Fenster neben dem Film: Format, Bitrate und Dekoder von Bild und Ton, Größe und Bildrate, dazu laufend die ausgelassenen Bilder und die Lücken im Ton. Steigen diese Zahlen, ist der Rechner oder das Laufwerk zu langsam.
+
+== Tasten
+Leertaste :: Abspielen, Pause
+Links, Rechts :: 5 Sekunden zurück oder vor, bei Pause ein Bild
+Strg+Links, Strg+Rechts :: immer 5 Sekunden
+Komma, Punkt :: ein Bild zurück oder vor
+Auf, Ab :: Lautstärke
+Bild auf, Bild ab :: vorige oder nächste Spur der CD
+Pos1, Ende :: an den Anfang, ans Ende
+J, L :: 5 Sekunden zurück oder vor; L startet auch
+K :: Pause; K halten und J oder L drücken geht ein Bild weiter
+Alt+Links, Alt+Rechts :: an den Anfang, ans Ende
+Alt+Auf, Alt+Ab :: volle Lautstärke, stumm
+Strg+G :: Gehe zu
+F11, Alt+Eingabe :: Vollbild, Esc beendet es
+1, 2, 3 :: halbe, originale, doppelte Größe
+T :: Zeit oder Timecode
+I :: Codec-Informationen
+
+Für Filme sollte der Rechner ein Pentium II sein. Kommt er nicht mit, lässt der Player Bilder aus; der Ton läuft weiter. Filme in .AVI gehen als DivX 3, Cinepak, Video 1, RLE und unkomprimiert.
+
+Für Musik sollte der Rechner ein Pentium sein. AAC, FLAC, ALAC, Ogg Vorbis, Opus und WMA brauchen einen Koprozessor. Geschützte Lieder aus dem iTunes Store und geschützte WMA-Dateien spielt der Medienplayer nicht, ebenso WMA Pro, Lossless und Voice. Aufnahmen mit mehr als zwei Kanälen werden auf Stereo gemischt. Welche Formate angemeldet sind, zeigt CODECS in der Befehlszeile.
+
+MIDI-Dateien klingen über den MIDI-Anschluss, die Wavetable oder die FM-Synthese der Soundkarte, wie im [[CTLMIDI|MIDI-Mapper]] gewählt. Der Ton einer CD läuft über das Kabel vom CD-Laufwerk zur Soundkarte.
+
+Hören Sie nichts, prüfen Sie die Lautstärke in der [[CONTROL|Systemsteuerung]] unter „Klang“. Was Sie dort oder mit MIXER in der Befehlszeile einstellen, gilt auch nach dem Neustart. Fehlt der Treiber der Soundkarte, sucht ihn SETUP /HW in der Befehlszeile.
 @nur 7
+@thema MEDIA Medienwiedergabe
 @stichwort Video; AVI-Dateien; MIDI-Dateien; Musik abspielen
 Die Medienwiedergabe spielt Videos (.AVI), Klänge (.WAV), MIDI-Dateien (.MID, .RMI) und Audio-CDs. Videos erscheinen in einem eigenen Fenster.
-@alle
 
 „Datei/Öffnen“ wählt eine Datei, „Datei/Audio-CD“ die CD. Mit der Leiste springen Sie an eine Stelle. „Wiederholen“ beginnt am Ende von vorn.
 
 Videos gehen in den Formaten RLE, Video 1 und Cinepak.
 
-@nur 6
-Für Musik sollte der Rechner ein Pentium sein. AAC, FLAC, ALAC, Ogg Vorbis, Opus und WMA brauchen einen Koprozessor. Geschützte Lieder aus dem iTunes Store und geschützte WMA-Dateien spielt die Medienwiedergabe nicht, ebenso WMA Pro, Lossless und Voice. Aufnahmen mit mehr als zwei Kanälen werden auf Stereo gemischt. Welche Formate angemeldet sind, zeigt CODECS in der Befehlszeile.
-
-@nur 7
 Ein Doppelklick auf eine solche Datei im [[WINFILE|Datei-Manager]] spielt sie ab. Ist der Rechner für ein Video zu langsam, fallen Bilder aus, der Ton läuft weiter.
 
 MIDI-Dateien klingen nur mit einer Sound Blaster oder einem MIDI-Anschluss.
 
-@alle
 Hören Sie nichts, prüfen Sie die Lautstärke in der [[CONTROL|Systemsteuerung]] unter „Klang“. Was Sie dort oder mit MIXER in der Befehlszeile einstellen, gilt auch nach dem Neustart.
-@nur 6
-Fehlt der Treiber der Soundkarte, sucht ihn SETUP /HW in der Befehlszeile.
 @alle
 
 @thema CDPLAYER CD-Spieler
@@ -110,7 +139,7 @@ Das Fenster zeigt, womit AT-DOS verdichteten Ton abspielt. Sie öffnen es in der
 Dateileser :: öffnet eine Dateiart wie MP3, M4A oder OGG
 Dekoder :: wandelt ein Tonformat in Ton um
 
-Die Module gelten für die [[MEDIA|Medienwiedergabe]], für PLAY, für den Ton von Videos und für Windows-Programme.
+Die Module gelten für den [[PLAYER|Medienplayer]], für PLAY, für den Ton von Videos und für Windows-Programme.
 
 == Liste
 „mitgeliefert“ gehört zu AT-DOS, „eigener“ haben Sie hinzugefügt oder geändert, „aus“ ist abgeschaltet. Bei „fehlt“ gibt es die Datei nicht. Unter der Liste stehen Name, Datei und Formate des gewählten Moduls.

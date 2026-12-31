@@ -23,7 +23,7 @@ Rueckgabewert 3
 %W32PT%|
 Warten 0
 Rueckgabewert 0
---- C:\DOS\SORT.EXE: 1
+--- C:\DOS\COMMAND\SORT.EXE: 1
 drei||eins||zwei||
 Warten 0
 Rueckgabewert 0

@@ -382,7 +382,16 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   `schedule_next()` – wie beim FAPI-Rücksprung. DOS-Boxen, die fast nur im
   Monitor stecken (enge Schleife über einen Port), trifft der Takt kaum in
   Ring 3: `box_due` (v86.c, 27.12.2026) prüft dasselbe bei jedem #GP,
-  höchstens einmal je Takt (`BOX_DUE`). Begründung: ein Task in
+  höchstens einmal je Takt (`BOX_DUE`).
+  Seit 6.10 (31.12.2026) wartet ein Task mit höherer Priorität, dessen Schlaf
+  oder Frist um ist, nicht mehr das Ende der Scheibe ab: `prio_due` (ipc7.c)
+  prüft es beim Takt, in `BOX_DUE` und einmal je Takt beim Rücksprung aus der
+  FAPI. Vorher kam ein zeitkritischer Thread mit `DosSleep(10)` nur alle 50 ms
+  dran, solange ein anderer rechnete, und der Ton setzte aus. Wer nach 3 s ohne
+  Rechenzeit drankam, darf seine Scheibe zu Ende bringen (`prio_skip`), und wer
+  eine Laufwerkssperre hält (`vkey`), läuft mindestens mit der höchsten
+  gewöhnlichen Priorität, sonst hält ein Hintergrundprogramm bei voller Last alle
+  anderen auf. Erstes Codesegment danach: 15 Byte frei. Begründung: ein Task in
   Ring 3 hält nie die Kernelsperre, alle anderen stehen an normalen
   Wartepunkten, also braucht der 16-Bit-Kernel keine Wiedereintritts-
   festigkeit (Kernel wird nie unterbrochen, wie OS/2 1.x). Der
@@ -664,6 +673,8 @@ KTEXT4) und lädt über die Tabelle `prog_art` (kernel.c):
 | `PK_NE` 1 | NE-Kopf, jede Endung | `start_ne` (neload.c) | nein |
 | `PK_DOS` 2 | `.COM`, `.BAT`, sonst `.EXE` ohne FX/NE (auch PE) | `start_dos` (boxld.c) | ja |
 | `PK_IMG` 3 | `.IMG` | `start_img` (boxld.c) | ja |
+| `PK_ELF` 4 (6.10) | ELF, 32 Bit, i386, feste Adresse | `start_elf`: `FAPI32S.EXE` lädt es (`docs/FAPI32S.md`) | nein |
+| `PK_ELFW` 5 (6.10) | ebenso, mit Abschnitt `.atdos` (Fensterprogramm der 7.x) | `start_elfw`: `FAPI32W.EXE` | nein |
 
 `PK_BOUND` (80h) an `PK_NE` heißt: gebundenes OS/2-Programm. Fehlt ihm
 eine DLL (`EXEC_ERR_DLL`), startet `task_create` es noch einmal als
@@ -785,3 +796,22 @@ COPY 0,9 statt 0,6 s, XCOPY von `\DOS\SYSTEM` 11,2 statt 10,8 s.
 Dazu in 86Box QLogic ISP1040, T130B (NCR 53C400), AHA-1520A und WD33C93
 (P3B-F) und AHA-1740 (EISA-Board 54TDP): zwei Kopien von `\DOS` gleichzeitig
 auf eine zweite Platte, keine Fehlmeldung, Inhalt gleich, fsck sauber.
+
+## SSE (6.10, 31.12.2026)
+
+Kann die CPU SSE und FXSAVE (CPUID), setzt `sse_init` (`kernel/w16proc.c`) beim
+Start CR4.OSFXSR und sichert XMM0–7 und MXCSR zusammen mit dem x87-Zustand, also
+wie bisher erst, wenn ein anderer Task den Koprozessor anfasst (`fpu_take`, aus
+`fpu_nm`). `DosQSysInfo` meldet dann `fpu` = 3. Anlass sind die Bilddekoder aus
+libavcodec: H.264 läuft mit SSE fast doppelt so schnell.
+
+- Der Zustand (132 Byte) liegt im Rest von `TD_CS` im Taskbereich, kein eigener
+  Speicher. Daher MOVUPS statt FXSAVE: das verlangt 512 Byte auf 16 ausgerichtet.
+- Ohne SSE (bis Pentium II) bleibt der Weg wie vorher, ein Vergleich mehr.
+- Nur XMM-Register, kein AVX (CR4.OSXSAVE bleibt aus). Ausnahme 19 (#XM) ist nicht
+  eingeschaltet (OSXMMEXCPT); eine unmaskierte SSE-Ausnahme endet als ungültiger
+  Befehl.
+- Prüfprogramm `tests/durchsicht/kern/ssetest.c`: mehrere Instanzen rechnen
+  gleichzeitig mit eigenen Werten in XMM, x87 und MXCSR. QEMU (Core 2, Pentium
+  III, Pentium II) 0 Fehler; 86Box P3B-F mit Pentium II/233 (ohne SSE) ebenso.
+  86Box hat keinen Prozessor mit SSE.

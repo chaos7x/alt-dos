@@ -1,0 +1,56 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# drivers/scsihull.h und die Treiber dazu, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "  PVSCSI.SYS: Register nicht erreichbar\n"
+msgstr "  PVSCSI.SYS: registers not reachable\n"
+
+msgid "  PVSCSI.SYS: kein Speicher für den Controller\n"
+msgstr "  PVSCSI.SYS: no memory for the controller\n"
+
+msgid "  PVSCSI.SYS: Controller antwortet nicht\n"
+msgstr "  PVSCSI.SYS: controller not responding\n"
+
+msgid "  PVSCSI.SYS: Controller gehört schon einem anderen Treiber\n"
+msgstr "  PVSCSI.SYS: controller already used by another driver\n"
+
+msgid "  PVSCSI.SYS: kein passender Controller gefunden\n"
+msgstr "  PVSCSI.SYS: no matching controller found\n"
+
+msgid "  PVSCSI.SYS: keine Platte und kein CD-ROM am Controller\n"
+msgstr "  PVSCSI.SYS: no disk and no CD-ROM on the controller\n"
+
+msgid "  MPTSCSI.SYS: Register nicht erreichbar\n"
+msgstr "  MPTSCSI.SYS: registers not reachable\n"
+
+msgid "  MPTSCSI.SYS: kein Speicher für den Controller\n"
+msgstr "  MPTSCSI.SYS: no memory for the controller\n"
+
+msgid "  MPTSCSI.SYS: Controller antwortet nicht\n"
+msgstr "  MPTSCSI.SYS: controller not responding\n"
+
+msgid "  MPTSCSI.SYS: Controller gehört schon einem anderen Treiber\n"
+msgstr "  MPTSCSI.SYS: controller already used by another driver\n"
+
+msgid "  MPTSCSI.SYS: kein passender Controller gefunden\n"
+msgstr "  MPTSCSI.SYS: no matching controller found\n"
+
+msgid "  MPTSCSI.SYS: keine Platte und kein CD-ROM am Controller\n"
+msgstr "  MPTSCSI.SYS: no disk and no CD-ROM on the controller\n"
+
+msgid "  MEGASAS.SYS: Register nicht erreichbar\n"
+msgstr "  MEGASAS.SYS: registers not reachable\n"
+
+msgid "  MEGASAS.SYS: kein Speicher für den Controller\n"
+msgstr "  MEGASAS.SYS: no memory for the controller\n"
+
+msgid "  MEGASAS.SYS: Controller antwortet nicht\n"
+msgstr "  MEGASAS.SYS: controller not responding\n"
+
+msgid "  MEGASAS.SYS: Controller gehört schon einem anderen Treiber\n"
+msgstr "  MEGASAS.SYS: controller already used by another driver\n"
+
+msgid "  MEGASAS.SYS: kein passender Controller gefunden\n"
+msgstr "  MEGASAS.SYS: no matching controller found\n"
+
+msgid "  MEGASAS.SYS: keine Platte und kein CD-ROM am Controller\n"
+msgstr "  MEGASAS.SYS: no disk and no CD-ROM on the controller\n"

@@ -2513,7 +2513,10 @@ WORD API OpenFile(LPCSTR name, BYTE FAR *of, WORD st)
             if ((st & 0x1000) || f_ent())
                 fstrncpy(p, o, 128);
         }
-    }
+    } else
+        name = p;                               /* name darf dann NULL sein:
+           das Lernprogramm von Excel 5 und Word 6 (Modul PLAY) oeffnet so,
+           #GP seit der Pruefung auf den leeren Namen (31.12.2026) */
     of[0] = (BYTE)(8 + fstrlen(p));             /* wie Windows (R_KR2)   */
     of[1] = up(p[0]) > 'B';                     /* feste Platte          */
     *(WORD FAR *)(of + 2) = 0;
@@ -3627,6 +3630,33 @@ void FAR gui_xcpt(struct fapi_xcpt_info FAR *i)
     task_exit(t, 0xFF);                     /* -> Hauptschleife            */
 }
 
+/* Codesegment eines Programms liess sich nicht nachladen (np_load): CD
+   oder Diskette herausgenommen, Netzlaufwerk weg. Frueher endete die ganze
+   Oberflaeche. Wie Windows 3.1 fragen; -> bei Wiederholen, sonst endet nur
+   das Programm (aus der Hauptschleife: LibEntry/WEP, lib_call). Der
+   Tonthread kann nicht fragen, und ohne Rueckweg bleibt nur das Ende */
+int mm_isthr(void);                     /* mmsystem.c                     */
+void np_fail(LPCSTR path)
+{
+    static const char __far fmt[] =
+        "%s l\xE4\xDFt sich nicht lesen.\n\nBitte die CD oder Diskette wieder "
+        "einlegen und Wiederholen w\xE4hlen. Abbrechen beendet das Programm.";
+    static const char __far cap[] = "Lesefehler";
+    char b[240];
+    int t = cur_task;
+    if (!mm_isthr()) {
+        _wsprintf(b, fmt, path);
+        if (MessageBox(0, b, cap, 0x1015) == 4)     /* RETRYCANCEL |      */
+            return;                     /* ICONHAND | SYSTEMMODAL         */
+        if (t >= 0 && wt[t].used && wt[t].state != WT_DEAD)
+            task_exit(t, 0xFF);         /* -> Hauptschleife               */
+        if (t < 0 && lc_buf)
+            THROW(lc_buf, 1);
+    }
+    gdi_done();
+    DosExit(255);
+}
+
 unsigned lar_p(unsigned sel);           /* LAR ax,bx; Fehler 0           */
 #pragma aux lar_p = 0x0F 0x02 0xC3 0x74 0x02 0x31 0xC0 \
     0x88 0xE3 0x80 0xE3 0x1A 0x80 0xFB 0x10 0x75 0x03 0x80 0xCC 0x0A \
@@ -4044,6 +4074,8 @@ WORD API WinExec(LPCSTR cmd, WORD show)
             struct wtask *k = &wt[cur_task];
             int n;
             int user_sent_done(int t);          /* user.c */
+            int user_active_task(void);         /* user2.c */
+            void act_flush(int t);
             for (n = NWT - 1; n >= 0; n--)
                 if (wt[n].used && wt[n].hinst == ts_hinst && !wt_main[n])
                     break;
@@ -4061,6 +4093,12 @@ WORD API WinExec(LPCSTR cmd, WORD show)
                           (wt[n].s_bc ||
                            user_sent_done(n))));
             }
+            /* hat es dabei ein Fenster gezeigt, meldet Windows den Aufrufer
+               noch in WinExec ab (WM_ACTIVATE, WM_ACTIVATEAPP, WM_KILLFOCUS,
+               unter Windows 3.11 mitgelesen): PowerPoint 4 meldete sonst,
+               es habe die Kurzuebersicht nicht starten koennen */
+            if (cur_task >= 0 && (n = user_active_task()) >= 0 && n != cur_task)
+                act_flush(cur_task);
             return hi;
         }
         /* NE, aber keine Task: nie an CONHOST weiterreichen (das meldete

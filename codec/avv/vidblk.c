@@ -1,0 +1,721 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/*
+ * vidblk.c - Huelle um die Bilddekoder von libavcodec (FFmpeg) als
+ * Dekoderblock (codec.h, CX_V*), docs/CODEC-AVV.md. Welche Dekoder ein Block
+ * enthaelt, legt build-avv.sh fest (liste.h).
+ *
+ * Pakete kommen in Stuecken (CX_VFEED mit CP_START/CP_END) und werden hier
+ * gesammelt; ein Strom ohne Paketgrenzen (CV_STREAM) laeuft durch den Parser
+ * von libavcodec. Zeiten sind Bildnummern und wandern mit dem Bild.
+ */
+#include <stddef.h>
+#include <string.h>
+#include "libavcodec/avcodec.h"
+#include "libavcodec/codec_internal.h"
+#include "libavutil/cpu.h"
+#include "libavutil/imgutils.h"
+#include "libavutil/mem.h"
+#include "libavutil/pixdesc.h"
+#include "libavutil/channel_layout.h"
+#include "../codec.h"
+
+#define VO_RGB
+#define VO_MMX
+#include "../vidout.h"
+#include "liste.h"                      /* DECS: D(name, kennung, tag)       */
+
+#define D(n, id, tag) extern const FFCodec ff_##n##_decoder;
+DECS
+#undef D
+static const struct { const FFCodec *c; unsigned id, tag; } decs[] = {
+#define D(n, id, tag) { &ff_##n##_decoder, id, tag },
+DECS
+#undef D
+};
+
+void heap_init(void *p, unsigned n);
+unsigned heap_peak(void);
+
+#define MAXPKT 0x800000u                /* ein Bild hoechstens 8 MB          */
+
+static void *jb[5];                     /* abort()                           */
+static AVCodecContext *cx;
+static AVCodecParserContext *ps;
+static AVFrame *fr;
+static AVPacket *pk;
+static unsigned char *acc;              /* gesammeltes Paket bzw. Strom      */
+static unsigned acap, alen, apos;
+static unsigned hdrw, hdrh;             /* Groesse laut Datei                */
+static long long apts;                  /* AV_NOPTS_VALUE                    */
+static int akey, full, eof, sent, have; /* Paket ganz; Ende gemeldet; Ende
+                                           weitergereicht; Bild in fr        */
+static int resync;                      /* bis zum naechsten I-Bild          */
+static long long lastpts, sentdts;     /* sentdts: Zeit des letzten Pakets  */
+static int bydts;                       /* CV_DTS                            */
+static unsigned errs, shown;
+static unsigned *side;                  /* Farbtabelle aus dem Behaelter     */
+static struct vidout vo;
+static unsigned pal[256];
+static unsigned char *tmp;              /* Zeilen nach 8 Bit bzw. 0rgb       */
+static unsigned tmpw;
+
+#define LX(p) ((int)((p)[0] | (p)[1] << 8 | (p)[2] << 16 | (unsigned)(p)[3] << 24))
+
+static int cpu_ok(void)                 /* gebaut fuer den i686: CMOV        */
+{
+    unsigned a, b, c, d;
+    __asm__("pushfl; pop %0; mov %0,%1; xor $0x200000,%0; push %0; popfl; pushfl; pop %0;"
+            "push %1; popfl" : "=&r"(a), "=&r"(b));
+    if (!((a ^ b) & 0x200000))
+        return 0;
+    __asm__("cpuid" : "=a"(a), "=b"(b), "=c"(c), "=d"(d) : "0"(0));
+    if (!a)
+        return 0;
+    __asm__("cpuid" : "=a"(a), "=b"(b), "=c"(c), "=d"(d) : "0"(1));
+    return d >> 15 & 1;
+}
+
+/* Farben aus dem Kopf: QuickTime (der ganze Eintrag aus stsd) oder hinter dem
+   BITMAPINFOHEADER */
+static void colors(void)
+{
+    const unsigned char *x = cx->extradata, *p;
+    unsigned n = (unsigned)cx->extradata_size, d = (unsigned)cx->bits_per_coded_sample, i, c;
+    int gray;
+#define BE(q) ((unsigned)(q)[0] << 8 | (q)[1])
+    if (!d)
+        return;
+    gray = d >> 5 & 1;
+    d &= 31;
+    if (d > 8 || !d)                    /* 32 Bit: keine Tafel               */
+        return;
+    c = 1u << d;
+    if (n < 86 || (unsigned)LX(x + 4) != cx->codec_tag) {
+        if (n < 4 || !(side = av_mallocz(1024)))
+            return;
+        if (c * 4 > n)
+            c = n / 4;
+        for (i = 0, p = x + n - c * 4; i < c; i++, p += 4)
+            side[i] = 0xFF000000u | (unsigned)LX(p);
+        return;
+    }
+    if (!(side = av_mallocz(1024)))
+        return;
+    i = BE(x + 84);
+    if (gray && d > 1 && i)
+        for (i = 0; i < c; i++)
+            side[i] = 0xFF000000u | 0x10101u * (255 - i * 255 / (c - 1));
+    else if (i && d == 8) {             /* die uebliche Tafel des Macintosh  */
+        static const unsigned char q[10] = { 0xEE, 0xDD, 0xBB, 0xAA, 0x88, 0x77, 0x55, 0x44, 0x22, 0x11 };
+        for (i = 0; i < 215; i++)
+            side[i] = 0xFF000000u | (5 - i / 36) * 51 << 16 | (5 - i / 6 % 6) * 51 << 8 | (5 - i % 6) * 51;
+        for (i = 0; i < 10; i++) {
+            side[215 + i] = 0xFF000000u | q[i] << 16;
+            side[225 + i] = 0xFF000000u | q[i] << 8;
+            side[235 + i] = 0xFF000000u | q[i];
+            side[245 + i] = 0xFF000000u | q[i] * 0x10101u;
+        }
+        side[255] = 0xFF000000u;
+    } else if (i) {
+        static const unsigned q[] = {
+            0xFFFFFF, 0xFCF305, 0xFF6402, 0xDD0806, 0xF20884, 0x4600A5, 0x0000D4, 0x02ABEA,
+            0x1FB714, 0x006411, 0x562C05, 0x90713A, 0xC0C0C0, 0x808080, 0x404040, 0x000000 };
+        for (i = 0; i < c; i++)
+            side[i] = 0xFF000000u | (c == 16 ? q[i] : 0x10101u * (255 - i * 255 / (c - 1)));
+    } else {
+        c = BE(x + 92);
+        for (i = BE(x + 88), p = x + 94; i <= c && i < 256 && p + 8 <= x + n; i++, p += 8)
+            side[i] = 0xFF000000u | p[2] << 16 | p[4] << 8 | p[6];
+    }
+#undef BE
+}
+
+static int rot;                         /* CV_ROT                            */
+static void line8(const AVPixFmtDescriptor *d, int c, unsigned y, unsigned char *o, unsigned w);
+
+static int start(struct codec_vreq *r)
+{
+    const FFCodec *c = NULL;
+    unsigned i;
+    int f;
+    if (!cpu_ok() || r->wlen < 0x10000)
+        return CR_BAD;
+    heap_init(r->work, r->wlen);
+    cx = NULL; ps = NULL; fr = NULL; pk = NULL; acc = NULL; tmp = NULL; side = NULL;
+    acap = alen = apos = tmpw = 0;
+    full = eof = sent = have = akey = resync = 0;
+    apts = lastpts = sentdts = AV_NOPTS_VALUE;
+    bydts = (r->opt & CV_DTS) != 0;
+    rot = (r->opt & CV_ROTM) >> 12;
+    errs = shown = 0;
+    memset(&vo, 0, sizeof(vo));
+    for (i = 0; i < sizeof(decs) / sizeof(decs[0]) && !c; i++)
+        if (decs[i].id == r->format)
+            c = decs[i].c;
+    if (!c)
+        return CR_BAD;
+    i--;
+    /* SSE nur, wenn das System die Register beim Taskwechsel sichert */
+    av_force_cpu_flags(-1);
+    f = av_get_cpu_flags();
+    if (!(r->opt & CV_SSE))
+        f &= AV_CPU_FLAG_MMX | AV_CPU_FLAG_CMOV;
+    av_force_cpu_flags(f & ~AV_CPU_FLAG_FORCE);
+    if (!(cx = avcodec_alloc_context3(&c->p)) || !(fr = av_frame_alloc()) ||
+        !(pk = av_packet_alloc()))
+        return CR_BAD;
+    cx->thread_count = 1;
+    cx->width = cx->coded_width = (int)r->width;
+    cx->height = cx->coded_height = (int)r->height;
+    hdrw = r->width;
+    hdrh = r->height;
+    cx->codec_tag = decs[i].tag;
+    cx->pkt_timebase = (AVRational){ 1, 25 };
+    cx->flags |= AV_CODEC_FLAG_OUTPUT_CORRUPT | AV_CODEC_FLAG_COPY_OPAQUE;
+    cx->err_recognition = 0;
+    if (r->opt & CV_BPP)                /* AVI: BITMAPINFOHEADER             */
+        if (r->inlen >= 40) {
+            cx->bits_per_coded_sample = r->in[14] | r->in[15] << 8;
+            cx->codec_tag = (unsigned)LX(r->in + 16);
+            if (LX(r->in + 8) < 0)
+                cx->height = cx->coded_height = -LX(r->in + 8);
+            r->in += 40;
+            r->inlen -= 40;
+        }
+    if (r->inlen) {
+        if (!(cx->extradata = av_mallocz(r->inlen + AV_INPUT_BUFFER_PADDING_SIZE)))
+            return CR_BAD;
+        memcpy(cx->extradata, r->in, r->inlen);
+        cx->extradata_size = (int)r->inlen;
+        if (r->opt & CV_BPP)
+            colors();
+    }
+    if (r->opt & CV_STREAM)
+        if (!(ps = av_parser_init(c->p.id)))
+            return CR_BAD;
+    if (avcodec_open2(cx, &c->p, NULL) < 0)
+        return CR_BAD;
+    return CR_OK;
+}
+
+static int room(unsigned n)
+{
+    unsigned char *p;
+    unsigned c;
+    if (alen + n + AV_INPUT_BUFFER_PADDING_SIZE <= acap)
+        return 1;
+    if (alen + n > MAXPKT)
+        return 0;
+    c = (alen + n + AV_INPUT_BUFFER_PADDING_SIZE) * 5 / 4 + 0x8000;
+    if (!(p = av_malloc(c)))
+        return 0;
+    if (alen)
+        memcpy(p, acc, alen);
+    av_free(acc);
+    acc = p;
+    acap = c;
+    return 1;
+}
+
+static long long t64(struct cod_t64 t) { return (long long)((unsigned long long)t.hi << 32 | t.lo); }
+
+static void feed(struct codec_vreq *r)
+{
+    if (r->opt & CP_LAST)
+        eof = 1;
+    if (r->opt & CP_SIDE) {             /* AVI: Farbtabelle ab jetzt         */
+        unsigned i, a, n;
+        if (!side)
+            side = av_mallocz(1024);
+        if (r->inlen >= 4 && side) {
+            a = r->in[0];
+            n = r->in[1] ? r->in[1] : 256;
+            for (i = 0; i < n && a + i < 256 && 8 + i * 4 <= r->inlen; i++)
+                side[a + i] = 0xFF000000u | r->in[4 + i * 4] << 16 | r->in[5 + i * 4] << 8 |
+                              r->in[6 + i * 4];
+        }
+        r->used = r->inlen;
+        return;
+    }
+    if (full)
+        return;                         /* erst dekodieren                   */
+    if (ps) {
+        if (alen - apos > 0x40000)
+            return;
+        if (apos) {
+            memmove(acc, acc + apos, alen - apos);
+            alen -= apos;
+            apos = 0;
+        }
+        if (r->opt & CP_PTS && apts == AV_NOPTS_VALUE) {
+            if (alen)                   /* der Rest davor gehoert dazu nicht: */
+                full = 1;               /* erst durch den Parser             */
+            else
+                apts = t64(r->pts);
+        }
+        if (full)
+            return;
+    } else if (r->opt & CP_START) {
+        alen = 0;
+        apts = AV_NOPTS_VALUE;
+        akey = r->opt & CP_KEY;
+        if (r->opt & CP_PTS)
+            apts = t64(r->pts);
+    }
+    if (!room(r->inlen)) {
+        errs++;
+        alen = 0;
+        r->used = r->inlen;
+        return;
+    }
+    memcpy(acc + alen, r->in, r->inlen);
+    alen += r->inlen;
+    memset(acc + alen, 0, AV_INPUT_BUFFER_PADDING_SIZE);
+    r->used = r->inlen;
+    if (!ps && r->opt & CP_END && alen)
+        full = 1;
+}
+
+/* was darf der Dekoder auslassen? */
+static void skips(const struct codec_vreq *r, long long pts)
+{
+    enum AVDiscard d = AVDISCARD_DEFAULT;
+    /* VC-1: in Halbbildern verweisen auch B-Bilder auf B-Bilder */
+    if (r->opt & CV_CATCH && cx->codec_id != AV_CODEC_ID_VC1 && pts != AV_NOPTS_VALUE && pts < t64(r->pts))
+        d = AVDISCARD_NONREF;
+    if (r->opt & CV_SKIPB)
+        d = AVDISCARD_NONREF;
+    if (r->opt & CV_SKIPREF)
+        resync = 1;
+    if (resync)
+        d = AVDISCARD_NONKEY;
+    cx->skip_frame = d;
+    cx->skip_loop_filter = r->opt & CV_SKIPB ? AVDISCARD_NONREF : AVDISCARD_DEFAULT;
+}
+
+/* ein Paket an libavcodec: 1 = etwas getan, 0 = nichts da */
+static int push(struct codec_vreq *r)
+{
+    int n;
+    if (ps) {
+        unsigned char *d;
+        int len;
+        while (apos < alen || eof) {
+            n = av_parser_parse2(ps, cx, &d, &len, acc ? acc + apos : NULL, (int)(alen - apos),
+                                 apts, AV_NOPTS_VALUE, 0);
+            apts = AV_NOPTS_VALUE;
+            if (n > 0)
+                apos += (unsigned)n;
+            if (apos >= alen) {
+                apos = alen = 0;
+                full = 0;
+            }
+            if (len > 0) {
+                pk->data = d;
+                pk->size = len;
+                pk->pts = ps->pts;
+                pk->flags = ps->key_frame == 1 ? AV_PKT_FLAG_KEY : 0;
+                goto send;
+            }
+            if (n <= 0 && !alen)
+                break;
+            if (n <= 0) {               /* kommt nicht weiter                */
+                apos = alen = 0;
+                full = 0;
+            }
+        }
+        if (!eof)
+            return 0;
+    } else if (full) {
+        pk->data = acc;
+        pk->size = (int)alen;
+        pk->pts = apts;
+        pk->flags = akey ? AV_PKT_FLAG_KEY : 0;
+        full = 0;
+        if (side) {
+            unsigned char *s = av_packet_new_side_data(pk, AV_PKT_DATA_PALETTE, 1024);
+            if (s)
+                memcpy(s, side, 1024);
+        }
+        goto send;
+    } else if (!eof)
+        return 0;
+    if (sent)
+        return 0;
+    sent = 1;
+    pk->data = NULL;
+    pk->size = 0;
+    avcodec_send_packet(cx, NULL);
+    return 1;
+send:
+    skips(r, pk->pts);
+    sentdts = pk->pts;
+    if (avcodec_send_packet(cx, pk) < 0)
+        errs++;
+    pk->data = NULL;
+    pk->size = 0;
+    av_packet_unref(pk);
+    return 1;
+}
+
+/* kennt vidout.h diese Ablage selbst? */
+static int direct(void)
+{
+    switch (fr->format) {
+    case AV_PIX_FMT_YUV420P: case AV_PIX_FMT_YUVJ420P: case AV_PIX_FMT_YUVA420P:
+    case AV_PIX_FMT_YUV422P: case AV_PIX_FMT_YUVJ422P: case AV_PIX_FMT_YUVA422P:
+    case AV_PIX_FMT_YUV444P: case AV_PIX_FMT_YUVJ444P: case AV_PIX_FMT_YUVA444P:
+        return 1;
+    }
+    return 0;
+}
+
+static int describe(struct codec_vreq *r)
+{
+    const AVPixFmtDescriptor *d = av_pix_fmt_desc_get(fr->format);
+    unsigned i;
+    if (!d || d->flags & AV_PIX_FMT_FLAG_HWACCEL || fr->width < 1 || fr->height < 1 ||
+        fr->width > 4096 || fr->height > 4096)
+        return 0;
+    r->width = (cod_u32)fr->width;
+    r->height = (cod_u32)fr->height;
+    /* VP6 nennt nur ganze Bloecke, das Bild steht in der Datei */
+    if (cx->codec_id == AV_CODEC_ID_VP6 || cx->codec_id == AV_CODEC_ID_VP6F ||
+        cx->codec_id == AV_CODEC_ID_VP6A) {
+        if (hdrw && r->width - hdrw < 16)
+            r->width = hdrw;
+        if (hdrh && r->height - hdrh < 16)
+            r->height = hdrh;
+    }
+    r->anum = fr->sample_aspect_ratio.num > 0 && fr->sample_aspect_ratio.den > 0 ?
+              (cod_u32)fr->sample_aspect_ratio.num : 1;
+    r->aden = r->anum == 1 && fr->sample_aspect_ratio.num <= 0 ? 1 :
+              (cod_u32)fr->sample_aspect_ratio.den;
+    for (i = 0; i < 4; i++) {
+        r->plane[i] = fr->data[i];
+        r->pitch[i] = (cod_u32)fr->linesize[i];
+    }
+    r->depth = (cod_u32)d->comp[0].depth;
+    r->layout = !direct() ? CVL_CONV : d->flags & (AV_PIX_FMT_FLAG_RGB | AV_PIX_FMT_FLAG_PAL) ? CVL_RGB :
+                d->log2_chroma_h ? CVL_420 : d->log2_chroma_w ? CVL_422 : CVL_444;
+    r->matrix = fr->colorspace == AVCOL_SPC_BT709 ? 2 :
+                fr->colorspace == AVCOL_SPC_UNSPECIFIED && fr->height >= 720 ? 2 : 1;
+    r->range = fr->color_range == AVCOL_RANGE_JPEG || fr->format == AV_PIX_FMT_YUVJ420P ||
+               fr->format == AV_PIX_FMT_YUVJ422P || fr->format == AV_PIX_FMT_YUVJ444P;
+    r->type = fr->pict_type == AV_PICTURE_TYPE_I ? CVT_I : fr->pict_type == AV_PICTURE_TYPE_B ?
+              CVT_B : CVT_P;
+    return 1;
+}
+
+/* Bild in fr um rot Viertel im Uhrzeigersinn drehen (Filme vom Telefon): 8 Bit
+   je Punkt genuegen, 4:2:0 und 4:4:4 bleiben, anderes dreht nur um 180 Grad
+   oder gar nicht. 0 = blieb, wie es ist */
+static int turn(void)
+{
+    const AVPixFmtDescriptor *d = av_pix_fmt_desc_get(fr->format);
+    AVFrame *o;
+    unsigned w = (unsigned)fr->width, h = (unsigned)fr->height, c, x, y, cw, ch;
+    unsigned char *a, *q;
+    int st, sp, f;
+    if (!d || d->flags & (AV_PIX_FMT_FLAG_RGB | AV_PIX_FMT_FLAG_PAL | AV_PIX_FMT_FLAG_HWACCEL) ||
+        d->nb_components < 3 || d->log2_chroma_w > 1 || d->log2_chroma_h > d->log2_chroma_w ||
+        (rot != 2 && d->log2_chroma_w != d->log2_chroma_h) || w > 4096 || h > 4096)
+        return 0;
+    if (!(o = av_frame_alloc()))
+        return 0;
+    f = d->log2_chroma_h ? AV_PIX_FMT_YUV420P : d->log2_chroma_w ? AV_PIX_FMT_YUV422P : AV_PIX_FMT_YUV444P;
+    o->format = f;
+    o->width = rot & 1 ? (int)h : (int)w;
+    o->height = rot & 1 ? (int)w : (int)h;
+    if (!(a = av_malloc(w + 64)) || av_frame_get_buffer(o, 0) < 0) {
+        av_free(a);
+        av_frame_free(&o);
+        return 0;
+    }
+    for (c = 0; c < 3; c++) {
+        cw = c ? (w + (1u << d->log2_chroma_w) - 1) >> d->log2_chroma_w : w;
+        ch = c ? (h + (1u << d->log2_chroma_h) - 1) >> d->log2_chroma_h : h;
+        st = o->linesize[c];
+        for (y = 0; y < ch; y++) {
+            line8(d, (int)c, c ? y << d->log2_chroma_h : y, a, w);
+            q = o->data[c];
+            if (rot == 1)
+                q += ch - 1 - y, sp = st;
+            else if (rot == 2)
+                q += (int)(ch - 1 - y) * st + (int)cw - 1, sp = -1;
+            else
+                q += y + (int)(cw - 1) * st, sp = -st;
+            for (x = 0; x < cw; x++, q += sp)
+                *q = a[x];
+        }
+    }
+    av_free(a);
+    o->pts = fr->pts;
+    o->pict_type = fr->pict_type;
+    o->colorspace = fr->colorspace == AVCOL_SPC_UNSPECIFIED ?
+                    (h >= 720 ? AVCOL_SPC_BT709 : AVCOL_SPC_SMPTE170M) : fr->colorspace;
+    o->color_range = fr->format == AV_PIX_FMT_YUVJ420P || fr->format == AV_PIX_FMT_YUVJ422P ||
+                     fr->format == AV_PIX_FMT_YUVJ444P ? AVCOL_RANGE_JPEG : fr->color_range;
+    o->sample_aspect_ratio = fr->sample_aspect_ratio;
+    if (rot & 1 && fr->sample_aspect_ratio.num > 0) {
+        o->sample_aspect_ratio.num = fr->sample_aspect_ratio.den;
+        o->sample_aspect_ratio.den = fr->sample_aspect_ratio.num;
+    }
+    av_frame_unref(fr);
+    av_frame_move_ref(fr, o);
+    av_frame_free(&o);
+    return 1;
+}
+
+/* Bild in fr melden; 0 = liegt vor der gesuchten Stelle */
+static int ready(struct codec_vreq *r)
+{
+    long long t = fr->pts;
+    /* nur die Reihenfolge der Datei bekannt: gezeigt wird, was der Dekoder nach
+       diesem Paket herausgibt, um seine Verzoegerung frueher */
+    if (bydts)
+        t = sent || sentdts == AV_NOPTS_VALUE ? AV_NOPTS_VALUE :
+            sentdts - (cx->has_b_frames > 0 ? cx->has_b_frames : 0);
+    if (t < 0 && t != AV_NOPTS_VALUE) {
+        if (!bydts)
+            return 0;                   /* vor dem Anfang (Schnittliste)     */
+        if (lastpts == AV_NOPTS_VALUE)
+            t = 0;
+    }
+    if (t == AV_NOPTS_VALUE || (lastpts != AV_NOPTS_VALUE && t <= lastpts && t > lastpts - 64))
+        t = lastpts == AV_NOPTS_VALUE ? 0 : lastpts + 1;
+    lastpts = t;
+    resync = 0;
+    if (r->opt & CV_CATCH && t < t64(r->pts))
+        return 0;
+    if (rot)
+        turn();
+    if (!describe(r)) {
+        errs++;
+        return 1;
+    }
+    r->pts.lo = (cod_u32)t;
+    r->pts.hi = (cod_u32)(t >> 32);
+    r->made = have = 1;
+    r->serial = ++shown;
+    r->errors = errs;
+    return 1;
+}
+
+static int decode(struct codec_vreq *r)
+{
+    int n;
+    r->made = 0;
+    for (;;) {
+        n = avcodec_receive_frame(cx, fr);
+        if (n >= 0) {
+            if (!ready(r))
+                continue;
+            return CR_OK;
+        }
+        if (n == AVERROR_EOF)
+            return CR_END;
+        if (n != AVERROR(EAGAIN))
+            errs++;
+        if (!push(r))
+            return eof && sent ? CR_END : CR_MORE;
+        /* zu langsam: zwischendurch nachsehen lassen */
+        if (r->opt & (CV_SKIPB | CV_SKIPREF) && cx->skip_frame != AVDISCARD_DEFAULT) {
+            if (avcodec_receive_frame(cx, fr) >= 0 && !ready(r))
+                continue;
+            return CR_OK;
+        }
+    }
+}
+
+/* ---- Umrechnen: alles, was vidout.h nicht unmittelbar kennt, wird zeilenweise
+   auf 8 Bit mit halb so breiter Farbe bzw. auf 0rgb gebracht ------------- */
+
+static void line8(const AVPixFmtDescriptor *d, int c, unsigned y, unsigned char *o, unsigned w)
+{
+    const AVComponentDescriptor *k = &d->comp[c];
+    int sh = c == 1 || c == 2 ? d->log2_chroma_w : 0, down = k->depth - 8;
+    const unsigned char *s = fr->data[k->plane] + (int)(c == 1 || c == 2 ?
+                             y >> d->log2_chroma_h : y) * fr->linesize[k->plane] + k->offset;
+    unsigned x, n = (w + (1u << sh) - 1) >> sh, st = (unsigned)k->step;
+    unsigned v;
+    if (down <= 0 && k->depth == 8)
+        for (x = 0; x < n; x++, s += st)
+            o[x] = *s;
+    else if (d->flags & AV_PIX_FMT_FLAG_BE)
+        for (x = 0; x < n; x++, s += st) {
+            v = (s[0] << 8 | s[1]) >> k->shift;
+            o[x] = (unsigned char)(down >= 0 ? v >> down : v << -down);
+        }
+    else if (k->depth + k->shift > 8)
+        for (x = 0; x < n; x++, s += st) {
+            v = *(const unsigned short *)s >> k->shift;
+            if (down < 0) {             /* RGB555 und dergleichen            */
+                v &= (1u << k->depth) - 1;
+                o[x] = (unsigned char)(v << -down | v >> (k->depth + down));
+            } else {
+                v = (v & ((1u << k->depth) - 1)) >> down;
+                o[x] = (unsigned char)v;
+            }
+        }
+    else
+        for (x = 0; x < n; x++, s += st) {
+            v = (*s >> k->shift) & ((1u << k->depth) - 1);
+            o[x] = (unsigned char)(v * 255 / ((1u << k->depth) - 1));
+        }
+}
+/* Farbzeile von sh auf halbe (to = 1) bzw. volle Breite dehnen, von hinten */
+static void widen(unsigned char *o, unsigned w, int sh, int to)
+{
+    unsigned x = (w + (1u << to) - 1) >> to;
+    while (x--)
+        o[x] = o[x >> (sh - to)];
+}
+
+static int draw(struct codec_vreq *r)
+{
+    const AVPixFmtDescriptor *d;
+    struct codec_vreq t;
+    unsigned w, i, y, x, last = ~0u, n;
+    unsigned char *a, *b, *c;
+    if (!have || !fr->data[0])
+        return CR_BAD;
+    d = av_pix_fmt_desc_get(fr->format);
+    r->width = (cod_u32)fr->width;
+    r->height = (cod_u32)fr->height;
+    if (direct()) {
+        r->depth = 8;
+        r->layout = d->log2_chroma_h ? CVL_420 : d->log2_chroma_w ? CVL_422 : CVL_444;
+        return (int)vo_draw(&vo, r);
+    }
+    w = r->width;
+    n = (w + 15) & ~15u;
+    if (tmpw < n) {
+        av_free(tmp);
+        tmpw = 0;
+        if (!(tmp = av_malloc(n * 5 + 64)))
+            return CR_BAD;
+        tmpw = n;
+    }
+    a = tmp; b = tmp + tmpw; c = b + tmpw;
+    t = *r;
+    t.depth = 8;
+    t.dh = t.rows = t.height = 1;
+    t.y0 = 0;
+    t.outlen = r->dpitch;
+    if (d->flags & (AV_PIX_FMT_FLAG_RGB | AV_PIX_FMT_FLAG_PAL)) {
+        unsigned *q = (unsigned *)(((unsigned)tmp + tmpw + 15) & ~15u);
+        if (r->rows > r->outlen / (r->dpitch ? r->dpitch : 1) || r->y0 + r->rows > r->dh || !r->dh)
+            return CR_BAD;
+        t.layout = CVL_RGB;
+        t.depth = 32;
+        t.plane[0] = (void *)q;
+        for (i = 0; i < r->rows; i++) {
+            y = r->dh == r->height ? r->y0 + i : (r->y0 + i) * r->height / r->dh;
+            if (y != last) {
+                last = y;
+                if (d->flags & AV_PIX_FMT_FLAG_PAL) {
+                    const unsigned char *s = fr->data[0] + (int)y * fr->linesize[0];
+                    const unsigned *p = (const unsigned *)fr->data[1];
+                    for (x = 0; x < w; x++)
+                        q[x] = p[s[x]];
+                } else {
+                    static const unsigned char sft[3] = { 16, 8, 0 };
+                    memset(q, 0, w * 4);
+                    for (n = 0; n < 3; n++) {
+                        line8(d, d->nb_components < 3 ? 0 : (int)n, y, a, w);
+                        for (x = 0; x < w; x++)
+                            q[x] |= (unsigned)a[x] << sft[n];
+                    }
+                }
+            }
+            t.out = r->out + i * r->dpitch;
+            /* Raster haengt von der Zeile ab */
+            t.dh = t.height = 4;
+            t.y0 = (r->y0 + i) & 3;
+            t.pitch[0] = 0;
+            if (vo_rgb(&vo, &t, pal) != CR_OK)
+                return CR_BAD;
+        }
+        return CR_OK;
+    }
+    if (r->rows > r->outlen / (r->dpitch ? r->dpitch : 1) || r->y0 + r->rows > r->dh || !r->dh)
+        return CR_BAD;
+    t.layout = d->log2_chroma_w || d->nb_components < 3 ? CVL_422 : CVL_444;
+    t.plane[0] = a; t.plane[1] = b; t.plane[2] = c;
+    t.pitch[0] = t.pitch[1] = t.pitch[2] = 0;
+    if (d->nb_components < 3)
+        memset(b, 128, tmpw), memset(c, 128, tmpw);
+    for (i = 0; i < r->rows; i++) {
+        y = r->dh == r->height ? r->y0 + i : (r->y0 + i) * r->height / r->dh;
+        if (y != last) {
+            last = y;
+            line8(d, 0, y, a, w);
+            if (d->nb_components >= 3) {
+                line8(d, 1, y, b, w);
+                line8(d, 2, y, c, w);
+                if (d->log2_chroma_w > 1) {
+                    widen(b, w, d->log2_chroma_w, 1);
+                    widen(c, w, d->log2_chroma_w, 1);
+                }
+            }
+        }
+        t.out = r->out + i * r->dpitch;
+        t.dh = t.height = 4;
+        t.y0 = (r->y0 + i) & 3;
+        if (vo_draw(&vo, &t) != CR_OK)
+            return CR_BAD;
+    }
+    return CR_OK;
+}
+
+void abort(void) { __builtin_longjmp(jb, 1); }
+
+int codec_main(struct codec_vreq *r)
+{
+    static int dead = 1;
+    int n;
+    r->used = r->made = 0;
+    if (__builtin_setjmp(jb)) {
+        dead = 1;
+        return CR_BAD;
+    }
+    if (r->fn == CX_VOPEN) {
+        n = start(r);
+        dead = n != CR_OK;
+        r->errors = 0;
+        __asm__("emms");
+        return n;
+    }
+    if (dead)
+        return CR_BAD;
+    switch (r->fn) {
+    case CX_VFEED:
+        feed(r);
+        return CR_OK;
+    case CX_VDECODE:
+        n = decode(r);
+        __asm__("emms");
+        return n;
+    case CX_VFLUSH:
+        /* HEVC behaelt fertige Bilder sonst ueber das Leeren hinaus */
+        while (avcodec_receive_frame(cx, fr) >= 0)
+            ;
+        avcodec_flush_buffers(cx);
+        if (ps) {
+            av_parser_close(ps);
+            ps = av_parser_init(cx->codec_id);
+        }
+        av_frame_unref(fr);
+        alen = apos = 0;
+        full = eof = sent = have = resync = 0;
+        apts = lastpts = AV_NOPTS_VALUE;
+        return CR_OK;
+    case CX_VDRAW:
+        return draw(r);
+    case 99:                            /* Pruefstand: Speicherbedarf        */
+        r->made = heap_peak();
+        return CR_OK;
+    }
+    return CR_BAD;
+}

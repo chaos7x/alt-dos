@@ -25,7 +25,7 @@
 static char args[FAPI_ARGLEN], cmd[FAPI_ARGLEN], fs[12], lfn[8], path[FAPI_PATHLEN], chk[FAPI_PATHLEN], cs[FAPI_PATHLEN];
 static struct fapi_fsinfo fi;
 
-/* Programm im Systemordner des Startlaufwerks: <sys>\DOS\<sub><name> */
+/* Programm auf dem Startlaufwerk: <sys>\DOS\<sub><name> */
 static int sys_prog(char *out, const char *sub, const char *name)
 {
     unsigned h;
@@ -362,7 +362,7 @@ static void via_fat(unsigned d)
 
 static void grow_prog(void)
 {
-    if (sys_prog(gpath, "", "UGROW.EXE")) {
+    if (sys_prog(gpath, "COMMAND\\", "UGROW.EXE")) {
         puts("UGROW.EXE fehlt (Setup-Diskette 6).\r\n");
         DosExit(3);
     }
@@ -450,7 +450,7 @@ void main(void)
             DosExit(3);
         }
         grow_prog();
-        if (sys_prog(chk, "", "CHKDSK.EXE")) {
+        if (sys_prog(chk, "COMMAND\\", "CHKDSK.EXE")) {
             puts("CHKDSK.EXE fehlt.\r\n");
             DosExit(3);
         }
@@ -474,7 +474,7 @@ void main(void)
             DosExit(3);
         }
         u = same(fi.fsname, "FAT32") ? "UFAT32.EXE" : "UFAT.EXE";
-        if (sys_prog(path, "SYSTEM\\", u) || sys_prog(chk, "", "CHKDSK.EXE")) {
+        if (sys_prog(path, "SYSTEM\\", u) || sys_prog(chk, "COMMAND\\", "CHKDSK.EXE")) {
             puts(u);
             puts(" oder CHKDSK.EXE fehlt.\r\n");
             DosExit(3);
@@ -505,7 +505,7 @@ void main(void)
             puts("Ung\x81ltiges Laufwerk, Wechseldatentr\x84ger oder schreibgesch\x81tzt.\r\n");
             DosExit(3);
         }
-        if (sys_prog(path, "SYSTEM\\", "UEXTCV.EXE") || sys_prog(chk, "", "CHKDSK.EXE")) {
+        if (sys_prog(path, "SYSTEM\\", "UEXTCV.EXE") || sys_prog(chk, "COMMAND\\", "CHKDSK.EXE")) {
             puts("UEXTCV.EXE oder CHKDSK.EXE fehlt (Setup-Diskette 5).\r\n");
             DosExit(3);
         }
@@ -525,7 +525,7 @@ void main(void)
             puts("Ung\x81ltiges Laufwerk, Wechseldatentr\x84ger oder schreibgesch\x81tzt.\r\n");
             DosExit(3);
         }
-        if (sys_prog(path, "SYSTEM\\", "UHPFS.EXE") || sys_prog(chk, "", "CHKDSK.EXE")) {
+        if (sys_prog(path, "SYSTEM\\", "UHPFS.EXE") || sys_prog(chk, "COMMAND\\", "CHKDSK.EXE")) {
             puts("UHPFS.EXE oder CHKDSK.EXE fehlt.\r\n");
             DosExit(3);
         }
@@ -545,7 +545,7 @@ void main(void)
             puts("Nur FAT32-Partitionen auf Festplatten lassen sich nach FAT16 umwandeln.\r\n");
             DosExit(3);
         }
-        if (sys_prog(path, "SYSTEM\\", "UFAT32.EXE") || sys_prog(chk, "", "CHKDSK.EXE")) {
+        if (sys_prog(path, "SYSTEM\\", "UFAT32.EXE") || sys_prog(chk, "COMMAND\\", "CHKDSK.EXE")) {
             puts("UFAT32.EXE oder CHKDSK.EXE fehlt.\r\n");
             DosExit(3);
         }
@@ -581,7 +581,7 @@ void main(void)
             puts("Nur FAT- und FAT32-Laufwerke lassen sich nach ext2/ext3 umwandeln.\r\n");
             DosExit(3);
         }
-        if (sys_prog(path, "SYSTEM\\", "UEXTCV.EXE") || sys_prog(chk, "", "CHKDSK.EXE")) {
+        if (sys_prog(path, "SYSTEM\\", "UEXTCV.EXE") || sys_prog(chk, "COMMAND\\", "CHKDSK.EXE")) {
             puts("UEXTCV.EXE oder CHKDSK.EXE fehlt (Setup-Diskette 5).\r\n");
             DosExit(3);
         }
@@ -630,7 +630,7 @@ void main(void)
             puts("Nur FAT- und FAT32-Laufwerke lassen sich nach HPFS umwandeln.\r\n");
             DosExit(3);
         }
-        if (sys_prog(path, "SYSTEM\\", "UHPFS.EXE") || sys_prog(chk, "", "CHKDSK.EXE")) {
+        if (sys_prog(path, "SYSTEM\\", "UHPFS.EXE") || sys_prog(chk, "COMMAND\\", "CHKDSK.EXE")) {
             puts("UHPFS.EXE oder CHKDSK.EXE fehlt.\r\n");
             DosExit(3);
         }
@@ -669,7 +669,7 @@ void main(void)
     if (grow)
         grow_prog();
     scopy(prog, "UFAT32.EXE", sizeof(prog));
-    if (sys_prog(path, "SYSTEM\\", prog) || sys_prog(chk, "", "CHKDSK.EXE")) {
+    if (sys_prog(path, "SYSTEM\\", prog) || sys_prog(chk, "COMMAND\\", "CHKDSK.EXE")) {
         puts("UFAT32.EXE oder CHKDSK.EXE fehlt.\r\n");
         DosExit(3);
     }

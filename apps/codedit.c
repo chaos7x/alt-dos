@@ -16,6 +16,7 @@ static unsigned short mu[2048];
 int ce_probe(const char *file, struct ce_info *ci)
 {
     static struct rdr_info ri;
+    static struct cs_rdr rd;
     static struct codec_head hd;
     unsigned h, n;
     cs_path(ce_path, file);
@@ -35,7 +36,7 @@ int ce_probe(const char *file, struct ce_info *ci)
         hd.formats[sizeof(hd.formats) - 1] = 0;
         scopy(ci->name, hd.name, sizeof(ci->name));
         scopy(ci->what, hd.formats, sizeof(ci->what));
-        if (n >= sizeof(hd) && hd.size >= sizeof(hd) && hd.more[0]) {
+        if (hd.size >= CODEC_HEADMORE && n >= CODEC_HEADMORE && hd.more[0]) {
             hd.more[sizeof(hd.more) - 1] = 0;
             scat(ci->what, " ", sizeof(ci->what));
             scat(ci->what, hd.more, sizeof(ci->what));
@@ -44,14 +45,14 @@ int ce_probe(const char *file, struct ce_info *ci)
         ci->fpu = hd.flags & CF_FPU;
         return CE_OK;
     }
-    if (cs_rdinfo(ce_path, &ri))
+    if (cs_rdload(&rd, ce_path, &ri))
         return CE_TYPE;
     ci->kind = 'R';
     ri.name[sizeof(ri.name) - 1] = 0;
     ri.exts[sizeof(ri.exts) - 1] = 0;
     scopy(ci->name, ri.name, sizeof(ci->name));
     scopy(ci->what, ri.exts, sizeof(ci->what));
-    cs_close();                         /* gibt den Leser wieder frei        */
+    cs_rdfree(&rd);
     return CE_OK;
 }
 
@@ -72,7 +73,7 @@ void ce_cut(unsigned i)
 void ce_off(unsigned i)
 {
     cs_mods[i].own = 1;
-    cs_mods[i].what[0] = 0;
+    cs_mods[i].what = "";
 }
 
 int ce_state(unsigned i)
@@ -91,6 +92,7 @@ int ce_state(unsigned i)
 int ce_add(const char *file, const char *what)
 {
     static struct ce_info ci;
+    static char w[CS_WHAT];             /* gilt bis zum naechsten ce_add     */
     struct cs_mod *m;
     unsigned i;
     int r;
@@ -110,7 +112,8 @@ int ce_add(const char *file, const char *what)
     m->kind = ci.kind;
     m->own = 1;
     scopy(m->file, file, sizeof(m->file));
-    scopy(m->what, what[0] ? what : ci.what, sizeof(m->what));
+    scopy(w, what[0] ? what : ci.what, sizeof(w));
+    m->what = w;
     return CE_OK;
 }
 

@@ -50,8 +50,6 @@ extern void fapi_entry(void);
 extern void task_jump(unsigned sel);
 extern void pvi_sw(int t);
 extern void load_tr(unsigned sel);
-extern void fpu_save(unsigned sel, unsigned off);
-extern void fpu_restore(unsigned sel, unsigned off);
 extern void fpu_reset(void);
 extern void fpu_pm_init(void);
 extern unsigned sel_readable(unsigned sel);
@@ -106,7 +104,8 @@ unsigned char td_np;                        /* ... seine Seiten (nach NLDT)   */
 static pg_t    td_zero;                 /* leere Seite fuer freie Plaetze */
 typedef char td_chk[sizeof(struct tss386) <= TD_ARGS && FAPI_ARGLEN == TD_CWD - TD_ARGS &&
                     IFS_PATHLEN <= TD_FPU - TD_CWD && 94 <= TD_ENV - TD_FPU &&
-                    FAPI_ENVSIZE == TD_UNI - TD_ENV && TD_LDT % 8 == 0 ? 1 : -1];
+                    FAPI_ENVSIZE == TD_UNI - TD_ENV && TD_LDT % 8 == 0 &&
+                    IFS_PATHLEN <= TD_LDT - TD_PATH ? 1 : -1];
 /* procfs: unberuehrte Worte am unteren Ende des Kernelstapels von t */
 unsigned __far kstk_unused(int t)
 {
@@ -833,7 +832,7 @@ signed char join_drv[NVOL];             /* auch procfs.c */
    vorher im Segment von SUBST/JOIN, mit 96 Plaetzen ueber 64 KB). Satz: Laufwerk (0xFF frei) + Pfad wie task.cwd. */
 #define NDCWD    4
 #define DCWD_SZ  (1 + IFS_PATHLEN)
-#if NDCWD * DCWD_SZ != TD_LDT - TD_DCWD
+#if NDCWD * DCWD_SZ != TD_PATH - TD_DCWD
 #error TD_DCWD passt nicht zu NDCWD/DCWD_SZ
 #endif
 static void fscopy(char __far *d, const char __far *s, unsigned max);
@@ -1380,6 +1379,7 @@ static int start_fx(int t, int drive, const char *path)
         return EXEC_ERR_FORMAT;                 /* Treiber, kein Programm */
     }
     task[t].lfn = (h.flags & FX_FLAG_LONGNAMES) != 0;
+    fx_setpath(t, drive, path);                 /* DosGetModName(0)       */
     task[t].img_unit = u;
     task[t].img_cnt  = n;
     image_units     += n;
@@ -1411,11 +1411,29 @@ static int start_fx(int t, int drive, const char *path)
     return 0;
 }
 
+/* FAPI32 (ELF): der Wirt laedt es selbst (docs/FAPI32S.md) */
+static int start_wirt(int t, int drive, const char *path, const char *wirt)
+{
+    int err = start_fx(t, sys_drive, wirt);
+    if (!err)
+        fx_setpath(t, drive, path);             /* der Wirt fragt danach  */
+    return err;
+}
+static int start_elf(int t, int drive, const char *path)
+{
+    return start_wirt(t, drive, path, "\\DOS\\SYSTEM\\FAPI32S.EXE");
+}
+static int start_elfw(int t, int drive, const char *path)       /* mit Fenstern */
+{
+    return start_wirt(t, drive, path, "\\DOS\\SYSTEM\\FAPI32W.EXE");
+}
+
 static const struct prog_art {
     unsigned char box;                  /* braucht einen Box-Platz        */
     int (*load)(int t, int drive, const char *path);
 } prog_art[] = {                        /* Reihenfolge PK_* (kern.h)      */
-    { 0, start_fx }, { 0, start_ne }, { 1, start_dos }, { 1, start_img }
+    { 0, start_fx }, { 0, start_ne }, { 1, start_dos }, { 1, start_img },
+    { 0, start_elf }, { 0, start_elfw }
 };
 
 /* Befehlszeile "PFAD\PROG ARGS" -> Pfad (mit .EXE, falls ohne Endung),
@@ -1940,13 +1958,20 @@ static void proc_quit(int p)
     schedule_next();
 }
 
+/* das laufende Programm abbrechen (Ausnahme, vertagtes Beenden) */
+static void cur_kill(void)
+{
+    RCAB(PR(current)) = 0x1FF;
+    klock_enter();                      /* task_end schliesst Dateien    */
+    proc_quit(PR(current));             /* mit allen Threads             */
+}
+
 /* ---- 287 je Task ----------------------------------------------------------
    Wie OS/2 1.x: der Zustand wird erst getauscht, wenn ein anderer Task
    wirklich einen 287-Befehl ausfuehrt. Der 286 setzt bei jedem
    Hardware-Taskwechsel MSW.TS, der naechste 287-Befehl loest #NM aus
    (start.asm exc7, mit MP auch WAIT). fpu_owner: wessen Zustand gerade
    im 287 steht. */
-#define FPU_STATE 94                    /* FNSAVE im 16-Bit-Format        */
 int fpu_owner = -1;
 unsigned char fpu_used[NTASK];   /* Task t hat einen Zustand       */
 
@@ -1965,24 +1990,14 @@ unsigned __far emu_reg(int d, unsigned ent, unsigned fl);        /* w16proc.c */
 
 int __far x_fpu(int t);                 /* w16proc.c: GUI und Win16-Prozess
                                            sind fuer den 387 einer         */
+void __far fpu_take(int t);             /* w16proc.c: Zustand tauschen     */
 int fpu_nm(void)                        /* aus exc7, TS ist schon geloescht */
 {
     int t = current;
     if (!fpu_ok || current < 0)         /* kein 387: Emulator (2) oder   */
         return emu_ent && current >= 0 &&   /* Programm abbrechen (1)    */
                !(emu_nobox && ISBOX(current)) ? 2 : 1;
-    if (fpu_owner == (t = x_fpu(t)))
-        return 0;
-    if (fpu_owner >= 0)
-        fpu_save(TD_SEL(fpu_owner), TD_FPU);
-    if (fpu_used[t])
-        fpu_restore(TD_SEL(t), TD_FPU);
-    else {
-        fpu_reset();                    /* frischer 287 (FNINIT) ...      */
-        __asm { clts }                  /* ... TS wieder weg: wir sind es */
-        fpu_used[t] = 1;
-    }
-    fpu_owner = t;
+    fpu_take(x_fpu(t));
     return 0;
 }
 
@@ -2128,6 +2143,8 @@ volatile unsigned char resched_req;  /* ... beim naechsten FAPI-Ende wechseln */
    Threads: 8 Dateien in 2 Minuten). Wie bei OS/2 und Linux: wer auf E/A
    gewartet hat, darf zuerst. */
 static volatile signed char run_pref = -1;
+extern volatile unsigned long ticks;      /* start.asm                     */
+extern unsigned char prio_t, prio_skip; /* prio_due, ipc7.c               */
 extern signed char x_w;                 /* w16proc.c                      */
 
 static void sched(int keep);
@@ -2382,7 +2399,7 @@ void preempt(void)
                                            und ruft preempt nicht erneut   */
     if (current >= 0 &&
         (kbd_break_req || kbd_switch_req || kbd_tm_req || reboot_count || resched_req ||
-         get_ticks() - slice_start >= SLICE))
+         get_ticks() - slice_start >= SLICE || prio_due()))
         schedule_next();
 }
 
@@ -2395,13 +2412,13 @@ static int tm_name(const char *n)
 }
 
 /* Strg+Umschalt+Esc (aus dem Scheduler, wie do_break): Taskmanager nach vorn -
-   laeuft schon einer, dessen Sitzung, sonst X:\DOS\TASKMAN.EXE vom
+   laeuft schon einer, dessen Sitzung, sonst X:\DOS\COMMAND\TASKMAN.EXE vom
    Startlaufwerk in einer neuen Sitzung. Laden braucht die Kernelsperre
    (sched ruft nur, wenn sie frei ist). So kommt man auch an eine
    haengende DOS-Box im Vordergrund heran. */
 static void taskman_key(void)
 {
-    static char cmd[] = "C:\\DOS\\TASKMAN.EXE";
+    static char cmd[] = "C:\\DOS\\COMMAND\\TASKMAN.EXE";
     int t, ns;
     for (t = 0; t < NTASK; t++)
         if (task[t].state != T_FREE && tm_name(task[t].name)) {
@@ -2555,6 +2572,10 @@ static void sched_in(int keep)
             if (lock_wait(t))
                 continue;               /* ... auf Laufwerk/Treiber      */
             p = now - tk->seen >= (t == x_w ? 8 : 300) ? 0x200 : (unsigned)tk->prty << 1 | (t == run_pref);
+            if (tk->vkey && p < (PRTYC_REGULAR << 6 | 63))
+                p = PRTYC_REGULAR << 6 | 63;    /* haelt ein Laufwerk: erst
+                                           fertig werden, sonst warten alle
+                                           anderen auf den Nachrangigen  */
             if (p > bp || b < 0 || (p == bp && tk->seen < bs)) {
                 b = t;
                 bp = p;
@@ -2565,6 +2586,7 @@ static void sched_in(int keep)
             t = b;
             tk = &task[t];
             run_pref = -1;
+            prio_skip = bp >= 0x200;
             tk->seen = now;
             if (t != current) {
                 if (kst_sel)            /* PROCFS: STAT                  */
@@ -3522,10 +3544,16 @@ unsigned fapi_dispatch(unsigned fn, unsigned usel, unsigned a1, unsigned a2)
         klock_leave();                  /* jedem Aufruf auf der Scheibe  */
     }
     if (kbd_break_req || kbd_switch_req || kbd_tm_req || reboot_count || resched_req ||
-        get_ticks() - slice_start >= SLICE) {
+        get_ticks() - slice_start >= SLICE ||
+        ((unsigned char)ticks != prio_t && prio_due())) {
         task[current].wake = 0;
         schedule_next();                /* Zeitscheibe um: andere zuerst */
     }
+    /* PROC_KILL kam mitten im Aufruf: jetzt selbst gehen. kill_pending wartet,
+       bis im ganzen System niemand in einer Plattenoperation steht - lasen
+       mehrere vom Netzlaufwerk, kam dieser Moment nie (31.12.2026)      */
+    if (task[PR(current)].kill_req)
+        cur_kill();
     if (task[current].susp) {           /* THREAD_SUSPREQ kam im Aufruf  */
         task[current].susp = 0;
         task[current].state = T_SUSP;
@@ -3886,8 +3914,9 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
         of_sync(k);
         if (t >= 0)
             t = of_werr(k, t);          /* verzoegert: jetzt melden      */
-        if (t < 0)                      /* (nicht "Datei nicht gefunden") */
-            return ifs_err(t == IFS_ERR ? IFS_WERR : t);
+        if (t < 0)                      /* (nicht "Datei nicht gefunden"; nur
+                                           zum Lesen offen: FAPI_ERROR)   */
+            return ifs_err(t == IFS_ERR && (files[k].f.flags & IFS_F_WRITE) ? IFS_WERR : t);
         files[k].pos += t;
         return t;
 
@@ -5205,7 +5234,7 @@ int box_ctl(unsigned op, unsigned a)
         return 0;
     case BOX_DUE:
         tmr_poll();                     /* wie preempt()                 */
-        if (resched_req || get_ticks() - slice_start >= SLICE)
+        if (resched_req || get_ticks() - slice_start >= SLICE || prio_due())
             schedule_next();
         return 0;
     case BOX_READ: {                    /* Sektor a des Startabbilds     */
@@ -5362,9 +5391,7 @@ void fault(unsigned vec, unsigned err, unsigned cs, unsigned ip)
         klog_lvl = KL_ERR;
         tmsg(current, "\n", task[current].name, ": ");
         tmsg(current, exc_name(vec), m, "\nProgramm abgebrochen.\n");
-        RCAB(PR(current)) = 0x1FF;
-        klock_enter();                  /* task_end schliesst Dateien    */
-        proc_quit(PR(current));         /* mit allen Threads             */
+        cur_kill();
     }
     scat(kmsg, scat(kmsg, scat(kmsg, 0, "KERNEL PANIC: ", 79), exc_name(vec), 79), m, 79);
     panic(kmsg);
@@ -6527,11 +6554,9 @@ unsigned devhlp_dispatch(unsigned fn, unsigned dsel, unsigned bx, unsigned cx)
         vio_mou_reg(bx, cx);
         return 0;
     case DH_MOUEVENT:
-        bx &= 0xFF;                     /* Rad nur mit DH_MOUEVENT2      */
-        /* fallthrough */
     case DH_MOUEVENT2:
-        vio_mou_event(bx, (int)cx, (int)devhlp_dx);
-        return 0;
+    case DH_MOUABS:
+        return vio_mou_event(fn, bx, cx, dsel);
     case DH_KBDLOCK:
         kbd_aux = (unsigned char)((bx & 2) != 0);
         if (bx & 1)
@@ -7594,7 +7619,7 @@ static const char __based(__segname("IDATA")) ks_58[] = "COMSPEC=A:\\CMD.EXE";
 static const char __based(__segname("IDATA")) ks_59[] = "MDOS=A:\\DOS\\MDOS";
 static const char __based(__segname("IDATA")) ks_60[] = "TEMP=A:\\TEMP";
 static const char __based(__segname("IDATA")) ks_61[] = "TMP=A:\\TEMP";
-static const char __based(__segname("IDATA")) ks_62[] = "PATH=A:\\DOS;A:\\";
+static const char __based(__segname("IDATA")) ks_62[] = "PATH=A:\\DOS\\COMMAND;A:\\DOS;A:\\";
 static const char __based(__segname("IDATA")) ks_63[] = "CMD.EXE /P";
 static const char __based(__segname("IDATA")) ks_64[] = "kein Speicher fuer die LDTs";
 static const char __based(__segname("IDATA")) ks_65[] = "Kein Speicher fuer die erste Sitzung.";
@@ -7944,7 +7969,7 @@ static void cfg_env(char *line, unsigned n, const char *v)
 static void run_boot(int s0)
 {
     static char nm[] = "RUN1";
-    static const char *const dirs[] = { "", "\\DOS\\", "\\DOS\\SYSTEM\\" };
+    static const char *const dirs[] = { "", "\\DOS\\COMMAND\\", "\\DOS\\", "\\DOS\\SYSTEM\\" };
     char *c = fi_buf + FAPI_PATHLEN - FAPI_ARGLEN;  /* Befehl hinten,   */
     int i, t, k, j;                                 /* Pfad davor       */
 
@@ -7954,8 +7979,8 @@ static void run_boot(int s0)
         fscopy((char __far *)c, (ENVP(-1) + i + 5), FAPI_ARGLEN);
         for (j = 0; c[j] && c[j] != ' ' && c[j] != '\\' && c[j] != ':'; j++)
             ;
-        t = -EXEC_ERR_NOTFOUND;         /* ohne Pfad: Stamm, \DOS, ...   */
-        for (k = 0; k < 3 && t == -EXEC_ERR_NOTFOUND && (!k || (c[j] != '\\' && c[j] != ':')); k++) {
+        t = -EXEC_ERR_NOTFOUND;         /* ohne Pfad: Stamm, \DOS\COMMAND */
+        for (k = 0; k < 4 && t == -EXEC_ERR_NOTFOUND && (!k || (c[j] != '\\' && c[j] != ':')); k++) {
             scopy(fi_buf, dirs[k], 14);
             scat(fi_buf, scat(fi_buf, 0, fi_buf, FAPI_ARGLEN), c, FAPI_PATHLEN);
             exec_nocon = 1;
@@ -8672,9 +8697,9 @@ void __far kmain(void)
             env_set(-1, line);
         }
     }
-    if (env_find(-1, "PATH", 4) < 0) {          /* Vorgabe: X:\DOS;X:\ */
+    if (env_find(-1, "PATH", 4) < 0) {          /* X:\DOS\COMMAND;X:\DOS;X:\ */
         fscopy(line, ks_62, sizeof(line));
-        line[5] = line[12] = (char)('A' + sys_drive);
+        line[5] = line[20] = line[27] = (char)('A' + sys_drive);
         env_set(-1, line);
     }
 

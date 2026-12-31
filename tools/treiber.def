@@ -24,6 +24,8 @@
 ;            NETZ  SETUP schaltet frei, wenn eine Netzkarte gefunden wurde
 ;            USB   SETUP schaltet frei, wenn ein USB-Controller gefunden wurde
 ;            HAND  nur von Hand bzw. auf Wahl in SETUP
+; (PCI bei PLATTE: die Setup-CD laedt sie mit BASEDEV=/PCI:... bedingt; mit
+;  Klasse statt Kennung nicht, die laedt erst SETUP)
 ;            NOFPU SETUP schaltet frei, wenn kein 387 da ist (EMU387)
 ; PCI:       Hersteller:Geraet mit Komma getrennt, Klasse als Knnnn
 ;            (Klasse/Unterklasse) bzw. Knnnnnn (mit Programmierschnittstelle)
@@ -102,6 +104,22 @@ REM BASEDEV=VIOBLK.SYS
 REM VirtIO-SCSI-Platten und -CD (Proxmox-Vorgabe), von SETUP freigeschaltet.
 REM /NOIRQ = Abfragebetrieb
 REM BASEDEV=VIOSCSI.SYS
+@treiber PVSCSI.SYS PLATTE PCI 15AD:07C0
+REM VMware Paravirtual SCSI (VMware, Proxmox), von SETUP freigeschaltet.
+REM /NOIRQ = Abfragebetrieb
+REM BASEDEV=PVSCSI.SYS
+@treiber MPTSCSI.SYS PLATTE PCI 1000:0030,1000:0050,1000:0054,1000:0056,1000:0058
+REM LSI Logic Parallel und SAS (VMware, VirtualBox, QEMU), von SETUP
+REM freigeschaltet. /NOIRQ = Abfragebetrieb
+REM BASEDEV=MPTSCSI.SYS
+@treiber MEGASAS.SYS PLATTE PCI 1000:0060,1000:0078,1000:0079,1000:007C
+REM LSI MegaRAID SAS (Proxmox, QEMU), von SETUP freigeschaltet.
+REM /NOIRQ = Abfragebetrieb
+REM BASEDEV=MEGASAS.SYS
+@treiber NVME.SYS PLATTE PCI K010802
+REM NVMe-Platten (SSDs am PCI-Express-Bus, VMware, QEMU), von SETUP
+REM freigeschaltet. /NOIRQ = Abfragebetrieb
+REM BASEDEV=NVME.SYS
 @treiber VIOSER.SYS VM HAND 1AF4:1003,1AF4:1043
 REM virtio-serial fuer den Gastagenten (Proxmox: Optionen, QEMU Guest
 REM Agent einschalten), dazu oben RUN=QEMUGA.EXE
@@ -116,6 +134,10 @@ REM DEVICE=VIORNG.SYS
 @treiber USBD.SYS USB USB
 REM USB-Kern: meldet Geraete an (auch hinter Hubs), vor allen USB-Treibern
 REM DEVICE=USBD.SYS
+@treiber XHCI.SYS USB PCI K0C0330
+REM USB 3 (neuere Rechner, VMware, Proxmox), bedient auch USB 2 und 1.
+REM /NOIRQ = Abfragebetrieb
+REM DEVICE=XHCI.SYS
 @treiber EHCI.SYS USB PCI K0C0320
 REM USB 2.0 (480 Mbit/s), vor UHCI.SYS/OHCI.SYS; langsame Geraete gibt er
 REM an diese ab. /NOIRQ = Abfragebetrieb
@@ -165,6 +187,10 @@ REM DEVICE=MACH64.SYS
 REM VMware (Fusion, Workstation, ESXi): Zeiger und Kopien der Oberflaeche,
 REM Aufloesungen bis 1920x1080
 REM DEVICE=VMSVGA.SYS
+@treiber VMTOOLS.SYS VM PCI 15AD:0740,15AD:0405
+REM VMware: Uhrzeit, Herunterfahren, Zwischenablage, Aufloesung nach dem
+REM Fenster - mit dem Programm VMTOOLS.EXE (RUN=, traegt SETUP mit ein)
+REM DEVICE=VMTOOLS.SYS
 @treiber TDFX.SYS GRAFIK PCI 121A:0003,121A:0005
 REM 3dfx Voodoo Banshee, Voodoo3 und Velocity (PCI/AGP): 2D-Einheit und
 REM Zeiger der Oberflaeche, kein 3D
@@ -180,7 +206,7 @@ REM wenn ein Fehler nicht zu berichtigen ist (/NOHALT = nur zaehlen)
 REM DEVICE=ECC.SYS
 @treiber MOUSE.SYS MAUS AN
 REM Maus: sucht PS/2, seriell, Bus. /PS2 /COM1 /COM2 /BUS legt fest,
-REM /NOWHEEL = ohne Mausrad
+REM /NOWHEEL = ohne Mausrad, /NOVM = auch in einer VM keine freie Maus
 DEVICE=MOUSE.SYS
 @treiber WSS.SYS TON ISA
 REM Windows Sound System (AD1848/CS4231), OPL. /A:530 /I:7 /D:1 von Hand

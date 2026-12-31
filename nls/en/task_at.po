@@ -61,8 +61,8 @@ msgstr "  ID "
 msgid "  - nicht gestartet\r\n"
 msgstr "  - not started\r\n"
 
-msgid ":\\DOS\\AT.EXE /SERVICE"
-msgstr ":\\DOS\\AT.EXE /SERVICE"
+msgid ":\\DOS\\COMMAND\\AT.EXE /SERVICE"
+msgstr ":\\DOS\\COMMAND\\AT.EXE /SERVICE"
 
 msgid "AT: Der Zeitplandienst kann nicht gestartet werden.\r\n"
 msgstr "AT: The schedule service cannot be started.\r\n"

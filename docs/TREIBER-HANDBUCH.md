@@ -545,10 +545,11 @@ Struktur; das macht `idc_call()` aus `usblib.h`. Wer gefunden werden
 will, muss vorher geladen sein. Er darf sich danach nicht mehr entladen
 lassen (`DRV_DEINIT` ablehnen).
 
-### DH_MOUREG, DH_MOUEVENT, DH_MOUEVENT2
+### DH_MOUREG, DH_MOUEVENT, DH_MOUEVENT2, DH_MOUABS
 
-Nummern 9, 10 und 52 · `DH_MOUREG` Auftrag und Nachlauf, die Ereignisse
-überall, `DH_MOUEVENT2` ab 6.8 (`DRV_VERSION` 0105h)
+Nummern 9, 10, 52 und 57 · `DH_MOUREG` Auftrag und Nachlauf, die Ereignisse
+überall, `DH_MOUEVENT2` ab 6.8 (`DRV_VERSION` 0105h), `DH_MOUABS` ab 6.10
+(010Dh)
 
 - `devhlp(DH_MOUREG, 0, art_tasten, irq)`: meldet die Maus an. Unteres
   Byte Zahl der Tasten, oberes die Art: 1 Bus, 2 seriell, 3 InPort,
@@ -559,6 +560,19 @@ Nummern 9, 10 und 52 · `DH_MOUREG` Auftrag und Nachlauf, die Ereignisse
   Das obere Byte sind Rasten mit Vorzeichen seit dem letzten Ereignis,
   > 0 zum Benutzer hin (runter). Ein Treiber ohne Rad bleibt bei
   `DH_MOUEVENT`; auf einem Kernel vor 6.8 gibt es nur dieses.
+- `devhlp(DH_MOUABS, y, tasten | rad << 8, x)`: für Zeiger, die ihre Stelle
+  nennen statt Schritte (Maus einer virtuellen Maschine, Tablett). `x` und
+  `y` laufen von 0 bis FFFFh über das ganze Bild, der Kernel rechnet sie auf
+  den Modus der Sitzung vorn um. Ergebnis 0 oder `MOUR_REL` (1): Vorn steht
+  eine DOS-Box in Grafik, die Schritte braucht, übernommen wurden nur die
+  Tasten. Kann das Gerät beides, schaltet der Treiber jetzt um.
+- `DH_MOUEVENT` und `DH_MOUEVENT2` geben seit 6.10 `MOUR_ABS` (2) zurück, wenn
+  die Sitzung vorn auch Stellen annimmt, sonst 0. Wer nur Schritte kennt,
+  übergeht das. Vorbild: `drivers/mouse.c` mit `drivers/chip/vmmouse.h`.
+- Mehrere Maustreiber zugleich (PS/2 und USB): Jeder nennt nur seine eigenen
+  Tasten, der Kernel merkt sie je Treiber und verknüpft sie (6.10). Wer eine
+  gedrückte Taste gemeldet hat, muss auch das Loslassen melden, auch wenn das
+  Gerät abgezogen wird.
 
 ### DH_KBDLOCK, DH_KBDEVENT
 
@@ -600,7 +614,8 @@ Nummern 38, 37 und 41 · ab 6.6 · Auftrag
   sehen sie als Modus `GFX_XMODE` + i. Der Kernel schaltet den Grundmodus
   ein, der Treiber stellt bei `DRV_GFX` um. Ab 6.9 bis zu acht (vorher
   vier), und `base` = 0 heißt: der Kernel sucht den Grundmodus selbst
-  (gleiche Farbtiefe).
+  (gleiche Farbtiefe). Ab 6.10 bis zu zehn, und `bpp` = 0 ist ein leerer
+  Platz: Der Treiber kann ihn später füllen und die Tabelle neu melden.
 
 ### DH_GFXLIN
 
@@ -1025,7 +1040,7 @@ wenn der Drucker beim Start der Box schon da ist.
 
 ## USB
 
-Drei Schichten: Host-Treiber (UHCI, OHCI, EHCI), der USB-Kern USBD.SYS
+Drei Schichten: Host-Treiber (UHCI, OHCI, EHCI, xHCI), der USB-Kern USBD.SYS
 und Klassentreiber für die Geräte. Neu zu schreiben ist fast immer nur
 ein Klassentreiber. Er braucht `CPU = -3` und `usblib.h` und läuft nicht
 auf 5.x.
@@ -1059,6 +1074,9 @@ usb_call`.
 | `HC_CANCEL` (2) | an den Host-Treiber: Dauerauftrag beenden |
 | `HC_PORT` (3) | an den Host-Treiber: Anschluss abfragen, zurücksetzen (`PO_*`, `UP_*`) |
 | `HC_POLL` (4) | an den Host-Treiber: ohne Interrupt nachsehen |
+| `HC_OPEN` (5) | an den Host-Treiber mit `HCS_OPEN`: Adresse vergeben (6.10) |
+| `HC_CLOSE` (6) | ebenso: Gerät abgezogen, Adresse in `arg` |
+| `HC_HUB` (7) | ebenso: das Gerät ist ein Hub mit `nports` Anschlüssen |
 | `UD_RESET` (10) | Anschluss zurücksetzen, Adresse und Konfiguration neu setzen; die Kennung bleibt (6.9) |
 
 `UT_CTRL` und `UT_BULK` sind synchron: der Aufruf kehrt zurück, wenn die
@@ -1068,6 +1086,12 @@ Dauerauftrag: die Funktion in `done` wird je Bericht im Interrupt
 gerufen, bis `UD_CANCEL`. Puffer sind physische Adressen und liegen in
 einem Segment aus `DH_DMABUF`. `CL_ATTACH` und `CL_DETACH` kommen oft aus
 dem Nachlauf und dürfen nicht schlafen.
+
+Ein Host-Treiber, dessen Controller die Adressen selbst vergibt (xHCI),
+meldet in `speeds` zusätzlich `HCS_OPEN`. USBD setzt dann selbst
+keine Adresse, sondern ruft `HC_OPEN` mit einer `struct usb_hcdev` (Tempo,
+Root-Anschluss, Weg über die Hubs). `HC_OPEN`, `HC_CLOSE` und `HC_HUB`
+dürfen nicht schlafen.
 
 ## Dateisysteme
 

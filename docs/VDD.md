@@ -336,7 +336,8 @@ Reset, Zeiger zeigen/verbergen, Position, Tasten und Zähler, Grenzen,
 Mickeys, Empfindlichkeit, Version 24h, 26h, 2Ah. Zustand je Box im Modul
 (vorher in der Stummelseite F000:0B00 mit einer Arbeitskopie, die bei
 jeder Falle ganz kopiert wurde). Die Maus der Sitzung erreicht das Modul
-über `VS_MOUSE` (VM_OPEN/CLOSE/DELTA/READ/SHOW/POS/INFO), den Videomodus
+über `VS_MOUSE` (VM_OPEN/CLOSE/DELTA/READ/SHOW/POS/INFO; `VM_DELTA` nennt seit
+6.10 auch die Stelle, wenn die Maus eine meldet), den Videomodus
 liest es höchstens einmal je Takt aus dem BDA. Neues Ereignis
 `VDD_EV_PROG` (Programmstart, INT E0h 00h): Treiber aus, Maus der Sitzung
 frei.

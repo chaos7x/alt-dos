@@ -44,8 +44,8 @@ msgstr "Cannot create the file for the password (%TEMP%)."
 msgid " --serve "
 msgstr " --serve "
 
-msgid "SMBCLI.EXE nicht gefunden (\\DOS, PATH)."
-msgstr "SMBCLI.EXE not found (\\DOS, PATH)."
+msgid "SMBCLI.EXE nicht gefunden (PATH)."
+msgstr "SMBCLI.EXE not found (PATH)."
 
 msgid "Drucker "
 msgstr "Printer "
@@ -89,8 +89,8 @@ msgstr "Drive disconnected.\r\n"
 msgid "Der Befehl wurde erfolgreich ausgeführt.\r\n"
 msgstr "The command completed successfully.\r\n"
 
-msgid " nicht gefunden (\\DOS, PATH)."
-msgstr " not found (\\DOS, PATH)."
+msgid " nicht gefunden (PATH)."
+msgstr " not found (PATH)."
 
 msgid ""
 "Die Syntax dieses Befehls lautet:\r\n"
@@ -595,8 +595,8 @@ msgstr "NETUSE.LST cannot be written.\r\n"
 msgid " --serve LPT"
 msgstr " --serve LPT"
 
-msgid "LPR.EXE nicht gefunden (\\DOS, PATH)."
-msgstr "LPR.EXE not found (\\DOS, PATH)."
+msgid "LPR.EXE nicht gefunden (PATH)."
+msgstr "LPR.EXE not found (PATH)."
 
 msgid "Name der Freigabe und Benutzer sind zusammen zu lang."
 msgstr "Share name and user are too long together."

@@ -26,6 +26,7 @@
 #include "kern.h"
 #include "mem.h"
 #include "../include/fapi_abi.h"     /* MOU_* */
+#include "../include/drv.h"          /* MOUR_* */
 
 #define ATTR        0x07
 #define NBYTES   ((SLINES_MAX - 2) * SCOLS * 2) /* normaler Inhalt      */
@@ -88,6 +89,7 @@ unsigned char mou_nbtn;                 /* 0 = keine Maus                */
 unsigned char mou_kind, mou_irqn;       /* Art (INT 33h 24h) und IRQ     */
 int mx, my;                             /* Mickeys                       */
 static unsigned char mbtn;              /* Tasten jetzt                  */
+static struct { unsigned src; unsigned char b; } mou_bs[3]; /* s. mou_held */
 static int mou_adx, mou_ady;            /* DOS-Box: Mickeys ungekuerzt   */
 static unsigned mou_acc;                /* 0 = 1:1, s. MOU_ACCEL (fapi_abi.h) */
 static int mou_scale(int d);
@@ -95,6 +97,10 @@ static signed char mou_as = -1;         /* ... fuer diese Sitzung        */
 static signed char wm_s = -1;           /* Box im Fenster (VW_MOUSE)     */
 static unsigned char wm_br, wm_bc;      /* ... Zeigerzelle laut Box      */
 static int wm_dx, wm_dy;                /* ... Mickeys bis zur Zielzelle */
+static unsigned char mab;               /* Bewegung aus DH_MOUABS         */
+static signed char mab_s = -1;          /* Stelle wartet, diese Box      */
+static signed char mab_ls = -1;         /* zuletzt gemeldet, Sitzung ... */
+static int mab_x, mab_y;                /* ... und Stelle                */
 static unsigned char p_drawn;           /* Zeiger steht im Bildspeicher  */
 static unsigned p_idx;                  /* ... an dieser Zelle           */
 static unsigned short p_saved, p_inv;   /* Zelle vorher / mit Zeiger     */
@@ -1533,6 +1539,7 @@ void __far vio_mou_unreg(void)
 {
     ptr_remove();
     mou_nbtn = 0;
+    mou_bs[0].b = mou_bs[1].b = mou_bs[2].b = 0;
 }
 
 /* Rad in einer Textsitzung ohne Mausprogramm (6.8): drei Zeilen je Raste
@@ -1566,9 +1573,34 @@ static int wheel_add(int s, unsigned b, int n)
     return 1;
 }
 
+/* groesster Wert von mx/my im Bild; Grafik: virtuelles Raster wie beim
+   Maustreiber von Microsoft - 12h 640x480 Punkte, 13h 640x400 (halbiert
+   320x200), Mode X 640x480 (halbiert 320x240) */
+static unsigned mou_xm(unsigned char gm)
+{
+    return gm == VESAGFX ? vp_xm : SCOLS * 8 - 1;
+}
+static unsigned mou_ym(unsigned char gm)
+{
+    return PLANAR(gm) ? 479 : gm == 0x13 ? 399 : gm == VESAGFX ? vp_ym : hw_lines * 16 - 1;
+}
+
+/* DOS-Box in Grafik vorn? Dort rechnen Spiele und Windows 3.1 mit
+   Schritten ohne Rand, eine Stelle hilft ihnen nicht */
+static int mou_rel(void)
+{
+    int fs = OV_ON() ? ov_ses : fg, i;
+    if (fs < 0 || !ses[fs].gfx)
+        return 0;
+    for (i = 0; i < NBOX; i++)
+        if (box_ses[i] == fs)
+            return 1;
+    return 0;
+}
+
 /* aus der Interruptroutine (IF aus): bewegen, Ereignis einreihen; das
    obere Byte von buttons sind Rasten des Rads (DH_MOUEVENT2, sonst 0) */
-void __far vio_mou_event(unsigned buttons, int dx, int dy)
+static void mou_event(unsigned buttons, int dx, int dy)
 {
     int wh = (signed char)(buttons >> 8);
     unsigned or_ = (unsigned)my >> 4, oc = (unsigned)mx >> 3, r, c, n;
@@ -1580,7 +1612,23 @@ void __far vio_mou_event(unsigned buttons, int dx, int dy)
 
     buttons &= 7;
     wh = wh > 15 ? 15 : wh < -15 ? -15 : wh;
-    if (fs >= 0 && ses[fs].mou_owner >= 0) {    /* fuer INT 33h der Box  */
+    if (!mab)
+        mab_s = mab_ls = -1;
+    else if (gm)
+        ;
+    else if (fs >= 0 && ses[fs].mou_owner >= 0) {   /* Box: s. vio_mou_at */
+        if (mou_as != fs || mab_ls != fs) {
+            mou_as = mab_ls = (signed char)fs;
+            mou_adx = mou_ady = 0;
+        } else {
+            mou_adx += mx + dx - mab_x;
+            mou_ady += my + dy - mab_y;
+        }
+        mab_x = mx + dx;
+        mab_y = my + dy;
+        mab_s = (signed char)fs;
+    }
+    if (!mab && fs >= 0 && ses[fs].mou_owner >= 0) {    /* fuer INT 33h der Box  */
         if (mou_as != fs) {
             mou_as = (signed char)fs;
             mou_adx = mou_ady = 0;
@@ -1588,20 +1636,17 @@ void __far vio_mou_event(unsigned buttons, int dx, int dy)
         mou_adx += dx;
         mou_ady += dy;
     }
-    if (gm && mou_acc) {                    /* Systemsteuerung, Maus    */
+    if (gm && mou_acc && !mab) {                    /* Systemsteuerung, Maus    */
         dx = mou_scale(dx);
         dy = mou_scale(dy);
     }
     mx += dx;
     my += dy;
     if (mx < 0) mx = 0;
-    n = gm == VESAGFX ? vp_xm : SCOLS * 8 - 1;
+    n = mou_xm(gm);
     if (mx > (int)n) mx = (int)n;
     if (my < 0) my = 0;
-    /* Grafik: virtuelles Raster wie beim Maustreiber von Microsoft -
-       12h 640x480 Punkte, 13h 640x400 (halbiert 320x200), Mode X
-       640x480 (halbiert 320x240) */
-    n = PLANAR(gm) ? 479 : gm == 0x13 ? 399 : gm == VESAGFX ? vp_ym : hw_lines * 16 - 1;
+    n = mou_ym(gm);
     if (my > (int)n) my = (int)n;
     gx = gm == 0x13 || gm == MODEX ? mx >> 1 : mx;
     gy = gm == 0x13 || gm == MODEX ? my >> 1 : my;
@@ -1675,6 +1720,72 @@ void __far vio_mou_event(unsigned buttons, int dx, int dy)
     e->t = (unsigned short)ticks;           /* Zeitpunkt (Doppelklick)  */
     if (p->mou_owner == ne_pht)             /* irq0 -> SEG_PTRHND       */
         mou_new = 1;
+}
+
+/* Mehrere Maeuse (PS/2 und USB; VMware Fusion speist beide zugleich): eine
+   Taste ist gedrueckt, solange sie auf einer gedrueckt ist - sonst hob die
+   Bewegung der einen das Halten auf der anderen auf (Ziehen ging nicht,
+   31.12.2026). src = Datensegment des Treibers, b = seine Tasten -> Tasten
+   der uebrigen. Nur wer eine haelt, belegt einen Platz. */
+static unsigned mou_held(unsigned src, unsigned char b)
+{
+    unsigned i, r = 0;
+    for (i = 0; i < 3; i++)
+        if (mou_bs[i].src == src)
+            mou_bs[i].b = 0;
+    for (i = 0; i < 3; i++) {
+        if (!mou_bs[i].b && b) {
+            mou_bs[i].src = src;
+            mou_bs[i].b = b;
+            b = 0;
+        } else if (mou_bs[i].src != src)
+            r |= mou_bs[i].b;
+    }
+    return r;
+}
+
+/* DH_MOUEVENT, DH_MOUEVENT2 (Schritte, dy in devhlp_dx) -> 0 oder MOUR_ABS;
+   DH_MOUABS (6.10): der Zeiger steht bei x, y (0-FFFFh vom Bild), y in
+   devhlp_dx -> 0 oder MOUR_REL */
+extern unsigned short devhlp_dx;
+unsigned mul_hi(unsigned a, unsigned b);
+#pragma aux mul_hi = "mul dx" __parm [__ax] [__dx] __value [__dx] __modify [__ax __dx];
+unsigned __far vio_mou_event(unsigned fn, unsigned buttons, unsigned x, unsigned src)
+{
+    int fs = OV_ON() ? ov_ses : fg, rel = mou_rel();
+    unsigned char gm = fs >= 0 ? ses[fs].gfx : 0;
+    if (fn == DH_MOUEVENT)
+        buttons &= 0xFF;                /* Rad nur mit DH_MOUEVENT2      */
+    buttons |= mou_held(src, (unsigned char)(buttons & 7));
+    if (fn != DH_MOUABS) {
+        mou_event(buttons, (int)x, (int)devhlp_dx);
+        return rel ? 0 : MOUR_ABS;
+    }
+    if (rel) {
+        mou_event(buttons, 0, 0);
+        return MOUR_REL;
+    }
+    mab = 1;
+    mou_event(buttons, (int)mul_hi(x, mou_xm(gm) + 1) - mx,
+              (int)mul_hi(devhlp_dx, mou_ym(gm) + 1) - my);
+    mab = 0;
+    return 0;
+}
+
+/* DOS-Box: Stelle in der Sitzung seit dem letzten Abruf -> 1 = neue */
+int __far vio_mou_at(int s, unsigned *x, unsigned *y)
+{
+    unsigned f = irq_off();
+    int r = s >= 0 && mab_s == s;
+    if (r) {
+        mab_s = -1;
+        *x = (unsigned)mab_x;
+        *y = (unsigned)(mab_y - (ses[s].top << 4));
+        if ((int)*y < 0)
+            *y = 0;
+    }
+    irq_restore(f);
+    return r;
 }
 
 /* MouOpen: Ereignisse fuer die Sitzung an -> Tasten, 0 = keine Maus */

@@ -448,7 +448,7 @@ static void start_service(void)
     }
     cmd[0] = lst[0];
     cmd[1] = 0;
-    scat(cmd, ":\\DOS\\AT.EXE /SERVICE", sizeof(cmd));
+    scat(cmd, ":\\DOS\\COMMAND\\AT.EXE /SERVICE", sizeof(cmd));
     /* Der Dienst erbt die Standard-Handles - eine Umleitung des Aufrufers
        (AT ... > DATEI) bliebe sonst offen, bis er sie selbst nach NUL
        legt. Also vorher hier schon NUL einsetzen (AT ist danach fertig). */

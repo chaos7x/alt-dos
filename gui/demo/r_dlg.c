@@ -720,6 +720,63 @@ static void t_nummer(void)
     UnregisterClass("R_Nr", inst);
 }
 
+/* Symbol-Feld (SS_ICON): Meldungsfenster von Excel 5 nennen in der Vorlage
+   nur die Nummer eines Systemsymbols und als Groesse 0 x 0 */
+static void sym(LPCSTR k, HINSTANCE hi, LPCSTR t, int cx, int cy, DWORD st)
+{
+    char b[60];
+    RECT r;
+    HWND h = CreateWindow("STATIC", t, WS_CHILD | WS_VISIBLE | SS_ICON | st, 10, 8, cx, cy, P, (HMENU)5, hi, NULL);
+    HICON ic = (HICON)SendMessage(h, STM_GETICON, 0, 0L);
+    GetWindowRect(h, &r);
+    wsprintf(b, "%s,%d,%d", ic == 0 ? (LPSTR)"0" : ic == LoadIcon(0, IDI_QUESTION) ? (LPSTR)"Frage" :
+             ic == LoadIcon(0, IDI_APPLICATION) ? (LPSTR)"Programm" : (LPSTR)"anderes",
+             r.right - r.left, r.bottom - r.top);
+    lg_raw(k, b);
+    SetWindowPos(h, 0, 0, 0, 50, 40, SWP_NOMOVE | SWP_NOZORDER);
+    SendMessage(h, STM_SETICON, (WPARAM)LoadIcon(0, IDI_HAND), 0L);
+    GetWindowRect(h, &r);
+    wsprintf(b, "%d,%d", r.right - r.left, r.bottom - r.top);
+    { char n[40]; wsprintf(n, "%s.Set", k); lg_raw(n, b); }
+    DestroyWindow(h);
+}
+static void t_symbol(void)
+{
+    static char num[4] = { (char)0xFF, 0x02, 0x7F, 0 }, eig[4] = { (char)0xFF, 0x34, 0x12, 0 };
+    HWND h;
+    RECT r;
+    HICON ic;
+    char b[60];
+    sym("Symbol.0x0", inst, num, 0, 0, 0);
+    sym("Symbol.20x20", inst, num, 20, 20, 0);
+    sym("Symbol.60x50", inst, num, 60, 50, 0);
+    sym("Symbol.Rahmen", inst, num, 0, 0, WS_BORDER);
+    sym("Symbol.ohneInst", 0, num, 0, 0, 0);
+    sym("Symbol.fehlt", inst, eig, 0, 0, 0);
+    sym("Symbol.fehlt.gross", inst, eig, 60, 50, 0);
+    sym("Symbol.Name.fehlt", inst, "NIXDA", 60, 50, 0);
+    sym("Symbol.leer", inst, "", 60, 50, 0);
+    lg_yes("Symbol.LoadIcon.fehlt", LoadIcon(inst, IDI_QUESTION) == 0);
+    lg_yes("Symbol.LoadIcon.Sys.fehlt", LoadIcon(0, MAKEINTRESOURCE(0x1234)) == 0);
+    t_begin(WS_POPUP | WS_CAPTION, 0, 0, 200, 60, "Symbol");
+    tw(10); tw(8); tw(0); tw(0); tw(-1);
+    tdw(WS_CHILD | WS_VISIBLE | WS_GROUP | SS_ICON);
+    tb[tn++] = 0x82;
+    tb[tn++] = 0xFF; tw(0x7F02);
+    tb[tn++] = 0;
+    tb[tcnt]++;
+    D = CreateDialogIndirect(inst, (LPCSTR)tb, P, (DLGPROC)dproc);
+    h = GetWindow(D, GW_CHILD);
+    ic = (HICON)SendMessage(h, STM_GETICON, 0, 0L);
+    GetWindowRect(h, &r);
+    wsprintf(b, "%s,%d,%d", ic == LoadIcon(0, IDI_QUESTION) ? (LPSTR)"Frage" : ic ? (LPSTR)"anderes" : (LPSTR)"0",
+             r.right - r.left, r.bottom - r.top);
+    lg_raw("Symbol.Vorlage", b);
+    if (D)
+        DestroyWindow(D);
+    D = 0;
+}
+
 int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
 {
     WNDCLASS wc;
@@ -746,6 +803,7 @@ int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
     t_kind();
     t_haken();
     t_nummer();
+    t_symbol();
     FreeProcInstance(dproc);
     FreeProcInstance(eproc);
     DestroyWindow(P);

@@ -116,7 +116,7 @@ static void renew_pw(void)
     if (FAPI_FAILED(DosGetEnv("COMSPEC", cl, sizeof(cl))) || !cl[0])
         scopy(cl, "C:", sizeof(cl));
     cl[2] = 0;
-    scat(cl, "\\DOS\\DOMJOIN.EXE /RENEW /Q", sizeof(cl));
+    scat(cl, "\\DOS\\COMMAND\\DOMJOIN.EXE /RENEW /Q", sizeof(cl));
     if (DosExecPgm(cl, EXEC_SYNC) || DosQChildRC())
         out("Maschinenkennwort nicht gewechselt (DOMJOIN /RENEW).\r\n");
     kread();
@@ -224,13 +224,13 @@ static void home(void)
     if (FAPI_FAILED(DosGetEnv("COMSPEC", cl, sizeof(cl))) || !cl[0])
         scopy(cl, "C:", sizeof(cl));
     cl[2] = 0;
-    scat(cl, "\\DOS\\NET.EXE USE ", sizeof(cl));
+    scat(cl, "\\DOS\\COMMAND\\NET.EXE USE ", sizeof(cl));
     scat(cl, hdrv, sizeof(cl));
     scat(cl, " \"", sizeof(cl));
     scat(cl, unc, sizeof(cl));
     scat(cl, "\" /NOSAVE", sizeof(cl));
     if (DosExecPgm(cl, EXEC_SYNC))
-        fail("NET.EXE nicht gefunden (\\DOS).", 1);
+        fail("NET.EXE nicht gefunden.", 1);
     if (DosQChildRC())
         fail("NET USE gescheitert.", 1);
 }
@@ -242,7 +242,7 @@ static void restore(void)
     if (FAPI_FAILED(DosGetEnv("COMSPEC", cl, sizeof(cl))) || !cl[0])
         scopy(cl, "C:", sizeof(cl));
     cl[2] = 0;
-    scat(cl, "\\DOS\\NET.EXE USE /RESTORE", sizeof(cl));
+    scat(cl, "\\DOS\\COMMAND\\NET.EXE USE /RESTORE", sizeof(cl));
     DosExecPgm(cl, EXEC_SYNC);
 }
 
@@ -253,7 +253,7 @@ static void gpupdate(void)
     if (FAPI_FAILED(DosGetEnv("COMSPEC", cl, sizeof(cl))) || !cl[0])
         scopy(cl, "C:", sizeof(cl));
     cl[2] = 0;
-    scat(cl, "\\DOS\\GPUPDATE.EXE /Q", sizeof(cl));
+    scat(cl, "\\DOS\\COMMAND\\GPUPDATE.EXE /Q", sizeof(cl));
     DosExecPgm(cl, EXEC_SYNC);          /* fehlt es: nichts zu tun        */
 }
 

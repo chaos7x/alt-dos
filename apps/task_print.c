@@ -298,7 +298,7 @@ static int start_worker(void)
     }
     cmd[0] = lpath[0];
     cmd[1] = 0;
-    scat(cmd, ":\\DOS\\PRINT.EXE /WORK", sizeof(cmd));
+    scat(cmd, ":\\DOS\\" CMD_SUB "PRINT.EXE /WORK", sizeof(cmd));
     return DosExecPgm(cmd, EXEC_DETACH) ? 1 : 0;
 }
 

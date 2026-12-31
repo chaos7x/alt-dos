@@ -27,7 +27,7 @@ static char cls[NADD][8];
 static unsigned np, nadd;
 static char p_lst[] = "C:\\DOS\\SYSTEM\\PCI.LST";
 static char p_hw[] = "C:\\DOS\\SYSTEM\\HW.LST";
-static char p_set[] = "C:\\DOS\\SETUP.EXE";
+static char p_set[] = "C:\\DOS\\COMMAND\\SETUP.EXE";
 
 static void hx(char *d, unsigned v, int k)
 {

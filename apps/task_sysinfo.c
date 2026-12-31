@@ -234,8 +234,9 @@ static void p_ver(void)
     i = DosGetVersion();
     N(i >> 8);
     ch('.');
-    ch((char)('0' + (i & 0xFF) / 10));
-    ch((char)('0' + (i & 0xFF) % 10));
+    if ((i & 0xFF) < 10)
+        ch('0');
+    N(i & 0xFF);                        /* 6.10 -> 6.100 (Neben * 10)     */
     K("Betriebsart");
 #ifdef FAPI32
     S("32 Bit, Protected Mode mit Seitenverwaltung, pr\xE4" "emptiv");

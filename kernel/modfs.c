@@ -102,8 +102,10 @@ static int mod_mount_(int drive)
                                            schon in ireq.n             */
     int rc;
 
-    if (!vol[drive].start)
-        blk_invalidate();               /* CD koennte gewechselt sein  */
+    /* Diskette koennte gewechselt sein. CDs stehen nicht im Platten-Cache:
+       dafuer nicht bei jedem Oeffnen den ganzen Cache durchsuchen         */
+    if (!vol[drive].start && blk[vol[drive].blk].bsize == 512)
+        blk_invalidate();
     ireq.n = 0;
     rc = mod_call(drive, IFSM_MOUNT);
     ireq.n = n;
@@ -446,21 +448,40 @@ unsigned __far lnk_fapi(unsigned usel, unsigned op, unsigned p1, unsigned p2)
 
 /* Platz fuer eine leere Datei moeglichst am Stueck vorbereiten (DosNewSize,
    SYS fuer ATDOS.SYS); Module ohne IFSM_PREALLOC: nichts */
+void __far kf_kseg_free(unsigned sel);
+void __far kf_blk_flush(void);
+
 void __far mod_prealloc(struct ifs_file __far *f, unsigned long size)
 {
+    unsigned z;
     vol_lock(f->drive);
     f_in(f);
     ireq.pos = size;
     if (!mod_call(f->drive, IFSM_PREALLOC))
         f_out(f);
+    /* mit Nullen fuellen: ifs_setsize schreibt 512 Byte je Auftrag, und auf
+       ext3 ist jeder Auftrag eine Transaktion mit Schranken (8 MB: 40 s).
+       Hier 16 KB je Auftrag; was fehlt, und Fehler, holt ifs_setsize nach */
+    if (size > 0x8000UL && (z = kseg_alloc(0x4000UL)) != 0) {
+        while (size - f->size >= 0x4000UL &&
+               mod_write(f, f->size, z, 0, 0x4000U) == 0x4000)
+            ;
+        kf_kseg_free(z);
+    }
 }
 
-/* Sauber-Bit: on = 1 "in Benutzung" (vor dem ersten Schreiben), 0 sauber */
+/* Sauber-Bit: on = 1 "in Benutzung" (vor dem ersten Schreiben), 0 sauber.
+   Beides sofort auf die Platte wie bei FAT: "in Benutzung" vor allen
+   verzoegerten Daten, "sauber" erst nach ihnen. Blieb die Marke im Cache,
+   war HPFS nach einem harten Ende kaputt und galt als sauber (31.12.2026) */
 void __far mod_state(int drive, int on)
 {
+    if (!on)
+        kf_blk_flush();
     vol_lock(drive);
     ireq.n = (unsigned short)on;
     mod_call(drive, IFSM_STATE);
+    kf_blk_flush();
 }
 
 /* vor dem Sperren (DosOpenDrive/DosOpenDisk mit DRV_OPEN_LOCK): ein

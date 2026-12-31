@@ -6,11 +6,11 @@ FAPI-Tabelle, Gerätetreiber, Speicher, Bauen und Start von Festplatte.
 Die allgemeinverständliche Einführung steht im [README](../README.md),
 der Verlauf der Versionen in [VERSIONEN.md](VERSIONEN.md).
 
-Zweige (Stand 28.12.2026): `main` = Weiterarbeit der 386-Linie an 6.9 (was
-davon nicht im Release `v6.8.1` steckt, nennt
-[VERSIONEN.md](VERSIONEN.md)). `6.0` bis `6.8` = freigegebene Fassungen
-(neueste: `v6.8.1`; ein Push baut das jeweilige Release). `5.x` =
-Weiterarbeit der 286-Linie (freigegeben: `5.0` bis `5.8`, neueste: `v5.8`).
+Zweige (Stand 31.12.2026): `main` = Weiterarbeit der 386-Linie an 6.10 (was
+davon nicht im Release `v6.9` steckt, nennt
+[VERSIONEN.md](VERSIONEN.md)). `6.0` bis `6.9` = freigegebene Fassungen
+(neueste: `v6.9`; ein Push baut das jeweilige Release). `5.x` =
+Weiterarbeit der 286-Linie (freigegeben: `5.0` bis `5.8.2`, neueste: `v5.8.2`).
 
 ## Was läuft
 
@@ -114,6 +114,10 @@ Weiterarbeit der 286-Linie (freigegeben: `5.0` bis `5.8`, neueste: `v5.8`).
   CuteMouse-Erweiterung. Die rechte Taste öffnet in den eigenen Programmen,
   in Eingabefeldern und auf Titelleisten ein Kontextmenü
   (`docs/GUI-NATIV.md` „Mausrad und rechte Maustaste“)
+- Freie Maus in virtuellen Maschinen (6.10): Unter VMware, QEMU und Proxmox
+  wandert der Zeiger ohne Fangen zwischen AT-DOS und dem übrigen Bildschirm,
+  ohne Einstellung; nur DOS-Programme in Grafik im Vollbild fangen ihn wie
+  bisher (`docs/TREIBER.md` „Freie Maus“; geprüft in QEMU, nicht in VMware)
 - Grafische Oberfläche mit Windows-3.x-Programmen (6.x, erster Stand):
   `GUI Programm.EXE` startet die Oberfläche in einer Grafiksitzung (VGA
   640×480×16) und darin ein Win16-Programm. Seit 6.8 genügt in CMD der
@@ -180,7 +184,7 @@ Weiterarbeit der 286-Linie (freigegeben: `5.0` bis `5.8`, neueste: `v5.8`).
   einstellbarer MIDI-Mapper und Klangbank der AWE32/64 (6.8, Systemsteuerung), MCI
   (waveaudio mit record/save, sequencer, cdaudio, avivideo mit AVI in
   RLE8, MS Video 1 und Cinepak samt Ton, 6.6) und mmio, MSVIDEO (DrawDib,
-  Video für Windows 1.1; seit 6.8 mit Dekompressoren IC* und MCIWnd) – Medienwiedergabe und
+  Video für Windows 1.1; seit 6.8 mit Dekompressoren IC* und MCIWnd) – Medienplayer und
   Klangrecorder aus Windows 3.1 spielen;
   DLLs zur Laufzeit mit LibEntry, LZEXPAND, VER – die Systemsteuerung aus
   Windows 3.1 öffnet alle Bereiche; TrueType-Schriften mit eigenem
@@ -228,6 +232,10 @@ Weiterarbeit der 286-Linie (freigegeben: `5.0` bis `5.8`, neueste: `v5.8`).
 - Seit 6.8 liegt die Win16-Schicht in `\DOS\SYSTEM\WIN16.DLL` und wird erst
   mit dem ersten Windows-Programm geladen; wer nur eigene Programme benutzt,
   spart rund 300 KB (`docs/GUI-WIN16.md` „WIN16.DLL“)
+- Programme der 7.x (6.10): FAPI32-Programme (ELF, 32 Bit) starten
+  unverändert ab einem 386, auch mit Fenstern. `FAPI32S.EXE` (Text) und
+  `FAPI32W.EXE` (Fenster) bilden dafür Kernelaufrufe und Anzeigedienst der 7.x
+  nach (`docs/FAPI32S.md`)
 - Win32s, Stufe W4 und Netz (6.8): 32-Bit-Windows-Programme (PE) laufen über
   `WIN32S.DLL` und die eigene `KERNEL32.DLL` in einem eigenen, geschützten
   64-MB-Fenster, mit Ausnahmebehandlung und TLS; dazu USER32, GDI32,
@@ -381,7 +389,7 @@ Weiterarbeit der 286-Linie (freigegeben: `5.0` bis `5.8`, neueste: `v5.8`).
   eigene Entwürfe, FX-Prozesse): Zifferblatt mit drei Zeigern und Datum
   (ohne Flackern über ein Speicherbild), Taschenrechner mit Dezimal-
   arithmetik ohne Gleitkomma (36 Stellen, 12 hinter dem Komma; Maus und
-  Tastatur; Punkt vor Strich und Klammern, abschaltbar, x^y, Wurzel, 1/x,
+  Tastatur; Punkt vor Strich und Klammern, x^y, Wurzel, 1/x,
   Prozent, Speicher, Zwischenablage; seit 6.8 Ansicht „Wissenschaftlich“:
   Winkelfunktionen samt Umkehrung in Grad/Bogenmaß/Neugrad, ln, log, e^x,
   10^x, gebrochene Potenzen, n! bis 24, Mod, Int, Hex/Okt/Bin mit 32 Bit
@@ -443,11 +451,19 @@ Weiterarbeit der 286-Linie (freigegeben: `5.0` bis `5.8`, neueste: `v5.8`).
   von Windows 3.1, FX-Prozess, Gruppe Zubehör): WAV öffnen, abspielen,
   aufnehmen (Audio-FAPI, 11025 Hz/8 Bit/mono, bis 512 KB), vor/nach der
   Stelle löschen, lauter/leiser/umkehren, speichern; `docs/MULTIMEDIA.md`
-- Medienwiedergabe (`MEDIA.EXE`, 6.6, eigener Entwurf, FX-Prozess,
-  Gruppe Zubehör, Diskette 5): Videos (AVI), Klänge (WAV), MIDI und
-  Audio-CDs über MCI, Leiste zum Springen, Spielen/Pause/Stopp,
-  Wiederholen; Videos im eigenen Fenster; `MEDIA Datei` spielt gleich;
-  `docs/MULTIMEDIA.md` Stufe 4
+- Medienplayer (`PLAYER.EXE`, 6.10, eigener Entwurf, FX-Prozess, Gruppe
+  Zubehör, Diskette 8), ersetzt die Medienwiedergabe `MEDIA.EXE` der 6.6
+  bis 6.9: MPEG-1-Filme (`.MPG`, Video-CD), AVI mit DivX 3, MS-MPEG4 v2,
+  Cinepak, Video 1, RLE oder unkomprimiert, Musikdateien (MP3, M4A, FLAC, WAV
+  usw.), MIDI (`.MID`, `.RMI`) und Audio-CDs; Vollbild, Einzelbild vor und
+  zurück; von der Setup-CD außerdem MP4, MOV, MKV und WebM mit MPEG-4, MPEG-2, VP8, VP9,
+  ProRes, DV und vielen anderen Bildformaten, H.264 und HEVC nur aus dem eigenen Bau
+  (`AVPAT=1`, Patente, `docs/CODEC-AVV.md`; eigene Module `docs/CODEC-BAUEN.md`); Timecode, Sprung auf Zeit oder Bild, Lautstärke, Codec-Informationen, Dekoder mit MMX; `PLAYER Datei` bzw.
+  `PLAYER cdda:` spielt gleich; `docs/MEDIEN.md`
+- Vorschaubilder von Filmen im Datei-Manager (6.10): Feld unter dem
+  Verzeichnisbaum, geholt von `THUMB.EXE` im Hintergrund, abschaltbar; liest
+  gebremst, solange ein Film mit Ton läuft;
+  `docs/MEDIEN.md` „Vorschaubilder“
 - Druck-Manager (`PRINTMAN.EXE`, 6.6, eigener Entwurf nach dem Vorbild
   von Windows 3.1, FX-Prozess): Warteschlange von PRINT je Anschluss mit
   Drucker (Standarddrucker mit „(Standard)“) und Zustand
@@ -738,7 +754,8 @@ Weiterarbeit der 286-Linie (freigegeben: `5.0` bis `5.8`, neueste: `v5.8`).
   (`IFS=EXFAT.IFS`). Seit 6.7 (21.12.2026) aufgeteilt wie bei OS/2:
   `USBD.SYS` (USB-Kern, Hubs), Host-Treiber `UHCI.SYS`, `OHCI.SYS`,
   `EHCI.SYS` (USB 2.0, langsame Geräte an den Begleiter, seit 6.9 auch
-  hinter USB-2.0-Hubs; ungeprüft), Klassentreiber
+  hinter USB-2.0-Hubs; ungeprüft) und seit 6.10 `XHCI.SYS` (USB 3, auch in
+  VMware und Proxmox; geprüft in QEMU, 31.12.2026), Klassentreiber
   `USBSTOR.SYS` (Sticks), `USBHID.SYS` (USB-Tastatur und -Maus),
   `USBSER.SYS` (USB-seriell-Adapter mit FTDI-Chip als COM5 aufwärts,
   23.12.2026) und `USBPRINT.SYS` (USB-Drucker mit PCL oder PostScript als
@@ -834,6 +851,12 @@ Weiterarbeit der 286-Linie (freigegeben: `5.0` bis `5.8`, neueste: `v5.8`).
   Vorgabe neuer Proxmox-VMs („VirtIO SCSI“ und „VirtIO SCSI single“):
   Platten, Wechselplatten und CD-ROMs, Suche über Ziele und LUNs, je
   Controller eine Sperre, Start und Installation über SETUP.
+  Die übrigen SCSI-Controller von QEMU, Proxmox und VMware (6.10):
+  `PVSCSI.SYS` (VMware Paravirtual), `MPTSCSI.SYS` (LSI Logic Parallel und
+  SAS), `MEGASAS.SYS` (MegaRAID SAS); je bis zu vier Controller, `/NOIRQ`,
+  SETUP erkennt sie (`docs/TREIBER.md`, geprüft in QEMU).
+  `NVME.SYS` (6.10) für NVMe-SSDs und die NVMe-Platte der VMs: bis zu vier
+  Controller, `/NOIRQ`, Setup und Start über das BIOS (ebenda, geprüft in QEMU).
   `VIOSER.SYS` (6.6) für virtio-serial mit den benannten Ports, darauf
   der Gastagent `QEMUGA.EXE` (`RUN=` in CONFIG.SYS) für Proxmox/QEMU:
   IP-Adressen in der Übersicht, Herunterfahren und Neustart über die
@@ -991,6 +1014,8 @@ Weiterarbeit der 286-Linie (freigegeben: `5.0` bis `5.8`, neueste: `v5.8`).
   vorhanden“, der Kernel meldet den Zugriff über FAPI_SEGCTL `SEG_NPHND`);
   Excel 5 mit 4 MB in 12 statt 18 s bis zur Mappe. `SET GUILAZY=0` lädt
   wieder alles beim Start
+  Lässt sich ein Segment nicht lesen (CD entfernt), fragt die Oberfläche
+  Wiederholen/Abbrechen; Abbrechen beendet nur das Programm (31.12.2026)
 - Win16: Code verwerfen wie Windows (DISCARDABLE) – bei Speichermangel gibt
   der Kernel kalte Codesegmente ganz frei statt sie auszulagern, der
   nächste Aufruf lädt sie neu aus der EXE (FAPI_SEGCTL `SEG_DISCARD`)
@@ -1154,6 +1179,14 @@ Weiterarbeit der 286-Linie (freigegeben: `5.0` bis `5.8`, neueste: `v5.8`).
   Auflösungen bis 1920×1080. SETUP erkennt sie über die PCI-Kennung.
   Geprüft in QEMU, in VMware selbst noch nicht. Einstellungen der VM in
   `docs/VMWARE.md`, Einzelheiten in `docs/TREIBER.md`
+- VMware-Werkzeuge (6.10, 31.12.2026): `DEVICE=VMTOOLS.SYS` und
+  `RUN=VMTOOLS.EXE` übernehmen die Uhrzeit vom Wirt (auch nach dem Aufwachen),
+  schalten sauber aus und starten neu, teilen die Zwischenablage (Text, 16 KB)
+  und passen die Auflösung der Oberfläche dem Fenster an; VMware erfährt
+  IP-Adressen und Rechnernamen. Schalter `/NOTIME`, `/NOPOWER`, `/NOCLIP`,
+  `/NORES`, `/NOINFO`, `/V`. SETUP trägt beides ein, wenn es VMware
+  erkennt. Geprüft in QEMU mit nachgebauter Gegenstelle, in VMware
+  selbst nur das Ausschalten (`docs/VMWARE.md`)
 - Grafik-DDI (6.6, 17.12.2026): eine feste, versionierte Schnittstelle
   für alle 2D-Treiber – Programme rufen DosDevIOCtl an `DISPLAY$`, der
   Kernel reicht an den angemeldeten Grafiktreiber weiter; `DDI_INFO`
@@ -1545,7 +1578,7 @@ Weiterarbeit der 286-Linie (freigegeben: `5.0` bis `5.8`, neueste: `v5.8`).
   Seite, `AUTOEXEC.BAT`, `.BAT` und `SHELL=` gehören der DOS-Box.
   `RUN=Programm [Argumente]` (bis acht Zeilen) startet wie bei OS/2
   Dienste losgelöst beim Start – ohne Tastatur, Ein- und Ausgaben nach
-  NUL, ohne Pfad im Stamm, in `\DOS` und `\DOS\SYSTEM` gesucht; sie
+  NUL, ohne Pfad im Stamm, in `\DOS\COMMAND`, `\DOS` und `\DOS\SYSTEM` gesucht; sie
   erscheinen in `TASKMAN /L` (z. B. `RUN=PRINT.EXE /WORK`)
 - Der Befehlsinterpreter heißt `CMD.EXE` (bis 6.0 `COMMAND.EXE`), wie bei
   OS/2 und NT – `COMMAND.COM` gehört der DOS-Box. Eine alte CONFIG.SYS mit
@@ -1779,7 +1812,7 @@ Weiterarbeit der 286-Linie (freigegeben: `5.0` bis `5.8`, neueste: `v5.8`).
   wie DOOM.EXE). 7-Zip liest die Archive. Nur
   neue Archive (`-y` überschreibt), noch kein gepackter Kopf
 - Kleine Werkzeuge nach Linux (6.8, 27.12.2026, Auswahl des Nutzers, eigener
-  Code, Setup-Diskette 7 (WATCH 8); bis auf STAT, WATCH und LSPCI gebunden, laufen also
+  Code, Setup-Diskette 7 (WATCH 5); bis auf STAT, WATCH und LSPCI gebunden, laufen also
   auch unter MS-DOS; `Befehl /?` zeigt die Schalter):
   `FILE` nennt die Art von Dateien nach ihrem Inhalt (Programme samt
   Zielsystem, Archive, Bilder mit Maßen, Klänge, Texte samt Zeichensatz und
@@ -2007,7 +2040,7 @@ Weiterarbeit der 286-Linie (freigegeben: `5.0` bis `5.8`, neueste: `v5.8`).
   dann die volle Größe vorab mit DosNewSize reservieren – FAT, HPFS und
   exFAT suchen dafür einen freien Lauf (`IFSM_PREALLOC`), ext belegt wie
   bisher. SETUP ruft SYS vor allen anderen Dateien; mit `/A` zusätzlich alle Programme aus
-  `\DOS`, die DOS-Box (`\DOS\MDOS`), die Klangbänke
+  `\DOS` und `\DOS\COMMAND`, die DOS-Box (`\DOS\MDOS`), die Klangbänke
   (`\DOS\SYSTEM\SFBANK`), die Schriften (`\DOS\FONTS`), eine alte
   `\DOS\GUI` und `\DEMO` – vollständige Installation. Was Win16-Programme
   in `\DOS` und `\DOS\SYSTEM` abgelegt haben (DLL, DRV, TTF, FON, HLP …
@@ -2252,7 +2285,7 @@ Weiterarbeit der 286-Linie (freigegeben: `5.0` bis `5.8`, neueste: `v5.8`).
   jedes weitere läuft ohne neuen Start; endet der Befehlsinterpreter, wird
   ihr Speicher frei (seit 6.9 nur, was die Programme benutzen, mit COMMAND.COM ≈ 250 KB, vorher ≈ 750 KB); MEM zeigt ihn als „DOS-Boxen“. In der Box
   sind A:/B: die Disketten von AT-DOS (das Startabbild braucht sie nach dem
-  Start nicht mehr), PATH ist `X:\DOS\MDOS;X:\DOS` (X: = Startlaufwerk;
+  Start nicht mehr), PATH ist `X:\DOS\MDOS;X:\DOS\COMMAND` (X: = Startlaufwerk;
   `\DOS\MDOS` ist wie `\OS2\MDOS` bei OS/2 das Verzeichnis der DOS-Seite,
   dort liegen auch COMMAND.COM und das MEM von FreeDOS, das XMS, EMS und
   UMB der Box zeigt), die interaktive Box führt `X:\AUTOEXEC.BAT`
@@ -2703,9 +2736,9 @@ Fehlerwerten und Beispielen: `docs/FAPI-REFERENZ.md`.
 | 100 | DosGetResource | Ressource eines NE-Moduls (6.4, wie OS/2 1.x): BX = Modulkennung (0 = eigenes Programm, sonst von DosGetModHandle bzw. AX beim DLL-Start), CX = Typ, DX = Kennung (je als Zahl) -> neues Segment mit den Daten (DosFreeSeg gibt es frei), FFFFh = nicht da |
 | 101 | DosGetModHandle | Kennung einer DLL des eigenen Programms (6.4): BX = Name ohne `.DLL` -> Kennung, 0 = nicht geladen |
 | 102 | DosSegCtl (intern) | Segmente für einen Lader im Ring 3 (GUI): BX = 0 Datensegment CX wird Code (gleicher Selektor), 1 zurück zu Daten, 2 Größe ändern (CX = Segment, DX = Größe, Inhalt bleibt), 3 Handler für INT n aus dem Programm (CX:DX, Stapel: n, IP, CS, FLAGS), 4 Handler für #NP auf ein Segment mit P = 0 (CX:DX, Stapel: Selektor, IP des Befehls, CS, FLAGS – IRET wiederholt ihn), 5 Segment CX auf „nicht vorhanden“ (0/1 setzen P wieder), 6 Codesegment CX verwerfbar (der Kernel gibt es bei Speichermangel frei, der #NP-Handler lädt es neu), 7 `SEG_ALIAS` (CX = Selektor → neuer Alias-Eintrag), 8 `SEG_GETDESC`/9 `SEG_SETDESC` (CX = Selektor, DX = `struct fapi_segdesc`: Basis roh, Grenze, Zugriff; Setzen nur auf Alias-Einträgen, Bereich muss in eigenen Segmenten liegen), 10 `SEG_NEWSEL` (CX = Anzahl → Selektoren ohne Speicher), 11 `SEG_HUGE` (CX:DX = Größe → erster von n Selektoren im Abstand 8), 12 `SEG_XCPTHND` (DX = `struct fapi_xcpt_reg`: Handler und eigener Stapel für Ausnahmen aus Ring 3, die sonst den Prozess beenden; SS:SP zeigt dann auf `struct fapi_xcpt_info`, danach ist er aus – CX = 0 schaltet ab), 13 und 14 frei (bis 6.7 `SEG_SEL40`, `SEG_OS2ENV`), 15 `SEG_FRESH` (CX = eigenes Datensegment: Inhalt verwerfen, Seiten frei, beim nächsten Zugriff genullt; Zusage bleibt, seit 24.12.2026), 16 `SEG_PTRHND` (CX:DX = Handler der Oberfläche für den Mauszeiger, während ein Win16-Programm rechnet; Stapel: 0, IP, CS, FLAGS – seit 24.12.2026), 17 `SEG_W32WIN` (CX = Plätze zu 64 KB → flacher Code-, flacher Daten- und 16-Bit-Selektor eines Win32-Fensters, `docs/WIN32S.md`), 18 `SEG_W32MEM` (CX = flacher Datenselektor, DX = `struct fapi_w32mem`: Seiten darin belegen, freigeben, Zugriff ändern oder prüfen, seit 26.12.2026 mit `W32M_SEG` ein 16-Bit-Datenselektor darauf, `W32M_*`), 19 `SEG_GPHND` (CX:DX = Handler für #GP aus 16-Bit-Code, Stapel: Fehlercode, IP des Befehls, CS, FLAGS; CX = 1 aus dem Handler: nicht zuständig, seit 25.12.2026) und 20 `SEG_W32TICK` (CX:DX = 32-Bit-Adresse, 0 aus: rechnet der Prozess in 32-Bit-Code eines Fensters, macht der Takt höchstens 25-mal je Sekunde dort weiter; Stapel: EIP, CS, EFLAGS, zurück mit IRETD, seit 26.12.2026) |
-| 103 | DosLoadModule/DosFreeModule/DosGetProcAddr/DosGetModName | DLLs zur Laufzeit (6.5, wie OS/2 1.x, auch für FX-Programme): BX = 0 laden (CX = Name, ohne Pfad gesucht im aktuellen Verzeichnis, Verzeichnis des NE-Programms, `\DOS\SYSTEM`, `\DOS`; DX = Wort für die Kennung; Start-Routinen laufen vor der Rückkehr, Fehler dort -> FFFBh), 1 freigeben (CX = Kennung, gezählt), 2 Einsprung (CX = `struct fapi_procaddr`: Ordinalzahl oder Name -> Selektor:Offset), 3 Pfad (CX = Kennung, DX = Puffer; Kennung 0 = das eigene NE-Programm, 6.6 – GUI.EXE lädt damit verworfene eigene Codesegmente nach) |
+| 103 | DosLoadModule/DosFreeModule/DosGetProcAddr/DosGetModName | DLLs zur Laufzeit (6.5, wie OS/2 1.x, auch für FX-Programme): BX = 0 laden (CX = Name, ohne Pfad gesucht im aktuellen Verzeichnis, Verzeichnis des NE-Programms, `\DOS\SYSTEM`, `\DOS`; DX = Wort für die Kennung; Start-Routinen laufen vor der Rückkehr, Fehler dort -> FFFBh), 1 freigeben (CX = Kennung, gezählt), 2 Einsprung (CX = `struct fapi_procaddr`: Ordinalzahl oder Name -> Selektor:Offset), 3 Pfad (CX = Kennung, DX = Puffer; Kennung 0 = das eigene Programm, bei NE seit 6.6, bei FX seit 6.10 – GUI.EXE lädt damit verworfene eigene Codesegmente nach) |
 | 104 | DosCreateSem/DosOpenSem/DosCloseSem/DosSemSet/DosSemClear/DosSemWait/DosSemSetWait/DosSemRequest/DosMuxSemWait | Semaphoren (6.5, wie OS/2 1.x): BX = 0 anlegen, 1 öffnen (DX = `\SEM\name`), 2 schließen, 3 setzen, 4 freigeben, 5 warten, 6 setzen + warten, 7 nehmen (Besitzer mit Zähler; 1 = Vorbesitzer endete ohne Freigabe), 8 auf eine von bis zu 16 warten; CX = `struct fapi_sem` (Kennung, Frist in ms) bzw. `struct fapi_muxsem`. RAM-Semaphore = Fernzeiger auf ein Doppelwort im eigenen Speicher, Systemsemaphore = Kennung aus Anlegen/Öffnen (32 im System). Frist abgelaufen FFF6h, Signal steht an FFF1h |
-| 105 | DosAllocShrSeg/DosGetShrSeg/DosGiveSeg | gemeinsame Segmente (6.5, wie OS/2 1.x): BX = 0 anlegen (CX = Größe, 0 = 64 KB; DX = `\SHAREMEM\name` oder 0 = ohne Namen), 1 holen (DX = Name), 2 einem anderen Task geben (CX = Selektor, DX = Task) -> Selektor (bei 2: der im anderen Task gilt). Jeder Task hat seinen eigenen Selektor, DosFreeSeg/Programmende gibt ihn ab, der letzte den Speicher; 32 im System |
+| 105 | DosAllocShrSeg/DosGetShrSeg/DosGiveSeg | gemeinsame Segmente (6.5, wie OS/2 1.x): BX = 0 anlegen (CX = Größe, 0 = 64 KB; DX = `\SHAREMEM\name` oder 0 = ohne Namen), 1 holen (DX = Name), 2 einem anderen Task geben (CX = Selektor, DX = Task) -> Selektor (bei 2: der im anderen Task gilt). Jeder Task hat seinen eigenen Selektor, DosFreeSeg/Programmende gibt ihn ab, der letzte den Speicher; im System 32 mit Namen und (seit 6.10) 192 ohne |
 | 107 | DosCreateThread/DosExitThread/DosSuspendThread/DosSuspendThreadReq/DosResumeThread/DosThreadSelf/DosThreadState | Threads (6.5, wie OS/2 1.x): BX = 0 anlegen (CX = `struct fapi_thread`: Einsprung, Stapel, DS) -> Nummer, 1 eigenen Thread beenden (der erste beendet den Prozess), 2 eigene Nummer, 3 Zustand (CX = Nummer), 4 anhalten, 5 fortsetzen, 6 (6.8) anhalten, sobald der laufende Aufruf fertig ist. Ein Thread belegt einen Taskplatz |
 | 108 | DosCreateQueue/DosOpenQueue/DosCloseQueue/DosWriteQueue/DosReadQueue/DosPeekQueue/DosPurgeQueue/DosQueryQueue/DosQueue | Warteschlangen (6.5, wie OS/2 1.x): BX = 0 anlegen (DX = `\QUEUES\name`, `order` FIFO/LIFO/PRIORITY), 1 öffnen, 2 schließen (der Besitzer löscht sie), 3 schreiben (`request`, `len`, `data` als Fernzeiger, `prty` 0–15), 4 lesen (`elem` 0 = erster, sonst der von PEEK gezeigte; `ms` warten, 0 = nicht, FFFFFFFFh = ewig), 5 ansehen, 6 leeren, 7 Zahl der Einträge; CX = `struct fapi_queue`. Lesen und Leeren nur der Besitzer, höchstens 24 Schlangen (bis 6.6 16) zu 64 Einträgen |
 | 109 | DosSetPrty/DosGetPrty | Prioritäten (6.5, wie OS/2 1.x): BX = 0 setzen (CX = `struct fapi_prty`: Bereich Prozess/Prozessbaum/Thread, Klasse 1 Leerlauf, 2 normal, 3 zeitkritisch, 0 = bleibt, Stufe ± 31, Kennung FFFFh = eigener Thread), 1 abfragen -> Klasse << 8 \| Stufe. DOS-Boxen bleiben normal |
@@ -3013,7 +3046,7 @@ IRQ, DMA, PCI-Ort; seit 17.12.2026 alle Treiber, `docs/DDI.md`),
 Laufwerken nichts offen ist, kein Programm dort sein aktuelles Laufwerk
 hat, kein SUBST/JOIN darauf zeigt und (beim Tontreiber) kein Programm
 spielt. Entladen lassen sich heute fast alle Treiber und die
-IFS-Module; die USB-Treiber (USBD, UHCI, OHCI, EHCI, USBSTOR, USBHID,
+IFS-Module; die USB-Treiber (USBD, UHCI, OHCI, EHCI, XHCI, USBSTOR, USBHID,
 USBSER), EMU387, VEGA und VCGA lehnen ab. Beim nächsten Laden bekommen die Laufwerke
 wieder die freien Buchstaben. In `LINUX.MAC` heißen die drei `modprobe`,
 `lsmod` und `rmmod`.
@@ -3111,7 +3144,7 @@ ein Wechsel wird wie bei der Diskette erkannt (Partition 4 der ZIP-
 Disketten und Medien ohne Partitionstabelle gehen beide) – ebenso am
 Adaptec/BusLogic (`AHA154X.SYS`) und am Trantor T130B (`NCR5380.SYS`).
 `MOUSE.SYS` sucht eine PS/2-Maus (IRQ 12), dann eine serielle (Microsoft,
-Logitech mit dritter Taste) an COM1/COM2, zuletzt die Busmaus (Microsoft InPort an 23Ch/238h, Logitech an 23Ch; IRQ wird gesucht, `/IRQ:n` legt ihn fest) (`/PS2`, `/COM1`, `/COM2`, `/BUS` legt fest), seit 6.8 mit Mausrad (`/NOWHEEL` ohne), und meldet ihre Bewegungen
+Logitech mit dritter Taste) an COM1/COM2, zuletzt die Busmaus (Microsoft InPort an 23Ch/238h, Logitech an 23Ch; IRQ wird gesucht, `/IRQ:n` legt ihn fest) (`/PS2`, `/COM1`, `/COM2`, `/BUS` legt fest), seit 6.8 mit Mausrad (`/NOWHEEL` ohne), seit 6.10 frei beweglich in virtuellen Maschinen (`/NOVM` ohne), und meldet ihre Bewegungen
 dem Kernel; Programme lesen sie über MouOpen/MouReadEvent, der Zeiger ist
 eine invertierte Textzelle (`\DEMO\MOUSETST.EXE` zeigt die Ereignisse).
 In Sitzungen ohne eigenes Mausprogramm arbeitet die Maus wie gpm unter
@@ -3129,7 +3162,7 @@ Abschnitten (Interrupt je Abschnitt); sucht an
 MIDI über einen MPU-401 (330h, `/M:300` legt fest) – auch auf Karten ohne
 Sound Blaster. Seit 6.8 gibt es dazu `WSS.SYS` (Windows Sound System),
 `PAS16.SYS` (Pro Audio Spectrum 16/Plus), `ESS.SYS` (ESS ES688/ES1688 mit
-16 Bit) und `GUS.SYS` (Gravis Ultrasound, auch MAX), auf Diskette 4 bzw. 1 (ESS, GUS);
+16 Bit) und `GUS.SYS` (Gravis Ultrasound, auch MAX), auf Diskette 4 bzw. 5 (ESS, GUS, seit 6.10);
 seit 6.9 für PCI `ES137X.SYS` (Ensoniq AudioPCI, Sound Blaster PCI 64/128),
 `AC97.SYS` (Ton auf der Hauptplatine, Intel) `HDA.SYS` (HD Audio),
 `CMI8X38.SYS` (C-Media CMI8338/8738), `SOLO1.SYS` (ESS Solo-1), `AWE64D.SYS`
@@ -3144,13 +3177,14 @@ MP2 über den 32-Bit-Dekoder `\DOS\SYSTEM\MP3.COD` (`/H` halbe Abtastrate,
 `/M` Mono, `/T` Rechenzeit messen, `docs/CODEC.md`), ebenso M4A (AAC-LC,
 ALAC), AAC, FLAC, Ogg Vorbis, Opus und WMA 1/2 über `\DOS\SYSTEM\AV.COD` (libavcodec aus
 FFmpeg 8.0, LGPL-2.1+, braucht einen 486 mit Koprozessor, flüssig ab
-Pentium, `docs/CODEC-AV.md`). Beide spielt auch die Medienwiedergabe, mit
+Pentium, `docs/CODEC-AV.md`). Beide spielt auch der Medienplayer, mit
 Zeit und Springen. Welche Dateileser (`*.RDR`) und Dekoder (`*.COD`) es
 gibt, zeigt und ändert `CODECS` (`/ADD`, `/OFF`, `/DEL`; Registry
 `…\Control\MediaCodecs`, `docs/CODEC.md` „Codec-Dienst“). Verdichtete
 WAV-Dateien (MS- und IMA-ADPCM, A-law, u-law, MP3) spielen beide ebenso
 (`WAVE.COD`), auch WAV und AIFF mit PCM bis 32 Bit und Gleitkomma, bis
-acht Kanäle und über 48 kHz (ausgegeben wird 16 Bit Stereo); Win16-Programme bekommen dieselben Dekoder über den Audio
+acht Kanäle und über 48 kHz (ausgegeben wird 16 Bit Stereo), dazu seit 6.10
+den Ton von Filmen (`.MPG`, `MPEG.RDR`; `.AVI`, `AVI.RDR`, auch AC-3, `docs/MEDIEN.md`); Win16-Programme bekommen dieselben Dekoder über den Audio
 Compression Manager (`MSACM.DLL`, nur dekodieren). Dieselben Formate
 nehmen auch der Ton von AVI-Videos, `waveOut`, MCI und die Systemklänge
 (`WAVEDEC.DLL`), und die Systemsteuerung verwaltet die Module mit dem Symbol
@@ -3233,8 +3267,12 @@ maßgeblich sind die Listen in build.sh):
 | 4 `atdos-fd4.img` | Schriften der Oberfläche, WINHELP, TASKMGR, weitere Werkzeuge (REG, SED …), weitere Netzkarten, VirtIO-Dienste, MGA |
 | 5 `atdos-fd5.img` | TCPIP und Netzprogramme, USB, exFAT, W32/CIRRUS/S3VIRGE/MACH64, EMU387, PCMCIA, ECC, VNE2000, NetBIOS, OS/2-DLLs, GW-BASIC, NOTEPAD (seit 22.12.2026), übrige GUI-Programme |
 | 6 `atdos-fd6.img` | seit 23.12.2026 (Platz für die englischen Texte): PROGMAN, BACKUP/RESTORE, Domänenanmeldung (LOGON, KINIT), DIG, COREFONT, Systemklänge, seit 6.9 SNTP und UPTIME; seit 6.8 WIN16.DLL, seit 6.9 W16PROC |
-| 7 `atdos-fd7.img` | seit 26.12.2026 (6.8, die anderen waren voll): Zubehör der Oberfläche – WRITE, RECORDER, CALENDAR, TERMINAL, CHARMAP, SOL, CLIPBRD, PACKAGER, CTLMIDI, CTLAWE, die Hilfe ATDOSDE.HLP/ATDOSEN.HLP; dazu DISKMAN und DEVMGR |
+| 7 `atdos-fd7.img` | seit 26.12.2026 (6.8, die anderen waren voll): Zubehör der Oberfläche – WRITE, RECORDER, CALENDAR, TERMINAL, CHARMAP, SOL, CLIPBRD, PACKAGER, CTLMIDI, CTLAWE, die Hilfe ATDOSDE.HLP/ATDOSEN.HLP; dazu DISKMAN und DEVMGR, seit 6.10 `VMTOOLS.SYS` und `VMTOOLS.EXE` |
 | 8 `atdos-fd8.img` | seit 29.12.2026 (6.9, die anderen waren voll): `S3.SYS` und `S3.GDR` für die älteren S3-Karten, `VMSVGA.SYS`, `TDFX.SYS` und `TDFX.GDR` für 3dfx; von den anderen herüber, damit dort wieder Platz ist: Ton und Medien (PLAY, MIXER, SOUNDREC, CDPLAYER, MEDIA, CODECS, CTLCODEC, die Dekoder), SSH-Server, CURL, TCPDUMP, WHOIS, NC, WATCH, POPUP, DOMJOIN, GPUPDATE, Kartei, Reversi, Minesweeper; Neues hierher |
+| `\DISK9` | keine Diskette, nur auf der Setup-CD (6.10, 31.12.2026): die Bild- und Tondekoder aus libavcodec und die Leser für MP4, MKV, FLV, TS, WMV, Ogg, RealMedia und MXF (rund 8 MB, `docs/CODEC-AVV.md`); SETUP kopiert sie ab 486 mit Koprozessor und genug Platz |
+
+In der 6.10 umgezogen, weil `ATDOS.SYS` und die Medienteile wuchsen: `TREE.EXE`
+auf Diskette 2, `WHOIS.EXE` auf 7 (mit `VMTOOLS` auf 5), `AVI.RDR` auf 4.
 
 Alle tragen im Stamm `SETUP.ID` (Nummer, belegte KB je Diskette –
 so viele Zahlen, wie es Disketten gibt; SETUP fragt sie der Reihe nach ab;
@@ -3308,11 +3346,18 @@ danach liest der Kernel die CD mit IDE.SYS (bzw. AHCI/SCSI) und
 den Platten (meist D:), die Platte wird C:, TEMP zeigt auf C:, ohne
 Auslagerungsdatei. Wie bei NT: ist die Platte schon startfähig (aktive
 Partition, Startsektor mit 55AAh), fragt die CD „Zum Starten von CD eine
-Taste drücken“ und startet nach 5 s von der Platte – eine frisch mit
+Taste drücken“ und startet nach 5 s von der Platte – eine Platte ohne
+Startcode (MBR oder aktive Partition, etwa von Linux angelegt) zählt nicht
+als startfähig (31.12.2026), eine frisch mit
 FDISK angelegte, leere Partition startet ohne Rückfrage wieder von CD.
 Eine USB-Tastatur geht seit 27.12.2026 an dieser Abfrage (über das BIOS)
 und im Setup von der CD (`docs/USB.md` „USB-Tastatur beim Start der
 Setup-CD“).
+Seit 6.9 darf das CD-Laufwerk auch an einem PCI-SCSI-Controller hängen, wie
+in VMs üblich: `CONFIG.SYS` der CD nennt deren Treiber mit
+`BASEDEV=/PCI:Hersteller:Gerät,... NAME.SYS`, geladen wird nur, was da ist
+(`docs/NOTSTART.md` „BASEDEV=“). Vorher hielt der Start dort mit
+„Startpartition nicht gefunden“ an.
 Startet der Rechner zuerst von der Platte (Award-BIOS des P3B-F in
 Vorgabe), meldet der MBR dann „Kein Betriebssystem“; SETUP weist vor FDISK
 darauf hin, das CD-Laufwerk im BIOS nach vorn zu stellen (INT 18h aus dem
@@ -3340,7 +3385,8 @@ Nutzer gemeldet – vorher wartete die Seite trotz des Textes endlos auf
 EINGABE); von Disketten wartet es weiter, bis die Diskette heraus ist.
 Das Abbild baut `tools/mkiso.py` (eigener Code, ISO 9660 Stufe 1 plus
 Joliet für lange Namen, Boot-Katalog; die CI braucht kein weiteres
-Paket). SETUP gehört seitdem zu den Programmen mit langen Namen
+Paket; seit 31.12.2026 mit 300 KB Auslauf hinter den Daten, damit niemand
+beim Vorauslesen hinter das Ende greift). SETUP gehört seitdem zu den Programmen mit langen Namen
 (`LFNAPPS`) – vorher kam z. B. `SHA256SUM.EXE` von Diskette wie von CD
 als `SHA256~1.EXE` auf die Platte.
 Geprüft: QEMU (SeaBIOS) und 86Box P3B-F (Award, ATAPI-CD am zweiten
@@ -3426,7 +3472,7 @@ was in der `CONFIG.SYS` zwischen den Marken steht – eigene Zeilen
 außerhalb bleiben, die alte Fassung wird `CONFIG.BAK`; eigene Schalter
 an gefundenen Treibern bleiben. Ohne Marken (CONFIG.SYS vor 6.6) stellt
 es um wie beim Aktualisieren. Von einer SYS-Installation ohne SETUP.EXE:
-`A:\DOS\SETUP /HW` (arbeitet auf dem Startlaufwerk). Seit 6.9 lädt es die
+`A:\DOS\COMMAND\SETUP /HW` (arbeitet auf dem Startlaufwerk). Seit 6.9 lädt es die
 neuen Treiber gleich, siehe „Laden ohne Neustart“.
 Geprüft in QEMU (Setup von den Disketten mit RTL8139 bzw. NE2000 am ISA-Bus,
 vorbelegtes Protokoll mit hängendem NE2000: ausgelassen und gemeldet,
@@ -3488,7 +3534,8 @@ wie `DEVLOAD` alles, was darin neu aktiv ist, in der Reihenfolge des Starts
   Zeile weiter vorn steht, ein anderer Treiber macht dafür Platz.
 
 Ein **Neustart** wird nur noch angeboten, wenn ein Treiber sich nicht laden
-lässt oder es im Betrieb nicht geht (`EMU387.SYS`); die `CONFIG.SYS` ist dann
+lässt oder es im Betrieb nicht geht (`EMU387.SYS`), seit 6.10 nicht mehr für
+einen Plattencontroller am PCI-Bus ohne Laufwerk (`LN_NODEV`); die `CONFIG.SYS` ist dann
 schon fertig, **N** arbeitet ohne den Treiber weiter. Treiber ausgebauter
 Karten bleiben bis zum nächsten Start im Speicher.
 Eine ISA-Karte und eine PCI-Karte dürfen nicht denselben IRQ haben: im BIOS
@@ -3510,7 +3557,11 @@ Im Stammverzeichnis liegen nur `ATDOS.SYS`, `CMD.EXE`, `CONFIG.SYS`,
 `AUTOEXEC.CMD` (und auf Diskette 1 `ATSYS.COM` und `SETUP.ID`). Wie bei OS/2 (`\OS2`,
 `\OS2\BOOT`, `\OS2\DLL`) getrennt:
 
-- `\DOS` – was man aufruft: Werkzeuge wie `LESS`, `GREP`, `XCOPY`, `CHKDSK`
+- `\DOS\COMMAND` – was man in der Befehlszeile aufruft: `LESS`, `GREP`, `XCOPY`,
+  `CHKDSK` … (seit 6.10, vorher in `\DOS`; Suchpfad
+  `X:\DOS\COMMAND;X:\DOS;X:\`, SETUP und SYS räumen die alten Dateien weg,
+  `docs/SYSTEM-DATEN.md` „Textprogramme“)
+- `\DOS` – die Programme der Oberfläche, zugleich Windows-Verzeichnis
 - `\DOS\SYSTEM` – was das System nachlädt: Treiber (`.SYS`), Dateisysteme
   (`.IFS`), Prüfprogramme für CHKDSK (`UFAT.EXE`), Tastaturbelegungen (`.KBL`)
 - `\DEMO` – die Testprogramme `TASKA`–`TASKC`
@@ -3654,7 +3705,7 @@ Zwei Wege auf die Platte:
   qemu-img die gewachsene Datei (18 MB), fsck.fat sauber.
 - **Vorhandene FAT16-Partition:** Unter MS-DOS von der AT-DOS-Diskette
   `ATSYS D:` aufrufen. Es kopiert alle Dateien der Diskette (auch die
-  versteckte `ATDOS.SYS`) ins Stammverzeichnis, dazu `\DOS`, `\DOS\SYSTEM` und `\DEMO`, und ersetzt
+  versteckte `ATDOS.SYS`) ins Stammverzeichnis, dazu `\DOS`, `\DOS\COMMAND`, `\DOS\SYSTEM` und `\DEMO`, und ersetzt
   den Code im Bootsektor; der BPB bleibt. Laufwerke mit `IO.SYS`, `MSDOS.SYS` oder
   `IBMBIO.COM` lehnt es ab. Danach muss die Partition aktiv sein (FDISK) und
   die Platte die erste Festplatte des BIOS.

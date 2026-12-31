@@ -45,8 +45,8 @@ static int grow_hpfs(void)
     on = rd32(sb + 16);
     odir = rd32(sb + 24);
     h_n = psize;
-    if (h_n > (128UL << 19) - 1)
-        h_n = (128UL << 19) - 1;        /* 32 GB wie UHPFS               */
+    if (h_n > (256UL << 19) - 1)
+        h_n = (256UL << 19) - 1;        /* 64 GB wie UHPFS               */
     /* ein Rest unter 8 Sektoren am Ende traegt kein Band */
     if ((h_n & (BAND - 1)) && (h_n & (BAND - 1)) < 8)
         h_n &= ~(BAND - 1);

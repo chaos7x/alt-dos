@@ -3172,7 +3172,7 @@ static int run_program(char *cmd, int sync, int call);
 static int exists(const char *p);
 static void cmd_help(void)
 {
-    static char h1[] = "\\DOS\\CMDHELP.EXE", h2[] = "CMDHELP";
+    static char h1[] = "\\DOS\\" CMD_SUB "CMDHELP.EXE", h2[] = "CMDHELP";
     run_program(exists(h1) ? h1 : h2, 1, 0);
 }
 
@@ -3350,7 +3350,10 @@ static void cmd_ver(void)
          "Build " ATDOS_BUILD " (" ATDOS_REV ", " ATDOS_DATE "), FAPI-Version ");
     putc((char)('0' + (v >> 8)));
     putc('.');
-    put2(v & 0xFF);
+    v &= 0xFF;
+    if (v >= 100)                       /* 6.10 -> 6.100 (Neben * 10)     */
+        putc((char)('0' + v / 100));
+    put2(v);
     puts("\n\n");
 }
 
@@ -5491,10 +5494,11 @@ static void notstart(void)
 
 /* RUN= aus CONFIG.SYS nach der Pruefung: der Kernel startet die Dienste
    dann nicht selbst, weil ihre offenen Dateien das Sperren des Laufwerks
-   verhindern. Suche wie dort: Stamm, \DOS, \DOS\SYSTEM */
+   verhindern. Suche wie dort: Stamm, \DOS\COMMAND, \DOS,
+   \DOS\SYSTEM */
 static void run_late(void)
 {
-    static const char *const dirs[] = { "", "\\DOS\\", "\\DOS\\SYSTEM\\" };
+    static const char *const dirs[] = { "", "\\DOS\\" CMD_SUB, "\\DOS\\", "\\DOS\\SYSTEM\\" };
     static char nm[] = "RUN1", v[FAPI_ARGLEN], cl[FAPI_ARGLEN + 16];
     unsigned k, r, path;
 
@@ -5514,7 +5518,7 @@ static void run_late(void)
             DosClose(k);
         }
         r = EXEC_ERR_NOTFOUND;
-        for (k = 0; k < 3 && r == EXEC_ERR_NOTFOUND && (!k || !path); k++) {
+        for (k = 0; k < 4 && r == EXEC_ERR_NOTFOUND && (!k || !path); k++) {
             scopy(cl, dirs[k], sizeof(cl));
             scat(cl, v, sizeof(cl));
             r = DosExecPgm(cl, EXEC_DETACH);
@@ -5638,11 +5642,24 @@ static void autochk(void)
 static int gui_kind(const char *path)
 {
     unsigned char *b = (unsigned char *)cbuf;
-    unsigned h = DosOpen(path);
+    unsigned h = DosOpen(path), k;
     int r = 0;
     if (FAPI_FAILED(h))
         return 0;
-    if (DosRead(h, b, 64) == 64 && b[0] == 'M' && b[1] == 'Z') {
+    k = DosRead(h, b, 64);
+    if (k == 64 && *(unsigned long *)b == 0x464C457FUL && b[46] == 40) {
+        /* FAPI32 (7.x): mit Fenstern, wenn ein Abschnitt "ATS1", 1 enthaelt */
+        unsigned long at = *(unsigned long *)(b + 32) + 16, pos;
+        for (k = b[48]; k && !r; k--, at += 40) {
+            pos = at;
+            if (FAPI_FAILED(DosSeek(h, &pos)) || DosRead(h, b, 4) != 4)
+                break;
+            pos = *(unsigned long *)b;
+            if (pos && !FAPI_FAILED(DosSeek(h, &pos)) && DosRead(h, b, 8) == 8 &&
+                *(unsigned long *)b == 0x31535441UL && b[4] == 1)
+                r = GK_WIN;
+        }
+    } else if (k == 64 && b[0] == 'M' && b[1] == 'Z') {
         unsigned long pos = *(unsigned long *)(b + 0x3C);
         unsigned n = FAPI_FAILED(DosSeek(h, &pos)) ? 0 : DosRead(h, b, 96);
         if (FAPI_FAILED(n) || n < 16)

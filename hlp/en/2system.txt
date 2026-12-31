@@ -184,6 +184,8 @@ If the destination already has a file with the same name, the File Manager asks 
 @stichwort Searching for files; Sorting; Selecting files
 The “View” menu sets whether only names or all details appear, and sorts by name, type, size or date.
 
+When a movie is selected (.MPG, .AVI, .MP4, .MKV), a preview picture with its size and length appears below the directory tree. “Options/Film preview” turns this off.
+
 == Selecting several files
 Shift+click :: everything up to here
 Ctrl+click :: add or remove one file

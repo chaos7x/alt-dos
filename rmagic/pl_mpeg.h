@@ -830,7 +830,6 @@ plm_samples_t *plm_audio_decode(plm_audio_t *self);
 // IMPLEMENTATION
 
 #ifdef PL_MPEG_IMPLEMENTATION
-static int plm_nob;		// Bilder auslassen (Rechner zu langsam)
 #ifdef __WATCOMC__
 unsigned BSW(unsigned);
 #pragma aux BSW = "xchg al,ah" "rol eax,16" "xchg al,ah" __parm [__eax] __value [__eax] __modify __exact [__eax]; /* 386: kein BSWAP */
@@ -838,6 +837,9 @@ unsigned BSW(unsigned);
 #define BSW __builtin_bswap32
 #endif
 
+#ifndef PLM_MAXMB
+#define PLM_MAXMB 900
+#endif
 // AT-DOS: Ton in Festkomma (der Dekoder braucht keinen Gleitkommaprozessor):
 // obere Haelfte des Produkts; mal Festwert k (hoechstens 16, 27 Bit hinten)
 #ifdef __WATCOMC__
@@ -867,6 +869,7 @@ int plm_mul27(int, int);
 	#pragma warning(disable:4996)
 #endif
 
+#ifndef PLM_VIDEO_ONLY	// AT-DOS: codec/mpeg1 nimmt nur das Bild
 // -----------------------------------------------------------------------------
 // plm (high-level interface) implementation
 
@@ -1208,6 +1211,7 @@ void plm_read_packets(plm_t *self, int requested_type) {
 
 
 
+#endif // PLM_VIDEO_ONLY
 // -----------------------------------------------------------------------------
 // plm_buffer implementation
 
@@ -1545,6 +1549,7 @@ uint16_t plm_buffer_read_vlc_uint(plm_buffer_t *self, const plm_vlc_uint_t *tabl
 
 
 
+#ifndef PLM_VIDEO_ONLY
 // ----------------------------------------------------------------------------
 // plm_demux implementation
 
@@ -1802,13 +1807,25 @@ plm_packet_t *plm_demux_get_packet(plm_demux_t *self) {
 
 
 
+#endif // PLM_VIDEO_ONLY
 // -----------------------------------------------------------------------------
 // plm_video implementation
 
 // Inspired by Java MPEG-1 Video Decoder and Player by Zoltan Korandi 
 // https://sourceforge.net/projects/javampeg1video/
 
-static uint8_t plm_ct[4096];
+// Begrenzen auf 0..255: 2048 Nullen, 0..255, 1792 mal 255
+#define PLM_R4(x) x, x, x, x
+#define PLM_R16(x) PLM_R4(x), PLM_R4(x), PLM_R4(x), PLM_R4(x)
+#define PLM_R256(x) PLM_R16(x), PLM_R16(x), PLM_R16(x), PLM_R16(x), PLM_R16(x), PLM_R16(x), PLM_R16(x), PLM_R16(x), \
+	PLM_R16(x), PLM_R16(x), PLM_R16(x), PLM_R16(x), PLM_R16(x), PLM_R16(x), PLM_R16(x), PLM_R16(x)
+#define PLM_N16(x) x, x + 1, x + 2, x + 3, x + 4, x + 5, x + 6, x + 7, x + 8, x + 9, x + 10, x + 11, x + 12, x + 13, x + 14, x + 15
+static const uint8_t plm_ct[4096] = {
+	PLM_R256(0), PLM_R256(0), PLM_R256(0), PLM_R256(0), PLM_R256(0), PLM_R256(0), PLM_R256(0), PLM_R256(0),
+	PLM_N16(0), PLM_N16(16), PLM_N16(32), PLM_N16(48), PLM_N16(64), PLM_N16(80), PLM_N16(96), PLM_N16(112),
+	PLM_N16(128), PLM_N16(144), PLM_N16(160), PLM_N16(176), PLM_N16(192), PLM_N16(208), PLM_N16(224), PLM_N16(240),
+	PLM_R256(255), PLM_R256(255), PLM_R256(255), PLM_R256(255), PLM_R256(255), PLM_R256(255), PLM_R256(255)
+};
 static const int PLM_VIDEO_PICTURE_TYPE_INTRA = 1;
 static const int PLM_VIDEO_PICTURE_TYPE_PREDICTIVE = 2;
 static const int PLM_VIDEO_PICTURE_TYPE_B = 3;
@@ -1953,7 +1970,7 @@ static const plm_vlc_t PLM_VIDEO_MACROBLOCK_TYPE_B[] = {
 	{       0, 0x16}, {       0, 0x1a},  //  10: 0000 1x
 };
 
-static const plm_vlc_t *PLM_VIDEO_MACROBLOCK_TYPE[] = {
+static const plm_vlc_t * const PLM_VIDEO_MACROBLOCK_TYPE[] = {
 	NULL,
 	PLM_VIDEO_MACROBLOCK_TYPE_INTRA,
 	PLM_VIDEO_MACROBLOCK_TYPE_PREDICTIVE,
@@ -2087,7 +2104,7 @@ static const plm_vlc_t PLM_VIDEO_DCT_SIZE_CHROMINANCE[] = {
 	{       0,    8}, {      -1,    0},  //   8: 1111 111x
 };
 
-static const plm_vlc_t *PLM_VIDEO_DCT_SIZE[] = {
+static const plm_vlc_t * const PLM_VIDEO_DCT_SIZE[] = {
 	PLM_VIDEO_DCT_SIZE_LUMINANCE,
 	PLM_VIDEO_DCT_SIZE_CHROMINANCE,
 	PLM_VIDEO_DCT_SIZE_CHROMINANCE
@@ -2281,6 +2298,12 @@ struct plm_video_t {
 	int rate_code;
 	uint8_t fc_add[56];
 	int dropping;
+	int nob;		// Bilder auslassen (Rechner zu langsam)
+	int mmx;		// Bausteine aus codec/bldmmx.asm benutzen (PLM_MMX)
+	short sb[64];
+	int st[64];
+	int have_tab;
+	struct { uint16_t value; uint8_t len, idx; } tab[256];	// die ersten 8 Bit von PLM_VIDEO_DCT_COEFF
 };
 
 static inline uint8_t plm_clamp(int n) {
@@ -2305,7 +2328,7 @@ void plm_video_copy_macroblock(plm_video_t *self, plm_frame_t *s, int motion_h, 
 void plm_video_interpolate_macroblock(plm_video_t *self, plm_frame_t *s, int motion_h, int motion_v);
 void plm_video_process_macroblock(plm_video_t *self, uint8_t *s, uint8_t *d, int mh, int mb, int bs, int interp);
 void plm_video_decode_block(plm_video_t *self, int block);
-void plm_video_idct(int *block);
+void plm_video_idct(int *block, unsigned cols);
 
 plm_video_t * plm_video_create_with_buffer(plm_buffer_t *buffer, int destroy_when_done) {
 	plm_video_t *self = (plm_video_t *)PLM_MALLOC(sizeof(plm_video_t));
@@ -2531,7 +2554,7 @@ int plm_video_decode_sequence_header(plm_video_t *self) {
 	self->mb_size = self->mb_width * self->mb_height;
 
 	// AT-DOS: RMAGIC.EXE hat je Film 1,5 MB, Platz fuer die Puffer muss bleiben
-	if (self->mb_size > 900) {
+	if (self->mb_size > PLM_MAXMB) {
 		self->width = self->height = 0;
 		return FALSE;
 	}
@@ -2548,7 +2571,11 @@ int plm_video_decode_sequence_header(plm_video_t *self) {
 	size_t chroma_plane_size = self->chroma_width * self->chroma_height;
 	size_t frame_data_size = (luma_plane_size + 2 * chroma_plane_size);
 
+#ifdef PLM_VIDEO_MEM
+	self->frames_data = PLM_VIDEO_MEM(self, frame_data_size * 3);
+#else
 	self->frames_data = (uint8_t*)PLM_MALLOC(frame_data_size * 3);
+#endif
 	if (!self->frames_data) {
 		self->width = self->height = 0;
 		return FALSE;
@@ -2585,17 +2612,16 @@ void plm_video_decode_picture(plm_video_t *self) {
 	self->picture_type = plm_buffer_read(self->buffer, 3);
 	// Zu langsam: 1 = B-Bilder auslassen, 2 = alles bis zum naechsten I-Bild
 	if (self->picture_type == PLM_VIDEO_PICTURE_TYPE_B) {
-		if (plm_nob || self->dropping) self->picture_type = 0;
+		if (self->nob || self->dropping) self->picture_type = 0;
 	}
 	else if (self->picture_type == PLM_VIDEO_PICTURE_TYPE_PREDICTIVE) {
-		if (plm_nob == 2 || self->dropping == 1) {
+		if (self->nob == 2 || self->dropping == 1) {
 			self->dropping = 1;
 			self->picture_type = 0;
 		}
 		else self->dropping = 0;
 	}
 	else if (self->dropping) self->dropping = 2;	// B dahinter haben kein Bezugsbild
-	if (!plm_ct[4095]) { int i; for (i = 0; i < 4096; i++) plm_ct[i] = (uint8_t)(i < 2048 ? 0 : i > 2303 ? 255 : i - 2048); }
 	plm_buffer_skip(self->buffer, 16); // skip vbv_delay
 
 	// D frames or unknown coding type
@@ -2667,7 +2693,24 @@ void plm_video_decode_picture(plm_video_t *self) {
 	}
 }
 
+static void plm_video_make_tab(plm_video_t *self) {
+	for (int i = 0; i < 256; i++) {
+		int idx = 0, n = 0, leaf = 0;
+		do {
+			idx += (i >> (7 - n)) & 1;
+			n++;
+			if (PLM_VIDEO_DCT_COEFF[idx].index <= 0) leaf = 1;
+			else idx = PLM_VIDEO_DCT_COEFF[idx].index;
+		} while (!leaf && n < 8);
+		self->tab[i].len = leaf ? n : 0;	// 0 = laenger, weiter bei idx
+		self->tab[i].value = leaf ? PLM_VIDEO_DCT_COEFF[idx].value : 0;
+		self->tab[i].idx = leaf ? 0 : idx;
+	}
+	self->have_tab = TRUE;
+}
+
 void plm_video_decode_slice(plm_video_t *self, int slice) {
+	if (!self->have_tab) plm_video_make_tab(self);
 	self->slice_begin = TRUE;
 	self->macroblock_address = (slice - 1) * self->mb_width - 1;
 
@@ -2928,6 +2971,9 @@ void plm_video_process_macroblock(
 	{
 	#define A2(a,b) (((a) | (b)) - ((((a) ^ (b)) >> 1) & 0x7f7f7f7fu))
 	unsigned char *sp = s + si, *dp = d + di; int x, y, bw = block_size;
+#ifdef PLM_MMX
+	if (self->mmx) { mm_mc(sp, dp, dw, bw, (interpolate ? 4 : 0) | odd_h << 1 | odd_v); return; }
+#endif
 	#define LP(OP) for (y = 0; y < bw; y++) { for (x = 0; x < bw; x += 4) { unsigned p = *(unsigned *)(sp + x), r; OP; if (interpolate) { unsigned q = *(unsigned *)(dp + x); r = A2(q, r); } *(unsigned *)(dp + x) = r; } sp += dw; dp += dw; }
 	if (!odd_h && !odd_v) LP(r = p)
 	else if (!odd_h) LP(unsigned b = *(unsigned *)(sp + x + dw); r = A2(p, b))
@@ -2941,7 +2987,7 @@ void plm_video_process_macroblock(
 
 void plm_video_decode_block(plm_video_t *self, int block) {
 
-	int n = 0;
+	int n = 0, sum = 0;
 	uint8_t *quant_matrix;
 
 	// Decode DC coefficient of intra-coded blocks
@@ -2971,6 +3017,7 @@ void plm_video_decode_block(plm_video_t *self, int block) {
 		// Save predictor value
 		self->dc_predictor[plane_index] = self->block_data[0];
 
+		sum = abs(self->block_data[0]) << 3;
 		// Dequantize + premultiply
 		self->block_data[0] <<= (3 + 5);
 
@@ -2981,52 +3028,75 @@ void plm_video_decode_block(plm_video_t *self, int block) {
 		quant_matrix = self->non_intra_quant_matrix;
 	}
 
-	// Decode AC coefficients (+DC for non-intra)
-	int level = 0;
+	// Decode AC coefficients (+DC for non-intra): Bits aus einem Fenster,
+	// kurze Codes ueber die Tabelle; cols = Spalten mit Werten
+	int level, run, qs = self->quantizer_scale, intra = self->macroblock_intra;
+	unsigned cols = n, mask = n, w, len, coeff;
+	const uint8_t *bytes = self->buffer->bytes;
+	size_t pos = self->buffer->bit_index, end = self->buffer->length << 3;
+	#define PLM_WIN(p) (w = *(unsigned *)(bytes + ((p) >> 3)), w = BSW(w) << ((p) & 7))
 	while (TRUE) {
-		int run = 0;
-		uint16_t coeff = plm_buffer_read_vlc_uint(self->buffer, PLM_VIDEO_DCT_COEFF);
-
-		if ((coeff == 0x0001) && (n > 0) && (plm_buffer_read(self->buffer, 1) == 0)) {
+		PLM_WIN(pos);
+		if (n > 0 && w >> 30 == 2) {
 			// end_of_block
+			pos += 2;
 			break;
 		}
+		if (n > 0 && w >> 31) {
+			// hinter dem ersten Wert heisst 11 Lauf 0, Wert 1
+			w <<= 1;
+			pos++;
+		}
+		len = self->tab[w >> 24].len;
+		coeff = self->tab[w >> 24].value;
+		if (len) w <<= len;
+		else {
+			int idx = self->tab[w >> 24].idx;
+			w <<= 8; len = 8;
+			do { idx += w >> 31; w <<= 1; len++; if (PLM_VIDEO_DCT_COEFF[idx].index <= 0) break; idx = PLM_VIDEO_DCT_COEFF[idx].index; } while (1);
+			coeff = PLM_VIDEO_DCT_COEFF[idx].value;
+		}
+		pos += len;
 		if (coeff == 0xffff) {
 			// escape
-			run = plm_buffer_read(self->buffer, 6);
-			level = plm_buffer_read(self->buffer, 8);
+			PLM_WIN(pos);
+			run = w >> 26;
+			level = (int)(w << 6) >> 24;
+			pos += 14;
 			if (level == 0) {
-				level = plm_buffer_read(self->buffer, 8);
+				level = w << 14 >> 24;
+				pos += 8;
 			}
-			else if (level == 128) {
-				level = plm_buffer_read(self->buffer, 8) - 256;
-			}
-			else if (level > 128) {
-				level = level - 256;
+			else if (level == -128) {
+				level = (int)(w << 14 >> 24) - 256;
+				pos += 8;
 			}
 		}
 		else {
 			run = coeff >> 8;
 			level = coeff & 0xff;
-			if (plm_buffer_read(self->buffer, 1)) {
-				level = -level;
-			}
+			if (w >> 31) level = -level;
+			pos++;
 		}
 
 		n += run;
-		if (n < 0 || n >= 64) {
+		if (n >= 64 || pos > end) {
+			self->buffer->bit_index = pos > end ? end : pos;
+			memset(self->block_data, 0, sizeof(self->block_data));
+			memset(self->sb, 0, sizeof(self->sb));
 			return; // invalid
 		}
 
 		int de_zig_zagged = PLM_VIDEO_ZIG_ZAG[n];
 		n++;
+		cols |= 1 << (de_zig_zagged & 7);
 
 		// Dequantize, oddify, clip
 		level = (unsigned)level << 1;
-		if (!self->macroblock_intra) {
+		if (!intra) {
 			level += (level < 0 ? -1 : 1);
 		}
-		level = (level * self->quantizer_scale * quant_matrix[de_zig_zagged]) >> 4;
+		level = (level * qs * quant_matrix[de_zig_zagged]) >> 4;
 		if ((level & 1) == 0) {
 			level -= level > 0 ? 1 : -1;
 		}
@@ -3037,9 +3107,18 @@ void plm_video_decode_block(plm_video_t *self, int block) {
 			level = -2048;
 		}
 
+#ifdef PLM_MMX
+		if (self->mmx) {
+			self->sb[de_zig_zagged] = level;
+			mask |= 1 << (de_zig_zagged >> 3);
+			continue;
+		}
+#endif
+		sum += level ^ (level >> 31);
 		// Save premultiplied coefficient
 		self->block_data[de_zig_zagged] = level * PLM_VIDEO_PREMULTIPLIER_MATRIX[de_zig_zagged];
 	}
+	self->buffer->bit_index = pos;
 
 	// Move block to its place
 	uint8_t *d;
@@ -3065,25 +3144,43 @@ void plm_video_decode_block(plm_video_t *self, int block) {
 
 	int *s = self->block_data, x, y;
 	uint8_t *p = d + di; const uint8_t *ct = plm_ct + 2048;
+#ifdef PLM_MMX
+	if (self->mmx) {
+		if (n > 1) {
+			if (self->macroblock_intra) { self->sb[0] = s[0] >> 5; s[0] = 0; }
+			mm_idct(self->sb, self->st, p, dw, mask, self->macroblock_intra);
+			return;
+		}
+		if (!self->macroblock_intra) { s[0] = self->sb[0] * 32; self->sb[0] = 0; }
+	}
+#endif
 	if (n == 1) {
 		int v = (s[0] + 128) >> 8;
+		if (sum > 7000) v = v < -1024 ? -1024 : v > 1024 ? 1024 : v;
 		if (self->macroblock_intra) { unsigned c = ct[v] * 0x01010101u; for (y = 0; y < 8; y++, p += dw) { ((unsigned *)p)[0] = c; ((unsigned *)p)[1] = c; } }
+#ifdef PLM_MMX
+		else if (self->mmx) { for (x = 0; x < 64; x++) self->st[x] = v; mm_put(self->st, p, dw, 0); }
+#endif
 		else { const uint8_t *q = ct + v; for (y = 0; y < 8; y++, p += dw) { p[0]=q[p[0]];p[1]=q[p[1]];p[2]=q[p[2]];p[3]=q[p[3]];p[4]=q[p[4]];p[5]=q[p[5]];p[6]=q[p[6]];p[7]=q[p[7]]; } }
 		s[0] = 0; return;
 	}
-	plm_video_idct(s);
+	plm_video_idct(s, cols);
+	// Kein Wert ist groesser als ein Viertel der Summe; darueber begrenzen,
+	// sonst liest ein verfaelschter Film hinter plm_ct
+	if (sum > 7000) for (x = 0; x < 64; x++) s[x] = s[x] < -1024 ? -1024 : s[x] > 1024 ? 1024 : s[x];
 	if (self->macroblock_intra) for (y = 0; y < 8; y++, p += dw, s += 8) { p[0]=ct[s[0]];p[1]=ct[s[1]];p[2]=ct[s[2]];p[3]=ct[s[3]];p[4]=ct[s[4]];p[5]=ct[s[5]];p[6]=ct[s[6]];p[7]=ct[s[7]]; }
 	else for (y = 0; y < 8; y++, p += dw, s += 8) { p[0]=ct[p[0]+s[0]];p[1]=ct[p[1]+s[1]];p[2]=ct[p[2]+s[2]];p[3]=ct[p[3]+s[3]];p[4]=ct[p[4]+s[4]];p[5]=ct[p[5]+s[5]];p[6]=ct[p[6]+s[6]];p[7]=ct[p[7]+s[7]]; }
 	memset(self->block_data, 0, sizeof(self->block_data));
 }
 
-void plm_video_idct(int *block) {
+void plm_video_idct(int *block, unsigned cols) {
 	int
 		b1, b3, b4, b6, b7, tmp1, tmp2, m0,
 		x0, x1, x2, x3, x4, y3, y4, y5, y6, y7;
 
 	// Transform columns
 	for (int i = 0; i < 8; ++i) {
+		if (!(cols >> i & 1)) continue;	// Spalte ist leer und bleibt es
 		if (!(block[8+i]|block[16+i]|block[24+i]|block[32+i]|block[40+i]|block[48+i]|block[56+i])) { m0 = block[i]; block[8+i]=block[16+i]=block[24+i]=block[32+i]=block[40+i]=block[48+i]=block[56+i]=m0; continue; }
 
 		b1 = block[4 * 8 + i];
@@ -3114,7 +3211,41 @@ void plm_video_idct(int *block) {
 		block[7 * 8 + i] = y4 - b7;
 	}
 
-	// Transform rows
+	// Transform rows; dieselbe Rechnung ohne das, was sicher 0 ist
+	if (cols < 2) {
+		for (int i = 0; i < 64; i += 8) {
+			m0 = (block[i] + 128) >> 8;
+			block[i] = block[1 + i] = block[2 + i] = block[3 + i] = m0;
+			block[4 + i] = block[5 + i] = block[6 + i] = block[7 + i] = m0;
+		}
+		return;
+	}
+	if (cols < 16) {
+		for (int i = 0; i < 64; i += 8) {
+			b3 = block[2 + i];
+			b6 = block[1 + i];
+			tmp2 = block[3 + i];
+			b7 = b6 + tmp2;
+			m0 = block[0 + i] + 128;
+			x4 = ((b6 * 473 + tmp2 * 196 + 128) >> 8) - b7;
+			x0 = x4 - (((b6 - tmp2) * 362 + 128) >> 8);
+			x2 = ((b3 * 362 + 128) >> 8) - b3;
+			y3 = m0 + x2;
+			y4 = m0 + b3;
+			y5 = m0 - x2;
+			y6 = m0 - b3;
+			y7 = -x0 - ((b6 * 196 - tmp2 * 473 + 128) >> 8);
+			block[0 + i] = (b7 + y4) >> 8;
+			block[1 + i] = (x4 + y3) >> 8;
+			block[2 + i] = (y5 - x0) >> 8;
+			block[3 + i] = (y6 - y7) >> 8;
+			block[4 + i] = (y6 + y7) >> 8;
+			block[5 + i] = (x0 + y5) >> 8;
+			block[6 + i] = (y3 - x4) >> 8;
+			block[7 + i] = (y4 - b7) >> 8;
+		}
+		return;
+	}
 	for (int i = 0; i < 64; i += 8) {
 		b1 = block[4 + i];
 		b3 = block[2 + i] + block[6 + i];
@@ -3195,6 +3326,7 @@ PLM_DEFINE_FRAME_CONVERT_FUNCTION(plm_frame_to_abgr, 4, 3, 2, 1)
 
 
 
+#ifndef PLM_VIDEO_ONLY
 // -----------------------------------------------------------------------------
 // plm_audio implementation
 
@@ -3965,4 +4097,5 @@ void plm_audio_idct36(int s[32][3], int ss, int *d, int dp) {
 }
 
 
+#endif // PLM_VIDEO_ONLY
 #endif // PL_MPEG_IMPLEMENTATION

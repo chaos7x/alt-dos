@@ -23,10 +23,65 @@ Zweignamen, nicht an `VERSION` – `v6.7` gibt es erst mit eigenem Zweig und
 Freigabe, `test-6.6` kommt nur aus `6.6`. Seit 24.12.2026 auch GPT-Platten
 samt Start auf BIOS-PCs (`docs/WERKZEUGE.md` „GPT“).
 
-AT-DOS 6.9 (seit 28.12.2026 auf `main`, nach der Freigabe der 6.8):
-`VERSION` auf `main` steht auf 6.9 (`FAPI_VERSION` 065Ah, OEM „ATDOS6.9“).
+AT-DOS 6.10 (seit 31.12.2026 auf `main`, die 6.9 hat ihren eigenen Zweig):
+`VERSION` auf `main` steht auf 6.10 (`FAPI_VERSION` 0664h, OEM „ATDOS610“, der
+Punkt passt nicht in die acht Zeichen). VER zeigt dazu „FAPI-Version 6.100“.
+Vorgesehen: `docs/FAHRPLAN.md` „6.10“. Schon auf `main`:
+- Freie Maus unter VMware, QEMU und Proxmox (`docs/TREIBER.md` „Freie Maus“;
+  geprüft in QEMU, nicht in VMware).
+- `DosGetModName(0, b)` nennt auch FX-Programmen ihren eigenen Pfad.
+- Medienplayer `PLAYER.EXE` statt Medienwiedergabe `MEDIA.EXE`: Filme (MPEG-1, DivX 3,
+  alte AVI-Formate), Musik, MIDI, Audio-CD (`docs/MEDIEN.md`).
+- Bilddekoder aus libavcodec mit MP4, MOV, MKV und WebM (`docs/CODEC-AVV.md`), nur auf
+  der Setup-CD; H.264, HEVC und andere mit laufenden Patenten nur im eigenen Bau.
+  Der Kernel sichert dafür die SSE-Register.
+- FAPI32-Programme der 7.x (Text und Fenster) starten unverändert (`docs/FAPI32S.md`).
+- SCSI-Controller von QEMU, Proxmox und VMware: `PVSCSI.SYS`, `MPTSCSI.SYS`,
+  `MEGASAS.SYS` (`MPTSCSI.SYS` auch in 6.9 und 5.9); die Setup-CD startet auch von einem CD-Laufwerk an einem
+  PCI-SCSI-Controller (das auch in 6.9 und 6.8.3; `docs/TREIBER.md`; geprüft in QEMU, nicht in VMware).
+- NVMe-Platten: `NVME.SYS` samt Setup und Start über das BIOS (`docs/TREIBER.md`;
+  geprüft in QEMU).
+- HPFS bis 64 GB statt 32 GB (FORMAT, CHKDSK, UGROW, SETUP; auch in 6.9; `docs/HPFS-NTFS.md`).
+- USB 3: `XHCI.SYS` für neuere Rechner, VMware und Proxmox (`docs/USB.md`; geprüft in QEMU).
+
+AT-DOS 6.9 (28. bis 31.12.2026 auf `main`, seitdem Zweig `6.9`):
+`VERSION` steht dort auf 6.9 (`FAPI_VERSION` 065Ah, OEM „ATDOS6.9“).
 Fehlerbehebungen für 6.8 weiter auf `main`, auf Wort des Nutzers per
 `cherry-pick -x` auf `6.8`. Vorgesehen: `docs/FAHRPLAN.md` „6.9“.
+**Fertig** (Testfassung und Freigabe am 31.12.2026): Zweig `6.9` = Stand der
+Freigabe, eingefroren; ein Push dorthin baut per CI das Release `v6.9` (neueste,
+löscht `test-6.9`), `v6.8.3` bleibt stehen. Text: `docs/releases/6.9.md`.
+Weitere Fehlerbehebungen auf `main` sammeln, erst auf Wort des Nutzers als 6.9.1.
+Letzter Testlauf der 6.9 (31.12.2026, Stand 007d9c86, Build 3332):
+- QEMU, Setup-CD auf FAT32, HPFS und ext3, acht Disketten auf FAT16 mit 8 MB,
+  Update von 6.8.1 und 6.7.1 (alle Dateien wie im Bau, eigene Zeilen in
+  CONFIG.SYS und AUTOEXEC.CMD erhalten), Prüfung nach hartem Ausschalten.
+- Win16: alle Reihen 0 ungeklärt (ohne Arial, Times und Courier, die Fälle dazu
+  ausgelassen); Win32s und OS/2 wie die Sollwerte.
+- Office 4.2c von CD eingerichtet: Word mit eingebetteter Excel-Tabelle, Excel
+  und PowerPoint, jeweils getippt und gespeichert.
+- Prüfskripte aus `tests/durchsicht` (24 Läufe: CMD, Werkzeuge, Netz, SMB, SFTP,
+  Oberfläche, DOS-Box, Kernel, Packer, FAT, ext, HPFS, FDISK) ohne Befund.
+- 86Box: P3B-F (Setup-CD), 486/33 mit 16 MB, AHA-2940U, Matrox Millennium II und
+  AWE32 (Setup-CD samt Zusatz-Tools), 386DX/40 mit 4 MB, AHA-154xC und Cirrus
+  (acht Disketten); jeweils Oberfläche und DOS-Box.
+- Behoben: Cremetöne bei 256 Farben, langsamer erster Start auf ext3.
+Zweiter Lauf mit allem, was danach dazukam (31.12.2026, Build 3480 und, mit der
+Korrektur der Kurzübersicht von PowerPoint, Build 3488 = 0c6998d7; mit der
+des gelbgrünen Desktops Build 3493 = 3a2bf8f4, dort Win16-Reihen, Farbtiefen,
+Update von CD und P3B-F wiederholt):
+- Prüfskripte aus `tests/durchsicht` (20 Läufe) und HPFS mit 60 und 64 GB ohne
+  Befund; Win16-Reihen ohne ungeklärte Abweichung, Win32s und OS/2 wie zuvor.
+- Setup in QEMU: von CD auf HPFS, acht Disketten auf FAT16, Update von 6.8.3;
+  `MPTSCSI.SYS` mit zwei Platten und CD; HPFS kurz nach dem Kopieren hart
+  ausgeschaltet (0 Fehler, Prüfung beim nächsten Start).
+- 86Box: P3B-F, 386DX/40 mit 4 MB und 386SX/40 mit 2 MB (Kopieren, CHKDSK, auf
+  dem SX auch DOS-Box und Oberfläche); auf dem P3B-F mit AWE32 WAV, MP3, FLAC,
+  Vorbis, AAC, WMA und Opus.
+- VMware Fusion: Aktualisieren einer 5.9 auf die 6.9 (Build 3474), Word läuft;
+  PowerPoint bei 256 Farben ohne gelbgrünen Hintergrund (Build 3493).
+Bekannt und für die 6.9.1 vorgesehen: falsche Meldung von PowerPoint 4 nach dem
+Beenden der Kurzübersicht (auf `main` 4acd550c).
 Seit 28.12.2026 setzen die Treiber hängende Platten, Netzkarten und
 Diskettencontroller zurück und wiederholen (Abgleich mit Linux 6.12, Pakete B
 bis D, F, G und I: `docs/TREIBER.md` „Wenn ein Laufwerk hängt oder Fehler
@@ -615,6 +670,19 @@ anders, keiner ungeklärt), alt gegen neu mit allen übrigen Reihen in QEMU, daz
 Excel 5, PowerPoint 4, Notepad und Datei-Manager, und in 86Box (386DX/40 mit 4 MB, P3B-F
 mit Matrox). Mit `FILES=30` bekommt R_KR2 auf dem 386 nur 25 statt 30 Dateien auf einmal;
 das ist die Grenze der CONFIG.SYS.
+Nachtrag (31.12.2026): Die Prüfung auf einen leeren Namen in `OpenFile` las den Namen auch
+bei `OF_REOPEN`, wo er NULL sein darf. Das Lernprogramm von Excel 5 und Word 6 (Modul
+PLAY, `EXCELCBT.CBT`, „Kurzübersicht“ beim ersten Start) endete deshalb mit einer
+Schutzverletzung, seit 6.8.2 und 5.8.1. Behoben; R_KR2 „OpenFile.Reopen.NULL“ stimmt mit
+Windows 3.11 überein, 86Box (386DX/40, 8 MB, Excel 5) zeigt den Fehler vorher und danach
+die Kurzübersicht. QEMU zeigt ihn nicht (Zugriff über den Selektor 0).
+Außerdem fehlte in den Meldungsfenstern von Excel 5 das Symbol (nie vorhanden): Excel nennt
+in der Vorlage nur die Nummer eines Systemsymbols und die Größe 0 × 0. Ein Symbol-Feld
+(SS_ICON) sucht jetzt auch bei den Systemsymbolen und ist so groß wie das Symbol, `LoadIcon`
+liefert für ein fehlendes Symbol 0 (R_DLG „Symbol.*“, Soll aus Windows 3.11; nur QEMU).
+Damit war kurz (Testfassung 6.9, Build 3420) das 64 × 64 große AT-DOS-Zeichen im
+Info-Fenster abgeschnitten: Das Feld nimmt seitdem die wirkliche Größe des Symbols, 32 × 32
+nur noch, wenn keins gefunden wurde (QEMU, vorher und nachher; 6.8 und 5.8 nicht betroffen).
 
 Teil 24 (31.12.2026), Schriften, Drucken und Standarddialoge der Oberfläche
 gegen ein echtes Windows 3.11:
@@ -808,14 +876,44 @@ Teil 31 (31.12.2026), kleine Werkzeuge, SFTP, DOS-Stub, ReelMagic, Gastagent:
 Geprüft in QEMU, alt gegen neu (`tests/durchsicht/werkzeug/klein.sh`, `netz/sftp.sh`,
 `packen/unterdos.sh`), dazu Gastagent und ein Film mit Ton. Nicht nachgestellt: gesperrte Netzdatei, zwei ReelMagic-Filme zugleich.
 
-AT-DOS 6.8.2 zur Prüfung (Entscheidung des Nutzers, 29.12.2026: „Ja, beide als
-Testfassung“, zusammen mit 5.8.1): Zweig `6.8` = 6.8.1 plus die Härtung der
+Nachtrag zu Teil 20 (31.12.2026): Seitdem scheiterten DEL, RD und `SMBCLI del` auf Netzlaufwerken mit
+verschlüsselter Verbindung fast immer („nicht gefunden“, die Datei blieb stehen). `setinfo` in
+`task_smbcli.c` setzte ein Byte des Auftrags nicht, dort stand noch der verschlüsselte Auftrag davor.
+Betroffen auch 6.8.2 und 5.8.1. Geprüft in QEMU gegen Samba, alt gegen neu, mit AES-GCM, AES-CCM und
+unverschlüsselt (`tests/durchsicht/smb/smb.sh`).
+
+AT-DOS 6.8.3 ist fertig (Testfassung und Freigabe am 31.12.2026, zusammen mit 5.8.2):
+Zweig `6.8` = 6.8.2 plus zehn Fehlerbehebungen von `main`, keine neuen
+Funktionen: CompactFlash 848Ah in `IDE.SYS` (a5bd0643), mehrere Zeilen je
+Treiber und Zeilen mit vollem Pfad in SETUP (Teil von 77a512ca, 1aedca5d), SB16-Interrupt ohne Ursache (63ecc4bd),
+`StretchBlt` mit Verknüpfung (Teil von 3ed4e77e), Grundstellung der Tseng W32
+(db4d565e), DosWrite ohne Schreibrecht (be711b8a), Löschen auf verschlüsselten
+Netzlaufwerken (59bc9e5d), CD beim Nachladen entfernt (c90ad2e9; QEMU mit dem
+Office-Setup, alt gegen neu), Setup-CD am PCI-SCSI-Controller (4a6b541c von
+`6.9`; QEMU mit VirtIO SCSI, alt gegen neu), `OpenFile` mit `OF_REOPEN` ohne Namen
+(8287292c; 86Box 386DX/40 mit 8 MB). Ein Push auf `6.8` baut per CI das
+Release `v6.8.3` (neueste, löscht `test-6.8.3`); `v6.8.2`, `v6.8.1` und `v6.8`
+bleiben daneben stehen. Quellen wie Testfassung Build 3422 (d0d7d50c), danach
+nur CI und Doku. Text: `docs/releases/6.8.3.md`.
+Geprüft, 6.8.2 und 6.8.3 im Vergleich: 86Box 386DX/40 mit 4 MB, CF-Karte im
+PCMCIA-Steckplatz (vorher „kein Gerät gefunden“, jetzt Laufwerk D:, Kopie
+gleich); QEMU SETUP /HW mit drei IDE-Zeilen und fremdem Treiber, R_GDI in 16
+Bit (nur `GDI.Bild.StretchBlt.f` anders, jetzt wie 6.9), REFTEST 192 Prüfungen
+ohne Fehler; 86Box P3B-F mit W32p (R_CTL, R_GD2 gleich) und Sound Blaster 16
+(spielt fünf Formate; Aufnahme wie vorher, ein Format nimmt dort auch 6.8.2
+nicht auf). Echte Karten nicht geprüft.
+Update von 6.8.2 mit der Setup-CD (Build 3404) in QEMU, CD an IDE und an VirtIO
+SCSI; 86Box n386 Start von Platte, P3B-F Setup-CD an IDE bis ins SETUP.
+
+AT-DOS 6.8.2 ist fertig (als Testfassung seit 29.12.2026, Freigabe am
+31.12.2026, zusammen mit 5.8.1): Zweig `6.8` = 6.8.1 plus die Härtung der
 Netzprogramme von `main` (7bc3923c, 22e220c8, 35d24f8e, 9ce95e76, 6bb10060),
 keine neuen Funktionen. An 6.8 angepasst: `ssh.c` ohne Server, die Prüfung der
 Namen in `task_sftp.c`, die des DC in `task_logon.c` (auf `main` in
-`sftpc.c` bzw. `krbhost.c`). Ein Push auf `6.8` baut per CI nur die
-Testfassung `test-6.8.2` (Vorabversion); `v6.8.1` bleibt unverändert und die
-neueste. Freigabe erst auf Wort des Nutzers. Text: `docs/releases/6.8.2.md`.
+`sftpc.c` bzw. `krbhost.c`). Release `v6.8.2`, bis
+zur 6.8.3 die neueste; `v6.8.1` und `v6.8` bleiben
+daneben stehen. Quellen wie Testfassung Build 3336 (5d8b2ced), danach nur CI
+und Doku. Text: `docs/releases/6.8.2.md`.
 Geprüft: QEMU gegen OpenSSH, Samba (SMB 2.1 und 3.1.1, falsches Kennwort,
 LOGON am DC und an einem falschen) und Testserver (SFTP-Namen, Weiterleitung,
 https), dieser Teil nicht in 86Box.
@@ -873,6 +971,9 @@ der 5.8 bestätigt, `docs/FUNKTIONEN.md` „Setup-CD“). Symbole: Word 6 auf
 bestätigt, in 86Box nicht geprüft. Nicht nachgestellt: Gerätefehler (DF).
 Drucken auf eine Netzwerkfreigabe ist nicht mit einem echten Drucker
 getestet, am Testserver (Samba) schlug es wie mit der 6.8 fehl.
+
+AT-DOS 5.9 freigegeben (entschieden am 31.12.2026): Zweig `5.9`, Release `v5.9`
+(`--latest=false`), Einzelheiten in `docs/VERSIONEN.md` auf `5.x`.
 
 AT-DOS 5.8 freigegeben (Entscheidung des Nutzers, 28.12.2026: „Beide
 freigeben“): Zweig `5.8`, Release `v5.8` (`--latest=false`), Einzelheiten in

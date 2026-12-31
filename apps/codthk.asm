@@ -1,51 +1,50 @@
 ; SPDX-License-Identifier: GPL-2.0-or-later WITH eCos-exception-2.0
 ; codthk.asm - Uebergang aus dem 16-Bit-Programm in einen Dekoderblock
-; (codblk.c, Vorbild rmagic/rmthunk.asm). Nur ein Thread darf ihn rufen;
-; FAPI-Aufrufe gibt es im Block nicht (16-Bit-Gate).
+; (codblk.c, Vorbild rmagic/rmthunk.asm). Alles steht auf den Stapeln: mehrere
+; Threads duerfen ihn mit verschiedenen Bloecken zugleich rufen. FAPI-Aufrufe
+; gibt es im Block nicht (16-Bit-Gate).
 cpu 386
-group DGROUP _DATA
-segment _DATA public class=DATA use16 align=2
-global _cb_dsel, _cb_csel, _cb_entry, _cb_esp, _cb_arg
-_cb_dsel:  dw   0
-_cb_csel:  dw   0
-_cb_entry: dd   0
-_cb_esp:   dd   0
-_cb_arg:   dd   0
-sv_sp:  dw      0
-sv_ss:  dw      0
-rc:     dw      0
 segment _TEXT public class=CODE use16 align=1
 
-; int cb_far(void)
+; int cb_far(struct cb_ctx *c); Anfang der Struktur: codblk.h
+C_CSEL  equ     0
+C_DSEL  equ     2
+C_ENTRY equ     4
+C_ESP   equ     8
+C_ARG   equ     12
 global cb_far_
 cb_far_:
         pushad
         push    es
-        mov     [sv_sp], sp
-        mov     [sv_ss], ss
+        mov     bx, ax
         mov     cx, ds
-        mov     dx, [_cb_csel]
-        mov     ebx, [_cb_entry]
-        mov     eax, [_cb_arg]
-        mov     si, [_cb_dsel]
-        mov     edi, [_cb_esp]
+        mov     dx, ss
+        movzx   eax, sp
+        mov     si, [bx + C_DSEL]
+        mov     edi, [bx + C_ESP]
         mov     ss, si
         mov     esp, edi
         push    ecx
+        push    edx
+        push    eax
+        movzx   edx, word [bx + C_CSEL]
         push    edx                     ; Ziel des Fernaufrufs: CS, EIP
-        push    ebx
+        push    dword [bx + C_ENTRY]
+        mov     eax, [bx + C_ARG]
         mov     ds, si
         mov     es, si
         o32 call far [ss:esp]
         add     esp, 8
         pop     ecx
-        mov     ds, cx
-        mov     ss, [sv_ss]
-        mov     sp, [sv_sp]
-        movzx   esp, sp
+        pop     edx
+        pop     ebx
+        mov     ds, bx
+        movzx   ecx, cx
+        mov     ss, dx
+        mov     esp, ecx
         cld
-        mov     [rc], ax
+        mov     bp, sp
+        mov     [bp + 30], ax           ; AX in PUSHAD, dahinter ES
         pop     es
         popad
-        mov     ax, [rc]
         ret

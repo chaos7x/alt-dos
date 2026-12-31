@@ -1,5 +1,5 @@
-# R_DLG, Windows 3.10, DOS 6.22, WinFlags 0C29
-# Soll: Windows fuer Workgroups 3.11 deutsch, erweiterter Modus, MS-DOS 6.22, QEMU 386 16 MB, 12.12.2026
+# R_DLG, Windows 3.10, DOS 6.22, WinFlags 0C29
+# Soll: Windows fuer Workgroups 3.11 deutsch, erweiterter Modus, MS-DOS 6.22, QEMU 386 16 MB, 12.12.2026, USER.Dlg.Symbol 31.12.2026
 USER.Dlg.Seq.Create.1 CMD(102/1024) CMD(102/768) INIT(102) CMD(102/256)
 USER.Dlg.Seq.Create.Fokus 102
 USER.Dlg.Create.ok ja
@@ -214,4 +214,25 @@ USER.Dlg.Nummer.Text 3
 USER.Dlg.Nummer.Text.0 FF
 USER.Dlg.Nummer.Text.1 34
 USER.Dlg.Nummer.Text.2 12
+USER.Dlg.Symbol.0x0 Frage,32,32
+USER.Dlg.Symbol.0x0.Set 32,32
+USER.Dlg.Symbol.20x20 Frage,32,32
+USER.Dlg.Symbol.20x20.Set 32,32
+USER.Dlg.Symbol.60x50 Frage,32,32
+USER.Dlg.Symbol.60x50.Set 32,32
+USER.Dlg.Symbol.Rahmen Frage,32,32
+USER.Dlg.Symbol.Rahmen.Set 32,32
+USER.Dlg.Symbol.ohneInst Frage,32,32
+USER.Dlg.Symbol.ohneInst.Set 32,32
+USER.Dlg.Symbol.fehlt 0,32,32
+USER.Dlg.Symbol.fehlt.Set 32,32
+USER.Dlg.Symbol.fehlt.gross 0,32,32
+USER.Dlg.Symbol.fehlt.gross.Set 32,32
+USER.Dlg.Symbol.Name.fehlt 0,32,32
+USER.Dlg.Symbol.Name.fehlt.Set 32,32
+USER.Dlg.Symbol.leer 0,60,50
+USER.Dlg.Symbol.leer.Set 32,32
+USER.Dlg.Symbol.LoadIcon.fehlt ja
+USER.Dlg.Symbol.LoadIcon.Sys.fehlt ja
+USER.Dlg.Symbol.Vorlage Frage,32,32
 # Ende

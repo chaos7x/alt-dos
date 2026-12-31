@@ -3,18 +3,14 @@
  * MIDI- und IMF-Wiedergabe fuer PLAY.EXE (wird von task_play.c eingebunden)
  *
  * MIDI (Standard-MIDI-Datei, Format 0/1): ueber den MPU-401, wenn da
- * (und nicht /FM), sonst ueber den OPL mit eigenen FM-Instrumenten -
- * 16 Klangfamilien nach General MIDI (Programm / 8) und ein kleines
- * Schlagzeug auf Kanal 10. Stimmen: 9 (OPL2) oder 18 (OPL3), die aelteste
- * wird abgeloest. IMF (AdLib-Musik aus Spielen): Registerpaare mit
- * Wartezeit in 1/560 s (/R:700 fuer 700 Hz).
+ * (und nicht /FM), sonst ueber den OPL (fmsynth.h).
+ * IMF (AdLib-Musik aus Spielen): Registerpaare mit Wartezeit in 1/560 s (/R:700 fuer 700 Hz).
  *
  * Zeit: Systemtakt 100 Hz (DosQTicks); Wartezeiten werden in 10 ms
  * gerechnet, der Rest in Mikrosekunden mitgefuehrt - ohne 32-Bit-
  * Multiplikation/Division aus der Laufzeitbibliothek (mul16/div32).
  */
-
-#include "oplvoice.h"
+#include "fmsynth.h"
 
 /* a / b, auf 65535 begrenzt (div32 darf nicht ueberlaufen) */
 static unsigned sdiv(unsigned long a, unsigned b)
@@ -53,10 +49,6 @@ static int wait_until(void)
     }
 }
 
-/* use3: OPL3-Betrieb einschalten (MIDI, 18 Stimmen). IMF-Musik ist fuer
-   den OPL2 geschrieben: im OPL3-Betrieb waeren ihre Kanaele stumm, weil
-   sie in C0h die Ausgaenge links/rechts (Bits 4-5) nicht setzt - dafuer
-   bleibt ein OPL3 im OPL2-Betrieb */
 static int fm_start(int use3)
 {
     unsigned r = FmOpen();
@@ -66,7 +58,7 @@ static int fm_start(int use3)
             "keine FM-Synthese (OPL)", "");
         return -1;
     }
-    fm_init(use3);
+    fm_setup(use3);
     return 0;
 }
 
@@ -123,7 +115,6 @@ static void out_flush(void)
 
 static void midi_event(unsigned char st, unsigned char d1, unsigned char d2)
 {
-    unsigned ch = st & 15;
     if (use_mpu) {
         mpu_out(st);
         mpu_out(d1);
@@ -131,26 +122,7 @@ static void midi_event(unsigned char st, unsigned char d1, unsigned char d2)
             mpu_out(d2);
         return;
     }
-    switch (st & 0xF0) {
-    case 0x90:
-        if (d2) {
-            note_on(ch, d1, d2);
-            break;
-        }
-        /* Anschlag 0 = loslassen */
-    case 0x80:
-        note_off(ch, d1);
-        break;
-    case 0xB0:
-        if (d1 == 7)
-            vol[ch] = d2;
-        else if (d1 == 120 || d1 == 123)
-            all_off(ch);
-        break;
-    case 0xC0:
-        prog[ch] = d1;
-        break;
-    }
+    fm_msg(st, d1, d2);
 }
 
 static void midi_file(void)
@@ -209,10 +181,6 @@ static void midi_file(void)
         }
     } else if (fm_start(1))
         goto out;
-    for (k = 0; k < 16; k++) {
-        prog[k] = 0;
-        vol[k] = 100;
-    }
     if (!quiet) {
         puts(use_mpu ? "  MIDI \x81" "ber MPU-401, " : (opl3 ? "  MIDI \x81" "ber FM (OPL3), " : "  MIDI \x81" "ber FM (OPL2), "));
         put_num(ntrk, 0, 0);

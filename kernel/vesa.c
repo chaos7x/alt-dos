@@ -278,6 +278,8 @@ static int xm_desc(unsigned i, unsigned mem_kb, struct fapi_vesamode __far *o)
 {
     unsigned long list;
     unsigned j, m, kb;
+    if (!xm[i].bpp)                     /* leerer Platz (VMSVGA.SYS)      */
+        return 0;
     if (!xm[i].base) {
         if (!vbe_info(&list, &kb))
             return 0;

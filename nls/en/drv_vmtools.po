@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# drivers/vmtools.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "  VMTOOLS.SYS: keine VM von VMware\n"
+msgstr "  VMTOOLS.SYS: not a VMware VM\n"
+
+msgid "  VMware gefunden (Uhrzeit, Herunterfahren, Zwischenablage: VMTOOLS.EXE)\n"
+msgstr "  VMware found (clock, shutdown, clipboard: VMTOOLS.EXE)\n"
+
+msgid "VMware-Werkzeuge"
+msgstr "VMware tools"

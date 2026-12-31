@@ -17,7 +17,9 @@
 #include "atguiint.h"
 
 WORD guii_csel;                         /* gemeinsames Segment (atguiint.h) */
-static WORD ssel, px, hinst, hq_srv, hq_own;
+static WORD ssel, px, hinst, hq_own;
+WORD guii_px, guii_srv, guii_pid;       /* guivid.c: Vertreter, Schlange, Prozess */
+#define hq_srv guii_srv
 static struct fapi_queue rq, wq;
 static WORD csp = GN_CSTACK;            /* naechster freier Rahmen         */
 static WORD bat = GN_BATCH;             /* Ende des Buendels               */
@@ -30,6 +32,7 @@ static char qname[32];
 /* laufender Rahmen */
 static WORD fo, fd, fi, fnw;
 static BYTE fbat;
+WORD guii_room = 300;                   /* so viel hat ein Rahmen im Buendel */
 
 #define FW(o)    ((WORD __far *)FP(o))
 #define FR(o)    ((struct gnfr __far *)FP(o))
@@ -147,7 +150,7 @@ static void doproc(WORD off)
 /* ---- Rahmen bauen ----------------------------------------------------- */
 void gb(WORD fn, WORD nw, BYTE batch)
 {
-    if (batch && !flying && bat + GN_FRHDR + nw * 2 + 300 <= GN_BATCHEND) {
+    if (batch && !flying && bat + GN_FRHDR + nw * 2 + guii_room <= GN_BATCHEND) {
         fbat = 1;
         fo = bat;
     } else {
@@ -220,7 +223,7 @@ DWORD gcall(void)
     csp = o;
     return FR(o)->res;
 }
-static void gv(void)
+void gv(void)
 {
     if (fbat) {
         FR(fo)->size = fd - fo;
@@ -309,6 +312,7 @@ BOOL GuiInit(const char *name)
     if (DosQueue(QUEUE_OPEN, &rq, GN_QUEUE))
         return 0;
     hq_srv = rq.hq;
+    guii_pid = rq.pid;
     me = DosThreadSelf();
     for (i = 0; GN_QUEUE[i]; i++)
         qname[i] = GN_QUEUE[i];
@@ -342,7 +346,7 @@ BOOL GuiInit(const char *name)
     if (!h->ok)
         return 0;
     ssel = h->ssel;
-    px = h->px;
+    px = guii_px = h->px;
     hinst = h->hinst;
     return 1;
 nomem:

@@ -33,7 +33,7 @@ The report button writes all pages to a text file. That helps when you describe 
 @stichwort Drivers; Yellow sign; Sound card, setup; Network card, setup
 Device Manager shows the devices in the computer and the driver for each. It changes nothing.
 
-Double-click a device to see its driver, port, IRQ and DMA. A yellow sign means that no driver is loaded for the device.
+Double-click a device to see its driver, port, IRQ and DMA. A yellow sign means that no driver is loaded for the device. Controllers without a drive appear only with “Show hidden devices”.
 
 “View” sorts by type, by connection or shows the resources in use. F5 reads everything again.
 

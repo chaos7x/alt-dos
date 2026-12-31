@@ -156,7 +156,7 @@ static void abbruch(int wie)
     si.cb = sizeof(si);
     si.dwFlags = STARTF_USESTDHANDLES;
     si.hStdInput = r;
-    val("Abbruch %d: %d", wie, CreateProcess(0, "C:\\DOS\\SORT.EXE", 0, 0, TRUE, 0, 0, 0, &si, &pi));
+    val("Abbruch %d: %d", wie, CreateProcess(0, "C:\\DOS\\COMMAND\\SORT.EXE", 0, 0, TRUE, 0, 0, 0, &si, &pi));
     val("laeuft %u", WaitForSingleObject(pi.hProcess, 500));
     if (wie)
         id_ok = GenerateConsoleCtrlEvent(CTRL_BREAK_EVENT, pi.dwProcessId);
@@ -190,7 +190,7 @@ int PASCAL WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cl, int show)
     run("C:\\W32PT.BAT eins", 0, 1);
     run("C:\\W32PT.BAT zwei", 0, 0);
     run("C:\\CMD.EXE /C ECHO %W32PT%", 0, 1);
-    run("C:\\DOS\\SORT.EXE", "drei\r\neins\r\nzwei\r\n", 1);
+    run("C:\\DOS\\COMMAND\\SORT.EXE", "drei\r\neins\r\nzwei\r\n", 1);
     run("C:\\GIBTS\\NICHT.EXE", 0, 1);
     for (i = 0; i < 10; i++)            /* Plaetze werden wieder frei     */
         run("C:\\CMD.EXE /C ECHO nochmal", 0, 1);

@@ -12,11 +12,46 @@ char cs_mod_path[FAPI_PATHLEN];
 struct cs_mod cs_mods[CS_NMOD];
 unsigned cs_nmod;
 static const char *const stock[] = {
+    "READER MP4.RDR MP4 M4V MOV QT 3GP 3G2 F4V",  /* vor AUDIO.RDR (MP4)      */
+    "READER MKV.RDR MKV WEBM MKA MK3D",
+    "READER ASF.RDR WMV ASF WM WMA",    /* beide geben reinen Ton, den       */
+    "READER OGV.RDR OGV OGM OGX OGG OGA SPX",   /* AUDIO.RDR kennt, weiter   */
     "READER AUDIO.RDR MP3 MP2 MPA M4A M4B MP4 AAC FLAC FLA OGG OGA "
     "OPUS OPU AIF AIFF AIFC WMA ASF",
+    "READER TS.RDR TS M2TS MTS M2T TP TRP MPG",
+    "READER MPEG.RDR MPG MPEG MPE M1V DAT VOB M2V M2P VRO",
+    "READER FLV.RDR FLV",
+    "READER MXF.RDR MXF",
+    "READER RM.RDR RM RMVB RV RA",
+    "DECODER MPEG1.COD mpg1",
+    "READER AVI.RDR AVI DIVX",
+    "DECODER MSMPEG4.COD div3 mp42",
+    "DECODER OLDVID.COD cvid cram mrle dib",
     "DECODER MP3.COD mp3 mp2 mp1",
     "DECODER WAVE.COD msad imaw alaw ulaw pcm pcmb",
-    "DECODER AV.COD aac alac flac vorb opus wma1 wma2"
+    "DECODER AV.COD aac alac flac vorb opus wma1 wma2 ac3",
+    /* Bilder aus libavcodec (codec/avv/module.txt). Nur auf der Setup-CD bzw.
+       im getrennten Paket; was fehlt, uebergeht medlib.c */
+    "DECODER AVMPEG.COD mp4v mpg2 h263 i263 h261 flv1 wmv1 wmv2 rv10 rv20 svq1 mp41",
+    "DECODER AVVPX.COD vp9 vp8 theo vp3 vp4 vp5 vp6 vp6a vp6f vp7",
+    "DECODER AVPRO.COD pror dnxh dvsd mjpg mjp2 v210 r210 rawv hap1",
+    "DECODER AVLOSS.COD ffv1 hfyu ffvh utvd lags mpng",
+    "DECODER AVSCRN.COD rle zmbv cscd tscc tsc2 zlib mszh fsv1 fsv2 fmvc vmnc aasc",
+    "DECODER AVOLD.COD rt21 iv31 iv41 iv50 rpza smc 8bps qpeg duck tm20 asv1 asv2",
+    "DECODER AVH264.COD h264 svq3",
+    "DECODER AVHEVC.COD hevc",
+    "DECODER AVVC1.COD wvc1 wmv3 rv30 rv40 rv60",
+    "DECODER AVVVC.COD vvc",
+    "DECODER AVRAR1.COD mjpb tr20 amvf sp54 cyuv cljr ulti vcr1 wnv1 xxan flic mjls",
+    "DECODER AVRAR2.COD icod drac shq0 chqx cuvc 601n m101 v410 v308 v408 xtor yuv4",
+    "DECODER AVRAR3.COD kgv1 rscc spv1 srgc wcmv tdsc mss1 msa1 mts2 mvha mwsc rasc",
+    "DECODER AVRAR4.COD kmvc lscr loco zeco vble ylc0 lm20 mv30 aura aur2 y216 mvdv",
+    "DECODER AVRAR5.COD qdrw bt20 012v gif y41p tiff avrn avrp avui",
+    "DECODER AVEXTRA.COD cfhd fps1 magy shr0 cllc dxd3 ficv g2m2 nlc1 pxlt mss2 cavs",
+    "DECODER AVSND.COD adts latm dts trhd mlp spx nell aswf amrn amrw tta1 wvpk wmav",
+    "DECODER AVSNDO.COD cook sipr atr3 ra14 ra28 qdm2 qdmc mac3 mac6 agsm",
+    "DECODER AVSNDW.COD imc iac meta yama imaq tspc gsms g723",
+    "DECODER AVSNDX.COD eac3 wmap wmal"
 };
 
 void cs_path(char *out, const char *file)
@@ -64,13 +99,13 @@ static void add(const char *line, char own)
     for (i = 0; i < cs_nmod; i++)       /* die erste Zeile gilt              */
         if (cs_mods[i].kind == m->kind && same(cs_mods[i].file, m->file))
             return;
-    scopy(m->what, line, sizeof(m->what));
+    m->what = line;                     /* in stock oder im Puffer der INI   */
     m->own = own;
     cs_nmod++;
 }
 void cs_list(void)
 {
-    static char b[1024];
+    static char b[2048];                /* cs_mods zeigt hinein              */
     unsigned h, n, i, a;
     cs_nmod = 0;
     cs_path(cs_mod_path, "CODECS.INI");

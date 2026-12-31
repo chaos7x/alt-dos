@@ -10,7 +10,7 @@
  * PLAY.EXE (apps/midiplay.h), hier mit dem Zustand in einem eigenen
  * Segment. Der MIDI-Mapper (Geraet -1) nimmt das erste vorhandene, solange
  * in der Systemsteuerung nichts eingestellt ist (CTLMIDI, midimap.c); sonst
- * verteilt map_msg die Kanaele auf beide Geraete und setzt Klaenge, Laut-
+ * verteilt mm_play die Kanaele auf beide Geraete und setzt Klaenge, Laut-
  * staerken und Tasten um.
  *
  * Der Kernel gibt je AT-DOS-Task einen MIDI- und einen FM-Platz her - die
@@ -22,7 +22,8 @@
  * (Programme und Regler gehen dabei hinaus, Noten nicht).
  */
 #include "mm.h"
-#include "midimap.h"
+#include "../include/midimap.h"
+WORD mm_mapload(void);
 BOOL API IsWindow(HWND h);
 
 #define HMO     0x0D01
@@ -291,44 +292,13 @@ static void dev_msg(BYTE k, BYTE st, BYTE d1, BYTE d2)
     } else
         fm_msg(st, d1, d2);
 }
-static BYTE scale(BYTE v, BYTE pct)
-{
-    WORD w = (WORD)v * pct / 100;
-    return (BYTE)(w > 127 ? 127 : w);
-}
-static void map_msg(BYTE st, BYTE d1, BYTE d2)
-{
-    BYTE c = st & 15, k = MP->dev[c], pm = MP->pm[c], to, p, km;
-    if (!(k & M->kind))                 /* Kanal aus, Geraet fehlt       */
-        return;
-    to = MP->ch[c];
-    st &= 0xF0;
-    if (pm != 0xFF) {
-        p = MP->cprog[c];
-        if (st == 0xC0) {
-            km = MP->key[pm][p];
-            MP->cprog[c] = p = d1;
-            if (km != MP->key[pm][p])   /* andere Tasten: nichts haengt  */
-                dev_msg(k, (BYTE)(0xB0 | to), 123, 0);
-            dev_msg(k, (BYTE)(0xC0 | to), MP->prog[pm][p], 0);
-            if (MP->vol[pm][p] != MP->avol[c]) {
-                MP->avol[c] = MP->vol[pm][p];
-                dev_msg(k, (BYTE)(0xB0 | to), 7, scale(MP->cvol[c], MP->avol[c]));
-            }
-            return;
-        }
-        if (st == 0xB0 && d1 == 7) {
-            MP->cvol[c] = d2;
-            d2 = scale(d2, MP->vol[pm][p]);
-        } else if (st <= 0xA0 && (km = MP->key[pm][p]) != 0xFF)
-            d1 = MP->km[km][d1 & 127];
-    }
-    dev_msg(k, (BYTE)(st | to), d1, d2);
-}
+#define MIDIMAP_HAVE    M->kind
+#define MIDIMAP_OUT     dev_msg
+#include "../include/midimap.h"
 static void out_msg(BYTE st, BYTE d1, BYTE d2)
 {
     if (M->map)
-        map_msg(st, d1, d2);
+        mm_play(MP, st, d1, d2);
     else
         dev_msg(M->kind, st, d1, d2);
 }

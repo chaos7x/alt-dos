@@ -1,0 +1,32 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# apps/task_fapi32s.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "Programm abgebrochen: Ausnahme "
+msgstr "Program aborted: exception "
+
+msgid " bei "
+msgstr " at "
+
+msgid ", Adresse "
+msgstr ", address "
+
+msgid ".atdos"
+msgstr ".atdos"
+
+msgid "Lesefehler."
+msgstr "Read error."
+
+msgid "FAPI32S startet Programme der 7.x von selbst."
+msgstr "FAPI32S runs 7.x programs automatically."
+
+msgid "Kein FAPI32-Programm."
+msgstr "No FAPI32 program."
+
+msgid "Dieses Programm braucht FAPI32W.EXE."
+msgstr "This program needs FAPI32W.EXE."
+
+msgid "Zu wenig Speicher."
+msgstr "Out of memory."
+
+msgid "Dieses Programm braucht die Oberfläche."
+msgstr "This program needs the desktop."
