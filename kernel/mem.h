@@ -6,7 +6,12 @@
 typedef unsigned long pg_t;
 #define MEM_PAGE        4096U
 #define PAGES(n)        ((unsigned)(((unsigned long)(n) + 4095) >> 12))
-#define PG_LIN(p)       ((unsigned long)(p) << 12)
+/* Seite -> lineare Adresse. << 12 auf 32 Bit uebersetzt Watcom in eine
+   Schleife (12 Durchlaeufe, ~130 Takte auf dem 386, je Zugriff auf den
+   Platten-Cache) - SHLD/SHL braucht 6 und ist kuerzer */
+unsigned long pg_lin(unsigned long p);
+#pragma aux pg_lin = "shld dx,ax,12" "shl ax,12" parm [dx ax] value [dx ax] modify exact [ax dx];
+#define PG_LIN(p)       pg_lin(p)
 #define MEM_MAX_PG      0xFFFFFUL   /* knapp 4 GB (darueber: E820 ab 4 GB) */
 /* Bis hier spiegelt der Kernel-Alias (KALIAS + physisch) den Speicher;
    alles darueber erreicht der Kernel nur ueber Seitenfenster (paging.c

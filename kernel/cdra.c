@@ -256,7 +256,9 @@ int __far kf_cd_read(int d, unsigned long lba, unsigned sel, unsigned off)
         return -1;
     dev = vol[d].blk;
     kf_klock_enter();
-    r = blk_read_n(dev, lba, CD_N);     /* Programme lesen am Stueck      */
+    /* Programme lesen am Stueck. sel 0 = nur der PVD: einzeln, sonst wirft
+       cd_size die 32 KB des laufenden Programms weg (31.12.2026)          */
+    r = blk_read_n(dev, lba, sel ? CD_N : 1);
     if (!r && sel)                      /* sel 0: im DMABUF lassen        */
         far_copy(sel, off, DMABUF, 0, 2048);
     else if (blk_nm[dev])
