@@ -81,8 +81,11 @@ struct grp {
     short n, sel;
     short x, y, cx, cy, st;
     short sy;                           /* Bildlauf: Pixel nach unten     */
+    short px, py;                       /* Platz als Symbol (NOPOS: keiner) */
+    BYTE  ic;                           /* ist Symbol, px/py gelten      */
     BYTE  ix[NITEM];                    /* Eintraege: Plaetze in pool    */
 };
+#define NOPOS ((short)0x8000)
 static struct grp g[NGRP];
 static struct item pool[NPOOL];
 #define IT(gi, k) pool[g[gi].ix[k]]
@@ -336,6 +339,66 @@ static void grp_rect(short gi)
     p->x = pt.x; p->y = pt.y;
     p->cx = r.right - r.left; p->cy = r.bottom - r.top;
 }
+/* Platz des Gruppensymbols merken bzw. wieder einnehmen: ptMin von Windows
+   3.1. Die Oberflaeche gibt einem neuen Symbol den ersten freien Platz; bis
+   31.12.2026 blieb es dabei, eine eigene Anordnung war nach dem Neustart
+   der Oberflaeche und nach Oeffnen und Verkleinern verloren */
+static void ico_pos(short gi, short *x, short *y)
+{
+    RECT r;
+    POINT pt;
+    GuiGetWindowRect(g[gi].h, &r);
+    pt.x = r.left; pt.y = r.top;
+    GuiScreenToClient(hclient, &pt);
+    *x = pt.x; *y = pt.y;
+}
+static void ico_note(short gi)
+{
+    struct grp *p = &g[gi];
+    if (p->h && p->ic && GuiIsIconic(p->h))
+        ico_pos(gi, &p->px, &p->py);
+}
+static void ico_place(short gi)         /* gerade Symbol geworden        */
+{
+    struct grp *p = &g[gi];
+    RECT r;
+    short i, x, y;
+    p->ic = 1;
+    if (p->px != NOPOS) {
+        GuiGetWindowRect(p->h, &r);
+        r.right -= r.left; r.bottom -= r.top;
+        for (i = 0; i < ng; i++) {      /* liegt dort schon eins?        */
+            if (i == gi || !g[i].h || !g[i].ic || !GuiIsIconic(g[i].h))
+                continue;
+            ico_pos(i, &x, &y);
+            x -= p->px; y -= p->py;
+            if (x < 0) x = -x;
+            if (y < 0) y = -y;
+            if (x < r.right / 2 && y < r.bottom / 2)
+                break;
+        }
+        if (i == ng)
+            GuiMoveWindow(p->h, p->px, p->py, r.right, r.bottom, 1);
+    }
+    ico_note(gi);
+}
+/* nach dem Start: liegt ein Symbol ausserhalb (kleinere Aufloesung, INI
+   von Hand), alle anordnen - die Reihenfolge bleibt */
+static void ico_check(void)
+{
+    RECT r;
+    short i, x, y;
+    GuiGetClientRect(hclient, &r);
+    for (i = 0; i < ng; i++) {
+        if (!g[i].h || !GuiIsIconic(g[i].h))
+            continue;
+        ico_pos(i, &x, &y);
+        if (x < -32 || y < -16 || x > r.right - 32 || y > r.bottom - 32) {
+            GuiSendMessage(hclient, WM_MDIICONARRANGE, 0, 0);
+            return;
+        }
+    }
+}
 static void put_geo(const char *name, struct grp *p, short st)  /* -> line */
 {
     line[0] = 0;
@@ -345,6 +408,10 @@ static void put_geo(const char *name, struct grp *p, short st)  /* -> line */
     scat(line, "|"); num(line + slen(line), p->cx);
     scat(line, "|"); num(line + slen(line), p->cy);
     scat(line, "|"); num(line + slen(line), st);
+    if (p->px != NOPOS) {
+        scat(line, "|"); num(line + slen(line), p->px);
+        scat(line, "|"); num(line + slen(line), p->py);
+    }
 }
 static void save_list(void)
 {
@@ -354,6 +421,7 @@ static void save_list(void)
     for (i = 0; i < ng; i++) {
         struct grp *p = &g[i];
         grp_rect(i);
+        ico_note(i);
         if (p->h)                       /* noch nicht offen: wie geladen */
             p->st = GuiIsIconic(p->h) ? 1 : GuiIsZoomed(p->h) ? 2 : 0;
         num(key, i + 1);
@@ -418,6 +486,7 @@ static short def_grp(const char *name, short x, short y, short cx, short cy, sho
     scpy(g[gi].name, name, sizeof(g[gi].name));
     g[gi].x = x; g[gi].y = y; g[gi].cx = cx; g[gi].cy = cy;
     g[gi].st = st;
+    g[gi].px = NOPOS;
     g[gi].n = 0;
     g[gi].h = 0;
     imp_g++;
@@ -583,7 +652,9 @@ static void load(void)
         s = field(s, f, sizeof(f)); g[i].y = atoi_(f);
         s = field(s, f, sizeof(f)); g[i].cx = atoi_(f);
         s = field(s, f, sizeof(f)); g[i].cy = atoi_(f);
-        field(s, f, sizeof(f)); g[i].st = atoi_(f);
+        s = field(s, f, sizeof(f)); g[i].st = atoi_(f);
+        s = field(s, f, sizeof(f)); g[i].px = f[0] ? atoi_(f) : NOPOS;
+        field(s, f, sizeof(f)); g[i].py = atoi_(f);
         secname(sec, i);
         g[i].n = 0;
         ng++;
@@ -1057,9 +1128,17 @@ static long grpproc(HWND h, WORD m, WORD wp, DWORD lp)
         break;
     case WM_MOVE:
         grp_rect(gi);
+        if (gi >= 0)                            /* beim Verkleinern kommt */
+            ico_note(gi);                       /* erst WM_MOVE: ic noch 0 */
         break;
     case WM_SIZE:
         grp_rect(gi);
+        if (gi >= 0) {
+            if (!GuiIsIconic(h))
+                g[gi].ic = 0;
+            else if (!g[gi].ic)
+                ico_place(gi);
+        }
         sb_upd(h, gi);
         GuiInvalidateRect(h, 0, 1);
         break;
@@ -1094,6 +1173,7 @@ static void open_grp(short gi)
     p->sel = p->n ? 0 : -1;
     p->h = 0;
     p->sy = 0;
+    p->ic = 0;
     p->h = GuiMDICreate(hclient, "PGruppe", p->name, p->x, p->y, cx, cy, 0, gi);
     sb_upd(p->h, gi);
     if (p->h && p->st == 1)
@@ -1693,6 +1773,7 @@ static void cmd_neu(void)
         g[gi].n = 0;
         g[gi].x = (short)0x8000; g[gi].y = (short)0x8000;
         g[gi].cx = (short)0x8000; g[gi].cy = (short)0x8000;
+        g[gi].px = NOPOS;
         g[gi].st = 0;
         open_grp(gi);
         save_grp(gi);
@@ -1937,8 +2018,10 @@ static void reload(void)
     rl_gen++;
     /* verschobene Gruppen behalten ihre Lage, auch wenn sie noch nicht
        gesichert ist (31.12.2026) */
-    for (i = 0; i < ng; i++)
+    for (i = 0; i < ng; i++) {
         grp_rect(i);
+        ico_note(i);
+    }
     for (k = 0; k < NGRP; k++) {
         num(key, k + 1);
         if (!GuiGetProfile(INI, "Gruppen", key, "", line, sizeof(line)))
@@ -2110,6 +2193,7 @@ static short imp_grp(const char *path)
         g[gi].n = 0;
         g[gi].x = (short)0x8000; g[gi].y = (short)0x8000;
         g[gi].cx = (short)0x8000; g[gi].cy = (short)0x8000;
+        g[gi].px = NOPOS;                       /* Windows: andere Masse */
         k = gw16(hd, 8);                        /* nCmdShow              */
         g[gi].st = k == SW_SHOWMINIMIZED || k == 6 || k == 7;
         g[gi].h = 0;
@@ -2595,6 +2679,7 @@ void main(void)
                     open_grp(i);
         }
         GuiShowWindow(hframe, v[4] == 3 ? SW_SHOWMAXIMIZED : SW_SHOWNORMAL);
+        ico_check();
     }
     /* alles zeichnen, bevor der Autostart Programme laedt: GuiUpdateWindow
        meint wie UpdateWindow nur das Fenster selbst. Der Grund des MDI-
