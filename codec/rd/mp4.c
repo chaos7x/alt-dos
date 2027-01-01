@@ -47,6 +47,7 @@ struct trk {
     struct tab t[NTAB];
     /* Zeiger: der naechste Eintrag */
     u32 n, time, off, len, chunk;       /* Nummer (ab 0), Dekodierzeit, Stelle */
+    u32 offh;                           /* ab Dateianfang, obere Haelfte     */
     s32 cts;
     u32 tr, tleft, tdelta;              /* stts                              */
     u32 cr, cleft;                      /* ctts                              */
@@ -55,13 +56,18 @@ struct trk {
     u32 mp, me, tp, te, rp, rn, rfl, dlen, ddur, dfl, base, first;
     u32 xlen, xdur, xfl;                /* trex                              */
 };
+#define RD_BIG
+#define RDSLOTS 3                       /* Bild, Ton, Tabellen               */
 #include "rdfile.h"
 struct st {
     u32 end;
+    u32 mbl, mbh;                       /* Grundstelle der Tabellen (moov kann ganz
+                                           hinten liegen); gilt ausser beim Lesen
+                                           der Bilder und Toene              */
     u16 ntrk, vt;
     u8  cur, frag, cflags, rsv, lead;
     u32 run;                            /* Bild am Stueck seit dem letzten Ton */
-    u32 pay, left;
+    u32 pay, payh, left;
     u32 frag0;                          /* erstes moof                       */
     struct trk t[NTRK];
     struct rdfile f;
@@ -138,6 +144,33 @@ static u32 cell(S *s, struct tab RD_FAR *t, u32 i, unsigned k)
     return p ? be(p + k) : 0;
 }
 
+/* naechstes Atom der obersten Ebene, auch hinter 4 GB; 0 = keins */
+static u32 skip(S *s, u32 p, u32 e)
+{
+    u8 RD_FAR *h = s->t[NTRK - 1].t[0].b + 160;
+    u32 n, k;
+    if (!s->f.zh)
+        return e;
+    n = rdf(s, p, h, 16) == 16 ? be(h) : 0;
+    k = 0;
+    if (n == 1) {
+        k = be(h + 8);
+        n = be(h + 12);
+    }
+    if (!(n | k))
+        return 0;
+    p += s->f.bl;
+    k += s->f.bh + (p < s->f.bl);
+    n += p;
+    return rdgo(s, n, k + (n < p));
+}
+static void off_add(T *t, u32 n)
+{
+    t->off += n;
+    if (t->off < n)
+        t->offh++;
+}
+
 /* ---- Zeiger durch die Tabellen ------------------------------------------- */
 static void t_size(S *s, T *t)
 {
@@ -154,9 +187,9 @@ static int t_chunk(S *s, T *t)          /* an den Anfang von t->chunk        */
     t->cin = cell(s, c, t->sr, 4);
     if (!t->cin || (p = row(s, &t->t[T_STCO], t->chunk)) == 0)
         return 0;
+    t->offh = 0;
     if (t->t[T_STCO].rec == 8) {
-        if (be(p))
-            return 0;                   /* hinter 4 GB                       */
+        t->offh = be(p);
         p += 4;
     }
     t->off = be(p);
@@ -168,9 +201,9 @@ static u32 g4(S *s, u32 p)
     return rdf(s, p, h, 4) == 4 ? be(h) : 0;
 }
 /* I-Bild, wenn die Datei es nicht sagt? H.264 und HEVC aus den Daten */
-static int peek(S *s, T *t)
+static int peek1(S *s, T *t, u32 p)
 {
-    u32 p = t->off, e = p + t->len, n, h, q;
+    u32 e = p + t->len, n, h, q;
     unsigned i, k, j;
     int avc = t->format == ID('h','2','6','4');
     if (!avc && t->format != ID('h','e','v','c'))
@@ -205,6 +238,12 @@ static int peek(S *s, T *t)
         p += n + 4;
     }
     return 0;
+}
+static int peek(S *s, T *t)
+{
+    int k = peek1(s, t, rdgo(s, t->off, t->offh));
+    rdbase(s, s->mbl, s->mbh);
+    return k;
 }
 static void t_key(S *s, T *t)
 {
@@ -306,10 +345,10 @@ static void t_goto(S *s, T *t, u32 n)
     if (n >= t->t[T_STSZ].n || !t_chunk(s, t))
         return;
     if (t->fix)
-        t->off += MUL(a, t->fix);
+        off_add(t, MUL(a, t->fix));
     else
         for (i = n - a; i < n; i++)
-            t->off += cell(s, &t->t[T_STSZ], i, 0);
+            off_add(t, cell(s, &t->t[T_STSZ], i, 0));
     t->cin -= a;
     t_size(s, t);
     t_key(s, t);
@@ -334,7 +373,7 @@ static void t_next(S *s, T *t, u32 k)
             t->cr++;
         t_cts(s, t);
     }
-    t->off += t->per ? MUL(t->len, k) : t->len;
+    off_add(t, t->per ? MUL(t->len, k) : t->len);
     t->cin -= k;
     if (!t->cin) {
         t->chunk++;
@@ -925,7 +964,7 @@ static void track(S *s, u32 p, u32 end, u32 mscale, BUF *b)
 static int r_open(S *s, struct rdr_req RD_FAR *r)
 {
     BUF *b = r->buf;
-    u32 p, q, e, k, moov = 0, me = 0, mscale, mdur, x, xe;
+    u32 p, q, e, k, moov = 0, me = 0, mscale, mdur, x = 0, xe;
     u32 RD_FAR *me4 = (u32 RD_FAR *)(b + 0x800);        /* Ablage: letzte moof */
     unsigned i, j;
     T *t;
@@ -943,12 +982,18 @@ static int r_open(S *s, struct rdr_req RD_FAR *r)
         if (k == ID('m','o','o','v')) {
             moov = q;
             me = e;
+            s->mbl = s->f.bl;
+            s->mbh = s->f.bh;
+            x = find(s, moov, me, ID('m','v','e','x'), &xe);
         } else if (k == ID('m','o','o','f') && !s->frag0)
             s->frag0 = p;
-        if (moov && (s->frag0 || find(s, moov, me, ID('m','v','e','x'), &xe) == 0))
+        if (moov && (s->frag0 || !x))
             break;
-        p = e;
+        p = skip(s, p, e);
+        if (!p)
+            break;
     }
+    rdbase(s, s->mbl, s->mbh);
     me4[0] = me4[1] = me4[2] = me4[3] = 0;
     if (!moov)
         return i ? RDR_ERR : RDR_NOTMINE;
@@ -1141,6 +1186,29 @@ static void late(S *s, u32 now)
     }
 }
 
+/* Solange der Ton genug Vorrat hat (now = 0): in der Reihenfolge der Datei,
+   damit das Netz vorauslesen kann, hoechstens FARMS vor der Spur, die am
+   weitesten zurueck ist (die Spuren koennen auch ganz hintereinander liegen) */
+#define FARMS   3000                    /* ms                                */
+static unsigned inorder(S *s, unsigned mask)
+{
+    unsigned i, n = 0xFF;
+    u32 m, min = NONE;
+    T *t;
+    for (i = 0; i < s->ntrk; i++)
+        if (s->t[i].live && (!mask || mask >> i & 1) && (m = ms(&s->t[i])) < min)
+            min = m;
+    for (i = 0; i < s->ntrk; i++) {
+        t = &s->t[i];
+        if (!t->live || (mask && !(mask >> i & 1)) || ms(t) - min > FARMS)
+            continue;
+        if (n == 0xFF || t->offh < s->t[n].offh ||
+            (t->offh == s->t[n].offh && t->off < s->t[n].off))
+            n = i;
+    }
+    return n;
+}
+
 static void r_next(S *s, struct rdr_req RD_FAR *r)
 {
     T *t;
@@ -1156,6 +1224,9 @@ again:
            eine Sekunde voraus ist; sonst die, die am weitesten zurueck ist */
         best = NONE;
         n = 0xFF;
+        if (!(r->size >= sizeof(*r) && r->now))
+            n = inorder(s, r->mask);
+        else
         for (i = 0; i < s->ntrk; i++) {
             if (!s->t[i].live || (r->mask && !(r->mask >> i & 1)))
                 continue;
@@ -1169,7 +1240,7 @@ again:
             r->pflags = CP_LAST;
             return;
         }
-        if (s->cur != 0xFF) {
+        if (s->cur != 0xFF && best != NONE) {
             t = &s->t[s->cur];
             if (t->live && !s->rsv && order(s, t) < best + (s->lead && t->kind == RK_VIDEO ? 1 : 1000) && (!r->mask || r->mask >> s->cur & 1))
                 n = s->cur;
@@ -1177,6 +1248,7 @@ again:
         s->cur = (u8)n;
         t = &s->t[n];
         s->pay = t->off;
+        s->payh = t->offh;
         v = stamp(t);
         r->pts.lo = (u32)v;
         r->pts.hi = v < 0 ? NONE : 0;
@@ -1202,7 +1274,7 @@ again:
             t->n += k;
             k = MUL(k, t->spp);
             t->time += k;
-            t->off += m;
+            off_add(t, m);
             t->cin -= k > t->cin ? t->cin : k;
             if (t->cin < t->spp) {
                 t->chunk++;
@@ -1220,7 +1292,8 @@ again:
     n = r->bufsize > 0x7000 ? 0x7000 : r->bufsize;
     if (s->left < n)
         n = (unsigned)s->left;
-    n = rdf(s, s->pay, r->buf, n);
+    n = rdf(s, rdgo(s, s->pay, s->payh), r->buf, n);
+    rdbase(s, s->mbl, s->mbh);
     if (!n) {                           /* abgeschnitten: nur diese Spur ist
                                            zu Ende, sie kann voraus sein     */
         s->left = 0;
@@ -1228,6 +1301,8 @@ again:
         goto again;
     }
     s->pay += n;
+    if (s->pay < n)
+        s->payh++;
     s->left -= n;
     r->len = (u16)n;
     r->pflags = s->cflags;

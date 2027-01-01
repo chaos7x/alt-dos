@@ -17,6 +17,7 @@
 #include "libavutil/mem.h"
 #include "libavutil/pixdesc.h"
 #include "libavutil/channel_layout.h"
+#include "libavcodec/internal.h"
 #include "../codec.h"
 
 #define VO_RGB
@@ -35,6 +36,7 @@ DECS
 
 void heap_init(void *p, unsigned n);
 unsigned heap_peak(void);
+extern int mem_sse;                     /* ssemem.c                          */
 
 #define MAXPKT 0x800000u                /* ein Bild hoechstens 8 MB          */
 
@@ -43,11 +45,22 @@ static AVCodecContext *cx;
 static AVCodecParserContext *ps;
 static AVFrame *fr;
 static AVPacket *pk;
-static unsigned char *acc;              /* gesammeltes Paket bzw. Strom      */
+static unsigned char *acc;              /* Strom ohne Paketgrenzen           */
 static unsigned acap, alen, apos;
+/* Pakete auf Vorrat: Ring in Byte, jedes am Stueck. Ein Film mit 70 Mbit/s
+   braucht mehr, als der Rufer in seinen Segmenten halten kann */
+#define NPK 256
+static struct pkt { unsigned off, len; int key; long long pts; } pq[NPK];
+static unsigned char *ring;
+static unsigned rcap, prd, pwr;         /* naechstes Paket; das wird gesammelt */
+static int open_pk;                     /* pq[pwr] ist angefangen            */
+/* Bilder auf Vorrat, fertig dekodiert */
+#define NFQ 6
+static AVFrame *fq[NFQ];
+static unsigned nfq, fqcap;
 static unsigned hdrw, hdrh;             /* Groesse laut Datei                */
 static long long apts;                  /* AV_NOPTS_VALUE                    */
-static int akey, full, eof, sent, have; /* Paket ganz; Ende gemeldet; Ende
+static int full, eof, sent, have;       /* Strom: Rest; Ende gemeldet; Ende
                                            weitergereicht; Bild in fr        */
 static int resync;                      /* bis zum naechsten I-Bild          */
 static long long lastpts, sentdts;     /* sentdts: Zeit des letzten Pakets  */
@@ -133,6 +146,18 @@ static void colors(void)
 static int rot;                         /* CV_ROT                            */
 static void line8(const AVPixFmtDescriptor *d, int c, unsigned y, unsigned char *o, unsigned w);
 
+/* Der Speicher reicht nicht fuer Dekoder und Vorrat: Bilder aus dem Vorrat
+   opfern, und kuenftig weniger davon halten */
+static int getbuf(AVCodecContext *c, AVFrame *f, int flags)
+{
+    int e;
+    while ((e = avcodec_default_get_buffer2(c, f, flags)) == AVERROR(ENOMEM) && nfq) {
+        av_frame_unref(fq[--nfq]);
+        fqcap = nfq;
+    }
+    return e;
+}
+
 static int start(struct codec_vreq *r)
 {
     const FFCodec *c = NULL;
@@ -143,7 +168,14 @@ static int start(struct codec_vreq *r)
     heap_init(r->work, r->wlen);
     cx = NULL; ps = NULL; fr = NULL; pk = NULL; acc = NULL; tmp = NULL; side = NULL;
     acap = alen = apos = tmpw = 0;
-    full = eof = sent = have = akey = resync = 0;
+    full = eof = sent = have = resync = 0;
+    prd = pwr = nfq = 0;
+    open_pk = 0;
+    fqcap = NFQ;
+    ring = NULL;
+    memset(fq, 0, sizeof(fq));
+    rcap = r->wlen / 12;
+    rcap = rcap > 0x1000000 ? 0x1000000 : rcap;
     apts = lastpts = sentdts = AV_NOPTS_VALUE;
     bydts = (r->opt & CV_DTS) != 0;
     rot = (r->opt & CV_ROTM) >> 12;
@@ -161,10 +193,12 @@ static int start(struct codec_vreq *r)
     if (!(r->opt & CV_SSE))
         f &= AV_CPU_FLAG_MMX | AV_CPU_FLAG_CMOV;
     av_force_cpu_flags(f & ~AV_CPU_FLAG_FORCE);
+    mem_sse = (f & AV_CPU_FLAG_SSE2) != 0;
     if (!(cx = avcodec_alloc_context3(&c->p)) || !(fr = av_frame_alloc()) ||
         !(pk = av_packet_alloc()))
         return CR_BAD;
     cx->thread_count = 1;
+    cx->get_buffer2 = getbuf;
     cx->width = cx->coded_width = (int)r->width;
     cx->height = cx->coded_height = (int)r->height;
     hdrw = r->width;
@@ -219,6 +253,66 @@ static int room(unsigned n)
 
 static long long t64(struct cod_t64 t) { return (long long)((unsigned long long)t.hi << 32 | t.lo); }
 
+/* Stueck eines Pakets in den Ring; kein Platz: used bleibt 0 */
+static void feedpk(struct codec_vreq *r)
+{
+    struct pkt *p = &pq[pwr % NPK];
+    unsigned lo, need, cap;
+    unsigned char *q;
+    if (!r->inlen && !(r->opt & (CP_START | CP_END)))
+        return;                         /* nur CP_LAST                       */
+    if (!open_pk || r->opt & CP_START) {
+        if (pwr - prd >= NPK - 1)
+            return;
+        if (!open_pk)
+            p->off = pwr == prd ? 0 : (pq[(pwr - 1) % NPK].off + pq[(pwr - 1) % NPK].len +
+                                       AV_INPUT_BUFFER_PADDING_SIZE + 15) & ~15u;
+        p->len = 0;
+        p->key = r->opt & CP_KEY;
+        p->pts = r->opt & CP_PTS ? t64(r->pts) : AV_NOPTS_VALUE;
+        open_pk = 1;
+    }
+    need = p->len + r->inlen + AV_INPUT_BUFFER_PADDING_SIZE;
+    if (!ring || (pwr == prd && need > rcap)) {     /* groesser als der Ring */
+        cap = need <= rcap ? rcap : need + need / 4;
+        q = need > MAXPKT ? NULL : av_malloc(cap);
+        if (!q && need <= MAXPKT && cap > need)
+            q = av_malloc(cap = need > 0x40000 ? need : 0x40000);
+        if (!q) {
+            errs++;                     /* dieses Paket faellt aus           */
+            p->len = 0;
+            r->used = r->inlen;
+            return;
+        }
+        if (ring)
+            memcpy(q, ring + p->off, p->len);
+        av_free(ring);
+        ring = q;
+        rcap = cap;
+        p->off = 0;
+    }
+    lo = pwr == prd ? ~0u : pq[prd % NPK].off;
+    if (lo != ~0u && p->off <= lo) {    /* schon wieder von vorn             */
+        if (p->off + need > lo)
+            return;
+    } else if (p->off + need > rcap) {
+        if (lo != ~0u && need > lo)
+            return;
+        memmove(ring, ring + p->off, p->len);
+        p->off = 0;
+    }
+    q = ring + p->off + p->len;
+    memcpy(q, r->in, r->inlen);
+    memset(q + r->inlen, 0, AV_INPUT_BUFFER_PADDING_SIZE);
+    p->len += r->inlen;
+    r->used = r->inlen;
+    if (r->opt & CP_END) {
+        open_pk = 0;
+        if (p->len)
+            pwr++;
+    }
+}
+
 static void feed(struct codec_vreq *r)
 {
     if (r->opt & CP_LAST)
@@ -237,30 +331,23 @@ static void feed(struct codec_vreq *r)
         r->used = r->inlen;
         return;
     }
-    if (full)
+    if (!ps) {
+        feedpk(r);
+        return;
+    }
+    if (full || alen - apos > 0x40000)
         return;                         /* erst dekodieren                   */
-    if (ps) {
-        if (alen - apos > 0x40000)
+    if (apos) {
+        memmove(acc, acc + apos, alen - apos);
+        alen -= apos;
+        apos = 0;
+    }
+    if (r->opt & CP_PTS && apts == AV_NOPTS_VALUE) {
+        if (alen) {                     /* der Rest davor gehoert dazu nicht: */
+            full = 1;                   /* erst durch den Parser             */
             return;
-        if (apos) {
-            memmove(acc, acc + apos, alen - apos);
-            alen -= apos;
-            apos = 0;
         }
-        if (r->opt & CP_PTS && apts == AV_NOPTS_VALUE) {
-            if (alen)                   /* der Rest davor gehoert dazu nicht: */
-                full = 1;               /* erst durch den Parser             */
-            else
-                apts = t64(r->pts);
-        }
-        if (full)
-            return;
-    } else if (r->opt & CP_START) {
-        alen = 0;
-        apts = AV_NOPTS_VALUE;
-        akey = r->opt & CP_KEY;
-        if (r->opt & CP_PTS)
-            apts = t64(r->pts);
+        apts = t64(r->pts);
     }
     if (!room(r->inlen)) {
         errs++;
@@ -272,8 +359,6 @@ static void feed(struct codec_vreq *r)
     alen += r->inlen;
     memset(acc + alen, 0, AV_INPUT_BUFFER_PADDING_SIZE);
     r->used = r->inlen;
-    if (!ps && r->opt & CP_END && alen)
-        full = 1;
 }
 
 /* was darf der Dekoder auslassen? */
@@ -285,12 +370,14 @@ static void skips(const struct codec_vreq *r, long long pts)
         d = AVDISCARD_NONREF;
     if (r->opt & CV_SKIPB)
         d = AVDISCARD_NONREF;
+    if (r->opt & CV_SKIPBI)
+        d = AVDISCARD_BIDIR;
     if (r->opt & CV_SKIPREF)
         resync = 1;
     if (resync)
         d = AVDISCARD_NONKEY;
     cx->skip_frame = d;
-    cx->skip_loop_filter = r->opt & CV_SKIPB ? AVDISCARD_NONREF : AVDISCARD_DEFAULT;
+    cx->skip_loop_filter = r->opt & (CV_SKIPB | CV_SKIPBI) ? AVDISCARD_NONREF : AVDISCARD_DEFAULT;
 }
 
 /* ein Paket an libavcodec: 1 = etwas getan, 0 = nichts da */
@@ -326,12 +413,12 @@ static int push(struct codec_vreq *r)
         }
         if (!eof)
             return 0;
-    } else if (full) {
-        pk->data = acc;
-        pk->size = (int)alen;
-        pk->pts = apts;
-        pk->flags = akey ? AV_PKT_FLAG_KEY : 0;
-        full = 0;
+    } else if (prd != pwr) {
+        struct pkt *p = &pq[prd % NPK];
+        pk->data = ring + p->off;
+        pk->size = (int)p->len;
+        pk->pts = p->pts;
+        pk->flags = p->key ? AV_PKT_FLAG_KEY : 0;
         if (side) {
             unsigned char *s = av_packet_new_side_data(pk, AV_PKT_DATA_PALETTE, 1024);
             if (s)
@@ -355,6 +442,8 @@ send:
     pk->data = NULL;
     pk->size = 0;
     av_packet_unref(pk);
+    if (!ps)
+        prd++;
     return 1;
 }
 
@@ -502,7 +591,8 @@ static int ready(struct codec_vreq *r)
     return 1;
 }
 
-static int decode(struct codec_vreq *r)
+/* ein Bild vom Dekoder nach fr */
+static int decode1(struct codec_vreq *r)
 {
     int n;
     r->made = 0;
@@ -526,6 +616,58 @@ static int decode(struct codec_vreq *r)
             return CR_OK;
         }
     }
+}
+
+/* Vorrat: ausgeben bzw. um ein Bild fuellen. fr bleibt dabei das gezeigte */
+static int decode(struct codec_vreq *r)
+{
+    AVFrame *f;
+    unsigned i, k = nfq;
+    int n, h;
+    r->made = 0;
+    if (!(r->opt & CV_AHEAD)) {
+        while (nfq) {
+            f = fq[0];
+            for (i = 1; i < nfq; i++)
+                fq[i - 1] = fq[i];
+            fq[--nfq] = fr;
+            av_frame_unref(fr);
+            fr = f;
+            if (r->opt & CV_CATCH && fr->pts < t64(r->pts))
+                continue;
+            if (describe(r)) {
+                r->pts.lo = (cod_u32)fr->pts;
+                r->pts.hi = (cod_u32)(fr->pts >> 32);
+                r->made = have = 1;
+                r->serial = ++shown;
+                r->errors = errs;
+            }
+            return CR_OK;
+        }
+        return decode1(r);
+    }
+    if (nfq >= fqcap)
+        return CR_FULL;
+    if (!fq[nfq] && !(fq[nfq] = av_frame_alloc()))
+        return CR_FULL;
+    f = fr;
+    h = have;
+    fr = fq[nfq];
+    n = decode1(r);
+    if (nfq < k) {                      /* getbuf hat Bilder geopfert        */
+        fq[k] = fq[nfq];
+        fq[nfq] = fr;
+    }
+    if (r->made) {
+        fr->pts = (long long)((unsigned long long)r->pts.hi << 32 | r->pts.lo);
+        nfq++;
+        shown--;
+        r->made = 0;
+    } else
+        av_frame_unref(fr);
+    fr = f;
+    have = h;
+    return n;
 }
 
 /* ---- Umrechnen: alles, was vidout.h nicht unmittelbar kennt, wird zeilenweise
@@ -707,7 +849,11 @@ int codec_main(struct codec_vreq *r)
             ps = av_parser_init(cx->codec_id);
         }
         av_frame_unref(fr);
+        while (nfq)
+            av_frame_unref(fq[--nfq]);
         alen = apos = 0;
+        prd = pwr = 0;
+        open_pk = 0;
         full = eof = sent = have = resync = 0;
         apts = lastpts = AV_NOPTS_VALUE;
         return CR_OK;

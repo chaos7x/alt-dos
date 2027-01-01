@@ -30,6 +30,8 @@ struct trk {
                                            Byte fehlen vorn in jedem Paket   */
     u32 no, format, fpos, flen, dd;     /* Nummer; Angaben; Dauer in 100 ns  */
     u32 num, den;                       /* Bilddauer num/den Sekunden        */
+    s32 ph;                             /* so viel (0,1 ms) liegt Bild n hinter
+                                           n * Dauer, hoechstens eine halbe  */
     u32 rate, w, h, dw, dh;
     u16 chans, bits;
     u8  mkhdr;                          /* Kopf selbst bauen: HD_*           */
@@ -37,13 +39,18 @@ struct trk {
     u8  strip[16];
 };
 enum { HD_NONE, HD_BMIH, HD_WFX, HD_AAC };
+#define RD_BIG
 #include "rdfile.h"
 struct st {
-    u32 end, seg, segend;               /* Inhalt des Segments               */
+    u32 end, seg, segend;               /* Inhalt des Segments; seg, first und
+                                           fpos ab Dateianfang, sonst alles ab
+                                           der Grundstelle (rdbase)          */
+    u32 seglen;                         /* NONE = bis zum Dateiende          */
     u16 ntrk, vt;
     u32 scale;                          /* ns je Takt                        */
     u32 dur;                            /* in 0,1 ms                         */
-    u32 cues, cuend, first;             /* Cues; erster Cluster              */
+    u32 cues, cuesh, cuelen, first;     /* Cues: Stelle (64 Bit), Laenge; erster
+                                           Cluster                           */
     /* Lesen */
     u32 pos, clend, ct;                 /* naechstes Element, Ende des
                                            Clusters, seine Zeit in Takten    */
@@ -91,13 +98,27 @@ static u32 elem(S *s, u32 RD_FAR *p, u32 RD_FAR *n)
         if (b[l] != 0xFF)
             m = 0;
         if (v >> 24)
-            v = 0xFF000000UL;           /* ueber 4 GB                        */
+            v = 0xFFFFFFFEUL;           /* ueber 4 GB                        */
         else
             v = v << 8 | b[l];
     }
     *p += (b - s->b) + i;
     *n = m ? NONE : v;
     return id;
+}
+/* Grundstelle geaendert: Ende des Segments von dort aus */
+static void segs(S *s)
+{
+    s->segend = s->seglen == NONE || s->f.bh || s->f.bl > s->seg + s->seglen ? s->end :
+                s->seg + s->seglen - s->f.bl;
+}
+/* weiter bei hi:lo der Datei */
+static void go(S *s, u32 lo, u32 hi)
+{
+    s->pos = rdgo(s, lo, hi);
+    segs(s);
+    s->clend = s->grend = 0;
+    s->lace = s->li = 0;
 }
 /* ganze Zahl mit n Byte (die unteren 32 Bit) */
 static u32 num(S *s, u32 p, u32 n)
@@ -109,6 +130,14 @@ static u32 num(S *s, u32 p, u32 n)
     for (i = 0; i < n; i++)
         v = v << 8 | s->b[i];
     return v;
+}
+/* ebenso plus a mit 64 Bit, *hi = obere Haelfte */
+static u32 num64(S *s, u32 p, u32 n, u32 a, u32 RD_FAR *hi)
+{
+    u32 v = num(s, p, n);
+    a += v;
+    *hi = (n > 4 ? num(s, p, n - 4) : 0) + (a < v);
+    return a;
 }
 /* Gleitkommazahl -> ganze */
 static u32 flt(S *s, u32 p, u32 n)
@@ -137,7 +166,7 @@ static u32 t10(S *s, u32 v) { return muldiv(v, s->scale, 100000UL); }
 static u32 stamp(T *t, u32 v)
 {
     if (t->kind == RK_VIDEO)
-        return (muldiv(v, t->den * 2, muldiv(t->num, 10000, 1)) + 1) >> 1;
+        return (muldiv(t->ph > 0 && v < (u32)t->ph ? 0 : v - (u32)t->ph, t->den * 2, muldiv(t->num, 10000, 1)) + 1) >> 1;
     return muldiv(v, t->rate, 10000);
 }
 
@@ -360,6 +389,11 @@ static int block(S *s, u32 mask)
     unsigned i, j, v, fl, l;
     s32 d;
     for (;;) {
+        if (s->pos >= s->clend && (k = rdroll(s, s->pos)) != 0) {
+            s->pos -= k;
+            s->clend = s->grend = 0;
+            segs(s);
+        }
         if (s->pos >= s->segend)
             return 0;
         p = s->pos;
@@ -466,21 +500,25 @@ static int block(S *s, u32 mask)
 /* Laenge, wo sie nicht in der Datei steht: Zeiten in den letzten Clustern */
 static void last_time(S *s)
 {
-    u32 back, from;
+    u32 back, from, first, k;
+    if (s->f.zh) {                      /* die letzten 256 MB                */
+        k = s->f.zl - 0x10000000UL;
+        go(s, k, s->f.zh - (k > s->f.zl));
+    }
+    first = s->f.zh ? 0 : s->first;
     for (back = 0x100000UL; !s->dur && back <= 0x1000000UL; back <<= 2) {
-        from = s->segend - s->first > back ? s->segend - back : s->first;
+        from = s->segend - first > back ? s->segend - back : first;
         s->pos = from;
         s->clend = 0;
-        if (from != s->first && !resync(s))
+        if (from != first && !resync(s))
             continue;
         while (block(s, 0))
             if (s->bpts > s->dur)
                 s->dur = s->bpts;
-        if (from == s->first)
+        if (from == first)
             break;
     }
-    s->pos = s->first;
-    s->clend = 0;
+    go(s, s->first, 0);
 }
 static int r_open(S *s, struct rdr_req RD_FAR *r)
 {
@@ -508,7 +546,8 @@ static int r_open(S *s, struct rdr_req RD_FAR *r)
     if (!id)
         return RDR_ERR;
     s->seg = p;
-    s->segend = n == NONE || n > s->end - p ? s->end : p + n;
+    s->seglen = n == NONE || n > s->end - p ? NONE : n;
+    segs(s);
     while (p < s->segend) {
         q = p;
         id = elem(s, &p, &n);
@@ -537,7 +576,7 @@ static int r_open(S *s, struct rdr_req RD_FAR *r)
                 if (id == 0xAE)
                     track(s, q, q + n, b);
         } else if (id == 0x1C53BB6BUL)
-            s->cues = p, s->cuend = e;
+            s->cues = p, s->cuelen = n;
         else if (id == 0x114D9B74UL && !s->cues) {     /* SeekHead          */
             k = 0;
             for (q = p; q < e && (id = elem(s, &q, &n)) != 0; ) {
@@ -546,19 +585,20 @@ static int r_open(S *s, struct rdr_req RD_FAR *r)
                 if (id == 0x53AB)
                     k = num(s, q, n);
                 else if (id == 0x53AC && k == 0x1C53BB6BUL)
-                    s->cues = s->seg + num(s, q, n);
+                    s->cues = num64(s, q, n, s->seg, &s->cuesh);
                 q += n;
             }
         }
         p = e;
     }
-    if (s->cues && !s->cuend) {         /* aus dem SeekHead                  */
-        p = s->cues;
-        if (p < s->end && elem(s, &p, &n) == 0x1C53BB6BUL && n <= s->end - p) {
-            s->cues = p;
-            s->cuend = p + n;
-        } else
-            s->cues = 0;
+    if (s->cues && !s->cuelen) {        /* aus dem SeekHead                  */
+        q = p = rdgo(s, s->cues, s->cuesh);
+        if (elem(s, &p, &n) == 0x1C53BB6BUL && n <= s->end - p) {
+            s->cues += p - q;
+            s->cuesh += s->cues < p - q;
+            s->cuelen = n;
+        }
+        rdgo(s, 0, 0);
     }
     if (!s->ntrk || !s->first)
         return s->ntrk ? RDR_ERR : RDR_EMPTY;
@@ -569,8 +609,7 @@ static int r_open(S *s, struct rdr_req RD_FAR *r)
         if (t->kind != RK_VIDEO)
             continue;
         if (!t->dd) {                   /* aus den ersten Bildern schaetzen  */
-            s->pos = s->first;
-            s->clend = 0;
+            go(s, s->first, 0);
             for (m = 0, lo = NONE, hi = 0; m < 120 && block(s, 1UL << i); m++) {
                 x = s->bpts;
                 if (x < lo) lo = x;
@@ -587,9 +626,14 @@ static int r_open(S *s, struct rdr_req RD_FAR *r)
                 }
         }
         rate(t);
+        go(s, s->first, 0);             /* Lage im Bildraster, wegen des Runden */
+        if (block(s, 1UL << i) && (x = muldiv(t->num, 10000, t->den)) != 0) {
+            t->ph = (s32)(s->bpts - muldiv(muldiv(s->bpts, 1, x), x, 1));
+            if ((u32)t->ph > x >> 1)
+                t->ph -= (s32)x;
+        }
     }
-    s->pos = s->first;
-    s->clend = 0;
+    go(s, s->first, 0);
     r->ntracks = s->ntrk;
     r->off = r->len = 0;
     r->flags = RF_SEEK;
@@ -742,12 +786,15 @@ static void r_next(S *s, struct rdr_req RD_FAR *r)
 }
 
 /* letzten Cluster suchen, der hoechstens bei v (0,1 ms) beginnt und in dem die
-   Bildspur mit einem I-Bild anfaengt; *at = dessen Zeit */
-static u32 walk(S *s, u32 v, u32 RD_FAR *at)
+   Bildspur mit einem I-Bild anfaengt; *at = dessen Zeit, *hi = obere Haelfte */
+static u32 walk(S *s, u32 v, u32 RD_FAR *at, u32 RD_FAR *hi)
 {
-    u32 p = s->first, q, n, id, good = s->first, c;
+    u32 p = s->first, q, n, id, good = s->first, c, bl, gl, gh;
+    go(s, p, 0);
     *at = 0;
     while (p < s->segend) {
+        p -= rdroll(s, p);
+        segs(s);
         c = q = p;
         id = elem(s, &q, &n);
         if (!id || n == NONE)
@@ -757,10 +804,16 @@ static u32 walk(S *s, u32 v, u32 RD_FAR *at)
             continue;
         s->pos = c;
         s->clend = 0;
+        bl = s->f.bl;
+        gl = c + bl;
+        gh = s->f.bh + (gl < c);
         if (!block(s, s->vt == 0xFFFF ? 0 : 1UL << s->vt) || s->bpts > v)
             break;
+        if (s->f.bl != bl)              /* block() hat nachgerueckt          */
+            p -= s->f.bl - bl;
         if (s->bkey && s->pos <= p) {
-            good = c;
+            good = gl;
+            *hi = gh;
             *at = s->bpts;
         }
     }
@@ -769,22 +822,25 @@ static u32 walk(S *s, u32 v, u32 RD_FAR *at)
 static int r_seek(S *s, struct rdr_req RD_FAR *r)
 {
     T *t;
-    u32 v, p, e, q, qe, n, id, tm, no, cp, good = 0, at = 0;
+    u32 v, p, e, q, qe, n, id, tm, no, cp, cph, cuend, good = 0, hi = 0, at = 0;
     unsigned vt = s->vt == 0xFFFF ? 0 : s->vt;
     if (r->track >= s->ntrk)
         return RDR_ERR;
     t = &s->t[r->track];
     v = r->pts.hi & 0x80000000UL ? 0 : r->pts.lo;
     v = t->kind == RK_VIDEO ? mul(v, muldiv(t->num, 10000, 1), t->den) + 5 : mul(v, 10000, t->rate);
+    if (t->kind == RK_VIDEO && (t->ph >= 0 || v > (u32)-t->ph))
+        v += (u32)t->ph;
     if (s->vt != 0xFFFF && s->t[s->vt].vfr & 2)         /* Reihenfolge der Datei */
         v = v > 1500 ? v - 1500 : 0;
-    if (s->cues)
-        for (p = s->cues; p < s->cuend && (id = elem(s, &p, &n)) != 0; p = e) {
+    if (s->cuelen)
+        for (p = rdgo(s, s->cues, s->cuesh), cuend = p + s->cuelen; p < cuend && (id = elem(s, &p, &n)) != 0; p = e) {
             e = p + n;
-            if (id != 0xBB || n > s->cuend - p)
+            if (id != 0xBB || n > cuend - p)
                 continue;
             tm = no = 0;
             cp = NONE;
+            cph = 0;
             for (q = p; q < e && (id = elem(s, &q, &n)) != 0; q += n)
                 if (id == 0xB3)
                     tm = t10(s, num(s, q, n));
@@ -793,26 +849,26 @@ static int r_seek(S *s, struct rdr_req RD_FAR *r)
                         if (id == 0xF7)
                             no = num(s, q, n);
                         else if (id == 0xF1)
-                            cp = s->seg + num(s, q, n);
+                            cp = num64(s, q, n, s->seg, &cph);
                     n = 0;
                     q = qe;
                     if (no == s->t[vt].no)
                         break;
                 }
-            if (no != s->t[vt].no || cp == NONE)
+            if (no != s->t[vt].no || (cp == NONE && !cph))
                 continue;
             if (tm > v)
                 break;
             good = cp;
+            hi = cph;
             at = tm;
         }
-    if (!good) {
+    if (!(good | hi)) {
         good = s->first;
-        if (!s->cues || !s->cuend)
-            good = walk(s, v, &at);
+        if (!s->cuelen)
+            good = walk(s, v, &at, &hi);
     }
-    s->pos = good;
-    s->clend = 0;
+    go(s, good, hi);
     s->left = 0;
     s->lace = s->li = 0;
     s->wait = s->vt != 0xFFFF;
@@ -846,16 +902,21 @@ short RDRENTRY(struct rdr_req *r)
         return RDR_OK; }
     case RD_OPEN:
         return (short)r_open(s, r);
-    case RD_TRACK:
-        return (short)r_track(s, r);
+    case RD_TRACK: {                    /* die Angaben stehen vorn           */
+        u32 lo = s->f.bl, hi = s->f.bh;
+        short k;
+        rdbase(s, 0, 0);
+        k = (short)r_track(s, r);
+        rdbase(s, lo, hi);
+        return k; }
     case RD_NEXT:
         r_next(s, r);
         return RDR_OK;
     case RD_SEEKT:
         return (short)r_seek(s, r);
     case RD_SEEK:                       /* an den Anfang                     */
-        s->pos = s->first;
-        s->clend = s->left = 0;
+        go(s, s->first, 0);
+        s->left = 0;
         s->lace = s->li = s->wait = 0;
         r->pos = 0;
         return RDR_OK;

@@ -2,9 +2,10 @@
 /*
  * medlib.c - Medien-Bibliothek, siehe medlib.h und docs/MEDIEN.md
  *
- * Vier Threads je Film, solange er laeuft:
+ * Fuenf Threads je Film, solange er laeuft:
  *   Leser   liest die Datei voraus und verteilt die Stuecke auf die Spuren
- *   Bild    dekodiert, rechnet um und zeigt zur rechten Zeit
+ *   Dekoder dekodiert auf Vorrat und rechnet um
+ *   Bild    zeigt zur rechten Zeit
  *   Ton     dekodiert in einen Ring
  *   Karte   schreibt den Ring in die Soundkarte (zeitkritisch); daraus kommt
  *           die Uhr
@@ -19,7 +20,7 @@
 #include "../codec/muldiv.h"
 #include "../codec/timecode.h"
 
-enum { T_READ, T_VIDEO, T_AUDIO, T_CARD };      /* Reihenfolge wie md.live   */
+enum { T_READ, T_VIDEO, T_AUDIO, T_CARD, T_DEC };      /* Reihenfolge wie md.live   */
 
 #define VREQ(m) ((struct codec_vreq __far *)(m)->va.req)
 
@@ -274,7 +275,8 @@ static void reader(void)
         m->rq.bufsize = RD_MINBUF;
         m->rq.mask = (v ? 1UL << m->vno : 0) | (a ? 1UL << m->ano : 0);
         m->rq.pflags = 0;
-        m->rq.now = v && a && m->sound && m->vready ? now(m) : 0;
+        /* Bilder darf der Leser nur ueberspringen, wenn es sonst den Ton trifft */
+        m->rq.now = v && a && m->sound && m->vready && q_kb(&m->aq) < 12 ? now(m) : 0;
         rcall(m, RD_NEXT);
         if (!m->rq.len)
             break;
@@ -330,12 +332,16 @@ static void keyskip(struct md *m)
     q->off = off;
     q->r = r;
 }
-/* naechstes Stueck geben: 0 = gerade keins da */
+/* naechstes Stueck geben: 0 = gerade keins da, oder der Dekoder hat (CF_AHEAD)
+   keinen Platz. *part: so viel vom Stueck hat er schon, 0xFFFF = alles gegeben */
 static int feed(struct md *m, unsigned *part)
 {
     struct codec_vreq __far *q = VREQ(m);
-    struct rec __far *p = q_get(&m->vq);
+    struct rec __far *p;
     unsigned n = 0;
+    if (*part == 0xFFFF)
+        return 0;
+    p = q_get(&m->vq);
     if (!p) {
         if (!m->vq.eof || (p = q_get(&m->vq)) != 0)
             return 0;
@@ -351,14 +357,18 @@ static int feed(struct md *m, unsigned *part)
     q->in = m->va.in;
     q->inlen = n;
     vcall(m, CX_VFEED);
-    if (p) {
-        *part += (unsigned)q->used;
-        if (*part >= p->len) {
-            *part = 0;
-            q_next(&m->vq, p);
-        }
+    if (!p) {
+        *part = 0xFFFF;
+        return 1;
     }
-    return 1;
+    n = (unsigned)q->used;
+    *part += n;
+    if (*part >= p->len) {
+        *part = 0;
+        q_next(&m->vq, p);
+        return 1;
+    }
+    return n || !(m->va.head.flags & CF_AHEAD);
 }
 /* zuletzt geliefertes Bild in Puffer b umrechnen */
 static void draw(struct md *m, unsigned b)
@@ -382,58 +392,100 @@ static void draw(struct md *m, unsigned b)
         seg_copy(m->va.pcmsel, 0, m->pic.sel[b * m->pic.nseg + s], 0, k * m->pic.pitch);
     }
 }
+/* Zeigen, sobald es Zeit ist: eigener Thread, damit ein Bild, an dem der Dekoder
+   lange rechnet, das vorige nicht aufhaelt */
 static void video(void)
 {
     struct md *m = md_booted();
-    unsigned long rn[MD_NBUF], next = m->target, t, due;
-    unsigned head = 0, tail = 0, cnt = 0, part = 0, first = 1, need = 1, rc, opt, last = 0;
-    head = tail = (m->pic.cur + 1) % m->pic.nbuf;
+    unsigned first = 1, b;
+    md_prty(0, 2);
     while (!m->halt) {
         if (m->aend && !m->clock)       /* DosQTicks laeuft nach 655 s um    */
             if ((unsigned)(DosQTicks() - m->syst) >= 1000) {
                 m->syst += 1000;
                 m->sys0 += 10000;
             }
-        if (cnt) {
-            t = now(m);
-            if (first || (m->playing ? md_fms(m, rn[tail]) <= t : m->steps != 0)) {
+        b = m->pb0;
+        if (m->pin != m->pout) {
+            if (first || (m->playing ? md_fms(m, m->prn[b]) <= now(m) : m->steps != 0)) {
                 if (!first && !m->playing)
                     m->steps--;
                 if (first && m->aend)
                     sysclock(m, m->base);
                 first = 0;
-                m->pic.cur = tail;
-                m->cur = rn[tail];
-                last = DosQTicks();
+                m->pic.cur = b;
+                m->cur = m->prn[b];
+                m->shown = DosQTicks();
                 m->show(m);
                 m->vready = 1;
-                tail = (tail + 1) % m->pic.nbuf;
-                cnt--;
+                m->pb0 = (unsigned char)((b + 1) % m->pic.nbuf);
+                m->pout++;
                 continue;
             }
+        } else if (m->vdone && m->pin == m->pout) {  /* in dieser Folge lesen */
+            m->vready = 1;
+            m->steps = 0;
+            if (m->playing || first)
+                break;                  /* zu Ende                           */
         }
-        if (cnt == m->pic.nbuf - 1 || m->vend) {
-            if (m->vend && !cnt) {
-                m->vready = 1;
-                m->steps = 0;
-                if (m->playing || first)
-                    break;              /* zu Ende                           */
+        DosSleep(10);
+    }
+    md_leave(m, T_VIDEO);
+}
+/* Dekodieren und umrechnen. Sind die Puffer voll, legt ein Block mit CF_AHEAD
+   weitere Bilder und Daten bei sich auf Vorrat */
+static void decode(void)
+{
+    struct md *m = md_booted();
+    unsigned long next = m->target, t, due;
+    unsigned part = 0, need = 1, rc, opt, late = 0, cost = 0, wait = 0, head = m->pb0;
+    while (!m->halt && !m->vdone) {
+        if ((unsigned char)(m->pin - m->pout) >= m->pic.nbuf - 1) {
+            rc = CR_FULL;
+            if (m->va.head.flags & CF_AHEAD) {
+                VREQ(m)->opt = CV_AHEAD;
+                rc = vcall(m, CX_VDECODE);
+                if (rc != CR_OK && feed(m, &part))
+                    rc = CR_OK;
             }
+            if (rc != CR_OK)
+                DosSleep(10);
+            continue;
+        }
+        /* dem Ton gehen die Daten aus, obwohl Platz waere: erst den Leser (und das
+           Netz) rechnen lassen, aber nicht mehr als 50 ms je Bild */
+        if (m->playing && m->sound && !m->aend && !m->aq.eof && wait < 5 &&
+            q_kb(&m->aq) < 4 && q_kb(&m->vq) + 64 < (int)m->vkb) {
+            wait++;
             DosSleep(10);
             continue;
         }
+        wait = 0;
+        /* auch wenn es eilt: Daten abnehmen, sonst steht der Leser an einer vollen
+           Warteschlange und der Ton hinter den Bildern kommt nicht */
+        if (m->va.head.flags & CF_AHEAD)
+            for (rc = 0; rc < 32 && feed(m, &part); rc++)
+                ;
         opt = 0;
         if (need) {
             opt = m->nearkey ? CV_SKIPB : CV_CATCH;
             VREQ(m)->pts.lo = m->target;
             VREQ(m)->pts.hi = 0;
         } else if (m->playing) {
+            /* zu spaet: auslassen, bis es wieder aufgeholt ist - pendelte es um
+               die Grenze, kaeme jedes Bild zu spaet und keins waere zu sehen */
             t = now(m);
             due = md_fms(m, next);
-            if (t > due + 1500)
-                opt = CV_SKIPREF | CV_SKIPB;
-            else if (t > due + 60)
-                opt = CV_SKIPB;
+            if (t <= due)
+                late = 0;
+            else if (t > due + (m->va.head.flags & CF_AHEAD ? 3000 : 1500) || (m->sound && !m->aend &&
+                     q_kb(&m->vq) > MD_NCH * 24 && q_kb(&m->aq) < 4))
+                late = CV_SKIPREF | CV_SKIPB;
+            else if (t > due + 500)
+                late = CV_SKIPBI | CV_SKIPB;
+            else if (t > due + 60 && !late)
+                late = CV_SKIPB;
+            opt = late;
         }
         VREQ(m)->opt = opt;
         rc = vcall(m, CX_VDECODE);
@@ -446,8 +498,8 @@ static void video(void)
             continue;
         }
         if (rc != CR_OK) {
-            m->vend = 1;
-            continue;
+            m->vend = m->vdone = 1;
+            break;
         }
         if (!VREQ(m)->made)
             continue;
@@ -456,18 +508,22 @@ static void video(void)
         if (t > next && !(m->vt.flags & RT_VFR))
             m->dropped += t - next;
         next = t + 1;
-        /* zu spaet: nicht umrechnen, aber viermal je Sekunde doch zeigen */
-        if (!first && m->playing && now(m) > md_fms(m, next) + 40 &&
-            (unsigned)(DosQTicks() - last) < 25) {
+        /* zu spaet: nicht umrechnen, aber einige je Sekunde doch zeigen, vier, wenn
+           das Umrechnen teuer ist */
+        if (m->vready && m->playing && now(m) > md_fms(m, next) + 40 &&
+            (unsigned)(DosQTicks() - m->shown) < (cost > 2 ? 25 : 8)) {
             m->dropped++;
             continue;
         }
+        rc = DosQTicks();
         draw(m, head);
-        rn[head] = t;
+        cost = DosQTicks() - rc;
+        m->prn[head] = t;
         head = (head + 1) % m->pic.nbuf;
-        cnt++;
+        m->pin++;
     }
-    md_leave(m, T_VIDEO);
+    m->vdone = 1;
+    md_leave(m, T_DEC);
 }
 
 /* ---- Ton ----------------------------------------------------------------- */
@@ -770,7 +826,7 @@ static void audio(void)
 void md_halt(struct md *m)
 {
     m->halt = 1;
-    while (m->live[0] || m->live[1] || m->live[2] || m->live[3])
+    while (m->live[0] || m->live[1] || m->live[2] || m->live[3] || m->live[4])
         DosSleep(10);
     m->halt = 0;
 }
@@ -824,12 +880,16 @@ static unsigned run(struct md *m, unsigned long frame, unsigned long ms, int pla
     m->played = 0;
     m->left = 0;
     m->vend = !m->hasv;
+    m->pin = m->pout = m->vdone = 0;
+    m->pb0 = m->hasv ? (unsigned char)((m->pic.cur + 1) % m->pic.nbuf) : 0;
+    m->shown = DosQTicks();
     m->aend = !(m->hasa && play);
     m->playing = (unsigned char)play;
     sysclock(m, ms);
     m->state = play ? MDS_PLAY : MDS_PAUSE;
     if (md_start(m, T_READ, reader, m->stk[0] + sizeof(m->stk[0])) &&
-        (!m->hasv || md_start(m, T_VIDEO, video, m->stk[1] + sizeof(m->stk[1]))) &&
+        (!m->hasv || (md_start(m, T_DEC, decode, m->stk[1] + sizeof(m->stk[1])) &&
+                      md_start(m, T_VIDEO, video, m->stks + sizeof(m->stks)))) &&
         (m->aend || md_start(m, T_AUDIO, audio, m->stka + sizeof(m->stka))))
         return 0;
     md_halt(m);
@@ -1172,7 +1232,7 @@ unsigned md_open(struct md *m, const char *path)
     m->total = m->frames = m->cur = m->dropped = m->base = m->target = 0;
     m->ticks = m->smp = 0;
     m->rname[0] = 0;
-    m->fsize = 0;
+    m->fkb = 0;
     m->verr = m->aerr = m->gaps = m->heard = m->seek = 0;
     m->items = m->item = m->first = 0;
     m->chan = AUDMIX_WAVE;
@@ -1194,8 +1254,9 @@ unsigned md_open(struct md *m, const char *path)
         m->file = 0;
         return m->err = CS_FILE;
     }
-    if (FAPI_FAILED(fapi_call(FAPI_SEEK, m->file, (unsigned)&m->fsize, 2)))
-        m->fsize = 0;                   /* ab Ende: Laenge der Datei         */
+    m->zz[0] = m->zz[1] = 0;            /* ab Ende: Laenge der Datei         */
+    if (!FAPI_FAILED(DosSetFilePtrL(m->file, m->zz, 2)))
+        m->fkb = m->zz[1] << 22 | (m->zz[0] + 1023 >> 10);
     cs_list();
     m->tmp = DosAllocSeg(RD_MINBUF);
     r = CB_NOMEM;

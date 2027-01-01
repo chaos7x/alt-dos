@@ -36,9 +36,12 @@ struct trk {
     u16 chans, bits;
     char lang[4];
 };
+#define RD_BIG
 #include "rdfile.h"
 struct st {
-    u32 end, base, first;               /* erstes Paket; mit dem ersten I-Bild */
+    u32 end, base, first;               /* erstes Paket; mit dem ersten I-Bild,
+                                           beide ab Dateianfang              */
+    u32 npk;                            /* Pakete in der Datei               */
     u16 psz, pre;                       /* Paketlaenge; 4 bei M2TS           */
     u16 ntrk;
     u8  vt, rt, hdmv;                   /* Bildspur, 0xFF = keine; danach wird
@@ -118,6 +121,21 @@ static void pes(S *s)
         h = s->n;
     s->p += h;
     s->n -= (u16)h;
+}
+/* Paket n ab base: Grundstelle und pos dorthin */
+static void go(S *s, u32 n)
+{
+    u32 h = muldiv(n >> 16, s->psz, 1), l = muldiv(n & 0xFFFF, s->psz, 1) + s->base, k;
+    k = (h << 16) + l;
+    s->pos = rdgo(s, k, (h >> 16) + (k < l));
+}
+/* Ende von Paket n - 1 von der Grundstelle aus, hoechstens NONE */
+static u32 upto(S *s, u32 n)
+{
+    u32 h = muldiv(n >> 16, s->psz, 1), l = muldiv(n & 0xFFFF, s->psz, 1) + s->base, k, e;
+    k = (h << 16) + l;
+    e = (h >> 16) + (k < l) - s->f.bh - (k < s->f.bl);
+    return e >> 31 ? 0 : e ? NONE : k - s->f.bl;
 }
 /* naechstes Paket mit Inhalt vor stop, 0 = Ende */
 static int pkt(S *s, u32 stop)
@@ -651,9 +669,10 @@ again:
         if (!s->v.fnum)
             vsnap(d ? muldiv(d, 1000, 9) : 400000UL, &s->v.fnum, &s->v.fden);
     }
-    for (x = 0x40000UL; ; x <<= 2) {    /* Laenge                            */
-        s->pos = s->end - s->base > x ? s->end - x : s->base;
-        s->pos = s->base + muldiv(muldiv(s->pos - s->base, 1, s->psz), s->psz, 1);
+    s->npk = muldiv(s->f.zh << 16 | s->f.zl >> 16, 0x10000UL, s->psz) +
+             (unsigned)muldiv(s->f.zl & 0xFFFF, 1, s->psz);
+    for (x = 2048; ; x <<= 2) {         /* Laenge                            */
+        go(s, s->npk > x ? s->npk - x : 0);
         s->last = s->zero;
         k = 0;
         while (pkt(s, s->end))
@@ -663,10 +682,10 @@ again:
                     s->last = s->pts;
                 k |= s->hpts;
             }
-        if (k || s->end - s->base <= x || x > 0x4000000UL)
+        if (k || s->npk <= x || x > 0x40000UL)
             break;
     }
-    s->pos = s->first;
+    s->pos = rdgo(s, s->first, 0);
     s->sn = s->sready = 0;
     r->ntracks = s->ntrk;
     r->off = r->len = 0;
@@ -767,6 +786,7 @@ static void r_next(S *s, struct rdr_req RD_FAR *r)
     unsigned n = 0, max = r->bufsize > 0x7000 ? 0x7000 : r->bufsize, i, c = 0xFF;
     T *t;
     r->len = r->pflags = 0;
+    s->pos -= rdroll(s, s->pos);
     if (!s->sready)
         while (n + 188 <= max && pkt(s, s->end)) {
             i = track_of(s);
@@ -931,7 +951,7 @@ static u32 keys(S *s, u32 from, u32 to, u32 tgt, u32 RD_FAR *at)
 }
 static int r_seek(S *s, struct rdr_req RD_FAR *r)
 {
-    u32 tgt, lo, hi, m, w, good = NONE, at = s->zero;
+    u32 tgt, lo, hi, m, w, f, good = NONE, at = s->zero;
     T *t;
     if (r->track >= s->ntrk)
         return RDR_ERR;
@@ -945,12 +965,12 @@ static int r_seek(S *s, struct rdr_req RD_FAR *r)
         tgt = 0x7FFFFFFFUL;
     if (tgt > s->last - s->zero)
         tgt = s->last - s->zero;
-    lo = 0;                             /* in Paketen ab first               */
-    hi = muldiv(s->end - s->first, 1, s->psz);
+    lo = f = muldiv(s->first - s->base, 1, s->psz);     /* in Paketen ab base */
+    hi = s->npk;
     while (hi - lo > 256) {
         m = lo + (hi - lo >> 1);
-        s->pos = s->first + muldiv(m, s->psz, 1);
-        w = s->first + muldiv(hi, s->psz, 1);
+        go(s, m);
+        w = upto(s, hi);
         s->hpts = 0;
         while (pkt(s, w)) {
             if (s->pid != s->t[s->rt].pid || !s->pusi)
@@ -965,18 +985,17 @@ static int r_seek(S *s, struct rdr_req RD_FAR *r)
             hi = m;
         s->hpts = 0;
     }
-    lo = s->first + muldiv(lo, s->psz, 1);
-    hi = s->first + muldiv(hi + 256, s->psz, 1);        /* I-Bilder kommen vor
-                                           ihrer Zeit                        */
-    for (w = muldiv(1024, s->psz, 1); ; w <<= 1) {
-        good = keys(s, lo, hi, tgt, &at);
-        if (good != NONE || lo <= s->first)
+    hi += 256;                          /* I-Bilder kommen vor ihrer Zeit    */
+    for (w = 1024; ; w <<= 1) {
+        go(s, lo);
+        good = keys(s, s->pos, upto(s, hi), tgt, &at);
+        if (good != NONE || lo <= f)
             break;
-        hi = lo + s->psz;
-        lo = lo - s->first > w ? lo - w : s->first;
+        hi = lo + 1;
+        lo = lo - f > w ? lo - w : f;
     }
     if (good == NONE) {
-        good = s->first;
+        good = rdgo(s, s->first, 0);
         at = s->zero;
     }
     s->pos = good;
@@ -1019,7 +1038,7 @@ short RDRENTRY(struct rdr_req *r)
     case RD_SEEKT:
         return (short)r_seek(s, r);
     case RD_SEEK:                       /* an den Anfang                     */
-        s->pos = s->first;
+        s->pos = rdgo(s, s->first, 0);
         s->sn = s->sready = 0;
         r->pos = 0;
         return RDR_OK;

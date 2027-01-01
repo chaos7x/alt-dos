@@ -28,6 +28,7 @@ P=aac,aac_latm,ac3,dca,mlp,amr,gsm,h264,hevc,mpeg4video,mpegvideo,vp8,vp9,vc1,vv
 make -j$(nproc) libavcodec/libavcodec.a libavutil/libavutil.a > make.log 2>&1; echo "$D" > fertig; }
 G="$F -march=i686 -O2 -w -I. -I$S -I$Z"
 gcc $G -fno-builtin -fno-tree-loop-distribute-patterns -c "$A/../av/avlibc.c" -o x_libc.o
+gcc $G -fno-builtin -fno-tree-loop-distribute-patterns -c "$A/ssemem.c" -o x_mem.o
 nasm -f elf32 "$A/../vidmmx.asm" -o x_mmx.o
 liste | while read N ART W X L; do
     [ $# = 0 ] || case " $* " in *" $N "*) ;; *) continue ;; esac
@@ -59,6 +60,14 @@ P
     case $L in *tta:*) O=m_$N/tta.o
         sed 's/if (i == s->last_frame_length &&/if ((i == s->last_frame_length || framelen - i > 7) \&\&/; s/framelen = s->last_frame_length;/framelen = i;/' "$S/libavcodec/tta.c" > m_$N/tta.c
         grep -q 'framelen - i > 7' m_$N/tta.c && gcc $G -I$S/libavcodec -c m_$N/tta.c -o $O ;; esac
+    [ -n "$E" ] || O=x_mem.o
+    # HEVC: eigene SSE4.1-Kerne (hevcsse.c), dazu dieselben C-Quellen von libavcodec
+    # noch einmal, vom Uebersetzer fuer SSE4.1 umgesetzt
+    case $L in *hevc:*) V="$(echo "$G" | sed 's/-O2/-O3/; s/-mno-sse//') -I$S/libavcodec -I$S/libavcodec/hevc -msse4.1 -mno-mmx -mtune=haswell"
+        gcc $G -msse4.1 -mno-mmx -c "$A/hevcsse.c" -o m_$N/hsse.o
+        gcc $V -Dff_hevc_dsp_init=hevc_dsp_auto -Dff_hevc_epel_filters=xe -Dff_hevc_qpel_filters=xq -c "$S/libavcodec/hevc/dsp.c" -o m_$N/dspa.o
+        gcc $V -Dff_hevc_pred_init=hevc_pred_auto -c "$S/libavcodec/hevc/pred.c" -o m_$N/preda.o
+        O="$O --wrap=ff_hevc_dsp_init --wrap=ff_hevc_pred_init m_$N/hsse.o m_$N/dspa.o m_$N/preda.o" ;; esac
     ld -m elf_i386 -z noexecstack -T "$A/../av/av.ld" --gc-sections -z muldefs --no-warn-rwx-segments -Map m_$N/map -o m_$N/elf m_$N/start.o \
         m_$N/huelle.o m_$N/stub.o $O x_mmx.o --start-group libavcodec/libavcodec.a libavutil/libavutil.a zl/libz.a x_libc.o --end-group
     objcopy -O binary -j .all m_$N/elf $N.COD

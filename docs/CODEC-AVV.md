@@ -9,7 +9,7 @@ nur klein, die alten behalten dort ihre eigenen, schnelleren Dekoder
 
 ## Module
 
-Jedes Modul ist ein flacher 32-Bit-Block nach `codec/codec.h` 1.5 mit mehreren
+Jedes Modul ist ein flacher 32-Bit-Block nach `codec/codec.h` 1.6 mit mehreren
 Dekodern; der Player lädt nur das eine, das der Film braucht. Welche Dekoder
 unter welcher Kennung darin stecken, steht allein in `codec/avv/module.txt`.
 
@@ -65,12 +65,22 @@ der CD `AVVIDEO.TXT`.
 - **Arbeitsspeicher**: Der Kopf nennt einen festen Teil und `wpix`, Byte je
   Bildpunkt (`module.txt`, Spalten WORK und WPIX). Die Bibliothek gibt
   entsprechend viel und versucht es bei Speichermangel mit weniger. Gemessen:
-  13 MB (640×360) bis 31 MB (1920×1080).
+  13 MB (640×360) bis 31 MB (1920×1080). Seit 01.01.2027 reicht das Fenster bis
+  256 MB (`SEG_W32WIN` nimmt 4096 statt 1024 Plätze), über 60 MB nur drei Viertel
+  des freien Speichers: HEVC in 3840×2160 mit 10 Bit braucht rund 250 MB, mit
+  60 MB blieb das Bild zerstört. Mit 64 MB RAM bleibt es schwarz.
 - **MMX/SSE**: Die Assembler-Teile von libavcodec für SSE bis SSE4 sind dabei und
   werden zur Laufzeit gewählt, SSE nur, wenn der Kernel die Register sichert
   (`CV_SSE`, `docs/KERNEL.md` „SSE“). Kein AVX.
-- **Zu langsam**: `CV_SKIPB` lässt Bilder aus, auf die sich keines bezieht. Der
-  Ton geht vor.
+- **HEVC**: libavcodec hat Filter und Vorhersage für 32 Bit nur in C.
+  `hevcsse.c` rechnet sie mit SSE4.1 (Interpolation, Entblocken, SAO, Vorhersage,
+  Restbilder), `ssemem.c` kopiert mit SSE. Ergebnis Bit für Bit gleich. Auf einem
+  Xeon mit 2,1 GHz je UHD-Bild 43 statt 77 ms, bei 88 Mbit/s 166 statt 366 ms.
+- **Voraus** (`CF_AHEAD`, `CV_AHEAD`): `vidblk.c` nimmt Pakete in einen Ring und hält
+  bis zu sechs fertige Bilder vor. Ein schweres Bild fällt dann nicht mehr aus,
+  solange der Rechner im Mittel nachkommt.
+- **Zu langsam**: `CV_SKIPB` lässt Bilder aus, auf die sich keines bezieht,
+  `CV_SKIPBI` alle B-Bilder; beide sparen auch das Entblocken. Der Ton geht vor.
 
 Neu bauen: `codec/avv/build-avv.sh` (GCC mit `-m32`, NASM, make, Python) nimmt
 `ffmpeg-8.0-bild.tar.xz`, das nur die nötigen Dateien enthält. Nötig nach
@@ -81,7 +91,7 @@ Dekoder als eigenes Modul bauen, Schritt für Schritt: `docs/CODEC-BAUEN.md`.
 
 - `MP4.RDR` (`codec/rd/mp4.c`): MP4, M4V, MOV, 3GP; auch in Stücken (`moof`, wie
   aus Streaming-Diensten). Schnittliste mit Pause und Anfangsstelle, wechselnde
-  Bilddauer, Dateien über 4 GB nur bis dorthin. Fehlt die Liste der I-Bilder,
+  Bilddauer, Dateien über 4 GB (in Stücken nur bis dorthin). Fehlt die Liste der I-Bilder,
   sieht der Leser im Strom selbst nach. Drehung (Hochkant vom Telefon) nennt er in
   `rot`, der Dekoder dreht das Bild (`CV_ROT`). Auch der alte Ton von QuickTime
   (MACE, QDesign, IMA, GSM).
@@ -108,7 +118,12 @@ Dekoder als eigenes Modul bauen, Schritt für Schritt: `docs/CODEC-BAUEN.md`.
 - `AVI.RDR` nennt jetzt alle Bildformate, die ein Modul kennt; Kennungen gemeinsam
   in `codec/rd/tags.h`.
 
-Der Leser bleibt 16-Bit-Code ohne Datensegment (Zustand höchstens 32 KB).
+Der Leser bleibt 16-Bit-Code ohne Datensegment (Zustand höchstens 64 KB).
+
+**Über 4 GB** (01.01.2027) lesen `MP4.RDR`, `MKV.RDR` und `TS.RDR`, am
+Netzlaufwerk über `DosSetFilePtrL`. `rdfile.h` hat dafür mit `RD_BIG` eine
+verschiebbare Grundstelle; die Leser rechnen weiter mit 32 Bit. Die übrigen Leser
+enden bei 4 GB.
 
 ## Verteilung
 
@@ -155,6 +170,8 @@ Plattenabbild `atdos-hd.img` sind sie dabei.
 - RealAudio Lossless, ClearVideo, APE und Musepack fehlen.
 - Schnittlisten mit mehreren Abschnitten zählen nur bis zum ersten; ein
   zusammengepackter MOV-Kopf (`cmov`, QuickTime 3) wird nicht gelesen.
+- UHD mit hoher Datenrate (Blu-ray, 70 Mbit/s) rechnet ein Kern ohne Grafikkarte
+  nicht in voller Bildrate: Der Ton läuft, Bilder fallen aus.
 - Ausgabe höchstens 2048 Punkte breit.
 - Untertitel und Kapitel werden übergangen, verschlüsselte Filme nicht gespielt.
 

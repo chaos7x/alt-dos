@@ -29,7 +29,9 @@ unsigned codec_main(struct codec_vreq *q);
 #define OPT 0
 #else
 static struct codec_head *hd;
+#ifndef WORK
 #define WORK 0x6000000                  /* 96 MB: auch 1080p                 */
+#endif
 #ifndef OPT
 #define OPT CV_SSE
 #endif
@@ -116,9 +118,22 @@ static int ropen(int f)
     return vt < 0 ? -2 : 0;
 }
 /* naechstes Bild, 0 = Ende */
+static int eat(void);
+static int ahead;                       /* AHEAD=n: bis n Bilder auf Vorrat  */
 static int next(unsigned opt, unsigned want)
 {
     unsigned rc;
+    int i = ahead ? rand() % (ahead + 1) : 0;
+    while (i) {
+        q.opt = CV_AHEAD;
+        rc = call(CX_VDECODE);
+        if (q.made)
+            exit(fprintf(stderr, "CV_AHEAD liefert ein Bild\n"));
+        if (rc == CR_OK)
+            i--;
+        else if (!eat() || rc == CR_END || rc == CR_BAD)
+            break;
+    }
     for (;;) {
         q.opt = opt;
         q.pts.lo = want;
@@ -133,24 +148,32 @@ static int next(unsigned opt, unsigned want)
         }
         if (last && !left)
             exit(fprintf(stderr, "will mehr trotz Ende\n"));
-        if (!left) {
-            r.fn = RD_NEXT;
-            memset(buf, 0, sizeof(buf));
-            RDRENTRY(&r);
-            pf = r.pflags;
-            left = r.len;
-            off = 0;
-            if (pf & CP_LAST)
-                last = 1;
-        }
-        q.in = buf + off;
-        q.inlen = left;
-        q.opt = off ? pf & ~CP_PTS : pf;
-        q.pts = r.pts;
-        call(CX_VFEED);
-        off += q.used;
-        left -= q.used;
+        eat();
     }
+}
+/* ein Stueck geben: 0 = am Ende oder kein Platz */
+static int eat(void)
+{
+    if (last && !left)
+        return 0;
+    if (!left) {
+        r.fn = RD_NEXT;
+        memset(buf, 0, sizeof(buf));
+        RDRENTRY(&r);
+        pf = r.pflags;
+        left = r.len;
+        off = 0;
+        if (pf & CP_LAST)
+            last = 1;
+    }
+    q.in = buf + off;
+    q.inlen = left;
+    q.opt = off ? pf & ~CP_PTS : pf;
+    q.pts = r.pts;
+    call(CX_VFEED);
+    off += q.used;
+    left -= q.used;
+    return q.used || !q.inlen;
 }
 static unsigned sum(void)
 {
@@ -188,6 +211,7 @@ int main(int ac, char **av)
     const char *m = av[2];
     static unsigned crc[200000], there[200000];
     unsigned y, cnt = 0;
+    ahead = getenv("AHEAD") ? atoi(getenv("AHEAD")) : 0;
     work = mmap(0, WORK, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE, -1, 0);
 #ifdef CODFILE
     {
