@@ -1333,6 +1333,8 @@ Weiterarbeit der 286-Linie (freigegeben: `5.0` bis `5.8.2`, neueste: `v5.8.2`).
 - Weniger CPU-Last beim Kopieren übers Netz (6.10): `COPY`, `XCOPY`, `MOVE`, FM und der
   Datei-Manager arbeiten in 16-KB-Stücken, `E1000.SYS` sammelt Rahmen und braucht weniger
   Interrupts („Systemzeit am Kabel“ ebenda).
+- Verschlüsselte Netzlaufwerke schneller (6.10): AES-GCM läuft auf Prozessoren mit AES-NI
+  in ganzen Puffern.
 - Mehrere Netzlaufwerke zugleich (6.10): bis zu vier Verbindungen mit großem Puffer,
   Vorauslesen an bis zu vier Stellen; Lesen bleibt auch schnell, wenn daneben ein
   Programm rechnet (ebenda). `DIR` zeigt dort die echte Größe von Dateien über 4 GB,

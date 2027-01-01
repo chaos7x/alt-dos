@@ -2123,6 +2123,15 @@ FM und der Datei-Manager der Oberfläche zeigen „> 4 GB“.
   hat die Karte nicht; in VMware selbst noch nicht gemessen.
 - **Signatur und Verschlüsselung**: `apps/crypt386.asm` nimmt AES-NI und PCLMULQDQ,
   wenn die CPU sie hat (`docs/KERNEL.md`). Davor ging ein Drittel der Zeit in AES.
+  Seit dem 01.01.2027 rechnet `SMBCLI` AES-GCM und AES-GMAC damit in ganzen Puffern statt
+  Block für Block aus C (`GCM_BULK`: `ghashni`, `aesni_ctr`; eigene Objekte `cryptog.o` und
+  `crypt38g.o`, die übrigen Programme bleiben gleich groß). QEMU ohne KVM, `VMXNET3.SYS`,
+  64 MB lesen: verschlüsselt 4,3 statt 5,6 s, 20 MB schreiben 1,7 statt 2,1 s. Signiert mit
+  AES-CMAC (das Samba 4.19 aus Ubuntu kann kein GMAC) unverändert 3,9 s, ohne Signatur
+  3,1 s: CMAC ist eine Kette und lief schon am Stück. Ohne AES-NI (Pentium III) 7,7 s
+  signiert, 20 s verschlüsselt, auch das wie vorher. Prüfwerte gegen OpenSSL:
+  `tests/netz/gcmtest.c` und `.py` (GCM und GMAC, 128 und 256 Bit, 0 bis 16.400 Byte),
+  mit und ohne AES-NI; GMAC gegen einen Server nicht erneut geprüft.
 - **Zugriffe auf die Karte**: Jeder Registerzugriff verlässt die VM (rund 30 µs).
   ACKs gehen bei großen Ringen nach 44 statt 14 Segmenten heraus, freie Plätze meldet
   `E1000.SYS` erst nach einem Viertel des Rings.

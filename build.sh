@@ -475,8 +475,10 @@ wcc $CFLAGS -os -fo=$B/tz.o apps/tz.c
 wcc $CFLAGS -fo=$B/crypto.o apps/crypto.c      # SHA-256, AES-GCM, X25519 (TLS)
 nasm -f obj apps/fpt.asm -o $B/fpt.o
 nasm -f obj apps/sha1386.asm -o $B/sha1386.o   # 6.9: SHA-1 (Kerberos)
-wcc $CFLAGS -DNO_PK -fo=$B/cryptos.o apps/crypto.c     # ohne X25519 und RSA (SMBCLI: Ladegrenze)
+wcc $CFLAGS -DNO_PK -fo=$B/cryptos.o apps/crypto.c     # ohne X25519 und RSA
+wcc $CFLAGS -DNO_PK -DGCM_BULK -fo=$B/cryptog.o apps/crypto.c  # ebenso fuer SMBCLI (Ladegrenze): GCM in ganzen Puffern
 nasm -f obj -DNO_PK apps/crypt386.asm -o $B/crypt38s.o
+nasm -f obj -DNO_PK -DGCM_BULK apps/crypt386.asm -o $B/crypt38g.o
 nasm -f obj apps/crypt386.asm -o $B/crypt386.o  # 6.6: Rechenkerne mit 32-Bit-Registern
 nasm -f obj apps/arc386.asm -o $B/arc386.o      # 6.6: CRC-32, LZMA-Bit (Packprogramme)
 nasm -f obj apps/sha5386.asm -o $B/sha5386.o    # 6.6: SHA-384/512-Block (zu sha512.o)
@@ -561,7 +563,7 @@ for t in cmd keyb a b c mem more find grep less chkdsk ufat ufat32 uhpfs uexfat 
     [ $t = sshd ] && U="$U file $B/sshcfg.o"
     [ $t = sshsrv ] && U="file $B/utilk.o file $B/sshs.o file $B/sshcfg.o file $B/sshpw.o file $B/sftpsrv.o file $B/sshpty.o file $B/sshcs.o file $B/ed25519s.o file $B/pki.o file $B/sha512.o file $B/sha5386.o file $B/rnd.o file $B/crypto.o file $B/crypt386.o file $B/arcutil.o file $B/tz.o"
     case " ssh telnet " in *" $t "*) U="$U file $B/wterm.o" ;; esac
-    [ $t = smbcli ] && U="$U file $B/smb3c.o file $B/sha512.o file $B/sha5386.o file $B/krb5.o file $B/krbcrypt.o file $B/utf.o file $B/sha1386.o file $B/rnd.o file $B/cryptos.o file $B/crypt38s.o file $B/arcutils.o file $B/tz.o"
+    [ $t = smbcli ] && U="$U file $B/smb3c.o file $B/sha512.o file $B/sha5386.o file $B/krb5.o file $B/krbcrypt.o file $B/utf.o file $B/sha1386.o file $B/rnd.o file $B/cryptog.o file $B/crypt38g.o file $B/arcutils.o file $B/tz.o"
     case " domjoin logon net1 gpupdate sshdom " in *" $t "*) U="$U file $B/ldapc.o" ;; esac
     case " logon sshdom " in *" $t "*) U="$U file $B/krbhost.o" ;; esac
     [ $t = sshdom ] && U="$U file $B/sshcfg.o"

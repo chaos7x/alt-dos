@@ -19,7 +19,12 @@ global sha256_blk32_
 %ifndef NO_PK
 global fe_mul32_, mont32_
 %endif
-global aes_enc32_, gmul32_, aes_cpu_, aesni_cbc_, gmulni_
+global aes_enc32_, gmul32_, aes_cpu_, aesni_cbc_
+%ifdef GCM_BULK
+global ghashni_, aesni_ctr_
+%else
+global gmulni_
+%endif
 
 ; ---------------------------------------------------------------------------
 ; void sha256_blk32(u32 h[8], const u8 blk[64], const u32 K[64])
@@ -567,8 +572,18 @@ aesni_cbc_:
 ; void gmulni(u8 x[16], const u8 h[16])   wie gmul32. Verfahren: Intel,
 ; "Carry-Less Multiplication Instruction and its Usage for Computing the GCM
 ; Mode" (spiegelverkehrt rechnen, um ein Bit schieben, reduzieren)
+;
+; Mit GCM_BULK (nur SMBCLI) statt dessen ganze Puffer:
+; void ghashni(u8 y[16], const u8 h[16], const u8 *d, unsigned n)
+;   AX = y, DX = h, BX = d, CX = n: n-mal y = (y ^ d) * h, d += 16
+%ifdef GCM_BULK
+ghashni_:
+        pusha
+        mov     di, bx
+%else
 gmulni_:
         pusha
+%endif
         mov     si, ax
         mov     bx, dx
         push    dword 00010203h
@@ -582,6 +597,12 @@ gmulni_:
         movups  xmm0, [si]
         pshufb  xmm0, xmm7
         pshufb  xmm1, xmm7
+%ifdef GCM_BULK
+.blk:   movups  xmm2, [di]
+        add     di, 16
+        pshufb  xmm2, xmm7
+        pxor    xmm0, xmm2
+%endif
         movaps  xmm3, xmm0
         pclmulqdq xmm3, xmm1, 00h       ; unten
         movaps  xmm4, xmm0
@@ -631,7 +652,49 @@ gmulni_:
         pxor    xmm2, xmm5
         pxor    xmm3, xmm2
         pxor    xmm0, xmm3
+%ifdef GCM_BULK
+        dec     cx
+        jnz     .blk
+%endif
         pshufb  xmm0, xmm7
         movups  [si], xmm0
         popa
         ret
+
+%ifdef GCM_BULK
+; void aesni_ctr(const struct aes *a, u8 c[16], u8 *d, unsigned n)
+;   AX = a, DX = c, BX = d, CX = n: n-mal d ^= E(c), d += 16; die letzten vier
+;   Byte von c zaehlen (Big Endian). PINSRD (SSE4.1) hat jede CPU mit AES-NI
+aesni_ctr_:
+        pushad
+        mov     di, ax
+        mov     si, dx
+        movups  xmm2, [si]
+        mov     eax, [si+12]
+        bswap   eax
+.blk:   mov     edx, eax
+        inc     eax
+        bswap   edx
+        pinsrd  xmm2, edx, 3
+        movaps  xmm0, xmm2
+        movups  xmm1, [di]
+        pxor    xmm0, xmm1
+        mov     bp, di
+        mov     dl, [di+240]            ; nr
+.rd:    add     bp, 16
+        movups  xmm1, [bp]
+        dec     dl
+        jz      .last
+        aesenc  xmm0, xmm1
+        jmp     .rd
+.last:  aesenclast xmm0, xmm1
+        movups  xmm1, [bx]
+        pxor    xmm0, xmm1
+        movups  [bx], xmm0
+        add     bx, 16
+        loop    .blk
+        bswap   eax
+        mov     [si+12], eax
+        popad
+        ret
+%endif

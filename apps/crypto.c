@@ -504,7 +504,14 @@ void aes_cbc(const struct aes *a, u8 x[16], const u8 *d, unsigned n)
 /* ---- GCM ---------------------------------------------------------------- */
 #ifdef CPU386
 void gmul32(u8 *x, const u8 *h);       /* 6.6: crypt386.asm             */
+#ifdef GCM_BULK                         /* SMBCLI: ganze Puffer in einem Zug */
+void ghashni(u8 *y, const u8 *h, const u8 *d, unsigned n);
+void aesni_ctr(const struct aes *a, u8 *c, u8 *d, unsigned n);
+static const u8 gz[16];
+#define gmulni(x, h)    ghashni(x, h, gz, 1)
+#else
 void gmulni(u8 *x, const u8 *h);
+#endif
 static void gmul(u8 *x, const u8 *h)
 {
     if (aes_hw == 2)                    /* gcm_keyl hat gefragt           */
@@ -537,6 +544,14 @@ static void gmul(u8 x[16], const u8 h[16])     /* x = x * h in GF(2^128) */
 static void ghash(const u8 h[16], u8 y[16], const u8 *d, unsigned n)
 {
     unsigned i, k;
+#ifdef GCM_BULK
+    k = n & ~15U;
+    if (aes_hw == 2 && k) {
+        ghashni(y, h, d, n >> 4);
+        d += k;
+        n -= k;
+    }
+#endif
     while (n) {
         k = n < 16 ? n : 16;
         for (i = 0; i < k; i++)
@@ -575,6 +590,14 @@ static void gcm_ctr(const struct gcm *g, const u8 iv[12], u8 *d, unsigned n)
     cr_cpy(c, iv, 12);
     c[12] = c[13] = c[14] = 0;
     c[15] = 2;                          /* J0 + 1                         */
+#ifdef GCM_BULK
+    k = n & ~15U;
+    if (aes_hw == 2 && k) {
+        aesni_ctr(&g->k, c, d, n >> 4);
+        d += k;
+        n -= k;
+    }
+#endif
     while (n) {
         aes_enc(&g->k, c, ks);
         k = n < 16 ? n : 16;
