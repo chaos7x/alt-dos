@@ -530,6 +530,14 @@ Testfassung Build 240.913 (5918f471), danach nur CI und Doku. Text in
 (Einrichten von CD und Disketten, Aktualisieren von 5.8.2, Dateisysteme, Netz,
 Win16-Reihen, Office mit 4 und 256 MB) und 86Box, 286 mit 2, 4 und 16 MB.
 
+Seit 01.01.2027 steht auf `5.9` die **5.9.1 zur Prüfung** (entschieden am
+01.01.2027, zusammen mit 6.9.1): 5.9 plus die Fehlerbehebungen in `TCPIP.SYS`
+(Merkliste 418), keine neuen Funktionen. Ein Push auf `5.9` baut nur die
+Testfassung `test-5.9.1`, `v5.9` bleibt stehen. Freigabe erst auf Wort des
+Nutzers. Text: `docs/releases/5.9.1.md`. Geprüft in QEMU (NE2000 und E1000,
+reine Programmlogik): gestörte und 6.000 zufällige Rahmen, 12 MB vom und zum
+Netzlaufwerk, 1,5 MB mit 1 % Verlust, Dateien gleich.
+
 Entschieden am 31.12.2026: zehn Neuerungen der 6.9, die auf dem 286 sinnvoll
 sind. `VERSION` steht dort auf 5.9 (`FAPI_VERSION` 055Ah). Neues aus der 6.10
 kommt erst in die 5.10, der SSH-Server gar nicht.

@@ -59,6 +59,9 @@ freigeben“, zusammen mit der 6.8.1): Zweig `5.8` = Stand der Freigabe,
 ein Push dorthin baut das Release `v5.9` neu (`--latest=false`), `v5.8.2` bleibt
 stehen. Korrekturen erst auf `5.x` sammeln, dann auf Wort des Nutzers per
 `cherry-pick -x` als 5.9.1 mit Testfassung. Text in `docs/releases/5.9.md`.
+**Seit 01.01.2027 steht auf `5.9` die 5.9.1 zur Prüfung** (nur Fehlerbehebungen in
+`TCPIP.SYS`): ein Push baut nur `test-5.9.1`, `v5.9` bleibt; Freigabe erst auf Wort
+des Nutzers.
 **Neues auf `5.x` ist die 5.10**, auch aus der 6.10.
 **5.8.1 ist freigegeben** (entschieden am 31.12.2026, zusammen mit der 6.8.2):
 ein Push auf `5.8` baut das Release `v5.8.1` (`--latest=false`), `v5.8` bleibt
