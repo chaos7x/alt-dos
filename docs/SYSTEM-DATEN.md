@@ -158,3 +158,35 @@ Registry wie unser `\DOS\SYSTEM\CONFIG`).
 - 32-Bit-Treiber in `\DOS\SYSTEM32\DRIVERS` (Vorschlag); die
   16-Bit-Treiber in `\DOS\SYSTEM` bleiben für die DOS-/6.x-Seite.
   Registry bleibt in `\DOS\SYSTEM\CONFIG`.
+
+## Eigene Einstellungen beim Aktualisieren (6.10, 01.01.2027)
+
+Bis dahin überschrieben SETUP (beim Aktualisieren) und `SYS /A` mitgelieferte
+Dateien, die zum Ändern gedacht sind: eigene Firewall-Regeln, Rechnernamen,
+Einstellungen der DOS-Box und Makros waren danach weg (`FIREWALL.INI` und
+`HOSTS` schon bei `SYS` ohne `/A`, das `\DOS\SYSTEM` kopiert). Jetzt gilt für
+
+| Datei | neue Fassung |
+|---|---|
+| `\DOS\SYSTEM\FIREWALL.INI`, `\DOS\SYSTEM\HOSTS` | – |
+| `\DOS\MDOS\CONFIG.SYS`, `\DOS\MDOS\CONFIG.WIN` | – |
+| `\DOS\MDOS\DOSBOX.INI` | `DOSBOX.NEW` |
+| `\DOS\LINUX.MAC` | `LINUX.NEW` |
+
+- Geändert: sie bleibt, wie sie ist. Die neue Fassung liegt nur daneben, wo
+  sie mehr als Kommentare enthält.
+- Unverändert (CRC-32 einer je ausgelieferten Fassung) oder nicht da: die neue
+  kommt an ihre Stelle.
+
+`apps/keepcfg.h` (SETUP und SYS). Wer eine dieser Dateien ändert, trägt ihre
+neue CRC dort **dazu**; `tools/keepcheck.py` bricht den Bau sonst ab und nennt
+den Wert. Neue Dateien, die der Nutzer ändern soll, gehören ebenfalls dorthin.
+
+Nicht dabei: `CACERT.PEM` wird immer ersetzt (die Liste muss aktuell bleiben).
+Selbst angehängte Zertifikate gehören in eine eigene Datei (WGET
+`--ca-certificate=`). Was das System selbst anlegt (`WIN.INI`, `ATPROG.INI`,
+`NETUSE.LST`, `SSHD.*`, `CODECS.INI` …), liegt auf keiner Diskette und wird
+nicht überschrieben.
+
+Geprüft in QEMU (`tests/durchsicht/werkzeug/behalten.py`): Setup-CD über
+geänderte und über alte unveränderte Dateien, `SYS C: D: /A`.

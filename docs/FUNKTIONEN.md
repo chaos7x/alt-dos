@@ -3449,7 +3449,9 @@ Ist schon ein AT-DOS da, wird es aktualisiert (seit 14.12.2026): in der
 `CONFIG.SYS` bleibt alles Eigene, nur die Treiberteile werden neu (alte
 Fassung `CONFIG.BAK`); `CONFIG.NEW` ist die frische Fassung der Diskette
 zum Vergleich (neue Schlüsselwörter), `AUTOEXEC.CMD` bleibt, die neue
-heißt `AUTOEXEC.NEW`. Eigene Treiberzeilen – aktiv und anders als die
+heißt `AUTOEXEC.NEW`. Seit 6.10 bleiben auch geänderte `FIREWALL.INI`,
+`HOSTS`, `DOSBOX.INI`, `LINUX.MAC` und die `CONFIG.SYS` der Box
+(`docs/SYSTEM-DATEN.md` „Eigene Einstellungen beim Aktualisieren“). Eigene Treiberzeilen – aktiv und anders als die
 Vorgabe in CONFIG.TXT, etwa mit Schaltern (`TCPIP.SYS /IP:…`,
 `NE2000.SYS /P:320`) oder ein von Hand eingeschalteter Treiber – bleiben
 beim Aktualisieren an, mit ihren Schaltern; Vorgabezeilen entscheidet

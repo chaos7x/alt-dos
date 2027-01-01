@@ -72,6 +72,7 @@ teilen sich Zwischendateien).
 | `packen/unterdos.sh NAME` | dieselben Programme und MOVE unter reinem DOS (FreeDOS aus `build/freedos.img`) | QEMU |
 | `netz/kabel.sh NAME`, `netz/tcp.sh NAME` | TCPIP.SYS an eigener Gegenstelle: zwei Präfixe, schweigendes DNS, umgezogene Adresse; geschlossenes Fenster (STILL= Sekunden), halb geschlossene Verbindung. `KARTE=ne2000` für 5.x | QEMU |
 | `netz/web.sh NAME` | WGET, CURL, FTP, NC gegen `dienste.py`: Weiterleitungen, 103, Abbruch, fehlende Datei, lange Liste | QEMU |
+| `werkzeug/behalten.py cd\|sys` | bleiben eigene FIREWALL.INI, HOSTS, DOSBOX.INI u. a. beim Aktualisieren von der Setup-CD bzw. bei `SYS /A`? | QEMU |
 | `werkzeug/klein.sh NAME` | kleine Werkzeuge: UNDELETE, AT, XARGS, ICONV, MOVE, REPLACE u. a. mit Leerzeichen im Namen; mit Tasten CHOICE, TIMEOUT, HEXEDIT (Bilder ansehen); `NUR=a` oder `b` | QEMU |
 | `netz/sftp.sh NAME` | SFTP gegen einen eigenen OpenSSH-Server (root, `openssh-server`): 300 Dateien, tiefe Pfade | QEMU |
 | `netz/feuer.sh NAME` | FIREWALL SAVE mit einer Regeldatei über 4 KB | QEMU |

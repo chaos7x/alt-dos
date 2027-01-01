@@ -627,7 +627,8 @@ Nicht geprüft: Proxmox, VMware, echte Karten (86Box hat keine).
   FAPI_ERR_DENIED (NC/PING: „Von der Firewall gesperrt“) und DMESG
   („TCP nach a.b.c.d:p (NC.EXE) gesperrt (ausgehend)“). `FIREWALL SAVE
   [Datei]` schreibt Zustand (OFF, LOG OFF, POLICY OUT DENY) und Regeln in
-  FIREWALL.INI, Kommentare der Datei bleiben vorn; `/LOAD` setzt vorher
+  FIREWALL.INI (SETUP und SYS lassen eigene Regeln seit 6.10 stehen),
+  Kommentare der Datei bleiben vorn; `/LOAD` setzt vorher
   alles auf ab Werk zurück. ABI: `FWR_DENY` 02h, `FWR_OUT` 04h,
   `FW_OPOL` 6, `fapi_fwctl.opol`. In QEMU geprüft (RTL8139, SLiRP mit
   hostfwd): DENY OUT PING.EXE, POLICY OUT DENY sperrt TCP/UDP, ALLOW OUT

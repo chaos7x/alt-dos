@@ -1811,6 +1811,7 @@ if [ "$ZUSATZ" != 0 ]; then
     cp $B/task_addons.exe $B/cdtree/ZUSATZ/ADDONS.EXE
 fi
 python3 tools/precheck.py $B/cdtree || exit 1
+python3 tools/keepcheck.py || exit 1    # SETUP/SYS: Fassungen der Dateien, die der Nutzer aendert
 python3 tools/mkiso.py $B/atdos-cd.iso --tree $B/cdtree --boot $B/cdboot.bin \
     --label "ATDOS_$(cat VERSION | tr . _)" || exit 1
 

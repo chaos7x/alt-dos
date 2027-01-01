@@ -700,6 +700,10 @@ Wiederaufnahme“ (`docs/TREIBER.md` „APM-Schlaf“).
 - Hardware-Erkennung liest immer erst, bevor sie schreibt: Eine Adresse gilt
   nur als Treffer, wenn die gelesenen Werte zur gesuchten Karte passen. Nie
   blind auf einen Port schreiben – dort kann ein anderes Gerät sitzen.
+- Mitgelieferte Dateien, die der Nutzer ändert (FIREWALL.INI, HOSTS,
+  DOSBOX.INI, LINUX.MAC …): SETUP und SYS behalten geänderte (6.10,
+  `apps/keepcfg.h`, CRC jeder ausgelieferten Fassung; nach einer Änderung
+  dort ergänzen, `tools/keepcheck.py`, `docs/SYSTEM-DATEN.md`).
 - Bildschirmtexte in CP437: Umlaute als Escape (`\x84` ä, `\x94` ö, `\x81` ü,
   `\xE1` ß), auf folgende Hex-Ziffern achten.
 
