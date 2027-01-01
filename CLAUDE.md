@@ -2329,30 +2329,30 @@ gui/mmsystem.c; 286-tauglicher Code, Kontextkonflikte in krnl.c und w16ldr.c weg
 (385) erledigt 31.12.2026 (nur 5.x, nicht 5.9) – Textprogramme nach `\DOS\COMMAND` (main d7218851,
 `docs/WERKZEUGE.md` „Textprogramme“): `tools/comdir.py`, `apps/cmddir.h`, SETUP `fix_paths`, dazu
 `RBOX.EXE` und der Suchpfad der Kompatibilitätsbox. `EXPAND.EXE` liegt jetzt auf Diskette 6.
-(386) offen (auch 5.8, 5.9 und 6.8) – Setup-CD: Platte mit aktiver Partition, aber ohne
+(386) erledigt 01.01.2027 (5.10; offen: auch 5.8, 5.9 und 6.8) – Setup-CD: Platte mit aktiver Partition, aber ohne
 Startcode (MBR oder Startsektor leer) gilt als nicht startfähig, vorher Sprung in Nullen nach
 5 s ohne Taste (main 03539101, `hd_check` in boot/cdboot.asm; Datei hier gleich, 286-Code).
-(387) offen (auch 5.8 und 6.8) – Systemfeld von Dokumentfenstern wie Windows 3.1: kurzer
+(387) erledigt 01.01.2027 (5.10; offen: auch 5.8 und 6.8) – Systemfeld von Dokumentfenstern wie Windows 3.1: kurzer
 Strich, `OBM_CLOSE` flach, Bitmaps in der Menüzeile bündig am Rand (main 92f5ee47,
 `ui_sysbar`/`ui_updown`/`bar_item` in gui/menu.c, gui/user.c; 286-tauglicher Code).
-(388) vorgemerkt (nur Tempo, nicht in 5.8) – Öffnen auf CD durchsucht nicht mehr den ganzen
+(388) erledigt 01.01.2027 (5.10; nur Tempo, nicht in 5.8) – Öffnen auf CD durchsucht nicht mehr den ganzen
 Platten-Cache nach Disketten (main f76cc2b5, `mod_mount_` in kernel/modfs.c, B33 in
 `docs/OPTIMIERUNG.md` dort; 286-tauglich). `cd_size` und `PG_LIN` von dort gibt es hier nicht.
 (389) erledigt (31.12.2026, auch auf Zweig 5.9), **Absturz** (in 5.8 seit 918709fa; seit „Teil 23“, also auch in v5.8.1) – `OpenFile` mit
 `OF_REOPEN` und Name NULL liest über den Selektor 0: #GP im Lernprogramm von Excel 5 und
 Word 6 („PLAY“, erster Start nach dem Setup), QEMU zeigt es nicht (main 8287292c, eine Zeile
 in gui/krnl.c, dazu Prüfwerte in R_KR2; 286-tauglicher Code).
-(390) offen (auch 5.8 und 6.8) – Symbol-Felder in Dialogen wie Windows 3.1: Nummer eines
+(390) erledigt 01.01.2027 (5.10; offen: auch 5.8 und 6.8) – Symbol-Felder in Dialogen wie Windows 3.1: Nummer eines
 Systemsymbols in der Vorlage, immer 32 x 32 (main cb597615, `ic_size` in gui/dlg.c,
 `LoadIcon` in gui/icon.c, Prüfwerte in R_DLG; 286-tauglicher Code;
 nur zusammen mit main cf691792, sonst ist das 64 x 64 große Zeichen im Info-Fenster
 abgeschnitten).
-(391) vorgemerkt für die **5.10**, nicht früher: Rechner ohne den Menüpunkt „Punkt vor
+(391) erledigt 01.01.2027 (5.10): Rechner ohne den Menüpunkt „Punkt vor
 Strich“, er rechnet immer so (`main` 5b98583, `apps/task_calc.c`, Hilfe, `nls/`).
-(392) vorgemerkt (nur Tempo, nicht in 5.8) – Suche nach freiem Platz überspringt Belegtes
+(392) erledigt 01.01.2027 (5.10; nur Tempo, nicht in 5.8) – Suche nach freiem Platz überspringt Belegtes
 am Stück, spürbar bei jedem Schreiben kleiner Dateien auf einer vollen Platte (main e6290ae7,
 `fat_belegt` in kernel/fat.c, B33; 286-tauglich, hier zählt nur der FAT16-Teil).
-(393) offen (auch 5.8 und 6.8) – `AddFontResource` nimmt eine .FOT auch unter anderem
+(393) erledigt 01.01.2027 (5.10; offen: auch 5.8 und 6.8) – `AddFontResource` nimmt eine .FOT auch unter anderem
 Dateinamen (Zierschrift im Setup von Access 2.0; main 1ea2ad85, gui/ttf.c, gui/gdi.c; 286-tauglicher Code).
 (394) entfällt auf 5.x und 5.8, solange `vbe12.c` nur 256-Farben-Modi meldet (in QEMU und auf `mr286` mit ET4000/W32i ohne Fehler, 31.12.2026; offen in 6.8) – nach dem Wechsel der Farbtiefe zur Laufzeit gilt die gemerkte
 DIB-Farbtabelle nicht mehr, sonst falsche Farben in Symbolen bis zum Neustart (main 4f33e47e,
@@ -2379,9 +2379,9 @@ PowerPoint 4 mit 256 Farben gelbgrün: `desk_chg` in `gui/user2.c` (`docs/VERSIO
 der Kurzübersicht, es habe sie nicht starten können: `act_flush` am Ende von `WinExec` (`docs/VERSIONEN.md`).
 (402) erledigt 31.12.2026 (5.x, 5.9 und main, offen in 5.8, 6.8 und 6.9) – Desktop blitzte beim Öffnen von PowerPoint 4 mit
 256 Farben kurz falsch auf: zieht jetzt vor dem Laden des DAC um (`desk_slot`, `desk_to`, `desk_move`, `flush_now`).
-(403) 31.12.2026 (main c3e989af, offen in 5.x, 5.9, 6.8 und 6.9) – Geräte-Manager: SCSI-/SAS-Controller ohne
+(403) 31.12.2026 (main c3e989af, entfällt auf 5.x: kein DEVMGR; offen in 6.8 und 6.9) – Geräte-Manager: SCSI-/SAS-Controller ohne
 Laufwerk ist kein fehlender Treiber (`read_cfg` in `apps/task_devmgr.c`), `SETUP /HW` ohne Neustartfrage (`LN_NODEV`).
-(404) 31.12.2026 (main 7c806e97, offen in 5.x, 5.9, 5.8, 6.8 und 6.9) – Maus: PS/2 und USB zugleich, die eine
+(404) 31.12.2026 (main 7c806e97, `clip_win` erledigt 01.01.2027 auf 5.x, `mou_held` entfällt ohne USB-Maus; offen in 5.9, 5.8, 6.8 und 6.9) – Maus: PS/2 und USB zugleich, die eine
   hob das Halten der Taste auf der anderen auf (`mou_held` in vio.c, `mbtns` in usbhid.c); `clip_win` in
   gui/gdi.c: Bildschirm (h = 0) nie aus dem Merker, sonst Striche beim Ziehen. DH_MOUABS gibt es auf 5.x nicht.
 (405) 01.01.2027 (main b5bed2a0, offen in 5.x, 5.9, 5.8, 6.8 und 6.9) – Lesen von Netzlaufwerken bis siebenmal so
@@ -2391,12 +2391,12 @@ Laufwerk ist kein fehlender Treiber (`read_cfg` in `apps/task_devmgr.c`), `SETUP
   `UFSOP_SYNC`, `UFS_LAZY`/`UFS_LOST`, `werr_net` in `kernel/werr.c`, COPY wertet `DosClose` aus. Nur zusammen übernehmen.
 (407) 01.01.2027 (main 460376fb, offen wie 405) – Fensterskalierung, 256-KB-Ringe, zwölf Aufträge (auf dem 286 nur mit
   viel Speicher sinnvoll), Prüfsumme und ACKs je Schub, `chip/e1000.h` mit `mem2`/`E1K_ITR` (Kern, auch für 7.x).
-  Fehlerbehebung für alle Zweige: `line` in den Netzkartentreibern (`nethull.h`, `nethullp.h`, `rtl8139.c`, `e100.c`)
+  Fehlerbehebung für alle Zweige (erledigt 01.01.2027 auf 5.x): `line` in den Netzkartentreibern (`nethull.h`, `nethullp.h`, `rtl8139.c`, `e100.c`)
   war zu kurz, mit `/NOIRQ` überschrieb die Startmeldung fremde Variablen.
 (408) 01.01.2027 (main 23cb7079, offen in 5.x und 5.9) – Dateien über 4 GB vom Netzlaufwerk lesen: `FAPI_SEEKL` 78h
   (`DosSetFilePtrL`), `posh` in der Dateitabelle, `of_read`/`of_seek` in `kernel/oflist.c`, `n` in UFSOP_OPEN/READ,
   `ra_hi` in SMBCLI. Auf dem 286 nur für die gleiche FAPI nützlich; Schreiben an der 4-GB-Grenze prüfen (`u_write`).
-(409) 01.01.2027 (main d0f057ff, offen in 5.x, 5.9, 5.8, 6.5 bis 6.9) – SETUP und SYS überschrieben beim Aktualisieren
+(409) 01.01.2027 (main d0f057ff, erledigt 01.01.2027 auf 5.x; offen in 5.9, 5.8, 6.5 bis 6.9) – SETUP und SYS überschrieben beim Aktualisieren
   eigene FIREWALL.INI, DOSBOX.INI, LINUX.MAC (6.x auch HOSTS, CONFIG.SYS der Box): `apps/keepcfg.h`, `tools/keepcheck.py`.
   Die CRCs der 5.x-Fassungen stehen schon darin; HOSTS und die zwei CONFIG-Dateien gibt es auf 5.x nicht (Tabelle kürzen).
 (410) 01.01.2027 (main 360d4a49, 530cfc35, offen wie 405, für die 5.10 vorgemerkt) – Netz weiter, nach 405 bis 407:
@@ -2412,7 +2412,7 @@ Laufwerk ist kein fehlender Treiber (`read_cfg` in `apps/task_devmgr.c`), `SETUP
 (411) 01.01.2027 – geprüft, nichts zu übernehmen: main bd1f4dbf und abc21927 (HD-/UHD-Filme, Leser über 4 GB, HEVC mit
   SSE4.1: 32-Bit-Codecs, Medien-Bibliothek mit Threads), 01295726 und 8273e8f3 (32-Bit-Fenster bis 512 MB, Absturz eines
   Programms mit mehreren Threads), 7555d735 (`SSHD /ON`, SSH-Server nur 6.x).
-(412) 01.01.2027 (main aa664e1a, offen wie 405/410, für die 5.10 vorgemerkt) – weniger CPU-Last beim Kopieren übers Netz:
+(412) 01.01.2027 (main aa664e1a, 16-KB-Stücke in `COPY` und `copy_file` erledigt 01.01.2027 auf 5.x; Rest offen wie 405/410) – weniger CPU-Last beim Kopieren übers Netz:
   16-KB-Stücke in `COPY` (task_cmd.c `copy_one`) und `copy_file` (util.c `COPY_GROSS`, `utilgr.o` in build.sh für XCOPY,
   MOVE, FM, WINFILE) sind 286-Code und helfen auch hier; `NF_CORK`/`NC_CORK` (net.h, nethull.h, tcpip.c `tx_cork`/
   `tx_uncork`) und `chip/e1000.h` (gemeinsamer Kern, 64 Sendepuffer, `inl`, `E1K_ITR`) zusammen übernehmen; `irq_common` in
@@ -2768,6 +2768,9 @@ nachtragen, im selben Commit.
 - Hardware-Erkennung liest immer erst, bevor sie schreibt: Eine Adresse gilt
   nur als Treffer, wenn die gelesenen Werte zur gesuchten Karte passen. Nie
   blind auf einen Port schreiben – dort kann ein anderes Gerät sitzen.
+- Mitgelieferte Dateien, die der Nutzer ändert (FIREWALL.INI, DOSBOX.INI,
+  LINUX.MAC): SETUP und SYS behalten geänderte (5.10, `apps/keepcfg.h`, CRC
+  jeder ausgelieferten Fassung; nach einer Änderung dort ergänzen).
 - Bildschirmtexte in CP437: Umlaute als Escape (`\x84` ä, `\x94` ö, `\x81` ü,
   `\xE1` ß), auf folgende Hex-Ziffern achten.
 

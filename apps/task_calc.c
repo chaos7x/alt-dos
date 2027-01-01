@@ -3,8 +3,7 @@
  * CALC - Taschenrechner der Oberflaeche (docs/GUI-NATIV.md)
  *
  * Eigener Entwurf: Grundrechenarten mit Punkt vor Strich und Klammern
- * (Ansicht: abschaltbar, dann Schritt fuer Schritt wie der Taschenrechner
- * von Windows), Potenz, Wurzel, Prozent, 1/x, Vorzeichen, Speicher
+ * (seit 6.10 immer), Potenz, Wurzel, Prozent, 1/x, Vorzeichen, Speicher
  * (MC MR MS M+), Zwischenablage. Bedienung mit Maus und Tastatur (Ziffern,
  * + - * / ^ ( ), Eingabe oder =, Esc, Entf, Ruecktaste, % , @ Wurzel,
  * R 1/x, F9 Vorzeichen, Strg+L/R/M/P Speicher wie Windows). Ohne Gleit-
@@ -733,7 +732,6 @@ static struct num vst[NST], mem;
 static char ost[NST];
 static short nv, no;
 static BYTE have = 1;                   /* cur ist ein fertiger Operand  */
-static BYTE prec_on = 1;                /* Punkt vor Strich              */
 static BYTE memset_;                    /* Speicher belegt               */
 static HWND hmem;
 static HMENU hview;
@@ -741,8 +739,6 @@ static BYTE sci, inv;                   /* Ansicht, Umkehrfunktion       */
 
 static short prec(char o)
 {
-    if (!prec_on)
-        return 1;                       /* Schritt fuer Schritt          */
     switch (o) {
     case '^': return 6;
     case '*': case '/': case 'M': return 5;
@@ -1042,7 +1038,6 @@ static const BYTE bases[4] = { 16, 10, 8, 2 };
 #define SCIW    254                     /* Breite des linken Blocks      */
 #define ID_KOPIEREN 200
 #define ID_EINFUEGEN 201
-#define ID_VORRANG 202
 #define ID_INFO 203
 #define ID_ENDE 204
 
@@ -1192,14 +1187,10 @@ static long mainproc(HWND h, WORD m, WORD wp, DWORD lp)
             GuiWriteProfile("WIN.INI", "Calc", "View", sci ? "1" : "0");
         } else if (wp == ID_KOPIEREN) copy_disp();
         else if (wp == ID_EINFUEGEN) paste();
-        else if (wp == ID_VORRANG) {
-            prec_on = !prec_on;
-            GuiCheckMenuItem(hview, ID_VORRANG, prec_on ? MF_CHECKED : MF_UNCHECKED);
-            key('C');
-        } else if (wp == ID_ENDE) GuiDestroyWindow(h);
+        else if (wp == ID_ENDE) GuiDestroyWindow(h);
         else if (wp == ID_INFO)
             GuiMessageBox(h, "Rechner - Taschenrechner der AT-DOS-Oberfl\xE4" "che\n\n"
-                          "Punkt vor Strich und Klammern (Ansicht),\n"
+                          "Punkt vor Strich und Klammern,\n"
                           "36 Stellen, davon 12 hinter dem Komma.\n\n"
                           "Tasten: + - * / ^ ( ) = Eingabe Esc Entf\n"
                           "% Prozent, @ Wurzel, R 1/x, F9 Vorzeichen,\n"
@@ -1283,8 +1274,6 @@ void main(void)
     hview = GuiCreatePopupMenu();
     GuiAppendMenu(hview, MF_STRING, ID_STD, "&Standard");
     GuiAppendMenu(hview, MF_STRING, ID_WISS, "&Wissenschaftlich");
-    GuiAppendMenu(hview, MF_SEPARATOR, 0, 0);
-    GuiAppendMenu(hview, MF_STRING | MF_CHECKED, ID_VORRANG, "&Punkt vor Strich");
     m3 = GuiCreatePopupMenu();
     GuiHelpMenu(m3, HLP_CALC, 1);
     GuiAppendMenu(m3, MF_SEPARATOR, 0, 0);

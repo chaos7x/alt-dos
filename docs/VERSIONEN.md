@@ -542,13 +542,37 @@ und `v5.6.2` bleiben stehen. Text: `docs/releases/5.7.md`.
 `VERSION` 5.10 (`FAPI_VERSION` 0564h, OEM „ATDOS510“). VER, NET
 CONFIG und Diagnose zeigen dreistellige Neben * 10 richtig (main 45e6e2f7).
 Vorgesehen sind Neuerungen der 6.10, die der 286 kann, zuerst der Pfad des
-eigenen Programms (Merkliste 378); der Umfang ist noch nicht entschieden.
+eigenen Programms (Merkliste 378). Entschieden am 01.01.2027: Die
+Verbesserungen der 6.10 kommen nach der Merkliste hierher, soweit der 286 sie
+tragen kann.
 
 Umgesetzt:
 
 - Textprogramme liegen in `\DOS\COMMAND`, SETUP und SYS räumen beim
   Aktualisieren auf (entschieden am 31.12.2026, `docs/WERKZEUGE.md`
   „Textprogramme“, main d7218851).
+- Erstes Paket aus der 6.10 (01.01.2027, Merkliste 386 bis 393, 404, 409, 412):
+  - SETUP und `SYS` lassen geänderte `FIREWALL.INI`, `DOSBOX.INI` und
+    `LINUX.MAC` stehen; die neue Fassung liegt als `DOSBOX.NEW` bzw.
+    `LINUX.NEW` daneben (`apps/keepcfg.h`, CRC jeder ausgelieferten Fassung;
+    wer eine der Dateien ändert, trägt ihre CRC dort dazu, sonst bricht
+    `tools/keepcheck.py` den Bau ab).
+  - `COPY`, `XCOPY`, `MOVE`, FM und Datei-Manager kopieren größere Dateien in
+    16-KB-Stücken über ein eigenes Segment statt in 4 KB; ist keins frei,
+    bleibt es beim alten Weg (`COPY_GROSS` in util.c, `utilgr.o`).
+  - FAT16: Die Suche nach freiem Platz überspringt Belegtes am Stück
+    (`fat_belegt`); Öffnen auf CD durchsucht nicht mehr den ganzen Platten-Cache.
+  - Oberfläche: Strich im Systemfeld von Dokumentfenstern kurz und bündig,
+    Symbol-Felder in Dialogen wie Windows 3.1 (Systemsymbol, 32 x 32),
+    Schriftressourcen unter anderem Dateinamen, kein Strich mehr beim Ziehen
+    eines Fensters; der Rechner rechnet immer Punkt vor Strich.
+  - Setup-CD: Eine Platte ohne Startcode gilt als nicht startfähig.
+  - Netzkartentreiber: Die Startmeldung überschrieb mit `/NOIRQ` fremde
+    Variablen (`line` war zu kurz).
+  Geprüft in QEMU: R_DLG (Symbolwerte wie Windows 3.11), R_USER und R_MSG gleich
+  wie vorher, FAT-Reihe aus `tests/durchsicht` (Zweig `6.x`), 5-MB-Kopien auf
+  eine zu drei Vierteln volle FAT16-Platte verglichen, `SYS C: D: /A`, Setup-CD,
+  Programm-Manager.
 
 ## 5.9 (freigegeben 31.12.2026, Zweig `5.9`, Release `v5.9`)
 

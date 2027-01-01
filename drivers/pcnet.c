@@ -115,7 +115,7 @@ static unsigned irq_on, promisc;
 static struct net_reg reg;
 static struct net_pkt rp;
 static struct net_stats st;
-static char line[96];
+static char line[160];
 
 #define RXD(i)  ((struct desc __far *)MK_FP(bsel, O_RX + (i) * 16))
 #define TXD(i)  ((struct desc __far *)MK_FP(bsel, O_TX + (i) * 16))

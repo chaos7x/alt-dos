@@ -36,6 +36,7 @@
 #include "fapi.h"
 #include "util.h"
 #include "cmddir.h"
+#include "keepcfg.h"
 #include "../build/atver.h"
 
 #define A_BG    0x1F                    /* weiss auf blau               */
@@ -1539,6 +1540,10 @@ static int visit(char *p, struct fapi_dirent *e, int what, int depth)
     if (skip_sys && depth == 2 && pre(rel, "DOS\\SYSTEM\\"))
         return 0;
     progress(rel);
+    if (keep_cfg(to) == 1) {            /* eigene Einstellungen bleiben  */
+        done_b += e->size;
+        return 0;
+    }
     for (;;) {
         int r;
         ff.mask = 1;                    /* altes schreibgeschuetztes Ziel */

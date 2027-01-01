@@ -85,7 +85,7 @@ static struct net_pkt rp;
 static struct net_stats st;
 static unsigned char txb[1520];
 static unsigned short tail;             /* letztes Wort eines ungeraden Rahmens */
-static char line[100];
+static char line[160];
 
 static void cmd(unsigned c)
 {

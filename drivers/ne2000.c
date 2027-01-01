@@ -32,7 +32,7 @@ static int ifc = -1;
 static struct net_reg reg;
 static struct net_pkt rp;
 static struct net_stats st;
-static char line[100];
+static char line[160];
 static const char *kind = "NE2000";
 
 #ifdef DRV_SUSPEND                      /* 5.x kennt keinen Schlaf         */

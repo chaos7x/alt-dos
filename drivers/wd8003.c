@@ -112,7 +112,7 @@ static struct net_reg reg;
 static struct net_pkt rp;
 static struct net_stats st;
 static unsigned char hdr[4];
-static char line[110];
+static char line[160];
 static const char *kind;
 #ifdef EL2
 static unsigned ctrl = CT_XSEL;

@@ -18,12 +18,14 @@
  * liegen - deshalb nur auf eine leere Diskette (FORMAT A: /S).
  * /A kopiert zusaetzlich alle Programme aus \DOS (vollstaendige Installation).
  * Textprogramme liegen seit 5.10 in \DOS\COMMAND; ihre alte Fassung in \DOS
- * raeumt SYS auf dem Ziel weg (cmddir.h).
+ * raeumt SYS auf dem Ziel weg (cmddir.h). Eigene Regeln und Einstellungen
+ * des Ziels (FIREWALL.INI, DOSBOX.INI, LINUX.MAC) bleiben (keepcfg.h).
  * Quelle ist das Startlaufwerk. ERRORLEVEL 0 ok, 1 Fehler.
  */
 #include "fapi.h"
 #include "util.h"
 #include "cmddir.h"
+#include "keepcfg.h"
 #include "../build/bootcode.h"
 
 static char args[FAPI_ARGLEN], from[FAPI_PATHLEN], to[FAPI_PATHLEN];
@@ -89,6 +91,8 @@ static int cp(const char *name, int only_new, unsigned attr)
         DosClose(h);
         return 0;                       /* vorhandene Konfiguration bleibt */
     }
+    if (keep_cfg(to) == 1)              /* eigene Einstellungen ebenso   */
+        return 0;
     if (!FAPI_FAILED(h = DosOpen(to))) {    /* altes ATDOS.SYS: Schutz weg */
         DosClose(h);
         ff.mask = 1;

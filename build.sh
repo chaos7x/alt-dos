@@ -204,6 +204,7 @@ HELPAPPS="progman winfile notepad clock calc sysinfo control taskmgr printman wi
 GUIAPPS="gtest progman winfile notepad clock calc sysinfo conhost control colors taskmgr printman winhelp regedit charmap sol reversi winmine terminal calendar recorder write soundrec cdplayer media atsaver ctlsys ctldesk cfgedit clipbrd cliptest"                # Programme der Oberflaeche (5.6, atgui.o, mkfx --gui)
 UTILAPPS="$ARCAPPS $LZHAPPS 7zdec 7za cat attrib move deltree tree label choice sort fc xcopy format sys edit mode mousetst graphics fputest fpt fdisk cfdisk diskcopy subst join ansi fm diskcomp comp replace expand compress cut head tail wc uniq tr strings md5sum sha1sum hexdump xxd dmesg fragtest semtest shrtest nptest ipctest os2ntest play mixer undel scandisk msd print defrag taskman rbox convert eject aweload cdplay devload loop packdisk mkdosimg ping ipconfig nslookup nc netstat firewall wget lpr dd ftp telnet ssh sftp scp sntp smbcli net net1 kinit klist kdestroy domjoin logon gpupdate hostname regsrv reg setup diff patch where du df touch tee xargs seq sleep timeout base64 sha256sum sed hexedit whois dig free uname at ps kill pstree top uptime share tracert arp route curl backup restore $GUIAPPS corefont"
 wcc $CFLAGS -fo=$B/util.o apps/util.c
+wcc $CFLAGS -DCOPY_GROSS -fo=$B/utilgr.o apps/util.c     # copy_file in 16-KB-Stuecken
 # Programme der Oberflaeche: eigene Schnittstelle zu GUI.EXE (docs/GUI-NATIV.md)
 python3 tools/mknative.py gui/native.txt gui $B
 wcc $CFLAGS -fo=$B/atgui.o apps/atgui.c
@@ -273,6 +274,7 @@ icons_of() {
 for t in cmd keyb a b c mem more find grep less chkdsk ufat uhpfs cmdhelp $UTILAPPS; do
     U=""
     case " $UTILAPPS " in *" $t "*) U="file $B/util.o" ;; esac
+    case $t in xcopy|move|fm|winfile) U="file $B/utilgr.o" ;; esac
     case " $ARCAPPS " in *" $t "*) U="$U file $B/flate.o file $B/arcutil.o" ;; esac
     case " gzip gunzip compress " in *" $t "*) U="$U file $B/flist.o" ;; esac
     case " $LZHAPPS " in *" $t "*) U="$U file $B/lzh.o file $B/arcutil.o" ;; esac
@@ -883,6 +885,7 @@ for t in AHCI MPTSCSI; do
     grep -q "^BASEDEV=$t\.SYS" $B/cdtree/CONFIG.SYS || { echo "build.sh: REM BASEDEV=$t.SYS fehlt in CONFIG.SYS"; exit 1; }
 done
 python3 tools/precheck.py $B/cdtree || exit 1
+python3 tools/keepcheck.py || exit 1    # SETUP/SYS: Fassungen der Dateien, die der Nutzer aendert
 python3 tools/mkiso.py $B/atdos-cd.iso --tree $B/cdtree --boot $B/cdboot.bin \
     --label "ATDOS_$(cat VERSION | tr . _)" || exit 1
 

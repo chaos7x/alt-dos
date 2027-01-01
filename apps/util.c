@@ -226,6 +226,23 @@ int ask_yn(void)
 
 static char xbuf[XFER];
 
+#ifdef COPY_GROSS                       /* utilgr.o: XCOPY, MOVE, FM, WINFILE */
+/* FAPI-Aufruf mit DS = sel (fapios2.h): groessere Dateien gehen nach dem
+   ersten Block in 16-KB-Stuecken ueber ein eigenes Segment */
+unsigned fapi_far(unsigned fn, unsigned sel, unsigned a1, unsigned a2, unsigned a3);
+#pragma aux fapi_far = \
+    0x1E 0xFF 0x36 0x04 0x00 0xFF 0x36 0x02 0x00 0x8E 0xDE 0x89 0xE6 \
+    0x36 0xFF 0x1C 0x83 0xC4 0x04 0x1F \
+    __parm [__ax] [__si] [__bx] [__cx] [__dx] __value [__ax] \
+    __modify [__bx __cx __dx __si];
+#define XBIG 16384U                     /* ein Auftrag ans Netzlaufwerk    */
+#define CRD(h)    (seg ? fapi_far(FAPI_READ, seg, (h), 0, m) : DosRead((h), xbuf, XFER))
+#define CWR(h, n) (seg ? fapi_far(FAPI_WRITE, seg, (h), 0, (n)) : DosWrite((h), xbuf, (n)))
+#else
+#define CRD(h)    DosRead((h), xbuf, XFER)
+#define CWR(h, n) DosWrite((h), xbuf, (n))
+#endif
+
 int (*copy_abort)(void);                /* Rueckfrage zwischen Bloecken */
 
 int copy_sync;
@@ -233,6 +250,9 @@ int copy_sync;
 int copy_file(const char *from, const char *to)
 {
     unsigned hi, ho, n, k;
+#ifdef COPY_GROSS
+    unsigned m = XFER, seg = 0;
+#endif
     int rc = 0;
 
     hi = DosOpen(from);
@@ -245,7 +265,7 @@ int copy_file(const char *from, const char *to)
         DosClose(hi);
         return -2;
     }
-    while ((n = DosRead(hi, xbuf, XFER)) != 0) {
+    while ((n = CRD(hi)) != 0) {
         if (FAPI_FAILED(n)) {
             rc = -3;
             break;
@@ -254,11 +274,25 @@ int copy_file(const char *from, const char *to)
             rc = -8;                    /* abgebrochen: Ziel wieder weg */
             break;
         }
-        if ((k = DosWrite(ho, xbuf, n)) != n) {
+        if ((k = CWR(ho, n)) != n) {
             rc = k == FAPI_ERR_FULL || !FAPI_FAILED(k) ? -7 : -4;  /* voll */
             break;
         }
+#ifdef COPY_GROSS
+        if (seg)
+            m = XBIG;
+        else if (m == XFER && n == XFER) {
+            m = XBIG - XFER;            /* danach auf 16 KB ausgerichtet  */
+            seg = DosAllocSeg(XBIG);
+            if (FAPI_FAILED(seg))
+                seg = 0;
+        }
+#endif
     }
+#ifdef COPY_GROSS
+    if (seg)
+        DosFreeSeg(seg);
+#endif
     DosClose(hi);
     if (copy_sync && !rc && FAPI_FAILED(DosBufReset(ho)))
         rc = -4;
