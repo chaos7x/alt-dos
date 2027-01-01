@@ -225,17 +225,52 @@ static void fat_set(int d, unsigned c, unsigned val)
     fc_dirty = 1;
 }
 
+/* belegte Cluster ab c (gueltig) am Stueck, soweit die geladenen FAT-
+   Sektoren reichen, hoechstens max. Ueber fat_raw kostete jeder rund 250
+   Takte: Setups schreiben eine INI-Datei hundertmal neu, und jedes Mal lief
+   die Suche von der eben freigegebenen Stelle durch alles Belegte dahinter
+   (386DX/40, 80 MB belegt: 0,1 s je Schreiben, 31.12.2026). 0 = c ist frei,
+   FAT12 oder nicht lesbar: der Rufer sieht selbst nach */
+static unsigned fat_belegt(int d, unsigned c, unsigned max)
+{
+    struct volume *v = &vol[d];
+    unsigned __far *q;
+    unsigned sec, off, n, k;
+
+    if (!v->fat16)
+        return 0;
+    fat_pos(v, c, &sec, &off);
+    if (fat_load(d, sec))
+        return 0;
+    n = (sec + 1 < v->spf ? 1024 : 512) - off;  /* zwei Sektoren geladen */
+    n >>= 1;
+    if (max > v->clusters + 2 - c)
+        max = v->clusters + 2 - c;
+    if (n > max)
+        n = max;
+    q = (unsigned __far *)(fcache + off);
+    for (k = 0; k < n && q[k]; k++)
+        ;
+    return k;
+}
+
 /* freien Cluster belegen und an prev haengen (0 = neue Kette); 0 = voll */
 static unsigned alloc_cluster(int d, unsigned prev)
 {
     struct volume *v = &vol[d];
     unsigned n, c = v->hint;
+    unsigned k;
 
     if (ferr || !loop_room(v->blk))     /* DriveSpace: Container voll    */
         return 0;
     for (n = 0; n < v->clusters; n++, c++) {
         if (!valid(v, c))
             c = 2;
+        if ((k = fat_belegt(d, c, v->clusters - n)) != 0) {
+            n += k - 1;
+            c += k - 1;
+            continue;
+        }
         if (fat_raw(d, c) == 0) {
             fat_set(d, c, v->fat16 ? 0xFFFF : 0x0FFF);
             if (prev)
@@ -2875,7 +2910,7 @@ static void fat_prealloc(int d, unsigned long size)
 {
     struct volume *v = &vol[d];
     unsigned long kl = (((size + 511) >> 9) + v->spc - 1) >> v->spc_shift;
-    unsigned c = v->hint, run = 0, beg = 0, k;
+    unsigned c = v->hint, run = 0, beg = 0, k, b;
     unsigned long n;
 
     if (kl > v->clusters)
@@ -2885,6 +2920,15 @@ static void fat_prealloc(int d, unsigned long size)
         if (!valid(v, c)) {
             c = 2;
             run = 0;
+        }
+        if (!run) {
+            unsigned long rest = (unsigned long)v->clusters + k - n;
+            b = fat_belegt(d, c, rest > 0xFFFFUL ? 0xFFFFU : (unsigned)rest);
+            if (b) {
+                n += b - 1;
+                c += b - 1;
+                continue;
+            }
         }
         if (fat_raw(d, c) != 0) {
             run = 0;

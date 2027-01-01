@@ -78,8 +78,10 @@ static int mod_mount_(int drive)
                                            schon in ireq.n             */
     int rc;
 
-    if (!vol[drive].start)
-        blk_invalidate();               /* CD koennte gewechselt sein  */
+    /* Diskette koennte gewechselt sein. CDs stehen nicht im Platten-Cache:
+       dafuer nicht bei jedem Oeffnen den ganzen Cache durchsuchen         */
+    if (!vol[drive].start && blk[vol[drive].blk].bsize == 512)
+        blk_invalidate();
     ireq.n = 0;
     rc = mod_call(drive, IFSM_MOUNT);
     ireq.n = n;
