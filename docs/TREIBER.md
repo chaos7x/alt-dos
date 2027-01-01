@@ -2462,6 +2462,9 @@ Treiberplatz mehr frei“.
   80h: MEMMAP_SEL 1C8h, KCODE2 308h, VWIN 310h, KCODE3 318h, KCODE4 340h,
   KCODEI 348h, KIDATA 350h, KSTKPT 358h, KCODE5 368h (kern.h, mem.h,
   start.asm, build.sh; kernel.c prüft beim Übersetzen).
+- `NKSEG` 64 -> 96 -> 160 (01.01.2027): Netzringe (bis 42), Rahmenring (18) und die
+  Puffer von `VMXNET3.SYS` (16) ließen in einer VM mit vielen Treibern nichts mehr frei; es gibt
+  dann keine Meldung, nur kleinere Puffer. Stand in `P:\KSEG`. Feste Selektoren +300h.
 - `NKSEG` 40 -> 64 (27.12.2026): viele Treiber, 256 MB (vier Segmente
   für den Cache) und die GUI zusammen füllten die Tabelle, danach gab es
   keine Named Pipe mehr. Kosten: 216 Byte DGROUP (danach 57.554). Die

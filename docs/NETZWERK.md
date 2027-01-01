@@ -2126,7 +2126,14 @@ FM und der Datei-Manager der Oberfläche zeigen „> 4 GB“.
   Der Wirt legt einen Schub auf einmal ab, und es gab nur 184 Puffer. Seitdem 500 (480 KB mehr
   ab 128 MB freiem Speicher). In QEMU mit Ankunft in Schüben von 10 ms nachgestellt: 64 MB
   zweimal und 20 MB lesen vorher 301 verlorene Rahmen, jetzt 0, das zweite Lesen 3,6 statt
-  4,4 s; 4, 24 und 96 MB RAM ohne Verluste. In Fusion noch nachzumessen. Rahmen, für die die
+  4,4 s; 4, 24 und 96 MB RAM ohne Verluste. In Fusion waren die Verluste damit weg (Build
+  3580), das Tempo aber auch: lesen 15–22 s, schreiben 41–44 s. Die acht zusätzlichen Puffer-
+  stücke belegen je ein Kernelsegment, und in einer VM mit vielen Treibern waren die 96
+  Plätze damit aufgebraucht: Für die großen Ringe blieb nichts, die Verbindung lief mit
+  48 KB Fenster und 16 KB Sendepuffer. In QEMU nachgestellt (alle Plätze belegt: 64 MB lesen
+  9,3 statt 4,4 s, `rcvbuf` 49.152 statt 1.048.576). Jetzt 160 Plätze (`NKSEG`), mit derselben
+  Belegung bleiben 54 frei. Nachsehen: `P:\KSEG` (letzte Zeile „frei“) und `rcvbuf` in
+  `P:\NET\TCPINFO`. In Fusion noch nachzumessen. Rahmen, für die die
   Karte keinen Puffer hatte, zählt `P:\NET\DEV` jetzt wie Linux unter `drop` statt `errs`
   (alle Treiber auf `nethull.h`).
 - **Signatur und Verschlüsselung**: `apps/crypt386.asm` nimmt AES-NI und PCLMULQDQ,

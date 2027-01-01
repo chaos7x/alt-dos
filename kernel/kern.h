@@ -36,7 +36,7 @@
 #define KSTACK      2048            /* Kernelstapel je Task in Worten: eine
                                        Seite, ueber das Fenster hinter DGROUP
                                        (6.5 Stufe 5, kstk_* in kernel.c)  */
-#define NKSEG       96              /* eigene Kernelsegmente (kseg_alloc); 6.2: 20 -> 28 (acht Loops);
+#define NKSEG       160             /* eigene Kernelsegmente (kseg_alloc); 6.2: 20 -> 28 (acht Loops);
                                        6.6: 28 -> 40 (VirtIO: je Warteschlange
                                        ein DH_DMABUF, je 1.0-Geraet ein
                                        DH_PHYSMAP - alle sechs Treiber zusammen
@@ -44,7 +44,8 @@
                                        6.8: 40 -> 64 (viele Treiber + GUI +
                                        256 MB: kein Platz mehr fuer eine
                                        Named Pipe, SSH im TERMINAL; +C0h);
-                                       6.10: 64 -> 96 (TCP-Ringe, +100h)  */
+                                       6.10: 64 -> 160 (TCP-Ringe bis 42, Netz-
+                                       karte 16, Rahmenring 18; +300h)    */
 /* 6.5 (Stufe 5, mehr Tasks): erst alles Feste, die Eintraege je Task am
    Ende - die festen Selektoren haengen so nicht mehr an NTASK */
 #define DRVC_IDX(i) (9 + 2 * (i))   /* Treibercode, Ring 0                 */
@@ -52,11 +53,11 @@
 #define DRVD_SEL(i) (DRVC_SEL(i) + 8)           /* Treiberdaten           */
 #define KSEG_IDX(i) (9 + 2 * NDRV + (i))
 #define KCODE2_IDX  (9 + 2 * NDRV + NKSEG)
-#define KCODE2      0x4C8           /* = KCODE2_IDX * 8; build.sh traegt ihn ein */
+#define KCODE2      0x6C8           /* = KCODE2_IDX * 8; build.sh traegt ihn ein */
 #define VWIN_IDX    (KCODE2_IDX + 1) /* Fenster in den Speicher einer DOS-Box */
 #define VWIN        (VWIN_IDX * 8)  /* (Basis roh, ohne KALIAS; v86.c)     */
 #define KCODE3_IDX  (KCODE2_IDX + 2) /* drittes Codesegment (v86.c)        */
-#define KCODE3      0x4D8           /* = KCODE3_IDX * 8; build.sh traegt ihn ein */
+#define KCODE3      0x6D8           /* = KCODE3_IDX * 8; build.sh traegt ihn ein */
 #define FCACHE_IDX  (KCODE3_IDX + 1) /* FAT-Cache (fat.c), fest bei FCACHE_LIN */
 #define FCACHE_SEL  (FCACHE_IDX * 8)
 #define CTXWIN_IDX  (KCODE3_IDX + 2) /* Ablage des Kontexts je Task (Phase 6) */
@@ -66,24 +67,24 @@
 #define LDTD_IDX    (KCODE3_IDX + 4) /* Datenfenster auf die LDTs aller Tasks */
 #define LDTD        (LDTD_IDX * 8)
 #define KCODE4_IDX  (KCODE3_IDX + 5) /* viertes Codesegment (loop.c u. a.) */
-#define KCODE4      0x500           /* = KCODE4_IDX * 8; build.sh traegt ihn ein */
+#define KCODE4      0x700           /* = KCODE4_IDX * 8; build.sh traegt ihn ein */
 #define KCODEI_IDX  (KCODE3_IDX + 6) /* Startcode (ITEXT), nach dem Start frei */
-#define KCODEI      0x508           /* = KCODEI_IDX * 8; build.sh traegt ihn ein */
+#define KCODEI      0x708           /* = KCODEI_IDX * 8; build.sh traegt ihn ein */
 #define KIDATA_IDX  (KCODE3_IDX + 7) /* Texte des Startcodes (IDATA), ebenso */
-#define KIDATA      0x510           /* = KIDATA_IDX * 8; build.sh traegt ihn ein */
+#define KIDATA      0x710           /* = KIDATA_IDX * 8; build.sh traegt ihn ein */
 #define KSTKPT_IDX  (KCODE3_IDX + 8) /* Seitentabelleneintrag des Stapelfensters */
 #define KSTKPT      (KSTKPT_IDX * 8)
 #define LDTD2_IDX   (KCODE3_IDX + 9) /* LDTs der Tasks 16-31 (LDTD: 0-15)   */
 #define LDTD2       (LDTD2_IDX * 8)
 #define KCODE5_IDX  (KCODE3_IDX + 10) /* fuenftes Codesegment (IPC, NE-Lader) */
-#define KCODE5      0x528           /* = KCODE5_IDX * 8; build.sh traegt ihn ein */
+#define KCODE5      0x728           /* = KCODE5_IDX * 8; build.sh traegt ihn ein */
 #define KCODE6_IDX  (KCODE3_IDX + 11) /* Box-Code neben v86.c (DEM u. a.) */
-#define KCODE6      0x530           /* = KCODE6_IDX * 8; build.sh traegt ihn ein */
+#define KCODE6      0x730           /* = KCODE6_IDX * 8; build.sh traegt ihn ein */
 #define BOXDAT_IDX  (KCODE3_IDX + 12) /* Felder der DOS-Boxen (v86.c struct boxdat) */
 #define BOXDAT      (BOXDAT_IDX * 8)  /* nur da, solange boxcode.c sie haelt    */
 #define BOXDAT_SIZE 4096
 #define KPROCFS_IDX (KCODE3_IDX + 13) /* PROCFS.BIN, nur mit PROCFS= (procfs.c) */
-#define KPROCFS     0x540           /* = KPROCFS_IDX * 8; build.sh traegt ihn ein */
+#define KPROCFS     0x740           /* = KPROCFS_IDX * 8; build.sh traegt ihn ein */
 #define TASKG_IDX   (KCODE3_IDX + 14) /* ab hier je Task: TSS, LDT, Bildschirm, RWIN */
 #define TSS_IDX(i)  (TASKG_IDX + (i))
 #define LDT_IDX(i)  (TASKG_IDX + NTASK + (i))
