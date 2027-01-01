@@ -602,6 +602,7 @@ WORD  cls_used(void);            /* user.c, von CLS_MAX                   */
 WORD  menu_freep(void);          /* menu.c                                */
 WORD  icon_freep(void);          /* icon.c                                */
 WORD  gdi_freep(void);           /* gdi.c                                 */
+int   icon_is(WORD h);           /* Symbol? Masse in Wort 2 und 3          */
 WORD  icon_dib(const BYTE FAR *bi);     /* Symbol aus einem Icon-DIB      */
 LPCSTR cls_menu(LPCSTR src, LPSTR dst, WORD n); /* Menuename der Klasse kopiert */
 short cl_grow(WORD s, short n, WORD sz);    /* Klassentabelle: neue Zahl, 0 */
@@ -685,6 +686,8 @@ void ddeml_initiate(HWND client, DWORD lp);
 void dde_task_end(int t);
 LONG WPROC combo_proc(HWND h, WORD msg, WORD wp, DWORD lp);
 void  ui_bevel(HDC dc, short l, short t, short r, short b, int down);
+void  ui_sysbar(HDC dc, short x, short y, int kid);     /* menu.c: Systemfeld */
+void  ui_updown(HDC dc, short x, short y);
 HBITMAP sys_bitmap(WORD id);
 typedef BOOL (FAR *IDLGPROC)(HWND h, WORD m, WORD wp, DWORD lp);
 HWND  dlg_new(HWND owner, LPCSTR title, short x, short y, short cx, short cy,

@@ -533,7 +533,7 @@ static HBITMAP sys_bitmap2(WORD id)
     HBITMAP b, o;
     short w, h, k, x, y;
     int cap = id >= 32744 && id <= 32749;   /* REDUCE..RESTORED      */
-    if (cap) w = h = CAPH - 1;
+    if (cap) w = CAPH, h = CAPH - 1;    /* links ein schwarzer Strich   */
     else if (id == OBM_CLOSE) w = 2 * (CAPH - 1), h = CAPH - 1;
     else if (id == OBM_CHECK) w = h = 13;
     else if (id == OBM_CHECKBOXES) w = 4 * 13, h = 3 * 13;
@@ -553,25 +553,18 @@ static HBITMAP sys_bitmap2(WORD id)
     if (cap) {
         int dn = id <= 32746, t = (id - 32744) % 3;     /* 0 RESTORE 1 ZOOM 2 REDUCE */
         short d = dn ? 1 : 0;
-        ui_bevel(dc, 0, 0, w, h, dn);
+        dc_rawfill(dc, 0, 0, 1, h, 0);
+        ui_bevel(dc, 1, 0, w, h, dn);
         for (k = 0; k < 4; k++)
             if (t == 2)                 /* Pfeil runter                 */
-                dc_rawfill(dc, 5 + k + d, 7 + k + d, 12 - k + d, 8 + k + d, 0);
+                dc_rawfill(dc, 7 + k + d, 7 + k + d, 14 - k + d, 8 + k + d, 0);
             else if (t == 1)            /* Pfeil hoch                   */
-                dc_rawfill(dc, 8 - k + d, 7 + k + d, 9 + k + d, 8 + k + d, 0);
-            else {                      /* beide                        */
-                dc_rawfill(dc, 8 - k + d, 2 + k + d, 9 + k + d, 3 + k + d, 0);
-                dc_rawfill(dc, 5 + k + d, 10 + k + d, 12 - k + d, 11 + k + d, 0);
-            }
+                dc_rawfill(dc, 10 - k + d, 7 + k + d, 11 + k + d, 8 + k + d, 0);
+        if (!t)
+            ui_updown(dc, 1 + d, d);
     } else if (id == OBM_CLOSE) {       /* Systemfeld: Fenster, MDI-Kind */
-        for (k = 0; k < 2; k++) {
-            x = k * (CAPH - 1);
-            ui_bevel(dc, x, 0, x + CAPH - 1, h, 0);
-            dc_rawfill(dc, x + 4, 8, x + CAPH - 5, 11, sc(C_SHADOW));
-            dc_rawfill(dc, x + 3, 7, x + CAPH - 6, 10, k ? sc(C_BTN) : 15);
-            if (k)
-                dc_rawfill(dc, x + 3, 7, x + CAPH - 6, 8, 0);
-        }
+        ui_sysbar(dc, 0, 0, 0);         /* flach, das Kind kurz         */
+        ui_sysbar(dc, CAPH - 1, 0, 1);
     } else if (id == OBM_CHECK) {
         for (k = 0; k < 4; k++)
             dc_rawfill(dc, 2 + k, 6 + k, 3 + k, 8 + k, 0);
@@ -848,9 +841,7 @@ static void nc_paint(struct wnd FAR *w)
         if (w->style & WS_SYSMENU) {           /* Systemfeld: Balken   */
             /* wie Windows 3.1: flach, Balken schwarz umrandet mit Schatten */
             dc_rawfill(dc, cl, ct, cl + CAPH - 1, cb - 1, sc(C_BTN));
-            dc_rawfill(dc, cl + 3, ct + 8, cl + CAPH - 4, ct + 11, sc(C_SHADOW));
-            dc_rawfill(dc, cl + 2, ct + 7, cl + CAPH - 5, ct + 10, 0);
-            dc_rawfill(dc, cl + 3, ct + 8, cl + CAPH - 6, ct + 9, 15);
+            ui_sysbar(dc, cl, ct, (w->style & WS_CHILD) != 0);
             dc_rawfill(dc, cl + CAPH - 1, ct, cl + CAPH, cb - 1, sc(C_FRAME));
             cl += CAPH;
         }
@@ -858,10 +849,7 @@ static void nc_paint(struct wnd FAR *w)
             short x = cr - CAPH + 1, k;
             ui_bevel(dc, x, ct, cr, cb - 1, 0);
             if (w->style & WS_MAXIMIZE)         /* Wiederherstellen: beide */
-                for (k = 0; k < 4; k++) {
-                    dc_rawfill(dc, x + 9 - k, ct + 2 + k, x + 10 + k, ct + 3 + k, 0);
-                    dc_rawfill(dc, x + 6 + k, ct + 10 + k, x + 13 - k, ct + 11 + k, 0);
-                }
+                ui_updown(dc, x, ct);
             else
             for (k = 0; k < 4; k++)
                 dc_rawfill(dc, x + 9 - k, ct + 7 + k, x + 10 + k, ct + 8 + k, 0);

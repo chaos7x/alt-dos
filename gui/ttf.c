@@ -777,7 +777,7 @@ static int add_res(LPCSTR path)
         if (fc_n > n0 && r < 0)
             r = fc_n - 1;
     }
-    else if (l > 4 && !fstricmp(path + l - 4, ".FOT") && !fot_ttf(path, t, sizeof(t)))
+    else if (!fot_ttf(path, t, sizeof(t)))      /* .FOT heisst auch anders */
         r = add_ttf(t);
     else
         r = -1;
@@ -1202,11 +1202,10 @@ int tt_remres(LPCSTR f)
     tt_scan();
     tt_wo(f, p);
     l = fstrlen(p);
-    if (l > 4 && !fstricmp(p + l - 4, ".FOT")) {
-        if (fot_ttf(p, t, sizeof(t)))
-            return -1;
+    if (!is_ttx(p, l) && !fot_ttf(p, t, sizeof(t)))
         fstrncpy(p, t, sizeof(p));
-    }
+    else if (l > 4 && !fstricmp(p + l - 4, ".FOT"))
+        return -1;
     for (i = 0; i < fc_n; i++)
         if (FC(i)->fam[0] && !fstricmp(FC(i)->path, p)) {
             r = i;
