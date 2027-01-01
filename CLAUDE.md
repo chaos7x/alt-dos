@@ -2397,11 +2397,18 @@ Laufwerk ist kein fehlender Treiber (`read_cfg` in `apps/task_devmgr.c`), `SETUP
 (409) 01.01.2027 (main d0f057ff, offen in 5.x, 5.9, 5.8, 6.5 bis 6.9) – SETUP und SYS überschrieben beim Aktualisieren
   eigene FIREWALL.INI, DOSBOX.INI, LINUX.MAC (6.x auch HOSTS, CONFIG.SYS der Box): `apps/keepcfg.h`, `tools/keepcheck.py`.
   Die CRCs der 5.x-Fassungen stehen schon darin; HOSTS und die zwei CONFIG-Dateien gibt es auf 5.x nicht (Tabelle kürzen).
-(410) 01.01.2027 (main 360d4a49, 530cfc35, 005cc012, offen wie 405) – Netz weiter: TCP mit SACK (`struct oo`), Ringe wachsen auch
-  mit Daten darin (`tx_grow`, `rx_grow` in `net/tcp.h`), Vorauslesen an vier Stellen (`rs[]` in SMBCLI), `memx` in
-  `chip/e1000.h` (Kern, auch für 7.x), DIR mit echter Größe über 4 GB (`size2` in CMD, braucht 408). Unabhängig vom Rest und
-  auch für den 286 nützlich: `rq_go` in `kernel/ufs.c` lässt den Dienst als Nächsten laufen (`run_pref`), sonst
-  liest das Netz neben einem rechnenden Programm nur einen Block je Zeittakt. AES-NI und `NKSEG` 96 nur 6.x.
+(410) 01.01.2027 (main 360d4a49, 530cfc35, offen wie 405, für die 5.10 vorgemerkt) – Netz weiter, nach 405 bis 407:
+  TCP mit SACK (`struct oo` in `net/sock.h`, `tcp.h`), Ringe wachsen auch mit Daten darin (`tx_grow`, `rx_grow`), Vorauslesen an
+  vier Stellen (`rs[]` in SMBCLI), `chip/e1000.h` mit `memx` und seltenerem RDT (Kern, auch für 7.x), crypto ohne X25519/RSA
+  für SMBCLI (`NO_PK`, spart Platz). DIR mit echter Größe über 4 GB (`size2`, `put_num2` in CMD, braucht 408), FM und
+  Datei-Manager „> 4 GB“ (braucht nichts). `NKSEG` ist hier 40: mit drei Netzlaufwerken prüfen, ob es reicht.
+  Geht hier nicht: 512-/256-KB-Ringe und 28 Aufträge (ab 64 MB frei, der 286 hat höchstens 16 MB, also Ringe bis
+  48 KB), AES-NI/PCLMULQDQ samt 005cc012 (`crypt386.asm` gibt es hier nicht), CPUINFO (kein PROCFS). `run_pref` in
+  `rq_go` gibt es hier nicht: 5.x ist kooperativ und geht reihum; erst messen, ob das Lesen neben einem rechnenden
+  Programm leidet.
+(411) 01.01.2027 – geprüft, nichts zu übernehmen: main bd1f4dbf und abc21927 (HD-/UHD-Filme, Leser über 4 GB, HEVC mit
+  SSE4.1: 32-Bit-Codecs, Medien-Bibliothek mit Threads), 01295726 und 8273e8f3 (32-Bit-Fenster bis 512 MB, Absturz eines
+  Programms mit mehreren Threads), 7555d735 (`SSHD /ON`, SSH-Server nur 6.x).
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
