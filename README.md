@@ -140,7 +140,7 @@ heraus, was der 386 kann.
 
 Fertige Abbilder (Disketten und Festplatte) liegen unter
 [Releases](https://github.com/chaos7x/alt-dos/releases): **v6.9** ist die
-fertige Version, **v5.9** die für den 286 und **latest** der neueste
+fertige Version, **v5.9** die für den 286 und **latest-6.x** der neueste
 Zwischenstand der nächsten Version (kann Fehler enthalten).
 
 Was im Release liegt:

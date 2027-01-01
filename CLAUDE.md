@@ -44,12 +44,19 @@ Systemtasten für die Oberfläche (`KEY_TASKMGR`, `KEY_CTRLALTDEL`, `KEY_BREAK`,
 Fremde Programme, Abbilder und Daten (MS-DOS, Windows, Office, Spiele,
 Schriften, Uploads des Nutzers) nur zum Testen unter /tmp/claude-0, nie
 ins Repository oder auf die Disketten. Doku (README, CLAUDE.md, `docs/`)
-im selben Commit wie der Code nachziehen; gepusht wird direkt auf `main`.
+im selben Commit wie der Code nachziehen; gepusht wird direkt auf `6.x`.
+**Dieser Zweig ist `6.x`, die 16-Bit-Linie ab dem 386** (entschieden am 01.01.2027,
+wie `5.x` für den 286): bis dahin lag sie auf `main`, dort steht jetzt die 7.x
+(32 Bit, `kernel7/`). Wo hier, in `docs/` oder in den Skills noch „`main`“ für die
+6.x steht, ist seitdem `6.x` gemeint. Laufender Bau: Release `latest-6.x`
+(`latest` ist die 7.x). Die GitHub-Markierung „neueste“ bleibt bei der
+freigegebenen 6.x. Neues entsteht in der 7.x und kommt, wo es passt, als
+6.11, 6.12 … hierher zurück; die 6.10 ist eingefroren (nur Fehlerbehebungen).
 **Vor jedem Commit erst `git pull --rebase`** (Wunsch des Nutzers,
 09.12.2026 – andere Sitzungen arbeiten parallel, z. B. an Netztreibern),
 vor dem Push noch einmal; gilt ebenso für `5.x`.
 
-## Aktueller Stand: AT-DOS 6.9 fertig (Zweig `6.9`, Release `v6.9`), Weiterarbeit auf `main` (6.10, Titel/VER seit 31.12.2026 „6.10“, `FAPI_VERSION` 0664h)
+## Aktueller Stand: AT-DOS 6.9 fertig (Zweig `6.9`, Release `v6.9`), Weiterarbeit auf `6.x` (6.10, Titel/VER seit 31.12.2026 „6.10“, `FAPI_VERSION` 0664h)
 
 **6.8 ist fertig** (Entscheidung des Nutzers, 28.12.2026: „Ja, jetzt
 freigeben“): Zweig `6.8` = Stand der Freigabe, **eingefroren**.
@@ -69,7 +76,7 @@ Freigabe, **eingefroren**, ein Push dorthin baut `v6.9` neu. Fehlerbehebungen au
 `main` sammeln, erst auf Wort des Nutzers mit Testfassung als 6.9.1 (ebenso 6.8.4
 und 5.8.3). `v6.8.3` ist nicht mehr die neueste: vor dem nächsten Push auf `6.8`
 dort in build.yml `--latest=false` eintragen.
-**6.10 auf `main`** (seit 31.12.2026): Neues kommt nur dorthin, nie auf `6.9`;
+**6.10 auf `6.x`** (seit 31.12.2026, bis 01.01.2027 auf `main`): Neues kommt nur dorthin, nie auf `6.9`;
 `FAPI_VERSION` zählt Neben * 10, Vergleiche also mit 0664h, OEM „ATDOS610“
 (`docs/VERSIONEN.md`).
 
@@ -157,7 +164,7 @@ Verlust beim Taskwechsel (CR3 je Task) kostet auf dem SX spürbar;
 Vorbilder der Zeit (Windows 3.1 erweitert, OS/2 2.0) brauchten real
 4–8 MB. Der Kernel bleibt trotzdem schlank (Leitlinie 6.0).
 
-Regeln auf `main` (6.0); für `5.x` gelten weiter die 5.0-Regeln (nur
+Regeln auf `6.x` (6.0); für `5.x` gelten weiter die 5.0-Regeln (nur
 286-Befehle, kooperativ):
 - **Kernel, Treiber, IFS: 386-Befehle** (`cpu 386`, Watcom `-3`,
   build.sh `KCFLAGS`, seit 12.12.2026 auch mit `-DCPU386` – vorher griff
@@ -746,7 +753,7 @@ CI-Läufe blieben im November 2026 mehrfach in der Warteschlange hängen
 gestarteter Lauf (workflow_dispatch) lief durch, `concurrency` bricht
 dann den älteren ab.
 
-Regel für `main` auf GitHub (Ruleset): kein Löschen, kein Force-Push,
+Regel für `main` auf GitHub (Ruleset; `6.x` hat keine eigene, auch dort nie Force-Push): kein Löschen, kein Force-Push,
 lineare Historie, Pull Request – mit Ausnahme „Repository admin“
 (Always allow), damit die Claude-Sitzung direkt pushen kann (sie pusht
 im Namen des Nutzers, eine Ausnahme nur für die App greift nicht).
@@ -809,7 +816,8 @@ und prüft Segmentgrenzen nicht – ein Zugriff über die Grenze läuft in QEMU
 durch und endet auf dem SCAT mit #GP. Deshalb bei jedem Zugriff über ein
 Fenster (`SCRATCH`, `SCRATCH2`, Anwendungssegmente) die Grenze selbst prüfen.
 
-CI baut bei jedem Push und veröffentlicht `atdos-fd.img` als Release `latest`.
+CI baut bei jedem Push auf `6.x` und veröffentlicht Disketten, Platte und Setup-CD als
+Release `latest-6.x` (bis 01.01.2027 `latest`).
 Build-Nummer (Wunsch des Nutzers, damit klar ist, welches Abbild getestet
 wurde): build.sh schreibt `build/version.h` (ATDOS_BUILD = in der CI
 `GITHUB_RUN_NUMBER` wie auf der Actions-Seite, lokal Anzahl der Commits

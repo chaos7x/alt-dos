@@ -23,7 +23,13 @@ Zweignamen, nicht an `VERSION` – `v6.7` gibt es erst mit eigenem Zweig und
 Freigabe, `test-6.6` kommt nur aus `6.6`. Seit 24.12.2026 auch GPT-Platten
 samt Start auf BIOS-PCs (`docs/WERKZEUGE.md` „GPT“).
 
-AT-DOS 6.10 (seit 31.12.2026 auf `main`, die 6.9 hat ihren eigenen Zweig):
+Zweige seit 01.01.2027 (entschieden am selben Tag): `main` ist die 32-Bit-Linie
+7.x, die 16-Bit-Linie ab dem 386 liegt auf `6.x` (angelegt aus `main` f17fb625),
+die für den 286 weiter auf `5.x`. Laufende Bauten: `latest` (7.x), `latest-6.x`
+(6.x), `v5.x` (5.x). „Neueste Version“ auf GitHub bleibt die freigegebene 6.x, bis
+die 7.x reif ist. Ältere Texte hier meinen mit „`main`“ die 6.x.
+
+AT-DOS 6.10 (seit 31.12.2026 auf `main`, seit 01.01.2027 auf `6.x`, die 6.9 hat ihren eigenen Zweig):
 `VERSION` auf `main` steht auf 6.10 (`FAPI_VERSION` 0664h, OEM „ATDOS610“, der
 Punkt passt nicht in die acht Zeichen). VER zeigt dazu „FAPI-Version 6.100“.
 Vorgesehen: `docs/FAHRPLAN.md` „6.10“. Schon auf `main`:

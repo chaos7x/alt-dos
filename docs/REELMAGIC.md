@@ -71,7 +71,7 @@ gut 20 Prozentpunkte sparen; nicht umgesetzt.
     ./build.sh && rmagic/build.sh      # RMFILM=film.mpg legt TEST.MPG dazu
 
 ergibt `build/atdos-rmagic-X.Y.img` (Diskette) und `.zip`; die CI legt beide
-ins Release `latest`. In AT-DOS `INSTALL` aufrufen: kopiert nach `\RMAGIC`
+ins Release `latest-6.x`. In AT-DOS `INSTALL` aufrufen: kopiert nach `\RMAGIC`
 und `\DOS\SYSTEM`, trägt `DEVICE=VRMAGIC.SYS` ein (einmal, Sicherung
 `CONFIG.RM`). Nach dem Neustart in der Box vor dem Spiel `\RMAGIC\FMPDRV`
 aufrufen. Das Paket ist nicht auf den Setup-Disketten und steht deshalb auch
