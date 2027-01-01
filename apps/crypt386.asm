@@ -522,7 +522,7 @@ gmul32_:
 ; AES-NI und PCLMULQDQ (6.10, 01.01.2027): nur, wenn aes_cpu() es erlaubt und
 ; der Kernel die XMM-Register sichert (fapi_sysinfo.fpu > 2). Die Software
 ; oben kostete in einer VM rund 100 Takte je Byte, das hier zwei bis drei.
-cpu westmere
+cpu any                         ; "westmere" kennt bei NASM 3 kein PSHUFB
 
 ; unsigned aes_cpu(void)  -> AX <> 0: SSSE3, PCLMULQDQ und AES-NI. Nur rufen,
 ; wenn es CPUID gibt (wer SSE hat, hat es).
