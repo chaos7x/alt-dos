@@ -107,7 +107,9 @@ CAT und `\DOS\LINUX.MAC`. 5.2 steht im Zweig `5.2` (`v5.2`), 5.1 in `5.1`,
   Auf dem 286 bestimmt die Signatur je Nachricht das Tempo; mit
   `NET USE … /NOSIGN` bzw. `SMBCLI … -m SMB2` bietet AT-DOS nur SMB 2.x an
   und signiert nur, wenn der Server es verlangt (`server signing` nicht
-  `mandatory`; ein Samba-AD-DC verlangt es immer). Gemessen auf dem SCAT
+  `mandatory`; ein Samba-AD-DC verlangt es immer). Seit 5.10 rechnet SMBCLI
+  die Signatur von SMB 3.1.1 (AES-CMAC) in 286-Assembler und liest voraus:
+  500 KB in 16 statt 69 s (286/25 MHz, NE2000, 86Box). Ältere Werte vom SCAT
   (286/25 MHz, NE2000): 1 MB herunter ohne Signatur 38 s, SMB 2.1 mit
   Signatur 252 s, SMB 3.1.1 mit GMAC ~9 min; 300 KB hinauf 8 s bzw. 68 s.
   Bis zu vier Netzlaufwerke, auch Z:. CMD: Strg+C verwirft die
