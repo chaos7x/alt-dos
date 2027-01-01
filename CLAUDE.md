@@ -2385,6 +2385,12 @@ Laufwerk ist kein fehlender Treiber (`read_cfg` in `apps/task_devmgr.c`), `SETUP
 (405) 01.01.2027 (main b5bed2a0, offen in 5.x, 5.9, 5.8, 6.8 und 6.9) – Lesen von Netzlaufwerken bis siebenmal so
   schnell: großes TCP-Fenster in eigenem Segment (`net/sock.h`, `tcp.h`), READ voraus in SMBCLI, 16-KB-Abruf in
   `kernel/ufs.c`, `chip/e1000.h` mit 24 Empfangspuffern (Kern, auch für 7.x). SMBCLI-DGROUP und Diskettenplatz prüfen.
+(406) 01.01.2027 (main b464c2b9, offen wie 405) – Schreiben auf Netzlaufwerke voraus: SMBCLI `w_put`/`w_push`,
+  `UFSOP_SYNC`, `UFS_LAZY`/`UFS_LOST`, `werr_net` in `kernel/werr.c`, COPY wertet `DosClose` aus. Nur zusammen übernehmen.
+(407) 01.01.2027 (main 460376fb, offen wie 405) – Fensterskalierung, 256-KB-Ringe, zwölf Aufträge (auf dem 286 nur mit
+  viel Speicher sinnvoll), Prüfsumme und ACKs je Schub, `chip/e1000.h` mit `mem2`/`E1K_ITR` (Kern, auch für 7.x).
+  Fehlerbehebung für alle Zweige: `line` in den Netzkartentreibern (`nethull.h`, `nethullp.h`, `rtl8139.c`, `e100.c`)
+  war zu kurz, mit `/NOIRQ` überschrieb die Startmeldung fremde Variablen.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
