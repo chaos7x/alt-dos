@@ -175,3 +175,69 @@ msgstr "QEMUGA: agent is running\r\n"
 
 msgid "QEMUGA: Balloon wird bedient.\r\n"
 msgstr "QEMUGA: serving the balloon.\r\n"
+
+msgid "{\"error\": {\"class\": \"GenericError\", \"desc\": \""
+msgstr "{\"error\": {\"class\": \"GenericError\", \"desc\": \""
+
+msgid "Reply too long"
+msgstr "Reply too long"
+
+msgid "guest-set-time"
+msgstr "guest-set-time"
+
+msgid "guest-get-time"
+msgstr "guest-get-time"
+
+msgid "guest-get-timezone"
+msgstr "guest-get-timezone"
+
+msgid "guest-get-fsinfo"
+msgstr "guest-get-fsinfo"
+
+msgid "guest-get-vcpus"
+msgstr "guest-get-vcpus"
+
+msgid "guest-get-users"
+msgstr "guest-get-users"
+
+msgid "{\"return\": ["
+msgstr "{\"return\": ["
+
+msgid "{\"name\": "
+msgstr "{\"name\": "
+
+msgid ", \"mountpoint\": "
+msgstr ", \"mountpoint\": "
+
+msgid ", \"type\": "
+msgstr ", \"type\": "
+
+msgid ", \"used-bytes\": "
+msgstr ", \"used-bytes\": "
+
+msgid ", \"total-bytes\": "
+msgstr ", \"total-bytes\": "
+
+msgid ", \"disk\": []}"
+msgstr ", \"disk\": []}"
+
+msgid "time"
+msgstr "time"
+
+msgid "Cannot set the clock to this time"
+msgstr "Cannot set the clock to this time"
+
+msgid "{\"return\": {\"zone\": \""
+msgstr "{\"return\": {\"zone\": \""
+
+msgid "\", \"offset\": "
+msgstr "\", \"offset\": "
+
+msgid "{\"return\": [{\"logical-id\": 0, \"online\": true, \"can-offline\": false}]}"
+msgstr "{\"return\": [{\"logical-id\": 0, \"online\": true, \"can-offline\": false}]}"
+
+msgid "{\"return\": []}"
+msgstr "{\"return\": []}"
+
+msgid "Request too long"
+msgstr "Request too long"

@@ -120,9 +120,9 @@ REM BASEDEV=MEGASAS.SYS
 REM NVMe-Platten (SSDs am PCI-Express-Bus, VMware, QEMU), von SETUP
 REM freigeschaltet. /NOIRQ = Abfragebetrieb
 REM BASEDEV=NVME.SYS
-@treiber VIOSER.SYS VM HAND 1AF4:1003,1AF4:1043
-REM virtio-serial fuer den Gastagenten (Proxmox: Optionen, QEMU Guest
-REM Agent einschalten), dazu oben RUN=QEMUGA.EXE
+@treiber VIOSER.SYS VM PCI 1AF4:1003,1AF4:1043
+REM Proxmox/QEMU: Weg zum Gastagenten QEMUGA.EXE (RUN=, traegt SETUP mit
+REM ein). In Proxmox unter Optionen den QEMU Guest Agent einschalten
 REM DEVICE=VIOSER.SYS
 @treiber VIOBAL.SYS VM HAND 1AF4:1002,1AF4:1045
 REM virtio-balloon: Proxmox holt Speicher zurueck und sieht den Verbrauch,

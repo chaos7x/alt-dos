@@ -16,8 +16,15 @@
  * Befehle: guest-sync, guest-sync-delimited, guest-ping, guest-info,
  * guest-get-osinfo, guest-get-host-name, guest-network-get-interfaces,
  * guest-shutdown (powerdown/halt -> ausschalten, reboot -> Neustart),
- * guest-fsfreeze-status ("thawed"), guest-fsfreeze-freeze/-thaw (nichts
- * eingefroren: 0). Unbekanntes -> CommandNotFound.
+ * guest-fsfreeze-status ("thawed"), guest-fsfreeze-freeze (schreibt alles
+ * Gepufferte auf die Platten, haelt aber nichts an: 0), -thaw (0).
+ * Seit 6.10: guest-set-time (Proxmox: Option sync-time-on-resume),
+ * guest-get-time, guest-get-timezone, guest-get-fsinfo, guest-get-vcpus,
+ * guest-get-users. Unbekanntes -> CommandNotFound; Programme starten und
+ * Dateien schreiben (guest-exec, guest-file-*) gibt es mit Absicht nicht.
+ *
+ * Uhr: Systemuhr ist die Uhr der VM (CMOS), die in QEMU auch waehrend einer
+ * Pause weiterlaeuft. Der Wirt nennt UTC; welche Zeitzone gilt: zone().
  *
  * Der Agent fragt den Treiber alle 50 ms (der Treiber wartet nie).
  * Ist VIOBAL.SYS geladen, ruft er dort jede Sekunde VBAL_POLL (Treiber
@@ -29,6 +36,8 @@
 #include "util.h"
 #define NET_NO_PTON
 #include "net.h"
+#include "arcutil.h"
+#include "tz.h"
 #include "../build/version.h"
 
 #define AGENT_PORT  "org.qemu.guest_agent.0"
@@ -36,7 +45,7 @@
 
 static struct fapi_devioctl io, bal;
 static unsigned port;
-static char inb[MAXMSG + 1], out[3600], rb[256], cmd[48], arg[48];
+static char inb[MAXMSG + 1], out[6000], rb[256], cmd[48], arg[48];
 static unsigned inl, depth, instr, esc;
 static struct fapi_netif ni;
 
@@ -53,11 +62,14 @@ static int ioc(unsigned fn, void *buf, unsigned len)
 
 /* ---- Ausgabe ------------------------------------------------------------ */
 static unsigned on;
+static unsigned char full;              /* Antwort passte nicht          */
 
 static void o(const char *s)
 {
     while (*s && on < sizeof(out) - 1)
         out[on++] = *s++;
+    if (*s)
+        full = 1;
     out[on] = 0;
 }
 
@@ -92,9 +104,19 @@ static void ostr(const char *s)        /* als JSON-Zeichenkette         */
     o("\"");
 }
 
+static void oerr(const char *desc)
+{
+    on = full = 0;
+    o("{\"error\": {\"class\": \"GenericError\", \"desc\": \"");
+    o(desc);
+    o("\"}}");
+}
+
 static void send(void)
 {
     unsigned k = 0, n, tries = 0;
+    if (full)                           /* nie abgeschnittenes JSON      */
+        oerr("Reply too long");
     o("\n");
     while (k < on && tries < 100) {
         n = on - k;
@@ -150,8 +172,159 @@ static const char *const cmds[] = {
     "guest-sync", "guest-sync-delimited", "guest-ping", "guest-info",
     "guest-get-osinfo", "guest-get-host-name", "guest-network-get-interfaces",
     "guest-shutdown", "guest-fsfreeze-status", "guest-fsfreeze-freeze",
-    "guest-fsfreeze-freeze-list", "guest-fsfreeze-thaw", 0
+    "guest-fsfreeze-freeze-list", "guest-fsfreeze-thaw",
+    "guest-set-time", "guest-get-time", "guest-get-timezone",
+    "guest-get-fsinfo", "guest-get-vcpus", "guest-get-users", 0
 };
+
+/* ---- Uhr ---------------------------------------------------------------- */
+static unsigned char zfix, zdef;        /* Zeitzone: Versatz der VM, Vorgabe */
+static long zoff;
+
+static unsigned long clock_get(void)    /* Ortszeit, Sekunden seit 1970  */
+{
+    unsigned char dt[4];
+    DosGetDateTime(dt);
+    return fat2unix(dt[0] | (unsigned)dt[1] << 8, dt[2] | (unsigned)dt[3] << 8);
+}
+
+/* Steht TZ in der Umgebung, gilt sie. Sonst, wenn die Uhr bis auf ganze
+   Viertelstunden stimmt, deren Abstand zu UTC; laeuft sie in UTC
+   (Vorgabe von Proxmox fuer "Other") oder ist sie verstellt, die Vorgabe wie
+   bei SNTP. Hat die Vorgabe einmal gepasst, bleibt sie (Sommerzeit) */
+static void zone(unsigned long utc)
+{
+    long d = (long)(clock_get() - utc), a = d < 0 ? -d : d, q;
+    int dst;
+    zfix = 0;
+    if (zdef)
+        return;
+    for (q = 0; a > 450 && q <= 50400L; a -= 900)
+        q += 900;
+    if (a < -60 || a > 60 || q > 50400L)
+        return;
+    if (d < 0)
+        q = -q;
+    if (!q || q == tz_off(utc, &dst)) {
+        zdef = 1;
+        return;
+    }
+    zfix = 1;
+    zoff = q;
+}
+
+static long zone_off(unsigned long utc)
+{
+    int dst;
+    return zfix ? zoff : tz_off(utc, &dst);
+}
+
+static unsigned long clock_utc(void)
+{
+    unsigned long l = clock_get();
+    return l - zone_off(l - zone_off(l));
+}
+
+/* t = Nanosekunden seit 1970 als Text, leer = die Uhr der VM gilt (und gilt
+   schon) -> 0 ok */
+static int clock_set(const char *t)
+{
+    unsigned n = slen(t), i, date, time;
+    unsigned long utc = 0, loc;
+    unsigned char dt[4];
+    long d;
+    if (!n)
+        return 0;
+    if (n != 18 && n != 19)             /* 1973 bis 2286                 */
+        return -1;
+    for (i = 0; i < n - 9; i++) {
+        if (t[i] < '0' || t[i] > '9' || utc > 419430400UL)
+            return -1;
+        utc = (utc << 3) + (utc << 1) + (t[i] - '0');
+    }
+    if (utc < 315619200UL || utc > 4102444800UL)    /* 1980 bis 2100     */
+        return -1;
+    zone(utc);
+    loc = utc + zone_off(utc);
+    d = (long)(loc - clock_get());      /* die Uhr zaehlt in 2 s         */
+    if (d >= -2 && d <= 2)
+        return 0;
+    unix2fat(loc + 1, &date, &time);
+    dt[0] = (unsigned char)date;
+    dt[1] = (unsigned char)(date >> 8);
+    dt[2] = (unsigned char)time;
+    dt[3] = (unsigned char)(time >> 8);
+    return FAPI_FAILED(DosSetDateTime(dt)) ? -1 : 0;
+}
+
+/* ---- Laufwerke ---------------------------------------------------------- */
+/* kb * 1024 dezimal, ohne 64-Bit-Rechnung: Bit fuer Bit verdoppeln */
+static void okb(unsigned long kb)
+{
+    static char t[15];
+    unsigned i, b, c;
+    for (i = 0; i < 14; i++)
+        t[i] = 0;
+    for (b = 0; b < 42; b++) {
+        c = (kb & 0x80000000UL) != 0;
+        kb <<= 1;
+        for (i = 14; i-- > 0; ) {
+            c += (unsigned)t[i] << 1;
+            t[i] = (char)(c > 9 ? c - 10 : c);
+            c = c > 9;
+        }
+    }
+    for (i = 0; i < 13 && !t[i]; i++)
+        ;
+    c = i;
+    for (i = 0; i < 14; i++)
+        t[i] += '0';
+    t[14] = 0;
+    o(t + c);
+}
+
+/* Platten und CDs mit Dateisystem; keine Disketten (A:, B:), kein Netz */
+static void fsinfo(void)
+{
+    static struct fapi_fsinfo fi;
+    static unsigned long fr[2];
+    static char n[4];
+    unsigned d, first = 1;
+    unsigned long tot;
+    o("{\"return\": [");
+    for (d = 2; d < 26; d++) {
+        if (FAPI_FAILED(DosQFSInfo(d, &fi)) || (fi.flags & (FSI_NOMEDIA | FSI_REMOTE)) ||
+            same(fi.fsname, "RAW"))
+            continue;
+        tot = fi.sectors == 0xFFFFFFFFUL ? 0 : fi.sectors;
+        if (fi.bsize == 512) tot >>= 1;
+        else if (fi.bsize == 2048) tot <<= 1;
+        else if (fi.bsize == 4096) tot <<= 2;
+        fr[1] = 0;
+        if (FAPI_FAILED(DosFreeSpaceKB(d, fr)))
+            fr[1] = 0;
+        if (fr[1] > tot)
+            tot = fr[1];
+        n[0] = (char)('A' + d);
+        n[1] = ':';
+        n[2] = 0;
+        o(first ? "{\"name\": " : ", {\"name\": ");
+        first = 0;
+        ostr(n);
+        n[2] = '\\';
+        n[3] = 0;
+        o(", \"mountpoint\": ");
+        ostr(n);
+        o(", \"type\": ");
+        ostr(fi.fsname);
+        o(", \"used-bytes\": ");
+        okb(tot - fr[1]);
+        o(", \"total-bytes\": ");
+        okb(tot);
+        o(", \"disk\": []}");
+    }
+    o("]}");
+}
 
 static void host_name(void)
 {
@@ -216,6 +389,7 @@ static void interfaces(void)
 static void handle(void)
 {
     unsigned i;
+    long zs;
 
     if (!jget("execute", cmd, sizeof(cmd)))
         return;
@@ -255,9 +429,39 @@ static void handle(void)
         interfaces();
     } else if (same(cmd, "guest-fsfreeze-status")) {
         o("{\"return\": \"thawed\"}");
-    } else if (same(cmd, "guest-fsfreeze-freeze") || same(cmd, "guest-fsfreeze-freeze-list") ||
-               same(cmd, "guest-fsfreeze-thaw")) {
+    } else if (same(cmd, "guest-fsfreeze-freeze") || same(cmd, "guest-fsfreeze-freeze-list")) {
+        DosBufReset(BUFR_COUNT);        /* Cache auf die Platten; Fehler
+                                           meldet der Kernel              */
+        o("{\"return\": 0}");           /* angehalten ist nichts          */
+    } else if (same(cmd, "guest-fsfreeze-thaw")) {
         o("{\"return\": 0}");           /* nichts eingefroren            */
+    } else if (same(cmd, "guest-set-time")) {
+        if (!jget("time", arg, sizeof(arg)))
+            arg[0] = 0;
+        if (clock_set(arg))
+            oerr("Cannot set the clock to this time");
+        else
+            o("{\"return\": {}}");
+    } else if (same(cmd, "guest-get-time")) {
+        o("{\"return\": ");
+        onum(clock_utc());
+        o("000000000}");
+    } else if (same(cmd, "guest-get-timezone")) {
+        zs = zone_off(clock_utc());
+        o("{\"return\": {\"zone\": \"");
+        *tz_put_off(arg, zs) = 0;
+        o(arg);
+        o("\", \"offset\": ");
+        if (zs < 0)
+            o("-");
+        onum(zs < 0 ? -zs : zs);
+        o("}}");
+    } else if (same(cmd, "guest-get-fsinfo")) {
+        fsinfo();
+    } else if (same(cmd, "guest-get-vcpus")) {
+        o("{\"return\": [{\"logical-id\": 0, \"online\": true, \"can-offline\": false}]}");
+    } else if (same(cmd, "guest-get-users")) {
+        o("{\"return\": []}");          /* keine Anmeldung am Geraet     */
     } else if (same(cmd, "guest-shutdown")) {
         i = jget("mode", arg, sizeof(arg)) && same(arg, "reboot");
         ioc(VSER_CLOSE, 0, 0);          /* Erfolg ohne Antwort (Protokoll) */
@@ -300,8 +504,7 @@ static void feed(char c)
         if (inl < MAXMSG)
             handle();
         else {                          /* sonst wartet der Wirt         */
-            on = 0;
-            o("{\"error\": {\"class\": \"GenericError\", \"desc\": \"Request too long\"}}");
+            oerr("Request too long");
             send();
         }
         inl = 0;
@@ -323,6 +526,8 @@ void main(void)
     unsigned i, n, tick = 0, agent = 1, hasbal;
 
     hasbal = balloon() == 0;
+    tz_init();
+    zdef = DosGetEnv("TZ", arg, sizeof(arg)) != FAPI_ERROR && arg[0];
     port = 0;
     if (ioc(VSER_FIND, (void *)AGENT_PORT, sizeof(AGENT_PORT) - 1) ||
         (port = io.len, ioc(VSER_OPEN, 0, 0))) {

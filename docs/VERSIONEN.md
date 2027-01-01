@@ -42,6 +42,9 @@ Vorgesehen: `docs/FAHRPLAN.md` „6.10“. Schon auf `main`:
 - NVMe-Platten: `NVME.SYS` samt Setup und Start über das BIOS (`docs/TREIBER.md`;
   geprüft in QEMU).
 - HPFS bis 64 GB statt 32 GB (FORMAT, CHKDSK, UGROW, SETUP; auch in 6.9; `docs/HPFS-NTFS.md`).
+- Gastagent für Proxmox/QEMU: Uhr stellen, Laufwerke anzeigen, Cache vor einer
+  Sicherung schreiben, SETUP trägt ihn ein (`docs/TREIBER.md` „Gastagent in
+  der 6.10“; geprüft in QEMU).
 - USB 3: `XHCI.SYS` für neuere Rechner, VMware und Proxmox (`docs/USB.md`; geprüft in QEMU).
 - EMS in der DOS-Box auch ohne freie 64-KB-Lücke (VMware): der Seitenrahmen liegt dann
   über Karten-ROMs, `EMS_FRAME_LOCATION=C800` bis `E000` (`docs/DOSBOX.md`; geprüft in

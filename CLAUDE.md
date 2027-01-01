@@ -934,7 +934,9 @@ ELF und Subsystem-Formate seit 17.12.2026 ebenda. Offen bzw. vorgemerkt:
   VIORNG.SYS und VIOBAL.SYS erledigt (11.12.2026, `docs/TREIBER.md`;
   Programme erreichen Treiber über DosDevIOCtl 71h / `DRV_IOCTL`,
   Zufall in den Pool über `DH_ENTROPY` 35, Seiten über `DH_PAGES` 36;
-  QEMUGA fragt VIOBAL jede Sekunde); VirtIO 1.0 ohne Legacy erledigt
+  QEMUGA fragt VIOBAL jede Sekunde; 6.10: Uhr, Laufwerke, SETUP trägt ihn ein,
+  Dienste zu VM-Treibern in `vm_sys`/`vm_exe` von task_setup.c, Prüfung
+  `tests/gastagent/`); VirtIO 1.0 ohne Legacy erledigt
   (11.12.2026, dazu geteilte IRQs `IRQ_SHARE`, NKSEG 40, WIN_MMIO 32,
   `docs/TREIBER.md`).
   Für 6.7 (Entscheidung des Nutzers, 24.12.2026): `AIC6360.SYS`

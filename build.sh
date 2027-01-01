@@ -550,6 +550,7 @@ for t in cmd keyb a b c mem more find grep less chkdsk ufat ufat32 uhpfs uexfat 
     [ $t = net ] && U="$U file $B/tz.o file $B/arcutil.o"
     [ $t = net1 ] && U="$U file $B/tz.o"
     [ $t = vmtools ] && U="$U file $B/tz.o file $B/arcutil.o file $B/utf.o"   # VMware (docs/VMWARE.md)
+    [ $t = qemuga ] && U="$U file $B/tz.o file $B/arcutil.o"
     [ $t = tcpdump ] && U="$U file $B/tz.o file $B/arcutil.o"
     [ $t = uextcv ] && U="$U file $B/tz.o"   # TZ fuer FAT -> ext
     [ $t = wget -o $t = curl ] && U="$U file $B/tls.o file $B/pki.o file $B/sha512.o file $B/sha5386.o file $B/rnd.o file $B/crypto.o file $B/crypt386.o"

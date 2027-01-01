@@ -1436,7 +1436,8 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   `-ping`, `-info`, `-get-osinfo` (Version aus `VERSION`), `-get-host-name`,
   `-network-get-interfaces` (lo und eth0–3 aus NET_IFINFO: MAC, IPv4/IPv6
   mit Präfix, Paketzähler), `-fsfreeze-status/-freeze/-freeze-list/-thaw`
-  (nichts einzufrieren: Proxmox sichert dann ohne Einfrieren) und
+  (seit 6.10 schreibt `-freeze` den Cache auf die Platten; angehalten wird
+  nichts) und
   `-shutdown` (Modus `reboot` -> Neustart, sonst Ausschalten über
   DosShutdown, wie vom Protokoll verlangt ohne Antwort); alles andere ->
   `CommandNotFound`. Beide auf Diskette 4 (`\DOS\SYSTEM`).
@@ -1449,6 +1450,36 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   `fsck.fat -n` sauber. Fehler beim Test: die Leseschleife nahm `io.len`
   als Grenze, das `send()` überschreibt – Antworten über 256 Byte ließen
   den Befehl doppelt ausführen.
+
+- **Gastagent in der 6.10** (01.01.2027):
+  - **Einrichten**: in Proxmox unter Optionen den „QEMU Guest Agent“
+    einschalten und die VM einmal ganz aus- und wieder einschalten (erst dann
+    steckt das Gerät). SETUP trägt `DEVICE=VIOSER.SYS` und `RUN=QEMUGA.EXE` dann
+    selbst ein, auch beim Aktualisieren; wer eine Zeile `RUN=` mit REM
+    abgeschaltet hat, behält das. Kam der Agent erst nach der Installation dazu:
+    `SETUP /HW`, danach neu starten. Nur der Typ „VirtIO“, nicht „ISA“.
+  - **Uhr** (`guest-set-time`): Proxmox schickt die Zeit nach Pause, Ruhezustand,
+    Schnappschuss und Umzug, wenn beim Agenten `sync-time-on-resume` an ist (ab
+    qemu-server 9.2.19, Vorgabe aus): `qm set <Nr> --agent
+    enabled=1,sync-time-on-resume=1`. Nötig ist das selten: AT-DOS liest die Uhr
+    der VM, und die läuft in QEMU auch während einer Pause weiter. Falsch geht
+    sie eher um ganze Stunden, weil Proxmox sie für „Other“ in UTC laufen lässt
+    – Abhilfe ist die Option „Use local time for RTC“ = Yes.
+    Der Wirt nennt UTC. Welche Zeitzone gilt: `TZ`, sonst der Abstand der Uhr zu
+    UTC, wenn er auf Viertelstunden genau ist, sonst (auch bei einer Uhr in
+    UTC) die Vorgabe Mitteleuropa wie bei SNTP. Bis 2 s Abweichung bleibt die
+    Uhr, wie sie ist. `guest-get-time` und `-get-timezone` rechnen ebenso.
+  - **Laufwerke** (`guest-get-fsinfo`): Platten und CDs mit Dateisystem, Größe
+    und Belegung; keine Disketten und keine Netzlaufwerke. Dazu
+    `guest-get-vcpus` (einer) und `guest-get-users` (leer).
+  - **Bewusst nicht**: `guest-exec`, `guest-file-*`, `guest-set-user-password`
+    – der Wirt kann keine Programme starten und keine Dateien schreiben.
+  - VirtIO bleibt auch hier ohne Kern in `drivers/chip/` (`docs/TREIBERKERN.md`).
+  - Geprüft in QEMU mit `tests/gastagent/` (Nachrichten wie Proxmox): alle Befehle,
+    IP-Adresse, Uhr in UTC, in Ortszeit, um Jahre verstellt und mit `TZ`, 15 s
+    Pause, `-freeze` bei gerade geschriebener Datei, Herunterfahren mit
+    sauberem Dateisystem, Gerät nur mit VirtIO 1.0, Setup-CD (neu,
+    aktualisieren, abgeschaltet, ohne Gerät). In Proxmox selbst noch nicht.
 
 - VIORNG.SYS (11.12.2026, virtio-rng, Gerät 1AF4:1005; in Proxmox
   „VirtIO RNG“ unter Hardware, Quelle /dev/urandom): Spezifikation 1.0,

@@ -79,8 +79,8 @@ REM /NOIRQ = polling mode
 REM VMware: clock, shutdown, clipboard, screen size follows the window -
 REM with the program VMTOOLS.EXE (RUN=, added by SETUP)
 @treiber VIOSER.SYS
-REM virtio-serial for the guest agent (Proxmox: Options, enable QEMU Guest
-REM Agent), needs RUN=QEMUGA.EXE above
+REM Proxmox/QEMU: link to the guest agent QEMUGA.EXE (RUN=, added by
+REM SETUP). In Proxmox enable the QEMU Guest Agent under Options
 @treiber VIOBAL.SYS
 REM virtio-balloon: Proxmox takes memory back and sees the usage,
 REM needs RUN=QEMUGA.EXE (asks the driver every second)

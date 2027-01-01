@@ -41,7 +41,7 @@ REM a user: SSHD /USER name, then SSHD /ON (opens the firewall)
 REM RUN=SSHD.EXE
 REM The registry REGSRV starts when needed (user interface, REG)
 REM RUN=REGSRV.EXE
-REM Guest agent for Proxmox/QEMU (shows IP, shutdown), with VIOSER.SYS
+REM Guest agent for Proxmox/QEMU (IP, shutdown, clock), with VIOSER.SYS
 REM RUN=QEMUGA.EXE
 REM Tools for VMware, with VMTOOLS.SYS. Switch off: /NOTIME /NOPOWER
 REM   /NOCLIP /NORES /NOINFO

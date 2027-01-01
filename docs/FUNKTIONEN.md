@@ -862,8 +862,12 @@ Weiterarbeit der 286-Linie (freigegeben: `5.0` bis `5.8.2`, neueste: `v5.8.2`).
   der Gastagent `QEMUGA.EXE` (`RUN=` in CONFIG.SYS) für Proxmox/QEMU:
   IP-Adressen in der Übersicht, Herunterfahren und Neustart über die
   Oberfläche, `guest-ping`, `-info`, `-get-osinfo`, `-get-host-name`,
-  `-network-get-interfaces`, `-fsfreeze-*` (Sicherung meldet „nichts
-  eingefroren“) – Programme sprechen den Treiber über DosDevIOCtl an.
+  `-network-get-interfaces`, `-fsfreeze-*`; seit 6.10 auch `-set-time`
+  (Proxmox: `sync-time-on-resume`), `-get-time`, `-get-timezone`,
+  `-get-fsinfo` (Laufwerke und Belegung), `-get-vcpus`, `-get-users`,
+  `-fsfreeze-freeze` schreibt vor einer Sicherung den Cache auf die
+  Platten, und SETUP trägt Treiber und Agent selbst ein (`docs/TREIBER.md`
+  „Gastagent in der 6.10“). Programme sprechen den Treiber über DosDevIOCtl an.
   `VIORNG.SYS` (6.6) für virtio-rng: 64 Byte Zufall des Wirts beim Start
   und nach dem Aufwachen in den Entropie-Pool (DosRandom, TLS/SSH).
   `VIOBAL.SYS` (6.6) für virtio-balloon: gibt dem Wirt Speicher ab und
