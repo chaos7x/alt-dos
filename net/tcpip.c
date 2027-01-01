@@ -29,11 +29,16 @@ unsigned seglim(unsigned sel);
 #pragma aux seglim = "xor cx,cx" "lsl cx,dx" __parm [__dx] __value [__cx];
 
 /* ---- Empfangsring (Kernelsegment, IRQ schreibt, run liest) ------------- */
-#define NSLOT   16
+#define NSLOT   42                      /* 64 KB; unter 8 MB frei nur 16   */
 #define SLOT    1536
 static unsigned rsel;
 static volatile unsigned char rhead, rtail;
 static unsigned rlen[NSLOT];
+static unsigned char nslot = NSLOT;
+static unsigned char slot_nx(unsigned char h)
+{
+    return ++h >= nslot ? 0 : h;
+}
 static unsigned char rifc[NSLOT];
 static unsigned long rx_drop;
 
@@ -105,10 +110,7 @@ static int eth_send(int i, unsigned len)
 
 static void cpy(void __far *d, const void __far *s, unsigned n)
 {
-    unsigned char __far *a = d;
-    const unsigned char __far *b = s;
-    while (n--)
-        *a++ = *b++;
+    fmove(d, s, n);
 }
 
 static int eq(const void __far *a, const void __far *b, unsigned n)
@@ -966,7 +968,7 @@ static unsigned e_rx(void __far *v)     /* IRQ: Platz vergeben           */
 {
     struct net_pkt __far *p = v;
     unsigned char h = rhead;
-    if (p->len > SLOT || (unsigned char)((h + 1) % NSLOT) == rtail) {
+    if (p->len > SLOT || slot_nx(h) == rtail) {
         rx_drop++;
         return 0;
     }
@@ -984,7 +986,7 @@ static unsigned e_done(void __far *v)   /* IRQ: Rahmen liegt da          */
     rlen[h] = p->len;
     rifc[h] = (unsigned char)p->ifc;
     rnd_mix((unsigned long)ticks() << 16 | p->len);
-    rhead = (unsigned char)((h + 1) % NSLOT);
+    rhead = slot_nx(h);
     return 0;
 }
 
@@ -1010,7 +1012,7 @@ static unsigned e_run(void __far *v)    /* Nachlauf                      */
     while (rtail != rhead && lim--) {   /* begrenzt: auch bei Dauerfeuer  */
         unsigned char t = rtail;
         frame_in(rifc[t], (fp)MK_FP(rsel, t * SLOT), rlen[t]);
-        rtail = (unsigned char)((t + 1) % NSLOT);
+        rtail = slot_nx(t);
     }
     arp_tick();
     ra_tick();
@@ -1389,7 +1391,9 @@ static void init(void)
         fw_on = 0;
     if (has_opt(r->args, "/NOIPV6"))
         v6_on = 0;
-    rsel = devhlp(DH_KSEG, 0, NSLOT * SLOT, 0);
+    if (kb_avail() < 8192UL)            /* grosse Fenster nur mit Speicher */
+        nslot = 16;
+    rsel = devhlp(DH_KSEG, 0, nslot * SLOT, 0);
     psel = devhlp(DH_KSEG, 0, 0, 0);    /* 64 KB: Socketpuffer           */
     if (!rsel || !psel) {
         dputs("  TCPIP.SYS: kein Speicher f\x81r den Empfangsring\n");

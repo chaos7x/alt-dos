@@ -42,6 +42,56 @@ static void blk_put(int k)
         blk_used &= ~(1u << k);
 }
 
+/* Grosse Puffer (6.10): Mit 4 KB Fenster kommt je Laufzeit im Netz hoechstens
+   4 KB an - im WLAN (2-5 ms) um 1 MB/s, gleich wie schnell die Leitung ist.
+   Eine Verbindung, ueber die laenger Daten laufen, bekommt deshalb ein eigenes
+   64-KB-Segment: 48 KB Empfang, 16 KB Senden. Die Segmente werden bei Bedarf
+   geholt und weiterverwendet (DH_KSEG kennt kein Zurueck), nur bei genug
+   freiem Speicher; ohne bleibt es bei den Bloecken aus dem Pool. */
+#define NBIG    6
+#define BIG_RX  0xC000u
+#define BIG_TX  0x4000u
+#define BIG_AT  32768u                  /* erst nach so vielen Byte        */
+#define BIG_KB  4096UL                  /* so viel muss verfuegbar sein    */
+static unsigned big_sel[NBIG];
+static unsigned char big_own[NBIG];     /* Socket + 1, 0 = frei            */
+
+static unsigned long kb_avail(void)     /* verfuegbarer Speicher in KB     */
+{
+    static unsigned long v[3];
+    v[2] = 0;
+    return devhlp(DH_PAGES, (unsigned)v, 2, 0) ? 0 : v[2];
+}
+
+static void big_put(int i)              /* Socket i braucht es nicht mehr  */
+{
+    int k;
+    for (k = 0; k < NBIG; k++)
+        if (big_own[k] == i + 1)
+            big_own[k] = 0;
+}
+
+/* Segment des Sockets i, notfalls neu -> Selektor, 0 = keins. Nur aus einem
+   Aufruf des Programms (der Kernel raeumt dafuer vielleicht Speicher) */
+static unsigned big_get(int i)
+{
+    int k, f = -1;
+    for (k = NBIG - 1; k >= 0; k--) {
+        if (big_own[k] == i + 1)
+            return big_sel[k];
+        if (!big_own[k] && (f < 0 || big_sel[k]))
+            f = k;                      /* lieber ein schon geholtes       */
+    }
+    if (f < 0)
+        return 0;
+    big_own[f] = (unsigned char)(i + 1);
+    if (!big_sel[f] && (kb_avail() < BIG_KB || !(big_sel[f] = devhlp(DH_KSEG, 0, 0, 0)))) {
+        big_own[f] = 0;
+        return 0;
+    }
+    return big_sel[f];
+}
+
 /* ---- Sockets ---------------------------------------------------------- */
 #define NSOCK   16
 #define SF_BOUND    0x01                /* ausdruecklich gebunden          */
@@ -86,6 +136,12 @@ static struct sock {
     unsigned       trto, srtt, rttv;    /* Takte (srtt * 8, rttv * 4)      */
     unsigned       rtt_t;
     unsigned long  tmr, ack_t, tw;      /* Wiederholung, ACK, Zeitgrenze   */
+    unsigned char __far *rp, __far *tp; /* Ringe (Block oder BIG_*)        */
+    unsigned       rsz, tsz;            /* ihre Groesse                    */
+    unsigned       rcnt, tcnt;          /* Byte bis zum grossen Ring       */
+    unsigned       wmax;                /* Fenster, das ohne Verlust geht  */
+    unsigned long  adv;                 /* rechter Rand, zuletzt gemeldet  */
+    unsigned long  oo_s, oo_e;          /* hinter einer Luecke schon da    */
 } sk[NSOCK];
 #define SEV(i)  (0x200 + (i))           /* Weckereignis je Socket          */
 #define SEL_EV  0x2FF                   /* Weckereignis fuer NET_SELECT    */
@@ -652,8 +708,10 @@ static void sk_free(int i)
     if (!s->used)
         return;
     blk_put(s->rb);
-    if (s->type == SOCK_STREAM)
+    if (s->type == SOCK_STREAM) {
         blk_put(s->tb);
+        big_put(i);
+    }
     s->used = 0;
     wake(i);                   /* Wartende wecken                 */
 }
@@ -982,7 +1040,7 @@ static unsigned char sk_ready(int i)
     }
     if (s->ru || s->rxfin || (s->flags & SF_NORD))
         r |= SEL_READ;
-    if ((s->st == TS_EST || s->st == TS_CLOSEWT) && s->tq <= BLK - TX_LOW && !(s->flags & SF_NOWR))
+    if ((s->st == TS_EST || s->st == TS_CLOSEWT) && s->tq <= s->tsz - TX_LOW && !(s->flags & SF_NOWR))
         r |= SEL_WRITE;
     if (s->err || (s->st == TS_CLOSED && s->rport))
         r |= SEL_ERR | SEL_READ;

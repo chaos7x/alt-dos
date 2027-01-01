@@ -573,6 +573,29 @@ Umgesetzt:
   wie vorher, FAT-Reihe aus `tests/durchsicht` (Zweig `6.x`), 5-MB-Kopien auf
   eine zu drei Vierteln volle FAT16-Platte verglichen, `SYS C: D: /A`, Setup-CD,
   Programm-Manager.
+- Netzlaufwerke schneller (01.01.2027, Merkliste 405, 406):
+  - Ab 4 MB bekommt eine Verbindung, die viel überträgt, Puffer in einem eigenen
+    Segment (48 KB Empfang, 16 KB Senden, höchstens sechs zugleich; `net/sock.h`),
+    ab 8 MB dazu einen längeren Rahmenring. Darunter bleibt es bei 4 KB. Wie viel
+    frei ist, sagt `DH_PAGES` (hier nur BX = 2, `mem_kb3` in k2misc.c).
+  - SMBCLI fragt beim Lesen voraus und nimmt beim Schreiben Daten an, bevor sie
+    beim Server sind (`UFS_LAZY`). Fehler gehen nicht verloren: `DosClose` und
+    `DosBufReset` (`UFSOP_SYNC`) melden sie, `COPY` löscht die halbe Datei.
+  - Nur hier: Auf dem 286 kostet die Signatur (AES-CMAC, SMB 3 verlangt sie) fast
+    die ganze Zeit, 4 KB brauchten eine halbe Sekunde. SMBCLI rechnet jetzt mit
+    `apps/crypt286.asm` wie SSH (`crypto_s.o`, `crypt28s.o`, ohne Kurven und RSA,
+    `NO_PK`) und gibt alle 1 KB ab (`cr_pause`). Ohne das Abgeben blieb TCPIP.SYS
+    so lange stehen, dass der Server alles doppelt schickte, und die großen
+    Fenster machten das Lesen langsamer statt schneller.
+  Gemessen mit Samba 4.19, signiert. 286/25, 16 MB, NE2000 (86Box): 500 KB lesen
+  16,3 statt 68,5 s, schreiben 15,7 s (vorher nach 90 s Testzeit erst 61 KB).
+  QEMU, 3 MB: E1000 4,5 statt 18,3 s lesen, 5,5 statt 13,8 s schreiben, NE2000
+  mit 4 MB 14,8 statt 15,9 und 8,9 statt 12,0 s (noch ohne den neuen Rechenkern).
+  Dateien verglichen, auch `XCOPY` mit 40 kleinen Dateien, verschlüsselte
+  Freigabe, `/NOSIGN` und voller Server (`COPY` meldet 0 Dateien).
+  Bekannt, auch schon vorher: Mit 2 MB und so vielen Netzlaufwerken, dass ihre
+  Dienste ausgelagert werden, bleibt das Kopieren stehen (QEMU, drei Laufwerke;
+  mit E1000 jetzt schon bei zweien, der Treiber hat 33 KB mehr Empfangspuffer).
 
 ## 5.9 (freigegeben 31.12.2026, Zweig `5.9`, Release `v5.9`)
 

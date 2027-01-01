@@ -2299,9 +2299,9 @@ static int copy_one(const char *src, const char *dst)
     DosClose(hs);
     k = cp_sync && n != FAPI_ERROR ? DosBufReset(hd) : 0;
     w = DosClose(hd);
-    if (k == FAPI_ERR_WRITE)
+    if (FAPI_FAILED(k))
         w = k;
-    if (w == FAPI_ERR_WRITE && n != FAPI_ERROR)
+    if (FAPI_FAILED(w) && n != FAPI_ERROR)
         file_error(w);
     if (n == FAPI_ERROR || FAPI_FAILED(w)) {
         DosDelete(dst);                         /* halbe Datei weg      */

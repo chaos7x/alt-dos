@@ -22,8 +22,11 @@ segment _BSS public class=BSS align=2 use16
 group CGROUP _TEXT
 group DGROUP _BSS
 
+global aes_enc286_, gmul286_
+%ifndef NO_PK
 global fe_mul286_, fe_sqr286_, fe_add286_, fe_sub286_
-global aes_enc286_, gmul286_, bn_row286_, bn_add286_, bn_sub286_
+global bn_row286_, bn_add286_, bn_sub286_
+%endif
 
 segment _BSS
 ; Arbeitsplatz, 64 Byte: die Kerne laufen nie gleichzeitig
@@ -52,6 +55,7 @@ segment _TEXT
         xor     %2, %2
 %endmacro
 
+%ifndef NO_PK                           ; SMBCLI: keine Kurven, kein RSA
 ; unsigned fe_mul286(u16 *o, const u16 *a, const u16 *b)
 ;   o = a * b mod 2^256-38, noch ohne den Uebertrag (Ergebnis AX, mal 38)
 fe_mul286_:
@@ -194,6 +198,8 @@ fe_sqr286_:
 
         ADDSUB  fe_add286_, add, adc
         ADDSUB  fe_sub286_, sub, sbb
+
+%endif
 
 ; ---------------------------------------------------------------------------
 ; void aes_enc286(const struct aes *a, const u8 *in, u8 *out)
@@ -402,6 +408,7 @@ gmul286_:
         pop     bx
         ret
 
+%ifndef NO_PK
 ; ---------------------------------------------------------------------------
 ; Lange Zahlen fuer pki.c, n Worte
 ; unsigned bn_row286(u16 *t, const u16 *b, u16 a, unsigned n)
@@ -474,3 +481,4 @@ bn_row286_:
 %endmacro
         BNAS    bn_add286_, adc
         BNAS    bn_sub286_, sbb
+%endif

@@ -224,6 +224,8 @@ wcc $CFLAGS -fo=$B/tz.o apps/tz.c              # Zeitzone (SNTP, NET TIME)
 wcc $CFLAGS -fo=$B/crypto.o apps/crypto.c      # SHA-256, HMAC, AES-GCM (SMB)
 wcc $CFLAGS -DCR_ASM286 -fo=$B/crypto_a.o apps/crypto.c  # dasselbe mit den 286-Kernen (SSH)
 nasm -f obj apps/crypt286.asm -o $B/crypt286.o  # X25519, Ed25519, AES, GHASH in 286-Assembler
+wcc $CFLAGS -DCR_ASM286 -DNO_PK -DCR_PAUSE -fo=$B/crypto_s.o apps/crypto.c  # SMBCLI: 286-Kerne ohne Kurven
+nasm -f obj -DNO_PK apps/crypt286.asm -o $B/crypt28s.o
 wcc $CFLAGS -fo=$B/sha512.o apps/sha512.c      # SHA-512 (SMB 3.1.1)
 wcc $CFLAGS -DCR_ASM286 -fo=$B/pki.o apps/pki.c            # RSA, ECDSA (Hostschluessel von SSH)
 wcc $CFLAGS -fo=$B/ed25519.o apps/ed25519.c    # Ed25519-Pruefung (SSH)
@@ -233,7 +235,7 @@ wcc $CFLAGS -fo=$B/wterm.o apps/wterm.c        # SSH/TELNET hinter dem Fenster v
 wcc $CFLAGS -fo=$B/smb3c.o apps/smb3c.c        # AES-CMAC/CCM, KDF (SMB 3)
 wcc $CFLAGS -fo=$B/rnd.o apps/rnd.c            # Zufall (FAPI_RANDOM gehasht)
 wcc $CFLAGS -fo=$B/krbcrypt.o apps/krbcrypt.c  # SHA-1, PBKDF2, AES-CTS (Kerberos)
-wcc $CFLAGS -fo=$B/krb5.o apps/krb5.c          # Kerberos v5 (KINIT, SMBCLI)
+wcc $CFLAGS -os -fo=$B/krb5.o apps/krb5.c          # Kerberos v5 (KINIT, SMBCLI)
 wcc $CFLAGS -fo=$B/utf.o apps/utf.c            # UTF-8 <-> CP437 (Kerberos, LDAP)
 wcc $CFLAGS -fo=$B/ldapc.o apps/ldapc.c        # LDAP-Client (DOMJOIN, LOGON, NET1)
 wcc $CFLAGS -fo=$B/regcli.o apps/regcli.c    # Registrierung: Kunde von REGSRV
@@ -291,7 +293,7 @@ for t in cmd keyb a b c mem more find grep less chkdsk ufat uhpfs cmdhelp $UTILA
     case " ssh telnet " in *" $t "*) U="$U file $B/wterm.o" ;; esac
     case " sftp scp " in *" $t "*) U="$U file $B/sftpc.o" ;; esac
     [ $t = curl ] && U="$U file $B/tlsstub.o"          # kein TLS auf dem 286
-    [ $t = smbcli ] && U="$U file $B/tz.o file $B/smb3c.o file $B/sha512.o file $B/krb5.o file $B/krbcrypt.o file $B/utf.o file $B/rnd.o file $B/crypto.o file $B/arcutil.o"
+    [ $t = smbcli ] && U="$U file $B/tz.o file $B/smb3c.o file $B/sha512.o file $B/krb5.o file $B/krbcrypt.o file $B/utf.o file $B/rnd.o file $B/crypto_s.o file $B/crypt28s.o file $B/arcutil.o"
     case " domjoin logon net1 gpupdate " in *" $t "*) U="$U file $B/ldapc.o" ;; esac
     case " kinit klist kdestroy domjoin logon net1 gpupdate " in *" $t "*) U="$U file $B/krb5.o file $B/krbcrypt.o file $B/utf.o file $B/rnd.o file $B/crypto.o file $B/arcutil.o" ;; esac
     case " reg hostname firewall regedit " in *" $t "*) U="$U file $B/regcli.o" ;; esac
@@ -309,7 +311,7 @@ for t in cmd keyb a b c mem more find grep less chkdsk ufat uhpfs cmdhelp $UTILA
     case " lha arj zoo " in *" $t "*) U="$U file $B/lzhenc.o" ;; esac
     [ $t = 7zdec ] && U="$U file $B/lzma.o file $B/bcj.o file $B/arcutil.o"   # 7z (lzma.c)
     [ $t = 7za ] && U="$U file $B/lzmaenc.o file $B/bcj.o file $B/arcutil.o"  # 7z-Packer
-    X=""; [ $t = uhpfs ] && X="-DNOFAT32"     # 5.x: HPFS nur nach FAT16
+    X=""; [ $t = smbcli ] && X="-os"; [ $t = uhpfs ] && X="-DNOFAT32"     # 5.x: HPFS nur nach FAT16
     wcc $CFLAGS $X -fo=$B/task_$t.o apps/task_$t.c
     wlink $ALINK name $B/task_$t.bin option map=$B/task_$t.map \
           file $B/crt0.o file $B/task_$t.o $U 2>&1 | grep -v W1014 || true

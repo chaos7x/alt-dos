@@ -397,9 +397,21 @@ void aes_enc(const struct aes *a, const u8 in[16], u8 out[16])
 }
 #elif defined(CR_ASM286)                /* 5.x: crypt286.asm              */
 void aes_enc286(const struct aes *a, const u8 *in, u8 *out);
+#ifdef CR_PAUSE                         /* SMBCLI: 16 KB rechnen dauert auf
+                                           dem 286 ueber eine halbe Sekunde.
+                                           Ohne Aufruf laege solange alles
+                                           still, auch TCPIP.SYS: der Server
+                                           hielte die Pakete fuer verloren */
+void cr_pause(void);                    /* alle 64 Bloecke (1 KB)         */
+static u8 cr_np;
+#define ATEM()  { if (!(++cr_np & 63)) cr_pause(); }
+#else
+#define ATEM()
+#endif
 void aes_enc(const struct aes *a, const u8 in[16], u8 out[16])
 {
     aes_enc286(a, in, out);
+    ATEM();
 }
 #else
 void aes_enc(const struct aes *a, const u8 in[16], u8 out[16])
@@ -475,18 +487,23 @@ void gmul32(u8 *x, const u8 *h);       /* 6.6: crypt386.asm             */
    Halbbyte, 2 x 16); die der letzten zwei Schluessel (senden, empfangen)
    bleiben stehen */
 void gmul286(u8 *x, const u8 *t);
-static struct { u8 h[16], t[512], ok; } gt[2];
+#ifdef NO_PK                            /* SMBCLI hat kaum Daten frei       */
+#define NGT 1
+#else
+#define NGT 2
+#endif
+static struct { u8 h[16], t[512], ok; } gt[NGT];
 static const u8 *gtab(const u8 *h)
 {
     static u8 last;
     u8 v[16], *t;
     unsigned i, j, c, bit;
-    for (i = 0; i < 2; i++)
+    for (i = 0; i < NGT; i++)
         if (gt[i].ok && cr_eq(gt[i].h, h, 16)) {
             last = (u8)i;
             return gt[i].t;
         }
-    last ^= 1;
+    last = (u8)((last + 1) % NGT);
     t = gt[last].t;
     cr_zero(t, 512);
     cr_cpy(gt[last].h, h, 16);
@@ -631,6 +648,7 @@ int gcm_open(const struct gcm *g, const u8 iv[12], const u8 *aad, unsigned alen,
     return 0;
 }
 
+#ifndef NO_PK                           /* SMBCLI: keine Kurven, kein RSA   */
 /* ---- X25519 -------------------------------------------------------------
    Feldelemente mod p = 2^255 - 19 als 16 Worte zu 16 Bit (Little Endian),
    Wert < 2^256; 2^256 = 38 mod p. */
@@ -844,3 +862,4 @@ void x25519_base(u8 out[32], const u8 k[32])
     static const u8 nine[32] = { 9 };
     x25519(out, k, nine);
 }
+#endif

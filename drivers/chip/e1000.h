@@ -5,9 +5,10 @@
  * 7.x. Regeln und Zugriffsnamen: hw.h, Aufrufe wie in netring.h beschrieben.
  *
  * Register nur ueber den Speicherbereich (BAR 0, E1K_REGS Byte, immer 32
- * Bit; den Zugang ueber Ports bildet QEMU nicht nach). Ringe: 8 Empfangspuffer
- * zu 2.048 Byte (kleiner kann es RCTL.BSIZE nicht sinnvoll), 8 Sendepuffer zu
- * 1.536 Byte, klassische Deskriptoren, E1K_BUFSZ Byte am Stueck.
+ * Bit; den Zugang ueber Ports bildet QEMU nicht nach). Ringe: 24 Empfangspuffer
+ * zu 2.048 Byte (kleiner kann es RCTL.BSIZE nicht sinnvoll; 8 waren fuer ein
+ * Fenster von 48 KB zu wenig), 8 Sendepuffer zu 1.536 Byte, klassische
+ * Deskriptoren, E1K_BUFSZ Byte am Stueck.
  *
  * Reset (Zeiten macht die Huelle): reg und pcie setzen; e1k_stop; nur 82574:
  * e1k_hold, warten bis e1k_held (hoechstens 100 ms, sonst trotzdem weiter);
@@ -24,13 +25,14 @@
 #define E1000_H
 #include "netring.h"
 
-#define E1K_N       8                   /* Plaetze je Ring                */
+#define E1K_NR      24                  /* Empfang (durch 8 teilbar)      */
+#define E1K_N       8                   /* Senden (Zweierpotenz)          */
 #define E1K_RBSZ    2048u
 #define E1K_TBSZ    1536u
-#define E1K_OTX     (E1K_N * 16)
-#define E1K_ORB     256
-#define E1K_OTB     (E1K_ORB + E1K_N * E1K_RBSZ)
-#define E1K_BUFSZ   (E1K_OTB + E1K_N * E1K_TBSZ)        /* 28.928 Byte    */
+#define E1K_OTX     (E1K_NR * 16)
+#define E1K_ORB     512
+#define E1K_OTB     (E1K_ORB + E1K_NR * E1K_RBSZ)
+#define E1K_BUFSZ   (E1K_OTB + E1K_N * E1K_TBSZ)        /* 61.952 Byte    */
 #define E1K_REGS    0x6000u
 
 struct e1k {
@@ -216,12 +218,14 @@ static void e1k_start(struct e1k *c)
     e1k_wr(c, E1K_RAH0, c->mac[4] | (uint16_t)c->mac[5] << 8 | 0x80000000UL);
     for (i = 0; i < 512; i += 4)
         e1k_wr(c, E1K_MTA + i, 0);
-    for (i = 0; i < E1K_N; i++) {
+    for (i = 0; i < E1K_NR; i++) {
         d = E1K_RD(c, i);
         d->addr = c->r.phys + E1K_ORB + i * E1K_RBSZ;
         d->addr_hi = 0;
         d->len = d->csum = d->special = 0;
         d->status = d->err = 0;
+    }
+    for (i = 0; i < E1K_N; i++) {
         t = E1K_TD(c, i);
         t->addr = c->r.phys + E1K_OTB + i * E1K_TBSZ;
         t->addr_hi = 0;
@@ -232,9 +236,9 @@ static void e1k_start(struct e1k *c)
     c->r.rxi = c->r.txi = c->r.txd = c->r.txn = 0;
     e1k_wr(c, E1K_RDBAL, c->r.phys);
     e1k_wr(c, E1K_RDBAH, 0);
-    e1k_wr(c, E1K_RDLEN, E1K_N * 16);
+    e1k_wr(c, E1K_RDLEN, E1K_NR * 16);
     e1k_wr(c, E1K_RDH, 0);
-    e1k_wr(c, E1K_RDT, E1K_N - 1);
+    e1k_wr(c, E1K_RDT, E1K_NR - 1);
     e1k_wr(c, E1K_TDBAL, c->r.phys + E1K_OTX);
     e1k_wr(c, E1K_TDBAH, 0);
     e1k_wr(c, E1K_TDLEN, E1K_N * 16);
@@ -280,7 +284,8 @@ static void e1k_give(struct e1k *c)
     d->err = 0;
     d->len = 0;
     e1k_wr(c, E1K_RDT, c->r.rxi);
-    c->r.rxi = (c->r.rxi + 1) & (E1K_N - 1);
+    if (++c->r.rxi == E1K_NR)
+        c->r.rxi = 0;
 }
 
 static HWMEM e1k_rx(struct e1k *c)
