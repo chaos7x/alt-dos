@@ -751,7 +751,8 @@ Weiterarbeit der 286-Linie (freigegeben: `5.0` bis `5.8.2`, neueste: `v5.8.2`).
   ein Stick bekommt seinen Buchstaben erst, wenn er steckt (der erste
   freie hinter Platten und CD), `EJECT X:` meldet ihn ab und gibt den
   Buchstaben frei, ebenso das Abziehen (17.12.2026); FAT12/16/32 oder exFAT
-  (`IFS=EXFAT.IFS`). Seit 6.7 (21.12.2026) aufgeteilt wie bei OS/2:
+  (`IFS=EXFAT.IFS`), seit 6.10 in Aufträgen bis 32 KB (Schreiben 4- bis
+  7-mal so schnell, `docs/OPTIMIERUNG.md`). Seit 6.7 (21.12.2026) aufgeteilt wie bei OS/2:
   `USBD.SYS` (USB-Kern, Hubs), Host-Treiber `UHCI.SYS`, `OHCI.SYS`,
   `EHCI.SYS` (USB 2.0, langsame Geräte an den Begleiter, seit 6.9 auch
   hinter USB-2.0-Hubs; ungeprüft) und seit 6.10 `XHCI.SYS` (USB 3, auch in
@@ -2941,7 +2942,8 @@ nimmt WRITE ebenso `count` Blöcke – IDE.SYS und AHA154X.SYS; die
 Auslagerung schreibt dann eine Seite in einem Auftrag, der Platten-Cache
 seit 6.7 bis 16 Sektoren, seit 6.10 bis 64 (32 KB, ab 16 MB RAM), wenn der
 Treiber `DRV_BIGCNT` in `lba` meldet: MPTSCSI, PVSCSI, MEGASAS, NVME, VIOSCSI,
-VIOBLK, AHCI, IDE, AHA154X, AIC7XXX, BUSLOGIC, NCR8XX; mit `DRV_CNT_CDRUN`, 80h, liest der Kernel CDs zu
+VIOBLK, AHCI, IDE, AHA154X, AIC7XXX, BUSLOGIC, NCR8XX, USBSTOR; auf Wechselplatten schreibt FAT
+sofort, aber ebenso am Stück; mit `DRV_CNT_CDRUN`, 80h, liest der Kernel CDs zu
 32 KB je Befehl – IDE, AIC7XXX, seit 6.7 AHA154X) und `DRV_FLUSH` (Schreib-Cache der Platten leeren: IDE
 `FLUSH CACHE`, SCSI `SYNCHRONIZE CACHE`).
 

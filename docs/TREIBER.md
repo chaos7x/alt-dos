@@ -1239,7 +1239,7 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   50h und zwei Bulk-Endpunkten, SET_CONFIGURATION; danach SCSI über CBW/
   CSW: TEST UNIT READY (3Ah = kein Medium, 0204h abwarten), READ
   CAPACITY (nur 512-Byte-Sektoren), MODE SENSE(6) für Schreibschutz,
-  READ(10)/WRITE(10) bis 16 Sektoren (Schreiben seit 17.12.2026 auch,
+  READ(10)/WRITE(10) bis 16, seit 6.10 bis 64 Sektoren (Schreiben seit 17.12.2026 auch,
   `DRV_CNT_WMULTI`; vorher je Sektor ein Auftrag), SYNCHRONIZE CACHE bei FLUSH,
   START STOP (LoEj) bei EJECT. Ein- und Ausstecken: DRV_MEDIA prüft
   CSC/CCS des Anschlusses, steckt ein neues Gerät an und meldet den

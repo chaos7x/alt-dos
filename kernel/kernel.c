@@ -5879,6 +5879,20 @@ int __far kf_dev_write(int dev, unsigned long lba, unsigned n, unsigned long phy
     drv_request_rel(blk[dev].drv, r);
     return r->status;
 }
+/* ... mit Sperre und Folgen wie blk_write, fuer rem_write (cdra.c)         */
+int __far kf_rem_write(int dev, unsigned long lba, unsigned n, unsigned long phys, unsigned sel)
+{
+    int rc;
+    drv_lock(DLB(dev));
+    rc = kf_dev_write(dev, lba, n, phys, sel);
+    if (rc == DRV_ERR_CHANGED || rc == DRV_ERR_NOTREADY)
+        blk_chg[dev] = 1;
+    drv_unlock(DLB(dev));
+    if (rc == DRV_OK)
+        blk_dirty[dev] = 1;
+    lc_dev = -1;
+    return rc;
+}
 
 /* Platz fuer einen Block: frei, sonst ohne ref-Bit und sauber, sonst ohne
    ref-Bit (vorher schreiben) */

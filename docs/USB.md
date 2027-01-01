@@ -287,6 +287,9 @@ sauber, Start danach mit USB-Tastatur.
   an die Begleit-UHCI, Maus dahinter; Stecken im Betrieb (High-Speed
   bleibt bei EHCI, Hub geht an den Begleiter), Abziehen.
   Tempo 4-MB-Datei vom Stick auf C:: EHCI 4,2 s, UHCI 5,9 s.
+- Große Aufträge von `USBSTOR.SYS` (32 KB, 01.01.2027): alle vier
+  Host-Treiber in QEMU, UHCI und OHCI in 86Box, Messwerte in
+  `docs/OPTIMIERUNG.md` „Plattenaufträge über 8 KB“.
 - Gemeinsame Kerne (28.12.2026), alte gegen neue Fassung: QEMU mit UHCI,
   OHCI und EHCI, je auch mit `/NOIRQ`, UHCI und OHCI hinter einem Hub: 10
   Dateien vom Stick, 63 auf den Stick und zurück, alle gleich, `fsck.fat`

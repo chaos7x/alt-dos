@@ -419,14 +419,9 @@ int __far bc_copy(int dev, unsigned long lba, unsigned b, unsigned sel,
     return (int)n;
 }
 
-int __far bc_gather(unsigned i, unsigned s, unsigned max)
+/* Schreibpuffer fuer max Sektoren -> so viele passen, 0 = belegt/keiner    */
+static unsigned wb_get(unsigned max)
 {
-    struct bce __far *e = BCE(i);
-    int dev = e->dev, r;
-    unsigned long lba = e->lba + s;
-    unsigned n, t, k, nb = 1, blk_i[BIG_N / 4 + 1];
-    unsigned char bits[BIG_N / 4 + 1];
-
     if (wb_busy)
         return 0;
     if (max > WB_N && wb_max < BIG_N) {
@@ -439,10 +434,58 @@ int __far bc_gather(unsigned i, unsigned s, unsigned max)
         if (!(wb_sel = kseg_dma(wb_max * 512U, &wb_lin)))
             wb_fail = 1;
     }
-    if (!wb_sel || wb_busy || !(BCE(i)->dirty & (1 << s)))
+    if (!wb_sel || wb_busy)
         return 0;
-    if (max > wb_max)
-        max = wb_max;
+    return max > wb_max ? wb_max : max;
+}
+
+/* Wechselplatten (USB-Stick, ZIP; 6.10): Dateidaten sel:off, n ganze
+   Sektoren ab lba, sofort und am Stueck schreiben. Dort wird nichts
+   verzoegert (der Stick kann jederzeit weg sein), darum ging bis dahin jeder
+   Sektor einzeln hinaus. -> geschriebene Sektoren (auch weniger als n),
+   0 = bitte einzeln (kann der Treiber nicht, Puffer belegt, Fehler: dann
+   findet der Rufer den schlechten Sektor), -1 Fehler, -2 schreibgeschuetzt.
+   Gewechselt oder abgezogen ist endgueltig: ein zweiter Versuch traefe
+   vielleicht schon das naechste Medium */
+int __far kf_rem_write(int dev, unsigned long lba, unsigned n, unsigned long phys, unsigned sel);
+int __far rem_write(int dev, unsigned long lba, unsigned n, unsigned sel, unsigned off)
+{
+    unsigned k, i, lim = ra_max(dev);
+    int r;
+
+    if (blk[dev].drv < 0 || blk[dev].bsize != 512 || !(drv[blk[dev].drv].used & 4) ||
+        lba + n > blk[dev].blocks)
+        return 0;
+    if (lim > drv[blk[dev].drv].maxcnt)
+        lim = drv[blk[dev].drv].maxcnt;
+    n = wb_get(n > lim ? lim : n);
+    if (n < 2)
+        return 0;
+    wb_busy = 1;
+    far_copy(wb_sel, 0, sel, off, n << 9);
+    r = kf_rem_write(dev, lba, n, wb_lin, wb_sel);
+    for (k = 0; k < n; k++) {
+        if (r == DRV_OK)
+            kf_bc_fill(dev, lba + k, wb_sel, k << 9, 0);
+        else if (bc_n && (i = bc_find(dev, (lba + k) & ~3UL)) != BC_END)
+            BCE(i)->valid &= ~(1 << ((unsigned)(lba + k) & 3));  /* ungewiss */
+    }
+    wb_busy = 0;
+    return r == DRV_OK ? (int)n : r == DRV_ERR_WP ? -2 :
+           r == DRV_ERR_CHANGED || r == DRV_ERR_NOTREADY ? -1 : 0;
+}
+
+int __far bc_gather(unsigned i, unsigned s, unsigned max)
+{
+    struct bce __far *e = BCE(i);
+    int dev = e->dev, r;
+    unsigned long lba = e->lba + s;
+    unsigned n, t, k, nb = 1, blk_i[BIG_N / 4 + 1];
+    unsigned char bits[BIG_N / 4 + 1];
+
+    max = wb_get(max);
+    if (!max || !(BCE(i)->dirty & (1 << s)))
+        return 0;
     wb_busy = 1;
     blk_i[0] = i;
     bits[0] = 0;

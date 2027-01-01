@@ -686,8 +686,8 @@ In einer VM kostet jeder Auftrag einen Übergang zum Wirt und einen Interrupt.
   Grenze der Karte, MDTS, 16), VIOSCSI, VIOBLK, AHCI. Die letzten drei
   schrieben bisher jeden Sektor einzeln, sie melden jetzt auch
   `DRV_CNT_WMULTI`. Seit demselben Tag auch IDE und die SCSI-Karten AHA154X,
-  AIC7XXX, BUSLOGIC und NCR8XX (unten). AHA1740, AM53C974, QLOGIC, USB-Sticks
-  und die Karten ohne Busmaster bleiben bei 8 KB.
+  AIC7XXX, BUSLOGIC und NCR8XX sowie USB-Sticks (unten). AHA1740, AM53C974,
+  QLOGIC und die Karten ohne Busmaster bleiben bei 8 KB.
 - **Kernel** (`kernel/cdra.c`): `hd_ra` und `bc_gather` tauschen ihren 8-KB-Puffer
   beim ersten großen Auftrag gegen einen mit 32 KB (`big_buf`), nur ab 16 MB
   RAM. Sonst ändert sich am Speicher nichts. Mehr als 32 KB brächte wenig und
@@ -742,6 +742,36 @@ Nachgemessen in Fusion mit Build 3562 (HPFS, 193 MB, MPTSCSI, in Klammern Build
 4,8–5,4 s, SATA nach NUL 2,4–2,8 s, rund 6.000 Interrupts, also 32 KB je
 Auftrag. Sieben Kopien gleich, auch nach einem Kaltstart, CHKDSK ohne Fehler.
 `FORMAT` ohne `/Q` prüft weiter in 4-KB-Stücken.
+
+**USB-Sticks** (`USBSTOR.SYS`, 01.01.2027) und andere Wechselplatten mit FAT.
+Auf ihnen verzögert der Kernel nichts, damit nach jedem Aufruf alles auf dem
+Stick steht, auch wenn ihn jemand ohne Abmelden zieht. Deshalb ging bisher jeder
+Sektor einzeln hinaus. Jetzt schreibt `fat_write` ganze Sektoren desselben Aufrufs
+am Stück (`rem_write` in `kernel/cdra.c`, auch über aufeinander folgende
+Cluster), weiter sofort und vor FAT und Verzeichnis. Scheitert das, kommt der
+alte Weg Sektor für Sektor; meldet der Treiber „gewechselt“ oder „abgezogen“,
+bricht das Schreiben gleich ab, damit nichts auf dem nächsten Medium landet.
+32 KB liegen nicht über den Grenzen, die Linux für heikle Geräte führt (meist genau
+64 Sektoren, nachgelesen in `unusual_devs.h`), nur IBM RSA2 bekommt 8 Sektoren. Lehnt
+ein Gerät große Aufträge ab oder bricht zweimal hintereinander dabei ab, bekommt
+es bis zum nächsten Einstecken nur noch 16 Sektoren.
+
+| FAT32, 4-KB-Cluster, in Sekunden | lesen | auf den Stick |
+|---|---|---|
+| QEMU EHCI, 6 MB, vorher | 0,82 | 13,7 |
+| jetzt (19.023 -> 2.834 Schreibaufträge samt 2,5 MB in 6 Dateien) | 0,28 | 2,1 |
+| QEMU OHCI, vorher / jetzt | 2,3 / 0,7 | 40,1 / 6,0 |
+| QEMU UHCI, vorher / jetzt | 6,9 / 5,7 | 42,4 / 11,2 |
+| QEMU xHCI, vorher / jetzt | 0,56 / 0,22 | 8,8 / 1,5 |
+| 86Box P3B-F, PIIX4-UHCI, 4 MB, vorher / jetzt | 6,5 / 4,8 | 54,1 / 12,6 |
+| ... 168 Programme mit XCOPY auf den Stick, vorher / jetzt | | 52,7 / 20,5 |
+
+Geprüft: QEMU (`usb/stick.sh`) an allen vier Controllern, mit 8 MB RAM und `/NOIRQ`,
+16 Lese- und 20 Schreibfehler, Abziehen beim Schreiben und Wiederstecken, dazu
+Treiber, die große Aufträge ablehnen bzw. halb fertig abbrechen; 86Box P3B-F
+(`box/stick.sh`) an der PIIX4-UHCI und der OPTi-OHCI. Alle Dateien gleich,
+`fsck.fat` sauber. In QEMU am EHCI bemerkt das System das Abziehen mitten in einem
+Auftrag erst nach der Frist von 30 s, wie vorher.
 
 **IDE.SYS** (01.01.2027), DMA und PIO. Gemessen in 86Box mit
 `tests/durchsicht/box/platte.sh`, FAT16, Platte „1997_5400rpm“ (mit
