@@ -2401,7 +2401,8 @@ Laufwerk ist kein fehlender Treiber (`read_cfg` in `apps/task_devmgr.c`), `SETUP
   TCP mit SACK (`struct oo` in `net/sock.h`, `tcp.h`), Ringe wachsen auch mit Daten darin (`tx_grow`, `rx_grow`), Vorauslesen an
   vier Stellen (`rs[]` in SMBCLI), `chip/e1000.h` mit `memx` und seltenerem RDT (Kern, auch für 7.x), crypto ohne X25519/RSA
   für SMBCLI (`NO_PK`, spart Platz). DIR mit echter Größe über 4 GB (`size2`, `put_num2` in CMD, braucht 408), FM und
-  Datei-Manager „> 4 GB“ (braucht nichts). `NKSEG` ist hier 40: mit drei Netzlaufwerken prüfen, ob es reicht.
+  Datei-Manager „> 4 GB“ (braucht nichts). Statuszeile
+  des Datei-Managers bei großen Platten (`add_kb`, main 6c65947f, braucht nichts). `NKSEG` ist hier 40: mit drei Netzlaufwerken prüfen, ob es reicht.
   Geht hier nicht: 512-/256-KB-Ringe und 28 Aufträge (ab 64 MB frei, der 286 hat höchstens 16 MB, also Ringe bis
   48 KB), AES-NI/PCLMULQDQ samt 005cc012 (`crypt386.asm` gibt es hier nicht), CPUINFO (kein PROCFS). `run_pref` in
   `rq_go` gibt es hier nicht: 5.x ist kooperativ und geht reihum; erst messen, ob das Lesen neben einem rechnenden
