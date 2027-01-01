@@ -2410,6 +2410,11 @@ Laufwerk ist kein fehlender Treiber (`read_cfg` in `apps/task_devmgr.c`), `SETUP
 (411) 01.01.2027 – geprüft, nichts zu übernehmen: main bd1f4dbf und abc21927 (HD-/UHD-Filme, Leser über 4 GB, HEVC mit
   SSE4.1: 32-Bit-Codecs, Medien-Bibliothek mit Threads), 01295726 und 8273e8f3 (32-Bit-Fenster bis 512 MB, Absturz eines
   Programms mit mehreren Threads), 7555d735 (`SSHD /ON`, SSH-Server nur 6.x).
+(412) 01.01.2027 (main aa664e1a, offen wie 405/410, für die 5.10 vorgemerkt) – weniger CPU-Last beim Kopieren übers Netz:
+  16-KB-Stücke in `COPY` (task_cmd.c `copy_one`) und `copy_file` (util.c `COPY_GROSS`, `utilgr.o` in build.sh für XCOPY,
+  MOVE, FM, WINFILE) sind 286-Code und helfen auch hier; `NF_CORK`/`NC_CORK` (net.h, nethull.h, tcpip.c `tx_cork`/
+  `tx_uncork`) und `chip/e1000.h` (gemeinsamer Kern, 64 Sendepuffer, `inl`, `E1K_ITR`) zusammen übernehmen; `irq_common` in
+  start.asm liest den Zeitgeber nur einmal je Takt (`ent_t`). Nicht: 1-MB-Fenster, 60 Aufträge (`HU_N`, `RA_N`).
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
