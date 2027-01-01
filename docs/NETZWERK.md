@@ -2002,7 +2002,7 @@ nur halb belegt war. Ursachen und Abhilfe:
 - **Der Rahmenring lief über.** Ein WLAN liefert nach einer Pause ein ganzes Fenster
   in einem Schub, 80 Plätze (120 KB) reichen dafür nicht. Jede Lücke halbierte danach
   unser Fenster und das Überlastfenster des Servers. Jetzt 374 Plätze ab 64 MB
-  freiem Speicher (`HU2_KB`; seit 6.10/Build 3567 752, siehe unten), 206 ab 32 MB, 80 ab 16 MB (`SLOTS1`, `SLOTSN`, `NSEG`
+  freiem Speicher (`HU2_KB`; seit Build 3569 752, „Im WLAN“ unten), 206 ab 32 MB, 80 ab 16 MB (`SLOTS1`, `SLOTSN`, `NSEG`
   in `net/tcpip.c`). Länge und Karte stehen hinten im Platz. `E1000.SYS` hält
   dazu bis 120 Puffer bereit.
 - **SACK** (RFC 2018, `struct oo`, `oo_add`, `so_in`, `so_skip` in `net/tcp.h`): Der
