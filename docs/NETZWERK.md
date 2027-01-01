@@ -2101,9 +2101,12 @@ FM und der Datei-Manager der Oberfläche zeigen „> 4 GB“.
   `P:\NET\NETSTAT`, in Fusion 18 und 1.105 je 193 MB), und der Server sendete danach
   langsamer. Jetzt ab 64 MB freiem Speicher 752 Plätze (`NSEG` 17, 320 KB mehr). Wer das
   Fenster (`HU_N`) vergrößert, muss `NSEG` mitziehen. In QEMU bei 40 ms Laufzeit ohne
-  Verluste statt mit 188, 64 MB in 6,2 statt 6,8 s; in Fusion noch nicht nachgemessen. Dort
-  antwortet der Server der VM unter Last in 23 ms, dem Mac selbst in 4 ms: Die übrige
-  Wartezeit entsteht zwischen Mac und VM.
+  Verluste statt mit 188, 64 MB in 6,2 statt 6,8 s. In Fusion mit Build 3569 (WLAN, drei
+  Läufe) ebenfalls keine Verluste mehr, das Tempo blieb aber innerhalb der Streuung gleich:
+  193 MB nach NUL in 5,6–6,1 s (32–34 MB/s, CPU 15–22 %; Build 3566 5,8–6,1 s), auf die
+  Platte 7,2–8,0 s, schreiben 5,1 s. Die Verluste waren dort also nicht die Bremse. Der
+  Server antwortet der VM unter Last in 23 ms, dem Mac selbst in 4 ms: Die übrige
+  Wartezeit entsteht vermutlich zwischen Mac und VM.
 
   `rtt` in `P:\NET\TCPINFO` zählt in Takten zu 10 ms; alles unter einem Takt zeigt es
   als 18. Signierte Laufwerke sind noch nicht gemessen.
