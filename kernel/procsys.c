@@ -1266,19 +1266,23 @@ void g_zero(void)  { P0("0\n"); }
 void g_ports(void) { P0("49152\t65535\n"); }
 
 /* aus dem Zufallspool, dazu Zeit und Zaehler (der Pool aendert sich nur mit
-   Interrupts), verruehrt - der Pool selbst steht nicht da */
+   Interrupts), verruehrt. Jede Zahl ist die Summe aus acht Zwischenstaenden:
+   ein einzelner verriete das Poolwort, das gerade dazukam, und aus dem Pool
+   entstehen Schluessel (SSH, TLS) */
 static void mkid(unsigned long __far *v)
 {
     unsigned long x = get_ticks() ^ (++K->ser << 16);
     unsigned i;
-    for (i = 0; i < 16; i++) {
+    for (i = 0; i < 4; i++)
+        v[i] = 0;
+    for (i = 0; i < 40; i++) {
         x ^= ent_pool[i & 7];
         x ^= x << 13;
         x ^= x >> 17;
         x ^= x << 5;
         x += (i & 7) + 0x9E3779B9UL;
-        if (i >= 12)
-            v[i - 12] = x;
+        if (i >= 8)
+            v[i & 3] += x;
     }
     v[1] = (v[1] & 0xFFFF0FFFUL) | 0x4000;      /* Version 4, zufaellig   */
     v[2] = (v[2] & 0x3FFFFFFFUL) | 0x80000000UL;
