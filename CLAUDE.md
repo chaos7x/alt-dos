@@ -71,6 +71,9 @@ erst auf Wort des Nutzers als 6.8.4 bzw. 5.8.3 mit Testfassung per
 `cherry-pick -x` übernehmen. Geprüft nur in 86Box und QEMU, das steht so im
 Release-Text (`docs/releases/6.8.md`, `6.8.1.md`, `6.8.2.md`, `6.8.3.md`).
 
+**Seit 01.01.2027 steht auf `6.9` die 6.9.1 zur Prüfung** (nur Fehlerbehebungen,
+Netzwerkteil und PowerPoint 4): ein Push baut nur `test-6.9.1`, `v6.9` bleibt die
+neueste; Freigabe erst auf Wort des Nutzers (`docs/releases/6.9.1.md`).
 **6.9 ist freigegeben** (entschieden am 31.12.2026): Zweig `6.9` = Stand der
 Freigabe, **eingefroren**, ein Push dorthin baut `v6.9` neu. Fehlerbehebungen auf
 `main` sammeln, erst auf Wort des Nutzers mit Testfassung als 6.9.1 (ebenso 6.8.4
