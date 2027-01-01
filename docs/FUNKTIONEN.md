@@ -541,7 +541,7 @@ Weiterarbeit der 286-Linie (freigegeben: `5.0` bis `5.8.2`, neueste: `v5.8.2`).
   DEFRAG (auch `/U`) und der Oberflächentest `CHKDSK /R` (bzw. SCANDISK)
   gehen auf FAT32 ebenso über `UFAT32.EXE`. `FORMAT X:
   /FS:FAT32 [/Q] [/V:Name]` legt FAT32 an (Clustergröße wie Windows 98,
-  ohne /Q mit Oberflächentest). FDISK fragt beim Erstellen einer
+  ohne /Q mit Oberflächentest, seit 6.10 mit bis zu 32 KB je Auftrag). FDISK fragt beim Erstellen einer
   primären Partition oder eines logischen Laufwerks nach dem Dateisystem
   (FAT, FAT32 – 0Bh, über 8 GB 0Ch –, HPFS 07h, ext2 83h), FORMAT nimmt es dann
   ohne /FS von selbst. `SYS` macht FAT32-Partitionen startfähig (Bootsektor mit

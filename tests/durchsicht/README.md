@@ -87,6 +87,7 @@ teilen sich Zwischendateien).
 | `box/platte.sh NAME ANZEIGE p3` (oder `n4`, `n16`) `[1997_5400rpm]` | Plattentempo an IDE, mit `KARTE=` an einem SCSI-Adapter (`ON=`, `PUT=`): lesen, auf derselben Platte kopieren, `FC /B`; Zeit, CPU, Interrupts | 86Box |
 | `usb/stick.sh NAME UHCI` (oder `OHCI`, `EHCI`, `XHCI`) `[MB]` | USB-Stick: lesen, schreiben, Zeiten, Zahl der Aufträge, Vergleich; `FEHLER=4` mit Lese- und Schreibfehlern, `WEG=2` Abziehen beim Schreiben | QEMU |
 | `box/stick.sh NAME ANZEIGE [ohci]` | USB-Stick am P3B-F: lesen, schreiben, CHKDSK, Zeiten, Vergleich | 86Box |
+| `platte/format.sh NAME AHCI` (oder `IDE`, `MPTSCSI`) `[MB]` | `FORMAT` ohne `/Q` auf FAT16, FAT32, HPFS und `CHKDSK /R` mit unlesbaren Sektoren: genau deren Cluster gesperrt? Zeiten, Zahl der Aufträge; `GUT=1` ohne Fehler, dazu ext2 | QEMU |
 | `box/scsi.sh` | AHA-2940U und T130B gleichzeitig, Audio-CDs | 86Box |
 | `box/audiocd.sh` | Audio-CD von 12 Minuten: Verzeichnis, `DF`, Inhalt der hinteren Spuren | 86Box |
 | `box/emsrom.sh NAME` | EMS der DOS-Box, wenn keine 64 KB am Stück frei sind: Karten-ROMs wie in VMware, `EMS_FRAME_LOCATION=`; mit `BAUM=` eines Standes vor dem 01.01.2027 „kein EMS“ | QEMU |

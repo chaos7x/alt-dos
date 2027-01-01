@@ -2971,13 +2971,15 @@ static int disk_blk(unsigned n)
     return -1;
 }
 
+unsigned __far dasd_read(int dev, unsigned long lba, unsigned len, unsigned long left,
+                         int seq, unsigned sel, unsigned off);
 /* DosRead/DosWrite auf ein ganzes Laufwerk: ganze Sektoren ab pos */
 static int dasd_rw(int k, unsigned sel, unsigned off, unsigned len, int write)
 {
     struct ofile __far *o = &files[k];
     int d = o->f.drive, whole = o->f.attr == DASD_DISK;
     int dev = whole ? d : vol[d].blk;
-    unsigned bs = blk[dev].bsize, done = 0, n;
+    unsigned bs = blk[dev].bsize, done = 0;
     unsigned long lba, total, start = whole ? 0 : vol[d].start;
 
     if (write && !o->pipe)
@@ -2995,20 +2997,17 @@ static int dasd_rw(int k, unsigned sel, unsigned off, unsigned len, int write)
     else
         lba = o->pos >> (bs == 2048 ? 11 : 9);
     total = whole ? blk[dev].blocks : vol[d].psize ? vol[d].psize : blk[dev].blocks;
-    while (done < len && lba < total) {
-        if (write) {
-            far_copy(DMABUF, 0, sel, off + done, bs);
-            o->f.fsdata = 1;            /* fuer werr_rel               */
-            if (blk_write(dev, start + lba))
-                return done ? (int)done : -1;
-        } else {
-            n = (len - done) / bs;      /* Rest am Stueck vorauslesen  */
-            if (n > total - lba)
-                n = (unsigned)(total - lba);
-            if (blk_read_n(dev, start + lba, n))
-                return done ? (int)done : -1;
-            far_copy(sel, off + done, DMABUF, 0, bs);
-        }
+    if (!write && lba < total && len) {     /* am Stueck (cdra.c)      */
+        done = dasd_read(dev, start + lba, len, total - lba, o->f.cache_pos == lba, sel, off);
+        if (!done)
+            return -1;
+        o->f.cache_pos = lba + done / bs;
+    }
+    while (write && done < len && lba < total) {
+        far_copy(DMABUF, 0, sel, off + done, bs);
+        o->f.fsdata = 1;                /* fuer werr_rel               */
+        if (blk_write(dev, start + lba))
+            return done ? (int)done : -1;
         done += bs;
         lba++;
     }

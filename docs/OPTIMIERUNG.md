@@ -741,7 +741,7 @@ Nachgemessen in Fusion mit Build 3562 (HPFS, 193 MB, MPTSCSI, in Klammern Build
 12.000 (94.000). `AHCI.SYS` (AHCI 1.3): C: nach SATA 4,2–5,1 s, zurück
 4,8–5,4 s, SATA nach NUL 2,4–2,8 s, rund 6.000 Interrupts, also 32 KB je
 Auftrag. Sieben Kopien gleich, auch nach einem Kaltstart, CHKDSK ohne Fehler.
-`FORMAT` ohne `/Q` prüft weiter in 4-KB-Stücken.
+`FORMAT` ohne `/Q` prüfte da noch in 4-KB-Stücken (unten).
 
 **USB-Sticks** (`USBSTOR.SYS`, 01.01.2027) und andere Wechselplatten mit FAT.
 Auf ihnen verzögert der Kernel nichts, damit nach jedem Aufruf alles auf dem
@@ -772,6 +772,35 @@ Treiber, die große Aufträge ablehnen bzw. halb fertig abbrechen; 86Box P3B-F
 (`box/stick.sh`) an der PIIX4-UHCI und der OPTi-OHCI. Alle Dateien gleich,
 `fsck.fat` sauber. In QEMU am EHCI bemerkt das System das Abziehen mitten in einem
 Auftrag erst nach der Frist von 30 s, wie vorher.
+
+**FORMAT ohne /Q und CHKDSK /R** (01.01.2027). Beide lesen das ganze Laufwerk
+mit `DosRead` in Stücken von 4 bis 9 KB. Liest ein Programm so der Reihe nach,
+holt jetzt der Kernel bis 32 KB voraus (`dasd_read` in `kernel/cdra.c`, ab 16 MB
+RAM) und reicht ganze 2-KB-Blöcke ohne Umweg aus dem Cache weiter. Die
+Programme blieben, wie sie sind; es gilt für FAT16, FAT32, HPFS, ext2/ext3 und
+alle, die ein Laufwerk roh lesen. Scheitert ein großer Auftrag, liest der Kernel
+das Stück in Aufträgen von höchstens 2 KB, um den schlechten Sektor herum
+einzeln: gesperrt wird weiter genau der defekte Cluster (HPFS: Sektor). In dem Stück versucht er es dann nicht noch
+einmal groß, sonst liefe jeder Auftrag davor wieder durch alle Versuche des
+Treibers.
+
+| in Sekunden | vorher | jetzt |
+|---|---|---|
+| QEMU AHCI: FORMAT FAT16 200 MB | 8,1 | 3,9 |
+| FAT32 300 MB | 18,5 | 6,5 |
+| HPFS 100 MB | 7,4 | 2,2 |
+| `CHKDSK /R` auf den ersten beiden | 17,7 | 9,1 |
+| Leseaufträge zusammen | 174.480 | 37.522 |
+| 86Box P3B-F, IDE-DMA, FORMAT FAT16 128 MB, ohne Suchzeiten | 8,4 | 7,3 |
+| ... Platte „1997_5400rpm“ | 19,1 | 21,5 |
+| 86Box 386DX/40, 4 MB, PIO, FAT16 29 MB, 5400rpm | 35,3 | 33,7 |
+
+Mit der langsamen Platte bremst die Scheibe; 86Box zählt dort Lesen und
+Übertragen nacheinander (wie oben beim Lesen nach NUL), eine echte Platte liest
+währenddessen weiter. An echter Hardware nicht gemessen. Geprüft:
+`platte/format.sh` in QEMU an AHCI und IDE mit je sieben unlesbaren Sektoren auf
+FAT16, FAT32 und HPFS, auch zwei im selben Cluster und mehrere im selben
+32-KB-Stück: gesperrt ist genau dasselbe wie vorher; ext2 ohne Fehler.
 
 **IDE.SYS** (01.01.2027), DMA und PIO. Gemessen in 86Box mit
 `tests/durchsicht/box/platte.sh`, FAT16, Platte „1997_5400rpm“ (mit

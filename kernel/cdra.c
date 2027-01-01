@@ -255,6 +255,8 @@ unsigned __far cd_dda(unsigned bx, unsigned hi, unsigned lo)
 static unsigned hd_sel, hd_busy, hd_fail, hd_max;
 static unsigned long hd_lin;
 static unsigned char big_fail;
+static int bad_dev = -1;                /* hier scheiterte ein Auftrag: in */
+static unsigned long bad_lba, bad_end;  /* dem Stueck nur noch einzeln     */
 
 /* so viele Sektoren lohnt es sich, an dev am Stueck zu lesen */
 unsigned __far ra_max(int dev)
@@ -289,8 +291,10 @@ void __far kf_bc_fill(int dev, unsigned long lba, unsigned sel, unsigned off, in
 int __far hd_ra(int dev, unsigned long lba, unsigned n)
 {
     unsigned k;
-    if (hd_busy)
-        return 0;
+    if (hd_busy || (dev == bad_dev && lba >= bad_lba && lba < bad_end))
+        return 0;                       /* sonst liefe um einen schlechten
+                                           Sektor jeder Auftrag noch einmal
+                                           durch alle Versuche des Treibers */
     hd_busy = 1;
     if (n > HD_N && hd_max < BIG_N)
         big_buf(&hd_sel, &hd_lin, &hd_max);
@@ -308,6 +312,9 @@ int __far hd_ra(int dev, unsigned long lba, unsigned n)
     hd_busy = 1;                        /* bis alles im Cache ist (bc_put
                                            kann beim Verdraengen schlafen) */
     if (kf_dev_read(dev, lba, n, hd_lin, hd_sel)) {
+        bad_dev = dev;
+        bad_lba = lba;
+        bad_end = lba + n;
         hd_busy = 0;
         return 0;
     }
@@ -473,6 +480,39 @@ int __far rem_write(int dev, unsigned long lba, unsigned n, unsigned sel, unsign
     wb_busy = 0;
     return r == DRV_OK ? (int)n : r == DRV_ERR_WP ? -2 :
            r == DRV_ERR_CHANGED || r == DRV_ERR_NOTREADY ? -1 : 0;
+}
+
+/* DosRead auf ein ganzes Laufwerk (kernel.c dasd_rw): len Byte, ganze Bloecke
+   ab lba, nach sel:off. Liest ein Programm der Reihe nach (seq; FORMAT und
+   CHKDSK /R, DISKCOPY), holt ein Auftrag gleich bis ra_max Sektoren voraus,
+   hoechstens bis ans Ende (left Bloecke, 6.10). Ein Fehler in so einem Stueck
+   trifft den Rufer erst beim schlechten Sektor selbst (blk_read_n)
+   -> gelesene Byte */
+unsigned __far dasd_read(int dev, unsigned long lba, unsigned len, unsigned long left,
+                         int seq, unsigned sel, unsigned off)
+{
+    unsigned bs = blk[dev].bsize, done = 0, n, lim = ra_max(dev);
+
+    if (!seq || lim <= HD_N || len < 4096)
+        lim = 1;
+    while (done < len && left) {
+        if ((n = bc_copy(dev, lba, 0, sel, off + done, left < 4 ? 512 : len - done, 0)) == 0) {
+            n = (len - done) / bs;
+            if (n < lim)
+                n = lim;
+            if (n > left)
+                n = (unsigned)left;
+            if (blk_read_n(dev, lba, n))
+                break;
+            far_copy(sel, off + done, DMABUF, 0, bs);
+            n = bs;
+        }
+        done += n;
+        n /= bs;
+        lba += n;
+        left -= n;
+    }
+    return done;
 }
 
 int __far bc_gather(unsigned i, unsigned s, unsigned max)
