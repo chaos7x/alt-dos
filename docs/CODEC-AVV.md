@@ -163,7 +163,15 @@ Plattenabbild `atdos-hd.img` sind sie dabei.
   Sprünge liefern dasselbe Bild wie der Durchlauf.
 - Dateileser mit je 40.000 (MP4, MKV) bzw. 9.000 (AVI) verfälschten Dateien unter
   ASAN/UBSAN (`tests/codec/leserfuzz.py`): zwei Endlosschleifen in MP4 gefunden
-  und behoben. Die Module selbst sind so nicht geprüft.
+  und behoben.
+- Durchsicht der 6.10 (01.01.2027): die fertigen 16-Bit-Leser aus `build/` im
+  Emulator mit genau bemessenem Zustand, Puffer und Stapel
+  (`tests/codec/rdr16.py`, 12 Leser mit je 5.000 verfälschten Dateien): kein
+  Fehler. Die fertigen Dekoderblöcke (`tests/codec/codfuzz.c`, 168 Paare aus
+  Modul und Film, rund 150.000 Läufe): ein Fund, `MSMPEG4.COD` teilte nach
+  einem beschädigten Schlüsselbild durch Null und riss den Player mit,
+  behoben. Nicht so geprüft: die Module mit Patenten (`AVPAT=1`), dazu
+  Fraps, TrueSpeech, TrueHD und Dirac mangels Probe.
 - QEMU: Player in der Oberfläche mit H.264, VP8 und VP9, Prüfprogramm
   `medtest.c`; Einrichten von der CD mit genug und mit zu wenig Platz.
 - 86Box, P3B-F mit Pentium II/233: H.264 640×360 läuft ohne Fehler durch, lässt

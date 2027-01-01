@@ -607,9 +607,11 @@ static int header(struct st *s)
         c = bits(s, 5);
         if (c < 0x17)
             return 0;
-        s->slice = s->mbh / (c - 0x16);
-        if (!s->slice)
-            return 0;
+        c = s->mbh / (c - 0x16);
+        if (!c)
+            return 0;                   /* slice nie 0, geteilt wird auch in
+                                           den P-Bildern danach              */
+        s->slice = c;
         if (s->ver == 3) {
             s->rlc = bit012(s);
             s->rl = bit012(s);
@@ -617,6 +619,8 @@ static int header(struct st *s)
         }
         s->nornd = 1;
     } else {
+        if (!s->slice)
+            return 0;
         s->skipmb = bits(s, 1);
         if (s->ver == 3) {
             s->rl = s->rlc = bit012(s);
