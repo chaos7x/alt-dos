@@ -59,6 +59,9 @@ freigeben“, zusammen mit der 6.8.1): Zweig `5.8` = Stand der Freigabe,
 ein Push dorthin baut das Release `v5.9` neu (`--latest=false`), `v5.8.2` bleibt
 stehen. Korrekturen erst auf `5.x` sammeln, dann auf Wort des Nutzers per
 `cherry-pick -x` als 5.9.1 mit Testfassung. Text in `docs/releases/5.9.md`.
+**Seit 01.01.2027 steht auf `5.9` die 5.9.1 zur Prüfung** (nur Fehlerbehebungen in
+`TCPIP.SYS`): ein Push baut nur `test-5.9.1`, `v5.9` bleibt; Freigabe erst auf Wort
+des Nutzers.
 **Neues auf `5.x` ist die 5.10**, auch aus der 6.10.
 **5.8.1 ist freigegeben** (entschieden am 31.12.2026, zusammen mit der 6.8.2):
 `v5.8` bleibt stehen.
@@ -2432,7 +2435,7 @@ Laufwerk ist kein fehlender Treiber (`read_cfg` in `apps/task_devmgr.c`), `SETUP
 (417) 01.01.2027 (main 91d5000b) – `FORMAT` ohne `/Q`, `CHKDSK /R`: `dasd_read` in cdra.c liest ein ganzes Laufwerk voraus (braucht (413)),
   nach einem Fehler in dem Stück nur noch einzeln (`bad_dev` in `hd_ra`). Prüfung `tests/durchsicht/platte/format.sh`.
 (418) 01.01.2027 (main f17fb625) – **Fehlerbehebungen in TCPIP.SYS** (Längenprüfung ohne Überlauf, Bruchstücke, unmögliche ACKs,
-  zweites FIN, Nachlauf begrenzt), auch für 5.9.1: betrifft 5.8, 5.9 und 5.x gleich; `net/` einzeln übernehmen, SACK-Teile gibt es hier nicht.
+  zweites FIN, Nachlauf begrenzt), auch für 5.9.1: betrifft 5.8, 5.9 und 5.x gleich; SACK-Teile gibt es hier nicht. Erledigt am 01.01.2027 auf `5.x` und `5.9`.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push

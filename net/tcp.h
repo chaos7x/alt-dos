@@ -415,6 +415,7 @@ static void tcp_in(int i, fp t, unsigned tl)
     unsigned thl, dlen, sp, dp, k, n, room, w;
     unsigned long seq, ack;
     unsigned char fl, src[16];
+    fp d;                               /* Daten                          */
     struct sock *s = 0;
     int si = -1, c;
 
@@ -432,6 +433,7 @@ static void tcp_in(int i, fp t, unsigned tl)
     fl = t[13];
     w = G16(t + 14);
     dlen = tl - thl;
+    d = t + thl;
     cpy(src, rx_s, 16);
 
     for (k = 0; k < NSOCK; k++)         /* Verbindung                      */
@@ -554,7 +556,7 @@ static void tcp_in(int i, fp t, unsigned tl)
             tcp_output(s, 0);
             return;
         }
-        t += (unsigned)skip;
+        d += (unsigned)skip;
         dlen -= (unsigned)skip;
         seq = s->rcv_nxt;
     }
@@ -571,16 +573,27 @@ static void tcp_in(int i, fp t, unsigned tl)
             wake(s->parent);
     }
 
+    /* Unmoegliches (RFC 793, 5961): ein ACK fuer nie Gesendetes oder laengst
+       Vergangenes, Daten hinter unserem Fenster (1 mehr: FIN der Gegenseite) */
+    if (ack - s->snd_una + 0x100000UL > s->snd_max - s->snd_una + 0x100000UL ||
+        seq - s->rcv_nxt > BLK - s->ru + 1) {
+        s->ackp = 2;
+        tcp_output(s, 0);
+        return;
+    }
+
     /* ACK verarbeiten */
     if (SEQ_GT(ack, s->snd_una) && SEQ_LE(ack, s->snd_max)) {
         unsigned acked = (unsigned)(ack - s->snd_una);
         if (SEQ_GT(ack, s->tx_seq)) {
-            unsigned d = (unsigned)(ack - s->tx_seq);
-            if (d > s->tq)
-                d = s->tq;              /* der Rest ist das FIN            */
-            s->ts = (s->ts + d) & (BLK - 1);
-            s->tq -= d;
-            s->tx_seq += d;
+            unsigned k2 = (unsigned)(ack - s->tx_seq);
+            if (k2 > s->tq) {           /* der Rest ist das FIN: bestaetigt, */
+                k2 = s->tq;             /* auch wenn es gerade wiederholt  */
+                s->finsent = 1;         /* werden sollte                   */
+            }
+            s->ts = (s->ts + k2) & (BLK - 1);
+            s->tq -= k2;
+            s->tx_seq += k2;
         }
         s->snd_una = ack;
         if (SEQ_LT(s->snd_nxt, s->snd_una))
@@ -655,9 +668,9 @@ static void tcp_in(int i, fp t, unsigned tl)
                 n = dlen;               /* niemand liest mehr: verwerfen   */
             else if (n) {
                 unsigned p = s->rh, m = BLK - p < n ? BLK - p : n;
-                cpy(BP(s->rb) + p, t + thl, m);
+                cpy(BP(s->rb) + p, d, m);
                 if (m < n)
-                    cpy(BP(s->rb), t + thl + m, n - m);
+                    cpy(BP(s->rb), d + m, n - m);
                 s->rh = (p + n) & (BLK - 1);
                 s->ru += n;
             }
@@ -743,8 +756,6 @@ static unsigned tcp_connect(int k, unsigned ms)
 {
     struct sock *s = &sk[k];
     unsigned t0 = ticks(), r;
-    if (s->st != TS_CLOSED)
-        return FAPI_ERR_INUSE;
     if (!fw_out(s->prog, FWP_TCP, s->rport, s->raddr))
         return FAPI_ERR_DENIED;         /* Firewall ausgehend              */
     {
