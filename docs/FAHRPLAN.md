@@ -641,7 +641,8 @@ nur eine Reihenfolge; ein Baubeginn ist das nicht.
 **Fertig ist die 7.0**, wenn sie die 6.10 in einer VM ersetzen kann, ohne dass
 etwas fehlt – **mit einer Ausnahme**: Windows-Programme. Die 6.10 führt Win16-
 und Win32s-Programme aus (etwa Office 4.3), die 7.0 noch nicht. Wer sie braucht,
-bleibt bis zur 7.2 bei der 6.10.
+bleibt bis zur 7.2 bei der 6.10. Textprogramme für OS/2 1.x laufen ebenfalls
+vorerst nur in der 6.10.
 
 Zuordnung der gesammelten Punkte (jederzeit änderbar):
 
