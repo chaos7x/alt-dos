@@ -15,7 +15,7 @@ for b in 4 8 16; do
     printf 'k 1\nw 1\nk alt-ret\nw 3\ns gvoll\nk alt-ret\nw 3\ns gzur\n'
     printf 'k m\nv 200 100\nm mouse_button 1\nw 1\ns gmaus\nm mouse_button 0\nk ret\n'
     printf 'k 0\nw 3\ns gega\nk 3\nw 1\nk alt-ret\nw 3\ns gtext\nk q\nw 2\n'; } > g$b.txt
-  python3 "$D/k.py" g_$N$b "$I" g$b.txt > /dev/null 2>&1 &
+  python3 "$D/k.py" g_$N$b "$I" g$b.txt -M pc,vmport=off > /dev/null 2>&1 &
 done
 printf 'p GWIN.COM GWIN.COM\nw 14\nt CD O\nt C:\\GWIN.COM\nw 3\nk 1\nw 1\nk d\nk 4\nw 1\nk d\nk 6\nw 1\nk d\nw 1\nk q\nw 2\n' > gs.txt
 python3 "$D/k.py" g_${N}s "$I" gs.txt > /dev/null 2>&1 & wait

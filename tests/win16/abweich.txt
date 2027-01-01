@@ -147,6 +147,8 @@ bc.param.weg.refs gewollt wie oben
 bc.gebunden.refs gewollt wie oben
 bc.loesen* gewollt RevokeObjectBound loest das gebundene Objekt; OLE 2 meldet MK_E_NOTBOUND
 bc.alle.refs gewollt wie bc.param.ersetzen.refs
+datum.de.5 frei Datum ohne Jahr: es gilt das laufende, der Sollwert stammt aus 2026
+datum.de.1.5 frei wie oben
 datum.de.65537.1.1994 gewollt Zahlen ueber 16 Bit sind kein Datum; OLE 2 kuerzt sie
 datum.de.1.65537.1994 gewollt wie oben
 datum.de.1.1.65600 gewollt wie oben

@@ -35,7 +35,9 @@ Punkt passt nicht in die acht Zeichen). VER zeigt dazu „FAPI-Version 6.100“.
 Testlauf vor der Freigabe, begonnen am 01.01.2027 (Build 3604): 86Box 386DX/40 mit 4 MB
 und P3B-F (Start, Kopieren, CHKDSK, DOOM 1.9 mit Ton, DOS-Grafik im Fenster mit Ton,
 ReelMagic, Medienplayer), Setup von acht Disketten auf FAT und von CD auf HPFS (QEMU),
-Aktualisieren von CD (VMware Fusion): kein Fehler. Vorgesehen: `docs/FAHRPLAN.md` „6.10“. Schon auf `main`:
+Aktualisieren von CD (VMware Fusion): kein Fehler. Dazu in QEMU ohne Abweichung: 17
+Reihen Win16 und 11 Reihen Win32 gegen die Sollwerte, OS/2-Schicht, CMD, DOS-Box,
+Grafik im Fenster, Tasks und Sitzungen. Vorgesehen: `docs/FAHRPLAN.md` „6.10“. Schon auf `main`:
 - Freie Maus unter VMware, QEMU und Proxmox (`docs/TREIBER.md` „Freie Maus“;
   geprüft in QEMU, nicht in VMware).
 - `DosGetModName(0, b)` nennt auch FX-Programmen ihren eigenen Pfad.
