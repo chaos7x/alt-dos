@@ -1800,7 +1800,7 @@ fail:
     task[t].cpu     = 0;
     TBORN(t)    = get_ticks();
     if (kst_sel)                        /* PROCFS: STAT                  */
-        KST->forks++;
+        pf_born(t);
     task[t].sig_tramp = task[t].sig_mask = 0;
     task[t].sig_pending = task[t].in_sig = 0;
     task[t].bg = task[t].susp = 0;              /* (susp: beendeter Thread) */
@@ -2591,7 +2591,7 @@ static void sched_in(int keep)
             tk->seen = now;
             if (t != current) {
                 if (kst_sel)            /* PROCFS: STAT                  */
-                    ((struct kst __far *)MK_FP(kst_sel, 0))->ctxt++;
+                    pf_ctxt();
                 switch_to(t);
             }
             /* hier laeuft der gewaehlte Task weiter */
@@ -3394,7 +3394,7 @@ static unsigned thread_create(unsigned usel, unsigned off)
     task[t].bg = task[p].bg;
     TBORN(t) = get_ticks();
     if (kst_sel)                        /* PROCFS: STAT                  */
-        KST->forks++;
+        pf_born(t);
     if (dmab_new(t)) {
         task[t].hold = 0;
         return FAPI_ERR_FULL;
@@ -3544,6 +3544,8 @@ unsigned fapi_dispatch(unsigned fn, unsigned usel, unsigned a1, unsigned a2)
         fd_sync_own();                  /* Spurpuffer der Diskette: nach */
         klock_leave();                  /* jedem Aufruf auf der Scheibe  */
     }
+    if (kst_sel && (fn == FAPI_READ || fn == FAPI_WRITE))
+        pf_io(fn == FAPI_WRITE, r);     /* PROCFS: <Nr>\\IO               */
     if (kbd_break_req || kbd_switch_req || kbd_tm_req || reboot_count || resched_req ||
         get_ticks() - slice_start >= SLICE ||
         ((unsigned char)ticks != prio_t && prio_due())) {

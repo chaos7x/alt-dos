@@ -782,6 +782,43 @@ void __far pf_disk(int d, struct drv_req *r, unsigned long t0)
         k->wrsec += n;
         k->wrtk += get_ticks() - t0;
     }
+    if (current >= 0) {
+        struct kpio __far *q = &K->io[current];
+        if (r->cmd == DRV_READ) q->rdsec += blk[b].bsize == 2048 ? n << 2 : n;
+        else q->wrsec += n;
+    }
+}
+
+/* ---- Zaehler je Task (kernel.c ruft nur mit kst_sel) -------------------- */
+void __far pf_ctxt(void)                /* current gibt ab                */
+{
+    struct kst __far *k = K;
+    struct task *p = &task[current];
+    k->ctxt++;
+    if (current < 0 || p->state == T_FREE)
+        return;
+    if (p->state == T_READY && p->wake <= get_ticks())
+        k->io[current].invol++;         /* Zeitscheibe um oder Vorrang    */
+    else
+        k->io[current].vol++;
+}
+
+void __far pf_born(int t)
+{
+    unsigned i;
+    unsigned char __far *p = (unsigned char __far *)&K->io[t];
+    K->forks++;
+    for (i = 0; i < sizeof(struct kpio); i++)
+        p[i] = 0;
+}
+
+void __far pf_io(int wr, unsigned r)    /* r: Byte oder FAPI_ERR*         */
+{
+    struct kpio __far *q = &K->io[current];
+    if (r > 0x7FFF)
+        r = 0;
+    if (wr) q->syscw++, q->wchar += r;
+    else q->syscr++, q->rchar += r;
 }
 
 /* major minor Name, dann gelesen (Auftraege, zusammengefasst, Sektoren,
@@ -904,6 +941,8 @@ static void p_status(int t)             /* Zeilen wie Linux, Eigenes hinten */
     sec(p->cpu);
     if (!p->v86)
         PF("\nSegments:\t%u/%u", m.n, LDTN(t));
+    PF("\nvoluntary_ctxt_switches:\t%lu\nnonvoluntary_ctxt_switches:\t%lu",
+       K->io[t].vol, K->io[t].invol);
     PF("\nKernelStack:\t%u Byte nie benutzt\nLocks:\t", kstk_unused(t) * 2);
     if (klock == t) P0(" Kernel");
     if (p->vkey) PF(" Laufwerk %c:", 'A' + p->vkey - 1);
@@ -1058,6 +1097,7 @@ static const struct pent KS ents[] = {
     { "APM",         D_ROOT, 0, g_apm },
     { "BUDDYINFO",   D_ROOT, 0, g_buddy },
     { "CMDLINE",     D_ROOT, 0, g_cmdline },
+    { "CONSOLES",     D_ROOT, 0, g_consoles },
     { "CPUINFO",     D_ROOT, 0, g_cpuinfo },
     { "DEVICES",     D_ROOT, 0, g_devices },
     { "DISKSTATS",   D_ROOT, 0, g_diskstats },
@@ -1113,26 +1153,37 @@ static const struct pent KS ents[] = {
     { "ARP",         D_NET, 0, n_arp },
     { "DEV",         D_NET, 0, n_dev },
     { "IF_INET6",    D_NET, 0, n_inet6 },
+    { "IPV6_ROUTE",   D_NET, 0, n_route6 },
     { "NETSTAT",     D_NET, 0, n_netstat },
     { "PNP",         D_NET, 0, n_pnp },
     { "ROUTE",       D_NET, 0, n_route },
     { "SNMP",        D_NET, 0, n_snmp },
     { "SNMP6",       D_NET, 0, n_snmp6 },
     { "SOCKSTAT",    D_NET, 0, n_sockstat },
+    { "SOCKSTAT6",    D_NET, 0, n_sockst6 },
     { "TCP",         D_NET, 0, n_tcp },
     { "TCP6",        D_NET, 0, n_tcp6 },
     { "UDP",         D_NET, 0, n_udp },
     { "UDP6",        D_NET, 0, n_udp6 },
     { "ADDR",        D_NET, 0, n_inet },        /* nur AT-DOS: lesbar     */
+    { "FIREWALL",     D_NET, 0, n_fw },
     { "NDISC",       D_NET, 0, n_ndisc },
     { "SOCKETS",     D_NET, 0, n_sockets },
     { "TCPINFO",     D_NET, 0, n_tcpinfo },
     { "CIFS",        D_FS, D_CIFS, 0 },
     { "DEBUGDATA",   D_CIFS, 0, g_cifs },
     { "STATS",       D_CIFS, 0, g_cifsst },
+    { "DEV",          D_SYS, D_SDEV, 0 },
     { "FS",          D_SYS, D_SFS, 0 },
     { "KERNEL",      D_SYS, D_SKERN, 0 },
+    { "NET",          D_SYS, D_SNET, 0 },
     { "VM",          D_SYS, D_SVM, 0 },
+    { "CDROM",        D_SDEV, D_SCD, 0 },
+    { "INFO",         D_SCD, 0, g_cdinfo },
+    { "IPV4",         D_SNET, D_SIP4, 0 },
+    { "IP_DEFAULT_TTL",D_SIP4, 0, g_ttl },
+    { "IP_FORWARD",   D_SIP4, 0, g_zero },
+    { "IP_LOCAL_PORT_RANGE",D_SIP4, 0, g_ports },
     { "SWAPPINESS",  D_SVM, 0, g_swappy, w_swappy },
     { "FILE-MAX",    D_SFS, 0, g_filemax },
     { "FILE-NR",     D_SFS, 0, g_filenr },
@@ -1142,6 +1193,9 @@ static const struct pent KS ents[] = {
     { "OSRELEASE",   D_SKERN, 0, g_osrel },
     { "OSTYPE",      D_SKERN, 0, g_ostype },
     { "PID_MAX",     D_SKERN, 0, g_pidmax },
+    { "RANDOM",       D_SKERN, D_SRND, 0 },
+    { "BOOT_ID",      D_SRND, 0, g_bootid },
+    { "UUID",         D_SRND, 0, g_uuid },
     { "SHMMAX",      D_SKERN, 0, g_shmmax },
     { "SHMMNI",      D_SKERN, 0, g_shmmni },
     { "THREADS-MAX", D_SKERN, 0, g_pidmax },
@@ -1150,22 +1204,30 @@ static const struct pent KS ents[] = {
     { "SEM",         D_IPC, 0, g_sem },
     { "SHM",         D_IPC, 0, g_shm },
     { "DRIVER",      D_TTY, D_TTYDRV, 0 },
+    { "DRIVERS",      D_TTY, 0, g_ttydrv },
     { "SERIAL",      D_TTYDRV, 0, g_serial },
     { "CMDLINE",     D_PID, 0, p_cmdline },
     { "COMM",        D_PID, 0, p_comm },
     { "CWD",         D_PID, 0, p_cwd },
     { "ENVIRON",     D_PID, 0, p_environ },
+    { "EXE",          D_PID, 0, p_exe },
     { "FD",          D_PID, 0, p_fd },
+    { "IO",           D_PID, 0, p_io },
     { "LIMITS",      D_PID, 0, p_limits },
     { "MAPS",        D_PID, 0, p_maps },
     { "MOUNTS",      D_PID, 0, g_mounts },
     { "ROOT",        D_PID, 0, p_root },
+    { "SCHEDSTAT",    D_PID, 0, p_sched },
+    { "SMAPS_ROLLUP", D_PID, 0, p_smaps },
     { "STAT",        D_PID, 0, p_stat },
     { "STATM",       D_PID, 0, p_statm },
     { "STATUS",      D_PID, 0, p_status },
     { "WCHAN",       D_PID, 0, p_wchan },
     { "TASK",        D_PID, D_TASK, 0 },
     { "COMM",        D_TID, 0, p_comm },
+    { "CHILDREN",     D_TID, 0, p_childr },
+    { "IO",           D_TID, 0, p_tio },
+    { "SCHEDSTAT",    D_TID, 0, p_sched },
     { "STAT",        D_TID, 0, p_stat },
     { "STATUS",      D_TID, 0, p_status },
     { "WCHAN",       D_TID, 0, p_wchan },

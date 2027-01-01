@@ -1912,7 +1912,9 @@ Weiterarbeit der 286-Linie (freigegeben: `5.0` bis `5.8.2`, neueste: `v5.8.2`).
     `WCHAN`, `MOUNTS`, `TASK\<Thread>`, `MAPS` (Segmente mit Selektor,
     Größe, Rechten, Seiten im RAM und ausgelagert, bei DLLs Name und
     Segmentnummer – damit findet man zu CS:IP einer Schutzverletzung die
-    Stelle)
+    Stelle); seit 6.10 (01.01.2027) `EXE` (voller Pfad), `IO` (gelesene und
+    geschriebene Bytes, Aufrufe, Bytes an die Laufwerke), `SCHEDSTAT`,
+    `SMAPS_ROLLUP`, `TASK\<Thread>\CHILDREN` und die Taskwechsel in `STATUS`
   - Netz: `NET\DEV` (seit 6.8 mit Bytes), `NET\TCP`, `TCP6`, `UDP`, `UDP6`,
     `ARP`, `ROUTE`, `IF_INET6`, `SOCKSTAT`, `PNP`, dazu lesbar `ADDR`,
     `NDISC` und `SOCKETS` (leer ohne TCPIP.SYS); seit 6.10 (01.01.2027) `SNMP`,
@@ -1922,6 +1924,13 @@ Weiterarbeit der 286-Linie (freigegeben: `5.0` bis `5.8.2`, neueste: `v5.8.2`).
   - Netzlaufwerke: `FS\CIFS\DEBUGDATA` (SMB-Dialekt, Signatur, Verschlüsselung,
     Blockgröße, neu verbunden), `FS\CIFS\STATS` (Aufträge je Art, gescheiterte,
     Bytes, Wartezeit), seit 6.10
+  - Abgleich mit Linux (6.10, 01.01.2027): `CONSOLES` (Sitzungen), `TTY\DRIVERS`,
+    `NET\IPV6_ROUTE`, `NET\SOCKSTAT6`, `SYS\NET\IPV4\IP_DEFAULT_TTL`,
+    `IP_FORWARD`, `IP_LOCAL_PORT_RANGE`, `SYS\DEV\CDROM\INFO`,
+    `SYS\KERNEL\RANDOM\BOOT_ID` und `UUID`; nur AT-DOS: `NET\FIREWALL`
+    (Regeln mit Treffern). Bewusst nicht dabei ist, wozu AT-DOS nichts hat oder
+    nichts weiß: cgroups, Namensräume, PSI, NUMA, Slab, Softirqs, `kallsyms`,
+    `kcore`, `keys` und `scsi/scsi` (die Treiber melden keine Modellnamen)
   - nur AT-DOS: `TASKS` (gehaltene Sperren, Warten, ungenutzter
     Kernelstapel), `CACHE`, `KSEG` (Kernelsegmente mit Besitzer), `DRIVERS`,
     `BLKDEV`, `DRIVES`, `FILES` (Dateitabelle), `BOXES` (virtueller PIC,
@@ -1930,8 +1939,10 @@ Weiterarbeit der 286-Linie (freigegeben: `5.0` bis `5.8.2`, neueste: `v5.8.2`).
   Anders als bei Linux: `LOCKS` sind die Sperren des Kernels (keine
   Dateisperren), `FD`, `CWD` und `ROOT` sind Textdateien statt Links und
   Verzeichnissen, `major` ist die Nummer des Blockgeräts, und wofür AT-DOS
-  keine Zahl führt, steht 0. Der Code liegt in `\DOS\SYSTEM\PROCFS.BIN`
-  (Diskette 7) und wird nur mit `SET PROCFS=` geladen (rund 44 KB samt
+  keine Zahl führt, steht 0. `IO` zählt Dateizugriffe der FAPI-Programme, nicht
+  die der Programme in einer DOS-Box, und `write_bytes` bei dem, der den
+  Cache schreibt. Der Code liegt in `\DOS\SYSTEM\PROCFS.BIN`
+  (Diskette 7) und wird nur mit `SET PROCFS=` geladen (rund 56 KB samt
   Puffer); die Datei gehört zu genau einer `ATDOS.SYS`.
 
   Die Dateigröße steht wie bei Linux mit 0 im Verzeichnis. Programme der

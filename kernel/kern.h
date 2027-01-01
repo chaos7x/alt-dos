@@ -320,6 +320,12 @@ struct kufs {
     unsigned long recon;                /* neu verbunden                   */
     unsigned      info, max;            /* UFSI_*; laengster Auftrag (Takte) */
 };
+struct kpio {                           /* je Task, 32 Byte (6.10)        */
+    unsigned long rchar, wchar;         /* DosRead/DosWrite: Byte ...     */
+    unsigned long syscr, syscw;         /* ... und Aufrufe                */
+    unsigned long rdsec, wrsec;         /* Sektoren an die Treiber        */
+    unsigned long vol, invol;           /* Taskwechsel: wartet / verdraengt */
+};
 #define KST_BUF     3584
 #define PROF_SZ     65520u              /* PROFILE: 16380 x CS:IP, ~163 s   */
 struct kst {
@@ -340,6 +346,8 @@ struct kst {
     unsigned      count;                /* 1 = Laenge gefragt (OPEN)       */
     char          buf[KST_BUF];
     struct krsc   rsc[NKRSC];           /* nur waehrend des Erzeugens     */
+    struct kpio   io[NTASK];            /* je Task: IO, SCHEDSTAT, STATUS */
+    unsigned long bootid[4];            /* SYS\\KERNEL\\RANDOM, 0 = noch nie */
 };
 extern unsigned kst_sel;
 struct uslot {                          /* Netzlaufwerk (ufs.c)            */
@@ -353,6 +361,9 @@ extern struct uslot ufs_slot[NUFS];
 #define KST     ((struct kst __far *)MK_FP(kst_sel, 0))
 struct drv_req;
 void __far pf_disk(int d, struct drv_req *r, unsigned long t0);
+void __far pf_ctxt(void);               /* nur mit kst_sel: current gibt ab */
+void __far pf_born(int t);              /* ... Task t beginnt             */
+void __far pf_io(int wr, unsigned r);   /* ... DosRead/DosWrite fertig    */
 int __far procfs_boot(char *path, unsigned max);  /* cfgboot.c: P: oder C:\\PROC */
 unsigned long __far rtc_stamp(void);    /* Datum << 16 | Uhrzeit im FAT-Format */
 void __far rtc_user(unsigned long __far *p);    /* FAPI_GETDATETIME        */

@@ -7,6 +7,7 @@
  * das Format verlangt, steht dort 0.
  */
 #include "procfs.h"
+#include "vioint.h"
 #include "ipctab.h"
 #include "../include/usbddi.h"
 #include "../include/net.h"
@@ -1147,4 +1148,244 @@ void p_wchan(int t)                     /* worauf er wartet, 0 = auf nichts */
     else if (p->state == T_READY && t != current && p->wake > get_ticks()) P0("sleep");
     else P0("0");
     P0("\n");
+}
+
+/* ---- Abgleich mit Linux (6.10, 01.01.2027) ------------------------------- */
+unsigned __far ne_modname(int t, unsigned h, char *buf);    /* neload.c */
+static const char KS cflag[3][2] = { "C", "w", " " };   /* vorn, im Fenster */
+static const char KS cmode[2][10] = { " graphics", " lines" };
+static const char KS fwt[8][6] = { "ALLOW", "DENY", "in ", "out", "tcp", "udp", "icmp", "any" };
+
+void p_exe(int t)                       /* voller Pfad, Box: nur der Name */
+{
+    char buf[IFS_PATHLEN];
+    if (!task[t].v86 && !ne_modname(PR(t), 0, buf)) PF("%s\n", buf);
+    else PF("%s\n", task[t].name);
+}
+
+/* Linux zaehlt geschriebene Bytes beim Aendern des Caches, hier zaehlt, wer
+   den Auftrag an den Treiber ausloest */
+static void iosum(int t, int all)
+{
+    struct kpio s;
+    struct kpio __far *q;
+    int i;
+    s.rchar = s.wchar = s.syscr = s.syscw = s.rdsec = s.wrsec = 0;
+    for (i = 0; i < NTASK; i++) {
+        if (i != t && (!all || task[i].state == T_FREE || PR(i) != PR(t)))
+            continue;
+        q = &K->io[i];
+        s.rchar += q->rchar;
+        s.wchar += q->wchar;
+        s.syscr += q->syscr;
+        s.syscw += q->syscw;
+        s.rdsec += q->rdsec;
+        s.wrsec += q->wrsec;
+    }
+    PF("rchar: %lu\nwchar: %lu\nsyscr: %lu\nsyscw: %lu\n", s.rchar, s.wchar, s.syscr, s.syscw);
+    PF("read_bytes: %lu\nwrite_bytes: %lu\ncancelled_write_bytes: 0\n", s.rdsec << 9, s.wrsec << 9);
+}
+void p_io(int t)  { iosum(t, 1); }
+void p_tio(int t) { iosum(t, 0); }
+
+void p_sched(int t)                     /* ns gerechnet, ns gewartet (zaehlt
+                                           niemand), Zeitscheiben         */
+{
+    if (task[t].cpu) PF("%lu0000000", task[t].cpu);     /* Takt 10 ms     */
+    else P0("0");
+    PF(" 0 %lu\n", K->io[t].vol + K->io[t].invol);
+}
+
+void p_smaps(int t)
+{
+    struct pmem m;
+    pmem(t, &m);
+    PF("Rss:            %8lu kB\nShared:         %8lu kB\nAnonymous:      %8lu kB\nSwap:           %8lu kB\n",
+       m.in << 2, m.shr << 2, m.in << 2, m.out << 2);
+}
+
+void p_childr(int t)
+{
+    int i;
+    for (i = 0; i < NTASK; i++)
+        if (alive(i) && task[i].parent == t)
+            PF("%d ", i);
+    P0("\n");
+}
+
+void g_consoles(void)                   /* Sitzungen: Zeilen, vorn, Titel */
+{
+    int i;
+    for (i = 0; i < NSES; i++) {
+        struct session *s = &ses[i];
+        if (!s->used)
+            continue;
+        PF("con%-3d -WU (E%S%S  ) 3:%-2d ", i, i == fg ? CSP(cflag[0]) : CSP(cflag[2]),
+           s->wtask >= 0 ? CSP(cflag[1]) : CSP(cflag[2]), i);
+        PF("%2u%S %s\n", s->lines, s->gfx || s->vmode ? CSP(cmode[0]) : CSP(cmode[1]), s->title);
+    }
+}
+
+void g_ttydrv(void)
+{
+    unsigned i;
+    P0("console              CON         3 0-");
+    PF("%u console\n", NSES - 1);
+    for (i = 0; i < 4; i++)
+        if (bios_ports[i])
+            PF("serial               COM%u        8 %u serial\n", i + 1, i);
+    for (i = 4; i < 9; i++)
+        if (comx_ok(i))
+            PF("driver               COM%u        8 %u serial\n", i + 1, i);
+}
+
+void g_cdinfo(void)                     /* eine Zeile je Laufwerk statt Spalten */
+{
+    int b, d, n = 0;
+    P0("CD-ROM information\n\n");
+    for (b = 0; b < nblk; b++) {
+        if (blk[b].bsize != 2048 || blk[b].drv < 0)
+            continue;
+        PF("drive name:\t\tblk%d\ndrive:\t\t\t", b);
+        for (d = 0; d < NDRIVE; d++)
+            if ((vol[d].present || vol[d].used) && vol[d].blk == b)
+                PF("%c: ", 'A' + d);
+        PF("\ndriver:\t\t\t%s, unit %u\nmedium:\t\t\t", drv[blk[b].drv].name, blk[b].unit);
+        for (d = 0; d < NVOL; d++)
+            if (vol[d].used && vol[d].blk == b)
+                break;
+        if (d < NVOL) P0("mounted\n\n"); else P0("not read\n\n");
+        n++;
+    }
+    if (!n) P0("no drives\n");
+}
+
+/* Werte, die in net/ feststehen (ip.h TTL, sock.h eph) */
+void g_ttl(void)   { P0("64\n"); }
+void g_zero(void)  { P0("0\n"); }
+void g_ports(void) { P0("49152\t65535\n"); }
+
+/* aus dem Zufallspool, dazu Zeit und Zaehler (der Pool aendert sich nur mit
+   Interrupts), verruehrt - der Pool selbst steht nicht da */
+static void mkid(unsigned long __far *v)
+{
+    unsigned long x = get_ticks() ^ (++K->ser << 16);
+    unsigned i;
+    for (i = 0; i < 16; i++) {
+        x ^= ent_pool[i & 7];
+        x ^= x << 13;
+        x ^= x >> 17;
+        x ^= x << 5;
+        x += (i & 7) + 0x9E3779B9UL;
+        if (i >= 12)
+            v[i - 12] = x;
+    }
+    v[1] = (v[1] & 0xFFFF0FFFUL) | 0x4000;      /* Version 4, zufaellig   */
+    v[2] = (v[2] & 0x3FFFFFFFUL) | 0x80000000UL;
+}
+static void putid(unsigned long __far *v)
+{
+    PF("%08lx-%04x-%04x-", v[0], (unsigned)(v[1] >> 16), (unsigned)v[1]);
+    PF("%04x-%04x%08lx\n", (unsigned)(v[2] >> 16), (unsigned)v[2], v[3]);
+}
+void g_bootid(void)
+{
+    if (!K->bootid[2])
+        mkid(K->bootid);
+    putid(K->bootid);
+}
+void g_uuid(void)                       /* je Lesen neu (je Fenster eine) */
+{
+    unsigned long v[4];
+    mkid(v);
+    putid(v);
+}
+
+static void hex16(const unsigned char *a, unsigned plen)    /* ab plen 0  */
+{
+    unsigned b, l = plen;
+    for (b = 0; b < 16; b++) {
+        PF("%02x", a[b] & (l >= 8 ? 0xFF : (0xFF00u >> l) & 0xFF));
+        l -= l >= 8 ? 8 : l;
+    }
+}
+
+/* Ziel, Laenge, Quelle, Laenge, naechster Halt, Metrik, refs, use, Flags */
+void n_route6(void)
+{
+    struct fapi_netif n;
+    unsigned char z[16];
+    unsigned i, k;
+    for (k = 0; k < 16; k++)
+        z[k] = 0;
+    for (i = 0; ifinfo(&n, i); i++) {
+        for (k = 0; k < n.naddr && k < NET_MAXADDR; k++) {
+            if (isv4(n.addr[k].a))
+                continue;
+            hex16(n.addr[k].a, n.addr[k].plen);
+            PF(" %02x ", n.addr[k].plen);
+            hex16(z, 0);
+            P0(" 00 ");
+            hex16(z, 0);
+            PF(" 00000100 00000001 00000000 00000001     eth%u\n", i);
+        }
+        for (k = 0; k < 16 && !n.gw6[k]; k++)
+            ;
+        if (k == 16)
+            continue;
+        hex16(z, 0);
+        P0(" 00 ");
+        hex16(z, 0);
+        P0(" 00 ");
+        hex16(n.gw6, 128);
+        PF(" 00000400 00000001 00000000 00000003     eth%u\n", i);
+    }
+}
+
+void n_sockst6(void)
+{
+    struct fapi_sockinfo s;
+    unsigned i, t = 0, u = 0;
+    for (i = 0; sock(&s, i); i++) {
+        if (s.family != AF_INET6 || isv4(s.laddr))
+            continue;
+        if (s.type == SOCK_DGRAM) u++;
+        else if (s.type == SOCK_STREAM) t++;
+    }
+    PF("TCP6: inuse %u\nUDP6: inuse %u\n", t, u);
+}
+
+void n_fw(void)                         /* nur AT-DOS: wie FIREWALL       */
+{
+    struct fapi_fwctl w;
+    unsigned i, k;
+    for (i = 0; ; i++) {
+        w.op = FW_GET;
+        w.idx = i;
+        if (net_fapi(KDATA, NET_FWCTL, (unsigned)&w, sizeof(w)))
+            return;
+        if (!i) {
+            PF("firewall: %S  log: %S  outbound default: %S\n", w.on ? CSP(yes) : CSP(no),
+               w.log ? CSP(yes) : CSP(no), w.opol ? CSP(fwt[1]) : CSP(fwt[0]));
+            PF("dropped: %lu  passed by rule: %lu  rules: %u of %u\n", w.drop, w.pass,
+               w.nrules, w.maxrules);
+            P0("Nr Dir Action Hits       Program       Proto Ports       Net\n");
+        }
+        if (i >= w.nrules)
+            return;
+        PF("%2u %S %-6S %-10lu %-13s ", i, w.r.flags & FWR_OUT ? CSP(fwt[3]) : CSP(fwt[2]),
+           w.r.flags & FWR_DENY ? CSP(fwt[1]) : CSP(fwt[0]), w.r.hits, w.r.prog);
+        PF("%-5S ", w.r.proto == FWP_TCP ? CSP(fwt[4]) : w.r.proto == FWP_UDP ? CSP(fwt[5]) :
+           w.r.proto == FWP_ICMP ? CSP(fwt[6]) : CSP(fwt[7]));
+        PF("%5u-%-5u ", w.r.lo, w.r.hi);
+        if (w.r.flags & FWR_LOCAL) P0("local");
+        else if (!w.r.plen) P0("any");
+        else {
+            ipaddr(w.r.net);
+            k = isv4(w.r.net) ? w.r.plen - 96 : w.r.plen;
+            PF("/%u", k);
+        }
+        if (w.r.flags & FWR_GPO) P0(" (policy)");
+        P0("\n");
+    }
 }

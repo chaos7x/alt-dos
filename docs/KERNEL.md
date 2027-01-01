@@ -213,6 +213,13 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   PROCFS); Dialekt, Signatur und neu aufgebaute Verbindungen meldet der Dienst
   in `shortn` seiner Antwort (`UFSI_*`). Geprüft in QEMU (1 % Verlust,
   Verschlüsselung, Abbruch, ohne Netz) und 86Box (P3B-F, RTL8139).
+  Abgleich mit Linux (6.10, 01.01.2027): Zähler je Task in `kst.io[]` (`struct
+  kpio`, 32 Byte je Platz): `pf_io` nach DosRead/DosWrite in `fapi_dispatch`,
+  `pf_ctxt` beim Taskwechsel (freiwillig = er wartet, sonst verdrängt),
+  `pf_disk` für die Sektoren, `pf_born` setzt sie zurück. Alle vier liegen in
+  PROCFS.BIN und werden nur mit `kst_sel` gerufen. `struct kst` ist damit drei
+  Seiten groß. Geprüft in QEMU (4, 16, 64 MB, ohne Netz, Oberfläche) und 86Box
+  (386DX/40 4 MB NE2000, P3B-F RTL8139).
   Lehre: Strukturen auf dem Kernelstapel dürfen als KDATA:Offset an
   `net_fapi`, `dev_ioctl` und `of_list` gehen (SS = DS).
   Geprüft QEMU (2, 4, 8, 16, 32 MB, IDE, RTL8139, USB, DOS-Box, GUI,
