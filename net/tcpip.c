@@ -640,16 +640,17 @@ static unsigned pg_new(unsigned ms)
 static void icmp_in(int i, fp f, unsigned len, unsigned hl)
 {
     fp m = f + 14 + hl;
-    unsigned ml = G16(f + 16) - hl, k, id, seq;
+    unsigned ml = G16(f + 16) - hl, k, id, seq; /* ip4_in: passt in len */
     CNT(NST_ICMP + NST_ICIN);
-    if (ml + 14 + hl > len || ml < 8 || csum(csum_add(0, m, ml))) {
+    (void)len;
+    if (ml < 8 || csum(csum_add(0, m, ml))) {
         CNT(NST_ICMP + NST_ICINERR);
         return;
     }
     if (m[0] == 0 || m[0] == 3 || m[0] == 8 || m[0] == 11)
         nst[NST_ICMP + (m[0] == 0 ? NST_ICINREP : m[0] == 3 ? NST_ICINDEST :
                         m[0] == 8 ? NST_ICINECHO : NST_ICINTIME)]++;
-    if (m[0] == 8 && ml <= sizeof(txb) - 34) {  /* Echo-Anfrage: antworten,
+    if (m[0] == 8 && ml <= 1480) {  /* Echo-Anfrage: antworten (ein Rahmen),
                                        mit Firewall nur im eigenen Netz  */
         unsigned char src[16];
         if (f[30] == 255 && f[31] == 255 && f[32] == 255 && f[33] == 255)
@@ -803,6 +804,8 @@ static void dhcp_in(int i, fp d, unsigned dl)
         }
         o += 2 + l;
     }
+    if (lease < 60)                     /* 0 hiesse Dauerfeuer von Anfragen */
+        lease = 60;
     if (type == 2 && n->dstate == D_DISCOVER && dhcp_sane(d + 16)) {   /* OFFER */
         cpy(n->doffer, d + 16, 4);
         cpy(n->dsrv, srv, 4);
@@ -878,6 +881,7 @@ static void dhcp_tick(int i)
 static signed char ra_b = -1;           /* erster Block, -1 = frei         */
 static unsigned char ra_key[37];        /* Absender, Ziel, Kennung, Proto  */
 static unsigned ra_tot, ra_have;        /* Laenge (0 = Ende unbekannt), da */
+static unsigned ra_max;                 /* so weit reichen die Stuecke     */
 static unsigned long ra_t;
 static unsigned char ra_map[RA_MAX / 64 + 1];  /* je 8 Byte ein Bit      */
 
@@ -915,7 +919,7 @@ static fp ra_add(const unsigned char __far *key, fp h, unsigned off, fp d, unsig
         blk_used |= 3u << k;
         ra_b = (signed char)k;
         cpy(ra_key, key, 37);
-        ra_tot = ra_have = 0;
+        ra_tot = ra_have = ra_max = 0;
         ra_t = secs;
         zero(ra_map, sizeof(ra_map));
     }
@@ -925,7 +929,9 @@ static fp ra_add(const unsigned char __far *key, fp h, unsigned off, fp d, unsig
             goto bad;
         ra_tot = off + n;
     }
-    if (ra_tot && off + n > ra_tot)
+    if (off + n > ra_max)
+        ra_max = off + n;
+    if (ra_tot && ra_max > ra_tot)      /* auch ein frueheres Stueck       */
         goto bad;
     a = off >> 3;
     e = (off + n + 7) >> 3;
@@ -966,7 +972,7 @@ static void ip4_in(int i, fp f, unsigned len)
     CNT(NST_IP + NST_IN);
     tl = G16(f + 16);
     if (len < 34 || (f[14] >> 4) != 4 || hl < 20 || len < 14 + hl ||
-        tl < hl || 14 + tl > len || csum(csum_add(0, f + 14, hl)) ||
+        tl < hl || tl > len - 14 || csum(csum_add(0, f + 14, hl)) ||
         hl != 20) {                     /* IP-Optionen (Source-Route ...): */
         CNT(NST_IP + NST_HDRERR);       /* gar nicht erst ansehen          */
         return;
@@ -1170,6 +1176,7 @@ static unsigned e_run(void __far *v)    /* Nachlauf                      */
 {
     struct net_run __far *r = v;
     int i;
+    unsigned lim = nslot;
     now = r->ticks;
     while (now - sec_base >= 100) {
         sec_base += 100;
@@ -1181,7 +1188,7 @@ static unsigned e_run(void __far *v)    /* Nachlauf                      */
             nc.cmd = NC_POLL;
             devhlp(DH_NETCTL, 0, (unsigned)&nc, 0);
         }
-    while (rtail != rhead) {
+    while (rtail != rhead && lim--) {   /* begrenzt: auch bei Dauerfeuer  */
         unsigned t = rtail, n;
         unsigned char c;
         fp f = slot_at(t);
@@ -1207,6 +1214,8 @@ static unsigned e_run(void __far *v)    /* Nachlauf                      */
             nd_tick(i);
         }
     tx_uncork();
+    if (rtail != rhead)                 /* kommen die Programme dran      */
+        devhlp(DH_NETKICK, 0, 0, 0);
     return 1;                           /* je Takt wieder                */
 }
 

@@ -1843,6 +1843,34 @@ DC) und Testserver mit verfälschten Antworten:
   `Cookie` nicht mit. FTP verbindet passiv immer mit der Adresse der
   Steuerverbindung.
 
+## Durchsicht von TCPIP.SYS (6.10, 01.01.2027)
+
+Der ganze Stapel (`net/`), der Empfangsweg von VMXNET3.SYS und die Vermittlung
+im Kernel (`kernel/net.c`) auf Fehler und auf Verhalten bei kaputten Paketen
+gelesen. Behoben, nur Fehler, keine neuen Funktionen:
+
+- **Längen**: Angaben in IPv4-Köpfen, DHCPv6- und Nachbar-Optionen werden über
+  den Abstand zum Ende geprüft, nicht mehr über eine 16-Bit-Summe, die
+  überlaufen kann (`nd_fit`).
+- **Zusammensetzen**: Widersprechen sich Bruchstücke über das Ende des
+  Datagramms, wird es verworfen (`ra_max`).
+- **TCP**: Ein ACK für nie Gesendetes und Daten hinter dem Fenster zählen nicht
+  mehr, die Gegenseite bekommt nur ein ACK (RFC 793, RFC 5961). War das Ende
+  einer Übertragung verloren und wurde nachgesendet, schickte der Stapel nach
+  der Bestätigung ein zweites FIN mit falscher Nummer und hielt den Socket bis
+  zum Ablauf der Wiederholungen fest (`finsent`). SACK-Angaben in einem
+  teilweise schon bekannten Segment las er an der falschen Stelle.
+- **Dauerlast**: Der Nachlauf nimmt höchstens einen Ring voll Rahmen je Durchgang
+  und lässt dann die Programme weiterlaufen.
+- **Kleineres**: PING-Antworten bleiben in einem Rahmen; DHCP-Laufzeiten unter
+  60 s gelten als 60 s; BIND und CONNECT auf eine bestehende Verbindung ändern
+  deren Adressen nicht mehr.
+
+Geprüft in QEMU: eigene Gegenstelle mit gestörten Rahmen (alt gegen neu, danach
+6.000 zufällige Rahmen), 12 MB vom und zum Netzlaufwerk mit VMXNET3 (64 MB) und
+RTL8139 (8 MB), auch mit 1 % Verlust: alle Dateien gleich, Tempo wie vorher.
+TCPIP.SYS belegt 64.760 von 65.536 Byte, mehr passt dort kaum noch hinein.
+
 ## Schreiben auf Netzlaufwerke: Warten auf das ACK (30.12.2026)
 
 Vom Nutzer gemeldet: `COPY` von 11 MB nach N: dauerte anderthalb Minuten, der
