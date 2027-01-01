@@ -498,21 +498,26 @@ static int in_rx(unsigned o, u32 n)
 static struct {
     u32      pos, id;
     unsigned len, t;
-    u8       h, state;
+    u8       s, state;                  /* Folge                          */
 } ra[RA_N];
 static unsigned ra_sg[RA_N / 4];        /* je vier Stuecke                */
 static unsigned ra_max;                 /* so viele werden benutzt, 0 = noch
                                            nicht entschieden              */
-static unsigned ra_run;                 /* wie oft fortlaufend            */
-#define RSEG(k) ra_sg[(k) >> 2]
-#define ROFF(k) (((k) & 3) * CHUNK)
-static unsigned ra_cap = RA_N;          /* so weit voraus: ein Film holt seine
+/* Folgen: ein Film liest Bild, Ton und Tabellen an verschiedenen Stellen
+   abwechselnd, ein zweites Programm eine andere Datei */
+#define RA_S    4
+static struct {
+    u32      end, nx;                   /* erwartete Stelle, naechste Anfrage */
+    unsigned hi, run, cap, t;           /* Stelle / 4 GB; wie oft fortlaufend;
+                                           so weit voraus: ein Film holt seine
                                            Daten langsam, 28 Stuecke waeren
                                            zu alt, bis sie drankommen      */
-static u8 ra_h;                         /* Handle der Folge               */
-static u32 ra_nx, ra_end;               /* naechste Anfrage, erwartete Stelle */
+    u8       h;                         /* Handle                          */
+} rs[RA_S];
+static unsigned ra_c;                   /* die Folge des letzten Auftrags  */
+#define RSEG(k) ra_sg[(k) >> 2]
+#define ROFF(k) (((k) & 3) * CHUNK)
 static u32 szl, szh;                    /* c_open: Groesse unten, oben     */
-static unsigned ra_hi;                  /* Folge: Stelle / 4 GB            */
 static u32 hsz[32];                     /* Groesse je Handle (Oeffnen)    */
 
 /* Platz fuer Stueck k -> 0 kein Speicher */
@@ -527,20 +532,28 @@ static unsigned ra_mem(unsigned k)
     return RSEG(k);
 }
 
-static void ra_drop(void)
+static void ra_drops(unsigned f)        /* Folge f verwerfen              */
 {
     unsigned k;
     for (k = 0; k < RA_N; k++)
-        ra[k].state = ra[k].state == RS_SENT || ra[k].state == RS_VOID ? RS_VOID : RS_FREE;
-    ra_run = 0;
+        if (ra[k].s == f)
+            ra[k].state = ra[k].state == RS_SENT || ra[k].state == RS_VOID ? RS_VOID : RS_FREE;
+    rs[f].run = 0;
+}
+
+static void ra_drop(void)
+{
+    unsigned f;
+    for (f = 0; f < RA_S; f++)
+        ra_drops(f);
 }
 
 static void ra_reset(void)              /* neue Verbindung                */
 {
     unsigned k;
+    ra_drop();
     for (k = 0; k < RA_N; k++)
         ra[k].state = RS_FREE;
-    ra_run = 0;
 }
 
 /* Antwort id (Status st) in rx ist nicht die erwartete -> 1 abgelegt */
@@ -2171,7 +2184,7 @@ static int read_send(u32 pos, unsigned n)       /* READ auf fid            */
     BODY[2] = 0x50;
     put32(BODY + 4, n);
     put32(BODY + 8, pos);
-    BODY[12] = (u8)ra_hi;
+    BODY[12] = (u8)rs[ra_c].hi;
     cr_cpy(BODY + 16, fid, 16);
     return smb_send(C_READ, 49);
 }
@@ -2180,37 +2193,50 @@ static int read_send(u32 pos, unsigned n)       /* READ auf fid            */
    auch wenn sie vorausgelesen war -> NT-Status */
 static u32 ra_read(unsigned hd, u32 pos, unsigned n)
 {
-    unsigned k;
+    unsigned k, f, a, now = (unsigned)DosQTicks();
     u32 st;
-    ra_run = ra_run && hd == ra_h && pos == ra_end && rq.n == ra_hi ? ra_run + 1 : 1;
-    if (ra_run == 1) {
-        ra_drop();
-        ra_run = 1;
-        ra_h = (u8)hd;
-        ra_hi = rq.n;
-        ra_nx = pos + n;
-    }
-    ra_end = pos + n;
-    if (ra_end < n)                     /* 4-GB-Grenze: neue Folge danach */
-        ra_run = 0;
-    for (k = 0; k < RA_N; k++)
-        if ((ra[k].state == RS_SENT || ra[k].state == RS_HERE) && ra[k].h == hd &&
-            ra[k].pos == pos)
+    for (f = 0; f < RA_S; f++)          /* geht eine Folge weiter?        */
+        if (rs[f].run && rs[f].h == hd && rs[f].hi == rq.n && rs[f].end == pos)
             break;
+    for (k = 0; k < RA_N; k++)
+        if ((ra[k].state == RS_SENT || ra[k].state == RS_HERE) && ra[k].pos == pos &&
+            rs[ra[k].s].h == hd && rs[ra[k].s].hi == rq.n) {
+            f = ra[k].s;                /* auch mit einem Sprung nach vorn */
+            break;
+        }
+    if (f == RA_S) {                    /* neue: statt der aeltesten      */
+        for (a = f = 0; a < RA_S; a++)
+            if (!rs[a].run || (rs[f].run && now - rs[a].t > now - rs[f].t))
+                f = a;
+        ra_drops(f);
+        rs[f].h = (u8)hd;
+        rs[f].hi = rq.n;
+        rs[f].nx = pos + n;
+        rs[f].cap = RA_N;
+    } else
+        for (a = 0; a < RA_N; a++)      /* uebersprungen                  */
+            if (ra[a].s == f && ra[a].pos < pos && ra[a].state != RS_FREE)
+                ra[a].state = ra[a].state == RS_HERE ? RS_FREE : RS_VOID;
+    ra_c = f;
+    rs[f].run++;
+    rs[f].t = now;
+    rs[f].end = pos + n;
     if (k < RA_N) {
-        st = (unsigned)DosQTicks() - ra[k].t;
-        if ((unsigned)st < RA_OLD / 4)
-            ra_cap += ra_cap < RA_N;
-        else if ((unsigned)st > RA_OLD / 2)
-            ra_cap -= ra_cap > 2;
+        a = now - ra[k].t;
+        if (a < RA_OLD / 4)
+            rs[f].cap += rs[f].cap < RA_N;
+        else if (a > RA_OLD / 2)
+            rs[f].cap -= rs[f].cap > 2;
+        if (n != CHUNK || a >= RA_OLD) {
+            rs[f].cap = (rs[f].cap >> 1) + 1;
+            ra_drops(f);
+            k = RA_N;
+            rs[f].run = 1;
+            rs[f].nx = pos + n;
+        }
     }
-    if (k < RA_N && (n != CHUNK || (unsigned)st >= RA_OLD)) {
-        ra_cap = (ra_cap >> 1) + 1;
-        ra_drop();
-        k = RA_N;
-        ra_run = 1;
-        ra_nx = pos + n;
-    }
+    if (rs[f].end < n)                  /* 4-GB-Grenze: neue Folge danach */
+        rs[f].run = 0;
     if (k < RA_N && ra[k].state == RS_HERE) {
         FROMF(rx + 80, RSEG(k), ROFF(k), ra[k].len);
         RB[2] = 80;
@@ -2225,33 +2251,48 @@ static u32 ra_read(unsigned hd, u32 pos, unsigned n)
         if (lost || !st || st == S_EOF)
             return st;
     }
-    if (ra_nx - pos < n)
-        ra_nx = pos + n;                /* war schon verworfen            */
+    if (rs[f].nx - pos < n)
+        rs[f].nx = pos + n;             /* war schon verworfen            */
     return read_send(pos, n) ? 0xFFFFFFFFUL : smb_recv(C_READ, msgid - 1);
 }
 
 /* nach der Antwort: die naechsten READ schon losschicken (fid steht noch) */
 static void ra_more(void)
 {
-    unsigned k, d = ra_run < 2 ? 0 : ra_run - 1;
-    if (d > ra_cap)
-        d = ra_cap;
-    for (k = 0; k < RA_N; k++)
-        if (ra[k].state != RS_FREE && d)
+    unsigned k, f = ra_c, d, m = 0, fr = 0, now = (unsigned)DosQTicks();
+    for (k = 0; k < RA_S; k++)          /* teilen: wer las zuletzt auch?  */
+        m += rs[k].run > 1 && now - rs[k].t < 25;
+    m = m > 1 ? ra_max / m : ra_max;
+    d = rs[f].run < 2 ? 0 : rs[f].run - 1;
+    if (d > rs[f].cap)
+        d = rs[f].cap;
+    if (d > m)
+        d = m;
+    for (k = 0; k < RA_N; k++) {
+        if (ra[k].state == RS_HERE && now - ra[k].t >= RA_OLD)
+            ra[k].state = RS_FREE;      /* holt keiner mehr               */
+        if (ra[k].state == RS_FREE)
+            fr += k < ra_max;
+        else if (ra[k].s == f && d)
             d--;
+    }
+    if (d > fr)                         /* Platz: was gerade ruht, weg    */
+        for (k = 0; k < RA_S; k++)
+            if (now - rs[k].t >= 25)
+                ra_drops(k);
     for (k = 0; k < ra_max && d; k++) {
         if (ra[k].state != RS_FREE)
             continue;
-        if (cred < 3 || ra_nx >= hsz[ra_h - 1] || ra_nx > 0xFFFF0000UL)
+        if (cred < 3 || rs[f].nx >= hsz[rs[f].h - 1] || rs[f].nx > 0xFFFF0000UL)
             return;
-        if (read_send(ra_nx, CHUNK))
+        if (read_send(rs[f].nx, CHUNK))
             return;                     /* merkt der naechste Auftrag     */
         ra[k].id = msgid - 1;
-        ra[k].pos = ra_nx;
-        ra[k].t = (unsigned)DosQTicks();
-        ra[k].h = ra_h;
+        ra[k].pos = rs[f].nx;
+        ra[k].t = now;
+        ra[k].s = (u8)f;
         ra[k].state = RS_SENT;
-        ra_nx += CHUNK;
+        rs[f].nx += CHUNK;
         d--;
     }
 }

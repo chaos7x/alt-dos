@@ -86,6 +86,22 @@ static char *next_word(char *p)
     return skip(p);
 }
 
+/* Ziffern d[0..n-1] rechtsbuendig in w Zeichen, mit Tausenderpunkten */
+static void put_dig(const char *d, int n, int w, int dots)
+{
+    char o[28];
+    int i, k = 0;
+    for (i = 0; i < n; i++) {
+        o[k++] = d[i];
+        if (dots && (n - i - 1) % 3 == 0 && i != n - 1)
+            o[k++] = ctry.th;               /* Tausender nach COUNTRY=  */
+    }
+    o[k] = 0;
+    for (i = k; i < w; i++)
+        putc(' ');
+    puts(o);
+}
+
 /* Zahl rechtsbuendig in w Zeichen ausgeben, mit oder ohne Tausenderpunkte */
 static void put_numx(unsigned long v, int w, int dots)
 {
@@ -93,8 +109,8 @@ static void put_numx(unsigned long v, int w, int dots)
         1000000000UL, 100000000UL, 10000000UL, 1000000UL, 100000UL,
         10000UL, 1000UL, 100UL, 10UL, 1UL
     };
-    char d[14], o[14];
-    int i, n = 0, k = 0, started = 0;
+    char d[10];
+    int i, n = 0, started = 0;
 
     for (i = 0; i < 10; i++) {                  /* ohne Langdivision    */
         char c = '0';
@@ -107,15 +123,36 @@ static void put_numx(unsigned long v, int w, int dots)
             started = 1;
         }
     }
-    for (i = 0; i < n; i++) {
-        o[k++] = d[i];
-        if (dots && (n - i - 1) % 3 == 0 && i != n - 1)
-            o[k++] = ctry.th;               /* Tausender nach COUNTRY=  */
+    put_dig(d, n, w, dots);
+}
+
+/* dasselbe mit 64 Bit: Dateien ueber 4 GB */
+static void put_num2(unsigned long hi, unsigned long lo, int w)
+{
+    char d[20], c;
+    int i, b;
+    if (!hi) {
+        put_numx(lo, w, 1);
+        return;
     }
-    o[k] = 0;
-    for (i = k; i < w; i++)
-        putc(' ');
-    puts(o);
+    for (i = 0; i < 20; i++)
+        d[i] = 0;
+    for (b = 0; b < 64; b++) {              /* d = d * 2 + oberstes Bit */
+        c = (char)((hi & 0x80000000UL) != 0);
+        hi = hi << 1 | (lo >> 31);
+        lo <<= 1;
+        for (i = 19; i >= 0; i--) {
+            d[i] = (char)(d[i] * 2 + c);
+            c = (char)(d[i] > 9);
+            if (c)
+                d[i] -= 10;
+        }
+    }
+    for (i = 0; !d[i]; i++)
+        ;
+    for (b = i; b < 20; b++)
+        d[b] += '0';
+    put_dig(d + i, 20 - i, w, 1);
 }
 
 #define put_num(v, w) put_numx((v), (w), 1)
@@ -1239,6 +1276,30 @@ static int link_at(const char *adir, const char *name)
     return DosReadLink(p, cbuf) == 0;
 }
 
+static unsigned long fs2[2];                /* Groesse, mal 4 GB       */
+
+/* Der Eintrag sagt FFFFFFFFh (ueber 4 GB): die echte Groesse nennt die
+   offene Datei, wo das Dateisystem sie kennt (Netzlaufwerke) -> fs2 */
+static void size2(const char *adir, const char *name)
+{
+    char *p = cbuf + FAPI_PATHLEN;
+    static unsigned long q[2];
+    unsigned h;
+    scopy(p, adir, FAPI_PATHLEN);
+    if (slen(p) > 3)
+        scat(p, "\\", FAPI_PATHLEN);
+    scat(p, name, FAPI_PATHLEN);
+    h = DosOpen(p);
+    if (FAPI_FAILED(h))
+        return;
+    q[0] = q[1] = 0;
+    if (!FAPI_FAILED(DosSetFilePtrL(h, q, 2))) {
+        fs2[0] = q[0];
+        fs2[1] = q[1];
+    }
+    DosClose(h);
+}
+
 /* "nicht bereit": Diskette, CD oder Wechselplatte? (Laufwerk d) */
 static void not_ready_d(unsigned d)
 {
@@ -1396,7 +1457,7 @@ static void ds_get(unsigned k, struct fapi_dirent *e, const char *dir)
 static struct fapi_dirent e;
 static char pat[FAPI_PATHLEN], adir[FAPI_PATHLEN];
 static unsigned want, nowant, wcol, dl_files, dl_dirs;
-static unsigned long dl_total;
+static unsigned long dl_total, dl_toth;     /* Bytes, mal 4 GB         */
 static int all, page, lines, bare, wide, dl_sub, lower;
 
 /* Zeilenende; DIR /P haelt nach jeder Bildschirmseite an */
@@ -1416,7 +1477,7 @@ static void dir_one(const char *d)
     unsigned n, pass, jd;
     int sorted = 0, shown = 0;
     dl_files = dl_dirs = 0;
-    dl_total = 0;
+    dl_total = dl_toth = 0;
     dir_abs(d, adir);
     if (ds_ord[0]) {                    /* DIR /O: sammeln, sortieren     */
         if (!ds_sel) {
@@ -1477,8 +1538,14 @@ static void dir_one(const char *d)
             dl_dirs++;
         else {
             dl_files++;
-            if (!(e.attr & DIRA_LINK))
-                dl_total += e.size;
+            fs2[0] = e.size;
+            fs2[1] = 0;
+            if (e.size == 0xFFFFFFFFUL && !(e.attr & DIRA_LINK))
+                size2(adir, e.name);
+            if (!(e.attr & DIRA_LINK)) {
+                dl_total += fs2[0];
+                dl_toth += fs2[1] + (dl_total < fs2[0]);
+            }
         }
         if (bare) {                             /* DIR /B                */
             if (e.name[0] == '.' && (!e.name[1] || (e.name[1] == '.' && !e.name[2])))
@@ -1537,7 +1604,7 @@ static void dir_one(const char *d)
         else if (e.attr & DIRA_LINK)
             puts("    <SYMLINK>     ");
         else
-            put_num(e.size, 18);
+            put_num2(fs2[1], fs2[0], 18);
         putc(' ');
         puts(e.name);
         if (jd) {                               /* Ziel wie bei Windows  */
@@ -1564,7 +1631,7 @@ static void dir_one(const char *d)
             puts("\n");
         put_num(dl_files, 16);
         puts(" Datei(en),");
-        put_num(dl_total, 15);
+        put_num2(dl_toth, dl_total, 15);
         puts(" Bytes\n");
         lines += 2;
     }
@@ -1756,7 +1823,7 @@ static void cmd_dir(char *arg)
         static char sp[FAPI_PATHLEN];
         static unsigned stk;
         unsigned depth = 0, top = 0, k;
-        unsigned long tf = 0, td = 0, tb = 0;
+        unsigned long tf = 0, td = 0, tb = 0, th;
         char __far *m;
         if (!stk) {
             stk = DosAllocSeg(0);
@@ -1770,6 +1837,7 @@ static void cmd_dir(char *arg)
         dir_one(sp);                            /* Anfang                 */
         tf = dl_files;
         tb = dl_total;
+        th = dl_toth;
         td = dl_dirs;
         for (k = 0; sp[k]; k++)
             m[k] = sp[k];
@@ -1800,6 +1868,7 @@ static void cmd_dir(char *arg)
             dir_one(sp);
             tf += dl_files;
             tb += dl_total;
+            th += dl_toth + (tb < dl_total);
             td += dl_dirs;
             fr[depth] = top;
             fn[depth] = 0;
@@ -1817,6 +1886,7 @@ static void cmd_dir(char *arg)
         puts("\n     Anzahl angezeigter Dateien:\n");
         dl_files = (unsigned)tf;
         dl_total = tb;
+        dl_toth = th;
         dl_dirs = (unsigned)td;
     } else {
         dir_one(dir[0] ? dir : "");
@@ -1832,7 +1902,7 @@ static void cmd_dir(char *arg)
     }
     put_num(dl_files, 16);
     puts(" Datei(en),");
-    put_num(dl_total, 15);
+    put_num2(dl_toth, dl_total, 15);
     puts(" Bytes\n");
     put_num(dl_dirs, 16);
     puts(" Verzeichnis(se),");

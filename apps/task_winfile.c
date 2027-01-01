@@ -201,6 +201,10 @@ static void fmtnum(char *d, DWORD v)
     static const DWORD p10[] = { 1000000000UL, 100000000UL, 10000000UL, 1000000UL,
                                  100000UL, 10000UL, 1000UL, 100UL, 10UL, 1UL };
     short i, any = 0, k = 0;
+    if (v == 0xFFFFFFFFUL) {                    /* mehr sagt der Eintrag nicht */
+        scopy(d, "> 4 GB", 8);
+        return;
+    }
     for (i = 0; i < 10; i++) {
         char c = '0';
         while (v >= p10[i]) { v -= p10[i]; c++; }
@@ -404,18 +408,20 @@ static void status_text(char *l, char *rt)
     sel = GuiGetFocus() != htree;
     if (sel) {                                  /* Auswahl der Liste     */
         for (i = 0; i < nent; i++)
-            if (de[i].sel && de[i].attr != UPDIR) { n++; sum += de[i].size; }
+            if (de[i].sel && de[i].attr != UPDIR) { n++; sum = de[i].size > ~sum ? 0xFFFFFFFFUL : sum + de[i].size; }
         if (!n)
             sel = 0;
     }
     if (!sel) {
         for (i = 0; i < nent; i++)
-            if (de[i].attr != UPDIR) { n++; sum += de[i].size; }
+            if (de[i].attr != UPDIR) { n++; sum = de[i].size > ~sum ? 0xFFFFFFFFUL : sum + de[i].size; }
         scopy(rt, "Insgesamt ", 100);
     }
     utoa_(rt + slen(rt), n);
     scat(rt, " Datei(en) (", 100);
-    if (sum >= 10240UL) {
+    if (sum == 0xFFFFFFFFUL)
+        scat(rt, "> 4 GB)", 100);
+    else if (sum >= 10240UL) {
         fmtnum(rt + slen(rt), (sum + 1023) >> 10);
         scat(rt, " KB)", 100);
     } else {

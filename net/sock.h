@@ -98,11 +98,12 @@ static unsigned big_get(int i)
    sehr viel Speicher HU_N: im WLAN sind 10 bis 20 ms Laufzeit ueblich)
    und ihr Sendering HU_TX (HU_M Segmente, sonst 2). Nur, wenn die
    Gegenseite die Skalierung kennt.                                        */
-#define NHUGE   2
+#define NHUGE   4
 #define HU_N    8
-#define HU_RX   ((unsigned long)hu_n << 16)
+#define HU_C(r) ((r) > 1 ? 4 : hu_n)    /* die weiteren kleiner: NKSEG     */
+#define HU_RX(r) ((unsigned long)HU_C(r) << 16)
 #define HU_M    4
-#define HU_TX   (hu_n == HU_N ? 0x40000UL : 0x20000UL)
+#define HU_TX(r) (HU_C(r) == HU_N ? 0x40000UL : 0x20000UL)
 #define HU_AT   0x40000UL               /* erst nach so vielen Byte        */
 #define HU_KB   16384UL                 /* so viel muss verfuegbar sein    */
 #define HU2_KB  65536UL                 /* fuer HU_N Segmente und NSEG     */
@@ -133,7 +134,7 @@ static unsigned char hu_get(int i)
         return 0;
     hu_own[k] = (unsigned char)(i + 1);
     for (n = 0; n < HU_N + HU_M; n++)
-        if ((n < hu_n || n >= HU_N && n < HU_N + (hu_n >> 1)) && !hu_sel[k][n] && (kb_avail() < HU_KB ||
+        if ((n < HU_C(k + 1) || n >= HU_N && n < HU_N + (HU_C(k + 1) >> 1)) && !hu_sel[k][n] && (kb_avail() < HU_KB ||
                               !(hu_sel[k][n] = devhlp(DH_KSEG, 0, 0, 0)))) {
             hu_own[k] = 0;
             return 0;

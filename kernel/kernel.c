@@ -76,8 +76,8 @@ typedef char gdt_chk5[KCODEI == KCODEI_IDX * 8 ? 1 : -1];
 typedef char gdt_chk9[KPROCFS == KPROCFS_IDX * 8 ? 1 : -1];
 typedef char gdt_chk6[KCODE5 == KCODE5_IDX * 8 ? 1 : -1];
 typedef char gdt_chk6[KIDATA == KIDATA_IDX * 8 ? 1 : -1];
-typedef char gdt_chk3[VWIN == 0x3D0 ? 1 : -1];   /* VWIN in start.asm */
-typedef char gdt_chk7[KSTKPT == 0x418 ? 1 : -1]; /* KSTKPT in start.asm */
+typedef char gdt_chk3[VWIN == 0x4D0 ? 1 : -1];   /* VWIN in start.asm */
+typedef char gdt_chk7[KSTKPT == 0x518 ? 1 : -1]; /* KSTKPT in start.asm */
 struct gate     idt[48];
 unsigned short  gdtr[3], idtr[3];
 
@@ -2143,7 +2143,7 @@ volatile unsigned char resched_req;  /* ... beim naechsten FAPI-Ende wechseln */
    alle Rechner ihre ganze Scheibe hatten (XCOPY neben zwei rechnenden
    Threads: 8 Dateien in 2 Minuten). Wie bei OS/2 und Linux: wer auf E/A
    gewartet hat, darf zuerst. */
-static volatile signed char run_pref = -1;
+volatile signed char run_pref = -1;    /* auch ufs.c                     */
 extern volatile unsigned long ticks;      /* start.asm                     */
 extern unsigned char prio_t, prio_skip; /* prio_due, ipc7.c               */
 extern signed char x_w;                 /* w16proc.c                      */

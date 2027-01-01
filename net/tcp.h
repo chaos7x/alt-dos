@@ -143,6 +143,36 @@ static void tx_grow(struct sock *s, fp q, unsigned long z, unsigned char hut)
     s->hut = hut;
 }
 
+/* ebenso der Empfangsring, samt den Stuecken hinter Luecken (per SACK
+   zugesagt). Wer langsamer liest, als das Netz liefert, leert ihn nie      */
+static void rx_grow(struct sock *s, fp q, unsigned long z, unsigned char hu)
+{
+    const unsigned *sg = hu ? hu_sel[hu - 1] : 0;
+    unsigned long o = 0, n = s->ru, p;
+    unsigned m, k = 0;
+    for (;;) {
+        while (n) {                     /* alter Ring: hoechstens BIG_RX   */
+            p = radd(s->rt, o, s->rsz);
+            m = (unsigned)(s->rsz - p < n ? s->rsz - p : n);
+            ring_move(sg, q, z, o, s->rp + (unsigned)p, m, 1);
+            o += m;
+            n -= m;
+        }
+        if (k == s->oo.n)
+            break;
+        o = s->ru + (s->oo.s[k] - s->rcv_nxt);
+        n = s->oo.e[k] - s->oo.s[k];
+        k++;
+    }
+    if (s->wmax >= s->rsz)              /* bisher ohne Verlust             */
+        s->wmax = z;
+    s->rp = q;
+    s->rsz = z;
+    s->rt = 0;
+    s->rh = s->ru;
+    s->hu = hu;
+}
+
 /* Fenster der Gegenseite, w wie im Segment */
 static void snd_win(struct sock *s, unsigned w)
 {
@@ -845,8 +875,8 @@ static void tcp_in(int i, fp t, unsigned tl)
             s->ca_cnt -= s->cwnd;
             s->cwnd += s->mss;
         }
-        if (s->cwnd > (s->hut ? HU_TX : 32768UL))
-            s->cwnd = s->hut ? HU_TX : 32768UL;
+        if (s->cwnd > (s->hut ? HU_TX(s->hut) : 32768UL))
+            s->cwnd = s->hut ? HU_TX(s->hut) : 32768UL;
         s->retries = 0;
         s->dupacks = 0;
         s->tmr = s->snd_una == s->snd_max ? 0 : now + s->trto;
@@ -906,7 +936,7 @@ static void tcp_in(int i, fp t, unsigned tl)
             if (o < room && dlen && !s->orphan) {   /* Daten aufheben      */
                 n = room - o < dlen ? (unsigned)(room - o) : dlen;
                 if (!s->oo.n) {
-                    if (s->sack && s->hu && hu_n == HU_N)
+                    if (s->sack && s->hu && HU_C(s->hu) == HU_N)
                         ;               /* Ring gross, SACK fuellt gezielt */
                     else if (s->hu && s->wmax <= 0x20000UL)
                         s->wmax = 0x10000UL;    /* im WLAN zu wenig, wenn */
@@ -1147,7 +1177,7 @@ static unsigned tcp_put(int k, unsigned usel, unsigned buf, unsigned len)
         if (s->tcnt >= HU_AT && s->tsz == BIG_TX && s->rws) {
             r = hu_get(k);
             if (r && s->st >= TS_EST)
-                tx_grow(s, MK_FP(hu_sel[r - 1][HU_N], 0), HU_TX, (unsigned char)r);
+                tx_grow(s, MK_FP(hu_sel[r - 1][HU_N], 0), HU_TX(r), (unsigned char)r);
             s->tcnt = 0;
             continue;
         }
@@ -1226,26 +1256,15 @@ static unsigned tcp_recv(int k, unsigned usel, unsigned buf, unsigned len, unsig
     if (!(flags & MSG_PEEK)) {
         s->rt = radd(s->rt, n, s->rsz);
         s->ru -= n;
-        if (!s->ru && s->rcnt >= BIG_AT && s->rsz == BLK && s->st == TS_EST) {
-            r = big_get(k);             /* Ring leer: gegen den grossen    */
-            if (r && !s->ru && s->st == TS_EST) {       /* tauschen        */
-                s->rp = MK_FP(r, 0);
-                s->rsz = s->wmax = BIG_RX;
-                s->rh = s->rt = 0;
-                s->oo.n = 0;
-            }
+        if (s->rcnt >= BIG_AT && s->rsz == BLK && s->st == TS_EST) {
+            r = big_get(k);             /* kann warten: danach neu pruefen */
+            if (r && s->st == TS_EST)
+                rx_grow(s, MK_FP(r, 0), BIG_RX, 0);
             s->rcnt = 0;
-        } else if (!s->ru && s->rcnt >= HU_AT && s->rsz == BIG_RX && s->rws &&
-                   s->st == TS_EST) {
+        } else if (s->rcnt >= HU_AT && s->rsz == BIG_RX && s->rws && s->st == TS_EST) {
             r = hu_get(k);              /* noch groesser                   */
-            if (r && !s->ru && s->st == TS_EST) {
-                s->hu = (unsigned char)r;
-                s->rsz = HU_RX;
-                if (s->wmax >= BIG_RX)  /* bisher ohne Verlust             */
-                    s->wmax = HU_RX;
-                s->rh = s->rt = 0;
-                s->oo.n = 0;
-            }
+            if (r && s->st == TS_EST)
+                rx_grow(s, MK_FP(hu_sel[r - 1][0], 0), HU_RX(r), (unsigned char)r);
             s->rcnt = 0;
         }
         /* Fenster melden: wieder offen, oder seit dem letzten Mal um 12 KB

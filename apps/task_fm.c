@@ -86,6 +86,7 @@ struct panel {
     char          pool[POOL];
     unsigned      n, pool_n, cur, top, nmark, sort;
     unsigned long mbytes;
+    unsigned      nbig;             /* markierte ueber 4 GB             */
 };
 
 static struct panel pn[2];
@@ -327,6 +328,7 @@ static void read_panel(struct panel *p, const char *keep)
 
     p->n = p->pool_n = p->nmark = 0;
     p->mbytes = 0;
+    p->nbig = 0;
     if (slen(p->dir) > 3)
         ent_add(p, "..", 0);
     for (i = 0; !FAPI_FAILED(DosFindEntry(&d, i, p->dir)); i++) {
@@ -423,6 +425,10 @@ static void plain_num(unsigned long v, char *o)     /* ohne Punkte  */
 {
     static char t[16];
     unsigned i, n = 0;
+    if (v == 0xFFFFFFFFUL) {            /* mehr sagt der Eintrag nicht   */
+        scopy(o, "> 4 GB", 16);
+        return;
+    }
     fmt_num(v, t);
     for (i = 0; t[i]; i++)
         if (t[i] != ctry.th)
@@ -541,7 +547,7 @@ static void draw_panel(int k)
         line[i] = ' ';
     line[38] = 0;
     if (p->nmark) {
-        plain_num(p->mbytes, tmp);
+        plain_num(p->nbig ? 0xFFFFFFFFUL : p->mbytes, tmp);
         plain_num(p->nmark, nb);
         scopy(line, tmp, sizeof(line));
         scat(line, " Bytes in ", sizeof(line));
@@ -918,11 +924,15 @@ static void set_mark(struct panel *p, unsigned i, int m)
     e->mark = (unsigned char)m;
     if (m) {
         p->nmark++;
-        if (!(e->attr & DIRA_LINK))
+        if (e->size == 0xFFFFFFFFUL)
+            p->nbig++;
+        else if (!(e->attr & DIRA_LINK))
             p->mbytes += e->size;
     } else {
         p->nmark--;
-        if (!(e->attr & DIRA_LINK))
+        if (e->size == 0xFFFFFFFFUL)
+            p->nbig--;
+        else if (!(e->attr & DIRA_LINK))
             p->mbytes -= e->size;
     }
 }

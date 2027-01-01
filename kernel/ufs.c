@@ -39,6 +39,7 @@
 extern int current;
 unsigned __far kf_ufs_block(unsigned long id, unsigned t);  /* kernel.c */
 unsigned __far kf_proc_run(unsigned long id);
+extern volatile signed char run_pref;  /* kernel.c                       */
 void __far kf_kseg_free(unsigned sel);
 unsigned __far kf_drv_busy(int d);
 unsigned __far kf_user_ok(unsigned sel, unsigned off, unsigned n, int wr);
@@ -131,6 +132,10 @@ static int rq_go(int i)
     RQ(i)->status = IFS_ERR;
     u->state = US_POSTED;
     kf_proc_run(EV_SV(i));
+    run_pref = u->task;                 /* auch wenn er noch am vorigen Auftrag
+                                           war: sonst kam erst dran, wer
+                                           rechnet, und jeder Auftrag
+                                           wartete auf den naechsten Takt  */
     for (;;) {
         f = irq_off();
         if (u->state == US_DONE || u->task < 0) {

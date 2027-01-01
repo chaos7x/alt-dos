@@ -15,14 +15,14 @@ cpu 386
 
 KCODE   equ 0x08
 KDATA   equ 0x10
-VWIN    equ 0x3D0                       ; = VWIN_IDX * 8 (kern.h)
-KCODE2  equ 0x3C8                       ; zweites Codesegment (kern.h)
-KCODE3  equ 0x3D8                       ; drittes Codesegment (v86.c, redir.c)
-KCODE4  equ 0x400                       ; viertes Codesegment (loop.c u. a.)
-KCODE5  equ 0x428                       ; fuenftes Codesegment (IPC, NE-Lader)
-KCODEI  equ 0x408                       ; Startcode (ITEXT, nach dem Start frei)
-KPROCFS equ 0x440                       ; PROCFS.BIN (procfs.c, nur mit PROCFS=)
-KSTKPT  equ 0x418                       ; Eintrag des Stapelfensters (kern.h)
+VWIN    equ 0x4D0                       ; = VWIN_IDX * 8 (kern.h)
+KCODE2  equ 0x4C8                       ; zweites Codesegment (kern.h)
+KCODE3  equ 0x4D8                       ; drittes Codesegment (v86.c, redir.c)
+KCODE4  equ 0x500                       ; viertes Codesegment (loop.c u. a.)
+KCODE5  equ 0x528                       ; fuenftes Codesegment (IPC, NE-Lader)
+KCODEI  equ 0x508                       ; Startcode (ITEXT, nach dem Start frei)
+KPROCFS equ 0x540                       ; PROCFS.BIN (procfs.c, nur mit PROCFS=)
+KSTKPT  equ 0x518                       ; Eintrag des Stapelfensters (kern.h)
 
 segment _TEXT  public class=CODE align=1 use16
 segment _TEXTEND public class=CODE align=1 use16

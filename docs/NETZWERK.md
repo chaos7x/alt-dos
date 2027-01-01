@@ -1959,7 +1959,7 @@ wächst von 128 KB bis 32 MB. Übernommen ist das Verfahren in einer Größe, di
 - **Fensterskalierung** (RFC 7323, `snd_win`, `opt_ws` in `net/tcp.h`): ab 16 MB
   verfügbarem Speicher (`HU_KB`) bietet TCPIP.SYS den Faktor 8 an. Lehnt die
   Gegenseite ab, bleibt es bei höchstens 64 KB.
-- **Große Ringe** (`hu_get` in `net/sock.h`): zwei Verbindungen zugleich bekommen
+- **Große Ringe** (`hu_get` in `net/sock.h`): bis zu vier Verbindungen zugleich bekommen
   256 KB Empfang und 128 KB Senden aus 64-KB-Segmenten, weitere wie bisher 48 und
   16 KB. Der Sendering wird auch getauscht, wenn noch Daten darin warten
   (`tx_grow`); bei fortlaufendem Senden wird er nie leer.
@@ -2013,9 +2013,41 @@ nur halb belegt war. Ursachen und Abhilfe:
   groß, wie es war.
 - **Zu wenig unterwegs**: bei 10 bis 20 ms Laufzeit sind zwölf Aufträge (192 KB) je
   Laufzeit höchstens 10 bis 19 MB/s. Jetzt ab 64 MB Speicher 28 Aufträge, 512 KB
-  Empfangs- und 256 KB Sendering (`RA_N`, `HU_N`, `HU_M`; Maßstab `RWS` 4). Liegt ein
+  Empfangs- und 256 KB Sendering (`RA_N`, `HU_N`, `HU_M`; Maßstab `RWS` 4). Drei weitere Verbindungen
+  bekommen 256 und 128 KB (`NHUGE`, vorher nur eine), und Kernelsegmente gibt es jetzt 96
+  statt 64 (`NKSEG`): Waren sie aufgebraucht, blieb ein drittes Netzlaufwerk bei 4 KB
+  Puffer und brauchte Minuten für 193 MB, und Programme starteten nicht mehr. Liegt ein
   Stück lange, bevor es gebraucht wird (Filme lesen langsam), liest `SMBCLI` weniger
   weit voraus (`ra_cap`), sonst würde es nach 2 s (`RA_OLD`) verworfen.
+- **Ring wächst auch voll** (`rx_grow` in `net/tcp.h`): Der Empfangsring wurde nur
+  gegen einen größeren getauscht, wenn er gerade leer war. Mit Vorauslesen ist er das
+  nie, wenn das Netz schneller liefert, als jemand liest. Jetzt ziehen die Daten mit um,
+  auch die Stücke hinter Lücken, die per SACK schon zugesagt sind.
+- **Mehrere Lesestellen** (`rs[RA_S]` in `apps/task_smbcli.c`): Vorausgelesen wird an
+  bis zu vier Stellen zugleich, auch in einer Datei (Filme lesen Bild, Ton und
+  Verzeichnis an verschiedenen Orten) und über kleine Lücken hinweg. Stellen, die ein
+  Viertel Sekunde niemand mehr liest, geben ihre Plätze ab.
+- **Neben einem Programm, das rechnet**, fiel das Lesen auf 0,75 MB/s, ein
+  16-KB-Block je Zeittakt (Filme über 4 GB mit Dekoder). `SMBCLI` war beim nächsten
+  Auftrag noch mit dem Vorauslesen beschäftigt, also nicht „geweckt“, und die CPU bekam
+  das rechnende Programm. Wer auf einen Dienst wartet, lässt ihn jetzt als Nächsten laufen
+  (`rq_go` in `kernel/ufs.c`, `run_pref`).
+
+Gemessen in QEMU (10 ms Laufzeit, Datei mit 90 GB, 6 MB je Zeile; „mit Last“ = daneben
+rechnet ein Programm ohne Pause):
+
+| Zugriff | vorher | jetzt | vorher mit Last | jetzt mit Last |
+|---|---|---|---|---|
+| fortlaufend, über 4 GB | 10 MB/s | 9 MB/s | 0,75 MB/s | 6–8 MB/s |
+| jeder vierte Block woanders | 1,0–1,3 MB/s | 2,3 MB/s | 0,38 MB/s | 1,5 MB/s |
+
+Drei Netzlaufwerke zugleich (signiert, verschlüsselt, signiert), auch mit 0,3 % Verlust:
+Empfangspuffer 512, 256 und 256 KB, alle Kopien gleich. In 86Box geprüft: P3B-F mit
+RTL8139 (3 MB in 1,2 bis 1,4 s), 386DX/40 mit NE2000 (1 MB in 14 s).
+
+Größen über 4 GB: Ein Verzeichniseintrag nennt höchstens FFFFFFFFh. `DIR` öffnet solche
+Dateien kurz und fragt mit `DosSetFilePtrL` nach der echten Größe, auch für die Summe.
+FM und der Datei-Manager der Oberfläche zeigen „> 4 GB“.
 - **Signatur und Verschlüsselung**: `apps/crypt386.asm` nimmt AES-NI und PCLMULQDQ,
   wenn die CPU sie hat (`docs/KERNEL.md`). Davor ging ein Drittel der Zeit in AES.
 - **Zugriffe auf die Karte**: Jeder Registerzugriff verlässt die VM (rund 30 µs).
