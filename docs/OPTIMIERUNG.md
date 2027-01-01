@@ -685,8 +685,9 @@ In einer VM kostet jeder Auftrag einen Übergang zum Wirt und einen Interrupt.
 - **Treiber:** MPTSCSI, PVSCSI, MEGASAS (über `scsihull.h`), NVME (bei kleinerer
   Grenze der Karte, MDTS, 16), VIOSCSI, VIOBLK, AHCI. Die letzten drei
   schrieben bisher jeden Sektor einzeln, sie melden jetzt auch
-  `DRV_CNT_WMULTI`. Seit demselben Tag auch IDE (unten). Alle anderen Treiber
-  (Adaptec, NCR, BusLogic, USB …) bleiben bei 8 KB und folgen einzeln.
+  `DRV_CNT_WMULTI`. Seit demselben Tag auch IDE und die SCSI-Karten AHA154X,
+  AIC7XXX, BUSLOGIC und NCR8XX (unten). AHA1740, AM53C974, QLOGIC, USB-Sticks
+  und die Karten ohne Busmaster bleiben bei 8 KB.
 - **Kernel** (`kernel/cdra.c`): `hd_ra` und `bc_gather` tauschen ihren 8-KB-Puffer
   beim ersten großen Auftrag gegen einen mit 32 KB (`big_buf`), nur ab 16 MB
   RAM. Sonst ändert sich am Speicher nichts. Mehr als 32 KB brächte wenig und
@@ -766,6 +767,43 @@ bleibt ein Interrupt je Sektor, dort wird nur der Befehl gespart. Unter 16 MB
 Puffer bis zu 48 KB. Geprüft in QEMU (DMA und `/NODMA`, je 15 Lese- und
 Schreibfehler, zwei Kopien zugleich, CD) und 86Box (Inhalte gleich). Nicht
 geprüft: IDE-Steckkarten (CMD, Promise, HighPoint) und MFM/ESDI.
+
+**SCSI-Karten** (01.01.2027): `AHA154X.SYS`, `AIC7XXX.SYS`, `BUSLOGIC.SYS`,
+`NCR8XX.SYS`. NCR und AIC7XXX schrieben bis dahin jeden Sektor in einem eigenen
+Auftrag, sie melden jetzt auch `DRV_CNT_WMULTI`. Gemessen wie oben, P3B-F mit
+32 MB und 24-MB-Dateien, 386DX/40 mit 4-MB-Dateien, Sekunden (CPU-Last):
+
+| ohne Suchzeiten | lesen nach NUL | kopieren, CHKDSK | `FC /B` |
+|---|---|---|---|
+| BT-958D, vorher | 1,37 (37 %) | 2,94 (41 %) | 4,32 (53 %) |
+| jetzt | 1,13 (45 %) | 2,44 (52 %) | 3,13 (58 %) |
+| NCR 53C875, vorher | 1,49 (38 %) | 10,72 (24 %) | 4,77 (40 %) |
+| jetzt | 1,16 (39 %) | 2,51 (40 %) | 3,18 (55 %) |
+| AHA-2940U, vorher | 2,37 (34 %) | 15,26 (89 %) | 7,02 (57 %) |
+| jetzt | 1,84 (32 %) | 3,87 (44 %) | 4,53 (44 %) |
+| AHA-154xC, 386DX/40, 16 MB, vorher | 2,24 (60 %) | 5,26 (63 %) | 8,98 (79 %) |
+| jetzt | 2,07 (59 %) | 4,91 (65 %) | 8,05 (79 %) |
+| dasselbe mit 4 MB, vorher | 2,15 (59 %) | 5,37 (64 %) | 8,91 (79 %) |
+| jetzt | 2,15 (60 %) | 5,37 (66 %) | 8,92 (79 %) |
+
+| Platte „1997_5400rpm“ | lesen nach NUL | kopieren, CHKDSK | `FC /B` |
+|---|---|---|---|
+| BT-958D, vorher | 3,03 (20 %) | 35,37 (2 %) | 171,6 (1 %) |
+| jetzt | 4,02 (13 %) | 18,11 (5 %) | 30,4 (5 %) |
+| NCR 53C875, vorher | 3,32 (10 %) | 61,41 (4 %) | 171,1 (1 %) |
+| jetzt | 4,33 (11 %) | 18,26 (5 %) | 30,2 (5 %) |
+| AHA-2940U, vorher | 3,26 (26 %) | 64,85 (20 %) | 64,7 (5 %) |
+| jetzt | 4,89 (10 %) | 19,53 (9 %) | 31,5 (7 %) |
+| AHA-154xC, 386DX/40, 16 MB, vorher | 2,23 (57 %) | 8,74 (40 %) | 10,4 (69 %) |
+| jetzt | 2,56 (46 %) | 6,21 (51 %) | 11,6 (55 %) |
+
+Eine einzelne Datei am Stück zu lesen dauert mit Suchzeiten länger (5–6 statt
+7–8 MB/s am P3B-F), ohne nicht. Vermutlich liegt es an der Nachbildung: 86Box
+rechnet die Zeit der Platte und die Übertragung eines SCSI-Auftrags
+nacheinander, eine echte Platte liest währenddessen schon weiter. Auf echter
+Hardware nicht gemessen. Geprüft: 86Box (alle Kopien gleich, CHKDSK ohne
+Fehler), NCR auch in QEMU mit je 15 Lese- und Schreibfehlern und zwei Kopien
+zugleich. Für die anderen drei Karten gibt es keine Fehlereinstreuung.
 
 ## DIR von CD in der DOS-Box (25.12.2026)
 

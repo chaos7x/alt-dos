@@ -192,6 +192,7 @@ static void init(void)
     irq_on = k == 0;
     sl_banner(p, irq, k);
     sl_scan(r);
+    r->lba = DRV_BIGCNT;                  /* 32 KB je Auftrag (6.10)        */
 }
 #pragma code_seg("_TEXT", "CODE")
 

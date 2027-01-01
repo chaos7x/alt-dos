@@ -1,11 +1,11 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # gross.sh NAME TREIBER [MB] : grosse Auftraege am SCSI-Controller der VM
-# (MPTSCSI, PVSCSI, MEGASAS, VIOSCSI), an AHCI oder IDE (OPT=/NODMA: PIO; SYS=datei: dieser Treiber): zwei Kopien gleichzeitig zwischen FAT16
+# (MPTSCSI, PVSCSI, MEGASAS, VIOSCSI, NCR8XX), an AHCI oder IDE (OPT=/NODMA: PIO; SYS=datei: dieser Treiber): zwei Kopien gleichzeitig zwischen FAT16
 # und HPFS, dazu Lese- und Schreibfehler, die je dreimal kommen - so oft, wie
 # der Treiber es versucht. Danach muss der Kernel einzeln zum Ziel kommen;
 # verglichen werden alle Dateien, geprueft beide Dateisysteme.
 . "$(dirname "$0")/../umgebung.sh"; N=$1; DR=$2; MB=${3:-32}
-case $DR in MPTSCSI) C=mptsas1068 ;; VIOSCSI) C=virtio-scsi-pci ;; *) C=${DR,,} ;; esac
+case $DR in MPTSCSI) C=mptsas1068 ;; NCR8XX) C=lsi53c895a ;; VIOSCSI) C=virtio-scsi-pci ;; *) C=${DR,,} ;; esac
 DEV="-device $C -device scsi-hd,drive=d0,scsi-id=0 -device scsi-hd,drive=d1,scsi-id=1"
 [ $DR = IDE ] && DEV="-device ide-hd,drive=d0,bus=ide.1,unit=0 -device ide-hd,drive=d1,bus=ide.1,unit=1"
 [ $DR = AHCI ] && DEV="-device ich9-ahci,id=a -device ide-hd,drive=d0,bus=a.0 -device ide-hd,drive=d1,bus=a.3"

@@ -345,7 +345,8 @@ static void init(void)
        Wiederauswahl einen Takt Schlaf */
     card.discon = card.irq_on && !has_opt(r->args, "/NODISC");
     r->units = (unsigned char)n;
-    r->count = 0x90;                    /* 16 Bloecke je READ(10), 80h: auch CD */
+    r->count = 16 | DRV_CNT_WMULTI | DRV_CNT_CDRUN;     /* Bloecke je READ/WRITE(10) */
+    r->lba = DRV_BIGCNT;                /* Platten: 32 KB je Auftrag       */
     r->status = n ? DRV_OK : DRV_ERR_NODEV;
 }
 #pragma code_seg("_TEXT", "CODE")
@@ -354,7 +355,7 @@ static void xfer(int write)
 {
     struct drv_req __far *r = REQ;
     unsigned long l = r->lba;
-    unsigned n = write || r->count == 0 ? 1 : r->count;
+    unsigned n = r->count == 0 ? 1 : r->count;
     int tries, rc = 0, spin = 0, busy = 0;
     unsigned sk;
 
@@ -366,8 +367,10 @@ static void xfer(int write)
         r->status = DRV_ERR_WP;
         return;
     }
-    if (n > 16)                         /* CD: 16 x 2048 = 32 KB         */
-        n = 16;
+    if (n > (bsz[r->unit] == 512 ? DRV_BIGCNT : 16)) {  /* je 32 KB      */
+        r->status = DRV_ERR_IO;
+        return;
+    }
     for (tries = 0; tries < 3; tries++) {
         unsigned i;
         for (i = 0; i < 12; i++)
