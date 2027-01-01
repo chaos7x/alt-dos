@@ -553,6 +553,24 @@ Datenverlust und Sicherheitslücken.
   Mit 2 MB RAM bleibt `COPY` stehen, wenn die Dienste mehrerer Netzlaufwerke
   ausgelagert sind.
 
+### Abschluss: mehr Unterstützung für virtuelle Maschinen
+
+Entschieden am 01.01.2027, noch nicht gebaut. Aus der 6.10 (Zweig `6.x`), nur ab
+dem 386 und soweit Kernel, Speicher und Disketten es hergeben:
+
+- Platte und Netz: `PVSCSI.SYS`, `NVME.SYS`, `VMXNET3.SYS`.
+- USB 3: `XHCI.SYS` mit `USBD.SYS`, `USBHID.SYS` und `USBSTOR.SYS`. Dazu gehört
+  die Korrektur für zwei gleichzeitig meldende Mäuse (`mou_held`, Merkliste 404),
+  spätestens mit der ersten USB-Maus.
+- VMware-Grafik mit der Maus: `VMSVGA.SYS` und die Maus von VMware
+  (`drivers/chip/vmmouse.h`, `DH_MOUABS`). Zuerst nur prüfen, ob die Grafik mit
+  höchstens 256 Farben geht; der Treiber der 6.x kennt nur True Color
+  (`docs/TREIBER.md`). Umgebaut wird erst nach dem Ergebnis.
+
+Auf einem echten 286 darf nichts davon Speicher kosten: Treiber laden nur, wenn
+das Gerät da ist, und was im Kernel dazukommt, wird vorher und nachher mit `MEM`
+verglichen.
+
 ### Umfang
 
 `VERSION` 5.10 (`FAPI_VERSION` 0564h, OEM „ATDOS510“). VER, NET

@@ -2438,6 +2438,11 @@ Laufwerk ist kein fehlender Treiber (`read_cfg` in `apps/task_devmgr.c`), `SETUP
   nach einem Fehler in dem Stück nur noch einzeln (`bad_dev` in `hd_ra`). Prüfung `tests/durchsicht/platte/format.sh`.
 (418) 01.01.2027 (main f17fb625) – **Fehlerbehebungen in TCPIP.SYS** (Längenprüfung ohne Überlauf, Bruchstücke, unmögliche ACKs,
   zweites FIN, Nachlauf begrenzt), auch für 5.9.1: betrifft 5.8, 5.9 und 5.x gleich; SACK-Teile gibt es hier nicht. Erledigt am 01.01.2027 auf `5.x` und `5.9`.
+(419) vorgemerkt für die **5.10** als Abschluss (entschieden am 01.01.2027, `docs/VERSIONEN.md` „Abschluss“) – Treiber für
+  virtuelle Maschinen ab dem 386 aus `6.x`: PVSCSI (cc1e4584), NVME (4ea13454, eae11315), VMXNET3 (cc286e68, 22c11db3),
+  XHCI (45819b92) mit USB-DDI (120), USBD, USBHID, USBSTOR, dazu `mou_held` (404). VMSVGA (49009ece, b9dde88e) mit VMware-Maus
+  (`chip/vmmouse.h`, `DH_MOUABS`): erst prüfen, ob es mit 256 Farben geht, und das Ergebnis melden. Ein echter 286 darf
+  dadurch keinen Speicher verlieren. `NKSEG` (40) und die IRQ- und Treiberplätze vorher nachsehen.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
