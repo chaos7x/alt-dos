@@ -81,7 +81,7 @@ struct dev {
     struct ifc     ifc[NIF];
 };
 struct hub {
-    unsigned char  dev, np, chg, ep;
+    unsigned char  dev, np, chg, rp;    /* rp: naechster fuer die Nachschau */
     unsigned short last;
     struct usb_req ir;                  /* Wechselbits (Interrupt-Endpunkt) */
 };
@@ -104,6 +104,7 @@ static struct intr irs[NINTR];
 static unsigned dsel;                   /* DMA-Seite                      */
 static unsigned long dphys;
 static unsigned char nosleep;           /* Nachlauf: nicht schlafen       */
+static unsigned char quick;             /* Nachschau: kurze Frist         */
 static unsigned char busy;              /* Maschine laeuft (Aufgabe)      */
 static unsigned char in_init;           /* Ausgaben ins Startprotokoll    */
 static unsigned short next_scan;
@@ -291,7 +292,7 @@ static int ctrl(unsigned s, unsigned rt, unsigned rq, unsigned val, unsigned idx
     cr.setup[5] = (unsigned char)(idx >> 8);
     cr.setup[6] = (unsigned char)len;
     cr.setup[7] = (unsigned char)(len >> 8);
-    cr.timeout = 50;
+    cr.timeout = quick ? 2 : 50;
     if (xfer(&cr) != US_OK)
         return -1;
     return cr.actual;
@@ -594,6 +595,7 @@ static void hub_setup(unsigned s)
     hubs[h].dev = (unsigned char)s;
     hubs[h].np = (unsigned char)n;
     hubs[h].chg = 1;
+    hubs[h].rp = 0;
     hubs[h].last = ticks();
     for (i = 0; i < NHP; i++) {
         pt[NROOT + h * NHP + i].st = P_EMPTY;
@@ -888,8 +890,23 @@ static unsigned scan(int all)
             if (pt[pi].st == P_DEB || pt[pi].st == P_RST)
                 mv = 1;
         }
-        if (!all && !mv && !hubs[h].chg && (unsigned)(ticks() - hubs[h].last) < 200)
+        if (!all && !mv && !hubs[h].chg) {
+            /* Nichts gemeldet: trotzdem nachsehen, jeden Anschluss etwa alle
+               2 s, aber je Durchgang nur einen und mit kurzer Frist - solange
+               steht das ganze System. In VMware Fusion antwortet der Hub gut
+               2 s nach dem Anmelden eine Weile nicht; mit allen Anschluessen
+               am Stueck und 0,5 s Frist stand die Tastatur kurz nach dem
+               Start 0,5 bis 2,5 s (01.01.2027) */
+            if (!hubs[h].np || (unsigned)(ticks() - hubs[h].last) < 200 / hubs[h].np)
+                continue;
+            hubs[h].last = ticks();
+            if (hubs[h].rp >= hubs[h].np)
+                hubs[h].rp = 0;
+            quick = 1;
+            n += step(NROOT + h * NHP + hubs[h].rp++);
+            quick = 0;
             continue;
+        }
         hubs[h].chg = 0;
         hubs[h].last = ticks();
         for (k = 0; k < hubs[h].np && hubs[h].dev; k++)
