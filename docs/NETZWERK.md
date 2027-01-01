@@ -1842,6 +1842,28 @@ DC) und Testserver mit verfälschten Antworten:
   `Cookie` nicht mit. FTP verbindet passiv immer mit der Adresse der
   Steuerverbindung.
 
+## Durchsicht von TCPIP.SYS (6.9.1, 01.01.2027)
+
+Der ganze Stapel (`net/`) auf Fehler und auf Verhalten bei kaputten Paketen
+gelesen (auf `main` f17fb625, dort mit SACK und großen Ringen). Behoben, nur
+Fehler, keine neuen Funktionen:
+
+- **Längen**: Angaben in IPv4-Köpfen, DHCPv6- und Nachbar-Optionen werden über
+  den Abstand zum Ende geprüft, nicht mehr über eine 16-Bit-Summe, die
+  überlaufen kann (`nd_fit`).
+- **Zusammensetzen**: Widersprechen sich Bruchstücke über das Ende des
+  Datagramms, wird es verworfen (`ra_max`).
+- **TCP**: Ein ACK für nie Gesendetes und Daten hinter dem Fenster zählen nicht
+  mehr, die Gegenseite bekommt nur ein ACK (RFC 793, RFC 5961). War das Ende
+  einer Übertragung verloren und wurde nachgesendet, schickte der Stapel nach
+  der Bestätigung ein zweites FIN mit falscher Nummer und hielt den Socket bis
+  zum Ablauf der Wiederholungen fest (`finsent`).
+- **Dauerlast**: Der Nachlauf nimmt höchstens einen Ring voll Rahmen je Durchgang
+  und lässt dann die Programme weiterlaufen.
+- **Kleineres**: PING-Antworten bleiben in einem Rahmen; DHCP-Laufzeiten unter
+  60 s gelten als 60 s; BIND und CONNECT auf eine bestehende Verbindung ändern
+  deren Adressen nicht mehr.
+
 ## Schreiben auf Netzlaufwerke: Warten auf das ACK (30.12.2026)
 
 Vom Nutzer gemeldet: `COPY` von 11 MB nach N: dauerte anderthalb Minuten, der

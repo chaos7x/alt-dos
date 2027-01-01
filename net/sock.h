@@ -973,6 +973,8 @@ static unsigned sk_call(struct net_call __far *c)
         default:
             return FAPI_ERROR;
         }
+    if (c->fn <= NET_CONNECT && s->type == SOCK_STREAM && s->st != TS_CLOSED)
+        return FAPI_ERR_INUSE;          /* BIND, CONNECT: schon in Betrieb */
     switch (c->fn) {
     case NET_BIND:
         if (sa_get(&u->addr, a, &port))

@@ -326,7 +326,7 @@ static void dh6_in(int i, fp u, unsigned ul)
     for (o = d + 4; o + 4 <= e; o += 4 + ol) {
         ot = G16(o);
         ol = G16(o + 2);
-        if (o + 4 + ol > e)
+        if (ol > (unsigned)(e - o) - 4)
             break;
         if (ot == 23 && ol >= 16 && is_zero16(n->dns6))
             cpy(n->dns6, o + 4, 16);
@@ -409,17 +409,21 @@ static void nd_tick(int i)
         zero(n->rtr, 16);
 }
 
+/* Option ab o ganz vor dem Ende e? Ueber den Abstand, denn am Ende eines
+   64-KB-Segments liefe o + Laenge ueber */
+static int nd_fit(fp o, fp e)
+{
+    unsigned n = (unsigned)(e - o);
+    return n >= 2 && o[1] && o[1] * 8 <= n;
+}
+
 /* ND-Optionen einer Nachricht m (ab off) durchgehen: Typ t -> Zeiger */
 static fp nd_opt(fp m, unsigned ml, unsigned off, unsigned char t)
 {
-    fp o = m + off, e = m + ml;
-    while (o + 2 <= e && o[1]) {
-        if (o + o[1] * 8 > e)
-            return 0;
+    fp o;
+    for (o = m + off; nd_fit(o, m + ml); o += o[1] * 8)
         if (o[0] == t)
             return o;
-        o += o[1] * 8;
-    }
     return 0;
 }
 
@@ -448,7 +452,7 @@ static void nd_prefix(int i, fp m, unsigned ml, int ula)
     fp o, best = 0;
     unsigned w, bw = 0, own;
     unsigned long x;
-    for (o = m + 16; o + 2 <= m + ml && o[1] && o + o[1] * 8 <= m + ml; o += o[1] * 8) {
+    for (o = m + 16; nd_fit(o, m + ml); o += o[1] * 8) {
         if (o[0] != 3 || o[1] != 4 || o[2] != 64 || !(o[3] & 0x40) || !G32x(o + 4) ||
             IS_LL(o + 16) || (IS_ULA(o + 16) != 0) != ula)
             continue;
@@ -564,7 +568,7 @@ static void icmp6_in(int i, fp m, unsigned ml)
             arp_put(i, rx_s, o + 2);
         nd_prefix(i, m, ml, 0);
         nd_prefix(i, m, ml, 1);
-        for (o = m + 16; o + 2 <= m + ml && o[1] && o + o[1] * 8 <= m + ml; o += o[1] * 8)
+        for (o = m + 16; nd_fit(o, m + ml); o += o[1] * 8)
             if (o[0] == 25 && o[1] >= 3 && G32x(o + 4))
                 cpy(n->dns6, o + 8, 16);        /* RDNSS: erster Server   */
         if ((m[5] & 0xC0) && is_zero16(n->dns6) && !n->dh6) {
