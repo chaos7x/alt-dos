@@ -233,7 +233,7 @@ Reihenfolge:
   Adressart `VA_VMEM` für `VS_COPY`, `VI_ROOM16` für `VS_INFO` (was
   `VS_VRES` noch zusagt, in 16 KB). `struct vdd_call` trägt bei Interrupts
   auch CS:IP und SS:SP der Box (ein/aus) – für 55h/56h.
-- Kernel behält: Wahl des Seitenrahmens (`ems_pick_frame`, vor den UMBs,
+- Kernel behält: Wahl des Seitenrahmens (`kernel/boxumb.c`, vor den UMBs,
   `EMS_FRAME_LOCATION=NONE`, `ems_nf` aus DOSBOX.INI), den INT-67h-
   Stummel F060:0020, den Rücksprung F000:0560 (geht als Vektor E6h an
   das Modul), INT E0h 17h (EMS_MEMORY_LIMIT). Rahmen beim Anlegen der Box

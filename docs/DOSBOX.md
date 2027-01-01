@@ -453,7 +453,7 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   4.0, zwei logische Seiten im Wechsel behalten ihren Inhalt, Freigabe;
   Speicher nach dem Ende der Box zurück): INT 67h -> F060:0020 „ARPL 67h;
   IRET“, `vec_def(67h)` kennt das, also ein Trap je Aufruf. Rahmen:
-  `ems_pick_frame` nach umb_scan (erste 16 freie Seiten ab C8, auf 4
+  nach umb_scan (bis 6.9 `ems_pick_frame`, erste 16 freie Seiten ab C8, auf 4
   Seiten ausgerichtet), `umb_run` lässt ihn aus. Logische Seite = 4
   zusammenhängende Seiten (`mem_alloc(4)`, in `v86_pg[]` gezählt),
   Einblenden über die PTEs (`ems_show`, leer = Ersatzseite A0), Verwaltung
@@ -474,8 +474,27 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   umbauen: Ziel, FLAGS, EMS_RET, Aufrufer). 56h merkt die alte Liste
   (`ems_cs`, 3 tief), das RETF des Ziels landet bei F000:0560 „ARPL
   E6h; RETF“ -> `ems_ret` blendet sie ein. 5602h: BX = 8.
+  EMS-Rahmen ohne freie Lücke (6.10, 01.01.2027, gemeldet aus VMware Fusion:
+  ROMs bis CCFF und ab DC00, frei nur 48 KB, „EMS nicht vorhanden“):
+  `umb_scan` und die Wahl des Rahmens stehen jetzt in `kernel/boxumb.c`
+  (KTEXT6; KTEXT3 war voll). Was die Box ab C8000 sieht, bestimmt allein
+  ihre Seitentabelle, Karten-ROMs (Startcode für SCSI oder Netzstart) ruft
+  dort niemand, die Treiber des Kernels sehen sie weiter. Jede Seite bekommt
+  eine Art: frei, Karten-ROM (55AA) samt leerer Seite dahinter, unbekannt
+  (unter E0000, nicht leer), nur von Hand (BIOS ab E0000), nie (Video-BIOS:
+  ROM unter C8000, PCI-Klasse 03 oder Ziel von INT 10h/1Fh/42h/43h/6Dh;
+  E-Segment des SeaBIOS). Eine freie Lücke geht vor wie bisher, sonst gewinnt
+  die Lage mit den wenigsten unbekannten Seiten und darunter die, die am
+  meisten Karten-ROM überdeckt (so bleibt am meisten UMB). Von Hand:
+  `EMS_FRAME_LOCATION=C800` bis `E000` in 400h-Schritten, auch über dem
+  BIOS ab E0000; geht das nicht, Meldung in DMESG und Suche wie ohne
+  Angabe. Die Lage gilt für alle Boxen, in der DOSBOX.INI weiter nur NONE.
+  Geprüft mit `tests/durchsicht/box/emsrom.sh` (QEMU, VMware-Aufteilung
+  nachgebaut: vorher kein Rahmen, jetzt CC00h) und in 86Box
+  (386DX/40 mit 4 MB und P3B-F, Rahmen von Hand über dem BIOS des AHA-154xC,
+  von dessen Platte das System läuft); in VMware selbst noch nicht.
   `EMS_FRAME_LOCATION=NONE` (CONFIG.SYS, `ems_none` in kernel.c):
-  `ems_pick_frame` wählt keinen Rahmen, INT 67h meldet 80h, die 64 KB
+  der Kernel wählt keinen Rahmen, INT 67h meldet 80h, die 64 KB
   bleiben UMB (in QEMU: größter freier UMB 68 statt 4 KB). Behoben
   (vom Nutzer gemeldet, 22.11.2026: nach DOOM fehlte in MSD/MEM der
   Seitenrahmen, erst ein Neustart half): die DPMI-Ausnahme-Stummel

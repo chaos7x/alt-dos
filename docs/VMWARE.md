@@ -56,6 +56,23 @@ Mauszeiger des Gastgebers, Rollen und Verschieben durch die Karte, Auflösungen 
 1920×1080, auch wenn das BIOS der VM sie nicht kennt. Ohne ihn läuft die
 Oberfläche über VESA. Einzelheiten in `docs/TREIBER.md`.
 
+## EMS in der DOS-Box
+
+Neuere Hardwareversionen von VMware belegen den oberen Speicher so, dass keine
+64 KB am Stück für den EMS-Seitenrahmen frei sind (beobachtet am 01.01.2027: ROMs
+bis CCFF und ab DC00, frei 48 KB; die Speicheranzeige in MSD meldete „EMS nicht
+vorhanden“). Seit dem 01.01.2027 legt die 6.10 den Rahmen dann über die ROMs der
+Steckkarten, die in der Box niemand braucht. Einzustellen ist nichts; `DMESG`
+zeigt die Lage, sobald eine DOS-Box gelaufen ist. In VMware selbst noch
+ungeprüft, nachgestellt in QEMU.
+
+- Von Hand: `EMS_FRAME_LOCATION=D000` in der `CONFIG.SYS` (C800 bis E000), ohne
+  EMS `NONE`.
+- Für die 6.9 und älter: Mit Hardwareversion 7 (`virtualHW.version = "7"`) reicht
+  der Platz (bestätigt am 01.01.2027). NVMe gibt es dort nicht, das braucht
+  Version 13. Das Boot-ROM der Netzkarte abzuschalten (`ethernet0.opromsize`),
+  half nicht.
+
 ## Maus
 
 Ab 6.10 wandert der Zeiger frei zwischen Mac und AT-DOS, `MOUSE.SYS` erkennt

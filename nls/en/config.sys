@@ -105,7 +105,8 @@ REM DOS in the HMA and upper memory blocks (UMB), like OS/2
 DOS=HIGH,UMB
 REM Conventional memory per box in KB (256-640)
 REM RMSIZE=640
-REM No EMS page frame (64 KB more UMB): EMS_FRAME_LOCATION=NONE
+REM EMS page frame: AUTO, fixed address (C800 to E000, steps of 400)
+REM or NONE (64 KB more UMB)
 REM EMS_FRAME_LOCATION=NONE
 REM Start DOS programs from CMD in their own session (like OS/2) instead
 REM of the same one (like NT):

@@ -2314,9 +2314,11 @@ Weiterarbeit der 286-Linie (freigegeben: `5.0` bis `5.8.2`, neueste: `v5.8.2`).
   werden erst beim ersten Zugriff belegt. Auch
   55h/56h (Seiten einblenden und springen bzw. aufrufen).
   `EMS_FRAME_LOCATION=NONE` in der CONFIG.SYS (wie OS/2): kein EMS, der
-  Rahmen bleibt als UMB frei (64 KB mehr). DMESG nennt die Lage des
-  Rahmens („EMS-Rahmen D000h“) bzw. die freien Bereiche, wenn keine
-  64-KB-Lücke passt
+  Rahmen bleibt als UMB frei (64 KB mehr). Ist keine 64-KB-Lücke frei
+  (VMware), liegt der Rahmen seit 6.10 über den ROMs der Steckkarten, die in
+  der Box niemand braucht; `EMS_FRAME_LOCATION=C800` bis `E000` gibt die Lage
+  von Hand vor (`docs/DOSBOX.md` „EMS-Rahmen ohne freie Lücke“). DMESG nennt
+  die Lage und was sie überdeckt („EMS-Rahmen CC00h, überdeckt CC00-CDFF“)
 - DPMI 0.9 in jeder DOS-Box vom Kernel (wie VDPMI bei OS/2), seit 6.8
   mit den Speicheraufrufen aus DPMI 1.0 (Adressen reservieren, Seiten
   einzeln zusagen: BCC32 und TLINK32 von Borland C++ 4.52), seit 6.9 dem

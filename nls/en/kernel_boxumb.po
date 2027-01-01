@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# kernel/boxumb.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "EMS-Rahmen "
+msgstr "EMS frame "
+
+msgid "EMS: kein 64-KB-Rahmen frei, oberer Speicher frei:"
+msgstr "EMS: no free 64 KB frame, upper memory free:"
+
+msgid ", überdeckt"
+msgstr ", covering"
+
+msgid "EMS_FRAME_LOCATION: dort nicht möglich. "
+msgstr "EMS_FRAME_LOCATION: not possible. "

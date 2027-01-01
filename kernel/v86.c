@@ -272,8 +272,8 @@ static void vga_svmap(int t, int bg);
 static void tlb(int t);
 static unsigned long pte_get(int t, unsigned i);
 static void pte_set(int t, unsigned i, unsigned long e);
-static unsigned char umb_ok;
-static void umb_scan(void);
+extern unsigned char umb_ok;
+void __far umb_scan(void);              /* boxumb.c (KTEXT6)            */
 static unsigned char vga_raw[NBOX];
 static unsigned char vga_bgk[NBOX];            /* hinten auf Schatten (Art) */
 static void dpmi_end(int t);
@@ -354,8 +354,7 @@ static void k2_cr4(unsigned on);
 static unsigned dp_switch(struct v86_frame *f, int t);
 static unsigned dp_back(struct v86_frame *f, int t);
 unsigned __far redir_psp(int t);
-static void ems_pick_frame(void);
-static unsigned char ems_frame;         /* erste EMS-Rahmenseite, 0 = keiner */
+unsigned char ems_frame;                /* erste EMS-Rahmenseite, 0 = keiner */
 unsigned char ems_nf[NBOX];            /* diese Box ohne Rahmen (DOSBOX.INI,
                                            setzt load_img in kernel.c)   */
 #define EFR(t) (ems_nf[t] ? 0 : ems_frame)
@@ -4019,70 +4018,18 @@ static unsigned long lpte_get(int t, unsigned long lp);
 struct xmsh { unsigned base, npg; unsigned char used, lock; };
 static struct xmsh xh[NBOX][NXH];
 static unsigned char a20_glob[NBOX], a20_loc[NBOX], a20_on[NBOX], hma_used[NBOX];
-static unsigned char umb_ok, umb_free[6];       /* Seiten C8..EF frei    */
+unsigned char umb_ok, umb_free[6];      /* Seiten C8..EF frei (boxumb.c) */
 static unsigned char umb_used[NBOX][6], umb_head[NBOX][6];
 
 #define BIT(m, p)   ((m)[((p) - 0xC8) >> 3] & (1 << (((p) - 0xC8) & 7)))
 #define BSET(m, p)  ((m)[((p) - 0xC8) >> 3] |= (unsigned char)(1 << (((p) - 0xC8) & 7)))
 #define BCLR(m, p)  ((m)[((p) - 0xC8) >> 3] &= (unsigned char)~(1 << (((p) - 0xC8) & 7)))
 
-/* EMS-Seitenrahmen (die Verwaltung steht in VEMS.SYS): die erste freie
-   64-KB-Luecke ab C8000, auf 16 KB ausgerichtet, einmal fuer alle Boxen
-   vor den UMBs; EMS_FRAME_LOCATION=NONE -> keiner, 64 KB mehr UMB */
-extern unsigned char ems_none;
 static char *hx2(char *o, unsigned v)  /* zwei Hexziffern                */
 {
     o[0] = "0123456789ABCDEF"[(v >> 4) & 15];
     o[1] = "0123456789ABCDEF"[v & 15];
     return o + 2;
-}
-
-static void ems_pick_frame(void)        /* einmal, nach umb_scan          */
-{
-    char m[120], *o;
-    unsigned p, i;
-    if (ems_none)
-        return;
-    for (p = 0xC8; p + 16 <= 0xF0; p += 4) {
-        for (i = 0; i < 16 && BIT(umb_free, p + i); i++)
-            ;
-        if (i == 16) {
-            ems_frame = (unsigned char)p;
-            break;
-        }
-    }
-    /* DMESG: Lage des Rahmens bzw. warum keiner passt (freie 4-KB-Seiten
-       C8-EF des oberen Speichers, als Bereiche) */
-    o = m;
-    {
-        static const char t1[] = "EMS-Rahmen ";
-        static const char t2[] = "EMS: kein 64-KB-Rahmen frei, oberer Speicher frei:";
-        const char *t = ems_frame ? t1 : t2;
-        while (*t)
-            *o++ = *t++;
-    }
-    if (ems_frame) {
-        o = hx2(o, ems_frame);
-        *o++ = '0';
-        *o++ = '0';
-        *o++ = 'h';
-    } else
-        for (p = 0xC8; p < 0xF0 && o < m + sizeof(m) - 10; p++) {
-            if (!BIT(umb_free, p) || (p > 0xC8 && BIT(umb_free, p - 1)))
-                continue;
-            for (i = p; i + 1 < 0xF0 && BIT(umb_free, i + 1); i++)
-                ;
-            *o++ = ' ';
-            o = hx2(o, p);
-            *o++ = '0';
-            *o++ = '0';
-            *o++ = '-';
-            o = hx2(o, i);
-            *o++ = 'F';
-            *o++ = 'F';
-        }
-    *o++ = '\n';
-    klog(KDATA, (unsigned)m, (unsigned)(o - m));
 }
 
 static unsigned long pte_get(int t, unsigned i)
@@ -4161,53 +4108,6 @@ static void xms_end(int t)              /* aus v86_destroy               */
     idle_sens[t] = 0;
     for (i = 0; i < 6; i++)
         umb_used[t][i] = umb_head[t][i] = 0;
-}
-
-/* einmal: welche Seiten C8..EF sind frei? ROMs (55AA, Groesse * 512 ab
-   C0000 in 2-KB-Schritten) und uneinheitliche Seiten scheiden aus */
-static void umb_scan(void)
-{
-    static unsigned char rom[6];
-    unsigned long a;
-    unsigned p, k, n, i;
-    unsigned char c;
-
-    for (a = 0xC0000UL; a < 0xF0000UL; a += 2048) {
-        scratch_map(a, 2047);
-        if (rd8_k(0) == 0x55 && rd8_k(1) == 0xAA) {
-            n = rd8_k(2);                       /* 512-Byte-Bloecke    */
-            for (k = 0; k < (n + 7) / 8 + 1; k++) {
-                p = (unsigned)((a + (unsigned long)k * 4096) >> 12);
-                if (p >= 0xC8 && p < 0xF0)
-                    BSET(rom, p);
-            }
-        }
-    }
-    /* SeaBIOS (QEMU, Proxmox) haelt Daten im E-Segment (zonelow, auch
-       das SeaVGABIOS beim Moduswechsel) - dort keine UMBs, sonst
-       ueberschreiben sich DOS und BIOS gegenseitig */
-    scratch_map(0xF0000UL, 0xFFFF);
-    for (i = 0; i < 0xFFF8; i++)
-        if (rd8_k(i) == 'S' && rd8_k(i + 1) == 'e' && rd8_k(i + 2) == 'a' &&
-            rd8_k(i + 3) == 'B' && rd8_k(i + 4) == 'I' && rd8_k(i + 5) == 'O') {
-            for (p = 0xE0; p < 0xF0; p++)
-                BSET(rom, p);
-            break;
-        }
-    for (p = 0xC8; p < 0xF0; p++) {
-        if (BIT(rom, p))
-            continue;
-        scratch_map(PG_LIN(p), 4095);
-        c = rd8_k(0);
-        if (c != 0 && c != 0xFF)
-            continue;
-        for (i = 1; i < 4096 && rd8_k(i) == c; i++)
-            ;
-        if (i == 4096)
-            BSET(umb_free, p);
-    }
-    umb_ok = 1;
-    ems_pick_frame();
 }
 
 static unsigned umb_run(int t, unsigned p)      /* freie Seiten ab p     */

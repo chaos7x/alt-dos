@@ -472,7 +472,7 @@ Wiederaufnahme“ (`docs/TREIBER.md` „APM-Schlaf“).
   `ATDOS.SYS`, sondern in `BOXCODE.BIN` (Diskette 7, Kennung `k3_id`: nur
   zusammen mit der `ATDOS.SYS` aus demselben Bau), geladen mit der ersten
   Box, Aufrufe von außen nur über die Weichen in `kernel/boxcode.c`,
-  build.sh prüft mit `tools/k3check.py`, `docs/BOXCODE-BEDARF.md`; seit 6.8 ebenso KTEXT6 (`K6MODS`: DEM, Redirector, Box-Start, `vddbox.c`)), KTEXT4 (`K4MODS`), KTEXT5 (`K5MODS`),
+  build.sh prüft mit `tools/k3check.py`, `docs/BOXCODE-BEDARF.md`; seit 6.8 ebenso KTEXT6 (`K6MODS`: DEM, Redirector, Box-Start, UMB und EMS-Rahmen `boxumb.c`, `vddbox.c`)), KTEXT4 (`K4MODS`), KTEXT5 (`K5MODS`),
   Startcode ITEXT/IDATA (wird nach dem Start freigegeben, `kinit_done`),
   PTEXT (PROCFS, `P`-Module procfs/procsys; seit 27.12.2026 wie der Box-Code nicht im Abbild, sondern `PROCFS.BIN` auf Diskette 7, Selektor `KPROCFS`; Meldungen nur fürs Protokoll mit `KL`/`KI`, Stufen `KL_*` in `kernel/klog.h`, `docs/KERNEL.md`). Je Modul `-nt=KTEXTn`, Gruppen CGROUPn hintereinander,
   DS = CS + Summe der Codegrößen. Selektoren in `kern.h` (build.sh setzt

@@ -1541,7 +1541,8 @@ static int cp_set(int s, unsigned cp)
 
 /* nach CONFIG.SYS (Startlaufwerk eingehaengt): Zeichensaetze laden */
 unsigned char dos_high, dos_umb;        /* DOS=HIGH,UMB: HMA/UMBs der Boxen */
-unsigned char ems_none;                 /* EMS_FRAME_LOCATION=NONE: kein Rahmen */
+unsigned char ems_none;                 /* EMS_FRAME_LOCATION=: 1 = NONE, ab C8h feste
+                                           Lage (Seite), 2 = unbrauchbar (boxumb.c) */
 static char dc_p[IFS_PATHLEN], dc_nm[13], dc_ar[FAPI_ARGLEN], dc_cn[IFS_PATHLEN];
 static int  dc_d;
 static int dos_cmd(const char *cmd)
@@ -8246,8 +8247,12 @@ static void config_sys(void)
             box_kb = num_arg(v);
             if (box_kb < 256 || box_kb > BOX_KB)
                 box_kb = BOX_KB;
-        } else if (kw(line, ks_46)) {  /* NONE wie OS/2 */
-            ems_none = up(v[0]) == 'N';
+        } else if (kw(line, ks_46)) {  /* NONE, AUTO, C800 bis E000 wie OS/2 */
+            for (n = i = 0; i < 4 && v[i]; i++)
+                n = (n << 4) | (unsigned)((v[i] <= '9' ? v[i] : up(v[i]) - 7) - '0');
+            ems_none = up(v[0]) == 'N' ? 1 : up(v[0]) == 'A' ? 0 :
+                       n >= 0xC800 && n <= 0xE000 && !(n & 0x3FF) ?
+                       (unsigned char)(n >> 8) : 2;
         } else if (kw(line, ks_47)) {          /* OFF: nicht ausschalten */
             apm_none = up(v[0]) == 'O' && up(v[1]) == 'F';
         } else if (kw(line, ks_48)) {         /* OFF: nur ueber APM aus  */

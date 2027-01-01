@@ -105,7 +105,8 @@ REM DOS in der HMA und obere Speicherbloecke (UMB), wie OS/2
 DOS=HIGH,UMB
 REM Konventioneller Speicher je Box in KB (256-640)
 REM RMSIZE=640
-REM Kein EMS-Seitenrahmen (64 KB mehr UMB): EMS_FRAME_LOCATION=NONE
+REM EMS-Seitenrahmen: AUTO, feste Lage (C800 bis E000, in 400er-Schritten)
+REM oder NONE = keiner (64 KB mehr UMB)
 REM EMS_FRAME_LOCATION=NONE
 REM DOS-Programme aus CMD in eigener Sitzung starten (wie OS/2) statt
 REM in derselben (wie NT):

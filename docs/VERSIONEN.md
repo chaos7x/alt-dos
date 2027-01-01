@@ -43,6 +43,9 @@ Vorgesehen: `docs/FAHRPLAN.md` „6.10“. Schon auf `main`:
   geprüft in QEMU).
 - HPFS bis 64 GB statt 32 GB (FORMAT, CHKDSK, UGROW, SETUP; auch in 6.9; `docs/HPFS-NTFS.md`).
 - USB 3: `XHCI.SYS` für neuere Rechner, VMware und Proxmox (`docs/USB.md`; geprüft in QEMU).
+- EMS in der DOS-Box auch ohne freie 64-KB-Lücke (VMware): der Seitenrahmen liegt dann
+  über Karten-ROMs, `EMS_FRAME_LOCATION=C800` bis `E000` (`docs/DOSBOX.md`; geprüft in
+  QEMU und 86Box, nicht in VMware).
 
 AT-DOS 6.9 (28. bis 31.12.2026 auf `main`, seitdem Zweig `6.9`):
 `VERSION` steht dort auf 6.9 (`FAPI_VERSION` 065Ah, OEM „ATDOS6.9“).
