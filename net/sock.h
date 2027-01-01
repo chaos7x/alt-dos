@@ -99,16 +99,16 @@ static unsigned big_get(int i)
    und ihr Sendering HU_TX (HU_M Segmente, sonst 2). Nur, wenn die
    Gegenseite die Skalierung kennt.                                        */
 #define NHUGE   4
-#define HU_N    8
+#define HU_N    16
 #define HU_C(r) ((r) > 1 ? 4 : hu_n)    /* die weiteren kleiner: NKSEG     */
 #define HU_RX(r) ((unsigned long)HU_C(r) << 16)
-#define HU_M    4
-#define HU_TX(r) (HU_C(r) == HU_N ? 0x40000UL : 0x20000UL)
+#define HU_M    8
+#define HU_TX(r) (HU_C(r) == HU_N ? 0x80000UL : 0x20000UL)
 #define HU_AT   0x40000UL               /* erst nach so vielen Byte        */
 #define HU_KB   16384UL                 /* so viel muss verfuegbar sein    */
 #define HU2_KB  65536UL                 /* fuer HU_N Segmente und NSEG     */
 static unsigned hu_n = 4;
-#define RWS     4                       /* unser Massstab: 16 Byte         */
+#define RWS     5                       /* unser Massstab: 32 Byte         */
 static unsigned hu_sel[NHUGE][HU_N + HU_M];     /* hinten: Senden          */
 static unsigned char hu_own[NHUGE];     /* Socket + 1, 0 = frei            */
 static unsigned char ws_on, rx_more;    /* rx_more: naechster Rahmen da    */

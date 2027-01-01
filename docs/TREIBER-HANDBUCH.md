@@ -908,10 +908,17 @@ unbekannten Befehlen 1.
 | `NC_PROMISC` (3) | `arg` = 1: alles empfangen, 0: aus. Boxen und Mitschnitt wollen es unabhängig voneinander; der Kernel führt Buch und ruft den Treiber nur beim Wechsel |
 | `NC_STATS` (4) | `struct net_stats` nach `sel:off` |
 | `NC_POLL` (5) | Karte ohne Interrupt: jetzt abholen |
+| `NC_CORK` (6) | ab 6.10, nur an Karten mit `NF_CORK`: `arg` = 1: es folgen gleich weitere Rahmen, die Karte darf sie sammeln; 0: jetzt alles senden |
 
 Eine Karte ohne IRQ meldet `irq` = 0; der Stapel ruft dann je Takt
 `NC_POLL`. Kann die Karte die Empfangsliste filtern, setzt sie
 `NF_MCAST`, kann sie nur alles Mehrfache durchlassen, `NF_ALLMULTI`.
+
+`NF_CORK` setzt, wer Rahmen in den Sendering legen und der Karte gesammelt
+melden kann (in einer VM kostet jede Meldung mehr als der Rahmen). Der
+Stapel gibt das Sammeln immer frei, bevor er schläft oder zurückkehrt; ist
+der Ring voll, meldet der Treiber von sich aus. Vorlage:
+`drivers/e1000.c` mit `chip/e1000.h`.
 
 ## Grafik
 

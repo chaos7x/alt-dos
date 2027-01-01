@@ -1125,7 +1125,16 @@ irq_common:                             ; PUSHAD liegt schon (irqN)
         mov     bx, KDATA
         mov     ds, bx
         mov     es, bx
+; Zeitpunkt in den Zufallsvorrat: die ersten 1.024 Interrupts, danach einer je
+; Takt - der Zaehler kostet drei Portzugriffe, in einer VM je ein Austritt
+        mov     cl, [_ticks]
+        cmp     word [_ent_i], 1024
+        jb      .mix
+        cmp     cl, [ent_t]
+        je      .nomix
+.mix:   mov     [ent_t], cl
         ENTMIX
+.nomix:
         cmp     word [_kst_sel], 0
         je      .nct
         mov     bx, ax
@@ -2242,6 +2251,7 @@ _ticks:      resw 2
 global _ent_pool, _ent_i
 _ent_pool:   resd 8                     ; Entropie (ENTMIX, FAPI_RANDOM)
 _ent_i:      resw 1
+ent_t:       resw 1                 ; Takt des letzten Zeitpunkts (Byte)
 _uptime_s:   resw 1
 _uptime_m:   resw 1                ; Minuten seit dem Start (45 Tage)
 _up60:       resb 1                ; Sekunden in der Minute

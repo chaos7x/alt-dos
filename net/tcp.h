@@ -870,7 +870,7 @@ static void tcp_in(int i, fp t, unsigned tl)
         if (s->fr && s->cwnd >= s->ssthresh)
             ;                           /* waehrend des Nachsendens nicht  */
         else if (s->cwnd < s->ssthresh) /* langsamer Start                 */
-            s->cwnd += s->mss;
+            s->cwnd += acked;           /* wie Linux: ein ACK fuer viele   */
         else if ((s->ca_cnt += acked) >= s->cwnd) {
             s->ca_cnt -= s->cwnd;
             s->cwnd += s->mss;

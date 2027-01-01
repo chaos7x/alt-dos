@@ -9,7 +9,10 @@
  * zu 2.048 Byte (kleiner kann es RCTL.BSIZE nicht sinnvoll; 8 waren fuer ein
  * Fenster von 48 KB zu wenig), dazu je Stueck memx[i]/physx[i] (E1K_BUFSZ2
  * Byte, nx Stueck, hoechstens E1K_NX) weitere 24, 8 Sendepuffer zu 1.536 Byte, klassische
- * Deskriptoren, E1K_BUFSZ Byte am Stueck.
+ * Deskriptoren, E1K_BUFSZ Byte am Stueck. Mit E1K_NT Stuecken memt[i]/physt[i]
+ * (E1K_BUFSZT Byte, tx = 1) statt der 8 insgesamt 64 Sendepuffer.
+ * Senden gesammelt: solange cork gesetzt ist, erfaehrt die Karte erst nach
+ * E1K_TB Rahmen davon; wer es loescht, ruft e1k_push.
  *
  * Reset (Zeiten macht die Huelle): reg und pcie setzen; e1k_stop; nur 82574:
  * e1k_hold, warten bis e1k_held (hoechstens 100 ms, sonst trotzdem weiter);
@@ -30,10 +33,14 @@
                                            teilbar)                       */
 #define E1K_NX      4                   /* weitere Stuecke                */
 #define E1K_BUFSZ2  (E1K_NR * E1K_RBSZ)
-#define E1K_ITR     390                 /* hoechstens 10.000 Interrupts/s:
+#define E1K_ITR     976                 /* hoechstens 4.000 Interrupts/s:
                                            in einer VM kostet jeder mehr als
                                            das Paket (Einheit 256 ns)     */
 #define E1K_N       8                   /* Senden (Zweierpotenz)          */
+#define E1K_NT      2                   /* Stuecke fuer den grossen Ring  */
+#define E1K_NTB     32                  /* Puffer je Stueck               */
+#define E1K_BUFSZT  (E1K_NTB * E1K_TBSZ)
+#define E1K_TB      16                  /* so viele melden wir zusammen   */
 #define E1K_RBSZ    2048u
 #define E1K_TBSZ    1536u
 #define E1K_OTX     ((1 + E1K_NX) * E1K_NR * 16)
@@ -51,6 +58,13 @@ struct e1k {
     uint8_t  nx;
     uint8_t  nr, back;                  /* Empfangsplaetze; zurueck, aber
                                            noch nicht gemeldet            */
+    HWMEM    memt[E1K_NT];              /* grosser Sendering              */
+    uint32_t physt[E1K_NT];
+    uint8_t  tx, cork, held;            /* vorhanden; sammeln; ungemeldet */
+    uint8_t  inl, ims;                  /* Huelle holt alles schon in der
+                                           Interruptroutine ab (gesperrte
+                                           Interrupts): kein Maskieren je
+                                           Interrupt; ims = freigegeben   */
     uint8_t  mac[6];
 };
 
@@ -107,7 +121,16 @@ struct e1k_td {
 #pragma pack()
 
 #define E1K_RD(c, i)    ((volatile struct e1k_rd HWPTR)((c)->r.mem + ((i) << 4)))
-#define E1K_TD(c, i)    ((volatile struct e1k_td HWPTR)((c)->r.mem + E1K_OTX + ((i) << 4)))
+/* der grosse Sendering (1 KB) liegt, wo sonst die 8 Sendepuffer sind */
+#define E1K_TN(c)       ((uint8_t)((c)->tx ? E1K_NT * E1K_NTB : E1K_N))
+#define E1K_TO(c)       ((c)->tx ? E1K_OTB : E1K_OTX)
+#define E1K_TD(c, i)    ((volatile struct e1k_td HWPTR)((c)->r.mem + E1K_TO(c) + ((uint16_t)(i) << 4)))
+
+static HWMEM e1k_tb(struct e1k *c, uint8_t i)   /* Sendepuffer i          */
+{
+    return c->tx ? c->memt[i / E1K_NTB] + i % E1K_NTB * E1K_TBSZ :
+                   c->r.mem + E1K_OTB + i * E1K_TBSZ;
+}
 
 static HWMEM e1k_rb(struct e1k *c, uint8_t i)   /* Empfangspuffer i       */
 {
@@ -130,6 +153,7 @@ static void e1k_wr(struct e1k *c, uint16_t r, uint32_t v)
 static void e1k_stop(struct e1k *c)
 {
     e1k_wr(c, E1K_IMC, 0xFFFFFFFFUL);
+    c->ims = 0;
     e1k_wr(c, E1K_RCTL, 0);
     e1k_wr(c, E1K_TCTL, 0);
 }
@@ -180,6 +204,7 @@ static void e1k_setup(struct e1k *c)
         e1k_wr(c, E1K_GCR2, e1k_rr(c, E1K_GCR2) | 1);
     }
     e1k_wr(c, E1K_IMC, 0xFFFFFFFFUL);
+    c->ims = 0;
     (void)e1k_rr(c, E1K_ICR);
     /* SLU, ASDE; ohne ILOS und PHY_RST */
     e1k_wr(c, E1K_CTRL, (e1k_rr(c, E1K_CTRL) | 0x60) & ~0x88UL);
@@ -247,9 +272,11 @@ static void e1k_start(struct e1k *c)
         d->len = d->csum = d->special = 0;
         d->status = d->err = 0;
     }
-    for (i = 0; i < E1K_N; i++) {
+    c->held = 0;
+    for (i = 0; i < E1K_TN(c); i++) {
         t = E1K_TD(c, i);
-        t->addr = c->r.phys + E1K_OTB + i * E1K_TBSZ;
+        t->addr = c->tx ? c->physt[i / E1K_NTB] + i % E1K_NTB * E1K_TBSZ :
+                          c->r.phys + E1K_OTB + i * E1K_TBSZ;
         t->addr_hi = 0;
         t->len = t->special = 0;
         t->cso = t->css = t->cmd = 0;
@@ -262,9 +289,9 @@ static void e1k_start(struct e1k *c)
     e1k_wr(c, E1K_RDH, 0);
     e1k_wr(c, E1K_RDT, c->nr - 1);
     e1k_wr(c, E1K_ITRR, E1K_ITR);
-    e1k_wr(c, E1K_TDBAL, c->r.phys + E1K_OTX);
+    e1k_wr(c, E1K_TDBAL, c->r.phys + E1K_TO(c));
     e1k_wr(c, E1K_TDBAH, 0);
-    e1k_wr(c, E1K_TDLEN, E1K_N * 16);
+    e1k_wr(c, E1K_TDLEN, E1K_TN(c) * 16);
     e1k_wr(c, E1K_TDH, 0);
     e1k_wr(c, E1K_TDT, 0);
     e1k_wr(c, E1K_TIPG, c->pcie ? 0x00602008UL : 0x0060200AUL);
@@ -277,7 +304,7 @@ static void e1k_reap(struct e1k *c)     /* fertige Sendeplaetze           */
 {
     while (c->r.txn && (E1K_TD(c, c->r.txd)->status & 1)) {
         c->r.tx_ok++;
-        c->r.txd = (c->r.txd + 1) & (E1K_N - 1);
+        c->r.txd = (c->r.txd + 1) & (E1K_TN(c) - 1);
         c->r.txn--;
     }
 }
@@ -287,7 +314,8 @@ static uint8_t e1k_irq(struct e1k *c)
     uint16_t s = (uint16_t)e1k_rr(c, E1K_ICR);  /* Lesen quittiert        */
     if (!(s & (E1I_RX | E1I_TXDW)))
         return 0;
-    e1k_wr(c, E1K_IMC, 0xFFFFFFFFUL);
+    if (!c->inl)
+        e1k_wr(c, E1K_IMC, 0xFFFFFFFFUL);
     if (s & E1I_RXO)
         c->r.rx_miss++;
     e1k_reap(c);
@@ -296,6 +324,9 @@ static uint8_t e1k_irq(struct e1k *c)
 
 static void e1k_unmask(struct e1k *c, uint8_t txwait)
 {
+    if (c->inl && c->ims && !txwait)
+        return;
+    c->ims = 1;
     e1k_wr(c, E1K_IMS, E1I_RX | (txwait ? E1I_TXDW : 0));
 }
 
@@ -343,17 +374,29 @@ static void e1k_rxdone(struct e1k *c)
 
 static void e1k_more(struct e1k *c) { e1k_tell(c); }
 
+/* gesammelte Rahmen der Karte melden */
+static void e1k_push(struct e1k *c)
+{
+    if (c->held)
+        e1k_wr(c, E1K_TDT, c->r.txi);
+    c->held = 0;
+}
+
 /* ein Platz bleibt frei, sonst waere TDT = TDH ("leer") */
 static HWMEM e1k_txbuf(struct e1k *c)
 {
     e1k_reap(c);
-    return c->r.txn >= E1K_N - 1 ? 0 : c->r.mem + E1K_OTB + c->r.txi * E1K_TBSZ;
+    if (c->r.txn >= E1K_TN(c) - 1) {
+        e1k_push(c);
+        return 0;
+    }
+    return e1k_tb(c, c->r.txi);
 }
 
 static void e1k_send(struct e1k *c, uint16_t len)
 {
     volatile struct e1k_td HWPTR d = E1K_TD(c, c->r.txi);
-    HWMEM t = c->r.mem + E1K_OTB + c->r.txi * E1K_TBSZ;
+    HWMEM t = e1k_tb(c, c->r.txi);
     while (len < 60)
         t[len++] = 0;
     d->len = len;
@@ -361,9 +404,10 @@ static void e1k_send(struct e1k *c, uint16_t len)
     d->special = 0;
     d->status = 0;
     d->cmd = 0x0B;                      /* EOP, IFCS, RS                  */
-    c->r.txi = (c->r.txi + 1) & (E1K_N - 1);
+    c->r.txi = (c->r.txi + 1) & (E1K_TN(c) - 1);
     c->r.txn++;
-    e1k_wr(c, E1K_TDT, c->r.txi);
+    if (++c->held >= E1K_TB || !c->cork)
+        e1k_push(c);
 }
 
 static uint16_t e1k_link(struct e1k *c)

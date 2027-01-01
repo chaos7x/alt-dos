@@ -21,6 +21,7 @@
  *   HULL_MODE()          statt X(mode)(&card)
  *   HULL_OFF()           nach X(stop), wenn der Treiber geht
  *   HULL_READY()         am Ende von init
+ *   HULL_CORK            die Karte kann Rahmen sammeln (cork, X(push), NC_CORK)
  *   HULL_NOLINK          die Karte kennt die Verbindung nicht
  *   HULL_BUFSZ           Puffergroesse, wenn nicht NR_BUFSZ
  *   HULL_WHERE(p)        Registeradresse in der Startmeldung, wenn es keine
@@ -162,6 +163,16 @@ static unsigned card_ctl(void __far *v)
 #endif
         irq_restore(f);
         return 0;
+#ifdef HULL_CORK
+    case NC_CORK:
+        card.cork = (uint8_t)c->arg;
+        if (!card.cork) {
+            f = irq_off();
+            X(push)(&card);
+            irq_restore(f);
+        }
+        return 0;
+#endif
     case NC_POLL:
         if (!irq_on)
             card_irq(0);
@@ -254,7 +265,11 @@ static void init(void)
     reg.version = 1;
     reg.size = sizeof(reg);
     reg.mtu = 1500;
+#ifdef HULL_CORK
+    reg.features = NF_ALLMULTI | NF_CORK;
+#else
     reg.features = NF_ALLMULTI;
+#endif
     reg.send_off = fent(0, card_send);
     reg.ctl_off = fent(1, card_ctl);
     scat(reg.name, HULL_NAME);

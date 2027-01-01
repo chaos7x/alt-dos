@@ -1320,10 +1320,13 @@ Weiterarbeit der 286-Linie (freigegeben: `5.0` bis `5.8.2`, neueste: `v5.8.2`).
   Senden je Verbindung, ab 32 MB zwölf Blöcke zugleich; 20 MB bei 20 ms Laufzeit
   lesen in 6 statt 19 s („Netzlaufwerke an schnellen Leitungen“ ebenda).
 - Netzlaufwerke im WLAN (6.10): TCP mit SACK (nur das Verlorene kommt noch einmal),
-  ab 64 MB freiem Speicher 512 KB Empfang, 256 KB Senden, 28 Blöcke zugleich und
+  ab 64 MB freiem Speicher 1 MB Empfang, 512 KB Senden, 60 Blöcke zugleich und
   ein Rahmenring für ganze Schübe; Signatur und Verschlüsselung mit AES-NI, wo die
   CPU es hat. In QEMU mit WLAN-artiger Leitung drei- bis viermal so schnell
   („Im WLAN: Schübe und Verluste“ ebenda).
+- Weniger CPU-Last beim Kopieren übers Netz (6.10): `COPY`, `XCOPY`, `MOVE`, FM und der
+  Datei-Manager arbeiten in 16-KB-Stücken, `E1000.SYS` sammelt Rahmen und braucht weniger
+  Interrupts („Systemzeit am Kabel“ ebenda).
 - Mehrere Netzlaufwerke zugleich (6.10): bis zu vier Verbindungen mit großem Puffer,
   Vorauslesen an bis zu vier Stellen; Lesen bleibt auch schnell, wenn daneben ein
   Programm rechnet (ebenda). `DIR` zeigt dort die echte Größe von Dateien über 4 GB,

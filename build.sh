@@ -438,6 +438,7 @@ XZAPPS="xz unxz xzcat"                          # xz-Format (lzma.c, lzmaenc.c)
 TXTAPPS="split cmp paste comm nl fold tac column stat watch file iconv"  # kleine Textwerkzeuge (targ.h)
 UTILAPPS="fapi32s thumb $ARCAPPS $BZAPPS $XZAPPS $TXTAPPS w16proc lspci newhw dd tcpdump $LZHAPPS cliptest 7zdec 7za attrib move deltree tree label choice sort fc xcopy format sys edit mode mousetst graphics fputest fpt busy joytest fdisk cfdisk diskcopy subst join ansi fm diskcomp comp replace expand compress cut head tail wc uniq tr cat strings md5sum sha1sum hexdump xxd dmesg fragtest swptest semtest shrtest nptest thrtest ipctest os2ntest nbftest $GUIAPPS play codecs mixer undel ugrow scandisk msd print at backup restore defrag setver vesa vdemo taskman convert aweload eject cdplay devload loop packdisk setup addons ping ipconfig nslookup dig nc netstat firewall mkdosimg wget ftp lpr telnet sntp netbios smbcli net kinit klist kdestroy ssh sftp scp sshkey domjoin logon gpupdate hostname net1 sshd sshsrv sshuser sshdom ps kill pstree top diff patch tracert arp route whois curl where du df touch tee xargs seq sleep share timeout uptime free lsof power uname base64 sha256sum sed hexedit corefont regsrv reg qemuga vmtools"
 wcc $CFLAGS -fo=$B/util.o apps/util.c
+wcc $CFLAGS -DCOPY_GROSS -fo=$B/utilgr.o apps/util.c     # copy_file in 16-KB-Stuecken
 # Programme der Oberflaeche: eigene Schnittstelle zu GUI.EXE (docs/GUI-NATIV.md)
 python3 tools/mknative.py gui/native.txt gui $B
 wcc $CFLAGS -fo=$B/atgui.o apps/atgui.c
@@ -527,6 +528,7 @@ python3 tools/mkicons.py $B/icons            # Symbole (icons_of), devicons.h
 for t in cmd keyb a b c mem more find grep less chkdsk ufat ufat32 uhpfs uexfat uext uextcv cmdhelp $UTILAPPS; do
     U=""
     case " $UTILAPPS " in *" $t "*) U="file $B/util.o" ;; esac
+    case $t in xcopy|move|fm|winfile) U="file $B/utilgr.o" ;; esac
     case " $ARCAPPS " in *" $t "*) U="$U file $B/flate.o file $B/arcutil.o file $B/arc386.o" ;; esac
     case " $BZAPPS " in *" $t "*) U="$U file $B/bz2.o file $B/bz386.o file $B/arcutil.o" ;; esac
     [ $t = tar ] && U="$U file $B/bz2tar.o file $B/bz2enctar.o file $B/bz386.o file $B/bzenc386.o"

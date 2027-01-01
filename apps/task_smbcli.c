@@ -489,7 +489,7 @@ static int in_rx(unsigned o, u32 n)
    passende Auftrag kommt; nur was ausser der Reihe eintrifft, geht in die
    Segmente ra_sg. Was aelter als RA_OLD ist, wird neu gelesen; Schreiben,
    Sperren, Umbenennen usw. verwerfen alles (ra_drop). */
-#define RA_N    28                      /* ab 64 MB; ab 32 MB WB_N, sonst 3 */
+#define RA_N    60                      /* ab 64 MB; ab 32 MB 12, sonst 3  */
 #define RA_OLD  200                     /* 2 s                            */
 #define RS_FREE 0
 #define RS_SENT 1                       /* unterwegs                      */
@@ -510,7 +510,7 @@ static struct {
     u32      end, nx;                   /* erwartete Stelle, naechste Anfrage */
     unsigned hi, run, cap, t;           /* Stelle / 4 GB; wie oft fortlaufend;
                                            so weit voraus: ein Film holt seine
-                                           Daten langsam, 28 Stuecke waeren
+                                           Daten langsam, 60 Stuecke waeren
                                            zu alt, bis sie drankommen      */
     u8       h;                         /* Handle                          */
 } rs[RA_S];
@@ -592,7 +592,7 @@ static int ra_take(u32 id, u32 st)
    naechsten WRITE, SYNC oder CLOSE. Nur fuer Dateien, in die kein anderer
    Rechner schreiben darf, und nur, solange der Server genug Platz meldet -
    "voll" erfaehrt das Programm so wie bisher sofort. */
-#define WB_N    12
+#define WB_N    32
 #define WS_HAVE 0                       /* noch nicht (neu) geschickt     */
 #define WS_SENT 1
 #define WS_DONE 2                       /* bestaetigt oder gescheitert    */
@@ -2862,7 +2862,7 @@ static void serve(void)
     static struct fapi_meminfo mi;
     unsigned k;
     DosMemInfo(&mi);
-    ra_max = mi.total_kb32 >= 64000UL ? RA_N : mi.total_kb32 >= 32000UL ? WB_N : 3;
+    ra_max = mi.total_kb32 >= 64000UL ? RA_N : mi.total_kb32 >= 32000UL ? 12 : 3;
     wb_max = ra_max < WB_N ? ra_max : WB_N;
     for (;;) {
         rq.n = pj ? PTMO : 1;           /* Drucker: Frist fuer den Auftrag */

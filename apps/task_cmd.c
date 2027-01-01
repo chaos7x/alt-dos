@@ -2285,10 +2285,19 @@ static unsigned char cp_sync;           /* erst fertig, wenn die Kopie auf der
 
 /* eine Datei kopieren, Datum/Uhrzeit wie die Quelle (MS-DOS);
    0 = ok, 1 = uebersprungen (Rueckfrage), -1 = Fehler */
+/* FAPI-Aufruf mit DS = sel, wie in util.c copy_file */
+unsigned fapi_far(unsigned fn, unsigned sel, unsigned a1, unsigned a2, unsigned a3);
+#pragma aux fapi_far = \
+    0x1E 0xFF 0x36 0x04 0x00 0xFF 0x36 0x02 0x00 0x8E 0xDE 0x89 0xE6 \
+    0x36 0xFF 0x1C 0x83 0xC4 0x04 0x1F \
+    __parm [__ax] [__si] [__bx] [__cx] [__dx] __value [__ax] \
+    __modify [__bx __cx __dx __si];
+#define XBIG 16384U                     /* ein Auftrag ans Netzlaufwerk    */
+
 static int copy_one(const char *src, const char *dst)
 {
     static struct fapi_finfo fi;
-    unsigned hs, hd, n, w, k;
+    unsigned hs, hd, n, w, k, m = 0, seg = 0;
 
     if (same_path(src, dst)) {
         eputs("Datei kann nicht auf sich selbst kopiert werden.\n");
@@ -2320,7 +2329,8 @@ static int copy_one(const char *src, const char *dst)
         file_error(hd);
         return -1;
     }
-    while ((n = DosRead(hs, cbuf, sizeof(cbuf))) != 0) {
+    while ((n = seg ? fapi_far(FAPI_READ, seg, hs, 0, m) :
+                DosRead(hs, cbuf, sizeof(cbuf))) != 0) {
         int eof = 0;
         if (FAPI_FAILED(n)) {
             eputs("Lesefehler.\n");
@@ -2334,7 +2344,7 @@ static int copy_one(const char *src, const char *dst)
                     eof = 1;
                     break;
                 }
-        w = n ? DosWrite(hd, cbuf, n) : 0;
+        w = seg ? fapi_far(FAPI_WRITE, seg, hd, 0, n) : n ? DosWrite(hd, cbuf, n) : 0;
         if (FAPI_FAILED(w) || w != n) {
             file_error(FAPI_FAILED(w) ? w : FAPI_ERR_FULL);
             n = FAPI_ERROR;
@@ -2344,7 +2354,17 @@ static int copy_one(const char *src, const char *dst)
             n = 0;
             break;
         }
+        if (seg)
+            m = XBIG;
+        else if (!m && !cp_asrc && n == sizeof(cbuf)) {
+            m = XBIG - sizeof(cbuf);
+            seg = DosAllocSeg(XBIG);
+            if (FAPI_FAILED(seg))
+                seg = 0;
+        }
     }
+    if (seg)
+        DosFreeSeg(seg);
     if (n != FAPI_ERROR && cp_adst) {           /* Ziel /A: ^Z anhaengen  */
         cbuf[0] = 0x1A;
         DosWrite(hd, cbuf, 1);

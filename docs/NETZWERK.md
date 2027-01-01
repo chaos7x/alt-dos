@@ -2012,8 +2012,9 @@ nur halb belegt war. Ursachen und Abhilfe:
   auf 5/8. Mit SACK und großen Ringen bleibt das Empfangsfenster nach einer Lücke so
   groß, wie es war.
 - **Zu wenig unterwegs**: bei 10 bis 20 ms Laufzeit sind zwölf Aufträge (192 KB) je
-  Laufzeit höchstens 10 bis 19 MB/s. Jetzt ab 64 MB Speicher 28 Aufträge, 512 KB
-  Empfangs- und 256 KB Sendering (`RA_N`, `HU_N`, `HU_M`; Maßstab `RWS` 4). Drei weitere Verbindungen
+  Laufzeit höchstens 10 bis 19 MB/s. Jetzt ab 64 MB Speicher für die erste große
+  Verbindung 60 Aufträge, 1 MB Empfangs- und 512 KB Sendering (`RA_N`, `WB_N`, `HU_N`,
+  `HU_M`; Maßstab `RWS` 5; bis Build 3552 die Hälfte). Drei weitere Verbindungen
   bekommen 256 und 128 KB (`NHUGE`, vorher nur eine), und Kernelsegmente gibt es jetzt 96
   statt 64 (`NKSEG`): Waren sie aufgebraucht, blieb ein drittes Netzlaufwerk bei 4 KB
   Puffer und brauchte Minuten für 193 MB, und Programme starteten nicht mehr. Liegt ein
@@ -2053,6 +2054,26 @@ allen drei Laufwerken zugleich und signierte Laufwerke sind dort noch nicht geme
 Größen über 4 GB: Ein Verzeichniseintrag nennt höchstens FFFFFFFFh. `DIR` öffnet solche
 Dateien kurz und fragt mit `DosSetFilePtrL` nach der echten Größe, auch für die Summe.
 FM und der Datei-Manager der Oberfläche zeigen „> 4 GB“.
+- **Systemzeit am Kabel** (in VMware Fusion 90 % CPU bei 10 MB/s Schreiben, ohne einen
+  einzigen Verlust): nicht die Leitung bremste, sondern die Zahl der Übergänge. Gezählt
+  in QEMU, 20 MB zum Server: 15.200 Meldungen an die Karte, eine je Rahmen; 5.600
+  Interrupts mit je drei Registerzugriffen; 13.400 Zugriffe auf den Zeitgeber für den
+  Zufallsvorrat. Dagegen:
+  - `NF_CORK`/`NC_CORK` (`include/net.h`): `TCPIP.SYS` lässt die Karte sammeln und gibt
+    frei, bevor es wartet oder zurückkehrt (`tx_cork`, `tx_uncork`); `E1000.SYS` meldet bis
+    16 Rahmen auf einmal und hat 64 statt 8 Sendepuffer.
+  - `E1000.SYS` höchstens 4.000 statt 10.000 Interrupts je Sekunde, ohne Maskieren je
+    Interrupt (`inl`), denn die Hülle holt alles schon in der Interruptroutine ab.
+  - Der Zufallsvorrat liest den Zeitgeber nach den ersten 1.024 Interrupts nur noch
+    einmal je Takt (`irq_common` in `kernel/start.asm`).
+  - `COPY`, `XCOPY`, `MOVE`, FM und der Datei-Manager kopieren nach den ersten 4 KB in
+    Stücken zu 16 KB, also mit einem Viertel der Aufträge an `SMBCLI`. Die übrigen
+    Werkzeuge bleiben bei 4 KB (Platz auf den Disketten, `COPY_GROSS` in `apps/util.c`).
+
+  In QEMU ohne KVM, ohne Laufzeit: 20 MB schreiben 1,9 statt 3,2 s, Meldungen an die
+  Karte auf ein Viertel, Zeitgeber auf ein Zehntel; 64 MB lesen bei 10 ms Laufzeit 4,5 statt
+  5,8 s. Mit 0,3 % Verlust unverändert. In 86Box P3B-F mit RTL8139 und 386DX/40 mit NE2000
+  wie vorher. VMware ist noch nicht nachgemessen.
 - **Signatur und Verschlüsselung**: `apps/crypt386.asm` nimmt AES-NI und PCLMULQDQ,
   wenn die CPU sie hat (`docs/KERNEL.md`). Davor ging ein Drittel der Zeit in AES.
 - **Zugriffe auf die Karte**: Jeder Registerzugriff verlässt die VM (rund 30 µs).

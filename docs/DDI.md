@@ -153,7 +153,8 @@ MTU, `NF_*`), Empfang über `DH_NETRX`/`DH_NETRXDONE`, Senden über
 `NC_PROMISC`, `NC_STATS`, `NC_POLL`); der Stapel (TCPIP.SYS) meldet sich
 mit `DH_NETPROTO`. Der Kernel vermittelt nur. Seit 18.12.2026 hinten angefügt:
 `DH_NETTAP` (43) für einen zweiten Abnehmer an einer Karte (virtuelle
-NE2000 der Boxen, `struct net_tap` Version 1, `docs/DOSBOX.md`). Neue Karten (zuletzt
+NE2000 der Boxen, `struct net_tap` Version 1, `docs/DOSBOX.md`), seit 6.10 `NF_CORK`/`NC_CORK` (Rahmen gesammelt
+senden; Karten ohne das Merkmal sehen den Befehl nie). Neue Karten (zuletzt
 WD8003 bis DP83815) kamen ohne Änderung am Stapel dazu. Keine Änderung
 nötig; Beschreibung in `docs/NETZWERK.md` „Kartentreiber <-> Kernel“.
 

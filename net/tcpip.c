@@ -35,7 +35,7 @@ unsigned seglim(unsigned sel);
    hinten im Platz. */
 #define SLOTS1  38                      /* dahinter: vier wartende (ARP)   */
 #define SLOTSN  42
-#define NSEG    8
+#define NSEG    12
 #define SLOT    1536
 #define SLMAX   (SLOT - 4)
 #define SLEN(f) (*(unsigned __far *)((f) + SLMAX))
@@ -120,9 +120,34 @@ static struct net_pkt tp;
 static void cap_put(int i, const void __far *f, unsigned len, unsigned dir);  /* sock.h */
 static int cap_s = -1;                  /* Socket des Mitschnitts        */
 
+/* Karten, die Rahmen sammeln (NF_CORK): jede Meldung an die Karte kostet in
+   einer VM mehr als der Rahmen. Freigegeben wird vor jedem Warten und am Ende
+   jedes Aufrufs */
+static unsigned cork_ok, cork_on;       /* je Karte ein Bit                */
+static void tx_cork(unsigned i, unsigned on)
+{
+    static struct net_ctl kc;
+    kc.ifc = i;
+    kc.cmd = NC_CORK;
+    kc.arg = on;
+    devhlp(DH_NETCTL, 0, (unsigned)&kc, 0);
+}
+static void tx_uncork(void)
+{
+    unsigned i;
+    for (i = 0; cork_on; i++, cork_on >>= 1)
+        if (cork_on & 1)
+            tx_cork(i, 0);
+}
+#define proc_block(e, t) (tx_uncork(), proc_block(e, t))
+
 static int eth_send(int i, unsigned len)
 {
     unsigned k, r;
+    if (cork_ok & ~cork_on & 1 << i) {
+        tx_cork(i, 1);
+        cork_on |= 1 << i;
+    }
     tp.ifc = i;
     tp.len = len;
     tp.off = (unsigned)txb;
@@ -1180,6 +1205,7 @@ static unsigned e_run(void __far *v)    /* Nachlauf                      */
             dhcp_tick(i);
             nd_tick(i);
         }
+    tx_uncork();
     return 1;                           /* je Takt wieder                */
 }
 
@@ -1195,6 +1221,7 @@ static unsigned e_link(void __far *v)   /* neue Karte                    */
     zero(n, sizeof(*n));
     cpy(n->mac, ri.mac, 6);
     n->poll = ri.irq == 0;
+    cork_ok = cork_ok & ~(1 << i) | (ri.features & NF_CORK ? 1 << i : 0);
     nc.ifc = i;                         /* eigene Adresse + Rundruf, mit */
     nc.cmd = NC_MCAST;                  /* IPv6 alle Knoten und die       */
     nc.len = 0;                         /* Solicited-Node-Gruppe          */
@@ -1218,6 +1245,7 @@ static unsigned e_link(void __far *v)   /* neue Karte                    */
         n->fixed = 1;
     } else
         dhcp_start(i);
+    tx_uncork();
     devhlp(DH_NETKICK, 0, 0, 0);
     return 0;
 }
@@ -1466,9 +1494,8 @@ static unsigned net_stats(struct net_call __far *c)
     return 0;
 }
 
-static unsigned e_call(void __far *v)   /* FAPI_NET                      */
+static unsigned call1(struct net_call __far *c)
 {
-    struct net_call __far *c = v;
     switch (c->fn) {
     case NET_IFINFO:
         return net_ifinfo(c);
@@ -1496,6 +1523,13 @@ static unsigned e_call(void __far *v)   /* FAPI_NET                      */
     if (c->fn >= NET_SOCKET)
         return sk_call(c);
     return FAPI_ERROR;
+}
+
+static unsigned e_call(void __far *v)   /* FAPI_NET                      */
+{
+    unsigned r = call1(v);
+    tx_uncork();
+    return r;
 }
 
 /* ---- Laden ----------------------------------------------------------- */

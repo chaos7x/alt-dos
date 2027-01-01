@@ -22,6 +22,7 @@
 #define X(f)        e1k_##f
 #define HULL_BUFSZ  E1K_BUFSZ
 #define HULL_FIND   find
+#define HULL_CORK
 #define HULL_OFF()  e1k_off(&card)
 #define HULL_START() (e1k_start(&card), 0)
 #define HULL_WHERE(p) hex(hex(p, (unsigned)(ph >> 16), 4), (unsigned)ph, 4)
@@ -119,7 +120,7 @@ static int find(struct drv_req __far *r)
 
 static const char *card_first(struct drv_req __far *r)
 {
-    unsigned i, k;
+    unsigned i, k, m;
     static unsigned long kb[3];
     (void)r;
     /* mehr Empfangspuffer: im WLAN kommt ein ganzes Fenster in einem Schub */
@@ -130,6 +131,15 @@ static const char *card_first(struct drv_req __far *r)
         if (!i)
             break;
         card.memx[card.nx] = MK_FP(i, 0);
+    }
+    card.inl = 1;
+    /* und 64 statt 8 Sendepuffer */
+    for (i = 0; k == E1K_NX && i < E1K_NT; i++) {
+        m = devhlp(DH_DMABUF, 0, E1K_BUFSZT, (unsigned)&card.physt[i]);
+        if (!m)
+            break;
+        card.memt[i] = MK_FP(m, 0);
+        card.tx = i == E1K_NT - 1;
     }
     if (card_up()) {
         MSG("Karte reagiert nicht auf Reset\n");
