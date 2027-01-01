@@ -2391,6 +2391,9 @@ Laufwerk ist kein fehlender Treiber (`read_cfg` in `apps/task_devmgr.c`), `SETUP
   viel Speicher sinnvoll), Prüfsumme und ACKs je Schub, `chip/e1000.h` mit `mem2`/`E1K_ITR` (Kern, auch für 7.x).
   Fehlerbehebung für alle Zweige: `line` in den Netzkartentreibern (`nethull.h`, `nethullp.h`, `rtl8139.c`, `e100.c`)
   war zu kurz, mit `/NOIRQ` überschrieb die Startmeldung fremde Variablen.
+(408) 01.01.2027 (main 23cb7079, offen in 5.x und 5.9) – Dateien über 4 GB vom Netzlaufwerk lesen: `FAPI_SEEKL` 78h
+  (`DosSetFilePtrL`), `posh` in der Dateitabelle, `of_read`/`of_seek` in `kernel/oflist.c`, `n` in UFSOP_OPEN/READ,
+  `ra_hi` in SMBCLI. Auf dem 286 nur für die gleiche FAPI nützlich; Schreiben an der 4-GB-Grenze prüfen (`u_write`).
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
