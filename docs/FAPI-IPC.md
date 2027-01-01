@@ -421,7 +421,10 @@ Auftrag des Nutzers: „Ja, mach Stufe 6 und danach den Tonthread“.
 - Ende: `thread_end` gibt nur den Platz frei. `task_end` eines Prozesses
   beendet erst alle Threads. `proc_quit` (DosExit, Ausnahme in einem
   Thread, Code nicht nachladbar) wartet, bis kein anderer Thread mitten
-  in einer Operation steht (`pin_op`). Strg+C, TASKMAN und PROC_KILL
+  in einer Operation steht (`pin_op`), und schläft dabei je einen Takt
+  (`nap`, 01.01.2027; vorher drehte es ohne Interrupts und hielt die ganze
+  Maschine an, wenn der andere auf die Platte wartete; Prüfung
+  `tests/durchsicht/kern/absturz.sh`). Strg+C, TASKMAN und PROC_KILL
   treffen immer den Prozess.
 - Auslagern (codeswap.c): Threads sind keine eigenen Kandidaten
   (`task_ok`), „laufender Task“ heißt laufender Prozess (`CURP`),

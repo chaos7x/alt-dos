@@ -365,6 +365,7 @@ void k_sti(void);
    Benutzer fragen muss (EDIT: speichern?), ruft DosShutdownHold: seine
    Sitzung kommt nach vorn, und der Kernel wartet ohne Frist, bis es endet
    (ein zweites Strg+Alt+Entf startet trotzdem sofort neu). */
+static void nap(void);                  /* einen Takt schlafen           */
 static void end_programs(void)
 {
     unsigned long until;
@@ -402,8 +403,7 @@ static void end_programs(void)
                 break;
         if (t == NTASK)
             break;
-        task[current].wake = 0;
-        schedule_next();
+        nap();
     }
     klock_enter();
     bkl_hold++;                                 /* ab hier keiner mehr   */
@@ -1945,16 +1945,26 @@ static void task_end(int t)
     }
 }
 
+/* warten, bis ein anderer fertig ist: einen Takt schlafen, mit Interrupts.
+   Eine Ausnahme kommt mit gesperrten herein; blieb der Task dabei bereit,
+   kam nie das HLT mit STI dran, und der andere wartete ewig auf seine Karte
+   (01.01.2027: ganzes System stand, weil ein Thread abbrach, waehrend ein
+   zweiter vom Netz las) */
+static void nap(void)
+{
+    k_sti();
+    task[current].wake = get_ticks() + 1;
+    schedule_next();
+}
+
 /* Prozess p beendet sich selbst (DosExit, Ausnahme in einem seiner
    Threads): andere Threads, die mitten in einer Operation stehen, erst zu
    Ende kommen lassen, dann alles beenden. Mit Kernelsperre; kehrt nicht
    zurueck. */
 static void proc_quit(int p)
 {
-    while (pin_op(p, current)) {
-        task[current].wake = 0;
-        schedule_next();
-    }
+    while (pin_op(p, current))
+        nap();
     task_end(p);
     schedule_next();
 }

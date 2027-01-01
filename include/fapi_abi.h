@@ -518,7 +518,7 @@ struct fapi_xcpt_reg { unsigned short ip, cs, sp, ss; };
                                        oder er meldet CX = 1 ("nicht
                                        meiner") und wiederholt ihn mit IRET
                                        - dann gilt SEG_XCPTHND           */
-#define SEG_W32WIN          17      /* CX = Plaetze zu 64 KB (4-4096, vor
+#define SEG_W32WIN          17      /* CX = Plaetze zu 64 KB (4-8192, vor
                                        dem 01.01.2027 1024) ->
                                        erster von drei Selektoren: flach
                                        Code, flach Daten (32 Bit, Grenze =
