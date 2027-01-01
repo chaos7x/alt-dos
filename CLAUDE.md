@@ -2422,6 +2422,10 @@ Laufwerk ist kein fehlender Treiber (`read_cfg` in `apps/task_devmgr.c`), `SETUP
   Nachtrag (main b70c767 IDE, bbfb88d HPFS): IDE.SYS mit 64 Sektoren je Befehl (kleine Änderung in `xfer`) und Vorauslesen für
   HPFS (`seq_ra` in modfs.c, `n` in `IFSM_READ`). Lohnt auch hier ab 16 MB: auf derselben IDE-Platte kopieren 18 % (386DX/40, PIO)
   bis 53 % (P3B-F, DMA) kürzer, weil der Kopf seltener springt; braucht dann auch `big_buf` in cdra.c.
+(414) 01.01.2027 (main a5d6f50e) – AHCI.SYS: BIOS-Übergabe, CLO, Chip-Sonderfälle (JMicron, ULi, Marvell, VT8251), leere Anschlüsse gemeinsam
+  abwarten (VMware 3 s); IDE.SYS: Platten mit fehlerhafter DMA per PIO (`drivers/chip/atabad.h`, 286-tauglich); `FDISK /?`.
+(415) 01.01.2027 (main a7b597b1) – NCR8XX und AIC7XXX schreiben mehrere Sektoren je Auftrag (`DRV_CNT_WMULTI`): auf derselben Platte
+  kopieren viermal so schnell, lohnt auch ohne (413); dazu 32 KB je Auftrag bei AHA154X, AIC7XXX, BUSLOGIC, NCR8XX (braucht (413)).
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
