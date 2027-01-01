@@ -34,7 +34,8 @@ void cs_exts(char *out, unsigned n);     /* "*.MP3;*.M4A..." fuer Dateidialoge *
 int  cs_has(const char *list, const char *w);      /* w in der Liste?       */
 const char *cs_ext(const char *name);
 
-/* Dateileser laden und nach seinen Angaben fragen: 0 oder CS_NORDR */
+/* Dateileser laden und nach seinen Angaben fragen: 0, CS_NORDR oder CB_NOMEM
+   (kein Speicher, kein Platz in der Tabelle der DLLs) */
 typedef short (__far __pascal *RDFN)(struct rdr_req __far *);
 struct cs_rdr {
     unsigned mod;                       /* 0 = keiner geladen                */

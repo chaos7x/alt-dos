@@ -3,6 +3,7 @@
 #include <i86.h>
 #define FAPI_NO_IMPL
 #include "fapi.h"
+#include "codblk.h"
 #include "codstr.h"
 #include "util.h"
 
@@ -16,10 +17,12 @@ unsigned cs_rdload(struct cs_rdr *d, const char *path, struct rdr_info *ri)
 {
     static struct fapi_procaddr pa;
     static struct rdr_req rq;
+    unsigned r;
     cs_rdfree(d);
-    if (FAPI_FAILED(DosLoadModule(path, &d->mod))) {
+    r = DosLoadModule(path, &d->mod);
+    if (FAPI_FAILED(r)) {
         d->mod = 0;
-        return CS_NORDR;
+        return r == FAPI_ERR_FULL ? CB_NOMEM : CS_NORDR;
     }
     pa.mod = d->mod;
     pa.ord = 0;

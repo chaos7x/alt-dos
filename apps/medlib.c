@@ -1184,8 +1184,9 @@ static unsigned reader_find(struct md *m, const char *e)
                 cs_has(cs_mods[i].what, e) != !pass)
                 continue;
             cs_path(cs_mod_path, cs_mods[i].file);
-            if (cs_rdload(&m->rd, cs_mod_path, &ri)) {
-                bad = CS_NORDR;
+            k = cs_rdload(&m->rd, cs_mod_path, &ri);
+            if (k) {
+                bad = k;
                 continue;
             }
             m->rst = DosAllocSeg(ri.state);
