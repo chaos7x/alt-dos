@@ -2085,8 +2085,19 @@ FM und der Datei-Manager der Oberfläche zeigen „> 4 GB“.
   | Platte nach NUL (ein Lauf) | 6,0 s, 41 % | 2,4 s (82 MB/s), 38 % |
 
   Lesen auf die Platte wartet jetzt vermutlich auf die Platte: rechnerisch ein Interrupt
-  je 8 KB (höchstens 16 Sektoren je Auftrag). WLAN und signierte Laufwerke sind mit
-  Build 3554 noch nicht gemessen.
+  je 8 KB (höchstens 16 Sektoren je Auftrag).
+
+  Im WLAN (Build 3558, derselbe Netzstand, sonst wie oben):
+
+  | | Build 3550 | Build 3558 |
+  |---|---|---|
+  | schreiben | 12,5–13,9 s | 6,1–6,4 s (31 MB/s), 77–82 % |
+  | lesen nach NUL | 8,2–9,6 s | 7,2–8,3 s (23–27 MB/s), 11–14 % |
+  | lesen auf die Platte | 13,7 s | 7,8–8,2 s (24 MB/s), 72–79 % |
+
+  Ohne Wiederholungen. Beim Lesen wartet AT-DOS dort auf das Netz; ob mehr Vorauslesen
+  hülfe oder das WLAN nicht mehr hergibt, ist offen. Signierte Laufwerke sind noch nicht
+  gemessen.
 - **Signatur und Verschlüsselung**: `apps/crypt386.asm` nimmt AES-NI und PCLMULQDQ,
   wenn die CPU sie hat (`docs/KERNEL.md`). Davor ging ein Drittel der Zeit in AES.
 - **Zugriffe auf die Karte**: Jeder Registerzugriff verlässt die VM (rund 30 µs).
