@@ -23,6 +23,7 @@ static const char *const stock[] = {
     "READER FLV.RDR FLV",
     "READER MXF.RDR MXF",
     "READER RM.RDR RM RMVB RV RA",
+    "READER APEMPC.RDR APE APL MAC MPC MP+ MPP",
     "DECODER MPEG1.COD mpg1",
     "READER AVI.RDR AVI DIVX",
     "DECODER MSMPEG4.COD div3 mp42",
@@ -48,9 +49,11 @@ static const char *const stock[] = {
     "DECODER AVRAR4.COD kmvc lscr loco zeco vble ylc0 lm20 mv30 aura aur2 y216 mvdv",
     "DECODER AVRAR5.COD qdrw bt20 012v gif y41p tiff avrn avrp avui",
     "DECODER AVEXTRA.COD cfhd fps1 magy shr0 cllc dxd3 ficv g2m2 nlc1 pxlt mss2 cavs",
+    "DECODER AVAAC.COD aach adts latm", /* vor AVSND.COD: HE-AAC ganz        */
     "DECODER AVSND.COD adts latm dts trhd mlp spx nell aswf amrn amrw tta1 wvpk wmav",
     "DECODER AVSNDO.COD cook sipr atr3 ra14 ra28 qdm2 qdmc mac3 mac6 agsm",
     "DECODER AVSNDW.COD imc iac meta yama imaq tspc gsms g723",
+    "DECODER AVSNDL.COD ape mpc7 mpc8 ralf",
     "DECODER AVSNDX.COD eac3 wmap wmal"
 };
 

@@ -139,6 +139,7 @@ struct md {
     volatile unsigned char pin, pout;   /* umgerechnete Bilder: fertig, gezeigt
                                            (zaehlen durch)                   */
     volatile unsigned char vdone;       /* es kommt keins mehr               */
+    volatile unsigned char turn;        /* zaehlt: der Dekoder ist dran      */
     unsigned char pb0;                  /* Puffer des naechsten zu zeigenden */
     volatile unsigned long prn[MD_NBUF];/* Bildnummer je Puffer              */
     volatile unsigned shown;            /* DosQTicks des letzten Bildes      */

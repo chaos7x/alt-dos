@@ -389,6 +389,10 @@ int main(int ac, char **av)
                 if (rand() % 8 == 0)
                     o = op[rand() & 3];
             }
+            if (k < 80 && !last) {      /* der Dekoder hoert mitten im Film auf */
+                printf("Ende zu frueh: Sprung auf %u, nach %u Bildern, e%u\n", t, k, q.errors);
+                bad++;
+            }
         }
         printf("%u Bilder, %u falsch, %u beim Auslassen anders, e%u\n", all, bad, nl, q.errors);
         return bad != 0;

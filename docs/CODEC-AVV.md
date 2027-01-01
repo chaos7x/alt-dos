@@ -2,7 +2,7 @@
 
 Gewünscht am 31.12.2026: der Medienplayer soll abspielen, was libavcodec
 hergibt, auch H.264 und HEVC. Dazu gehören die Dateileser für MP4/MOV und
-MKV/WebM, FLV, TS, WMV, Ogg, RealMedia und MXF. Nur abspielen, nur 6.x ab 486 mit Koprozessor, nicht `5.x`. Maßstab
+MKV/WebM, FLV, TS, WMV, Ogg, RealMedia, MXF, APE und Musepack. Nur abspielen, nur 6.x ab 486 mit Koprozessor, nicht `5.x`. Maßstab
 für das Tempo sind VMs; auf Pentium und Pentium II laufen die neuen Formate
 nur klein, die alten behalten dort ihre eigenen, schnelleren Dekoder
 (`MPEG1.COD`, `MSMPEG4.COD`, `OLDVID.COD`).
@@ -22,13 +22,15 @@ unter welcher Kennung darin stecken, steht allein in `codec/avv/module.txt`.
 | `AVSCRN.COD` | Bildschirmaufnahmen: QuickTime RLE, ZMBV (DOSBox), CamStudio, TechSmith, Flash Screen, VMware | frei |
 | `AVOLD.COD` | Indeo 2 bis 5, Apple Video/Graphics, QPEG, TrueMotion, ASUS | frei |
 | `AVRAR1.COD` bis `AVRAR5.COD` | rund 60 seltene Formate | frei |
-| `AVSND.COD` | Ton: AAC aus dem Digital-TV (ADTS, LATM; auch HE-AAC), DTS, TrueHD/MLP, Speex, AMR, TTA, WavPack, WMA Voice, Nellymoser, Flash-ADPCM | frei |
+| `AVSND.COD` | Ton: AAC aus dem Digital-TV (ADTS, LATM; nur der Kern AAC-LC), DTS, TrueHD/MLP, Speex, AMR, TTA, WavPack, WMA Voice, Nellymoser, Flash-ADPCM | frei |
 | `AVSNDO.COD` | Ton: RealAudio (14.4, 28.8, Cook, Sipro), ATRAC3, QDesign, MACE, GSM (QuickTime) | frei |
 | `AVSNDW.COD` | Ton: Indeo Audio, Voxware, TrueSpeech, GSM und G.723.1 in AVI, IMA (QuickTime), Yamaha-ADPCM | frei |
+| `AVSNDL.COD` | Ton: Monkey's Audio (APE ab 3.20), Musepack (SV7, SV8), RealAudio Lossless (01.01.2027) | frei |
 | `AVH264.COD` | H.264, Sorenson 3 | Patente |
 | `AVHEVC.COD` | HEVC | Patente |
 | `AVVC1.COD` | VC-1, WMV 3, RealVideo 3 bis 6 | Patente |
 | `AVVVC.COD` | VVC | Patente |
+| `AVAAC.COD` | Ton: AAC vollständig, auch HE-AAC (SBR, PS) und USAC, aus MP4, MKV, ADTS und LATM (01.01.2027) | Patente |
 | `AVSNDX.COD` | Ton: E-AC-3 (Dolby Digital Plus), WMA Pro, WMA Lossless | ungeklärt |
 | `AVEXTRA.COD` | CineForm, Fraps, MagicYUV, SheerVideo, Canopus, DXV, NotchLC, Pixlet, AVS u. a. | ungeklärt |
 
@@ -42,6 +44,11 @@ sie schon (`apps/codreg.c`), was fehlt, meldet der Player. Maßstab, was frei is
 war vorsichtig die Liste der Dekoder, die Fedora ausliefert; `AVEXTRA.COD` und
 `AVSNDX.COD` enthalten, was dort nicht steht. Von DTS-HD Master Audio spielt der
 Player nur den DTS-Kern, das letzte Patent darauf läuft bis 2027. MPEG-2, MPEG-4 und AC-3 sind abgelaufen.
+Für SBR und PS (HE-AAC) gibt es keine sichere Quelle, dass sie frei sind
+(`docs/CODEC-AV.md`); Fedora liefert nur AAC-LC aus. Deshalb baut `build-avv.sh`
+seit dem 01.01.2027 auch `AVSND.COD` ohne sie (`codec/av/aaclc.h`, wie `AV.COD`),
+und `AVAAC.COD` enthält alles. Die Bibliothek nimmt es für HE-AAC, wenn es da ist
+(`he_aac` in `apps/medlib.c`), sonst spielt der Kern mit halber Bandbreite.
 
 **Lizenz**: FFmpeg 8.0 ohne GPL- und Nonfree-Teile, LGPL-2.1-or-later; dazu der
 Auspacker aus zlib 1.3.1. Vermerke und Prüfsummen in `codec/avv/README.txt`, auf
@@ -113,7 +120,11 @@ Dekoder als eigenes Modul bauen, Schritt für Schritt: `docs/CODEC-BAUEN.md`.
 - `ASF.RDR` (`asf.c`): WMV und WMA; ohne DRM.
 - `OGV.RDR` (`ogv.c`): Ogg mit Theora, OGM, Speex.
 - `RM.RDR` (`rm.c`): RealMedia und RealAudio (RM, RMVB, RA); bei mehreren Güten in
-  einer Datei nur die erste.
+  einer Datei nur die erste. Auch RealAudio Lossless ohne Bild (Kopf `LSD:`).
+- `APEMPC.RDR` (`apempc.c`): Monkey's Audio (APE, MAC, APL) und Musepack (MPC,
+  MPP, MP+), nur Ton. Springt über die Liste in der Datei (APE, SV8) oder
+  zählt die Rahmen ab (SV7) und liefert etwas Vorlauf, damit der Ton ab der
+  gewünschten Stelle genau stimmt.
 - `MXF.RDR` (`mxf.c`): Aufnahmen aus Kameras und Schnittplätzen (XDCAM, IMX, P2,
   Avid DNxHD, ProRes, DV, JPEG 2000). Bild und Ton je Bild abwechselnd (OP1a) oder
   am Stück (OP-Atom); Ton als PCM (auch AES3 aus IMX), A-law, MPEG, AC-3. Springt
@@ -182,10 +193,42 @@ Plattenabbild `atdos-hd.img` sind sie dabei.
   Alle 305 Proben gegen die Module davor: gleiches Bild, bis auf eine beschädigte
   HEVC-Datei ab der schadhaften Stelle. QEMU, 1 GB: UHD-Film mit Sprüngen im Player.
 
+- APE, Musepack, RealAudio Lossless, HE-AAC (01.01.2027, `sndrun.c` gegen
+  ffmpeg): APE, beide Musepack und RealAudio Lossless Bit für Bit gleich, Springen
+  auf den Wert genau (RealAudio auf die Millisekunde der Datei); HE-AAC in MP4
+  (Stereo, 5.1, PS) höchstens Rundung. 3.000 verfälschte Dateien für `APEMPC.RDR`,
+  1.500 für `RM.RDR`, dabei eine Endlosschleife behoben.
+  QEMU: `PLAY` mit allen fünf, mit und ohne `AVAAC.COD`, Aufnahme so lang wie das Lied.
+- Film hört von selbst auf (01.01.2027, `docs/MEDIEN.md` „Ende oder nur leer?“): in QEMU mit
+  einem dunklen UHD-Film und 5.1-PCM nachgestellt (vorher Abbruch nach 3 s, jetzt bis
+  zum Ende), Player; in VMware noch nicht nachgeprüft.
+
+## UHD: Erfahrungen für die 7.x
+
+UHD war auf der 16-Bit-Linie nie ein Ziel; was dabei herauskam, ist für die 7.x
+festgehalten (01.01.2027). Messwerte aus VMware Fusion, ein Kern, 1 GB, Film vom
+Netzlaufwerk, HEVC 3840×2160 mit 10 Bit:
+
+- **Rechenzeit** ist die Grenze: rund 92 % Last, 77 % der Bilder ausgelassen, aber
+  keine Tonlücke. H.264 in 1080p braucht 27 %, ohne ausgelassenes Bild. SSE4.1 in
+  HEVC brachte den Faktor 2; die 7.x braucht mehrere Kerne (je Zeile oder je Bild)
+  und das Umrechnen und Skalieren auf der Grafikkarte.
+- **Speicher**: ein Bild mit 10 Bit belegt 25 MB. Vergleichsbilder, Vorrat und
+  Ausgabe ergeben schnell 250 MB; der Speicher für Bilder muss vom Rest getrennt
+  sein, sonst fehlt er den Tabellen. Jede Anforderung kann scheitern: dann Vorrat
+  opfern und weiter, nie mit halb angelegtem Bild.
+- **Lesen**: 16 KB am Stück, ausgerichtet und lückenlos, sonst greift das
+  Vorauslesen des Netzlaufwerks nicht. Gelesen wurden dann 4,5 MB/s.
+- **Warteschlangen** nach Zeit bemessen, nicht nur nach Bytes: Ein I-Bild hat
+  mehrere MB, in einer dunklen Szene passen Sekunden in wenige KB. „Die eine Spur
+  ist leer, die andere voll“ heißt nicht, dass der Film zu Ende ist.
+- **Auslassen** nur, worauf kein Bild verweist, sonst bis zum nächsten I-Bild;
+  danach den Dekoder leeren. Fehlen Bilder aus einem anderen Grund, gilt dasselbe.
+
 ## Grenzen
 
-- HE-AAC in MP4 und MKV spielt `AV.COD` nur bis zur halben Bandbreite.
-- RealAudio Lossless, ClearVideo, APE und Musepack fehlen.
+- HE-AAC spielt ohne `AVAAC.COD` nur bis zur halben Bandbreite.
+- APE vor 3.20 und ClearVideo fehlen.
 - Schnittlisten mit mehreren Abschnitten zählen nur bis zum ersten; ein
   zusammengepackter MOV-Kopf (`cmov`, QuickTime 3) wird nicht gelesen.
 - UHD mit hoher Datenrate (Blu-ray, 70 Mbit/s) rechnet ein Kern ohne Grafikkarte

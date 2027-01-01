@@ -88,3 +88,7 @@ const AVCodecParser *av_parser_iterate(void **opaque)
     *opaque = (void *)(i + 1);
     return l[i];
 }
+
+#ifdef LCONLY
+#include "../av/aaclc.h"
+#endif

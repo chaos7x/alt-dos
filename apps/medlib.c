@@ -262,6 +262,8 @@ static void reader(void)
 {
     struct md *m = md_booted();
     struct md_q *q, *o;
+    unsigned n, off = 0;
+    unsigned char r = 0, turn = 0;
     int v, a;
     md_prty(0, 2);
     while (!m->halt) {
@@ -287,11 +289,23 @@ static void reader(void)
             o = &m->aq;
         } else if (!a)
             continue;
-        while (!m->halt && !q_put(m, q)) {
-            /* eine Spur laeuft ueber, die andere bekommt nichts: Die Datei
-               ist so nicht zu spielen; die leere gilt als zu Ende */
-            if (q_empty(o))
+        for (n = 0; !m->halt && !q_put(m, q); ) {
+            /* eine Spur laeuft ueber, die andere bekommt nichts. Meist nur kurz:
+               In einer dunklen Szene sind die Bilder winzig, der Dekoder nimmt
+               Sekunden davon auf einmal ab, und der Ton fuellt seine Schlange;
+               ein UHD-Bild von einigen MB fuellt die des Bildes. Erst wenn die
+               volle zwei Sekunden lang niemand leert (ein Dekoder, der noch an
+               einem Bild rechnet, zaehlt nicht), ist die Datei so nicht zu
+               spielen; dann gilt die leere als zu Ende */
+            if (!q_empty(o) || q->r != r || q->off != off)
+                n = 0;
+            else if (q == &m->vq && m->turn == turn && m->live[T_DEC])
+                ;
+            else if (n++ >= 100)
                 o->eof = 1;
+            turn = m->turn;
+            r = q->r;
+            off = q->off;
             DosSleep(20);
         }
     }
@@ -440,6 +454,7 @@ static void decode(void)
     unsigned long next = m->target, t, due;
     unsigned part = 0, need = 1, rc, opt, late = 0, cost = 0, wait = 0, head = m->pb0;
     while (!m->halt && !m->vdone) {
+        m->turn++;
         if ((unsigned char)(m->pin - m->pout) >= m->pic.nbuf - 1) {
             rc = CR_FULL;
             if (m->va.head.flags & CF_AHEAD) {
@@ -1083,6 +1098,19 @@ void md_close(struct md *m)
     m->hasv = m->hasa = m->state = 0;
 }
 
+/* HE-AAC? Angaben in tmp:rq.off: Art 5 oder 29, oder hinten angehaengt (2B7h);
+   ohne Hinweis moeglich, wenn die Rate so niedrig ist. AV.COD kann davon nur die
+   untere Haelfte der Hoehen, AVAAC.COD (wo es da ist) alles */
+static int he_aac(struct md *m, struct rdr_track *t)
+{
+    unsigned char __far *p = (unsigned char __far *)MK_FP(m->tmp, m->rq.off);
+    unsigned n = m->rq.len;
+    if (t->format != CODEC_ID('a','a','c',' '))
+        return 0;
+    return t->rate <= 24000 || (n >= 2 && (p[0] >> 3 == 5 || p[0] >> 3 == 29)) ||
+           (n >= 5 && p[2] == 0x56 && p[3] == 0xE5 && p[4] & 0x80);
+}
+
 /* Dekoder fuer die Spur t suchen und mit den Angaben in tmp:rq.off beginnen */
 static unsigned decoder(struct md *m, struct cb_ctx *c, struct rdr_track *t, const char *dec)
 {
@@ -1092,6 +1120,9 @@ static unsigned decoder(struct md *m, struct cb_ctx *c, struct rdr_track *t, con
     for (i = 0; i < 4; i++)             /* Kennung ohne die Leerzeichen      */
         id[i] = ((char *)&t->format)[i] == ' ' ? 0 : ((char *)&t->format)[i];
     id[4] = 0;
+    if (!dec && he_aac(m, t))
+        id[3] = 'h';
+again:
     for (i = 0; i < cs_nmod; i++) {
         if (!dec && (cs_mods[i].kind != 'D' || !cs_has(cs_mods[i].what, id)))
             continue;
@@ -1135,6 +1166,10 @@ static unsigned decoder(struct md *m, struct cb_ctx *c, struct rdr_track *t, con
     }
     if (r)
         cbx_close(c);
+    if (r && id[3] == 'h' && !dec && he_aac(m, t)) {
+        id[3] = 0;                      /* AVAAC.COD fehlt                   */
+        goto again;
+    }
     return r;
 }
 

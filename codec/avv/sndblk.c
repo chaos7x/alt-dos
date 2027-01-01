@@ -20,6 +20,7 @@
 #include "libavutil/opt.h"
 #include "../codec.h"
 #include "../pcmout.h"
+#include "libavcodec/mpc.h"
 #include "liste.h"
 
 #define D(n, id, tag) extern const FFCodec ff_##n##_decoder;
@@ -187,7 +188,8 @@ static int start(struct codec_req *r, unsigned worksize)
         for (o = c->p.priv_class->option; o && o->name; o++)
             if (!strcmp(o->name, "downmix") && o->type == AV_OPT_TYPE_CHLAYOUT)
                 av_channel_layout_default((AVChannelLayout *)((char *)cx->priv_data + o->offset), 2);
-    ps = av_parser_init(c->p.id);       /* NULL: hat keinen                  */
+    /* NULL: hat keinen; AAC aus MP4 und Matroska kommt in einzelnen Paketen */
+    ps = r->format == CODEC_ID('a','a','c',' ') ? NULL : av_parser_init(c->p.id);
     if (avcodec_open2(cx, &c->p, NULL) < 0)
         return CR_BAD;
     return CR_OK;
@@ -363,7 +365,10 @@ int codec_main(struct codec_req *r, unsigned worksize)
     switch (r->fn) {
     case CX_FLUSH:
         avcodec_flush_buffers(cx);
-        if (ps) {
+        /* er liesse 32 Rahmen aus, auch am Anfang; die liefert APEMPC.RDR mit */
+        if (cx->codec_id == AV_CODEC_ID_MUSEPACK7)
+            ((MPCContext *)cx->priv_data)->frames_to_skip = 0;
+        if (ps) {                       /* (nie fuer "aac")                  */
             av_parser_close(ps);
             ps = av_parser_init(cx->codec_id);
         }

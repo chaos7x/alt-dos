@@ -946,7 +946,7 @@ if len(d) >= 0x8000 - 256 or w(0x1C) != 1 or w(w(0x22) + 4) & 0x101 or w(w(4)) !
 EOF
 done
 # Dateileser (codec/reader.h, docs/CODEC.md): wie die Druckmodule, 386-Code
-for f in audio mpeg avi mp4 mkv asf ogv ts flv rm mxf; do
+for f in audio mpeg avi mp4 mkv asf ogv ts flv rm mxf apempc; do
     wcc -q -mc -zc -zu -zdp -3 -DCPU386 -s -zl -zls -zp1 -d0 -os -wx -we -wcd=202 -fo=$B/rdr_$f.o codec/rd/$f.c
     wlink option quiet format os2 dll name $B/$f.rdr option stub=$B/nestub.exe option nodefaultlibs \
           option map=$B/rdr_$f.map file $B/rdr_$f.o
@@ -1741,7 +1741,7 @@ mcopy -i $IMG8 $B/setup8.id ::SETUP.ID
 # libavcodec (docs/CODEC-AVV.md); SETUP uebergeht sie, wo sie nicht laufen. Dekoder,
 # deren Patente noch laufen (Art P in module.txt), liegen weder im Repository noch
 # in den Abbildern: AVPAT=1 nimmt sie aus codec/avv/pat/ dazu (build-avv.sh)
-HDSYS9="$B/mp4.rdr MP4.RDR  $B/mkv.rdr MKV.RDR  $B/asf.rdr ASF.RDR  $B/ogv.rdr OGV.RDR  $B/ts.rdr TS.RDR  $B/flv.rdr FLV.RDR  $B/rm.rdr RM.RDR  $B/mxf.rdr MXF.RDR  codec/avv/README.txt AVVIDEO.TXT"
+HDSYS9="$B/mp4.rdr MP4.RDR  $B/mkv.rdr MKV.RDR  $B/asf.rdr ASF.RDR  $B/ogv.rdr OGV.RDR  $B/ts.rdr TS.RDR  $B/flv.rdr FLV.RDR  $B/rm.rdr RM.RDR  $B/mxf.rdr MXF.RDR  $B/apempc.rdr APEMPC.RDR  codec/avv/README.txt AVVIDEO.TXT"
 for m in $(awk '$2 == "F" {print $1}' codec/avv/module.txt); do HDSYS9="$HDSYS9  codec/avv/$m.COD $m.COD"; done
 if [ "$AVPAT" = 1 ]; then
     for m in $(awk '$2 == "P" {print $1}' codec/avv/module.txt); do HDSYS9="$HDSYS9  codec/avv/pat/$m.COD $m.COD"; done

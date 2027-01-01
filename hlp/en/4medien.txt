@@ -2,7 +2,7 @@
 
 @thema PLAYER Media Player
 @stichwort Watching movies; Video; AVI files; MPEG; MIDI files; Playing music; MP3 files; AAC; FLAC; Ogg Vorbis; Opus; WMA; AIFF; Full screen; Timecode; Single frame; Codec information; Bit rate
-Media Player shows movies (.AVI, .MPG, .MPEG, .M1V, .DAT from Video CDs; installed from the Setup CD also .MP4, .MOV, .MKV, .WEBM, .WMV, .FLV, .TS, .VOB, .OGV, .RM, .MXF) and plays music (.MP3, .M4A, .AAC, .FLAC, .OGG, .OPUS, .WMA), sounds (.WAV, .AIF), MIDI files (.MID, .RMI) and audio CDs.
+Media Player shows movies (.AVI, .MPG, .MPEG, .M1V, .DAT from Video CDs; installed from the Setup CD also .MP4, .MOV, .MKV, .WEBM, .WMV, .FLV, .TS, .VOB, .OGV, .RM, .MXF) and plays music (.MP3, .M4A, .AAC, .FLAC, .OGG, .OPUS, .WMA; from the Setup CD also .APE and .MPC), sounds (.WAV, .AIF), MIDI files (.MID, .RMI) and audio CDs.
 
 “File/Open” chooses a file; you can also drag it from the File Manager into the window. “File/Audio-CD” plays the CD in the drive.
 

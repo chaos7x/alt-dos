@@ -20,7 +20,7 @@ wie die Teile zusammenhängen, was fertig ist und wie geprüft wird.
 | Dateileser AVI | `codec/rd/avi.c` → `AVI.RDR` | fertig, QEMU |
 | AC-3 | `codec/av/` → `AV.COD` | fertig, QEMU und 86Box (`docs/CODEC-AV.md`) |
 | Bilddekoder aus libavcodec (H.264, HEVC, VP9, MPEG-2/4 …) | `codec/avv/` → `AV….COD`, nur Setup-CD | fertig, QEMU und 86Box (`docs/CODEC-AVV.md`) |
-| Dateileser FLV, TS/M2TS, WMV/ASF, Ogg/OGM, RealMedia, MXF; MPEG-2 in `mpeg.c` | `codec/rd/flv.c`, `ts.c`, `asf.c`, `ogv.c`, `rm.c`, `mxf.c`, nur Setup-CD | fertig, QEMU |
+| Dateileser FLV, TS/M2TS, WMV/ASF, Ogg/OGM, RealMedia, MXF, APE/Musepack; MPEG-2 in `mpeg.c` | `codec/rd/flv.c`, `ts.c`, `asf.c`, `ogv.c`, `rm.c`, `mxf.c`, `apempc.c`, nur Setup-CD | fertig, QEMU |
 | Tondekoder aus libavcodec (DTS, TrueHD, WavPack, RealAudio …) | `codec/avv/sndblk.c` → `AVSND*.COD`, nur Setup-CD | fertig, QEMU |
 | Dateileser MP4/MOV und MKV/WebM | `codec/rd/mp4.c`, `mkv.c` → `MP4.RDR`, `MKV.RDR` | fertig, QEMU |
 | Vorschaubilder im Datei-Manager | `apps/task_thumb.c` → `THUMB.EXE`, `apps/task_winfile.c` | fertig, QEMU und 86Box |
@@ -328,6 +328,19 @@ der Ton nur mit dem Bild zusammen vom Laufwerk kommt; ist es zu langsam, setzt
 der Ton weiter aus. Die anderen Dateileser kennen `now` noch nicht. `now` nennt die Bibliothek nur,
 wenn vom Ton weniger als 12 KB da sind. Geht ihm trotz Platz der Vorrat aus,
 wartet der Dekoder bis 50 ms je Bild, damit Leser und Netz zum Zug kommen.
+
+**Ende oder nur leer?** (01.01.2027) Läuft die Schlange der einen Spur über,
+während die andere leer ist, ist eine Datei mit weit auseinander liegenden Spuren so
+nicht zu spielen; die leere Spur gilt dann als zu Ende. Bis Build 3550 geschah das
+sofort. In einer dunklen Szene nimmt der Dekoder aber Sekunden winziger Bilder auf
+einmal ab, und der Ton füllt seine Schlange: Ein UHD-Film hörte so nach 37 s auf.
+Ebenso endete der Ton, wenn ein Bild von mehreren MB die Schlange füllte und der
+Dekoder noch rechnete. Jetzt muss die volle Schlange zwei Sekunden lang
+stillstehen, und ein Dekoder mitten in einem Bild zählt nicht.
+
+Ist der Vorrat für Bilder voll und fehlt Ton, liest die Bibliothek nur die
+Tonspur weiter. `MKV.RDR` und `ASF.RDR` übergehen die Bilder dazwischen und machen
+danach erst beim nächsten I-Bild weiter, sonst wären die folgenden grau.
 
 ### Vollbild
 

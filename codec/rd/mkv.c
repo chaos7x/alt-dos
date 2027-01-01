@@ -435,8 +435,13 @@ static int block(S *s, u32 mask)
         i = s->b[0] & 0x80 ? 1 : 2;
         for (j = 0; j < s->ntrk && s->t[j].no != k; j++)
             ;
-        if (j == s->ntrk || (mask && !(mask >> j & 1)))
+        if (j == s->ntrk)
             continue;
+        if (mask && !(mask >> j & 1)) {
+            if (j == s->vt)             /* Bilder fehlen: weiter mit einem I-Bild */
+                s->wait = 1;
+            continue;
+        }
         d = (s32)(short)(s->b[i] << 8 | s->b[i + 1]);
         fl = s->b[i + 2];
         s->cur = (u8)j;
@@ -634,6 +639,7 @@ static int r_open(S *s, struct rdr_req RD_FAR *r)
         }
     }
     go(s, s->first, 0);
+    s->wait = 0;
     r->ntracks = s->ntrk;
     r->off = r->len = 0;
     r->flags = RF_SEEK;

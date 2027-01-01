@@ -54,12 +54,23 @@ P
     [ ${#K2} -le 40 ] || { echo "FEHLER: $N hat zu viele Kennungen"; exit 1; }
     H=vidblk; E=; [ $X != 0 ] || { H=sndblk; E=SND; }
     gcc $G ${E:+-D$E} -Im_$N -c "$A/$H.c" -o m_$N/huelle.o
-    gcc $G ${E:+-D$E} -Im_$N -c "$A/avvstub.c" -o m_$N/stub.o
+    LC=; [ $N != AVSND ] || LC=-DLCONLY         # AAC ohne SBR, PS und USAC (Patente)
+    gcc $G ${E:+-D$E} $LC -Im_$N -c "$A/avvstub.c" -o m_$N/stub.o
     nasm -f elf32 ${E:+-dAV_$E} -dAV_WORK=$W -dAV_WPIX=$X -dAV_NAME="'$N'" -dAV_FMTS="'${K1# }'" -dAV_MORE="'${K2# }'" "$A/avvstart.asm" -o m_$N/start.o
     O=                      # TTA in Matroska nennt die Laenge nicht: Ende des letzten Rahmens am Rest erkennen
     case $L in *tta:*) O=m_$N/tta.o
         sed 's/if (i == s->last_frame_length &&/if ((i == s->last_frame_length || framelen - i > 7) \&\&/; s/framelen = s->last_frame_length;/framelen = i;/' "$S/libavcodec/tta.c" > m_$N/tta.c
         grep -q 'framelen - i > 7' m_$N/tta.c && gcc $G -I$S/libavcodec -c m_$N/tta.c -o $O ;; esac
+    [ -z "$LC" ] || { python3 - "$S/libavcodec/aac/aacdec.c" m_$N/aacdec.c <<'P'
+import sys
+s = open(sys.argv[1]).read()            # wie codec/av/build-av.sh
+for a, b in (("    case EXT_SBR_DATA:\n", "    case EXT_SBR_DATA:\n        skip_bits_long(gb, 8 * cnt - 4);\n        return res;\n"),
+             ("    if (m4ac->frame_length_short && m4ac->sbr == 1) {", "    m4ac->sbr = m4ac->ps = 0;\n    if (m4ac->frame_length_short && m4ac->sbr == 1) {")):
+    assert s.count(a) == 1, a
+    s = s.replace(a, b)
+open(sys.argv[2], 'w').write(s)
+P
+        gcc $G -DHAVE_AV_CONFIG_H -I$S/libavcodec/aac -I$S/libavcodec -c m_$N/aacdec.c -o m_$N/aacdec.o; O="$O m_$N/aacdec.o"; }
     [ -n "$E" ] || O=x_mem.o
     # HEVC: eigene SSE4.1-Kerne (hevcsse.c), dazu dieselben C-Quellen von libavcodec
     # noch einmal, vom Uebersetzer fuer SSE4.1 umgesetzt

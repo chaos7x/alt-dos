@@ -684,7 +684,9 @@ static const struct { char id[5]; const char *name; } cnames[] = {
     { "rv30", "RealVideo 8" }, { "rv40", "RealVideo 9/10" }, { "adts", "AAC (ADTS)" },
     { "latm", "AAC (LATM)" }, { "eac3", "Dolby Digital Plus (E-AC-3)" },
     { "dts ", "DTS" }, { "trhd", "Dolby TrueHD" }, { "wmap", "Windows Media Audio Pro" },
-    { "cook", "RealAudio Cook" }, { "wvpk", "WavPack" }, { "spx ", "Speex" }, { "", 0 }
+    { "cook", "RealAudio Cook" }, { "wvpk", "WavPack" }, { "spx ", "Speex" },
+    { "ape ", "Monkey's Audio (APE)" }, { "mpc7", "Musepack SV7" }, { "mpc8", "Musepack SV8" },
+    { "ralf", "RealAudio Lossless" }, { "", 0 }
 };
 static void num(char *d, unsigned long v)
 {
