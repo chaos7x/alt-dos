@@ -1309,6 +1309,9 @@ Weiterarbeit der 286-Linie (freigegeben: `5.0` bis `5.8.2`, neueste: `v5.8.2`).
   ohne Kennwort und `/USER:` mit Kerberos, wenn KINIT Tickets abgelegt hat;
   CHKDSK meldet „kann Netzlaufwerke nicht prüfen“, DosQFSInfo setzt dafür
   `FSI_REMOTE`)
+- Lesen von Netzlaufwerken mit großem Empfangsfenster und Vorauslesen (6.10):
+  bei 2 ms Laufzeit, etwa im WLAN, rund siebenmal so schnell wie vorher
+  (`docs/NETZWERK.md` „Lesen von Netzlaufwerken“).
 - `NET USE LPT1: \\Rechner\Drucker` (6.3) leitet LPT1–LPT3 (und PRN) auf
   eine Druckfreigabe um, wie NT: alles, was Programme an LPTn schreiben
   (`COPY Datei LPT1`, `ECHO … > PRN`, INT 17h aus der DOS-Box), geht über
@@ -3272,7 +3275,8 @@ maßgeblich sind die Listen in build.sh):
 | `\DISK9` | keine Diskette, nur auf der Setup-CD (6.10, 31.12.2026): die Bild- und Tondekoder aus libavcodec und die Leser für MP4, MKV, FLV, TS, WMV, Ogg, RealMedia und MXF (rund 8 MB, `docs/CODEC-AVV.md`); SETUP kopiert sie ab 486 mit Koprozessor und genug Platz |
 
 In der 6.10 umgezogen, weil `ATDOS.SYS` und die Medienteile wuchsen: `TREE.EXE`
-auf Diskette 2, `WHOIS.EXE` auf 7 (mit `VMTOOLS` auf 5), `AVI.RDR` auf 4.
+auf Diskette 2, `WHOIS.EXE` auf 7 (mit `VMTOOLS` auf 5), `AVI.RDR` auf 4,
+`TOP.EXE` auf 4 (`TCPIP.SYS` und `SMBCLI.EXE` auf 5 wuchsen).
 
 Alle tragen im Stamm `SETUP.ID` (Nummer, belegte KB je Diskette –
 so viele Zahlen, wie es Disketten gibt; SETUP fragt sie der Reihe nach ab;

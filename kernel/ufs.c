@@ -53,6 +53,19 @@ static struct uslot {
 
 #define RQ(i)   ((struct fapi_ufsreq __far *)MK_FP(us[i].sel, 0))
 
+/* Vorauslesen (6.10): Programme lesen meist in kleinen Stuecken (COPY 4 KB),
+   jedes kostete einen Auftrag und eine Laufzeit im Netz. Wer fortlaufend
+   liest, bekommt den Rest eines vollen Auftrags aus dem Datenteil des
+   Platzes. Gilt nur fuer genau die naechste Stelle, hoechstens 1 s und nur,
+   bis ein anderer Auftrag kommt. Liegt im Segment hinter dem Auftrag. */
+#define RA_AT   960
+#define RA_TTL  100
+struct ufs_ra {
+    unsigned long h, pos, next, t;      /* Datei, Anfang, naechste Stelle */
+    unsigned      len;                  /* Byte ab DOFF, 0 = nichts       */
+};
+#define RA(i)   ((struct ufs_ra __far *)MK_FP(us[i].sel, RA_AT))
+
 static int slot_of(int d)
 {
     int i;
@@ -79,6 +92,9 @@ static struct fapi_ufsreq __far *rq_new(int i, unsigned op, const char *path)
     for (k = 0; k < sizeof(*r); k++)
         p[k] = 0;
     r->op = op;
+    RA(i)->len = 0;
+    if (op != UFSOP_READ)               /* Handles beginnen bei 1         */
+        RA(i)->h = 0;
     fstr(r->path, path, sizeof(r->path));
     return r;
 }
@@ -156,21 +172,46 @@ static int __far u_read(struct ifs_file __far *f, unsigned long pos,
                         unsigned sel, unsigned off, unsigned len)
 {
     int i = slot_of(f->drive), r;
-    unsigned done = 0, n, got;
+    unsigned done = 0, n, got, at, w;
+    unsigned long p;
+    struct ufs_ra __far *a;
     if (i < 0)
         return -1;
     while (done < len) {
         n = len - done > UFS_DATA ? UFS_DATA : len - done;
+        p = pos + done;
+        a = RA(i);
+        w = n;
+        at = 0;
+        if (a->h == f->first && a->next == p) {
+            if (a->len && p - a->pos < a->len && get_ticks() - a->t < RA_TTL) {
+                at = (unsigned)(p - a->pos);
+                got = a->len - at;
+                if (got > n)
+                    got = n;
+                n = got;                /* der Rest kommt im naechsten    */
+                goto have;
+            }
+            w = UFS_DATA;
+        }
         rq_new(i, UFSOP_READ, 0);
         RQ(i)->h = f->first;
-        RQ(i)->pos = pos + done;
-        RQ(i)->len = n;
+        RQ(i)->pos = p;
+        RQ(i)->len = w;
         if ((r = rq_go(i)) != 0)
             return done ? (int)done : (r == IFS_LOCKED ? r : -1);
-        got = RQ(i)->len > n ? n : RQ(i)->len;
+        got = RQ(i)->len > w ? w : RQ(i)->len;
+        a->h = f->first;
+        a->pos = p;
+        a->len = got;
+        a->t = get_ticks();
+        if (got > n)
+            got = n;
+    have:
         if (got)
-            far_copy(sel, off + done, us[i].sel, DOFF, got);
+            far_copy(sel, off + done, us[i].sel, DOFF + at, got);
         done += got;
+        a->next = p + got;
         if (got < n)
             break;
     }

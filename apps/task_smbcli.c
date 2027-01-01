@@ -310,13 +310,16 @@ static int sig_ok(void)
     return d == 0;
 }
 
+static unsigned cred;                   /* so viele Anfragen nimmt der
+                                           Server noch an                 */
+static int ra_take(u32 id, u32 st);
+
 /* Anfrage: Kopf in tx+4 bauen, Rumpf liegt schon ab tx+4+64 (blen Byte),
-   senden, Antwort nach rx -> NT-Status */
-static u32 smb(unsigned cmd, unsigned blen)
+   senden -> 0, Verbindung weg 1 */
+static int smb_send(unsigned cmd, unsigned blen)
 {
     u8 *h = tx + 4, *o = tx;
-    unsigned n = 64 + blen, i, sn = n, wasenc;
-    u32 st;
+    unsigned n = 64 + blen, i, sn = n;
     for (i = 0; i < 64; i++)
         h[i] = 0;
     h[0] = 0xFE; h[1] = 'S'; h[2] = 'M'; h[3] = 'B';
@@ -327,6 +330,8 @@ static u32 smb(unsigned cmd, unsigned blen)
     put16(h + 14, 64);                  /* CreditRequest                 */
     put32(h + 24, msgid);
     msgid++;
+    if (cred)
+        cred--;
     put32(h + 32, 0xFEFFUL);            /* ProcessId                     */
     cr_cpy(h + 36, tree, 4);
     cr_cpy(h + 40, sess, 8);
@@ -360,9 +365,18 @@ static u32 smb(unsigned cmd, unsigned blen)
     o[3] = (u8)sn;
     if (sput(o, sn + 4)) {
         lost = 1;
-        return 0xFFFFFFFFUL;
+        return 1;
     }
-    for (;;) {                          /* Antwort (Zwischenantwort PENDING uebergehen) */
+    return 0;
+}
+
+/* Antwort auf die Anfrage id nach rx holen -> NT-Status. Antworten auf
+   vorausgeschickte READ, die dazwischen kommen, legt ra_take ab. */
+static u32 smb_recv(unsigned cmd, u32 id)
+{
+    unsigned wasenc;
+    u32 st;
+    for (;;) {                          /* (Zwischenantwort PENDING uebergehen) */
         u8 nb[4];
         unsigned long l;
         if (sget(nb, 4)) {
@@ -417,7 +431,11 @@ static u32 smb(unsigned cmd, unsigned blen)
         st = get32(rx + 8);
         /* nur die Antwort auf genau diese Anfrage gilt (Nummer nicht aus h
            lesen: verschluesselt steht dort Geheimtext) */
-        if (get16(rx + 12) != cmd || get32(rx + 24) != msgid - 1 || get32(rx + 28)) {
+        cred += get16(rx + 14);
+        if (cred > 512)
+            cred = 512;
+        if (get32(rx + 28) || (get32(rx + 24) != id ? get16(rx + 12) != C_READ :
+                                                      get16(rx + 12) != cmd)) {
             lost = 1;
             return 0xFFFFFFFDUL;
         }
@@ -436,8 +454,21 @@ static u32 smb(unsigned cmd, unsigned blen)
         }
         if (st == 0xC000035CUL || st == 0xC0000203UL || st == 0xC00000C9UL)
             lost = 1;                   /* Sitzung/Freigabe weg (Server neu) */
+        if (get32(rx + 24) != id) {
+            if (lost)
+                return st;
+            if (ra_take(get32(rx + 24), st))
+                continue;
+            lost = 1;                   /* nie gestellte Anfrage          */
+            return 0xFFFFFFFDUL;
+        }
         return st;
     }
+}
+
+static u32 smb(unsigned cmd, unsigned blen)
+{
+    return smb_send(cmd, blen) ? 0xFFFFFFFFUL : smb_recv(cmd, msgid - 1);
 }
 
 #define BODY (tx + 4 + 64)
@@ -447,6 +478,75 @@ static u32 smb(unsigned cmd, unsigned blen)
 static int in_rx(unsigned o, u32 n)
 {
     return o <= rxn && n <= rxn - o;
+}
+
+/* ---- Vorauslesen (6.10) ------------------------------------------------
+   Liest das System eine Datei fortlaufend in vollen Auftraegen, schickt der
+   Dienst nach jeder Antwort schon die naechsten READ (bis RA_N, nach und
+   nach mehr). Die Antworten warten im Empfangspuffer der Verbindung, bis der
+   passende Auftrag kommt; nur was ausser der Reihe eintrifft, geht in das
+   Segment ra_seg. Was aelter als RA_OLD ist, wird neu gelesen; Schreiben,
+   Sperren, Umbenennen usw. verwerfen alles (ra_drop). */
+#define RA_N    3
+#define RA_OLD  200                     /* 2 s                            */
+#define RS_FREE 0
+#define RS_SENT 1                       /* unterwegs                      */
+#define RS_HERE 2                       /* liegt in ra_seg                */
+#define RS_VOID 3                       /* unterwegs, wird weggeworfen    */
+static struct {
+    u32      pos, id;
+    unsigned len, t;
+    u8       h, state;
+} ra[RA_N];
+static unsigned ra_seg, ra_run;         /* wie oft fortlaufend            */
+static u8 ra_h;                         /* Handle der Folge               */
+static u32 ra_nx, ra_end;               /* naechste Anfrage, erwartete Stelle */
+static u32 hsz[32];                     /* Groesse je Handle (Oeffnen)    */
+
+static void ra_drop(void)
+{
+    unsigned k;
+    for (k = 0; k < RA_N; k++)
+        ra[k].state = ra[k].state == RS_SENT || ra[k].state == RS_VOID ? RS_VOID : RS_FREE;
+    ra_run = 0;
+}
+
+static void ra_reset(void)              /* neue Verbindung                */
+{
+    unsigned k;
+    for (k = 0; k < RA_N; k++)
+        ra[k].state = RS_FREE;
+    ra_run = 0;
+}
+
+/* Antwort id (Status st) in rx ist nicht die erwartete -> 1 abgelegt */
+static int ra_take(u32 id, u32 st)
+{
+    unsigned k, i, n;
+    u8 __far *d;
+    for (k = 0; k < RA_N; k++)
+        if ((ra[k].state == RS_SENT || ra[k].state == RS_VOID) && ra[k].id == id)
+            break;
+    if (k == RA_N)
+        return 0;
+    i = ra[k].state;
+    ra[k].state = RS_FREE;              /* Fehler, Ende: spaeter neu lesen */
+    if (i == RS_VOID || st || get32(RB + 4) > CHUNK || !in_rx(RB[2], get32(RB + 4)))
+        return 1;
+    if (!ra_seg) {
+        ra_seg = DosAllocSeg(RA_N * CHUNK);
+        if (FAPI_FAILED(ra_seg))
+            ra_seg = 0;
+    }
+    if (!ra_seg)
+        return 1;
+    n = (unsigned)get32(RB + 4);
+    d = (u8 __far *)MK_FP(ra_seg, k * CHUNK);
+    for (i = 0; i < n; i++)
+        d[i] = rx[RB[2] + i];
+    ra[k].len = n;
+    ra[k].state = RS_HERE;
+    return 1;
 }
 
 /* Eintrag einer Verzeichnisliste ab o -> Name nach nm (260 Byte), Laenge;
@@ -1996,6 +2096,87 @@ static int prn_begin(void)
     return 0;
 }
 
+static int read_send(u32 pos, unsigned n)       /* READ auf fid            */
+{
+    cr_zero(BODY, 48);
+    BODY[0] = 49;
+    BODY[2] = 0x50;
+    put32(BODY + 4, n);
+    put32(BODY + 8, pos);
+    cr_cpy(BODY + 16, fid, 16);
+    return smb_send(C_READ, 49);
+}
+
+/* READ fuer das System: Handle hd, Stelle pos, n Byte. Antwort danach in rx,
+   auch wenn sie vorausgelesen war -> NT-Status */
+static u32 ra_read(unsigned hd, u32 pos, unsigned n)
+{
+    unsigned k, i;
+    u32 st;
+    u8 __far *s;
+    ra_run = ra_run && hd == ra_h && pos == ra_end ? ra_run + 1 : 1;
+    if (ra_run == 1) {
+        ra_drop();
+        ra_run = 1;
+        ra_h = (u8)hd;
+        ra_nx = pos + n;
+    }
+    ra_end = pos + n;
+    for (k = 0; k < RA_N; k++)
+        if ((ra[k].state == RS_SENT || ra[k].state == RS_HERE) && ra[k].h == hd &&
+            ra[k].pos == pos)
+            break;
+    if (k < RA_N && (n != CHUNK || (unsigned)DosQTicks() - ra[k].t >= RA_OLD)) {
+        ra_drop();
+        k = RA_N;
+        ra_run = 1;
+        ra_nx = pos + n;
+    }
+    if (k < RA_N && ra[k].state == RS_HERE) {
+        s = (u8 __far *)MK_FP(ra_seg, k * CHUNK);
+        for (i = 0; i < ra[k].len; i++)
+            rx[80 + i] = s[i];
+        RB[2] = 80;
+        put32(RB + 4, ra[k].len);
+        rxn = 80 + ra[k].len;
+        ra[k].state = RS_FREE;
+        return S_OK;
+    }
+    if (k < RA_N) {
+        ra[k].state = RS_FREE;
+        st = smb_recv(C_READ, ra[k].id);
+        if (lost || !st || st == S_EOF)
+            return st;
+    }
+    if (ra_nx - pos < n)
+        ra_nx = pos + n;                /* war schon verworfen            */
+    return read_send(pos, n) ? 0xFFFFFFFFUL : smb_recv(C_READ, msgid - 1);
+}
+
+/* nach der Antwort: die naechsten READ schon losschicken (fid steht noch) */
+static void ra_more(void)
+{
+    unsigned k, d = ra_run < 2 ? 0 : ra_run - 1;
+    for (k = 0; k < RA_N; k++)
+        if (ra[k].state != RS_FREE && d)
+            d--;
+    for (k = 0; k < RA_N && d; k++) {
+        if (ra[k].state != RS_FREE)
+            continue;
+        if (cred < 3 || ra_nx >= hsz[ra_h - 1])
+            return;
+        if (read_send(ra_nx, CHUNK))
+            return;                     /* merkt der naechste Auftrag     */
+        ra[k].id = msgid - 1;
+        ra[k].pos = ra_nx;
+        ra[k].t = (unsigned)DosQTicks();
+        ra[k].h = ra_h;
+        ra[k].state = RS_SENT;
+        ra_nx += CHUNK;
+        d--;
+    }
+}
+
 /* einen Auftrag (rq) erledigen */
 static void op(void)
 {
@@ -2003,6 +2184,10 @@ static void op(void)
     unsigned at, n;
     rq.status = 0;
     h = 0;
+    if (rq.op != UFSOP_READ && rq.op != UFSOP_OPEN && rq.op != UFSOP_READDIR &&
+        rq.op != UFSOP_STAT && rq.op != UFSOP_SPACE && rq.op != UFSOP_LABEL &&
+        rq.op != UFSOP_NAMEPATH)
+        ra_drop();                      /* aendert etwas (oder sperrt)    */
     switch (rq.op) {
     case UFSOP_OPEN:
         kpath(rq.path, sp, 0);
@@ -2025,6 +2210,7 @@ static void op(void)
             break;
         }
         c_share = 7;
+        hsz[(unsigned)rq.h - 1] = sz;
         rq.size = sz;
         rq.attr = at & 0x37;
         break;
@@ -2043,7 +2229,8 @@ static void op(void)
         if (!(rq.h = hnew(sp, 1))) {
             c_close();
             rq.status = IFS_FULL;
-        }
+        } else
+            hsz[(unsigned)rq.h - 1] = 0;
         c_share = 7;
         break;
     case UFSOP_READ:
@@ -2052,13 +2239,7 @@ static void op(void)
             break;
         }
         n = rq.len > CHUNK ? CHUNK : rq.len;
-        cr_zero(BODY, 48);
-        BODY[0] = 49;
-        BODY[2] = 0x50;
-        put32(BODY + 4, n);
-        put32(BODY + 8, rq.pos);
-        cr_cpy(BODY + 16, fid, 16);
-        st = smb(C_READ, 49);
+        st = ra_read((unsigned)rq.h, rq.pos, n);
         if (st == S_EOF) {              /* nichts gelesen                 */
             rq.len = 0;
             break;
@@ -2409,6 +2590,8 @@ static void serve(void)
                 rq.len = 0;
             fapi_call(FAPI_UFS, UFS_PUT, (unsigned)&rq, 0);
         }
+        if (rq.op == UFSOP_READ && !rq.status && rq.len == CHUNK && !lost)
+            ra_more();                  /* solange das Programm schreibt  */
     }
 }
 
@@ -2422,6 +2605,8 @@ static const char *sconnect(void)
         DosClose(sock);
     sock = 0xFFFF;
     msgid = 0;
+    cred = 1;
+    ra_reset();
     signing = 0;
     dialect = 0;
     cipher = 0;

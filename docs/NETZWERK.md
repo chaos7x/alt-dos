@@ -1864,6 +1864,50 @@ unverändert 69 s, dort bestimmt die CPU das Tempo; in QEMU schreibt die 5.8.1
 1,5 MB in 2,7 statt 19 s. In QEMU SFTP und SCP
 gleich schnell, dazu 3 % verlorene Rahmen; alle Dateien gleich.
 
+## Lesen von Netzlaufwerken: Fenster und Vorauslesen (6.10, 31.12.2026)
+
+Gemeldet: 193 MB vom Netzlaufwerk zu kopieren dauert Minuten, ein Mac braucht am
+selben Server Sekunden. Das TCP-Fenster war 4 KB groß, und jeder Auftrag wartete
+auf den vorigen: je Laufzeit im Netz kamen höchstens 4 KB an. Am Kabel fällt das
+wenig auf, bei 2 ms (WLAN) sind es 0,6 MB/s, gleich wie schnell die Leitung ist.
+
+- **TCPIP.SYS** (`net/sock.h`, `net/tcp.h`): Eine Verbindung, über die mehr als
+  32 KB gelaufen sind, tauscht ihren leeren 4-KB-Ring gegen ein eigenes
+  64-KB-Segment (`big_get`: 48 KB Empfang, 16 KB Senden; höchstens sechs, nur ab
+  4 MB verfügbarem Speicher, danach weiterverwendet). Das gilt für jedes Programm,
+  auch WGET, FTP und SFTP. Der Rahmenring hat 42 statt 16 Plätze (ab 8 MB frei).
+- **Lücken**: Segmente hinter einem verlorenen bleiben im Ring stehen (ein
+  zusammenhängendes Stück, `oo_s`/`oo_e`), vorher kam alles noch einmal. Jede
+  Lücke halbiert das gemeldete Fenster (`wmax`, wächst langsam wieder): Karten mit
+  kleinem Puffer (NE2000) bekommen so keine Schübe, die sie nicht fassen.
+- **Kernel** (`kernel/ufs.c`, `struct ufs_ra`): Wer fortlaufend in kleinen Stücken
+  liest (COPY 4 KB), löst einen vollen Auftrag von 16 KB aus, den Rest gibt es ohne
+  Taskwechsel. Nur für genau die nächste Stelle, höchstens 1 s, und nur, bis ein
+  anderer Auftrag auf dem Laufwerk kommt.
+- **SMBCLI --serve** (`ra_read`, `ra_more`): schickt bei fortlaufendem Lesen bis zu
+  drei READ voraus, soweit die Credits des Servers reichen. Antworten außer der
+  Reihe werden über die MessageId zugeordnet. Schreiben, Sperren, Schließen und
+  Umbenennen verwerfen alles, ebenso ein Alter über 2 s.
+- **E1000.SYS** (`chip/e1000.h`): 24 statt 8 Empfangspuffer.
+
+| Aufbau | vorher | jetzt |
+|---|---|---|
+| QEMU, E1000, 20 MB, ohne Laufzeit | 10,1 s | 5,0 s |
+| QEMU, E1000, 20 MB, 2 ms Laufzeit | 33,7–36 s (0,6 MB/s) | 4,5 s (4,5 MB/s) |
+| QEMU, E1000, 20 MB, 5 ms Laufzeit | nicht gemessen | 6,0 s |
+| QEMU, E1000, 20 MB, 1 % Verlust je Richtung, 1 ms | 0,14 MB/s | 0,68 MB/s |
+| 86Box P3B-F 233 MHz, RTL8139, 3 MB, ohne Laufzeit | 3,4 s | 1,4 s |
+| 86Box 386DX/40, 4 MB, NE2000, 1 MB, ohne Laufzeit | 20,6 s | 14,7 s |
+
+Gemessen am Mitschnitt auf dem Wirt (QEMU ohne KVM), COPY von N: nach C: gegen
+Samba, jede Kopie Byte für Byte gleich. Dazu in QEMU: verschlüsselte Freigabe,
+WGET, Kopie von N: nach N:, Abbruch der TCP-Verbindung mitten im Kopieren
+(verbindet neu, Datei gleich). Die Änderung in `E1000.SYS` ist nur in QEMU
+geprüft (86Box hat keine solche Karte), VMware selbst noch nicht.
+
+Schreiben auf Netzlaufwerke wartet weiter je 4 KB auf die Antwort (bei 2 ms
+0,85 MB/s); dafür müsste COPY größere Stücke schreiben.
+
 ## Verlauf aus CLAUDE.md
 
 Aus CLAUDE.md hierher verschoben (08.12.2026, Wunsch des Nutzers: CLAUDE.md

@@ -5,13 +5,17 @@
  * „Internetworking with TCP/IP II“, lwIP (BSD) nur gelesen.
  *
  * Je Verbindung ein Empfangsring (4 KB = Fenster) und ein Sendering
- * (4 KB) aus dem Pufferpool. Sendepuffer enthaelt die Daten ab tx_seq
+ * (4 KB) aus dem Pufferpool, bei laengeren Uebertragungen 48 und 16 KB
+ * (big_get in sock.h). Sendepuffer enthaelt die Daten ab tx_seq
  * (SYN/FIN belegen nur Folgenummern). Wiederholung Go-back-N ab snd_una,
  * RTO nach Jacobson/Karels in Takten, Langsamer Start und Ueberlast-
  * vermeidung (cwnd), schnelle Wiederholung nach 3 doppelten ACKs, Nagle
  * in der Fassung von Minshall (hoechstens ein kurzes Segment unterwegs),
  * verzoegertes ACK (200 ms bzw. jedes zweite Segment), TIME_WAIT 2 s.
- * Keine Fensterskalierung, kein SACK, keine Zeitstempel (Fenster 4 KB).
+ * Keine Fensterskalierung, kein SACK, keine Zeitstempel. Segmente hinter
+ * einer Luecke bleiben im Ring stehen (ein zusammenhaengendes Stueck, oo_s
+ * bis oo_e). Jede Luecke halbiert das Fenster (wmax): Karten mit kleinem
+ * Puffer (NE2000) verlieren bei grossen Schueben Rahmen.
  * Die Firewall: Verbindungen von aussen nur mit /NOFW (Regeln folgen).
  */
 
@@ -68,7 +72,31 @@ static unsigned long isn_new(struct sock *s)
 
 static unsigned rwnd(struct sock *s)    /* eigenes Fenster                 */
 {
-    return BLK - s->ru;
+    unsigned r = s->rsz - s->ru, o;
+    if (r > s->wmax) {                  /* begrenzt, aber nie zurueck      */
+        o = SEQ_GT(s->adv, s->rcv_nxt) ? (unsigned)(s->adv - s->rcv_nxt) : 0;
+        if (o < s->wmax)
+            o = s->wmax;
+        if (r > o)
+            r = o;
+    }
+    return r;
+}
+
+/* Stelle p + n im Ring der Groesse z (ohne Umlauf der 16 Bit) */
+static unsigned radd(unsigned p, unsigned n, unsigned z)
+{
+    return n >= z - p ? n - (z - p) : p + n;
+}
+
+/* n Byte ab Stelle p in den Ring b (Groesse z) */
+static void ring_in(unsigned char __far *b, unsigned z, unsigned p,
+                    const unsigned char __far *d, unsigned n)
+{
+    unsigned m = z - p < n ? z - p : n;
+    cpy(b + p, d, m);
+    if (m < n)
+        cpy(b, d + m, n - m);
 }
 
 /* ---- Pfad-MTU (RFC 1191, RFC 8201) ------------------------------------
@@ -160,7 +188,9 @@ static void tcp_seg(struct sock *s, unsigned char fl, unsigned long seq,
     P32(h + 8, fl & TF_ACK ? s->rcv_nxt : 0UL);
     h[12] = (unsigned char)(hl << 2);
     h[13] = fl;
-    P16(h + 14, rwnd(s));
+    n = rwnd(s);
+    s->adv = s->rcv_nxt + n;
+    P16(h + 14, n);
     P16(h + 16, 0);
     P16(h + 18, 0);
     if (fl & TF_SYN) {
@@ -169,11 +199,11 @@ static void tcp_seg(struct sock *s, unsigned char fl, unsigned long seq,
         P16(h + 22, is_v4(s->raddr) ? TMSS : TMSS - 20);  /* IPv6: 40 Byte Kopf */
     }
     if (dlen) {                         /* aus dem Ring, ggf. in zwei Teilen */
-        p = (s->ts + doff) & (BLK - 1);
-        n = BLK - p < dlen ? BLK - p : dlen;
-        cpy(h + hl, BP(s->tb) + p, n);
+        p = radd(s->ts, doff, s->tsz);
+        n = s->tsz - p < dlen ? s->tsz - p : dlen;
+        cpy(h + hl, s->tp + p, n);
         if (n < dlen)
-            cpy(h + hl + n, BP(s->tb), dlen - n);
+            cpy(h + hl + n, s->tp, dlen - n);
     }
     cs = l4sum(src, s->raddr, 6, h, hl + dlen);
     P16(h + 16, cs);
@@ -302,6 +332,7 @@ static void tw_release(struct sock *s)
     s->rb = -1;
     blk_put(s->tb);
     s->tb = -1;
+    big_put((int)(s - sk));
 }
 
 /* Verbindung zu Ende: Wartende wecken; ohne Handle ganz frei */
@@ -380,6 +411,9 @@ static int sock_new(void)
     sk[i].type = SOCK_STREAM;
     sk[i].rb = (signed char)a;
     sk[i].tb = (signed char)b;
+    sk[i].rp = BP(a);
+    sk[i].tp = BP(b);
+    sk[i].rsz = sk[i].tsz = sk[i].wmax = BLK;
     sk[i].parent = -1;
     sk[i].trto = 300;                   /* 3 s bis zur ersten Messung      */
     sk[i].mss = 536;
@@ -578,7 +612,7 @@ static void tcp_in(int i, fp t, unsigned tl)
             unsigned d = (unsigned)(ack - s->tx_seq);
             if (d > s->tq)
                 d = s->tq;              /* der Rest ist das FIN            */
-            s->ts = (s->ts + d) & (BLK - 1);
+            s->ts = radd(s->ts, d, s->tsz);
             s->tq -= d;
             s->tx_seq += d;
         }
@@ -647,26 +681,61 @@ static void tcp_in(int i, fp t, unsigned tl)
     if ((dlen || (fl & TF_FIN)) &&
         (s->st == TS_EST || s->st == TS_FINW1 || s->st == TS_FINW2)) {
         if (seq != s->rcv_nxt) {        /* Luecke: ACK fuer das Erwartete  */
+            unsigned long o = seq - s->rcv_nxt;
             s->ackp = 2;
+            room = s->rsz - s->ru;
+            if (o < room && dlen && !s->orphan) {   /* Daten aufheben      */
+                n = room - (unsigned)o;
+                if (n > dlen)
+                    n = dlen;
+                if (s->oo_s == s->oo_e) {
+                    s->oo_s = seq;
+                    s->oo_e = seq + n;
+                    if (s->wmax > 2 * BLK)
+                        s->wmax >>= 1;
+                    else
+                        s->wmax = BLK;
+                } else if (SEQ_GT(seq, s->oo_e) || SEQ_LT(seq + n, s->oo_s))
+                    n = 0;              /* zweite Luecke: kommt noch einmal */
+                else {
+                    if (SEQ_LT(seq, s->oo_s))
+                        s->oo_s = seq;
+                    if (SEQ_GT(seq + n, s->oo_e))
+                        s->oo_e = seq + n;
+                }
+                if (n)
+                    ring_in(s->rp, s->rsz, radd(s->rh, (unsigned)o, s->rsz), t + thl, n);
+            }
         } else {
-            room = rwnd(s);
+            room = s->rsz - s->ru;
             n = dlen < room ? dlen : room;
             if (s->orphan)
                 n = dlen;               /* niemand liest mehr: verwerfen   */
             else if (n) {
-                unsigned p = s->rh, m = BLK - p < n ? BLK - p : n;
-                cpy(BP(s->rb) + p, t + thl, m);
-                if (m < n)
-                    cpy(BP(s->rb), t + thl + m, n - m);
-                s->rh = (p + n) & (BLK - 1);
+                ring_in(s->rp, s->rsz, s->rh, t + thl, n);
+                s->rh = radd(s->rh, n, s->rsz);
                 s->ru += n;
+                if ((s->rcnt += n) < n)
+                    s->rcnt = 0xFFFF;
+                if (s->wmax < s->rsz)   /* geht gut: langsam wieder mehr   */
+                    s->wmax += n >> 4;
             }
             s->rcv_nxt += n;
             if (n)
                 s->ackp = s->ackp ? 2 : 1;  /* jedes zweite sofort        */
             if (!s->ack_t)
                 s->ack_t = now + 20;
-            if ((fl & TF_FIN) && n == dlen) {
+            if (s->oo_s != s->oo_e && SEQ_GE(s->rcv_nxt, s->oo_s)) {
+                if (SEQ_GT(s->oo_e, s->rcv_nxt) && !s->orphan) {
+                    unsigned m = (unsigned)(s->oo_e - s->rcv_nxt);
+                    s->rh = radd(s->rh, m, s->rsz);     /* Luecke zu       */
+                    s->ru += m;
+                    s->rcv_nxt = s->oo_e;
+                }
+                s->oo_s = s->oo_e = 0;
+                s->ackp = 2;
+            }
+            if ((fl & TF_FIN) && s->rcv_nxt == seq + dlen) {
                 s->rcv_nxt++;
                 s->rxfin = 1;
                 s->ackp = 2;
@@ -823,7 +892,7 @@ static unsigned tcp_put(int k, unsigned usel, unsigned buf, unsigned len)
 {
     struct sock *s = &sk[k];
     const unsigned char __far *src;
-    unsigned done = 0, n, p, m, t0 = ticks(), r;
+    unsigned done = 0, n, t0 = ticks(), r;
     if (!len)
         return 0;
     if (!(src = uptr(usel, buf, len)))
@@ -833,14 +902,24 @@ static unsigned tcp_put(int k, unsigned usel, unsigned buf, unsigned len)
             return done ? done : (s->err == 2 ? FAPI_ERR_TIMEOUT : FAPI_ERR_RESET);
         if (s->finq || (s->flags & SF_NOWR))
             return done ? done : FAPI_ERR_RESET;
-        n = BLK - s->tq;
+        if (!s->tq && s->tcnt >= BIG_AT && s->tsz == BLK) {
+            r = big_get(k);             /* kann warten: danach neu pruefen */
+            if (r && !s->tq && s->st >= TS_EST) {
+                s->tp = MK_FP(r, BIG_RX);
+                s->tsz = BIG_TX;
+                s->ts = 0;
+            }
+            s->tcnt = 0;                /* sonst erst spaeter noch einmal  */
+            continue;
+        }
+        n = s->tsz - s->tq;
         /* nicht blockierend: kurze Stuecke ganz oder gar nicht. Programme
            fuer Windows rechnen nicht mit einem halben Satz (Monopoly) */
         if (!n || ((s->flags & SF_NB) && !done && len <= TX_LOW && n < len)) {
             if (s->flags & SF_NB)
                 return done ? done : FAPI_ERR_AGAIN;
             cli();
-            if (s->tq == BLK) {
+            if (s->tq == s->tsz) {
                 if ((r = sk_wait(k, 0, t0)) != 0) {
                     sti();
                     return done ? done : r;
@@ -851,12 +930,10 @@ static unsigned tcp_put(int k, unsigned usel, unsigned buf, unsigned len)
         }
         if (n > len - done)
             n = len - done;
-        p = (s->ts + s->tq) & (BLK - 1);
-        m = BLK - p < n ? BLK - p : n;
-        cpy(BP(s->tb) + p, src + done, m);
-        if (m < n)
-            cpy(BP(s->tb), src + done + m, n - m);
+        ring_in(s->tp, s->tsz, radd(s->ts, s->tq, s->tsz), src + done, n);
         s->tq += n;
+        if ((s->tcnt += n) < n)
+            s->tcnt = 0xFFFF;
         done += n;
         s->more = done < len;
         tcp_output(s, 0);
@@ -906,14 +983,27 @@ static unsigned tcp_recv(int k, unsigned usel, unsigned buf, unsigned len, unsig
     }
     old = rwnd(s);
     n = s->ru < len ? s->ru : len;
-    m = BLK - s->rt < n ? BLK - s->rt : n;
-    cpy(dst, BP(s->rb) + s->rt, m);
+    m = s->rsz - s->rt < n ? s->rsz - s->rt : n;
+    cpy(dst, s->rp + s->rt, m);
     if (m < n)
-        cpy(dst + m, BP(s->rb), n - m);
+        cpy(dst + m, s->rp, n - m);
     if (!(flags & MSG_PEEK)) {
-        s->rt = (s->rt + n) & (BLK - 1);
+        s->rt = radd(s->rt, n, s->rsz);
         s->ru -= n;
-        if (old < s->mss && rwnd(s) >= s->mss && s->st >= TS_EST) {
+        if (!s->ru && s->rcnt >= BIG_AT && s->rsz == BLK && s->st == TS_EST) {
+            r = big_get(k);             /* Ring leer: gegen den grossen    */
+            if (r && !s->ru && s->st == TS_EST) {       /* tauschen        */
+                s->rp = MK_FP(r, 0);
+                s->rsz = s->wmax = BIG_RX;
+                s->rh = s->rt = 0;
+                s->oo_s = s->oo_e = 0;
+            }
+            s->rcnt = 0;
+        }
+        /* Fenster melden: wieder offen, oder seit dem letzten Mal um 12 KB
+           gewachsen (sonst wartet die Gegenseite auf das naechste ACK)    */
+        if (s->st >= TS_EST && ((old < s->mss && rwnd(s) >= s->mss) ||
+            (s->rsz != BLK && (long)(s->rcv_nxt + rwnd(s) - s->adv) >= 12288L))) {
             s->ackp = 2;                /* Fenster wieder offen melden     */
             tcp_output(s, 0);
         }
