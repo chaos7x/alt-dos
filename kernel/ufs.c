@@ -47,9 +47,14 @@ unsigned __far kf_user_ok(unsigned sel, unsigned off, unsigned n, int wr);
 static struct uslot {
     signed char   task;                 /* Dienst, -1 = frei              */
     unsigned char drive, blk, state, quit;
+    unsigned char lazy;                 /* LZ_*                           */
     unsigned      seq, sel;
     char          name[80];
 } us[NUFS] = { { -1 }, { -1 }, { -1 }, { -1 } };
+
+#define LZ_PEND 1                       /* Dienst hat Daten angenommen, die
+                                           noch nicht geschrieben sind    */
+#define LZ_CAN  2                       /* er kennt UFSOP_SYNC            */
 
 #define RQ(i)   ((struct fapi_ufsreq __far *)MK_FP(us[i].sel, 0))
 
@@ -245,7 +250,7 @@ static int __far u_write(struct ifs_file __far *f, unsigned long pos,
 
 static int __far u_close(struct ifs_file __far *f)
 {
-    int i = slot_of(f->drive);
+    int i = slot_of(f->drive), k;
     struct fapi_ufsreq __far *r;
     if (i < 0)
         return 0;
@@ -260,7 +265,25 @@ static int __far u_close(struct ifs_file __far *f)
         r->date = (unsigned)(f->fsdata >> 16);
         r->time = (unsigned)f->fsdata;
     }
-    return rq_go(i) ? IFS_ERR : 0;
+    k = rq_go(i);
+    if (RQ(i)->mask & UFS_LOST)         /* auch wer nicht nachsieht, soll */
+        werr_net(f->drive);             /* es erfahren                    */
+    if (!k)
+        return 0;
+    return k == IFS_ERR && (f->flags & IFS_F_WRITE) ? IFS_WERR : k < 0 ? k : IFS_ERR;
+}
+
+/* DosBufReset: was der Dienst angenommen hat, zum Server */
+int __far ufs_sync(struct ifs_file __far *f)
+{
+    int i = slot_of(f->drive);
+    if (i < 0)
+        return IFS_ERR;
+    if (!(us[i].lazy & LZ_CAN))
+        return 0;
+    kf_vol_lock(f->drive);
+    rq_new(i, UFSOP_SYNC, 0)->h = f->first;
+    return rq_go(i);
 }
 
 static int __far u_readdir(int d, const char *dir, unsigned n, struct ifs_dirent *e)
@@ -398,6 +421,7 @@ int __far ufs_lock(struct ifs_file __far *f, struct fapi_lock __far *l)
     int i = slot_of(f->drive);
     if (i < 0)
         return 0;
+    kf_vol_lock(f->drive);              /* nur ein Auftrag zur Zeit       */
     rq_new(i, UFSOP_LOCK, 0);
     RQ(i)->h = f->first;
     RQ(i)->pos = l->ofs;
@@ -500,6 +524,8 @@ static void slot_free(int i)
     if (u->task < 0)
         return;
     if (!(u->drive & UFS_LPT)) {
+        if (u->lazy & LZ_PEND)          /* Dienst abgebrochen             */
+            werr_net(u->drive);
         if (vol[u->drive].drv == &ufs_driver)
             vol_drop(u->drive);
         blk[u->blk].bsize = 0;
@@ -552,6 +578,7 @@ unsigned __far ufs_fapi(unsigned usel, unsigned a1, unsigned a2, unsigned a3)
             u->drive = (unsigned char)d;
             u->state = US_IDLE;
             u->quit = 0;
+            u->lazy = 0;
             u->seq = 0;
             for (n = 0; n < sizeof(u->name) - 1 && rg.name[n]; n++)
                 u->name[n] = rg.name[n];
@@ -570,6 +597,7 @@ unsigned __far ufs_fapi(unsigned usel, unsigned a1, unsigned a2, unsigned a3)
         u->drive = (unsigned char)d;
         u->state = US_IDLE;
         u->quit = 0;
+        u->lazy = 0;
         u->seq = 0;
         for (n = 0; n < sizeof(u->name) - 1 && rg.name[n]; n++)
             u->name[n] = rg.name[n];
@@ -622,6 +650,7 @@ unsigned __far ufs_fapi(unsigned usel, unsigned a1, unsigned a2, unsigned a3)
                     continue;               /* doch noch etwas gekommen   */
                 }
                 irq_restore(f);
+                u->lazy &= ~LZ_PEND;        /* schreibt er jetzt          */
                 rq_new(i, UFSOP_IDLE, 0);
                 far_copy(usel, a2, u->sel, 0, sizeof(struct fapi_ufsreq));
                 return 0;
@@ -655,6 +684,11 @@ unsigned __far ufs_fapi(unsigned usel, unsigned a1, unsigned a2, unsigned a3)
             r->pos = a.pos;
             r->size = a.size;
             r->attr = a.attr;
+            r->mask = a.mask;
+            if (r->op == UFSOP_WRITE && (a.mask & UFS_LAZY))
+                u->lazy = LZ_PEND | LZ_CAN;
+            else
+                u->lazy &= ~LZ_PEND;
         }
         f = irq_off();
         u->state = US_DONE;

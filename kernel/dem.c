@@ -702,7 +702,7 @@ static unsigned d_close(int t, struct dem_req *q)
         }
     } else
         err = FAPI(NK_CLOSE, KDATA, h, 0, 0);
-    return err == NK_E_WRITE ? errmap(err, E_DENIED) : 0;
+    return err == NK_E_WRITE || err == NK_E_FULL ? errmap(err, E_DENIED) : 0;
 }
 
 /* 68h, 0Dh: alles Geschriebene auf die Platte (6.8) */

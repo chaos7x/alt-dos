@@ -56,26 +56,15 @@ static int in_vol(int d, int dev, unsigned long lba)
            (lba == WERR_ALL || !v->psize || lba - v->start < v->psize);
 }
 
-/* Sektor lba (WERR_ALL: unbekannt, welche) ging verloren */
-void __far werr_lost(int dev, unsigned long lba)
+/* melden und zaehlen: first = Laufwerk + 1, 0 = keines */
+static void say(int first)
 {
     static char msg[] = "\n\xFE Schreibfehler auf Laufwerk ?:, Daten verloren!\n";
     static unsigned char last;          /* Laufwerk der letzten Zeile    */
     static unsigned long last_t;
-    int d, i, first = 0;
+    int i;
 
-    bump(&dev_werr[dev]);
     werr_n = (werr_n + 1) & 0x7FFF;
-    for (d = 0; d < NVOL; d++) {
-        if (!in_vol(d, dev, lba))
-            continue;
-        bump(&vol[d].werr);
-        vol[d].wbad = vol[d].locked ? 2 : 1;
-        vol[d].wsync = 1;
-        if (!first)
-            first = d + 1;
-        loop_werr(d);
-    }
     if (first)
         werr_drv = (unsigned char)first;
     /* eine Zeile je Laufwerk und Sekunde, nicht je Sektor */
@@ -89,6 +78,31 @@ void __far werr_lost(int dev, unsigned long lba)
         msg[i] = first && first <= NDRIVE ? (char)('A' + first - 1) : '?';
     klog_lvl = KL_CRIT;
     vio_kputs(boot_session, msg);
+}
+
+/* Sektor lba (WERR_ALL: unbekannt, welche) ging verloren */
+void __far werr_lost(int dev, unsigned long lba)
+{
+    int d, first = 0;
+    bump(&dev_werr[dev]);
+    for (d = 0; d < NVOL; d++) {
+        if (!in_vol(d, dev, lba))
+            continue;
+        bump(&vol[d].werr);
+        vol[d].wbad = vol[d].locked ? 2 : 1;
+        vol[d].wsync = 1;
+        if (!first)
+            first = d + 1;
+        loop_werr(d);
+    }
+    say(first);
+}
+
+/* Netzlaufwerk d: was sein Dienst angenommen hatte, kam nicht beim Server an.
+   Die Datei, die es betrifft, bekommt ihren Fehler vom Dienst selbst */
+void __far werr_net(int d)
+{
+    say(d + 1);
 }
 
 /* sofort geschriebener Sektor misslungen: der Rufer weiss es, aber sauber
@@ -167,13 +181,16 @@ int __far of_werr(unsigned k, int t)
 }
 
 /* Groesse und Datum ins Verzeichnis, wie beim Schliessen; die Datei bleibt
-   offen. Netzlaufwerke schreiben sofort, dort hiesse close wirklich zu */
+   offen. Bei Netzlaufwerken hiesse close wirklich zu, dort schreibt der
+   Dienst, was er angenommen hat */
 static int commit(unsigned k)
 {
     struct volume *v;
     if (files[k].kind != OF_FILE)
         return 0;
     v = &vol[files[k].f.drive];
+    if (v->drv == &ufs_driver)
+        return files[k].f.flags & IFS_F_WRITE ? ufs_sync(&files[k].f) : 0;
     if (v->drv != &fat_driver && v->drv != &mod_driver)
         return 0;
     if (ifs_close(&files[k].f))
@@ -202,8 +219,9 @@ unsigned __far buf_reset(unsigned h)
         k = (unsigned)e;
         if (files[k].kind != OF_FILE && files[k].kind != OF_DASD)
             return 0;                   /* Konsole, Pipe: nichts zu tun  */
-        if (commit(k))
-            r = FAPI_ERR_WRITE;
+        e = commit(k);
+        if (e)
+            r = e == IFS_FULL ? FAPI_ERR_FULL : FAPI_ERR_WRITE;
         kf_blk_flush();
         return of_werr(k, 0) ? FAPI_ERR_WRITE : r;
     }

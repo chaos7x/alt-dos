@@ -492,7 +492,7 @@ wcc $CFLAGS -DSSH_SERVER -fo=$B/sshs.o apps/ssh.c
 wcc $CFLAGS -DUTIL_KLEIN -fo=$B/utilk.o apps/util.c      # ohne copy_file, walk_tree
 for t in sshcfg sshpw sshcs sftpsrv sshpty; do wcc $CFLAGS -fo=$B/$t.o apps/$t.c; done
 wcc $CFLAGS -fo=$B/krbcrypt.o apps/krbcrypt.c  # SHA-1, PBKDF2, AES-CTS (Kerberos)
-wcc $CFLAGS -fo=$B/krb5.o apps/krb5.c          # Kerberos v5 (KINIT, SMBCLI)
+wcc $CFLAGS -os -fo=$B/krb5.o apps/krb5.c          # Kerberos v5 (KINIT, SMBCLI)
 wcc $CFLAGS -fo=$B/utf.o apps/utf.c            # UTF-8 <-> CP437 (Kerberos, LDAP)
 wcc $CFLAGS -fo=$B/ldapc.o apps/ldapc.c        # LDAP-Client (DOMJOIN, LOGON)
 wcc $CFLAGS -fo=$B/krbhost.o apps/krbhost.c    # KDC pruefen (LOGON, SSHDOM)
@@ -587,6 +587,7 @@ for t in cmd keyb a b c mem more find grep less chkdsk ufat ufat32 uhpfs uexfat 
     [ $t = 7za ] && U="$U file $B/lzmaenc.o file $B/bcj.o file $B/arcutil.o file $B/arc386.o"  # 7z-Packer
     X=""; [ $t = uexfat ] && X="$XFRW"
     [ $t = devmgr ] && X="-i=$B/icons"      # devicons.h
+    [ $t = smbcli ] && X="-os"              # Programm nahe an der Ladegrenze (65.280)
     wcc $CFLAGS $X -fo=$B/task_$t.o apps/task_$t.c
     wlink $ALINK name $B/task_$t.bin option map=$B/task_$t.map \
           file $B/crt0.o file $B/task_$t.o $U 2>&1 | grep -v W1014 || true

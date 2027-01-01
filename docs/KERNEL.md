@@ -757,6 +757,9 @@ macht es `kernel/werr.c` (KTEXT4):
   Schranke und schreibt bei einem Fehler keinen Commit
   (`docs/EXT-SCHREIBEN.md`).
 - Ein Loop-Laufwerk gilt als mitbetroffen, wenn sein Träger etwas verliert.
+- Netzlaufwerke (6.10) schreiben auch verzögert: `DosBufReset` schickt
+  `UFSOP_SYNC` (`ufs_sync`), verlorene Daten meldet `werr_net`
+  (`docs/NETZWERK.md` „Schreiben auf Netzlaufwerke“).
 - Die Oberfläche fragt jede Sekunde mit `BUFR_LAST` und zeigt eine Meldung
   (danach höchstens eine je Minute). Die Kernelzeile nennt das Laufwerk und
   kommt höchstens einmal je Sekunde.

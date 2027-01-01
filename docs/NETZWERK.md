@@ -1905,8 +1905,49 @@ WGET, Kopie von N: nach N:, Abbruch der TCP-Verbindung mitten im Kopieren
 (verbindet neu, Datei gleich). Die Änderung in `E1000.SYS` ist nur in QEMU
 geprüft (86Box hat keine solche Karte), VMware selbst noch nicht.
 
-Schreiben auf Netzlaufwerke wartet weiter je 4 KB auf die Antwort (bei 2 ms
-0,85 MB/s); dafür müsste COPY größere Stücke schreiben.
+Schreiben: nächster Abschnitt.
+
+## Schreiben auf Netzlaufwerke: Schreiben voraus (6.10, 01.01.2027)
+
+COPY schreibt 4 KB je Aufruf, und jedes Stück wartete auf die Antwort des
+Servers. Jetzt nimmt der Dienst (`SMBCLI --serve`) die Daten an, antwortet
+sofort und sammelt sie zu WRITE von 16 KB, von denen bis zu drei unterwegs sind
+(`w_put`, `w_push`, `w_reap`).
+
+- **Nichts geht still verloren**: Die Daten bleiben im Dienst, bis der Server sie
+  bestätigt hat, und gehen nach einem Abbruch der Verbindung noch einmal hinaus.
+  Einen Fehler des Servers merkt sich das Handle (`werr`) und meldet ihn beim
+  nächsten `DosWrite`, `DosBufReset` oder `DosClose`. Wer das Ergebnis von
+  `DosClose` nicht ansieht, bekommt wie bei Platten die Zeile am Bildschirm und
+  die Meldung der Oberfläche (`werr_net` in `kernel/werr.c`).
+- **Aufträge** (`include/fapi_abi.h`): `UFSOP_SYNC` schreibt alles und wartet, der
+  Kernel schickt ihn bei `DosBufReset`. `UFS_LAZY` in der Antwort auf WRITE:
+  angenommen, noch nicht geschrieben. `UFS_LOST` in der Antwort auf CLOSE:
+  Angenommenes ist verloren. Ein Dienst ohne diese Bits arbeitet wie bisher.
+- **„Datenträger voll“** soll das Programm weiter sofort erfahren: Der Dienst
+  fragt den freien Platz ab und schreibt unter 2 MB Rest wieder einzeln. Meldet
+  der Server einen falschen Platz, kommt der Fehler spätestens beim Schließen.
+- **Nur ohne fremde Schreiber**: nicht für Dateien, in die auch ein anderer
+  Rechner schreiben darf (Freigabemodus beim Öffnen), nicht für Drucker.
+- Vor jedem anderen Auftrag des Laufwerks wird alles geschrieben, nach 1 s Ruhe
+  auch von selbst.
+- COPY meldet jetzt jeden Fehler von `DosBufReset` und `DosClose`, auch „voll“,
+  und löscht die halbe Kopie; DOS-Programme bekommen ihn beim Schließen.
+
+| Aufbau (COPY von C: nach N:) | vorher | jetzt |
+|---|---|---|
+| QEMU, E1000, 20 MB, 2 ms Laufzeit | 24,0 s (0,86 MB/s) | 10,6 s (1,9 MB/s) |
+| QEMU, E1000, 20 MB, ohne Laufzeit | nicht gemessen | 10,0 s |
+| QEMU, E1000, 3 MB, 1 % Verlust je Richtung, 0,5 ms | 8,4 s | 2,2 s |
+| 86Box P3B-F 233 MHz, RTL8139, 3 MB, ohne Laufzeit | 2,6 s | 1,5 s |
+| 86Box 386DX/40, 4 MB, NE2000, 1 MB, ohne Laufzeit | 15,5 s | 14,7 s |
+
+Gemessen wie oben (je ein Lauf), jede Kopie Byte für Byte gleich. Dazu in QEMU:
+Server voll in drei Fällen (sofort, mitten in der Datei bei falsch gemeldetem
+Platz, erst beim Schließen) und Server plötzlich weg – jedes Mal Fehler statt
+„1 Datei(en) kopiert“; dreimal die Verbindung mitten im Kopieren getrennt,
+verschlüsselte Freigabe, XCOPY mit 168 Dateien, MOVE, `>` und `>>`, COPY von N:
+nach N: und aus der DOS-Box – alles gleich.
 
 ## Verlauf aus CLAUDE.md
 
