@@ -98,8 +98,8 @@ static unsigned run(const char *prog, const char *arg, unsigned mode)
     return DosExecPgm(c, mode);
 }
 
-/* Regel der Firewall, wenn noch keine passt */
-static void fire(void)
+/* Regel der Firewall, wenn noch keine passt -> 1 = jetzt ergaenzt */
+static int fire(void)
 {
     static struct fapi_fwctl f;
     static char c[60];
@@ -111,7 +111,7 @@ static void fire(void)
             break;
         if (same(f.r.prog, "SSHD.EXE") && !(f.r.flags & (FWR_DENY | FWR_OUT)) &&
             f.r.lo <= port && f.r.hi >= port)
-            return;
+            return 0;
     }
     scopy(c, "ALLOW SSHD.EXE TCP ", sizeof(c));
     cf_dec(c + 19, port);
@@ -119,8 +119,10 @@ static void fire(void)
     puts("Firewall: ");
     puts(c);
     puts("\r\n");
-    if (!FAPI_FAILED(run("FIREWALL.EXE", c, EXEC_SYNC)))
-        run("FIREWALL.EXE", "SAVE", EXEC_SYNC);
+    if (FAPI_FAILED(run("FIREWALL.EXE", c, EXEC_SYNC)) || DosQChildRC())
+        return 0;
+    run("FIREWALL.EXE", "SAVE", EXEC_SYNC);
+    return 1;
 }
 
 /* SSHD (nicht dieser Task) und seine Helfer: finden, beenden */
@@ -306,6 +308,7 @@ void main(void)
 {
     static char w[16];
     char *p;
+    int k;
     DosGetArgs(args);
     p = skip(args);
     word(p, w, sizeof(w));
@@ -316,9 +319,11 @@ void main(void)
     if (same(w, "/ON")) {
         if (!ready())
             DosExit(oops("Es gibt noch keinen Benutzer. Anlegen: ", "SSHD /USER Name"));
-        if (others(0))
-            DosExit(oops("L\x84uft schon.", ""));
-        fire();
+        k = fire();                     /* auch, wenn der Dienst schon    */
+        if (others(0)) {                /* laeuft (RUN=): fehlte die Regel */
+            oops("L\x84uft schon.", "");
+            DosExit(!k);
+        }
         if (run("SSHD.EXE", "/Q", EXEC_DETACH) != 0)
             DosExit(oops("Der Dienst startet nicht.", ""));
         DosSleep(1500);
