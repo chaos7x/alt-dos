@@ -634,14 +634,16 @@ nur eine Reihenfolge; ein Baubeginn ist das nicht.
 |---|---|---|
 | **7.0** | ein rundes System für VMs | alles, was die 6.10 im Alltag kann, auf dem 32-Bit-Kernel |
 | **7.1** | schneller | mehrere Prozessorkerne, Dekodieren mit mehreren Kernen, Grafikkarte nutzen |
-| **7.2** | Win32 | erst kleine Programme, dann Office 95 als Prüfstein |
+| **7.2** | Windows-Programme | Win32: erst kleine Programme, dann Office 95 als Prüfstein; nach den ersten Win32-Programmen auch Win16 (WOW) |
 | **7.3** | Dienste | Index-Dienst und Datenbank-Schnittstelle |
-| **Danach** | – | POSIX, Encodieren und Videoschnitt, mehrere Benutzer mit eigener Sitzung |
+| **Danach** | – | POSIX und X-Server, OS/2-Programme, Encodieren und Videoschnitt, mehrere Benutzer mit eigener Sitzung |
 
 **Fertig ist die 7.0**, wenn sie die 6.10 in einer VM ersetzen kann, ohne dass
-etwas fehlt.
+etwas fehlt – **mit einer Ausnahme**: Windows-Programme. Die 6.10 führt Win16-
+und Win32s-Programme aus (etwa Office 4.3), die 7.0 noch nicht. Wer sie braucht,
+bleibt bis zur 7.2 bei der 6.10.
 
-Zuordnung der gesammelten Punkte:
+Zuordnung der gesammelten Punkte (jederzeit änderbar):
 
 - **7.0**
   - gemeinsamer TCP/IP-Kern (damit IPv6, Firewall, Fensterskalierung, SACK) und
@@ -650,19 +652,26 @@ Zuordnung der gesammelten Punkte:
   - `VMXNET3`, dazu die übrigen Treiber, denen nur die Hülle fehlt
   - der neue Medienplayer samt Medien-Bibliothek (3), auch MKV, MP4 und MOV
   - DOS-Spiele im Fenster
+  - einfache Bildausgabe auf der VirtIO-Grafikkarte von Proxmox und QEMU: **schon
+    da**, über deren VGA-Teil (`virtio-vga`, in Proxmox „VirtIO-GPU“); es fehlt nur
+    die Karte ohne VGA-Teil (`docs/KERNEL7-START.md`)
   - die FAPI-Programme der 6.x und was sonst gegenüber der 6.x fehlt: Liste in
     `docs/KERNEL7-START.md` „Was gegenüber der 6.9 fehlt“
-  - im Kernel nur **vorbereitet**, nicht gebaut: mehrere Prozessorkerne, mehrere
-    Benutzer (`docs/KERNEL-7X.md` „POSIX und MultiUser“) und Änderungsmeldungen
+  - im Kernel nur **vorbereitet**, nicht gebaut: mehrere Prozessorkerne, die kleine
+    HAL, mehrere Benutzer (`docs/KERNEL-7X.md` „POSIX und MultiUser“) und Änderungsmeldungen
     für Dateien, auch für einen ganzen Datenträger (braucht der Index-Dienst)
 - **7.1**
-  - mehrere Prozessorkerne (SMP, Einzelheiten unten)
+  - mehrere Prozessorkerne (SMP, Einzelheiten unten), dazu die kleine HAL, soweit
+    sie dafür nötig ist
   - Dekodieren mit mehreren Kernen (Anlass: HEVC in UHD)
-  - Grafikkarte nutzen: 3D und Bildausgabe in VMware, VirtIO-GPU; dazu die
+  - Grafikkarte nutzen: 3D in VMware, Beschleunigung mit VirtIO-GPU; dazu die
     gemeinsamen Kerne der Grafikkarten (4)
 - **7.2**
   - Win32-Kern von uns, große DLLs aus Wine 12 (unten), PE-Lader
   - Systemverzeichnis `\DOS\SYSTEM32`
+  - WOW für Win16-Programme, nach den ersten Win32-Programmen, weil es auf Win32
+    aufsetzt (`docs/KERNEL-7X.md` „Win16 und DOS-Box“); dabei die Win16-Module als
+    eigene DLLs neu ansehen (unten „Vorgemerkt“)
 - **7.3**
   - **Index-Dienst** nach der Idee von Haiku (gewünscht am 01.01.2027): Suche über
     Name, Größe, Zeit und Dateiattribute, eigener Dienst neben dem Dateisystem,
@@ -671,19 +680,10 @@ Zuordnung der gesammelten Punkte:
     SQLite, danach PostgreSQL und MariaDB, nur als Client. So geschnitten, dass
     die 6.x sie später übernehmen kann. Ob der Index-Dienst SQLite benutzt, ist offen
 - **Danach**
-  - POSIX-Subsystem
+  - POSIX-Subsystem, zusammen damit der X-Server (`docs/GRAFIK-7X.md`)
+  - OS/2-Programme
   - Encodieren, Schneiden und Export, Postproduktion (Schritt 5 „6.10: Video“)
   - mehrere Benutzer mit eigener Sitzung der Oberfläche
-
-**Noch ohne Stufe:**
-
-- **WOW (Win16)**: setzt auf Win32 auf (`docs/KERNEL-7X.md` „Win16 und DOS-Box“),
-  kann also frühestens mit der 7.2 kommen. Die 6.10 führt Win16- und
-  Win32s-Programme aus; wer sie im Alltag braucht, kann mit der 7.0 noch nicht
-  umsteigen. Ebenso offen: OS/2-Programme
-- Win16-Module als eigene DLLs (unten „Vorgemerkt“), hängt an WOW
-- X-Server (`docs/GRAFIK-7X.md`)
-- kleine HAL (Idee)
 
 Schon da sind 32-Bit-Kernel, UEFI-Start, ELF und der Anzeigedienst
 (`docs/KERNEL7-START.md`).

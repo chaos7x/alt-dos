@@ -602,7 +602,7 @@ wo eine Zielmaschine (`docs/GRAFIK-7X.md` „Zielplattformen“) sie braucht.
 
 | Schritt | Treiber | Wofür | Stand in 6.x |
 |---|---|---|---|
-| 1 | VirtIO: Platte (blk, scsi), Netz, Bild (gpu) | QEMU/Proxmox, Hauptziel von 7.x | Platte und Netz vorhanden (`VIOBLK`, `VIOSCSI`, `VIONET`), Bild neu |
+| 1 | VirtIO: Platte (blk, scsi), Netz, Bild (gpu, einfache Ausgabe; Beschleunigung erst 7.1) | QEMU/Proxmox, Hauptziel von 7.x | Platte und Netz vorhanden (`VIOBLK`, `VIOSCSI`, `VIONET`), Bild neu |
 | 1 | AHCI | SATA in PCs und VMs (q35) | `AHCI.SYS` |
 | 1 | NVMe | SSDs neuerer Rechner | fertig (28.12.2026), Kern `chip/nvme.h` gemeinsam mit `NVME.SYS` der 6.10 |
 | 1 | xHCI | USB samt Tastatur und Maus; UEFI-Rechner haben oft kein PS/2 | neu; USBD und Klassentreiber vorhanden (`docs/USB.md`) |
@@ -668,9 +668,9 @@ Geräteart, wenn man in der VM die passende Karte wählt. Die Spalte
 | Netz | e1000 (82540EM, 82544GC, 82545EM) | e1000 (82545EM) | `E1000.SYS` | Schritt 2 |
 | Netz | e1000e | e1000e (82574L) | `E1000.SYS` (6.7) | mit Schritt 2 |
 | Netz | RTL8139, PCnet, PRO/100, NE2000 | PCnet („vlance“) | vorhanden (5) | Nebenprodukt |
-| Netz | vmxnet3 | vmxnet3 | `VMXNET3.SYS` (6.10) | Kern `chip/vmxnet3.h` |
+| Netz | vmxnet3 | vmxnet3 | `VMXNET3.SYS` (6.10) | 7.0, Kern `chip/vmxnet3.h` |
 | Bild | std (Bochs VBE) | – | VESA | UEFI (GOP)/VESA |
-| Bild | VirtIO-GPU | – | fehlt | Schritt 1 |
+| Bild | VirtIO-GPU | – | fehlt | einfache Ausgabe über den VGA-Teil vorhanden, Beschleunigung 7.1 |
 | Bild | VMware SVGA II | SVGA II | `VMSVGA.SYS` (6.9) | Kern `chip/vmsvga.h` |
 | Bild | Cirrus | – | `CIRRUS.SYS` | Nebenprodukt |
 | Bild | QXL | – | nur VESA | niedrig |
@@ -692,7 +692,7 @@ Geräteart, wenn man in der VM die passende Karte wählt. Die Spalte
 Reihenfolge, falls es sich ergibt (Vorschlag): **e1000e** gleich mit dem
 PRO/1000-Treiber (in 6.x erledigt), danach **SVGA II**, weil es beide Umgebungen bieten und
 Fusion kein VirtIO-Bild hat (in 6.9 erledigt, 29.12.2026). **vmxnet3** bringt nur Tempo,
-keine neue Geräteart. PVSCSI, LSI 53C10xx und MegaRAID sind in 6.10 erledigt
+keine neue Geräteart, gehört aber seit 01.01.2027 zur 7.0 (`docs/FAHRPLAN.md` „Stufen“). PVSCSI, LSI 53C10xx und MegaRAID sind in 6.10 erledigt
 (31.12.2026, gewünscht auch für die 7.x): dort fehlt nur die Hülle um die
 gemeinsamen Kerne. QXL, AC'97 und ES1371 nur auf Anlass, dafür gibt es jeweils eine Karte, die wir schon
 können oder ohnehin planen.
