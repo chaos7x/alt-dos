@@ -2419,6 +2419,9 @@ Laufwerk ist kein fehlender Treiber (`read_cfg` in `apps/task_devmgr.c`), `SETUP
   `big_buf`/`ra_max` in cdra.c, `fat_read`): nur mit den Treibern der VMs und ab 16 MB RAM, hier also kaum von Nutzen. Klein
   und 286-tauglich ist der andere Teil: VIOBLK, VIOSCSI und AHCI melden `DRV_CNT_WMULTI` (schrieben jeden Sektor
   einzeln), soweit es sie hier gibt, und `HPFS.IFS` fragt beim Vorauslesen nach 4 statt 16 Sektoren wieder an.
+  Nachtrag (main b70c767 IDE, bbfb88d HPFS): IDE.SYS mit 64 Sektoren je Befehl (kleine Änderung in `xfer`) und Vorauslesen für
+  HPFS (`seq_ra` in modfs.c, `n` in `IFSM_READ`). Lohnt auch hier ab 16 MB: auf derselben IDE-Platte kopieren 18 % (386DX/40, PIO)
+  bis 53 % (P3B-F, DMA) kürzer, weil der Kopf seltener springt; braucht dann auch `big_buf` in cdra.c.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
