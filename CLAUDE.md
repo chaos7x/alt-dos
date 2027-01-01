@@ -2415,6 +2415,10 @@ Laufwerk ist kein fehlender Treiber (`read_cfg` in `apps/task_devmgr.c`), `SETUP
   MOVE, FM, WINFILE) sind 286-Code und helfen auch hier; `NF_CORK`/`NC_CORK` (net.h, nethull.h, tcpip.c `tx_cork`/
   `tx_uncork`) und `chip/e1000.h` (gemeinsamer Kern, 64 Sendepuffer, `inl`, `E1K_ITR`) zusammen übernehmen; `irq_common` in
   start.asm liest den Zeitgeber nur einmal je Takt (`ent_t`). Nicht: 1-MB-Fenster, 60 Aufträge (`HU_N`, `RA_N`).
+(413) 01.01.2027 (main 4db1b2b, für die 5.10 vorgemerkt) – Plattenaufträge bis 32 KB (`DRV_BIGCNT` in `lba` bei `DRV_INIT`,
+  `big_buf`/`ra_max` in cdra.c, `fat_read`): nur mit den Treibern der VMs und ab 16 MB RAM, hier also kaum von Nutzen. Klein
+  und 286-tauglich ist der andere Teil: VIOBLK, VIOSCSI und AHCI melden `DRV_CNT_WMULTI` (schrieben jeden Sektor
+  einzeln), soweit es sie hier gibt, und `HPFS.IFS` fragt beim Vorauslesen nach 4 statt 16 Sektoren wieder an.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
