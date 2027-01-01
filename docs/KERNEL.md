@@ -207,6 +207,19 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   Queues und Pipes beschreibt `kernel/ipctab.h`. Die Größe der PCI-Bereiche
   misst `bar_size` (bus.c) einmal beim Start, bei abgeschalteter
   Dekodierung, Host-Brücken ausgenommen. Netz-Bytes zählt net.c.
+  Netz seit 6.10 (01.01.2027): TCPIP.SYS zählt mit `CNT(NST_*)` in `nst[]`
+  (`NET_STATS`), das Innere einer Verbindung liefert `NET_TCPINFO`. Die
+  Aufträge der Netzlaufwerke zählt `ufs_stat` in `struct kufs` (kern.h, nur mit
+  PROCFS); Dialekt, Signatur und neu aufgebaute Verbindungen meldet der Dienst
+  in `shortn` seiner Antwort (`UFSI_*`). Geprüft in QEMU (1 % Verlust,
+  Verschlüsselung, Abbruch, ohne Netz) und 86Box (P3B-F, RTL8139).
+  Abgleich mit Linux (6.10, 01.01.2027): Zähler je Task in `kst.io[]` (`struct
+  kpio`, 32 Byte je Platz): `pf_io` nach DosRead/DosWrite in `fapi_dispatch`,
+  `pf_ctxt` beim Taskwechsel (freiwillig = er wartet, sonst verdrängt),
+  `pf_disk` für die Sektoren, `pf_born` setzt sie zurück. Alle vier liegen in
+  PROCFS.BIN und werden nur mit `kst_sel` gerufen. `struct kst` ist damit drei
+  Seiten groß. Geprüft in QEMU (4, 16, 64 MB, ohne Netz, Oberfläche) und 86Box
+  (386DX/40 4 MB NE2000, P3B-F RTL8139).
   Lehre: Strukturen auf dem Kernelstapel dürfen als KDATA:Offset an
   `net_fapi`, `dev_ioctl` und `of_list` gehen (SS = DS).
   Geprüft QEMU (2, 4, 8, 16, 32 MB, IDE, RTL8139, USB, DOS-Box, GUI,
@@ -555,6 +568,13 @@ Abweichungen in QEMU und 86Box 386DX/40 (`n386`). Zeiten in 86Box
   Doppelwort (`xt(a ^ ror8 a) ^ ror8 a ^ ror16 a ^ ror24 a`, xt
   bytweise mit Masken). GHASH bitweise mit V in vier Registern
   (SHR/RCR-Kette). `aes_dec` (nur Kerberos AES-CTS) bleibt C.
+  Seit 6.10 (01.01.2027) daneben `aesni_cbc` (AES-NI, ganze Ketten für CMAC und
+  CBC-MAC über `aes_cbc`) und `gmulni` (PCLMULQDQ); SMBCLI bekommt
+  statt dessen `ghashni` und `aesni_ctr` für ganze Puffer (`GCM_BULK`). crypto.c fragt einmal
+  (`hw_ask`): nur wenn der Kernel XMM je Task sichert (`fapi_sysinfo.fpu` > 2) und
+  CPUID beides nennt (`aes_cpu`), sonst bleibt es beim 386-Weg. `-DNO_PK` lässt
+  X25519 und RSA weg (`cryptos.o`, `crypt38s.o`: SMBCLI, SHA256SUM, ATSAVER,
+  CTLDESK), SMBCLI passte sonst nicht mehr unter die Ladegrenze.
 - `apps/arc386.asm`: `crc32_32` (innere Schleife der vier CRC-32-Kopien
   in flate.c, lzh.c, lzma.c, task_7za.c), `rc_bit32` (LZMA-Entpacker,
   lzma.c `bit`) und `re_bit32` (LZMA-Packer, lzmaenc.c `ebit`): die
@@ -757,6 +777,9 @@ macht es `kernel/werr.c` (KTEXT4):
   Schranke und schreibt bei einem Fehler keinen Commit
   (`docs/EXT-SCHREIBEN.md`).
 - Ein Loop-Laufwerk gilt als mitbetroffen, wenn sein Träger etwas verliert.
+- Netzlaufwerke (6.10) schreiben auch verzögert: `DosBufReset` schickt
+  `UFSOP_SYNC` (`ufs_sync`), verlorene Daten meldet `werr_net`
+  (`docs/NETZWERK.md` „Schreiben auf Netzlaufwerke“).
 - Die Oberfläche fragt jede Sekunde mit `BUFR_LAST` und zeigt eine Meldung
   (danach höchstens eine je Minute). Die Kernelzeile nennt das Laufwerk und
   kommt höchstens einmal je Sekunde.

@@ -626,7 +626,12 @@ static void r_next(S *s, struct rdr_req RD_FAR *r)
                 return;
             }
             k = track(s);
-        } while (k == 0xFF || (r->mask && !(r->mask >> k & 1)));
+            if (k == 0xFF || !r->mask || r->mask >> k & 1)
+                continue;
+            if (s->t[k].kind == RK_VIDEO)       /* Bilder fehlen: weiter mit   */
+                s->wait = (u8)(k + 1);          /* einem I-Bild                */
+            k = 0xFF;
+        } while (k == 0xFF);
         t = &s->t[k];
         if (!s->osize)
             s->osize = s->ooff + s->dlen;

@@ -16,7 +16,7 @@
 #ifndef CODEC_H
 #define CODEC_H
 
-#define CODEC_ABI   0x0105              /* Haupt- und Nebenfassung; Neues nur
+#define CODEC_ABI   0x0106              /* Haupt- und Nebenfassung; Neues nur
                                            hinten, Nullen heissen "nicht da" */
 #define CODEC_BASE  0x10000UL           /* dorthin ist jeder Block gelinkt   */
 #define CODEC_PAD   64                  /* so viele lesbare Byte muessen hinter der
@@ -76,6 +76,8 @@ struct codec_head {
 #define CF_ONE      0x0010              /* hat beschreibbare Variablen: ein Strom
                                            je geladenem Block                */
 #define CF_VIDEO    0x0020              /* 1.3: Bilddekoder, nur CX_V*       */
+#define CF_AHEAD    0x0040              /* 1.6: kann CV_AHEAD und nimmt mit
+                                           CX_VFEED viele Pakete auf Vorrat  */
 
 /* Auftrag. Eingaben des Rufers, darunter Ergebnisse des Dekoders */
 struct codec_req {
@@ -195,6 +197,12 @@ struct codec_vreq {
 #define CV_CATCH    0x0004              /* Bilder vor pts nicht liefern, was
                                            niemand braucht nicht dekodieren
                                            (bildgenaues Springen)            */
+#define CV_SKIPBI   0x0010              /* 1.6: alle B-Bilder auslassen      */
+#define CV_AHEAD    0x0008              /* 1.6, nur mit CF_AHEAD: ein Bild auf
+                                           Vorrat dekodieren, keins liefern; made
+                                           bleibt 0. CX_VDECODE ohne dies gibt
+                                           danach erst den Vorrat heraus. CR_FULL =
+                                           der Vorrat ist voll               */
 #define CVT_I       1
 #define CVT_P       2
 #define CVT_B       3
@@ -220,5 +228,6 @@ struct codec_vreq {
 #define CR_MORE     1                   /* braucht mehr Eingabe              */
 #define CR_END      2                   /* CD_LAST: alles ausgegeben         */
 #define CR_BAD      3                   /* falscher Auftrag, kein Speicher   */
+#define CR_FULL     4                   /* 1.6: kein Platz mehr im Vorrat    */
 
 #endif

@@ -37,6 +37,7 @@
 #define TMO     30000u
 #define CHUNK   16384u
 #endif
+#include "../include/ifsmod.h"
 
 static char args[FAPI_ARGLEN], line[300], host[128], share[128], user[64], pass[64];
 static char dom[64], rdir[FAPI_PATHLEN], a1[FAPI_PATHLEN], a2[FAPI_PATHLEN], ts[64];
@@ -56,6 +57,7 @@ static u8 txb[48 + TXSZ], rxb[52 + RXSZ];
 static unsigned rxn;                    /* Laenge der Antwort (ohne NetBIOS) */
 static u8 skey[16];
 static unsigned signing, dialect;
+static unsigned recon;                  /* UFSI_RECON fuer die naechste Antwort */
 /* SMB 3: Schluessel aus skey (Signatur, an den Server, vom Server),
    cipher wie [MS-SMB2]: 0 keins, 1/2 AES-128-CCM/-GCM, 3/4 AES-256-CCM/
    -GCM; salg Signatur 1 AES-CMAC, 2 AES-GMAC; encr = verschluesseln;
@@ -82,24 +84,7 @@ static unsigned lost;                   /* Dienst: Verbindung verloren    */
 #define MK_FP(s, o) ((void __far *)(((unsigned long)(s) << 16) | (unsigned)(o)))
 #endif
 
-static const unsigned short cp437u[128] = {
-    0x00C7, 0x00FC, 0x00E9, 0x00E2, 0x00E4, 0x00E0, 0x00E5, 0x00E7,
-    0x00EA, 0x00EB, 0x00E8, 0x00EF, 0x00EE, 0x00EC, 0x00C4, 0x00C5,
-    0x00C9, 0x00E6, 0x00C6, 0x00F4, 0x00F6, 0x00F2, 0x00FB, 0x00F9,
-    0x00FF, 0x00D6, 0x00DC, 0x00A2, 0x00A3, 0x00A5, 0x20A7, 0x0192,
-    0x00E1, 0x00ED, 0x00F3, 0x00FA, 0x00F1, 0x00D1, 0x00AA, 0x00BA,
-    0x00BF, 0x2310, 0x00AC, 0x00BD, 0x00BC, 0x00A1, 0x00AB, 0x00BB,
-    0x2591, 0x2592, 0x2593, 0x2502, 0x2524, 0x2561, 0x2562, 0x2556,
-    0x2555, 0x2563, 0x2551, 0x2557, 0x255D, 0x255C, 0x255B, 0x2510,
-    0x2514, 0x2534, 0x252C, 0x251C, 0x2500, 0x253C, 0x255E, 0x255F,
-    0x255A, 0x2554, 0x2569, 0x2566, 0x2560, 0x2550, 0x256C, 0x2567,
-    0x2568, 0x2564, 0x2565, 0x2559, 0x2558, 0x2552, 0x2553, 0x256B,
-    0x256A, 0x2518, 0x250C, 0x2588, 0x2584, 0x258C, 0x2590, 0x2580,
-    0x03B1, 0x00DF, 0x0393, 0x03C0, 0x03A3, 0x03C3, 0x00B5, 0x03C4,
-    0x03A6, 0x0398, 0x03A9, 0x03B4, 0x221E, 0x03C6, 0x03B5, 0x2229,
-    0x2261, 0x00B1, 0x2265, 0x2264, 0x2320, 0x2321, 0x00F7, 0x2248,
-    0x00B0, 0x2219, 0x00B7, 0x221A, 0x207F, 0x00B2, 0x25A0, 0x00A0
-};
+extern const unsigned short cp437u[128];         /* utf.c                     */
 
 /* ---- Ausgabe ------------------------------------------------------ */
 static void out(const char *s) { DosWrite(STDOUT, s, slen(s)); }
@@ -122,6 +107,28 @@ static char *ldec(unsigned long v, char *p)    /* -> Ende (ohne Division) */
     return p;
 }
 
+/* n Byte zwischen Segmenten kopieren */
+#ifdef FAPI32
+#define TOF(seg, off, p, n)     cr_cpy(MK_FP(seg, off), (p), (n))
+#define FROMF(p, seg, off, n)   cr_cpy((p), MK_FP(seg, off), (n))
+#else
+static void fcpy(unsigned ds, unsigned d, unsigned ss, unsigned s, unsigned n);
+#pragma aux fcpy =          \
+    "push ds"               \
+    "mov  ds, dx"           \
+    "cld"                   \
+    "shr  cx, 1"            \
+    "rep  movsw"            \
+    "adc  cx, cx"           \
+    "rep  movsb"            \
+    "pop  ds"               \
+    __parm [__es] [__di] [__dx] [__si] [__cx] __modify [__cx __si __di];
+unsigned mydsr(void);
+#pragma aux mydsr = "mov ax, ds" __value [__ax] __modify [];
+#define TOF(seg, off, p, n)     fcpy(seg, off, mydsr(), (unsigned)(p), n)
+#define FROMF(p, seg, off, n)   fcpy(mydsr(), (unsigned)(p), seg, off, n)
+#endif
+
 static void put16(u8 *p, unsigned v) { p[0] = (u8)v; p[1] = (u8)(v >> 8); }
 static void put32(u8 *p, u32 v) { put16(p, (unsigned)v); put16(p + 2, (unsigned)(v >> 16)); }
 static unsigned get16(const u8 *p) { return p[0] | (unsigned)p[1] << 8; }
@@ -137,15 +144,11 @@ static unsigned to16(const char *s, u16 *d, unsigned max)
     return n;
 }
 
+char uni_437(unsigned u);               /* utf.c                          */
 static char from16(unsigned u)
 {
-    unsigned i;
-    if (u < 0x80)
-        return (char)u;
-    for (i = 0; i < 128; i++)
-        if (cp437u[i] == u)
-            return (char)(0x80 + i);
-    return '_';
+    char c = uni_437(u);
+    return c == '?' && u != '?' ? '_' : c;      /* in Namen kein Platzhalter */
 }
 
 /* ---- Eingabe (wie FTP) --------------------------------------------- */
@@ -321,13 +324,17 @@ static int sig_ok(void)
     return d == 0;
 }
 
+static unsigned cred;                   /* so viele Anfragen nimmt der
+                                           Server noch an                 */
+static int ra_take(u32 id, u32 st);
+static int w_take(u32 id, u32 st);
+
 /* Anfrage: Kopf in tx+4 bauen, Rumpf liegt schon ab tx+4+64 (blen Byte),
-   senden, Antwort nach rx -> NT-Status */
-static u32 smb(unsigned cmd, unsigned blen)
+   senden -> 0, Verbindung weg 1 */
+static int smb_send(unsigned cmd, unsigned blen)
 {
     u8 *h = tx + 4, *o = tx;
-    unsigned n = 64 + blen, i, sn = n, wasenc;
-    u32 st;
+    unsigned n = 64 + blen, i, sn = n;
     for (i = 0; i < 64; i++)
         h[i] = 0;
     h[0] = 0xFE; h[1] = 'S'; h[2] = 'M'; h[3] = 'B';
@@ -338,6 +345,8 @@ static u32 smb(unsigned cmd, unsigned blen)
     put16(h + 14, 64);                  /* CreditRequest                 */
     put32(h + 24, msgid);
     msgid++;
+    if (cred)
+        cred--;
     put32(h + 32, 0xFEFFUL);            /* ProcessId                     */
     cr_cpy(h + 36, tree, 4);
     cr_cpy(h + 40, sess, 8);
@@ -371,9 +380,19 @@ static u32 smb(unsigned cmd, unsigned blen)
     o[3] = (u8)sn;
     if (sput(o, sn + 4)) {
         lost = 1;
-        return 0xFFFFFFFFUL;
+        return 1;
     }
-    for (;;) {                          /* Antwort (Zwischenantwort PENDING uebergehen) */
+    return 0;
+}
+
+/* Antwort auf die Anfrage id nach rx holen -> NT-Status. Antworten auf
+   vorausgeschickte READ und WRITE, die dazwischen kommen, nehmen ra_take
+   und w_take. */
+static u32 smb_recv(unsigned cmd, u32 id)
+{
+    unsigned wasenc;
+    u32 st;
+    for (;;) {                          /* (Zwischenantwort PENDING uebergehen) */
         u8 nb[4];
         unsigned long l;
         if (sget(nb, 4)) {
@@ -428,7 +447,12 @@ static u32 smb(unsigned cmd, unsigned blen)
         st = get32(rx + 8);
         /* nur die Antwort auf genau diese Anfrage gilt (Nummer nicht aus h
            lesen: verschluesselt steht dort Geheimtext) */
-        if (get16(rx + 12) != cmd || get32(rx + 24) != msgid - 1 || get32(rx + 28)) {
+        cred += get16(rx + 14);
+        if (cred > 512)
+            cred = 512;
+        if (get32(rx + 28) || (get32(rx + 24) != id ? get16(rx + 12) != C_READ &&
+                                                      get16(rx + 12) != C_WRITE :
+                                                      get16(rx + 12) != cmd)) {
             lost = 1;
             return 0xFFFFFFFDUL;
         }
@@ -447,8 +471,22 @@ static u32 smb(unsigned cmd, unsigned blen)
         }
         if (st == 0xC000035CUL || st == 0xC0000203UL || st == 0xC00000C9UL)
             lost = 1;                   /* Sitzung/Freigabe weg (Server neu) */
+        if (get32(rx + 24) != id) {
+            if (lost)
+                return st;
+            if (get16(rx + 12) == C_WRITE ? w_take(get32(rx + 24), st) :
+                                            ra_take(get32(rx + 24), st))
+                continue;
+            lost = 1;                   /* nie gestellte Anfrage          */
+            return 0xFFFFFFFDUL;
+        }
         return st;
     }
+}
+
+static u32 smb(unsigned cmd, unsigned blen)
+{
+    return smb_send(cmd, blen) ? 0xFFFFFFFFUL : smb_recv(cmd, msgid - 1);
 }
 
 #define BODY (tx + 4 + 64)
@@ -460,9 +498,159 @@ static int in_rx(unsigned o, u32 n)
     return o <= rxn && n <= rxn - o;
 }
 
+/* ---- Vorauslesen (6.10) ------------------------------------------------
+   Liest das System eine Datei fortlaufend in vollen Auftraegen, schickt der
+   Dienst nach jeder Antwort schon die naechsten READ (bis RA_N, nach und
+   nach mehr). Die Antworten warten im Empfangspuffer der Verbindung, bis der
+   passende Auftrag kommt; nur was ausser der Reihe eintrifft, geht in die
+   Segmente ra_sg. Was aelter als RA_OLD ist, wird neu gelesen; Schreiben,
+   Sperren, Umbenennen usw. verwerfen alles (ra_drop). */
+#define RA_N    60                      /* ab 64 MB; ab 32 MB 12, sonst 3  */
+#define RA_OLD  200                     /* 2 s                            */
+#define RS_FREE 0
+#define RS_SENT 1                       /* unterwegs                      */
+#define RS_HERE 2                       /* liegt in ra_sg                 */
+#define RS_VOID 3                       /* unterwegs, wird weggeworfen    */
+static struct {
+    u32      pos, id;
+    unsigned len, t;
+    u8       s, state;                  /* Folge                          */
+} ra[RA_N];
+static unsigned ra_sg[RA_N / 4];        /* je vier Stuecke                */
+static unsigned ra_max;                 /* so viele werden benutzt, 0 = noch
+                                           nicht entschieden              */
+/* Folgen: ein Film liest Bild, Ton und Tabellen an verschiedenen Stellen
+   abwechselnd, ein zweites Programm eine andere Datei */
+#define RA_S    4
+static struct {
+    u32      end, nx;                   /* erwartete Stelle, naechste Anfrage */
+    unsigned hi, run, cap, t;           /* Stelle / 4 GB; wie oft fortlaufend;
+                                           so weit voraus: ein Film holt seine
+                                           Daten langsam, 60 Stuecke waeren
+                                           zu alt, bis sie drankommen      */
+    u8       h;                         /* Handle                          */
+} rs[RA_S];
+static unsigned ra_c;                   /* die Folge des letzten Auftrags  */
+#define RSEG(k) ra_sg[(k) >> 2]
+#define ROFF(k) (((k) & 3) * CHUNK)
+static u32 szl, szh;                    /* c_open: Groesse unten, oben     */
+static u32 hsz[32];                     /* Groesse je Handle (Oeffnen)    */
+
+/* Platz fuer Stueck k -> 0 kein Speicher */
+static unsigned ra_mem(unsigned k)
+{
+    unsigned s;
+    if (!RSEG(k)) {
+        s = DosAllocSeg(ra_max > 3 ? 0 : 3 * CHUNK);
+        if (!FAPI_FAILED(s))
+            RSEG(k) = s;
+    }
+    return RSEG(k);
+}
+
+static void ra_drops(unsigned f)        /* Folge f verwerfen              */
+{
+    unsigned k;
+    for (k = 0; k < RA_N; k++)
+        if (ra[k].s == f)
+            ra[k].state = ra[k].state == RS_SENT || ra[k].state == RS_VOID ? RS_VOID : RS_FREE;
+    rs[f].run = 0;
+}
+
+static void ra_drop(void)
+{
+    unsigned f;
+    for (f = 0; f < RA_S; f++)
+        ra_drops(f);
+}
+
+static void ra_reset(void)              /* neue Verbindung                */
+{
+    unsigned k;
+    ra_drop();
+    for (k = 0; k < RA_N; k++)
+        ra[k].state = RS_FREE;
+}
+
+/* Antwort id (Status st) in rx ist nicht die erwartete -> 1 abgelegt */
+static int ra_take(u32 id, u32 st)
+{
+    unsigned k, i, n;
+    for (k = 0; k < RA_N; k++)
+        if ((ra[k].state == RS_SENT || ra[k].state == RS_VOID) && ra[k].id == id)
+            break;
+    if (k == RA_N)
+        return 0;
+    i = ra[k].state;
+    ra[k].state = RS_FREE;              /* Fehler, Ende: spaeter neu lesen */
+    if (i == RS_VOID || st || get32(RB + 4) > CHUNK || !in_rx(RB[2], get32(RB + 4)))
+        return 1;
+    if (!ra_mem(k))
+        return 1;
+    n = (unsigned)get32(RB + 4);
+    TOF(RSEG(k), ROFF(k), rx + RB[2], n);
+    ra[k].len = n;
+    ra[k].state = RS_HERE;
+    return 1;
+}
+
 /* Eintrag einer Verzeichnisliste ab o -> Name nach nm (260 Byte), Laenge;
    0xFFFF = passt nicht in die Antwort. Der Name dient auf unserer Seite als
    Dateiname: was dort trennt, wird _ */
+/* ---- Schreiben voraus (6.10) -------------------------------------------
+   Schreibt das System eine Datei fortlaufend, nimmt der Dienst die Daten an
+   und antwortet sofort. Er sammelt sie zu vollen WRITE (CHUNK) und schickt bis
+   zu wb_max davon los, ohne auf die Antwort zu warten. Die Daten bleiben im
+   Segment ra_sg, bis der Server sie bestaetigt hat: reisst die Verbindung,
+   gehen sie nach dem Wiederverbinden noch einmal hinaus. Vor jedem anderen
+   Auftrag wird alles geschrieben (w_drain), nach 1 s Ruhe auch von selbst.
+   Einen Fehler des Servers merkt sich das Handle (werr) und meldet ihn beim
+   naechsten WRITE, SYNC oder CLOSE. Nur fuer Dateien, in die kein anderer
+   Rechner schreiben darf, und nur, solange der Server genug Platz meldet -
+   "voll" erfaehrt das Programm so wie bisher sofort. */
+#define WB_N    32
+#define WS_HAVE 0                       /* noch nicht (neu) geschickt     */
+#define WS_SENT 1
+#define WS_DONE 2                       /* bestaetigt oder gescheitert    */
+static struct {
+    u32      pos, id;
+    unsigned len;
+    u8       h, state;
+} wb[WB_N];
+static unsigned wb_max;                 /* so viele, hoechstens WB_N      */
+static unsigned wb_a, wb_n;             /* aelteste, Anzahl               */
+static unsigned wdead;                  /* Verbindung beim Senden verloren */
+static signed char werr[32];            /* Fehler je Handle               */
+static short ierr(u32 st);
+
+static unsigned w_ix(unsigned k)        /* k-te seit der aeltesten        */
+{
+    k += wb_a;
+    return k >= wb_max ? k - wb_max : k;
+}
+
+/* Antwort auf Anfrage k liegt in rx */
+static void w_eval(unsigned k, u32 st)
+{
+    short e = st ? ierr(st) : get32(RB + 4) < wb[k].len ? IFS_FULL : 0;
+    if (e && !werr[wb[k].h])
+        werr[wb[k].h] = (signed char)e;
+    wb[k].state = WS_DONE;
+}
+
+static int w_take(u32 id, u32 st)
+{
+    unsigned i, k;
+    for (i = 0; i < wb_n; i++) {
+        k = w_ix(i);
+        if (wb[k].state == WS_SENT && wb[k].id == id) {
+            w_eval(k, st);
+            return 1;
+        }
+    }
+    return 0;
+}
+
 static unsigned ent_name(unsigned o, char *nm)
 {
     unsigned i, n;
@@ -815,7 +1003,8 @@ static u32 c_open(const char *name, u32 access, u32 disp, u32 opt, u32 *size, un
     if (st == S_OK) {
         cr_cpy(fid, RB + 64, 16);
         if (size)                       /* ueber 4 GB: FFFFFFFFh         */
-            *size = get32(RB + 52) ? 0xFFFFFFFFUL : get32(RB + 48);
+            *size = (szh = get32(RB + 52)) ? 0xFFFFFFFFUL : get32(RB + 48);
+        szl = get32(RB + 48);
         if (attr)
             *attr = get16(RB + 56);
     }
@@ -1355,7 +1544,6 @@ static int run(char *l)
 }
 
 /* ---- Dienst fuer NET USE (--serve X:, kernel/ufs.c) ----------------- */
-#include "../include/ifsmod.h"
 #ifdef FAPI32
 #define mul16x(a, b) ((unsigned long)(a) * (b))
 #define NODOTS  1                       /* 7.x: kein Dateisystem nennt sie */
@@ -1707,6 +1895,7 @@ static unsigned hnew(const char *path, unsigned rw)
     if (i == 32)
         return 0;
     hu[i] = 1;
+    werr[i] = 0;
     hacc[i] = (u8)rw;
     hsh[i] = (u8)c_share;
     cr_cpy(hf[i], fid, 16);
@@ -2036,19 +2225,16 @@ static void prn_end(void)
 
 static int prn_begin(void)
 {
-    u8 __far *w = (u8 __far *)MK_FP(hseg, WOFF);
-    unsigned k;
     u32 st;
     if (pj && pk == rq.h)
         return 0;
-    for (k = 0; k < rq.len; k++)        /* Daten retten: CREATE und CLOSE */
-        w[k] = BODY[48 + k];            /* benutzen denselben Puffer      */
+    TOF(hseg, WOFF, BODY + 48, rq.len); /* Daten retten: CREATE und CLOSE */
+                                        /* benutzen denselben Puffer      */
     prn_end();
     rdir[0] = 0;
     c_share = 7;
     st = c_open("AT-DOS", 0x0012019FUL, 5, 0x40, 0, 0);
-    for (k = 0; k < rq.len; k++)
-        BODY[48 + k] = w[k];
+    FROMF(BODY + 48, hseg, WOFF, rq.len);
     if (st)
         return ierr(st);
     if (!(pj = hnew("AT-DOS", 1))) {
@@ -2068,24 +2254,359 @@ static u32 fs_kb(const u8 *n, u32 unit)  /* n Einheiten in KB             */
     return v >> 32 ? 0xFFFFFFFFUL : (u32)v;
 }
 #endif
+static int read_send(u32 pos, unsigned n)       /* READ auf fid            */
+{
+    cr_zero(BODY, 48);
+    BODY[0] = 49;
+    BODY[2] = 0x50;
+    put32(BODY + 4, n);
+    put32(BODY + 8, pos);
+    BODY[12] = (u8)rs[ra_c].hi;
+    cr_cpy(BODY + 16, fid, 16);
+    return smb_send(C_READ, 49);
+}
+
+/* READ fuer das System: Handle hd, Stelle pos, n Byte. Antwort danach in rx,
+   auch wenn sie vorausgelesen war -> NT-Status */
+static u32 ra_read(unsigned hd, u32 pos, unsigned n)
+{
+    unsigned k, f, a, now = (unsigned)DosQTicks();
+    u32 st;
+    for (f = 0; f < RA_S; f++)          /* geht eine Folge weiter?        */
+        if (rs[f].run && rs[f].h == hd && rs[f].hi == rq.n && rs[f].end == pos)
+            break;
+    for (k = 0; k < RA_N; k++)
+        if ((ra[k].state == RS_SENT || ra[k].state == RS_HERE) && ra[k].pos == pos &&
+            rs[ra[k].s].h == hd && rs[ra[k].s].hi == rq.n) {
+            f = ra[k].s;                /* auch mit einem Sprung nach vorn */
+            break;
+        }
+    if (f == RA_S) {                    /* neue: statt der aeltesten      */
+        for (a = f = 0; a < RA_S; a++)
+            if (!rs[a].run || (rs[f].run && now - rs[a].t > now - rs[f].t))
+                f = a;
+        ra_drops(f);
+        rs[f].h = (u8)hd;
+        rs[f].hi = rq.n;
+        rs[f].nx = pos + n;
+        rs[f].cap = RA_N;
+    } else
+        for (a = 0; a < RA_N; a++)      /* uebersprungen                  */
+            if (ra[a].s == f && ra[a].pos < pos && ra[a].state != RS_FREE)
+                ra[a].state = ra[a].state == RS_HERE ? RS_FREE : RS_VOID;
+    ra_c = f;
+    rs[f].run++;
+    rs[f].t = now;
+    rs[f].end = pos + n;
+    if (k < RA_N) {
+        a = now - ra[k].t;
+        if (a < RA_OLD / 4)
+            rs[f].cap += rs[f].cap < RA_N;
+        else if (a > RA_OLD / 2)
+            rs[f].cap -= rs[f].cap > 2;
+        if (n != CHUNK || a >= RA_OLD) {
+            rs[f].cap = (rs[f].cap >> 1) + 1;
+            ra_drops(f);
+            k = RA_N;
+            rs[f].run = 1;
+            rs[f].nx = pos + n;
+        }
+    }
+    if (rs[f].end < n)                  /* 4-GB-Grenze: neue Folge danach */
+        rs[f].run = 0;
+    if (k < RA_N && ra[k].state == RS_HERE) {
+        FROMF(rx + 80, RSEG(k), ROFF(k), ra[k].len);
+        RB[2] = 80;
+        put32(RB + 4, ra[k].len);
+        rxn = 80 + ra[k].len;
+        ra[k].state = RS_FREE;
+        return S_OK;
+    }
+    if (k < RA_N) {
+        ra[k].state = RS_FREE;
+        st = smb_recv(C_READ, ra[k].id);
+        if (lost || !st || st == S_EOF)
+            return st;
+    }
+    if (rs[f].nx - pos < n)
+        rs[f].nx = pos + n;             /* war schon verworfen            */
+    return read_send(pos, n) ? 0xFFFFFFFFUL : smb_recv(C_READ, msgid - 1);
+}
+
+/* nach der Antwort: die naechsten READ schon losschicken (fid steht noch) */
+static void ra_more(void)
+{
+    unsigned k, f = ra_c, d, m = 0, fr = 0, now = (unsigned)DosQTicks();
+    for (k = 0; k < RA_S; k++)          /* teilen: wer las zuletzt auch?  */
+        m += rs[k].run > 1 && now - rs[k].t < 25;
+    m = m > 1 ? ra_max / m : ra_max;
+    d = rs[f].run < 2 ? 0 : rs[f].run - 1;
+    if (d > rs[f].cap)
+        d = rs[f].cap;
+    if (d > m)
+        d = m;
+    for (k = 0; k < RA_N; k++) {
+        if (ra[k].state == RS_HERE && now - ra[k].t >= RA_OLD)
+            ra[k].state = RS_FREE;      /* holt keiner mehr               */
+        if (ra[k].state == RS_FREE)
+            fr += k < ra_max;
+        else if (ra[k].s == f && d)
+            d--;
+    }
+    if (d > fr)                         /* Platz: was gerade ruht, weg    */
+        for (k = 0; k < RA_S; k++)
+            if (now - rs[k].t >= 25)
+                ra_drops(k);
+    for (k = 0; k < ra_max && d; k++) {
+        if (ra[k].state != RS_FREE)
+            continue;
+        if (cred < 3 || rs[f].nx >= hsz[rs[f].h - 1] || rs[f].nx > 0xFFFF0000UL)
+            return;
+        if (read_send(rs[f].nx, CHUNK))
+            return;                     /* merkt der naechste Auftrag     */
+        ra[k].id = msgid - 1;
+        ra[k].pos = rs[f].nx;
+        ra[k].t = now;
+        ra[k].s = (u8)f;
+        ra[k].state = RS_SENT;
+        rs[f].nx += CHUNK;
+        d--;
+    }
+}
+
+static struct fapi_ufsreq rq0;          /* der Auftrag, wie er kam        */
+static unsigned kept;                   /* seine Daten liegen bei WOFF    */
+
+/* Daten eines WRITE retten, bevor etwas anderes BODY benutzt */
+static void keep(void)
+{
+    if (kept || rq0.op != UFSOP_WRITE)
+        return;
+    kept = 1;
+    TOF(hseg, WOFF, BODY + 48, rq0.len);
+}
+
+static void unkeep(void)
+{
+    if (kept)
+        FROMF(BODY + 48, hseg, WOFF, rq0.len);
+}
+
+static int write_send(u32 pos, unsigned n)      /* WRITE auf fid, Daten ab */
+{                                               /* BODY + 48               */
+    cr_zero(BODY, 48);
+    BODY[0] = 49;
+    put16(BODY + 2, 64 + 48);
+    put32(BODY + 4, n);
+    put32(BODY + 8, pos);
+    cr_cpy(BODY + 16, fid, 16);
+    return smb_send(C_WRITE, 48 + n);
+}
+
+/* die aelteste ist fertig: auf ihre Antwort warten -> 1 Verbindung weg */
+static int w_reap(void)
+{
+    u32 st;
+    if (wb[wb_a].state == WS_SENT) {
+        st = smb_recv(C_WRITE, wb[wb_a].id);
+        if (lost)
+            return 1;
+        w_eval(wb_a, st);
+    }
+    wb_a = w_ix(1);
+    wb_n--;
+    return 0;
+}
+
+/* Gesammeltes losschicken: volle, mit all auch die angefangene. Benutzt BODY */
+static int w_push(int all)
+{
+    unsigned i, k;
+    for (i = 0; i < wb_n; i++) {
+        k = w_ix(i);
+        if (wb[k].state != WS_HAVE || (!all && wb[k].len < CHUNK && i == wb_n - 1))
+            continue;
+        if (!hget(wb[k].h + 1)) {       /* nach Wiederverbinden nicht da  */
+            if (!werr[wb[k].h])
+                werr[wb[k].h] = IFS_ERR;
+            wb[k].state = WS_DONE;
+            continue;
+        }
+        while (cred < 2 && i) {         /* der Server nimmt gerade nichts */
+            if (w_reap())
+                return 1;
+            i--;
+        }
+        FROMF(BODY + 48, RSEG(k), ROFF(k), wb[k].len);
+        if (write_send(wb[k].pos, wb[k].len))
+            return 1;
+        wb[k].id = msgid - 1;
+        wb[k].state = WS_SENT;
+    }
+    return 0;
+}
+
+static int w_drain(void)                /* alles schreiben und abwarten   */
+{
+    if (wb_n) {
+        keep();
+        if (w_push(1))
+            return 1;
+        while (wb_n)
+            if (w_reap())
+                return 1;
+    }
+    return 0;
+}
+
+/* Server nicht mehr zu erreichen: was noch fehlt, ist verloren */
+static void w_fail(void)
+{
+    unsigned i, k;
+    for (i = 0; i < wb_n; i++) {
+        k = w_ix(i);
+        if (wb[k].state != WS_DONE && !werr[wb[k].h])
+            werr[wb[k].h] = IFS_ERR;
+    }
+    wb_n = 0;
+    wdead = 0;
+}
+
+/* Platz beim Server in KB; rq.pos = Byte, gekappt */
+static u32 w_room;                      /* noch ohne Nachfrage, KB        */
+static unsigned w_roomt;
+#define W_ROOM  2048                    /* darunter wird sofort geschrieben */
+static u32 srv_space(u32 *bytes);
+
+/* WRITE annehmen -> 1 angenommen, 0 nicht (dann ist alles Fruehere
+   geschrieben), -1 Verbindung weg */
+static int w_put(void)
+{
+    unsigned hd = (unsigned)rq.h - 1, k, n = rq.len, at = 0, m;
+    u32 pos = rq.pos;
+    if (!wb_max || (srv & 0x80) || !n || n > CHUNK || !hget(rq.h) || (hsh[hd] & 2))
+        return w_drain() ? -1 : 0;
+    if (!ra_mem(w_ix(wb_n)))
+        return w_drain() ? -1 : 0;
+    k = w_ix(wb_n - 1);
+    if (wb_n && (wb[k].h != hd || wb[k].pos + wb[k].len != pos))
+        if (w_drain())                  /* Reihenfolge wahren             */
+            return -1;
+    if ((unsigned)DosQTicks() - w_roomt >= (w_room < W_ROOM + 16 ? 100U : 1000U)) {
+        keep();
+        w_room = srv_space(0);
+        if (lost)
+            return -1;
+        w_roomt = (unsigned)DosQTicks();
+    }
+    if (w_room < W_ROOM + 16)
+        return w_drain() ? -1 : 0;
+    /* reicht der Platz in der angefangenen nicht, muss eine frei sein */
+    if (wb_n == wb_max && (wb[k].state != WS_HAVE || wb[k].len + n > CHUNK)) {
+        if (wb[wb_a].state == WS_HAVE) {        /* nach Wiederverbinden   */
+            keep();
+            if (w_push(0))
+                return -1;
+        }
+        if (w_reap())
+            return -1;
+    }
+    if (werr[hd])
+        return 0;
+    unkeep();
+    while (at < n) {
+        k = w_ix(wb_n - 1);
+        if (!wb_n || wb[k].state != WS_HAVE || wb[k].len >= CHUNK) {
+            k = w_ix(wb_n++);
+            wb[k].state = WS_HAVE;
+            wb[k].h = (u8)hd;
+            wb[k].pos = pos + at;
+            wb[k].len = 0;
+        }
+        m = CHUNK - wb[k].len;
+        if (m > n - at)
+            m = n - at;
+        TOF(RSEG(k), ROFF(k) + wb[k].len, BODY + 48 + at, m);
+        wb[k].len += m;
+        at += m;
+    }
+    w_room -= 1 + (n >> 10);
+    return 1;
+}
+
+/* freier Platz beim Server in KB (0 = nicht zu erfahren); *bytes gekappt */
+static u32 srv_space(u32 *bytes)
+{
+    u32 kb = 0;
+    rdir[0] = 0;
+    if (bytes)
+        *bytes = 0x7FFFFFFFUL;
+    if (c_open(0, 0x00100081UL, 1, 1, 0, 0) == 0) {
+        cr_zero(BODY, 40);
+        BODY[0] = 41;
+        BODY[2] = 2;            /* Dateisystem                    */
+        BODY[3] = 3;            /* FileFsSizeInformation          */
+        put32(BODY + 4, 24);
+        cr_cpy(BODY + 24, fid, 16);
+        if (smb(0x10, 41) == S_OK) {
+            u8 *b = rx + get16(RB + 2);
+            unsigned long au = get32(b + 8), sc = get32(b + 16),
+                          bs = get32(b + 20);
+            unsigned long fb = au, hi = get32(b + 12), lo = au;
+            int e = -10;            /* KB = frei * sc * bs / 1024     */
+            while (sc > 1 && fb < 0x40000000UL) { fb <<= 1; sc >>= 1; }
+            while (bs > 1 && fb < 0x40000000UL) { fb <<= 1; bs >>= 1; }
+            if (hi || sc > 1 || bs > 1)
+                fb = 0x7FFFFFFFUL;
+            if (bytes)
+                *bytes = fb;
+            for (sc = get32(b + 16); sc > 1; sc >>= 1)
+                e++;
+            for (bs = get32(b + 20); bs > 1; bs >>= 1)
+                e++;
+            for (; e < 0; e++) {    /* 64 Bit hi:lo schieben          */
+                lo = (lo >> 1) | (hi << 31);
+                hi >>= 1;
+            }
+            for (; e > 0 && !(hi & 0x80000000UL); e--) {
+                hi = (hi << 1) | (lo >> 31);
+                lo <<= 1;
+            }
+            kb = (hi || e) ? 0xFFFFFFFFUL : lo;
+        }
+        c_close();
+    }
+    return kb;
+}
 
 /* einen Auftrag (rq) erledigen */
 static void op(void)
 {
-    u32 st;
+    u32 st, sz;
     unsigned at, n;
+    int w;
     rq.status = 0;
     h = 0;
+    if (wdead) {                        /* gleich neu verbinden           */
+        lost = 1;
+        return;
+    }
+    if (rq.op != UFSOP_WRITE && w_drain())
+        return;
+    if (rq.op != UFSOP_READ && rq.op != UFSOP_OPEN && rq.op != UFSOP_READDIR &&
+        rq.op != UFSOP_STAT && rq.op != UFSOP_SPACE && rq.op != UFSOP_LABEL &&
+        rq.op != UFSOP_NAMEPATH)
+        ra_drop();                      /* aendert etwas (oder sperrt)    */
     switch (rq.op) {
     case UFSOP_OPEN:
         kpath(rq.path, sp, 0);
         rdir[0] = 0;
         c_share = share_of(rq.mask);
         n = rq.mask & 0x80 || (rq.mask & 3);    /* alte Art: RW versuchen */
-        st = n ? c_open(sp, 0x0012019FUL, 1, 0x40, 0, &at) : 0xC0000022UL;
+        st = n ? c_open(sp, 0x0012019FUL, 1, 0x40, &sz, &at) : 0xC0000022UL;
         if (st == 0xC0000022UL && (rq.mask & 0x80 || !(rq.mask & 3))) {
             n = 0;
-            st = c_open(sp, 0x00120089UL, 1, 0x40, 0, &at);
+            st = c_open(sp, 0x00120089UL, 1, 0x40, &sz, &at);
         }
         if (st) {
             c_share = 7;
@@ -2098,7 +2619,15 @@ static void op(void)
             break;
         }
         c_share = 7;
+        hsz[(unsigned)rq.h - 1] = sz;
+#ifdef FAPI32
         info(RB + 24, RB + 48, at);
+#else
+        rq.size = sz;
+        rq.pos = szl;
+        rq.n = (unsigned)szh;
+        rq.attr = at & 0x37;
+#endif
         break;
     case UFSOP_CREATE:
         kpath(rq.path, sp, 0);
@@ -2119,7 +2648,8 @@ static void op(void)
         if (!(rq.h = hnew(sp, 1))) {
             c_close();
             rq.status = IFS_FULL;
-        }
+        } else
+            hsz[(unsigned)rq.h - 1] = 0;
         c_share = 7;
         break;
     case UFSOP_READ:
@@ -2128,13 +2658,7 @@ static void op(void)
             break;
         }
         n = rq.len > CHUNK ? CHUNK : rq.len;
-        cr_zero(BODY, 48);
-        BODY[0] = 49;
-        BODY[2] = 0x50;
-        put32(BODY + 4, n);
-        put32(BODY + 8, rq.pos);
-        cr_cpy(BODY + 16, fid, 16);
-        st = smb(C_READ, 49);
+        st = ra_read((unsigned)rq.h, rq.pos, n);
         if (st == S_EOF) {              /* nichts gelesen                 */
             rq.len = 0;
             break;
@@ -2158,19 +2682,33 @@ static void op(void)
             }
             rq.h = pj;
             rq.pos = pp;
+        } else {
+            w = w_put();
+            if (w < 0)
+                break;
+            n = (unsigned)rq.h - 1;
+            if (rq.h && rq.h <= 32 && werr[n]) {
+                rq.status = werr[n];    /* frueher Angenommenes ging     */
+                werr[n] = 0;            /* verloren: jetzt melden         */
+                rq.len = 0;
+                h = 0xFFFF;
+                break;
+            }
+            if (w) {
+                rq.mask = UFS_LAZY;
+                h = 0xFFFF;
+                break;
+            }
+            if (encr)                   /* verschluesselt an Ort und Stelle */
+                keep();
+            unkeep();
         }
         if (!hget(rq.h)) {
             rq.status = IFS_ERR;
             break;
         }
         n = rq.len;                 /* Daten stehen schon ab BODY+48  */
-        cr_zero(BODY, 48);
-        BODY[0] = 49;
-        put16(BODY + 2, 64 + 48);
-        put32(BODY + 4, n);
-        put32(BODY + 8, rq.pos);
-        cr_cpy(BODY + 16, fid, 16);
-        st = smb(C_WRITE, 48 + n);
+        st = write_send(rq.pos, n) ? 0xFFFFFFFFUL : smb_recv(C_WRITE, msgid - 1);
         if (st) {
             rq.status = ierr(st);
             rq.len = 0;
@@ -2294,6 +2832,7 @@ static void op(void)
         lcnt = LNO;
         break;
     case UFSOP_SPACE:
+#ifdef FAPI32
         rdir[0] = 0;
         rq.pos = 0x7FFFFFFFUL;
         if (c_open(0, 0x00100081UL, 1, 1, 0, 0) == 0) {
@@ -2304,39 +2843,16 @@ static void op(void)
             put32(BODY + 4, 24);
             cr_cpy(BODY + 24, fid, 16);
             if (smb(0x10, 41) == S_OK) {
-#ifdef FAPI32
                 u8 *b = rx + get16(RB + 2);
                 rq.h = fs_kb(b, get32(b + 16) * get32(b + 20));
                 rq.size = fs_kb(b + 8, get32(b + 16) * get32(b + 20));
                 rq.pos = rq.size >> 21 ? 0x7FFFFFFFUL : rq.size << 10;
-#else
-                u8 *b = rx + get16(RB + 2);
-                unsigned long au = get32(b + 8), sc = get32(b + 16),
-                              bs = get32(b + 20);
-                unsigned long fb = au, hi = get32(b + 12), lo = au;
-                int e = -10;            /* KB = frei * sc * bs / 1024     */
-                while (sc > 1 && fb < 0x40000000UL) { fb <<= 1; sc >>= 1; }
-                while (bs > 1 && fb < 0x40000000UL) { fb <<= 1; bs >>= 1; }
-                if (hi || sc > 1 || bs > 1)
-                    fb = 0x7FFFFFFFUL;
-                rq.pos = fb;
-                for (sc = get32(b + 16); sc > 1; sc >>= 1)
-                    e++;
-                for (bs = get32(b + 20); bs > 1; bs >>= 1)
-                    e++;
-                for (; e < 0; e++) {    /* 64 Bit hi:lo schieben          */
-                    lo = (lo >> 1) | (hi << 31);
-                    hi >>= 1;
-                }
-                for (; e > 0 && !(hi & 0x80000000UL); e--) {
-                    hi = (hi << 1) | (lo >> 31);
-                    lo <<= 1;
-                }
-                rq.size = (hi || e) ? 0xFFFFFFFFUL : lo;
-#endif
             }
             c_close();
         }
+#else
+        rq.size = srv_space(&rq.pos);
+#endif
         break;
     case UFSOP_SETINFO:
 #ifdef FAPI32
@@ -2404,6 +2920,12 @@ static void op(void)
         else if (st)
             rq.status = ierr(st);
         break;
+    case UFSOP_SYNC:                    /* geschrieben ist schon (w_drain) */
+        if (rq.h && rq.h <= 32) {
+            rq.status = werr[(unsigned)rq.h - 1];
+            werr[(unsigned)rq.h - 1] = 0;
+        }
+        break;
     case UFSOP_TRUNC:
         if (!hget(rq.h)) {
             rq.status = IFS_ERR;
@@ -2449,47 +2971,63 @@ static int reconnect(void)
         cr_cpy(hf[i], fid, 16);
     }
     lost = 0;
+    recon = UFSI_RECON;
     return 0;
 }
 
-static void wsave(unsigned n)
+/* alles Angenommene schreiben, ohne dass ein Auftrag wartet. Geht es nicht,
+   bleibt es liegen: der naechste Auftrag oder die naechste Frist versucht es
+   wieder, erst der Auftrag gibt auf */
+static void w_idle(void)
 {
-    u8 __far *w = (u8 __far *)MK_FP(hseg, WOFF);
-    unsigned k;
-    for (k = 0; k < n; k++)
-        w[k] = BODY[48 + k];
+    if (!wb_n)
+        return;
+    rq0.op = UFSOP_IDLE;                /* keine Daten zu retten          */
+    lost = wdead;
+    if ((lost || w_drain()) && (reconnect() || w_drain()))
+        wdead = 1;
 }
 
 static void serve(void)
 {
-    static struct fapi_ufsreq rq0;
-    static unsigned weg, wann;          /* Server weg: nicht je Auftrag   */
-    unsigned k;                         /* neu auf ihn warten             */
+    static unsigned weg, wann;          /* Server weg: nicht je Auftrag
+                                           neu auf ihn warten             */
+    static struct fapi_meminfo mi;
+    unsigned k;
+#ifdef FAPI32                           /* 7.x: Vorauslesen und Schreiben voraus noch aus */
+    ra_max = wb_max = 0;
+    (void)mi;
+#else
+    DosMemInfo(&mi);
+    ra_max = mi.total_kb32 >= 64000UL ? RA_N : mi.total_kb32 >= 32000UL ? 12 : 3;
+    wb_max = ra_max < WB_N ? ra_max : WB_N;
+#endif
     for (;;) {
-        rq.n = PTMO;                    /* Drucker: Frist fuer den Auftrag */
-        if (fapi_call(FAPI_UFS, pj ? UFS_GETT : UFS_GET, (unsigned)&rq,
+        rq.n = pj ? PTMO : 1;           /* Drucker: Frist fuer den Auftrag */
+        if (fapi_call(FAPI_UFS, pj || wb_n ? UFS_GETT : UFS_GET, (unsigned)&rq,
                       (unsigned)(BODY + 48)))
             break;
         if (rq.op == UFSOP_IDLE) {      /* lange nichts: Auftrag drucken  */
             prn_end();
+            w_idle();
             continue;
         }
         if (rq.op == UFSOP_QUIT) {
             prn_end();
+            w_idle();
             break;
         }
         cr_cpy(&rq0, &rq, sizeof(rq));
         lost = 0;
         /* Daten retten: sconnect braucht tx, und verschluesselt wird an Ort
-           und Stelle - dann muss es vor dem Senden sein */
-        k = encr;
-        if (k && rq0.op == UFSOP_WRITE)
-            wsave(rq0.len);
+           und Stelle - dann muss es vor dem Senden sein (op, prn_begin
+           rettet selbst) */
+        kept = 0;
+        if (encr && (srv & 0x80))
+            keep();
         op();
         if (lost) {                     /* Verbindung weg: neu und einmal wiederholen */
-            u8 __far *w = (u8 __far *)MK_FP(hseg, WOFF);
-            if (!k && rq0.op == UFSOP_WRITE)
-                wsave(rq0.len);
+            keep();
             if (weg && DosQTicks() - wann < 500)
                 k = 1;
             else {
@@ -2498,13 +3036,18 @@ static void serve(void)
             }
             if (!k) {
                 cr_cpy(&rq, &rq0, sizeof(rq));
-                if (rq0.op == UFSOP_WRITE)
-                    for (k = 0; k < rq0.len; k++)
-                        BODY[48 + k] = w[k];
+                unkeep();
                 op();
+                if (lost) {             /* schon wieder weg               */
+                    w_fail();
+                    rq.len = 0;
+                    if (rq0.op != UFSOP_CLOSE)
+                        rq.status = IFS_LINK;
+                }
                 if (rq0.op == UFSOP_CLOSE && rq0.h && rq0.h <= 32)
                     hu[(unsigned)rq0.h - 1] = 0;
             } else {
+                w_fail();
                 cr_cpy(&rq, &rq0, sizeof(rq));
                 rq.status = IFS_LINK;
                 rq.len = 0;
@@ -2514,6 +3057,17 @@ static void serve(void)
                 }
             }
         }
+        if (rq0.op == UFSOP_CLOSE && rq0.h && rq0.h <= 32) {
+            k = (unsigned)rq0.h - 1;
+            if (werr[k]) {
+                rq.status = werr[k];
+                rq.mask = UFS_LOST;
+            }
+            werr[k] = 0;
+        }
+        rq.shortn = dialect << 4 | recon | (encr ? UFSI_ENCR : 0) | (signing ? UFSI_SIGN : 0) |
+                    (salg & UFSI_GMAC);
+        recon = 0;
         if (rq.op == UFSOP_READDIR && !rq.status)
             fapi_call(FAPI_UFS, UFS_PUT, (unsigned)&rq, (unsigned)&ide);
         else if ((rq.op == UFSOP_LABEL || rq.op == UFSOP_NAMEPATH) && !rq.status)
@@ -2525,6 +3079,10 @@ static void serve(void)
                 rq.len = 0;
             fapi_call(FAPI_UFS, UFS_PUT, (unsigned)&rq, 0);
         }
+        if (rq.op == UFSOP_READ && !rq.status && rq.len == CHUNK && !lost)
+            ra_more();                  /* solange das Programm schreibt  */
+        if (wb_n && !wdead && w_push(0))
+            wdead = 1;                  /* solange es das Naechste holt   */
     }
 }
 
@@ -2538,6 +3096,12 @@ static const char *sconnect(void)
         DosClose(sock);
     sock = 0xFFFF;
     msgid = 0;
+    cred = 1;
+    ra_reset();
+    wdead = 0;
+    for (k = 0; k < wb_max; k++)        /* Unbestaetigtes noch einmal     */
+        if (wb[k].state == WS_SENT)
+            wb[k].state = WS_HAVE;
     signing = 0;
     dialect = 0;
     cipher = 0;

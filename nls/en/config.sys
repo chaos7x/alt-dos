@@ -5,7 +5,7 @@ REM to enable them. At most 16 KB, up to 127 characters per line.
 REM ========================================
 
 REM --- Memory and files ---
-REM FILES=n      open files for all programs together (8-219; at least 64
+REM FILES=n      open files for all programs together (8-218; at least 64
 REM                from 4 MB, 120 from 8 MB - DOS boxes/Windows count too)
 FILES=30
 REM BUFFERS=n    lower limit of the disk cache in sectors (1-99)
@@ -41,7 +41,7 @@ REM a user: SSHD /USER name, then SSHD /ON (opens the firewall)
 REM RUN=SSHD.EXE
 REM The registry REGSRV starts when needed (user interface, REG)
 REM RUN=REGSRV.EXE
-REM Guest agent for Proxmox/QEMU (shows IP, shutdown), with VIOSER.SYS
+REM Guest agent for Proxmox/QEMU (IP, shutdown, clock), with VIOSER.SYS
 REM RUN=QEMUGA.EXE
 REM Tools for VMware, with VMTOOLS.SYS. Switch off: /NOTIME /NOPOWER
 REM   /NOCLIP /NORES /NOINFO
@@ -105,7 +105,8 @@ REM DOS in the HMA and upper memory blocks (UMB), like OS/2
 DOS=HIGH,UMB
 REM Conventional memory per box in KB (256-640)
 REM RMSIZE=640
-REM No EMS page frame (64 KB more UMB): EMS_FRAME_LOCATION=NONE
+REM EMS page frame: AUTO, fixed address (C800 to E000, steps of 400)
+REM or NONE (64 KB more UMB)
 REM EMS_FRAME_LOCATION=NONE
 REM Start DOS programs from CMD in their own session (like OS/2) instead
 REM of the same one (like NT):

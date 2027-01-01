@@ -405,7 +405,9 @@ Weiterarbeit der 286-Linie (freigegeben: `5.0` bis `5.8.2`, neueste: `v5.8.2`).
   wie DOS-Fenster im erweiterten Modus von Windows 3.x): „Befehlszeile“ und
   „DOS-Box“ aus PROGMAN und jedes Text-/DOS-Programm über WinExec laufen in
   einem Fenster; Tasten gehen an die Sitzung, solange ihr Fenster den Fokus
-  hat; Alt+Eingabe schaltet ins Vollbild und zurück, Grafik geht von selbst
+  hat; Alt+Eingabe schaltet ins Vollbild und zurück. DOS-Programme in 320×200
+  mit 256 Farben (Modus 13h) und CGA laufen seit 6.10 auch im Fenster, samt Maus
+  (`docs/DOSBOX.md` „Grafik im Fenster“), andere Grafik geht von selbst
   ins Vollbild; EXIT schließt das Fenster (FAPI 6Fh, `EXEC_WINDOW`);
   die Maus wirkt im Fenster wie im Vollbild (Programme mit MouOpen und
   INT 33h der DOS-Box, z. B. MSD; `VW_MOUSE`, 18.12.2026)
@@ -541,7 +543,7 @@ Weiterarbeit der 286-Linie (freigegeben: `5.0` bis `5.8.2`, neueste: `v5.8.2`).
   DEFRAG (auch `/U`) und der Oberflächentest `CHKDSK /R` (bzw. SCANDISK)
   gehen auf FAT32 ebenso über `UFAT32.EXE`. `FORMAT X:
   /FS:FAT32 [/Q] [/V:Name]` legt FAT32 an (Clustergröße wie Windows 98,
-  ohne /Q mit Oberflächentest). FDISK fragt beim Erstellen einer
+  ohne /Q mit Oberflächentest, seit 6.10 mit bis zu 32 KB je Auftrag). FDISK fragt beim Erstellen einer
   primären Partition oder eines logischen Laufwerks nach dem Dateisystem
   (FAT, FAT32 – 0Bh, über 8 GB 0Ch –, HPFS 07h, ext2 83h), FORMAT nimmt es dann
   ohne /FS von selbst. `SYS` macht FAT32-Partitionen startfähig (Bootsektor mit
@@ -611,7 +613,7 @@ Weiterarbeit der 286-Linie (freigegeben: `5.0` bis `5.8.2`, neueste: `v5.8.2`).
   scheitert), hängt der Kernel das Startlaufwerk über INT 13h des BIOS
   ein (langsam, aber das System kommt hoch).
 - `CONFIG.SYS` wie MS-DOS: `DEVICE=`, `DEVICEHIGH=` (auch mit `/L:`),
-  `IFS=`, `FILES=` (Tabelle offener Dateien, 8–255, Vorgabe 20),
+  `IFS=`, `FILES=` (Tabelle offener Dateien, 8–218, Vorgabe 20),
   `CACHE=kb[,s[,max]]` (Platten-Cache wie SMARTDRV, aber im Kernel wie
   bei OS/2: Festplatten schreiben s Sekunden verzögert, Vorgabe 5, `,0`
   sofort. Geht dabei etwas verloren, erfährt es seit 6.8 das Programm
@@ -751,7 +753,8 @@ Weiterarbeit der 286-Linie (freigegeben: `5.0` bis `5.8.2`, neueste: `v5.8.2`).
   ein Stick bekommt seinen Buchstaben erst, wenn er steckt (der erste
   freie hinter Platten und CD), `EJECT X:` meldet ihn ab und gibt den
   Buchstaben frei, ebenso das Abziehen (17.12.2026); FAT12/16/32 oder exFAT
-  (`IFS=EXFAT.IFS`). Seit 6.7 (21.12.2026) aufgeteilt wie bei OS/2:
+  (`IFS=EXFAT.IFS`), seit 6.10 in Aufträgen bis 32 KB (Schreiben 4- bis
+  7-mal so schnell, `docs/OPTIMIERUNG.md`). Seit 6.7 (21.12.2026) aufgeteilt wie bei OS/2:
   `USBD.SYS` (USB-Kern, Hubs), Host-Treiber `UHCI.SYS`, `OHCI.SYS`,
   `EHCI.SYS` (USB 2.0, langsame Geräte an den Begleiter, seit 6.9 auch
   hinter USB-2.0-Hubs; ungeprüft) und seit 6.10 `XHCI.SYS` (USB 3, auch in
@@ -861,8 +864,12 @@ Weiterarbeit der 286-Linie (freigegeben: `5.0` bis `5.8.2`, neueste: `v5.8.2`).
   der Gastagent `QEMUGA.EXE` (`RUN=` in CONFIG.SYS) für Proxmox/QEMU:
   IP-Adressen in der Übersicht, Herunterfahren und Neustart über die
   Oberfläche, `guest-ping`, `-info`, `-get-osinfo`, `-get-host-name`,
-  `-network-get-interfaces`, `-fsfreeze-*` (Sicherung meldet „nichts
-  eingefroren“) – Programme sprechen den Treiber über DosDevIOCtl an.
+  `-network-get-interfaces`, `-fsfreeze-*`; seit 6.10 auch `-set-time`
+  (Proxmox: `sync-time-on-resume`), `-get-time`, `-get-timezone`,
+  `-get-fsinfo` (Laufwerke und Belegung), `-get-vcpus`, `-get-users`,
+  `-fsfreeze-freeze` schreibt vor einer Sicherung den Cache auf die
+  Platten, und SETUP trägt Treiber und Agent selbst ein (`docs/TREIBER.md`
+  „Gastagent in der 6.10“). Programme sprechen den Treiber über DosDevIOCtl an.
   `VIORNG.SYS` (6.6) für virtio-rng: 64 Byte Zufall des Wirts beim Start
   und nach dem Aufwachen in den Entropie-Pool (DosRandom, TLS/SSH).
   `VIOBAL.SYS` (6.6) für virtio-balloon: gibt dem Wirt Speicher ab und
@@ -900,8 +907,9 @@ Weiterarbeit der 286-Linie (freigegeben: `5.0` bis `5.8.2`, neueste: `v5.8.2`).
   Karte von VMware, VirtualBox, QEMU `-device pcnet` und 86Box) und
   `E1000.SYS` für Intel PRO/1000 (8254x, z. B. 82540EM/82545EM – QEMU/
   Proxmox `e1000`, VirtualBox, VMware; seit 6.7 auch 82574L = `e1000e`,
-  PCI Express; Register über den Speicher-BAR),
-  beide mit IRQ und Busmaster, `/NOIRQ`, `/PROMISC`, entladbar; darüber
+  PCI Express; Register über den Speicher-BAR), seit 6.10 `VMXNET3.SYS` für
+  die VMXNET3 von VMware (Fusion, Workstation, ESXi, auch QEMU und Proxmox),
+  alle drei mit IRQ und Busmaster, `/NOIRQ`, `/PROMISC`, entladbar; darüber
   `TCPIP.SYS` mit ARP, IPv4, ICMP und DHCP-Client –
   `DEVICE=TCPIP.SYS [/IP:a.b.c.d/n /GW:x /DNS:x[,y]] [/HOST:name]`
   (ohne /IP holt er die Adresse per DHCP; /DNS gilt auch dann). `IPCONFIG [/ALL] [/RELEASE]
@@ -1309,6 +1317,31 @@ Weiterarbeit der 286-Linie (freigegeben: `5.0` bis `5.8.2`, neueste: `v5.8.2`).
   ohne Kennwort und `/USER:` mit Kerberos, wenn KINIT Tickets abgelegt hat;
   CHKDSK meldet „kann Netzlaufwerke nicht prüfen“, DosQFSInfo setzt dafür
   `FSI_REMOTE`)
+- Lesen von Netzlaufwerken mit großem Empfangsfenster und Vorauslesen (6.10):
+  bei 2 ms Laufzeit, etwa im WLAN, rund siebenmal so schnell wie vorher
+  (`docs/NETZWERK.md` „Lesen von Netzlaufwerken“).
+- Schreiben auf Netzlaufwerke voraus (6.10): bis zu drei Blöcke zu 16 KB
+  unterwegs, bei 2 ms Laufzeit gut doppelt so schnell; Fehler des Servers meldet
+  das nächste Schreiben, `DosBufReset` oder das Schließen („Schreiben auf
+  Netzlaufwerke“ ebenda).
+- TCP mit Fensterskalierung (6.10): ab 16 MB Speicher 256 KB Empfang und 128 KB
+  Senden je Verbindung, ab 32 MB zwölf Blöcke zugleich; 20 MB bei 20 ms Laufzeit
+  lesen in 6 statt 19 s („Netzlaufwerke an schnellen Leitungen“ ebenda).
+- Netzlaufwerke im WLAN (6.10): TCP mit SACK (nur das Verlorene kommt noch einmal),
+  ab 64 MB freiem Speicher 1 MB Empfang, 512 KB Senden, 60 Blöcke zugleich und
+  ein Rahmenring für ganze Schübe; Signatur und Verschlüsselung mit AES-NI, wo die
+  CPU es hat. In QEMU mit WLAN-artiger Leitung drei- bis viermal so schnell
+  („Im WLAN: Schübe und Verluste“ ebenda).
+- Weniger CPU-Last beim Kopieren übers Netz (6.10): `COPY`, `XCOPY`, `MOVE`, FM und der
+  Datei-Manager arbeiten in 16-KB-Stücken, `E1000.SYS` sammelt Rahmen und braucht weniger
+  Interrupts („Systemzeit am Kabel“ ebenda).
+- Verschlüsselte Netzlaufwerke schneller (6.10): AES-GCM läuft auf Prozessoren mit AES-NI
+  in ganzen Puffern.
+- Mehrere Netzlaufwerke zugleich (6.10): bis zu vier Verbindungen mit großem Puffer,
+  Vorauslesen an bis zu vier Stellen; Lesen bleibt auch schnell, wenn daneben ein
+  Programm rechnet (ebenda). `DIR` zeigt dort die echte Größe von Dateien über 4 GB,
+  FM und der Datei-Manager „> 4 GB“. Die Statuszeile des
+  Datei-Managers nennt freien Platz ab 10 Mio. KB in MB.
 - `NET USE LPT1: \\Rechner\Drucker` (6.3) leitet LPT1–LPT3 (und PRN) auf
   eine Druckfreigabe um, wie NT: alles, was Programme an LPTn schreiben
   (`COPY Datei LPT1`, `ECHO … > PRN`, INT 17h aus der DOS-Box), geht über
@@ -1405,7 +1438,7 @@ Weiterarbeit der 286-Linie (freigegeben: `5.0` bis `5.8.2`, neueste: `v5.8.2`).
   CON). Zeigt auch Pipes, Geräte, gesperrte Laufwerke, Dateien der
   DOS-Boxen, der Oberfläche (Win16-Programme unter GUI.EXE) und des Kernels.
   Rückgabewert 0 = gefunden, 1 = nichts. Braucht kein PROCFS
-  (`docs/WERKZEUGE.md` „LSOF“). Setup-Diskette 7.
+  (`docs/WERKZEUGE.md` „LSOF“). Setup-Diskette 2.
 - `DIFF` und `PATCH` (23.11.2026, Bedienung wie GNU): `DIFF [-u|-U n]
   [-q] [-s] [-i] [-b] [-w] [-r] [-N] [-a] A B` vergleicht zeilenweise
   (Myers-Verfahren, eigene Umsetzung; normale und vereinheitlichte Form,
@@ -1898,14 +1931,29 @@ Weiterarbeit der 286-Linie (freigegeben: `5.0` bis `5.8.2`, neueste: `v5.8.2`).
     dazu `btime`, `processes`), `VMSTAT`, `MEMINFO`, `BUDDYINFO`, `DISKSTATS`
   - je Prozess ein Verzeichnis mit seiner Nummer, dazu `SELF` für den
     Aufrufer: `STATUS`, `STAT`, `STATM`, `COMM`, `CMDLINE`, `ENVIRON`, `CWD`,
-    `ROOT`, `FD` (offene Handles, dieselbe Abfrage wie `LSOF`), `LIMITS`,
+    `ROOT`, `FD` (offene Handles, dieselbe Abfrage wie `LSOF`, Stellen über 4 GB seit 6.10), `LIMITS`,
     `WCHAN`, `MOUNTS`, `TASK\<Thread>`, `MAPS` (Segmente mit Selektor,
     Größe, Rechten, Seiten im RAM und ausgelagert, bei DLLs Name und
     Segmentnummer – damit findet man zu CS:IP einer Schutzverletzung die
-    Stelle)
+    Stelle); seit 6.10 (01.01.2027) `EXE` (voller Pfad), `IO` (gelesene und
+    geschriebene Bytes, Aufrufe, Bytes an die Laufwerke), `SCHEDSTAT`,
+    `SMAPS_ROLLUP`, `TASK\<Thread>\CHILDREN` und die Taskwechsel in `STATUS`
   - Netz: `NET\DEV` (seit 6.8 mit Bytes), `NET\TCP`, `TCP6`, `UDP`, `UDP6`,
     `ARP`, `ROUTE`, `IF_INET6`, `SOCKSTAT`, `PNP`, dazu lesbar `ADDR`,
-    `NDISC` und `SOCKETS` (leer ohne TCPIP.SYS)
+    `NDISC` und `SOCKETS` (leer ohne TCPIP.SYS); seit 6.10 (01.01.2027) `SNMP`,
+    `SNMP6` und `NETSTAT` (Pakete, Fehler, Verbindungen, Wiederholungen, Verluste),
+    `TCPINFO` (je Verbindung wie `ss -ti`: Fenster und Puffer in Byte, Laufzeit in ms,
+    Skalierung, wiederholte Segmente) und die hinteren Felder von `TCP`
+  - Netzlaufwerke: `FS\CIFS\DEBUGDATA` (SMB-Dialekt, Signatur, Verschlüsselung,
+    Blockgröße, neu verbunden), `FS\CIFS\STATS` (Aufträge je Art, gescheiterte,
+    Bytes, Wartezeit), seit 6.10
+  - Abgleich mit Linux (6.10, 01.01.2027): `CONSOLES` (Sitzungen), `TTY\DRIVERS`,
+    `NET\IPV6_ROUTE`, `NET\SOCKSTAT6`, `SYS\NET\IPV4\IP_DEFAULT_TTL`,
+    `IP_FORWARD`, `IP_LOCAL_PORT_RANGE`, `SYS\DEV\CDROM\INFO`,
+    `SYS\KERNEL\RANDOM\BOOT_ID` und `UUID`; nur AT-DOS: `NET\FIREWALL`
+    (Regeln mit Treffern). Bewusst nicht dabei ist, wozu AT-DOS nichts hat oder
+    nichts weiß: cgroups, Namensräume, PSI, NUMA, Slab, Softirqs, `kallsyms`,
+    `kcore`, `keys` und `scsi/scsi` (die Treiber melden keine Modellnamen)
   - nur AT-DOS: `TASKS` (gehaltene Sperren, Warten, ungenutzter
     Kernelstapel), `CACHE`, `KSEG` (Kernelsegmente mit Besitzer), `DRIVERS`,
     `BLKDEV`, `DRIVES`, `FILES` (Dateitabelle), `BOXES` (virtueller PIC,
@@ -1914,8 +1962,10 @@ Weiterarbeit der 286-Linie (freigegeben: `5.0` bis `5.8.2`, neueste: `v5.8.2`).
   Anders als bei Linux: `LOCKS` sind die Sperren des Kernels (keine
   Dateisperren), `FD`, `CWD` und `ROOT` sind Textdateien statt Links und
   Verzeichnissen, `major` ist die Nummer des Blockgeräts, und wofür AT-DOS
-  keine Zahl führt, steht 0. Der Code liegt in `\DOS\SYSTEM\PROCFS.BIN`
-  (Diskette 7) und wird nur mit `SET PROCFS=` geladen (rund 44 KB samt
+  keine Zahl führt, steht 0. `IO` zählt Dateizugriffe der FAPI-Programme, nicht
+  die der Programme in einer DOS-Box, und `write_bytes` bei dem, der den
+  Cache schreibt. Der Code liegt in `\DOS\SYSTEM\PROCFS.BIN`
+  (Diskette 7) und wird nur mit `SET PROCFS=` geladen (rund 56 KB samt
   Puffer); die Datei gehört zu genau einer `ATDOS.SYS`.
 
   Die Dateigröße steht wie bei Linux mit 0 im Verzeichnis. Programme der
@@ -1975,7 +2025,7 @@ Weiterarbeit der 286-Linie (freigegeben: `5.0` bis `5.8.2`, neueste: `v5.8.2`).
   (`X:\TEMP` auf dem Startlaufwerk, beim Start von Diskette `C:\TEMP`,
   wenn es C: gibt; `SET TEMP=` in CONFIG.SYS geht vor). `CMD /P` legt
   das Verzeichnis beim Start an
-- `FDISK [/STATUS] [/MBR]` wie MS-DOS 5/6: primäre und erweiterte
+- `FDISK [/STATUS | /MBR | /?]` wie MS-DOS 5/6: primäre und erweiterte
   Partitionen, logische Laufwerke, aktive Partition, löschen, anzeigen;
   beim Erstellen Wahl FAT/FAT32/HPFS, HPFS-Partitionen erscheinen als
   „PRI HPFS“ mit Bezeichnung und Buchstaben;
@@ -2311,9 +2361,11 @@ Weiterarbeit der 286-Linie (freigegeben: `5.0` bis `5.8.2`, neueste: `v5.8.2`).
   werden erst beim ersten Zugriff belegt. Auch
   55h/56h (Seiten einblenden und springen bzw. aufrufen).
   `EMS_FRAME_LOCATION=NONE` in der CONFIG.SYS (wie OS/2): kein EMS, der
-  Rahmen bleibt als UMB frei (64 KB mehr). DMESG nennt die Lage des
-  Rahmens („EMS-Rahmen D000h“) bzw. die freien Bereiche, wenn keine
-  64-KB-Lücke passt
+  Rahmen bleibt als UMB frei (64 KB mehr). Ist keine 64-KB-Lücke frei
+  (VMware), liegt der Rahmen seit 6.10 über den ROMs der Steckkarten, die in
+  der Box niemand braucht; `EMS_FRAME_LOCATION=C800` bis `E000` gibt die Lage
+  von Hand vor (`docs/DOSBOX.md` „EMS-Rahmen ohne freie Lücke“). DMESG nennt
+  die Lage und was sie überdeckt („EMS-Rahmen CC00h, überdeckt CC00-CDFF“)
 - DPMI 0.9 in jeder DOS-Box vom Kernel (wie VDPMI bei OS/2), seit 6.8
   mit den Speicheraufrufen aus DPMI 1.0 (Adressen reservieren, Seiten
   einzeln zusagen: BCC32 und TLINK32 von Borland C++ 4.52), seit 6.9 dem
@@ -2724,9 +2776,9 @@ Fehlerwerten und Beispielen: `docs/FAPI-REFERENZ.md`.
 | 88 | DosLoadDriver / DosUnloadDriver / DosDrvInfo (intern) | BX = 0 (`DRVL_LOAD`): CX = „voller Pfad [Argumente]“, DX = 1 (`DRVL_IFS`) für ein IFS-Modul → Treiberplatz; neue Blockgeräte bekommen die nächsten freien Buchstaben, CDs nach einem IFS-Modul; FAPI_ERR_EXIST (schon geladen), FAPI_ERR_FULL (kein Platz), FAPI_ERR_NOTREADY (kein Gerät gefunden), FAPI_ERROR (Datei fehlt/kein Treiber). BX = 1 (`DRVL_INFO`): CX = Platz → `struct fapi_drvinfo` bei DX (Name, Art, Geräte, Laufwerke als Bitmaske), Fehler hinter dem letzten Platz. BX = 2 (`DRVL_UNLOAD`): CX = Name (mit oder ohne Endung) → 0, FAPI_ERR_INUSE (Dateien offen, aktuelles Laufwerk eines Programms, SUBST/JOIN, Ton offen), FAPI_ERR_DENIED (Startlaufwerk oder Treiber kennt `DRV_DEINIT` nicht), FAPI_ERROR (nicht geladen). BX = 3 (`DRVL_DDI`, 6.6): CX = Platz → `struct drv_info` (`include/drv.h`, 44 Byte: Klasse, Bus, Fähigkeiten, Beschreibung, Port, IRQ, DMA, PCI-Ort) bei DX, wie der Treiber sie auf `DRV_INFO` gemeldet hat; FAPI_ERR_NOTREADY (Treiber ohne `DRV_INFO`) – `docs/DDI.md`. BX = 4 (`DRVL_RESCAN`, 6.7, `DosRescanDisk`): CX = Platte (0 = erste) → Partitionstabelle neu einlesen; unveränderte Partitionen behalten ihren Buchstaben, neue bekommen freie, weggefallene werden abgemeldet; FAPI_ERR_INUSE (ein wegfallendes Laufwerk wird benutzt, dann bleibt alles beim Alten). BX = 5 (`DRVL_ASSIGN`, 6.7, `DosAssignDrive`): CX = Laufwerk einer Partition (0 = A:, auch verdeckt ab 26), DX = neuer Buchstabe (2 = C:) oder `ASSIGN_NONE` (FFh, kein Buchstabe) → 0, FAPI_ERR_EXIST (Buchstabe belegt), FAPI_ERR_FULL (schon drei ohne Buchstaben), FAPI_ERR_INUSE (Laufwerk wird benutzt), FAPI_ERROR (Wechselplatte, als Ordner eingehängt); gilt bis zum Neustart, dauerhaft mit `MOUNT=` |
 | 89 | DosLoop (intern) | BX = 0 (`LOOP_ATTACH`): CX = Pfad der Datei, DX = Laufwerk (2 = C: … 25, 0 = nächster freier), dazu `LOOP_RO` (100h) = nur lesend → erstes Laufwerk; FAPI_ERR_INUSE (zum Schreiben offen), FAPI_ERR_EXIST (Buchstabe belegt), FAPI_ERR_FULL (kein Platz), FAPI_ERR_FRAG (FFF8h, über 8.188 Stücke), FAPI_ERR_DENIED (nicht auf FAT/CD, dynamische VHD), FAPI_ERR_NOTREADY (kein Dateisystem im Abbild). BX = 1 (`LOOP_DETACH`): CX = Laufwerk → 0, FAPI_ERR_INUSE. BX = 2 (`LOOP_INFO`): CX = Platz 0–7 → `struct fapi_loopinfo` bei DX (Laufwerke, Blöcke, Blockgröße, Stücke, Art – 1 ISO, 2 Abbild, 3 Platte, 4 VHD, 5 `LOOPK_DBL` DoubleSpace/DriveSpace, Bit 7 `LOOPK_RO` = nur lesend –, Laufwerk und Pfad der Datei). BX = 3 (`LOOP_BOOTLATE`): Auslagerungsdatei und LOOP= nachholen, die wegen einer Prüfung beim Start ausgelassen wurden (CMD /P nach AUTOCHECK) → 0, FAPI_ERROR (nichts ausgelassen) |
 | 90 | DosKlog (intern) | Kernelmeldungen (`DMESG`): BX = Puffer, CX = Länge, DX = Stelle ab der ältesten → kopierte Bytes; CX = 0 → Länge des Protokolls (8 bis 32 KB, mindestens `KLOG_SIZE`); CX = 0, DX = `KLOG_SEQ` (6.8) → Zahl aller je geschriebenen Bytes, untere 16 Bit; CX = 0, DX = FFFFh → löschen. Steht am Zeilenanfang statt `[` das Byte 10h + n, ist n die Stufe |
-| 91 | DosNet          | Netzwerk (6.2, `TCPIP.SYS`): BX = `NET_*`, CX = Parameterblock, DX = dessen Größe; ohne Stapel FAPI_ERR_NONET (FFF7h). `NET_IFINFO` (1): `struct fapi_netif` mit vorgegebener Karte → Name, MAC, Verbindung, Adressen (immer 16 Byte, IPv4 als ::ffff:a.b.c.d, mit Präfixlänge und Herkunft), Gateways, DNS, DHCP-Server und Lease, Zähler, Rechnername; FAPI_ERROR hinter der letzten Karte. `NET_PING` (2): `struct fapi_ping` (Ziel, Größe, Frist in ms, Folgenummer, TTL) → Laufzeit, TTL, Absender, ICMP-Typ/-Code; FAPI_ERR_TIMEOUT (FFF6h). `NET_DHCP` (3): `struct fapi_netcmd` (Karte, 0 erneuern, 1 freigeben) `NET_RESOLVE` (4): `struct fapi_resolve` (Name → bis 4 Adressen, TTL; Zahlenadressen direkt; Familie 0 = A, mit globaler IPv6-Adresse erst AAAA, `AF_INET`/`AF_INET6` nur A bzw. AAAA) → 0, FAPI_ERROR (unbekannt), FAPI_ERR_TIMEOUT. `NET_FWCTL` (5): `struct fapi_fwctl` – `FW_GET` (Zustand, Zähler, Regel idx), `FW_SET`, `FW_ADD` (`struct fapi_fwrule`: Programm, Protokoll, Ports, Netz/Präfix oder FWR_LOCAL → Nummer), `FW_DEL`, `FW_CLEAR`, `FW_LOG`. `NET_SOCKLIST` (6): `struct fapi_sockinfo` für Platz idx (Art, TCP-Zustand, Adressen, Ports, Programm, Pufferfüllung) → 0, FAPI_ERROR dahinter. `NET_HOSTNAME` (7, 6.3): `struct fapi_hostname` – Rechnername setzen (A-Z, 0-9, `-`, bis 31 Zeichen), eine gebundene DHCP-Adresse wird gleich erneuert (Option 12). `NET_SELECT` (1Eh): `struct fapi_select` (Anzahl bis 8, Frist in ms – 0 nur nachsehen, FFFFh ohne Frist –, je Eintrag Handle und gewünscht SEL_READ/SEL_WRITE) → Zahl der bereiten Einträge (0 = Frist um), in `ready` SEL_READ/SEL_WRITE/SEL_ERR; lauschende Sockets sind lesebereit, wenn eine Verbindung zum Annehmen wartet. Sockets wie BSD, Handles wie Dateien: `NET_SOCKET` (10h, `struct fapi_socket`: Familie AF_INET/AF_INET6, Art SOCK_DGRAM oder SOCK_STREAM) → Handle; `NET_BIND`/`CONNECT`/`LISTEN`/`ACCEPT` (ACCEPT → neues Handle)/`SEND`/`RECV`/`SENDTO`/`RECVFROM`/`SHUTDOWN`/`GETNAME`/`GETPEER`/`SETOPT`/`GETOPT` (11h–1Dh) mit `struct fapi_sockio` (Handle, Puffer, Länge, Merker, Frist in ms, `struct fapi_sockaddr` mit Länge/Familie wie sockaddr_in6, Port in Netzbytefolge); FAPI_ERR_AGAIN (FFF5h) nicht blockierend, FAPI_ERR_RESET (FFF4h). |
+| 91 | DosNet          | Netzwerk (6.2, `TCPIP.SYS`): BX = `NET_*`, CX = Parameterblock, DX = dessen Größe; ohne Stapel FAPI_ERR_NONET (FFF7h). `NET_IFINFO` (1): `struct fapi_netif` mit vorgegebener Karte → Name, MAC, Verbindung, Adressen (immer 16 Byte, IPv4 als ::ffff:a.b.c.d, mit Präfixlänge und Herkunft), Gateways, DNS, DHCP-Server und Lease, Zähler, Rechnername; FAPI_ERROR hinter der letzten Karte. `NET_PING` (2): `struct fapi_ping` (Ziel, Größe, Frist in ms, Folgenummer, TTL) → Laufzeit, TTL, Absender, ICMP-Typ/-Code; FAPI_ERR_TIMEOUT (FFF6h). `NET_DHCP` (3): `struct fapi_netcmd` (Karte, 0 erneuern, 1 freigeben) `NET_RESOLVE` (4): `struct fapi_resolve` (Name → bis 4 Adressen, TTL; Zahlenadressen direkt; Familie 0 = A, mit globaler IPv6-Adresse erst AAAA, `AF_INET`/`AF_INET6` nur A bzw. AAAA) → 0, FAPI_ERROR (unbekannt), FAPI_ERR_TIMEOUT. `NET_FWCTL` (5): `struct fapi_fwctl` – `FW_GET` (Zustand, Zähler, Regel idx), `FW_SET`, `FW_ADD` (`struct fapi_fwrule`: Programm, Protokoll, Ports, Netz/Präfix oder FWR_LOCAL → Nummer), `FW_DEL`, `FW_CLEAR`, `FW_LOG`. `NET_SOCKLIST` (6): `struct fapi_sockinfo` für Platz idx (Art, TCP-Zustand, Adressen, Ports, Programm, Pufferfüllung) → 0, FAPI_ERROR dahinter. `NET_HOSTNAME` (7, 6.3): `struct fapi_hostname` – Rechnername setzen (A-Z, 0-9, `-`, bis 31 Zeichen), eine gebundene DHCP-Adresse wird gleich erneuert (Option 12). `NET_STATS` (9, 6.10): `struct fapi_netstat` – Zähler `NST_*` seit dem Laden. `NET_TCPINFO` (10, 6.10): `struct fapi_tcpinfo` für Platz idx – Fenster, Laufzeit, Wiederholungen. `NET_SELECT` (1Eh): `struct fapi_select` (Anzahl bis 8, Frist in ms – 0 nur nachsehen, FFFFh ohne Frist –, je Eintrag Handle und gewünscht SEL_READ/SEL_WRITE) → Zahl der bereiten Einträge (0 = Frist um), in `ready` SEL_READ/SEL_WRITE/SEL_ERR; lauschende Sockets sind lesebereit, wenn eine Verbindung zum Annehmen wartet. Sockets wie BSD, Handles wie Dateien: `NET_SOCKET` (10h, `struct fapi_socket`: Familie AF_INET/AF_INET6, Art SOCK_DGRAM oder SOCK_STREAM) → Handle; `NET_BIND`/`CONNECT`/`LISTEN`/`ACCEPT` (ACCEPT → neues Handle)/`SEND`/`RECV`/`SENDTO`/`RECVFROM`/`SHUTDOWN`/`GETNAME`/`GETPEER`/`SETOPT`/`GETOPT` (11h–1Dh) mit `struct fapi_sockio` (Handle, Puffer, Länge, Merker, Frist in ms, `struct fapi_sockaddr` mit Länge/Familie wie sockaddr_in6, Port in Netzbytefolge); FAPI_ERR_AGAIN (FFF5h) nicht blockierend, FAPI_ERR_RESET (FFF4h). |
 | 92 | DosRandom       | Entropie (6.3): BX = Puffer, CX = Länge (bis 34) → Pool des Kernels (8 Doppelworte, gemischt aus dem PIT-Zähler und Takt bei jedem Hardware-Interrupt außer dem Takt – Tastatur, Platten, Netz, Maus –, dahinter die Zahl der Ereignisse; seit 6.6 auch Zufall des Wirts über VIORNG.SYS) → Bytes; roh, vor Gebrauch hashen (`tls_random` in apps/tls.c) |
-| 93 | DosUfs (intern) | Dateisystem in Ring 3 (6.3, NET USE): BX = UFS_REG (CX = Laufwerk + `\\Rechner\Freigabe`), UFS_GET (CX = Auftrag, DX = Datenpuffer 16 KB, wartet), UFS_PUT (Antwort), UFS_DEL (CX = Laufwerk, Dienst beenden), UFS_INFO (CX = Laufwerk, DX = Ziel), UFS_GETT (wie GET, höchstens rq.n Sekunden → UFSOP_IDLE); Laufwerk `UFS_LPT` (80h) + n = Drucker LPTn+1 (Aufträge UFSOP_WRITE/CLOSE je Handle) |
+| 93 | DosUfs (intern) | Dateisystem in Ring 3 (6.3, NET USE): BX = UFS_REG (CX = Laufwerk + `\\Rechner\Freigabe`), UFS_GET (CX = Auftrag, DX = Datenpuffer 16 KB, wartet), UFS_PUT (Antwort), UFS_DEL (CX = Laufwerk, Dienst beenden), UFS_INFO (CX = Laufwerk, DX = Ziel), UFS_GETT (wie GET, höchstens rq.n Sekunden → UFSOP_IDLE); Laufwerk `UFS_LPT` (80h) + n = Drucker LPTn+1 (Aufträge UFSOP_WRITE/CLOSE je Handle); seit 6.10 UFSOP_SYNC, UFS_LAZY, UFS_LOST (Schreiben voraus) |
 | 94 | DosFileLock     | Bereichssperre (6.3, wie OS/2 DosSetFileLocks): BX = Handle, CX = `struct fapi_lock` (Stelle, Länge, `LOCK_UNLOCK`/`LOCK_SHARED`) → 0, FAPI_ERR_LOCKED (FFF2h: von anderem gesperrt bzw. nicht gesperrt). Auf NET-USE-Laufwerken sperrt der Server (SMB2 LOCK), lokal immer 0. Lesen/Schreiben in einen fremd gesperrten Bereich meldet ebenfalls FAPI_ERR_LOCKED |
 | 95 | DosJoystick     | Gameport (6.4): BX = `struct fapi_joy` → 0 (Tasten Bit 0–3 = gedrückt, vier Achsen in µs bis zum Ende der Messung, FFFFh = nicht angeschlossen), FAPI_ERROR ohne Gameport. Misst über den PIT, höchstens 3 ms mit gesperrten Interrupts (`\DEMO\JOYTEST [/1]`) |
 | 96 | KbdRate         | Wiederholrate (6.4): BX = Byte für Tastaturbefehl F3h (Bit 0–4 Rate 0 = 30/s … 31 = 2/s, Bit 5–6 Verzögerung 250–1000 ms), FFFFh = nur abfragen → AX = bisheriger Wert (`MODE CON RATE=/DELAY=`) |
@@ -2743,7 +2795,7 @@ Fehlerwerten und Beispielen: `docs/FAPI-REFERENZ.md`.
 | 108 | DosCreateQueue/DosOpenQueue/DosCloseQueue/DosWriteQueue/DosReadQueue/DosPeekQueue/DosPurgeQueue/DosQueryQueue/DosQueue | Warteschlangen (6.5, wie OS/2 1.x): BX = 0 anlegen (DX = `\QUEUES\name`, `order` FIFO/LIFO/PRIORITY), 1 öffnen, 2 schließen (der Besitzer löscht sie), 3 schreiben (`request`, `len`, `data` als Fernzeiger, `prty` 0–15), 4 lesen (`elem` 0 = erster, sonst der von PEEK gezeigte; `ms` warten, 0 = nicht, FFFFFFFFh = ewig), 5 ansehen, 6 leeren, 7 Zahl der Einträge; CX = `struct fapi_queue`. Lesen und Leeren nur der Besitzer, höchstens 24 Schlangen (bis 6.6 16) zu 64 Einträgen |
 | 109 | DosSetPrty/DosGetPrty | Prioritäten (6.5, wie OS/2 1.x): BX = 0 setzen (CX = `struct fapi_prty`: Bereich Prozess/Prozessbaum/Thread, Klasse 1 Leerlauf, 2 normal, 3 zeitkritisch, 0 = bleibt, Stufe ± 31, Kennung FFFFh = eigener Thread), 1 abfragen -> Klasse << 8 \| Stufe. DOS-Boxen bleiben normal |
 | 110 | DosTimerAsync/DosTimerStart/DosTimerStop/DosTimer | Zeitgeber (6.5, wie OS/2 1.x): BX = 0 einmal, 1 regelmäßig, 2 anhalten; CX = `struct fapi_timer` (`ms`, `sem` = Systemsemaphore aus DosCreateSem, `ht` Kennung zurück). Bei Ablauf wird die Semaphore freigegeben; höchstens 16 Zeitgeber, sie enden mit dem Prozess |
-| 111 | VioWin (6.6) (intern) | Textsitzung im Fenster der GUI: BX = 0 `VW_INFO` (DX = `struct fapi_viowin`: Zeilen, Cursor, Grafik, Fokus, Vollbild, Task, Titel), 1 `VW_GETBUF` -> Selektor auf den Textpuffer, 2 `VW_FOCUS` (CX = Sitzung \| 8000h: Tasten an die Sitzung, ohne: zurück, 7FFFh: von jeder Sitzung zurück an die GUI), 3 `VW_FULL` Vollbild, 4 `VW_FONT` (4096 Byte 8x16-Zeichensatz der Codepage nach DX), 5 `VW_MOUSE` (Maus im Fenster: CX = Sitzung \| Tasten << 8, DX = Zeile << 8 \| Spalte), 6 `VW_LINES` (6.8: DX = 43 oder 50 Zeilen, der Inhalt bleibt), 7 `VW_FRONT` (6.8: Sitzung des Aufrufers nach vorn), 8 `VW_OVER` (6.8: Sitzung des Aufrufers als Mischbild vor eine DOS-Box, CX = Task der Box \| 8000h an, ohne: aus), 9 `VW_GFX` (6.8: Grafik einer Box lesen, DX = `struct fapi_viogfx`), beide `docs/REELMAGIC.md`, 10 `VW_KEY` (6.9: Taste in die Sitzung, DX = Zeichen \| Scancode << 8, `VW_BREAK` = Strg+C, `FAPI_ERR_AGAIN` = voll), 11 `VW_SNAP` (6.9: Bildschirm am Stück, DX = `struct fapi_viosnap`), beide `docs/SSH-SERVER.md`. Die Fernzeiger in `VW_GFX` und `VW_SNAP` müssen auf Speicher des Programms zeigen, sonst `FAPI_ERROR` (Prüfung `tests/box/gfxt.c`). Die Sitzung startet DosExecPgm mit `EXEC_WINDOW` (4, -> 8000h \| Sitzung); nur ihr Wirt darf sie bedienen |
+| 111 | VioWin (6.6) (intern) | Textsitzung im Fenster der GUI: BX = 0 `VW_INFO` (DX = `struct fapi_viowin`: Zeilen, Cursor, Grafik, Fokus, Vollbild, Task, Titel), 1 `VW_GETBUF` -> Selektor auf den Textpuffer, 2 `VW_FOCUS` (CX = Sitzung \| 8000h: Tasten an die Sitzung, ohne: zurück, 7FFFh: von jeder Sitzung zurück an die GUI), 3 `VW_FULL` Vollbild, 4 `VW_FONT` (4096 Byte 8x16-Zeichensatz der Codepage nach DX), 5 `VW_MOUSE` (Maus im Fenster: CX = Sitzung \| Tasten << 8, DX = Zeile << 8 \| Spalte), 6 `VW_LINES` (6.8: DX = 43 oder 50 Zeilen, der Inhalt bleibt), 7 `VW_FRONT` (6.8: Sitzung des Aufrufers nach vorn), 8 `VW_OVER` (6.8: Sitzung des Aufrufers als Mischbild vor eine DOS-Box, CX = Task der Box \| 8000h an, ohne: aus), 9 `VW_GFX` (6.8: Grafik einer Box lesen, DX = `struct fapi_viogfx`), beide `docs/REELMAGIC.md`, 10 `VW_KEY` (6.9: Taste in die Sitzung, DX = Zeichen \| Scancode << 8, `VW_BREAK` = Strg+C, `FAPI_ERR_AGAIN` = voll), 11 `VW_SNAP` (6.9: Bildschirm am Stück, DX = `struct fapi_viosnap`), beide `docs/SSH-SERVER.md`, 12 `VW_GSTAT` (6.10: geänderte Seiten der Box-Grafik, DX = `struct fapi_viogst`, löscht die Merker), 13 `VW_GMOUSE` (6.10: wie `VW_MOUSE` für eine Box in Grafik, DX = `struct fapi_viogmou`, 640 x 200). Die Fernzeiger in `VW_GFX` und `VW_SNAP` müssen auf Speicher des Programms zeigen, sonst `FAPI_ERROR` (Prüfung `tests/box/gfxt.c`). Die Sitzung startet DosExecPgm mit `EXEC_WINDOW` (4, -> 8000h \| Sitzung); nur ihr Wirt darf sie bedienen |
 | 112 | DosPower (6.6) | Energieverwaltung über APM (POWER.EXE): BX = 0 `PWR_QUERY` (CX = `struct fapi_power`, DX = Größe: Version, verbunden/aus/befolgt/Anforderung offen, Netz, Akku, Ladestand, Restminuten, Schlafphasen, Dauer der letzten, letztes BIOS-Ereignis, Treiber ohne Wiederaufnahme); 1 `PWR_STANDBY`, 2 `PWR_SUSPEND` → kehrt nach dem Aufwachen mit 0 zurück, FAPI_ERR_DENIED (kein APM, `APM=OFF`), FAPI_ERR_NOTREADY (BIOS lehnt ab), FAPI_ERR_INUSE; 3 `PWR_EVENTS` (CX = 1/0) Anforderungen des BIOS befolgen/abweisen |
 | 113 | DosDevIOCtl (6.6) | Anforderung an einen geladenen Treiber (wie DosDevIOCtl in OS/2): BX = `struct fapi_devioctl` (Treibername wie `VIOSER.SYS`, Endung darf fehlen; `fn`, `len`, `buf` = Puffer im eigenen DS) → der Treiber bekommt `DRV_IOCTL` (10) mit `struct drv_ioc`, `len` kommt zurück; FAPI_ERR_NOTREADY (Treiber: nicht bereit), FAPI_ERROR (kein solcher Treiber, IFS-Modul, Befehl unbekannt). Erster Nutzer: VIOSER.SYS (`VSER_*` in `fapi_abi.h`), dazu VIOBAL.SYS und die Grafik-DDI: Name `DISPLAY$` = der mit `DH_GFXREG` angemeldete Grafiktreiber (MGA.SYS, W32.SYS, CIRRUS.SYS; `DDI_*`, früher `MGA_*`, `docs/DDI.md`) |
 | 114 | DosCdAudio (6.6) | CD-Audio (`FAPI_CDAUDIO`): BX = Laufwerk, CX = `CDA_TOC` 0 / `CDA_PLAY` 1 (a = erster Block, b = Ende ausschließlich) / `CDA_PAUSE` 2 / `CDA_RESUME` 3 / `CDA_STOP` 4 / `CDA_STATUS` 5 / `CDA_CLOSE` 6 (Lade einziehen), DX = `struct fapi_cdaudio` (a, b, Länge, Puffer im DS); TOC = Antwort von READ TOC (Format 0, LBA, Länge aus den Spuren), STATUS = 16 Byte Unterkanal Q (Byte 1 Audiozustand 11h spielt, 12h Pause, 13h fertig, Byte 6 Spur, 8–11 absolute, 12–15 relative Stelle) → 0, FAPI_ERR_NOTREADY (keine CD), FAPI_ERR_DENIED (kein CD-Laufwerk oder Treiber ohne `DRV_CDAUDIO`) |
@@ -2752,6 +2804,7 @@ Fehlerwerten und Beispielen: `docs/FAPI-REFERENZ.md`.
 | 117 | DosCWait (6.7) | `FAPI_CWAIT` 75h, auf ein Kind warten (wie OS/2): BX = `struct fapi_cwait` (`pid` 0 = irgendeins, sonst PID; zurück `pid` und `rcab` = Rückgabewert, Bit 8 vom System abgebrochen), CX = 0 warten / `CW_NOWAIT` 1 → 0, FAPI_ERR_AGAIN (läuft noch), FAPI_ERR_INTR, FAPI_ERROR (kein solches Kind). Nur Kinder aus `DosExecPgm` mit `EXEC_BG`/`EXEC_DETACH` \| `EXEC_PID`; ohne Kernelsperre |
 | 118 | DosHardLink/DosSymLink/DosReadLink/DosLinkCaps (6.8) | `FAPI_LINK` 76h, Links auf ext2/ext3: BX = `LNK_HARD` 1 (CX = vorhandene Datei, DX = neuer Name) / `LNK_SYM` 2 (CX = Ziel, relativ zum Ort des Links oder absolut auf demselben Laufwerk, DX = neuer Name) / `LNK_READ` 3 (CX = Link, DX = Puffer `FAPI_PATHLEN` → Ziel) / `LNK_CAPS` 4 (CX = Pfad → Bits `LNKC_HARD` 1, `LNKC_SYM` 2: was sich dort anlegen lässt). DosFindEntry meldet Links mit `DIRA_LINK` (40h). Einzelheiten `docs/EXT-SCHREIBEN.md` „Links“ |
 | 119 | DosBufReset (6.8) | `FAPI_BUFRESET` 77h, Geschriebenes auf den Datenträger (wie OS/2): BX = Handle oder `BUFR_ALL` FFFFh (alle Dateien des Programms) → 0, FAPI_ERR_WRITE (FFF0h: seit dem Öffnen oder der letzten Meldung ging etwas verloren), FAPI_ERROR (kein Handle). BX = `BUFR_COUNT` FFFEh: alles schreiben → Zähler aller Schreibfehler, für Dateien, die schon geschlossen sind (vorher und nachher fragen, so macht es XCOPY). BX = `BUFR_LAST` FFFDh (Oberfläche): ohne zu schreiben → Laufwerk + 1 des letzten Schreibfehlers, 0 = keiner. DosWrite und DosClose melden FAPI_ERR_WRITE ebenso, `docs/KERNEL.md` „Schreibfehler“ |
+| 120 | DosSetFilePtrL (6.10) | `FAPI_SEEKL` 78h, wie DosSeek mit 64 Bit: BX = Handle, CX = zwei `unsigned long` (unten, oben), DX = 0 ab Anfang, 1 ab hier, 2 ab Ende (Abstand mit Vorzeichen); die neue Stelle steht danach dort, hinter dem Ende das Ende. DosRead liest ab dort und zählt über 4 GB weiter. Dateien über 4 GB kennt nur das Netzlaufwerk, nur lesend (DosWrite → FAPI_ERR_FULL); nennt ein Dateisystem die echte Größe nicht → FAPI_ERROR |
 | 106 | DosMakeNmPipe/DosConnectNmPipe/DosDisConnectNmPipe/DosPeekNmPipe/DosWaitNmPipe/DosTransactNmPipe/DosCallNmPipe/DosQNmPipeState | Named Pipes (6.5, wie OS/2 1.x): BX = 0 Instanz anlegen (CX = `\PIPE\name`, DX = 1 Nachrichtenbetrieb) -> Handle, 1 auf einen Kunden warten, 2 Kunden abhängen, 3 nachsehen (DX = `struct fapi_nppeek`: Daten, Füllstand, Zustand), 4 warten, bis eine Instanz lauscht (DX = Zeiger auf Frist in ms), 5 Nachricht hin und Antwort zurück (DX = `struct fapi_nptrans`), 6 dasselbe mit Öffnen und Schließen (CX = Name, DX = `struct fapi_npcall`), 7 (6.8) Betriebsart setzen und alles über die Instanz abfragen (DX = `struct fapi_npstate`: nicht warten, Nachrichten als Bytestrom lesen, Vorgabefrist, Seite, Instanzen, Zustand). Seit 6.8 bei 0 außerdem DX \| 2 nur zum Diener, \| 4 nur zum Kunden, Bits 8–15 Höchstzahl der Instanzen. Der Kunde öffnet den Namen mit DosOpen; Lesen, Schreiben, Schließen wie bei Dateien. 8 Instanzen, 2 KB je Richtung |
 | 84 | DosProc         | BX = 0 (`PROC_INFO`): CX = Tasknummer → `struct fapi_proc` bei DX (Zustand, Art FAPI/DOS-Box/ruhende Box, Sitzung, Aufrufer, Merker eigener/geschützt, Größe, Name, Anfang der Befehlszeile), Fehler hinter dem letzten Platz; BX = 1 (`PROC_KILL`): Task CX beenden (Rückgabewert 255 wie Strg+C) → FAPI_ERR_DENIED für den eigenen Task, seine Aufrufer und die Shell der ersten Sitzung BX = 3 (`PROC_INFO3`, 6.5/5.6, MEM /C): wie PROC_INFO2, dahinter `code_kb`, `data_kb`, `alloc_kb`, `nseg` und `shared` (mit wie vielen Tasks der Code geteilt ist) aus der LDT des Programms, bei einer DOS-Box ihre Seiten im Speicher in `alloc_kb` und `kb` (6.9); BX = 6 (`PROC_FILES`, 6.8, LSOF): CX = Prozess oder FFFFh (alle, zuletzt der Kernel), DX = `struct fapi_ofile`, `next` anfangs 0: je Aufruf ein offenes Handle oder aktuelles Verzeichnis, Fehler hinter dem letzten |
 | 78 | VioSetAnsi      | BX = 1 an, 0 aus, 2 abfragen → bisheriger Zustand; ANSI-Folgen (ESC[…H/f/A–D/s/u/J/K/m) in der TTY-Ausgabe der eigenen Sitzung, wie OS/2 |
@@ -2896,7 +2949,10 @@ DMA-Puffer; meldet der Treiber beim INIT in `count` neben der
 Höchstzahl je READ (Bits 0–5) das Bit `DRV_CNT_WMULTI` (40h, seit 6.6),
 nimmt WRITE ebenso `count` Blöcke – IDE.SYS und AHA154X.SYS; die
 Auslagerung schreibt dann eine Seite in einem Auftrag, der Platten-Cache
-seit 6.7 bis 16 Sektoren; mit `DRV_CNT_CDRUN`, 80h, liest der Kernel CDs zu
+seit 6.7 bis 16 Sektoren, seit 6.10 bis 64 (32 KB, ab 16 MB RAM), wenn der
+Treiber `DRV_BIGCNT` in `lba` meldet: MPTSCSI, PVSCSI, MEGASAS, NVME, VIOSCSI,
+VIOBLK, AHCI, IDE, AHA154X, AIC7XXX, BUSLOGIC, NCR8XX, USBSTOR; auf Wechselplatten schreibt FAT
+sofort, aber ebenso am Stück; mit `DRV_CNT_CDRUN`, 80h, liest der Kernel CDs zu
 32 KB je Befehl – IDE, AIC7XXX, seit 6.7 AHA154X) und `DRV_FLUSH` (Schreib-Cache der Platten leeren: IDE
 `FLUSH CACHE`, SCSI `SYNCHRONIZE CACHE`).
 
@@ -3269,10 +3325,11 @@ maßgeblich sind die Listen in build.sh):
 | 6 `atdos-fd6.img` | seit 23.12.2026 (Platz für die englischen Texte): PROGMAN, BACKUP/RESTORE, Domänenanmeldung (LOGON, KINIT), DIG, COREFONT, Systemklänge, seit 6.9 SNTP und UPTIME; seit 6.8 WIN16.DLL, seit 6.9 W16PROC |
 | 7 `atdos-fd7.img` | seit 26.12.2026 (6.8, die anderen waren voll): Zubehör der Oberfläche – WRITE, RECORDER, CALENDAR, TERMINAL, CHARMAP, SOL, CLIPBRD, PACKAGER, CTLMIDI, CTLAWE, die Hilfe ATDOSDE.HLP/ATDOSEN.HLP; dazu DISKMAN und DEVMGR, seit 6.10 `VMTOOLS.SYS` und `VMTOOLS.EXE` |
 | 8 `atdos-fd8.img` | seit 29.12.2026 (6.9, die anderen waren voll): `S3.SYS` und `S3.GDR` für die älteren S3-Karten, `VMSVGA.SYS`, `TDFX.SYS` und `TDFX.GDR` für 3dfx; von den anderen herüber, damit dort wieder Platz ist: Ton und Medien (PLAY, MIXER, SOUNDREC, CDPLAYER, MEDIA, CODECS, CTLCODEC, die Dekoder), SSH-Server, CURL, TCPDUMP, WHOIS, NC, WATCH, POPUP, DOMJOIN, GPUPDATE, Kartei, Reversi, Minesweeper; Neues hierher |
-| `\DISK9` | keine Diskette, nur auf der Setup-CD (6.10, 31.12.2026): die Bild- und Tondekoder aus libavcodec und die Leser für MP4, MKV, FLV, TS, WMV, Ogg, RealMedia und MXF (rund 8 MB, `docs/CODEC-AVV.md`); SETUP kopiert sie ab 486 mit Koprozessor und genug Platz |
+| `\DISK9` | keine Diskette, nur auf der Setup-CD (6.10, 31.12.2026): die Bild- und Tondekoder aus libavcodec und die Leser für MP4, MKV, FLV, TS, WMV, Ogg, RealMedia, MXF, APE und Musepack (rund 8 MB, `docs/CODEC-AVV.md`); SETUP kopiert sie ab 486 mit Koprozessor und genug Platz |
 
 In der 6.10 umgezogen, weil `ATDOS.SYS` und die Medienteile wuchsen: `TREE.EXE`
-auf Diskette 2, `WHOIS.EXE` auf 7 (mit `VMTOOLS` auf 5), `AVI.RDR` auf 4.
+auf Diskette 2, `WHOIS.EXE` auf 7 (mit `VMTOOLS` auf 5), `AVI.RDR` auf 4,
+`TOP.EXE` auf 4 (`TCPIP.SYS` und `SMBCLI.EXE` auf 5 wuchsen).
 
 Alle tragen im Stamm `SETUP.ID` (Nummer, belegte KB je Diskette –
 so viele Zahlen, wie es Disketten gibt; SETUP fragt sie der Reihe nach ab;
@@ -3418,7 +3475,9 @@ Ist schon ein AT-DOS da, wird es aktualisiert (seit 14.12.2026): in der
 `CONFIG.SYS` bleibt alles Eigene, nur die Treiberteile werden neu (alte
 Fassung `CONFIG.BAK`); `CONFIG.NEW` ist die frische Fassung der Diskette
 zum Vergleich (neue Schlüsselwörter), `AUTOEXEC.CMD` bleibt, die neue
-heißt `AUTOEXEC.NEW`. Eigene Treiberzeilen – aktiv und anders als die
+heißt `AUTOEXEC.NEW`. Seit 6.10 bleiben auch geänderte `FIREWALL.INI`,
+`HOSTS`, `DOSBOX.INI`, `LINUX.MAC` und die `CONFIG.SYS` der Box
+(`docs/SYSTEM-DATEN.md` „Eigene Einstellungen beim Aktualisieren“). Eigene Treiberzeilen – aktiv und anders als die
 Vorgabe in CONFIG.TXT, etwa mit Schaltern (`TCPIP.SYS /IP:…`,
 `NE2000.SYS /P:320`) oder ein von Hand eingeschalteter Treiber – bleiben
 beim Aktualisieren an, mit ihren Schaltern; Vorgabezeilen entscheidet

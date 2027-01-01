@@ -20,7 +20,7 @@ wie die Teile zusammenhängen, was fertig ist und wie geprüft wird.
 | Dateileser AVI | `codec/rd/avi.c` → `AVI.RDR` | fertig, QEMU |
 | AC-3 | `codec/av/` → `AV.COD` | fertig, QEMU und 86Box (`docs/CODEC-AV.md`) |
 | Bilddekoder aus libavcodec (H.264, HEVC, VP9, MPEG-2/4 …) | `codec/avv/` → `AV….COD`, nur Setup-CD | fertig, QEMU und 86Box (`docs/CODEC-AVV.md`) |
-| Dateileser FLV, TS/M2TS, WMV/ASF, Ogg/OGM, RealMedia, MXF; MPEG-2 in `mpeg.c` | `codec/rd/flv.c`, `ts.c`, `asf.c`, `ogv.c`, `rm.c`, `mxf.c`, nur Setup-CD | fertig, QEMU |
+| Dateileser FLV, TS/M2TS, WMV/ASF, Ogg/OGM, RealMedia, MXF, APE/Musepack; MPEG-2 in `mpeg.c` | `codec/rd/flv.c`, `ts.c`, `asf.c`, `ogv.c`, `rm.c`, `mxf.c`, `apempc.c`, nur Setup-CD | fertig, QEMU |
 | Tondekoder aus libavcodec (DTS, TrueHD, WavPack, RealAudio …) | `codec/avv/sndblk.c` → `AVSND*.COD`, nur Setup-CD | fertig, QEMU |
 | Dateileser MP4/MOV und MKV/WebM | `codec/rd/mp4.c`, `mkv.c` → `MP4.RDR`, `MKV.RDR` | fertig, QEMU |
 | Vorschaubilder im Datei-Manager | `apps/task_thumb.c` → `THUMB.EXE`, `apps/task_winfile.c` | fertig, QEMU und 86Box |
@@ -168,19 +168,21 @@ anderer Prozess ohne Kopie zeichnen kann.
     md_open  md_play  md_pause  md_seek (ms)  md_goto (Bild)  md_step (+-n)
     md_poll  md_ms    md_format (Bildschirm umgestellt)  md_tctext  md_tcframe
 
-Vier Threads, solange der Film läuft:
+Fünf Threads, solange der Film läuft:
 
 | Thread | Arbeit |
 |---|---|
-| Leser | liest voraus und verteilt die Stücke auf die Spuren (Bild 128 KB, Ton 48 KB) |
-| Bild | dekodiert, rechnet um, zeigt zur rechten Zeit; zwei Bilder voraus |
+| Leser | liest voraus und verteilt die Stücke auf die Spuren (siehe „Der Ton geht vor“) |
+| Dekoder | dekodiert und rechnet um, zwei Bilder umgerechnet, mit `CF_AHEAD` bis zu sechs fertige im Dekoder |
+| Bild | zeigt zur rechten Zeit, mit Vorrang |
 | Ton | dekodiert in einen Ring von 64 KB |
 | Karte | schreibt den Ring in die Soundkarte (zeitkritisch) |
 
 - **Uhr**: was die Soundkarte gespielt hat; ohne Ton oder nach dessen Ende die
   Uhr des Rechners. Ein Programm kann eine eigene einsetzen (`clock`), damit ein
   Takt von außen später dazukommen kann; gebaut ist keiner.
-- **Zu langsam**: ab 60 ms Rückstand fallen B-Bilder weg, ab 1,5 s alles bis zum
+- **Zu langsam**: ab 60 ms Rückstand fallen B-Bilder weg, auf die sich keines
+  bezieht, ab 0,5 s alle B-Bilder, ab 3 s (ohne `CF_AHEAD` 1,5 s) alles bis zum
   nächsten I-Bild. Viermal je Sekunde kommt trotzdem ein Bild, der Ton läuft durch.
 - **Pause** beendet nur den Ton. Leser und Bild bleiben stehen, deshalb kommen
   Einzelbilder vorwärts sofort; rückwärts ist es ein Sprung.
@@ -282,6 +284,73 @@ verlangt ist. Vorher waren es zwei bis drei kleine Zugriffe je Paket, und am
 Netzlaufwerk kostet jeder einen ganzen Hin- und Rückweg: bei etwa 6 ms fehlten
 von 42 s Ton 19 s, jetzt nichts mehr (86Box, Pentium II 233, Video-CD-Film,
 signiertes SMB).
+
+`MP4.RDR`, `MKV.RDR` und `TS.RDR` (`RD_BIG`) gehen seit 01.01.2027 weiter: Sie lesen
+nur glatte Stücke von 16 KB. SMBCLI hat erst dann die nächsten bis zu zwölf schon
+unterwegs (`docs/NETZWERK.md` „Netzlaufwerke an schnellen Leitungen“), wenn
+lückenlos in genau dieser Größe gelesen wird; vorher wartete jeder Zugriff eine
+volle Laufzeit, und der Film blieb auch bei schneller Leitung hängen.
+
+- `MP4.RDR` hält drei Stücke zugleich (`RDSLOTS`: Bild, Ton, Tabellen) und liest in
+  der Reihenfolge der Datei, solange der Ton Vorrat hat (`inorder`). Erst wenn die
+  Bibliothek `now` nennt, geht der Ton voraus.
+- Ein Film von zwei Minuten in MP4: 2.431 statt 12.966 Zugriffe, davon 687 statt
+  12.438 mit Sprung. Eine MKV von 145 MB: 2 Sprünge statt 7.106.
+
+QEMU, SMB mit 8 bis 20 ms Laufzeit, MP4 mit 1,7 Mbit/s: vorher 360 Tonlücken und
+Bild 575, wo jetzt Bild 1036 steht, mit einer kurzen Lücke am Anfang; auch Pausen
+von 0,8 s überbrückt der Vorrat. MKV mit 48 Mbit/s und sieben Spuren, 4 bis 10 ms:
+624 statt 55 Bilder in derselben Zeit.
+
+### Der Ton geht vor
+
+MP4-Dateien legen Bild und Ton oft sekundenweise hintereinander ab. Bei HD ist
+ein solches Stück Bild über 1 MB groß; bis es in der Warteschlange ist, kam der
+Ton dahinter zu spät oder galt sogar als zu Ende. Seit 01.01.2027:
+
+- Der Vorrat für Bilder fasst 2 MB statt 1 MB, ab 640×480 werden 1,5 MB
+  vorausgelesen.
+- `MP4.RDR` merkt, wenn mehr als 128 KB Bild am Stück kommen, und liest den Ton
+  dann zwei Sekunden voraus (`order`).
+- Die Bibliothek nennt dem Leser die Stelle der Wiedergabe (`now` in `struct
+  rdr_req`). Liefert das Laufwerk weniger, als der Film braucht, lässt `MP4.RDR`
+  Bilder bis zu einem I-Bild aus, das noch rechtzeitig kommt (`late`). Der Film
+  steht dann kurz, der Ton läuft durch.
+- Kommt der Dekoder nicht nach, der Vorrat ist voll und der Ton geht aus,
+  lässt die Bibliothek bis zum nächsten I-Bild weg (`keyskip`).
+
+QEMU, MPEG-4 mit AAC, Ton in der Aufnahme gemessen: 9 und 14 Mbit/s von der
+Platte hörten vorher nach 1,4 s auf, jetzt läuft der Ton bis zum Ende. 3 Mbit/s
+in Stücken von einer Sekunde von einem gebremsten Netzlaufwerk (SMB, rund 250
+KB/s): vorher 29 Tonlücken von rund 0,8 s, eine je Sekunde, jetzt keine.
+Grenze: Liegen Bild und Ton fein verschachtelt, hilft das Auslassen nicht, weil
+der Ton nur mit dem Bild zusammen vom Laufwerk kommt; ist es zu langsam, setzt
+der Ton weiter aus. Die anderen Dateileser kennen `now` noch nicht. `now` nennt die Bibliothek nur,
+wenn vom Ton weniger als 12 KB da sind. Geht ihm trotz Platz der Vorrat aus,
+wartet der Dekoder bis 50 ms je Bild, damit Leser und Netz zum Zug kommen.
+
+**Ende oder nur leer?** (01.01.2027) Läuft die Schlange der einen Spur über,
+während die andere leer ist, ist eine Datei mit weit auseinander liegenden Spuren so
+nicht zu spielen; die leere Spur gilt dann als zu Ende. Bis Build 3550 geschah das
+sofort. In einer dunklen Szene nimmt der Dekoder aber Sekunden winziger Bilder auf
+einmal ab, und der Ton füllt seine Schlange: Ein UHD-Film hörte so nach 37 s auf.
+Ebenso endete der Ton, wenn ein Bild von mehreren MB die Schlange füllte und der
+Dekoder noch rechnete. Jetzt muss die volle Schlange zwei Sekunden lang
+stillstehen, und ein Dekoder mitten in einem Bild zählt nicht.
+
+Ist der Vorrat für Bilder voll und fehlt Ton, liest die Bibliothek nur die
+Tonspur weiter. `MKV.RDR` und `ASF.RDR` übergehen die Bilder dazwischen und machen
+danach erst beim nächsten I-Bild weiter, sonst wären die folgenden grau.
+
+### Vollbild
+
+Ausgelassene Bilder beim Wechsel zwischen Fenster und Vollbild kommen fast alle
+aus dem Vollbild selbst, das Umschalten kostet ein bis drei (86Box, Pentium
+II/233, Millennium II, 1152×864 in True Color, Video-CD-Film): ein Bild zu
+zeichnen dauerte 65 ms. Seit 01.01.2027 gehen die gestreckten Zeilen gleich auf
+die Karte statt erst alle in den Schatten (`vid_out` in `gui/gdi.c`, nur wenn
+die Karte maßgeblich ist und `DDI_ROWS` kann); in gut 4 s Vollbild fehlen 50
+statt 71 Bilder.
 
 ## Prüfung
 

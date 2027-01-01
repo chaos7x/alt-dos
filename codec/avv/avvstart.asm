@@ -6,14 +6,14 @@ cpu 586
 section .head progbits alloc exec nowrite align=16
 extern codec_main, _end
 head:   db      "ATCD"
-        dw      105h, headend - head
+        dw      106h, headend - head
         dd      entry
 %ifdef AV_SND
         dd      AV_WORK, STACK, 4608, 0x5000
         dw      13h, 686                ; CF_FPU, CF_PACKET, CF_ONE
 %else
         dd      AV_WORK, STACK, 0, 0x1000
-        dw      33h, 686                ; CF_FPU, CF_PACKET, CF_ONE, CF_VIDEO
+        dw      73h, 686                ; CF_FPU, CF_PACKET, CF_ONE, CF_VIDEO, CF_AHEAD
 %endif
 n1:     db      AV_NAME
         times   16 - ($ - n1) db 0

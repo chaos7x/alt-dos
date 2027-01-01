@@ -596,6 +596,30 @@ unsigned long groesse(unsigned h)
 }
 ```
 
+### DosSetFilePtrL
+
+`78h` · ab 6.10
+
+- `r = DosSetFilePtrL(h, pos2, how)`: wie `DosSeek`, aber mit 64 Bit: `pos2`
+  zeigt auf zwei `unsigned long`, unten und oben. `how` 0 zählt ab dem Anfang,
+  1 ab der jetzigen Stelle, 2 ab dem Ende (Abstand mit Vorzeichen).
+
+Die neue Stelle steht danach in `pos2`, hinter dem Ende ist es das Ende; mit
+`how` 2 und Abstand 0 bekommt man also die Größe. `DosRead` liest ab dort und
+zählt über 4 GB weiter. Unter 4 GB geht der Aufruf auf jedem Laufwerk, darüber
+nur auf Netzlaufwerken und nur lesend (`DosWrite` liefert `FAPI_ERR_FULL`).
+`FAPI_ERROR`: keine Datei, eine Stelle vor dem Anfang, oder die Datei ist
+größer, als ihr Dateisystem nennen kann. `DosSeek` bleibt bei 32 Bit und sieht
+von einer größeren Datei die ersten 4 GB.
+
+```c
+int groesse(unsigned h, unsigned long *g)       /* g[0] unten, g[1] oben */
+{
+    g[0] = g[1] = 0;
+    return !DosSetFilePtrL(h, g, 2);
+}
+```
+
 ### DosNewSize
 
 `52h` · ab 5.1 / 6.0
@@ -1867,6 +1891,8 @@ Sockets sind Handles: `DosRead`, `DosWrite` und `DosClose` gehen auch.
 | `NET_SOCKLIST` | `fapi_sockinfo` | Socket Nummer `idx` |
 | `NET_NEIGH` | `fapi_neigh` | Eintrag `idx` des ARP-Speichers (ab 5.6 / 6.4) |
 | `NET_FWCTL` | `fapi_fwctl` | Firewall lesen und einstellen |
+| `NET_STATS` | `fapi_netstat` | Zähler des Stapels seit dem Laden; `size` vorgeben, `n` sagt, wie viele da sind, Nummern `NST_*` (ab 6.10) |
+| `NET_TCPINFO` | `fapi_tcpinfo` | Inneres der TCP-Verbindung Nummer `idx`: Fenster, Laufzeit in ms, Wiederholungen; `state` 0 = keine (ab 6.10) |
 
 `timeout` 0 beim Empfangen und Annehmen nimmt die Vorgabe des Sockets
 (`SO_RCVTIMEO`), ab Werk ohne Ende. Bei `NET_SELECT` heißt 0 nur nachsehen

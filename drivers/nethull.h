@@ -21,6 +21,8 @@
  *   HULL_MODE()          statt X(mode)(&card)
  *   HULL_OFF()           nach X(stop), wenn der Treiber geht
  *   HULL_READY()         am Ende von init
+ *   HULL_CORK            die Karte kann Rahmen sammeln (cork, X(push), NC_CORK)
+ *   HULL_10G             die Karte meldet auch 10 Gbit (NC_LINK 255)
  *   HULL_NOLINK          die Karte kennt die Verbindung nicht
  *   HULL_BUFSZ           Puffergroesse, wenn nicht NR_BUFSZ
  *   HULL_WHERE(p)        Registeradresse in der Startmeldung, wenn es keine
@@ -53,7 +55,7 @@ static unsigned irq_on;
 static struct net_reg reg;
 static struct net_pkt rp;               /* DS, nicht Stapel (SS != DS)     */
 static struct net_stats st;
-static char line[100];
+static char line[160];                  /* 100 liefen mit /NOIRQ ueber      */
 
 static unsigned irq_off(void);
 #pragma aux irq_off = "pushf" "pop ax" "cli" __value [__ax];
@@ -162,6 +164,16 @@ static unsigned card_ctl(void __far *v)
 #endif
         irq_restore(f);
         return 0;
+#ifdef HULL_CORK
+    case NC_CORK:
+        card.cork = (uint8_t)c->arg;
+        if (!card.cork) {
+            f = irq_off();
+            X(push)(&card);
+            irq_restore(f);
+        }
+        return 0;
+#endif
     case NC_POLL:
         if (!irq_on)
             card_irq(0);
@@ -171,11 +183,14 @@ static unsigned card_ctl(void __far *v)
         X(count)(&card);
         st.rx_ok = card.r.rx_ok - st.rx_drop;
         st.tx_ok = card.r.tx_ok;
-        st.rx_err = card.r.rx_err + card.r.rx_miss;
+        st.rx_err = card.r.rx_err;
         st.tx_err = card.r.tx_err;
         st.tx_coll = card.r.tx_coll;
-        irq_restore(f);
+        /* ohne Puffer verloren zaehlt als verworfen, wie in /proc/net/dev */
+        st.rx_drop += card.r.rx_miss;
         fmove(MK_FP(c->sel, c->off), &st, sizeof(st));
+        st.rx_drop -= card.r.rx_miss;
+        irq_restore(f);
         return 0;
     }
     return 1;
@@ -254,7 +269,11 @@ static void init(void)
     reg.version = 1;
     reg.size = sizeof(reg);
     reg.mtu = 1500;
+#ifdef HULL_CORK
+    reg.features = NF_ALLMULTI | NF_CORK;
+#else
     reg.features = NF_ALLMULTI;
+#endif
     reg.send_off = fent(0, card_send);
     reg.ctl_off = fent(1, card_ctl);
     scat(reg.name, HULL_NAME);
@@ -305,7 +324,11 @@ static void init(void)
 #ifndef HULL_NOLINK
     k = X(link)(&card);
     p = scat(p, !(k & 1) ? ", kein Kabel" : k < 0x0A00 ? ", 10 Mbit" :
-                k < 0x6400 ? ", 100 Mbit" : ", 1 Gbit");
+                k < 0x6400 ? ", 100 Mbit" :
+#ifdef HULL_10G
+                k >= 0xFF00U ? ", 10 Gbit" :
+#endif
+                ", 1 Gbit");
 #endif
     p = scat(p, ", Karte ");
     *p++ = (char)('0' + ifc);

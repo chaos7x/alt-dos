@@ -17,7 +17,7 @@
  *
  * Gesucht wird ueber Ziele 0-15 und je Ziel REPORT LUNS (Proxmox haengt
  * die Platten als LUNs an Ziel 0, QEMU von Hand als Ziele mit LUN 0).
- * SCSI-Teil wie NCR8XX.SYS: READ/WRITE(10) bis 16 Sektoren, CD 2048 Byte
+ * SCSI-Teil wie NCR8XX.SYS: READ/WRITE(10) bis 64 Sektoren, CD 2048 Byte
  * nur lesend, Wechselplatten mit DRV_MEDIA (Unit Attention = Wechsel),
  * EJECT, SYNCHRONIZE CACHE bei FLUSH.
  *
@@ -372,7 +372,8 @@ static void init(void)
         }
     }
     r->units = (unsigned char)nunits;
-    r->count = 16;                      /* Bloecke je READ(10)           */
+    r->count = 16 | DRV_CNT_WMULTI;     /* Bloecke je Auftrag            */
+    r->lba = DRV_BIGCNT;
     r->status = DRV_OK;
 }
 #pragma code_seg("_TEXT", "CODE")
@@ -382,7 +383,7 @@ static void xfer(int write)
     struct drv_req __far *r = REQ;
     unsigned u = r->unit;
     unsigned long l = r->lba, buf = r->buf_phys;
-    unsigned n = write || r->count == 0 ? 1 : r->count;
+    unsigned n = r->count == 0 ? 1 : r->count;
     int tries, rc = 0, spin = 0, busy = 0;
 
     if (u >= nunits) {
@@ -393,8 +394,12 @@ static void xfer(int write)
         r->status = DRV_ERR_WP;
         return;
     }
-    if (bsz[u] != 512 || n > 16)
-        n = bsz[u] != 512 ? 1 : 16;
+    if (bsz[u] != 512)
+        n = 1;
+    if (n > DRV_BIGCNT) {
+        r->status = DRV_ERR_IO;
+        return;
+    }
     for (tries = 0; tries < 3; tries++) {
         unsigned i;
         for (i = 0; i < 12; i++)

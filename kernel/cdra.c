@@ -27,6 +27,7 @@
 
 int __far kf_dev_read(int dev, unsigned long lba, unsigned n, unsigned long phys, unsigned sel);
 unsigned long __far kf_cd_blocks(int d);
+void __far kf_kseg_free(unsigned sel);
 void __far kf_klock_enter(void);
 void __far kf_klock_leave(void);
 extern unsigned char blk_nm[NBLK];
@@ -240,26 +241,80 @@ unsigned __far cd_dda(unsigned bx, unsigned hi, unsigned lo)
    eigenen 8-KB-Puffer, alle in den Cache, Sektor 0 nach DMABUF. Anlass
    PowerPoint 4 mit 4 MB: verworfene Codesegmente kamen bei 1-KB-Clustern
    in je einem Befehl je Cluster wieder (1725 Befehle je neuer Folie).
-   -> n gelesen, 0 = nicht hier (Puffer belegt/Fehler: wie bisher) */
-#define HD_N    16
+   -> n gelesen, 0 = nicht hier (Puffer belegt/Fehler: wie bisher)
 
-static unsigned hd_sel, hd_busy, hd_fail;
+   Seit 6.10 bis 64 Sektoren (32 KB) je Auftrag, lesend wie schreibend,
+   wenn der Treiber das meldet (DRV_BIGCNT) und 16 MB RAM da sind: in einer
+   VM kostet jeder Auftrag einen Uebergang zum Wirt und einen Interrupt.
+   Der groessere Puffer entsteht erst beim ersten solchen Auftrag; sonst
+   bleibt es bei 8 KB. */
+#define HD_N    16
+#define BIG_N   64
+#define BIG_RAM 15360                   /* KB                             */
+
+static unsigned hd_sel, hd_busy, hd_fail, hd_max;
 static unsigned long hd_lin;
+static unsigned char big_fail;
+static int bad_dev = -1;                /* hier scheiterte ein Auftrag: in */
+static unsigned long bad_lba, bad_end;  /* dem Stueck nur noch einzeln     */
+
+/* so viele Sektoren lohnt es sich, an dev am Stueck zu lesen */
+unsigned __far ra_max(int dev)
+{
+    int d = blk[dev].drv;
+    if (d < 0 || drv[d].maxcnt <= HD_N || big_fail || mem_ram_kb() < BIG_RAM)
+        return HD_N;
+    return drv[d].maxcnt < BIG_N ? drv[d].maxcnt : BIG_N;
+}
+
+/* Puffer *sel (*max Sektoren) gegen einen mit BIG_N tauschen; der Aufrufer
+   sorgt dafuer, dass ihn gerade niemand benutzt */
+static void big_buf(unsigned *sel, unsigned long *lin, unsigned *max)
+{
+    unsigned s;
+    unsigned long l;
+    if (big_fail || mem_ram_kb() < BIG_RAM)
+        return;
+    if (!(s = kseg_dma(BIG_N * 512U, &l))) {
+        big_fail = 1;
+        return;
+    }
+    if (*sel)
+        kf_kseg_free(*sel);
+    *sel = s;
+    *lin = l;
+    *max = BIG_N;
+}
 
 void __far kf_bc_fill(int dev, unsigned long lba, unsigned sel, unsigned off, int st);
 
 int __far hd_ra(int dev, unsigned long lba, unsigned n)
 {
     unsigned k;
-    if (!hd_sel && !hd_fail && !(hd_sel = kseg_dma(HD_N * 512U, &hd_lin)))
-        hd_fail = 1;
-    if (!hd_sel || hd_busy)
+    if (hd_busy || (dev == bad_dev && lba >= bad_lba && lba < bad_end))
+        return 0;                       /* sonst liefe um einen schlechten
+                                           Sektor jeder Auftrag noch einmal
+                                           durch alle Versuche des Treibers */
+    hd_busy = 1;
+    if (n > HD_N && hd_max < BIG_N)
+        big_buf(&hd_sel, &hd_lin, &hd_max);
+    if (!hd_sel && !hd_fail) {
+        hd_max = HD_N;
+        if (!(hd_sel = kseg_dma(HD_N * 512U, &hd_lin)))
+            hd_fail = 1;
+    }
+    if (!hd_sel) {
+        hd_busy = 0;
         return 0;
-    if (n > HD_N)
-        n = HD_N;
+    }
+    if (n > hd_max)
+        n = hd_max;
     hd_busy = 1;                        /* bis alles im Cache ist (bc_put
                                            kann beim Verdraengen schlafen) */
     if (kf_dev_read(dev, lba, n, hd_lin, hd_sel)) {
+        bad_dev = dev;
+        bad_lba = lba;
+        bad_end = lba + n;
         hd_busy = 0;
         return 0;
     }
@@ -291,7 +346,7 @@ int __far kf_cd_read(int d, unsigned long lba, unsigned sel, unsigned off)
 }
 
 /* ---- Platten-Cache am Stueck schreiben (6.7, 24.12.2026) ----------------
-   Bis WB_N auf der Platte benachbarte geaenderte Sektoren ab Sektor s des
+   Bis WB_N (BIG_N) auf der Platte benachbarte geaenderte Sektoren ab Sektor s des
    Blocks i in einen eigenen Puffer sammeln und mit einem Auftrag schreiben;
    vorher ging jeder Sektor (512 Byte) einzeln hinaus. Die Bloecke sind
    dabei belegt (ref Bit 7, wie in bc_wb), das Geaendert-Bit faellt vor dem
@@ -300,7 +355,7 @@ int __far kf_cd_read(int d, unsigned long lba, unsigned sel, unsigned off)
    in bc_ndirty herunter.
    -> geschriebene Sektoren, 0 = nichts (Puffer belegt, Fehler: alles wieder
    geaendert, bc_wb schreibt einzeln und meldet) */
-#define WB_N    16
+#define WB_N    16                      /* ohne DRV_BIGCNT                */
 
 static unsigned wb_sel, wb_busy, wb_fail, wb_max;
 static unsigned long wb_lin;
@@ -371,14 +426,16 @@ int __far bc_copy(int dev, unsigned long lba, unsigned b, unsigned sel,
     return (int)n;
 }
 
-int __far bc_gather(unsigned i, unsigned s, unsigned max)
+/* Schreibpuffer fuer max Sektoren -> so viele passen, 0 = belegt/keiner    */
+static unsigned wb_get(unsigned max)
 {
-    struct bce __far *e = BCE(i);
-    int dev = e->dev, r;
-    unsigned long lba = e->lba + s;
-    unsigned n, t, k, nb = 1, blk_i[WB_N / 4 + 1];
-    unsigned char bits[WB_N / 4 + 1];
-
+    if (wb_busy)
+        return 0;
+    if (max > WB_N && wb_max < BIG_N) {
+        wb_busy = 1;
+        big_buf(&wb_sel, &wb_lin, &wb_max);
+        wb_busy = 0;
+    }
     if (!wb_sel && !wb_fail) {
         wb_max = mem_ram_kb() < 4096 ? WB_N / 2 : WB_N;
         if (!(wb_sel = kseg_dma(wb_max * 512U, &wb_lin)))
@@ -386,8 +443,89 @@ int __far bc_gather(unsigned i, unsigned s, unsigned max)
     }
     if (!wb_sel || wb_busy)
         return 0;
-    if (max > wb_max)
-        max = wb_max;
+    return max > wb_max ? wb_max : max;
+}
+
+/* Wechselplatten (USB-Stick, ZIP; 6.10): Dateidaten sel:off, n ganze
+   Sektoren ab lba, sofort und am Stueck schreiben. Dort wird nichts
+   verzoegert (der Stick kann jederzeit weg sein), darum ging bis dahin jeder
+   Sektor einzeln hinaus. -> geschriebene Sektoren (auch weniger als n),
+   0 = bitte einzeln (kann der Treiber nicht, Puffer belegt, Fehler: dann
+   findet der Rufer den schlechten Sektor), -1 Fehler, -2 schreibgeschuetzt.
+   Gewechselt oder abgezogen ist endgueltig: ein zweiter Versuch traefe
+   vielleicht schon das naechste Medium */
+int __far kf_rem_write(int dev, unsigned long lba, unsigned n, unsigned long phys, unsigned sel);
+int __far rem_write(int dev, unsigned long lba, unsigned n, unsigned sel, unsigned off)
+{
+    unsigned k, i, lim = ra_max(dev);
+    int r;
+
+    if (blk[dev].drv < 0 || blk[dev].bsize != 512 || !(drv[blk[dev].drv].used & 4) ||
+        lba + n > blk[dev].blocks)
+        return 0;
+    if (lim > drv[blk[dev].drv].maxcnt)
+        lim = drv[blk[dev].drv].maxcnt;
+    n = wb_get(n > lim ? lim : n);
+    if (n < 2)
+        return 0;
+    wb_busy = 1;
+    far_copy(wb_sel, 0, sel, off, n << 9);
+    r = kf_rem_write(dev, lba, n, wb_lin, wb_sel);
+    for (k = 0; k < n; k++) {
+        if (r == DRV_OK)
+            kf_bc_fill(dev, lba + k, wb_sel, k << 9, 0);
+        else if (bc_n && (i = bc_find(dev, (lba + k) & ~3UL)) != BC_END)
+            BCE(i)->valid &= ~(1 << ((unsigned)(lba + k) & 3));  /* ungewiss */
+    }
+    wb_busy = 0;
+    return r == DRV_OK ? (int)n : r == DRV_ERR_WP ? -2 :
+           r == DRV_ERR_CHANGED || r == DRV_ERR_NOTREADY ? -1 : 0;
+}
+
+/* DosRead auf ein ganzes Laufwerk (kernel.c dasd_rw): len Byte, ganze Bloecke
+   ab lba, nach sel:off. Liest ein Programm der Reihe nach (seq; FORMAT und
+   CHKDSK /R, DISKCOPY), holt ein Auftrag gleich bis ra_max Sektoren voraus,
+   hoechstens bis ans Ende (left Bloecke, 6.10). Ein Fehler in so einem Stueck
+   trifft den Rufer erst beim schlechten Sektor selbst (blk_read_n)
+   -> gelesene Byte */
+unsigned __far dasd_read(int dev, unsigned long lba, unsigned len, unsigned long left,
+                         int seq, unsigned sel, unsigned off)
+{
+    unsigned bs = blk[dev].bsize, done = 0, n, lim = ra_max(dev);
+
+    if (!seq || lim <= HD_N || len < 4096)
+        lim = 1;
+    while (done < len && left) {
+        if ((n = bc_copy(dev, lba, 0, sel, off + done, left < 4 ? 512 : len - done, 0)) == 0) {
+            n = (len - done) / bs;
+            if (n < lim)
+                n = lim;
+            if (n > left)
+                n = (unsigned)left;
+            if (blk_read_n(dev, lba, n))
+                break;
+            far_copy(sel, off + done, DMABUF, 0, bs);
+            n = bs;
+        }
+        done += n;
+        n /= bs;
+        lba += n;
+        left -= n;
+    }
+    return done;
+}
+
+int __far bc_gather(unsigned i, unsigned s, unsigned max)
+{
+    struct bce __far *e = BCE(i);
+    int dev = e->dev, r;
+    unsigned long lba = e->lba + s;
+    unsigned n, t, k, nb = 1, blk_i[BIG_N / 4 + 1];
+    unsigned char bits[BIG_N / 4 + 1];
+
+    max = wb_get(max);
+    if (!max || !(BCE(i)->dirty & (1 << s)))
+        return 0;
     wb_busy = 1;
     blk_i[0] = i;
     bits[0] = 0;

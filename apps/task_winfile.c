@@ -201,6 +201,10 @@ static void fmtnum(char *d, DWORD v)
     static const DWORD p10[] = { 1000000000UL, 100000000UL, 10000000UL, 1000000UL,
                                  100000UL, 10000UL, 1000UL, 100UL, 10UL, 1UL };
     short i, any = 0, k = 0;
+    if (v == 0xFFFFFFFFUL) {                    /* mehr sagt der Eintrag nicht */
+        scopy(d, "> 4 GB", 8);
+        return;
+    }
     for (i = 0; i < 10; i++) {
         char c = '0';
         while (v >= p10[i]) { v -= p10[i]; c++; }
@@ -296,7 +300,7 @@ static short ext_is(const char *n, const char *list)
     return 0;
 }
 static const char progs[] = "EXE COM BAT CMD PIF";
-static const char docs[] = "TXT INI CFG LOG MAC C H ASM INC BAS PAS MD LST ME DOC SYS WRI WAV MID RMI AVI MP3 MP2 MPA M4A M4B MP4 AAC FLAC FLA OGG OGA OPUS OPU AIF AIFF AIFC WMA MPG MPEG MPE M1V DIVX MOV M4V MKV WEBM QT 3GP F4V MKA FLV TS M2TS MTS WMV ASF OGV OGM VOB M2V RM RMVB RA MXF CRD CLP TRM CAL REC HLP";
+static const char docs[] = "TXT INI CFG LOG MAC C H ASM INC BAS PAS MD LST ME DOC SYS WRI WAV MID RMI AVI MP3 MP2 MPA M4A M4B MP4 AAC FLAC FLA OGG OGA OPUS OPU AIF AIFF AIFC WMA MPG MPEG MPE M1V DIVX MOV M4V MKV WEBM QT 3GP F4V MKA FLV TS M2TS MTS WMV ASF OGV OGM VOB M2V RM RMVB RA MXF APE MPC CRD CLP TRM CAL REC HLP";
 
 /* Zuordnung: WIN.INI [Extensions] (Programm ^.ext), sonst eingebaut */
 static int assoc(const char *file, char *cmd, WORD n)
@@ -320,7 +324,7 @@ static int assoc(const char *file, char *cmd, WORD n)
     if (ext_is(file, docs)) {
         scopy(cmd, ext_is(file, "WAV MID RMI MP3 MP2 MPA M4A M4B MP4 AAC FLAC FLA OGG OGA OPUS OPU AIF AIFF AIFC WMA "
                                 "MPG MPEG MPE M1V AVI DIVX MOV M4V MKV WEBM QT 3GP F4V MKA "
-                                "FLV TS M2TS MTS WMV ASF OGV OGM VOB M2V RM RMVB RA MXF") ? "PLAYER.EXE" :
+                                "FLV TS M2TS MTS WMV ASF OGV OGM VOB M2V RM RMVB RA MXF APE MPC") ? "PLAYER.EXE" :
                    ext_is(file, "CRD") ? "CARDFILE.EXE" :
                    ext_is(file, "CLP") ? "CLIPBRD.EXE" :
                    ext_is(file, "TRM") ? "TERMINAL.EXE" :
@@ -377,6 +381,13 @@ static void status_inval(void)
     r.top = r.bottom - sbh;
     GuiInvalidateRect(hmain, &r, 1);
 }
+/* KB anhaengen, ab 10 Mio. in MB (grosse Platten: sonst zu breit) */
+static void add_kb(char *l, DWORD kb)
+{
+    short mb = kb >= 10000000UL;
+    fmtnum(l + slen(l), mb ? kb >> 10 : kb);
+    scat(l, mb ? " MB" : " KB", 100);
+}
 static void status_text(char *l, char *rt)
 {
     static DWORD fr[2];
@@ -390,32 +401,32 @@ static void status_text(char *l, char *rt)
     d = up(cwd[0]) - 'A';
     if (!FAPI_FAILED(DosFreeSpaceKB(d, fr))) {
         l[0] = up(cwd[0]); l[1] = ':'; l[2] = ' '; l[3] = 0;
-        fmtnum(l + 3, fr[1]);
-        scat(l, " KB", 100);
+        add_kb(l, fr[1]);
         /* CD-Laufwerke am IDE melden keine Groesse (FFFFFFFFh) */
         if (!FAPI_FAILED(DosQFSInfo(d, &fs)) && fs.sectors && fs.sectors != 0xFFFFFFFFUL) {
             DWORD kb = fs.bsize == 2048 ? fs.sectors << 1 : fs.sectors >> 1;
             scat(l, " von ", 100);
-            fmtnum(l + slen(l), kb);
-            scat(l, " KB", 100);
+            add_kb(l, kb);
         }
         scat(l, " frei", 100);
     }
     sel = GuiGetFocus() != htree;
     if (sel) {                                  /* Auswahl der Liste     */
         for (i = 0; i < nent; i++)
-            if (de[i].sel && de[i].attr != UPDIR) { n++; sum += de[i].size; }
+            if (de[i].sel && de[i].attr != UPDIR) { n++; sum = de[i].size > ~sum ? 0xFFFFFFFFUL : sum + de[i].size; }
         if (!n)
             sel = 0;
     }
     if (!sel) {
         for (i = 0; i < nent; i++)
-            if (de[i].attr != UPDIR) { n++; sum += de[i].size; }
+            if (de[i].attr != UPDIR) { n++; sum = de[i].size > ~sum ? 0xFFFFFFFFUL : sum + de[i].size; }
         scopy(rt, "Insgesamt ", 100);
     }
     utoa_(rt + slen(rt), n);
     scat(rt, " Datei(en) (", 100);
-    if (sum >= 10240UL) {
+    if (sum == 0xFFFFFFFFUL)
+        scat(rt, "> 4 GB)", 100);
+    else if (sum >= 10240UL) {
         fmtnum(rt + slen(rt), (sum + 1023) >> 10);
         scat(rt, " KB)", 100);
     } else {
@@ -3969,16 +3980,21 @@ static void frame_paint(HWND h)
         static char l[100], rt[100];
         struct dw *ow = W;
         RECT s;
+        short m, w;
         status_text(l, rt);
         W = ow;
         s.left = 0; s.right = r.right; s.top = r.bottom - sbh; s.bottom = r.bottom;
         GuiFillRect(dc, &s, GuiGetStockObject(LTGRAY_BRUSH));
         GuiSelectObject(dc, tpen);
         GuiMoveTo(dc, 0, r.bottom - sbh); GuiLineTo(dc, r.right, r.bottom - sbh);
-        GuiMoveTo(dc, r.right / 2, r.bottom - sbh); GuiLineTo(dc, r.right / 2, r.bottom);
+        m = r.right / 2;                        /* Mitte, oder wo links endet */
+        w = (short)LOWORD(GuiGetTextExtent(dc, l, slen(l))) + 12;
+        if (m < w)
+            m = w;
+        GuiMoveTo(dc, m, r.bottom - sbh); GuiLineTo(dc, m, r.bottom);
         GuiSetBkMode(dc, TRANSPARENT);
         GuiTextOut(dc, 6, r.bottom - sbh + (sbh - th) / 2, l, slen(l));
-        GuiTextOut(dc, r.right / 2 + 6, r.bottom - sbh + (sbh - th) / 2, rt, slen(rt));
+        GuiTextOut(dc, m + 6, r.bottom - sbh + (sbh - th) / 2, rt, slen(rt));
     }
     GuiEndPaint(h, &ps);
 }

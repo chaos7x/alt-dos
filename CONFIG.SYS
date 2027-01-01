@@ -5,7 +5,7 @@ REM Einschalten REM weglassen. Hoechstens 16 KB, eine Zeile bis 127 Zeichen.
 REM ========================================
 
 REM --- Speicher und Dateien ---
-REM FILES=n      offene Dateien fuer alle Programme zusammen (8-219; ab 4 MB
+REM FILES=n      offene Dateien fuer alle Programme zusammen (8-218; ab 4 MB
 REM                mindestens 64, ab 8 MB 120 - DOS-Boxen/Windows zaehlen mit)
 FILES=30
 REM BUFFERS=n    Untergrenze des Platten-Cache in Sektoren (1-99)
@@ -41,7 +41,7 @@ REM Benutzer anlegen: SSHD /USER Name, dann SSHD /ON (oeffnet die Firewall)
 REM RUN=SSHD.EXE
 REM Registrierungsdatenbank REGSRV startet bei Bedarf (Oberflaeche, REG)
 REM RUN=REGSRV.EXE
-REM Gastagent fuer Proxmox/QEMU (IP-Anzeige, Herunterfahren), mit VIOSER.SYS
+REM Gastagent fuer Proxmox/QEMU (IP, Ausschalten, Uhr), mit VIOSER.SYS
 REM RUN=QEMUGA.EXE
 REM Werkzeuge fuer VMware, mit VMTOOLS.SYS. Abschalten: /NOTIME /NOPOWER
 REM   /NOCLIP /NORES /NOINFO
@@ -105,7 +105,8 @@ REM DOS in der HMA und obere Speicherbloecke (UMB), wie OS/2
 DOS=HIGH,UMB
 REM Konventioneller Speicher je Box in KB (256-640)
 REM RMSIZE=640
-REM Kein EMS-Seitenrahmen (64 KB mehr UMB): EMS_FRAME_LOCATION=NONE
+REM EMS-Seitenrahmen: AUTO, feste Lage (C800 bis E000, in 400er-Schritten)
+REM oder NONE = keiner (64 KB mehr UMB)
 REM EMS_FRAME_LOCATION=NONE
 REM DOS-Programme aus CMD in eigener Sitzung starten (wie OS/2) statt
 REM in derselben (wie NT):

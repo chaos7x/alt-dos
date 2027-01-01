@@ -1157,6 +1157,8 @@ void __far vio_winfull(void)
 }
 
 static void vio_wmouse(unsigned s, unsigned b, unsigned row, unsigned col);
+static void vio_gmouse(unsigned s, unsigned b, int x, int y);
+void __far vga_gwin(int t, struct fapi_viogst __far *v);   /* boxvga.c    */
 
 unsigned __far kf_user_ok(unsigned sel, unsigned off, unsigned n, int wr);
 
@@ -1272,7 +1274,7 @@ unsigned __far vio_win(unsigned sub, unsigned s, void __far *p, int t, int ftask
     }
     on = s & 0x8000;
     b = s >> 8;                             /* VW_MOUSE: Tasten, Rad    */
-    s &= sub == VW_MOUSE ? 0xFF : 0x7FFF;
+    s &= sub == VW_MOUSE || sub == VW_GMOUSE ? 0xFF : 0x7FFF;
     if (s >= NSES || !ses[s].used || ses[s].wtask != t)
         return FAPI_ERROR;
     if (sub == VW_INFO) {
@@ -1289,6 +1291,19 @@ unsigned __far vio_win(unsigned sub, unsigned s, void __far *p, int t, int ftask
         v->task = (unsigned)ftask;
         for (i = 0; i < 13; i++)
             v->title[i] = ses[s].title[i];
+        return 0;
+    }
+    if (sub == VW_GSTAT) {                  /* ohne Box ist ihr Code weg */
+        struct fapi_viogst __far *v = p;
+        v->kind = v->gen = 0;
+        v->pages = 0;
+        if (ses[s].gfx == RAWGFX)
+            vga_gwin(ses[s].gfx_task, v);
+        return 0;
+    }
+    if (sub == VW_GMOUSE) {
+        struct fapi_viogmou __far *m = p;
+        vio_gmouse(s, b, m->x, m->y);
         return 0;
     }
     if (sub == VW_KEY) {                    /* Taste: DX                */
@@ -1862,11 +1877,62 @@ unsigned __far vio_mou_delta(int s, int *dx, int *dy)
    (VMOUSE.SYS rechnet relativ) bekommt als Mickeys den Weg von der Zelle,
    die sie zuletzt mit VM_POS gemeldet hat, zur Zielzelle - so laeuft ihr
    Zeiger nicht weg, auch wenn sie ihn selbst setzt (INT 33h 04h). */
-static void vio_wmouse(unsigned s, unsigned b, unsigned row, unsigned col)
+static void wm_put(unsigned s, unsigned b, unsigned row, unsigned col,
+                   unsigned x, unsigned y)          /* Interrupts aus     */
 {
-    unsigned f, n;
+    unsigned n;
     struct session *p = &ses[s];
     struct mouev *e;
+    if (p->mq_n && !EV_WHEEL(b)) {          /* gleiche Zelle und Tasten */
+        e = &mq[s][(p->mq_head + p->mq_n - 1) % MQ_LEN];
+        if (e->b == b && e->row == row && e->col == col)
+            return;
+    }
+    if (p->mq_n == MQ_LEN && !EV_WHEEL(b) && mq[s][(p->mq_head + MQ_LEN - 1) % MQ_LEN].b == b)
+        n = (p->mq_head + MQ_LEN - 1) % MQ_LEN;
+    else if (p->mq_n == MQ_LEN)
+        return;
+    else
+        n = (p->mq_head + p->mq_n++) % MQ_LEN;
+    e = &mq[s][n];
+    e->b = (unsigned char)b;
+    e->row = (unsigned char)row;
+    e->col = (unsigned char)col;
+    e->x = (unsigned short)x;
+    e->y = (unsigned short)y;
+    e->t = (unsigned short)ticks;
+}
+
+/* dasselbe fuer eine Box in Grafik (VW_GMOUSE): Stelle im Bild 640 x 200;
+   VMOUSE.SYS bekommt sie wie von einer Maus mit fester Stelle (vio_mou_at)
+   und dazu den Weg in Mickeys (8 je 8 Punkte, 16 senkrecht) */
+static void vio_gmouse(unsigned s, unsigned b, int x, int y)
+{
+    unsigned f;
+    struct session *p = &ses[s];
+    if (p->gfx != RAWGFX || p->mou_owner < 0 || x > 639 || y > 199 || x < 0 || y < 0)
+        return;
+    f = irq_off();
+    y = y * 2 + (p->top << 4);              /* vio_mou_at zieht top ab  */
+    if (mou_as != (int)s || mab_ls != (int)s) {
+        mou_as = mab_ls = (signed char)s;
+        mou_adx = mou_ady = 0;
+    } else {
+        mou_adx += x - mab_x;
+        mou_ady += y - mab_y;
+    }
+    mab_x = x;
+    mab_y = y;
+    mab_s = (signed char)s;
+    if (!EV_WHEEL(b) || !wheel_add(s, b & 7, EV_WHEEL(b)))
+        wm_put(s, b, y >> 4, x >> 3, x, y);
+    irq_restore(f);
+}
+
+static void vio_wmouse(unsigned s, unsigned b, unsigned row, unsigned col)
+{
+    unsigned f;
+    struct session *p = &ses[s];
     int wh = EV_WHEEL(b);
     if (p->gfx)
         return;
@@ -1893,27 +1959,7 @@ static void vio_wmouse(unsigned s, unsigned b, unsigned row, unsigned col)
         irq_restore(f);
         return;
     }
-    if (p->mq_n && !wh) {                   /* gleiche Zelle und Tasten */
-        e = &mq[s][(p->mq_head + p->mq_n - 1) % MQ_LEN];
-        if (e->b == b && e->row == row && e->col == col) {
-            irq_restore(f);
-            return;
-        }
-    }
-    if (p->mq_n == MQ_LEN && !wh && mq[s][(p->mq_head + MQ_LEN - 1) % MQ_LEN].b == b)
-        n = (p->mq_head + MQ_LEN - 1) % MQ_LEN;
-    else if (p->mq_n == MQ_LEN) {
-        irq_restore(f);
-        return;
-    } else
-        n = (p->mq_head + p->mq_n++) % MQ_LEN;
-    e = &mq[s][n];
-    e->b = (unsigned char)b;
-    e->row = (unsigned char)row;
-    e->col = (unsigned char)col;
-    e->x = (unsigned short)(col * 8);
-    e->y = (unsigned short)((row + p->top) * 16);
-    e->t = (unsigned short)ticks;
+    wm_put(s, b, row, col, col * 8, (row + p->top) * 16);
     irq_restore(f);
 }
 

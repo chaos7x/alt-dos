@@ -47,6 +47,7 @@ teilen sich Zwischendateien).
 | `kern/frist.py NAME ABBILD "CACHE=1024,5"` | wann verzögerte Daten auf die Platte gehen, Ort der Auslagerungsdatei | QEMU, eine Zeile je Lauf |
 | `kern/kopie.sh` | zwei `XCOPY` nebeneinander mit 3, 4 und 16 MB (`SPEICHER="4"`), danach Strom weg | QEMU, Vergleich und `fsck.fat` |
 | `kern/speicher.sh` | voller Speicher und Verkleinern, Größe und Platz der Auslagerungsdatei, EMS mit überlappten Bereichen (4 MB) | QEMU |
+| `kern/absturz.sh` | Ausnahme, während ein zweiter Thread auf die Platte schreibt, und ein flaches Fenster mit 300 MB (1 GB) | QEMU, `absturz.c` auch in 86Box |
 | `kern/zahlen.sh` | `DIR /O:D` nach 16 Uhr, lange MIDI-Spur, Warteschlange, unmögliches Datum | QEMU |
 | `kern/os2.sh NAME [dur wett maus alt]` | OS/2-1.x-Schicht: `OS2DUR` mit fast voller Diskette, CD und Maus, 3000 Threads nacheinander, die übrigen OS/2-Prüfprogramme | QEMU |
 | `kern/lader.sh` | DLL mit zehn Importen, Tabulatoren in der CONFIG.SYS, `TITLE` im Vollbild, Markieren mit der Maus | QEMU, Bilder ansehen |
@@ -72,6 +73,7 @@ teilen sich Zwischendateien).
 | `packen/unterdos.sh NAME` | dieselben Programme und MOVE unter reinem DOS (FreeDOS aus `build/freedos.img`) | QEMU |
 | `netz/kabel.sh NAME`, `netz/tcp.sh NAME` | TCPIP.SYS an eigener Gegenstelle: zwei Präfixe, schweigendes DNS, umgezogene Adresse; geschlossenes Fenster (STILL= Sekunden), halb geschlossene Verbindung. `KARTE=ne2000` für 5.x | QEMU |
 | `netz/web.sh NAME` | WGET, CURL, FTP, NC gegen `dienste.py`: Weiterleitungen, 103, Abbruch, fehlende Datei, lange Liste | QEMU |
+| `werkzeug/behalten.py cd\|sys` | bleiben eigene FIREWALL.INI, HOSTS, DOSBOX.INI u. a. beim Aktualisieren von der Setup-CD bzw. bei `SYS /A`? | QEMU |
 | `werkzeug/klein.sh NAME` | kleine Werkzeuge: UNDELETE, AT, XARGS, ICONV, MOVE, REPLACE u. a. mit Leerzeichen im Namen; mit Tasten CHOICE, TIMEOUT, HEXEDIT (Bilder ansehen); `NUR=a` oder `b` | QEMU |
 | `netz/sftp.sh NAME` | SFTP gegen einen eigenen OpenSSH-Server (root, `openssh-server`): 300 Dateien, tiefe Pfade | QEMU |
 | `netz/feuer.sh NAME` | FIREWALL SAVE mit einer Regeldatei über 4 KB | QEMU |
@@ -80,9 +82,16 @@ teilen sich Zwischendateien).
 | `smb/ad.sh NAME` | eigene Samba-Domäne: DOMJOIN, LOGON, NET USER, GPUPDATE mit Umlauten, Wiederverbinden mit Kerberos; nicht neben `smb.sh` (root, `samba`, `winbind`; belegt die Ports 53, 88, 389, 445) | QEMU |
 | `scsi/vio.sh` | VirtIO-Platten und die SCSI- und NVMe-Controller der VMs, während der Wirt stillsteht | QEMU |
 | `scsi/vm.sh NAME TREIBER "GERÄTE" [SCHALTER]` | zwei Platten und CD an einem Controller der VM (PVSCSI, MPTSCSI, MEGASAS, AM53C974, NVME): lesen, schreiben, CHKDSK, Vergleich (`genisoimage`) | QEMU |
+| `scsi/gross.sh NAME TREIBER [MB]` | große Aufträge (32 KB, auch `IDE`, `AHCI`, `NCR8XX`, `SYS=` anderer Treiber, mit `OPT=/NODMA` PIO): zwei Kopien gleichzeitig zwischen FAT16 und HPFS, dazu Lese- und Schreibfehler der Platte; zählt die Aufträge (`bc`) | QEMU |
 | `box/lauf.sh` | beliebige Befehle auf `p3.cfg` (P3B-F) oder `n386.cfg` (386DX/40, 4 MB) | 86Box |
+| `box/platte.sh NAME ANZEIGE p3` (oder `n4`, `n16`) `[1997_5400rpm]` | Plattentempo an IDE, mit `KARTE=` an einem SCSI-Adapter (`ON=`, `PUT=`): lesen, auf derselben Platte kopieren, `FC /B`; Zeit, CPU, Interrupts | 86Box |
+| `usb/stick.sh NAME UHCI` (oder `OHCI`, `EHCI`, `XHCI`) `[MB]` | USB-Stick: lesen, schreiben, Zeiten, Zahl der Aufträge, Vergleich; `FEHLER=4` mit Lese- und Schreibfehlern, `WEG=2` Abziehen beim Schreiben | QEMU |
+| `box/stick.sh NAME ANZEIGE [ohci]` | USB-Stick am P3B-F: lesen, schreiben, CHKDSK, Zeiten, Vergleich | 86Box |
+| `platte/format.sh NAME AHCI` (oder `IDE`, `MPTSCSI`) `[MB]` | `FORMAT` ohne `/Q` auf FAT16, FAT32, HPFS und `CHKDSK /R` mit unlesbaren Sektoren: genau deren Cluster gesperrt? Zeiten, Zahl der Aufträge; `GUT=1` ohne Fehler, dazu ext2 | QEMU |
 | `box/scsi.sh` | AHA-2940U und T130B gleichzeitig, Audio-CDs | 86Box |
 | `box/audiocd.sh` | Audio-CD von 12 Minuten: Verzeichnis, `DF`, Inhalt der hinteren Spuren | 86Box |
+| `box/emsrom.sh NAME` | EMS der DOS-Box, wenn keine 64 KB am Stück frei sind: Karten-ROMs wie in VMware, `EMS_FRAME_LOCATION=`; mit `BAUM=` eines Standes vor dem 01.01.2027 „kein EMS“ | QEMU |
+| `box/gwin.sh NAME` | Grafik der DOS-Box im Fenster (13h, CGA) bei 16, 256 und 65.536 Farben, Vollbild hin und zurück, Maus, EGA; Farbtabellen gegen das Video-BIOS | QEMU, Bilder ansehen |
 | `box/boxbios.sh` | BIOS-Dienste der DOS-Box (Cursor, INT 10h/13h/16h) | 86Box |
 | `box/dos.sh` | DOS-Aufrufe, DPMI und VGA-Register nach einem Sitzungswechsel in der DOS-Box | QEMU, mit Anzeige und Maschine 86Box |
 | `ton/mksf2.py`, `ton/mpu.asm` | Klangbank `BANK.SF2` und `BANK.MID` erzeugen, MIDI aus der DOS-Box; mit `MEHR=` und `ZEILE=` an `ton/start.sh` | 86Box |

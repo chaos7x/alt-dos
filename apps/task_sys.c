@@ -27,12 +27,14 @@
  * Programme in \DOS und \DOS\SYSTEM abgelegt haben (DLLs, Schriften,
  * NE-Programme), bleibt liegen (foreign, 14.12.2026).
  * Textprogramme liegen seit 6.10 in \DOS\COMMAND; ihre alte Fassung in \DOS
- * raeumt SYS auf dem Ziel weg (cmddir.h).
+ * raeumt SYS auf dem Ziel weg (cmddir.h). Eigene Regeln und Einstellungen
+ * des Ziels (FIREWALL.INI, HOSTS, DOSBOX.INI ...) bleiben (keepcfg.h).
  * Quelle ist das Startlaufwerk. ERRORLEVEL 0 ok, 1 Fehler.
  */
 #include "fapi.h"
 #include "util.h"
 #include "cmddir.h"
+#include "keepcfg.h"
 #define BOOT32
 #ifdef FAPI32                           /* 7.x: dieselbe Quelle (kernel7/) */
 #include "bootcode.h"
@@ -127,6 +129,8 @@ static int cp(const char *name, int only_new, unsigned attr)
         DosClose(h);
         return 0;                       /* vorhandene Konfiguration bleibt */
     }
+    if (keep_cfg(to) == 1)              /* eigene Einstellungen ebenso   */
+        return 0;
     if (!FAPI_FAILED(h = DosOpen(to))) {    /* altes ATDOS.SYS: Schutz weg */
         DosClose(h);
         ff.mask = 1;

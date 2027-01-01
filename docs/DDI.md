@@ -103,7 +103,7 @@ oder keine Routine).
 Alle Plattentreiber sprechen dieselbe Anforderung: `DRV_INIT` meldet
 Einheiten, Blöcke und Blockgröße (`bsize`, 512 bzw. 2048, Bits
 `DRV_BS_REMOVABLE`, `DRV_BS_HOTPLUG`, Sperrgruppe `DRV_BS_GROUP`), die
-Höchstzahl je READ und `DRV_CNT_WMULTI`/`DRV_CNT_CDRUN` in `count`;
+Höchstzahl je Auftrag und `DRV_CNT_WMULTI`/`DRV_CNT_CDRUN` in `count`, über 63 in `lba` (6.10);
 danach `DRV_READ`/`DRV_WRITE` (LBA 32 Bit, Puffer physisch und als
 Ring-0-Zeiger), `DRV_MEDIA`, `DRV_EJECT`, `DRV_FLUSH`, `DRV_CDAUDIO`.
 Der Kernel kennt keinen Controller beim Namen. Das ist schon die DDI –
@@ -153,7 +153,8 @@ MTU, `NF_*`), Empfang über `DH_NETRX`/`DH_NETRXDONE`, Senden über
 `NC_PROMISC`, `NC_STATS`, `NC_POLL`); der Stapel (TCPIP.SYS) meldet sich
 mit `DH_NETPROTO`. Der Kernel vermittelt nur. Seit 18.12.2026 hinten angefügt:
 `DH_NETTAP` (43) für einen zweiten Abnehmer an einer Karte (virtuelle
-NE2000 der Boxen, `struct net_tap` Version 1, `docs/DOSBOX.md`). Neue Karten (zuletzt
+NE2000 der Boxen, `struct net_tap` Version 1, `docs/DOSBOX.md`), seit 6.10 `NF_CORK`/`NC_CORK` (Rahmen gesammelt
+senden; Karten ohne das Merkmal sehen den Befehl nie). Neue Karten (zuletzt
 WD8003 bis DP83815) kamen ohne Änderung am Stapel dazu. Keine Änderung
 nötig; Beschreibung in `docs/NETZWERK.md` „Kartentreiber <-> Kernel“.
 
@@ -805,7 +806,8 @@ wie ihn ISO9660.IFS, HPFS.IFS, EXT.IFS und EXFAT.IFS sprechen.
   anlegen, lesen, Fähigkeit melden (`IFSL_*`) –, dazu in `READDIR` das
   Attribut `ATTR_LINK` 40h. Module ohne Links antworten mit Fehler, der
   Kernel meldet dann „kann keine“. Abnehmer von `PREALLOC`: SYS
-  für `ATDOS.SYS`.
+  für `ATDOS.SYS`.  Dritter Nachtrag (6.10, 01.01.2027): in `READ` nennt `n`, wie viele
+  Sektoren das Modul voraus lesen darf (Hinweis, 0 = keine).
 - **Unbekannte Aufträge** (die Versionsregel dieser Klasse): Der Kernel
   setzt vor jedem Aufruf `status` = 1 und in `result` die Antwort für
   „kennt das Modul nicht“ (bei schreibenden Aufträgen `IFS_WP`). Ein

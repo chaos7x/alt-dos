@@ -106,8 +106,9 @@ Keine Rechtsberatung, Stand der Suche 30.12.2026:
   (genannt wird bis 2028), betrifft nach einer Auswertung SBR, PS und
   Mehrkanal. Eine sichere Quelle, dass LC frei ist, gibt es nicht. Fedora
   liefert einen Dekoder aus, der nur LC kann.
-- `LC=1` lässt deshalb SBR, PS und USAC ganz weg. HE-AAC soll damit in
-  halber Bandbreite spielen (nur der Kern).
+- `LC=1` lässt deshalb SBR, PS und USAC ganz weg. HE-AAC spielt damit in
+  halber Bandbreite (nur der Kern); vollständig kann es `AVAAC.COD` aus dem
+  getrennten Paket (`docs/CODEC-AVV.md`, 01.01.2027).
 
 ## Prüfung
 
@@ -130,7 +131,7 @@ Keine Rechtsberatung, Stand der Suche 30.12.2026:
 
 ## Grenzen
 
-- HE-AAC und LTP nicht geprüft (kein Testmaterial). Mehrkanal wird auf Stereo
+- LTP nicht geprüft (kein Testmaterial). Mehrkanal wird auf Stereo
   gemischt (`docs/CODEC.md`).
 - Beschädigte Vorbis-Köpfe lehnt der Dekoder ab, dann bleibt das Lied stumm.
 - `/H` und `/M` kann der Block nicht. Keine Titel.

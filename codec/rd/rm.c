@@ -290,8 +290,8 @@ static int apacket(S *s)
     case D_RAW:
         s->ap[0] = s->pay;
         s->ats = s->ts;
-        s->alen = t->align;
-        s->an = (u16)muldiv(s->plen, 1, t->align);
+        s->alen = t->align ? t->align : s->plen > 0x7000 ? 0x7000 : (u16)s->plen;
+        s->an = (u16)muldiv(s->plen, 1, s->alen);
         return s->an != 0;
     case D_VBR:
         n = rdf(s, s->pay, s->b, 2) == 2 ? s->b[1] >> 4 : 0;
@@ -504,6 +504,21 @@ static int audio(S *s, struct trk RD_FAR *t, u32 p, u32 e, BUF *b)
         return t->sps && t->sps <= t->w && !(t->w % t->sps);
     return 1;
 }
+/* RealAudio Lossless: eigener Kopf "LSD:", Pakete ohne Umstellung */
+static int ralf(S *s, struct trk RD_FAR *t, u32 p, u32 e, BUF *b)
+{
+    if (e - p < 24 || e - p > 256 || rdf(s, p, b, 24) < 24)
+        return 0;
+    t->kind = RK_AUDIO;
+    t->format = ID('r','a','l','f');
+    t->chans = (u16)b2(b + 8);
+    t->rate = b4(b + 12);
+    t->raw = 1;
+    t->deint = D_RAW;
+    t->fpos = p;
+    t->flen = e - p;
+    return t->rate >= 1000 && t->chans && t->chans <= 2;
+}
 static int video(S *s, struct trk RD_FAR *t, u32 p, u32 e, BUF *b)
 {
     u32 f;
@@ -588,7 +603,8 @@ static int r_open(S *s, struct rdr_req RD_FAR *r)
                     e = q + 4 + g4(s, q);
                     q += 4;
                 }
-                i = g4(s, q) == 0x2E7261FDUL ? audio(s, t, q, e, b) : video(s, t, q, e, b);
+                i = g4(s, q) == 0x2E7261FDUL ? audio(s, t, q, e, b) :
+                    g4(s, q) == 0x4C53443AUL ? ralf(s, t, q, e, b) : video(s, t, q, e, b);
                 if (i && (t->kind == RK_VIDEO ? s->vt : s->at) == 0xFF) {
                     t->bitrate = x;
                     if (t->kind == RK_VIDEO)
@@ -899,6 +915,8 @@ static u32 walk(S *s, u32 ms, u32 RD_FAR *at)
         p = s->ppos;
         if (t > ms && t != s->t0)
             break;
+        if (p > good && t == *at && s->t[s->tr].format == ID('r','a','l','f'))
+            continue;                   /* zweite Haelfte eines Rahmens      */
         good = p;
         *at = t;
         if (t < s->kt[s->nk - 1] + s->step || p <= s->kp[s->nk - 1])
@@ -928,7 +946,7 @@ static int r_seek(S *s, struct rdr_req RD_FAR *r)
     else
         ms = muldiv(ms, 1000, s->t[r->track].rate);
     ms += s->t0;
-    if (s->idxn && ms > s->t0) {
+    if (s->idxn && ms > s->t0 && s->t[r->track].format != ID('r','a','l','f')) {
         for (lo = 0, hi = s->idxn; lo < hi; ) {
             i = lo + (hi - lo >> 1);
             if (rdf(s, s->idx + muldiv(i, 14, 1), b, 14) == 14 && b4(b + 2) <= ms)

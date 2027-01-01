@@ -479,7 +479,7 @@ void __far kinit_done(void)
                                        mehr in dieses Segment zurueck (#GP,
                                        Fehlercode KCODEI)                   */
     gdt[KCODEI_IDX].access = 0;         /* zuletzt: das RETF von mem_free kam
-                                       noch hierher zurueck (Selektor 0428h
+                                       noch hierher zurueck (Selektor 0728h
                                        neu geladen), der CS-Cache haelt das
                                        eigene RETF nach KCODE aus          */
 }

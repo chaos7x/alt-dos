@@ -668,7 +668,7 @@ Geräteart, wenn man in der VM die passende Karte wählt. Die Spalte
 | Netz | e1000 (82540EM, 82544GC, 82545EM) | e1000 (82545EM) | `E1000.SYS` | Schritt 2 |
 | Netz | e1000e | e1000e (82574L) | `E1000.SYS` (6.7) | mit Schritt 2 |
 | Netz | RTL8139, PCnet, PRO/100, NE2000 | PCnet („vlance“) | vorhanden (5) | Nebenprodukt |
-| Netz | vmxnet3 | vmxnet3 | fehlt | niedrig |
+| Netz | vmxnet3 | vmxnet3 | `VMXNET3.SYS` (6.10) | Kern `chip/vmxnet3.h` |
 | Bild | std (Bochs VBE) | – | VESA | UEFI (GOP)/VESA |
 | Bild | VirtIO-GPU | – | fehlt | Schritt 1 |
 | Bild | VMware SVGA II | SVGA II | `VMSVGA.SYS` (6.9) | Kern `chip/vmsvga.h` |

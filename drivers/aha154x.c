@@ -308,6 +308,7 @@ static void init(void)
     }
     r->units = (unsigned char)n;
     r->count = 16 | DRV_CNT_WMULTI | DRV_CNT_CDRUN;         /* Blockzahl READ/WRITE(10) */
+    r->lba = DRV_BIGCNT;                /* Platten: 32 KB je Auftrag      */
     r->status = n ? DRV_OK : DRV_ERR_NODEV;
 }
 #pragma code_seg("_TEXT", "CODE")

@@ -32,7 +32,9 @@ BOX = {'v86_exc_', 'v86_create_', 'v86_disk_', 'v86_copy_', 'v86_destroy_',
        # KTEXT6: Box-Start (load_program nach k3_load), geparkte Box
        # (box_reuse), Codepage (BOX_READ aus der Box)
        'load_dos_', 'load_mdos_', 'load_img_', 'dos_line_', 'box_same_',
-       'box_cp_'}
+       'box_cp_',
+       # Grafik im Fenster (vio.c, nur Sitzung mit Rohgrafik = laufende Box)
+       'vga_gwin_'}
 
 
 def main():

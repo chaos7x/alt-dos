@@ -123,3 +123,6 @@ msgstr "  RZ1000: read-ahead disabled\n"
 
 msgid "  VIA 686/8231: Busvergabe der Nordbrücke berichtigt\n"
 msgstr "  VIA 686/8231: northbridge arbitration corrected\n"
+
+msgid ": Modell mit fehlerhafter DMA, läuft mit PIO\n"
+msgstr ": model with faulty DMA, using PIO\n"

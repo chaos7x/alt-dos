@@ -684,7 +684,9 @@ static const struct { char id[5]; const char *name; } cnames[] = {
     { "rv30", "RealVideo 8" }, { "rv40", "RealVideo 9/10" }, { "adts", "AAC (ADTS)" },
     { "latm", "AAC (LATM)" }, { "eac3", "Dolby Digital Plus (E-AC-3)" },
     { "dts ", "DTS" }, { "trhd", "Dolby TrueHD" }, { "wmap", "Windows Media Audio Pro" },
-    { "cook", "RealAudio Cook" }, { "wvpk", "WavPack" }, { "spx ", "Speex" }, { "", 0 }
+    { "cook", "RealAudio Cook" }, { "wvpk", "WavPack" }, { "spx ", "Speex" },
+    { "ape ", "Monkey's Audio (APE)" }, { "mpc7", "Musepack SV7" }, { "mpc8", "Musepack SV8" },
+    { "ralf", "RealAudio Lossless" }, { "", 0 }
 };
 static void num(char *d, unsigned long v)
 {
@@ -812,17 +814,20 @@ static void info_rows(void)
             put_row(&n, 0);
         }
         d = line_("Gr\xF6\xDF" "e");
-        if (med.fsize) {
-            if (med.fsize < 1048576UL) {
-                num(d, (med.fsize + 1023) >> 10);
+        if (med.fkb) {
+            if (med.fkb < 1024) {
+                num(d, med.fkb);
                 add(d, " KB");
-            } else {
-                frac(d, muldiv(med.fsize, 10, 1048576UL), 1);
+            } else if (med.fkb < 10485760UL) {
+                frac(d, muldiv(med.fkb, 10, 1024), 1);
                 add(d, " MB");
+            } else {
+                frac(d, muldiv(med.fkb, 10, 1048576UL), 1);
+                add(d, " GB");
             }
             if (med.total) {
                 add(d, ", ");
-                num(d, muldiv(med.fsize, 8, med.total));
+                num(d, muldiv(med.fkb, 8192, med.total));
                 add(d, " kbit/s");
             }
             put_row(&n, 0);

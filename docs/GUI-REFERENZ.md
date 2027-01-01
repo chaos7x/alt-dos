@@ -1229,6 +1229,20 @@ wenn jemand Auflösung oder Farben umstellt. Dann schließen, neu rechnen, neu
 - `GuiVideoPaint(v, dc)`: das letzte Bild in `WM_PAINT` zeichnen. 0: nicht
   gezeichnet, etwa weil das Format gewechselt hat.
 
+### GuiVideoOpenPal, GuiVideoDraw
+
+- `GuiVideoOpenPal(v, h, w, hh, bpp, pitch, sel, pal)`: ein Bild mit eigenen
+  Farben statt im Format des Bildschirms, 1, 4 oder 8 Bit je Punkt. Zeilen
+  von oben ab 0 in `sel`, ab `pal` im selben Segment 2^`bpp` Farben zu 4 Byte
+  (Blau, Grün, Rot, 0). Die Oberfläche rechnet die Farben um, ein Wechsel von
+  Auflösung oder Farbtiefe stört nicht.
+- `GuiVideoDraw(v, ya, yb)`: Zeilen `ya` bis vor `yb` jetzt zeichnen, mit den
+  Farben, die gerade im Segment stehen. Kehrt zurück, wenn gezeichnet ist. 0:
+  nicht gezeichnet.
+
+`GuiVideoRect`, `GuiVideoPaint` und `GuiVideoClose` wie oben. So zeigt `CONHOST`
+DOS-Spiele im Fenster.
+
 ```c
 static GUIVIDEO v;
 static WORD seg[2];

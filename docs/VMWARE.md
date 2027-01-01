@@ -1,10 +1,10 @@
 # AT-DOS in VMware Fusion (Intel-Mac), Workstation und ESXi
 
-Stand 31.12.2026, AT-DOS 6.9 und 6.10. In VMware Fusion auf einem Intel-Mac
+Stand 01.01.2027, AT-DOS 6.9 und 6.10. In VMware Fusion auf einem Intel-Mac
 bestätigt (31.12.2026): Installation und Start, Oberfläche, PVSCSI, LSI Logic,
 AHCI und NVMe (auch als Startlaufwerk), Netz mit IPv4 und IPv6, Ton über ES1371,
-freie Maus. **In VMware selbst ungeprüft** sind die Werkzeuge (`VMTOOLS`, bis auf das Ausschalten), USB 3
-und HD Audio; sie liefen nur in QEMU. Auf Macs mit Apple-Prozessor geht es
+freie Maus, dazu die Werkzeuge (`VMTOOLS`) bis auf die Uhr. **In VMware selbst
+ungeprüft** sind die Uhr, USB 3 und HD Audio; sie liefen nur in QEMU. Auf Macs mit Apple-Prozessor geht es
 nicht, dort startet VMware keine Intel-VMs.
 
 ## Einstellungen
@@ -17,7 +17,7 @@ nicht, dort startet VMware keine Intel-VMs.
 | Prozessor | 1 Kern | die 6.x benutzt nur einen |
 | Festplatte | 2 GB, Bus **IDE** oder **SATA** | SCSI ab 6.10 mit jedem Controller („BusLogic“, „LSI Logic“, „LSI Logic SAS“, „Paravirtual“), die 6.9 kennt „BusLogic“ und beide LSI Logic; NVMe ab 6.10 |
 | CD/DVD | IDE oder SATA (ab 6.9 auch SCSI), `atdos-cd.iso`, beim Start verbunden | SETUP startet von der CD |
-| Netz | NAT | Karte `e1000`, `e1000e` oder `vlance`, nicht `vmxnet3` |
+| Netz | NAT | Karte `e1000`, `e1000e` oder `vlance`, ab 6.10 auch `vmxnet3` (`VMXNET3.SYS`) |
 | Bild | Vorgabe | „3D“ braucht es nicht |
 | Ton | `es1371` oder HD Audio (Vorgabe), beide ab 6.9 | die 6.8 kennt nur `sb16` |
 | USB | Vorgabe | USB 3 (xHCI) ab 6.10 mit `XHCI.SYS`, bis 6.9 USB 2 wählen |
@@ -29,6 +29,10 @@ ausgeschaltet, Fusion beendet):
     ethernet0.virtualDev = "e1000"
     sound.virtualDev = "es1371"
     bios.bootOrder = "cdrom,hdd"
+
+Für die Netzkarte `vmxnet3` (6.10) dort `ethernet0.virtualDev = "vmxnet3"` eintragen und
+in AT-DOS einmal `SETUP /HW` laufen lassen, oder in der CONFIG.SYS `DEVICE=E1000.SYS`
+durch `DEVICE=VMXNET3.SYS` ersetzen. Die MAC-Adresse der VM bleibt dabei gleich.
 
 ## Einrichten
 
@@ -55,6 +59,23 @@ laufen lässt (Aktualisieren): SETUP trägt dann beide Zeilen ein.
 Mauszeiger des Gastgebers, Rollen und Verschieben durch die Karte, Auflösungen bis
 1920×1080, auch wenn das BIOS der VM sie nicht kennt. Ohne ihn läuft die
 Oberfläche über VESA. Einzelheiten in `docs/TREIBER.md`.
+
+## EMS in der DOS-Box
+
+Neuere Hardwareversionen von VMware belegen den oberen Speicher so, dass keine
+64 KB am Stück für den EMS-Seitenrahmen frei sind (beobachtet am 01.01.2027: ROMs
+bis CCFF und ab DC00, frei 48 KB; die Speicheranzeige in MSD meldete „EMS nicht
+vorhanden“). Seit dem 01.01.2027 legt die 6.10 den Rahmen dann über die ROMs der
+Steckkarten, die in der Box niemand braucht. Einzustellen ist nichts; `DMESG`
+zeigt die Lage, sobald eine DOS-Box gelaufen ist. In VMware selbst noch
+ungeprüft, nachgestellt in QEMU.
+
+- Von Hand: `EMS_FRAME_LOCATION=D000` in der `CONFIG.SYS` (C800 bis E000), ohne
+  EMS `NONE`.
+- Für die 6.9 und älter: Mit Hardwareversion 7 (`virtualHW.version = "7"`) reicht
+  der Platz (bestätigt am 01.01.2027). NVMe gibt es dort nicht, das braucht
+  Version 13. Das Boot-ROM der Netzkarte abzuschalten (`ethernet0.opromsize`),
+  half nicht.
 
 ## Maus
 
@@ -109,10 +130,9 @@ es VMware erkennt:
   unter „Dienste“. Ohne VMware beendet er sich mit einer Meldung.
 - **Prüfstufe**: QEMU mit einer nachgebauten Gegenstelle (`tests/vmware/`), denn
   QEMU selbst kennt diesen Weg nicht. In VMware Fusion bestätigt sind
-  Ausschalten, Auflösung und IP-Adresse (31.12.2026), die Uhr ist
-  dort noch ungeprüft. Die Zwischenablage ging in Fusion zuerst in keine
-  Richtung; am 31.12.2026 in zwei Schritten nach den open-vm-tools
-  berichtigt, dort noch zu bestätigen.
+  Ausschalten, Auflösung und IP-Adresse (31.12.2026) sowie die Zwischenablage in
+  beide Richtungen (01.01.2027, seit Build 3527). Die Uhr ist dort noch
+  ungeprüft.
 - Gemeinsame Ordner gibt es nicht; Dateien gehen über das Netz (SMB, FTP).
 
 Aufbau in `docs/TREIBER.md` „VMware-Werkzeuge“.
@@ -142,6 +162,6 @@ Treiber; wer sie nicht sehen will, nimmt sie in den Einstellungen der VM weg.
 
 ## Was fehlt
 
-Für die 6.x: `vmxnet3`
-(bis 6.8 auch HD Audio und ES1371, bis 6.8 LSI Logic, bis 6.9 PVSCSI, NVMe und xHCI). Für jede Geräteart gibt es eine Karte, die
-läuft; nötig ist also keiner davon. Für die 7.x: LSI Logic, PVSCSI, `vmxnet3`.
+Für die 6.10 keine Karte mehr (bis 6.8 HD Audio, ES1371 und LSI Logic, bis 6.9 PVSCSI, NVMe,
+xHCI und `vmxnet3`). Für die 7.x: LSI Logic, PVSCSI, `vmxnet3`; die Kerne in
+`drivers/chip/` sind da, es fehlen die Hüllen.

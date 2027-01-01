@@ -32,7 +32,8 @@ oder `/C:/` im Stamm; ein Pfad ohne `/` beginnt im Stamm des Startlaufwerks.
 **Nichts startet von selbst.** Bei jedem Start läuft er mit `RUN=SSHD.EXE` in
 der CONFIG.SYS (als REM-Zeile dabei) oder über Systemsteuerung, Dienste. Ohne
 Benutzer oder Hostschlüssel endet er gleich wieder. `/ON` trägt die
-Firewall-Regel `ALLOW SSHD.EXE TCP 22 FROM LOCAL` ein, wenn noch keine da ist:
+Firewall-Regel `ALLOW SSHD.EXE TCP 22 FROM LOCAL` ein, wenn noch keine da ist
+(seit 6.10 auch, wenn der Dienst schon läuft, etwa über `RUN=`):
 erreichbar ist er damit nur aus dem eigenen Netz.
 
 Einstellungen in `\DOS\SYSTEM\SSHD.INI` (fehlt sie, gelten die Vorgaben; außer

@@ -11,8 +11,8 @@ IF NOT EXIST %Z%\MPEG.RDR GOTO ALT
 IF %E%==0 ECHO Dekoder für den Medienplayer werden nach %Z% kopiert ...
 IF %E%==1 ECHO Copying decoders for the Media Player to %Z% ...
 REM Erst das neueste Modul: kennt AT-DOS es nicht, bleibt alles andere, wie es ist
-COPY /Y %Q%\AVSNDX.COD %Z%\AVSNDX.COD >NUL || GOTO VOLL
-CODECS | FIND "AVSNDX.COD" >NUL
+COPY /Y %Q%\AVAAC.COD %Z%\AVAAC.COD >NUL || GOTO VOLL
+CODECS | FIND "AVAAC.COD" >NUL
 IF ERRORLEVEL 1 GOTO ZUALT
 FOR %%I IN (%Q%\*.COD) DO COPY /Y %%I %Z%\%%~nxI >NUL || GOTO VOLL
 REM Freies nur, wo es fehlt: die Fassung von AT-DOS kann neuer sein
@@ -29,7 +29,7 @@ IF %E%==0 ECHO Kopieren nicht möglich. Ist auf dem Laufwerk genug Platz (13 MB)
 IF %E%==1 ECHO Cannot copy. Is there enough space on the drive (13 MB)?
 GOTO ENDE
 :ZUALT
-DEL %Z%\AVSNDX.COD
+DEL %Z%\AVAAC.COD
 :ALT
 IF %E%==0 ECHO Dieses AT-DOS ist zu alt. Nötig ist die 6.10 ab Build @BUILD@ (Befehl VER).
 IF %E%==0 ECHO Bitte erst AT-DOS aktualisieren, dann diese CD noch einmal starten.

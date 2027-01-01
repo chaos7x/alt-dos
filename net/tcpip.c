@@ -29,13 +29,37 @@ unsigned seglim(unsigned sel);
 #pragma aux seglim = "xor cx,cx" "lsl cx,dx" __parm [__dx] __value [__cx];
 
 /* ---- Empfangsring (Kernelsegment, IRQ schreibt, run liest) ------------- */
-#define NSLOT   16
+/* 38 Plaetze, unter 8 MB nur 16; ab HU_KB frei ein weiteres Segment zu 42, ab
+   HU2_KB NSEG: im WLAN kommt ein ganzes Fenster in einem Schub, was nicht
+   hineinpasst, ist verloren und halbiert das Tempo. 17 * 42 + 38 = 752
+   Rahmen, mehr als das groesste Fenster (HU_N * 64 KB = 718). Laenge und Karte stehen
+   hinten im Platz. */
+#define SLOTS1  38                      /* dahinter: vier wartende (ARP)   */
+#define SLOTSN  42
+#define NSEG    17
 #define SLOT    1536
-static unsigned rsel;
-static volatile unsigned char rhead, rtail;
-static unsigned rlen[NSLOT];
-static unsigned char rifc[NSLOT];
+#define SLMAX   (SLOT - 4)
+#define SLEN(f) (*(unsigned __far *)((f) + SLMAX))
+#define SIFC(f) ((f)[SLMAX + 2])
+#define PEND(k) ((fp)MK_FP(rsel, pend_at + (k) * SLOT))
+static unsigned pend_at;
+static unsigned rsel, rselx[NSEG];
+static volatile unsigned rhead, rtail;
+static unsigned nslot = SLOTS1;
+static fp slot_at(unsigned h)
+{
+    if (h < SLOTS1)
+        return MK_FP(rsel, h * SLOT);
+    h -= SLOTS1;
+    return MK_FP(rselx[h / SLOTSN], h % SLOTSN * SLOT);
+}
+static unsigned slot_nx(unsigned h)
+{
+    return ++h >= nslot ? 0 : h;
+}
 static unsigned long rx_drop;
+static unsigned long nst[NST_N];        /* Zaehler, NET_STATS             */
+#define CNT(k)  (++nst[k])
 
 /* ---- Schnittstellen -------------------------------------------------- */
 struct nif {
@@ -97,9 +121,34 @@ static struct net_pkt tp;
 static void cap_put(int i, const void __far *f, unsigned len, unsigned dir);  /* sock.h */
 static int cap_s = -1;                  /* Socket des Mitschnitts        */
 
+/* Karten, die Rahmen sammeln (NF_CORK): jede Meldung an die Karte kostet in
+   einer VM mehr als der Rahmen. Freigegeben wird vor jedem Warten und am Ende
+   jedes Aufrufs */
+static unsigned cork_ok, cork_on;       /* je Karte ein Bit                */
+static void tx_cork(unsigned i, unsigned on)
+{
+    static struct net_ctl kc;
+    kc.ifc = i;
+    kc.cmd = NC_CORK;
+    kc.arg = on;
+    devhlp(DH_NETCTL, 0, (unsigned)&kc, 0);
+}
+static void tx_uncork(void)
+{
+    unsigned i;
+    for (i = 0; cork_on; i++, cork_on >>= 1)
+        if (cork_on & 1)
+            tx_cork(i, 0);
+}
+#define proc_block(e, t) (tx_uncork(), proc_block(e, t))
+
 static int eth_send(int i, unsigned len)
 {
     unsigned k, r;
+    if (cork_ok & ~cork_on & 1 << i) {
+        tx_cork(i, 1);
+        cork_on |= 1 << i;
+    }
     tp.ifc = i;
     tp.len = len;
     tp.off = (unsigned)txb;
@@ -115,12 +164,33 @@ static int eth_send(int i, unsigned len)
     return -1;
 }
 
+#ifdef CPU386
+static void move4(void __far *d, const void __far *s, unsigned n);
+#pragma aux move4 = "push ds" "cld" "mov ds,dx" "mov ax,cx" "shr cx,2" \
+    "rep movsd" "mov cx,ax" "and cx,3" "rep movsb" "pop ds" \
+    __parm [__es __di] [__dx __si] [__cx] __modify [__ax __cx __si __di];
+
+/* k mal 16 Byte ab p: Summe der 32-Bit-Worte mit Uebertrag, auf 16 Bit
+   gefaltet. EAX/EDX gehen verloren wie bei mrd32 (virtio.h) */
+static unsigned sum16(const void __far *p, unsigned k);
+#pragma aux sum16 = "push ds" "mov ds,dx" "xor eax,eax" \
+    "nx: adc eax,[si]" "adc eax,4[si]" "adc eax,8[si]" "adc eax,12[si]" \
+    "lea si,16[si]" "dec cx" "jnz nx" "adc eax,0" \
+    "mov edx,eax" "shr edx,16" "add ax,dx" "adc ax,0" "pop ds" \
+    __parm [__dx __si] [__cx] __value [__ax] __modify [__cx __dx __si];
+#else
+#define move4   fmove
+static unsigned sum16(const void __far *p, unsigned k);
+#pragma aux sum16 = "push ds" "mov ds,dx" "xor ax,ax" \
+    "nx: adc ax,[si]" "adc ax,2[si]" "adc ax,4[si]" "adc ax,6[si]" \
+    "adc ax,8[si]" "adc ax,10[si]" "adc ax,12[si]" "adc ax,14[si]" \
+    "lea si,16[si]" "dec cx" "jnz nx" "adc ax,0" "pop ds" \
+    __parm [__dx __si] [__cx] __value [__ax] __modify [__cx __si];
+#endif
+
 static void cpy(void __far *d, const void __far *s, unsigned n)
 {
-    unsigned char __far *a = d;
-    const unsigned char __far *b = s;
-    while (n--)
-        *a++ = *b++;
+    move4(d, s, n);
 }
 
 static int eq(const void __far *a, const void __far *b, unsigned n)
@@ -139,8 +209,17 @@ static void zero(void __far *d, unsigned n)
         *a++ = 0;
 }
 
+/* Die Summe im Einerkomplement haengt nicht an der Bytefolge (RFC 1071):
+   lange Stuecke so summieren, wie sie im Speicher liegen, dann tauschen */
 static unsigned long csum_add(unsigned long s, const unsigned char __far *p, unsigned n)
 {
+    unsigned k = n >> 4;
+    if (k) {
+        k = sum16(p, k);
+        s += (unsigned)(k << 8 | k >> 8);
+        p += n & ~15U;
+        n &= 15;
+    }
     for (; n > 1; p += 2, n -= 2)
         s += (unsigned)p[0] << 8 | p[1];
     if (n)
@@ -245,7 +324,6 @@ static struct arp {
     unsigned char  ip[16], mac[6], ifc, state;  /* 0 frei, 1 fragt, 2 da */
     unsigned long  t, rq;               /* angelegt, letzte Frage        */
     unsigned       plen;                /* wartender Rahmen (0 = keiner) */
-    unsigned char  pend[1514];
 } arp[4];                               /* nur 4 mit Puffer             */
 static struct { unsigned char ip[16], mac[6], ifc, state; unsigned long t; } arpc[NARP];
 
@@ -275,7 +353,7 @@ static void arp_put(int i, const unsigned char __far *ip, const unsigned char __
         if (arp[k].state == 1 && arp[k].ifc == i && eq(arp[k].ip, ip, 16)) {
             arp[k].state = 0;
             if (arp[k].plen) {
-                cpy(txb, arp[k].pend, arp[k].plen);
+                cpy(txb, PEND(k), arp[k].plen);
                 cpy(txb, mac, 6);
                 eth_send(i, arp[k].plen);
                 arp[k].plen = 0;
@@ -374,7 +452,7 @@ static int arp_send(int i, const unsigned char __far *ip, unsigned len)
     cpy(arp[f].ip, ip, 16);
     arp[f].t = arp[f].rq = now;
     arp[f].plen = len;
-    cpy(arp[f].pend, txb, len);
+    cpy(PEND(f), txb, len);
     arp_request(i, arp[f].ip);
     return 1;
 }
@@ -448,14 +526,16 @@ static int own4(const unsigned char __far *a)
 static int lo_put(int i, unsigned len)
 {
     unsigned fl = irq_off();
-    unsigned char h = rhead;
-    if (len > SLOT || (unsigned char)((h + 1) % NSLOT) == rtail)
+    unsigned h = rhead;
+    fp f;
+    if (len > SLMAX || slot_nx(h) == rtail)
         rx_drop++;
     else {
-        cpy((fp)MK_FP(rsel, h * SLOT), txb, len);
-        rlen[h] = len;
-        rifc[h] = (unsigned char)(i | RX_LO);
-        rhead = (unsigned char)((h + 1) % NSLOT);
+        f = slot_at(h);
+        cpy(f, txb, len);
+        SLEN(f) = len;
+        SIFC(f) = (unsigned char)(i | RX_LO);
+        rhead = slot_nx(h);
     }
     irq_restore(fl);
     devhlp(DH_NETKICK, 0, 0, 0);
@@ -497,6 +577,11 @@ static int ip4_out(int i, const unsigned char __far *dst, unsigned char proto,
 {
     unsigned char hop[16];
     struct nif *n = &nif[i];
+    CNT(NST_IP + NST_OUT);
+    if (proto == 1) {
+        CNT(NST_ICMP + NST_ICOUT);
+        nst[NST_ICMP + (txb[34] ? NST_ICOUTECHO : NST_ICOUTREP)]++;
+    }
     txb[14] = 0x45;
     txb[15] = 0;
     P16(txb + 16, 20 + dlen);
@@ -555,10 +640,17 @@ static unsigned pg_new(unsigned ms)
 static void icmp_in(int i, fp f, unsigned len, unsigned hl)
 {
     fp m = f + 14 + hl;
-    unsigned ml = G16(f + 16) - hl, k, id, seq;
-    if (ml + 14 + hl > len || ml < 8 || csum(csum_add(0, m, ml)))
+    unsigned ml = G16(f + 16) - hl, k, id, seq; /* ip4_in: passt in len */
+    CNT(NST_ICMP + NST_ICIN);
+    (void)len;
+    if (ml < 8 || csum(csum_add(0, m, ml))) {
+        CNT(NST_ICMP + NST_ICINERR);
         return;
-    if (m[0] == 8 && ml <= sizeof(txb) - 34) {  /* Echo-Anfrage: antworten,
+    }
+    if (m[0] == 0 || m[0] == 3 || m[0] == 8 || m[0] == 11)
+        nst[NST_ICMP + (m[0] == 0 ? NST_ICINREP : m[0] == 3 ? NST_ICINDEST :
+                        m[0] == 8 ? NST_ICINECHO : NST_ICINTIME)]++;
+    if (m[0] == 8 && ml <= 1480) {  /* Echo-Anfrage: antworten (ein Rahmen),
                                        mit Firewall nur im eigenen Netz  */
         unsigned char src[16];
         if (f[30] == 255 && f[31] == 255 && f[32] == 255 && f[33] == 255)
@@ -712,6 +804,8 @@ static void dhcp_in(int i, fp d, unsigned dl)
         }
         o += 2 + l;
     }
+    if (lease < 60)                     /* 0 hiesse Dauerfeuer von Anfragen */
+        lease = 60;
     if (type == 2 && n->dstate == D_DISCOVER && dhcp_sane(d + 16)) {   /* OFFER */
         cpy(n->doffer, d + 16, 4);
         cpy(n->dsrv, srv, 4);
@@ -787,6 +881,7 @@ static void dhcp_tick(int i)
 static signed char ra_b = -1;           /* erster Block, -1 = frei         */
 static unsigned char ra_key[37];        /* Absender, Ziel, Kennung, Proto  */
 static unsigned ra_tot, ra_have;        /* Laenge (0 = Ende unbekannt), da */
+static unsigned ra_max;                 /* so weit reichen die Stuecke     */
 static unsigned long ra_t;
 static unsigned char ra_map[RA_MAX / 64 + 1];  /* je 8 Byte ein Bit      */
 
@@ -806,6 +901,7 @@ static fp ra_add(const unsigned char __far *key, fp h, unsigned off, fp d, unsig
 {
     unsigned k, a, e;
     fp b;
+    CNT((h ? NST_IP : NST_IP6) + NST_RASMREQ);
     if (ra_b >= 0 && !eq(key, ra_key, 37)) {
         if (secs - ra_t < 2) {
             return 0;                   /* anderes Datagramm laeuft noch   */
@@ -823,7 +919,7 @@ static fp ra_add(const unsigned char __far *key, fp h, unsigned off, fp d, unsig
         blk_used |= 3u << k;
         ra_b = (signed char)k;
         cpy(ra_key, key, 37);
-        ra_tot = ra_have = 0;
+        ra_tot = ra_have = ra_max = 0;
         ra_t = secs;
         zero(ra_map, sizeof(ra_map));
     }
@@ -833,7 +929,9 @@ static fp ra_add(const unsigned char __far *key, fp h, unsigned off, fp d, unsig
             goto bad;
         ra_tot = off + n;
     }
-    if (ra_tot && off + n > ra_tot)
+    if (off + n > ra_max)
+        ra_max = off + n;
+    if (ra_tot && ra_max > ra_tot)      /* auch ein frueheres Stueck       */
         goto bad;
     a = off >> 3;
     e = (off + n + 7) >> 3;
@@ -848,16 +946,20 @@ static fp ra_add(const unsigned char __far *key, fp h, unsigned off, fp d, unsig
     ra_have += e - a;
     if (!ra_tot || ra_have != (ra_tot + 7) >> 3)
         return 0;
+    CNT((h ? NST_IP : NST_IP6) + NST_RASMOK);
     return b;                           /* fertig: Aufrufer gibt frei      */
 bad:
+    CNT((h ? NST_IP : NST_IP6) + NST_RASMFAIL);
     ra_free();
     return 0;
 }
 
 static void ra_tick(void)
 {
-    if (ra_b >= 0 && secs - ra_t >= 10)
+    if (ra_b >= 0 && secs - ra_t >= 10) {
+        CNT((is_zero4(ra_key + 16) ? NST_IP : NST_IP6) + NST_RASMFAIL);
         ra_free();
+    }
 }
 
 /* ---- Eingang --------------------------------------------------------- */
@@ -867,21 +969,24 @@ static void ip4_in(int i, fp f, unsigned len)
 {
     struct nif *n = &nif[i];
     unsigned hl = (f[14] & 15) * 4, tl;
-    if (len < 34 || (f[14] >> 4) != 4 || hl < 20 || len < 14 + hl)
-        return;
+    CNT(NST_IP + NST_IN);
     tl = G16(f + 16);
-    if (tl < hl || 14 + tl > len || csum(csum_add(0, f + 14, hl)))
+    if (len < 34 || (f[14] >> 4) != 4 || hl < 20 || len < 14 + hl ||
+        tl < hl || tl > len - 14 || csum(csum_add(0, f + 14, hl)) ||
+        hl != 20) {                     /* IP-Optionen (Source-Route ...): */
+        CNT(NST_IP + NST_HDRERR);       /* gar nicht erst ansehen          */
         return;
-    if (hl != 20)                       /* IP-Optionen (Source-Route ...): */
-        return;                         /* gar nicht erst ansehen          */
+    }
     if (f[26] == 0 || f[26] == 127 || f[26] >= 224 || own4(f + 26))
         return;                         /* unsinniger Absender             */
     rnd_mix((unsigned long)G16(f + 18) << 16 | G16(f + 24));
     if (!(eq(f + 30, n->ip, 4) && !is_zero4(n->ip)) &&
         !(f[30] == 255 && f[31] == 255 && f[32] == 255 && f[33] == 255) &&
         !net_bcast(n, f + 30) &&
-        n->dstate != D_DISCOVER && n->dstate != D_REQUEST)
+        n->dstate != D_DISCOVER && n->dstate != D_REQUEST) {
+        CNT(NST_IP + NST_ADDRERR);
         return;
+    }
     if (!eq(f + 30, n->ip, 4) || is_zero4(n->ip)) {
         if (f[23] != 17)                /* Rundruf/DHCP-Phase: nur UDP     */
             return;
@@ -910,6 +1015,7 @@ static void ip4_in(int i, fp f, unsigned len)
 static void ip4_dispatch(int i, fp f, unsigned len, unsigned tl)
 {
     unsigned hl = 20;
+    nst[NST_IP + (f[23] == 1 || f[23] == 6 || f[23] == 17 ? NST_DELIVER : NST_NOPROTO)]++;
     if (f[23] == 1) {
         icmp_in(i, f, len, hl);
         return;
@@ -936,11 +1042,14 @@ static void ip6_in(int i, fp f, unsigned len)
     unsigned pl, o = 54, e;
     unsigned char nh;
     fp d = f + 38;
-    if (!v6_on || len < 54 || (f[14] >> 4) != 6)
+    if (!v6_on)
         return;
+    CNT(NST_IP6 + NST_IN);
     pl = G16(f + 18);
-    if (54 + pl > len)
+    if (len < 54 || (f[14] >> 4) != 6 || pl > len - 54) {
+        CNT(NST_IP6 + NST_HDRERR);
         return;
+    }
     e = 54 + pl;
     if (IS_MC(f + 22) || eq(f + 22, d, 16) || is_v4(f + 22) || is_v4(d) ||
         (is_zero12(f + 22) && !is_zero16(f + 22)))
@@ -950,8 +1059,10 @@ static void ip6_in(int i, fp f, unsigned len)
     if (!((n->llst == 2 && eq(d, n->ll, 16)) || (n->gast == 2 && eq(d, n->ga, 16)) ||
           (n->uast == 2 && eq(d, n->ua, 16)) ||
           eq(d, allnodes, 16) ||
-          (eq(d, allnodes, 11) && d[11] == 1 && d[12] == 0xFF && eq(d + 13, n->ll + 13, 3))))
+          (eq(d, allnodes, 11) && d[11] == 1 && d[12] == 0xFF && eq(d + 13, n->ll + 13, 3)))) {
+        CNT(NST_IP6 + NST_ADDRERR);
         return;
+    }
     nh = f[20];
     while (nh == 0 || nh == 60) {       /* Optionskoepfe ueberspringen    */
         if (o + 8 > e)
@@ -997,6 +1108,7 @@ static void ip6_deliver(int i, unsigned char nh, fp p, unsigned n)
 {
     if (nh == 6 && IS_MC(rx_d))
         return;                         /* TCP an eine Gruppe: unsinnig    */
+    nst[NST_IP6 + (nh == 58 || nh == 17 || nh == 6 ? NST_DELIVER : NST_NOPROTO)]++;
     if (nh == 58)
         icmp6_in(i, p, n);
     else if (nh == 17 && n >= 8 && G16(p + 2) == 546 && G16(p) == 547)
@@ -1031,26 +1143,29 @@ static void frame_in(int i, fp f, unsigned len)
 static unsigned e_rx(void __far *v)     /* IRQ: Platz vergeben           */
 {
     struct net_pkt __far *p = v;
-    unsigned char h = rhead;
-    if (p->len > SLOT || (unsigned char)((h + 1) % NSLOT) == rtail) {
+    unsigned h = rhead;
+    fp f;
+    if (p->len > SLMAX || slot_nx(h) == rtail) {
         rx_drop++;
         return 0;
     }
-    p->sel = rsel;
-    p->off = h * SLOT;
+    f = slot_at(h);
+    p->sel = FP_SEG(f);
+    p->off = FP_OFF(f);
     return 0;
 }
 
 static unsigned e_done(void __far *v)   /* IRQ: Rahmen liegt da          */
 {
     struct net_pkt __far *p = v;
-    unsigned char h = rhead;
-    if (p->sel != rsel || p->off != h * SLOT)
+    unsigned h = rhead;
+    fp f = slot_at(h);
+    if (MK_FP(p->sel, p->off) != f)
         return 1;
-    rlen[h] = p->len;
-    rifc[h] = (unsigned char)p->ifc;
+    SLEN(f) = p->len;
+    SIFC(f) = (unsigned char)p->ifc;
     rnd_mix((unsigned long)ticks() << 16 | p->len);
-    rhead = (unsigned char)((h + 1) % NSLOT);
+    rhead = slot_nx(h);
     return 0;
 }
 
@@ -1061,6 +1176,7 @@ static unsigned e_run(void __far *v)    /* Nachlauf                      */
 {
     struct net_run __far *r = v;
     int i;
+    unsigned lim = nslot;
     now = r->ticks;
     while (now - sec_base >= 100) {
         sec_base += 100;
@@ -1072,17 +1188,23 @@ static unsigned e_run(void __far *v)    /* Nachlauf                      */
             nc.cmd = NC_POLL;
             devhlp(DH_NETCTL, 0, (unsigned)&nc, 0);
         }
-    while (rtail != rhead) {
-        unsigned char t = rtail;
-        fp f = MK_FP(rsel, t * SLOT);
+    while (rtail != rhead && lim--) {   /* begrenzt: auch bei Dauerfeuer  */
+        unsigned t = rtail, n;
+        unsigned char c;
+        fp f = slot_at(t);
+        n = SLEN(f);
+        c = SIFC(f);
+        rx_more = slot_nx(t) != rhead;
         if (cap_s >= 0)
-            cap_put(rifc[t] & 0x7F, f, rlen[t], rifc[t] & RX_LO ? CAP_LO : CAP_IN);
-        if (rifc[t] & RX_LO)            /* selbst gebaut: Kopf stimmt     */
-            ip4_dispatch(rifc[t] & 0x7F, f, rlen[t], G16(f + 16));
+            cap_put(c & 0x7F, f, n, c & RX_LO ? CAP_LO : CAP_IN);
+        if (c & RX_LO)            /* selbst gebaut: Kopf stimmt     */
+            ip4_dispatch(c & 0x7F, f, n, G16(f + 16));
         else
-            frame_in(rifc[t], f, rlen[t]);
-        rtail = (unsigned char)((t + 1) % NSLOT);
+            frame_in(c, f, n);
+        rtail = slot_nx(t);
     }
+    rx_more = 0;
+    tcp_acks();                         /* was der Schub aufgeschoben hat */
     arp_tick();
     ra_tick();
     tcp_tick();
@@ -1091,6 +1213,9 @@ static unsigned e_run(void __far *v)    /* Nachlauf                      */
             dhcp_tick(i);
             nd_tick(i);
         }
+    tx_uncork();
+    if (rtail != rhead)                 /* kommen die Programme dran      */
+        devhlp(DH_NETKICK, 0, 0, 0);
     return 1;                           /* je Takt wieder                */
 }
 
@@ -1106,6 +1231,7 @@ static unsigned e_link(void __far *v)   /* neue Karte                    */
     zero(n, sizeof(*n));
     cpy(n->mac, ri.mac, 6);
     n->poll = ri.irq == 0;
+    cork_ok = cork_ok & ~(1 << i) | (ri.features & NF_CORK ? 1 << i : 0);
     nc.ifc = i;                         /* eigene Adresse + Rundruf, mit */
     nc.cmd = NC_MCAST;                  /* IPv6 alle Knoten und die       */
     nc.len = 0;                         /* Solicited-Node-Gruppe          */
@@ -1129,6 +1255,7 @@ static unsigned e_link(void __far *v)   /* neue Karte                    */
         n->fixed = 1;
     } else
         dhcp_start(i);
+    tx_uncork();
     devhlp(DH_NETKICK, 0, 0, 0);
     return 0;
 }
@@ -1359,9 +1486,26 @@ static unsigned net_neigh(struct net_call __far *c)
     return 0;
 }
 
-static unsigned e_call(void __far *v)   /* FAPI_NET                      */
+/* NET_STATS: die ersten n Zaehler, soweit sie in size passen */
+static unsigned net_stats(struct net_call __far *c)
 {
-    struct net_call __far *c = v;
+    struct fapi_netstat __far *u = uptr(c->usel, c->p, 4);
+    unsigned n;
+    if (!u || c->n < 4 || u->size < 4 || u->size > c->n || !uptr(c->usel, c->p, u->size))
+        return FAPI_ERROR;
+    nst[NST_TCPSYNDROP] = syn_drop;
+    nst[NST_FWDROP] = fw_drop;
+    nst[NST_RXDROP] = rx_drop;
+    n = (u->size - 4) >> 2;
+    if (n > NST_N)
+        n = NST_N;
+    u->n = n;
+    cpy(u->v, nst, n << 2);
+    return 0;
+}
+
+static unsigned call1(struct net_call __far *c)
+{
     switch (c->fn) {
     case NET_IFINFO:
         return net_ifinfo(c);
@@ -1375,6 +1519,10 @@ static unsigned e_call(void __far *v)   /* FAPI_NET                      */
         return fw_ctl(c);
     case NET_SOCKLIST:
         return sk_list(c);
+    case NET_STATS:
+        return net_stats(c);
+    case NET_TCPINFO:
+        return sk_tcpinfo(c);
     case NET_HOSTNAME:
         return net_hostname(c);
     case NET_NEIGH:
@@ -1385,6 +1533,13 @@ static unsigned e_call(void __far *v)   /* FAPI_NET                      */
     if (c->fn >= NET_SOCKET)
         return sk_call(c);
     return FAPI_ERROR;
+}
+
+static unsigned e_call(void __far *v)   /* FAPI_NET                      */
+{
+    unsigned r = call1(v);
+    tx_uncork();
+    return r;
 }
 
 /* ---- Laden ----------------------------------------------------------- */
@@ -1458,7 +1613,16 @@ static void init(void)
         fw_on = 0;
     if (has_opt(r->args, "/NOIPV6"))
         v6_on = 0;
-    rsel = devhlp(DH_KSEG, 0, NSLOT * SLOT, 0);
+    if (kb_avail() < 8192UL)            /* grosse Fenster nur mit Speicher */
+        nslot = 16;
+    pend_at = nslot * SLOT;
+    rsel = devhlp(DH_KSEG, 0, pend_at + 4 * SLOT, 0);
+    ws_on = kb_avail() >= HU_KB;
+    if (kb_avail() >= HU2_KB)
+        hu_n = HU_N;
+    for (k = 0; ws_on && k < (hu_n == HU_N ? NSEG : kb_avail() >= HU2_KB / 2 ? 4 : 1) &&
+                (rselx[k] = devhlp(DH_KSEG, 0, SLOTSN * SLOT, 0)) != 0; k++)
+        nslot += SLOTSN;
     psel = devhlp(DH_KSEG, 0, 0, 0);    /* 64 KB: Socketpuffer           */
     if (!rsel || !psel) {
         dputs("  TCPIP.SYS: kein Speicher f\x81r den Empfangsring\n");

@@ -147,8 +147,8 @@ im Modul und wachen über `net_kick` bzw. Fristen auf.
   Optionen, Zerlegen/Zusammensetzen (Zusammensetzen bis 8 KB, ein
   Datagramm gleichzeitig), ICMP Echo/Unerreichbar, UDP, TCP nach RFC 793/
   1122: MSS, Fenster, Wiederholung mit RTT-Schätzung (Jacobson/Karels),
-  verzögertes ACK, Nagle (Minshall), TIME_WAIT gekürzt; kein SACK, keine Fenster-
-  skalierung (16-Bit-Fenster reicht hier).
+  verzögertes ACK, Nagle (Minshall), TIME_WAIT gekürzt; Fensterskalierung
+  und SACK seit 6.10 („Netzlaufwerke an schnellen Leitungen“).
 - IPv6 umgesetzt 18.11.2026 (`net/ip6.h`), abweichend vom Entwurf
   unten: keine Datenschutzadressen, DHCPv6 nur zustandslos; Kennung
   EUI-64 statt RFC 7217. Fragmente (IPv4 und IPv6), Pfad-MTU, MLD und
@@ -627,7 +627,8 @@ Nicht geprüft: Proxmox, VMware, echte Karten (86Box hat keine).
   FAPI_ERR_DENIED (NC/PING: „Von der Firewall gesperrt“) und DMESG
   („TCP nach a.b.c.d:p (NC.EXE) gesperrt (ausgehend)“). `FIREWALL SAVE
   [Datei]` schreibt Zustand (OFF, LOG OFF, POLICY OUT DENY) und Regeln in
-  FIREWALL.INI, Kommentare der Datei bleiben vorn; `/LOAD` setzt vorher
+  FIREWALL.INI (SETUP und SYS lassen eigene Regeln seit 6.10 stehen),
+  Kommentare der Datei bleiben vorn; `/LOAD` setzt vorher
   alles auf ab Werk zurück. ABI: `FWR_DENY` 02h, `FWR_OUT` 04h,
   `FW_OPOL` 6, `fapi_fwctl.opol`. In QEMU geprüft (RTL8139, SLiRP mit
   hostfwd): DENY OUT PING.EXE, POLICY OUT DENY sperrt TCP/UDP, ALLOW OUT
@@ -1842,6 +1843,34 @@ DC) und Testserver mit verfälschten Antworten:
   `Cookie` nicht mit. FTP verbindet passiv immer mit der Adresse der
   Steuerverbindung.
 
+## Durchsicht von TCPIP.SYS (6.10, 01.01.2027)
+
+Der ganze Stapel (`net/`), der Empfangsweg von VMXNET3.SYS und die Vermittlung
+im Kernel (`kernel/net.c`) auf Fehler und auf Verhalten bei kaputten Paketen
+gelesen. Behoben, nur Fehler, keine neuen Funktionen:
+
+- **Längen**: Angaben in IPv4-Köpfen, DHCPv6- und Nachbar-Optionen werden über
+  den Abstand zum Ende geprüft, nicht mehr über eine 16-Bit-Summe, die
+  überlaufen kann (`nd_fit`).
+- **Zusammensetzen**: Widersprechen sich Bruchstücke über das Ende des
+  Datagramms, wird es verworfen (`ra_max`).
+- **TCP**: Ein ACK für nie Gesendetes und Daten hinter dem Fenster zählen nicht
+  mehr, die Gegenseite bekommt nur ein ACK (RFC 793, RFC 5961). War das Ende
+  einer Übertragung verloren und wurde nachgesendet, schickte der Stapel nach
+  der Bestätigung ein zweites FIN mit falscher Nummer und hielt den Socket bis
+  zum Ablauf der Wiederholungen fest (`finsent`). SACK-Angaben in einem
+  teilweise schon bekannten Segment las er an der falschen Stelle.
+- **Dauerlast**: Der Nachlauf nimmt höchstens einen Ring voll Rahmen je Durchgang
+  und lässt dann die Programme weiterlaufen.
+- **Kleineres**: PING-Antworten bleiben in einem Rahmen; DHCP-Laufzeiten unter
+  60 s gelten als 60 s; BIND und CONNECT auf eine bestehende Verbindung ändern
+  deren Adressen nicht mehr.
+
+Geprüft in QEMU: eigene Gegenstelle mit gestörten Rahmen (alt gegen neu, danach
+6.000 zufällige Rahmen), 12 MB vom und zum Netzlaufwerk mit VMXNET3 (64 MB) und
+RTL8139 (8 MB), auch mit 1 % Verlust: alle Dateien gleich, Tempo wie vorher.
+TCPIP.SYS belegt 64.760 von 65.536 Byte, mehr passt dort kaum noch hinein.
+
 ## Schreiben auf Netzlaufwerke: Warten auf das ACK (30.12.2026)
 
 Vom Nutzer gemeldet: `COPY` von 11 MB nach N: dauerte anderthalb Minuten, der
@@ -1863,6 +1892,349 @@ NE2000, 1 MB schreiben 30 -> 18 s. Auf dem 286 (5.8.1, 500 KB)
 unverändert 69 s, dort bestimmt die CPU das Tempo; in QEMU schreibt die 5.8.1
 1,5 MB in 2,7 statt 19 s. In QEMU SFTP und SCP
 gleich schnell, dazu 3 % verlorene Rahmen; alle Dateien gleich.
+
+## Lesen von Netzlaufwerken: Fenster und Vorauslesen (6.10, 31.12.2026)
+
+Gemeldet: 193 MB vom Netzlaufwerk zu kopieren dauert Minuten, ein Mac braucht am
+selben Server Sekunden. Das TCP-Fenster war 4 KB groß, und jeder Auftrag wartete
+auf den vorigen: je Laufzeit im Netz kamen höchstens 4 KB an. Am Kabel fällt das
+wenig auf, bei 2 ms (WLAN) sind es 0,6 MB/s, gleich wie schnell die Leitung ist.
+
+- **TCPIP.SYS** (`net/sock.h`, `net/tcp.h`): Eine Verbindung, über die mehr als
+  32 KB gelaufen sind, tauscht ihren leeren 4-KB-Ring gegen ein eigenes
+  64-KB-Segment (`big_get`: 48 KB Empfang, 16 KB Senden; höchstens sechs, nur ab
+  4 MB verfügbarem Speicher, danach weiterverwendet). Das gilt für jedes Programm,
+  auch WGET, FTP und SFTP. Der Rahmenring hat 42 statt 16 Plätze (ab 8 MB frei).
+- **Lücken**: Segmente hinter einem verlorenen bleiben im Ring stehen (ein
+  zusammenhängendes Stück, `oo_s`/`oo_e`), vorher kam alles noch einmal. Jede
+  Lücke halbiert das gemeldete Fenster (`wmax`, wächst langsam wieder): Karten mit
+  kleinem Puffer (NE2000) bekommen so keine Schübe, die sie nicht fassen.
+- **Kernel** (`kernel/ufs.c`, `struct ufs_ra`): Wer fortlaufend in kleinen Stücken
+  liest (COPY 4 KB), löst einen vollen Auftrag von 16 KB aus, den Rest gibt es ohne
+  Taskwechsel. Nur für genau die nächste Stelle, höchstens 1 s, und nur, bis ein
+  anderer Auftrag auf dem Laufwerk kommt.
+- **SMBCLI --serve** (`ra_read`, `ra_more`): schickt bei fortlaufendem Lesen bis zu
+  drei READ voraus, soweit die Credits des Servers reichen. Antworten außer der
+  Reihe werden über die MessageId zugeordnet. Schreiben, Sperren, Schließen und
+  Umbenennen verwerfen alles, ebenso ein Alter über 2 s.
+- **E1000.SYS** (`chip/e1000.h`): 24 statt 8 Empfangspuffer.
+
+| Aufbau | vorher | jetzt |
+|---|---|---|
+| QEMU, E1000, 20 MB, ohne Laufzeit | 10,1 s | 5,0 s |
+| QEMU, E1000, 20 MB, 2 ms Laufzeit | 33,7–36 s (0,6 MB/s) | 4,5 s (4,5 MB/s) |
+| QEMU, E1000, 20 MB, 5 ms Laufzeit | nicht gemessen | 6,0 s |
+| QEMU, E1000, 20 MB, 1 % Verlust je Richtung, 1 ms | 0,14 MB/s | 0,68 MB/s |
+| 86Box P3B-F 233 MHz, RTL8139, 3 MB, ohne Laufzeit | 3,4 s | 1,4 s |
+| 86Box 386DX/40, 4 MB, NE2000, 1 MB, ohne Laufzeit | 20,6 s | 14,7 s |
+
+Gemessen am Mitschnitt auf dem Wirt (QEMU ohne KVM), COPY von N: nach C: gegen
+Samba, jede Kopie Byte für Byte gleich. Dazu in QEMU: verschlüsselte Freigabe,
+WGET, Kopie von N: nach N:, Abbruch der TCP-Verbindung mitten im Kopieren
+(verbindet neu, Datei gleich). Die Änderung in `E1000.SYS` ist nur in QEMU
+geprüft (86Box hat keine solche Karte), VMware selbst noch nicht.
+
+Schreiben: nächster Abschnitt; große Fenster ab 16 MB: der übernächste.
+
+## Schreiben auf Netzlaufwerke: Schreiben voraus (6.10, 01.01.2027)
+
+COPY schreibt 4 KB je Aufruf, und jedes Stück wartete auf die Antwort des
+Servers. Jetzt nimmt der Dienst (`SMBCLI --serve`) die Daten an, antwortet
+sofort und sammelt sie zu WRITE von 16 KB, von denen bis zu drei unterwegs sind
+(`w_put`, `w_push`, `w_reap`).
+
+- **Nichts geht still verloren**: Die Daten bleiben im Dienst, bis der Server sie
+  bestätigt hat, und gehen nach einem Abbruch der Verbindung noch einmal hinaus.
+  Einen Fehler des Servers merkt sich das Handle (`werr`) und meldet ihn beim
+  nächsten `DosWrite`, `DosBufReset` oder `DosClose`. Wer das Ergebnis von
+  `DosClose` nicht ansieht, bekommt wie bei Platten die Zeile am Bildschirm und
+  die Meldung der Oberfläche (`werr_net` in `kernel/werr.c`).
+- **Aufträge** (`include/fapi_abi.h`): `UFSOP_SYNC` schreibt alles und wartet, der
+  Kernel schickt ihn bei `DosBufReset`. `UFS_LAZY` in der Antwort auf WRITE:
+  angenommen, noch nicht geschrieben. `UFS_LOST` in der Antwort auf CLOSE:
+  Angenommenes ist verloren. Ein Dienst ohne diese Bits arbeitet wie bisher.
+- **„Datenträger voll“** soll das Programm weiter sofort erfahren: Der Dienst
+  fragt den freien Platz ab und schreibt unter 2 MB Rest wieder einzeln. Meldet
+  der Server einen falschen Platz, kommt der Fehler spätestens beim Schließen.
+- **Nur ohne fremde Schreiber**: nicht für Dateien, in die auch ein anderer
+  Rechner schreiben darf (Freigabemodus beim Öffnen), nicht für Drucker.
+- Vor jedem anderen Auftrag des Laufwerks wird alles geschrieben, nach 1 s Ruhe
+  auch von selbst.
+- COPY meldet jetzt jeden Fehler von `DosBufReset` und `DosClose`, auch „voll“,
+  und löscht die halbe Kopie; DOS-Programme bekommen ihn beim Schließen.
+
+| Aufbau (COPY von C: nach N:) | vorher | jetzt |
+|---|---|---|
+| QEMU, E1000, 20 MB, 2 ms Laufzeit | 24,0 s (0,86 MB/s) | 10,6 s (1,9 MB/s) |
+| QEMU, E1000, 20 MB, ohne Laufzeit | nicht gemessen | 10,0 s |
+| QEMU, E1000, 3 MB, 1 % Verlust je Richtung, 0,5 ms | 8,4 s | 2,2 s |
+| 86Box P3B-F 233 MHz, RTL8139, 3 MB, ohne Laufzeit | 2,6 s | 1,5 s |
+| 86Box 386DX/40, 4 MB, NE2000, 1 MB, ohne Laufzeit | 15,5 s | 14,7 s |
+
+Gemessen wie oben (je ein Lauf), jede Kopie Byte für Byte gleich. Dazu in QEMU:
+Server voll in drei Fällen (sofort, mitten in der Datei bei falsch gemeldetem
+Platz, erst beim Schließen) und Server plötzlich weg – jedes Mal Fehler statt
+„1 Datei(en) kopiert“; dreimal die Verbindung mitten im Kopieren getrennt,
+verschlüsselte Freigabe, XCOPY mit 168 Dateien, MOVE, `>` und `>>`, COPY von N:
+nach N: und aus der DOS-Box – alles gleich.
+
+## Netzlaufwerke an schnellen Leitungen (6.10, 01.01.2027)
+
+Vorbild Linux: Dort liest SMB3 bis zu 4 MB je Auftrag, und das Empfangsfenster
+wächst von 128 KB bis 32 MB. Übernommen ist das Verfahren in einer Größe, die zum
+16-Bit-System passt, und nur, wo der Speicher da ist.
+
+- **Fensterskalierung** (RFC 7323, `snd_win`, `opt_ws` in `net/tcp.h`): ab 16 MB
+  verfügbarem Speicher (`HU_KB`) bietet TCPIP.SYS den Faktor 8 an. Lehnt die
+  Gegenseite ab, bleibt es bei höchstens 64 KB.
+- **Große Ringe** (`hu_get` in `net/sock.h`): bis zu vier Verbindungen zugleich bekommen
+  256 KB Empfang und 128 KB Senden aus 64-KB-Segmenten, weitere wie bisher 48 und
+  16 KB. Der Sendering wird auch getauscht, wenn noch Daten darin warten
+  (`tx_grow`); bei fortlaufendem Senden wird er nie leer.
+- **Zwölf statt drei Aufträge** zu 16 KB unterwegs, lesend und schreibend
+  (`RA_N`, `ra_max` in `SMBCLI`), ab 32 MB Arbeitsspeicher.
+- **Weniger Arbeit je Paket**: Prüfsumme und Kopieren mit 32-Bit-Befehlen
+  (`sum16`, `move4`; ohne `CPU386` 16 Bit). ACKs erst am Ende eines Schubs oder
+  nach 14 Segmenten (`tcp_acks`).
+- **Rahmenring** 80 Plätze (38 + 42) ab 16 MB, 38 ab 8 MB, darunter 16. Die vier
+  auf ARP wartenden Rahmen liegen dahinter statt im Datensegment des Treibers,
+  das sonst über 64 KB gewachsen wäre.
+- **E1000.SYS**: 48 Empfangspuffer ab 16 MB, sonst 24; freie Plätze meldet der
+  Treiber zu acht, und die Karte unterbricht höchstens 10.000-mal je Sekunde. In
+  einer VM kostet jeder Registerzugriff mehr als das Kopieren des Pakets.
+
+| QEMU ohne KVM, E1000, 20 MB, 128 MB RAM | lesen vorher | lesen jetzt | schreiben jetzt |
+|---|---|---|---|
+| ohne Laufzeit | 5,0 s | 4,8 s | 6,9 s |
+| 4 ms Laufzeit | nicht gemessen | 5,0 s | 6,7 s |
+| 20 ms Laufzeit | 18,7 s | 6,2 s | 7,1 s |
+
+Die Laufzeit spielt kaum noch eine Rolle. Was hier bleibt, ist Rechenzeit, zum größten
+Teil die Signatur der SMB-Pakete (AES-CMAC in `SMBCLI`), und das Schreiben auf die
+Platte in Stücken von 8 KB (seit 01.01.2027 mit den Treibern der VMs und IDE 32 KB,
+`docs/OPTIMIERUNG.md` „Plattenaufträge über 8 KB“).
+
+Geprüft in QEMU, Dateien jeweils Byte für Byte gleich: 1 % Verlust, sieben
+Abbrüche der Verbindung auf einer verschlüsselten Freigabe, Server voll (auch mit
+falsch gemeldetem Platz), Server endgültig weg (COPY meldet keinen Erfolg, die Zeile „Schreibfehler“
+erscheint), 4, 12, 16, 64 und 128 MB RAM, RTL8139, PCnet, 82574L, eingehende
+Verbindung mit Skalierung. 86Box: P3B-F mit RTL8139, 3 MB lesen und schreiben je
+1,5 s; 386DX/40 mit 4 MB und NE2000, 1 MB je 14,5 s, beides wie vorher.
+
+### Im WLAN: Schübe und Verluste
+
+In VMware Fusion auf einem Rechner im WLAN (gemessen am 01.01.2027, E1000, 3 GB RAM,
+Server mit SMB 3.1.1 und Signatur) brachte das 6 bis 10 MB/s, obwohl der Prozessor
+nur halb belegt war. Ursachen und Abhilfe:
+
+- **Der Rahmenring lief über.** Ein WLAN liefert nach einer Pause ein ganzes Fenster
+  in einem Schub, 80 Plätze (120 KB) reichen dafür nicht. Jede Lücke halbierte danach
+  unser Fenster und das Überlastfenster des Servers. Jetzt 374 Plätze ab 64 MB
+  freiem Speicher (`HU2_KB`; seit Build 3569 752, „Im WLAN“ unten), 206 ab 32 MB, 80 ab 16 MB (`SLOTS1`, `SLOTSN`, `NSEG`
+  in `net/tcpip.c`). Länge und Karte stehen hinten im Platz. `E1000.SYS` hält
+  dazu bis 120 Puffer bereit.
+- **SACK** (RFC 2018, `struct oo`, `oo_add`, `so_in`, `so_skip` in `net/tcp.h`): Der
+  Empfänger merkt sich bis zu vier Stücke hinter Lücken und nennt sie, die
+  Gegenseite sendet nur das Fehlende nach. Beim Senden überspringt AT-DOS, was die
+  Gegenseite schon hat, und verkleinert das Überlastfenster nur einmal je Fenster
+  auf 5/8. Mit SACK und großen Ringen bleibt das Empfangsfenster nach einer Lücke so
+  groß, wie es war.
+- **Zu wenig unterwegs**: bei 10 bis 20 ms Laufzeit sind zwölf Aufträge (192 KB) je
+  Laufzeit höchstens 10 bis 19 MB/s. Jetzt ab 64 MB Speicher für die erste große
+  Verbindung 60 Aufträge, 1 MB Empfangs- und 512 KB Sendering (`RA_N`, `WB_N`, `HU_N`,
+  `HU_M`; Maßstab `RWS` 5; bis Build 3552 die Hälfte). Drei weitere Verbindungen
+  bekommen 256 und 128 KB (`NHUGE`, vorher nur eine), und Kernelsegmente gab es damit 96
+  statt 64 (`NKSEG`, inzwischen 160): Waren sie aufgebraucht, blieb ein drittes Netzlaufwerk bei 4 KB
+  Puffer und brauchte Minuten für 193 MB, und Programme starteten nicht mehr. Liegt ein
+  Stück lange, bevor es gebraucht wird (Filme lesen langsam), liest `SMBCLI` weniger
+  weit voraus (`ra_cap`), sonst würde es nach 2 s (`RA_OLD`) verworfen.
+- **Ring wächst auch voll** (`rx_grow` in `net/tcp.h`): Der Empfangsring wurde nur
+  gegen einen größeren getauscht, wenn er gerade leer war. Mit Vorauslesen ist er das
+  nie, wenn das Netz schneller liefert, als jemand liest. Jetzt ziehen die Daten mit um,
+  auch die Stücke hinter Lücken, die per SACK schon zugesagt sind.
+- **Mehrere Lesestellen** (`rs[RA_S]` in `apps/task_smbcli.c`): Vorausgelesen wird an
+  bis zu vier Stellen zugleich, auch in einer Datei (Filme lesen Bild, Ton und
+  Verzeichnis an verschiedenen Orten) und über kleine Lücken hinweg. Stellen, die ein
+  Viertel Sekunde niemand mehr liest, geben ihre Plätze ab.
+- **Neben einem Programm, das rechnet**, fiel das Lesen auf 0,75 MB/s, ein
+  16-KB-Block je Zeittakt (Filme über 4 GB mit Dekoder). `SMBCLI` war beim nächsten
+  Auftrag noch mit dem Vorauslesen beschäftigt, also nicht „geweckt“, und die CPU bekam
+  das rechnende Programm. Wer auf einen Dienst wartet, lässt ihn jetzt als Nächsten laufen
+  (`rq_go` in `kernel/ufs.c`, `run_pref`).
+
+Gemessen in QEMU (10 ms Laufzeit, Datei mit 90 GB, 6 MB je Zeile; „mit Last“ = daneben
+rechnet ein Programm ohne Pause):
+
+| Zugriff | vorher | jetzt | vorher mit Last | jetzt mit Last |
+|---|---|---|---|---|
+| fortlaufend, über 4 GB | 10 MB/s | 9 MB/s | 0,75 MB/s | 6–8 MB/s |
+| jeder vierte Block woanders | 1,0–1,3 MB/s | 2,3 MB/s | 0,38 MB/s | 1,5 MB/s |
+
+Drei Netzlaufwerke zugleich (signiert, verschlüsselt, signiert), auch mit 0,3 % Verlust:
+Empfangspuffer 512, 256 und 256 KB, alle Kopien gleich. In 86Box geprüft: P3B-F mit
+RTL8139 (3 MB in 1,2 bis 1,4 s), 386DX/40 mit NE2000 (1 MB in 14 s).
+
+In VMware Fusion (Build 3550, 01.01.2027, 193 MB, unsigniert): schreiben 13,2 bis 13,9 s, lesen 8,7
+bis 9,6 s (Build 3545: 16,3 s), lesen auf die Platte 13,7 statt 17,4 s. Das dritte von drei Laufwerken
+schreibt in 12,5 und liest in 8,2 s statt 226 und 388 s. Ein UHD-Film mit 84 GB liest mit 4,5 MB/s. Last auf
+allen drei Laufwerken zugleich und signierte Laufwerke sind dort noch nicht gemessen.
+
+Größen über 4 GB: Ein Verzeichniseintrag nennt höchstens FFFFFFFFh. `DIR` öffnet solche
+Dateien kurz und fragt mit `DosSetFilePtrL` nach der echten Größe, auch für die Summe.
+FM und der Datei-Manager der Oberfläche zeigen „> 4 GB“.
+- **Systemzeit am Kabel** (in VMware Fusion 90 % CPU bei 10 MB/s Schreiben, ohne einen
+  einzigen Verlust): nicht die Leitung bremste, sondern die Zahl der Übergänge. Gezählt
+  in QEMU, 20 MB zum Server: 15.200 Meldungen an die Karte, eine je Rahmen; 5.600
+  Interrupts mit je drei Registerzugriffen; 13.400 Zugriffe auf den Zeitgeber für den
+  Zufallsvorrat. Dagegen:
+  - `NF_CORK`/`NC_CORK` (`include/net.h`): `TCPIP.SYS` lässt die Karte sammeln und gibt
+    frei, bevor es wartet oder zurückkehrt (`tx_cork`, `tx_uncork`); `E1000.SYS` meldet bis
+    16 Rahmen auf einmal und hat 64 statt 8 Sendepuffer.
+  - `E1000.SYS` höchstens 4.000 statt 10.000 Interrupts je Sekunde, ohne Maskieren je
+    Interrupt (`inl`), denn die Hülle holt alles schon in der Interruptroutine ab.
+  - Der Zufallsvorrat liest den Zeitgeber nach den ersten 1.024 Interrupts nur noch
+    einmal je Takt (`irq_common` in `kernel/start.asm`).
+  - `COPY`, `XCOPY`, `MOVE`, FM und der Datei-Manager kopieren nach den ersten 4 KB in
+    Stücken zu 16 KB, also mit einem Viertel der Aufträge an `SMBCLI`. Die übrigen
+    Werkzeuge bleiben bei 4 KB (Platz auf den Disketten, `COPY_GROSS` in `apps/util.c`).
+
+  In QEMU ohne KVM, ohne Laufzeit: 20 MB schreiben 1,9 statt 3,2 s, Meldungen an die
+  Karte auf ein Viertel, Zeitgeber auf ein Zehntel; 64 MB lesen bei 10 ms Laufzeit 4,5 statt
+  5,8 s. Mit 0,3 % Verlust unverändert. In 86Box P3B-F mit RTL8139 und 386DX/40 mit NE2000
+  wie vorher.
+
+  In VMware Fusion am Gigabit-Kabel (193 MB, unsigniert, je drei Läufe, CPU-Anteil dahinter):
+
+  | | Build 3550 | Build 3554 |
+  |---|---|---|
+  | schreiben | 18,3–19,0 s, 88–90 % | 7,4–7,5 s (26 MB/s), 86–89 % |
+  | lesen nach NUL | 7,0–7,4 s, 85–93 % | 5,3 s (37 MB/s), 85–94 % |
+  | lesen auf die Platte | 14,5–17,8 s, 83–85 % | 9,0–9,2 s (21 MB/s), 68–71 % |
+  | Platte nach NUL (ein Lauf) | 6,0 s, 41 % | 2,4 s (82 MB/s), 38 % |
+
+  Lesen auf die Platte wartet jetzt vermutlich auf die Platte: rechnerisch ein Interrupt
+  je 8 KB (höchstens 16 Sektoren je Auftrag).
+
+  Im WLAN (Build 3558, derselbe Netzstand, sonst wie oben):
+
+  | | Build 3550 | Build 3558 |
+  |---|---|---|
+  | schreiben | 12,5–13,9 s | 6,1–6,4 s (31 MB/s), 77–82 % |
+  | lesen nach NUL | 8,2–9,6 s | 7,2–8,3 s (23–27 MB/s), 11–14 % |
+  | lesen auf die Platte | 13,7 s | 7,8–8,2 s (24 MB/s), 72–79 % |
+
+  Beim Lesen wartete AT-DOS dort auf das Netz. Mehr Vorauslesen half nicht: Der
+  Rahmenring in `TCPIP.SYS` hatte 542 Plätze, ein Fenster von 1 MB sind aber 718 Rahmen.
+  Kam es in einem Schub, gingen Rahmen verloren (`RxRingDrops` und `TCPOFOQueue` in
+  `P:\NET\NETSTAT`, in Fusion 18 und 1.105 je 193 MB), und der Server sendete danach
+  langsamer. Jetzt ab 64 MB freiem Speicher 752 Plätze (`NSEG` 17, 320 KB mehr). Wer das
+  Fenster (`HU_N`) vergrößert, muss `NSEG` mitziehen. In QEMU bei 40 ms Laufzeit ohne
+  Verluste statt mit 188, 64 MB in 6,2 statt 6,8 s. In Fusion mit Build 3569 (WLAN, drei
+  Läufe) ebenfalls keine Verluste mehr, das Tempo blieb aber innerhalb der Streuung gleich:
+  193 MB nach NUL in 5,6–6,1 s (32–34 MB/s, CPU 15–22 %; Build 3566 5,8–6,1 s), auf die
+  Platte 7,2–8,0 s, schreiben 5,1 s. Die Verluste waren dort also nicht die Bremse. Der
+  Server antwortet der VM unter Last in 23 ms, dem Mac selbst in 4 ms: Die übrige
+  Wartezeit entsteht vermutlich zwischen Mac und VM.
+
+  `rtt` in `P:\NET\TCPINFO` zählt in Takten zu 10 ms; alles unter einem Takt zeigt es
+  als 18. Signierte Laufwerke sind noch nicht gemessen.
+- **VMXNET3** (`VMXNET3.SYS`, Kern `drivers/chip/vmxnet3.h`, 01.01.2027): die Karte, die
+  VMware nur für VMs gebaut hat. Statt nachgebildeter Register gibt es Ringe im
+  Speicher; im Betrieb bleiben je Interrupt zwei Registerzugriffe und je gesammeltem
+  Senden höchstens einer (`txThreshold`: sieht der Wirt ohnehin nach, auch der nicht).
+  Empfangsring 512 Plätze mit 20, 60, 180 oder 500 Puffern zu 1.536 Byte nach freiem Speicher
+  (ab 16, 64 und 128 MB), Senden 8 oder 64. Keine Prüfsummen durch die Karte, kein LRO. `NC_LINK`
+  nennt ab 10 Gbit 255. Geprüft in QEMU 8.2 ohne KVM mit SMB 3.1.1 (64 MB lesen, 20 MB hin und
+  zurück, Byte für Byte gleich): 4, 16, 64 MB und 3 GB RAM, 10 ms Laufzeit, 0,3 % Verlust,
+  geteilter Interrupt neben drei PCI-Karten, `/NOIRQ`, entladen und neu laden, SETUP trägt
+  sie ein. Gegen `E1000.SYS` 64 MB lesen 3,9 statt 4,5 s, 20 MB schreiben 1,5 statt 1,7 s. 86Box
+  hat die Karte nicht. In VMware Fusion (Build 3578, WLAN, 193 MB, unsigniert) auf Anhieb
+  erkannt: schreiben 4,0–4,8 s, lesen nach NUL 6,5–7,5 s (`E1000.SYS` 6,0–6,1 s), nach C:
+  7,2–7,3 s. Dabei gingen je Lesen 12 bis 18 Rahmen verloren (`TCPOFOQueue` 1.242–1.603):
+  Der Wirt legt einen Schub auf einmal ab, und es gab nur 184 Puffer. Seitdem 500 (480 KB mehr
+  ab 128 MB freiem Speicher). In QEMU mit Ankunft in Schüben von 10 ms nachgestellt: 64 MB
+  zweimal und 20 MB lesen vorher 301 verlorene Rahmen, jetzt 0, das zweite Lesen 3,6 statt
+  4,4 s; 4, 24 und 96 MB RAM ohne Verluste. In Fusion waren die Verluste damit weg (Build
+  3580), das Tempo aber auch: lesen 15–22 s, schreiben 41–44 s. Die acht zusätzlichen Puffer-
+  stücke belegen je ein Kernelsegment, und in einer VM mit vielen Treibern waren die 96
+  Plätze damit aufgebraucht: Für die großen Ringe blieb nichts, die Verbindung lief mit
+  48 KB Fenster und 16 KB Sendepuffer. In QEMU nachgestellt (alle Plätze belegt: 64 MB lesen
+  9,3 statt 4,4 s, `rcvbuf` 49.152 statt 1.048.576). Jetzt 160 Plätze (`NKSEG`), mit derselben
+  Belegung bleiben 54 frei. Nachsehen: `P:\KSEG` (letzte Zeile „frei“) und `rcvbuf` in
+  `P:\NET\TCPINFO`. In Fusion bestätigt: Build 3580 hatte 0 von 96 frei, Build 3582 60 von
+  160. Damit (WLAN, 193 MB) lesen nach NUL 5,5–5,7 s (CPU 20–24 %), nach C: 7,2 s, schreiben
+  5,5–6,2 s (CPU 52–66 %), Dateien gleich. Lesen also wie `E1000.SYS`, Schreiben langsamer
+  als damit (4,2 s).
+  Offen, für die 6.10 zurückgestellt: beim Lesen gehen je Lauf noch 1 bis 19 Rahmen ohne
+  Puffer verloren (`drop`), beim Schreiben gibt es 20 bis 1.393 Wiederholungen, mit
+  `E1000.SYS` keine. Die Ursache ist nicht untersucht, das WLAN nicht ausgeschlossen. Rahmen, für die die
+  Karte keinen Puffer hatte, zählt `P:\NET\DEV` jetzt wie Linux unter `drop` statt `errs`
+  (alle Treiber auf `nethull.h`).
+- **Signatur und Verschlüsselung**: `apps/crypt386.asm` nimmt AES-NI und PCLMULQDQ,
+  wenn die CPU sie hat (`docs/KERNEL.md`). Davor ging ein Drittel der Zeit in AES.
+  Seit dem 01.01.2027 rechnet `SMBCLI` AES-GCM und AES-GMAC damit in ganzen Puffern statt
+  Block für Block aus C (`GCM_BULK`: `ghashni`, `aesni_ctr`; eigene Objekte `cryptog.o` und
+  `crypt38g.o`, die übrigen Programme bleiben gleich groß). QEMU ohne KVM, `VMXNET3.SYS`,
+  64 MB lesen: verschlüsselt 4,3 statt 5,6 s, 20 MB schreiben 1,7 statt 2,1 s. Signiert mit
+  AES-CMAC (das Samba 4.19 aus Ubuntu kann kein GMAC) unverändert 3,9 s, ohne Signatur
+  3,1 s: CMAC ist eine Kette und lief schon am Stück. Ohne AES-NI (Pentium III) 7,7 s
+  signiert, 20 s verschlüsselt, auch das wie vorher. Prüfwerte gegen OpenSSL:
+  `tests/netz/gcmtest.c` und `.py` (GCM und GMAC, 128 und 256 Bit, 0 bis 16.400 Byte),
+  mit und ohne AES-NI; GMAC gegen einen Server nicht erneut geprüft.
+- **Zugriffe auf die Karte**: Jeder Registerzugriff verlässt die VM (rund 30 µs).
+  ACKs gehen bei großen Ringen nach 44 statt 14 Segmenten heraus, freie Plätze meldet
+  `E1000.SYS` erst nach einem Viertel des Rings.
+
+Gemessen in QEMU ohne KVM, 256 MB RAM, 12 ms Laufzeit, Pakete in Schüben alle 8 ms,
+Server mit Cubic, Zeiten je Befehl aus `P:\UPTIME`:
+
+| | vorher | jetzt |
+|---|---|---|
+| 64 MB lesen nach NUL | 18,6 s | 5,4 s |
+| dasselbe, 1 % Verlust (Server mit BBR) | 210 s | 11,3 s |
+| 20 MB auf die Platte | 11,8 s | 2,5 s |
+| 20 MB zum Server | 5,2 s | 3,2 s |
+| dasselbe, 1 % Verlust | 31,6 s | 11,7 s |
+| verschlüsselte Freigabe, 20 MB lesen / schreiben | 10,3 / 8,5 s | 2,7 / 3,3 s |
+| dasselbe ohne AES-NI (Pentium III) | nicht gemessen | 6,9 / 7,6 s |
+
+Ein Verlust drosselt weiterhin auch den Server, das ist bei Linux nicht anders:
+20 MB lesen dauern mit 1 % Verlust und Cubic 23 s (vorher 67 s).
+
+Geprüft: QEMU mit 4, 8, 16, 32, 64, 100, 256 MB und 3 GB RAM, E1000 und RTL8139, mit
+und ohne AES-NI, mit Verlust, Dateien jeweils Byte für Byte gleich; TLS (`WGET`) mit
+AES-NI, auf Pentium III und 486. 86Box: P3B-F mit RTL8139 (3 MB lesen 1,3 s,
+schreiben 1,4 s) und 386DX/40 mit 4 MB und NE2000 (1 MB in 14 s). Die Werte aus VMware
+mit dieser Fassung stehen noch aus.
+
+Nachsehen lässt sich das mit `SET PROCFS=P:` in `P:\NET\TCPINFO` (Fenster, Puffer,
+Wiederholungen je Verbindung), `P:\NET\SNMP`, `P:\NET\NETSTAT` und
+`P:\FS\CIFS\STATS`.
+
+Dabei behoben: Die Startmeldung der Netzkartentreiber passte mit `/NOIRQ` nicht in
+ihren Puffer (`line` in `nethull.h`, `nethullp.h`, `rtl8139.c`, `e100.c`) und
+überschrieb, was dahinter lag.
+
+### Dateien über 4 GB
+
+Dateien auf Netzlaufwerken liest AT-DOS auch jenseits von 4 GB (Filme). Programme
+setzen die Stelle mit `DosSetFilePtrL` (`FAPI_SEEKL`, 78h, `docs/FAPI-REFERENZ.md`);
+`DosRead` liest über die Grenze hinweg weiter, `DosSeek` bleibt wie es war. Nur
+lesend: Schreiben endet an der 4-GB-Grenze (`FAPI_ERR_FULL`), und alle anderen
+Dateisysteme lehnen Stellen ab 4 GB ab.
+
+Den oberen Teil der Stelle hält `posh` in der Dateitabelle (`kernel/oflist.c`:
+`of_read`, `of_seek`). Im Auftrag an den Dienst steht er bei UFSOP_READ in `n`, die
+Größe kommt bei UFSOP_OPEN in `pos` (unten) und `n` (oben) zurück. Ein Lauf des
+Vorauslesens in `SMBCLI` hat ein festes oberes Wort und beginnt an der Grenze neu.
+
+Prüfen: `tests/sdk/seektest.py` legt eine dünn belegte Datei an, in der je acht
+Byte ihre eigene Stelle nennen, `SEEKTEST Datei [MB]` (`tests/sdk/seektest.c`)
+liest und vergleicht. Geprüft am 01.01.2027 mit 80 GB an Samba in QEMU (64, 32 und
+4 MB RAM, verschlüsselte Freigabe, 1 % Verlust, zwei Abbrüche der Verbindung) und
+in 86Box auf dem P3B-F mit RTL8139, 69 Prüfungen ohne Fehler. Am Stück in Stücken
+von 16 KB: 7,6 MB/s in QEMU ohne KVM bei 2 ms Laufzeit, 2,2 MB/s auf dem P3B-F. Der
+386DX/40 mit 4 MB und NE2000 kopiert so schnell wie vorher (1 MB in 14 s).
 
 ## Verlauf aus CLAUDE.md
 

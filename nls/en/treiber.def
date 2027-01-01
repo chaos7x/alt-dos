@@ -79,8 +79,8 @@ REM /NOIRQ = polling mode
 REM VMware: clock, shutdown, clipboard, screen size follows the window -
 REM with the program VMTOOLS.EXE (RUN=, added by SETUP)
 @treiber VIOSER.SYS
-REM virtio-serial for the guest agent (Proxmox: Options, enable QEMU Guest
-REM Agent), needs RUN=QEMUGA.EXE above
+REM Proxmox/QEMU: link to the guest agent QEMUGA.EXE (RUN=, added by
+REM SETUP). In Proxmox enable the QEMU Guest Agent under Options
 @treiber VIOBAL.SYS
 REM virtio-balloon: Proxmox takes memory back and sees the usage,
 REM needs RUN=QEMUGA.EXE (asks the driver every second)
@@ -175,6 +175,7 @@ REM Network: first the card, then TCPIP. SETUP enters the one it finds.
 @treiber RTL8139.SYS
 @treiber PCNET.SYS
 @treiber E1000.SYS
+@treiber VMXNET3.SYS
 @treiber VIONET.SYS
 @treiber NE2000.SYS
 REM NE2000 (ISA: /P:300 /I:3 only if needed; also PCI clones)

@@ -7,8 +7,9 @@
  * zeigt deren Textpuffer in einem Fenster - wie das Fenster einer DOS-
  * Anwendung im erweiterten Modus von Windows 3.x. Der Kernel gibt der
  * Sitzung die Tasten, solange das Fenster den Fokus hat (FAPI_VIOWIN);
- * Alt+Eingabe schaltet ins Vollbild und zurueck, Grafik geht nur im
- * Vollbild. Gezeichnet wird mit dem 8x16-Zeichensatz der Codepage (GDI:
+ * Alt+Eingabe schaltet ins Vollbild und zurueck. Von den Grafikmodi laufen
+ * 320 x 200 mit 256 Farben und CGA im Fenster (6.10), die uebrigen nur im
+ * Vollbild. Text wird wird mit dem 8x16-Zeichensatz der Codepage (GDI:
  * OEM_FIXED_FONT). Endet das Programm, schliesst sich das Fenster.
  * PIF-Dateien (Programminformation, PIFEDIT) wertet dieses Programm aus:
  * CONHOST X.PIF, und fuer ein DOS-Programm X.EXE wie Windows 3.x X.PIF im
@@ -30,7 +31,8 @@ static HWND hmain;
 static WORD ses, bsel;                  /* Sitzung, Alias auf ihren Puffer */
 static struct fapi_viowin vi;
 static WORD shadow[MAXR * 80];          /* zuletzt gezeichnet              */
-static BYTE rows = 25, full, gfx, alive = 1;
+static BYTE rows = 25, full, alive = 1;
+static BYTE gfx;                        /* 1 nur im Vollbild, 2 Bild im Fenster */
 static BYTE cur_on, cur_r, cur_c, blink, bcnt;
 static BYTE hasfoc;                     /* Fenster hat den Fokus           */
 static BYTE mbtn;                       /* Maustasten im Fenster (MOU_*)   */
@@ -110,9 +112,213 @@ static void msg(HDC dc, const char *a, const char *b)
     GuiSelectObject(dc, oem);
 }
 
+/* Takt der Abfrage: 0,1 s; ohne Tastatur und nach 1 s ohne neue Ausgabe
+   0,5 s - jeder Weckruf kostet auch einen Umlauf der Oberflaeche (SCAT
+   286/25: ein ruhendes Fenster im Hintergrund nahm ~30 % der Zeit) */
+static WORD tms = 100;
+static BYTE still;
+
+static void rate(WORD ms)
+{
+    if (ms == 100)
+        still = 0;
+    if (ms != tms) {
+        tms = ms;
+        GuiSetTimer(hmain, 1, ms);
+    }
+}
+
+/* ---- Grafik im Fenster (docs/DOSBOX.md "Grafik im Fenster") -------------
+   Die Box rechnet auf dem Schatten des Kernels; VW_GSTAT nennt die Seiten,
+   die sie seit dem letzten Mal beschrieben hat. Nur die werden gelesen,
+   verglichen und als Streifen der geaenderten Zeilen gezeichnet, immer
+   doppelt so gross: 640 x 400 */
+#define GCY    400
+#define G_PAL  64000u                   /* Farben hinter dem Bild         */
+#define G_CGA  4096                     /* in gtmp: CGA-Bytes zum Vergleich */
+static GUIVIDEO gvid;
+static WORD gseg, gtmp;                 /* Bild + Farben, Lesepuffer      */
+static WORD gst, gpit, gya, gyb;        /* Anfang, Zeilenlaenge, Streifen */
+static BYTE gkind, gbpp, ggen, gload;   /* gload: alles neu lesen         */
+static BYTE gidle;
+static struct fapi_viogst gs;
+
+#define FAR_P(sel, off) ((BYTE __far *)(((unsigned long)(sel) << 16) | (WORD)(off)))
+
+/* n Worte vergleichen, bei Unterschied kopieren -> 1 */
+static WORD upd(WORD dseg, WORD doff, WORD sseg, WORD soff, WORD n);
+#pragma aux upd = "push ds" "mov ds, dx" "xor ax, ax" "cld" "repe cmpsw" \
+    0x74 0x08               /* je: hinter inc ax (Marken gehen nicht)   */ \
+    "inc cx" "dec si" "dec si" "dec di" "dec di" "rep movsw" "inc ax" "pop ds" \
+    __parm [__es] [__di] [__dx] [__si] [__cx] __value [__ax] __modify [__si __di __cx];
+
+static WORD gread(unsigned long off, WORD o, WORD n)
+{
+    static struct fapi_viogfx g;
+    g.task = vi.task;
+    g.off = off;
+    g.len = n;
+    g.bufo = o;
+    g.bufs = gtmp;
+    return !FAPI_FAILED(VioWin(VW_GFX, 0, &g));
+}
+static void gclose(void)
+{
+    GuiVideoClose(&gvid);
+    if (gseg)
+        DosFreeSeg(gseg);
+    if (gtmp)
+        DosFreeSeg(gtmp);
+    gseg = gtmp = 0;
+    gkind = 0;
+}
+static void gdirty(WORD y)
+{
+    if (y < gya) gya = y;
+    if (y >= gyb) gyb = y + 1;
+}
+/* Register und Farben; passt das Format nicht mehr, Bild neu anmelden */
+static BYTE gregs(void)
+{
+    BYTE __far *q = FAR_P(gtmp, 0), __far *p = FAR_P(gtmp, 1024), __far *c;
+    WORD i, n, st, pit;
+    BYTE bpp;
+    if (!gread(VWG_REGS, 0, 64 + 768))
+        return 0;
+    bpp = gkind == 1 ? 8 : q[36] & 0x20 ? 2 : 1;
+    st = ((WORD)q[6 + 12] << 8 | q[6 + 13]) * (gkind == 1 ? 4 : 2);
+    pit = (WORD)q[6 + 19] * (gkind == 1 ? 8 : 2);
+    if (pit < (gkind == 1 ? 320 : 80))
+        pit = gkind == 1 ? 320 : 80;
+    if (st != gst || pit != gpit)
+        gload = 1;
+    gst = st;
+    gpit = pit;
+    if (bpp != gbpp || !gvid.slot) {
+        GuiVideoClose(&gvid);
+        if (!GuiVideoOpenPal(&gvid, hmain, bpp == 1 ? 640 : 320, 200, bpp == 1 ? 1 : 8,
+                             bpp == 1 ? 80 : 320, gseg, G_PAL))
+            return 0;
+        GuiVideoRect(&gvid, 0, 0, 640, GCY);
+        gbpp = bpp;
+        gload = 1;
+    }
+    n = 1 << bpp;
+    for (i = 0; i < n; i++, p += 4) {
+        st = i;
+        if (bpp < 8) {                  /* ueber die Attributregister     */
+            st = q[40 + (i & q[58])];
+            st = q[56] & 0x80 ? (st & 15) | (q[60] & 15) << 4 : (st & 63) | (q[60] & 12) << 4;
+        }
+        c = q + 64 + st * 3;
+        p[0] = (BYTE)(c[2] << 2 | c[2] >> 4);   /* 6 -> 8 Bit             */
+        p[1] = (BYTE)(c[1] << 2 | c[1] >> 4);
+        p[2] = (BYTE)(c[0] << 2 | c[0] >> 4);
+        p[3] = 0;
+    }
+    if (upd(gseg, G_PAL, gtmp, 1024, n * 2)) {
+        gya = 0;
+        gyb = 200;
+    }
+    return 1;
+}
+/* eine Seite des Schattens (steht in gtmp) ins Bild, Zeile fuer Zeile */
+static void gpage(WORD pg)
+{
+    WORD a = pg << 12, e = 0, n, l, y, x, m, k;
+    for (; e < 4096; e += n, a += n) {
+        if (gkind == 1) {
+            l = a - gst;
+            m = 0 - l;                  /* bis zum Umlauf bei 64 KB       */
+            y = l / gpit;
+            k = 320;
+        } else {
+            l = ((a & 0x1FFF) - gst) & 0x1FFF;
+            m = 0x2000 - l;
+            y = l / gpit * 2 + (a >> 13);
+            k = 80;
+        }
+        x = l % gpit;
+        n = gpit - x;
+        if (m && n > m)
+            n = m;
+        if (n > 4096 - e)
+            n = 4096 - e;
+        if (y >= 200 || x >= k)
+            continue;
+        k = (n < k - x ? n : k - x) >> 1;
+        if (gbpp != 2) {
+            if (upd(gseg, y * (gbpp == 1 ? 80 : 320) + x, gtmp, e, k))
+                gdirty(y);
+        } else if (upd(gtmp, G_CGA + y * 80 + x, gtmp, e, k)) {
+            BYTE __far *s = FAR_P(gtmp, e), __far *d = FAR_P(gseg, y * 320 + x * 4);
+            BYTE b;
+            for (k <<= 1; k; k--, d += 4) {
+                b = *s++;
+                d[0] = (BYTE)(b >> 6);
+                d[1] = (BYTE)(b >> 4 & 3);
+                d[2] = (BYTE)(b >> 2 & 3);
+                d[3] = (BYTE)(b & 3);
+            }
+            gdirty(y);
+        }
+    }
+}
+/* ein Bild: 0 = geht nicht (kein Speicher), dann nur im Vollbild */
+static BYTE gframe(void)
+{
+    WORD i, t = DosQTicks();
+    if (gs.kind != gkind) {             /* Anfang oder anderer Modus      */
+        gclose();
+        gseg = DosAllocShrSeg(G_PAL + 1024, 0);
+        if (FAPI_FAILED(gseg))
+            gseg = 0;
+        gtmp = DosAllocSeg(gs.kind == 1 ? 4096 : G_CGA + 16000);
+        if (FAPI_FAILED(gtmp))
+            gtmp = 0;
+        if (!gseg || !gtmp) {
+            gclose();
+            return 0;
+        }
+        gkind = gs.kind;
+        gbpp = 0;
+        gload = 1;
+    }
+    gya = 200;
+    gyb = 0;
+    if ((gs.gen != ggen || gload) && !gregs())
+        return 0;
+    ggen = gs.gen;
+    if (gload) {
+        gs.pages = 0xFFFF;
+        gya = 0;
+        gyb = 200;
+        gload = 0;
+    }
+    for (i = 0; i < (gkind == 1 ? 16 : 4); i++)
+        if (gs.pages >> i & 1 && gread(VWG_LIN + ((unsigned long)i << 12), 0, 4096))
+            gpage(i);
+    if (gya < gyb) {
+        gidle = 0;
+        GuiVideoDraw(&gvid, gya, gyb);
+        /* mindestens die halbe Zeit bleibt dem Programm */
+        t = (DosQTicks() - t) * 20;
+        rate(t < 30 ? 30 : t > 400 ? 400 : t);
+    } else if (gidle < 20)
+        gidle++;
+    else
+        rate(hasfoc ? 50 : 100);
+    return 1;
+}
+
 static void draw_all(HDC dc)
 {
     short r;
+    if (gfx == 2 && !full) {
+        GuiVideoPaint(&gvid, dc);
+        cur_on = 0;
+        return;
+    }
     if (gfx || full) {
         if (gfx)
             msg(dc, "Grafik l\xE4uft nur im Vollbild.",
@@ -132,47 +338,55 @@ static void draw_all(HDC dc)
     cur_on = 0;
 }
 
-/* Takt der Abfrage: 0,1 s; ohne Tastatur und nach 1 s ohne neue Ausgabe
-   0,5 s - jeder Weckruf kostet auch einen Umlauf der Oberflaeche (SCAT
-   286/25: ein ruhendes Fenster im Hintergrund nahm ~30 % der Zeit) */
-static WORD tms = 100;
-static BYTE still;
-
-static void rate(WORD ms)
-{
-    if (ms == 100)
-        still = 0;
-    if (ms != tms) {
-        tms = ms;
-        GuiSetTimer(hmain, 1, ms);
-    }
-}
-
 static void poll(void)
 {
     HDC dc;
     short r, c0, c1;
     WORD __far *b;
     BYTE ng, nf, show;
+    static BYTE wait;
+    static WORD cy;                     /* Hoehe des Inhalts              */
     if (FAPI_FAILED(VioWin(VW_INFO, ses, &vi))) {
         alive = 0;                      /* Programm zu Ende             */
         GuiDestroyWindow(hmain);
         return;
     }
-    ng = vi.gfx != 0;
     nf = vi.full;
-    if (vi.rows != rows && vi.rows <= MAXR) {
-        RECT w, c;
+    ng = vi.gfx != 0;
+    if (vi.gfx == 0x80 && !nf) {        /* Box: geht es im Fenster?       */
+        if (gfx == 2 && GuiIsIconic(hmain))
+            return;
+        if (FAPI_FAILED(VioWin(VW_GSTAT, ses, &gs)))
+            gs.kind = VWS_FULL;
+        if (!gs.kind && ++wait < 10)    /* gerade im Umbruch              */
+            return;
+        wait = 0;
+        if (gs.kind == 1 || gs.kind == 3) {
+            if (full || gfx != 2)
+                gload = 1;
+            if (gframe())
+                ng = 2;
+        }
+    }
+    if (ng != 2 && !nf && gkind)
+        gclose();
+    if (!cy)
+        cy = rows * CH;
+    if (ng != 2 && vi.rows <= MAXR)
         rows = vi.rows;
+    r = ng == 2 ? GCY : rows * CH;
+    if (r != cy) {
+        RECT w, c;
         GuiGetWindowRect(hmain, &w);
         GuiGetClientRect(hmain, &c);
         GuiSetWindowPos(hmain, 0, 0, 0, w.right - w.left,
-                        (w.bottom - w.top) - c.bottom + rows * CH, SWP_NOMOVE | SWP_NOZORDER);
-        GuiInvalidateRect(hmain, 0, 0);
-        gfx = ng; full = nf;
-        return;
+                        (w.bottom - w.top) - c.bottom + r, SWP_NOMOVE | SWP_NOZORDER);
+        cy = r;
+        gfx = (BYTE)!ng;                /* unten neu zeichnen             */
     }
     if (ng != gfx || nf != full) {
+        if (ng != 2)
+            rate(100);
         gfx = ng; full = nf;
         GuiInvalidateRect(hmain, 0, 0);
         return;
@@ -269,13 +483,20 @@ static BYTE rasten;                     /* Rad, > 0 = runter (WM_MOUSEWHEEL) */
 static void mouse(HWND h, WORD b, DWORD lp)
 {
     short x = (short)(WORD)lp, y = (short)(WORD)(lp >> 16);
-    if (!alive || gfx || full)
+    if (!alive || gfx == 1 || full)
         return;
     if (b && !mbtn)
         GuiSetCapture(h);
     else if (!b && mbtn)
         GuiReleaseCapture();
     mbtn = (BYTE)b;
+    if (gfx == 2) {
+        static struct fapi_viogmou g;
+        g.x = x < 0 ? 0 : x > 639 ? 639 : x;
+        g.y = y < 0 ? 0 : y >= GCY ? GCY / 2 - 1 : y / 2;
+        VioWin(VW_GMOUSE, ses | ((b | (WORD)(BYTE)(rasten << 3)) << 8), &g);
+        return;
+    }
     x = x < 0 ? 0 : x / CW;
     y = y < 0 ? 0 : y / CH;
     if (x > 79)
@@ -336,7 +557,7 @@ static long mainproc(HWND h, WORD m, WORD wp, DWORD lp)
             VioWin(VW_FOCUS, ses | 0x8000, 0);
         return 0;
     case WM_LBUTTONDOWN: case WM_LBUTTONDBLCLK:
-        if (gfx) {
+        if (gfx == 1) {
             VioWin(VW_FULL, ses, 0);
             return 0;
         }
@@ -634,6 +855,7 @@ void main(void)
     if (has_pif ? pf.fl & PF_FULL : cfg("FullScreen", 0))
         VioWin(VW_FULL, ses, 0);
     GuiRun();
+    gclose();
     GuiTerm();
     DosExit(0);
 }

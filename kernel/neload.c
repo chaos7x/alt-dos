@@ -1779,7 +1779,7 @@ static unsigned sel_ops1(int t, unsigned op, unsigned a, unsigned b, unsigned ds
     if (op == SEG_W32WIN) {             /* a Plaetze: flach Code, flach
                                            Daten, letzter Platz 16 Bit    */
         unsigned long lim = ((unsigned long)a << 4) - 1;
-        if (a < 4 || a > 1024 || !(lp = sa_wnew(a)))
+        if (a < 4 || a > 8192 || !(lp = sa_wnew(a)))
             return FAPI_ERROR;
         k = sa_wmem(lp + ((unsigned long)(a - 1) << 4), 16);
         if (k == 0xFFFF || !(i = ldt_run(t, 3))) {
@@ -1787,8 +1787,9 @@ static unsigned sel_ops1(int t, unsigned op, unsigned a, unsigned b, unsigned ds
             return FAPI_ERROR;
         }
         alloc_units += k;
-        sa_desc(LDT(t, i), lp, (unsigned)lim, ACC_UCODE, 0xC0 | D_ALIAS);
-        sa_desc(LDT(t, i + 1), lp, (unsigned)lim, ACC_UDATA, 0xC0);
+        k = (unsigned)(lim >> 16) & 0x0F;       /* ab 256 MB mehr als 16 Bit */
+        sa_desc(LDT(t, i), lp, (unsigned)lim, ACC_UCODE, 0xC0 | D_ALIAS | k);
+        sa_desc(LDT(t, i + 1), lp, (unsigned)lim, ACC_UDATA, 0xC0 | k);
         sa_desc(LDT(t, i + 2), lp + ((unsigned long)(a - 1) << 4), 0xFFFF,
                 ACC_UDATA, D_ALIAS);
         return USEL(i);

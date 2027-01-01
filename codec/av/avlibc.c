@@ -30,12 +30,47 @@ void heap_init(void *p, unsigned n)
 }
 unsigned heap_peak(void) { return peak; }
 
+#ifdef HEAP_LOW                         /* Bilddekoder (vidblk.c): gibt etwas
+                                           her, 0 = nichts mehr              */
+int (*heap_low)(void);
+int heap_top;                           /* alles unter 8 MB von oben         */
+#endif
 void *malloc(size_t n)
 {
     struct blk *b, *r;
     if (n > 0x4000000)
         return 0;
     n = n ? (n + 15) & ~15u : 16;
+#ifdef HEAP_LOW
+nochmal:
+    /* Bilder von unten, alles Kleinere von oben: sonst zerstueckeln die Tabellen
+       des Dekoders die Luecken, und bei UHD passt kein Bild mehr hinein */
+    if (heap_top && n < 0x800000) {
+        for (r = 0, b = first; b; b = b->next)
+            if (!b->used && b->len >= n)
+                r = b;
+        if (r) {
+            if (r->len >= n + sizeof(*r) + 16) {
+                b = (struct blk *)((u8 *)(r + 1) + r->len - n);
+                b--;
+                b->len = n;
+                b->next = r->next;
+                b->prev = r;
+                if (b->next)
+                    b->next->prev = b;
+                r->next = b;
+                r->len -= n + sizeof(*b);
+                r = b;
+            }
+            r->used = 1;
+            used += r->len + sizeof(*r);
+            if (used > peak)
+                peak = used;
+            return r + 1;
+        }
+        goto voll;
+    }
+#endif
     for (b = first; b; b = b->next) {
         if (b->used || b->len < n)
             continue;
@@ -56,6 +91,11 @@ void *malloc(size_t n)
             peak = (u32)(b + 1) + b->len - (u32)first;
         return b + 1;
     }
+#ifdef HEAP_LOW
+voll:
+    if (heap_low && heap_low())
+        goto nochmal;
+#endif
     return 0;
 }
 static void join(struct blk *b)

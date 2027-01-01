@@ -518,7 +518,8 @@ struct fapi_xcpt_reg { unsigned short ip, cs, sp, ss; };
                                        oder er meldet CX = 1 ("nicht
                                        meiner") und wiederholt ihn mit IRET
                                        - dann gilt SEG_XCPTHND           */
-#define SEG_W32WIN          17      /* CX = Plaetze zu 64 KB (4-1024) ->
+#define SEG_W32WIN          17      /* CX = Plaetze zu 64 KB (4-8192, vor
+                                       dem 01.01.2027 1024) ->
                                        erster von drei Selektoren: flach
                                        Code, flach Daten (32 Bit, Grenze =
                                        Fensterende), letzter Platz als
@@ -938,6 +939,22 @@ struct fapi_timer {
 #define VW_BREAK            0x2E03
 #define VW_SNAP             11      /* 6.9: Stand und Text der Sitzung am
                                        Stueck lesen: DX = struct fapi_viosnap */
+#define VW_GSTAT            12      /* 6.10: Grafik der Box im Fenster (wie
+                                       VW_INFO, CX = Sitzung): DX = struct
+                                       fapi_viogst; loescht die Merker. Das
+                                       Bild selbst liest VW_GFX            */
+#define VWS_FULL            0xFF    /* kind: geht nur im Vollbild          */
+#define VW_GMOUSE           13      /* 6.10: wie VW_MOUSE fuer eine Box in
+                                       Grafik: DX = struct fapi_viogmou    */
+struct fapi_viogst {
+    unsigned char  kind;            /* 1 13h, 3 CGA, VWS_FULL, 0 nichts    */
+    unsigned char  gen;             /* anders: Register oder Farben neu    */
+    unsigned short pages;           /* beschriebene Seiten (4 KB je Bit) ab
+                                       VWG_LIN seit dem letzten Aufruf     */
+};
+struct fapi_viogmou {
+    unsigned short x, y;            /* Punkt, 640 x 200 wie INT 33h        */
+};
 struct fapi_viogfx {
     unsigned short task;            /* Task der Box                       */
     unsigned short len;             /* so viel kopieren (0 = nur Stand)   */
@@ -1309,7 +1326,9 @@ struct fapi_lock {
 #define LOCK_SHARED         2       /* andere duerfen lesen               */
 #define UFS_DATA            16384u  /* Daten je Auftrag hoechstens        */
 #define UFSOP_QUIT          0
-#define UFSOP_OPEN          1       /* path, mask -> h, size, attr; mask
+#define UFSOP_OPEN          1       /* path, mask -> h, size, attr; ab 4 GB
+                                       size FFFFFFFFh, pos/n = Groesse unten
+                                       und oben (6.10); mask
                                        Bits 0-1 Zugriff (0 lesen, 2 lesen+
                                        schreiben), Bits 4-6 OPEN_DENY*,
                                        Bit 7 alte Art (Zugriff/Freigabe
@@ -1317,11 +1336,12 @@ struct fapi_lock {
                                        teilen) - auch UFSOP_CREATE       */
 /* Seit 7.x duerfen OPEN, STAT, CLOSE und SETINFO dazu size, attr, date, time
    und pos (eine Zahl, die sich mit dem Inhalt aendert) nennen, SPACE in h die
-   Groesse in KB; die 6.x liest das nicht. Nur 7.x fragt so: CREATE nur, wenn
+   Groesse in KB; die 6.10 liest bei OPEN pos und
+   n als Groesse ab 4 GB (siehe oben), sonst nichts davon. Nur 7.x fragt so: CREATE nur, wenn
    es die Datei nicht gibt (sonst IFS_EXIST), MOVE mit mask 1 = Ziel ersetzen,
    SETINFO mit h = zum Schreiben offenes Handle oder 0; status -8 =
    Verbindung weg. */
-#define UFSOP_READ          2       /* h, pos, len -> Daten              */
+#define UFSOP_READ          2       /* h, pos, n = Stelle / 4 GB, len -> Daten */
 #define UFSOP_READDIR       3       /* path (Verzeichnis), n -> Daten =
                                        struct ifs_dirent                 */
 #define UFSOP_STAT          4       /* path -> attr (status -1: fehlt)   */
@@ -1344,6 +1364,20 @@ struct fapi_lock {
                                        mask = LOCK_* (FAPI_FILELOCK)     */
 #define UFSOP_IDLE          18      /* nur UFS_GETT: Frist um, nichts kam
                                        (keine Antwort mit UFS_PUT)       */
+#define UFSOP_SYNC          19      /* h: alles Angenommene schreiben, erster
+                                       Fehler -> status. Kommt nur an Dienste,
+                                       die schon UFS_LAZY gemeldet haben */
+#define UFS_LAZY            0x4000  /* Antwort auf UFSOP_WRITE in mask: nur
+                                       angenommen, noch nicht geschrieben.
+                                       Jeder andere Auftrag ausser WRITE
+                                       schreibt vorher alles             */
+#define UFSI_SIGN           1       /* Antwort in shortn: Bit 4-15 SMB-Dialekt
+                                       (0x311 << 4), dazu signiert        */
+#define UFSI_GMAC           2       /* ... mit AES-GMAC statt CMAC        */
+#define UFSI_ENCR           4       /* verschluesselt                     */
+#define UFSI_RECON          8       /* seit der letzten Antwort neu verbunden */
+#define UFS_LOST            0x8000  /* Antwort auf UFSOP_CLOSE in mask:
+                                       Angenommenes ging verloren        */
 struct fapi_ufsreg {
     unsigned short drive;           /* 2 = C:                            */
     unsigned short task;            /* UFS_INFO: Dienst                  */
@@ -1354,7 +1388,8 @@ struct fapi_ufsreq {
     short          status;          /* Antwort: 0 oder IFS_* (negativ)   */
     unsigned short len;             /* Daten                             */
     unsigned long  h, pos, size;
-    unsigned short n, attr, date, time, mask, shortn;
+    unsigned short n, attr, date, time, mask, shortn;   /* shortn in der
+                                       Antwort: UFSI_* (6.10, 0 = unbekannt) */
     char           path[261];
     char           path2[261];
 };
@@ -1494,6 +1529,84 @@ struct fapi_neigh {
     unsigned char  ifc;             /* Karte                            */
     unsigned char  state;           /* 0 frei, 1 wird gefragt, 2 bekannt */
     unsigned short age;             /* Sekunden seit dem Eintrag        */
+};
+/* Zaehler des Stapels seit dem Laden (6.10, PROCFS NET\\SNMP). Namen und
+   Reihenfolge wie bei Linux /proc/net/snmp und netstat (RFC 2011-2013) */
+#define NET_STATS           9       /* struct fapi_netstat: size vorgeben ->
+                                       0; kuerzere Strukturen gehen        */
+#define NST_IP              0       /* NST_IP6 ebenso ab 10               */
+#define NST_IN              0       /* + NST_IP bzw. NST_IP6: empfangen   */
+#define NST_HDRERR          1       /* Kopf falsch                        */
+#define NST_ADDRERR         2       /* nicht an uns                       */
+#define NST_NOPROTO         3       /* Protokoll unbekannt                */
+#define NST_DELIVER         4       /* ausgeliefert                       */
+#define NST_OUT             5       /* gesendet                           */
+#define NST_NOROUTE         6       /* kein Weg                           */
+#define NST_RASMREQ         7       /* Bruchstuecke                       */
+#define NST_RASMOK          8       /* zusammengesetzt                    */
+#define NST_RASMFAIL        9       /* unvollstaendig aufgegeben          */
+#define NST_IP6             10
+#define NST_ICMP            20      /* NST_ICMP6 ebenso ab 29             */
+#define NST_ICIN            0       /* + NST_ICMP bzw. NST_ICMP6          */
+#define NST_ICINERR         1
+#define NST_ICINDEST        2       /* Ziel unerreichbar                  */
+#define NST_ICINTIME        3       /* Zeit abgelaufen                    */
+#define NST_ICINECHO        4
+#define NST_ICINREP         5
+#define NST_ICOUT           6
+#define NST_ICOUTECHO       7
+#define NST_ICOUTREP        8
+#define NST_ICMP6           29
+#define NST_TCPACTIVE       38      /* Verbindungen aufgebaut (connect)   */
+#define NST_TCPPASSIVE      39      /* angenommen (SYN an einen Lauscher) */
+#define NST_TCPFAIL         40      /* Aufbau gescheitert                 */
+#define NST_TCPRESET        41      /* bestehende abgebrochen             */
+#define NST_TCPIN           42      /* Segmente empfangen                 */
+#define NST_TCPOUT          43      /* gesendet, ohne Wiederholungen      */
+#define NST_TCPRETRANS      44      /* wiederholt                         */
+#define NST_TCPINERR        45      /* Pruefsumme oder Kopf falsch        */
+#define NST_TCPOUTRST       46
+#define NST_UDPIN           47
+#define NST_UDPNOPORT       48
+#define NST_UDPINERR        49
+#define NST_UDPOUT          50
+#define NST_UDPFULL         51      /* Puffer des Sockets voll            */
+#define NST_TCPTIMEOUT      52      /* Wiederholung nach Ablauf der Frist */
+#define NST_TCPFASTRET      53      /* nach drei doppelten ACKs           */
+#define NST_TCPOOO          54      /* hinter einer Luecke aufgehoben     */
+#define NST_TCPDUP          55      /* schon Gesehenes noch einmal        */
+#define NST_TCPDELACK       56      /* verzoegerte ACKs (Frist um)        */
+#define NST_TCPPROBE        57      /* Fensterproben                      */
+#define NST_TCPSYNDROP      58      /* halboffene geopfert                */
+#define NST_FWDROP          59      /* Firewall und Rest ohne Empfaenger  */
+#define NST_RXDROP          60      /* Rahmenring voll                    */
+#define NST_N               61
+struct fapi_netstat {
+    unsigned short size;            /* Eingabe: sizeof                    */
+    unsigned short n;               /* Ausgabe: gefuellte Zaehler         */
+    unsigned long  v[NST_N];
+};
+/* Inneres einer TCP-Verbindung (6.10, wie TCP_INFO bei Linux) */
+#define NET_TCPINFO         10      /* struct fapi_tcpinfo, idx wie bei
+                                       NET_SOCKLIST -> 0 (state 0: kein TCP),
+                                       FAPI_ERROR dahinter                */
+struct fapi_tcpinfo {
+    unsigned short idx;             /* Eingabe                            */
+    unsigned char  state;           /* TS_*                               */
+    unsigned char  retries;         /* vergebliche Wiederholungen zurzeit */
+    unsigned char  rws, sws;        /* Fensterskalierung: wir, Gegenseite */
+    unsigned char  dupacks, ackp;   /* ackp != 0: ACK steht aus           */
+    unsigned short mss;
+    unsigned short rtt, rttvar, rto;/* ms                                 */
+    unsigned short timer;           /* ms bis zur Wiederholung, 0 = keine */
+    unsigned short rsv;
+    unsigned long  rwnd, swnd;      /* Fenster: unseres, der Gegenseite   */
+    unsigned long  cwnd, ssthresh;  /* Byte                               */
+    unsigned long  rbuf, sbuf;      /* Groesse der Puffer                 */
+    unsigned long  rq, sq;          /* Byte darin                         */
+    unsigned long  unacked;         /* unterwegs                          */
+    unsigned long  rx, tx;          /* Byte empfangen, bestaetigt (32 Bit) */
+    unsigned long  retrans;         /* wiederholte Segmente               */
 };
 #define NET_SOCKET          0x10    /* struct fapi_socket -> Handle         */
 #define NET_BIND            0x11    /* struct fapi_sockio: h, addr          */
@@ -1689,9 +1802,11 @@ struct fapi_ofile {
                                        bzw. Platte (OFF_DISK); LPT, COM:
                                        Anschluss ab 0                   */
     unsigned char  refs;            /* Verweise auf denselben Eintrag   */
-    unsigned char  rsv;
+    unsigned char  rsv;             /* FILE, id > 0: Stelle / 4 GB      */
     unsigned short id;              /* PIPE*: Nummer, SOCK: Platz fuer
-                                       NET_SOCKLIST, NPIPE: Platz       */
+                                       NET_SOCKLIST, NPIPE: Platz, FILE:
+                                       Groesse / 4 GB (6.10), size ist
+                                       dann FFFFFFFFh                   */
     unsigned long  pos, size;       /* FILE: Stelle und Groesse         */
     char           path[261];       /* DIR, FILE: "\\DOS\\X", ohne Laufwerk;
                                        FILE hinter SUBST und JOIN;
@@ -2335,6 +2450,16 @@ struct fapi_fhinfo {
 #define BUFR_LAST           0xFFFD  /* nichts schreiben -> Laufwerk + 1 des
                                        letzten Schreibfehlers und vergessen,
                                        0 = keiner (Meldung der Oberflaeche) */
+#define FAPI_SEEKL          0x78    /* wie FAPI_SEEK, aber mit 64 Bit (6.10, wie
+                                       DosSetFilePtrL): BX = Handle, CX = zwei
+                                       unsigned long (unten, oben), DX = 0 ab
+                                       Anfang, 1 ab hier, 2 ab Ende (Abstand
+                                       mit Vorzeichen); neue Stelle steht
+                                       danach dort, hinter dem Ende das Ende.
+                                       Ueber 4 GB nur auf Netzlaufwerken und
+                                       nur lesend: wo das Dateisystem die
+                                       echte Groesse nicht nennt, FAPI_ERROR;
+                                       DosWrite dort FAPI_ERR_FULL       */
 #define FAPI_CWAIT          0x75    /* auf ein Kind warten (wie DosCWait):
                                        BX = struct fapi_cwait, CX = CW_* ->
                                        0, FAPI_ERR_AGAIN (CW_NOWAIT, Kind

@@ -111,7 +111,8 @@ static unsigned char vcur[NBOX];       /* zuletzt an Port 60h           */
 static unsigned char kbr[NBOX][4];     /* [0] Anzahl, [1..3] Antworten   */
 static unsigned char kbc[NBOX];        /* 64h-Befehl wartet auf Daten 60h */
 static unsigned char vhide[NBOX];      /* Cursor aus (INT 10h 01h)      */
-static unsigned char crt_idx[NBOX], pit_ff[NBOX], tgl[NBOX];
+static unsigned char crt_idx[NBOX], pit_ff[NBOX];
+unsigned char tgl[NBOX];                /* auch boxvga.c                 */
 static unsigned char cmos_idx[NBOX];
 static unsigned shf_last[NBOX];         /* zuletzt nach 0417h gelegt    */
 static unsigned char vimr2[NBOX];       /* Maske des zweiten PIC (A1h)   */
@@ -272,10 +273,14 @@ static void vga_svmap(int t, int bg);
 static void tlb(int t);
 static unsigned long pte_get(int t, unsigned i);
 static void pte_set(int t, unsigned i, unsigned long e);
-static unsigned char umb_ok;
-static void umb_scan(void);
-static unsigned char vga_raw[NBOX];
-static unsigned char vga_bgk[NBOX];            /* hinten auf Schatten (Art) */
+extern unsigned char umb_ok;
+void __far umb_scan(void);              /* boxumb.c (KTEXT6)            */
+unsigned char vga_raw[NBOX];            /* auch boxvga.c (KTEXT6)        */
+unsigned char vga_bgk[NBOX];            /* hinten auf Schatten (Art)     */
+unsigned char vga_wt[NBOX];             /* wartet auf die Karte (vga_wait) */
+unsigned char __far vga_pin(int t, unsigned p);    /* boxvga.c           */
+void __far vga_pout(int t, unsigned p, unsigned char v);
+int __far vga_int10(struct v86_frame *f, int t);
 static void dpmi_end(int t);
 static unsigned char dp_inirq[NBOX], dp_on[NBOX];
 static unsigned long dp_cli_t[NBOX];   /* Kerneltakt des letzten CLI im PM */
@@ -354,8 +359,7 @@ static void k2_cr4(unsigned on);
 static unsigned dp_switch(struct v86_frame *f, int t);
 static unsigned dp_back(struct v86_frame *f, int t);
 unsigned __far redir_psp(int t);
-static void ems_pick_frame(void);
-static unsigned char ems_frame;         /* erste EMS-Rahmenseite, 0 = keiner */
+unsigned char ems_frame;                /* erste EMS-Rahmenseite, 0 = keiner */
 unsigned char ems_nf[NBOX];            /* diese Box ohne Rahmen (DOSBOX.INI,
                                            setzt load_img in kernel.c)   */
 #define EFR(t) (ems_nf[t] ? 0 : ems_frame)
@@ -3264,7 +3268,7 @@ static void vga_map(int t, unsigned k)
         put32(SCRATCH2, i, k ? vga_spare[t] : ((unsigned long)i << 12) | PTE_BOX);
     if (k & 1)
         for (i = 0; i < n; i++)
-            put32(SCRATCH2, a + i, (b + ((unsigned long)i << 12)) | PTE_BOX);
+            put32(SCRATCH2, a + i, (b + ((unsigned long)i << 12)) | PTE_BOX | PTE_D);
     vga_ports(t, !k);
     vga_bgk[t] = (unsigned char)k;
     if (k == 2)
@@ -3315,8 +3319,10 @@ static void vga_wait(int t)
         if (kfg == box_ses[t] && fg != kfg)
             vio_winfull();              /* Box im Fenster mit dem Fokus:
                                            Grafik geht nur im Vollbild */
+        vga_wt[t] = 1;
         while (vga_raw[t] && (fg != box_ses[t] || hw_gfx != RAWGFX))
             kf_box_ctl(BOX_SLEEP, 2);
+        vga_wt[t] = 0;
         irq_off();
         vdd_event(t, VDD_EV_RESUME, 0); /* Pause nicht nachholen         */
     }
@@ -3345,12 +3351,32 @@ static void vga_freeze(int t)
         vga_wait(t);
         return;
     }
-    if (spk[t])
-        spk_hw(t, 0);
-    spk_ports(t, 0);
-    vdd_bg(t);
-    kpit_set(0);
+    if (!box_fg(t)) {                           /* im Fenster mit dem    */
+        if (spk[t])                             /* Fokus: Ton und Takt   */
+            spk_hw(t, 0);                       /* laufen weiter         */
+        spk_ports(t, 0);
+        vdd_bg(t);
+        kpit_set(0);
+    }
     vga_map(t, k);
+}
+
+/* Einsprung fuer boxvga.c (KTEXT6) */
+int __far v86_vga(int op, int t, unsigned k)
+{
+    if (op == VG_ENTER)
+        return vga_enter(t);
+    if (op == VG_MAP)
+        vga_map(t, k);
+    else if (op == VG_PLMAP)
+        vga_plmap(t);
+    else if (op == VG_SVMAP)
+        vga_svmap(t, 1);
+    else if (op == VG_IDLE)
+        idle_poll(t, 1);
+    else
+        vga_wait(t);
+    return 0;
 }
 
 /* Modus vom BIOS: darf die Box damit hinten auf dem Schatten laufen? */
@@ -3373,88 +3399,6 @@ static void vga_allow(struct v86_frame *f, int t)
             *(unsigned __far *)(q + RAW_VMODE) = 0; /* 4F02h intern per 00h) */
     }
     irq_restore(fl);
-}
-
-/* INT 10h einer Box, die hinten auf dem Schatten laeuft: Modus abfragen
-   und Palette/Attribute (1000h-1017h) gehen an die gesicherte Register-
-   kopie, statt die Box bis vorn anhalten -> 1 = erledigt */
-static int vga_bgint(struct v86_frame *f, int t)
-{
-    unsigned char __far *q;
-    unsigned i, n, es = (unsigned)f->r.es, dx = DX, fl;
-    if (AH == 0x0F) {                           /* Modus aus dem BDA     */
-        AL = (unsigned char)rd8(BDA, 0x49);
-        AH = (unsigned char)rd8(BDA, 0x4A);
-        BH = (unsigned char)rd8(BDA, 0x62);
-        return 1;
-    }
-    if (vga_bgk[t] == 4) {                      /* SVGA: nur das Fenster */
-        if (AX != 0x4F05 || BH > 1 || BL > 1)
-            return 0;
-        fl = irq_off();
-        if (!(q = vga_vr(t)) || *(unsigned long __far *)(q + RAW_SVPHYS)) {
-            irq_restore(fl);
-            return 0;
-        }
-        if (BL && !q[RAW_SVSPLIT]) {            /* kein Fenster B: wie das */
-            irq_restore(fl);                    /* BIOS ablehnen           */
-            AX = 0x014F;
-            return 1;
-        }
-        if (BH)
-            DX = *(unsigned __far *)(q + RAW_SVBANK + 2 * BL);
-        else
-            *(unsigned __far *)(q + RAW_SVBANK + 2 * BL) = dx;
-        irq_restore(fl);
-        if (!BH)
-            vga_svmap(t, 1);                    /* Fenster neu einblenden */
-        AX = 0x004F;
-        return 1;
-    }
-    if (AH != 0x10 || !(q = vga_vr(t)))
-        return 0;
-    switch (AL) {
-    case 0x00:                                  /* Attribut BL = BH      */
-        if (BL < 21)
-            q[40 + BL] = BH;
-        return 1;
-    case 0x01:                                  /* Rand                  */
-        q[40 + 0x11] = BH;
-        return 1;
-    case 0x02:                                  /* 16 Attribute + Rand   */
-        for (i = 0; i < 17; i++)
-            q[40 + (i < 16 ? i : 0x11)] = (unsigned char)rd8(es, dx + i);
-        return 1;
-    case 0x07:
-        BH = BL < 21 ? q[40 + BL] : 0;
-        return 1;
-    case 0x08:
-        BH = q[40 + 0x11];
-        return 1;
-    case 0x10:                                  /* eine DAC-Farbe        */
-        i = 64 + (BX & 0xFF) * 3;
-        q[i] = (unsigned char)(DH & 63);
-        q[i + 1] = (unsigned char)(CH & 63);
-        q[i + 2] = (unsigned char)(CL & 63);
-        return 1;
-    case 0x12: case 0x17:                       /* Block setzen/lesen    */
-        for (n = 0; n < CX && (BX & 0xFF) + n < 256; n++)
-            for (i = 0; i < 3; i++) {
-                unsigned o = 64 + ((BX & 0xFF) + n) * 3 + i;
-                if (AL == 0x12)
-                    q[o] = (unsigned char)(rd8(es, dx + n * 3 + i) & 63);
-                else
-                    wr8(es, dx + n * 3 + i, q[o]);  /* (VWIN, nicht SCRATCH) */
-            }
-        return 1;
-    case 0x15:                                  /* eine DAC-Farbe lesen  */
-        i = 64 + BL * 3;
-        DH = q[i];
-        CH = q[i + 1];
-        CL = q[i + 2];
-        return 1;
-    }
-    return 0;
 }
 
 /* VBE 4F00h/4F01h ueber den Real-Mode-Weg des Kernels (vesa_boxq), das
@@ -3502,10 +3446,14 @@ static int vga_want(struct v86_frame *f, int t)
         AX = 0x004F;
         return 2;
     }
+    if (!txt && vga_ok && (m = vga_int10(f, t)) != 0) {
+        if (m < 3)                              /* hinten oder im Fenster */
+            return m;                           /* (boxvga.c)            */
+        vbe_box(f);
+        return 2;
+    }
     if (vga_raw[t]) {
         if (!txt) {
-            if (vga_bgk[t] && vga_ok && vga_bgint(f, t))
-                return 2;                       /* hinten nachgebildet   */
             vga_wait(t);                        /* BIOS: nur auf der Karte */
             if (AH == 0x00 || AX == 0x4F02)
                 vga_allow(f, t);
@@ -3613,114 +3561,6 @@ static void do_int(struct v86_frame *f, int t, unsigned n, unsigned ip)
    Ports, an denen Warteschleifen haengen (3DAh Strahlruecklauf, 61h
    Refresh-Bit, PIT-Zaehler), werden nachgebildet; der Rest liest FFh,
    Schreiben verpufft. */
-/* VGA-Ports einer Box, die hinten auf dem Schatten laeuft: Lesen und
-   Schreiben gehen an die gesicherte Registerkopie. Was die Abbildung
-   aendern wuerde, wartet bis vorn und geht dann an die Karte. */
-static int vga_simple(unsigned char __far *q, unsigned i, unsigned v)
-{
-    switch (i) {
-    case 1: case 3: return v == 0;              /* Set/Reset, Drehen     */
-    case 5: return !(v & 0x0B) && !((v ^ q[36]) & 0x10);
-    case 6: return v == q[37];                  /* Speicherabbildung     */
-    case 8: return v == 0xFF;                   /* Bitmaske              */
-    }
-    return 1;
-}
-
-static unsigned char vga_pin(int t, unsigned p)
-{
-    unsigned char __far *q = vga_vr(t), __far *st, v;
-    if (!q)
-        return 0xFF;
-    st = q + RAW_ST;
-    switch (p) {
-    case 0x3C0: return st[ST_AIDX];
-    case 0x3C1: return (st[ST_AIDX] & 0x1F) < 21 ? q[40 + (st[ST_AIDX] & 0x1F)] : 0;
-    case 0x3C4: return st[ST_SEQ];
-    case 0x3C5: return st[ST_SEQ] < 5 ? q[1 + st[ST_SEQ]] : 0xFF;
-    case 0x3C8: return st[ST_WI];
-    case 0x3C9:
-        v = q[64 + st[ST_RI] * 3 + st[ST_RC]];
-        if (++st[ST_RC] == 3) {
-            st[ST_RC] = 0;
-            st[ST_RI]++;
-        }
-        return v;
-    case 0x3CC: return q[0];
-    case 0x3CE: return st[ST_GC];
-    case 0x3CF: return st[ST_GC] < 9 ? q[31 + st[ST_GC]] : 0xFF;
-    case 0x3D4: return st[ST_CRTC];
-    case 0x3D5: return st[ST_CRTC] < 25 ? q[6 + st[ST_CRTC]] : 0xFF;
-    case 0x3DA:
-        st[ST_AFF] = 0;
-        idle_poll(t, 1);
-        tgl[t] ^= 0x09;
-        return (unsigned char)(tgl[t] & 0x09);
-    }
-    return 0xFF;
-}
-
-static void vga_pout(int t, unsigned p, unsigned char v)
-{
-    unsigned char __far *q = vga_vr(t), __far *st;
-    unsigned i;
-    if (!q)
-        return;
-    st = q + RAW_ST;
-    switch (p) {
-    case 0x3C0:
-        if (!st[ST_AFF])
-            st[ST_AIDX] = v;
-        else if ((st[ST_AIDX] & 0x1F) < 21)
-            q[40 + (st[ST_AIDX] & 0x1F)] = v;
-        st[ST_AFF] ^= 1;
-        return;
-    case 0x3C2: q[0] = v; return;
-    case 0x3C4: st[ST_SEQ] = v; return;
-    case 0x3C5:
-        i = st[ST_SEQ];
-        if (i == 4 && ((v ^ q[5]) & 0x0C)) {    /* Chain-4/Odd-Even      */
-            vga_wait(t);
-            outb(0x3C4, i);
-            outb(0x3C5, v);
-        } else if (i < 5) {
-            q[1 + i] = v;
-            if (i == 2 && vga_bgk[t] == 2)
-                vga_plmap(t);                   /* andere Ebene          */
-        }
-        return;
-    case 0x3C7: st[ST_RI] = v; st[ST_RC] = 0; return;
-    case 0x3C8: st[ST_WI] = v; st[ST_WC] = 0; return;
-    case 0x3C9:
-        q[64 + st[ST_WI] * 3 + st[ST_WC]] = (unsigned char)(v & 0x3F);
-        if (++st[ST_WC] == 3) {
-            st[ST_WC] = 0;
-            st[ST_WI]++;
-        }
-        return;
-    case 0x3CE: st[ST_GC] = v; return;
-    case 0x3CF:
-        i = st[ST_GC];
-        if (vga_bgk[t] == 2 && i < 9 && i != 6) {   /* planar: neu einblenden */
-            q[31 + i] = v;
-            vga_plmap(t);
-            return;
-        }
-        if (i < 9 && !vga_simple(q, i, v)) {
-            vga_wait(t);
-            outb(0x3CE, i);
-            outb(0x3CF, v);
-        } else if (i < 9)
-            q[31 + i] = v;
-        return;
-    case 0x3D4: st[ST_CRTC] = v; return;
-    case 0x3D5:
-        if (st[ST_CRTC] < 25)
-            q[6 + st[ST_CRTC]] = v;
-        return;
-    }
-}
-
 /* VBE-Register der Bochs-/QEMU-Karte (1CEh/1CFh, Wort): vorn frei in der
    I/O-Bitmap; faellt ein Zugriff, war die Box hinten -> warten, dann
    als Wort an die Karte (bytweise verstaende die Karte ihn nicht) */
@@ -4019,70 +3859,18 @@ static unsigned long lpte_get(int t, unsigned long lp);
 struct xmsh { unsigned base, npg; unsigned char used, lock; };
 static struct xmsh xh[NBOX][NXH];
 static unsigned char a20_glob[NBOX], a20_loc[NBOX], a20_on[NBOX], hma_used[NBOX];
-static unsigned char umb_ok, umb_free[6];       /* Seiten C8..EF frei    */
+unsigned char umb_ok, umb_free[6];      /* Seiten C8..EF frei (boxumb.c) */
 static unsigned char umb_used[NBOX][6], umb_head[NBOX][6];
 
 #define BIT(m, p)   ((m)[((p) - 0xC8) >> 3] & (1 << (((p) - 0xC8) & 7)))
 #define BSET(m, p)  ((m)[((p) - 0xC8) >> 3] |= (unsigned char)(1 << (((p) - 0xC8) & 7)))
 #define BCLR(m, p)  ((m)[((p) - 0xC8) >> 3] &= (unsigned char)~(1 << (((p) - 0xC8) & 7)))
 
-/* EMS-Seitenrahmen (die Verwaltung steht in VEMS.SYS): die erste freie
-   64-KB-Luecke ab C8000, auf 16 KB ausgerichtet, einmal fuer alle Boxen
-   vor den UMBs; EMS_FRAME_LOCATION=NONE -> keiner, 64 KB mehr UMB */
-extern unsigned char ems_none;
 static char *hx2(char *o, unsigned v)  /* zwei Hexziffern                */
 {
     o[0] = "0123456789ABCDEF"[(v >> 4) & 15];
     o[1] = "0123456789ABCDEF"[v & 15];
     return o + 2;
-}
-
-static void ems_pick_frame(void)        /* einmal, nach umb_scan          */
-{
-    char m[120], *o;
-    unsigned p, i;
-    if (ems_none)
-        return;
-    for (p = 0xC8; p + 16 <= 0xF0; p += 4) {
-        for (i = 0; i < 16 && BIT(umb_free, p + i); i++)
-            ;
-        if (i == 16) {
-            ems_frame = (unsigned char)p;
-            break;
-        }
-    }
-    /* DMESG: Lage des Rahmens bzw. warum keiner passt (freie 4-KB-Seiten
-       C8-EF des oberen Speichers, als Bereiche) */
-    o = m;
-    {
-        static const char t1[] = "EMS-Rahmen ";
-        static const char t2[] = "EMS: kein 64-KB-Rahmen frei, oberer Speicher frei:";
-        const char *t = ems_frame ? t1 : t2;
-        while (*t)
-            *o++ = *t++;
-    }
-    if (ems_frame) {
-        o = hx2(o, ems_frame);
-        *o++ = '0';
-        *o++ = '0';
-        *o++ = 'h';
-    } else
-        for (p = 0xC8; p < 0xF0 && o < m + sizeof(m) - 10; p++) {
-            if (!BIT(umb_free, p) || (p > 0xC8 && BIT(umb_free, p - 1)))
-                continue;
-            for (i = p; i + 1 < 0xF0 && BIT(umb_free, i + 1); i++)
-                ;
-            *o++ = ' ';
-            o = hx2(o, p);
-            *o++ = '0';
-            *o++ = '0';
-            *o++ = '-';
-            o = hx2(o, i);
-            *o++ = 'F';
-            *o++ = 'F';
-        }
-    *o++ = '\n';
-    klog(KDATA, (unsigned)m, (unsigned)(o - m));
 }
 
 static unsigned long pte_get(int t, unsigned i)
@@ -4161,53 +3949,6 @@ static void xms_end(int t)              /* aus v86_destroy               */
     idle_sens[t] = 0;
     for (i = 0; i < 6; i++)
         umb_used[t][i] = umb_head[t][i] = 0;
-}
-
-/* einmal: welche Seiten C8..EF sind frei? ROMs (55AA, Groesse * 512 ab
-   C0000 in 2-KB-Schritten) und uneinheitliche Seiten scheiden aus */
-static void umb_scan(void)
-{
-    static unsigned char rom[6];
-    unsigned long a;
-    unsigned p, k, n, i;
-    unsigned char c;
-
-    for (a = 0xC0000UL; a < 0xF0000UL; a += 2048) {
-        scratch_map(a, 2047);
-        if (rd8_k(0) == 0x55 && rd8_k(1) == 0xAA) {
-            n = rd8_k(2);                       /* 512-Byte-Bloecke    */
-            for (k = 0; k < (n + 7) / 8 + 1; k++) {
-                p = (unsigned)((a + (unsigned long)k * 4096) >> 12);
-                if (p >= 0xC8 && p < 0xF0)
-                    BSET(rom, p);
-            }
-        }
-    }
-    /* SeaBIOS (QEMU, Proxmox) haelt Daten im E-Segment (zonelow, auch
-       das SeaVGABIOS beim Moduswechsel) - dort keine UMBs, sonst
-       ueberschreiben sich DOS und BIOS gegenseitig */
-    scratch_map(0xF0000UL, 0xFFFF);
-    for (i = 0; i < 0xFFF8; i++)
-        if (rd8_k(i) == 'S' && rd8_k(i + 1) == 'e' && rd8_k(i + 2) == 'a' &&
-            rd8_k(i + 3) == 'B' && rd8_k(i + 4) == 'I' && rd8_k(i + 5) == 'O') {
-            for (p = 0xE0; p < 0xF0; p++)
-                BSET(rom, p);
-            break;
-        }
-    for (p = 0xC8; p < 0xF0; p++) {
-        if (BIT(rom, p))
-            continue;
-        scratch_map(PG_LIN(p), 4095);
-        c = rd8_k(0);
-        if (c != 0 && c != 0xFF)
-            continue;
-        for (i = 1; i < 4096 && rd8_k(i) == c; i++)
-            ;
-        if (i == 4096)
-            BSET(umb_free, p);
-    }
-    umb_ok = 1;
-    ems_pick_frame();
 }
 
 static unsigned umb_run(int t, unsigned p)      /* freie Seiten ab p     */

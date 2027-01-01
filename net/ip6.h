@@ -109,6 +109,12 @@ static int ip6_out(int i, const unsigned char __far *src, const unsigned char __
 {
     struct nif *n = &nif[i];
     unsigned char hop[16];
+    CNT(NST_IP6 + NST_OUT);
+    if (nh == 58) {
+        CNT(NST_ICMP6 + NST_ICOUT);
+        if (txb[54] >> 1 == 64)         /* 128 Echo, 129 Antwort          */
+            nst[NST_ICMP6 + (txb[54] & 1 ? NST_ICOUTREP : NST_ICOUTECHO)]++;
+    }
     txb[14] = 0x60;
     txb[15] = txb[16] = txb[17] = 0;
     P16(txb + 18, dlen);
@@ -127,8 +133,10 @@ static int ip6_out(int i, const unsigned char __far *src, const unsigned char __
         cpy(hop, dst, 16);
     else if (!is_zero16(n->rtr))
         cpy(hop, n->rtr, 16);
-    else
+    else {
+        CNT(NST_IP6 + NST_NOROUTE);
         return -1;
+    }
     return arp_send(i, hop, 54 + dlen);
 }
 
@@ -326,7 +334,7 @@ static void dh6_in(int i, fp u, unsigned ul)
     for (o = d + 4; o + 4 <= e; o += 4 + ol) {
         ot = G16(o);
         ol = G16(o + 2);
-        if (o + 4 + ol > e)
+        if (ol > (unsigned)(e - o) - 4)
             break;
         if (ot == 23 && ol >= 16 && is_zero16(n->dns6))
             cpy(n->dns6, o + 4, 16);
@@ -409,17 +417,21 @@ static void nd_tick(int i)
         zero(n->rtr, 16);
 }
 
+/* Option ab o ganz vor dem Ende e? Ueber den Abstand, denn am Ende eines
+   64-KB-Segments liefe o + Laenge ueber */
+static int nd_fit(fp o, fp e)
+{
+    unsigned n = (unsigned)(e - o);
+    return n >= 2 && o[1] && o[1] * 8 <= n;
+}
+
 /* ND-Optionen einer Nachricht m (ab off) durchgehen: Typ t -> Zeiger */
 static fp nd_opt(fp m, unsigned ml, unsigned off, unsigned char t)
 {
-    fp o = m + off, e = m + ml;
-    while (o + 2 <= e && o[1]) {
-        if (o + o[1] * 8 > e)
-            return 0;
+    fp o;
+    for (o = m + off; nd_fit(o, m + ml); o += o[1] * 8)
         if (o[0] == t)
             return o;
-        o += o[1] * 8;
-    }
     return 0;
 }
 
@@ -448,7 +460,7 @@ static void nd_prefix(int i, fp m, unsigned ml, int ula)
     fp o, best = 0;
     unsigned w, bw = 0, own;
     unsigned long x;
-    for (o = m + 16; o + 2 <= m + ml && o[1] && o + o[1] * 8 <= m + ml; o += o[1] * 8) {
+    for (o = m + 16; nd_fit(o, m + ml); o += o[1] * 8) {
         if (o[0] != 3 || o[1] != 4 || o[2] != 64 || !(o[3] & 0x40) || !G32x(o + 4) ||
             IS_LL(o + 16) || (IS_ULA(o + 16) != 0) != ula)
             continue;
@@ -488,8 +500,14 @@ static void icmp6_in(int i, fp m, unsigned ml)
     unsigned char *st, a[16], b[16];
     unsigned k, id, seq, r;
     fp o;
-    if (ml < 8 || l4sum(rx_s, rx_d, 58, m, ml))
+    CNT(NST_ICMP6 + NST_ICIN);
+    if (ml < 8 || l4sum(rx_s, rx_d, 58, m, ml)) {
+        CNT(NST_ICMP6 + NST_ICINERR);
         return;
+    }
+    if (m[0] == 1 || m[0] == 3 || m[0] >> 1 == 64)
+        nst[NST_ICMP6 + (m[0] == 1 ? NST_ICINDEST : m[0] == 3 ? NST_ICINTIME :
+                         m[0] == 128 ? NST_ICINECHO : NST_ICINREP)]++;
     switch (m[0]) {
     case 128:                           /* Echo-Anfrage                   */
         if (IS_MC(rx_d) || ml > 1500 - 40)
@@ -564,7 +582,7 @@ static void icmp6_in(int i, fp m, unsigned ml)
             arp_put(i, rx_s, o + 2);
         nd_prefix(i, m, ml, 0);
         nd_prefix(i, m, ml, 1);
-        for (o = m + 16; o + 2 <= m + ml && o[1] && o + o[1] * 8 <= m + ml; o += o[1] * 8)
+        for (o = m + 16; nd_fit(o, m + ml); o += o[1] * 8)
             if (o[0] == 25 && o[1] >= 3 && G32x(o + 4))
                 cpy(n->dns6, o + 8, 16);        /* RDNSS: erster Server   */
         if ((m[5] & 0xC0) && is_zero16(n->dns6) && !n->dh6) {

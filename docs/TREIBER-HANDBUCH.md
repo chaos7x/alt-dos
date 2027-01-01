@@ -259,6 +259,7 @@ vorher darf er keine Hilfsfunktion benutzen:
 | `blocks[]` | | Blöcke je Einheit |
 | `bsize[]` | 0 | Blockgröße und Merkmale, 0 = 512 |
 | `count` | 0 | höchste Blockzahl je Auftrag, `DRV_CNT_*` |
+| `lba` | 0 | höchste Blockzahl je Auftrag, wenn sie über 63 liegt (ab 6.10) |
 | `status` | `DRV_ERR_NODEV` | Ergebnis |
 
 Ein Treiber ohne Blockgeräte meldet `units` = 0 und `DRV_OK`. Schalter in
@@ -844,7 +845,11 @@ für CDs, dazu Merkmale in denselben 16 Bit:
 
 `count` ist die höchste Blockzahl je Auftrag (bis 63, 0 = einer), dazu
 `DRV_CNT_WMULTI` (WRITE nimmt ebenso viele, ab 6.6) und `DRV_CNT_CDRUN`
-(CD liest mehrere Blöcke am Stück).
+(CD liest mehrere Blöcke am Stück). Kann der Treiber mehr als 63, meldet
+er die Zahl ab 6.10 zusätzlich in `lba` (bis 127, üblich `DRV_BIGCNT` = 64,
+also 32 KB); `count` behält den Wert für ältere Kernel. Der Kernel schickt
+nur ab 16 MB RAM so große Aufträge, der Puffer überschreitet keine
+64-KB-Grenze. CD-Blöcke (2048 Byte) bleiben bei höchstens 16 je Auftrag.
 
 **`DRV_READ` (1) und `DRV_WRITE` (2):** `lba` ist der erste Block,
 `count` die Anzahl (0 = einer). Der Puffer liegt unter 16 MB und ist
@@ -903,15 +908,22 @@ unbekannten Befehlen 1.
 
 | Befehl | Aufgabe |
 |---|---|
-| `NC_LINK` (1) | `result`: Bit 0 Verbindung, Bit 1 vollduplex, oberes Byte Mbit/10 |
+| `NC_LINK` (1) | `result`: Bit 0 Verbindung, Bit 1 vollduplex, oberes Byte Mbit/10, 255 = 10 Gbit (6.10) |
 | `NC_MCAST` (2) | Empfangsliste: `len` / 6 Adressen bei `sel:off` |
 | `NC_PROMISC` (3) | `arg` = 1: alles empfangen, 0: aus. Boxen und Mitschnitt wollen es unabhängig voneinander; der Kernel führt Buch und ruft den Treiber nur beim Wechsel |
 | `NC_STATS` (4) | `struct net_stats` nach `sel:off` |
 | `NC_POLL` (5) | Karte ohne Interrupt: jetzt abholen |
+| `NC_CORK` (6) | ab 6.10, nur an Karten mit `NF_CORK`: `arg` = 1: es folgen gleich weitere Rahmen, die Karte darf sie sammeln; 0: jetzt alles senden |
 
 Eine Karte ohne IRQ meldet `irq` = 0; der Stapel ruft dann je Takt
 `NC_POLL`. Kann die Karte die Empfangsliste filtern, setzt sie
 `NF_MCAST`, kann sie nur alles Mehrfache durchlassen, `NF_ALLMULTI`.
+
+`NF_CORK` setzt, wer Rahmen in den Sendering legen und der Karte gesammelt
+melden kann (in einer VM kostet jede Meldung mehr als der Rahmen). Der
+Stapel gibt das Sammeln immer frei, bevor er schläft oder zurückkehrt; ist
+der Ring voll, meldet der Treiber von sich aus. Vorlage:
+`drivers/e1000.c` mit `chip/e1000.h`.
 
 ## Grafik
 
@@ -1113,7 +1125,7 @@ und `result` = `IFS_ERR`, `IFS_WP`, `IFS_FULL`, `IFS_EXIST`,
 | `IFSM_PROBE` (17h) | `dev`, `start`, `psize`, `n` = Partitionstyp | `status` 0: gehört mir; `result` Bit 0: nicht sauber abgemeldet |
 | `IFSM_MOUNT` (10h) | `n` = 1: alles neu einlesen | `status`; kommt vor jedem Zugriff |
 | `IFSM_OPEN` (11h) | `path` | `f` |
-| `IFSM_READ` (12h) | `f`, `pos`, `sel:off`, `len` | `result` Bytes |
+| `IFSM_READ` (12h) | `f`, `pos`, `sel:off`, `len`; `n` (ab 6.10) = so viele Sektoren ab `pos` darf das Modul am Stück in den Cache holen, auch über `len` hinaus, 0 = nur `len` (Hinweis) | `result` Bytes |
 | `IFSM_READDIR` (13h) | `path`, `n` = Nummer | `de` |
 | `IFSM_ISDIR` (14h) | `path` | `status` 0: Verzeichnis |
 | `IFSM_LABEL` (15h) | | `de.name`, `de.size` = Seriennummer |

@@ -76,8 +76,8 @@ typedef char gdt_chk5[KCODEI == KCODEI_IDX * 8 ? 1 : -1];
 typedef char gdt_chk9[KPROCFS == KPROCFS_IDX * 8 ? 1 : -1];
 typedef char gdt_chk6[KCODE5 == KCODE5_IDX * 8 ? 1 : -1];
 typedef char gdt_chk6[KIDATA == KIDATA_IDX * 8 ? 1 : -1];
-typedef char gdt_chk3[VWIN == 0x3D0 ? 1 : -1];   /* VWIN in start.asm */
-typedef char gdt_chk7[KSTKPT == 0x418 ? 1 : -1]; /* KSTKPT in start.asm */
+typedef char gdt_chk3[VWIN == 0x6D0 ? 1 : -1];   /* VWIN in start.asm */
+typedef char gdt_chk7[KSTKPT == 0x718 ? 1 : -1]; /* KSTKPT in start.asm */
 struct gate     idt[48];
 unsigned short  gdtr[3], idtr[3];
 
@@ -128,7 +128,7 @@ int                   current = -1;   /* auch v86.c */
    (wie MS-DOS: fuer alle Programme zusammen) */
 struct ofile __far *files;
 unsigned nfiles = 20;            /* FILES=, Vorgabe 20            */
-#define NFMAX (0xFFFFu / sizeof(struct ofile))   /* 219 Eintraege */
+#define NFMAX (0xFFFFu / sizeof(struct ofile))   /* 218 Eintraege */
 #define NFILE nfiles
 
 /* ---- Tabellen aufbauen (wird noch im Real Mode aufgerufen) ------------- */
@@ -365,6 +365,7 @@ void k_sti(void);
    Benutzer fragen muss (EDIT: speichern?), ruft DosShutdownHold: seine
    Sitzung kommt nach vorn, und der Kernel wartet ohne Frist, bis es endet
    (ein zweites Strg+Alt+Entf startet trotzdem sofort neu). */
+static void nap(void);                  /* einen Takt schlafen           */
 static void end_programs(void)
 {
     unsigned long until;
@@ -402,8 +403,7 @@ static void end_programs(void)
                 break;
         if (t == NTASK)
             break;
-        task[current].wake = 0;
-        schedule_next();
+        nap();
     }
     klock_enter();
     bkl_hold++;                                 /* ab hier keiner mehr   */
@@ -1541,7 +1541,8 @@ static int cp_set(int s, unsigned cp)
 
 /* nach CONFIG.SYS (Startlaufwerk eingehaengt): Zeichensaetze laden */
 unsigned char dos_high, dos_umb;        /* DOS=HIGH,UMB: HMA/UMBs der Boxen */
-unsigned char ems_none;                 /* EMS_FRAME_LOCATION=NONE: kein Rahmen */
+unsigned char ems_none;                 /* EMS_FRAME_LOCATION=: 1 = NONE, ab C8h feste
+                                           Lage (Seite), 2 = unbrauchbar (boxumb.c) */
 static char dc_p[IFS_PATHLEN], dc_nm[13], dc_ar[FAPI_ARGLEN], dc_cn[IFS_PATHLEN];
 static int  dc_d;
 static int dos_cmd(const char *cmd)
@@ -1799,7 +1800,7 @@ fail:
     task[t].cpu     = 0;
     TBORN(t)    = get_ticks();
     if (kst_sel)                        /* PROCFS: STAT                  */
-        KST->forks++;
+        pf_born(t);
     task[t].sig_tramp = task[t].sig_mask = 0;
     task[t].sig_pending = task[t].in_sig = 0;
     task[t].bg = task[t].susp = 0;              /* (susp: beendeter Thread) */
@@ -1944,16 +1945,26 @@ static void task_end(int t)
     }
 }
 
+/* warten, bis ein anderer fertig ist: einen Takt schlafen, mit Interrupts.
+   Eine Ausnahme kommt mit gesperrten herein; blieb der Task dabei bereit,
+   kam nie das HLT mit STI dran, und der andere wartete ewig auf seine Karte
+   (01.01.2027: ganzes System stand, weil ein Thread abbrach, waehrend ein
+   zweiter vom Netz las) */
+static void nap(void)
+{
+    k_sti();
+    task[current].wake = get_ticks() + 1;
+    schedule_next();
+}
+
 /* Prozess p beendet sich selbst (DosExit, Ausnahme in einem seiner
    Threads): andere Threads, die mitten in einer Operation stehen, erst zu
    Ende kommen lassen, dann alles beenden. Mit Kernelsperre; kehrt nicht
    zurueck. */
 static void proc_quit(int p)
 {
-    while (pin_op(p, current)) {
-        task[current].wake = 0;
-        schedule_next();
-    }
+    while (pin_op(p, current))
+        nap();
     task_end(p);
     schedule_next();
 }
@@ -2142,7 +2153,7 @@ volatile unsigned char resched_req;  /* ... beim naechsten FAPI-Ende wechseln */
    alle Rechner ihre ganze Scheibe hatten (XCOPY neben zwei rechnenden
    Threads: 8 Dateien in 2 Minuten). Wie bei OS/2 und Linux: wer auf E/A
    gewartet hat, darf zuerst. */
-static volatile signed char run_pref = -1;
+volatile signed char run_pref = -1;    /* auch ufs.c                     */
 extern volatile unsigned long ticks;      /* start.asm                     */
 extern unsigned char prio_t, prio_skip; /* prio_due, ipc7.c               */
 extern signed char x_w;                 /* w16proc.c                      */
@@ -2590,7 +2601,7 @@ static void sched_in(int keep)
             tk->seen = now;
             if (t != current) {
                 if (kst_sel)            /* PROCFS: STAT                  */
-                    ((struct kst __far *)MK_FP(kst_sel, 0))->ctxt++;
+                    pf_ctxt();
                 switch_to(t);
             }
             /* hier laeuft der gewaehlte Task weiter */
@@ -2854,6 +2865,7 @@ static int of_alloc(void)
             files[k].refs = 1;
             files[k].owner = (signed char)(current < 0 ? -1 : PR(current));
             files[k].kind = OF_FILE;
+            files[k].posh = 0;
             files[k].pos = 0;
             files[k].pipe = 0;
             files[k].path[0] = 0;
@@ -2959,13 +2971,15 @@ static int disk_blk(unsigned n)
     return -1;
 }
 
+unsigned __far dasd_read(int dev, unsigned long lba, unsigned len, unsigned long left,
+                         int seq, unsigned sel, unsigned off);
 /* DosRead/DosWrite auf ein ganzes Laufwerk: ganze Sektoren ab pos */
 static int dasd_rw(int k, unsigned sel, unsigned off, unsigned len, int write)
 {
     struct ofile __far *o = &files[k];
     int d = o->f.drive, whole = o->f.attr == DASD_DISK;
     int dev = whole ? d : vol[d].blk;
-    unsigned bs = blk[dev].bsize, done = 0, n;
+    unsigned bs = blk[dev].bsize, done = 0;
     unsigned long lba, total, start = whole ? 0 : vol[d].start;
 
     if (write && !o->pipe)
@@ -2983,20 +2997,17 @@ static int dasd_rw(int k, unsigned sel, unsigned off, unsigned len, int write)
     else
         lba = o->pos >> (bs == 2048 ? 11 : 9);
     total = whole ? blk[dev].blocks : vol[d].psize ? vol[d].psize : blk[dev].blocks;
-    while (done < len && lba < total) {
-        if (write) {
-            far_copy(DMABUF, 0, sel, off + done, bs);
-            o->f.fsdata = 1;            /* fuer werr_rel               */
-            if (blk_write(dev, start + lba))
-                return done ? (int)done : -1;
-        } else {
-            n = (len - done) / bs;      /* Rest am Stueck vorauslesen  */
-            if (n > total - lba)
-                n = (unsigned)(total - lba);
-            if (blk_read_n(dev, start + lba, n))
-                return done ? (int)done : -1;
-            far_copy(sel, off + done, DMABUF, 0, bs);
-        }
+    if (!write && lba < total && len) {     /* am Stueck (cdra.c)      */
+        done = dasd_read(dev, start + lba, len, total - lba, o->f.cache_pos == lba, sel, off);
+        if (!done)
+            return -1;
+        o->f.cache_pos = lba + done / bs;
+    }
+    while (write && done < len && lba < total) {
+        far_copy(DMABUF, 0, sel, off + done, bs);
+        o->f.fsdata = 1;                /* fuer werr_rel               */
+        if (blk_write(dev, start + lba))
+            return done ? (int)done : -1;
         done += bs;
         lba++;
     }
@@ -3393,7 +3404,7 @@ static unsigned thread_create(unsigned usel, unsigned off)
     task[t].bg = task[p].bg;
     TBORN(t) = get_ticks();
     if (kst_sel)                        /* PROCFS: STAT                  */
-        KST->forks++;
+        pf_born(t);
     if (dmab_new(t)) {
         task[t].hold = 0;
         return FAPI_ERR_FULL;
@@ -3493,7 +3504,8 @@ static int fapi_nolock(unsigned fn, unsigned a1)
     /* 6.5 (docs/BIGLOCK.md): schlafen nie und fassen keinen Puffer des
        Kontexts (fi_buf, fi_u ...) an - ohne Sperre und ohne dass ein
        Task mitten in einer Operation dafuer seinen Stand tauschen muss */
-    case FAPI_QHANDTYPE: case FAPI_SEEK: case FAPI_DUP: case FAPI_CACHEINFO:
+    case FAPI_QHANDTYPE: case FAPI_SEEK: case FAPI_SEEKL:
+    case FAPI_DUP: case FAPI_CACHEINFO:
         return 1;
     case FAPI_VIOSETGFX:                        /* einschalten holt den Puffer */
         return a1 == 0;                         /* ueber mem_get (Auslagern) */
@@ -3543,6 +3555,8 @@ unsigned fapi_dispatch(unsigned fn, unsigned usel, unsigned a1, unsigned a2)
         fd_sync_own();                  /* Spurpuffer der Diskette: nach */
         klock_leave();                  /* jedem Aufruf auf der Scheibe  */
     }
+    if (kst_sel && (fn == FAPI_READ || fn == FAPI_WRITE))
+        pf_io(fn == FAPI_WRITE, r);     /* PROCFS: <Nr>\\IO               */
     if (kbd_break_req || kbd_switch_req || kbd_tm_req || reboot_count || resched_req ||
         get_ticks() - slice_start >= SLICE ||
         ((unsigned char)ticks != prio_t && prio_due())) {
@@ -3910,7 +3924,8 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
            Tasks einen Eintrag (DETACH mit Umleitung), schrieb der, der in
            VLOCK gewartet hatte, sonst an der alten Stelle ueber den anderen */
         vol_lock(files[k].f.drive);
-        t = ifs_write(&files[k].f, files[k].pos, usel, a2, a3);
+        t = files[k].posh ? IFS_FULL :
+            ifs_write(&files[k].f, files[k].pos, usel, a2, a3);
         of_sync(k);
         if (t >= 0)
             t = of_werr(k, t);          /* verzoegert: jetzt melden      */
@@ -4208,12 +4223,8 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
         case OF_NPIPE:
             return np_rw((unsigned)files[k].f.first, files[k].pipe, 0, usel, a2, a3);
         }
-        vol_lock(files[k].f.drive);     /* erst sperren, dann pos lesen:  */
-        t = ifs_read(&files[k].f, files[k].pos, usel, a2, a3);  /* s. WRITE */
-        if (t < 0)
-            return t == IFS_LOCKED ? FAPI_ERR_LOCKED : FAPI_ERROR;
-        files[k].pos += t;
-        return t;
+        t = of_read(k, usel, a2, a3);
+        return t >= 0 ? t : t == IFS_LOCKED ? FAPI_ERR_LOCKED : FAPI_ERROR;
 
     case FAPI_CLOSE:
         if (a1 < HBASE) {                       /* Standard-Handle: wieder Konsole */
@@ -4491,22 +4502,11 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
         return t == 0 ? 0 : t == -2 ? FAPI_ERR_WP : FAPI_ERROR;
     }
 
-    case FAPI_SEEK: {
-        unsigned long __far *p;
-        if ((k = h2e(a1)) < 0 || !user_ok(usel, a2, 4, 1))
+    case FAPI_SEEK:
+    case FAPI_SEEKL:
+        if ((k = h2e(a1)) < 0 || !user_ok(usel, a2, fn == FAPI_SEEK ? 4 : 8, 1))
             return FAPI_ERROR;                  /* schreibt die Stelle zurueck */
-        if (files[k].kind != OF_FILE && files[k].kind != OF_DASD)
-            return FAPI_ERROR;
-        p = MK_FP(usel, a2);
-        if (a3 == 1)                            /* DX: 1 ab hier, 2 ab Ende */
-            *p += files[k].pos;                 /* (DosChgFilePtr, OS/2)  */
-        else if (a3 == 2 && files[k].kind == OF_FILE)
-            *p += files[k].f.size;
-        files[k].pos = *p;
-        if (files[k].kind == OF_FILE && files[k].pos > files[k].f.size)
-            *p = files[k].pos = files[k].f.size;    /* keine Loecher; die  */
-        return 0;                               /* echte Stelle zurueck  */
-    }
+        return of_seek(k, usel, a2, a3, fn == FAPI_SEEKL);
 
     case FAPI_NEWSIZE: {
         if ((k = h2e(a1)) < 0 || files[k].kind != OF_FILE || !user_ok(usel, a2, 4, 0))
@@ -4516,8 +4516,8 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
         of_sync(k);
         if (t)
             return ifs_err(t);
-        if (files[k].pos > fi_u.ns)
-            files[k].pos = fi_u.ns;
+        if (files[k].posh || files[k].pos > fi_u.ns)
+            files[k].pos = fi_u.ns, files[k].posh = 0;
         return 0;
     }
 
@@ -4868,6 +4868,8 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
         }
         k = a1 == VW_INFO ? sizeof(struct fapi_viowin) : a1 == VW_FONT ? 4096 :
             a1 == VW_GFX ? sizeof(struct fapi_viogfx) :
+            a1 == VW_GSTAT ? sizeof(struct fapi_viogst) :
+            a1 == VW_GMOUSE ? sizeof(struct fapi_viogmou) :
             a1 == VW_SNAP ? sizeof(struct fapi_viosnap) : 0;
         if (k && !user_ok(usel, a3, k, 1))
             return FAPI_ERROR;
@@ -5195,7 +5197,7 @@ unsigned box_fapi(unsigned fn, unsigned usel, unsigned a1, unsigned a2, unsigned
     /* nur was nie schlaeft: der Dateidienst der Box (dem.c) haelt seinen
        Stand ueber mehrere Aufrufe im Kontext - schliefe einer ohne Sperre
        (Konsole lesen), tauschte ihn niemand */
-    if (fn == FAPI_SEEK || fn == FAPI_QHANDTYPE || fn == FAPI_DUP) {
+    if (fn == FAPI_SEEK || fn == FAPI_SEEKL || fn == FAPI_QHANDTYPE || fn == FAPI_DUP) {
         fapi_kcall = 1;
         return fapi_inner(fn, usel, a1, a2, a3);
     }
@@ -5795,7 +5797,7 @@ static int bc_writeback(int dev);
    waehrenddessen in den Block schreibt, setzt es neu, und es wird spaeter
    geschrieben. Ohne eigene Ablage direkt aus dem Cache-Fenster (bc_wsel ist
    gemeinsam, also mit Sperre). Kann der Treiber mehrere Bloecke (used & 4 =
-   DRV_CNT_WMULTI), schreibt zuerst bc_gather (cdra.c) bis zu 16 auf der
+   DRV_CNT_WMULTI), schreibt zuerst bc_gather (cdra.c) bis zu 64 auf der
    Platte benachbarte Sektoren in einem Auftrag; nach einem Fehler dort
    hier Sektor fuer Sektor. */
 int __far bc_gather(unsigned i, unsigned s, unsigned max);
@@ -5877,6 +5879,20 @@ int __far kf_dev_write(int dev, unsigned long lba, unsigned n, unsigned long phy
     r->buf_off = 0;
     drv_request_rel(blk[dev].drv, r);
     return r->status;
+}
+/* ... mit Sperre und Folgen wie blk_write, fuer rem_write (cdra.c)         */
+int __far kf_rem_write(int dev, unsigned long lba, unsigned n, unsigned long phys, unsigned sel)
+{
+    int rc;
+    drv_lock(DLB(dev));
+    rc = kf_dev_write(dev, lba, n, phys, sel);
+    if (rc == DRV_ERR_CHANGED || rc == DRV_ERR_NOTREADY)
+        blk_chg[dev] = 1;
+    drv_unlock(DLB(dev));
+    if (rc == DRV_OK)
+        blk_dirty[dev] = 1;
+    lc_dev = -1;
+    return rc;
 }
 
 /* Platz fuer einen Block: frei, sonst ohne ref-Bit und sauber, sonst ohne
@@ -6270,7 +6286,7 @@ int blk_read_n(int dev, unsigned long lba, unsigned n)
             (BCE(i)->valid & (1 << ((unsigned)(lba + k) & 3))))
             n = k;
     if (n > DMABUF_SIZE / 512) {
-        if (hd_ra(dev, lba, n))         /* bis 16 am Stueck (cdra.c)     */
+        if (hd_ra(dev, lba, n))         /* bis 64 am Stueck (cdra.c)     */
             goto put;
         n = DMABUF_SIZE / 512;
     }
@@ -6843,6 +6859,7 @@ static int load_driver(const char *line, int is_ifs)
     req.status = DRV_ERR_NODEV;
     req.units = 0;
     req.count = 0;
+    req.lba = 0;
     req.base = base;
     req.buf_phys = dmab_phys;
     req.buf_sel = DMABUF;
@@ -6867,6 +6884,8 @@ static int load_driver(const char *line, int is_ifs)
     }
     drv_trim(d, req.buf_off);           /* INIT-Code weg (dcrt0, ITEXT)  */
     drv[d].maxcnt = req.count & 0x3F ? req.count & 0x3F : 1;
+    if ((unsigned)req.lba)              /* mehr als 63 (6.10, drv.h)     */
+        drv[d].maxcnt = (unsigned)req.lba & 0x7F;
     drv[d].used |= (unsigned char)((req.count >> 6) & 2);  /* 80h: CD-Bloecke am Stueck */
     if (req.count & DRV_CNT_WMULTI)
         drv[d].used |= 4;               /* WRITE mit count Bloecken      */
@@ -8246,8 +8265,12 @@ static void config_sys(void)
             box_kb = num_arg(v);
             if (box_kb < 256 || box_kb > BOX_KB)
                 box_kb = BOX_KB;
-        } else if (kw(line, ks_46)) {  /* NONE wie OS/2 */
-            ems_none = up(v[0]) == 'N';
+        } else if (kw(line, ks_46)) {  /* NONE, AUTO, C800 bis E000 wie OS/2 */
+            for (n = i = 0; i < 4 && v[i]; i++)
+                n = (n << 4) | (unsigned)((v[i] <= '9' ? v[i] : up(v[i]) - 7) - '0');
+            ems_none = up(v[0]) == 'N' ? 1 : up(v[0]) == 'A' ? 0 :
+                       n >= 0xC800 && n <= 0xE000 && !(n & 0x3FF) ?
+                       (unsigned char)(n >> 8) : 2;
         } else if (kw(line, ks_47)) {          /* OFF: nicht ausschalten */
             apm_none = up(v[0]) == 'O' && up(v[1]) == 'F';
         } else if (kw(line, ks_48)) {         /* OFF: nur ueber APM aus  */

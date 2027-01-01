@@ -410,7 +410,7 @@ static void cp_send(unsigned c, unsigned long ses, unsigned long p1, unsigned lo
     hd[3] = ses;
     hd[5] = p1;
     hd[6] = p2;
-    hd[7] = p3;
+    hd[c == CP_SEND ? 8 : 7] = p3;      /* Text: Feld 8 = aktiv          */
     hd[11] = hd[13] = bin;
     for (try = 0; try < 3; try++) {
         if (kopen(VMT_P_RPCI, &rh))
@@ -445,7 +445,11 @@ static void cp_send(unsigned c, unsigned long ses, unsigned long p1, unsigned lo
     }
 }
 
-/* der Wirt will den Text des Gastes */
+/* der Wirt will den Text des Gastes. Fusion fragt gleich nach der ersten
+   Antwort noch einmal und nimmt wohl die letzte: kurz darauf also denselben
+   Text wieder schicken, nicht "unveraendert"                              */
+static unsigned long t_out;             /* erste Antwort damit            */
+static unsigned char k_out;             /* so oft geschickt, 0 = vom Wirt */
 static void cp_give(unsigned long ses, unsigned long act)
 {
     char t[8];
@@ -456,11 +460,17 @@ static void cp_give(unsigned long ses, unsigned long act)
     if (n > CLIP_MAX)
         n = CLIP_MAX;
     h = hash(n);
-    if (!n || h == chash) {
+    if (!n || h == chash && (!k_out || k_out >= 5 || DosQTicks() - t_out >= 1000)) {
+        note("  nichts Neues", "");
         cp_send(CP_SEND, ses, 4, 0, act, 1, 0);
         return;
     }
     cp_send(CP_SEND, ses, 4, 0, act, 2, n);
+    if (h != chash) {
+        k_out = 0;
+        t_out = DosQTicks();
+    }
+    k_out++;
     chash = h;
     n_out++;
     num(t, n);
@@ -562,6 +572,7 @@ static int cp_body(unsigned h, unsigned long left, unsigned have)
     if (n && clip_en && o_clip) {
         DosClipPut(csel, 0, n);
         chash = hash(n);
+        k_out = 0;
         show("Zwischenablage vom Wirt", "");
         num(t, n);
         note("Text vom Wirt, Zeichen: ", t);
@@ -1080,6 +1091,8 @@ static int poll(void)
         i = n == CP_HDR ? (int)hd[0] : 0;
         num(cmd, i);
         show("Zwischenablage, Befehl des Wirts: ", cmd);
+        scat(cmd, ", Sitzung ", sizeof(cmd));
+        num(cmd + slen(cmd), (unsigned)hd[3]);
         note("Paket vom Wirt, Befehl ", cmd);
         cp_pong = 1;
         if (cp_mode == 1)               /* doch noch: zurueck zu Fassung 4 */
@@ -1102,7 +1115,7 @@ static int poll(void)
         if (rdone(c->h))
             goto bad;
         if (i == CP_REQUEST && clip_en && o_clip)
-            cp_give(hd[3], hd[7]);
+            cp_give(hd[3], hd[8]);
         else if (i == CP_PING)
             cp_send(CP_PONG, hd[3], 4, 0, CP_CAPS, 0, 0);
         return 1;

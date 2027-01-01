@@ -354,7 +354,7 @@ F5 :: auffrischen
 @stichwort Befehlszeile; DOS-Programme; Vollbild; CMD; Konsole
 Textprogramme und DOS-Programme laufen in einem Fenster. Alt+Eingabe schaltet auf das ganze Bild und zurück.
 
-DOS-Programme mit Grafik, zum Beispiel Spiele, laufen nur im ganzen Bild. Sie schalten von selbst um.
+Einfache DOS-Spiele (320 x 200 mit 256 Farben und CGA) laufen im Fenster, auch mit der Maus. Andere Grafik geht nur im ganzen Bild, das Programm schaltet dann von selbst um.
 
 EXIT schließt die Befehlszeile und ihr Fenster, Strg+D in einer leeren Zeile ebenso. Schließen Sie das Fenster mit der Maus, wird das Programm darin beendet.
 

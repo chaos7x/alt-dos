@@ -286,3 +286,5 @@ zahl GQ_VIDEO 8
 zahl GN_VIDEO 192u
 aufruf 195 GnVideo
 zahl GQ_DISPLAY 9
+zahl VW_GSTAT 12
+zahl VW_GMOUSE 13

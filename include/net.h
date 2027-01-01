@@ -50,6 +50,7 @@
 /* Merkmale einer Karte (net_reg.features) */
 #define NF_MCAST        0x0001      /* Mehrfachempfang mit Adressliste    */
 #define NF_ALLMULTI     0x0002      /* nur "alles Mehrfache" (ohne Liste)  */
+#define NF_CORK         0x0004      /* sammelt Rahmen (NC_CORK, 6.10)     */
 #define NF_RXDMA        0x0010      /* spaeter: Karte schreibt direkt in
                                        Plaetze des Stapels                 */
 #define NF_TXSG         0x0020      /* spaeter: Senden aus mehreren Stuecken */
@@ -89,13 +90,19 @@ struct net_ctl {                    /* DH_NETCTL -> ctl_off der Karte      */
     unsigned short result;
 };
 #define NC_LINK         1           /* -> result Bit 0 Verbindung, Bit 1
-                                       Vollduplex, Bits 8-15 Mbit/10      */
+                                       Vollduplex, Bits 8-15 Mbit/10,
+                                       255 = 10 Gbit (6.10)                */
 #define NC_MCAST        2           /* sel:off = len/6 Mehrfachadressen    */
 #define NC_PROMISC      3           /* arg = 1 an, 0 aus                   */
 #define NC_STATS        4           /* sel:off = struct net_stats          */
 #define NC_POLL         5           /* Karte ohne IRQ (net_reg.irq = 0):
                                        Empfangenes jetzt abholen; der Stapel
                                        ruft es aus dem Nachlauf            */
+#define NC_CORK         6           /* 6.10, nur mit NF_CORK: arg = 1: es folgen
+                                       gleich weitere Rahmen, die Karte darf
+                                       warten; 0: jetzt alles senden. Der Stapel
+                                       gibt es frei, bevor er schlaeft oder
+                                       zurueckkehrt                        */
 
 struct net_stats {
     unsigned long rx_ok, tx_ok, rx_err, tx_err, rx_drop, tx_coll;

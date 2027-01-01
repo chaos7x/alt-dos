@@ -36,14 +36,16 @@
 #define KSTACK      2048            /* Kernelstapel je Task in Worten: eine
                                        Seite, ueber das Fenster hinter DGROUP
                                        (6.5 Stufe 5, kstk_* in kernel.c)  */
-#define NKSEG       64              /* eigene Kernelsegmente (kseg_alloc); 6.2: 20 -> 28 (acht Loops);
+#define NKSEG       160             /* eigene Kernelsegmente (kseg_alloc); 6.2: 20 -> 28 (acht Loops);
                                        6.6: 28 -> 40 (VirtIO: je Warteschlange
                                        ein DH_DMABUF, je 1.0-Geraet ein
                                        DH_PHYSMAP - alle sechs Treiber zusammen
                                        brauchten mehr; feste Selektoren +60h);
                                        6.8: 40 -> 64 (viele Treiber + GUI +
                                        256 MB: kein Platz mehr fuer eine
-                                       Named Pipe, SSH im TERMINAL; +C0h) */
+                                       Named Pipe, SSH im TERMINAL; +C0h);
+                                       6.10: 64 -> 160 (TCP-Ringe bis 42, Netz-
+                                       karte 16, Rahmenring 18; +300h)    */
 /* 6.5 (Stufe 5, mehr Tasks): erst alles Feste, die Eintraege je Task am
    Ende - die festen Selektoren haengen so nicht mehr an NTASK */
 #define DRVC_IDX(i) (9 + 2 * (i))   /* Treibercode, Ring 0                 */
@@ -51,11 +53,11 @@
 #define DRVD_SEL(i) (DRVC_SEL(i) + 8)           /* Treiberdaten           */
 #define KSEG_IDX(i) (9 + 2 * NDRV + (i))
 #define KCODE2_IDX  (9 + 2 * NDRV + NKSEG)
-#define KCODE2      0x3C8           /* = KCODE2_IDX * 8; build.sh traegt ihn ein */
+#define KCODE2      0x6C8           /* = KCODE2_IDX * 8; build.sh traegt ihn ein */
 #define VWIN_IDX    (KCODE2_IDX + 1) /* Fenster in den Speicher einer DOS-Box */
 #define VWIN        (VWIN_IDX * 8)  /* (Basis roh, ohne KALIAS; v86.c)     */
 #define KCODE3_IDX  (KCODE2_IDX + 2) /* drittes Codesegment (v86.c)        */
-#define KCODE3      0x3D8           /* = KCODE3_IDX * 8; build.sh traegt ihn ein */
+#define KCODE3      0x6D8           /* = KCODE3_IDX * 8; build.sh traegt ihn ein */
 #define FCACHE_IDX  (KCODE3_IDX + 1) /* FAT-Cache (fat.c), fest bei FCACHE_LIN */
 #define FCACHE_SEL  (FCACHE_IDX * 8)
 #define CTXWIN_IDX  (KCODE3_IDX + 2) /* Ablage des Kontexts je Task (Phase 6) */
@@ -65,24 +67,24 @@
 #define LDTD_IDX    (KCODE3_IDX + 4) /* Datenfenster auf die LDTs aller Tasks */
 #define LDTD        (LDTD_IDX * 8)
 #define KCODE4_IDX  (KCODE3_IDX + 5) /* viertes Codesegment (loop.c u. a.) */
-#define KCODE4      0x400           /* = KCODE4_IDX * 8; build.sh traegt ihn ein */
+#define KCODE4      0x700           /* = KCODE4_IDX * 8; build.sh traegt ihn ein */
 #define KCODEI_IDX  (KCODE3_IDX + 6) /* Startcode (ITEXT), nach dem Start frei */
-#define KCODEI      0x408           /* = KCODEI_IDX * 8; build.sh traegt ihn ein */
+#define KCODEI      0x708           /* = KCODEI_IDX * 8; build.sh traegt ihn ein */
 #define KIDATA_IDX  (KCODE3_IDX + 7) /* Texte des Startcodes (IDATA), ebenso */
-#define KIDATA      0x410           /* = KIDATA_IDX * 8; build.sh traegt ihn ein */
+#define KIDATA      0x710           /* = KIDATA_IDX * 8; build.sh traegt ihn ein */
 #define KSTKPT_IDX  (KCODE3_IDX + 8) /* Seitentabelleneintrag des Stapelfensters */
 #define KSTKPT      (KSTKPT_IDX * 8)
 #define LDTD2_IDX   (KCODE3_IDX + 9) /* LDTs der Tasks 16-31 (LDTD: 0-15)   */
 #define LDTD2       (LDTD2_IDX * 8)
 #define KCODE5_IDX  (KCODE3_IDX + 10) /* fuenftes Codesegment (IPC, NE-Lader) */
-#define KCODE5      0x428           /* = KCODE5_IDX * 8; build.sh traegt ihn ein */
+#define KCODE5      0x728           /* = KCODE5_IDX * 8; build.sh traegt ihn ein */
 #define KCODE6_IDX  (KCODE3_IDX + 11) /* Box-Code neben v86.c (DEM u. a.) */
-#define KCODE6      0x430           /* = KCODE6_IDX * 8; build.sh traegt ihn ein */
+#define KCODE6      0x730           /* = KCODE6_IDX * 8; build.sh traegt ihn ein */
 #define BOXDAT_IDX  (KCODE3_IDX + 12) /* Felder der DOS-Boxen (v86.c struct boxdat) */
 #define BOXDAT      (BOXDAT_IDX * 8)  /* nur da, solange boxcode.c sie haelt    */
 #define BOXDAT_SIZE 4096
 #define KPROCFS_IDX (KCODE3_IDX + 13) /* PROCFS.BIN, nur mit PROCFS= (procfs.c) */
-#define KPROCFS     0x440           /* = KPROCFS_IDX * 8; build.sh traegt ihn ein */
+#define KPROCFS     0x740           /* = KPROCFS_IDX * 8; build.sh traegt ihn ein */
 #define TASKG_IDX   (KCODE3_IDX + 14) /* ab hier je Task: TSS, LDT, Bildschirm, RWIN */
 #define TSS_IDX(i)  (TASKG_IDX + (i))
 #define LDT_IDX(i)  (TASKG_IDX + NTASK + (i))
@@ -310,6 +312,22 @@ struct krsc {                           /* IOMEM, IOPORTS: ein Bereich    */
     unsigned      off;
 };
 #define NKRSC       256
+#define NUFS        4                   /* Netzlaufwerke und -drucker (ufs.c) */
+#define KUFS_OP     20                  /* UFSOP_* 0..19                   */
+struct kufs {
+    unsigned long op[KUFS_OP], bad[KUFS_OP];    /* Auftraege, gescheitert */
+    unsigned long rd, wr;               /* Byte                            */
+    unsigned long hit;                  /* Lesen aus dem letzten Auftrag   */
+    unsigned long tk;                   /* Takte, die gewartet wurde       */
+    unsigned long recon;                /* neu verbunden                   */
+    unsigned      info, max;            /* UFSI_*; laengster Auftrag (Takte) */
+};
+struct kpio {                           /* je Task, 32 Byte (6.10)        */
+    unsigned long rchar, wchar;         /* DosRead/DosWrite: Byte ...     */
+    unsigned long syscr, syscw;         /* ... und Aufrufe                */
+    unsigned long rdsec, wrsec;         /* Sektoren an die Treiber        */
+    unsigned long vol, invol;           /* Taskwechsel: wartet / verdraengt */
+};
 #define KST_BUF     3584
 #define PROF_SZ     65520u              /* PROFILE: 16380 x CS:IP, ~163 s   */
 struct kst {
@@ -322,6 +340,7 @@ struct kst {
     unsigned long ctxt;                 /* Taskwechsel                     */
     struct kdisk  disk[16];             /* je Blockgeraet (NBLK)           */
     struct { unsigned long rx, tx; } net[4];    /* Byte je Netzkarte      */
+    struct kufs   ufs[NUFS];            /* je Netzlaufwerk (ufs.c)        */
     unsigned long forks;                /* gestartete Tasks                */
     unsigned long btime;                /* Start, Sekunden seit 1970 (0 = noch offen) */
     unsigned long win, pos;             /* Fenster ab, Schreibstelle       */
@@ -329,11 +348,24 @@ struct kst {
     unsigned      count;                /* 1 = Laenge gefragt (OPEN)       */
     char          buf[KST_BUF];
     struct krsc   rsc[NKRSC];           /* nur waehrend des Erzeugens     */
+    struct kpio   io[NTASK];            /* je Task: IO, SCHEDSTAT, STATUS */
+    unsigned long bootid[4];            /* SYS\\KERNEL\\RANDOM, 0 = noch nie */
 };
 extern unsigned kst_sel;
+struct uslot {                          /* Netzlaufwerk (ufs.c)            */
+    signed char   task;                 /* Dienst, -1 = frei              */
+    unsigned char drive, blk, state, quit;
+    unsigned char lazy;                 /* LZ_*                           */
+    unsigned      seq, sel;
+    char          name[80];
+};
+extern struct uslot ufs_slot[NUFS];
 #define KST     ((struct kst __far *)MK_FP(kst_sel, 0))
 struct drv_req;
 void __far pf_disk(int d, struct drv_req *r, unsigned long t0);
+void __far pf_ctxt(void);               /* nur mit kst_sel: current gibt ab */
+void __far pf_born(int t);              /* ... Task t beginnt             */
+void __far pf_io(int wr, unsigned r);   /* ... DosRead/DosWrite fertig    */
 int __far procfs_boot(char *path, unsigned max);  /* cfgboot.c: P: oder C:\\PROC */
 unsigned long __far rtc_stamp(void);    /* Datum << 16 | Uhrzeit im FAT-Format */
 void __far rtc_user(unsigned long __far *p);    /* FAPI_GETDATETIME        */

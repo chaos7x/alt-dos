@@ -34,7 +34,7 @@ static unsigned irq_on;
 static struct net_reg reg;
 static struct net_pkt rp;               /* DS, nicht Stapel (SS != DS)     */
 static struct net_stats st;
-static char line[96];
+static char line[128];
 
 static void card_irq(unsigned n)
 {

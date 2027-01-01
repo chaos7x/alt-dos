@@ -42,7 +42,15 @@ Vorgesehen: `docs/FAHRPLAN.md` „6.10“. Schon auf `main`:
 - NVMe-Platten: `NVME.SYS` samt Setup und Start über das BIOS (`docs/TREIBER.md`;
   geprüft in QEMU).
 - HPFS bis 64 GB statt 32 GB (FORMAT, CHKDSK, UGROW, SETUP; auch in 6.9; `docs/HPFS-NTFS.md`).
+- Gastagent für Proxmox/QEMU: Uhr stellen, Laufwerke anzeigen, Cache vor einer
+  Sicherung schreiben, SETUP trägt ihn ein (`docs/TREIBER.md` „Gastagent in
+  der 6.10“; geprüft in QEMU).
 - USB 3: `XHCI.SYS` für neuere Rechner, VMware und Proxmox (`docs/USB.md`; geprüft in QEMU).
+- EMS in der DOS-Box auch ohne freie 64-KB-Lücke (VMware): der Seitenrahmen liegt dann
+  über Karten-ROMs, `EMS_FRAME_LOCATION=C800` bis `E000` (`docs/DOSBOX.md`; geprüft in
+  QEMU und 86Box, nicht in VMware).
+- DOS-Spiele im Fenster: 320×200 mit 256 Farben und CGA, mit Maus und Ton
+  (`docs/DOSBOX.md` „Grafik im Fenster“; geprüft in QEMU und 86Box).
 
 AT-DOS 6.9 (28. bis 31.12.2026 auf `main`, seitdem Zweig `6.9`):
 `VERSION` steht dort auf 6.9 (`FAPI_VERSION` 065Ah, OEM „ATDOS6.9“).

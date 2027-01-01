@@ -113,7 +113,12 @@ struct rdr_req {
     struct cod_t64 pts;                 /* RD_NEXT mit CP_PTS; RD_SEEKT:
                                            gewuenscht, danach die Zeit des
                                            I-Bildes, mit dem es weitergeht   */
-    cod_u32        rsv[8];
+    cod_u32        now;                 /* RD_NEXT, 6.10: so weit ist die Wiedergabe
+                                           (ms), 0 = unbekannt. Kommt die Datei nicht
+                                           nach, darf der Leser Bilder bis zum
+                                           naechsten I-Bild auslassen, damit der Ton
+                                           nicht aussetzt; aeltere kennen es nicht */
+    cod_u32        rsv[7];
 };
 #define RDR_REQMIN  44                  /* so lang war der Auftrag in 1.0    */
 #pragma pack(pop)

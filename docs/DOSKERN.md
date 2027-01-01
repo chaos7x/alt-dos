@@ -1323,7 +1323,7 @@ frische Platte, `D:` + `SETUP`, Express) und 86Box P3B-F (Start über
   vor einem 4Ch aus dem PM stellt WINLDR den PSP des Kerns wieder ein
   (Windows lässt den einer Task stehen, DOS beendete sonst diese und
   die Box stürzte danach in WINLDR ab).
-- **Kernel**: `FILES=` höchstens 219 (ein Kernelsegment; 255 lief über).
+- **Kernel**: `FILES=` höchstens 219, ab 6.10 218 (ein Kernelsegment; 255 lief über).
 
 Offen (behoben, s. u. „Task-Ende“): Nach REGEDIT beendete sich Windows
 mit Code 0, statt Drucker, Gruppen und den Abschlussdialog zu zeigen –

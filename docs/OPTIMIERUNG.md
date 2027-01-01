@@ -673,6 +673,196 @@ Nicht umgesetzt: im Hintergrund von der CD vorauslesen, während das
 Programm rechnet (höchstens 4 %, braucht einen eigenen Kernel-Task), und
 größere Schreibaufträge (rund 1 %).
 
+## Plattenaufträge über 8 KB (01.01.2027, 6.10)
+
+Bis dahin las und schrieb der Platten-Cache höchstens 16 Sektoren je Auftrag.
+In einer VM kostet jeder Auftrag einen Übergang zum Wirt und einen Interrupt.
+
+- **Schnittstelle:** In `count` ist über 63 kein Platz. Ein Treiber meldet die
+  größere Zahl bei `DRV_INIT` zusätzlich in `lba` (`DRV_BIGCNT` = 64 Sektoren,
+  32 KB); in `count` bleibt der Wert für ältere Kernel. Treiber ohne diese
+  Angabe laufen wie bisher.
+- **Treiber:** MPTSCSI, PVSCSI, MEGASAS (über `scsihull.h`), NVME (bei kleinerer
+  Grenze der Karte, MDTS, 16), VIOSCSI, VIOBLK, AHCI. Die letzten drei
+  schrieben bisher jeden Sektor einzeln, sie melden jetzt auch
+  `DRV_CNT_WMULTI`. Seit demselben Tag auch IDE und die SCSI-Karten AHA154X,
+  AIC7XXX, BUSLOGIC und NCR8XX sowie USB-Sticks (unten). AHA1740, AM53C974,
+  QLOGIC und die Karten ohne Busmaster bleiben bei 8 KB.
+- **Kernel** (`kernel/cdra.c`): `hd_ra` und `bc_gather` tauschen ihren 8-KB-Puffer
+  beim ersten großen Auftrag gegen einen mit 32 KB (`big_buf`), nur ab 16 MB
+  RAM. Sonst ändert sich am Speicher nichts. Mehr als 32 KB brächte wenig und
+  kostete zusammenhängenden Speicher unter 16 MB.
+- **Vorauslesen:** `fat_read` liest bei fortlaufendem Lesen (ab 4 KB je Aufruf)
+  auch über das Ende der Anforderung hinaus, solange die Cluster aufeinander
+  folgen (`ra_max`). `HPFS.IFS` fragt bis 64 Sektoren an, und nach einem
+  kürzeren Auftrag nach 4 statt erst nach 16 Sektoren wieder. Für die Module
+  erkennt der Kernel fortlaufendes Lesen (`seq_ra`, `kernel/modfs.c`) und nennt
+  in `IFSM_READ` mit `n`, wie viel sie voraus holen dürfen; bisher nutzt das nur
+  `HPFS.IFS`.
+- **Fehler:** Scheitert ein großer Auftrag, liest und schreibt der Kernel wie
+  bisher einzeln weiter.
+
+Gemessen in QEMU ohne KVM, 32 MB RAM, MPTSCSI, 42 MB gleichzeitig in beide
+Richtungen zwischen FAT16 und HPFS (`tests/durchsicht/scsi/gross.sh`), Zahl der
+Aufträge:
+
+| | vorher | jetzt |
+|---|---|---|
+| FAT16 lesen | 5.610 | 1.604 |
+| FAT16 schreiben | 4.324 | 1.234 |
+| HPFS lesen | 10.973 | 1.797 |
+| HPFS schreiben | 6.829 | 1.891 |
+
+VIOBLK, 3,6 und 4,5 MB schreiben (`vm.sh`): 7.101 und 8.863 Aufträge vorher, 154 und
+183 jetzt. Geprüft nur in QEMU: alle sieben Treiber (Inhalte gleich, `fsck.fat`,
+`hpfsck.py`), 15 Lese- und 15 Schreibfehler mitten in großen Aufträgen ohne
+Datenverlust, IDE mit 4 MB und MPTSCSI mit 8 MB mit so vielen Aufträgen wie
+vorher. 86Box hat keinen dieser Controller.
+
+Gemessen in VMware Fusion (Build 3558, MPTSCSI, 193 MB, in Klammern vorher):
+vom Netz nach C: 8,0–8,1 s (9,0–9,2), C: nach NUL 2,0–2,2 s (2,4), C: nach C:
+4,5 s (5,0), zum Netz 6,7–7,1 s (7,4–7,5); Interrupts der Platte beim Schreiben
+6.450 statt 24.100. Beim Lesen waren es noch 16 KB je Auftrag: HPFS las nur, was
+COPY verlangt (16 KB), FC in 4-KB-Stücken. Seit dem Nachtrag mit `seq_ra` (HPFS,
+QEMU, Zahl der Aufträge):
+
+| | vor 6.10-Umbau | Build 3558 | jetzt |
+|---|---|---|---|
+| `COPY` 24 MB nach NUL | 2.944 | 1.473 | 741 |
+| `FC /B` zweimal 24 MB | 11.659 | 11.653 | 1.502 |
+
+`FC /B` brauchte in Fusion mit Build 3558 8,8–9,5 s statt 7,5–7,8 s. In QEMU war
+Build 3558 dabei nicht langsamer als der Stand davor, und auf HPFS schickt FC in
+beiden gleich viele, gleich große Aufträge.
+
+Nachgemessen in Fusion mit Build 3562 (HPFS, 193 MB, MPTSCSI, in Klammern Build
+3558): C: nach NUL 1,7–2,1 s (2,0–2,2) mit 6.080 Interrupts (11.950), C: nach C:
+4,1–5,0 s (4,5–4,7) mit 12.300–12.500 (18.900), `FC /B` 3,8–4,0 s (8,9–9,0) mit
+12.000 (94.000). `AHCI.SYS` (AHCI 1.3): C: nach SATA 4,2–5,1 s, zurück
+4,8–5,4 s, SATA nach NUL 2,4–2,8 s, rund 6.000 Interrupts, also 32 KB je
+Auftrag. Sieben Kopien gleich, auch nach einem Kaltstart, CHKDSK ohne Fehler.
+`FORMAT` ohne `/Q` prüfte da noch in 4-KB-Stücken (unten).
+
+**USB-Sticks** (`USBSTOR.SYS`, 01.01.2027) und andere Wechselplatten mit FAT.
+Auf ihnen verzögert der Kernel nichts, damit nach jedem Aufruf alles auf dem
+Stick steht, auch wenn ihn jemand ohne Abmelden zieht. Deshalb ging bisher jeder
+Sektor einzeln hinaus. Jetzt schreibt `fat_write` ganze Sektoren desselben Aufrufs
+am Stück (`rem_write` in `kernel/cdra.c`, auch über aufeinander folgende
+Cluster), weiter sofort und vor FAT und Verzeichnis. Scheitert das, kommt der
+alte Weg Sektor für Sektor; meldet der Treiber „gewechselt“ oder „abgezogen“,
+bricht das Schreiben gleich ab, damit nichts auf dem nächsten Medium landet.
+32 KB liegen nicht über den Grenzen, die Linux für heikle Geräte führt (meist genau
+64 Sektoren, nachgelesen in `unusual_devs.h`), nur IBM RSA2 bekommt 8 Sektoren. Lehnt
+ein Gerät große Aufträge ab oder bricht zweimal hintereinander dabei ab, bekommt
+es bis zum nächsten Einstecken nur noch 16 Sektoren.
+
+| FAT32, 4-KB-Cluster, in Sekunden | lesen | auf den Stick |
+|---|---|---|
+| QEMU EHCI, 6 MB, vorher | 0,82 | 13,7 |
+| jetzt (19.023 -> 2.834 Schreibaufträge samt 2,5 MB in 6 Dateien) | 0,28 | 2,1 |
+| QEMU OHCI, vorher / jetzt | 2,3 / 0,7 | 40,1 / 6,0 |
+| QEMU UHCI, vorher / jetzt | 6,9 / 5,7 | 42,4 / 11,2 |
+| QEMU xHCI, vorher / jetzt | 0,56 / 0,22 | 8,8 / 1,5 |
+| 86Box P3B-F, PIIX4-UHCI, 4 MB, vorher / jetzt | 6,5 / 4,8 | 54,1 / 12,6 |
+| ... 168 Programme mit XCOPY auf den Stick, vorher / jetzt | | 52,7 / 20,5 |
+
+Geprüft: QEMU (`usb/stick.sh`) an allen vier Controllern, mit 8 MB RAM und `/NOIRQ`,
+16 Lese- und 20 Schreibfehler, Abziehen beim Schreiben und Wiederstecken, dazu
+Treiber, die große Aufträge ablehnen bzw. halb fertig abbrechen; 86Box P3B-F
+(`box/stick.sh`) an der PIIX4-UHCI und der OPTi-OHCI. Alle Dateien gleich,
+`fsck.fat` sauber. In QEMU am EHCI bemerkt das System das Abziehen mitten in einem
+Auftrag erst nach der Frist von 30 s, wie vorher.
+
+**FORMAT ohne /Q und CHKDSK /R** (01.01.2027). Beide lesen das ganze Laufwerk
+mit `DosRead` in Stücken von 4 bis 9 KB. Liest ein Programm so der Reihe nach,
+holt jetzt der Kernel bis 32 KB voraus (`dasd_read` in `kernel/cdra.c`, ab 16 MB
+RAM) und reicht ganze 2-KB-Blöcke ohne Umweg aus dem Cache weiter. Die
+Programme blieben, wie sie sind; es gilt für FAT16, FAT32, HPFS, ext2/ext3 und
+alle, die ein Laufwerk roh lesen. Scheitert ein großer Auftrag, liest der Kernel
+das Stück in Aufträgen von höchstens 2 KB, um den schlechten Sektor herum
+einzeln: gesperrt wird weiter genau der defekte Cluster (HPFS: Sektor). In dem Stück versucht er es dann nicht noch
+einmal groß, sonst liefe jeder Auftrag davor wieder durch alle Versuche des
+Treibers.
+
+| in Sekunden | vorher | jetzt |
+|---|---|---|
+| QEMU AHCI: FORMAT FAT16 200 MB | 8,1 | 3,9 |
+| FAT32 300 MB | 18,5 | 6,5 |
+| HPFS 100 MB | 7,4 | 2,2 |
+| `CHKDSK /R` auf den ersten beiden | 17,7 | 9,1 |
+| Leseaufträge zusammen | 174.480 | 37.522 |
+| 86Box P3B-F, IDE-DMA, FORMAT FAT16 128 MB, ohne Suchzeiten | 8,4 | 7,3 |
+| ... Platte „1997_5400rpm“ | 19,1 | 21,5 |
+| 86Box 386DX/40, 4 MB, PIO, FAT16 29 MB, 5400rpm | 35,3 | 33,7 |
+
+Mit der langsamen Platte bremst die Scheibe; 86Box zählt dort Lesen und
+Übertragen nacheinander (wie oben beim Lesen nach NUL), eine echte Platte liest
+währenddessen weiter. An echter Hardware nicht gemessen. Geprüft:
+`platte/format.sh` in QEMU an AHCI und IDE mit je sieben unlesbaren Sektoren auf
+FAT16, FAT32 und HPFS, zwei davon nebeneinander: gesperrt ist genau dasselbe wie vorher; ext2 ohne Fehler.
+
+**IDE.SYS** (01.01.2027), DMA und PIO. Gemessen in 86Box mit
+`tests/durchsicht/box/platte.sh`, FAT16, Platte „1997_5400rpm“ (mit
+Suchzeiten) bzw. „ramdisk“ (nur CPU und Befehle), Sekunden und CPU-Last:
+
+| | lesen nach NUL | auf derselben Platte kopieren, CHKDSK | `FC /B` |
+|---|---|---|---|
+| P3B-F, PII/233, 32 MB, DMA, 24 MB, vorher | 3,87 (16 %) | 34,06 (3 %) | 171,7 (1 %) |
+| jetzt | 3,84 (8 %) | 16,15 (5 %) | 29,1 (6 %) |
+| dasselbe ohne Suchzeiten, vorher | 1,30 (39 %) | 2,78 (46 %) | 3,72 (58 %) |
+| jetzt | 1,19 (36 %) | 2,53 (41 %) | 3,24 (54 %) |
+| 386DX/40, 16 MB, PIO, 4 MB, vorher | 4,43 (73 %) | 13,88 (52 %) | 14,59 (75 %) |
+| jetzt | 4,37 (77 %) | 11,34 (64 %) | 15,27 (69 %) |
+| dasselbe ohne Suchzeiten, vorher | 4,41 (76 %) | 9,65 (75 %) | 13,12 (83 %) |
+| jetzt | 4,35 (74 %) | 9,53 (75 %) | 12,69 (80 %) |
+| 386DX/40, 4 MB, ohne Suchzeiten, vorher | 4,32 (73 %) | 9,62 (77 %) | 13,03 (84 %) |
+| jetzt | 4,32 (71 %) | 9,63 (76 %) | 13,03 (82 %) |
+
+Der Gewinn kommt vom Kopf der Platte: Wer zwei Dateien abwechselnd liest oder
+auf derselben Platte kopiert, springt nur noch ein Viertel bis ein Achtel so oft. Bei PIO
+bleibt ein Interrupt je Sektor, dort wird nur der Befehl gespart. Unter 16 MB
+ändert sich weder Tempo noch Speicher, ab 16 MB kosten die beiden größeren
+Puffer bis zu 48 KB. Geprüft in QEMU (DMA und `/NODMA`, je 15 Lese- und
+Schreibfehler, zwei Kopien zugleich, CD) und 86Box (Inhalte gleich). Nicht
+geprüft: IDE-Steckkarten (CMD, Promise, HighPoint) und MFM/ESDI.
+
+**SCSI-Karten** (01.01.2027): `AHA154X.SYS`, `AIC7XXX.SYS`, `BUSLOGIC.SYS`,
+`NCR8XX.SYS`. NCR und AIC7XXX schrieben bis dahin jeden Sektor in einem eigenen
+Auftrag, sie melden jetzt auch `DRV_CNT_WMULTI`. Gemessen wie oben, P3B-F mit
+32 MB und 24-MB-Dateien, 386DX/40 mit 4-MB-Dateien, Sekunden (CPU-Last):
+
+| ohne Suchzeiten | lesen nach NUL | kopieren, CHKDSK | `FC /B` |
+|---|---|---|---|
+| BT-958D, vorher | 1,37 (37 %) | 2,94 (41 %) | 4,32 (53 %) |
+| jetzt | 1,13 (45 %) | 2,44 (52 %) | 3,13 (58 %) |
+| NCR 53C875, vorher | 1,49 (38 %) | 10,72 (24 %) | 4,77 (40 %) |
+| jetzt | 1,16 (39 %) | 2,51 (40 %) | 3,18 (55 %) |
+| AHA-2940U, vorher | 2,37 (34 %) | 15,26 (89 %) | 7,02 (57 %) |
+| jetzt | 1,84 (32 %) | 3,87 (44 %) | 4,53 (44 %) |
+| AHA-154xC, 386DX/40, 16 MB, vorher | 2,24 (60 %) | 5,26 (63 %) | 8,98 (79 %) |
+| jetzt | 2,07 (59 %) | 4,91 (65 %) | 8,05 (79 %) |
+| dasselbe mit 4 MB, vorher | 2,15 (59 %) | 5,37 (64 %) | 8,91 (79 %) |
+| jetzt | 2,15 (60 %) | 5,37 (66 %) | 8,92 (79 %) |
+
+| Platte „1997_5400rpm“ | lesen nach NUL | kopieren, CHKDSK | `FC /B` |
+|---|---|---|---|
+| BT-958D, vorher | 3,03 (20 %) | 35,37 (2 %) | 171,6 (1 %) |
+| jetzt | 4,02 (13 %) | 18,11 (5 %) | 30,4 (5 %) |
+| NCR 53C875, vorher | 3,32 (10 %) | 61,41 (4 %) | 171,1 (1 %) |
+| jetzt | 4,33 (11 %) | 18,26 (5 %) | 30,2 (5 %) |
+| AHA-2940U, vorher | 3,26 (26 %) | 64,85 (20 %) | 64,7 (5 %) |
+| jetzt | 4,89 (10 %) | 19,53 (9 %) | 31,5 (7 %) |
+| AHA-154xC, 386DX/40, 16 MB, vorher | 2,23 (57 %) | 8,74 (40 %) | 10,4 (69 %) |
+| jetzt | 2,56 (46 %) | 6,21 (51 %) | 11,6 (55 %) |
+
+Eine einzelne Datei am Stück zu lesen dauert mit Suchzeiten länger (5–6 statt
+7–8 MB/s am P3B-F), ohne nicht. Vermutlich liegt es an der Nachbildung: 86Box
+rechnet die Zeit der Platte und die Übertragung eines SCSI-Auftrags
+nacheinander, eine echte Platte liest währenddessen schon weiter. Auf echter
+Hardware nicht gemessen. Geprüft: 86Box (alle Kopien gleich, CHKDSK ohne
+Fehler), NCR auch in QEMU mit je 15 Lese- und Schreibfehlern und zwei Kopien
+zugleich. Für die anderen drei Karten gibt es keine Fehlereinstreuung.
+
 ## DIR von CD in der DOS-Box (25.12.2026)
 
 Vom Nutzer angeregt. `FINDENTRY` fragt nach Eintrag 0, 1, 2 …, und

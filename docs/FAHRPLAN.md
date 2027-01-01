@@ -42,7 +42,7 @@ seit 29.12.2026 in 86Box geprüft), und von Schritt 5 liegt auf `main` schon ein
 | 3 | 6.6 freigeben, Rückport 5.x | Multimedia und Klangauswahl vorab (17.12.2026), Release 6.6, 6.5 als überholt, Win16-Schicht nach 5.x |
 | 4 | Lücken schließen | PCMCIA, USB – alle vor 7.0 (Multimedia vorgezogen nach 3, Win32s ans Ende von 5) |
 | 5 | 6.7/5.7: Abschluss der 16-Bit-Linie | Win16 vervollständigen, Pixelreste, Programmfehler-Reste, schnellere Videoausgabe (6.7 und 5.7), dann 6.8: Trennung von Kernel und Subsystemen, WIN16.DLL/WIN32S.DLL, Win32s und Win32c (nur 6.x) |
-| 6 | 7.0 | 32 Bit ab dem 486, WOW, UEFI, kleine HAL, ELF |
+| 6 | 7.0 | 32 Bit ab dem 486, mehrere Kerne (SMP), WOW, UEFI, kleine HAL, ELF |
 
 Die Reihenfolge der Schritte steht fest. Innerhalb eines Schritts
 entscheidet der Nutzer, was zuerst kommt, wo es nicht unten steht.
@@ -479,48 +479,17 @@ Entschieden am 31.12.2026: erst die freie Maus, danach der Rest, beides in die
 6.10. Umgesetzt am 31.12.2026: Uhrzeit vom Wirt, sauberes Ausschalten und
 Neustarten, Text über die Zwischenablage in beide Richtungen, Auflösung nach dem
 Fenster (`VMTOOLS.SYS`, `VMTOOLS.EXE`; Bedienung `docs/VMWARE.md` „Werkzeuge“,
-Aufbau `docs/TREIBER.md` „VMware-Werkzeuge“). Die Maus ist in Fusion bestätigt,
-der Rest nur mit nachgebauter Gegenstelle in QEMU geprüft. Gemeinsame Ordner
+Aufbau `docs/TREIBER.md` „VMware-Werkzeuge“). In Fusion ist alles bestätigt
+bis auf die Uhr, die nur mit nachgebauter Gegenstelle in QEMU geprüft ist. Gemeinsame Ordner
 (HGFS) wären ein eigenes Dateisystem und deutlich mehr Arbeit, sie sind nicht
 dabei. Der Kern `drivers/chip/vmrpc.h` passt auch für die 7.x.
 
-#### 6.10: DOS-Spiele im Fenster (fest eingeplant)
+#### 6.10: DOS-Spiele im Fenster (umgesetzt 01.01.2027)
 
-Entschieden am 31.12.2026: kommt in die 6.10, und zwar 320×200 mit 256 Farben
-(13h) und CGA; alle anderen Modi bleiben im Vollbild. Noch kein Code. Heute zeigt CONHOST nur
-Text; schaltet eine Box mit Fokus auf Grafik, geht sie ins Vollbild
-(`docs/GUI-NATIV.md` „Textsitzungen im Fenster“). Die Einschätzung stammt aus
-dem Code, nichts davon ist gebaut oder gemessen.
-
-**Schon da:**
-
-- Eine Grafik-Box rechnet hinten weiter: 13h und CGA auf einem Schatten im RAM,
-  planare Modi auf den vier Ebenen im Puffer, SVGA auf der Sicherung des
-  Bildes, soweit die Register einfach bleiben (`docs/DOSBOX.md` „Virtuelle
-  VGA, Stufe 2“). Die Zugriffe auf 13h und CGA kosten dabei keine Falle.
-- `VW_GFX` liest Ebenen, Register und Palette einer solchen Box, für SVGA
-  nicht. RMAGIC zeigt so schon das Bild eines laufenden Spiels samt Film.
-- Tasten, Ton und Takt folgen der Sitzung mit dem Fokus (`kfg`), nicht der
-  Karte, gelten also auch im Fenster.
-- `gdi_video` zeichnet Bilder ohne Umweg über eine Bitmap, auch vergrößert:
-  386DX/40, 160×120, 16 Farben in 11 ms (B12 in `docs/OPTIMIERUNG.md`).
-  Hochgerechnet rund 40 ms für 320×200.
-
-**Was fehlt:**
-
-1. **Moduswechsel ohne Karte.** Der Schatten entsteht erst, wenn die Box einmal
-   vorn war; INT 10h/00h und das Umstellen von Chain-4 warten auf die Karte
-   (`vga_want`, `vga_pout`). Nötig sind Registersätze je Modus, ein leerer
-   Schatten und die INT-10h-Dienste für Text und Punkte in Grafikmodi.
-2. **CONHOST zeichnet das Bild**: Ebenen in Punkte umrechnen, Startadresse und
-   Zeilenlänge aus dem CRTC beachten (Seitenwechsel), 1× und 2×, nur geänderte
-   Zeilen. Bei 16 und 256 Farben der Oberfläche muss die Palette des Spiels auf
-   die der GUI abgebildet werden.
-3. **Maus.** `VW_MOUSE` rechnet in Textzellen. Spiele brauchen Bildpunkte oder
-   rohe Bewegung, für Letztere muss das Fenster die Maus fangen, mit einer
-   Taste zum Loslassen.
-4. **Platz.** KTEXT3 hat noch 62 Byte frei, Neues gehört nach KTEXT6 (rund
-   24 KB frei). Der Puffer kostet 324 KB je Box, wie heute im Vollbild.
+Entschieden am 31.12.2026: 320×200 mit 256 Farben (13h) und CGA laufen im
+Fenster, alle anderen Modi bleiben im Vollbild. Aufbau, Messwerte und Grenzen
+in `docs/DOSBOX.md` „Grafik im Fenster“. Einschätzung der übrigen Modi, falls
+später jemand weitermacht:
 
 **Modi:**
 
@@ -538,11 +507,18 @@ hinten bewusst nicht gebaut, weil es je Byte eine Falle kostet und sich dort
 nicht lohnte. Für Spiele im Fenster fällt die Abwägung anders aus, brauchbar
 wäre es aber wohl nur auf schnellen Rechnern.
 
-**Vorschlag für die Reihenfolge**: G1 13h und CGA mit Tastatur und Ton, G2 Maus,
-G3 16 Farben, G4 Mode X, SVGA zuletzt oder gar nicht. Was ein Modus nicht
-kann, geht wie heute von selbst ins Vollbild. G1 bringt schon viele Spiele mit
-320×200 ins Fenster, DOOM erst G4. Vor G3 die Last messen (386DX/40, 486,
-P3B-F): die Box bekommt im Fenster nicht mehr die ganze Rechenzeit.
+#### 6.10: Einfrieren, Durchsicht, Freigabe
+
+Festgelegt am 01.01.2027, in dieser Reihenfolge:
+
+1. Die DOS-Spiele im Fenster sind die letzte Neuerung, danach wird die 6.10
+   eingefroren.
+2. Durchsicht des TCP/IP-Stacks (`net/`, `TCPIP.SYS`), der mit der 6.10 stark
+   umgebaut wurde.
+3. Großer Testlauf, dann Freigabe.
+
+Danach entsteht Neues in der 7.x. Was nach 16 Bit passt, kommt als 6.11, 6.12 …
+zurück (Schritt 6 „Gemeinsame Kerne für 6.x und 7.x“).
 
 #### Trennung von Kernel und Subsystemen (6.8, vorgemerkt)
 
@@ -668,6 +644,46 @@ und modernen VMs laufen; die alte Hardware ist dafür zu schwach.
   Subsysteme (auch POSIX): `docs/KERNEL-7X.md`.
 - **Treiber**: zuerst VirtIO, AHCI, NVMe und xHCI, dann Intel PRO/1000
   und HD Audio (`docs/KERNEL-7X.md` „Reihenfolge der Treiber“).
+- **Mehrere Prozessorkerne (SMP)**: fest vorgesehen (entschieden am
+  01.01.2027). Kommt früh dran, sobald die 7.x nach der 6.10 weitergeht;
+  noch kein Baubeginn. Betrifft Scheduler, Sperren, Interrupts und Treiber.
+  - Zuerst prüfen, wie weit der vorhandene 7.x-Kernel dafür taugt. Bekannt
+    ist: er arbeitet mit dem 8259A und schaltet den lokalen APIC beim
+    UEFI-Start ab (Zweig `7.x`, `docs/KERNEL7-START.md`); SMP braucht
+    den APIC.
+  - Rechner mit einem Kern laufen weiter, ab dem 486 und ohne APIC.
+  - Rückport in die 6.x: nur eine Idee, nicht fest. Vorschlag dazu,
+    ungeprüft: dort höchstens weitere Kerne als reine Rechenhelfer (etwa
+    für den Videodekoder), kein volles SMP.
+
+- **Encodieren** (Bild und Ton verdichten, Dateien schreiben): feste Vorgabe für die
+  7.x (01.01.2027). Welche Verdichter, ist offen; Patente und Lizenzen je
+  Verdichter vorher klären. Den Platz in den Schnittstellen hält die 6.10 frei
+  (Schritt 5 „6.10: Video“, „Schneiden und Export“).
+
+#### Gemeinsame Kerne für 6.x und 7.x
+
+Festgelegt am 01.01.2027; Beginn, sobald die 7.x nach der 6.10 weitergeht. Schon
+gemeinsam sind viele Kartenkerne (`drivers/chip/`, `docs/TREIBERKERN.md`) und
+die Codec-Schnittstelle. Weiter in dieser Reihenfolge:
+
+1. **TCP/IP**: heute zwei Stacks, `net/` in der 6.x und `kernel7/net/` in der 7.x.
+   Der 7.x fehlen IPv6, Firewall, Fensterskalierung und SACK.
+2. **Dateisysteme** (HPFS, ext, NTFS und weitere).
+3. **Medienplayer und Medien-Bibliothek**.
+4. **Grafikkarten**, soweit sie noch keinen gemeinsamen Kern haben.
+5. **Tests**: dieselben Prüfungen für beide Linien.
+
+Getrennt bleiben Kernel, Speicherverwaltung und der Unterbau der Oberfläche.
+
+Was das für TCP/IP und die Dateisysteme heißt (Einschätzung nach Blick in den
+Code, noch kein Entwurf): Gemeinsam werden kann die Logik – Köpfe, Zustände,
+Zeitgeber, Staukontrolle, SACK, Firewall-Regeln bzw. die Strukturen auf der
+Platte. Puffer, Sperren, Warten und die Anbindung an Programme bleiben je Linie
+eine Hülle: Die 6.x arbeitet mit Ringen in 64-KB-Segmenten und einem Nachlauf,
+der nie schläft, die 7.x direkt im Puffer der Karte mit eigenem Thread. Grenze in
+der 6.x ist die Größe: `TCPIP.SYS` belegt 61,4 von 64 KB, ein gemeinsamer Kern
+darf dort also nicht wachsen, und jeder Schritt wird in beiden Linien gemessen.
 
 Was sich aus 7.0 verwerten lässt, wird nach 6.x zurückportiert; 7.0
 wird deshalb so geschnitten, dass Schnittstellen und Werkzeuge auch mit

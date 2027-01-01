@@ -16,7 +16,7 @@
 #define MD_NBUF     3                   /* Bilder: eins sichtbar, zwei voraus;
                                            sehr grosse nur zwei (nbuf)       */
 #define MD_NSEL     320                 /* Segmente aller Bilder             */
-#define MD_NCH      32                  /* Bloecke zu 32 KB je Warteschlange */
+#define MD_NCH      64                  /* Bloecke zu 32 KB je Warteschlange */
 #define MD_NRING    16
 
 /* Bild im Format des Bildschirms: Zeilen von oben, je rps in einem gemeinsamen
@@ -105,7 +105,8 @@ struct md {
                                            nennt rate, chans, bitrate        */
     volatile unsigned gaps;             /* der Ring lief leer                */
     unsigned long ticks, smp;           /* Tondekoder: 1/100 s, Werte je Kanal */
-    unsigned long fsize;                /* Datei in Byte                     */
+    unsigned long zz[2];                /* Ablage (DosSetFilePtrL)           */
+    unsigned long fkb;                  /* Datei in KB (auch ueber 4 GB)     */
     char          rname[32];            /* Name des Dateilesers, leer bei exts */
     unsigned char rmod, vmod, amod;     /* Leser, Bild-, Tondekoder: Platz in
                                            cs_mods (codstr.h)                */
@@ -119,7 +120,7 @@ struct md {
     unsigned      vkb;                  /* so viel Bild voraus lesen         */
     struct md_q   vq, aq;
     volatile unsigned char halt, halta, playing, steps;
-    volatile unsigned char live[4];     /* laufende Threads                  */
+    volatile unsigned char live[5];     /* laufende Threads                  */
     volatile unsigned char vready, vend, aend, sound;
     unsigned long target, base;         /* Bild; ms                          */
     unsigned long atarget, apos;        /* Ton: gewuenschter Wert, Stelle der
@@ -133,8 +134,15 @@ struct md {
     volatile unsigned long played;
     volatile long left;
     volatile unsigned lt, lrate;
-    struct fapi_thread th[4];
-    unsigned char stk[2][3072], stka[4096], stkw[2048];
+    struct fapi_thread th[5];
+    unsigned char stk[2][3072], stka[4096], stkw[2048], stks[1536];
+    volatile unsigned char pin, pout;   /* umgerechnete Bilder: fertig, gezeigt
+                                           (zaehlen durch)                   */
+    volatile unsigned char vdone;       /* es kommt keins mehr               */
+    volatile unsigned char turn;        /* zaehlt: der Dekoder ist dran      */
+    unsigned char pb0;                  /* Puffer des naechsten zu zeigenden */
+    volatile unsigned long prn[MD_NBUF];/* Bildnummer je Puffer              */
+    volatile unsigned shown;            /* DosQTicks des letzten Bildes      */
 };
 #define MDS_EMPTY   0
 #define MDS_STOP    1                   /* offen, steht am Anfang            */
@@ -164,7 +172,7 @@ unsigned long md_msf(struct md *m, unsigned long ms);           /* und zurueck *
 void md_tctext(struct md *m, unsigned long frame, char *out);
 int  md_tcframe(struct md *m, const char *s, unsigned long *frame);     /* 1 = gut */
 
-/* ---- fuer Quellen (md_ext): Threads des Films, t = 0-3 ---- */
+/* ---- fuer Quellen (md_ext): Threads des Films, t = 0-4 ---- */
 int  md_start(struct md *m, unsigned t, void (*fn)(void), void *sp);
 struct md *md_booted(void);             /* als erstes im Thread              */
 void md_prty(unsigned cls, int delta);

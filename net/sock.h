@@ -42,8 +42,109 @@ static void blk_put(int k)
         blk_used &= ~(1u << k);
 }
 
+/* Grosse Puffer (6.10): Mit 4 KB Fenster kommt je Laufzeit im Netz hoechstens
+   4 KB an - im WLAN (2-5 ms) um 1 MB/s, gleich wie schnell die Leitung ist.
+   Eine Verbindung, ueber die laenger Daten laufen, bekommt deshalb ein eigenes
+   64-KB-Segment: 48 KB Empfang, 16 KB Senden. Die Segmente werden bei Bedarf
+   geholt und weiterverwendet (DH_KSEG kennt kein Zurueck), nur bei genug
+   freiem Speicher; ohne bleibt es bei den Bloecken aus dem Pool. */
+#define NBIG    6
+#define BIG_RX  0xC000u
+#define BIG_TX  0x4000u
+#define BIG_AT  32768u                  /* erst nach so vielen Byte        */
+#define BIG_KB  4096UL                  /* so viel muss verfuegbar sein    */
+static unsigned big_sel[NBIG];
+static unsigned char big_own[NBIG];     /* Socket + 1, 0 = frei            */
+
+static unsigned long kb_avail(void)     /* verfuegbarer Speicher in KB     */
+{
+    static unsigned long v[3];
+    v[2] = 0;
+    return devhlp(DH_PAGES, (unsigned)v, 2, 0) ? 0 : v[2];
+}
+
+static void big_put(int i)              /* Socket i braucht es nicht mehr  */
+{
+    int k;
+    for (k = 0; k < NBIG; k++)
+        if (big_own[k] == i + 1)
+            big_own[k] = 0;
+}
+
+/* Segment des Sockets i, notfalls neu -> Selektor, 0 = keins. Nur aus einem
+   Aufruf des Programms (der Kernel raeumt dafuer vielleicht Speicher) */
+static unsigned big_get(int i)
+{
+    int k, f = -1;
+    for (k = NBIG - 1; k >= 0; k--) {
+        if (big_own[k] == i + 1)
+            return big_sel[k];
+        if (!big_own[k] && (f < 0 || big_sel[k]))
+            f = k;                      /* lieber ein schon geholtes       */
+    }
+    if (f < 0)
+        return 0;
+    big_own[f] = (unsigned char)(i + 1);
+    if (!big_sel[f] && (kb_avail() < BIG_KB || !(big_sel[f] = devhlp(DH_KSEG, 0, 0, 0)))) {
+        big_own[f] = 0;
+        return 0;
+    }
+    return big_sel[f];
+}
+
+/* Fenster ueber 64 KB (RFC 7323, 6.10): 48 KB je Laufzeit sind bei 2 ms 24
+   MB/s, im WLAN oft weniger. Laeuft noch mehr durch eine Verbindung und ist
+   reichlich Speicher da, wird ihr Empfangsring hu_n Segmente gross (4, mit
+   sehr viel Speicher HU_N: im WLAN sind 10 bis 20 ms Laufzeit ueblich)
+   und ihr Sendering HU_TX (HU_M Segmente, sonst 2). Nur, wenn die
+   Gegenseite die Skalierung kennt.                                        */
+#define NHUGE   4
+#define HU_N    16
+#define HU_C(r) ((r) > 1 ? 4 : hu_n)    /* die weiteren kleiner: NKSEG     */
+#define HU_RX(r) ((unsigned long)HU_C(r) << 16)
+#define HU_M    8
+#define HU_TX(r) (HU_C(r) == HU_N ? 0x80000UL : 0x20000UL)
+#define HU_AT   0x40000UL               /* erst nach so vielen Byte        */
+#define HU_KB   16384UL                 /* so viel muss verfuegbar sein    */
+#define HU2_KB  65536UL                 /* fuer HU_N Segmente und NSEG     */
+static unsigned hu_n = 4;
+#define RWS     5                       /* unser Massstab: 32 Byte         */
+static unsigned hu_sel[NHUGE][HU_N + HU_M];     /* hinten: Senden          */
+static unsigned char hu_own[NHUGE];     /* Socket + 1, 0 = frei            */
+static unsigned char ws_on, rx_more;    /* rx_more: naechster Rahmen da    */
+
+static void hu_put(int i)
+{
+    int k;
+    for (k = 0; k < NHUGE; k++)
+        if (hu_own[k] == i + 1)
+            hu_own[k] = 0;
+}
+
+/* grosse Ringe fuer Socket i -> Nummer + 1, 0 = keine (wie big_get) */
+static unsigned char hu_get(int i)
+{
+    int k, n;
+    for (k = 0; k < NHUGE; k++)
+        if (hu_own[k] == i + 1)
+            return (unsigned char)(k + 1);
+    for (k = 0; k < NHUGE && hu_own[k]; k++)
+        ;
+    if (k == NHUGE)
+        return 0;
+    hu_own[k] = (unsigned char)(i + 1);
+    for (n = 0; n < HU_N + HU_M; n++)
+        if ((n < HU_C(k + 1) || n >= HU_N && n < HU_N + (HU_C(k + 1) >> 1)) && !hu_sel[k][n] && (kb_avail() < HU_KB ||
+                              !(hu_sel[k][n] = devhlp(DH_KSEG, 0, 0, 0)))) {
+            hu_own[k] = 0;
+            return 0;
+        }
+    return (unsigned char)(k + 1);
+}
+
 /* ---- Sockets ---------------------------------------------------------- */
 #define NSOCK   16
+#define NOO     4                       /* so viele Stuecke hinter Luecken */
 #define SF_BOUND    0x01                /* ausdruecklich gebunden          */
 #define SF_CONN     0x02                /* Gegenseite fest (connect)       */
 #define SF_NB       0x04                /* nicht blockierend               */
@@ -59,7 +160,7 @@ static struct sock {
     signed char    rb;                  /* Empfangsblock                   */
     unsigned       lport, rport;
     unsigned char  laddr[16], raddr[16];
-    unsigned       rh, rt, ru;          /* Ring: Kopf, Ende, belegt        */
+    unsigned long  rh, rt, ru;          /* Ring: Kopf, Ende, belegt        */
     unsigned       rto;                 /* Vorgabefrist (ms, 0 = ewig)     */
     struct {
         unsigned char a[16];
@@ -75,17 +176,37 @@ static struct sock {
     unsigned char  backlog;
     unsigned char  err;                 /* 1 Reset, 2 Frist                */
     unsigned char  rxfin;               /* FIN der Gegenseite gelesen      */
-    unsigned char  ackp;                /* ACK faellig (verzoegert)        */
+    unsigned char  ackp;                /* ACK faellig: 1 verzoegert, 2
+                                           sofort, 3 am Ende des Schubs    */
+    unsigned char  ackd;                /* fuer 3: Segmente seit dem ACK   */
+    unsigned char  hu, hut;             /* Empfang, Senden in hu_sel[n - 1] */
+    unsigned char  rws, sws;            /* Massstab: wir, Gegenseite       */
     unsigned char  retries, dupacks;
     unsigned char  finq, finsent, orphan, rtt_on;
     unsigned char  more;                /* tcp_send hat noch mehr Daten    */
     unsigned long  iss, snd_una, snd_nxt, snd_max, rcv_nxt, tx_seq, rtt_seq;
     unsigned long  snd_sml;             /* Ende des letzten kurzen Segments */
-    unsigned       snd_wnd, cwnd, ssthresh, ca_cnt, mss;
-    unsigned       ts, tq;              /* Sendering: Anfang, Menge        */
+    unsigned long  snd_wnd;             /* Fenster der Gegenseite, Byte    */
+    unsigned       snd_rw;              /* dasselbe, wie gemeldet          */
+    unsigned       mss;
+    unsigned long  cwnd, ssthresh, ca_cnt;
+    unsigned long  ts, tq;              /* Sendering: Anfang, Menge        */
     unsigned       trto, srtt, rttv;    /* Takte (srtt * 8, rttv * 4)      */
     unsigned       rtt_t;
     unsigned long  tmr, ack_t, tw;      /* Wiederholung, ACK, Zeitgrenze   */
+    unsigned char __far *rp, __far *tp; /* Ringe (Block oder BIG_*)        */
+    unsigned long  rsz, tsz;            /* ihre Groesse                    */
+    unsigned long  rcnt, tcnt;          /* Byte bis zum groesseren Ring    */
+    unsigned long  wmax;                /* Fenster, das ohne Verlust geht  */
+    unsigned long  adv;                 /* rechter Rand, zuletzt gemeldet  */
+    struct oo {                         /* Stuecke hinter Luecken, das     */
+        unsigned long s[NOO], e[NOO];   /* juengste zuerst                 */
+        unsigned char n;
+    } oo, so;                           /* bei uns, bei der Gegenseite     */
+    unsigned char  sack, fr;            /* sie versteht SACK; Nachsenden   */
+    unsigned long  rec, res;            /* laeuft bis rec, Luecken bis res
+                                           sind schon noch einmal gesendet */
+    unsigned long  irs, rexm;           /* erste Nummer der Gegenseite, wiederholte Segmente */
 } sk[NSOCK];
 #define SEV(i)  (0x200 + (i))           /* Weckereignis je Socket          */
 #define SEL_EV  0x2FF                   /* Weckereignis fuer NET_SELECT    */
@@ -201,8 +322,13 @@ static int udp_tx(const unsigned char __far *d, unsigned sport, unsigned dport,
     unsigned char src[16], *h;
     unsigned cs;
     int i;
-    if (len > (is_v4(d) ? 1472 : 1452) || (i = route_any(d, src)) < 0)
+    if (len > (is_v4(d) ? 1472 : 1452))
         return -1;
+    if ((i = route_any(d, src)) < 0) {
+        CNT((is_v4(d) ? NST_IP : NST_IP6) + NST_NOROUTE);
+        return -1;
+    }
+    CNT(NST_UDPOUT);
     h = txb + L4OFF(d);
     cpy(h + 8, data, len);
     P16(h, sport);
@@ -240,14 +366,15 @@ static int ring_put(struct sock *s, const unsigned char __far *src16, unsigned s
     if (s->rh + r > BLK) {              /* ans Ende passt es nicht        */
         if (s->ru + (BLK - s->rh) + r > BLK)
             return -1;
-        *(unsigned __far *)(b + s->rh) = 0xFFFF;
+        *(unsigned __far *)(b + (unsigned)s->rh) = 0xFFFF;
         s->ru += BLK - s->rh;
         s->rh = 0;
     }
-    *(unsigned __far *)(b + s->rh) = n;
-    cpy(b + s->rh + 2, src16, 16);
-    *(unsigned __far *)(b + s->rh + 18) = sport;
-    cpy(b + s->rh + 20, data, n);
+    b += (unsigned)s->rh;
+    *(unsigned __far *)b = n;
+    cpy(b + 2, src16, 16);
+    *(unsigned __far *)(b + 18) = sport;
+    cpy(b + 20, data, n);
     s->rh += r;
     if (s->rh == BLK)
         s->rh = 0;
@@ -260,7 +387,7 @@ static int ring_peek(struct sock *s)
 {
     if (!s->ru)
         return -1;
-    if (*(unsigned __far *)(BP(s->rb) + s->rt) == 0xFFFF) {
+    if (*(unsigned __far *)(BP(s->rb) + (unsigned)s->rt) == 0xFFFF) {
         s->ru -= BLK - s->rt;
         s->rt = 0;
         if (!s->ru)
@@ -271,7 +398,7 @@ static int ring_peek(struct sock *s)
 
 static void ring_drop(struct sock *s)
 {
-    unsigned n = *(unsigned __far *)(BP(s->rb) + s->rt);
+    unsigned n = *(unsigned __far *)(BP(s->rb) + (unsigned)s->rt);
     unsigned r = (20 + n + 1) & ~1u;
     s->rt += r;
     if (s->rt >= BLK)
@@ -311,10 +438,12 @@ static void udp_in(int i, fp u, unsigned sl)
     unsigned ul = G16(u + 4), sp = G16(u), dp = G16(u + 2), k;
     unsigned char src[16];
     struct sock *s;
-    if (ul < 8 || ul > sl)
+    if (ul < 8 || ul > sl ||
+        ((G16(u + 6) || !is_v4(rx_s)) && l4sum(rx_s, rx_d, 17, u, ul))) {
+        CNT(NST_UDPINERR);              /* Pruefsumme falsch (bei IPv6 Pflicht) */
         return;
-    if ((G16(u + 6) || !is_v4(rx_s)) && l4sum(rx_s, rx_d, 17, u, ul))
-        return;                         /* Pruefsumme falsch (bei IPv6 Pflicht) */
+    }
+    CNT(NST_UDPIN);
     if (dp == 68 && sp == 67 && is_v4(rx_s)) {
         dhcp_in(i, u + 8, ul - 8);
         return;
@@ -342,8 +471,11 @@ static void udp_in(int i, fp u, unsigned sl)
             return;                     /* niemand hat gefragt, keine Regel */
         if (ring_put(s, src, sp, u + 8, ul - 8) == 0)
             wake(k);
+        else
+            CNT(NST_UDPFULL);
         return;
     }
+    CNT(NST_UDPNOPORT);
     fw_drop++;                          /* kein Socket: schweigen          */
 }
 
@@ -671,8 +803,11 @@ static void sk_free(int i)
     if (!s->used)
         return;
     blk_put(s->rb);
-    if (s->type == SOCK_STREAM)
+    if (s->type == SOCK_STREAM) {
         blk_put(s->tb);
+        big_put(i);
+        hu_put(i);
+    }
     s->used = 0;
     if (i == cap_s) {
         cap_s = -1;
@@ -973,6 +1108,8 @@ static unsigned sk_call(struct net_call __far *c)
         default:
             return FAPI_ERROR;
         }
+    if (c->fn <= NET_CONNECT && s->type == SOCK_STREAM && s->st != TS_CLOSED)
+        return FAPI_ERR_INUSE;          /* BIND, CONNECT: schon in Betrieb */
     switch (c->fn) {
     case NET_BIND:
         if (sa_get(&u->addr, a, &port))
@@ -1129,8 +1266,54 @@ static unsigned sk_list(struct net_call __far *c)
             cpy(u->laddr, a, 16);
     }
     cpy(u->prog, s->prog, 13);
+    u->rq = s->ru > 0xFFFFUL ? 0xFFFF : (unsigned)s->ru;
+    u->sq = s->type != SOCK_STREAM ? 0 : s->tq > 0xFFFFUL ? 0xFFFF : (unsigned)s->tq;
+    return 0;
+}
+
+/* NET_TCPINFO: Fenster, Laufzeit und Wiederholungen einer Verbindung */
+static unsigned tk_ms(unsigned t)       /* Takte -> ms                     */
+{
+    return t > 6553 ? 65530U : t * 10;
+}
+
+static unsigned sk_tcpinfo(struct net_call __far *c)
+{
+    struct fapi_tcpinfo __far *u = uptr(c->usel, c->p, sizeof(struct fapi_tcpinfo));
+    struct sock *s;
+    if (!u || c->n < sizeof(struct fapi_tcpinfo) || u->idx >= NSOCK)
+        return FAPI_ERROR;
+    s = &sk[u->idx];
+    zero((unsigned char __far *)u + 2, sizeof(struct fapi_tcpinfo) - 2);
+    if (!s->used || s->type != SOCK_STREAM)
+        return 0;
+    u->state = s->st;
+    if (s->st <= TS_LISTEN)
+        return 0;
+    u->retries = s->retries;
+    u->rws = s->rws;
+    u->sws = s->sws;
+    u->dupacks = s->dupacks;
+    u->ackp = s->ackp;
+    u->mss = s->mss;
+    u->rtt = tk_ms(s->srtt) >> 3;
+    u->rttvar = tk_ms(s->rttv) >> 2;
+    u->rto = tk_ms(s->trto);
+    u->timer = s->tmr > now ? tk_ms((unsigned)(s->tmr - now)) : 0;
+    u->rwnd = rwnd(s);
+    u->swnd = s->snd_wnd;
+    u->cwnd = s->cwnd;
+    u->ssthresh = s->ssthresh;
+    u->rbuf = s->rsz;
+    u->sbuf = s->tsz;
     u->rq = s->ru;
-    u->sq = s->type == SOCK_STREAM ? s->tq : 0;
+    u->sq = s->tq;
+    u->unacked = s->snd_max - s->snd_una;
+    if (s->st >= TS_EST) {
+        u->rx = s->rcv_nxt - s->irs;
+        u->tx = s->snd_una - s->iss - 1;
+    }
+    u->retrans = s->rexm;
     return 0;
 }
 
@@ -1155,7 +1338,7 @@ static unsigned char sk_ready(int i)
     }
     if (s->ru || s->rxfin || (s->flags & SF_NORD))
         r |= SEL_READ;
-    if ((s->st == TS_EST || s->st == TS_CLOSEWT) && s->tq <= BLK - TX_LOW && !(s->flags & SF_NOWR))
+    if ((s->st == TS_EST || s->st == TS_CLOSEWT) && s->tq <= s->tsz - TX_LOW && !(s->flags & SF_NOWR))
         r |= SEL_WRITE;
     if (s->err || (s->st == TS_CLOSED && s->rport))
         r |= SEL_ERR | SEL_READ;

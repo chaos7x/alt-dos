@@ -453,7 +453,7 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   4.0, zwei logische Seiten im Wechsel behalten ihren Inhalt, Freigabe;
   Speicher nach dem Ende der Box zurück): INT 67h -> F060:0020 „ARPL 67h;
   IRET“, `vec_def(67h)` kennt das, also ein Trap je Aufruf. Rahmen:
-  `ems_pick_frame` nach umb_scan (erste 16 freie Seiten ab C8, auf 4
+  nach umb_scan (bis 6.9 `ems_pick_frame`, erste 16 freie Seiten ab C8, auf 4
   Seiten ausgerichtet), `umb_run` lässt ihn aus. Logische Seite = 4
   zusammenhängende Seiten (`mem_alloc(4)`, in `v86_pg[]` gezählt),
   Einblenden über die PTEs (`ems_show`, leer = Ersatzseite A0), Verwaltung
@@ -474,8 +474,27 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   umbauen: Ziel, FLAGS, EMS_RET, Aufrufer). 56h merkt die alte Liste
   (`ems_cs`, 3 tief), das RETF des Ziels landet bei F000:0560 „ARPL
   E6h; RETF“ -> `ems_ret` blendet sie ein. 5602h: BX = 8.
+  EMS-Rahmen ohne freie Lücke (6.10, 01.01.2027, gemeldet aus VMware Fusion:
+  ROMs bis CCFF und ab DC00, frei nur 48 KB, „EMS nicht vorhanden“):
+  `umb_scan` und die Wahl des Rahmens stehen jetzt in `kernel/boxumb.c`
+  (KTEXT6; KTEXT3 war voll). Was die Box ab C8000 sieht, bestimmt allein
+  ihre Seitentabelle, Karten-ROMs (Startcode für SCSI oder Netzstart) ruft
+  dort niemand, die Treiber des Kernels sehen sie weiter. Jede Seite bekommt
+  eine Art: frei, Karten-ROM (55AA) samt leerer Seite dahinter, unbekannt
+  (unter E0000, nicht leer), nur von Hand (BIOS ab E0000), nie (Video-BIOS:
+  ROM unter C8000, PCI-Klasse 03 oder Ziel von INT 10h/1Fh/42h/43h/6Dh;
+  E-Segment des SeaBIOS). Eine freie Lücke geht vor wie bisher, sonst gewinnt
+  die Lage mit den wenigsten unbekannten Seiten und darunter die, die am
+  meisten Karten-ROM überdeckt (so bleibt am meisten UMB). Von Hand:
+  `EMS_FRAME_LOCATION=C800` bis `E000` in 400h-Schritten, auch über dem
+  BIOS ab E0000; geht das nicht, Meldung in DMESG und Suche wie ohne
+  Angabe. Die Lage gilt für alle Boxen, in der DOSBOX.INI weiter nur NONE.
+  Geprüft mit `tests/durchsicht/box/emsrom.sh` (QEMU, VMware-Aufteilung
+  nachgebaut: vorher kein Rahmen, jetzt CC00h) und in 86Box
+  (386DX/40 mit 4 MB und P3B-F, Rahmen von Hand über dem BIOS des AHA-154xC,
+  von dessen Platte das System läuft); in VMware selbst noch nicht.
   `EMS_FRAME_LOCATION=NONE` (CONFIG.SYS, `ems_none` in kernel.c):
-  `ems_pick_frame` wählt keinen Rahmen, INT 67h meldet 80h, die 64 KB
+  der Kernel wählt keinen Rahmen, INT 67h meldet 80h, die 64 KB
   bleiben UMB (in QEMU: größter freier UMB 68 statt 4 KB). Behoben
   (vom Nutzer gemeldet, 22.11.2026: nach DOOM fehlte in MSD/MEM der
   Seitenrahmen, erst ein Neustart half): die DPMI-Ausnahme-Stummel
@@ -2162,3 +2181,54 @@ Spiele für die MPEG-Karte ReelMagic laufen mit dem Zusatzpaket `rmagic/`.
 Dafür zeigt eine andere Sitzung das Bild der Box samt Film (`VW_OVER`,
 `VW_GFX`): Die Box läuft hinten weiter und behält Tasten, Maus und Ton –
 `docs/REELMAGIC.md`.
+
+## Grafik im Fenster (6.10, 01.01.2027)
+
+Entschieden am 31.12.2026: DOS-Programme in Modus 13h (320×200, 256 Farben) und
+CGA (Modus 4, 5, 6) laufen im Fenster von CONHOST, alles andere (EGA, VGA mit 16
+Farben, Mode X, SVGA, 40-Spalten-Text) schaltet wie bisher ins Vollbild.
+Alt+Eingabe wechselt jederzeit hin und zurück.
+
+**Kernel** (`kernel/boxvga.c`, KTEXT6, nur mit der Box geladen). Grundlage ist
+die virtuelle VGA, Stufe 2: hinten rechnet die Box auf einem Schatten im Puffer
+der Sitzung, ihre Portzugriffe gehen an eine Registerkopie. Neu:
+
+- `vga_int10` stellt die Modi ohne die Karte ein, wenn die Box im Fenster
+  läuft: Registersatz, leerer Schatten, BIOS-Datenbereich, Farbtabelle wie das
+  BIOS (gerechnet statt als Tabelle; in QEMU Byte für Byte gleich).
+- Zeichen, Punkte, Rollen und die CGA-Palette (INT 10h 06h, 07h, 09h–0Eh, 13h)
+  macht `gfx_int10` selbst. Das Video-BIOS der Karte taugt dafür nicht:
+  SeaVGABIOS merkt sich den Modus in eigenen Variablen und hielt den Schirm
+  weiter für Text. 08h (Zeichen lesen) meldet immer 0.
+- 3DAh meldet den Strahlrücklauf hinten 70-mal je Sekunde (aus dem 100-Hz-
+  Takt). Vorher kippte das Bit bei jeder Abfrage, ein Spiel, das darauf wartet,
+  wäre viel zu schnell gelaufen.
+- Ton und Takt laufen weiter, solange das Fenster den Fokus hat.
+- `VW_GSTAT`: Art des Bildes, Zähler für Register und Farben und die seit dem
+  letzten Mal beschriebenen Seiten (4 KB) aus den Dirty-Bits der Seitentabelle.
+  Die Box merkt davon nichts, ohne Fenster kostet es gar nichts.
+- `VW_GMOUSE`: Maus als Stelle im Bild (640 × 200 wie INT 33h); Spielen, die
+  den Bereich auf 320 Punkte setzen, halbiert VMOUSE.SYS die Spalte.
+
+**CONHOST** liest nur die geänderten Seiten (`VW_GFX`), vergleicht zeilenweise
+und lässt den Streifen zwischen erster und letzter geänderter Zeile zeichnen,
+immer doppelt so groß (640 × 400). Startadresse und Zeilenlänge aus dem CRTC
+gelten. Dafür kann die Oberfläche seit 6.10 Bilder mit eigener Farbtabelle
+strecken (`GuiVideoOpenPal`, `GuiVideoDraw`, `docs/GUI-REFERENZ.md`); bei 16 und
+256 Farben nimmt sie je Farbe die nächste vorhandene. Der Takt richtet sich
+nach dem Zeichnen (30 bis 400 ms), damit dem Spiel mindestens die halbe Zeit
+bleibt; ein Standbild wird 10- bis 20-mal je Sekunde geprüft. Speicher: 85 KB,
+solange Grafik läuft; reicht er nicht, bleibt es beim Vollbild.
+
+**Grenzen**: Spiele, die nur die rohe Mausbewegung auswerten, stoßen am
+Fensterrand an (die Maus wird nicht gefangen), dafür Alt+Eingabe. Geteilter
+Bildschirm (CRTC 18h) und die Farbmaske 3C6h sind nicht nachgebildet. Port
+3D8h/3D9h wirkt wie auf jeder VGA nicht. Manche Spiele fragen erst einen
+anderen Modus ab (DIGGER /C stellt zuerst 12h ein): sie landen im Vollbild und
+laufen nach Alt+Eingabe im Fenster.
+
+**Geprüft** mit `tests/durchsicht/box/gwin.sh` (Prüfprogramm `gwin.asm`) und Digger:
+QEMU mit 16, 256 und 65.536 Farben, zwei Fenster mit Grafik zugleich, Minimieren,
+Schließen, Vollbild hin und zurück. 86Box: 386DX/40 mit 4 MB und ET4000AX (16
+Farben; laufender Balken 60 Bilder je Sekunde im Programm, jedes Bild ganz neu
+39), P3B-F mit Trio3D/2X (65.536 Farben, 70 Bilder je Sekunde = Strahlrücklauf).

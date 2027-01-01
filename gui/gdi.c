@@ -13362,12 +13362,15 @@ static void vj_conv(const BYTE FAR *r, WORD x0, WORD n, BYTE FAR *o)
    sich von der darueber unterscheiden, gehen ueber den Bus, die gleichen
    (dup, Bit je Zeile ab y0) kopiert die 2D-Einheit (DDI_ROWS). 0 = nein */
 static BYTE __far vj_dup[SCR_HMAX / 8];
-static int vid_rows(const RECT FAR *r, short y0)
+static BYTE __far vj_nd;                /* 1: Bild ueber den Schatten     */
+static int vid_rows(const RECT FAR *r, short y0, BYTE dk)
 {
     struct ddi_rows *p = (struct ddi_rows *)fbuf;
     short y, h = r->bottom - r->top, i, a;
-    acc_pre(r->left, r->top, r->right, r->bottom);
-    cbank = 0xFFFF;
+    if (!dk) {
+        acc_pre(r->left, r->top, r->right, r->bottom);
+        cbank = 0xFFFF;
+    }
     p->x = r->left; p->y = r->top; p->w = r->right - r->left; p->h = h;
     fmemset(p->bits, 0, (h + 7) >> 3);
     for (a = r->top, y = a + 1; y < r->bottom; y++) {
@@ -13376,11 +13379,11 @@ static int vid_rows(const RECT FAR *r, short y0)
             continue;
         i = y - r->top;
         p->bits[i >> 3] |= (BYTE)(1 << (i & 7));
-        if (a < y)
+        if (a < y && !dk)
             blitpx(a, y, r->left, r->right);
         a = y + 1;
     }
-    if (a < r->bottom)
+    if (a < r->bottom && !dk)
         blitpx(a, r->bottom, r->left, r->right);
     if (acc_cb(DDI_ROWS, 8 + ((h + 7) >> 3), fbuf))
         return 0;
@@ -13388,14 +13391,16 @@ static int vid_rows(const RECT FAR *r, short y0)
     ax0 = r->left; ay0 = r->top; ax1 = r->right; ay1 = r->bottom;
     return 1;
 }
-/* vj zeichnen, d = Ziel (Clip); 0 = geht hier nicht */
+/* vj zeichnen, d = Ziel (Clip); 0 = geht hier nicht. Ist die Karte
+   massgeblich und das Bild hoeher gestreckt (dk), gehen die Zeilen gleich
+   auf die Karte statt erst alle in den Schatten (6.10, Vollbild) */
 static int vid_out(struct dcs FAR *d)
 {
     BYTE FAR *t, FAR *la, FAR *lb, FAR *pl4;
     WORD px = b8 ? bpx : 1, n, lx, a0, an, last = 0xFFFF, b0, nb, nd = 0;
     short i, yy, c0 = 32767, c1 = -32768, y0 = 32767, y1 = -32768;
     DWORD st = 0x10000UL, p0;
-    BYTE sc = (BYTE)(vj.w != (short)vj.sw);
+    BYTE sc = (BYTE)(vj.w != (short)vj.sw), dk = 0;
     struct vr_s v;
     const BYTE FAR *s = 0;
     RECT q;
@@ -13438,7 +13443,12 @@ static int vid_out(struct dcs FAR *d)
     v.n = n;
     v.px = px;
     v.d = lb + lx;
-    if (ACQ)                            /* mehrere Rechtecke: Luecken lesen */
+    if (ACQ && b8 && acc && (acc_caps & DDIC_ROWS) && !vj_nd &&
+        n * px >= 128 && (WORD)vj.h - ((WORD)vj.h >> 2) >= vj.sh) {
+        dk = 1;
+        card_on(c0, y0, c1, y1);
+        cbank = 0xFFFF;
+    } else if (ACQ)                     /* mehrere Rechtecke: Luecken lesen */
         cpu_on(c0, y0, c1, y1, (BYTE)(d->c.n > 1));
     cpu_off();
     DB(c0, y0, c1, y1);
@@ -13484,12 +13494,17 @@ static int vid_out(struct dcs FAR *d)
             nd++;
         }
         if (b8) {
-            BYTE FAR *o = row8(yy);
+            BYTE FAR *o = dk ? 0 : row8(yy);
+            BYTE du = (BYTE)(vj_dup[(yy - y0) >> 3] & (1 << ((yy - y0) & 7)));
             for (i = 0; i < d->c.n; i++) {
                 const RECT FAR *c = &d->c.r[i];
                 short l = c->left > c0 ? c->left : c0, e = c->right < c1 ? c->right : c1;
-                if (yy >= c->top && yy < c->bottom && l < e)
+                if (yy < c->top || yy >= c->bottom || l >= e)
+                    continue;
+                if (!dk)
                     fmemcpy(o + l * px, s + (l - c0) * px, (e - l) * px);
+                else if (!du || yy == c->top || yy == y0)
+                    card_row(l, yy, s + (l - c0) * px, (e - l) * px);
             }
         } else
             for (i = 0; i < d->c.n; i++) {
@@ -13520,14 +13535,18 @@ static int vid_out(struct dcs FAR *d)
     }
     /* lohnt die 2D-Einheit? ab einem Viertel gleicher Zeilen, nicht fuer
        schmale Bilder (ein Auftrag je Zeile) */
-    if (!tscr || !b8 || !acc || !(acc_caps & DDIC_ROWS) || nd < (WORD)(y1 - y0) >> 2 || n * px < 128)
+    if (!dk && (!tscr || !b8 || !acc || !(acc_caps & DDIC_ROWS) || nd < (WORD)(y1 - y0) >> 2 || n * px < 128))
         nd = 0;
     for (i = 0; i < d->c.n; i++) {
         RECT c = d->c.r[i];
         rect_and(&c, &q);
         if (c.left < c.right && c.top < c.bottom) {
-            if (nd)
-                vid_rows(&c, y0);
+            if ((nd || dk) && !vid_rows(&c, y0, dk) && dk) {
+                vj_nd = 1;              /* Karte lehnt ab: wie bisher     */
+                i = vid_out(d);
+                vj_nd = 0;
+                return i;
+            }
             gdi_dirty(c.left, c.top, c.right, c.bottom);
         }
     }
@@ -13600,7 +13619,7 @@ int gdi_video(HDC hd, const RECT FAR *r, WORD w, WORD hh, BYTE FAR * FAR *rows,
         fmemset(map, 0, 256);
         gdi_dibhdr(bi, &bw, &bh, &bpp, map);
         vj_map(t, map, 256);
-        vj.k = 8;
+        vj.k = (BYTE)bpp;               /* 8; GVF_PAL auch 1 und 4        */
     }
     vj.x = LX(d, r->left); vj.y = LY(d, r->top);
     vj.w = r->right; vj.h = r->bottom;

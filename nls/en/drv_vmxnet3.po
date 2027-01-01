@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# drivers/vmxnet3.c, Englisch (docs/MEHRSPRACHIG.md)
+
+msgid "keine VMXNET3-Karte von VMware gefunden\n"
+msgstr "no VMware VMXNET3 card found\n"
+
+msgid "Register nicht erreichbar (BAR)\n"
+msgstr "registers not reachable (BAR)\n"
+
+msgid "kein Platz zum Einblenden der Register\n"
+msgstr "no room to map the registers\n"
+
+msgid "unbekannte Fassung der Karte\n"
+msgstr "unknown revision of the card\n"

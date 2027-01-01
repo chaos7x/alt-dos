@@ -15,14 +15,14 @@ cpu 386
 
 KCODE   equ 0x08
 KDATA   equ 0x10
-VWIN    equ 0x3D0                       ; = VWIN_IDX * 8 (kern.h)
-KCODE2  equ 0x3C8                       ; zweites Codesegment (kern.h)
-KCODE3  equ 0x3D8                       ; drittes Codesegment (v86.c, redir.c)
-KCODE4  equ 0x400                       ; viertes Codesegment (loop.c u. a.)
-KCODE5  equ 0x428                       ; fuenftes Codesegment (IPC, NE-Lader)
-KCODEI  equ 0x408                       ; Startcode (ITEXT, nach dem Start frei)
-KPROCFS equ 0x440                       ; PROCFS.BIN (procfs.c, nur mit PROCFS=)
-KSTKPT  equ 0x418                       ; Eintrag des Stapelfensters (kern.h)
+VWIN    equ 0x6D0                       ; = VWIN_IDX * 8 (kern.h)
+KCODE2  equ 0x6C8                       ; zweites Codesegment (kern.h)
+KCODE3  equ 0x6D8                       ; drittes Codesegment (v86.c, redir.c)
+KCODE4  equ 0x700                       ; viertes Codesegment (loop.c u. a.)
+KCODE5  equ 0x728                       ; fuenftes Codesegment (IPC, NE-Lader)
+KCODEI  equ 0x708                       ; Startcode (ITEXT, nach dem Start frei)
+KPROCFS equ 0x740                       ; PROCFS.BIN (procfs.c, nur mit PROCFS=)
+KSTKPT  equ 0x718                       ; Eintrag des Stapelfensters (kern.h)
 
 segment _TEXT  public class=CODE align=1 use16
 segment _TEXTEND public class=CODE align=1 use16
@@ -1125,7 +1125,16 @@ irq_common:                             ; PUSHAD liegt schon (irqN)
         mov     bx, KDATA
         mov     ds, bx
         mov     es, bx
+; Zeitpunkt in den Zufallsvorrat: die ersten 1.024 Interrupts, danach einer je
+; Takt - der Zaehler kostet drei Portzugriffe, in einer VM je ein Austritt
+        mov     cl, [_ticks]
+        cmp     word [_ent_i], 1024
+        jb      .mix
+        cmp     cl, [ent_t]
+        je      .nomix
+.mix:   mov     [ent_t], cl
         ENTMIX
+.nomix:
         cmp     word [_kst_sel], 0
         je      .nct
         mov     bx, ax
@@ -2242,6 +2251,7 @@ _ticks:      resw 2
 global _ent_pool, _ent_i
 _ent_pool:   resd 8                     ; Entropie (ENTMIX, FAPI_RANDOM)
 _ent_i:      resw 1
+ent_t:       resw 1                 ; Takt des letzten Zeitpunkts (Byte)
 _uptime_s:   resw 1
 _uptime_m:   resw 1                ; Minuten seit dem Start (45 Tage)
 _up60:       resb 1                ; Sekunden in der Minute

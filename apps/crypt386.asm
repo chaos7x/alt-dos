@@ -15,8 +15,16 @@ bits 16
 segment _TEXT public class=CODE align=1 use16
 group CGROUP _TEXT
 
-global sha256_blk32_, fe_mul32_, mont32_
-global aes_enc32_, gmul32_
+global sha256_blk32_
+%ifndef NO_PK
+global fe_mul32_, mont32_
+%endif
+global aes_enc32_, gmul32_, aes_cpu_, aesni_cbc_
+%ifdef GCM_BULK
+global ghashni_, aesni_ctr_
+%else
+global gmulni_
+%endif
 
 ; ---------------------------------------------------------------------------
 ; void sha256_blk32(u32 h[8], const u8 blk[64], const u32 K[64])
@@ -142,6 +150,7 @@ sha256_blk32_:
         ret
 
 ; ---------------------------------------------------------------------------
+%ifndef NO_PK                           ; SMBCLI: keine Kurven, kein RSA
 ; unsigned fe_mul32(u16 o[16], const u16 a[16], const u16 b[16])
 ;   AX = o, DX = a, BX = b. o = a * b mod 2^256 gefaltet (o = lo + 38 hi),
 ;   Rueckgabe der Uebertrag (< 40) - der Aufrufer faltet ihn mit fe_fold
@@ -323,6 +332,7 @@ mont32_:
         popad
         ret
 
+%endif
 ; ---------------------------------------------------------------------------
 ; void aes_enc32(const struct aes *a, const u8 in[16], u8 out[16],
 ;                const u8 sb[256])
@@ -512,3 +522,179 @@ gmul32_:
         pop     bp
         popad
         ret
+
+; ---------------------------------------------------------------------------
+; AES-NI und PCLMULQDQ (6.10, 01.01.2027): nur, wenn aes_cpu() es erlaubt und
+; der Kernel die XMM-Register sichert (fapi_sysinfo.fpu > 2). Die Software
+; oben kostete in einer VM rund 100 Takte je Byte, das hier zwei bis drei.
+cpu any                         ; "westmere" kennt bei NASM 3 kein PSHUFB
+
+; unsigned aes_cpu(void)  -> AX <> 0: SSSE3, PCLMULQDQ und AES-NI. Nur rufen,
+; wenn es CPUID gibt (wer SSE hat, hat es).
+aes_cpu_:
+        pushad
+        mov     eax, 1
+        cpuid
+        and     ecx, 02000202h
+        cmp     ecx, 02000202h
+        popad
+        mov     ax, 1
+        je      .ja
+        dec     ax
+.ja:    ret
+
+; void aesni_cbc(const struct aes *a, u8 x[16], const u8 *d, unsigned n)
+;   AX = a, DX = x, BX = d, CX = n: n-mal x = E(x ^ d), d += 16
+aesni_cbc_:
+        pusha
+        mov     bp, ax
+        mov     si, dx
+        movups  xmm0, [si]
+.blk:   movups  xmm1, [bx]
+        add     bx, 16
+        pxor    xmm0, xmm1
+        mov     di, bp
+        mov     al, [di+240]            ; nr
+        movups  xmm1, [di]
+        pxor    xmm0, xmm1
+.rd:    add     di, 16
+        movups  xmm1, [di]
+        dec     al
+        jz      .last
+        aesenc  xmm0, xmm1
+        jmp     .rd
+.last:  aesenclast xmm0, xmm1
+        loop    .blk
+        movups  [si], xmm0
+        popa
+        ret
+
+; void gmulni(u8 x[16], const u8 h[16])   wie gmul32. Verfahren: Intel,
+; "Carry-Less Multiplication Instruction and its Usage for Computing the GCM
+; Mode" (spiegelverkehrt rechnen, um ein Bit schieben, reduzieren)
+;
+; Mit GCM_BULK (nur SMBCLI) statt dessen ganze Puffer:
+; void ghashni(u8 y[16], const u8 h[16], const u8 *d, unsigned n)
+;   AX = y, DX = h, BX = d, CX = n: n-mal y = (y ^ d) * h, d += 16
+%ifdef GCM_BULK
+ghashni_:
+        pusha
+        mov     di, bx
+%else
+gmulni_:
+        pusha
+%endif
+        mov     si, ax
+        mov     bx, dx
+        push    dword 00010203h
+        push    dword 04050607h
+        push    dword 08090A0Bh
+        push    dword 0C0D0E0Fh
+        mov     bp, sp
+        movups  xmm7, [bp]              ; Bytefolge umdrehen
+        add     sp, 16
+        movups  xmm1, [bx]
+        movups  xmm0, [si]
+        pshufb  xmm0, xmm7
+        pshufb  xmm1, xmm7
+%ifdef GCM_BULK
+.blk:   movups  xmm2, [di]
+        add     di, 16
+        pshufb  xmm2, xmm7
+        pxor    xmm0, xmm2
+%endif
+        movaps  xmm3, xmm0
+        pclmulqdq xmm3, xmm1, 00h       ; unten
+        movaps  xmm4, xmm0
+        pclmulqdq xmm4, xmm1, 10h
+        movaps  xmm5, xmm0
+        pclmulqdq xmm5, xmm1, 01h
+        pclmulqdq xmm0, xmm1, 11h       ; oben
+        pxor    xmm4, xmm5
+        movaps  xmm5, xmm4
+        pslldq  xmm5, 8
+        psrldq  xmm4, 8
+        pxor    xmm3, xmm5
+        pxor    xmm0, xmm4              ; 256 Bit in xmm0:xmm3
+        movaps  xmm4, xmm3              ; um ein Bit nach links
+        movaps  xmm5, xmm0
+        psrld   xmm4, 31
+        psrld   xmm5, 31
+        pslld   xmm3, 1
+        pslld   xmm0, 1
+        movaps  xmm6, xmm4
+        psrldq  xmm6, 12
+        pslldq  xmm5, 4
+        pslldq  xmm4, 4
+        por     xmm3, xmm4
+        por     xmm0, xmm5
+        por     xmm0, xmm6
+        movaps  xmm4, xmm3              ; reduzieren
+        movaps  xmm5, xmm3
+        movaps  xmm6, xmm3
+        pslld   xmm4, 31
+        pslld   xmm5, 30
+        pslld   xmm6, 25
+        pxor    xmm4, xmm5
+        pxor    xmm4, xmm6
+        movaps  xmm5, xmm4
+        psrldq  xmm5, 4
+        pslldq  xmm4, 12
+        pxor    xmm3, xmm4
+        movaps  xmm2, xmm3
+        movaps  xmm4, xmm3
+        movaps  xmm6, xmm3
+        psrld   xmm2, 1
+        psrld   xmm4, 2
+        psrld   xmm6, 7
+        pxor    xmm2, xmm4
+        pxor    xmm2, xmm6
+        pxor    xmm2, xmm5
+        pxor    xmm3, xmm2
+        pxor    xmm0, xmm3
+%ifdef GCM_BULK
+        dec     cx
+        jnz     .blk
+%endif
+        pshufb  xmm0, xmm7
+        movups  [si], xmm0
+        popa
+        ret
+
+%ifdef GCM_BULK
+; void aesni_ctr(const struct aes *a, u8 c[16], u8 *d, unsigned n)
+;   AX = a, DX = c, BX = d, CX = n: n-mal d ^= E(c), d += 16; die letzten vier
+;   Byte von c zaehlen (Big Endian). PINSRD (SSE4.1) hat jede CPU mit AES-NI
+aesni_ctr_:
+        pushad
+        mov     di, ax
+        mov     si, dx
+        movups  xmm2, [si]
+        mov     eax, [si+12]
+        bswap   eax
+.blk:   mov     edx, eax
+        inc     eax
+        bswap   edx
+        pinsrd  xmm2, edx, 3
+        movaps  xmm0, xmm2
+        movups  xmm1, [di]
+        pxor    xmm0, xmm1
+        mov     bp, di
+        mov     dl, [di+240]            ; nr
+.rd:    add     bp, 16
+        movups  xmm1, [bp]
+        dec     dl
+        jz      .last
+        aesenc  xmm0, xmm1
+        jmp     .rd
+.last:  aesenclast xmm0, xmm1
+        movups  xmm1, [bx]
+        pxor    xmm0, xmm1
+        movups  [bx], xmm0
+        add     bx, 16
+        loop    .blk
+        bswap   eax
+        mov     [si+12], eax
+        popad
+        ret
+%endif

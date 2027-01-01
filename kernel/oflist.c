@@ -56,6 +56,8 @@ static void ol_dir(struct fapi_ofile __far *r, unsigned d, const char __far *s)
     ol_path(r, s);
 }
 
+#define ISUFS(o) ((o)->kind == OF_FILE && vol[(o)->f.drive].drv == &ufs_driver)
+
 static void ol_file(struct fapi_ofile __far *r, unsigned fd, unsigned k)
 {
     struct ofile __far *f = &files[k];
@@ -67,6 +69,10 @@ static void ol_file(struct fapi_ofile __far *r, unsigned fd, unsigned k)
     switch (f->kind) {
     case OF_FILE:
         r->size = f->f.size;
+        if (ISUFS(f) && f->f.cache_pos) {       /* ueber 4 GB (ufs.c)     */
+            r->rsv = f->posh;
+            r->id = (unsigned)f->f.cache_pos;
+        }
         if (f->f.flags & IFS_F_WRITE)
             r->flags = OFF_WRITE;
         if (f->path[0])                         /* wird gerade geoeffnet */
@@ -176,4 +182,82 @@ unsigned __far of_list(unsigned only, struct fapi_ofile __far *r)
         return 0;
     }
     return FAPI_ERROR;
+}
+
+/* ---- Lesen und Stelle setzen (6.10 aus kernel.c; dort war kein Platz) ----
+   Dateien ab 4 GB kennt nur das Netzlaufwerk: f.size ist dann FFFFFFFFh, die
+   echte Groesse steht in f.dir_clus (unten) und f.cache_pos (oben, 0 = unter
+   4 GB), der obere Teil der Stelle in posh. ufs.c nimmt ihn aus f.cache_clus. */
+
+int __far of_read(int k, unsigned sel, unsigned off, unsigned len)
+{
+    struct ofile __far *o = &files[k];
+    unsigned n;
+    int t, done = 0;
+    kf_vol_lock(o->f.drive);            /* erst sperren, dann pos lesen:  */
+    for (;;) {                          /* s. FAPI_WRITE                  */
+        n = len;
+        if (ISUFS(o)) {
+            o->f.cache_clus = o->posh;
+            if (o->f.cache_pos && o->pos + len < o->pos)
+                n = 0 - (unsigned)o->pos;       /* bis zur 4-GB-Grenze    */
+        }
+        t = ifs_read(&o->f, o->pos, sel, off, n);
+        if (t < 0)
+            return done ? done : t;
+        o->pos += t;
+        if (t && !o->pos && ISUFS(o) && o->f.cache_pos)
+            o->posh++;
+        done += t;
+        if ((unsigned)t < n || n == len)
+            return done;
+        len -= n;
+        off += n;
+    }
+}
+
+/* l: zwei unsigned long (unten, oben), sonst eins wie in 5.0 */
+unsigned __far of_seek(int k, unsigned usel, unsigned p, unsigned how, int l)
+{
+    struct ofile __far *o = &files[k];
+    unsigned long __far *q = MK_FP(usel, p);
+    unsigned long lo = q[0], hi = l ? q[1] : 0, slo, shi = 0, blo = 0, bhi = 0;
+    if (o->kind != OF_FILE && o->kind != OF_DASD)
+        return FAPI_ERROR;
+    slo = o->f.size;
+    if (l && ISUFS(o) && o->f.cache_pos) {
+        slo = o->f.dir_clus;
+        shi = o->f.cache_pos;
+    }
+    if (how == 1) {                     /* ab hier (DosChgFilePtr, OS/2)  */
+        blo = o->pos;
+        bhi = o->posh;
+        if (!l && bhi)                  /* passt nicht in 32 Bit          */
+            return FAPI_ERROR;
+    } else if (how == 2 && o->kind == OF_FILE) {
+        blo = slo;
+        bhi = shi;
+    }
+    lo += blo;
+    if (l)
+        hi += bhi + (lo < blo);
+    if (hi & 0x80000000UL)
+        return FAPI_ERROR;              /* vor dem Anfang                 */
+    if (o->kind == OF_DASD) {
+        if (hi)
+            return FAPI_ERROR;
+    } else {
+        if (l && !shi && slo == 0xFFFFFFFFUL && (hi || how == 2))
+            return FAPI_ERROR;          /* groesser, als es sagen kann    */
+        if (hi > shi || (hi == shi && lo > slo)) {
+            lo = slo;                   /* keine Loecher; die echte       */
+            hi = shi;                   /* Stelle zurueck                 */
+        }
+    }
+    o->pos = lo;
+    o->posh = (unsigned char)hi;
+    q[0] = lo;
+    if (l)
+        q[1] = hi;
+    return 0;
 }

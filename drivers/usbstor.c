@@ -18,8 +18,13 @@
  * Code): CBW, Daten, CSW; STALL -> CLEAR_FEATURE(HALT), sonst Reset
  * Recovery (21h/FFh). TEST UNIT READY (3Ah = kein Medium, 0204h
  * abwarten), READ CAPACITY (nur 512-Byte-Sektoren), MODE SENSE(6) fuer
- * Schreibschutz, READ(10)/WRITE(10) bis 16 Sektoren, SYNCHRONIZE CACHE,
- * START STOP (LoEj) bei EJECT.
+ * Schreibschutz, READ(10)/WRITE(10) bis 64 Sektoren (seit 6.10, vorher 16),
+ * SYNCHRONIZE CACHE, START STOP (LoEj) bei EJECT.
+ *
+ * 32 KB je Auftrag vertraegt jedes Geraet, fuer das Linux eine Grenze kennt
+ * (nachgelesen in unusual_devs.h: meist genau 64 Sektoren), bis auf eines
+ * (u->max = 8). Wer trotzdem an grossen Auftraegen scheitert, bekommt ab dann
+ * nur noch 16 Sektoren, bis er neu gesteckt wird.
  *
  * Gebaut mit -zu wie alle Treiber: keine Adressen lokaler Variablen.
  */
@@ -29,7 +34,8 @@
 #include "chip/bot.h"
 
 #define NUNIT       4
-#define MAXN        16                  /* Sektoren je Auftrag            */
+#define MAXN        DRV_BIGCNT          /* Sektoren je Auftrag            */
+#define SAFEN       16                  /* ... an einem heiklen Geraet    */
 #define O_CBW       0x000
 #define O_CSW       0x040
 #define O_DATA      0x100               /* 512 Byte: SCSI-Antworten        */
@@ -39,6 +45,8 @@ struct unit {
     unsigned char  ein, eout, iface, wp, chg, fresh;
     struct bot     b;
     unsigned char  slow;                /* antwortete nicht: kurze Frist  */
+    unsigned char  max;                 /* Sektoren je Auftrag            */
+    unsigned char  big;                 /* grosse gescheitert, in Folge   */
     unsigned long  blocks;
 };
 static struct unit un[NUNIT];
@@ -310,6 +318,8 @@ static unsigned cl(void __far *p)
     un[i].iface = d->iface;
     un[i].b.lun = 0;
     un[i].wp = un[i].b.badres = un[i].slow = 0;
+    un[i].big = 0;
+    un[i].max = d->vid == 0x04B3 && d->pid == 0x4001 ? 8 : MAXN;   /* IBM RSA2 */
     un[i].blocks = 0;
     un[i].chg = 1;
     un[i].fresh = 1;
@@ -356,7 +366,8 @@ static void init(void)
     booting = 0;
     dputs("  USB-Massenspeicher (USBSTOR.SYS), 4 Einheiten\n");
     r->units = NUNIT;
-    r->count = MAXN | DRV_CNT_WMULTI;   /* auch WRITE bis 16 Sektoren      */
+    r->count = SAFEN | DRV_CNT_WMULTI;  /* auch WRITE                      */
+    r->lba = DRV_BIGCNT;                /* 32 KB je Auftrag                */
     r->status = DRV_OK;
 }
 #pragma code_seg("_TEXT", "CODE")
@@ -399,30 +410,24 @@ static void media(struct drv_req __far *r)
     r->status = DRV_OK;
 }
 
-static void xfer(struct drv_req __far *r, int write)
+/* cnt Sektoren (hoechstens u->max) in einem Befehl -> DRV_*, SPLIT = das
+   Geraet vertraegt so viele nicht: mit dem kleineren u->max noch einmal */
+#define SPLIT       0xFFFF
+static unsigned char rst;               /* Anschluss fuer diesen Auftrag schon
+                                           zurueckgesetzt                 */
+static unsigned piece(struct unit *u, int write, unsigned long l, unsigned long ph, unsigned cnt)
 {
-    unsigned n = r->unit, cnt = r->count ? r->count : 1, k, sk;
-    unsigned long l = r->lba, ph = r->buf_phys;
-    struct unit *u;
-    int rc = 0, rst = 0, bad = 0;
+    unsigned k, sk;
+    int rc = 0, bad = 0;
 
-    if (n >= NUNIT) {
-        r->status = DRV_ERR_IO;
-        return;
-    }
-    u = &un[n];
     if (!u->dev || u->fresh) {          /* abgezogen bzw. neu: wie der
                                            alte UHCI.SYS "gewechselt",
                                            damit der Kernel sofort abmeldet */
-        r->status = u->dev || u->chg ? DRV_ERR_CHANGED : DRV_ERR_NOTREADY;
-        return;
+        return u->dev || u->chg ? DRV_ERR_CHANGED : DRV_ERR_NOTREADY;
     }
     if (write && u->wp) {
-        r->status = DRV_ERR_WP;
-        return;
+        return DRV_ERR_WP;
     }
-    if (cnt > MAXN)
-        cnt = MAXN;
     for (k = 0; k < 4; k++) {
         cdb_clr(write ? 0x2A : 0x28);
         cdb[2] = (unsigned char)(l >> 24);
@@ -436,36 +441,36 @@ static void xfer(struct drv_req __far *r, int write)
         tmo = 500;
         if (rc == 0) {
             u->slow = 0;
-            r->status = DRV_OK;
-            return;
+            if (cnt > SAFEN)
+                u->big = 0;
+            return DRV_OK;
         }
         if (rc == 2)
             ud(UD_SCAN, 0, 0);          /* abgezogen? USBD sieht nach      */
         if (!u->dev) {                  /* abgezogen                      */
             u->chg = 1;
-            r->status = DRV_ERR_CHANGED;
-            return;
+            return DRV_ERR_CHANGED;
         }
         if (rc == 1) {
             sk = sense(u);
             if ((sk >> 8) == 1) {       /* selbst berichtigt: Daten gut   */
-                r->status = DRV_OK;
-                return;
+                return DRV_OK;
             }
             if (rst && sk == 0x629)     /* unser eigener Reset            */
                 continue;
             if ((sk >> 8) == 6) {
                 u->chg = 1;
-                r->status = DRV_ERR_CHANGED;
-                return;
+                return DRV_ERR_CHANGED;
             }
             if ((sk >> 8) == 7) {
-                r->status = DRV_ERR_WP;
-                return;
+                return DRV_ERR_WP;
+            }
+            if ((sk >> 8) == 5 && cnt > SAFEN) {    /* Befehl abgelehnt    */
+                u->max = SAFEN;
+                return SPLIT;
             }
             if (sk == 0x23A) {
-                r->status = DRV_ERR_NOTREADY;
-                return;
+                return DRV_ERR_NOTREADY;
             }
         } else if (++bad == 2 && !rst) {    /* der Reset des Protokolls half
                                            nicht: Anschluss zuruecksetzen */
@@ -474,14 +479,44 @@ static void xfer(struct drv_req __far *r, int write)
                 delay(10);
             if (!u->dev || u->fresh) {
                 u->chg = 1;
-                r->status = DRV_ERR_CHANGED;
-                return;
+                return DRV_ERR_CHANGED;
             }
+        }
+        if (rc == 2 && cnt > SAFEN && ++u->big == 2) {
+            u->max = SAFEN;
+            return SPLIT;
         }
     }
     if (rc == 2)
         u->slow = 1;
+    return DRV_ERR_IO;
+}
+
+static void xfer(struct drv_req __far *r, int write)
+{
+    unsigned cnt = r->count ? r->count : 1, n, st;
+    unsigned long l = r->lba, ph = r->buf_phys;
+    struct unit *u;
+
     r->status = DRV_ERR_IO;
+    if (r->unit >= NUNIT || cnt > MAXN)
+        return;
+    u = &un[r->unit];
+    rst = 0;
+    while (cnt) {
+        n = cnt < u->max ? cnt : u->max;
+        st = piece(u, write, l, ph, n);
+        if (st == SPLIT)
+            continue;
+        if (st != DRV_OK) {
+            r->status = st;
+            return;
+        }
+        cnt -= n;
+        l += n;
+        ph += (unsigned long)n << 9;
+    }
+    r->status = DRV_OK;
 }
 
 static unsigned flush_all(void)          /* -> Einheiten mit Fehler       */

@@ -1240,7 +1240,7 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   50h und zwei Bulk-Endpunkten, SET_CONFIGURATION; danach SCSI über CBW/
   CSW: TEST UNIT READY (3Ah = kein Medium, 0204h abwarten), READ
   CAPACITY (nur 512-Byte-Sektoren), MODE SENSE(6) für Schreibschutz,
-  READ(10)/WRITE(10) bis 16 Sektoren (Schreiben seit 17.12.2026 auch,
+  READ(10)/WRITE(10) bis 16, seit 6.10 bis 64 Sektoren (Schreiben seit 17.12.2026 auch,
   `DRV_CNT_WMULTI`; vorher je Sektor ein Auftrag), SYNCHRONIZE CACHE bei FLUSH,
   START STOP (LoEj) bei EJECT. Ein- und Ausstecken: DRV_MEDIA prüft
   CSC/CCS des Anschlusses, steckt ein neues Gerät an und meldet den
@@ -1307,7 +1307,7 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   VirtIO): `drivers/virtio.h` (Legacy-Register im I/O-BAR 0, `vq_setup`
   per DH_DMABUF, `vq_desc`/`vq_put`/`vq_get`, `vio_begin`), `VIOBLK.SYS`
   (1AF4:1001, je Gerät Einheit + Sperrgruppe, Kette Kopf/Daten/Status,
-  16 Sektoren je Lesen, F_RO -> WP, F_FLUSH) und `VIONET.SYS` (1AF4:1000,
+  16 Sektoren je Lesen, seit 6.10 64 je Auftrag, F_RO -> WP, F_FLUSH) und `VIONET.SYS` (1AF4:1000,
   Schlange 0 Empfang/1 Senden, Kopf 10 Byte als eigener Deskriptor, F_MAC/
   F_STATUS). Geprüft: zweite VirtIO-Platte (XCOPY \DOS, CHKDSK, fsck,
   Inhalte gleich), Start von VirtIO mit zwei VirtIO-Platten (fsck beider
@@ -1333,7 +1333,7 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   SENSE entfällt. Suche: Ziele 0–15, je Ziel REPORT LUNS (Proxmox hängt
   bei „VirtIO SCSI“ alle Platten als LUNs an Ziel 0, QEMU von Hand als
   Ziele), sonst LUN 0; antwortet ein Ziel mit BAD_TARGET, gibt es es
-  nicht. SCSI-Teil wie NCR8XX: READ/WRITE(10) bis 16 Sektoren, CD 2048
+  nicht. SCSI-Teil wie NCR8XX: READ/WRITE(10) bis 64 Sektoren (6.10), CD 2048
   Byte, Wechselplatten mit DRV_MEDIA, EJECT, SYNCHRONIZE CACHE, DATA
   PROTECT -> schreibgeschützt. Auf Diskette 1 (SETUP braucht es vor dem
   Kopieren: `HW.LST`), `BASEDEV=` in CONFIG.SYS.
@@ -1437,7 +1437,8 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   `-ping`, `-info`, `-get-osinfo` (Version aus `VERSION`), `-get-host-name`,
   `-network-get-interfaces` (lo und eth0–3 aus NET_IFINFO: MAC, IPv4/IPv6
   mit Präfix, Paketzähler), `-fsfreeze-status/-freeze/-freeze-list/-thaw`
-  (nichts einzufrieren: Proxmox sichert dann ohne Einfrieren) und
+  (seit 6.10 schreibt `-freeze` den Cache auf die Platten; angehalten wird
+  nichts) und
   `-shutdown` (Modus `reboot` -> Neustart, sonst Ausschalten über
   DosShutdown, wie vom Protokoll verlangt ohne Antwort); alles andere ->
   `CommandNotFound`. Beide auf Diskette 4 (`\DOS\SYSTEM`).
@@ -1450,6 +1451,36 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   `fsck.fat -n` sauber. Fehler beim Test: die Leseschleife nahm `io.len`
   als Grenze, das `send()` überschreibt – Antworten über 256 Byte ließen
   den Befehl doppelt ausführen.
+
+- **Gastagent in der 6.10** (01.01.2027):
+  - **Einrichten**: in Proxmox unter Optionen den „QEMU Guest Agent“
+    einschalten und die VM einmal ganz aus- und wieder einschalten (erst dann
+    steckt das Gerät). SETUP trägt `DEVICE=VIOSER.SYS` und `RUN=QEMUGA.EXE` dann
+    selbst ein, auch beim Aktualisieren; wer eine Zeile `RUN=` mit REM
+    abgeschaltet hat, behält das. Kam der Agent erst nach der Installation dazu:
+    `SETUP /HW`, danach neu starten. Nur der Typ „VirtIO“, nicht „ISA“.
+  - **Uhr** (`guest-set-time`): Proxmox schickt die Zeit nach Pause, Ruhezustand,
+    Schnappschuss und Umzug, wenn beim Agenten `sync-time-on-resume` an ist (ab
+    qemu-server 9.2.19, Vorgabe aus): `qm set <Nr> --agent
+    enabled=1,sync-time-on-resume=1`. Nötig ist das selten: AT-DOS liest die Uhr
+    der VM, und die läuft in QEMU auch während einer Pause weiter. Falsch geht
+    sie eher um ganze Stunden, weil Proxmox sie für „Other“ in UTC laufen lässt
+    – Abhilfe ist die Option „Use local time for RTC“ = Yes.
+    Der Wirt nennt UTC. Welche Zeitzone gilt: `TZ`, sonst der Abstand der Uhr zu
+    UTC, wenn er auf Viertelstunden genau ist, sonst (auch bei einer Uhr in
+    UTC) die Vorgabe Mitteleuropa wie bei SNTP. Bis 2 s Abweichung bleibt die
+    Uhr, wie sie ist. `guest-get-time` und `-get-timezone` rechnen ebenso.
+  - **Laufwerke** (`guest-get-fsinfo`): Platten und CDs mit Dateisystem, Größe
+    und Belegung; keine Disketten und keine Netzlaufwerke. Dazu
+    `guest-get-vcpus` (einer) und `guest-get-users` (leer).
+  - **Bewusst nicht**: `guest-exec`, `guest-file-*`, `guest-set-user-password`
+    – der Wirt kann keine Programme starten und keine Dateien schreiben.
+  - VirtIO bleibt auch hier ohne Kern in `drivers/chip/` (`docs/TREIBERKERN.md`).
+  - Geprüft in QEMU mit `tests/gastagent/` (Nachrichten wie Proxmox): alle Befehle,
+    IP-Adresse, Uhr in UTC, in Ortszeit, um Jahre verstellt und mit `TZ`, 15 s
+    Pause, `-freeze` bei gerade geschriebener Datei, Herunterfahren mit
+    sauberem Dateisystem, Gerät nur mit VirtIO 1.0, Setup-CD (neu,
+    aktualisieren, abgeschaltet, ohne Gerät). In Proxmox selbst noch nicht.
 
 - VIORNG.SYS (11.12.2026, virtio-rng, Gerät 1AF4:1005; in Proxmox
   „VirtIO RNG“ unter Hardware, Quelle /dev/urandom): Spezifikation 1.0,
@@ -2008,6 +2039,11 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
     Ping, geht es nach alter Art weiter (Fassung 1: `VMT_ALT`, Aufträge 4 und
     6–9 der Hintertür, Tausch beim Wechsel der Maus). Kommt doch ein Paket,
     zurück zur Fassung 4.
+  - Fusion fragt nach dem ersten Text aus AT-DOS in derselben Sekunde noch
+    einmal. Darauf schickt der Dienst denselben Text wieder (zehn Sekunden
+    lang, höchstens fünfmal), erst danach „unverändert“
+    (in Fusion in beide Richtungen bestätigt, 01.01.2027). Ob die Ablage aktiv
+    ist, steht im Kopf in Feld 8 (`param4`, `cpInfo` in `rpcBase.h`).
   - Die Oberfläche erfährt die Größe über `GQ_DISPLAY` (`include/guiproto.h`)
     und stellt sich um, sobald sie vorn ist.
   - Karten und Adressen meldet er als `NicInfoV3` (XDR, `SetGuestInfo` 10), dazu
@@ -2427,6 +2463,9 @@ Treiberplatz mehr frei“.
   80h: MEMMAP_SEL 1C8h, KCODE2 308h, VWIN 310h, KCODE3 318h, KCODE4 340h,
   KCODEI 348h, KIDATA 350h, KSTKPT 358h, KCODE5 368h (kern.h, mem.h,
   start.asm, build.sh; kernel.c prüft beim Übersetzen).
+- `NKSEG` 64 -> 96 -> 160 (01.01.2027): Netzringe (bis 42), Rahmenring (18) und die
+  Puffer von `VMXNET3.SYS` (16) ließen in einer VM mit vielen Treibern nichts mehr frei; es gibt
+  dann keine Meldung, nur kleinere Puffer. Stand in `P:\KSEG`. Feste Selektoren +300h.
 - `NKSEG` 40 -> 64 (27.12.2026): viele Treiber, 256 MB (vier Segmente
   für den Cache) und die GUI zusammen füllten die Tabelle, danach gab es
   keine Named Pipe mehr. Kosten: 216 Byte DGROUP (danach 57.554). Die
@@ -2508,6 +2547,32 @@ Frist den Bus zurück.
 **AHCI.SYS**: alle Fehlerbits des Anschlusses zählen (vorher nur einer von
 acht), DF auch; nach einer Frist COMRESET. Beim Lesen wird die übertragene
 Menge geprüft.
+
+Seit 01.01.2027 (6.10; Linux 6.12 `ahci.c`, AHCI 1.3, nur gelesen):
+- Übergabe vom BIOS über BOHC (AHCI ab 1.2, 10.6.3): benutzt das BIOS den
+  Controller noch selbst (SMM), setzt es nach der Aufforderung ab; der Treiber
+  wartet dafür 50 ms, mit gesetztem BB 2 s. Linux macht das nicht.
+- Steht BSY oder DRQ nach dem Zurücksetzen noch, löscht CLO es, wenn der
+  Controller das kann; der VIA VT8251 gilt schon mit der Signatur als fertig.
+- JMicron und ULi M5288 melden IFS bei gewöhnlichen Fehlern: zählt dort nicht.
+- JMB361 hat nur einen Anschluss, Marvell 6121/6145 zwei bzw. vier (dahinter
+  liegt PATA). Nennt ein Controller vor 1.3 keine oder zu viele Anschlüsse,
+  gilt ihre Zahl aus CAP.
+- Leere Anschlüsse wartet der Treiber gemeinsam ab (100 ms) statt einzeln:
+  VMware meldet 30, der Start dauerte dort 3 s länger.
+- Bewusst nicht übernommen: Intel PCS (PCI 92h), Umschalten der JMicron-
+  Funktionen, Controller in der Klasse RAID (Zugriff an der RAID-Verwaltung
+  vorbei), Reset des ganzen Controllers.
+
+**Platten ohne DMA** (IDE.SYS, seit 01.01.2027, `drivers/chip/atabad.h`):
+einige alte WD Caviar (AC11000H bis AC33100H) und Flash-Karten melden DMA,
+übertragen damit aber falsch oder hängen. Der Treiber erkennt sie am Modell
+(Liste aus Linux 6.12), meldet es beim Start und nimmt PIO, auch mit `/DMA`.
+
+Geprüft in QEMU: AHCI unverändert, dazu ein Testbau mit erzwungenen
+Sonderwegen und je 15 Lese- und Schreibfehlern; IDE mit einer Platte, die sich
+WDC AC31600H nennt. Die Chips und Platten selbst hat kein Emulator: Wirkung auf
+echter Hardware ungeprüft.
 
 **Chipsätze** (IDE.SYS): RZ1000/RZ1001 ohne Vorauslesen (verfälscht sonst
 Daten), VIA 686A/B und 8231 mit berichtigter Busvergabe der Nordbrücke.

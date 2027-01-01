@@ -63,6 +63,37 @@ BOOL GuiVideoOpen(GUIVIDEO *v, HWND h, WORD w, WORD hh, WORD fmt, WORD pitch,
         PEND(v) = 0;
     return v->slot != 0;
 }
+/* ein Bild mit eigenen Farben (GVF_PAL): bpp 1, 4 oder 8, Zeilen ab 0 in
+   sel, Farben (Blau, Gruen, Rot, 0) ab pal im selben Segment */
+BOOL GuiVideoOpenPal(GUIVIDEO *v, HWND h, WORD w, WORD hh, WORD bpp, WORD pitch,
+                     WORD sel, WORD pal)
+{
+    WORD o, r;
+    struct gnvideo __far *p = req(GV_OPEN, &o);
+    v->skipped = 0;
+    p->hwnd = h;
+    p->w = w; p->h = hh;
+    p->fmt = bpp;
+    p->pitch = pitch;
+    p->rps = hh;
+    p->nseg = p->nbuf = 1;
+    p->flags = GVF_PAL;
+    p->pal = pal;
+    r = DosGiveSeg(sel, guii_pid);
+    p->sel[0] = FAPI_FAILED(r) ? 0 : r;
+    return (v->slot = RW()) != 0;
+}
+BOOL GuiVideoDraw(GUIVIDEO *v, WORD ya, WORD yb)
+{
+    WORD o;
+    struct gnvideo __far *p;
+    if (!v->slot)
+        return 0;
+    p = req(GV_DRAW, &o);
+    p->slot = v->slot;
+    p->ya = ya; p->yb = yb;
+    return RW();
+}
 void GuiVideoRect(GUIVIDEO *v, short x, short y, short cx, short cy)
 {
     WORD o;

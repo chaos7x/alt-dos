@@ -129,6 +129,9 @@ void __far ifs_mark(int d);             /* fat.c: vor dem Schreiben */
 /* werr.c: Schreibfehler, die erst nach dem DosWrite auffallen */
 #define WERR_ALL     0xFFFFFFFFUL       /* irgendwo auf dem Geraet          */
 void __far werr_lost(int dev, unsigned long lba);
+void __far werr_net(int d);
+int __far ufs_sync(struct ifs_file __far *f);          /* ufs.c          */
+extern struct ifs_driver ufs_driver;
 void __far werr_bad(int dev, unsigned long lba);
 void __far werr_flush(unsigned devs, unsigned long units);
 int __far werr_sync(int dev, unsigned long start);

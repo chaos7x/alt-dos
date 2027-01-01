@@ -44,6 +44,8 @@ void mwr(void __far *p, unsigned lo, unsigned hi);
 #define HIS     0x08                    /* Interrupt je Port              */
 #define PI      0x0C                    /* vorhandene Ports               */
 #define VS      0x10
+#define CAP2    0x24                    /* ab 1.2; Bit 0: BOHC gibt es     */
+#define BOHC    0x28                    /* Uebergabe BIOS -> System        */
 #define P(p, r) (0x100 + ((p) << 7) + (r))
 #define PCLB    0x00
 #define PCLBU   0x04
@@ -62,10 +64,12 @@ void mwr(void __far *p, unsigned lo, unsigned hi);
 #define C_ST    0x0001UL
 #define C_SUD   0x0002UL
 #define C_POD   0x0004UL
+#define C_CLO   0x0008UL                /* BSY/DRQ loeschen (CAP Bit 24)  */
 #define C_FRE   0x0010UL
 #define C_FR    0x4000UL
 #define C_CR    0x8000UL
-#define IS_ERR  0x78000000UL            /* TFES, HBFS, HBDS, IFS          */
+#define IS_ERR  is_err                  /* TFES, HBFS, HBDS, IFS          */
+#define IS_IFS  0x08000000UL
 #define IS_TFES 0x40000000UL
 #define IE_ALL  0x7800000FUL            /* Fehler + D2H, PIO, DMA, SDB    */
 
@@ -76,6 +80,9 @@ static unsigned mm;                     /* Selektor der Register          */
 static unsigned long lin;               /* lineare = physische Basis      */
 static unsigned irq;
 static unsigned a_loc = 0xFFFF;         /* PCI-Ort (DRV_INFO)             */
+static unsigned long is_err = 0x78000000UL;
+static unsigned char clo;               /* Controller kann CLO            */
+static unsigned char vt8251;            /* BSY bleibt nach COMRESET stehen */
 static volatile unsigned char irq_on;
 static char line[128];
 
@@ -155,6 +162,11 @@ static void port_run(unsigned u)
     wr(P(p, PSERR), 0xFFFFFFFFUL);
     wr(P(p, PIS), 0xFFFFFFFFUL);
     wait_clear(P(p, PTFD), 0x88, 100);  /* BSY, DRQ                       */
+    if (clo && (rd(P(p, PTFD)) & 0x88)) {       /* stehen noch: ST darf erst
+                                           danach an (AHCI 1.3, 10.3.1)   */
+        wr(P(p, PCMD), rd(P(p, PCMD)) | C_CLO);
+        wait_clear(P(p, PCMD), C_CLO, 50);
+    }
     wr(P(p, PCMD), rd(P(p, PCMD)) | C_ST);
 }
 
@@ -191,8 +203,11 @@ static void comreset(unsigned u)
     wr(P(p, PSERR), 0xFFFFFFFFUL);
     wr(P(p, PCMD), rd(P(p, PCMD)) | C_FRE);     /* Signatur abholen       */
     for (t0 = ticks(); (rd(P(p, PTFD)) & 0x88) &&
-                       (unsigned)(ticks() - t0) < (se_slow[u] ? 300 : 3100); )
+                       (unsigned)(ticks() - t0) < (se_slow[u] ? 300 : 3100); ) {
+        if (vt8251 && rd(P(p, PSIG)) != 0xFFFFFFFFUL)
+            break;                      /* Signatur ist da: fertig        */
         delay(1);
+    }
 }
 
 /* ---- Befehl ausfuehren -------------------------------------------------- */
@@ -342,6 +357,51 @@ static char *model(char *p, const unsigned char __far *id)
 #pragma code_seg("_TEXT", "CODE")
 
 #pragma code_seg("ITEXT", "ICODE")   /* nur beim INIT */
+/* Controller vom BIOS uebernehmen (AHCI 1.3, 10.6.3): benutzt es ihn noch
+   selbst (Platten ueber SMM), setzt es nach OOS erst ab. Es hat 25 ms, wenn
+   es gerade arbeitet (BB), 2 s. Gibt es nicht nach, machen wir trotzdem
+   weiter wie bisher */
+static void handoff(void)
+{
+    unsigned t0;
+    unsigned long v = rd(VS);
+    if (v == 0xFFFFFFFFUL || v < 0x10200UL || !(rd(CAP2) & 1))
+        return;
+    wr(BOHC, (rd(BOHC) & ~8UL) | 2);    /* OOC (Bit 3) nicht loeschen     */
+    for (t0 = ticks(); ((v = rd(BOHC)) & 1) &&
+                       (unsigned)(ticks() - t0) < (v & 0x10 ? 200 : 5); )
+        delay(1);
+    if (v & 1)
+        dputs("  AHCI: BIOS gibt den Controller nicht frei, weiter ohne\n");
+}
+
+/* Bekannte Fehler einzelner Chips (nachgelesen in Linux 6.12, ahci.c) und
+   Pruefung der Anschlussliste pi */
+static unsigned long chip_fix(unsigned long id, unsigned long cap, unsigned long pi)
+{
+    unsigned long m;
+    unsigned v = (unsigned)id, d = (unsigned)(id >> 16), n;
+
+    clo = (cap & 0x01000000UL) != 0;
+    if (v == 0x197B || id == 0x528810B9UL)      /* JMicron, ULi M5288:     */
+        is_err &= ~IS_IFS;              /* IFS bei gewoehnlichen Fehlern  */
+    if (v == 0x1106 && (d == 0x3349 || d == 0x6287))
+        vt8251 = 1;
+    if (id == 0x2361197BUL)             /* JMB361 hat nur einen Anschluss */
+        pi = 1;
+    else if (id == 0x614511ABUL)        /* Marvell: dahinter liegt PATA   */
+        pi &= 0x0F;
+    else if (id == 0x612111ABUL)
+        pi &= 3;
+    for (n = 0, m = pi; m; m >>= 1)
+        n += (unsigned)m & 1;
+    /* nichts eingetragen oder mehr, als der Chip hat; ab 1.3 gilt PI     */
+    if ((!pi || n > ((unsigned)cap & 31) + 1) && rd(VS) < 0x10300UL)
+        for (pi = 0, n = ((unsigned)cap & 31) + 1; n; n--)
+            pi = pi << 1 | 1;
+    return pi;
+}
+
 static void init(void)
 {
     struct drv_req __far *r = REQ;
@@ -350,6 +410,7 @@ static void init(void)
     unsigned loc, n = 0, p, k, nb, e;
     unsigned long v, ph, pi, sig, cap;
     char *q;
+    unsigned char late = 0;
 
     r->units = 0;
     r->status = DRV_ERR_NODEV;
@@ -376,9 +437,10 @@ static void init(void)
         return;
     }
     wr(GHC, rd(GHC) | 0x80000000UL);    /* AHCI an                        */
+    handoff();
     wr(GHC, rd(GHC) & ~2UL);            /* Interrupts vorerst aus         */
     cap = rd(CAP);
-    pi = rd(PI);
+    pi = chip_fix(pci_rd(loc, 0), cap, rd(PI));
     irq = (unsigned)pci_rd(loc, 0x3C) & 0xFF;
     a_loc = loc;
     v = rd(VS);
@@ -411,11 +473,13 @@ static void init(void)
         wr(P(p, PIE), 0);               /* BIOS liess sie evtl. laufen    */
         if ((rd(P(p, PSSTS)) & 15) != 3) {
             wr(P(p, PCMD), rd(P(p, PCMD)) | C_SUD | C_POD);
-            delay(10);
-            if ((rd(P(p, PSSTS)) & 15) != 3)
-                continue;
+            late = 1;
         }
-        if (n >= DRV_MAXUNITS)
+    }
+    if (late)                           /* einmal fuer alle: VMware meldet */
+        delay(10);                      /* 30 Ports, meist leere          */
+    for (p = 0; p < 32; p++) {
+        if (!(pi & (1UL << p)) || (rd(P(p, PSSTS)) & 15) != 3 || n >= DRV_MAXUNITS)
             continue;
         uport[n] = (unsigned char)p;
         port_start(n);
@@ -502,14 +566,15 @@ static void init(void)
         wr(GHC, rd(GHC) | 2);
     }
     r->units = (unsigned char)n;
-    r->count = 16;                      /* Bloecke je Lesebefehl          */
+    r->count = 16 | DRV_CNT_WMULTI;     /* Bloecke je Befehl              */
+    r->lba = DRV_BIGCNT;
     r->status = n ? DRV_OK : DRV_ERR_NODEV;
 }
 #pragma code_seg("_TEXT", "CODE")
 
 static void xfer(struct drv_req __far *r, int write)
 {
-    unsigned u = r->unit, n = write || r->count == 0 ? 1 : r->count;
+    unsigned u = r->unit, n = r->count == 0 ? 1 : r->count;
     unsigned long l = r->lba, buf = r->buf_phys;
     int tries, rc = 0, spin = 0;
     unsigned sk;
@@ -522,8 +587,12 @@ static void xfer(struct drv_req __far *r, int write)
         r->status = DRV_ERR_WP;
         return;
     }
-    if (bsz[u] != 512 || n > 16)
-        n = bsz[u] != 512 ? 1 : 16;
+    if (bsz[u] != 512)
+        n = 1;
+    if (n > DRV_BIGCNT) {
+        r->status = DRV_ERR_IO;
+        return;
+    }
     for (tries = 0; tries < 3; tries++) {
         if (!pkt[u]) {
             if (!l48[u] && (l >> 28)) {

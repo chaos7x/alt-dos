@@ -5,13 +5,18 @@
  * „Internetworking with TCP/IP II“, lwIP (BSD) nur gelesen.
  *
  * Je Verbindung ein Empfangsring (4 KB = Fenster) und ein Sendering
- * (4 KB) aus dem Pufferpool. Sendepuffer enthaelt die Daten ab tx_seq
+ * (4 KB) aus dem Pufferpool, bei laengeren Uebertragungen 48 und 16 KB
+ * (big_get in sock.h). Sendepuffer enthaelt die Daten ab tx_seq
  * (SYN/FIN belegen nur Folgenummern). Wiederholung Go-back-N ab snd_una,
  * RTO nach Jacobson/Karels in Takten, Langsamer Start und Ueberlast-
  * vermeidung (cwnd), schnelle Wiederholung nach 3 doppelten ACKs, Nagle
  * in der Fassung von Minshall (hoechstens ein kurzes Segment unterwegs),
  * verzoegertes ACK (200 ms bzw. jedes zweite Segment), TIME_WAIT 2 s.
- * Keine Fensterskalierung, kein SACK, keine Zeitstempel (Fenster 4 KB).
+ * Fensterskalierung mit genug Speicher (hu_get in sock.h), SACK als
+ * Empfaenger (RFC 2018), keine Zeitstempel. Segmente hinter einer Luecke
+ * bleiben im Ring stehen (bis NOO Stuecke, oo_s bis oo_e). Eine Luecke
+ * halbiert das Fenster (wmax), weil Karten mit kleinem Puffer (NE2000) bei
+ * grossen Schueben Rahmen verlieren - nicht beim grossen Fenster mit SACK.
  * Die Firewall: Verbindungen von aussen nur mit /NOFW (Regeln folgen).
  */
 
@@ -66,9 +71,113 @@ static unsigned long isn_new(struct sock *s)
     return (t << 11) + (t << 8) + (t << 7) + (t << 6) + (t << 2) + h;
 }
 
-static unsigned rwnd(struct sock *s)    /* eigenes Fenster                 */
+static unsigned long rwnd(struct sock *s)       /* eigenes Fenster         */
 {
-    return BLK - s->ru;
+    unsigned long r = s->rsz - s->ru, o;
+    if (r > s->wmax) {                  /* begrenzt, aber nie zurueck      */
+        o = SEQ_GT(s->adv, s->rcv_nxt) ? s->adv - s->rcv_nxt : 0;
+        if (o < s->wmax)
+            o = s->wmax;
+        if (r > o)
+            r = o;
+    }
+    return r;
+}
+
+/* Stelle p + n im Ring der Groesse z */
+static unsigned long radd(unsigned long p, unsigned long n, unsigned long z)
+{
+    p += n;
+    return p >= z ? p - z : p;
+}
+
+/* n Byte zwischen d und der Stelle p eines Rings der Groesse z; in = hinein.
+   sg: seine Segmente (er kann ueber mehrere gehen), 0 = am Stueck ab b */
+static void ring_move(const unsigned *sg, fp b, unsigned long z, unsigned long p,
+                      unsigned char __far *d, unsigned n, int in)
+{
+    unsigned m, o;
+    fp q;
+    while (n) {
+        o = (unsigned)p;
+        m = n;
+        if (z - p < m)
+            m = (unsigned)(z - p);
+        if (o && (unsigned)-o < m)      /* Segmentende                     */
+            m = (unsigned)-o;
+        q = sg ? (fp)MK_FP(sg[(unsigned)(p >> 16)], o) : b + o;
+        if (in)
+            cpy(q, d, m);
+        else
+            cpy(d, q, m);
+        d += m;
+        n -= m;
+        p = radd(p, m, z);
+    }
+}
+
+static void rx_move(struct sock *s, unsigned long p, unsigned char __far *d,
+                    unsigned n, int in)
+{
+    ring_move(s->hu ? hu_sel[s->hu - 1] : 0, s->rp, s->rsz, p, d, n, in);
+}
+
+static void tx_move(struct sock *s, unsigned long p, unsigned char __far *d,
+                    unsigned n, int in)
+{
+    ring_move(s->hut ? hu_sel[s->hut - 1] + HU_N : 0, s->tp, s->tsz, p, d, n, in);
+}
+
+/* groesserer Sendering (erstes Segment q, Groesse z): was noch wartet, zieht
+   um - bei laufender Uebertragung wird der alte nie leer */
+static void tx_grow(struct sock *s, fp q, unsigned long z, unsigned char hut)
+{
+    unsigned m, n = (unsigned)s->tq;    /* alter Ring: hoechstens BIG_TX   */
+    m = s->tsz - s->ts < n ? (unsigned)(s->tsz - s->ts) : n;
+    cpy(q, s->tp + (unsigned)s->ts, m);
+    if (m < n)
+        cpy(q + m, s->tp, n - m);
+    s->tp = q;
+    s->tsz = z;
+    s->ts = 0;
+    s->hut = hut;
+}
+
+/* ebenso der Empfangsring, samt den Stuecken hinter Luecken (per SACK
+   zugesagt). Wer langsamer liest, als das Netz liefert, leert ihn nie      */
+static void rx_grow(struct sock *s, fp q, unsigned long z, unsigned char hu)
+{
+    const unsigned *sg = hu ? hu_sel[hu - 1] : 0;
+    unsigned long o = 0, n = s->ru, p;
+    unsigned m, k = 0;
+    for (;;) {
+        while (n) {                     /* alter Ring: hoechstens BIG_RX   */
+            p = radd(s->rt, o, s->rsz);
+            m = (unsigned)(s->rsz - p < n ? s->rsz - p : n);
+            ring_move(sg, q, z, o, s->rp + (unsigned)p, m, 1);
+            o += m;
+            n -= m;
+        }
+        if (k == s->oo.n)
+            break;
+        o = s->ru + (s->oo.s[k] - s->rcv_nxt);
+        n = s->oo.e[k] - s->oo.s[k];
+        k++;
+    }
+    if (s->wmax >= s->rsz)              /* bisher ohne Verlust             */
+        s->wmax = z;
+    s->rp = q;
+    s->rsz = z;
+    s->rt = 0;
+    s->rh = s->ru;
+    s->hu = hu;
+}
+
+/* Fenster der Gegenseite, w wie im Segment */
+static void snd_win(struct sock *s, unsigned w)
+{
+    s->snd_rw = w;
+    s->snd_wnd = (unsigned long)w << s->sws;
 }
 
 /* ---- Pfad-MTU (RFC 1191, RFC 8201) ------------------------------------
@@ -147,38 +256,68 @@ static void tcp_pmtu(const unsigned char __far *d, unsigned lp, unsigned rp,
 
 /* ein Segment senden: Daten ab Stelle doff im Sendering (relativ zu ts) */
 static void tcp_seg(struct sock *s, unsigned char fl, unsigned long seq,
-                    unsigned doff, unsigned dlen)
+                    unsigned long doff, unsigned dlen)
 {
     unsigned char src[16], *h = txb + L4OFF(s->raddr);
-    unsigned hl = fl & TF_SYN ? 24 : 20, cs, p, n;
+    unsigned hl = 20, cs;
+    unsigned long wn = rwnd(s);
     int i = route_any(s->raddr, src);
-    if (i < 0)
+    if (i < 0) {
+        CNT((is_v4(s->raddr) ? NST_IP : NST_IP6) + NST_NOROUTE);
         return;
+    }
+    if (s->retries && (fl & TF_SYN) || (dlen || (fl & TF_FIN)) && SEQ_LT(seq, s->snd_max)) {
+        CNT(NST_TCPRETRANS);
+        s->rexm++;
+    } else
+        CNT(NST_TCPOUT);
+    if (fl & TF_RST)
+        CNT(NST_TCPOUTRST);
+    if (fl & TF_SYN)                    /* Massstab nennen: von uns aus    */
+        hl = (fl & TF_ACK ? s->rws : ws_on) ? 32 : 28;  /* oder als Antwort */
+    else {
+        wn >>= s->rws;
+        if (s->sack && !dlen && !(fl & TF_RST))
+            hl += s->oo.n ? 4 + 8 * (s->oo.n < 4 ? s->oo.n : 4) : 0;
+    }
     P16(h, s->lport);
     P16(h + 2, s->rport);
     P32(h + 4, seq);
     P32(h + 8, fl & TF_ACK ? s->rcv_nxt : 0UL);
     h[12] = (unsigned char)(hl << 2);
     h[13] = fl;
-    P16(h + 14, rwnd(s));
+    s->adv = s->rcv_nxt + (fl & TF_SYN ? wn : wn << s->rws);
+    P16(h + 14, (unsigned)wn);
     P16(h + 16, 0);
     P16(h + 18, 0);
     if (fl & TF_SYN) {
         h[20] = 2;
         h[21] = 4;
         P16(h + 22, is_v4(s->raddr) ? TMSS : TMSS - 20);  /* IPv6: 40 Byte Kopf */
+        h[24] = h[25] = 1;              /* SACK (RFC 2018)                 */
+        h[26] = fl & TF_ACK && !s->sack ? 1 : 4;
+        h[27] = h[26] == 1 ? 1 : 2;
+        if (hl == 32) {
+            h[28] = 1;
+            h[29] = 3;
+            h[30] = 3;
+            h[31] = RWS;
+        }
+    } else if (hl > 20) {
+        h[20] = h[21] = 1;
+        h[22] = 5;
+        h[23] = (unsigned char)(hl - 22);
+        for (cs = 0; cs < (hl - 24) >> 3; cs++) {
+            P32(h + 24 + 8 * cs, s->oo.s[cs]);
+            P32(h + 28 + 8 * cs, s->oo.e[cs]);
+        }
     }
-    if (dlen) {                         /* aus dem Ring, ggf. in zwei Teilen */
-        p = (s->ts + doff) & (BLK - 1);
-        n = BLK - p < dlen ? BLK - p : dlen;
-        cpy(h + hl, BP(s->tb) + p, n);
-        if (n < dlen)
-            cpy(h + hl + n, BP(s->tb), dlen - n);
-    }
+    if (dlen)
+        tx_move(s, radd(s->ts, doff, s->tsz), h + hl, dlen, 0);
     cs = l4sum(src, s->raddr, 6, h, hl + dlen);
     P16(h + 16, cs);
     if (fl & TF_ACK)
-        s->ackp = 0, s->ack_t = 0;
+        s->ackp = s->ackd = 0, s->ack_t = 0;
     ip_send(i, src, s->raddr, 6, hl + dlen, 64);
 }
 
@@ -190,6 +329,8 @@ static void tcp_rst_to(int i, fp t, unsigned dlen)
     unsigned long seq = G32(t + 4), ack = G32(t + 8);
     if (fl & TF_RST)
         return;
+    CNT(NST_TCPOUT);
+    CNT(NST_TCPOUTRST);
     cpy(to, rx_s, 16);
     cpy(me, rx_d, 16);
     P16(h, G16(t + 2));
@@ -217,10 +358,123 @@ static void tcp_timer_on(struct sock *s)
         s->tmr = now + s->trto;
 }
 
+/* Option kind mit Laenge len im Kopf t -> Stelle, 0 = nicht da */
+static unsigned opt_find(fp t, unsigned hl, unsigned kind, unsigned len)
+{
+    unsigned p = 20, k;
+    while (p < hl) {
+        k = t[p];
+        if (k == 0)
+            break;
+        if (k == 1) {
+            p++;
+            continue;
+        }
+        if (p + 1 >= hl || t[p + 1] < 2)
+            break;
+        if (k == kind && t[p + 1] == len && p + len <= hl)
+            return p;
+        p += t[p + 1];
+    }
+    return 0;
+}
+
+/* Stuecke hinter Luecken (fuer SACK das juengste zuerst) */
+static void oo_del(struct oo *o, unsigned k)
+{
+    for (o->n--; k < o->n; k++) {
+        o->s[k] = o->s[k + 1];
+        o->e[k] = o->e[k + 1];
+    }
+}
+
+static int oo_add(struct oo *o, unsigned long a, unsigned long b)    /* 0 = kein Platz */
+{
+    unsigned k;
+    for (k = 0; k < o->n; )
+        if (SEQ_GT(a, o->e[k]) || SEQ_LT(b, o->s[k]))
+            k++;
+        else {                          /* beruehrt es: zusammenfassen     */
+            if (SEQ_LT(o->s[k], a))
+                a = o->s[k];
+            if (SEQ_GT(o->e[k], b))
+                b = o->e[k];
+            oo_del(o, k);
+        }
+    if (o->n == NOO)
+        return 0;                       /* kommt noch einmal               */
+    for (k = o->n++; k; k--) {
+        o->s[k] = o->s[k - 1];
+        o->e[k] = o->e[k - 1];
+    }
+    o->s[0] = a;
+    o->e[0] = b;
+    return 1;
+}
+
+/* Nachsenden nach einer Luecke, die Gegenseite nennt, was sie hat (SACK):
+   snd_nxt ueber vorhandene Stuecke heben, hinter dem letzten geht es mit
+   Neuem weiter (das dazwischen ist noch unterwegs). so_lim = bis zum naechsten
+   vorhandenen Stueck. -> Byte, die unterwegs nicht mehr zaehlen */
+static unsigned long so_lim;
+static unsigned long so_skip(struct sock *s)
+{
+    struct oo *o = &s->so;
+    unsigned long g, c;
+    unsigned k, hi;
+again:
+    c = 0;
+    hi = 0;
+    so_lim = 0x7FFFFFFFUL;
+    for (k = 0; k < o->n; k++) {
+        if (SEQ_GE(s->snd_nxt, o->e[k])) {
+            c += o->e[k] - o->s[k];
+            continue;
+        }
+        hi = 1;
+        if (SEQ_GE(s->snd_nxt, o->s[k])) {
+            s->snd_nxt = o->e[k];
+            goto again;
+        }
+        g = o->s[k] - s->snd_nxt;
+        if (g < so_lim)
+            so_lim = g;
+    }
+    if (o->n && !hi && s->fr && !s->finq && SEQ_LT(s->snd_nxt, s->snd_max)) {
+        s->res = s->snd_nxt;
+        s->snd_nxt = s->snd_max;
+    }
+    return c;
+}
+
+/* was die Gegenseite schon hat, aus der Option 5 merken; neue Luecken
+   waehrend des Nachsendens gleich mit                                     */
+static unsigned so_in(struct sock *s, fp t, unsigned hl)
+{
+    unsigned p, n;
+    unsigned long a, b;
+    for (n = 34; n >= 10; n -= 8)
+        if ((p = opt_find(t, hl, 5, n)) != 0) {
+            for (; n >= 10; n -= 8) {   /* das juengste steht vorn         */
+                a = G32(t + p + n - 8);
+                b = G32(t + p + n - 4);
+                if (SEQ_GE(a, s->snd_una) && SEQ_GT(b, a) &&
+                    SEQ_LE(b, s->snd_max) && SEQ_LE(b, s->tx_seq + s->tq)) {
+                    oo_add(&s->so, a, b);
+                    if (s->fr && s->snd_nxt == s->snd_max && SEQ_GT(a, s->res))
+                        s->snd_nxt = s->res;
+                }
+            }
+            return 1;
+        }
+    return 0;
+}
+
 /* senden, was Fenster und Nagle erlauben; force = Fensterprobe */
 static void tcp_output(struct sock *s, int force)
 {
-    unsigned off, avail, inflight, wnd, n;
+    unsigned long off, avail, inflight, wnd, have;
+    unsigned n;
     unsigned char fl;
 
     if (s->st != TS_EST && s->st != TS_CLOSEWT && s->st != TS_FINW1 &&
@@ -230,18 +484,21 @@ static void tcp_output(struct sock *s, int force)
         return;                         /* (und das Fenster) schon        */
     }
     for (;;) {
-        off = (unsigned)(s->snd_nxt - s->tx_seq);
+        have = so_skip(s);
+        off = s->snd_nxt - s->tx_seq;
         if (off > s->tq)
             off = s->tq;                /* FIN schon gesendet             */
         avail = s->tq - off;
-        inflight = (unsigned)(s->snd_nxt - s->snd_una);
-        wnd = s->snd_wnd < s->cwnd ? s->snd_wnd : s->cwnd;
+        inflight = s->snd_nxt - s->snd_una;
+        wnd = s->snd_wnd < s->cwnd + have ? s->snd_wnd : s->cwnd + have;
         if (force && !wnd)
             wnd = 1;
         if (avail) {
-            n = avail < s->mss ? avail : s->mss;
+            n = avail < s->mss ? (unsigned)avail : s->mss;
+            if (n > so_lim)
+                n = (unsigned)so_lim;     /* nur die Luecke                  */
             if (inflight + n > wnd)
-                n = wnd > inflight ? wnd - inflight : 0;
+                n = wnd > inflight ? (unsigned)(wnd - inflight) : 0;
             if (!n) {                   /* Fenster zu: Probe per Zeitgeber */
                 tcp_timer_on(s);
                 break;
@@ -251,7 +508,7 @@ static void tcp_output(struct sock *s, int force)
                nicht auf volle davor: deren ACK haelt die Gegenseite bis
                40 ms zurueck, bei jedem Auftrag (COPY auf ein Netzlaufwerk
                schrieb deshalb nur 80 KB/s)                               */
-            if (n < s->mss && inflight && !s->finq && n == avail &&
+            if (n < s->mss && inflight && !s->finq && n == avail && !s->fr &&
                 (s->more || SEQ_GT(s->snd_sml, s->snd_una)))
                 break;
             fl = TF_ACK | (n == avail ? TF_PSH : 0);
@@ -302,12 +559,18 @@ static void tw_release(struct sock *s)
     s->rb = -1;
     blk_put(s->tb);
     s->tb = -1;
+    big_put((int)(s - sk));
+    hu_put((int)(s - sk));
 }
 
 /* Verbindung zu Ende: Wartende wecken; ohne Handle ganz frei */
 static void tcp_closed(int k, unsigned char err)
 {
     struct sock *s = &sk[k];
+    if (s->st == TS_SYNSENT || s->st == TS_SYNRCVD)
+        CNT(NST_TCPFAIL);
+    else if (err)
+        CNT(NST_TCPRESET);
     s->st = TS_CLOSED;
     if (err && !s->err)
         s->err = err;
@@ -380,51 +643,52 @@ static int sock_new(void)
     sk[i].type = SOCK_STREAM;
     sk[i].rb = (signed char)a;
     sk[i].tb = (signed char)b;
+    sk[i].rp = BP(a);
+    sk[i].tp = BP(b);
+    sk[i].rsz = sk[i].tsz = sk[i].wmax = BLK;
     sk[i].parent = -1;
     sk[i].trto = 300;                   /* 3 s bis zur ersten Messung      */
     sk[i].mss = 536;
     sk[i].cwnd = 2 * 536;
-    sk[i].ssthresh = 0xFFFF;
+    sk[i].ssthresh = 0x40000UL;
     return i;
 }
 
 static unsigned opt_mss(fp t, unsigned hl)
 {
-    unsigned p = 20, k;
-    while (p < hl) {
-        k = t[p];
-        if (k == 0)
-            break;
-        if (k == 1) {
-            p++;
-            continue;
-        }
-        if (p + 1 >= hl || t[p + 1] < 2)
-            break;
-        if (k == 2 && t[p + 1] == 4 && p + 4 <= hl)
-            return G16(t + p + 2) < 64 ? 64 : G16(t + p + 2);  /* winzige MSS:
-                                           Flut kleiner Segmente          */
-        p += t[p + 1];
-    }
-    return 536;
+    unsigned p = opt_find(t, hl, 2, 4);
+    if (!p)
+        return 536;
+    p = G16(t + p + 2);
+    return p < 64 ? 64 : p;             /* winzige MSS: Flut kleiner Segmente */
+}
+
+/* Massstab aus dem SYN der Gegenseite; ohne ihn skaliert keiner */
+static void opt_ws(struct sock *s, fp t, unsigned hl)
+{
+    unsigned p = ws_on ? opt_find(t, hl, 3, 3) : 0;
+    s->rws = p ? RWS : 0;
+    s->sack = opt_find(t, hl, 4, 2) ? 1 : 0;
+    s->sws = p ? (t[p + 2] > 14 ? 14 : t[p + 2]) : 0;
 }
 
 /* TCP-Segment t (tl Byte), Adressen in rx_s/rx_d */
 static void tcp_in(int i, fp t, unsigned tl)
 {
-    unsigned thl, dlen, sp, dp, k, n, room, w;
+    unsigned thl, dlen, sp, dp, k, n, w;
+    unsigned long room, u;
     unsigned long seq, ack;
     unsigned char fl, src[16];
+    fp d;                               /* Daten                          */
     struct sock *s = 0;
     int si = -1, c;
 
-    if (tl < 20)
+    CNT(NST_TCPIN);
+    if (tl < 20 || l4sum(rx_s, rx_d, 6, t, tl) ||
+        (thl = (t[12] >> 4) * 4) < 20 || thl > tl) {
+        CNT(NST_TCPINERR);
         return;
-    if (l4sum(rx_s, rx_d, 6, t, tl))
-        return;
-    thl = (t[12] >> 4) * 4;
-    if (thl < 20 || thl > tl)
-        return;
+    }
     sp = G16(t);
     dp = G16(t + 2);
     seq = G32(t + 4);
@@ -432,6 +696,7 @@ static void tcp_in(int i, fp t, unsigned tl)
     fl = t[13];
     w = G16(t + 14);
     dlen = tl - thl;
+    d = t + thl;
     cpy(src, rx_s, 16);
 
     for (k = 0; k < NSOCK; k++)         /* Verbindung                      */
@@ -488,10 +753,12 @@ static void tcp_in(int i, fp t, unsigned tl)
         cpy(s->raddr, src, 16);
         s->rport = sp;
         s->parent = (signed char)si;
-        s->rcv_nxt = seq + 1;
+        CNT(NST_TCPPASSIVE);
+        s->irs = s->rcv_nxt = seq + 1;
         s->mss = mss_cap(src, opt_mss(t, thl));
         s->cwnd = 2 * s->mss;
-        s->snd_wnd = w;
+        opt_ws(s, t, thl);
+        s->snd_wnd = s->snd_rw = w;     /* im SYN nie skaliert             */
         s->iss = isn_new(s);
         s->snd_una = s->snd_sml = s->iss;
         s->tx_seq = s->iss + 1;
@@ -515,9 +782,10 @@ static void tcp_in(int i, fp t, unsigned tl)
         }
         if (!(fl & TF_SYN) || !(fl & TF_ACK))
             return;
-        s->rcv_nxt = seq + 1;
+        s->irs = s->rcv_nxt = seq + 1;
         s->snd_una = ack;
-        s->snd_wnd = w;
+        opt_ws(s, t, thl);
+        s->snd_wnd = s->snd_rw = w;
         s->mss = mss_cap(src, opt_mss(t, thl));
         s->cwnd = 2 * s->mss;
         s->st = TS_EST;
@@ -551,10 +819,12 @@ static void tcp_in(int i, fp t, unsigned tl)
         unsigned long skip = s->rcv_nxt - seq;
         if (skip >= dlen + ((fl & TF_FIN) ? 1 : 0)) {
             s->ackp = 2;                /* Wiederholung: ACK erneut        */
+            if (dlen)
+                CNT(NST_TCPDUP);
             tcp_output(s, 0);
             return;
         }
-        t += (unsigned)skip;
+        d += (unsigned)skip;
         dlen -= (unsigned)skip;
         seq = s->rcv_nxt;
     }
@@ -563,7 +833,7 @@ static void tcp_in(int i, fp t, unsigned tl)
         if (ack != s->iss + 1)
             return;
         s->snd_una = ack;
-        s->snd_wnd = w;
+        snd_win(s, w);
         s->st = TS_EST;
         s->tmr = 0;
         s->retries = 0;
@@ -571,18 +841,37 @@ static void tcp_in(int i, fp t, unsigned tl)
             wake(s->parent);
     }
 
+    /* Unmoegliches (RFC 793, 5961): ein ACK fuer nie Gesendetes oder laengst
+       Vergangenes, Daten hinter unserem Fenster (1 mehr: FIN der Gegenseite) */
+    if (ack - s->snd_una + 0x100000UL > s->snd_max - s->snd_una + 0x100000UL ||
+        seq - s->rcv_nxt > s->rsz - s->ru + 1) {
+        s->ackp = 2;
+        tcp_output(s, 0);
+        return;
+    }
+
     /* ACK verarbeiten */
+    k = s->sack && thl > 20 && (fl & TF_ACK) && so_in(s, t, thl);
     if (SEQ_GT(ack, s->snd_una) && SEQ_LE(ack, s->snd_max)) {
-        unsigned acked = (unsigned)(ack - s->snd_una);
+        unsigned long acked = ack - s->snd_una;
         if (SEQ_GT(ack, s->tx_seq)) {
-            unsigned d = (unsigned)(ack - s->tx_seq);
-            if (d > s->tq)
-                d = s->tq;              /* der Rest ist das FIN            */
-            s->ts = (s->ts + d) & (BLK - 1);
+            unsigned long d = ack - s->tx_seq;
+            if (d > s->tq) {            /* der Rest ist das FIN: bestaetigt, */
+                d = s->tq;              /* auch wenn es gerade wiederholt  */
+                s->finsent = 1;         /* werden sollte                   */
+            }
+            s->ts = radd(s->ts, d, s->tsz);
             s->tq -= d;
             s->tx_seq += d;
         }
         s->snd_una = ack;
+        for (k = 0; k < s->so.n; )      /* Luecke davor ist zu             */
+            if (SEQ_GE(ack, s->so.e[k]) || SEQ_GE(ack, s->so.s[k]))
+                oo_del(&s->so, k);
+            else
+                k++;
+        if (s->fr && SEQ_GE(ack, s->rec))
+            s->fr = 0;
         if (SEQ_LT(s->snd_nxt, s->snd_una))
             s->snd_nxt = s->snd_una;
         if (SEQ_LT(s->snd_sml, ack))
@@ -591,23 +880,30 @@ static void tcp_in(int i, fp t, unsigned tl)
             rtt_sample(s, (unsigned)now - s->rtt_t);
             s->rtt_on = 0;
         }
-        if (s->cwnd < s->ssthresh)      /* langsamer Start                 */
-            s->cwnd += s->mss;
+        if (s->fr && s->cwnd >= s->ssthresh)
+            ;                           /* waehrend des Nachsendens nicht  */
+        else if (s->cwnd < s->ssthresh) /* langsamer Start                 */
+            s->cwnd += acked;           /* wie Linux: ein ACK fuer viele   */
         else if ((s->ca_cnt += acked) >= s->cwnd) {
             s->ca_cnt -= s->cwnd;
             s->cwnd += s->mss;
         }
-        if (s->cwnd > 32768u)
-            s->cwnd = 32768u;
+        if (s->cwnd > (s->hut ? HU_TX(s->hut) : 32768UL))
+            s->cwnd = s->hut ? HU_TX(s->hut) : 32768UL;
         s->retries = 0;
         s->dupacks = 0;
         s->tmr = s->snd_una == s->snd_max ? 0 : now + s->trto;
         wake(si);                       /* Platz im Sendepuffer            */
     } else if (ack == s->snd_una && !dlen && s->snd_max != s->snd_una &&
-               w == s->snd_wnd && !(fl & TF_FIN)) {
-        if (++s->dupacks == 3) {        /* schnelle Wiederholung           */
-            n = (unsigned)(s->snd_max - s->snd_una) >> 1;
-            s->ssthresh = n > 2 * s->mss ? n : 2 * s->mss;
+               (k || w == s->snd_rw) && !(fl & TF_FIN)) {
+        if (++s->dupacks >= 3 && !s->fr) {  /* schnelle Wiederholung       */
+            CNT(NST_TCPFASTRET);
+            s->fr = 1;                  /* je Fenster nur einmal           */
+            s->rec = s->snd_max;
+            s->res = s->snd_una;
+            u = (s->snd_max - s->snd_una) >> 1;
+            u += u >> 2;                /* auf 5/8, Cubic nimmt 0,7        */
+            s->ssthresh = u > 2 * s->mss ? u : 2 * s->mss;
             s->cwnd = s->ssthresh;
             s->snd_nxt = s->snd_una;
             s->finsent = 0;
@@ -629,7 +925,7 @@ static void tcp_in(int i, fp t, unsigned tl)
                 s->trto = RTO_MIN;
             s->tmr = now + s->trto;
         }
-        s->snd_wnd = w;
+        snd_win(s, w);
     }
 
     if (s->finsent && s->snd_una == s->snd_max) {   /* unser FIN ist da  */
@@ -647,26 +943,59 @@ static void tcp_in(int i, fp t, unsigned tl)
     if ((dlen || (fl & TF_FIN)) &&
         (s->st == TS_EST || s->st == TS_FINW1 || s->st == TS_FINW2)) {
         if (seq != s->rcv_nxt) {        /* Luecke: ACK fuer das Erwartete  */
+            unsigned long o = seq - s->rcv_nxt;
             s->ackp = 2;
+            room = s->rsz - s->ru;
+            if (o < room && dlen && !s->orphan) {   /* Daten aufheben      */
+                n = room - o < dlen ? (unsigned)(room - o) : dlen;
+                if (!s->oo.n) {
+                    if (s->sack && s->hu && HU_C(s->hu) == HU_N)
+                        ;               /* Ring gross, SACK fuellt gezielt */
+                    else if (s->hu && s->wmax <= 0x20000UL)
+                        s->wmax = 0x10000UL;    /* im WLAN zu wenig, wenn */
+                    else if (s->wmax > 2 * BLK) /* noch kleiner           */
+                        s->wmax >>= 1;
+                    else
+                        s->wmax = BLK;
+                }
+                if (oo_add(&s->oo, seq, seq + n)) {
+                    CNT(NST_TCPOOO);
+                    rx_move(s, radd(s->rh, o, s->rsz), d, n, 1);
+                }
+            }
         } else {
-            room = rwnd(s);
-            n = dlen < room ? dlen : room;
+            room = s->rsz - s->ru;
+            n = dlen < room ? dlen : (unsigned)room;
             if (s->orphan)
                 n = dlen;               /* niemand liest mehr: verwerfen   */
             else if (n) {
-                unsigned p = s->rh, m = BLK - p < n ? BLK - p : n;
-                cpy(BP(s->rb) + p, t + thl, m);
-                if (m < n)
-                    cpy(BP(s->rb), t + thl + m, n - m);
-                s->rh = (p + n) & (BLK - 1);
+                rx_move(s, s->rh, d, n, 1);
+                s->rh = radd(s->rh, n, s->rsz);
                 s->ru += n;
+                s->rcnt += n;
+                if (s->wmax < s->rsz)   /* geht gut: langsam wieder mehr   */
+                    s->wmax += n >> 3;
             }
             s->rcv_nxt += n;
-            if (n)
-                s->ackp = s->ackp ? 2 : 1;  /* jedes zweite sofort        */
+            if (n)                      /* jedes zweite sofort; liegt der */
+                s->ackp = !s->ackp ? 1 :        /* naechste Rahmen schon  */
+                          rx_more && ++s->ackd < (s->hu ? 44 : 14) ? 3 : 2;
             if (!s->ack_t)
                 s->ack_t = now + 20;
-            if ((fl & TF_FIN) && n == dlen) {
+            for (k = 0; k < s->oo.n; )
+                if (SEQ_GE(s->rcv_nxt, s->oo.s[k])) {
+                    u = s->oo.e[k];
+                    if (SEQ_GT(u, s->rcv_nxt) && !s->orphan) {  /* Luecke  */
+                        s->rh = radd(s->rh, u - s->rcv_nxt, s->rsz); /* zu */
+                        s->ru += u - s->rcv_nxt;
+                        s->rcv_nxt = u;
+                    }
+                    oo_del(&s->oo, k);
+                    s->ackp = 2;
+                    k = 0;              /* die naechste kann angrenzen     */
+                } else
+                    k++;
+            if ((fl & TF_FIN) && s->rcv_nxt == seq + dlen) {
                 s->rcv_nxt++;
                 s->rxfin = 1;
                 s->ackp = 2;
@@ -688,12 +1017,23 @@ static void tcp_in(int i, fp t, unsigned tl)
     tcp_output(s, 0);
 }
 
+/* Ende eines Schubs von Rahmen: aufgeschobene ACKs */
+static void tcp_acks(void)
+{
+    int k;
+    for (k = 0; k < NSOCK; k++)
+        if (sk[k].used && sk[k].type == SOCK_STREAM && sk[k].ackp == 3) {
+            sk[k].ackp = 2;
+            tcp_output(&sk[k], 0);
+        }
+}
+
 /* je Takt: Wiederholung, verzoegertes ACK, Zeitgrenzen */
 static void tcp_tick(void)
 {
     int k;
     struct sock *s;
-    unsigned n;
+    unsigned long n;
     for (k = 0; k < NSOCK; k++) {
         s = &sk[k];
         if (!s->used || s->type != SOCK_STREAM || s->st <= TS_LISTEN)
@@ -704,6 +1044,7 @@ static void tcp_tick(void)
         }
         if (s->ackp && s->ack_t && now >= s->ack_t) {
             s->ack_t = 0;
+            CNT(NST_TCPDELACK);
             tcp_seg(s, TF_ACK, s->snd_nxt, 0, 0);
         }
         if (!s->tmr || now < s->tmr)
@@ -715,6 +1056,7 @@ static void tcp_tick(void)
             tcp_closed(k, 2);           /* Gegenseite antwortet nicht      */
             continue;
         }
+        nst[s->st >= TS_EST && !s->snd_wnd ? NST_TCPPROBE : NST_TCPTIMEOUT]++;
         s->trto = s->trto < RTO_MAX / 2 ? s->trto << 1 : RTO_MAX;
         s->rtt_on = 0;
         if (s->st == TS_SYNSENT) {
@@ -727,9 +1069,12 @@ static void tcp_tick(void)
             tcp_timer_on(s);
             continue;
         }
-        n = (unsigned)(s->snd_max - s->snd_una) >> 1;
+        n = (s->snd_max - s->snd_una) >> 1;
         s->ssthresh = n > 2 * s->mss ? n : 2 * s->mss;
         s->cwnd = s->mss;
+        s->fr = 0;
+        if (s->retries > 1)             /* vielleicht doch verworfen       */
+            s->so.n = 0;
         s->snd_nxt = s->snd_una;        /* Go-back-N                       */
         if (s->finsent && SEQ_LE(s->snd_nxt, s->tx_seq + s->tq))
             s->finsent = 0;
@@ -743,8 +1088,6 @@ static unsigned tcp_connect(int k, unsigned ms)
 {
     struct sock *s = &sk[k];
     unsigned t0 = ticks(), r;
-    if (s->st != TS_CLOSED)
-        return FAPI_ERR_INUSE;
     if (!fw_out(s->prog, FWP_TCP, s->rport, s->raddr))
         return FAPI_ERR_DENIED;         /* Firewall ausgehend              */
     {
@@ -754,6 +1097,8 @@ static unsigned tcp_connect(int k, unsigned ms)
     }
     if (!s->lport && !(s->lport = port_new(SOCK_STREAM)))
         return FAPI_ERR_FULL;
+    CNT(NST_TCPACTIVE);
+    s->rexm = 0;
     s->err = s->retries = s->rxfin = 0; /* zweiter Versuch am selben Socket */
     s->trto = 300;
     s->iss = isn_new(s);
@@ -823,7 +1168,7 @@ static unsigned tcp_put(int k, unsigned usel, unsigned buf, unsigned len)
 {
     struct sock *s = &sk[k];
     const unsigned char __far *src;
-    unsigned done = 0, n, p, m, t0 = ticks(), r;
+    unsigned done = 0, n, t0 = ticks(), r;
     if (!len)
         return 0;
     if (!(src = uptr(usel, buf, len)))
@@ -833,14 +1178,28 @@ static unsigned tcp_put(int k, unsigned usel, unsigned buf, unsigned len)
             return done ? done : (s->err == 2 ? FAPI_ERR_TIMEOUT : FAPI_ERR_RESET);
         if (s->finq || (s->flags & SF_NOWR))
             return done ? done : FAPI_ERR_RESET;
-        n = BLK - s->tq;
+        if (s->tcnt >= BIG_AT && s->tsz == BLK) {
+            r = big_get(k);             /* kann warten: danach neu pruefen */
+            if (r && s->st >= TS_EST)
+                tx_grow(s, MK_FP(r, BIG_RX), BIG_TX, 0);
+            s->tcnt = 0;                /* sonst erst spaeter noch einmal  */
+            continue;
+        }
+        if (s->tcnt >= HU_AT && s->tsz == BIG_TX && s->rws) {
+            r = hu_get(k);
+            if (r && s->st >= TS_EST)
+                tx_grow(s, MK_FP(hu_sel[r - 1][HU_N], 0), HU_TX(r), (unsigned char)r);
+            s->tcnt = 0;
+            continue;
+        }
+        n = s->tsz - s->tq > 0xFFFFUL ? 0xFFFF : (unsigned)(s->tsz - s->tq);
         /* nicht blockierend: kurze Stuecke ganz oder gar nicht. Programme
            fuer Windows rechnen nicht mit einem halben Satz (Monopoly) */
         if (!n || ((s->flags & SF_NB) && !done && len <= TX_LOW && n < len)) {
             if (s->flags & SF_NB)
                 return done ? done : FAPI_ERR_AGAIN;
             cli();
-            if (s->tq == BLK) {
+            if (s->tq == s->tsz) {
                 if ((r = sk_wait(k, 0, t0)) != 0) {
                     sti();
                     return done ? done : r;
@@ -851,12 +1210,9 @@ static unsigned tcp_put(int k, unsigned usel, unsigned buf, unsigned len)
         }
         if (n > len - done)
             n = len - done;
-        p = (s->ts + s->tq) & (BLK - 1);
-        m = BLK - p < n ? BLK - p : n;
-        cpy(BP(s->tb) + p, src + done, m);
-        if (m < n)
-            cpy(BP(s->tb), src + done + m, n - m);
+        tx_move(s, radd(s->ts, s->tq, s->tsz), (fp)src + done, n, 1);
         s->tq += n;
+        s->tcnt += n;
         done += n;
         s->more = done < len;
         tcp_output(s, 0);
@@ -879,7 +1235,8 @@ static unsigned tcp_recv(int k, unsigned usel, unsigned buf, unsigned len, unsig
 {
     struct sock *s = &sk[k];
     unsigned char __far *dst;
-    unsigned n, m, t0 = ticks(), r, old;
+    unsigned n, t0 = ticks(), r;
+    unsigned long old;
     if (!len)
         return 0;
     if (!(dst = uptr(usel, buf, len)))
@@ -905,15 +1262,28 @@ static unsigned tcp_recv(int k, unsigned usel, unsigned buf, unsigned len, unsig
             sti();
     }
     old = rwnd(s);
-    n = s->ru < len ? s->ru : len;
-    m = BLK - s->rt < n ? BLK - s->rt : n;
-    cpy(dst, BP(s->rb) + s->rt, m);
-    if (m < n)
-        cpy(dst + m, BP(s->rb), n - m);
+    n = s->ru < len ? (unsigned)s->ru : len;
+    rx_move(s, s->rt, dst, n, 0);
     if (!(flags & MSG_PEEK)) {
-        s->rt = (s->rt + n) & (BLK - 1);
+        s->rt = radd(s->rt, n, s->rsz);
         s->ru -= n;
-        if (old < s->mss && rwnd(s) >= s->mss && s->st >= TS_EST) {
+        if (s->rcnt >= BIG_AT && s->rsz == BLK && s->st == TS_EST) {
+            r = big_get(k);             /* kann warten: danach neu pruefen */
+            if (r && s->st == TS_EST)
+                rx_grow(s, MK_FP(r, 0), BIG_RX, 0);
+            s->rcnt = 0;
+        } else if (s->rcnt >= HU_AT && s->rsz == BIG_RX && s->rws && s->st == TS_EST) {
+            r = hu_get(k);              /* noch groesser                   */
+            if (r && s->st == TS_EST)
+                rx_grow(s, MK_FP(hu_sel[r - 1][0], 0), HU_RX(r), (unsigned char)r);
+            s->rcnt = 0;
+        }
+        /* Fenster melden: wieder offen, oder seit dem letzten Mal um 12 KB
+           (grosser Ring: ein Achtel) gewachsen, sonst wartet die Gegenseite
+           auf das naechste ACK. In einer VM kostet jedes Senden um 30 us  */
+        if (s->st >= TS_EST && ((old < s->mss && rwnd(s) >= s->mss) ||
+            (s->rsz != BLK && (long)(s->rcv_nxt + rwnd(s) - s->adv) >=
+                                 (s->hu ? (long)(s->rsz >> 3) : 12288L)))) {
             s->ackp = 2;                /* Fenster wieder offen melden     */
             tcp_output(s, 0);
         }

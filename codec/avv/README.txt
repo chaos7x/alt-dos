@@ -2,8 +2,8 @@ AV*.COD - Bild- und Tondekoder aus libavcodec
 =============================================
 
 Die Dateien AVMPEG.COD, AVVPX.COD, AVPRO.COD, AVLOSS.COD, AVSCRN.COD,
-AVOLD.COD, AVRAR1.COD bis AVRAR5.COD (Bild), AVSND.COD, AVSNDO.COD und
-AVSNDW.COD (Ton) in \DOS\SYSTEM sind libavcodec aus
+AVOLD.COD, AVRAR1.COD bis AVRAR5.COD (Bild), AVSND.COD, AVSNDO.COD,
+AVSNDW.COD und AVSNDL.COD (Ton) in \DOS\SYSTEM sind libavcodec aus
 FFmpeg 8.0 als 32-Bit-Bloecke fuer den Medienplayer. Der Player laedt nur den
 Block, den ein Film braucht. FFmpeg steht unter der GNU Lesser General Public
 License 2.1 oder neuer (LGPL-2.1.txt bzw. AVCODEC.LIC), gebaut ist es ohne

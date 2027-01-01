@@ -202,10 +202,10 @@ Regeln auf `main` (6.0); für `5.x` gelten weiter die 5.0-Regeln (nur
 Setup-Disketten (Verlauf in `docs/VERSIONEN.md`): `copy_files` = Diskette 1,
 `copy_extra` = Diskette 2, Disketten 3/4 über `HDDOS3`/`HDDOS4`/`HDMDOS`, Diskette 5
 (seit 12.12.2026) Dateisystem-Module über `HDSYS5`, seit 14.12.2026
-auch `\DOS` über `HDDOS5` (PS/PSTREE/TOP/SYSINFO, CONHOST/NET, CALC, CLOCK, CONTROL, Diskette 3 war voll; seit 15.12.2026 abends auch NET1/REGSRV in `\DOS\SYSTEM`, Platz für TYPELIB im GUI.EXE; seit 16.12.2026 der x87-Emulator `EMU387.SYS`, `docs/OPTIMIERUNG.md` D3; seit 17.12.2026 `PRINTMAN.EXE`, Diskette 4 war voll; seit 22.12.2026 `NOTEPAD.EXE`, Diskette 3 war voll; seit 17.12.2026 abends `FC.EXE`, dafür `EXT.IFS` auf Diskette 1 – SETUP bietet ext ohne Diskettenwechsel an –, und `UEXTCV.EXE` für CONVERT FAT <-> ext2/ext3; seit 17.12.2026 spät die Netzprogramme samt `TCPIP.SYS`, FM, LESS, MSD, PLAY, MIXER – Diskette 1 hatte 1 KB frei, Kern-OS bleibt dort, Entscheidung des Nutzers, `docs/FUNKTIONEN.md`; seit 24.12.2026 `COMMAND4.COM` (`HDMDOS5`), Diskette 3 war voll; seit 23.12.2026 Diskette 6 über `HDDOS6`: PROGMAN, ATSAVER.SCR, CTLSYS, CTLDESK, UGROW, CPLRUN, Klänge u. a., `docs/MEHRSPRACHIG.md`; seit 26.12.2026 Diskette 7 über `HDDOS7`: neues Zubehör der Oberfläche, EXPAND, BZIP2, XZ, kleine Linux-Werkzeuge (`apps/targ.h`), DISKMAN, DEVMGR, CTLMIDI, CTLAWE, MSD, seit 27.12.2026 über `HDSYS7` die Meldungsdateien der OS/2-Schicht und `BOXCODE.BIN`, seit 28.12.2026 randvoll (VMTOOLS, dafür WHOIS auf 5, 31.12.2026): Neues auf Diskette 6 oder 1, `CMP.EXE` ist deshalb auf 6);
-29.12.2026 für POPUP umverteilt: POPUP und MIXER auf 4, SNTP und UPTIME auf 6, ARP und ROUTE auf 7, WHOIS und NC auf 1, PSTREE auf 2, ANSI auf 3 (seit 31.12.2026 auf 5); DISKCOMP, EJECT und VESA seit 31.12.2026 auf 6, ebenso WSOCK32.DLL, VERSION.DLL und WING32.DLL (Diskette 3 war randvoll), WATCH auf 5; TREE.EXE auf 2, WHOIS auf 7, AVI.RDR auf 4; **seit 29.12.2026 Diskette 8** über `HDDOS8`/`HDSYS8` (S3.SYS, S3.GDR, TDFX.SYS, TDFX.GDR; am selben Tag Ton/Medien, SSH-Server, CURL, TCPDUMP, WHOIS, NC, WATCH, POPUP, DOMJOIN, GPUPDATE und die osFree-Spiele von 1 und 3 bis 7 hierher, dort ist wieder Platz; DEFRAG und ZOO seit 31.12.2026 auf 6, `AV.COD` wuchs um AC-3): Neues dorthin, SETUP kann höchstens acht (`NDISK`); seit 31.12.2026 ESS.SYS, GUS.SYS und CHOICE.EXE von 1 auf 5, dafür die VM-SCSI-Treiber und NVME.SYS auf 1 (dort 4,5 KB frei);
+auch `\DOS` über `HDDOS5` (PS/PSTREE/SYSINFO (TOP seit 01.01.2027 auf 4), CONHOST/NET, CALC, CLOCK, CONTROL, Diskette 3 war voll; seit 15.12.2026 abends auch NET1/REGSRV in `\DOS\SYSTEM`, Platz für TYPELIB im GUI.EXE; seit 16.12.2026 der x87-Emulator `EMU387.SYS`, `docs/OPTIMIERUNG.md` D3; seit 17.12.2026 `PRINTMAN.EXE`, Diskette 4 war voll; seit 22.12.2026 `NOTEPAD.EXE`, Diskette 3 war voll; seit 17.12.2026 abends `FC.EXE`, dafür `EXT.IFS` auf Diskette 1 – SETUP bietet ext ohne Diskettenwechsel an –, und `UEXTCV.EXE` für CONVERT FAT <-> ext2/ext3; seit 17.12.2026 spät die Netzprogramme samt `TCPIP.SYS`, FM, LESS, MSD, PLAY, MIXER – Diskette 1 hatte 1 KB frei, Kern-OS bleibt dort, Entscheidung des Nutzers, `docs/FUNKTIONEN.md`; seit 24.12.2026 `COMMAND4.COM` (`HDMDOS5`), Diskette 3 war voll; seit 23.12.2026 Diskette 6 über `HDDOS6`: PROGMAN, ATSAVER.SCR, CTLSYS, CTLDESK, UGROW, CPLRUN, Klänge u. a., `docs/MEHRSPRACHIG.md`; seit 26.12.2026 Diskette 7 über `HDDOS7`: neues Zubehör der Oberfläche, EXPAND, BZIP2, XZ, kleine Linux-Werkzeuge (`apps/targ.h`), DISKMAN, DEVMGR, CTLMIDI, CTLAWE, MSD, seit 27.12.2026 über `HDSYS7` die Meldungsdateien der OS/2-Schicht und `BOXCODE.BIN`, seit 28.12.2026 randvoll (VMTOOLS, dafür WHOIS auf 5, 31.12.2026): Neues auf Diskette 6 oder 1, `CMP.EXE` ist deshalb auf 6);
+29.12.2026 für POPUP umverteilt: POPUP und MIXER auf 4, SNTP und UPTIME auf 6, ARP und ROUTE auf 7 (seit 01.01.2027 auf 3, PROCFS.BIN wuchs), WHOIS und NC auf 1, PSTREE auf 2, ANSI auf 3 (seit 31.12.2026 auf 5); DISKCOMP, EJECT und VESA seit 31.12.2026 auf 6, ebenso WSOCK32.DLL, VERSION.DLL und WING32.DLL (Diskette 3 war randvoll), WATCH auf 5 (seit 01.01.2027 auf 3, TCPIP.SYS wuchs); TREE.EXE auf 2 (ebenso seit 01.01.2027 SUBST, ARP, ANSI und LSOF, dafür SEMTEST nur noch auf der Platte), WHOIS auf 7, AVI.RDR auf 4; **seit 29.12.2026 Diskette 8** über `HDDOS8`/`HDSYS8` (S3.SYS, S3.GDR, TDFX.SYS, TDFX.GDR; am selben Tag Ton/Medien, SSH-Server, CURL, TCPDUMP, WHOIS, NC (seit 01.01.2027 wieder auf 1, 8 war voll), WATCH, POPUP, DOMJOIN, GPUPDATE und die osFree-Spiele von 1 und 3 bis 7 hierher, dort ist wieder Platz; DEFRAG und ZOO seit 31.12.2026 auf 6, `AV.COD` wuchs um AC-3): Neues dorthin, SETUP kann höchstens acht (`NDISK`); seit 31.12.2026 ESS.SYS, GUS.SYS und CHOICE.EXE von 1 auf 5, dafür die VM-SCSI-Treiber und NVME.SYS auf 1 (dort 4,5 KB frei);
 neue Werkzeuge nur auf späteren Disketten bzw. der Platte eintragen
-(`HDDOS`, `HDDEMO`) – Diskette 1 hat noch 4,5 KB (30.12.2026, DMESG ist jetzt gebunden, neu `CMDHELP.EXE` =
+(`HDDOS`, `HDDEMO`) – Diskette 1 hat noch 3,5 KB (01.01.2027, DMESG ist jetzt gebunden, neu `CMDHELP.EXE` =
 Text von HELP; CL.GDR, M64.GDR, S3V.GDR und W32.GDR seitdem auf 8; Diskette 5 nur 1,5 KB, `WD33C93.SYS` seitdem auf 4), sparsam bleiben. Neue Netzkartentreiber in
 `HDSYS4` (Diskette 4, `\DOS\SYSTEM`); SETUP erkennt sie über
 `HW.LST` (PCI-Kennungen bzw. ISA probeweise, Dateien späterer Disketten
@@ -475,7 +475,7 @@ Wiederaufnahme“ (`docs/TREIBER.md` „APM-Schlaf“).
   `ATDOS.SYS`, sondern in `BOXCODE.BIN` (Diskette 7, Kennung `k3_id`: nur
   zusammen mit der `ATDOS.SYS` aus demselben Bau), geladen mit der ersten
   Box, Aufrufe von außen nur über die Weichen in `kernel/boxcode.c`,
-  build.sh prüft mit `tools/k3check.py`, `docs/BOXCODE-BEDARF.md`; seit 6.8 ebenso KTEXT6 (`K6MODS`: DEM, Redirector, Box-Start, `vddbox.c`)), KTEXT4 (`K4MODS`), KTEXT5 (`K5MODS`),
+  build.sh prüft mit `tools/k3check.py`, `docs/BOXCODE-BEDARF.md`; seit 6.8 ebenso KTEXT6 (`K6MODS`: DEM, Redirector, Box-Start, UMB und EMS-Rahmen `boxumb.c`, `vddbox.c`, VGA-Register und Grafik im Fenster `boxvga.c` (6.10, 13h und CGA, `docs/DOSBOX.md`))), KTEXT4 (`K4MODS`), KTEXT5 (`K5MODS`),
   Startcode ITEXT/IDATA (wird nach dem Start freigegeben, `kinit_done`),
   PTEXT (PROCFS, `P`-Module procfs/procsys; seit 27.12.2026 wie der Box-Code nicht im Abbild, sondern `PROCFS.BIN` auf Diskette 7, Selektor `KPROCFS`; Meldungen nur fürs Protokoll mit `KL`/`KI`, Stufen `KL_*` in `kernel/klog.h`, `docs/KERNEL.md`). Je Modul `-nt=KTEXTn`, Gruppen CGROUPn hintereinander,
   DS = CS + Summe der Codegrößen. Selektoren in `kern.h` (build.sh setzt
@@ -695,9 +695,18 @@ Wiederaufnahme“ (`docs/TREIBER.md` „APM-Schlaf“).
   können (bis 260 Zeichen, wie bei OS/2), auch wenn FAT nur 8.3 kennt – der
   IFS-Treiber lehnt ab, was er nicht kann. So laufen Programme später unter
   DOS 6.0 mit langen Namen ohne Neuübersetzung.
+- PROCFS wächst mit (gewünscht am 01.01.2027): Kommt am Kernel, an einem
+  Treiber oder am Netz etwas hinzu, das einen Zustand oder Zähler hat, zeigt
+  PROCFS ihn im selben Zug, mit Namen und Format von Linux, wo es die Datei dort
+  gibt (`ents[]` in `kernel/procfs.c`, Funktion in `kernel/procsys.c`,
+  `docs/KERNEL.md`, Liste in `docs/FUNKTIONEN.md`).
 - Hardware-Erkennung liest immer erst, bevor sie schreibt: Eine Adresse gilt
   nur als Treffer, wenn die gelesenen Werte zur gesuchten Karte passen. Nie
   blind auf einen Port schreiben – dort kann ein anderes Gerät sitzen.
+- Mitgelieferte Dateien, die der Nutzer ändert (FIREWALL.INI, HOSTS,
+  DOSBOX.INI, LINUX.MAC …): SETUP und SYS behalten geänderte (6.10,
+  `apps/keepcfg.h`, CRC jeder ausgelieferten Fassung; nach einer Änderung
+  dort ergänzen, `tools/keepcheck.py`, `docs/SYSTEM-DATEN.md`).
 - Bildschirmtexte in CP437: Umlaute als Escape (`\x84` ä, `\x94` ö, `\x81` ü,
   `\xE1` ß), auf folgende Hex-Ziffern achten.
 
@@ -928,7 +937,9 @@ ELF und Subsystem-Formate seit 17.12.2026 ebenda. Offen bzw. vorgemerkt:
   VIORNG.SYS und VIOBAL.SYS erledigt (11.12.2026, `docs/TREIBER.md`;
   Programme erreichen Treiber über DosDevIOCtl 71h / `DRV_IOCTL`,
   Zufall in den Pool über `DH_ENTROPY` 35, Seiten über `DH_PAGES` 36;
-  QEMUGA fragt VIOBAL jede Sekunde); VirtIO 1.0 ohne Legacy erledigt
+  QEMUGA fragt VIOBAL jede Sekunde; 6.10: Uhr, Laufwerke, SETUP trägt ihn ein,
+  Dienste zu VM-Treibern in `vm_sys`/`vm_exe` von task_setup.c, Prüfung
+  `tests/gastagent/`); VirtIO 1.0 ohne Legacy erledigt
   (11.12.2026, dazu geteilte IRQs `IRQ_SHARE`, NKSEG 40, WIN_MMIO 32,
   `docs/TREIBER.md`).
   Für 6.7 (Entscheidung des Nutzers, 24.12.2026): `AIC6360.SYS`
@@ -943,6 +954,8 @@ ELF und Subsystem-Formate seit 17.12.2026 ebenda. Offen bzw. vorgemerkt:
   Korrekturen dort auf alle drei Zweige übernehmen.
   Umgebaut: RTL8139, NE2000, E100, BUSLOGIC, AHA154X, NCR8XX, AIC7XXX –
   neue PCI-/ISA-Karten gleich als Kern und Hülle anlegen.
+  VMware-Netzkarte `VMXNET3.SYS` (`chip/vmxnet3.h`, 6.10, 01.01.2027, Diskette 8, dafür WAVE.COD auf 4, VIORNG.SYS auf 3).
+  Die CONFIG.SYS darf auch mit CR LF die 16 KB nicht überschreiten (mkhw.py prüft).
   Seit 28.12.2026 auch USB (`chip/uhci.h`, `ohci.h`, `ehci.h`, `hid.h`, `bot.h`,
   gemeinsame Hülle `drivers/usbhost.h`, seit 31.12.2026 `xhci.h` = `XHCI.SYS`, 6.10, nur QEMU, Diskette 8); seit 29.12.2026 Ton (`chip/sb.h`, `ess.h`, `wss.h`, `pas16.h`, `gus.h`, gemeinsam `isasnd.h`, `isadma.h`, `opl.h`) und alle Netzkarten (neue auf `drivers/nethull.h` bzw. ohne Busmaster `nethullp.h` aufsetzen), dazu IDE mit ATAPI
   (`chip/ata.h`, nur 6.9 und 7.x).
@@ -954,7 +967,9 @@ ELF und Subsystem-Formate seit 17.12.2026 ebenda. Offen bzw. vorgemerkt:
   HighPoint und `/CMD640` in `IDE.SYS` (erledigt 26.12.2026). Tontreiber
   seit 6.8 auf `drivers/audlib.h` aufsetzen (nur `hw_*` schreiben, die Karte selbst seit 6.9 als Kern in `drivers/chip/`,
   `docs/TREIBER.md` „Ältere Soundkarten“), in treiber.def vor SB16.SYS; PCI-Karten mit `AUD_PCI` (6.9, `ES137X`, `AC97`, `HDA`, `CMI8X38`, `SOLO1`, `AWE64D`, `AU8830`, `YMF7XX` – Yamaha nur in 86Box, Mikrocode –, Prüfung `tests/durchsicht/ton/start.sh`). `ECC.SYS` zählt
-  Speicherfehler (440BX/GX, 26.12.2026, `docs/TREIBER.md` „ECC-Speicher“). Neue
+  Speicherfehler (440BX/GX, 26.12.2026, `docs/TREIBER.md` „ECC-Speicher“). Plattentreiber für
+  Busmaster melden `DRV_BIGCNT` in `lba` (32 KB je Auftrag, 6.10, `docs/OPTIMIERUNG.md`
+  „Plattenaufträge über 8 KB“). Neue
   Plattentreiber belegen ihre Ports bzw. `RES_MEM`/`RES_PCI` per `claim()`,
   bevor sie die Karte anfassen (doppelte Zeile = Datenverlust).
   Warten auf Hardware/86Box (am 11.12.2026 gegen master fc65dec
@@ -1263,7 +1278,7 @@ Was zu einer späteren Version gehört, nicht vorziehen, sondern nachfragen.
 | `docs/CODEC.md` | 6.9 (30.12.2026): MP3-Dekoder als flacher 32-Bit-Block `MP3.COD` für `PLAY`; Schnittstelle `codec/codec.h` (6.x und 7.x), Lader `apps/codblk.c`, Bau `codec/build.sh`, Wahl des Dekoders, Messwerte, Prüfung `tests/codec/`; Codec-Dienst: Dateileser `*.RDR` (`codec/reader.h`, `codec/rd/`), Programmseite `apps/medlib.c` (seit 6.10, `docs/MEDIEN.md`), Anmeldung `CODECS.INI` = Registry `Control\MediaCodecs`, `CODECS.EXE`; PCM (8–32 Bit, Gleitkomma, beide Bytefolgen) und ADPCM `codec/wave/` (`WAVE.COD`), AIFF/ASF im Dateileser, Mischen auf Stereo und Halbieren der Rate `codec/pcmout.h`, ACM für Win16 `MSACM.DLL` (`gui/acm.c`, Exporte `gui/msacm.txt`, Prüfprogramm ACMTEST); verdichteter Ton unter waveOut, MCI, sndPlaySound und AVI `gui/mmdec.c` + `WAVEDEC.DLL` (Prüfprogramm WAVETEST), Fenster `CTLCODEC.EXE`, Liste ändern `apps/codedit.c` |
 | `docs/CODEC-AV.md` | 6.9 (30.12.2026): libavcodec (FFmpeg 8.0, LGPL-2.1+) als fertiger Block `codec/av/AV.COD` (AAC-LC, ALAC, FLAC, Vorbis, Opus, WMA 1/2, seit 6.10 AC-3) auf Diskette 8, neu bauen mit `codec/av/build-av.sh` (nach jeder Änderung in `codec/av/` oder an `codec.h`), Größe, Speicher, Rechenzeit, Lizenz, AAC-Patente |
 | `docs/MEDIEN.md` | 6.10 (31.12.2026): Video und Medien-Bibliothek: Bilddekoder (`CX_V*` in `codec/codec.h`), Spuren und Zeiten (`codec/reader.h` 1.1), `MPEG.RDR`, `MPEG1.COD`, `AVI.RDR`, `MSMPEG4.COD` (DivX 3), `OLDVID.COD` (Cinepak, Video 1, RLE), MIDI und Audio-CD über `struct md_ext`, Timecode, bildgenaues Springen, Bibliothek `apps/medlib.h` (Threads, Uhr, mehrere Filme), Bild in der Oberfläche `gui/gvideo.c`/`apps/guivid.c` (`GuiVideo…`), Medienplayer `apps/task_player.c` (ersetzt `MEDIA.EXE`), Vorschaubilder im Datei-Manager (`THUMB.EXE`, `include/thumb.h`), Stand, Prüfung `tests/codec/video.sh`, `medtest.c` |
-| `docs/CODEC-AVV.md` | 6.10 (31.12.2026): Bild- und Tondekoder (`vidblk.c`, `sndblk.c`) aus libavcodec als Module `codec/avv/AV*.COD` (nur Setup-CD, `\DISK9`), Liste `codec/avv/module.txt`, neu bauen mit `codec/avv/build-avv.sh` (nach jeder Änderung in `codec/avv/`, `avlibc.c`, `vidmmx.asm`, `codec.h`), Dateileser `MP4.RDR`/`MKV.RDR`/`FLV`/`TS`/`ASF`/`OGV`/`RM`/`MXF`, Patente: H.264/HEVC/VC-1/VVC nur mit `AVPAT=1 ./build.sh`, nie ins Repository oder Release; Prüfung, Grenzen |
+| `docs/CODEC-AVV.md` | 6.10 (31.12.2026): Bild- und Tondekoder (`vidblk.c`, `sndblk.c`) aus libavcodec als Module `codec/avv/AV*.COD` (nur Setup-CD, `\DISK9`), Liste `codec/avv/module.txt`, neu bauen mit `codec/avv/build-avv.sh` (nach jeder Änderung in `codec/avv/`, `avlibc.c`, `vidmmx.asm`, `codec.h`), Dateileser `MP4.RDR`/`MKV.RDR`/`FLV`/`TS`/`ASF`/`OGV`/`RM`/`MXF`/`APEMPC`, Patente: H.264/HEVC/VC-1/VVC/HE-AAC nur mit `AVPAT=1 ./build.sh`, nie ins Repository oder Release; Prüfung, Grenzen |
 | `docs/CODEC-BAUEN.md` | 6.10 (31.12.2026): Anleitung, aus einem FFmpeg-Dekoder ein eigenes Codec-Modul zu bauen (Liste über `LISTE=`, `build-avv.sh`), unter Linux zu prüfen und mit `CODECS /ADD` anzumelden; Beispiel Snow, Lizenz, Patente |
 | `docs/WINHELP.md` | Hilfe WINHELP.EXE: HLP-Format, Anbindung über WinHelp()/GnHelpReq, Stufen, Stand; eigene Hilfe (6.8, 26.12.2026): Texte `hlp/de`, `hlp/en` (Thema je Programm der Oberfläche in beiden, bei neuen Tasten/Menüs nachziehen), `tools/mkhlp.py`, `include/athelp.h` |
 | `docs/REGISTRY.md` | Registry-Dienst |

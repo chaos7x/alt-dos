@@ -1859,10 +1859,18 @@ vr_sc_:
         jnz     .w1
         jmp     .e
 .d:     shl     bp, 2
-.d1:    mov     ax, [si]
+.d1:
+%ifdef CPU386
+cpu 386
+        mov     eax, [si]
+        stosd
+cpu 286
+%else
+        mov     ax, [si]
         stosw
         mov     ax, [si+2]
         stosw
+%endif
         add     bx, dx
         sbb     ax, ax
         shl     ax, 2
