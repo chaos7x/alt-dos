@@ -366,7 +366,8 @@ SCSI-Controllern der Zeit („SCSI-Controller“). IDE bleibt daneben, für den
 - **AHCI:** eine Seite je Port mit Platte, LBA48. Die Übergabe vom BIOS
   (BOHC) ist nach der Spezifikation geschrieben, QEMU hat sie nicht: ungeprüft.
 - **NVMe** (28.12.2026, Auftrag des Nutzers): nach der Spezifikation 1.4, neu
-  geschrieben. Ein Schlangenpaar für die Verwaltung, eins für Daten, zusammen
+  geschrieben. Seit 31.12.2026 ist die Karte selbst der gemeinsame Kern
+  `drivers/chip/nvme.h` (auch `NVME.SYS` der 6.10), `drivers/nvme.c` nur noch die Hülle. Ein Schlangenpaar für die Verwaltung, eins für Daten, zusammen
   vier Seiten je Karte; bis zu acht Namensräume, jeder ist eine Platte „NVMe n“.
   Den Schreibpuffer leert der Kernel, wenn die Karte einen hat, und vor dem
   Ausschalten meldet er sie ab (`blk_bye`), sonst zählt sie einen Stromausfall.
@@ -2986,6 +2987,24 @@ Cursor, Minesweeper, Reversi, Datei-Manager.
 Seit dem 31.12.2026 laufen Text- und Fensterprogramme der 7.x unverändert auf der 6.10 (dort `docs/FAPI32S.md`). Was sie
 von der nativen API und vom Anzeigedienst benutzen, ändert sich deshalb nicht mehr; die Regeln stehen oben in
 `kernel7/include/nkapi.h` und `kernel7/include/display.h`.
+
+**Dritter Abgleich** (31.12.2026, `main` bis `cd3b8e8c`, Stand der 6.10): Die gemeinsamen Quellen sind übernommen, der
+Treiber für NVMe benutzt jetzt den gemeinsamen Kern. In der 7.x bleibt:
+
+- Alle Programme liegen weiter in `\DOS`, `\DOS\COMMAND` gibt es nur in der 6.10. Gemeinsame Quellen nehmen `CMD_SUB` und
+  `DOS_CMD` aus `include/fapi_abi.h`, nie den festen Pfad.
+- Die Medienwiedergabe `MEDIA` (`apps/task_media.c`, auf `main` gelöscht). Medienplayer, Bilddekoder und Vorschaubilder der
+  6.10 sind nur als Quelle da.
+- Der eigene Treiber für xHCI; der Kern `drivers/chip/xhci.h` liegt bereit, umgestellt ist er nicht. Ebenso ohne Hülle:
+  PVSCSI, Fusion-MPT, MegaRAID und die VMware-Werkzeuge (`vmmouse.h`, `vmrpc.h`).
+
+Behoben dabei: `MEM /C` konnte mit „Division durch 0“ enden, wenn eine VM kurz stillstand und die Uhr deshalb bis 55 ms
+nachging (`kernel7/proc.c`).
+
+Geprüft: 6.x- und 7.x-Bau, `kernel7/test.sh` in QEMU einmal ganz (240 Prüfungen). Fünf fielen auf: Stapelsprache (Pfad im
+Prüfskript), `MEM /C` (oben), Fensterprogramme aus CMD (ein Zweig für die 6.10 in `apps/task_cmd.c`, gilt jetzt nur dort);
+nach der Korrektur gut. USB-Drucker (beim Anhalten ein Paket doppelt, rund einer von 20 Läufen) und HD Audio
+(kurze Lücke) scheitern selten, mit dem Kernel davor ebenso; die Ursache ist offen. 86Box lief nicht: NVMe gibt es dort nicht, und am übrigen Kernel änderte sich nur die Zeile in `proc.c`.
 
 Bewusst anders: Über MCI hält ein Programm je Art (WAV, MIDI) weiter nur eine Datei offen; verschiedene Programme
 stören sich nicht. Der eigene Kernel-Code wird erst durchgesehen, wenn es mit der 7.x weitergeht (Entscheidung des Nutzers).

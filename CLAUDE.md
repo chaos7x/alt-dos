@@ -992,7 +992,7 @@ ELF und Subsystem-Formate seit 17.12.2026 ebenda. Offen bzw. vorgemerkt:
   auf der gemeinsamen Hülle `drivers/scsihull.h` (neue Controller, die Befehle
   selbst zu Ende führen, dort aufsetzen), nur QEMU; Setup-CD lädt PCI-Platten-
   treiber bedingt über `BASEDEV=/PCI:` (`docs/NOTSTART.md`).
-  NVMe (6.10, 31.12.2026): `NVME.SYS`, Kern `chip/nvme.h` (die 7.x stellt später um), nur QEMU.
+  NVMe (6.10, 31.12.2026): `NVME.SYS`, Kern `chip/nvme.h` (auch in der 7.x), QEMU und VMware Fusion.
   VMware `VMSVGA.SYS` (SVGA II, 6.9, 29.12.2026, nur Ring 0, QEMU `-vga vmware`;
   VMware selbst ungeprüft, `docs/TREIBER.md` „VMware“; Diskette 8);
   seit 29.12.2026 verknüpft die Karte auch (`DDIC_ROP`, `DDIL_COPY`, Wunsch des Nutzers: wo die Hardware es hergibt, wird es genutzt; vorläufig bis 6.10, `docs/DDI.md`);

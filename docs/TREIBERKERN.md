@@ -46,7 +46,7 @@ bleibt. Die Schnittstellen selbst beschreibt `docs/DDI.md`.
 | USB: UHCI, OHCI, EHCI | `chip/uhci.h`, `ohci.h`, `ehci.h`, `usb.h` | 6.9 (`usbhost.h`), 7.x (`kernel7/drivers/usbhost.h`) | QEMU (alle drei), 86Box P3B-F (PIIX4, VIA VT83C572, OPTi 82C861; EHCI gibt es dort nicht), 28.12.2026 |
 | USB-Tastatur und -Maus, Sticks | `chip/hid.h`, `chip/bot.h` | 6.9, 7.x | wie oben, dazu `tests/chip/hidtest.c` bei jedem Bau |
 | VMware PVSCSI, LSI Fusion-MPT, MegaRAID SAS (31.12.2026) | `chip/pvscsi.h`, `mpt.h`, `megasas.h` | 6.10 (`scsihull.h`), `mpt.h` auch 6.9 und 5.9 | QEMU; 53C1030 nur in VMware Fusion |
-| NVMe (31.12.2026) | `chip/nvme.h` | 6.10 (`nvme.c`); die 7.x hat noch ihren eigenen Treiber und stellt später um | QEMU; VMware und echte SSDs nicht |
+| NVMe (31.12.2026) | `chip/nvme.h` | 6.10 (`nvme.c`), 7.x (`kernel7/drivers/nvme.c`, 31.12.2026) | QEMU, 6.10 auch VMware Fusion; echte SSDs nicht |
 | USB 3: xHCI (31.12.2026) | `chip/xhci.h` | 6.10 (`usbhost.h`) | QEMU (`qemu-xhci`, `nec-usb-xhci`); VMware und echte Controller nicht |
 | Sound Blaster 1.0 bis AWE32, Thunder Board, AdLib | `chip/sb.h`, `opl.h`, `isadma.h` | 6.9 (`audlib.h`, `sb16.c`), 7.x | 86Box 386DX/40: SB 1.0, 1.5, 2.0, Pro, Pro 2, 16, AWE32, Thunder Board, AdLib, 29.12.2026 |
 | ESS ES688, ES1688 | `chip/ess.h` | 6.9 (`ess.c`), 7.x (`isasnd.c`) | 86Box 386DX/40, 7.x P3B-F, beide |
