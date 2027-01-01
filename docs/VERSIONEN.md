@@ -30,13 +30,14 @@ Fehlerbehebungen für 6.8 weiter auf `main`, auf Wort des Nutzers per
 **Fertig** (Testfassung und Freigabe am 31.12.2026): Zweig `6.9` = Stand der
 Freigabe, eingefroren; ein Push dorthin baut per CI das Release `v6.9` (neueste,
 löscht `test-6.9`), `v6.8.3` bleibt stehen. Text: `docs/releases/6.9.md`.
-Seit 01.01.2027 steht auf `6.9` die **6.9.1 zur Prüfung** (entschieden am
-01.01.2027, zusammen mit 5.9.1): 6.9 plus die Fehlerbehebungen in `TCPIP.SYS`
+**6.9.1 ist fertig** (Testfassung und Freigabe am 01.01.2027, zusammen mit
+5.9.1), Zweig `6.9`: 6.9 plus die Fehlerbehebungen in `TCPIP.SYS`
 (f17fb625, ohne die Teile für SACK und große Ringe; `docs/NETZWERK.md`
 „Durchsicht von TCPIP.SYS“) und die Meldung von PowerPoint 4 nach der
-Kurzübersicht (4acd550c). Ein Push auf `6.9` baut nur die Testfassung
-`test-6.9.1`, `v6.9` bleibt stehen und die neueste. Freigabe erst auf Wort des
-Nutzers. Text: `docs/releases/6.9.1.md`.
+Kurzübersicht (4acd550c). Ein Push auf `6.9` baut das Release
+`v6.9.1` neu (neueste), `v6.9` bleibt daneben stehen. Quellen wie Testfassung
+Build 3589 (68da5286), danach nur CI und Doku. Weitere Korrekturen erst auf
+Wort des Nutzers als 6.9.2. Text: `docs/releases/6.9.1.md`.
 Geprüft in QEMU (reine Programmlogik): gestörte und 6.000 zufällige Rahmen,
 12 MB vom und zum Netzlaufwerk, 1,5 MB mit 1 % Verlust (gleich schnell wie
 6.9), Dateien gleich; `winexec.c` wie Windows 3.11, R_MSG und R_DLG 0 ungeklärt.
@@ -68,7 +69,7 @@ Update von CD und P3B-F wiederholt):
   Vorbis, AAC, WMA und Opus.
 - VMware Fusion: Aktualisieren einer 5.9 auf die 6.9 (Build 3474), Word läuft;
   PowerPoint bei 256 Farben ohne gelbgrünen Hintergrund (Build 3493).
-Bekannt und für die 6.9.1 vorgesehen: falsche Meldung von PowerPoint 4 nach dem
+Bekannt, in der 6.9.1 behoben: falsche Meldung von PowerPoint 4 nach dem
 Beenden der Kurzübersicht (auf `main` 4acd550c).
 Nach dem Testlauf dazugekommen (gewünscht am 31.12.2026): `MPTSCSI.SYS` für LSI
 Logic Parallel und SAS aus der 6.10; `PVSCSI.SYS` und `MEGASAS.SYS` bleiben dort.
