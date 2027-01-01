@@ -544,6 +544,19 @@ kann, geht wie heute von selbst ins Vollbild. G1 bringt schon viele Spiele mit
 320×200 ins Fenster, DOOM erst G4. Vor G3 die Last messen (386DX/40, 486,
 P3B-F): die Box bekommt im Fenster nicht mehr die ganze Rechenzeit.
 
+#### 6.10: Einfrieren, Durchsicht, Freigabe
+
+Festgelegt am 01.01.2027, in dieser Reihenfolge:
+
+1. Die DOS-Spiele im Fenster sind die letzte Neuerung, danach wird die 6.10
+   eingefroren.
+2. Durchsicht des TCP/IP-Stacks (`net/`, `TCPIP.SYS`), der mit der 6.10 stark
+   umgebaut wurde.
+3. Großer Testlauf, dann Freigabe.
+
+Danach entsteht Neues in der 7.x. Was nach 16 Bit passt, kommt als 6.11, 6.12 …
+zurück (Schritt 6 „Gemeinsame Kerne für 6.x und 7.x“).
+
 #### Trennung von Kernel und Subsystemen (6.8, vorgemerkt)
 
 Entscheidung des Nutzers (22.12.2026): Als letzte größere Neuerung kommt
@@ -679,6 +692,35 @@ und modernen VMs laufen; die alte Hardware ist dafür zu schwach.
   - Rückport in die 6.x: nur eine Idee, nicht fest. Vorschlag dazu,
     ungeprüft: dort höchstens weitere Kerne als reine Rechenhelfer (etwa
     für den Videodekoder), kein volles SMP.
+
+- **Encodieren** (Bild und Ton verdichten, Dateien schreiben): feste Vorgabe für die
+  7.x (01.01.2027). Welche Verdichter, ist offen; Patente und Lizenzen je
+  Verdichter vorher klären. Den Platz in den Schnittstellen hält die 6.10 frei
+  (Schritt 5 „6.10: Video“, „Schneiden und Export“).
+
+#### Gemeinsame Kerne für 6.x und 7.x
+
+Festgelegt am 01.01.2027; Beginn, sobald die 7.x nach der 6.10 weitergeht. Schon
+gemeinsam sind viele Kartenkerne (`drivers/chip/`, `docs/TREIBERKERN.md`) und
+die Codec-Schnittstelle. Weiter in dieser Reihenfolge:
+
+1. **TCP/IP**: heute zwei Stacks, `net/` in der 6.x und `kernel7/net/` in der 7.x.
+   Der 7.x fehlen IPv6, Firewall, Fensterskalierung und SACK.
+2. **Dateisysteme** (HPFS, ext, NTFS und weitere).
+3. **Medienplayer und Medien-Bibliothek**.
+4. **Grafikkarten**, soweit sie noch keinen gemeinsamen Kern haben.
+5. **Tests**: dieselben Prüfungen für beide Linien.
+
+Getrennt bleiben Kernel, Speicherverwaltung und der Unterbau der Oberfläche.
+
+Was das für TCP/IP und die Dateisysteme heißt (Einschätzung nach Blick in den
+Code, noch kein Entwurf): Gemeinsam werden kann die Logik – Köpfe, Zustände,
+Zeitgeber, Staukontrolle, SACK, Firewall-Regeln bzw. die Strukturen auf der
+Platte. Puffer, Sperren, Warten und die Anbindung an Programme bleiben je Linie
+eine Hülle: Die 6.x arbeitet mit Ringen in 64-KB-Segmenten und einem Nachlauf,
+der nie schläft, die 7.x direkt im Puffer der Karte mit eigenem Thread. Grenze in
+der 6.x ist die Größe: `TCPIP.SYS` belegt 61,4 von 64 KB, ein gemeinsamer Kern
+darf dort also nicht wachsen, und jeder Schritt wird in beiden Linien gemessen.
 
 Was sich aus 7.0 verwerten lässt, wird nach 6.x zurückportiert; 7.0
 wird deshalb so geschnitten, dass Schnittstellen und Werkzeuge auch mit
