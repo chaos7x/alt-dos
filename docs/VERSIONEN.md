@@ -553,6 +553,8 @@ Datenverlust und Sicherheitslücken.
   Mit 2 MB RAM bleibt `COPY` stehen, wenn die Dienste mehrerer Netzlaufwerke
   ausgelagert sind.
 
+### Umfang
+
 `VERSION` 5.10 (`FAPI_VERSION` 0564h, OEM „ATDOS510“). VER, NET
 CONFIG und Diagnose zeigen dreistellige Neben * 10 richtig (main 45e6e2f7).
 Vorgesehen sind Neuerungen der 6.10, die der 286 kann, zuerst der Pfad des
