@@ -685,8 +685,8 @@ In einer VM kostet jeder Auftrag einen Übergang zum Wirt und einen Interrupt.
 - **Treiber:** MPTSCSI, PVSCSI, MEGASAS (über `scsihull.h`), NVME (bei kleinerer
   Grenze der Karte, MDTS, 16), VIOSCSI, VIOBLK, AHCI. Die letzten drei
   schrieben bisher jeden Sektor einzeln, sie melden jetzt auch
-  `DRV_CNT_WMULTI`. Alle anderen Treiber (IDE, Adaptec, NCR, BusLogic, USB …)
-  bleiben bei 8 KB und folgen einzeln.
+  `DRV_CNT_WMULTI`. Seit demselben Tag auch IDE (unten). Alle anderen Treiber
+  (Adaptec, NCR, BusLogic, USB …) bleiben bei 8 KB und folgen einzeln.
 - **Kernel** (`kernel/cdra.c`): `hd_ra` und `bc_gather` tauschen ihren 8-KB-Puffer
   beim ersten großen Auftrag gegen einen mit 32 KB (`big_buf`), nur ab 16 MB
   RAM. Sonst ändert sich am Speicher nichts. Mehr als 32 KB brächte wenig und
@@ -733,6 +733,31 @@ QEMU, Zahl der Aufträge):
 `FC /B` brauchte in Fusion mit Build 3558 8,8–9,5 s statt 7,5–7,8 s. In QEMU war
 Build 3558 dabei nicht langsamer als der Stand davor, und auf HPFS schickt FC in
 beiden gleich viele, gleich große Aufträge.
+
+**IDE.SYS** (01.01.2027), DMA und PIO. Gemessen in 86Box mit
+`tests/durchsicht/box/platte.sh`, FAT16, Platte „1997_5400rpm“ (mit
+Suchzeiten) bzw. „ramdisk“ (nur CPU und Befehle), Sekunden und CPU-Last:
+
+| | lesen nach NUL | auf derselben Platte kopieren, CHKDSK | `FC /B` |
+|---|---|---|---|
+| P3B-F, PII/233, 32 MB, DMA, 24 MB, vorher | 3,87 (16 %) | 34,06 (3 %) | 171,7 (1 %) |
+| jetzt | 3,84 (8 %) | 16,15 (5 %) | 29,1 (6 %) |
+| dasselbe ohne Suchzeiten, vorher | 1,30 (39 %) | 2,78 (46 %) | 3,72 (58 %) |
+| jetzt | 1,19 (36 %) | 2,53 (41 %) | 3,24 (54 %) |
+| 386DX/40, 16 MB, PIO, 4 MB, vorher | 4,43 (73 %) | 13,88 (52 %) | 14,59 (75 %) |
+| jetzt | 4,37 (77 %) | 11,34 (64 %) | 15,27 (69 %) |
+| dasselbe ohne Suchzeiten, vorher | 4,41 (76 %) | 9,65 (75 %) | 13,12 (83 %) |
+| jetzt | 4,35 (74 %) | 9,53 (75 %) | 12,69 (80 %) |
+| 386DX/40, 4 MB, ohne Suchzeiten, vorher | 4,32 (73 %) | 9,62 (77 %) | 13,03 (84 %) |
+| jetzt | 4,32 (71 %) | 9,63 (76 %) | 13,03 (82 %) |
+
+Der Gewinn kommt vom Kopf der Platte: Wer zwei Dateien abwechselnd liest oder
+auf derselben Platte kopiert, springt nur noch ein Viertel bis ein Achtel so oft. Bei PIO
+bleibt ein Interrupt je Sektor, dort wird nur der Befehl gespart. Unter 16 MB
+ändert sich weder Tempo noch Speicher, ab 16 MB kosten die beiden größeren
+Puffer bis zu 48 KB. Geprüft in QEMU (DMA und `/NODMA`, je 15 Lese- und
+Schreibfehler, zwei Kopien zugleich, CD) und 86Box (Inhalte gleich). Nicht
+geprüft: IDE-Steckkarten (CMD, Promise, HighPoint) und MFM/ESDI.
 
 ## DIR von CD in der DOS-Box (25.12.2026)
 

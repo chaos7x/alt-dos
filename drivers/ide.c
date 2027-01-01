@@ -1040,6 +1040,7 @@ static void init(void)
     r->units = (unsigned char)nunit;
     r->count = 0x90 | DRV_CNT_WMULTI;       /* 16 je Befehl (auch WRITE),
                                                80h: auch CD-Bloecke     */
+    r->lba = DRV_BIGCNT;                    /* ab 6.10: 64 je Befehl    */
     r->status = nunit ? DRV_OK : DRV_ERR_NODEV;
 }
 #pragma code_seg("_TEXT", "CODE")
@@ -1139,7 +1140,7 @@ static void report(struct unit *u, int write, unsigned long l, int step, int t)
     dputs(line);
 }
 
-/* count Sektoren (1-16) lesen oder schreiben (DRV_CNT_WMULTI). r kommt aus strategy:
+/* count Sektoren (1-64) lesen oder schreiben (DRV_CNT_WMULTI). r kommt aus strategy:
    beide Kanaele koennen gleichzeitig im Treiber sein (der Kernel sperrt je
    Kanal, DRV_BS_GROUP) - REQ gilt nur bis zum ersten Schlafen. */
 static void xfer(struct drv_req __far *r, int write)
@@ -1151,8 +1152,10 @@ static void xfer(struct drv_req __far *r, int write)
     int tries, rc, bad = 0;
 
     n = r->count == 0 ? 1 : r->count;
-    if (n > 16)
-        n = 16;
+    if (n > (u->atapi ? 16 : DRV_BIGCNT)) {     /* CD: 16 * 2048 = 32 KB   */
+        r->status = DRV_ERR_IO;
+        return;
+    }
 
     if (u->atapi) {
         if (write) {

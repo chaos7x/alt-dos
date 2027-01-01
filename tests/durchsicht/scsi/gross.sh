@@ -1,11 +1,13 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # gross.sh NAME TREIBER [MB] : grosse Auftraege am SCSI-Controller der VM
-# (MPTSCSI, PVSCSI, MEGASAS, VIOSCSI): zwei Kopien gleichzeitig zwischen FAT16
+# (MPTSCSI, PVSCSI, MEGASAS, VIOSCSI) oder an IDE (OPT=/NODMA: PIO): zwei Kopien gleichzeitig zwischen FAT16
 # und HPFS, dazu Lese- und Schreibfehler, die je dreimal kommen - so oft, wie
 # der Treiber es versucht. Danach muss der Kernel einzeln zum Ziel kommen;
 # verglichen werden alle Dateien, geprueft beide Dateisysteme.
 . "$(dirname "$0")/../umgebung.sh"; N=$1; DR=$2; MB=${3:-32}
 case $DR in MPTSCSI) C=mptsas1068 ;; VIOSCSI) C=virtio-scsi-pci ;; *) C=${DR,,} ;; esac
+DEV="-device $C -device scsi-hd,drive=d0,scsi-id=0 -device scsi-hd,drive=d1,scsi-id=1"
+[ $DR = IDE ] && DEV="-device ide-hd,drive=d0,bus=ide.1,unit=0 -device ide-hd,drive=d1,bus=ide.1,unit=1"
 cd "$(mktemp -d "$PWD/g_$N.XXXX")" || exit 1; pwd; mkdir q q/Q
 cp --sparse=always $BAUM/build/atdos-hd.img hd.img; I=hd.img@@32256
 head -c 24000123 /dev/urandom > q/G1.BIN; for i in 1 2 3 4 5 6; do head -c $((3000000+i*777)) /dev/urandom > q/Q/F$i.BIN; done
@@ -28,13 +30,13 @@ for t,a in (('read',(3000,9000,20001,40002,60003)),('write',(90001,95002,100003,
         for k in range(3): print('[inject-error]\nevent = "none"\niotype = "%s"\nerrno = "5"\nsector = "%d"\nonce = "on"\n'%(t,s))
 P
 mmd -i $I ::/O; mtype -i $I ::/CONFIG.SYS | grep -v -i "^\(REM \)\?[A-Z]*=$DR" | sed 's/^REM IFS=HPFS/IFS=HPFS/' > cfg
-printf "BASEDEV=$DR.SYS\r\n" >> cfg; mcopy -o -i $I cfg ::/CONFIG.SYS
+printf "BASEDEV=$DR.SYS $OPT\r\n" >> cfg; mcopy -o -i $I cfg ::/CONFIG.SYS
 printf '%s\r\n' '@ECHO OFF' 'COPY D:\G1.BIN E:\ > C:\O\C1.TXT' 'MD E:\Q' 'ECHO x > C:\O\A' \
   'DETACH XCOPY D:\Q E:\Q' 'COPY E:\G1.BIN D:\Z > C:\O\C2.TXT' 'SLEEP 12' 'DMESG > C:\O\DM.TXT' 'ECHO x > C:\O\DONE' 'SHUTDOWN' > a.cmd
 mcopy -o -i $I a.cmd ::/AUTOEXEC.CMD
 qemu-system-i386 -m $MB -display none -monitor unix:mon,server,nowait -qmp unix:qmp,server,nowait -drive file=hd.img,format=raw,if=ide,cache=unsafe \
   -drive id=d0,if=none,format=raw,file.driver=blkdebug,file.config=dbg.txt,file.image.driver=file,file.image.filename=d0.img \
-  -drive id=d1,file=d1.img,format=raw,if=none -device $C -device scsi-hd,drive=d0,scsi-id=0 -device scsi-hd,drive=d1,scsi-id=1 -boot c > q.log 2>&1 & P=$!
+  -drive id=d1,file=d1.img,format=raw,if=none $DEV -boot c > q.log 2>&1 & P=$!
 t0=$(date +%s.%N)
 for w in A DONE; do for i in $(seq 400); do mtype -i $I ::/O/$w >/dev/null 2>&1 && { echo "$w nach $(echo "$(date +%s.%N)-$t0" | bc) s"; break; }; kill -0 $P 2>/dev/null || break; sleep .2; done; done
 sleep 4; echo "info blockstats" | socat - unix:mon | tr -d '\r' | grep "^d[01]" | grep -o "^d.\|[rw][dr]_bytes=[0-9]*\|[rw][dr]_operations=[0-9]*" | tr '\n' ' '; echo

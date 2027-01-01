@@ -82,8 +82,9 @@ teilen sich Zwischendateien).
 | `smb/ad.sh NAME` | eigene Samba-Domäne: DOMJOIN, LOGON, NET USER, GPUPDATE mit Umlauten, Wiederverbinden mit Kerberos; nicht neben `smb.sh` (root, `samba`, `winbind`; belegt die Ports 53, 88, 389, 445) | QEMU |
 | `scsi/vio.sh` | VirtIO-Platten und die SCSI- und NVMe-Controller der VMs, während der Wirt stillsteht | QEMU |
 | `scsi/vm.sh NAME TREIBER "GERÄTE" [SCHALTER]` | zwei Platten und CD an einem Controller der VM (PVSCSI, MPTSCSI, MEGASAS, AM53C974, NVME): lesen, schreiben, CHKDSK, Vergleich (`genisoimage`) | QEMU |
-| `scsi/gross.sh NAME TREIBER [MB]` | große Aufträge (32 KB): zwei Kopien gleichzeitig zwischen FAT16 und HPFS, dazu Lese- und Schreibfehler der Platte; zählt die Aufträge (`bc`) | QEMU |
+| `scsi/gross.sh NAME TREIBER [MB]` | große Aufträge (32 KB, auch `IDE`, mit `OPT=/NODMA` PIO): zwei Kopien gleichzeitig zwischen FAT16 und HPFS, dazu Lese- und Schreibfehler der Platte; zählt die Aufträge (`bc`) | QEMU |
 | `box/lauf.sh` | beliebige Befehle auf `p3.cfg` (P3B-F) oder `n386.cfg` (386DX/40, 4 MB) | 86Box |
+| `box/platte.sh NAME ANZEIGE p3` (oder `n4`, `n16`) `[1997_5400rpm]` | Plattentempo an IDE: lesen, auf derselben Platte kopieren, `FC /B`; Zeit, CPU, Interrupts | 86Box |
 | `box/scsi.sh` | AHA-2940U und T130B gleichzeitig, Audio-CDs | 86Box |
 | `box/audiocd.sh` | Audio-CD von 12 Minuten: Verzeichnis, `DF`, Inhalt der hinteren Spuren | 86Box |
 | `box/emsrom.sh NAME` | EMS der DOS-Box, wenn keine 64 KB am Stück frei sind: Karten-ROMs wie in VMware, `EMS_FRAME_LOCATION=`; mit `BAUM=` eines Standes vor dem 01.01.2027 „kein EMS“ | QEMU |

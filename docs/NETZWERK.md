@@ -1983,7 +1983,7 @@ wächst von 128 KB bis 32 MB. Übernommen ist das Verfahren in einer Größe, di
 
 Die Laufzeit spielt kaum noch eine Rolle. Was hier bleibt, ist Rechenzeit, zum größten
 Teil die Signatur der SMB-Pakete (AES-CMAC in `SMBCLI`), und das Schreiben auf die
-Platte in Stücken von 8 KB (seit 01.01.2027 mit den Treibern der VMs 32 KB,
+Platte in Stücken von 8 KB (seit 01.01.2027 mit den Treibern der VMs und IDE 32 KB,
 `docs/OPTIMIERUNG.md` „Plattenaufträge über 8 KB“).
 
 Geprüft in QEMU, Dateien jeweils Byte für Byte gleich: 1 % Verlust, sieben
