@@ -794,8 +794,9 @@ mkfx --driver $B/stub.bin $B/drv_vcga.bin $B/drv_vcga.map $B/drv_vcga.sys
 echo "Netzwerk"
 # $CFLAGS wie Programme (main 386, 5.x 286): NE2000.SYS und TCPIP.SYS gibt es auch auf 5.x
 for t in tcpip ne2000; do
-    S=net; [ $t = ne2000 ] && S=drivers
-    wcc $CFLAGS -zu -fo=$B/net_$t.o $S/$t.c
+    S=net; X="-os"                      # TCPIP.SYS nahe an 64 KB; Kopieren und
+    [ $t = ne2000 ] && S=drivers X=""   # Pruefsumme sind dort ohnehin Assembler
+    wcc $CFLAGS $X -zu -fo=$B/net_$t.o $S/$t.c
     python3 tools/initcheck.py -q --near-ok --roots init_ --seg ITEXT $B/net_$t.o || exit 1
     wlink $LINK name $B/net_$t.bin option map=$B/net_$t.map \
           file $B/dcrt0.o file $B/net_$t.o 2>&1 | grep -v W1014 || true

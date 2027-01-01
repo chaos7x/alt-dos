@@ -1316,6 +1316,9 @@ Weiterarbeit der 286-Linie (freigegeben: `5.0` bis `5.8.2`, neueste: `v5.8.2`).
   unterwegs, bei 2 ms Laufzeit gut doppelt so schnell; Fehler des Servers meldet
   das nächste Schreiben, `DosBufReset` oder das Schließen („Schreiben auf
   Netzlaufwerke“ ebenda).
+- TCP mit Fensterskalierung (6.10): ab 16 MB Speicher 256 KB Empfang und 128 KB
+  Senden je Verbindung, ab 32 MB zwölf Blöcke zugleich; 20 MB bei 20 ms Laufzeit
+  lesen in 6 statt 19 s („Netzlaufwerke an schnellen Leitungen“ ebenda).
 - `NET USE LPT1: \\Rechner\Drucker` (6.3) leitet LPT1–LPT3 (und PRN) auf
   eine Druckfreigabe um, wie NT: alles, was Programme an LPTn schreiben
   (`COPY Datei LPT1`, `ECHO … > PRN`, INT 17h aus der DOS-Box), geht über

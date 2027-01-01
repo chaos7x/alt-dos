@@ -485,24 +485,41 @@ static int in_rx(unsigned o, u32 n)
    Liest das System eine Datei fortlaufend in vollen Auftraegen, schickt der
    Dienst nach jeder Antwort schon die naechsten READ (bis RA_N, nach und
    nach mehr). Die Antworten warten im Empfangspuffer der Verbindung, bis der
-   passende Auftrag kommt; nur was ausser der Reihe eintrifft, geht in das
-   Segment ra_seg. Was aelter als RA_OLD ist, wird neu gelesen; Schreiben,
+   passende Auftrag kommt; nur was ausser der Reihe eintrifft, geht in die
+   Segmente ra_sg. Was aelter als RA_OLD ist, wird neu gelesen; Schreiben,
    Sperren, Umbenennen usw. verwerfen alles (ra_drop). */
-#define RA_N    3
+#define RA_N    12                      /* mit genug Speicher, sonst 3    */
 #define RA_OLD  200                     /* 2 s                            */
 #define RS_FREE 0
 #define RS_SENT 1                       /* unterwegs                      */
-#define RS_HERE 2                       /* liegt in ra_seg                */
+#define RS_HERE 2                       /* liegt in ra_sg                 */
 #define RS_VOID 3                       /* unterwegs, wird weggeworfen    */
 static struct {
     u32      pos, id;
     unsigned len, t;
     u8       h, state;
 } ra[RA_N];
-static unsigned ra_seg, ra_run;         /* wie oft fortlaufend            */
+static unsigned ra_sg[RA_N / 4];        /* je vier Stuecke                */
+static unsigned ra_max;                 /* so viele werden benutzt, 0 = noch
+                                           nicht entschieden              */
+static unsigned ra_run;                 /* wie oft fortlaufend            */
+#define RSEG(k) ra_sg[(k) >> 2]
+#define ROFF(k) (((k) & 3) * CHUNK)
 static u8 ra_h;                         /* Handle der Folge               */
 static u32 ra_nx, ra_end;               /* naechste Anfrage, erwartete Stelle */
 static u32 hsz[32];                     /* Groesse je Handle (Oeffnen)    */
+
+/* Platz fuer Stueck k -> 0 kein Speicher */
+static unsigned ra_mem(unsigned k)
+{
+    unsigned s;
+    if (!RSEG(k)) {
+        s = DosAllocSeg(ra_max > 3 ? 0 : 3 * CHUNK);
+        if (!FAPI_FAILED(s))
+            RSEG(k) = s;
+    }
+    return RSEG(k);
+}
 
 static void ra_drop(void)
 {
@@ -533,15 +550,10 @@ static int ra_take(u32 id, u32 st)
     ra[k].state = RS_FREE;              /* Fehler, Ende: spaeter neu lesen */
     if (i == RS_VOID || st || get32(RB + 4) > CHUNK || !in_rx(RB[2], get32(RB + 4)))
         return 1;
-    if (!ra_seg) {
-        ra_seg = DosAllocSeg(RA_N * CHUNK);
-        if (FAPI_FAILED(ra_seg))
-            ra_seg = 0;
-    }
-    if (!ra_seg)
+    if (!ra_mem(k))
         return 1;
     n = (unsigned)get32(RB + 4);
-    TOF(ra_seg, k * CHUNK, rx + RB[2], n);
+    TOF(RSEG(k), ROFF(k), rx + RB[2], n);
     ra[k].len = n;
     ra[k].state = RS_HERE;
     return 1;
@@ -553,8 +565,8 @@ static int ra_take(u32 id, u32 st)
 /* ---- Schreiben voraus (6.10) -------------------------------------------
    Schreibt das System eine Datei fortlaufend, nimmt der Dienst die Daten an
    und antwortet sofort. Er sammelt sie zu vollen WRITE (CHUNK) und schickt bis
-   zu WB_N davon los, ohne auf die Antwort zu warten. Die Daten bleiben im
-   Segment ra_seg, bis der Server sie bestaetigt hat: reisst die Verbindung,
+   zu ra_max davon los, ohne auf die Antwort zu warten. Die Daten bleiben im
+   Segment ra_sg, bis der Server sie bestaetigt hat: reisst die Verbindung,
    gehen sie nach dem Wiederverbinden noch einmal hinaus. Vor jedem anderen
    Auftrag wird alles geschrieben (w_drain), nach 1 s Ruhe auch von selbst.
    Einen Fehler des Servers merkt sich das Handle (werr) und meldet ihn beim
@@ -578,7 +590,7 @@ static short ierr(u32 st);
 static unsigned w_ix(unsigned k)        /* k-te seit der aeltesten        */
 {
     k += wb_a;
-    return k >= WB_N ? k - WB_N : k;
+    return k >= ra_max ? k - ra_max : k;
 }
 
 /* Antwort auf Anfrage k liegt in rx */
@@ -2180,7 +2192,7 @@ static u32 ra_read(unsigned hd, u32 pos, unsigned n)
         ra_nx = pos + n;
     }
     if (k < RA_N && ra[k].state == RS_HERE) {
-        FROMF(rx + 80, ra_seg, k * CHUNK, ra[k].len);
+        FROMF(rx + 80, RSEG(k), ROFF(k), ra[k].len);
         RB[2] = 80;
         put32(RB + 4, ra[k].len);
         rxn = 80 + ra[k].len;
@@ -2205,7 +2217,7 @@ static void ra_more(void)
     for (k = 0; k < RA_N; k++)
         if (ra[k].state != RS_FREE && d)
             d--;
-    for (k = 0; k < RA_N && d; k++) {
+    for (k = 0; k < ra_max && d; k++) {
         if (ra[k].state != RS_FREE)
             continue;
         if (cred < 3 || ra_nx >= hsz[ra_h - 1])
@@ -2285,7 +2297,7 @@ static int w_push(int all)
                 return 1;
             i--;
         }
-        FROMF(BODY + 48, ra_seg, k * CHUNK, wb[k].len);
+        FROMF(BODY + 48, RSEG(k), ROFF(k), wb[k].len);
         if (write_send(wb[k].pos, wb[k].len))
             return 1;
         wb[k].id = msgid - 1;
@@ -2334,13 +2346,8 @@ static int w_put(void)
     u32 pos = rq.pos;
     if ((srv & 0x80) || !n || n > CHUNK || !hget(rq.h) || (hsh[hd] & 2))
         return w_drain() ? -1 : 0;
-    if (!ra_seg) {
-        ra_seg = DosAllocSeg(RA_N * CHUNK);
-        if (FAPI_FAILED(ra_seg))
-            ra_seg = 0;
-        if (!ra_seg)
-            return 0;
-    }
+    if (!ra_mem(w_ix(wb_n)))
+        return w_drain() ? -1 : 0;
     k = w_ix(wb_n - 1);
     if (wb_n && (wb[k].h != hd || wb[k].pos + wb[k].len != pos))
         if (w_drain())                  /* Reihenfolge wahren             */
@@ -2355,7 +2362,7 @@ static int w_put(void)
     if (w_room < W_ROOM + 16)
         return w_drain() ? -1 : 0;
     /* reicht der Platz in der angefangenen nicht, muss eine frei sein */
-    if (wb_n == WB_N && (wb[k].state != WS_HAVE || wb[k].len + n > CHUNK)) {
+    if (wb_n == ra_max && (wb[k].state != WS_HAVE || wb[k].len + n > CHUNK)) {
         if (wb[wb_a].state == WS_HAVE) {        /* nach Wiederverbinden   */
             keep();
             if (w_push(0))
@@ -2379,7 +2386,7 @@ static int w_put(void)
         m = CHUNK - wb[k].len;
         if (m > n - at)
             m = n - at;
-        TOF(ra_seg, k * CHUNK + wb[k].len, BODY + 48 + at, m);
+        TOF(RSEG(k), ROFF(k) + wb[k].len, BODY + 48 + at, m);
         wb[k].len += m;
         at += m;
     }
@@ -2786,7 +2793,10 @@ static void w_idle(void)
 
 static void serve(void)
 {
+    static struct fapi_meminfo mi;
     unsigned k;
+    DosMemInfo(&mi);
+    ra_max = mi.total_kb32 >= 32000UL ? RA_N : 3;
     for (;;) {
         rq.n = pj ? PTMO : 1;           /* Drucker: Frist fuer den Auftrag */
         if (fapi_call(FAPI_UFS, pj || wb_n ? UFS_GETT : UFS_GET, (unsigned)&rq,
@@ -2875,7 +2885,7 @@ static const char *sconnect(void)
     cred = 1;
     ra_reset();
     wdead = 0;
-    for (k = 0; k < WB_N; k++)          /* Unbestaetigtes noch einmal     */
+    for (k = 0; k < ra_max; k++)        /* Unbestaetigtes noch einmal     */
         if (wb[k].state == WS_SENT)
             wb[k].state = WS_HAVE;
     signing = 0;

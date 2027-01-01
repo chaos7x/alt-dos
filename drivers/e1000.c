@@ -120,7 +120,11 @@ static int find(struct drv_req __far *r)
 static const char *card_first(struct drv_req __far *r)
 {
     unsigned i, k;
+    static unsigned long kb[3];
     (void)r;
+    if (!devhlp(DH_PAGES, (unsigned)kb, 2, 0) && kb[2] >= 16384UL &&
+        (i = devhlp(DH_DMABUF, 0, E1K_BUFSZ2, (unsigned)&card.phys2)) != 0)
+        card.mem2 = MK_FP(i, 0);        /* doppelt so viele Empfangspuffer */
     if (card_up()) {
         MSG("Karte reagiert nicht auf Reset\n");
         return 0;

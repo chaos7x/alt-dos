@@ -7,7 +7,8 @@
  * Register nur ueber den Speicherbereich (BAR 0, E1K_REGS Byte, immer 32
  * Bit; den Zugang ueber Ports bildet QEMU nicht nach). Ringe: 24 Empfangspuffer
  * zu 2.048 Byte (kleiner kann es RCTL.BSIZE nicht sinnvoll; 8 waren fuer ein
- * Fenster von 48 KB zu wenig), 8 Sendepuffer zu 1.536 Byte, klassische
+ * Fenster von 48 KB zu wenig), mit dem zweiten Stueck mem2/phys2 (E1K_BUFSZ2
+ * Byte, mem2 = 0: keins) 48, 8 Sendepuffer zu 1.536 Byte, klassische
  * Deskriptoren, E1K_BUFSZ Byte am Stueck.
  *
  * Reset (Zeiten macht die Huelle): reg und pcie setzen; e1k_stop; nur 82574:
@@ -25,20 +26,30 @@
 #define E1000_H
 #include "netring.h"
 
-#define E1K_NR      24                  /* Empfang (durch 8 teilbar)      */
+#define E1K_NR      24                  /* Empfang je Stueck (durch 8
+                                           teilbar)                       */
+#define E1K_BUFSZ2  (E1K_NR * E1K_RBSZ)
+#define E1K_GIVE    8                   /* so viele zugleich zurueck       */
+#define E1K_ITR     390                 /* hoechstens 10.000 Interrupts/s:
+                                           in einer VM kostet jeder mehr als
+                                           das Paket (Einheit 256 ns)     */
 #define E1K_N       8                   /* Senden (Zweierpotenz)          */
 #define E1K_RBSZ    2048u
 #define E1K_TBSZ    1536u
-#define E1K_OTX     (E1K_NR * 16)
-#define E1K_ORB     512
+#define E1K_OTX     (2 * E1K_NR * 16)
+#define E1K_ORB     1024
 #define E1K_OTB     (E1K_ORB + E1K_NR * E1K_RBSZ)
-#define E1K_BUFSZ   (E1K_OTB + E1K_N * E1K_TBSZ)        /* 61.952 Byte    */
+#define E1K_BUFSZ   (E1K_OTB + E1K_N * E1K_TBSZ)        /* 62.464 Byte    */
 #define E1K_REGS    0x6000u
 
 struct e1k {
     struct netring r;
     HWREGS   reg;                       /* Fenster auf BAR 0              */
     uint8_t  promisc, pcie;             /* pcie: 82574                    */
+    HWMEM    mem2;                      /* zweites Stueck oder 0          */
+    uint32_t phys2;
+    uint8_t  nr, back;                  /* Empfangsplaetze; zurueck, aber
+                                           noch nicht gemeldet            */
     uint8_t  mac[6];
 };
 
@@ -48,6 +59,7 @@ struct e1k {
 #define E1K_EERD    0x0014
 #define E1K_CTRLEXT 0x0018
 #define E1K_ICR     0x00C0
+#define E1K_ITRR    0x00C4
 #define E1K_IMS     0x00D0
 #define E1K_IMC     0x00D8
 #define E1K_RCTL    0x0100
@@ -95,6 +107,12 @@ struct e1k_td {
 
 #define E1K_RD(c, i)    ((volatile struct e1k_rd HWPTR)((c)->r.mem + ((i) << 4)))
 #define E1K_TD(c, i)    ((volatile struct e1k_td HWPTR)((c)->r.mem + E1K_OTX + ((i) << 4)))
+
+static HWMEM e1k_rb(struct e1k *c, uint8_t i)   /* Empfangspuffer i       */
+{
+    return i < E1K_NR ? c->r.mem + E1K_ORB + i * E1K_RBSZ :
+                        c->mem2 + (i - E1K_NR) * E1K_RBSZ;
+}
 
 static uint32_t e1k_rr(struct e1k *c, uint16_t r)
 {
@@ -218,9 +236,12 @@ static void e1k_start(struct e1k *c)
     e1k_wr(c, E1K_RAH0, c->mac[4] | (uint16_t)c->mac[5] << 8 | 0x80000000UL);
     for (i = 0; i < 512; i += 4)
         e1k_wr(c, E1K_MTA + i, 0);
-    for (i = 0; i < E1K_NR; i++) {
+    c->nr = c->mem2 ? 2 * E1K_NR : E1K_NR;
+    c->back = 0;
+    for (i = 0; i < c->nr; i++) {
         d = E1K_RD(c, i);
-        d->addr = c->r.phys + E1K_ORB + i * E1K_RBSZ;
+        d->addr = i < E1K_NR ? c->r.phys + E1K_ORB + i * E1K_RBSZ :
+                               c->phys2 + (i - E1K_NR) * E1K_RBSZ;
         d->addr_hi = 0;
         d->len = d->csum = d->special = 0;
         d->status = d->err = 0;
@@ -236,9 +257,10 @@ static void e1k_start(struct e1k *c)
     c->r.rxi = c->r.txi = c->r.txd = c->r.txn = 0;
     e1k_wr(c, E1K_RDBAL, c->r.phys);
     e1k_wr(c, E1K_RDBAH, 0);
-    e1k_wr(c, E1K_RDLEN, E1K_NR * 16);
+    e1k_wr(c, E1K_RDLEN, c->nr * 16);
     e1k_wr(c, E1K_RDH, 0);
-    e1k_wr(c, E1K_RDT, E1K_NR - 1);
+    e1k_wr(c, E1K_RDT, c->nr - 1);
+    e1k_wr(c, E1K_ITRR, E1K_ITR);
     e1k_wr(c, E1K_TDBAL, c->r.phys + E1K_OTX);
     e1k_wr(c, E1K_TDBAH, 0);
     e1k_wr(c, E1K_TDLEN, E1K_N * 16);
@@ -276,6 +298,14 @@ static void e1k_unmask(struct e1k *c, uint8_t txwait)
     e1k_wr(c, E1K_IMS, E1I_RX | (txwait ? E1I_TXDW : 0));
 }
 
+/* gesammelte Plaetze melden (jeder Registerzugriff ist in einer VM teuer) */
+static void e1k_tell(struct e1k *c)
+{
+    if (c->back)
+        e1k_wr(c, E1K_RDT, (c->r.rxi ? c->r.rxi : c->nr) - 1);
+    c->back = 0;
+}
+
 /* Platz zurueck an die Karte; QEMU schreibt len und err nicht immer */
 static void e1k_give(struct e1k *c)
 {
@@ -283,9 +313,10 @@ static void e1k_give(struct e1k *c)
     d->status = 0;
     d->err = 0;
     d->len = 0;
-    e1k_wr(c, E1K_RDT, c->r.rxi);
-    if (++c->r.rxi == E1K_NR)
+    if (++c->r.rxi == c->nr)
         c->r.rxi = 0;
+    if (++c->back >= E1K_GIVE)
+        e1k_tell(c);
 }
 
 static HWMEM e1k_rx(struct e1k *c)
@@ -297,7 +328,7 @@ static HWMEM e1k_rx(struct e1k *c)
             return 0;
         c->r.len = d->len;
         if ((d->status & 2) && !(d->err & 0x97) && c->r.len >= 14 && c->r.len <= 1518)
-            return c->r.mem + E1K_ORB + c->r.rxi * E1K_RBSZ;
+            return e1k_rb(c, c->r.rxi);
         c->r.rx_err++;
         e1k_give(c);
     }
@@ -309,7 +340,7 @@ static void e1k_rxdone(struct e1k *c)
     e1k_give(c);
 }
 
-static void e1k_more(struct e1k *c) { (void)c; }
+static void e1k_more(struct e1k *c) { e1k_tell(c); }
 
 /* ein Platz bleibt frei, sonst waere TDT = TDH ("leer") */
 static HWMEM e1k_txbuf(struct e1k *c)

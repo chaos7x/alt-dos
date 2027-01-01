@@ -29,12 +29,19 @@ unsigned seglim(unsigned sel);
 #pragma aux seglim = "xor cx,cx" "lsl cx,dx" __parm [__dx] __value [__cx];
 
 /* ---- Empfangsring (Kernelsegment, IRQ schreibt, run liest) ------------- */
-#define NSLOT   42                      /* 64 KB; unter 8 MB frei nur 16   */
-#define SLOT    1536
-static unsigned rsel;
+#define NSLOT   80                      /* 38 + 42, unter HU_KB frei nur   */
+#define SLOTS1  38                      /* 38, unter 8 MB nur 16; dahinter */
+#define SLOT    1536                    /* vier wartende Rahmen (ARP)      */
+#define PEND(k) ((fp)MK_FP(rsel, pend_at + (k) * SLOT))
+static unsigned pend_at;
+static unsigned rsel, rsel2;
 static volatile unsigned char rhead, rtail;
 static unsigned rlen[NSLOT];
-static unsigned char nslot = NSLOT;
+static unsigned char nslot = SLOTS1;
+static fp slot_at(unsigned char h)
+{
+    return h < SLOTS1 ? MK_FP(rsel, h * SLOT) : MK_FP(rsel2, (h - SLOTS1) * SLOT);
+}
 static unsigned char slot_nx(unsigned char h)
 {
     return ++h >= nslot ? 0 : h;
@@ -120,9 +127,33 @@ static int eth_send(int i, unsigned len)
     return -1;
 }
 
+#ifdef CPU386
+static void move4(void __far *d, const void __far *s, unsigned n);
+#pragma aux move4 = "push ds" "cld" "mov ds,dx" "mov ax,cx" "shr cx,2" \
+    "rep movsd" "mov cx,ax" "and cx,3" "rep movsb" "pop ds" \
+    __parm [__es __di] [__dx __si] [__cx] __modify [__ax __cx __si __di];
+
+/* k mal 16 Byte ab p: Summe der 32-Bit-Worte mit Uebertrag, auf 16 Bit
+   gefaltet. EAX/EDX gehen verloren wie bei mrd32 (virtio.h) */
+static unsigned sum16(const void __far *p, unsigned k);
+#pragma aux sum16 = "push ds" "mov ds,dx" "xor eax,eax" \
+    "nx: adc eax,[si]" "adc eax,4[si]" "adc eax,8[si]" "adc eax,12[si]" \
+    "lea si,16[si]" "dec cx" "jnz nx" "adc eax,0" \
+    "mov edx,eax" "shr edx,16" "add ax,dx" "adc ax,0" "pop ds" \
+    __parm [__dx __si] [__cx] __value [__ax] __modify [__cx __dx __si];
+#else
+#define move4   fmove
+static unsigned sum16(const void __far *p, unsigned k);
+#pragma aux sum16 = "push ds" "mov ds,dx" "xor ax,ax" \
+    "nx: adc ax,[si]" "adc ax,2[si]" "adc ax,4[si]" "adc ax,6[si]" \
+    "adc ax,8[si]" "adc ax,10[si]" "adc ax,12[si]" "adc ax,14[si]" \
+    "lea si,16[si]" "dec cx" "jnz nx" "adc ax,0" "pop ds" \
+    __parm [__dx __si] [__cx] __value [__ax] __modify [__cx __si];
+#endif
+
 static void cpy(void __far *d, const void __far *s, unsigned n)
 {
-    fmove(d, s, n);
+    move4(d, s, n);
 }
 
 static int eq(const void __far *a, const void __far *b, unsigned n)
@@ -141,8 +172,17 @@ static void zero(void __far *d, unsigned n)
         *a++ = 0;
 }
 
+/* Die Summe im Einerkomplement haengt nicht an der Bytefolge (RFC 1071):
+   lange Stuecke so summieren, wie sie im Speicher liegen, dann tauschen */
 static unsigned long csum_add(unsigned long s, const unsigned char __far *p, unsigned n)
 {
+    unsigned k = n >> 4;
+    if (k) {
+        k = sum16(p, k);
+        s += (unsigned)(k << 8 | k >> 8);
+        p += n & ~15U;
+        n &= 15;
+    }
     for (; n > 1; p += 2, n -= 2)
         s += (unsigned)p[0] << 8 | p[1];
     if (n)
@@ -247,7 +287,6 @@ static struct arp {
     unsigned char  ip[16], mac[6], ifc, state;  /* 0 frei, 1 fragt, 2 da */
     unsigned long  t, rq;               /* angelegt, letzte Frage        */
     unsigned       plen;                /* wartender Rahmen (0 = keiner) */
-    unsigned char  pend[1514];
 } arp[4];                               /* nur 4 mit Puffer             */
 static struct { unsigned char ip[16], mac[6], ifc, state; unsigned long t; } arpc[NARP];
 
@@ -277,7 +316,7 @@ static void arp_put(int i, const unsigned char __far *ip, const unsigned char __
         if (arp[k].state == 1 && arp[k].ifc == i && eq(arp[k].ip, ip, 16)) {
             arp[k].state = 0;
             if (arp[k].plen) {
-                cpy(txb, arp[k].pend, arp[k].plen);
+                cpy(txb, PEND(k), arp[k].plen);
                 cpy(txb, mac, 6);
                 eth_send(i, arp[k].plen);
                 arp[k].plen = 0;
@@ -376,7 +415,7 @@ static int arp_send(int i, const unsigned char __far *ip, unsigned len)
     cpy(arp[f].ip, ip, 16);
     arp[f].t = arp[f].rq = now;
     arp[f].plen = len;
-    cpy(arp[f].pend, txb, len);
+    cpy(PEND(f), txb, len);
     arp_request(i, arp[f].ip);
     return 1;
 }
@@ -454,7 +493,7 @@ static int lo_put(int i, unsigned len)
     if (len > SLOT || slot_nx(h) == rtail)
         rx_drop++;
     else {
-        cpy((fp)MK_FP(rsel, h * SLOT), txb, len);
+        cpy(slot_at(h), txb, len);
         rlen[h] = len;
         rifc[h] = (unsigned char)(i | RX_LO);
         rhead = slot_nx(h);
@@ -1038,8 +1077,8 @@ static unsigned e_rx(void __far *v)     /* IRQ: Platz vergeben           */
         rx_drop++;
         return 0;
     }
-    p->sel = rsel;
-    p->off = h * SLOT;
+    p->sel = FP_SEG(slot_at(h));
+    p->off = FP_OFF(slot_at(h));
     return 0;
 }
 
@@ -1047,7 +1086,7 @@ static unsigned e_done(void __far *v)   /* IRQ: Rahmen liegt da          */
 {
     struct net_pkt __far *p = v;
     unsigned char h = rhead;
-    if (p->sel != rsel || p->off != h * SLOT)
+    if (MK_FP(p->sel, p->off) != slot_at(h))
         return 1;
     rlen[h] = p->len;
     rifc[h] = (unsigned char)p->ifc;
@@ -1076,7 +1115,8 @@ static unsigned e_run(void __far *v)    /* Nachlauf                      */
         }
     while (rtail != rhead) {
         unsigned char t = rtail;
-        fp f = MK_FP(rsel, t * SLOT);
+        fp f = slot_at(t);
+        rx_more = slot_nx(t) != rhead;
         if (cap_s >= 0)
             cap_put(rifc[t] & 0x7F, f, rlen[t], rifc[t] & RX_LO ? CAP_LO : CAP_IN);
         if (rifc[t] & RX_LO)            /* selbst gebaut: Kopf stimmt     */
@@ -1085,6 +1125,8 @@ static unsigned e_run(void __far *v)    /* Nachlauf                      */
             frame_in(rifc[t], f, rlen[t]);
         rtail = slot_nx(t);
     }
+    rx_more = 0;
+    tcp_acks();                         /* was der Schub aufgeschoben hat */
     arp_tick();
     ra_tick();
     tcp_tick();
@@ -1462,7 +1504,11 @@ static void init(void)
         v6_on = 0;
     if (kb_avail() < 8192UL)            /* grosse Fenster nur mit Speicher */
         nslot = 16;
-    rsel = devhlp(DH_KSEG, 0, nslot * SLOT, 0);
+    pend_at = nslot * SLOT;
+    rsel = devhlp(DH_KSEG, 0, pend_at + 4 * SLOT, 0);
+    ws_on = kb_avail() >= HU_KB;
+    if (ws_on && (rsel2 = devhlp(DH_KSEG, 0, (NSLOT - SLOTS1) * SLOT, 0)) != 0)
+        nslot = NSLOT;
     psel = devhlp(DH_KSEG, 0, 0, 0);    /* 64 KB: Socketpuffer           */
     if (!rsel || !psel) {
         dputs("  TCPIP.SYS: kein Speicher f\x81r den Empfangsring\n");

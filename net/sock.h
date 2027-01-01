@@ -92,6 +92,51 @@ static unsigned big_get(int i)
     return big_sel[f];
 }
 
+/* Fenster ueber 64 KB (RFC 7323, 6.10): 48 KB je Laufzeit sind bei 2 ms 24
+   MB/s, im WLAN oft weniger. Laeuft noch mehr durch eine Verbindung und ist
+   reichlich Speicher da, wird ihr Empfangsring HU_RX gross (HU_N Segmente)
+   und ihr Sendering HU_TX (HU_M Segmente). Nur, wenn die Gegenseite die Skalierung kennt. */
+#define NHUGE   2
+#define HU_N    4
+#define HU_RX   0x40000UL
+#define HU_M    2
+#define HU_TX   0x20000UL
+#define HU_AT   0x40000UL               /* erst nach so vielen Byte        */
+#define HU_KB   16384UL                 /* so viel muss verfuegbar sein    */
+#define RWS     3                       /* unser Massstab: 8 Byte          */
+static unsigned hu_sel[NHUGE][HU_N + HU_M];     /* hinten: Senden          */
+static unsigned char hu_own[NHUGE];     /* Socket + 1, 0 = frei            */
+static unsigned char ws_on, rx_more;    /* rx_more: naechster Rahmen da    */
+
+static void hu_put(int i)
+{
+    int k;
+    for (k = 0; k < NHUGE; k++)
+        if (hu_own[k] == i + 1)
+            hu_own[k] = 0;
+}
+
+/* grosse Ringe fuer Socket i -> Nummer + 1, 0 = keine (wie big_get) */
+static unsigned char hu_get(int i)
+{
+    int k, n;
+    for (k = 0; k < NHUGE; k++)
+        if (hu_own[k] == i + 1)
+            return (unsigned char)(k + 1);
+    for (k = 0; k < NHUGE && hu_own[k]; k++)
+        ;
+    if (k == NHUGE)
+        return 0;
+    hu_own[k] = (unsigned char)(i + 1);
+    for (n = 0; n < HU_N + HU_M; n++)
+        if (!hu_sel[k][n] && (kb_avail() < HU_KB ||
+                              !(hu_sel[k][n] = devhlp(DH_KSEG, 0, 0, 0)))) {
+            hu_own[k] = 0;
+            return 0;
+        }
+    return (unsigned char)(k + 1);
+}
+
 /* ---- Sockets ---------------------------------------------------------- */
 #define NSOCK   16
 #define SF_BOUND    0x01                /* ausdruecklich gebunden          */
@@ -109,7 +154,7 @@ static struct sock {
     signed char    rb;                  /* Empfangsblock                   */
     unsigned       lport, rport;
     unsigned char  laddr[16], raddr[16];
-    unsigned       rh, rt, ru;          /* Ring: Kopf, Ende, belegt        */
+    unsigned long  rh, rt, ru;          /* Ring: Kopf, Ende, belegt        */
     unsigned       rto;                 /* Vorgabefrist (ms, 0 = ewig)     */
     struct {
         unsigned char a[16];
@@ -125,21 +170,28 @@ static struct sock {
     unsigned char  backlog;
     unsigned char  err;                 /* 1 Reset, 2 Frist                */
     unsigned char  rxfin;               /* FIN der Gegenseite gelesen      */
-    unsigned char  ackp;                /* ACK faellig (verzoegert)        */
+    unsigned char  ackp;                /* ACK faellig: 1 verzoegert, 2
+                                           sofort, 3 am Ende des Schubs    */
+    unsigned char  ackd;                /* fuer 3: Segmente seit dem ACK   */
+    unsigned char  hu, hut;             /* Empfang, Senden in hu_sel[n - 1] */
+    unsigned char  rws, sws;            /* Massstab: wir, Gegenseite       */
     unsigned char  retries, dupacks;
     unsigned char  finq, finsent, orphan, rtt_on;
     unsigned char  more;                /* tcp_send hat noch mehr Daten    */
     unsigned long  iss, snd_una, snd_nxt, snd_max, rcv_nxt, tx_seq, rtt_seq;
     unsigned long  snd_sml;             /* Ende des letzten kurzen Segments */
-    unsigned       snd_wnd, cwnd, ssthresh, ca_cnt, mss;
-    unsigned       ts, tq;              /* Sendering: Anfang, Menge        */
+    unsigned long  snd_wnd;             /* Fenster der Gegenseite, Byte    */
+    unsigned       snd_rw;              /* dasselbe, wie gemeldet          */
+    unsigned       mss;
+    unsigned long  cwnd, ssthresh, ca_cnt;
+    unsigned long  ts, tq;              /* Sendering: Anfang, Menge        */
     unsigned       trto, srtt, rttv;    /* Takte (srtt * 8, rttv * 4)      */
     unsigned       rtt_t;
     unsigned long  tmr, ack_t, tw;      /* Wiederholung, ACK, Zeitgrenze   */
     unsigned char __far *rp, __far *tp; /* Ringe (Block oder BIG_*)        */
-    unsigned       rsz, tsz;            /* ihre Groesse                    */
-    unsigned       rcnt, tcnt;          /* Byte bis zum grossen Ring       */
-    unsigned       wmax;                /* Fenster, das ohne Verlust geht  */
+    unsigned long  rsz, tsz;            /* ihre Groesse                    */
+    unsigned long  rcnt, tcnt;          /* Byte bis zum groesseren Ring    */
+    unsigned long  wmax;                /* Fenster, das ohne Verlust geht  */
     unsigned long  adv;                 /* rechter Rand, zuletzt gemeldet  */
     unsigned long  oo_s, oo_e;          /* hinter einer Luecke schon da    */
 } sk[NSOCK];
@@ -296,14 +348,15 @@ static int ring_put(struct sock *s, const unsigned char __far *src16, unsigned s
     if (s->rh + r > BLK) {              /* ans Ende passt es nicht        */
         if (s->ru + (BLK - s->rh) + r > BLK)
             return -1;
-        *(unsigned __far *)(b + s->rh) = 0xFFFF;
+        *(unsigned __far *)(b + (unsigned)s->rh) = 0xFFFF;
         s->ru += BLK - s->rh;
         s->rh = 0;
     }
-    *(unsigned __far *)(b + s->rh) = n;
-    cpy(b + s->rh + 2, src16, 16);
-    *(unsigned __far *)(b + s->rh + 18) = sport;
-    cpy(b + s->rh + 20, data, n);
+    b += (unsigned)s->rh;
+    *(unsigned __far *)b = n;
+    cpy(b + 2, src16, 16);
+    *(unsigned __far *)(b + 18) = sport;
+    cpy(b + 20, data, n);
     s->rh += r;
     if (s->rh == BLK)
         s->rh = 0;
@@ -316,7 +369,7 @@ static int ring_peek(struct sock *s)
 {
     if (!s->ru)
         return -1;
-    if (*(unsigned __far *)(BP(s->rb) + s->rt) == 0xFFFF) {
+    if (*(unsigned __far *)(BP(s->rb) + (unsigned)s->rt) == 0xFFFF) {
         s->ru -= BLK - s->rt;
         s->rt = 0;
         if (!s->ru)
@@ -327,7 +380,7 @@ static int ring_peek(struct sock *s)
 
 static void ring_drop(struct sock *s)
 {
-    unsigned n = *(unsigned __far *)(BP(s->rb) + s->rt);
+    unsigned n = *(unsigned __far *)(BP(s->rb) + (unsigned)s->rt);
     unsigned r = (20 + n + 1) & ~1u;
     s->rt += r;
     if (s->rt >= BLK)
@@ -730,6 +783,7 @@ static void sk_free(int i)
     if (s->type == SOCK_STREAM) {
         blk_put(s->tb);
         big_put(i);
+        hu_put(i);
     }
     s->used = 0;
     if (i == cap_s) {
@@ -1187,8 +1241,8 @@ static unsigned sk_list(struct net_call __far *c)
             cpy(u->laddr, a, 16);
     }
     cpy(u->prog, s->prog, 13);
-    u->rq = s->ru;
-    u->sq = s->type == SOCK_STREAM ? s->tq : 0;
+    u->rq = s->ru > 0xFFFFUL ? 0xFFFF : (unsigned)s->ru;
+    u->sq = s->type != SOCK_STREAM ? 0 : s->tq > 0xFFFFUL ? 0xFFFF : (unsigned)s->tq;
     return 0;
 }
 

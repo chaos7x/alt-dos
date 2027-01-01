@@ -1905,7 +1905,7 @@ WGET, Kopie von N: nach N:, Abbruch der TCP-Verbindung mitten im Kopieren
 (verbindet neu, Datei gleich). Die Änderung in `E1000.SYS` ist nur in QEMU
 geprüft (86Box hat keine solche Karte), VMware selbst noch nicht.
 
-Schreiben: nächster Abschnitt.
+Schreiben: nächster Abschnitt; große Fenster ab 16 MB: der übernächste.
 
 ## Schreiben auf Netzlaufwerke: Schreiben voraus (6.10, 01.01.2027)
 
@@ -1948,6 +1948,54 @@ Platz, erst beim Schließen) und Server plötzlich weg – jedes Mal Fehler stat
 „1 Datei(en) kopiert“; dreimal die Verbindung mitten im Kopieren getrennt,
 verschlüsselte Freigabe, XCOPY mit 168 Dateien, MOVE, `>` und `>>`, COPY von N:
 nach N: und aus der DOS-Box – alles gleich.
+
+## Netzlaufwerke an schnellen Leitungen (6.10, 01.01.2027)
+
+Vorbild Linux: Dort liest SMB3 bis zu 4 MB je Auftrag, und das Empfangsfenster
+wächst von 128 KB bis 32 MB. Übernommen ist das Verfahren in einer Größe, die zum
+16-Bit-System passt, und nur, wo der Speicher da ist.
+
+- **Fensterskalierung** (RFC 7323, `snd_win`, `opt_ws` in `net/tcp.h`): ab 16 MB
+  verfügbarem Speicher (`HU_KB`) bietet TCPIP.SYS den Faktor 8 an. Lehnt die
+  Gegenseite ab, bleibt es bei höchstens 64 KB.
+- **Große Ringe** (`hu_get` in `net/sock.h`): zwei Verbindungen zugleich bekommen
+  256 KB Empfang und 128 KB Senden aus 64-KB-Segmenten, weitere wie bisher 48 und
+  16 KB. Der Sendering wird auch getauscht, wenn noch Daten darin warten
+  (`tx_grow`); bei fortlaufendem Senden wird er nie leer.
+- **Zwölf statt drei Aufträge** zu 16 KB unterwegs, lesend und schreibend
+  (`RA_N`, `ra_max` in `SMBCLI`), ab 32 MB Arbeitsspeicher.
+- **Weniger Arbeit je Paket**: Prüfsumme und Kopieren mit 32-Bit-Befehlen
+  (`sum16`, `move4`; ohne `CPU386` 16 Bit). ACKs erst am Ende eines Schubs oder
+  nach 14 Segmenten (`tcp_acks`).
+- **Rahmenring** 80 Plätze (38 + 42) ab 16 MB, 38 ab 8 MB, darunter 16. Die vier
+  auf ARP wartenden Rahmen liegen dahinter statt im Datensegment des Treibers,
+  das sonst über 64 KB gewachsen wäre.
+- **E1000.SYS**: 48 Empfangspuffer ab 16 MB, sonst 24; freie Plätze meldet der
+  Treiber zu acht, und die Karte unterbricht höchstens 10.000-mal je Sekunde. In
+  einer VM kostet jeder Registerzugriff mehr als das Kopieren des Pakets.
+
+| QEMU ohne KVM, E1000, 20 MB, 128 MB RAM | lesen vorher | lesen jetzt | schreiben jetzt |
+|---|---|---|---|
+| ohne Laufzeit | 5,0 s | 4,8 s | 6,9 s |
+| 4 ms Laufzeit | nicht gemessen | 5,0 s | 6,7 s |
+| 20 ms Laufzeit | 18,7 s | 6,2 s | 7,1 s |
+
+Die Laufzeit spielt kaum noch eine Rolle. Was bleibt, ist Rechenzeit, zum größten
+Teil die Signatur der SMB-Pakete (AES-CMAC in `SMBCLI`), und das Schreiben auf die
+Platte in Stücken von 8 KB. Größere Stücke kann keine der Plattenschnittstellen
+(16 Sektoren je Auftrag), das ist bewusst nicht angefasst.
+
+Geprüft in QEMU, Dateien jeweils Byte für Byte gleich: 1 % Verlust, sieben
+Abbrüche der Verbindung auf einer verschlüsselten Freigabe, Server voll (auch mit
+falsch gemeldetem Platz), Server endgültig weg (COPY meldet keinen Erfolg, die Zeile „Schreibfehler“
+erscheint), 4, 12, 16, 64 und 128 MB RAM, RTL8139, PCnet, 82574L, eingehende
+Verbindung mit Skalierung. 86Box: P3B-F mit RTL8139, 3 MB lesen und schreiben je
+1,5 s; 386DX/40 mit 4 MB und NE2000, 1 MB je 14,5 s, beides wie vorher. VMware
+selbst ist noch nicht geprüft.
+
+Dabei behoben: Die Startmeldung der Netzkartentreiber passte mit `/NOIRQ` nicht in
+ihren Puffer (`line` in `nethull.h`, `nethullp.h`, `rtl8139.c`, `e100.c`) und
+überschrieb, was dahinter lag.
 
 ## Verlauf aus CLAUDE.md
 

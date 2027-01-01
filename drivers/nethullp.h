@@ -65,7 +65,7 @@ static int ifc = -1;
 static struct net_reg reg;
 static struct net_pkt rp;               /* DS, nicht Stapel (SS != DS)     */
 static struct net_stats st;
-static char line[110];
+static char line[160];
 static const char *kind = NET_WATCH;
 
 static unsigned irq_off(void);

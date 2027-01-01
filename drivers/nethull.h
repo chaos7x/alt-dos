@@ -53,7 +53,7 @@ static unsigned irq_on;
 static struct net_reg reg;
 static struct net_pkt rp;               /* DS, nicht Stapel (SS != DS)     */
 static struct net_stats st;
-static char line[100];
+static char line[160];                  /* 100 liefen mit /NOIRQ ueber      */
 
 static unsigned irq_off(void);
 #pragma aux irq_off = "pushf" "pop ax" "cli" __value [__ax];
