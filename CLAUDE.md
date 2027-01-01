@@ -2431,6 +2431,8 @@ Laufwerk ist kein fehlender Treiber (`read_cfg` in `apps/task_devmgr.c`), `SETUP
   `USBSTOR.SYS` mit 32 KB (braucht (413)) geht an heiklen Geräten auf 16 Sektoren zurück.
 (417) 01.01.2027 (main 91d5000b) – `FORMAT` ohne `/Q`, `CHKDSK /R`: `dasd_read` in cdra.c liest ein ganzes Laufwerk voraus (braucht (413)),
   nach einem Fehler in dem Stück nur noch einzeln (`bad_dev` in `hd_ra`). Prüfung `tests/durchsicht/platte/format.sh`.
+(418) 01.01.2027 (main f17fb625) – **Fehlerbehebungen in TCPIP.SYS** (Längenprüfung ohne Überlauf, Bruchstücke, unmögliche ACKs,
+  zweites FIN, Nachlauf begrenzt), auch für 5.9.1: betrifft 5.8, 5.9 und 5.x gleich; `net/` einzeln übernehmen, SACK-Teile gibt es hier nicht.
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
