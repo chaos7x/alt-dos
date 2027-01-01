@@ -2015,8 +2015,8 @@ nur halb belegt war. Ursachen und Abhilfe:
   Laufzeit höchstens 10 bis 19 MB/s. Jetzt ab 64 MB Speicher für die erste große
   Verbindung 60 Aufträge, 1 MB Empfangs- und 512 KB Sendering (`RA_N`, `WB_N`, `HU_N`,
   `HU_M`; Maßstab `RWS` 5; bis Build 3552 die Hälfte). Drei weitere Verbindungen
-  bekommen 256 und 128 KB (`NHUGE`, vorher nur eine), und Kernelsegmente gibt es jetzt 96
-  statt 64 (`NKSEG`): Waren sie aufgebraucht, blieb ein drittes Netzlaufwerk bei 4 KB
+  bekommen 256 und 128 KB (`NHUGE`, vorher nur eine), und Kernelsegmente gab es damit 96
+  statt 64 (`NKSEG`, inzwischen 160): Waren sie aufgebraucht, blieb ein drittes Netzlaufwerk bei 4 KB
   Puffer und brauchte Minuten für 193 MB, und Programme starteten nicht mehr. Liegt ein
   Stück lange, bevor es gebraucht wird (Filme lesen langsam), liest `SMBCLI` weniger
   weit voraus (`ra_cap`), sonst würde es nach 2 s (`RA_OLD`) verworfen.
@@ -2133,7 +2133,13 @@ FM und der Datei-Manager der Oberfläche zeigen „> 4 GB“.
   48 KB Fenster und 16 KB Sendepuffer. In QEMU nachgestellt (alle Plätze belegt: 64 MB lesen
   9,3 statt 4,4 s, `rcvbuf` 49.152 statt 1.048.576). Jetzt 160 Plätze (`NKSEG`), mit derselben
   Belegung bleiben 54 frei. Nachsehen: `P:\KSEG` (letzte Zeile „frei“) und `rcvbuf` in
-  `P:\NET\TCPINFO`. In Fusion noch nachzumessen. Rahmen, für die die
+  `P:\NET\TCPINFO`. In Fusion bestätigt: Build 3580 hatte 0 von 96 frei, Build 3582 60 von
+  160. Damit (WLAN, 193 MB) lesen nach NUL 5,5–5,7 s (CPU 20–24 %), nach C: 7,2 s, schreiben
+  5,5–6,2 s (CPU 52–66 %), Dateien gleich. Lesen also wie `E1000.SYS`, Schreiben langsamer
+  als damit (4,2 s).
+  Offen, für die 6.10 zurückgestellt: beim Lesen gehen je Lauf noch 1 bis 19 Rahmen ohne
+  Puffer verloren (`drop`), beim Schreiben gibt es 20 bis 1.393 Wiederholungen, mit
+  `E1000.SYS` keine. Die Ursache ist nicht untersucht, das WLAN nicht ausgeschlossen. Rahmen, für die die
   Karte keinen Puffer hatte, zählt `P:\NET\DEV` jetzt wie Linux unter `drop` statt `errs`
   (alle Treiber auf `nethull.h`).
 - **Signatur und Verschlüsselung**: `apps/crypt386.asm` nimmt AES-NI und PCLMULQDQ,
