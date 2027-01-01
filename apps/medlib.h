@@ -16,7 +16,7 @@
 #define MD_NBUF     3                   /* Bilder: eins sichtbar, zwei voraus;
                                            sehr grosse nur zwei (nbuf)       */
 #define MD_NSEL     320                 /* Segmente aller Bilder             */
-#define MD_NCH      32                  /* Bloecke zu 32 KB je Warteschlange */
+#define MD_NCH      64                  /* Bloecke zu 32 KB je Warteschlange */
 #define MD_NRING    16
 
 /* Bild im Format des Bildschirms: Zeilen von oben, je rps in einem gemeinsamen

@@ -59,7 +59,8 @@ struct trk {
 struct st {
     u32 end;
     u16 ntrk, vt;
-    u8  cur, frag, cflags, rsv;
+    u8  cur, frag, cflags, rsv, lead;
+    u32 run;                            /* Bild am Stueck seit dem letzten Ton */
     u32 pay, left;
     u32 frag0;                          /* erstes moof                       */
     struct trk t[NTRK];
@@ -1100,14 +1101,57 @@ static int r_track(S *s, struct rdr_req RD_FAR *r)
     return RDR_OK;
 }
 
+/* Zeit der Spur fuer die Reihenfolge. Liegt viel Bild am Stueck in der Datei,
+   ehe wieder Ton kommt (Chunks von einer Sekunde sind ueblich, bei HD ueber 1 MB),
+   geht der Ton zwei Sekunden voraus: sonst muss erst der ganze Bild-Chunk in
+   die Warteschlange passen, und der Ton dahinter kommt zu spaet.
+   Einmal gesehen, bleibt es dabei (lead): an den Chunkgrenzen liegen sie nah
+   beieinander */
+#define LEAD    2000                    /* ms                                */
+#define FARGAP  0x20000UL               /* Byte                              */
+static u32 order(S *s, T *t)
+{
+    u32 m = ms(t);
+    /* PCM ueber 192 KB/s fuellte seine Warteschlange allein */
+    if (s->lead && t->kind == RK_AUDIO &&
+        (!t->per || t->rsv || !t->tdelta || muldiv(t->per, t->scale, t->tdelta) < 0x30000UL))
+        return m > LEAD ? m - LEAD : 0;
+    return m;
+}
+
+/* Bild gegen die Uhr der Wiedergabe (now, ms): ist es schon zu spaet, weiter
+   beim ersten I-Bild, das fruehestens in einer Sekunde dran ist. Sonst laese ein zu langsames Netz Bilder, die keiner mehr sieht, und der
+   Ton setzte nach jedem Chunk aus */
+static void late(S *s, u32 now)
+{
+    T *t;
+    unsigned i, k;
+    for (i = 0; i < s->ntrk; i++) {
+        t = &s->t[i];
+        if (t->kind != RK_VIDEO || !t->live)
+            continue;
+        if (ms(t) + 200 >= now)
+            continue;
+        for (k = 0; t->live && k < 3000; k++) {
+            adv(s, t, 1);
+            if (t->live && ms(t) >= now + 1000 && (t->key || peek(s, t)))
+                break;
+        }
+        s->cur = 0xFF;
+    }
+}
+
 static void r_next(S *s, struct rdr_req RD_FAR *r)
 {
     T *t;
     u32 k, best, m;
     unsigned i, n;
     s32 v;
+again:
     r->len = r->pflags = 0;
     if (!s->left) {
+        if (r->size >= sizeof(*r) && r->now)
+            late(s, r->now);
         /* bei der Spur bleiben, solange ihr Chunk reicht und sie nicht mehr als
            eine Sekunde voraus ist; sonst die, die am weitesten zurueck ist */
         best = NONE;
@@ -1115,8 +1159,8 @@ static void r_next(S *s, struct rdr_req RD_FAR *r)
         for (i = 0; i < s->ntrk; i++) {
             if (!s->t[i].live || (r->mask && !(r->mask >> i & 1)))
                 continue;
-            m = ms(&s->t[i]);
-            if (m < best) {
+            m = order(s, &s->t[i]);
+            if (m < best || (m == best && s->t[i].kind == RK_AUDIO)) {
                 best = m;
                 n = i;
             }
@@ -1127,7 +1171,7 @@ static void r_next(S *s, struct rdr_req RD_FAR *r)
         }
         if (s->cur != 0xFF) {
             t = &s->t[s->cur];
-            if (t->live && !s->rsv && ms(t) < best + 1000 && (!r->mask || r->mask >> s->cur & 1))
+            if (t->live && !s->rsv && order(s, t) < best + (s->lead && t->kind == RK_VIDEO ? 1 : 1000) && (!r->mask || r->mask >> s->cur & 1))
                 n = s->cur;
         }
         s->cur = (u8)n;
@@ -1150,6 +1194,9 @@ static void r_next(S *s, struct rdr_req RD_FAR *r)
             m = MUL(k, t->per);
         }
         s->left = m;
+        s->run = t->kind == RK_VIDEO ? s->run + m : 0;
+        if (s->run > FARGAP)
+            s->lead = 1;
         i = (unsigned)t->chunk;
         if (t->rsv) {                   /* nach Werten gezaehlt              */
             t->n += k;
@@ -1174,12 +1221,11 @@ static void r_next(S *s, struct rdr_req RD_FAR *r)
     if (s->left < n)
         n = (unsigned)s->left;
     n = rdf(s, s->pay, r->buf, n);
-    if (!n) {                           /* abgeschnitten                     */
+    if (!n) {                           /* abgeschnitten: nur diese Spur ist
+                                           zu Ende, sie kann voraus sein     */
         s->left = 0;
-        for (i = 0; i < s->ntrk; i++)
-            s->t[i].live = 0;
-        r->pflags = CP_LAST;
-        return;
+        s->t[s->cur].live = 0;
+        goto again;
     }
     s->pay += n;
     s->left -= n;
@@ -1325,7 +1371,7 @@ static int r_seek(S *s, struct rdr_req RD_FAR *r)
         if (i == k)
             continue;
         t = &s->t[i];
-        x = (s32)muldiv(w, t->scale, 1000) - t->shift;
+        x = (s32)(muldiv(w, t->scale, 1000) - (u32)t->shift);
         t_seek(s, t, x < 0 ? 0 : (u32)x);
     }
     return RDR_OK;

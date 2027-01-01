@@ -283,6 +283,41 @@ Netzlaufwerk kostet jeder einen ganzen Hin- und Rückweg: bei etwa 6 ms fehlten
 von 42 s Ton 19 s, jetzt nichts mehr (86Box, Pentium II 233, Video-CD-Film,
 signiertes SMB).
 
+### Der Ton geht vor
+
+MP4-Dateien legen Bild und Ton oft sekundenweise hintereinander ab. Bei HD ist
+ein solches Stück Bild über 1 MB groß; bis es in der Warteschlange ist, kam der
+Ton dahinter zu spät oder galt sogar als zu Ende. Seit 01.01.2027:
+
+- Der Vorrat für Bilder fasst 2 MB statt 1 MB, ab 640×480 werden 1,5 MB
+  vorausgelesen.
+- `MP4.RDR` merkt, wenn mehr als 128 KB Bild am Stück kommen, und liest den Ton
+  dann zwei Sekunden voraus (`order`).
+- Die Bibliothek nennt dem Leser die Stelle der Wiedergabe (`now` in `struct
+  rdr_req`). Liefert das Laufwerk weniger, als der Film braucht, lässt `MP4.RDR`
+  Bilder bis zu einem I-Bild aus, das noch rechtzeitig kommt (`late`). Der Film
+  steht dann kurz, der Ton läuft durch.
+- Kommt der Dekoder nicht nach, der Vorrat ist voll und der Ton geht aus,
+  lässt die Bibliothek bis zum nächsten I-Bild weg (`keyskip`).
+
+QEMU, MPEG-4 mit AAC, Ton in der Aufnahme gemessen: 9 und 14 Mbit/s von der
+Platte hörten vorher nach 1,4 s auf, jetzt läuft der Ton bis zum Ende. 3 Mbit/s
+in Stücken von einer Sekunde von einem gebremsten Netzlaufwerk (SMB, rund 250
+KB/s): vorher 29 Tonlücken von rund 0,8 s, eine je Sekunde, jetzt keine.
+Grenze: Liegen Bild und Ton fein verschachtelt, hilft das Auslassen nicht, weil
+der Ton nur mit dem Bild zusammen vom Laufwerk kommt; ist es zu langsam, setzt
+der Ton weiter aus. Die anderen Dateileser kennen `now` noch nicht.
+
+### Vollbild
+
+Ausgelassene Bilder beim Wechsel zwischen Fenster und Vollbild kommen fast alle
+aus dem Vollbild selbst, das Umschalten kostet ein bis drei (86Box, Pentium
+II/233, Millennium II, 1152×864 in True Color, Video-CD-Film): ein Bild zu
+zeichnen dauerte 65 ms. Seit 01.01.2027 gehen die gestreckten Zeilen gleich auf
+die Karte statt erst alle in den Schatten (`vid_out` in `gui/gdi.c`, nur wenn
+die Karte maßgeblich ist und `DDI_ROWS` kann); in gut 4 s Vollbild fehlen 50
+statt 71 Bilder.
+
 ## Prüfung
 
 `tests/codec/video.sh` (Linux, `gcc -m32`, ffmpeg) erzeugt Filme und prüft den

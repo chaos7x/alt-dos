@@ -274,6 +274,7 @@ static void reader(void)
         m->rq.bufsize = RD_MINBUF;
         m->rq.mask = (v ? 1UL << m->vno : 0) | (a ? 1UL << m->ano : 0);
         m->rq.pflags = 0;
+        m->rq.now = v && a && m->sound && m->vready ? now(m) : 0;
         rcall(m, RD_NEXT);
         if (!m->rq.len)
             break;
@@ -302,6 +303,32 @@ static unsigned vcall(struct md *m, unsigned fn)
     VREQ(m)->size = sizeof(struct codec_vreq);
     VREQ(m)->work = m->va.work;
     return cbx_run(&m->va, fn);
+}
+/* Der Bildvorrat ist fast voll und der Ton geht aus: Die Dekodierung kommt
+   nicht nach, und solange liest niemand weiter. Dann bis zum naechsten I-Bild
+   weglassen, sonst gaelte der Ton als zu Ende (reader). Der Leser schreibt
+   nebenher, darum erst nur nachsehen */
+static void keyskip(struct md *m)
+{
+    struct md_q *q = &m->vq;
+    unsigned char r = q->r;
+    unsigned off = q->off, n = 0;
+    struct rec __far *p;
+    for (;;) {
+        if (off >= q->fill[r]) {
+            if (r == q->w)
+                return;
+            off = 0;
+            r = (unsigned char)((r + 1) & (MD_NCH - 1));
+            continue;
+        }
+        p = (struct rec __far *)MK_FP(q->seg[r], off);
+        if (n++ && (p->flags & (CP_KEY | CP_START)) == (CP_KEY | CP_START))
+            break;
+        off += sizeof(struct rec) + ((p->len + 1) & ~1U);
+    }
+    q->off = off;
+    q->r = r;
 }
 /* naechstes Stueck geben: 0 = gerade keins da */
 static int feed(struct md *m, unsigned *part)
@@ -411,6 +438,9 @@ static void video(void)
         VREQ(m)->opt = opt;
         rc = vcall(m, CX_VDECODE);
         if (rc == CR_MORE) {
+            if (!part && m->sound && !m->aend && q_kb(&m->vq) > MD_NCH * 24 &&
+                q_kb(&m->aq) < 4)
+                keyskip(m);
             if (!feed(m, &part))
                 DosSleep(10);
             continue;
@@ -937,7 +967,7 @@ static unsigned pic_new(struct md *m)
     m->pic.fmt = m->fmt;
     m->pic.cur = 0;
     m->pic.nbuf = m->pic.nseg <= MD_NSEL / MD_NBUF ? MD_NBUF : 2;
-    m->vkb = (unsigned long)m->vt.width * m->vt.height > 640UL * 480 ? 640 : 128;
+    m->vkb = (unsigned long)m->vt.width * m->vt.height > 640UL * 480 ? 1536 : 128;
     for (b = 0; b < m->pic.nbuf; b++)
         for (s = y = 0; s < m->pic.nseg; s++, y += m->pic.rps) {
             k = h - y > m->pic.rps ? m->pic.rps : h - y;
