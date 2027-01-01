@@ -2073,7 +2073,20 @@ FM und der Datei-Manager der Oberfläche zeigen „> 4 GB“.
   In QEMU ohne KVM, ohne Laufzeit: 20 MB schreiben 1,9 statt 3,2 s, Meldungen an die
   Karte auf ein Viertel, Zeitgeber auf ein Zehntel; 64 MB lesen bei 10 ms Laufzeit 4,5 statt
   5,8 s. Mit 0,3 % Verlust unverändert. In 86Box P3B-F mit RTL8139 und 386DX/40 mit NE2000
-  wie vorher. VMware ist noch nicht nachgemessen.
+  wie vorher.
+
+  In VMware Fusion am Gigabit-Kabel (193 MB, unsigniert, je drei Läufe, CPU-Anteil dahinter):
+
+  | | Build 3550 | Build 3554 |
+  |---|---|---|
+  | schreiben | 18,3–19,0 s, 88–90 % | 7,4–7,5 s (26 MB/s), 86–89 % |
+  | lesen nach NUL | 7,0–7,4 s, 85–93 % | 5,3 s (37 MB/s), 85–94 % |
+  | lesen auf die Platte | 14,5–17,8 s, 83–85 % | 9,0–9,2 s (21 MB/s), 68–71 % |
+  | Platte nach NUL (ein Lauf) | 6,0 s, 41 % | 2,4 s (82 MB/s), 38 % |
+
+  Lesen auf die Platte wartet jetzt vermutlich auf die Platte: rechnerisch ein Interrupt
+  je 8 KB (höchstens 16 Sektoren je Auftrag). WLAN und signierte Laufwerke sind mit
+  Build 3554 noch nicht gemessen.
 - **Signatur und Verschlüsselung**: `apps/crypt386.asm` nimmt AES-NI und PCLMULQDQ,
   wenn die CPU sie hat (`docs/KERNEL.md`). Davor ging ein Drittel der Zeit in AES.
 - **Zugriffe auf die Karte**: Jeder Registerzugriff verlässt die VM (rund 30 µs).
