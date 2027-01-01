@@ -1256,7 +1256,7 @@ static unsigned vsize(struct md *m)
     m->rq.pos = 0;
     rcall(m, RD_SEEK);
     vcall(m, CX_VFLUSH);
-    return m->vt.width && m->vt.width <= 4096 && m->vt.height <= 4096 ? 0 : MDE_SIZE;
+    return m->vt.width && m->vt.height && m->vt.width <= 4096 && m->vt.height <= 4096 ? 0 : MDE_SIZE;
 }
 unsigned md_open(struct md *m, const char *path)
 {
@@ -1339,7 +1339,7 @@ unsigned md_open(struct md *m, const char *path)
                     m->vt.anum = t.aden;
                     m->vt.aden = t.anum;
                 }
-                if (!m->verr && !t.width)
+                if (!m->verr && (!t.width || !t.height))
                     m->verr = vsize(m);
                 if (!m->verr)
                     m->verr = pic_new(m);

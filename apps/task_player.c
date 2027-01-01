@@ -1072,11 +1072,15 @@ static void tick(void)
     static unsigned long wasf;
     POINT p;
     if (open_) {
-        unsigned s = md_poll(&med);
-        if (s == MDS_END && was == MDS_PLAY) {
-            if (med.err == MDE_NOAUD || med.err == MDE_NOCD)
-                err_box(med.err);
-            else if (loop_)
+        unsigned s = md_poll(&med), e = med.err;
+        unsigned char w = was;
+        was = (unsigned char)s;         /* die Meldung unten laesst tick weiterlaufen */
+        if (s == MDS_END) {
+            med.err = 0;                /* nur einmal melden                 */
+            if (e == MDE_NOAUD || e == MDE_NOCD) {
+                update();
+                err_box(e);
+            } else if (loop_ && w == MDS_PLAY)
                 md_play(&med);
         }
         if (med.item != item_) {        /* die CD ist in der naechsten Spur  */
@@ -1085,7 +1089,7 @@ static void tick(void)
             GuiInvalidateRect(hpic, 0, 0);
             GuiInvalidateRect(hbar, 0, 0);
         }
-        if (med.state != was)
+        if (med.state != w)
             update();
         else if ((s == MDS_PLAY || med.cur != wasf) && !drag_)
             bar(B_TRACK | B_TIME);      /* angehalten: Einzelbild kam an     */
