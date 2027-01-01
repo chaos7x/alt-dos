@@ -94,6 +94,7 @@ teilen sich Zwischendateien).
 | `box/gwin.sh NAME` | Grafik der DOS-Box im Fenster (13h, CGA) bei 16, 256 und 65.536 Farben, Vollbild hin und zurück, Maus, EGA; Farbtabellen gegen das Video-BIOS | QEMU, Bilder ansehen |
 | `box/boxbios.sh` | BIOS-Dienste der DOS-Box (Cursor, INT 10h/13h/16h) | 86Box |
 | `box/dos.sh` | DOS-Aufrufe, DPMI und VGA-Register nach einem Sitzungswechsel in der DOS-Box | QEMU, mit Anzeige und Maschine 86Box |
+| `box/gton.asm`, `ton/luecke.py` | Ton neben laufender Grafik: Balken in 13h und ein Sinus über die Sound Blaster, 10 s, im Vollbild oder mit `GUI C:\DOS\CONHOST.EXE C:\GTON.COM` im Fenster; Bilder und Interrupts in `C:\GTON.TXT`, `luecke.py` nennt Sprünge in der Aufnahme (braucht `pulseaudio` wie `ton/start.sh`) | 86Box |
 | `ton/mksf2.py`, `ton/mpu.asm` | Klangbank `BANK.SF2` und `BANK.MID` erzeugen, MIDI aus der DOS-Box; mit `MEHR=` und `ZEILE=` an `ton/start.sh` | 86Box |
 | `box/voll.sh NAME` | mehrere DOS-Boxen füllen gleichzeitig ihren ganzen Speicher, 2 und 4 MB, mit und ohne Auslagerungsdatei; `HAELT=50`: vier Boxen mit 2 MB dürfen langsam sein, aber nie stehen (gegenseitiges Warten beim Auslagern, 6.9) | QEMU |
 | `box/es08.sh` | Start von FAT16, FAT32 und HPFS mit einem BIOS, das bei INT 13h/08h ES:DI verändert | QEMU, Bilder ansehen |

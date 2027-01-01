@@ -2232,3 +2232,8 @@ QEMU mit 16, 256 und 65.536 Farben, zwei Fenster mit Grafik zugleich, Minimieren
 Schließen, Vollbild hin und zurück. 86Box: 386DX/40 mit 4 MB und ET4000AX (16
 Farben; laufender Balken 60 Bilder je Sekunde im Programm, jedes Bild ganz neu
 39), P3B-F mit Trio3D/2X (65.536 Farben, 70 Bilder je Sekunde = Strahlrücklauf).
+Ton dazu (`box/gton.asm`, Testlauf am 01.01.2027, 86Box mit SB16 und AWE32): Auf dem
+P3B-F spielt er im Fenster und im Vollbild ohne Lücke, auf dem 386DX/40 (4 MB, 44
+Bilder je Sekunde im Fenster) knackt er nur in den ersten Sekunden nach dem Öffnen.
+Unter Last (rechnendes Programm und XCOPY daneben) geht kein Interrupt verloren, beim
+Kopieren knackt es vereinzelt.
