@@ -27,7 +27,7 @@ Versionsnummer nur in der Datei `VERSION` (seit 14.12.2026, wie main;
 build.sh erzeugt `build/atver.h`/`atver.inc`) – Versionstexte nie fest
 schreiben.
 
-## Aktueller Stand: AT-DOS 5.9 fertig (Zweig `5.9`, Release `v5.9`), Weiterarbeit auf `5.x` (5.10, Titel/VER seit 31.12.2026 „5.10“, `FAPI_VERSION` 0564h: Neben zählt * 10)
+## Aktueller Stand: AT-DOS 5.9.1 fertig (Zweig `5.9`, Release `v5.9.1`), Weiterarbeit auf `5.x` (5.10, Titel/VER seit 31.12.2026 „5.10“, `FAPI_VERSION` 0564h: Neben zählt * 10)
 
 AT-DOS 5.6 ist fertig (Entscheidung des Nutzers, 23.12.2026: „Beide
 freigeben“): Release `v5.6`, bleibt unverändert stehen, Text in
@@ -56,12 +56,11 @@ freigeben“, zusammen mit der 6.8.1): Zweig `5.8` = Stand der Freigabe,
 **eingefroren**, Text in `docs/releases/5.8.md`.
 **5.9 ist freigegeben** (entschieden am 31.12.2026): zehn Neuerungen der 6.9
 (`docs/VERSIONEN.md` „5.9“), Zweig `5.9` = Stand der Freigabe, **eingefroren**;
-ein Push dorthin baut das Release `v5.9` neu (`--latest=false`), `v5.8.2` bleibt
-stehen. Korrekturen erst auf `5.x` sammeln, dann auf Wort des Nutzers per
-`cherry-pick -x` als 5.9.1 mit Testfassung. Text in `docs/releases/5.9.md`.
-**Seit 01.01.2027 steht auf `5.9` die 5.9.1 zur Prüfung** (nur Fehlerbehebungen in
-`TCPIP.SYS`): ein Push baut nur `test-5.9.1`, `v5.9` bleibt; Freigabe erst auf Wort
-des Nutzers.
+`v5.8.2` bleibt stehen. Korrekturen erst auf `5.x` sammeln, dann auf Wort des Nutzers per
+`cherry-pick -x` als 5.9.2 mit Testfassung. Text in `docs/releases/5.9.md`.
+**5.9.1 ist freigegeben** (entschieden am 01.01.2027, nur Fehlerbehebungen in
+`TCPIP.SYS`): ein Push auf `5.9` baut `v5.9.1` neu (`--latest=false`), `v5.9` bleibt
+stehen; Weiteres erst auf Wort des Nutzers als 5.9.2.
 **Neues auf `5.x` ist die 5.10**, auch aus der 6.10.
 **5.8.1 ist freigegeben** (entschieden am 31.12.2026, zusammen mit der 6.8.2):
 `v5.8` bleibt stehen.
