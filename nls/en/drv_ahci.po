@@ -45,3 +45,6 @@ msgstr ") at "
 
 msgid "AHCI.SYS: Laufwerk antwortet nicht, Verbindung neu aufgebaut\n"
 msgstr "AHCI.SYS: drive not responding, link re-established\n"
+
+msgid "  AHCI: BIOS gibt den Controller nicht frei, weiter ohne\n"
+msgstr "  AHCI: BIOS keeps the controller, continuing anyway\n"

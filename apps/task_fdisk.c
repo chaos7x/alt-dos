@@ -997,6 +997,13 @@ void main(void)
 
     DosGetArgs(args);
     a = skip(args);
+    if (*a && !same(a, "/STATUS") && !same(a, "/MBR")) {        /* auch /? */
+        puts("Richtet Partitionen auf Festplatten ein (Vollbild).\r\n\r\n"
+             "FDISK [/STATUS | /MBR]\r\n\r\n"
+             "  /STATUS  zeigt die Aufteilung der Festplatten an.\r\n"
+             "  /MBR     erneuert den Startcode der ersten Festplatte.\r\n");
+        DosExit(same(a, "/?") ? 0 : 1);
+    }
     ndisks = count_disks();
     if (!ndisks) {
         puts("Keine Festplatte gefunden.\r\n");

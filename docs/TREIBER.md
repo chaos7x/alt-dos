@@ -2513,6 +2513,32 @@ Frist den Bus zurück.
 acht), DF auch; nach einer Frist COMRESET. Beim Lesen wird die übertragene
 Menge geprüft.
 
+Seit 01.01.2027 (6.10; Linux 6.12 `ahci.c`, AHCI 1.3, nur gelesen):
+- Übergabe vom BIOS über BOHC (AHCI ab 1.2, 10.6.3): benutzt das BIOS den
+  Controller noch selbst (SMM), setzt es nach der Aufforderung ab; der Treiber
+  wartet dafür 50 ms, mit gesetztem BB 2 s. Linux macht das nicht.
+- Steht BSY oder DRQ nach dem Zurücksetzen noch, löscht CLO es, wenn der
+  Controller das kann; der VIA VT8251 gilt schon mit der Signatur als fertig.
+- JMicron und ULi M5288 melden IFS bei gewöhnlichen Fehlern: zählt dort nicht.
+- JMB361 hat nur einen Anschluss, Marvell 6121/6145 zwei bzw. vier (dahinter
+  liegt PATA). Nennt ein Controller vor 1.3 keine oder zu viele Anschlüsse,
+  gilt ihre Zahl aus CAP.
+- Leere Anschlüsse wartet der Treiber gemeinsam ab (100 ms) statt einzeln:
+  VMware meldet 30, der Start dauerte dort 3 s länger.
+- Bewusst nicht übernommen: Intel PCS (PCI 92h), Umschalten der JMicron-
+  Funktionen, Controller in der Klasse RAID (Zugriff an der RAID-Verwaltung
+  vorbei), Reset des ganzen Controllers.
+
+**Platten ohne DMA** (IDE.SYS, seit 01.01.2027, `drivers/chip/atabad.h`):
+einige alte WD Caviar (AC11000H bis AC33100H) und Flash-Karten melden DMA,
+übertragen damit aber falsch oder hängen. Der Treiber erkennt sie am Modell
+(Liste aus Linux 6.12), meldet es beim Start und nimmt PIO, auch mit `/DMA`.
+
+Geprüft in QEMU: AHCI unverändert, dazu ein Testbau mit erzwungenen
+Sonderwegen und je 15 Lese- und Schreibfehlern; IDE mit einer Platte, die sich
+WDC AC31600H nennt. Die Chips und Platten selbst hat kein Emulator: Wirkung auf
+echter Hardware ungeprüft.
+
 **Chipsätze** (IDE.SYS): RZ1000/RZ1001 ohne Vorauslesen (verfälscht sonst
 Daten), VIA 686A/B und 8231 mit berichtigter Busvergabe der Nordbrücke.
 

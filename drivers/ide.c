@@ -44,6 +44,7 @@
 #include "cdaudio.h"
 #define HW_ITEXT
 #include "drivers/chip/ata.h"
+#include "drivers/chip/atabad.h"
 
 #define TMO_RW      3000                /* Lesen/Schreiben: 30 s wie Linux -
                                            Platten korrigieren lange selbst */
@@ -60,7 +61,8 @@ struct unit {
     unsigned char  old;                 /* WD1003: kein IDENTIFY, kein FLUSH */
     unsigned char  dma;                 /* 1 DMA-Modus eingestellt, 2 nur
                                            moeglich (mit /DMA einstellen),
-                                           3 Busmaster benutzen         */
+                                           3 Busmaster benutzen, 4 (beim
+                                           Start) auf der Sperrliste     */
     unsigned char  dmaok;               /* DMA hat schon geklappt        */
 };
 
@@ -562,6 +564,8 @@ atapi:
     u->old = 0;
     u->dma = (unsigned char)(u->d.mode ? 1 :        /* eingestellt (BIOS) */
              u->d.mwdma & 4 || u->d.udma ? 2 : 0);  /* ginge, mit /DMA    */
+    if (u->dma && ata_baddma((unsigned short __far *)id))
+        u->dma = 4;
     u->dmaok = 0;
     bios = 0;
     if (u->d.addr == ATA_CHS && !u->d.geo) {
@@ -1004,6 +1008,14 @@ static void init(void)
         struct unit *u = &unit[i];
         if (!chan[u->ch].a.bm || u->atapi || !u->dma) {
             u->dma = 0;
+            continue;
+        }
+        if (u->dma == 4) {                  /* auch mit /DMA nicht       */
+            u->dma = 0;
+            p = scat(line, "  Einheit ");
+            p = udec(p, (unsigned)i);
+            scat(p, ": Modell mit fehlerhafter DMA, l\x84uft mit PIO\n");
+            dputs(line);
             continue;
         }
         if (u->dma == 2) {                  /* /DMA: Modus selbst einstellen */

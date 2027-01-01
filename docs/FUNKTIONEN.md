@@ -2015,7 +2015,7 @@ Weiterarbeit der 286-Linie (freigegeben: `5.0` bis `5.8.2`, neueste: `v5.8.2`).
   (`X:\TEMP` auf dem Startlaufwerk, beim Start von Diskette `C:\TEMP`,
   wenn es C: gibt; `SET TEMP=` in CONFIG.SYS geht vor). `CMD /P` legt
   das Verzeichnis beim Start an
-- `FDISK [/STATUS] [/MBR]` wie MS-DOS 5/6: primäre und erweiterte
+- `FDISK [/STATUS | /MBR | /?]` wie MS-DOS 5/6: primäre und erweiterte
   Partitionen, logische Laufwerke, aktive Partition, löschen, anzeigen;
   beim Erstellen Wahl FAT/FAT32/HPFS, HPFS-Partitionen erscheinen als
   „PRI HPFS“ mit Bezeichnung und Buchstaben;

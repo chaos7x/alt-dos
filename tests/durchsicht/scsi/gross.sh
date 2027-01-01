@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # gross.sh NAME TREIBER [MB] : grosse Auftraege am SCSI-Controller der VM
-# (MPTSCSI, PVSCSI, MEGASAS, VIOSCSI) oder an IDE (OPT=/NODMA: PIO): zwei Kopien gleichzeitig zwischen FAT16
+# (MPTSCSI, PVSCSI, MEGASAS, VIOSCSI), an AHCI oder IDE (OPT=/NODMA: PIO; SYS=datei: dieser Treiber): zwei Kopien gleichzeitig zwischen FAT16
 # und HPFS, dazu Lese- und Schreibfehler, die je dreimal kommen - so oft, wie
 # der Treiber es versucht. Danach muss der Kernel einzeln zum Ziel kommen;
 # verglichen werden alle Dateien, geprueft beide Dateisysteme.
@@ -8,6 +8,7 @@
 case $DR in MPTSCSI) C=mptsas1068 ;; VIOSCSI) C=virtio-scsi-pci ;; *) C=${DR,,} ;; esac
 DEV="-device $C -device scsi-hd,drive=d0,scsi-id=0 -device scsi-hd,drive=d1,scsi-id=1"
 [ $DR = IDE ] && DEV="-device ide-hd,drive=d0,bus=ide.1,unit=0 -device ide-hd,drive=d1,bus=ide.1,unit=1"
+[ $DR = AHCI ] && DEV="-device ich9-ahci,id=a -device ide-hd,drive=d0,bus=a.0 -device ide-hd,drive=d1,bus=a.3"
 cd "$(mktemp -d "$PWD/g_$N.XXXX")" || exit 1; pwd; mkdir q q/Q
 cp --sparse=always $BAUM/build/atdos-hd.img hd.img; I=hd.img@@32256
 head -c 24000123 /dev/urandom > q/G1.BIN; for i in 1 2 3 4 5 6; do head -c $((3000000+i*777)) /dev/urandom > q/Q/F$i.BIN; done
@@ -29,6 +30,7 @@ for t,a in (('read',(3000,9000,20001,40002,60003)),('write',(90001,95002,100003,
     for s in a:
         for k in range(3): print('[inject-error]\nevent = "none"\niotype = "%s"\nerrno = "5"\nsector = "%d"\nonce = "on"\n'%(t,s))
 P
+[ -n "$SYS" ] && mcopy -o -i $I "$SYS" ::/DOS/SYSTEM/$DR.SYS
 mmd -i $I ::/O; mtype -i $I ::/CONFIG.SYS | grep -v -i "^\(REM \)\?[A-Z]*=$DR" | sed 's/^REM IFS=HPFS/IFS=HPFS/' > cfg
 printf "BASEDEV=$DR.SYS $OPT\r\n" >> cfg; mcopy -o -i $I cfg ::/CONFIG.SYS
 printf '%s\r\n' '@ECHO OFF' 'COPY D:\G1.BIN E:\ > C:\O\C1.TXT' 'MD E:\Q' 'ECHO x > C:\O\A' \

@@ -734,6 +734,14 @@ QEMU, Zahl der Aufträge):
 Build 3558 dabei nicht langsamer als der Stand davor, und auf HPFS schickt FC in
 beiden gleich viele, gleich große Aufträge.
 
+Nachgemessen in Fusion mit Build 3562 (HPFS, 193 MB, MPTSCSI, in Klammern Build
+3558): C: nach NUL 1,7–2,1 s (2,0–2,2) mit 6.080 Interrupts (11.950), C: nach C:
+4,1–5,0 s (4,5–4,7) mit 12.300–12.500 (18.900), `FC /B` 3,8–4,0 s (8,9–9,0) mit
+12.000 (94.000). `AHCI.SYS` (AHCI 1.3): C: nach SATA 4,2–5,1 s, zurück
+4,8–5,4 s, SATA nach NUL 2,4–2,8 s, rund 6.000 Interrupts, also 32 KB je
+Auftrag. Sieben Kopien gleich, auch nach einem Kaltstart, CHKDSK ohne Fehler.
+`FORMAT` ohne `/Q` prüft weiter in 4-KB-Stücken.
+
 **IDE.SYS** (01.01.2027), DMA und PIO. Gemessen in 86Box mit
 `tests/durchsicht/box/platte.sh`, FAT16, Platte „1997_5400rpm“ (mit
 Suchzeiten) bzw. „ramdisk“ (nur CPU und Befehle), Sekunden und CPU-Last:
