@@ -75,16 +75,17 @@ static const char *card_first(struct drv_req __far *r)
     unsigned i, k, m;
     static unsigned long kb[3];
     (void)r;
-    /* mehr Puffer nach freiem Speicher, wie E1000.SYS */
+    /* mehr Puffer nach freiem Speicher: 20, 60, 180 oder 500; was der Wirt in
+       einem Zug ablegt, muss hineinpassen, sonst verwirft er */
     k = devhlp(DH_PAGES, (unsigned)kb, 2, 0) || kb[2] < 16384UL ? 0 :
-        kb[2] < 65536UL ? 1 : VMX_NX;
+        kb[2] < 65536UL ? 1 : kb[2] < 131072UL ? 4 : VMX_NX;
     for (; card.nx < k; card.nx++) {
         i = devhlp(DH_DMABUF, 0, VMX_BUFSZ2, (unsigned)&card.physx[card.nx]);
         if (!i)
             break;
         card.memx[card.nx] = MK_FP(i, 0);
     }
-    for (i = 0; k == VMX_NX && i < VMX_NT; i++) {
+    for (i = 0; k >= 4 && i < VMX_NT; i++) {
         m = devhlp(DH_DMABUF, 0, VMX_BUFSZT, (unsigned)&card.physt[i]);
         if (!m)
             break;

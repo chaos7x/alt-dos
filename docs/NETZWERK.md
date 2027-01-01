@@ -2114,13 +2114,21 @@ FM und der Datei-Manager der Oberfläche zeigen „> 4 GB“.
   VMware nur für VMs gebaut hat. Statt nachgebildeter Register gibt es Ringe im
   Speicher; im Betrieb bleiben je Interrupt zwei Registerzugriffe und je gesammeltem
   Senden höchstens einer (`txThreshold`: sieht der Wirt ohnehin nach, auch der nicht).
-  Empfangsring 256 Plätze mit 24, 64 oder 184 Puffern zu 1.536 Byte nach freiem Speicher (16
-  und 64 MB), Senden 8 oder 64. Keine Prüfsummen durch die Karte, kein LRO. `NC_LINK`
+  Empfangsring 512 Plätze mit 20, 60, 180 oder 500 Puffern zu 1.536 Byte nach freiem Speicher
+  (ab 16, 64 und 128 MB), Senden 8 oder 64. Keine Prüfsummen durch die Karte, kein LRO. `NC_LINK`
   nennt ab 10 Gbit 255. Geprüft in QEMU 8.2 ohne KVM mit SMB 3.1.1 (64 MB lesen, 20 MB hin und
   zurück, Byte für Byte gleich): 4, 16, 64 MB und 3 GB RAM, 10 ms Laufzeit, 0,3 % Verlust,
   geteilter Interrupt neben drei PCI-Karten, `/NOIRQ`, entladen und neu laden, SETUP trägt
   sie ein. Gegen `E1000.SYS` 64 MB lesen 3,9 statt 4,5 s, 20 MB schreiben 1,5 statt 1,7 s. 86Box
-  hat die Karte nicht; in VMware selbst noch nicht gemessen.
+  hat die Karte nicht. In VMware Fusion (Build 3578, WLAN, 193 MB, unsigniert) auf Anhieb
+  erkannt: schreiben 4,0–4,8 s, lesen nach NUL 6,5–7,5 s (`E1000.SYS` 6,0–6,1 s), nach C:
+  7,2–7,3 s. Dabei gingen je Lesen 12 bis 18 Rahmen verloren (`TCPOFOQueue` 1.242–1.603):
+  Der Wirt legt einen Schub auf einmal ab, und es gab nur 184 Puffer. Seitdem 500 (480 KB mehr
+  ab 128 MB freiem Speicher). In QEMU mit Ankunft in Schüben von 10 ms nachgestellt: 64 MB
+  zweimal und 20 MB lesen vorher 301 verlorene Rahmen, jetzt 0, das zweite Lesen 3,6 statt
+  4,4 s; 4, 24 und 96 MB RAM ohne Verluste. In Fusion noch nachzumessen. Rahmen, für die die
+  Karte keinen Puffer hatte, zählt `P:\NET\DEV` jetzt wie Linux unter `drop` statt `errs`
+  (alle Treiber auf `nethull.h`).
 - **Signatur und Verschlüsselung**: `apps/crypt386.asm` nimmt AES-NI und PCLMULQDQ,
   wenn die CPU sie hat (`docs/KERNEL.md`). Davor ging ein Drittel der Zeit in AES.
   Seit dem 01.01.2027 rechnet `SMBCLI` AES-GCM und AES-GMAC damit in ganzen Puffern statt

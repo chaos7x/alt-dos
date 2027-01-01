@@ -183,11 +183,14 @@ static unsigned card_ctl(void __far *v)
         X(count)(&card);
         st.rx_ok = card.r.rx_ok - st.rx_drop;
         st.tx_ok = card.r.tx_ok;
-        st.rx_err = card.r.rx_err + card.r.rx_miss;
+        st.rx_err = card.r.rx_err;
         st.tx_err = card.r.tx_err;
         st.tx_coll = card.r.tx_coll;
-        irq_restore(f);
+        /* ohne Puffer verloren zaehlt als verworfen, wie in /proc/net/dev */
+        st.rx_drop += card.r.rx_miss;
         fmove(MK_FP(c->sel, c->off), &st, sizeof(st));
+        st.rx_drop -= card.r.rx_miss;
+        irq_restore(f);
         return 0;
     }
     return 1;

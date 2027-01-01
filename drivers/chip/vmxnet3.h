@@ -15,7 +15,7 @@
  *
  * Register: BAR 0 (pt: Interruptmaske, Ringstaende) und BAR 1 (vd: Befehle), je
  * VMX_REGS Byte, immer 32 Bit. Puffer: VMX_BUFSZ Byte am Stueck, auf 512 Byte
- * ausgerichtet, mit 24 Empfangs- und 8 Sendepuffern zu 1.536 Byte; dazu nx Stuecke
+ * ausgerichtet, mit 20 Empfangs- und 8 Sendepuffern zu 1.536 Byte; dazu nx Stuecke
  * memx[i]/physx[i] (VMX_BUFSZ2 Byte, je 40 Empfangspuffer) und mit tx = 1 VMX_NT
  * Stuecke memt[i]/physt[i] (VMX_BUFSZT Byte, zusammen 64 statt der 8 Sendepuffer).
  * Die Ringe sind immer gleich gross, die Puffer wandern darin.
@@ -33,9 +33,9 @@
 
 #define VMX_REGS    0x1000u
 #define VMX_BSZ     1536u
-#define VMX_NR      24                  /* Empfangspuffer im ersten Stueck */
+#define VMX_NR      20                  /* Empfangspuffer im ersten Stueck */
 #define VMX_NR2     40                  /* je weiterem                    */
-#define VMX_NX      4                   /* zusammen hoechstens 255        */
+#define VMX_NX      12                  /* zusammen unter VMX_RN          */
 #define VMX_BUFSZ2  (VMX_NR2 * VMX_BSZ)
 #define VMX_N       8                   /* Sendepuffer im ersten Stueck   */
 #define VMX_NT      2
@@ -43,7 +43,7 @@
 #define VMX_BUFSZT  (VMX_NTB * VMX_BSZ)
 #define VMX_TN      64                  /* Sendering                      */
 #define VMX_TB      16                  /* so viele melden wir zusammen   */
-/* Empfangsring: 256 Plaetze, die Zaehler sind Bytes */
+#define VMX_RN      512                 /* Empfangsring, Zweierpotenz     */
 
 #define VMX_OSH     0                   /* gemeinsamer Block, 720 Byte    */
 #define VMX_OTQ     768                 /* Beschreibung Senden            */
@@ -51,13 +51,13 @@
 #define VMX_OTX     1536                /* Ringe: Senden, ...             */
 #define VMX_OTC     2560                /* ... gesendet,                  */
 #define VMX_ORX     3584                /* ... Empfang,                   */
-#define VMX_ORC     7680                /* ... empfangen                  */
-#define VMX_OTB     11776
+#define VMX_ORC     11776               /* ... empfangen                  */
+#define VMX_OTB     19968
 #define VMX_ORB     (VMX_OTB + VMX_N * VMX_BSZ)
-#define VMX_BUFSZ   (VMX_ORB + VMX_NR * VMX_BSZ)        /* 60.928 Byte    */
+#define VMX_BUFSZ   (VMX_ORB + VMX_NR * VMX_BSZ)        /* 62.976 Byte    */
 
 struct vmx {
-    struct netring r;                   /* rxi, txd: Fertigmeldungen      */
+    struct netring r;                   /* txd: Fertigmeldungen           */
     HWREGS   pt;                        /* Fenster auf BAR 0 ...          */
     HWREGS   vd;                        /* ... und BAR 1                  */
     uint8_t  promisc;
@@ -67,8 +67,9 @@ struct vmx {
     HWMEM    memt[VMX_NT];
     uint32_t physt[VMX_NT];
     uint8_t  tx, cork, held;            /* vorhanden; sammeln; ungemeldet */
-    uint8_t  nb, rb;                    /* Empfangspuffer; der aelteste   */
-    uint8_t  slot, prod;                /* sein Platz; naechster freier   */
+    uint16_t nb, rb;                    /* Empfangspuffer; der aelteste   */
+    uint16_t slot, prod;                /* sein Platz; naechster freier   */
+    uint16_t rci;                       /* naechste Fertigmeldung         */
     uint8_t  rg, rcg, tg, tcg;          /* Umlaufbits: 1 oder 0           */
     uint8_t  on, mask;                  /* Interrupts frei; Art der Maske */
     uint8_t  run;                       /* Ringe sind angemeldet          */
@@ -154,7 +155,7 @@ struct vmx_cd {                         /* Fertigmeldung                  */
 
 #define VMX_RD(c, i)    ((volatile struct vmx_rd HWPTR)((c)->r.mem + VMX_ORX + ((uint16_t)(i) << 4)))
 #define VMX_TD(c, i)    ((volatile struct vmx_td HWPTR)((c)->r.mem + VMX_OTX + ((uint16_t)(i) << 4)))
-#define VMX_RC(c)       ((volatile struct vmx_cd HWPTR)((c)->r.mem + VMX_ORC + ((uint16_t)(c)->r.rxi << 4)))
+#define VMX_RC(c)       ((volatile struct vmx_cd HWPTR)((c)->r.mem + VMX_ORC + ((c)->rci << 4)))
 #define VMX_TC(c)       ((volatile struct vmx_cd HWPTR)((c)->r.mem + VMX_OTC + ((uint16_t)(c)->r.txd << 4)))
 #define VMX_M8(c, o)    (*(volatile uint8_t HWPTR)((c)->r.mem + (o)))
 #define VMX_M16(c, o)   (*(volatile uint16_t HWPTR)((c)->r.mem + (o)))
@@ -167,18 +168,20 @@ static uint32_t vmx_ask(struct vmx *c, uint32_t cmd)
 }
 
 /* Empfangspuffer i */
-static HWMEM vmx_rb(struct vmx *c, uint8_t i)
+static HWMEM vmx_rb(struct vmx *c, uint16_t i)
 {
-    return i < VMX_NR ? c->r.mem + VMX_ORB + i * VMX_BSZ :
-           c->memx[(uint8_t)(i - VMX_NR) / VMX_NR2] +
-           (uint8_t)(i - VMX_NR) % VMX_NR2 * VMX_BSZ;
+    if (i < VMX_NR)
+        return c->r.mem + VMX_ORB + i * VMX_BSZ;
+    i -= VMX_NR;
+    return c->memx[i / VMX_NR2] + i % VMX_NR2 * VMX_BSZ;
 }
 
-static uint32_t vmx_rp(struct vmx *c, uint8_t i)
+static uint32_t vmx_rp(struct vmx *c, uint16_t i)
 {
-    return i < VMX_NR ? c->r.phys + VMX_ORB + i * VMX_BSZ :
-           c->physx[(uint8_t)(i - VMX_NR) / VMX_NR2] +
-           (uint8_t)(i - VMX_NR) % VMX_NR2 * VMX_BSZ;
+    if (i < VMX_NR)
+        return c->r.phys + VMX_ORB + i * VMX_BSZ;
+    i -= VMX_NR;
+    return c->physx[i / VMX_NR2] + i % VMX_NR2 * VMX_BSZ;
 }
 
 static HWMEM vmx_tb(struct vmx *c)      /* naechster Sendepuffer          */
@@ -244,13 +247,15 @@ static void vmx_post(struct vmx *c)
     d->gen = c->rg ? 0x8000u : 0;       /* zuletzt: ab jetzt der Karte    */
     if (++c->rb == c->nb)
         c->rb = 0;
-    if (++c->prod == 0)
+    if (++c->prod == VMX_RN) {
+        c->prod = 0;
         c->rg ^= 1;
+    }
 }
 
 static void vmx_give(struct vmx *c)
 {
-    c->slot++;
+    c->slot = (c->slot + 1) & (VMX_RN - 1);
     vmx_post(c);
 }
 
@@ -285,15 +290,15 @@ static uint8_t vmx_start(struct vmx *c)
     VMX_M16(c, VMX_OTQ + VMXQ_NTXCOMP) = VMX_TN;
     VMX_M32(c, VMX_ORQ + VMXQ_RING) = p + VMX_ORX;
     VMX_M32(c, VMX_ORQ + VMXQ_RXCOMP) = p + VMX_ORC;
-    VMX_M16(c, VMX_ORQ + VMXQ_NRING) = 256;
-    VMX_M16(c, VMX_ORQ + VMXQ_NRXCOMP) = 256;
+    VMX_M16(c, VMX_ORQ + VMXQ_NRING) = VMX_RN;
+    VMX_M16(c, VMX_ORQ + VMXQ_NRXCOMP) = VMX_RN;
 
     c->miss0 = c->r.rx_miss;
     c->terr0 = c->r.tx_err;
-    c->r.rxi = c->r.txi = c->r.txd = c->r.txn = 0;
+    c->rci = c->r.txi = c->r.txd = c->r.txn = 0;
     c->held = c->err = c->slot = c->prod = c->rb = 0;
     c->rg = c->rcg = c->tg = c->tcg = 1;
-    c->nb = (uint8_t)(VMX_NR + c->nx * VMX_NR2);
+    c->nb = VMX_NR + c->nx * VMX_NR2;
     for (i = 0; i < c->nb; i++)
         vmx_post(c);
 
@@ -355,22 +360,23 @@ static void vmx_unmask(struct vmx *c, uint8_t txwait)
 static HWMEM vmx_rx(struct vmx *c)
 {
     volatile struct vmx_cd HWPTR d;
-    uint8_t i, n;
-    uint16_t s;
+    uint16_t s, i, n;
     for (;;) {
         d = VMX_RC(c);
         if (d->gen >> 15 != c->rcg)
             return 0;
         s = d->idx;
-        i = (uint8_t)s;
+        i = s & 0x0FFF;
         /* die Karte darf Plaetze auslassen */
         for (n = c->nb; c->slot != i && n; n--)
             vmx_give(c);
         if (c->slot != i)
             c->err = 1;                 /* unmoeglicher Platz             */
         c->r.len = d->len & 0x3FFF;
-        if (++c->r.rxi == 0)
+        if (++c->rci == VMX_RN) {
+            c->rci = 0;
             c->rcg ^= 1;
+        }
         /* Anfang und Ende in einem Puffer, kein Fehler */
         if (!c->err && s >> 14 == 3 && !(d->len & 0x4000) && c->r.len >= 14 && c->r.len <= 1518)
             return vmx_rb(c, c->rb);
