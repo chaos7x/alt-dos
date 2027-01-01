@@ -20,7 +20,7 @@ abgearbeitet.
 Der Zweig `6.x` (bis 01.01.2027 `main`) ist seit 31.12.2026 AT-DOS **6.10** (Datei `VERSION`), freigegeben sind
 6.9 und, für den 286, 5.9 (beide 31.12.2026).
 **Die 6.9 ist freigegeben** (31.12.2026, Zweig `6.9`, eingefroren): dorthin
-kommen nur noch Fehlerbehebungen, als 6.9.1 erst auf Wort des Nutzers.
+kommen nur noch Fehlerbehebungen, als 6.9.2 erst auf Wort des Nutzers (6.9.1 seit 01.01.2027 frei).
 
 Die Win16-Schicht der Oberfläche ist breit aufgestellt: Jede API-Gruppe
 ist in der Testreihe gegen echtes Windows 3.1/3.11 gemessen
