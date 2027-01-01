@@ -1327,7 +1327,8 @@ Weiterarbeit der 286-Linie (freigegeben: `5.0` bis `5.8.2`, neueste: `v5.8.2`).
 - Mehrere Netzlaufwerke zugleich (6.10): bis zu vier Verbindungen mit großem Puffer,
   Vorauslesen an bis zu vier Stellen; Lesen bleibt auch schnell, wenn daneben ein
   Programm rechnet (ebenda). `DIR` zeigt dort die echte Größe von Dateien über 4 GB,
-  FM und der Datei-Manager „> 4 GB“.
+  FM und der Datei-Manager „> 4 GB“. Die Statuszeile des
+  Datei-Managers nennt freien Platz ab 10 Mio. KB in MB.
 - `NET USE LPT1: \\Rechner\Drucker` (6.3) leitet LPT1–LPT3 (und PRN) auf
   eine Druckfreigabe um, wie NT: alles, was Programme an LPTn schreiben
   (`COPY Datei LPT1`, `ECHO … > PRN`, INT 17h aus der DOS-Box), geht über

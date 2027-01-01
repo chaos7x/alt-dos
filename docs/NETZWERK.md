@@ -2045,6 +2045,11 @@ Drei Netzlaufwerke zugleich (signiert, verschlüsselt, signiert), auch mit 0,3 %
 Empfangspuffer 512, 256 und 256 KB, alle Kopien gleich. In 86Box geprüft: P3B-F mit
 RTL8139 (3 MB in 1,2 bis 1,4 s), 386DX/40 mit NE2000 (1 MB in 14 s).
 
+In VMware Fusion (Build 3550, 01.01.2027, 193 MB, unsigniert): schreiben 13,2 bis 13,9 s, lesen 8,7
+bis 9,6 s (Build 3545: 16,3 s), lesen auf die Platte 13,7 statt 17,4 s. Das dritte von drei Laufwerken
+schreibt in 12,5 und liest in 8,2 s statt 226 und 388 s. Ein UHD-Film mit 84 GB liest mit 4,5 MB/s. Last auf
+allen drei Laufwerken zugleich und signierte Laufwerke sind dort noch nicht gemessen.
+
 Größen über 4 GB: Ein Verzeichniseintrag nennt höchstens FFFFFFFFh. `DIR` öffnet solche
 Dateien kurz und fragt mit `DosSetFilePtrL` nach der echten Größe, auch für die Summe.
 FM und der Datei-Manager der Oberfläche zeigen „> 4 GB“.

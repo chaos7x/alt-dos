@@ -381,6 +381,13 @@ static void status_inval(void)
     r.top = r.bottom - sbh;
     GuiInvalidateRect(hmain, &r, 1);
 }
+/* KB anhaengen, ab 10 Mio. in MB (grosse Platten: sonst zu breit) */
+static void add_kb(char *l, DWORD kb)
+{
+    short mb = kb >= 10000000UL;
+    fmtnum(l + slen(l), mb ? kb >> 10 : kb);
+    scat(l, mb ? " MB" : " KB", 100);
+}
 static void status_text(char *l, char *rt)
 {
     static DWORD fr[2];
@@ -394,14 +401,12 @@ static void status_text(char *l, char *rt)
     d = up(cwd[0]) - 'A';
     if (!FAPI_FAILED(DosFreeSpaceKB(d, fr))) {
         l[0] = up(cwd[0]); l[1] = ':'; l[2] = ' '; l[3] = 0;
-        fmtnum(l + 3, fr[1]);
-        scat(l, " KB", 100);
+        add_kb(l, fr[1]);
         /* CD-Laufwerke am IDE melden keine Groesse (FFFFFFFFh) */
         if (!FAPI_FAILED(DosQFSInfo(d, &fs)) && fs.sectors && fs.sectors != 0xFFFFFFFFUL) {
             DWORD kb = fs.bsize == 2048 ? fs.sectors << 1 : fs.sectors >> 1;
             scat(l, " von ", 100);
-            fmtnum(l + slen(l), kb);
-            scat(l, " KB", 100);
+            add_kb(l, kb);
         }
         scat(l, " frei", 100);
     }
@@ -3975,16 +3980,21 @@ static void frame_paint(HWND h)
         static char l[100], rt[100];
         struct dw *ow = W;
         RECT s;
+        short m, w;
         status_text(l, rt);
         W = ow;
         s.left = 0; s.right = r.right; s.top = r.bottom - sbh; s.bottom = r.bottom;
         GuiFillRect(dc, &s, GuiGetStockObject(LTGRAY_BRUSH));
         GuiSelectObject(dc, tpen);
         GuiMoveTo(dc, 0, r.bottom - sbh); GuiLineTo(dc, r.right, r.bottom - sbh);
-        GuiMoveTo(dc, r.right / 2, r.bottom - sbh); GuiLineTo(dc, r.right / 2, r.bottom);
+        m = r.right / 2;                        /* Mitte, oder wo links endet */
+        w = (short)LOWORD(GuiGetTextExtent(dc, l, slen(l))) + 12;
+        if (m < w)
+            m = w;
+        GuiMoveTo(dc, m, r.bottom - sbh); GuiLineTo(dc, m, r.bottom);
         GuiSetBkMode(dc, TRANSPARENT);
         GuiTextOut(dc, 6, r.bottom - sbh + (sbh - th) / 2, l, slen(l));
-        GuiTextOut(dc, r.right / 2 + 6, r.bottom - sbh + (sbh - th) / 2, rt, slen(rt));
+        GuiTextOut(dc, m + 6, r.bottom - sbh + (sbh - th) / 2, rt, slen(rt));
     }
     GuiEndPaint(h, &ps);
 }
