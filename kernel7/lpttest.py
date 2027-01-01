@@ -61,7 +61,7 @@ if was == 'usb':
             pass
     aus = m.T + '/usb'
     p = subprocess.Popen([sys.executable, HIER + '/../tools/usbprn.py', str(port), aus] +
-                         {'ehci': ['hs'], 'xhci': ['hs', 'xhci'], 'nec': ['hs', 'xhci']}.get(art, []), stdout=subprocess.DEVNULL)
+                         {'ehci': ['hs'], 'xhci': ['hs'], 'nec': ['hs']}.get(art, []), stdout=subprocess.DEVNULL)
     time.sleep(.5)
 
     def sag(wort):

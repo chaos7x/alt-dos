@@ -5647,6 +5647,7 @@ static int gui_kind(const char *path)
     if (FAPI_FAILED(h))
         return 0;
     k = DosRead(h, b, 64);
+#ifndef FAPI32                          /* die 7.x startet ihre eigenen selbst */
     if (k == 64 && *(unsigned long *)b == 0x464C457FUL && b[46] == 40) {
         /* FAPI32 (7.x): mit Fenstern, wenn ein Abschnitt "ATS1", 1 enthaelt */
         unsigned long at = *(unsigned long *)(b + 32) + 16, pos;
@@ -5659,7 +5660,9 @@ static int gui_kind(const char *path)
                 *(unsigned long *)b == 0x31535441UL && b[4] == 1)
                 r = GK_WIN;
         }
-    } else if (k == 64 && b[0] == 'M' && b[1] == 'Z') {
+    } else
+#endif
+    if (k == 64 && b[0] == 'M' && b[1] == 'Z') {
         unsigned long pos = *(unsigned long *)(b + 0x3C);
         unsigned n = FAPI_FAILED(DosSeek(h, &pos)) ? 0 : DosRead(h, b, 96);
         if (FAPI_FAILED(n) || n < 16)

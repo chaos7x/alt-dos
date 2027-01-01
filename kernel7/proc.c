@@ -353,7 +353,8 @@ int32_t proc_next(uint32_t id, struct nk_procstat *s)
     if (!p)
         return NK_E_NOTFOUND;
     s->cpu_us = hal_cycles_us(cpu);
-    cpu = hal_clock() - start;
+    cpu = hal_clock();                  /* steht eine VM still, geht die Uhr */
+    cpu = cpu > start ? cpu - start : 0;    /* bis 55 ms nach (x86/irq.c) */
     s->age_us = cpu / HAL_CLOCK_HZ * 1000000 +
                 cpu % HAL_CLOCK_HZ * 1000000 / HAL_CLOCK_HZ;
     vm_count(&p->vm, s);

@@ -16,9 +16,13 @@ P7 = f'{hd}@@{int.from_bytes(open(hd, "rb").read(512)[454:458], "little") * 512}
 os.mkdir(v.T + '/b')
 
 
+def flach(s):                           # die 7.x hat kein \DOS\COMMAND
+    return s.replace('\\DOS\\COMMAND\\', '\\DOS\\')
+
+
 def hin(name, text):
     open(f'{v.T}/b/{name}', 'w', newline='', encoding='cp437').write(
-        text.replace('\n', '\r\n'))
+        flach(text).replace('\n', '\r\n'))
 
 
 for n in os.listdir(Q + 'bat'):
@@ -85,7 +89,7 @@ for n in 'NEU', 'BLOCK', 'GROSS', 'DEEP', 'ALT', 'ERR', 'ZU':
     a = subprocess.run(['mtype', '-i', P7, f'::O/{n}.TXT'], capture_output=True).stdout
     a = a.decode('cp437').replace('\r', '').split('\n')
     b = open(Q + f'soll/{n}.TXT', encoding='cp437', newline='').read()
-    b = b.replace('\r', '')
+    b = flach(b.replace('\r', ''))
     # Groesse von MEM.EXE und die Dateien in \DEMO sind andere als in der 6.9, und
     # Texte gibt es nur deutsch
     weg = lambda l: [re.sub(r'(z\w*=)\d+', r'\1n', z) for z in l

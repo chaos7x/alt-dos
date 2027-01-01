@@ -48,14 +48,18 @@ def ctl():
             mode=m
         elif m=='paper': paper=0x38
         elif m=='ok': paper=0x18
-        elif m=='unplug': send(2,0,b'')
+        elif m=='unplug':              # erst nichts mehr nehmen: QEMU verwirft sonst
+            alt=mode; mode='stall'; time.sleep(.5)      # Quittungen, die es noch nicht
+            with lk2: pend.clear(); send(2,0,b'')       # weitergegeben hat
+            mode=alt
         elif m=='plug': plug()
         c.sendall(b'%d\n'%tot); c.close()
 def worker():                          # Drucker nimmt Pakete einzeln der Reihe nach
     while 1:
-        with lk2: p=pend.pop(0) if pend and mode!='stall' else None
+        with lk2:                      # samt Quittung: ein Abbruch dazwischen saehe
+            p=pend.pop(0) if pend and mode!='stall' else None   # das Paket nicht mehr
+            if p: done(*p)
         if p is None: time.sleep(.0005); continue
-        done(*p)
         if mode=='slow': time.sleep(.01)
 lk2=threading.Lock()
 threading.Thread(target=worker,daemon=True).start()
