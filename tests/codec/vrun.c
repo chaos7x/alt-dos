@@ -11,6 +11,9 @@
  *   vrun DATEI info           Spuren
  *   vrun DATEI diff n         Bild n im Durchlauf und nach einem Sprung: Unterschied
  *   vrun DATEI speed          nur dekodieren
+ *   vrun DATEI hetz n         n-mal springen und dabei wechselnd auslassen wie ein
+ *                             zu langsamer Rechner; zaehlt Bilder, die vom
+ *                             Durchlauf abweichen. WLEN=n: so viel Speicher
  * Mit -DCODFILE=... laeuft statt der eingebauten Quelle der fertige Block.
  */
 #include <stdio.h>
@@ -70,7 +73,7 @@ static int vopen(void)
     q.format = tr.format;
     q.width = tr.width;
     q.height = tr.height;
-    q.wlen = WORK;
+    q.wlen = getenv("WLEN") ? strtoul(getenv("WLEN"), 0, 0) : WORK;
     q.opt = OPT | (tr.flags & RT_PACKET ? 0 : CV_STREAM) | (tr.flags & RT_BMIH ? CV_BPP : 0) | (tr.flags & RT_DTS ? CV_DTS : 0) | CV_ROT(tr.rot & 3);
     if (call(CX_VOPEN) != CR_OK) {
         if (fuzz)
@@ -85,14 +88,14 @@ static int ropen(int f)
     int i;
     static char *st;
     free(st);
-    st = calloc(1, 32768);
+    st = calloc(1, 65536);
     memset(&r, 0, sizeof(r));
     r.size = sizeof(r);
     r.buf = buf;
     r.bufsize = 0x7000;
     r.fn = RD_INFO;
     RDRENTRY(&r);
-    if (((struct rdr_info *)buf)->state > 32768)
+    if (((struct rdr_info *)buf)->state > 65280)
         exit(printf("Zustand %u\n", ((struct rdr_info *)buf)->state));
     r.fn = RD_OPEN;
     r.state = st;
@@ -349,6 +352,8 @@ int main(int ac, char **av)
             crc[q.pts.lo] = sum(), there[q.pts.lo] = 1;
         cnt++;
         if (!strcmp(m, "yuv")) {
+            if (q.layout == CVL_CONV)   /* 4:1:0, 10 Bit ...: keine 4:2:0-Ebenen */
+                return fprintf(stderr, "nicht 4:2:0, bgr nehmen\n");
             fprintf(stderr, "%u %c %02u:%02u:%02u:%02u f%u e%u\n", q.pts.lo, "?IPB"[q.type],
                     q.tcode >> 24, q.tcode >> 16 & 255, q.tcode >> 8 & 255, q.tcode & 255,
                     q.tcflags, q.errors);
@@ -356,6 +361,37 @@ int main(int ac, char **av)
                 for (y = 0; y < (i ? (q.height + 1) / 2 : q.height); y++)
                     fwrite(q.plane[i] + y * q.pitch[i], 1, i ? (q.width + 1) / 2 : q.width, stdout);
         }
+    }
+    if (!strcmp(m, "hetz")) {
+        static const unsigned op[] = { 0, CV_SKIPB, CV_SKIPBI | CV_SKIPB, CV_SKIPREF | CV_SKIPB };
+        unsigned t, k, bad = 0, all = 0, o = 0, nl = 0, lo = 0, lp = 0;
+        for (i = 0; i < atoi(av[3]); i++) {
+            r.fn = RD_SEEKT;
+            r.track = vt;
+            r.pts.lo = t = rand() % cnt;
+            r.pts.hi = 0;
+            RDRENTRY(&r);
+            call(CX_VFLUSH);
+            left = last = 0;
+            for (k = 0; k < 80 && next(k ? o : rand() & 1 ? CV_CATCH : CV_SKIPB, t); k++) {
+                all++;
+                if (sum() != crc[q.pts.lo]) {
+                    if (o & (CV_SKIPB | CV_SKIPBI | CV_SKIPREF))
+                        nl++;           /* ohne Kantenfilter: gewollt        */
+                    else {
+                        if (!bad++ || getenv("VIEL"))
+                            printf("Bild %u %c nach Sprung auf %u (%u.), zuletzt ausgelassen %X bei %u\n",
+                                   q.pts.lo, "?IPB"[q.type], t, k, lo, lp);
+                    }
+                }
+                if (o)
+                    lo = o, lp = q.pts.lo;
+                if (rand() % 8 == 0)
+                    o = op[rand() & 3];
+            }
+        }
+        printf("%u Bilder, %u falsch, %u beim Auslassen anders, e%u\n", all, bad, nl, q.errors);
+        return bad != 0;
     }
     if (strcmp(m, "seek"))
         return 0;

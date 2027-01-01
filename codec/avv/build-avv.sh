@@ -27,7 +27,7 @@ P=aac,aac_latm,ac3,dca,mlp,amr,gsm,h264,hevc,mpeg4video,mpegvideo,vp8,vp9,vc1,vv
     --disable-avx --enable-decoder=$D --enable-parser=$P > conf.log
 make -j$(nproc) libavcodec/libavcodec.a libavutil/libavutil.a > make.log 2>&1; echo "$D" > fertig; }
 G="$F -march=i686 -O2 -w -I. -I$S -I$Z"
-gcc $G -fno-builtin -fno-tree-loop-distribute-patterns -c "$A/../av/avlibc.c" -o x_libc.o
+gcc $G -fno-builtin -fno-tree-loop-distribute-patterns -DHEAP_LOW -c "$A/../av/avlibc.c" -o x_libc.o
 gcc $G -fno-builtin -fno-tree-loop-distribute-patterns -c "$A/ssemem.c" -o x_mem.o
 nasm -f elf32 "$A/../vidmmx.asm" -o x_mmx.o
 liste | while read N ART W X L; do

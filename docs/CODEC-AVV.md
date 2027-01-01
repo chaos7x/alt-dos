@@ -66,9 +66,16 @@ der CD `AVVIDEO.TXT`.
   Bildpunkt (`module.txt`, Spalten WORK und WPIX). Die Bibliothek gibt
   entsprechend viel und versucht es bei Speichermangel mit weniger. Gemessen:
   13 MB (640×360) bis 31 MB (1920×1080). Seit 01.01.2027 reicht das Fenster bis
-  256 MB (`SEG_W32WIN` nimmt 4096 statt 1024 Plätze), über 60 MB nur drei Viertel
-  des freien Speichers: HEVC in 3840×2160 mit 10 Bit braucht rund 250 MB, mit
-  60 MB blieb das Bild zerstört. Mit 64 MB RAM bleibt es schwarz.
+  512 MB (`SEG_W32WIN` nimmt 8192 statt 1024 Plätze), die Bibliothek belegt höchstens
+  383 MB und über 60 MB nur drei Viertel des freien Speichers: HEVC in 3840×2160
+  mit 10 Bit bekommt rund 300 MB (WPIX 36; mit 250 MB ging er nach Sprüngen aus).
+  Mit 64 MB RAM bleibt es schwarz.
+- **Kein Speicher mehr**: `vidblk.c` opfert zuerst vorausgerechnete Bilder (`low`
+  über `heap_low` in `avlibc.c`), danach fällt das Bild aus. Die Bildpuffer für
+  HEVC, H.264 und VVC belegt `getbuf` selbst, je Bild ein Stück; kleine Stücke
+  liegen oben im Arbeitsspeicher, damit unten große Lücken bleiben (`heap_top`).
+  Vorher meldete ein zweiter Versuch Erfolg ohne Speicher, und der Dekoder
+  schrieb an Adresse 0.
 - **MMX/SSE**: Die Assembler-Teile von libavcodec für SSE bis SSE4 sind dabei und
   werden zur Laufzeit gewählt, SSE nur, wenn der Kernel die Register sichert
   (`CV_SSE`, `docs/KERNEL.md` „SSE“). Kein AVX.
@@ -80,7 +87,11 @@ der CD `AVVIDEO.TXT`.
   bis zu sechs fertige Bilder vor. Ein schweres Bild fällt dann nicht mehr aus,
   solange der Rechner im Mittel nachkommt.
 - **Zu langsam**: `CV_SKIPB` lässt Bilder aus, auf die sich keines bezieht,
-  `CV_SKIPBI` alle B-Bilder; beide sparen auch das Entblocken. Der Ton geht vor.
+  `CV_SKIPREF` alles bis zum nächsten I-Bild; beide sparen auch das Entblocken.
+  `CV_SKIPBI` wirkt in diesen Modulen wie `CV_SKIPB`: B-Bilder, auf die sich andere
+  beziehen, dürfen nicht fehlen, sonst bleiben graue Blöcke. Der Ton geht vor.
+- **Nach Sprung und `CV_SKIPREF`**: Am I-Bild leert `vidblk.c` den Dekoder und fängt
+  neu an; Bilder, denen der Bezug fehlt (offene GOP), gibt es nicht aus.
 
 Neu bauen: `codec/avv/build-avv.sh` (GCC mit `-m32`, NASM, make, Python) nimmt
 `ffmpeg-8.0-bild.tar.xz`, das nur die nötigen Dateien enthält. Nötig nach
@@ -163,6 +174,13 @@ Plattenabbild `atdos-hd.img` sind sie dabei.
   verfälschte Dateien ohne Befund, eine Endlosschleife vorher gefunden und behoben.
   QEMU: 11 Dateien mit `medtest.c`, der Player mit einer DV-Datei. Unkomprimiertes
   Bild in MXF ist mangels Probe ungeprüft.
+
+- Springen (01.01.2027): `vrun DATEI hetz n` springt zufällig und lässt dabei
+  wechselnd Bilder aus, wie der Player auf einem zu langsamen Rechner; `WLEN` setzt
+  den Arbeitsspeicher. HEVC (640×360 und UHD, 10 Bit, offene GOP) und H.264: kein
+  falsches Bild, solange der Speicher reicht, sonst fehlende Bilder, nie ein Absturz.
+  Alle 305 Proben gegen die Module davor: gleiches Bild, bis auf eine beschädigte
+  HEVC-Datei ab der schadhaften Stelle. QEMU, 1 GB: UHD-Film mit Sprüngen im Player.
 
 ## Grenzen
 

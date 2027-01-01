@@ -63,6 +63,11 @@ static long long apts;                  /* AV_NOPTS_VALUE                    */
 static int full, eof, sent, have;       /* Strom: Rest; Ende gemeldet; Ende
                                            weitergereicht; Bild in fr        */
 static int resync;                      /* bis zum naechsten I-Bild          */
+static long long rspts;                 /* seit diesem Paket                 */
+static int held, drain;                 /* pk wartet, bis der Dekoder leer ist */
+static int clean;                       /* so viele Bilder mit fehlendem Ver-
+                                           gleichsbild noch weglassen        */
+#define CLEAN 64
 static long long lastpts, sentdts;     /* sentdts: Zeit des letzten Pakets  */
 static int bydts;                       /* CV_DTS                            */
 static unsigned errs, shown;
@@ -146,16 +151,87 @@ static void colors(void)
 static int rot;                         /* CV_ROT                            */
 static void line8(const AVPixFmtDescriptor *d, int c, unsigned y, unsigned char *o, unsigned w);
 
-/* Der Speicher reicht nicht fuer Dekoder und Vorrat: Bilder aus dem Vorrat
-   opfern, und kuenftig weniger davon halten */
+/* Der Speicher reicht nicht fuer Dekoder und Vorrat (malloc in avlibc.c fragt):
+   ein Bild aus dem Vorrat opfern, und kuenftig weniger davon halten */
+extern int (*heap_low)(void);
+extern int heap_top;
+static int low(void)
+{
+    if (!nfq)
+        return 0;
+    av_frame_unref(fq[--nfq]);
+    fqcap = nfq;
+    return 1;
+}
+
+/* Bildspeicher der grossen Dekoder wie avcodec_default_get_buffer2, aber ohne
+   dessen Sammelstelle: die behaelt jedes Bild, das frei wird, und bei UHD fehlte
+   der Speicher dann den Tabellen des Dekoders. Scheitert der Vorrat, leert
+   libavcodec das Bild samt Format und Groesse; ein zweiter Versuch damit
+   "gelang" ohne Speicher, und der Dekoder schrieb nach Adresse 0 (01.01.2027) */
+static int big(const AVCodecContext *c)
+{
+    return c->codec_id == AV_CODEC_ID_HEVC || c->codec_id == AV_CODEC_ID_H264 ||
+           c->codec_id == AV_CODEC_ID_VVC;
+}
+/* die uebrigen: geopferte Bilder liegen in der Sammelstelle, also noch einmal */
+static int getpool(AVCodecContext *c, AVFrame *f, int flags)
+{
+    AVFrame *k = NULL;
+    unsigned n = nfq;
+    int e;
+    if (n && (k = av_frame_alloc()) && av_frame_copy_props(k, f) >= 0) {
+        k->format = f->format;
+        k->width = f->width;
+        k->height = f->height;
+    } else
+        av_frame_free(&k);
+    e = avcodec_default_get_buffer2(c, f, flags);
+    if (e == AVERROR(ENOMEM) && k && nfq < n) {
+        av_frame_unref(f);
+        if (av_frame_copy_props(f, k) >= 0) {
+            f->format = k->format;
+            f->width = k->width;
+            f->height = k->height;
+            e = avcodec_default_get_buffer2(c, f, flags);
+        }
+    }
+    av_frame_free(&k);
+    return e;
+}
 static int getbuf(AVCodecContext *c, AVFrame *f, int flags)
 {
-    int e;
-    while ((e = avcodec_default_get_buffer2(c, f, flags)) == AVERROR(ENOMEM) && nfq) {
-        av_frame_unref(fq[--nfq]);
-        fqcap = nfq;
+    int w = f->width, h = f->height, al[AV_NUM_DATA_POINTERS], ls[4], i, bad;
+    ptrdiff_t lp[4];
+    size_t sz[4];
+    if (!big(c))
+        return getpool(c, f, flags);
+    avcodec_align_dimensions2(c, &w, &h, al);
+    do {
+        if ((i = av_image_fill_linesizes(ls, f->format, w)) < 0)
+            return i;
+        w += w & ~(w - 1);              /* naechste Zweierpotenz als Teiler  */
+        for (i = bad = 0; i < 4; i++)
+            bad |= ls[i] % al[i];
+    } while (bad);
+    for (i = 0; i < 4; i++)
+        lp[i] = ls[i];
+    if ((i = av_image_fill_plane_sizes(sz, f->format, h, lp)) < 0)
+        return i;
+    memset(f->data, 0, sizeof(f->data));
+    f->extended_data = f->data;
+    for (i = bad = 0; i < 4; i++)       /* alle Ebenen in einem Stueck       */
+        bad += (int)((sz[i] + 64 + 31) & ~31u);
+    if (!(f->buf[0] = av_buffer_alloc(bad))) {
+        av_frame_unref(f);
+        return AVERROR(ENOMEM);
     }
-    return e;
+    for (i = bad = 0; i < 4 && sz[i]; i++) {
+        f->linesize[i] = ls[i];
+        f->data[i] = f->buf[0]->data + bad;
+        bad += (int)((sz[i] + 64 + 31) & ~31u);
+    }
+    return f->data[0] ? 0 : AVERROR(EINVAL);
 }
 
 static int start(struct codec_vreq *r)
@@ -165,10 +241,13 @@ static int start(struct codec_vreq *r)
     int f;
     if (!cpu_ok() || r->wlen < 0x10000)
         return CR_BAD;
+    nfq = 0;
+    heap_low = low;
+    heap_top = 0;
     heap_init(r->work, r->wlen);
     cx = NULL; ps = NULL; fr = NULL; pk = NULL; acc = NULL; tmp = NULL; side = NULL;
     acap = alen = apos = tmpw = 0;
-    full = eof = sent = have = resync = 0;
+    full = eof = sent = have = resync = held = drain = clean = 0;
     prd = pwr = nfq = 0;
     open_pk = 0;
     fqcap = NFQ;
@@ -197,6 +276,7 @@ static int start(struct codec_vreq *r)
     if (!(cx = avcodec_alloc_context3(&c->p)) || !(fr = av_frame_alloc()) ||
         !(pk = av_packet_alloc()))
         return CR_BAD;
+    heap_top = big(cx);
     cx->thread_count = 1;
     cx->get_buffer2 = getbuf;
     cx->width = cx->coded_width = (int)r->width;
@@ -361,19 +441,24 @@ static void feed(struct codec_vreq *r)
     r->used = r->inlen;
 }
 
-/* was darf der Dekoder auslassen? */
+/* was darf der Dekoder auslassen? Danach muss jedes Bild stimmen, sobald
+   wieder alle gefragt sind: worauf noch jemand verweist, faellt nur bis zu
+   einem I-Bild weg */
 static void skips(const struct codec_vreq *r, long long pts)
 {
     enum AVDiscard d = AVDISCARD_DEFAULT;
     /* VC-1: in Halbbildern verweisen auch B-Bilder auf B-Bilder */
     if (r->opt & CV_CATCH && cx->codec_id != AV_CODEC_ID_VC1 && pts != AV_NOPTS_VALUE && pts < t64(r->pts))
         d = AVDISCARD_NONREF;
-    if (r->opt & CV_SKIPB)
+    /* CV_SKIPBI ("alle B-Bilder") genauso: in H.264, HEVC und VVC verweisen andere
+       auf B-Bilder, in HEVC sind selbst die "P-Bilder" B - ohne sie wird das
+       Bild grau. In MPEG-1/2/4 verweist auf ein B-Bild ohnehin niemand */
+    if (r->opt & (CV_SKIPB | CV_SKIPBI))
         d = AVDISCARD_NONREF;
-    if (r->opt & CV_SKIPBI)
-        d = AVDISCARD_BIDIR;
-    if (r->opt & CV_SKIPREF)
+    if (r->opt & CV_SKIPREF && !resync) {
         resync = 1;
+        rspts = pts;
+    }
     if (resync)
         d = AVDISCARD_NONKEY;
     cx->skip_frame = d;
@@ -384,6 +469,10 @@ static void skips(const struct codec_vreq *r, long long pts)
 static int push(struct codec_vreq *r)
 {
     int n;
+    if (held) {
+        held = 0;
+        goto send;
+    }
     if (ps) {
         unsigned char *d;
         int len;
@@ -435,6 +524,15 @@ static int push(struct codec_vreq *r)
     avcodec_send_packet(cx, NULL);
     return 1;
 send:
+    /* Ende des Auslassens: das I-Bild beginnt neu. Erst gibt der Dekoder her,
+       was er noch hat, dann wird er geleert - sonst dekodiert er die Bilder
+       davor in der Zeit (offene Gruppe), deren Vergleichsbilder fehlen */
+    if (resync && pk->flags & AV_PKT_FLAG_KEY && !drain) {
+        held = drain = 1;
+        avcodec_send_packet(cx, NULL);
+        return 1;
+    }
+    drain = 0;
     skips(r, pk->pts);
     sentdts = pk->pts;
     if (avcodec_send_packet(cx, pk) < 0)
@@ -573,8 +671,19 @@ static int ready(struct codec_vreq *r)
     }
     if (t == AV_NOPTS_VALUE || (lastpts != AV_NOPTS_VALUE && t <= lastpts && t > lastpts - 64))
         t = lastpts == AV_NOPTS_VALUE ? 0 : lastpts + 1;
+    /* nach einem Sprung: Bilder, deren Vergleichsbild fehlt, nicht zeigen */
+    if (clean) {
+        if (fr->flags & AV_FRAME_FLAG_CORRUPT) {
+            clean--;
+            return 0;
+        }
+        clean = 0;
+    }
     lastpts = t;
-    resync = 0;
+    /* ohne Kennzeichen am Paket (sonst push): das erste I-Bild danach */
+    if (resync && (fr->flags & AV_FRAME_FLAG_KEY || fr->pict_type == AV_PICTURE_TYPE_I) &&
+        (rspts == AV_NOPTS_VALUE || fr->pts == AV_NOPTS_VALUE || fr->pts >= rspts))
+        resync = 0;
     if (r->opt & CV_CATCH && t < t64(r->pts))
         return 0;
     if (rot)
@@ -602,6 +711,13 @@ static int decode1(struct codec_vreq *r)
             if (!ready(r))
                 continue;
             return CR_OK;
+        }
+        if (n == AVERROR_EOF && drain) {
+            avcodec_flush_buffers(cx);
+            resync = 0;
+            clean = CLEAN;
+            push(r);                    /* das I-Bild                        */
+            continue;
         }
         if (n == AVERROR_EOF)
             return CR_END;
@@ -854,7 +970,10 @@ int codec_main(struct codec_vreq *r)
         alen = apos = 0;
         prd = pwr = 0;
         open_pk = 0;
-        full = eof = sent = have = resync = 0;
+        av_packet_unref(pk);
+        full = eof = sent = have = resync = held = drain = 0;
+        clean = CLEAN;
+        fqcap = NFQ;
         apts = lastpts = AV_NOPTS_VALUE;
         return CR_OK;
     case CX_VDRAW:

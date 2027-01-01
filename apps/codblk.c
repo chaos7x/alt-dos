@@ -58,11 +58,15 @@ static int load(struct cb_ctx *c, unsigned h, unsigned long len)
 }
 
 /* Arbeitsspeicher belegen: gern so viel, wie der Kopf fuer pix Punkte nennt,
-   mindestens work. Das Fenster fasst hoechstens 256 MB */
+   mindestens work. Das Fenster fasst hoechstens
+   512 MB, ein Auftrag weniger als 65.536 Seiten (der Kernel zaehlt in 16 Bit) */
 static int workmem(struct cb_ctx *c)
 {
+    unsigned long l;
     for (;;) {
-        if (!c->wlen || !wmem(c, c->work, c->wlen, W32M_COMMIT))
+        l = c->wlen > 0x8000000UL ? 0x8000000UL : c->wlen;
+        if (!l || (!wmem(c, c->work, l, W32M_COMMIT) &&
+                   (l == c->wlen || !wmem(c, c->work + l, c->wlen - l, W32M_COMMIT))))
             return 1;
         if (c->wlen == c->head.work)
             return 0;
@@ -116,8 +120,8 @@ unsigned cbx_load(struct cb_ctx *c, const char *file)
     c->inlen = CB_INLEN;
     if (c->head.inmin > CB_INLEN / 2)
         c->inlen = (unsigned)c->head.inmin * 2;
-    if (c->wlen > 0xFFF0000UL - c->work)
-        c->wlen = 0xFFF0000UL - c->work;
+    if (c->wlen > 0x17F00000UL)         /* so viel belegen zwei Auftraege    */
+        c->wlen = 0x17F00000UL;
     /* ueber 64 MB (UHD) nur, was wirklich frei ist: ausgelagert nuetzt es nichts */
     if (c->wlen > 0x3C00000UL && !FAPI_FAILED(fapi_call(FAPI_MEMINFO, (unsigned)&mi, sizeof(mi), 0))) {
         l = (mi.free_kb32 - (mi.free_kb32 >> 2)) << 10;

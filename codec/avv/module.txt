@@ -11,9 +11,9 @@ AVLOSS  F 0x300000 16 ffv1:ffv1 huffyuv:hfyu ffvhuff:ffvh utvideo:utvd lagarith:
 AVSCRN  F 0x300000 16 qtrle:rle zmbv:zmbv cscd:cscd tscc:tscc tscc2:tsc2 zlib:zlib mszh:mszh flashsv:fsv1 flashsv2:fsv2 fmvc:fmvc vmnc:vmnc aasc:aasc
 AVOLD   F 0x200000 10 indeo2:rt21 indeo3:iv31 indeo4:iv41 indeo5:iv50 rpza:rpza smc:smc eightbps:8bps qpeg:qpeg truemotion1:duck truemotion2:tm20 asv1:asv1 asv2:asv2
 AVH264  P 0x400000 28 h264:h264 svq3:svq3
-AVHEVC  P 0x400000 30 hevc:hevc
+AVHEVC  P 0x400000 36 hevc:hevc
 AVVC1   P 0x300000 12 vc1:wvc1 wmv3:wmv3 rv30:rv30 rv40:rv40 rv60:rv60
-AVVVC   P 0x800000 30 vvc:vvc
+AVVVC   P 0x800000 36 vvc:vvc
 AVRAR1  F 0x200000 10 mjpegb:mjpb truemotion2rt:tr20 amv:amvf sp5x:sp54 cyuv:cyuv cljr:cljr ulti:ulti vcr1:vcr1 wnv1:wnv1 xan_wc4:xxan flic:flic jpegls:mjls
 AVRAR2  F 0x300000 14 aic:icod dirac:drac speedhq:shq0 hqx:chqx hq_hqa:cuvc media100:601n m101:m101 v410:v410 v308:v308 v408:v408 dxtory:xtor yuv4:yuv4
 AVRAR3  F 0x300000 16 kgv1:kgv1 rscc:rscc screenpresso:spv1 srgc:srgc wcmv:wcmv tdsc:tdsc mss1:mss1 msa1:msa1 mts2:mts2 mvha:mvha mwsc:mwsc rasc:rasc
