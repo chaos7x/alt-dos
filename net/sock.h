@@ -194,6 +194,7 @@ static struct sock {
     unsigned long  wmax;                /* Fenster, das ohne Verlust geht  */
     unsigned long  adv;                 /* rechter Rand, zuletzt gemeldet  */
     unsigned long  oo_s, oo_e;          /* hinter einer Luecke schon da    */
+    unsigned long  irs, rexm;           /* erste Nummer der Gegenseite, wiederholte Segmente */
 } sk[NSOCK];
 #define SEV(i)  (0x200 + (i))           /* Weckereignis je Socket          */
 #define SEL_EV  0x2FF                   /* Weckereignis fuer NET_SELECT    */
@@ -309,8 +310,13 @@ static int udp_tx(const unsigned char __far *d, unsigned sport, unsigned dport,
     unsigned char src[16], *h;
     unsigned cs;
     int i;
-    if (len > (is_v4(d) ? 1472 : 1452) || (i = route_any(d, src)) < 0)
+    if (len > (is_v4(d) ? 1472 : 1452))
         return -1;
+    if ((i = route_any(d, src)) < 0) {
+        CNT((is_v4(d) ? NST_IP : NST_IP6) + NST_NOROUTE);
+        return -1;
+    }
+    CNT(NST_UDPOUT);
     h = txb + L4OFF(d);
     cpy(h + 8, data, len);
     P16(h, sport);
@@ -420,10 +426,12 @@ static void udp_in(int i, fp u, unsigned sl)
     unsigned ul = G16(u + 4), sp = G16(u), dp = G16(u + 2), k;
     unsigned char src[16];
     struct sock *s;
-    if (ul < 8 || ul > sl)
+    if (ul < 8 || ul > sl ||
+        ((G16(u + 6) || !is_v4(rx_s)) && l4sum(rx_s, rx_d, 17, u, ul))) {
+        CNT(NST_UDPINERR);              /* Pruefsumme falsch (bei IPv6 Pflicht) */
         return;
-    if ((G16(u + 6) || !is_v4(rx_s)) && l4sum(rx_s, rx_d, 17, u, ul))
-        return;                         /* Pruefsumme falsch (bei IPv6 Pflicht) */
+    }
+    CNT(NST_UDPIN);
     if (dp == 68 && sp == 67 && is_v4(rx_s)) {
         dhcp_in(i, u + 8, ul - 8);
         return;
@@ -451,8 +459,11 @@ static void udp_in(int i, fp u, unsigned sl)
             return;                     /* niemand hat gefragt, keine Regel */
         if (ring_put(s, src, sp, u + 8, ul - 8) == 0)
             wake(k);
+        else
+            CNT(NST_UDPFULL);
         return;
     }
+    CNT(NST_UDPNOPORT);
     fw_drop++;                          /* kein Socket: schweigen          */
 }
 
@@ -1243,6 +1254,52 @@ static unsigned sk_list(struct net_call __far *c)
     cpy(u->prog, s->prog, 13);
     u->rq = s->ru > 0xFFFFUL ? 0xFFFF : (unsigned)s->ru;
     u->sq = s->type != SOCK_STREAM ? 0 : s->tq > 0xFFFFUL ? 0xFFFF : (unsigned)s->tq;
+    return 0;
+}
+
+/* NET_TCPINFO: Fenster, Laufzeit und Wiederholungen einer Verbindung */
+static unsigned tk_ms(unsigned t)       /* Takte -> ms                     */
+{
+    return t > 6553 ? 65530U : t * 10;
+}
+
+static unsigned sk_tcpinfo(struct net_call __far *c)
+{
+    struct fapi_tcpinfo __far *u = uptr(c->usel, c->p, sizeof(struct fapi_tcpinfo));
+    struct sock *s;
+    if (!u || c->n < sizeof(struct fapi_tcpinfo) || u->idx >= NSOCK)
+        return FAPI_ERROR;
+    s = &sk[u->idx];
+    zero((unsigned char __far *)u + 2, sizeof(struct fapi_tcpinfo) - 2);
+    if (!s->used || s->type != SOCK_STREAM)
+        return 0;
+    u->state = s->st;
+    if (s->st <= TS_LISTEN)
+        return 0;
+    u->retries = s->retries;
+    u->rws = s->rws;
+    u->sws = s->sws;
+    u->dupacks = s->dupacks;
+    u->ackp = s->ackp;
+    u->mss = s->mss;
+    u->rtt = tk_ms(s->srtt) >> 3;
+    u->rttvar = tk_ms(s->rttv) >> 2;
+    u->rto = tk_ms(s->trto);
+    u->timer = s->tmr > now ? tk_ms((unsigned)(s->tmr - now)) : 0;
+    u->rwnd = rwnd(s);
+    u->swnd = s->snd_wnd;
+    u->cwnd = s->cwnd;
+    u->ssthresh = s->ssthresh;
+    u->rbuf = s->rsz;
+    u->sbuf = s->tsz;
+    u->rq = s->ru;
+    u->sq = s->tq;
+    u->unacked = s->snd_max - s->snd_una;
+    if (s->st >= TS_EST) {
+        u->rx = s->rcv_nxt - s->irs;
+        u->tx = s->snd_una - s->iss - 1;
+    }
+    u->retrans = s->rexm;
     return 0;
 }
 

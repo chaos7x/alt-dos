@@ -1867,6 +1867,8 @@ Sockets sind Handles: `DosRead`, `DosWrite` und `DosClose` gehen auch.
 | `NET_SOCKLIST` | `fapi_sockinfo` | Socket Nummer `idx` |
 | `NET_NEIGH` | `fapi_neigh` | Eintrag `idx` des ARP-Speichers (ab 5.6 / 6.4) |
 | `NET_FWCTL` | `fapi_fwctl` | Firewall lesen und einstellen |
+| `NET_STATS` | `fapi_netstat` | Zähler des Stapels seit dem Laden; `size` vorgeben, `n` sagt, wie viele da sind, Nummern `NST_*` (ab 6.10) |
+| `NET_TCPINFO` | `fapi_tcpinfo` | Inneres der TCP-Verbindung Nummer `idx`: Fenster, Laufzeit in ms, Wiederholungen; `state` 0 = keine (ab 6.10) |
 
 `timeout` 0 beim Empfangen und Annehmen nimmt die Vorgabe des Sockets
 (`SO_RCVTIMEO`), ab Werk ohne Ende. Bei `NET_SELECT` heißt 0 nur nachsehen

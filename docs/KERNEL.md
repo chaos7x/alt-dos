@@ -207,6 +207,12 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   Queues und Pipes beschreibt `kernel/ipctab.h`. Die Größe der PCI-Bereiche
   misst `bar_size` (bus.c) einmal beim Start, bei abgeschalteter
   Dekodierung, Host-Brücken ausgenommen. Netz-Bytes zählt net.c.
+  Netz seit 6.10 (01.01.2027): TCPIP.SYS zählt mit `CNT(NST_*)` in `nst[]`
+  (`NET_STATS`), das Innere einer Verbindung liefert `NET_TCPINFO`. Die
+  Aufträge der Netzlaufwerke zählt `ufs_stat` in `struct kufs` (kern.h, nur mit
+  PROCFS); Dialekt, Signatur und neu aufgebaute Verbindungen meldet der Dienst
+  in `shortn` seiner Antwort (`UFSI_*`). Geprüft in QEMU (1 % Verlust,
+  Verschlüsselung, Abbruch, ohne Netz) und 86Box (P3B-F, RTL8139).
   Lehre: Strukturen auf dem Kernelstapel dürfen als KDATA:Offset an
   `net_fapi`, `dev_ioctl` und `of_list` gehen (SS = DS).
   Geprüft QEMU (2, 4, 8, 16, 32 MB, IDE, RTL8139, USB, DOS-Box, GUI,

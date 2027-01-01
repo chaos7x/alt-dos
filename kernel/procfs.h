@@ -45,7 +45,8 @@ struct pent {
     int         (*w)(unsigned v);
 };
 enum { D_NONE, D_ROOT, D_PID, D_NET, D_SYS, D_SKERN, D_SFS, D_SVM, D_IPC, D_BUS,
-       D_BPCI, D_BUSB, D_BINP, D_TTY, D_TTYDRV, D_DRIVER, D_ASOUND, D_TASK, D_TID };
+       D_BPCI, D_BUSB, D_BINP, D_TTY, D_TTYDRV, D_DRIVER, D_ASOUND, D_TASK, D_TID,
+       D_FS, D_CIFS };
 
 /* procfs.c */
 void ch(char c);
@@ -80,6 +81,8 @@ void g_filemax(void), g_shmmni(void), g_msgmni(void), g_shmmax(void);
 void n_dev(void), n_inet(void), n_inet6(void), n_tcp(void), n_tcp6(void);
 void n_udp(void), n_udp6(void), n_sockets(void), n_arp(void), n_ndisc(void);
 void n_route(void), n_pnp(void), n_sockstat(void);
+void n_snmp(void), n_snmp6(void), n_netstat(void), n_tcpinfo(void);
+void g_cifs(void), g_cifsst(void);
 void p_stat(int t), p_statm(int t), p_comm(int t), p_limits(int t), p_root(int t);
 void p_wchan(int t);
 #endif

@@ -50,6 +50,7 @@ static u8 txb[48 + TXSZ], rxb[52 + RXSZ];
 static unsigned rxn;                    /* Laenge der Antwort (ohne NetBIOS) */
 static u8 skey[16];
 static unsigned signing, dialect;
+static unsigned recon;                  /* UFSI_RECON fuer die naechste Antwort */
 /* SMB 3: Schluessel aus skey (Signatur, an den Server, vom Server),
    cipher wie [MS-SMB2]: 0 keins, 1/2 AES-128-CCM/-GCM, 3/4 AES-256-CCM/
    -GCM; salg Signatur 1 AES-CMAC, 2 AES-GMAC; encr = verschluesseln;
@@ -2775,6 +2776,7 @@ static int reconnect(void)
         cr_cpy(hf[i], fid, 16);
     }
     lost = 0;
+    recon = UFSI_RECON;
     return 0;
 }
 
@@ -2854,6 +2856,9 @@ static void serve(void)
             }
             werr[k] = 0;
         }
+        rq.shortn = dialect << 4 | recon | (encr ? UFSI_ENCR : 0) | (signing ? UFSI_SIGN : 0) |
+                    (salg & UFSI_GMAC);
+        recon = 0;
         if (rq.op == UFSOP_READDIR && !rq.status)
             fapi_call(FAPI_UFS, UFS_PUT, (unsigned)&rq, (unsigned)&ide);
         else if ((rq.op == UFSOP_LABEL || rq.op == UFSOP_NAMEPATH) && !rq.status)

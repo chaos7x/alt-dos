@@ -109,6 +109,12 @@ static int ip6_out(int i, const unsigned char __far *src, const unsigned char __
 {
     struct nif *n = &nif[i];
     unsigned char hop[16];
+    CNT(NST_IP6 + NST_OUT);
+    if (nh == 58) {
+        CNT(NST_ICMP6 + NST_ICOUT);
+        if (txb[54] >> 1 == 64)         /* 128 Echo, 129 Antwort          */
+            nst[NST_ICMP6 + (txb[54] & 1 ? NST_ICOUTREP : NST_ICOUTECHO)]++;
+    }
     txb[14] = 0x60;
     txb[15] = txb[16] = txb[17] = 0;
     P16(txb + 18, dlen);
@@ -127,8 +133,10 @@ static int ip6_out(int i, const unsigned char __far *src, const unsigned char __
         cpy(hop, dst, 16);
     else if (!is_zero16(n->rtr))
         cpy(hop, n->rtr, 16);
-    else
+    else {
+        CNT(NST_IP6 + NST_NOROUTE);
         return -1;
+    }
     return arp_send(i, hop, 54 + dlen);
 }
 
@@ -488,8 +496,14 @@ static void icmp6_in(int i, fp m, unsigned ml)
     unsigned char *st, a[16], b[16];
     unsigned k, id, seq, r;
     fp o;
-    if (ml < 8 || l4sum(rx_s, rx_d, 58, m, ml))
+    CNT(NST_ICMP6 + NST_ICIN);
+    if (ml < 8 || l4sum(rx_s, rx_d, 58, m, ml)) {
+        CNT(NST_ICMP6 + NST_ICINERR);
         return;
+    }
+    if (m[0] == 1 || m[0] == 3 || m[0] >> 1 == 64)
+        nst[NST_ICMP6 + (m[0] == 1 ? NST_ICINDEST : m[0] == 3 ? NST_ICINTIME :
+                         m[0] == 128 ? NST_ICINECHO : NST_ICINREP)]++;
     switch (m[0]) {
     case 128:                           /* Echo-Anfrage                   */
         if (IS_MC(rx_d) || ml > 1500 - 40)

@@ -767,12 +767,20 @@ static int sock(struct fapi_sockinfo *s, unsigned i)
     return !net_fapi(KDATA, NET_SOCKLIST, (unsigned)s, sizeof(*s));
 }
 
+static int tcpi(struct fapi_tcpinfo *q, unsigned i)     /* 1 = Verbindung */
+{
+    q->idx = i;
+    q->state = 0;
+    return !net_fapi(KDATA, NET_TCPINFO, (unsigned)q, sizeof(*q)) && q->state > 1;
+}
+
 static void sockhex(unsigned type, int v6)
 {
     /* TS_* -> TCP-Zustand von Linux (1 verbunden ... 10 lauscht)         */
     static const unsigned char KS st[11] = { 7, 10, 2, 3, 1, 4, 5, 8, 11, 9, 6 };
     struct fapi_sockinfo s;
-    unsigned i, n = 0;
+    struct fapi_tcpinfo q;
+    unsigned i, n = 0, n1;
     if (v6) P0("  sl  local_address                         remote_address                       "
                " st tx_queue rx_queue tr tm->when retrnsmt   uid  timeout inode\n");
     else P0("  sl  local_address rem_address   st tx_queue rx_queue tr tm->when retrnsmt"
@@ -784,9 +792,18 @@ static void sockhex(unsigned type, int v6)
         hexaddr(s.laddr, v6 ? 0 : 12);
         PF(":%04X ", s.lport);
         hexaddr(s.raddr, v6 ? 0 : 12);
-        PF(":%04X %02X %08lX:%08lX 00:00000000 00000000     0        0 %u\n", s.rport,
-           type == SOCK_DGRAM ? 7 : s.state < 11 ? st[s.state] : 7,
-           (unsigned long)s.sq, (unsigned long)s.rq, i + 1);
+        PF(":%04X %02X ", s.rport, type == SOCK_DGRAM ? 7 : s.state < 11 ? st[s.state] : 7);
+        if (type == SOCK_DGRAM || !tcpi(&q, i)) {
+            PF("%08lX:%08lX 00:00000000 00000000     0        0 %u\n",
+               (unsigned long)s.sq, (unsigned long)s.rq, i + 1);
+            continue;
+        }
+        /* Zeitgeber und Fristen in 1/100 s, hinten wie Linux: refcnt, Adresse,
+           rto, ato, quick, cwnd (Segmente), ssthresh                     */
+        PF("%08lX:%08lX %02X:%08lX %08lX     0        0 ", q.sq, q.rq, q.timer ? 1 : 0,
+           (unsigned long)(q.timer / 10), (unsigned long)q.retries);
+        PF("%u 1 %08x %u %u %u %lu %lu\n", i + 1, i, q.rto / 10, q.ackp ? 20 : 0, 0,
+           ddiv(q.cwnd, q.mss ? q.mss : 1, &n1), ddiv(q.ssthresh, q.mss ? q.mss : 1, &n1));
     }
 }
 void n_tcp(void)  { sockhex(SOCK_STREAM, 0); }
@@ -808,6 +825,168 @@ void n_sockets(void)                    /* nur AT-DOS: lesbar, mit Programm */
         PF(":%u -> ", s.lport);
         ipaddr(s.raddr);
         PF(":%u\n", s.rport);
+    }
+}
+
+/* ---- Zaehler des Stapels (SNMP, SNMP6, NETSTAT) ----------------------- */
+static int nst(struct fapi_netstat *q)  /* 1 = da                         */
+{
+    unsigned i;
+    for (i = 0; i < NST_N; i++)
+        q->v[i] = 0;
+    q->size = sizeof(*q);
+    return !net_fapi(KDATA, NET_STATS, (unsigned)q, sizeof(*q));
+}
+
+void n_snmp(void)                       /* Felder wie Linux, was hier niemand
+                                           zaehlt, ist 0                  */
+{
+    struct fapi_netstat q;
+    struct fapi_sockinfo s;
+    unsigned i, n = 0;
+    unsigned long *v;
+    if (!nst(&q))
+        return;
+    for (i = 0; sock(&s, i); i++)
+        if (s.type == SOCK_STREAM && (s.state == 4 || s.state == 7))
+            n++;
+    v = q.v + NST_IP;
+    P0("Ip: Forwarding DefaultTTL InReceives InHdrErrors InAddrErrors ForwDatagrams "
+       "InUnknownProtos InDiscards InDelivers OutRequests OutDiscards OutNoRoutes "
+       "ReasmTimeout ReasmReqds ReasmOKs ReasmFails FragOKs FragFails FragCreates\n");
+    PF("Ip: 2 64 %lu %lu %lu 0 %lu %lu ", v[NST_IN], v[NST_HDRERR], v[NST_ADDRERR],
+       v[NST_NOPROTO], q.v[NST_RXDROP]);
+    PF("%lu %lu 0 %lu 10 %lu %lu %lu 0 0 0\n", v[NST_DELIVER], v[NST_OUT], v[NST_NOROUTE],
+       v[NST_RASMREQ], v[NST_RASMOK], v[NST_RASMFAIL]);
+    v = q.v + NST_ICMP;
+    P0("Icmp: InMsgs InErrors InDestUnreachs InTimeExcds InEchos InEchoReps "
+       "OutMsgs OutErrors OutDestUnreachs OutEchos OutEchoReps\n");
+    PF("Icmp: %lu %lu %lu %lu %lu %lu ", v[NST_ICIN], v[NST_ICINERR], v[NST_ICINDEST],
+       v[NST_ICINTIME], v[NST_ICINECHO], v[NST_ICINREP]);
+    PF("%lu 0 0 %lu %lu\n", v[NST_ICOUT], v[NST_ICOUTECHO], v[NST_ICOUTREP]);
+    v = q.v;
+    P0("Tcp: RtoAlgorithm RtoMin RtoMax MaxConn ActiveOpens PassiveOpens AttemptFails "
+       "EstabResets CurrEstab InSegs OutSegs RetransSegs InErrs OutRsts InCsumErrors\n");
+    PF("Tcp: 1 200 60000 -1 %lu %lu %lu %lu %u ", v[NST_TCPACTIVE], v[NST_TCPPASSIVE],
+       v[NST_TCPFAIL], v[NST_TCPRESET], n);
+    PF("%lu %lu %lu %lu %lu 0\n", v[NST_TCPIN], v[NST_TCPOUT], v[NST_TCPRETRANS],
+       v[NST_TCPINERR], v[NST_TCPOUTRST]);
+    P0("Udp: InDatagrams NoPorts InErrors OutDatagrams RcvbufErrors SndbufErrors InCsumErrors\n");
+    PF("Udp: %lu %lu %lu %lu %lu 0 0\n", v[NST_UDPIN] - v[NST_UDPNOPORT] - v[NST_UDPFULL],
+       v[NST_UDPNOPORT], v[NST_UDPINERR] + v[NST_UDPFULL], v[NST_UDPOUT], v[NST_UDPFULL]);
+}
+
+void n_snmp6(void)
+{
+    static const char KS nm[19][22] = {
+        "Ip6InReceives", "Ip6InHdrErrors", "Ip6InAddrErrors", "Ip6InUnknownProtos",
+        "Ip6InDelivers", "Ip6OutRequests", "Ip6OutNoRoutes", "Ip6ReasmReqds",
+        "Ip6ReasmOKs", "Ip6ReasmFails", "Icmp6InMsgs", "Icmp6InErrors",
+        "Icmp6InDestUnreachs", "Icmp6InTimeExcds", "Icmp6InEchos", "Icmp6InEchoReplies",
+        "Icmp6OutMsgs", "Icmp6OutEchos", "Icmp6OutEchoReplies" };
+    struct fapi_netstat q;
+    unsigned i;
+    if (!nst(&q))
+        return;
+    for (i = 0; i < 19; i++)
+        PF("%-32S\t%lu\n", CSP(nm[i]), q.v[i < 10 ? NST_IP6 + i : NST_ICMP6 + i - 10]);
+}
+
+void n_netstat(void)
+{
+    struct fapi_netstat q;
+    unsigned long *v = q.v;
+    if (!nst(&q))
+        return;
+    P0("TcpExt: DelayedACKs DelayedACKLost TCPFastRetrans TCPTimeouts TCPOFOQueue "
+       "TCPWinProbe TCPReqQFullDrop\n");
+    PF("TcpExt: %lu %lu %lu %lu ", v[NST_TCPDELACK], v[NST_TCPDUP], v[NST_TCPFASTRET],
+       v[NST_TCPTIMEOUT]);
+    PF("%lu %lu %lu\n", v[NST_TCPOOO], v[NST_TCPPROBE], v[NST_TCPSYNDROP]);
+    P0("AtDos: FirewallDrops RxRingDrops\n");      /* hat Linux nicht    */
+    PF("AtDos: %lu %lu\n", v[NST_FWDROP], v[NST_RXDROP]);
+}
+
+void n_tcpinfo(void)                    /* wie ss -ti, Fenster in Byte     */
+{
+    struct fapi_sockinfo s;
+    struct fapi_tcpinfo q;
+    unsigned i;
+    for (i = 0; sock(&s, i); i++) {
+        if (s.type != SOCK_STREAM || !tcpi(&q, i))
+            continue;
+        ipaddr(s.laddr);
+        PF(":%u -> ", s.lport);
+        ipaddr(s.raddr);
+        PF(":%u %s (%u)\n", s.rport, s.prog, s.task);
+        PF("\tstate:%u wscale:%u,%u rto:%u rtt:%u/%u mss:%u", q.state, q.sws, q.rws, q.rto,
+           q.rtt, q.rttvar, q.mss);
+        PF(" cwnd:%lu ssthresh:%lu unacked:%lu\n", q.cwnd, q.ssthresh, q.unacked);
+        PF("\trcv_wnd:%lu snd_wnd:%lu rcvbuf:%lu sndbuf:%lu rcvq:%lu sndq:%lu\n", q.rwnd, q.swnd,
+           q.rbuf, q.sbuf, q.rq, q.sq);
+        PF("\tbytes_received:%lu bytes_acked:%lu retrans:%u/%lu dupacks:%u\n", q.rx, q.tx,
+           q.retries, q.retrans, q.dupacks);
+    }
+}
+
+/* ---- FS\\CIFS: Netzlaufwerke (Zaehler aus kernel/ufs.c) --------------- */
+static int mnt(unsigned i)              /* 1 = belegt, Kopfzeile           */
+{
+    struct uslot *u = &ufs_slot[i];
+    if (u->task < 0)
+        return 0;
+    PF("%u) %s  ", i + 1, u->name);
+    if (u->drive & 0x80) PF("LPT%u:\n", (u->drive & 3) + 1); else PF("%c:\n", 'A' + u->drive);
+    return 1;
+}
+
+void g_cifs(void)
+{
+    unsigned i, k, n, f;
+    P0("Display Internal CIFS Data Structures for Debugging\n"
+       "---------------------------------------------------\n"
+       "CIFS Version " ATDOS_VER "\nShares:\n");
+    for (i = 0; i < NUFS; i++) {
+        if (!mnt(i))
+            continue;
+        f = K->ufs[i].info;
+        PF("\tServer task: %u  Block size: %u  Dialect: ", (unsigned)ufs_slot[i].task, UFS_DATA);
+        if (f >> 4)                     /* 0311h -> 3.1.1                  */
+            PF("%x.%x.%x\n", f >> 12, (f >> 8) & 15, (f >> 4) & 15);
+        else
+            P0("unknown (no request yet)\n");
+        P0("\tSigned: ");
+        if (!(f & UFSI_SIGN)) P0("no"); else if (f & UFSI_GMAC) P0("AES-GMAC"); else P0("yes");
+        P0("  Encrypted: ");
+        if (f & UFSI_ENCR) P0("yes"); else P0("no");
+        for (k = n = 0; k < nfiles; k++)
+            if (files[k].refs && files[k].kind == OF_FILE && files[k].f.drive == ufs_slot[i].drive)
+                n++;
+        PF("  Reconnects: %lu\n\tOpen files: %u  Unwritten data: ", K->ufs[i].recon, n);
+        if (ufs_slot[i].lazy & 1) P0("yes\n"); else P0("no\n");
+    }
+}
+
+void g_cifsst(void)
+{
+    static const char KS nm[KUFS_OP][10] = { "", "Opens", "Reads", "QueryDirs", "Stats", "Creates",
+        "Writes", "Closes", "Deletes", "Mkdirs", "Rmdirs", "Renames", "Space", "SetInfos",
+        "Labels", "Names", "Truncates", "Locks", "", "Flushes" };
+    unsigned i, k, r;
+    unsigned long n, t;
+    for (i = 0; i < NUFS; i++) {
+        struct kufs __far *q = &K->ufs[i];
+        if (!mnt(i))
+            continue;
+        for (k = 0, n = 0; k < KUFS_OP; k++)
+            n += q->op[k];
+        t = ddiv(q->tk, 100, &r);
+        PF("Requests: %lu  Waited: %lu.%02u s", n, t, r);
+        PF("  Longest: %u.%02u s  Served from read-ahead: %lu\n", q->max / 100, q->max % 100, q->hit);
+        PF("Bytes read: %lu  Bytes written: %lu\n", q->rd, q->wr);
+        for (k = 1; k < KUFS_OP; k++)
+            if (q->op[k])
+                PF("%S: %lu total %lu failed\n", CSP(nm[k]), q->op[k], q->bad[k]);
     }
 }
 

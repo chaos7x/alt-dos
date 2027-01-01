@@ -27,7 +27,6 @@
 #include "../include/fapi_abi.h"
 #include "k2.h"                         /* KTEXT4, k2.h zuletzt           */
 
-#define NUFS        4
 #define US_IDLE     0
 #define US_POSTED   1                   /* wartet auf UFS_GET             */
 #define US_BUSY     2                   /* beim Dienst                    */
@@ -44,19 +43,13 @@ void __far kf_kseg_free(unsigned sel);
 unsigned __far kf_drv_busy(int d);
 unsigned __far kf_user_ok(unsigned sel, unsigned off, unsigned n, int wr);
 
-static struct uslot {
-    signed char   task;                 /* Dienst, -1 = frei              */
-    unsigned char drive, blk, state, quit;
-    unsigned char lazy;                 /* LZ_*                           */
-    unsigned      seq, sel;
-    char          name[80];
-} us[NUFS] = { { -1 }, { -1 }, { -1 }, { -1 } };
+struct uslot ufs_slot[NUFS] = { { -1 }, { -1 }, { -1 }, { -1 } };
 
 #define LZ_PEND 1                       /* Dienst hat Daten angenommen, die
                                            noch nicht geschrieben sind    */
 #define LZ_CAN  2                       /* er kennt UFSOP_SYNC            */
 
-#define RQ(i)   ((struct fapi_ufsreq __far *)MK_FP(us[i].sel, 0))
+#define RQ(i)   ((struct fapi_ufsreq __far *)MK_FP(ufs_slot[i].sel, 0))
 
 /* Vorauslesen (6.10): Programme lesen meist in kleinen Stuecken (COPY 4 KB),
    jedes kostete einen Auftrag und eine Laufzeit im Netz. Wer fortlaufend
@@ -69,13 +62,13 @@ struct ufs_ra {
     unsigned long h, pos, next, t;      /* Datei, Anfang, naechste Stelle */
     unsigned      len;                  /* Byte ab DOFF, 0 = nichts       */
 };
-#define RA(i)   ((struct ufs_ra __far *)MK_FP(us[i].sel, RA_AT))
+#define RA(i)   ((struct ufs_ra __far *)MK_FP(ufs_slot[i].sel, RA_AT))
 
 static int slot_of(int d)
 {
     int i;
     for (i = 0; i < NUFS; i++)
-        if (us[i].task >= 0 && us[i].drive == d)
+        if (ufs_slot[i].task >= 0 && ufs_slot[i].drive == d)
             return i;
     return -1;
 }
@@ -104,11 +97,32 @@ static struct fapi_ufsreq __far *rq_new(int i, unsigned op, const char *path)
     return r;
 }
 
+/* PROCFS FS\\CIFS: beantworteten Auftrag zaehlen */
+static void ufs_stat(int i, unsigned long t0)
+{
+    struct kufs __far *k = &KST->ufs[i];
+    struct fapi_ufsreq __far *r = RQ(i);
+    if (r->op >= KUFS_OP)
+        return;
+    k->op[r->op]++;
+    if (r->status)
+        k->bad[r->op]++;
+    else if (r->op == UFSOP_READ)
+        k->rd += r->len;
+    else if (r->op == UFSOP_WRITE)
+        k->wr += r->len;
+    t0 = get_ticks() - t0;
+    k->tk += t0;
+    if (t0 > k->max)
+        k->max = (unsigned)t0;
+}
+
 /* Auftrag abschicken und warten -> status (IFS_ERR bei Abbruch) */
 static int rq_go(int i)
 {
-    struct uslot *u = &us[i];
+    struct uslot *u = &ufs_slot[i];
     unsigned f;
+    unsigned long t0 = get_ticks();
     if (u->task < 0 || u->quit)
         return IFS_ERR;
     u->seq++;
@@ -132,6 +146,8 @@ static int rq_go(int i)
         return IFS_ERR;
     }
     u->state = US_IDLE;
+    if (kst_sel)
+        ufs_stat(i, t0);
     return RQ(i)->status;
 }
 
@@ -195,6 +211,8 @@ static int __far u_read(struct ifs_file __far *f, unsigned long pos,
                 if (got > n)
                     got = n;
                 n = got;                /* der Rest kommt im naechsten    */
+                if (kst_sel)
+                    KST->ufs[i].hit++;
                 goto have;
             }
             w = UFS_DATA;
@@ -214,7 +232,7 @@ static int __far u_read(struct ifs_file __far *f, unsigned long pos,
             got = n;
     have:
         if (got)
-            far_copy(sel, off + done, us[i].sel, DOFF + at, got);
+            far_copy(sel, off + done, ufs_slot[i].sel, DOFF + at, got);
         done += got;
         a->next = p + got;
         if (got < n)
@@ -236,7 +254,7 @@ static int __far u_write(struct ifs_file __far *f, unsigned long pos,
         RQ(i)->h = f->first;
         RQ(i)->pos = pos + done;
         RQ(i)->len = n;
-        far_copy(us[i].sel, DOFF, sel, off + done, n);
+        far_copy(ufs_slot[i].sel, DOFF, sel, off + done, n);
         if ((r = rq_go(i)) != 0)
             return done ? (int)done : r;
         done += RQ(i)->len > n ? n : RQ(i)->len;
@@ -279,7 +297,7 @@ int __far ufs_sync(struct ifs_file __far *f)
     int i = slot_of(f->drive);
     if (i < 0)
         return IFS_ERR;
-    if (!(us[i].lazy & LZ_CAN))
+    if (!(ufs_slot[i].lazy & LZ_CAN))
         return 0;
     kf_vol_lock(f->drive);
     rq_new(i, UFSOP_SYNC, 0)->h = f->first;
@@ -295,7 +313,7 @@ static int __far u_readdir(int d, const char *dir, unsigned n, struct ifs_dirent
     RQ(i)->n = n;
     if (rq_go(i) != 0)
         return -1;
-    far_copy(KDATA, (unsigned)e, us[i].sel, DOFF, sizeof(*e));
+    far_copy(KDATA, (unsigned)e, ufs_slot[i].sel, DOFF, sizeof(*e));
     return 0;
 }
 
@@ -380,7 +398,7 @@ static int __far u_label(int d, char *lbl, unsigned long *serial, const char *nl
     rq_new(i, UFSOP_LABEL, 0);
     if (rq_go(i))
         return IFS_ERR;
-    far_copy(KDATA, (unsigned)lbl, us[i].sel, DOFF, 12);
+    far_copy(KDATA, (unsigned)lbl, ufs_slot[i].sel, DOFF, 12);
     for (k = 0; k < 12 && lbl[k]; k++)
         ;
     lbl[k < 12 ? k : 11] = 0;
@@ -396,7 +414,7 @@ static int __far u_namepath(int d, const char *path, char *out, int shortn)
     RQ(i)->shortn = (unsigned)shortn;
     if (rq_go(i))
         return -1;
-    far_copy(KDATA, (unsigned)out, us[i].sel, DOFF, IFS_PATHLEN);
+    far_copy(KDATA, (unsigned)out, ufs_slot[i].sel, DOFF, IFS_PATHLEN);
     out[IFS_PATHLEN - 1] = 0;
     return 0;
 }
@@ -445,8 +463,8 @@ int __far ufs_unc(int d, char *out, unsigned max)
     unsigned n;
     if (i < 0 || !max)
         return -1;
-    for (n = 0; n < max - 1 && us[i].name[n]; n++)
-        out[n] = us[i].name[n];
+    for (n = 0; n < max - 1 && ufs_slot[i].name[n]; n++)
+        out[n] = ufs_slot[i].name[n];
     out[n] = 0;
     return 0;
 }
@@ -463,7 +481,7 @@ int __far ufs_lpt(int n)
 static int lpt_slot(int n)
 {
     int i;
-    while ((i = slot_of(UFS_LPT + n)) >= 0 && us[i].state != US_IDLE)
+    while ((i = slot_of(UFS_LPT + n)) >= 0 && ufs_slot[i].state != US_IDLE)
         kf_ufs_block(EV_CL(i), 5);
     return i;
 }
@@ -480,7 +498,7 @@ int __far ufs_lpt_write(int n, unsigned key, unsigned sel, unsigned off, unsigne
         rq_new(i, UFSOP_WRITE, 0);
         RQ(i)->h = key;
         RQ(i)->len = k;
-        far_copy(us[i].sel, DOFF, sel, off + done, k);
+        far_copy(ufs_slot[i].sel, DOFF, sel, off + done, k);
         if (rq_go(i) != 0)
             return done ? (int)done : -1;
         done += RQ(i)->len > k ? k : RQ(i)->len;
@@ -519,7 +537,7 @@ static int free_blk(void)
 
 static void slot_free(int i)
 {
-    struct uslot *u = &us[i];
+    struct uslot *u = &ufs_slot[i];
     unsigned f;
     if (u->task < 0)
         return;
@@ -545,7 +563,7 @@ void __far ufs_task_end(int t)
 {
     int i;
     for (i = 0; i < NUFS; i++)
-        if (us[i].task == t)
+        if (ufs_slot[i].task == t)
             slot_free(i);
 }
 
@@ -566,11 +584,14 @@ unsigned __far ufs_fapi(unsigned usel, unsigned a1, unsigned a2, unsigned a3)
         if (d >= UFS_LPT ? d > UFS_LPT + 2 || slot_of(d) >= 0 :
             d < 2 || d >= NDRIVE || vol[d].used || vol[d].present || slot_of(d) >= 0)
             return FAPI_ERR_EXIST;
-        for (i = 0; i < NUFS && us[i].task >= 0; i++)
+        for (i = 0; i < NUFS && ufs_slot[i].task >= 0; i++)
             ;
         if (i == NUFS)
             return FAPI_ERR_FULL;
-        u = &us[i];
+        u = &ufs_slot[i];
+        if (kst_sel)                    /* Zaehler gelten je Sitzung      */
+            for (n = 0; n < sizeof(struct kufs); n++)
+                ((char __far *)&KST->ufs[i])[n] = 0;
         if (d >= UFS_LPT) {                 /* Drucker: kein Laufwerk     */
             if (!(u->sel = kseg_alloc(DOFF + UFS_DATA)))
                 return FAPI_ERR_FULL;
@@ -614,12 +635,12 @@ unsigned __far ufs_fapi(unsigned usel, unsigned a1, unsigned a2, unsigned a3)
 
     case UFS_GET:                       /* Dienst holt den naechsten Auftrag */
     case UFS_GETT:                      /* ... hoechstens rq.n Sekunden   */
-        for (i = 0; i < NUFS && us[i].task != current; i++)
+        for (i = 0; i < NUFS && ufs_slot[i].task != current; i++)
             ;
         if (i == NUFS || !kf_user_ok(usel, a2, sizeof(struct fapi_ufsreq), 1) ||
             !kf_user_ok(usel, a3, UFS_DATA, 1))
             return FAPI_ERROR;
-        u = &us[i];
+        u = &ufs_slot[i];
         tmo = 0;
         if (a1 == UFS_GETT) {
             far_copy(KDATA, (unsigned)&n, usel,
@@ -662,11 +683,11 @@ unsigned __far ufs_fapi(unsigned usel, unsigned a1, unsigned a2, unsigned a3)
         return 0;
 
     case UFS_PUT:                       /* Antwort                        */
-        for (i = 0; i < NUFS && us[i].task != current; i++)
+        for (i = 0; i < NUFS && ufs_slot[i].task != current; i++)
             ;
         if (i == NUFS || !kf_user_ok(usel, a2, sizeof(struct fapi_ufsreq), 0))
             return FAPI_ERROR;
-        u = &us[i];
+        u = &ufs_slot[i];
         if (u->state != US_BUSY)
             return FAPI_ERROR;
         {
@@ -685,6 +706,11 @@ unsigned __far ufs_fapi(unsigned usel, unsigned a1, unsigned a2, unsigned a3)
             r->size = a.size;
             r->attr = a.attr;
             r->mask = a.mask;
+            if (kst_sel && a.shortn) {  /* UFSI_*                         */
+                KST->ufs[i].info = a.shortn;
+                if (a.shortn & UFSI_RECON)
+                    KST->ufs[i].recon++;
+            }
             if (r->op == UFSOP_WRITE && (a.mask & UFS_LAZY))
                 u->lazy = LZ_PEND | LZ_CAN;
             else
@@ -701,7 +727,7 @@ unsigned __far ufs_fapi(unsigned usel, unsigned a1, unsigned a2, unsigned a3)
             return FAPI_ERROR;
         if (a2 < UFS_LPT && kf_drv_busy(a2))
             return FAPI_ERR_INUSE;
-        us[i].quit = 1;
+        ufs_slot[i].quit = 1;
         kf_proc_run(EV_SV(i));
         return 0;
 
@@ -709,9 +735,9 @@ unsigned __far ufs_fapi(unsigned usel, unsigned a1, unsigned a2, unsigned a3)
         if ((i = slot_of(a2)) < 0 || !kf_user_ok(usel, a3, sizeof(rg), 1))
             return FAPI_ERROR;
         rg.drive = a2;
-        rg.task = (unsigned)us[i].task;
+        rg.task = (unsigned)ufs_slot[i].task;
         for (n = 0; n < sizeof(rg.name); n++)
-            rg.name[n] = us[i].name[n];
+            rg.name[n] = ufs_slot[i].name[n];
         far_copy(usel, a3, KDATA, (unsigned)&rg, sizeof(rg));
         return 0;
     }

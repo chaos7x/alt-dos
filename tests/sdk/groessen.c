@@ -72,6 +72,8 @@ G(struct fapi_fwrule, 40);
 G(struct fapi_fwctl, 58);
 G(struct fapi_sockinfo, 60);
 G(struct fapi_neigh, 28);
+G(struct fapi_netstat, 248);
+G(struct fapi_tcpinfo, 68);
 G(struct fapi_select, 36);
 G(struct fapi_sockaddr, 28);
 G(struct fapi_socket, 6);

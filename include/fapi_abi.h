@@ -1340,6 +1340,11 @@ struct fapi_lock {
                                        angenommen, noch nicht geschrieben.
                                        Jeder andere Auftrag ausser WRITE
                                        schreibt vorher alles             */
+#define UFSI_SIGN           1       /* Antwort in shortn: Bit 4-15 SMB-Dialekt
+                                       (0x311 << 4), dazu signiert        */
+#define UFSI_GMAC           2       /* ... mit AES-GMAC statt CMAC        */
+#define UFSI_ENCR           4       /* verschluesselt                     */
+#define UFSI_RECON          8       /* seit der letzten Antwort neu verbunden */
 #define UFS_LOST            0x8000  /* Antwort auf UFSOP_CLOSE in mask:
                                        Angenommenes ging verloren        */
 struct fapi_ufsreg {
@@ -1352,7 +1357,8 @@ struct fapi_ufsreq {
     short          status;          /* Antwort: 0 oder IFS_* (negativ)   */
     unsigned short len;             /* Daten                             */
     unsigned long  h, pos, size;
-    unsigned short n, attr, date, time, mask, shortn;
+    unsigned short n, attr, date, time, mask, shortn;   /* shortn in der
+                                       Antwort: UFSI_* (6.10, 0 = unbekannt) */
     char           path[261];
     char           path2[261];
 };
@@ -1492,6 +1498,84 @@ struct fapi_neigh {
     unsigned char  ifc;             /* Karte                            */
     unsigned char  state;           /* 0 frei, 1 wird gefragt, 2 bekannt */
     unsigned short age;             /* Sekunden seit dem Eintrag        */
+};
+/* Zaehler des Stapels seit dem Laden (6.10, PROCFS NET\\SNMP). Namen und
+   Reihenfolge wie bei Linux /proc/net/snmp und netstat (RFC 2011-2013) */
+#define NET_STATS           9       /* struct fapi_netstat: size vorgeben ->
+                                       0; kuerzere Strukturen gehen        */
+#define NST_IP              0       /* NST_IP6 ebenso ab 10               */
+#define NST_IN              0       /* + NST_IP bzw. NST_IP6: empfangen   */
+#define NST_HDRERR          1       /* Kopf falsch                        */
+#define NST_ADDRERR         2       /* nicht an uns                       */
+#define NST_NOPROTO         3       /* Protokoll unbekannt                */
+#define NST_DELIVER         4       /* ausgeliefert                       */
+#define NST_OUT             5       /* gesendet                           */
+#define NST_NOROUTE         6       /* kein Weg                           */
+#define NST_RASMREQ         7       /* Bruchstuecke                       */
+#define NST_RASMOK          8       /* zusammengesetzt                    */
+#define NST_RASMFAIL        9       /* unvollstaendig aufgegeben          */
+#define NST_IP6             10
+#define NST_ICMP            20      /* NST_ICMP6 ebenso ab 29             */
+#define NST_ICIN            0       /* + NST_ICMP bzw. NST_ICMP6          */
+#define NST_ICINERR         1
+#define NST_ICINDEST        2       /* Ziel unerreichbar                  */
+#define NST_ICINTIME        3       /* Zeit abgelaufen                    */
+#define NST_ICINECHO        4
+#define NST_ICINREP         5
+#define NST_ICOUT           6
+#define NST_ICOUTECHO       7
+#define NST_ICOUTREP        8
+#define NST_ICMP6           29
+#define NST_TCPACTIVE       38      /* Verbindungen aufgebaut (connect)   */
+#define NST_TCPPASSIVE      39      /* angenommen (SYN an einen Lauscher) */
+#define NST_TCPFAIL         40      /* Aufbau gescheitert                 */
+#define NST_TCPRESET        41      /* bestehende abgebrochen             */
+#define NST_TCPIN           42      /* Segmente empfangen                 */
+#define NST_TCPOUT          43      /* gesendet, ohne Wiederholungen      */
+#define NST_TCPRETRANS      44      /* wiederholt                         */
+#define NST_TCPINERR        45      /* Pruefsumme oder Kopf falsch        */
+#define NST_TCPOUTRST       46
+#define NST_UDPIN           47
+#define NST_UDPNOPORT       48
+#define NST_UDPINERR        49
+#define NST_UDPOUT          50
+#define NST_UDPFULL         51      /* Puffer des Sockets voll            */
+#define NST_TCPTIMEOUT      52      /* Wiederholung nach Ablauf der Frist */
+#define NST_TCPFASTRET      53      /* nach drei doppelten ACKs           */
+#define NST_TCPOOO          54      /* hinter einer Luecke aufgehoben     */
+#define NST_TCPDUP          55      /* schon Gesehenes noch einmal        */
+#define NST_TCPDELACK       56      /* verzoegerte ACKs (Frist um)        */
+#define NST_TCPPROBE        57      /* Fensterproben                      */
+#define NST_TCPSYNDROP      58      /* halboffene geopfert                */
+#define NST_FWDROP          59      /* Firewall und Rest ohne Empfaenger  */
+#define NST_RXDROP          60      /* Rahmenring voll                    */
+#define NST_N               61
+struct fapi_netstat {
+    unsigned short size;            /* Eingabe: sizeof                    */
+    unsigned short n;               /* Ausgabe: gefuellte Zaehler         */
+    unsigned long  v[NST_N];
+};
+/* Inneres einer TCP-Verbindung (6.10, wie TCP_INFO bei Linux) */
+#define NET_TCPINFO         10      /* struct fapi_tcpinfo, idx wie bei
+                                       NET_SOCKLIST -> 0 (state 0: kein TCP),
+                                       FAPI_ERROR dahinter                */
+struct fapi_tcpinfo {
+    unsigned short idx;             /* Eingabe                            */
+    unsigned char  state;           /* TS_*                               */
+    unsigned char  retries;         /* vergebliche Wiederholungen zurzeit */
+    unsigned char  rws, sws;        /* Fensterskalierung: wir, Gegenseite */
+    unsigned char  dupacks, ackp;   /* ackp != 0: ACK steht aus           */
+    unsigned short mss;
+    unsigned short rtt, rttvar, rto;/* ms                                 */
+    unsigned short timer;           /* ms bis zur Wiederholung, 0 = keine */
+    unsigned short rsv;
+    unsigned long  rwnd, swnd;      /* Fenster: unseres, der Gegenseite   */
+    unsigned long  cwnd, ssthresh;  /* Byte                               */
+    unsigned long  rbuf, sbuf;      /* Groesse der Puffer                 */
+    unsigned long  rq, sq;          /* Byte darin                         */
+    unsigned long  unacked;         /* unterwegs                          */
+    unsigned long  rx, tx;          /* Byte empfangen, bestaetigt (32 Bit) */
+    unsigned long  retrans;         /* wiederholte Segmente               */
 };
 #define NET_SOCKET          0x10    /* struct fapi_socket -> Handle         */
 #define NET_BIND            0x11    /* struct fapi_sockio: h, addr          */

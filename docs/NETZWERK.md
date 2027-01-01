@@ -1993,6 +1993,10 @@ Verbindung mit Skalierung. 86Box: P3B-F mit RTL8139, 3 MB lesen und schreiben je
 1,5 s; 386DX/40 mit 4 MB und NE2000, 1 MB je 14,5 s, beides wie vorher. VMware
 selbst ist noch nicht geprüft.
 
+Nachsehen lässt sich das mit `SET PROCFS=P:` in `P:\NET\TCPINFO` (Fenster, Puffer,
+Wiederholungen je Verbindung), `P:\NET\SNMP`, `P:\NET\NETSTAT` und
+`P:\FS\CIFS\STATS`.
+
 Dabei behoben: Die Startmeldung der Netzkartentreiber passte mit `/NOIRQ` nicht in
 ihren Puffer (`line` in `nethull.h`, `nethullp.h`, `rtl8139.c`, `e100.c`) und
 überschrieb, was dahinter lag.

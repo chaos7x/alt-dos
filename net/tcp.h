@@ -231,8 +231,17 @@ static void tcp_seg(struct sock *s, unsigned char fl, unsigned long seq,
     unsigned hl = 20, cs;
     unsigned long wn = rwnd(s);
     int i = route_any(s->raddr, src);
-    if (i < 0)
+    if (i < 0) {
+        CNT((is_v4(s->raddr) ? NST_IP : NST_IP6) + NST_NOROUTE);
         return;
+    }
+    if (s->retries && (fl & TF_SYN) || (dlen || (fl & TF_FIN)) && SEQ_LT(seq, s->snd_max)) {
+        CNT(NST_TCPRETRANS);
+        s->rexm++;
+    } else
+        CNT(NST_TCPOUT);
+    if (fl & TF_RST)
+        CNT(NST_TCPOUTRST);
     if (fl & TF_SYN)                    /* Massstab nennen: von uns aus    */
         hl = (fl & TF_ACK ? s->rws : ws_on) ? 28 : 24;  /* oder als Antwort */
     else
@@ -275,6 +284,8 @@ static void tcp_rst_to(int i, fp t, unsigned dlen)
     unsigned long seq = G32(t + 4), ack = G32(t + 8);
     if (fl & TF_RST)
         return;
+    CNT(NST_TCPOUT);
+    CNT(NST_TCPOUTRST);
     cpy(to, rx_s, 16);
     cpy(me, rx_d, 16);
     P16(h, G16(t + 2));
@@ -396,6 +407,10 @@ static void tw_release(struct sock *s)
 static void tcp_closed(int k, unsigned char err)
 {
     struct sock *s = &sk[k];
+    if (s->st == TS_SYNSENT || s->st == TS_SYNRCVD)
+        CNT(NST_TCPFAIL);
+    else if (err)
+        CNT(NST_TCPRESET);
     s->st = TS_CLOSED;
     if (err && !s->err)
         s->err = err;
@@ -527,13 +542,12 @@ static void tcp_in(int i, fp t, unsigned tl)
     struct sock *s = 0;
     int si = -1, c;
 
-    if (tl < 20)
+    CNT(NST_TCPIN);
+    if (tl < 20 || l4sum(rx_s, rx_d, 6, t, tl) ||
+        (thl = (t[12] >> 4) * 4) < 20 || thl > tl) {
+        CNT(NST_TCPINERR);
         return;
-    if (l4sum(rx_s, rx_d, 6, t, tl))
-        return;
-    thl = (t[12] >> 4) * 4;
-    if (thl < 20 || thl > tl)
-        return;
+    }
     sp = G16(t);
     dp = G16(t + 2);
     seq = G32(t + 4);
@@ -597,7 +611,8 @@ static void tcp_in(int i, fp t, unsigned tl)
         cpy(s->raddr, src, 16);
         s->rport = sp;
         s->parent = (signed char)si;
-        s->rcv_nxt = seq + 1;
+        CNT(NST_TCPPASSIVE);
+        s->irs = s->rcv_nxt = seq + 1;
         s->mss = mss_cap(src, opt_mss(t, thl));
         s->cwnd = 2 * s->mss;
         opt_ws(s, t, thl);
@@ -625,7 +640,7 @@ static void tcp_in(int i, fp t, unsigned tl)
         }
         if (!(fl & TF_SYN) || !(fl & TF_ACK))
             return;
-        s->rcv_nxt = seq + 1;
+        s->irs = s->rcv_nxt = seq + 1;
         s->snd_una = ack;
         opt_ws(s, t, thl);
         s->snd_wnd = s->snd_rw = w;
@@ -662,6 +677,8 @@ static void tcp_in(int i, fp t, unsigned tl)
         unsigned long skip = s->rcv_nxt - seq;
         if (skip >= dlen + ((fl & TF_FIN) ? 1 : 0)) {
             s->ackp = 2;                /* Wiederholung: ACK erneut        */
+            if (dlen)
+                CNT(NST_TCPDUP);
             tcp_output(s, 0);
             return;
         }
@@ -717,6 +734,7 @@ static void tcp_in(int i, fp t, unsigned tl)
     } else if (ack == s->snd_una && !dlen && s->snd_max != s->snd_una &&
                w == s->snd_rw && !(fl & TF_FIN)) {
         if (++s->dupacks == 3) {        /* schnelle Wiederholung           */
+            CNT(NST_TCPFASTRET);
             u = (s->snd_max - s->snd_una) >> 1;
             s->ssthresh = u > 2 * s->mss ? u : 2 * s->mss;
             s->cwnd = s->ssthresh;
@@ -778,8 +796,10 @@ static void tcp_in(int i, fp t, unsigned tl)
                     if (SEQ_GT(seq + n, s->oo_e))
                         s->oo_e = seq + n;
                 }
-                if (n)
+                if (n) {
+                    CNT(NST_TCPOOO);
                     rx_move(s, radd(s->rh, o, s->rsz), t + thl, n, 1);
+                }
             }
         } else {
             room = s->rsz - s->ru;
@@ -859,6 +879,7 @@ static void tcp_tick(void)
         }
         if (s->ackp && s->ack_t && now >= s->ack_t) {
             s->ack_t = 0;
+            CNT(NST_TCPDELACK);
             tcp_seg(s, TF_ACK, s->snd_nxt, 0, 0);
         }
         if (!s->tmr || now < s->tmr)
@@ -870,6 +891,7 @@ static void tcp_tick(void)
             tcp_closed(k, 2);           /* Gegenseite antwortet nicht      */
             continue;
         }
+        nst[s->st >= TS_EST && !s->snd_wnd ? NST_TCPPROBE : NST_TCPTIMEOUT]++;
         s->trto = s->trto < RTO_MAX / 2 ? s->trto << 1 : RTO_MAX;
         s->rtt_on = 0;
         if (s->st == TS_SYNSENT) {
@@ -909,6 +931,8 @@ static unsigned tcp_connect(int k, unsigned ms)
     }
     if (!s->lport && !(s->lport = port_new(SOCK_STREAM)))
         return FAPI_ERR_FULL;
+    CNT(NST_TCPACTIVE);
+    s->rexm = 0;
     s->err = s->retries = s->rxfin = 0; /* zweiter Versuch am selben Socket */
     s->trto = 300;
     s->iss = isn_new(s);

@@ -310,6 +310,16 @@ struct krsc {                           /* IOMEM, IOPORTS: ein Bereich    */
     unsigned      off;
 };
 #define NKRSC       256
+#define NUFS        4                   /* Netzlaufwerke und -drucker (ufs.c) */
+#define KUFS_OP     20                  /* UFSOP_* 0..19                   */
+struct kufs {
+    unsigned long op[KUFS_OP], bad[KUFS_OP];    /* Auftraege, gescheitert */
+    unsigned long rd, wr;               /* Byte                            */
+    unsigned long hit;                  /* Lesen aus dem letzten Auftrag   */
+    unsigned long tk;                   /* Takte, die gewartet wurde       */
+    unsigned long recon;                /* neu verbunden                   */
+    unsigned      info, max;            /* UFSI_*; laengster Auftrag (Takte) */
+};
 #define KST_BUF     3584
 #define PROF_SZ     65520u              /* PROFILE: 16380 x CS:IP, ~163 s   */
 struct kst {
@@ -322,6 +332,7 @@ struct kst {
     unsigned long ctxt;                 /* Taskwechsel                     */
     struct kdisk  disk[16];             /* je Blockgeraet (NBLK)           */
     struct { unsigned long rx, tx; } net[4];    /* Byte je Netzkarte      */
+    struct kufs   ufs[NUFS];            /* je Netzlaufwerk (ufs.c)        */
     unsigned long forks;                /* gestartete Tasks                */
     unsigned long btime;                /* Start, Sekunden seit 1970 (0 = noch offen) */
     unsigned long win, pos;             /* Fenster ab, Schreibstelle       */
@@ -331,6 +342,14 @@ struct kst {
     struct krsc   rsc[NKRSC];           /* nur waehrend des Erzeugens     */
 };
 extern unsigned kst_sel;
+struct uslot {                          /* Netzlaufwerk (ufs.c)            */
+    signed char   task;                 /* Dienst, -1 = frei              */
+    unsigned char drive, blk, state, quit;
+    unsigned char lazy;                 /* LZ_*                           */
+    unsigned      seq, sel;
+    char          name[80];
+};
+extern struct uslot ufs_slot[NUFS];
 #define KST     ((struct kst __far *)MK_FP(kst_sel, 0))
 struct drv_req;
 void __far pf_disk(int d, struct drv_req *r, unsigned long t0);

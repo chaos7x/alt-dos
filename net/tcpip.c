@@ -48,6 +48,8 @@ static unsigned char slot_nx(unsigned char h)
 }
 static unsigned char rifc[NSLOT];
 static unsigned long rx_drop;
+static unsigned long nst[NST_N];        /* Zaehler, NET_STATS             */
+#define CNT(k)  (++nst[k])
 
 /* ---- Schnittstellen -------------------------------------------------- */
 struct nif {
@@ -538,6 +540,11 @@ static int ip4_out(int i, const unsigned char __far *dst, unsigned char proto,
 {
     unsigned char hop[16];
     struct nif *n = &nif[i];
+    CNT(NST_IP + NST_OUT);
+    if (proto == 1) {
+        CNT(NST_ICMP + NST_ICOUT);
+        nst[NST_ICMP + (txb[34] ? NST_ICOUTECHO : NST_ICOUTREP)]++;
+    }
     txb[14] = 0x45;
     txb[15] = 0;
     P16(txb + 16, 20 + dlen);
@@ -597,8 +604,14 @@ static void icmp_in(int i, fp f, unsigned len, unsigned hl)
 {
     fp m = f + 14 + hl;
     unsigned ml = G16(f + 16) - hl, k, id, seq;
-    if (ml + 14 + hl > len || ml < 8 || csum(csum_add(0, m, ml)))
+    CNT(NST_ICMP + NST_ICIN);
+    if (ml + 14 + hl > len || ml < 8 || csum(csum_add(0, m, ml))) {
+        CNT(NST_ICMP + NST_ICINERR);
         return;
+    }
+    if (m[0] == 0 || m[0] == 3 || m[0] == 8 || m[0] == 11)
+        nst[NST_ICMP + (m[0] == 0 ? NST_ICINREP : m[0] == 3 ? NST_ICINDEST :
+                        m[0] == 8 ? NST_ICINECHO : NST_ICINTIME)]++;
     if (m[0] == 8 && ml <= sizeof(txb) - 34) {  /* Echo-Anfrage: antworten,
                                        mit Firewall nur im eigenen Netz  */
         unsigned char src[16];
@@ -847,6 +860,7 @@ static fp ra_add(const unsigned char __far *key, fp h, unsigned off, fp d, unsig
 {
     unsigned k, a, e;
     fp b;
+    CNT((h ? NST_IP : NST_IP6) + NST_RASMREQ);
     if (ra_b >= 0 && !eq(key, ra_key, 37)) {
         if (secs - ra_t < 2) {
             return 0;                   /* anderes Datagramm laeuft noch   */
@@ -889,16 +903,20 @@ static fp ra_add(const unsigned char __far *key, fp h, unsigned off, fp d, unsig
     ra_have += e - a;
     if (!ra_tot || ra_have != (ra_tot + 7) >> 3)
         return 0;
+    CNT((h ? NST_IP : NST_IP6) + NST_RASMOK);
     return b;                           /* fertig: Aufrufer gibt frei      */
 bad:
+    CNT((h ? NST_IP : NST_IP6) + NST_RASMFAIL);
     ra_free();
     return 0;
 }
 
 static void ra_tick(void)
 {
-    if (ra_b >= 0 && secs - ra_t >= 10)
+    if (ra_b >= 0 && secs - ra_t >= 10) {
+        CNT((is_zero4(ra_key + 16) ? NST_IP : NST_IP6) + NST_RASMFAIL);
         ra_free();
+    }
 }
 
 /* ---- Eingang --------------------------------------------------------- */
@@ -908,21 +926,24 @@ static void ip4_in(int i, fp f, unsigned len)
 {
     struct nif *n = &nif[i];
     unsigned hl = (f[14] & 15) * 4, tl;
-    if (len < 34 || (f[14] >> 4) != 4 || hl < 20 || len < 14 + hl)
-        return;
+    CNT(NST_IP + NST_IN);
     tl = G16(f + 16);
-    if (tl < hl || 14 + tl > len || csum(csum_add(0, f + 14, hl)))
+    if (len < 34 || (f[14] >> 4) != 4 || hl < 20 || len < 14 + hl ||
+        tl < hl || 14 + tl > len || csum(csum_add(0, f + 14, hl)) ||
+        hl != 20) {                     /* IP-Optionen (Source-Route ...): */
+        CNT(NST_IP + NST_HDRERR);       /* gar nicht erst ansehen          */
         return;
-    if (hl != 20)                       /* IP-Optionen (Source-Route ...): */
-        return;                         /* gar nicht erst ansehen          */
+    }
     if (f[26] == 0 || f[26] == 127 || f[26] >= 224 || own4(f + 26))
         return;                         /* unsinniger Absender             */
     rnd_mix((unsigned long)G16(f + 18) << 16 | G16(f + 24));
     if (!(eq(f + 30, n->ip, 4) && !is_zero4(n->ip)) &&
         !(f[30] == 255 && f[31] == 255 && f[32] == 255 && f[33] == 255) &&
         !net_bcast(n, f + 30) &&
-        n->dstate != D_DISCOVER && n->dstate != D_REQUEST)
+        n->dstate != D_DISCOVER && n->dstate != D_REQUEST) {
+        CNT(NST_IP + NST_ADDRERR);
         return;
+    }
     if (!eq(f + 30, n->ip, 4) || is_zero4(n->ip)) {
         if (f[23] != 17)                /* Rundruf/DHCP-Phase: nur UDP     */
             return;
@@ -951,6 +972,7 @@ static void ip4_in(int i, fp f, unsigned len)
 static void ip4_dispatch(int i, fp f, unsigned len, unsigned tl)
 {
     unsigned hl = 20;
+    nst[NST_IP + (f[23] == 1 || f[23] == 6 || f[23] == 17 ? NST_DELIVER : NST_NOPROTO)]++;
     if (f[23] == 1) {
         icmp_in(i, f, len, hl);
         return;
@@ -977,11 +999,14 @@ static void ip6_in(int i, fp f, unsigned len)
     unsigned pl, o = 54, e;
     unsigned char nh;
     fp d = f + 38;
-    if (!v6_on || len < 54 || (f[14] >> 4) != 6)
+    if (!v6_on)
         return;
+    CNT(NST_IP6 + NST_IN);
     pl = G16(f + 18);
-    if (54 + pl > len)
+    if (len < 54 || (f[14] >> 4) != 6 || pl > len - 54) {
+        CNT(NST_IP6 + NST_HDRERR);
         return;
+    }
     e = 54 + pl;
     if (IS_MC(f + 22) || eq(f + 22, d, 16) || is_v4(f + 22) || is_v4(d) ||
         (is_zero12(f + 22) && !is_zero16(f + 22)))
@@ -991,8 +1016,10 @@ static void ip6_in(int i, fp f, unsigned len)
     if (!((n->llst == 2 && eq(d, n->ll, 16)) || (n->gast == 2 && eq(d, n->ga, 16)) ||
           (n->uast == 2 && eq(d, n->ua, 16)) ||
           eq(d, allnodes, 16) ||
-          (eq(d, allnodes, 11) && d[11] == 1 && d[12] == 0xFF && eq(d + 13, n->ll + 13, 3))))
+          (eq(d, allnodes, 11) && d[11] == 1 && d[12] == 0xFF && eq(d + 13, n->ll + 13, 3)))) {
+        CNT(NST_IP6 + NST_ADDRERR);
         return;
+    }
     nh = f[20];
     while (nh == 0 || nh == 60) {       /* Optionskoepfe ueberspringen    */
         if (o + 8 > e)
@@ -1038,6 +1065,7 @@ static void ip6_deliver(int i, unsigned char nh, fp p, unsigned n)
 {
     if (nh == 6 && IS_MC(rx_d))
         return;                         /* TCP an eine Gruppe: unsinnig    */
+    nst[NST_IP6 + (nh == 58 || nh == 17 || nh == 6 ? NST_DELIVER : NST_NOPROTO)]++;
     if (nh == 58)
         icmp6_in(i, p, n);
     else if (nh == 17 && n >= 8 && G16(p + 2) == 546 && G16(p) == 547)
@@ -1403,6 +1431,24 @@ static unsigned net_neigh(struct net_call __far *c)
     return 0;
 }
 
+/* NET_STATS: die ersten n Zaehler, soweit sie in size passen */
+static unsigned net_stats(struct net_call __far *c)
+{
+    struct fapi_netstat __far *u = uptr(c->usel, c->p, 4);
+    unsigned n;
+    if (!u || c->n < 4 || u->size < 4 || u->size > c->n || !uptr(c->usel, c->p, u->size))
+        return FAPI_ERROR;
+    nst[NST_TCPSYNDROP] = syn_drop;
+    nst[NST_FWDROP] = fw_drop;
+    nst[NST_RXDROP] = rx_drop;
+    n = (u->size - 4) >> 2;
+    if (n > NST_N)
+        n = NST_N;
+    u->n = n;
+    cpy(u->v, nst, n << 2);
+    return 0;
+}
+
 static unsigned e_call(void __far *v)   /* FAPI_NET                      */
 {
     struct net_call __far *c = v;
@@ -1419,6 +1465,10 @@ static unsigned e_call(void __far *v)   /* FAPI_NET                      */
         return fw_ctl(c);
     case NET_SOCKLIST:
         return sk_list(c);
+    case NET_STATS:
+        return net_stats(c);
+    case NET_TCPINFO:
+        return sk_tcpinfo(c);
     case NET_HOSTNAME:
         return net_hostname(c);
     case NET_NEIGH:
