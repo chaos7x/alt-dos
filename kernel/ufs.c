@@ -61,6 +61,7 @@ struct uslot ufs_slot[NUFS] = { { -1 }, { -1 }, { -1 }, { -1 } };
 struct ufs_ra {
     unsigned long h, pos, next, t;      /* Datei, Anfang, naechste Stelle */
     unsigned      len;                  /* Byte ab DOFF, 0 = nichts       */
+    unsigned      hi;                   /* Stelle / 4 GB (6.10)           */
 };
 #define RA(i)   ((struct ufs_ra __far *)MK_FP(ufs_slot[i].sel, RA_AT))
 
@@ -169,7 +170,9 @@ static int __far u_open(int d, const char *path, struct ifs_file __far *f)
     f->first = RQ(i)->h;
     f->size = RQ(i)->size;
     f->attr = (unsigned char)RQ(i)->attr;
-    f->cache_clus = f->cache_pos = 0;
+    f->cache_clus = 0;                  /* ab 4 GB: s. oflist.c           */
+    f->cache_pos = f->size == 0xFFFFFFFFUL ? RQ(i)->n & 0xFF : 0;
+    f->dir_clus = RQ(i)->pos;
     return 0;
 }
 
@@ -186,6 +189,7 @@ static int __far u_create(int d, const char *path, struct ifs_file __far *f)
     f->first = RQ(i)->h;
     f->size = 0;
     f->attr = 0;
+    f->cache_clus = f->cache_pos = 0;
     return 0;
 }
 
@@ -193,7 +197,7 @@ static int __far u_read(struct ifs_file __far *f, unsigned long pos,
                         unsigned sel, unsigned off, unsigned len)
 {
     int i = slot_of(f->drive), r;
-    unsigned done = 0, n, got, at, w;
+    unsigned done = 0, n, got, at, w, hi = (unsigned)f->cache_clus;
     unsigned long p;
     struct ufs_ra __far *a;
     if (i < 0)
@@ -204,7 +208,7 @@ static int __far u_read(struct ifs_file __far *f, unsigned long pos,
         a = RA(i);
         w = n;
         at = 0;
-        if (a->h == f->first && a->next == p) {
+        if (a->h == f->first && a->next == p && a->hi == hi) {
             if (a->len && p - a->pos < a->len && get_ticks() - a->t < RA_TTL) {
                 at = (unsigned)(p - a->pos);
                 got = a->len - at;
@@ -220,12 +224,14 @@ static int __far u_read(struct ifs_file __far *f, unsigned long pos,
         rq_new(i, UFSOP_READ, 0);
         RQ(i)->h = f->first;
         RQ(i)->pos = p;
+        RQ(i)->n = hi;
         RQ(i)->len = w;
         if ((r = rq_go(i)) != 0)
             return done ? (int)done : (r == IFS_LOCKED ? r : -1);
         got = RQ(i)->len > w ? w : RQ(i)->len;
         a->h = f->first;
         a->pos = p;
+        a->hi = hi;
         a->len = got;
         a->t = get_ticks();
         if (got > n)
@@ -248,6 +254,8 @@ static int __far u_write(struct ifs_file __far *f, unsigned long pos,
     unsigned done = 0, n;
     if (i < 0)
         return IFS_ERR;
+    if (pos + len < pos)                /* ueber 4 GB wird nicht geschrieben */
+        return IFS_FULL;
     while (done < len) {
         n = len - done > UFS_DATA ? UFS_DATA : len - done;
         rq_new(i, UFSOP_WRITE, 0);
@@ -430,6 +438,7 @@ static int __far u_trunc(struct ifs_file __far *f, unsigned long size)
     if (rq_go(i))
         return IFS_ERR;
     f->size = size;
+    f->cache_pos = 0;
     return 0;
 }
 
@@ -705,6 +714,7 @@ unsigned __far ufs_fapi(unsigned usel, unsigned a1, unsigned a2, unsigned a3)
             r->pos = a.pos;
             r->size = a.size;
             r->attr = a.attr;
+            r->n = a.n;                 /* OPEN: Groesse oben             */
             r->mask = a.mask;
             if (kst_sel && a.shortn) {  /* UFSI_*                         */
                 KST->ufs[i].info = a.shortn;

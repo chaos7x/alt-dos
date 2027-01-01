@@ -1304,13 +1304,15 @@ struct fapi_lock {
 #define LOCK_SHARED         2       /* andere duerfen lesen               */
 #define UFS_DATA            16384u  /* Daten je Auftrag hoechstens        */
 #define UFSOP_QUIT          0
-#define UFSOP_OPEN          1       /* path, mask -> h, size, attr; mask
+#define UFSOP_OPEN          1       /* path, mask -> h, size, attr; ab 4 GB
+                                       size FFFFFFFFh, pos/n = Groesse unten
+                                       und oben (6.10); mask
                                        Bits 0-1 Zugriff (0 lesen, 2 lesen+
                                        schreiben), Bits 4-6 OPEN_DENY*,
                                        Bit 7 alte Art (Zugriff/Freigabe
                                        wie bisher: RW versuchen, alles
                                        teilen) - auch UFSOP_CREATE       */
-#define UFSOP_READ          2       /* h, pos, len -> Daten              */
+#define UFSOP_READ          2       /* h, pos, n = Stelle / 4 GB, len -> Daten */
 #define UFSOP_READDIR       3       /* path (Verzeichnis), n -> Daten =
                                        struct ifs_dirent                 */
 #define UFSOP_STAT          4       /* path -> attr (status -1: fehlt)   */
@@ -2409,6 +2411,16 @@ struct fapi_fhinfo {
 #define BUFR_LAST           0xFFFD  /* nichts schreiben -> Laufwerk + 1 des
                                        letzten Schreibfehlers und vergessen,
                                        0 = keiner (Meldung der Oberflaeche) */
+#define FAPI_SEEKL          0x78    /* wie FAPI_SEEK, aber mit 64 Bit (6.10, wie
+                                       DosSetFilePtrL): BX = Handle, CX = zwei
+                                       unsigned long (unten, oben), DX = 0 ab
+                                       Anfang, 1 ab hier, 2 ab Ende (Abstand
+                                       mit Vorzeichen); neue Stelle steht
+                                       danach dort, hinter dem Ende das Ende.
+                                       Ueber 4 GB nur auf Netzlaufwerken und
+                                       nur lesend: wo das Dateisystem die
+                                       echte Groesse nicht nennt, FAPI_ERROR;
+                                       DosWrite dort FAPI_ERR_FULL       */
 #define FAPI_CWAIT          0x75    /* auf ein Kind warten (wie DosCWait):
                                        BX = struct fapi_cwait, CX = CW_* ->
                                        0, FAPI_ERR_AGAIN (CW_NOWAIT, Kind

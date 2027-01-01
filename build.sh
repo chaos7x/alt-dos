@@ -462,6 +462,7 @@ sh codec/build.sh
 nasm -f obj sdk/lmath.asm -o $B/lmath.o        # long * und / fuer das Zubehoer
 wcc $CFLAGS -fo=$B/flate.o apps/flate.c      # Deflate, CRC-32 (Packprogramme)
 wcc $CFLAGS -fo=$B/arcutil.o apps/arcutil.c
+wcc $CFLAGS -os -fo=$B/arcutils.o apps/arcutil.c   # klein, fuer SMBCLI (Ladegrenze)
 wcc $CFLAGS -fo=$B/flist.o apps/flist.c
 wcc $CFLAGS -fo=$B/bz2.o apps/bz2.c          # bzip2 entpacken, packen
 wcc $CFLAGS -fo=$B/bz2enc.o apps/bz2enc.c
@@ -469,7 +470,7 @@ wcc $CFLAGS -dbz_work=fl_win -fo=$B/bz2tar.o apps/bz2.c          # TAR -j: Arbei
 wcc $CFLAGS -dbz_work=fl_win -fo=$B/bz2enctar.o apps/bz2enc.c    # bereich = Fenster von flate.c
 nasm -f obj apps/bz386.asm -o $B/bz386.o     # Rechenkerne dazu
 nasm -f obj apps/bzenc386.asm -o $B/bzenc386.o
-wcc $CFLAGS -fo=$B/tz.o apps/tz.c
+wcc $CFLAGS -os -fo=$B/tz.o apps/tz.c
 wcc $CFLAGS -fo=$B/crypto.o apps/crypto.c      # SHA-256, AES-GCM, X25519 (TLS)
 nasm -f obj apps/fpt.asm -o $B/fpt.o
 nasm -f obj apps/sha1386.asm -o $B/sha1386.o   # 6.9: SHA-1 (Kerberos)
@@ -491,7 +492,7 @@ wcc $CFLAGS -DED_SIGN -fo=$B/ed25519s.o apps/ed25519.c    # Ed25519 pruefen und 
 wcc $CFLAGS -DSSH_SERVER -fo=$B/sshs.o apps/ssh.c
 wcc $CFLAGS -DUTIL_KLEIN -fo=$B/utilk.o apps/util.c      # ohne copy_file, walk_tree
 for t in sshcfg sshpw sshcs sftpsrv sshpty; do wcc $CFLAGS -fo=$B/$t.o apps/$t.c; done
-wcc $CFLAGS -fo=$B/krbcrypt.o apps/krbcrypt.c  # SHA-1, PBKDF2, AES-CTS (Kerberos)
+wcc $CFLAGS -os -fo=$B/krbcrypt.o apps/krbcrypt.c  # SHA-1, PBKDF2, AES-CTS (Kerberos)
 wcc $CFLAGS -os -fo=$B/krb5.o apps/krb5.c          # Kerberos v5 (KINIT, SMBCLI)
 wcc $CFLAGS -fo=$B/utf.o apps/utf.c            # UTF-8 <-> CP437 (Kerberos, LDAP)
 wcc $CFLAGS -fo=$B/ldapc.o apps/ldapc.c        # LDAP-Client (DOMJOIN, LOGON)
@@ -555,7 +556,7 @@ for t in cmd keyb a b c mem more find grep less chkdsk ufat ufat32 uhpfs uexfat 
     [ $t = sshd ] && U="$U file $B/sshcfg.o"
     [ $t = sshsrv ] && U="file $B/utilk.o file $B/sshs.o file $B/sshcfg.o file $B/sshpw.o file $B/sftpsrv.o file $B/sshpty.o file $B/sshcs.o file $B/ed25519s.o file $B/pki.o file $B/sha512.o file $B/sha5386.o file $B/rnd.o file $B/crypto.o file $B/crypt386.o file $B/arcutil.o file $B/tz.o"
     case " ssh telnet " in *" $t "*) U="$U file $B/wterm.o" ;; esac
-    [ $t = smbcli ] && U="$U file $B/smb3c.o file $B/sha512.o file $B/sha5386.o file $B/krb5.o file $B/krbcrypt.o file $B/utf.o file $B/sha1386.o file $B/rnd.o file $B/crypto.o file $B/crypt386.o file $B/arcutil.o file $B/tz.o"
+    [ $t = smbcli ] && U="$U file $B/smb3c.o file $B/sha512.o file $B/sha5386.o file $B/krb5.o file $B/krbcrypt.o file $B/utf.o file $B/sha1386.o file $B/rnd.o file $B/crypto.o file $B/crypt386.o file $B/arcutils.o file $B/tz.o"
     case " domjoin logon net1 gpupdate sshdom " in *" $t "*) U="$U file $B/ldapc.o" ;; esac
     case " logon sshdom " in *" $t "*) U="$U file $B/krbhost.o" ;; esac
     [ $t = sshdom ] && U="$U file $B/sshcfg.o"
@@ -678,6 +679,10 @@ wcc -q -ms -2 -s -zl -zls -d0 -ox -wx -we -i=$B -fo=$B/linktest.o tests/sdk/link
 wlink $ALINK name $B/linktest.bin option map=$B/linktest.map file $B/crt0.o file $B/linktest.o \
       library $B/sdk/util.lib library $B/fapi.lib 2>&1 | grep -v W1014 || true
 mkfx --lfn $B/stub.bin $B/linktest.bin $B/linktest.map $B/linktest.exe
+wcc -q -ms -2 -s -zl -zls -d0 -ox -wx -we -i=$B -fo=$B/seektest.o tests/sdk/seektest.c   # Dateien ueber 4 GB
+wlink $ALINK name $B/seektest.bin option map=$B/seektest.map file $B/crt0.o file $B/seektest.o \
+      library $B/sdk/util.lib library $B/fapi.lib 2>&1 | grep -v W1014 || true
+mkfx --lfn $B/stub.bin $B/seektest.bin $B/seektest.map $B/seektest.exe
 wcc -q -ms -2 -s -zl -zls -d0 -ox -wx -we -i=$B -fo=$B/guitest.o tests/sdk/guitest.c
 wlink $ALINK name $B/guitest.bin option map=$B/guitest.map file $B/crt0.o file $B/guitest.o \
       library $B/sdk/atgui.lib library $B/sdk/util.lib library $B/fapi.lib 2>&1 | grep -v W1014 || true

@@ -128,7 +128,7 @@ int                   current = -1;   /* auch v86.c */
    (wie MS-DOS: fuer alle Programme zusammen) */
 struct ofile __far *files;
 unsigned nfiles = 20;            /* FILES=, Vorgabe 20            */
-#define NFMAX (0xFFFFu / sizeof(struct ofile))   /* 219 Eintraege */
+#define NFMAX (0xFFFFu / sizeof(struct ofile))   /* 218 Eintraege */
 #define NFILE nfiles
 
 /* ---- Tabellen aufbauen (wird noch im Real Mode aufgerufen) ------------- */
@@ -2855,6 +2855,7 @@ static int of_alloc(void)
             files[k].refs = 1;
             files[k].owner = (signed char)(current < 0 ? -1 : PR(current));
             files[k].kind = OF_FILE;
+            files[k].posh = 0;
             files[k].pos = 0;
             files[k].pipe = 0;
             files[k].path[0] = 0;
@@ -3494,7 +3495,8 @@ static int fapi_nolock(unsigned fn, unsigned a1)
     /* 6.5 (docs/BIGLOCK.md): schlafen nie und fassen keinen Puffer des
        Kontexts (fi_buf, fi_u ...) an - ohne Sperre und ohne dass ein
        Task mitten in einer Operation dafuer seinen Stand tauschen muss */
-    case FAPI_QHANDTYPE: case FAPI_SEEK: case FAPI_DUP: case FAPI_CACHEINFO:
+    case FAPI_QHANDTYPE: case FAPI_SEEK: case FAPI_SEEKL:
+    case FAPI_DUP: case FAPI_CACHEINFO:
         return 1;
     case FAPI_VIOSETGFX:                        /* einschalten holt den Puffer */
         return a1 == 0;                         /* ueber mem_get (Auslagern) */
@@ -3913,7 +3915,8 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
            Tasks einen Eintrag (DETACH mit Umleitung), schrieb der, der in
            VLOCK gewartet hatte, sonst an der alten Stelle ueber den anderen */
         vol_lock(files[k].f.drive);
-        t = ifs_write(&files[k].f, files[k].pos, usel, a2, a3);
+        t = files[k].posh ? IFS_FULL :
+            ifs_write(&files[k].f, files[k].pos, usel, a2, a3);
         of_sync(k);
         if (t >= 0)
             t = of_werr(k, t);          /* verzoegert: jetzt melden      */
@@ -4211,12 +4214,8 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
         case OF_NPIPE:
             return np_rw((unsigned)files[k].f.first, files[k].pipe, 0, usel, a2, a3);
         }
-        vol_lock(files[k].f.drive);     /* erst sperren, dann pos lesen:  */
-        t = ifs_read(&files[k].f, files[k].pos, usel, a2, a3);  /* s. WRITE */
-        if (t < 0)
-            return t == IFS_LOCKED ? FAPI_ERR_LOCKED : FAPI_ERROR;
-        files[k].pos += t;
-        return t;
+        t = of_read(k, usel, a2, a3);
+        return t >= 0 ? t : t == IFS_LOCKED ? FAPI_ERR_LOCKED : FAPI_ERROR;
 
     case FAPI_CLOSE:
         if (a1 < HBASE) {                       /* Standard-Handle: wieder Konsole */
@@ -4494,22 +4493,11 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
         return t == 0 ? 0 : t == -2 ? FAPI_ERR_WP : FAPI_ERROR;
     }
 
-    case FAPI_SEEK: {
-        unsigned long __far *p;
-        if ((k = h2e(a1)) < 0 || !user_ok(usel, a2, 4, 1))
+    case FAPI_SEEK:
+    case FAPI_SEEKL:
+        if ((k = h2e(a1)) < 0 || !user_ok(usel, a2, fn == FAPI_SEEK ? 4 : 8, 1))
             return FAPI_ERROR;                  /* schreibt die Stelle zurueck */
-        if (files[k].kind != OF_FILE && files[k].kind != OF_DASD)
-            return FAPI_ERROR;
-        p = MK_FP(usel, a2);
-        if (a3 == 1)                            /* DX: 1 ab hier, 2 ab Ende */
-            *p += files[k].pos;                 /* (DosChgFilePtr, OS/2)  */
-        else if (a3 == 2 && files[k].kind == OF_FILE)
-            *p += files[k].f.size;
-        files[k].pos = *p;
-        if (files[k].kind == OF_FILE && files[k].pos > files[k].f.size)
-            *p = files[k].pos = files[k].f.size;    /* keine Loecher; die  */
-        return 0;                               /* echte Stelle zurueck  */
-    }
+        return of_seek(k, usel, a2, a3, fn == FAPI_SEEKL);
 
     case FAPI_NEWSIZE: {
         if ((k = h2e(a1)) < 0 || files[k].kind != OF_FILE || !user_ok(usel, a2, 4, 0))
@@ -4519,8 +4507,8 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
         of_sync(k);
         if (t)
             return ifs_err(t);
-        if (files[k].pos > fi_u.ns)
-            files[k].pos = fi_u.ns;
+        if (files[k].posh || files[k].pos > fi_u.ns)
+            files[k].pos = fi_u.ns, files[k].posh = 0;
         return 0;
     }
 
@@ -5198,7 +5186,7 @@ unsigned box_fapi(unsigned fn, unsigned usel, unsigned a1, unsigned a2, unsigned
     /* nur was nie schlaeft: der Dateidienst der Box (dem.c) haelt seinen
        Stand ueber mehrere Aufrufe im Kontext - schliefe einer ohne Sperre
        (Konsole lesen), tauschte ihn niemand */
-    if (fn == FAPI_SEEK || fn == FAPI_QHANDTYPE || fn == FAPI_DUP) {
+    if (fn == FAPI_SEEK || fn == FAPI_SEEKL || fn == FAPI_QHANDTYPE || fn == FAPI_DUP) {
         fapi_kcall = 1;
         return fapi_inner(fn, usel, a1, a2, a3);
     }

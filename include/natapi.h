@@ -69,6 +69,7 @@
 #define NK_READ             FAPI_READ
 #define NK_WRITE            FAPI_WRITE
 #define NK_SEEK             FAPI_SEEK
+#define NK_SEEKL            FAPI_SEEKL
 #define NK_CLOSE            FAPI_CLOSE
 #define NK_BUFRESET         FAPI_BUFRESET
 #define NK_DUP              FAPI_DUP

@@ -2001,6 +2001,27 @@ Dabei behoben: Die Startmeldung der Netzkartentreiber passte mit `/NOIRQ` nicht 
 ihren Puffer (`line` in `nethull.h`, `nethullp.h`, `rtl8139.c`, `e100.c`) und
 überschrieb, was dahinter lag.
 
+### Dateien über 4 GB
+
+Dateien auf Netzlaufwerken liest AT-DOS auch jenseits von 4 GB (Filme). Programme
+setzen die Stelle mit `DosSetFilePtrL` (`FAPI_SEEKL`, 78h, `docs/FAPI-REFERENZ.md`);
+`DosRead` liest über die Grenze hinweg weiter, `DosSeek` bleibt wie es war. Nur
+lesend: Schreiben endet an der 4-GB-Grenze (`FAPI_ERR_FULL`), und alle anderen
+Dateisysteme lehnen Stellen ab 4 GB ab.
+
+Den oberen Teil der Stelle hält `posh` in der Dateitabelle (`kernel/oflist.c`:
+`of_read`, `of_seek`). Im Auftrag an den Dienst steht er bei UFSOP_READ in `n`, die
+Größe kommt bei UFSOP_OPEN in `pos` (unten) und `n` (oben) zurück. Ein Lauf des
+Vorauslesens in `SMBCLI` hat ein festes oberes Wort und beginnt an der Grenze neu.
+
+Prüfen: `tests/sdk/seektest.py` legt eine dünn belegte Datei an, in der je acht
+Byte ihre eigene Stelle nennen, `SEEKTEST Datei [MB]` (`tests/sdk/seektest.c`)
+liest und vergleicht. Geprüft am 01.01.2027 mit 80 GB an Samba in QEMU (64, 32 und
+4 MB RAM, verschlüsselte Freigabe, 1 % Verlust, zwei Abbrüche der Verbindung) und
+in 86Box auf dem P3B-F mit RTL8139, 69 Prüfungen ohne Fehler. Am Stück in Stücken
+von 16 KB: 7,6 MB/s in QEMU ohne KVM bei 2 ms Laufzeit, 2,2 MB/s auf dem P3B-F. Der
+386DX/40 mit 4 MB und NE2000 kopiert so schnell wie vorher (1 MB in 14 s).
+
 ## Verlauf aus CLAUDE.md
 
 Aus CLAUDE.md hierher verschoben (08.12.2026, Wunsch des Nutzers: CLAUDE.md

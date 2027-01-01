@@ -5,7 +5,7 @@ REM to enable them. At most 16 KB, up to 127 characters per line.
 REM ========================================
 
 REM --- Memory and files ---
-REM FILES=n      open files for all programs together (8-219; at least 64
+REM FILES=n      open files for all programs together (8-218; at least 64
 REM                from 4 MB, 120 from 8 MB - DOS boxes/Windows count too)
 FILES=30
 REM BUFFERS=n    lower limit of the disk cache in sectors (1-99)

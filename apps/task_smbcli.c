@@ -508,6 +508,8 @@ static unsigned ra_run;                 /* wie oft fortlaufend            */
 #define ROFF(k) (((k) & 3) * CHUNK)
 static u8 ra_h;                         /* Handle der Folge               */
 static u32 ra_nx, ra_end;               /* naechste Anfrage, erwartete Stelle */
+static u32 szl, szh;                    /* c_open: Groesse unten, oben     */
+static unsigned ra_hi;                  /* Folge: Stelle / 4 GB            */
 static u32 hsz[32];                     /* Groesse je Handle (Oeffnen)    */
 
 /* Platz fuer Stueck k -> 0 kein Speicher */
@@ -960,7 +962,8 @@ static u32 c_open(const char *name, u32 access, u32 disp, u32 opt, u32 *size, un
     if (st == S_OK) {
         cr_cpy(fid, RB + 64, 16);
         if (size)                       /* ueber 4 GB: FFFFFFFFh         */
-            *size = get32(RB + 52) ? 0xFFFFFFFFUL : get32(RB + 48);
+            *size = (szh = get32(RB + 52)) ? 0xFFFFFFFFUL : get32(RB + 48);
+        szl = get32(RB + 48);
         if (attr)
             *attr = get16(RB + 56);
     }
@@ -2164,6 +2167,7 @@ static int read_send(u32 pos, unsigned n)       /* READ auf fid            */
     BODY[2] = 0x50;
     put32(BODY + 4, n);
     put32(BODY + 8, pos);
+    BODY[12] = (u8)ra_hi;
     cr_cpy(BODY + 16, fid, 16);
     return smb_send(C_READ, 49);
 }
@@ -2174,14 +2178,17 @@ static u32 ra_read(unsigned hd, u32 pos, unsigned n)
 {
     unsigned k;
     u32 st;
-    ra_run = ra_run && hd == ra_h && pos == ra_end ? ra_run + 1 : 1;
+    ra_run = ra_run && hd == ra_h && pos == ra_end && rq.n == ra_hi ? ra_run + 1 : 1;
     if (ra_run == 1) {
         ra_drop();
         ra_run = 1;
         ra_h = (u8)hd;
+        ra_hi = rq.n;
         ra_nx = pos + n;
     }
     ra_end = pos + n;
+    if (ra_end < n)                     /* 4-GB-Grenze: neue Folge danach */
+        ra_run = 0;
     for (k = 0; k < RA_N; k++)
         if ((ra[k].state == RS_SENT || ra[k].state == RS_HERE) && ra[k].h == hd &&
             ra[k].pos == pos)
@@ -2221,7 +2228,7 @@ static void ra_more(void)
     for (k = 0; k < ra_max && d; k++) {
         if (ra[k].state != RS_FREE)
             continue;
-        if (cred < 3 || ra_nx >= hsz[ra_h - 1])
+        if (cred < 3 || ra_nx >= hsz[ra_h - 1] || ra_nx > 0xFFFF0000UL)
             return;
         if (read_send(ra_nx, CHUNK))
             return;                     /* merkt der naechste Auftrag     */
@@ -2482,6 +2489,8 @@ static void op(void)
         c_share = 7;
         hsz[(unsigned)rq.h - 1] = sz;
         rq.size = sz;
+        rq.pos = szl;
+        rq.n = (unsigned)szh;
         rq.attr = at & 0x37;
         break;
     case UFSOP_CREATE:

@@ -77,6 +77,7 @@ struct ofile {
     struct ifs_file f;
     unsigned long   pos;
     char            path[IFS_PATHLEN];  /* kanonisch, fuer "in Benutzung" */
+    unsigned char   posh;   /* Stelle / 4 GB (FAPI_SEEKL, nur ufs.c)     */
     unsigned char   werr;   /* Stand von vol[].werr, den das Programm kennt */
 };
 #define OF_FILE 0
@@ -102,6 +103,8 @@ extern unsigned nfiles;
    PROC_FILES): only = Prozess oder OFL_ALL */
 struct fapi_ofile;
 unsigned __far of_list(unsigned only, struct fapi_ofile __far *r);
+int __far of_read(int k, unsigned sel, unsigned off, unsigned len);
+unsigned __far of_seek(int k, unsigned usel, unsigned p, unsigned how, int l);
 
 /* geladene Treiber (kernel.c) */
 struct drvslot {
