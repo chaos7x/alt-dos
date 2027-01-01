@@ -1523,7 +1523,7 @@ HDMDOS5="msdos4/COMMAND4.COM COMMAND4.COM  msdos4/README.txt COMMAND4.TXT  msdos
 # Hilfsprogramme, die nur andere aufrufen (wie U*.EXE): \DOS\SYSTEM
 # seit 15.12.2026 abends leer: NET1/REGSRV auf Diskette 5 (TYPELIB im
 # GUI.EXE, Diskette 3 war voll)
-HDSYS3="$B/drv_viorng.sys VIORNG.SYS  $B/comctl32.dll COMCTL32.DLL  $B/pcl.pdr PCL.PDR  $B/ps.pdr PS.PDR  $B/dotmatrx.pdr DOTMATRX.PDR  $B/w32gdi.dll W32GDI.DLL"   # Druckmodule (Druck-DDI, 17.12.2026); Win32s-DLLs seit 26.12.2026, Diskette 6 war voll
+HDSYS3="$B/drv_viorng.sys VIORNG.SYS  $B/comctl32.dll COMCTL32.DLL  $B/ps.pdr PS.PDR  $B/dotmatrx.pdr DOTMATRX.PDR  $B/w32gdi.dll W32GDI.DLL"   # Druckmodule (Druck-DDI, 17.12.2026); Win32s-DLLs seit 26.12.2026, Diskette 6 war voll
 # Diskette 6, \DOS\SYSTEM: Win16-Schicht der GUI.EXE (6.8, 25.12.2026)
 HDSYS6="$B/win16.dll WIN16.DLL  $B/task_w16proc.exe W16PROC.EXE  $B/win32s.dll WIN32S.DLL  $B/kernel32.dll KERNEL32.DLL  $B/crtdll.dll CRTDLL.DLL  $B/ole32.dll OLE32.DLL  $B/oleaut32.dll OLEAUT32.DLL  $B/oledlg.dll OLEDLG.DLL  $B/wsock32.dll WSOCK32.DLL  $B/version.dll VERSION.DLL  $B/wing32.dll WING32.DLL"   # die letzten drei von Diskette 3 (voll, 31.12.2026)
 # Diskette 4, \DOS\SYSTEM: weitere Netzkarten (Diskette 1 ist voll; SETUP
@@ -1548,7 +1548,7 @@ HDSYS4="$B/codec/wave.cod WAVE.COD  $B/avi.rdr AVI.RDR  $B/net_wd8003.sys WD8003
 # (oben, icons_of); HDGUI3 bleibt fuer weitere Dateien der Oberflaeche
 HDGUI3=""
 # seit 26.12.2026 (6.8) PLAY (vorher Diskette 5)
-HDDOS3="$B/task_route.exe ROUTE.EXE  $B/task_watch.exe WATCH.EXE  $B/gui.exe GUI.EXE"
+HDDOS3="$B/task_route.exe ROUTE.EXE  $B/task_mixer.exe MIXER.EXE  $B/task_watch.exe WATCH.EXE  $B/gui.exe GUI.EXE"
 # Seit 17.12.2026 spaet (Diskette 1 hatte 1 KB frei, Entscheidung des
 # Nutzers: Kern-OS bleibt auf 1, Zusatzwerkzeuge wandern) auch die
 # Netzprogramme samt TCPIP.SYS (Kartentreiber bleiben fuer die Erkennung
@@ -1595,9 +1595,9 @@ HDDOS7="$B/task_vmtools.exe VMTOOLS.EXE  $B/task_msd.exe MSD.EXE  $B/task_ssh.ex
        $B/atdosde.hlp ATDOSDE.HLP  $B/atdosen.hlp ATDOSEN.HLP"
 # Diskette 8 (29.12.2026, 6.9): 1 bis 7 waren voll; S3-Treiber, dazu Zubehoer,
 # Ton, SSH-Server und Netzwerkzeuge von 1 und 3 bis 7. Neues zuerst hierher
-HDSYS8="$B/drv_xhci.sys XHCI.SYS  $B/drv_vmxnet3.sys VMXNET3.SYS  $B/riched32.dll RICHED32.DLL  $B/cl.gdr CL.GDR  $B/m64.gdr M64.GDR  $B/drv_au8830.sys AU8830.SYS  $B/drv_ymf7xx.sys YMF7XX.SYS  $B/drv_awe64d.sys AWE64D.SYS  $B/drv_solo1.sys SOLO1.SYS  $B/drv_cmi8x38.sys CMI8X38.SYS  $B/drv_es137x.sys ES137X.SYS  $B/drv_ac97.sys AC97.SYS  $B/drv_hda.sys HDA.SYS  $B/drv_s3.sys S3.SYS  $B/s3.gdr S3.GDR  $B/drv_vmsvga.sys VMSVGA.SYS  $B/drv_tdfx.sys TDFX.SYS  $B/tdfx.gdr TDFX.GDR  $B/s3v.gdr S3V.GDR  $B/w32.gdr W32.GDR  $B/codec/mp3.cod MP3.COD  $B/msacm.dll MSACM.DLL  $B/wavedec.dll WAVEDEC.DLL  $B/audio.rdr AUDIO.RDR  $B/mpeg.rdr MPEG.RDR  $B/codec/mpeg1.cod MPEG1.COD  codec/av/AV.COD AV.COD  codec/av/README.txt AVCODEC.TXT  LICENSES/LGPL-2.1.txt AVCODEC.LIC"
+HDSYS8="$B/pcl.pdr PCL.PDR  $B/drv_xhci.sys XHCI.SYS  $B/drv_vmxnet3.sys VMXNET3.SYS  $B/riched32.dll RICHED32.DLL  $B/cl.gdr CL.GDR  $B/m64.gdr M64.GDR  $B/drv_au8830.sys AU8830.SYS  $B/drv_ymf7xx.sys YMF7XX.SYS  $B/drv_awe64d.sys AWE64D.SYS  $B/drv_solo1.sys SOLO1.SYS  $B/drv_cmi8x38.sys CMI8X38.SYS  $B/drv_es137x.sys ES137X.SYS  $B/drv_ac97.sys AC97.SYS  $B/drv_hda.sys HDA.SYS  $B/drv_s3.sys S3.SYS  $B/s3.gdr S3.GDR  $B/drv_vmsvga.sys VMSVGA.SYS  $B/drv_tdfx.sys TDFX.SYS  $B/tdfx.gdr TDFX.GDR  $B/s3v.gdr S3V.GDR  $B/w32.gdr W32.GDR  $B/codec/mp3.cod MP3.COD  $B/msacm.dll MSACM.DLL  $B/wavedec.dll WAVEDEC.DLL  $B/audio.rdr AUDIO.RDR  $B/mpeg.rdr MPEG.RDR  $B/codec/mpeg1.cod MPEG1.COD  codec/av/AV.COD AV.COD  codec/av/README.txt AVCODEC.TXT  LICENSES/LGPL-2.1.txt AVCODEC.LIC"
 HDDOS8="$B/task_play.exe PLAY.EXE  $B/task_codecs.exe CODECS.EXE  $B/task_ctlcodec.exe CTLCODEC.EXE  $B/task_popup.exe POPUP.EXE
-       $B/task_mixer.exe MIXER.EXE  $B/task_soundrec.exe SOUNDREC.EXE  $B/task_cdplayer.exe CDPLAYER.EXE  $B/task_player.exe PLAYER.EXE  $B/task_tcpdump.exe TCPDUMP.EXE
+       $B/task_soundrec.exe SOUNDREC.EXE  $B/task_cdplayer.exe CDPLAYER.EXE  $B/task_player.exe PLAYER.EXE  $B/task_tcpdump.exe TCPDUMP.EXE
        $B/task_curl.exe CURL.EXE  $B/task_gpupdate.exe GPUPDATE.EXE  $B/task_domjoin.exe DOMJOIN.EXE  $B/task_sshd.exe SSHD.EXE  $B/task_sshsrv.exe SSHSRV.EXE
        $B/task_sshuser.exe SSHUSER.EXE  $B/task_sshdom.exe SSHDOM.EXE  $B/cardfile.exe CARDFILE.EXE  $B/task_reversi.exe REVERSI.EXE  $B/task_winmine.exe WINMINE.EXE"
 # Win16-Oberflaeche (GUI.EXE, HELLOW.EXE, COREFONT.EXE) auf Platte und

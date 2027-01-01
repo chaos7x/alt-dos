@@ -189,6 +189,8 @@ static void kill_tree(unsigned r)
     }
 }
 
+unsigned run_err;                       /* warum ein Befehl nicht startete (FAPI) */
+
 /* Named Pipe name: h[0] unsere Seite (wartet nie), h[1] die des Kindes */
 static int mkpipe(const char *what, unsigned fl, unsigned *h)
 {
@@ -204,14 +206,17 @@ static int mkpipe(const char *what, unsigned fl, unsigned *h)
         if (h[0] != FAPI_ERR_INUSE)
             break;
     }
-    if (FAPI_FAILED(h[0]))
+    if (FAPI_FAILED(h[0])) {
+        run_err = h[0];
         return -1;
+    }
     s.mask = NPX_MODE;
     s.mode = NPM_NOWAIT;
     DosQNmPipeState(h[0], &s);
     DosConnectNmPipe(h[0]);
     h[1] = DosOpen(nm);
     if (FAPI_FAILED(h[1])) {
+        run_err = h[1];
         DosClose(h[0]);
         return -1;
     }
@@ -250,8 +255,10 @@ static int pipe_run(const char *cmd)
     DosClose(hi[1]);
     DosClose(ho[1]);
     pid = r & 0xFF;
-    if (r < EXEC_PIDRET || FAPI_FAILED(r))
+    if (r < EXEC_PIDRET || FAPI_FAILED(r)) {
+        run_err = r;
         dead = 2;
+    }
     while (dead < 2 && io_end < 2) {
         busy = 0;
         if (pos >= len && rn && hi[0]) {
@@ -402,8 +409,13 @@ static void one_channel(void)
         }
         rc = rqs.pty ? pty_run(cmd) : pipe_run(cmd);
         if (rc < 0) {
-            static const char m[] = "SSHD: Der Befehl l\xC3\xA4sst sich nicht starten "
-                                    "(zu wenig Speicher?).\r\n";
+            unsigned k;
+            static char m[80];          /* 65533 = kein Platz (FAPI_ERR_*) */
+            scopy(m, "SSHD: Der Befehl l\xC3\xA4sst sich nicht starten (Fehler ", sizeof(m));
+            k = slen(m);
+            cf_dec(m + k, run_err);
+            cf_log(who, " Befehl startet nicht, Fehler ", m + k);
+            scat(m, ").\r\n", sizeof(m));
             if (io_end < 2)
                 ssh_write((const u8 *)m, slen(m));
             rc = 127;

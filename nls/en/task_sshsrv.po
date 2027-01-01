@@ -13,8 +13,11 @@ msgstr " SSHDOM.EXE does not start (low memory?)"
 msgid " Kennwort abgelehnt: "
 msgstr " password refused: "
 
-msgid "SSHD: Der Befehl l├ñsst sich nicht starten (zu wenig Speicher?).\r\n"
-msgstr "SSHD: The command cannot be started (not enough memory?).\r\n"
+msgid "SSHD: Der Befehl l├ñsst sich nicht starten (Fehler "
+msgstr "SSHD: The command cannot be started (error "
+
+msgid " Befehl startet nicht, Fehler "
+msgstr " command not started, error "
 
 msgid " kein Hostschlüssel"
 msgstr " no host key"
