@@ -2110,6 +2110,17 @@ FM und der Datei-Manager der Oberfläche zeigen „> 4 GB“.
 
   `rtt` in `P:\NET\TCPINFO` zählt in Takten zu 10 ms; alles unter einem Takt zeigt es
   als 18. Signierte Laufwerke sind noch nicht gemessen.
+- **VMXNET3** (`VMXNET3.SYS`, Kern `drivers/chip/vmxnet3.h`, 01.01.2027): die Karte, die
+  VMware nur für VMs gebaut hat. Statt nachgebildeter Register gibt es Ringe im
+  Speicher; im Betrieb bleiben je Interrupt zwei Registerzugriffe und je gesammeltem
+  Senden höchstens einer (`txThreshold`: sieht der Wirt ohnehin nach, auch der nicht).
+  Empfangsring 256 Plätze mit 24, 64 oder 184 Puffern zu 1.536 Byte nach freiem Speicher (16
+  und 64 MB), Senden 8 oder 64. Keine Prüfsummen durch die Karte, kein LRO. `NC_LINK`
+  nennt ab 10 Gbit 255. Geprüft in QEMU 8.2 ohne KVM mit SMB 3.1.1 (64 MB lesen, 20 MB hin und
+  zurück, Byte für Byte gleich): 4, 16, 64 MB und 3 GB RAM, 10 ms Laufzeit, 0,3 % Verlust,
+  geteilter Interrupt neben drei PCI-Karten, `/NOIRQ`, entladen und neu laden, SETUP trägt
+  sie ein. Gegen `E1000.SYS` 64 MB lesen 3,9 statt 4,5 s, 20 MB schreiben 1,5 statt 1,7 s. 86Box
+  hat die Karte nicht; in VMware selbst noch nicht gemessen.
 - **Signatur und Verschlüsselung**: `apps/crypt386.asm` nimmt AES-NI und PCLMULQDQ,
   wenn die CPU sie hat (`docs/KERNEL.md`). Davor ging ein Drittel der Zeit in AES.
 - **Zugriffe auf die Karte**: Jeder Registerzugriff verlässt die VM (rund 30 µs).

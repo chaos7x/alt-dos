@@ -211,7 +211,8 @@ def config_sys(vorl, defp, ver, absch, anfang, ziel):
         if a not in benutzt:
             fehler(vorl, 0, "Marke REM @TREIBER %s@ fehlt" % a)
     cfg = "\n".join(out)
-    if len(cfg.encode("latin-1")) > 16384:
+    # mit CR LF: so schreibt sie ein Editor zurueck
+    if len(cfg.encode("latin-1")) + len(out) > 16384 - 64:
         fehler(vorl, 0, "CONFIG.SYS groesser als 16 KB (CFG_MAX)")
     with open(ziel, "w", encoding="latin-1", newline="") as f:
         f.write(cfg)

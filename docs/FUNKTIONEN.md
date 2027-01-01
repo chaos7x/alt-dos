@@ -905,8 +905,9 @@ Weiterarbeit der 286-Linie (freigegeben: `5.0` bis `5.8.2`, neueste: `v5.8.2`).
   Karte von VMware, VirtualBox, QEMU `-device pcnet` und 86Box) und
   `E1000.SYS` für Intel PRO/1000 (8254x, z. B. 82540EM/82545EM – QEMU/
   Proxmox `e1000`, VirtualBox, VMware; seit 6.7 auch 82574L = `e1000e`,
-  PCI Express; Register über den Speicher-BAR),
-  beide mit IRQ und Busmaster, `/NOIRQ`, `/PROMISC`, entladbar; darüber
+  PCI Express; Register über den Speicher-BAR), seit 6.10 `VMXNET3.SYS` für
+  die VMXNET3 von VMware (Fusion, Workstation, ESXi, auch QEMU und Proxmox),
+  alle drei mit IRQ und Busmaster, `/NOIRQ`, `/PROMISC`, entladbar; darüber
   `TCPIP.SYS` mit ARP, IPv4, ICMP und DHCP-Client –
   `DEVICE=TCPIP.SYS [/IP:a.b.c.d/n /GW:x /DNS:x[,y]] [/HOST:name]`
   (ohne /IP holt er die Adresse per DHCP; /DNS gilt auch dann). `IPCONFIG [/ALL] [/RELEASE]

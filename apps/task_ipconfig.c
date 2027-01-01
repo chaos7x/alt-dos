@@ -122,7 +122,7 @@ static void show(int all)
         puts("\r\n");
         field("Verbindung");
         if (ni.link & 1) {
-            put_num((ni.link >> 8) * 10, 0, 0);
+            put_num(ni.link >> 8 == 255 ? 10000 : (ni.link >> 8) * 10, 0, 0);
             puts(ni.link & 2 ? " Mbit/s, vollduplex\r\n" : " Mbit/s\r\n");
         } else
             puts("keine\r\n");

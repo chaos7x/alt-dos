@@ -34,6 +34,7 @@
 @text
 REM BASEDEV= wie DEVICE=, fuer Plattentreiber: zuerst geladen, beim
 REM Notstart (F5 beim Start) als einzige Zeilen
+REM Was hier mit REM steht, schaltet SETUP frei, wenn es die Karte findet.
 @treiber PCMCIA.SYS PLATTE ISA
 REM PC-Card-Sockel (Intel 82365SL/ExCA, Cirrus PD67xx, Vadem VG-469):
 REM ATA-Karten (IDE.SYS), Netz NE2000 und 3C589 (3C509.SYS), Adaptec
@@ -41,8 +42,8 @@ REM APA-1460 (AIC6360.SYS), muss VOR diesen stehen. /I:n IRQ der Netzkarte,
 REM /M:D000 Speicherfenster, /S:n nur Sockel n, /CB CardBus, /V ausfuehrlich
 REM BASEDEV=PCMCIA.SYS
 @treiber BUSLOGIC.SYS PLATTE PCI 104B:1040,104B:0140
-REM BusLogic BT-946/948/956/958 (PCI-SCSI, 32-Bit-Betrieb), von SETUP
-REM freigeschaltet. Vor AHA154X.SYS. /NOIRQ = Abfragebetrieb,
+REM BusLogic BT-946/948/956/958 (PCI-SCSI, 32-Bit-Betrieb)
+REM Vor AHA154X.SYS. /NOIRQ = Abfragebetrieb,
 REM /P:330 = VLB- und EISA-Karten (BT-445S/C, BT-74x)
 REM BASEDEV=BUSLOGIC.SYS
 @treiber AHA154X.SYS PLATTE AN
@@ -77,17 +78,17 @@ REM AHA-274x (EISA, /I:11 = IRQ, wenn keiner eingerichtet ist). /NOIRQ,
 REM /NODISC (nicht trennen), /NOPAR (ohne Paritaet). Zweiter Kanal/zweite Karte: Zeile doppelt
 BASEDEV=AIC7XXX.SYS
 @treiber AHA1740.SYS PLATTE ISA
-REM Adaptec AHA-1740/1742/1744 (EISA, erweiterter Modus), von SETUP
-REM freigeschaltet. /I:9-15 = IRQ, wenn keiner eingerichtet ist,
+REM Adaptec AHA-1740/1742/1744 (EISA, erweiterter Modus)
+REM /I:9-15 = IRQ, wenn keiner eingerichtet ist,
 REM /ID:n eigene ID, /NOIRQ = Abfragebetrieb
 REM BASEDEV=AHA1740.SYS
 @treiber AM53C974.SYS PLATTE PCI 1022:2020
-REM AMD 53C974 (Tekram DC-390, PCI-SCSI), von SETUP freigeschaltet.
+REM AMD 53C974 (Tekram DC-390, PCI-SCSI).
 REM /NOIRQ = Abfragebetrieb, /ID:n eigene ID
 REM BASEDEV=AM53C974.SYS
 @treiber QLOGIC.SYS PLATTE PCI 1077:1020,1077:1080,1077:1240,1077:1280,1077:1016,1077:1216
-REM QLogic ISP10x0/1240/1280/10160/12160 (PCI-SCSI), von SETUP
-REM freigeschaltet. Das BIOS der Karte muss eingeschaltet sein.
+REM QLogic ISP10x0/1240/1280/10160/12160 (PCI-SCSI)
+REM Das BIOS der Karte muss eingeschaltet sein.
 REM /NOIRQ = Abfragebetrieb, /ID:n eigene ID
 REM BASEDEV=QLOGIC.SYS
 @treiber WD33C93.SYS PLATTE ISA
@@ -98,27 +99,27 @@ REM BASEDEV=WD33C93.SYS
 REM SATA-Platten und -CD am AHCI-Controller (VMs, ICH6+). /NOIRQ
 BASEDEV=AHCI.SYS
 @treiber VIOBLK.SYS PLATTE PCI 1AF4:1001,1AF4:1042
-REM VirtIO-Platten (QEMU/Proxmox), von SETUP freigeschaltet
+REM VirtIO-Platten (QEMU/Proxmox)
 REM BASEDEV=VIOBLK.SYS
 @treiber VIOSCSI.SYS PLATTE PCI 1AF4:1004,1AF4:1048
-REM VirtIO-SCSI-Platten und -CD (Proxmox-Vorgabe), von SETUP freigeschaltet.
+REM VirtIO-SCSI-Platten und -CD (Proxmox-Vorgabe).
 REM /NOIRQ = Abfragebetrieb
 REM BASEDEV=VIOSCSI.SYS
 @treiber PVSCSI.SYS PLATTE PCI 15AD:07C0
-REM VMware Paravirtual SCSI (VMware, Proxmox), von SETUP freigeschaltet.
+REM VMware Paravirtual SCSI (VMware, Proxmox).
 REM /NOIRQ = Abfragebetrieb
 REM BASEDEV=PVSCSI.SYS
 @treiber MPTSCSI.SYS PLATTE PCI 1000:0030,1000:0050,1000:0054,1000:0056,1000:0058
-REM LSI Logic Parallel und SAS (VMware, VirtualBox, QEMU), von SETUP
-REM freigeschaltet. /NOIRQ = Abfragebetrieb
+REM LSI Logic Parallel und SAS (VMware, VirtualBox, QEMU)
+REM /NOIRQ = Abfragebetrieb
 REM BASEDEV=MPTSCSI.SYS
 @treiber MEGASAS.SYS PLATTE PCI 1000:0060,1000:0078,1000:0079,1000:007C
-REM LSI MegaRAID SAS (Proxmox, QEMU), von SETUP freigeschaltet.
+REM LSI MegaRAID SAS (Proxmox, QEMU).
 REM /NOIRQ = Abfragebetrieb
 REM BASEDEV=MEGASAS.SYS
 @treiber NVME.SYS PLATTE PCI K010802
-REM NVMe-Platten (SSDs am PCI-Express-Bus, VMware, QEMU), von SETUP
-REM freigeschaltet. /NOIRQ = Abfragebetrieb
+REM NVMe-Platten (SSDs am PCI-Express-Bus, VMware, QEMU)
+REM /NOIRQ = Abfragebetrieb
 REM BASEDEV=NVME.SYS
 @treiber VIOSER.SYS VM PCI 1AF4:1003,1AF4:1043
 REM Proxmox/QEMU: Weg zum Gastagenten QEMUGA.EXE (RUN=, traegt SETUP mit
@@ -260,6 +261,8 @@ REM DEVICE=RTL8139.SYS
 REM DEVICE=PCNET.SYS
 @treiber E1000.SYS NETZ PCI 8086:100E,8086:100F,8086:1004,8086:1008,8086:1009,8086:100C,8086:100D,8086:1011,8086:1015,8086:1016,8086:1017,8086:101E,8086:1026,8086:1027,8086:1028,8086:1076,8086:1079,8086:10D3,8086:10F6
 REM DEVICE=E1000.SYS
+@treiber VMXNET3.SYS NETZ PCI 15AD:07B0
+REM DEVICE=VMXNET3.SYS
 @treiber VIONET.SYS NETZ PCI 1AF4:1000,1AF4:1041
 REM DEVICE=VIONET.SYS
 @treiber NE2000.SYS NETZ ISA 10EC:8029,1050:0940,1050:5A5A,11F6:1401,8E2E:3000,4A14:5000,1106:0926,10BD:0E34,12C3:0058

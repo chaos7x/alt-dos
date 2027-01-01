@@ -908,7 +908,7 @@ unbekannten Befehlen 1.
 
 | Befehl | Aufgabe |
 |---|---|
-| `NC_LINK` (1) | `result`: Bit 0 Verbindung, Bit 1 vollduplex, oberes Byte Mbit/10 |
+| `NC_LINK` (1) | `result`: Bit 0 Verbindung, Bit 1 vollduplex, oberes Byte Mbit/10, 255 = 10 Gbit (6.10) |
 | `NC_MCAST` (2) | Empfangsliste: `len` / 6 Adressen bei `sel:off` |
 | `NC_PROMISC` (3) | `arg` = 1: alles empfangen, 0: aus. Boxen und Mitschnitt wollen es unabhängig voneinander; der Kernel führt Buch und ruft den Treiber nur beim Wechsel |
 | `NC_STATS` (4) | `struct net_stats` nach `sel:off` |

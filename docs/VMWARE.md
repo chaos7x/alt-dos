@@ -1,6 +1,6 @@
 # AT-DOS in VMware Fusion (Intel-Mac), Workstation und ESXi
 
-Stand 31.12.2026, AT-DOS 6.9 und 6.10. In VMware Fusion auf einem Intel-Mac
+Stand 01.01.2027, AT-DOS 6.9 und 6.10. In VMware Fusion auf einem Intel-Mac
 bestätigt (31.12.2026): Installation und Start, Oberfläche, PVSCSI, LSI Logic,
 AHCI und NVMe (auch als Startlaufwerk), Netz mit IPv4 und IPv6, Ton über ES1371,
 freie Maus, dazu die Werkzeuge (`VMTOOLS`) bis auf die Uhr. **In VMware selbst
@@ -17,7 +17,7 @@ nicht, dort startet VMware keine Intel-VMs.
 | Prozessor | 1 Kern | die 6.x benutzt nur einen |
 | Festplatte | 2 GB, Bus **IDE** oder **SATA** | SCSI ab 6.10 mit jedem Controller („BusLogic“, „LSI Logic“, „LSI Logic SAS“, „Paravirtual“), die 6.9 kennt „BusLogic“ und beide LSI Logic; NVMe ab 6.10 |
 | CD/DVD | IDE oder SATA (ab 6.9 auch SCSI), `atdos-cd.iso`, beim Start verbunden | SETUP startet von der CD |
-| Netz | NAT | Karte `e1000`, `e1000e` oder `vlance`, nicht `vmxnet3` |
+| Netz | NAT | Karte `e1000`, `e1000e` oder `vlance`, ab 6.10 auch `vmxnet3` (`VMXNET3.SYS`) |
 | Bild | Vorgabe | „3D“ braucht es nicht |
 | Ton | `es1371` oder HD Audio (Vorgabe), beide ab 6.9 | die 6.8 kennt nur `sb16` |
 | USB | Vorgabe | USB 3 (xHCI) ab 6.10 mit `XHCI.SYS`, bis 6.9 USB 2 wählen |
@@ -29,6 +29,10 @@ ausgeschaltet, Fusion beendet):
     ethernet0.virtualDev = "e1000"
     sound.virtualDev = "es1371"
     bios.bootOrder = "cdrom,hdd"
+
+Für die Netzkarte `vmxnet3` (6.10) dort `ethernet0.virtualDev = "vmxnet3"` eintragen und
+in AT-DOS einmal `SETUP /HW` laufen lassen, oder in der CONFIG.SYS `DEVICE=E1000.SYS`
+durch `DEVICE=VMXNET3.SYS` ersetzen. Die MAC-Adresse der VM bleibt dabei gleich.
 
 ## Einrichten
 
@@ -158,6 +162,6 @@ Treiber; wer sie nicht sehen will, nimmt sie in den Einstellungen der VM weg.
 
 ## Was fehlt
 
-Für die 6.x: `vmxnet3`
-(bis 6.8 auch HD Audio und ES1371, bis 6.8 LSI Logic, bis 6.9 PVSCSI, NVMe und xHCI). Für jede Geräteart gibt es eine Karte, die
-läuft; nötig ist also keiner davon. Für die 7.x: LSI Logic, PVSCSI, `vmxnet3`.
+Für die 6.10 keine Karte mehr (bis 6.8 HD Audio, ES1371 und LSI Logic, bis 6.9 PVSCSI, NVMe,
+xHCI und `vmxnet3`). Für die 7.x: LSI Logic, PVSCSI, `vmxnet3`; die Kerne in
+`drivers/chip/` sind da, es fehlen die Hüllen.

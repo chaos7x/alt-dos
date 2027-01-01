@@ -22,6 +22,7 @@
  *   HULL_OFF()           nach X(stop), wenn der Treiber geht
  *   HULL_READY()         am Ende von init
  *   HULL_CORK            die Karte kann Rahmen sammeln (cork, X(push), NC_CORK)
+ *   HULL_10G             die Karte meldet auch 10 Gbit (NC_LINK 255)
  *   HULL_NOLINK          die Karte kennt die Verbindung nicht
  *   HULL_BUFSZ           Puffergroesse, wenn nicht NR_BUFSZ
  *   HULL_WHERE(p)        Registeradresse in der Startmeldung, wenn es keine
@@ -320,7 +321,11 @@ static void init(void)
 #ifndef HULL_NOLINK
     k = X(link)(&card);
     p = scat(p, !(k & 1) ? ", kein Kabel" : k < 0x0A00 ? ", 10 Mbit" :
-                k < 0x6400 ? ", 100 Mbit" : ", 1 Gbit");
+                k < 0x6400 ? ", 100 Mbit" :
+#ifdef HULL_10G
+                k >= 0xFF00U ? ", 10 Gbit" :
+#endif
+                ", 1 Gbit");
 #endif
     p = scat(p, ", Karte ");
     *p++ = (char)('0' + ifc);

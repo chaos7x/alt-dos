@@ -728,7 +728,7 @@ void n_inet(void)                       /* nur AT-DOS: alles lesbar       */
         PF("eth%u: %s  ", i, n.name);
         macaddr(n.mac);
         PF("  mtu %u  irq %u  io %x", n.mtu, n.irq, n.io);
-        if (n.link & 1) PF("  up %u Mbit\n", (n.link >> 8) * 10); else P0("  down\n");
+        if (n.link & 1) PF("  up %u Mbit\n", n.link >> 8 == 255 ? 10000 : (n.link >> 8) * 10); else P0("  down\n");
         for (k = 0; k < n.naddr && k < NET_MAXADDR; k++) {
             P0("   inet ");
             ipaddr(n.addr[k].a);

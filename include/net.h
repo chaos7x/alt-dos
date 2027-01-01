@@ -90,7 +90,8 @@ struct net_ctl {                    /* DH_NETCTL -> ctl_off der Karte      */
     unsigned short result;
 };
 #define NC_LINK         1           /* -> result Bit 0 Verbindung, Bit 1
-                                       Vollduplex, Bits 8-15 Mbit/10      */
+                                       Vollduplex, Bits 8-15 Mbit/10,
+                                       255 = 10 Gbit (6.10)                */
 #define NC_MCAST        2           /* sel:off = len/6 Mehrfachadressen    */
 #define NC_PROMISC      3           /* arg = 1 an, 0 aus                   */
 #define NC_STATS        4           /* sel:off = struct net_stats          */

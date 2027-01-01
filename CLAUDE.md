@@ -951,6 +951,8 @@ ELF und Subsystem-Formate seit 17.12.2026 ebenda. Offen bzw. vorgemerkt:
   Korrekturen dort auf alle drei Zweige übernehmen.
   Umgebaut: RTL8139, NE2000, E100, BUSLOGIC, AHA154X, NCR8XX, AIC7XXX –
   neue PCI-/ISA-Karten gleich als Kern und Hülle anlegen.
+  VMware-Netzkarte `VMXNET3.SYS` (`chip/vmxnet3.h`, 6.10, 01.01.2027, Diskette 8, dafür WAVE.COD auf 4, VIORNG.SYS auf 3).
+  Die CONFIG.SYS darf auch mit CR LF die 16 KB nicht überschreiten (mkhw.py prüft).
   Seit 28.12.2026 auch USB (`chip/uhci.h`, `ohci.h`, `ehci.h`, `hid.h`, `bot.h`,
   gemeinsame Hülle `drivers/usbhost.h`, seit 31.12.2026 `xhci.h` = `XHCI.SYS`, 6.10, nur QEMU, Diskette 8); seit 29.12.2026 Ton (`chip/sb.h`, `ess.h`, `wss.h`, `pas16.h`, `gus.h`, gemeinsam `isasnd.h`, `isadma.h`, `opl.h`) und alle Netzkarten (neue auf `drivers/nethull.h` bzw. ohne Busmaster `nethullp.h` aufsetzen), dazu IDE mit ATAPI
   (`chip/ata.h`, nur 6.9 und 7.x).
