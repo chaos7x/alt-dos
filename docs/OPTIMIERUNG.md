@@ -799,8 +799,7 @@ Mit der langsamen Platte bremst die Scheibe; 86Box zählt dort Lesen und
 Übertragen nacheinander (wie oben beim Lesen nach NUL), eine echte Platte liest
 währenddessen weiter. An echter Hardware nicht gemessen. Geprüft:
 `platte/format.sh` in QEMU an AHCI und IDE mit je sieben unlesbaren Sektoren auf
-FAT16, FAT32 und HPFS, auch zwei im selben Cluster und mehrere im selben
-32-KB-Stück: gesperrt ist genau dasselbe wie vorher; ext2 ohne Fehler.
+FAT16, FAT32 und HPFS, zwei davon nebeneinander: gesperrt ist genau dasselbe wie vorher; ext2 ohne Fehler.
 
 **IDE.SYS** (01.01.2027), DMA und PIO. Gemessen in 86Box mit
 `tests/durchsicht/box/platte.sh`, FAT16, Platte „1997_5400rpm“ (mit
