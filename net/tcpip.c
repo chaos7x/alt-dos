@@ -31,11 +31,12 @@ unsigned seglim(unsigned sel);
 /* ---- Empfangsring (Kernelsegment, IRQ schreibt, run liest) ------------- */
 /* 38 Plaetze, unter 8 MB nur 16; ab HU_KB frei ein weiteres Segment zu 42, ab
    HU2_KB NSEG: im WLAN kommt ein ganzes Fenster in einem Schub, was nicht
-   hineinpasst, ist verloren und halbiert das Tempo. Laenge und Karte stehen
+   hineinpasst, ist verloren und halbiert das Tempo. 17 * 42 + 38 = 752
+   Rahmen, mehr als das groesste Fenster (HU_N * 64 KB = 718). Laenge und Karte stehen
    hinten im Platz. */
 #define SLOTS1  38                      /* dahinter: vier wartende (ARP)   */
 #define SLOTSN  42
-#define NSEG    12
+#define NSEG    17
 #define SLOT    1536
 #define SLMAX   (SLOT - 4)
 #define SLEN(f) (*(unsigned __far *)((f) + SLMAX))

@@ -2002,7 +2002,7 @@ nur halb belegt war. Ursachen und Abhilfe:
 - **Der Rahmenring lief über.** Ein WLAN liefert nach einer Pause ein ganzes Fenster
   in einem Schub, 80 Plätze (120 KB) reichen dafür nicht. Jede Lücke halbierte danach
   unser Fenster und das Überlastfenster des Servers. Jetzt 374 Plätze ab 64 MB
-  freiem Speicher (`HU2_KB`), 206 ab 32 MB, 80 ab 16 MB (`SLOTS1`, `SLOTSN`, `NSEG`
+  freiem Speicher (`HU2_KB`; seit 6.10/Build 3567 752, siehe unten), 206 ab 32 MB, 80 ab 16 MB (`SLOTS1`, `SLOTSN`, `NSEG`
   in `net/tcpip.c`). Länge und Karte stehen hinten im Platz. `E1000.SYS` hält
   dazu bis 120 Puffer bereit.
 - **SACK** (RFC 2018, `struct oo`, `oo_add`, `so_in`, `so_skip` in `net/tcp.h`): Der
@@ -2095,9 +2095,18 @@ FM und der Datei-Manager der Oberfläche zeigen „> 4 GB“.
   | lesen nach NUL | 8,2–9,6 s | 7,2–8,3 s (23–27 MB/s), 11–14 % |
   | lesen auf die Platte | 13,7 s | 7,8–8,2 s (24 MB/s), 72–79 % |
 
-  Ohne Wiederholungen. Beim Lesen wartet AT-DOS dort auf das Netz; ob mehr Vorauslesen
-  hülfe oder das WLAN nicht mehr hergibt, ist offen. Signierte Laufwerke sind noch nicht
-  gemessen.
+  Beim Lesen wartete AT-DOS dort auf das Netz. Mehr Vorauslesen half nicht: Der
+  Rahmenring in `TCPIP.SYS` hatte 542 Plätze, ein Fenster von 1 MB sind aber 718 Rahmen.
+  Kam es in einem Schub, gingen Rahmen verloren (`RxRingDrops` und `TCPOFOQueue` in
+  `P:\NET\NETSTAT`, in Fusion 18 und 1.105 je 193 MB), und der Server sendete danach
+  langsamer. Jetzt ab 64 MB freiem Speicher 752 Plätze (`NSEG` 17, 320 KB mehr). Wer das
+  Fenster (`HU_N`) vergrößert, muss `NSEG` mitziehen. In QEMU bei 40 ms Laufzeit ohne
+  Verluste statt mit 188, 64 MB in 6,2 statt 6,8 s; in Fusion noch nicht nachgemessen. Dort
+  antwortet der Server der VM unter Last in 23 ms, dem Mac selbst in 4 ms: Die übrige
+  Wartezeit entsteht zwischen Mac und VM.
+
+  `rtt` in `P:\NET\TCPINFO` zählt in Takten zu 10 ms; alles unter einem Takt zeigt es
+  als 18. Signierte Laufwerke sind noch nicht gemessen.
 - **Signatur und Verschlüsselung**: `apps/crypt386.asm` nimmt AES-NI und PCLMULQDQ,
   wenn die CPU sie hat (`docs/KERNEL.md`). Davor ging ein Drittel der Zeit in AES.
 - **Zugriffe auf die Karte**: Jeder Registerzugriff verlässt die VM (rund 30 µs).
