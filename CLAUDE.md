@@ -2843,6 +2843,12 @@ unlesbare FAT 1), der Rest war schon gelöst oder passte nicht.
 
 ## Offene Pläne
 
+- **Ende der 5.x** (entschieden am 01.01.2027, `docs/VERSIONEN.md` „5.10“):
+  5.10 ist die letzte mit Neuem, danach nur 5.10.x für Abstürze, Datenverlust
+  und Sicherheitslücken. Merkliste ab der Freigabe nur noch dafür führen.
+  Gepflegt wird nur die neueste freigegebene 5.x („offen in 5.8“ verfällt).
+  Vor der Freigabe beheben: `COPY` bleibt mit 2 MB stehen, wenn Dienste
+  mehrerer Netzlaufwerke ausgelagert sind (Merkliste 406).
 - **Nächster Rückport nach Fertigstellung der GUI auf `main`** (Wunsch
   des Nutzers, 08.12.2026): Merkliste „Beim nächsten Rückport
   mitnehmen“ oben unter „Aktueller Stand“ – dort nachtragen, was auf

@@ -539,6 +539,20 @@ und `v5.6.2` bleiben stehen. Text: `docs/releases/5.7.md`.
 
 ## 5.10 (Weiterarbeit auf `5.x`, seit 31.12.2026)
 
+### Die letzte Fassung mit Neuem
+
+Entschieden am 01.01.2027: Die 5.10 ist die letzte 5.x mit neuen Funktionen.
+Danach gibt es keine 5.11, nur noch 5.10.1, 5.10.2 … für Abstürze,
+Datenverlust und Sicherheitslücken.
+
+- Gepflegt wird immer nur die neueste freigegebene 5.x: bis zur Freigabe der
+  5.10 die 5.9.1, danach die 5.10. 5.8 und älter bekommen nichts mehr.
+- Die Merkliste in `CLAUDE.md` nimmt ab der Freigabe nur noch solche schweren
+  Fehler auf. Was bis dahin als neue Funktion oder Tempo offen ist, verfällt.
+- Vor der Freigabe zu beheben, weil danach keine reguläre Fassung mehr kommt:
+  Mit 2 MB RAM bleibt `COPY` stehen, wenn die Dienste mehrerer Netzlaufwerke
+  ausgelagert sind.
+
 `VERSION` 5.10 (`FAPI_VERSION` 0564h, OEM „ATDOS510“). VER, NET
 CONFIG und Diagnose zeigen dreistellige Neben * 10 richtig (main 45e6e2f7).
 Vorgesehen sind Neuerungen der 6.10, die der 286 kann, zuerst der Pfad des
