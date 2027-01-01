@@ -1779,7 +1779,7 @@ static unsigned sel_ops1(int t, unsigned op, unsigned a, unsigned b, unsigned ds
     if (op == SEG_W32WIN) {             /* a Plaetze: flach Code, flach
                                            Daten, letzter Platz 16 Bit    */
         unsigned long lim = ((unsigned long)a << 4) - 1;
-        if (a < 4 || a > 1024 || !(lp = sa_wnew(a)))
+        if (a < 4 || a > 4096 || !(lp = sa_wnew(a)))
             return FAPI_ERROR;
         k = sa_wmem(lp + ((unsigned long)(a - 1) << 4), 16);
         if (k == 0xFFFF || !(i = ldt_run(t, 3))) {
