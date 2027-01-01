@@ -308,7 +308,7 @@ MP4-Dateien legen Bild und Ton oft sekundenweise hintereinander ab. Bei HD ist
 ein solches Stück Bild über 1 MB groß; bis es in der Warteschlange ist, kam der
 Ton dahinter zu spät oder galt sogar als zu Ende. Seit 01.01.2027:
 
-- Der Vorrat für Bilder fasst 2 MB statt 1 MB, ab 640×480 werden 1,5 MB
+- Der Vorrat für Bilder fasst 4 MB (bis 01.01.2027 1, dann 2 MB), ab 640×480 werden 1,5 MB
   vorausgelesen.
 - `MP4.RDR` merkt, wenn mehr als 128 KB Bild am Stück kommen, und liest den Ton
   dann zwei Sekunden voraus (`order`).

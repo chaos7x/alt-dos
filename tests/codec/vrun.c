@@ -13,7 +13,8 @@
  *   vrun DATEI speed          nur dekodieren
  *   vrun DATEI hetz n         n-mal springen und dabei wechselnd auslassen wie ein
  *                             zu langsamer Rechner; zaehlt Bilder, die vom
- *                             Durchlauf abweichen. WLEN=n: so viel Speicher
+ *                             Durchlauf abweichen, auch solche, die beim
+ *                             Auslassen zerfallen. WLEN=n: so viel Speicher
  * Mit -DCODFILE=... laeuft statt der eingebauten Quelle der fertige Block.
  */
 #include <stdio.h>
@@ -208,6 +209,24 @@ static unsigned sum(void)
     }
     return h;
 }
+/* Helligkeit jedes vierten Punkts aus dem Durchlauf, fuer hetz: wer auslaesst,
+   verzichtet auf den Kantenfilter, aber ein zerfallenes Bild faellt auf */
+static unsigned char *seen[20000];
+static unsigned small(unsigned t, int put)
+{
+    unsigned x, y, n = 0, su = 0;
+    if (t >= 20000 || !(put || seen[t]))
+        return 0;
+    if (put && !seen[t])
+        seen[t] = malloc((q.width / 4 + 1) * (q.height / 3 + 1));
+    for (y = 0; y < q.height; y += 3)   /* beide Halbbilder                  */
+        for (x = 0; x < q.width; x += 4, n++)
+            if (put)
+                seen[t][n] = q.plane[0][y * q.pitch[0] + x];
+            else
+                su += abs(seen[t][n] - q.plane[0][y * q.pitch[0] + x]);
+    return put ? 0 : su * 10 / n;
+}
 int main(int ac, char **av)
 {
     int f = open(av[1], O_RDONLY), rc, i, n;
@@ -350,6 +369,8 @@ int main(int ac, char **av)
     while (next(0, 0)) {
         if (cnt < 200000 && q.pts.lo < 200000)
             crc[q.pts.lo] = sum(), there[q.pts.lo] = 1;
+        if (!strcmp(m, "hetz") && q.layout < CVL_RGB)
+            small(q.pts.lo, 1);
         cnt++;
         if (!strcmp(m, "yuv")) {
             if (q.layout == CVL_CONV)   /* 4:1:0, 10 Bit ...: keine 4:2:0-Ebenen */
@@ -376,7 +397,11 @@ int main(int ac, char **av)
             for (k = 0; k < 80 && next(k ? o : rand() & 1 ? CV_CATCH : CV_SKIPB, t); k++) {
                 all++;
                 if (sum() != crc[q.pts.lo]) {
-                    if (o & (CV_SKIPB | CV_SKIPBI | CV_SKIPREF))
+                    y = q.layout < CVL_RGB ? small(q.pts.lo, 0) : 0;
+                    if (y > 20) {
+                        printf("Bild %u zerfallen (Abweichung %u), Auslassen %X\n", q.pts.lo, y / 10, o);
+                        bad++;
+                    } else if (o & (CV_SKIPB | CV_SKIPBI | CV_SKIPREF))
                         nl++;           /* ohne Kantenfilter: gewollt        */
                     else {
                         if (!bad++ || getenv("VIEL"))

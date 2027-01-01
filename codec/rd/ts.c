@@ -32,6 +32,7 @@ struct trk {
     u16 pid;
     u8  kind, st, ok, skip;             /* RK_*; stream_type; Kopf gesehen;
                                            Byte am Anfang jedes PES-Pakets   */
+    u8  enc;                            /* wirklich verschluesselt           */
     u32 format, rate;
     u16 chans, bits;
     char lang[4];
@@ -137,6 +138,14 @@ static u32 upto(S *s, u32 n)
     e = (h >> 16) + (k < l) - s->f.bh - (k < s->f.bl);
     return e >> 31 ? 0 : e ? NONE : k - s->f.bl;
 }
+static unsigned track_of(S *s)
+{
+    unsigned i;
+    for (i = 0; i < s->ntrk; i++)
+        if (s->t[i].pid == s->pid)
+            return i;
+    return 0xFF;
+}
 /* naechstes Paket mit Inhalt vor stop, 0 = Ende */
 static int pkt(S *s, u32 stop)
 {
@@ -168,8 +177,8 @@ static int pkt(S *s, u32 stop)
         s->upos = s->pos;
         s->pos += s->psz;
         s->pid = (p[1] & 31) << 8 | p[2];
-        if (p[1] & 0x80 || p[3] & 0xC0 || !(p[3] & 0x10) || s->pid == 0x1FFF)
-            continue;                   /* gestoert, verschluesselt, leer    */
+        if (p[1] & 0x80 || !(p[3] & 0x10) || s->pid == 0x1FFF)
+            continue;                   /* gestoert, leer                    */
         o = 4;
         s->rai = 0;
         if (p[3] & 0x20) {
@@ -182,16 +191,20 @@ static int pkt(S *s, u32 stop)
         s->pusi = p[1] >> 6 & 1;
         s->p = p + o;
         s->n = (u16)(188 - o);
+        /* Aufnahmen von Bezahlsendern sind laengst entschluesselt, die Kennung
+           steht aber oft noch in einigen Paketen. Ob sie stimmt, zeigt der
+           Anfang eines PES-Pakets */
+        if (p[3] & 0xC0) {
+            i = track_of(s);
+            if (i == 0xFF)
+                continue;
+            if (s->pusi)
+                s->t[i].enc = s->n < 3 || s->p[0] || s->p[1] || s->p[2] != 1;
+            if (s->t[i].enc)
+                continue;
+        }
         return 1;
     }
-}
-static unsigned track_of(S *s)
-{
-    unsigned i;
-    for (i = 0; i < s->ntrk; i++)
-        if (s->t[i].pid == s->pid)
-            return i;
-    return 0xFF;
 }
 
 /* ---- Tonkoepfe ----------------------------------------------------------- */

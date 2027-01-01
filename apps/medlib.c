@@ -323,8 +323,9 @@ static unsigned vcall(struct md *m, unsigned fn)
 /* Der Bildvorrat ist fast voll und der Ton geht aus: Die Dekodierung kommt
    nicht nach, und solange liest niemand weiter. Dann bis zum naechsten I-Bild
    weglassen, sonst gaelte der Ton als zu Ende (reader). Der Leser schreibt
-   nebenher, darum erst nur nachsehen */
-static void keyskip(struct md *m)
+   nebenher, darum erst nur nachsehen. Der Dekoder muss es wissen (Ergebnis =
+   CV_*), sonst dekodiert er mit fehlenden Vergleichsbildern: Kloetzchen */
+static unsigned keyskip(struct md *m)
 {
     struct md_q *q = &m->vq;
     unsigned char r = q->r;
@@ -333,7 +334,7 @@ static void keyskip(struct md *m)
     for (;;) {
         if (off >= q->fill[r]) {
             if (r == q->w)
-                return;
+                return 0;
             off = 0;
             r = (unsigned char)((r + 1) & (MD_NCH - 1));
             continue;
@@ -345,6 +346,7 @@ static void keyskip(struct md *m)
     }
     q->off = off;
     q->r = r;
+    return CV_SKIPREF;
 }
 /* naechstes Stueck geben: 0 = gerade keins da, oder der Dekoder hat (CF_AHEAD)
    keinen Platz. *part: so viel vom Stueck hat er schon, 0xFFFF = alles gegeben */
@@ -452,7 +454,7 @@ static void decode(void)
 {
     struct md *m = md_booted();
     unsigned long next = m->target, t, due;
-    unsigned part = 0, need = 1, rc, opt, late = 0, cost = 0, wait = 0, head = m->pb0;
+    unsigned part = 0, need = 1, rc, opt, late = 0, jump = 0, left = 0, cost = 0, wait = 0, head = m->pb0;
     while (!m->halt && !m->vdone) {
         m->turn++;
         if ((unsigned char)(m->pin - m->pout) >= m->pic.nbuf - 1) {
@@ -502,12 +504,16 @@ static void decode(void)
                 late = CV_SKIPB;
             opt = late;
         }
+        opt |= jump;
+        left |= opt & (CV_SKIPB | CV_SKIPREF);
         VREQ(m)->opt = opt;
         rc = vcall(m, CX_VDECODE);
+        if (rc == CR_OK)
+            jump = 0;
         if (rc == CR_MORE) {
             if (!part && m->sound && !m->aend && q_kb(&m->vq) > MD_NCH * 24 &&
                 q_kb(&m->aq) < 4)
-                keyskip(m);
+                jump = keyskip(m);
             if (!feed(m, &part))
                 DosSleep(10);
             continue;
@@ -520,8 +526,10 @@ static void decode(void)
             continue;
         need = 0;
         t = VREQ(m)->pts.lo;
-        if (t > next && !(m->vt.flags & RT_VFR))
+        /* RT_VFR: Luecken gehoeren zum Film, ausser wir liessen gerade aus */
+        if (t > next && (left || !(m->vt.flags & RT_VFR)))
             m->dropped += t - next;
+        left = 0;
         next = t + 1;
         /* zu spaet: nicht umrechnen, aber einige je Sekunde doch zeigen, vier, wenn
            das Umrechnen teuer ist */
