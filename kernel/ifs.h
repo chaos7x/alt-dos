@@ -126,6 +126,9 @@ const char * __far fd_name(unsigned blocks);
 /* werr.c: Schreibfehler, die erst nach dem DosWrite auffallen */
 #define WERR_ALL     0xFFFFFFFFUL       /* irgendwo auf dem Geraet          */
 void __far werr_lost(int dev, unsigned long lba);
+void __far werr_net(int d);
+int __far ufs_sync(struct ifs_file __far *f);          /* ufs.c          */
+extern struct ifs_driver ufs_driver;
 void __far werr_bad(int dev, unsigned long lba);
 void __far werr_flush(unsigned devs, unsigned long units);
 void __far werr_rel(int d, int wrote);

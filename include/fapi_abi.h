@@ -349,6 +349,15 @@ struct fapi_lock {
                                        mask = LOCK_* (FAPI_FILELOCK)     */
 #define UFSOP_IDLE          18      /* nur UFS_GETT: Frist um, nichts kam
                                        (keine Antwort mit UFS_PUT)       */
+#define UFSOP_SYNC          19      /* h: alles Angenommene schreiben, erster
+                                       Fehler -> status. Kommt nur an Dienste,
+                                       die schon UFS_LAZY gemeldet haben */
+#define UFS_LAZY            0x4000  /* Antwort auf UFSOP_WRITE in mask: nur
+                                       angenommen, noch nicht geschrieben.
+                                       Jeder andere Auftrag ausser WRITE
+                                       schreibt vorher alles             */
+#define UFS_LOST            0x8000  /* Antwort auf UFSOP_CLOSE in mask:
+                                       Angenommenes ging verloren        */
 struct fapi_ufsreg {
     unsigned short drive;           /* 2 = C:                            */
     unsigned short task;            /* UFS_INFO: Dienst                  */

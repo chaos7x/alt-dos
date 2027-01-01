@@ -46,11 +46,29 @@ static char who_buf[14];
 static struct uslot {
     signed char   task;                 /* Dienst, -1 = frei              */
     unsigned char drive, blk, state, quit;
+    unsigned char lazy;                 /* LZ_*                           */
     unsigned      seq, sel;
     char          name[80];
 } us[NUFS] = { { -1 }, { -1 }, { -1 }, { -1 } };
 
+#define LZ_PEND 1                       /* Dienst hat Daten angenommen, die
+                                           noch nicht geschrieben sind    */
+#define LZ_CAN  2                       /* er kennt UFSOP_SYNC            */
+
 #define RQ(i)   ((struct fapi_ufsreq __far *)MK_FP(us[i].sel, 0))
+
+/* Vorauslesen (6.10): Programme lesen meist in kleinen Stuecken (COPY 4 KB),
+   jedes kostete einen Auftrag und eine Laufzeit im Netz. Wer fortlaufend
+   liest, bekommt den Rest eines vollen Auftrags aus dem Datenteil des
+   Platzes. Gilt nur fuer genau die naechste Stelle, hoechstens 1 s und nur,
+   bis ein anderer Auftrag kommt. Liegt im Segment hinter dem Auftrag. */
+#define RA_AT   960
+#define RA_TTL  100
+struct ufs_ra {
+    unsigned long h, pos, next, t;      /* Datei, Anfang, naechste Stelle */
+    unsigned      len;                  /* Byte ab DOFF, 0 = nichts       */
+};
+#define RA(i)   ((struct ufs_ra __far *)MK_FP(us[i].sel, RA_AT))
 
 static int slot_of(int d)
 {
@@ -78,6 +96,9 @@ static struct fapi_ufsreq __far *rq_new(int i, unsigned op, const char *path)
     for (k = 0; k < sizeof(*r); k++)
         p[k] = 0;
     r->op = op;
+    RA(i)->len = 0;
+    if (op != UFSOP_READ)               /* Handles beginnen bei 1         */
+        RA(i)->h = 0;
     fstr(r->path, path, sizeof(r->path));
     return r;
 }
@@ -167,21 +188,46 @@ static int __far u_read(struct ifs_file __far *f, unsigned long pos,
                         unsigned sel, unsigned off, unsigned len)
 {
     int i = slot_of(f->drive), r;
-    unsigned done = 0, n, got;
+    unsigned done = 0, n, got, at, w;
+    unsigned long p;
+    struct ufs_ra __far *a;
     if (i < 0)
         return -1;
     while (done < len) {
         n = len - done > UFS_DATA ? UFS_DATA : len - done;
+        p = pos + done;
+        a = RA(i);
+        w = n;
+        at = 0;
+        if (a->h == f->first && a->next == p) {
+            if (a->len && p - a->pos < a->len && get_ticks() - a->t < RA_TTL) {
+                at = (unsigned)(p - a->pos);
+                got = a->len - at;
+                if (got > n)
+                    got = n;
+                n = got;                /* der Rest kommt im naechsten    */
+                goto have;
+            }
+            w = UFS_DATA;
+        }
         rq_new(i, UFSOP_READ, 0);
         RQ(i)->h = f->first;
-        RQ(i)->pos = pos + done;
-        RQ(i)->len = n;
+        RQ(i)->pos = p;
+        RQ(i)->len = w;
         if ((r = rq_go(i)) != 0)
             return done ? (int)done : (r == IFS_LOCKED ? r : -1);
-        got = RQ(i)->len > n ? n : RQ(i)->len;
+        got = RQ(i)->len > w ? w : RQ(i)->len;
+        a->h = f->first;
+        a->pos = p;
+        a->len = got;
+        a->t = get_ticks();
+        if (got > n)
+            got = n;
+    have:
         if (got)
-            far_copy(sel, off + done, us[i].sel, DOFF, got);
+            far_copy(sel, off + done, us[i].sel, DOFF + at, got);
         done += got;
+        a->next = p + got;
         if (got < n)
             break;
     }
@@ -215,14 +261,31 @@ static int __far u_write(struct ifs_file __far *f, unsigned long pos,
 
 static int __far u_close(struct ifs_file __far *f)
 {
-    int i = slot_of(f->drive);
+    int i = slot_of(f->drive), k;
     struct fapi_ufsreq __far *r;
     if (i < 0)
         return 0;
     r = rq_new(i, UFSOP_CLOSE, 0);
     r->h = f->first;
     /* 5.x: Datum/Attribut aus der Box gibt es nicht (kein IFS_F_TIME) */
-    return rq_go(i) ? IFS_ERR : 0;
+    k = rq_go(i);
+    if (us[i].sel && (RQ(i)->mask & UFS_LOST))  /* auch wer nicht nachsieht, */
+        werr_net(f->drive);             /* soll es erfahren               */
+    if (!k)
+        return 0;
+    return k == IFS_ERR && (f->flags & IFS_F_WRITE) ? IFS_WERR : k < 0 ? k : IFS_ERR;
+}
+
+/* DosBufReset: was der Dienst angenommen hat, zum Server */
+int __far ufs_sync(struct ifs_file __far *f)
+{
+    int i = slot_of(f->drive);
+    if (i < 0)
+        return IFS_ERR;
+    if (!(us[i].lazy & LZ_CAN))
+        return 0;
+    rq_new(i, UFSOP_SYNC, 0)->h = f->first;
+    return rq_go(i);
 }
 
 static int __far u_readdir(int d, const char *dir, unsigned n, struct ifs_dirent *e)
@@ -434,6 +497,8 @@ static void slot_free(int i)
     if (u->task < 0)
         return;
     if (!(u->drive & UFS_LPT)) {
+        if (u->lazy & LZ_PEND)          /* Dienst abgebrochen             */
+            werr_net(u->drive);
         if (vol[u->drive].drv == &ufs_driver)
             vol_drop(u->drive);
         blk[u->blk].bsize = 0;
@@ -486,6 +551,7 @@ unsigned __far ufs_fapi(unsigned usel, unsigned a1, unsigned a2, unsigned a3)
             u->drive = (unsigned char)d;
             u->state = US_IDLE;
             u->quit = 0;
+            u->lazy = 0;
             u->seq = 0;
             for (n = 0; n < sizeof(u->name) - 1 && rg.name[n]; n++)
                 u->name[n] = rg.name[n];
@@ -504,6 +570,7 @@ unsigned __far ufs_fapi(unsigned usel, unsigned a1, unsigned a2, unsigned a3)
         u->drive = (unsigned char)d;
         u->state = US_IDLE;
         u->quit = 0;
+        u->lazy = 0;
         u->seq = 0;
         for (n = 0; n < sizeof(u->name) - 1 && rg.name[n]; n++)
             u->name[n] = rg.name[n];
@@ -556,6 +623,7 @@ unsigned __far ufs_fapi(unsigned usel, unsigned a1, unsigned a2, unsigned a3)
                     continue;               /* doch noch etwas gekommen   */
                 }
                 irq_restore(f);
+                u->lazy &= ~LZ_PEND;        /* schreibt er jetzt          */
                 rq_new(i, UFSOP_IDLE, 0);
                 far_copy(usel, a2, u->sel, 0, sizeof(struct fapi_ufsreq));
                 return 0;
@@ -589,6 +657,11 @@ unsigned __far ufs_fapi(unsigned usel, unsigned a1, unsigned a2, unsigned a3)
             r->pos = a.pos;
             r->size = a.size;
             r->attr = a.attr;
+            r->mask = a.mask;
+            if (r->op == UFSOP_WRITE && (a.mask & UFS_LAZY))
+                u->lazy = LZ_PEND | LZ_CAN;
+            else
+                u->lazy &= ~LZ_PEND;
         }
         f = irq_off();
         u->state = US_DONE;

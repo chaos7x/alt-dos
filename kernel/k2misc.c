@@ -13,6 +13,8 @@
    was keiner Gruppe zuzuordnen ist, zeigt MEM als Rest. */
 extern unsigned char kseg_own[NKSEG];
 extern int current;
+extern unsigned short mem_conv_kb, mem_ext_kb;   /* vom BIOS */
+unsigned __far kf_mem_free_kb(void);
 unsigned long __far ne_pages(void);              /* neload.c */
 unsigned long __far shr_pages(void);             /* shrseg.c */
 #define U2K(u)  (((unsigned long)(u) + 3) >> 2)  /* Einheiten -> KB    */
@@ -377,3 +379,12 @@ int __far rtc_set(unsigned date, unsigned time)
     return 0;
 }
 
+
+/* DH_PAGES, BX = 2: Speicher in KB - ganzer, freier, mit dem Cache */
+unsigned __far mem_kb3(unsigned long __far *p)
+{
+    p[0] = (unsigned long)mem_conv_kb + mem_ext_kb;
+    p[1] = kf_mem_free_kb();
+    p[2] = kf_mem_avail_kb();
+    return 0;
+}

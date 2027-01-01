@@ -6085,6 +6085,10 @@ unsigned devhlp_dispatch(unsigned fn, unsigned dsel, unsigned bx, unsigned cx)
     case DH_UNINOTE:                    /* Unicode-Original eines Namens */
         uni_note_ext(dsel, bx, cx, devhlp_dx);
         return 0;
+    case DH_PAGES:                      /* freier Speicher (TCPIP.SYS)    */
+        if (bx != 2)
+            return FAPI_ERROR;
+        return mem_kb3((unsigned long __far *)MK_FP(dsel, devhlp_dx));
     case DH_KSEG:                       /* Kernelsegment ohne DMA-Bedingung */
         n = kseg_alloc(bx ? bx : 0x10000UL);
         goto kown;

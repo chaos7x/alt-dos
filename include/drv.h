@@ -303,6 +303,10 @@ struct emu_regs {                   /* start.asm exc7, unten zuerst (286) */
                                        Deskriptor (kein Paging; auf dem 286
                                        unter 16 MB, ab dem 386 bis 4 GB).
                                        DEVLOAD /U gibt ihn frei.         */
+#define DH_PAGES        36          /* aus 6.6, hier nur BX = 2: DX = 3 x
+                                       unsigned long <- RAM, frei,
+                                       verfuegbar (KB) -> AX = 0 ok,
+                                       sonst FAPI_ERROR (TCPIP.SYS) */
 #define DH_GFXFG        37          /* aus 6.6: -> AX = Sitzung + 1, wenn die
                                        Sitzung des aufrufenden Tasks vorn
                                        ist und die Karte ihr Grafikbild
