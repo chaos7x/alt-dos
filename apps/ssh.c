@@ -687,7 +687,7 @@ static int check_host(const char *fp)
         n = 0;
     }
     h = DosOpen(path);
-    if (h == FAPI_ERROR)                /* gibt es noch nicht             */
+    if (FAPI_MISSING(h))                /* gibt es noch nicht             */
         have = 0;
     else if (FAPI_FAILED(h))
         goto unread;
@@ -769,7 +769,7 @@ static int check_host(const char *fp)
     scat(fbuf, " ", sizeof(fbuf));
     scat(fbuf, fp, sizeof(fbuf));
     scat(fbuf, "\r\n", sizeof(fbuf));
-    h = h == FAPI_ERROR ? DosCreate(path) : DosOpenRW(path);
+    h = FAPI_MISSING(h) ? DosCreate(path) : DosOpenRW(path);
     k = slen(fbuf);
     if (FAPI_FAILED(h) || FAPI_FAILED(DosSeek(h, &tot)) || DosWrite(h, fbuf, k) != k)
         k = 0;

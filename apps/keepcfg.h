@@ -59,7 +59,7 @@ static int keep_cfg(char *to)
     if (!keep_nam[t].name)
         return 0;
     h = DosOpen(to);
-    if (h == FAPI_ERROR)                /* gibt es noch nicht            */
+    if (FAPI_MISSING(h))                /* gibt es noch nicht            */
         return 0;
     if (!FAPI_FAILED(h)) {
         while ((n = DosRead(h, b, sizeof(b))) != 0 && !FAPI_FAILED(n))

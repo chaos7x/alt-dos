@@ -355,6 +355,8 @@ unsigned DosBufReset(unsigned h)
     if (h == BUFR_LAST)
         return 0;
     r = nk1(NK_SYNC, h == BUFR_ALL || h == BUFR_COUNT ? -1 : (int32_t)h);
+    if (r == NK_E_HANDLE && h != BUFR_ALL && h != BUFR_COUNT)
+        return 0;                       /* Drucker, COM, NUL: nichts zu sichern */
     if (h != BUFR_COUNT)
         return wr_err(r);
     for (d = 0; d < 26; d++)            /* Laufwerke, auf denen etwas verloren ging */

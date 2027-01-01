@@ -54,6 +54,7 @@
 #define FAPI_ERROR          FAPI_ERR(1)     /* ERROR_INVALID_FUNCTION   */
 #define FAPI_ERR_NOFILE     FAPI_ERR(2)     /* FILE_NOT_FOUND           */
 #define FAPI_ERR_NOPATH     FAPI_ERR(3)     /* PATH_NOT_FOUND           */
+#define FAPI_MISSING(r)     ((r) == FAPI_ERR_NOFILE || (r) == FAPI_ERR_NOPATH)
 #define FAPI_ERR_DENIED     FAPI_ERR(5)     /* ACCESS_DENIED            */
 #define FAPI_ERR_HANDLE     FAPI_ERR(6)     /* INVALID_HANDLE           */
 #define FAPI_ERR_NOMEM      FAPI_ERR(8)     /* NOT_ENOUGH_MEMORY        */

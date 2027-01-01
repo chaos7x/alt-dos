@@ -175,7 +175,7 @@ char *tz_put_off(char *p, long o)
 void tz_init(void)
 {
     static char tz[80];
-    if (DosGetEnv("TZ", tz, sizeof(tz)) == FAPI_ERROR || !tz[0])
+    if (FAPI_FAILED(DosGetEnv("TZ", tz, sizeof(tz))) || !tz[0])
         scopy(tz, "CET-1CEST,M3.5.0,M10.5.0/3", sizeof(tz));
     tz_parse(tz);
 }

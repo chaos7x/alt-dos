@@ -306,7 +306,7 @@ BOOL GuiInit(const char *name)
     static const char hx[] = "0123456789ABCDEF";
     fapi_call(FAPI_SETSIGHANDLER, 0, SIG_IGNORE | SIG_BREAK, 0);  /* Strg+C = Taste */
     /* ueber SSH angemeldet: das Fenster erschiene am Bildschirm des Rechners */
-    if (DosGetEnv("SSH_CLIENT", qname, sizeof(qname)) != FAPI_ERROR)
+    if (!FAPI_FAILED(DosGetEnv("SSH_CLIENT", qname, sizeof(qname))))
         return 0;
     rq.hq = 0;
     if (DosQueue(QUEUE_OPEN, &rq, GN_QUEUE))

@@ -5761,7 +5761,7 @@ static int gui_open(void)               /* laeuft sie?                   */
    Rechners sieht der Benutzer nicht */
 static int remote(void)
 {
-    return DosGetEnv("SSH_CLIENT", cbuf, 80) != FAPI_ERROR;
+    return !FAPI_FAILED(DosGetEnv("SSH_CLIENT", cbuf, 80));
 }
 
 /* START gaebe einem FX-Programm der laufenden Oberflaeche sonst eine
@@ -6258,7 +6258,7 @@ static int execute(char *l)
         cd_note();
         if (r == FAPI_ERR_NOTREADY)
             not_ready_d(up(cmd[0]) - 'A');
-        else if (r == FAPI_ERROR)
+        else if (FAPI_FAILED(r))
             eputs("Ung\x81ltiges Laufwerk.\n");
     } else if (same(cmd, "CLS"))
         VioCls();

@@ -126,6 +126,7 @@ unsigned short fapi_call(unsigned short fn, unsigned short a1,
 #define DosQTicks()         F2(FAPI_QTICKS, 0, 0)
 #define DosJoystick(j)      F2(FAPI_JOYSTICK, (unsigned short)(j), 0)
 #define FAPI_FAILED(r)      ((unsigned short)(r) >= FAPI_ERR_FIRST)
+#define FAPI_MISSING(r)     ((r) == FAPI_ERROR)     /* DosOpen: gibt es nicht */
 #define KbdCharIn()         F2(FAPI_KBDCHARIN, 0, 0)
 /* Sondertaste (Zeichen 0 oder E0h = graue Taste wie beim AT-BIOS)? E0h ist
    in manchen Codepages auch ein Buchstabe (852: Ó, 737: ω) - graue Tasten
