@@ -42,7 +42,7 @@ seit 29.12.2026 in 86Box geprüft), und von Schritt 5 liegt auf `main` schon ein
 | 3 | 6.6 freigeben, Rückport 5.x | Multimedia und Klangauswahl vorab (17.12.2026), Release 6.6, 6.5 als überholt, Win16-Schicht nach 5.x |
 | 4 | Lücken schließen | PCMCIA, USB – alle vor 7.0 (Multimedia vorgezogen nach 3, Win32s ans Ende von 5) |
 | 5 | 6.7/5.7: Abschluss der 16-Bit-Linie | Win16 vervollständigen, Pixelreste, Programmfehler-Reste, schnellere Videoausgabe (6.7 und 5.7), dann 6.8: Trennung von Kernel und Subsystemen, WIN16.DLL/WIN32S.DLL, Win32s und Win32c (nur 6.x) |
-| 6 | 7.0 | 32 Bit ab dem 486, WOW, UEFI, kleine HAL, ELF |
+| 6 | 7.0 | 32 Bit ab dem 486, mehrere Kerne (SMP), WOW, UEFI, kleine HAL, ELF |
 
 Die Reihenfolge der Schritte steht fest. Innerhalb eines Schritts
 entscheidet der Nutzer, was zuerst kommt, wo es nicht unten steht.
@@ -668,6 +668,17 @@ und modernen VMs laufen; die alte Hardware ist dafür zu schwach.
   Subsysteme (auch POSIX): `docs/KERNEL-7X.md`.
 - **Treiber**: zuerst VirtIO, AHCI, NVMe und xHCI, dann Intel PRO/1000
   und HD Audio (`docs/KERNEL-7X.md` „Reihenfolge der Treiber“).
+- **Mehrere Prozessorkerne (SMP)**: fest vorgesehen (entschieden am
+  01.01.2027). Kommt früh dran, sobald die 7.x nach der 6.10 weitergeht;
+  noch kein Baubeginn. Betrifft Scheduler, Sperren, Interrupts und Treiber.
+  - Zuerst prüfen, wie weit der vorhandene 7.x-Kernel dafür taugt. Bekannt
+    ist: er arbeitet mit dem 8259A und schaltet den lokalen APIC beim
+    UEFI-Start ab (Zweig `7.x`, `docs/KERNEL7-START.md`); SMP braucht
+    den APIC.
+  - Rechner mit einem Kern laufen weiter, ab dem 486 und ohne APIC.
+  - Rückport in die 6.x: nur eine Idee, nicht fest. Vorschlag dazu,
+    ungeprüft: dort höchstens weitere Kerne als reine Rechenhelfer (etwa
+    für den Videodekoder), kein volles SMP.
 
 Was sich aus 7.0 verwerten lässt, wird nach 6.x zurückportiert; 7.0
 wird deshalb so geschnitten, dass Schnittstellen und Werkzeuge auch mit
