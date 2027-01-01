@@ -73,6 +73,7 @@ static int fresh, ipk;                  /* naechstes Paket ist das erste nach de
 static int half;                        /* erstes Halbbild ist durch: 1 oben,
                                            2 unten; +4 = ausgelassen; 0 = keins */
 static int second;                      /* pk ist das zweite                 */
+static int lead;                        /* Bilder mit Zeiten davor fallen aus */
 static long long kpts;                  /* Zeit des I-Bilds, mit dem der leere
                                            Dekoder anfing                    */
 static long long lastpts, sentdts;     /* sentdts: Zeit des letzten Pakets  */
@@ -426,6 +427,22 @@ static void feed(struct codec_vreq *r)
         feedpk(r);
         return;
     }
+    if (r->opt & CP_GAP) {              /* ein angefangenes Bild waere zerrissen */
+        av_parser_close(ps);
+        ps = av_parser_init(cx->codec_id);
+        alen = apos = 0;
+        full = half = second = 0;
+        apts = AV_NOPTS_VALUE;
+        if (!ps) {
+            errs++;
+            r->used = r->inlen;
+            return;
+        }
+        if (!fresh) {
+            resync = 1;
+            rspts = r->opt & CP_PTS ? t64(r->pts) : AV_NOPTS_VALUE;
+        }
+    }
     if (full || alen - apos > 0x40000)
         return;                         /* erst dekodieren                   */
     if (apos) {
@@ -433,7 +450,8 @@ static void feed(struct codec_vreq *r)
         alen -= apos;
         apos = 0;
     }
-    if (r->opt & CP_PTS && apts == AV_NOPTS_VALUE) {
+    /* auch wenn apts noch wartet: sonst verloere dieses Bild seine Zeit */
+    if (r->opt & CP_PTS) {
         if (alen) {                     /* der Rest davor gehoert dazu nicht: */
             full = 1;                   /* erst durch den Parser             */
             return;
@@ -459,6 +477,10 @@ static int fields(const unsigned char *d, int n);
 static void skips(const struct codec_vreq *r, long long pts)
 {
     enum AVDiscard d = AVDISCARD_DEFAULT;
+    if (r->opt & CV_SKIPREF && !resync && !fresh) {
+        resync = 1;
+        rspts = pts;
+    }
     if (second) {                       /* wie das erste                     */
         cx->skip_frame = half & 4 ? AVDISCARD_ALL : d;
         half = 0;
@@ -472,13 +494,17 @@ static void skips(const struct codec_vreq *r, long long pts)
        Bild grau. In MPEG-1/2/4 verweist auf ein B-Bild ohnehin niemand */
     if (r->opt & (CV_SKIPB | CV_SKIPBI))
         d = AVDISCARD_NONREF;
-    if (r->opt & CV_SKIPREF && !resync && !fresh) {
-        resync = 1;
-        rspts = pts;
-    }
     if (resync)
         d = AVDISCARD_NONKEY;
-    if (half) {
+    /* offene Gruppe: Bilder vor dem I-Bild, mit dem der leere Dekoder anfing,
+       verweisen auf die Gruppe davor. H.264 dekodiert sie trotzdem, auf grauem
+       oder altem Speicher, und nennt sie heil (01.01.2027) */
+    if (!fresh && pts != AV_NOPTS_VALUE && pts > kpts)
+        lead = 0;
+    if (lead && !fresh && pts != AV_NOPTS_VALUE && pts < kpts) {
+        half |= half ? 4 : 0;
+        d = AVDISCARD_ALL;
+    } else if (half) {
         if ((d == AVDISCARD_NONREF && !fields(pk->data, pk->size)) ||
             (d == AVDISCARD_NONKEY && !(pk->flags & AV_PKT_FLAG_KEY))) {
             d = AVDISCARD_ALL;
@@ -608,6 +634,7 @@ send:
     if (fresh) {
         fresh = 0;
         kpts = ipk ? pk->pts : AV_NOPTS_VALUE;
+        lead = cx->codec_id == AV_CODEC_ID_H264 && kpts != AV_NOPTS_VALUE;
     }
     sentdts = pk->pts;
     if (avcodec_send_packet(cx, pk) < 0)

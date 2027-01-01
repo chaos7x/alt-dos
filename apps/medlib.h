@@ -120,6 +120,8 @@ struct md {
     unsigned      vkb;                  /* so viel Bild voraus lesen         */
     struct md_q   vq, aq;
     volatile unsigned char halt, halta, playing, steps;
+    unsigned char gap, back;            /* naechstes Stueck mit CP_GAP; Schritte
+                                           zurueck, die noch warten          */
     volatile unsigned char live[5];     /* laufende Threads                  */
     volatile unsigned char vready, vend, aend, sound;
     unsigned long target, base;         /* Bild; ms                          */

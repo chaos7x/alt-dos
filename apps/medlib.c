@@ -346,6 +346,7 @@ static unsigned keyskip(struct md *m)
     }
     q->off = off;
     q->r = r;
+    m->gap = 1;
     return CV_SKIPREF;
 }
 /* naechstes Stueck geben: 0 = gerade keins da, oder der Dekoder hat (CF_AHEAD)
@@ -367,12 +368,16 @@ static int feed(struct md *m, unsigned *part)
         seg_copy(FP_SEG(p), FP_OFF(p) + sizeof(struct rec) + *part, m->va.insel, 0, n);
         q->opt = *part ? p->flags & ~CP_PTS : p->flags;
         q->opt &= ~CP_LAST;
+        if (m->gap)
+            q->opt |= CP_GAP;
         q->pts.lo = p->pts;
     }
     q->pts.hi = q->pts.lo & 0x80000000UL ? 0xFFFFFFFFUL : 0;    /* vor dem Anfang */
     q->in = m->va.in;
     q->inlen = n;
     vcall(m, CX_VFEED);
+    if (q->used || !n)
+        m->gap = 0;
     if (!p) {
         *part = 0xFFFF;
         return 1;
@@ -459,7 +464,8 @@ static void decode(void)
         m->turn++;
         if ((unsigned char)(m->pin - m->pout) >= m->pic.nbuf - 1) {
             rc = CR_FULL;
-            if (m->va.head.flags & CF_AHEAD) {
+            /* angehalten lohnt es nicht: weiter geht es mit md_play, das neu anfaengt */
+            if (m->playing && m->va.head.flags & CF_AHEAD) {
                 VREQ(m)->opt = CV_AHEAD;
                 rc = vcall(m, CX_VDECODE);
                 if (rc != CR_OK && feed(m, &part))
@@ -875,6 +881,9 @@ static unsigned run(struct md *m, unsigned long frame, unsigned long ms, int pla
     if (!m->seek)
         ms = m->target = 0;             /* nur an den Anfang                 */
     m->base = ms;
+    if (m->hasv)                        /* dort sind wir, auch wenn das Bild noch
+                                           auf sich warten laesst            */
+        m->cur = m->target;
     m->rq.buf = (unsigned char __far *)MK_FP(m->tmp, 0);
     m->rq.bufsize = RD_MINBUF;
     m->atarget = ms ? muldiv(ms, m->at.rate, 1000) : 0;
@@ -897,7 +906,7 @@ static unsigned run(struct md *m, unsigned long frame, unsigned long ms, int pla
         cbx_run(&m->aa, CX_FLUSH);
     if (m->hasv)
         vcall(m, CX_VFLUSH);
-    m->halta = m->steps = m->vready = m->sound = 0;
+    m->halta = m->steps = m->vready = m->sound = m->gap = m->back = 0;
     m->rhead = m->rtail = m->rend = 0;
     m->rpos = m->lrate = 0;
     m->played = 0;
@@ -987,6 +996,13 @@ void md_step(struct md *m, int n)
     }
     if (m->state != MDS_PAUSE)          /* STOP, END                         */
         m->state = MDS_PAUSE;
+    /* Zurueck heisst vom I-Bild davor neu dekodieren. Den laufenden Schritt nicht
+       abbrechen, sonst kaeme bei gehaltener Taste nie ein Bild, und der Rechner
+       taete nichts anderes mehr (01.01.2027): md_poll holt ihn nach */
+    if (n < 0 && n > -8 && m->live[T_VIDEO] && !m->vready) {
+        m->back = (unsigned char)(m->back - n > 2 ? 2 : m->back - n);
+        return;
+    }
     md_goto(m, n < 0 && m->cur < (unsigned long)-(long)n ? 0 : m->cur + (long)n);
 }
 unsigned md_poll(struct md *m)
@@ -998,6 +1014,12 @@ unsigned md_poll(struct md *m)
             m->state = MDS_END;
         }
         return m->state;
+    }
+    if (m->back && (m->vready || !m->live[T_VIDEO])) {
+        unsigned char n = m->back;
+        m->back = 0;
+        if (m->state == MDS_PAUSE)
+            md_goto(m, m->cur < n ? 0 : m->cur - n);
     }
     if (m->state == MDS_PLAY && !m->live[T_VIDEO] && !m->live[T_AUDIO] &&
         !m->live[T_CARD] && m->aend) {

@@ -50,6 +50,9 @@ struct st {
     struct trk t[NTRK];
     struct vseq v;
     u32 zero, last;                     /* 90 kHz                            */
+    u32 kpos, kat, kend;                /* letzter Sprung: I-Bild, seine Zeit, und
+                                           bis zu dieser Zeit gilt es        */
+    u8  ktrk;                           /* Spur + 1, 0 = noch keiner         */
     u8  hd[128];                        /* VC-1: Folgekopf fuer den Dekoder  */
     u16 hdn;
     /* ein Paket */
@@ -978,6 +981,12 @@ static int r_seek(S *s, struct rdr_req RD_FAR *r)
         tgt = 0x7FFFFFFFUL;
     if (tgt > s->last - s->zero)
         tgt = s->last - s->zero;
+    /* bildweise zurueck: meist dasselbe I-Bild, nicht noch einmal suchen */
+    if (s->ktrk == r->track + 1 && tgt >= s->kat - s->zero && tgt <= s->kend) {
+        good = s->kpos;
+        at = s->kat;
+        goto found;
+    }
     lo = f = muldiv(s->first - s->base, 1, s->psz);     /* in Paketen ab base */
     hi = s->npk;
     while (hi - lo > 256) {
@@ -1011,6 +1020,11 @@ static int r_seek(S *s, struct rdr_req RD_FAR *r)
         good = rdgo(s, s->first, 0);
         at = s->zero;
     }
+    s->kpos = good;
+    s->kat = at;
+    s->kend = tgt;
+    s->ktrk = (u8)(r->track + 1);
+found:
     s->pos = good;
     s->sn = s->sready = 0;
     setpts(s, r, r->track, at);

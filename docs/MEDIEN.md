@@ -318,6 +318,14 @@ Ton dahinter zu spät oder galt sogar als zu Ende. Seit 01.01.2027:
   steht dann kurz, der Ton läuft durch.
 - Kommt der Dekoder nicht nach, der Vorrat ist voll und der Ton geht aus,
   lässt die Bibliothek bis zum nächsten I-Bild weg (`keyskip`).
+- Bildweise zurück (`md_step` mit n < 0, 01.01.2027): Das heißt vom I-Bild davor neu
+  dekodieren. Ein laufender Schritt wird nicht abgebrochen, höchstens zwei weitere
+  warten (`back`, `md_poll` holt sie nach); `cur` ist ab dem Sprung das Ziel.
+  `TS.RDR` merkt sich das zuletzt gefundene I-Bild und sucht nicht jedes Mal neu,
+  angehalten dekodiert niemand voraus. Nachgestellt in QEMU mit einem 1080i-Film von
+  einem gebremsten SMB-Laufwerk (40 MB/s): 20-mal Pfeil links ließ das Bild vorher
+  über 9 s stehen, jetzt geht es sofort zurück. Ein Bildvorrat für schnelleres
+  Zurück ist nur vorgemerkt (7.x).
 
 QEMU, MPEG-4 mit AAC, Ton in der Aufnahme gemessen: 9 und 14 Mbit/s von der
 Platte hörten vorher nach 1,4 s auf, jetzt läuft der Ton bis zum Ende. 3 Mbit/s

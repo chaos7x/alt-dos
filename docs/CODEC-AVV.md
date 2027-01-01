@@ -219,6 +219,14 @@ Plattenabbild `atdos-hd.img` sind sie dabei.
   Verschlüsselungs-Kennung. `vrun DATEI hetz n` meldet jetzt auch Bilder, die beim
   Auslassen zerfallen (vorher bis 25 von 119, jetzt keins). QEMU: Player mit einem
   Film in Halbbildern auf zu langsamem Rechner, vorher blieb das Bild nach 2 s stehen.
+- Offene Gruppen und ausgelassene Daten (01.01.2027, abends): Nach einem Sprung ließ
+  die Bibliothek bei voller Warteschlange Daten aus (`keyskip`), der H.264-Dekoder
+  setzte das angefangene Bild mit dem nächsten zusammen und dekodierte die B-Bilder vor
+  dem I-Bild auf grauem oder altem Speicher (FFmpeg meldet sie als heil). Jetzt meldet
+  `CP_GAP` die Lücke, und Bilder vor dem ersten I-Bild fallen aus. `hetz` ahmt beides
+  nach: 1080i-Testfilm 2378 falsche von 10266 Bildern, danach 0; in QEMU 0 von 48
+  Bildern nach Sprüngen zerfallen, vorher 1 bis 4. „verzählt“ = heil, aber um ein bis drei Bilder
+  falsch nummeriert (nur unmittelbar vor einer Lücke).
   Die Aufnahme, an der es auffiel, lag nicht vor.
 
 ## UHD: Erfahrungen für die 7.x
