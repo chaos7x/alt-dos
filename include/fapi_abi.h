@@ -1773,9 +1773,11 @@ struct fapi_ofile {
                                        bzw. Platte (OFF_DISK); LPT, COM:
                                        Anschluss ab 0                   */
     unsigned char  refs;            /* Verweise auf denselben Eintrag   */
-    unsigned char  rsv;
+    unsigned char  rsv;             /* FILE, id > 0: Stelle / 4 GB      */
     unsigned short id;              /* PIPE*: Nummer, SOCK: Platz fuer
-                                       NET_SOCKLIST, NPIPE: Platz       */
+                                       NET_SOCKLIST, NPIPE: Platz, FILE:
+                                       Groesse / 4 GB (6.10), size ist
+                                       dann FFFFFFFFh                   */
     unsigned long  pos, size;       /* FILE: Stelle und Groesse         */
     char           path[261];       /* DIR, FILE: "\\DOS\\X", ohne Laufwerk;
                                        FILE hinter SUBST und JOIN;

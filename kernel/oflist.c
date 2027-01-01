@@ -56,6 +56,8 @@ static void ol_dir(struct fapi_ofile __far *r, unsigned d, const char __far *s)
     ol_path(r, s);
 }
 
+#define ISUFS(o) ((o)->kind == OF_FILE && vol[(o)->f.drive].drv == &ufs_driver)
+
 static void ol_file(struct fapi_ofile __far *r, unsigned fd, unsigned k)
 {
     struct ofile __far *f = &files[k];
@@ -67,6 +69,10 @@ static void ol_file(struct fapi_ofile __far *r, unsigned fd, unsigned k)
     switch (f->kind) {
     case OF_FILE:
         r->size = f->f.size;
+        if (ISUFS(f) && f->f.cache_pos) {       /* ueber 4 GB (ufs.c)     */
+            r->rsv = f->posh;
+            r->id = (unsigned)f->f.cache_pos;
+        }
         if (f->f.flags & IFS_F_WRITE)
             r->flags = OFF_WRITE;
         if (f->path[0])                         /* wird gerade geoeffnet */
@@ -182,7 +188,6 @@ unsigned __far of_list(unsigned only, struct fapi_ofile __far *r)
    Dateien ab 4 GB kennt nur das Netzlaufwerk: f.size ist dann FFFFFFFFh, die
    echte Groesse steht in f.dir_clus (unten) und f.cache_pos (oben, 0 = unter
    4 GB), der obere Teil der Stelle in posh. ufs.c nimmt ihn aus f.cache_clus. */
-#define ISUFS(o) ((o)->kind == OF_FILE && vol[(o)->f.drive].drv == &ufs_driver)
 
 int __far of_read(int k, unsigned sel, unsigned off, unsigned len)
 {

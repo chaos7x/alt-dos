@@ -987,6 +987,8 @@ static void p_fd(int t)
         else if (r.kind == OFK_COM) PF("COM%u", r.drive + 1);
         else if (r.kind == OFK_DRIVE && !(r.flags & OFF_DISK) && r.drive < NDRIVE)
             PF("%c:", 'A' + r.drive);
+        if (r.kind == OFK_FILE && r.id)
+            PF(" (Stelle + %u * 4 GB, Groesse ab %u * 4 GB)", r.rsv, r.id);
         if (r.flags & OFF_INHERIT) P0(" (geerbt)");
         P0("\n");
     }

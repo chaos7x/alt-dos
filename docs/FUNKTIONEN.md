@@ -1908,7 +1908,7 @@ Weiterarbeit der 286-Linie (freigegeben: `5.0` bis `5.8.2`, neueste: `v5.8.2`).
     dazu `btime`, `processes`), `VMSTAT`, `MEMINFO`, `BUDDYINFO`, `DISKSTATS`
   - je Prozess ein Verzeichnis mit seiner Nummer, dazu `SELF` für den
     Aufrufer: `STATUS`, `STAT`, `STATM`, `COMM`, `CMDLINE`, `ENVIRON`, `CWD`,
-    `ROOT`, `FD` (offene Handles, dieselbe Abfrage wie `LSOF`), `LIMITS`,
+    `ROOT`, `FD` (offene Handles, dieselbe Abfrage wie `LSOF`, Stellen über 4 GB seit 6.10), `LIMITS`,
     `WCHAN`, `MOUNTS`, `TASK\<Thread>`, `MAPS` (Segmente mit Selektor,
     Größe, Rechten, Seiten im RAM und ausgelagert, bei DLLs Name und
     Segmentnummer – damit findet man zu CS:IP einer Schutzverletzung die
