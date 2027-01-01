@@ -133,7 +133,11 @@ struct ifs_req {
     unsigned short dev;             /* Blockgeraet fuer DH_BLKREAD         */
     unsigned short sel, off, len;   /* READ: Ziel                          */
     unsigned long  pos;             /* READ: Position in der Datei         */
-    unsigned short n;               /* READDIR: Nummer des Eintrags        */
+    unsigned short n;               /* READDIR: Nummer des Eintrags;
+                                       READ (6.10): so viele Sektoren ab pos
+                                       darf es am Stueck holen, auch ueber len
+                                       hinaus (wird der Reihe nach gelesen),
+                                       0 = nur len. Ein Hinweis            */
     unsigned short result;          /* READ: gelesene Bytes                */
     struct ifs_file   f;
     struct ifs_dirent de;

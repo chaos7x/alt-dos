@@ -806,7 +806,8 @@ wie ihn ISO9660.IFS, HPFS.IFS, EXT.IFS und EXFAT.IFS sprechen.
   anlegen, lesen, Fähigkeit melden (`IFSL_*`) –, dazu in `READDIR` das
   Attribut `ATTR_LINK` 40h. Module ohne Links antworten mit Fehler, der
   Kernel meldet dann „kann keine“. Abnehmer von `PREALLOC`: SYS
-  für `ATDOS.SYS`.
+  für `ATDOS.SYS`.  Dritter Nachtrag (6.10, 01.01.2027): in `READ` nennt `n`, wie viele
+  Sektoren das Modul voraus lesen darf (Hinweis, 0 = keine).
 - **Unbekannte Aufträge** (die Versionsregel dieser Klasse): Der Kernel
   setzt vor jedem Aufruf `status` = 1 und in `result` die Antwort für
   „kennt das Modul nicht“ (bei schreibenden Aufträgen `IFS_WP`). Ein

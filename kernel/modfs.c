@@ -145,11 +145,38 @@ static int __far mod_open(int drive, const char *path, struct ifs_file __far *f)
     return 0;
 }
 
+/* Wird f der Reihe nach gelesen? Dann sagt ireq.n dem Modul, wie viel es
+   voraus holen darf (6.10; fuer FAT macht es fat_read selbst). Gemerkt wird,
+   wo die letzten vier Leser aufgehoert haben - vier, weil FC und zwei Kopien
+   zugleich abwechselnd lesen. Eine Verwechslung kostet nur Vorauslesen. */
+#define SQ_N 4
+unsigned __far ra_max(int dev);         /* cdra.c                         */
+static struct { unsigned f; unsigned long pos; } sq[SQ_N];
+static unsigned char sq_hand;
+
+static unsigned seq_ra(struct ifs_file __far *f, unsigned long pos, unsigned len)
+{
+    unsigned k, lim = ra_max(vol[f->drive].blk), n = 0;
+
+    if (lim <= 16 || len < 4096)        /* wenig RAM, Treiber mit 8 KB    */
+        return 0;
+    for (k = 0; k < SQ_N && sq[k].f != FP_OFF(f); k++)
+        ;
+    if (k == SQ_N)
+        k = sq_hand++ & (SQ_N - 1);
+    else if (sq[k].pos == pos)
+        n = lim;
+    sq[k].f = FP_OFF(f);
+    sq[k].pos = pos + len;
+    return n;
+}
+
 static int __far mod_read(struct ifs_file __far *f, unsigned long pos, unsigned sel,
                           unsigned off, unsigned len)
 {
     vol_lock(f->drive);
     f_in(f);
+    ireq.n = (unsigned short)seq_ra(f, pos, len);
     ireq.pos = pos;
     ireq.sel = (unsigned short)sel;
     ireq.off = (unsigned short)off;

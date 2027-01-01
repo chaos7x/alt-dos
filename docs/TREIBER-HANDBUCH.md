@@ -1125,7 +1125,7 @@ und `result` = `IFS_ERR`, `IFS_WP`, `IFS_FULL`, `IFS_EXIST`,
 | `IFSM_PROBE` (17h) | `dev`, `start`, `psize`, `n` = Partitionstyp | `status` 0: gehört mir; `result` Bit 0: nicht sauber abgemeldet |
 | `IFSM_MOUNT` (10h) | `n` = 1: alles neu einlesen | `status`; kommt vor jedem Zugriff |
 | `IFSM_OPEN` (11h) | `path` | `f` |
-| `IFSM_READ` (12h) | `f`, `pos`, `sel:off`, `len` | `result` Bytes |
+| `IFSM_READ` (12h) | `f`, `pos`, `sel:off`, `len`; `n` (ab 6.10) = so viele Sektoren ab `pos` darf das Modul am Stück in den Cache holen, auch über `len` hinaus, 0 = nur `len` (Hinweis) | `result` Bytes |
 | `IFSM_READDIR` (13h) | `path`, `n` = Nummer | `de` |
 | `IFSM_ISDIR` (14h) | `path` | `status` 0: Verzeichnis |
 | `IFSM_LABEL` (15h) | | `de.name`, `de.size` = Seriennummer |

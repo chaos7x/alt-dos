@@ -694,7 +694,10 @@ In einer VM kostet jeder Auftrag einen Übergang zum Wirt und einen Interrupt.
 - **Vorauslesen:** `fat_read` liest bei fortlaufendem Lesen (ab 4 KB je Aufruf)
   auch über das Ende der Anforderung hinaus, solange die Cluster aufeinander
   folgen (`ra_max`). `HPFS.IFS` fragt bis 64 Sektoren an, und nach einem
-  kürzeren Auftrag nach 4 statt erst nach 16 Sektoren wieder.
+  kürzeren Auftrag nach 4 statt erst nach 16 Sektoren wieder. Für die Module
+  erkennt der Kernel fortlaufendes Lesen (`seq_ra`, `kernel/modfs.c`) und nennt
+  in `IFSM_READ` mit `n`, wie viel sie voraus holen dürfen; bisher nutzt das nur
+  `HPFS.IFS`.
 - **Fehler:** Scheitert ein großer Auftrag, liest und schreibt der Kernel wie
   bisher einzeln weiter.
 
@@ -713,8 +716,23 @@ VIOBLK, 3,6 und 4,5 MB schreiben (`vm.sh`): 7.101 und 8.863 Aufträge vorher, 15
 183 jetzt. Geprüft nur in QEMU: alle sieben Treiber (Inhalte gleich, `fsck.fat`,
 `hpfsck.py`), 15 Lese- und 15 Schreibfehler mitten in großen Aufträgen ohne
 Datenverlust, IDE mit 4 MB und MPTSCSI mit 8 MB mit so vielen Aufträgen wie
-vorher. 86Box hat keinen dieser Controller. In VMware Fusion noch nicht
-gemessen.
+vorher. 86Box hat keinen dieser Controller.
+
+Gemessen in VMware Fusion (Build 3558, MPTSCSI, 193 MB, in Klammern vorher):
+vom Netz nach C: 8,0–8,1 s (9,0–9,2), C: nach NUL 2,0–2,2 s (2,4), C: nach C:
+4,5 s (5,0), zum Netz 6,7–7,1 s (7,4–7,5); Interrupts der Platte beim Schreiben
+6.450 statt 24.100. Beim Lesen waren es noch 16 KB je Auftrag: HPFS las nur, was
+COPY verlangt (16 KB), FC in 4-KB-Stücken. Seit dem Nachtrag mit `seq_ra` (HPFS,
+QEMU, Zahl der Aufträge):
+
+| | vor 6.10-Umbau | Build 3558 | jetzt |
+|---|---|---|---|
+| `COPY` 24 MB nach NUL | 2.944 | 1.473 | 741 |
+| `FC /B` zweimal 24 MB | 11.659 | 11.653 | 1.502 |
+
+`FC /B` brauchte in Fusion mit Build 3558 8,8–9,5 s statt 7,5–7,8 s. In QEMU war
+Build 3558 dabei nicht langsamer als der Stand davor, und auf HPFS schickt FC in
+beiden gleich viele, gleich große Aufträge.
 
 ## DIR von CD in der DOS-Box (25.12.2026)
 
