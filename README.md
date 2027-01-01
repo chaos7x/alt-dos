@@ -140,8 +140,10 @@ heraus, was der 386 kann.
 
 Fertige Abbilder (Disketten und Festplatte) liegen unter
 [Releases](https://github.com/chaos7x/alt-dos/releases): **v6.9** ist die
-fertige Version, **v5.9** die für den 286 und **latest** der neueste
-Zwischenstand der nächsten Version (kann Fehler enthalten).
+fertige Version, **v5.9** die für den 286 und **latest-6.x** der neueste
+Zwischenstand der nächsten Version (kann Fehler enthalten). **latest** ist
+der laufende Stand der 32-Bit-Fassung 7.x: zum Hineinschauen, noch ohne
+Windows-Programme.
 
 Was im Release liegt:
 
@@ -209,7 +211,7 @@ Welche nachgebildeten Maschinen genau getestet werden, steht in
 | 6.8 / 6.8.1 / 6.8.2 / 6.8.3 | 386 | fertig: erste 32-Bit-Windows-Programme wie FreeCell, WinImage und WinZip; neues Zubehör (Schreibprogramm, Terminal, Kalender …); eine Hilfe zu jedem Programm der Oberfläche (F1); Mausrad und rechte Maustaste |
 | **6.9** | 386 | **fertig, aktuelle Version**: Musik in vielen Formaten (MP3, AAC, FLAC …); Treiber für PCI-Soundkarten und mehr Grafikkarten; Treiber, die mit Fehlern echter Platten, Kabel und Karten besser umgehen; SSH-Server; Anmeldung per SSH mit Schlüsseldatei; Disketten und Platten blockweise kopieren (DD), Netzverkehr ansehen (TCPDUMP); kurze Nachrichten an andere Rechner im Netz, auch an WinPopup von Windows für Workgroups; neu eingebaute PCI-Karten beim Start erkennen und den Treiber anbieten; Befehlszeile mit langem, durchsuchbarem Verlauf und Stapeldateien wie unter Windows NT |
 | 6.10 | 386 | begonnen: Videos in den Formaten der Zeit mit eigenem Player, einfache DOS-Spiele auch im Fenster |
-| 7.0 | 486 und neuer | geplant: 32 Bit |
+| 7.0 | 486 und neuer | in Arbeit: 32 Bit, startet auch auf neuen Rechnern und VMs mit UEFI; Befehlszeile, Oberfläche, Netzwerk und DOS-Box laufen schon, Windows-Programme noch nicht |
 
 Was in welcher Version dazukam, steht in
 [docs/VERSIONEN.md](docs/VERSIONEN.md), was als Nächstes

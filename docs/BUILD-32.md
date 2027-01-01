@@ -11,6 +11,7 @@ Jede Cloud-Sitzung startet frisch, deshalb ein Skript statt einer Liste:
     tools/setup-32.sh            # Grundausstattung, ~3 min
     tools/setup-32.sh --all      # dazu GCC für den 486 und 86Box, ~35 min
     tools/setup-32.sh --cross    # dazu nur GCC für den 486, ~22 min (4 Kerne)
+    tools/setup-32.sh --cross-elf # nur GCC für den Kernel, ohne apt (so baut die CI), ~12 min
     tools/setup-32.sh --check    # nur Rauchtests
     . ~/.atdos32-env             # WATCOM, INCLUDE, PATH
 

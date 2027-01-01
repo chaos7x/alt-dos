@@ -6,6 +6,8 @@
 #
 #   tools/setup-32.sh                Grundausstattung (apt, Open Watcom)
 #   tools/setup-32.sh --cross        dazu GCC/binutils fuer den 486 (~22 min)
+#   tools/setup-32.sh --cross-elf    nur GCC fuer i486-elf, ohne apt (Kernel der 7.x,
+#                                    so baut die CI; ~12 min)
 #   tools/setup-32.sh --86box        dazu 86Box aus dem Quelltext (~10 min)
 #   tools/setup-32.sh --all          alles
 #   tools/setup-32.sh --check        nur pruefen, was da ist (Rauchtests)
@@ -25,15 +27,17 @@ JOBS=$(nproc 2>/dev/null || echo 4)
 REPO=$(cd "$(dirname "$0")/.." && pwd)
 SUDO=; [ "$(id -u)" != 0 ] && SUDO=sudo
 
+TARGETS="$TARGET $TARGET_PE"
 DO_BASE=1 DO_CROSS=0 DO_86BOX=0 DO_CHECK=1
 for a in "$@"; do
     case $a in
         --cross) DO_CROSS=1 ;;
+        --cross-elf) DO_BASE=0; DO_CROSS=1; DO_CHECK=0; TARGETS=$TARGET ;;
         --86box) DO_86BOX=1 ;;
         --all)   DO_CROSS=1; DO_86BOX=1 ;;
         --check) DO_BASE=0 ;;
         --no-check) DO_CHECK=0 ;;
-        -h|--help) sed -n '2,17p' "$0"; exit 0 ;;
+        -h|--help) sed -n '2,19p' "$0"; exit 0 ;;
         *) echo "unbekannt: $a (--help)"; exit 1 ;;
     esac
 done
@@ -91,7 +95,9 @@ fi
 # den P2 (Wine-DLLs) genuegt -march=pentium2 am selben Compiler. Danach
 # prueft tools/cpucheck.py die libgcc auf zu neue Befehle.
 cross() {   # Ziel, configure-Schalter fuer GCC
-    local t=$1 b=$S/b-$1 j=$(( (JOBS + 1) / 2 )); shift
+    local t=$1 b=$S/b-$1 n; shift
+    n=$(set -- $TARGETS; echo $#)
+    local j=$(( (JOBS + n - 1) / n ))
     mkdir -p "$b/bin" "$b/gcc"
     (cd "$b/bin" && "$S/binutils-$BINUTILS_V/configure" --target=$t \
         --prefix="$AT32/cross" --with-sysroot --disable-nls --disable-werror \
@@ -112,9 +118,9 @@ ohne_sse2() {
     local lib=$("$AT32/cross/bin/$1-gcc" -print-libgcc-file-name)
     "$ar" d "$lib" $("$ar" t "$lib" | grep -E 'hf|bf|hc3') && "$ar" s "$lib"
 }
-if [ $DO_CROSS = 1 ] && { [ ! -x "$AT32/cross/bin/$TARGET-gcc" ] ||
-                          [ ! -x "$AT32/cross/bin/$TARGET_PE-gcc" ]; }; then
-    say "binutils $BINUTILS_V und GCC $GCC_V fuer $TARGET und $TARGET_PE"
+if [ $DO_CROSS = 1 ] && ! (for t in $TARGETS; do
+        [ -x "$AT32/cross/bin/$t-gcc" ] || exit 1; done); then
+    say "binutils $BINUTILS_V und GCC $GCC_V fuer $TARGETS"
     S=$AT32/src; mkdir -p "$S"
     get() {
         [ -f "$S/$1" ] || curl -fsSL --retry 3 -o "$S/$1" "$2" ||
@@ -129,6 +135,7 @@ if [ $DO_CROSS = 1 ] && { [ ! -x "$AT32/cross/bin/$TARGET-gcc" ] ||
     ln -sfn $TARGET_PE "$AT32/cross/mingw"
     cross $TARGET --enable-languages=c,c++ --without-headers >"$AT32/$TARGET.log" 2>&1 &
     P1=$!
+    [ "$TARGETS" = $TARGET ] ||
     cross $TARGET_PE --enable-languages=c --disable-multilib \
         --disable-sjlj-exceptions --with-dwarf2 >"$AT32/$TARGET_PE.log" 2>&1 &
     P2=$!

@@ -2672,7 +2672,7 @@ und Treiber ohne den Quellbaum, auch in AT-DOS selbst (Open Watcom in der
 DOS-Box). Dazu die Referenz aller FAPI-Aufrufe (`docs/FAPI-REFERENZ.md`,
 im Archiv `dok\fapi.txt`) und der Oberfläche (`docs/GUI-REFERENZ.md`,
 `dok\gui.txt`) sowie das Handbuch für Treiber und Module
-(`docs/TREIBER-HANDBUCH.md`, im Archiv `ddk\treiber.txt`). Das Archiv liegt am Release `latest`, Einstieg ist
+(`docs/TREIBER-HANDBUCH.md`, im Archiv `ddk\treiber.txt`). Das Archiv liegt am Release `latest-6.x`, Einstieg ist
 `LIESMICH.TXT`, Einzelheiten `docs/SDK-DDK.md`.
 
 ## FAPI (Stand 21.12.2026)

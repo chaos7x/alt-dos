@@ -221,7 +221,7 @@ Grafikbeschleuniger, Box-Modul.
   ein leeres Verzeichnis (`build/sdktest`) und baut Beispiele, Vorlagen
   und Bibliotheken nur daraus; jede Warnung ist ein Fehler. Programme mit
   selbst gebauten Bibliotheken sind bytegleich mit denen aus `LIB\`.
-- **Die CI** legt das Archiv zum Stand von `main` (Release `latest`).
+- **Die CI** legt das Archiv zum Stand von `6.x` (Release `latest-6.x`).
 - **Bauen in AT-DOS**: alle sechs Beispiele und sechs Vorlagen ließen
   sich mit der DOS-Fassung von Open Watcom in der DOS-Box übersetzen
   (`wmaker` statt `wmake`: der andere belegt selbst den geschützten

@@ -17,7 +17,10 @@ abgearbeitet.
 
 ## Wo wir stehen
 
-`main` ist seit 31.12.2026 AT-DOS **6.10** (Datei `VERSION`), freigegeben sind
+`main` ist seit 01.01.2027 die 32-Bit-Linie **7.x** (`docs/KERNEL7-START.md`); wo unten
+„`main`“ für die 6.x steht, ist heute der Zweig `6.x` gemeint.
+
+Der Zweig `6.x` (bis 01.01.2027 `main`) ist seit 31.12.2026 AT-DOS **6.10** (Datei `VERSION`), freigegeben sind
 6.9 und, für den 286, 5.9 (beide 31.12.2026).
 **Die 6.9 ist freigegeben** (31.12.2026, Zweig `6.9`, eingefroren): dorthin
 kommen nur noch Fehlerbehebungen, als 6.9.1 erst auf Wort des Nutzers.
@@ -649,7 +652,7 @@ und modernen VMs laufen; die alte Hardware ist dafür zu schwach.
   noch kein Baubeginn. Betrifft Scheduler, Sperren, Interrupts und Treiber.
   - Zuerst prüfen, wie weit der vorhandene 7.x-Kernel dafür taugt. Bekannt
     ist: er arbeitet mit dem 8259A und schaltet den lokalen APIC beim
-    UEFI-Start ab (Zweig `7.x`, `docs/KERNEL7-START.md`); SMP braucht
+    UEFI-Start ab (`kernel7/`, `docs/KERNEL7-START.md`); SMP braucht
     den APIC.
   - Rechner mit einem Kern laufen weiter, ab dem 486 und ohne APIC.
   - Rückport in die 6.x: nur eine Idee, nicht fest. Vorschlag dazu,

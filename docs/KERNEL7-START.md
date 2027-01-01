@@ -1,6 +1,14 @@
 <!-- SPDX-License-Identifier: GPL-2.0-or-later -->
 # Erster Startversuch des 7.x-Kernels
 
+**Seit 01.01.2027 ist die 7.x der Zweig `main`**, die 16-Bit-Linie liegt auf `6.x`.
+GitHub baut bei jedem Push `atdos7-cd.iso`, `atdos7-hd.zip` und `atdos7-fd.img` als
+Release `latest`. Übernommen ist die 6.10 bis f17fb625. Davon in der 7.x noch nicht
+wirksam: AES-NI, Vorauslesen und Schreiben voraus auf Netzlaufwerken (`SMBCLI`),
+Größen über 4 GB in `DIR`, VMXNET3, DOS-Spiele im Fenster. Der eigene
+TCP/IP-Stapel (`kernel7/net/`) ist noch nicht durchgesehen wie `TCPIP.SYS`; die
+dort behobenen Stellen nennt `docs/NETZWERK.md` „Durchsicht von TCPIP.SYS“.
+
 Stand 27.12.2026, Aufträge des Nutzers („Erster Startversuch der 7.x“,
 danach „Threads und Scheduler“, „Erstes Programm in Ring 3“,
 „Tastatur und Festplatte“, „Schreiben auf FAT“, „FAPI32 und CMD“ und
@@ -10,7 +18,7 @@ Threads nach Vorrang laufen lässt und Programme in Ring 3 von der
 Festplatte startet, jedes in seinem eigenen Speicher. Bedient wird er mit
 `CMD.EXE`, derselben Quelle wie in der 6.x, neu übersetzt für 32 Bit. Er
 liegt auf
-dem Zweig `7.x` unter `kernel7/`; `main`, `build.sh` und der
+`main` unter `kernel7/` (seit 01.01.2027, vorher Zweig `7.x`); `build.sh` und der
 16-Bit-Kernel sind unberührt; in `apps/` änderten sich nur wenige Zeilen,
 die im 16-Bit-Bau dasselbe bedeuten („FAPI32 und CMD“).
 

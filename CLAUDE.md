@@ -44,15 +44,39 @@ Systemtasten für die Oberfläche (`KEY_TASKMGR`, `KEY_CTRLALTDEL`, `KEY_BREAK`,
 Fremde Programme, Abbilder und Daten (MS-DOS, Windows, Office, Spiele,
 Schriften, Uploads des Nutzers) nur zum Testen unter /tmp/claude-0, nie
 ins Repository oder auf die Disketten. Doku (README, CLAUDE.md, `docs/`)
-im selben Commit wie der Code nachziehen; gepusht wird direkt auf `main`.
-**Dieser Zweig ist `7.x`** (Entscheidung des Nutzers, 31.12.2026): 32-Bit-Linie
-in `kernel7/`, gepusht wird hier nur auf `7.x`, nie auf `main`; Stand und offene
-Punkte in `docs/KERNEL7-START.md`. Der frühere Arbeitszweig bleibt stehen.
+im selben Commit wie der Code nachziehen; gepusht wird direkt auf den Zweig der
+Linie (gleich unten).
+
+**Dieser Zweig ist `main`, die 32-Bit-Linie 7.x** (entschieden am 01.01.2027):
+Kernel und Programme in `kernel7/`, Stand und offene Punkte in
+`docs/KERNEL7-START.md`, Nummer in `kernel7/VERSION`. Linien und laufende Bauten:
+
+| Zweig | Linie | Release des laufenden Baus |
+|---|---|---|
+| `main` | 7.x, 32 Bit ab dem 486 | `latest` (`atdos7-*`) |
+| `6.x` | 6.10 ff., 16 Bit ab dem 386 | `latest-6.x` |
+| `5.x` | 5.10 ff., 16 Bit für den 286 | `v5.x` |
+
+- Die GitHub-Markierung „neueste“ bleibt bei der freigegebenen 6.x, bis die 7.x
+  reif ist.
+- Bis 01.01.2027 war `main` die 6.x. **Fast alles weiter unten (Aktueller Stand,
+  Regeln, Aufbau, Konventionen, Disketten) und die meisten Texte in `docs/`
+  beschreiben die 6.x: wo dort „`main`“ steht, ist heute `6.x` gemeint.**
+  Maßgeblich für die 6.x ist die CLAUDE.md auf `6.x`. Der alte Zweig `7.x` wird
+  nicht mehr benutzt.
+- Fehlerbehebungen und Arbeit an der 6.10 nur auf `6.x`, nie zuerst hier; danach
+  `6.x` in `main` übernehmen (`git merge`). Neues entsteht in der 7.x und kommt,
+  wo es passt, als 6.11, 6.12 … zurück.
+- `apps/`, `drivers/chip/`, `atdoscm/`, `kernel/dem.c`, `gui/ttint.c` u. a. baut
+  auch die 7.x. Die 16-Bit-Linie muss hier weiter bauen: die CI prüft neben
+  `kernel7/build.sh` auch `./build.sh`, ohne deren Abbilder zu veröffentlichen.
+  Eigenes der 7.x in gemeinsamen Quellen hinter `#ifdef FAPI32`.
+- Nach jeder Übernahme beide Linien bauen und `kernel7/test.sh` laufen lassen.
 **Vor jedem Commit erst `git pull --rebase`** (Wunsch des Nutzers,
 09.12.2026 – andere Sitzungen arbeiten parallel, z. B. an Netztreibern),
 vor dem Push noch einmal; gilt ebenso für `5.x`.
 
-## Aktueller Stand: AT-DOS 6.9 fertig (Zweig `6.9`, Release `v6.9`), Weiterarbeit auf `main` (6.10, Titel/VER seit 31.12.2026 „6.10“, `FAPI_VERSION` 0664h)
+## Aktueller Stand der 6.x: AT-DOS 6.9 fertig (Zweig `6.9`, Release `v6.9`), Weiterarbeit auf `6.x` (6.10, Titel/VER seit 31.12.2026 „6.10“, `FAPI_VERSION` 0664h)
 
 **6.8 ist fertig** (Entscheidung des Nutzers, 28.12.2026: „Ja, jetzt
 freigeben“): Zweig `6.8` = Stand der Freigabe, **eingefroren**.
@@ -72,7 +96,7 @@ Freigabe, **eingefroren**, ein Push dorthin baut `v6.9` neu. Fehlerbehebungen au
 `main` sammeln, erst auf Wort des Nutzers mit Testfassung als 6.9.1 (ebenso 6.8.4
 und 5.8.3). `v6.8.3` ist nicht mehr die neueste: vor dem nächsten Push auf `6.8`
 dort in build.yml `--latest=false` eintragen.
-**6.10 auf `main`** (seit 31.12.2026): Neues kommt nur dorthin, nie auf `6.9`;
+**6.10 auf `6.x`** (seit 31.12.2026, bis 01.01.2027 auf `main`): Neues kommt nur dorthin, nie auf `6.9`;
 `FAPI_VERSION` zählt Neben * 10, Vergleiche also mit 0664h, OEM „ATDOS610“
 (`docs/VERSIONEN.md`).
 
@@ -160,7 +184,7 @@ Verlust beim Taskwechsel (CR3 je Task) kostet auf dem SX spürbar;
 Vorbilder der Zeit (Windows 3.1 erweitert, OS/2 2.0) brauchten real
 4–8 MB. Der Kernel bleibt trotzdem schlank (Leitlinie 6.0).
 
-Regeln auf `main` (6.0); für `5.x` gelten weiter die 5.0-Regeln (nur
+Regeln auf `6.x` (6.0); für `5.x` gelten weiter die 5.0-Regeln (nur
 286-Befehle, kooperativ):
 - **Kernel, Treiber, IFS: 386-Befehle** (`cpu 386`, Watcom `-3`,
   build.sh `KCFLAGS`, seit 12.12.2026 auch mit `-DCPU386` – vorher griff
@@ -749,7 +773,7 @@ CI-Läufe blieben im November 2026 mehrfach in der Warteschlange hängen
 gestarteter Lauf (workflow_dispatch) lief durch, `concurrency` bricht
 dann den älteren ab.
 
-Regel für `main` auf GitHub (Ruleset): kein Löschen, kein Force-Push,
+Regel für `main` auf GitHub (Ruleset; `6.x` hat keine eigene, auch dort nie Force-Push): kein Löschen, kein Force-Push,
 lineare Historie, Pull Request – mit Ausnahme „Repository admin“
 (Always allow), damit die Claude-Sitzung direkt pushen kann (sie pusht
 im Namen des Nutzers, eine Ausnahme nur für die App greift nicht).
@@ -812,7 +836,11 @@ und prüft Segmentgrenzen nicht – ein Zugriff über die Grenze läuft in QEMU
 durch und endet auf dem SCAT mit #GP. Deshalb bei jedem Zugriff über ein
 Fenster (`SCRATCH`, `SCRATCH2`, Anwendungssegmente) die Grenze selbst prüfen.
 
-CI baut bei jedem Push und veröffentlicht `atdos-fd.img` als Release `latest`.
+CI der 7.x: `.github/workflows/build.yml`, Aufgabe `k7`; GCC für den 486 kommt aus dem
+Zwischenspeicher von GitHub, nach einer Änderung an `tools/setup-32.sh` baut sie ihn neu
+(rund eine Viertelstunde). Das Folgende gilt für die 6.x:
+CI baut bei jedem Push auf `6.x` und veröffentlicht Disketten, Platte und Setup-CD als
+Release `latest-6.x` (bis 01.01.2027 `latest`).
 Build-Nummer (Wunsch des Nutzers, damit klar ist, welches Abbild getestet
 wurde): build.sh schreibt `build/version.h` (ATDOS_BUILD = in der CI
 `GITHUB_RUN_NUMBER` wie auf der Actions-Seite, lokal Anzahl der Commits
@@ -1294,7 +1322,7 @@ Was zu einer späteren Version gehört, nicht vorziehen, sondern nachfragen.
 | `docs/OS2-1X.md` | OS/2-1.x-Schicht (Stufe 1–4 umgesetzt 21.12.2026, nur `main`): DOSCALLS/VIOCALLS/KBDCALLS/MOUCALLS über FAPI für OS/2-1.x- und Family-API-Programme, FamilyAPI von osFree als Vorlage, Stufen |
 | `docs/GRAFIK-7X.md` | 7.x: Subsysteme wie NT, Grafik ohne Kernel-GUI, Anzeigedienst, X11, Zielplattformen, Anregungen aus Impossible OS/SDK (Look aus WinUI 3, Compositor), Grafiktreiber entscheidet über direktes Zeichnen oder Bild im RAM (25.12.2026), Vorschlag Oberfläche nach Art der Workplace Shell mit modernem Aussehen, auch für Win32-Programme (Abschnitt 9, 26.12.2026) |
 | `docs/KERNEL-7X.md` | 7.x: Anforderungen an den Kernel (neutrale API, fork/Copy-on-Write, Handles, Signale, POSIX-Dateisystem), was Wine vom Kernel braucht (Haiku-Portierung und Wine 12.0-rc3 geprüft, 24.12.2026), Dauervorgabe RAM und Prozessorlast mit teuren Stellen und Vorbildern aus Linux und NT, API-Schichten (FAPI32/FAPI16, Win32/WOW, POSIX, Box), Laufwerksbuchstaben als feste Systemtabelle, Einhängen im Baum (auch NFS/SMB), POSIX und MultiUser, Rechte im Dateisystem (23.12.2026), Reihenfolge der Treiber (24.12.2026), Anregungen aus Impossible OS (Aufrufnummern, Objekt-Namensraum, Übergabeblock, A/B-Start, HAL), Ideen aus Haiku (Vorrang für Ton, Speicherstufen, Suchdienst; 25.12.2026) |
-| `docs/KERNEL7-START.md` | 7.x: erster Startversuch (`kernel7/`, Zweig `7.x`, 26.12.2026): BIOS-Lader, UEFI-Lader (`kernel7/efi/`), Übergabeblock, HAL-Schnitt, Threads und Scheduler, Prozesse in Ring 3, Seiten-Cache, IDE, VirtIO und AHCI (`kernel7/drivers/`, PCI-Suche, Treiber ohne Gerät werden frei), FAT lesend und schreibend (sichere Reihenfolge, verzögertes Sichern), Tastatur, FAPI32 (`kernel7/fapi/`) mit CMD, EDIT, LESS, MEM und Werkzeugen aus den Quellen in `apps/`, CONFIG.SYS und AUTOEXEC.CMD beim Start (F5/F8), CHKDSK und AUTOCHK (`kernel7/chk/`, ein Prüfkern, ganze Laufwerke über `NKF_VOLUME`), Sitzungen mit Konsolendienst `CONHOST` (START, Alt+Esc), TASKMAN/KILL/PS/TOP (Strg+Umschalt+Esc, `NK_PROC_OPEN`), FORMAT (`kernel7/fmt/`), LABEL und SYS (startet danach allein von der neuen Platte), Disketten (`kernel7/drivers/floppy.c`), CDs an IDE/SATA/VirtIO mit ISO 9660 und Setup-CD für BIOS und UEFI (`atdos7-cd.iso`), FDISK und SETUP (`kernel7/setup/`, richtet eine leere Platte ein; Partitionen ohne Neustart neu einlesen), Netz (`kernel7/net/`, IPv4 mit TCP, `DHCP.EXE`, VirtIO, RTL8139, PRO/100; Kartenkerne für alle Linien in `drivers/chip/`), Netzlaufwerke (`kernel7/ufs.c`: Laufwerk, das ein Programm in Ring 3 bedient; `NET USE` mit SMBCLI/NET aus `apps/`, Prüfung `kernel7/smbtest.py`), SCSI-Controller (`kernel7/drivers/scsihost.c`: BusLogic, AHA-154x, NCR 53C8xx, AIC-7xxx), USB (`kernel7/drivers/usb.c`, UHCI/OHCI/EHCI/xHCI, Tastatur, Sticks auch als Startplatte, Prüfung `kernel7/usbtest.py`; Kartenkerne und Mausbeschreibungen in `drivers/chip/`, gemeinsam mit 6.9), NVMe (`kernel7/drivers/nvme.c`), IDE mit DMA (`drivers/idepci.c`) und über 128 GB, GPT lesen (Prüfung `kernel7/bigtest.py`), Grafik mit Anzeigedienst in Ring 3 (`kernel7/display/`, Matrox, S3 Trio32 bis Trio3D/2X, Cirrus GD5430 bis GD5480, Standard-VGA und VirtIO, `GUI`, Fenster-Protokoll `kernel7/include/display.h`, Prüfung `kernel7/guitest.py`), Aussehen NT 3.51 oder AT-DOS (`kernel7/include/look.h`), Datei-Manager von Microsoft (MIT, `kernel7/winfile/`, Herkunft dort in `README.md`) und Editor (`kernel7/prog/notepad.c`, Zwischenablage im Dienst, Prüfung `kernel7/filetest.py`), Fenster für Programme der FAPI32 mit den Aufrufen der 6.x (`kernel7/gui/`, `apps/atgui.h`, Texte und Dialoge über `kernel7/mkres.py`), Programm-Manager (`kernel7/prog/progman.c`, Menüs und Dialoge für Programme mit Fenster in `kernel7/prog/ui.c`, Tastenkombinationen, Gruppen aus Windows 3.x `kernel7/prog/grpfile.c`, Prüfungen `kernel7/pmtest.py`, `grptest.py`), Rechner, Solitär, Zeichentabelle, Kalender und Task-Manager aus `apps/` (`WINAPPS` in `kernel7/build.sh`, `-DGUI_ANSI`; in Dateiaufbauten `unsigned short` statt `WORD`, Prüfung `kernel7/apptest.py`), Write und Terminal mit Schriften in jeder Größe (`kernel7/gui/font.c`), seriellen Anschlüssen (`kernel7/drivers/serial.c`), Named Pipes, SSH und Telnet (Prüfung `kernel7/termtest.py`), Systemsteuerung und Bildschirmschoner (Einstellungen für alle über `DM_SET`, `kernel7/display/setup.c`, Prüfung `kernel7/ctltest.py`), Drucken (Seitendatei `kernel7/include/page.h`, gerastert wird erst in PRINT, `kernel7/print/`, Anschlüsse sind Namen, Prüfung `kernel7/printtest.py`), Hilfe mit den Texten der 6.x (`@nur 7` in `hlp/`, `kernel7/gui/help*.c`, Prüfung `kernel7/helptest.py`), Klang (Mischer `kernel7/sound.c`, Kerne `sb.h`, `ac97.h`, `es137x.h`, `hda.h`, Prüfungen `kernel7/soundtest.py`, `soundui.py`), Aufnahme und MIDI-Eingang (`SOUNDREC`, `kernel7/prog/rec.c`, Prüfungen `kernel7/rectest.py`, `recui.py` mit PulseAudio), Audio-CDs und Medienwiedergabe (`kernel7/cdaudio.c`, MCI in `kernel7/gui/mci.c`, Prüfung `kernel7/mediatest.py`), HPFS, ext2/3/4, exFAT und NTFS (exFAT nur lesend, ext4 schreibend `kernel7/ext4.h`, Prüfkern `kernel7/chk/ext4.h`, Prüfung `ext4test.py`; `kernel7/hpfs.c`, `ext.c`, `exfat.c`, `ntfs.c` mit `ntfsw.h` zum Schreiben und `tools/ntfsck.py` als Prüfer, Erkennung und Freigabe `fs.c`, CHKDSK/AUTOCHK/FORMAT aus `apps/task_uhpfs.c` und `task_uext.c` über `kernel7/chk/`, CONVERT zwischen allen `kernel7/conv/` (dieselben Dateisysteme mit `-DCONVERT`, Marke im Bootsektor `conv/marke.h`, `boot/convboot.asm`, Prüfungen `convtest.py`, `convboot.py`), NTFS mit eigenem Prüfkern `kernel7/chk/ntfs.c` und `kernel7/fmt/mkntfs.c`, Start auch von HPFS, NTFS (`boot/ntfsboot.asm`), ext2 und ext3, unter UEFI mit EFI-Partition, Prüfungen `kernel7/fstest.py`, `fsread.py`, `ntfstest.py`, `chkfstest.py`, `chkntfs.py`, `fmtntfs.py`, `fsboot.py`), Diagnose mit Geräten und Treibern (Verzeichnis `kernel7/dev.c`, neue Treiber melden sich mit `dev_use`, Prüfung `kernel7/devtest.py`), Festplatten-Manager, CONFIG.SYS-Editor, Paintbrush, Kartei, Minesweeper und Reversi (die vier letzten aus `osfree/` über `kernel7/osfree/`, Prüfungen `kernel7/diskmantest.py`, `osftest.py`) (in `apps/` Fehler mit `FAPI_FAILED` prüfen, in Segmenten `unsigned short` statt `unsigned`; native API `kernel7/include/nkapi.h`, noch nicht festgeschrieben), Bauen und Prüfen, Kosten, nächste Schritte |
+| `docs/KERNEL7-START.md` | 7.x: erster Startversuch (`kernel7/`, seit 01.01.2027 auf `main`, begonnen 26.12.2026): BIOS-Lader, UEFI-Lader (`kernel7/efi/`), Übergabeblock, HAL-Schnitt, Threads und Scheduler, Prozesse in Ring 3, Seiten-Cache, IDE, VirtIO und AHCI (`kernel7/drivers/`, PCI-Suche, Treiber ohne Gerät werden frei), FAT lesend und schreibend (sichere Reihenfolge, verzögertes Sichern), Tastatur, FAPI32 (`kernel7/fapi/`) mit CMD, EDIT, LESS, MEM und Werkzeugen aus den Quellen in `apps/`, CONFIG.SYS und AUTOEXEC.CMD beim Start (F5/F8), CHKDSK und AUTOCHK (`kernel7/chk/`, ein Prüfkern, ganze Laufwerke über `NKF_VOLUME`), Sitzungen mit Konsolendienst `CONHOST` (START, Alt+Esc), TASKMAN/KILL/PS/TOP (Strg+Umschalt+Esc, `NK_PROC_OPEN`), FORMAT (`kernel7/fmt/`), LABEL und SYS (startet danach allein von der neuen Platte), Disketten (`kernel7/drivers/floppy.c`), CDs an IDE/SATA/VirtIO mit ISO 9660 und Setup-CD für BIOS und UEFI (`atdos7-cd.iso`), FDISK und SETUP (`kernel7/setup/`, richtet eine leere Platte ein; Partitionen ohne Neustart neu einlesen), Netz (`kernel7/net/`, IPv4 mit TCP, `DHCP.EXE`, VirtIO, RTL8139, PRO/100; Kartenkerne für alle Linien in `drivers/chip/`), Netzlaufwerke (`kernel7/ufs.c`: Laufwerk, das ein Programm in Ring 3 bedient; `NET USE` mit SMBCLI/NET aus `apps/`, Prüfung `kernel7/smbtest.py`), SCSI-Controller (`kernel7/drivers/scsihost.c`: BusLogic, AHA-154x, NCR 53C8xx, AIC-7xxx), USB (`kernel7/drivers/usb.c`, UHCI/OHCI/EHCI/xHCI, Tastatur, Sticks auch als Startplatte, Prüfung `kernel7/usbtest.py`; Kartenkerne und Mausbeschreibungen in `drivers/chip/`, gemeinsam mit 6.9), NVMe (`kernel7/drivers/nvme.c`), IDE mit DMA (`drivers/idepci.c`) und über 128 GB, GPT lesen (Prüfung `kernel7/bigtest.py`), Grafik mit Anzeigedienst in Ring 3 (`kernel7/display/`, Matrox, S3 Trio32 bis Trio3D/2X, Cirrus GD5430 bis GD5480, Standard-VGA und VirtIO, `GUI`, Fenster-Protokoll `kernel7/include/display.h`, Prüfung `kernel7/guitest.py`), Aussehen NT 3.51 oder AT-DOS (`kernel7/include/look.h`), Datei-Manager von Microsoft (MIT, `kernel7/winfile/`, Herkunft dort in `README.md`) und Editor (`kernel7/prog/notepad.c`, Zwischenablage im Dienst, Prüfung `kernel7/filetest.py`), Fenster für Programme der FAPI32 mit den Aufrufen der 6.x (`kernel7/gui/`, `apps/atgui.h`, Texte und Dialoge über `kernel7/mkres.py`), Programm-Manager (`kernel7/prog/progman.c`, Menüs und Dialoge für Programme mit Fenster in `kernel7/prog/ui.c`, Tastenkombinationen, Gruppen aus Windows 3.x `kernel7/prog/grpfile.c`, Prüfungen `kernel7/pmtest.py`, `grptest.py`), Rechner, Solitär, Zeichentabelle, Kalender und Task-Manager aus `apps/` (`WINAPPS` in `kernel7/build.sh`, `-DGUI_ANSI`; in Dateiaufbauten `unsigned short` statt `WORD`, Prüfung `kernel7/apptest.py`), Write und Terminal mit Schriften in jeder Größe (`kernel7/gui/font.c`), seriellen Anschlüssen (`kernel7/drivers/serial.c`), Named Pipes, SSH und Telnet (Prüfung `kernel7/termtest.py`), Systemsteuerung und Bildschirmschoner (Einstellungen für alle über `DM_SET`, `kernel7/display/setup.c`, Prüfung `kernel7/ctltest.py`), Drucken (Seitendatei `kernel7/include/page.h`, gerastert wird erst in PRINT, `kernel7/print/`, Anschlüsse sind Namen, Prüfung `kernel7/printtest.py`), Hilfe mit den Texten der 6.x (`@nur 7` in `hlp/`, `kernel7/gui/help*.c`, Prüfung `kernel7/helptest.py`), Klang (Mischer `kernel7/sound.c`, Kerne `sb.h`, `ac97.h`, `es137x.h`, `hda.h`, Prüfungen `kernel7/soundtest.py`, `soundui.py`), Aufnahme und MIDI-Eingang (`SOUNDREC`, `kernel7/prog/rec.c`, Prüfungen `kernel7/rectest.py`, `recui.py` mit PulseAudio), Audio-CDs und Medienwiedergabe (`kernel7/cdaudio.c`, MCI in `kernel7/gui/mci.c`, Prüfung `kernel7/mediatest.py`), HPFS, ext2/3/4, exFAT und NTFS (exFAT nur lesend, ext4 schreibend `kernel7/ext4.h`, Prüfkern `kernel7/chk/ext4.h`, Prüfung `ext4test.py`; `kernel7/hpfs.c`, `ext.c`, `exfat.c`, `ntfs.c` mit `ntfsw.h` zum Schreiben und `tools/ntfsck.py` als Prüfer, Erkennung und Freigabe `fs.c`, CHKDSK/AUTOCHK/FORMAT aus `apps/task_uhpfs.c` und `task_uext.c` über `kernel7/chk/`, CONVERT zwischen allen `kernel7/conv/` (dieselben Dateisysteme mit `-DCONVERT`, Marke im Bootsektor `conv/marke.h`, `boot/convboot.asm`, Prüfungen `convtest.py`, `convboot.py`), NTFS mit eigenem Prüfkern `kernel7/chk/ntfs.c` und `kernel7/fmt/mkntfs.c`, Start auch von HPFS, NTFS (`boot/ntfsboot.asm`), ext2 und ext3, unter UEFI mit EFI-Partition, Prüfungen `kernel7/fstest.py`, `fsread.py`, `ntfstest.py`, `chkfstest.py`, `chkntfs.py`, `fmtntfs.py`, `fsboot.py`), Diagnose mit Geräten und Treibern (Verzeichnis `kernel7/dev.c`, neue Treiber melden sich mit `dev_use`, Prüfung `kernel7/devtest.py`), Festplatten-Manager, CONFIG.SYS-Editor, Paintbrush, Kartei, Minesweeper und Reversi (die vier letzten aus `osfree/` über `kernel7/osfree/`, Prüfungen `kernel7/diskmantest.py`, `osftest.py`) (in `apps/` Fehler mit `FAPI_FAILED` prüfen, in Segmenten `unsigned short` statt `unsigned`; native API `kernel7/include/nkapi.h`, noch nicht festgeschrieben), Bauen und Prüfen, Kosten, nächste Schritte |
 | `docs/FAPI16-7X.md` | 7.x: 16-Bit-Programme der 5.x und 6.x unverändert starten (`kernel7/fapi16/`, 31.12.2026): Wirt `FAPI16.EXE` bzw. `FAPI16W.EXE` in Ring 3, Grenzen, Kosten, Prüfung `kernel7/fapi16test.py`; neue Funktion in `gui/native.txt` braucht eine Zeile in `kernel7/fapi16/gui.c`. Was der 7.x gegenüber der 6.9 fehlt, steht gesammelt in `docs/KERNEL7-START.md` |
 | `docs/BOX-7X.md` | 7.x: DOS-Box (`kernel7/box/`, `NK_VCPU`, 30.12.2026): `DOSBOX.EXE` in Ring 3 mit `ATDOSCM.SYS` und `kernel/dem.c` der 6.x (Änderungen dort gelten für beide, ebenso `drivers/vems.c`, `vmouse.c`, `vcom.c`, `vsb.c` und `include/vdd.h` mit `VDD_FLAT`), Stufe 1 Textprogramme, Stufe 2 XMS, EMS, Maus, Anschlüsse, PIF, Stufe 3 VGA-Grafik, Ton und DPMI (`box/dpmi.c`, `dosx.c`; DOOM läuft); Lücken, Kosten, Prüfung `kernel7/boxtest.py` |
 | `docs/ZWEI-PROZESSE.md` | Win16-Programme in eigenem Prozess `W16PROC.EXE` (6.9, 29.12.2026, Vorgabe aus): Haken je Programm (`Separate-Process` in der Registry) oder `SET WIN16PROC=1`, `gui/split.c`, Übergang in `kernel/w16proc.c`, Messwerte, Grenzen |
