@@ -1163,7 +1163,7 @@ ELF und Subsystem-Formate seit 17.12.2026 ebenda. Offen bzw. vorgemerkt:
   25.12.2026) und `WIN32S.DLL` als Module bei Bedarf,
   Win32s und so viel wie möglich von Windows 95, Prüfstein Office 95 –
   `docs/FAHRPLAN.md` „6.8“.
-- **7.x** (Stufen 7.0 bis 7.3 seit 01.01.2027: `docs/FAHRPLAN.md` Schritt 6; mindestens ein 486, auch für den Compiler; KERNEL32/USER32/GDI32
+- **7.x** (vier interne Etappen, veröffentlicht wird erst die fertige 7.0: `docs/FAHRPLAN.md` Schritt 6; mindestens ein 486, auch für den Compiler; KERNEL32/USER32/GDI32
   von uns, große DLLs aus Wine 12; Mindest-RAM nach Messung; Nutzer,
   24.12.2026): 32-Bit-Kernel, UEFI, Win32, `klock` ganz weg
   (`docs/BUILD-32.md`, `docs/LEITLINIEN.md`); Grafik und Subsysteme

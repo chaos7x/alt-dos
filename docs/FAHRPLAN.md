@@ -6,8 +6,8 @@ ergänzt am 17.12.2026 (Abschluss der 16-Bit-Linie mit 6.7/5.7,
 Win32s ans Ende von 6.x, Versionsschema 7.x–9.x, Format und Treiber
 nach 6.x – grob, als Richtung gemeint) und am 22.12.2026 (Trennung von
 Kernel und Subsystemen in 6.7/6.8, Versuchsversion 6.99) und am
-24.12.2026 (Inhalt der 6.8, 7.x ab dem 486) und am 01.01.2027 (Stufen
-7.0 bis 7.3). Stand der Schritte
+24.12.2026 (Inhalt der 6.8, 7.x ab dem 486) und am 01.01.2027 (Etappen
+der 7.0). Stand der Schritte
 nachgezogen am 21.12.2026.
 Dieses Dokument sagt nur, **was in welcher Reihenfolge** kommt. Wie
 weit die einzelnen Arbeiten sind und wie sie geprüft wurden, steht in
@@ -46,7 +46,7 @@ seit 29.12.2026 in 86Box geprüft), und von Schritt 5 liegt auf `main` schon ein
 | 3 | 6.6 freigeben, Rückport 5.x | Multimedia und Klangauswahl vorab (17.12.2026), Release 6.6, 6.5 als überholt, Win16-Schicht nach 5.x |
 | 4 | Lücken schließen | PCMCIA, USB – alle vor 7.0 (Multimedia vorgezogen nach 3, Win32s ans Ende von 5) |
 | 5 | 6.7/5.7: Abschluss der 16-Bit-Linie | Win16 vervollständigen, Pixelreste, Programmfehler-Reste, schnellere Videoausgabe (6.7 und 5.7), dann 6.8: Trennung von Kernel und Subsystemen, WIN16.DLL/WIN32S.DLL, Win32s und Win32c (nur 6.x) |
-| 6 | 7.x | 32 Bit ab dem 486, in Stufen: 7.0 Alltag wie die 6.10, 7.1 Tempo und mehrere Kerne, 7.2 Win32, 7.3 Dienste (dort „Stufen“) |
+| 6 | 7.0 | 32 Bit ab dem 486, in vier Etappen: Alltag wie die 6.10, Tempo und mehrere Kerne, Windows-Programme, Dienste (dort „Etappen“) |
 
 Die Reihenfolge der Schritte steht fest. Innerhalb eines Schritts
 entscheidet der Nutzer, was zuerst kommt, wo es nicht unten steht.
@@ -620,33 +620,34 @@ Dazu kosmetische Reste aus Office 4.3c (Entscheidung des Nutzers,
   geklärt: dem Testabbild fehlte die Zeile `gra=` in der WIN.INI, die
   das Office-Setup einträgt (`docs/GUI-WIN16.md` „Graph 5: Typname“).
 
-### 6. AT-DOS 7.x
+### 6. AT-DOS 7.0
 
-Erst wenn die Schritte 1–5 durch sind. 7.x soll vor allem unter QEMU
+Erst wenn die Schritte 1–5 durch sind. 7.0 soll vor allem unter QEMU
 und modernen VMs laufen; die alte Hardware ist dafür zu schwach.
 
-#### Stufen 7.0 bis 7.3 und danach
+#### Etappen der 7.0 und danach
 
 Entschieden am 01.01.2027. Gestrichen ist nichts, die gesammelten Punkte haben
-nur eine Reihenfolge; ein Baubeginn ist das nicht.
+nur eine Reihenfolge; ein Baubeginn ist das nicht. Die Etappen sind interne
+Ziele: Veröffentlicht wird eine 7.0, sobald alle vier erreicht sind. Bis dahin
+gibt es nur den laufenden Build `latest`.
 
-| Stufe | Ziel | Inhalt |
+| Etappe | Ziel | Inhalt |
 |---|---|---|
-| **7.0** | ein rundes System für VMs | alles, was die 6.10 im Alltag kann, auf dem 32-Bit-Kernel |
-| **7.1** | schneller | mehrere Prozessorkerne, Dekodieren mit mehreren Kernen, Grafikkarte nutzen |
-| **7.2** | Windows-Programme | Win32: erst kleine Programme, dann Office 95 als Prüfstein; nach den ersten Win32-Programmen auch Win16 (WOW) |
-| **7.3** | Dienste | Index-Dienst und Datenbank-Schnittstelle |
-| **Danach** | – | POSIX und X-Server, OS/2-Programme, Encodieren und Videoschnitt, mehrere Benutzer mit eigener Sitzung |
+| **1** | ein rundes System für VMs | alles, was die 6.10 im Alltag kann, auf dem 32-Bit-Kernel |
+| **2** | schneller | mehrere Prozessorkerne, Dekodieren mit mehreren Kernen, Grafikkarte nutzen |
+| **3** | Windows-Programme | Win32: erst kleine Programme, dann Office 95 als Prüfstein; nach den ersten Win32-Programmen auch Win16 (WOW) |
+| **4** | Dienste | Index-Dienst und Datenbank-Schnittstelle |
+| **Nach der 7.0** | – | POSIX und X-Server, OS/2-Programme, Encodieren und Videoschnitt, mehrere Benutzer mit eigener Sitzung |
 
-**Fertig ist die 7.0**, wenn sie die 6.10 in einer VM ersetzen kann, ohne dass
-etwas fehlt – **mit einer Ausnahme**: Windows-Programme. Die 6.10 führt Win16-
-und Win32s-Programme aus (etwa Office 4.3), die 7.0 noch nicht. Wer sie braucht,
-bleibt bis zur 7.2 bei der 6.10. Textprogramme für OS/2 1.x laufen ebenfalls
-vorerst nur in der 6.10.
+**Etappe 1 ist erreicht**, wenn der laufende Stand die 6.10 in einer VM ersetzen
+kann, ohne dass etwas fehlt – außer Windows- und OS/2-Programmen. Wer Win16- oder
+Win32s-Programme braucht (etwa Office 4.3), bleibt bis zum Ende der Etappe 3 bei
+der 6.10. Textprogramme für OS/2 1.x laufen auch nach der 7.0 vorerst nur dort.
 
 Zuordnung der gesammelten Punkte (jederzeit änderbar):
 
-- **7.0**
+- **Etappe 1**
   - gemeinsamer TCP/IP-Kern (damit IPv6, Firewall, Fensterskalierung, SACK) und
     gemeinsame Dateisysteme (unten „Gemeinsame Kerne“ 1 und 2), dieselben Tests
     für beide Linien (5)
@@ -661,26 +662,26 @@ Zuordnung der gesammelten Punkte (jederzeit änderbar):
   - im Kernel nur **vorbereitet**, nicht gebaut: mehrere Prozessorkerne, die kleine
     HAL, mehrere Benutzer (`docs/KERNEL-7X.md` „POSIX und MultiUser“) und Änderungsmeldungen
     für Dateien, auch für einen ganzen Datenträger (braucht der Index-Dienst)
-- **7.1**
+- **Etappe 2**
   - mehrere Prozessorkerne (SMP, Einzelheiten unten), dazu die kleine HAL, soweit
     sie dafür nötig ist
   - Dekodieren mit mehreren Kernen (Anlass: HEVC in UHD)
   - Grafikkarte nutzen: 3D in VMware, Beschleunigung mit VirtIO-GPU; dazu die
     gemeinsamen Kerne der Grafikkarten (4)
-- **7.2**
+- **Etappe 3**
   - Win32-Kern von uns, große DLLs aus Wine 12 (unten), PE-Lader
   - Systemverzeichnis `\DOS\SYSTEM32`
   - WOW für Win16-Programme, nach den ersten Win32-Programmen, weil es auf Win32
     aufsetzt (`docs/KERNEL-7X.md` „Win16 und DOS-Box“); dabei die Win16-Module als
     eigene DLLs neu ansehen (unten „Vorgemerkt“)
-- **7.3**
+- **Etappe 4**
   - **Index-Dienst** nach der Idee von Haiku (gewünscht am 01.01.2027): Suche über
     Name, Größe, Zeit und Dateiattribute, eigener Dienst neben dem Dateisystem,
     abschaltbar, auf dem 486 aus. Entwurf: `docs/KERNEL-7X.md` „Ideen aus Haiku“ 3
   - **Datenbank-Schnittstelle**: eigene, schlanke Aufrufe statt ODBC; zuerst
     SQLite, danach PostgreSQL und MariaDB, nur als Client. So geschnitten, dass
     die 6.x sie später übernehmen kann. Ob der Index-Dienst SQLite benutzt, ist offen
-- **Danach**
+- **Nach der 7.0**
   - POSIX-Subsystem, zusammen damit der X-Server (`docs/GRAFIK-7X.md`)
   - OS/2-Programme
   - Encodieren, Schneiden und Export, Postproduktion (Schritt 5 „6.10: Video“)
@@ -715,7 +716,7 @@ Schon da sind 32-Bit-Kernel, UEFI-Start, ELF und der Anzeigedienst
 - **Treiber**: zuerst VirtIO, AHCI, NVMe und xHCI, dann Intel PRO/1000
   und HD Audio (`docs/KERNEL-7X.md` „Reihenfolge der Treiber“).
 - **Mehrere Prozessorkerne (SMP)**: fest vorgesehen (entschieden am
-  01.01.2027), gebaut mit der 7.1, im Kernel vorbereitet schon in der 7.0;
+  01.01.2027), gebaut in Etappe 2, im Kernel vorbereitet schon in Etappe 1;
   noch kein Baubeginn. Betrifft Scheduler, Sperren, Interrupts und Treiber.
   - Zuerst prüfen, wie weit der vorhandene 7.x-Kernel dafür taugt. Bekannt
     ist: er arbeitet mit dem 8259A und schaltet den lokalen APIC beim
@@ -763,8 +764,7 @@ wird deshalb so geschnitten, dass Schnittstellen und Werkzeuge auch mit
 
 Entscheidung des Nutzers (17.12.2026, grob, als Richtung gemeint).
 **Hauptversion = neuer Unterbau, Unterversion = weitere Win32-Stufen.**
-Für die 7.x gelten seit 01.01.2027 genauer die Stufen in Schritt 6: Win32 beginnt
-mit der 7.2, die 7.1 und die 7.3 haben andere Schwerpunkte.
+Die 7.0 selbst entsteht in den vier Etappen aus Schritt 6.
 Endziel der AT-DOS-Linie ist ein Win32 auf dem Niveau von Windows 10
 (Programme wie ein aktueller Firefox).
 
