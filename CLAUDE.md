@@ -2394,6 +2394,9 @@ Laufwerk ist kein fehlender Treiber (`read_cfg` in `apps/task_devmgr.c`), `SETUP
 (408) 01.01.2027 (main 23cb7079, offen in 5.x und 5.9) – Dateien über 4 GB vom Netzlaufwerk lesen: `FAPI_SEEKL` 78h
   (`DosSetFilePtrL`), `posh` in der Dateitabelle, `of_read`/`of_seek` in `kernel/oflist.c`, `n` in UFSOP_OPEN/READ,
   `ra_hi` in SMBCLI. Auf dem 286 nur für die gleiche FAPI nützlich; Schreiben an der 4-GB-Grenze prüfen (`u_write`).
+(409) 01.01.2027 (main d0f057ff, offen in 5.x, 5.9, 5.8, 6.5 bis 6.9) – SETUP und SYS überschrieben beim Aktualisieren
+  eigene FIREWALL.INI, DOSBOX.INI, LINUX.MAC (6.x auch HOSTS, CONFIG.SYS der Box): `apps/keepcfg.h`, `tools/keepcheck.py`.
+  Die CRCs der 5.x-Fassungen stehen schon darin; HOSTS und die zwei CONFIG-Dateien gibt es auf 5.x nicht (Tabelle kürzen).
 
 Zweige und Freigaben (Verlauf in `docs/VERSIONEN.md`): `5.0` … `5.5`
 (und `5.3.1`/`5.3.2`) halten die freigegebenen Stände fest, ein Push
