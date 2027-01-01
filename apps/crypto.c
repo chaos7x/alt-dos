@@ -2,6 +2,10 @@
 /*
  * AT-DOS 6.3 - Kryptografie (Schnittstelle und Quellen in crypto.h)
  */
+#ifdef CPU386
+#define FAPI_NO_IMPL
+#include "fapi.h"
+#endif
 #include "crypto.h"
 
 #ifdef CRYPTO_HOST
@@ -391,9 +395,29 @@ void aes_key(struct aes *a, const u8 key[16])
 #ifdef CPU386
 /* 6.6: Runden mit 32-Bit-Tabelle (crypt386.asm) */
 void aes_enc32(const struct aes *a, const u8 *in, u8 *out, const u8 *sb);
+/* 6.10: AES-NI, wenn die CPU es hat und der Kernel XMM sichert */
+unsigned aes_cpu(void);
+void aesni_cbc(const struct aes *a, u8 *x, const u8 *d, unsigned n);
+static u8 aes_hw;                       /* 0 nicht gefragt, 1 nein, 2 ja  */
+
+static void hw_ask(void)
+{
+    struct fapi_sysinfo si;
+    si.fpu = 0;
+    fapi_call(FAPI_SYSINFO, (unsigned)&si, 1, 0);   /* ohne BIOS-Namen  */
+    aes_hw = si.fpu > 2 && aes_cpu() ? 2 : 1;
+}
+
 void aes_enc(const struct aes *a, const u8 in[16], u8 out[16])
 {
-    aes_enc32(a, in, out, SB);
+    static const u8 z[16];
+    if (!aes_hw)
+        hw_ask();
+    if (aes_hw == 2) {
+        cr_cpy(out, in, 16);
+        aesni_cbc(a, out, z, 1);
+    } else
+        aes_enc32(a, in, out, SB);
 }
 #else
 void aes_enc(const struct aes *a, const u8 in[16], u8 out[16])
@@ -460,10 +484,34 @@ void aes_dec(const struct aes *a, const u8 in[16], u8 out[16])
     cr_cpy(out, s, 16);
 }
 
+/* n-mal x = E(x ^ d), d += 16 (CBC-MAC, CMAC) */
+void aes_cbc(const struct aes *a, u8 x[16], const u8 *d, unsigned n)
+{
+    unsigned i;
+#ifdef CPU386
+    if (aes_hw == 2 && n) {
+        aesni_cbc(a, x, d, n);
+        return;
+    }
+#endif
+    for (; n; n--, d += 16) {
+        for (i = 0; i < 16; i++)
+            x[i] ^= d[i];
+        aes_enc(a, x, x);
+    }
+}
+
 /* ---- GCM ---------------------------------------------------------------- */
 #ifdef CPU386
 void gmul32(u8 *x, const u8 *h);       /* 6.6: crypt386.asm             */
-#define gmul gmul32
+void gmulni(u8 *x, const u8 *h);
+static void gmul(u8 *x, const u8 *h)
+{
+    if (aes_hw == 2)                    /* gcm_keyl hat gefragt           */
+        gmulni(x, h);
+    else
+        gmul32(x, h);
+}
 #else
 static void gmul(u8 x[16], const u8 h[16])     /* x = x * h in GF(2^128) */
 {
@@ -580,6 +628,7 @@ int gcm_open(const struct gcm *g, const u8 iv[12], const u8 *aad, unsigned alen,
     return 0;
 }
 
+#ifndef NO_PK
 /* ---- X25519 -------------------------------------------------------------
    Feldelemente mod p = 2^255 - 19 als 16 Worte zu 16 Bit (Little Endian),
    Wert < 2^256; 2^256 = 38 mod p. */
@@ -773,3 +822,4 @@ void x25519_base(u8 out[32], const u8 k[32])
     static const u8 nine[32] = { 9 };
     x25519(out, k, nine);
 }
+#endif

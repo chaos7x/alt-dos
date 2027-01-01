@@ -94,16 +94,20 @@ static unsigned big_get(int i)
 
 /* Fenster ueber 64 KB (RFC 7323, 6.10): 48 KB je Laufzeit sind bei 2 ms 24
    MB/s, im WLAN oft weniger. Laeuft noch mehr durch eine Verbindung und ist
-   reichlich Speicher da, wird ihr Empfangsring HU_RX gross (HU_N Segmente)
-   und ihr Sendering HU_TX (HU_M Segmente). Nur, wenn die Gegenseite die Skalierung kennt. */
+   reichlich Speicher da, wird ihr Empfangsring hu_n Segmente gross (4, mit
+   sehr viel Speicher HU_N: im WLAN sind 10 bis 20 ms Laufzeit ueblich)
+   und ihr Sendering HU_TX (HU_M Segmente, sonst 2). Nur, wenn die
+   Gegenseite die Skalierung kennt.                                        */
 #define NHUGE   2
-#define HU_N    4
-#define HU_RX   0x40000UL
-#define HU_M    2
-#define HU_TX   0x20000UL
+#define HU_N    8
+#define HU_RX   ((unsigned long)hu_n << 16)
+#define HU_M    4
+#define HU_TX   (hu_n == HU_N ? 0x40000UL : 0x20000UL)
 #define HU_AT   0x40000UL               /* erst nach so vielen Byte        */
 #define HU_KB   16384UL                 /* so viel muss verfuegbar sein    */
-#define RWS     3                       /* unser Massstab: 8 Byte          */
+#define HU2_KB  65536UL                 /* fuer HU_N Segmente und NSEG     */
+static unsigned hu_n = 4;
+#define RWS     4                       /* unser Massstab: 16 Byte         */
 static unsigned hu_sel[NHUGE][HU_N + HU_M];     /* hinten: Senden          */
 static unsigned char hu_own[NHUGE];     /* Socket + 1, 0 = frei            */
 static unsigned char ws_on, rx_more;    /* rx_more: naechster Rahmen da    */
@@ -129,7 +133,7 @@ static unsigned char hu_get(int i)
         return 0;
     hu_own[k] = (unsigned char)(i + 1);
     for (n = 0; n < HU_N + HU_M; n++)
-        if (!hu_sel[k][n] && (kb_avail() < HU_KB ||
+        if ((n < hu_n || n >= HU_N && n < HU_N + (hu_n >> 1)) && !hu_sel[k][n] && (kb_avail() < HU_KB ||
                               !(hu_sel[k][n] = devhlp(DH_KSEG, 0, 0, 0)))) {
             hu_own[k] = 0;
             return 0;
@@ -139,6 +143,7 @@ static unsigned char hu_get(int i)
 
 /* ---- Sockets ---------------------------------------------------------- */
 #define NSOCK   16
+#define NOO     4                       /* so viele Stuecke hinter Luecken */
 #define SF_BOUND    0x01                /* ausdruecklich gebunden          */
 #define SF_CONN     0x02                /* Gegenseite fest (connect)       */
 #define SF_NB       0x04                /* nicht blockierend               */
@@ -193,7 +198,13 @@ static struct sock {
     unsigned long  rcnt, tcnt;          /* Byte bis zum groesseren Ring    */
     unsigned long  wmax;                /* Fenster, das ohne Verlust geht  */
     unsigned long  adv;                 /* rechter Rand, zuletzt gemeldet  */
-    unsigned long  oo_s, oo_e;          /* hinter einer Luecke schon da    */
+    struct oo {                         /* Stuecke hinter Luecken, das     */
+        unsigned long s[NOO], e[NOO];   /* juengste zuerst                 */
+        unsigned char n;
+    } oo, so;                           /* bei uns, bei der Gegenseite     */
+    unsigned char  sack, fr;            /* sie versteht SACK; Nachsenden   */
+    unsigned long  rec, res;            /* laeuft bis rec, Luecken bis res
+                                           sind schon noch einmal gesendet */
     unsigned long  irs, rexm;           /* erste Nummer der Gegenseite, wiederholte Segmente */
 } sk[NSOCK];
 #define SEV(i)  (0x200 + (i))           /* Weckereignis je Socket          */

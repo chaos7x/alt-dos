@@ -511,6 +511,10 @@ static void g_cpuinfo(void)
         "cx8", "apic", "", "sep", "mtrr", "pge", "mca", "cmov",
         "pat", "pse36", "pn", "clflush", "", "dts", "acpi", "mmx",
         "fxsr", "sse", "sse2", "ss", "ht", "tm", "ia64", "pbe" };
+    static const struct { char b, n[11]; } KS fx[9] = {
+        { 0, "pni" }, { 1, "pclmulqdq" }, { 9, "ssse3" }, { 19, "sse4_1" },
+        { 20, "sse4_2" }, { 23, "popcnt" }, { 25, "aes" }, { 28, "avx" },
+        { 31, "hypervisor" } };
     unsigned long q[4];
     unsigned fam = cpu_486 ? 4 : cpu_386 ? 3 : 2, i, a;
     P0("processor       : 0\n");
@@ -534,6 +538,9 @@ static void g_cpuinfo(void)
         for (i = 0; i < 32; i++)
             if (fl[i][0] && (((unsigned *)&q[3])[i >> 4] & (1 << (i & 15))))
                 PF(" %S", (const char __far *)MK_FP(KPROCFS, (unsigned)fl[i]));
+        for (i = 0; i < 9; i++)         /* ECX, Namen wie Linux           */
+            if (q[2] & 1UL << fx[i].b)
+                PF(" %S", (const char __far *)MK_FP(KPROCFS, (unsigned)fx[i].n));
         P0("\n");
     } else
 #endif

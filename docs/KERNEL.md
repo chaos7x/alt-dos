@@ -568,6 +568,12 @@ Abweichungen in QEMU und 86Box 386DX/40 (`n386`). Zeiten in 86Box
   Doppelwort (`xt(a ^ ror8 a) ^ ror8 a ^ ror16 a ^ ror24 a`, xt
   bytweise mit Masken). GHASH bitweise mit V in vier Registern
   (SHR/RCR-Kette). `aes_dec` (nur Kerberos AES-CTS) bleibt C.
+  Seit 6.10 (01.01.2027) daneben `aesni_cbc` (AES-NI, ganze Ketten für CMAC und
+  CBC-MAC über `aes_cbc`) und `gmulni` (PCLMULQDQ). crypto.c fragt einmal
+  (`hw_ask`): nur wenn der Kernel XMM je Task sichert (`fapi_sysinfo.fpu` > 2) und
+  CPUID beides nennt (`aes_cpu`), sonst bleibt es beim 386-Weg. `-DNO_PK` lässt
+  X25519 und RSA weg (`cryptos.o`, `crypt38s.o`: SMBCLI, SHA256SUM, ATSAVER,
+  CTLDESK), SMBCLI passte sonst nicht mehr unter die Ladegrenze.
 - `apps/arc386.asm`: `crc32_32` (innere Schleife der vier CRC-32-Kopien
   in flate.c, lzh.c, lzma.c, task_7za.c), `rc_bit32` (LZMA-Entpacker,
   lzma.c `bit`) und `re_bit32` (LZMA-Packer, lzmaenc.c `ebit`): die

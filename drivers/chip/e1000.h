@@ -7,8 +7,8 @@
  * Register nur ueber den Speicherbereich (BAR 0, E1K_REGS Byte, immer 32
  * Bit; den Zugang ueber Ports bildet QEMU nicht nach). Ringe: 24 Empfangspuffer
  * zu 2.048 Byte (kleiner kann es RCTL.BSIZE nicht sinnvoll; 8 waren fuer ein
- * Fenster von 48 KB zu wenig), mit dem zweiten Stueck mem2/phys2 (E1K_BUFSZ2
- * Byte, mem2 = 0: keins) 48, 8 Sendepuffer zu 1.536 Byte, klassische
+ * Fenster von 48 KB zu wenig), dazu je Stueck memx[i]/physx[i] (E1K_BUFSZ2
+ * Byte, nx Stueck, hoechstens E1K_NX) weitere 24, 8 Sendepuffer zu 1.536 Byte, klassische
  * Deskriptoren, E1K_BUFSZ Byte am Stueck.
  *
  * Reset (Zeiten macht die Huelle): reg und pcie setzen; e1k_stop; nur 82574:
@@ -28,26 +28,27 @@
 
 #define E1K_NR      24                  /* Empfang je Stueck (durch 8
                                            teilbar)                       */
+#define E1K_NX      4                   /* weitere Stuecke                */
 #define E1K_BUFSZ2  (E1K_NR * E1K_RBSZ)
-#define E1K_GIVE    8                   /* so viele zugleich zurueck       */
 #define E1K_ITR     390                 /* hoechstens 10.000 Interrupts/s:
                                            in einer VM kostet jeder mehr als
                                            das Paket (Einheit 256 ns)     */
 #define E1K_N       8                   /* Senden (Zweierpotenz)          */
 #define E1K_RBSZ    2048u
 #define E1K_TBSZ    1536u
-#define E1K_OTX     (2 * E1K_NR * 16)
-#define E1K_ORB     1024
+#define E1K_OTX     ((1 + E1K_NX) * E1K_NR * 16)
+#define E1K_ORB     2560
 #define E1K_OTB     (E1K_ORB + E1K_NR * E1K_RBSZ)
-#define E1K_BUFSZ   (E1K_OTB + E1K_N * E1K_TBSZ)        /* 62.464 Byte    */
+#define E1K_BUFSZ   (E1K_OTB + E1K_N * E1K_TBSZ)        /* 64.000 Byte    */
 #define E1K_REGS    0x6000u
 
 struct e1k {
     struct netring r;
     HWREGS   reg;                       /* Fenster auf BAR 0              */
     uint8_t  promisc, pcie;             /* pcie: 82574                    */
-    HWMEM    mem2;                      /* zweites Stueck oder 0          */
-    uint32_t phys2;
+    HWMEM    memx[E1K_NX];              /* weitere Stuecke                */
+    uint32_t physx[E1K_NX];
+    uint8_t  nx;
     uint8_t  nr, back;                  /* Empfangsplaetze; zurueck, aber
                                            noch nicht gemeldet            */
     uint8_t  mac[6];
@@ -111,7 +112,7 @@ struct e1k_td {
 static HWMEM e1k_rb(struct e1k *c, uint8_t i)   /* Empfangspuffer i       */
 {
     return i < E1K_NR ? c->r.mem + E1K_ORB + i * E1K_RBSZ :
-                        c->mem2 + (i - E1K_NR) * E1K_RBSZ;
+                        c->memx[i / E1K_NR - 1] + i % E1K_NR * E1K_RBSZ;
 }
 
 static uint32_t e1k_rr(struct e1k *c, uint16_t r)
@@ -236,12 +237,12 @@ static void e1k_start(struct e1k *c)
     e1k_wr(c, E1K_RAH0, c->mac[4] | (uint16_t)c->mac[5] << 8 | 0x80000000UL);
     for (i = 0; i < 512; i += 4)
         e1k_wr(c, E1K_MTA + i, 0);
-    c->nr = c->mem2 ? 2 * E1K_NR : E1K_NR;
+    c->nr = (uint8_t)((1 + c->nx) * E1K_NR);
     c->back = 0;
     for (i = 0; i < c->nr; i++) {
         d = E1K_RD(c, i);
         d->addr = i < E1K_NR ? c->r.phys + E1K_ORB + i * E1K_RBSZ :
-                               c->phys2 + (i - E1K_NR) * E1K_RBSZ;
+                               c->physx[i / E1K_NR - 1] + i % E1K_NR * E1K_RBSZ;
         d->addr_hi = 0;
         d->len = d->csum = d->special = 0;
         d->status = d->err = 0;
@@ -315,7 +316,7 @@ static void e1k_give(struct e1k *c)
     d->len = 0;
     if (++c->r.rxi == c->nr)
         c->r.rxi = 0;
-    if (++c->back >= E1K_GIVE)
+    if (++c->back >= c->nr >> 2)
         e1k_tell(c);
 }
 

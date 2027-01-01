@@ -489,7 +489,7 @@ static int in_rx(unsigned o, u32 n)
    passende Auftrag kommt; nur was ausser der Reihe eintrifft, geht in die
    Segmente ra_sg. Was aelter als RA_OLD ist, wird neu gelesen; Schreiben,
    Sperren, Umbenennen usw. verwerfen alles (ra_drop). */
-#define RA_N    12                      /* mit genug Speicher, sonst 3    */
+#define RA_N    28                      /* ab 64 MB; ab 32 MB WB_N, sonst 3 */
 #define RA_OLD  200                     /* 2 s                            */
 #define RS_FREE 0
 #define RS_SENT 1                       /* unterwegs                      */
@@ -506,6 +506,9 @@ static unsigned ra_max;                 /* so viele werden benutzt, 0 = noch
 static unsigned ra_run;                 /* wie oft fortlaufend            */
 #define RSEG(k) ra_sg[(k) >> 2]
 #define ROFF(k) (((k) & 3) * CHUNK)
+static unsigned ra_cap = RA_N;          /* so weit voraus: ein Film holt seine
+                                           Daten langsam, 28 Stuecke waeren
+                                           zu alt, bis sie drankommen      */
 static u8 ra_h;                         /* Handle der Folge               */
 static u32 ra_nx, ra_end;               /* naechste Anfrage, erwartete Stelle */
 static u32 szl, szh;                    /* c_open: Groesse unten, oben     */
@@ -568,7 +571,7 @@ static int ra_take(u32 id, u32 st)
 /* ---- Schreiben voraus (6.10) -------------------------------------------
    Schreibt das System eine Datei fortlaufend, nimmt der Dienst die Daten an
    und antwortet sofort. Er sammelt sie zu vollen WRITE (CHUNK) und schickt bis
-   zu ra_max davon los, ohne auf die Antwort zu warten. Die Daten bleiben im
+   zu wb_max davon los, ohne auf die Antwort zu warten. Die Daten bleiben im
    Segment ra_sg, bis der Server sie bestaetigt hat: reisst die Verbindung,
    gehen sie nach dem Wiederverbinden noch einmal hinaus. Vor jedem anderen
    Auftrag wird alles geschrieben (w_drain), nach 1 s Ruhe auch von selbst.
@@ -576,7 +579,7 @@ static int ra_take(u32 id, u32 st)
    naechsten WRITE, SYNC oder CLOSE. Nur fuer Dateien, in die kein anderer
    Rechner schreiben darf, und nur, solange der Server genug Platz meldet -
    "voll" erfaehrt das Programm so wie bisher sofort. */
-#define WB_N    RA_N
+#define WB_N    12
 #define WS_HAVE 0                       /* noch nicht (neu) geschickt     */
 #define WS_SENT 1
 #define WS_DONE 2                       /* bestaetigt oder gescheitert    */
@@ -585,6 +588,7 @@ static struct {
     unsigned len;
     u8       h, state;
 } wb[WB_N];
+static unsigned wb_max;                 /* so viele, hoechstens WB_N      */
 static unsigned wb_a, wb_n;             /* aelteste, Anzahl               */
 static unsigned wdead;                  /* Verbindung beim Senden verloren */
 static signed char werr[32];            /* Fehler je Handle               */
@@ -593,7 +597,7 @@ static short ierr(u32 st);
 static unsigned w_ix(unsigned k)        /* k-te seit der aeltesten        */
 {
     k += wb_a;
-    return k >= ra_max ? k - ra_max : k;
+    return k >= wb_max ? k - wb_max : k;
 }
 
 /* Antwort auf Anfrage k liegt in rx */
@@ -2193,7 +2197,15 @@ static u32 ra_read(unsigned hd, u32 pos, unsigned n)
         if ((ra[k].state == RS_SENT || ra[k].state == RS_HERE) && ra[k].h == hd &&
             ra[k].pos == pos)
             break;
-    if (k < RA_N && (n != CHUNK || (unsigned)DosQTicks() - ra[k].t >= RA_OLD)) {
+    if (k < RA_N) {
+        st = (unsigned)DosQTicks() - ra[k].t;
+        if ((unsigned)st < RA_OLD / 4)
+            ra_cap += ra_cap < RA_N;
+        else if ((unsigned)st > RA_OLD / 2)
+            ra_cap -= ra_cap > 2;
+    }
+    if (k < RA_N && (n != CHUNK || (unsigned)st >= RA_OLD)) {
+        ra_cap = (ra_cap >> 1) + 1;
         ra_drop();
         k = RA_N;
         ra_run = 1;
@@ -2222,6 +2234,8 @@ static u32 ra_read(unsigned hd, u32 pos, unsigned n)
 static void ra_more(void)
 {
     unsigned k, d = ra_run < 2 ? 0 : ra_run - 1;
+    if (d > ra_cap)
+        d = ra_cap;
     for (k = 0; k < RA_N; k++)
         if (ra[k].state != RS_FREE && d)
             d--;
@@ -2370,7 +2384,7 @@ static int w_put(void)
     if (w_room < W_ROOM + 16)
         return w_drain() ? -1 : 0;
     /* reicht der Platz in der angefangenen nicht, muss eine frei sein */
-    if (wb_n == ra_max && (wb[k].state != WS_HAVE || wb[k].len + n > CHUNK)) {
+    if (wb_n == wb_max && (wb[k].state != WS_HAVE || wb[k].len + n > CHUNK)) {
         if (wb[wb_a].state == WS_HAVE) {        /* nach Wiederverbinden   */
             keep();
             if (w_push(0))
@@ -2807,7 +2821,8 @@ static void serve(void)
     static struct fapi_meminfo mi;
     unsigned k;
     DosMemInfo(&mi);
-    ra_max = mi.total_kb32 >= 32000UL ? RA_N : 3;
+    ra_max = mi.total_kb32 >= 64000UL ? RA_N : mi.total_kb32 >= 32000UL ? WB_N : 3;
+    wb_max = ra_max < WB_N ? ra_max : WB_N;
     for (;;) {
         rq.n = pj ? PTMO : 1;           /* Drucker: Frist fuer den Auftrag */
         if (fapi_call(FAPI_UFS, pj || wb_n ? UFS_GETT : UFS_GET, (unsigned)&rq,
@@ -2899,7 +2914,7 @@ static const char *sconnect(void)
     cred = 1;
     ra_reset();
     wdead = 0;
-    for (k = 0; k < ra_max; k++)        /* Unbestaetigtes noch einmal     */
+    for (k = 0; k < wb_max; k++)        /* Unbestaetigtes noch einmal     */
         if (wb[k].state == WS_SENT)
             wb[k].state = WS_HAVE;
     signing = 0;

@@ -147,8 +147,8 @@ im Modul und wachen über `net_kick` bzw. Fristen auf.
   Optionen, Zerlegen/Zusammensetzen (Zusammensetzen bis 8 KB, ein
   Datagramm gleichzeitig), ICMP Echo/Unerreichbar, UDP, TCP nach RFC 793/
   1122: MSS, Fenster, Wiederholung mit RTT-Schätzung (Jacobson/Karels),
-  verzögertes ACK, Nagle (Minshall), TIME_WAIT gekürzt; kein SACK, keine Fenster-
-  skalierung (16-Bit-Fenster reicht hier).
+  verzögertes ACK, Nagle (Minshall), TIME_WAIT gekürzt; Fensterskalierung
+  und SACK seit 6.10 („Netzlaufwerke an schnellen Leitungen“).
 - IPv6 umgesetzt 18.11.2026 (`net/ip6.h`), abweichend vom Entwurf
   unten: keine Datenschutzadressen, DHCPv6 nur zustandslos; Kennung
   EUI-64 statt RFC 7217. Fragmente (IPv4 und IPv6), Pfad-MTU, MLD und
@@ -1981,7 +1981,7 @@ wächst von 128 KB bis 32 MB. Übernommen ist das Verfahren in einer Größe, di
 | 4 ms Laufzeit | nicht gemessen | 5,0 s | 6,7 s |
 | 20 ms Laufzeit | 18,7 s | 6,2 s | 7,1 s |
 
-Die Laufzeit spielt kaum noch eine Rolle. Was bleibt, ist Rechenzeit, zum größten
+Die Laufzeit spielt kaum noch eine Rolle. Was hier bleibt, ist Rechenzeit, zum größten
 Teil die Signatur der SMB-Pakete (AES-CMAC in `SMBCLI`), und das Schreiben auf die
 Platte in Stücken von 8 KB. Größere Stücke kann keine der Plattenschnittstellen
 (16 Sektoren je Auftrag), das ist bewusst nicht angefasst.
@@ -1991,8 +1991,58 @@ Abbrüche der Verbindung auf einer verschlüsselten Freigabe, Server voll (auch 
 falsch gemeldetem Platz), Server endgültig weg (COPY meldet keinen Erfolg, die Zeile „Schreibfehler“
 erscheint), 4, 12, 16, 64 und 128 MB RAM, RTL8139, PCnet, 82574L, eingehende
 Verbindung mit Skalierung. 86Box: P3B-F mit RTL8139, 3 MB lesen und schreiben je
-1,5 s; 386DX/40 mit 4 MB und NE2000, 1 MB je 14,5 s, beides wie vorher. VMware
-selbst ist noch nicht geprüft.
+1,5 s; 386DX/40 mit 4 MB und NE2000, 1 MB je 14,5 s, beides wie vorher.
+
+### Im WLAN: Schübe und Verluste
+
+In VMware Fusion auf einem Rechner im WLAN (gemessen am 01.01.2027, E1000, 3 GB RAM,
+Server mit SMB 3.1.1 und Signatur) brachte das 6 bis 10 MB/s, obwohl der Prozessor
+nur halb belegt war. Ursachen und Abhilfe:
+
+- **Der Rahmenring lief über.** Ein WLAN liefert nach einer Pause ein ganzes Fenster
+  in einem Schub, 80 Plätze (120 KB) reichen dafür nicht. Jede Lücke halbierte danach
+  unser Fenster und das Überlastfenster des Servers. Jetzt 374 Plätze ab 64 MB
+  freiem Speicher (`HU2_KB`), 206 ab 32 MB, 80 ab 16 MB (`SLOTS1`, `SLOTSN`, `NSEG`
+  in `net/tcpip.c`). Länge und Karte stehen hinten im Platz. `E1000.SYS` hält
+  dazu bis 120 Puffer bereit.
+- **SACK** (RFC 2018, `struct oo`, `oo_add`, `so_in`, `so_skip` in `net/tcp.h`): Der
+  Empfänger merkt sich bis zu vier Stücke hinter Lücken und nennt sie, die
+  Gegenseite sendet nur das Fehlende nach. Beim Senden überspringt AT-DOS, was die
+  Gegenseite schon hat, und verkleinert das Überlastfenster nur einmal je Fenster
+  auf 5/8. Mit SACK und großen Ringen bleibt das Empfangsfenster nach einer Lücke so
+  groß, wie es war.
+- **Zu wenig unterwegs**: bei 10 bis 20 ms Laufzeit sind zwölf Aufträge (192 KB) je
+  Laufzeit höchstens 10 bis 19 MB/s. Jetzt ab 64 MB Speicher 28 Aufträge, 512 KB
+  Empfangs- und 256 KB Sendering (`RA_N`, `HU_N`, `HU_M`; Maßstab `RWS` 4). Liegt ein
+  Stück lange, bevor es gebraucht wird (Filme lesen langsam), liest `SMBCLI` weniger
+  weit voraus (`ra_cap`), sonst würde es nach 2 s (`RA_OLD`) verworfen.
+- **Signatur und Verschlüsselung**: `apps/crypt386.asm` nimmt AES-NI und PCLMULQDQ,
+  wenn die CPU sie hat (`docs/KERNEL.md`). Davor ging ein Drittel der Zeit in AES.
+- **Zugriffe auf die Karte**: Jeder Registerzugriff verlässt die VM (rund 30 µs).
+  ACKs gehen bei großen Ringen nach 44 statt 14 Segmenten heraus, freie Plätze meldet
+  `E1000.SYS` erst nach einem Viertel des Rings.
+
+Gemessen in QEMU ohne KVM, 256 MB RAM, 12 ms Laufzeit, Pakete in Schüben alle 8 ms,
+Server mit Cubic, Zeiten je Befehl aus `P:\UPTIME`:
+
+| | vorher | jetzt |
+|---|---|---|
+| 64 MB lesen nach NUL | 18,6 s | 5,4 s |
+| dasselbe, 1 % Verlust (Server mit BBR) | 210 s | 11,3 s |
+| 20 MB auf die Platte | 11,8 s | 2,5 s |
+| 20 MB zum Server | 5,2 s | 3,2 s |
+| dasselbe, 1 % Verlust | 31,6 s | 11,7 s |
+| verschlüsselte Freigabe, 20 MB lesen / schreiben | 10,3 / 8,5 s | 2,7 / 3,3 s |
+| dasselbe ohne AES-NI (Pentium III) | nicht gemessen | 6,9 / 7,6 s |
+
+Ein Verlust drosselt weiterhin auch den Server, das ist bei Linux nicht anders:
+20 MB lesen dauern mit 1 % Verlust und Cubic 23 s (vorher 67 s).
+
+Geprüft: QEMU mit 4, 8, 16, 32, 64, 100, 256 MB und 3 GB RAM, E1000 und RTL8139, mit
+und ohne AES-NI, mit Verlust, Dateien jeweils Byte für Byte gleich; TLS (`WGET`) mit
+AES-NI, auf Pentium III und 486. 86Box: P3B-F mit RTL8139 (3 MB lesen 1,3 s,
+schreiben 1,4 s) und 386DX/40 mit 4 MB und NE2000 (1 MB in 14 s). Die Werte aus VMware
+mit dieser Fassung stehen noch aus.
 
 Nachsehen lässt sich das mit `SET PROCFS=P:` in `P:\NET\TCPINFO` (Fenster, Puffer,
 Wiederholungen je Verbindung), `P:\NET\SNMP`, `P:\NET\NETSTAT` und

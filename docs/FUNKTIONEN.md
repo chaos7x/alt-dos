@@ -1319,6 +1319,11 @@ Weiterarbeit der 286-Linie (freigegeben: `5.0` bis `5.8.2`, neueste: `v5.8.2`).
 - TCP mit Fensterskalierung (6.10): ab 16 MB Speicher 256 KB Empfang und 128 KB
   Senden je Verbindung, ab 32 MB zwölf Blöcke zugleich; 20 MB bei 20 ms Laufzeit
   lesen in 6 statt 19 s („Netzlaufwerke an schnellen Leitungen“ ebenda).
+- Netzlaufwerke im WLAN (6.10): TCP mit SACK (nur das Verlorene kommt noch einmal),
+  ab 64 MB freiem Speicher 512 KB Empfang, 256 KB Senden, 28 Blöcke zugleich und
+  ein Rahmenring für ganze Schübe; Signatur und Verschlüsselung mit AES-NI, wo die
+  CPU es hat. In QEMU mit WLAN-artiger Leitung drei- bis viermal so schnell
+  („Im WLAN: Schübe und Verluste“ ebenda).
 - `NET USE LPT1: \\Rechner\Drucker` (6.3) leitet LPT1–LPT3 (und PRN) auf
   eine Druckfreigabe um, wie NT: alles, was Programme an LPTn schreiben
   (`COPY Datei LPT1`, `ECHO … > PRN`, INT 17h aus der DOS-Box), geht über

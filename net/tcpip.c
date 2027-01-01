@@ -29,24 +29,33 @@ unsigned seglim(unsigned sel);
 #pragma aux seglim = "xor cx,cx" "lsl cx,dx" __parm [__dx] __value [__cx];
 
 /* ---- Empfangsring (Kernelsegment, IRQ schreibt, run liest) ------------- */
-#define NSLOT   80                      /* 38 + 42, unter HU_KB frei nur   */
-#define SLOTS1  38                      /* 38, unter 8 MB nur 16; dahinter */
-#define SLOT    1536                    /* vier wartende Rahmen (ARP)      */
+/* 38 Plaetze, unter 8 MB nur 16; ab HU_KB frei ein weiteres Segment zu 42, ab
+   HU2_KB NSEG: im WLAN kommt ein ganzes Fenster in einem Schub, was nicht
+   hineinpasst, ist verloren und halbiert das Tempo. Laenge und Karte stehen
+   hinten im Platz. */
+#define SLOTS1  38                      /* dahinter: vier wartende (ARP)   */
+#define SLOTSN  42
+#define NSEG    8
+#define SLOT    1536
+#define SLMAX   (SLOT - 4)
+#define SLEN(f) (*(unsigned __far *)((f) + SLMAX))
+#define SIFC(f) ((f)[SLMAX + 2])
 #define PEND(k) ((fp)MK_FP(rsel, pend_at + (k) * SLOT))
 static unsigned pend_at;
-static unsigned rsel, rsel2;
-static volatile unsigned char rhead, rtail;
-static unsigned rlen[NSLOT];
-static unsigned char nslot = SLOTS1;
-static fp slot_at(unsigned char h)
+static unsigned rsel, rselx[NSEG];
+static volatile unsigned rhead, rtail;
+static unsigned nslot = SLOTS1;
+static fp slot_at(unsigned h)
 {
-    return h < SLOTS1 ? MK_FP(rsel, h * SLOT) : MK_FP(rsel2, (h - SLOTS1) * SLOT);
+    if (h < SLOTS1)
+        return MK_FP(rsel, h * SLOT);
+    h -= SLOTS1;
+    return MK_FP(rselx[h / SLOTSN], h % SLOTSN * SLOT);
 }
-static unsigned char slot_nx(unsigned char h)
+static unsigned slot_nx(unsigned h)
 {
     return ++h >= nslot ? 0 : h;
 }
-static unsigned char rifc[NSLOT];
 static unsigned long rx_drop;
 static unsigned long nst[NST_N];        /* Zaehler, NET_STATS             */
 #define CNT(k)  (++nst[k])
@@ -491,13 +500,15 @@ static int own4(const unsigned char __far *a)
 static int lo_put(int i, unsigned len)
 {
     unsigned fl = irq_off();
-    unsigned char h = rhead;
-    if (len > SLOT || slot_nx(h) == rtail)
+    unsigned h = rhead;
+    fp f;
+    if (len > SLMAX || slot_nx(h) == rtail)
         rx_drop++;
     else {
-        cpy(slot_at(h), txb, len);
-        rlen[h] = len;
-        rifc[h] = (unsigned char)(i | RX_LO);
+        f = slot_at(h);
+        cpy(f, txb, len);
+        SLEN(f) = len;
+        SIFC(f) = (unsigned char)(i | RX_LO);
         rhead = slot_nx(h);
     }
     irq_restore(fl);
@@ -1100,24 +1111,27 @@ static void frame_in(int i, fp f, unsigned len)
 static unsigned e_rx(void __far *v)     /* IRQ: Platz vergeben           */
 {
     struct net_pkt __far *p = v;
-    unsigned char h = rhead;
-    if (p->len > SLOT || slot_nx(h) == rtail) {
+    unsigned h = rhead;
+    fp f;
+    if (p->len > SLMAX || slot_nx(h) == rtail) {
         rx_drop++;
         return 0;
     }
-    p->sel = FP_SEG(slot_at(h));
-    p->off = FP_OFF(slot_at(h));
+    f = slot_at(h);
+    p->sel = FP_SEG(f);
+    p->off = FP_OFF(f);
     return 0;
 }
 
 static unsigned e_done(void __far *v)   /* IRQ: Rahmen liegt da          */
 {
     struct net_pkt __far *p = v;
-    unsigned char h = rhead;
-    if (MK_FP(p->sel, p->off) != slot_at(h))
+    unsigned h = rhead;
+    fp f = slot_at(h);
+    if (MK_FP(p->sel, p->off) != f)
         return 1;
-    rlen[h] = p->len;
-    rifc[h] = (unsigned char)p->ifc;
+    SLEN(f) = p->len;
+    SIFC(f) = (unsigned char)p->ifc;
     rnd_mix((unsigned long)ticks() << 16 | p->len);
     rhead = slot_nx(h);
     return 0;
@@ -1142,15 +1156,18 @@ static unsigned e_run(void __far *v)    /* Nachlauf                      */
             devhlp(DH_NETCTL, 0, (unsigned)&nc, 0);
         }
     while (rtail != rhead) {
-        unsigned char t = rtail;
+        unsigned t = rtail, n;
+        unsigned char c;
         fp f = slot_at(t);
+        n = SLEN(f);
+        c = SIFC(f);
         rx_more = slot_nx(t) != rhead;
         if (cap_s >= 0)
-            cap_put(rifc[t] & 0x7F, f, rlen[t], rifc[t] & RX_LO ? CAP_LO : CAP_IN);
-        if (rifc[t] & RX_LO)            /* selbst gebaut: Kopf stimmt     */
-            ip4_dispatch(rifc[t] & 0x7F, f, rlen[t], G16(f + 16));
+            cap_put(c & 0x7F, f, n, c & RX_LO ? CAP_LO : CAP_IN);
+        if (c & RX_LO)            /* selbst gebaut: Kopf stimmt     */
+            ip4_dispatch(c & 0x7F, f, n, G16(f + 16));
         else
-            frame_in(rifc[t], f, rlen[t]);
+            frame_in(c, f, n);
         rtail = slot_nx(t);
     }
     rx_more = 0;
@@ -1557,8 +1574,11 @@ static void init(void)
     pend_at = nslot * SLOT;
     rsel = devhlp(DH_KSEG, 0, pend_at + 4 * SLOT, 0);
     ws_on = kb_avail() >= HU_KB;
-    if (ws_on && (rsel2 = devhlp(DH_KSEG, 0, (NSLOT - SLOTS1) * SLOT, 0)) != 0)
-        nslot = NSLOT;
+    if (kb_avail() >= HU2_KB)
+        hu_n = HU_N;
+    for (k = 0; ws_on && k < (hu_n == HU_N ? NSEG : kb_avail() >= HU2_KB / 2 ? 4 : 1) &&
+                (rselx[k] = devhlp(DH_KSEG, 0, SLOTSN * SLOT, 0)) != 0; k++)
+        nslot += SLOTSN;
     psel = devhlp(DH_KSEG, 0, 0, 0);    /* 64 KB: Socketpuffer           */
     if (!rsel || !psel) {
         dputs("  TCPIP.SYS: kein Speicher f\x81r den Empfangsring\n");
