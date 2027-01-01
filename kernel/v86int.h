@@ -76,6 +76,14 @@ void __far dpx_end(int t);
 #define VM_LIM    11                    /* Selektor a: Block hat b Byte  */
 #define VM_FL     12                    /* Deskriptorbyte 6 (D/B, G)      */
 #define VM_SV     13                    /* Box hinten in SVGA: neu einblenden */
+/* v86_vga: Bildspeicher der Box (boxvga.c ruft v86.c) */
+#define VG_WAIT   0                     /* warten, bis die Box vorn ist  */
+#define VG_ENTER  1                     /* Grafik beginnen (Rohmodus)    */
+#define VG_MAP    2                     /* Schatten der Art k einblenden */
+#define VG_PLMAP  3
+#define VG_SVMAP  4
+#define VG_IDLE   5                     /* Abfrage von 3DAh: abgeben?    */
+int __far v86_vga(int op, int t, unsigned k);
 unsigned long __far v86_mem(int op, int t, unsigned long a, unsigned long b);
 unsigned __far dpm31(struct v86_frame *f, int t);
 int __far sel40(struct v86_frame *f, int t, unsigned long lin, unsigned char op,

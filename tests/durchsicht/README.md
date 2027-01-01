@@ -91,6 +91,7 @@ teilen sich Zwischendateien).
 | `box/scsi.sh` | AHA-2940U und T130B gleichzeitig, Audio-CDs | 86Box |
 | `box/audiocd.sh` | Audio-CD von 12 Minuten: Verzeichnis, `DF`, Inhalt der hinteren Spuren | 86Box |
 | `box/emsrom.sh NAME` | EMS der DOS-Box, wenn keine 64 KB am Stück frei sind: Karten-ROMs wie in VMware, `EMS_FRAME_LOCATION=`; mit `BAUM=` eines Standes vor dem 01.01.2027 „kein EMS“ | QEMU |
+| `box/gwin.sh NAME` | Grafik der DOS-Box im Fenster (13h, CGA) bei 16, 256 und 65.536 Farben, Vollbild hin und zurück, Maus, EGA; Farbtabellen gegen das Video-BIOS | QEMU, Bilder ansehen |
 | `box/boxbios.sh` | BIOS-Dienste der DOS-Box (Cursor, INT 10h/13h/16h) | 86Box |
 | `box/dos.sh` | DOS-Aufrufe, DPMI und VGA-Register nach einem Sitzungswechsel in der DOS-Box | QEMU, mit Anzeige und Maschine 86Box |
 | `ton/mksf2.py`, `ton/mpu.asm` | Klangbank `BANK.SF2` und `BANK.MID` erzeugen, MIDI aus der DOS-Box; mit `MEHR=` und `ZEILE=` an `ton/start.sh` | 86Box |

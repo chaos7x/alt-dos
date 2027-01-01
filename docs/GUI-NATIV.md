@@ -1073,7 +1073,9 @@ ist das Fenster einer DOS-Anwendung im erweiterten Modus von Windows 3.x
   Tasten dabei nicht (wie Alt+Esc).
 - **Grafik**: will eine Box im Fenster mit dem Fokus auf Grafik schalten,
   wechselt sie von selbst ins Vollbild (`vga_wait`); sonst zeigt das Fenster
-  „Grafik läuft nur im Vollbild“, ein Klick schaltet um.
+  „Grafik läuft nur im Vollbild“, ein Klick schaltet um. Seit 6.10 laufen
+  320×200 mit 256 Farben und CGA im Fenster (`docs/DOSBOX.md` „Grafik im
+  Fenster“).
 - **CONHOST.EXE** (`apps/task_conhost.c`, FX-Programm der GUI, eigener
   Entwurf): startet das Programm mit EXEC_WINDOW, liest den Puffer alle
   100 ms, vergleicht ihn mit seiner Kopie und zeichnet nur geänderte Stellen

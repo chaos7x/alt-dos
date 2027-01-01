@@ -46,6 +46,17 @@ static const BYTE FAR *cube_bi(void)
     cube[0] = 40;
     return cube;
 }
+/* eigene Farben des Programms (GVF_PAL) als DIB-Kopf; die Zuordnung zum
+   Bildschirm merkt sich gdi_dibhdr, solange sie gleich bleiben */
+static BYTE __far own[40 + 256 * 4];
+static const BYTE FAR *own_bi(struct gv FAR *g)
+{
+    own[0] = 40;
+    own[4] = own[8] = own[12] = 1;
+    own[14] = (BYTE)g->v.fmt;
+    fmemcpy(own + 40, MKFP(g->v.sel[0], g->v.pal), 4 << g->v.fmt);
+    return own;
+}
 static WORD lim(WORD sel);              /* LSL: Grenze, 0 = ungueltig     */
 #pragma aux lim = 0x0F 0x03 0xC3 0x74 0x02 0x31 0xC0 __parm [__bx] __value [__ax];
 
@@ -68,13 +79,23 @@ static void drop(WORD i)
         seg_del(g->rows);
     g->rows = 0;
 }
-static int draw(struct gv FAR *g, HDC dc)
+static int draw(struct gv FAR *g, HDC dc, WORD ya, WORD yb)
 {
     RECT r;
+    WORD h = g->v.h;
     r.left = g->v.x;
     r.top = g->v.y;
     r.right = g->v.cx;
     r.bottom = g->v.cy;
+    if (g->v.flags & GVF_PAL) {
+        if (yb - ya != h) {             /* nur ein Streifen               */
+            short a = (short)((DWORD)ya * (WORD)r.bottom / h);
+            r.bottom = (short)((DWORD)yb * (WORD)r.bottom / h) - a;
+            r.top += a;
+        }
+        return gdi_video(dc, &r, g->v.w, yb - ya,
+                         (BYTE FAR * FAR *)MKFP(g->rows, (h - yb) * 4), own_bi(g));
+    }
     if (g->v.id != gdi_vfmt())          /* Bildschirm umgestellt: das Programm
                                            fragt beim naechsten WM_PAINT  */
         return 0;
@@ -96,10 +117,17 @@ static WORD open(struct gnvideo FAR *p, int t)
             return 0;
         fmemset(MKFP(gv_sel, 0), 0, GV_MAX * sizeof(struct gv));
     }
+    if (p->flags & GVF_PAL) {
+        if ((p->fmt != 1 && p->fmt != 4 && p->fmt != 8) || p->nbuf != 1 || p->nseg != 1 ||
+            (DWORD)p->pal + (4 << p->fmt) > 0x10000UL || !p->sel[0] ||
+            lim(p->sel[0]) < p->pal + (4 << p->fmt) - 1 || p->pitch < (p->w * p->fmt + 7) >> 3)
+            return 0;
+    } else if ((DWORD)p->w * ((p->fmt + 7) >> 3) > p->pitch)
+        return 0;
     if (!p->w || !p->h || p->w > 4096 || p->h > 2048 || !p->nbuf || p->nbuf > GV_NBUF ||
         !p->nseg || p->nseg > GV_NSEG || p->nseg * p->nbuf > GV_NSEL || !p->rps || !IsWindow(p->hwnd) ||
         (DWORD)p->rps * p->nseg < p->h || (DWORD)p->rps * p->pitch > 0xFFFFUL ||
-        (DWORD)p->w * ((p->fmt + 7) >> 3) > p->pitch || (DWORD)p->nbuf * p->h > 0x3FFFUL)
+        (DWORD)p->nbuf * p->h > 0x3FFFUL)
         return 0;
     for (i = 0; i < GV_MAX && V(i)->used; i++)
         ;
@@ -159,7 +187,15 @@ WORD API GnVideo(WORD op, struct gnvideo FAR *p)
         g->v.x = p->x; g->v.y = p->y; g->v.cx = p->cx; g->v.cy = p->cy;
         return 1;
     case GV_PAINT:
-        return draw(g, p->hdc);
+        return draw(g, p->hdc, 0, g->v.h);
+    case GV_DRAW:
+        if (p->ya < p->yb && p->yb <= g->v.h && IsWindow(g->v.hwnd) &&
+            IsWindowVisible(g->v.hwnd) && (p->hdc = GetDC(g->v.hwnd)) != 0) {
+            i = draw(g, p->hdc, p->ya, p->yb);
+            ReleaseDC(g->v.hwnd, p->hdc);
+            return i;
+        }
+        return 0;
     case GV_CLOSE:
         drop(i);
         done(g, i);
@@ -194,7 +230,7 @@ void gv_pump(void)
             continue;
         g->need = 0;
         if (IsWindow(g->v.hwnd) && IsWindowVisible(g->v.hwnd) && (dc = GetDC(g->v.hwnd)) != 0) {
-            draw(g, dc);
+            draw(g, dc, 0, g->v.h);
             ReleaseDC(g->v.hwnd, dc);
         }
         done(g, i);

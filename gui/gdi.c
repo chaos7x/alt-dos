@@ -13619,7 +13619,7 @@ int gdi_video(HDC hd, const RECT FAR *r, WORD w, WORD hh, BYTE FAR * FAR *rows,
         fmemset(map, 0, 256);
         gdi_dibhdr(bi, &bw, &bh, &bpp, map);
         vj_map(t, map, 256);
-        vj.k = 8;
+        vj.k = (BYTE)bpp;               /* 8; GVF_PAL auch 1 und 4        */
     }
     vj.x = LX(d, r->left); vj.y = LY(d, r->top);
     vj.w = r->right; vj.h = r->bottom;

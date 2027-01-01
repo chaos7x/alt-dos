@@ -86,6 +86,11 @@ struct gnexec {
 #define GV_PAINT    3               /* slot, hdc: das letzte Bild noch einmal
                                        (WM_PAINT)                         */
 #define GV_CLOSE    4               /* slot                               */
+#define GV_DRAW     5               /* slot, ya, yb: diese Zeilen jetzt zeichnen */
+#define GVF_PAL     1               /* flags: eigene Farben, fmt 1, 4 oder 8 Bit,
+                                       ein Bild in einem Segment, darin bei
+                                       pal 2^fmt Farben zu 4 Byte (Blau, Gruen,
+                                       Rot, 0); gilt bei jedem Zeichnen neu */
 struct gnvideo {
     unsigned short size;            /* sizeof(struct gnvideo)             */
     unsigned short slot;
@@ -97,7 +102,9 @@ struct gnvideo {
     unsigned short w, h, pitch;
     unsigned short rps, nseg, nbuf; /* Zeilen je Segment, Segmente je Bild */
     short          x, y, cx, cy;    /* Ziel im Fenster                    */
-    unsigned short rsv[8];
+    unsigned short flags, pal;      /* GVF_*                              */
+    unsigned short ya, yb;          /* GV_DRAW: Zeilen ya bis vor yb      */
+    unsigned short rsv[4];
     unsigned short sel[GV_NSEL];    /* Bild * nseg + Segment, Selektoren der
                                        Oberflaeche (DosGiveSeg)           */
 };

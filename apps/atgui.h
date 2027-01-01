@@ -723,6 +723,13 @@ void  GuiVideoShow(GUIVIDEO *v, WORD buf);      /* aus jedem Thread, wartet nich
                                            auf das Zeichnen               */
 BOOL  GuiVideoPaint(GUIVIDEO *v, HDC dc);       /* in WM_PAINT            */
 void  GuiVideoClose(GUIVIDEO *v);
+/* ein Bild mit eigenen Farben, von der Oberflaeche auf ihre umgerechnet:
+   bpp 1, 4 oder 8, Zeilen von oben ab 0 in sel, 2^bpp Farben zu 4 Byte (Blau,
+   Gruen, Rot, 0) ab pal im selben Segment; beides darf sich aendern */
+BOOL  GuiVideoOpenPal(GUIVIDEO *v, HWND h, WORD w, WORD hh, WORD bpp, WORD pitch,
+                      WORD sel, WORD pal);
+/* Zeilen ya bis vor yb zeichnen; kehrt danach zurueck */
+BOOL  GuiVideoDraw(GUIVIDEO *v, WORD ya, WORD yb);
 
 /* ---- Zwischenablage (guiclip.c, mit einbinden) -------------------------
    Schreiben: Open, Empty, SetClipboardData je Format, Close. Lesen: Open,

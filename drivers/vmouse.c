@@ -158,6 +158,8 @@ static void m_poll(unsigned t, struct vmou *o)
         dy = o->y;
         o->x = (int)ev[2];
         o->y = (int)ev[3] >> 1;         /* 16 je Zeile -> 8              */
+        if (o->xmax < 320 && !m_text(t))
+            o->x >>= 1;                 /* Spiel rechnet in 320 Punkten  */
         o->fx = o->fy = 0;
         m_clip(o);
         if (o->x != dx || o->y != dy) {

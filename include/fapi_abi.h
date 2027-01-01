@@ -939,6 +939,22 @@ struct fapi_timer {
 #define VW_BREAK            0x2E03
 #define VW_SNAP             11      /* 6.9: Stand und Text der Sitzung am
                                        Stueck lesen: DX = struct fapi_viosnap */
+#define VW_GSTAT            12      /* 6.10: Grafik der Box im Fenster (wie
+                                       VW_INFO, CX = Sitzung): DX = struct
+                                       fapi_viogst; loescht die Merker. Das
+                                       Bild selbst liest VW_GFX            */
+#define VWS_FULL            0xFF    /* kind: geht nur im Vollbild          */
+#define VW_GMOUSE           13      /* 6.10: wie VW_MOUSE fuer eine Box in
+                                       Grafik: DX = struct fapi_viogmou    */
+struct fapi_viogst {
+    unsigned char  kind;            /* 1 13h, 3 CGA, VWS_FULL, 0 nichts    */
+    unsigned char  gen;             /* anders: Register oder Farben neu    */
+    unsigned short pages;           /* beschriebene Seiten (4 KB je Bit) ab
+                                       VWG_LIN seit dem letzten Aufruf     */
+};
+struct fapi_viogmou {
+    unsigned short x, y;            /* Punkt, 640 x 200 wie INT 33h        */
+};
 struct fapi_viogfx {
     unsigned short task;            /* Task der Box                       */
     unsigned short len;             /* so viel kopieren (0 = nur Stand)   */

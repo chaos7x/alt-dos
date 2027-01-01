@@ -484,43 +484,12 @@ bis auf die Uhr, die nur mit nachgebauter Gegenstelle in QEMU geprüft ist. Geme
 (HGFS) wären ein eigenes Dateisystem und deutlich mehr Arbeit, sie sind nicht
 dabei. Der Kern `drivers/chip/vmrpc.h` passt auch für die 7.x.
 
-#### 6.10: DOS-Spiele im Fenster (fest eingeplant)
+#### 6.10: DOS-Spiele im Fenster (umgesetzt 01.01.2027)
 
-Entschieden am 31.12.2026: kommt in die 6.10, und zwar 320×200 mit 256 Farben
-(13h) und CGA; alle anderen Modi bleiben im Vollbild. Noch kein Code. Heute zeigt CONHOST nur
-Text; schaltet eine Box mit Fokus auf Grafik, geht sie ins Vollbild
-(`docs/GUI-NATIV.md` „Textsitzungen im Fenster“). Die Einschätzung stammt aus
-dem Code, nichts davon ist gebaut oder gemessen.
-
-**Schon da:**
-
-- Eine Grafik-Box rechnet hinten weiter: 13h und CGA auf einem Schatten im RAM,
-  planare Modi auf den vier Ebenen im Puffer, SVGA auf der Sicherung des
-  Bildes, soweit die Register einfach bleiben (`docs/DOSBOX.md` „Virtuelle
-  VGA, Stufe 2“). Die Zugriffe auf 13h und CGA kosten dabei keine Falle.
-- `VW_GFX` liest Ebenen, Register und Palette einer solchen Box, für SVGA
-  nicht. RMAGIC zeigt so schon das Bild eines laufenden Spiels samt Film.
-- Tasten, Ton und Takt folgen der Sitzung mit dem Fokus (`kfg`), nicht der
-  Karte, gelten also auch im Fenster.
-- `gdi_video` zeichnet Bilder ohne Umweg über eine Bitmap, auch vergrößert:
-  386DX/40, 160×120, 16 Farben in 11 ms (B12 in `docs/OPTIMIERUNG.md`).
-  Hochgerechnet rund 40 ms für 320×200.
-
-**Was fehlt:**
-
-1. **Moduswechsel ohne Karte.** Der Schatten entsteht erst, wenn die Box einmal
-   vorn war; INT 10h/00h und das Umstellen von Chain-4 warten auf die Karte
-   (`vga_want`, `vga_pout`). Nötig sind Registersätze je Modus, ein leerer
-   Schatten und die INT-10h-Dienste für Text und Punkte in Grafikmodi.
-2. **CONHOST zeichnet das Bild**: Ebenen in Punkte umrechnen, Startadresse und
-   Zeilenlänge aus dem CRTC beachten (Seitenwechsel), 1× und 2×, nur geänderte
-   Zeilen. Bei 16 und 256 Farben der Oberfläche muss die Palette des Spiels auf
-   die der GUI abgebildet werden.
-3. **Maus.** `VW_MOUSE` rechnet in Textzellen. Spiele brauchen Bildpunkte oder
-   rohe Bewegung, für Letztere muss das Fenster die Maus fangen, mit einer
-   Taste zum Loslassen.
-4. **Platz.** KTEXT3 hat noch 62 Byte frei, Neues gehört nach KTEXT6 (rund
-   24 KB frei). Der Puffer kostet 324 KB je Box, wie heute im Vollbild.
+Entschieden am 31.12.2026: 320×200 mit 256 Farben (13h) und CGA laufen im
+Fenster, alle anderen Modi bleiben im Vollbild. Aufbau, Messwerte und Grenzen
+in `docs/DOSBOX.md` „Grafik im Fenster“. Einschätzung der übrigen Modi, falls
+später jemand weitermacht:
 
 **Modi:**
 
@@ -537,12 +506,6 @@ fangen und den Befehl selbst auszuführen. Das wurde am 12.11.2026 für Boxen
 hinten bewusst nicht gebaut, weil es je Byte eine Falle kostet und sich dort
 nicht lohnte. Für Spiele im Fenster fällt die Abwägung anders aus, brauchbar
 wäre es aber wohl nur auf schnellen Rechnern.
-
-**Vorschlag für die Reihenfolge**: G1 13h und CGA mit Tastatur und Ton, G2 Maus,
-G3 16 Farben, G4 Mode X, SVGA zuletzt oder gar nicht. Was ein Modus nicht
-kann, geht wie heute von selbst ins Vollbild. G1 bringt schon viele Spiele mit
-320×200 ins Fenster, DOOM erst G4. Vor G3 die Last messen (386DX/40, 486,
-P3B-F): die Box bekommt im Fenster nicht mehr die ganze Rechenzeit.
 
 #### 6.10: Einfrieren, Durchsicht, Freigabe
 

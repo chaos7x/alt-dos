@@ -4868,6 +4868,8 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
         }
         k = a1 == VW_INFO ? sizeof(struct fapi_viowin) : a1 == VW_FONT ? 4096 :
             a1 == VW_GFX ? sizeof(struct fapi_viogfx) :
+            a1 == VW_GSTAT ? sizeof(struct fapi_viogst) :
+            a1 == VW_GMOUSE ? sizeof(struct fapi_viogmou) :
             a1 == VW_SNAP ? sizeof(struct fapi_viosnap) : 0;
         if (k && !user_ok(usel, a3, k, 1))
             return FAPI_ERROR;

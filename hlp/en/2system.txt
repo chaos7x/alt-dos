@@ -176,7 +176,7 @@ F5 :: refresh
 @stichwort Command line; DOS programs; Full screen; CMD; Console
 Text programs and DOS programs run in a window. Alt+Enter switches to the full screen and back.
 
-DOS programs with graphics, such as games, only run on the full screen. They switch by themselves.
+Simple DOS games (320 x 200 with 256 colors, and CGA) run in the window, with the mouse too. Other graphics need the full screen; the program then switches by itself.
 
 EXIT closes the command line and its window, and so does Ctrl+D on an empty line. If you close the window with the mouse, the program in it is ended.
 
