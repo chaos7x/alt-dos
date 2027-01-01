@@ -39,6 +39,7 @@ unsigned char lfn_cfg;                  /* LONGNAMES=                     */
 #include "dncache.h"
 int __far bc_copy(int dev, unsigned long lba, unsigned b, unsigned sel,
                   unsigned off, unsigned len, int last);      /* cdra.c   */
+unsigned __far ra_max(int dev);         /* ebenso                         */
 static unsigned ea_uoff;                /* ea_find: UCS-2 des Treffers, 0 = keins */
 
 static unsigned char __far *dma(void)
@@ -1332,6 +1333,7 @@ static int __far fat_read(struct ifs_file __far *f, unsigned long pos, unsigned 
     int d = f->drive;
     struct volume *v = &vol[d];
     unsigned csz = (unsigned)v->spc * 512, so, b, n, ra, done = 0, sh;
+    unsigned lim = ra_max(v->blk), seq = 0;
     unsigned long cpos;
     clus_t c;
 
@@ -1345,7 +1347,8 @@ static int __far fat_read(struct ifs_file __far *f, unsigned long pos, unsigned 
     if (f->cache_clus && pos >= f->cache_pos) {
         c = f->cache_clus;                      /* weiter, wo wir waren */
         cpos = f->cache_pos;
-    } else {
+        seq = lim > 16 && len >= 4096 && pos != cpos && pos - cpos <= csz;
+    } else {                                    /* liest der Reihe nach */
         c = f->first;
         cpos = 0;
     }
@@ -1376,11 +1379,12 @@ static int __far fat_read(struct ifs_file __far *f, unsigned long pos, unsigned 
                          n, n == csz - so)) != 0)
             goto da;                            /* stand schon im Cache  */
         ra = (unsigned)(csz - so + 511) >> 9;   /* voraus bis Clusterende */
-        if (ra < 16 && len - done > csz - so) { /* und ueber folgende Cluster
+        if (ra < lim && (seq || len - done > csz - so)) {   /* und ueber folgende Cluster
                                                    am Stueck (6.6, hd_ra)  */
             clus_t k = c;
-            unsigned need = (unsigned)((b + (unsigned long)(len - done) + 511) >> 9);
-            while (ra < need && ra < 16 && next_cluster(d, k) == k + 1) {
+            unsigned long l = seq ? f->size - pos : len - done;
+            unsigned need = l > 0x7FFF ? 64 : (unsigned)(b + (unsigned)l + 511) >> 9;
+            while (ra < need && ra < lim && next_cluster(d, k) == k + 1) {
                 k++;
                 ra += v->spc;
             }

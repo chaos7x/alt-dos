@@ -738,10 +738,10 @@ static void do_read(struct ifs_req __far *r)
         if (!sec)
             return;
         k = 0;                          /* so weit der Bereich reicht    */
-        if (!((unsigned)(pos >> 9) & 15) || !done) {
+        if (!((unsigned)(pos >> 9) & 3) || !done) {
             m = (unsigned)((r->len - done + ((unsigned)pos & 511) + 511) >> 9);
-            if (m > 16)
-                m = 16;
+            if (m > 64)                 /* der Kernel nimmt, was Treiber */
+                m = 64;                 /* und Speicher hergeben (6.10)  */
             if (S->got < m)
                 m = (unsigned)S->got;
             if (m)

@@ -502,14 +502,15 @@ static void init(void)
         wr(GHC, rd(GHC) | 2);
     }
     r->units = (unsigned char)n;
-    r->count = 16;                      /* Bloecke je Lesebefehl          */
+    r->count = 16 | DRV_CNT_WMULTI;     /* Bloecke je Befehl              */
+    r->lba = DRV_BIGCNT;
     r->status = n ? DRV_OK : DRV_ERR_NODEV;
 }
 #pragma code_seg("_TEXT", "CODE")
 
 static void xfer(struct drv_req __far *r, int write)
 {
-    unsigned u = r->unit, n = write || r->count == 0 ? 1 : r->count;
+    unsigned u = r->unit, n = r->count == 0 ? 1 : r->count;
     unsigned long l = r->lba, buf = r->buf_phys;
     int tries, rc = 0, spin = 0;
     unsigned sk;
@@ -522,8 +523,12 @@ static void xfer(struct drv_req __far *r, int write)
         r->status = DRV_ERR_WP;
         return;
     }
-    if (bsz[u] != 512 || n > 16)
-        n = bsz[u] != 512 ? 1 : 16;
+    if (bsz[u] != 512)
+        n = 1;
+    if (n > DRV_BIGCNT) {
+        r->status = DRV_ERR_IO;
+        return;
+    }
     for (tries = 0; tries < 3; tries++) {
         if (!pkt[u]) {
             if (!l48[u] && (l >> 28)) {

@@ -218,6 +218,7 @@ static void init(struct drv_req __far *r)
         return;
     }
     sl_found(r);
+    r->lba = DRV_BIGCNT;                /* 32 KB je Auftrag (6.10)        */
     if (!nunits)
         dputs("  " HBA ".SYS: keine Platte und kein CD-ROM am Controller\n");
 }

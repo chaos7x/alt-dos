@@ -5796,7 +5796,7 @@ static int bc_writeback(int dev);
    waehrenddessen in den Block schreibt, setzt es neu, und es wird spaeter
    geschrieben. Ohne eigene Ablage direkt aus dem Cache-Fenster (bc_wsel ist
    gemeinsam, also mit Sperre). Kann der Treiber mehrere Bloecke (used & 4 =
-   DRV_CNT_WMULTI), schreibt zuerst bc_gather (cdra.c) bis zu 16 auf der
+   DRV_CNT_WMULTI), schreibt zuerst bc_gather (cdra.c) bis zu 64 auf der
    Platte benachbarte Sektoren in einem Auftrag; nach einem Fehler dort
    hier Sektor fuer Sektor. */
 int __far bc_gather(unsigned i, unsigned s, unsigned max);
@@ -6271,7 +6271,7 @@ int blk_read_n(int dev, unsigned long lba, unsigned n)
             (BCE(i)->valid & (1 << ((unsigned)(lba + k) & 3))))
             n = k;
     if (n > DMABUF_SIZE / 512) {
-        if (hd_ra(dev, lba, n))         /* bis 16 am Stueck (cdra.c)     */
+        if (hd_ra(dev, lba, n))         /* bis 64 am Stueck (cdra.c)     */
             goto put;
         n = DMABUF_SIZE / 512;
     }
@@ -6844,6 +6844,7 @@ static int load_driver(const char *line, int is_ifs)
     req.status = DRV_ERR_NODEV;
     req.units = 0;
     req.count = 0;
+    req.lba = 0;
     req.base = base;
     req.buf_phys = dmab_phys;
     req.buf_sel = DMABUF;
@@ -6868,6 +6869,8 @@ static int load_driver(const char *line, int is_ifs)
     }
     drv_trim(d, req.buf_off);           /* INIT-Code weg (dcrt0, ITEXT)  */
     drv[d].maxcnt = req.count & 0x3F ? req.count & 0x3F : 1;
+    if ((unsigned)req.lba)              /* mehr als 63 (6.10, drv.h)     */
+        drv[d].maxcnt = (unsigned)req.lba & 0x7F;
     drv[d].used |= (unsigned char)((req.count >> 6) & 2);  /* 80h: CD-Bloecke am Stueck */
     if (req.count & DRV_CNT_WMULTI)
         drv[d].used |= 4;               /* WRITE mit count Bloecken      */

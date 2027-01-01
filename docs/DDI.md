@@ -103,7 +103,7 @@ oder keine Routine).
 Alle Plattentreiber sprechen dieselbe Anforderung: `DRV_INIT` meldet
 Einheiten, Blöcke und Blockgröße (`bsize`, 512 bzw. 2048, Bits
 `DRV_BS_REMOVABLE`, `DRV_BS_HOTPLUG`, Sperrgruppe `DRV_BS_GROUP`), die
-Höchstzahl je READ und `DRV_CNT_WMULTI`/`DRV_CNT_CDRUN` in `count`;
+Höchstzahl je Auftrag und `DRV_CNT_WMULTI`/`DRV_CNT_CDRUN` in `count`, über 63 in `lba` (6.10);
 danach `DRV_READ`/`DRV_WRITE` (LBA 32 Bit, Puffer physisch und als
 Ring-0-Zeiger), `DRV_MEDIA`, `DRV_EJECT`, `DRV_FLUSH`, `DRV_CDAUDIO`.
 Der Kernel kennt keinen Controller beim Namen. Das ist schon die DDI –

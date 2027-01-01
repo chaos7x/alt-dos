@@ -259,6 +259,7 @@ vorher darf er keine Hilfsfunktion benutzen:
 | `blocks[]` | | Blöcke je Einheit |
 | `bsize[]` | 0 | Blockgröße und Merkmale, 0 = 512 |
 | `count` | 0 | höchste Blockzahl je Auftrag, `DRV_CNT_*` |
+| `lba` | 0 | höchste Blockzahl je Auftrag, wenn sie über 63 liegt (ab 6.10) |
 | `status` | `DRV_ERR_NODEV` | Ergebnis |
 
 Ein Treiber ohne Blockgeräte meldet `units` = 0 und `DRV_OK`. Schalter in
@@ -844,7 +845,11 @@ für CDs, dazu Merkmale in denselben 16 Bit:
 
 `count` ist die höchste Blockzahl je Auftrag (bis 63, 0 = einer), dazu
 `DRV_CNT_WMULTI` (WRITE nimmt ebenso viele, ab 6.6) und `DRV_CNT_CDRUN`
-(CD liest mehrere Blöcke am Stück).
+(CD liest mehrere Blöcke am Stück). Kann der Treiber mehr als 63, meldet
+er die Zahl ab 6.10 zusätzlich in `lba` (bis 127, üblich `DRV_BIGCNT` = 64,
+also 32 KB); `count` behält den Wert für ältere Kernel. Der Kernel schickt
+nur ab 16 MB RAM so große Aufträge, der Puffer überschreitet keine
+64-KB-Grenze. CD-Blöcke (2048 Byte) bleiben bei höchstens 16 je Auftrag.
 
 **`DRV_READ` (1) und `DRV_WRITE` (2):** `lba` ist der erste Block,
 `count` die Anzahl (0 = einer). Der Puffer liegt unter 16 MB und ist

@@ -130,7 +130,11 @@ struct drv_req {
     unsigned char  cmd;
     unsigned char  unit;
     unsigned short status;          /* DRV_OK oder DRV_ERR_*            */
-    unsigned long  lba;             /* READ/WRITE: Sektornummer         */
+    unsigned long  lba;             /* READ/WRITE: Sektornummer;
+                                       INIT: 0, Rueckgabe Hoechstzahl je
+                                       Auftrag, wenn sie ueber 63 liegt
+                                       (64-127, 6.10; in count steht dann
+                                       weiter die fuer aeltere Kernel)   */
     unsigned long  buf_phys;        /* physische Adresse des Puffers    */
     unsigned short buf_off, buf_sel;    /* derselbe Puffer, Ring-0-Zeiger;
                                        INIT-Rueckgabe in buf_off (DRV_KEEP,
@@ -149,6 +153,8 @@ struct drv_req {
 };
 
 /* INIT-Rueckgabe in count: Faehigkeiten neben der Hoechstzahl */
+#define DRV_BIGCNT      64          /* 6.10: INIT lba - 32 KB je Auftrag,
+                                       fuer Busmaster ohne eigene Grenze  */
 #define DRV_CNT_WMULTI  0x40        /* 6.6: WRITE nimmt count Bloecke (bis
                                        zur Hoechstzahl) wie READ; ohne das
                                        Bit schickt der Kernel je Block einen */
@@ -295,7 +301,7 @@ struct drv_req {
                                        BX = 0: abmelden -> AX = 1: geht nicht,
                                        eine Sitzung benutzt ihn (DRV_DEINIT
                                        dann ablehnen)                     */
-#define DRV_VERSION     0x010D      /* dieser Kopfdatei: Haupt << 8 | Neben.
+#define DRV_VERSION     0x010E      /* dieser Kopfdatei: Haupt << 8 | Neben.
                                        Neben steigt mit jedem neuen DRV_*,
                                        DH_* oder Feld, Haupt nur bei einem
                                        Bruch (docs/DDI.md)                */

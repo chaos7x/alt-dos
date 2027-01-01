@@ -673,6 +673,49 @@ Nicht umgesetzt: im Hintergrund von der CD vorauslesen, während das
 Programm rechnet (höchstens 4 %, braucht einen eigenen Kernel-Task), und
 größere Schreibaufträge (rund 1 %).
 
+## Plattenaufträge über 8 KB (01.01.2027, 6.10)
+
+Bis dahin las und schrieb der Platten-Cache höchstens 16 Sektoren je Auftrag.
+In einer VM kostet jeder Auftrag einen Übergang zum Wirt und einen Interrupt.
+
+- **Schnittstelle:** In `count` ist über 63 kein Platz. Ein Treiber meldet die
+  größere Zahl bei `DRV_INIT` zusätzlich in `lba` (`DRV_BIGCNT` = 64 Sektoren,
+  32 KB); in `count` bleibt der Wert für ältere Kernel. Treiber ohne diese
+  Angabe laufen wie bisher.
+- **Treiber:** MPTSCSI, PVSCSI, MEGASAS (über `scsihull.h`), NVME (bei kleinerer
+  Grenze der Karte, MDTS, 16), VIOSCSI, VIOBLK, AHCI. Die letzten drei
+  schrieben bisher jeden Sektor einzeln, sie melden jetzt auch
+  `DRV_CNT_WMULTI`. Alle anderen Treiber (IDE, Adaptec, NCR, BusLogic, USB …)
+  bleiben bei 8 KB und folgen einzeln.
+- **Kernel** (`kernel/cdra.c`): `hd_ra` und `bc_gather` tauschen ihren 8-KB-Puffer
+  beim ersten großen Auftrag gegen einen mit 32 KB (`big_buf`), nur ab 16 MB
+  RAM. Sonst ändert sich am Speicher nichts. Mehr als 32 KB brächte wenig und
+  kostete zusammenhängenden Speicher unter 16 MB.
+- **Vorauslesen:** `fat_read` liest bei fortlaufendem Lesen (ab 4 KB je Aufruf)
+  auch über das Ende der Anforderung hinaus, solange die Cluster aufeinander
+  folgen (`ra_max`). `HPFS.IFS` fragt bis 64 Sektoren an, und nach einem
+  kürzeren Auftrag nach 4 statt erst nach 16 Sektoren wieder.
+- **Fehler:** Scheitert ein großer Auftrag, liest und schreibt der Kernel wie
+  bisher einzeln weiter.
+
+Gemessen in QEMU ohne KVM, 32 MB RAM, MPTSCSI, 42 MB gleichzeitig in beide
+Richtungen zwischen FAT16 und HPFS (`tests/durchsicht/scsi/gross.sh`), Zahl der
+Aufträge:
+
+| | vorher | jetzt |
+|---|---|---|
+| FAT16 lesen | 5.610 | 1.604 |
+| FAT16 schreiben | 4.324 | 1.234 |
+| HPFS lesen | 10.973 | 1.797 |
+| HPFS schreiben | 6.829 | 1.891 |
+
+VIOBLK, 3,6 und 4,5 MB schreiben (`vm.sh`): 7.101 und 8.863 Aufträge vorher, 154 und
+183 jetzt. Geprüft nur in QEMU: alle sieben Treiber (Inhalte gleich, `fsck.fat`,
+`hpfsck.py`), 15 Lese- und 15 Schreibfehler mitten in großen Aufträgen ohne
+Datenverlust, IDE mit 4 MB und MPTSCSI mit 8 MB mit so vielen Aufträgen wie
+vorher. 86Box hat keinen dieser Controller. In VMware Fusion noch nicht
+gemessen.
+
 ## DIR von CD in der DOS-Box (25.12.2026)
 
 Vom Nutzer angeregt. `FINDENTRY` fragt nach Eintrag 0, 1, 2 …, und

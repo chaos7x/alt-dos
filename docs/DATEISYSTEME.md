@@ -303,6 +303,8 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   valid/dirty/ref-Bits, Hash-Kette, 1024 Hash-Köpfe) in einem
   Kernelsegment. Verdrängen nach dem Uhr-Verfahren, Vorausgelesenes
   („Strom“, `blk_read_n` bis 4 Sektoren) ohne ref-Bit -> geht zuerst.
+  Seit 6.10 mit den Treibern der VMs bis 64 (`docs/OPTIMIERUNG.md`
+  „Plattenaufträge über 8 KB“).
   Seit 12.12.2026 (6.6) bis 16 Sektoren: mehr als 4 (DMABUF) liest
   `hd_ra` (cdra.c, KTEXT4) in einen eigenen 8-KB-Puffer unter 16 MB und
   legt alle in den Cache (`kf_bc_fill`); `fat_read` liest dafür über

@@ -9,8 +9,8 @@
  * Warteschlange und eine Sperrgruppe - zwei VirtIO-Platten arbeiten
  * gleichzeitig. Ein Auftrag ist eine Kette aus drei Deskriptoren (Kopf mit
  * Art und Sektor, Daten direkt im Puffer des Kernels, Statusbyte), einer
- * je Einheit zur Zeit. Lesen bis 16 Sektoren am Stueck, Schreiben je
- * Sektor, FLUSH wenn das Geraet es anbietet. Schreibgeschuetzte Platten
+ * je Einheit zur Zeit. Bis 64 Sektoren am Stueck (vor 6.10 Lesen 16,
+ * Schreiben je Sektor), FLUSH wenn das Geraet es anbietet. Schreibgeschuetzte Platten
  * (VIRTIO_BLK_F_RO) melden DRV_ERR_WP.
  *
  * Starten laesst sich von einer VirtIO-Platte ueber das INT 13h von
@@ -30,7 +30,8 @@
 #define T_OUT       1
 #define T_FLUSH     4
 #define EV(u)       (0x10 + (u))
-#define MAXN        16                  /* Sektoren je Lesen             */
+#define MAXN        16                  /* Sektoren je Auftrag fuer Kernel
+                                           vor 6.10, sonst DRV_BIGCNT    */
 
 static struct vq q[DRV_MAXUNITS];
 static unsigned io[DRV_MAXUNITS], iq[DRV_MAXUNITS];
@@ -179,14 +180,15 @@ static void init(void)
         }
     }
     r->units = (unsigned char)n;
-    r->count = MAXN;
+    r->count = MAXN | DRV_CNT_WMULTI;
+    r->lba = DRV_BIGCNT;
     r->status = DRV_OK;
 }
 #pragma code_seg("_TEXT", "CODE")
 
 static void xfer(struct drv_req __far *r, int write)
 {
-    unsigned u = r->unit, n = write || r->count == 0 ? 1 : r->count;
+    unsigned u = r->unit, n = r->count == 0 ? 1 : r->count;
     unsigned long l = r->lba, buf = r->buf_phys;
     int tries;
 
@@ -198,8 +200,10 @@ static void xfer(struct drv_req __far *r, int write)
         r->status = DRV_ERR_WP;
         return;
     }
-    if (n > MAXN)
-        n = MAXN;
+    if (n > DRV_BIGCNT) {
+        r->status = DRV_ERR_IO;
+        return;
+    }
     for (tries = 0; tries < 3; tries++)
         if (req(u, write ? T_OUT : T_IN, l, buf, n << 9) == 0) {
             r->status = DRV_OK;

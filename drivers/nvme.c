@@ -22,7 +22,7 @@
 
 #define NVN     4                       /* Controller                     */
 #define EV(h)   (0x10 + (h)->no)
-#define BLOCKS  16                      /* Bloecke je Auftrag             */
+#define BLOCKS  16                      /* Bloecke je Auftrag, vor 6.10   */
 
 static struct ctl {
     struct nv c;
@@ -40,6 +40,7 @@ static struct ctl *uc[DRV_MAXUNITS];
 static unsigned long uns[DRV_MAXUNITS]; /* Namensraum                     */
 static unsigned char uro[DRV_MAXUNITS]; /* schreibgeschuetzt              */
 static unsigned nunits;
+static unsigned big = DRV_BIGCNT;       /* Hoechstzahl je Auftrag         */
 static char line[128];
 
 static void nv_isr(unsigned n)
@@ -270,6 +271,8 @@ static void init(struct drv_req __far *r)
         l = (unsigned long __far *)b;
         nctl++;                         /* ab jetzt sieht ihn nv_isr      */
         h->wc = b[525] & 1;
+        if (b[77] && b[77] < 3)         /* MDTS: 2^n Seiten, 0 = egal     */
+            big = BLOCKS;
         for (i = 0; i < 40; i++)
             model[i] = b[24 + i] >= 32 && b[24 + i] < 127 ? (char)b[24 + i] : ' ';
         while (i && model[i - 1] == ' ')
@@ -323,6 +326,7 @@ static void init(struct drv_req __far *r)
         dputs("  NVME.SYS: keine Platte am Controller\n");
     r->units = (unsigned char)nunits;
     r->count = BLOCKS | DRV_CNT_WMULTI;
+    r->lba = big;
     r->status = nunits ? DRV_OK : DRV_ERR_NODEV;
 }
 #pragma code_seg("_TEXT", "CODE")
@@ -334,7 +338,7 @@ static void xfer(struct drv_req __far *r, unsigned char op)
     struct ctl *h;
 
     r->status = DRV_ERR_IO;
-    if (u >= nunits || n > BLOCKS)
+    if (u >= nunits || n > DRV_BIGCNT)
         return;
     h = uc[u];
     for (tries = 0; tries < 3; tries++) {

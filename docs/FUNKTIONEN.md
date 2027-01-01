@@ -2939,7 +2939,9 @@ DMA-Puffer; meldet der Treiber beim INIT in `count` neben der
 Höchstzahl je READ (Bits 0–5) das Bit `DRV_CNT_WMULTI` (40h, seit 6.6),
 nimmt WRITE ebenso `count` Blöcke – IDE.SYS und AHA154X.SYS; die
 Auslagerung schreibt dann eine Seite in einem Auftrag, der Platten-Cache
-seit 6.7 bis 16 Sektoren; mit `DRV_CNT_CDRUN`, 80h, liest der Kernel CDs zu
+seit 6.7 bis 16 Sektoren, seit 6.10 bis 64 (32 KB, ab 16 MB RAM), wenn der
+Treiber `DRV_BIGCNT` in `lba` meldet: MPTSCSI, PVSCSI, MEGASAS, NVME, VIOSCSI,
+VIOBLK, AHCI; mit `DRV_CNT_CDRUN`, 80h, liest der Kernel CDs zu
 32 KB je Befehl – IDE, AIC7XXX, seit 6.7 AHA154X) und `DRV_FLUSH` (Schreib-Cache der Platten leeren: IDE
 `FLUSH CACHE`, SCSI `SYNCHRONIZE CACHE`).
 

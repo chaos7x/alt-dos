@@ -1306,7 +1306,7 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   VirtIO): `drivers/virtio.h` (Legacy-Register im I/O-BAR 0, `vq_setup`
   per DH_DMABUF, `vq_desc`/`vq_put`/`vq_get`, `vio_begin`), `VIOBLK.SYS`
   (1AF4:1001, je Gerät Einheit + Sperrgruppe, Kette Kopf/Daten/Status,
-  16 Sektoren je Lesen, F_RO -> WP, F_FLUSH) und `VIONET.SYS` (1AF4:1000,
+  16 Sektoren je Lesen, seit 6.10 64 je Auftrag, F_RO -> WP, F_FLUSH) und `VIONET.SYS` (1AF4:1000,
   Schlange 0 Empfang/1 Senden, Kopf 10 Byte als eigener Deskriptor, F_MAC/
   F_STATUS). Geprüft: zweite VirtIO-Platte (XCOPY \DOS, CHKDSK, fsck,
   Inhalte gleich), Start von VirtIO mit zwei VirtIO-Platten (fsck beider
@@ -1332,7 +1332,7 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   SENSE entfällt. Suche: Ziele 0–15, je Ziel REPORT LUNS (Proxmox hängt
   bei „VirtIO SCSI“ alle Platten als LUNs an Ziel 0, QEMU von Hand als
   Ziele), sonst LUN 0; antwortet ein Ziel mit BAD_TARGET, gibt es es
-  nicht. SCSI-Teil wie NCR8XX: READ/WRITE(10) bis 16 Sektoren, CD 2048
+  nicht. SCSI-Teil wie NCR8XX: READ/WRITE(10) bis 64 Sektoren (6.10), CD 2048
   Byte, Wechselplatten mit DRV_MEDIA, EJECT, SYNCHRONIZE CACHE, DATA
   PROTECT -> schreibgeschützt. Auf Diskette 1 (SETUP braucht es vor dem
   Kopieren: `HW.LST`), `BASEDEV=` in CONFIG.SYS.
