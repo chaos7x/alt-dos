@@ -89,7 +89,7 @@ jobs:
           gh release create latest-neu build/k7/atdos7-fd.img build/k7/atdos7-hd.zip build/k7/atdos7-cd.iso \
             --draft --prerelease --target "$GITHUB_SHA" \
             --title "AT-DOS 7.x in Arbeit (Zweig main), Build ${GITHUB_RUN_NUMBER} (${GITHUB_SHA::7})" \
-            --notes "Laufender Stand der 32-Bit-Linie AT-DOS 7.x (Zweig main), automatisch gebaut aus ${GITHUB_SHA::7} (Build ${GITHUB_RUN_NUMBER}, VER zeigt sie). Zum Ausprobieren, noch nicht fertig: Windows-Programme laufen hier noch nicht. Für den Alltag: AT-DOS 6.9 im Release v6.9, der laufende Stand der 6.10 in latest-6.x, für den 286 AT-DOS 5.9 in v5.9. Braucht einen 486 mit mindestens 4 MB. atdos7-cd.iso: Setup-CD, startet über BIOS und UEFI und richtet AT-DOS auf der Festplatte ein (UEFI ohne Secure Boot). atdos7-hd.zip: startfähige IDE-Platte (130/16/63, im BIOS als Typ User eintragen). atdos7-fd.img: Startdiskette."
+            --notes "Laufender Stand der 32-Bit-Linie AT-DOS 7.x (Zweig main), automatisch gebaut aus ${GITHUB_SHA::7} (Build ${GITHUB_RUN_NUMBER}, VER zeigt sie). Zum Ausprobieren, noch nicht fertig: Windows-Programme laufen hier noch nicht. Für den Alltag: AT-DOS 6.9 im Release v6.9.1, der laufende Stand der 6.10 in latest-6.x, für den 286 AT-DOS 5.9 in v5.9.1. Braucht einen 486 mit mindestens 4 MB. atdos7-cd.iso: Setup-CD, startet über BIOS und UEFI und richtet AT-DOS auf der Festplatte ein (UEFI ohne Secure Boot). atdos7-hd.zip: startfähige IDE-Platte (130/16/63, im BIOS als Typ User eintragen). atdos7-fd.img: Startdiskette."
           ID=$(entwurf)
           test -n "$ID"
           trap '' INT TERM

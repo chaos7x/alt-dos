@@ -76,7 +76,7 @@ Kernel und Programme in `kernel7/`, Stand und offene Punkte in
 09.12.2026 – andere Sitzungen arbeiten parallel, z. B. an Netztreibern),
 vor dem Push noch einmal; gilt ebenso für `5.x`.
 
-## Aktueller Stand der 6.x: AT-DOS 6.9 fertig (Zweig `6.9`, Release `v6.9`), Weiterarbeit auf `6.x` (6.10, Titel/VER seit 31.12.2026 „6.10“, `FAPI_VERSION` 0664h)
+## Aktueller Stand der 6.x: AT-DOS 6.9.1 fertig (Zweig `6.9`, Release `v6.9.1`), Weiterarbeit auf `6.x` (6.10, Titel/VER seit 31.12.2026 „6.10“, `FAPI_VERSION` 0664h)
 
 **6.8 ist fertig** (Entscheidung des Nutzers, 28.12.2026: „Ja, jetzt
 freigeben“): Zweig `6.8` = Stand der Freigabe, **eingefroren**.
@@ -91,12 +91,13 @@ erst auf Wort des Nutzers als 6.8.4 bzw. 5.8.3 mit Testfassung per
 `cherry-pick -x` übernehmen. Geprüft nur in 86Box und QEMU, das steht so im
 Release-Text (`docs/releases/6.8.md`, `6.8.1.md`, `6.8.2.md`, `6.8.3.md`).
 
-**Seit 01.01.2027 steht auf `6.9` die 6.9.1 zur Prüfung** (nur Fehlerbehebungen,
-Netzwerkteil und PowerPoint 4): ein Push baut nur `test-6.9.1`, `v6.9` bleibt die
-neueste; Freigabe erst auf Wort des Nutzers (`docs/releases/6.9.1.md`).
+**6.9.1 ist freigegeben** (entschieden am 01.01.2027, nur Fehlerbehebungen,
+Netzwerkteil und PowerPoint 4): ein Push auf `6.9` baut `v6.9.1` neu (neueste),
+`v6.9` bleibt stehen; Weiteres erst auf Wort des Nutzers mit Testfassung als
+6.9.2 (`docs/releases/6.9.1.md`).
 **6.9 ist freigegeben** (entschieden am 31.12.2026): Zweig `6.9` = Stand der
-Freigabe, **eingefroren**, ein Push dorthin baut `v6.9` neu. Fehlerbehebungen auf
-`main` sammeln, erst auf Wort des Nutzers mit Testfassung als 6.9.1 (ebenso 6.8.4
+Freigabe, **eingefroren**. Fehlerbehebungen auf
+`main` sammeln, erst auf Wort des Nutzers mit Testfassung als 6.9.2 (ebenso 6.8.4
 und 5.8.3). `v6.8.3` ist nicht mehr die neueste: vor dem nächsten Push auf `6.8`
 dort in build.yml `--latest=false` eintragen.
 **6.10 auf `6.x`** (seit 31.12.2026, bis 01.01.2027 auf `main`): Neues kommt nur dorthin, nie auf `6.9`;
@@ -126,7 +127,7 @@ die 5.8.1 und 5.8.2 (`v5.8.1`, `v5.8.2`, derselbe Zweig) und die 5.9
 freigeben“): Zweig `6.7` = Stand der Freigabe, **eingefroren**.
 **6.7.1 ist freigegeben** (Entscheidung des Nutzers, 27.12.2026): ein Push
 auf `6.7` baut das Release `v6.7.1` neu, `v6.7` bleibt stehen; vorher dort
-in build.yml `--latest=false` eintragen, neueste ist `v6.9`.
+in build.yml `--latest=false` eintragen, neueste ist `v6.9.1`.
 Weitere Korrekturen daher auf `main` sammeln und erst auf Wort des Nutzers
 als 6.7.2 mit Testfassung per `cherry-pick -x` auf `6.7`; Neues kommt nur auf `main`. `v6.6.2` ist
 nicht mehr die neueste: vor dem nächsten Push auf `6.6` dort in build.yml
