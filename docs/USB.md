@@ -156,9 +156,15 @@ Wiederholrate. Maus über die vorhandenen `DH_MOUREG`/`DH_MOUEVENT`.
   Den Schreibschutz liest er mit MODE SENSE(6), Seite 3Fh, 192 Byte; mit
   4 Byte bleiben manche Brücken hängen. Hängt das Gerät auch dabei, wird es
   zurückgesetzt und nie wieder danach gefragt. Sektoren zu 4096 Byte gehen
-  nicht, das steht dann im Startprotokoll. Ob genau MODE SENSE die SSD
-  anhielt, ist nicht belegt: Nachgestellt ist es nur mit einem
-  nachgebildeten Gerät.
+  nicht, das steht dann im Startprotokoll.
+- **SSDs mit UAS** (6.10, 02.01.2027): Die gemeldete SSD (Brücke 2109:0715)
+  nahm schon den ersten Befehl nicht an (Befehl 12h, Schritt 1). Solche
+  Brücken haben zwei Fassungen der Schnittstelle, 0 Bulk-Only und 1 UAS.
+  USBD.SYS las nur Fassung 0 und verließ sich darauf, dass sie gilt. In einer
+  VM kann der Wirt das Laufwerk aber schon auf UAS gestellt haben. Jetzt
+  schickt USBD nach SET_CONFIGURATION ein SET_INTERFACE 0, wenn es mehrere
+  Fassungen gibt. In QEMU nachgestellt (`stumm.sh uas`); dass es bei der
+  SSD in Fusion daran liegt, ist eine Vermutung, der Test dort steht aus.
 - **Panik beim Start mit USB-Speicher** (6.10, 02.01.2027): Verschwand ein
   Stick oder eine SSD, während der Kernel die Laufwerke sucht, lief
   `hot_drop` über die Dateitabelle, die es noch nicht gab (#GP im Kernel,

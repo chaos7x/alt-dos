@@ -14,6 +14,8 @@ MACKE: gut      keine
        ms       bleibt an MODE SENSE immer haengen
        msstall  lehnt MODE SENSE mit STALL ab
        s4k      Sektoren zu 4096 Byte
+       uas      wie eine USB-3-SSD, die der Wirt einer VM auf UAS gestellt hat:
+                hoert auf Bulk-Only erst nach SET_INTERFACE 0
        weg=N    zieht sich nach dem N-ten Lesebefehl ab, ohne ihn zu beantworten
 Haengt es, hilft nur ein Reset des Anschlusses. Jeder Befehl kommt mit Zeit
 auf die Standardausgabe."""
@@ -24,6 +26,10 @@ MP=512
 DEV=struct.pack('<BBHBBBBHHHBBBB',18,1,0x200,0,0,0,64,0x1234,0x5678,0x100,0,0,0,1)
 CFG=struct.pack('<BBHBBBBB',9,2,32,1,1,0,0x80,50)+struct.pack('<BBBBBBBBB',9,4,0,0,2,8,6,0x50,0)+\
  struct.pack('<BBBBHB',7,5,0x81,2,MP,0)+struct.pack('<BBBBHB',7,5,2,2,MP,0)
+alt=0
+if bad=='uas':                          # Fassung 1: Protokoll 62h, vier Leitungen
+    alt=1; CFG=CFG[:2]+struct.pack('<H',69)+CFG[4:]+struct.pack('<BBBBBBBBB',9,4,0,1,4,8,6,0x62,0)+\
+     b''.join(struct.pack('<BBBBHB',7,5,e,2,MP,0) for e in (2,0x81,3,0x83))
 QUAL=struct.pack('<BBHBBBBBB',10,6,0x200,0,0,0,64,1,0)
 HD='<IIQ'; t0=time.time()
 def log(*a): print('%6.1f'%(time.time()-t0),*a,flush=True)
@@ -83,7 +89,7 @@ while 1:
     if t==0: plug()
     elif t==3: log('Reset'); reset()
     elif t in(6,7): send(8,i,bytes([0,b[0] if t==6 else 1]))
-    elif t==9: send(11,i,bytes([0,b[0],b[1]]))
+    elif t==9: alt=b[1]; log('SET_INTERFACE',b[0],alt); send(11,i,bytes([0,b[0],b[1]]))
     elif t==10: send(11,i,bytes([0,b[0],0]))
     elif t==21:
         n=[p for p in rq_in if p[0]==i]
@@ -103,7 +109,7 @@ while 1:
         ep,st,ln,sid=struct.unpack('<BBHI',b[:8]); ln+=struct.unpack('<H',b[8:10])[0]<<16; d=b[10:]
         if gone: continue
         if ep&0x80: rq_in.append((i,ep,ln,sid))
-        elif bad=='taub' or hang: hang=True; log('nimmt nichts'); continue
+        elif bad=='taub' or hang or alt: hang=True; log('nimmt nichts'); continue
         else:
             if want:
                 out+=d
