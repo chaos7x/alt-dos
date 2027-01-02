@@ -37,7 +37,13 @@ und P3B-F (Start, Kopieren, CHKDSK, DOOM 1.9 mit Ton, DOS-Grafik im Fenster mit 
 ReelMagic, Medienplayer), Setup von acht Disketten auf FAT und von CD auf HPFS (QEMU),
 Aktualisieren von CD (VMware Fusion): kein Fehler. Dazu in QEMU ohne Abweichung: 21
 Reihen Win16 und 11 Reihen Win32 gegen die Sollwerte, OS/2-Schicht, CMD, DOS-Box,
-Grafik im Fenster, Tasks und Sitzungen. Vorgesehen: `docs/FAHRPLAN.md` „6.10“. Schon auf `main`:
+Grafik im Fenster, Tasks und Sitzungen. Zweiter Teil am 02.01.2027: Netz und
+Netzlaufwerke (auch verschlüsselt, mit Trennung), USB-Sticks an allen vier
+Host-Treibern, alle Plattencontroller der VMs mit eingestreuten Fehlern, Zubehör und
+Hilfe (QEMU); Grafiktreiber MGA, S3, S3VIRGE, CIRRUS, MACH64 und W32 (86Box P3B-F,
+Bilder gleich); Win16, Win32, OS/2, DOS-Box, Oberfläche und Netz in Nephrite, das
+Segmentgrenzen prüft. Einziger Fund: abgeschnittener Text im Suchdialog der Kartei
+(behoben). Vorgesehen: `docs/FAHRPLAN.md` „6.10“. Schon auf `main`:
 - Freie Maus unter VMware, QEMU und Proxmox (`docs/TREIBER.md` „Freie Maus“;
   geprüft in QEMU, nicht in VMware).
 - `DosGetModName(0, b)` nennt auch FX-Programmen ihren eigenen Pfad.

@@ -54,6 +54,7 @@ sind unverändert übernommen bis auf die Stellen, die im Dateikopf als
   Zeichnungen aus `tools/mkicons.py` (`REVERSI`, `WINMINE`, `CARDFILE`);
   `rc/winemine.ico` ist entfallen (WINMINE.EXE 84 -> 17 KB).
 
+- 02.01.2027: Kartei, Dialog „Suchen“: Beschriftung breiter, „nach:“ war abgeschnitten.
 - 31.12.2026 (Durchsicht): Kartei fragt beim Herunterfahren nach dem
   Speichern, verliert bei Speichermangel keinen Text, sucht auch in
   gerade Getipptem; Paintbrush löscht beim Ausschneiden nur nach

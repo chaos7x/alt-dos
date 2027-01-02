@@ -57,7 +57,7 @@ os.utime(d + 'V/Langer Dateiname 00.txt', (1783944000,) * 2)     # 13.07.2026 12
 C
 chmod -R a+rwX "$S/d" "$S/m"
 smbd -F -s "$S/smb.conf" >/dev/null 2>&1 & B=$!
-python3 -I "$(dirname "$0")/schnitt.py" $IP:445 $Q ${SCHNITT:-0} > "$S/schnitt.txt" & G=$!
+python3 -I "$T/schnitt.py" $IP:445 $Q ${SCHNITT:-0} > "$S/schnitt.txt" & G=$!
 trap 'kill $B $G 2>/dev/null; wait 2>/dev/null; umount "$S/k"' EXIT
 KN=RTL8139 KQ=rtl8139; [ "$KARTE" = ne2000 ] && { KN=NE2000; KQ=ne2k_isa,iobase=0x300,irq=10; }
 mtype -i $P ::/CONFIG.SYS | tr -d '\r' | sed "s/^REM DEVICE=$KN.SYS.*/DEVICE=$KN.SYS/;s!^REM DEVICE=TCPIP.SYS.*!DEVICE=TCPIP.SYS!;s/^DEVICE=SB16.SYS/REM X/;s/\$/\r/" > "$S/config.sys"

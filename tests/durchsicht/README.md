@@ -159,6 +159,21 @@ aus wie ein Hänger, `bild.png` zeigt es. Beim ersten Start ist das CMOS leer:
 `lauf.sh` drückt beim P3B-F F1 und speichert beim 386 das Setup. Wer das
 Verzeichnis `nvr` eines Laufs aufhebt und mit `NVR=` angibt, spart das.
 
+## Segmentgrenzen: Nephrite statt QEMU
+
+QEMU prüft keine Segmentgrenzen, der QEMU-Ableger Nephrite
+(github.com/Nephrite-Project/nephrite, GPL) schon. Bauen: `configure
+--target-list=i386-softmmu --disable-docs --enable-slirp`, dann `ninja
+nephrite-system-i386` (rund zwei Minuten). Die Skripte nehmen ihn, wenn vorn im
+`PATH` ein ausführbares `qemu-system-i386` liegt mit
+
+    #!/bin/bash
+    exec /pfad/nephrite-system-i386 -global VGA.dispi-io=off -vga std "$@"
+
+Ohne `dispi-io=off` liest sein Video-BIOS Ports der Karte oberhalb von C000h, die
+eine DOS-Box nicht bekommt: CGA-Grafik im Vollbild bricht dann mit #GP ab. Das
+ist eine Eigenheit von Nephrite, QEMU nimmt 1CEh/1CFh.
+
 ## Die Win16-Schicht gegen echtes Windows 3.1
 
 Was richtig ist, sagt hier nicht AT-DOS, sondern Windows. Die Testreihe
