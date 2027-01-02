@@ -1848,6 +1848,7 @@ static void thread_end(int t)
     task[t].proc = (unsigned char)t;
 }
 
+int __far kf_dying(int t);              /* k2misc.c                      */
 static void task_end(int t)
 {
     unsigned idx;
@@ -1857,6 +1858,8 @@ static void task_end(int t)
         thread_end(t);
         return;
     }
+    if (kf_dying(t))                        /* wird schon abgebaut       */
+        return;
     for (i = 0; i < NTASK; i++)             /* Prozess: erst seine Threads */
         if (i != t && task[i].state != T_FREE && task[i].proc == (unsigned char)t)
             thread_end(i);
@@ -1915,6 +1918,7 @@ static void task_end(int t)
         } else if (task[i].parent == t)
             task[i].parent = -1;
     task[t].state = T_FREE;
+    task[t].kill_req = 0;
     vio_task_end(s, t);                     /* Vollbild zuruecknehmen   */
     if (task[t].v86) {                      /* Text der Box stehen lassen */
         v86_replay(p >= 0 && task[p].session == s && !task[p].bg ? s : -1);
@@ -2376,7 +2380,7 @@ static void locks_task_end(int t)       /* Sicherheitsnetz              */
     for (i = 0; i <= NE_DL; i++)
         if (dl_owner[i] == t + 1)
             dl_owner[i] = 0;
-    task[t].vkey = task[t].eakey = task[t].wait_k = task[t].may_rel = task[t].kill_req = 0;
+    task[t].vkey = task[t].eakey = task[t].wait_k = task[t].may_rel = 0;
     ne_hreset(t);                               /* SEG_INTHND/NPHND/XCPTHND */
     task[t].lock_depth = 0;
 }
@@ -2465,7 +2469,7 @@ static void kill_pending(void)
         return;
     kill_any = 0;
     for (t = 0; t < task_top; t++)
-        if (task[t].state != T_FREE && task[t].kill_req) {
+        if (task[t].state != T_FREE && task[t].kill_req == 1) {
             klock = current;
             klock_depth = 1;
             ctx_take(-2);
@@ -3566,7 +3570,7 @@ unsigned fapi_dispatch(unsigned fn, unsigned usel, unsigned a1, unsigned a2)
     /* PROC_KILL kam mitten im Aufruf: jetzt selbst gehen. kill_pending wartet,
        bis im ganzen System niemand in einer Plattenoperation steht - lasen
        mehrere vom Netzlaufwerk, kam dieser Moment nie (31.12.2026)      */
-    if (task[PR(current)].kill_req)
+    if (task[PR(current)].kill_req == 1)
         cur_kill();
     if (task[current].susp) {           /* THREAD_SUSPREQ kam im Aufruf  */
         task[current].susp = 0;
@@ -4056,7 +4060,7 @@ static unsigned fapi_inner(unsigned fn, unsigned usel, unsigned a1, unsigned a2,
         if (proc_prot(t))
             return FAPI_ERR_DENIED;
         if (pin_op(t, current)) {               /* mitten in einer Platten- */
-            task[t].kill_req = 1;       /* operation: danach       */
+            task[t].kill_req |= 1;      /* operation: danach       */
             kill_any = 1;
             return 0;
         }

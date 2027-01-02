@@ -360,6 +360,24 @@ unsigned long __far box_pages(void)
     return n;
 }
 
+/* task_end beginnt, t abzubauen (1 = tut es schon). Wird ein anderer beendet,
+   darf er ab hier nicht mehr laufen: seine Segmente gehen zuerst, und das
+   Schliessen seiner Dateien wartet auf Platte oder Netz. Er kam sonst aus
+   einem DosSleep o. ae. in ein freies Codesegment zurueck - #GP im RETF des
+   Kernels, Panik (THUMB.EXE, 02.01.2027; tests/durchsicht/kern/abbau.sh) */
+int __far kf_dying(int t)
+{
+    int i;
+    if (task[t].kill_req & 2)
+        return 1;
+    task[t].kill_req = 2;
+    if (t != current)
+        for (i = 0; i < NTASK; i++)
+            if (i != current && task[i].state != T_FREE && PR(i) == t)
+                task[i].state = T_SUSP;
+    return 0;
+}
+
 /* MEM /C: Speicher eines Programms aus seiner LDT, einer DOS-Box aus ihren
    Seiten - Tabellen, XMS, EMS und DPMI dabei, Ausgelagertes nicht
    (PROC_INFO3) */
@@ -628,4 +646,3 @@ void __far list_drives(int fd_ok, int boot_session)
         kf_vio_kputs(boot_session, msg);
     }
 }
-

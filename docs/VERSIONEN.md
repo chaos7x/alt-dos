@@ -43,7 +43,9 @@ Host-Treibern, alle Plattencontroller der VMs mit eingestreuten Fehlern, Zubehö
 Hilfe (QEMU); Grafiktreiber MGA, S3, S3VIRGE, CIRRUS, MACH64 und W32 (86Box P3B-F,
 Bilder gleich); Win16, Win32, OS/2, DOS-Box, Oberfläche und Netz in Nephrite, das
 Segmentgrenzen prüft. Einziger Fund: abgeschnittener Text im Suchdialog der Kartei
-(behoben). Vorgesehen: `docs/FAHRPLAN.md` „6.10“. Schon auf `main`:
+(behoben). Aus dem Alltag in VMware Fusion kam ein Kernel-Halt beim Beenden eines
+Programms, dessen Dateien noch zu schließen waren (behoben, `docs/FAPI-IPC.md`
+„Ende“). Vorgesehen: `docs/FAHRPLAN.md` „6.10“. Schon auf `main`:
 - Freie Maus unter VMware, QEMU und Proxmox (`docs/TREIBER.md` „Freie Maus“;
   geprüft in QEMU, nicht in VMware).
 - `DosGetModName(0, b)` nennt auch FX-Programmen ihren eigenen Pfad.
