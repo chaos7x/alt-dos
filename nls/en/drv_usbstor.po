@@ -1,8 +1,23 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # drivers/usbstor.c, Englisch (docs/MEHRSPRACHIG.md)
 
-msgid "USB-Speicher"
-msgstr "USB storage"
+msgid "ohne Namen"
+msgstr "no name"
+
+msgid " antwortet nicht (Befehl "
+msgstr " does not answer (cmd "
+
+msgid "h, Schritt "
+msgstr "h, step "
+
+msgid "), ausgelassen\n"
+msgstr "), skipped\n"
+
+msgid ": Sektoren zu "
+msgstr ": sectors of "
+
+msgid " Byte gehen nicht\n"
+msgstr " bytes: no good\n"
 
 msgid "  USB-Speicher "
 msgstr "  USB storage "

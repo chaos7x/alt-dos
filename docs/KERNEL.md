@@ -133,6 +133,13 @@ nur noch mit Regeln und Verweisen). Text unverändert, Reihenfolge wie dort.
   laufwerk nicht sauber war oder AUTOCHK.LST eine Prüfung nennt
   (`conv_pending` 2). Auch auf `6.3` und `5.x` (dort `chk_pending`,
   23.11.2026, in QEMU geprüft).
+  Seit 02.01.2027 läuft `pn_boot` gleich nach der Suche des Startlaufwerks
+  und damit vor den USB-Sticks. Vorher gab es für eine Panik beim Einhängen
+  eines Sticks noch kein `PANIC.DAT`, es blieb nur der Speicher, und in
+  VMware Fusion kam danach kein `PANIC.LOG`. QEMU, erzwungene Panik an
+  dieser Stelle: mit gelöschtem Speicher alt kein Protokoll, neu ja; nach
+  einem Warmstart beide. Eine Panik noch in der CONFIG.SYS (Treiber) hat
+  weiter nur den Weg über den Speicher.
 
 - PROCFS (Vorschlag von mir als Hilfe bei der Fehlersuche, vom Nutzer
   gewünscht, 23.11.2026): `kernel/procfs.c` (seit 25.11.2026 Segment
