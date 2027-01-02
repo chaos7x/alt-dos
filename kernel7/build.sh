@@ -125,6 +125,20 @@ fapi() {                                        # Name, Schalter, Quellen
     cp $B/$n.elf $B/$n.sym                      # mit Namen, fuer den Debugger
     ${P}strip -s $B/$n.elf
 }
+# Medien: Bibliothek der 6.x (apps/medlib.h), Dateileser (codec/rd/) und der Lader fuer
+# die Dekoder *.COD. Gelinkt wird nur, was ein Programm davon braucht
+mkdir -p $B/med
+MF="$FF -include fapi32.h -Ifapi -Iprog -funsigned-char -Wno-all -Wno-extra"
+L=
+for f in medlib medmidi medcd codreg; do
+    ${P}gcc $MF -c ../apps/$f.c -o $B/med/$f.o; L="$L $B/med/$f.o"
+done
+for f in ../codec/rd/*.c; do
+    n=$(basename $f .c)
+    ${P}gcc $MF -include fapi/med32.h -DRDRENTRY=rdr_$n -c $f -o $B/med/rd_$n.o; L="$L $B/med/rd_$n.o"
+done
+${P}gcc $FF -Ifapi -Iprog -c fapi/media.c -o $B/med/media.o
+rm -f $B/libmed32.a; ${P}ar rcs $B/libmed32.a $L $B/med/media.o
 # Fenster der FAPI32 (gui/): dieselbe Schnittstelle wie apps/atgui.h
 L=
 for f in base core print draw bitmap menu ctl edit list mdi dlg misc pcm sound midi avi mci setting filedlg font fontdlg help helpreq helpsrv journal; do
@@ -161,6 +175,7 @@ fapi hallo "-include fapi32.h" prog/hallo.c
 fapi ctltest "-include fapi32.h -Igui" prog/ctltest.c -L$B -lgui32
 fapi prntest "-include fapi32.h -Igui" prog/prntest.c -L$B -lgui32
 fapi mcitest "-include fapi32.h -Igui" prog/mcitest.c -L$B -lgui32
+fapi medtest "-include fapi32.h -funsigned-char -Wno-all -Wno-extra" ../tests/codec/medtest.c ../apps/util.c -L$B -lmed32
 fapi progman "-include atver.h -I$B" prog/progman.c prog/grpfile.c prog/run.c prog/uifile.c prog/ui.c prog/dsp.c -L$B -lgui32
 fapi notepad "-include atver.h -I$B" prog/notepad.c prog/uifile.c prog/ui.c prog/dsp.c -L$B -lgui32
 WFWARN="-Wno-all -Wno-extra"           # nicht unser Stil, Typfehler meldet GCC trotzdem

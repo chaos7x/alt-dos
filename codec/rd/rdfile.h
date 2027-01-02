@@ -59,6 +59,30 @@ static u32 fsize(S *s)
     return s->f.zh ? 0xFFFF0000UL : s->f.zl;
 }
 #define rdcopy(d, q, n) memcpy(d, q, n)
+#elif defined(FAPI32)                   /* 7.x: mit 64-Bit-Stelle            */
+static unsigned rdraw(S *s, u32 pos, void *p, unsigned n)
+{
+    u32 a = s->f.bl + pos, t = 0;
+    int k;
+    if (pos >= FEND)
+        return 0;
+    if (s->f.pace)
+        t = DosQTicks();
+    k = nk5(NK_READ, s->f.h, (u32)p, n, a, s->f.bh + (a < pos));
+    if (s->f.pace && (t = DosQTicks() - t) != 0)
+        DosSleep((t > 50 ? 50 : t) * 10 * s->f.pace);
+    return k < 0 ? 0 : (unsigned)k;
+}
+static u32 fsize(S *s)
+{
+    struct nk_fileinfo i;
+    if (nk2(NK_FILEINFO, s->f.h, &i))
+        return 0;
+    s->f.zl = i.size_lo;
+    s->f.zh = i.size_hi;
+    return s->f.zh ? 0xFFFF0000UL : s->f.zl;
+}
+#define rdcopy(d, q, n) memcpy(d, q, n)
 #else
 static unsigned far_(unsigned fn, unsigned sel, unsigned a1, unsigned a2, unsigned a3);
 #pragma aux far_ = "push ds" "mov ds,si" \

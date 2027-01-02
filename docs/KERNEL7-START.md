@@ -2148,6 +2148,27 @@ an der MPU-401 (Sound Blaster 16), über ihren Interrupt.
 beides nicht. Es fehlen VIA AC'97 und
 virtio-sound. Nach Esc spielt die Karte bis zu 160 ms weiter.
 
+## Medien-Bibliothek
+
+Seit 02.01.2027 läuft die Medien-Bibliothek der 6.10 auch hier, aus denselben Quellen
+(`apps/medlib.c`, `codreg.c`, `medmidi.c`, `medcd.c`, `codec/rd/`), als `libmed32.a` zum Linken
+(`docs/MEDIEN.md`). Der Unterschied steckt in `kernel7/fapi/media.c` und `med32.h`:
+
+- **Dekoder** sind unverändert die Dateien `*.COD` der 6.x aus `\DOS\SYSTEM`. Sie sind auf eine feste
+  Adresse gelinkt; damit mehrere zugleich gehen, bekommt jeder zwei Deskriptoren der LDT, deren
+  Basis vor ihm liegt. Diese reichen über 4 GB, der Dekoder zeichnet deshalb gleich in das Bild des
+  Programms. In der 6.x liegt dazwischen eine Kopie.
+- **Dateileser** sind eingebunden statt nachgeladen, übersetzt mit GCC. Die Namen in `CODECS.INI` (`MP4.RDR` …)
+  bleiben; ein fremder Leser geht so nicht. Dateien über 4 GB liest `NK_READ` mit 64-Bit-Stelle.
+- **Uhr**: Der Kernel nennt auf den Wert genau, was noch nicht zu hören war (`AudLeft`), die 6.x muss schätzen.
+- **Threads** haben feste Vorränge: Karte vor Bild, Leser und Ton, der vorausarbeitende Dekoder dahinter.
+- **Speicher**: höchstens drei Viertel des freien für einen Dekoder; belegt wird erst beim Zugriff.
+
+Geprüft in QEMU mit `kernel7/medlibtest.py` (braucht `ffmpeg` und die Blöcke aus `codec/build.sh`): MPEG-1, DivX 3,
+Cinepak, MPEG-4, VP8, VP9, MPEG-2 mit 1280 × 720, FLAC und MP3; jedes Bild gleich auf jedem Weg, Sprünge,
+Ende, Ton in der Aufnahme, auch mit `-cpu 486` und 16 MB. Noch ohne Programm: Film im Fenster und Medienplayer sind
+der nächste Schritt, ebenso die Dekoder auf Platte und Setup-CD.
+
 ## Audio-CDs und Medienwiedergabe
 
 Auftrag des Nutzers, 28.12.2026. `CDPLAYER`, `MEDIA`, `CDPLAY` und `EJECT` sind die Programme

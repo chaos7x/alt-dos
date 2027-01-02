@@ -75,6 +75,17 @@ static unsigned rd(S *s, u32 pos, void *p, unsigned n)
     return k < 0 ? 0 : (unsigned)k;
 }
 static u32 fsize(S *s) { return (u32)lseek(s->h, 0, SEEK_END); }
+#elif defined(FAPI32)                   /* 7.x                               */
+static unsigned rd(S *s, u32 pos, void *p, unsigned n)
+{
+    int k = pos >= s->end ? 0 : nk5(NK_READ, s->h, (u32)p, n, pos, 0);
+    return k < 0 ? 0 : (unsigned)k;
+}
+static u32 fsize(S *s)
+{
+    struct nk_fileinfo i;
+    return nk2(NK_FILEINFO, s->h, &i) ? 0 : i.size_hi ? 0xFFFFFFFFUL : i.size_lo;
+}
 #else
 /* FAPI-Aufruf mit DS = sel: die DLL hat kein eigenes Datensegment */
 static unsigned far_(unsigned fn, unsigned sel, unsigned a1, unsigned a2, unsigned a3);
@@ -1313,7 +1324,7 @@ static int r_open(S *s, struct rdr_req RD_FAR *r)
     }
     return rc;
 }
-#ifndef __linux__
+#ifndef __GNUC__
 short __far __pascal __export RDRENTRY(struct rdr_req __far *r)
 #else
 short RDRENTRY(struct rdr_req *r)

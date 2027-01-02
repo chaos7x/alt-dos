@@ -24,24 +24,42 @@ enum { T_READ, T_VIDEO, T_AUDIO, T_CARD, T_DEC };      /* Reihenfolge wie md.liv
 
 #define VREQ(m) ((struct codec_vreq __far *)(m)->va.req)
 
+#ifdef FAPI32                           /* 7.x                               */
+#include "med32.h"
+#else
+#define MD_BARRIER()
 static void seg_copy(unsigned ds, unsigned si, unsigned es, unsigned di, unsigned n);
 #pragma aux seg_copy = "push ds" "mov ds,ax" "mov es,dx" "cld" "shr cx,1" "rep movsw" \
     "adc cx,cx" "rep movsb" "pop ds" \
     __parm [__ax] [__si] [__dx] [__di] [__cx] __modify [__es __si __di __cx];
+#endif
 
 /* Wer einen Film mit Ton offen hat, haelt dieses gemeinsame Segment: die
    Vorschau nimmt sich dann vom Laufwerk hoechstens ein Viertel der Zeit, sonst
    reicht ein Netzlaufwerk nicht fuer beide und der Ton setzt aus */
+#ifndef FAPI32
 static const char runname[] = "\\SHAREMEM\\MEDLIB.RUN";
+static unsigned med_mark(void)          /* 0 = ging nicht                    */
+{
+    unsigned s = DosAllocShrSeg(16, runname);
+    if (FAPI_FAILED(s))                 /* noch ein Film ist offen           */
+        s = DosGetShrSeg(runname);
+    return FAPI_FAILED(s) ? 0 : s;
+}
+#define med_unmark(s) DosFreeSeg(s)
+static int med_marked(void)
+{
+    unsigned s = DosGetShrSeg(runname);
+    if (FAPI_FAILED(s))
+        return 0;
+    DosFreeSeg(s);
+    return 1;
+}
+#endif
 static int rcall(struct md *m, unsigned fn)
 {
-    unsigned s;
-    if (m->nearkey) {
-        s = DosGetShrSeg(runname);
-        m->rq.pace = FAPI_FAILED(s) ? 0 : 3;
-        if (m->rq.pace)
-            DosFreeSeg(s);
-    }
+    if (m->nearkey)
+        m->rq.pace = med_marked() ? 3 : 0;
     m->rq.fn = fn;
     return m->rd.fn((struct rdr_req __far *)&m->rq);
 }
@@ -110,6 +128,16 @@ int md_tcframe(struct md *m, const char *s, unsigned long *frame)
 /* Ton: was die Karte gespielt hat, in ms ab base */
 static unsigned long where(struct md *m)
 {
+#ifdef FAPI32                           /* der Kernel weiss es genau         */
+    unsigned long v = m->put, l, r = m->lrate;
+    if (r) {
+        l = AudLeft();
+        v = m->ms0 + (v > l ? muldiv(v - l, 1000, r) : 0);
+        if (v > m->heardms)               /* beides aendert sich nebenher: nie */
+            m->heardms = v;               /* zurueck                           */
+    }
+    return m->base + m->heardms;
+#else
     unsigned long p, q;
     long l;
     do {                                /* zwei Worte: der Schreiber kann
@@ -121,6 +149,7 @@ static unsigned long where(struct md *m)
     q = muldiv(q, m->lrate, 100);
     q = l > (long)q ? muldiv(l - q, 1000, m->lrate) : 0;
     return m->base + (p > q ? p - q : 0);
+#endif
 }
 static unsigned long now(struct md *m)
 {
@@ -224,14 +253,22 @@ struct md *md_booted(void)
 }
 int md_start(struct md *m, unsigned t, void (*fn)(void), void *sp)
 {
+#ifdef FAPI32
+    static const unsigned char prio[] = { 10, 11, 9, 13, 7 };   /* normal: 8 */
+#else
     m->th[t].ip = (unsigned)fn;
     m->th[t].cs = m->th[t].ss = m->th[t].ds = 0;
     m->th[t].sp = (unsigned)sp;
+#endif
     m->live[t] = 1;
     while (boot)                        /* ein anderer Film startet gerade   */
         DosSleep(1);
     boot = m;
+#ifdef FAPI32
+    if (!med_thread(fn, sp, prio[t])) {
+#else
     if (FAPI_FAILED(DosCreateThread(&m->th[t]))) {
+#endif
         boot = 0;
         m->live[t] = 0;
         m->err = CB_NOMEM;
@@ -244,6 +281,9 @@ int md_start(struct md *m, unsigned t, void (*fn)(void), void *sp)
 /* Leser und Ton rechnen wenig, duerfen aber nicht auf das Bild warten */
 void md_prty(unsigned cls, int delta)
 {
+#ifdef FAPI32                           /* steht schon in md_start           */
+    (void)cls, (void)delta;
+#else
     struct fapi_prty pr;
     pr.scope = PRTYS_THREAD;
     pr.cls = (unsigned char)cls;
@@ -251,11 +291,16 @@ void md_prty(unsigned cls, int delta)
     pr.rsv = 0;
     pr.id = 0xFFFF;
     DosSetPrty(&pr);
+#endif
 }
 void md_leave(struct md *m, unsigned t)
 {
+#ifdef FAPI32
+    med_end(&m->live[t]);
+#else
     m->live[t] = 0;
     DosExitThread(0);
+#endif
 }
 
 static void reader(void)
@@ -317,7 +362,7 @@ static void reader(void)
 static unsigned vcall(struct md *m, unsigned fn)
 {
     VREQ(m)->size = sizeof(struct codec_vreq);
-    VREQ(m)->work = m->va.work;
+    VREQ(m)->work = (cod_ptr)m->va.work;
     return cbx_run(&m->va, fn);
 }
 /* Der Bildvorrat ist fast voll und der Ton geht aus: Die Dekodierung kommt
@@ -373,7 +418,7 @@ static int feed(struct md *m, unsigned *part)
         q->pts.lo = p->pts;
     }
     q->pts.hi = q->pts.lo & 0x80000000UL ? 0xFFFFFFFFUL : 0;    /* vor dem Anfang */
-    q->in = m->va.in;
+    q->in = (cod_ptr)m->va.in;
     q->inlen = n;
     vcall(m, CX_VFEED);
     if (q->used || !n)
@@ -406,11 +451,18 @@ static void draw(struct md *m, unsigned b)
         q->rows = k;
         q->dpitch = m->pic.pitch;
         q->dfmt = m->pic.fmt;
+#ifdef FAPI32                           /* gleich an Ort und Stelle          */
+        q->out = (cod_ptr)cbx_ptr(&m->va, m->pic.sel[b * m->pic.nseg + s]);
+        q->outlen = k * m->pic.pitch;
+#else
         q->out = m->va.pcm;
         q->outlen = 0x10000UL;
+#endif
         if (vcall(m, CX_VDRAW) != CR_OK)
             return;
+#ifndef FAPI32
         seg_copy(m->va.pcmsel, 0, m->pic.sel[b * m->pic.nseg + s], 0, k * m->pic.pitch);
+#endif
     }
 }
 /* Zeigen, sobald es Zeit ist: eigener Thread, damit ein Bild, an dem der Dekoder
@@ -560,6 +612,73 @@ static void decode(void)
    Dekoder liefert, ist oft viel kuerzer als outmax (PCM mit 96 kHz) */
 #define RNEXT(i) ((unsigned char)(((i) + 1) & (MD_NRING - 1)))
 
+#ifdef FAPI32
+/* Der Kernel sagt, wie viel noch nicht zu hoeren war; zu schaetzen ist nichts. put
+   zaehlt Werte je Kanal seit AudOpen, ms0 die Zeit davor */
+static void card(void)
+{
+    struct md *m = md_booted();
+    struct fapi_audfmt cur;
+    unsigned k, n, o, on = 0, dry = 0, gone = 0;
+    cur.rate = 0;
+    while (!m->halt && !m->halta && !gone) {
+        if (m->rhead == m->rtail) {
+            if (m->rend)
+                break;
+            if (on && !dry && !AudLeft()) {
+                dry = 1;
+                m->gaps++;
+            }
+            DosSleep(10);
+            continue;
+        }
+        k = m->rtail;
+        if (!on || m->rfmt[k].rate != cur.rate || m->rfmt[k].channels != cur.channels) {
+            if (on) {
+                AudDrain();
+                m->heardms = m->ms0 += muldiv(m->put, 1000, cur.rate);
+                m->lrate = 0;
+                AudClose();
+            }
+            cur.rate = m->rfmt[k].rate;
+            cur.channels = m->rfmt[k].channels;
+            cur.bits = 16 | AUD_NOWAIT;
+            on = !FAPI_FAILED(AudOpen(&cur));
+            m->put = 0;
+            if (!on) {
+                gone = 1;               /* belegt oder Format unmoeglich     */
+                break;
+            }
+            m->lrate = cur.rate;
+        }
+        dry = 0;
+        for (o = 0; o < m->rlen[k] && !m->halt && !m->halta; o += n) {
+            n = AudWrite(MK_FP(m->aa.pcmsel, m->roff[k] + o), m->rlen[k] - o);
+            if (FAPI_FAILED(n)) {
+                gone = 1;
+                break;
+            }
+            m->put += n >> cur.channels;
+            if (n)
+                m->sound = 1;
+            else
+                DosSleep(10);           /* voll                              */
+        }
+        m->rtail = RNEXT(m->rtail);
+    }
+    if (on && !m->halt && !m->halta && !gone)
+        AudDrain();
+    m->played = where(m) - m->base;
+    sysclock(m, m->base + m->played);   /* weiter nach der Uhr des Rechners  */
+    m->aend = 1;
+    m->lrate = 0;
+    if (on)
+        AudClose();
+    if (gone)
+        m->err = MDE_NOAUD;
+    md_leave(m, T_CARD);
+}
+#else
 /* oeffnet die Karte selbst (sie gehoert dem Thread) */
 static void card(void)
 {
@@ -653,6 +772,8 @@ static void card(void)
     m->aend = 1;
     md_leave(m, T_CARD);
 }
+#endif
+#define RTOP(n) ((unsigned short)(0U - (n)))    /* letzte Stelle fuer n Byte */
 /* Platz fuer ein Stueck bis outmax? stellt rpos um */
 static int ring_room(struct md *m)
 {
@@ -660,13 +781,13 @@ static int ring_room(struct md *m)
     if (RNEXT(m->rhead) == m->rtail)
         return 0;
     if (m->rhead == m->rtail) {         /* leer                              */
-        if (m->rpos > 0U - n)
+        if (m->rpos > RTOP(n))
             m->rpos = 0;
         return 1;
     }
     t = m->roff[m->rtail];
     if (m->rpos > t) {
-        if (m->rpos <= 0U - n)
+        if (m->rpos <= RTOP(n))
             return 1;
         if (n > t)
             return 0;
@@ -683,6 +804,7 @@ static void ring_put(struct md *m, unsigned n, unsigned rate, unsigned chans)
     m->rfmt[w].rate = rate;
     m->rfmt[w].channels = (unsigned char)chans;
     m->rpos += (n + 15) & ~15U;         /* 0: genau am Ende, gleich neu      */
+    MD_BARRIER();
     m->rhead = RNEXT(w);
 }
 /* warten, bis das naechste Stueck hineinpasst; ist der Ring das erste Mal
@@ -719,7 +841,7 @@ static void silence(struct md *m, unsigned long d, unsigned n, unsigned rate, un
         d -= i;
         i <<= k;
         for (j = 0; j < i; j += 2)
-            *(unsigned __far *)MK_FP(m->aa.pcmsel, m->rpos + j) = 0;
+            *(unsigned short __far *)MK_FP(m->aa.pcmsel, m->rpos + j) = 0;
         ring_put(m, i, rate, k);
     }
     if (ring_wait(m, run))
@@ -780,10 +902,10 @@ static void audio(void)
             m->rpos = 0;
         else if (!ring_wait(m, &run))
             break;
-        q->work = m->aa.work;
-        q->in = m->aa.in + off;
+        q->work = (cod_ptr)m->aa.work;
+        q->in = (cod_ptr)(m->aa.in + off);
         q->inlen = have;
-        q->out = m->aa.pcm + m->rpos;
+        q->out = (cod_ptr)(m->aa.pcm + m->rpos);
         q->opt = eof ? CD_LAST : packet ? more : 0;
         t = DosQTicks();
         rc = cbx_run(&m->aa, CX_DECODE);
@@ -911,6 +1033,9 @@ static unsigned run(struct md *m, unsigned long frame, unsigned long ms, int pla
     m->rpos = m->lrate = 0;
     m->played = 0;
     m->left = 0;
+#ifdef FAPI32
+    m->put = m->heardms = m->ms0 = 0;
+#endif
     m->vend = !m->hasv;
     m->pin = m->pout = m->vdone = 0;
     m->pb0 = m->hasv ? (unsigned char)((m->pic.cur + 1) % m->pic.nbuf) : 0;
@@ -1031,6 +1156,11 @@ unsigned md_poll(struct md *m)
 }
 
 /* ---- Oeffnen und Schliessen ---------------------------------------------- */
+#ifdef FAPI32
+#define MD_PICSEG(n) DosAllocMem(n)
+#else
+#define MD_PICSEG(n) DosAllocShrSeg(n, 0)
+#endif
 static void pic_free(struct md *m)
 {
     unsigned s;
@@ -1058,7 +1188,11 @@ static unsigned pic_new(struct md *m)
     }
     for (;;) {
         m->pic.pitch = (w * ((m->fmt + 7) >> 3) + 3) & ~3U;
+#ifdef FAPI32                           /* hoechstens ein Stueck je Bild     */
+        m->pic.rps = h;
+#else
         m->pic.rps = 0xFFFFU / m->pic.pitch;
+#endif
         if (m->pic.rps > h)
             m->pic.rps = h;
         m->pic.nseg = (h + m->pic.rps - 1) / m->pic.rps;
@@ -1076,7 +1210,7 @@ static unsigned pic_new(struct md *m)
     for (b = 0; b < m->pic.nbuf; b++)
         for (s = y = 0; s < m->pic.nseg; s++, y += m->pic.rps) {
             k = h - y > m->pic.rps ? m->pic.rps : h - y;
-            k = DosAllocShrSeg(k * m->pic.pitch, 0);
+            k = MD_PICSEG(k * m->pic.pitch);
             if (FAPI_FAILED(k)) {
                 pic_free(m);
                 return CB_NOMEM;
@@ -1115,7 +1249,7 @@ void md_close(struct md *m)
     q_free(&m->aq);
     pic_free(m);
     if (m->run)
-        DosFreeSeg(m->run);
+        med_unmark(m->run);
     m->run = 0;
     if (m->tmp)
         DosFreeSeg(m->tmp);
@@ -1174,8 +1308,8 @@ again:
             else {
                 q = (struct codec_vreq __far *)c->req;
                 q->size = sizeof(*q);
-                q->work = c->work;
-                q->in = c->in;
+                q->work = (cod_ptr)c->work;
+                q->in = (cod_ptr)c->in;
                 q->inlen = m->rq.len;
                 q->format = t->format;
                 q->dur.lo = t->dur ? t->dur : 1;
@@ -1278,7 +1412,7 @@ static unsigned vsize(struct md *m)
         rcall(m, RD_NEXT);
         q->inlen = m->rq.len > m->va.inlen ? m->va.inlen : m->rq.len;
         seg_copy(m->tmp, 0, m->va.insel, 0, (unsigned)q->inlen);
-        q->in = m->va.in;
+        q->in = (cod_ptr)m->va.in;
         q->opt = m->rq.pflags;
         q->pts = m->rq.pts;
         vcall(m, CX_VFEED);
@@ -1391,14 +1525,8 @@ unsigned md_open(struct md *m, const char *path)
         m->total = m->frames ? md_fms(m, m->frames) : 0;
     } else
         m->total = m->at.rate && m->at.total.lo ? muldiv(m->at.total.lo, 1000, m->at.rate) : 0;
-    if (!m->mute && m->hasv) {
-        m->run = DosAllocShrSeg(16, runname);
-        if (FAPI_FAILED(m->run)) {      /* noch ein Film ist offen           */
-            m->run = DosGetShrSeg(runname);
-            if (FAPI_FAILED(m->run))
-                m->run = 0;
-        }
-    }
+    if (!m->mute && m->hasv)
+        m->run = med_mark();
     m->err = 0;
     m->state = MDS_STOP;
     return 0;

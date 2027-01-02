@@ -31,6 +31,10 @@ struct cb_ctx {
     unsigned long wlen;                 /* so gross wurde work               */
     unsigned char sse;                  /* der Kernel sichert XMM (CV_SSE)   */
     struct codec_head head;
+#ifdef FAPI32                           /* 7.x, kernel7/fapi/media.c         */
+    unsigned long base;                 /* Anfang des Fensters               */
+    struct codec_vreq room;             /* hier liegt der Auftrag            */
+#endif
 };
 /* Block laden; die Eingabe steht dann schon bereit (Angaben fuer CX_OPEN).
    Laden und Schliessen nur in einem Thread des Programms */
@@ -68,6 +72,10 @@ void cb_get(struct cb_ctx *c);          /* diesen Block sichern              */
 void cb_set(const struct cb_ctx *c);    /* und wieder einsetzen; 0: keiner   */
 #endif
 
+#ifdef FAPI32
+/* flache Adresse, wie der Block sie sieht */
+#define cbx_ptr(c, p) ((unsigned long)(p) - (c)->base)
+#else
 /* FAPI-Aufruf mit DS = sel (Lesen und Ton direkt im Fenster) */
 unsigned fapi_far(unsigned fn, unsigned sel, unsigned a1, unsigned a2, unsigned a3);
 #pragma aux fapi_far = \
@@ -82,4 +90,5 @@ unsigned fapi_far(unsigned fn, unsigned sel, unsigned a1, unsigned a2, unsigned 
     __parm [__ax] [__si] [__bx] [__cx] [__dx] \
     __value [__ax] \
     __modify [__bx __cx __dx __si];
+#endif
 #endif

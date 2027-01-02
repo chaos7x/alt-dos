@@ -3,7 +3,7 @@
 #include "lib.h"
 
 static int32_t h[5] = { -1, -1, -1, -1, -1 };   /* NKSO_* */
-static uint8_t opened, nowait;
+static uint8_t opened, nowait, frame;
 
 static int32_t get(unsigned art)
 {
@@ -46,6 +46,7 @@ unsigned AudOpen(const struct fapi_audfmt *f)
     n.bits = f->bits & ~(AUD_SMALL | AUD_NOWAIT);
     n.buffer = f->bits & AUD_SMALL ? 60 : 0;
     nowait = (f->bits & AUD_NOWAIT) != 0;
+    frame = (uint8_t)(n.channels * (n.bits / 8));
     if (get(NKSO_PCM) < 0)
         return FAPI_ERROR;
     r = nk3(NK_SOUND, h[0], NKS_FORMAT, &n);
@@ -58,6 +59,12 @@ unsigned AudOpen(const struct fapi_audfmt *f)
 unsigned AudWrite(const void *b, unsigned n)
 {
     return opened ? out(0, b, n, nowait ? NK_TRY : NK_POS) : FAPI_ERROR;
+}
+
+unsigned AudLeft(void)
+{
+    int32_t r = opened ? nk2(NK_SOUND, h[0], NKS_LEFT) : 0;
+    return r > 0 ? (unsigned)r / frame : 0;
 }
 
 unsigned AudDrain(void)

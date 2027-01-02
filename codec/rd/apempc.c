@@ -498,7 +498,7 @@ static void scpy(char RD_FAR *d, const char RD_FAR *t)
     while ((*d++ = *t++) != 0)
         ;
 }
-#ifndef __linux__
+#ifndef __GNUC__
 short __far __pascal __export RDRENTRY(struct rdr_req __far *r)
 #else
 short RDRENTRY(struct rdr_req *r)

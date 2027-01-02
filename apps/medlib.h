@@ -131,13 +131,19 @@ struct md {
     unsigned      syst;
     /* Ton, wie frueher codstr.c */
     volatile unsigned char rhead, rtail, rend;
-    unsigned      roff[MD_NRING], rlen[MD_NRING], rpos;
+    unsigned short roff[MD_NRING], rlen[MD_NRING], rpos;
     struct fapi_audfmt rfmt[MD_NRING];
     volatile unsigned long played;
     volatile long left;
     volatile unsigned lt, lrate;
+#ifdef FAPI32                           /* 7.x: Werte an die Karte, davon gehoert */
+    volatile unsigned long put, heardms, ms0;
+    unsigned char stk[2][16384], stka[16384], stkw[16384], stks[16384]
+        __attribute__((aligned(16)));
+#else
     struct fapi_thread th[5];
     unsigned char stk[2][3072], stka[4096], stkw[2048], stks[1536];
+#endif
     volatile unsigned char pin, pout;   /* umgerechnete Bilder: fertig, gezeigt
                                            (zaehlen durch)                   */
     volatile unsigned char vdone;       /* es kommt keins mehr               */

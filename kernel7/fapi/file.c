@@ -340,6 +340,23 @@ unsigned DosSeek(unsigned h, unsigned long *pos)
     i.pos_hi = 0;
     return lib_err(nk3(NK_SETINFO, h, &i, NKI_POS));
 }
+/* Dateien ueber 4 GB: how 0 ab Anfang, 1 ab hier, 2 ab Ende */
+unsigned DosSetFilePtrL(unsigned h, unsigned long *pos, unsigned how)
+{
+    struct nk_fileinfo i;
+    int64_t p = (int64_t)((uint64_t)pos[1] << 32 | pos[0]), z;
+    if (nk2(NK_FILEINFO, h, &i) || i.kind != NKH_FILE)
+        return FAPI_ERR_HANDLE;
+    z = (int64_t)((uint64_t)i.size_hi << 32 | i.size_lo);
+    p += how == 1 ? (int64_t)((uint64_t)i.pos_hi << 32 | i.pos_lo) : how == 2 ? z : 0;
+    if (p < 0)
+        return FAPI_ERR_ARG;
+    if (p > z)
+        p = z;
+    pos[0] = i.pos_lo = (uint32_t)p;
+    pos[1] = i.pos_hi = (uint32_t)((uint64_t)p >> 32);
+    return lib_err(nk3(NK_SETINFO, h, &i, NKI_POS));
+}
 unsigned DosNewSize(unsigned h, unsigned long *size)
 {
     struct nk_fileinfo i;

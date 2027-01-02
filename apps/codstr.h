@@ -36,7 +36,11 @@ const char *cs_ext(const char *name);
 
 /* Dateileser laden und nach seinen Angaben fragen: 0, CS_NORDR oder CB_NOMEM
    (kein Speicher, kein Platz in der Tabelle der DLLs) */
+#ifdef FAPI32                           /* 7.x: eingebunden, kernel7/fapi/media.c */
+typedef short (*RDFN)(struct rdr_req *);
+#else
 typedef short (__far __pascal *RDFN)(struct rdr_req __far *);
+#endif
 struct cs_rdr {
     unsigned mod;                       /* 0 = keiner geladen                */
     RDFN     fn;

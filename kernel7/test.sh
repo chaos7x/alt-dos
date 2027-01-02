@@ -297,6 +297,10 @@ py "Klaenge der Oberflaeche, 486, 4 MB" soundui.py $T/b -maus=usb -cpu 486 -m 4 
 py "Klaenge der Oberflaeche, UEFI"     soundui.py $T/b -maus=tablett -uefi -m 128
 py "Medienwiedergabe, 486, 4 MB"        mediatest.py $T/b -maus=usb -cpu 486 -m 4
 py "Medienwiedergabe, UEFI"             mediatest.py $T/b -maus=tablett -uefi -m 128
+if command -v ffmpeg >/dev/null && [ -s ../build/codec/mp3.cod ]; then   # codec/build.sh (Watcom)
+    py "Medien-Bibliothek, 486, 32 MB"  medlibtest.py $T/b ../build/codec -nur=T1,T2,T3,T7,T8 -cpu 486 -m 32
+    py "Medien-Bibliothek"              medlibtest.py $T/b ../build/codec -nur=T4,T5,T6,T9
+fi
 py "Diagnose, 486, 4 MB"                 devtest.py $T/b -teile=alt -maus=usb -cpu 486 -m 4
 py "Diagnose, UEFI"                      devtest.py $T/b -teile=neu -maus=tablett -uefi -m 128
 py "Geräte-Manager, 486, 4 MB"          devmgrtest.py $T/b -teile=alt -maus=usb -cpu 486 -m 4

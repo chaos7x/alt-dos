@@ -19,6 +19,11 @@
 #include "medlib.h"
 #include "../codec/muldiv.h"
 #include "fmsynth.h"
+#ifdef FAPI32                           /* 7.x                               */
+#define SEGREAD(h, s, o) DosRead(h, MK_FP(s, o), 0x4000)
+#else
+#define SEGREAD(h, s, o) fapi_far(FAPI_READ, s, h, o, 0x4000)
+#endif
 
 #define NSEG    32                      /* zu 32 KB                          */
 #define NTRK    64
@@ -103,7 +108,7 @@ static void map_load(void)
     mapsel = segnew(sizeof(struct midimap));
     if (b && mapsel) {
         while (n < MIDIMAP_MAX) {
-            k = fapi_far(FAPI_READ, b, h, n, 0x4000);
+            k = SEGREAD(h, b, n);
             if (FAPI_FAILED(k) || !k)
                 break;
             n += k;
@@ -364,7 +369,7 @@ static unsigned m_open(struct md *m, const char *path)
         if ((seg[i] = segnew(0x8000U)) == 0)
             goto bad;
         for (o = 0; o < 0x8000U; o += n) {
-            n = fapi_far(FAPI_READ, seg[i], h, o, 0x4000);
+            n = SEGREAD(h, seg[i], o);
             if (FAPI_FAILED(n) || !n)
                 break;
             size += n;

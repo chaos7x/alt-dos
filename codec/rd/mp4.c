@@ -16,7 +16,7 @@
 typedef unsigned char u8;
 typedef cod_u32 u32;
 typedef unsigned short u16;
-#ifdef __linux__
+#ifdef __GNUC__
 typedef int s32;
 #else
 typedef long s32;
@@ -1458,7 +1458,7 @@ static void scpy(char RD_FAR *d, const char RD_FAR *t)
     while ((*d++ = *t++) != 0)
         ;
 }
-#ifndef __linux__
+#ifndef __GNUC__
 short __far __pascal __export RDRENTRY(struct rdr_req __far *r)
 #else
 short RDRENTRY(struct rdr_req *r)

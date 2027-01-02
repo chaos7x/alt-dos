@@ -113,6 +113,7 @@ unsigned DosOpenDrive(unsigned d, unsigned mode);       /* DRV_OPEN_*: READ, LOC
 unsigned DosRead(unsigned h, void *buf, unsigned n);
 unsigned DosWrite(unsigned h, const void *buf, unsigned n);
 unsigned DosSeek(unsigned h, unsigned long *pos);
+unsigned DosSetFilePtrL(unsigned h, unsigned long *pos, unsigned how);   /* unten, oben */
 unsigned DosNewSize(unsigned h, unsigned long *size);
 unsigned DosBufReset(unsigned h);           /* sichern: Handle, BUFR_*  */
 unsigned DosDup(unsigned h);                /* gemeinsame Stelle (OS/2) */
@@ -251,6 +252,7 @@ struct fapi_fmreg;
 unsigned AudOpen(const struct fapi_audfmt *f);
 unsigned AudWrite(const void *b, unsigned n);
 unsigned AudDrain(void);
+unsigned AudLeft(void);                          /* Werte je Kanal, die noch nicht zu hoeren waren */
 unsigned AudClose(void);
 unsigned AudMixer(unsigned c, unsigned v);      /* v = 0xFFFF: nur fragen */
 unsigned AudInfo(char *b);                      /* 64 Byte */
