@@ -1270,6 +1270,7 @@ Paketverlust; VMware selbst noch nicht.
 Geprüft (02.01.2027): `nettest.py` mit VirtIO, VMXNET3, PRO/1000, PRO/100 und RTL8139, auch mit 2 MB, UEFI
 und Paketverlust; 86Box 486DX/33 mit RTL8139 und Pentium II mit PRO/100: WGET und Netzlaufwerk in beide
 Richtungen mit 4 MB, Inhalt gleich.
+Die Gesamtprüfung `test.sh` lief am selben Tag ohne Fehler durch.
 
 **Kosten:** `ATDOS.SYS` wächst um 28 KB auf 161 KB. Ohne Netzkarte
 bleiben davon 8 KB belegt (Aufrufe, Zufall). Mit 4 MB RAM kostet das Netz mit

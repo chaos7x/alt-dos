@@ -635,7 +635,7 @@ gibt es nur den laufenden Build `latest`.
 | Etappe | Ziel | Inhalt |
 |---|---|---|
 | **1** | ein rundes System für VMs | alles, was die 6.10 im Alltag kann, auf dem 32-Bit-Kernel |
-| **2** | schneller | mehrere Prozessorkerne, Dekodieren mit mehreren Kernen, Grafikkarte nutzen |
+| **2** | schneller, Grundlagen fertig | mehrere Prozessorkerne, Grundlagen für Win32, Dekodieren mit mehreren Kernen, Grafikkarte nutzen |
 | **3** | Windows-Programme | Win32: erst kleine Programme, dann Office 95 als Prüfstein; nach den ersten Win32-Programmen auch Win16 (WOW) |
 | **4** | Dienste | Index-Dienst und Datenbank-Schnittstelle |
 | **Nach der 7.0** | – | POSIX und X-Server, OS/2-Programme, Encodieren und Videoschnitt, mehrere Benutzer mit eigener Sitzung |
@@ -645,13 +645,17 @@ kann, ohne dass etwas fehlt – außer Windows- und OS/2-Programmen. Wer Win16- 
 Win32s-Programme braucht (etwa Office 4.3), bleibt bis zum Ende der Etappe 3 bei
 der 6.10. Textprogramme für OS/2 1.x laufen auch nach der 7.0 vorerst nur dort.
 
+**Regel** (entschieden am 02.01.2027): Vor Win32 (Etappe 3) kommt alles, was zu den
+Grundlagen gehört und vorher günstiger zu machen ist. Die Punkte stehen in Etappe 2 unter
+„Grundlagen“; Index-Dienst, Anmeldung und `fork` für POSIX selbst kommen später.
+
 Zuordnung der gesammelten Punkte (jederzeit änderbar):
 
 - **Etappe 1**
   - gemeinsamer TCP/IP-Kern (damit IPv6, Firewall, Fensterskalierung, SACK) und
     gemeinsame Dateisysteme (unten „Gemeinsame Kerne“ 1 und 2), dieselben Tests
     für beide Linien (5)
-  - `VMXNET3`, dazu die übrigen Treiber, denen nur die Hülle fehlt
+  - `VMXNET3` (fertig 02.01.2027, samt Fensterskalierung im Stapel der 7.x), dazu die übrigen Treiber, denen nur die Hülle fehlt
   - der neue Medienplayer samt Medien-Bibliothek (3), auch MKV, MP4 und MOV
   - DOS-Spiele im Fenster
   - einfache Bildausgabe auf der VirtIO-Grafikkarte von Proxmox und QEMU: **schon
@@ -668,6 +672,20 @@ Zuordnung der gesammelten Punkte (jederzeit änderbar):
   - Dekodieren mit mehreren Kernen (Anlass: HEVC in UHD)
   - Grafikkarte nutzen: 3D in VMware, Beschleunigung mit VirtIO-GPU; dazu die
     gemeinsamen Kerne der Grafikkarten (4)
+  - **Grundlagen** vor Win32, am Code geprüft am 02.01.2027: nichts davon gibt es in der
+    7.x schon. Begründung je Punkt: `docs/KERNEL-7X.md` „Was Wine vom Kernel braucht“
+    - Speicher: Dateien in den Speicher einblenden (heute nur Programmcode, aus demselben
+      Cache), Speicher, den sich Programme teilen, Verweiszähler je Seite (damit auch
+      Kopieren beim Schreiben), Bereiche nur reservieren, Auslagern auf Platte,
+      Obergrenzen je Programm
+    - Programme: FS-Basis je Thread, Ausnahmen an das Programm selbst, Handles übergeben,
+      Speicher und Threads eines anderen Programms erreichen
+    - benannte Objekte in einem Baum (heute haben nur Anschlüsse einen Namen)
+    - Änderungsmeldungen für Dateien und ganze Datenträger
+    - Benutzer und Rechte im Kernel (`docs/KERNEL-7X.md` „POSIX und MultiUser“), ohne
+      Anmeldung und eigene Sitzungen
+    - Registrierungsdienst mit REG und REGEDIT (`docs/REGISTRY.md`); die 7.x nimmt bisher
+      INI-Dateien. Er ist ein Programm, gehört aber vor die Win32-Einstellungen
 - **Etappe 3**
   - Win32-Kern von uns, große DLLs aus Wine 12 (unten), PE-Lader
   - Systemverzeichnis `\DOS\SYSTEM32`
