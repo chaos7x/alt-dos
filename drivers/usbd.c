@@ -74,6 +74,7 @@ struct ifc {
 };
 struct dev {
     unsigned char  used, gen, bus, addr, speed, hub, port, level, cfg, nif;
+    unsigned char  alts;                /* Bit je ifc: hat weitere Fassungen */
     unsigned char  hubix;               /* Platz in hubs[], FFh = kein Hub */
     unsigned char  pi;                  /* Anschluss (prt[])              */
     unsigned char  dcls;
@@ -649,6 +650,18 @@ static const char *cls_name(unsigned c, unsigned pr)
     return 0;
 }
 
+/* Hat eine Schnittstelle mehrere Fassungen, 0 ausdruecklich waehlen: in
+   einer VM hat der Wirt ein UAS-Laufwerk vielleicht schon auf 1 gestellt,
+   und SET_CONFIGURATION mit derselben Nummer kommt dort nicht an. Ein
+   Geraet, das ablehnt, steht schon auf 0 */
+static void set_alt0(unsigned s)
+{
+    unsigned i;
+    for (i = 0; i < dv[s].nif; i++)
+        if (dv[s].alts >> i & 1)
+            ctrl(s, 0x01, 11, 0, dv[s].ifc[i].num, 0, O_DESC);
+}
+
 /* Geraet an pi (Reset ist durch, Anschluss an) anmelden -> Platz, 0 */
 static unsigned enum_dev(unsigned pi, unsigned speed, unsigned parent, unsigned port)
 {
@@ -744,13 +757,8 @@ static unsigned enum_dev(unsigned pi, unsigned speed, unsigned parent, unsigned 
     d->nif = (unsigned char)ni;
     if (ctrl(s, 0x00, 9, d->cfg, 0, 0, O_DESC) < 0)
         goto bad;
-    /* Hat die Schnittstelle mehrere Fassungen, 0 ausdruecklich waehlen: in
-       einer VM hat der Wirt ein UAS-Laufwerk vielleicht schon auf 1 gestellt,
-       und SET_CONFIGURATION mit derselben Nummer kommt dort nicht an. Ein
-       Geraet, das ablehnt, steht schon auf 0 */
-    for (i = 0; i < ni; i++)
-        if (alts >> i & 1)
-            ctrl(s, 0x01, 11, 0, d->ifc[i].num, 0, O_DESC);
+    d->alts = (unsigned char)alts;
+    set_alt0(s);
     pt[pi].dev = (unsigned char)s;
     p = scat(line, "  USB: ");
     p = hex(p, d->vid, 4);
@@ -942,7 +950,7 @@ static unsigned scan_wait(void)
 /* Haengt ein Geraet: Anschluss zuruecksetzen, Adresse und Konfiguration
    wie vorher, die Kennung bleibt. Nur aus einer Aufgabe, nicht fuer Hubs.
    Ist es danach nicht dasselbe, wird es abgemeldet und neu gesucht */
-static unsigned port_reset(unsigned s)
+static unsigned port_reset(unsigned s, unsigned quiet1)
 {
     struct dev *d = &dv[s];
     unsigned char __far *b = D(O_DESC);
@@ -955,7 +963,8 @@ static unsigned port_reset(unsigned s)
     p = scat(line, "  USB: Ger\x84t antwortet nicht, Reset an ");
     p = pname(p, pi);
     scat(p, "\n");
-    say();
+    if (!quiet1)
+        say();
     pop(pi, PO_RESET);
     t0 = ticks();
     do {
@@ -985,6 +994,7 @@ static unsigned port_reset(unsigned s)
         (b[8] | (b[9] << 8)) != d->vid || (b[10] | (b[11] << 8)) != d->pid ||
         (b[12] | (b[13] << 8)) != d->rel || ctrl(s, 0x00, 9, d->cfg, 0, 0, O_DESC) < 0)
         goto gone;
+    set_alt0(s);
     busy = 0;
     return 0;
 gone:
@@ -1124,7 +1134,7 @@ static unsigned idc(void __far *p)
         return 0;
     case UD_RESET:
         s = slot_of(c->arg);
-        return s ? port_reset(s) : 1;
+        return s ? port_reset(s, c->p != 0) : 1;
     case UD_RELEASE:
         s = slot_of(c->arg);
         if (!s)

@@ -1089,7 +1089,7 @@ usb_call`.
 | `HC_OPEN` (5) | an den Host-Treiber mit `HCS_OPEN`: Adresse vergeben (6.10) |
 | `HC_CLOSE` (6) | ebenso: Gerät abgezogen, Adresse in `arg` |
 | `HC_HUB` (7) | ebenso: das Gerät ist ein Hub mit `nports` Anschlüssen |
-| `UD_RESET` (10) | Anschluss zurücksetzen, Adresse und Konfiguration neu setzen; die Kennung bleibt (6.9) |
+| `UD_RESET` (10) | Anschluss zurücksetzen, Adresse und Konfiguration neu setzen; die Kennung bleibt (6.9); `p` ungleich 0: ohne Meldung (6.10) |
 
 `UT_CTRL` und `UT_BULK` sind synchron: der Aufruf kehrt zurück, wenn die
 Daten da sind. Er schläft; aus dem Nachlauf deshalb `UF_NOSLEEP` setzen

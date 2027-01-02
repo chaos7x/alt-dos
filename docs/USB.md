@@ -157,14 +157,18 @@ Wiederholrate. Maus über die vorhandenen `DH_MOUREG`/`DH_MOUEVENT`.
   4 Byte bleiben manche Brücken hängen. Hängt das Gerät auch dabei, wird es
   zurückgesetzt und nie wieder danach gefragt. Sektoren zu 4096 Byte gehen
   nicht, das steht dann im Startprotokoll.
-- **SSDs mit UAS** (6.10, 02.01.2027): Die gemeldete SSD (Brücke 2109:0715)
-  nahm schon den ersten Befehl nicht an (Befehl 12h, Schritt 1). Solche
-  Brücken haben zwei Fassungen der Schnittstelle, 0 Bulk-Only und 1 UAS.
-  USBD.SYS las nur Fassung 0 und verließ sich darauf, dass sie gilt. In einer
-  VM kann der Wirt das Laufwerk aber schon auf UAS gestellt haben. Jetzt
-  schickt USBD nach SET_CONFIGURATION ein SET_INTERFACE 0, wenn es mehrere
-  Fassungen gibt. In QEMU nachgestellt (`stumm.sh uas`); dass es bei der
-  SSD in Fusion daran liegt, ist eine Vermutung, der Test dort steht aus.
+- **Laufwerke mit UAS** (6.10, 02.01.2027): Solche Brücken (gemeldet:
+  2109:0715) haben zwei Fassungen der Schnittstelle, 0 Bulk-Only und 1 UAS.
+  In VMware Fusion stellt macOS sie auf UAS, bevor die VM sie bekommt. Ohne
+  SET_INTERFACE lehnt Fusion den ersten Befehl ab („invalid pipe“), mit ihm
+  nimmt die Brücke ihn trotzdem nicht an. Gemessen in Fusion 26.5 an einer
+  Platte mit dieser Brücke: nach einem Reset und 0,1 s Pause keine Antwort,
+  nach dem zweiten und 0,2 s antwortet sie (ob die Zahl der Resets oder die
+  Pause zählt, ist offen). Deshalb: USBD wählt nach SET_CONFIGURATION und nach
+  jedem `UD_RESET` Fassung 0. USBSTOR setzt ein Laufwerk mit mehreren Fassungen
+  vor dem ersten Befehl zurück und wartet 0,3 s (`prepare`). Antwortet es nicht
+  in 2 s, folgen zwei weitere Resets mit 0,3 und 1 s Pause (`silent`).
+  Nachgestellt in QEMU mit XHCI und EHCI: `stumm.sh uas` und `uas2`.
 - **Panik beim Start mit USB-Speicher** (6.10, 02.01.2027): Verschwand ein
   Stick oder eine SSD, während der Kernel die Laufwerke sucht, lief
   `hot_drop` über die Dateitabelle, die es noch nicht gab (#GP im Kernel,

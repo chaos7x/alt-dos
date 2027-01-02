@@ -133,7 +133,8 @@ struct usb_req {
                                        und dasselbe Geraet neu einrichten
                                        (Adresse, Konfiguration); die Kennung
                                        bleibt -> AX = 0, sonst ist es weg
-                                       (Aufgabe, darf schlafen; seit 6.9) */
+                                       (Aufgabe, darf schlafen; seit 6.9).
+                                       p != 0: ohne Meldung (6.10)        */
 
 struct usb_hcreg {                  /* UD_HCREG                           */
     unsigned short version, size;

@@ -16,6 +16,9 @@ MACKE: gut      keine
        s4k      Sektoren zu 4096 Byte
        uas      wie eine USB-3-SSD, die der Wirt einer VM auf UAS gestellt hat:
                 hoert auf Bulk-Only erst nach SET_INTERFACE 0
+       uas2     ebenso, nach jedem Reset wieder auf UAS, und nach dem ersten
+                SET_INTERFACE noch stumm, bis zum zweiten Reset (so gemessen
+                an 2109:0715 in VMware Fusion)
        weg=N    zieht sich nach dem N-ten Lesebefehl ab, ohne ihn zu beantworten
 Haengt es, hilft nur ein Reset des Anschlusses. Jeder Befehl kommt mit Zeit
 auf die Standardausgabe."""
@@ -27,7 +30,8 @@ DEV=struct.pack('<BBHBBBBHHHBBBB',18,1,0x200,0,0,0,64,0x1234,0x5678,0x100,0,0,0,
 CFG=struct.pack('<BBHBBBBB',9,2,32,1,1,0,0x80,50)+struct.pack('<BBBBBBBBB',9,4,0,0,2,8,6,0x50,0)+\
  struct.pack('<BBBBHB',7,5,0x81,2,MP,0)+struct.pack('<BBBBHB',7,5,2,2,MP,0)
 alt=0
-if bad=='uas':                          # Fassung 1: Protokoll 62h, vier Leitungen
+klemmt=2 if bad=='uas2' else 0; gewaehlt=False
+if bad in('uas','uas2'):                          # Fassung 1: Protokoll 62h, vier Leitungen
     alt=1; CFG=CFG[:2]+struct.pack('<H',69)+CFG[4:]+struct.pack('<BBBBBBBBB',9,4,0,1,4,8,6,0x62,0)+\
      b''.join(struct.pack('<BBBBHB',7,5,e,2,MP,0) for e in (2,0x81,3,0x83))
 QUAL=struct.pack('<BBHBBBBBB',10,6,0x200,0,0,0,64,1,0)
@@ -81,27 +85,32 @@ def reset():
     global hang,stall,out,want,need,sense
     hang=stall=False; out=b''; want=None; need=0; inq.clear(); sense=(6,0x29)
 send(0,0,b'fakestick'.ljust(64,b'\0')+struct.pack('<I',(1<<1)|(1<<4)|(1<<5)|(1<<6)))
-hi=0
+hi=0; offen={}
 while 1:
     n=16 if hi else 12; h=f.read(n)
     if len(h)<n: break
     t,l,i=struct.unpack(HD if hi else '<III',h); hi=1; b=f.read(l)
     if t==0: plug()
-    elif t==3: log('Reset'); reset()
+    elif t==3:
+        log('Reset'); reset()
+        if bad=='uas2': alt=1; klemmt-=klemmt>0 and gewaehlt
     elif t in(6,7): send(8,i,bytes([0,b[0] if t==6 else 1]))
-    elif t==9: alt=b[1]; log('SET_INTERFACE',b[0],alt); send(11,i,bytes([0,b[0],b[1]]))
+    elif t==9: alt=b[1]; gewaehlt=True; log('SET_INTERFACE',b[0],alt); send(11,i,bytes([0,b[0],b[1]]))
     elif t==10: send(11,i,bytes([0,b[0],0]))
     elif t==21:
         n=[p for p in rq_in if p[0]==i]
         for p in n: rq_in.remove(p); bulkdone(p[0],p[1],1,0,p[3])
+        p=offen.pop(i,None)             # QEMU wartet darauf, EHCI nimmt die Nummer wieder
+        if p: send(*p)
     elif t==100:
         ep,rq,rt,st,v,x,ln=struct.unpack('<BBBBHHH',b[:10]); r=None
         if rt==0x80 and rq==6: r={1:DEV,2:CFG,6:QUAL}.get(v>>8)
         elif rt==0xA1 and rq==0xFE: r=b'\0'
         elif rt==0x80 and rq==0: r=b'\0\0'
         elif rt==0x21 and rq==0xFF:
-            if hang: log('Bulk-Only Reset, haengt weiter'); continue
-            reset(); r=b''
+            if hang and bad!='uas2': log('Bulk-Only Reset, haengt weiter'); offen[i]=(100,i,struct.pack('<BBBBHHH',ep,rq,rt,1,v,x,0)); continue
+            if not klemmt: reset()
+            r=b''
         elif not rt&0x80: r=b''
         r2=(r or b'')[:ln]
         send(100,i,struct.pack('<BBBBHHH',ep,rq,rt,4 if r is None else 0,v,x,len(r2) if rt&0x80 else ln)+(r2 if rt&0x80 else b''))
@@ -109,7 +118,7 @@ while 1:
         ep,st,ln,sid=struct.unpack('<BBHI',b[:8]); ln+=struct.unpack('<H',b[8:10])[0]<<16; d=b[10:]
         if gone: continue
         if ep&0x80: rq_in.append((i,ep,ln,sid))
-        elif bad=='taub' or hang or alt: hang=True; log('nimmt nichts'); continue
+        elif bad=='taub' or hang or alt or klemmt: hang=True; log('nimmt nichts'); offen[i]=(101,i,struct.pack('<BBHIH',ep,1,0,sid,0)); continue
         else:
             if want:
                 out+=d

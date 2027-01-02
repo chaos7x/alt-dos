@@ -54,10 +54,11 @@ struct unit {
     unsigned char  max;                 /* Sektoren je Auftrag            */
     unsigned char  big;                 /* grosse gescheitert, in Folge   */
     unsigned char  inq;                 /* INQUIRY ist durch, name gilt    */
-    unsigned char  mute;                /* schon einmal ohne Antwort      */
+    unsigned char  mute;                /* so oft ohne Antwort            */
     unsigned char  dead;                /* stumm oder unbrauchbar: nicht
                                            mehr fragen, bis es neu kommt  */
     unsigned char  nowp;                /* vertraegt MODE SENSE nicht     */
+    unsigned char  pre;                 /* Vorarbeit erledigt (prepare)   */
     char           name[26];
     unsigned long  blocks;
 };
@@ -229,19 +230,19 @@ static char *who(struct unit *u)
    versuchen; 1 = aufgegeben oder abgezogen */
 static int silent(struct unit *u)
 {
-    unsigned char op = cdb[0], sg = stage;
+    unsigned char op = cdb[0], sg = stage, n = u->mute + 1;
     char *p;
 
     ud(UD_SCAN, 0, 0);                  /* abgezogen?                     */
     if (!u->dev)
         return 1;
-    if (!u->mute) {
-        u->mute = 1;
+    if (n <= 2) {
         ud(UD_RESET, u->dev, 0);
         if (!u->dev)
             return 1;
-        u->mute = 1;                    /* auch wenn es neu angemeldet ist */
-        delay(10);
+        u->mute = n;                    /* auch wenn es neu angemeldet ist */
+        u->pre = 1;
+        delay(n == 1 ? 30 : 100);       /* manche brauchen zwei Resets und Zeit */
         return 0;
     }
     u->dead = 1;
@@ -256,6 +257,32 @@ static int silent(struct unit *u)
     return 1;
 }
 
+/* Vor dem ersten Befehl: Ein Laufwerk, das auch UAS kann (weitere Fassung der
+   Schnittstelle), erst zuruecksetzen und warten. In einer VM kommt es vom
+   Wirt, der es schon ueber UAS bedient hat, und nimmt sonst nichts an */
+static void prepare(struct unit *u)
+{
+    unsigned char __far *d = M(O_DATA);
+    unsigned i, n;
+
+    u->pre = 1;
+    q_init(u, UT_CTRL, 0x80, mphys + O_DATA, 255);
+    q.setup[0] = 0x80;
+    q.setup[1] = 6;                     /* Konfiguration                  */
+    q.setup[3] = 2;
+    q.setup[6] = 255;
+    if (ud(UD_XFER, 0, &q))
+        return;
+    n = q.actual;
+    for (i = 0; i + 4 <= n && d[i] >= 2; i += d[i])
+        if (d[i + 1] == 4 && d[i + 2] == u->iface && d[i + 3]) {
+            ud(UD_RESET, u->dev, &q);   /* ohne Meldung                   */
+            u->pre = 1;
+            delay(30);
+            return;
+        }
+}
+
 /* INQUIRY: Name (Hersteller + Produkt) nach u->name. 2 = keine Antwort */
 static int inquiry(struct unit *u)
 {
@@ -266,7 +293,10 @@ static int inquiry(struct unit *u)
 
     cdb_clr(0x12);
     cdb[4] = 36;
+    if (u->mute < 2)
+        tmo = 200;                      /* beim letzten Mal laenger       */
     rc = scsi(u, 6, 1, mphys + O_DATA, 36);
+    tmo = 500;
     if (rc == 2)
         return 2;
     if (rc)
@@ -323,6 +353,10 @@ static int ready(struct unit *u)
     int rc;
 
     if (u->dead)
+        return 2;
+    if (!u->pre)
+        prepare(u);
+    if (!u->dev)
         return 2;
     for (k = 0; k < 6; k++) {
         if (!u->inq && inquiry(u)) {
@@ -436,7 +470,7 @@ static unsigned cl(void __far *p)
     un[i].iface = d->iface;
     un[i].b.lun = 0;
     un[i].wp = un[i].b.badres = un[i].slow = 0;
-    un[i].big = un[i].inq = un[i].mute = un[i].dead = un[i].nowp = 0;
+    un[i].big = un[i].inq = un[i].mute = un[i].dead = un[i].nowp = un[i].pre = 0;
     un[i].name[0] = 0;
     un[i].max = d->vid == 0x04B3 && d->pid == 0x4001 ? 8 : MAXN;   /* IBM RSA2 */
     un[i].blocks = 0;
