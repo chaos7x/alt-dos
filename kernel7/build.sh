@@ -142,7 +142,7 @@ ${P}gcc $FF -Ifapi -Iprog -c fapi/media.c -o $B/med/media.o
 rm -f $B/libmed32.a; ${P}ar rcs $B/libmed32.a $L $B/med/media.o
 # Fenster der FAPI32 (gui/): dieselbe Schnittstelle wie apps/atgui.h
 L=
-for f in base core video print draw bitmap menu ctl edit list mdi dlg misc pcm sound midi avi mci setting filedlg font fontdlg help helpreq helpsrv journal; do
+for f in base core video print draw bitmap menu ctl edit list mdi dlg misc pcm snddec sound midi avi mci setting filedlg font fontdlg help helpreq helpsrv journal; do
     ${P}gcc $FF -include fapi32.h -Ifapi -Iprog -Igui -c gui/$f.c -o $B/fapi/gui_$f.o
     L="$L $B/fapi/gui_$f.o"
 done
@@ -235,6 +235,7 @@ for t in $OSF; do
 done
 fapi cmd "$ALT -Wl,-u,lib_com_open" ../apps/task_cmd.c ../apps/pif.c fapi/policy.c
 fapi cmdhelp "$ALT" ../apps/task_cmdhelp.c
+fapi snddec "-include fapi32.h -funsigned-char $(printf -- '-Wl,--wrap=Aud%s ' Open Write Left Drain Close)" prog/snddec.c ../apps/util.c -L$B -lmed32
 fapi codecs "$ALT" ../apps/task_codecs.c ../apps/codedit.c ../apps/util.c -L$B -lmed32
 # Werkzeuge der 6.x, unveraendert neu uebersetzt (Platte, \DOS)
 TOOLS="attrib cdplay eject choice deltree edit fc find kill label less mem mixer more move play ps pstree sleep
@@ -405,6 +406,7 @@ for f in CONFIG.SYS AUTOEXEC.CMD; do
 done
 mmd c:DOS c:DOS/SYSTEM
 mcopy $B/conhost.elf c:DOS/SYSTEM/CONHOST.EXE
+mcopy $B/snddec.elf c:DOS/SYSTEM/SNDDEC.EXE
 mcopy $B/autochk.elf c:DOS/SYSTEM/AUTOCHK.EXE
 mcopy $B/autoconv.elf c:DOS/SYSTEM/AUTOCONV.EXE
 mcopy $B/hpfsboot.bin c:DOS/SYSTEM/HPFSBOOT.BIN     # fuer SYS

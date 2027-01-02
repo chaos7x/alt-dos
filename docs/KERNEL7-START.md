@@ -2207,12 +2207,20 @@ ersetzt und nur noch auf der Testplatte, für die Prüfung der MCI. Die `GuiVide
 **Grenzen:** HD braucht Speicher: ein Film mit 1280 × 720 in VP8
 geht mit 16 MB nicht, der Player meldet das. Auf der 6.10 laufen Programme der 7.x mit `GuiVideoOpen` nicht weiter als bis zu
 dessen Fehler (`docs/FAPI32S.md`). Kein Zeilensprung-Filter, Dekodieren nur mit einem Kern (`docs/FAHRPLAN.md`, Etappe 2).
-Es fehlen Vorschaubilder im Datei-Manager, das Fenster `CTLCODEC` und die Codecs für MCI und Systemklänge.
+Es fehlen Vorschaubilder im Datei-Manager und das Fenster `CTLCODEC`.
 
 Geprüft in QEMU mit `kernel7/playertest.py`: Filme, die ihre Bildnummer zeigen, als MPEG-1 und VP8 mit 1280 × 720. Tempo,
 Pause, Einzelbild vor und zurück, Anfang und Ende, Menü über dem Film, Verschieben im Lauf, Vollbild, MIDI über FM
 (mit Mapper in `pagetest.py`); mit VGA,
-Cirrus (16 Bit) und VirtIO, 486 mit 16 MB und UEFI. In 86Box noch nicht, Rechenzeit deshalb nicht gemessen.
+Cirrus (16 Bit) und VirtIO, 486 mit 16 MB und UEFI. 
+Gemessen in 86Box (Sound Blaster 16, Millennium II), jeweils ohne Fehler und ohne Pausen im Ton:
+
+| | Pentium II/233 | 486 DX4/100 |
+|---|---|---|
+| MPEG-1, 320 × 240, 25 Bilder je Sekunde | alle Bilder | rund 2 Bilder je Sekunde, Ton läuft durch |
+| VP8, 1280 × 720 | rund 3 Bilder je Sekunde | nicht versucht |
+| MP3, 128 kbit/s, volle Qualität, Rechenzeit | 6 % | 99 % (wie die 6.x, `docs/CODEC.md`) |
+| Sprung im MPEG-1-Film | 0,1 s | 1,3 s |
 
 ## Audio-CDs und Medienwiedergabe
 
@@ -2261,8 +2269,21 @@ beim Schließen verschwindet sie. In eine vorhandene Datei hinein nimmt es nicht
 **Grenzen:** kein `notify`, keine Fensterbefehle (`window`, `put`) in MCI, eine
 Video-Datei höchstens 2 GB. MIDI braucht eine Sound Blaster, AdLib oder MPU-401.
 
-Verdichtete Musik (MP3, AAC, FLAC, Ogg) spielt die 6.9 über ihren Codec-Dienst (`docs/CODEC.md`). In der 7.x kennen
-ihn `PLAY` und der Medienplayer (oben „Medien-Bibliothek“), MCI und Systemklänge noch nicht.
+Verdichtete Musik (MP3, AAC, FLAC, Ogg) spielt die 6.9 über ihren Codec-Dienst (`docs/CODEC.md`). In der 7.x
+kennen ihn `PLAY` und der Medienplayer (oben „Medien-Bibliothek“), seit 02.01.2027 auch Systemklänge, `GuiPlaySound`, MCI
+`waveaudio` und der Ton in AVI-Videos:
+
+- **Eigenes Programm als Dekoder**: `\DOS\SYSTEM\SNDDEC.EXE` (`kernel7/prog/snddec.c`) ist die unveränderte
+  Medien-Bibliothek, deren Tonausgabe der Linker in eine Pipe lenkt (erst `struct snd_head`, dann Werte mit 16 Bit).
+  `kernel7/gui/snddec.c` startet es, sobald eine Datei kein einfaches WAV ist, und liest daraus statt aus der Datei.
+- **Kosten**: Programme ohne verdichteten Ton merken nichts davon; Speicher und Rechenzeit fallen nur an, solange ein
+  Dekoder läuft. Die volle Pipe bremst ihn, vorausgerechnet wird nicht. Eine kaputte Datei beendet
+  höchstens den Dekoder, nicht das Programm.
+- **Springen** (`play from`, Video) startet den Dekoder an der neuen Stelle neu. In einer Schleife gibt es deshalb
+  am Übergang eine kurze Pause.
+
+Geprüft in QEMU mit `kernel7/deksnd.py`: ADPCM (IMA, Microsoft), MP3 in WAV, MP3, AVI mit verdichtetem Ton, kaputte
+Datei, Tonfolge und Dauer in der Aufnahme, auch `-cpu 486` mit 16 MB.
 
 ## Diagnose: Geräte und Treiber
 

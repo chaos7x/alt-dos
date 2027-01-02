@@ -213,6 +213,17 @@ uint32_t wav_fill(void *who, uint8_t *b, uint32_t n)
     struct wav *w = who;
     uint32_t k;
     int32_t r;
+    while (w->dec) {                    /* zu Ende ist, wenn nichts mehr kommt */
+        k = w->len == ~0U || n < w->len - w->at ? n : w->len - w->at;
+        r = k && w->file >= 0 ? nk5(NK_READ, NK_U(w->file), NK_U(b), k, NK_POS, NK_POS) : 0;
+        if (r > 0) {
+            w->at += (uint32_t)r;
+            return (uint32_t)r;
+        }
+        if (!w->loop || !w->at || !dec_seek(w, 0))
+            return 0;
+        w->len = ~0U;
+    }
     for (;;) {
         k = n < w->len - w->at ? n : w->len - w->at;
         r = k ? nk5(NK_READ, NK_U(w->file), NK_U(b), k, w->from + w->at, 0) : 0;

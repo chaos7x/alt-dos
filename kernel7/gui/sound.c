@@ -20,7 +20,8 @@ static uint32_t fill(void *who, uint8_t *b, uint32_t n)
 {
     n = wav_fill(who, b, n);
     if (!n) {
-        nk1(NK_CLOSE, w.file);
+        if (w.file >= 0)
+            nk1(NK_CLOSE, w.file);
         w.file = -1;
     }
     return n;
@@ -67,12 +68,16 @@ static void find(const char *name, char *p, int n)
 
 static int begin(const char *path, WORD fl)
 {
+    int k;
     unsigned h = *path ? DosOpen(path) : FAPI_ERROR;
     if (FAPI_FAILED(h))
         return 0;
     w.file = (int32_t)h;
     w.loop = (fl & SND_LOOP) && (fl & SND_ASYNC);
-    if (wav_parse(&w) && !pcm_open(&s, &w.f) && pcm_start(&s, fill, &w))
+    k = wav_open(&w, path);
+    if (k && w.dec)
+        w.len = ~0U;                    /* bis zum Ende, nicht bis zur Schaetzung */
+    if (k && !pcm_open(&s, &w.f) && pcm_start(&s, fill, &w))
         return 1;
     halt();
     return 0;

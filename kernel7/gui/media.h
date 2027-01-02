@@ -5,7 +5,20 @@
 #include "gi.h"
 #include "pcm.h"
 
-struct wav { int32_t file; uint32_t from, len, at; struct nk_sndfmt f; uint8_t loop; };
+struct wav {
+    int32_t file;                       /* dec: Leseende der Leitung */
+    uint32_t from, len, at;             /* dec: len geschaetzt, at ab dem letzten Sprung */
+    struct nk_sndfmt f;
+    uint8_t loop, dec;
+    char path[FAPI_PATHLEN * 2], prog[80];      /* nur dec */
+    const char *env;
+    uint32_t nenv;
+};
+/* snddec.c: Dateien, die einen Dekoder brauchen */
+int  wav_open(struct wav *w, const char *path);         /* file ist offen; 0 = nichts zu spielen */
+int  dec_open(struct wav *w, const char *path, uint32_t ms);
+void dec_rest(struct wav *w);           /* Dekoder beenden, bis dec_seek */
+int  dec_seek(struct wav *w, uint32_t ms);
 uint32_t wav_fill(void *w, uint8_t *b, uint32_t n);     /* fuer pcm_start */
 int  wav_parse(struct wav *w);          /* file ist offen; 0 = kein WAV mit PCM */
 int  file_at(int32_t h, uint32_t at, void *p, uint32_t n);      /* 1 = alles gelesen */

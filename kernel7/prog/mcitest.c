@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 /*
  * MCITEST datei - Pruefprogramm: schickt jede Zeile als MCI-Befehl und zeigt die Antwort.
- * "sleep n" wartet n ms. Nicht auf den Abbildern, recui.py kopiert es sich.
+ * "sleep n" wartet n ms, "!datei" spielt einen Klang, "!!datei" nebenher in Schleife, "!!" still. Nicht auf den Abbildern, recui.py kopiert es sich.
  */
 #include "atgui.h"
 
@@ -29,6 +29,10 @@ int main(void)
             for (e = 0, i += 6; t[i]; i++)
                 e = e * 10 + (unsigned)(t[i] - '0');
             DosSleep(e);
+        } else if (t[i] == '!') {       /* Klang wie sndPlaySound, "!!": nebenher in Schleife */
+            puts(GuiPlaySound(t[i + 1] == '!' ? t[i + 2] ? t + i + 2 : 0 : t + i + 1,
+                              t[i + 1] == '!' ? SND_ASYNC | SND_LOOP | SND_NODEFAULT
+                              : SND_SYNC | SND_NODEFAULT) ? " = ja" : " = nein");
         } else {
             a[0] = 0;
             e = (unsigned)GuiMciSend(t + i, a, sizeof a);

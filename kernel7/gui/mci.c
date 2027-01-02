@@ -33,9 +33,14 @@ static unsigned w_play(uint32_t from, uint32_t to)
 {
     int k;
     pcm_stop(&w.s);
+    if (w.f.dec && (from || w.f.at) && !dec_seek(&w.f, from))
+        return MCIERR_INVALID_FILE;
     w.now = w.f;
     w.now.at = w.base = w_at(from);
     w.now.len = w_at(to);
+    w.f.at = 1;                         /* die Leitung ist angebrochen */
+    if (w.f.dec && w.now.len == w.f.len && w.now.at < w.now.len)
+        w.now.len = ~0U;                /* die Laenge ist nur geschaetzt */
     if (w.now.at > w.now.len)
         w.now.at = w.now.len;
     k = pcm_open(&w.s, &w.f.f);
@@ -51,7 +56,7 @@ static unsigned w_open(const char *path)
         return MCIERR_FILE_NOT_FOUND;
     w.f.file = (int32_t)h;
     w.f.loop = 0;
-    return wav_parse(&w.f) ? 0 : MCIERR_INVALID_FILE;
+    return wav_open(&w.f, path) ? 0 : MCIERR_INVALID_FILE;
 }
 
 /* --- Aufnahme --------------------------------------------------------------------- */
@@ -251,9 +256,10 @@ static void quiet(int t)
     if (t == WAVE && dev[t].mode == 3) {
         r_end();
         dev[t].pos = w_ms(w.f.len);
-    } else if (t == WAVE)
+    } else if (t == WAVE) {
         pcm_stop(&w.s);
-    else if (t == SEQ)
+        dec_rest(&w.f);
+    } else if (t == SEQ)
         sq_halt();
     else if (t == AVI)
         av_halt();

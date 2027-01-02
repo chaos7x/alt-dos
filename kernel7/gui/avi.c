@@ -31,7 +31,9 @@ static struct {
     uint32_t cur;                       /* Bild im Puffer oder NONE */
     /* Ton */
     struct nk_sndfmt f;
-    uint8_t has_a;
+    uint8_t has_a;                      /* 2 = verdichtet, liest aw */
+    struct wav aw;
+    char path[FAPI_PATHLEN];
     struct pcm s;
     uint32_t ai, ao;                    /* Tonstueck, Stelle darin */
     /* Wiedergabe, ms */
@@ -42,7 +44,7 @@ static struct {
     uint8_t *img;                       /* wie im Fenster zu sehen */
     int iw, ih, ipx;
     uint8_t seen;                       /* war schon einmal zu sehen */
-} a = { .file = -1, .cur = NONE, .s.out = -1 };
+} a = { .file = -1, .cur = NONE, .s.out = -1, .aw.file = -1 };
 
 uint16_t seg_new(uint16_t n)
 {
@@ -112,7 +114,7 @@ static int header(const uint8_t *b, uint32_t n, int *vs, int *as, uint8_t *bi, u
                     *as = k;
                     a.f = (struct nk_sndfmt){ le(sf + 4), sf[2], sf[14], 0 };
                     a.has_a = sf[0] == 1 && !sf[1] && (sf[2] == 1 || sf[2] == 2) &&
-                              (sf[14] == 8 || sf[14] == 16);
+                              (sf[14] == 8 || sf[14] == 16) ? 1 : 2;
                 }
             }
             k++;
@@ -324,6 +326,12 @@ static uint32_t sound(void *who, uint8_t *b, uint32_t n)
 /* Ton ab ms; 0 = keiner */
 static int sound_at(uint32_t ms)
 {
+    if (a.has_a == 2) {
+        if (!(a.aw.dec ? dec_seek(&a.aw, ms) : dec_open(&a.aw, a.path, ms)))
+            return 0;
+        a.aw.len = ~0U;
+        return !pcm_open(&a.s, &a.aw.f) && pcm_start(&a.s, wav_fill, &a.aw);
+    }
     unsigned al = a.f.channels * (a.f.bits / 8U);
     uint32_t bps = a.f.rate * al, b = (ms / 1000 * bps) + ms % 1000 * bps / 1000;
     b -= b % al;
@@ -373,6 +381,7 @@ void av_halt(void)
     a.play = 0;
     a.sounding = 0;
     pcm_stop(&a.s);
+    dec_rest(&a.aw);
     if (a.win)
         GuiKillTimer(a.win, 1);
 }
@@ -401,8 +410,8 @@ unsigned av_play(uint32_t from, uint32_t to)
         a.seen = 1;
     }
     a.base = a.pos;
-    a.t0 = ms_now() - a.pos;
     a.sounding = (uint8_t)sound_at(a.pos);
+    a.t0 = ms_now() - a.pos;            /* ein Dekoder braucht erst Anlauf */
     a.play = 1;
     GuiSetTimer(a.win, 1, (WORD)(a.us / 2000 < 10 ? 10 : a.us / 2000 > 100 ? 100 : a.us / 2000));
     return 0;
@@ -459,7 +468,7 @@ void av_close(void)
     a.file = -1;
     a.cur = NONE;
     a.us = a.pos = 0;
-    a.has_a = a.seen = 0;
+    a.has_a = a.seen = a.aw.dec = 0;
 }
 static unsigned parse(void)
 {
@@ -515,6 +524,7 @@ unsigned av_open(const char *path, const char *title)
     if (FAPI_FAILED(r))
         return MCIERR_FILE_NOT_FOUND;
     a.file = (int32_t)r;
+    s_cpy(a.path, path, sizeof a.path);
     a.rb = GuiAlloc(RBMAX);
     r = a.rb ? parse() : MCIERR_OUT_OF_MEMORY;
     if (!r) {
