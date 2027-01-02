@@ -28,7 +28,7 @@ static int32_t from_ifs(int s, uint32_t op)
     switch (s) {
     case IFS_ERR:
         return op == NKFS_READ || op == NKFS_WRITE || op == NKFS_CLOSE ||
-               op == NKFS_RESIZE || op == NKFS_SPACE ? NK_E_IO : NK_E_NOTFOUND;
+               op == NKFS_RESIZE || op == NKFS_SPACE || op == NKFS_SYNC ? NK_E_IO : NK_E_NOTFOUND;
     case IFS_WP:
     case IFS_DENIED:
         return NK_E_DENIED;
@@ -83,7 +83,7 @@ static int translate(struct fapi_ufsreq *r, const char *buf)
         [NKFS_CLOSE] = UFSOP_CLOSE, [NKFS_READDIR] = UFSOP_READDIR,
         [NKFS_REMOVE] = UFSOP_REMOVE, [NKFS_RENAME] = UFSOP_MOVE,
         [NKFS_RESIZE] = UFSOP_TRUNC, [NKFS_SETINFO] = UFSOP_SETINFO,
-        [NKFS_SPACE] = UFSOP_SPACE,
+        [NKFS_SPACE] = UFSOP_SPACE, [NKFS_SYNC] = UFSOP_SYNC,
     };
     unsigned t, i, k;
 
@@ -213,6 +213,8 @@ static unsigned put(const struct fapi_ufsreq *r, const void *buf)
         s = from_ifs(r->status, q.op);
     q.file = r->h;
     q.len = q.op == NKFS_READ || q.op == NKFS_WRITE ? r->len : 0;
+    if (q.op == NKFS_WRITE)
+        q.flags = r->mask == UFS_LAZY ? NKFO_LAZY : 0;
     if (q.op == NKFS_SPACE) {
         q.pos_lo = r->size << 10;
         q.pos_hi = r->size >> 22;

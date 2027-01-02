@@ -143,6 +143,196 @@ void aes_mac32(const u8 *a, u8 *x, const u8 *d, unsigned n, const u8 *sb)
     }
 }
 
+/* --- AES-NI und PCLMULQDQ --------------------------------------------------- */
+
+/* wie aes_cpu in apps/crypt386.asm; der Kernel muss die XMM-Register je Thread
+   sichern (lib_sse), auf 486 und Pentium gibt es CPUID nicht sicher.
+   AES_SOFT: fuer die Pruefung ohne */
+unsigned aes_cpu(void)
+{
+#ifdef AES_SOFT
+    return 0;
+#else
+    unsigned a = 1, c, d;
+#ifdef FAPI_SYSINFO                     /* nicht in der Pruefung unter Linux */
+    unsigned lib_sse(void);
+    if (!lib_sse())
+        return 0;
+#endif
+    __asm__ volatile("push %%ebx; cpuid; pop %%ebx" : "+a"(a), "=c"(c), "=d"(d));
+    return (c & 0x02000202) == 0x02000202;      /* AES, SSSE3, PCLMULQDQ */
+#endif
+}
+
+/* n-mal x = E(x ^ d), d += 16 */
+void aesni_cbc(const u8 *a, u8 *x, const u8 *d, unsigned n)
+{
+    const u8 *k;
+    unsigned r;
+    __asm__ volatile(
+    "    movups (%[x]), %%xmm0\n"
+    "1:  movups (%[d]), %%xmm1\n"
+    "    movups (%[a]), %%xmm2\n"
+    "    pxor %%xmm1, %%xmm0\n"
+    "    pxor %%xmm2, %%xmm0\n"
+    "    lea 16(%[a]), %[k]\n"
+    "    movzbl 240(%[a]), %[r]\n"
+    "    dec %[r]\n"
+    "2:  movups (%[k]), %%xmm1\n"
+    "    aesenc %%xmm1, %%xmm0\n"
+    "    add $16, %[k]\n"
+    "    dec %[r]\n"
+    "    jnz 2b\n"
+    "    movups (%[k]), %%xmm1\n"
+    "    aesenclast %%xmm1, %%xmm0\n"
+    "    add $16, %[d]\n"
+    "    decl %[n]\n"
+    "    jnz 1b\n"
+    "    movups %%xmm0, (%[x])\n"
+    : [d] "+r"(d), [n] "+m"(n), [k] "=&r"(k), [r] "=&r"(r)
+    : [a] "r"(a), [x] "r"(x) : "memory", "cc");
+}
+
+/* n-mal d ^= E(c), d += 16; die letzten vier Byte von c zaehlen (Big Endian).
+   Vier Bloecke zugleich: AESENC braucht mehrere Takte, nimmt aber jeden Takt
+   einen neuen Block an. PINSRD (SSE4.1) hat jede CPU mit AES-NI */
+void aesni_ctr(const u8 *a, u8 *c, u8 *d, unsigned n)
+{
+    const u8 *k;
+    unsigned z = __builtin_bswap32(*(u32 *)(c + 12)), r;
+#define NEXT(x) "    mov %[z], %[r]\n    bswap %[r]\n    inc %[z]\n" \
+                "    movaps %%xmm7, %%" x "\n    pinsrd $3, %[r], %%" x "\n"
+#define ALL4(op, x) "    " op " %%" x ", %%xmm0\n    " op " %%" x ", %%xmm1\n" \
+                    "    " op " %%" x ", %%xmm2\n    " op " %%" x ", %%xmm3\n"
+    __asm__ volatile(
+    "    movups %[c], %%xmm7\n"
+    "    subl $4, %[n]\n"
+    "    jb 3f\n"
+    "1:\n" NEXT("xmm0") NEXT("xmm1") NEXT("xmm2") NEXT("xmm3")
+    "    movups (%[a]), %%xmm4\n" ALL4("pxor", "xmm4")
+    "    lea 16(%[a]), %[k]\n"
+    "    movzbl 240(%[a]), %[r]\n"
+    "    dec %[r]\n"
+    "2:  movups (%[k]), %%xmm4\n" ALL4("aesenc", "xmm4")
+    "    add $16, %[k]\n"
+    "    dec %[r]\n"
+    "    jnz 2b\n"
+    "    movups (%[k]), %%xmm4\n" ALL4("aesenclast", "xmm4")
+    "    movups (%[d]), %%xmm4\n"
+    "    movups 16(%[d]), %%xmm5\n"
+    "    movups 32(%[d]), %%xmm6\n"
+    "    pxor %%xmm4, %%xmm0\n"
+    "    movups 48(%[d]), %%xmm4\n"
+    "    pxor %%xmm5, %%xmm1\n"
+    "    pxor %%xmm6, %%xmm2\n"
+    "    pxor %%xmm4, %%xmm3\n"
+    "    movups %%xmm0, (%[d])\n"
+    "    movups %%xmm1, 16(%[d])\n"
+    "    movups %%xmm2, 32(%[d])\n"
+    "    movups %%xmm3, 48(%[d])\n"
+    "    add $64, %[d]\n"
+    "    subl $4, %[n]\n"
+    "    jae 1b\n"
+    "3:  addl $4, %[n]\n"
+    "    jz 6f\n"
+    "4:\n" NEXT("xmm0")
+    "    movups (%[a]), %%xmm4\n"
+    "    pxor %%xmm4, %%xmm0\n"
+    "    lea 16(%[a]), %[k]\n"
+    "    movzbl 240(%[a]), %[r]\n"
+    "    dec %[r]\n"
+    "5:  movups (%[k]), %%xmm4\n"
+    "    aesenc %%xmm4, %%xmm0\n"
+    "    add $16, %[k]\n"
+    "    dec %[r]\n"
+    "    jnz 5b\n"
+    "    movups (%[k]), %%xmm4\n"
+    "    aesenclast %%xmm4, %%xmm0\n"
+    "    movups (%[d]), %%xmm4\n"
+    "    pxor %%xmm4, %%xmm0\n"
+    "    movups %%xmm0, (%[d])\n"
+    "    add $16, %[d]\n"
+    "    decl %[n]\n"
+    "    jnz 4b\n"
+    "6:\n"
+    : [d] "+r"(d), [n] "+m"(n), [k] "=&r"(k), [r] "=&r"(r), [z] "+r"(z)
+    : [a] "r"(a), [c] "m"(*(const u8 (*)[16])c) : "memory", "cc");
+#undef NEXT
+#undef ALL4
+    *(u32 *)(c + 12) = __builtin_bswap32(z);
+}
+
+/* n-mal y = (y ^ d) * h, d += 16. Verfahren: Intel, "Carry-Less Multiplication
+   Instruction and its Usage for Computing the GCM Mode" */
+void ghashni(u8 *y, const u8 *h, const u8 *d, unsigned n)
+{
+    static const u8 dreh[16] = { 15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0 };
+    __asm__ volatile(
+    "    movups (%[t]), %%xmm7\n"
+    "    movups (%[h]), %%xmm1\n"
+    "    movups (%[y]), %%xmm0\n"
+    "    pshufb %%xmm7, %%xmm0\n"
+    "    pshufb %%xmm7, %%xmm1\n"
+    "1:  movups (%[d]), %%xmm2\n"
+    "    add $16, %[d]\n"
+    "    pshufb %%xmm7, %%xmm2\n"
+    "    pxor %%xmm2, %%xmm0\n"
+    "    movaps %%xmm0, %%xmm3\n"
+    "    pclmulqdq $0x00, %%xmm1, %%xmm3\n"    /* unten */
+    "    movaps %%xmm0, %%xmm4\n"
+    "    pclmulqdq $0x10, %%xmm1, %%xmm4\n"
+    "    movaps %%xmm0, %%xmm5\n"
+    "    pclmulqdq $0x01, %%xmm1, %%xmm5\n"
+    "    pclmulqdq $0x11, %%xmm1, %%xmm0\n"    /* oben */
+    "    pxor %%xmm5, %%xmm4\n"
+    "    movaps %%xmm4, %%xmm5\n"
+    "    pslldq $8, %%xmm5\n"
+    "    psrldq $8, %%xmm4\n"
+    "    pxor %%xmm5, %%xmm3\n"
+    "    pxor %%xmm4, %%xmm0\n"                /* 256 Bit in xmm0:xmm3 */
+    "    movaps %%xmm3, %%xmm4\n"              /* um ein Bit nach links */
+    "    movaps %%xmm0, %%xmm5\n"
+    "    psrld $31, %%xmm4\n"
+    "    psrld $31, %%xmm5\n"
+    "    pslld $1, %%xmm3\n"
+    "    pslld $1, %%xmm0\n"
+    "    movaps %%xmm4, %%xmm6\n"
+    "    psrldq $12, %%xmm6\n"
+    "    pslldq $4, %%xmm5\n"
+    "    pslldq $4, %%xmm4\n"
+    "    por %%xmm4, %%xmm3\n"
+    "    por %%xmm5, %%xmm0\n"
+    "    por %%xmm6, %%xmm0\n"
+    "    movaps %%xmm3, %%xmm4\n"              /* reduzieren */
+    "    movaps %%xmm3, %%xmm5\n"
+    "    movaps %%xmm3, %%xmm6\n"
+    "    pslld $31, %%xmm4\n"
+    "    pslld $30, %%xmm5\n"
+    "    pslld $25, %%xmm6\n"
+    "    pxor %%xmm5, %%xmm4\n"
+    "    pxor %%xmm6, %%xmm4\n"
+    "    movaps %%xmm4, %%xmm5\n"
+    "    psrldq $4, %%xmm5\n"
+    "    pslldq $12, %%xmm4\n"
+    "    pxor %%xmm4, %%xmm3\n"
+    "    movaps %%xmm3, %%xmm2\n"
+    "    movaps %%xmm3, %%xmm4\n"
+    "    movaps %%xmm3, %%xmm6\n"
+    "    psrld $1, %%xmm2\n"
+    "    psrld $2, %%xmm4\n"
+    "    psrld $7, %%xmm6\n"
+    "    pxor %%xmm4, %%xmm2\n"
+    "    pxor %%xmm6, %%xmm2\n"
+    "    pxor %%xmm5, %%xmm2\n"
+    "    pxor %%xmm2, %%xmm3\n"
+    "    pxor %%xmm3, %%xmm0\n"
+    "    dec %[n]\n"
+    "    jnz 1b\n"
+    "    pshufb %%xmm7, %%xmm0\n"
+    "    movups %%xmm0, (%[y])\n"
+    : [d] "+r"(d), [n] "+r"(n) : [y] "r"(y), [h] "r"(h), [t] "r"(dreh) : "memory", "cc");
+}
+
 /* --- GHASH --------------------------------------------------------------- */
 
 /* y = (y ^ Block) * h in GF(2^128) fuer jeden Block von d, acht Bit auf einmal.

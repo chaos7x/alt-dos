@@ -680,7 +680,8 @@ struct nk_devinfo {
     uint8_t  rsv;
     uint8_t  type[4];       /* PCI, USB: Klasse, Unterklasse, Schnittstelle, Revision;
                              * Laufwerke: 0 Platte, 1 Diskette, 2 CD;
-                             * Prozessor: 1 = mit FPU */
+                             * Prozessor: 1 = mit FPU, 2 = dazu SSE, der
+                             * Kernel sichert XMM je Thread */
     uint32_t res[6];        /* Adressen, 0 = unbenutzt; Speicher nur unter 4 GB */
     uint32_t len0;          /* Laenge von res[0], 0 = unbekannt */
     uint32_t volumes;       /* NKDC_DRIVE: Laufwerke darauf, Bit 0 = A: */
@@ -923,10 +924,14 @@ struct nk_fsreq {
 #define NKFS_RESIZE     10  /* file, size */
 #define NKFS_SETINFO    11  /* Pfad, NKI_ATTR | NKI_TIME, Werte    wie CLOSE */
 #define NKFS_SPACE      12  /*                      pos frei, size gesamt, Byte */
+#define NKFS_SYNC       13  /* file: Angenommenes schreiben, Fehler von vorhin
+                             * melden; nur nach einem NKFO_LAZY */
 #define NKFO_WRITE       1
 #define NKFO_NOWRITERS   2  /* andere duerfen nur lesen */
 #define NKFO_REPLACE     4
 #define NKFO_INFO      0x100
+#define NKFO_LAZY      0x200  /* Antwort auf WRITE: erst angenommen. Geschrieben
+                               * ist es nach SYNC, CLOSE und vor allem anderen */
 struct nk_fsent {
     uint32_t next;          /* Byte bis zum naechsten, Vielfaches von 4 */
     uint32_t size_lo, size_hi;

@@ -208,14 +208,39 @@ static uint32_t boese(void)             /* gern Grenzwerte */
     }
 }
 
+static int sse(void)
+{
+    static struct nk_devinfo d;
+    return !nk2(NK_DEV_NEXT, NKDV_CPU - 1, &d) && d.id == NKDV_CPU && d.type[0] > 1;
+}
+/* n in XMM0 und XMM7 legen bzw. zurueckholen; 0 = dort steht anderes */
+static __attribute__((noinline)) void xmm_set(uint32_t n)
+{
+    __asm__ volatile("movd %0, %%xmm0; pshufd $0, %%xmm0, %%xmm7" : : "r"(n));
+}
+static __attribute__((noinline)) int xmm_is(uint32_t n)
+{
+    uint32_t a, b;
+    __asm__ volatile("movd %%xmm0, %0; psrldq $12, %%xmm7; movd %%xmm7, %1" : "=r"(a), "=r"(b));
+    return a == n && b == n;
+}
+
 static void rechnen(uint32_t n)         /* FPU, mit vielen Wechseln */
 {
+    int mit = sse();
     volatile double x = (double)n, s = 0;
     uint32_t i;
     for (i = 0; i < 3000; i++) {
         s = s + x / 3.0;
-        if (!(i & 15))
-            nk0(NK_YIELD);
+        if (i & 15)
+            continue;
+        if (mit && !i && !xmm_is(0))    /* nichts vom Vorgaenger */
+            nk_exit(1);
+        if (mit)
+            xmm_set(n + i);
+        nk0(NK_YIELD);
+        if (mit && !xmm_is(n + i))
+            nk_exit(2);
     }
     s = s / 1000.0;                     /* = n */
     nk_exit(s > n - 0.0001 && s < n + 0.0001 ? 77 : (int)s);
@@ -561,7 +586,7 @@ static void test_fpu(void)
     b = start("FZ");
     ok = ende(a, 30000) == 0 && info.rc == 77;
     ok &= ende(b, 30000) == 0 && info.rc == 77;
-    check("FPU in zwei Prozessen", ok);
+    check(sse() ? "FPU und SSE in zwei Prozessen" : "FPU in zwei Prozessen", ok);
 }
 
 static void test_konsole(void)

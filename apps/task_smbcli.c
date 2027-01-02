@@ -536,12 +536,20 @@ static unsigned ra_c;                   /* die Folge des letzten Auftrags  */
 static u32 szl, szh;                    /* c_open: Groesse unten, oben     */
 static u32 hsz[32];                     /* Groesse je Handle (Oeffnen)    */
 
+#ifdef FAPI32
+static unsigned ra_held;                /* ra_sg ist (teils) belegt       */
+#endif
 /* Platz fuer Stueck k -> 0 kein Speicher */
 static unsigned ra_mem(unsigned k)
 {
     unsigned s;
     if (!RSEG(k)) {
+#ifdef FAPI32
+        s = DosAllocSeg(4 * CHUNK);
+        ra_held = 1;
+#else
         s = DosAllocSeg(ra_max > 3 ? 0 : 3 * CHUNK);
+#endif
         if (!FAPI_FAILED(s))
             RSEG(k) = s;
     }
@@ -2988,28 +2996,60 @@ static void w_idle(void)
         wdead = 1;
 }
 
+#ifdef FAPI32
+/* eine Weile kein Auftrag: Speicher zurueckgeben */
+static void ra_idle(void)
+{
+    unsigned k, now = (unsigned)DosQTicks();
+    for (k = 0; k < RA_N; k++)
+        if (ra[k].state == RS_HERE) {
+            if (now - ra[k].t < RA_OLD)
+                return;
+            ra[k].state = RS_FREE;
+        }
+    if (wb_n)
+        return;
+    for (k = 0; k < RA_N; k += 4)
+        if (RSEG(k)) {
+            DosFreeSeg(RSEG(k));
+            RSEG(k) = 0;
+        }
+    ra_held = 0;
+}
+#endif
+
 static void serve(void)
 {
     static unsigned weg, wann;          /* Server weg: nicht je Auftrag
                                            neu auf ihn warten             */
     static struct fapi_meminfo mi;
     unsigned k;
-#ifdef FAPI32                           /* 7.x: Vorauslesen und Schreiben voraus noch aus */
-    ra_max = wb_max = 0;
-    (void)mi;
-#else
     DosMemInfo(&mi);
+#ifdef FAPI32                           /* so viel, wie der Empfangspuffer der
+                                           Verbindung fasst (net/sock.c); beim
+                                           Schreiben muss ein CLOSE alles in
+                                           30 s beim Server haben         */
+    ra_max = mi.total_kb32 >= 120000UL ? 30 : mi.total_kb32 >= 60000UL ? 8 : 2;
+    wb_max = ra_max < 16 ? ra_max : 16;
+#else
     ra_max = mi.total_kb32 >= 64000UL ? RA_N : mi.total_kb32 >= 32000UL ? 12 : 3;
     wb_max = ra_max < WB_N ? ra_max : WB_N;
 #endif
     for (;;) {
         rq.n = pj ? PTMO : 1;           /* Drucker: Frist fuer den Auftrag */
+#ifdef FAPI32
+        if (fapi_call(FAPI_UFS, pj || ra_held ? UFS_GETT : UFS_GET, (unsigned)&rq,
+#else
         if (fapi_call(FAPI_UFS, pj || wb_n ? UFS_GETT : UFS_GET, (unsigned)&rq,
+#endif
                       (unsigned)(BODY + 48)))
             break;
         if (rq.op == UFSOP_IDLE) {      /* lange nichts: Auftrag drucken  */
             prn_end();
             w_idle();
+#ifdef FAPI32
+            ra_idle();
+#endif
             continue;
         }
         if (rq.op == UFSOP_QUIT) {

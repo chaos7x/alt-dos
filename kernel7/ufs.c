@@ -31,6 +31,7 @@ struct unode {                          /* fsnode.id ist die Adresse */
     uint32_t kids;
     uint32_t file;                      /* Nummer beim Programm, 0 = zu */
     uint8_t wr;                         /* file ist zum Schreiben offen */
+    uint8_t lazy;                       /* manches erst angenommen (NKFO_LAZY) */
     uint8_t gone, stale;                /* geloescht; Cache stimmt nicht */
     int err;                            /* Schreibfehler, noch nicht gemeldet */
     uint32_t size, attr, mtime, tag;
@@ -545,7 +546,7 @@ static int shut(struct ufs *u, struct unode *c)
         if (!r && c->wr)
             r = k;
         c->file = 0;
-        c->wr = 0;
+        c->wr = c->lazy = 0;
     }
     c->err = 0;
     if (r && !current->proc)            /* sonst erfaehrt es das Programm */
@@ -655,6 +656,8 @@ static int ufs_write(struct vnode *vn, uint32_t idx, uint32_t n, void *const *pg
         r = ask(u, NKFS_WRITE, 0);
         if (!r && !u->q.len)
             r = NK_E_FULL;
+        if (!r && u->q.flags & NKFO_LAZY)
+            c->lazy = 1;
         done += r ? 0 : u->q.len;
     }
     if (r) {
@@ -821,6 +824,26 @@ static int ufs_setinfo(struct vnode *vn, uint32_t what, uint32_t attr, uint32_t 
     return 0;
 }
 
+/* Was das Programm von c erst angenommen hat, soll beim Server sein */
+static int settle(struct ufs *u, struct unode *c)
+{
+    int r;
+    if (!c->lazy || c->err)
+        return c->err;
+    r = prep(u, 0, 0, 0);
+    if (!r) {
+        u->q.file = c->file;
+        r = ask(u, NKFS_SYNC, 0);
+    }
+    c->lazy = 0;
+    if (r) {
+        c->err = r;
+        c->stale = 1;
+        c->seen = secs() - FRESH;
+    }
+    return r;
+}
+
 /* Schreiben, und was hier niemand mehr offen hat, auch dort schliessen */
 static int ufs_commit(struct volume *v)
 {
@@ -846,7 +869,7 @@ static int ufs_commit(struct volume *v)
         opens = vn ? vn->opens : 0;
         if (vn)
             vnode_put(vn);
-        k = opens ? c->err : shut(u, c);
+        k = opens ? settle(u, c) : shut(u, c);
         if (!r)
             r = k;
     }

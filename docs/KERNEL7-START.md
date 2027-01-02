@@ -4,8 +4,9 @@
 **Seit 01.01.2027 ist die 7.x der Zweig `main`**, die 16-Bit-Linie liegt auf `6.x`.
 GitHub baut bei jedem Push `atdos7-cd.iso`, `atdos7-hd.zip` und `atdos7-fd.img` als
 Release `latest`. Übernommen ist die 6.10 bis e97ce4e7. Davon in der 7.x noch nicht
-wirksam: AES-NI, Vorauslesen und Schreiben voraus auf Netzlaufwerken (`SMBCLI`), Größen über 4 GB in `DIR`, DOS-Spiele im Fenster. Seit dem 02.01.2027 ist
-VMXNET3 dabei, und der eigene TCP/IP-Stapel (`kernel7/net/`) ist durchgesehen („Netz“, „Durchsicht des Stapels“).
+wirksam: Größen über 4 GB in `DIR`, DOS-Spiele im Fenster. Seit dem 02.01.2027 sind
+VMXNET3, Vorauslesen und Schreiben voraus auf Netzlaufwerken und AES-NI dabei, und der
+eigene TCP/IP-Stapel (`kernel7/net/`) ist durchgesehen („Netz“, „Durchsicht des Stapels“).
 
 Stand 27.12.2026, Aufträge des Nutzers („Erster Startversuch der 7.x“,
 danach „Threads und Scheduler“, „Erstes Programm in Ring 3“,
@@ -269,8 +270,9 @@ FAPI.
 - **Aufruffilter:** eine Maske erlaubter Aufrufe je Prozess, vererbt und
   nur enger zu stellen.
 - **FPU:** Register werden erst getauscht, wenn ein anderer Thread
-  wirklich rechnet (Ausnahme 7). MMX geht mit; SSE bleibt gesperrt, bis der
-  Kernel dessen Register sichert.
+  wirklich rechnet (Ausnahme 7). MMX geht mit, seit 02.01.2027 auch SSE: Meldet die
+  CPU FXSAVE und SSE, sichert der Kernel die XMM-Register mit (rund 1 KB statt 128 Byte
+  je Thread, der rechnet) und nennt es im Geräteverzeichnis (Prozessor, `type[0]` = 2).
 
 Bewusst noch offen: `fork` mit gemeinsamen Seiten (braucht Verweiszähler
 je Seite), FS-Basis je Thread (TEB für Win32), Signale bzw. Ausnahmen an
@@ -1229,7 +1231,8 @@ auch mit https. Die Programme sind die Quellen der 6.x.
   Speicher unter 16 MB) und VL-Bus.
 - **Verschlüsselung in 32 Bit** (`fapi/crypt32.c`): AES mit vier Tabellen zu
   1 KB, GHASH mit acht Bit auf einmal, Multiplikation in 32 Bit für X25519 und RSA. Die
-  C-Fassung der 6.x war dafür zu langsam (Tempo unten).
+  C-Fassung der 6.x war dafür zu langsam (Tempo unten). Hat die CPU AES-NI und PCLMULQDQ,
+  nehmen WGET, SSH und SMBCLI diese (02.01.2027): AES-128-GCM 2,0 statt 25 Takte je Byte.
 
 - **Angerufen werden** (30.12.2026): `NKN_LISTEN` und `NKN_ACCEPT`, in der FAPI32 `NET_LISTEN`
   und `NET_ACCEPT` wie in der 6.x. Bis zu acht Anrufe warten je Port, wer anklopft und nicht
@@ -1346,6 +1349,15 @@ Signatur verlangt.
 Schreiben auf einen echten Linux-Rechner (nicht das Netz von QEMU, `smbtest.py -tap`), 3 MB
 in QEMU: 1,4 s, vor dem 30.12.2026 5,4 s. Den Fehler hatte die 6.x auch
 (`docs/NETZWERK.md`).
+
+**Voraus lesen und schreiben** (02.01.2027, derselbe Code wie in der 6.10): Liest ein Programm
+fortlaufend, schickt `SMBCLI` die nächsten Anfragen schon vorher los, höchstens so viel, wie der
+Empfangspuffer der Verbindung fasst (64 KB bis 1 MB). Beim Schreiben nimmt er bis zu 512 KB an, ohne
+auf den Server zu warten. Der Kernel erfährt das (`NKFO_LAZY`) und lässt beim Sichern alles wirklich
+schreiben (`NKFS_SYNC`); nach dem Schließen ist es also wie bisher beim Server, ein Fehler
+trifft die Datei. Nach einer Weile ohne Auftrag gibt der Dienst den Speicher zurück. Gemessen in QEMU mit
+VMXNET3 und 3 ms Laufzeit zum Server: 24 MB lesen 2,5 statt 6,6 s, 6 MB schreiben 1,7 statt
+2,6 s; ohne diese Laufzeit 2,1 statt 2,4 s und beim Schreiben gleich.
 
 ## USB
 

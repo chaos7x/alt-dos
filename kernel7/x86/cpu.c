@@ -86,7 +86,7 @@ static __init void do_cpuid(uint32_t fn, uint32_t r[4])
                      : "a"(fn), "c"(0));
 }
 
-uint8_t hal_fpu;
+uint8_t hal_fpu;                        /* 1 x87, 2 dazu SSE */
 
 /* FPU: ohne Koprozessor bleibt das Statuswort, wie es war */
 static __init int have_fpu(void)
@@ -98,6 +98,14 @@ static __init int have_fpu(void)
         return 1;
     write_cr0((read_cr0() & ~0x02UL) | 0x04);   /* EM: Ausnahme 7 */
     return 0;
+}
+
+/* CR4.OSFXSR und OSXMMEXCPT: erst damit laufen SSE-Befehle; gesichert werden
+ * die XMM-Register in user.c */
+static __init void fpu_sse_on(void)
+{
+    uint32_t v;
+    __asm__ volatile("movl %%cr4, %0; orl $0x600, %0; movl %0, %%cr4" : "=r"(v));
 }
 
 static __init void identify(void)
@@ -125,6 +133,10 @@ static __init void identify(void)
     ksnprintf(cpu_name, sizeof cpu_name,
               "%s Familie %u, Modell %u, Stufe %u, %s FPU", (const char *)v,
               family, model, (unsigned)(r[0] & 15), fpu ? "mit" : "ohne");
+    if (fpu && (cpu_features & CPU_SSE) == CPU_SSE) {
+        fpu_sse_on();
+        hal_fpu = 2;
+    }
     if (cpu_features & CPU_PSE36)
         cpu_physbits = 36;
     do_cpuid(0x80000000UL, r);

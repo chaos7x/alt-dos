@@ -172,9 +172,11 @@ uint32_t hal_as_next(struct hal_as *as, uint32_t lin, uint32_t end)
  * Die Register gehoeren dem Thread, der sie zuletzt benutzte. Bei jedem
  * anderen ist CR0.TS gesetzt: sein erster FPU-Befehl loest Ausnahme 7 aus,
  * erst dann wird getauscht. Wer nicht rechnet, zahlt nichts. FNSAVE sichert
- * nur x87/MMX; SSE bleibt gesperrt (CR4.OSFXSR = 0), bis es FXSAVE gibt. */
+ * nur x87/MMX. Hat die CPU SSE (hal_fpu 2), sichert FXSAVE auch XMM: 512 Byte
+ * ab einer durch 16 teilbaren Adresse, kmalloc gibt Vielfache von 8. */
 
-#define FPU_SIZE 108
+#define FPU_SIZE (hal_fpu > 1 ? 512 + 8 : 108)
+#define FX(p)    (((uint32_t)(p) + 15) & ~15UL)
 static void *fpu_owner;                 /* Ablage des Besitzers */
 static uint8_t ts_set;
 
@@ -193,6 +195,24 @@ void hal_user_switch(struct hal_as *as, void *stack, void *fpu, int v86)
     }
 }
 
+static void fpu_save(void)
+{
+    if (!fpu_owner)
+        return;
+    if (hal_fpu > 1)
+        __asm__ volatile("fxsave (%0)" : : "r"(FX(fpu_owner)) : "memory");
+    else
+        __asm__ volatile("fnsave (%0); fwait" : : "r"(fpu_owner) : "memory");
+}
+
+static void fpu_load(const void *p)
+{
+    if (hal_fpu > 1)
+        __asm__ volatile("fxrstor (%0)" : : "r"(FX(p)) : "memory");
+    else
+        __asm__ volatile("frstor (%0)" : : "r"(p) : "memory");
+}
+
 /* Ausnahme 7 aus Ring 3, Interrupts aus. 0 = kein Koprozessor, -1 = kein
  * Speicher */
 int fpu_use(void **fpu)
@@ -204,15 +224,20 @@ int fpu_use(void **fpu)
         if (!neu)
             return -1;
         __asm__ volatile("clts");
-        if (fpu_owner)
-            __asm__ volatile("fnsave (%0); fwait" : : "r"(fpu_owner) : "memory");
+        fpu_save();
         __asm__ volatile("fninit");
+        if (hal_fpu > 1) {              /* XMM 0, nichts vom Vorgaenger */
+            uint32_t *f = (uint32_t *)FX(neu);
+            memset(f, 0, 512);
+            f[0] = 0x037F;
+            f[6] = 0x1F80;              /* MXCSR: alles maskiert */
+            fpu_load(neu);
+        }
         *fpu = neu;
     } else {
         __asm__ volatile("clts");
-        if (fpu_owner)
-            __asm__ volatile("fnsave (%0); fwait" : : "r"(fpu_owner) : "memory");
-        __asm__ volatile("frstor (%0)" : : "r"(*fpu) : "memory");
+        fpu_save();
+        fpu_load(*fpu);
     }
     fpu_owner = *fpu;
     ts_set = 0;

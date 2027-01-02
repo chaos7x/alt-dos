@@ -93,6 +93,7 @@ extern uint32_t cpu_features;           /* CPUID 1 EDX, 0 beim 486 */
 #define CPU_PGE     (1UL << 13)
 #define CPU_PAT     (1UL << 16)
 #define CPU_PSE36   (1UL << 17)
+#define CPU_SSE     (3UL << 24)     /* FXSAVE und SSE */
 extern uint8_t cpu_rdrand;              /* hal_random */
 extern uint8_t cpu_physbits;            /* Adressleitungen */
 

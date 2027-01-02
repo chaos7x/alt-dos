@@ -395,7 +395,6 @@ void aes_key(struct aes *a, const u8 key[16])
 #if defined(CPU386) || defined(CRYPT_C32)
 /* 6.6: Runden mit 32-Bit-Tabelle (crypt386.asm) */
 void aes_enc32(const struct aes *a, const u8 *in, u8 *out, const u8 *sb);
-#ifndef CRYPT_C32
 /* 6.10: AES-NI, wenn die CPU es hat und der Kernel XMM sichert */
 unsigned aes_cpu(void);
 void aesni_cbc(const struct aes *a, u8 *x, const u8 *d, unsigned n);
@@ -403,19 +402,18 @@ static u8 aes_hw;                       /* 0 nicht gefragt, 1 nein, 2 ja  */
 
 static void hw_ask(void)
 {
+#ifdef CRYPT_C32                        /* 7.x: fragt selbst den Kernel   */
+    aes_hw = aes_cpu() ? 2 : 1;
+#else
     struct fapi_sysinfo si;
     si.fpu = 0;
     fapi_call(FAPI_SYSINFO, (unsigned)&si, 1, 0);   /* ohne BIOS-Namen  */
     aes_hw = si.fpu > 2 && aes_cpu() ? 2 : 1;
-}
-
 #endif
+}
 
 void aes_enc(const struct aes *a, const u8 in[16], u8 out[16])
 {
-#ifdef CRYPT_C32
-    aes_enc32(a, in, out, SB);
-#else
     static const u8 z[16];
     if (!aes_hw)
         hw_ask();
@@ -424,7 +422,6 @@ void aes_enc(const struct aes *a, const u8 in[16], u8 out[16])
         aesni_cbc(a, out, z, 1);
     } else
         aes_enc32(a, in, out, SB);
-#endif
 }
 #ifdef CRYPT_C32
 void aes_mac32(const struct aes *a, u8 *x, const u8 *d, unsigned n, const u8 *sb);
@@ -498,7 +495,12 @@ void aes_dec(const struct aes *a, const u8 in[16], u8 out[16])
 void aes_cbc(const struct aes *a, u8 x[16], const u8 *d, unsigned n)
 {
 #ifdef CRYPT_C32                        /* 7.x: ganze Bloecke am Stueck   */
-    aes_mac32(a, x, d, n << 4, SB);
+    if (!aes_hw)
+        hw_ask();
+    if (aes_hw == 2 && n)
+        aesni_cbc(a, x, d, n);
+    else
+        aes_mac32(a, x, d, n << 4, SB);
 #else
     unsigned i;
 #ifdef CPU386
@@ -518,10 +520,10 @@ void aes_cbc(const struct aes *a, u8 x[16], const u8 *d, unsigned n)
 /* ---- GCM ---------------------------------------------------------------- */
 #if defined(CPU386) || defined(CRYPT_C32)
 void gmul32(u8 *x, const u8 *h);       /* 6.6: crypt386.asm             */
-#ifdef CRYPT_C32                        /* 7.x: kein AES-NI, ganze Bloecke    */
-#define gmul gmul32
+#ifdef CRYPT_C32                        /* 7.x: immer ganze Puffer        */
+#define GCM_BULK
 void ghash32(u8 *y, const u8 *h, const u8 *d, unsigned n);
-#else
+#endif
 #ifdef GCM_BULK                         /* SMBCLI: ganze Puffer in einem Zug */
 void ghashni(u8 *y, const u8 *h, const u8 *d, unsigned n);
 void aesni_ctr(const struct aes *a, u8 *c, u8 *d, unsigned n);
@@ -537,7 +539,6 @@ static void gmul(u8 *x, const u8 *h)
     else
         gmul32(x, h);
 }
-#endif
 #else
 static void gmul(u8 x[16], const u8 h[16])     /* x = x * h in GF(2^128) */
 {
@@ -565,7 +566,10 @@ static void ghash(const u8 h[16], u8 y[16], const u8 *d, unsigned n)
     unsigned i, k;
 #ifdef CRYPT_C32                        /* 7.x: ganze Bloecke am Stueck   */
     k = n & ~15u;
-    ghash32(y, h, d, k);
+    if (aes_hw == 2 && k)               /* gcm_keyl hat gefragt           */
+        ghashni(y, h, d, k >> 4);
+    else
+        ghash32(y, h, d, k);
     d += k;
     n -= k;
 #elif defined(GCM_BULK)

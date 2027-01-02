@@ -34,6 +34,13 @@ static unsigned load(int again)
     return 0;
 }
 
+/* duerfen Programme SSE benutzen? (fapi/crypt32.c) */
+unsigned lib_sse(void)
+{
+    struct nk_devinfo d;
+    return !nk2(NK_DEV_NEXT, NKDV_CPU - 1, &d) && d.id == NKDV_CPU && d.type[0] > 1;
+}
+
 unsigned DosDevInfo(unsigned i, struct fapi_devinfo *d)
 {
     const struct nk_devinfo *n;
@@ -243,7 +250,7 @@ unsigned DosSysInfo(struct fapi_sysinfo *s)
         if (d->irq < 16 && d->irq && d->driver[0])
             s->irq_used |= (unsigned short)(1u << d->irq);
         if (d->id == NKDV_CPU)
-            s->fpu = d->type[0] ? 2 : 0;
+            s->fpu = d->type[0] ? d->type[0] + 1 : 0;      /* 3: SSE */
         else if (d->id == NKDV_BIOS) {
             s->model = (unsigned char)d->device;
             memcpy(s->bios_date, d->unit, 8);

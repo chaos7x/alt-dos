@@ -1,5 +1,11 @@
 # Ausnahmen fuer tools/cpucheck.py: Funktion  Befehle  # Grund
 do_cpuid  cpuid  # nur, wenn sich das ID-Bit in EFLAGS umschalten laesst (have_cpuid)
+fpu_sse_on  mov  # CR4 fuer SSE nur, wenn CPUID FXSAVE und SSE meldet
+fpu_*  fxsave,fxrstor  # nur mit hal_fpu 2 (ebenso)
+xmm_*  *  # PTEST: nur, wenn der Kernel SSE meldet
+aes_cpu  cpuid  # nur, wenn der Kernel SSE meldet
+aesni_*  *  # nur mit aes_cpu()
+ghashni  *  # ebenso
 cr4_set  mov  # CR4 nur, wenn CPUID PSE oder PGE meldet
 hal_wc  rdmsr,wrmsr  # PAT, nur wenn CPUID sie meldet
 hal_cycles  rdtsc  # nur, wenn CPUID TSC meldet
