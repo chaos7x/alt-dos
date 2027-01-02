@@ -425,7 +425,13 @@ Auftrag des Nutzers: „Ja, mach Stufe 6 und danach den Tonthread“.
   (`nap`, 01.01.2027; vorher drehte es ohne Interrupts und hielt die ganze
   Maschine an, wenn der andere auf die Platte wartete; Prüfung
   `tests/durchsicht/kern/absturz.sh`). Strg+C, TASKMAN und PROC_KILL
-  treffen immer den Prozess.
+  treffen immer den Prozess. Wird ein anderer Prozess beendet, hält
+  `task_end` ihn samt Threads zuerst an (`kf_dying`, `kill_req` Bit 1,
+  02.01.2027): Seine Segmente gehen vor den Dateien, und deren Schließen
+  wartet auf Diskette, Platte oder Netz. Vorher lief er in dieser Zeit noch
+  einmal und kehrte in ein freies Codesegment zurück, der Kernel hielt mit
+  #GP an (THUMB.EXE, vom Datei-Manager beendet; Prüfung
+  `tests/durchsicht/kern/abbau.sh`).
 - Auslagern (codeswap.c): Threads sind keine eigenen Kandidaten
   (`task_ok`), „laufender Task“ heißt laufender Prozess (`CURP`),
   `kf_in_op` prüft alle Threads ausser dem laufenden.

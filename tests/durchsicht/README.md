@@ -48,6 +48,7 @@ teilen sich Zwischendateien).
 | `kern/kopie.sh` | zwei `XCOPY` nebeneinander mit 3, 4 und 16 MB (`SPEICHER="4"`), danach Strom weg | QEMU, Vergleich und `fsck.fat` |
 | `kern/speicher.sh` | voller Speicher und Verkleinern, Größe und Platz der Auslagerungsdatei, EMS mit überlappten Bereichen (4 MB) | QEMU |
 | `kern/absturz.sh` | Ausnahme, während ein zweiter Thread auf die Platte schreibt, und ein flaches Fenster mit 300 MB (1 GB) | QEMU, `absturz.c` auch in 86Box |
+| `kern/abbau.sh` | Programme beenden, während das Schließen ihrer Dateien auf die Diskette wartet | QEMU, `abbau.c` auch in 86Box (Diskette als `fdd_01_fn`) |
 | `kern/zahlen.sh` | `DIR /O:D` nach 16 Uhr, lange MIDI-Spur, Warteschlange, unmögliches Datum | QEMU |
 | `kern/os2.sh NAME [dur wett maus alt]` | OS/2-1.x-Schicht: `OS2DUR` mit fast voller Diskette, CD und Maus, 3000 Threads nacheinander, die übrigen OS/2-Prüfprogramme | QEMU |
 | `kern/lader.sh` | DLL mit zehn Importen, Tabulatoren in der CONFIG.SYS, `TITLE` im Vollbild, Markieren mit der Maus | QEMU, Bilder ansehen |

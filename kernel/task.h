@@ -46,7 +46,8 @@ struct task {
     unsigned char wait_k;                       /* wartet: Laufwerk + 1, 80h|Treiber */
     unsigned char may_rel;                      /* Treiberauftrag mit eigenem DMABUF:
                                                    ProcBlock gibt die Kernelsperre ab */
-    unsigned char kill_req;                     /* beenden, sobald die Operation fertig */
+    unsigned char kill_req;                     /* beenden, sobald die Operation fertig;
+                                                   Bit 1: wird gerade abgebaut */
     unsigned char susp;                         /* THREAD_SUSPREQ: anhalten, sobald
                                                    der Aufruf fertig ist */
     unsigned char lk_quiet;                     /* Sperre freiwillig abgegeben (EXEC,
