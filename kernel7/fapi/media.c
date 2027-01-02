@@ -29,6 +29,20 @@ void med_end(volatile unsigned char *live)
     __builtin_unreachable();
 }
 
+unsigned med_pic(unsigned n)
+{
+    struct fapi_meminfo mi;
+    unsigned i, a;
+    n = MED_AREA(n);
+    if (!FAPI_FAILED(DosMemInfo(&mi)) && mi.free_kb32 < (n >> 10) + 256)
+        return FAPI_ERR_NOMEM;
+    a = lib_err(nk5(NK_MEM_ALLOC, 0, n, NKP_R | NKP_W | NKP_SHARE, 0, 0));
+    /* gleich belegen: dem Anzeigedienst soll hier nie der Speicher ausgehen */
+    for (i = 0; !FAPI_FAILED(a) && i < n; i += 4096)
+        *(volatile char *)(a + i) = 0;
+    return a;
+}
+
 static const char mark[] = "MEDLIB";
 unsigned med_mark(void)
 {

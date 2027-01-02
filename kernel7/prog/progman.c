@@ -641,7 +641,7 @@ static void defaults(void)
     def_item(q, "Rechner", "CALC.EXE", "", 0);
     def_item(q, "CD-Spieler", "CDPLAYER.EXE", "", 0);
     def_item(q, "Terminal", "TERMINAL.EXE", "", 0);
-    def_item(q, "Medienwiedergabe", "MEDIA.EXE", "", 0);       /* breit: nie neben "Schreibprogramm" */
+    def_item(q, "Medienplayer", "PLAYER.EXE", "", 0);
     def_item(q, "Klangrecorder", "SOUNDREC.EXE", "", 0);
     def_item(q, "Zeichentabelle", "CHARMAP.EXE", "", 0);
     def_item(q, "Speicher", "MEM.EXE", "", 0);

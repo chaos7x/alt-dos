@@ -442,6 +442,9 @@ static void fullscreen(void)
         cursor(1);
         GuiSetWindowLong(hmain, GWL_STYLE, wstyle | WS_VISIBLE);
         GuiSetMenu(hmain, hmenu);
+#ifdef FAPI32
+        if (!(wstyle & WS_MAXIMIZE))    /* das macht hier der Anzeigedienst */
+#endif
         GuiSetWindowPos(hmain, 0, rwin.left, rwin.top, rwin.right - rwin.left,
                         rwin.bottom - rwin.top, SWP_FRAMECHANGED);
         barup_ = 0;

@@ -216,15 +216,8 @@ static void voc(void)
 }
 
 #include "midiplay.h"
-#ifdef FAPI32                           /* 7.x: noch kein Codec-Dienst    */
-static void cod_file(void)
-{
-    err("unbekanntes Format - ", name);
-}
-#else
 #include "medlib.h"
 #include "codplay.h"
-#endif
 
 void main(void)
 {
@@ -234,14 +227,6 @@ void main(void)
     DosGetArgs(args);
     for (a = skip(args); *a; a = next_word(a)) {
         if (a[0] == '/' && a[1] == '?') {
-#ifdef FAPI32
-            puts("Spielt WAV, VOC, MIDI und IMF ab.\r\n\r\n"
-                 "PLAY [/Q] [/FM] [/R:700] Datei...\r\n\r\n"
-                 "  /Q      keine Anzeige            Esc bricht ab.\r\n"
-                 "  /FM     MIDI \x81" "ber die FM-Synthese statt den MPU-401\r\n"
-                 "  /R:700  IMF mit 700 Hz statt 560 Hz\r\n"
-                 "Lautst\x84rke mit MIXER\r\n");
-#else
             puts("Spielt WAV, AIFF, VOC, MIDI, IMF, MP3, AAC, FLAC, Ogg, Opus, WMA ab.\r\n\r\n"
                  "PLAY [/Q] [/FM] [/R:700] [/H] [/M] [/T] Datei...\r\n\r\n"
                  "  /Q      keine Anzeige            Esc bricht ab.\r\n"
@@ -252,12 +237,10 @@ void main(void)
                  "  /T      MP3 usw. nur dekodieren und die Zeit messen\r\n"
                  "  /C:x    MP3 usw. mit einem anderen Dekoder (*.COD)\r\n"
                  "Lautst\x84rke mit MIXER\r\n");
-#endif
             return;
         }
         if (a[0] == '/' && up(a[1]) == 'Q')
             quiet = 1;
-#ifndef FAPI32
         if (a[0] == '/' && up(a[1]) == 'H')
             o_opt |= CO_HALF;
         if (a[0] == '/' && up(a[1]) == 'M')
@@ -266,7 +249,6 @@ void main(void)
             o_time = 1;
         if (a[0] == '/' && up(a[1]) == 'C' && a[2] == ':')
             word(a + 3, o_cod, sizeof(o_cod));
-#endif
         if (a[0] == '/' && up(a[1]) == 'F' && up(a[2]) == 'M')
             o_fm = 1;
         if (a[0] == '/' && up(a[1]) == 'R' && a[2] == ':') {

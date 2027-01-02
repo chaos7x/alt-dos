@@ -990,7 +990,9 @@ static unsigned run(struct md *m, unsigned long frame, unsigned long ms, int pla
     m->err = 0;
     if (m->x) {
         m->base = ms;
-        r = m->err = m->x->run(m, ms, play);
+        r = m->x->run(m, ms, play);
+        if (r)                          /* sonst hat der Thread evtl. schon einen */
+            m->err = r;
         m->state = r ? MDS_STOP : play ? MDS_PLAY : MDS_PAUSE;
         return r;
     }
@@ -1157,7 +1159,7 @@ unsigned md_poll(struct md *m)
 
 /* ---- Oeffnen und Schliessen ---------------------------------------------- */
 #ifdef FAPI32
-#define MD_PICSEG(n) DosAllocMem(n)
+#define MD_PICSEG(n) med_pic(n)
 #else
 #define MD_PICSEG(n) DosAllocShrSeg(n, 0)
 #endif

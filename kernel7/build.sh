@@ -83,7 +83,8 @@ sym winhelp fenster WINHELP
 sym ctldesk fenster CPDESK CPSCHR
 sym atsaver fenster CPDESK
 sym cdplayer fenster CDPLAYER
-sym media fenster MEDIA
+sym media fenster MEDIA                     # nur zum Pruefen der MCI (mediatest.py)
+sym player fenster PLAYER
 sym soundrec fenster SOUNDREC
 sym mem text SYSINFO
 sym sysinfo fenster SYSINFO
@@ -141,7 +142,7 @@ ${P}gcc $FF -Ifapi -Iprog -c fapi/media.c -o $B/med/media.o
 rm -f $B/libmed32.a; ${P}ar rcs $B/libmed32.a $L $B/med/media.o
 # Fenster der FAPI32 (gui/): dieselbe Schnittstelle wie apps/atgui.h
 L=
-for f in base core print draw bitmap menu ctl edit list mdi dlg misc pcm sound midi avi mci setting filedlg font fontdlg help helpreq helpsrv journal; do
+for f in base core video print draw bitmap menu ctl edit list mdi dlg misc pcm sound midi avi mci setting filedlg font fontdlg help helpreq helpsrv journal; do
     ${P}gcc $FF -include fapi32.h -Ifapi -Iprog -Igui -c gui/$f.c -o $B/fapi/gui_$f.o
     L="$L $B/fapi/gui_$f.o"
 done
@@ -208,7 +209,7 @@ mkdir -p $B/build/icons $B/inc
 python3 ../tools/mkcards.py $B/build/icons/cards.h
 python3 -c "import sys; sys.path.insert(0, '../tools'); import mkicons; mkicons.devicons('$B/build/icons/devicons.h')"
 python3 ../tools/mkmines.py ../osfree/winmine/rc $B/build/icons/mines.h
-WINAPPS="calc sol charmap calendar taskmgr write terminal control printman winhelp ctldesk atsaver cdplayer media sysinfo soundrec devmgr diskman cfgedit popup recorder ctlsys ctlmidi pifedit reversi winmine"
+WINAPPS="calc sol charmap calendar taskmgr write terminal control printman winhelp ctldesk atsaver cdplayer media player sysinfo soundrec devmgr diskman cfgedit popup recorder ctlsys ctlmidi pifedit reversi winmine"
 for t in $WINAPPS; do
     case $t in calc) u=;; *) u="../apps/acc.c ../apps/util.c";; esac
     case $t in winhelp) u="../apps/hlpfile.c ../apps/util.c";; esac
@@ -220,6 +221,7 @@ for t in $WINAPPS; do
     # othello.c laeuft ueber sq[0][0..63]: GCC darf daraus nichts folgern
     case $t in reversi) u="$u ../apps/othello.c -fno-aggressive-loop-optimizations";; esac
     case $t in devmgr) u="$u -I$B/build/icons";; esac
+    case $t in player) u="../apps/util.c -Ifapi -L$B -lmed32";; esac
     case $t in control) u=../apps/mixini.c;; ctldesk|atsaver) u="-Wl,-u,tt_use -DCRYPTO_HOST -DCRYPT_C32 fapi/crypt32.c ../apps/crypto.c ../apps/util.c";; esac
     fapi $t "$ALT -Igui -I$B/inc -DGUI_ANSI -include atgui.h" ../apps/task_$t.c $u -L$B -lgui32
 done
@@ -233,11 +235,13 @@ for t in $OSF; do
 done
 fapi cmd "$ALT -Wl,-u,lib_com_open" ../apps/task_cmd.c ../apps/pif.c fapi/policy.c
 fapi cmdhelp "$ALT" ../apps/task_cmdhelp.c
+fapi codecs "$ALT" ../apps/task_codecs.c ../apps/codedit.c ../apps/util.c -L$B -lmed32
 # Werkzeuge der 6.x, unveraendert neu uebersetzt (Platte, \DOS)
 TOOLS="attrib cdplay eject choice deltree edit fc find kill label less mem mixer more move play ps pstree sleep
  lspci sort taskman top tree xcopy"
 for t in $TOOLS; do
     u=../apps/util.c
+    case $t in play) u="$u -Iprog -L$B -lmed32";; esac
     case $t in less|mem) u=;; mixer) u="$u ../apps/mixini.c";; taskman) u="$u fapi/policy.c";; esac  # less, mem: ohne
     fapi $t "$ALT" ../apps/task_$t.c $u
 done
@@ -295,7 +299,7 @@ fapi cfdisk "$ALT -I../apps" ../apps/task_cfdisk.c ../apps/partplan.c $PART
 fapi setup "$ALT -I../apps" setup/setup.c $PART
 fapi sys "$ALT -Ichk -Dchk_out=puts" \
     ../apps/task_sys.c chk/uext.c ../apps/gptlib.c ../apps/util.c
-TOOLS="$TOOLS chkdsk convert format fdisk cfdisk setup sys"
+TOOLS="$TOOLS codecs chkdsk convert format fdisk cfdisk setup sys"
 
 O=
 for f in x86/entry x86/trap progs; do
@@ -426,9 +430,22 @@ if [ -x $W/binl64/wcc ]; then
     mcopy ../freedos/README.txt c:DOS/MDOS/README.TXT
     mcopy ../msdos4/COMMAND4.COM c:DOS/MDOS
     mcopy ../msdos4/LICENSE c:DOS/MDOS/COMMAND4.LIC
+    # Dekoder des Codec-Dienstes: eigene frisch uebersetzt, die aus libavcodec liegen
+    # fertig im Repository. Nur freie (module.txt); MP3F.COD ist nur zum Vergleich
+    (cd ..; PATH=$W/binl64:$PATH INCLUDE=$W/h bash codec/build.sh $B/codec >/dev/null)
+    for t in mp3 wave mpeg1 msmpeg4 oldvid; do
+        mcopy $B/codec/$t.cod c:DOS/SYSTEM/$(echo $t | tr a-z A-Z).COD
+    done
 else
-    echo "Ohne Open Watcom (WATCOM=): DOSBOX.EXE findet kein ATDOSCM.SYS"
+    echo "Ohne Open Watcom (WATCOM=): DOSBOX.EXE findet kein ATDOSCM.SYS, MP3.COD u. a. fehlen"
 fi
+mcopy ../codec/av/AV.COD c:DOS/SYSTEM
+for t in $(awk '$2 == "F" {print $1}' ../codec/avv/module.txt); do
+    mcopy ../codec/avv/$t.COD c:DOS/SYSTEM
+done
+mcopy ../codec/avv/README.txt c:DOS/SYSTEM/AVVIDEO.TXT
+mcopy ../codec/av/README.txt c:DOS/SYSTEM/AVCODEC.TXT
+mcopy ../LICENSES/LGPL-2.1.txt c:DOS/SYSTEM/AVCODEC.LIC
 for l in de en; do                      # Hilfe: Texte der 6.x ohne das, was hier fehlt
     case $l in de) t="Hilfe zu AT-DOS";; en) t="AT-DOS Help";; esac
     python3 ../tools/mkhlp.py --linie 7 $B/atdos$l.hlp "$t" ../include/athelp.h ../hlp/$l/*.txt
@@ -453,7 +470,7 @@ CD=$B/atdos7-cd.iso
 rm -rf $CD $B/cd $B/efi.img
 mkdir $B/cd
 mcopy -s -n c:/ $B/cd/
-rm $B/cd/{HALLO,PTEST,DOS/WINTEST,DOS/CTLTEST,DOS/PRNTEST}.EXE
+rm $B/cd/{HALLO,PTEST,DOS/MEDIA,DOS/WINTEST,DOS/CTLTEST,DOS/PRNTEST}.EXE
 if [ -f $EFI ]; then
     mformat -i $B/efi.img -C -f 720 ::
     mmd -i $B/efi.img ::EFI ::EFI/BOOT

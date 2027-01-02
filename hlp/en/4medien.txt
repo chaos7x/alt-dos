@@ -1,9 +1,12 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 
-@nur 6
 @thema PLAYER Media Player
 @stichwort Watching movies; Video; AVI files; MPEG; MIDI files; Playing music; MP3 files; AAC; FLAC; Ogg Vorbis; Opus; WMA; AIFF; Full screen; Timecode; Single frame; Codec information; Bit rate
+@nur 6
 Media Player shows movies (.AVI, .MPG, .MPEG, .M1V, .DAT from Video CDs; installed from the Setup CD also .MP4, .MOV, .MKV, .WEBM, .WMV, .FLV, .TS, .VOB, .OGV, .RM, .MXF) and plays music (.MP3, .M4A, .AAC, .FLAC, .OGG, .OPUS, .WMA; from the Setup CD also .APE and .MPC), sounds (.WAV, .AIF), MIDI files (.MID, .RMI) and audio CDs.
+@nur 7
+Media Player shows movies (.AVI, .MPG, .MPEG, .M1V, .MP4, .MOV, .MKV, .WEBM, .WMV, .FLV, .TS, .VOB, .OGV, .RM, .MXF) and plays music (.MP3, .M4A, .AAC, .FLAC, .OGG, .OPUS, .WMA, .APE, .MPC), sounds (.WAV, .AIF), MIDI files (.MID, .RMI) and audio CDs.
+@alle
 
 “File/Open” chooses a file; you can also drag it from the File Manager into the window. “File/Audio-CD” plays the CD in the drive.
 
@@ -37,22 +40,15 @@ For movies the computer should be a Pentium II. If it cannot keep up, the player
 
 For music the computer should be a Pentium. AAC, FLAC, ALAC, Ogg Vorbis, Opus and WMA need a coprocessor. Media Player does not play protected songs from the iTunes Store or protected WMA files, nor WMA Pro, Lossless and Voice. Recordings with more than two channels are mixed to stereo. CODECS at the command line shows which formats are set up.
 
+@nur 6
 MIDI files use the MIDI port, the wavetable or the FM synthesizer of the sound card, as chosen in the [[CTLMIDI|MIDI Mapper]]. The sound of a CD goes through the cable from the CD drive to the sound card.
+@nur 7
+MIDI files need a Sound Blaster or a MIDI port.
+@alle
 
+@nur 6
 If you hear nothing, check the volume in the [[CONTROL|Control Panel]] under “Sound”. What you set there, or with MIXER at the command line, is kept after a restart. If the driver for the sound card is missing, SETUP /HW at the command line looks for it.
 @nur 7
-@thema MEDIA Media Player
-@stichwort Video; AVI files; MIDI files; Playing music
-Media Player plays videos (.AVI), sounds (.WAV), MIDI files (.MID, .RMI) and audio CDs. Videos appear in a window of their own.
-
-“File/Open” chooses a file, “File/Audio-CD” the CD. Use the slider to go to another position. “Repeat” starts again at the end.
-
-Videos can be in the formats RLE, Video 1 and Cinepak.
-
-Double-click such a file in [[WINFILE|File Manager]] to play it. If the computer is too slow for a video, pictures are skipped and the sound goes on.
-
-MIDI files need a Sound Blaster or a MIDI port.
-
 If you hear nothing, check the volume in the [[CONTROL|Control Panel]] under “Sound”. What you set there, or with MIXER at the command line, is kept after a restart.
 @alle
 

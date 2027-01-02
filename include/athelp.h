@@ -32,7 +32,6 @@
 #define HLP_TERMINAL  210
 #define HLP_MESSAGES  220
 #define HLP_SOUNDREC  300
-#define HLP_MEDIA     310      /* nur 7.x */
 #define HLP_PLAYER    315
 #define HLP_CDPLAYER  320
 #define HLP_CTLMIDI   330

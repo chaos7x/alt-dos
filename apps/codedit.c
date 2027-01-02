@@ -5,7 +5,9 @@
 #include "fapi.h"
 #include "util.h"
 #include "codedit.h"
+#ifndef FAPI32
 #include "regcli.h"
+#endif
 
 #define CK "SYSTEM\\CurrentControlSet\\Control\\MediaCodecs"
 
@@ -81,6 +83,16 @@ int ce_state(unsigned i)
     unsigned h;
     if (!cs_mods[i].what[0])
         return CES_OFF;
+#ifdef FAPI32                           /* Dateileser stecken im Programm    */
+    if (cs_mods[i].kind == 'R') {
+        static struct rdr_info ri;
+        static struct cs_rdr rd;
+        if (cs_rdload(&rd, cs_mods[i].file, &ri))
+            return CES_MISSING;
+        cs_rdfree(&rd);
+        return cs_mods[i].own ? CES_OWN : CES_STOCK;
+    }
+#endif
     cs_path(ce_path, cs_mods[i].file);
     h = DosOpen(ce_path);
     if (FAPI_FAILED(h))
@@ -139,8 +151,10 @@ int ce_save(void)
 {
     unsigned h, n = 0, i, a, u = 0;
     int ok = 1;
+#ifndef FAPI32
     HKEY_T k;
     long r;
+#endif
     cs_path(ce_path, "CODECS.INI");
     h = DosOpen(ce_path);
     if (!FAPI_FAILED(h)) {
@@ -164,6 +178,9 @@ int ce_save(void)
     mu[u++] = 0;
     if (FAPI_FAILED(DosClose(h)) || !ok)
         return CE_WRITE;
+#ifdef FAPI32                           /* 7.x: noch ohne Registry           */
+    return CE_OK;
+#else
     rc_nostart();
     if (!rc_avail())
         return CE_OK;
@@ -173,4 +190,5 @@ int ce_save(void)
         rc_close(k);
     }
     return r ? CE_REG : CE_OK;
+#endif
 }

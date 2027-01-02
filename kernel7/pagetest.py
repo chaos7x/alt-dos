@@ -143,7 +143,7 @@ def werte():
     return np.frombuffer(d[:len(d) // 4 * 4], '<i2')[::2].astype(float)
 
 
-fenster('"media demo\\ode.mid"', 'Medienwiedergabe - ode.mid')
+fenster('"player c:\\demo\\ode.mid"', 'ode.mid - Medienplayer')
 time.sleep(4.5)
 d = werte()[-3 * 44100:]
 f = np.abs(np.fft.rfft(d))

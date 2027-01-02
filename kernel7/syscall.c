@@ -427,6 +427,15 @@ static int32_t sys_yield(const uint32_t *a)
 
 static int32_t sys_mem_alloc(const uint32_t *a)
 {
+    if (a[2] & NKP_SHARE) {
+        struct process *p = a[3] ? proc_find(a[3]) : 0;
+        int32_t r = NK_E_NOTFOUND;
+        if (p || !a[3])
+            r = vm_share(&ME->vm, a[0], a[1], a[2] & ~(uint32_t)NKP_SHARE, p ? &p->vm : 0, a[4]);
+        if (p)
+            kobj_put(&p->k);
+        return r;
+    }
     return vm_alloc(&ME->vm, a[0], a[1], a[2]);
 }
 static int32_t sys_mem_free(const uint32_t *a)

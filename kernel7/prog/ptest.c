@@ -775,6 +775,45 @@ static void test_liste(void)
 }
 
 /* Kind ueber seine Nummer statt ueber das eigene Handle */
+static void test_geteilt(void)          /* NKP_SHARE */
+{
+    enum { RW = NKP_R | NKP_W | NKP_SHARE, N = 0x1000000 };
+    uint32_t v = 0, ich = 0;
+    struct nk_procstat q;
+    volatile char *p, *a, *b;
+    int32_t r;
+    int ok, n;
+    for (q.id = 0; !nk2(NK_PROC_NEXT, q.id, &q);)
+        ich = q.id;                     /* der juengste bin ich */
+    p = (char *)nk5(NK_MEM_ALLOC, 0, N, RW, 0, 0);
+    a = (char *)nk5(NK_MEM_ALLOC, 0, N, RW, ich, NK_U(p));
+    b = (char *)nk5(NK_MEM_ALLOC, 0, SEITE, NKP_R | NKP_SHARE, ich, NK_U(p + N - SEITE));
+    ok = (int32_t)p > 0 && (int32_t)a > 0 && (int32_t)b > 0 && a != p;
+    check("geteilter Speicher anlegen", ok);
+    if (!ok)
+        return;
+    p[5] = 1;
+    a[N - 1] = 2;
+    check("beide sehen dasselbe", a[5] == 1 && p[N - 1] == 2 && b[SEITE - 1] == 2 && !b[0] &&
+          nk1(NK_CLOCK, b) == NK_E_PTR);
+    r = nk5(NK_MEM_ALLOC, 0, N + SEITE, RW, ich, NK_U(p));
+    ok = r == NK_E_ARG && nk5(NK_MEM_ALLOC, 0, N, RW, 0xFFFFFF, NK_U(p)) == NK_E_NOTFOUND &&
+         nk5(NK_MEM_ALLOC, 0, SEITE, RW, ich, NK_U(&q) & ~4095UL) == NK_E_ARG;
+    check("nur, was geteilt ist, und nicht mehr davon", ok);
+    ok = nk2(NK_MEM_FREE, p, 2 * SEITE) == 0 && a[5] == 1 && nk2(NK_MEM_FREE, a, 0) == 0 &&
+         p[N - 1] == 2 && nk2(NK_MEM_FREE, p + 2 * SEITE, 0) == 0 && b[SEITE - 1] == 2 &&
+         nk2(NK_MEM_FREE, b, 0) == 0;
+    for (n = 0; ok && n < 3; n++) {     /* die Seitentabellen sind nach dem ersten da */
+        v = n ? v : frei();
+        p = (char *)nk5(NK_MEM_ALLOC, 0, N, RW, 0, 0);
+        ok = (int32_t)p > 0;
+        for (r = 0; ok && r < N; r += 0x100000)
+            p[r] = 1;
+        nk2(NK_MEM_FREE, p, 0);
+    }
+    check("der Letzte gibt ihn frei", ok && v - frei() + 2 < 5);
+}
+
 static void test_fremd(void)
 {
     struct nk_procstat p, q;
@@ -913,6 +952,7 @@ void _start(const char *args, const char *e, uint32_t en)
     test_threads();
     test_ende();
     test_speicher();
+    test_geteilt();
     test_fpu();
     ende(startf("Q", -1, -1, 1ULL << NK_WAIT | 1ULL << NK_EXIT), 5000);
     check("Aufruffilter", info.rc == 42);

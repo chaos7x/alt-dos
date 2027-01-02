@@ -33,6 +33,7 @@ struct client {
     uint8_t due;                        /* DE_COLOR und DE_CLICKS stehen aus */
     uint8_t asked;                      /* DE_PING: 1 geschickt, 2 passte nicht */
     uint8_t busy;                       /* DE_SYNC ist unbeantwortet */
+    uint8_t mute;                       /* nur fuer DM_VIDEO: bekommt keine Meldungen */
     uint32_t proc;                      /* Nummer des Programms */
     uint64_t since;                     /* seit wann gefragt */
 };
@@ -50,6 +51,7 @@ struct win {
     uint8_t resize;                     /* DE_SIZE ist noch zu schicken */
     uint8_t moved;                      /* DE_PLACE ist noch zu schicken */
     uint8_t mini;                       /* liegt als Symbol auf dem Grund */
+    uint8_t bare;                       /* DM_BARE, 2 = war dabei vergroessert */
     uint8_t has_icon;
     uint8_t relook;                     /* DE_LOOK ist noch zu schicken */
     char title[NTITLE];
@@ -231,7 +233,7 @@ static struct rect content(const struct win *w)
     int e = edge(w->flags);
     if (w->mini)
         return (struct rect){ 0, 0, 0, 0 };
-    if (w->flags & BARE)
+    if (w->flags & BARE || w->bare)
         return w->f;
     return (struct rect){ (int16_t)(w->f.x0 + e), (int16_t)(w->f.y0 + e + BAR),
                           (int16_t)(w->f.x1 - e), (int16_t)(w->f.y1 - e) };
@@ -432,6 +434,130 @@ static void image(int x, int y, int w, int h, const uint32_t *p32)
         }
     }
 }
+/* --- Filme ------------------------------------------------------------------
+ * Speicher der Programme, den DM_VIDEO nennt, bleibt eingeblendet, bis sie ihn
+ * hergeben oder gehen. Fehlt ein Platz, weicht der aelteste. */
+#define NVIEW   24
+static void into(struct win *w, const struct rect *l);
+static struct view { uint32_t proc, addr, len, at; } view[NVIEW];
+static void view_drop(uint32_t proc)
+{
+    unsigned i;
+    for (i = 0; i < NVIEW; i++)
+        if (view[i].at && view[i].proc == proc) {
+            nk2(NK_MEM_FREE, view[i].at, 0);
+            view[i].at = 0;
+        }
+}
+static struct dm_shown *tail_of(const struct view *v)
+{
+    return (struct dm_shown *)(v->at + v->len) - 1;
+}
+static struct view *view_of(uint32_t proc, const struct dm_video *o)
+{
+    static uint8_t last;
+    struct view *v, *f = 0;
+    int32_t r;
+    for (v = view; v < view + NVIEW; v++) {
+        if (v->at && v->proc == proc && v->addr == o->addr) {
+            if (v->len == o->len && tail_of(v)->key == o->key)
+                return v;
+            nk2(NK_MEM_FREE, v->at, 0);         /* dort liegt jetzt anderes */
+            v->at = 0;
+        }
+        if (!v->at)
+            f = v;
+    }
+    if (!f) {
+        f = &view[last++ % NVIEW];
+        nk2(NK_MEM_FREE, f->at, 0);
+        f->at = 0;
+    }
+    r = nk5(NK_MEM_ALLOC, 0, NK_U(o->len), NKP_R | NKP_W | NKP_SHARE, NK_U(proc), NK_U(o->addr));
+    if (bad(r))
+        return 0;
+    *f = (struct view){ proc, o->addr, o->len, (uint32_t)r };
+    return tail_of(f)->key == o->key ? f : 0;
+}
+/* Bild px auf r, sichtbar davon nur lim (beides am Bildschirm) */
+static void stretch(const uint8_t *px, const struct dm_video *o, const struct rect *r)
+{
+    static uint32_t row[8192];
+    uint32_t dx = ((uint32_t)o->w << 16) / o->cx, dy = ((uint32_t)o->h << 16) / o->cy;
+    unsigned i;
+    for (i = 0; i < on->nvis; i++) {
+        struct rect p = *r, q;
+        int y, was = -1;
+        unsigned n, k;
+        if (!cut(&p, &lim) || !cut(&p, &on->vis[i]))
+            continue;
+        clear_of(&p);
+        if (o->w == o->cx && o->h == o->cy) {
+            card->image(r->x0, r->y0, (const uint32_t *)px, o->pitch / 4, &p);
+            continue;
+        }
+        q = p;
+        n = (unsigned)(p.x1 - p.x0);
+        for (y = p.y0; y < p.y1; y++) {
+            int from = (int)((uint32_t)(y - r->y0) * dy >> 16);
+            if (from != was) {
+                const uint32_t *s = (const uint32_t *)(px + (uint32_t)from * o->pitch);
+                uint32_t x = (uint32_t)(p.x0 - r->x0) * dx;
+                for (k = 0; k < n; k++, x += dx)
+                    row[k] = s[x >> 16];
+                was = from;
+            }
+            q.y0 = (int16_t)y;
+            q.y1 = (int16_t)(y + 1);
+            card->image(p.x0, y, row, n, &q);
+        }
+    }
+}
+static int video(struct client *c, uint8_t id, const struct dm_video *o, unsigned n)
+{
+    const struct dm_clip *k = (const struct dm_clip *)(o + 1);
+    struct win *w = 0;
+    struct view *v;
+    unsigned i;
+    if (n < sizeof *o || o->n > DM_VCLIPS || (n - sizeof *o) / sizeof *k < o->n)
+        return 0;
+    if (!o->len) {
+        view_drop(c->proc);
+        return 1;
+    }
+    if (o->len & 4095 || o->addr & 4095 || !o->w || !o->h || !o->cx || !o->cy || o->cx > 8192 ||
+        o->cy > 8192 || o->w > 8192 || o->h > 8192 || o->pitch & 3 || o->pitch < o->w * 4U ||
+        o->pitch > 65536 || o->pitch * o->h > o->len - sizeof(struct dm_shown))
+        return 0;
+    for (i = 0; i < nwin && !w; i++)
+        if (order[i]->id == id && order[i]->c->proc == c->proc)
+            w = order[i];
+    if (w && w->c != c)
+        c->mute = 1;                    /* dort liest niemand */
+    v = view_of(c->proc, o);
+    if (!v)
+        return 1;
+    if (w && shown && !w->mini) {
+        struct rect in = content(w), r;
+        r = (struct rect){ (int16_t)(in.x0 + o->x), (int16_t)(in.y0 + o->y),
+                           (int16_t)(in.x0 + o->x + o->cx), (int16_t)(in.y0 + o->y + o->cy) };
+        for (i = 0; i < o->n; i++, k++) {
+            struct rect l = { (int16_t)(in.x0 + k->x), (int16_t)(in.y0 + k->y),
+                              (int16_t)(in.x0 + k->x + k->w), (int16_t)(in.y0 + k->y + k->h) };
+            if (!cut(&l, &in))
+                continue;
+            into(w, &l);
+            stretch((const uint8_t *)v->at, o, &r);
+        }
+        if (card->idle)
+            card->idle();               /* auch eine Karte, die selbst liest, ist fertig */
+    }
+    __asm__ volatile("" : : : "memory");
+    if ((int32_t)(o->seq - tail_of(v)->shown) > 0)
+        tail_of(v)->shown = o->seq;
+    return 1;
+}
+
 /* 0 = Daten falsch */
 static int runs(int x, int y, const struct dm_runs *o, uint32_t have)
 {
@@ -608,6 +734,8 @@ static void frame(struct win *w)
         label(w);
         return;
     }
+    if (w->bare)
+        return;
     box(x, y, b, h, look->frame);           /* aussen immer schwarz */
     if (look->nt && w->flags & DW_MODAL) {      /* Dialog: in der Farbe des Titels */
         for (i = 1; i < EDGE; i++)
@@ -706,7 +834,7 @@ static void report(void)
     for (i = 0; i < NCLI; i++) {
         struct client *c = &cli[i];
         c->slow = 0;
-        if (c->wr >= 0 && c->due) {
+        if (c->wr >= 0 && c->due && !c->mute) {
             struct de e[NCOLOR + 1];
             if (nk5(NK_WRITE, NK_U(c->wr), NK_U(e), changes(e, 1) * sizeof *e, NK_TRY,
                     NK_TRY) == NK_E_FULL)
@@ -1002,8 +1130,8 @@ static void put_win(struct win *w, const struct dm_clip *o)
     if (w->flags & BARE)
         return;
     if (o->w && o->h && o->w <= 4096 && o->h <= 4096) {
-        b = o->w + 2 * e;
-        h = o->h + 2 * e + BAR;
+        b = o->w + (w->bare ? 0 : 2 * e);
+        h = o->h + (w->bare ? 0 : 2 * e + BAR);
     }
     if (o->x != DI_OWN) {
         x = o->x;
@@ -1028,13 +1156,31 @@ static struct rect full(void)           /* der flache Rahmen liegt ausserhalb */
 static void zoom(struct win *w)
 {
     struct rect s = full();
-    if (!(w->flags & DW_SIZEABLE))
+    if (!(w->flags & DW_SIZEABLE) || w->bare)
         return;
     w->big ^= 1;
     w->moved = 1;
     if (w->big)
         w->old = w->f;
     size(w, w->big ? &s : &w->old);
+}
+static void bare(struct win *w, unsigned on)
+{
+    struct rect s = full();
+    if (w->flags & BARE || w->mini || !on == !w->bare)
+        return;
+    if (on) {
+        w->bare = (uint8_t)(1 + w->big);
+        w->big = 0;
+    } else {
+        w->big = w->bare == 2;
+        w->bare = 0;
+        if (w->big)
+            size(w, &s);
+    }
+    w->resize = w->moved = 1;           /* der Inhalt ist jetzt anders gross */
+    forget();
+    damage(&w->f);
 }
 
 static struct win *drag;                /* Fenster, das die Maus haelt */
@@ -1266,6 +1412,7 @@ static void leave(struct client *c)
             i = 0;
         } else
             i++;
+    view_drop(c->proc);
     nk1(NK_CLOSE, c->rd);
     nk1(NK_CLOSE, c->wr);
     c->wr = -1;
@@ -1354,7 +1501,9 @@ static void restyle(uint32_t n)         /* die Inhalte bleiben, wo sie sind */
         struct win *w = order[i];
         int e = edge(w->flags) - edge_in(was, w->flags);
         w->relook = w->moved = 1;
-        if (w->flags & BARE)
+        if (w->bare == 2)
+            grow(&w->old, e);
+        if (w->flags & BARE || w->bare)
             continue;
         if (w->big) {
             grow(&w->old, e);
@@ -1530,6 +1679,8 @@ static int order_one(struct client *c, const struct dm *m)
             return 0;
         return open_win(c, m->win, o, (const char *)(o + 1));
     }
+    if (m->op == DM_VIDEO)
+        return video(c, m->win, b, n);
     if (m->op == DM_PUT)
         return n >= sizeof(struct dm_put) && put_clip(b, n - sizeof(struct dm_put));
     if (m->op == DM_GET)
@@ -1708,6 +1859,11 @@ static int order_one(struct client *c, const struct dm *m)
             return 0;
         state(w, *(const uint32_t *)b);
         return 1;
+    case DM_BARE:
+        if (n < 4)
+            return 0;
+        bare(w, *(const uint32_t *)b != 0);
+        return 1;
     case DM_END:
         if (n < 4)
             return 0;
@@ -1778,7 +1934,7 @@ static void welcome(void)
     c->wr = h[1];
     c->have = 0;
     c->proc = (uint32_t)who;
-    c->asked = c->busy = 0;
+    c->asked = c->busy = c->mute = 0;
     c->small = small_next;
     small_next = 0;
     had = 1;

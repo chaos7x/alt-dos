@@ -32,6 +32,7 @@ extern const uint8_t ui_width[2][256];          /* DF_UI - 1, DF_BOLD - 1 */
 void dsp_clip(uint8_t win, int x, int y, unsigned w, unsigned h);       /* w = 0: aus */
 void dsp_icon(uint8_t win, int x, int y, const struct symbol *s);
 void dsp_state(uint8_t win, uint32_t ds);       /* DS_* */
+void dsp_bare(uint8_t win, uint32_t on);           /* ohne Rahmen, DM_BARE */
 void dsp_end(uint8_t win, uint32_t force);      /* DM_END */
 void dsp_stay(uint8_t win);                     /* DM_STAY */
 extern unsigned dsp_click;              /* Doppelklick, ms */
@@ -81,6 +82,8 @@ unsigned dsp_tasks(struct dm_task *t, unsigned max);
 void dsp_task(uint32_t key, uint32_t what);
 void dsp_copy(uint8_t win, int sx, int sy, int dx, int dy, unsigned w, unsigned h);
 void dsp_sized(uint8_t win);
+void dsp_send(const struct dm *m);               /* fertiger Satz */
+int dsp_line(int32_t *h);                       /* zweite Verbindung (DM_VIDEO), 0 = ging nicht */
 void dsp_flush(void);
 /* naechstes Ereignis: 1, Frist um: 0. Endet der Dienst, endet das Programm */
 int dsp_event(struct de *e, uint32_t ms);

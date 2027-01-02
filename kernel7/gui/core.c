@@ -297,12 +297,15 @@ static uint32_t timer_left(void)
 
 BOOL (*gui_journal)(struct wnd *w, const struct de *e);   /* journal.c */
 static void event(struct de *e);
+void (*gui_idle)(void);
 int pump(unsigned ms)
 {
     struct de e;
     struct thr *t;
     int32_t h[2], r;
     int any = 0;
+    if (gui_idle)
+        gui_idle();
     if (ms && !dsp_more()) {
         dsp_idle();
         h[0] = dsp_in;
@@ -1870,6 +1873,9 @@ long GuiSetWindowLong(HWND h, int i, long v)
     if (!w)
         return 0;
     if (i == GWL_STYLE) {
+        const DWORD fr = WS_CAPTION | WS_THICKFRAME;
+        if (is_top(w) && !w->popup && w->wid && !(w->style & fr) != !((DWORD)v & fr))
+            dsp_bare(w->wid, !((DWORD)v & fr));
         w->style = (DWORD)v;
         frame_calc(w);
     } else if (i == GWL_EXSTYLE)

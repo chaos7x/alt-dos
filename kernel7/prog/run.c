@@ -8,6 +8,28 @@
 int memcmp(const void *a, const void *b, size_t n);
 
 static int upper(char c) { return (uint8_t)(c >= 'a' && c <= 'z' ? c - 32 : c); }
+/* was der Medienplayer spielt: Endung in list, mit Leerzeichen getrennt */
+static int media_ext(const char *s)
+{
+    static const char list[] = " WAV MID RMI MP3 MP2 MPA M4A M4B MP4 AAC FLAC FLA OGG OGA OPUS OPU AIF "
+        "AIFF AIFC WMA MPG MPEG MPE M1V AVI DIVX MOV M4V MKV WEBM QT 3GP F4V MKA FLV TS M2TS MTS WMV "
+        "ASF OGV OGM VOB M2V RM RMVB RA MXF APE MPC ";
+    const char *e = 0, *p;
+    unsigned i;
+    for (; *s; s++)
+        if (*s == '.')
+            e = s + 1;
+        else if (*s == '\\')
+            e = 0;
+    for (p = list; e && *e && *p; p++)
+        if (*p == ' ') {
+            for (i = 0; e[i] && upper(e[i]) == p[i + 1]; i++)
+                ;
+            if (!e[i] && p[i + 1] == ' ')
+                return 1;
+        }
+    return 0;
+}
 static int ends(const char *s, const char *e)
 {
     unsigned n = ui_len(s), k = ui_len(e), i;
@@ -225,14 +247,13 @@ int run_start(struct ui_win *me, const char *who, const char *title, const char 
     else {                              /* sein Programm, sonst im Editor ansehen */
         static const char *const own[][2] = {
             { ".WRI", "WRITE" }, { ".TRM", "TERMINAL" }, { ".CAL", "CALENDAR" },
-            { ".HLP", "WINHELP" }, { ".WAV", "MEDIA" }, { ".MID", "MEDIA" }, { ".RMI", "MEDIA" },
-            { ".AVI", "MEDIA" }, { ".BMP", "PBRUSH" }, { ".CRD", "CARDFILE" }, { "", "NOTEPAD" }
+            { ".HLP", "WINHELP" }, { ".BMP", "PBRUSH" }, { ".CRD", "CARDFILE" }, { "", "NOTEPAD" }
         };
         unsigned i;
         for (i = 0; *own[i][0] && !ends(p, own[i][0]); i++)
             ;
         ui_copy(line, "C:\\DOS\\", sizeof line);
-        ui_add(line, own[i][1], sizeof line);
+        ui_add(line, media_ext(p) ? "PLAYER" : own[i][1], sizeof line);
         ui_add(line, ".EXE \"", sizeof line);
         ui_add(line, p, sizeof line);
         ui_add(line, "\"", sizeof line);

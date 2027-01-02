@@ -25,6 +25,11 @@ int  med_thread(void (*fn)(void), void *sp, unsigned prio);
 void med_end(volatile unsigned char *live) __attribute__((noreturn));
 
 
+/* Speicher fuer n Byte Bild, den der Anzeigedienst mitbenutzen kann (GuiVideoOpen);
+ * dahinter ist Platz fuer struct dm_shown. Ergebnis wie DosAllocMem */
+#define MED_AREA(n)     (((n) + 8 + 4095) & ~4095U)
+unsigned med_pic(unsigned n);
+
 /* Diese Marke haelt, wer einen Film mit Ton offen hat; 0 = haelt schon ein anderer */
 unsigned med_mark(void);
 void med_unmark(unsigned m);

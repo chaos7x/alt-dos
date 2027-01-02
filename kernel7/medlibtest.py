@@ -58,6 +58,10 @@ for n in FILME:
     ab = m.at
     m.cmd('C:\\MEDTEST C:\\' + n + ' 3', r'Fehler: 0', n, 90)
     print(anzeigen(m.text())[ab:m.at])
+if 'T8.MP3' in FILME:
+    m.cmd('PLAY /T C:\\T8.MP3', r'mp3, 128 kbit/s, 44\.?100 Hz, stereo(.|\n)*s Ton, Rechenzeit .* 0 Fehler', 'PLAY /T', 60)
+    m.cmd('PLAY C:\\T8.MP3', r'mp3, 128 kbit/s(.|\n)*\n[A-Z]:\\>$', 'PLAY', 40)
+    m.cmd('CODECS', r'MP3\.COD', 'CODECS', 20)
 m.keys('ctrl-alt-delete')
 m.aus([hd])
 d = np.fromfile(rec, '<i2', offset=44)[::2].astype(float)

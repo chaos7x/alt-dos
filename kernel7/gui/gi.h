@@ -135,6 +135,7 @@ extern const uint8_t ansi_oem[128], oem_ansi[128];
 /* Programme der 6.x lesen und schreiben INI-Dateien so, wie sie sind (fapi16/) */
 extern const char gui_ini_raw __attribute__((weak));
 extern BOOL gui_leaving;
+extern void (*gui_idle)(void);  /* vor jedem Warten auf Ereignisse (video.c) */
 #define INI_OEM     (IS_ANSI && &gui_ini_raw == 0)
 static inline uint8_t GLYPH(char c)
 {

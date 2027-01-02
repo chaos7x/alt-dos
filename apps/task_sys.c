@@ -200,6 +200,22 @@ static int foreign(const char *path, const char *n)
     return i;
 }
 
+#ifdef FAPI32                           /* Dekoder AV*.COD (rund 8 MB): zuletzt */
+static unsigned char av_now, av_left;
+static int av_skip(const struct fapi_dirent *e)
+{
+    static unsigned long fr[2];
+    if (match(e->name, "AV*.COD") != av_now)
+        return 1;
+    if (!av_now)
+        return 0;
+    if (!FAPI_FAILED(DosFreeSpaceKB(dst, fr)) && fr[1] < (e->size >> 10) + 1024) {
+        av_left = 1;                    /* 1 MB bleibt dem Benutzer */
+        return 1;
+    }
+    return 0;
+}
+#endif
 static int copy_dir(const char *rel)
 {
     static struct fapi_dirent e;
@@ -214,6 +230,10 @@ static int copy_dir(const char *rel)
     for (n = 0; !FAPI_FAILED(DosFindEntry(&e, n, sdir)); n++) {
         if (e.attr & 0x1C)              /* Verzeichnisse, Bezeichnung,   */
             continue;                   /* Systemdateien (SWAPPER.DAT)   */
+#ifdef FAPI32
+        if (av_skip(&e))
+            continue;
+#endif
         scopy(name, rel, sizeof(name));
         scat(name, "\\", sizeof(name));
         scat(name, e.name, sizeof(name));
@@ -337,6 +357,15 @@ void main(void)
             copy_dir("DOS\\SYSTEM\\SFBANK") || copy_dir("DOS\\FONTS") ||
             copy_dir("DOS\\GUI") || copy_dir("DEMO"))
             DosExit(1);
+#ifdef FAPI32
+        av_now = 1;
+        if (copy_dir("DOS\\SYSTEM"))
+            DosExit(1);
+        av_now = 0;
+        if (av_left)
+            puts("Der Platz reicht nicht f\x81r alle Dekoder des Medienplayers\r\n"
+                 "(AV*.COD in \\DOS\\SYSTEM), der Rest ist kopiert.\r\n");
+#endif
     } else {
 #ifdef FAPI32                           /* 7.x: alles in \DOS */
         cp("DOS\\CHKDSK.EXE", 0, 0);  /* Pruefung beim Start braucht es */

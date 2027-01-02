@@ -44,12 +44,17 @@ struct midimap {
 #ifndef MIDIMAP_STR                      /* Programme: nah                    */
 #define MIDIMAP_STR __far
 #endif
+#ifdef FAPI32                            /* 7.x: "Segment" = lineare Adresse    */
+#define MM_SEG unsigned
+#else
+#define MM_SEG unsigned short
+#endif
 #define MM_SC(b, o) (((const char __far *)MK_FP(b, 0))[o])
 
 static char mm_up(char c) { return c >= 'a' && c <= 'z' ? (char)(c - 32) : c; }
 
 /* Zahl ab *o, davor Leerzeichen und ein Komma; -1 = keine */
-static short mm_num(unsigned short b, unsigned short __far *o)
+static short mm_num(MM_SEG b, unsigned short __far *o)
 {
     unsigned short i = *o, v = 0;
     char c;
@@ -62,14 +67,14 @@ static short mm_num(unsigned short b, unsigned short __far *o)
     *o = i;
     return (short)v;
 }
-static unsigned short mm_line(unsigned short b, unsigned short o)
+static unsigned short mm_line(MM_SEG b, unsigned short o)
 {
     while (MM_SC(b, o) && MM_SC(b, o) != '\n')
         o++;
     return MM_SC(b, o) ? o + 1 : o;
 }
 /* Abschnitt "[art:name]" -> erste Zeile dahinter, 0 = fehlt */
-static unsigned short mm_sect(unsigned short b, const char __far *art, const char __far *name)
+static unsigned short mm_sect(MM_SEG b, const char __far *art, const char __far *name)
 {
     unsigned short o, i, k;
     for (o = 0; MM_SC(b, o); o = mm_line(b, o)) {
@@ -88,7 +93,7 @@ static unsigned short mm_sect(unsigned short b, const char __far *art, const cha
     return 0;
 }
 /* Rest der Zeile als Name */
-static void mm_text(unsigned short b, unsigned short o, char __far *d)
+static void mm_text(MM_SEG b, unsigned short o, char __far *d)
 {
     unsigned short n = 0;
     while (MM_SC(b, o) == ' ' || MM_SC(b, o) == ',')
@@ -128,7 +133,7 @@ static const char MIDIMAP_STR mm_s_pat[] = "Patch:";
 static const char MIDIMAP_STR mm_s_kys[] = "Keys:";
 static const char MIDIMAP_STR mm_s_nul[] = "";
 
-static int mm_build(struct midimap __far *m, unsigned short b)
+static int mm_build(struct midimap __far *m, MM_SEG b)
 {
     unsigned short o, k, i;
     short v, w, x;

@@ -14,6 +14,56 @@
 
 #define reg(p) list_entry(p, struct region, node)
 
+/* Geteilter Speicher (NKP_SHARE): die Seiten gehoeren keinem Adressraum, jeder zeigt
+ * nur auf sie (HP_SHARED). refs zaehlt die Bereiche. Seitennummern in ganzen Seiten,
+ * belegt wird beides erst beim Zugriff */
+#define SHM_IDX (PAGE_SIZE / 4)
+#define SHM_MAX 128U                    /* mal 4 MB */
+struct shm {
+    struct mutex lock;
+    uint32_t refs;
+    uint32_t idx[SHM_MAX];              /* 0 = noch nichts */
+};
+static void shm_put(struct shm *s, uint32_t d)          /* d: Bereiche dazu, -1 = weg */
+{
+    uint32_t f = hal_irq_save(), left = s->refs += d, i, j;
+    hal_irq_restore(f);
+    for (i = 0; !left && i < SHM_MAX; i++)
+        if (s->idx[i]) {
+            uint32_t *p = hal_p2v(s->idx[i]);
+            for (j = 0; j < SHM_IDX; j++)
+                if (p[j])
+                    page_free(p[j]);
+            page_free(s->idx[i]);
+        }
+    if (!left)
+        kfree(s);
+}
+static uint32_t zero_page(void)
+{
+    uint32_t p = page_alloc();
+    if (p == NOPAGE && cache_relief())
+        p = page_alloc();
+    if (p != NOPAGE)
+        memset(hal_p2v(p), 0, PAGE_SIZE);
+    return p;
+}
+static uint32_t shm_page(struct shm *s, uint32_t i)     /* NOPAGE = kein Speicher */
+{
+    uint32_t *d = &s->idx[i / SHM_IDX], p = NOPAGE;
+    mutex_lock(&s->lock);
+    if (!*d && (p = zero_page()) != NOPAGE)
+        *d = p;
+    if (*d) {
+        d = (uint32_t *)hal_p2v(*d) + i % SHM_IDX;
+        if (!*d && (p = zero_page()) != NOPAGE)
+            *d = p;
+        p = *d ? *d : NOPAGE;
+    }
+    mutex_unlock(&s->lock);
+    return p;
+}
+
 static struct kcache region_cache = { .size = sizeof(struct region) };
 
 int vm_init(struct vm *vm)
@@ -67,6 +117,7 @@ static int add(struct vm *vm, uint32_t lo, uint32_t len, uint32_t prot,
     if (vn)
         file_use(vn, F_EXEC);
     r->srclen = srclen;
+    r->shm = 0;
     list_before(p, &r->node);
     return 0;
 }
@@ -84,7 +135,7 @@ int vm_add(struct vm *vm, uint32_t lo, uint32_t len, uint32_t prot,
 }
 
 static int32_t place(struct vm *vm, uint32_t addr, uint32_t len, uint32_t prot,
-                     uint32_t dev, uint32_t pg)
+                     uint32_t dev, uint32_t pg, struct shm *shm)
 {
     struct list *p;
     uint32_t at = addr ? addr : vm->alias ? NK_VCPU_MEM : GRAIN;
@@ -101,19 +152,55 @@ static int32_t place(struct vm *vm, uint32_t addr, uint32_t len, uint32_t prot,
         }
     if (at < USER_HI && len <= USER_HI - at)
         r = add(vm, at, len, prot, 0, 0, pg, 0);
-    if (!r)
+    if (!r) {
         reg(find(vm, at))->dev = dev;
+        reg(find(vm, at))->shm = shm;
+    }
     mutex_unlock(&vm->lock);
     return r < 0 ? r : (int32_t)at;
 }
 
 int32_t vm_alloc(struct vm *vm, uint32_t addr, uint32_t len, uint32_t prot)
 {
-    return place(vm, addr, len, prot, 0, 0);
+    return place(vm, addr, len, prot, 0, 0, 0);
+}
+/* neuer geteilter Speicher (from = 0) oder der ab at von from */
+int32_t vm_share(struct vm *vm, uint32_t addr, uint32_t len, uint32_t prot,
+                 struct vm *from, uint32_t at)
+{
+    struct shm *s = 0;
+    uint32_t pg = 0;
+    int32_t r = NK_E_ARG;
+    if (!len || len > SHM_MAX * SHM_IDX << PAGE_SHIFT || at & (PAGE_SIZE - 1))
+        return r;
+    if (from) {
+        struct list *p;
+        mutex_lock(&from->lock);
+        p = find(from, at);
+        if (p != &from->regions && reg(p)->lo <= at && reg(p)->shm && len <= reg(p)->hi - at) {
+            s = reg(p)->shm;
+            pg = reg(p)->pg + ((at - reg(p)->lo) >> PAGE_SHIFT);
+            shm_put(s, 1);
+        }
+        mutex_unlock(&from->lock);
+        if (!s)
+            return r;
+    } else {
+        s = kmalloc(sizeof *s);
+        if (!s)
+            return NK_E_NOMEM;
+        memset(s, 0, sizeof *s);
+        mutex_init(&s->lock);
+        s->refs = 1;
+    }
+    r = place(vm, addr, len, prot, 0, pg, s);
+    if (r < 0 && r > -4096)
+        shm_put(s, ~0UL);
+    return r;
 }
 int32_t vm_device(struct vm *vm, uint32_t phys, uint32_t len, uint32_t dev)
 {
-    return place(vm, 0, len, NKP_R | NKP_W, dev, phys >> PAGE_SHIFT);
+    return place(vm, 0, len, NKP_R | NKP_W, dev, phys >> PAGE_SHIFT, 0);
 }
 
 /* Bereich bei addr teilen, falls er darueber hinweggeht */
@@ -130,7 +217,9 @@ static int split(struct vm *vm, uint32_t addr)
         return NK_E_NOMEM;
     memcpy(n, r, sizeof *n);
     n->lo = r->hi = addr;
-    if (n->dev)
+    if (n->shm)
+        shm_put(n->shm, 1);
+    if (n->dev || n->shm)
         n->pg += (addr - r->lo) >> PAGE_SHIFT;
     if (n->src || n->vn) {
         uint32_t d = addr - r->lo;
@@ -163,6 +252,8 @@ static void drop(struct vm *vm, struct region *r)
     }
     if (r->vn)
         file_close(r->vn, F_EXEC);
+    if (r->shm)
+        shm_put(r->shm, ~0UL);
     list_del(&r->node);
     kfree(r);
 }
@@ -224,7 +315,7 @@ int vm_alias(struct vm *vm, uint32_t at, uint32_t from, uint32_t n)
     for (a = from; from > 2 && a < from + len; ) {
         struct list *p = find(vm, a);
         if (p == &vm->regions || reg(p)->lo > a || reg(p)->src || reg(p)->vn ||
-            reg(p)->dev || !(reg(p)->prot & NKP_W)) {
+            reg(p)->dev || reg(p)->shm || !(reg(p)->prot & NKP_W)) {
             rc = NK_E_PTR;
             break;
         }
@@ -334,8 +425,8 @@ void vm_count(struct vm *vm, struct nk_procstat *s)
              a += PAGE_SIZE) {
             unsigned fl;
             hal_as_get(&vm->as, a, &fl);
-            if (!r->dev)
-                ++*(fl & HP_SHARED ? &s->code_pages : own);
+            if (!r->dev)                /* Geteiltes zaehlt jeder ganz */
+                ++*(fl & HP_SHARED && !r->shm ? &s->code_pages : own);
         }
     }
     mutex_unlock(&vm->lock);
@@ -378,6 +469,12 @@ static int own_fault(struct vm *vm, uint32_t addr, int write)
     if (r->dev) {
         rc = hal_as_map(&vm->as, page, (r->pg << PAGE_SHIFT) + off,
                         HP_W | HP_SHARED | r->dev) ? 0 : NK_E_NOMEM;
+        goto out;
+    }
+    if (r->shm) {
+        phys = shm_page(r->shm, r->pg + (off >> PAGE_SHIFT));
+        rc = phys != NOPAGE && hal_as_map(&vm->as, page, phys, HP_SHARED |
+                                          (r->prot & NKP_W ? HP_W : 0)) ? 0 : NK_E_NOMEM;
         goto out;
     }
     phys = hal_as_get(&vm->as, page, &fl);

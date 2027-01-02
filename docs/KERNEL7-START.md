@@ -2166,14 +2166,50 @@ Seit 02.01.2027 läuft die Medien-Bibliothek der 6.10 auch hier, aus denselben Q
 
 Geprüft in QEMU mit `kernel7/medlibtest.py` (braucht `ffmpeg` und die Blöcke aus `codec/build.sh`): MPEG-1, DivX 3,
 Cinepak, MPEG-4, VP8, VP9, MPEG-2 mit 1280 × 720, FLAC und MP3; jedes Bild gleich auf jedem Weg, Sprünge,
-Ende, Ton in der Aufnahme, auch mit `-cpu 486` und 16 MB. Noch ohne Programm: Film im Fenster und Medienplayer sind
-der nächste Schritt, ebenso die Dekoder auf Platte und Setup-CD.
+Ende, Ton in der Aufnahme, auch mit `-cpu 486` und 16 MB. `PLAY` und `CODECS` benutzen sie ebenso; `CODECS` ändert
+hier nur die `CODECS.INI`, eine Registry gibt es noch nicht.
+
+**Dekoder auf Platte und Setup-CD** (`kernel7/build.sh`): die eigenen (`codec/build.sh`, Open Watcom) und die freien aus
+libavcodec (`codec/av/`, `codec/avv/`, Art `F` in `module.txt`), zusammen rund 9 MB. Was noch Patente hat, kommt auch
+hier nie ins Repository oder Release. `SYS /A` und damit SETUP kopieren die `AV*.COD` zuletzt und lassen weg, was nicht
+mehr passt; eine Platte mit 8 MB reicht deshalb weiter.
+
+## Medienplayer und Filme im Fenster
+
+Seit 02.01.2027: `PLAYER.EXE` der 6.10 aus derselben Quelle (`apps/task_player.c`). Er steht im
+Programm-Manager unter „Zubehör“, und ein Doppelklick auf Filme, Musik und MIDI öffnet ihn. `MEDIA` ist damit
+ersetzt und nur noch auf der Testplatte, für die Prüfung der MCI. Die `GuiVideo…`-Aufrufe (`docs/GUI-REFERENZ.md`
+„Filme“) macht `kernel7/gui/video.c`:
+
+- **Gemeinsamer Speicher**: Die Bilder liegen in Speicher, den Programm und Anzeigedienst teilen (`NK_MEM_ALLOC` mit
+  `NKP_SHARE`, `kernel7/vm.c`). Durch die Leitung zum Dienst geht je Bild nur ein Satz `DM_VIDEO`
+  (`kernel7/include/display.h`). Das Bild wird einmal in den Bildspeicher des Dienstes kopiert und dabei
+  gestreckt, danach wie alles andere auf die Karte. Das Programm legt immer 32 Bit je Punkt an, umgerechnet wird erst für
+  die Karte; `GuiVideoOpenPal` und `GuiVideoDraw` (Palette) gibt es hier nicht.
+- **Eigene Leitung** für den Thread der Bibliothek: Er zeigt Bilder, auch wenn das Programm gerade beschäftigt ist.
+  Was vom Fenster zu sehen ist, rechnet der Hauptthread vor jedem Warten neu aus.
+- **Vollbild**: Verliert ein Fenster mit `GuiSetWindowLong` Titel und Rahmen, erfährt das der Dienst (`DM_BARE`) und
+  zeichnet es ohne; Dialoge und Mauszeiger gehen weiter.
+- **Kommt der Dienst nicht mit**, fällt das nächste Bild aus (`skipped`), es staut sich nichts.
+- **Endet das Programm**, gibt der Dienst den Speicher her; die Seiten bleiben, bis der letzte sie freigibt. Mehr als
+  das eigene Bild kann ein Programm dem Dienst nicht unterschieben: Er blendet nur Bereiche ein, die als geteilt angelegt
+  sind, und nur lesend bis auf die Quittung.
+
+**Grenzen:** HD braucht Speicher: ein Film mit 1280 × 720 in VP8
+geht mit 16 MB nicht, der Player meldet das. Auf der 6.10 laufen Programme der 7.x mit `GuiVideoOpen` nicht weiter als bis zu
+dessen Fehler (`docs/FAPI32S.md`). Kein Zeilensprung-Filter, Dekodieren nur mit einem Kern (`docs/FAHRPLAN.md`, Etappe 2).
+Es fehlen Vorschaubilder im Datei-Manager, das Fenster `CTLCODEC` und die Codecs für MCI und Systemklänge.
+
+Geprüft in QEMU mit `kernel7/playertest.py`: Filme, die ihre Bildnummer zeigen, als MPEG-1 und VP8 mit 1280 × 720. Tempo,
+Pause, Einzelbild vor und zurück, Anfang und Ende, Menü über dem Film, Verschieben im Lauf, Vollbild, MIDI über FM
+(mit Mapper in `pagetest.py`); mit VGA,
+Cirrus (16 Bit) und VirtIO, 486 mit 16 MB und UEFI. In 86Box noch nicht, Rechenzeit deshalb nicht gemessen.
 
 ## Audio-CDs und Medienwiedergabe
 
 Auftrag des Nutzers, 28.12.2026. `CDPLAYER`, `MEDIA`, `CDPLAY` und `EJECT` sind die Programme
-der 6.x (`docs/MULTIMEDIA.md`), im Programm-Manager stehen die ersten beiden unter „Zubehör“.
-Ein Doppelklick im Datei-Manager auf `.WAV`, `.MID`, `.RMI` oder `.AVI` öffnet `MEDIA`.
+der 6.x (`docs/MULTIMEDIA.md`). `MEDIA` ist seit 02.01.2027 durch den Medienplayer ersetzt (oben) und dient
+nur noch der Prüfung.
 
 **Audio-CDs** (`kernel7/cdaudio.c`):
 
@@ -2216,8 +2252,8 @@ beim Schließen verschwindet sie. In eine vorhandene Datei hinein nimmt es nicht
 **Grenzen:** kein `notify`, keine Fensterbefehle (`window`, `put`) in MCI, eine
 Video-Datei höchstens 2 GB. MIDI braucht eine Sound Blaster, AdLib oder MPU-401.
 
-Verdichtete Musik (MP3, AAC, FLAC, Ogg) spielt die 6.9 über ihren Codec-Dienst (`docs/CODEC.md`). Den gibt es in der 7.x noch
-nicht: `PLAY` und die Medienwiedergabe bekommen dort `apps/codnone.h`, das keine Datei kennt.
+Verdichtete Musik (MP3, AAC, FLAC, Ogg) spielt die 6.9 über ihren Codec-Dienst (`docs/CODEC.md`). In der 7.x kennen
+ihn `PLAY` und der Medienplayer (oben „Medien-Bibliothek“), MCI und Systemklänge noch nicht.
 
 ## Diagnose: Geräte und Treiber
 
@@ -3061,8 +3097,8 @@ Treiber für NVMe benutzt jetzt den gemeinsamen Kern. In der 7.x bleibt:
 
 - Alle Programme liegen weiter in `\DOS`, `\DOS\COMMAND` gibt es nur in der 6.10. Gemeinsame Quellen nehmen `CMD_SUB` und
   `DOS_CMD` aus `include/fapi_abi.h`, nie den festen Pfad.
-- Die Medienwiedergabe `MEDIA` (`apps/task_media.c`, auf `main` gelöscht). Medienplayer, Bilddekoder und Vorschaubilder der
-  6.10 sind nur als Quelle da.
+- Die Medienwiedergabe `MEDIA` (`apps/task_media.c`, in der 6.x gelöscht), seit 02.01.2027 nur noch als Prüfprogramm.
+  Die Vorschaubilder der 6.10 sind nur als Quelle da.
 - Der eigene Treiber für xHCI; der Kern `drivers/chip/xhci.h` liegt bereit, umgestellt ist er nicht. Ebenso ohne Hülle:
   PVSCSI, Fusion-MPT, MegaRAID und die VMware-Werkzeuge (`vmmouse.h`, `vmrpc.h`).
 

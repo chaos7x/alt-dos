@@ -145,6 +145,11 @@
 #define NKP_R            1
 #define NKP_W            2
 #define NKP_X            4  /* ohne NX-Bit nur zur Kenntnis */
+/* Nur NK_MEM_ALLOC: Speicher, den sich Programme teilen koennen. Mit zwei weiteren
+ * Argumenten (Nummer des Programms wie nk_procstat.id, Adresse dort) statt neuem den
+ * Bereich, den jenes ebenso angelegt hat; Groesse hoechstens seine, sonst NK_E_ARG. Wer
+ * die Adresse kennt, darf. Die Seiten bleiben, bis der letzte sie freigibt. */
+#define NKP_SHARE        8
 
 /* NK_OPEN: "C:\DIR\DATEI", auch mit /, in UTF-8; immer ab dem Laufwerk, das
  * aktuelle Verzeichnis fuehrt die Bibliothek. Oeffnet Dateien und

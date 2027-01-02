@@ -4,7 +4,7 @@
 # ohne Laufzeitbibliothek, Basis CODEC_BASE. Eigenstaendig oder aus ../build.sh.
 set -e
 cd "$(dirname "$0")/.."
-B=build/codec; mkdir -p $B
+B=${1:-build/codec}; mkdir -p $B     # anderes Ziel: voller Pfad
 C="wcc386 -q -mf -3r -s -zl -zls -zld -ox -ob -oh -w3 -wcd=202 -we -zp4 -za99 -ze"
 # block NAME ARBEITSSPEICHER START.asm OBJEKTE...
 block() {

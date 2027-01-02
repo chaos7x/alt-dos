@@ -595,7 +595,7 @@ void main(void)
     GuiAppendMenu(hdev, MF_SEPARATOR, 0, 0);
     GuiAppendMenu(hdev, MF_STRING, ID_ENDE, "&Beenden");
     m2 = GuiCreatePopupMenu();
-    GuiHelpMenu(m2, HLP_MEDIA, 1);
+    GuiHelpMenu(m2, HLP_PLAYER, 1);
     GuiAppendMenu(m2, MF_SEPARATOR, 0, 0);
     GuiAppendMenu(m2, MF_STRING, ID_INFO, "I&nfo...");
     GuiAppendMenu(mb, MF_POPUP, hdev, "&Datei");

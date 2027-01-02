@@ -121,6 +121,10 @@ struct dm_point { int16_t x, y; };
 #define DM_PLAY     30
 #define NPLAY       64
 #define DM_SYNC     31          /* Antwort auf DE_SYNC, macht dsp_event selbst */
+#define DM_VIDEO    32          /* struct dm_video, siehe dort */
+#define DM_BARE     33          /* uint32_t: 1 = ab jetzt ohne Rahmen und Titel (ein Film auf
+                                 * dem ganzen Schirm), 0 = wieder wie bestellt; den Platz
+                                 * nennt danach DM_PLACE */
 struct dm_play {
     uint32_t top;               /* Fenster (struct dm_task), 0 = das vordere */
     uint16_t wait;              /* ms nach dem vorigen */
@@ -235,6 +239,24 @@ struct dm_set {
     char saver[64], wallpaper[64];      /* Dateien (UTF-8), ohne Pfad aus C:\DOS */
 };
 #define DT_HUNG     0x100       /* antwortet seit 5 s nicht */
+/* DM_VIDEO: ein Bild zeigen, das im geteilten Speicher des Programms liegt (NKP_SHARE).
+ * Geht auch ueber eine zweite Verbindung, damit ein eigener Thread es schicken kann;
+ * win gehoert dann einem Fenster desselben Programms. Hinter den Zeilen steht struct
+ * dm_shown: key waehlt das Programm beim Anlegen (nie 0), shown setzt der Dienst auf seq,
+ * sobald er das Bild nicht mehr braucht, auch wenn nichts davon zu sehen war. len 0: der
+ * Dienst gibt allen Speicher dieses Programms her */
+struct dm_video {
+    uint32_t addr, len;         /* ganze Seiten; len samt struct dm_shown */
+    uint32_t key, seq;
+    uint32_t pitch;             /* Byte je Zeile, Punkte 00RRGGBBh */
+    uint16_t w, h;
+    int16_t x, y;               /* dort im Inhalt, auf cx mal cy vergroessert */
+    uint16_t cx, cy;
+    uint32_t n;                 /* so viele struct dm_clip folgen: nur dort; 0 = nirgends */
+};
+struct dm_shown { uint32_t key, shown; };       /* die letzten 8 Byte von len */
+#define DM_VCLIPS   32
+
 /* DM_STATE, und so meldet es DE_PLACE */
 #define DS_NORMAL   0
 #define DS_SYMBOL   1

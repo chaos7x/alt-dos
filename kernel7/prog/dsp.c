@@ -142,6 +142,7 @@ void dsp_icon(uint8_t win, int x, int y, const struct symbol *s)
     o->y = (int16_t)y;
     memcpy(&o->s, s, sizeof *s);
 }
+void dsp_bare(uint8_t win, uint32_t on) { *(uint32_t *)rec(DM_BARE, win, 4) = on; }
 void dsp_state(uint8_t win, uint32_t ds) { *(uint32_t *)rec(DM_STATE, win, 4) = ds; }
 void dsp_end(uint8_t win, uint32_t force) { *(uint32_t *)rec(DM_END, win, 4) = force; }
 void dsp_stay(uint8_t win) { rec(DM_STAY, win, 0); }
@@ -184,6 +185,11 @@ static int line_open(int32_t *h)
     nk1(NK_CLOSE, h[0]);
     nk1(NK_CLOSE, h[1]);
     return 0;
+}
+int dsp_line(int32_t *h) { return line_open(h); }
+void dsp_send(const struct dm *m)
+{
+    memcpy(rec(m->op, m->win, m->len - sizeof *m), m + 1, m->len - sizeof *m);
 }
 static int ask(int32_t *h, uint8_t op, uint32_t at, uint32_t kind, struct dm_data *d)
 {

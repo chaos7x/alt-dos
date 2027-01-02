@@ -157,6 +157,7 @@ struct region {
     uint32_t dev;                       /* HP_DEV, HP_WC: pg = Adresse der
                                          * Karte >> 12 */
     uint32_t srclen;                    /* dahinter Nullen */
+    struct shm *shm;                    /* geteilt, ab Seite pg */
 };
 
 struct vm {
@@ -174,6 +175,9 @@ int      vm_add(struct vm *vm, uint32_t lo, uint32_t len, uint32_t prot,
                 const char *src, struct vnode *vn, uint32_t pg,
                 uint32_t srclen);
 int32_t  vm_alloc(struct vm *vm, uint32_t addr, uint32_t len, uint32_t prot);
+/* NKP_SHARE: neuer geteilter Speicher (from 0) oder der ab at von from */
+int32_t  vm_share(struct vm *vm, uint32_t addr, uint32_t len, uint32_t prot,
+                  struct vm *from, uint32_t at);
 /* Speicher einer Karte zeigen, phys und len auf Seiten; dev: HP_DEV, HP_WC */
 int32_t  vm_device(struct vm *vm, uint32_t phys, uint32_t len, uint32_t dev);
 int      vm_free(struct vm *vm, uint32_t addr, uint32_t len);
