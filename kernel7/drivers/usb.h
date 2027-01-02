@@ -45,6 +45,7 @@ struct usbif {                          /* eine bediente Schnittstelle */
     void *data;                         /* der Klasse */
     uint8_t num, sub, proto;
     uint8_t ep, nep;                    /* in usbdev.ep */
+    uint8_t alts;                       /* hat weitere Fassungen (Alternativen) */
     uint16_t hidlen;                    /* Laenge der Berichtsbeschreibung */
 };
 

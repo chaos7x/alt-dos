@@ -150,6 +150,8 @@ static void parse(struct usbdev *d, const uint8_t *p, unsigned len)
                 d->nif--;               /* der vorigen fehlt etwas */
             i = 0;
             e = 0;
+            if (b[3] && d->nif && d->iface[d->nif - 1].num == b[2])
+                d->iface[d->nif - 1].alts = 1;
             for (k = 0; !b[3] && k < sizeof classes / sizeof *classes; k++) {
                 const struct usbclass *c = classes[k];
                 if (c->cls != b[5] || (c->sub != 0xFF && c->sub != b[6]) ||
@@ -279,6 +281,11 @@ static int enumerate(struct usbdev *d, uint8_t *b)
         return -1;
     if (usb_ctl(d, 0, 9, (uint16_t)a, 0, 0, 0) < 0)
         return -1;
+    /* Mehrere Fassungen: 0 ausdruecklich waehlen, der Wirt einer VM hat ein
+       UAS-Laufwerk vielleicht schon auf 1 gestellt (docs/USB.md) */
+    for (i = 0; i < d->nif; i++)
+        if (d->iface[i].alts)
+            usb_ctl(d, 1, 11, 0, d->iface[i].num, 0, 0);
     for (i = 0; i < d->nif; i++) {
         const struct usbclass *c = d->iface[i].c;
         struct dev *k = d->dev;

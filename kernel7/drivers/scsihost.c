@@ -252,8 +252,12 @@ static struct blkdev *add_disk(struct sdev *d, uint8_t *buf, const char *what)
     }
     scsi_cdb(d, 0x1A);                  /* MODE SENSE(6): schreibgeschuetzt? */
     d->cdb[2] = 0x3F;                   /* Der Kopf genuegt. Genau so viel */
-    d->cdb[4] = s.len = 4;              /* wie angefordert: der AHA-1542 */
-    r = scsi_cmd(d, &s, 1, S_IN, 5000); /* haelt weniger fuer einen Fehler */
+    d->cdb[4] = 4;                      /* wie angefordert: der AHA-1542 */
+    if (d->h->put)                      /* haelt weniger fuer einen Fehler. */
+        d->cdb[4] = 192;                /* USB: manche Bruecken haengen bei 4, */
+    s.len = d->cdb[4];                  /* 192 fragen auch Windows und Linux */
+    memset(buf, 0, s.len);
+    r = scsi_cmd(d, &s, 1, S_IN, 5000);
     k->m.b.ro = !r && buf[2] & 0x80;
     own(&k->d, d);
     k->m.lock = k->d.lock;
