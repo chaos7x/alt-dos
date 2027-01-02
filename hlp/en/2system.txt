@@ -275,7 +275,9 @@ Sound :: volume and system sounds
 [[CTLMIDI|MIDI Mapper]] :: assign MIDI channels
 @nur 6
 [[CTLAWE|Sound Bank]] :: sounds for the AWE32/64, button in “Sound”
+@alle
 [[CTLCODEC|Codecs]] :: decoders for MP3 and other sound formats
+@nur 6
 [[DEVMGR|Devices]] :: list of devices and drivers
 
 == System

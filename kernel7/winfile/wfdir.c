@@ -2213,6 +2213,7 @@ Error:
          SendMessage(hwndLB, LB_SETCOLUMNWIDTH, rc.right, 0L);
       }
       SendMessage(hwndLB, LB_INSERTSTRING, 0, 0L);
+      PrevScan(GetParent(hwndDir), NULL, 0);
       return;
    }
 
@@ -2243,6 +2244,7 @@ Error:
                         (WPARAM)-1,
                         (LPARAM)lpHead->alpxdtaSorted[i]);
          }
+         PrevScan(GetParent(hwndDir), lpHead->alpxdtaSorted, count);
       }
    }
 }
@@ -2873,6 +2875,8 @@ UpdateStatus(HWND hwnd)
    WCHAR szNumBuf2[40];
    DRIVE drive;
    HWND hwndDir;
+
+   PrevKick(hwnd);
 
    if (!bStatusBar)
       return;

@@ -83,6 +83,10 @@ static void show_sel(void)
     set(ID_NAME);
     cs_path(ce_path, cs_mods[i].file);
     GuiOemToAnsi(ce_path, line);
+#ifdef FAPI32
+    if (cs_mods[i].kind == 'R')         /* keine Datei                       */
+        scopy(line, "in den Programmen enthalten", sizeof(line));
+#endif
     set(ID_FILE);
     GuiOemToAnsi(st == CES_OFF ? ci.what : cs_mods[i].what, line);
     set(ID_WHAT);
@@ -189,8 +193,12 @@ static void add(void)
     unsigned h, i;
     int r;
     f[0] = 0;
-    if (!GuiFileDialog(hdlg, 0, "Codec hinzuf\xFCgen",
-                       "Codecs (*.COD;*.RDR)|*.COD;*.RDR|Alle Dateien (*.*)|*.*", f, sizeof(f)) || !f[0])
+#ifdef FAPI32                           /* Dateileser sind eingebunden       */
+#define MUSTER "Codecs (*.COD)|*.COD|Alle Dateien (*.*)|*.*"
+#else
+#define MUSTER "Codecs (*.COD;*.RDR)|*.COD;*.RDR|Alle Dateien (*.*)|*.*"
+#endif
+    if (!GuiFileDialog(hdlg, 0, "Codec hinzuf\xFCgen", MUSTER, f, sizeof(f)) || !f[0])
         return;
     GuiAnsiToOem(f, src);
     n = base(src);
@@ -242,7 +250,7 @@ static void del(void)
 
 static long d_main(HWND h, WORD m, WORD wp, DWORD lp)
 {
-    static const short tabs[2] = { 84, 144 };
+    static const int tabs[2] = { 84, 144 };
     if (m == WM_INITDIALOG) {
         RECT r;
         hdlg = h;
@@ -250,7 +258,7 @@ static long d_main(HWND h, WORD m, WORD wp, DWORD lp)
         GuiSetWindowPos(h, 0, (GuiGetSystemMetrics(SM_CXSCREEN) - (r.right - r.left)) >> 1,
                         (GuiGetSystemMetrics(SM_CYSCREEN) - (r.bottom - r.top)) >> 1, 0, 0,
                         SWP_NOSIZE | SWP_NOZORDER);
-        GuiSendMessageBuf(GuiGetDlgItem(h, ID_LIST), LB_SETTABSTOPS, 2, (void *)tabs, 4, 0);
+        GuiSendMessageBuf(GuiGetDlgItem(h, ID_LIST), LB_SETTABSTOPS, 2, (void *)tabs, sizeof(tabs), 0);
         fill("");
         return 1;
     }

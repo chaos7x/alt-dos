@@ -35,7 +35,7 @@
 #include "../include/drv.h"
 
 #ifdef FAPI32                           /* 7.x: was es dort schon gibt    */
-#define NAPP    15
+#define NAPP    16
 #elif defined(CPU386)
 #define NAPP    19
 #else
@@ -61,7 +61,7 @@ static BYTE tpl[2200];
 static const char *const app_name[NAPP] = {
     "Farben", "Maus", "Tastatur", "Datum/Uhrzeit", "L\xE4ndereinst.", "Schriftarten",
     "Desktop", "Anschl\xFCsse", "Drucker", "Klang",
-    "Netzwerk", "Konsole", "Dienste\0", "Ger\xE4te", "MIDI-Mapper" };
+    "Netzwerk", "Konsole", "Dienste\0", "Ger\xE4te", "MIDI-Mapper", "Codecs" };
 static const char *const app_info[NAPP] = {
     "\xC4ndert die Farben, speichert eigene Schemata.",
     "Stellt Geschwindigkeit und Tasten der Maus ein.",
@@ -77,7 +77,8 @@ static const char *const app_info[NAPP] = {
     "Farben und Cursor der Befehlszeile.",
     "Startet und beendet Hintergrundprogramme.",
     "Zeigt Ger\xE4te und ihre Treiber.",
-    "Verteilt MIDI-Kan\xE4le auf Ger\xE4te und Kl\xE4nge." };
+    "Verteilt MIDI-Kan\xE4le auf Ger\xE4te und Kl\xE4nge.",
+    "Zeigt und \xE4ndert die Dekoder f\xFCr Ton und Film." };
 #else
 static const char *const app_name[NAPP] = {
     "Farben", "Anzeige", "Maus\0", "Tastatur", "Datum/Uhrzeit",
@@ -1567,7 +1568,7 @@ static void open_app(short i)
         run_app(i == 5 ? "CTLDESK.EXE SCHRIFTEN" : i == 6 ? "CTLDESK.EXE DESKTOP" :
                 i == 10 ? "CTLSYS.EXE NETZWERK" : i == 11 ? "CTLSYS.EXE KONSOLE" :
                 i == 12 ? "CTLSYS.EXE DIENSTE" :
-                i == 13 ? "DEVMGR.EXE" : "CTLMIDI.EXE");
+                i == 13 ? "DEVMGR.EXE" : i == 14 ? "CTLMIDI.EXE" : "CTLCODEC.EXE");
 }
 #else
 #include "ctl_cpl.c"                    /* fremde Module (.CPL)           */

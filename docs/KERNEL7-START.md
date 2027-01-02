@@ -2176,7 +2176,9 @@ Seit 02.01.2027 läuft die Medien-Bibliothek der 6.10 auch hier, aus denselben Q
 Geprüft in QEMU mit `kernel7/medlibtest.py` (braucht `ffmpeg` und die Blöcke aus `codec/build.sh`): MPEG-1, DivX 3,
 Cinepak, MPEG-4, VP8, VP9, MPEG-2 mit 1280 × 720, FLAC und MP3; jedes Bild gleich auf jedem Weg, Sprünge,
 Ende, Ton in der Aufnahme, auch mit `-cpu 486` und 16 MB. `PLAY` und `CODECS` benutzen sie ebenso; `CODECS` ändert
-hier nur die `CODECS.INI`, eine Registry gibt es noch nicht.
+hier nur die `CODECS.INI`, eine Registry gibt es noch nicht. Dasselbe im Fenster macht `CTLCODEC` der 6.x
+(Systemsteuerung, „Codecs“, seit 02.01.2027); eigene Dekoder (`.COD`) lassen sich dort hinzufügen, eigene Dateileser nicht.
+Prüfung in `kernel7/pagetest.py`: MP3 aus- und wieder einschalten, auch `-cpu 486` mit 4 MB.
 
 **Dekoder auf Platte und Setup-CD** (`kernel7/build.sh`): die eigenen (`codec/build.sh`, Open Watcom) und die freien aus
 libavcodec (`codec/av/`, `codec/avv/`, Art `F` in `module.txt`), zusammen rund 9 MB. Was noch Patente hat, kommt auch
@@ -2204,10 +2206,9 @@ ersetzt und nur noch auf der Testplatte, für die Prüfung der MCI. Die `GuiVide
   das eigene Bild kann ein Programm dem Dienst nicht unterschieben: Er blendet nur Bereiche ein, die als geteilt angelegt
   sind, und nur lesend bis auf die Quittung.
 
-**Grenzen:** HD braucht Speicher: ein Film mit 1280 × 720 in VP8
-geht mit 16 MB nicht, der Player meldet das. Auf der 6.10 laufen Programme der 7.x mit `GuiVideoOpen` nicht weiter als bis zu
+**Grenzen:** Die Dekoder aus libavcodec (`codec/avv/`: VP8, MPEG-4 und andere) brauchen einen Pentium Pro;
+auf dem 486 und dem Pentium meldet der Player das. HD braucht außerdem Speicher. Auf der 6.10 laufen Programme der 7.x mit `GuiVideoOpen` nicht weiter als bis zu
 dessen Fehler (`docs/FAPI32S.md`). Kein Zeilensprung-Filter, Dekodieren nur mit einem Kern (`docs/FAHRPLAN.md`, Etappe 2).
-Es fehlen Vorschaubilder im Datei-Manager und das Fenster `CTLCODEC`.
 
 Geprüft in QEMU mit `kernel7/playertest.py`: Filme, die ihre Bildnummer zeigen, als MPEG-1 und VP8 mit 1280 × 720. Tempo,
 Pause, Einzelbild vor und zurück, Anfang und Ende, Menü über dem Film, Verschieben im Lauf, Vollbild, MIDI über FM
@@ -2218,9 +2219,27 @@ Gemessen in 86Box (Sound Blaster 16, Millennium II), jeweils ohne Fehler und ohn
 | | Pentium II/233 | 486 DX4/100 |
 |---|---|---|
 | MPEG-1, 320 × 240, 25 Bilder je Sekunde | alle Bilder | rund 2 Bilder je Sekunde, Ton läuft durch |
-| VP8, 1280 × 720 | rund 3 Bilder je Sekunde | nicht versucht |
+| VP8, 1280 × 720 | rund 3 Bilder je Sekunde | geht nicht (braucht einen Pentium Pro) |
 | MP3, 128 kbit/s, volle Qualität, Rechenzeit | 6 % | 99 % (wie die 6.x, `docs/CODEC.md`) |
 | Sprung im MPEG-1-Film | 0,1 s | 1,3 s |
+
+## Vorschaubilder im Datei-Manager
+
+Seit 02.01.2027, wie in der 6.10 (`docs/MEDIEN.md` „Vorschaubilder“): Liegt ein Film im Verzeichnis, steht unter dem Baum
+ein Bild mit Größe und Laufzeit, abzuschalten mit „Optionen/Filmvorschau“. `kernel7/winfile/wfprev.c` ist von uns.
+
+- **THUMB.EXE** (`apps/task_thumb.c`, `\DOS\SYSTEM`) holt das Bild und schickt es durch eine Leitung statt durch ein
+  gemeinsames Segment. Alle seine Threads stehen hinter jedem anderen Programm.
+- **Kosten**: Der Zeitgeber läuft nur, solange THUMB arbeitet; gemerkt werden acht Bilder zu höchstens 47 KB.
+- **Weiterblättern** beendet THUMB. Ein neues startet erst, wenn das alte wirklich weg ist.
+- Die 6.x geriet dabei bis 02.01.2027 in eine Panik: Ein beendetes Programm lief weiter, während das Schließen seiner
+  Dateien auf das Laufwerk wartete. Die 7.x kennt den Fehler nicht: `proc_end` (`kernel7/proc.c`) setzt nur eine Marke, jeder
+  Thread verlässt den Kernel selbst, und der letzte schließt die Dateien, bevor der Speicher frei wird.
+- **Fensterbibliothek**: Ein Kindfenster gehört jetzt dem Thread seines Elternfensters, auch wenn ein anderer es anlegt.
+  Vorher kamen seine Zeitgeber nie an, wenn es beim Lesen eines Verzeichnisses entstand.
+
+Geprüft in QEMU mit `kernel7/thumbtest.py`: MPEG-1, Cinepak, VP8, eine kaputte Datei, schnelles Blättern, Abschalten,
+dazu `XCOPY` auf Diskette, mehrmals mittendrin beendet, danach `fsck.fat` ohne Befund; auch `-cpu 486` mit 16 MB (dort ohne VP8).
 
 ## Audio-CDs und Medienwiedergabe
 
@@ -3132,7 +3151,6 @@ Treiber für NVMe benutzt jetzt den gemeinsamen Kern. In der 7.x bleibt:
 - Alle Programme liegen weiter in `\DOS`, `\DOS\COMMAND` gibt es nur in der 6.10. Gemeinsame Quellen nehmen `CMD_SUB` und
   `DOS_CMD` aus `include/fapi_abi.h`, nie den festen Pfad.
 - Die Medienwiedergabe `MEDIA` (`apps/task_media.c`, in der 6.x gelöscht), seit 02.01.2027 nur noch als Prüfprogramm.
-  Die Vorschaubilder der 6.10 sind nur als Quelle da.
 - Der eigene Treiber für xHCI; der Kern `drivers/chip/xhci.h` liegt bereit, umgestellt ist er nicht. Ebenso ohne Hülle:
   PVSCSI, Fusion-MPT, MegaRAID und die VMware-Werkzeuge (`vmmouse.h`, `vmrpc.h`).
 

@@ -769,7 +769,7 @@ die Codec-Schnittstelle. Weiter in dieser Reihenfolge:
 2. **Dateisysteme** (HPFS, ext, NTFS und weitere).
 3. **Medienplayer und Medien-Bibliothek**: erledigt am 02.01.2027, beide Linien
    bauen dieselben Quellen (`docs/KERNEL7-START.md` „Medienplayer und Filme im
-   Fenster“). Offen in der 7.x: Vorschaubilder, `CTLCODEC`.
+   Fenster“).
 4. **Grafikkarten**, soweit sie noch keinen gemeinsamen Kern haben.
 5. **Tests**: dieselben Prüfungen für beide Linien.
 

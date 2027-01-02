@@ -251,7 +251,8 @@ Das Bild holt ein eigenes kleines Programm im Hintergrund, `THUMB.EXE`
 Datei-Manager lädt so weder Leser noch Dekoder, ein kaputter Film oder ein
 langsames Netzlaufwerk hält ihn nicht auf, und geht der Benutzer weiter, beendet
 er es einfach. Übergeben wird in einem gemeinsamen Segment, das dem
-Datei-Manager gehört (`include/thumb.h`).
+Datei-Manager gehört (`include/thumb.h`). In der 7.x geht es durch eine Leitung
+(`docs/KERNEL7-START.md` „Vorschaubilder im Datei-Manager“).
 
 THUMB springt auf ein Achtel des Films und nimmt das vollständige Bild davor
 (`nearkey` in `medlib.h`, sonst wären bis zu einigen hundert Bildern zu

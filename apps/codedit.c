@@ -26,6 +26,11 @@ int ce_probe(const char *file, struct ce_info *ci)
     ci->name[0] = ci->what[0] = 0;
     ci->cpu = 386;
     ci->fpu = 0;
+#ifdef FAPI32                           /* Dateileser stecken im Programm    */
+    n = slen(file);
+    if (n > 4 && same(file + n - 4, ".RDR"))
+        goto reader;
+#endif
     h = DosOpen(ce_path);
     if (FAPI_FAILED(h))
         return CE_OPEN;
@@ -47,6 +52,9 @@ int ce_probe(const char *file, struct ce_info *ci)
         ci->fpu = hd.flags & CF_FPU;
         return CE_OK;
     }
+#ifdef FAPI32
+reader:
+#endif
     if (cs_rdload(&rd, ce_path, &ri))
         return CE_TYPE;
     ci->kind = 'R';

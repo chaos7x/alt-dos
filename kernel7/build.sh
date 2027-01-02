@@ -75,9 +75,10 @@ sym write fenster WRITE
 sym terminal fenster TERMINAL
 sym calendar fenster CALENDAR
 sym taskmgr fenster TASKMGR
-sym control fenster CONTROL CPFARBE CPMAUS CPTAST CPZEIT CPLAND CPSCHR CPDESK CPPORT CPDRUCK CPKLANG CPNETZ CPKONSOL CPDIENST DEVMGR CPMIDI
+sym control fenster CONTROL CPFARBE CPMAUS CPTAST CPZEIT CPLAND CPSCHR CPDESK CPPORT CPDRUCK CPKLANG CPNETZ CPKONSOL CPDIENST DEVMGR CPMIDI CPCODEC
 sym ctlsys fenster CPNETZ CPDIENST CPKONSOL
 sym ctlmidi fenster CPMIDI
+sym ctlcodec fenster CPCODEC
 sym printman fenster CPDRUCK
 sym winhelp fenster WINHELP
 sym ctldesk fenster CPDESK CPSCHR
@@ -209,7 +210,7 @@ mkdir -p $B/build/icons $B/inc
 python3 ../tools/mkcards.py $B/build/icons/cards.h
 python3 -c "import sys; sys.path.insert(0, '../tools'); import mkicons; mkicons.devicons('$B/build/icons/devicons.h')"
 python3 ../tools/mkmines.py ../osfree/winmine/rc $B/build/icons/mines.h
-WINAPPS="calc sol charmap calendar taskmgr write terminal control printman winhelp ctldesk atsaver cdplayer media player sysinfo soundrec devmgr diskman cfgedit popup recorder ctlsys ctlmidi pifedit reversi winmine"
+WINAPPS="calc sol charmap calendar taskmgr write terminal control printman winhelp ctldesk atsaver cdplayer media player sysinfo soundrec devmgr diskman cfgedit popup recorder ctlsys ctlmidi ctlcodec pifedit reversi winmine"
 for t in $WINAPPS; do
     case $t in calc) u=;; *) u="../apps/acc.c ../apps/util.c";; esac
     case $t in winhelp) u="../apps/hlpfile.c ../apps/util.c";; esac
@@ -222,6 +223,7 @@ for t in $WINAPPS; do
     case $t in reversi) u="$u ../apps/othello.c -fno-aggressive-loop-optimizations";; esac
     case $t in devmgr) u="$u -I$B/build/icons";; esac
     case $t in player) u="../apps/util.c -Ifapi -L$B -lmed32";; esac
+    case $t in ctlcodec) u="../apps/codedit.c ../apps/util.c -L$B -lmed32 -Wl,-u,med_proc";; esac
     case $t in control) u=../apps/mixini.c;; ctldesk|atsaver) u="-Wl,-u,tt_use -DCRYPTO_HOST -DCRYPT_C32 fapi/crypt32.c ../apps/crypto.c ../apps/util.c";; esac
     fapi $t "$ALT -Igui -I$B/inc -DGUI_ANSI -include atgui.h" ../apps/task_$t.c $u -L$B -lgui32
 done
@@ -236,6 +238,7 @@ done
 fapi cmd "$ALT -Wl,-u,lib_com_open" ../apps/task_cmd.c ../apps/pif.c fapi/policy.c
 fapi cmdhelp "$ALT" ../apps/task_cmdhelp.c
 fapi snddec "-include fapi32.h -funsigned-char $(printf -- '-Wl,--wrap=Aud%s ' Open Write Left Drain Close)" prog/snddec.c ../apps/util.c -L$B -lmed32
+fapi thumb "$ALT -Wl,--wrap=med_thread" ../apps/task_thumb.c ../apps/util.c -L$B -lmed32
 fapi codecs "$ALT" ../apps/task_codecs.c ../apps/codedit.c ../apps/util.c -L$B -lmed32
 # Werkzeuge der 6.x, unveraendert neu uebersetzt (Platte, \DOS)
 TOOLS="attrib cdplay eject choice deltree edit fc find kill label less mem mixer more move play ps pstree sleep
@@ -407,6 +410,7 @@ done
 mmd c:DOS c:DOS/SYSTEM
 mcopy $B/conhost.elf c:DOS/SYSTEM/CONHOST.EXE
 mcopy $B/snddec.elf c:DOS/SYSTEM/SNDDEC.EXE
+mcopy $B/thumb.elf c:DOS/SYSTEM/THUMB.EXE
 mcopy $B/autochk.elf c:DOS/SYSTEM/AUTOCHK.EXE
 mcopy $B/autoconv.elf c:DOS/SYSTEM/AUTOCONV.EXE
 mcopy $B/hpfsboot.bin c:DOS/SYSTEM/HPFSBOOT.BIN     # fuer SYS

@@ -6,6 +6,9 @@
  * Der Rufer legt ein gemeinsames Segment mit Namen an: vorn Platz fuer das Bild
  * (Zeilen von oben), dahinter diese Struktur. "THUMB name stelle" fuellt es
  * und setzt zuletzt state.
+ *
+ * In der 7.x heisst der Aufruf "THUMB datei": Struktur und Bild (24 Bit, Zeilen von
+ * unten) kommen ueber die Standardausgabe, kernel7/winfile/wfprev.c liest sie.
  */
 #ifndef THUMB_H
 #define THUMB_H
