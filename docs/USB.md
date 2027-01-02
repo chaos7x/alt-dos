@@ -162,12 +162,16 @@ Wiederholrate. Maus über die vorhandenen `DH_MOUREG`/`DH_MOUEVENT`.
   In VMware Fusion stellt macOS sie auf UAS, bevor die VM sie bekommt. Ohne
   SET_INTERFACE lehnt Fusion den ersten Befehl ab („invalid pipe“), mit ihm
   nimmt die Brücke ihn trotzdem nicht an. Gemessen in Fusion 26.5 an einer
-  Platte mit dieser Brücke: nach einem Reset und 0,1 s Pause keine Antwort,
-  nach dem zweiten und 0,2 s antwortet sie (ob die Zahl der Resets oder die
-  Pause zählt, ist offen). Deshalb: USBD wählt nach SET_CONFIGURATION und nach
-  jedem `UD_RESET` Fassung 0. USBSTOR setzt ein Laufwerk mit mehreren Fassungen
-  vor dem ersten Befehl zurück und wartet 0,3 s (`prepare`). Antwortet es nicht
-  in 2 s, folgen zwei weitere Resets mit 0,3 und 1 s Pause (`silent`).
+  Platte mit dieser Brücke: nach dem ersten Reset keine Antwort, nach dem
+  zweiten und 0,2 s Pause antwortet sie, wenn kein SET_INTERFACE folgt. Mit
+  SET_INTERFACE 0 nach jedem Reset (Build 3623) blieb sie in allen sechs
+  Versuchen stumm. Ein Weg ging auch mit: vorher Konfiguration 0. Deshalb
+  wählt USBD Fassung 0 nur beim Anmelden ausdrücklich, nach `UD_RESET` nicht
+  (der Reset stellt sie ohnehin ein). USBSTOR setzt ein Laufwerk mit mehreren
+  Fassungen vor dem ersten Befehl zurück und wartet 0,3 s (`prepare`).
+  Antwortet es nicht in 2 s, folgen ein weiterer Reset mit 0,3 s und einer mit
+  Konfiguration 0, 1 und Fassung 0 (`URF_ALT`) mit 1 s Pause (`silent`). Dieser
+  Ablauf ist an der Brücke selbst noch nicht bestätigt.
   Nachgestellt in QEMU mit XHCI und EHCI: `stumm.sh uas` und `uas2`.
 - **Panik beim Start mit USB-Speicher** (6.10, 02.01.2027): Verschwand ein
   Stick oder eine SSD, während der Kernel die Laufwerke sucht, lief

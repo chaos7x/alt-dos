@@ -16,9 +16,9 @@ MACKE: gut      keine
        s4k      Sektoren zu 4096 Byte
        uas      wie eine USB-3-SSD, die der Wirt einer VM auf UAS gestellt hat:
                 hoert auf Bulk-Only erst nach SET_INTERFACE 0
-       uas2     ebenso, nach jedem Reset wieder auf UAS, und nach dem ersten
-                SET_INTERFACE noch stumm, bis zum zweiten Reset (so gemessen
-                an 2109:0715 in VMware Fusion)
+       uas2     ebenso, aber stumm bis zum zweiten Reset, und nach einem
+                SET_INTERFACE wieder bis zum naechsten (so gemessen an
+                2109:0715 in VMware Fusion)
        weg=N    zieht sich nach dem N-ten Lesebefehl ab, ohne ihn zu beantworten
 Haengt es, hilft nur ein Reset des Anschlusses. Jeder Befehl kommt mit Zeit
 auf die Standardausgabe."""
@@ -30,7 +30,7 @@ DEV=struct.pack('<BBHBBBBHHHBBBB',18,1,0x200,0,0,0,64,0x1234,0x5678,0x100,0,0,0,
 CFG=struct.pack('<BBHBBBBB',9,2,32,1,1,0,0x80,50)+struct.pack('<BBBBBBBBB',9,4,0,0,2,8,6,0x50,0)+\
  struct.pack('<BBBBHB',7,5,0x81,2,MP,0)+struct.pack('<BBBBHB',7,5,2,2,MP,0)
 alt=0
-klemmt=2 if bad=='uas2' else 0; gewaehlt=False
+klemmt=2 if bad=='uas2' else 0
 if bad in('uas','uas2'):                          # Fassung 1: Protokoll 62h, vier Leitungen
     alt=1; CFG=CFG[:2]+struct.pack('<H',69)+CFG[4:]+struct.pack('<BBBBBBBBB',9,4,0,1,4,8,6,0x62,0)+\
      b''.join(struct.pack('<BBBBHB',7,5,e,2,MP,0) for e in (2,0x81,3,0x83))
@@ -93,9 +93,9 @@ while 1:
     if t==0: plug()
     elif t==3:
         log('Reset'); reset()
-        if bad=='uas2': alt=1; klemmt-=klemmt>0 and gewaehlt
+        alt=0; klemmt-=klemmt>0
     elif t in(6,7): send(8,i,bytes([0,b[0] if t==6 else 1]))
-    elif t==9: alt=b[1]; gewaehlt=True; log('SET_INTERFACE',b[0],alt); send(11,i,bytes([0,b[0],b[1]]))
+    elif t==9: alt=b[1]; klemmt=max(klemmt,bad=='uas2'); log('SET_INTERFACE',b[0],alt); send(11,i,bytes([0,b[0],b[1]]))
     elif t==10: send(11,i,bytes([0,b[0],0]))
     elif t==21:
         n=[p for p in rq_in if p[0]==i]

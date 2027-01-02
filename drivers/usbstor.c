@@ -236,8 +236,8 @@ static int silent(struct unit *u)
     ud(UD_SCAN, 0, 0);                  /* abgezogen?                     */
     if (!u->dev)
         return 1;
-    if (n <= 2) {
-        ud(UD_RESET, u->dev, 0);
+    if (n <= 2) {                       /* beim zweiten Mal anders        */
+        ud(UD_RESET, u->dev, n == 1 ? 0 : URF_ALT);
         if (!u->dev)
             return 1;
         u->mute = n;                    /* auch wenn es neu angemeldet ist */
@@ -276,7 +276,7 @@ static void prepare(struct unit *u)
     n = q.actual;
     for (i = 0; i + 4 <= n && d[i] >= 2; i += d[i])
         if (d[i + 1] == 4 && d[i + 2] == u->iface && d[i + 3]) {
-            ud(UD_RESET, u->dev, &q);   /* ohne Meldung                   */
+            ud(UD_RESET, u->dev, URF_QUIET);
             u->pre = 1;
             delay(30);
             return;

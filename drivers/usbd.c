@@ -950,7 +950,7 @@ static unsigned scan_wait(void)
 /* Haengt ein Geraet: Anschluss zuruecksetzen, Adresse und Konfiguration
    wie vorher, die Kennung bleibt. Nur aus einer Aufgabe, nicht fuer Hubs.
    Ist es danach nicht dasselbe, wird es abgemeldet und neu gesucht */
-static unsigned port_reset(unsigned s, unsigned quiet1)
+static unsigned port_reset(unsigned s, unsigned fl)
 {
     struct dev *d = &dv[s];
     unsigned char __far *b = D(O_DESC);
@@ -963,7 +963,7 @@ static unsigned port_reset(unsigned s, unsigned quiet1)
     p = scat(line, "  USB: Ger\x84t antwortet nicht, Reset an ");
     p = pname(p, pi);
     scat(p, "\n");
-    if (!quiet1)
+    if (!(fl & 1))                      /* URF_QUIET                      */
         say();
     pop(pi, PO_RESET);
     t0 = ticks();
@@ -994,7 +994,14 @@ static unsigned port_reset(unsigned s, unsigned quiet1)
         (b[8] | (b[9] << 8)) != d->vid || (b[10] | (b[11] << 8)) != d->pid ||
         (b[12] | (b[13] << 8)) != d->rel || ctrl(s, 0x00, 9, d->cfg, 0, 0, O_DESC) < 0)
         goto gone;
-    set_alt0(s);
+    /* Der Reset stellt Fassung 0 ein. SET_INTERFACE nur auf Wunsch: die
+       Bruecke 2109:0715 blieb danach in VMware Fusion stumm */
+    if (fl & 2) {                       /* URF_ALT                        */
+        ctrl(s, 0x00, 9, 0, 0, 0, O_DESC);
+        if (ctrl(s, 0x00, 9, d->cfg, 0, 0, O_DESC) < 0)
+            goto gone;
+        set_alt0(s);
+    }
     busy = 0;
     return 0;
 gone:
@@ -1134,7 +1141,7 @@ static unsigned idc(void __far *p)
         return 0;
     case UD_RESET:
         s = slot_of(c->arg);
-        return s ? port_reset(s, c->p != 0) : 1;
+        return s ? port_reset(s, (unsigned)(unsigned long)c->p) : 1;
     case UD_RELEASE:
         s = slot_of(c->arg);
         if (!s)
