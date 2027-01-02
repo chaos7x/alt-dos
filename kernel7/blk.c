@@ -511,6 +511,62 @@ void blk_unplug(struct blkdev *b)
     mutex_unlock(&disk_lock);
 }
 
+/* Auf Wunsch abmelden. Erst wenn auf keiner Partition mehr etwas offen und alles
+ * geschrieben ist, geht der erste Buchstabe weg; bei einem Fehler bleiben alle. Die
+ * Platte selbst nimmt danach der Thread des Treibers mit blk_unplug heraus. */
+int blk_eject(struct volume *v)
+{
+    struct blkdev *b;
+    struct volume *w[26];
+    uint32_t i, n = 0, k;
+    int r = 0;
+
+    mutex_lock(&disk_lock);
+    for (i = 0; i < 26 && volumes[i] != v; i++)
+        ;
+    b = i < 26 ? v->dev : 0;
+    if (!b || b->changed)
+        r = NK_E_NOTFOUND;
+    else if (!b->eject)
+        r = NK_E_DENIED;
+    for (i = 0; !r && i < 26; i++) {
+        if (!volumes[i] || volumes[i]->dev != b)
+            continue;
+        w[n] = volumes[i];
+        mutex_lock(&w[n]->lock);
+        if (w[n]->locked == VL_LOCKED || vnode_open(w[n]))
+            r = NK_E_BUSY;
+        n++;
+    }
+    if (!r) {
+        i = blk_nr(b);                  /* FDISK und der Festplatten-Manager */
+        if (i < MAXDISK && whole[i] && vnode_open(whole[i]))
+            r = NK_E_BUSY;
+    }
+    for (k = 0; !r && k < n; k++)
+        if (!w[k]->locked && !w[k]->failed)     /* sonst ist nichts zu retten */
+            r = w[k]->fs->commit(w[k]);
+    for (k = 0; !r && k < n; k++)
+        if (!w[k]->locked && !w[k]->failed)
+            w[k]->fs->clean(w[k]);
+    if (!r)
+        b->flush(b);
+    for (k = 0; k < n; k++) {
+        if (!r) {
+            volumes[w[k]->letter - 'A'] = 0;
+            w[k]->failed = 1;
+            w[k]->locked = VL_GONE;
+        }
+        mutex_unlock(&w[k]->lock);
+        if (!r)
+            lose(w[k]);
+    }
+    if (!r)
+        b->eject(b);                    /* blk_unplug wartet auf disk_lock: b lebt noch */
+    mutex_unlock(&disk_lock);
+    return r;
+}
+
 /* Liegt AT-DOS darauf oder nur sein Kernel? */
 static int has_system(struct volume *v)
 {

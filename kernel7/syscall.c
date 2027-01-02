@@ -867,7 +867,8 @@ static int32_t sys_volinfo(const uint32_t *a)
     i.flags |= (v->failed ? NKV_FAILED : 0) | (v->lost ? NKV_LOST : 0) |
                (v->ro ? NKV_FSRO : 0) | (v->gpt ? NKV_GPT : 0) | (v->dev->ro ? NKV_READONLY : 0) |
                (v->dev->kind == BK_FLOPPY ? NKV_FLOPPY :
-                v->dev->kind == BK_SERVED ? NKV_SERVED : v->dev->kind ? NKV_CD : 0);
+                v->dev->kind == BK_SERVED ? NKV_SERVED : v->dev->kind ? NKV_CD : 0) |
+               (v->dev->eject || v->dev->kind == BK_CD ? NKV_EJECT : 0);
     i.start_lo = (uint32_t)v->start;
     i.start_hi = (uint32_t)(v->start >> 32);
     i.sectors_lo = v->sectors;
@@ -1026,7 +1027,8 @@ static int32_t sys_cd(const uint32_t *a)
 {
     uint32_t n = (a[0] | 0x20) - 'a';
     struct volume *v = n < 26 ? volumes[n] : 0;
-    return !v ? NK_E_NOTFOUND : v->dev->kind != BK_CD ? NK_E_DENIED : cd_ctl(v, a[1], a[2], a[3]);
+    return !v ? NK_E_NOTFOUND : v->dev->kind == BK_CD ? cd_ctl(v, a[1], a[2], a[3]) :
+           a[1] == NKCD_EJECT ? blk_eject(v) : NK_E_DENIED;
 }
 
 static int32_t sys_display(const uint32_t *a)

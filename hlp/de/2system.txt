@@ -218,10 +218,13 @@ Systemdateien übertragen :: nur bei Festplatten; die Platte kann danach AT-DOS 
 
 Festplatten teilen Sie im [[DISKMAN|Festplatten-Manager]] ein.
 @nur 7
-@stichwort Formatieren; Datenträger benennen; Partition
-Das Menü „Datenträger“ benennt und formatiert Laufwerke.
+@stichwort Formatieren; Datenträger benennen; Partition; Auswerfen; USB-Stick, entfernen
+Das Menü „Datenträger“ benennt und formatiert Laufwerke und wirft CDs und USB-Sticks aus.
 
 Formatieren löscht alles auf dem Datenträger. Festplatten teilen Sie im [[DISKMAN|Festplatten-Manager]] ein.
+
+== Datenträger auswerfen
+Gilt für das Laufwerk im aktiven Fenster. AT-DOS sichert erst alles, öffnet dann das CD-Laufwerk oder meldet den USB-Stick mit allen seinen Laufwerksbuchstaben ab. Ist darauf noch eine Datei geöffnet, sagt es das und lässt ihn angemeldet. Ein abgemeldeter Stick erscheint wieder, wenn Sie ihn neu einstecken. In der Befehlszeile: EJECT E:.
 
 == Andere Dateisysteme
 HPFS (OS/2, AT-DOS 5 und 6) :: lesen und schreiben

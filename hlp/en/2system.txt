@@ -218,10 +218,13 @@ Copy system files :: hard disks only; the disk can start AT-DOS afterwards
 
 Use the [[DISKMAN|Disk Manager]] to partition hard disks.
 @nur 7
-@stichwort Formatting; Labeling a disk; Partition
-The “Disk” menu labels and formats drives.
+@stichwort Formatting; Labeling a disk; Partition; Ejecting; USB stick, removing
+The “Disk” menu labels and formats drives and ejects CDs and USB sticks.
 
 Formatting erases everything on the disk. Use the [[DISKMAN|Disk Manager]] to partition hard disks.
+
+== Ejecting a disk
+Applies to the drive in the active window. AT-DOS first saves everything, then opens the CD drive or signs off the USB stick with all its drive letters. If a file on it is still open, AT-DOS tells you and leaves it in place. A stick that was signed off appears again when you plug it in anew. On the command line: EJECT E:.
 
 == Other file systems
 HPFS (OS/2, AT-DOS 5 and 6) :: read and write

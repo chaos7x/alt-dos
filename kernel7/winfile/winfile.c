@@ -206,6 +206,10 @@ InitPopupMenus(UINT uMenus, HMENU hMenu, HWND hwndActive)
          LocalFree((HLOCAL)pSel);
    }
 
+   if (uMenus & (1<<IDM_DISK))
+      EnableMenuItem(hMenu, IDM_EJECT, wf_can_eject(GetSelectedDrive()) ?
+         MF_BYCOMMAND : MF_BYCOMMAND | MF_GRAYED);
+
    if (uMenus & (1<<IDM_TREE)) {
 
       if (!hwndTree || iReadLevel)
@@ -291,7 +295,6 @@ FrameWndProc(HWND hwnd, UINT wMsg, WPARAM wParam, LPARAM lParam)
    RECT     rc;
    HMENU    hMenu2;
 
-   DRIVEIND driveInd;
    BOOL     bRedoDriveBar;
 
    switch (wMsg) {
@@ -345,24 +348,12 @@ FrameWndProc(HWND hwnd, UINT wMsg, WPARAM wParam, LPARAM lParam)
       //
 
       //
-      // See if we need to update the drivebar.
-      // If wParam == cDrives and rgiDrive hasn't changed, then
-      // we don't need to refresh.
+      // See if we need to update the drivebar (UpdateDriveList knows).
       //
 
-      bRedoDriveBar = TRUE;
+      bRedoDriveBar = bDrivesChanged;
 
-      if (cDrives == (INT)wParam) {
-
-         for (driveInd=0; driveInd < cDrives; driveInd++) {
-
-            if (rgiDriveReal[0][driveInd] != rgiDriveReal[1][driveInd])
-               break;
-         }
-
-         bRedoDriveBar = (driveInd != cDrives);
-      }
-
+      bDrivesChanged = FALSE;
       cDrives = (INT)wParam;
       iUpdateReal ^= 1;
 

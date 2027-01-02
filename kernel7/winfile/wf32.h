@@ -465,6 +465,8 @@ HWND wf_active(void);                   /* das Fenster vorn im Rahmen */
 void wf_client_rect(HWND h, RECT *r);   /* ohne Werkzeugleiste und Statuszeile */
 int  wf_error(DWORD e, char *d, int n); /* Text zu einer Fehlernummer */
 BOOL wf_space(int drive, long long *free, long long *total);
+BOOL wf_can_eject(int drive);
+unsigned wf_eject(int drive);                   /* 0 oder FAPI_ERR_* */
 DWORD wf_label(int drive, const char *neu);     /* 0 oder Fehlernummer */
 const char *wf_cmdline(void);
 void wf_nogui(void);

@@ -78,6 +78,68 @@ RedoDriveWindows(HWND hwndActive)
 }
 
 
+//
+// Auswerfen (von uns). Der Kernel sichert alles und lehnt ab, solange etwas
+// offen ist. Die Fenster des Laufwerks gehen danach zu; war es das letzte,
+// tritt eines von C: an seine Stelle.
+//
+// Ein Stick kann mehrere Partitionen haben, alle sind dann weg.
+//
+static BOOL
+ShowsGone(HWND hwnd, DRIVE ejected)
+{
+   TCHAR szRoot[] = SZ_ACOLON;
+   DRIVE drive = (DRIVE)GetWindowLongPtr(hwnd, GWL_TYPE);
+
+   if (drive < 0)                       // Suchergebnis
+      return FALSE;
+   DRIVESET(szRoot, drive);
+   return drive == ejected || GetDriveType(szRoot) == DRIVE_NO_ROOT_DIR;
+}
+
+static VOID
+EjectDrive(DRIVE drive)
+{
+   HWND hwnd, hwndNext;
+   unsigned r;
+   BOOL bStick = !IsCDRomDrive(drive), bOther = FALSE;
+
+   r = wf_eject(drive);
+   LoadString(hAppInstance, IDS_EJECT, szTitle, COUNTOF(szTitle));
+   if (r) {
+      TCHAR szT[MAXMESSAGELEN];
+      LoadString(hAppInstance, r == FAPI_ERR_INUSE ? IDS_EJECTINUSE : IDS_EJECTERR,
+         szT, COUNTOF(szT));
+      wsprintf(szMessage, szT, drive + CHAR_A);
+      MessageBox(hwndFrame, szMessage, szTitle, MB_OK | MB_ICONEXCLAMATION);
+      return;
+   }
+
+   for (hwnd = GetWindow(hwndMDIClient, GW_CHILD); hwnd; hwnd = GetWindow(hwnd, GW_HWNDNEXT))
+      if (!GetWindow(hwnd, GW_OWNER) && !ShowsGone(hwnd, drive) &&
+          (INT)GetWindowLongPtr(hwnd, GWL_TYPE) >= 0)
+         bOther = TRUE;
+   if (!bOther)
+      NewTree(2, wf_active());
+
+   for (hwnd = GetWindow(hwndMDIClient, GW_CHILD); hwnd; hwnd = hwndNext) {
+      hwndNext = GetWindow(hwnd, GW_HWNDNEXT);
+      if (!GetWindow(hwnd, GW_OWNER) && ShowsGone(hwnd, drive))
+         SendMessage(hwnd, WM_CLOSE, 0, 0L);
+   }
+   I_VolInfo(drive);
+   R_Space(drive);
+   UpdateDriveList();
+
+   if (bStick) {
+      TCHAR szT[MAXMESSAGELEN];
+      LoadString(hAppInstance, IDS_EJECTED, szT, COUNTOF(szT));
+      wsprintf(szMessage, szT, drive + CHAR_A);
+      MessageBox(hwndFrame, szMessage, szTitle, MB_OK | MB_ICONINFORMATION);
+   }
+}
+
+
 /*--------------------------------------------------------------------------*/
 /*                                                                          */
 /*  LocateDirWindow() -                                                     */
@@ -954,6 +1016,10 @@ AppCommandProc(register DWORD id)
 
    case IDM_FORMAT:
       DialogBox(hAppInstance, FORMATDLG, hwndFrame, (WNDPROC)FormatDlgProc);
+      break;
+
+   case IDM_EJECT:
+      EjectDrive(GetSelectedDrive());
       break;
 
     case IDM_EXPONE:

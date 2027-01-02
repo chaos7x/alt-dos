@@ -262,6 +262,7 @@ if [ -d "${ALT6:-}" ]; then             # Programme der 6.x (docs/FAPI16-7X.md)
 fi
 py "Datei-Manager und Editor, 486, 4 MB" filetest.py $T/b -maus=usb -cpu 486 -m 4
 py "Datei-Manager und Editor, UEFI"     filetest.py $T/b -maus=tablett -uefi -m 128
+py "Auswerfen, Stick und CD, 486, 8 MB"  ejecttest.py $T/b -cpu 486 -m 8
 py "Programme der 6.x, 486, 4 MB"       apptest.py $T/b -maus=usb -cpu 486 -m 4
 py "Programme der 6.x, UEFI"            apptest.py $T/b -maus=tablett -uefi -m 128
 py "Terminal, 486, 4 MB"                termtest.py $T/b -maus=usb -cpu 486 -m 4

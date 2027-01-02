@@ -34,7 +34,7 @@ void main(void)
     }
     rc = DosEject(d);
     if (rc == 0) {
-        if (DosQFSInfo(d, &fi) == FAPI_ERROR) {     /* Buchstabe weg: Stick */
+        if (FAPI_FAILED(DosQFSInfo(d, &fi))) {     /* Buchstabe weg: Stick */
             putc((char)('A' + d));
             puts(": abgemeldet, der USB-Stick kann jetzt entfernt werden.\r\n");
         } else

@@ -283,6 +283,7 @@ struct nk_volinfo {
 #define NKV_CD          64
 #define NKV_SERVED     128  /* ein Programm bedient es (NK_FS_ATTACH) */
 #define NKV_LOST       256  /* Schreibfehler, einzelne Daten gingen verloren */
+#define NKV_EJECT     2048  /* NKCD_EJECT geht: CD oder USB-Stick */
 #define NKV_GPT       1024  /* steht in einer GUID-Tabelle, type nennt nur die Art */
 #define NKV_FSRO       512  /* dieses Dateisystem wird nur gelesen; formatieren geht */
 
@@ -645,7 +646,8 @@ struct nk_fmreg {
 #define NKCD_PAUSE       3
 #define NKCD_RESUME      4
 #define NKCD_STOP        5
-#define NKCD_EJECT       6  /* NK_E_BUSY: Dateien offen */
+#define NKCD_EJECT       6  /* NK_E_BUSY: Dateien offen. Auch fuer USB-Sticks: danach
+                             * sind alle ihre Buchstaben frei */
 #define NKCD_LOAD        7  /* Lade einziehen */
 struct nk_cdtoc {
     uint8_t  first, last;   /* Spuren, 1 bis 99 */

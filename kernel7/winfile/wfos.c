@@ -453,6 +453,19 @@ BOOL wf_space(int drive, long long *free, long long *total)
     *total = (long long)f.sectors << 9;
     return TRUE;
 }
+BOOL wf_can_eject(int drive)
+{
+    struct nk_volinfo v;
+    return !nk2(NK_VOLINFO, 'A' + drive, &v) && v.flags & NKV_EJECT;
+}
+unsigned wf_eject(int drive)
+{
+    unsigned r;
+    fs_in();
+    r = DosEject((unsigned)drive);
+    fs_out(r);
+    return r;
+}
 DWORD wf_label(int drive, const char *neu)
 {
     struct fapi_label l;

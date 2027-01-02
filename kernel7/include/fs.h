@@ -44,6 +44,7 @@ struct blkdev {
     /* USB (sonst 0): nach blk_unplug, sobald niemand mehr auf b zeigt. Bei
      * solchen Platten heisst changed: fuer immer weg. */
     void (*release)(struct blkdev *b);
+    void (*eject)(struct blkdev *b);    /* [T] auswerfen, danach changed; 0 = geht nicht */
     uint16_t vols;                      /* struct volume, die darauf zeigen */
     struct dev *dev;                    /* Eintrag im Verzeichnis (dev.h) */
 };
@@ -151,6 +152,7 @@ void blk_init(void);                    /* [T] Platten suchen, einhaengen */
 void blk_add(struct blkdev *b);         /* Treiber: Laufwerk gefunden */
 /* USB: im Betrieb anmelden und wieder abmelden. b->release ist gesetzt */
 void blk_plug(struct blkdev *b, const char *what);      /* [T] */
+int  blk_eject(struct volume *v);       /* [T] sichern, alle Buchstaben abmelden, auswerfen */
 void blk_unplug(struct blkdev *b);      /* [T] b->changed ist gesetzt */
 void blk_tidy(void);                    /* [T] ab und zu: Reste aufraeumen */
 /* [I] +1/-1: da kommt vielleicht noch eine Platte, etwa die, von der gestartet

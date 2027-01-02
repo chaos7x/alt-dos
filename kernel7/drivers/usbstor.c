@@ -128,13 +128,23 @@ static void stick_thread(void *arg)
                 blk_unplug(b);
                 b = k->lun[i] = 0;
             }
+            if (k->h.out >> i & 1) {
+                /* ausgeworfen: erst wieder ansehen, wenn inzwischen nichts mehr
+                 * darin lag, sonst waere der Stick gleich wieder da */
+                leer = 1;
+                if (scsi_ready(&k->h, i) == 2) {
+                    k->h.empty = 1;     /* Kartenleser: auf die naechste warten */
+                    __sync_fetch_and_and(&k->h.out, (uint8_t)~(1 << i));
+                }
+                continue;
+            }
             if (!b && (first || !scsi_ready(&k->h, i)))
                 b = k->lun[i] = scsi_look(&k->h, 0, i, page);
             leer |= !b;
         }
         if (first)
             blk_pending(-1);
-        wait_one(&k->ev, n > 1 || (leer && k->h.empty) ? 2000 : WAIT_FOREVER);
+        wait_one(&k->ev, n > 1 || (leer && (k->h.empty || k->h.out)) ? 2000 : WAIT_FOREVER);
     }
     for (i = 0; i < n; i++)
         if (k->lun[i]) {

@@ -724,7 +724,7 @@ VOID  GetTreeUNCName(HWND hwndTree, LPTSTR szBuf, INT nBuf);
 #define IDM_DISKCOPY        201
 #define IDM_LABEL           202
 #define IDM_FORMAT          203
-//#define IDM_SYSDISK         204
+#define IDM_EJECT           204
 #define IDM_CONNECT         205
 #define IDM_DISCONNECT      206
 #define IDM_DRIVESMORE      251
@@ -1069,6 +1069,11 @@ VOID  GetTreeUNCName(HWND hwndTree, LPTSTR szBuf, INT nBuf);
 #define IDS_ORDERTB     270
 
 
+#define IDS_EJECT        271
+#define IDS_EJECTED      272
+#define IDS_EJECTINUSE   273
+#define IDS_EJECTERR     274
+
 #define IDS_NOACCESSDIR  280
 #define IDS_NOACCESSFILE  281
 
@@ -1402,6 +1407,7 @@ Extern TCHAR        szListbox[]     EQ( TEXT("ListBox") );        // window styl
 Extern TCHAR        szTitle[128];
 
 Extern TCHAR        szMessage[MAXMESSAGELEN];
+Extern BOOL         bDrivesChanged;
 
 Extern TCHAR        szStatusTree[80];
 Extern TCHAR        szStatusDir[80];

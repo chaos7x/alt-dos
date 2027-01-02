@@ -33,6 +33,7 @@ struct shost {
     void (*lost)(struct shost *h);
     uint16_t refs;
     uint8_t dead;                       /* abgezogen */
+    uint8_t out;                        /* je LUN ein Bit: ausgeworfen (eject) */
     uint8_t empty;                      /* scsi_look: da fehlt nur das Medium */
     /* [T] d->cdb ausfuehren, d->lock gehalten. 0; 1 = CHECK CONDITION, key
      * und asc gesetzt; 2 = ebenso, der Sense ist noch zu holen; 3 = gerade
@@ -51,7 +52,7 @@ void scsi_cdb(struct sdev *d, uint8_t op);
 /* Geraet t:l ansehen und anmelden; page: eine Seite zum Benutzen, ihre
  * physische Adresse. Bei USB das neue Laufwerk (blk_unplug) oder 0 */
 struct blkdev *scsi_look(struct shost *h, unsigned t, unsigned l, uint32_t page);
-int  scsi_ready(struct shost *h, unsigned l);   /* TEST UNIT READY; 0 = ja */
+int  scsi_ready(struct shost *h, unsigned l);   /* TEST UNIT READY; 0 = ja, 2 = kein Medium */
 /* die Ziele 0 bis n - 1 ausser der Karte selbst, je LUN 0 */
 void scsi_scan(struct shost *h, unsigned n, unsigned self);
 

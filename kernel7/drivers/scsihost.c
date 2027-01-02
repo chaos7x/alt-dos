@@ -75,6 +75,23 @@ static void release(struct blkdev *b)
     h->put(h);
 }
 
+/* Ein Fehler stoert nicht: geschrieben ist alles, und viele Sticks kennen die
+ * Befehle nicht. Danach fasst niemand mehr die Platte an. */
+static void eject(struct blkdev *b)
+{
+    struct sdev *d = &((struct sdisk *)b)->d;
+    mutex_lock(d->lock);
+    scsi_cdb(d, 0x1E);                  /* herausnehmen erlauben */
+    scsi_cmd(d, 0, 0, S_NONE, 5000);
+    scsi_cdb(d, 0x1B);                  /* START STOP UNIT: anhalten, auswerfen */
+    d->cdb[4] = 2;
+    scsi_cmd(d, 0, 0, S_NONE, 15000);
+    __sync_fetch_and_or(&d->h->out, (uint8_t)(1 << d->l));
+    b->changed = 1;
+    mutex_unlock(d->lock);
+    d->h->lost(d->h);
+}
+
 /* USB: vor dem Anmelden */
 static void hot(struct shost *h, struct blkdev *b)
 {
@@ -82,6 +99,8 @@ static void hot(struct shost *h, struct blkdev *b)
         return;
     h->refs++;
     b->release = release;
+    if (!b->kind)
+        b->eject = eject;
 }
 
 static void be32(uint8_t *p, uint32_t v)
@@ -262,6 +281,8 @@ int scsi_ready(struct shost *h, unsigned l)
         if (r < 0 || d->asc == 0x3A || d->asc == 0x28)
             break;
     }
+    if (r == 1 && d->asc == 0x3A)
+        r = 2;
     kfree(d);
     return r;
 }

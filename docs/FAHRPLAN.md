@@ -511,6 +511,14 @@ hinten bewusst nicht gebaut, weil es je Byte eine Falle kostet und sich dort
 nicht lohnte. Für Spiele im Fenster fällt die Abwägung anders aus, brauchbar
 wäre es aber wohl nur auf schnellen Rechnern.
 
+#### 6.11: aus der 7.x zu übernehmen (vorgemerkt)
+
+Die 6.10 ist eingefroren. Was in der 7.x entsteht und in die 6.x passt, kommt mit der 6.11:
+
+- **Auswerfen im Datei-Manager** (gewünscht am 02.01.2027, in der 7.x fertig): Menüpunkt für
+  USB-Sticks, CDs und Wechselplatten. Den Kernelaufruf `DosEject` und den Befehl `EJECT` hat die
+  6.x schon, es fehlt nur der Menüpunkt (Vorbild `EjectDrive` in `kernel7/winfile/wfcomman.c`).
+
 #### 6.10: Einfrieren, Durchsicht, Freigabe
 
 Festgelegt am 01.01.2027, in dieser Reihenfolge:

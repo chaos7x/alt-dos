@@ -484,7 +484,18 @@ DocSetParm(PDOCBUCKET pDocBucket, DWORD dwParm)
 VOID
 UpdateDriveList(VOID)
 {
+   INT i, cOld = cDrives, rgiOld[MAX_DRIVES];
+
+   for (i = 0; i < cOld; i++)
+      rgiOld[i] = rgiDrive[i];
    ResetDriveInfo();
+
+   // rgiDrive ist jetzt schon neu, FS_UPDATEDRIVETYPECOMPLETE saehe keinen Unterschied
+   if (cOld != cDrives)
+      bDrivesChanged = TRUE;
+   for (i = 0; i < cOld && i < cDrives; i++)
+      if (rgiOld[i] != rgiDrive[i])
+         bDrivesChanged = TRUE;
    PostMessage(hwndFrame, FS_UPDATEDRIVELISTCOMPLETE, UpdateDriveListWorker(), 0L);
 }
 

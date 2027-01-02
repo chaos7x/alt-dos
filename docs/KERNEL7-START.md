@@ -1404,6 +1404,15 @@ CONFIG.SYS ist nichts einzutragen, der Kernel findet sie bei jedem Start.
   der Buchstabe ist sofort wieder zu haben. AUTOCHK prüft Sticks nur, wenn
   von ihnen gestartet wurde.
 
+- **Auswerfen** (gewünscht am 02.01.2027): `EJECT E:` und im Datei-Manager
+  Datenträger/Datenträger auswerfen, für USB-Sticks und CDs. Der Kernel (`blk_eject`) sieht erst auf
+  allen Partitionen des Sticks nach, ob etwas offen ist (dann „noch Dateien geöffnet“, nichts
+  passiert), schreibt alles, kennzeichnet die Dateisysteme als sauber und gibt alle Buchstaben frei;
+  danach bekommt der Stick `START STOP UNIT`. Scheitert das Schreiben, bleibt er angemeldet. Der
+  Stick kommt erst wieder, wenn er neu gesteckt wird, eine Karte im Leser, wenn sie neu liegt.
+  Native API: `NK_CD` mit `NKCD_EJECT`, `NKV_EJECT` in `NK_VOLINFO` sagt, ob es geht. Ein Stick,
+  von dem AT-DOS läuft, meldet immer „geöffnet“. Disketten wirft kein PC-Laufwerk per Software aus.
+
 **Aufbau:** Eigene Treiber statt der Kerne aus der 6.x: dort dürfen die Treiber
 nicht warten und bauen alles auf Rückrufe und feste Tabellen im 64-KB-Segment.
 Hier wartet ein Auftrag im Thread (`xfer` in `struct hc_ops`), das macht jeden
@@ -1717,7 +1726,7 @@ fehlt: `kernel7/winfile/README.md`. Er ersetzt die eigene Fassung vom selben Tag
 | `+`, `-`, `*`, `Strg+*` im Baum | Zweige ein- und ausblenden |
 | `Tab`, `F5` | andere Seite, neu lesen |
 | Datei/Suchen | findet Dateien in allen Verzeichnissen darunter, das Ergebnis ist ein Fenster wie die anderen |
-| Datenträger | bezeichnen, formatieren (`FORMAT` in einem Textfenster) |
+| Datenträger | bezeichnen, formatieren (`FORMAT` in einem Textfenster), auswerfen (USB-Stick, CD; die Fenster des Laufwerks gehen zu) |
 
 - Gelesen, gesucht und kopiert wird in eigenen Threads: Das Programm bleibt
   bedienbar, während eine Diskette anläuft. „Abbrechen“ wirkt nach der laufenden Datei.
@@ -2721,6 +2730,10 @@ davon, FORMAT und CHKDSK. In 86Box: P3B-F (PIIX4-UHCI) mit Tastatur und Stick, m
 einer OPTi 82C861 (OHCI), 486DX/33 mit Stick und Tastatur an der OPTi-Karte;
 je 12 MB hin und zurück gleich, `CHKDSK` und `fsck.fat` ohne Befund. EHCI und
 xHCI gibt es in 86Box nicht.
+
+Auswerfen (02.01.2027): `kernel7/ejecttest.py` wirft in QEMU einen Stick mit zwei Partitionen und eine
+CD aus, in der Befehlszeile und im Datei-Manager, auch während eine Datei offen ist, und prüft danach
+Inhalt und `fsck.fat`. In 86Box am P3B-F (UHCI) `EJECT` nach dem Kopieren auf den Stick.
 
 Grafik (27.12.2026): `kernel7/guitest.py` bedient die Oberfläche in QEMU mit
 Tasten und Maus: Prüfbild mit allen Aufträgen Punkt für Punkt, verschieben (auch

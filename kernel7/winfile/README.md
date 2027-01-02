@@ -21,6 +21,8 @@ Geändert: Texte in CP437 statt UTF-16, Zeichnen ohne Umkehren (der Anzeigediens
 kann es nicht), der Teiler zieht mit statt eines Rahmens, Eingaben als Zahlen mit
 32 Bit.
 
+Dazugekommen: Datenträger auswerfen (`EjectDrive` in `wfcomman.c`, 02.01.2027).
+
 Weggelassen, weil es dazu in der 7.x noch nichts gibt: Zuordnen von Endungen,
 Erweiterungen (DLLs), Netzlaufwerke verbinden und freigeben, Komprimieren, Rechte,
 Diskette kopieren, Drucken, Versionsangaben. Änderungen anderer Programme
