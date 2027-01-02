@@ -10,7 +10,7 @@
 #include "../build/guinat.h"
 #include "atguiint.h"
 
-#define PEND(v) (*(volatile WORD __far *)FP(GN_VIDEO + ((v)->slot - 1) * 2))
+#define PEND(s) (*(volatile WORD __far *)FP(GN_VIDEO + ((s) - 1) * 2))
 
 static struct gnvideo __far *req(WORD op, WORD *o)
 {
@@ -60,7 +60,7 @@ BOOL GuiVideoOpen(GUIVIDEO *v, HWND h, WORD w, WORD hh, WORD fmt, WORD pitch,
     v->id = id;
     v->slot = RW();
     if (v->slot)
-        PEND(v) = 0;
+        PEND(v->slot) = 0;
     return v->slot != 0;
 }
 /* ein Bild mit eigenen Farben (GVF_PAL): bpp 1, 4 oder 8, Zeilen ab 0 in
@@ -108,25 +108,25 @@ void GuiVideoRect(GUIVIDEO *v, short x, short y, short cx, short cy)
 void GuiVideoShow(GUIVIDEO *v, WORD buf)
 {
     struct fapi_queue q;                /* eigene: andere Threads rufen gerade */
-    WORD i;
-    if (!v->slot)
+    WORD i, s = v->slot;                /* ein anderer Thread schliesst evtl. */
+    if (!s)
         return;
     /* das vorige ist noch nicht gezeichnet: kurz warten, sonst auslassen */
-    for (i = 0; PEND(v); i++) {
+    for (i = 0; PEND(s); i++) {
         if (i == 8) {
             v->skipped++;
             return;
         }
         DosSleep(10);
     }
-    PEND(v) = 1;
+    PEND(s) = 1;
     q.hq = guii_srv;
     q.request = (guii_px << 8) | GQ_VIDEO;
     q.len = 0;
-    q.data = v->slot | buf << 8;
+    q.data = s | buf << 8;
     q.prty = 0;
     if (DosQueue(QUEUE_WRITE, &q, 0))
-        PEND(v) = 0;
+        PEND(s) = 0;
 }
 BOOL GuiVideoPaint(GUIVIDEO *v, HDC dc)
 {

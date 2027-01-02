@@ -154,6 +154,12 @@ die beschädigte. Auf dem 386DX/40 kostet das bei 20 Dateien zu 5 KB nichts
 Merkliches (7,8 s samt Anmeldung). Ein leeres Disketten- oder CD-Laufwerk
 heißt „nicht gefunden“; vorher suchte der Server auf A: endlos.
 
+Startet ein Befehl nicht, nennt der Server seit 01.01.2027 statt „zu wenig
+Speicher?“ die Fehlernummer der FAPI (`include/fapi_err.h`, 65533 = kein Platz)
+und schreibt sie auch ins Protokoll. In VMware Fusion kam die alte Meldung
+einmal beim zweiten Befehl neben einem laufenden; in QEMU (4 und 32 MB, bis zu
+drei Befehle zugleich) ließ sie sich nicht nachstellen.
+
 ## Offen
 
 - `scp -O` und `scp` vor OpenSSH 9.0 (altes Protokoll) gehen nicht, dafür

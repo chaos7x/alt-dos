@@ -16,7 +16,7 @@
 #define MD_NBUF     3                   /* Bilder: eins sichtbar, zwei voraus;
                                            sehr grosse nur zwei (nbuf)       */
 #define MD_NSEL     320                 /* Segmente aller Bilder             */
-#define MD_NCH      64                  /* Bloecke zu 32 KB je Warteschlange */
+#define MD_NCH      128                 /* Bloecke zu 32 KB je Warteschlange */
 #define MD_NRING    16
 
 /* Bild im Format des Bildschirms: Zeilen von oben, je rps in einem gemeinsamen
@@ -120,6 +120,8 @@ struct md {
     unsigned      vkb;                  /* so viel Bild voraus lesen         */
     struct md_q   vq, aq;
     volatile unsigned char halt, halta, playing, steps;
+    unsigned char gap, back;            /* naechstes Stueck mit CP_GAP; Schritte
+                                           zurueck, die noch warten          */
     volatile unsigned char live[5];     /* laufende Threads                  */
     volatile unsigned char vready, vend, aend, sound;
     unsigned long target, base;         /* Bild; ms                          */

@@ -13,7 +13,8 @@
  *   vrun DATEI speed          nur dekodieren
  *   vrun DATEI hetz n         n-mal springen und dabei wechselnd auslassen wie ein
  *                             zu langsamer Rechner; zaehlt Bilder, die vom
- *                             Durchlauf abweichen. WLEN=n: so viel Speicher
+ *                             Durchlauf abweichen, auch solche, die beim
+ *                             Auslassen zerfallen. WLEN=n: so viel Speicher
  * Mit -DCODFILE=... laeuft statt der eingebauten Quelle der fertige Block.
  */
 #include <stdio.h>
@@ -171,7 +172,7 @@ static int eat(void)
     }
     q.in = buf + off;
     q.inlen = left;
-    q.opt = off ? pf & ~CP_PTS : pf;
+    q.opt = off ? pf & ~(CP_PTS | CP_GAP) : pf;
     q.pts = r.pts;
     call(CX_VFEED);
     off += q.used;
@@ -207,6 +208,24 @@ static unsigned sum(void)
                 h = h * 33 ^ q.plane[i][y * q.pitch[i] + x];
     }
     return h;
+}
+/* Helligkeit jedes vierten Punkts aus dem Durchlauf, fuer hetz: wer auslaesst,
+   verzichtet auf den Kantenfilter, aber ein zerfallenes Bild faellt auf */
+static unsigned char *seen[20000];
+static unsigned small(unsigned t, int put)
+{
+    unsigned x, y, n = 0, su = 0;
+    if (t >= 20000 || !(put || seen[t]))
+        return 0;
+    if (put && !seen[t])
+        seen[t] = malloc((q.width / 4 + 1) * (q.height / 3 + 1));
+    for (y = 0; y < q.height; y += 3)   /* beide Halbbilder                  */
+        for (x = 0; x < q.width; x += 4, n++)
+            if (put)
+                seen[t][n] = q.plane[0][y * q.pitch[0] + x];
+            else
+                su += abs(seen[t][n] - q.plane[0][y * q.pitch[0] + x]);
+    return put ? 0 : su * 10 / n;
 }
 int main(int ac, char **av)
 {
@@ -350,6 +369,8 @@ int main(int ac, char **av)
     while (next(0, 0)) {
         if (cnt < 200000 && q.pts.lo < 200000)
             crc[q.pts.lo] = sum(), there[q.pts.lo] = 1;
+        if (!strcmp(m, "hetz") && q.layout < CVL_RGB)
+            small(q.pts.lo, 1);
         cnt++;
         if (!strcmp(m, "yuv")) {
             if (q.layout == CVL_CONV)   /* 4:1:0, 10 Bit ...: keine 4:2:0-Ebenen */
@@ -364,8 +385,16 @@ int main(int ac, char **av)
     }
     if (!strcmp(m, "hetz")) {
         static const unsigned op[] = { 0, CV_SKIPB, CV_SKIPBI | CV_SKIPB, CV_SKIPREF | CV_SKIPB };
-        unsigned t, k, bad = 0, all = 0, o = 0, nl = 0, lo = 0, lp = 0;
+        unsigned t, k, bad = 0, all = 0, o = 0, nl = 0, lo = 0, lp = 0, vz = 0;
         for (i = 0; i < atoi(av[3]); i++) {
+            /* der Sprung trifft den Dekoder auch mitten in der Arbeit */
+            for (k = i ? rand() % 24 : 0; k; k--) {
+                q.opt = rand() & 1 ? CV_AHEAD : op[rand() & 3] | (rand() & 3 ? 0 : CV_CATCH);
+                q.pts.lo = t;
+                q.pts.hi = 0;
+                if (call(CX_VDECODE) == CR_MORE)
+                    eat();
+            }
             r.fn = RD_SEEKT;
             r.track = vt;
             r.pts.lo = t = rand() % cnt;
@@ -376,7 +405,18 @@ int main(int ac, char **av)
             for (k = 0; k < 80 && next(k ? o : rand() & 1 ? CV_CATCH : CV_SKIPB, t); k++) {
                 all++;
                 if (sum() != crc[q.pts.lo]) {
-                    if (o & (CV_SKIPB | CV_SKIPBI | CV_SKIPREF))
+                    y = q.layout < CVL_RGB ? small(q.pts.lo, 0) : 0;
+                    /* heil, aber um hoechstens drei verzaehlt (Bild ohne Zeit) */
+                    for (n = -3; y > 20 && n < 4; n++)
+                        if ((int)q.pts.lo + n >= 0 && q.pts.lo + n < 20000 && seen[q.pts.lo + n] &&
+                            !small(q.pts.lo + n, 0))
+                            y = 1, vz++;
+                    if (y == 1)
+                        ;
+                    else if (y > 20) {
+                        printf("Bild %u %c zerfallen (Abweichung %u), Auslassen %X\n", q.pts.lo, "?IPB"[q.type], y / 10, o);
+                        bad++;
+                    } else if (o & (CV_SKIPB | CV_SKIPBI | CV_SKIPREF))
                         nl++;           /* ohne Kantenfilter: gewollt        */
                     else {
                         if (!bad++ || getenv("VIEL"))
@@ -388,13 +428,38 @@ int main(int ac, char **av)
                     lo = o, lp = q.pts.lo;
                 if (rand() % 8 == 0)
                     o = op[rand() & 3];
+                /* wie keyskip in apps/medlib.c: Daten bis zum naechsten I-Bild weg,
+                   der Dekoder erfaehrt es mit dem ersten Stueck danach */
+                if (!last && !(tr.flags & RT_PACKET) && q.pts.lo + 100 < cnt && rand() % 30 == 0) {
+                    do                  /* medlib laesst nur aus, wenn er hungert */
+                        q.opt = 0;
+                    while (call(CX_VDECODE) == CR_OK);
+                    do {
+                        last = 0;
+                        r.fn = RD_NEXT;
+                        RDRENTRY(&r);
+                    } while (r.len && (r.pflags & (CP_KEY | CP_START)) != (CP_KEY | CP_START));
+                    if (r.len) {
+                        pf = r.pflags | CP_GAP;
+                        left = r.len;
+                        off = 0;
+                        if (getenv("VIEL"))
+                            printf("Luecke nach Bild %u, weiter bei %u\n", lp = q.pts.lo, r.pts.lo);
+                        q.pts.lo = q.pts.hi = 0;
+                        q.opt = CV_SKIPREF;
+                        if (call(CX_VDECODE) == CR_OK && q.made)
+                            nl++;
+                        o = 0;
+                    } else
+                        left = 0;       /* eat meldet das Ende               */
+                }
             }
             if (k < 80 && !last) {      /* der Dekoder hoert mitten im Film auf */
                 printf("Ende zu frueh: Sprung auf %u, nach %u Bildern, e%u\n", t, k, q.errors);
                 bad++;
             }
         }
-        printf("%u Bilder, %u falsch, %u beim Auslassen anders, e%u\n", all, bad, nl, q.errors);
+        printf("%u Bilder, %u falsch, %u beim Auslassen anders, %u verzaehlt, e%u\n", all, bad, nl, vz, q.errors);
         return bad != 0;
     }
     if (strcmp(m, "seek"))

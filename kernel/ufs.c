@@ -297,8 +297,9 @@ static int __far u_close(struct ifs_file __far *f)
         r->time = (unsigned)f->fsdata;
     }
     k = rq_go(i);
-    if (RQ(i)->mask & UFS_LOST)         /* auch wer nicht nachsieht, soll */
-        werr_net(f->drive);             /* es erfahren                    */
+    if (ufs_slot[i].sel && (RQ(i)->mask & UFS_LOST))    /* auch wer nicht */
+        werr_net(f->drive);             /* nachsieht, soll es erfahren;
+                                           sel = 0: Dienst inzwischen weg */
     if (!k)
         return 0;
     return k == IFS_ERR && (f->flags & IFS_F_WRITE) ? IFS_WERR : k < 0 ? k : IFS_ERR;

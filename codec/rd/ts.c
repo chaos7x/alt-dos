@@ -32,6 +32,7 @@ struct trk {
     u16 pid;
     u8  kind, st, ok, skip;             /* RK_*; stream_type; Kopf gesehen;
                                            Byte am Anfang jedes PES-Pakets   */
+    u8  enc;                            /* wirklich verschluesselt           */
     u32 format, rate;
     u16 chans, bits;
     char lang[4];
@@ -49,6 +50,9 @@ struct st {
     struct trk t[NTRK];
     struct vseq v;
     u32 zero, last;                     /* 90 kHz                            */
+    u32 kpos, kat, kend;                /* letzter Sprung: I-Bild, seine Zeit, und
+                                           bis zu dieser Zeit gilt es        */
+    u8  ktrk;                           /* Spur + 1, 0 = noch keiner         */
     u8  hd[128];                        /* VC-1: Folgekopf fuer den Dekoder  */
     u16 hdn;
     /* ein Paket */
@@ -137,6 +141,14 @@ static u32 upto(S *s, u32 n)
     e = (h >> 16) + (k < l) - s->f.bh - (k < s->f.bl);
     return e >> 31 ? 0 : e ? NONE : k - s->f.bl;
 }
+static unsigned track_of(S *s)
+{
+    unsigned i;
+    for (i = 0; i < s->ntrk; i++)
+        if (s->t[i].pid == s->pid)
+            return i;
+    return 0xFF;
+}
 /* naechstes Paket mit Inhalt vor stop, 0 = Ende */
 static int pkt(S *s, u32 stop)
 {
@@ -168,8 +180,8 @@ static int pkt(S *s, u32 stop)
         s->upos = s->pos;
         s->pos += s->psz;
         s->pid = (p[1] & 31) << 8 | p[2];
-        if (p[1] & 0x80 || p[3] & 0xC0 || !(p[3] & 0x10) || s->pid == 0x1FFF)
-            continue;                   /* gestoert, verschluesselt, leer    */
+        if (p[1] & 0x80 || !(p[3] & 0x10) || s->pid == 0x1FFF)
+            continue;                   /* gestoert, leer                    */
         o = 4;
         s->rai = 0;
         if (p[3] & 0x20) {
@@ -182,16 +194,20 @@ static int pkt(S *s, u32 stop)
         s->pusi = p[1] >> 6 & 1;
         s->p = p + o;
         s->n = (u16)(188 - o);
+        /* Aufnahmen von Bezahlsendern sind laengst entschluesselt, die Kennung
+           steht aber oft noch in einigen Paketen. Ob sie stimmt, zeigt der
+           Anfang eines PES-Pakets */
+        if (p[3] & 0xC0) {
+            i = track_of(s);
+            if (i == 0xFF)
+                continue;
+            if (s->pusi)
+                s->t[i].enc = s->n < 3 || s->p[0] || s->p[1] || s->p[2] != 1;
+            if (s->t[i].enc)
+                continue;
+        }
         return 1;
     }
-}
-static unsigned track_of(S *s)
-{
-    unsigned i;
-    for (i = 0; i < s->ntrk; i++)
-        if (s->t[i].pid == s->pid)
-            return i;
-    return 0xFF;
 }
 
 /* ---- Tonkoepfe ----------------------------------------------------------- */
@@ -965,6 +981,12 @@ static int r_seek(S *s, struct rdr_req RD_FAR *r)
         tgt = 0x7FFFFFFFUL;
     if (tgt > s->last - s->zero)
         tgt = s->last - s->zero;
+    /* bildweise zurueck: meist dasselbe I-Bild, nicht noch einmal suchen */
+    if (s->ktrk == r->track + 1 && tgt >= s->kat - s->zero && tgt <= s->kend) {
+        good = s->kpos;
+        at = s->kat;
+        goto found;
+    }
     lo = f = muldiv(s->first - s->base, 1, s->psz);     /* in Paketen ab base */
     hi = s->npk;
     while (hi - lo > 256) {
@@ -998,6 +1020,11 @@ static int r_seek(S *s, struct rdr_req RD_FAR *r)
         good = rdgo(s, s->first, 0);
         at = s->zero;
     }
+    s->kpos = good;
+    s->kat = at;
+    s->kend = tgt;
+    s->ktrk = (u8)(r->track + 1);
+found:
     s->pos = good;
     s->sn = s->sready = 0;
     setpts(s, r, r->track, at);

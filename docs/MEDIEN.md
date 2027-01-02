@@ -308,7 +308,7 @@ MP4-Dateien legen Bild und Ton oft sekundenweise hintereinander ab. Bei HD ist
 ein solches Stück Bild über 1 MB groß; bis es in der Warteschlange ist, kam der
 Ton dahinter zu spät oder galt sogar als zu Ende. Seit 01.01.2027:
 
-- Der Vorrat für Bilder fasst 2 MB statt 1 MB, ab 640×480 werden 1,5 MB
+- Der Vorrat für Bilder fasst 4 MB (bis 01.01.2027 1, dann 2 MB), ab 640×480 werden 1,5 MB
   vorausgelesen.
 - `MP4.RDR` merkt, wenn mehr als 128 KB Bild am Stück kommen, und liest den Ton
   dann zwei Sekunden voraus (`order`).
@@ -318,6 +318,14 @@ Ton dahinter zu spät oder galt sogar als zu Ende. Seit 01.01.2027:
   steht dann kurz, der Ton läuft durch.
 - Kommt der Dekoder nicht nach, der Vorrat ist voll und der Ton geht aus,
   lässt die Bibliothek bis zum nächsten I-Bild weg (`keyskip`).
+- Bildweise zurück (`md_step` mit n < 0, 01.01.2027): Das heißt vom I-Bild davor neu
+  dekodieren. Ein laufender Schritt wird nicht abgebrochen, höchstens zwei weitere
+  warten (`back`, `md_poll` holt sie nach); `cur` ist ab dem Sprung das Ziel.
+  `TS.RDR` merkt sich das zuletzt gefundene I-Bild und sucht nicht jedes Mal neu,
+  angehalten dekodiert niemand voraus. Nachgestellt in QEMU mit einem 1080i-Film von
+  einem gebremsten SMB-Laufwerk (40 MB/s): 20-mal Pfeil links ließ das Bild vorher
+  über 9 s stehen, jetzt geht es sofort zurück. Ein Bildvorrat für schnelleres
+  Zurück ist nur vorgemerkt (7.x).
 
 QEMU, MPEG-4 mit AAC, Ton in der Aufnahme gemessen: 9 und 14 Mbit/s von der
 Platte hörten vorher nach 1,4 s auf, jetzt läuft der Ton bis zum Ende. 3 Mbit/s

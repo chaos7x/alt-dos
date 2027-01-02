@@ -94,6 +94,7 @@ teilen sich Zwischendateien).
 | `box/gwin.sh NAME` | Grafik der DOS-Box im Fenster (13h, CGA) bei 16, 256 und 65.536 Farben, Vollbild hin und zurück, Maus, EGA; Farbtabellen gegen das Video-BIOS | QEMU, Bilder ansehen |
 | `box/boxbios.sh` | BIOS-Dienste der DOS-Box (Cursor, INT 10h/13h/16h) | 86Box |
 | `box/dos.sh` | DOS-Aufrufe, DPMI und VGA-Register nach einem Sitzungswechsel in der DOS-Box | QEMU, mit Anzeige und Maschine 86Box |
+| `box/gton.asm`, `ton/luecke.py` | Ton neben laufender Grafik: Balken in 13h und ein Sinus über die Sound Blaster, 10 s, im Vollbild oder mit `GUI C:\DOS\CONHOST.EXE C:\GTON.COM` im Fenster; Bilder und Interrupts in `C:\GTON.TXT`, `luecke.py` nennt Sprünge in der Aufnahme (braucht `pulseaudio` wie `ton/start.sh`) | 86Box |
 | `ton/mksf2.py`, `ton/mpu.asm` | Klangbank `BANK.SF2` und `BANK.MID` erzeugen, MIDI aus der DOS-Box; mit `MEHR=` und `ZEILE=` an `ton/start.sh` | 86Box |
 | `box/voll.sh NAME` | mehrere DOS-Boxen füllen gleichzeitig ihren ganzen Speicher, 2 und 4 MB, mit und ohne Auslagerungsdatei; `HAELT=50`: vier Boxen mit 2 MB dürfen langsam sein, aber nie stehen (gegenseitiges Warten beim Auslagern, 6.9) | QEMU |
 | `box/es08.sh` | Start von FAT16, FAT32 und HPFS mit einem BIOS, das bei INT 13h/08h ES:DI verändert | QEMU, Bilder ansehen |
@@ -157,6 +158,21 @@ Fehlt ein ROM, meldet 86Box es in einem Fenster und bleibt stehen; das sieht
 aus wie ein Hänger, `bild.png` zeigt es. Beim ersten Start ist das CMOS leer:
 `lauf.sh` drückt beim P3B-F F1 und speichert beim 386 das Setup. Wer das
 Verzeichnis `nvr` eines Laufs aufhebt und mit `NVR=` angibt, spart das.
+
+## Segmentgrenzen: Nephrite statt QEMU
+
+QEMU prüft keine Segmentgrenzen, der QEMU-Ableger Nephrite
+(github.com/Nephrite-Project/nephrite, GPL) schon. Bauen: `configure
+--target-list=i386-softmmu --disable-docs --enable-slirp`, dann `ninja
+nephrite-system-i386` (rund zwei Minuten). Die Skripte nehmen ihn, wenn vorn im
+`PATH` ein ausführbares `qemu-system-i386` liegt mit
+
+    #!/bin/bash
+    exec /pfad/nephrite-system-i386 -global VGA.dispi-io=off -vga std "$@"
+
+Ohne `dispi-io=off` liest sein Video-BIOS Ports der Karte oberhalb von C000h, die
+eine DOS-Box nicht bekommt: CGA-Grafik im Vollbild bricht dann mit #GP ab. Das
+ist eine Eigenheit von Nephrite, QEMU nimmt 1CEh/1CFh.
 
 ## Die Win16-Schicht gegen echtes Windows 3.1
 

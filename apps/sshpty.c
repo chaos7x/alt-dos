@@ -425,16 +425,20 @@ static void kill_all(void)
     }
 }
 
+extern unsigned run_err;                /* task_sshsrv.c                  */
 int pty_run(const char *cmd)
 {
     unsigned r, sel, wait = 20, still = 0;
     sel = DosAllocSeg(2 * VS);
-    if (FAPI_FAILED(sel))
+    if (FAPI_FAILED(sel)) {
+        run_err = sel;
         return -1;
+    }
     scr = (unsigned short __far *)((unsigned long)sel << 16);
     old = scr + VS / 2;
     r = DosExecPgm(cmd, EXEC_WINDOW | EXEC_REMOTE);
     if (!(r & 0x8000) || FAPI_FAILED(r)) {
+        run_err = r;
         DosFreeSeg(sel);
         return -1;
     }

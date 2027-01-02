@@ -9,7 +9,7 @@
  * Sitzung die Tasten, solange das Fenster den Fokus hat (FAPI_VIOWIN);
  * Alt+Eingabe schaltet ins Vollbild und zurueck. Von den Grafikmodi laufen
  * 320 x 200 mit 256 Farben und CGA im Fenster (6.10), die uebrigen nur im
- * Vollbild. Text wird wird mit dem 8x16-Zeichensatz der Codepage (GDI:
+ * Vollbild. Text wird mit dem 8x16-Zeichensatz der Codepage (GDI:
  * OEM_FIXED_FONT). Endet das Programm, schliesst sich das Fenster.
  * PIF-Dateien (Programminformation, PIFEDIT) wertet dieses Programm aus:
  * CONHOST X.PIF, und fuer ein DOS-Programm X.EXE wie Windows 3.x X.PIF im
@@ -196,6 +196,12 @@ static BYTE gregs(void)
     gpit = pit;
     if (bpp != gbpp || !gvid.slot) {
         GuiVideoClose(&gvid);
+        /* CGA 4 <-> 2 Farben: das alte Bild liegt anders im Segment, und der
+           Vergleich (G_CGA) meint noch die Zeit davor */
+        for (i = 0; i < G_PAL; i += 2)
+            *(WORD __far *)FAR_P(gseg, i) = 0;
+        for (i = 0; gkind != 1 && i < 16000; i += 2)
+            *(WORD __far *)FAR_P(gtmp, G_CGA + i) = 0;
         if (!GuiVideoOpenPal(&gvid, hmain, bpp == 1 ? 640 : 320, 200, bpp == 1 ? 1 : 8,
                              bpp == 1 ? 80 : 320, gseg, G_PAL))
             return 0;

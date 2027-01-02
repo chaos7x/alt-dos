@@ -117,7 +117,7 @@ static void map_load(void)
     DosClose(h);
     if (b)
         DosFreeSeg(b);
-    if (mapsel && n) {                  /* keine Einstellung                 */
+    if (mapsel && (n || !b)) {          /* keine Einstellung                 */
         DosFreeSeg(mapsel);
         mapsel = 0;
     }
@@ -301,6 +301,7 @@ static void player(void)
     unsigned last, k;
     md_prty(PRTYC_TIMECRITICAL, 0);
     if (!out_open()) {
+        out_close();                    /* Einstellung des Mappers frei      */
         m->err = MDE_NOAUD;
         md_leave(m, 0);
     }

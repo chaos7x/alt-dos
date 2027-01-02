@@ -323,8 +323,9 @@ static unsigned vcall(struct md *m, unsigned fn)
 /* Der Bildvorrat ist fast voll und der Ton geht aus: Die Dekodierung kommt
    nicht nach, und solange liest niemand weiter. Dann bis zum naechsten I-Bild
    weglassen, sonst gaelte der Ton als zu Ende (reader). Der Leser schreibt
-   nebenher, darum erst nur nachsehen */
-static void keyskip(struct md *m)
+   nebenher, darum erst nur nachsehen. Der Dekoder muss es wissen (Ergebnis =
+   CV_*), sonst dekodiert er mit fehlenden Vergleichsbildern: Kloetzchen */
+static unsigned keyskip(struct md *m)
 {
     struct md_q *q = &m->vq;
     unsigned char r = q->r;
@@ -333,7 +334,7 @@ static void keyskip(struct md *m)
     for (;;) {
         if (off >= q->fill[r]) {
             if (r == q->w)
-                return;
+                return 0;
             off = 0;
             r = (unsigned char)((r + 1) & (MD_NCH - 1));
             continue;
@@ -345,6 +346,8 @@ static void keyskip(struct md *m)
     }
     q->off = off;
     q->r = r;
+    m->gap = 1;
+    return CV_SKIPREF;
 }
 /* naechstes Stueck geben: 0 = gerade keins da, oder der Dekoder hat (CF_AHEAD)
    keinen Platz. *part: so viel vom Stueck hat er schon, 0xFFFF = alles gegeben */
@@ -365,12 +368,16 @@ static int feed(struct md *m, unsigned *part)
         seg_copy(FP_SEG(p), FP_OFF(p) + sizeof(struct rec) + *part, m->va.insel, 0, n);
         q->opt = *part ? p->flags & ~CP_PTS : p->flags;
         q->opt &= ~CP_LAST;
+        if (m->gap)
+            q->opt |= CP_GAP;
         q->pts.lo = p->pts;
     }
     q->pts.hi = q->pts.lo & 0x80000000UL ? 0xFFFFFFFFUL : 0;    /* vor dem Anfang */
     q->in = m->va.in;
     q->inlen = n;
     vcall(m, CX_VFEED);
+    if (q->used || !n)
+        m->gap = 0;
     if (!p) {
         *part = 0xFFFF;
         return 1;
@@ -452,12 +459,13 @@ static void decode(void)
 {
     struct md *m = md_booted();
     unsigned long next = m->target, t, due;
-    unsigned part = 0, need = 1, rc, opt, late = 0, cost = 0, wait = 0, head = m->pb0;
+    unsigned part = 0, need = 1, rc, opt, late = 0, jump = 0, left = 0, cost = 0, wait = 0, head = m->pb0;
     while (!m->halt && !m->vdone) {
         m->turn++;
         if ((unsigned char)(m->pin - m->pout) >= m->pic.nbuf - 1) {
             rc = CR_FULL;
-            if (m->va.head.flags & CF_AHEAD) {
+            /* angehalten lohnt es nicht: weiter geht es mit md_play, das neu anfaengt */
+            if (m->playing && m->va.head.flags & CF_AHEAD) {
                 VREQ(m)->opt = CV_AHEAD;
                 rc = vcall(m, CX_VDECODE);
                 if (rc != CR_OK && feed(m, &part))
@@ -502,12 +510,16 @@ static void decode(void)
                 late = CV_SKIPB;
             opt = late;
         }
+        opt |= jump;
+        left |= opt & (CV_SKIPB | CV_SKIPREF);
         VREQ(m)->opt = opt;
         rc = vcall(m, CX_VDECODE);
+        if (rc == CR_OK)
+            jump = 0;
         if (rc == CR_MORE) {
             if (!part && m->sound && !m->aend && q_kb(&m->vq) > MD_NCH * 24 &&
                 q_kb(&m->aq) < 4)
-                keyskip(m);
+                jump = keyskip(m);
             if (!feed(m, &part))
                 DosSleep(10);
             continue;
@@ -520,8 +532,10 @@ static void decode(void)
             continue;
         need = 0;
         t = VREQ(m)->pts.lo;
-        if (t > next && !(m->vt.flags & RT_VFR))
+        /* RT_VFR: Luecken gehoeren zum Film, ausser wir liessen gerade aus */
+        if (t > next && (left || !(m->vt.flags & RT_VFR)))
             m->dropped += t - next;
+        left = 0;
         next = t + 1;
         /* zu spaet: nicht umrechnen, aber einige je Sekunde doch zeigen, vier, wenn
            das Umrechnen teuer ist */
@@ -867,6 +881,9 @@ static unsigned run(struct md *m, unsigned long frame, unsigned long ms, int pla
     if (!m->seek)
         ms = m->target = 0;             /* nur an den Anfang                 */
     m->base = ms;
+    if (m->hasv)                        /* dort sind wir, auch wenn das Bild noch
+                                           auf sich warten laesst            */
+        m->cur = m->target;
     m->rq.buf = (unsigned char __far *)MK_FP(m->tmp, 0);
     m->rq.bufsize = RD_MINBUF;
     m->atarget = ms ? muldiv(ms, m->at.rate, 1000) : 0;
@@ -889,7 +906,7 @@ static unsigned run(struct md *m, unsigned long frame, unsigned long ms, int pla
         cbx_run(&m->aa, CX_FLUSH);
     if (m->hasv)
         vcall(m, CX_VFLUSH);
-    m->halta = m->steps = m->vready = m->sound = 0;
+    m->halta = m->steps = m->vready = m->sound = m->gap = m->back = 0;
     m->rhead = m->rtail = m->rend = 0;
     m->rpos = m->lrate = 0;
     m->played = 0;
@@ -979,6 +996,13 @@ void md_step(struct md *m, int n)
     }
     if (m->state != MDS_PAUSE)          /* STOP, END                         */
         m->state = MDS_PAUSE;
+    /* Zurueck heisst vom I-Bild davor neu dekodieren. Den laufenden Schritt nicht
+       abbrechen, sonst kaeme bei gehaltener Taste nie ein Bild, und der Rechner
+       taete nichts anderes mehr (01.01.2027): md_poll holt ihn nach */
+    if (n < 0 && n > -8 && m->live[T_VIDEO] && !m->vready) {
+        m->back = (unsigned char)(m->back - n > 2 ? 2 : m->back - n);
+        return;
+    }
     md_goto(m, n < 0 && m->cur < (unsigned long)-(long)n ? 0 : m->cur + (long)n);
 }
 unsigned md_poll(struct md *m)
@@ -990,6 +1014,12 @@ unsigned md_poll(struct md *m)
             m->state = MDS_END;
         }
         return m->state;
+    }
+    if (m->back && (m->vready || !m->live[T_VIDEO])) {
+        unsigned char n = m->back;
+        m->back = 0;
+        if (m->state == MDS_PAUSE)
+            md_goto(m, m->cur < n ? 0 : m->cur - n);
     }
     if (m->state == MDS_PLAY && !m->live[T_VIDEO] && !m->live[T_AUDIO] &&
         !m->live[T_CARD] && m->aend) {
@@ -1184,8 +1214,9 @@ static unsigned reader_find(struct md *m, const char *e)
                 cs_has(cs_mods[i].what, e) != !pass)
                 continue;
             cs_path(cs_mod_path, cs_mods[i].file);
-            if (cs_rdload(&m->rd, cs_mod_path, &ri)) {
-                bad = CS_NORDR;
+            k = cs_rdload(&m->rd, cs_mod_path, &ri);
+            if (k) {
+                bad = k;
                 continue;
             }
             m->rst = DosAllocSeg(ri.state);
@@ -1255,7 +1286,7 @@ static unsigned vsize(struct md *m)
     m->rq.pos = 0;
     rcall(m, RD_SEEK);
     vcall(m, CX_VFLUSH);
-    return m->vt.width && m->vt.width <= 4096 && m->vt.height <= 4096 ? 0 : MDE_SIZE;
+    return m->vt.width && m->vt.height && m->vt.width <= 4096 && m->vt.height <= 4096 ? 0 : MDE_SIZE;
 }
 unsigned md_open(struct md *m, const char *path)
 {
@@ -1338,7 +1369,7 @@ unsigned md_open(struct md *m, const char *path)
                     m->vt.anum = t.aden;
                     m->vt.aden = t.anum;
                 }
-                if (!m->verr && !t.width)
+                if (!m->verr && (!t.width || !t.height))
                     m->verr = vsize(m);
                 if (!m->verr)
                     m->verr = pic_new(m);

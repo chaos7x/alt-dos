@@ -17,7 +17,7 @@ lauf() {        # lauf TEIL SEKUNDEN BEFEHL...
     { echo '@ECHO OFF'; echo 'CD \DEMO'; echo "SET CDKB=$kb"; printf '%b\n' "$@"; echo 'ECHO x > C:\O\FERTIG'; echo 'SHUTDOWN /NOW'; } |
         sed 's/$/\r/' > "$S/a.cmd"; mcopy -o -i "$P" "$S/a.cmd" ::AUTOEXEC.CMD
     timeout "$m" qemu-system-i386 -m 16 -drive "file=$S/hd.img,format=raw,if=ide,cache=unsafe" -fda "$S/a.img" \
-        -cdrom "$S/cd.iso" -boot c -display none -monitor "unix:$S/mon,server,nowait" -no-reboot > "$S/q.txt" 2>&1 &
+        -cdrom "$S/cd.iso" -boot c -M pc,vmport=off -display none -monitor "unix:$S/mon,server,nowait" -no-reboot > "$S/q.txt" 2>&1 &
     Q=$!
     while kill -0 $Q 2>/dev/null; do
         sleep 2; mdir -b -i "$P" ::O/FERTIG 2>/dev/null | grep -q FERTIG && break

@@ -97,7 +97,11 @@ Wiederholrate. Maus über die vorhandenen `DH_MOUREG`/`DH_MOUEVENT`.
 
 - **Anschlüsse** (USBD): Zustände leer -> Entprellen 100 ms -> Reset ->
   Gerät/Fehler/aus. Root-Hub über `HC_PORT`, Hubs über ihren
-  Interrupt-Endpunkt (Wechselbits) bzw. alle 2 s. Abgezogen: rekursiv
+  Interrupt-Endpunkt (Wechselbits); meldet er nichts, sieht USBD reihum
+  je Durchgang an einem Anschluss nach (jeder etwa alle 2 s, Frist 20 ms statt
+  0,5 s, seit 01.01.2027: der Nachlauf hält solange das System an, und die Hubs von
+  VMware Fusion antworten gut 2 s nach dem Anmelden eine Weile nicht, die
+  Tastatur stand nach dem Start 0,5 bis 2,5 s). Abgezogen: rekursiv
   mit allem dahinter, `CL_DETACH` an den Klassentreiber, dmesg „USB:
   abgezogen, Bus n, Anschluß m“. Bis 4 Hubs, 16 Geräte, 6 Busse.
 - **UHCI**: Rahmenliste, jeder 8. Rahmen läuft durch 8 Interrupt-QHs (die

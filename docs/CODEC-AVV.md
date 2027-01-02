@@ -116,7 +116,9 @@ Dekoder als eigenes Modul bauen, Schritt für Schritt: `docs/CODEC-BAUEN.md`.
 - `MKV.RDR` (`codec/rd/mkv.c`): MKV, WebM, MKA; EBML-Lacing, weggelassene Köpfe
   (Header Stripping), springt über beschädigte Stellen, sucht ohne Index.
 - `FLV.RDR` (`flv.c`): Flash-Video, auch mit H.264, HEVC, VP9 im erweiterten Kopf.
-- `TS.RDR` (`ts.c`): Digital-TV, Camcorder (M2TS, MTS), Blu-ray.
+- `TS.RDR` (`ts.c`): Digital-TV, Camcorder (M2TS, MTS), Blu-ray. Die Kennung
+  „verschlüsselt“ gilt nur, wenn der Anfang des PES-Pakets sie bestätigt: In
+  Aufnahmen von Bezahlsendern steht sie oft noch in längst entschlüsselten Paketen.
 - `ASF.RDR` (`asf.c`): WMV und WMA; ohne DRM.
 - `OGV.RDR` (`ogv.c`): Ogg mit Theora, OGM, Speex.
 - `RM.RDR` (`rm.c`): RealMedia und RealAudio (RM, RMVB, RA); bei mehreren Güten in
@@ -163,7 +165,15 @@ Plattenabbild `atdos-hd.img` sind sie dabei.
   Sprünge liefern dasselbe Bild wie der Durchlauf.
 - Dateileser mit je 40.000 (MP4, MKV) bzw. 9.000 (AVI) verfälschten Dateien unter
   ASAN/UBSAN (`tests/codec/leserfuzz.py`): zwei Endlosschleifen in MP4 gefunden
-  und behoben. Die Module selbst sind so nicht geprüft.
+  und behoben.
+- Durchsicht der 6.10 (01.01.2027): die fertigen 16-Bit-Leser aus `build/` im
+  Emulator mit genau bemessenem Zustand, Puffer und Stapel
+  (`tests/codec/rdr16.py`, 12 Leser mit je 5.000 verfälschten Dateien): kein
+  Fehler. Die fertigen Dekoderblöcke (`tests/codec/codfuzz.c`, 168 Paare aus
+  Modul und Film, rund 150.000 Läufe): ein Fund, `MSMPEG4.COD` teilte nach
+  einem beschädigten Schlüsselbild durch Null und riss den Player mit,
+  behoben. Nicht so geprüft: die Module mit Patenten (`AVPAT=1`), dazu
+  Fraps, TrueSpeech, TrueHD und Dirac mangels Probe.
 - QEMU: Player in der Oberfläche mit H.264, VP8 und VP9, Prüfprogramm
   `medtest.c`; Einrichten von der CD mit genug und mit zu wenig Platz.
 - 86Box, P3B-F mit Pentium II/233: H.264 640×360 läuft ohne Fehler durch, lässt
@@ -203,6 +213,22 @@ Plattenabbild `atdos-hd.img` sind sie dabei.
   einem dunklen UHD-Film und 5.1-PCM nachgestellt (vorher Abbruch nach 3 s, jetzt bis
   zum Ende), Player; in VMware noch nicht nachgeprüft.
 
+- Fernsehaufnahmen in 1080i (01.01.2027, Klötzchen und stehendes Bild beim
+  Aufholen): H.264 in Halbbildern, MBAFF, ohne IDR und „recovery point“, Schnitt
+  mitten im Strom, Überlauf der Zeitstempel, zwei AC-3-Spuren, stehen gebliebene
+  Verschlüsselungs-Kennung. `vrun DATEI hetz n` meldet jetzt auch Bilder, die beim
+  Auslassen zerfallen (vorher bis 25 von 119, jetzt keins). QEMU: Player mit einem
+  Film in Halbbildern auf zu langsamem Rechner, vorher blieb das Bild nach 2 s stehen.
+- Offene Gruppen und ausgelassene Daten (01.01.2027, abends): Nach einem Sprung ließ
+  die Bibliothek bei voller Warteschlange Daten aus (`keyskip`), der H.264-Dekoder
+  setzte das angefangene Bild mit dem nächsten zusammen und dekodierte die B-Bilder vor
+  dem I-Bild auf grauem oder altem Speicher (FFmpeg meldet sie als heil). Jetzt meldet
+  `CP_GAP` die Lücke, und Bilder vor dem ersten I-Bild fallen aus. `hetz` ahmt beides
+  nach: 1080i-Testfilm 2378 falsche von 10266 Bildern, danach 0; in QEMU 0 von 48
+  Bildern nach Sprüngen zerfallen, vorher 1 bis 4. „verzählt“ = heil, aber um ein bis drei Bilder
+  falsch nummeriert (nur unmittelbar vor einer Lücke).
+  Die Aufnahme, an der es auffiel, lag nicht vor.
+
 ## UHD: Erfahrungen für die 7.x
 
 UHD war auf der 16-Bit-Linie nie ein Ziel; was dabei herauskam, ist für die 7.x
@@ -224,9 +250,14 @@ Netzlaufwerk, HEVC 3840×2160 mit 10 Bit:
   ist leer, die andere voll“ heißt nicht, dass der Film zu Ende ist.
 - **Auslassen** nur, worauf kein Bild verweist, sonst bis zum nächsten I-Bild;
   danach den Dekoder leeren. Fehlen Bilder aus einem anderen Grund, gilt dasselbe.
+  Zwei Halbbilder eines Bildes fallen nur gemeinsam aus, und nicht jeder Sender
+  kennzeichnet Einstiegspunkte: Ein I-Bild mit SPS davor zählt auch als einer.
 
 ## Grenzen
 
+- Zeilensprung: Der Player zeigt beide Halbbilder zugleich (kein Deinterlacing), bei
+  schneller Bewegung sind Kammstreifen zu sehen, und statt 50 Halbbildern laufen 25
+  ganze Bilder je Sekunde.
 - HE-AAC spielt ohne `AVAAC.COD` nur bis zur halben Bandbreite.
 - APE vor 3.20 und ClearVideo fehlen.
 - Schnittlisten mit mehreren Abschnitten zählen nur bis zum ersten; ein

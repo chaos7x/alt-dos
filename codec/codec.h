@@ -179,6 +179,11 @@ struct codec_vreq {
 #define CP_LAST     0x0010              /* dahinter kommt nichts mehr        */
 #define CP_SIDE     0x0020              /* 1.4: kein Bild, sondern eine neue Farb-
                                            tabelle (AVI "xxpc")              */
+#define CP_GAP      0x0040              /* 1.6: davor fehlt etwas (der Spieler
+                                           liess Daten aus); was noch nicht zu
+                                           einem Bild reichte, ist hinfaellig.
+                                           Weiter mit dem naechsten I-Bild.
+                                           Aeltere Module uebergehen es      */
 #define CV_SSE      0x0100              /* CX_VOPEN, 1.5: das System sichert die
                                            SSE-Register beim Taskwechsel     */
 #define CV_STREAM   0x0200              /* CX_VOPEN: Strom ohne Paketgrenzen
