@@ -275,7 +275,9 @@ Klang :: Lautstärke und Systemklänge
 [[CTLMIDI|MIDI-Mapper]] :: MIDI-Kanäle zuordnen
 @nur 6
 [[CTLAWE|Klangbank]] :: Klänge für die AWE32/64, Knopf im Bereich „Klang“
+@alle
 [[CTLCODEC|Codecs]] :: Dekoder für MP3 und andere Tonformate
+@nur 6
 [[DEVMGR|Geräte]] :: Liste der Geräte und Treiber
 
 == System

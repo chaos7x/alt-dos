@@ -2,7 +2,7 @@
 
 Gewünscht am 31.12.2026: der Medienplayer soll abspielen, was libavcodec
 hergibt, auch H.264 und HEVC. Dazu gehören die Dateileser für MP4/MOV und
-MKV/WebM, FLV, TS, WMV, Ogg, RealMedia, MXF, APE und Musepack. Nur abspielen, nur 6.x ab 486 mit Koprozessor, nicht `5.x`. Maßstab
+MKV/WebM, FLV, TS, WMV, Ogg, RealMedia, MXF, APE und Musepack. Nur abspielen, ab Pentium Pro (CMOV), nicht `5.x`. Maßstab
 für das Tempo sind VMs; auf Pentium und Pentium II laufen die neuen Formate
 nur klein, die alten behalten dort ihre eigenen, schnelleren Dekoder
 (`MPEG1.COD`, `MSMPEG4.COD`, `OLDVID.COD`).

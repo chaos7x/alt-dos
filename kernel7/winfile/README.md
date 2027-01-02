@@ -15,13 +15,15 @@ der 6.x), Dateien aus `kernel7/fapi/`.
 | `wf32.h` | von uns: die Namen, die der Quelltext benutzt, auf `Gui...` und FAPI32 |
 | `wfos.c` | von uns: was Windows bei Dateien, Threads und Ziehen anders macht |
 | `wfbar.c`, `wfbar.h` | von uns: Werkzeugleiste und Statuszeile (statt COMCTL32) |
+| `wfprev.c`, `wfprev.h` | von uns: Vorschaubilder von Filmen |
 | `wfres.rc` | Menüs, Dialoge und Texte, deutsch; `mkres.py` macht daraus C |
 
 Geändert: Texte in CP437 statt UTF-16, Zeichnen ohne Umkehren (der Anzeigedienst
 kann es nicht), der Teiler zieht mit statt eines Rahmens, Eingaben als Zahlen mit
 32 Bit.
 
-Dazugekommen: Datenträger auswerfen (`EjectDrive` in `wfcomman.c`, 02.01.2027).
+Dazugekommen: Datenträger auswerfen (`EjectDrive` in `wfcomman.c`) und Vorschaubilder von Filmen
+(`wfprev.c`, von uns), beides 02.01.2027.
 
 Weggelassen, weil es dazu in der 7.x noch nichts gibt: Zuordnen von Endungen,
 Erweiterungen (DLLs), Netzlaufwerke verbinden und freigeben, Komprimieren, Rechte,

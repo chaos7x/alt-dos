@@ -163,6 +163,7 @@ typedef INT DRIVE;
 typedef INT DRIVEIND;
 
 #include "wfinfo.h"
+#include "wfprev.h"
 
 
 
@@ -686,6 +687,7 @@ VOID  GetTreeUNCName(HWND hwndTree, LPTSTR szBuf, INT nBuf);
 #define IDCW_DIR            2
 #define IDCW_TREELISTBOX    3
 #define IDCW_TREECONTROL    5
+#define IDCW_PREVIEW        7   // wfprev.c
 #define IDCW_LISTBOX        6   // list in search
 
 
@@ -779,6 +781,7 @@ VOID  GetTreeUNCName(HWND hwndTree, LPTSTR szBuf, INT nBuf);
 #define IDM_SAVESETTINGS    511
 
 #define IDM_TOOLBARCUST     512
+#define IDM_PREVIEW         513     /* Filmvorschau, wfprev.c */
 
 
 #define IDM_WINDOWPOS       5      /* Stelle von "Fenster" in der Menueleiste */
@@ -1352,6 +1355,8 @@ Extern TCHAR        szTreeControlClass[]    EQ( TEXT("DirTree") );
 Extern TCHAR        szDirClass[]            EQ( TEXT("WFS_Dir") );
 Extern TCHAR        szSearchClass[]         EQ( TEXT("WFS_Search") );
 
+Extern BOOL bPreview         EQ( TRUE );
+Extern TCHAR        szPreview[]             EQ( TEXT("Filmvorschau") );
 Extern TCHAR        szDriveBar[]            EQ( TEXT("DriveBar") );
 Extern TCHAR        szToolbar[]             EQ( TEXT("ToolBar") );
 Extern TCHAR        szNewWinOnNetConnect[]  EQ( TEXT("NewWinOnNetConnect") );

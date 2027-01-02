@@ -6,7 +6,7 @@ pagetest.py BUILD [-maus=ps2|usb|tablett] [-uefi] [weitere QEMU-Schalter]
 Jede Seite stellt etwas um; danach zeigt es das System (Adresse, Dienst, Farben im
 Fenster der Befehlszeile, Tonhoehe) und am Ende die Datei auf der Platte. Nach dem
 Neustart gelten feste Adresse und Rechnername."""
-import atexit, os, subprocess, sys, tempfile, time
+import atexit, os, re, subprocess, sys, tempfile, time
 import numpy as np
 from guitty import TITEL, Bild, Oberflaeche
 
@@ -152,6 +152,29 @@ tief, hoch = (sum(f[abs(hz - h * k) < 3].max() for h in (261.6, 293.7, 329.6, 34
               for k in (1, 2))
 ok(np.abs(d).max() > 500 and hoch > 3 * tief, f'Mapper wirkt nicht: {tief:.0f} {hoch:.0f}')
 v.keys('alt-f4')
+time.sleep(1)
+
+# --- Codecs: MP3 ausschalten, PLAY kann es nicht mehr; einschalten, es geht wieder
+v.cmd('codecs', r'MP3\.COD')
+fenster('ctlcodec', 'Codecs')
+text('APEMPC.RDR', 'Dateileser', 'mitgeliefert', 'in den Programmen enthalten')
+for taste, wort, soll in ('alt-a', '&Einschalten', True), ('alt-e', '&Ausschalten', False):
+    for _ in range(40):                 # bis MP3.COD gewaehlt ist
+        if Bild(v).finde('C:\\DOS\\SYSTEM\\MP3.COD'):
+            break
+        v.keys('down')
+        time.sleep(.15)
+    else:
+        ok(False, 'MP3.COD fehlt in der Liste')
+    v.keys(taste)
+    text(wort.replace('&', ''))
+    for _ in range(20):                 # geschrieben wird verzögert
+        da = re.search(r'(?im)^DECODER MP3\.COD\s*$', datei('DOS/SYSTEM/CODECS.INI')) is not None
+        if da == soll:
+            break
+        time.sleep(.5)
+    ok(da == soll, f'CODECS.INI nach {wort}')
+v.keys('esc')
 time.sleep(1)
 
 # --- Neustart: jetzt gilt alles von Anfang an

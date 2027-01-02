@@ -56,6 +56,7 @@ Klicken Sie auf ein grünes Wort, um das Thema zu öffnen. In den meisten Progra
 [[CTLMIDI|MIDI-Mapper]] :: MIDI-Kanäle zuordnen
 @nur 6
 [[CTLAWE|Klangbank]] :: Klänge für die AWE32/64 laden
+@alle
 [[CTLCODEC|Codecs]] :: Tonformate wie MP3 verwalten
 
 @alle

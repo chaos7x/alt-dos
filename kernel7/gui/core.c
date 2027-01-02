@@ -1060,7 +1060,8 @@ HWND GuiCreateWindow(DWORD ex, const char *cls, const char *title, DWORD style, 
     w->h = h;
     w->cls = c;
     w->proc = c->proc;
-    w->thr = me;
+    /* ein Kind bedient, wer das Fenster bedient: send() laeuft im Thread des Rufers */
+    w->thr = child ? p->thr : me;
     w->style = style & ~WS_VISIBLE;
     w->ex = ex;
     w->id = id;

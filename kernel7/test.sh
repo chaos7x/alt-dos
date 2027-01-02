@@ -302,6 +302,8 @@ if command -v ffmpeg >/dev/null && [ -s $T/b/codec/mp3.cod ]; then       # Watco
     py "Medien-Bibliothek, 486, 32 MB"  medlibtest.py $T/b $T/b/codec -nur=T1,T2,T3,T7,T8 -cpu 486 -m 32
     py "Medien-Bibliothek"              medlibtest.py $T/b $T/b/codec -nur=T4,T5,T6,T9
     py "Verdichteter Ton, 486, 16 MB"   deksnd.py $T/b $T/b/codec -cpu 486 -m 16
+    py "Vorschaubilder"                 thumbtest.py $T/b
+    py "Vorschaubilder, 486, 16 MB"     thumbtest.py $T/b -maus=usb -cpu 486 -m 16
     py "Medienplayer"                   playertest.py $T/b $T/b/codec
     py "Medienplayer, 486, 16 MB"       playertest.py $T/b $T/b/codec -maus=usb -cpu 486 -m 16
     py "Medienplayer, Cirrus, 16 Bit"   playertest.py $T/b $T/b/codec -vga cirrus

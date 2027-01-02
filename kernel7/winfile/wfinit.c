@@ -59,6 +59,7 @@ GetSettings()
    wTextAttribs    = (WORD)GetPrivateProfileInt(szSettings, szLowerCase, wTextAttribs,   szTheINIFile);
    bStatusBar      = GetPrivateProfileInt(szSettings, szStatusBar,     bStatusBar,     szTheINIFile);
 
+   bPreview        = GetPrivateProfileInt(szSettings, szPreview,       bPreview,       szTheINIFile);
    bDriveBar       = GetPrivateProfileInt(szSettings, szDriveBar,      bDriveBar,      szTheINIFile);
    bToolbar        = GetPrivateProfileInt(szSettings, szToolbar,       bToolbar,       szTheINIFile);
 
@@ -156,6 +157,9 @@ InitMenus()
 
    if (bDriveBar)
       CheckMenuItem(hMenu, IDM_DRIVEBAR, MF_BYCOMMAND | MF_CHECKED);
+   if (bPreview)
+      CheckMenuItem(hMenu, IDM_PREVIEW, MF_BYCOMMAND | MF_CHECKED);
+
    if (bToolbar)
       CheckMenuItem(hMenu, IDM_TOOLBAR, MF_BYCOMMAND | MF_CHECKED);
 
@@ -606,6 +610,7 @@ InitFileManager(
       2 * sizeof(LONG_PTR));
    GuiRegisterClass(szDirClass, (GUIPROC)DirWndProc, 0, COLOR_WINDOW + 1, 0,
       8 * sizeof(LONG_PTR));
+   PrevInit();
    GuiRegisterClass(szSearchClass, (GUIPROC)SearchWndProc, 0, 0, hicoDir,
       10 * sizeof(LONG_PTR));
 

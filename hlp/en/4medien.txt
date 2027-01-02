@@ -127,7 +127,7 @@ Some banks bring their own sounds, which need RAM on the card. If there is too l
 == At every start
 The bank stays in the card until you switch off. To have it loaded every time, add AWELOAD to AUTOEXEC.CMD, followed by the name of the bank if it is not SYNTHGM.SBK.
 
-@nur 6
+@alle
 @thema CTLCODEC Codecs
 @stichwort Codecs; Decoders; Readers; MP3 files; AAC; FLAC; ADPCM; CODECS.INI
 This window shows what AT-DOS uses to play compressed sound. You open it in the [[CONTROL|Control Panel]] with the “Codecs” icon.
@@ -135,13 +135,21 @@ This window shows what AT-DOS uses to play compressed sound. You open it in the 
 Reader :: opens a file type such as MP3, M4A or OGG
 Decoder :: turns a sound format into sound
 
+@nur 6
 The modules are used by [[PLAYER|Media Player]], by PLAY, for the sound of videos and by Windows programs.
+@nur 7
+The modules are used by [[PLAYER|Media Player]], by PLAY, for system sounds and for the sound of videos.
+@alle
 
 == List
 “built in” comes with AT-DOS, “added” is something you added or changed, “off” is switched off. “none” means the file is missing. Below the list you see the name, file and formats of the chosen module.
 
 Turn off :: the module is not used until you turn it on again
+@nur 6
 Add :: checks a module (.COD or .RDR) and copies it to \DOS\SYSTEM
+@nur 7
+Add :: checks a decoder (.COD) and copies it to \DOS\SYSTEM
+@alle
 Remove :: takes your entry off the list. The file stays.
 
 What you add comes first. A change applies to the next file you open. On the command line, CODECS does the same.

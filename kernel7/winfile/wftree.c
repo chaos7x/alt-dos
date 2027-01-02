@@ -881,11 +881,16 @@ ResizeWindows(HWND hwndParent,INT dxWindow, INT dyWindow)
    dy = dyWindow - y + dyBorder;
 
    if (hwndTree) {
+      INT dyTree = dy - PrevPlace(hwndParent, hwndDir ? split : 0, dyWindow);
+
       if (!hwndDir)
-         MoveWindow(hwndTree, dxFrame, y, dxWindow - dxFrame + dyBorder, dy, TRUE);
+         MoveWindow(hwndTree, dxFrame, y, dxWindow - dxFrame + dyBorder, dyTree, TRUE);
       else
-         MoveWindow(hwndTree, -dyBorder, y, split + dyBorder, dy, TRUE);
+         MoveWindow(hwndTree, -dyBorder, y, split + dyBorder, dyTree, TRUE);
    }
+
+   if (!hwndTree)
+      PrevPlace(hwndParent, 0, 0);
 
    if (hwndDir) {
       if (!hwndTree)

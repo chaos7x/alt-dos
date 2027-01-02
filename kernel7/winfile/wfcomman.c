@@ -1107,6 +1107,14 @@ ChangeDisplay:
        goto CHECK_OPTION;
        break;
 
+    case IDM_PREVIEW:
+       bTemp = bPreview = !bPreview;
+       WritePrivateProfileBool(szPreview, bPreview);
+       PrevOption();
+
+       goto CHECK_OPTION;
+       break;
+
     case IDM_DRIVEBAR:
        bTemp = bDriveBar = !bDriveBar;
        WritePrivateProfileBool(szDriveBar, bDriveBar);

@@ -1202,6 +1202,7 @@ ExecProgram(LPTSTR lpPath, LPTSTR lpParms, LPTSTR lpDir, BOOL bLoadIt)
   HCURSOR        hCursor;
 
   hCursor = SetCursor(IDC_WAIT);
+  PrevHold();
 
   if (lstrlen(lpPath) + lstrlen(lpParms) + 4 > COUNTOF(szCmd))
      return IDS_BADPATHMSG;
