@@ -868,7 +868,9 @@ static unsigned run(struct md *m, unsigned long frame, unsigned long ms, int pla
     m->err = 0;
     if (m->x) {
         m->base = ms;
-        r = m->err = m->x->run(m, ms, play);
+        r = m->x->run(m, ms, play);
+        if (r)                          /* sonst hat der Thread evtl. schon einen */
+            m->err = r;
         m->state = r ? MDS_STOP : play ? MDS_PLAY : MDS_PAUSE;
         return r;
     }
