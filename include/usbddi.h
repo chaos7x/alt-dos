@@ -136,10 +136,9 @@ struct usb_req {
                                        (Aufgabe, darf schlafen; seit 6.9).
                                        p: 0 oder URF_* (6.10)             */
 #define URF_QUIET       ((void __far *)1)   /* ohne Meldung               */
-#define URF_ALT         ((void __far *)2)   /* danach Konfiguration 0, wieder
-                                       die eigene und Fassung 0 (SET_INTERFACE)
-                                       waehlen; sonst bleibt es dabei, was
-                                       der Reset einstellt: Fassung 0     */
+#define URF_ALT         ((void __far *)2)   /* hat es mehrere Fassungen (UAS):
+                                       danach Konfiguration 0, wieder die
+                                       eigene und Fassung 0 waehlen       */
 
 struct usb_hcreg {                  /* UD_HCREG                           */
     unsigned short version, size;

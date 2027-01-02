@@ -7410,8 +7410,10 @@ static unsigned drv_fapi(unsigned usel, unsigned a1, unsigned a2, unsigned a3)
                 mount_disk(k);
     if (n > 0 && (a3 & DRVL_IFS))
         mount_mods();                   /* 6.6: Partitionen fuer das Modul */
-    if (n > 0)
+    if (n > 0) {
         cd_drives();
+        hot_scan();                     /* USB-Speicher, der schon steckt */
+    }
     boot_session = old;
     bkl_hold--;
     busy = 0;

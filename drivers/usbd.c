@@ -994,9 +994,10 @@ static unsigned port_reset(unsigned s, unsigned fl)
         (b[8] | (b[9] << 8)) != d->vid || (b[10] | (b[11] << 8)) != d->pid ||
         (b[12] | (b[13] << 8)) != d->rel || ctrl(s, 0x00, 9, d->cfg, 0, 0, O_DESC) < 0)
         goto gone;
-    /* Der Reset stellt Fassung 0 ein. SET_INTERFACE nur auf Wunsch: die
-       Bruecke 2109:0715 blieb danach in VMware Fusion stumm */
-    if (fl & 2) {                       /* URF_ALT                        */
+    /* VMware Fusion richtet das Geraet beim Wirt nur neu ein, wenn sich die
+       Nummer der Konfiguration aendert - also ueber 0. Ohne das blieb die
+       Bruecke 2109:0715 nach dem Reset stumm, auch mit SET_INTERFACE 0 */
+    if ((fl & 2) && d->alts) {          /* URF_ALT                        */
         ctrl(s, 0x00, 9, 0, 0, 0, O_DESC);
         if (ctrl(s, 0x00, 9, d->cfg, 0, 0, O_DESC) < 0)
             goto gone;

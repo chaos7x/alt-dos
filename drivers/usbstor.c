@@ -236,13 +236,13 @@ static int silent(struct unit *u)
     ud(UD_SCAN, 0, 0);                  /* abgezogen?                     */
     if (!u->dev)
         return 1;
-    if (n <= 2) {                       /* beim zweiten Mal anders        */
-        ud(UD_RESET, u->dev, n == 1 ? 0 : URF_ALT);
+    if (n <= 2) {
+        ud(UD_RESET, u->dev, URF_ALT);
         if (!u->dev)
             return 1;
         u->mute = n;                    /* auch wenn es neu angemeldet ist */
         u->pre = 1;
-        delay(n == 1 ? 30 : 100);       /* manche brauchen zwei Resets und Zeit */
+        delay(100);                     /* manche brauchen Zeit           */
         return 0;
     }
     u->dead = 1;
@@ -276,7 +276,7 @@ static void prepare(struct unit *u)
     n = q.actual;
     for (i = 0; i + 4 <= n && d[i] >= 2; i += d[i])
         if (d[i + 1] == 4 && d[i + 2] == u->iface && d[i + 3]) {
-            ud(UD_RESET, u->dev, URF_QUIET);
+            ud(UD_RESET, u->dev, (void __far *)((unsigned long)URF_QUIET | (unsigned long)URF_ALT));
             u->pre = 1;
             delay(30);
             return;
@@ -335,7 +335,7 @@ static void protect(struct unit *u)
     else if (rc == 1)
         sense(u);
     else if (u->dev) {                  /* haengt daran: nie wieder fragen */
-        ud(UD_RESET, u->dev, 0);
+        ud(UD_RESET, u->dev, URF_ALT);
         u->nowp = 1;
         delay(10);
         cdb_clr(0x00);                  /* meldet jetzt den Reset         */
@@ -630,7 +630,7 @@ static unsigned piece(struct unit *u, int write, unsigned long l, unsigned long 
         } else if (++bad == 2 && !rst) {    /* der Reset des Protokolls half
                                            nicht: Anschluss zuruecksetzen */
             rst = 1;
-            if (ud(UD_RESET, u->dev, 0) == 0)
+            if (ud(UD_RESET, u->dev, URF_ALT) == 0)
                 delay(10);
             if (!u->dev || u->fresh) {
                 u->chg = 1;
