@@ -23,12 +23,15 @@ static void poll(struct netif *n)
 {
     struct card *k = (struct card *)n;
     uint8_t *f;
+    unsigned left = POLL_MAX;
     if (!n->irq)
         e100_irq(&k->c);
-    while ((f = e100_rx(&k->c)) != 0) {
+    for (; left && (f = e100_rx(&k->c)) != 0; left--) {
         eth_in(n, f, k->c.len);
         e100_rxdone(&k->c);
     }
+    if (!left)
+        net_work();
     if (n->irq)
         e100_unmask(&k->c);
     else

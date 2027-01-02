@@ -3,11 +3,9 @@
 
 **Seit 01.01.2027 ist die 7.x der Zweig `main`**, die 16-Bit-Linie liegt auf `6.x`.
 GitHub baut bei jedem Push `atdos7-cd.iso`, `atdos7-hd.zip` und `atdos7-fd.img` als
-Release `latest`. Übernommen ist die 6.10 bis f17fb625. Davon in der 7.x noch nicht
-wirksam: AES-NI, Vorauslesen und Schreiben voraus auf Netzlaufwerken (`SMBCLI`),
-Größen über 4 GB in `DIR`, VMXNET3, DOS-Spiele im Fenster. Der eigene
-TCP/IP-Stapel (`kernel7/net/`) ist noch nicht durchgesehen wie `TCPIP.SYS`; die
-dort behobenen Stellen nennt `docs/NETZWERK.md` „Durchsicht von TCPIP.SYS“.
+Release `latest`. Übernommen ist die 6.10 bis e97ce4e7. Davon in der 7.x noch nicht
+wirksam: AES-NI, Vorauslesen und Schreiben voraus auf Netzlaufwerken (`SMBCLI`), Größen über 4 GB in `DIR`, DOS-Spiele im Fenster. Seit dem 02.01.2027 ist
+VMXNET3 dabei, und der eigene TCP/IP-Stapel (`kernel7/net/`) ist durchgesehen („Netz“, „Durchsicht des Stapels“).
 
 Stand 27.12.2026, Aufträge des Nutzers („Erster Startversuch der 7.x“,
 danach „Threads und Scheduler“, „Erstes Programm in Ring 3“,
@@ -1238,9 +1236,37 @@ auch mit https. Die Programme sind die Quellen der 6.x.
   antwortet, ist nach 15 s vergessen. Ein Dienst kann nach dem Ende gleich wieder auf
   denselben Port. Dazu kam `NC.EXE` aus der 6.x.
 
-**Grenzen:** noch keine Firewall (offen ist nur, worauf ein Programm wartet), kein IPv6, keine zerlegten IP-Pakete, keine Fensterskalierung und
+**Grenzen:** noch keine Firewall (offen ist nur, worauf ein Programm wartet), kein IPv6, keine zerlegten IP-Pakete,
 kein SACK, kein `NETSTAT`, keine Prüfung auf doppelte Adressen nach DHCP.
 Von ISA-Netzkarten gilt nur die erste.
+
+**Durchsicht des Stapels** (02.01.2027, `net/` und die Hüllen der Karten). Behoben:
+
+- Ein UDP- oder PING-Socket wurde nach rund 700 bis 800 Paketen taub, weil die Menge der
+  wartenden Daten falsch zurückgerechnet wurde.
+- Kam das Ende der Gegenstelle genau am vollen Fenster an, waren im nächsten Paket alle
+  TCP-Schalter gesetzt.
+- Brach die Gegenstelle nach ihrem Ende ab, meldete das Lesen einen Fehler, obwohl alles da war.
+- Der Neuversand konnte über das schon Gesendete hinausgehen.
+- Die Fristen der DHCP-Adresse liefen nach 49 Tagen über.
+- Eine Flut von Paketen konnte die Programme anhalten: Der Netz-Thread gibt jetzt nach 50 ms
+  ohne Pause eine Millisekunde ab, eine Karte liefert höchstens 256 Pakete am Stück.
+- PRO/1000 bot nur 11 KB Fenster an.
+- Die Namensauflösung fragte einen einzelnen Server nur zweimal; gingen beide Pakete verloren,
+  hieß es „Rechner nicht gefunden“. Jetzt sind es vier Versuche.
+
+Neu sind die Fensterskalierung (RFC 7323) und Puffer nach Speicher: Empfang 64 KB, ab 60 MB RAM
+256 KB, ab etwa 117 MB 1 MB je Verbindung, belegt erst bei Bedarf; Senden 64 bzw. 256 KB.
+`kernel7/nethost.c` prüft den Stapel unter Linux mit ASan und UBSan: beide Enden über ein Kabel,
+das verliert, vertauscht, verdoppelt und verfälscht, dazu Zufallsrahmen (in `test.sh`).
+
+**VMXNET3** (02.01.2027, `drivers/vmxnet3.c` um den Kern `chip/vmxnet3.h` der 6.10): eigene Gruppe
+im Kernel, Empfangspuffer nach Speicher. Geprüft in QEMU mit 16, 64 und 128 MB, auch mit
+Paketverlust; VMware selbst noch nicht.
+
+Geprüft (02.01.2027): `nettest.py` mit VirtIO, VMXNET3, PRO/1000, PRO/100 und RTL8139, auch mit 2 MB, UEFI
+und Paketverlust; 86Box 486DX/33 mit RTL8139 und Pentium II mit PRO/100: WGET und Netzlaufwerk in beide
+Richtungen mit 4 MB, Inhalt gleich.
 
 **Kosten:** `ATDOS.SYS` wächst um 28 KB auf 161 KB. Ohne Netzkarte
 bleiben davon 8 KB belegt (Aufrufe, Zufall). Mit 4 MB RAM kostet das Netz mit

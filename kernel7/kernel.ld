@@ -92,6 +92,10 @@ SECTIONS
     .e1k : AT(ADDR(.e1k) - KBASE) { *grp_e1k.o(.text .text.*) } :text
     .e1kd : AT(ADDR(.e1kd) - KBASE) { *grp_e1k.o(.rodata .rodata.*) } :text
     . = ALIGN(4096);
+    __vmx_start = .;
+    .vmx : AT(ADDR(.vmx) - KBASE) { *grp_vmx.o(.text .text.*) } :text
+    .vmxd : AT(ADDR(.vmxd) - KBASE) { *grp_vmx.o(.rodata .rodata.*) } :text
+    . = ALIGN(4096);
     __ne2k_start = .;
     .ne2k : AT(ADDR(.ne2k) - KBASE) { *grp_ne2k.o(.text .text.*) } :text
     .ne2kd : AT(ADDR(.ne2kd) - KBASE) { *grp_ne2k.o(.rodata .rodata.*) } :text

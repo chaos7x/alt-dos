@@ -26,12 +26,22 @@ static uint32_t clock_ms(void)
     return (uint32_t)(hal_clock() * 1000 / HAL_CLOCK_HZ);
 }
 
+/* fuer Laufzeiten: net_ms laeuft nach 49 Tagen ueber */
+static uint32_t clock_s(void) { return (uint32_t)(hal_clock() / HAL_CLOCK_HZ); }
+
 void net_enter(void)
 {
     mutex_lock(&net_lock);
     net_ms = clock_ms();
 }
-void net_leave(void) { mutex_unlock(&net_lock); }
+void net_leave(void)
+{
+    unsigned i;
+    for (i = 0; i < NNETIF && netifs[i]; i++)
+        if (netifs[i]->push)
+            netifs[i]->push(netifs[i]);
+    mutex_unlock(&net_lock);
+}
 
 void net_work(void)
 {
@@ -115,7 +125,7 @@ static void lo_poll(struct netif *n)
     }
 }
 static struct netif lo = {
-    .name = "Schleife", .nr = 0xFF, .win = RING_MAX, .txbuf = lo_txbuf,
+    .name = "Schleife", .nr = 0xFF, .win = 0xFFFFFFFFUL, .txbuf = lo_txbuf,
     .send = lo_send, .poll = lo_poll, .ip = 0x7F000001UL,
 };
 
@@ -482,9 +492,31 @@ static void check_irq(struct netif *n, uint32_t before)
         net_at(net_ms + 100);           /* selten etwas */
 }
 
-static void net_thread(void *arg)
+static void net_round(void)             /* ein Durchgang, unter net_lock */
 {
     unsigned i;
+    next_at = net_ms + 60000;           /* haelt net_ms vergleichbar */
+    for (i = 0; i < NNETIF && netifs[i]; i++) {
+        uint32_t before = netifs[i]->rx_ok;
+        netifs[i]->poll(netifs[i]);
+        check_irq(netifs[i], before);
+        if (netifs[i]->ip && netifs[i]->cfg.lease &&
+            !BEFORE(clock_s(), netifs[i]->lease_end)) {
+            netifs[i]->ip = 0;          /* abgelaufen, niemand erneuert */
+            memset(&netifs[i]->cfg.ip, 0, 16);
+        }
+    }
+    lo_poll(&lo);
+    sock_reap();
+    arp_run();
+    tcp_run();
+    if (lo_n)
+        net_at(net_ms);
+}
+
+static void net_thread(void *arg)
+{
+    uint32_t busy = 0;                  /* net_ms, seit er nicht mehr schlief */
     (void)arg;
     me = current;
     for (;;) {
@@ -494,28 +526,17 @@ static void net_thread(void *arg)
         mutex_unlock(&net_lock);
         if ((int32_t)wait > 0 && !work) {
             wait_one(&ev, wait);
+            busy = clock_ms();
             continue;                   /* die Frist kann neu sein */
+        }
+        if (clock_ms() - busy > 50) {   /* kommt schneller, als er schafft: die */
+            thread_sleep(1);            /* Programme sollen trotzdem laufen */
+            busy = clock_ms();
         }
         work = 0;
         net_enter();
-        next_at = net_ms + 60000;       /* haelt net_ms vergleichbar */
-        for (i = 0; i < NNETIF && netifs[i]; i++) {
-            uint32_t before = netifs[i]->rx_ok;
-            netifs[i]->poll(netifs[i]);
-            check_irq(netifs[i], before);
-            if (netifs[i]->ip && netifs[i]->cfg.lease &&
-                !BEFORE(net_ms / 1000, netifs[i]->lease_end)) {
-                netifs[i]->ip = 0;      /* abgelaufen, niemand erneuert */
-                memset(&netifs[i]->cfg.ip, 0, 16);
-            }
-        }
-        lo_poll(&lo);
-        sock_reap();
-        arp_run();
-        tcp_run();
-        if (lo_n)
-            net_at(net_ms);
-        mutex_unlock(&net_lock);
+        net_round();
+        net_leave();
     }
 }
 
@@ -561,7 +582,7 @@ int32_t net_info(uint32_t nr, uint32_t user)
 {
     struct nk_netif i;
     struct netif *n;
-    uint32_t l, now = clock_ms() / 1000;
+    uint32_t l, now = clock_s();
 
     if (nr >= NNETIF || !netifs[nr])
         return NK_E_NOTFOUND;
@@ -608,8 +629,8 @@ int32_t net_set(uint32_t nr, uint32_t user)
     if (a && (c.plen < 97 || c.plen > 128 || a >> 28 >= 14 || a >> 24 == 127))
         return NK_E_ARG;
     c.domain[sizeof c.domain - 1] = 0;
-    if (c.lease > 0x3FFFFF)             /* 48 Tage: mehr fasst net_ms nicht */
-        c.lease = 0x3FFFFF;
+    if (c.lease > 0x3FFFFFFF)           /* 34 Jahre, sonst irrt BEFORE */
+        c.lease = 0x3FFFFFFF;
     mutex_lock(&net_lock);
     for (i = 0; i < NARP; i++)
         if (arp[i].n == n) {            /* anderes Netz, andere Nachbarn */
@@ -620,7 +641,7 @@ int32_t net_set(uint32_t nr, uint32_t user)
     n->mask = a ? 0xFFFFFFFFUL << (128 - c.plen) : 0;
     n->gw = is_v4(&gw) ? swap32(gw.w[3]) : 0;
     n->cfg = c;
-    n->lease_end = clock_ms() / 1000 + c.lease;
+    n->lease_end = clock_s() + c.lease;
     mutex_unlock(&net_lock);
     return 0;
 }

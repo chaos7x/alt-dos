@@ -6,4 +6,13 @@
 #include <stdint.h>
 static inline uint32_t hal_irq_save(void) { return 0; }
 static inline void hal_irq_restore(uint32_t f) { (void)f; }
+static inline uint32_t hal_sum(const uint8_t **p, uint32_t n, uint32_t s)
+{
+    for (; n; n--, *p += 4) {
+        uint32_t v = *(const uint32_t *)*p;
+        s += v;
+        s += s < v;
+    }
+    return s;
+}
 #endif

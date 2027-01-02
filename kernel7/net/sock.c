@@ -21,7 +21,7 @@ static int ring_copy(struct ring *r, uint32_t at, uint32_t p, uint32_t n,
 {
     while (n) {
         uint32_t o = at & (PAGE_SIZE - 1), k = PAGE_SIZE - o;
-        uint32_t *pg = &r->pg[at >> PAGE_SHIFT & (RPAGES - 1)];
+        uint32_t *pg = &r->pg[at >> PAGE_SHIFT & r->mask];
         uint8_t *m;
         int e = 0;
         if (k > n)
@@ -60,8 +60,8 @@ int ring_get(struct ring *r, uint32_t at, void *d, uint32_t n, int user)
 void ring_drop(struct ring *r, uint32_t from, uint32_t to)
 {
     uint32_t a = from >> PAGE_SHIFT, b = to >> PAGE_SHIFT;
-    for (; (a ^ b) & (RPAGES - 1); a++) {
-        uint32_t *pg = &r->pg[a & (RPAGES - 1)];
+    for (; (a ^ b) & r->mask; a++) {
+        uint32_t *pg = &r->pg[a & r->mask];
         if (*pg)
             page_free(*pg);
         *pg = 0;
@@ -70,9 +70,19 @@ void ring_drop(struct ring *r, uint32_t from, uint32_t to)
 void ring_free(struct ring *r)
 {
     unsigned i;
-    for (i = 0; i < RPAGES; i++)
+    for (i = 0; r->pg && i <= r->mask; i++)
         if (r->pg[i])
             page_free(r->pg[i]);
+    kfree(r->pg);
+}
+static int ring_new(struct ring *r, uint32_t n)
+{
+    r->mask = n - 1;
+    r->pg = kmalloc(n * 4);
+    if (!r->pg)
+        return -1;
+    memset(r->pg, 0, n * 4);
+    return 0;
 }
 
 /* --- Zustand ------------------------------------------------------------ */
@@ -143,6 +153,15 @@ struct sock *sock_make(uint32_t type)
             return 0;
         }
         memset(s->t, 0, sizeof *s->t);
+        /* Empfang: 60 KB, ab 64 MB 252, ab 128 MB 1.020; Senden ab 64 MB 252 */
+        if (ring_new(&s->t->rx, pmem_total_pages() < 15000 ? 16 :
+                                pmem_total_pages() < 30000 ? 64 : 256) ||
+            ring_new(&s->t->tx, pmem_total_pages() < 15000 ? 16 : 64)) {
+            ring_free(&s->t->rx);
+            kfree(s->t);
+            kfree(s);
+            return 0;
+        }
     }
     s->k.refs = 1;
     s->k.kind = KO_SOCK;
@@ -521,7 +540,7 @@ static int32_t dgram_get(struct sock *s, uint32_t buf, uint32_t len,
     if (!e && !list_empty(&s->q)) {
         d = list_entry(s->q.next, struct dgram, node);
         list_del(&d->node);
-        s->qlen -= d->len;
+        s->qlen -= d->len + sizeof *d;
     }
     sock_wake(s);
     net_leave();
@@ -629,7 +648,6 @@ static void queue(struct sock *s, const struct ippkt *p, uint32_t port,
     memcpy(d->d, b, len);
     list_add_tail(&s->q, &d->node);
     s->qlen += len + sizeof *d;
-    d->len = len;
     sock_wake(s);
 }
 

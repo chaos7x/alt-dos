@@ -344,7 +344,8 @@ static unsigned ask(struct fapi_resolve *q, const char *suffix,
     uint8_t frage[300];
     uint16_t id;
 
-    for (try = 0; try < ns * 2; try++) {
+    /* ein einzelner Server: vier Versuche, unterwegs kann etwas verlorengehen */
+    for (try = 0; try < (ns > 1 ? ns * 2 : 4); try++) {
         struct nk_addr a;
         uint64_t t, end;
         int32_t h, r;

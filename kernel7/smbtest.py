@@ -3,7 +3,7 @@
 """Netzlaufwerke: NET USE, NET VIEW und Arbeiten auf der Freigabe eines Samba
 auf dem Baurechner (Paket samba, als root, eigener Netz-Namensraum).
 
-  smbtest.py Verzeichnis [-nic=virtio|rtl8139|e100] [-uefi] [-cpu 486] [-m MB]
+  smbtest.py Verzeichnis [-nic=virtio|rtl8139|e100|vmxnet3] [-uefi] [-cpu 486|max] [-m MB]
              [-smb=SMB2_02|SMB2_10|SMB3_00|SMB3_11] [-krypt]
              [-kurz]     ohne den Teil, in dem der Server verschwindet
              [-abbruch]  nur diesen
@@ -18,7 +18,7 @@ opt = sys.argv[1:]
 hd = opt.pop(0) + '/atdos7-hd.img'
 wert = {x.split('=')[0]: x.split('=')[1] for x in opt if '=' in x}
 mb = opt[opt.index('-m') + 1] if '-m' in opt else '16'
-GERAET = {'virtio': 'virtio-net-pci', 'rtl8139': 'rtl8139', 'e100': 'i82557b'}
+GERAET = {'virtio': 'virtio-net-pci', 'rtl8139': 'rtl8139', 'e100': 'i82557b', 'vmxnet3': 'vmxnet3'}
 
 
 class Samba:
@@ -129,7 +129,7 @@ try:
             '-netdev', 'tap,id=n,ifname=tap9,script=no,downscript=no' if '-tap' in opt
             else 'user,id=n', '-device',
             GERAET[wert.get('-nic', 'virtio')] + ',netdev=n',
-            *(['-cpu', '486'] if '486' in opt else []),
+            *(['-cpu', opt[opt.index('-cpu') + 1]] if '-cpu' in opt else []),
             *(['-uefi'] if '-uefi' in opt else []))
 
     def c(zeile, will, was=None, sek=20):

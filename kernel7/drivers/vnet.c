@@ -22,6 +22,7 @@ struct vnet {
     struct vdev d;
     struct vq rx, tx;
     uint32_t feat;
+    uint8_t held;                       /* Gesendetes noch nicht gemeldet */
     uint32_t free;                      /* Sendepuffer, 1 Bit je */
     uint8_t *rxb[NRX / 2], *txb[NTX / 2];
 };
@@ -43,9 +44,11 @@ static void vnet_poll(struct netif *n)
     struct vnet *v = (struct vnet *)n;
     uint32_t len, hdr = v->d.com ? 12 : 10;
     int i, some = 0;
+    unsigned left = POLL_MAX;
 
     for (;;) {
-        while ((i = virtio_done(&v->rx, &len)) >= 0) {
+        while (left && (i = virtio_done(&v->rx, &len)) >= 0) {
+            left--;
             some = 1;
             i /= 2;
             if (i < NRX && len > hdr && len - hdr <= BUF - FRAME)
@@ -57,10 +60,22 @@ static void vnet_poll(struct netif *n)
         virtio_quiet(&v->rx, 0);
         if (v->rx.used[1] == v->rx.seen)
             break;                      /* kam nichts mehr dazwischen */
+        if (!left) {
+            net_work();
+            break;
+        }
         virtio_quiet(&v->rx, 1);
     }
     if (some)
         virtio_kick(&v->rx);
+}
+
+static void vnet_push(struct netif *n)
+{
+    struct vnet *v = (struct vnet *)n;
+    if (v->held)
+        virtio_kick(&v->tx);
+    v->held = 0;
 }
 
 static uint8_t *vnet_txbuf(struct netif *n)
@@ -74,8 +89,10 @@ static uint8_t *vnet_txbuf(struct netif *n)
         while ((i = virtio_done(&v->tx, &len)) >= 0)
             v->free |= 1UL << i / 2;
     }
-    if (!v->free)
+    if (!v->free) {
+        vnet_push(n);
         return 0;
+    }
     if (again)
         virtio_quiet(&v->tx, 1);
     return buf(v->txb, (unsigned)__builtin_ctz(v->free)) + FRAME;
@@ -88,7 +105,7 @@ static void vnet_send(struct netif *n, uint32_t len)
     v->free &= v->free - 1;
     v->tx.desc[i * 2 + 1].len = len;
     virtio_give(&v->tx, i * 2);
-    virtio_kick(&v->tx);
+    v->held = 1;
     n->tx_ok++;
 }
 
@@ -158,10 +175,11 @@ void vnet_probe(uint32_t loc)
     memcpy(v->n.name, "VirtIO", 7);
     v->n.irq = v->d.w.poll ? 0 : (uint8_t)(pci_read(loc, PCI_IRQ));
     v->n.io = v->d.io;
-    v->n.win = RING_MAX;                /* der Wirt haelt zurueck, was nicht */
+    v->n.win = 0xFFFFFFFFUL;              /* der Wirt haelt zurueck, was nicht */
     v->n.poll = vnet_poll;              /* passt */
     v->n.txbuf = vnet_txbuf;
     v->n.send = vnet_send;
+    v->n.push = vnet_push;
     v->n.link = vnet_link;
     virtio_start(&v->d);
     virtio_kick(&v->rx);

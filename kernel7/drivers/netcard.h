@@ -6,7 +6,9 @@
  * Eine Treiberdatei setzt CARD (Typ), X(f) (Name im Kern) und NC_BUFSZ (Puffer der
  * Ringe), bindet die Datei ein und schreibt
  *   static int up(struct card *k)      zuruecksetzen und bis vor X(start), 0 = laeuft
- * danach card_new(), Karte fuellen, card_add(). NC_START(k): statt X(start), 0 = laeuft. */
+ * danach card_new(), Karte fuellen, card_add(). NC_START(k): statt X(start), 0 = laeuft.
+ * NC_CORK: der Kern sammelt Gesendetes (cork, X(push)). NC_ERR(c): die Karte steht und
+ * muss neu anlaufen. */
 #ifndef NETCARD_H
 #define NETCARD_H
 #include "pci.h"
@@ -94,16 +96,33 @@ static void unmask(struct card *k)
         X(unmask)(&k->c, k->full);
 }
 
+#ifdef NC_ERR
+static void restart(struct netif *n);
+#endif
+
+#ifdef NC_CORK
+static void push(struct netif *n) { X(push)(&((struct card *)n)->c); }
+#endif
+
 static void poll(struct netif *n)
 {
     struct card *k = (struct card *)n;
     uint8_t *f;
+    unsigned left = POLL_MAX;
     if (!n->irq)
         X(irq)(&k->c);
-    while ((f = X(rx)(&k->c)) != 0) {
+    for (; left && (f = X(rx)(&k->c)) != 0; left--) {
         eth_in(n, f, k->c.r.len);
         X(rxdone)(&k->c);
     }
+    if (!left)
+        net_work();
+#ifdef NC_ERR
+    if (NC_ERR(&k->c)) {
+        restart(n);
+        return;
+    }
+#endif
     X(more)(&k->c);
     unmask(k);
 }
@@ -192,6 +211,10 @@ static int card_add(struct card *k, const char *name, const char *drv, unsigned 
     k->n.send = send;
     k->n.link = link;
     k->n.restart = restart;
+#ifdef NC_CORK
+    k->n.push = push;
+    k->c.cork = 1;
+#endif
     if (line) {
         k->h.fn = irq;
         k->h.arg = k;
@@ -246,6 +269,16 @@ static int fifo_buf(struct card *k)
 
 #else
 
+/* weiteres Stueck fuer die Ringe; 0 = kein Speicher am Stueck */
+static inline uint8_t *card_more(uint32_t n, uint32_t *phys)
+{
+    uint32_t p = page_alloc_run((n + PAGE_SIZE - 1) >> PAGE_SHIFT);
+    if (p == NOPAGE)
+        return 0;
+    *phys = p;
+    return hal_p2v(p);
+}
+
 /* PCI-Karte: Ports aus BAR 0, Puffer holen, card.io setzen. 0 = geht nicht */
 static struct card *card_pci(uint32_t loc, unsigned *line)
 {
@@ -256,10 +289,13 @@ static struct card *card_pci(uint32_t loc, unsigned *line)
     *line = pci_enable(loc);
     bar = pci_bar(loc, 0, &io);
 #ifdef NC_MEM                           /* Register nur im Speicher */
+#ifndef NC_REG
+#define NC_REG  reg
+#endif
     if (!bar || io || !(k = card_new()))
         return 0;
-    k->c.reg = hal_map_io(bar, NC_MEM);
-    p = k->c.reg ? page_alloc_run((NC_BUFSZ + PAGE_SIZE - 1) >> PAGE_SHIFT) : NOPAGE;
+    k->c.NC_REG = hal_map_io(bar, NC_MEM);
+    p = k->c.NC_REG ? page_alloc_run((NC_BUFSZ + PAGE_SIZE - 1) >> PAGE_SHIFT) : NOPAGE;
 #else
     if (!bar || !io || !(k = card_new()))
         return 0;

@@ -756,7 +756,7 @@ static void pci_drivers(int used)
 {
     extern char __ahci_start[], __nvme_start[], __virtio_start[],
         __scsi_start[], __x54x_start[], __ncr_start[], __aic_start[], __net_start[], __usb_start[],
-        __tul_start[], __pcn_start[], __rhi_start[], __epi_start[], __dpm_start[], __e1k_start[], __ne2k_start[], __el3_start[], __wd_start[], __el2_start[],
+        __tul_start[], __pcn_start[], __rhi_start[], __epi_start[], __dpm_start[], __e1k_start[], __vmx_start[], __ne2k_start[], __el3_start[], __wd_start[], __el2_start[],
         __uhci_start[], __ohci_start[], __ehci_start[], __xhci_start[],
         __xhci_end[], __disp_start[],
         __snd_start[], __sb_start[], __isa_start[], __ac97_start[], __es_start[], __hda_start[], __cd_start[], __cd_end[];
@@ -774,7 +774,8 @@ static void pci_drivers(int used)
         { PU_RHI, __rhi_start, __epi_start },
         { PU_EPI, __epi_start, __dpm_start },
         { PU_DPM, __dpm_start, __e1k_start },
-        { PU_E1K, __e1k_start, __ne2k_start },
+        { PU_E1K, __e1k_start, __vmx_start },
+        { PU_VMX, __vmx_start, __ne2k_start },
         { PU_NE, __ne2k_start, __el3_start },
         { PU_EL3, __el3_start, __wd_start },
         { PU_WD, __wd_start, __el2_start },

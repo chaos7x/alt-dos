@@ -7,7 +7,8 @@
 #define X(f)        e1k_##f
 #define NC_BUFSZ    E1K_BUFSZ
 #define NC_MEM      E1K_REGS
-#define NC_WIN      (E1K_N * 1460UL)
+#define NC_WIN      (E1K_NR * 1460UL)     /* dazu, was card_more bringt */
+#define NC_CORK
 #include "netcard.h"
 
 static int up(struct card *k)
@@ -56,6 +57,18 @@ void e1000_probe(uint32_t loc)
                 thread_sleep(1);
             e1k_eeword(&k->c, (uint8_t)i);
         }
+    /* mehr Puffer, je nach Speicher: 24, 48 oder 120 fuer den Empfang, 64 statt 8
+     * fuer das Senden */
+    for (n = pmem_total_pages() < 4000 ? 0 : pmem_total_pages() < 15000 ? 1 : E1K_NX;
+         k->c.nx < n; k->c.nx++)
+        if (!(k->c.memx[k->c.nx] = card_more(E1K_BUFSZ2, &k->c.physx[k->c.nx])))
+            break;
+    for (i = 0; n == E1K_NX && i < E1K_NT; i++) {
+        if (!(k->c.memt[i] = card_more(E1K_BUFSZT, &k->c.physt[i])))
+            break;
+        k->c.tx = i == E1K_NT - 1;
+    }
+    k->n.win = (1UL + k->c.nx) * E1K_NR * 1460;
     memcpy(k->n.mac, k->c.mac, 6);
     card_add(k, "PRO/1000", "E1000", line);
 }

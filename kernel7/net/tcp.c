@@ -3,8 +3,8 @@
  *
  * Mit: Staukontrolle und schnelle Wiederholung (RFC 5681, 6582), Zeitmessung
  * (RFC 6298), Nagle nach Minshall, verzoegerte Quittungen, Schutz vor untergeschobenen
- * RST und SYN (RFC 5961). Ohne: Fensterskalierung, SACK, Zeitstempel - bei
- * 60 KB Fenster bringen sie nichts. Pakete gehen ohne DF hinaus: die
+ * RST und SYN (RFC 5961), Fensterskalierung (RFC 7323). Ohne: SACK, Zeitstempel.
+ * Pakete gehen ohne DF hinaus: die
  * Pfad-MTU ist Sache der Router.
  *
  * Alles unter net_lock. tcp_end gibt nie etwas frei, das macht tcp_run:
@@ -54,22 +54,26 @@ static int seg(struct sock *s, uint32_t seq, uint32_t len, uint32_t flags)
 {
     struct tcb *t = s->t;
     struct route r;
-    uint32_t hl = flags & F_SYN ? 24 : 20, w, gain;
+    uint32_t hl = !(flags & F_SYN) ? 20 : t->ws_ok ? 28 : 24, w, gain;
     uint8_t *b;
 
     if (ip_route(&s->raddr, s->only, &r) || !(b = ip_buf(&r)))
         return 0;
     if (flags & F_SYN)
         S32(b + 20, 0x02040000UL | MSS);
+    if (hl == 28)
+        S32(b + 24, 0x01030300UL | t->ws_me);
     if (len && ring_get(&t->tx, seq, b + hl, len, 0))
         return 0;
     /* Fenster nur in groesseren Schritten oeffnen und nie zuruecknehmen */
     gain = t->rd + t->rmax - t->adv;
     if ((int32_t)gain >= (int32_t)min(MSS, t->rmax / 2))
         t->adv += gain;
-    w = t->adv - t->rcv_nxt;
+    /* sein FIN darf hinter dem zugesagten Ende liegen */
+    w = BEFORE(t->adv, t->rcv_nxt) ? 0 : t->adv - t->rcv_nxt;
     put_seg(&r, &s->raddr, b, (uint32_t)s->lport << 16 | s->rport, seq,
-            t->rcv_nxt, flags, flags & F_SYN ? min(t->rmax, 0xFFFF) : w, hl, len);
+            t->rcv_nxt, flags, flags & F_SYN ? min(t->rmax, 0xFFFF) :
+            w >> t->ws_me, hl, len);
     if (flags & F_ACK) {
         t->acks = t->acknow = 0;
         t->t_ack = 0;
@@ -139,13 +143,15 @@ static void rst(struct ippkt *p, uint32_t ports, uint32_t seq, uint32_t ack,
     put_seg(&r, &p->src, b, ports, seq, ack, flags, 0, 20, 0);
 }
 
-/* das aelteste Unbestaetigte noch einmal */
+/* das aelteste Unbestaetigte noch einmal, aber nichts, was noch nie hinausging:
+ * eine Quittung hinter snd_max verwirft tcp_in */
 static void resend(struct sock *s)
 {
     struct tcb *t = s->t;
-    uint32_t n = t->tx_end - t->snd_una, len = min(n, t->mss);
+    int fin = BEFORE(t->tx_end, t->snd_max);    /* unser FIN war schon dabei */
+    uint32_t n = (fin ? t->tx_end : t->snd_max) - t->snd_una, len = min(n, t->mss);
     t->rtt_on = 0;                      /* Karn: nicht mehr zuzuordnen */
-    seg(s, t->snd_una, len, F_ACK | (len == n && t->finq ? F_FIN : 0));
+    seg(s, t->snd_una, len, F_ACK | (len == n && fin ? F_FIN : 0));
 }
 
 /* --- Zustand ------------------------------------------------------------ */
@@ -178,15 +184,28 @@ static void timewait(struct sock *s)
     s->t->t_end = at(2000);             /* statt 2 MSL: der Port ist zufaellig */
 }
 
+/* Faktor zum Fenster, oder das Fenster passend dazu, dass es keinen gibt */
+static void fit(struct tcb *t)
+{
+    if (!t->ws_ok) {
+        t->rmax = min(t->rmax, 61440);
+        t->ws_me = t->ws_he = 0;
+    }
+    while (t->rmax >> t->ws_me > 0xFFFF)
+        t->ws_me++;
+}
+
 /* erstes Paket: SYN, vom Angerufenen mit ACK */
 static void start(struct sock *s, const struct netif *n, uint8_t st)
 {
     struct tcb *t = s->t;
-    t->rmax = min(RING_MAX, n->win);
+    t->rmax = min(RING_BYTES(&t->rx), n->win);
+    t->tmax = min(RING_BYTES(&t->tx), t->tx.mask > 15 ? 0x40000 : 32768);
     if (pmem_total_pages() < 2048)
-        t->rmax = min(t->rmax, 16384);
-    t->tmax = min(t->rmax, 32768);
-    t->mss = 536;
+        t->rmax = t->tmax = min(t->rmax, 16384);
+    if (st == TS_SYNSENT)               /* wir bieten sie an */
+        t->ws_ok = 1;
+    fit(t);
     t->cwnd = 3 * MSS;
     t->ssthresh = 0x40000;
     t->rto = 1000;
@@ -443,9 +462,11 @@ static void take_data(struct sock *s, uint32_t seq, const uint8_t *d,
     }
 }
 
-static uint32_t mss_of(const struct ippkt *p, uint32_t hl)
+/* Optionen im SYN der Gegenseite */
+static void options(struct tcb *t, const struct ippkt *p, uint32_t hl)
 {
     uint32_t i, m = 536;
+    t->ws_ok = 0;
     for (i = 20; i + 1 < hl && p->d[i]; i += p->d[i] == 1 ? 1 : p->d[i + 1]) {
         if (p->d[i] == 1)
             continue;
@@ -453,8 +474,12 @@ static uint32_t mss_of(const struct ippkt *p, uint32_t hl)
             break;
         if (p->d[i] == 2 && p->d[i + 1] == 4 && i + 4 <= hl)
             m = N16(p->d + i + 2);
+        if (p->d[i] == 3 && p->d[i + 1] == 3 && i + 3 <= hl) {
+            t->ws_ok = 1;
+            t->ws_he = p->d[i + 2] > 14 ? 14 : p->d[i + 2];
+        }
     }
-    return m < 88 ? 88 : min(m, MSS);
+    t->mss = m < 88 ? 88 : min(m, MSS);
 }
 
 /* Beide Seiten kennen ihre Nummern */
@@ -504,8 +529,8 @@ static int called(struct ippkt *p, uint32_t seq, uint32_t hl)
     list_add_tail(&socks, &x->all);
     t = x->t;
     t->rcv_nxt = t->rd = seq + 1;
+    options(t, p, hl);
     start(x, r.n, TS_SYNRCVD);
-    t->mss = mss_of(p, hl);
     return 1;
 }
 
@@ -541,7 +566,8 @@ static void synsent(struct sock *s, struct ippkt *p, uint32_t seq, uint32_t ack,
     }
     if (!(flags & F_SYN))
         return;
-    t->mss = mss_of(p, hl);
+    options(t, p, hl);
+    fit(t);
     established(s, p, seq, ack);
     t->rcv_nxt = t->rd = seq + 1;
     t->adv = t->rcv_nxt + min(t->rmax, 0xFFFF);
@@ -593,8 +619,10 @@ void tcp_in(struct ippkt *p)
         return;
     }
     if (flags & F_RST) {
+        /* beide haben alles gesagt, nur unser letztes Paket fehlt ihm oder ihm
+         * seins: kein Fehler (RFC 9293, 3.10.7.4) */
         if (seq == t->rcv_nxt)
-            tcp_end(s, NK_E_RESET);
+            tcp_end(s, t->st >= TS_CLOSING ? 0 : NK_E_RESET);
         else if (!BEFORE(seq, t->rcv_nxt) && BEFORE(seq, t->adv))
             seg(s, t->snd_nxt, 0, F_ACK);       /* RFC 5961: nachfragen */
         return;
@@ -617,7 +645,7 @@ void tcp_in(struct ippkt *p)
         established(s, p, seq, ack);
         sock_wake(s->parent);
     }
-    take_ack(s, seq, ack, N16(h + 14), len + fin);
+    take_ack(s, seq, ack, (uint32_t)N16(h + 14) << t->ws_he, len + fin);
     if (t->st == TS_CLOSED)
         return;
     if (len && t->orphan && !BEFORE(seq + len, t->rcv_nxt + 1)) {

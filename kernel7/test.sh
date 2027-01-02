@@ -34,12 +34,17 @@ gcc -m32 -g -O1 -w -fsanitize=address,undefined -fno-sanitize=alignment -funsign
 gcc -D_FILE_OFFSET_BITS=64 -O2 -g -Wall -Wextra -Werror -Wno-unused-function -fsanitize=address,undefined \
     -fno-sanitize=alignment -Ifmt -Iinclude -Ihost -Ix86 -I$T/b -I. -o $T/fmthost fmt/host.c fmt/mkfat.c \
     fmt/mkntfs.c utf.c || exit 1
+# Netz (net/): beide Enden ueber ein Kabel, das verliert, vertauscht, verfaelscht
+gcc -m32 -g -O1 -Wall -Wextra -Wno-unused-function -Wno-unused-variable -Wno-pointer-to-int-cast \
+    -fsanitize=address,undefined -fno-sanitize=alignment -funsigned-char -fno-builtin -Ihost \
+    -Iinclude -Ix86 -I. -I$T/b -o $T/nethost nethost.c || exit 1
+$T/nethost 20 1 || exit 1
 # die Rechenkerne in 32 Bit gegen die Fassung der 6.x
-for v in "" "-DCRYPT_C32 fapi/crypt32.c"; do
+for v in "" "-DCRYPT_C32 fapi/crypt32.c" "-DCRYPT_C32 -DAES_SOFT fapi/crypt32.c"; do
     gcc -m32 -no-pie -O2 -w -DCRYPTO_HOST -I../apps -o $T/kryptest ../tools/cryptotest.c \
         ../apps/crypto.c $v && $T/kryptest >$T/krypt${v:+32} || exit 1
+    cmp $T/krypt $T/krypt${v:+32} || exit 1
 done
-cmp $T/krypt $T/krypt32 || exit 1
 gcc -O1 -g -Wall -Wextra -Werror -fsanitize=address,undefined -fno-sanitize-recover=undefined \
     -o $T/hidhost ../tests/chip/hidtest.c && $T/hidhost || exit 1
 # CONVERT (conv/): wie AUTOCONV, aber Laufwerk = Datei
@@ -226,7 +231,9 @@ py "Netz, RTL8139, 486, 2 MB"           nettest.py $T/b -nic=rtl8139 -cpu 486 -m
 py "Netz, PRO/100, UEFI"                nettest.py $T/b -nic=e100 -uefi -m 128
 py "Netz, PCnet"                        nettest.py $T/b -nic=pcnet
 py "Netz, Tulip, 486, 4 MB"             nettest.py $T/b -nic=tulip -cpu 486 -m 4
-py "Netz, PRO/1000, UEFI"               nettest.py $T/b -nic=e1000 -uefi -m 128
+py "Netz, PRO/1000, UEFI"               nettest.py $T/b -nic=e1000 -uefi -m 128 -cpu max
+py "Netz, VMXNET3"                      nettest.py $T/b -nic=vmxnet3 -m 64
+py "Netz, VMXNET3, Verlust"             nettest.py $T/b -nic=vmxnet3 -m 16 -verlust
 py "Netz, NE2000 PCI, Paketverlust"     nettest.py $T/b -nic=ne2k -verlust
 py "Netz, NE2000 ISA, 486"              nettest.py $T/b -nic=ne2k-isa -cpu 486 -m 4
 py "Netz, VirtIO"                       nettest.py $T/b -nic=virtio
@@ -305,7 +312,7 @@ py "DOS-Box, UEFI"                      boxtest.py $T/b -uefi -m 128
 py "Nachrichten, NET SEND und POPUP"    msgtest.py $T/b
 if command -v smbd >/dev/null; then     # Paket samba
 py "Netzlaufwerke, 486, 4 MB, SMB 2.1"  smbtest.py $T/b -kurz -nic=rtl8139 -cpu 486 -m 4 -smb=SMB2_10
-py "Netzlaufwerke, UEFI, verschluesselt" smbtest.py $T/b -kurz -nic=e100 -uefi -m 128 -krypt
+py "Netzlaufwerke, UEFI, verschluesselt" smbtest.py $T/b -kurz -nic=e100 -uefi -m 128 -krypt -cpu max
 py "Netzlaufwerke, tap"                 smbtest.py $T/b -kurz -tap -nic=e100 -m 64
 py "Netzlaufwerke, Server weg"          smbtest.py $T/b -abbruch
 else echo "Netzlaufwerke nicht geprueft: Paket samba fehlt"; fi

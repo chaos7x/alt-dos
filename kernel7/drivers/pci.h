@@ -46,6 +46,7 @@ void rhine_probe(uint32_t loc);
 void epic_probe(uint32_t loc);
 void dp83815_probe(uint32_t loc);
 void e1000_probe(uint32_t loc);
+void vmx_init(uint32_t loc);
 void ne_pci(uint32_t loc);
 int  ne_isa(void);                      /* [T] ISA, nach pci_init; 1 = laeuft */
 int  el3_isa(void);
@@ -98,5 +99,6 @@ void usb_start(void);                   /* [T] nach pci_init */
 #define PU_WD       268435456
 #define PU_ISND     1073741824          /* isasnd.c, dazu PU_SB */
 #define PU_EL2      536870912
+#define PU_VMX      (-2147483647 - 1)   /* Bit 31, das letzte */
 
 #endif

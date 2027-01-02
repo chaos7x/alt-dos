@@ -38,13 +38,15 @@ struct netif {
                                          * 0 = alle unterwegs: dann net_kick,
                                          * sobald einer frei ist */
     void (*send)(struct netif *n, uint32_t len);    /* ihn abschicken */
+    void (*push)(struct netif *n);      /* 0 oder: gesammelte Rahmen melden; kommt vor
+                                         * dem Freigeben von net_lock */
     uint32_t (*link)(struct netif *n);  /* NKNF_* | Mbit/s << 8 */
     void (*restart)(struct netif *n);   /* 0 oder: steht der Sender, neu aufsetzen */
     uint32_t full;                      /* net_ms, seit kein Sendepuffer frei ist */
 
     uint32_t rx_ok, tx_ok, rx_err, tx_err, rx_drop;
     uint32_t ip, mask, gw;              /* Bytefolge des Rechners, 0 = keine */
-    uint32_t lease_end;                 /* net_ms / 1000 */
+    uint32_t lease_end;                 /* Sekunden seit dem Start */
     uint32_t sent;                      /* net_ms */
     struct nk_netcfg cfg;
     /* Karte ohne funktionierenden Interrupt erkennen */
@@ -54,6 +56,9 @@ extern struct netif *netifs[NNETIF];
 
 uint8_t *net_txbuf(struct netif *n);    /* n->txbuf mit Aufsicht */
 int  netif_add(struct netif *n);        /* [T] beim Start; -1 = zu viele */
+/* so viele Rahmen holt poll hoechstens, dann sind Zeitgeber und die anderen Karten
+ * dran; war es einer mehr, ruft er net_work */
+#define POLL_MAX    256
 void net_kick(struct netif *n);         /* [I] */
 void eth_in(struct netif *n, uint8_t *f, uint32_t len);     /* aus poll */
 
@@ -131,11 +136,13 @@ void     net_at(uint32_t t);
 
 /* --- Sockets (sock.c), TCP (tcp.c) -------------------------------------- */
 
-#define RPAGES      16                  /* 64 KB, davon hoechstens 60 benutzt:*/
-#define RING_MAX    ((RPAGES - 1) * PAGE_SIZE)  /* so liegen Anfang und Ende
-                                                 * nie in derselben Seite */
-struct ring { uint32_t pg[RPAGES]; };   /* physisch, 0 = noch keine; Stelle =
-                                         * Folgenummer */
+/* n Seiten (Zweierpotenz), davon hoechstens n - 1 benutzt: so liegen Anfang und
+ * Ende nie in derselben Seite. Seiten bekommt er erst mit den Daten */
+struct ring {
+    uint32_t *pg;                       /* physisch, 0 = noch keine; Stelle = */
+    uint32_t mask;                      /* Folgenummer; n - 1 */
+};
+#define RING_BYTES(r)   ((r)->mask * PAGE_SIZE)
 
 struct dgram {
     struct list node;
@@ -149,6 +156,8 @@ struct tcb {                            /* TCP, RFC 9293 */
     uint8_t finq, rxfin, orphan;        /* wir enden, er endete, ohne Handle */
     uint8_t retries, dup, rtt_on, recov;
     uint8_t acks, acknow, nooo;
+    uint8_t ws_ok, ws_me, ws_he;        /* Fensterskalierung (RFC 7323): beide koennen
+                                         * sie; unser, sein Faktor als Verschiebung */
     uint32_t snd_una, snd_nxt, snd_max, snd_wnd, wl1, wl2;
     uint32_t tx_end;                    /* hinter dem letzten Byte im Ring */
     uint32_t rcv_nxt, rd, adv;          /* rd: liest das Programm als naechstes;

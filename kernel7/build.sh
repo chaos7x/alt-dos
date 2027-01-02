@@ -46,7 +46,7 @@ for f in shell conhost autochk dhcp ptest dtest wtest; do
     case $f in shell) x=utf.c;; autochk) q="chk/autochk.c chk/mini.c chk/kind.c utf.c $CHK"; x="-Ifapi -Ichk -funsigned-char $CW";; esac
     ${P}gcc ${CF/-mgeneral-regs-only/} -include atver.h -nostdlib -static -Iprog -Wl,-z,max-page-size=4096 \
         -Wl,-z,noexecstack -T prog/prog.ld $q $x -lgcc -o $B/$f.elf
-    python3 ../tools/cpucheck.py $B/$f.elf
+    python3 ../tools/cpucheck.py --allow cpucheck.erlaubt $B/$f.elf
     ${P}strip -s $B/$f.elf
 done
 # Anzeigedienst und Programme mit Fenstern (WINTEST nur zum Pruefen)
@@ -314,6 +314,7 @@ grp rhi drivers/rhine
 grp epi drivers/epic
 grp dpm drivers/dp83815
 grp e1k drivers/e1000
+grp vmx drivers/vmxnet3
 grp ne2k drivers/ne2000
 grp el3 drivers/el3
 grp wd drivers/wd8003

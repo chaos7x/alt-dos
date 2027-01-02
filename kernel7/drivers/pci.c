@@ -117,7 +117,7 @@ static int netcard(uint32_t loc, uint32_t id)
         { 0x30431106, rhine_probe, PU_RHI }, { 0x30651106, rhine_probe, PU_RHI },
         { 0x31061106, rhine_probe, PU_RHI }, { 0x30531106, rhine_probe, PU_RHI },
         { 0x000510B8, epic_probe, PU_EPI }, { 0x000610B8, epic_probe, PU_EPI },
-        { 0x0020100B, dp83815_probe, PU_DPM },
+        { 0x0020100B, dp83815_probe, PU_DPM }, { 0x07B015AD, vmx_init, PU_VMX },
         { 0x802910EC, ne_pci, PU_NE }, { 0x09401050, ne_pci, PU_NE },
         { 0x5A5A1050, ne_pci, PU_NE }, { 0x140111F6, ne_pci, PU_NE },
         { 0x30008E2E, ne_pci, PU_NE }, { 0x50004A14, ne_pci, PU_NE },

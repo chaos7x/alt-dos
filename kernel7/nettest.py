@@ -3,9 +3,9 @@
 """Netz: DHCP, PING, Namen, WGET gegen einen Webserver auf dem Baurechner
 (QEMU, -nic user: der Rechner ist 10.0.2.2), dazu NC, das angerufen wird.
 
-  nettest.py Verzeichnis [-nic=virtio|virtio-alt|rtl8139|e100|pcnet|tulip|e1000|
+  nettest.py Verzeichnis [-nic=virtio|virtio-alt|rtl8139|e100|pcnet|tulip|e1000|vmxnet3|
                           ne2k|ne2k-isa] [-uefi]
-             [-cpu 486] [-m MB]
+             [-cpu 486|max] [-m MB]
              [-verlust]     zwei Prozent verloren, andere vertauscht oder doppelt
 """
 import hashlib, http.server, os, random, re, shutil, socket, ssl, subprocess
@@ -23,9 +23,9 @@ if '-m' in opt:
     mb = opt[opt.index('-m') + 1]
 GERAET = {'virtio': 'virtio-net-pci', 'virtio-alt': 'virtio-net-pci,disable-modern=on',
           'rtl8139': 'rtl8139', 'e100': 'i82557b', 'pcnet': 'pcnet', 'tulip': 'tulip',
-          'e1000': 'e1000', 'ne2k': 'ne2k_pci', 'ne2k-isa': 'ne2k_isa,iobase=0x300,irq=9'}
+          'e1000': 'e1000', 'vmxnet3': 'vmxnet3', 'ne2k': 'ne2k_pci', 'ne2k-isa': 'ne2k_isa,iobase=0x300,irq=9'}
 NAME = {'virtio': 'VirtIO', 'virtio-alt': 'VirtIO', 'rtl8139': 'RTL8139',
-        'e100': 'PRO/100', 'pcnet': 'PCnet', 'tulip': 'Tulip', 'e1000': 'PRO/1000',
+        'e100': 'PRO/100', 'pcnet': 'PCnet', 'tulip': 'Tulip', 'e1000': 'PRO/1000', 'vmxnet3': 'VMXNET3',
         'ne2k': 'NE2000', 'ne2k-isa': 'NE2000'}[nic]
 
 DATEN = random.Random(7).randbytes(3000000 if verlust else 6000000)
@@ -147,7 +147,7 @@ else:
     netz = ['-netdev', 'user,id=n,hostfwd=' + fwd]
 m.start('-m', mb, '-drive', f'file={img},format=raw,if=ide', '-nic', 'none', *netz,
         '-device', GERAET[nic] + ',netdev=n',
-        *(['-cpu', '486'] if '486' in opt else []),
+        *(['-cpu', opt[opt.index('-cpu') + 1]] if '-cpu' in opt else []),
         *(['-uefi'] if '-uefi' in opt else []))
 print(f'{nic}, {mb} MB')
 if not re.search(NAME + r': Karte 0, 52-54-00-12-34-56', m.text()):
