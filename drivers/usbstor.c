@@ -26,6 +26,12 @@
  * (u->max = 8). Wer trotzdem an grossen Auftraegen scheitert, bekommt ab dann
  * nur noch 16 Sektoren, bis er neu gesteckt wird.
  *
+ * Ein Geraet, das nicht antwortet, haelt das System nicht auf (6.10): beim
+ * ersten Mal wird der Anschluss zurueckgesetzt, beim zweiten gilt es als stumm
+ * (u->dead) und wird bis zum Abziehen nicht mehr gefragt. Gefragt wird wie
+ * bei Windows und Linux: INQUIRY zuerst, MODE SENSE mit 192 Byte (manche
+ * Platten bleiben bei jeder anderen Laenge haengen) und nur einmal je Medium.
+ *
  * Gebaut mit -zu wie alle Treiber: keine Adressen lokaler Variablen.
  */
 #include "drvlib.h"
@@ -47,6 +53,12 @@ struct unit {
     unsigned char  slow;                /* antwortete nicht: kurze Frist  */
     unsigned char  max;                 /* Sektoren je Auftrag            */
     unsigned char  big;                 /* grosse gescheitert, in Folge   */
+    unsigned char  inq;                 /* INQUIRY ist durch, name gilt    */
+    unsigned char  mute;                /* schon einmal ohne Antwort      */
+    unsigned char  dead;                /* stumm oder unbrauchbar: nicht
+                                           mehr fragen, bis es neu kommt  */
+    unsigned char  nowp;                /* vertraegt MODE SENSE nicht     */
+    char           name[26];
     unsigned long  blocks;
 };
 static struct unit un[NUNIT];
@@ -60,7 +72,9 @@ static unsigned long mphys;
 static unsigned char cdb[12];
 static unsigned tmo = 500;              /* Frist der Datenstufe in Takten */
 static unsigned char booting;
-static char line[100];
+static unsigned char stage;             /* letzter Fehler: 1 Befehl, 2 Daten,
+                                           3 Antwort                      */
+static char line[120];
 
 #define M(o)    ((unsigned char __far *)MK_FP(msel, (o)))
 
@@ -100,14 +114,15 @@ static void q_init(struct unit *u, unsigned type, unsigned ep, unsigned long ph,
     q.buf = ph;
 }
 
-static int ctl(struct unit *u, unsigned rt, unsigned rq, unsigned val, unsigned idx)
+/* 0 = ok, sonst US_* */
+static unsigned ctl(struct unit *u, unsigned rt, unsigned rq, unsigned val, unsigned idx)
 {
     q_init(u, UT_CTRL, rt & 0x80, 0, 0);
     q.setup[0] = (unsigned char)rt;
     q.setup[1] = (unsigned char)rq;
     q.setup[2] = (unsigned char)val;
     q.setup[4] = (unsigned char)idx;
-    return ud(UD_XFER, 0, &q) == US_OK ? 0 : -1;
+    return ud(UD_XFER, 0, &q);
 }
 
 /* Bulk: in = 1 vom Geraet. 0 = ok (auch kurz, q.actual), 1 = STALL,
@@ -128,7 +143,10 @@ static void clear_halt(struct unit *u, int in)
 
 static void reset_rec(struct unit *u)
 {
-    ctl(u, 0x21, 0xFF, 0, u->iface);    /* Bulk-Only Mass Storage Reset   */
+    unsigned st = ctl(u, 0x21, 0xFF, 0, u->iface);  /* Bulk-Only Mass
+                                           Storage Reset                  */
+    if (st != US_OK && st != US_STALL)
+        return;                         /* ganz stumm: nicht weiter warten */
     clear_halt(u, 1);
     clear_halt(u, 0);
 }
@@ -144,11 +162,13 @@ static int scsi(struct unit *u, unsigned n, int in, unsigned long ph, unsigned l
     if (!u->dev)
         return 2;
     bot_cbw(&u->b, M(O_CBW), cdb, (unsigned char)n, (unsigned char)in, len);
+    stage = 1;
     if (bulk(u, 0, mphys + O_CBW, BOT_CBW)) {
         reset_rec(u);
         return 2;
     }
     if (len) {
+        stage = 2;
         rc = bulk(u, in, ph, len);
         got = q.actual;
         if (rc == 1)
@@ -158,6 +178,7 @@ static int scsi(struct unit *u, unsigned n, int in, unsigned long ph, unsigned l
             return 2;
         }
     }
+    stage = 3;
     s[0] = 0;
     rc = bulk(u, 1, mphys + O_CSW, BOT_CSW);
     if (rc == 1) {
@@ -195,19 +216,131 @@ static unsigned long be32(unsigned char __far *p)
     return ((unsigned long)p[0] << 24) | ((unsigned long)p[1] << 16) | ((unsigned)p[2] << 8) | p[3];
 }
 
+/* Anfang einer Meldung: "  USB-Speicher n: Name" */
+static char *who(struct unit *u)
+{
+    char *p = scat(line, "  USB-Speicher ");
+    p = udec(p, (unsigned)(u - un) + 1);
+    p = scat(p, ": ");
+    return scat(p, u->name[0] ? u->name : "ohne Namen");
+}
+
+/* Keine Antwort auf cdb[0]. 0 = Anschluss zurueckgesetzt, noch einmal
+   versuchen; 1 = aufgegeben oder abgezogen */
+static int silent(struct unit *u)
+{
+    unsigned char op = cdb[0], sg = stage;
+    char *p;
+
+    ud(UD_SCAN, 0, 0);                  /* abgezogen?                     */
+    if (!u->dev)
+        return 1;
+    if (!u->mute) {
+        u->mute = 1;
+        ud(UD_RESET, u->dev, 0);
+        if (!u->dev)
+            return 1;
+        u->mute = 1;                    /* auch wenn es neu angemeldet ist */
+        delay(10);
+        return 0;
+    }
+    u->dead = 1;
+    u->blocks = 0;
+    u->chg = 1;
+    p = scat(who(u), " antwortet nicht (Befehl ");
+    p = hex(p, op, 2);
+    p = scat(p, "h, Schritt ");
+    p = udec(p, sg);
+    scat(p, "), ausgelassen\n");
+    say();
+    return 1;
+}
+
+/* INQUIRY: Name (Hersteller + Produkt) nach u->name. 2 = keine Antwort */
+static int inquiry(struct unit *u)
+{
+    unsigned char __far *d = M(O_DATA);
+    unsigned i, sp = 0;
+    char *p = u->name;
+    int rc;
+
+    cdb_clr(0x12);
+    cdb[4] = 36;
+    rc = scsi(u, 6, 1, mphys + O_DATA, 36);
+    if (rc == 2)
+        return 2;
+    if (rc)
+        sense(u);
+    for (i = 8; !rc && i < 32; i++) {
+        if (d[i] <= ' ' || d[i] >= 0x7F) {
+            sp = 1;
+            continue;
+        }
+        if (sp && p != u->name)
+            *p++ = ' ';
+        sp = 0;
+        *p++ = (char)d[i];
+    }
+    *p = 0;
+    u->inq = 1;
+    return 0;
+}
+
+/* Schreibschutz: MODE SENSE(6), alle Seiten, 192 Byte */
+static void protect(struct unit *u)
+{
+    unsigned char __far *d = M(O_DATA);
+    int rc;
+
+    u->wp = 0;
+    if (u->nowp)
+        return;
+    cdb_clr(0x1A);
+    cdb[2] = 0x3F;
+    cdb[4] = 192;
+    d[2] = 0;
+    rc = scsi(u, 6, 1, mphys + O_DATA, 192);
+    if (rc == 0)
+        u->wp = (d[2] & 0x80) != 0;
+    else if (rc == 1)
+        sense(u);
+    else if (u->dev) {                  /* haengt daran: nie wieder fragen */
+        ud(UD_RESET, u->dev, 0);
+        u->nowp = 1;
+        delay(10);
+        cdb_clr(0x00);                  /* meldet jetzt den Reset         */
+        if (scsi(u, 6, 0, 0, 0) == 1)
+            sense(u);
+    }
+}
+
 /* Bereit? 0 = ja (blocks, wp gesetzt), 1 = kein Medium, 2 = Fehler */
 static int ready(struct unit *u)
 {
     unsigned char __far *d = M(O_DATA);
     unsigned k, sk, spin = 0;
     unsigned long n;
+    int rc;
 
+    if (u->dead)
+        return 2;
     for (k = 0; k < 6; k++) {
+        if (!u->inq && inquiry(u)) {
+            if (silent(u))
+                return 2;
+            continue;
+        }
         cdb_clr(0x00);                  /* TEST UNIT READY                */
-        if (scsi(u, 6, 0, 0, 0) == 0)
+        rc = scsi(u, 6, 0, 0, 0);
+        if (rc == 0)
             break;
         if (!u->dev)
             return 2;
+        if (rc == 2) {
+            if (silent(u))
+                return 2;
+            continue;
+        }
         sk = sense(u);
         if ((sk >> 8) == 6)
             u->chg = 1;
@@ -222,56 +355,41 @@ static int ready(struct unit *u)
     if (k == 6)
         return 2;
     cdb_clr(0x25);                      /* READ CAPACITY(10)              */
-    if (scsi(u, 10, 1, mphys + O_DATA, 8))
+    rc = scsi(u, 10, 1, mphys + O_DATA, 8);
+    if (rc) {
+        if (rc == 2)
+            silent(u);                  /* beim naechsten Mal weiter      */
+        else
+            sense(u);
         return 2;
-    if (be32(d + 4) != 512)             /* nur 512-Byte-Sektoren          */
+    }
+    u->mute = 0;
+    n = be32(d + 4);
+    if (n != 512) {                     /* nur 512-Byte-Sektoren          */
+        u->dead = 1;
+        scat(udec(scat(who(u), ": Sektoren zu "), (unsigned)n), " Byte gehen nicht\n");
+        say();
         return 2;
+    }
     n = be32(d) + 1;
     if (u->blocks != n)
         u->chg = 1;
     u->blocks = n;
-    cdb_clr(0x1A);                      /* MODE SENSE(6), alle Seiten      */
-    cdb[2] = 0x3F;
-    cdb[4] = 4;
-    d[2] = 0;
-    u->wp = scsi(u, 6, 1, mphys + O_DATA, 4) == 0 && (d[2] & 0x80);
-    return 0;
+    if (u->chg)
+        protect(u);
+    return u->dev ? 0 : 2;
 }
 
-/* Name aus INQUIRY (Hersteller + Produkt) an p haengen */
-static char *inq_name(struct unit *u, char *p)
+/* erstes Mal bereit: ins Protokoll "USB-Speicher n: Name, Groesse" */
+static void log_unit(struct unit *u)
 {
-    unsigned char __far *d = M(O_DATA);
-    unsigned i, sp = 0;
-    cdb_clr(0x12);
-    cdb[4] = 36;
-    if (scsi(u, 6, 1, mphys + O_DATA, 36))
-        return scat(p, "USB-Speicher");
-    for (i = 8; i < 32; i++) {
-        if (d[i] <= ' ' || d[i] >= 0x7F) {
-            sp = 1;
-            continue;
-        }
-        if (sp && *(p - 1) != ' ' && *(p - 1) != ':')
-            *p++ = ' ';
-        sp = 0;
-        *p++ = (char)d[i];
-    }
-    *p = 0;
-    return p;
-}
-
-/* erstes Mal bereit: ins Protokoll "USB-Stick n: Name, Groesse" */
-static void log_unit(struct unit *u, unsigned n)
-{
-    char *p = scat(line, "  USB-Speicher ");
-    p = udec(p, n + 1);
-    p = scat(p, ": ");
-    p = inq_name(u, p);
+    char *p = who(u);
     if (u->blocks) {
         p = scat(p, ", ");
-        p = udec(p, (unsigned)(u->blocks >> 11));
-        p = scat(p, " MB");
+        if (u->blocks >> 11 > 9999)
+            p = scat(udec(p, (unsigned)(u->blocks >> 21)), " GB");
+        else
+            p = scat(udec(p, (unsigned)(u->blocks >> 11)), " MB");
     }
     if (u->wp)
         p = scat(p, ", schreibgesch\x81tzt");
@@ -318,7 +436,8 @@ static unsigned cl(void __far *p)
     un[i].iface = d->iface;
     un[i].b.lun = 0;
     un[i].wp = un[i].b.badres = un[i].slow = 0;
-    un[i].big = 0;
+    un[i].big = un[i].inq = un[i].mute = un[i].dead = un[i].nowp = 0;
+    un[i].name[0] = 0;
     un[i].max = d->vid == 0x04B3 && d->pid == 0x4001 ? 8 : MAXN;   /* IBM RSA2 */
     un[i].blocks = 0;
     un[i].chg = 1;
@@ -356,7 +475,7 @@ static void init(void)
         r->blocks[u] = 0;
         if (un[u].dev && ready(&un[u]) == 0) {
             r->blocks[u] = un[u].blocks;
-            log_unit(&un[u], u);
+            log_unit(&un[u]);
             un[u].fresh = 0;
         }
         r->bsize[u] = DRV_BS_REMOVABLE | DRV_BS_HOTPLUG;    /* Buchstabe
@@ -392,7 +511,7 @@ static void media(struct drv_req __far *r)
         return;
     }
     rc = ready(u);
-    if (rc == 1) {
+    if (rc == 1 || u->dead) {
         r->status = DRV_ERR_NOTREADY;
         return;
     }
@@ -400,7 +519,7 @@ static void media(struct drv_req __far *r)
         return;
     if (u->fresh) {
         u->fresh = 0;
-        log_unit(u, n);
+        log_unit(u);
     }
     if (u->chg) {
         r->lba = u->blocks;
@@ -425,6 +544,8 @@ static unsigned piece(struct unit *u, int write, unsigned long l, unsigned long 
                                            damit der Kernel sofort abmeldet */
         return u->dev || u->chg ? DRV_ERR_CHANGED : DRV_ERR_NOTREADY;
     }
+    if (u->dead)
+        return DRV_ERR_NOTREADY;
     if (write && u->wp) {
         return DRV_ERR_WP;
     }
@@ -523,7 +644,7 @@ static unsigned flush_all(void)          /* -> Einheiten mit Fehler       */
 {
     unsigned n, k, bad = 0;
     for (n = 0; n < NUNIT; n++)
-        if (un[n].dev && !un[n].fresh) {
+        if (un[n].dev && !un[n].fresh && !un[n].dead) {
             cdb_clr(0x35);              /* SYNCHRONIZE CACHE (darf fehlen) */
             tmo = un[n].slow ? 500 : 3000;
             k = scsi(&un[n], 10, 0, 0, 0);
@@ -568,11 +689,13 @@ void strategy(void)
         n = r->unit;
         r->status = DRV_ERR_CMD;
         if (n < NUNIT && un[n].dev) {
-            cdb_clr(0x35);
-            scsi(&un[n], 10, 0, 0, 0);
-            cdb_clr(0x1B);              /* START STOP UNIT, LoEj          */
-            cdb[4] = 2;
-            scsi(&un[n], 6, 0, 0, 0);
+            if (!un[n].dead) {
+                cdb_clr(0x35);
+                scsi(&un[n], 10, 0, 0, 0);
+                cdb_clr(0x1B);          /* START STOP UNIT, LoEj          */
+                cdb[4] = 2;
+                scsi(&un[n], 6, 0, 0, 0);
+            }
             /* wie "sicher entfernen": USBD schaltet den Anschluss ab, das
                Geraet bleibt weg, bis es abgezogen und neu gesteckt wird */
             if (un[n].dev)

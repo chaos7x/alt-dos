@@ -1508,7 +1508,7 @@ HDSYS6="$B/win16.dll WIN16.DLL  $B/task_w16proc.exe W16PROC.EXE  $B/win32s.dll W
 # kam die CA-Liste CACERT.PEM (TLS, MPL-2.0) hierher; seit 17.12.2026
 # abends auch EXT.IFS auf Diskette 1 (SETUP bietet ext ohne
 # Diskettenwechsel an, Entscheidung des Nutzers), dafuer FC.EXE hierher
-HDSYS5="$B/codec/oldvid.cod OLDVID.COD  $B/codec/msmpeg4.cod MSMPEG4.COD  $B/drv_ess.sys ESS.SYS  $B/drv_gus.sys GUS.SYS  $B/net_tcpip.sys TCPIP.SYS  $B/drv_usbd.sys USBD.SYS  $B/drv_ehci.sys EHCI.SYS  $B/drv_uhci.sys UHCI.SYS  $B/drv_ohci.sys OHCI.SYS  $B/drv_usbstor.sys USBSTOR.SYS  $B/drv_usbhid.sys USBHID.SYS  $B/drv_usbser.sys USBSER.SYS  $B/drv_usbprint.sys USBPRINT.SYS  $B/task_net1.exe NET1.EXE  $B/task_uextcv.exe UEXTCV.EXE  $B/task_regsrv.exe REGSRV.EXE  $B/ifs_exfat.ifs EXFAT.IFS  $B/task_uexfat.exe UEXFAT.EXE  $B/drv_w32.sys W32.SYS  $B/drv_cirrus.sys CIRRUS.SYS  $B/drv_s3virge.sys S3VIRGE.SYS  $B/drv_mach64.sys MACH64.SYS  $B/drv_emu387.sys EMU387.SYS  $B/drv_pcmcia.sys PCMCIA.SYS  $B/drv_ecc.sys ECC.SYS  $B/drv_vne2000.sys VNE2000.SYS  $B/drv_vnetbios.sys VNETBIOS.SYS  $B/cacert.pem CACERT.PEM$O2DLLS"
+HDSYS5="$B/codec/oldvid.cod OLDVID.COD  $B/codec/msmpeg4.cod MSMPEG4.COD  $B/drv_ess.sys ESS.SYS  $B/drv_gus.sys GUS.SYS  $B/net_tcpip.sys TCPIP.SYS  $B/drv_usbd.sys USBD.SYS  $B/drv_ehci.sys EHCI.SYS  $B/drv_uhci.sys UHCI.SYS  $B/drv_ohci.sys OHCI.SYS  $B/drv_usbstor.sys USBSTOR.SYS  $B/drv_usbhid.sys USBHID.SYS  $B/drv_usbser.sys USBSER.SYS  $B/drv_usbprint.sys USBPRINT.SYS  $B/task_net1.exe NET1.EXE  $B/task_uextcv.exe UEXTCV.EXE  $B/task_regsrv.exe REGSRV.EXE  $B/ifs_exfat.ifs EXFAT.IFS  $B/task_uexfat.exe UEXFAT.EXE  $B/drv_w32.sys W32.SYS  $B/drv_cirrus.sys CIRRUS.SYS  $B/drv_s3virge.sys S3VIRGE.SYS  $B/drv_mach64.sys MACH64.SYS  $B/drv_emu387.sys EMU387.SYS  $B/drv_pcmcia.sys PCMCIA.SYS  $B/drv_vne2000.sys VNE2000.SYS  $B/drv_vnetbios.sys VNETBIOS.SYS  $B/cacert.pem CACERT.PEM$O2DLLS"
 # Startcode fuer exFAT (SYS ueber UEXFAT /BOOT) nur im Bau mit EXFAT_RW:
 # ein Startlaufwerk muss beschreibbar sein (docs/EXFAT-BOOT.md, 17.12.2026)
 [ -n "$XFRW" ] && HDSYS5="$HDSYS5  $B/exfatboot.bin EXFATBOO.BIN"
@@ -1551,7 +1551,7 @@ HDDOS6="$HDDOS6  $B/task_diskcomp.exe DISKCOMP.EXE  $B/task_eject.exe EJECT.EXE 
 # Diskette 7 (26.12.2026, 6.8): Zubehoer der Oberflaeche - mit WRITE und
 # RECORDER waren die Disketten 1 bis 6 voll; DISKMAN und DEVMGR von 6
 # Diskette 7, \DOS\SYSTEM: OS/2-1.x-Schicht, seit 27.12.2026 dort Neues
-HDSYS7="$B/drv_vmtools.sys VMTOOLS.SYS  $B/task_fapi32s.exe FAPI32S.EXE  $B/task_fapi32w.exe FAPI32W.EXE  $B/boxcode.bin BOXCODE.BIN  $B/procfs.bin PROCFS.BIN  $B/oso001.msg OSO001.MSG  $B/oso001en.msg OSO001EN.MSG"
+HDSYS7="$B/drv_ecc.sys ECC.SYS  $B/drv_vmtools.sys VMTOOLS.SYS  $B/task_fapi32s.exe FAPI32S.EXE  $B/task_fapi32w.exe FAPI32W.EXE  $B/boxcode.bin BOXCODE.BIN  $B/procfs.bin PROCFS.BIN  $B/oso001.msg OSO001.MSG  $B/oso001en.msg OSO001EN.MSG"
 HDDOS7="$B/task_vmtools.exe VMTOOLS.EXE  $B/task_msd.exe MSD.EXE  $B/task_ssh.exe SSH.EXE  $B/task_scp.exe SCP.EXE  $B/task_lpr.exe LPR.EXE  $B/task_xz.exe XZ.EXE  $B/task_unxz.exe UNXZ.EXE  $B/task_xzcat.exe XZCAT.EXE  $B/task_split.exe SPLIT.EXE
        $B/task_paste.exe PASTE.EXE  $B/task_comm.exe COMM.EXE  $B/task_nl.exe NL.EXE
        $B/task_fold.exe FOLD.EXE  $B/task_tac.exe TAC.EXE  $B/task_column.exe COLUMN.EXE  $B/task_stat.exe STAT.EXE

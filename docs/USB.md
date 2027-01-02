@@ -145,6 +145,32 @@ Wiederholrate. Maus über die vorhandenen `DH_MOUREG`/`DH_MOUEVENT`.
   `chip/bot.h`.
 - **USBSTOR**: wie der alte Massenspeicherteil von UHCI.SYS (Buchstaben
   bei Bedarf, EJECT, `DRV_BS_HOTPLUG`), Geräte kommen über `CL_ATTACH`.
+- **USBSTOR an Geräten, die nicht antworten** (6.10, 02.01.2027): In VMware
+  Fusion stand der Start mit einer USB-SSD, und was danach kam, war
+  langsam. Der Treiber wartete je Versuch 5 s und fing bei jeder Abfrage
+  des Mediums von vorn an. Jetzt fragt er zuerst INQUIRY wie Windows und
+  Linux; bleibt die Antwort zweimal aus (dazwischen Port-Reset), gilt das
+  Gerät bis zum Abziehen als stumm und kostet höchstens rund 12 s, einmal. Die
+  Meldung nennt den Befehl und den Schritt (1 Befehl, 2 Daten, 3 Antwort):
+  `antwortet nicht (Befehl 12h, Schritt 2), ausgelassen`.
+  Den Schreibschutz liest er mit MODE SENSE(6), Seite 3Fh, 192 Byte; mit
+  4 Byte bleiben manche Brücken hängen. Hängt das Gerät auch dabei, wird es
+  zurückgesetzt und nie wieder danach gefragt. Sektoren zu 4096 Byte gehen
+  nicht, das steht dann im Startprotokoll.
+- **SSDs mit UAS** (6.10, 02.01.2027): Die gemeldete SSD (Brücke 2109:0715)
+  nahm schon den ersten Befehl nicht an (Befehl 12h, Schritt 1). Solche
+  Brücken haben zwei Fassungen der Schnittstelle, 0 Bulk-Only und 1 UAS.
+  USBD.SYS las nur Fassung 0 und verließ sich darauf, dass sie gilt. In einer
+  VM kann der Wirt das Laufwerk aber schon auf UAS gestellt haben. Jetzt
+  schickt USBD nach SET_CONFIGURATION ein SET_INTERFACE 0, wenn es mehrere
+  Fassungen gibt. In QEMU nachgestellt (`stumm.sh uas`); dass es bei der
+  SSD in Fusion daran liegt, ist eine Vermutung, der Test dort steht aus.
+- **Panik beim Start mit USB-Speicher** (6.10, 02.01.2027): Verschwand ein
+  Stick oder eine SSD, während der Kernel die Laufwerke sucht, lief
+  `hot_drop` über die Dateitabelle, die es noch nicht gab (#GP im Kernel,
+  0700:8769). Das galt für jeden USB-Speicher, auch für gewöhnliche Sticks.
+  Die Tabelle kommt jetzt vor den Sticks, ebenso das Absturzprotokoll
+  (`docs/KERNEL.md`).
 - **USBHID**: SET_PROTOCOL Boot, SET_IDLE 0; Tastatur-Berichte werden
   gegen den letzten verglichen (Umschalttasten, losgelassen, neu
   gedrückt, Pause als E1-Folge), Wiederholung im Nachlauf nach der
@@ -291,6 +317,13 @@ sauber, Start danach mit USB-Tastatur.
   an die Begleit-UHCI, Maus dahinter; Stecken im Betrieb (High-Speed
   bleibt bei EHCI, Hub geht an den Begleiter), Abziehen.
   Tempo 4-MB-Datei vom Stick auf C:: EHCI 4,2 s, UHCI 5,9 s.
+- Stumme Geräte (02.01.2027, `tests/durchsicht/usb/stumm.sh`, nachgebildete
+  SSD in QEMU an XHCI und EHCI): Start bis AUTOEXEC.CMD mit gesundem Gerät
+  1,8 s; hängt bei MODE SENSE mit 4 Byte 1,8 s (vorher nach 150 s noch nicht
+  fertig), bei jedem MODE SENSE 8 s und danach normal; antwortet nie 11 bis
+  14 s, danach ohne Verzögerung; beim Einhängen abgezogen 1,8 s,
+  ohne Panik. 86Box P3B-F (UHCI, gewöhnlicher Stick, `box/stick.sh`): 168
+  Dateien gleich, `fsck.fat` sauber. VMware Fusion mit der SSD: offen.
 - Große Aufträge von `USBSTOR.SYS` (32 KB, 01.01.2027): alle vier
   Host-Treiber in QEMU, UHCI und OHCI in 86Box, Messwerte in
   `docs/OPTIMIERUNG.md` „Plattenaufträge über 8 KB“.

@@ -87,6 +87,7 @@ teilen sich Zwischendateien).
 | `box/lauf.sh` | beliebige Befehle auf `p3.cfg` (P3B-F) oder `n386.cfg` (386DX/40, 4 MB) | 86Box |
 | `box/platte.sh NAME ANZEIGE p3` (oder `n4`, `n16`) `[1997_5400rpm]` | Plattentempo an IDE, mit `KARTE=` an einem SCSI-Adapter (`ON=`, `PUT=`): lesen, auf derselben Platte kopieren, `FC /B`; Zeit, CPU, Interrupts | 86Box |
 | `usb/stick.sh NAME UHCI` (oder `OHCI`, `EHCI`, `XHCI`) `[MB]` | USB-Stick: lesen, schreiben, Zeiten, Zahl der Aufträge, Vergleich; `FEHLER=4` mit Lese- und Schreibfehlern, `WEG=2` Abziehen beim Schreiben | QEMU |
+| `usb/stumm.sh MACKE XHCI` (oder `EHCI`, `UHCI`) | nachgebildete USB-SSD mit Macken (`fakestick.py`: `gut`, `stumm`, `taub`, `ms192`, `ms`, `msstall`, `s4k`, `uas`, `weg=N`): Zeit bis AUTOEXEC.CMD, Befehle am Gerät, Startmeldungen; `SYS=` andere USBSTOR.SYS | QEMU |
 | `box/stick.sh NAME ANZEIGE [ohci]` | USB-Stick am P3B-F: lesen, schreiben, CHKDSK, Zeiten, Vergleich | 86Box |
 | `platte/format.sh NAME AHCI` (oder `IDE`, `MPTSCSI`) `[MB]` | `FORMAT` ohne `/Q` auf FAT16, FAT32, HPFS und `CHKDSK /R` mit unlesbaren Sektoren: genau deren Cluster gesperrt? Zeiten, Zahl der Aufträge; `GUT=1` ohne Fehler, dazu ext2 | QEMU |
 | `box/scsi.sh` | AHA-2940U und T130B gleichzeitig, Audio-CDs | 86Box |

@@ -653,7 +653,7 @@ static const char *cls_name(unsigned c, unsigned pr)
 static unsigned enum_dev(unsigned pi, unsigned speed, unsigned parent, unsigned port)
 {
     unsigned char __far *b = D(O_DESC);
-    unsigned s, a, bus, tot, i, k, w, ni = 0;
+    unsigned s, a, bus, tot, i, k, w, ni = 0, alts = 0;
     struct dev *d;
     struct ifc *f = 0;
     char *p;
@@ -722,6 +722,8 @@ static unsigned enum_dev(unsigned pi, unsigned speed, unsigned parent, unsigned 
     for (i = 0; i + 2 <= tot && b[i] >= 2; i += b[i]) {
         if (b[i + 1] == 4) {            /* Schnittstelle (nur Alternative 0) */
             f = 0;
+            if (b[i + 3] && ni && d->ifc[ni - 1].num == b[i + 2])
+                alts |= 1U << (ni - 1);
             if (b[i + 3] || ni >= NIF)
                 continue;
             f = &d->ifc[ni++];
@@ -742,6 +744,13 @@ static unsigned enum_dev(unsigned pi, unsigned speed, unsigned parent, unsigned 
     d->nif = (unsigned char)ni;
     if (ctrl(s, 0x00, 9, d->cfg, 0, 0, O_DESC) < 0)
         goto bad;
+    /* Hat die Schnittstelle mehrere Fassungen, 0 ausdruecklich waehlen: in
+       einer VM hat der Wirt ein UAS-Laufwerk vielleicht schon auf 1 gestellt,
+       und SET_CONFIGURATION mit derselben Nummer kommt dort nicht an. Ein
+       Geraet, das ablehnt, steht schon auf 0 */
+    for (i = 0; i < ni; i++)
+        if (alts >> i & 1)
+            ctrl(s, 0x01, 11, 0, d->ifc[i].num, 0, O_DESC);
     pt[pi].dev = (unsigned char)s;
     p = scat(line, "  USB: ");
     p = hex(p, d->vid, 4);

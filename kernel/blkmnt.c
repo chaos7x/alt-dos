@@ -350,7 +350,10 @@ void __far hot_scan(void)
 }
 
 /* Buchstaben des Sticks dev freigeben (abgezogen, EJECT) - nicht, solange
-   darauf Dateien offen sind */
+   darauf Dateien offen sind. Ohne Dateitabelle (CONFIG.SYS) ist keine
+   offen: bis 02.01.2027 kam sie erst nach hot_start, und wer den Stick
+   waehrend des Starts abzog, bekam hier eine Panik (Zugriff ueber
+   Selektor 0; QEMU laesst ihn durch) */
 void __far hot_drop(int dev)
 {
     int d;
@@ -359,11 +362,11 @@ void __far hot_drop(int dev)
     for (d = 2; d < NVOL; d++) {
         if (!(vol[d].present || vol[d].used) || vol[d].blk != dev)
             continue;
-        for (k = 1; k < nfiles; k++)
+        for (k = 1; files && k < nfiles; k++)
             if (files[k].refs && (files[k].kind == OF_FILE || files[k].kind == OF_DASD) &&
                 files[k].f.drive == d)
                 break;
-        if (k < nfiles)
+        if (files && k < nfiles)
             continue;
         vol[d].used = 0;
         vol[d].present = 0;

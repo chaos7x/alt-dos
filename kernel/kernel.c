@@ -8690,6 +8690,29 @@ void __far kmain(void)
        (DMABUF/FAT-Cache ohne eigene Seite), 9000h-AFFFh (Bitmap) */
     mem_free(0x1, 5);
     mem_free(0xB, 5);
+    /* Dateitabelle nach FILES=. Die Tabelle gilt fuer alle Programme
+       zusammen, auch fuer jede Datei, die eine DOS-Box (Windows) oeffnet -
+       FILES=30 aus MS-DOS-Zeiten reichte dort nicht ("Zur Zeit werden zu
+       viele Dateien benutzt"). Ab 4 MB daher mindestens 64, ab 8 MB 120
+       (je Eintrag ~300 Byte). */
+    {
+        unsigned long r = mem_ram_kb();
+        unsigned mn = r >= 8192UL ? 120 : r >= 4096UL ? 64 : 0;
+        if (nfiles < mn)
+            nfiles = mn;
+    }
+    k = kseg_alloc(nfiles * sizeof(struct ofile));   /* < 64 KB, ohne __U4M */
+    if (!k)
+        pn_i(ks_70);
+    files = MK_FP(k, 0);
+    for (i = 0; i < (int)nfiles; i++)
+        files[i].owner = -1;                    /* refs = 0: frei        */
+    files[CONS].kind = OF_CON;                  /* Eintrag 0: Konsole    */
+    /* vor den Sticks: was dort schiefgeht, steht danach im Protokoll auf
+       der Platte (nicht jedes BIOS laesst den Speicher stehen, 02.01.2027) */
+    pn_boot(sys_drive, boot_session, pn_n);     /* letzter Absturz ->    */
+                                                /* \DOS\SYSTEM\PANIC.LOG,  */
+                                                /* PANIC.DAT vorbereiten  */
     hot_start();                        /* USB-Sticks hinter die festen   */
     klog_vols();
     list_drives(fd_ok, boot_session);
@@ -8730,28 +8753,7 @@ void __far kmain(void)
         env_set(-1, line);
     }
 
-    /* Dateitabelle nach FILES=. Die Tabelle gilt fuer alle Programme
-       zusammen, auch fuer jede Datei, die eine DOS-Box (Windows) oeffnet -
-       FILES=30 aus MS-DOS-Zeiten reichte dort nicht ("Zur Zeit werden zu
-       viele Dateien benutzt"). Ab 4 MB daher mindestens 64, ab 8 MB 120
-       (je Eintrag ~300 Byte). */
-    {
-        unsigned long r = mem_ram_kb();
-        unsigned mn = r >= 8192UL ? 120 : r >= 4096UL ? 64 : 0;
-        if (nfiles < mn)
-            nfiles = mn;
-    }
-    k = kseg_alloc(nfiles * sizeof(struct ofile));   /* < 64 KB, ohne __U4M */
-    if (!k)
-        pn_i(ks_70);
-    files = MK_FP(k, 0);
-    for (i = 0; i < (int)nfiles; i++)
-        files[i].owner = -1;                    /* refs = 0: frei        */
-    files[CONS].kind = OF_CON;                  /* Eintrag 0: Konsole    */
     aud_mixboot(sys_drive);                     /* MIXER.INI -> Regler   */
-    pn_boot(sys_drive, boot_session, pn_n);     /* letzter Absturz ->    */
-                                                /* \DOS\SYSTEM\PANIC.LOG,  */
-                                                /* PANIC.DAT vorbereiten  */
     if ((i = procfs_boot(line, sizeof(line))) >= 0)    /* PROCFS=C:\PROC */
         ifs_orig[0] = 0, hid_join(VOL_HID, i, line, 1);
     mount_cfg(line);                            /* MOUNT=Bez.,Pfad       */
